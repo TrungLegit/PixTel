@@ -39,7 +39,7 @@ import { BOSS_CODEX, LORE_TABLETS, WORLD_PROLOGUE } from "../src/data/lore";
 import { QUESTS } from "../src/data/quests";
 import { FORGE_RECIPES } from "../src/data/recipes";
 import { BOSS_ARENAS, TILE_SIZE, WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "../src/data/worldConfig";
-import type { ActiveBossLock, ClassId } from "../src/data/types";
+import type { ActiveBossLock, ClassId, SaveDataV2 } from "../src/data/types";
 import { ColorRestorationSystem } from "../src/graphics/colorRestoration";
 import {
   getClassShowcaseEquipment,
@@ -61,6 +61,7 @@ import { WorldMap } from "../src/world/worldMap";
 import { ATLAS_PRESETS, PIXELFX_MODS } from "../src/vfx/vfxManager";
 import { createFrame, createFx } from "../src/vfx/pixelfx/core/index.js";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import WebSocket from "ws";
 import { PixTelOpenWorldGame } from "../src/game";
@@ -814,6 +815,42 @@ runTest("Items, 8-Pigment +5 Infusions, 4 New 9-Element Archetypes & Prism Forge
     assert.equal(res.succeeded, true, `Crafting ${recId} succeeds`);
   }
 
+  const rngForge = new ForgeSystem();
+  const rngInv = new InventorySystem();
+  rngInv.gold = 150;
+  const commonGear = Object.values(ITEMS).find(
+    (def) =>
+      def.category === "equipment" &&
+      def.rarity === "common" &&
+      !def.dropOnly &&
+      !def.isHidden &&
+      !def.seasonalBannerId
+  );
+  assert.ok(commonGear, "Random forge has eligible common equipment to sacrifice");
+  rngInv.addItem(commonGear.id, 3);
+  const sacrifices = rngInv.bag.map((item) => item.uid);
+  const forgeInfo = rngForge.getRandomForgeInfo(sacrifices, rngInv);
+  assert.equal(forgeInfo.canForge, true, "Three eligible items and gold unlock random forging");
+  assert.deepEqual(
+    forgeInfo.odds.map((entry) => entry.rarity),
+    ["uncommon", "rare", "epic", "legendary"],
+    "Sacrificing common equipment guarantees at least uncommon rarity"
+  );
+  assert.equal(forgeInfo.odds.reduce((sum, entry) => sum + entry.chance, 0), 100, "Displayed forge odds sum to 100%");
+  const originalRandom = Math.random;
+  let rngResult: ReturnType<ForgeSystem["forgeRandomEquipment"]>;
+  try {
+    Math.random = () => 0;
+    rngResult = rngForge.forgeRandomEquipment(sacrifices, rngInv, "prism_knight");
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.equal(rngResult.succeeded, true);
+  assert.equal(ITEMS[rngResult.item!.defId].rarity, "uncommon", "RNG reward follows the displayed lowest rarity roll");
+  assert.equal(rngInv.bag.length, 1, "Forge consumes exactly the three selected equipment and adds one reward");
+  assert.equal(rngInv.gold, 0, "Forge charges its exact 150G cost");
+  assert.ok(!ITEMS[rngResult.item!.defId].dropOnly && !ITEMS[rngResult.item!.defId].isHidden);
+
   // Verify Wind Feather & Chroma Heart passives wire cleanly
   const feather = h.inv.bag.find((b) => b.defId === "acc_wind_feather")!;
   assert.equal(h.inv.equipFromBag(feather.uid, h.player.classId).ok, true);
@@ -915,6 +952,22 @@ runTest("4-Class Kits, Beginner Tutorial Handbook & SaveDataV2 Persistence", () 
   h.inv.equipment.weapon!.infusedElement = "void";
 
   const saveSys = new SaveSystem();
+  const scopedSave = new SaveSystem();
+  const scopedFixture = {
+    version: 3,
+    classId: "prism_knight",
+    player: { name: "Alpha" },
+  } as SaveDataV2;
+  scopedSave.setAccountScope("Alpha");
+  assert.equal(scopedSave.save(scopedFixture), true);
+  scopedSave.saveHiddenUnlocks(["alpha-lore"]);
+  scopedSave.setAccountScope("Beta");
+  assert.equal(scopedSave.load(), null, "Another account cannot see the previous account's save");
+  assert.deepEqual(scopedSave.loadHiddenUnlocks(), [], "Hidden unlocks are isolated with account saves");
+  scopedSave.setAccountScope("alpha");
+  assert.equal(scopedSave.load()?.player.name, "Alpha", "Account save namespace is case-insensitive");
+  scopedSave.setAccountScope(null);
+
   const savedOk = saveSys.save({
     version: 2,
     savedAt: Date.now(),
@@ -2489,7 +2542,10 @@ async function waitUntil(cond: () => boolean, timeoutMs = 1500) {
 }
 
 async function runAsyncSuitesAndPrint() {
-  const srv = await startCoopServer(0, "127.0.0.1");
+  const authDir = fs.mkdtempSync(path.join(os.tmpdir(), "pixtel-auth-test-"));
+  const accountStorePath = path.join(authDir, "accounts.json");
+  const srv = await startCoopServer(0, "127.0.0.1", { accountStorePath });
+  let restartedAuthServer: Awaited<ReturnType<typeof startCoopServer>> | null = null;
   const wsUrl = `ws://127.0.0.1:${srv.port}`;
   try {
     // 1. Verify /health endpoint on Dedicated Co-op WebSocket Server
@@ -2497,6 +2553,67 @@ async function runAsyncSuitesAndPrint() {
     assert.equal(healthRes.status, 200, "Co-op server /health returns HTTP 200");
     const healthJson = (await healthRes.json()) as { status: string; activeRooms: number; onlinePlayers: number };
     assert.equal(healthJson.status, "ok", "Co-op server /health reports status=ok");
+
+    const apiBase = `http://127.0.0.1:${srv.port}`;
+    const username = `Player${Date.now().toString(36)}`;
+    const password = "PrivatePass_2026!";
+    const registerResponse = await fetch(`${apiBase}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    assert.equal(registerResponse.status, 201, "Registration creates an account");
+    const registration = (await registerResponse.json()) as { token: string; username: string };
+    assert.equal(registration.username, username);
+    assert.ok(registration.token.length >= 40, "Registration returns an opaque session token");
+    const duplicateResponse = await fetch(`${apiBase}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: username.toUpperCase(), password }),
+    });
+    assert.equal(duplicateResponse.status, 400, "Username uniqueness ignores letter case");
+    const wrongPasswordResponse = await fetch(`${apiBase}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password: "incorrect-password" }),
+    });
+    assert.equal(wrongPasswordResponse.status, 400, "Invalid password is rejected");
+    const accountFile = fs.readFileSync(accountStorePath, "utf8");
+    assert.equal(accountFile.includes(password), false, "Account store never contains plaintext passwords");
+    assert.equal(fs.statSync(accountStorePath).mode & 0o777, 0o600, "Account store file has private permissions");
+    const meResponse = await fetch(`${apiBase}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${registration.token}` },
+    });
+    assert.equal(meResponse.status, 200, "Valid session resolves to its account");
+    assert.deepEqual(await meResponse.json(), { username });
+    const logoutResponse = await fetch(`${apiBase}/api/auth/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${registration.token}` },
+    });
+    assert.equal(logoutResponse.status, 204, "Logout revokes the active session");
+    assert.equal(
+      (await fetch(`${apiBase}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${registration.token}` },
+      })).status,
+      401,
+      "Revoked session can no longer resolve the account"
+    );
+    assert.equal(
+      (await fetch(`${apiBase}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: "https://not-allowed.example" },
+        body: JSON.stringify({ username, password }),
+      })).status,
+      403,
+      "Cross-origin account requests are denied unless configured"
+    );
+    restartedAuthServer = await startCoopServer(0, "127.0.0.1", { accountStorePath });
+    const persistedLogin = await fetch(`http://127.0.0.1:${restartedAuthServer.port}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    assert.equal(persistedLogin.status, 200, "Registered accounts persist across server restarts");
 
     const uiStub = {
       onHudUpdate: () => {},
@@ -2646,7 +2763,9 @@ async function runAsyncSuitesAndPrint() {
       "PASS · Phase 2 Dedicated WebSocket Co-op Server, 6-Char Room Join, Cross-Player 9-Element Reactions & Instanced Loot"
     );
   } finally {
+    if (restartedAuthServer) await restartedAuthServer.close();
     await srv.close();
+    fs.rmSync(authDir, { recursive: true, force: true });
   }
 
   // =========================================================================
@@ -3108,6 +3227,15 @@ async function runAsyncSuitesAndPrint() {
     testSynth.playReaction("fire", "ice", false);
     testSynth.playReaction("void", "prism", true);
     assert.ok(oscCount > oscBefore + 30, "Procedural Class skills, 9 Elements & Reactions synthesize oscillators");
+
+    testSynth.resetTelemetry();
+    testSynth.playFootstep("meadow", false);
+    const walkStep = testSynth.getRecentEvents().find((event) => event.tag === "step_meadow");
+    assert.equal(walkStep?.gain, 0.11, "Walking footsteps use a quieter playback gain");
+    testSynth.resetTelemetry();
+    testSynth.playFootstep("meadow", true);
+    const sprintStep = testSynth.getRecentEvents().find((event) => event.tag === "step_meadow");
+    assert.equal(sprintStep?.gain, 0.16, "Sprint footsteps remain audible but are volume-capped");
 
     // Verify distinct NPC voice frequencies + punctuation skip
     testSynth.resetTelemetry();

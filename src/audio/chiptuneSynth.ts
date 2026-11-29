@@ -1027,7 +1027,7 @@ export class ChiptuneSynth {
   // Open-World Biome Footsteps & Environmental Interactions (Hybrid)
   // ============================================================================
   playFootstep(surface: FootstepSurfaceId = "meadow", sprinting = false, dest?: AudioNode) {
-    const minMs = sprinting ? 175 : 245;
+    const minMs = sprinting ? 285 : 390;
     if (!dest && !this.throttle("footstep", minMs)) return;
 
     const clipMap: Record<FootstepSurfaceId, HybridSfxId> = {
@@ -1040,7 +1040,7 @@ export class ChiptuneSynth {
     };
     const clipId = clipMap[surface] ?? "step_meadow";
     const jitter = 0.93 + Math.random() * 0.14 + (sprinting ? 0.06 : 0);
-    const vol = sprinting ? 0.34 : 0.26;
+    const vol = sprinting ? 0.16 : 0.11;
 
     this.playHybrid(clipId, { vol, rate: jitter, dest }, (d) => {
       if (surface === "town") {
@@ -1057,9 +1057,9 @@ export class ChiptuneSynth {
         this.tone(375 * jitter, 240, 0.045, "sine", 0.06, 0.035, d);
       } else if (surface === "water") {
         this.tone(310, 560, 0.06, "sine", 0.09, 0, d);
-        this.noise(0.065, 0.09, 2200, 0, false, "bandpass", d);
+        this.noise(0.065, 0.045, 1500, 0, false, "lowpass", d);
       } else {
-        this.noise(0.045, 0.08, 1900, 0, false, "bandpass", d);
+        this.noise(0.045, 0.035, 1300, 0, false, "lowpass", d);
       }
     });
   }
@@ -1423,7 +1423,7 @@ export class ChiptuneSynth {
     if (!params.audible || this.muted || this.volume <= 0) {
       return params;
     }
-    if (!this.throttle(`spatial_${kind}`, kind === "footstep" ? 160 : 45)) {
+    if (!this.throttle(`spatial_${kind}`, kind === "footstep" ? 300 : 45)) {
       return params;
     }
     if (!this.ctx) this.unlock();

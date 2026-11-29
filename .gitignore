@@ -1,4 +1,5 @@
 .brain/*.lock
+.data/
 node_modules/
 dist/
 records/

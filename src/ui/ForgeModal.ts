@@ -18,6 +18,8 @@ import {
   CATALYST_SHARD_COST,
   ELEMENT_DISPLAY,
   INFUSE_GOLD_COST,
+  RANDOM_FORGE_GOLD_COST,
+  RANDOM_FORGE_SACRIFICE_COUNT,
 } from "../systems/forgeSystem";
 import { uiRarityFx } from "../vfx/uiRarityFx";
 import { createFrame, clearFrame, createFx, PAL } from "../vfx/pixelfx/core/index.js";
@@ -48,8 +50,9 @@ export class ForgeModalUI {
   private root: HTMLElement;
   private contentEl: HTMLElement;
   private legendEl: HTMLElement;
-  private tab: "enhance" | "craft" = "enhance";
+  private tab: "enhance" | "craft" | "random" = "enhance";
   private craftFilter: "class" | "all" | "hidden" = "class";
+  private randomForgeUids = new Set<string>();
   private selectedUid: string | null = null;
   private useCatalyst = false;
   private resultMsg = "";
@@ -121,6 +124,13 @@ export class ForgeModalUI {
       if (this.matrixPhase === "channeling") return;
       sfx.playUiClick();
       this.tab = "craft";
+      this.render();
+    });
+
+    document.getElementById("forge-tab-random")!.addEventListener("click", () => {
+      if (this.matrixPhase === "channeling") return;
+      sfx.playUiClick();
+      this.tab = "random";
       this.render();
     });
 
@@ -522,6 +532,7 @@ export class ForgeModalUI {
     document.getElementById("forge-gold-val")!.textContent = `${this.game.inv.gold} G`;
     document.getElementById("forge-tab-enhance")!.classList.toggle("active", this.tab === "enhance");
     document.getElementById("forge-tab-craft")!.classList.toggle("active", this.tab === "craft");
+    document.getElementById("forge-tab-random")!.classList.toggle("active", this.tab === "random");
 
     const banner = this.resultMsg
       ? `<div class="forge-msg ${this.resultOk ? "ok" : "fail"}">${this.resultMsg}</div>`
@@ -529,8 +540,10 @@ export class ForgeModalUI {
 
     if (this.tab === "enhance") {
       this._renderEnhance(banner);
-    } else {
+    } else if (this.tab === "craft") {
       this._renderCraft(banner);
+    } else {
+      this._renderRandomForge(banner);
     }
     this._updateMatrixLegend();
   }
@@ -965,6 +978,95 @@ export class ForgeModalUI {
         }
         this.render();
       });
+    });
+  }
+
+  private _renderRandomForge(banner: string) {
+    const eligible = this.game.inv.bag.filter((item) => {
+      const def = ITEMS[item.defId];
+      return Boolean(def?.category === "equipment" && !def.dropOnly && !def.isHidden && !def.seasonalBannerId);
+    });
+    const eligibleUids = new Set(eligible.map((item) => item.uid));
+    this.randomForgeUids = new Set([...this.randomForgeUids].filter((uid) => eligibleUids.has(uid)));
+    const selected = [...this.randomForgeUids];
+    const info = this.game.forge.getRandomForgeInfo(selected, this.game.inv);
+    const odds = info.odds.length
+      ? `<div class="craft-mats">${info.odds
+          .map(({ rarity, chance }) => {
+            const meta = RARITY_INFO[rarity];
+            return `<span class="craft-mat" style="color:${meta.color};border-color:${meta.color};background:${meta.color}22">${meta.label} ${chance}%</span>`;
+          })
+          .join("")}</div>`
+      : `<div class="craft-desc">Chọn đủ ${RANDOM_FORGE_SACRIFICE_COUNT} trang bị để xem tỉ lệ phẩm chất.</div>`;
+    const cards = eligible.length
+      ? eligible
+          .map((item) => {
+            const def = ITEMS[item.defId];
+            const meta = RARITY_INFO[def.rarity];
+            const isSelected = this.randomForgeUids.has(item.uid);
+            return `
+              <button type="button" class="craft-card rng-sacrifice-card ${isSelected ? "selected" : ""}" data-random-forge-pick="${item.uid}" style="border-color:${isSelected ? "#ffe066" : meta.color}">
+                <div class="craft-head">
+                  <canvas class="px-item-icon" width="32" height="32" data-icon-def="${def.id}" data-icon-enh="${item.enhanceLevel}"></canvas>
+                  <span class="tier-pill" style="color:${meta.color};background:${meta.color}22">${meta.label}</span>
+                  <b style="color:${meta.color}">${def.name}</b>
+                </div>
+                <div class="craft-desc">+${item.enhanceLevel} · ${isSelected ? "ĐÃ CHỌN HIẾN TẾ" : "Nhấn để chọn"}</div>
+              </button>
+            `;
+          })
+          .join("")
+      : `<div class="detail-empty">Không có trang bị thường trong túi. Đồ đang mặc, độc lạ, bí ẩn và theo mùa được bảo vệ.</div>`;
+
+    this.contentEl.innerHTML = `
+      ${banner}
+      <div class="forge-msg" style="color:#ffe066;border-color:#8b6a24">
+        ⚒ Hiến tế đúng ${RANDOM_FORGE_SACRIFICE_COUNT} trang bị không khóa + ${RANDOM_FORGE_GOLD_COST} Vàng.
+        Phẩm chất đầu ra cao hơn phẩm chất trung bình của đồ hiến tế; rèn tiếp có tỉ lệ nhảy bậc và dòng phụ ngẫu nhiên.
+      </div>
+      <div class="craft-mats">${this.randomForgeUids.size}/${RANDOM_FORGE_SACRIFICE_COUNT} đã chọn · Vàng: ${this.game.inv.gold}</div>
+      ${odds}
+      ${info.reason ? `<div class="craft-desc" style="color:#ffcc66">${info.reason}</div>` : ""}
+      <div class="craft-grid">${cards}</div>
+      <button id="btn-random-forge" class="px-btn ${info.canForge ? "good" : "disabled"}" ${info.canForge ? "" : "disabled"}>
+        🎲 RÈN NGẪU NHIÊN · TIÊU HỦY ${RANDOM_FORGE_SACRIFICE_COUNT} MÓN
+      </button>
+    `;
+    this._paintIcons();
+
+    this.contentEl.querySelectorAll<HTMLButtonElement>("[data-random-forge-pick]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const uid = el.dataset.randomForgePick!;
+        if (this.randomForgeUids.has(uid)) {
+          this.randomForgeUids.delete(uid);
+        } else if (this.randomForgeUids.size < RANDOM_FORGE_SACRIFICE_COUNT) {
+          this.randomForgeUids.add(uid);
+        }
+        sfx.playUiClick();
+        this.render();
+      });
+    });
+
+    this.contentEl.querySelector<HTMLButtonElement>("#btn-random-forge")?.addEventListener("click", () => {
+      const result = this.game.forge.forgeRandomEquipment(
+        [...this.randomForgeUids],
+        this.game.inv,
+        this.game.player.classId
+      );
+      this.resultMsg = result.message;
+      this.resultOk = result.succeeded;
+      if (result.succeeded) {
+        this.randomForgeUids.clear();
+        this.matrixPhase = "success";
+        this.matrixTimer = 1.4;
+        this._burstSparks(true);
+        sfx.playForgeSuccess();
+        this.game.refreshHud();
+        this.game.saveGame(false);
+      } else {
+        sfx.playForgeFail();
+      }
+      this.render();
     });
   }
 

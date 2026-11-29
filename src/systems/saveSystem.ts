@@ -4,9 +4,23 @@ const SAVE_KEY = "pixtel_openworld_save_v3";
 const HIDDEN_UNLOCKS_KEY = "pixtel_hidden_unlocks_v1";
 
 export class SaveSystem {
+  private accountScope: string | null = null;
+
+  setAccountScope(username: string | null) {
+    this.accountScope = username?.trim().toLowerCase() || null;
+  }
+
+  getAccountScope(): string | null {
+    return this.accountScope;
+  }
+
+  private scopedKey(base: string): string {
+    return this.accountScope ? `${base}:account:${encodeURIComponent(this.accountScope)}` : base;
+  }
+
   loadHiddenUnlocks(): string[] {
     try {
-      const raw = localStorage.getItem(HIDDEN_UNLOCKS_KEY);
+      const raw = localStorage.getItem(this.scopedKey(HIDDEN_UNLOCKS_KEY));
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
@@ -18,7 +32,7 @@ export class SaveSystem {
   saveHiddenUnlocks(ids: Iterable<string>): boolean {
     try {
       const unique = Array.from(new Set(ids));
-      localStorage.setItem(HIDDEN_UNLOCKS_KEY, JSON.stringify(unique));
+      localStorage.setItem(this.scopedKey(HIDDEN_UNLOCKS_KEY), JSON.stringify(unique));
       return true;
     } catch {
       return false;
@@ -27,14 +41,14 @@ export class SaveSystem {
 
   clearHiddenUnlocks() {
     try {
-      localStorage.removeItem(HIDDEN_UNLOCKS_KEY);
+      localStorage.removeItem(this.scopedKey(HIDDEN_UNLOCKS_KEY));
     } catch {
       // ignore storage failure
     }
   }
   hasSave(): boolean {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(this.scopedKey(SAVE_KEY));
       if (!raw) return false;
       const parsed = JSON.parse(raw) as Partial<SaveDataV2>;
       return (parsed.version === 2 || parsed.version === 3) && !!parsed.classId && !!parsed.player;
@@ -45,7 +59,7 @@ export class SaveSystem {
 
   load(): SaveDataV2 | null {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(this.scopedKey(SAVE_KEY));
       if (!raw) return null;
       const parsed = JSON.parse(raw) as SaveDataV2;
       if ((parsed.version !== 2 && parsed.version !== 3) || !parsed.player) return null;
@@ -57,7 +71,7 @@ export class SaveSystem {
 
   save(data: SaveDataV2): boolean {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      localStorage.setItem(this.scopedKey(SAVE_KEY), JSON.stringify(data));
       return true;
     } catch {
       return false;
@@ -66,7 +80,7 @@ export class SaveSystem {
 
   clear() {
     try {
-      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(this.scopedKey(SAVE_KEY));
     } catch {
       // ignore storage failure
     }

@@ -1,4 +1,6 @@
 import http from "node:http";
+import { isIP } from "node:net";
+import { AccountAuthService } from "./accountAuth";
 import { WebSocketServer, WebSocket } from "ws";
 import {
   MAX_COOP_PLAYERS,
@@ -28,16 +30,177 @@ export interface RunningCoopServer {
   close: () => Promise<void>;
 }
 
+export interface CoopServerOptions {
+  accountStorePath?: string;
+  allowedOrigins?: string[];
+  trustProxy?: boolean;
+}
+
+function readRequestBody(req: http.IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let tooLarge = false;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > 8_192) tooLarge = true;
+      else if (!tooLarge) chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (tooLarge) {
+        reject(Object.assign(new Error("Request body is too large."), { statusCode: 413 }));
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch {
+        reject(Object.assign(new Error("Invalid JSON request body."), { statusCode: 400 }));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function isLoopbackAddress(address: string | undefined): boolean {
+  if (!address) return false;
+  const normalized = address.startsWith("::ffff:") ? address.slice(7) : address;
+  return normalized === "::1" || (isIP(normalized) === 4 && normalized.startsWith("127."));
+}
+
+function bearerToken(req: http.IncomingMessage): string | null {
+  const value = req.headers.authorization;
+  const match = typeof value === "string" ? /^Bearer ([A-Za-z0-9_-]{32,64})$/.exec(value) : null;
+  return match?.[1] ?? null;
+}
+
 /**
  * Dedicated Node.js WebSocket Co-op Room Server for PIXTEL:
  * - Hosts hundreds of concurrent 2-4 player rooms (`6`-char codes) with <1ms packet relay.
  * - Exposes `/health` JSON status for cloud hosts (Render, Railway, Fly.io, Docker, VPS).
  */
-export function startCoopServer(port = 8787, host = "0.0.0.0"): Promise<RunningCoopServer> {
+export function startCoopServer(
+  port = 8787,
+  host = "0.0.0.0",
+  options: CoopServerOptions = {}
+): Promise<RunningCoopServer> {
+  const auth = AccountAuthService.open(
+    options.accountStorePath ?? process.env.PIXTEL_ACCOUNT_STORE ?? ".data/accounts.json"
+  );
+  const allowedOrigins = new Set(
+    options.allowedOrigins ??
+      (process.env.PIXTEL_ALLOWED_ORIGINS ?? "")
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+  );
+  const trustProxy = options.trustProxy ?? process.env.PIXTEL_TRUST_PROXY === "1";
   const rooms = new Map<string, CoopRoom>();
+  const authRateLimits = new Map<string, { failures: number; resetAt: number }>();
   let nextSeq = 1;
 
   const httpServer = http.createServer((req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    const origin = req.headers.origin;
+    const sameOrigin =
+      typeof origin === "string" &&
+      (() => {
+        try {
+          return new URL(origin).host === req.headers.host;
+        } catch {
+          return false;
+        }
+      })();
+    const originAllowed =
+      typeof origin !== "string" || sameOrigin || allowedOrigins.has(origin);
+
+    if (typeof origin === "string" && originAllowed) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+    }
+    if (req.method === "OPTIONS" && req.url?.startsWith("/api/auth/")) {
+      if (!originAllowed) {
+        res.writeHead(403).end();
+        return;
+      }
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+      res.writeHead(204).end();
+      return;
+    }
+    if (req.url?.startsWith("/api/auth/") && !originAllowed) {
+      res.writeHead(403, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: "Origin is not allowed." }));
+      return;
+    }
+
+    const secureRequest =
+      Boolean((req.socket as typeof req.socket & { encrypted?: boolean }).encrypted) ||
+      (trustProxy && req.headers["x-forwarded-proto"] === "https") ||
+      isLoopbackAddress(req.socket.remoteAddress);
+    const respond = (status: number, body: unknown) => {
+      res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(body));
+    };
+
+    if (req.url?.startsWith("/api/auth/")) {
+      if (!secureRequest) {
+        respond(426, { error: "Tài khoản chỉ được sử dụng qua HTTPS." });
+        return;
+      }
+      void auth.then(async (service) => {
+        const path = req.url?.split("?")[0];
+        try {
+          if (req.method === "POST" && (path === "/api/auth/register" || path === "/api/auth/login")) {
+            const ip = req.socket.remoteAddress ?? "unknown";
+            let limit = authRateLimits.get(ip);
+            if (!limit || limit.resetAt <= Date.now()) {
+              limit = { failures: 0, resetAt: Date.now() + 15 * 60 * 1000 };
+              authRateLimits.set(ip, limit);
+            }
+            if (limit.failures >= 8) {
+              respond(429, { error: "Quá nhiều lần thử. Vui lòng chờ 15 phút rồi thử lại." });
+              return;
+            }
+            const body = (await readRequestBody(req)) as { username?: unknown; password?: unknown };
+            let session;
+            try {
+              session =
+                path === "/api/auth/register"
+                  ? await service.register(body?.username, body?.password)
+                  : await service.login(body?.username, body?.password);
+            } catch (error) {
+              limit.failures += 1;
+              throw error;
+            }
+            authRateLimits.delete(ip);
+            respond(path.endsWith("register") ? 201 : 200, session);
+            return;
+          }
+          if (req.method === "GET" && path === "/api/auth/me") {
+            const account = service.authenticate(bearerToken(req));
+            if (!account) {
+              respond(401, { error: "Phiên đăng nhập đã hết hạn." });
+              return;
+            }
+            respond(200, account);
+            return;
+          }
+          if (req.method === "POST" && path === "/api/auth/logout") {
+            service.logout(bearerToken(req));
+            res.writeHead(204).end();
+            return;
+          }
+          respond(404, { error: "Not found." });
+        } catch (error) {
+          const status = (error as Error & { statusCode?: number }).statusCode ?? 400;
+          const message = error instanceof Error ? error.message : "Account request failed.";
+          respond(status, { error: message });
+        }
+      });
+      return;
+    }
+
     res.setHeader("Access-Control-Allow-Origin", "*");
     if (req.url === "/health" || req.url === "/") {
       let totalPlayers = 0;
@@ -206,7 +369,7 @@ export function startCoopServer(port = 8787, host = "0.0.0.0"): Promise<RunningC
     ws.on("error", () => removePeerFromRoom(peer));
   });
 
-  return new Promise((resolve) => {
+  return auth.then(() => new Promise((resolve) => {
     httpServer.listen(port, host, () => {
       const addr = httpServer.address();
       const actualPort = typeof addr === "object" && addr ? addr.port : port;
@@ -224,7 +387,7 @@ export function startCoopServer(port = 8787, host = "0.0.0.0"): Promise<RunningC
           }),
       });
     });
-  });
+  }));
 }
 
 // Run standalone when executed via `npm run server`

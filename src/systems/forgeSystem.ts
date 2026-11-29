@@ -1,6 +1,12 @@
-import { ITEMS, getItemEffectiveStats, type NormalizedEquipStats } from "../data/items";
+import {
+  ITEMS,
+  createItemInstance,
+  getItemEffectiveStats,
+  pickRandomEquipByRarity,
+  type NormalizedEquipStats,
+} from "../data/items";
 import { FORGE_RECIPES } from "../data/recipes";
-import type { InfusableElement, ItemInstance, RecipeDef, StatBonus } from "../data/types";
+import type { ClassId, InfusableElement, ItemInstance, Rarity, RecipeDef, StatBonus } from "../data/types";
 import type { InventorySystem } from "./inventorySystem";
 import type { QuestSystem } from "./questSystem";
 
@@ -8,6 +14,25 @@ export const MAX_ENHANCE_LEVEL = 10;
 export const CATALYST_SHARD_COST = 2;
 export const CATALYST_BONUS_PCT = 15;
 export const INFUSE_GOLD_COST = 40;
+export const RANDOM_FORGE_GOLD_COST = 150;
+export const RANDOM_FORGE_SACRIFICE_COUNT = 3;
+
+const RANDOM_FORGE_RARITIES: readonly Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
+const RANDOM_FORGE_RARITY_RANK: Record<Rarity, number> = {
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+  epic: 3,
+  cursed: 3,
+  legendary: 4,
+};
+const RANDOM_FORGE_WEIGHTS = [45, 30, 18, 7] as const;
+
+export interface RandomForgeInfo {
+  canForge: boolean;
+  reason?: string;
+  odds: { rarity: Rarity; chance: number }[];
+}
 
 export const PIGMENT_IDS: readonly string[] = [
   "mat_pigment_red",
@@ -335,6 +360,117 @@ export class ForgeSystem {
       ok: true,
       succeeded: true,
       message: `Chế tạo thành công [${def?.name ?? recipe.resultDefId}]! Đã thêm vào Túi đồ.`,
+    };
+  }
+
+  getRandomForgeInfo(uids: readonly string[], inv: InventorySystem): RandomForgeInfo {
+    if (uids.length !== RANDOM_FORGE_SACRIFICE_COUNT || new Set(uids).size !== uids.length) {
+      return { canForge: false, reason: `Chọn đúng ${RANDOM_FORGE_SACRIFICE_COUNT} trang bị trong túi.`, odds: [] };
+    }
+
+    const sacrifices = uids.map((uid) => inv.bag.find((item) => item.uid === uid));
+    if (sacrifices.some((item) => !item || ITEMS[item.defId]?.category !== "equipment")) {
+      return { canForge: false, reason: "Chỉ có thể hiến trang bị đang nằm trong túi đồ.", odds: [] };
+    }
+    if (
+      sacrifices.some((item) => {
+        const def = ITEMS[item!.defId];
+        return def.dropOnly || def.isHidden || Boolean(def.seasonalBannerId);
+      })
+    ) {
+      return { canForge: false, reason: "Trang bị Độc Lạ, Bí Ẩn hoặc Theo Mùa không thể hiến tế.", odds: [] };
+    }
+
+    const averageRank =
+      sacrifices.reduce((sum, item) => sum + RANDOM_FORGE_RARITY_RANK[ITEMS[item!.defId].rarity], 0) /
+      RANDOM_FORGE_SACRIFICE_COUNT;
+    const minimumRank = Math.min(4, Math.floor(averageRank) + 1);
+    const eligible = RANDOM_FORGE_RARITIES.slice(minimumRank);
+    const rawWeights = eligible.map((_, index) => RANDOM_FORGE_WEIGHTS[index] ?? 0);
+    const totalWeight = rawWeights.reduce((sum, weight) => sum + weight, 0);
+    const odds = eligible.map((rarity, index) => ({
+      rarity,
+      chance: Math.floor((rawWeights[index] / totalWeight) * 100),
+    }));
+    const remainingPercent = 100 - odds.reduce((sum, entry) => sum + entry.chance, 0);
+    const remainderOrder = eligible
+      .map((_, index) => ({
+        index,
+        remainder: ((rawWeights[index] / totalWeight) * 100) % 1,
+      }))
+      .sort((a, b) => b.remainder - a.remainder);
+    for (let i = 0; i < remainingPercent; i++) odds[remainderOrder[i].index].chance += 1;
+    if (inv.gold < RANDOM_FORGE_GOLD_COST) {
+      return { canForge: false, reason: `Cần ${RANDOM_FORGE_GOLD_COST} Vàng.`, odds };
+    }
+    return { canForge: true, odds };
+  }
+
+  forgeRandomEquipment(
+    uids: readonly string[],
+    inv: InventorySystem,
+    classId: ClassId
+  ): ForgeActionResult {
+    const info = this.getRandomForgeInfo(uids, inv);
+    if (!info.canForge) {
+      return { ok: false, succeeded: false, message: info.reason ?? "Chưa đủ điều kiện rèn." };
+    }
+    const sacrificed = uids.map((uid) => inv.bag.find((item) => item.uid === uid)!);
+    const averageRank =
+      sacrificed.reduce((sum, item) => sum + RANDOM_FORGE_RARITY_RANK[ITEMS[item.defId].rarity], 0) /
+      RANDOM_FORGE_SACRIFICE_COUNT;
+    const minimumRank = Math.min(4, Math.floor(averageRank) + 1);
+    const roll = Math.random() * info.odds.reduce((sum, entry) => sum + entry.chance, 0);
+    let remaining = roll;
+    let rarity = info.odds[info.odds.length - 1].rarity;
+    for (const entry of info.odds) {
+      remaining -= entry.chance;
+      if (remaining < 0) {
+        rarity = entry.rarity;
+        break;
+      }
+    }
+
+    const reward = createItemInstance(pickRandomEquipByRarity(rarity, classId), 1, 0);
+    if (RANDOM_FORGE_RARITY_RANK[rarity] > minimumRank && Math.random() < 0.35) {
+      const bonusCount = 1 + Math.floor(Math.random() * 3);
+      const bonusPool: { key: keyof StatBonus; min: number; max: number; label: string }[] = [
+        { key: "atk", min: 2, max: 7, label: "ATK" },
+        { key: "mag", min: 2, max: 7, label: "MAG" },
+        { key: "def", min: 1, max: 5, label: "DEF" },
+        { key: "maxHp", min: 10, max: 35, label: "HP" },
+        { key: "spd", min: 1, max: 6, label: "SPD" },
+        { key: "crit", min: 1, max: 4, label: "CRIT%" },
+      ];
+      const shuffled = [...bonusPool].sort(() => Math.random() - 0.5).slice(0, bonusCount);
+      reward.bonusStats = {};
+      for (const bonus of shuffled) {
+        reward.bonusStats[bonus.key] =
+          bonus.min + Math.floor(Math.random() * (bonus.max - bonus.min + 1));
+      }
+    }
+
+    for (const item of sacrificed) {
+      const index = inv.bag.indexOf(item);
+      if (index >= 0) inv.bag.splice(index, 1);
+    }
+    inv.gold -= RANDOM_FORGE_GOLD_COST;
+    if (!inv.addExistingInstance(reward)) {
+      throw new Error("Random forge could not add the reward after consuming sacrifices.");
+    }
+
+    const def = ITEMS[reward.defId];
+    if (!def) throw new Error(`Random forge generated unknown equipment '${reward.defId}'.`);
+    return {
+      ok: true,
+      succeeded: true,
+      item: reward,
+      rolledBonusText: reward.bonusStats
+        ? Object.entries(reward.bonusStats)
+            .map(([key, value]) => `+${value} ${key.toUpperCase()}`)
+            .join(" · ")
+        : undefined,
+      message: `Lò Rèn Vận Mệnh tiêu hủy ${RANDOM_FORGE_SACRIFICE_COUNT} món và ${RANDOM_FORGE_GOLD_COST} Vàng: nhận [${def.name}] phẩm ${def.rarity.toUpperCase()}${reward.bonusStats ? ` với ${Object.entries(reward.bonusStats).length} dòng phụ!` : "!"}`,
     };
   }
 

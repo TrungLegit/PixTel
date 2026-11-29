@@ -247,6 +247,21 @@
           <div id="home-name-hint" class="home-name-hint">Nhập tên anh hùng của bạn (1–16 ký tự), rồi chọn Class để bắt đầu!</div>
         </div>
 
+        <div class="home-account-panel">
+          <div class="home-account-heading">🔐 TÀI KHOẢN NGƯỜI CHƠI</div>
+          <div id="home-account-status" class="home-account-status" role="status">Khách — tiến trình được lưu riêng trên thiết bị này.</div>
+          <div id="home-account-form" class="home-account-form">
+            <input id="home-account-username" class="home-account-input" type="text" minlength="3" maxlength="16" placeholder="Tên đăng nhập (3–16 ký tự)" autocomplete="username" spellcheck="false" />
+            <input id="home-account-password" class="home-account-input" type="password" minlength="10" maxlength="128" placeholder="Mật khẩu (ít nhất 10 ký tự)" autocomplete="current-password" />
+            <div class="home-account-buttons">
+              <button id="btn-account-login" class="px-btn sm" type="button">ĐĂNG NHẬP</button>
+              <button id="btn-account-register" class="px-btn sm primary" type="button">TẠO TÀI KHOẢN</button>
+            </div>
+          </div>
+          <button id="btn-account-logout" class="px-btn sm hidden" type="button">ĐĂNG XUẤT</button>
+          <div class="home-account-note">Mật khẩu được băm trên máy chủ, không lưu trong trình duyệt. Tên đăng nhập không phân biệt hoa/thường.</div>
+        </div>
+
         <div class="home-actions">
           <button id="btn-home-continue" class="px-btn good big hidden" type="button">▶ TIẾP TỤC PHIÊU LƯU</button>
           <button id="btn-home-next-class" class="px-btn primary big home-cta-btn" type="button">⚔ TIẾP TỤC → CHỌN CLASS</button>
@@ -442,6 +457,7 @@
           <div class="forge-tabs">
             <button id="forge-tab-enhance" class="px-btn active">✡ LUYỆN MA TRẬN & KHẢM SẮC (+0 → +10)</button>
             <button id="forge-tab-craft" class="px-btn">⚒ CHẾ TẠO (LAM / TÍM / CAM / CỔ VẬT)</button>
+            <button id="forge-tab-random" class="px-btn">🎲 HIẾN TẾ & RÈN NGẪU NHIÊN</button>
           </div>
           <div class="forge-banner-hint">Tụ linh trận pháp để +1 & thức tỉnh dòng phụ · +5 mở khe Sắc Tố!</div>
         </div>

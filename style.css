@@ -5028,6 +5028,66 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   color: #a8d8ff;
 }
 
+.home-account-panel {
+  width: 100%;
+  padding: 9px 12px;
+  border: 2px solid #3c4875;
+  background: #101325;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home-account-heading {
+  color: #5ef2ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.home-account-status,
+.home-account-note {
+  color: #bdc9df;
+  font-size: 11px;
+}
+
+.home-account-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.home-account-input {
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid #53618f;
+  background: #080a16;
+  color: #fff;
+  font: inherit;
+}
+
+.home-account-buttons {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.home-account-note {
+  color: #8d9ab8;
+}
+
+.rng-sacrifice-card {
+  width: 100%;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rng-sacrifice-card.selected {
+  box-shadow: inset 0 0 0 1px #ffe066, 0 0 10px rgba(255, 224, 102, 0.18);
+}
+
 .home-actions {
   width: 100%;
   display: flex;

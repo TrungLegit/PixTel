@@ -6,6 +6,7 @@ import type { PixelfxFrame, PixelfxInstance } from "../vfx/pixelfxTypes";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../utils/playerName";
+import { AccountClient, type PlayerAccount } from "../net/accountClient";
 import { renderPixtelLogo } from "./pixelLogo";
 
 const LAST_NAME_KEY = "pixtel_last_player_name";
@@ -62,6 +63,15 @@ export class HomeScreenUI {
   private lastT = 0;
   private animT = 0;
   private game: PixTelOpenWorldGame;
+  private accountRestorePending = true;
+  private readonly accountClient = new AccountClient();
+  private readonly accountStatusEl: HTMLElement;
+  private readonly accountFormEl: HTMLElement;
+  private readonly accountUsernameInput: HTMLInputElement;
+  private readonly accountPasswordInput: HTMLInputElement;
+  private readonly accountLoginButton: HTMLButtonElement;
+  private readonly accountRegisterButton: HTMLButtonElement;
+  private readonly accountLogoutButton: HTMLButtonElement;
 
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
@@ -83,6 +93,13 @@ export class HomeScreenUI {
     this.nameHintEl = document.getElementById("home-name-hint")!;
     this.continueBtn = document.getElementById("btn-home-continue") as HTMLButtonElement;
     this.inviteBannerEl = document.getElementById("home-room-invite-banner")!;
+    this.accountStatusEl = document.getElementById("home-account-status")!;
+    this.accountFormEl = document.getElementById("home-account-form")!;
+    this.accountUsernameInput = document.getElementById("home-account-username") as HTMLInputElement;
+    this.accountPasswordInput = document.getElementById("home-account-password") as HTMLInputElement;
+    this.accountLoginButton = document.getElementById("btn-account-login") as HTMLButtonElement;
+    this.accountRegisterButton = document.getElementById("btn-account-register") as HTMLButtonElement;
+    this.accountLogoutButton = document.getElementById("btn-account-logout") as HTMLButtonElement;
 
     const w = this.bgCanvas.width;
     const h = this.bgCanvas.height;
@@ -167,6 +184,95 @@ export class HomeScreenUI {
       sfx.playUiClick();
       this.game.openTutorialFromTitle("home");
     });
+
+    this.accountLoginButton.addEventListener("click", () => void this._authenticateAccount(false));
+    this.accountRegisterButton.addEventListener("click", () => void this._authenticateAccount(true));
+    this.accountLogoutButton.addEventListener("click", () => void this._logoutAccount());
+    this._setTitleActionsDisabled(true);
+    void this._restoreAccount();
+  }
+
+  private async _restoreAccount() {
+    try {
+      const account = await this.accountClient.restore();
+      this._setAccount(account);
+      if (!this.root.classList.contains("hidden")) this.show();
+    } catch (error) {
+      this.accountStatusEl.textContent =
+        error instanceof Error ? error.message : "Không thể khôi phục phiên tài khoản.";
+      this.accountStatusEl.style.color = "#ff8899";
+    } finally {
+      this.accountRestorePending = false;
+      this._setTitleActionsDisabled(false);
+    }
+  }
+
+  private _setTitleActionsDisabled(disabled: boolean) {
+    for (const selector of [
+      "#btn-account-login",
+      "#btn-account-register",
+      "#btn-home-continue",
+      "#btn-home-next-class",
+      "#btn-home-watch-story",
+      "#btn-home-coop",
+      "#btn-home-tutorial",
+    ]) {
+      const button = document.querySelector<HTMLButtonElement>(selector);
+      if (button) button.disabled = disabled;
+    }
+  }
+
+  private async _authenticateAccount(register: boolean) {
+    const username = this.accountUsernameInput.value.trim();
+    const password = this.accountPasswordInput.value;
+    this.accountLoginButton.disabled = true;
+    this.accountRegisterButton.disabled = true;
+    this.accountStatusEl.textContent = register ? "Đang tạo tài khoản..." : "Đang đăng nhập...";
+    this.accountStatusEl.style.color = "#bdc9df";
+    try {
+      const account = register
+        ? await this.accountClient.register(username, password)
+        : await this.accountClient.login(username, password);
+      this.accountPasswordInput.value = "";
+      this._setAccount(account);
+      this.show();
+    } catch (error) {
+      this.accountStatusEl.textContent =
+        error instanceof Error ? error.message : "Không thể xác thực tài khoản.";
+      this.accountStatusEl.style.color = "#ff8899";
+    } finally {
+      this.accountLoginButton.disabled = false;
+      this.accountRegisterButton.disabled = false;
+    }
+  }
+
+  private async _logoutAccount() {
+    this.accountLogoutButton.disabled = true;
+    try {
+      await this.accountClient.logout();
+      this._setAccount(null);
+      this.show();
+    } catch (error) {
+      this.game.saveSys.setAccountScope(null);
+      this._setAccount(null);
+      this.accountStatusEl.textContent =
+        error instanceof Error ? `Đã xóa phiên trên thiết bị; máy chủ chưa xác nhận đăng xuất: ${error.message}` :
+          "Đã xóa phiên trên thiết bị; máy chủ chưa xác nhận đăng xuất.";
+      this.accountStatusEl.style.color = "#ffcc66";
+      this.show();
+    } finally {
+      this.accountLogoutButton.disabled = false;
+    }
+  }
+
+  private _setAccount(account: PlayerAccount | null) {
+    this.game.saveSys.setAccountScope(account?.username ?? null);
+    this.accountFormEl.classList.toggle("hidden", Boolean(account));
+    this.accountLogoutButton.classList.toggle("hidden", !account);
+    this.accountStatusEl.textContent = account
+      ? `Đã đăng nhập: ${account.username} · tiến trình được lưu riêng theo tài khoản trên thiết bị này.`
+      : "Khách — tiến trình được lưu riêng trên thiết bị này.";
+    this.accountStatusEl.style.color = account ? "#70f0b4" : "#bdc9df";
   }
 
   setPendingRoomInvite(code: string) {
@@ -233,6 +339,7 @@ export class HomeScreenUI {
   }
 
   private _proceedToClassSelect() {
+    if (this.accountRestorePending) return;
     sfx.unlock();
     const chosen = this._resolveValidName(true);
     if (!chosen) {

@@ -9,10 +9,15 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.3` — Hybrid Retro 16-Bit JRPG SFX Engine (`22050 Hz` Mono `-3 dBFS` `.ogg/.mp3` + Web Audio API `0 KB` Procedural Synth, 9-Element & 4-Class Voices, NPC Typewriter Blips, 2D Spatial Co-op Audio & Offline PWA SFX Cache) + trọn bộ `v3.2.6` Zero-Overlap HUD
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.4` — Tài Khoản Người Chơi Riêng Tư, Lò Rèn Vận Mệnh RNG & Footstep SFX dịu hơn, trên nền Hybrid Retro 16-Bit JRPG SFX `v3.3` + Zero-Overlap HUD `v3.2.6`
 - **Commit mới nhất trên `main`:** `9b560f4` + `v3.3` Hybrid 16-Bit JRPG SFX Architecture (`2026-11-26`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **PIXTEL v3.4 — Tài Khoản Riêng Tư, Hiến Tế Rèn RNG & Bước Chân Êm Hơn:**
+    - **Đăng ký / đăng nhập người chơi (`server/accountAuth.ts`, `server/coopServer.ts`, `src/net/accountClient.ts`):** Username 3–16 ký tự không phân biệt hoa/thường và duy nhất trên máy chủ; mật khẩu 10–128 ký tự được băm `scrypt` với salt riêng, không lưu hoặc trả lại dạng rõ; token phiên ngẫu nhiên 256-bit hết hạn sau 12 giờ, có thể thu hồi, giới hạn thử đăng nhập và kiểm tra HTTPS/CORS.
+    - **Riêng tư tiến trình & title screen:** Thêm giao diện đăng ký/đăng nhập/đăng xuất nhưng vẫn cho phép chơi Khách; token chỉ ở `sessionStorage`; Save và mở khóa bí mật được namespace theo username, không trộn lẫn với Save Khách hoặc tài khoản khác. Tệp tài khoản máy chủ mặc định `.data/accounts.json` bị git-ignore, thư mục `0700`, tệp `0600`; dữ liệu hiện lưu cục bộ theo trình duyệt, chưa phải cloud save.
+    - **Âm thanh bước chân:** Giảm gain đi bộ/chạy từ `0.26/0.34` xuống `0.11/0.16`, lọc noise meadow/nước mềm hơn, giãn nhịp local lên `390/285 ms` và Co-op lên `300 ms` để giảm tiếng xào xạt lặp dày.
+    - **Lò Rèn Vận Mệnh:** Thêm tab hiến tế đúng 3 trang bị trong túi + `150G`; phẩm chất nhận được cao hơn phẩm chất trung bình của 3 món, hiển thị tỉ lệ RNG trước khi rèn và có cơ hội nhận dòng phụ ngẫu nhiên. Trang bị Độc Lạ, Bí Ẩn/Theo Mùa và đồ đang mặc không thể bị chọn làm nguyên liệu.
   - **PIXTEL v3.3 — Hệ Thống Âm Thanh Hiệu Ứng (SFX) Lai Retro 16-Bit JRPG Tối Ưu Mobile, Co-op & Offline PWA:**
     - **Pipeline chuẩn hóa âm thanh (`scripts/convert_sfx.py`, `npm run sfx`):** Xử lý nguồn `.wav/.ogg/.mp3` từ `raw_sfx/` (kèm `--seed-cc0` tự tổng hợp 16 clip CC0 sạch bản quyền khi thư mục trống) sang `public/sfx/` theo chuẩn Retro 16-bit (`22050 Hz`, `Mono`, chuẩn hóa đỉnh `-3.0 dBFS`), xuất đồng thời `.ogg` (`105.8 KB` cho Chrome/Android) & `.mp3` (`57.6 KB` `64kbps` cho Safari iOS PWA) cùng `public/sfx/manifest.json`.
     - **Bộ máy âm thanh lai (`src/audio/chiptuneSynth.ts`):** Kết hợp tổng hợp Web Audio API độ trễ `0 ms` (đòn đánh/tụ lực/tuyệt kỹ `[Q]` riêng cho 4 Class, 41 kỹ năng vũ khí `[E]`, toàn bộ 9 nguyên tố & 28+1 phản ứng nguyên tố, giọng bíp máy chữ riêng từng NPC/Boss/Class, âm thanh Lò Rèn/Đổi Mệnh/Khảm Sắc/Kiểm tra vật phẩm) với bộ nạp `AudioBuffer` bất đồng bộ (tự động fallback tức thì sang Web Audio API nếu file thiếu/chưa nạp, tự thử chéo `.ogg` ↔ `.mp3`, tự mở khóa `AudioContext` cảm ứng iOS/Android, giới hạn đa âm di động & dùng chung bộ đệm nhiễu LFSR `0 GC`).
@@ -49,6 +54,19 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-11-29 14:17 UTC] — GitHub Copilot — Tài Khoản Riêng Tư, Bước Chân Êm Hơn & Lò Rèn Vận Mệnh RNG
+- **Commit / Branch:** `main` (working tree; chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.4` — Player Accounts, Footstep Polish & Randomized Forge
+- **Đã làm (Done):**
+  - Tạo API đăng ký/đăng nhập/khôi phục/thu hồi phiên trên Co-op server; username duy nhất không phân biệt hoa/thường, hash `scrypt`+salt, token 256-bit hết hạn 12 giờ, giới hạn thử, CORS allowlist và từ chối HTTP không an toàn ngoài loopback.
+  - Thêm form tài khoản tại title screen; chỉ lưu token phiên trong `sessionStorage`, namespace Save/mở khóa bí mật theo account và giữ nguyên chế độ Khách.
+  - Giảm độ lớn, tần suất và dải noise của bước chân local lẫn âm thanh bước chân không gian Co-op.
+  - Thêm lò rèn RNG hiến tế 3 trang bị + `150G`, hiển thị odds, bảo vệ đồ drop-only/ẩn/theo mùa và sinh phần thưởng từ pool trang bị hợp lệ.
+- **File chính đã sửa / thêm:** `server/accountAuth.ts`, `server/coopServer.ts`, `src/net/accountClient.ts`, `src/systems/saveSystem.ts`, `src/ui/HomeScreen.ts`, `index.html`, `style.css`, `vite.config.ts`, `.gitignore`, `src/audio/chiptuneSynth.ts`, `src/systems/forgeSystem.ts`, `src/ui/ForgeModal.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/*`
+- **Kiểm tra (Verified):** `npm run typecheck`, `npm test` (**20/20**), `npm run build`, TypeScript kiểm tra server riêng và `git diff --check` đều đạt.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Chạy `npm run server` cùng `npm run dev` để dùng API cục bộ (Vite proxy `/api`). GitHub Pages không cung cấp backend tài khoản; production cần deploy Co-op server qua TLS reverse proxy tin cậy, đặt `PIXTEL_TRUST_PROXY=1`, `PIXTEL_ACCOUNT_STORE`, `PIXTEL_ALLOWED_ORIGINS` và build frontend với `VITE_ACCOUNT_API_URL=https://<account-api-origin>`. Save account chỉ namespace riêng trên trình duyệt, chưa đồng bộ cloud; Save Khách cũ vẫn nguyên trạng và không tự nhập vào account.
+- **Gợi ý bước tiếp theo (Next Steps):** Cấu hình/deploy API HTTPS cho môi trường production rồi kiểm thử tạo tài khoản và khôi phục phiên từ GitHub Pages.
 
 ### [2026-11-26 16:08 UTC] — chu0n6-iot (Antigravity) — Xây Dựng & Tích Hợp Hệ Thống SFX Lai Retro 16-Bit JRPG (Mobile · Co-op Không Gian 2D · Offline PWA)
 - **Commit / Branch:** `main`
