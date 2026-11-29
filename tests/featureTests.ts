@@ -504,11 +504,52 @@ runTest("Storyline, 8 Lore Tablets, Map Walkability & 5-Act Quests", () => {
     assert.ok(reward && reward.gold > 0 && reward.xp > 0);
     assert.equal(qs.getState(mq.id), "completed");
   }
+
+  const guided = new QuestSystem();
+  guided.reset();
+  assert.equal(guided.acceptFirstAvailableMainQuest()?.id, "q_intro_slime");
+  assert.equal(guided.getState("q_intro_slime"), "active");
+  assert.equal(guided.acceptFirstAvailableMainQuest(), null);
+  guided.recordEvent("kill_enemy", "null_slime", 5);
+  assert.ok(guided.turnInQuest("q_intro_slime"));
+  assert.equal(guided.acceptNextMainQuest("q_intro_slime")?.id, "q_lore_echo");
+  assert.equal(guided.getState("q_lore_echo"), "active");
 });
 
 // ============================================================================
 // 2. COMBAT RHYTHM: 4-CLASS 3-STEP COMBO, DASH-OFFSET, CHROMA DODGE & JUST-CHARGE
 // ============================================================================
+runTest("Overleveled players deal reduced damage to low-level enemies", () => {
+  const ordinary = makeTestHarness();
+  ordinary.spawner.enemies.length = 0;
+  ordinary.player.level = 1;
+  const ordinaryTarget = spawnDummyEnemy(ordinary.spawner, ordinary.player.x + 24, ordinary.player.y, "null_slime");
+  ordinaryTarget.hp = 10000;
+  ordinaryTarget.maxHp = 10000;
+  ordinaryTarget.level = 1;
+  ordinary.combat.damageEnemy(ordinary.ctx, ordinaryTarget, 100, false);
+  const ordinaryDamage = 10000 - ordinaryTarget.hp;
+
+  const overleveled = makeTestHarness();
+  overleveled.spawner.enemies.length = 0;
+  overleveled.player.level = 19;
+  const overleveledTarget = spawnDummyEnemy(overleveled.spawner, overleveled.player.x + 24, overleveled.player.y, "null_slime");
+  overleveledTarget.hp = 10000;
+  overleveledTarget.maxHp = 10000;
+  overleveledTarget.level = 1;
+  overleveled.combat.damageEnemy(overleveled.ctx, overleveledTarget, 100, false);
+  const overleveledDamage = 10000 - overleveledTarget.hp;
+
+  assert.ok(overleveledDamage < ordinaryDamage * 0.35);
+
+  const scaledSpawner = new WorldSpawner();
+  scaledSpawner.reset();
+  const starterMob = scaledSpawner.enemies.find((enemy) => enemy.campId === "camp_meadow_1");
+  const finalBoss = scaledSpawner.enemies.find((enemy) => enemy.defId === "boss_the_eraser");
+  assert.equal(starterMob?.maxHp, ENEMIES.null_slime.maxHp);
+  assert.ok(finalBoss && finalBoss.maxHp > ENEMIES.boss_the_eraser.maxHp * 1.5);
+});
+
 runTest("Combat Rhythm: 3-Step Combos, Dash-Offset, Chroma Dodge & Just-Charge", () => {
   for (const c of CLASSES) {
     const h = makeTestHarness(c.id);
@@ -2684,6 +2725,47 @@ async function runAsyncSuitesAndPrint() {
     const mobStartY = sharedMob.y;
     hostGame.step(0.1);
     assert.ok(sharedMob.y > mobStartY, "Enemy chases toward Shield-Guarding Prism Knight teammate due to tank threat priority");
+
+    const coOpLowMob = spawnDummyEnemy(hostGame.spawner, 54 * TILE_SIZE, 50 * TILE_SIZE, "ash_hopper");
+    coOpLowMob.hp = 10000;
+    coOpLowMob.maxHp = 10000;
+    hostGame.tickNetwork(0.5);
+    await waitUntil(() => guestGame.spawner.enemies.some((enemy) => enemy.uid === coOpLowMob.uid));
+    guestGame.player.level = 1;
+    guestGame.tickNetwork(0.2);
+    await waitUntil(() => hostGame.remotePlayers.get(guestGame.coop.localId)?.snap.level === 1);
+    const guestLowMob = guestGame.spawner.enemies.find((enemy) => enemy.uid === coOpLowMob.uid)!;
+    guestGame.combat.damageEnemy(
+      (guestGame as unknown as { _makeCombatContext: () => CombatContext })._makeCombatContext(),
+      guestLowMob,
+      100,
+      false
+    );
+    await waitUntil(() => coOpLowMob.hp < 10000);
+    const underleveledDamage = 10000 - coOpLowMob.hp;
+
+    const coOpHighMob = spawnDummyEnemy(hostGame.spawner, 56 * TILE_SIZE, 50 * TILE_SIZE, "ash_hopper");
+    coOpHighMob.hp = 10000;
+    coOpHighMob.maxHp = 10000;
+    hostGame.tickNetwork(0.5);
+    await waitUntil(() => guestGame.spawner.enemies.some((enemy) => enemy.uid === coOpHighMob.uid));
+    guestGame.player.level = 19;
+    guestGame.tickNetwork(0.2);
+    await waitUntil(() => hostGame.remotePlayers.get(guestGame.coop.localId)?.snap.level === 19);
+    const guestHighMob = guestGame.spawner.enemies.find((enemy) => enemy.uid === coOpHighMob.uid)!;
+    guestGame.combat.damageEnemy(
+      (guestGame as unknown as { _makeCombatContext: () => CombatContext })._makeCombatContext(),
+      guestHighMob,
+      100,
+      false
+    );
+    await waitUntil(() => coOpHighMob.hp < 10000);
+    assert.ok(
+      10000 - coOpHighMob.hp < underleveledDamage * 0.35,
+      "Host applies overlevel damage reduction using the guest's synchronized player level"
+    );
+    guestGame.player.level = 10;
+    guestGame.tickNetwork(0.2);
 
     // 4. Cross-Player 9-Element Pairwise Reaction (Host applies `void` Primer -> Guest detonates with `fire`!)
     sharedMob.element = null;

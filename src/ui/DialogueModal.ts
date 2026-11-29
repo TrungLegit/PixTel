@@ -357,6 +357,10 @@ export class DialogueModalUI {
         this.game.gainXp(reward.xp);
         sfx.playLevelUp();
         this.game.uiToast(`Hoàn thành "${reward.quest.title}"! +${reward.gold}G, +${reward.xp} XP!`, "epic");
+        const nextMainQuest = this.game.quests.acceptNextMainQuest(reward.quest.id);
+        if (nextMainQuest) {
+          this.game.uiToast(`Nhiệm vụ tiếp theo: ${nextMainQuest.title}. La bàn góc phải đang dẫn đường!`, "good");
+        }
         this.game.saveGame(false);
         this.game.refreshHud();
         this.render();

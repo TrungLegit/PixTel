@@ -162,6 +162,17 @@ export class WorldSpawner {
     for (const entry of camp.def.enemies) {
       const edef = ENEMIES[entry.typeId];
       if (!edef) continue;
+      const regionScale = {
+        town: 1,
+        meadow: 1,
+        quartz: 1.1,
+        amber: 1.22,
+        ruins: 1.35,
+      }[camp.def.biome];
+      const bossScale = edef.isBoss ? 1.15 : 1;
+      const hp = Math.round(edef.maxHp * regionScale * bossScale);
+      const atk = Math.round(edef.atk * (1 + (regionScale - 1) * 0.45) * (edef.isBoss ? 1.1 : 1));
+      const enemyDef = Math.round(edef.def * (1 + (regionScale - 1) * 0.35) * (edef.isBoss ? 1.08 : 1));
       for (let i = 0; i < entry.count; i++) {
         const ang = (slot * 2.1) + 0.4;
         const dist = edef.isBoss ? 0 : 18 + (slot % 3) * 14;
@@ -170,7 +181,7 @@ export class WorldSpawner {
         slot++;
 
         // Non-boss bruisers get their bleachShield right away; Bosses activate bleachShield on Phase transitions (and start with 40% initial armor)
-        const maxShield = edef.bleachShield ?? 0;
+        const maxShield = Math.round((edef.bleachShield ?? 0) * (1 + (regionScale - 1) * 0.5) * (edef.isBoss ? 1.1 : 1));
         const initShield = edef.isBoss ? Math.round(maxShield * 0.4) : maxShield;
 
         this.enemies.push({
@@ -187,10 +198,10 @@ export class WorldSpawner {
           facing: 1,
           facingDir: "down",
           radius: edef.radius,
-          hp: edef.maxHp,
-          maxHp: edef.maxHp,
-          atk: edef.atk,
-          def: edef.def,
+          hp,
+          maxHp: hp,
+          atk,
+          def: enemyDef,
           spd: edef.spd,
           level: edef.level,
           isBoss: !!edef.isBoss,

@@ -76,6 +76,9 @@ export class HudUI {
     this.tutorialBannerEl = document.getElementById("hud-tutorial-banner");
     this.partyBoxEl = document.getElementById("hud-party-box");
     this.skillTooltipEl = document.getElementById("hud-skill-tooltip");
+    document.getElementById("hud-objective-guide")?.addEventListener("click", () => {
+      this.game.toggleModal("world_map");
+    });
 
     onCodixelReady(() => {
       this.cachedHotbarIcons.fill("");
@@ -435,10 +438,24 @@ export class HudUI {
     }
 
     // Quest Tracker (Right Panel)
+    const guide = document.getElementById("hud-objective-guide");
+    const guideTarget = this.game.getQuestGuideTarget();
+    if (guide && guideTarget) {
+      guide.classList.remove("hidden");
+      document.getElementById("hud-guide-label")!.textContent = guideTarget.label;
+      document.getElementById("hud-guide-distance")!.textContent =
+        `${Math.round(Math.hypot(guideTarget.x - p.x, guideTarget.y - p.y) / TILE_SIZE)} ô`;
+      const angle = Math.atan2(guideTarget.y - p.y, guideTarget.x - p.x);
+      document.getElementById("hud-guide-arrow")!.style.transform =
+        `rotate(${angle * (180 / Math.PI)}deg)`;
+    } else {
+      guide?.classList.add("hidden");
+    }
+
     const tracker = document.getElementById("hud-quest-list")!;
     const tracked = this.game.quests.getTrackedQuests();
     if (tracked.length === 0) {
-      tracker.innerHTML = `<div class="qt-empty">Gặp <b style="color:#ffe066">Trưởng Làng Elian [F]</b> để nhận nhiệm vụ hoặc bấm <b style="color:#5ef2ff">[J]</b> đọc Biên Niên Sử!</div>`;
+      tracker.innerHTML = `<div class="qt-empty">Nhấn <b style="color:#5ef2ff">[J]</b> để xem Biên Niên Sử.</div>`;
     } else {
       tracker.innerHTML = tracked
         .slice(0, 3)

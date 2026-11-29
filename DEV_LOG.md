@@ -9,10 +9,14 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.4` — Tài Khoản Người Chơi Riêng Tư, Lò Rèn Vận Mệnh RNG & Footstep SFX dịu hơn, trên nền Hybrid Retro 16-Bit JRPG SFX `v3.3` + Zero-Overlap HUD `v3.2.6`
-- **Commit mới nhất trên `main`:** `9b560f4` + `v3.3` Hybrid 16-Bit JRPG SFX Architecture (`2026-11-26`)
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.5` — Dẫn Đường Cốt Truyện, Độ Khó Theo Vùng & Co-op Công Bằng, trên nền Tài Khoản Riêng Tư / Lò Rèn Vận Mệnh / Footstep SFX `v3.4`
+- **Commit mới nhất trên `main`:** Bản cập nhật gameplay `v3.5` (`2026-11-29`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **PIXTEL v3.5 — Dẫn Đường Nhiệm Vụ & Cân Bằng Co-op:**
+    - Tự nhận nhiệm vụ chính đầu tiên và tự mở nhiệm vụ kế tiếp sau khi trả nhiệm vụ trước; HUD hiển thị la bàn hướng, tên mục tiêu, khoảng cách và mở bản đồ thế giới khi nhấn.
+    - Quái tăng HP/ATK/DEF theo biome, Boss có thêm độ bền; sát thương giảm dần khi người chơi vượt cấp quái để hạn chế gánh đội bằng chênh lệch cấp.
+    - Host Co-op lấy cấp người đánh từ trạng thái người chơi đã đồng bộ và kiểm tra định danh người gửi thay vì tin trường cấp trong hit-packet.
   - **PIXTEL v3.4 — Tài Khoản Riêng Tư, Hiến Tế Rèn RNG & Bước Chân Êm Hơn:**
     - **Đăng ký / đăng nhập người chơi (`server/accountAuth.ts`, `server/coopServer.ts`, `src/net/accountClient.ts`):** Username 3–16 ký tự không phân biệt hoa/thường và duy nhất trên máy chủ; mật khẩu 10–128 ký tự được băm `scrypt` với salt riêng, không lưu hoặc trả lại dạng rõ; token phiên ngẫu nhiên 256-bit hết hạn sau 12 giờ, có thể thu hồi, giới hạn thử đăng nhập và kiểm tra HTTPS/CORS.
     - **Riêng tư tiến trình & title screen:** Thêm giao diện đăng ký/đăng nhập/đăng xuất nhưng vẫn cho phép chơi Khách; token chỉ ở `sessionStorage`; Save và mở khóa bí mật được namespace theo username, không trộn lẫn với Save Khách hoặc tài khoản khác. Tệp tài khoản máy chủ mặc định `.data/accounts.json` bị git-ignore, thư mục `0700`, tệp `0600`; dữ liệu hiện lưu cục bộ theo trình duyệt, chưa phải cloud save.
@@ -54,6 +58,19 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-11-29 14:42 UTC] — GitHub Copilot — Dẫn Đường Nhiệm Vụ, Tăng Độ Khó & Cân Bằng Co-op
+- **Commit / Branch:** `main` (dựa trên `de817bc`)
+- **Giai đoạn / Version:** `PIXTEL v3.5` — Guided Main Quests, Regional Challenge & Fair Co-op Damage
+- **Đã làm (Done):**
+  - Tự nhận nhiệm vụ cốt truyện đầu tiên khi bắt đầu game/tiếp tục save cũ; sau khi trả nhiệm vụ chính, tự nhận nhiệm vụ kế tiếp.
+  - Thêm la bàn mục tiêu trên HUD: tên đích, hướng, khoảng cách; mục tiêu hoàn thành dẫn về NPC để trả thưởng, nhấn la bàn mở bản đồ.
+  - Tăng dần HP/ATK/DEF/Giáp Trắng quái theo biome và thêm hệ số riêng cho Boss; sát thương người chơi vượt cấp quái giảm dần đến mức sàn.
+  - Host Co-op xác minh ID người gửi, dùng cấp từ snapshot của đúng người chơi thay vì tin cấp trong packet; bổ sung kiểm thử WebSocket hai cấp người đánh thực tế.
+- **File chính đã sửa / thêm:** `src/game.ts`, `src/systems/questSystem.ts`, `src/systems/combat.ts`, `src/world/spawner.ts`, `src/net/protocol.ts`, `src/ui/HUD.ts`, `src/ui/DialogueModal.ts`, `index.html`, `style.css`, `tests/featureTests.ts`, `.brain/*`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck`, `npm test` (**21/21**), `npm run build`, `git diff --check`; Playwright gameplay: tạo nhân vật mới, xác nhận quest đầu tự active/la bàn hiện mục tiêu, hạ 5 Slime qua combat runtime, trả quest trong hội thoại và xác nhận quest kế tiếp tự active/được dẫn tới Bia Ký.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Không có. Build thành công nhưng vẫn hiện cảnh báo bundle JavaScript lớn hơn `500 kB`.
+- **Gợi ý bước tiếp theo (Next Steps):** Thử nghiệm co-op nhiều người ở các cấp khác nhau và điều chỉnh HP/ATK Boss theo thời gian hạ thực tế.
 
 ### [2026-11-29 14:17 UTC] — GitHub Copilot — Tài Khoản Riêng Tư, Bước Chân Êm Hơn & Lò Rèn Vận Mệnh RNG
 - **Commit / Branch:** `main` (working tree; chưa commit)

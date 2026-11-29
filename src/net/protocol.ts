@@ -136,7 +136,6 @@ export type NetGamePacket =
   | {
       type: "hit_enemy";
       attackerId: string;
-      attackerLevel: number;
       enemyUid: number;
       rawDamage: number;
       crit: boolean;

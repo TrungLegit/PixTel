@@ -17,6 +17,8 @@ import {
   TOWN_NPCS,
   WAYPOINTS,
   WORLD_H,
+  WORLD_CAMPS,
+  WORLD_RESOURCES,
   WORLD_W,
 } from "./data/worldConfig";
 import {
@@ -501,6 +503,7 @@ export class PixTelOpenWorldGame {
       this.inv.stash.push(createItemInstance(starterWeaponId, 1, 0));
     }
     this.quests.reset();
+    this.quests.acceptFirstAvailableMainQuest();
     this.gacha.reset();
     this.itemEffects.reset();
     this.colorSys.reset();
@@ -585,6 +588,7 @@ export class PixTelOpenWorldGame {
     });
     const unequipped = this.inv.unequipIncompatibleForClass(data.classId);
     this.quests.loadState(data.quests);
+    this.quests.acceptFirstAvailableMainQuest();
     this.gacha.importState(data.gachaState);
     this.colorSys.loadUnlocked(data.unlockedWaypoints);
     this.discoveredLore = new Set(data.discoveredLore ?? []);
@@ -1495,22 +1499,27 @@ export class PixTelOpenWorldGame {
 
     if (pkt.type === "hit_enemy") {
       if (!this.coop.isHost) return;
+      const attacker = this.remotePlayers.get(fromId);
+      if (!attacker || pkt.attackerId !== fromId) return;
       const target = this.spawner.enemies.find((e) => e.uid === pkt.enemyUid);
       if (!target || target.hp <= 0) return;
       const savedLv = this.player.level;
-      this.player.level = Math.max(savedLv, pkt.attackerLevel);
-      this.combat.damageEnemy(
-        this._makeCombatContext(),
-        target,
-        pkt.rawDamage,
-        pkt.crit,
-        pkt.hitPreset,
-        pkt.element,
-        pkt.kbX,
-        pkt.kbY,
-        pkt.poiseMult
-      );
-      this.player.level = savedLv;
+      this.player.level = Math.max(1, attacker.snap.level);
+      try {
+        this.combat.damageEnemy(
+          this._makeCombatContext(),
+          target,
+          pkt.rawDamage,
+          pkt.crit,
+          pkt.hitPreset,
+          pkt.element,
+          pkt.kbX,
+          pkt.kbY,
+          pkt.poiseMult
+        );
+      } finally {
+        this.player.level = savedLv;
+      }
       return;
     }
 
@@ -2177,6 +2186,114 @@ export class PixTelOpenWorldGame {
     return best;
   }
 
+  getQuestGuideTarget(): { x: number; y: number; label: string } | null {
+    const tracked = this.quests.getTrackedQuests()[0];
+    if (!tracked) return null;
+    const { def, progress } = tracked;
+    const questGiver = TOWN_NPCS.find((npc) => npc.id === def.giverNpcId);
+    if (progress.state === "completable") {
+      return questGiver
+        ? {
+            x: questGiver.tx * TILE_SIZE + 8,
+            y: questGiver.ty * TILE_SIZE + 8,
+            label: `Trả nhiệm vụ: ${questGiver.name} [F]`,
+          }
+        : null;
+    }
+
+    const objective = def.objectives.find(
+      (item) => (progress.counts[item.id] ?? 0) < item.required
+    );
+    if (!objective) return null;
+    const nearest = <T extends { x: number; y: number }>(items: T[]) =>
+      items
+        .map((item) => ({ item, distance: Math.hypot(item.x - this.player.x, item.y - this.player.y) }))
+        .sort((a, b) => a.distance - b.distance)[0]?.item;
+
+    let target: { x: number; y: number; label: string } | undefined;
+    if (objective.kind === "enhance_item" || objective.kind === "infuse_item") {
+      const smith = TOWN_NPCS.find((npc) => npc.kind === "blacksmith");
+      if (smith) {
+        target = {
+          x: smith.tx * TILE_SIZE + 8,
+          y: smith.ty * TILE_SIZE + 8,
+          label: `${objective.label} · ${smith.name}`,
+        };
+      }
+    } else if (objective.kind === "activate_waypoint") {
+      const wp = nearest(
+        WAYPOINTS.filter((waypoint) => !this.colorSys.unlockedWaypoints.has(waypoint.id)).map((waypoint) => ({
+          x: waypoint.tx * TILE_SIZE + 8,
+          y: waypoint.ty * TILE_SIZE + 8,
+          name: waypoint.name,
+        }))
+      );
+      if (wp) target = { x: wp.x, y: wp.y, label: wp.name };
+    } else if (objective.kind === "read_lore") {
+      const lore = nearest(
+        LORE_TABLETS.filter((tablet) => !this.discoveredLore.has(tablet.id) &&
+          (!objective.targetId || tablet.id === objective.targetId)).map((tablet) => ({
+          x: tablet.tx * TILE_SIZE + 8,
+          y: tablet.ty * TILE_SIZE + 8,
+          name: tablet.title,
+        }))
+      );
+      if (lore) target = { x: lore.x, y: lore.y, label: lore.name };
+    } else if (objective.kind === "mine_resource") {
+      const resource = nearest(this.spawner.resources.filter((node) => node.alive));
+      if (resource) {
+        target = {
+          x: resource.x,
+          y: resource.y,
+          label: objective.label,
+        };
+      } else {
+        const node = nearest(
+          WORLD_RESOURCES.map((item) => ({
+            x: item.tx * TILE_SIZE + 8,
+            y: item.ty * TILE_SIZE + 8,
+          }))
+        );
+        if (node) target = { ...node, label: objective.label };
+      }
+    } else if (objective.kind === "open_chest") {
+      const chest = nearest(this.spawner.chests.filter((item) => item.state !== "opened"));
+      if (chest) target = { x: chest.x, y: chest.y, label: objective.label };
+    } else if (objective.kind === "kill_enemy" || objective.kind === "kill_any" || objective.kind === "trigger_reaction") {
+      const enemies = this.spawner.enemies.filter(
+        (enemy) => enemy.hp > 0 && (!objective.targetId || enemy.defId === objective.targetId)
+      );
+      const enemy = nearest(enemies);
+      if (enemy) {
+        target = {
+          x: enemy.x,
+          y: enemy.y,
+          label: ENEMIES[enemy.defId]?.name ?? objective.label,
+        };
+      } else if (objective.targetId && BOSS_ARENAS[objective.targetId]) {
+        const arena = BOSS_ARENAS[objective.targetId];
+        target = { x: arena.cx, y: arena.cy, label: ENEMIES[objective.targetId]?.name ?? objective.label };
+      } else if (objective.targetId) {
+        const camp = nearest(
+          WORLD_CAMPS.filter((item) => item.enemies.some((spawn) => spawn.typeId === objective.targetId)).map((item) => ({
+            x: item.tx * TILE_SIZE + 8,
+            y: item.ty * TILE_SIZE + 8,
+          }))
+        );
+        if (camp) target = { ...camp, label: objective.label };
+      }
+    }
+
+    if (target) return target;
+    return questGiver
+      ? {
+          x: questGiver.tx * TILE_SIZE + 8,
+          y: questGiver.ty * TILE_SIZE + 8,
+          label: objective.label,
+        }
+      : null;
+  }
+
   startLoop() {
     this.lastRaf = performance.now();
     const tick = (now: number) => {
@@ -2225,7 +2342,6 @@ export class PixTelOpenWorldGame {
         this.coop.send({
           type: "hit_enemy",
           attackerId: this.coop.localId,
-          attackerLevel: this.player.level,
           ...hit,
         });
       },

@@ -2622,7 +2622,13 @@ export class CombatSystem {
     const effDef = e.vulnTime > 0 ? e.def * 0.45 : e.enrageBuffTime > 0 ? e.def * 1.25 : e.def;
     const defMult = 100 / (100 + effDef * 2.8);
     const levelGap = e.level - ctx.player.level;
-    const gapMult = levelGap > 2 ? Math.max(0.25, 1 - (levelGap - 2) * 0.13) : 1.0;
+    const overLevelGap = ctx.player.level - e.level;
+    const gapMult =
+      levelGap > 2
+        ? Math.max(0.25, 1 - (levelGap - 2) * 0.13)
+        : overLevelGap > 2
+          ? Math.max(0.25, 1 - (overLevelGap - 2) * 0.07)
+          : 1.0;
     let mitigated = Math.max(2, Math.round(rawDamage * defMult * gapMult)) + decayChip;
     if (e.vulnTime > 0) {
       mitigated = Math.round(mitigated * 1.38);

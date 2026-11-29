@@ -475,6 +475,57 @@ body.hud-compact #minimap-canvas {
   line-height: 1.38;
 }
 
+.objective-guide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 266px;
+  min-height: 40px;
+  padding: 6px 9px;
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.objective-guide:hover {
+  border-color: var(--accent-cyan);
+}
+
+.guide-arrow {
+  flex: 0 0 auto;
+  color: var(--accent-gold);
+  font-size: 19px;
+  text-shadow: 1px 1px #07060d;
+  transform-origin: center;
+}
+
+.guide-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.guide-copy b {
+  color: var(--accent-gold);
+  font-size: 10px;
+}
+
+.guide-copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guide-distance {
+  flex: 0 0 auto;
+  color: var(--accent-cyan);
+  font-size: 11px;
+}
+
 .qt-item {
   margin-bottom: 6px;
   font-size: 13px;

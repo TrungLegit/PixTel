@@ -107,6 +107,19 @@ export class QuestSystem {
     return true;
   }
 
+  acceptFirstAvailableMainQuest(): QuestDef | null {
+    if (this.getTrackedQuests().some(({ def }) => def.isMain)) return null;
+    const next = QUESTS.find((def) => def.isMain && this.getState(def.id) === "available");
+    return next && this.acceptQuest(next.id) ? next : null;
+  }
+
+  acceptNextMainQuest(completedQuestId: string): QuestDef | null {
+    const next = QUESTS.find(
+      (def) => def.isMain && def.prereqQuestId === completedQuestId && this.getState(def.id) === "available"
+    );
+    return next && this.acceptQuest(next.id) ? next : null;
+  }
+
   turnInQuest(questId: string, classId: ClassId = "prism_knight"): QuestRewardPayload | null {
     const def = getQuestDef(questId);
     if (!def || this.getState(questId) !== "completable") return null;
