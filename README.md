@@ -23,8 +23,11 @@
   - **Cài đặt như App ngang Fullscreen (`PWA`)**: Trên Android bấm **Cài đặt ứng dụng / Thêm vào MH chính**; trên iOS Safari bấm **Chia sẻ ➔ Thêm vào MH chính**.
 - **🤝 Tổ Đội Co-op Online 2–4 Người (`[P]` / Mã Phòng 6 Ký Tự)**:
   - **Chế độ WebRTC P2P (`PeerJS`)**: Chạy trực tiếp trên link GitHub Pages & mạng 4G/Wi-Fi điện thoại mà không cần mở port hay chạy server riêng. Bấm **`P·COOP`** (`[P]`) ➔ **Tạo Phòng** lấy **Mã 6 Ký Tự** hoặc bấm chia sẻ **Link Mời `?room=CODE`** 1 chạm gửi qua Zalo/Messenger/Discord!
-  - **Chế độ Dedicated WebSocket Server (`npm run server`)**: Máy chủ phòng Node.js (`ws://0.0.0.0:8787`) hỗ trợ nhiều phòng độ trễ thấp khi tự host.
+  - **Chế độ Dedicated WebSocket Server (`npm run server`)**: Máy chủ phòng Node.js (`ws://0.0.0.0:8787`) hỗ trợ nhiều phòng độ trễ thấp khi tự host hoặc deploy riêng.
   - Phối hợp **Phản Ứng Nguyên Tố Kép 9 Hệ** chéo giữa các thành viên, chia sẻ thắp **Trụ Sắc Màu**, ưu tiên kéo aggro cho khiên **Prism Knight**, **Dịch Chuyển nhanh tới đồng đội** ngay trên khung Tổ Đội HUD và nhận **100% XP + Vật phẩm rơi riêng (Instanced Loot)** cho từng người.
+- **Tài khoản & Cloud Save (Phase 1):** Đăng nhập email bằng Supabase Auth, username duy nhất, save được đồng bộ qua API server; vẫn có thể chơi Guest/offline. Save local cũ được giữ lại để người chơi chủ động nhập vào tài khoản. Cần cấu hình Supabase và server theo [hướng dẫn triển khai](docs/DEPLOYMENT.md); không đưa service-role key vào frontend.
+- **Gateway công cộng & Chat (Phase 2 — nền tảng đã triển khai):** Có 5 shard Aethel với tên riêng, tối đa 50 người/shard; mỗi MapId được chia thành instance do server cấp, tối đa 20 người/instance. Presence và chat Khu Vực chỉ hiển thị trong cùng shard/map/instance; chat Thế Giới vẫn dùng chung shard. Danh sách cập nhật số người online và trạng thái mỗi 15 giây. Luồng tài khoản là đăng nhập → chọn shard → kết nối → chọn Class/bắt đầu; Gateway từ chối khi shard đã đầy. Chat trong game luôn hiện để giải thích trạng thái, nhận click/nhập liệu riêng và vẫn dùng được khi mở modal như Túi Đồ: Thế Giới/Khu Vực/Thì Thầm cần đăng nhập và vào Gateway; Tổ Đội dùng phòng Co-op P2P hoặc WebSocket. Tin nhắn không gửi được sẽ báo nguyên nhân thay vì bị bỏ im lặng. Lệnh chat: `/friends`, `/blocked`, `/friend <tên>`, `/unfriend <tên>`, `/block <tên>`, `/unblock <tên>`, `/report <tên> <lý do>`; moderator dùng `MAINTENANCE_TOKEN` để gọi endpoint mute có thời hạn. Guild chat chờ Phase 3; migration social/RLS cần chạy và nghiệm thu trên Supabase thật.
+- **Phase 4 — MapRegistry (đang triển khai):** Catalog data-driven mô tả 5 vùng cũ và 4 map mở rộng; portal hai chiều chuyển solo giữa thế giới cũ và `WorldMap(mapId)` riêng, kiểm tra cấp, cảnh báo độ khó và hiện màn chuyển map. Map mở rộng tải camp quái theo dải cấp, boss encounter từ archetype có sẵn, mỏ, rương và waypoint hồi sinh riêng; waypoint được lưu theo map, còn Town bảo vệ khỏi damage trong đúng biome an toàn. Bản đồ [M] lưu MapId đã khám phá, hiển thị độ khó/yêu cầu cấp, chặn fast travel tới vùng chưa khám phá hoặc chưa đủ cấp, và có nút chạm cỡ lớn. Save V2 cũ vẫn về Town, Save V3 cũ suy map theo tọa độ. Gateway v2 hiện chấp nhận toàn bộ catalog và phân tách presence/chat theo instance; còn thiếu drop server-authoritative đa nguồn, độc quyền/pity, xuất dữ liệu và một số test migration/loot. Chạy `npm run export:map-drops` để xuất metadata hiện tại; nguồn asset xem [docs/ASSET_SOURCES.md](docs/ASSET_SOURCES.md).
 
 ---
 
@@ -146,19 +149,30 @@ cd PixTel
 # 2. Cài đặt dependencies (Pixelify Sans Offline, PeerJS, ws, Vite, TypeScript...)
 npm install
 
-# 3. Chạy dev server (http://127.0.0.1:5173/)
+# 3. Tạo cấu hình local (Windows PowerShell)
+Copy-Item .env.example .env
+# Điền URL/key Supabase; để trống cấu hình Supabase nếu chỉ chạy Guest/offline.
+
+# 4. Chạy frontend (http://127.0.0.1:5173/)
 npm run dev
+
+# 5. Chạy server REST + WebSocket ở terminal khác
+npm run server
 ```
 
 Các lệnh kiểm tra, Co-op server & đóng gói khác trong `package.json`:
 
 ```bash
-npm test            # Chạy toàn bộ 13 bộ kiểm thử tự động (Combat, Class Locks, 9 Elements, Hidden Relics, Mobile & Co-op)
-npm run server      # Chạy Dedicated WebSocket Co-op Room Server tại ws://0.0.0.0:8787
-npm run typecheck   # Kiểm tra kiểu TypeScript (tsc --noEmit)
+npm test            # Chạy toàn bộ feature test tự động
+npm run server      # Build + chạy REST API và Dedicated WebSocket Co-op Server
+npm run typecheck   # Kiểm tra kiểu TypeScript frontend và server
 npm run build       # Build bản production + PWA ra thư mục dist/
+npm run build:server # Build server ra dist-server/
+npm run export:map-drops # Xuất bảng rơi vật phẩm theo map ra public/data/map-drops.json
 npm run preview     # Xem trước bản build production tại local
 ```
+
+Hạ tầng Supabase, Render, GitHub Actions, keepalive, backup mã hóa và restore được hướng dẫn từng bước tại [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
@@ -167,7 +181,10 @@ npm run preview     # Xem trước bản build production tại local
 ```text
 PixTel/
 ├── .github/workflows/
-│   └── deploy-pages.yml         # CI/CD tự động chạy npm test, build & deploy lên GitHub Pages
+│   ├── deploy-pages.yml         # CI/CD test, build & deploy frontend lên GitHub Pages
+│   ├── deploy-server.yml        # Test server/Supabase rồi trigger Render deploy
+│   ├── keepalive.yml            # Ping Render/Supabase và dọn idempotency cũ
+│   └── backup.yml               # pg_dump mã hóa age, artifact 30 ngày
 ├── index.html                   # Shell HTML, HUD, Co-op/Mobile layers & các modal giao diện 16-bit
 ├── style.css                    # Theme Pixelify Sans offline, responsive integer canvas & Mobile HUD
 ├── public/
@@ -177,18 +194,28 @@ PixTel/
 │   └── licenses/
 │       └── Pixelify-Sans-OFL.txt
 ├── server/
-│   └── coopServer.ts            # Dedicated WebSocket Co-op Room Server (npm run server, port 8787)
+│   ├── coopServer.ts            # REST API, health/status và Dedicated WebSocket server
+│   └── playerDataRepository.ts  # Interface + Supabase adapter cho dữ liệu tài khoản/save
+├── supabase/
+│   ├── migrations/              # Schema, RLS và RPC lưu save có version/idempotency
+│   ├── tests/                   # Kiểm thử cách ly RLS
+│   └── seed.sql                 # Dữ liệu app settings ban đầu
+├── docs/DEPLOYMENT.md           # Hướng dẫn triển khai, secrets, backup và khôi phục
 ├── docs/media/                  # Video MP4, GIF demo & 6 ảnh màn hình PIXTEL v2.7
 ├── scripts/
+│   ├── check-secrets.mjs        # Quét credential pattern trong tracked files
+│   ├── verify-restore.ps1       # Giải mã và thử restore backup vào DB dùng một lần
 │   └── extract_enemy_sprites.py # Pipeline trích & sinh atlas quái 4 hướng 122 frame
 ├── tests/
-│   └── featureTests.ts          # 13 bộ kiểm thử tự động (9 Elements, Class Locks, Hidden Relics, Mobile & Co-op)
+│   └── featureTests.ts          # Feature tests tự động (9 Elements, Class Locks, Hidden Relics, Mobile, Co-op & Cloud Save)
 └── src/
     ├── main.ts                  # Khởi chạy font offline, Canvas, Mobile/Co-op modal & Service Worker
     ├── game.ts                  # Vòng lặp 60FPS (480×270), Auto-Aim, đồng bộ Co-op, Dual-Grid & Input
     ├── net/
     │   ├── protocol.ts          # Giao thức Co-op (mã phòng 6 ký tự, trạng thái đồng đội, hit/loot/reaction)
-    │   └── coopClient.ts        # Dual transport client: WebRTC P2P (PeerJS) + WebSocket Server
+    │   ├── coopClient.ts        # Dual transport client: WebRTC P2P (PeerJS) + WebSocket Server
+    │   ├── accountClient.ts     # Supabase Auth session và API tài khoản
+    │   └── cloudSaveClient.ts   # HTTP client cho cloud save/import
     ├── assets/                  # Sprite atlases PNG/JSON (Hero Paper-Doll, Icons, 122-frame Enemies)
     ├── audio/
     │   └── chiptuneSynth.ts     # Bộ tổng hợp SFX 8-bit/16-bit bằng Web Audio API
@@ -203,7 +230,7 @@ PixTel/
     │   ├── lore.ts              # Biên niên sử Aethel-16 & 8 Bia Ký
     │   ├── quests.ts            # 25 Nhiệm vụ (10 Chính, 12 Chuỗi Phụ, 3 Truy Nã)
     │   ├── recipes.ts           # 33 công thức chế tạo + Bản Vẽ Ẩn
-    │   ├── types.ts             # Định nghĩa TypeScript interfaces & SaveDataV2
+    │   ├── types.ts             # Định nghĩa TypeScript interfaces & SaveDataV3
     │   └── worldConfig.ts       # Bản đồ 160×160, 4 Quần Xã, 9 Trụ, 12 Trại, 20 Mỏ & Boss Arenas
     ├── graphics/
     │   ├── colorRestoration.ts  # Vùng khôi phục màu & sóng cầu vồng
@@ -218,7 +245,7 @@ PixTel/
     │   ├── forgeSystem.ts       # Ma Trận Luyện Khí (+0..+10), 8 Bột Sắc Tố & Chế Tạo
     │   ├── inventorySystem.ts   # Túi 40 ô, 5 ô trang bị, Equip Best, Bán Nhanh & khóa Class
     │   ├── questSystem.ts       # Theo dõi 25 nhiệm vụ & phần thưởng theo Class
-    │   └── saveSystem.ts        # Đọc/ghi SaveDataV2 & mở khóa Cổ Vật Ẩn qua localStorage
+    │   └── saveSystem.ts        # Guest/local save, migrate SaveDataV2→V3 & cloud sync
     ├── ui/
     │   ├── ClassSelect.ts       # Màn hình PIXTEL 16-BIT pixel-grid, 4 Class preview & `?room=CODE`
     │   ├── CoopModal.ts         # Phòng Co-op Online 2–4 Người [P] (WebRTC P2P / Dedicated WS)

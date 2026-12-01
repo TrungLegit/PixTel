@@ -2,6 +2,10 @@ export type ClassId = "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tink
 
 export type BiomeId = "town" | "meadow" | "quartz" | "amber" | "ruins";
 
+export type MapId = BiomeId | "marsh" | "beach" | "ice_cave" | "volcano";
+
+export type ExpansionMapId = Exclude<MapId, BiomeId>;
+
 export type Rarity = "common" | "uncommon" | "rare" | "epic" | "cursed" | "legendary";
 
 export type ItemTier = 1 | 2 | 3 | 4 | 5;
@@ -487,6 +491,7 @@ export interface EnemyDef {
 export interface SaveDataV2 {
   version: number;
   savedAt: number;
+  mapId?: MapId;
   classId: ClassId;
   player: {
     name?: string;
@@ -510,6 +515,9 @@ export interface SaveDataV2 {
   autoSell?: AutoSellSettings;
   unlockedWaypoints: string[];
   openedChests: string[];
+  openedChestsByMap?: Partial<Record<MapId, string[]>>;
+  unlockedMapWaypointsByMap?: Partial<Record<MapId, string[]>>;
+  discoveredMapIds?: MapId[];
   discoveredLore?: string[];
   unlockedHiddenItems?: string[];
   unlockedHiddenRecipes?: string[];
@@ -532,3 +540,5 @@ export interface SaveDataV2 {
     reactionsTriggered?: number;
   };
 }
+
+export type SaveDataV3 = Omit<SaveDataV2, "version"> & { version: 3 };

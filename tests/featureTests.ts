@@ -14,13 +14,22 @@ import { ENEMIES } from "../src/data/enemies";
 import { EXOTIC_ITEMS } from "../src/data/exoticItems";
 import { GACHA_BANNERS, GACHA_KEY_ITEMS, GACHA_KEY_RECIPES, SEASONAL_ITEMS } from "../src/data/gacha";
 import { HIDDEN_CRAFT_RECIPES, HIDDEN_ITEMS, rollBossHiddenDrops } from "../src/data/hiddenItems";
-import { ENEMY_DROP_TABLES } from "../src/data/lootTables";
+import { ENEMY_DROP_TABLES, MAP_ENEMY_DROP_TABLES, rollEnemyDropTable } from "../src/data/lootTables";
 import { WEAPON_SKILLS, getWeaponSkillForItem } from "../src/data/weaponSkills";
 import codixelEnemiesMeta from "../src/assets/codixel-enemies.json";
 import codixelIconsMeta from "../src/assets/codixel-icons.json";
 import { PAL, clearFrame, createFrame, createFx, posedStyled } from "../src/vfx/pixelfx/core/index.js";
 import { rasterText } from "../src/vfx/pixelfx/core/font.js";
-import { GACHA_ALTAR_POS, STORAGE_CHEST_POS, TOWN_BOUNDS } from "../src/data/worldConfig";
+import { BIOME_CONFIGS, GACHA_ALTAR_POS, STORAGE_CHEST_POS, TOWN_BOUNDS } from "../src/data/worldConfig";
+import {
+  canEnterMap,
+  EXPANSION_MAPS,
+  getExpansionMapPalette,
+  getMapEntryWarning,
+  getMapPortal,
+  MAP_CATALOG,
+  MAP_REGISTRY,
+} from "../src/data/maps";
 import { STARTER_WEAPON_BY_CLASS } from "../src/data/equipments";
 import {
   CORE_16_ITEMS,
@@ -53,22 +62,30 @@ import { ELEMENT_DISPLAY, ForgeSystem } from "../src/systems/forgeSystem";
 import { GachaSystem } from "../src/systems/gachaSystem";
 import { BACKPACK_UPGRADES, InventorySystem, MAX_STASH_SLOTS, recalculatePlayerStats } from "../src/systems/inventorySystem";
 import { QuestSystem } from "../src/systems/questSystem";
-import { SaveSystem } from "../src/systems/saveSystem";
+import { migrateV2toV3, sanitizeSaveData, SaveSystem } from "../src/systems/saveSystem";
+import type { CloudSaveProvider } from "../src/net/cloudSaveClient";
 import { BEGINNER_PRACTICE_STEPS } from "../src/data/tutorialSteps";
 import type { EnemyEntity, HazardEntity, PlayerEntity, ProjectileEntity, TurretEntity } from "../src/world/entities";
 import { findNearestInteractable } from "../src/world/interactables";
 import { WorldSpawner } from "../src/world/spawner";
-import { WorldMap } from "../src/world/worldMap";
+import { TileKind, WorldMap } from "../src/world/worldMap";
+import { generateMapInstanceLayout } from "../src/world/mapInstanceLayout";
+import { TileRenderer } from "../src/graphics/tileRenderer";
+import { sprites } from "../src/graphics/pixelSprites";
 import { ATLAS_PRESETS, PIXELFX_MODS } from "../src/vfx/vfxManager";
 import { createFrame, createFx } from "../src/vfx/pixelfx/core/index.js";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import WebSocket from "ws";
 import { PixTelOpenWorldGame } from "../src/game";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../src/utils/playerName";
 import { startCoopServer } from "../server/coopServer";
+import { GAME_SERVERS } from "../server/serverConfig";
+import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
+import { GameGatewayClient } from "../src/net/gameGatewayClient";
+import { getChatConnectionLabel, getChatUnavailableMessage } from "../src/ui/ChatPanel";
+import { WS_PROTOCOL_VERSION, type PlayerNetSnapshot, type WsServerToClientMsg } from "../src/net/protocol";
 import {
   AUDIO_STORAGE_KEY,
   ChiptuneSynth,
@@ -451,6 +468,323 @@ function runTest(name: string, fn: () => void) {
   fn();
   results.push(`PASS · ${name}`);
 }
+
+runTest("Phase 4 MapRegistry level gates and world-content references", () => {
+  assert.deepEqual(Object.keys(MAP_REGISTRY), ["town", "meadow", "quartz", "amber", "ruins"]);
+  assert.equal(MAP_REGISTRY.town.safeZone, true);
+  assert.equal(MAP_REGISTRY.meadow.safeZone, false);
+  assert.equal(canEnterMap("town", 0), true);
+  assert.equal(canEnterMap("meadow", 0), false);
+  assert.equal(canEnterMap("quartz", 5), true);
+  assert.equal(canEnterMap("unknown-map", 99), false);
+  assert.match(getMapEntryWarning("ruins", 1) ?? "", /Cần cấp 15/);
+  assert.match(getMapEntryWarning("ruins", 15) ?? "", /Cảnh báo/);
+  assert.equal(getMapEntryWarning("ruins", 20), null);
+  assert.equal(getMapPortal("town", "town_to_meadow")?.toMapId, "meadow");
+  for (const map of Object.values(MAP_REGISTRY)) {
+    const camps = WORLD_CAMPS.filter((camp) => camp.biome === map.id);
+    const enemyLevels = map.enemyIds.map((enemyId) => ENEMIES[enemyId].level);
+    assert.equal(
+      map.spawnCount,
+      camps.reduce((count, camp) => count + camp.enemies.reduce((sum, enemy) => sum + enemy.count, 0), 0)
+    );
+    assert.deepEqual(
+      map.enemyLevelRange,
+      enemyLevels.length ? [Math.min(...enemyLevels), Math.max(...enemyLevels)] : null
+    );
+    assert.ok(map.spawnDensity >= 0 && map.spawnDensity <= 1);
+    assert.equal(map.biome, map.id);
+    assert.deepEqual(map.mineIds, map.resourceIds);
+    assert.deepEqual(map.respawnWaypointIds, map.waypointIds);
+    for (const portal of map.portals) {
+      if (portal.destinationWaypointId) {
+        const destination = MAP_CATALOG[portal.toMapId];
+        assert.ok("waypointIds" in destination && destination.waypointIds.includes(portal.destinationWaypointId));
+      }
+    }
+    for (const campId of map.spawnCampIds) {
+      assert.ok(WORLD_CAMPS.some((camp) => camp.id === campId && camp.biome === map.id));
+    }
+    for (const resourceId of map.resourceIds) {
+      assert.ok(WORLD_RESOURCES.some((resource) => resource.id === resourceId && resource.biome === map.id));
+    }
+    for (const chestId of map.chestIds) {
+      assert.ok(
+        camps.some((camp) => camp.id === chestId && camp.hasLockedChest) ||
+          WAYPOINTS.some(
+            (waypoint) => `wp_chest_${waypoint.id}` === chestId && waypoint.biome === map.id && !waypoint.initiallyUnlocked
+          )
+      );
+    }
+  }
+});
+
+runTest("Phase 4 expansion maps have unique, level-scaled catalog metadata", () => {
+  const expansionIds = ["marsh", "beach", "ice_cave", "volcano"] as const;
+  for (const id of expansionIds) {
+    const map = EXPANSION_MAPS[id];
+    assert.equal(map.id, id);
+    assert.equal(map.size.columns, 160);
+    assert.equal(map.size.rows, 160);
+    assert.equal(map.safeZone, false);
+    assert.ok(map.minLevel > 0);
+    assert.ok(map.recommendedLevel >= map.minLevel);
+    assert.ok(map.enemyIds.length > 0);
+    assert.ok(map.enemyLevelRange[1] >= map.enemyLevelRange[0]);
+    const enemyLevels = map.enemyIds.map((enemyId) => ENEMIES[enemyId].level);
+    assert.deepEqual(map.enemyLevelRange, [Math.min(...enemyLevels), Math.max(...enemyLevels)]);
+    assert.ok(map.tileset.startsWith("procedural-"));
+    assert.ok(map.enemyIds.every((enemyId) => Boolean(ENEMIES[enemyId])));
+    assert.ok(map.bossIds.every((bossId) => ENEMIES[bossId]?.isBoss));
+    assert.ok(map.mineIds.length > 0);
+    assert.ok(map.chestIds.length > 0);
+    assert.ok(map.waypointIds.includes(map.respawnWaypointId));
+    for (const portal of map.portals) assert.ok(MAP_CATALOG[portal.toMapId]);
+  }
+  assert.deepEqual(Object.keys(MAP_CATALOG), [
+    "town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano",
+  ]);
+  assert.equal(canEnterMap("ice_cave", 14), false);
+  assert.equal(canEnterMap("ice_cave", 15), true);
+  assert.match(getMapEntryWarning("volcano", 1) ?? "", /Cần cấp 12/);
+});
+
+runTest("Phase 4 expansion layouts are deterministic, distinct, and keep entrances walkable", () => {
+  const mapIds = ["marsh", "beach", "ice_cave", "volcano"] as const;
+  const generated = mapIds.map((mapId) => generateMapInstanceLayout(mapId));
+  const renderer = new TileRenderer();
+  sprites.init();
+  for (let index = 0; index < mapIds.length; index++) {
+    const mapId = mapIds[index];
+    const layout = generated[index];
+    const repeat = generateMapInstanceLayout(mapId);
+    const world = new WorldMap(mapId);
+    assert.deepEqual(repeat.tiles, layout.tiles, `${mapId} layout is deterministic`);
+    assert.deepEqual(repeat.variants, layout.variants, `${mapId} tileset variants are deterministic`);
+    assert.deepEqual(world.tiles, layout.tiles, `${mapId} layout loads into an isolated WorldMap`);
+    assert.equal(layout.columns, 160);
+    assert.equal(layout.rows, 160);
+    const palette = getExpansionMapPalette(mapId, true);
+    assert.notEqual(palette.groundA, BIOME_CONFIGS[layout.biome].restored.groundA);
+    const drawCalls: unknown[] = [];
+    const ctx = makeMockCanvas().getContext() as CanvasRenderingContext2D;
+    ctx.drawImage = ((image: CanvasImageSource) => drawCalls.push(image)) as typeof ctx.drawImage;
+    renderer.drawVisibleGround(ctx, world, new ColorRestorationSystem(), 80 * TILE_SIZE, 80 * TILE_SIZE, 16, 16, 0);
+    assert.ok(
+      sprites.expansionTilesBleached[mapId].grounds.some((ground) => ground === drawCalls[0]),
+      `${mapId} renders with its custom procedural tileset`
+    );
+    const walkable = (tx: number, ty: number) => {
+      const tile = layout.tiles[ty * layout.columns + tx];
+      return tile !== TileKind.Wall && tile !== TileKind.Water && tile !== TileKind.Lava;
+    };
+    assert.ok(walkable(layout.spawnPoint.tx, layout.spawnPoint.ty));
+    for (const point of [...EXPANSION_MAPS[mapId].waypoints, ...EXPANSION_MAPS[mapId].mines, ...EXPANSION_MAPS[mapId].chests]) {
+      assert.ok(walkable(point.tx, point.ty), `${mapId} point ${point.id} is reachable terrain`);
+    }
+    for (const portal of layout.portals) {
+      assert.ok(walkable(Math.floor(portal.x / TILE_SIZE), Math.floor(portal.y / TILE_SIZE)));
+    }
+  }
+  assert.notDeepEqual(generated[0].tiles, generated[1].tiles, "Marsh and beach terrain differ");
+  assert.notDeepEqual(generated[1].tiles, generated[2].tiles, "Beach and ice cave terrain differ");
+  assert.notDeepEqual(generated[2].tiles, generated[3].tiles, "Ice cave and volcano terrain differ");
+  assert.ok(generated[0].tiles.includes(TileKind.Water), "Marsh contains water");
+  assert.ok(generated[1].tiles.includes(TileKind.Water), "Beach contains a shoreline");
+  assert.ok(generated[2].tiles.filter((tile) => tile === TileKind.Wall).length > 4 * 160, "Ice cave contains cave walls");
+  assert.ok(generated[3].tiles.includes(TileKind.Lava), "Volcano contains lava");
+});
+
+runTest("Phase 4 portals are source-map scoped and map drops reject foreign enemies", () => {
+  const colorSys = new ColorRestorationSystem();
+  const world = new WorldMap();
+  for (const map of Object.values(MAP_REGISTRY)) {
+    for (const portal of map.portals) {
+      assert.equal(world.getBiomeAtWorld(portal.x, portal.y), map.id, `${portal.id} is in its source biome`);
+      assert.equal(world.isBlocked(portal.x, portal.y, 4), false, `${portal.id} is reachable`);
+      const target = findNearestInteractable(
+        portal.x,
+        portal.y,
+        colorSys,
+        [],
+        [],
+        undefined,
+        false,
+        new Set(),
+        false,
+        map.id
+      );
+      assert.equal(target?.kind, "portal", `${portal.id} is available from its source map`);
+      if (target?.kind === "portal") assert.equal(target.portal.id, portal.id);
+    }
+  }
+  for (const map of Object.values(EXPANSION_MAPS)) {
+    const isolatedWorld = new WorldMap(map.id);
+    for (const portal of map.portals) {
+      assert.equal(isolatedWorld.isBlocked(portal.x, portal.y, 4), false, `${portal.id} is reachable in its instance`);
+      const target = findNearestInteractable(
+        portal.x,
+        portal.y,
+        colorSys,
+        [],
+        [],
+        undefined,
+        false,
+        new Set(),
+        false,
+        map.id
+      );
+      assert.equal(target?.kind, "portal", `${portal.id} is available in its instance`);
+      if (target?.kind === "portal") assert.equal(target.portal.id, portal.id);
+    }
+  }
+  assert.ok(MAP_ENEMY_DROP_TABLES.meadow.boss_xing_warden);
+  assert.deepEqual(rollEnemyDropTable("boss_xing_warden", "ruins"), []);
+  assert.ok(rollEnemyDropTable("boss_xing_warden", "meadow").some((drop) => drop.itemId === "mat_warden_crest"));
+});
+
+runTest("Phase 4 100k enemy-drop simulation matches configured probabilities", () => {
+  const sampleCount = 100_000;
+  const observed = new Map<string, number>();
+  for (let sample = 0; sample < sampleCount; sample++) {
+    for (const drop of rollEnemyDropTable("null_slime", "meadow")) {
+      observed.set(drop.itemId, (observed.get(drop.itemId) ?? 0) + 1);
+    }
+  }
+  for (const entry of ENEMY_DROP_TABLES.null_slime!.rolls) {
+    const expected = sampleCount * entry.chance;
+    const standardDeviation = Math.sqrt(sampleCount * entry.chance * (1 - entry.chance));
+    const actual = observed.get(entry.itemId) ?? 0;
+    assert.ok(
+      Math.abs(actual - expected) <= standardDeviation * 6 + 2,
+      `${entry.itemId}: observed ${actual}, expected near ${expected}`
+    );
+  }
+});
+
+runTest("Phase 4 portal interaction enforces level gates and teleports to destination waypoint", () => {
+  const toasts: string[] = [];
+  const game = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+    onHudUpdate: () => {},
+    onModalChange: () => {},
+    onToast: (message) => toasts.push(message),
+    onBossVictory: () => {},
+  });
+  game.startNewGame("prism_knight", false, "Map Tester", false);
+
+  const portal = getMapPortal("town", "town_to_ruins");
+  assert.ok(portal);
+  const startX = game.player.x;
+  const startY = game.player.y;
+  game.nearestInteractable = { kind: "portal", portal, x: portal.x, y: portal.y, prompt: "", dist: 0 };
+  game.interactNearest();
+  assert.equal(game.player.x, startX);
+  assert.equal(game.player.y, startY);
+  assert.match(toasts[toasts.length - 1], /Cần cấp 15/);
+
+  game.player.level = 15;
+  game.interactNearest();
+  const destination = WAYPOINTS.find((waypoint) => waypoint.id === portal.destinationWaypointId)!;
+  assert.equal(game.currentBiome, "ruins");
+  assert.equal(game.player.x, destination.tx * TILE_SIZE + 8);
+  assert.equal(game.player.y, destination.ty * TILE_SIZE + 8);
+  assert.match(toasts[toasts.length - 1], /Đã đến PHẾ TÍCH VÔ SẮC/);
+});
+
+runTest("Phase 4 expansion portal switches isolated world, spawns map content, and returns to legacy map", () => {
+  const toasts: string[] = [];
+  const game = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+    onHudUpdate: () => {},
+    onModalChange: () => {},
+    onToast: (message) => toasts.push(message),
+    onBossVictory: () => {},
+  });
+  game.startNewGame("prism_knight", false, "Map Instance Tester", false);
+  game.player.level = 5;
+  game.fastTravelToMap("beach");
+  assert.equal(game.currentMapId, "town", "Undiscovered maps cannot be used for fast travel");
+  assert.match(toasts[toasts.length - 1], /chưa được khám phá/i);
+
+  const enterPortal = MAP_REGISTRY.meadow.portals.find((portal) => portal.toMapId === "marsh")!;
+  game.nearestInteractable = {
+    kind: "portal",
+    portal: enterPortal,
+    x: enterPortal.x,
+    y: enterPortal.y,
+    prompt: "",
+    dist: 0,
+  };
+  game.interactNearest();
+  assert.equal(game.currentMapId, "town", "Expansion map portal preserves the active world below its level requirement");
+  assert.match(toasts[toasts.length - 1], /Cần cấp 6/);
+
+  game.player.level = 6;
+  game.interactNearest();
+
+  assert.equal(game.currentMapId, "marsh");
+  assert.equal(game.world.mapId, "marsh");
+  assert.equal(game.player.x, EXPANSION_MAPS.marsh.spawnPoint.tx * TILE_SIZE + 8);
+  assert.ok(game.spawner.enemies.length > 0, "Expansion map portal initializes local enemies");
+  assert.ok(game.spawner.enemies.some((enemy) => enemy.isBoss), "Expansion map portal initializes its configured boss");
+  assert.ok(game.spawner.resources.length > 0, "Expansion map portal initializes local mines");
+  assert.ok(game.spawner.chests.length > 0, "Expansion map portal initializes local chests");
+  assert.ok(game.mapLoadingTimer > 0, "Map transition displays its loading overlay");
+  assert.equal(game.saveSys.load()?.mapId, "marsh", "Map transition persists the selected map");
+  const deepWaypoint = EXPANSION_MAPS.marsh.waypoints[1];
+  game.nearestInteractable = {
+    kind: "map_waypoint",
+    mapId: "marsh",
+    waypoint: deepWaypoint,
+    unlocked: false,
+    x: deepWaypoint.tx * TILE_SIZE + 8,
+    y: deepWaypoint.ty * TILE_SIZE + 8,
+    prompt: "",
+    dist: 0,
+  };
+  game.interactNearest();
+  assert.equal(game.player.respawnWaypointId, deepWaypoint.id, "Map-local waypoint becomes the respawn point");
+  assert.ok(
+    game.saveSys.load()?.unlockedMapWaypointsByMap?.marsh?.includes(deepWaypoint.id),
+    "Map-local waypoint activation is saved by map"
+  );
+
+  const exitPortal = EXPANSION_MAPS.marsh.portals[0];
+  game.nearestInteractable = {
+    kind: "portal",
+    portal: exitPortal,
+    x: exitPortal.x,
+    y: exitPortal.y,
+    prompt: "",
+    dist: 0,
+  };
+  game.interactNearest();
+  assert.equal(game.currentMapId, "meadow");
+  assert.equal(game.world.mapId, null);
+  assert.ok(game.discoveredMapIds.has("marsh") && game.discoveredMapIds.has("meadow"));
+  game.fastTravelToMap("marsh");
+  assert.equal(game.currentMapId, "marsh", "Discovered expansion maps support fast travel");
+  assert.equal(game.world.mapId, "marsh");
+  assert.ok(game.saveSys.load()?.discoveredMapIds?.includes("marsh"), "Discovered map state persists in saves");
+});
+
+runTest("Phase 4 map safe-zone metadata prevents hostile damage", () => {
+  const h = makeTestHarness();
+  h.ctx.world = new WorldMap("marsh");
+  h.ctx.safeZone = true;
+  h.player.x = 2_000;
+  h.player.y = 2_000;
+  const hp = h.player.hp;
+  h.combat.damagePlayer(h.ctx, 40, h.player.x - 10, h.player.y);
+  assert.equal(h.player.hp, hp);
+});
+
+runTest("Chat availability explains offline channels and supports private-room chat", () => {
+  assert.equal(getChatUnavailableMessage("world", false, false), "Chat công cộng cần đăng nhập và kết nối máy chủ.");
+  assert.equal(getChatUnavailableMessage("party", false, false), "Hãy tham gia phòng Co-op để chat Tổ Đội.");
+  assert.equal(getChatUnavailableMessage("party", false, true), null);
+  assert.equal(getChatUnavailableMessage("guild", true, true), "Chat Bang Hội chưa khả dụng.");
+  assert.equal(getChatConnectionLabel(false, true, ""), "Phòng Co-op đang hoạt động · chat Tổ Đội");
+});
 
 // ============================================================================
 // 1. STORYLINE, LORE TABLETS, WALKABILITY & 5-ACT QUEST CAMPAIGN
@@ -1010,6 +1344,28 @@ runTest("4-Class Kits, Beginner Tutorial Handbook & SaveDataV2 Persistence", () 
     classId: "prism_knight",
     player: { name: "Alpha" },
   } as SaveDataV2;
+  const migratedSave = migrateV2toV3({ ...scopedFixture, version: 2 });
+  assert.equal(migratedSave?.version, 3, "Legacy SaveDataV2 migrates to SaveDataV3");
+  assert.equal(migratedSave?.mapId, "town", "Legacy SaveDataV2 migration explicitly targets Town");
+  assert.equal(migratedSave?.player.x, WAYPOINTS[0].tx * TILE_SIZE + 8, "Legacy characters migrate to the Town spawn");
+  assert.equal(migratedSave?.player.y, WAYPOINTS[0].ty * TILE_SIZE + 8, "Legacy characters migrate to the Town spawn");
+  assert.equal(migratedSave?.player.respawnWaypointId, "wp_town", "Legacy characters respawn in Town after migration");
+  assert.equal(migrateV2toV3(scopedFixture), null, "Current SaveDataV3 is not migrated twice");
+  assert.equal(
+    sanitizeSaveData({ ...scopedFixture, mapId: "not_a_map" })?.mapId,
+    "town",
+    "Unknown persisted map IDs are sanitized to Town"
+  );
+  assert.equal(
+    sanitizeSaveData({ ...scopedFixture, player: { x: 100 * TILE_SIZE, y: 100 * TILE_SIZE } })?.mapId,
+    "ruins",
+    "Existing version 3 saves without mapId infer their region from saved coordinates"
+  );
+  assert.deepEqual(
+    sanitizeSaveData({ ...scopedFixture, openedChests: ["legacy_chest"] })?.openedChestsByMap,
+    {},
+    "Legacy chest progress remains available through the top-level save field"
+  );
   scopedSave.setAccountScope("Alpha");
   assert.equal(scopedSave.save(scopedFixture), true);
   assert.ok(localStorage.getItem("pixtel_save_alpha"), "Account save uses its normalized dedicated key");
@@ -2624,104 +2980,822 @@ async function waitUntil(cond: () => boolean, timeoutMs = 1500) {
 }
 
 async function runAsyncSuitesAndPrint() {
-  const authDir = fs.mkdtempSync(path.join(os.tmpdir(), "pixtel-auth-test-"));
-  const accountStorePath = path.join(authDir, "accounts.json");
-  const srv = await startCoopServer(0, "127.0.0.1", { accountStorePath });
-  let restartedAuthServer: Awaited<ReturnType<typeof startCoopServer>> | null = null;
-  const wsUrl = `ws://127.0.0.1:${srv.port}`;
-  try {
-    // 1. Verify /health endpoint on Dedicated Co-op WebSocket Server
-    const healthRes = await fetch(`http://127.0.0.1:${srv.port}/health`);
-    assert.equal(healthRes.status, 200, "Co-op server /health returns HTTP 200");
-    const healthJson = (await healthRes.json()) as { status: string; activeRooms: number; onlinePlayers: number };
-    assert.equal(healthJson.status, "ok", "Co-op server /health reports status=ok");
+  const usernames = new Map([
+    ["user-a", "Alpha"],
+    ["user-b", "Beta"],
+  ]);
+  const capacityTokens = Array.from({ length: 51 }, (_, index) => `pixtel-test-capacity-user-${index}`);
+  capacityTokens.forEach((token, index) => {
+    usernames.set(`capacity-user-${index}`, `Capacity${index}`);
+  });
+  const relationships = new Map<string, Set<string>>();
+  const chatReports: Array<{ reporterId: string; reportedUserId: string; reason: string }> = [];
+  const chatMutes = new Map<string, { expiresAt: number; reason: string }>();
+  const records = new Map<string, PlayerSaveRecord>();
+  const idempotency = new Map<string, { save: SaveDataV2; record: PlayerSaveRecord }>();
+  const userSaveKey = (userId: string, slot: number) => `${userId}:${slot}`;
+  const testSave: SaveDataV2 = {
+    version: 3,
+    savedAt: Date.now(),
+    classId: "prism_knight",
+    player: {
+      name: "CloudHero",
+      x: 8,
+      y: 12,
+      hp: 100,
+      level: 1,
+      xp: 0,
+      xpNext: 100,
+      gold: 25,
+      overdrive: 0,
+      respawnWaypointId: "wp_town",
+    },
+    equipment: {},
+    bag: [],
+    unlockedWaypoints: [],
+    openedChests: [],
+    quests: {},
+    stats: { kills: 0, mined: 0, chestsOpened: 0, bossesDefeated: 0 },
+  };
+  records.set(userSaveKey("user-b", 1), {
+    save: { ...testSave, player: { ...testSave.player, name: "PrivateBetaSave" } },
+    version: 1,
+    updatedAt: new Date().toISOString(),
+  });
+  const repository: PlayerDataRepository = {
+    async getUsername(userId) {
+      return usernames.get(userId) ?? null;
+    },
+    async getSave(userId, slot) {
+      return records.get(userSaveKey(userId, slot)) ?? null;
+    },
+    async putSave(userId, slot, save, expectedVersion, idempotencyKey) {
+      const requestKey = `${userId}:${idempotencyKey}`;
+      const prior = idempotency.get(requestKey);
+      if (prior) {
+        if (JSON.stringify(prior.save) !== JSON.stringify(save)) {
+          throw new PlayerDataError("Idempotency key reused for a different save.", 409);
+        }
+        return prior.record;
+      }
+      const key = userSaveKey(userId, slot);
+      const current = records.get(key);
+      if ((current?.version ?? 0) !== expectedVersion) {
+        throw new PlayerDataError("Save cloud đã thay đổi trên thiết bị khác.", 409);
+      }
+      const record = {
+        save,
+        version: (current?.version ?? 0) + 1,
+        updatedAt: new Date().toISOString(),
+      };
+      records.set(key, record);
+      idempotency.set(requestKey, { save, record });
+      return record;
+    },
+    async cleanupExpiredIdempotencyKeys() {
+      return 0;
+    },
+    async getSocialData(userId) {
+      const readRelation = (relation: "friend" | "blocked") =>
+        [...(relationships.get(`${userId}:${relation}`) ?? [])].flatMap((targetId) => {
+          const username = usernames.get(targetId);
+          return username ? [{ userId: targetId, username }] : [];
+        });
+      return { friends: readRelation("friend"), blocked: readRelation("blocked") };
+    },
+    async setSocialRelationship(userId, username, relation, enabled) {
+      const target = [...usernames.entries()]
+        .find(([, candidate]) => candidate.toLowerCase() === username.toLowerCase());
+      if (!target) throw new PlayerDataError("Không tìm thấy người chơi.", 404);
+      if (target[0] === userId) throw new PlayerDataError("Không thể thao tác với chính mình.", 400);
+      const key = `${userId}:${relation}`;
+      const related = relationships.get(key) ?? new Set<string>();
+      if (enabled) related.add(target[0]);
+      else related.delete(target[0]);
+      relationships.set(key, related);
+      return { userId: target[0], username: target[1] };
+    },
+    async createChatReport(reporterId, username, reason) {
+      const target = [...usernames.entries()]
+        .find(([, candidate]) => candidate.toLowerCase() === username.toLowerCase());
+      if (!target) throw new PlayerDataError("Không tìm thấy người chơi.", 404);
+      chatReports.push({ reporterId, reportedUserId: target[0], reason });
+    },
+    async getActiveChatMute(userId) {
+      const mute = chatMutes.get(userId);
+      return mute && mute.expiresAt > Date.now() ? mute : null;
+    },
+    async setChatMute(username, expiresAt, reason) {
+      const target = [...usernames.entries()]
+        .find(([, candidate]) => candidate.toLowerCase() === username.toLowerCase());
+      if (!target) throw new PlayerDataError("Không tìm thấy người chơi.", 404);
+      chatMutes.set(target[0], { expiresAt, reason });
+      return { userId: target[0], username: target[1] };
+    },
+  };
+  const tokenUsers = new Map([
+    ["pixtel-test-access-token-user-a", "user-a"],
+    ["pixtel-test-access-token-user-b", "user-b"],
+    ["pixtel-test-access-token-race", "user-a"],
+  ]);
+  capacityTokens.forEach((token, index) => tokenUsers.set(token, `capacity-user-${index}`));
+  const srv = await startCoopServer(0, "127.0.0.1", {
+    repository,
+    accountVerifier: {
+      async getUserId(token) {
+        if (token === "pixtel-test-access-token-race") await sleep(20);
+        return tokenUsers.get(token) ?? null;
+      },
+    },
+    allowedOrigins: ["https://game.example"],
+    maintenanceToken: "test-maintenance-token-for-chat",
+  });
+  let cloudRecord = { save: null as SaveDataV2 | null, version: 0, updatedAt: null as string | null };
+  const cloudWriteKeys: string[] = [];
+  let failCloudWrite = false;
+  const cloudProvider: CloudSaveProvider = {
+    async fetchSave() {
+      return cloudRecord;
+    },
+    async putSave(save, expectedVersion, idempotencyKey) {
+      cloudWriteKeys.push(idempotencyKey);
+      if (failCloudWrite) {
+        failCloudWrite = false;
+        throw Object.assign(new Error("network unavailable"), { status: 503 });
+      }
+      if (expectedVersion !== cloudRecord.version) {
+        throw Object.assign(new Error("save conflict"), { status: 409 });
+      }
+      cloudRecord = { save, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+      return cloudRecord;
+    },
+    async importLocalSave(save, expectedVersion, idempotencyKey) {
+      return this.putSave(save, expectedVersion, idempotencyKey);
+    },
+  };
+  const cloudStore = new SaveSystem();
+  cloudStore.setAccountScope("cloud-player");
+  localStorage.removeItem("pixtel_save_cloud-player");
+  cloudStore.setCloudProvider(cloudProvider);
+  assert.equal(await cloudStore.restoreCloudSave(), "empty", "New account without local/cloud save starts empty");
+  assert.equal(cloudStore.save(testSave), true, "Account saves remain locally available during cloud sync");
+  failCloudWrite = true;
+  await assert.rejects(cloudStore.flushCloudSave(), /network unavailable/);
+  const retryKey = cloudWriteKeys[0];
+  assert.equal(cloudStore.cloudSyncStatus, "offline", "Cloud outage is exposed as an offline sync state");
+  await cloudStore.flushCloudSave();
+  assert.equal(cloudWriteKeys[1], retryKey, "Save retries reuse the same idempotency key");
+  assert.equal(cloudStore.cloudSyncStatus, "saved");
 
+  const importStore = new SaveSystem();
+  importStore.setAccountScope("import-player");
+  localStorage.removeItem("pixtel_save_import-player");
+  cloudRecord = { save: null, version: 0, updatedAt: null };
+  importStore.setCloudProvider(cloudProvider);
+  assert.equal(importStore.save(testSave), true);
+  assert.equal(await importStore.restoreCloudSave(), "local-needs-import");
+  failCloudWrite = true;
+  await assert.rejects(importStore.importLocalSave(), /network unavailable/);
+  const importRetryKey = cloudWriteKeys[2];
+  await importStore.importLocalSave();
+  assert.equal(cloudWriteKeys[3], importRetryKey, "Manual import retries reuse the same idempotency key");
+  assert.equal(cloudRecord.version, 1, "Manual local import writes once to cloud after a retry");
+
+  let reconnectAttempts = 0;
+  const reconnectStatuses: string[] = [];
+  const reconnectClient = new CoopClient(
+    {
+      onStatusChange: (status, detail = "") => reconnectStatuses.push(`${status}:${detail}`),
+      onPacket: () => {},
+      onPeerJoined: () => {},
+      onPeerLeft: () => {},
+    },
+    () => {
+      reconnectAttempts += 1;
+      const attempt = reconnectAttempts;
+      const socket: WebSocketLike = {
+        readyState: 0,
+        onopen: null,
+        onmessage: null,
+        onerror: null,
+        onclose: null,
+        send(data) {
+          const hello = JSON.parse(data) as { roomCode: string };
+          queueMicrotask(() => socket.onmessage?.({
+            data: JSON.stringify({
+              op: "room_ready",
+              roomCode: hello.roomCode,
+              clientId: "test-client",
+              isHost: true,
+              hostId: "test-client",
+              memberCount: 1,
+            }),
+          }));
+        },
+        close() {
+          socket.readyState = 3;
+          socket.onclose?.({});
+        },
+      };
+      queueMicrotask(() => {
+        if (attempt === 1) {
+          socket.onerror?.({});
+          socket.onclose?.({});
+        } else {
+          socket.readyState = 1;
+          socket.onopen?.({});
+        }
+      });
+      return socket;
+    }
+  );
+  await reconnectClient.hostRoom({ mode: "ws" });
+  assert.equal(reconnectAttempts, 2, "Dedicated client retries after a failed connection");
+  assert.ok(
+    reconnectStatuses.some((status) => status.includes("Đang đánh thức máy chủ")),
+    "Reconnect state explains that the server may be waking"
+  );
+  reconnectClient.disconnect();
+
+  let gatewayReconnectAttempts = 0;
+  const gatewayReconnectStatuses: string[] = [];
+  const gatewayReconnectClient = new GameGatewayClient(
+    {
+      onStatus: (status, detail) => gatewayReconnectStatuses.push(`${status}:${detail}`),
+      onReady: () => {},
+      onPresence: () => {},
+      onChat: () => {},
+      onError: () => {},
+    },
+    () => {
+      gatewayReconnectAttempts += 1;
+      const attempt = gatewayReconnectAttempts;
+      let socket: WebSocketLike;
+      socket = {
+        readyState: 0,
+        onopen: null,
+        onmessage: null,
+        onerror: null,
+        onclose: null,
+        send() {
+          queueMicrotask(() => socket.onmessage?.({
+            data: JSON.stringify({
+              op: "gateway_ready",
+              protocolVersion: WS_PROTOCOL_VERSION,
+              server: {
+                id: "aethel-1",
+                name: "Aethel-1 · Khởi Nguyên",
+                capacity: 50,
+                onlinePlayers: 1,
+                status: "available",
+              },
+              mapId: "town",
+              instanceId: "town:1",
+              players: [],
+              messages: [],
+            }),
+          }));
+        },
+        close() {
+          socket.readyState = 3;
+          socket.onclose?.({});
+        },
+      };
+      queueMicrotask(() => {
+        if (attempt === 1) {
+          socket.onerror?.({});
+          socket.onclose?.({});
+        } else {
+          socket.readyState = 1;
+          socket.onopen?.({});
+        }
+      });
+      return socket;
+    }
+  );
+  assert.equal(gatewayReconnectClient.sendChat("world", "Before connection"), false);
+  await gatewayReconnectClient.connect("aethel-1", "town", "pixtel-test-access-token-user-a");
+  assert.equal(gatewayReconnectAttempts, 2, "Gateway reconnects after a server wake-up failure");
+  assert.equal(gatewayReconnectClient.status, "connected");
+  assert.ok(
+    gatewayReconnectStatuses.some((status) => status.includes("Đang đánh thức máy chủ")),
+    "Gateway reconnect state explains the expected server wake-up delay"
+  );
+  assert.equal(gatewayReconnectClient.sendChat("world", "After connection"), true);
+  gatewayReconnectClient.disconnect();
+
+  const wsUrl = `ws://127.0.0.1:${srv.port}`;
+  const connectGatewayTestPeer = async () => {
+    const socket = new WebSocket(wsUrl);
+    const messages: WsServerToClientMsg[] = [];
+    socket.on("message", (data) => {
+      try {
+        messages.push(JSON.parse(data.toString()) as WsServerToClientMsg);
+      } catch {
+        // Ignore malformed test-server packets.
+      }
+    });
+    await new Promise<void>((resolve, reject) => {
+      socket.once("open", resolve);
+      socket.once("error", reject);
+    });
+    return { socket, messages };
+  };
+  try {
     const apiBase = `http://127.0.0.1:${srv.port}`;
-    const username = `Player${Date.now().toString(36)}`;
-    const password = "PrivatePass_2026!";
-    const registerResponse = await fetch(`${apiBase}/api/auth/register`, {
+    const healthRes = await fetch(`${apiBase}/healthz`);
+    assert.equal(healthRes.status, 200, "Database-free /healthz returns HTTP 200");
+    const healthJson = (await healthRes.json()) as { status: string; version: string };
+    assert.equal(healthJson.status, "ok");
+    assert.equal(healthJson.version, "2.0.0");
+    const statusJson = (await (await fetch(`${apiBase}/status`)).json()) as {
+      onlinePlayers: number;
+      activeRooms: number;
+    };
+    assert.equal(statusJson.onlinePlayers, 0, "/status reports online player count");
+    assert.equal(statusJson.activeRooms, 0, "/status reports active room count");
+
+    const headersA = { Authorization: "Bearer pixtel-test-access-token-user-a" };
+    const headersB = { Authorization: "Bearer pixtel-test-access-token-user-b" };
+    assert.equal((await fetch(`${apiBase}/api/me`)).status, 401, "API rejects missing Supabase access token");
+    const meResponse = await fetch(`${apiBase}/api/me`, { headers: headersA });
+    assert.equal(meResponse.status, 200, "Valid Supabase access token resolves the profile");
+    assert.deepEqual(await meResponse.json(), { id: "user-a", username: "Alpha" });
+
+    const emptySocial = await fetch(`${apiBase}/api/social`, { headers: headersA });
+    assert.deepEqual(await emptySocial.json(), { friends: [], blocked: [] });
+    const friendResponse = await fetch(`${apiBase}/api/social`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
+      headers: { ...headersA, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "friend_add", username: "Beta" }),
     });
-    assert.equal(registerResponse.status, 201, "Registration creates an account");
-    const registration = (await registerResponse.json()) as { token: string; username: string };
-    assert.equal(registration.username, username);
-    assert.ok(registration.token.length >= 40, "Registration returns an opaque session token");
-    const twentyCharacterUsername = "abcdefghijklmnopqrst";
-    assert.equal(twentyCharacterUsername.length, 20);
+    assert.equal(friendResponse.status, 200, "Players can add a friend through the authenticated API");
+    const friendLists = await friendResponse.json() as { friends: Array<{ username: string }>; blocked: unknown[] };
+    assert.deepEqual(friendLists.friends.map((contact) => contact.username), ["Beta"]);
     assert.equal(
-      (await fetch(`${apiBase}/api/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: twentyCharacterUsername, password }),
-      })).status,
-      201,
-      "Registration accepts the 20-character username limit"
-    );
-    assert.equal(
-      (await fetch(`${apiBase}/api/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: `${twentyCharacterUsername}x`, password }),
-      })).status,
-      400,
-      "Registration rejects usernames longer than 20 characters"
-    );
-    const duplicateResponse = await fetch(`${apiBase}/api/auth/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: username.toUpperCase(), password }),
-    });
-    assert.equal(duplicateResponse.status, 400, "Username uniqueness ignores letter case");
-    const wrongPasswordResponse = await fetch(`${apiBase}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password: "incorrect-password" }),
-    });
-    assert.equal(wrongPasswordResponse.status, 400, "Invalid password is rejected");
-    const accountFile = fs.readFileSync(accountStorePath, "utf8");
-    assert.equal(accountFile.includes(password), false, "Account store never contains plaintext passwords");
-    assert.equal(fs.statSync(accountStorePath).mode & 0o777, 0o600, "Account store file has private permissions");
-    const meResponse = await fetch(`${apiBase}/api/auth/me`, {
-      headers: { Authorization: `Bearer ${registration.token}` },
-    });
-    assert.equal(meResponse.status, 200, "Valid session resolves to its account");
-    assert.deepEqual(await meResponse.json(), { username });
-    const logoutResponse = await fetch(`${apiBase}/api/auth/logout`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${registration.token}` },
-    });
-    assert.equal(logoutResponse.status, 204, "Logout revokes the active session");
-    assert.equal(
-      (await fetch(`${apiBase}/api/auth/me`, {
-        headers: { Authorization: `Bearer ${registration.token}` },
-      })).status,
+      (await fetch(`${apiBase}/api/social`)).status,
       401,
-      "Revoked session can no longer resolve the account"
+      "Social lists require an authenticated account"
+    );
+    const reportResponse = await fetch(`${apiBase}/api/chat/report`, {
+      method: "POST",
+      headers: { ...headersA, "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "Beta", reason: "Spam in world chat" }),
+    });
+    assert.equal(reportResponse.status, 201, "Players can submit a moderation report");
+    assert.equal(chatReports.length, 1, "The repository stores the reported account and reason");
+
+    const serverListResponse = await fetch(`${apiBase}/api/servers`);
+    assert.equal(serverListResponse.status, 200, "Gateway server catalog is available");
+    const initialServers = (await serverListResponse.json()) as {
+      protocolVersion: number;
+      servers: Array<{ id: string; name: string; capacity: number; onlinePlayers: number; status: string }>;
+    };
+    assert.equal(initialServers.protocolVersion, WS_PROTOCOL_VERSION);
+    assert.deepEqual(
+      initialServers.servers.map(({ id, name, capacity }) => ({ id, name, capacity })),
+      GAME_SERVERS.map(({ id, name, capacity }) => ({ id, name, capacity })),
+      "Server list API exposes the configured names and capacities"
+    );
+    assert.deepEqual(
+      initialServers.servers.map((server) => server.id),
+      ["aethel-1", "aethel-2", "aethel-3", "aethel-4", "aethel-5"]
+    );
+    assert.deepEqual(
+      initialServers.servers.map((server) => server.name),
+      [
+        "Aethel-1 · Khởi Nguyên",
+        "Aethel-2 · Thạch Anh",
+        "Aethel-3 · Hổ Phách",
+        "Aethel-4 · Vô Sắc",
+        "Aethel-5 · Tinh Vân",
+      ]
+    );
+    assert.ok(initialServers.servers.every((server) => server.capacity === 50));
+    assert.ok(initialServers.servers.every((server) => server.onlinePlayers === 0));
+
+    const invalidProtocolPeer = await connectGatewayTestPeer();
+    invalidProtocolPeer.socket.send(JSON.stringify({
+      op: "gateway_join",
+      protocolVersion: WS_PROTOCOL_VERSION + 1,
+      accessToken: "pixtel-test-access-token-user-a",
+      serverId: "aethel-1",
+      mapId: "town",
+    }));
+    await waitUntil(() => invalidProtocolPeer.messages.some((message) => message.op === "gateway_error"));
+    assert.ok(
+      invalidProtocolPeer.messages.some((message) => message.op === "gateway_error" && message.message.includes("version")),
+      "Gateway rejects incompatible protocol versions"
+    );
+    invalidProtocolPeer.socket.close();
+
+    const invalidTokenPeer = await connectGatewayTestPeer();
+    invalidTokenPeer.socket.send(JSON.stringify({
+      op: "gateway_join",
+      protocolVersion: WS_PROTOCOL_VERSION,
+      accessToken: "invalid-access-token-for-test",
+      serverId: "aethel-1",
+      mapId: "town",
+    }));
+    await waitUntil(() => invalidTokenPeer.messages.some((message) => message.op === "gateway_error"));
+    assert.ok(
+      invalidTokenPeer.messages.some((message) => message.op === "gateway_error" && message.message.includes("Phiên đăng nhập")),
+      "Gateway rejects invalid Supabase sessions"
+    );
+    invalidTokenPeer.socket.close();
+
+    const racePeerA = await connectGatewayTestPeer();
+    const racePeerB = await connectGatewayTestPeer();
+    const raceJoin = JSON.stringify({
+      op: "gateway_join",
+      protocolVersion: WS_PROTOCOL_VERSION,
+      accessToken: "pixtel-test-access-token-race",
+      serverId: "aethel-1",
+      mapId: "town",
+    });
+    racePeerA.socket.send(raceJoin);
+    racePeerB.socket.send(raceJoin);
+    await waitUntil(() =>
+      racePeerA.messages.some((message) => message.op === "gateway_ready" || message.op === "gateway_error") &&
+      racePeerB.messages.some((message) => message.op === "gateway_ready" || message.op === "gateway_error")
+    );
+    const raceReadyCount = [racePeerA, racePeerB].filter((peer) =>
+      peer.messages.some((message) => message.op === "gateway_ready")
+    ).length;
+    assert.equal(raceReadyCount, 1, "Concurrent Gateway joins reserve one session per account");
+    racePeerA.socket.close();
+    racePeerB.socket.close();
+    await sleep(50);
+
+    const gatewayA = await connectGatewayTestPeer();
+    const gatewayB = await connectGatewayTestPeer();
+    const joinGateway = (peer: typeof gatewayA, accessToken: string, mapId: string) => {
+      peer.socket.send(JSON.stringify({
+        op: "gateway_join",
+        protocolVersion: WS_PROTOCOL_VERSION,
+        accessToken,
+        serverId: "aethel-1",
+        mapId,
+      }));
+    };
+    joinGateway(gatewayA, "pixtel-test-access-token-user-a", "town");
+    joinGateway(gatewayB, "pixtel-test-access-token-user-b", "town");
+    await waitUntil(() =>
+      gatewayA.messages.some((message) => message.op === "gateway_ready") &&
+      gatewayB.messages.some((message) => message.op === "gateway_ready")
+    );
+    const gatewayReadyB = gatewayB.messages.find((message) => message.op === "gateway_ready");
+    assert.ok(gatewayReadyB?.op === "gateway_ready" && gatewayReadyB.players.length === 0);
+    const gatewayReadyA = gatewayA.messages.find((message) => message.op === "gateway_ready");
+    assert.ok(gatewayReadyA?.op === "gateway_ready");
+    assert.equal(gatewayReadyA.instanceId, gatewayReadyB.instanceId, "Players join the same available map instance");
+    const onlineFriends = await (await fetch(`${apiBase}/api/social`, { headers: headersA })).json() as {
+      friends: Array<{ username: string; online: boolean }>;
+    };
+    assert.deepEqual(onlineFriends.friends, [{ userId: "user-b", username: "Beta", online: true }]);
+
+    const testPlayerSnapshot: PlayerNetSnapshot = {
+      id: "client-spoofed-id",
+      name: "ClientSpoofedName",
+      isHost: true,
+      classId: "prism_knight",
+      level: 5,
+      hp: 100,
+      maxHp: 100,
+      x: 80,
+      y: 80,
+      facing: 1,
+      facingDir: "down",
+      aimAngle: 0,
+      animState: "idle",
+      attackKind: "punch_1",
+      attackProgress: 0,
+      shieldGuard: false,
+      aegisActive: false,
+      buffActive: false,
+      chargePct: 0,
+      walkTime: 0,
+      equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+    };
+    gatewayA.socket.send(JSON.stringify({
+      op: "gateway_presence",
+      mapId: "town",
+      player: testPlayerSnapshot,
+    }));
+    await waitUntil(() => gatewayB.messages.some(
+      (message) => message.op === "gateway_presence" && message.action === "upsert"
+    ));
+    const presenceFromA = gatewayB.messages.find(
+      (message) => message.op === "gateway_presence" && message.action === "upsert"
+    );
+    assert.ok(presenceFromA?.op === "gateway_presence" && presenceFromA.action === "upsert");
+    assert.equal(presenceFromA.player.id, "user-a", "Gateway presence uses the authenticated account ID");
+    assert.equal(presenceFromA.player.name, "Alpha", "Gateway presence uses the verified account name");
+    assert.equal(presenceFromA.instanceId, gatewayReadyA.instanceId);
+
+    gatewayB.socket.send(JSON.stringify({ op: "gateway_select_map", mapId: "beach" }));
+    await waitUntil(() => gatewayB.messages.some(
+      (message) => message.op === "gateway_map" && message.mapId === "beach"
+    ));
+    const expansionMap = gatewayB.messages.find(
+      (message) => message.op === "gateway_map" && message.mapId === "beach"
+    );
+    assert.ok(expansionMap?.op === "gateway_map");
+    assert.match(expansionMap.instanceId, /^beach:\d+$/);
+    gatewayB.socket.send(JSON.stringify({ op: "gateway_select_map", mapId: "invalid-map-id" }));
+    gatewayB.socket.send(JSON.stringify({
+      op: "gateway_presence",
+      mapId: "invalid-map-id",
+      player: testPlayerSnapshot,
+    }));
+    await sleep(100);
+    assert.equal(
+      gatewayA.messages.some((message) =>
+        message.op === "gateway_presence" && message.action === "upsert" && message.player.id === "user-b"
+      ),
+      false,
+      "Unknown map IDs cannot create public presence"
+    );
+
+    gatewayA.socket.send(JSON.stringify({
+      op: "gateway_chat",
+      channel: "area",
+      text: "Town only <script>alert(1)</script>",
+    }));
+    await sleep(100);
+    assert.equal(
+      gatewayB.messages.some((message) => message.op === "gateway_chat" && message.message.channel === "area"),
+      false,
+      "Area chat is isolated by map"
+    );
+
+    await sleep(1_000);
+    const blockResponse = await fetch(`${apiBase}/api/social`, {
+      method: "POST",
+      headers: { ...headersA, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "block", username: "Beta" }),
+    });
+    assert.equal(blockResponse.status, 200);
+    gatewayA.socket.send(JSON.stringify({
+      op: "gateway_chat",
+      channel: "whisper",
+      recipientName: "Beta",
+      text: "Hello <b>Beta</b>",
+    }));
+    await waitUntil(() => gatewayA.messages.some(
+      (message) => message.op === "gateway_error" && message.message.includes("đã bị chặn")
+    ));
+    assert.equal(
+      gatewayB.messages.some((message) => message.op === "gateway_chat" && message.message.channel === "whisper"),
+      false,
+      "Server-side blocks prevent whisper delivery"
+    );
+    await sleep(1_000);
+    const unblockResponse = await fetch(`${apiBase}/api/social`, {
+      method: "POST",
+      headers: { ...headersA, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "unblock", username: "Beta" }),
+    });
+    assert.equal(unblockResponse.status, 200);
+    gatewayA.socket.send(JSON.stringify({
+      op: "gateway_chat",
+      channel: "whisper",
+      recipientName: "Beta",
+      text: "Hello <b>Beta</b>",
+    }));
+    await waitUntil(() => gatewayB.messages.some(
+      (message) => message.op === "gateway_chat" && message.message.channel === "whisper"
+    ));
+    const whisper = gatewayB.messages.find(
+      (message) => message.op === "gateway_chat" && message.message.channel === "whisper"
+    );
+    assert.ok(whisper?.op === "gateway_chat");
+    assert.equal(whisper.message.text, "Hello Beta", "Chat text is sanitized before delivery");
+    assert.equal(whisper.message.senderName, "Alpha", "Whisper sender identity is server-authoritative");
+
+    await sleep(1_000);
+    gatewayA.socket.send(JSON.stringify({
+      op: "gateway_chat",
+      channel: "world",
+      text: "Hello world",
+    }));
+    await waitUntil(() => gatewayB.messages.some(
+      (message) => message.op === "gateway_chat" && message.message.channel === "world"
+    ));
+    assert.ok(
+      gatewayB.messages.some((message) => message.op === "gateway_chat" && message.message.channel === "world"),
+      "World chat reaches other users on the same server"
+    );
+    const onlineServers = (await (await fetch(`${apiBase}/api/servers`)).json()) as {
+      servers: Array<{ id: string; onlinePlayers: number }>;
+    };
+    assert.equal(
+      onlineServers.servers.find((server) => server.id === "aethel-1")?.onlinePlayers,
+      2,
+      "Server catalog reports connected Gateway players"
+    );
+    const muteResponse = await fetch(`${apiBase}/api/internal/chat/mutes`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test-maintenance-token-for-chat",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ username: "Beta", durationSeconds: 30, reason: "Spam test" }),
+    });
+    assert.equal(muteResponse.status, 200, "Moderators can apply a timed mute with the maintenance token");
+    gatewayB.socket.send(JSON.stringify({
+      op: "gateway_chat",
+      channel: "world",
+      text: "Muted message",
+    }));
+    await waitUntil(() => gatewayB.messages.some(
+      (message) => message.op === "gateway_error" && message.message.includes("tạm khóa")
+    ));
+    assert.equal(
+      gatewayA.messages.some((message) => message.op === "gateway_chat" && message.message.text === "Muted message"),
+      false,
+      "A muted account cannot publish chat"
+    );
+    gatewayA.socket.close();
+    gatewayB.socket.close();
+    await sleep(30);
+
+    const capacityPeers = await Promise.all(
+      capacityTokens.slice(0, 50).map(() => connectGatewayTestPeer())
+    );
+    capacityPeers.forEach((peer, index) => {
+      peer.socket.send(JSON.stringify({
+        op: "gateway_join",
+        protocolVersion: WS_PROTOCOL_VERSION,
+        accessToken: capacityTokens[index],
+        serverId: "aethel-1",
+        mapId: "town",
+      }));
+    });
+    await waitUntil(
+      () => capacityPeers.every((peer) => peer.messages.some(
+        (message) => message.op === "gateway_ready" || message.op === "gateway_error"
+      )),
+      5000
+    );
+    const acceptedCapacityPeers = capacityPeers.filter((peer) =>
+      peer.messages.some((message) => message.op === "gateway_ready")
+    );
+    assert.equal(acceptedCapacityPeers.length, 50, "A server accepts at most its configured 50 players");
+    const capacityInstances = new Map<string, typeof acceptedCapacityPeers>();
+    for (const candidate of acceptedCapacityPeers) {
+      const ready = candidate.messages.find((message) => message.op === "gateway_ready");
+      assert.ok(ready?.op === "gateway_ready");
+      const members = capacityInstances.get(ready.instanceId) ?? [];
+      members.push(candidate);
+      capacityInstances.set(ready.instanceId, members);
+    }
+    assert.ok(capacityInstances.size >= 3, "Crowded maps split into additional instances");
+    assert.ok(
+      Array.from(capacityInstances.values()).every((members) => members.length <= 20),
+      "A map instance does not exceed its 20-player limit"
+    );
+    const sameInstance = Array.from(capacityInstances.values()).find((members) => members.length >= 2);
+    assert.ok(sameInstance);
+    const sameInstanceSender = sameInstance[0];
+    const sameInstanceReceiver = sameInstance[1];
+    const isolatedInstancePeer = acceptedCapacityPeers.find((candidate) => {
+      const ready = candidate.messages.find((message) => message.op === "gateway_ready");
+      const senderReady = sameInstanceSender.messages.find((message) => message.op === "gateway_ready");
+      return ready?.op === "gateway_ready" && senderReady?.op === "gateway_ready" &&
+        ready.instanceId !== senderReady.instanceId;
+    });
+    assert.ok(isolatedInstancePeer);
+    sameInstanceSender.socket.send(JSON.stringify({
+      op: "gateway_presence",
+      mapId: "town",
+      player: testPlayerSnapshot,
+    }));
+    await waitUntil(() => sameInstanceReceiver.messages.some(
+      (message) => message.op === "gateway_presence" && message.action === "upsert"
+    ));
+    assert.equal(
+      isolatedInstancePeer.messages.some((message) =>
+        message.op === "gateway_presence" && message.action === "upsert"
+      ),
+      false,
+      "Presence does not leak between same-map instances"
+    );
+    sameInstanceSender.socket.send(JSON.stringify({
+      op: "gateway_chat",
+      channel: "area",
+      text: "Instance-scoped area message",
+    }));
+    await waitUntil(() => sameInstanceReceiver.messages.some(
+      (message) => message.op === "gateway_chat" && message.message.text === "Instance-scoped area message"
+    ));
+    assert.equal(
+      isolatedInstancePeer.messages.some((message) =>
+        message.op === "gateway_chat" && message.message.text === "Instance-scoped area message"
+      ),
+      false,
+      "Area chat does not leak between same-map instances"
+    );
+    const fullServer = (await (await fetch(`${apiBase}/api/servers`)).json() as {
+      servers: Array<{ id: string; onlinePlayers: number; status: string }>;
+    }).servers.find((server) => server.id === "aethel-1");
+    assert.equal(fullServer?.onlinePlayers, 50, "Server catalog reports all 50 online players");
+    assert.equal(fullServer?.status, "full", "Server catalog marks a 50-player server as full");
+
+    const overflowPeer = await connectGatewayTestPeer();
+    overflowPeer.socket.send(JSON.stringify({
+      op: "gateway_join",
+      protocolVersion: WS_PROTOCOL_VERSION,
+      accessToken: capacityTokens[50],
+      serverId: "aethel-1",
+      mapId: "town",
+    }));
+    await waitUntil(() => overflowPeer.messages.some((message) => message.op === "gateway_error"));
+    assert.ok(
+      overflowPeer.messages.some((message) => message.op === "gateway_error" && message.message.includes("đầy")),
+      "Gateway rejects the 51st player"
+    );
+    overflowPeer.socket.close();
+    capacityPeers.forEach((peer) => peer.socket.close());
+
+    const importKey = "11111111-1111-4111-8111-111111111111";
+    const importOptions = {
+      method: "POST",
+      headers: {
+        ...headersA,
+        "Content-Type": "application/json",
+        "Idempotency-Key": importKey,
+      },
+      body: JSON.stringify({ save: testSave, expectedVersion: 0 }),
+    };
+    const importResponse = await fetch(`${apiBase}/api/save/import-local`, importOptions);
+    assert.equal(importResponse.status, 201, "Local save imports into an empty cloud character");
+    const imported = (await importResponse.json()) as { save: SaveDataV2; version: number };
+    assert.equal(imported.version, 1, "Imported save starts at version 1");
+    assert.equal(imported.save.version, 3, "Imported legacy save is normalized to SaveDataV3");
+    const duplicateImport = await fetch(`${apiBase}/api/save/import-local`, importOptions);
+    assert.equal(duplicateImport.status, 201, "Retrying the same import is idempotent");
+    assert.equal(((await duplicateImport.json()) as { version: number }).version, 1);
+
+    const writeKey = "22222222-2222-4222-8222-222222222222";
+    const writeOptions = {
+      method: "PUT",
+      headers: { ...headersA, "Content-Type": "application/json", "Idempotency-Key": writeKey },
+      body: JSON.stringify({
+        save: { ...testSave, player: { ...testSave.player, gold: 40 } },
+        expectedVersion: 1,
+      }),
+    };
+    const saveResponse = await fetch(`${apiBase}/api/save?slot=1`, writeOptions);
+    assert.equal(saveResponse.status, 200, "Save update accepts the expected version");
+    assert.equal(((await saveResponse.json()) as { version: number }).version, 2);
+    const duplicateWrite = await fetch(`${apiBase}/api/save?slot=1`, writeOptions);
+    assert.equal(((await duplicateWrite.json()) as { version: number }).version, 2, "Retry does not duplicate a write");
+    const staleWrite = await fetch(`${apiBase}/api/save?slot=1`, {
+      ...writeOptions,
+      headers: {
+        ...writeOptions.headers,
+        "Idempotency-Key": "33333333-3333-4333-8333-333333333333",
+      },
+      body: JSON.stringify({ save: testSave, expectedVersion: 1 }),
+    });
+    assert.equal(staleWrite.status, 409, "Stale save version is reported as a conflict");
+
+    const privateSaveResponse = await fetch(`${apiBase}/api/save?slot=1`, { headers: headersA });
+    const privateSave = (await privateSaveResponse.json()) as { save: SaveDataV2; version: number };
+    assert.equal(privateSave.version, 2);
+    assert.equal(privateSave.save.player.name, "CloudHero", "A can only read A's save");
+    const isolatedUserResponse = await fetch(`${apiBase}/api/save?slot=1`, { headers: headersB });
+    assert.equal(
+      ((await isolatedUserResponse.json()) as { save: SaveDataV2 }).save.player.name,
+      "PrivateBetaSave",
+      "B receives only B's save"
     );
     assert.equal(
-      (await fetch(`${apiBase}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Origin: "https://not-allowed.example" },
-        body: JSON.stringify({ username, password }),
+      (await fetch(`${apiBase}/api/save?slot=2`, { headers: headersA })).status,
+      400,
+      "Character slots are bounded by server configuration"
+    );
+    assert.equal(
+      (await fetch(`${apiBase}/api/me`, {
+        headers: { ...headersA, Origin: "https://not-allowed.example" },
       })).status,
       403,
-      "Cross-origin account requests are denied unless configured"
+      "Unlisted browser origins are rejected"
     );
-    restartedAuthServer = await startCoopServer(0, "127.0.0.1", { accountStorePath });
-    const persistedLogin = await fetch(`http://127.0.0.1:${restartedAuthServer.port}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
-    });
-    assert.equal(persistedLogin.status, 200, "Registered accounts persist across server restarts");
+    assert.equal(
+      (await fetch(`${apiBase}/api/auth/register`, { headers: headersA })).status,
+      404,
+      "The server no longer implements custom password authentication"
+    );
 
+    const partyChatMessages: Array<{ senderName: string; text: string }> = [];
     const uiStub = {
       onHudUpdate: () => {},
       onModalChange: () => {},
       onToast: () => {},
       onBossVictory: () => {},
+      onPartyChat: (message: { senderName: string; text: string }) => partyChatMessages.push(message),
     };
     const wsFactory = (url: string) => new WebSocket(url) as unknown as WebSocketLike;
 
@@ -2753,6 +3827,16 @@ async function runAsyncSuitesAndPrint() {
     hostGame.tickNetwork(0.1);
     guestGame.tickNetwork(0.1);
     await sleep(20);
+    guestGame.coop.send({
+      type: "chat_message",
+      channel: "party",
+      senderName: "SpoofedSender",
+      text: "Hello <b>party</b>",
+      sentAt: 0,
+    });
+    await waitUntil(() => partyChatMessages.length > 0);
+    assert.equal(partyChatMessages[0]?.senderName, "GuestKnight", "Dedicated party chat uses the room member name");
+    assert.equal(partyChatMessages[0]?.text, "Hello party", "Dedicated party chat is sanitized by the server");
 
     assert.equal(hostGame.remotePlayers.size, 1, "Host sees Guest in remotePlayers");
     assert.equal(guestGame.remotePlayers.size, 1, "Guest sees Host in remotePlayers");
@@ -2945,12 +4029,10 @@ async function runAsyncSuitesAndPrint() {
     guestGame.leaveCoopSession();
     hostGame.leaveCoopSession();
     results.push(
-      "PASS · Phase 2 Dedicated WebSocket Co-op Server, 6-Char Room Join, Cross-Player 9-Element Reactions & Instanced Loot"
+      "PASS · Supabase API/Auth boundary, private cloud saves, version conflicts/idempotency and Dedicated WebSocket Co-op"
     );
   } finally {
-    if (restartedAuthServer) await restartedAuthServer.close();
     await srv.close();
-    fs.rmSync(authDir, { recursive: true, force: true });
   }
 
   // =========================================================================

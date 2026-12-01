@@ -1,141 +1,149 @@
+import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+
 export interface PlayerAccount {
+  id: string;
   username: string;
 }
 
-interface AccountSession extends PlayerAccount {
-  token: string;
-  expiresAt: number;
-}
-
-const SESSION_KEY = "pixtel_account_session_v1";
-const ACCOUNT_API_BASE = (import.meta.env.VITE_ACCOUNT_API_URL ?? "").replace(/\/+$/, "");
+const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.trim() ?? "";
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? "";
 
 function isLoopbackHost(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
 }
 
 export class AccountClient {
-  private session: AccountSession | null = null;
+  private client: SupabaseClient | null = null;
+  private currentSession: Session | null = null;
+  private currentAccount: PlayerAccount | null = null;
 
   get account(): PlayerAccount | null {
-    return this.session ? { username: this.session.username } : null;
+    return this.currentAccount;
+  }
+
+  get isConfigured(): boolean {
+    return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
   }
 
   async restore(): Promise<PlayerAccount | null> {
-    let raw: string | null;
-    try {
-      raw = window.sessionStorage.getItem(SESSION_KEY);
-    } catch {
-      throw new Error("Trình duyệt không cho phép lưu phiên đăng nhập an toàn.");
-    }
-    if (!raw) return null;
-    let saved: AccountSession;
-    try {
-      saved = JSON.parse(raw) as AccountSession;
-    } catch {
-      this.clearLocalSession();
-      return null;
-    }
-    if (
-      typeof saved.token !== "string" ||
-      typeof saved.username !== "string" ||
-      typeof saved.expiresAt !== "number" ||
-      saved.expiresAt <= Date.now()
-    ) {
-      this.clearLocalSession();
-      return null;
-    }
+    if (!this.isConfigured) return null;
+    const { data, error } = await this.getClient().auth.getSession();
+    if (error) throw new Error(`Không thể khôi phục phiên Supabase: ${error.message}`);
+    if (!data.session) return null;
+    return this.loadAccount(data.session);
+  }
 
-    this.session = saved;
+  async register(email: string, username: string, password: string): Promise<PlayerAccount | null> {
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
+      throw new Error("Tên hiển thị phải dài 3–20 ký tự, chỉ gồm chữ, số hoặc _.");
+    }
+    const { data, error } = await this.getClient().auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { username } },
+    });
+    if (error) throw new Error(this.formatAuthError(error.message));
+    if (!data.session) return null;
+    return this.loadAccount(data.session);
+  }
+
+  async login(email: string, password: string): Promise<PlayerAccount> {
+    const { data, error } = await this.getClient().auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (error) throw new Error(this.formatAuthError(error.message));
+    if (!data.session) throw new Error("Supabase không tạo được phiên đăng nhập.");
+    return this.loadAccount(data.session);
+  }
+
+  async logout(): Promise<void> {
+    if (this.client) {
+      const { error } = await this.client.auth.signOut({ scope: "local" });
+      if (error) throw new Error(`Không thể đăng xuất khỏi Supabase: ${error.message}`);
+    }
+    this.currentSession = null;
+    this.currentAccount = null;
+  }
+
+  async accessToken(): Promise<string | null> {
+    if (!this.isConfigured) return null;
+    const { data, error } = await this.getClient().auth.getSession();
+    if (error) throw new Error(`Không thể đọc phiên Supabase: ${error.message}`);
+    this.currentSession = data.session;
+    return data.session?.access_token ?? null;
+  }
+
+  private async loadAccount(session: Session): Promise<PlayerAccount> {
+    this.currentSession = session;
     try {
-      const account = await this.request<PlayerAccount>("/api/auth/me");
-      this.session = { ...saved, username: account.username };
-      return this.account;
+      const account = await this.request<PlayerAccount>("/api/me", session.access_token);
+      if (!account || typeof account.id !== "string" || typeof account.username !== "string") {
+        throw new Error("Hồ sơ tài khoản trả về dữ liệu không hợp lệ.");
+      }
+      this.currentAccount = account;
+      return account;
     } catch (error) {
-      this.clearLocalSession();
       if (error instanceof AccountApiError && error.status === 401) {
-        return null;
+        await this.getClient().auth.signOut({ scope: "local" });
+        this.currentSession = null;
+        this.currentAccount = null;
       }
       throw error;
     }
   }
 
-  register(username: string, password: string): Promise<PlayerAccount> {
-    return this.authenticate("/api/auth/register", username, password);
-  }
-
-  login(username: string, password: string): Promise<PlayerAccount> {
-    return this.authenticate("/api/auth/login", username, password);
-  }
-
-  async logout(): Promise<void> {
-    try {
-      await this.request("/api/auth/logout", { method: "POST" });
-    } finally {
-      this.clearLocalSession();
+  private getClient(): SupabaseClient {
+    if (!this.isConfigured) {
+      throw new Error("Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY.");
     }
-  }
-
-  private async authenticate(
-    endpoint: string,
-    username: string,
-    password: string
-  ): Promise<PlayerAccount> {
-    const result = await this.request<AccountSession>(endpoint, {
-      method: "POST",
-      body: JSON.stringify({ username, password }),
-    });
-    this.session = result;
-    try {
-      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(result));
-    } catch {
-      this.session = null;
-      throw new Error("Không thể lưu phiên đăng nhập trong bộ nhớ phiên của trình duyệt.");
+    if (!this.client) {
+      this.client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: {
+          storage: window.sessionStorage,
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      });
     }
-    return this.account!;
+    return this.client;
   }
 
-  private clearLocalSession() {
-    this.session = null;
-    try {
-      window.sessionStorage.removeItem(SESSION_KEY);
-    } catch {
-      throw new Error("Không thể xóa phiên đăng nhập khỏi trình duyệt.");
-    }
-  }
-
-  private async request<T = void>(
-    path: string,
-    options: RequestInit = {}
-  ): Promise<T> {
-    const url = `${ACCOUNT_API_BASE}${path}`;
-    const target = new URL(url, window.location.href);
+  private async request<T>(path: string, accessToken: string): Promise<T> {
+    const url = new URL(`${API_BASE}${path}`, window.location.href);
     if (
-      target.protocol !== "https:" &&
+      url.protocol !== "https:" &&
       !isLoopbackHost(window.location.hostname) &&
-      !isLoopbackHost(target.hostname)
+      !isLoopbackHost(url.hostname)
     ) {
-      throw new Error("Đăng nhập yêu cầu kết nối HTTPS để bảo vệ mật khẩu.");
+      throw new Error("Đăng nhập yêu cầu kết nối HTTPS để bảo vệ phiên.");
     }
-
-    const headers = new Headers(options.headers);
-    if (options.body) headers.set("Content-Type", "application/json");
-    if (this.session?.token) headers.set("Authorization", `Bearer ${this.session.token}`);
-    const response = await fetch(target, {
-      ...options,
-      headers,
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
       cache: "no-store",
-      signal: options.signal ?? AbortSignal.timeout(8_000),
+      signal: AbortSignal.timeout(90_000),
     });
-    if (response.status === 204) return undefined as T;
-    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    const payload = (await response.json().catch(() => null)) as
+      | (T & { error?: string })
+      | null;
     if (!response.ok) {
       throw new AccountApiError(
         response.status,
-        payload?.error ?? `Dịch vụ tài khoản trả về lỗi ${response.status}.`
+        payload && typeof payload.error === "string"
+          ? payload.error
+          : `Dịch vụ tài khoản trả về lỗi ${response.status}.`
       );
     }
     return payload as T;
+  }
+
+  private formatAuthError(message: string): string {
+    if (message.toLowerCase().includes("username")) {
+      return "Tên người chơi này đã được sử dụng hoặc không hợp lệ.";
+    }
+    return message;
   }
 }
 

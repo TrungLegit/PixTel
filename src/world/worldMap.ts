@@ -13,16 +13,11 @@ import {
   getBiomeAtTile,
 } from "../data/worldConfig";
 import { LORE_TABLETS } from "../data/lore";
-import type { BiomeId } from "../data/types";
+import type { BiomeId, ExpansionMapId } from "../data/types";
+import { generateMapInstanceLayout } from "./mapInstanceLayout";
+import { TileKind } from "./tileKind";
 
-export enum TileKind {
-  Ground = 0,
-  Road = 1,
-  Wall = 2,
-  Water = 3,
-  Lava = 4,
-  Bridge = 5,
-}
+export { TileKind } from "./tileKind";
 
 export interface WorldProp {
   id: number;
@@ -57,6 +52,7 @@ function hash2(x: number, y: number, seed = 1337): number {
  * - Chunk-indexed static props for fast O(1) collision & viewport culling
  */
 export class WorldMap {
+  readonly mapId: ExpansionMapId | null;
   readonly cols = WORLD_COLS;
   readonly rows = WORLD_ROWS;
   readonly tiles = new Uint8Array(WORLD_COLS * WORLD_ROWS);
@@ -68,8 +64,16 @@ export class WorldMap {
   private propChunks = new Map<number, WorldProp[]>();
   private readonly chunkTiles = 16;
 
-  constructor() {
-    this._generate();
+  constructor(mapId?: ExpansionMapId) {
+    this.mapId = mapId ?? null;
+    if (mapId) {
+      const layout = generateMapInstanceLayout(mapId);
+      this.tiles.set(layout.tiles);
+      this.biomes.fill(layout.biome);
+      this.variants.set(layout.variants);
+    } else {
+      this._generate();
+    }
   }
 
   private _idx(tx: number, ty: number) {

@@ -1,8 +1,9 @@
 import { CLASS_ALTAR_POS, GACHA_ALTAR_POS, STORAGE_CHEST_POS, TILE_SIZE, TOWN_NPCS, WAYPOINTS } from "../data/worldConfig";
 import { ITEMS } from "../data/items";
 import { LORE_TABLETS } from "../data/lore";
+import { EXPANSION_MAPS, MAP_CATALOG, type MapPortalDefinition, type MapWaypointDefinition } from "../data/maps";
 import { TRIAL_SHRINES } from "../data/progression";
-import type { LoreTabletDef, NpcDef, WaypointDef } from "../data/types";
+import type { MapId, LoreTabletDef, NpcDef, WaypointDef } from "../data/types";
 import type { ChestEntity, GroundLootEntity } from "./entities";
 import type { ColorRestorationSystem } from "../graphics/colorRestoration";
 
@@ -11,7 +12,9 @@ export type InteractableTarget =
   | { kind: "altar"; x: number; y: number; prompt: string; dist: number }
   | { kind: "stash_chest"; x: number; y: number; prompt: string; dist: number }
   | { kind: "gacha_altar"; x: number; y: number; prompt: string; dist: number }
+  | { kind: "portal"; portal: MapPortalDefinition; x: number; y: number; prompt: string; dist: number }
   | { kind: "waypoint"; wp: WaypointDef; unlocked: boolean; x: number; y: number; prompt: string; dist: number }
+  | { kind: "map_waypoint"; mapId: MapId; waypoint: MapWaypointDefinition; unlocked: boolean; x: number; y: number; prompt: string; dist: number }
   | { kind: "lore"; lore: LoreTabletDef; read: boolean; x: number; y: number; prompt: string; dist: number }
   | { kind: "trial"; challengeId: string; title: string; completed: boolean; x: number; y: number; prompt: string; dist: number }
   | { kind: "chest"; chest: ChestEntity; x: number; y: number; prompt: string; dist: number }
@@ -31,7 +34,9 @@ export function findNearestInteractable(
   discoveredLore?: ReadonlySet<string>,
   needsStarterStash = false,
   completedTrials: ReadonlySet<string> = new Set(),
-  postgameUnlocked = false
+  postgameUnlocked = false,
+  activeMapId?: MapId,
+  unlockedMapWaypoints: ReadonlySet<string> = new Set()
 ): InteractableTarget | null {
   let best: InteractableTarget | null = null;
   let bestScore = Infinity;
@@ -44,6 +49,49 @@ export function findNearestInteractable(
     }
   };
 
+  if (activeMapId) {
+    for (const portal of MAP_CATALOG[activeMapId].portals) {
+      const x = portal.x;
+      const y = portal.y;
+      const dist = Math.hypot(px - x, py - y);
+      const destination = MAP_CATALOG[portal.toMapId];
+      consider(
+        {
+          kind: "portal",
+          portal,
+          x,
+          y,
+          prompt: `[F] Đi đến ${destination.name}`,
+          dist,
+        },
+        -8
+      );
+    }
+  }
+
+  const isExpansionMap = Boolean(activeMapId && Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, activeMapId));
+  if (activeMapId && "spawnPoint" in MAP_CATALOG[activeMapId]) {
+    for (const waypoint of MAP_CATALOG[activeMapId].waypoints) {
+      const x = waypoint.tx * TILE_SIZE + 8;
+      const y = waypoint.ty * TILE_SIZE + 8;
+      const dist = Math.hypot(px - x, py - y);
+      const unlocked = unlockedMapWaypoints.has(waypoint.id);
+      consider(
+        {
+          kind: "map_waypoint",
+          mapId: activeMapId,
+          waypoint,
+          unlocked,
+          x,
+          y,
+          prompt: unlocked ? `[F] Hồi phục & Hồi sinh (${waypoint.name})` : `[F] KÍCH HOẠT ${waypoint.name}`,
+          dist,
+        },
+        unlocked ? 5 : -4
+      );
+    }
+  }
+  if (!isExpansionMap) {
   // 1. Town NPCs
   for (const npc of TOWN_NPCS) {
     const x = npc.tx * TILE_SIZE + 8;
@@ -158,6 +206,7 @@ export function findNearestInteractable(
       },
       completed ? 4 : -3
     );
+  }
   }
 
   // 4. Unlocked or Locked Chests

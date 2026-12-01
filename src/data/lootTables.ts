@@ -1,3 +1,6 @@
+import { MAP_REGISTRY } from "./maps";
+import type { BiomeId } from "./types";
+
 export interface DropTableEntry {
   itemId: string;
   chance: number; // 0..1
@@ -509,15 +512,30 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
   },
 };
 
+export const MAP_ENEMY_DROP_TABLES: Record<BiomeId, Record<string, EnemyDropTable>> = {
+  town: {},
+  meadow: {},
+  quartz: {},
+  amber: {},
+  ruins: {},
+};
+
+for (const map of Object.values(MAP_REGISTRY)) {
+  for (const enemyId of map.enemyIds) {
+    const table = ENEMY_DROP_TABLES[enemyId];
+    if (table) MAP_ENEMY_DROP_TABLES[map.id][enemyId] = table;
+  }
+}
+
 export interface RolledDrop {
   itemId: string;
   qty: number;
   enhanceLevel: number;
 }
 
-/** Rolls guaranteed + chance-based drops from `ENEMY_DROP_TABLES`. */
-export function rollEnemyDropTable(enemyId: string): RolledDrop[] {
-  const table = ENEMY_DROP_TABLES[enemyId];
+/** Rolls drops only when the enemy is registered for the supplied map. */
+export function rollEnemyDropTable(enemyId: string, mapId?: BiomeId): RolledDrop[] {
+  const table = mapId ? MAP_ENEMY_DROP_TABLES[mapId][enemyId] : ENEMY_DROP_TABLES[enemyId];
   if (!table) return [];
   const out: RolledDrop[] = [];
 

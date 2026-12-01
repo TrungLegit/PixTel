@@ -1,0 +1,61 @@
+name: Keep free-tier services active
+
+on:
+  schedule:
+    - cron: "*/13 * * * *"
+    - cron: "0 2 * * *"
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '*/13 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render health endpoint
+        env:
+          GAME_SERVER_URL: ${{ vars.GAME_SERVER_URL }}
+        run: |
+          if [ -z "$GAME_SERVER_URL" ]; then
+            echo "GAME_SERVER_URL is not configured; skipping."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 "${GAME_SERVER_URL%/}/healthz"
+
+  supabase:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 2 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query public settings through Supabase REST
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Supabase keepalive variables are not configured; skipping."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 \
+            "${SUPABASE_URL%/}/rest/v1/app_settings?select=key&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY"
+
+  cleanup:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 3 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prune expired save idempotency records
+        env:
+          GAME_SERVER_URL: ${{ vars.GAME_SERVER_URL }}
+          MAINTENANCE_TOKEN: ${{ secrets.MAINTENANCE_TOKEN }}
+        run: |
+          if [ -z "$GAME_SERVER_URL" ] || [ -z "$MAINTENANCE_TOKEN" ]; then
+            echo "Cleanup variables are not configured; skipping."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 90 \
+            --request POST "${GAME_SERVER_URL%/}/api/internal/maintenance/cleanup" \
+            -H "Authorization: Bearer $MAINTENANCE_TOKEN"

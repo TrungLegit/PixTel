@@ -86,6 +86,7 @@
             <button id="hud-btn-hud" class="hud-mini-btn" title="Thu gọn / Hiện đầy đủ HUD chiến đấu [V]">👁 HUD [V]</button>
             <button id="hud-btn-fs" class="hud-mini-btn" title="Bật / Tắt Toàn màn hình [F11]">⛶ F11</button>
             <button id="hud-btn-touch" class="hud-mini-btn" title="Bật/Tắt nút cảm ứng Mobile">📱</button>
+            <span id="hud-save-sync-state" class="hud-save-sync-state" role="status" aria-label="Chỉ lưu trong phiên" title="Chỉ lưu trong phiên">◇</span>
             <button id="hud-btn-save" class="hud-mini-btn" title="Lưu tạm trong phiên Guest; đăng nhập để lưu vĩnh viễn">LƯU TẠM</button>
             <button id="hud-btn-mute" class="hud-mini-btn" title="Bật/Tắt âm thanh">SFX</button>
             <button id="hud-btn-pause" class="hud-mini-btn" title="Tạm dừng [ESC]">ESC</button>
@@ -108,6 +109,27 @@
 
       <!-- Toast Notifications -->
       <div id="toast-stack" class="toast-stack"></div>
+
+      <section id="game-chat" class="game-chat hidden" aria-label="Khung chat">
+        <div id="game-chat-header" class="game-chat-header">
+          <strong>💬 CHAT</strong>
+          <span id="game-chat-status">Chưa kết nối máy chủ</span>
+          <button id="game-chat-collapse" type="button" aria-label="Thu gọn chat">−</button>
+        </div>
+        <div class="game-chat-tabs" role="tablist">
+          <button type="button" data-chat-tab="world" class="active">Thế Giới</button>
+          <button type="button" data-chat-tab="area">Khu Vực</button>
+          <button type="button" data-chat-tab="party">Tổ Đội</button>
+          <button type="button" data-chat-tab="guild">Bang Hội</button>
+          <button type="button" data-chat-tab="whisper">Thì Thầm</button>
+        </div>
+        <div id="game-chat-messages" class="game-chat-messages" role="log" aria-live="polite"></div>
+        <form id="game-chat-form" class="game-chat-form">
+          <input id="game-chat-recipient" class="px-input hidden" maxlength="20" placeholder="Tên người nhận" autocomplete="off" />
+          <input id="game-chat-input" class="px-input" maxlength="240" placeholder="Nhấn Enter để chat..." autocomplete="off" />
+          <button class="px-btn sm primary" type="submit">GỬI</button>
+        </form>
+      </section>
 
       <!-- [F] World Interact Prompt -->
       <button id="interact-prompt" class="interact-prompt hidden">[F] Tương tác</button>
@@ -233,7 +255,7 @@
           >PIXTEL</canvas>
           <div class="title-eyebrow">BIÊN NIÊN SỬ AETHEL-16 · 16-BIT OPEN-WORLD ACTION RPG</div>
           <div class="title-sub">
-            Bước 1/2: Đặt tên cho Chiến Binh Lăng Kính của bạn trước khi chọn Class &amp; khai mở câu chuyện!
+            Bước 1/3: Đăng nhập, chọn máy chủ, rồi chọn Class để bắt đầu hành trình!
           </div>
         </div>
 
@@ -260,15 +282,26 @@
           <div class="home-account-heading">🔐 TÀI KHOẢN NGƯỜI CHƠI</div>
           <div id="home-account-status" class="home-account-status" role="status">Khách — tiến trình chỉ tạm thời trong phiên này, không lưu vĩnh viễn.</div>
           <div id="home-account-form" class="home-account-form">
-            <input id="home-account-username" class="home-account-input" type="text" minlength="3" maxlength="20" placeholder="Tên đăng nhập (3–20 ký tự)" autocomplete="username" spellcheck="false" />
-            <input id="home-account-password" class="home-account-input" type="password" minlength="10" maxlength="128" placeholder="Mật khẩu (ít nhất 10 ký tự)" autocomplete="current-password" />
+            <input id="home-account-email" class="home-account-input" type="email" maxlength="254" placeholder="Email" autocomplete="email" />
+            <input id="home-account-username" class="home-account-input" type="text" minlength="3" maxlength="20" placeholder="Tên người chơi (3–20 ký tự, chỉ khi đăng ký)" autocomplete="username" spellcheck="false" />
+            <input id="home-account-password" class="home-account-input" type="password" minlength="10" maxlength="128" placeholder="Mật khẩu (10–128 ký tự)" autocomplete="current-password" />
             <div class="home-account-buttons">
               <button id="btn-account-login" class="px-btn sm" type="button">ĐĂNG NHẬP</button>
               <button id="btn-account-register" class="px-btn sm primary" type="button">TẠO TÀI KHOẢN</button>
             </div>
           </div>
           <button id="btn-account-logout" class="px-btn sm hidden" type="button">ĐĂNG XUẤT</button>
-          <div class="home-account-note">Mật khẩu được băm trên máy chủ, không lưu trong trình duyệt. Tên đăng nhập không phân biệt hoa/thường.</div>
+          <button id="btn-account-import-save" class="px-btn sm hidden" type="button">NHẬP SAVE LOCAL LÊN CLOUD</button>
+          <div id="home-server-panel" class="home-server-panel hidden">
+            <label for="home-server-select">🌐 MÁY CHỦ CÔNG CỘNG</label>
+            <div class="home-server-controls">
+              <select id="home-server-select" class="px-input"></select>
+              <button id="btn-home-server-refresh" class="px-btn sm" type="button" aria-label="Làm mới danh sách máy chủ">↻</button>
+              <button id="btn-home-server-connect" class="px-btn sm primary" type="button">CHỌN SERVER &amp; TIẾP TỤC</button>
+            </div>
+            <div id="home-server-status" class="home-server-status" role="status"></div>
+          </div>
+          <div class="home-account-note">Xác thực do Supabase xử lý; tên người chơi duy nhất, không phân biệt hoa/thường. Save cloud được kiểm tra phiên bản trước khi ghi.</div>
         </div>
 
         <div class="home-actions">
@@ -276,7 +309,7 @@
           <button id="btn-home-next-class" class="px-btn primary big home-cta-btn" type="button">⚔ TIẾP TỤC → CHỌN CLASS</button>
           <div class="home-sub-actions">
             <button id="btn-home-watch-story" class="px-btn" style="border-color:#c478ff;color:#e0b8ff" type="button">🎬 XEM PHIM CỐT TRUYỆN MỞ ĐẦU</button>
-            <button id="btn-home-coop" class="px-btn" style="border-color:#44ee88;color:#44ee88" type="button">🤝 TỔ ĐỘI CO-OP [P]</button>
+            <button id="btn-home-select-server" class="px-btn" style="border-color:#5ef2ff;color:#5ef2ff" type="button">🌐 CHỌN MÁY CHỦ</button>
             <button id="btn-home-tutorial" class="px-btn" style="border-color:#ffe066;color:#ffe066" type="button">📖 CẨM NANG TÂN THỦ [H]</button>
           </div>
         </div>
@@ -316,7 +349,6 @@
           <button id="btn-back-home" class="px-btn big">← ĐỔI TÊN / TRANG CHỦ</button>
           <button id="btn-continue-save" class="px-btn good big hidden">▶ TIẾP TỤC PHIÊU LƯU (SAVE)</button>
           <button id="btn-start-adventure" class="px-btn primary big">BẮT ĐẦU PHIÊU LƯU MỚI</button>
-          <button id="btn-open-coop" class="px-btn big" style="border-color:#44ee88;color:#44ee88">🤝 TỔ ĐỘI CO-OP (2–4 NGƯỜI) [P]</button>
           <button id="btn-open-tutorial" class="px-btn big" style="border-color:#ffe066;color:#ffe066">📖 HƯỚNG DẪN TÂN THỦ & COMBO [H]</button>
           <button id="btn-close-class-select" class="px-btn big hidden">ĐÓNG</button>
         </div>
@@ -543,14 +575,15 @@
             <canvas id="world-map-canvas" width="320" height="320"></canvas>
             <div class="map-legend">
               <span><i style="background:#ffe066"></i> Bạn</span>
-              <span><i style="background:#38f2ff"></i> Trụ Đã Mở (Click để Dịch chuyển)</span>
-              <span><i style="background:#7c8291"></i> Trụ Tắt</span>
-              <span><i style="background:#ff9933"></i> Khu Farm Quái</span>
-              <span><i style="background:#ff2e55"></i> Đấu Trường Boss</span>
+              <span><i style="background:#38f2ff"></i> Điểm dịch chuyển đã mở</span>
+              <span><i style="background:#7c8291"></i> Điểm chưa mở</span>
+              <span><i style="background:#ff9933"></i> Trại / Mỏ</span>
+              <span><i style="background:#ffe066"></i> Rương</span>
+              <span><i style="background:#ff2e55"></i> Boss</span>
             </div>
           </div>
           <div class="map-list-col">
-            <div class="section-hdr">DANH SÁCH TRỤ SẮC MÀU (9)</div>
+            <div class="section-hdr">BẢN ĐỒ & ĐIỂM DỊCH CHUYỂN</div>
             <div id="waypoint-fast-list" class="wp-list"></div>
           </div>
         </div>

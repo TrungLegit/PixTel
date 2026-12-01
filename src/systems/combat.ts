@@ -52,6 +52,7 @@ export interface CombatContext {
   projectiles: ProjectileEntity[];
   turrets: TurretEntity[];
   hazards: HazardEntity[];
+  safeZone?: boolean;
   addShake: (amt: number) => void;
   addHitstop: (sec: number) => void;
   notify: (msg: string, tone?: "info" | "good" | "warn" | "epic") => void;
@@ -3357,7 +3358,7 @@ export class CombatSystem {
       const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
       ctx.spawner.spawnGoldLoot(e.x, e.y, gold);
 
-      const drops = rollEnemyDropTable(e.defId);
+      const drops = rollEnemyDropTable(e.defId, e.biome);
       for (const d of drops) {
         ctx.spawner.spawnItemLoot(e.x, e.y, d.itemId, d.qty, d.enhanceLevel);
         const dropDef = ITEMS[d.itemId];
@@ -3435,7 +3436,7 @@ export class CombatSystem {
     attackerLevel?: number
   ) {
     const { player, vfx } = ctx;
-    if (ctx.world.isInSafeTown(player.x, player.y)) return;
+    if (ctx.safeZone || ctx.world.isInSafeTown(player.x, player.y)) return;
 
     // 1. Chroma Dodge (Perfect Dash)!
     if (player.perfectDashWindow > 0) {
@@ -4224,7 +4225,7 @@ export class CombatSystem {
     }
 
     // 5. Update Enemies & Bosses
-    const playerInTown = world.isInSafeTown(player.x, player.y);
+    const playerInTown = Boolean(ctx.safeZone) || world.isInSafeTown(player.x, player.y);
     for (let i = spawner.enemies.length - 1; i >= 0; i--) {
       const e = spawner.enemies[i];
       if (!e) continue;
@@ -4327,7 +4328,7 @@ export class CombatSystem {
       if (ctx.coopTargets && ctx.coopTargets.length > 0) {
         for (const ct of ctx.coopTargets) {
           if (ct.hp <= 0) continue;
-          const inTown = world.isInSafeTown(ct.x, ct.y);
+          const inTown = Boolean(ctx.safeZone) || world.isInSafeTown(ct.x, ct.y);
           if (inTown) continue;
           const d = Math.hypot(ct.x - e.x, ct.y - e.y);
           const score = d - (ct.shieldGuard ? 40 : 0);

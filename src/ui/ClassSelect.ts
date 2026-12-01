@@ -91,13 +91,6 @@ export class ClassSelectUI {
       this.game.setModal("home");
     });
 
-    document.getElementById("btn-open-coop")?.addEventListener("click", () => {
-      sfx.unlock();
-      sfx.playUiClick();
-      this.game.player.classId = this.selectedId;
-      this.game.openCoopFromTitle(this.pendingRoomCode || undefined, "class_select");
-    });
-
     document.getElementById("btn-open-tutorial")?.addEventListener("click", () => {
       sfx.unlock();
       sfx.playUiClick();
@@ -285,7 +278,6 @@ export class ClassSelectUI {
     const backHomeBtn = document.getElementById("btn-back-home");
     const playerBanner = document.getElementById("class-player-name-banner");
     const guideWrap = document.getElementById("newbie-guide-wrap");
-    const coopBtn = document.getElementById("btn-open-coop");
     if (switching) {
       this.selectClass(this.game.player.classId);
       this.titleSubEl.textContent = "ĐÀI ĐỔI CLASS — Chọn nhân vật mới (giữ nguyên cấp độ, trang bị & nhiệm vụ)";
@@ -295,20 +287,21 @@ export class ClassSelectUI {
       backHomeBtn?.classList.add("hidden");
       playerBanner?.classList.add("hidden");
       guideWrap?.classList.add("hidden");
-      coopBtn?.classList.add("hidden");
     } else {
       const heroName = sanitizePlayerName(this.game.pendingPlayerName || this.game.player.name, DEFAULT_HERO_NAME);
-      this.titleSubEl.textContent = "BƯỚC 2/2: CHỌN CLASS CHIẾN ĐẤU — Sau đó nhấn BẮT ĐẦU để mở màn Biên Niên Sử!";
+      const selectedServer = this.game.gateway.status === "connected";
+      this.titleSubEl.textContent = selectedServer
+        ? "BƯỚC 3/3: CHỌN CLASS CHIẾN ĐẤU — Sau đó nhấn BẮT ĐẦU để mở màn Biên Niên Sử!"
+        : "CHỌN CLASS CHIẾN ĐẤU — Sau đó nhấn BẮT ĐẦU để mở màn Biên Niên Sử!";
       startBtn.textContent = `⚔ BẮT ĐẦU PHIÊU LƯU (${heroName})`;
       this.continueBtn.classList.toggle("hidden", !this.game.saveSys.hasSave());
       this.closeBtn.classList.add("hidden");
       backHomeBtn?.classList.remove("hidden");
       if (playerBanner) {
         playerBanner.classList.remove("hidden");
-        playerBanner.innerHTML = `✨ CHIẾN BINH: <b style="color:#ffe066">${heroName}</b> <span style="opacity:0.75">· Bước 2/2: Chọn Class khởi đầu</span>`;
+        playerBanner.innerHTML = `✨ CHIẾN BINH: <b style="color:#ffe066">${heroName}</b> <span style="opacity:0.75">· ${selectedServer ? "Bước 3/3: Chọn Class khởi đầu" : "Chọn Class khởi đầu"}</span>`;
       }
       guideWrap?.classList.remove("hidden");
-      coopBtn?.classList.remove("hidden");
     }
     this._renderInviteBanner();
 

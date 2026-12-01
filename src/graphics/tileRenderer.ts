@@ -1,8 +1,10 @@
 import { BIOME_CONFIGS, TILE_SIZE, WORLD_COLS, WORLD_ROWS } from "../data/worldConfig";
+import { getExpansionMapPalette } from "../data/maps";
 import { hex } from "../vfx/pixelfx/core/color.js";
 import { DUAL_GRID_FRAME_BY_MASK, dualGridMask } from "./pixelCraft";
 import { sprites, type TileSet } from "./pixelSprites";
 import type { ColorRestorationSystem } from "./colorRestoration";
+import type { BiomeId } from "../data/types";
 import type { WorldMap } from "../world/worldMap";
 import { TileKind } from "../world/worldMap";
 
@@ -30,6 +32,21 @@ export class TileRenderer {
   private _tileAt(world: WorldMap, tx: number, ty: number): TileKind {
     if (tx < 0 || ty < 0 || tx >= WORLD_COLS || ty >= WORLD_ROWS) return TileKind.Wall;
     return world.tiles[ty * WORLD_COLS + tx];
+  }
+
+  private _tileSet(
+    world: WorldMap,
+    colorSys: ColorRestorationSystem,
+    biome: BiomeId,
+    index: number,
+    restored = colorSys.restoredGrid[index] === 1
+  ): TileSet {
+    if (world.mapId) {
+      return restored
+        ? sprites.expansionTilesRestored[world.mapId]
+        : sprites.expansionTilesBleached[world.mapId];
+    }
+    return restored ? sprites.tilesRestored[biome] : sprites.tilesBleached[biome];
   }
 
   private _isWaterCell(world: WorldMap, tx: number, ty: number): boolean {
@@ -95,7 +112,7 @@ export class TileRenderer {
     sy = Math.max(0, Math.min(WORLD_ROWS - 1, sy));
     const idx = sy * WORLD_COLS + sx;
     const biome = world.biomes[idx];
-    return colorSys.restoredGrid[idx] === 1 ? sprites.tilesRestored[biome] : sprites.tilesBleached[biome];
+    return this._tileSet(world, colorSys, biome, idx);
   }
 
   /** Renders strictly tiles inside [camX..camX+viewW, camY..camY+viewH] (Viewport Culling). */
@@ -144,7 +161,7 @@ export class TileRenderer {
         const px = tx * ts - ox;
         const idx = ty * WORLD_COLS + tx;
         const biome = world.biomes[idx];
-        const set = isFullyRestored(tx, ty) ? sprites.tilesRestored[biome] : sprites.tilesBleached[biome];
+        const set = this._tileSet(world, colorSys, biome, idx, isFullyRestored(tx, ty));
         const baseVar = world.variants[idx];
         const vIdx = baseVar === 0 && ((tx * 7 + ty * 13) & 3) === 0 ? 3 : baseVar;
         ctx.drawImage(set.grounds[vIdx] ?? set.grounds[0], px, py);
@@ -232,8 +249,7 @@ export class TileRenderer {
         if (tile !== TileKind.Bridge && tile !== TileKind.Wall) continue;
 
         const biome = world.biomes[idx];
-        const restored = colorSys.restoredGrid[idx] === 1;
-        const set = restored ? sprites.tilesRestored[biome] : sprites.tilesBleached[biome];
+        const set = this._tileSet(world, colorSys, biome, idx);
 
         if (tile === TileKind.Bridge) {
           const verticalLiquid =
@@ -273,9 +289,11 @@ export class TileRenderer {
       const tile = world.tiles[i];
       const restored = colorSys.restoredGrid[i] === 1;
       const cfg = BIOME_CONFIGS[biome];
-      const pal = restored ? cfg.restored : cfg.bleached;
+      const pal = world.mapId ? getExpansionMapPalette(world.mapId, restored) : restored ? cfg.restored : cfg.bleached;
 
-      let colorHex = restored ? cfg.mapColorRestored : cfg.mapColorBleached;
+      let colorHex = world.mapId
+        ? restored ? pal.groundA : pal.groundB
+        : restored ? cfg.mapColorRestored : cfg.mapColorBleached;
       if (tile === TileKind.Road || tile === TileKind.Bridge) colorHex = pal.road;
       else if (tile === TileKind.Wall) colorHex = pal.wallDark;
       else if (tile === TileKind.Water) colorHex = pal.waterB;

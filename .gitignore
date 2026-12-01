@@ -1,7 +1,11 @@
 .brain/*.lock
 .data/
+.env
+.env.*
+!.env.example
 node_modules/
 dist/
+dist-server/
 records/
 sheets/
 raw_sfx/*.wav

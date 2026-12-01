@@ -2088,6 +2088,10 @@ body.hud-compact #minimap-canvas {
 }
 
 /* World Map */
+#modal-world-map {
+  z-index: 50;
+}
+
 .map-stats-bar {
   font-size: 13px;
   color: var(--accent-cyan);
@@ -2107,8 +2111,10 @@ body.hud-compact #minimap-canvas {
 }
 
 #world-map-canvas {
-  width: 320px;
-  height: 320px;
+  width: min(320px, 100%);
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
   border: 2px solid var(--border-hi);
   image-rendering: pixelated;
   cursor: pointer;
@@ -2144,6 +2150,34 @@ body.hud-compact #minimap-canvas {
   gap: 5px;
   max-height: 300px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.map-list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.map-catalog-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #100f1e;
+  border: 2px solid #353b59;
+  padding: 6px 8px;
+}
+
+.map-catalog-row.on {
+  border-color: var(--accent-cyan);
+}
+
+.map-catalog-row .px-btn,
+.wp-row .px-btn {
+  min-height: 40px;
+  touch-action: manipulation;
 }
 
 .wp-row {
@@ -5175,6 +5209,10 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   font: inherit;
 }
 
+#home-account-email {
+  grid-column: 1 / -1;
+}
+
 .home-account-buttons {
   grid-column: 1 / -1;
   display: flex;
@@ -5184,6 +5222,236 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 
 .home-account-note {
   color: #8d9ab8;
+}
+
+.home-server-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid #354064;
+}
+
+.home-server-panel > label {
+  color: #70f0b4;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.home-server-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 5px;
+}
+
+.home-server-controls select {
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid #53618f;
+  background: #080a16;
+  color: #fff;
+  font: inherit;
+}
+
+.home-server-status {
+  min-height: 14px;
+  color: #9ba7c7;
+  font-size: 10px;
+}
+
+.game-chat {
+  position: absolute;
+  z-index: 45;
+  pointer-events: auto;
+  left: 12px;
+  bottom: 112px;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, 38vw);
+  min-width: 270px;
+  height: 245px;
+  min-height: 150px;
+  max-height: min(48vh, 360px);
+  resize: both;
+  overflow: hidden;
+  border: 2px solid #52618f;
+  background: rgba(8, 10, 22, 0.88);
+  color: #f2f5ff;
+  opacity: 0.76;
+  transition: opacity 120ms ease;
+}
+
+.game-chat:focus-within,
+.game-chat:hover {
+  opacity: 1;
+}
+
+.game-chat.collapsed {
+  width: 230px;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  resize: none;
+}
+
+.game-chat.collapsed .game-chat-tabs,
+.game-chat.collapsed .game-chat-messages,
+.game-chat.collapsed .game-chat-form {
+  display: none;
+}
+
+.game-chat-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 7px;
+  background: #171d37;
+  cursor: move;
+  user-select: none;
+}
+
+.game-chat-header strong {
+  color: #5ef2ff;
+  font-size: 11px;
+}
+
+.game-chat-header span {
+  flex: 1;
+  overflow: hidden;
+  color: #aeb9d5;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-chat-header button {
+  width: 24px;
+  border: 1px solid #61709c;
+  background: #252c49;
+  color: white;
+  cursor: pointer;
+}
+
+.game-chat-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  overflow-x: auto;
+}
+
+.game-chat-tabs button {
+  flex: 1 0 auto;
+  padding: 4px 5px;
+  border: 1px solid #3c476d;
+  background: #11162b;
+  color: #aab7d4;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.game-chat-tabs button.active {
+  border-color: #5ef2ff;
+  color: #fff;
+  background: #202b49;
+}
+
+.game-chat-tabs button.has-unread::after {
+  content: " •";
+  color: #ffe066;
+}
+
+.game-chat-messages {
+  flex: 1;
+  min-height: 0;
+  padding: 5px 7px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.game-chat-line {
+  margin: 0 0 4px;
+  color: #e5eaff;
+}
+
+.game-chat-line .chat-time {
+  color: #7e8ba9;
+  font-size: 9px;
+}
+
+.game-chat-line .chat-sender {
+  color: #70f0b4;
+  font-weight: 700;
+}
+
+.game-chat-line .chat-sender-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-chat-line .chat-sender-action:hover {
+  text-decoration: underline;
+}
+
+.game-chat-line.system {
+  color: #ffcc66;
+}
+
+.game-chat-form {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-top: 1px solid #354064;
+}
+
+.game-chat-form .px-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px;
+  font-size: 11px;
+}
+
+@media (max-width: 700px) {
+  .game-chat {
+    left: 7px;
+    bottom: 142px;
+    width: min(48vw, 310px);
+    min-width: 225px;
+    height: 195px;
+    max-height: 40vh;
+    resize: none;
+  }
+}
+
+.hud-save-sync-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  color: #bdc9df;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.hud-save-sync-state[data-state="saved"] {
+  color: #70f0b4;
+}
+
+.hud-save-sync-state[data-state="syncing"],
+.hud-save-sync-state[data-state="offline"] {
+  color: #ffcc66;
+}
+
+.hud-save-sync-state[data-state="conflict"],
+.hud-save-sync-state[data-state="error"] {
+  color: #ff8899;
 }
 
 .rng-sacrifice-card {

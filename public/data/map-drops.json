@@ -1,0 +1,2772 @@
+{
+  "version": 1,
+  "registry": {
+    "town": {
+      "id": "town",
+      "biome": "town",
+      "name": "THỊ TRẤN KHỞI NGUYÊN",
+      "subtitle": "Khu An Toàn — Thành Trì Sắc Màu",
+      "size": {
+        "columns": 160,
+        "rows": 160,
+        "tileSize": 16
+      },
+      "tileset": "town",
+      "minLevel": 0,
+      "recommendedLevel": 1,
+      "difficultyTier": {
+        "rank": 0,
+        "label": "An Toàn",
+        "color": "#70f0b4"
+      },
+      "safeZone": true,
+      "musicId": "town",
+      "spawnCampIds": [],
+      "spawnCount": 0,
+      "spawnDensity": 0,
+      "enemyIds": [],
+      "enemyLevelRange": null,
+      "bossIds": [],
+      "chestIds": [],
+      "resourceIds": [],
+      "mineIds": [],
+      "waypointIds": [
+        "wp_town"
+      ],
+      "respawnWaypointIds": [
+        "wp_town"
+      ],
+      "portals": [
+        {
+          "id": "town_to_meadow",
+          "toMapId": "meadow",
+          "x": 1096,
+          "y": 1288,
+          "destinationWaypointId": "wp_meadow_east",
+          "minLevel": 1
+        },
+        {
+          "id": "town_to_quartz",
+          "toMapId": "quartz",
+          "x": 1288,
+          "y": 1096,
+          "destinationWaypointId": "wp_quartz_south",
+          "minLevel": 5
+        },
+        {
+          "id": "town_to_amber",
+          "toMapId": "amber",
+          "x": 1288,
+          "y": 1480,
+          "destinationWaypointId": "wp_amber_north",
+          "minLevel": 10
+        },
+        {
+          "id": "town_to_ruins",
+          "toMapId": "ruins",
+          "x": 1480,
+          "y": 1288,
+          "destinationWaypointId": "wp_ruins_gate",
+          "minLevel": 15
+        }
+      ]
+    },
+    "meadow": {
+      "id": "meadow",
+      "biome": "meadow",
+      "name": "ĐỒNG CỎ XÁM",
+      "subtitle": "Ash Meadow — Vùng Thảo Nguyên Khởi Đầu",
+      "size": {
+        "columns": 160,
+        "rows": 160,
+        "tileSize": 16
+      },
+      "tileset": "meadow",
+      "minLevel": 1,
+      "recommendedLevel": 4,
+      "difficultyTier": {
+        "rank": 1,
+        "label": "Khởi Đầu",
+        "color": "#70f0b4"
+      },
+      "safeZone": false,
+      "musicId": "meadow",
+      "spawnCampIds": [
+        "camp_meadow_1",
+        "camp_meadow_2",
+        "camp_meadow_3",
+        "camp_meadow_boss",
+        "camp_meadow_farm_south",
+        "camp_meadow_farm_north",
+        "camp_meadow_farm_west_glade",
+        "camp_meadow_farm_grove",
+        "camp_meadow_b1_zephyr"
+      ],
+      "spawnCount": 47,
+      "spawnDensity": 0.4351851851851852,
+      "enemyIds": [
+        "null_slime",
+        "ash_hopper",
+        "thorn_archer",
+        "root_golem",
+        "boss_xing_warden",
+        "zephyr_moth"
+      ],
+      "enemyLevelRange": [
+        1,
+        6
+      ],
+      "bossIds": [
+        "boss_xing_warden"
+      ],
+      "chestIds": [
+        "camp_meadow_boss",
+        "wp_chest_wp_meadow_east",
+        "wp_chest_wp_meadow_west"
+      ],
+      "resourceIds": [
+        "res_m1",
+        "res_m2",
+        "res_m3",
+        "res_m4",
+        "res_m5",
+        "res_m6"
+      ],
+      "mineIds": [
+        "res_m1",
+        "res_m2",
+        "res_m3",
+        "res_m4",
+        "res_m5",
+        "res_m6"
+      ],
+      "waypointIds": [
+        "wp_meadow_east",
+        "wp_meadow_west"
+      ],
+      "respawnWaypointIds": [
+        "wp_meadow_east",
+        "wp_meadow_west"
+      ],
+      "portals": [
+        {
+          "id": "meadow_to_town",
+          "toMapId": "town",
+          "x": 1080,
+          "y": 1272,
+          "destinationWaypointId": "wp_town",
+          "minLevel": 0
+        },
+        {
+          "id": "meadow_to_marsh",
+          "toMapId": "marsh",
+          "x": 712,
+          "y": 1064,
+          "minLevel": 6
+        },
+        {
+          "id": "meadow_to_beach",
+          "toMapId": "beach",
+          "x": 968,
+          "y": 712,
+          "minLevel": 3
+        }
+      ]
+    },
+    "quartz": {
+      "id": "quartz",
+      "biome": "quartz",
+      "name": "RỪNG THẠCH ANH",
+      "subtitle": "Quartz Forest — Rừng Tinh Thể Lục Lam",
+      "size": {
+        "columns": 160,
+        "rows": 160,
+        "tileSize": 16
+      },
+      "tileset": "quartz",
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "difficultyTier": {
+        "rank": 2,
+        "label": "Thử Thách",
+        "color": "#5ef2ff"
+      },
+      "safeZone": false,
+      "musicId": "quartz",
+      "spawnCampIds": [
+        "camp_quartz_1",
+        "camp_quartz_2",
+        "camp_quartz_boss",
+        "camp_quartz_farm_gate",
+        "camp_quartz_farm_west",
+        "camp_quartz_b1_arachnid",
+        "camp_quartz_farm_east",
+        "camp_quartz_farm_ridge"
+      ],
+      "spawnCount": 41,
+      "spawnDensity": 0.4270833333333333,
+      "enemyIds": [
+        "bleach_hound",
+        "static_imp",
+        "quartz_stalker",
+        "quartz_knight",
+        "boss_blight_root",
+        "prism_arachnid"
+      ],
+      "enemyLevelRange": [
+        6,
+        10
+      ],
+      "bossIds": [
+        "boss_blight_root"
+      ],
+      "chestIds": [
+        "camp_quartz_boss",
+        "wp_chest_wp_quartz_south",
+        "wp_chest_wp_quartz_north"
+      ],
+      "resourceIds": [
+        "res_q1",
+        "res_q2",
+        "res_q3",
+        "res_q4",
+        "res_q5"
+      ],
+      "mineIds": [
+        "res_q1",
+        "res_q2",
+        "res_q3",
+        "res_q4",
+        "res_q5"
+      ],
+      "waypointIds": [
+        "wp_quartz_south",
+        "wp_quartz_north"
+      ],
+      "respawnWaypointIds": [
+        "wp_quartz_south",
+        "wp_quartz_north"
+      ],
+      "portals": [
+        {
+          "id": "quartz_to_town",
+          "toMapId": "town",
+          "x": 1288,
+          "y": 1080,
+          "destinationWaypointId": "wp_town",
+          "minLevel": 0
+        },
+        {
+          "id": "quartz_to_ice_cave",
+          "toMapId": "ice_cave",
+          "x": 1896,
+          "y": 936,
+          "minLevel": 15
+        }
+      ]
+    },
+    "amber": {
+      "id": "amber",
+      "biome": "amber",
+      "name": "HẦM MỎ HỔ PHÁCH",
+      "subtitle": "Amber Mines — Hầm Mỏ Nham Thạch & Quặng Vàng",
+      "size": {
+        "columns": 160,
+        "rows": 160,
+        "tileSize": 16
+      },
+      "tileset": "amber",
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "difficultyTier": {
+        "rank": 3,
+        "label": "Nguy Hiểm",
+        "color": "#ffb347"
+      },
+      "safeZone": false,
+      "musicId": "amber",
+      "spawnCampIds": [
+        "camp_amber_1",
+        "camp_amber_2",
+        "camp_amber_boss",
+        "camp_amber_farm_gate",
+        "camp_amber_farm_west",
+        "camp_amber_b1_crucible",
+        "camp_amber_farm_south",
+        "camp_amber_farm_crater"
+      ],
+      "spawnCount": 42,
+      "spawnDensity": 0.4375,
+      "enemyIds": [
+        "amber_beetle",
+        "cinder_imp",
+        "amber_warrior",
+        "boss_gilded_null",
+        "amber_crucible"
+      ],
+      "enemyLevelRange": [
+        12,
+        15
+      ],
+      "bossIds": [
+        "boss_gilded_null"
+      ],
+      "chestIds": [
+        "camp_amber_boss",
+        "wp_chest_wp_amber_north",
+        "wp_chest_wp_amber_deep"
+      ],
+      "resourceIds": [
+        "res_a1",
+        "res_a2",
+        "res_a3",
+        "res_a4",
+        "res_a5"
+      ],
+      "mineIds": [
+        "res_a1",
+        "res_a2",
+        "res_a3",
+        "res_a4",
+        "res_a5"
+      ],
+      "waypointIds": [
+        "wp_amber_north",
+        "wp_amber_deep"
+      ],
+      "respawnWaypointIds": [
+        "wp_amber_north",
+        "wp_amber_deep"
+      ],
+      "portals": [
+        {
+          "id": "amber_to_town",
+          "toMapId": "town",
+          "x": 1272,
+          "y": 1496,
+          "destinationWaypointId": "wp_town",
+          "minLevel": 0
+        },
+        {
+          "id": "amber_to_volcano",
+          "toMapId": "volcano",
+          "x": 840,
+          "y": 1736,
+          "minLevel": 12
+        }
+      ]
+    },
+    "ruins": {
+      "id": "ruins",
+      "biome": "ruins",
+      "name": "PHẾ TÍCH VÔ SẮC",
+      "subtitle": "Blank Ruins — Thánh Địa The Eraser",
+      "size": {
+        "columns": 160,
+        "rows": 160,
+        "tileSize": 16
+      },
+      "tileset": "ruins",
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "difficultyTier": {
+        "rank": 4,
+        "label": "Tối Thượng",
+        "color": "#ff6688"
+      },
+      "safeZone": false,
+      "musicId": "ruins",
+      "spawnCampIds": [
+        "camp_ruins_1",
+        "camp_ruins_2",
+        "camp_world_boss",
+        "camp_ruins_farm_gate",
+        "camp_ruins_farm_east",
+        "camp_ruins_farm_south",
+        "camp_ruins_farm_bastion",
+        "camp_ruins_b1_arbiter"
+      ],
+      "spawnCount": 36,
+      "spawnDensity": 0.375,
+      "enemyIds": [
+        "prism_golem",
+        "void_wraith",
+        "null_knight",
+        "void_gatekeeper",
+        "boss_the_eraser",
+        "chrono_arbiter"
+      ],
+      "enemyLevelRange": [
+        16,
+        19
+      ],
+      "bossIds": [
+        "boss_the_eraser"
+      ],
+      "chestIds": [
+        "camp_world_boss",
+        "wp_chest_wp_ruins_gate",
+        "wp_chest_wp_ruins_sanctum"
+      ],
+      "resourceIds": [
+        "res_r1",
+        "res_r2",
+        "res_r3",
+        "res_r4"
+      ],
+      "mineIds": [
+        "res_r1",
+        "res_r2",
+        "res_r3",
+        "res_r4"
+      ],
+      "waypointIds": [
+        "wp_ruins_gate",
+        "wp_ruins_sanctum"
+      ],
+      "respawnWaypointIds": [
+        "wp_ruins_gate",
+        "wp_ruins_sanctum"
+      ],
+      "portals": [
+        {
+          "id": "ruins_to_town",
+          "toMapId": "town",
+          "x": 1496,
+          "y": 1288,
+          "destinationWaypointId": "wp_town",
+          "minLevel": 0
+        }
+      ]
+    },
+    "marsh": {
+      "id": "marsh",
+      "name": "Đầm Lầy Mù Sương",
+      "subtitle": "Bãi bùn cổ xưa giữa rừng ngập nước",
+      "size": {
+        "columns": 160,
+        "rows": 160,
+        "tileSize": 16
+      },
+      "tileset": "procedural-marsh",
+      "biome": "meadow",
+      "musicId": "bgm_marsh",
+      "palettes": {
+        "bleached": {
+          "groundA": "#555e56",
+          "groundB": "#464e49",
+          "groundC": "#636b62",
+          "waterA": "#354b4a",
+          "waterB": "#4b7770",
+          "foliageDark": "#363f36",
+          "foliageMid": "#5b7052",
+          "foliageLight": "#87926a",
+          "flower": "#a18a69"
+        },
+        "restored": {
+          "groundA": "#58764a",
+          "groundB": "#425e3e",
+          "groundC": "#71905a",
+          "waterA": "#245f55",
+          "waterB": "#45a08a",
+          "foliageDark": "#263f2b",
+          "foliageMid": "#4f873f",
+          "foliageLight": "#a1c85b",
+          "flower": "#e5c95a"
+        }
+      },
+      "minLevel": 6,
+      "recommendedLevel": 9,
+      "difficultyTier": {
+        "rank": 2,
+        "label": "Thử Thách",
+        "color": "#77d69b"
+      },
+      "safeZone": false,
+      "spawnDensity": 0.72,
+      "enemyLevelRange": [
+        6,
+        9
+      ],
+      "enemyIds": [
+        "static_imp",
+        "bleach_hound",
+        "quartz_stalker"
+      ],
+      "bossIds": [],
+      "spawnPoint": {
+        "tx": 80,
+        "ty": 80
+      },
+      "mineIds": [
+        "marsh_sap_pool",
+        "marsh_peat_vein"
+      ],
+      "mines": [
+        {
+          "id": "marsh_sap_pool",
+          "tx": 38,
+          "ty": 58
+        },
+        {
+          "id": "marsh_peat_vein",
+          "tx": 122,
+          "ty": 106
+        }
+      ],
+      "chestIds": [
+        "marsh_sunken_cache"
+      ],
+      "chests": [
+        {
+          "id": "marsh_sunken_cache",
+          "tx": 124,
+          "ty": 42
+        }
+      ],
+      "waypointIds": [
+        "wp_marsh_entry",
+        "wp_marsh_deep"
+      ],
+      "waypoints": [
+        {
+          "id": "wp_marsh_entry",
+          "tx": 80,
+          "ty": 12
+        },
+        {
+          "id": "wp_marsh_deep",
+          "tx": 126,
+          "ty": 126
+        }
+      ],
+      "respawnWaypointId": "wp_marsh_entry",
+      "portals": [
+        {
+          "id": "marsh_to_meadow",
+          "toMapId": "meadow",
+          "x": 1280,
+          "y": 128,
+          "minLevel": 0
+        }
+      ]
+    },
+    "beach": {
+      "id": "beach",
+      "name": "Bãi Biển San Hô",
+      "subtitle": "Bờ cát cổ và rạn san hô phát sáng",
+      "size": {
+        "columns": 160,
+        "rows": 160,
+        "tileSize": 16
+      },
+      "tileset": "procedural-beach",
+      "biome": "meadow",
+      "musicId": "bgm_beach",
+      "palettes": {
+        "bleached": {
+          "groundA": "#777369",
+          "groundB": "#65635f",
+          "groundC": "#8a8678",
+          "waterA": "#4b6970",
+          "waterB": "#69939a",
+          "foliageDark": "#4d534b",
+          "foliageMid": "#68765e",
+          "foliageLight": "#90936d",
+          "flower": "#c08b86"
+        },
+        "restored": {
+          "groundA": "#ddc77e",
+          "groundB": "#c7ad63",
+          "groundC": "#eadc99",
+          "waterA": "#257eaf",
+          "waterB": "#61d5e8",
+          "foliageDark": "#366a4a",
+          "foliageMid": "#4f9b62",
+          "foliageLight": "#92c76c",
+          "flower": "#ff7fa8"
+        }
+      },
+      "minLevel": 3,
+      "recommendedLevel": 6,
+      "difficultyTier": {
+        "rank": 1,
+        "label": "Khởi Đầu",
+        "color": "#64d9e8"
+      },
+      "safeZone": false,
+      "spawnDensity": 0.64,
+      "enemyLevelRange": [
+        3,
+        6
+      ],
+      "enemyIds": [
+        "ash_hopper",
+        "zephyr_moth",
+        "static_imp"
+      ],
+      "bossIds": [],
+      "spawnPoint": {
+        "tx": 80,
+        "ty": 80
+      },
+      "mineIds": [
+        "beach_coral_node",
+        "beach_salt_crystal"
+      ],
+      "mines": [
+        {
+          "id": "beach_coral_node",
+          "tx": 112,
+          "ty": 48
+        },
+        {
+          "id": "beach_salt_crystal",
+          "tx": 118,
+          "ty": 112
+        }
+      ],
+      "chestIds": [
+        "beach_tide_cache"
+      ],
+      "chests": [
+        {
+          "id": "beach_tide_cache",
+          "tx": 132,
+          "ty": 78
+        }
+      ],
+      "waypointIds": [
+        "wp_beach_entry",
+        "wp_beach_reef"
+      ],
+      "waypoints": [
+        {
+          "id": "wp_beach_entry",
+          "tx": 80,
+          "ty": 12
+        },
+        {
+          "id": "wp_beach_reef",
+          "tx": 118,
+          "ty": 120
+        }
+      ],
+      "respawnWaypointId": "wp_beach_entry",
+      "portals": [
+        {
+          "id": "beach_to_meadow",
+          "toMapId": "meadow",
+          "x": 1280,
+          "y": 128,
+          "minLevel": 0
+        }
+      ]
+    },
+    "ice_cave": {
+      "id": "ice_cave",
+      "name": "Hang Băng Lam",
+      "subtitle": "Mê cung thạch nhũ đóng băng",
+      "size": {
+        "columns": 160,
+        "rows": 160,
+        "tileSize": 16
+      },
+      "tileset": "procedural-ice-cave",
+      "biome": "quartz",
+      "musicId": "bgm_ice_cave",
+      "palettes": {
+        "bleached": {
+          "groundA": "#586678",
+          "groundB": "#475265",
+          "groundC": "#6d7f91",
+          "waterA": "#405d78",
+          "waterB": "#7194b0",
+          "foliageDark": "#45576b",
+          "foliageMid": "#607c96",
+          "foliageLight": "#8ba6b7",
+          "flower": "#a5c4d5"
+        },
+        "restored": {
+          "groundA": "#91bad3",
+          "groundB": "#719bb8",
+          "groundC": "#b9dbe8",
+          "waterA": "#3980b1",
+          "waterB": "#8be7fa",
+          "foliageDark": "#426985",
+          "foliageMid": "#639abd",
+          "foliageLight": "#c4f5ff",
+          "flower": "#f0fdff"
+        }
+      },
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "difficultyTier": {
+        "rank": 5,
+        "label": "Ác Liệt",
+        "color": "#72bfff"
+      },
+      "safeZone": false,
+      "spawnDensity": 0.8,
+      "enemyLevelRange": [
+        16,
+        18
+      ],
+      "enemyIds": [
+        "prism_golem",
+        "void_wraith",
+        "null_knight",
+        "void_gatekeeper"
+      ],
+      "bossIds": [],
+      "spawnPoint": {
+        "tx": 80,
+        "ty": 80
+      },
+      "mineIds": [
+        "ice_blue_crystal",
+        "ice_frost_vein"
+      ],
+      "mines": [
+        {
+          "id": "ice_blue_crystal",
+          "tx": 44,
+          "ty": 46
+        },
+        {
+          "id": "ice_frost_vein",
+          "tx": 118,
+          "ty": 110
+        }
+      ],
+      "chestIds": [
+        "ice_cave_frozen_coffer"
+      ],
+      "chests": [
+        {
+          "id": "ice_cave_frozen_coffer",
+          "tx": 128,
+          "ty": 44
+        }
+      ],
+      "waypointIds": [
+        "wp_ice_cave_entry",
+        "wp_ice_cave_core"
+      ],
+      "waypoints": [
+        {
+          "id": "wp_ice_cave_entry",
+          "tx": 80,
+          "ty": 12
+        },
+        {
+          "id": "wp_ice_cave_core",
+          "tx": 124,
+          "ty": 124
+        }
+      ],
+      "respawnWaypointId": "wp_ice_cave_entry",
+      "portals": [
+        {
+          "id": "ice_cave_to_quartz",
+          "toMapId": "quartz",
+          "x": 1280,
+          "y": 128,
+          "minLevel": 0
+        }
+      ]
+    },
+    "volcano": {
+      "id": "volcano",
+      "name": "Núi Lửa Tro Đỏ",
+      "subtitle": "Miệng núi lửa đang thức giấc",
+      "size": {
+        "columns": 160,
+        "rows": 160,
+        "tileSize": 16
+      },
+      "tileset": "procedural-volcano",
+      "biome": "amber",
+      "musicId": "bgm_volcano",
+      "palettes": {
+        "bleached": {
+          "groundA": "#66524d",
+          "groundB": "#524341",
+          "groundC": "#78605a",
+          "waterA": "#454146",
+          "waterB": "#665057",
+          "lavaA": "#8b5143",
+          "lavaB": "#c18253",
+          "foliageDark": "#403a38",
+          "foliageMid": "#695047",
+          "foliageLight": "#a1704b",
+          "flower": "#d39161"
+        },
+        "restored": {
+          "groundA": "#603c35",
+          "groundB": "#472c2c",
+          "groundC": "#845044",
+          "waterA": "#4a3534",
+          "waterB": "#714545",
+          "lavaA": "#e04420",
+          "lavaB": "#ffb52e",
+          "foliageDark": "#342b2c",
+          "foliageMid": "#7a4032",
+          "foliageLight": "#c96831",
+          "flower": "#ffd166"
+        }
+      },
+      "minLevel": 12,
+      "recommendedLevel": 14,
+      "difficultyTier": {
+        "rank": 6,
+        "label": "Tận Diệt",
+        "color": "#ff6347"
+      },
+      "safeZone": false,
+      "spawnDensity": 0.88,
+      "enemyLevelRange": [
+        12,
+        14
+      ],
+      "enemyIds": [
+        "amber_beetle",
+        "cinder_imp",
+        "amber_warrior"
+      ],
+      "bossIds": [],
+      "spawnPoint": {
+        "tx": 80,
+        "ty": 80
+      },
+      "mineIds": [
+        "volcano_magma_vein",
+        "volcano_obsidian"
+      ],
+      "mines": [
+        {
+          "id": "volcano_magma_vein",
+          "tx": 42,
+          "ty": 48
+        },
+        {
+          "id": "volcano_obsidian",
+          "tx": 122,
+          "ty": 110
+        }
+      ],
+      "chestIds": [
+        "volcano_ash_cache"
+      ],
+      "chests": [
+        {
+          "id": "volcano_ash_cache",
+          "tx": 126,
+          "ty": 42
+        }
+      ],
+      "waypointIds": [
+        "wp_volcano_entry",
+        "wp_volcano_crater"
+      ],
+      "waypoints": [
+        {
+          "id": "wp_volcano_entry",
+          "tx": 80,
+          "ty": 12
+        },
+        {
+          "id": "wp_volcano_crater",
+          "tx": 122,
+          "ty": 122
+        }
+      ],
+      "respawnWaypointId": "wp_volcano_entry",
+      "portals": [
+        {
+          "id": "volcano_to_amber",
+          "toMapId": "amber",
+          "x": 1280,
+          "y": 128,
+          "minLevel": 0
+        }
+      ]
+    }
+  },
+  "maps": {
+    "town": {},
+    "meadow": {
+      "null_slime": {
+        "rolls": [
+          {
+            "itemId": "mat_glitch_core",
+            "chance": 0.72,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "pot_hp_small",
+            "chance": 0.25
+          },
+          {
+            "itemId": "pot_stamina_minor",
+            "chance": 0.14
+          },
+          {
+            "itemId": "hlm_meadow_crest",
+            "chance": 0.08
+          },
+          {
+            "itemId": "bts_meadow_strider",
+            "chance": 0.08
+          },
+          {
+            "itemId": "wpn_meadow_edge",
+            "chance": 0.06
+          },
+          {
+            "itemId": "wpn_leaf_daggers",
+            "chance": 0.05
+          },
+          {
+            "itemId": "key_season_spring",
+            "chance": 0.045
+          }
+        ]
+      },
+      "ash_hopper": {
+        "rolls": [
+          {
+            "itemId": "mat_glitch_core",
+            "chance": 0.74,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_iron_ore",
+            "chance": 0.42,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "pot_hp",
+            "chance": 0.16
+          },
+          {
+            "itemId": "pot_might_brew",
+            "chance": 0.12
+          },
+          {
+            "itemId": "bts_meadow_strider",
+            "chance": 0.11
+          },
+          {
+            "itemId": "arm_meadow_mail",
+            "chance": 0.1
+          },
+          {
+            "itemId": "rng_breeze",
+            "chance": 0.09
+          },
+          {
+            "itemId": "mat_pigment_green",
+            "chance": 0.16
+          },
+          {
+            "itemId": "wpn_meadow_wand",
+            "chance": 0.06
+          },
+          {
+            "itemId": "wpn_volt_blaster",
+            "chance": 0.06
+          },
+          {
+            "itemId": "key_season_spring",
+            "chance": 0.055
+          },
+          {
+            "itemId": "exo_wpn_venom_claws",
+            "chance": 0.025
+          }
+        ]
+      },
+      "thorn_archer": {
+        "rolls": [
+          {
+            "itemId": "mat_glitch_core",
+            "chance": 0.74,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_iron_ore",
+            "chance": 0.46,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_pigment_green",
+            "chance": 0.2
+          },
+          {
+            "itemId": "pot_stamina",
+            "chance": 0.18
+          },
+          {
+            "itemId": "wpn_leaf_daggers",
+            "chance": 0.08
+          },
+          {
+            "itemId": "wpn_volt_blaster",
+            "chance": 0.08
+          },
+          {
+            "itemId": "hlm_meadow_crest",
+            "chance": 0.1
+          },
+          {
+            "itemId": "mat_ancient_sap",
+            "chance": 0.32
+          },
+          {
+            "itemId": "hm_moss_hood",
+            "chance": 0.07
+          },
+          {
+            "itemId": "cs_mirage_vial",
+            "chance": 0.09
+          },
+          {
+            "itemId": "key_season_spring",
+            "chance": 0.06
+          },
+          {
+            "itemId": "exo_wpn_venom_claws",
+            "chance": 0.03
+          }
+        ]
+      },
+      "root_golem": {
+        "rolls": [
+          {
+            "itemId": "mat_iron_ore",
+            "chance": 0.9,
+            "minQty": 2,
+            "maxQty": 4
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 0.6,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_pigment_green",
+            "chance": 0.35
+          },
+          {
+            "itemId": "mat_ancient_sap",
+            "chance": 0.65,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "arm_meadow_mail",
+            "chance": 0.24
+          },
+          {
+            "itemId": "wpn_meadow_edge",
+            "chance": 0.2
+          },
+          {
+            "itemId": "wpn_meadow_wand",
+            "chance": 0.18
+          },
+          {
+            "itemId": "wp_vanguard_chipped",
+            "chance": 0.18
+          },
+          {
+            "itemId": "ar_briar_cloak",
+            "chance": 0.12
+          },
+          {
+            "itemId": "wp_briar_dagger",
+            "chance": 0.1
+          },
+          {
+            "itemId": "acc_wind_feather",
+            "chance": 0.14
+          },
+          {
+            "itemId": "key_season_spring",
+            "chance": 0.18
+          },
+          {
+            "itemId": "exo_wpn_venom_claws",
+            "chance": 0.09
+          }
+        ]
+      },
+      "boss_xing_warden": {
+        "guaranteed": [
+          {
+            "itemId": "mat_warden_crest",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 1,
+            "minQty": 2,
+            "maxQty": 4
+          },
+          {
+            "itemId": "mat_pigment_wind",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_ancient_sap",
+            "chance": 1,
+            "minQty": 2,
+            "maxQty": 3
+          },
+          {
+            "itemId": "wpn_warden_cleaver",
+            "chance": 1,
+            "enhanceLevel": 1
+          }
+        ],
+        "rolls": [
+          {
+            "itemId": "key_season_spring",
+            "chance": 0.72,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "exo_wpn_venom_claws",
+            "chance": 0.22,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "acc_wind_feather",
+            "chance": 0.55,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "acc_amulet_wind",
+            "chance": 0.6,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "arm_meadow_mail",
+            "chance": 0.55,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "hlm_meadow_crest",
+            "chance": 0.55,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "hm_moss_hood",
+            "chance": 0.45
+          },
+          {
+            "itemId": "ar_briar_cloak",
+            "chance": 0.35
+          },
+          {
+            "itemId": "wp_briar_dagger",
+            "chance": 0.3
+          }
+        ]
+      },
+      "zephyr_moth": {
+        "rolls": [
+          {
+            "itemId": "mat_glitch_core",
+            "chance": 0.74,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_iron_ore",
+            "chance": 0.44,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_ancient_sap",
+            "chance": 0.38
+          },
+          {
+            "itemId": "mat_pigment_wind",
+            "chance": 0.18
+          },
+          {
+            "itemId": "mat_pigment_green",
+            "chance": 0.14
+          },
+          {
+            "itemId": "pot_stamina",
+            "chance": 0.2
+          },
+          {
+            "itemId": "pot_wind_surge",
+            "chance": 0.1
+          },
+          {
+            "itemId": "wpn_meadow_wand",
+            "chance": 0.07
+          },
+          {
+            "itemId": "wpn_leaf_daggers",
+            "chance": 0.07
+          },
+          {
+            "itemId": "rng_breeze",
+            "chance": 0.1
+          },
+          {
+            "itemId": "chp_overclock",
+            "chance": 0.07
+          },
+          {
+            "itemId": "bts_meadow_strider",
+            "chance": 0.09
+          },
+          {
+            "itemId": "key_season_spring",
+            "chance": 0.06
+          },
+          {
+            "itemId": "exo_wpn_venom_claws",
+            "chance": 0.03
+          }
+        ]
+      }
+    },
+    "quartz": {
+      "bleach_hound": {
+        "rolls": [
+          {
+            "itemId": "mat_glitch_core",
+            "chance": 0.78,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_quartz_shard",
+            "chance": 0.55,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_pigment_cyan",
+            "chance": 0.2
+          },
+          {
+            "itemId": "pot_hp_greater",
+            "chance": 0.15
+          },
+          {
+            "itemId": "bts_quartz_greaves",
+            "chance": 0.12
+          },
+          {
+            "itemId": "wpn_glitch_fangs",
+            "chance": 0.08
+          },
+          {
+            "itemId": "wpn_quartz_reaver",
+            "chance": 0.09
+          },
+          {
+            "itemId": "key_season_winter",
+            "chance": 0.055
+          },
+          {
+            "itemId": "exo_wpn_phantom_boomerang",
+            "chance": 0.028
+          },
+          {
+            "itemId": "exo_helm_frost_gaze",
+            "chance": 0.022
+          }
+        ]
+      },
+      "static_imp": {
+        "rolls": [
+          {
+            "itemId": "mat_glitch_core",
+            "chance": 0.75,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_quartz_shard",
+            "chance": 0.5,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_pigment_gold",
+            "chance": 0.18
+          },
+          {
+            "itemId": "pot_stamina",
+            "chance": 0.2
+          },
+          {
+            "itemId": "pot_aegis_flask",
+            "chance": 0.1
+          },
+          {
+            "itemId": "hlm_quartz_visor",
+            "chance": 0.1
+          },
+          {
+            "itemId": "rng_quartz_eye",
+            "chance": 0.08
+          },
+          {
+            "itemId": "wpn_chroma_scepter",
+            "chance": 0.05
+          },
+          {
+            "itemId": "key_season_winter",
+            "chance": 0.05
+          },
+          {
+            "itemId": "exo_wpn_tesla_coilgun",
+            "chance": 0.025
+          },
+          {
+            "itemId": "exo_helm_storm_crown",
+            "chance": 0.02
+          }
+        ]
+      },
+      "quartz_stalker": {
+        "rolls": [
+          {
+            "itemId": "mat_quartz_shard",
+            "chance": 0.85,
+            "minQty": 1,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 0.35
+          },
+          {
+            "itemId": "mat_pigment_cyan",
+            "chance": 0.25
+          },
+          {
+            "itemId": "arm_quartz_plate",
+            "chance": 0.14
+          },
+          {
+            "itemId": "hlm_quartz_visor",
+            "chance": 0.12
+          },
+          {
+            "itemId": "wpn_prism_halberd",
+            "chance": 0.09
+          },
+          {
+            "itemId": "wpn_pulse_carbine",
+            "chance": 0.09
+          },
+          {
+            "itemId": "acc_amulet_wind",
+            "chance": 0.08
+          },
+          {
+            "itemId": "key_season_winter",
+            "chance": 0.06
+          },
+          {
+            "itemId": "exo_wpn_thunder_halberd",
+            "chance": 0.025
+          },
+          {
+            "itemId": "exo_helm_frost_gaze",
+            "chance": 0.025
+          }
+        ]
+      },
+      "quartz_knight": {
+        "rolls": [
+          {
+            "itemId": "mat_quartz_shard",
+            "chance": 0.95,
+            "minQty": 2,
+            "maxQty": 4
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 0.7,
+            "minQty": 1,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_pigment_cyan",
+            "chance": 0.38
+          },
+          {
+            "itemId": "arm_quartz_plate",
+            "chance": 0.24
+          },
+          {
+            "itemId": "hlm_quartz_visor",
+            "chance": 0.22
+          },
+          {
+            "itemId": "wpn_prism_halberd",
+            "chance": 0.18
+          },
+          {
+            "itemId": "wpn_quartz_reaver",
+            "chance": 0.18
+          },
+          {
+            "itemId": "rng_quartz_eye",
+            "chance": 0.16
+          },
+          {
+            "itemId": "wp_spark_staff",
+            "chance": 0.14
+          },
+          {
+            "itemId": "wp_briar_dagger",
+            "chance": 0.1
+          },
+          {
+            "itemId": "cs_mirage_vial",
+            "chance": 0.16
+          },
+          {
+            "itemId": "key_season_winter",
+            "chance": 0.18
+          },
+          {
+            "itemId": "exo_wpn_thunder_halberd",
+            "chance": 0.09
+          },
+          {
+            "itemId": "exo_wpn_phantom_boomerang",
+            "chance": 0.08
+          },
+          {
+            "itemId": "exo_wpn_tesla_coilgun",
+            "chance": 0.08
+          },
+          {
+            "itemId": "exo_helm_storm_crown",
+            "chance": 0.08
+          },
+          {
+            "itemId": "exo_helm_frost_gaze",
+            "chance": 0.08
+          }
+        ]
+      },
+      "boss_blight_root": {
+        "guaranteed": [
+          {
+            "itemId": "mat_crystal_heart",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_elder_core",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 1
+          },
+          {
+            "itemId": "mat_quartz_shard",
+            "chance": 1,
+            "minQty": 3,
+            "maxQty": 4
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 1,
+            "minQty": 3,
+            "maxQty": 5
+          },
+          {
+            "itemId": "mat_pigment_cyan",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "chp_root_pulse",
+            "chance": 1,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "pot_hp_greater",
+            "chance": 1,
+            "minQty": 2,
+            "maxQty": 3
+          }
+        ],
+        "rolls": [
+          {
+            "itemId": "key_season_winter",
+            "chance": 0.75,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_meteor_shard",
+            "chance": 0.55,
+            "minQty": 1,
+            "maxQty": 1
+          },
+          {
+            "itemId": "wp_spark_staff",
+            "chance": 0.38
+          },
+          {
+            "itemId": "cs_mirage_vial",
+            "chance": 0.45
+          },
+          {
+            "itemId": "exo_wpn_thunder_halberd",
+            "chance": 0.2,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exo_wpn_phantom_boomerang",
+            "chance": 0.18,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exo_wpn_tesla_coilgun",
+            "chance": 0.18,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exo_helm_storm_crown",
+            "chance": 0.2,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exo_helm_frost_gaze",
+            "chance": 0.2,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "mat_pigment_green",
+            "chance": 0.7,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "acc_grimoire_arcane",
+            "chance": 0.55,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "hlm_quartz_visor",
+            "chance": 0.55,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "arm_quartz_plate",
+            "chance": 0.55,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_prism_halberd",
+            "chance": 0.35,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_chroma_scepter",
+            "chance": 0.35,
+            "enhanceLevel": 2
+          }
+        ]
+      },
+      "prism_arachnid": {
+        "rolls": [
+          {
+            "itemId": "mat_quartz_shard",
+            "chance": 0.82,
+            "minQty": 1,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_glitch_core",
+            "chance": 0.76,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 0.4
+          },
+          {
+            "itemId": "mat_pigment_gold",
+            "chance": 0.22
+          },
+          {
+            "itemId": "mat_pigment_cyan",
+            "chance": 0.18
+          },
+          {
+            "itemId": "pot_stamina",
+            "chance": 0.22
+          },
+          {
+            "itemId": "pot_aegis_flask",
+            "chance": 0.12
+          },
+          {
+            "itemId": "wpn_pulse_carbine",
+            "chance": 0.09
+          },
+          {
+            "itemId": "wpn_glitch_fangs",
+            "chance": 0.08
+          },
+          {
+            "itemId": "chp_prism_core",
+            "chance": 0.1
+          },
+          {
+            "itemId": "rng_quartz_eye",
+            "chance": 0.09
+          },
+          {
+            "itemId": "arm_quartz_plate",
+            "chance": 0.1
+          },
+          {
+            "itemId": "key_season_winter",
+            "chance": 0.06
+          },
+          {
+            "itemId": "exo_wpn_tesla_coilgun",
+            "chance": 0.03
+          },
+          {
+            "itemId": "exo_helm_storm_crown",
+            "chance": 0.025
+          },
+          {
+            "itemId": "b1_wpn_refract_lance",
+            "chance": 0.08
+          }
+        ]
+      }
+    },
+    "amber": {
+      "amber_beetle": {
+        "rolls": [
+          {
+            "itemId": "mat_amber_gem",
+            "chance": 0.7,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_iron_ore",
+            "chance": 0.55,
+            "minQty": 2,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_pigment_gold",
+            "chance": 0.24
+          },
+          {
+            "itemId": "pot_hp_supreme",
+            "chance": 0.14
+          },
+          {
+            "itemId": "arm_amber_aegis",
+            "chance": 0.11
+          },
+          {
+            "itemId": "bts_amber_treads",
+            "chance": 0.12
+          },
+          {
+            "itemId": "hlm_amber_crown",
+            "chance": 0.1
+          },
+          {
+            "itemId": "wpn_thermal_repeater",
+            "chance": 0.06
+          },
+          {
+            "itemId": "key_season_summer",
+            "chance": 0.055
+          },
+          {
+            "itemId": "exo_armor_magma_core",
+            "chance": 0.025
+          },
+          {
+            "itemId": "exo_boots_quake_stompers",
+            "chance": 0.025
+          }
+        ]
+      },
+      "cinder_imp": {
+        "rolls": [
+          {
+            "itemId": "mat_amber_gem",
+            "chance": 0.72,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_glitch_core",
+            "chance": 0.8,
+            "minQty": 1,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_pigment_red",
+            "chance": 0.28
+          },
+          {
+            "itemId": "pot_tonic",
+            "chance": 0.25
+          },
+          {
+            "itemId": "pot_wind_surge",
+            "chance": 0.12
+          },
+          {
+            "itemId": "rng_amber_heart",
+            "chance": 0.12
+          },
+          {
+            "itemId": "wpn_amber_fury",
+            "chance": 0.09
+          },
+          {
+            "itemId": "wpn_amber_staff",
+            "chance": 0.07
+          },
+          {
+            "itemId": "wpn_magma_fangs",
+            "chance": 0.07
+          },
+          {
+            "itemId": "key_season_summer",
+            "chance": 0.055
+          },
+          {
+            "itemId": "exo_wpn_phoenix_rod",
+            "chance": 0.026
+          },
+          {
+            "itemId": "exo_wpn_rocket_barrage",
+            "chance": 0.026
+          }
+        ]
+      },
+      "amber_warrior": {
+        "rolls": [
+          {
+            "itemId": "mat_amber_gem",
+            "chance": 0.95,
+            "minQty": 2,
+            "maxQty": 4
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 0.75,
+            "minQty": 2,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_pigment_red",
+            "chance": 0.38
+          },
+          {
+            "itemId": "mat_pigment_quake",
+            "chance": 0.32
+          },
+          {
+            "itemId": "pot_hp_supreme",
+            "chance": 0.35
+          },
+          {
+            "itemId": "arm_amber_aegis",
+            "chance": 0.24,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "hlm_amber_crown",
+            "chance": 0.22,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "bts_amber_treads",
+            "chance": 0.22,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "wpn_quake_maul",
+            "chance": 0.22,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "wpn_amber_fury",
+            "chance": 0.2,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "wpn_amber_staff",
+            "chance": 0.14,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "wpn_magma_fangs",
+            "chance": 0.14,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "wpn_thermal_repeater",
+            "chance": 0.14,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "rng_amber_heart",
+            "chance": 0.16
+          },
+          {
+            "itemId": "mat_eclipse_coal",
+            "chance": 0.6,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_blood_shard",
+            "chance": 0.42
+          },
+          {
+            "itemId": "hm_ash_visor",
+            "chance": 0.16
+          },
+          {
+            "itemId": "ac_ember_crest",
+            "chance": 0.14
+          },
+          {
+            "itemId": "wp_forge_hammer",
+            "chance": 0.1
+          },
+          {
+            "itemId": "cs_fate_die",
+            "chance": 0.09
+          },
+          {
+            "itemId": "key_season_summer",
+            "chance": 0.18
+          },
+          {
+            "itemId": "exo_wpn_blood_greatsword",
+            "chance": 0.09
+          },
+          {
+            "itemId": "exo_wpn_phoenix_rod",
+            "chance": 0.08
+          },
+          {
+            "itemId": "exo_wpn_rocket_barrage",
+            "chance": 0.08
+          },
+          {
+            "itemId": "exo_armor_magma_core",
+            "chance": 0.08
+          },
+          {
+            "itemId": "exo_boots_quake_stompers",
+            "chance": 0.08
+          },
+          {
+            "itemId": "exo_acc_meteor_band",
+            "chance": 0.07
+          }
+        ]
+      },
+      "boss_gilded_null": {
+        "guaranteed": [
+          {
+            "itemId": "mat_amber_fang",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_eclipse_coal",
+            "chance": 1,
+            "minQty": 2,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_amber_gem",
+            "chance": 1,
+            "minQty": 3,
+            "maxQty": 5
+          },
+          {
+            "itemId": "mat_void_prism",
+            "chance": 1,
+            "minQty": 2,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_pigment_quake",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "wpn_amber_fury",
+            "chance": 1,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "pot_hp_supreme",
+            "chance": 1,
+            "minQty": 2,
+            "maxQty": 3
+          }
+        ],
+        "rolls": [
+          {
+            "itemId": "key_season_summer",
+            "chance": 0.78,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_blood_shard",
+            "chance": 0.65,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "wp_forge_hammer",
+            "chance": 0.35
+          },
+          {
+            "itemId": "hm_ash_visor",
+            "chance": 0.4
+          },
+          {
+            "itemId": "ac_ember_crest",
+            "chance": 0.38
+          },
+          {
+            "itemId": "cs_fate_die",
+            "chance": 0.35
+          },
+          {
+            "itemId": "exo_wpn_blood_greatsword",
+            "chance": 0.22,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exo_wpn_phoenix_rod",
+            "chance": 0.2,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exo_wpn_rocket_barrage",
+            "chance": 0.2,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exo_armor_magma_core",
+            "chance": 0.2,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exo_boots_quake_stompers",
+            "chance": 0.2,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exo_acc_meteor_band",
+            "chance": 0.2,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_quake_maul",
+            "chance": 0.55,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "acc_disc_spectrum",
+            "chance": 0.6,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "hlm_amber_crown",
+            "chance": 0.6,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "arm_amber_aegis",
+            "chance": 0.6,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "bts_amber_treads",
+            "chance": 0.6,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "rng_amber_heart",
+            "chance": 0.5,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_amber_staff",
+            "chance": 0.4,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_magma_fangs",
+            "chance": 0.4,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_thermal_repeater",
+            "chance": 0.4,
+            "enhanceLevel": 2
+          }
+        ]
+      },
+      "amber_crucible": {
+        "rolls": [
+          {
+            "itemId": "mat_amber_gem",
+            "chance": 0.8,
+            "minQty": 1,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_eclipse_coal",
+            "chance": 0.48,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_iron_ore",
+            "chance": 0.55,
+            "minQty": 2,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_pigment_quake",
+            "chance": 0.28
+          },
+          {
+            "itemId": "mat_pigment_red",
+            "chance": 0.22
+          },
+          {
+            "itemId": "pot_hp_supreme",
+            "chance": 0.18
+          },
+          {
+            "itemId": "pot_tonic",
+            "chance": 0.22
+          },
+          {
+            "itemId": "arm_amber_aegis",
+            "chance": 0.12
+          },
+          {
+            "itemId": "hlm_amber_crown",
+            "chance": 0.11
+          },
+          {
+            "itemId": "wpn_quake_maul",
+            "chance": 0.09
+          },
+          {
+            "itemId": "wpn_thermal_repeater",
+            "chance": 0.08
+          },
+          {
+            "itemId": "rng_amber_heart",
+            "chance": 0.1
+          },
+          {
+            "itemId": "key_season_summer",
+            "chance": 0.065
+          },
+          {
+            "itemId": "exo_armor_magma_core",
+            "chance": 0.03
+          },
+          {
+            "itemId": "exo_boots_quake_stompers",
+            "chance": 0.03
+          },
+          {
+            "itemId": "b1_wpn_tempest_astrolabe",
+            "chance": 0.09
+          },
+          {
+            "itemId": "b1_arm_crimson_ward",
+            "chance": 0.035
+          }
+        ]
+      }
+    },
+    "ruins": {
+      "prism_golem": {
+        "rolls": [
+          {
+            "itemId": "mat_void_prism",
+            "chance": 0.65,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 0.6,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_pigment_quake",
+            "chance": 0.24
+          },
+          {
+            "itemId": "mat_pigment_chroma",
+            "chance": 0.18
+          },
+          {
+            "itemId": "pot_coating",
+            "chance": 0.25
+          },
+          {
+            "itemId": "pot_hp_supreme",
+            "chance": 0.2
+          },
+          {
+            "itemId": "pot_elixir_chroma",
+            "chance": 0.06
+          },
+          {
+            "itemId": "arm_amber_aegis",
+            "chance": 0.16,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "hlm_amber_crown",
+            "chance": 0.15,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "arm_prism_mantle",
+            "chance": 0.05
+          },
+          {
+            "itemId": "bts_void_walkers",
+            "chance": 0.06
+          },
+          {
+            "itemId": "wpn_singularity_cannon",
+            "chance": 0.04
+          },
+          {
+            "itemId": "key_season_eclipse",
+            "chance": 0.06
+          },
+          {
+            "itemId": "exo_acc_twin_prism",
+            "chance": 0.022
+          },
+          {
+            "itemId": "exo_armor_void_shroud",
+            "chance": 0.02
+          }
+        ]
+      },
+      "void_wraith": {
+        "rolls": [
+          {
+            "itemId": "mat_void_prism",
+            "chance": 0.7,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_glitch_core",
+            "chance": 0.9,
+            "minQty": 2,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_pigment_void",
+            "chance": 0.26
+          },
+          {
+            "itemId": "pot_tonic",
+            "chance": 0.28
+          },
+          {
+            "itemId": "pot_overdrive_vial",
+            "chance": 0.07
+          },
+          {
+            "itemId": "wpn_void_scythe",
+            "chance": 0.08,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_amber_fury",
+            "chance": 0.16,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "hlm_prism_halo",
+            "chance": 0.06
+          },
+          {
+            "itemId": "rng_spectrum",
+            "chance": 0.05
+          },
+          {
+            "itemId": "wpn_astral_scepter",
+            "chance": 0.04
+          },
+          {
+            "itemId": "wpn_quantum_blades",
+            "chance": 0.04
+          },
+          {
+            "itemId": "key_season_eclipse",
+            "chance": 0.06
+          },
+          {
+            "itemId": "exo_boots_blink_treads",
+            "chance": 0.03
+          },
+          {
+            "itemId": "exo_wpn_blackhole_orb",
+            "chance": 0.02
+          }
+        ]
+      },
+      "null_knight": {
+        "rolls": [
+          {
+            "itemId": "mat_void_prism",
+            "chance": 0.75,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 0.68,
+            "minQty": 1,
+            "maxQty": 3
+          },
+          {
+            "itemId": "mat_pigment_void",
+            "chance": 0.28
+          },
+          {
+            "itemId": "mat_pigment_chroma",
+            "chance": 0.22
+          },
+          {
+            "itemId": "pot_hp_supreme",
+            "chance": 0.22
+          },
+          {
+            "itemId": "wpn_void_scythe",
+            "chance": 0.14,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "hlm_prism_halo",
+            "chance": 0.1,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "arm_prism_mantle",
+            "chance": 0.1,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "bts_void_walkers",
+            "chance": 0.1,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "wpn_astral_scepter",
+            "chance": 0.08,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "wpn_quantum_blades",
+            "chance": 0.08,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "wpn_singularity_cannon",
+            "chance": 0.08,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "key_season_eclipse",
+            "chance": 0.075
+          },
+          {
+            "itemId": "exo_wpn_blood_greatsword",
+            "chance": 0.035
+          },
+          {
+            "itemId": "exo_boots_blink_treads",
+            "chance": 0.035
+          }
+        ]
+      },
+      "void_gatekeeper": {
+        "rolls": [
+          {
+            "itemId": "mat_void_prism",
+            "chance": 0.95,
+            "minQty": 2,
+            "maxQty": 4
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 0.85,
+            "minQty": 2,
+            "maxQty": 4
+          },
+          {
+            "itemId": "mat_pigment_void",
+            "chance": 0.42
+          },
+          {
+            "itemId": "mat_pigment_chroma",
+            "chance": 0.36
+          },
+          {
+            "itemId": "pot_elixir_chroma",
+            "chance": 0.22
+          },
+          {
+            "itemId": "pot_overdrive_vial",
+            "chance": 0.22
+          },
+          {
+            "itemId": "arm_prism_mantle",
+            "chance": 0.22,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "hlm_prism_halo",
+            "chance": 0.22,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "bts_void_walkers",
+            "chance": 0.22,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "acc_chroma_heart",
+            "chance": 0.18,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "rng_spectrum",
+            "chance": 0.18,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_void_scythe",
+            "chance": 0.18,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_astral_scepter",
+            "chance": 0.14,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_quantum_blades",
+            "chance": 0.14,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_singularity_cannon",
+            "chance": 0.14,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "mat_blood_shard",
+            "chance": 0.72,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_meteor_shard",
+            "chance": 0.18
+          },
+          {
+            "itemId": "ar_bloodstone_plate",
+            "chance": 0.12
+          },
+          {
+            "itemId": "wp_eclipse_reaver",
+            "chance": 0.1
+          },
+          {
+            "itemId": "ac_cracked_pact",
+            "chance": 0.08
+          },
+          {
+            "itemId": "cs_fate_die",
+            "chance": 0.15
+          },
+          {
+            "itemId": "key_season_eclipse",
+            "chance": 0.2
+          },
+          {
+            "itemId": "exo_wpn_blackhole_orb",
+            "chance": 0.09
+          },
+          {
+            "itemId": "exo_armor_void_shroud",
+            "chance": 0.09
+          },
+          {
+            "itemId": "exo_acc_twin_prism",
+            "chance": 0.09
+          },
+          {
+            "itemId": "exo_boots_blink_treads",
+            "chance": 0.09
+          },
+          {
+            "itemId": "exo_acc_meteor_band",
+            "chance": 0.08
+          },
+          {
+            "itemId": "b1_wpn_chrono_disruptor",
+            "chance": 0.06,
+            "enhanceLevel": 2
+          }
+        ]
+      },
+      "boss_the_eraser": {
+        "guaranteed": [
+          {
+            "itemId": "mat_origin_star",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_eclipse_heart",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 1
+          },
+          {
+            "itemId": "mat_meteor_shard",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_void_prism",
+            "chance": 1,
+            "minQty": 4,
+            "maxQty": 6
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 1,
+            "minQty": 8,
+            "maxQty": 12
+          },
+          {
+            "itemId": "mat_pigment_void",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_pigment_chroma",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "wpn_chroma_sovereign",
+            "chance": 1,
+            "enhanceLevel": 4
+          },
+          {
+            "itemId": "charm_undying",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 1
+          },
+          {
+            "itemId": "pot_elixir_chroma",
+            "chance": 1,
+            "minQty": 2,
+            "maxQty": 2
+          },
+          {
+            "itemId": "pot_overdrive_vial",
+            "chance": 1,
+            "minQty": 2,
+            "maxQty": 2
+          },
+          {
+            "itemId": "key_season_eclipse",
+            "chance": 1,
+            "minQty": 1,
+            "maxQty": 2
+          }
+        ],
+        "rolls": [
+          {
+            "itemId": "wp_eclipse_reaver",
+            "chance": 0.4
+          },
+          {
+            "itemId": "ar_bloodstone_plate",
+            "chance": 0.4
+          },
+          {
+            "itemId": "ac_cracked_pact",
+            "chance": 0.25
+          },
+          {
+            "itemId": "cs_fate_die",
+            "chance": 0.55
+          },
+          {
+            "itemId": "exo_wpn_blackhole_orb",
+            "chance": 0.25,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "exo_armor_void_shroud",
+            "chance": 0.25,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "exo_acc_twin_prism",
+            "chance": 0.25,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "exo_boots_blink_treads",
+            "chance": 0.25,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "exo_acc_meteor_band",
+            "chance": 0.22,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "acc_chroma_heart",
+            "chance": 0.65,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "wpn_void_scythe",
+            "chance": 0.55,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "hlm_prism_halo",
+            "chance": 0.7,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "arm_prism_mantle",
+            "chance": 0.7,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "bts_void_walkers",
+            "chance": 0.7,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "rng_spectrum",
+            "chance": 0.65,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "chp_eraser_zero",
+            "chance": 0.6,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "wpn_astral_scepter",
+            "chance": 0.45,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "wpn_quantum_blades",
+            "chance": 0.45,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "wpn_singularity_cannon",
+            "chance": 0.45,
+            "enhanceLevel": 3
+          }
+        ]
+      },
+      "chrono_arbiter": {
+        "rolls": [
+          {
+            "itemId": "mat_void_prism",
+            "chance": 0.95,
+            "minQty": 2,
+            "maxQty": 4
+          },
+          {
+            "itemId": "mat_prism_shard",
+            "chance": 0.85,
+            "minQty": 2,
+            "maxQty": 4
+          },
+          {
+            "itemId": "mat_blood_shard",
+            "chance": 0.72,
+            "minQty": 1,
+            "maxQty": 2
+          },
+          {
+            "itemId": "mat_meteor_shard",
+            "chance": 0.2
+          },
+          {
+            "itemId": "mat_pigment_void",
+            "chance": 0.4
+          },
+          {
+            "itemId": "mat_pigment_chroma",
+            "chance": 0.36
+          },
+          {
+            "itemId": "pot_elixir_chroma",
+            "chance": 0.22
+          },
+          {
+            "itemId": "pot_overdrive_vial",
+            "chance": 0.22
+          },
+          {
+            "itemId": "wpn_astral_scepter",
+            "chance": 0.16,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_quantum_blades",
+            "chance": 0.16,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "wpn_singularity_cannon",
+            "chance": 0.14,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "hlm_prism_halo",
+            "chance": 0.2,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "arm_prism_mantle",
+            "chance": 0.2,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "bts_void_walkers",
+            "chance": 0.2,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "rng_spectrum",
+            "chance": 0.18,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "acc_chroma_heart",
+            "chance": 0.16,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "chp_eraser_zero",
+            "chance": 0.14,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "key_season_eclipse",
+            "chance": 0.2
+          },
+          {
+            "itemId": "exo_wpn_blackhole_orb",
+            "chance": 0.09
+          },
+          {
+            "itemId": "exo_acc_twin_prism",
+            "chance": 0.09
+          },
+          {
+            "itemId": "exo_boots_blink_treads",
+            "chance": 0.09
+          },
+          {
+            "itemId": "b1_wpn_chrono_disruptor",
+            "chance": 0.14,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "b1_wpn_tempest_astrolabe",
+            "chance": 0.12,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "b1_arm_crimson_ward",
+            "chance": 0.08
+          }
+        ]
+      }
+    }
+  }
+}

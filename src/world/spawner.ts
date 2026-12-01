@@ -1,7 +1,8 @@
 import { ENEMIES } from "../data/enemies";
+import { EXPANSION_MAPS } from "../data/maps";
 import { ITEMS, createItemInstance, pickRandomEquipByRarity } from "../data/items";
 import { TILE_SIZE, WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "../data/worldConfig";
-import type { ClassId, InfusableElement, Rarity, WaypointDef } from "../data/types";
+import type { CampDef, ClassId, ExpansionMapId, InfusableElement, MapId, Rarity, WaypointDef } from "../data/types";
 import type {
   ArenaTotemEntity,
   CampRuntime,
@@ -29,7 +30,12 @@ export class WorldSpawner {
   readonly groundLoot: GroundLootEntity[] = [];
   readonly arenaTotems: ArenaTotemEntity[] = [];
 
-  reset(openedChestIds: string[] = [], unlockedWaypoints: string[] = []) {
+  reset(
+    openedChestIds: string[] = [],
+    unlockedWaypoints: string[] = [],
+    mapId?: MapId,
+    defeatedBossIds: ReadonlySet<string> = new Set()
+  ) {
     this.camps.length = 0;
     this.chests.length = 0;
     this.resources.length = 0;
@@ -39,6 +45,11 @@ export class WorldSpawner {
 
     const openedSet = new Set(openedChestIds);
     const unlockedSet = new Set(unlockedWaypoints);
+
+    if (mapId && Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, mapId)) {
+      this._resetExpansionMap(mapId as ExpansionMapId, openedSet, defeatedBossIds);
+      return;
+    }
 
     for (const def of WORLD_CAMPS) {
       this.camps.push({
@@ -83,6 +94,101 @@ export class WorldSpawner {
         alive: true,
         respawnTimer: 0,
         hitFlash: 0,
+      });
+    }
+  }
+
+  private _resetExpansionMap(
+    mapId: ExpansionMapId,
+    openedSet: ReadonlySet<string>,
+    defeatedBossIds: ReadonlySet<string>
+  ) {
+    const map = EXPANSION_MAPS[mapId];
+    const candidatePoints = [...map.waypoints.slice(1), ...map.mines, ...map.chests];
+    const campCount = Math.min(candidatePoints.length, Math.max(2, Math.round(map.spawnDensity * 4)));
+    const levelSpan = map.enemyLevelRange[1] - map.enemyLevelRange[0] + 1;
+
+    for (let i = 0; i < campCount; i++) {
+      const point = candidatePoints[i];
+      const enemyId = map.enemyIds[i % map.enemyIds.length];
+      const campId = `${mapId}_camp_${i + 1}`;
+      const def: CampDef = {
+        id: campId,
+        biome: map.biome,
+        tx: point.tx,
+        ty: point.ty,
+        enemies: [{ typeId: enemyId, count: 2 }],
+        hasLockedChest: false,
+        chestRarity: "rare",
+        respawnSec: 45,
+      };
+      this.camps.push({ def, respawnTimer: 0, waitingRespawn: false });
+      const firstSpawned = this.enemies.length;
+      this._spawnCampEnemies(campId, null);
+      for (let enemyIndex = firstSpawned; enemyIndex < this.enemies.length; enemyIndex++) {
+        const enemy = this.enemies[enemyIndex];
+        const targetLevel = map.enemyLevelRange[0] + (i % levelSpan);
+        const statScale = Math.max(0.6, Math.min(2.2, 1 + (targetLevel - enemy.level) * 0.07));
+        enemy.level = targetLevel;
+        enemy.maxHp = Math.round(enemy.maxHp * statScale);
+        enemy.hp = enemy.maxHp;
+        enemy.atk = Math.round(enemy.atk * statScale);
+        enemy.def = Math.round(enemy.def * statScale);
+      }
+    }
+
+    const bossId = map.bossIds.find((id) => !defeatedBossIds.has(id));
+    if (bossId) {
+      const bossPoint = map.waypoints[map.waypoints.length - 1] ?? map.spawnPoint;
+      const def: CampDef = {
+        id: `${mapId}_boss`,
+        biome: map.biome,
+        tx: bossPoint.tx,
+        ty: bossPoint.ty,
+        enemies: [{ typeId: bossId, count: 1 }],
+        hasLockedChest: false,
+        chestRarity: "epic",
+        respawnSec: 300,
+      };
+      this.camps.push({ def, respawnTimer: 0, waitingRespawn: false });
+      const firstSpawned = this.enemies.length;
+      this._spawnCampEnemies(def.id, null);
+      for (let i = firstSpawned; i < this.enemies.length; i++) {
+        const enemy = this.enemies[i];
+        const targetLevel = map.enemyLevelRange[1];
+        const statScale = Math.max(0.6, Math.min(2.2, 1 + (targetLevel - enemy.level) * 0.07));
+        enemy.level = targetLevel;
+        enemy.maxHp = Math.round(enemy.maxHp * statScale);
+        enemy.hp = enemy.maxHp;
+        enemy.atk = Math.round(enemy.atk * statScale);
+        enemy.def = Math.round(enemy.def * statScale);
+      }
+    }
+
+    for (const mine of map.mines) {
+      const template = WORLD_RESOURCES.find((resource) => resource.biome === map.biome);
+      if (!template) continue;
+      const def = { ...template, id: mine.id, tx: mine.tx, ty: mine.ty };
+      this.resources.push({
+        def,
+        x: mine.tx * TILE_SIZE + 8,
+        y: mine.ty * TILE_SIZE + 8,
+        hp: def.maxHp,
+        maxHp: def.maxHp,
+        alive: true,
+        respawnTimer: 0,
+        hitFlash: 0,
+      });
+    }
+
+    const rarity: Rarity = map.difficultyTier.rank >= 5 ? "epic" : map.difficultyTier.rank >= 3 ? "rare" : "uncommon";
+    for (const chest of map.chests) {
+      this.chests.push({
+        campId: chest.id,
+        x: chest.tx * TILE_SIZE + 8,
+        y: chest.ty * TILE_SIZE + 8,
+        rarity,
+        state: openedSet.has(chest.id) ? "opened" : "unlocked",
       });
     }
   }
@@ -263,7 +369,8 @@ export class WorldSpawner {
     if (aliveInCamp) return { chestUnlocked: false };
 
     const camp = this.camps.find((c) => c.def.id === campId);
-    if (camp && !camp.waitingRespawn) {
+    const hasBoss = camp?.def.enemies.some((entry) => ENEMIES[entry.typeId]?.isBoss) ?? false;
+    if (camp && !hasBoss && !camp.waitingRespawn) {
       camp.waitingRespawn = true;
       camp.respawnTimer = camp.def.respawnSec;
     }

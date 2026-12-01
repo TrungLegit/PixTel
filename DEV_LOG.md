@@ -9,10 +9,24 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.7` — Solo Shrine Trials, Biên Niên Sử, Cosmetics & Co-op Revive, trên nền Guest Save An Toàn `v3.6`
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.7` + Phase 4 — MapRegistry (đang triển khai; Phase 1/2 cần nghiệm thu dịch vụ thật và Guild chat sẽ nối ở Phase 3)
 - **Commit mới nhất trên `main`:** Bản bảo trì bundle / Project Brain sau `PIXTEL v3.7` (`2026-12-01`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **Phase 1 — Supabase Auth, Cloud Save & nền tảng triển khai (đã áp dụng migration trên Supabase, chưa nghiệm thu đầy đủ):**
+    - Thay luồng tài khoản tự host bằng Supabase Auth email; profile có username duy nhất, guest/offline vẫn dùng được và save local cũ được người chơi chủ động nhập.
+    - Thêm SaveDataV3, cloud-save repository adapter, version check, idempotency, giới hạn 64 KB, migration SQL và RLS; client chỉ đọc dữ liệu của chính mình, ghi save qua server.
+    - Mở rộng Node server thành REST + WebSocket, có health/status, giới hạn tài nguyên, reconnect/graceful shutdown và cleanup idempotency; cấu hình Render, Pages, keepalive, secret scan và backup age mã hóa.
+    - Đã kết nối project Supabase `PixTel Database`, áp dụng migration profile/cloud-save, social/moderation và quyền đọc backend; secret key có thể đọc profile, anon client bị RLS chặn. Chưa chạy pgTAP RLS suite trên Supabase; đã xác nhận hai quyền qua REST. Chưa cấu hình Render; Supabase CLI/Docker không có trong môi trường hiện tại.
+  - **Phase 2 — Gateway & Chat (đang triển khai, chưa nghiệm thu):**
+    - Có 5 shard tên riêng, tối đa 50 người/shard; sau đăng nhập, người chơi chọn shard rồi mới đến chọn Class/bắt đầu. Danh sách server hiển thị online/capacity và tự làm mới mỗi 15 giây.
+    - Đã thêm protocol version, xác thực access token khi vào Gateway, presence theo server/map, chat Thế Giới/Khu Vực/Thì Thầm, lọc nội dung cơ bản và reconnect có jitter.
+    - Chat panel hiện trong gameplay cả khi Guest/offline; public channels cần tài khoản + Gateway, còn chat Tổ Đội khả dụng qua phòng Co-op. Gửi khi chưa kết nối được báo lý do.
+    - Đã bổ sung danh sách bạn bè/chặn, report có rate-limit và mute có thời hạn; Guild chat phụ thuộc hệ bang hội Phase 3. Migration social/RLS và dịch vụ Render/Supabase vẫn cần nghiệm thu thật.
+  - **Phase 4 — MapRegistry (đang triển khai):**
+    - Đã tạo registry metadata cho 5 vùng hiện tại, yêu cầu cấp, độ khó, spawn count/dải cấp quái, waypoint hồi sinh, camp/quái/boss, rương, tài nguyên và liên kết portal; Gateway chỉ chấp nhận map IDs trong registry.
+    - Cổng `[F]` tại các lối Town đã hoạt động: kiểm tra cấp tối thiểu, cảnh báo cấp khuyến nghị, chuyển tới waypoint đích, cập nhật Gateway presence và lưu vị trí. Drop lookup hiện kiểm tra enemy có thuộc biome đã đăng ký; vẫn giữ API cũ tương thích.
+    - Save V2 cũ được chuyển về Town và đặt lại điểm hồi sinh Town, vẫn giữ quest/inventory; Save V3 mới có MapId được kiểm tra theo catalog, Save V3 cũ suy map từ tọa độ. Có kiểm thử 100k lần cho xác suất drop và lệnh xuất JSON theo map. Catalog mở rộng có Đầm Lầy, Bãi Biển, Hang Băng và Núi Lửa; terrain generator, palette, renderer, solo portal travel, camp quái/mỏ/rương, boss encounters, waypoint/respawn theo map, Town safe-zone và bản đồ [M] có discovery/fast travel đã có. Gateway v2 chấp nhận catalog MapId, tự gán tối đa 20 người cho mỗi instance và cô lập presence/chat Khu Vực theo instance; loot server-authoritative/độc quyền/pity và export còn thiếu.
   - **PIXTEL v3.7 — Thử Thách Chơi Đơn, Nhật Ký Vui Nhộn, Cá Nhân Hóa & Cứu Đồng Đội:**
     - Thêm 3 Bệ Thử Thách 35–45 giây (sống sót trong vòng co hẹp không trúng đòn, hạ quái, kích hoạt phản ứng) và một thử thách Boss hậu kỳ; phần thưởng chỉ nhận một lần, thất bại không mất vật phẩm cốt lõi.
     - Thêm mục tiêu nhỏ theo tiến trình, ghi chép dí dỏm mở khóa theo sự kiện, danh hiệu/hào quang chọn được và lưu mở rộng tương thích ngược qua `progression` tùy chọn.
@@ -45,9 +59,9 @@
     - **Rương Gacha Theo Mùa (`[G]` + Đài `GACHA ALTAR` Thị Trấn) & 4 Chìa Khóa Quần Xã:** Gỡ sạch toàn bộ rương bãi farm & Trụ Sắc Màu, **chỉ giữ lại đúng 4 Rương Chính tại 4 Đấu Trường Boss**; bổ sung 4 Chìa Mùa (*Xuân / Đông / Hạ / Nhật Thực*) rơi tỉ lệ thấp từ quái đúng quần xã hoặc rèn tại Kael + 8 trang bị Độc Quyền Mùa cân bằng theo Tier; sân khấu mở rương 60FPS có hoạt ảnh tra chìa, rung lắc nhịp tim chiptune, hiệu ứng **"★ LẬT KÈO NÂNG PHẨM! ★"** sét xé màn hình đổi màu phẩm chất, mưa sao confetti, Quay ×1/×5, Bảo hiểm Pity 10/25 & tự quy đổi đồ trùng thành Mảnh Lăng Kính + Vàng.
     - **Quái & Boss Sắc Nét HD (`306` frame) & Cân Bằng Hardcore Grind-to-Boss:** Tăng độ phân giải & làm nét toàn bộ 19 model quái/boss kèm frame đánh **`:atk`** 4 hướng, tia cảnh báo đòn (Danger Glint), gọi bầy đàn `"!"` (`125px`), bật lùi trúng đòn, xuất hiện cổng màu; tăng mạnh HP/ATK/DEF/Giáp Trắng của quái & Boss + hồi chiêu Bình Máu `2.5s` để buộc người chơi farm bãi quái, làm nhiệm vụ & cường hóa trang bị trước khi thách đấu Boss.
 - **Trọng tâm tiếp theo (Active / Next Focus Areas):**
+  - Tạo Supabase project, áp dụng migration và kiểm thử RLS; cấu hình Render/GitHub secrets rồi nghiệm thu đăng ký, cloud save, reconnect và backup/restore.
   - Kiểm thử co-op cứu đồng đội trên nhiều máy/độ trễ mạng thực tế và cân bằng cooldown, phạm vi cứu, cửa sổ gục.
   - Điều chỉnh độ khó và phần thưởng của các Bệ Thử Thách dựa trên playtest ở từng cấp độ/trang bị.
-  - Tiếp tục thu thập phản hồi trên `https://trunglegit.github.io/PixTel/` (PC & Mobile Co-op); tài khoản production vẫn cần API HTTPS riêng.
   - Giai đoạn 3 (tùy chọn mở rộng): Nhạc nền BGM 16-bit biến thiên động theo Quần xã / Boss Phase, Authoritative Cloud Server (Colyseus / Fly.io / Railway), hoặc đóng gói Capacitor lên Google Play / App Store.
 
 ---
@@ -69,6 +83,256 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-01 15:49] — GitHub Copilot — Gateway Instance Theo Map Và Cô Lập Presence
+- **Commit / Branch:** `main`
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 multiplayer map instances
+- **Đã làm (Done):**
+  - Gateway v2 dùng catalog MapId đầy đủ và tự phân người chơi vào instance do server cấp, giới hạn 20 người/instance trong shard 50 người.
+  - Khi đổi map, server chuyển session sang instance đích và gửi snapshot người chơi/lịch sử chat; presence, chat Khu Vực và lịch sử Khu Vực bị cô lập theo server/map/instance.
+  - Client truyền MapId runtime thay vì BiomeId, cập nhật danh sách người trong instance khi chuyển map và bỏ qua presence từ instance khác.
+  - Thêm kiểm thử tích hợp cho map expansion, instance split 50 người, giới hạn 20 người, presence và chat không rò giữa hai instance.
+- **File chính đã sửa / thêm:** `server/coopServer.ts`, `src/net/protocol.ts`, `src/net/gameGatewayClient.ts`, `src/game.ts`, `src/ui/HomeScreen.ts`, `tests/featureTests.ts`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck`; `npm test` (**31/31**). Test hiện có cảnh báo Supabase GoTrue nhiều client trong cùng browser context, không làm suite thất bại.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** WebSocket protocol được bump lên v2; client/server cũ cần deploy đồng bộ. Đây chỉ là phân luồng presence/chat, chưa phải authoritative world simulation. Phase 4 loot map/source/pity vẫn chưa hoàn thành.
+- **Gợi ý bước tiếp theo (Next Steps):** Tiếp tục mục đầu tiên còn mở trong `docs/PROGRESS.md`: hoàn thiện loot tables theo map và nguồn rơi.
+
+### [2026-12-01 15:42] — GitHub Copilot — Bản Đồ [M] Và Fast Travel Theo Map Đã Khám Phá
+- **Commit / Branch:** `main` (worktree chứa các thay đổi chưa commit có từ trước; lát cắt này chưa commit riêng)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 exploration and travel
+- **Đã làm (Done):**
+  - Lưu MapId đã khám phá theo save, tự ghi nhận khi người chơi bước vào map và tương thích save cũ.
+  - Mở rộng [M] thành catalog có cấp độ/tier, trạng thái khám phá, danh sách waypoint và nút fast travel; travel bị chặn với map chưa khám phá, thiếu cấp hoặc đang trong boss lock.
+  - Bản đồ hiển thị marker theo map hiện tại; expansion waypoint có thể dùng làm điểm đến, và layout/targets được điều chỉnh cho cảm ứng.
+  - Đưa map modal lên trên panel chat để không che bản đồ khi mở.
+- **File chính đã sửa / thêm:** `src/data/types.ts`, `src/systems/saveSystem.ts`, `src/game.ts`, `src/ui/WorldMapModal.ts`, `index.html`, `style.css`, `tests/featureTests.ts`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck`; `npm test` (**31/31**); mở app cục bộ và kiểm tra trực quan modal [M], trạng thái khóa/đã khám phá, marker, và bố cục cảm ứng.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Gateway chưa có map-instance IDs/visibility; fast travel ở multiplayer chưa được coi là instance-safe.
+- **Gợi ý bước tiếp theo (Next Steps):** Thêm instance ID authoritative và lọc presence/visibility theo map trước khi bật map expansion trong Gateway.
+
+### [2026-12-01 15:33] — GitHub Copilot — Boss, Safe-Zone Và Waypoint Theo Map
+- **Commit / Branch:** `main` (worktree chứa các thay đổi chưa commit có từ trước; lát cắt này chưa commit riêng)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 map runtime
+- **Đã làm (Done):**
+  - Khai báo boss cho 4 map mở rộng, spawn boss theo cấp map và không hồi sinh boss đã hạ; các map dùng boss archetype/sprite đã có.
+  - Áp dụng Town safe-zone theo cả metadata MapCatalog và vùng Town thực tế, tránh biến toàn bộ world cũ thành khu an toàn.
+  - Thêm waypoint riêng cho map mở rộng, tương tác hồi phục, đặt điểm hồi sinh, hiển thị trạng thái đã kích hoạt và lưu unlock theo MapId.
+- **File chính đã sửa / thêm:** `src/data/maps.ts`, `src/data/types.ts`, `src/game.ts`, `src/systems/combat.ts`, `src/systems/saveSystem.ts`, `src/world/interactables.ts`, `src/world/spawner.ts`, `tests/featureTests.ts`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck`; `npm test` (**31/31**). Ban đầu một test Co-op bắt được lỗi scope safe-zone bị áp dụng theo toàn map; đã đổi sang kiểm tra biome Town thực tế và chạy lại toàn bộ đạt.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Gateway vẫn chưa hỗ trợ map-instance visibility; các boss mới dùng archetype hiện hữu thay vì model/bộ kỹ năng độc quyền.
+- **Gợi ý bước tiếp theo (Next Steps):** Xây dựng catalog [M] với map đã khám phá và fast travel, đồng thời giữ thao tác cảm ứng dễ dùng.
+
+### [2026-12-01 15:25] — GitHub Copilot — Kết Nối Solo Portal Travel Và Runtime Content Theo Map
+- **Commit / Branch:** `main` (working tree có sẵn thay đổi chưa commit; lát cắt này chưa commit riêng)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 map instances (single-player)
+- **Đã làm (Done):**
+  - Thêm cổng vào Đầm Lầy, Bãi Biển, Hang Băng và Núi Lửa từ vùng legacy tương ứng; portal expansion có đường quay lại map legacy.
+  - Chuyển `WorldMap` đang chạy theo MapId, lưu MapId trong save, dựng màn chuyển bản đồ, giữ level gate/cảnh báo khuyến nghị và hỗ trợ hồi sinh tại entry waypoint expansion.
+  - Khởi tạo camp quái theo dải cấp của map, tài nguyên mỏ và rương; lưu trạng thái rương tách theo map để không mất khi đổi khu.
+  - Ẩn NPC/waypoint/lore/altar legacy khỏi instance mở rộng và vẽ portal theo tier màu.
+- **File chính đã sửa / thêm:** `src/data/maps.ts`, `src/world/interactables.ts`, `src/world/spawner.ts`, `src/game.ts`, `src/data/types.ts`, `src/systems/saveSystem.ts`, `tests/featureTests.ts`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `docs/ASSET_SOURCES.md`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck`; `npm test` (**30/30**), gồm portal level gate, vào/ra map instance, map loading, local enemy/mine/chest spawn và save MapId.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Gateway vẫn chỉ nhận 5 MapId legacy; chưa bật expansion travel cho multiplayer. Mỗi map chưa có boss encounter/waypoint activation riêng hoặc safe-zone enforcement đầy đủ.
+- **Gợi ý bước tiếp theo (Next Steps):** Hoàn tất boss/waypoint/safe-zone trong runtime, sau đó làm catalog [M] và fast travel theo map đã khám phá.
+
+### [2026-12-01 15:10] — GitHub Copilot — Lưu MapId Và Giữ Tương Thích Save Cũ
+- **Commit / Branch:** `main` (working tree có sẵn thay đổi chưa commit; lát cắt này chưa commit riêng)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 save compatibility
+- **Đã làm (Done):**
+  - Bổ sung trường `mapId` tùy chọn cho save envelope và chỉ nhận map ID có trong catalog.
+  - Save V2 luôn migrate về Town; Save V3 cũ chưa có mapId suy map theo tọa độ; mapId không hợp lệ được sửa về Town.
+  - Khi lưu game, ghi map ID của vùng legacy hiện tại hoặc ID của map instance nếu có.
+- **File chính đã sửa / thêm:** `src/data/types.ts`, `src/systems/saveSystem.ts`, `src/game.ts`, `tests/featureTests.ts`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck`; `npm test` (**29/29**), thêm kiểm tra migration Town, MapId không hợp lệ và suy vùng từ tọa độ Save V3 cũ.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Trường mapId hiện là nền tương thích; runtime travel sang map mới chưa được nối, không nên mở catalog map mới cho gameplay trước khi chuyển WorldMap/spawner đồng bộ.
+- **Gợi ý bước tiếp theo (Next Steps):** Hoàn tất thay WorldMap theo MapId trong portal travel và bind runtime spawn/content theo map.
+
+### [2026-12-01 15:00] — GitHub Copilot — Palette Riêng Và Renderer Cho Map Mở Rộng
+- **Commit / Branch:** `main` (working tree có sẵn các thay đổi chưa commit; lát cắt này chưa commit riêng)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 procedural tilesets
+- **Đã làm (Done):**
+  - Thêm palette đã khôi phục/chưa khôi phục riêng cho Đầm Lầy, Bãi Biển, Hang Băng và Núi Lửa; atlas được tạo bởi pipeline pixel-art hiện có.
+  - Cho phép tạo `WorldMap(mapId)` để tải layout mở rộng, dùng cùng renderer hiện tại nhưng atlas/palette riêng; giữ constructor không tham số và đường render thế giới cũ.
+  - Bóc `TileKind` thành module dùng chung để layout generator và `WorldMap` không tạo import cycle.
+- **File chính đã sửa / thêm:** `src/data/maps.ts`, `src/world/tileKind.ts`, `src/world/worldMap.ts`, `src/world/mapInstanceLayout.ts`, `src/graphics/pixelSprites.ts`, `src/graphics/tileRenderer.ts`, `tests/featureTests.ts`, `docs/ASSET_SOURCES.md`, `docs/PROGRESS.md`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck`; `npm test` (**29/29**), bao gồm tải layout vào `WorldMap` và xác nhận atlas palette riêng được renderer dùng.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** `PixTelOpenWorldGame` vẫn khởi tạo seamless world mặc định; chưa có travel/loading/fast travel, spawn/mỏ/rương trong runtime, hoặc lưu mapId. Map mới chưa mở cho người chơi.
+- **Gợi ý bước tiếp theo (Next Steps):** Tích hợp MapId/save và quản lý runtime content trước khi bật chuyển map từ portal/UI.
+
+### [2026-12-01 14:57] — GitHub Copilot — Tạo Terrain Map Mở Rộng Xác Định
+- **Commit / Branch:** `main` (working tree có sẵn các thay đổi chưa commit; lát cắt này chưa commit riêng)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 procedural map layout
+- **Đã làm (Done):**
+  - Thêm generator thuần, xác định cho bốn layout 160×160: đầm lầy có kênh nước, bãi biển có bờ biển, hang băng có vách hang và núi lửa có hồ/kênh dung nham.
+  - Tạo spawn point và dọn đường tới portal, waypoint, mỏ, rương; kiểm tra terrain từng map khác nhau và mọi điểm nội dung không nằm trên vật cản.
+  - Giữ generator tách khỏi `WorldMap` liền mạch hiện tại để không đổi va chạm/rendering gameplay trước khi chuyển save/runtime có kiểm thử.
+- **File chính đã sửa / thêm:** `src/world/mapInstanceLayout.ts`, `src/data/maps.ts`, `src/data/types.ts`, `tests/featureTests.ts`, `docs/ASSET_SOURCES.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck`; `npm test` (**29/29**), bao gồm deterministic layouts, terrain hazard theo map và đường tiếp cận POI.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Generator hiện là dữ liệu layout chưa được `WorldMap`/`TileRenderer` tiêu thụ; chưa có palette riêng, mob/chest/mine runtime hoặc portal/loading/UI cho các map này.
+- **Gợi ý bước tiếp theo (Next Steps):** Thêm palette procedural riêng và nối layout vào renderer/map-state, sau đó mới bật portal/fast travel.
+
+### [2026-12-01 14:47] — GitHub Copilot — Mở Rộng Catalog Metadata Map Phase 4
+- **Commit / Branch:** `main` (working tree có sẵn các thay đổi chưa commit; lát cắt này chưa commit riêng)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 expansion map catalog
+- **Đã làm (Done):**
+  - Tách `MapId` khỏi `BiomeId` và thêm catalog dữ liệu Đầm Lầy, Bãi Biển, Hang Băng, Núi Lửa với kích thước, tileset key, biome, nhạc, cấp vào/khuyến nghị, tier, spawn density/dải cấp/quái, mỏ, rương, waypoint hồi sinh và portal.
+  - Giữ nguyên registry runtime 5 vùng để không mở nhầm map chưa có layout; xuất catalog 9 map cùng 5 bảng drop scope cũ ra JSON.
+  - Ghi nguồn asset hiện hữu và yêu cầu thay tileset tại `docs/ASSET_SOURCES.md`; cập nhật checklist và hướng dẫn người chơi.
+- **File chính đã sửa / thêm:** `src/data/types.ts`, `src/data/maps.ts`, `scripts/exportMapDrops.ts`, `public/data/map-drops.json`, `tests/featureTests.ts`, `docs/ASSET_SOURCES.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck`, `npm test` (**28/28**), `npm run export:map-drops`; JSON parse hợp lệ với 9 map catalog và 5 drop scope hiện có.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Bốn map mới mới có metadata; tileset key chưa được nối vào renderer, không có map layout/spawn runtime hoặc boss riêng nên chưa thể vào chơi. Loot export vẫn chưa có bảng boss/rương/mỏ, điều kiện, quality weights, luck, pity hay server authority.
+- **Gợi ý bước tiếp theo (Next Steps):** Tiếp tục lát cắt Phase 4 kế tiếp: map layout/renderer/loading/portal/fast travel; chỉ đưa map mới vào Gateway sau khi runtime instance sẵn sàng.
+
+### [2026-12-01 14:32] — GitHub Copilot — Kiểm Chứng & Xuất Bảng Drop Theo Map
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 loot verification/export
+- **Đã làm (Done):**
+  - Thêm kiểm thử Monte Carlo 100.000 lượt cho bảng rơi Null Slime; mỗi xác suất được so với kỳ vọng bằng biên 6 độ lệch chuẩn.
+  - Thêm lệnh `npm run export:map-drops`, tạo JSON ổn định từ dữ liệu drop map hiện có để dùng cho Wiki.
+  - Xuất dữ liệu hiện tại gồm 5 map/biome và 23 bảng quái vào `public/data/map-drops.json`.
+- **File chính đã sửa / thêm:** `tests/featureTests.ts`, `scripts/exportMapDrops.ts`, `package.json`, `public/data/map-drops.json`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm test` (**27/27**), `npm run typecheck`, `npm run build`, `npm run export:map-drops` pass; JSON parse hợp lệ (5 map, 23 bảng).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Mô phỏng kiểm tra xác suất phía client/test, không làm quyết định loot thành server-authoritative. Phase 4 vẫn thiếu map instance/map mới, boss/chest/mine drop tables, loot conditions/quality/pity, và gameplay migration theo map.
+- **Gợi ý bước tiếp theo (Next Steps):** Hoàn tất các hạng mục Phase 4 còn thiếu trước Phase 3; chưa tạo preview tổng kết hoặc push khi các phase người dùng yêu cầu còn dang dở.
+
+### [2026-12-01 14:36] — GitHub Copilot — Mở Rộng Metadata Map Registry
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 registry metadata
+- **Đã làm (Done):**
+  - Bổ sung spawn count, dải cấp quái, chest IDs và các waypoint hồi sinh vào metadata registry, suy ra từ dữ liệu camp/quái/waypoint hiện có.
+  - Tăng test đảm bảo metadata đồng bộ với định nghĩa world data; cập nhật dữ liệu JSON đã xuất.
+- **File chính đã sửa / thêm:** `src/data/maps.ts`, `tests/featureTests.ts`, `scripts/exportMapDrops.ts`, `public/data/map-drops.json`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm test` (**27/27**), `npm run typecheck`, `npm run export:map-drops` pass.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Đây chỉ làm registry mô tả dữ liệu hiện có tốt hơn; gameplay vẫn ở WorldMap 160×160 và chưa thêm map mới/instances hoặc loot server-authoritative.
+- **Gợi ý bước tiếp theo (Next Steps):** Hoàn thiện runtime map instances và các nhóm nguồn loot còn thiếu; tiếp tục tuần tự Phase 4 → 3 → 5 → 7 → 6.
+
+### [2026-12-01 14:43] — GitHub Copilot — Cho Phép Tương Tác Với Ô Chat
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 2 chat usability
+- **Đã làm (Done):**
+  - Tìm ra `#hud-layer` đặt `pointer-events: none`; khung chat không ghi đè nên click bị xuyên qua tới canvas.
+  - Đặt `pointer-events: auto` và nâng `.game-chat` lên trên modal thường để tab, ô nhập và nút gửi nhận thao tác bình thường cả khi đang mở Túi Đồ.
+- **File chính đã sửa / thêm:** `style.css`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** Trên browser đang mở: mở Túi Đồ, click tab chat, focus và nhập/xóa nội dung thành công trong khi modal vẫn mở; không gửi tin nhắn thử ra kênh công cộng. `npm run build` pass.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Cutscene toàn màn hình vẫn nằm trên chat; đây là chủ ý để không che nội dung phim.
+- **Gợi ý bước tiếp theo (Next Steps):** Thử gửi tin nhắn thật sau khi chọn kênh phù hợp; kênh public cần tài khoản/server, Tổ Đội cần Co-op.
+
+### [2026-12-01 14:37] — GitHub Copilot — Đưa MapRegistry Vào Bản Xuất JSON
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 map data export
+- **Đã làm (Done):** Bản xuất `map-drops.json` nay kèm registry metadata cùng bảng enemy drops để Wiki có thể đọc định nghĩa map mà không cần tái tạo logic.
+- **File chính đã sửa / thêm:** `scripts/exportMapDrops.ts`, `public/data/map-drops.json`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm test` (**27/27**), `npm run typecheck`, `npm run build:server`, `npm run build`, `npm run export:map-drops`, secret scan và `git diff --check` pass; JSON có 5 map metadata và 23 enemy tables.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Các map vẫn dùng cùng WorldMap 160×160; thay đổi này chỉ thêm dữ liệu xuất, chưa hoàn tất Phase 4.
+- **Gợi ý bước tiếp theo (Next Steps):** Hoàn thiện Phase 4 runtime/drop authority trước khi chuyển sang Phase 3.
+
+### [2026-12-01 14:29] — GitHub Copilot — Sửa Khả Năng Dùng Chat & Di Trú Save Bản Đồ
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 2 chat usability / Phase 4 legacy-save migration
+- **Đã làm (Done):**
+  - Sửa nguyên nhân chat bị ẩn: panel hiện khi gameplay đang chạy, hiển thị điều kiện rõ ràng cho Guest/offline và vẫn cho phép dùng kênh Tổ Đội khi đang ở phòng Co-op.
+  - Không còn bỏ im lặng tin nhắn public khi Gateway chưa sẵn sàng; hiện thông báo và giữ nội dung nhập để thử lại. Kênh Bang Hội được báo rõ là chưa khả dụng.
+  - Save phiên bản 2 được đưa về waypoint Town và respawn tại Town, giữ các dữ liệu tiến trình còn lại.
+- **File chính đã sửa / thêm:** `src/ui/ChatPanel.ts`, `src/net/gameGatewayClient.ts`, `src/main.ts`, `src/systems/saveSystem.ts`, `tests/featureTests.ts`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm test` (**26/26**), `npm run typecheck`, `npm run build` pass; browser smoke test Guest xác nhận chat hiện trong game và khi gửi offline sẽ báo cần kết nối Gateway.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Chưa xác minh gửi chat public bằng tài khoản thật trong browser; Guest không thể dùng chat công cộng nếu chưa đăng nhập/chọn server. Còn warning GoTrue về nhiều client trong test harness, không làm test fail.
+- **Gợi ý bước tiếp theo (Next Steps):** Hoàn tất các hạng mục Phase 4 còn thiếu (map instance mới, loot theo map), rồi triển khai Phase 3 → 5 → 7 → 6 trước khi tạo preview và push.
+
+### [2026-12-01 14:19] — GitHub Copilot — Kích Hoạt Cổng Bản Đồ Phase 4
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 runtime portals and map-scoped drops
+- **Đã làm (Done):**
+  - Đặt portal tại các lối Town tương ứng với biome nguồn; thêm prompt tương tác `[F]`, chặn nếu chưa đạt cấp tối thiểu và cảnh báo cấp khuyến nghị khi chuyển tới map khó.
+  - Khi dùng cổng, chuyển nhân vật tới waypoint đích, cập nhật camera/hiệu ứng, Gateway map presence và save ngay.
+  - Tạo lookup drop theo `BiomeId` từ MapRegistry; combat truyền biome của quái, giữ tương thích cho chỗ gọi legacy.
+  - Thêm kiểm thử vị trí/khả năng tương tác portal, gate cấp, chuyển map và ngăn rơi loot quái sai biome.
+- **File chính đã sửa / thêm:** `src/data/maps.ts`, `src/world/interactables.ts`, `src/game.ts`, `src/data/lootTables.ts`, `src/systems/combat.ts`, `tests/featureTests.ts`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm test` (**25/25**), `npm run typecheck`, `npm run build` pass.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Đây là chuyển vùng trong WorldMap 160×160 hiện có, chưa phải map instance tải riêng; chưa thêm map mới hoặc drop độc quyền/pity và mô phỏng 100k lần. Save giữ tọa độ legacy nên chưa cần migrate schema.
+- **Gợi ý bước tiếp theo (Next Steps):** Tách runtime thành map instance độc lập mà không phá quest, spawn, rendering và save cũ; sau khi hoàn tất Phase 4 mới tiếp tục Phase 3 theo thứ tự đã yêu cầu.
+
+### [2026-12-01 13:57] — GitHub Copilot — Sửa Quyền Đọc Supabase Cho Backend
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 1 Supabase integration verification
+- **Đã làm (Done):**
+  - Xác nhận key mới là Supabase secret API key hợp lệ cho `service_role`; tìm ra backend role thiếu SQL `SELECT` grants dù RLS đã bypass.
+  - Thêm migration giới hạn cấp `SELECT` trên profiles, saves, idempotency và settings cho `service_role`; không cấp quyền cho anon/authenticated. Bổ sung hai assertion pgTAP cho truy cập backend.
+  - Áp migration lên Supabase thật, restart server local; xác nhận service role query được profiles (0 tài khoản hiện có), anon client bị từ chối, Auth endpoint hoạt động, `/healthz` trả `ok`, danh sách có 5 server và `/api/me` không token vẫn trả `401`.
+- **File chính đã sửa / thêm:** `supabase/migrations/20261201080000_service_role_player_data_grants.sql`, `supabase/tests/rls.test.sql`, `DEV_LOG.md`; remote migration `20261201065855_service_role_player_data_grants`
+- **Kiểm tra (Verified):** `npm test` (**23/23**), `npm run typecheck`, secret scan và `git diff --check` pass. REST test thật: service role đọc được profiles; anon không đọc được. Server đang chạy port `8787`, Vite `5174`.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Chưa tạo tài khoản test để tránh đăng ký hộ bằng email không do người dùng cung cấp; chưa chạy pgTAP do máy thiếu Supabase CLI/Docker; Render chưa cấu hình. Không in key ra log.
+- **Gợi ý bước tiếp theo (Next Steps):** Người dùng thử tạo tài khoản trong browser đang mở; nếu bật xác nhận email thì xác nhận email rồi đăng nhập, chọn server và Class.
+
+### [2026-12-01 13:51] — GitHub Copilot — Kết Nối Supabase & Áp Dụng Migration
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 1 Supabase provisioning
+- **Đã làm (Done):**
+  - Kết nối project `PixTel Database` (`evdjkyqvohdisonvhfmv`) trạng thái healthy; áp dụng migration profile/cloud saves và migration social/moderation.
+  - Xác nhận Supabase Auth endpoint hoạt động, cấu hình Email provider bật; backend local chạy tại port `8787`, Vite tại `5174`; `/healthz` trả `ok`, `/api/servers` trả đủ 5 server và `/api/me` không token trả `401`.
+- **File chính đã sửa / thêm:** `DEV_LOG.md`; remote Supabase migrations `20261201065339_player_profiles_and_cloud_saves`, `20261201065343_gateway_social_moderation`
+- **Kiểm tra (Verified):** Supabase project healthy; migration list xác nhận hai migration đã áp dụng; REST/Auth probes phản hồi. Không ghi lại hay in key ra output.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Query PostgREST bằng giá trị hiện tại của `SUPABASE_SERVICE_ROLE_KEY` bị áp role `anon` và không đọc được `profiles`; cần tự thay bằng service-role/secret key tại Supabase Project Settings → API Keys, rồi restart server. RLS SQL tests chưa chạy; Render chưa cấu hình. Không cấp quyền database cho anon để lách lỗi.
+- **Gợi ý bước tiếp theo (Next Steps):** Cập nhật đúng server-only key trong `.env`, restart `npm run server`, kiểm tra truy vấn profile; sau đó thử đăng ký email và xác nhận luồng đăng nhập Gateway.
+
+### [2026-12-01 13:26] — GitHub Copilot — Chọn 5 Server Trước Khi Vào Game
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 2 server selection/account entry
+- **Đã làm (Done):**
+  - Cấu hình 5 server tên riêng, mỗi server tối đa 50 người; API và Gateway tính online count, đánh dấu đầy và từ chối người chơi thứ 51.
+  - Đổi nút Tổ Đội ở màn hình đầu thành Chọn Máy Chủ; đăng nhập xong chọn server/kết nối mới mở chọn Class. Với tài khoản đã đăng nhập, các đường vào chọn Class/tiếp tục save cũng bị chặn tới khi kết nối server thành công.
+  - Danh sách server tự cập nhật online count mỗi 15 giây; bỏ nút Tổ Đội khỏi màn chọn Class, giữ nguyên xử lý room invite và các phần Co-op còn lại.
+- **File chính đã sửa / thêm:** `server/serverConfig.ts`, `server/coopServer.ts`, `src/ui/HomeScreen.ts`, `src/ui/ClassSelect.ts`, `index.html`, `tests/featureTests.ts`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm test` (**23/23**, gồm kiểm tra API server list, online count, nhận đủ 50 và từ chối người thứ 51); `npm run typecheck`, `npm run build`, `npm run build:server`, secret scan và `git diff --check` pass. Browser smoke test xác nhận menu Chọn Máy Chủ và yêu cầu đăng nhập khi tài khoản chưa cấu hình. Chưa xác thực Supabase thật vì môi trường không có cấu hình dịch vụ.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Màn hình vẫn hỗ trợ Guest/offline; Guest không bị bắt buộc kết nối server. Danh sách capacity được kiểm tra lại phía Gateway để xử lý trường hợp server đầy sau khi tải danh sách.
+- **Gợi ý bước tiếp theo (Next Steps):** Chạy thử đăng nhập Supabase thật trên cấu hình triển khai, xác nhận Gateway join và chọn Class; tiếp tục Phase 4 runtime sau khi nghiệm thu Phase 2.
+
+### [2026-12-01 13:22] — GitHub Copilot — MapRegistry & Level Gates Phase 4 (khởi đầu)
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 4 map-data foundation
+- **Đã làm (Done):**
+  - Thêm `MAP_REGISTRY` cho 5 vùng hiện hữu, derive camp/enemy/boss/resource/waypoint từ cấu hình hiện tại; khai báo tileset/music key, vùng an toàn, min/recommended level, độ khó và portal destinations.
+  - Thêm helper kiểm tra yêu cầu cấp/cảnh báo map khó, kiểm thử graph tham chiếu và dùng registry để whitelist map IDs trên Gateway.
+- **File chính đã sửa / thêm:** `src/data/maps.ts`, `server/coopServer.ts`, `tests/featureTests.ts`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm test` (**23/23**), `npm run typecheck`, `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs` và `git diff --check` đều pass.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Đây chỉ là metadata scaffold. World runtime vẫn là một bản đồ 160×160 liền mạch; chưa có map instances, portal interaction/loading, map mới, loot theo map hoặc migration save.
+- **Gợi ý bước tiếp theo (Next Steps):** Tiếp tục Phase 4 với runtime map transition/instance, map mới, drop registry và save migration; chưa chuyển sang Phase 3.
+
+### [2026-12-01 13:19] — GitHub Copilot — Bạn bè, Chặn & Kiểm duyệt Chat Phase 2
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 2 social/moderation
+- **Đã làm (Done):**
+  - Thêm migration Supabase cho quan hệ bạn bè/chặn, báo cáo và mute có hạn; mọi bảng bật RLS và client không được đọc trực tiếp.
+  - Thêm API xã hội xác thực, trạng thái bạn bè online, lệnh chat quản lý danh sách, server-side lọc chat khi một trong hai bên chặn nhau, report rate-limit 5 lần/giờ và endpoint admin mute dùng `MAINTENANCE_TOKEN`.
+  - Chat Tổ Đội qua dedicated WebSocket được server sanitize, gắn tên thành viên room và rate-limit; thêm test social, chặn whisper, mute, party chat, Gateway handshake/reconnect/race.
+- **File chính đã sửa / thêm:** `server/playerDataRepository.ts`, `server/coopServer.ts`, `src/net/gameGatewayClient.ts`, `src/ui/ChatPanel.ts`, `supabase/migrations/20261201070000_gateway_social_moderation.sql`, `supabase/tests/rls.test.sql`, `tests/featureTests.ts`, `README.md`, `docs/DEPLOYMENT.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm test` (**22/22**) và `npm run typecheck` pass. RLS SQL đã bổ sung assertion nhưng chưa chạy được do môi trường chưa có Supabase CLI/Docker.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Guild chat tích hợp ở Phase 3; migration mới cần được chạy trên project Supabase trước khi phát hành. Chưa cấu hình hoặc deploy dịch vụ thật.
+- **Gợi ý bước tiếp theo (Next Steps):** Chạy migration/RLS test trên Supabase local/remote, sau đó tiếp tục Guild chat khi triển khai Phase 3 theo thứ tự.
+
+### [2026-12-01 13:13] — GitHub Copilot — Gateway công cộng & Chat Phase 2 (đang triển khai)
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 2 Gateway/Chat foundation
+- **Đã làm (Done):**
+  - Thêm danh sách shard Aethel-1/2/3 và handshake Gateway versioned, xác thực Supabase token, giới hạn map theo biome hiện có, presence được ràng buộc với danh tính tài khoản và tách theo map.
+  - Thêm chat Thế Giới/Khu Vực/Thì Thầm, lọc độ dài/ký tự/từ cấm, giới hạn tốc độ, whisper `/w`/`/r`, lịch sử chat giới hạn và giao diện năm tab; chọn tên người gửi để mở whisper.
+  - Bảo vệ kết nối đồng thời bằng reservation tài khoản/sức chứa; thêm kiểm thử handshake, auth, presence isolation, sanitization, whisper và reconnect khi máy chủ khởi động lại.
+- **File chính đã sửa / thêm:** `server/coopServer.ts`, `server/serverConfig.ts`, `src/net/protocol.ts`, `src/net/gameGatewayClient.ts`, `src/game.ts`, `src/ui/ChatPanel.ts`, `src/ui/HomeScreen.ts`, `src/main.ts`, `src/net/coopClient.ts`, `index.html`, `style.css`, `tests/featureTests.ts`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm test` (**22/22**), `npm run typecheck`, `npm run build`, `npm run build:server`, `git diff --check` đều pass.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Phase 2 chưa hoàn tất: bạn bè, chặn/báo cáo/kiểm duyệt bền vững; Party chat hiện dùng relay phòng Co-op, Guild chat chờ Phase 3. Chưa triển khai hoặc kiểm thử trên Render/Supabase thật.
+- **Gợi ý bước tiếp theo (Next Steps):** Hoàn thiện social/moderation và nghiệm thu Phase 2 trước khi chuyển Phase 4 theo thứ tự đã thống nhất.
+
+### [2026-12-01 12:56 UTC] — GitHub Copilot — Supabase Auth, Cloud Save & Hạ Tầng Phase 1
+- **Commit / Branch:** `main` (working tree dựa trên `add7e96`, chưa commit)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Phase 1 account/cloud-save foundation
+- **Đã làm (Done):**
+  - Chuyển xác thực sang Supabase Auth email, tạo profile username duy nhất, giữ Guest/offline và hỗ trợ import save local; server kiểm tra access token và lưu save qua repository adapter/Supabase RPC.
+  - Thêm migration, RLS, seed và kiểm thử RLS; save versioning/idempotency, giới hạn 64 KB, V2→V3, autosave cloud và retry/reconnect.
+  - Thêm Render Blueprint, GitHub Pages variables, keepalive/cleanup, server deploy, backup mã hóa age, secret scanner và hướng dẫn setup/restore tiếng Việt.
+  - Giới hạn server ở 25 phòng × 4 người, payload 64 KB, V8 heap 384 MB; kiểm tra health/status endpoint chạy được khi không cấu hình Supabase.
+- **File chính đã sửa / thêm:** `server/coopServer.ts`, `server/playerDataRepository.ts`, `src/net/accountClient.ts`, `src/net/cloudSaveClient.ts`, `src/net/coopClient.ts`, `src/net/protocol.ts`, `src/systems/saveSystem.ts`, `src/ui/HomeScreen.ts`, `src/data/types.ts`, `supabase/`, `.github/workflows/`, `render.yaml`, `.env.example`, `docs/DEPLOYMENT.md`, `scripts/restore.md`, `scripts/check-secrets.mjs`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm test` (**22/22**), `npm run typecheck`, `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs` và `git diff --check` đều pass; smoke test `/healthz` và `/status` trả HTTP 200.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Supabase CLI/Docker không có sẵn nên migration/RLS chưa được chạy local; chưa cấu hình credentials hoặc deploy lên Supabase/Render. Cần tạo project và secrets theo `docs/DEPLOYMENT.md`. `JWT_SECRET` hiện được giữ trong mẫu cấu hình nhưng chưa dùng vì Supabase Auth quản lý token.
+- **Gợi ý bước tiếp theo (Next Steps):** Cấu hình Supabase và Render, chạy migration/RLS tests, điền GitHub Variables/Secrets, sau đó nghiệm thu đăng ký, import/cloud save, reconnect và thử restore backup. Dừng tại Phase 1, chờ duyệt trước phase kế.
 
 ### [2026-12-01 01:35 UTC] — GitHub Copilot — Tối Ưu Bundle & Làm Sạch Project Brain
 - **Commit / Branch:** `main` (bản cập nhật hiện tại)

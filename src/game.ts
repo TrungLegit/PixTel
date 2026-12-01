@@ -5,6 +5,14 @@ import { ENEMIES } from "./data/enemies";
 import { STARTER_WEAPON_BY_CLASS } from "./data/equipments";
 import { CONSUMABLE_GROUP_LABELS, ITEMS, RARITY_INFO, createItemInstance } from "./data/items";
 import { rollEnemyDropTable } from "./data/lootTables";
+import {
+  canEnterMap,
+  EXPANSION_MAPS,
+  getMapEntryWarning,
+  MAP_CATALOG,
+  MAP_REGISTRY,
+  type MapPortalDefinition,
+} from "./data/maps";
 import { LORE_TABLETS } from "./data/lore";
 import {
   CHRONICLE_ENTRIES,
@@ -34,8 +42,10 @@ import {
   type BiomeId,
   type ClassId,
   type EquipSlot,
+  type ExpansionMapId,
   type ItemInstance,
   type LoreTabletDef,
+  type MapId,
   type RecipeDef,
   type SaveDataV2,
   type StatAllocKey,
@@ -75,9 +85,15 @@ import { GachaSystem } from "./systems/gachaSystem";
 import { SaveSystem } from "./systems/saveSystem";
 import { CombatSystem, type CombatContext } from "./systems/combat";
 import { CoopClient, type WebSocketFactory } from "./net/coopClient";
+import {
+  GameGatewayClient,
+  type GatewayConnectionStatus,
+} from "./net/gameGatewayClient";
 import type {
   CompactEquipSlot,
   EnemyNetSnapshot,
+  GatewayChatMessage,
+  GameServerSummary,
   NetGamePacket,
   PlayerNetSnapshot,
 } from "./net/protocol";
@@ -126,6 +142,11 @@ export interface GameUiCallbacks {
   onModalChange: (modal: ModalId, payload?: unknown) => void;
   onToast: (msg: string, tone: "info" | "good" | "warn" | "epic") => void;
   onBossVictory: (worldBoss: boolean, bossName: string) => void;
+  onGatewayStatus?: (status: GatewayConnectionStatus, detail: string) => void;
+  onGatewayReady?: (server: GameServerSummary, mapId: string, messages: GatewayChatMessage[]) => void;
+  onGatewayChat?: (message: GatewayChatMessage) => void;
+  onPartyChat?: (message: Extract<NetGamePacket, { type: "chat_message" }>) => void;
+  onGatewayError?: (message: string) => void;
 }
 
 const VIEW_W = 480;
@@ -138,10 +159,14 @@ const STAMINA_RING_PTS: readonly [number, number][] = [
   [-5, 3], [-6, 0], [-5, -3], [-3, -5],
 ];
 
+function isExpansionMapId(mapId: MapId): mapId is ExpansionMapId {
+  return Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, mapId);
+}
+
 export class PixTelOpenWorldGame {
   readonly canvas: HTMLCanvasElement;
   readonly ctx: CanvasRenderingContext2D;
-  readonly world = new WorldMap();
+  world = new WorldMap();
   readonly tileRenderer = new TileRenderer();
   readonly colorSys = new ColorRestorationSystem();
   readonly vfx = new VfxManager(VIEW_W, VIEW_H);
@@ -154,7 +179,9 @@ export class PixTelOpenWorldGame {
   readonly combat = new CombatSystem();
   readonly itemEffects = new ItemEffectSystem();
   readonly coop: CoopClient;
+  readonly gateway: GameGatewayClient;
   readonly remotePlayers = new Map<string, RemotePlayerRuntime>();
+  readonly publicPlayers = new Map<string, RemotePlayerRuntime>();
 
   player!: PlayerEntity;
   readonly projectiles: ProjectileEntity[] = [];
@@ -180,6 +207,12 @@ export class PixTelOpenWorldGame {
   demoMode = false;
   activeModal: ModalId = "home";
   currentBiome: BiomeId = "town";
+  currentMapId: MapId = "town";
+  mapLoadingTimer = 0;
+  mapLoadingName = "";
+  private readonly openedChestsByMap = new Map<MapId, Set<string>>();
+  private readonly unlockedMapWaypointsByMap = new Map<MapId, Set<string>>();
+  readonly discoveredMapIds = new Set<MapId>(["town"]);
   nearestInteractable: InteractableTarget | null = null;
   tutorialActive = false;
   tutorialStep = 0;
@@ -199,6 +232,7 @@ export class PixTelOpenWorldGame {
   // Phase 2 Co-op sync timers
   private netPlayerTimer = 0;
   private netWorldTimer = 0;
+  private gatewayPresenceTimer = 0;
   private readonly reviveCooldowns = new Map<string, number>();
   downedTimer = 0;
 
@@ -262,6 +296,32 @@ export class PixTelOpenWorldGame {
     this.coop.setListenerPositionProvider(() =>
       this.running ? { x: this.player.x, y: this.player.y } : null
     );
+    this.gateway = new GameGatewayClient({
+      onStatus: (status, detail) => {
+        this.ui.onGatewayStatus?.(status, detail);
+        if (status === "offline") this.publicPlayers.clear();
+        if (this.running) this.ui.onHudUpdate();
+      },
+      onReady: (server, mapId, _instanceId, players, messages) => {
+        this.publicPlayers.clear();
+        for (const player of players) this._upsertPublicPlayer(player);
+        this.ui.onGatewayReady?.(server, mapId, messages);
+        if (this.running) this.ui.onHudUpdate();
+      },
+      onPresence: (event) => {
+        if (event.action === "remove") {
+          this.publicPlayers.delete(event.playerId);
+        } else {
+          this._upsertPublicPlayer(event.player);
+        }
+        if (this.running) this.ui.onHudUpdate();
+      },
+      onChat: (message) => this.ui.onGatewayChat?.(message),
+      onError: (message) => {
+        this.ui.onGatewayError?.(message);
+        if (this.running) this.ui.onToast(message, "warn");
+      },
+    }, customWsFactory);
 
     sprites.init();
     this.vfx.warmup();
@@ -610,6 +670,11 @@ export class PixTelOpenWorldGame {
    * right beside Blacksmith Kael without overwriting the player's saved game.
    */
   startV31DemoShowcase(openModal: "inventory" | "forge" | null = "inventory") {
+    if (this.world.mapId) this.world = new WorldMap();
+    this.openedChestsByMap.clear();
+    this.unlockedMapWaypointsByMap.clear();
+    this.discoveredMapIds.clear();
+    this.discoveredMapIds.add("town");
     this.projectiles.length = 0;
     this.turrets.length = 0;
     this.hazards.length = 0;
@@ -680,7 +745,7 @@ export class PixTelOpenWorldGame {
     ];
 
     this.recalcPlayerStats(false);
-    this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
+    this._syncMapState();
     this._snapCamera();
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
     this.tutorialCompleted = true;
@@ -698,6 +763,11 @@ export class PixTelOpenWorldGame {
     playerName?: string,
     playIntroCutscene = false
   ) {
+    if (this.world.mapId) this.world = new WorldMap();
+    this.openedChestsByMap.clear();
+    this.unlockedMapWaypointsByMap.clear();
+    this.discoveredMapIds.clear();
+    this.discoveredMapIds.add("town");
     sfx.unlock();
     this.demoMode = false;
     this.projectiles.length = 0;
@@ -737,7 +807,7 @@ export class PixTelOpenWorldGame {
       this.coop.playerName = cleanName;
     }
     this.recalcPlayerStats(false);
-    this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
+    this._syncMapState();
     this._snapCamera();
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
 
@@ -794,6 +864,27 @@ export class PixTelOpenWorldGame {
     this.activeBossLock = null;
     this.lastBarrierWarn = 0;
     this.vfx.clearAll();
+    this.world = data.mapId && isExpansionMapId(data.mapId)
+      ? new WorldMap(data.mapId)
+      : new WorldMap();
+    this.openedChestsByMap.clear();
+    for (const [mapId, chestIds] of Object.entries(data.openedChestsByMap ?? {}) as [MapId, string[]][]) {
+      this.openedChestsByMap.set(mapId, new Set(chestIds));
+    }
+    this.openedChestsByMap.set(data.mapId ?? "town", new Set(data.openedChests));
+    this.unlockedMapWaypointsByMap.clear();
+    for (const [mapId, waypointIds] of Object.entries(data.unlockedMapWaypointsByMap ?? {}) as [MapId, string[]][]) {
+      this.unlockedMapWaypointsByMap.set(mapId, new Set(waypointIds));
+    }
+    if (data.mapId && isExpansionMapId(data.mapId)) {
+      const unlocked = this.unlockedMapWaypointsByMap.get(data.mapId) ?? new Set<string>();
+      unlocked.add(EXPANSION_MAPS[data.mapId].respawnWaypointId);
+      this.unlockedMapWaypointsByMap.set(data.mapId, unlocked);
+    }
+    this.discoveredMapIds.clear();
+    for (const mapId of data.discoveredMapIds ?? []) this.discoveredMapIds.add(mapId);
+    this.discoveredMapIds.add("town");
+    this.discoveredMapIds.add(data.mapId ?? "town");
 
     this.inv.loadState(data.player.gold, data.equipment, data.bag, {
       bagCapacity: data.bagCapacity,
@@ -826,7 +917,12 @@ export class PixTelOpenWorldGame {
       if (ITEMS[b.defId]?.isHidden) this.unlockedHiddenItems.add(b.defId);
     }
     this.saveSys.saveHiddenUnlocks(this.unlockedHiddenItems);
-    this.spawner.reset(data.openedChests, data.unlockedWaypoints);
+    this.spawner.reset(
+      data.openedChestsByMap?.[data.mapId ?? "town"] ?? data.openedChests,
+      data.unlockedWaypoints,
+      data.mapId,
+      this.defeatedBossIds
+    );
     this.stats = { reactionsTriggered: 0, ...data.stats };
     this.tutorialCompleted = Boolean(data.tutorialCompleted);
     this.tutorialActive = false;
@@ -855,7 +951,7 @@ export class PixTelOpenWorldGame {
     this.recalcPlayerStats(false);
     this.player.hp = Math.min(this.player.maxHp, Math.max(10, data.player.hp));
 
-    this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
+    this._syncMapState();
     this._snapCamera();
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
 
@@ -907,9 +1003,17 @@ export class PixTelOpenWorldGame {
 
   saveGame(showToast = true): boolean {
     if (!this.running || this.demoMode || this.player.downed) return false;
+    this.openedChestsByMap.set(this.currentMapId, new Set(this.spawner.getOpenedChestIds()));
+    const openedChestsByMap: Partial<Record<MapId, string[]>> = {};
+    for (const [mapId, chestIds] of this.openedChestsByMap) openedChestsByMap[mapId] = Array.from(chestIds);
+    const unlockedMapWaypointsByMap: Partial<Record<MapId, string[]>> = {};
+    for (const [mapId, waypointIds] of this.unlockedMapWaypointsByMap) {
+      unlockedMapWaypointsByMap[mapId] = Array.from(waypointIds);
+    }
     const data: SaveDataV2 = {
       version: 3,
       savedAt: Date.now(),
+      mapId: this.currentMapId,
       classId: this.player.classId,
       player: {
         name: sanitizePlayerName(this.player.name || this.pendingPlayerName, DEFAULT_HERO_NAME),
@@ -933,6 +1037,9 @@ export class PixTelOpenWorldGame {
       autoSell: { ...this.inv.autoSell },
       unlockedWaypoints: Array.from(this.colorSys.unlockedWaypoints),
       openedChests: this.spawner.getOpenedChestIds(),
+      openedChestsByMap,
+      unlockedMapWaypointsByMap,
+      discoveredMapIds: Array.from(this.discoveredMapIds),
       discoveredLore: Array.from(this.discoveredLore),
       unlockedHiddenItems: Array.from(this.unlockedHiddenItems),
       unlockedHiddenRecipes: Array.from(this.unlockedHiddenRecipes),
@@ -1302,7 +1409,7 @@ export class PixTelOpenWorldGame {
     if (!target) return;
     this.player.x = target.snap.x + 14;
     this.player.y = target.snap.y + 6;
-    this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
+    this._syncMapState();
     this._snapCamera();
     sfx.playWaypoint();
     this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
@@ -1535,6 +1642,41 @@ export class PixTelOpenWorldGame {
     }
   }
 
+  private _upsertPublicPlayer(rawSnap: PlayerNetSnapshot) {
+    if (rawSnap.id === this.coop.localId) return;
+    const snap: PlayerNetSnapshot = {
+      ...rawSnap,
+      name: sanitizePlayerName(rawSnap.name, DEFAULT_HERO_NAME),
+    };
+    const sig = EQUIP_SLOTS.map((s) => {
+      const it = snap.equip[s];
+      return it ? `${it.defId}:${it.enh}:${it.inf ?? ""}` : "-";
+    }).join("|");
+    const existing = this.publicPlayers.get(snap.id);
+    if (existing) {
+      const jumped = Math.hypot(snap.x - existing.renderX, snap.y - existing.renderY) > 96;
+      existing.snap = snap;
+      if (jumped) {
+        existing.renderX = snap.x;
+        existing.renderY = snap.y;
+      }
+      existing.lastSeen = this.time;
+      if (existing.equipSig !== sig) {
+        existing.equipSig = sig;
+        existing.cachedEquip = this._reconstructEquipMap(snap.equip);
+      }
+      return;
+    }
+    this.publicPlayers.set(snap.id, {
+      snap,
+      renderX: snap.x,
+      renderY: snap.y,
+      cachedEquip: this._reconstructEquipMap(snap.equip),
+      equipSig: sig,
+      lastSeen: this.time,
+    });
+  }
+
   private _reconstructEquipMap(compact: Record<EquipSlot, CompactEquipSlot | null>): EquipmentMap {
     const map: EquipmentMap = {};
     for (const s of EQUIP_SLOTS) {
@@ -1702,7 +1844,7 @@ export class PixTelOpenWorldGame {
       if (hostSnap && this.world.isInSafeTown(this.player.x, this.player.y)) {
         this.player.x = hostSnap.x + 16;
         this.player.y = hostSnap.y + 4;
-        this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
+        this._syncMapState();
         this._snapCamera();
       }
       this.ui.onHudUpdate();
@@ -1791,7 +1933,7 @@ export class PixTelOpenWorldGame {
         const [gMin, gMax] = edef.gold;
         const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
         this.spawner.spawnGoldLoot(pkt.x, pkt.y, gold);
-        const drops = rollEnemyDropTable(pkt.defId);
+        const drops = rollEnemyDropTable(pkt.defId, this.currentBiome);
         for (const d of drops) {
           this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
         }
@@ -1856,19 +1998,33 @@ export class PixTelOpenWorldGame {
     if (pkt.type === "peer_left") {
       this.remotePlayers.delete(pkt.playerId);
       this.ui.onHudUpdate();
+      return;
+    }
+
+    if (pkt.type === "chat_message") {
+      this.ui.onPartyChat?.(pkt);
     }
   }
 
-  /** Advances Co-op network state sync (20Hz player, 16Hz Host world) & 60FPS remote interpolation. */
+  /** Advances Gateway presence, Co-op state sync and 60FPS remote interpolation. */
   tickNetwork(dt: number) {
-    if (!this.coop.isConnected || !this.running) return;
+    if (!this.running) return;
 
-    for (const rp of this.remotePlayers.values()) {
+    for (const rp of [...this.remotePlayers.values(), ...this.publicPlayers.values()]) {
       const alpha = Math.min(1, dt * 14);
       rp.renderX += (rp.snap.x - rp.renderX) * alpha;
       rp.renderY += (rp.snap.y - rp.renderY) * alpha;
     }
 
+    if (this.gateway.status === "connected") {
+      this.gatewayPresenceTimer += dt;
+      if (this.gatewayPresenceTimer >= 0.1) {
+        this.gatewayPresenceTimer = 0;
+        this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+      }
+    }
+
+    if (!this.coop.isConnected) return;
     this.netPlayerTimer += dt;
     if (this.netPlayerTimer >= 0.05) {
       this.netPlayerTimer = 0;
@@ -1898,31 +2054,151 @@ export class PixTelOpenWorldGame {
     }
   }
 
-  /** Fast Travel from World Map [M] to any unlocked Chroma Waypoint. */
+  /** Fast Travel from World Map [M] to a discovered map or unlocked waypoint. */
   fastTravelTo(wpId: string) {
     if (this.activeBossLock) {
       sfx.playForgeFail();
       this.ui.onToast(`🔒 Không thể Dịch Chuyển khi đang bị phong ấn trong lãnh địa ${this.activeBossLock.bossName}!`, "warn");
       return;
     }
-    if (!this.colorSys.unlockedWaypoints.has(wpId)) return;
-    const wp = WAYPOINTS.find((w) => w.id === wpId);
-    if (!wp) return;
+    const legacyWaypoint = WAYPOINTS.find((waypoint) => waypoint.id === wpId);
+    if (legacyWaypoint && this.colorSys.unlockedWaypoints.has(wpId)) {
+      this._fastTravelToMapPoint(legacyWaypoint.biome, wpId);
+      return;
+    }
 
-    this.player.x = wp.tx * TILE_SIZE + 8;
-    this.player.y = (wp.ty + 1) * TILE_SIZE + 8;
-    this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
+    for (const mapId of Object.keys(EXPANSION_MAPS) as ExpansionMapId[]) {
+      const map = EXPANSION_MAPS[mapId];
+      if (!map.waypoints.some((waypoint) => waypoint.id === wpId)) continue;
+      this.fastTravelToMapWaypoint(mapId, wpId);
+      return;
+    }
+  }
+
+  fastTravelToMap(mapId: MapId) {
+    if (this.activeBossLock) {
+      this.ui.onToast(`🔒 Không thể dịch chuyển khi đang bị phong ấn trong lãnh địa ${this.activeBossLock.bossName}!`, "warn");
+      return;
+    }
+    if (!this.discoveredMapIds.has(mapId)) {
+      this.ui.onToast("Bản đồ này chưa được khám phá.", "warn");
+      return;
+    }
+    if (!canEnterMap(mapId, this.player.level)) {
+      this.ui.onToast(getMapEntryWarning(mapId, this.player.level) ?? "Chưa đủ cấp để đến bản đồ này.", "warn");
+      return;
+    }
+
+    const map = MAP_CATALOG[mapId];
+    if ("spawnPoint" in map) {
+      const unlocked = this.unlockedMapWaypointsByMap.get(mapId) ?? new Set<string>();
+      unlocked.add(map.respawnWaypointId);
+      this.unlockedMapWaypointsByMap.set(mapId, unlocked);
+      const waypoint = map.waypoints.find((candidate) => unlocked.has(candidate.id)) ?? map.waypoints[0];
+      this._fastTravelToMapPoint(mapId, waypoint.id);
+      return;
+    }
+
+    const waypoint = WAYPOINTS.find((candidate) => candidate.biome === map.biome);
+    if (!waypoint) {
+      this.ui.onToast(`Không thể dịch chuyển: ${map.name} chưa có điểm đến.`, "warn");
+      return;
+    }
+    this._fastTravelToMapPoint(mapId, waypoint.id);
+  }
+
+  fastTravelToMapWaypoint(mapId: MapId, waypointId: string) {
+    if (this.activeBossLock) {
+      this.ui.onToast(`🔒 Không thể dịch chuyển khi đang bị phong ấn trong lãnh địa ${this.activeBossLock.bossName}!`, "warn");
+      return;
+    }
+    if (!this.discoveredMapIds.has(mapId)) {
+      this.ui.onToast("Bản đồ này chưa được khám phá.", "warn");
+      return;
+    }
+    const map = MAP_CATALOG[mapId];
+    if (!canEnterMap(mapId, this.player.level)) {
+      this.ui.onToast(getMapEntryWarning(mapId, this.player.level) ?? "Chưa đủ cấp để đến bản đồ này.", "warn");
+      return;
+    }
+    if ("spawnPoint" in map) {
+      if (!map.waypointIds.includes(waypointId) || !this.unlockedMapWaypointsByMap.get(mapId)?.has(waypointId)) return;
+    } else if (!map.waypointIds.includes(waypointId) || !this.colorSys.unlockedWaypoints.has(waypointId)) {
+      return;
+    }
+    this._fastTravelToMapPoint(mapId, waypointId);
+  }
+
+  isMapWaypointUnlocked(mapId: MapId, waypointId: string): boolean {
+    const map = MAP_CATALOG[mapId];
+    return "spawnPoint" in map
+      ? map.waypointIds.includes(waypointId) && (this.unlockedMapWaypointsByMap.get(mapId)?.has(waypointId) ?? false)
+      : map.waypointIds.includes(waypointId) && this.colorSys.unlockedWaypoints.has(waypointId);
+  }
+
+  private _fastTravelToMapPoint(mapId: MapId, waypointId: string) {
+    const map = MAP_CATALOG[mapId];
+    const openedChestIds = this.spawner.chests
+      .filter((chest) => chest.state === "opened")
+      .map((chest) => chest.campId);
+    this.openedChestsByMap.set(this.currentMapId, new Set(openedChestIds));
+
+    if ("spawnPoint" in map) {
+      const waypoint =
+        map.waypoints.find((candidate) => candidate.id === waypointId) ??
+        map.waypoints.find((candidate) => candidate.id === map.respawnWaypointId);
+      if (!waypoint) {
+        this.ui.onToast(`Không thể dịch chuyển: ${map.name} chưa có điểm đến.`, "warn");
+        return;
+      }
+      const unlocked = this.unlockedMapWaypointsByMap.get(mapId) ?? new Set<string>();
+      unlocked.add(map.respawnWaypointId);
+      this.unlockedMapWaypointsByMap.set(mapId, unlocked);
+      this.world = new WorldMap(map.id);
+      this.spawner.reset(
+        Array.from(this.openedChestsByMap.get(mapId) ?? []),
+        Array.from(this.colorSys.unlockedWaypoints),
+        map.id,
+        this.defeatedBossIds
+      );
+      this.player.x = waypoint.tx * TILE_SIZE + 8;
+      this.player.y = (waypoint.ty + 1) * TILE_SIZE + 8;
+      this.player.respawnWaypointId = waypoint.id;
+    } else {
+      const waypoint =
+        WAYPOINTS.find((candidate) => candidate.id === waypointId) ??
+        WAYPOINTS.find((candidate) => candidate.biome === map.biome);
+      if (!waypoint) {
+        this.ui.onToast(`Không thể dịch chuyển: ${map.name} chưa có điểm đến.`, "warn");
+        return;
+      }
+      if (this.world.mapId) this.world = new WorldMap();
+      this.spawner.reset(
+        Array.from(this.openedChestsByMap.get(mapId) ?? []),
+        Array.from(this.colorSys.unlockedWaypoints),
+        mapId,
+        this.defeatedBossIds
+      );
+      this.player.x = waypoint.tx * TILE_SIZE + 8;
+      this.player.y = (waypoint.ty + 1) * TILE_SIZE + 8;
+      this.player.respawnWaypointId = waypoint.id;
+    }
+
     this.player.hp = this.player.maxHp;
     this.player.stamina = this.player.maxStamina;
-    this.player.respawnWaypointId = wp.id;
+    this.player.invuln = Math.max(this.player.invuln, 0.8);
     this.projectiles.length = 0;
+    this._syncMapState();
     this._snapCamera();
+    this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
+    this.mapLoadingName = map.name;
+    this.mapLoadingTimer = 0.65;
+    this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
     this.setModal(null);
-
     sfx.playWaypoint();
     this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
     this.vfx.spawnPooled("waypoint-pad", { x: this.player.x, y: this.player.y, layer: "back" });
-    this.ui.onToast(`Dịch chuyển tới ${wp.name} — Đã hồi đầy HP & Thể Lực!`, "good");
+    this.ui.onToast(`Dịch chuyển tới ${map.name} — Đã hồi đầy HP & Thể Lực!`, "good");
     this.saveGame(false);
     this.ui.onHudUpdate();
   }
@@ -2114,6 +2390,34 @@ export class PixTelOpenWorldGame {
       return;
     }
 
+    if (t.kind === "map_waypoint") {
+      const unlocked = this.unlockedMapWaypointsByMap.get(t.mapId) ?? new Set<string>();
+      const isNew = !unlocked.has(t.waypoint.id);
+      unlocked.add(t.waypoint.id);
+      this.unlockedMapWaypointsByMap.set(t.mapId, unlocked);
+      this.player.respawnWaypointId = t.waypoint.id;
+      this.player.hp = this.player.maxHp;
+      this.player.stamina = this.player.maxStamina;
+      this.player.invuln = Math.max(this.player.invuln, 0.6);
+      sfx.playWaypoint();
+      this.vfx.spawnPooled("waypoint-pillar", { x: t.x, y: t.y });
+      this.vfx.spawnPooled("waypoint-pad", { x: t.x, y: t.y, layer: "back" });
+      this.ui.onToast(
+        isNew
+          ? `Đã kích hoạt ${t.waypoint.name} — hồi đầy HP & Thể Lực!`
+          : `Hồi phục tại ${t.waypoint.name}.`,
+        "good"
+      );
+      this.saveGame(false);
+      this.ui.onHudUpdate();
+      return;
+    }
+
+    if (t.kind === "portal") {
+      this._useMapPortal(t.portal);
+      return;
+    }
+
     if (t.kind === "lore") {
       this._inspectLoreTablet(t.lore);
       return;
@@ -2143,6 +2447,75 @@ export class PixTelOpenWorldGame {
     if (t.kind === "loot") {
       this._pickupGroundLoot(t.loot);
     }
+  }
+
+  private _useMapPortal(portal: MapPortalDefinition) {
+    if (!canEnterMap(portal.toMapId, this.player.level)) {
+      const warning = getMapEntryWarning(portal.toMapId, this.player.level);
+      this.ui.onToast(warning ?? "Không thể vào khu vực này.", "warn");
+      return;
+    }
+
+    const targetMap = MAP_CATALOG[portal.toMapId];
+    const levelWarning = getMapEntryWarning(portal.toMapId, this.player.level);
+    this.vfx.spawnPooled("portal-void", { x: this.player.x, y: this.player.y });
+    const openedChestIds = this.spawner.chests
+      .filter((chest) => chest.state === "opened")
+      .map((chest) => chest.campId);
+    this.openedChestsByMap.set(this.currentMapId, new Set(openedChestIds));
+    if (isExpansionMapId(portal.toMapId)) {
+      const expansionMap = EXPANSION_MAPS[portal.toMapId];
+      const unlocked = this.unlockedMapWaypointsByMap.get(portal.toMapId) ?? new Set<string>();
+      unlocked.add(expansionMap.respawnWaypointId);
+      this.unlockedMapWaypointsByMap.set(portal.toMapId, unlocked);
+      this.world = new WorldMap(portal.toMapId);
+      this.spawner.reset(
+        Array.from(this.openedChestsByMap.get(portal.toMapId) ?? []),
+        Array.from(this.colorSys.unlockedWaypoints),
+        portal.toMapId,
+        this.defeatedBossIds
+      );
+      const spawn = expansionMap.spawnPoint;
+      this.player.x = spawn.tx * TILE_SIZE + 8;
+      this.player.y = spawn.ty * TILE_SIZE + 8;
+      this.player.respawnWaypointId = expansionMap.respawnWaypointId;
+    } else {
+      if (this.world.mapId) this.world = new WorldMap();
+      const legacyMap = MAP_REGISTRY[portal.toMapId];
+      const waypoint =
+        (portal.destinationWaypointId
+          ? WAYPOINTS.find((candidate) => candidate.id === portal.destinationWaypointId)
+          : undefined) ??
+        WAYPOINTS.find((candidate) => candidate.biome === legacyMap.biome);
+      if (!waypoint) {
+        this.ui.onToast(`Không thể chuyển bản đồ: thiếu điểm đến ${portal.destinationWaypointId ?? targetMap.id}.`, "warn");
+        return;
+      }
+      this.spawner.reset(
+        Array.from(this.openedChestsByMap.get(portal.toMapId) ?? []),
+        Array.from(this.colorSys.unlockedWaypoints),
+        portal.toMapId,
+        this.defeatedBossIds
+      );
+      this.player.x = waypoint.tx * TILE_SIZE + 8;
+      this.player.y = waypoint.ty * TILE_SIZE + 8;
+      this.player.respawnWaypointId = waypoint.id;
+    }
+    this.player.invuln = Math.max(this.player.invuln, 0.8);
+    this.projectiles.length = 0;
+    this._syncMapState();
+    this._snapCamera();
+    this.vfx.spawnPooled("portal-void", { x: this.player.x, y: this.player.y });
+    this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
+    this.mapLoadingName = targetMap.name;
+    this.mapLoadingTimer = 0.65;
+    this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+    this.saveGame(false);
+    this.ui.onToast(
+      `${levelWarning ? `${levelWarning} ` : ""}Đã đến ${targetMap.name}.`,
+      levelWarning ? "warn" : "info"
+    );
+    this.ui.onHudUpdate();
   }
 
   private _inspectLoreTablet(lore: LoreTabletDef) {
@@ -2595,6 +2968,8 @@ export class PixTelOpenWorldGame {
       projectiles: this.projectiles,
       turrets: this.turrets,
       hazards: this.hazards,
+      safeZone:
+        MAP_CATALOG[this.currentMapId].safeZone && this.world.isInSafeTown(this.player.x, this.player.y),
       isCoopGuest: isGuest,
       coopTargets,
       onCoopClientHitEnemy: (hit) => {
@@ -2710,10 +3085,23 @@ export class PixTelOpenWorldGame {
     }
     this.player.downed = false;
     this.downedTimer = 0;
-    const wp = WAYPOINTS.find((w) => w.id === this.player.respawnWaypointId) ?? WAYPOINTS[0];
-    this.player.x = wp.tx * TILE_SIZE + 8;
-    this.player.y = (wp.ty + 1) * TILE_SIZE + 8;
-    this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
+    let respawnName = "Thị Trấn Khởi Nguyên";
+    if (this.world.mapId) {
+      const map = EXPANSION_MAPS[this.world.mapId];
+      const waypoint =
+        map.waypoints.find((candidate) => candidate.id === this.player.respawnWaypointId) ??
+        map.waypoints.find((candidate) => candidate.id === map.respawnWaypointId);
+      const point = waypoint ?? map.spawnPoint;
+      this.player.x = point.tx * TILE_SIZE + 8;
+      this.player.y = (point.ty + 1) * TILE_SIZE + 8;
+      respawnName = map.name;
+    } else {
+      const waypoint = WAYPOINTS.find((w) => w.id === this.player.respawnWaypointId) ?? WAYPOINTS[0];
+      this.player.x = waypoint.tx * TILE_SIZE + 8;
+      this.player.y = (waypoint.ty + 1) * TILE_SIZE + 8;
+      respawnName = waypoint.name;
+    }
+    this._syncMapState();
     this.player.hp = this.player.maxHp;
     this.player.stamina = this.player.maxStamina;
     this.player.invuln = 1.5;
@@ -2723,8 +3111,8 @@ export class PixTelOpenWorldGame {
     const hasWeapon = Boolean(this.inv.getValidEquippedWeapon(this.player.classId));
     this.ui.onToast(
       hasWeapon
-        ? `Hồi sinh tại ${wp.name} (0 mất đồ)!`
-        : `Hồi sinh tại ${wp.name}! Hãy mở Rương Tân Thủ [F] lấy Vũ Khí nhé!`,
+        ? `Hồi sinh tại ${respawnName} (0 mất đồ)!`
+        : `Hồi sinh tại ${respawnName}! Hãy mở Rương Tân Thủ [F] lấy Vũ Khí nhé!`,
       "warn"
     );
     this.saveGame(false);
@@ -2805,6 +3193,7 @@ export class PixTelOpenWorldGame {
 
   private _update(dt: number) {
     this.time += dt;
+    this.mapLoadingTimer = Math.max(0, this.mapLoadingTimer - dt);
     this.colorSys.update(dt);
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
     this.tickNetwork(dt);
@@ -2818,6 +3207,10 @@ export class PixTelOpenWorldGame {
 
     if (!this.running || this.activeModal !== null) {
       this.vfx.update(dt * 0.5);
+      return;
+    }
+    if (this.mapLoadingTimer > 0) {
+      this.vfx.update(dt);
       return;
     }
 
@@ -3140,6 +3533,8 @@ export class PixTelOpenWorldGame {
       const cfg = BIOME_CONFIGS[biome];
       this.ui.onToast(`Tiến vào ${cfg.name} (${cfg.levelRange})`, "info");
     }
+    this.currentMapId = this.world.mapId ?? biome;
+    this._markMapDiscovered(this.currentMapId);
 
     // Nearest [F] Interactable (includes Ancient Lore Tablets & Starter Stash!)
     const needsStarterStash =
@@ -3153,7 +3548,9 @@ export class PixTelOpenWorldGame {
       this.discoveredLore,
       needsStarterStash,
       this.completedTrials,
-      this.getPostgameUnlocked()
+      this.getPostgameUnlocked(),
+      this.currentMapId,
+      this.unlockedMapWaypointsByMap.get(this.currentMapId)
     );
 
     // Smooth camera follow clamped to world bounds
@@ -3179,6 +3576,18 @@ export class PixTelOpenWorldGame {
   private _snapCamera() {
     this.camX = Math.max(0, Math.min(WORLD_W - VIEW_W, this.player.x - VIEW_W / 2));
     this.camY = Math.max(0, Math.min(WORLD_H - VIEW_H, this.player.y - VIEW_H / 2));
+  }
+
+  private _syncMapState() {
+    this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
+    this.currentMapId = this.world.mapId ?? this.currentBiome;
+    this._markMapDiscovered(this.currentMapId);
+  }
+
+  private _markMapDiscovered(mapId: MapId) {
+    if (this.discoveredMapIds.has(mapId)) return;
+    this.discoveredMapIds.add(mapId);
+    if (this.running && !this.demoMode) this.saveGame(false);
   }
 
   private _render() {
@@ -3241,11 +3650,21 @@ export class PixTelOpenWorldGame {
     // 3. Active Waypoint pad glow (looping pixelfx atlas!)
     const padAtlas = this.vfx.getAtlas("waypoint-pad");
     for (const wp of WAYPOINTS) {
+      if (this.world.mapId) continue;
       if (!this.colorSys.unlockedWaypoints.has(wp.id)) continue;
       const sx = wp.tx * TILE_SIZE + 8 - camX;
       const sy = wp.ty * TILE_SIZE + 12 - camY;
       if (sx < -32 || sy < -32 || sx > VIEW_W + 32 || sy > VIEW_H + 32) continue;
       this.vfx.drawAtlasInstance(ctx, padAtlas, sx, sy, this.time, 0, false, 0.85, 0.9);
+    }
+    if (this.world.mapId) {
+      for (const waypoint of EXPANSION_MAPS[this.world.mapId].waypoints) {
+        if (!this.unlockedMapWaypointsByMap.get(this.world.mapId)?.has(waypoint.id)) continue;
+        const sx = waypoint.tx * TILE_SIZE + 8 - camX;
+        const sy = waypoint.ty * TILE_SIZE + 12 - camY;
+        if (sx < -32 || sy < -32 || sx > VIEW_W + 32 || sy > VIEW_H + 32) continue;
+        this.vfx.drawAtlasInstance(ctx, padAtlas, sx, sy, this.time, 0, false, 0.85, 0.9);
+      }
     }
 
     // 4. Ground Loot + Bounce Shadow + pixelfx Rarity Loot Beams!
@@ -3364,6 +3783,28 @@ export class PixTelOpenWorldGame {
       rasterText(label, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
     };
 
+    for (const portal of MAP_CATALOG[this.currentMapId].portals) {
+      const sx = Math.round(portal.x - camX);
+      const sy = Math.round(portal.y - camY);
+      if (sx < -20 || sy < -24 || sx > VIEW_W + 20 || sy > VIEW_H + 24) continue;
+      const color = MAP_CATALOG[portal.toMapId].difficultyTier.color;
+      drawList.push({
+        y: portal.y,
+        draw: () => {
+          const pulse = Math.floor(this.time * 5) % 2;
+          ctx.fillStyle = "#100c18";
+          ctx.fillRect(sx - 7, sy - 3, 14, 8);
+          ctx.fillStyle = color;
+          ctx.fillRect(sx - 5, sy - 10 - pulse, 2, 8 + pulse * 2);
+          ctx.fillRect(sx + 3, sy - 10 - pulse, 2, 8 + pulse * 2);
+          ctx.fillRect(sx - 3, sy - 12 - pulse, 6, 2);
+          ctx.fillRect(sx - 3, sy - 4, 6, 2);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(sx - 1, sy - 7, 2, 4);
+        },
+      });
+    }
+
     // Town Buildings
     for (const b of this.world.buildings) {
       const sx = Math.round(b.x - camX);
@@ -3396,7 +3837,7 @@ export class PixTelOpenWorldGame {
       const cy = STORAGE_CHEST_POS.ty * TILE_SIZE + 10;
       const sx = Math.round(cx - camX);
       const sy = Math.round(cy - camY);
-      if (sx > -44 && sy > -56 && sx < VIEW_W + 44 && sy < VIEW_H + 44) {
+      if (!this.world.mapId && sx > -44 && sy > -56 && sx < VIEW_W + 44 && sy < VIEW_H + 44) {
         drawList.push({
           y: cy,
           draw: () => {
@@ -3445,7 +3886,7 @@ export class PixTelOpenWorldGame {
       const gy = GACHA_ALTAR_POS.ty * TILE_SIZE + 10;
       const sx = Math.round(gx - camX);
       const sy = Math.round(gy - camY);
-      if (sx > -48 && sy > -54 && sx < VIEW_W + 48 && sy < VIEW_H + 48) {
+      if (!this.world.mapId && sx > -48 && sy > -54 && sx < VIEW_W + 48 && sy < VIEW_H + 48) {
         drawList.push({
           y: gy,
           draw: () => {
@@ -3516,6 +3957,7 @@ export class PixTelOpenWorldGame {
 
     // Chroma Waypoints
     for (const wp of WAYPOINTS) {
+      if (this.world.mapId) continue;
       const wx = wp.tx * TILE_SIZE + 8;
       const wy = wp.ty * TILE_SIZE + 10;
       const sx = Math.round(wx - camX);
@@ -3530,9 +3972,27 @@ export class PixTelOpenWorldGame {
         },
       });
     }
+    if (this.world.mapId) {
+      for (const waypoint of EXPANSION_MAPS[this.world.mapId].waypoints) {
+        const wx = waypoint.tx * TILE_SIZE + 8;
+        const wy = waypoint.ty * TILE_SIZE + 10;
+        const sx = Math.round(wx - camX);
+        const sy = Math.round(wy - camY);
+        if (sx < -32 || sy < -40 || sx > VIEW_W + 32 || sy > VIEW_H + 40) continue;
+        const unlocked = this.unlockedMapWaypointsByMap.get(this.world.mapId)?.has(waypoint.id) ?? false;
+        drawList.push({
+          y: wy,
+          draw: () => {
+            const img = unlocked ? sprites.interactables.waypointOn : sprites.interactables.waypointOff;
+            ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 4));
+          },
+        });
+      }
+    }
 
     // Ancient Lore Tablets (8 Bia Ký Lăng Kính)
     for (const lore of LORE_TABLETS) {
+      if (this.world.mapId) continue;
       const wx = lore.tx * TILE_SIZE + 8;
       const wy = lore.ty * TILE_SIZE + 10;
       const sx = Math.round(wx - camX);
@@ -3559,6 +4019,7 @@ export class PixTelOpenWorldGame {
 
     // Trial shrines use native pixel geometry so they remain crisp at the fixed 480x270 resolution.
     for (const trial of TRIAL_SHRINES) {
+      if (this.world.mapId) continue;
       if (trial.id === "trial_eraser_echo" && !this.getPostgameUnlocked()) continue;
       const wx = trial.tx * TILE_SIZE + 8;
       const wy = trial.ty * TILE_SIZE + 10;
@@ -3674,6 +4135,7 @@ export class PixTelOpenWorldGame {
 
     // Town NPCs with overhead ! / ? Quest Badges
     for (const npc of TOWN_NPCS) {
+      if (this.world.mapId) continue;
       const nx = npc.tx * TILE_SIZE + 8;
       const ny = npc.ty * TILE_SIZE + 8;
       const sx = Math.round(nx - camX);
@@ -4178,7 +4640,7 @@ export class PixTelOpenWorldGame {
     }
 
     // Remote Co-op Party Heroes (2-4 Players, Y-sorted with full 5-slot Paper-Doll + Nameplate!)
-    for (const rp of this.remotePlayers.values()) {
+    for (const rp of [...this.remotePlayers.values(), ...this.publicPlayers.values()]) {
       const rs = rp.snap;
       const sx = Math.round(rp.renderX - camX);
       const sy = Math.round(rp.renderY - camY);
@@ -4293,6 +4755,21 @@ export class PixTelOpenWorldGame {
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(mx, my, 1, 1);
       }
+    }
+
+    if (this.mapLoadingTimer > 0) {
+      ctx.fillStyle = "rgba(8, 10, 22, 0.94)";
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillStyle = "#5ef2ff";
+      ctx.fillRect(0, VIEW_H / 2 - 22, VIEW_W, 2);
+      ctx.fillRect(0, VIEW_H / 2 + 22, VIEW_W, 2);
+      ctx.font = "bold 12px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(this.mapLoadingName, VIEW_W / 2, VIEW_H / 2 - 2);
+      ctx.font = "8px monospace";
+      ctx.fillStyle = "#c7c9dc";
+      ctx.fillText("ĐANG MỞ CỔNG...", VIEW_W / 2, VIEW_H / 2 + 13);
     }
   }
 

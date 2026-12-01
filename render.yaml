@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: pixtel-game-server
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build:server
+    startCommand: npm run start:server
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ALLOWED_ORIGINS
+        value: https://trunglegit.github.io
+      - key: MAX_CHARACTERS_PER_ACCOUNT
+        value: "1"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: MAINTENANCE_TOKEN
+        sync: false

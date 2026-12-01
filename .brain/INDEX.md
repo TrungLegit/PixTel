@@ -1,60 +1,44 @@
 # Project Brain Index
-*Generated: 2026-12-01T01:34:24.621376+00:00*
+*Generated: 2026-12-01T08:51:26.262862+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
 
 ## Main Modules
-- **src/** (200 files)
+- **src/** (206 files)
 - **.agents/** (38 files)
-- **public/** (37 files)
-- **(root)/** (14 files)
-- **preview for devs/** (10 files)
+- **public/** (38 files)
+- **(root)/** (18 files)
+- **scripts/** (14 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 102 links): Gameplay runtime imports beginner-step data independently from the tutorial modal UI.
-- `file:src/data/types.ts` (file, 66 links): SaveDataV2 now has an optional, additive progression section for trial completions, chronicle IDs and selected cosmetics.
-- `file:tests/featureTests.ts` (file, 57 links): Feature regression suite imports beginner tutorial steps from the shared data module, keeping test assertions on the same canonical source as gameplay and HUD.
-- `file:src/systems/combat.ts` (file, 50 links): Added bounded underlevel and overlevel damage scaling while retaining stronger mitigation for underleveled challengers.
-- `file:public/sfx/manifest.json` (file, 33 links): Generated metadata manifest for all 16 dual-format (.ogg/.mp3) 22050Hz Mono -3dBFS Retro 16-bit SFX clips.
-- `file:src/main.ts` (file, 32 links): Bootstraps PixTel and dynamically loads modal-only UI modules on demand, with stale-load guards and visible import errors.
-- `file:src/ui/HUD.ts` (file, 32 links): Renders the gameplay HUD and consumes beginner-step data directly, keeping the tutorial modal out of the eager import graph.
-- `file:src/ui/ItemReviewTooltip.ts` (file, 30 links): Triggered subtle rarity-aware item inspection SFX when opening the global item review scroll.
-- `file:src/data/enemies.ts` (file, 26 links): Added four Batch 1 mobs to the enemy roster, increasing the roster to 23 species.
-- `file:src/world/entities.ts` (file, 25 links): Player runtime can carry optional transient downed state for co-op rescue.
+- `file:src/game.ts` (file, 109 links): Publishes the current MapId rather than biome ID and refreshes visible public players on Gateway instance transitions.
+- `file:src/data/types.ts` (file, 73 links): Persists the validated list of discovered MapIds in backward-compatible saves.
+- `file:tests/featureTests.ts` (file, 70 links): Tests map expansion selection, 20-player instance caps, automatic splitting, and cross-instance presence/chat isolation.
+- `file:src/systems/combat.ts` (file, 53 links): Applies safe-zone protection to damage and enemy target selection.
+- `decision:20261201053853-use-supabase-auth-and` (decision, 37 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
+- `file:DEV_LOG.md` (file, 36 links): Logs Gateway map-instance completion and updates the current Phase 4 status and handoff.
+- `file:src/main.ts` (file, 34 links): Refresh chat visibility and connection status whenever gameplay HUD state updates.
+- `file:style.css` (file, 28 links): Adds touch-sized map travel buttons and responsive map canvas dimensions.
+- `file:src/systems/saveSystem.ts` (file, 26 links): Sanitizes discovered MapIds against the canonical map catalog.
+- `file:index.html` (file, 24 links): Renames the map modal catalog section and updates marker legend labels.
 
 ## Recent Decisions
-- **Split eager modules by runtime domain** (`decision:20261201013208-split-eager-modules-by`): The lazy modal chunks leave the eager game entry above Vite's 500 kB threshold, so split always-used data, graphics, systems, VFX, world, audio, and dependencies into stable domain chunks rather than suppressing the warning.
-- **Lazy-load optional UI screens to reduce bundle chunks** (`decision:20261201013105-lazyload-optional-ui-screens`): Load modal-only UI modules with dynamic imports when opened, and move shared beginner-step data out of TutorialModal so HUD/game do not eagerly pull the tutorial UI into the entry bundle. Preserve current modal behavior and report failed loads explicitly.
-- **Add additive solo trials, chronicle, and cosmetics** (`decision:20261201010033-add-additive-solo-trials`): Keep solo challenge and cosmetic progress in an optional sanitized progression save namespace; define trial and chronicle catalogs separately, use existing world interactions and statistics, and leave item/enemy schemas unchanged.
-- **Add host-validated co-op downed and revive flow** (`decision:20261201005637-add-hostvalidated-coop-downed`): In co-op, lethal damage enters a 20-second downed state instead of immediate respawn; a nearby teammate can request a revive once per 60 seconds, and the host validates both peer identity and current range before broadcasting recovery.
-- **Keep Guest progress ephemeral and account saves namespaced** (`decision:20261201004826-keep-guest-progress-ephemeral`): Guest progress remains in sessionStorage with an in-memory fallback and never reads legacy unscoped localStorage; authenticated progress is sanitized and namespaced per normalized username, while legacy account data is migrated non-destructively.
+- **Allocate Gateway map instances on the server** (`decision:20261201085010-allocate-gateway-map-instances`): The Gateway assigns stable map instances with a 20-player limit and scopes presence/area chat to server, map, and instance; WebSocket protocol v2 prevents older clients from silently misrouting.
+- **Gate map travel by saved discovery** (`decision:20261201084414-gate-map-travel-by`): Add optional sanitized discoveredMapIds progress and expose only visited maps for fast travel; require map entry level and activated local waypoints for waypoint destinations.
+- **Add expansion boss and waypoint runtime** (`decision:20261201083446-add-expansion-boss-and`): Reuse existing boss definitions and assets for expansion encounters, save local waypoint unlocks by MapId, and combine map safety metadata with spatial Town classification to avoid globally disabling combat.
+- **Enable solo expansion map travel** (`decision:20261201082719-enable-solo-expansion-map`): Load expansion maps as isolated solo worlds with local mobs/resources/chests and keep Gateway access closed until map instances are supported.
+- **Persist map IDs additively** (`decision:20261201080553-persist-map-ids-additively`): Use an optional validated MapId field without bumping the save version; migrate V2 to Town and infer absent V3 map IDs from existing coordinates.
 
 ## Stale Files (Need Re-reading)
-- `file:.brain/INDEX.md` (.brain/INDEX.md)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)
 - `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
-- `file:preview for devs/2026-11-27-batch1-production-items-preview.md` (preview for devs/2026-11-27-batch1-production-items-preview.md)
-- `file:preview for devs/README.md` (preview for devs/README.md)
-- `file:src/assets/codixel-icons.png` (src/assets/codixel-icons.png)
-- `file:src/data/equipments.ts` (src/data/equipments.ts)
-- `file:src/data/lootTables.ts` (src/data/lootTables.ts)
-- `file:src/data/recipes.ts` (src/data/recipes.ts)
-- `file:src/data/worldConfig.ts` (src/data/worldConfig.ts)
-- `file:src/graphics/pixelfxHeroModels.ts` (src/graphics/pixelfxHeroModels.ts)
-- `file:src/systems/ItemEffectSystem.ts` (src/systems/ItemEffectSystem.ts)
-- `file:src/vfx/pixelfx/core/rig.js` (src/vfx/pixelfx/core/rig.js)
-- `file:src/vfx/pixelfxTypes.ts` (src/vfx/pixelfxTypes.ts)
-- `file:src/vfx/vfxManager.ts` (src/vfx/vfxManager.ts)
-- `file:src/vite-env.d.ts` (src/vite-env.d.ts)
-- `file:src/world/worldMap.ts` (src/world/worldMap.ts)
-- `file:tsconfig.json` (tsconfig.json)
+- `file:.brain/INDEX.md` (.brain/INDEX.md)
+- `file:.env` (.env)
 - `file:.agents/skills/codixel/LICENSE` (.agents/skills/codixel/LICENSE)
 - `file:.agents/skills/codixel/SKILL.md` (.agents/skills/codixel/SKILL.md)
 - `file:.agents/skills/codixel/core/pixel.js` (.agents/skills/codixel/core/pixel.js)
-- `file:.agents/skills/codixel/package.json` (.agents/skills/codixel/package.json)
 - `file:.agents/skills/pixelfx/LICENSE` (.agents/skills/pixelfx/LICENSE)
-- `file:.agents/skills/pixelfx/SKILL.md` (.agents/skills/pixelfx/SKILL.md)
 - `file:.agents/skills/pixelfx/references/AUTHORING.md` (.agents/skills/pixelfx/references/AUTHORING.md)
 - `file:.agents/skills/pixelfx/references/CATALOG.md` (.agents/skills/pixelfx/references/CATALOG.md)
 - `file:.agents/skills/pixelfx/scripts/act.mjs` (.agents/skills/pixelfx/scripts/act.mjs)
@@ -79,3 +63,19 @@
 - `file:.agents/skills/spritecook-polish-sprites/.gitignore` (.agents/skills/spritecook-polish-sprites/.gitignore)
 - `file:.agents/skills/spritecook-polish-sprites/SKILL.md` (.agents/skills/spritecook-polish-sprites/SKILL.md)
 - `file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py)
+- `file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py)
+- `file:.agents/skills/spritecook-upload-assets/SKILL.md` (.agents/skills/spritecook-upload-assets/SKILL.md)
+- `file:.agents/skills/spritecook-use-assets-in-godot/SKILL.md` (.agents/skills/spritecook-use-assets-in-godot/SKILL.md)
+- `file:.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml` (.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml)
+- `file:.agents/skills/spritecook-use-dual-grid-tilesets/SKILL.md` (.agents/skills/spritecook-use-dual-grid-tilesets/SKILL.md)
+- `file:.agents/skills/spritecook-use-presets/SKILL.md` (.agents/skills/spritecook-use-presets/SKILL.md)
+- `file:.agents/skills/spritecook-workflow-essentials/LICENSE` (.agents/skills/spritecook-workflow-essentials/LICENSE)
+- `file:.agents/skills/spritecook-workflow-essentials/SKILL.md` (.agents/skills/spritecook-workflow-essentials/SKILL.md)
+- `file:.github/copilot-instructions.md` (.github/copilot-instructions.md)
+- `file:AGENTS.md` (AGENTS.md)
+- `file:CLAUDE.md` (CLAUDE.md)
+- `file:GEMINI.md` (GEMINI.md)
+- `file:LICENSE` (LICENSE)
+- `file:docs/ITEM_VISUAL_REPORT.md` (docs/ITEM_VISUAL_REPORT.md)
+- `file:preview for devs/2026-11-26-v3.1-core16-items-inventory-ui-preview.md` (preview for devs/2026-11-26-v3.1-core16-items-inventory-ui-preview.md)
+- `file:preview for devs/2026-11-26-v3.1.1-pixelfx-hd-graphics-overhaul.md` (preview for devs/2026-11-26-v3.1.1-pixelfx-hd-graphics-overhaul.md)

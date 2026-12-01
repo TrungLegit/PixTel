@@ -14,6 +14,30 @@ export type FacingDir = "down" | "up" | "left" | "right";
 export type CoopTransportMode = "webrtc" | "ws";
 
 export const MAX_COOP_PLAYERS = 4;
+export const WS_PROTOCOL_VERSION = 2;
+export const GATEWAY_CHAT_CHANNELS = ["world", "area", "party", "guild", "whisper"] as const;
+export type GatewayChatChannel = (typeof GATEWAY_CHAT_CHANNELS)[number];
+
+export interface GameServerSummary {
+  id: string;
+  name: string;
+  capacity: number;
+  onlinePlayers: number;
+  status: "available" | "busy" | "full" | "maintenance";
+}
+
+export interface GatewayChatMessage {
+  id: string;
+  channel: GatewayChatChannel;
+  serverId: string;
+  mapId: string;
+  instanceId?: string;
+  senderId: string;
+  senderName: string;
+  recipientName?: string;
+  text: string;
+  sentAt: number;
+}
 
 const ROOM_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -207,6 +231,13 @@ export type NetGamePacket =
       text: string;
     }
   | {
+      type: "chat_message";
+      channel: "party";
+      senderName: string;
+      text: string;
+      sentAt: number;
+    }
+  | {
       type: "peer_left";
       playerId: string;
     };
@@ -216,11 +247,43 @@ export type WsClientToServerMsg =
   | { op: "create_room"; roomCode?: string; name: string }
   | { op: "join_room"; roomCode: string; name: string }
   | { op: "leave_room" }
-  | { op: "relay"; targetId?: string; packet: NetGamePacket };
+  | { op: "relay"; targetId?: string; packet: NetGamePacket }
+  | {
+      op: "gateway_join";
+      protocolVersion: number;
+      accessToken: string;
+      serverId: string;
+      mapId: string;
+    }
+  | { op: "gateway_leave" }
+  | { op: "gateway_select_map"; mapId: string }
+  | { op: "gateway_presence"; mapId: string; player: PlayerNetSnapshot }
+  | { op: "gateway_chat"; channel: GatewayChatChannel; text: string; recipientName?: string };
 
 export type WsServerToClientMsg =
   | { op: "room_ready"; roomCode: string; clientId: string; isHost: boolean; hostId: string; memberCount: number }
   | { op: "peer_joined"; clientId: string; name: string; memberCount: number }
   | { op: "peer_left"; clientId: string; newHostId: string; memberCount: number }
   | { op: "relay"; fromId: string; packet: NetGamePacket }
-  | { op: "error"; message: string };
+  | { op: "error"; message: string }
+  | { op: "server_shutdown"; retryAfterMs: number }
+  | {
+      op: "gateway_ready";
+      protocolVersion: number;
+      server: GameServerSummary;
+      mapId: string;
+      instanceId: string;
+      players: PlayerNetSnapshot[];
+      messages: GatewayChatMessage[];
+    }
+  | {
+      op: "gateway_map";
+      mapId: string;
+      instanceId: string;
+      players: PlayerNetSnapshot[];
+      messages: GatewayChatMessage[];
+    }
+  | { op: "gateway_presence"; action: "upsert"; mapId: string; instanceId: string; player: PlayerNetSnapshot }
+  | { op: "gateway_presence"; action: "remove"; mapId: string; instanceId: string; playerId: string }
+  | { op: "gateway_chat"; message: GatewayChatMessage }
+  | { op: "gateway_error"; message: string };

@@ -33,6 +33,8 @@ export interface WebSocketLike {
 export type WebSocketFactory = (url: string) => WebSocketLike;
 
 const PEER_ROOM_PREFIX = "pixtel-coop-v27-";
+const DEFAULT_WS_SERVER_URL =
+  import.meta.env?.VITE_WS_URL?.trim() || "ws://127.0.0.1:8787";
 
 /**
  * Dual-Transport Co-op Network Manager:
@@ -49,7 +51,7 @@ export class CoopClient {
   playerName = DEFAULT_HERO_NAME;
   isHost = false;
   hostId = "";
-  wsServerUrl = "ws://127.0.0.1:8787";
+  wsServerUrl = DEFAULT_WS_SERVER_URL;
 
   private cb: CoopClientCallbacks;
   private wsFactory: WebSocketFactory;
@@ -63,6 +65,13 @@ export class CoopClient {
 
   // WebSocket state
   private ws: WebSocketLike | null = null;
+  private wsIntent: { op: "create_room" | "join_room"; code: string } | null = null;
+  private wsRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private wsRetryAttempt = 0;
+  private wsRetryAfterMs = 0;
+  private wsInitialSettled = false;
+  private wsInitialResolve: ((code: string) => void) | null = null;
+  private wsInitialReject: ((error: Error) => void) | null = null;
 
   constructor(cb: CoopClientCallbacks, customWsFactory?: WebSocketFactory) {
     this.cb = cb;
@@ -220,6 +229,15 @@ export class CoopClient {
   }
 
   disconnect() {
+    this.wsIntent = null;
+    if (this.wsRetryTimer !== null) clearTimeout(this.wsRetryTimer);
+    this.wsRetryTimer = null;
+    if (!this.wsInitialSettled) {
+      this.wsInitialSettled = true;
+      this.wsInitialReject?.(new Error("Đã hủy kết nối Co-op."));
+    }
+    this.wsInitialResolve = null;
+    this.wsInitialReject = null;
     if (this.ws) {
       try {
         if (this.ws.readyState === 1) {
@@ -285,22 +303,33 @@ export class CoopClient {
 
   private _connectWs(op: "create_room" | "join_room", code: string): Promise<string> {
     return new Promise((resolve, reject) => {
-      let settled = false;
+      this.wsIntent = { op, code };
+      this.wsRetryAttempt = 0;
+      this.wsRetryAfterMs = 0;
+      this.wsInitialSettled = false;
+      this.wsInitialResolve = resolve;
+      this.wsInitialReject = reject;
+      this._openWsAttempt();
+    });
+  }
+
+  private _openWsAttempt() {
+    const intent = this.wsIntent;
+    if (!intent) return;
       let sock: WebSocketLike;
       try {
         sock = this.wsFactory(this.wsServerUrl);
-      } catch (err) {
-        this._setStatus("error", `Không thể mở kết nối tới ${this.wsServerUrl}`);
-        reject(err);
+      } catch {
+        this._scheduleWsReconnect();
         return;
       }
       this.ws = sock;
 
       sock.onopen = () => {
         const hello: WsClientToServerMsg =
-          op === "create_room"
-            ? { op: "create_room", roomCode: code, name: this.playerName }
-            : { op: "join_room", roomCode: code, name: this.playerName };
+          intent.op === "create_room"
+            ? { op: "create_room", roomCode: intent.code, name: this.playerName }
+            : { op: "join_room", roomCode: intent.code, name: this.playerName };
         sock.send(JSON.stringify(hello));
       };
 
@@ -317,12 +346,21 @@ export class CoopClient {
           this.localId = msg.clientId;
           this.isHost = msg.isHost;
           this.hostId = msg.hostId;
-          settled = true;
+          this.wsRetryAttempt = 0;
+          this.wsRetryAfterMs = 0;
+          this.wsIntent = { op: msg.isHost ? "create_room" : "join_room", code: msg.roomCode };
+          if (this.wsRetryTimer !== null) clearTimeout(this.wsRetryTimer);
+          this.wsRetryTimer = null;
+          if (!this.wsInitialSettled) {
+            this.wsInitialSettled = true;
+            this.wsInitialResolve?.(msg.roomCode);
+            this.wsInitialResolve = null;
+            this.wsInitialReject = null;
+          }
           this._setStatus(
             "connected",
             `Phòng ${msg.roomCode} (${msg.isHost ? "Chủ phòng" : "Thành viên"} · ${msg.memberCount}/${MAX_COOP_PLAYERS})`
           );
-          resolve(msg.roomCode);
         } else if (msg.op === "peer_joined") {
           this.cb.onPeerJoined(msg.clientId);
         } else if (msg.op === "peer_left") {
@@ -334,33 +372,62 @@ export class CoopClient {
           this.cb.onPeerLeft(msg.clientId);
         } else if (msg.op === "relay") {
           this._emitPeerPacket(msg.fromId, msg.packet);
+        } else if (msg.op === "server_shutdown") {
+          this.wsRetryAfterMs = Math.max(0, msg.retryAfterMs);
+          this._setStatus("connecting", "Máy chủ đang khởi động lại; đang tự kết nối lại.");
+          sock.close();
         } else if (msg.op === "error") {
           this._setStatus("error", msg.message);
-          if (!settled) {
-            settled = true;
-            reject(new Error(msg.message));
+          this.wsIntent = null;
+          if (!this.wsInitialSettled) {
+            this.wsInitialSettled = true;
+            this.wsInitialReject?.(new Error(msg.message));
+            this.wsInitialResolve = null;
+            this.wsInitialReject = null;
           }
         }
       };
 
       sock.onerror = () => {
-        const errMsg = `Không kết nối được Dedicated Server (${this.wsServerUrl}). Hãy dùng chế độ Online WebRTC hoặc chạy npm run server!`;
-        this._setStatus("error", errMsg);
-        if (!settled) {
-          settled = true;
-          reject(new Error(errMsg));
-        }
+        this._setStatus("connecting", "Đang đánh thức máy chủ, vui lòng chờ ~30–60 giây.");
+        this._scheduleWsReconnect();
       };
 
       sock.onclose = () => {
         if (this.ws === sock) {
           this.ws = null;
-          if (this.status === "connected") {
-            this._setStatus("offline", "Mất kết nối tới máy chủ phòng.");
-          }
+          if (!this.wsIntent) return;
+          this._setStatus("connecting", "Đang đánh thức máy chủ, vui lòng chờ ~30–60 giây.");
+          this._scheduleWsReconnect();
         }
       };
-    });
+  }
+
+  private _scheduleWsReconnect() {
+    if (!this.wsIntent || this.wsRetryTimer !== null) return;
+    if (this.wsRetryAttempt >= 12) {
+      const error = new Error(
+        `Không thể kết nối Dedicated Server (${this.wsServerUrl}) sau nhiều lần thử.`
+      );
+      this._setStatus("error", error.message);
+      this.wsIntent = null;
+      if (!this.wsInitialSettled) {
+        this.wsInitialSettled = true;
+        this.wsInitialReject?.(error);
+        this.wsInitialResolve = null;
+        this.wsInitialReject = null;
+      }
+      return;
+    }
+    const baseDelay = Math.min(30_000, 1_000 * 2 ** Math.min(this.wsRetryAttempt, 5));
+    const delay = Math.max(baseDelay, this.wsRetryAfterMs) + Math.floor(Math.random() * 1_000);
+    this.wsRetryAttempt += 1;
+    this.wsRetryAfterMs = 0;
+    this._setStatus("connecting", "Đang đánh thức máy chủ, vui lòng chờ ~30–60 giây.");
+    this.wsRetryTimer = setTimeout(() => {
+      this.wsRetryTimer = null;
+      this._openWsAttempt();
+    }, delay);
   }
 
   private _hostWebRtc(code: string): Promise<string> {
@@ -408,7 +475,8 @@ export class CoopClient {
             pkt.type === "player_state" ||
             pkt.type === "hero_fx" ||
             pkt.type === "waypoint_unlocked" ||
-            pkt.type === "ping_beacon"
+            pkt.type === "ping_beacon" ||
+            pkt.type === "chat_message"
           ) {
             for (const [otherId, otherConn] of this.guestConns) {
               if (otherId !== conn.peer && otherConn.open) {

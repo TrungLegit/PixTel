@@ -4,6 +4,7 @@ import { HomeScreenUI } from "./ui/HomeScreen";
 import { ClassSelectUI } from "./ui/ClassSelect";
 import { HudUI } from "./ui/HUD";
 import { MobileTouchUI } from "./ui/MobileTouchUI";
+import { ChatPanelUI } from "./ui/ChatPanel";
 import { ItemReviewTooltip } from "./ui/ItemReviewTooltip";
 import { normalizeRoomCode } from "./net/protocol";
 import { installRopeFrameAssets } from "./graphics/ropeFrame";
@@ -41,6 +42,7 @@ function bootstrap() {
   let coopModal: CoopModalUI;
   let mobileTouch: MobileTouchUI;
   let itemTooltip: ItemReviewTooltip;
+  let chatPanel: ChatPanelUI;
   let pendingRoomInvite: string | null = null;
   let modalRequestId = 0;
 
@@ -48,6 +50,7 @@ function bootstrap() {
     onHudUpdate: () => {
       hud?.update();
       mobileTouch?.update();
+      chatPanel?.refreshConnection();
       if (game.activeModal === "coop" && game.coop.isConnected) {
         coopModal?.render();
       }
@@ -158,9 +161,16 @@ function bootstrap() {
         hud.toast(`ĐÃ GIẢI THOÁT THỦ LĨNH ${bossName}! Kiểm tra chiến lợi phẩm & về gặp Trưởng Làng Elian!`, "epic");
       }
     },
+    onGatewayStatus: (status, detail) => chatPanel?.setConnection(status, detail),
+    onGatewayReady: (_server, _mapId, messages) => chatPanel?.receiveHistory(messages),
+    onGatewayChat: (message) => chatPanel?.receiveMessage(message),
+    onPartyChat: (message) => chatPanel?.receivePartyMessage(message.senderName, message.text, message.sentAt),
+    onGatewayError: (message) => chatPanel?.showSystemMessage(message),
   });
 
   homeScreen = new HomeScreenUI(game);
+  chatPanel = new ChatPanelUI(game);
+  chatPanel.refreshConnection();
   classSelect = new ClassSelectUI(game);
   hud = new HudUI(game);
   mobileTouch = new MobileTouchUI(game);

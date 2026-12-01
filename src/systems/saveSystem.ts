@@ -1,14 +1,19 @@
 import { CLASSES } from "../data/classes";
 import { ITEMS } from "../data/items";
+import { getBiomeAtTile, TILE_SIZE, WAYPOINTS } from "../data/worldConfig";
 import type {
   AutoSellMode,
   EquipSlot,
   InfusableElement,
   ItemInstance,
+  MapId,
   Rarity,
   SaveDataV2,
+  SaveDataV3,
   StatBonus,
 } from "../data/types";
+import { MAP_CATALOG } from "../data/maps";
+import type { CloudSaveProvider } from "../net/cloudSaveClient";
 
 const SAVE_KEY = "pixtel_openworld_save_v3";
 const HIDDEN_UNLOCKS_KEY = "pixtel_hidden_unlocks_v1";
@@ -58,6 +63,10 @@ function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isMapId(value: unknown): value is MapId {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(MAP_CATALOG, value);
+}
+
 function finiteNumber(value: unknown, fallback: number, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
   return Math.max(min, Math.min(max, value));
@@ -74,6 +83,15 @@ function cleanIdList(value: unknown): string[] {
       typeof entry === "string" && entry.length > 0 && entry.length <= 96 && /^[A-Za-z0-9:_-]+$/.test(entry)
   );
   return Array.from(new Set(cleaned)).slice(0, MAX_LIST_SIZE);
+}
+
+function sanitizeMapIdListRecord(value: unknown): Partial<Record<MapId, string[]>> {
+  if (!isRecord(value)) return {};
+  const result: Partial<Record<MapId, string[]>> = {};
+  for (const mapId of Object.keys(MAP_CATALOG) as MapId[]) {
+    if (Array.isArray(value[mapId])) result[mapId] = cleanIdList(value[mapId]);
+  }
+  return result;
 }
 
 function sanitizeBonusStats(value: unknown): StatBonus | undefined {
@@ -192,12 +210,13 @@ function sanitizeGachaState(value: unknown): SaveDataV2["gachaState"] {
   };
 }
 
-export function sanitizeSaveData(value: unknown): SaveDataV2 | null {
+export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
   if (!isRecord(value) || (value.version !== 2 && value.version !== 3)) return null;
   if (typeof value.classId !== "string" || !VALID_CLASSES.has(value.classId as SaveDataV2["classId"])) return null;
   if (!isRecord(value.player)) return null;
 
   const player = value.player;
+  const legacyTown = WAYPOINTS.find((waypoint) => waypoint.id === "wp_town");
   const usedUids = new Set<string>();
   const equipment: Partial<Record<EquipSlot, ItemInstance>> = {};
   if (isRecord(value.equipment)) {
@@ -223,15 +242,33 @@ export function sanitizeSaveData(value: unknown): SaveDataV2 | null {
   const selectedCosmetic = (raw: unknown, fallback: string) =>
     typeof raw === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(raw) ? raw : fallback;
   const savedAt = finiteInteger(value.savedAt, Date.now(), 0, Date.now());
+  let mapId: MapId = "town";
+  if (value.version !== 2) {
+    if (value.mapId === undefined) {
+      mapId = getBiomeAtTile(
+        Math.floor(finiteNumber(player.x, 0, -100_000, 100_000) / TILE_SIZE),
+        Math.floor(finiteNumber(player.y, 0, -100_000, 100_000) / TILE_SIZE)
+      );
+    } else if (isMapId(value.mapId)) {
+      mapId = value.mapId;
+    }
+  }
 
   return {
     version: 3,
     savedAt,
+    mapId,
     classId: value.classId as SaveDataV2["classId"],
     player: {
       ...(typeof player.name === "string" ? { name: player.name.trim().slice(0, 64) } : {}),
-      x: finiteNumber(player.x, 0, -100_000, 100_000),
-      y: finiteNumber(player.y, 0, -100_000, 100_000),
+      x:
+        value.version === 2 && legacyTown
+          ? legacyTown.tx * TILE_SIZE + 8
+          : finiteNumber(player.x, 0, -100_000, 100_000),
+      y:
+        value.version === 2 && legacyTown
+          ? legacyTown.ty * TILE_SIZE + 8
+          : finiteNumber(player.y, 0, -100_000, 100_000),
       hp: finiteNumber(player.hp, 100, 1, 1_000_000),
       level: finiteInteger(player.level, 1, 1, 100),
       xp: finiteNumber(player.xp, 0, 0, 1_000_000_000),
@@ -245,7 +282,7 @@ export function sanitizeSaveData(value: unknown): SaveDataV2 | null {
         agi: finiteInteger(allocatedRaw.agi, 0, 0, 100_000),
         crt: finiteInteger(allocatedRaw.crt, 0, 0, 100_000),
       },
-      respawnWaypointId: respawn,
+      respawnWaypointId: value.version === 2 ? "wp_town" : respawn,
     },
     equipment,
     bag,
@@ -258,6 +295,9 @@ export function sanitizeSaveData(value: unknown): SaveDataV2 | null {
     },
     unlockedWaypoints: cleanIdList(value.unlockedWaypoints),
     openedChests: cleanIdList(value.openedChests),
+    openedChestsByMap: sanitizeMapIdListRecord(value.openedChestsByMap),
+    unlockedMapWaypointsByMap: sanitizeMapIdListRecord(value.unlockedMapWaypointsByMap),
+    discoveredMapIds: cleanIdList(value.discoveredMapIds).filter(isMapId),
     discoveredLore: cleanIdList(value.discoveredLore),
     unlockedHiddenItems: cleanIdList(value.unlockedHiddenItems),
     unlockedHiddenRecipes: cleanIdList(value.unlockedHiddenRecipes),
@@ -282,13 +322,43 @@ export function sanitizeSaveData(value: unknown): SaveDataV2 | null {
   };
 }
 
+export function migrateV2toV3(value: unknown): SaveDataV3 | null {
+  if (!isRecord(value) || value.version !== 2) return null;
+  return sanitizeSaveData(value);
+}
+
 export class SaveSystem {
   private accountScope: string | null = null;
   private guestSaveMemory: SaveDataV2 | null = null;
   private guestHiddenMemory: string[] = [];
+  private cloudProvider: CloudSaveProvider | null = null;
+  private cloudVersion = 0;
+  private cloudPending: SaveDataV2 | null = null;
+  private cloudPendingKey = "";
+  private cloudNextPending: SaveDataV2 | null = null;
+  private cloudNextPendingKey = "";
+  private cloudIsSyncing = false;
+  private cloudImportKey = "";
+  private cloudRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private cloudRetryCount = 0;
+  private cloudStatusListeners = new Set<(status: CloudSaveStatus) => void>();
+  cloudSyncStatus: CloudSaveStatus = "idle";
 
   setAccountScope(username: string | null) {
-    this.accountScope = username?.trim().toLowerCase() || null;
+    const nextScope = username?.trim().toLowerCase() || null;
+    if (nextScope === this.accountScope) return;
+    this.accountScope = nextScope;
+    this.cloudVersion = 0;
+    this.cloudPending = null;
+    this.cloudPendingKey = "";
+    this.cloudNextPending = null;
+    this.cloudNextPendingKey = "";
+    this.cloudIsSyncing = false;
+    this.cloudImportKey = "";
+    this.cloudRetryCount = 0;
+    if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
+    this.cloudRetryTimer = null;
+    this.setCloudStatus(this.cloudProvider && nextScope ? "saved" : "idle");
   }
 
   getAccountScope(): string | null {
@@ -297,6 +367,27 @@ export class SaveSystem {
 
   get isGuestMode(): boolean {
     return this.accountScope === null;
+  }
+
+  get hasCloudSave(): boolean {
+    return this.cloudVersion > 0;
+  }
+
+  setCloudProvider(provider: CloudSaveProvider | null) {
+    this.cloudProvider = provider;
+    this.cloudVersion = 0;
+    this.setCloudStatus(provider && !this.isGuestMode ? "saved" : "idle");
+  }
+
+  onCloudStatusChange(listener: (status: CloudSaveStatus) => void): () => void {
+    this.cloudStatusListeners.add(listener);
+    listener(this.cloudSyncStatus);
+    return () => this.cloudStatusListeners.delete(listener);
+  }
+
+  private setCloudStatus(status: CloudSaveStatus) {
+    this.cloudSyncStatus = status;
+    for (const listener of this.cloudStatusListeners) listener(status);
   }
 
   private scopedKey(base: string): string {
@@ -401,13 +492,168 @@ export class SaveSystem {
     if (!cleaned) return false;
     if (this.isGuestMode) this.guestSaveMemory = cleaned;
     const store = this.getStorage();
-    if (!store) return this.isGuestMode;
-    try {
-      store.setItem(this.scopedKey(SAVE_KEY), JSON.stringify(cleaned));
-      return true;
-    } catch {
+    if (!store) {
+      if (!this.isGuestMode && this.cloudProvider) this.queueCloudSave(cleaned);
       return this.isGuestMode;
     }
+    try {
+      store.setItem(this.scopedKey(SAVE_KEY), JSON.stringify(cleaned));
+      if (!this.isGuestMode && this.cloudProvider) this.queueCloudSave(cleaned);
+      return true;
+    } catch {
+      if (!this.isGuestMode && this.cloudProvider) this.queueCloudSave(cleaned);
+      return this.isGuestMode;
+    }
+  }
+
+  async restoreCloudSave(): Promise<CloudRestoreResult> {
+    if (this.isGuestMode || !this.cloudProvider) {
+      throw new Error("Cloud save chỉ khả dụng sau khi đăng nhập.");
+    }
+    this.setCloudStatus("syncing");
+    try {
+      const remote = await this.cloudProvider.fetchSave();
+      this.cloudVersion = remote.version;
+      const local = this.load();
+      if (remote.save && (!local || remote.save.savedAt >= local.savedAt)) {
+        this.writeLocalSave(remote.save);
+        this.setCloudStatus("saved");
+        return "cloud";
+      }
+      if (local) {
+        this.setCloudStatus("conflict");
+        return "local-needs-import";
+      }
+      this.setCloudStatus("saved");
+      return remote.save ? "cloud" : "empty";
+    } catch (error) {
+      this.setCloudStatus("offline");
+      throw error;
+    }
+  }
+
+  async importLocalSave(): Promise<void> {
+    if (this.isGuestMode || !this.cloudProvider) {
+      throw new Error("Cloud save chỉ khả dụng sau khi đăng nhập.");
+    }
+    const local = this.load();
+    if (!local) throw new Error("Không tìm thấy save local để nhập.");
+    this.setCloudStatus("syncing");
+    try {
+      const remote = await this.cloudProvider.importLocalSave(
+        local,
+        this.cloudVersion,
+        this.cloudImportKey || (this.cloudImportKey = this.createIdempotencyKey())
+      );
+      this.cloudVersion = remote.version;
+      this.cloudImportKey = "";
+      this.cloudPending = null;
+      this.cloudPendingKey = "";
+      this.cloudNextPending = null;
+      this.cloudNextPendingKey = "";
+      if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
+      this.cloudRetryTimer = null;
+      this.setCloudStatus("saved");
+    } catch (error) {
+      this.setCloudStatus(error instanceof Error && "status" in error && error.status === 409 ? "conflict" : "error");
+      throw error;
+    }
+  }
+
+  async flushCloudSave(): Promise<void> {
+    if (this.isGuestMode || !this.cloudProvider || !this.cloudPending || this.cloudIsSyncing) return;
+    if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
+    this.cloudRetryTimer = null;
+    const pending = this.cloudPending;
+    const idempotencyKey = this.cloudPendingKey;
+    this.cloudIsSyncing = true;
+    this.setCloudStatus("syncing");
+    try {
+      const remote = await this.cloudProvider.putSave(pending, this.cloudVersion, idempotencyKey);
+      this.cloudVersion = remote.version;
+      if (this.cloudPendingKey === idempotencyKey) {
+        this.cloudPending = null;
+        this.cloudPendingKey = "";
+      }
+      this.cloudRetryCount = 0;
+      this.promoteQueuedCloudSave();
+      this.setCloudStatus(this.cloudPending ? "syncing" : "saved");
+    } catch (error) {
+      const isConflict = error instanceof Error && "status" in error && error.status === 409;
+      this.setCloudStatus(isConflict ? "conflict" : "offline");
+      if (!isConflict) this.scheduleCloudRetry();
+      throw error;
+    } finally {
+      this.cloudIsSyncing = false;
+      if (this.cloudPending && this.cloudRetryTimer === null && this.cloudPendingKey !== idempotencyKey) {
+        this.queueCloudRetrySoon();
+      }
+    }
+  }
+
+  private queueCloudSave(save: SaveDataV2) {
+    if (this.cloudIsSyncing) {
+      this.cloudNextPending = save;
+      this.cloudNextPendingKey = this.createIdempotencyKey();
+      return;
+    }
+    this.cloudPending = save;
+    this.cloudPendingKey = this.createIdempotencyKey();
+    this.cloudRetryCount = 0;
+    if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
+    this.cloudRetryTimer = setTimeout(() => {
+      this.cloudRetryTimer = null;
+      void this.flushCloudSave().catch((error: unknown) => {
+        console.warn("Cloud save sync failed; retry is scheduled.", error);
+      });
+    }, 1_500);
+  }
+
+  private scheduleCloudRetry() {
+    if (this.cloudRetryTimer !== null || !this.cloudPending) return;
+    const baseDelay = Math.min(30_000, 1_000 * 2 ** Math.min(this.cloudRetryCount, 5));
+    const delay = baseDelay + Math.floor(Math.random() * Math.min(baseDelay, 1_000));
+    this.cloudRetryCount += 1;
+    this.cloudRetryTimer = setTimeout(() => {
+      this.cloudRetryTimer = null;
+      void this.flushCloudSave().catch((error: unknown) => {
+        console.warn("Cloud save retry failed; another retry is scheduled.", error);
+      });
+    }, delay);
+  }
+
+  private promoteQueuedCloudSave() {
+    if (!this.cloudNextPending) return;
+    this.cloudPending = this.cloudNextPending;
+    this.cloudPendingKey = this.cloudNextPendingKey;
+    this.cloudNextPending = null;
+    this.cloudNextPendingKey = "";
+    this.cloudRetryCount = 0;
+  }
+
+  private queueCloudRetrySoon() {
+    this.cloudRetryTimer = setTimeout(() => {
+      this.cloudRetryTimer = null;
+      void this.flushCloudSave().catch((error: unknown) => {
+        console.warn("Queued cloud save failed; retry is scheduled.", error);
+      });
+    }, 1_500);
+  }
+
+  private createIdempotencyKey(): string {
+    return crypto.randomUUID();
+  }
+
+  private writeLocalSave(save: SaveDataV2) {
+    const cleaned = sanitizeSaveData(save);
+    if (!cleaned) throw new Error("Save cloud không vượt qua bước kiểm tra dữ liệu.");
+    if (this.isGuestMode) {
+      this.guestSaveMemory = cleaned;
+      return;
+    }
+    const storage = this.getStorage();
+    if (!storage) throw new Error("Không thể lưu save cloud vào bộ nhớ trình duyệt.");
+    storage.setItem(this.scopedKey(SAVE_KEY), JSON.stringify(cleaned));
   }
 
   clear() {
@@ -424,3 +670,6 @@ export class SaveSystem {
     }
   }
 }
+
+export type CloudSaveStatus = "idle" | "syncing" | "saved" | "offline" | "conflict" | "error";
+export type CloudRestoreResult = "cloud" | "local-needs-import" | "empty";

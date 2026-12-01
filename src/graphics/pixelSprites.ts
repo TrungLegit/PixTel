@@ -1,7 +1,8 @@
 import { hex } from "../vfx/pixelfx/core/color.js";
 import type { PixelfxActor } from "../vfx/pixelfxTypes";
 import { BIOME_CONFIGS } from "../data/worldConfig";
-import type { BiomeId, ClassId, HeroVisualLoadout } from "../data/types";
+import { EXPANSION_MAPS, getExpansionMapPalette } from "../data/maps";
+import type { BiomeId, ClassId, ExpansionMapId, HeroVisualLoadout } from "../data/types";
 import { buildAllNpcSprites, buildDynamicHeroFrames } from "./heroSprites";
 import { getPixelfxHeroCompiled } from "./pixelfxHeroModels";
 import { buildRichBuildings, buildRichInteractables, buildRichTileSet, type RichTileSet } from "./worldSprites";
@@ -639,6 +640,8 @@ class PixelSpriteAtlas {
   summons!: { turret: CompiledSprite; drone: CompiledSprite };
   tilesBleached!: Record<BiomeId, TileSet>;
   tilesRestored!: Record<BiomeId, TileSet>;
+  expansionTilesBleached!: Record<ExpansionMapId, TileSet>;
+  expansionTilesRestored!: Record<ExpansionMapId, TileSet>;
   buildings!: ReturnType<typeof buildRichBuildings>;
   interactables!: ReturnType<typeof buildRichInteractables> & ReturnType<typeof buildLoreAndTotemSprites>;
 
@@ -677,6 +680,20 @@ class PixelSpriteAtlas {
     for (const biome of Object.values(BIOME_CONFIGS)) {
       this.tilesBleached[biome.id] = buildRichTileSet(biome.id, biome.bleached, false);
       this.tilesRestored[biome.id] = buildRichTileSet(biome.id, biome.restored, true);
+    }
+    this.expansionTilesBleached = {} as Record<ExpansionMapId, TileSet>;
+    this.expansionTilesRestored = {} as Record<ExpansionMapId, TileSet>;
+    for (const map of Object.values(EXPANSION_MAPS)) {
+      this.expansionTilesBleached[map.id] = buildRichTileSet(
+        map.biome,
+        getExpansionMapPalette(map.id, false),
+        false
+      );
+      this.expansionTilesRestored[map.id] = buildRichTileSet(
+        map.biome,
+        getExpansionMapPalette(map.id, true),
+        true
+      );
     }
 
     this.buildings = buildRichBuildings();
