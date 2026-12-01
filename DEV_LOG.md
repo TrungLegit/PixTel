@@ -10,7 +10,7 @@
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
 - **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.7` — Solo Shrine Trials, Biên Niên Sử, Cosmetics & Co-op Revive, trên nền Guest Save An Toàn `v3.6`
-- **Commit mới nhất trên `main`:** Bản cập nhật gameplay `v3.5` (`2026-11-29`)
+- **Commit mới nhất trên `main`:** Bản bảo trì bundle / Project Brain sau `PIXTEL v3.7` (`2026-12-01`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
   - **PIXTEL v3.7 — Thử Thách Chơi Đơn, Nhật Ký Vui Nhộn, Cá Nhân Hóa & Cứu Đồng Đội:**
@@ -69,6 +69,18 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-01 01:35 UTC] — GitHub Copilot — Tối Ưu Bundle & Làm Sạch Project Brain
+- **Commit / Branch:** `main` (bản cập nhật hiện tại)
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Production Bundle & Project Brain Maintenance
+- **Đã làm (Done):**
+  - Chuyển các modal ít dùng sang `import()` theo nhu cầu, tách dữ liệu hướng dẫn tân thủ khỏi module UI để không kéo TutorialModal vào bundle khởi động.
+  - Chia chunk eager theo miền dữ liệu/đồ họa/hệ thống/VFX/thế giới/âm thanh/vendor; sửa cạnh chunk đồ họa–VFX, chunk JS lớn nhất còn `367.99 kB` (`143.04 kB` gzip), không còn cảnh báo kích thước hoặc vòng chunk.
+  - Sửa đủ 25 lỗi Project Brain: bổ sung mô tả/liên kết cho node mồ côi, thay cạnh trỏ `proj_pixtel` không tồn tại bằng liên kết preview hợp lệ, compact bản ghi trùng; lint hiện sạch.
+- **File chính đã sửa / thêm:** `vite.config.ts`, `src/main.ts`, `src/data/tutorialSteps.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/TutorialModal.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/*`
+- **Kiểm tra (Verified):** `npm run build` (TypeScript + Vite, không còn warning bundle/chunk cycle), `npm test` (**22/22**), `git diff --check`, Project Brain lint sạch; Playwright mở production preview, thử tải đủ 10 modal động và không có lỗi console.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Không có; logic gameplay, kích thước canvas 480×270 và làm nét pixel không đổi.
+- **Gợi ý bước tiếp theo (Next Steps):** Theo dõi dung lượng các chunk khi thêm nội dung lớn và giữ node graph sạch qua `brain lint`.
 
 ### [2026-12-01 01:09 UTC] — GitHub Copilot — Thử Thách Hậu Kỳ, Biên Niên Sử & Cứu Đồng Đội
 - **Commit / Branch:** `main`

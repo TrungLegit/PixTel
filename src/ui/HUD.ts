@@ -18,7 +18,7 @@ import {
 import { drawCodixelIcon, onCodixelReady } from "../graphics/codixelAtlas";
 import { ELEMENT_META } from "../data/elements";
 import { ELEMENT_DISPLAY } from "../systems/forgeSystem";
-import { BEGINNER_PRACTICE_STEPS } from "./TutorialModal";
+import { BEGINNER_PRACTICE_STEPS } from "../data/tutorialSteps";
 import { uiRarityFx } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";

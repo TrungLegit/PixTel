@@ -12,5 +12,19 @@ export default defineConfig({
   build: {
     target: "es2022",
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("/node_modules/")) return "vendor";
+          if (id.includes("/src/data/")) return "game-data";
+          if (id.endsWith("/src/vfx/uiRarityFx.ts")) return "game-graphics";
+          if (id.includes("/src/graphics/")) return "game-graphics";
+          if (id.includes("/src/systems/")) return "game-systems";
+          if (id.includes("/src/vfx/")) return "game-vfx";
+          if (id.includes("/src/world/")) return "game-world";
+          if (id.includes("/src/audio/")) return "game-audio";
+        },
+      },
+    },
   },
 });

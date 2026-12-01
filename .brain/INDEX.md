@@ -1,34 +1,34 @@
 # Project Brain Index
-*Generated: 2026-12-01T01:09:31.924089+00:00*
+*Generated: 2026-12-01T01:34:24.621376+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
 
 ## Main Modules
-- **src/** (199 files)
+- **src/** (200 files)
 - **.agents/** (38 files)
 - **public/** (37 files)
 - **(root)/** (14 files)
 - **preview for devs/** (10 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 101 links): Co-op-shared waypoint activation also records the first-color chronicle milestone and persists the shared unlock for the receiving player.
+- `file:src/game.ts` (file, 102 links): Gameplay runtime imports beginner-step data independently from the tutorial modal UI.
 - `file:src/data/types.ts` (file, 66 links): SaveDataV2 now has an optional, additive progression section for trial completions, chronicle IDs and selected cosmetics.
-- `file:tests/featureTests.ts` (file, 55 links): Regression verifies the final boss rematch shrine is hidden before the color/boss gate and interactable after it opens.
+- `file:tests/featureTests.ts` (file, 57 links): Feature regression suite imports beginner tutorial steps from the shared data module, keeping test assertions on the same canonical source as gameplay and HUD.
 - `file:src/systems/combat.ts` (file, 50 links): Added bounded underlevel and overlevel damage scaling while retaining stronger mitigation for underleveled challengers.
 - `file:public/sfx/manifest.json` (file, 33 links): Generated metadata manifest for all 16 dual-format (.ogg/.mp3) 22050Hz Mono -3dBFS Retro 16-bit SFX clips.
-- `file:src/ui/HUD.ts` (file, 31 links): A downed co-op player now sees a rescue-specific [F] prompt rather than a misleading nearby world-interaction prompt.
-- `file:src/main.ts` (file, 30 links): Bound Pause modal SFX volume slider and mute button to sfx.setVolume, sfx.toggleMute, and sfx.onChange.
+- `file:src/main.ts` (file, 32 links): Bootstraps PixTel and dynamically loads modal-only UI modules on demand, with stale-load guards and visible import errors.
+- `file:src/ui/HUD.ts` (file, 32 links): Renders the gameplay HUD and consumes beginner-step data directly, keeping the tutorial modal out of the eager import graph.
 - `file:src/ui/ItemReviewTooltip.ts` (file, 30 links): Triggered subtle rarity-aware item inspection SFX when opening the global item review scroll.
+- `file:src/data/enemies.ts` (file, 26 links): Added four Batch 1 mobs to the enemy roster, increasing the roster to 23 species.
 - `file:src/world/entities.ts` (file, 25 links): Player runtime can carry optional transient downed state for co-op rescue.
-- `file:src/audio/chiptuneSynth.ts` (file, 24 links): Softened local and co-op footstep playback with lower gain, gentler filtered transients, and longer throttle windows.
 
 ## Recent Decisions
+- **Split eager modules by runtime domain** (`decision:20261201013208-split-eager-modules-by`): The lazy modal chunks leave the eager game entry above Vite's 500 kB threshold, so split always-used data, graphics, systems, VFX, world, audio, and dependencies into stable domain chunks rather than suppressing the warning.
+- **Lazy-load optional UI screens to reduce bundle chunks** (`decision:20261201013105-lazyload-optional-ui-screens`): Load modal-only UI modules with dynamic imports when opened, and move shared beginner-step data out of TutorialModal so HUD/game do not eagerly pull the tutorial UI into the entry bundle. Preserve current modal behavior and report failed loads explicitly.
 - **Add additive solo trials, chronicle, and cosmetics** (`decision:20261201010033-add-additive-solo-trials`): Keep solo challenge and cosmetic progress in an optional sanitized progression save namespace; define trial and chronicle catalogs separately, use existing world interactions and statistics, and leave item/enemy schemas unchanged.
 - **Add host-validated co-op downed and revive flow** (`decision:20261201005637-add-hostvalidated-coop-downed`): In co-op, lethal damage enters a 20-second downed state instead of immediate respawn; a nearby teammate can request a revive once per 60 seconds, and the host validates both peer identity and current range before broadcasting recovery.
 - **Keep Guest progress ephemeral and account saves namespaced** (`decision:20261201004826-keep-guest-progress-ephemeral`): Guest progress remains in sessionStorage with an in-memory fallback and never reads legacy unscoped localStorage; authenticated progress is sanitized and namespaced per normalized username, while legacy account data is migrated non-destructively.
-- **Guided quest progression and co-op level fairness** (`decision:20261129143619-guided-quest-progression-and`): Auto-accept sequential main quests and guide players toward active objectives; use the sender's known co-op level for damage and apply level-gap and late-biome enemy scaling.
-- **Add secure player accounts and separate forge salvage RNG** (`decision:20261129140926-add-secure-player-accounts`): Implement account registration and login through the existing server using unique normalized usernames, salted scrypt password hashes, expiring bearer sessions, and account-scoped local saves; never persist passwords in the browser. Reduce footstep level and cadence at its source
 
 ## Stale Files (Need Re-reading)
 - `file:.brain/INDEX.md` (.brain/INDEX.md)
@@ -78,3 +78,4 @@
 - `file:.agents/skills/spritecook-generate-tilesets/SKILL.md` (.agents/skills/spritecook-generate-tilesets/SKILL.md)
 - `file:.agents/skills/spritecook-polish-sprites/.gitignore` (.agents/skills/spritecook-polish-sprites/.gitignore)
 - `file:.agents/skills/spritecook-polish-sprites/SKILL.md` (.agents/skills/spritecook-polish-sprites/SKILL.md)
+- `file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py)

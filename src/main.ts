@@ -2,23 +2,23 @@ import "@fontsource-variable/pixelify-sans";
 import { PixTelOpenWorldGame, type ModalId } from "./game";
 import { HomeScreenUI } from "./ui/HomeScreen";
 import { ClassSelectUI } from "./ui/ClassSelect";
-import { CutsceneModalUI, type CutscenePlayPayload } from "./ui/CutsceneModal";
 import { HudUI } from "./ui/HUD";
-import { DialogueModalUI } from "./ui/DialogueModal";
-import { InventoryModalUI } from "./ui/InventoryModal";
-import { StorageChestModalUI } from "./ui/StorageChestModal";
-import { ForgeModalUI } from "./ui/ForgeModal";
-import { GachaModalUI } from "./ui/GachaModal";
-import { WorldMapModalUI } from "./ui/WorldMapModal";
-import { QuestJournalModalUI } from "./ui/QuestJournalModal";
-import { TutorialModalUI, type TutorialTabId } from "./ui/TutorialModal";
-import { CoopModalUI } from "./ui/CoopModal";
 import { MobileTouchUI } from "./ui/MobileTouchUI";
 import { ItemReviewTooltip } from "./ui/ItemReviewTooltip";
 import { normalizeRoomCode } from "./net/protocol";
 import { installRopeFrameAssets } from "./graphics/ropeFrame";
 import { sfx } from "./audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
+import type { CutsceneModalUI, CutscenePlayPayload } from "./ui/CutsceneModal";
+import type { CoopModalUI } from "./ui/CoopModal";
+import type { DialogueModalUI } from "./ui/DialogueModal";
+import type { ForgeModalUI } from "./ui/ForgeModal";
+import type { GachaModalUI } from "./ui/GachaModal";
+import type { InventoryModalUI } from "./ui/InventoryModal";
+import type { QuestJournalModalUI } from "./ui/QuestJournalModal";
+import type { StorageChestModalUI } from "./ui/StorageChestModal";
+import type { TutorialModalUI, TutorialTabId } from "./ui/TutorialModal";
+import type { WorldMapModalUI } from "./ui/WorldMapModal";
 
 function bootstrap() {
   installRopeFrameAssets();
@@ -41,6 +41,8 @@ function bootstrap() {
   let coopModal: CoopModalUI;
   let mobileTouch: MobileTouchUI;
   let itemTooltip: ItemReviewTooltip;
+  let pendingRoomInvite: string | null = null;
+  let modalRequestId = 0;
 
   const game = new PixTelOpenWorldGame(canvas, {
     onHudUpdate: () => {
@@ -51,7 +53,8 @@ function bootstrap() {
       }
     },
     onToast: (msg, tone) => hud?.toast(msg, tone),
-    onModalChange: (modal: ModalId, payload?: unknown) => {
+    onModalChange: async (modal: ModalId, payload?: unknown) => {
+      const requestId = ++modalRequestId;
       itemTooltip?.hide();
       homeScreen?.hide();
       classSelect?.hide();
@@ -71,36 +74,74 @@ function bootstrap() {
       hud?.setVisible(game.running && !hideHud);
       mobileTouch?.update();
 
-      if (modal === "home") {
-        homeScreen.show();
-      } else if (modal === "class_select") {
-        const switching = Boolean((payload as { switching?: boolean } | undefined)?.switching);
-        classSelect.show(switching);
-      } else if (modal === "cutscene") {
-        cutsceneModal.show(payload as CutscenePlayPayload | undefined);
-      } else if (modal === "dialogue") {
-        const npcId = (payload as { npcId?: string } | undefined)?.npcId ?? "npc_elder";
-        dialogue.show(npcId);
-      } else if (modal === "inventory") {
-        inventory.show(payload as { quickSell?: boolean } | undefined);
-      } else if (modal === "stash") {
-        stashModal.show();
-      } else if (modal === "forge") {
-        forge.show();
-      } else if (modal === "gacha") {
-        gachaModal.show();
-      } else if (modal === "world_map") {
-        worldMap.show();
-      } else if (modal === "journal") {
-        journal.show(payload as { tab?: "quests" | "lore" | "cutscenes"; loreId?: string } | undefined);
-      } else if (modal === "tutorial") {
-        const initTab = (payload as { tab?: TutorialTabId } | undefined)?.tab;
-        tutorial.show(initTab);
-      } else if (modal === "coop") {
-        const code = (payload as { code?: string } | undefined)?.code;
-        coopModal.show(code);
-      } else if (modal === "pause") {
-        pauseModal.classList.remove("hidden");
+      try {
+        if (modal === "home") {
+          homeScreen.show();
+        } else if (modal === "class_select") {
+          const switching = Boolean((payload as { switching?: boolean } | undefined)?.switching);
+          classSelect.show(switching);
+        } else if (modal === "cutscene") {
+          const { CutsceneModalUI } = await import("./ui/CutsceneModal");
+          if (requestId !== modalRequestId) return;
+          cutsceneModal ??= new CutsceneModalUI(game);
+          cutsceneModal.show(payload as CutscenePlayPayload | undefined);
+        } else if (modal === "dialogue") {
+          const { DialogueModalUI } = await import("./ui/DialogueModal");
+          if (requestId !== modalRequestId) return;
+          dialogue ??= new DialogueModalUI(game);
+          const npcId = (payload as { npcId?: string } | undefined)?.npcId ?? "npc_elder";
+          dialogue.show(npcId);
+        } else if (modal === "inventory") {
+          const { InventoryModalUI } = await import("./ui/InventoryModal");
+          if (requestId !== modalRequestId) return;
+          inventory ??= new InventoryModalUI(game);
+          inventory.show(payload as { quickSell?: boolean } | undefined);
+        } else if (modal === "stash") {
+          const { StorageChestModalUI } = await import("./ui/StorageChestModal");
+          if (requestId !== modalRequestId) return;
+          stashModal ??= new StorageChestModalUI(game);
+          stashModal.show();
+        } else if (modal === "forge") {
+          const { ForgeModalUI } = await import("./ui/ForgeModal");
+          if (requestId !== modalRequestId) return;
+          forge ??= new ForgeModalUI(game);
+          forge.show();
+        } else if (modal === "gacha") {
+          const { GachaModalUI } = await import("./ui/GachaModal");
+          if (requestId !== modalRequestId) return;
+          gachaModal ??= new GachaModalUI(game);
+          gachaModal.show();
+        } else if (modal === "world_map") {
+          const { WorldMapModalUI } = await import("./ui/WorldMapModal");
+          if (requestId !== modalRequestId) return;
+          worldMap ??= new WorldMapModalUI(game);
+          worldMap.show();
+        } else if (modal === "journal") {
+          const { QuestJournalModalUI } = await import("./ui/QuestJournalModal");
+          if (requestId !== modalRequestId) return;
+          journal ??= new QuestJournalModalUI(game);
+          journal.show(payload as { tab?: "quests" | "lore" | "cutscenes"; loreId?: string } | undefined);
+        } else if (modal === "tutorial") {
+          const { TutorialModalUI } = await import("./ui/TutorialModal");
+          if (requestId !== modalRequestId) return;
+          tutorial ??= new TutorialModalUI(game);
+          const initTab = (payload as { tab?: TutorialTabId } | undefined)?.tab;
+          tutorial.show(initTab);
+        } else if (modal === "coop") {
+          const { CoopModalUI } = await import("./ui/CoopModal");
+          if (requestId !== modalRequestId) return;
+          coopModal ??= new CoopModalUI(game);
+          if (pendingRoomInvite) coopModal.setDraftCode(pendingRoomInvite);
+          const code = (payload as { code?: string } | undefined)?.code;
+          coopModal.show(code);
+        } else if (modal === "pause") {
+          pauseModal.classList.remove("hidden");
+        }
+      } catch (error) {
+        if (requestId === modalRequestId) {
+          console.error(`Failed to load the ${modal} screen`, error);
+          hud?.toast("Không thể tải giao diện này. Vui lòng thử lại.", "warn");
+        }
       }
     },
     onBossVictory: (worldBoss: boolean, bossName: string) => {
@@ -121,17 +162,7 @@ function bootstrap() {
 
   homeScreen = new HomeScreenUI(game);
   classSelect = new ClassSelectUI(game);
-  cutsceneModal = new CutsceneModalUI(game);
   hud = new HudUI(game);
-  dialogue = new DialogueModalUI(game);
-  inventory = new InventoryModalUI(game);
-  stashModal = new StorageChestModalUI(game);
-  forge = new ForgeModalUI(game);
-  gachaModal = new GachaModalUI(game);
-  worldMap = new WorldMapModalUI(game);
-  journal = new QuestJournalModalUI(game);
-  tutorial = new TutorialModalUI(game);
-  coopModal = new CoopModalUI(game);
   mobileTouch = new MobileTouchUI(game);
   itemTooltip = new ItemReviewTooltip(game);
 
@@ -156,7 +187,7 @@ function bootstrap() {
   if (roomParam) {
     const cleanCode = normalizeRoomCode(roomParam);
     if (cleanCode) {
-      coopModal.setDraftCode(cleanCode);
+      pendingRoomInvite = cleanCode;
       homeScreen.setPendingRoomInvite(cleanCode);
       classSelect.setPendingRoomInvite(cleanCode);
     }

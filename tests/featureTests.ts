@@ -54,7 +54,7 @@ import { GachaSystem } from "../src/systems/gachaSystem";
 import { BACKPACK_UPGRADES, InventorySystem, MAX_STASH_SLOTS, recalculatePlayerStats } from "../src/systems/inventorySystem";
 import { QuestSystem } from "../src/systems/questSystem";
 import { SaveSystem } from "../src/systems/saveSystem";
-import { BEGINNER_PRACTICE_STEPS } from "../src/ui/TutorialModal";
+import { BEGINNER_PRACTICE_STEPS } from "../src/data/tutorialSteps";
 import type { EnemyEntity, HazardEntity, PlayerEntity, ProjectileEntity, TurretEntity } from "../src/world/entities";
 import { findNearestInteractable } from "../src/world/interactables";
 import { WorldSpawner } from "../src/world/spawner";

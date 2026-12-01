@@ -81,7 +81,7 @@ import type {
   NetGamePacket,
   PlayerNetSnapshot,
 } from "./net/protocol";
-import { BEGINNER_PRACTICE_STEPS } from "./ui/TutorialModal";
+import { BEGINNER_PRACTICE_STEPS } from "./data/tutorialSteps";
 import { sfx, type FootstepSurfaceId } from "./audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
 
