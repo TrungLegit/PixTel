@@ -942,11 +942,11 @@ runTest("Combat Rhythm: 3-Step Combos, Dash-Offset, Chroma Dodge & Just-Charge",
   h.combat.performPrimaryAttack(h.ctx);
   assert.equal(h.player.comboStep, 2, "Dash-Offset preserves combo step from N1 -> N2");
 
-  // Just-Charge Lv2 stamina refund & hitstop
+  // Just-Charge Lv2 stamina & hitstop
   h.player.stamina = 80;
   const hsBefore = h.getHitstopTotal();
   h.combat.performChargedAttack(h.ctx, true);
-  assert.equal(h.player.stamina, 80 - 16, "Just-Charge costs 16 net Stamina (22 - 6 refund)");
+  assert.equal(h.player.stamina, 80 - 20, "Just-Charge costs 20 net Stamina (26 - 6 refund)");
   assert.ok(h.getHitstopTotal() > hsBefore, "Just-Charge triggers crisp hitstop");
 
   // Prism Knight Just-Parry
@@ -957,6 +957,44 @@ runTest("Combat Rhythm: 3-Step Combos, Dash-Offset, Chroma Dodge & Just-Charge",
   h.combat.damagePlayer(h.ctx, 50, h.player.x + 20, h.player.y);
   assert.equal(h.player.hp, hpBefore, "Just-Parry blocks all damage");
   assert.ok(h.player.skillCd <= fullCd * 0.51, "Just-Parry halves [E] cooldown");
+});
+
+runTest("LMB pressure, charged counter interrupt, reaction interrupt, and guard crack", () => {
+  const h = makeTestHarness("prism_knight");
+  h.spawner.enemies.length = 0;
+  const target = spawnDummyEnemy(h.spawner, h.player.x + 24, h.player.y, "quartz_stalker");
+  target.bleachShield = 0;
+  target.maxBleachShield = 0;
+  h.player.stamina = 40;
+
+  for (let i = 0; i < 3; i++) {
+    h.player.atkCd = 0;
+    h.combat.performPrimaryAttack(h.ctx);
+  }
+  assert.ok((target.counterWindupTime ?? 0) > 0, "A full LMB combo telegraphs the elite counter");
+  assert.equal(h.player.stamina, 46, "Only the combo finisher refunds stamina");
+
+  const hpBeforeCharge = target.hp;
+  h.player.atkCd = 0;
+  h.combat.performChargedAttack(h.ctx);
+  assert.equal(target.counterWindupTime, 0, "A charged strike interrupts the counter windup");
+  assert.ok(target.vulnTime >= 2.4, "Interrupting the counter opens a brief weakpoint");
+  assert.ok(target.hp < hpBeforeCharge, "Charged strike damages the countering enemy");
+
+  const reactiveTarget = spawnDummyEnemy(h.spawner, h.player.x + 30, h.player.y, "quartz_stalker");
+  reactiveTarget.element = "ice";
+  reactiveTarget.elementTime = 5;
+  reactiveTarget.counterWindupTime = 0.5;
+  reactiveTarget.reactionIcd = 0;
+  h.combat.damageEnemy(h.ctx, reactiveTarget, 20, false, "hit-fire", "fire", 0, 0, 1, false, "light");
+  assert.equal(reactiveTarget.counterWindupTime, 0, "An elemental reaction interrupts the counter windup");
+  assert.ok(reactiveTarget.vulnTime >= 2.4, "Reaction interruption opens a weakpoint");
+
+  reactiveTarget.guardTime = 2;
+  h.combat.damageEnemy(h.ctx, reactiveTarget, 20, false, "hit-cyan", undefined, 0, 0, 1, false, "light");
+  assert.ok(reactiveTarget.guardTime > 0, "Light attacks do not break an enemy guard");
+  h.combat.damageEnemy(h.ctx, reactiveTarget, 20, false, "hit-cyan", undefined, 0, 0, 1, false, "skill");
+  assert.equal(reactiveTarget.guardTime, 0, "A skill cracks the guard instead of being reduced");
 });
 
 // ============================================================================
@@ -1150,13 +1188,10 @@ runTest("Boss System: Elemental Weakness, Phase 2 Classic & Phase 3 Primordial T
 
   const hpBeforeSuper = eraser.hp;
   const p3Totems = h.spawner.arenaTotems.slice(0, 2);
-  for (const tot of p3Totems) {
-    h.player.x = tot.x - 10;
-    h.player.y = tot.y;
-    h.player.aimAngle = 0;
-    h.player.atkCd = 0;
-    h.combat.performPrimaryAttack(h.ctx);
-  }
+  h.combat.lightArenaTotemByIndex(h.ctx, 0, "fire");
+  assert.equal(p3Totems[0].lit, false, "Phase 3 rejects an unrelated element");
+  h.combat.lightArenaTotemByIndex(h.ctx, 0, p3Totems[0].element);
+  h.combat.lightArenaTotemByIndex(h.ctx, 1, p3Totems[1].element);
   assert.equal(h.spawner.arenaTotems.length, 0, "Lighting 2 Primordial Totems completes Super Convergence");
   assert.ok(eraser.hp <= hpBeforeSuper - Math.round(eraser.maxHp * 0.11), "Super Convergence deals 12% Max HP True Damage");
   assert.ok(eraser.stunTime >= 5.0, "Super Convergence stuns The Eraser for 5.2s");

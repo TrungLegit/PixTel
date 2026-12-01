@@ -25,6 +25,7 @@ import type {
   EnemyEntity,
   HazardEntity,
   PlayerEntity,
+  PlayerHitStyle,
   ProjectileEntity,
   TurretEntity,
 } from "../world/entities";
@@ -80,6 +81,7 @@ export interface CombatContext {
     kbX: number;
     kbY: number;
     poiseMult: number;
+    hitStyle: PlayerHitStyle;
   }) => void;
   onCoopClientLightTotem?: (totemIdx: number, element?: ElementType) => void;
   onCoopEnemyKilled?: (kill: {
@@ -129,6 +131,80 @@ const ELEMENT_HIT_PRESET: Record<ElementType, string> = {
  * - 4 Classes with 3-step N1->N2->N3 combos, Dash-Offset, Chroma Dodge, Quick/Just-Charge & Just-Parry
  * - Bleach Shield poise breaking, 4 Bosses & 3-Phase The Eraser with Phase 2/3 Elemental Totems
  */
+interface EnemyCounterProfile {
+  threshold: number;
+  pressureWindow: number;
+  windup: number;
+  range: number;
+  halfCone: number;
+  damageMult: number;
+  cooldown: number;
+  vulnerableTime: number;
+}
+
+const ENEMY_COUNTER_PROFILES: Record<string, EnemyCounterProfile> = {
+  quartz_stalker: {
+    threshold: 3,
+    pressureWindow: 2.8,
+    windup: 0.62,
+    range: 38,
+    halfCone: 0.82,
+    damageMult: 0.72,
+    cooldown: 3.5,
+    vulnerableTime: 2.2,
+  },
+  root_golem: {
+    threshold: 4,
+    pressureWindow: 3.2,
+    windup: 0.78,
+    range: 46,
+    halfCone: 1.0,
+    damageMult: 0.84,
+    cooldown: 4.2,
+    vulnerableTime: 2.6,
+  },
+  quartz_knight: {
+    threshold: 4,
+    pressureWindow: 3.0,
+    windup: 0.7,
+    range: 48,
+    halfCone: 0.9,
+    damageMult: 0.96,
+    cooldown: 4.0,
+    vulnerableTime: 2.5,
+  },
+  amber_warrior: {
+    threshold: 4,
+    pressureWindow: 3.0,
+    windup: 0.82,
+    range: 54,
+    halfCone: 1.0,
+    damageMult: 1.05,
+    cooldown: 4.2,
+    vulnerableTime: 2.8,
+  },
+  void_gatekeeper: {
+    threshold: 4,
+    pressureWindow: 3.0,
+    windup: 0.72,
+    range: 48,
+    halfCone: 0.92,
+    damageMult: 0.92,
+    cooldown: 4.0,
+    vulnerableTime: 2.6,
+  },
+  chrono_arbiter: {
+    threshold: 3,
+    pressureWindow: 2.6,
+    windup: 0.6,
+    range: 50,
+    halfCone: 0.88,
+    damageMult: 0.98,
+    cooldown: 3.8,
+    vulnerableTime: 2.4,
+  },
+};
+
 export class CombatSystem {
   private lastLevelWarnTime = 0;
   private fallbackItemEffects = new ItemEffectSystem();
@@ -411,7 +487,8 @@ export class CombatSystem {
         "hit-cyan",
         bonusElem,
         isFinisher ? 1.25 : 0.8,
-        isFinisher
+        isFinisher,
+        isFinisher ? "heavy" : "light"
       );
       player.chromaCounterTimer = 0;
       return;
@@ -478,7 +555,8 @@ export class CombatSystem {
         knightElem ? ELEMENT_HIT_PRESET[knightElem] : "hit-cyan",
         knightElem,
         isFinisher ? 1.65 : 1.0,
-        isFinisher
+        isFinisher,
+        isFinisher ? "heavy" : "light"
       );
       if (isFinisher) ctx.addShake(2.2);
       player.chromaCounterTimer = 0;
@@ -526,6 +604,7 @@ export class CombatSystem {
         element: elem,
         hitPreset: ELEMENT_HIT_PRESET[elem],
         poiseMult: isFinisher ? 1.4 : 1.0,
+        hitStyle: isFinisher ? "heavy" : "light",
       });
       player.chromaCounterTimer = 0;
       return;
@@ -587,6 +666,7 @@ export class CombatSystem {
             element: rogueElem ?? "wind",
             hitPreset: ELEMENT_HIT_PRESET[rogueElem ?? "wind"],
             poiseMult: 0.85,
+            hitStyle: isFinisher ? "heavy" : "light",
           });
         }
       }
@@ -601,7 +681,8 @@ export class CombatSystem {
         rogueElem ? ELEMENT_HIT_PRESET[rogueElem] : "hit-gold",
         rogueElem,
         isFinisher ? 1.35 : 1.0,
-        isFinisher
+        isFinisher,
+        isFinisher ? "heavy" : "light"
       );
 
       if (player.cloneTime > 0) {
@@ -645,7 +726,8 @@ export class CombatSystem {
           "hit-gold",
           rogueElem,
           0.75,
-          false
+          false,
+          isFinisher ? "heavy" : "light"
         );
       }
       player.chromaCounterTimer = 0;
@@ -683,6 +765,7 @@ export class CombatSystem {
         hitPreset: "zap-hit",
         canOverclockTurret: true,
         poiseMult: isFinisher ? 1.35 : 1.0,
+        hitStyle: isFinisher ? "heavy" : "light",
       });
       player.chromaCounterTimer = 0;
     }
@@ -769,7 +852,7 @@ export class CombatSystem {
   performChargedAttack(ctx: CombatContext, justCharge = false) {
     const { player, vfx } = ctx;
     const costFactor = Math.max(0.55, 1 + (player.staminaCostPct || 0) / 100);
-    const stamCost = Math.max(10, Math.round(22 * costFactor));
+    const stamCost = Math.max(10, Math.round(26 * costFactor));
 
     if (player.stamina < stamCost - 4) {
       this.performPrimaryAttack(ctx);
@@ -778,7 +861,7 @@ export class CombatSystem {
 
     const netCost = justCharge ? Math.max(4, stamCost - 6) : stamCost;
     player.stamina = Math.max(0, player.stamina - netCost);
-    player.staminaRegenDelay = 0.7;
+    player.staminaRegenDelay = 0.9;
     player.atkCd = 0.4;
     player.quickChargeTimer = 0;
 
@@ -838,7 +921,8 @@ export class CombatSystem {
         "hit-cyan",
         bonusElem,
         poiseMult,
-        true
+        true,
+        "heavy"
       );
       player.chromaCounterTimer = 0;
       return;
@@ -897,7 +981,8 @@ export class CombatSystem {
         ELEMENT_HIT_PRESET[slamElem],
         slamElem,
         poiseMult * 1.4,
-        true
+        true,
+        "heavy"
       );
       player.chromaCounterTimer = 0;
       return;
@@ -2243,6 +2328,7 @@ export class CombatSystem {
       hitPreset?: string;
       canOverclockTurret?: boolean;
       poiseMult?: number;
+      hitStyle?: PlayerHitStyle;
       homing?: boolean;
       ignoreUid?: number;
     }
@@ -2270,6 +2356,7 @@ export class CombatSystem {
       canOverclockTurret: p.canOverclockTurret,
       hitPreset: p.hitPreset,
       poiseMult: p.poiseMult,
+      hitStyle: p.hitStyle,
     });
   }
 
@@ -2284,7 +2371,8 @@ export class CombatSystem {
     hitPreset: string,
     element?: ElementType,
     poiseMult = 1.0,
-    isFinisher = false
+    isFinisher = false,
+    hitStyle: PlayerHitStyle = isFinisher ? "heavy" : "light"
   ) {
     const { spawner, player } = ctx;
     let hitAny = false;
@@ -2316,15 +2404,15 @@ export class CombatSystem {
           element,
           dx / (d || 1),
           dy / (d || 1),
-          poiseMult
+          poiseMult,
+          false,
+          hitStyle
         );
         hitAny = true;
       }
     }
 
-    if (hitAny) {
-      player.stamina = Math.min(player.maxStamina, player.stamina + (isFinisher ? 6 : 3));
-    }
+    if (hitAny && isFinisher) player.stamina = Math.min(player.maxStamina, player.stamina + 6);
 
     // Light Arena Chroma Totems (The Eraser Boss Phase 2/3)
     this._checkHitArenaTotems(ctx, ox, oy, range + 10, element);
@@ -2425,6 +2513,19 @@ export class CombatSystem {
     hitElem?: ElementType
   ) {
     if (totem.lit) return;
+    const meta = ELEMENT_META[totem.element];
+    const eraser = ctx.spawner.enemies.find((e) => e.defId === "boss_the_eraser");
+    if (
+      (eraser?.phase ?? 0) >= 3 &&
+      hitElem !== "prism" &&
+      (!hitElem || normalizeElement(hitElem) !== totem.element)
+    ) {
+      ctx.vfx.spawnDamageText(totem.x, totem.y - 14, `CẦN ${meta.shortLabel}!`, {
+        color: "#ff6655",
+      });
+      sfx.playBlock();
+      return;
+    }
     if (ctx.isCoopGuest) {
       const idx = ctx.spawner.arenaTotems.indexOf(totem as never);
       totem.hitFlash = 0.25;
@@ -2437,7 +2538,6 @@ export class CombatSystem {
     }
     totem.lit = true;
     totem.hitFlash = 0.25;
-    const meta = ELEMENT_META[totem.element];
     const reactedOnStrike =
       hitElem !== undefined && normalizeElement(hitElem) !== totem.element;
 
@@ -2573,7 +2673,8 @@ export class CombatSystem {
     kbX = 0,
     kbY = 0,
     poiseMult = 1.0,
-    fromPassive = false
+    fromPassive = false,
+    hitStyle: PlayerHitStyle = poiseMult >= 1.55 ? "heavy" : poiseMult >= 1.25 ? "skill" : "light"
   ) {
     const idx = ctx.spawner.enemies.indexOf(e);
     if (idx < 0) return;
@@ -2596,6 +2697,7 @@ export class CombatSystem {
         kbX,
         kbY,
         poiseMult,
+        hitStyle,
       });
       return;
     }
@@ -2632,7 +2734,7 @@ export class CombatSystem {
           : 1.0;
     let mitigated = Math.max(2, Math.round(rawDamage * defMult * gapMult)) + decayChip;
     if (e.vulnTime > 0) {
-      mitigated = Math.round(mitigated * 1.38);
+      mitigated = Math.round(mitigated * 1.38 * (hitStyle === "light" ? 1 : 1.2));
     }
 
     if (gapMult < 0.7 && Date.now() - this.lastLevelWarnTime > 4500) {
@@ -2646,8 +2748,9 @@ export class CombatSystem {
         normEl && (normEl === edef?.elementWeakness || normEl === "quake" || normEl === "prism")
           ? 1.3
           : 1.0;
+      const stylePoise = hitStyle === "heavy" ? 1.55 : hitStyle === "skill" ? 1.3 : 0.72;
       const poiseBreak = Math.round(
-        rawDamage * poiseMult * weaknessBonus * (1 + (ctx.player.poiseBreakPct || 0) / 100)
+        rawDamage * poiseMult * stylePoise * weaknessBonus * (1 + (ctx.player.poiseBreakPct || 0) / 100)
       );
       e.bleachShield = Math.max(0, e.bleachShield - poiseBreak);
       mitigated = Math.max(1, Math.round(mitigated * 0.55));
@@ -2658,12 +2761,18 @@ export class CombatSystem {
     }
 
     if (e.guardTime > 0) {
-      mitigated = Math.max(1, Math.round(mitigated * 0.55));
-      ctx.vfx.spawnPooled(e.defId === "root_golem" ? "hit-poison" : "hit-cyan", {
-        x: e.x,
-        y: e.y - 8,
-        scale: 0.72,
-      });
+      if (hitStyle === "light") {
+        mitigated = Math.max(1, Math.round(mitigated * 0.55));
+        ctx.vfx.spawnPooled(e.defId === "root_golem" ? "hit-poison" : "hit-cyan", {
+          x: e.x,
+          y: e.y - 8,
+          scale: 0.72,
+        });
+      } else {
+        e.guardTime = 0;
+        ctx.vfx.spawnPooled("crit-gold", { x: e.x, y: e.y - 8, scale: 0.78 });
+        ctx.vfx.spawnDamageText(e.x, e.y - 18, "GUARD CRACK!", { crit: true, color: "#ffe066" });
+      }
     }
 
     e.hp -= mitigated;
@@ -2725,6 +2834,11 @@ export class CombatSystem {
       this._applyElement(ctx, e, element);
     }
 
+    if (!fromPassive && (hitStyle === "heavy" || hitStyle === "skill")) {
+      this._interruptCounter(ctx, e, hitStyle === "heavy" ? "PARRY BREAK!" : "SKILL BREAK!");
+    }
+    if (!fromPassive) this._registerCounterPressure(ctx, e, hitStyle);
+
     if (!fromPassive) {
       this._fx(ctx).onHit(ctx, e, mitigated, crit, {
         fromPassive,
@@ -2737,6 +2851,50 @@ export class CombatSystem {
     if (e.hp <= 0) {
       this._killEnemy(ctx, e);
     }
+  }
+
+  private _registerCounterPressure(ctx: CombatContext, e: EnemyEntity, hitStyle: PlayerHitStyle) {
+    const profile = ENEMY_COUNTER_PROFILES[e.defId];
+    if (
+      !profile ||
+      hitStyle === "skill" ||
+      (e.counterWindupTime ?? 0) > 0 ||
+      e.hp <= 0 ||
+      e.stunTime > 0 ||
+      (e.counterCooldown ?? 0) > 0
+    ) {
+      return;
+    }
+    if ((e.counterPressureTimer ?? 0) <= 0) e.counterPressure = 0;
+    e.counterPressure = (e.counterPressure ?? 0) + 1;
+    e.counterPressureTimer = profile.pressureWindow;
+    if (e.counterPressure < profile.threshold) return;
+
+    e.counterPressure = 0;
+    e.counterWindupTime = profile.windup;
+    e.counterAngle = Math.atan2(ctx.player.y - e.y, ctx.player.x - e.x);
+    e.alertTimer = profile.windup;
+    e.aiTimer = Math.max(e.aiTimer, profile.windup);
+    ctx.vfx.spawnDamageText(e.x, e.y - 18, "!", { crit: true, color: "#ff6655" });
+    ctx.vfx.spawnLive("pixtel/boss-telegraph", {
+      x: e.x,
+      y: e.y,
+      options: { radius: profile.range, shape: "circle", palette: PAL.fire },
+      priority: 4,
+      maxLife: profile.windup,
+    });
+  }
+
+  private _interruptCounter(ctx: CombatContext, e: EnemyEntity, label: string) {
+    if ((e.counterWindupTime ?? 0) <= 0) return;
+    e.counterWindupTime = 0;
+    e.counterPressure = 0;
+    e.counterCooldown = 2.2;
+    e.stunTime = Math.max(e.stunTime, 0.42);
+    e.vulnTime = Math.max(e.vulnTime, 2.4);
+    ctx.vfx.spawnPooled("crit-gold", { x: e.x, y: e.y - 8, scale: 0.9 });
+    ctx.vfx.spawnDamageText(e.x, e.y - 20, label, { crit: true, color: "#ffe066" });
+    ctx.addHitstop(0.035);
   }
 
   private _triggerGuardBreak(ctx: CombatContext, e: EnemyEntity) {
@@ -2828,6 +2986,7 @@ export class CombatSystem {
     const existing = e.element ? normalizeElement(e.element) : null;
 
     if (existing && existing !== incoming && e.reactionIcd <= 0) {
+      this._interruptCounter(ctx, e, "REACTION!");
       e.reactionIcd = 0.52;
       const coatingBonus = ctx.player.coatingTime > 0 ? 20 : 0;
       const bloomBonus = ctx.player.chromaBloomBonusTime > 0 ? 15 : 0;
@@ -4245,6 +4404,52 @@ export class CombatSystem {
       if (e.enrageBuffTime > 0) e.enrageBuffTime = Math.max(0, e.enrageBuffTime - dt);
       if (e.guardTime > 0) e.guardTime = Math.max(0, e.guardTime - dt);
       if (e.dashTime > 0) e.dashTime = Math.max(0, e.dashTime - dt);
+      if (e.counterCooldown && e.counterCooldown > 0) {
+        e.counterCooldown = Math.max(0, e.counterCooldown - dt);
+      }
+      if (e.counterPressureTimer && e.counterPressureTimer > 0) {
+        e.counterPressureTimer = Math.max(0, e.counterPressureTimer - dt);
+        if (e.counterPressureTimer === 0) e.counterPressure = 0;
+      }
+      if (e.counterWindupTime && e.counterWindupTime > 0) {
+        if (e.stunTime > 0 || e.rootTime > 0) {
+          e.counterWindupTime = 0;
+        } else {
+          e.counterWindupTime = Math.max(0, e.counterWindupTime - dt);
+          if (e.counterWindupTime === 0 && e.hp > 0) {
+            const profile = ENEMY_COUNTER_PROFILES[e.defId];
+            if (profile) {
+              const angle = e.counterAngle ?? Math.atan2(player.y - e.y, player.x - e.x);
+              const dir = this._toDirectionalVfx(angle, 0.7);
+              e.counterCooldown = profile.cooldown;
+              e.vulnTime = Math.max(e.vulnTime, profile.vulnerableTime);
+              e.counterPressure = 0;
+              vfx.spawnLive("melee/heavy-cleave", {
+                x: e.x,
+                y: e.y - 12,
+                angle: dir.angle,
+                flip: dir.flip,
+                maxLife: 0.42,
+                options: { palette: PAL.fire, radius: profile.range },
+                priority: 4,
+              });
+              const hpBefore = player.hp;
+              this._enemyConeHitPlayer(
+                ctx,
+                e,
+                angle,
+                profile.range,
+                profile.halfCone,
+                profile.damageMult
+              );
+              if (player.hp < hpBefore) {
+                ctx.addShake(2.4);
+                ctx.addHitstop(0.04);
+              }
+            }
+          }
+        }
+      }
       if (e.animTime > 0) {
         e.animTime = Math.max(0, e.animTime - dt);
         const animProgress = Math.min(1, Math.max(0, 1 - e.animTime / Math.max(0.05, e.animDuration)));
@@ -5579,6 +5784,21 @@ export class CombatSystem {
         e.guardTime = 2.8;
         if (e.maxBleachShield > 0 && e.bleachShield < e.maxBleachShield * 0.4) {
           e.bleachShield = Math.min(e.maxBleachShield, e.bleachShield + Math.round(e.maxBleachShield * 0.25));
+        }
+        for (const ally of ctx.spawner.enemies) {
+          if (ally === e || ally.hp <= 0 || Math.hypot(ally.x - e.x, ally.y - e.y) > 76) continue;
+          ally.guardTime = Math.max(ally.guardTime, 2.1);
+          ally.enrageBuffTime = Math.max(ally.enrageBuffTime, 3.0);
+          vfx.spawnLive("impacts/shield-block", {
+            x: ally.x,
+            y: ally.y - 4,
+            follow: ally,
+            offsetY: -4,
+            options: { palette: PAL.neon },
+            priority: 3,
+            maxLife: 0.46,
+          });
+          vfx.spawnDamageText(ally.x, ally.y - 18, "RUNE GUARD", { color: "#d9a6ff" });
         }
         vfx.spawnLive("impacts/shield-block", {
           x: e.x,

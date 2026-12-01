@@ -255,7 +255,14 @@ export interface EnemyEntity {
   bleedStacks?: number;
   bleedTime?: number;
   bleedTick?: number;
+  counterPressure?: number;
+  counterPressureTimer?: number;
+  counterWindupTime?: number;
+  counterCooldown?: number;
+  counterAngle?: number;
 }
+
+export type PlayerHitStyle = "light" | "heavy" | "skill";
 
 export interface ArenaTotemEntity {
   uid: number;
@@ -287,6 +294,7 @@ export interface ProjectileEntity {
   canOverclockTurret?: boolean;
   hitPreset?: string;
   poiseMult?: number;
+  hitStyle?: PlayerHitStyle;
   turnRate?: number;
   boomerangTime?: number;
   spawnHazardOnHit?: "moss_pool" | "volt_snare";

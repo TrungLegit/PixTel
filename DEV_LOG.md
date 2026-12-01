@@ -9,10 +9,14 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.7` + Phase 4 — MapRegistry (đang triển khai; Phase 1/2 cần nghiệm thu dịch vụ thật và Guild chat sẽ nối ở Phase 3)
-- **Commit mới nhất trên `main`:** Bản bảo trì bundle / Project Brain sau `PIXTEL v3.7` (`2026-12-01`)
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8` — Combat Rhythm & Counterplay, đồng thời tiếp tục Phase 4 — MapRegistry (Phase 1/2 còn nghiệm thu dịch vụ thật; Guild chat sẽ nối ở Phase 3)
+- **Commit mới nhất trên `main`:** `PIXTEL v3.8` và Phase 4 Gateway map instances (`2026-12-01`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **PIXTEL v3.8 — Nhịp Chiến Đấu & Khắc Chế Spam LMB:**
+    - Một nhóm tinh anh/Boss có ngưỡng áp lực đòn thường, báo trước phản đòn rồi để lộ điểm yếu; Tụ Lực, kỹ năng vũ khí `[E]` hoặc phản ứng nguyên tố có thể ngắt nhịp và mở cơ hội dồn sát thương.
+    - Đòn LMB thường không còn hoàn Stamina theo từng hit; finisher vẫn có thưởng, trong khi Tụ Lực và Dash có chi phí/hồi Stamina rõ ràng. Guard và Trụ Eraser Phase 3 yêu cầu nhịp/Nguyên tố phù hợp; Void Gatekeeper hỗ trợ cường hóa đồng minh gần đó.
+    - Đồng bộ marker phản đòn và kiểu hit giữa các máy Co-op bằng trường runtime/packet tùy chọn; không đổi schema item, enemy definition hay save.
   - **Phase 1 — Supabase Auth, Cloud Save & nền tảng triển khai (đã áp dụng migration trên Supabase, chưa nghiệm thu đầy đủ):**
     - Thay luồng tài khoản tự host bằng Supabase Auth email; profile có username duy nhất, guest/offline vẫn dùng được và save local cũ được người chơi chủ động nhập.
     - Thêm SaveDataV3, cloud-save repository adapter, version check, idempotency, giới hạn 64 KB, migration SQL và RLS; client chỉ đọc dữ liệu của chính mình, ghi save qua server.
@@ -20,11 +24,11 @@
     - Đã kết nối project Supabase `PixTel Database`, áp dụng migration profile/cloud-save, social/moderation và quyền đọc backend; secret key có thể đọc profile, anon client bị RLS chặn. Chưa chạy pgTAP RLS suite trên Supabase; đã xác nhận hai quyền qua REST. Chưa cấu hình Render; Supabase CLI/Docker không có trong môi trường hiện tại.
   - **Phase 2 — Gateway & Chat (đang triển khai, chưa nghiệm thu):**
     - Có 5 shard tên riêng, tối đa 50 người/shard; sau đăng nhập, người chơi chọn shard rồi mới đến chọn Class/bắt đầu. Danh sách server hiển thị online/capacity và tự làm mới mỗi 15 giây.
-    - Đã thêm protocol version, xác thực access token khi vào Gateway, presence theo server/map, chat Thế Giới/Khu Vực/Thì Thầm, lọc nội dung cơ bản và reconnect có jitter.
+    - Đã thêm protocol version, xác thực access token khi vào Gateway, presence theo server/map/instance, chat Thế Giới/Khu Vực/Thì Thầm, lọc nội dung cơ bản và reconnect có jitter.
     - Chat panel hiện trong gameplay cả khi Guest/offline; public channels cần tài khoản + Gateway, còn chat Tổ Đội khả dụng qua phòng Co-op. Gửi khi chưa kết nối được báo lý do.
     - Đã bổ sung danh sách bạn bè/chặn, report có rate-limit và mute có thời hạn; Guild chat phụ thuộc hệ bang hội Phase 3. Migration social/RLS và dịch vụ Render/Supabase vẫn cần nghiệm thu thật.
   - **Phase 4 — MapRegistry (đang triển khai):**
-    - Đã tạo registry metadata cho 5 vùng hiện tại, yêu cầu cấp, độ khó, spawn count/dải cấp quái, waypoint hồi sinh, camp/quái/boss, rương, tài nguyên và liên kết portal; Gateway chỉ chấp nhận map IDs trong registry.
+    - Đã tạo registry metadata cho 5 vùng hiện tại, yêu cầu cấp, độ khó, spawn count/dải cấp quái, waypoint hồi sinh, camp/quái/boss, rương, tài nguyên và liên kết portal; Gateway v2 chấp nhận mọi MapId trong catalog.
     - Cổng `[F]` tại các lối Town đã hoạt động: kiểm tra cấp tối thiểu, cảnh báo cấp khuyến nghị, chuyển tới waypoint đích, cập nhật Gateway presence và lưu vị trí. Drop lookup hiện kiểm tra enemy có thuộc biome đã đăng ký; vẫn giữ API cũ tương thích.
     - Save V2 cũ được chuyển về Town và đặt lại điểm hồi sinh Town, vẫn giữ quest/inventory; Save V3 mới có MapId được kiểm tra theo catalog, Save V3 cũ suy map từ tọa độ. Có kiểm thử 100k lần cho xác suất drop và lệnh xuất JSON theo map. Catalog mở rộng có Đầm Lầy, Bãi Biển, Hang Băng và Núi Lửa; terrain generator, palette, renderer, solo portal travel, camp quái/mỏ/rương, boss encounters, waypoint/respawn theo map, Town safe-zone và bản đồ [M] có discovery/fast travel đã có. Gateway v2 chấp nhận catalog MapId, tự gán tối đa 20 người cho mỗi instance và cô lập presence/chat Khu Vực theo instance; loot server-authoritative/độc quyền/pity và export còn thiếu.
   - **PIXTEL v3.7 — Thử Thách Chơi Đơn, Nhật Ký Vui Nhộn, Cá Nhân Hóa & Cứu Đồng Đội:**
@@ -333,7 +337,17 @@
 - **Kiểm tra (Verified):** `npm test` (**22/22**), `npm run typecheck`, `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs` và `git diff --check` đều pass; smoke test `/healthz` và `/status` trả HTTP 200.
 - **Lưu ý / Handoff (Breaking changes / Đang dở):** Supabase CLI/Docker không có sẵn nên migration/RLS chưa được chạy local; chưa cấu hình credentials hoặc deploy lên Supabase/Render. Cần tạo project và secrets theo `docs/DEPLOYMENT.md`. `JWT_SECRET` hiện được giữ trong mẫu cấu hình nhưng chưa dùng vì Supabase Auth quản lý token.
 - **Gợi ý bước tiếp theo (Next Steps):** Cấu hình Supabase và Render, chạy migration/RLS tests, điền GitHub Variables/Secrets, sau đó nghiệm thu đăng ký, import/cloud save, reconnect và thử restore backup. Dừng tại Phase 1, chờ duyệt trước phase kế.
-
+### [2026-12-01 08:45 UTC] — GitHub Copilot — Nhịp Chiến Đấu & Khắc Chế Spam LMB
+- **Commit / Branch:** `main` (Combat Rhythm update)
+- **Giai đoạn / Version:** `PIXTEL v3.8` — Combat Rhythm & Counterplay
+- **Đã làm (Done):**
+  - Thêm pressure counter có telegraph cho nhóm tinh anh/Boss; người chơi có thể né bằng Dash hoặc ngắt bằng Tụ Lực, `[E]` và phản ứng nguyên tố, sau đó khai thác weakpoint.
+  - Phân loại đòn `light` / `heavy` / `skill` cho guard, poise và đồng bộ Co-op; LMB thường không còn hoàn Stamina mỗi hit, chỉ finisher có hồi, Tụ Lực cần thêm Stamina.
+  - Làm rõ nguyên tố bắt buộc cho Trụ Eraser Phase 3 và thêm hành vi Void Gatekeeper cường hóa đồng minh; giữ nguyên schema items/enemies/save.
+- **File chính đã sửa / thêm:** `src/systems/combat.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `src/game.ts`, `src/ui/HUD.ts`, `tests/featureTests.ts`, `.brain/*`
+- **Kiểm tra (Verified):** `npm run typecheck`; `npm test` (**23/23**); `npm run build` (chunk lớn nhất `367.99 kB`, không có cảnh báo); `git diff --check`; gameplay Playwright trên canvas `480×270`: LMB đủ nhịp kích hoạt telegraph, counter trúng gây sát thương, Dash canh nhịp né và hoàn Stamina, Tụ Lực/[E] ngắt counter, `[Q]` gây sát thương theo tick; console không lỗi/cảnh báo.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Gameplay kiểm tra trực tiếp trên Prism Knight ở local; profile counter và đồng bộ cần được cân bằng thêm khi co-op nhiều người / các Class khác.
+- **Gợi ý bước tiếp theo (Next Steps):** Playtest co-op nhiều máy, rà soát mức áp lực từng profile và cân bằng phần thưởng theo cấp/trang bị.
 ### [2026-12-01 01:35 UTC] — GitHub Copilot — Tối Ưu Bundle & Làm Sạch Project Brain
 - **Commit / Branch:** `main` (bản cập nhật hiện tại)
 - **Giai đoạn / Version:** `PIXTEL v3.7` — Production Bundle & Project Brain Maintenance

@@ -1573,6 +1573,8 @@ export class PixTelOpenWorldGame {
         dashVy: Math.round(e.dashVy),
         guardTime: Math.round(e.guardTime * 10) / 10,
         walkTime: Math.round(e.walkTime * 10) / 10,
+        counterWindupTime: Math.round((e.counterWindupTime ?? 0) * 100) / 100,
+        counterAngle: Math.round((e.counterAngle ?? 0) * 100) / 100,
       });
     }
     return out;
@@ -1732,6 +1734,8 @@ export class PixTelOpenWorldGame {
         cur.dashVy = es.dashVy;
         cur.guardTime = es.guardTime;
         cur.walkTime = es.walkTime;
+        cur.counterWindupTime = es.counterWindupTime ?? 0;
+        cur.counterAngle = es.counterAngle ?? 0;
       } else {
         const edef = ENEMIES[es.defId];
         if (!edef) continue;
@@ -1796,6 +1800,8 @@ export class PixTelOpenWorldGame {
           bleachShield: es.bleachShield,
           maxBleachShield: es.maxBleachShield,
           totemChannelTimer: es.totemChannelTimer,
+          counterWindupTime: es.counterWindupTime ?? 0,
+          counterAngle: es.counterAngle ?? 0,
         });
       }
     }
@@ -1891,6 +1897,10 @@ export class PixTelOpenWorldGame {
       if (!target || target.hp <= 0) return;
       const savedLv = this.player.level;
       this.player.level = Math.max(1, attacker.snap.level);
+      const hitStyle =
+        pkt.hitStyle === "light" || pkt.hitStyle === "heavy" || pkt.hitStyle === "skill"
+          ? pkt.hitStyle
+          : undefined;
       try {
         this.combat.damageEnemy(
           this._makeCombatContext(),
@@ -1901,7 +1911,9 @@ export class PixTelOpenWorldGame {
           pkt.element,
           pkt.kbX,
           pkt.kbY,
-          pkt.poiseMult
+          pkt.poiseMult,
+          false,
+          hitStyle
         );
       } finally {
         this.player.level = savedLv;
@@ -4333,6 +4345,13 @@ export class PixTelOpenWorldGame {
           // Elemental status pip above enemy (supports all 9 elements!)
           const spriteH = drewAtlas && atlasSz ? atlasSz.h : sp.h;
           const topY = sy - spriteH;
+          if ((e.counterWindupTime ?? 0) > 0) {
+            ctx.fillStyle = "#240d18";
+            ctx.fillRect(sx - 3, topY - 19, 6, 8);
+            ctx.fillStyle = "#ff6655";
+            ctx.fillRect(sx - 1, topY - 17, 2, 4);
+            ctx.fillRect(sx - 1, topY - 12, 2, 1);
+          }
           if (e.element) {
             ctx.fillStyle = "#100c18";
             ctx.fillRect(sx - 3, topY - 11, 6, 5);
@@ -4388,7 +4407,14 @@ export class PixTelOpenWorldGame {
           const lvTag = `LV.${e.level}`;
           const lw = textWidth(lvTag, "mini");
           const lx = Math.round(sx - lw / 2);
-          const barOff = e.element ? 18 : !e.isBoss && (e.hp < e.maxHp || e.bleachShield > 0) ? 13 : 9;
+          const barOff =
+            (e.counterWindupTime ?? 0) > 0
+              ? 25
+              : e.element
+                ? 18
+                : !e.isBoss && (e.hp < e.maxHp || e.bleachShield > 0)
+                  ? 13
+                  : 9;
           const ly = topY - barOff;
           ctx.fillStyle = "rgba(10, 8, 18, 0.72)";
           ctx.fillRect(lx - 1, ly - 1, lw + 2, 6);

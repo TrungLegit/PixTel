@@ -450,10 +450,14 @@ export class HudUI {
         const shieldLbl = document.getElementById("hud-boss-shield-lbl")!;
         if (boss.totemChannelTimer > 0 && this.game.spawner.arenaTotems.length > 0) {
           const lit = this.game.spawner.arenaTotems.filter((t) => t.lit).length;
+          const nextTotem = this.game.spawner.arenaTotems.find((t) => !t.lit);
           shieldWrap.classList.remove("hidden");
           shieldFill.style.width = `${Math.min(100, (boss.totemChannelTimer / 12) * 100)}%`;
           shieldFill.style.background = "#c266ff";
-          shieldLbl.textContent = `⚡ THẮP 2 TRỤ CỘNG HƯỞNG NGUYÊN TỐ: ${lit}/2 (${boss.totemChannelTimer.toFixed(1)}s)`;
+          shieldLbl.textContent =
+            boss.phase >= 3 && nextTotem
+              ? `⚡ TRỤ TIẾP: ${nextTotem.element.toUpperCase()} · ĐÚNG HỆ / PRISM (${lit}/2)`
+              : `⚡ THẮP 2 TRỤ CỘNG HƯỞNG NGUYÊN TỐ: ${lit}/2 (${boss.totemChannelTimer.toFixed(1)}s)`;
         } else if (boss.bleachShield > 0 && boss.maxBleachShield > 0) {
           shieldWrap.classList.remove("hidden");
           const spct = Math.max(0, Math.min(100, (boss.bleachShield / boss.maxBleachShield) * 100));
