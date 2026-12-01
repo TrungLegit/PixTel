@@ -10,7 +10,7 @@
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
 - **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8` — Combat Rhythm & Counterplay, đồng thời tiếp tục Phase 4 — MapRegistry (Phase 1/2 còn nghiệm thu dịch vụ thật; Guild chat sẽ nối ở Phase 3)
-- **Commit mới nhất trên `main`:** `PIXTEL v3.8` và Phase 4 Gateway map instances (`2026-12-01`)
+- **Mốc code trên `main`:** Combat Rhythm `3692b71`, tích hợp Phase 4 map/Gateway (`43c5e18`); Supabase deploy secrets được nối tại `91f1fe0`
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
   - **PIXTEL v3.8 — Nhịp Chiến Đấu & Khắc Chế Spam LMB:**
@@ -87,6 +87,19 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-01 16:08 UTC+7] — GitHub Copilot — Playtest Co-op Trên Main Mới Nhất
+- **Commit / Branch:** `main` sau `43c5e18`; combat source `3692b71`
+- **Giai đoạn / Version:** `PIXTEL v3.8` — Co-op Gameplay QA
+- **Đã làm (Done):**
+  - Khởi động hai client Guest độc lập, hoàn thành title flow và xác nhận nhiệm vụ mở đầu/đích Slime Rêu hiển thị trên HUD.
+  - Dùng dedicated WebSocket room; Chroma Mage Guest giữ LMB để tụ lực, tiêu 20 Stamina, gây sát thương lên Quartz Stalker và đồng bộ ngắt counter windup về Host.
+  - Hạ Guest vào trạng thái downed rồi nhấn `[F]` tại Host ở cự ly gần; Host nhận trạng thái hồi sinh với 31/90 HP (~34%), Guest thoát downed.
+  - Xác nhận canvas vẫn 480×270, `imageSmoothingEnabled = false`; không có lỗi console trong hai client.
+- **File chính đã sửa / thêm:** `DEV_LOG.md`, `package-lock.json`, `.brain/nodes.jsonl`
+- **Kiểm tra (Verified):** `npm run typecheck` (client + server); `npm test` (**32/32**); `npm run build` (chunk JS lớn nhất `367.99 kB`, không cảnh báo giới hạn); `git diff --check`; gameplay thật trên hai browser context qua WebSocket.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Test runner in Node `ExperimentalWarning` về `localStorage`, nhưng toàn bộ suite pass. Co-op được thử qua loopback hai browser context, chưa thay thế test trên máy/mạng có độ trễ thực tế. Lockfile được đồng bộ lại theo `package.json` khi cài dependency đã khai báo.
+- **Gợi ý bước tiếp theo (Next Steps):** Nghiệm thu server/Supabase triển khai thật, thử Co-op qua mạng có độ trễ cao, và tiếp tục cân bằng counter profile cùng phần thưởng Shrine.
 
 ### [2026-12-01 15:49] — GitHub Copilot — Gateway Instance Theo Map Và Cô Lập Presence
 - **Commit / Branch:** `main`

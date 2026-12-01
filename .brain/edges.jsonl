@@ -126,6 +126,7 @@
 {"created": "2026-12-01T06:19:31.296462+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:38:37.952378+00:00", "dst": "decision:20261201062118-build-phase-4-mapregistry", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:32:38.989312+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-01T09:10:25.879226+00:00", "dst": "decision:20261201085502-add-telegraphed-elite-counters", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:07:10.739244+00:00", "dst": "file:AGENTS.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:56:15.244089+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:13:40.586291+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -1321,3 +1322,4 @@
 {"created": "2026-11-29T14:11:03.115540+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:vite.config.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:32:13.861172+00:00", "dst": "decision:20261201013208-split-eager-modules-by", "note": "", "schema_version": 1, "src": "file:vite.config.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:44.893559+00:00", "dst": "file:package.json", "note": "", "schema_version": 1, "src": "file:vite.config.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-01T09:09:10.244814+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "task:20261201090910-validate-mergedmain-coop-counter", "type": "relates_to", "weight": 1.0}

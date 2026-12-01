@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-01T08:57:15.715879+00:00*
+*Generated: 2026-12-01T09:10:36.254241+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -12,16 +12,16 @@
 - **scripts/** (14 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 109 links): Synchronizes map-instance Gateway visibility and remote enemy counter-state, including Co-op hit-style validation.
-- `file:src/data/types.ts` (file, 73 links): Persists the validated list of discovered MapIds in backward-compatible saves.
-- `file:tests/featureTests.ts` (file, 70 links): Covers Gateway map-instance isolation alongside combat pressure, counter interruptions, guard crack, and elemental counterplay.
-- `file:src/systems/combat.ts` (file, 54 links): Adds elite/Boss counter windups, weakpoint interrupts, guard cracking, attack-style pressure and clearer stamina costs/refunds.
+- `file:DEV_LOG.md` (file, 38 links): Records the latest main-branch Supabase deploy-secret wiring and the verified current-main Co-op counter/revive gameplay QA.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 37 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
-- `file:DEV_LOG.md` (file, 36 links): Updates the merged main-branch snapshot to include both v3.8 combat and completed Gateway map-instance work.
-- `file:src/ui/HUD.ts` (file, 34 links): Renders the enemy counter windup cue and exposes stamina/guard states for the combat rhythm update.
-- `file:src/main.ts` (file, 34 links): Refresh chat visibility and connection status whenever gameplay HUD state updates.
-- `file:style.css` (file, 28 links): Adds touch-sized map travel buttons and responsive map canvas dimensions.
-- `file:src/world/entities.ts` (file, 27 links): Stores per-enemy counter windup/angle and attack classification needed for telegraphs and counterplay.
+- `decision:20261126160929-pixtel-v33-hybrid-retro` (decision, 23 links): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
+- `decision:20261129140926-add-secure-player-accounts` (decision, 18 links): Implement account registration and login through the existing server using unique normalized usernames, salted scrypt password hashes, expiring bearer sessions, and account-scoped local saves; never persist passwords in the browser. Reduce footstep level and cadence at its source
+- `file:README.md` (file, 17 links): Documents Gateway v2 map instances and the remaining Phase 4 loot work.
+- `file:src/graphics/tileRenderer.ts` (file, 16 links): Selects map-specific procedural tile atlases for standalone WorldMap instances and overview colors.
+- `decision:20261201071614-add-runtime-portals-over` (decision, 16 links): Implement level-gated portal interactions and map-scoped drop lookup using current biome regions, preserving the existing seamless WorldMap and coordinate-based saves until dedicated map-instance generation is safe.
+- `decision:20261201010033-add-additive-solo-trials` (decision, 13 links): Keep solo challenge and cosmetic progress in an optional sanitized progression save namespace; define trial and chronicle catalogs separately, use existing world interactions and statistics, and leave item/enemy schemas unchanged.
+- `decision:20261129143619-guided-quest-progression-and` (decision, 12 links): Auto-accept sequential main quests and guide players toward active objectives; use the sender's known co-op level for damage and apply level-gap and late-biome enemy scaling.
+- `decision:20261201061434-persist-gateway-social-and` (decision, 11 links): Store friend/block relationships, player reports, and timed chat mutes in RLS-protected tables; expose them only through authenticated server APIs and server-authoritative Gateway filtering.
 
 ## Recent Decisions
 - **Add telegraphed elite counters and interrupt windows** (`decision:20261201085502-add-telegraphed-elite-counters`): Elite/Boss counter pressure is telegraphed and can be interrupted by charged attacks, weapon skills, or elemental reactions; attack style distinguishes light, heavy, and skill guard interactions while syncing counter state over Co-op.
@@ -31,10 +31,6 @@
 - **Enable solo expansion map travel** (`decision:20261201082719-enable-solo-expansion-map`): Load expansion maps as isolated solo worlds with local mobs/resources/chests and keep Gateway access closed until map instances are supported.
 
 ## Stale Files (Need Re-reading)
-- `file:.brain/INDEX.md` (.brain/INDEX.md)
-- `file:.brain/edges.jsonl` (.brain/edges.jsonl)
-- `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
-- `file:.env` (.env)
 - `file:.agents/skills/codixel/LICENSE` (.agents/skills/codixel/LICENSE)
 - `file:.agents/skills/codixel/SKILL.md` (.agents/skills/codixel/SKILL.md)
 - `file:.agents/skills/codixel/core/pixel.js` (.agents/skills/codixel/core/pixel.js)
@@ -67,13 +63,3 @@
 - `file:.agents/skills/spritecook-upload-assets/SKILL.md` (.agents/skills/spritecook-upload-assets/SKILL.md)
 - `file:.agents/skills/spritecook-use-assets-in-godot/SKILL.md` (.agents/skills/spritecook-use-assets-in-godot/SKILL.md)
 - `file:.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml` (.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml)
-- `file:.agents/skills/spritecook-use-dual-grid-tilesets/SKILL.md` (.agents/skills/spritecook-use-dual-grid-tilesets/SKILL.md)
-- `file:.agents/skills/spritecook-use-presets/SKILL.md` (.agents/skills/spritecook-use-presets/SKILL.md)
-- `file:.agents/skills/spritecook-workflow-essentials/LICENSE` (.agents/skills/spritecook-workflow-essentials/LICENSE)
-- `file:.agents/skills/spritecook-workflow-essentials/SKILL.md` (.agents/skills/spritecook-workflow-essentials/SKILL.md)
-- `file:.github/copilot-instructions.md` (.github/copilot-instructions.md)
-- `file:AGENTS.md` (AGENTS.md)
-- `file:CLAUDE.md` (CLAUDE.md)
-- `file:GEMINI.md` (GEMINI.md)
-- `file:LICENSE` (LICENSE)
-- `file:docs/ITEM_VISUAL_REPORT.md` (docs/ITEM_VISUAL_REPORT.md)
