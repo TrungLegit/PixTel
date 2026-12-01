@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-01T08:55:57.218896+00:00*
+*Generated: 2026-12-01T08:57:15.715879+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -17,7 +17,7 @@
 - `file:tests/featureTests.ts` (file, 70 links): Covers Gateway map-instance isolation alongside combat pressure, counter interruptions, guard crack, and elemental counterplay.
 - `file:src/systems/combat.ts` (file, 54 links): Adds elite/Boss counter windups, weakpoint interrupts, guard cracking, attack-style pressure and clearer stamina costs/refunds.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 37 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
-- `file:DEV_LOG.md` (file, 36 links): Combines the latest combat-rhythm log entry with Gateway map-instance completion and updates the current project snapshot.
+- `file:DEV_LOG.md` (file, 36 links): Updates the merged main-branch snapshot to include both v3.8 combat and completed Gateway map-instance work.
 - `file:src/ui/HUD.ts` (file, 34 links): Renders the enemy counter windup cue and exposes stamina/guard states for the combat rhythm update.
 - `file:src/main.ts` (file, 34 links): Refresh chat visibility and connection status whenever gameplay HUD state updates.
 - `file:style.css` (file, 28 links): Adds touch-sized map travel buttons and responsive map canvas dimensions.
