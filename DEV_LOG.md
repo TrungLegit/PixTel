@@ -9,10 +9,14 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.7` — Solo Shrine Trials, Biên Niên Sử, Cosmetics & Co-op Revive, trên nền Guest Save An Toàn `v3.6`
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8` — Combat Rhythm & Counterplay, trên nền Solo Trials / Co-op Revive `v3.7`
 - **Commit mới nhất trên `main`:** Bản bảo trì bundle / Project Brain sau `PIXTEL v3.7` (`2026-12-01`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **PIXTEL v3.8 — Nhịp Chiến Đấu & Khắc Chế Spam LMB:**
+    - Một nhóm tinh anh/Boss có ngưỡng áp lực đòn thường, báo trước phản đòn rồi để lộ điểm yếu; Tụ Lực, kỹ năng vũ khí `[E]` hoặc phản ứng nguyên tố có thể ngắt nhịp và mở cơ hội dồn sát thương.
+    - Đòn LMB thường không còn hoàn Stamina theo từng hit; finisher vẫn có thưởng, trong khi Tụ Lực và Dash có chi phí/hồi Stamina rõ ràng. Guard và Trụ Eraser Phase 3 yêu cầu nhịp/Nguyên tố phù hợp; Void Gatekeeper hỗ trợ cường hóa đồng minh gần đó.
+    - Đồng bộ marker phản đòn và kiểu hit giữa các máy Co-op bằng trường runtime/packet tùy chọn; không đổi schema item, enemy definition hay save.
   - **PIXTEL v3.7 — Thử Thách Chơi Đơn, Nhật Ký Vui Nhộn, Cá Nhân Hóa & Cứu Đồng Đội:**
     - Thêm 3 Bệ Thử Thách 35–45 giây (sống sót trong vòng co hẹp không trúng đòn, hạ quái, kích hoạt phản ứng) và một thử thách Boss hậu kỳ; phần thưởng chỉ nhận một lần, thất bại không mất vật phẩm cốt lõi.
     - Thêm mục tiêu nhỏ theo tiến trình, ghi chép dí dỏm mở khóa theo sự kiện, danh hiệu/hào quang chọn được và lưu mở rộng tương thích ngược qua `progression` tùy chọn.
@@ -69,6 +73,18 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-01 08:45 UTC] — GitHub Copilot — Nhịp Chiến Đấu & Khắc Chế Spam LMB
+- **Commit / Branch:** `main` (Combat Rhythm update)
+- **Giai đoạn / Version:** `PIXTEL v3.8` — Combat Rhythm & Counterplay
+- **Đã làm (Done):**
+  - Thêm pressure counter có telegraph cho nhóm tinh anh/Boss; người chơi có thể né bằng Dash hoặc ngắt bằng Tụ Lực, `[E]` và phản ứng nguyên tố, sau đó khai thác weakpoint.
+  - Phân loại đòn `light` / `heavy` / `skill` cho guard, poise và đồng bộ Co-op; LMB thường không còn hoàn Stamina mỗi hit, chỉ finisher có hồi, Tụ Lực cần thêm Stamina.
+  - Làm rõ nguyên tố bắt buộc cho Trụ Eraser Phase 3 và thêm hành vi Void Gatekeeper cường hóa đồng minh; giữ nguyên schema items/enemies/save.
+- **File chính đã sửa / thêm:** `src/systems/combat.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `src/game.ts`, `src/ui/HUD.ts`, `tests/featureTests.ts`, `.brain/*`
+- **Kiểm tra (Verified):** `npm run typecheck`; `npm test` (**23/23**); `npm run build` (chunk lớn nhất `367.99 kB`, không có cảnh báo); `git diff --check`; gameplay Playwright trên canvas `480×270`: LMB đủ nhịp kích hoạt telegraph, counter trúng gây sát thương, Dash canh nhịp né và hoàn Stamina, Tụ Lực/[E] ngắt counter, `[Q]` gây sát thương theo tick; console không lỗi/cảnh báo.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Gameplay kiểm tra trực tiếp trên Prism Knight ở local; profile counter và đồng bộ cần được cân bằng thêm khi co-op nhiều người / các Class khác.
+- **Gợi ý bước tiếp theo (Next Steps):** Playtest co-op nhiều máy, rà soát mức áp lực từng profile và cân bằng phần thưởng theo cấp/trang bị.
 
 ### [2026-12-01 01:35 UTC] — GitHub Copilot — Tối Ưu Bundle & Làm Sạch Project Brain
 - **Commit / Branch:** `main` (bản cập nhật hiện tại)

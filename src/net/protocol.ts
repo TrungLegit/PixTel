@@ -7,7 +7,7 @@ import type {
   InfusableElement,
 } from "../data/types";
 import type { HeroAnimState, HeroAttackKind } from "../graphics/paperDoll";
-import type { EnemyAnimKind } from "../world/entities";
+import type { EnemyAnimKind, PlayerHitStyle } from "../world/entities";
 
 export type FacingDir = "down" | "up" | "left" | "right";
 
@@ -96,6 +96,8 @@ export interface EnemyNetSnapshot {
   dashVy: number;
   guardTime: number;
   walkTime: number;
+  counterWindupTime?: number;
+  counterAngle?: number;
 }
 
 export interface TotemNetSnapshot {
@@ -156,6 +158,7 @@ export type NetGamePacket =
       kbX: number;
       kbY: number;
       poiseMult: number;
+      hitStyle?: PlayerHitStyle;
     }
   | {
       type: "light_totem";
