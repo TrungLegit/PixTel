@@ -84,8 +84,8 @@ export class AccountAuthService {
     const username = typeof usernameInput === "string" ? usernameInput.trim() : "";
     const password = typeof passwordInput === "string" ? passwordInput : "";
     const usernameKey = username.toLowerCase();
-    if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) {
-      throw new Error("Tên đăng nhập phải dài 3–16 ký tự, chỉ gồm chữ, số hoặc _.");
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
+      throw new Error("Tên đăng nhập phải dài 3–20 ký tự, chỉ gồm chữ, số hoặc _.");
     }
     if (password.length < 10 || password.length > 128) {
       throw new Error("Mật khẩu phải dài từ 10 đến 128 ký tự.");

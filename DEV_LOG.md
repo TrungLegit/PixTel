@@ -9,7 +9,7 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.5` — Dẫn Đường Cốt Truyện, Độ Khó Theo Vùng & Co-op Công Bằng, trên nền Tài Khoản Riêng Tư / Lò Rèn Vận Mệnh / Footstep SFX `v3.4`
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.6` — Guest Save Phiên Tạm, Save Sanitizer & Điều Hướng Co-op, trên nền Dẫn Đường Cốt Truyện / Độ Khó Theo Vùng `v3.5`
 - **Commit mới nhất trên `main`:** Bản cập nhật gameplay `v3.5` (`2026-11-29`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
@@ -17,8 +17,13 @@
     - Tự nhận nhiệm vụ chính đầu tiên và tự mở nhiệm vụ kế tiếp sau khi trả nhiệm vụ trước; HUD hiển thị la bàn hướng, tên mục tiêu, khoảng cách và mở bản đồ thế giới khi nhấn.
     - Quái tăng HP/ATK/DEF theo biome, Boss có thêm độ bền; sát thương giảm dần khi người chơi vượt cấp quái để hạn chế gánh đội bằng chênh lệch cấp.
     - Host Co-op lấy cấp người đánh từ trạng thái người chơi đã đồng bộ và kiểm tra định danh người gửi thay vì tin trường cấp trong hit-packet.
+  - **PIXTEL v3.6 — Bảo Vệ Save Guest & Điều Hướng Co-op:**
+    - Guest chỉ lưu tiến trình tạm trong `sessionStorage`/RAM, không đọc/ghi save Guest cũ ở `localStorage`; tài khoản dùng key `pixtel_save_<normalized_username>` và tự di trú save tài khoản cũ theo cách không phá hủy.
+    - Thêm `sanitizeSaveData()` kiểm tra class, item/equipment, quest, chỉ số, túi đồ, stats và các danh sách mở khóa; giới hạn giá trị bất thường trước khi đưa vào gameplay.
+    - Username đăng ký được giới hạn đồng bộ 3–20 ký tự; HUD hiện tài khoản hoặc nhãn `GUEST · KHÔNG LƯU VĨNH VIỄN`, vô hiệu nút lưu thủ công ở Guest.
+    - Co-op có ping nhanh `[T]` và chỉ hướng đồng đội nằm ngoài vùng nhìn; giữ nguyên renderer pixel-art 480×270, smoothing tắt, các hệ reaction/paper-doll/VFX/object pool và giới hạn `dt` sẵn có.
   - **PIXTEL v3.4 — Tài Khoản Riêng Tư, Hiến Tế Rèn RNG & Bước Chân Êm Hơn:**
-    - **Đăng ký / đăng nhập người chơi (`server/accountAuth.ts`, `server/coopServer.ts`, `src/net/accountClient.ts`):** Username 3–16 ký tự không phân biệt hoa/thường và duy nhất trên máy chủ; mật khẩu 10–128 ký tự được băm `scrypt` với salt riêng, không lưu hoặc trả lại dạng rõ; token phiên ngẫu nhiên 256-bit hết hạn sau 12 giờ, có thể thu hồi, giới hạn thử đăng nhập và kiểm tra HTTPS/CORS.
+    - **Đăng ký / đăng nhập người chơi (`server/accountAuth.ts`, `server/coopServer.ts`, `src/net/accountClient.ts`):** Username 3–20 ký tự không phân biệt hoa/thường và duy nhất trên máy chủ; mật khẩu 10–128 ký tự được băm `scrypt` với salt riêng, không lưu hoặc trả lại dạng rõ; token phiên ngẫu nhiên 256-bit hết hạn sau 12 giờ, có thể thu hồi, giới hạn thử đăng nhập và kiểm tra HTTPS/CORS.
     - **Riêng tư tiến trình & title screen:** Thêm giao diện đăng ký/đăng nhập/đăng xuất nhưng vẫn cho phép chơi Khách; token chỉ ở `sessionStorage`; Save và mở khóa bí mật được namespace theo username, không trộn lẫn với Save Khách hoặc tài khoản khác. Tệp tài khoản máy chủ mặc định `.data/accounts.json` bị git-ignore, thư mục `0700`, tệp `0600`; dữ liệu hiện lưu cục bộ theo trình duyệt, chưa phải cloud save.
     - **Âm thanh bước chân:** Giảm gain đi bộ/chạy từ `0.26/0.34` xuống `0.11/0.16`, lọc noise meadow/nước mềm hơn, giãn nhịp local lên `390/285 ms` và Co-op lên `300 ms` để giảm tiếng xào xạt lặp dày.
     - **Lò Rèn Vận Mệnh:** Thêm tab hiến tế đúng 3 trang bị trong túi + `150G`; phẩm chất nhận được cao hơn phẩm chất trung bình của 3 món, hiển thị tỉ lệ RNG trước khi rèn và có cơ hội nhận dòng phụ ngẫu nhiên. Trang bị Độc Lạ, Bí Ẩn/Theo Mùa và đồ đang mặc không thể bị chọn làm nguyên liệu.
@@ -37,6 +42,7 @@
     - **Quái & Boss Sắc Nét HD (`306` frame) & Cân Bằng Hardcore Grind-to-Boss:** Tăng độ phân giải & làm nét toàn bộ 19 model quái/boss kèm frame đánh **`:atk`** 4 hướng, tia cảnh báo đòn (Danger Glint), gọi bầy đàn `"!"` (`125px`), bật lùi trúng đòn, xuất hiện cổng màu; tăng mạnh HP/ATK/DEF/Giáp Trắng của quái & Boss + hồi chiêu Bình Máu `2.5s` để buộc người chơi farm bãi quái, làm nhiệm vụ & cường hóa trang bị trước khi thách đấu Boss.
 - **Trọng tâm tiếp theo (Active / Next Focus Areas):**
   - Tiếp tục thu thập phản hồi thực chiến trên `https://trunglegit.github.io/PixTel/` (PC & Mobile Co-op).
+  - Bổ sung các tính năng mở rộng chưa có trong nhánh này: thử thách shrine/micro-goals và nhật ký dí dỏm, downed/revive đồng đội, phần thưởng/cosmetic hậu game.
   - Giai đoạn 3 (tùy chọn mở rộng): Nhạc nền BGM 16-bit biến thiên động theo Quần xã / Boss Phase, Authoritative Cloud Server (Colyseus / Fly.io / Railway), hoặc đóng gói Capacitor lên Google Play / App Store.
 
 ---
@@ -58,6 +64,19 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-01 00:47 UTC] — GitHub Copilot — Bảo Vệ Save Guest, Chuẩn Hóa Dữ Liệu & Điều Hướng Co-op
+- **Commit / Branch:** `main` (bản cập nhật hiện tại)
+- **Giai đoạn / Version:** `PIXTEL v3.6` — Session-Only Guest Save, Save Sanitization & Co-op Navigation
+- **Đã làm (Done):**
+  - Chuyển save và hidden unlocks Guest sang `sessionStorage`/RAM, ngừng đọc/ghi legacy Guest save trong `localStorage`; giữ riêng namespace account và hỗ trợ di trú save tài khoản cũ không phá hủy.
+  - Thêm `sanitizeSaveData()` để kiểm tra cấu trúc và kẹp chỉ số, vật phẩm, trang bị, quest, stats, kho đồ, tỉ lệ mở khóa trước khi game tiêu thụ dữ liệu.
+  - Chuẩn hóa username thành 3–20 ký tự; hiện trạng thái Guest/tài khoản trên HUD và khóa nút lưu vĩnh viễn khi chơi Guest.
+  - Thêm ping tổ đội bằng `[T]` và chỉ báo mũi tên trong danh sách nhóm khi đồng đội ngoài vùng nhìn.
+- **File chính đã sửa / thêm:** `src/systems/saveSystem.ts`, `server/accountAuth.ts`, `src/ui/HomeScreen.ts`, `src/ui/HUD.ts`, `src/ui/CoopModal.ts`, `src/game.ts`, `index.html`, `style.css`, `tests/featureTests.ts`, `.brain/*`
+- **Kiểm tra (Verified):** `npm run typecheck`, `npm test` (**21/21**), `npm run build`, `git diff --check`; Chrome headless tải trang local và tìm thấy account form/session badge.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Các hạng mục nền 2–4 (HUD/FTUE, 9 hệ/paper-doll/VFX, `dt` clamp/object pools) đã có sẵn và được giữ nguyên. Các yêu cầu mở rộng shrine/trial, nhật ký dí dỏm, revive/downed, cosmetic và hậu game chưa được triển khai trong bản cập nhật này.
+- **Gợi ý bước tiếp theo (Next Steps):** Thiết kế một vòng shrine challenge giới hạn thời gian; sau đó bổ sung trạng thái downed/revive có đồng bộ mạng và phần thưởng hậu game/cosmetic.
 
 ### [2026-11-29 14:42 UTC] — GitHub Copilot — Dẫn Đường Nhiệm Vụ, Tăng Độ Khó & Cân Bằng Co-op
 - **Commit / Branch:** `main` (dựa trên `de817bc`)

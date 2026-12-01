@@ -271,7 +271,7 @@ export class HomeScreenUI {
     this.accountLogoutButton.classList.toggle("hidden", !account);
     this.accountStatusEl.textContent = account
       ? `Đã đăng nhập: ${account.username} · tiến trình được lưu riêng theo tài khoản trên thiết bị này.`
-      : "Khách — tiến trình được lưu riêng trên thiết bị này.";
+      : "Khách — tiến trình chỉ tạm thời trong phiên này, không lưu vĩnh viễn.";
     this.accountStatusEl.style.color = account ? "#70f0b4" : "#bdc9df";
   }
 

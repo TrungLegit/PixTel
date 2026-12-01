@@ -227,6 +227,23 @@ html, body {
   min-width: 0;
 }
 
+.hud-session-badge {
+  display: inline-block;
+  margin: 2px 0 5px;
+  padding: 2px 5px;
+  border: 1px solid #d5a84f;
+  background: #17120dcc;
+  color: #ffe49a;
+  font-size: 9px;
+  line-height: 1.2;
+  text-shadow: 1px 1px #000;
+}
+
+.hud-session-badge.account-session {
+  border-color: #54d89a;
+  color: #8dffc4;
+}
+
 .hud-gold {
   color: var(--accent-gold);
   font-weight: 700;
@@ -3355,6 +3372,13 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 .hud-party-hp > div {
   height: 100%;
   background: var(--accent-green);
+}
+
+.hud-party-direction {
+  color: #ffe066;
+  font-size: 9px;
+  line-height: 1.1;
+  text-shadow: 1px 1px #000;
 }
 
 .hud-tp-btn {

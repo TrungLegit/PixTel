@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-11-29T14:43:17.891219+00:00*
+*Generated: 2026-12-01T00:52:03.220242+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -12,23 +12,23 @@
 - **preview for devs/** (10 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 95 links): Added objective-target guidance, automatic sequential main-quest acceptance, and co-op hits based on the sender's known level.
-- `file:tests/featureTests.ts` (file, 52 links): Added quest auto-progression, damage scaling, late-boss scaling, and real WebSocket coverage proving the host uses the guest's synchronized level for hits.
+- `file:src/game.ts` (file, 97 links): Added a one-key T shortcut for existing co-op location pings without changing offline controls.
+- `file:tests/featureTests.ts` (file, 53 links): Regressions cover normalized account save keys, Guest session-only storage, malformed save cleanup and username length bounds.
 - `file:src/systems/combat.ts` (file, 50 links): Added bounded underlevel and overlevel damage scaling while retaining stronger mitigation for underleveled challengers.
 - `file:public/sfx/manifest.json` (file, 33 links): Generated metadata manifest for all 16 dual-format (.ogg/.mp3) 22050Hz Mono -3dBFS Retro 16-bit SFX clips.
 - `file:src/main.ts` (file, 30 links): Bound Pause modal SFX volume slider and mute button to sfx.setVolume, sfx.toggleMute, and sfx.onChange.
 - `file:src/ui/ItemReviewTooltip.ts` (file, 30 links): Triggered subtle rarity-aware item inspection SFX when opening the global item review scroll.
-- `file:src/ui/HUD.ts` (file, 27 links): Added a live quest compass to the HUD that points to the current objective or quest-giver and opens the world map on click.
+- `file:src/ui/HUD.ts` (file, 29 links): HUD reports Guest/account session state, disables Guest manual saves, and shows directional hints for offscreen teammates.
 - `file:src/audio/chiptuneSynth.ts` (file, 24 links): Softened local and co-op footstep playback with lower gain, gentler filtered transients, and longer throttle windows.
 - `file:src/ui/ForgeModal.ts` (file, 24 links): Added item selection, odds display, explicit sacrifice warnings, and reward feedback for randomized forge crafting.
 - `decision:20261126160929-pixtel-v33-hybrid-retro` (decision, 23 links): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
 
 ## Recent Decisions
+- **Keep Guest progress ephemeral and account saves namespaced** (`decision:20261201004826-keep-guest-progress-ephemeral`): Guest progress remains in sessionStorage with an in-memory fallback and never reads legacy unscoped localStorage; authenticated progress is sanitized and namespaced per normalized username, while legacy account data is migrated non-destructively.
 - **Guided quest progression and co-op level fairness** (`decision:20261129143619-guided-quest-progression-and`): Auto-accept sequential main quests and guide players toward active objectives; use the sender's known co-op level for damage and apply level-gap and late-biome enemy scaling.
 - **Add secure player accounts and separate forge salvage RNG** (`decision:20261129140926-add-secure-player-accounts`): Implement account registration and login through the existing server using unique normalized usernames, salted scrypt password hashes, expiring bearer sessions, and account-scoped local saves; never persist passwords in the browser. Reduce footstep level and cadence at its source
 - **PIXTEL v3.3 Hybrid Retro 16-Bit JRPG SFX Engine, 2D Spatial Co-op Audio & Offline PWA SFX Bank** (`decision:20261126160929-pixtel-v33-hybrid-retro`): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
 - **PIXTEL v3.2.6 Zero-Overlap HUD, 16-Bit Contrast, [F11]/[V] Modes, Clean Name Filter & Starter Stash FTUE** (`decision:20261126152606-pixtel-v326-zerooverlap-hud`): Via QA Playtester <-> UI/UX Dev multi-agent teamwork, docked tutorial banner into .hud-left-stack (0 px^2 center overlap), capped/deduped slim top toast stack & synced currentBiome on respawn/teleport, boosted secondary text contrast & added [ ] glyphs, fixed hotbar LMB.../SPACE/
-- **Merge latest main with equipment rendering** (`decision:20261126073152-merge-latest-main-with`): Preserve main's named helmet, back-accessory, and boot visuals alongside shape-driven gear and dash echoes; combine clone reverse aim with the dash-angle render input.
 
 ## Stale Files (Need Re-reading)
 - `file:.brain/INDEX.md` (.brain/INDEX.md)

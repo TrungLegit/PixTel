@@ -1,10 +1,282 @@
-import type { SaveDataV2 } from "../data/types";
+import { CLASSES } from "../data/classes";
+import { ITEMS } from "../data/items";
+import type {
+  AutoSellMode,
+  EquipSlot,
+  InfusableElement,
+  ItemInstance,
+  Rarity,
+  SaveDataV2,
+  StatBonus,
+} from "../data/types";
 
 const SAVE_KEY = "pixtel_openworld_save_v3";
 const HIDDEN_UNLOCKS_KEY = "pixtel_hidden_unlocks_v1";
+const GUEST_SAVE_KEY = "pixtel_guest_save_v1";
+const GUEST_HIDDEN_UNLOCKS_KEY = "pixtel_guest_hidden_unlocks_v1";
+const ACCOUNT_SAVE_PREFIX = "pixtel_save_";
+const MAX_SAVED_ITEMS = 80;
+const MAX_LIST_SIZE = 5000;
+const VALID_CLASSES = new Set(CLASSES.map((entry) => entry.id));
+const VALID_SLOTS: readonly EquipSlot[] = ["weapon", "helmet", "armor", "boots", "accessory"];
+const VALID_ELEMENTS: readonly InfusableElement[] = [
+  "fire",
+  "ice",
+  "nature",
+  "volt",
+  "void",
+  "chroma",
+  "wind",
+  "quake",
+];
+const VALID_RARITIES: readonly Rarity[] = ["common", "uncommon", "rare", "epic", "cursed", "legendary"];
+const VALID_AUTO_SELL_MODES: readonly AutoSellMode[] = ["off", "common", "uncommon", "rare"];
+const BONUS_KEYS: readonly (keyof StatBonus)[] = [
+  "atk",
+  "mag",
+  "def",
+  "maxHp",
+  "spd",
+  "aspdPct",
+  "crit",
+  "critRate",
+  "critDmgPct",
+  "moveSpeed",
+  "moveSpeedPct",
+  "lifestealPct",
+  "fireResPct",
+  "elementBonus",
+  "maxStamina",
+  "staminaCostPct",
+  "poiseBreakPct",
+  "skillCdPct",
+];
+
+type JsonRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function finiteNumber(value: unknown, fallback: number, min: number, max: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(max, value));
+}
+
+function finiteInteger(value: unknown, fallback: number, min: number, max: number): number {
+  return Math.round(finiteNumber(value, fallback, min, max));
+}
+
+function cleanIdList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const cleaned = value.filter(
+    (entry): entry is string =>
+      typeof entry === "string" && entry.length > 0 && entry.length <= 96 && /^[A-Za-z0-9:_-]+$/.test(entry)
+  );
+  return Array.from(new Set(cleaned)).slice(0, MAX_LIST_SIZE);
+}
+
+function sanitizeBonusStats(value: unknown): StatBonus | undefined {
+  if (!isRecord(value)) return undefined;
+  const result: Partial<StatBonus> = {};
+  for (const key of BONUS_KEYS) {
+    const raw = value[key];
+    if (typeof raw === "number" && Number.isFinite(raw)) {
+      result[key] = Math.max(-10000, Math.min(10000, raw));
+    }
+  }
+  return Object.keys(result).length > 0 ? result as StatBonus : undefined;
+}
+
+function sanitizeItem(
+  value: unknown,
+  index: number,
+  usedUids: Set<string>,
+  requiredSlot?: EquipSlot
+): ItemInstance | null {
+  if (!isRecord(value) || typeof value.defId !== "string") return null;
+  const def = ITEMS[value.defId];
+  if (!def || (requiredSlot && (def.category !== "equipment" || def.slot !== requiredSlot))) return null;
+  const uid =
+    typeof value.uid === "string" && value.uid.length > 0 && value.uid.length <= 100 && !usedUids.has(value.uid)
+      ? value.uid
+      : `repair_${value.defId}_${index}`;
+  if (usedUids.has(uid)) return null;
+  usedUids.add(uid);
+  const instance: ItemInstance = {
+    uid,
+    defId: value.defId,
+    qty: finiteInteger(value.qty, 1, 1, 9999),
+    enhanceLevel: def.category === "equipment" ? finiteInteger(value.enhanceLevel, 0, 0, 10) : 0,
+  };
+  if (typeof value.pityBonus === "number" && Number.isFinite(value.pityBonus)) {
+    instance.pityBonus = finiteInteger(value.pityBonus, 0, 0, 100);
+  }
+  if (typeof value.infusedElement === "string" && VALID_ELEMENTS.includes(value.infusedElement as InfusableElement)) {
+    instance.infusedElement = value.infusedElement as InfusableElement;
+  }
+  const bonusStats = sanitizeBonusStats(value.bonusStats);
+  if (bonusStats) instance.bonusStats = bonusStats;
+  return instance;
+}
+
+function sanitizeItemList(value: unknown, usedUids: Set<string>): ItemInstance[] {
+  if (!Array.isArray(value)) return [];
+  const result: ItemInstance[] = [];
+  for (const [index, raw] of value.slice(0, MAX_SAVED_ITEMS).entries()) {
+    const item = sanitizeItem(raw, index, usedUids);
+    if (item) result.push(item);
+  }
+  return result;
+}
+
+function sanitizeQuestState(value: unknown): SaveDataV2["quests"] {
+  if (!isRecord(value)) return {};
+  const quests: SaveDataV2["quests"] = {};
+  for (const [key, raw] of Object.entries(value).slice(0, 256)) {
+    if (!isRecord(raw)) continue;
+    const questId = typeof raw.questId === "string" ? raw.questId.slice(0, 96) : key.slice(0, 96);
+    const state = raw.state;
+    if (!questId || !["available", "active", "completable", "completed"].includes(String(state))) continue;
+    const counts: Record<string, number> = {};
+    if (isRecord(raw.counts)) {
+      for (const [objectiveId, count] of Object.entries(raw.counts).slice(0, 64)) {
+        counts[objectiveId.slice(0, 96)] = finiteInteger(count, 0, 0, 1_000_000);
+      }
+    }
+    quests[key.slice(0, 96)] = {
+      questId,
+      state: state as SaveDataV2["quests"][string]["state"],
+      counts,
+      completions: finiteInteger(raw.completions, 0, 0, 100_000),
+    };
+  }
+  return quests;
+}
+
+function sanitizeCounterRecord(value: unknown): Record<string, number> {
+  if (!isRecord(value)) return {};
+  const result: Record<string, number> = {};
+  for (const [key, count] of Object.entries(value).slice(0, 256)) {
+    result[key.slice(0, 96)] = finiteInteger(count, 0, 0, 1_000_000);
+  }
+  return result;
+}
+
+function sanitizeGachaState(value: unknown): SaveDataV2["gachaState"] {
+  if (!isRecord(value)) return undefined;
+  const history = Array.isArray(value.history)
+    ? value.history.slice(-100).flatMap((raw) => {
+        if (!isRecord(raw)) return [];
+        if (
+          typeof raw.itemId !== "string" ||
+          typeof raw.bannerId !== "string" ||
+          typeof raw.rarity !== "string" ||
+          !VALID_RARITIES.includes(raw.rarity as Rarity)
+        ) {
+          return [];
+        }
+        return [{
+          itemId: raw.itemId.slice(0, 96),
+          bannerId: raw.bannerId.slice(0, 96),
+          rarity: raw.rarity as Rarity,
+          at: finiteInteger(raw.at, 0, 0, Date.now()),
+        }];
+      })
+    : [];
+  return {
+    pityEpic: sanitizeCounterRecord(value.pityEpic),
+    pityLegend: sanitizeCounterRecord(value.pityLegend),
+    totalRolls: finiteInteger(value.totalRolls, 0, 0, 1_000_000_000),
+    history,
+  };
+}
+
+export function sanitizeSaveData(value: unknown): SaveDataV2 | null {
+  if (!isRecord(value) || (value.version !== 2 && value.version !== 3)) return null;
+  if (typeof value.classId !== "string" || !VALID_CLASSES.has(value.classId as SaveDataV2["classId"])) return null;
+  if (!isRecord(value.player)) return null;
+
+  const player = value.player;
+  const usedUids = new Set<string>();
+  const equipment: Partial<Record<EquipSlot, ItemInstance>> = {};
+  if (isRecord(value.equipment)) {
+    for (const slot of VALID_SLOTS) {
+      const item = sanitizeItem(value.equipment[slot], 1000 + VALID_SLOTS.indexOf(slot), usedUids, slot);
+      if (item) equipment[slot] = item;
+    }
+  }
+  const bag = sanitizeItemList(value.bag, usedUids);
+  const stash = sanitizeItemList(value.stash, usedUids);
+  const rawStats = isRecord(value.stats) ? value.stats : {};
+  const autoSellRaw = isRecord(value.autoSell) ? value.autoSell : {};
+  const autoSellMode =
+    typeof autoSellRaw.maxRarity === "string" && VALID_AUTO_SELL_MODES.includes(autoSellRaw.maxRarity as AutoSellMode)
+      ? autoSellRaw.maxRarity as AutoSellMode
+      : "off";
+  const allocatedRaw = isRecord(player.allocatedStats) ? player.allocatedStats : {};
+  const respawn = typeof player.respawnWaypointId === "string" &&
+    /^[A-Za-z0-9:_-]{1,96}$/.test(player.respawnWaypointId)
+      ? player.respawnWaypointId
+      : "wp_town";
+  const savedAt = finiteInteger(value.savedAt, Date.now(), 0, Date.now());
+
+  return {
+    version: 3,
+    savedAt,
+    classId: value.classId as SaveDataV2["classId"],
+    player: {
+      ...(typeof player.name === "string" ? { name: player.name.trim().slice(0, 64) } : {}),
+      x: finiteNumber(player.x, 0, -100_000, 100_000),
+      y: finiteNumber(player.y, 0, -100_000, 100_000),
+      hp: finiteNumber(player.hp, 100, 1, 1_000_000),
+      level: finiteInteger(player.level, 1, 1, 100),
+      xp: finiteNumber(player.xp, 0, 0, 1_000_000_000),
+      xpNext: finiteNumber(player.xpNext, 100, 1, 1_000_000_000),
+      gold: finiteInteger(player.gold, 0, 0, 1_000_000_000),
+      overdrive: finiteNumber(player.overdrive, 0, 0, 100),
+      statPoints: finiteInteger(player.statPoints, 0, 0, 100_000),
+      allocatedStats: {
+        str: finiteInteger(allocatedRaw.str, 0, 0, 100_000),
+        vit: finiteInteger(allocatedRaw.vit, 0, 0, 100_000),
+        agi: finiteInteger(allocatedRaw.agi, 0, 0, 100_000),
+        crt: finiteInteger(allocatedRaw.crt, 0, 0, 100_000),
+      },
+      respawnWaypointId: respawn,
+    },
+    equipment,
+    bag,
+    bagCapacity: finiteInteger(value.bagCapacity, 40, 40, 80),
+    backpackTier: finiteInteger(value.backpackTier, 0, 0, 4),
+    stash,
+    autoSell: {
+      maxRarity: autoSellMode,
+      includeOffClass: autoSellRaw.includeOffClass === true,
+    },
+    unlockedWaypoints: cleanIdList(value.unlockedWaypoints),
+    openedChests: cleanIdList(value.openedChests),
+    discoveredLore: cleanIdList(value.discoveredLore),
+    unlockedHiddenItems: cleanIdList(value.unlockedHiddenItems),
+    unlockedHiddenRecipes: cleanIdList(value.unlockedHiddenRecipes),
+    defeatedBossIds: cleanIdList(value.defeatedBossIds),
+    seenCutscenes: cleanIdList(value.seenCutscenes),
+    tutorialCompleted: value.tutorialCompleted === true,
+    gachaState: sanitizeGachaState(value.gachaState),
+    quests: sanitizeQuestState(value.quests),
+    stats: {
+      kills: finiteInteger(rawStats.kills, 0, 0, 1_000_000_000),
+      mined: finiteInteger(rawStats.mined, 0, 0, 1_000_000_000),
+      chestsOpened: finiteInteger(rawStats.chestsOpened, 0, 0, 1_000_000_000),
+      bossesDefeated: finiteInteger(rawStats.bossesDefeated, 0, 0, 1_000_000_000),
+      reactionsTriggered: finiteInteger(rawStats.reactionsTriggered, 0, 0, 1_000_000_000),
+    },
+  };
+}
 
 export class SaveSystem {
   private accountScope: string | null = null;
+  private guestSaveMemory: SaveDataV2 | null = null;
+  private guestHiddenMemory: string[] = [];
 
   setAccountScope(username: string | null) {
     this.accountScope = username?.trim().toLowerCase() || null;
@@ -14,73 +286,130 @@ export class SaveSystem {
     return this.accountScope;
   }
 
+  get isGuestMode(): boolean {
+    return this.accountScope === null;
+  }
+
   private scopedKey(base: string): string {
-    return this.accountScope ? `${base}:account:${encodeURIComponent(this.accountScope)}` : base;
+    if (this.accountScope) {
+      return base === SAVE_KEY
+        ? `${ACCOUNT_SAVE_PREFIX}${this.accountScope}`
+        : `${base}:account:${encodeURIComponent(this.accountScope)}`;
+    }
+    return base === SAVE_KEY ? GUEST_SAVE_KEY : GUEST_HIDDEN_UNLOCKS_KEY;
+  }
+
+  private getStorage(): Storage | null {
+    try {
+      return this.accountScope ? localStorage : sessionStorage;
+    } catch {
+      return null;
+    }
+  }
+
+  private readScopedValue(base: string): string | null {
+    const store = this.getStorage();
+    if (!store) return null;
+    try {
+      const current = store.getItem(this.scopedKey(base));
+      if (current || !this.accountScope) return current;
+      const legacyKey = `${base}:account:${encodeURIComponent(this.accountScope)}`;
+      return store.getItem(legacyKey);
+    } catch {
+      return null;
+    }
   }
 
   loadHiddenUnlocks(): string[] {
+    const raw = this.readScopedValue(HIDDEN_UNLOCKS_KEY);
+    if (!raw) return this.isGuestMode ? [...this.guestHiddenMemory] : [];
     try {
-      const raw = localStorage.getItem(this.scopedKey(HIDDEN_UNLOCKS_KEY));
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
+      const parsed: unknown = JSON.parse(raw);
+      const values = cleanIdList(parsed);
+      if (this.isGuestMode) this.guestHiddenMemory = values;
+      return values;
     } catch {
-      return [];
+      return this.isGuestMode ? [...this.guestHiddenMemory] : [];
     }
   }
 
   saveHiddenUnlocks(ids: Iterable<string>): boolean {
+    const unique = cleanIdList(Array.from(ids));
+    if (this.isGuestMode) this.guestHiddenMemory = unique;
+    const store = this.getStorage();
+    if (!store) return this.isGuestMode;
     try {
-      const unique = Array.from(new Set(ids));
-      localStorage.setItem(this.scopedKey(HIDDEN_UNLOCKS_KEY), JSON.stringify(unique));
+      store.setItem(this.scopedKey(HIDDEN_UNLOCKS_KEY), JSON.stringify(unique));
       return true;
     } catch {
-      return false;
+      return this.isGuestMode;
     }
   }
 
   clearHiddenUnlocks() {
+    if (this.isGuestMode) this.guestHiddenMemory = [];
+    const store = this.getStorage();
+    if (!store) return;
     try {
-      localStorage.removeItem(this.scopedKey(HIDDEN_UNLOCKS_KEY));
+      store.removeItem(this.scopedKey(HIDDEN_UNLOCKS_KEY));
+      if (this.accountScope) {
+        store.removeItem(`${HIDDEN_UNLOCKS_KEY}:account:${encodeURIComponent(this.accountScope)}`);
+      }
     } catch {
       // ignore storage failure
     }
   }
+
   hasSave(): boolean {
-    try {
-      const raw = localStorage.getItem(this.scopedKey(SAVE_KEY));
-      if (!raw) return false;
-      const parsed = JSON.parse(raw) as Partial<SaveDataV2>;
-      return (parsed.version === 2 || parsed.version === 3) && !!parsed.classId && !!parsed.player;
-    } catch {
-      return false;
-    }
+    return this.load() !== null;
   }
 
   load(): SaveDataV2 | null {
+    if (this.isGuestMode && this.guestSaveMemory) return this.guestSaveMemory;
+    const raw = this.readScopedValue(SAVE_KEY);
+    if (!raw) return null;
     try {
-      const raw = localStorage.getItem(this.scopedKey(SAVE_KEY));
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as SaveDataV2;
-      if ((parsed.version !== 2 && parsed.version !== 3) || !parsed.player) return null;
-      return parsed;
+      const cleaned = sanitizeSaveData(JSON.parse(raw));
+      if (!cleaned) return null;
+      if (this.isGuestMode) {
+        this.guestSaveMemory = cleaned;
+      } else {
+        const storage = this.getStorage();
+        try {
+          storage?.setItem(this.scopedKey(SAVE_KEY), JSON.stringify(cleaned));
+        } catch {
+          // Keep the valid legacy save readable if migration cannot be written.
+        }
+      }
+      return cleaned;
     } catch {
       return null;
     }
   }
 
   save(data: SaveDataV2): boolean {
+    const cleaned = sanitizeSaveData(data);
+    if (!cleaned) return false;
+    if (this.isGuestMode) this.guestSaveMemory = cleaned;
+    const store = this.getStorage();
+    if (!store) return this.isGuestMode;
     try {
-      localStorage.setItem(this.scopedKey(SAVE_KEY), JSON.stringify(data));
+      store.setItem(this.scopedKey(SAVE_KEY), JSON.stringify(cleaned));
       return true;
     } catch {
-      return false;
+      return this.isGuestMode;
     }
   }
 
   clear() {
+    if (this.isGuestMode) this.guestSaveMemory = null;
+    const store = this.getStorage();
+    if (!store) return;
     try {
-      localStorage.removeItem(this.scopedKey(SAVE_KEY));
+      store.removeItem(this.scopedKey(SAVE_KEY));
+      if (this.accountScope) {
+        store.removeItem(`${SAVE_KEY}:account:${encodeURIComponent(this.accountScope)}`);
+      }
     } catch {
       // ignore storage failure
     }

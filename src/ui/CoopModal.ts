@@ -265,7 +265,7 @@ export class CoopModalUI {
         <div class="coop-share-btns">
           <button id="btn-copy-code" class="px-btn sm good">📋 COPY MÃ PHÒNG</button>
           <button id="btn-share-link" class="px-btn sm primary">🔗 CHIA SẺ LINK MỜI (MOBILE/WEB)</button>
-          <button id="btn-coop-ping" class="px-btn sm" style="border-color:#ffe066;color:#ffe066">📍 PHÁT TÍN HIỆU TẬP HỢP</button>
+          <button id="btn-coop-ping" class="px-btn sm" style="border-color:#ffe066;color:#ffe066">📍 PHÁT TÍN HIỆU TẬP HỢP [T]</button>
           <button id="btn-coop-leave" class="px-btn sm warn">🚪 RỜI PHÒNG</button>
         </div>
       </div>

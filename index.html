@@ -28,6 +28,7 @@
             <div id="hud-class-badge" class="hud-class-badge">Vệ Binh Lăng Kính · LV.1</div>
             <div id="hud-gold" class="hud-gold">30 G</div>
           </div>
+          <div id="hud-session-badge" class="hud-session-badge">GUEST · KHÔNG LƯU VĨNH VIỄN</div>
           <div class="px-bar hp-bar">
             <div id="hud-hp-fill" class="px-bar-fill"></div>
             <span id="hud-hp-text" class="px-bar-lbl">HP 155/155</span>
@@ -82,7 +83,7 @@
             <button id="hud-btn-hud" class="hud-mini-btn" title="Thu gọn / Hiện đầy đủ HUD chiến đấu [V]">👁 HUD [V]</button>
             <button id="hud-btn-fs" class="hud-mini-btn" title="Bật / Tắt Toàn màn hình [F11]">⛶ F11</button>
             <button id="hud-btn-touch" class="hud-mini-btn" title="Bật/Tắt nút cảm ứng Mobile">📱</button>
-            <button id="hud-btn-save" class="hud-mini-btn" title="Lưu nhanh">LƯU</button>
+            <button id="hud-btn-save" class="hud-mini-btn" title="Lưu tạm trong phiên Guest; đăng nhập để lưu vĩnh viễn">LƯU TẠM</button>
             <button id="hud-btn-mute" class="hud-mini-btn" title="Bật/Tắt âm thanh">SFX</button>
             <button id="hud-btn-pause" class="hud-mini-btn" title="Tạm dừng [ESC]">ESC</button>
           </div>
@@ -254,9 +255,9 @@
 
         <div class="home-account-panel">
           <div class="home-account-heading">🔐 TÀI KHOẢN NGƯỜI CHƠI</div>
-          <div id="home-account-status" class="home-account-status" role="status">Khách — tiến trình được lưu riêng trên thiết bị này.</div>
+          <div id="home-account-status" class="home-account-status" role="status">Khách — tiến trình chỉ tạm thời trong phiên này, không lưu vĩnh viễn.</div>
           <div id="home-account-form" class="home-account-form">
-            <input id="home-account-username" class="home-account-input" type="text" minlength="3" maxlength="16" placeholder="Tên đăng nhập (3–16 ký tự)" autocomplete="username" spellcheck="false" />
+            <input id="home-account-username" class="home-account-input" type="text" minlength="3" maxlength="20" placeholder="Tên đăng nhập (3–20 ký tự)" autocomplete="username" spellcheck="false" />
             <input id="home-account-password" class="home-account-input" type="password" minlength="10" maxlength="128" placeholder="Mật khẩu (ít nhất 10 ký tự)" autocomplete="current-password" />
             <div class="home-account-buttons">
               <button id="btn-account-login" class="px-btn sm" type="button">ĐĂNG NHẬP</button>
@@ -300,7 +301,7 @@
         <div id="title-room-invite-banner" class="coop-invite-banner hidden"></div>
         <div id="class-grid" class="class-grid"></div>
         <div class="title-controls-hint">
-          <b>PC:</b> WASD · Shift · Space · LMB/Giữ · <b>E</b> Skill Vũ Khí · <b>Q</b> Skill Class · <b>G</b> Rương Gacha Mùa · F · 1-4 · <b>P</b> Co-op · <b>H</b> Cẩm nang
+          <b>PC:</b> WASD · Shift · Space · LMB/Giữ · <b>E</b> Skill Vũ Khí · <b>Q</b> Skill Class · <b>G</b> Rương Gacha Mùa · <b>T</b> Ping Co-op · F · 1-4 · <b>P</b> Co-op · <b>H</b> Cẩm nang
         </div>
         <div id="newbie-guide-wrap" class="tutorial-opt-row">
           <label class="tutorial-opt-toggle">

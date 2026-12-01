@@ -3948,6 +3948,10 @@ export class PixTelOpenWorldGame {
       }
 
       if (!this.running || this.activeModal !== null) return;
+      if (e.code === "KeyT") {
+        this.sendCoopPing("Tập hợp tại đây!");
+        return;
+      }
       if (e.code === "KeyV") {
         sfx.playUiClick();
         const on = this.toggleCompactHud();

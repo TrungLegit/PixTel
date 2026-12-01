@@ -83,6 +83,7 @@ import {
 };
 
 const memStore = new Map<string, string>();
+const sessionMemStore = new Map<string, string>();
 (globalThis as unknown as { localStorage?: unknown }).localStorage ??= {
   getItem: (k: string) => memStore.get(k) ?? null,
   setItem: (k: string, v: string) => {
@@ -90,6 +91,15 @@ const memStore = new Map<string, string>();
   },
   removeItem: (k: string) => {
     memStore.delete(k);
+  },
+};
+(globalThis as unknown as { sessionStorage?: unknown }).sessionStorage = {
+  getItem: (k: string) => sessionMemStore.get(k) ?? null,
+  setItem: (k: string, v: string) => {
+    sessionMemStore.set(k, v);
+  },
+  removeItem: (k: string) => {
+    sessionMemStore.delete(k);
   },
 };
 
@@ -1001,6 +1011,7 @@ runTest("4-Class Kits, Beginner Tutorial Handbook & SaveDataV2 Persistence", () 
   } as SaveDataV2;
   scopedSave.setAccountScope("Alpha");
   assert.equal(scopedSave.save(scopedFixture), true);
+  assert.ok(localStorage.getItem("pixtel_save_alpha"), "Account save uses its normalized dedicated key");
   scopedSave.saveHiddenUnlocks(["alpha-lore"]);
   scopedSave.setAccountScope("Beta");
   assert.equal(scopedSave.load(), null, "Another account cannot see the previous account's save");
@@ -1008,6 +1019,35 @@ runTest("4-Class Kits, Beginner Tutorial Handbook & SaveDataV2 Persistence", () 
   scopedSave.setAccountScope("alpha");
   assert.equal(scopedSave.load()?.player.name, "Alpha", "Account save namespace is case-insensitive");
   scopedSave.setAccountScope(null);
+
+  const guestSave = new SaveSystem();
+  guestSave.clear();
+  const localStoreBeforeGuest = localStorage.getItem("pixtel_openworld_save_v3");
+  assert.equal(guestSave.save(scopedFixture), true, "Guest progress can be stored temporarily");
+  assert.equal(
+    localStorage.getItem("pixtel_openworld_save_v3"),
+    localStoreBeforeGuest,
+    "Guest progress never reads or writes the legacy permanent save key"
+  );
+  assert.ok(sessionMemStore.has("pixtel_guest_save_v1"), "Guest save is stored in session-only storage");
+  assert.equal(new SaveSystem().load()?.player.name, "Alpha", "Guest save is available to another object in this session");
+  assert.equal(guestSave.isGuestMode, true, "Unauthenticated save scope is explicitly guest mode");
+
+  const badSave = {
+    ...scopedFixture,
+    player: { ...scopedFixture.player, level: 999_999, gold: -100, hp: Number.NaN },
+    equipment: { weapon: { uid: "bad", defId: "not-an-item", qty: 99_999, enhanceLevel: 900 } },
+    bag: [{ uid: "valid", defId: "pot_hp", qty: 99_999, enhanceLevel: 7 }],
+    unlockedWaypoints: ["wp_town", "../../pixtel_openworld_save_v3"],
+  };
+  assert.equal(guestSave.save(badSave as SaveDataV2), true, "Malformed but repairable save is sanitized before storage");
+  const sanitized = guestSave.load()!;
+  assert.equal(sanitized.player.level, 100, "Sanitizer clamps player level");
+  assert.equal(sanitized.player.gold, 0, "Sanitizer clamps negative currency");
+  assert.equal(sanitized.player.hp, 100, "Sanitizer safely replaces invalid HP");
+  assert.equal(sanitized.equipment.weapon, undefined, "Sanitizer drops equipment with an unknown item definition");
+  assert.equal(sanitized.bag[0].qty, 9999, "Sanitizer bounds item stack quantity");
+  assert.deepEqual(sanitized.unlockedWaypoints, ["wp_town"], "Sanitizer rejects malformed unlock identifiers");
 
   const savedOk = saveSys.save({
     version: 2,
@@ -2607,6 +2647,26 @@ async function runAsyncSuitesAndPrint() {
     const registration = (await registerResponse.json()) as { token: string; username: string };
     assert.equal(registration.username, username);
     assert.ok(registration.token.length >= 40, "Registration returns an opaque session token");
+    const twentyCharacterUsername = "abcdefghijklmnopqrst";
+    assert.equal(twentyCharacterUsername.length, 20);
+    assert.equal(
+      (await fetch(`${apiBase}/api/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: twentyCharacterUsername, password }),
+      })).status,
+      201,
+      "Registration accepts the 20-character username limit"
+    );
+    assert.equal(
+      (await fetch(`${apiBase}/api/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: `${twentyCharacterUsername}x`, password }),
+      })).status,
+      400,
+      "Registration rejects usernames longer than 20 characters"
+    );
     const duplicateResponse = await fetch(`${apiBase}/api/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

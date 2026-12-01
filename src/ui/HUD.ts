@@ -32,6 +32,12 @@ const CLASS_SKILL_ICONS: Record<ClassId, { lmb: string; skill: string; ult: stri
 
 type HudTipKind = "bag" | "gacha" | "lmb" | "skill" | "ult" | "dash";
 
+function getOffscreenPartyDirection(dx: number, dy: number): string {
+  if (Math.abs(dx) <= 220 && Math.abs(dy) <= 125) return "";
+  if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? "←" : "→";
+  return dy < 0 ? "↑" : "↓";
+}
+
 const ELEMENT_LABELS = [
   { name: "HỎA", color: "#ff7b54" },
   { name: "BĂNG", color: "#38e8ff" },
@@ -265,6 +271,21 @@ export class HudUI {
     const heroName = sanitizePlayerName(p.name || this.game.pendingPlayerName, DEFAULT_HERO_NAME);
     badge.textContent = `${heroName} · ${cdef.vnName} · LV.${p.level}`;
     badge.style.color = cdef.accent;
+    const sessionBadge = document.getElementById("hud-session-badge");
+    const saveButton = document.getElementById("hud-btn-save") as HTMLButtonElement | null;
+    if (sessionBadge) {
+      const username = this.game.saveSys.getAccountScope();
+      sessionBadge.textContent = username ? `TÀI KHOẢN · ${username}` : "GUEST · KHÔNG LƯU VĨNH VIỄN";
+      sessionBadge.classList.toggle("account-session", Boolean(username));
+    }
+    if (saveButton) {
+      const isGuest = this.game.saveSys.isGuestMode;
+      saveButton.disabled = isGuest;
+      saveButton.textContent = isGuest ? "GUEST" : "LƯU";
+      saveButton.title = isGuest
+        ? "Guest không thể lưu vĩnh viễn; tiến trình chỉ tồn tại trong phiên hiện tại."
+        : "Lưu tiến trình riêng cho tài khoản đang đăng nhập.";
+    }
 
     const hpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
     document.getElementById("hud-hp-fill")!.style.width = `${hpPct}%`;
@@ -645,7 +666,12 @@ export class HudUI {
         this.partyBoxEl.classList.remove("hidden");
         const remotes = Array.from(this.game.remotePlayers.values());
         const sig = `${coop.roomCode}|${coop.isHost ? 1 : 0}|${remotes
-          .map((r) => `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${r.snap.level}:${Math.ceil(r.snap.hp)}/${r.snap.maxHp}`)
+          .map((r) => {
+            const dx = r.renderX - this.game.player.x;
+            const dy = r.renderY - this.game.player.y;
+            const direction = getOffscreenPartyDirection(dx, dy);
+            return `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${r.snap.level}:${Math.ceil(r.snap.hp)}/${r.snap.maxHp}:${direction}`;
+          })
           .join(",")}`;
         if (sig !== this.lastPartySig) {
           this.lastPartySig = sig;
@@ -657,6 +683,9 @@ export class HudUI {
                     const rc = getClassDef(rp.snap.classId);
                     const safePeerName = sanitizePlayerName(rp.snap.name, DEFAULT_HERO_NAME);
                     const pct = Math.max(0, Math.min(100, (rp.snap.hp / Math.max(1, rp.snap.maxHp)) * 100));
+                    const dx = rp.renderX - this.game.player.x;
+                    const dy = rp.renderY - this.game.player.y;
+                    const direction = getOffscreenPartyDirection(dx, dy);
                     return `
                       <div class="hud-party-row">
                         <div class="hud-party-info">
@@ -665,6 +694,7 @@ export class HudUI {
                             <span class="hud-party-lv">LV.${rp.snap.level}</span>
                           </div>
                           <div class="hud-party-hp"><div style="width:${pct}%"></div></div>
+                          ${direction ? `<div class="hud-party-direction">ĐỒNG ĐỘI ${direction}</div>` : ""}
                         </div>
                         <button class="hud-mini-btn hud-tp-btn" data-hud-tp="${rp.snap.id}" title="Dịch chuyển tới đồng đội">⚡</button>
                       </div>
