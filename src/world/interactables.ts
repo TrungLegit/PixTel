@@ -1,6 +1,7 @@
 import { CLASS_ALTAR_POS, GACHA_ALTAR_POS, STORAGE_CHEST_POS, TILE_SIZE, TOWN_NPCS, WAYPOINTS } from "../data/worldConfig";
 import { ITEMS } from "../data/items";
 import { LORE_TABLETS } from "../data/lore";
+import { TRIAL_SHRINES } from "../data/progression";
 import type { LoreTabletDef, NpcDef, WaypointDef } from "../data/types";
 import type { ChestEntity, GroundLootEntity } from "./entities";
 import type { ColorRestorationSystem } from "../graphics/colorRestoration";
@@ -12,6 +13,7 @@ export type InteractableTarget =
   | { kind: "gacha_altar"; x: number; y: number; prompt: string; dist: number }
   | { kind: "waypoint"; wp: WaypointDef; unlocked: boolean; x: number; y: number; prompt: string; dist: number }
   | { kind: "lore"; lore: LoreTabletDef; read: boolean; x: number; y: number; prompt: string; dist: number }
+  | { kind: "trial"; challengeId: string; title: string; completed: boolean; x: number; y: number; prompt: string; dist: number }
   | { kind: "chest"; chest: ChestEntity; x: number; y: number; prompt: string; dist: number }
   | { kind: "loot"; loot: GroundLootEntity; x: number; y: number; prompt: string; dist: number };
 
@@ -27,7 +29,9 @@ export function findNearestInteractable(
   chests: ChestEntity[],
   groundLoot: GroundLootEntity[],
   discoveredLore?: ReadonlySet<string>,
-  needsStarterStash = false
+  needsStarterStash = false,
+  completedTrials: ReadonlySet<string> = new Set(),
+  postgameUnlocked = false
 ): InteractableTarget | null {
   let best: InteractableTarget | null = null;
   let bestScore = Infinity;
@@ -129,6 +133,30 @@ export function findNearestInteractable(
         dist,
       },
       read ? 4 : -5
+    );
+  }
+
+  // 3c. Risk-reward shrine trials and the postgame rematch altar.
+  for (const trial of TRIAL_SHRINES) {
+    if (trial.id === "trial_eraser_echo" && !postgameUnlocked) continue;
+    const x = trial.tx * TILE_SIZE + 8;
+    const y = trial.ty * TILE_SIZE + 8;
+    const dist = Math.hypot(px - x, py - y);
+    const completed = completedTrials.has(trial.id);
+    consider(
+      {
+        kind: "trial",
+        challengeId: trial.id,
+        title: trial.title,
+        completed,
+        x,
+        y,
+        prompt: completed
+          ? `[F] ${trial.title} — ĐÃ VƯỢT QUA`
+          : `[F] ${trial.title} — ${trial.description}`,
+        dist,
+      },
+      completed ? 4 : -3
     );
   }
 

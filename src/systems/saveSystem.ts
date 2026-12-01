@@ -219,6 +219,9 @@ export function sanitizeSaveData(value: unknown): SaveDataV2 | null {
     /^[A-Za-z0-9:_-]{1,96}$/.test(player.respawnWaypointId)
       ? player.respawnWaypointId
       : "wp_town";
+  const progressionRaw = isRecord(value.progression) ? value.progression : {};
+  const selectedCosmetic = (raw: unknown, fallback: string) =>
+    typeof raw === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(raw) ? raw : fallback;
   const savedAt = finiteInteger(value.savedAt, Date.now(), 0, Date.now());
 
   return {
@@ -262,6 +265,12 @@ export function sanitizeSaveData(value: unknown): SaveDataV2 | null {
     seenCutscenes: cleanIdList(value.seenCutscenes),
     tutorialCompleted: value.tutorialCompleted === true,
     gachaState: sanitizeGachaState(value.gachaState),
+    progression: {
+      completedTrials: cleanIdList(progressionRaw.completedTrials),
+      chronicleEntries: cleanIdList(progressionRaw.chronicleEntries),
+      selectedTitle: selectedCosmetic(progressionRaw.selectedTitle, "wanderer"),
+      selectedAura: selectedCosmetic(progressionRaw.selectedAura, "none"),
+    },
     quests: sanitizeQuestState(value.quests),
     stats: {
       kills: finiteInteger(rawStats.kills, 0, 0, 1_000_000_000),

@@ -517,6 +517,12 @@ export interface SaveDataV2 {
   seenCutscenes?: string[];
   tutorialCompleted?: boolean;
   gachaState?: GachaSaveState;
+  progression?: {
+    completedTrials: string[];
+    chronicleEntries: string[];
+    selectedTitle: string;
+    selectedAura: string;
+  };
   quests: Record<string, QuestProgress>;
   stats: {
     kills: number;

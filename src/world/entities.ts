@@ -14,6 +14,7 @@ import type { HeroAttackKind } from "../graphics/paperDoll";
 
 export interface PlayerEntity {
   name?: string;
+  downed?: boolean;
   classId: ClassId;
   x: number;
   y: number;

@@ -37,6 +37,7 @@ import { CORE_SET_BONUSES } from "../src/data/sets";
 import { ItemEffectSystem } from "../src/systems/ItemEffectSystem";
 import { BOSS_CODEX, LORE_TABLETS, WORLD_PROLOGUE } from "../src/data/lore";
 import { QUESTS } from "../src/data/quests";
+import { TRIAL_SHRINES } from "../src/data/progression";
 import { FORGE_RECIPES } from "../src/data/recipes";
 import { BOSS_ARENAS, TILE_SIZE, WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "../src/data/worldConfig";
 import type { ActiveBossLock, ClassId, SaveDataV2 } from "../src/data/types";
@@ -2765,6 +2766,48 @@ async function runAsyncSuitesAndPrint() {
       "Host reconstructs Guest's +5 Void-infused weapon on 5-slot Paper-Doll"
     );
 
+    // A nearby host can revive a downed guest; the host rejects remote revive requests outside the rescue radius.
+    guestGame.player.downed = true;
+    guestGame.player.hp = 0;
+    guestGame.downedTimer = 20;
+    guestGame.tickNetwork(0.1);
+    await waitUntil(() => hostGame.remotePlayers.get(guestGame.coop.localId)?.snap.downed === true);
+    hostGame.player.x = guestGame.player.x + 12;
+    hostGame.player.y = guestGame.player.y;
+    hostGame.interactNearest();
+    await waitUntil(() => guestGame.player.downed === false);
+    assert.ok(
+      guestGame.player.hp >= Math.floor(guestGame.player.maxHp * 0.34),
+      "A valid rescue restores the downed player to approximately 35% HP"
+    );
+    guestGame.player.downed = true;
+    guestGame.player.hp = 0;
+    guestGame.downedTimer = 20;
+    guestGame.tickNetwork(0.1);
+    await waitUntil(() => hostGame.remotePlayers.get(guestGame.coop.localId)?.snap.downed === true);
+    hostGame.interactNearest();
+    assert.equal(guestGame.player.downed, true, "The same reviver cannot bypass the 60-second cooldown");
+    hostGame.time += 60;
+    hostGame.interactNearest();
+    await waitUntil(() => guestGame.player.downed === false);
+
+    hostGame.player.downed = true;
+    hostGame.player.hp = 0;
+    hostGame.downedTimer = 20;
+    guestGame.player.x = hostGame.player.x + 120;
+    guestGame.player.y = hostGame.player.y;
+    guestGame.tickNetwork(0.1);
+    await waitUntil(() => hostGame.remotePlayers.get(guestGame.coop.localId)?.snap.x === guestGame.player.x);
+    guestGame.coop.send({ type: "revive_request", targetId: hostGame.coop.localId });
+    await sleep(30);
+    assert.equal(hostGame.player.downed, true, "Host rejects a revive request from outside the rescue radius");
+    guestGame.player.x = hostGame.player.x + 12;
+    guestGame.tickNetwork(0.1);
+    await waitUntil(() => hostGame.remotePlayers.get(guestGame.coop.localId)?.snap.x === guestGame.player.x);
+    guestGame.coop.send({ type: "revive_request", targetId: hostGame.coop.localId });
+    await waitUntil(() => hostGame.player.downed === false);
+    assert.ok(hostGame.player.hp >= Math.floor(hostGame.player.maxHp * 0.34));
+
     // 3. Multi-Player Enemy Aggro Priority (Prism Knight Shield Guard draws aggro!)
     hostGame.spawner.enemies.length = 0;
     guestGame.spawner.enemies.length = 0;
@@ -3173,7 +3216,82 @@ async function runAsyncSuitesAndPrint() {
   }
 
   // =========================================================================
-  // SUITE 20: HYBRID 16-BIT JRPG SFX ENGINE, DUAL-FORMAT ASSETS, SPATIAL CO-OP & PWA CACHE
+  // SUITE 20: SOLO SHRINE TRIALS, MICRO-GOALS, CHRONICLE & COSMETICS
+  // =========================================================================
+  {
+    const progressionUi = {
+      onHudUpdate: () => {},
+      onModalChange: () => {},
+      onToast: () => {},
+      onBossVictory: () => {},
+    };
+    const progressionGame = new PixTelOpenWorldGame(
+      makeMockCanvas() as unknown as HTMLCanvasElement,
+      progressionUi
+    );
+    progressionGame.startNewGame("prism_knight", false);
+    assert.equal(progressionGame.getMicroGoal().target, 3, "Early micro-goal guides players to three waypoints");
+
+    const killTrial = TRIAL_SHRINES.find((trial) => trial.mode === "kills")!;
+    progressionGame.player.x = killTrial.tx * TILE_SIZE + 8;
+    progressionGame.player.y = killTrial.ty * TILE_SIZE + 8;
+    progressionGame.step(0.01);
+    assert.equal(progressionGame.nearestInteractable?.kind, "trial", "Shrine is discoverable as a world interaction");
+    const goldBefore = progressionGame.inv.gold;
+    progressionGame.interactNearest();
+    assert.equal(progressionGame.activeTrial?.id, killTrial.id, "Interacting starts the selected timed trial");
+    progressionGame.stats.kills += killTrial.target;
+    progressionGame.step(0.01);
+    assert.ok(progressionGame.completedTrials.has(killTrial.id), "Meeting the kill target completes the trial");
+    assert.equal(progressionGame.activeTrial, null, "Completed challenge clears its active state");
+    assert.equal(progressionGame.inv.gold, goldBefore + killTrial.rewardGold, "Trial grants its listed gold reward once");
+    assert.ok(progressionGame.chronicleEntries.has("first_trial"), "First victory records a humorous chronicle entry");
+
+    const surviveTrial = TRIAL_SHRINES.find((trial) => trial.mode === "survive")!;
+    progressionGame.player.x = surviveTrial.tx * TILE_SIZE + 8;
+    progressionGame.player.y = surviveTrial.ty * TILE_SIZE + 8;
+    progressionGame.step(0.01);
+    progressionGame.interactNearest();
+    const bagCount = progressionGame.inv.bag.length;
+    progressionGame.player.hitFlash = 1;
+    progressionGame.step(0.01);
+    assert.equal(progressionGame.activeTrial, null, "Taking a hit fails the no-hit shrine trial");
+    assert.equal(progressionGame.completedTrials.has(surviveTrial.id), false);
+    assert.equal(progressionGame.inv.bag.length, bagCount, "Failure never removes core items");
+
+    progressionGame.stats.reactionsTriggered = 6;
+    assert.equal(progressionGame.isCosmeticTitleUnlocked("conductor"), true, "Reaction milestone unlocks its title");
+    assert.equal(progressionGame.selectCosmeticTitle("conductor"), true);
+    assert.equal(progressionGame.selectCosmeticAura("prism"), true, "One completed trial unlocks the prism aura");
+    assert.equal(progressionGame.getSelectedAuraColor(), "#5ef2ff");
+    for (const wp of WAYPOINTS.slice(0, -1)) progressionGame.colorSys.unlockedWaypoints.add(wp.id);
+    progressionGame.stats.bossesDefeated = 4;
+    assert.equal(progressionGame.getPostgameUnlocked(), true, "Restoring nearly all waypoints and defeating four bosses unlocks the rematch");
+    const rematch = TRIAL_SHRINES.find((trial) => trial.mode === "boss")!;
+    const rematchX = rematch.tx * TILE_SIZE + 8;
+    const rematchY = rematch.ty * TILE_SIZE + 8;
+    assert.equal(
+      findNearestInteractable(rematchX, rematchY, progressionGame.colorSys, [], [], undefined, false, new Set(), false),
+      null,
+      "The postgame shrine remains hidden until its progression gate is met"
+    );
+    assert.equal(
+      findNearestInteractable(rematchX, rematchY, progressionGame.colorSys, [], [], undefined, false, new Set(), true)?.kind,
+      "trial",
+      "The rematch shrine becomes interactable when the postgame gate is met"
+    );
+
+    assert.ok(progressionGame.saveGame(false));
+    const savedProgression = progressionGame.saveSys.load()?.progression;
+    assert.ok(savedProgression?.completedTrials.includes(killTrial.id), "Completed trials persist in the save adapter");
+    assert.ok(savedProgression?.chronicleEntries.includes("first_trial"));
+    assert.equal(savedProgression?.selectedTitle, "conductor");
+    assert.equal(savedProgression?.selectedAura, "prism");
+    results.push("PASS · Solo Shrine Trials, Micro-Goals, Humorous Chronicle, Cosmetic Unlocks & Postgame Gate");
+  }
+
+  // =========================================================================
+  // SUITE 21: HYBRID 16-BIT JRPG SFX ENGINE, DUAL-FORMAT ASSETS, SPATIAL CO-OP & PWA CACHE
   // =========================================================================
   {
     // 1. Verify Phase 1 `public/sfx/` converted 22050Hz Mono -3dBFS `.ogg` + `.mp3` assets & `public/sw.js` cache list

@@ -2,6 +2,12 @@ import { ITEMS, resolveClassReward } from "../data/items";
 import { STORY_CUTSCENES, type StoryCutsceneId } from "../data/cutscenes";
 import { BOSS_CODEX, LORE_TABLETS, WORLD_PROLOGUE } from "../data/lore";
 import { QUESTS } from "../data/quests";
+import {
+  CHRONICLE_ENTRIES,
+  COSMETIC_AURAS,
+  COSMETIC_TITLES,
+  TRIAL_SHRINES,
+} from "../data/progression";
 import { BIOME_CONFIGS, TOWN_NPCS } from "../data/worldConfig";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
@@ -16,7 +22,7 @@ export class QuestJournalModalUI {
   private game: PixTelOpenWorldGame;
   private root: HTMLElement;
   private bodyEl: HTMLElement;
-  private tab: "quests" | "lore" | "cutscenes" = "quests";
+  private tab: "quests" | "lore" | "cutscenes" | "chronicle" = "quests";
   private questFilter: "all" | "main" | "side" | "bounty" = "all";
   private focusedLoreId: string | null = null;
 
@@ -31,7 +37,7 @@ export class QuestJournalModalUI {
     });
   }
 
-  show(payload?: { tab?: "quests" | "lore" | "cutscenes"; loreId?: string }) {
+  show(payload?: { tab?: "quests" | "lore" | "cutscenes" | "chronicle"; loreId?: string }) {
     if (payload?.tab) this.tab = payload.tab;
     this.focusedLoreId = payload?.loreId ?? null;
     this.root.classList.remove("hidden");
@@ -58,6 +64,9 @@ export class QuestJournalModalUI {
         <button class="px-btn ${this.tab === "cutscenes" ? "active" : ""}" id="j-tab-cutscenes">
           🎬 PHIM CỐT TRUYỆN (${seenCount}/${STORY_CUTSCENES.length})
         </button>
+        <button class="px-btn ${this.tab === "chronicle" ? "active" : ""}" id="j-tab-chronicle">
+          🧭 HÀNH TRÌNH & BIÊN NIÊN SỬ
+        </button>
       </div>
     `;
 
@@ -66,7 +75,9 @@ export class QuestJournalModalUI {
         ? this._buildQuestsHtml()
         : this.tab === "lore"
           ? this._buildLoreHtml()
-          : this._buildCutscenesHtml();
+          : this.tab === "cutscenes"
+            ? this._buildCutscenesHtml()
+            : this._buildChronicleHtml();
     this.bodyEl.innerHTML = navHtml + contentHtml;
 
     this.bodyEl.querySelector("#j-tab-quests")?.addEventListener("click", () => {
@@ -84,6 +95,25 @@ export class QuestJournalModalUI {
       sfx.playUiClick();
       this.tab = "cutscenes";
       this.render();
+    });
+    this.bodyEl.querySelector("#j-tab-chronicle")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.tab = "chronicle";
+      this.render();
+    });
+    this.bodyEl.querySelectorAll("[data-select-title]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const id = (el as HTMLElement).dataset.selectTitle;
+        if (id) this.game.selectCosmeticTitle(id);
+        this.render();
+      });
+    });
+    this.bodyEl.querySelectorAll("[data-select-aura]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const id = (el as HTMLElement).dataset.selectAura;
+        if (id) this.game.selectCosmeticAura(id);
+        this.render();
+      });
     });
     this.bodyEl.querySelectorAll("[data-replay-scene]").forEach((el) => {
       el.addEventListener("click", () => {
@@ -313,6 +343,70 @@ export class QuestJournalModalUI {
         <div style="color:#cbd5e1;font-size:12px">Xem lại toàn bộ các phân cảnh cốt truyện 16-bit sống động kết hợp hiệu ứng <b>pixelfx</b> & nhân vật <b>codixel</b> mà bạn đã mở khóa trong hành trình!</div>
       </div>
       ${cards}
+    `;
+  }
+
+  private _buildChronicleHtml(): string {
+    const goal = this.game.getMicroGoal();
+    const goalPct = Math.min(100, Math.round((goal.current / Math.max(1, goal.target)) * 100));
+    const chronicle = CHRONICLE_ENTRIES.map((entry) => {
+      const unlocked = this.game.chronicleEntries.has(entry.id);
+      return `
+        <div class="quest-card" style="border-color:${unlocked ? "#ffe066" : "#353954"};opacity:${unlocked ? 1 : 0.68}">
+          <div style="font-size:13px;font-weight:700;color:${unlocked ? "#ffe066" : "#8e96b4"}">
+            ${unlocked ? "✦" : "🔒"} ${unlocked ? entry.title : "Ký ức chưa được ghi"}
+          </div>
+          <div class="j-summary">${unlocked ? entry.text : "Hãy tiếp tục khám phá để mở khóa ghi chép này."}</div>
+        </div>
+      `;
+    }).join("");
+    const titles = COSMETIC_TITLES.map((title) => {
+      const unlocked = this.game.isCosmeticTitleUnlocked(title.id);
+      const selected = this.game.selectedTitle === title.id;
+      return `
+        <button class="px-btn sm ${selected ? "primary" : ""}" data-select-title="${title.id}" ${unlocked ? "" : "disabled"}>
+          ${selected ? "✓ " : ""}${unlocked ? title.label : "🔒 " + title.label} · ${title.requirement}
+        </button>
+      `;
+    }).join("");
+    const auras = COSMETIC_AURAS.map((aura) => {
+      const unlocked = this.game.isCosmeticAuraUnlocked(aura.id);
+      const selected = this.game.selectedAura === aura.id;
+      return `
+        <button class="px-btn sm ${selected ? "primary" : ""}" data-select-aura="${aura.id}" ${unlocked ? "" : "disabled"}>
+          ${selected ? "✓ " : ""}${unlocked ? aura.label : "🔒 " + aura.label} · ${aura.requirement}
+        </button>
+      `;
+    }).join("");
+    const trials = TRIAL_SHRINES.map((trial) => {
+      const postgameLocked = trial.id === "trial_eraser_echo" && !this.game.getPostgameUnlocked();
+      const complete = this.game.completedTrials.has(trial.id);
+      return `
+        <div class="quest-card" style="border-color:${complete ? "#44ee88" : postgameLocked ? "#353954" : "#5ef2ff"}">
+          <div style="font-size:13px;font-weight:700;color:${complete ? "#44ee88" : "#5ef2ff"}">
+            ${complete ? "✓" : postgameLocked ? "🔒" : "✦"} ${trial.title}
+          </div>
+          <div class="j-summary">${postgameLocked ? "Mở khóa khi gần khôi phục toàn bộ màu sắc và đánh bại 4 Boss." : trial.description}</div>
+          <div class="quest-reward">Thưởng: <b style="color:#ffe066">${trial.rewardGold}G</b> · <b style="color:#5ef2ff">${trial.rewardXp} XP</b></div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="quest-card" style="border-color:#5ef2ff">
+        <div class="quest-card-top"><b style="color:#5ef2ff">MỤC TIÊU NHỎ TIẾP THEO</b><span>${goal.current}/${goal.target}</span></div>
+        <div class="j-summary">${goal.text}</div>
+        <div class="hud-party-hp" style="height:8px"><div style="width:${goalPct}%;background:#5ef2ff"></div></div>
+      </div>
+      <div class="section-hdr">BỆ THỬ THÁCH (${this.game.completedTrials.size}/${TRIAL_SHRINES.length})</div>
+      <div class="detail-empty">Tìm các bệ đá phát sáng trên bản đồ rồi nhấn [F]. Thử thách diễn ra trong 35–60 giây; thất bại không làm mất vật phẩm.</div>
+      ${trials}
+      <div class="section-hdr">DANH HIỆU</div>
+      <div class="j-filter-bar">${titles}</div>
+      <div class="section-hdr">HÀO QUANG</div>
+      <div class="j-filter-bar">${auras}</div>
+      <div class="section-hdr">BIÊN NIÊN SỬ VUI NHỘN (${this.game.chronicleEntries.size}/${CHRONICLE_ENTRIES.length})</div>
+      ${chronicle}
     `;
   }
 }

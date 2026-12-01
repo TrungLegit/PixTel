@@ -7,6 +7,13 @@ import { CONSUMABLE_GROUP_LABELS, ITEMS, RARITY_INFO, createItemInstance } from 
 import { rollEnemyDropTable } from "./data/lootTables";
 import { LORE_TABLETS } from "./data/lore";
 import {
+  CHRONICLE_ENTRIES,
+  COSMETIC_AURAS,
+  COSMETIC_TITLES,
+  TRIAL_SHRINES,
+  getMicroGoal,
+} from "./data/progression";
+import {
   BIOME_CONFIGS,
   BOSS_ARENAS,
   CHROMA_RAINBOW,
@@ -103,6 +110,17 @@ export interface RemotePlayerRuntime {
   lastSeen: number;
 }
 
+interface ActiveTrialRun {
+  id: string;
+  elapsed: number;
+  startKills: number;
+  startReactions: number;
+  startBosses: number;
+  startHp: number;
+  x: number;
+  y: number;
+}
+
 export interface GameUiCallbacks {
   onHudUpdate: () => void;
   onModalChange: (modal: ModalId, payload?: unknown) => void;
@@ -147,6 +165,11 @@ export class PixTelOpenWorldGame {
   unlockedHiddenRecipes = new Set<string>();
   defeatedBossIds = new Set<string>();
   seenCutscenes = new Set<string>(["scene_intro"]);
+  completedTrials = new Set<string>();
+  chronicleEntries = new Set<string>();
+  selectedTitle = "wanderer";
+  selectedAura = "none";
+  activeTrial: ActiveTrialRun | null = null;
   pendingPlayerName = DEFAULT_HERO_NAME;
   compactHud = false;
 
@@ -176,6 +199,8 @@ export class PixTelOpenWorldGame {
   // Phase 2 Co-op sync timers
   private netPlayerTimer = 0;
   private netWorldTimer = 0;
+  private readonly reviveCooldowns = new Map<string, number>();
+  downedTimer = 0;
 
   stats: {
     kills: number;
@@ -386,6 +411,186 @@ export class PixTelOpenWorldGame {
     this.ui.onHudUpdate();
   }
 
+  getPostgameUnlocked(): boolean {
+    return (
+      this.colorSys.unlockedWaypoints.size >= WAYPOINTS.length - 1 &&
+      this.stats.bossesDefeated >= 4
+    );
+  }
+
+  getMicroGoal() {
+    if (this.getPostgameUnlocked()) {
+      return this.completedTrials.has("trial_eraser_echo")
+        ? { text: "Tàn Ảnh đã bị đánh bại — hãy khám phá tự do", current: 1, target: 1 }
+        : { text: "Thách đấu Tàn Ảnh Thực Thể Xóa Sắc", current: 0, target: 1 };
+    }
+    return getMicroGoal({
+      waypoints: this.colorSys.unlockedWaypoints.size,
+      reactions: this.stats.reactionsTriggered ?? 0,
+      bosses: this.stats.bossesDefeated,
+      trials: this.completedTrials.size,
+      totalWaypoints: WAYPOINTS.length,
+    });
+  }
+
+  getActiveTrialHudText(): string {
+    if (!this.activeTrial) return "";
+    const trial = TRIAL_SHRINES.find((entry) => entry.id === this.activeTrial?.id);
+    if (!trial) return "";
+    const elapsed = this.activeTrial.elapsed;
+    const seconds = Math.max(0, Math.ceil(trial.durationSec - elapsed));
+    const current =
+      trial.mode === "kills"
+        ? this.stats.kills - this.activeTrial.startKills
+        : trial.mode === "reactions"
+          ? (this.stats.reactionsTriggered ?? 0) - this.activeTrial.startReactions
+          : trial.mode === "boss"
+            ? this.stats.bossesDefeated - this.activeTrial.startBosses
+            : 0;
+    const goal =
+      trial.mode === "survive"
+        ? `Vòng an toàn ${Math.max(28, Math.round(78 - elapsed * 1.35))}px · không trúng đòn`
+        : `${Math.min(trial.target, current)}/${trial.target}`;
+    return `${trial.title} · ${seconds}s · ${goal}`;
+  }
+
+  getSelectedTitleLabel(): string {
+    const title = COSMETIC_TITLES.find((entry) => entry.id === this.selectedTitle);
+    return title && this._isTitleUnlocked(this.selectedTitle) ? title.label : "Lữ Khách";
+  }
+
+  getSelectedAuraColor(): string | null {
+    const aura = COSMETIC_AURAS.find((entry) => entry.id === this.selectedAura);
+    return aura && this._isAuraUnlocked(this.selectedAura) ? aura.color : null;
+  }
+
+  selectCosmeticTitle(id: string): boolean {
+    if (!this._isTitleUnlocked(id)) return false;
+    this.selectedTitle = id;
+    this.saveGame(false);
+    this.ui.onToast(`Danh hiệu đã đổi thành “${this.getSelectedTitleLabel()}”.`, "good");
+    this.ui.onHudUpdate();
+    return true;
+  }
+
+  selectCosmeticAura(id: string): boolean {
+    if (!this._isAuraUnlocked(id)) return false;
+    this.selectedAura = id;
+    this.saveGame(false);
+    this.ui.onToast("Đã cập nhật hào quang cá nhân.", "good");
+    this.ui.onHudUpdate();
+    return true;
+  }
+
+  isCosmeticTitleUnlocked(id: string): boolean {
+    return this._isTitleUnlocked(id);
+  }
+
+  isCosmeticAuraUnlocked(id: string): boolean {
+    return this._isAuraUnlocked(id);
+  }
+
+  private _isTitleUnlocked(id: string): boolean {
+    const title = COSMETIC_TITLES.find((entry) => entry.id === id);
+    if (!title) return false;
+    return (
+      (title.waypoints === undefined || this.colorSys.unlockedWaypoints.size >= title.waypoints) &&
+      (title.reactions === undefined || (this.stats.reactionsTriggered ?? 0) >= title.reactions) &&
+      (title.bosses === undefined || this.stats.bossesDefeated >= title.bosses) &&
+      (title.trials === undefined || this.completedTrials.size >= title.trials)
+    );
+  }
+
+  private _isAuraUnlocked(id: string): boolean {
+    const aura = COSMETIC_AURAS.find((entry) => entry.id === id);
+    if (!aura) return false;
+    return (
+      (aura.trials === undefined || this.completedTrials.size >= aura.trials) &&
+      (!("postgame" in aura) || !aura.postgame || this.getPostgameUnlocked())
+    );
+  }
+
+  private _recordChronicle(id: string, save = true) {
+    if (!CHRONICLE_ENTRIES.some((entry) => entry.id === id) || this.chronicleEntries.has(id)) return;
+    this.chronicleEntries.add(id);
+    if (save) this.saveGame(false);
+    this.ui.onHudUpdate();
+  }
+
+  private _startTrial(id: string) {
+    const trial = TRIAL_SHRINES.find((entry) => entry.id === id);
+    if (!trial || (id === "trial_eraser_echo" && !this.getPostgameUnlocked())) return;
+    if (this.coop.isConnected) {
+      this.ui.onToast("Các Bệ Thử Thách hiện chỉ hoạt động trong Chơi Đơn.", "warn");
+      return;
+    }
+    if (this.completedTrials.has(id)) {
+      this.ui.onToast("Bệ đá đã ghi nhận chiến thắng của bạn rồi.", "info");
+      return;
+    }
+    if (this.activeTrial) {
+      this.ui.onToast("Hãy hoàn thành hoặc rời thử thách hiện tại trước.", "warn");
+      return;
+    }
+    this.activeTrial = {
+      id,
+      elapsed: 0,
+      startKills: this.stats.kills,
+      startReactions: this.stats.reactionsTriggered ?? 0,
+      startBosses: this.stats.bossesDefeated,
+      startHp: this.player.hp,
+      x: trial.tx * TILE_SIZE + 8,
+      y: trial.ty * TILE_SIZE + 8,
+    };
+    this.player.hitFlash = 0;
+    sfx.playWaypoint();
+    this.ui.onToast(`Bắt đầu: ${trial.description} Thất bại không mất vật phẩm.`, "epic");
+    this.ui.onHudUpdate();
+  }
+
+  private _updateActiveTrial(dt: number) {
+    const active = this.activeTrial;
+    if (!active) return;
+    const trial = TRIAL_SHRINES.find((entry) => entry.id === active.id);
+    if (!trial) {
+      this.activeTrial = null;
+      return;
+    }
+    active.elapsed += dt;
+    const kills = this.stats.kills - active.startKills;
+    const reactions = (this.stats.reactionsTriggered ?? 0) - active.startReactions;
+    const bosses = this.stats.bossesDefeated - active.startBosses;
+    let success =
+      (trial.mode === "kills" && kills >= trial.target) ||
+      (trial.mode === "reactions" && reactions >= trial.target) ||
+      (trial.mode === "boss" && bosses >= trial.target);
+    let failure = false;
+    if (trial.mode === "survive") {
+      const radius = Math.max(28, 78 - active.elapsed * 1.35);
+      failure =
+        this.player.hitFlash > 0 ||
+        this.player.hp < active.startHp ||
+        Math.hypot(this.player.x - active.x, this.player.y - active.y) > radius;
+      success = active.elapsed >= trial.durationSec && !failure;
+    }
+    if (!success && active.elapsed >= trial.durationSec) failure = true;
+    if (success) {
+      this.activeTrial = null;
+      this.completedTrials.add(trial.id);
+      this.inv.gold += trial.rewardGold;
+      this.gainXp(trial.rewardXp);
+      this.vfx.spawnPooled("collect-burst-legendary", { x: this.player.x, y: this.player.y - 6 });
+      this.ui.onToast(`Vượt thử thách ${trial.title}! +${trial.rewardGold}G · +${trial.rewardXp} XP`, "epic");
+      this._recordChronicle("first_trial");
+      this.saveGame(false);
+      this.ui.onHudUpdate();
+    } else if (failure) {
+      this.activeTrial = null;
+      this.ui.onToast("Thử thách thất bại! Không mất đồ cốt lõi — bệ đá chỉ hơi thất vọng thôi.", "warn");
+      this.ui.onHudUpdate();
+    }
+  }
+
   /** Recomputes maxHp, atk, def, spd, crit, elementBonus from Class + Level + Equipped Items. */
   recalcPlayerStats(preserveHpRatio = true) {
     recalculatePlayerStats(this.player, this.inv, preserveHpRatio);
@@ -420,6 +625,11 @@ export class PixTelOpenWorldGame {
     this.itemEffects.reset();
     this.colorSys.reset();
     this.discoveredLore.clear();
+    this.completedTrials.clear();
+    this.chronicleEntries.clear();
+    this.selectedTitle = "wanderer";
+    this.selectedAura = "none";
+    this.activeTrial = null;
     this.unlockedHiddenItems.add("wp_starfall_blade");
     this.unlockedHiddenItems.add("ar_aegis_mantle");
     this.unlockedHiddenRecipes = new Set(["rec_wp_starfall_blade", "rec_ar_aegis_mantle"]);
@@ -508,6 +718,11 @@ export class PixTelOpenWorldGame {
     this.itemEffects.reset();
     this.colorSys.reset();
     this.discoveredLore.clear();
+    this.completedTrials.clear();
+    this.chronicleEntries.clear();
+    this.selectedTitle = "wanderer";
+    this.selectedAura = "none";
+    this.activeTrial = null;
     this.unlockedHiddenRecipes.clear();
     this.defeatedBossIds.clear();
     this.seenCutscenes = new Set(["scene_intro"]);
@@ -592,6 +807,11 @@ export class PixTelOpenWorldGame {
     this.gacha.importState(data.gachaState);
     this.colorSys.loadUnlocked(data.unlockedWaypoints);
     this.discoveredLore = new Set(data.discoveredLore ?? []);
+    this.completedTrials = new Set(data.progression?.completedTrials ?? []);
+    this.chronicleEntries = new Set(data.progression?.chronicleEntries ?? []);
+    this.selectedTitle = data.progression?.selectedTitle ?? "wanderer";
+    this.selectedAura = data.progression?.selectedAura ?? "none";
+    this.activeTrial = null;
     this.unlockedHiddenRecipes = new Set(data.unlockedHiddenRecipes ?? []);
     this.defeatedBossIds = new Set(data.defeatedBossIds ?? []);
     this.seenCutscenes = new Set(["scene_intro", ...(data.seenCutscenes ?? [])]);
@@ -686,7 +906,7 @@ export class PixTelOpenWorldGame {
   }
 
   saveGame(showToast = true): boolean {
-    if (!this.running || this.demoMode) return false;
+    if (!this.running || this.demoMode || this.player.downed) return false;
     const data: SaveDataV2 = {
       version: 3,
       savedAt: Date.now(),
@@ -722,6 +942,12 @@ export class PixTelOpenWorldGame {
       quests: this.quests.exportState(),
       gachaState: this.gacha.exportState(),
       stats: { ...this.stats },
+      progression: {
+        completedTrials: Array.from(this.completedTrials),
+        chronicleEntries: Array.from(this.chronicleEntries),
+        selectedTitle: this.selectedTitle,
+        selectedAura: this.selectedAura,
+      },
     };
     const ok = this.saveSys.save(data);
     if (ok && showToast) {
@@ -947,7 +1173,7 @@ export class PixTelOpenWorldGame {
   }
 
   mobileStartAttack(manualAngle?: number) {
-    if (!this.running || this.activeModal !== null) return;
+    if (!this.running || this.activeModal !== null || this.player.downed) return;
     this._applySmartAim(manualAngle);
     this.mouseDown = true;
     this.player.chargeTime = 0;
@@ -968,6 +1194,7 @@ export class PixTelOpenWorldGame {
   }
 
   mobileUpdateAttackAim(angle: number) {
+    if (this.player.downed) return;
     this.player.aimAngle = angle;
     this.player.facing = Math.cos(angle) < 0 ? -1 : 1;
   }
@@ -977,7 +1204,7 @@ export class PixTelOpenWorldGame {
   }
 
   mobileDash() {
-    if (!this.running || this.activeModal !== null) return;
+    if (!this.running || this.activeModal !== null || this.player.downed) return;
     const dx = Math.abs(this.touchMoveX) > 0.1 ? this.touchMoveX : Math.cos(this.player.aimAngle);
     const dy = Math.abs(this.touchMoveY) > 0.1 ? this.touchMoveY : Math.sin(this.player.aimAngle);
     const prevDash = this.player.dashing;
@@ -989,7 +1216,7 @@ export class PixTelOpenWorldGame {
   }
 
   mobileSkillE(manualAngle?: number) {
-    if (!this.running || this.activeModal !== null) return;
+    if (!this.running || this.activeModal !== null || this.player.downed) return;
     this._applySmartAim(manualAngle);
     const prevCd = this.player.skillCd;
     this.combat.performSkillE(this._makeCombatContext());
@@ -1000,7 +1227,7 @@ export class PixTelOpenWorldGame {
   }
 
   mobileUltQ(manualAngle?: number) {
-    if (!this.running || this.activeModal !== null) return;
+    if (!this.running || this.activeModal !== null || this.player.downed) return;
     this._applySmartAim(manualAngle);
     const prevOd = this.player.overdrive;
     this.combat.performUltimateQ(this._makeCombatContext());
@@ -1058,8 +1285,10 @@ export class PixTelOpenWorldGame {
   }
 
   leaveCoopSession() {
+    if (this.player.downed) this._respawnPlayerAfterDefeat();
     this.coop.disconnect();
     this.remotePlayers.clear();
+    this.reviveCooldowns.clear();
     this.ui.onToast("Đã rời phòng Co-op và quay về chế độ Đơn.", "info");
     this.ui.onHudUpdate();
   }
@@ -1134,9 +1363,9 @@ export class PixTelOpenWorldGame {
       this.keys.has("ArrowLeft") ||
       this.keys.has("ArrowRight");
     const animState: HeroAnimState =
-      p.stormTime > 0 || p.attackAnimTime > 0
+      !p.downed && (p.stormTime > 0 || p.attackAnimTime > 0)
         ? "attack"
-        : p.dashing > 0
+        : !p.downed && p.dashing > 0
           ? "dash"
           : p.charging && p.chargeTime > 0.12
             ? "charge"
@@ -1168,6 +1397,9 @@ export class PixTelOpenWorldGame {
       facing: p.facing < 0 ? -1 : 1,
       facingDir: p.facingDir,
       aimAngle: Math.round(p.aimAngle * 100) / 100,
+      downed: p.downed === true,
+      title: this.selectedTitle,
+      aura: this.selectedAura,
       animState,
       attackKind: p.stormTime > 0 ? "storm" : p.attackAnimKind,
       attackProgress:
@@ -1482,6 +1714,18 @@ export class PixTelOpenWorldGame {
       return;
     }
 
+    if (pkt.type === "revive_request") {
+      if (this.coop.isHost) this._processReviveRequest(fromId, pkt.targetId);
+      return;
+    }
+
+    if (pkt.type === "revive_player") {
+      if (!this.coop.isHost && this.remotePlayers.get(fromId)?.snap.isHost) {
+        this._applyReviveBroadcast(pkt.targetId, pkt.reviverName);
+      }
+      return;
+    }
+
     if (pkt.type === "party_roster") {
       for (const pl of pkt.players) {
         this._upsertRemotePlayer(pl);
@@ -1581,6 +1825,7 @@ export class PixTelOpenWorldGame {
     if (pkt.type === "waypoint_unlocked") {
       if (!this.colorSys.unlockedWaypoints.has(pkt.wpId)) {
         this.colorSys.unlockedWaypoints.add(pkt.wpId);
+        this._recordChronicle("first_waypoint", false);
         this.colorSys.triggerWave(pkt.wx, pkt.wy, pkt.radiusPx, 340);
         this.vfx.spawnPooled("waypoint-pillar", { x: pkt.wx, y: pkt.wy });
         this.quests.recordEvent("activate_waypoint", pkt.wpId, 1);
@@ -1589,6 +1834,7 @@ export class PixTelOpenWorldGame {
           this.ui.onToast(`🌈 Đồng đội đã thắp sáng ${wp.name}! Đã mở Dịch Chuyển Nhanh [M]!`, "epic");
         }
         this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
+        this.saveGame(false);
         this.ui.onHudUpdate();
       }
       return;
@@ -1683,7 +1929,7 @@ export class PixTelOpenWorldGame {
 
   /** Uses quick consumable hotkey 1, 2, 3, or 4 (automatically picks highest-tier item in that group). */
   useConsumableSlot(slot1Based: 1 | 2 | 3 | 4) {
-    if (!this.running || this.activeModal !== null) return;
+    if (!this.running || this.activeModal !== null || this.player.downed) return;
     const group = this.inv.getHotkeyGroupForSlot(slot1Based);
     const bestId = this.inv.findBestConsumableForGroup(group);
     if (!bestId) {
@@ -1695,6 +1941,7 @@ export class PixTelOpenWorldGame {
   }
 
   useConsumableById(defId: string): boolean {
+    if (this.player.downed) return false;
     const def = ITEMS[defId];
     if (!def || def.category !== "consumable") return false;
     if (def.consumableKind === "fate_die") {
@@ -1824,9 +2071,19 @@ export class PixTelOpenWorldGame {
   /** Handles pressing [F] to interact with nearest NPC, Class Altar, Waypoint, Lore Tablet, Chest, or Equipment Loot. */
   interactNearest() {
     if (!this.running || this.activeModal !== null) return;
+    if (this.coop.isConnected && this._tryReviveNearby()) return;
+    if (this.player.downed) return;
     const t = this.nearestInteractable;
-    if (!t) return;
+    if (!t) {
+      this._recordChronicle("missed_interaction");
+      return;
+    }
     this._advanceTutorial("world_ui");
+
+    if (t.kind === "trial") {
+      this._startTrial(t.challengeId);
+      return;
+    }
 
     if (t.kind === "npc") {
       sfx.playUiClick();
@@ -1896,6 +2153,7 @@ export class PixTelOpenWorldGame {
     sfx.playLoreDecode(firstTime);
     if (firstTime) {
       this.discoveredLore.add(lore.id);
+      this._recordChronicle("first_lore", false);
       this.colorSys.triggerWave(wx, wy, 92, 210);
       this.vfx.spawnPooled("collect-burst", { x: wx, y: wy - 6 });
       this.inv.gold += lore.rewardGold;
@@ -1934,6 +2192,7 @@ export class PixTelOpenWorldGame {
 
     if (isNew) {
       this.colorSys.unlockedWaypoints.add(wp.id);
+      this._recordChronicle("first_waypoint", false);
       const maxR = wp.restoreRadiusTiles * TILE_SIZE;
       this.colorSys.triggerWave(wx, wy, maxR, 340);
       this.vfx.spawnLive("pixtel/color-wave", {
@@ -2415,33 +2674,133 @@ export class PixTelOpenWorldGame {
         this.ui.onHudUpdate();
       },
       onPlayerDefeated: () => {
-        // Release Boss Lock & Reset Boss on Player defeat (if Solo or no living teammates in arena)!
-        if (this.activeBossLock && !this.coop.isConnected) {
-          this.spawner.resetBossOnPlayerDeath(this.activeBossLock.bossUid);
-          this.activeBossLock = null;
-        }
-        // Respawn cleanly at last activated Chroma Waypoint with full HP (zero item loss!)
-        const wp = WAYPOINTS.find((w) => w.id === this.player.respawnWaypointId) ?? WAYPOINTS[0];
-        this.player.x = wp.tx * TILE_SIZE + 8;
-        this.player.y = (wp.ty + 1) * TILE_SIZE + 8;
-        this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
-        this.player.hp = this.player.maxHp;
-        this.player.stamina = this.player.maxStamina;
-        this.player.invuln = 1.5;
-        this.projectiles.length = 0;
-        this._snapCamera();
-        this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
-        const hasWeapon = Boolean(this.inv.getValidEquippedWeapon(this.player.classId));
-        this.ui.onToast(
-          hasWeapon
-            ? `Hồi sinh tại ${wp.name} (0 mất đồ)!`
-            : `Hồi sinh tại ${wp.name}! Hãy mở Rương Tân Thủ [F] lấy Vũ Khí nhé!`,
-          "warn"
+        this._recordChronicle("first_fall", false);
+        const hasLivingTeammate = Array.from(this.remotePlayers.values()).some(
+          (remote) => remote.snap.hp > 0 && !remote.snap.downed
         );
-        this.ui.onHudUpdate();
+        if (this.coop.isConnected && hasLivingTeammate) {
+          this.player.downed = true;
+          this.downedTimer = 20;
+          this.player.hp = 0;
+          this.player.invuln = 999;
+          this.player.dashing = 0;
+          this.player.charging = false;
+          this.player.chargeTime = 0;
+          this.player.attackAnimTime = 0;
+          this.player.stormTime = 0;
+          this.player.cloneTime = 0;
+          this.player.droneTime = 0;
+          this.player.hasOrbitGrimoire = false;
+          this.player.grimoireTimer = 0;
+          this.mouseDown = false;
+          this.ui.onToast("Bạn đã gục! Đồng đội có 20 giây để đến gần và nhấn [F] cứu.", "warn");
+          this.ui.onHudUpdate();
+          return;
+        }
+        this._respawnPlayerAfterDefeat();
       },
       stats: this.stats,
     };
+  }
+
+  private _respawnPlayerAfterDefeat() {
+    if (this.activeBossLock && !this.coop.isConnected) {
+      this.spawner.resetBossOnPlayerDeath(this.activeBossLock.bossUid);
+      this.activeBossLock = null;
+    }
+    this.player.downed = false;
+    this.downedTimer = 0;
+    const wp = WAYPOINTS.find((w) => w.id === this.player.respawnWaypointId) ?? WAYPOINTS[0];
+    this.player.x = wp.tx * TILE_SIZE + 8;
+    this.player.y = (wp.ty + 1) * TILE_SIZE + 8;
+    this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
+    this.player.hp = this.player.maxHp;
+    this.player.stamina = this.player.maxStamina;
+    this.player.invuln = 1.5;
+    this.projectiles.length = 0;
+    this._snapCamera();
+    this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
+    const hasWeapon = Boolean(this.inv.getValidEquippedWeapon(this.player.classId));
+    this.ui.onToast(
+      hasWeapon
+        ? `Hồi sinh tại ${wp.name} (0 mất đồ)!`
+        : `Hồi sinh tại ${wp.name}! Hãy mở Rương Tân Thủ [F] lấy Vũ Khí nhé!`,
+      "warn"
+    );
+    this.saveGame(false);
+    this.ui.onHudUpdate();
+  }
+
+  private _tryReviveNearby(): boolean {
+    const target = Array.from(this.remotePlayers.values())
+      .filter((remote) => remote.snap.downed || remote.snap.hp <= 0)
+      .find((remote) => Math.hypot(remote.snap.x - this.player.x, remote.snap.y - this.player.y) <= 42);
+    if (!target) return false;
+    if (this.coop.isHost) {
+      this._processReviveRequest(this.coop.localId, target.snap.id);
+    } else {
+      this.coop.send({ type: "revive_request", targetId: target.snap.id });
+    }
+    return true;
+  }
+
+  private _processReviveRequest(reviverId: string, targetId: string) {
+    const reviverIsLocal = reviverId === this.coop.localId;
+    const reviver = reviverIsLocal ? this.player : this.remotePlayers.get(reviverId)?.snap;
+    if (!reviver || reviver.downed || ("hp" in reviver && reviver.hp <= 0)) return;
+
+    const targetIsLocal = targetId === this.coop.localId;
+    const targetRemote = targetIsLocal ? null : this.remotePlayers.get(targetId);
+    const target = targetIsLocal ? this.player : targetRemote?.snap;
+    if (!target || (!target.downed && target.hp > 0)) return;
+    if (Math.hypot(target.x - reviver.x, target.y - reviver.y) > 42) return;
+
+    const lastRevive = this.reviveCooldowns.get(reviverId) ?? -Infinity;
+    if (this.time - lastRevive < 60) {
+      if (reviverIsLocal) this.ui.onToast("Cứu đồng đội đang hồi chiêu. Hãy chờ thêm!", "warn");
+      return;
+    }
+    this.reviveCooldowns.set(reviverId, this.time);
+
+    if (targetIsLocal) {
+      this._reviveLocalPlayer();
+    } else if (targetRemote) {
+      targetRemote.snap.downed = false;
+      targetRemote.snap.hp = Math.max(1, Math.round(targetRemote.snap.maxHp * 0.35));
+    }
+    const reviverName = reviverIsLocal
+      ? this.coop.playerName
+      : sanitizePlayerName(this.remotePlayers.get(reviverId)?.snap.name, DEFAULT_HERO_NAME);
+    this.coop.send({ type: "revive_player", targetId, reviverName });
+    if (reviverIsLocal) {
+      this.ui.onToast(`Đã cứu đồng đội! Hồi sinh với 35% HP.`, "good");
+      sfx.playWaypoint();
+    }
+    this.ui.onHudUpdate();
+  }
+
+  private _applyReviveBroadcast(targetId: string, reviverName: string) {
+    if (targetId === this.coop.localId) {
+      this._reviveLocalPlayer();
+      this.ui.onToast(`${sanitizePlayerName(reviverName, DEFAULT_HERO_NAME)} đã kéo bạn dậy!`, "good");
+      sfx.playWaypoint();
+    } else {
+      const target = this.remotePlayers.get(targetId);
+      if (!target) return;
+      target.snap.downed = false;
+      target.snap.hp = Math.max(1, Math.round(target.snap.maxHp * 0.35));
+    }
+    this.ui.onHudUpdate();
+  }
+
+  private _reviveLocalPlayer() {
+    this.player.downed = false;
+    this.downedTimer = 0;
+    this.player.hp = Math.max(1, Math.round(this.player.maxHp * 0.35));
+    this.player.stamina = Math.round(this.player.maxStamina * 0.35);
+    this.player.invuln = 3;
+    this.recalcPlayerStats(true);
+    this.saveGame(false);
   }
 
   private _update(dt: number) {
@@ -2449,6 +2808,13 @@ export class PixTelOpenWorldGame {
     this.colorSys.update(dt);
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
     this.tickNetwork(dt);
+    if ((this.stats.reactionsTriggered ?? 0) > 0) this._recordChronicle("first_reaction");
+
+    if (this.running && this.player.downed) {
+      this.downedTimer = Math.max(0, this.downedTimer - dt);
+      this.player.hp = 0;
+      if (this.downedTimer === 0) this._respawnPlayerAfterDefeat();
+    }
 
     if (!this.running || this.activeModal !== null) {
       this.vfx.update(dt * 0.5);
@@ -2474,7 +2840,7 @@ export class PixTelOpenWorldGame {
     if (p.attackAnimTime > 0) p.attackAnimTime = Math.max(0, p.attackAnimTime - dt);
 
     // Passive HP regen inside Origin Town Safe Zone
-    if (this.world.isInSafeTown(p.x, p.y) && p.hp < p.maxHp) {
+    if (!p.downed && this.world.isInSafeTown(p.x, p.y) && p.hp < p.maxHp) {
       p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.12 * dt);
     }
 
@@ -2498,6 +2864,10 @@ export class PixTelOpenWorldGame {
     if (this.keys.has("KeyS") || this.keys.has("ArrowDown")) my += 1;
     if (this.keys.has("KeyA") || this.keys.has("ArrowLeft")) mx -= 1;
     if (this.keys.has("KeyD") || this.keys.has("ArrowRight")) mx += 1;
+    if (p.downed) {
+      mx = 0;
+      my = 0;
+    }
 
     const rawMag = Math.hypot(mx, my);
     const moving = rawMag > 0.08;
@@ -2736,11 +3106,13 @@ export class PixTelOpenWorldGame {
     // Combat, Enemies, Spawners, VFX
     this.combat.update(combatCtx, dt);
     this.spawner.update(dt, p.x, p.y, this.vfx);
+    this._updateActiveTrial(dt);
     this.vfx.update(dt);
 
     // Magnetic Pull + Auto-pickup when walking near Ground Loot (boosted +60px by Energy Siphon!)
     const magnetBonus = p.hasEnergySiphon ? 60 : 0;
     for (let i = this.spawner.groundLoot.length - 1; i >= 0; i--) {
+      if (p.downed) break;
       const l = this.spawner.groundLoot[i];
       if (l.age < 0.28) continue;
       const dx = p.x - l.x;
@@ -2779,7 +3151,9 @@ export class PixTelOpenWorldGame {
       this.spawner.chests,
       this.spawner.groundLoot,
       this.discoveredLore,
-      needsStarterStash
+      needsStarterStash,
+      this.completedTrials,
+      this.getPostgameUnlocked()
     );
 
     // Smooth camera follow clamped to world bounds
@@ -3178,6 +3552,48 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx - 3, by, 6, 5);
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(sx - 1, by + 1, 2, 3);
+          }
+        },
+      });
+    }
+
+    // Trial shrines use native pixel geometry so they remain crisp at the fixed 480x270 resolution.
+    for (const trial of TRIAL_SHRINES) {
+      if (trial.id === "trial_eraser_echo" && !this.getPostgameUnlocked()) continue;
+      const wx = trial.tx * TILE_SIZE + 8;
+      const wy = trial.ty * TILE_SIZE + 10;
+      const sx = Math.round(wx - camX);
+      const sy = Math.round(wy - camY);
+      if (sx < -30 || sy < -34 || sx > VIEW_W + 30 || sy > VIEW_H + 34) continue;
+      const complete = this.completedTrials.has(trial.id);
+      const active = this.activeTrial?.id === trial.id;
+      const color = complete ? "#44ee88" : trial.id === "trial_eraser_echo" ? "#c266ff" : "#ffcc55";
+      drawList.push({
+        y: wy,
+        draw: () => {
+          ctx.fillStyle = "rgba(8, 7, 16, 0.62)";
+          ctx.fillRect(sx - 10, sy - 1, 20, 5);
+          ctx.fillStyle = "#342b45";
+          ctx.fillRect(sx - 8, sy - 5, 16, 5);
+          ctx.fillStyle = color;
+          ctx.fillRect(sx - 7, sy - 5, 14, 2);
+          ctx.fillRect(sx - 4, sy - 8, 8, 3);
+          ctx.fillRect(sx - 2, sy - 11, 4, 3);
+          ctx.fillStyle = "#fff4b0";
+          ctx.fillRect(sx - 1, sy - 10, 2, 2);
+          if (active) {
+            const radius = Math.max(28, Math.round(78 - (this.activeTrial?.elapsed ?? 0) * 1.35));
+            ctx.fillStyle = "#ffe066";
+            for (let offset = -radius; offset <= radius; offset += 4) {
+              const edge = Math.round(Math.sqrt(radius * radius - offset * offset));
+              ctx.fillRect(sx + offset, sy - edge, 2, 2);
+              ctx.fillRect(sx + offset, sy + edge, 2, 2);
+              ctx.fillRect(sx - edge, sy + offset, 2, 2);
+              ctx.fillRect(sx + edge, sy + offset, 2, 2);
+            }
+          }
+          if (Math.hypot(this.player.x - wx, this.player.y - wy) < 112) {
+            drawTownPlaque(sx, sy - 20, active ? "TRIAL ACTIVE" : "TRIAL [F]", color);
           }
         },
       });
@@ -3664,6 +4080,12 @@ export class PixTelOpenWorldGame {
 
           ctx.fillStyle = "rgba(0,0,0,0.4)";
           ctx.fillRect(sx - 5, sy - 1, 10, 3);
+          const personalAura = this.getSelectedAuraColor();
+          if (personalAura) {
+            ctx.fillStyle = personalAura;
+            ctx.fillRect(sx - 8, sy + 1, 16, 1);
+            ctx.fillRect(sx - 6, sy + 2, 12, 1);
+          }
 
           const blink = p.invuln > 0 && ((Math.floor(this.time * 24) & 1) === 1);
           if (!blink) {
@@ -3695,6 +4117,10 @@ export class PixTelOpenWorldGame {
               setAuraColor: p.activeSetAuraColor,
             });
             ctx.restore();
+          }
+          if (p.downed) {
+            ctx.fillStyle = "#ff5268";
+            rasterText("GỤC", "mini", (gx: number, gy: number) => ctx.fillRect(sx - 5 + gx, sy - 31 + gy, 1, 1));
           }
 
           // Exhausted grey smoke puffs around chest (image_3 row 1 col 3)
@@ -3765,6 +4191,12 @@ export class PixTelOpenWorldGame {
           const frame = Math.floor(rs.walkTime) % 4;
           ctx.fillStyle = "rgba(0,0,0,0.4)";
           ctx.fillRect(sx - 5, sy - 1, 10, 3);
+          const auraColor = COSMETIC_AURAS.find((aura) => aura.id === rs.aura)?.color;
+          if (auraColor) {
+            ctx.fillStyle = auraColor;
+            ctx.fillRect(sx - 8, sy + 1, 16, 1);
+            ctx.fillRect(sx - 6, sy + 2, 12, 1);
+          }
 
           drawPaperDollHero(ctx, {
             classId: rs.classId,
@@ -3789,13 +4221,15 @@ export class PixTelOpenWorldGame {
 
           // Overhead Party HP Bar + Nameplate
           const topY = sy - 24;
+          const isDowned = rs.downed === true || rs.hp <= 0;
           ctx.fillStyle = "#100c18";
           ctx.fillRect(sx - 9, topY, 18, 3);
-          ctx.fillStyle = "#44ee88";
+          ctx.fillStyle = isDowned ? "#ff5268" : "#44ee88";
           const hpW = Math.max(1, Math.round((Math.max(0, rs.hp) / Math.max(1, rs.maxHp)) * 16));
           ctx.fillRect(sx - 8, topY + 1, hpW, 1);
 
-          const tag = `${rs.name.toUpperCase().slice(0, 8)} LV.${rs.level}`;
+          const title = COSMETIC_TITLES.find((entry) => entry.id === rs.title)?.label;
+          const tag = `${isDowned ? "GỤC " : ""}${title && rs.title !== "wanderer" ? `${title.slice(0, 6)} ` : ""}${rs.name.toUpperCase().slice(0, 8)} LV.${rs.level}`;
           const tw = textWidth(tag, "mini");
           const lx = Math.round(sx - tw / 2);
           const ly = topY - 7;
@@ -3948,6 +4382,10 @@ export class PixTelOpenWorldGame {
       }
 
       if (!this.running || this.activeModal !== null) return;
+      if (this.player.downed) {
+        if (e.code === "KeyF") this.interactNearest();
+        return;
+      }
       if (e.code === "KeyT") {
         this.sendCoopPing("Tập hợp tại đây!");
         return;
@@ -4020,7 +4458,7 @@ export class PixTelOpenWorldGame {
 
     this.canvas.addEventListener("mousemove", updateMouse);
     this.canvas.addEventListener("mousedown", (ev) => {
-      if (!this.running || this.activeModal !== null) return;
+      if (!this.running || this.activeModal !== null || this.player.downed) return;
       sfx.unlock();
       updateMouse(ev);
       if (ev.button === 0) {

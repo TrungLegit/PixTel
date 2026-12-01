@@ -3,6 +3,7 @@ import { ENEMIES } from "../data/enemies";
 import { GACHA_BANNERS } from "../data/gacha";
 import { CONSUMABLE_GROUP_LABELS, ITEMS, getTierBadge } from "../data/items";
 import { LORE_TABLETS } from "../data/lore";
+import { TRIAL_SHRINES } from "../data/progression";
 import type { ClassId } from "../data/types";
 import { getWeaponSkillForItem } from "../data/weaponSkills";
 import {
@@ -269,7 +270,7 @@ export class HudUI {
 
     const badge = document.getElementById("hud-class-badge")!;
     const heroName = sanitizePlayerName(p.name || this.game.pendingPlayerName, DEFAULT_HERO_NAME);
-    badge.textContent = `${heroName} · ${cdef.vnName} · LV.${p.level}`;
+    badge.textContent = `${heroName} · ${cdef.vnName} · LV.${p.level} · ${this.game.getSelectedTitleLabel()}`;
     badge.style.color = cdef.accent;
     const sessionBadge = document.getElementById("hud-session-badge");
     const saveButton = document.getElementById("hud-btn-save") as HTMLButtonElement | null;
@@ -277,6 +278,11 @@ export class HudUI {
       const username = this.game.saveSys.getAccountScope();
       sessionBadge.textContent = username ? `TÀI KHOẢN · ${username}` : "GUEST · KHÔNG LƯU VĨNH VIỄN";
       sessionBadge.classList.toggle("account-session", Boolean(username));
+    }
+    const downedBanner = document.getElementById("hud-downed-banner");
+    if (downedBanner) {
+      downedBanner.textContent = `BẠN ĐÃ GỤC · ĐỒNG ĐỘI NHẤN [F] ĐỂ CỨU · ${Math.ceil(this.game.downedTimer)}S`;
+      downedBanner.classList.toggle("hidden", !p.downed);
     }
     if (saveButton) {
       const isGuest = this.game.saveSys.isGuestMode;
@@ -298,6 +304,16 @@ export class HudUI {
     document.getElementById("hud-gold")!.textContent = `${this.game.inv.gold} G`;
     document.getElementById("hud-biome")!.textContent = `${biomeCfg.name} (${biomeCfg.levelRange})`;
     document.getElementById("hud-restore")!.textContent = `Màu: ${this.game.colorSys.getProgressPct()}% · Trụ ${this.game.colorSys.unlockedWaypoints.size}/${WAYPOINTS.length} · Bia Ký ${this.game.discoveredLore.size}/${LORE_TABLETS.length}`;
+    const goalEl = document.getElementById("hud-goal-line");
+    if (goalEl) {
+      const goal = this.game.getMicroGoal();
+      goalEl.textContent = `MỤC TIÊU · ${goal.text} ${goal.current}/${goal.target} · [J]`;
+    }
+    const trialEl = document.getElementById("hud-trial-banner");
+    if (trialEl) {
+      trialEl.textContent = this.game.getActiveTrialHudText();
+      trialEl.classList.toggle("hidden", !this.game.activeTrial);
+    }
 
     // Stat Points pulsing button + Active buffs / Class / Weapon Infusion / Counter status
     const statPtsBtn = document.getElementById("hud-stat-pts-btn");
@@ -652,7 +668,10 @@ export class HudUI {
 
     // [F] Interact Prompt
     const promptEl = document.getElementById("interact-prompt")!;
-    if (this.game.nearestInteractable && this.game.activeModal === null) {
+    if (p.downed && this.game.coop.isConnected && this.game.activeModal === null) {
+      promptEl.textContent = "ĐANG GỤC · ĐỒNG ĐỘI NHẤN [F] ĐỂ CỨU";
+      promptEl.classList.remove("hidden");
+    } else if (this.game.nearestInteractable && this.game.activeModal === null) {
       promptEl.textContent = this.game.nearestInteractable.prompt;
       promptEl.classList.remove("hidden");
     } else {
@@ -670,7 +689,7 @@ export class HudUI {
             const dx = r.renderX - this.game.player.x;
             const dy = r.renderY - this.game.player.y;
             const direction = getOffscreenPartyDirection(dx, dy);
-            return `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${r.snap.level}:${Math.ceil(r.snap.hp)}/${r.snap.maxHp}:${direction}`;
+            return `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${r.snap.level}:${Math.ceil(r.snap.hp)}/${r.snap.maxHp}:${r.snap.downed ? 1 : 0}:${direction}`;
           })
           .join(",")}`;
         if (sig !== this.lastPartySig) {
@@ -683,6 +702,7 @@ export class HudUI {
                     const rc = getClassDef(rp.snap.classId);
                     const safePeerName = sanitizePlayerName(rp.snap.name, DEFAULT_HERO_NAME);
                     const pct = Math.max(0, Math.min(100, (rp.snap.hp / Math.max(1, rp.snap.maxHp)) * 100));
+                    const isDowned = rp.snap.downed === true || rp.snap.hp <= 0;
                     const dx = rp.renderX - this.game.player.x;
                     const dy = rp.renderY - this.game.player.y;
                     const direction = getOffscreenPartyDirection(dx, dy);
@@ -694,6 +714,7 @@ export class HudUI {
                             <span class="hud-party-lv">LV.${rp.snap.level}</span>
                           </div>
                           <div class="hud-party-hp"><div style="width:${pct}%"></div></div>
+                          ${isDowned ? `<div class="hud-party-downed">GỤC · ĐẾN GẦN NHẤN [F] CỨU</div>` : ""}
                           ${direction ? `<div class="hud-party-direction">ĐỒNG ĐỘI ${direction}</div>` : ""}
                         </div>
                         <button class="hud-mini-btn hud-tp-btn" data-hud-tp="${rp.snap.id}" title="Dịch chuyển tới đồng đội">⚡</button>
@@ -762,6 +783,11 @@ export class HudUI {
     for (const lore of LORE_TABLETS) {
       if (!this.game.discoveredLore.has(lore.id)) {
         plot(lore.tx, lore.ty, "#c266ff", 3);
+      }
+      for (const trial of TRIAL_SHRINES) {
+        if (trial.id === "trial_eraser_echo" && !this.game.getPostgameUnlocked()) continue;
+        const complete = this.game.completedTrials.has(trial.id);
+        plot(trial.tx, trial.ty, complete ? "#44ee88" : "#ffcc55", 3);
       }
     }
     for (const npc of TOWN_NPCS) {

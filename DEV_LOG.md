@@ -9,10 +9,14 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.6` — Guest Save Phiên Tạm, Save Sanitizer & Điều Hướng Co-op, trên nền Dẫn Đường Cốt Truyện / Độ Khó Theo Vùng `v3.5`
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.7` — Solo Shrine Trials, Biên Niên Sử, Cosmetics & Co-op Revive, trên nền Guest Save An Toàn `v3.6`
 - **Commit mới nhất trên `main`:** Bản cập nhật gameplay `v3.5` (`2026-11-29`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **PIXTEL v3.7 — Thử Thách Chơi Đơn, Nhật Ký Vui Nhộn, Cá Nhân Hóa & Cứu Đồng Đội:**
+    - Thêm 3 Bệ Thử Thách 35–45 giây (sống sót trong vòng co hẹp không trúng đòn, hạ quái, kích hoạt phản ứng) và một thử thách Boss hậu kỳ; phần thưởng chỉ nhận một lần, thất bại không mất vật phẩm cốt lõi.
+    - Thêm mục tiêu nhỏ theo tiến trình, ghi chép dí dỏm mở khóa theo sự kiện, danh hiệu/hào quang chọn được và lưu mở rộng tương thích ngược qua `progression` tùy chọn.
+    - Co-op thêm trạng thái gục 20 giây, yêu cầu cứu ở gần do host xác thực, hồi sinh 35% HP và cooldown 60 giây/người cứu; HUD chỉ rõ đồng đội cần cứu.
   - **PIXTEL v3.5 — Dẫn Đường Nhiệm Vụ & Cân Bằng Co-op:**
     - Tự nhận nhiệm vụ chính đầu tiên và tự mở nhiệm vụ kế tiếp sau khi trả nhiệm vụ trước; HUD hiển thị la bàn hướng, tên mục tiêu, khoảng cách và mở bản đồ thế giới khi nhấn.
     - Quái tăng HP/ATK/DEF theo biome, Boss có thêm độ bền; sát thương giảm dần khi người chơi vượt cấp quái để hạn chế gánh đội bằng chênh lệch cấp.
@@ -41,8 +45,9 @@
     - **Rương Gacha Theo Mùa (`[G]` + Đài `GACHA ALTAR` Thị Trấn) & 4 Chìa Khóa Quần Xã:** Gỡ sạch toàn bộ rương bãi farm & Trụ Sắc Màu, **chỉ giữ lại đúng 4 Rương Chính tại 4 Đấu Trường Boss**; bổ sung 4 Chìa Mùa (*Xuân / Đông / Hạ / Nhật Thực*) rơi tỉ lệ thấp từ quái đúng quần xã hoặc rèn tại Kael + 8 trang bị Độc Quyền Mùa cân bằng theo Tier; sân khấu mở rương 60FPS có hoạt ảnh tra chìa, rung lắc nhịp tim chiptune, hiệu ứng **"★ LẬT KÈO NÂNG PHẨM! ★"** sét xé màn hình đổi màu phẩm chất, mưa sao confetti, Quay ×1/×5, Bảo hiểm Pity 10/25 & tự quy đổi đồ trùng thành Mảnh Lăng Kính + Vàng.
     - **Quái & Boss Sắc Nét HD (`306` frame) & Cân Bằng Hardcore Grind-to-Boss:** Tăng độ phân giải & làm nét toàn bộ 19 model quái/boss kèm frame đánh **`:atk`** 4 hướng, tia cảnh báo đòn (Danger Glint), gọi bầy đàn `"!"` (`125px`), bật lùi trúng đòn, xuất hiện cổng màu; tăng mạnh HP/ATK/DEF/Giáp Trắng của quái & Boss + hồi chiêu Bình Máu `2.5s` để buộc người chơi farm bãi quái, làm nhiệm vụ & cường hóa trang bị trước khi thách đấu Boss.
 - **Trọng tâm tiếp theo (Active / Next Focus Areas):**
-  - Tiếp tục thu thập phản hồi thực chiến trên `https://trunglegit.github.io/PixTel/` (PC & Mobile Co-op).
-  - Bổ sung các tính năng mở rộng chưa có trong nhánh này: thử thách shrine/micro-goals và nhật ký dí dỏm, downed/revive đồng đội, phần thưởng/cosmetic hậu game.
+  - Kiểm thử co-op cứu đồng đội trên nhiều máy/độ trễ mạng thực tế và cân bằng cooldown, phạm vi cứu, cửa sổ gục.
+  - Điều chỉnh độ khó và phần thưởng của các Bệ Thử Thách dựa trên playtest ở từng cấp độ/trang bị.
+  - Tiếp tục thu thập phản hồi trên `https://trunglegit.github.io/PixTel/` (PC & Mobile Co-op); tài khoản production vẫn cần API HTTPS riêng.
   - Giai đoạn 3 (tùy chọn mở rộng): Nhạc nền BGM 16-bit biến thiên động theo Quần xã / Boss Phase, Authoritative Cloud Server (Colyseus / Fly.io / Railway), hoặc đóng gói Capacitor lên Google Play / App Store.
 
 ---
@@ -64,6 +69,19 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-01 01:09 UTC] — GitHub Copilot — Thử Thách Hậu Kỳ, Biên Niên Sử & Cứu Đồng Đội
+- **Commit / Branch:** `main`
+- **Giai đoạn / Version:** `PIXTEL v3.7` — Solo Trials, Chronicle, Cosmetics & Co-op Revive
+- **Đã làm (Done):**
+  - Thêm shrine challenge giới hạn thời gian cho sống sót không trúng đòn, tiêu diệt quái, phản ứng nguyên tố và đấu Boss hậu kỳ; thất bại không làm mất vật phẩm, thưởng hoàn thành một lần.
+  - Bổ sung micro-goal HUD, mục Biên Niên Sử vui nhộn, danh hiệu/hào quang, shrine pixel vẽ bằng hình chữ nhật nguyên tọa độ và dữ liệu progression tùy chọn đã sanitize để tương thích save cũ.
+  - Thêm trạng thái downed/revive co-op: 20 giây chờ cứu, phạm vi 42px được host xác thực, hồi 35% HP, cooldown 60 giây; snapshots/HUD hiển thị người chơi đang gục và packet revive chỉ được nhận từ host.
+  - Ghi nhận mốc Biên Niên Sử khi đồng đội mở Trụ Sắc Màu trong co-op; xác nhận bằng `npm test` (22/22), `npm run build` và `git diff --check`.
+- **File chính đã sửa / thêm:** `src/data/progression.ts`, `src/data/types.ts`, `src/systems/saveSystem.ts`, `src/world/interactables.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/QuestJournalModal.ts`, `index.html`, `style.css`, `tests/featureTests.ts`, `.brain/*`
+- **Kiểm tra (Verified):** `npm test` (**22/22**), `npm run build` (TypeScript + Vite), `git diff --check`; Playwright mở game Guest, vào gameplay, kiểm tra HUD mới, mở tab Hành Trình/Biên Niên Sử và xác nhận console không có lỗi.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Các shrine challenge hiện dùng kill/reaction thật của thế giới, chỉ cho bắt đầu ở Chơi Đơn; thử thách Boss hậu kỳ mở khi đã đánh bại 4 Boss và kích hoạt ít nhất 8 Trụ. Co-op revive đã test qua Dedicated WebSocket cục bộ; cần playtest thêm với người chơi/độ trễ thực tế.
+- **Gợi ý bước tiếp theo (Next Steps):** Cân bằng thời lượng/thưởng challenge theo playtest và kiểm tra cứu đồng đội trên nhiều thiết bị/mạng yếu.
 
 ### [2026-12-01 00:47 UTC] — GitHub Copilot — Bảo Vệ Save Guest, Chuẩn Hóa Dữ Liệu & Điều Hướng Co-op
 - **Commit / Branch:** `main` (bản cập nhật hiện tại)

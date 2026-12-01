@@ -51,6 +51,9 @@ export interface PlayerNetSnapshot {
   facing: 1 | -1;
   facingDir: FacingDir;
   aimAngle: number;
+  downed?: boolean;
+  title?: string;
+  aura?: string;
   animState: HeroAnimState;
   attackKind: HeroAttackKind;
   attackProgress: number;
@@ -122,6 +125,15 @@ export type NetGamePacket =
   | {
       type: "player_state";
       player: PlayerNetSnapshot;
+    }
+  | {
+      type: "revive_request";
+      targetId: string;
+    }
+  | {
+      type: "revive_player";
+      targetId: string;
+      reviverName: string;
     }
   | {
       type: "party_roster";
