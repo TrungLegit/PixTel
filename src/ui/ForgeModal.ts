@@ -65,6 +65,8 @@ export class ForgeModalUI {
   private matrixRot = 0;
   private matrixTargetUid: string | null = null;
   private matrixUseCatalyst = false;
+  private resolvingChannel = false;
+  private actionBusy = false;
 
   private fxCanvas: HTMLCanvasElement;
   private fxCtx: CanvasRenderingContext2D;
@@ -223,51 +225,114 @@ export class ForgeModalUI {
     return parts.join(" · ");
   }
 
-  private _resolveChanneling() {
-    const uid = this.matrixTargetUid;
-    this.matrixTargetUid = null;
-    if (!uid) {
-      this.matrixPhase = "idle";
-      this.render();
-      return;
-    }
-
-    const res = this.game.forge.enhanceItem(
-      uid,
-      this.game.inv,
-      this.game.quests,
-      this.matrixUseCatalyst
-    );
-    this.resultMsg = res.message;
-    this.resultOk = res.succeeded;
-
-    if (res.ok) {
-      const def = res.item ? ITEMS[res.item.defId] : undefined;
-      this.lastFlash = {
-        ok: res.succeeded,
-        label: def
-          ? `${def.name} ${res.item!.enhanceLevel > 0 ? `+${res.item!.enhanceLevel}` : ""}`
-          : "Trang bị",
-        deltaText: this._formatStatDelta(res.beforeStats, res.afterStats),
-        bonusText: res.rolledBonusText,
-      };
-      this.matrixPhase = res.succeeded ? "success" : "fail";
-      this.matrixTimer = 1.65;
-      this._burstSparks(res.succeeded);
-      if (res.succeeded) {
-        sfx.playForgeSuccess();
-        this.game.recalcPlayerStats(true);
-        this.game.refreshHud();
-        this.game.saveGame(false);
-      } else {
-        sfx.playMatrixShatter();
-        this.game.refreshHud();
+  private async _resolveChanneling() {
+    if (this.resolvingChannel) return;
+    this.resolvingChannel = true;
+    try {
+      const uid = this.matrixTargetUid;
+      this.matrixTargetUid = null;
+      if (!uid) {
+        this.matrixPhase = "idle";
+        this.render();
+        return;
       }
-    } else {
-      this.matrixPhase = "idle";
-      sfx.playForgeFail();
+
+      if (this.game.isAuthoritativeOnline()) {
+        const beforeFound = this.game.inv.findByUid(uid);
+        if (!beforeFound) {
+          this.matrixPhase = "idle";
+          this.render();
+          return;
+        }
+        const beforeItem = {
+          ...beforeFound.item,
+          bonusStats: beforeFound.item.bonusStats ? { ...beforeFound.item.bonusStats } : undefined,
+        };
+        const beforeStats = getItemEffectiveStats(beforeItem);
+        const res = await this.game.sendAuthoritativeAction({
+          type: "forge_enhance",
+          itemUid: uid,
+          useCatalyst: this.matrixUseCatalyst,
+        });
+        if (!res || !res.ok || !res.character) {
+          this.resultMsg = res?.message ?? "Không thể kết nối máy chủ để cường hóa.";
+          this.resultOk = false;
+          this.matrixPhase = "idle";
+          sfx.playForgeFail();
+          this.render();
+          return;
+        }
+        this.game.applyAuthoritativeInventory(res.character);
+        const afterFound = this.game.inv.findByUid(uid);
+        const afterItem = afterFound?.item ?? beforeItem;
+        const succeeded = afterItem.enhanceLevel > beforeItem.enhanceLevel;
+        const def = ITEMS[afterItem.defId];
+        const afterStats = getItemEffectiveStats(afterItem);
+        this.resultMsg = res.message ?? (succeeded ? "Cường hóa thành công!" : "Cường hóa thất bại!");
+        this.resultOk = succeeded;
+        this.lastFlash = {
+          ok: succeeded,
+          label: def
+            ? `${def.name} ${afterItem.enhanceLevel > 0 ? `+${afterItem.enhanceLevel}` : ""}`
+            : "Trang bị",
+          deltaText: succeeded ? this._formatStatDelta(beforeStats, afterStats) : "",
+        };
+        this.matrixPhase = succeeded ? "success" : "fail";
+        this.matrixTimer = 1.65;
+        this._burstSparks(succeeded);
+        if (succeeded) {
+          this.game.quests.recordEvent("enhance_item", undefined, 1);
+          sfx.playForgeSuccess();
+          this.game.recalcPlayerStats(true);
+          this.game.refreshHud();
+          this.game.saveGame(false);
+        } else {
+          sfx.playMatrixShatter();
+          this.game.refreshHud();
+        }
+        this.render();
+        return;
+      }
+
+      const res = this.game.forge.enhanceItem(
+        uid,
+        this.game.inv,
+        this.game.quests,
+        this.matrixUseCatalyst
+      );
+      this.resultMsg = res.message;
+      this.resultOk = res.succeeded;
+
+      if (res.ok) {
+        const def = res.item ? ITEMS[res.item.defId] : undefined;
+        this.lastFlash = {
+          ok: res.succeeded,
+          label: def
+            ? `${def.name} ${res.item!.enhanceLevel > 0 ? `+${res.item!.enhanceLevel}` : ""}`
+            : "Trang bị",
+          deltaText: this._formatStatDelta(res.beforeStats, res.afterStats),
+          bonusText: res.rolledBonusText,
+        };
+        this.matrixPhase = res.succeeded ? "success" : "fail";
+        this.matrixTimer = 1.65;
+        this._burstSparks(res.succeeded);
+        if (res.succeeded) {
+          sfx.playForgeSuccess();
+          this.game.recalcPlayerStats(true);
+          this.game.refreshHud();
+          this.game.saveGame(false);
+        } else {
+          sfx.playMatrixShatter();
+          this.game.refreshHud();
+        }
+      } else {
+        this.matrixPhase = "idle";
+        sfx.playForgeFail();
+      }
+      this.render();
+    } finally {
+      this.resolvingChannel = false;
     }
-    this.render();
   }
 
   private _startFxLoop() {
@@ -302,8 +367,8 @@ export class ForgeModalUI {
           );
         }
         this._updateMatrixLegend();
-        if (this.matrixProgress >= 1) {
-          this._resolveChanneling();
+        if (this.matrixProgress >= 1 && !this.resolvingChannel) {
+          void this._resolveChanneling();
         }
       } else {
         this.matrixRot += dt * 0.72;
@@ -628,12 +693,16 @@ export class ForgeModalUI {
         if (bs?.aspdPct) bsParts.push(`+${bs.aspdPct}% ASPD`);
         if (bs?.critDmgPct) bsParts.push(`+${bs.critDmgPct}% CRIT DMG`);
         const fateDieCount = this.game.inv.countItem("cs_fate_die");
+        const onlineLocked = this.game.isAuthoritativeOnline();
+        const fateDisabled = onlineLocked || fateDieCount <= 0 || busy;
         const fateRow = `
           <div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <button class="px-btn sm ${fateDieCount > 0 && !busy ? "primary" : "disabled"}" id="btn-fate-reroll" ${fateDieCount <= 0 || busy ? "disabled" : ""} data-review-def="cs_fate_die">
+            <button class="px-btn sm ${!fateDisabled ? "primary" : "disabled"}" id="btn-fate-reroll" ${fateDisabled ? "disabled" : ""} data-review-def="cs_fate_die">
               🎲 ĐỔI MỆNH (Xúc Xắc: ${fateDieCount})
             </button>
-            <span style="font-size:11px;color:#cbd5e1">Tung Xúc Xắc Đổi Mệnh để reroll chỉ số phụ!</span>
+            <span style="font-size:11px;color:${onlineLocked ? "#ffcc66" : "#cbd5e1"}">
+              ${onlineLocked ? "Tạm khóa khi chơi online (máy chủ chưa hỗ trợ)" : "Tung Xúc Xắc Đổi Mệnh để reroll chỉ số phụ!"}
+            </span>
           </div>
         `;
         const bonusBox = bsParts.length
@@ -773,6 +842,11 @@ export class ForgeModalUI {
     });
 
     this.contentEl.querySelector("#btn-fate-reroll")?.addEventListener("click", () => {
+      if (this.game.isAuthoritativeOnline()) {
+        sfx.playForgeFail();
+        this.game.uiToast("Tạm khóa khi chơi online (máy chủ chưa hỗ trợ)", "warn");
+        return;
+      }
       if (!this.selectedUid || this.matrixPhase === "channeling") return;
       const res = this.game.forge.rerollSubstatsWithFateDie(this.selectedUid, this.game.inv);
       this.resultMsg = res.message;
@@ -792,11 +866,50 @@ export class ForgeModalUI {
     });
 
     this.contentEl.querySelectorAll("[data-infuse]").forEach((el) => {
-      el.addEventListener("click", () => {
-        if (!this.selectedUid || this.matrixPhase === "channeling") return;
+      el.addEventListener("click", async () => {
+        if (!this.selectedUid || this.matrixPhase === "channeling" || this.actionBusy) return;
+        const uid = this.selectedUid;
         const elem = (el as HTMLElement).dataset.infuse as InfusableElement;
+        if (this.game.isAuthoritativeOnline()) {
+          this.actionBusy = true;
+          try {
+            const res = await this.game.sendAuthoritativeAction({
+              type: "forge_infuse",
+              itemUid: uid,
+              element: elem,
+            });
+            if (!res || !res.ok || !res.character) {
+              this.resultMsg = res?.message ?? "Không thể kết nối máy chủ để khảm sắc tố.";
+              this.resultOk = false;
+              sfx.playForgeFail();
+              this.render();
+              return;
+            }
+            this.game.applyAuthoritativeInventory(res.character);
+            const item = this.game.inv.findByUid(uid)?.item;
+            const succeeded = Boolean(item && item.infusedElement === elem);
+            this.resultMsg = res.message ?? (succeeded ? "Đã khảm sắc tố thành công!" : "Khảm sắc tố thất bại.");
+            this.resultOk = succeeded;
+            if (succeeded) {
+              this.game.quests.recordEvent("infuse_item", elem, 1);
+              this.matrixPhase = "success";
+              this.matrixTimer = 1.4;
+              this._burstSparks(true);
+              sfx.playForgeInfuse(elem);
+              this.game.recalcPlayerStats(true);
+              this.game.refreshHud();
+              this.game.saveGame(false);
+            } else {
+              sfx.playForgeFail();
+            }
+            this.render();
+          } finally {
+            this.actionBusy = false;
+          }
+          return;
+        }
         const res = this.game.forge.infuseElement(
-          this.selectedUid,
+          uid,
           elem,
           this.game.inv,
           this.game.quests
@@ -955,17 +1068,49 @@ export class ForgeModalUI {
     });
 
     this.contentEl.querySelectorAll("[data-craft]").forEach((el) => {
-      el.addEventListener("click", () => {
+      el.addEventListener("click", async () => {
+        if (this.actionBusy) return;
         const recId = (el as HTMLElement).dataset.craft!;
         const targetRec = FORGE_RECIPES.find((r) => r.id === recId);
+        if (this.game.isAuthoritativeOnline()) {
+          this.actionBusy = true;
+          try {
+            const res = await this.game.sendAuthoritativeAction({
+              type: "forge_craft",
+              recipeId: recId,
+            });
+            if (!res || !res.ok || !res.character) {
+              this.resultMsg = res?.message ?? "Không thể kết nối máy chủ để chế tạo.";
+              this.resultOk = false;
+              sfx.playForgeFail();
+              this.render();
+              return;
+            }
+            this.game.applyAuthoritativeInventory(res.character);
+            this.resultMsg = res.message ?? "Chế tạo thành công!";
+            this.resultOk = true;
+            if (targetRec && ITEMS[targetRec.resultDefId]?.isHidden) {
+              this.game.unlockHiddenItem(targetRec.resultDefId);
+            }
+            this.matrixPhase = "success";
+            this.matrixTimer = 1.4;
+            this._burstSparks(true);
+            sfx.playForgeSuccess();
+            this.game.refreshHud();
+            this.game.saveGame(false);
+            this.render();
+          } finally {
+            this.actionBusy = false;
+          }
+          return;
+        }
         const isUnlocked = targetRec ? this.game.canRevealHiddenRecipe(targetRec) : false;
         const res = this.game.forge.craftRecipe(recId, this.game.inv, this.game.player.level, isUnlocked);
         this.resultMsg = res.message;
         this.resultOk = res.succeeded;
         if (res.succeeded) {
-          const rec = FORGE_RECIPES.find((r) => r.id === recId);
-          if (rec && ITEMS[rec.resultDefId]?.isHidden) {
-            this.game.unlockHiddenItem(rec.resultDefId);
+          if (targetRec && ITEMS[targetRec.resultDefId]?.isHidden) {
+            this.game.unlockHiddenItem(targetRec.resultDefId);
           }
           this.matrixPhase = "success";
           this.matrixTimer = 1.4;
@@ -982,6 +1127,7 @@ export class ForgeModalUI {
   }
 
   private _renderRandomForge(banner: string) {
+    const onlineLocked = this.game.isAuthoritativeOnline();
     const eligible = this.game.inv.bag.filter((item) => {
       const def = ITEMS[item.defId];
       return Boolean(def?.category === "equipment" && !def.dropOnly && !def.isHidden && !def.seasonalBannerId);
@@ -1027,8 +1173,9 @@ export class ForgeModalUI {
       <div class="craft-mats">${this.randomForgeUids.size}/${RANDOM_FORGE_SACRIFICE_COUNT} đã chọn · Vàng: ${this.game.inv.gold}</div>
       ${odds}
       ${info.reason ? `<div class="craft-desc" style="color:#ffcc66">${info.reason}</div>` : ""}
+      ${onlineLocked ? `<div class="craft-desc" style="color:#ffcc66">⚠ Tạm khóa khi chơi online (máy chủ chưa hỗ trợ)</div>` : ""}
       <div class="craft-grid">${cards}</div>
-      <button id="btn-random-forge" class="px-btn ${info.canForge ? "good" : "disabled"}" ${info.canForge ? "" : "disabled"}>
+      <button id="btn-random-forge" class="px-btn ${info.canForge && !onlineLocked ? "good" : "disabled"}" ${info.canForge && !onlineLocked ? "" : "disabled"}>
         🎲 RÈN NGẪU NHIÊN · TIÊU HỦY ${RANDOM_FORGE_SACRIFICE_COUNT} MÓN
       </button>
     `;
@@ -1048,6 +1195,11 @@ export class ForgeModalUI {
     });
 
     this.contentEl.querySelector<HTMLButtonElement>("#btn-random-forge")?.addEventListener("click", () => {
+      if (this.game.isAuthoritativeOnline()) {
+        sfx.playForgeFail();
+        this.game.uiToast("Tạm khóa khi chơi online (máy chủ chưa hỗ trợ)", "warn");
+        return;
+      }
       const result = this.game.forge.forgeRandomEquipment(
         [...this.randomForgeUids],
         this.game.inv,

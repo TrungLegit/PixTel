@@ -210,6 +210,35 @@ export class GachaModalUI {
     }
 
     this.game.saveGame(false);
+    if (this.game.isAuthoritativeOnline()) {
+      for (const o of res.outcomes) {
+        if (o.isDuplicate) {
+          if (o.bonusShards > 0) {
+            this.game.sendAuthoritativeAction({
+              type: "pickup_loot",
+              defId: "mat_prism_shard",
+              qty: o.bonusShards,
+            });
+          }
+          if (o.bonusGold > 0) {
+            this.game.queueReward({ gold: o.bonusGold });
+          }
+        } else {
+          const def = ITEMS[o.itemId];
+          const addedInst =
+            def?.category === "equipment"
+              ? [...this.game.inv.bag].reverse().find((b) => b.defId === o.itemId)
+              : undefined;
+          this.game.sendAuthoritativeAction({
+            type: "pickup_loot",
+            defId: o.itemId,
+            qty: o.qty,
+            itemUid: addedInst?.uid,
+          });
+        }
+      }
+      this.game.flushRewards();
+    }
     this.game.refreshHud();
 
     this.pendingOutcomes = res.outcomes;
@@ -457,6 +486,7 @@ export class GachaModalUI {
           else sfx.playEquipArmor();
           this.game.recalcPlayerStats(true);
           this.game.saveGame(false);
+          this.game.sendAuthoritativeAction({ type: "equip_item", itemUid: inst.uid });
           this.game.refreshHud();
           btn.textContent = "✓ ĐÃ MẶC";
           btn.disabled = true;

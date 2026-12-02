@@ -171,17 +171,10 @@ export class ChatPanelUI {
 
   private handleSocialCommand(text: string): boolean {
     if (/^\/(friends|blocked)$/i.test(text)) {
-      void this.game.gateway.fetchSocialLists()
-        .then((social) => {
-          const list = text.toLowerCase() === "/friends" ? social.friends : social.blocked;
-          const names = list.map((contact) =>
-            `${contact.username}${contact.online ? " · online" : ""}`
-          );
-          this.addSystemMessage(names.length
-            ? `${text.toLowerCase() === "/friends" ? "Bạn bè" : "Đã chặn"}: ${names.join(", ")}`
-            : `${text.toLowerCase() === "/friends" ? "Danh sách bạn bè" : "Danh sách chặn"} đang trống.`);
-        })
-        .catch((error: unknown) => this.addSystemMessage(error instanceof Error ? error.message : "Không tải được bạn bè."));
+      const command = text.toLowerCase() === "/friends" ? "friends" : "blocked";
+      void this.game.gateway.sendSocialCommand(command)
+        .then((res) => this.addSystemMessage(res.message))
+        .catch((error: unknown) => this.addSystemMessage(error instanceof Error ? error.message : "Không tải được danh sách."));
       return true;
     }
     const relationMatch = /^\/(friend|unfriend|block|unblock)\s+([A-Za-z0-9_]{3,20})$/i.exec(text);
@@ -193,15 +186,15 @@ export class ChatPanelUI {
         unblock: "unblock",
       } as const;
       const action = actions[relationMatch[1].toLowerCase() as keyof typeof actions];
-      void this.game.gateway.updateSocial(action, relationMatch[2]!)
-        .then(() => this.addSystemMessage(`Đã cập nhật danh sách: ${relationMatch[1]} ${relationMatch[2]}.`))
+      void this.game.gateway.sendSocialCommand(action, relationMatch[2]!)
+        .then((res) => this.addSystemMessage(res.message))
         .catch((error: unknown) => this.addSystemMessage(error instanceof Error ? error.message : "Không cập nhật được danh sách."));
       return true;
     }
     const reportMatch = /^\/report\s+([A-Za-z0-9_]{3,20})\s+([\s\S]{5,500})$/i.exec(text);
     if (reportMatch) {
-      void this.game.gateway.reportPlayer(reportMatch[1]!, reportMatch[2]!)
-        .then(() => this.addSystemMessage(`Đã gửi báo cáo người chơi ${reportMatch[1]}.`))
+      void this.game.gateway.sendReport(reportMatch[1]!, reportMatch[2]!)
+        .then((res) => this.addSystemMessage(res.message))
         .catch((error: unknown) => this.addSystemMessage(error instanceof Error ? error.message : "Không gửi được báo cáo."));
       return true;
     }

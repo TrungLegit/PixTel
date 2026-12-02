@@ -45,6 +45,7 @@ export class StorageChestModalUI {
       if (moved > 0) {
         sfx.playChestOpen();
         this.game.saveGame(false);
+        this.game.sendAuthoritativeAction({ type: "stash_deposit_materials" });
         this.game.refreshHud();
         this.statusEl.innerHTML = `<span style="color:#44ee88">✓ Đã cất nhanh ${moved} nhóm Nguyên Liệu vào Rương Cá Nhân!</span>`;
       } else {
@@ -83,8 +84,10 @@ export class StorageChestModalUI {
       if (!cur || inv.computeEquipScore(cand) > inv.computeEquipScore(cur)) {
         const wRes = inv.withdrawFromStash(cand.uid);
         if (wRes.ok) {
+          this.game.sendAuthoritativeAction({ type: "stash_withdraw", itemUid: cand.uid });
           const eqRes = inv.equipFromBag(cand.uid, classId);
           if (eqRes.ok) {
+            this.game.sendAuthoritativeAction({ type: "equip_item", itemUid: cand.uid });
             equippedNames.push(def.name);
           }
         }
@@ -195,10 +198,12 @@ export class StorageChestModalUI {
 
     this.bagGridEl.querySelectorAll<HTMLButtonElement>("[data-deposit-uid]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const res = inv.depositToStash(btn.dataset.depositUid!);
+        const uid = btn.dataset.depositUid!;
+        const res = inv.depositToStash(uid);
         if (res.ok) {
           sfx.playUiClick();
           this.game.saveGame(false);
+          this.game.sendAuthoritativeAction({ type: "stash_deposit", itemUid: uid });
           this.game.refreshHud();
           this.statusEl.innerHTML = `<span style="color:#5ef2ff">→ Đã cất <b>${res.itemName}</b> vào Rương Cá Nhân.</span>`;
           this.render();
@@ -216,6 +221,7 @@ export class StorageChestModalUI {
         const stashDef = stashItem ? ITEMS[stashItem.defId] : undefined;
         const res = inv.withdrawFromStash(uid);
         if (res.ok) {
+          this.game.sendAuthoritativeAction({ type: "stash_withdraw", itemUid: uid });
           let autoEquipped = false;
           if (
             stashDef?.category === "equipment" &&
@@ -226,6 +232,7 @@ export class StorageChestModalUI {
             const eqRes = inv.equipFromBag(uid, classId);
             if (eqRes.ok) {
               autoEquipped = true;
+              this.game.sendAuthoritativeAction({ type: "equip_item", itemUid: uid });
               this.game.recalcPlayerStats(true);
             }
           }

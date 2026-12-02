@@ -5,6 +5,15 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { sanitizeSaveData } from "../src/systems/saveSystem";
 import {
+  AuthoritativeStateManager,
+  applyAuthoritativeAction,
+  applyAuthoritativePresence,
+  createAuthoritativeSession,
+  createDefaultCharacterSnapshot,
+  validateMapTransition,
+  type AuthoritativeSessionState,
+} from "./authoritativeState";
+import {
   PlayerDataError,
   SupabasePlayerDataRepository,
   type AccountVerifier,
@@ -41,14 +50,17 @@ interface ConnectedPeer {
 interface GatewaySession {
   userId: string;
   username: string;
+  isGuest: boolean;
   serverId: string;
   mapId: string;
   instanceId: string;
   player: PlayerNetSnapshot | null;
+  state: AuthoritativeSessionState;
   lastChatAt: number;
   lastWorldChatAt: number;
   lastPresenceAt: number;
   lastWhisperFrom: { userId: string; username: string } | null;
+  friendUserIds: Set<string>;
   blockedUserIds: Set<string>;
   mutedUntil: number;
 }
@@ -73,6 +85,7 @@ export interface CoopServerOptions {
   trustProxy?: boolean;
   version?: string;
   maintenanceToken?: string;
+  autoSaveIntervalMs?: number;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -284,6 +297,22 @@ export function startCoopServer(
     .map((word) => word.trim())
     .filter(Boolean)
     .slice(0, 100);
+  const stateManager = new AuthoritativeStateManager(repository ?? null);
+  const envAutoSave = Number(process.env.AUTO_SAVE_INTERVAL_MS);
+  const autoSaveIntervalMs = options.autoSaveIntervalMs ??
+    (Number.isFinite(envAutoSave) && envAutoSave >= 30_000 && envAutoSave <= 60_000
+      ? envAutoSave
+      : 45_000);
+  const autoSaveTimer = setInterval(() => {
+    for (const peer of gatewayPeers) {
+      const session = peer.gateway;
+      if (!session || session.isGuest) continue;
+      void stateManager.flushSession(session.state).catch((err: unknown) => {
+        console.error(`Periodic authoritative flush failed for ${session.userId}:`, err);
+      });
+    }
+  }, autoSaveIntervalMs);
+  autoSaveTimer.unref();
   let nextSeq = 1;
 
   const respond = (res: http.ServerResponse, status: number, body: unknown) => {
@@ -763,6 +792,7 @@ export function startCoopServer(
       instanceId,
       players,
       messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50)].sort((a, b) => a.sentAt - b.sentAt),
+      character: session.state.snapshot,
     });
   };
   const broadcastGateway = (
@@ -802,6 +832,11 @@ export function startCoopServer(
     if (!session) return;
     peer.gateway = null;
     gatewayPeers.delete(peer);
+    if (!session.isGuest) {
+      void stateManager.flushSession(session.state).catch((err: unknown) => {
+        console.error(`Disconnect flush failed for ${session.userId}:`, err);
+      });
+    }
     if (session.player) {
       broadcastGateway(session.serverId, session.mapId, {
         op: "gateway_presence",
@@ -817,7 +852,8 @@ export function startCoopServer(
       sendGatewayError(peer, `Protocol không tương thích. Cần version ${WS_PROTOCOL_VERSION}.`);
       return;
     }
-    if (typeof msg.accessToken !== "string" || msg.accessToken.length < 20 || msg.accessToken.length > 4096) {
+    const isGuest = msg.isGuest === true;
+    if (!isGuest && (typeof msg.accessToken !== "string" || msg.accessToken.length < 20 || msg.accessToken.length > 4096)) {
       sendGatewayError(peer, "Token đăng nhập không hợp lệ.");
       return;
     }
@@ -831,86 +867,114 @@ export function startCoopServer(
       sendGatewayError(peer, "Máy chủ đang bảo trì.");
       return;
     }
-    if (!accountVerifier || !repository) {
+    if (!isGuest && (!accountVerifier || !repository)) {
       sendGatewayError(peer, "Gateway yêu cầu cấu hình Supabase Auth.");
       return;
     }
     try {
-      const userId = await accountVerifier.getUserId(msg.accessToken);
-      if (!userId) {
-        sendGatewayError(peer, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
-        return;
-      }
-      if (peer.ws.readyState !== WebSocket.OPEN) return;
-      if (
-        pendingGatewayUsers.has(userId) ||
-        Array.from(gatewayPeers).some((other) => other.gateway?.userId === userId)
-      ) {
-        sendGatewayError(peer, "Tài khoản này đang kết nối Gateway ở một cửa sổ khác.");
-        return;
-      }
-      const pendingForServer = Array.from(pendingGatewayUsers.values())
-        .filter((serverId) => serverId === config.id).length;
-      if (onlineCount(config.id) + pendingForServer >= config.capacity) {
-        sendGatewayError(peer, "Máy chủ đã đầy.");
-        return;
-      }
-      pendingGatewayUsers.set(userId, config.id);
-      try {
-        const username = await repository.getUsername(userId);
-        if (peer.ws.readyState !== WebSocket.OPEN) return;
-        if (!username) {
-          sendGatewayError(peer, "Không tìm thấy hồ sơ tài khoản.");
+      let userId: string;
+      let username: string;
+      let social: { friends: SocialContact[]; blocked: SocialContact[] } = { friends: [], blocked: [] };
+      let activeMute: { expiresAt: number; reason: string } | null = null;
+      let snapshot;
+
+      if (isGuest) {
+        if (onlineCount(config.id) >= config.capacity) {
+          sendGatewayError(peer, "Máy chủ đã đầy.");
           return;
         }
-        const social = await repository.getSocialData?.(userId) ?? { friends: [], blocked: [] };
-        const activeMute = await repository.getActiveChatMute?.(userId) ?? null;
-        if (peer.ws.readyState !== WebSocket.OPEN) return;
-        peer.gateway = {
-          userId,
-          username,
-          serverId: config.id,
-          mapId,
-          instanceId: allocateMapInstance(config.id, mapId),
-          player: null,
-          lastChatAt: 0,
-          lastWorldChatAt: 0,
-          lastPresenceAt: 0,
-          lastWhisperFrom: null,
-          blockedUserIds: new Set(social.blocked.map((contact) => contact.userId)),
-          mutedUntil: activeMute?.expiresAt ?? 0,
-        };
-        gatewayPeers.add(peer);
-        const summary = serverSummary(config.id);
-        if (!summary) {
-          leaveGateway(peer);
-          sendGatewayError(peer, "Máy chủ không khả dụng.");
+        userId = `guest_${nextSeq++}_${randomUUID().slice(0, 8)}`;
+        const rawGuest = typeof msg.guestName === "string" ? sanitizeChatText(msg.guestName).slice(0, 20) : "";
+        username = rawGuest || "Khách";
+        snapshot = createDefaultCharacterSnapshot(userId, username, true);
+        snapshot.profile.lastMapId = mapId;
+      } else {
+        const verifiedId = await accountVerifier!.getUserId(msg.accessToken!);
+        if (!verifiedId) {
+          sendGatewayError(peer, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
           return;
         }
-        const worldMessages = chatHistory.get(chatHistoryKey(config.id, "world", "")) ?? [];
-        const areaMessages = chatHistory.get(
-          chatHistoryKey(config.id, "area", mapId, peer.gateway.instanceId)
-        ) ?? [];
-        const players = Array.from(gatewayPeers)
-          .filter((other) =>
-            other !== peer &&
-            other.gateway?.serverId === config.id &&
-            other.gateway.mapId === mapId &&
-            other.gateway.instanceId === peer.gateway?.instanceId
-          )
-          .flatMap((other) => other.gateway?.player ? [other.gateway.player] : []);
-        sendTo(peer.ws, {
-          op: "gateway_ready",
-          protocolVersion: WS_PROTOCOL_VERSION,
-          server: summary,
-          mapId,
-          instanceId: peer.gateway.instanceId,
-          players,
-          messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50)].sort((a, b) => a.sentAt - b.sentAt),
-        });
-      } finally {
-        pendingGatewayUsers.delete(userId);
+        userId = verifiedId;
+        if (peer.ws.readyState !== WebSocket.OPEN) return;
+        if (
+          pendingGatewayUsers.has(userId) ||
+          Array.from(gatewayPeers).some((other) => other.gateway?.userId === userId)
+        ) {
+          sendGatewayError(peer, "Tài khoản này đang kết nối Gateway ở một cửa sổ khác.");
+          return;
+        }
+        const pendingForServer = Array.from(pendingGatewayUsers.values())
+          .filter((serverId) => serverId === config.id).length;
+        if (onlineCount(config.id) + pendingForServer >= config.capacity) {
+          sendGatewayError(peer, "Máy chủ đã đầy.");
+          return;
+        }
+        pendingGatewayUsers.set(userId, config.id);
+        try {
+          const loadedUsername = await repository!.getUsername(userId);
+          if (peer.ws.readyState !== WebSocket.OPEN) return;
+          if (!loadedUsername) {
+            sendGatewayError(peer, "Không tìm thấy hồ sơ tài khoản.");
+            return;
+          }
+          username = loadedUsername;
+          social = await repository!.getSocialData?.(userId) ?? { friends: [], blocked: [] };
+          activeMute = await repository!.getActiveChatMute?.(userId) ?? null;
+          snapshot = await repository!.loadAuthoritativeCharacter?.(userId)
+            ?? createAuthoritativeSession(createDefaultCharacterSnapshot(userId, username, false)).snapshot;
+          if (peer.ws.readyState !== WebSocket.OPEN) return;
+        } finally {
+          pendingGatewayUsers.delete(userId);
+        }
       }
+
+      const authSession = createAuthoritativeSession(snapshot);
+      peer.gateway = {
+        userId,
+        username,
+        isGuest,
+        serverId: config.id,
+        mapId,
+        instanceId: allocateMapInstance(config.id, mapId),
+        player: null,
+        state: authSession,
+        lastChatAt: 0,
+        lastWorldChatAt: 0,
+        lastPresenceAt: 0,
+        lastWhisperFrom: null,
+        friendUserIds: new Set(social.friends.map((contact) => contact.userId)),
+        blockedUserIds: new Set(social.blocked.map((contact) => contact.userId)),
+        mutedUntil: activeMute?.expiresAt ?? 0,
+      };
+      gatewayPeers.add(peer);
+      const summary = serverSummary(config.id);
+      if (!summary) {
+        leaveGateway(peer);
+        sendGatewayError(peer, "Máy chủ không khả dụng.");
+        return;
+      }
+      const worldMessages = chatHistory.get(chatHistoryKey(config.id, "world", "")) ?? [];
+      const areaMessages = chatHistory.get(
+        chatHistoryKey(config.id, "area", mapId, peer.gateway.instanceId)
+      ) ?? [];
+      const players = Array.from(gatewayPeers)
+        .filter((other) =>
+          other !== peer &&
+          other.gateway?.serverId === config.id &&
+          other.gateway.mapId === mapId &&
+          other.gateway.instanceId === peer.gateway?.instanceId
+        )
+        .flatMap((other) => other.gateway?.player ? [other.gateway.player] : []);
+      sendTo(peer.ws, {
+        op: "gateway_ready",
+        protocolVersion: WS_PROTOCOL_VERSION,
+        server: summary,
+        mapId,
+        instanceId: peer.gateway.instanceId,
+        players,
+        messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50)].sort((a, b) => a.sentAt - b.sentAt),
+        character: authSession.snapshot,
+      });
     } catch (error) {
       console.error("Gateway authentication failed:", error);
       sendGatewayError(peer, "Không thể xác thực phiên Gateway. Vui lòng thử lại.");
@@ -921,8 +985,9 @@ export function startCoopServer(
     if (!session || !isValidMapId(msg.mapId) || msg.mapId !== session.mapId) return;
     const now = Date.now();
     if (now - session.lastPresenceAt < PRESENCE_RATE_LIMIT_MS) return;
-    const player = sanitizeGatewayPlayer(msg.player, session.userId, session.username);
-    if (!player) return;
+    const sanitized = sanitizeGatewayPlayer(msg.player, session.userId, session.username);
+    if (!sanitized) return;
+    const player = applyAuthoritativePresence(session.state, sanitized, msg.mapId);
     session.lastPresenceAt = now;
     session.player = player;
     broadcastGateway(session.serverId, session.mapId, {
@@ -932,6 +997,213 @@ export function startCoopServer(
       instanceId: session.instanceId,
       player,
     }, peer);
+  };
+  const handleGatewayAction = async (
+    peer: ConnectedPeer,
+    msg: Extract<WsClientToServerMsg, { op: "gateway_action" }>
+  ) => {
+    const session = peer.gateway;
+    if (!session || typeof msg.requestId !== "string" || !isRecord(msg.action)) return;
+    const result = applyAuthoritativeAction(session.state, msg.action, session.serverId);
+    if (result.ok && result.immediateFlush && !session.isGuest) {
+      try {
+        await stateManager.flushSession(session.state);
+      } catch (err) {
+        console.error(`Immediate flush failed for ${session.userId}:`, err);
+      }
+    }
+    sendTo(peer.ws, {
+      op: "gateway_action_result",
+      requestId: msg.requestId,
+      ok: result.ok,
+      message: result.message,
+      character: result.snapshot,
+    });
+  };
+  const handleGatewaySocial = async (
+    peer: ConnectedPeer,
+    msg: Extract<WsClientToServerMsg, { op: "gateway_social" }>
+  ) => {
+    const session = peer.gateway;
+    if (!session || typeof msg.requestId !== "string") return;
+    if (session.isGuest) {
+      sendTo(peer.ws, {
+        op: "gateway_social_result",
+        requestId: msg.requestId,
+        ok: false,
+        message: "Chế độ Khách không hỗ trợ danh sách bạn bè hoặc chặn.",
+      });
+      return;
+    }
+    if (!repository?.getSocialData || !repository.setSocialRelationship) {
+      sendTo(peer.ws, {
+        op: "gateway_social_result",
+        requestId: msg.requestId,
+        ok: false,
+        message: "Tính năng xã hội chưa được cấu hình.",
+      });
+      return;
+    }
+    try {
+      if (msg.command === "friends" || msg.command === "blocked") {
+        const social = await repository.getSocialData(session.userId);
+        session.friendUserIds = new Set(social.friends.map((c) => c.userId));
+        session.blockedUserIds = new Set(social.blocked.map((c) => c.userId));
+        const list = msg.command === "friends" ? socialResponse(social.friends) : social.blocked;
+        const names = list.map((c) => `${c.username}${"online" in c && c.online ? " · online" : ""}`);
+        const message = names.length
+          ? `${msg.command === "friends" ? "Bạn bè" : "Đã chặn"}: ${names.join(", ")}`
+          : `${msg.command === "friends" ? "Danh sách bạn bè" : "Danh sách chặn"} đang trống.`;
+        sendTo(peer.ws, {
+          op: "gateway_social_result",
+          requestId: msg.requestId,
+          ok: true,
+          message,
+          friends: socialResponse(social.friends),
+          blocked: social.blocked,
+        });
+        return;
+      }
+      const username = typeof msg.username === "string" ? msg.username.trim() : "";
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
+        sendTo(peer.ws, {
+          op: "gateway_social_result",
+          requestId: msg.requestId,
+          ok: false,
+          message: "Tên người chơi phải dài 3–20 ký tự.",
+        });
+        return;
+      }
+      const relation = msg.command === "friend_add" || msg.command === "friend_remove" ? "friend" : "blocked";
+      const enabled = msg.command === "friend_add" || msg.command === "block";
+      const contact = await repository.setSocialRelationship(session.userId, username, relation, enabled);
+      if (relation === "friend") {
+        if (enabled) session.friendUserIds.add(contact.userId);
+        else session.friendUserIds.delete(contact.userId);
+      } else {
+        if (enabled) session.blockedUserIds.add(contact.userId);
+        else session.blockedUserIds.delete(contact.userId);
+        if (enabled) {
+          const targetPeer = Array.from(gatewayPeers).find((p) => p.gateway?.userId === contact.userId);
+          if (
+            session.player &&
+            targetPeer?.gateway?.serverId === session.serverId &&
+            targetPeer.gateway.mapId === session.mapId &&
+            targetPeer.gateway.instanceId === session.instanceId
+          ) {
+            sendTo(targetPeer.ws, {
+              op: "gateway_presence",
+              action: "remove",
+              mapId: session.mapId,
+              instanceId: session.instanceId,
+              playerId: session.userId,
+            });
+          }
+          if (
+            targetPeer?.gateway?.player &&
+            session.serverId === targetPeer.gateway.serverId &&
+            session.mapId === targetPeer.gateway.mapId &&
+            session.instanceId === targetPeer.gateway.instanceId
+          ) {
+            sendTo(peer.ws, {
+              op: "gateway_presence",
+              action: "remove",
+              mapId: targetPeer.gateway.mapId,
+              instanceId: targetPeer.gateway.instanceId,
+              playerId: contact.userId,
+            });
+          }
+        }
+      }
+      const social = await repository.getSocialData(session.userId);
+      sendTo(peer.ws, {
+        op: "gateway_social_result",
+        requestId: msg.requestId,
+        ok: true,
+        message: `Đã cập nhật danh sách: ${msg.command} ${contact.username}.`,
+        friends: socialResponse(social.friends),
+        blocked: social.blocked,
+      });
+    } catch (error) {
+      sendTo(peer.ws, {
+        op: "gateway_social_result",
+        requestId: msg.requestId,
+        ok: false,
+        message: error instanceof Error ? error.message : "Không thể cập nhật danh sách xã hội.",
+      });
+    }
+  };
+  const handleGatewayReport = async (
+    peer: ConnectedPeer,
+    msg: Extract<WsClientToServerMsg, { op: "gateway_report" }>
+  ) => {
+    const session = peer.gateway;
+    if (!session || typeof msg.requestId !== "string") return;
+    if (session.isGuest) {
+      sendTo(peer.ws, {
+        op: "gateway_social_result",
+        requestId: msg.requestId,
+        ok: false,
+        message: "Chế độ Khách không thể gửi báo cáo.",
+      });
+      return;
+    }
+    if (!repository?.createChatReport) {
+      sendTo(peer.ws, {
+        op: "gateway_social_result",
+        requestId: msg.requestId,
+        ok: false,
+        message: "Hệ thống báo cáo chưa được cấu hình.",
+      });
+      return;
+    }
+    const username = typeof msg.username === "string" ? msg.username.trim() : "";
+    const reason = typeof msg.reason === "string" ? sanitizeChatText(msg.reason).slice(0, 500) : "";
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(username) || reason.length < 5) {
+      sendTo(peer.ws, {
+        op: "gateway_social_result",
+        requestId: msg.requestId,
+        ok: false,
+        message: "Báo cáo cần tên người chơi và lý do dài ít nhất 5 ký tự.",
+      });
+      return;
+    }
+    const now = Date.now();
+    const bucket = reportLimits.get(session.userId);
+    const current = !bucket || now - bucket.startedAt >= 60 * 60 * 1_000
+      ? { startedAt: now, count: 0 }
+      : bucket;
+    if (current.count >= 5) {
+      sendTo(peer.ws, {
+        op: "gateway_social_result",
+        requestId: msg.requestId,
+        ok: false,
+        message: "Bạn đã đạt giới hạn 5 báo cáo mỗi giờ.",
+      });
+      return;
+    }
+    try {
+      current.count += 1;
+      reportLimits.set(session.userId, current);
+      await repository.createChatReport(session.userId, username, reason, {
+        shardId: session.serverId,
+        mapId: session.mapId,
+        instanceId: session.instanceId,
+      });
+      sendTo(peer.ws, {
+        op: "gateway_social_result",
+        requestId: msg.requestId,
+        ok: true,
+        message: `Đã gửi báo cáo người chơi ${username}.`,
+      });
+    } catch (error) {
+      sendTo(peer.ws, {
+        op: "gateway_social_result",
+        requestId: msg.requestId,
+        ok: false,
+        message: error instanceof Error ? error.message : "Không thể gửi báo cáo.",
+      });
+    }
   };
   const resolveWhisperTarget = (session: GatewaySession, username: string) =>
     Array.from(gatewayPeers).find((candidate) =>
@@ -1129,6 +1401,17 @@ export function startCoopServer(
           gatewayMapSnapshot(peer, mapId, session.instanceId);
           return;
         }
+        const enforceLevelGate = !session.isGuest && Boolean(repository?.loadAuthoritativeCharacter);
+        const transition = validateMapTransition(session.state, mapId, enforceLevelGate);
+        if (!transition.ok) {
+          sendGatewayError(peer, transition.reason ?? "Không thể chuyển bản đồ.");
+          return;
+        }
+        if (!session.isGuest) {
+          void stateManager.flushSession(session.state).catch((err: unknown) => {
+            console.error(`Map change flush failed for ${session.userId}:`, err);
+          });
+        }
         if (peer.gateway.player) {
           broadcastGateway(session.serverId, session.mapId, {
             op: "gateway_presence",
@@ -1146,6 +1429,18 @@ export function startCoopServer(
       }
       if (msg.op === "gateway_chat") {
         handleGatewayChat(peer, msg);
+        return;
+      }
+      if (msg.op === "gateway_action") {
+        void handleGatewayAction(peer, msg);
+        return;
+      }
+      if (msg.op === "gateway_social") {
+        void handleGatewaySocial(peer, msg);
+        return;
+      }
+      if (msg.op === "gateway_report") {
+        void handleGatewayReport(peer, msg);
         return;
       }
 
@@ -1283,8 +1578,14 @@ export function startCoopServer(
       resolve({
         port: actualPort,
         rooms,
-        close: () =>
-          new Promise<void>((resClose) => {
+        close: async () => {
+          clearInterval(autoSaveTimer);
+          await Promise.allSettled(
+            Array.from(gatewayPeers)
+              .filter((p) => p.gateway && !p.gateway.isGuest)
+              .map((p) => stateManager.flushSession(p.gateway!.state))
+          );
+          return new Promise<void>((resClose) => {
             const forceClose = setTimeout(() => {
               for (const client of wss.clients) client.terminate();
             }, 2_000);
@@ -1303,7 +1604,8 @@ export function startCoopServer(
                 resClose();
               });
             });
-          }),
+          });
+        },
       });
     });
   });

@@ -1,4 +1,6 @@
 import type {
+  AuthoritativeAction,
+  AuthoritativeCharacterSnapshot,
   GameServerSummary,
   GatewayChatChannel,
   GatewayChatMessage,
@@ -21,8 +23,10 @@ export interface GatewayClientCallbacks {
     mapId: string,
     instanceId: string,
     players: PlayerNetSnapshot[],
-    messages: GatewayChatMessage[]
+    messages: GatewayChatMessage[],
+    character?: AuthoritativeCharacterSnapshot
   ) => void;
+  onCharacterSync?: (character: AuthoritativeCharacterSnapshot, reason?: string) => void;
   onPresence: (event: GatewayPresenceEvent) => void;
   onChat: (message: GatewayChatMessage) => void;
   onError: (message: string) => void;
@@ -54,6 +58,8 @@ export class GameGatewayClient {
   serverId = "";
   mapId = "town";
   instanceId = "";
+  isGuest = false;
+  authoritativeCharacter: AuthoritativeCharacterSnapshot | null = null;
 
   private readonly callbacks: GatewayClientCallbacks;
   private readonly wsFactory: WebSocketFactory;
@@ -64,9 +70,18 @@ export class GameGatewayClient {
   private retryAfterMs = 0;
   private desired = false;
   private token = "";
+  private guestName = "";
   private server: GameServerSummary | null = null;
   private pendingResolve: (() => void) | null = null;
   private pendingReject: ((error: Error) => void) | null = null;
+  private readonly pendingActions = new Map<
+    string,
+    (res: { ok: boolean; message?: string; character?: AuthoritativeCharacterSnapshot }) => void
+  >();
+  private readonly pendingSocial = new Map<
+    string,
+    (res: { ok: boolean; message: string; friends?: GatewaySocialContact[]; blocked?: GatewaySocialContact[] }) => void
+  >();
 
   constructor(callbacks: GatewayClientCallbacks, wsFactory?: WebSocketFactory) {
     this.callbacks = callbacks;
@@ -118,12 +133,20 @@ export class GameGatewayClient {
     });
   }
 
-  async connect(serverId: string, mapId: string, accessToken: string): Promise<void> {
+  async connect(
+    serverId: string,
+    mapId: string,
+    accessToken: string,
+    options?: { isGuest?: boolean; guestName?: string }
+  ): Promise<void> {
     this.disconnect();
-    if (!accessToken) throw new Error("Cần đăng nhập trước khi vào máy chủ công cộng.");
+    const isGuest = options?.isGuest === true;
+    if (!isGuest && !accessToken) throw new Error("Cần đăng nhập trước khi vào máy chủ công cộng.");
     this.serverId = serverId;
     this.mapId = mapId;
     this.token = accessToken;
+    this.isGuest = isGuest;
+    this.guestName = options?.guestName?.trim() ?? "";
     this.desired = true;
     try {
       localStorage.setItem(LAST_SERVER_KEY, serverId);
@@ -135,6 +158,80 @@ export class GameGatewayClient {
       this.pendingResolve = resolve;
       this.pendingReject = reject;
       this.openSocket();
+    });
+  }
+
+  async sendAction(
+    action: AuthoritativeAction
+  ): Promise<{ ok: boolean; message?: string; character?: AuthoritativeCharacterSnapshot }> {
+    if (this.status !== "connected") {
+      return { ok: false, message: "Chưa kết nối máy chủ." };
+    }
+    const requestId = crypto.randomUUID();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        if (this.pendingActions.delete(requestId)) {
+          resolve({ ok: false, message: "Hết thời gian phản hồi từ máy chủ." });
+        }
+      }, 10_000);
+      this.pendingActions.set(requestId, (res) => {
+        clearTimeout(timer);
+        resolve(res);
+      });
+      if (!this.send({ op: "gateway_action", requestId, action })) {
+        clearTimeout(timer);
+        this.pendingActions.delete(requestId);
+        resolve({ ok: false, message: "Không gửi được yêu cầu tới máy chủ." });
+      }
+    });
+  }
+
+  async sendSocialCommand(
+    command: "friends" | "blocked" | "friend_add" | "friend_remove" | "block" | "unblock",
+    username?: string
+  ): Promise<{ ok: boolean; message: string; friends?: GatewaySocialContact[]; blocked?: GatewaySocialContact[] }> {
+    if (this.status !== "connected") {
+      return { ok: false, message: "Cần kết nối máy chủ để dùng tính năng xã hội." };
+    }
+    const requestId = crypto.randomUUID();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        if (this.pendingSocial.delete(requestId)) {
+          resolve({ ok: false, message: "Hết thời gian phản hồi từ máy chủ." });
+        }
+      }, 10_000);
+      this.pendingSocial.set(requestId, (res) => {
+        clearTimeout(timer);
+        resolve(res);
+      });
+      if (!this.send({ op: "gateway_social", requestId, command, username })) {
+        clearTimeout(timer);
+        this.pendingSocial.delete(requestId);
+        resolve({ ok: false, message: "Không gửi được lệnh xã hội." });
+      }
+    });
+  }
+
+  async sendReport(username: string, reason: string): Promise<{ ok: boolean; message: string }> {
+    if (this.status !== "connected") {
+      return { ok: false, message: "Cần kết nối máy chủ để gửi báo cáo." };
+    }
+    const requestId = crypto.randomUUID();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        if (this.pendingSocial.delete(requestId)) {
+          resolve({ ok: false, message: "Hết thời gian phản hồi từ máy chủ." });
+        }
+      }, 10_000);
+      this.pendingSocial.set(requestId, (res) => {
+        clearTimeout(timer);
+        resolve({ ok: res.ok, message: res.message });
+      });
+      if (!this.send({ op: "gateway_report", requestId, username, reason })) {
+        clearTimeout(timer);
+        this.pendingSocial.delete(requestId);
+        resolve({ ok: false, message: "Không gửi được báo cáo." });
+      }
     });
   }
 
@@ -217,6 +314,8 @@ export class GameGatewayClient {
         op: "gateway_join",
         protocolVersion: WS_PROTOCOL_VERSION,
         accessToken: this.token,
+        isGuest: this.isGuest,
+        ...(this.isGuest && this.guestName ? { guestName: this.guestName } : {}),
         serverId: this.serverId,
         mapId: this.mapId,
       };
@@ -238,17 +337,62 @@ export class GameGatewayClient {
         this.mapId = message.mapId;
         this.instanceId = message.instanceId;
         this.server = message.server;
+        this.authoritativeCharacter = message.character ?? null;
         this.retryCount = 0;
         this.setStatus("connected", `Đã kết nối ${message.server.name}.`);
-        this.callbacks.onReady(message.server, message.mapId, message.instanceId, message.players, message.messages);
+        this.callbacks.onReady(
+          message.server,
+          message.mapId,
+          message.instanceId,
+          message.players,
+          message.messages,
+          message.character
+        );
+        if (message.character) this.callbacks.onCharacterSync?.(message.character);
         this.pendingResolve?.();
         this.pendingResolve = null;
         this.pendingReject = null;
       } else if (message.op === "gateway_map") {
         this.mapId = message.mapId;
         this.instanceId = message.instanceId;
+        if (message.character) {
+          this.authoritativeCharacter = message.character;
+          this.callbacks.onCharacterSync?.(message.character);
+        }
         if (this.server) {
-          this.callbacks.onReady(this.server, message.mapId, message.instanceId, message.players, message.messages);
+          this.callbacks.onReady(
+            this.server,
+            message.mapId,
+            message.instanceId,
+            message.players,
+            message.messages,
+            message.character
+          );
+        }
+      } else if (message.op === "gateway_action_result") {
+        if (message.character) {
+          this.authoritativeCharacter = message.character;
+          if (!message.ok) {
+            this.callbacks.onCharacterSync?.(message.character, message.message);
+          }
+        }
+        const cb = this.pendingActions.get(message.requestId);
+        if (cb) {
+          this.pendingActions.delete(message.requestId);
+          cb({ ok: message.ok, message: message.message, character: message.character });
+        }
+      } else if (message.op === "gateway_social_result") {
+        const cb = this.pendingSocial.get(message.requestId);
+        if (cb) {
+          this.pendingSocial.delete(message.requestId);
+          cb({
+            ok: message.ok,
+            message: message.message,
+            friends: message.friends,
+            blocked: message.blocked,
+          });
+        } else {
+          this.callbacks.onError(message.message);
         }
       } else if (message.op === "gateway_presence") {
         if (message.mapId !== this.mapId || message.instanceId !== this.instanceId) return;

@@ -4728,6 +4728,404 @@ async function runAsyncSuitesAndPrint() {
     );
   }
 
+  // Suite 33: Server-Authoritative Multiplayer (Dirty-flag Batch Flush, Immediate Flush, Anti-Cheat, Guest Mode & WS Social/Report)
+  {
+    const {
+      applyAuthoritativeAction,
+      createAuthoritativeSession,
+      createDefaultCharacterSnapshot,
+    } = await import("../server/authoritativeState");
+    const dbStore = new Map<string, ReturnType<typeof createDefaultCharacterSnapshot>>();
+    const flushLog: Array<{ userId: string; dirty: { profile: boolean; inventory: boolean; progress: boolean } }> = [];
+    const wsReports: Array<{ reporterId: string; username: string; reason: string; shardId?: string; mapId?: string }> = [];
+    const wsFriends = new Set<string>();
+
+    const authRepo: import("../server/playerDataRepository").PlayerDataRepository = {
+      async getUsername(userId) {
+        return userId === "auth-user-1" ? "AuthKnight" : userId === "auth-user-2" ? "AuthMage" : null;
+      },
+      async getSave() { return null; },
+      async putSave() { throw new Error("Raw putSave should not be called in authoritative mode"); },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+      async getSocialData() {
+        return {
+          friends: Array.from(wsFriends).map((u) => ({ userId: "auth-user-2", username: u })),
+          blocked: [],
+        };
+      },
+      async setSocialRelationship(_userId, username, relation, enabled) {
+        if (relation === "friend") {
+          if (enabled) wsFriends.add(username);
+          else wsFriends.delete(username);
+        }
+        return { userId: "auth-user-2", username };
+      },
+      async createChatReport(reporterId, username, reason, context) {
+        wsReports.push({ reporterId, username, reason, shardId: context?.shardId, mapId: context?.mapId });
+      },
+      async loadAuthoritativeCharacter(userId) {
+        if (!dbStore.has(userId)) {
+          const snap = createDefaultCharacterSnapshot(
+            userId,
+            userId === "auth-user-1" ? "AuthKnight" : "AuthMage",
+            false,
+            "prism_knight"
+          );
+          snap.profile.gold = 500;
+          dbStore.set(userId, snap);
+        }
+        return structuredClone(dbStore.get(userId)!);
+      },
+      async flushAuthoritativeCharacter(snapshot, dirty) {
+        flushLog.push({ userId: snapshot.profile.userId, dirty: { ...dirty } });
+        dbStore.set(snapshot.profile.userId, structuredClone(snapshot));
+      },
+    };
+
+    const srv = await startCoopServer(0, "127.0.0.1", {
+      repository: authRepo,
+      accountVerifier: {
+        async getUserId(token) {
+          if (token === "valid-auth-token-user-1-xxxxxxxx") return "auth-user-1";
+          if (token === "valid-auth-token-user-2-xxxxxxxx") return "auth-user-2";
+          return null;
+        },
+      },
+      autoSaveIntervalMs: 120,
+    });
+
+    try {
+      const wsUrl = `ws://127.0.0.1:${srv.port}`;
+      const connectRaw = () =>
+        new Promise<{ ws: WebSocket; msgs: Array<Record<string, unknown>> }>((resolve, reject) => {
+          const ws = new WebSocket(wsUrl);
+          const msgs: Array<Record<string, unknown>> = [];
+          ws.on("message", (d) => msgs.push(JSON.parse(d.toString())));
+          ws.once("open", () => resolve({ ws, msgs }));
+          ws.once("error", reject);
+        });
+      const waitMsg = async (
+        msgs: Array<Record<string, unknown>>,
+        pred: (m: Record<string, unknown>) => boolean,
+        timeoutMs = 2000
+      ) => {
+        const start = Date.now();
+        while (Date.now() - start < timeoutMs) {
+          const found = msgs.find(pred);
+          if (found) return found;
+          await new Promise((r) => setTimeout(r, 15));
+        }
+        throw new Error("Timed out waiting for WS message");
+      };
+
+      // 1. Authenticated join receives authoritative snapshot
+      const p1 = await connectRaw();
+      p1.ws.send(JSON.stringify({
+        op: "gateway_join",
+        protocolVersion: WS_PROTOCOL_VERSION,
+        accessToken: "valid-auth-token-user-1-xxxxxxxx",
+        serverId: "aethel-1",
+        mapId: "town",
+      }));
+      const ready1 = await waitMsg(p1.msgs, (m) => m.op === "gateway_ready");
+      const char1 = ready1.character as { isGuest: boolean; profile: { username: string; gold: number } };
+      assert.equal(char1.isGuest, false);
+      assert.equal(char1.profile.username, "AuthKnight");
+      assert.equal(char1.profile.gold, 500);
+
+      // 2. Guest mode joins without JWT and never writes to DB
+      const guest = await connectRaw();
+      guest.ws.send(JSON.stringify({
+        op: "gateway_join",
+        protocolVersion: WS_PROTOCOL_VERSION,
+        isGuest: true,
+        guestName: "GuestWanderer",
+        serverId: "aethel-1",
+        mapId: "town",
+      }));
+      const guestReady = await waitMsg(guest.msgs, (m) => m.op === "gateway_ready");
+      const guestChar = guestReady.character as { isGuest: boolean; profile: { username: string } };
+      assert.equal(guestChar.isGuest, true);
+      assert.equal(guestChar.profile.username, "GuestWanderer");
+
+      // 3. Anti-cheat: client presence cannot spoof level or class; off-class equip is rejected
+      p1.ws.send(JSON.stringify({
+        op: "gateway_presence",
+        mapId: "town",
+        player: {
+          id: "spoofed",
+          name: "Hacker",
+          isHost: true,
+          classId: "chroma_mage",
+          level: 99,
+          hp: 120,
+          maxHp: 120,
+          x: 240,
+          y: 300,
+          facing: 1,
+          facingDir: "down",
+          aimAngle: 0,
+          animState: "run",
+          attackKind: "punch_1",
+          attackProgress: 0,
+          shieldGuard: false,
+          aegisActive: false,
+          buffActive: false,
+          chargePct: 0,
+          walkTime: 1,
+          equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+        },
+      }));
+      const presence = await waitMsg(
+        guest.msgs,
+        (m) => m.op === "gateway_presence" && m.action === "upsert"
+      );
+      const pSnap = presence.player as { id: string; name: string; classId: string; level: number };
+      assert.equal(pSnap.id, "auth-user-1");
+      assert.equal(pSnap.name, "AuthKnight");
+      assert.equal(pSnap.classId, "prism_knight");
+      assert.equal(pSnap.level, 1);
+
+      // Pickup off-class staff -> equip must fail
+      p1.ws.send(JSON.stringify({
+        op: "gateway_action",
+        requestId: "req-pickup-staff",
+        action: { type: "pickup_loot", defId: "wp_spark_staff", qty: 1 },
+      }));
+      const staffRes = await waitMsg(p1.msgs, (m) => m.op === "gateway_action_result" && m.requestId === "req-pickup-staff");
+      assert.equal(staffRes.ok, true);
+      const staffBag = (staffRes.character as { bag: Array<{ uid: string; defId: string }> }).bag;
+      const staffUid = staffBag.find((i) => i.defId === "wp_spark_staff")!.uid;
+
+      p1.ws.send(JSON.stringify({
+        op: "gateway_action",
+        requestId: "req-equip-offclass",
+        action: { type: "equip_item", itemUid: staffUid },
+      }));
+      const equipFail = await waitMsg(p1.msgs, (m) => m.op === "gateway_action_result" && m.requestId === "req-equip-offclass");
+      assert.equal(equipFail.ok, false, "Server rejects equipping off-class weapon");
+
+      // 4. Immediate Flush on rare/boss drop pickup
+      const flushesBeforeRare = flushLog.length;
+      p1.ws.send(JSON.stringify({
+        op: "gateway_action",
+        requestId: "req-rare-drop",
+        action: { type: "pickup_loot", defId: "wp_starfall_blade", qty: 1, isBossDrop: true },
+      }));
+      const rareRes = await waitMsg(p1.msgs, (m) => m.op === "gateway_action_result" && m.requestId === "req-rare-drop");
+      assert.equal(rareRes.ok, true);
+      assert.ok(flushLog.length > flushesBeforeRare, "Rare/boss drop triggers immediate DB flush");
+
+      // 5. Periodic batch flush picks up dirty state from non-immediate actions without immediate DB write
+      const flushesBeforeBatch = flushLog.length;
+      p1.ws.send(JSON.stringify({
+        op: "gateway_action",
+        requestId: "req-combat-reward",
+        action: { type: "reward_combat", xpGain: 50, goldGain: 25, killsDelta: 1 },
+      }));
+      const combatRes = await waitMsg(p1.msgs, (m) => m.op === "gateway_action_result" && m.requestId === "req-combat-reward");
+      assert.equal(combatRes.ok, true);
+      assert.equal(flushLog.length, flushesBeforeBatch, "Combat reward does not immediately flush DB");
+      await new Promise((r) => setTimeout(r, 200));
+      assert.ok(flushLog.length > flushesBeforeBatch, "Dirty-flag periodic batch flush writes updated profile/progress");
+      assert.equal(
+        flushLog.some((entry) => entry.userId.startsWith("guest_")),
+        false,
+        "Guest session never writes to DB"
+      );
+
+      // 6. WS /friend & /report write directly to repository with shard/map context
+      p1.ws.send(JSON.stringify({
+        op: "gateway_social",
+        requestId: "req-friend",
+        command: "friend_add",
+        username: "AuthMage",
+      }));
+      const friendRes = await waitMsg(p1.msgs, (m) => m.op === "gateway_social_result" && m.requestId === "req-friend");
+      assert.equal(friendRes.ok, true);
+      assert.equal(wsFriends.has("AuthMage"), true);
+
+      p1.ws.send(JSON.stringify({
+        op: "gateway_report",
+        requestId: "req-report",
+        username: "AuthMage",
+        reason: "Testing WS authoritative report",
+      }));
+      const reportRes = await waitMsg(p1.msgs, (m) => m.op === "gateway_social_result" && m.requestId === "req-report");
+      assert.equal(reportRes.ok, true);
+      assert.equal(wsReports.length, 1);
+      assert.equal(wsReports[0].shardId, "aethel-1");
+      assert.equal(wsReports[0].mapId, "town");
+
+      p1.ws.close();
+      guest.ws.close();
+    } finally {
+      await srv.close();
+    }
+
+    // 7. Unit tests for extended AuthoritativeAction handlers & edge cases
+    {
+      const snap = createDefaultCharacterSnapshot("auth-unit-1", "UnitHero", false, "prism_knight");
+      snap.profile.gold = 2000;
+      snap.profile.statPoints = 5;
+      const sessionState = createAuthoritativeSession(snap);
+
+      // pickup_loot honors valid client uid and rejects duplicate uid
+      const customUid = "it_client_uid_101";
+      const pick1 = applyAuthoritativeAction(
+        sessionState,
+        { type: "pickup_loot", defId: "wp_vanguard_chipped", qty: 1, itemUid: customUid },
+        "aethel-1"
+      );
+      assert.equal(pick1.ok, true);
+      assert.ok(sessionState.inv.bag.some((b) => b.uid === customUid), "Honors valid client itemUid");
+
+      const pickDup = applyAuthoritativeAction(
+        sessionState,
+        { type: "pickup_loot", defId: "wp_vanguard_chipped", qty: 1, itemUid: customUid },
+        "aethel-1"
+      );
+      assert.equal(pickDup.ok, true);
+      const matchingItems = sessionState.inv.bag.filter((b) => b.defId === "wp_vanguard_chipped");
+      assert.equal(matchingItems.length, 2);
+      assert.notEqual(matchingItems[1].uid, customUid, "Rejects duplicate client uid and assigns fresh uid");
+
+      // stash_deposit & stash_withdraw
+      const depRes = applyAuthoritativeAction(
+        sessionState,
+        { type: "stash_deposit", itemUid: customUid },
+        "aethel-1"
+      );
+      assert.equal(depRes.ok, true);
+      assert.ok(sessionState.inv.stash.some((s) => s.uid === customUid));
+
+      const wdrRes = applyAuthoritativeAction(
+        sessionState,
+        { type: "stash_withdraw", itemUid: customUid },
+        "aethel-1"
+      );
+      assert.equal(wdrRes.ok, true);
+      assert.ok(sessionState.inv.bag.some((b) => b.uid === customUid));
+
+      // dismantle_item
+      const disRes = applyAuthoritativeAction(
+        sessionState,
+        { type: "dismantle_item", itemUid: customUid },
+        "aethel-1"
+      );
+      assert.equal(disRes.ok, true);
+      assert.ok(!sessionState.inv.bag.some((b) => b.uid === customUid));
+      assert.ok(sessionState.inv.countItem("mat_prism_shard") > 0, "Dismantle yields prism shards");
+
+      // stash_deposit_materials
+      const depMatsRes = applyAuthoritativeAction(
+        sessionState,
+        { type: "stash_deposit_materials" },
+        "aethel-1"
+      );
+      assert.equal(depMatsRes.ok, true);
+      assert.ok(sessionState.inv.stash.some((s) => s.defId === "mat_prism_shard"));
+
+      // use_consumable succeeds on potion & rejects non-consumable
+      applyAuthoritativeAction(
+        sessionState,
+        { type: "pickup_loot", defId: "pot_hp", qty: 2 },
+        "aethel-1"
+      );
+      const potOk = applyAuthoritativeAction(
+        sessionState,
+        { type: "use_consumable", defId: "pot_hp" },
+        "aethel-1"
+      );
+      assert.equal(potOk.ok, true);
+      assert.equal(sessionState.inv.countItem("pot_hp"), 1);
+
+      const potReject = applyAuthoritativeAction(
+        sessionState,
+        { type: "use_consumable", defId: "wp_vanguard_chipped" },
+        "aethel-1"
+      );
+      assert.equal(potReject.ok, false, "Rejects non-consumable item in use_consumable");
+
+      // allocate_stat + respec_stats refunds points and costs 100G
+      const allocRes = applyAuthoritativeAction(
+        sessionState,
+        { type: "allocate_stat", stat: "str", amount: 3 },
+        "aethel-1"
+      );
+      assert.equal(allocRes.ok, true);
+      assert.equal(sessionState.snapshot.profile.statPoints, 2);
+      const goldBeforeRespec = sessionState.inv.gold;
+      const respecRes = applyAuthoritativeAction(sessionState, { type: "respec_stats" }, "aethel-1");
+      assert.equal(respecRes.ok, true);
+      assert.equal(sessionState.snapshot.profile.statPoints, 5);
+      assert.equal(sessionState.snapshot.profile.allocatedStats.str, 0);
+      assert.equal(sessionState.inv.gold, goldBeforeRespec - 100);
+
+      // buy_backpack upgrades capacity
+      const capBefore = sessionState.inv.bagCapacity;
+      const bpRes = applyAuthoritativeAction(sessionState, { type: "buy_backpack" }, "aethel-1");
+      assert.equal(bpRes.ok, true);
+      assert.ok(sessionState.inv.bagCapacity > capBefore, "buy_backpack expands bagCapacity");
+
+      // unknown action type returns ok:false safely
+      const unknownRes = applyAuthoritativeAction(
+        sessionState,
+        { type: "totally_unknown_action" } as unknown as import("../src/net/protocol").AuthoritativeAction,
+        "aethel-1"
+      );
+      assert.equal(unknownRes.ok, false);
+    }
+
+    // 8. Client reward accumulator chunks 3 kills + 7000 XP into bounded reward_combat packets
+    {
+      const sentActions: Array<import("../src/net/protocol").AuthoritativeAction> = [];
+      const accGame = new PixTelOpenWorldGame(
+        makeMockCanvas() as unknown as HTMLCanvasElement,
+        {
+          onHudUpdate: () => {},
+          onModalChange: () => {},
+          onToast: () => {},
+          onBossVictory: () => {},
+        }
+      );
+      accGame.startNewGame("prism_knight", false);
+      const gw = accGame.gateway as unknown as {
+        status: string;
+        isGuest: boolean;
+        sendAction: (a: import("../src/net/protocol").AuthoritativeAction) => Promise<{ ok: boolean }>;
+      };
+      gw.status = "connected";
+      gw.isGuest = false;
+      gw.sendAction = async (a) => {
+        sentActions.push(a);
+        return { ok: true };
+      };
+      accGame.stats.kills += 3;
+      accGame.gainXp(7000);
+      accGame.flushRewards();
+      assert.equal(sentActions.length, 2, "7000 XP splits into 2 chunked reward_combat messages");
+      assert.deepEqual(sentActions[0], {
+        type: "reward_combat",
+        xpGain: 5000,
+        goldGain: 0,
+        killsDelta: 3,
+        reactionsDelta: 0,
+      });
+      assert.deepEqual(sentActions[1], {
+        type: "reward_combat",
+        xpGain: 2000,
+        goldGain: 0,
+        killsDelta: 0,
+        reactionsDelta: 0,
+      });
+    }
+
+    results.push(
+      "PASS · Server-Authoritative Multiplayer (Normalized Sync, Dirty-Flag Flush, Immediate Boss/Forge Flush, Anti-Cheat, Guest & WS Social)"
+    );
+  }
+
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
   console.log("========================================================");

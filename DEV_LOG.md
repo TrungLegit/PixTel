@@ -88,6 +88,66 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-02 22:58 UTC+7] — Antigravity — Nối Toàn Bộ UI/Gameplay Authoritative Actions, Reward Accumulator & Server Forge RNG (`multiplayer`)
+- **Commit / Branch:** `multiplayer`
+- **Giai đoạn / Version:** `PIXTEL v3.8+` — Authoritative Multiplayer Client-Server Action Sync
+- **Đã làm (Done):**
+  - **Mở rộng Protocol & Server Actions (`src/net/protocol.ts`, `server/authoritativeState.ts`):**
+    - Bổ sung 7 action mới vào `AuthoritativeAction`: `respec_stats`, `dismantle_item`, `stash_deposit`, `stash_withdraw`, `stash_deposit_materials`, `use_consumable`, `buy_backpack`; thêm `itemUid?: string` tùy chọn cho `pickup_loot` và `shop_buy` kèm kiểm tra `isUidAvailable` (tránh lệch UID giữa client và server, chống trùng UID).
+    - Nâng cấp `shop_sell` hỗ trợ bán cả stack (`qty`), bổ sung `isServerHiddenRecipeUnlocked` cho `forge_craft`, và thêm nhánh `default` trả về `ok: false` an toàn cho action lạ.
+  - **Mô hình đồng bộ Optimistic Client + Server Mirror (`src/net/gameGatewayClient.ts`, `src/game.ts`):**
+    - `GameGatewayClient` chỉ gọi `onCharacterSync` khi server từ chối (`ok === false`), kích hoạt `applyAuthoritativeInventory(...)` + toast cảnh báo để đồng bộ lại đúng trạng thái server mà không ghi đè tiến trình hợp lệ.
+    - Thêm `Reward Accumulator` (`queueReward`, `flushRewards`, `grantGold`, `isAuthoritativeOnline`): gom XP/Vàng/số hạ quái/số phản ứng, tự động xả mỗi 1.5s và ép xả đồng bộ trước mọi `gateway_action` khác hoặc `selectMap`, chia chunk đúng ngưỡng server (`5000` XP, `2000` Vàng, `20` kills, `30` reactions).
+    - Nối action cho `allocateStat`, `respecStats`, `useConsumableById`, `_pickupGroundLoot`, `activateWaypoint` (+ co-op `waypoint_unlocked`), `_inspectLoreTablet`, `tutorial` reward, `onBossDefeated` (+ co-op `enemy_killed` boss).
+  - **Nối UI Modals & Server-RNG Forge (`src/ui/ForgeModal.ts`, `InventoryModal.ts`, `DialogueModal.ts`, `StorageChestModal.ts`, `GachaModal.ts`):**
+    - `ForgeModalUI`: Khi online (không phải Guest), `forge_enhance`, `forge_infuse` và `forge_craft` chạy bất đồng bộ qua server để dùng RNG của server và hydrate lại túi đồ từ snapshot trả về; tạm khóa **Rèn Ngẫu Nhiên** và **Xúc Xắc Đổi Mệnh** khi online.
+    - `InventoryModalUI`: Nối `equip_item`, `unequip_item`, `dismantle_item`, `shop_sell` (đơn lẻ, bán nhanh nhiều món, quét auto-bán), và `buy_backpack`.
+    - `DialogueModalUI`: Nối `buy_backpack`, `shop_buy` (giữ `itemUid` cho trang bị), `grantGold` + `pickup_loot` khi trả nhiệm vụ.
+    - `StorageChestModalUI`: Nối `stash_deposit`, `stash_withdraw`, `stash_deposit_materials` và `equip_item` khi tự trang bị.
+    - `GachaModalUI`: Nối `pickup_loot` + `queueReward` cho vật phẩm/Mảnh/Vàng trùng và `equip_item` khi mặc nhanh.
+  - **Kiểm thử (`tests/featureTests.ts`):**
+    - Mở rộng Suite 33 kiểm thử các action mới, giữ/từ chối `itemUid`, unknown action, và kiểm thử headless `Reward Accumulator` chia chunk `7000 XP + 3 kills`.
+- **File chính đã sửa / thêm:** `src/net/protocol.ts`, `server/authoritativeState.ts`, `src/net/gameGatewayClient.ts`, `src/game.ts`, `src/ui/ForgeModal.ts`, `src/ui/InventoryModal.ts`, `src/ui/DialogueModal.ts`, `src/ui/StorageChestModal.ts`, `src/ui/GachaModal.ts`, `tests/featureTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm.cmd run typecheck`: 0 lỗi (cả client và `tsconfig.server.json`).
+  - `npm.cmd test`: **33/33** suites pass.
+  - `npm.cmd run build:server`: thành công (`dist-server/coopServer.mjs`, `391.4kb`).
+  - Local E2E smoke test (`npm.cmd run server` + `npm.cmd run dev`): `/healthz` = 200, Vite `http://127.0.0.1:5173/` = 200, Guest WS `gateway_join` (`isGuest: true`), `pickup_loot` (`ok: true`), unknown action (`ok: false`), `respec_stats` 0 điểm (`ok: false`), `/healthz` sau test vẫn 200.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):**
+  - Máy hiện tại không có `supabase` CLI / `docker` và không có `.env`, nên chưa chạy được `supabase db push` / `supabase db reset && supabase test db` (17 pgTAP RLS tests) cũng như E2E có xác thực JWT ghi PostgreSQL thật.
+  - Khi chơi online (non-Guest), **Rèn Ngẫu Nhiên** (hiến tế 3 món) và **Xúc Xắc Đổi Mệnh** (`cs_fate_die`) tạm khóa ở UI do server chưa có handler tương ứng.
+  - Gacha hiện đồng bộ phần thưởng nhận được (`pickup_loot` / `gold`), chưa trừ chìa Gacha (`keyItemId`) ở server; `charm_undying` tiêu hao trong `combat.ts` chưa được mirror qua action.
+  - **Lưu ý bảo mật (Trust Gap sẵn có):** `pickup_loot` hiện vẫn tin `defId` do client gửi lên — cần chuyển sang server-side drop roll theo kill/chest ở bước tiếp theo.
+- **Gợi ý bước tiếp theo (Next Steps):**
+  1. Ở môi trường có Supabase CLI / Docker / `.env`, chạy `supabase db push` (hoặc `supabase db reset && supabase test db`) và test E2E tài khoản đã đăng nhập (kiểm tra dirty-flag flush & immediate flush vào 5 bảng).
+  2. Triển khai server-side drop roll cho quái/rương/gacha để khép kín hoàn toàn lỗ hổng tin cậy `pickup_loot`, kèm handler server cho Random Forge & Fate Die nếu muốn mở lại khi chơi online.
+  3. Review và merge nhánh `multiplayer` vào `main`.
+
+### [2026-12-02 22:06 UTC+7] — Antigravity — Database Schema Chuẩn Hóa & Server-Authoritative Multiplayer (`multiplayer`)
+- **Commit / Branch:** `multiplayer` (tách từ `main`)
+- **Giai đoạn / Version:** `PIXTEL v3.8+` — Authoritative Multiplayer & Supabase Normalized Schema
+- **Đã làm (Done):**
+  - **Database Schema & RLS (`supabase/migrations/20261202090000_authoritative_multiplayer_schema.sql`):**
+    - Tạo 5 bảng chuẩn hóa: `player_profiles` (liên kết `auth.users(id)`, `username` unique, `active_class`, `level`, `xp`, `gold`, `last_map_id`, `last_x`, `last_y`, `updated_at`), `player_inventories` (trang bị khóa theo Class, nguyên liệu Ma Trận Luyện Khí, `enhance_level`, `pity_bonus`, `infused_element`, `item_stats` `jsonb`), `player_progress` (9 Nguyên Tố, 9 Trụ Sắc Màu, lịch sử hạ World Boss `THE ERASER`), `social_relations` (`friend`/`blocked`), và `player_reports` (lưu kèm `shard_id`, `map_id`, `instance_id`, `created_at`).
+    - Backfill từ `profiles` / `player_relationships` cũ, cập nhật trigger `create_player_profile()`, bật RLS chặt: `authenticated` chỉ được `SELECT` dữ liệu công khai/của chính mình; thu hồi toàn bộ `INSERT/UPDATE/DELETE` từ `anon`/`authenticated`, chỉ cấp cho `service_role` (Node.js server).
+    - Bổ sung 7 test pgTAP vào `supabase/tests/rls.test.sql` (tổng 17 assertions).
+  - **Server-Authoritative State & Persistence (`server/authoritativeState.ts`, `server/playerDataRepository.ts`, `server/coopServer.ts`):**
+    - Hỗ trợ `gateway_join` cho cả tài khoản chính thức (JWT verify + load snapshot từ DB hoặc migrate từ `player_saves` cũ) và chế độ **Guest** (`isGuest: true`, state RAM tạm thời, không ghi DB).
+    - Quản lý state nhân vật trong RAM theo shard/instance với **Dirty-flag Batch Flush** định kỳ mỗi 45s (`AUTO_SAVE_INTERVAL_MS`), KHÔNG ghi DB theo từng frame di chuyển/đánh quái.
+    - **Immediate Flush** khi: nhặt đồ hiếm/boss drop (`rare`/`epic`/`cursed`/`legendary` hoặc `isBossDrop`), cường hóa/khảm/chế tạo tại Ma Trận Luyện Khí, chuyển `MapId`, hoặc disconnect/graceful shutdown.
+    - **Anti-cheat:** Server validate khóa Class khi trang bị (`canClassEquip`), validate công thức/chi phí Ma Trận Luyện Khí, validate `MapId` & `minLevel`, giới hạn XP/Gold mỗi gói, và ghi đè `id`, `name`, `classId`, `level`, `equip` trong `gateway_presence` từ RAM state của server.
+    - **Social & Report qua WebSocket (`gateway_social`, `gateway_report`):** Ghi trực tiếp vào `social_relations` / `player_reports` (kèm shard/map) và cập nhật cache phiên hiện tại.
+  - **Client Sync & Docs (`src/net/protocol.ts`, `src/net/gameGatewayClient.ts`, `src/game.ts`, `src/ui/HomeScreen.ts`, `src/ui/ChatPanel.ts`, `.env.example`, `docs/DEPLOYMENT.md`):**
+    - Client gửi JWT (hoặc Guest), nhận `AuthoritativeCharacterSnapshot` khi vào Gateway, chuyển `/friends`, `/friend`, `/block`, `/report` sang gửi qua WebSocket, và bổ sung hướng dẫn chạy migration + `npm run server` tại `docs/DEPLOYMENT.md`.
+- **File chính đã sửa / thêm:** `supabase/migrations/20261202090000_authoritative_multiplayer_schema.sql`, `supabase/tests/rls.test.sql`, `server/authoritativeState.ts`, `server/playerDataRepository.ts`, `server/coopServer.ts`, `src/net/protocol.ts`, `src/net/gameGatewayClient.ts`, `src/game.ts`, `src/ui/HomeScreen.ts`, `src/ui/ChatPanel.ts`, `tsconfig.server.json`, `.env.example`, `docs/DEPLOYMENT.md`, `tests/featureTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck` (0 lỗi); `npm test` (**33/33** suites pass, gồm Suite 33 Server-Authoritative Multiplayer); `npm run build:server` (`dist-server/coopServer.mjs` 386.6kb).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):**
+  - Migration SQL mới và `supabase/tests/rls.test.sql` chưa được chạy `supabase db reset` / `supabase test db` trên Docker/Supabase thật trong phiên này.
+  - Ở client (`src/game.ts`), `switchClassInTown`, map transition và `applyAuthoritativeCharacter` đã nối xong; các thao tác UI chi tiết (ForgeModal, InventoryModal, pickup loot, boss kill) có thể gọi thêm `game.sendAuthoritativeAction(...)` khi muốn đồng bộ từng hành động lẻ theo thời gian thực ngoài snapshot lúc vào game.
+- **Gợi ý bước tiếp theo (Next Steps):**
+  1. Chạy `supabase db push` (hoặc `supabase db reset && supabase test db` với Docker) để nghiệm thu 5 bảng mới và 17 pgTAP RLS tests trên PostgreSQL thật.
+  2. Nối thêm `game.sendAuthoritativeAction(...)` tại các modal Forge/Inventory/Shop/Boss kill trong `src/game.ts` & `src/ui/` nếu muốn mọi thao tác UI đi qua server ngay lập tức, rồi test end-to-end với `npm run server` + `npm run dev`.
+
 ### [2026-12-01 17:33 UTC] — GitHub Copilot — Sửa Build CI Do Npm Lockfile Lệch
 - **Commit / Branch:** `copilot/fix-github-actions-build-job`
 - **Giai đoạn / Version:** Hạ tầng CI — GitHub Pages build

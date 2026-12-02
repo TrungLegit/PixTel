@@ -448,6 +448,9 @@ export class HomeScreenUI {
       const serverId = this.serverSelect.value;
       if (!serverId) throw new Error("Chưa có máy chủ khả dụng.");
       await this.game.gateway.connect(serverId, this.game.currentMapId, token);
+      if (this.game.gateway.authoritativeCharacter && !this.game.gateway.authoritativeCharacter.isGuest) {
+        this.game.applyAuthoritativeCharacter(this.game.gateway.authoritativeCharacter);
+      }
       this.serverStatus.textContent = this.game.gateway.statusDetail;
       this.serverStatus.style.color = "#70f0b4";
       this._proceedToClassSelect();

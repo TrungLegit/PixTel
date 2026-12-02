@@ -90,6 +90,8 @@ import {
   type GatewayConnectionStatus,
 } from "./net/gameGatewayClient";
 import type {
+  AuthoritativeAction,
+  AuthoritativeCharacterSnapshot,
   CompactEquipSlot,
   EnemyNetSnapshot,
   GatewayChatMessage,
@@ -213,6 +215,10 @@ export class PixTelOpenWorldGame {
   private readonly openedChestsByMap = new Map<MapId, Set<string>>();
   private readonly unlockedMapWaypointsByMap = new Map<MapId, Set<string>>();
   readonly discoveredMapIds = new Set<MapId>(["town"]);
+  private pendingReward = { xp: 0, gold: 0, kills: 0, reactions: 0 };
+  private lastSentKills = 0;
+  private lastSentReactions = 0;
+  private rewardFlushTimer = 0;
   nearestInteractable: InteractableTarget | null = null;
   tutorialActive = false;
   tutorialStep = 0;
@@ -302,11 +308,24 @@ export class PixTelOpenWorldGame {
         if (status === "offline") this.publicPlayers.clear();
         if (this.running) this.ui.onHudUpdate();
       },
-      onReady: (server, mapId, _instanceId, players, messages) => {
+      onReady: (server, mapId, _instanceId, players, messages, character) => {
         this.publicPlayers.clear();
         for (const player of players) this._upsertPublicPlayer(player);
+        if (character && !character.isGuest && this.running) {
+          this.applyAuthoritativeCharacter(character);
+        }
         this.ui.onGatewayReady?.(server, mapId, messages);
         if (this.running) this.ui.onHudUpdate();
+      },
+      onCharacterSync: (character, reason) => {
+        if (this.running && !character.isGuest) {
+          this.applyAuthoritativeInventory(character);
+          this.ui.onToast(
+            `⚠ Máy chủ từ chối: ${reason ?? "Thao tác không hợp lệ"} — đã đồng bộ lại`,
+            "warn"
+          );
+          this.ui.onHudUpdate();
+        }
       },
       onPresence: (event) => {
         if (event.action === "remove") {
@@ -438,6 +457,7 @@ export class PixTelOpenWorldGame {
     this.recalcPlayerStats(true);
     sfx.playUiClick();
     this.saveGame(false);
+    this.sendAuthoritativeAction({ type: "allocate_stat", stat: key, amount: 1 });
     this.ui.onHudUpdate();
     return true;
   }
@@ -463,6 +483,7 @@ export class PixTelOpenWorldGame {
     sfx.playForgeSuccess();
     this.ui.onToast(`Đã tẩy ${total} điểm! Bạn có ${this.player.statPoints} điểm để cộng lại.`, "good");
     this.saveGame(false);
+    this.sendAuthoritativeAction({ type: "respec_stats" });
     this.ui.onHudUpdate();
     return true;
   }
@@ -637,7 +658,7 @@ export class PixTelOpenWorldGame {
     if (success) {
       this.activeTrial = null;
       this.completedTrials.add(trial.id);
-      this.inv.gold += trial.rewardGold;
+      this.grantGold(trial.rewardGold);
       this.gainXp(trial.rewardXp);
       this.vfx.spawnPooled("collect-burst-legendary", { x: this.player.x, y: this.player.y - 6 });
       this.ui.onToast(`Vượt thử thách ${trial.title}! +${trial.rewardGold}G · +${trial.rewardXp} XP`, "epic");
@@ -701,6 +722,7 @@ export class PixTelOpenWorldGame {
     this.defeatedBossIds = new Set(["boss_blight_root"]);
     this.spawner.reset([]);
     this.stats = { kills: 42, mined: 18, chestsOpened: 4, bossesDefeated: 2, reactionsTriggered: 14 };
+    this._syncRewardBaseline();
 
     this._initBlankPlayer("prism_knight");
     this.player.level = 12;
@@ -798,6 +820,7 @@ export class PixTelOpenWorldGame {
     this.seenCutscenes = new Set(["scene_intro"]);
     this.spawner.reset([]);
     this.stats = { kills: 0, mined: 0, chestsOpened: 0, bossesDefeated: 0, reactionsTriggered: 0 };
+    this._syncRewardBaseline();
 
     const cleanName = sanitizePlayerName(playerName ?? this.pendingPlayerName, DEFAULT_HERO_NAME);
     this.pendingPlayerName = cleanName;
@@ -924,6 +947,7 @@ export class PixTelOpenWorldGame {
       this.defeatedBossIds
     );
     this.stats = { reactionsTriggered: 0, ...data.stats };
+    this._syncRewardBaseline();
     this.tutorialCompleted = Boolean(data.tutorialCompleted);
     this.tutorialActive = false;
     this.tutorialStep = 0;
@@ -998,7 +1022,111 @@ export class PixTelOpenWorldGame {
       this.ui.onToast(`Đã cất ${unequipped.length} trang bị khác Class về túi đồ: ${unequipped.join(", ")}`, "warn");
     }
     this.saveGame(false);
+    this.sendAuthoritativeAction({ type: "switch_class", classId });
     this.ui.onHudUpdate();
+  }
+
+  isAuthoritativeOnline(): boolean {
+    return this.gateway.status === "connected" && !this.gateway.isGuest;
+  }
+
+  private _syncRewardBaseline() {
+    this.pendingReward = { xp: 0, gold: 0, kills: 0, reactions: 0 };
+    this.lastSentKills = this.stats.kills ?? 0;
+    this.lastSentReactions = this.stats.reactionsTriggered ?? 0;
+    this.rewardFlushTimer = 0;
+  }
+
+  queueReward(partial: Partial<{ xp: number; gold: number; kills: number; reactions: number }>) {
+    if (!this.isAuthoritativeOnline()) return;
+    if (partial.xp && partial.xp > 0) this.pendingReward.xp += partial.xp;
+    if (partial.gold && partial.gold > 0) this.pendingReward.gold += partial.gold;
+    if (partial.kills && partial.kills > 0) this.pendingReward.kills += partial.kills;
+    if (partial.reactions && partial.reactions > 0) this.pendingReward.reactions += partial.reactions;
+  }
+
+  flushRewards() {
+    if (!this.isAuthoritativeOnline()) {
+      this._syncRewardBaseline();
+      return;
+    }
+    const curKills = this.stats.kills ?? 0;
+    const curReactions = this.stats.reactionsTriggered ?? 0;
+    const killsDiff = Math.max(0, curKills - this.lastSentKills);
+    const reactionsDiff = Math.max(0, curReactions - this.lastSentReactions);
+    this.lastSentKills = curKills;
+    this.lastSentReactions = curReactions;
+
+    let totalXp = Math.max(0, Math.round(this.pendingReward.xp));
+    let totalGold = Math.max(0, Math.round(this.pendingReward.gold));
+    let totalKills = Math.max(0, Math.floor(this.pendingReward.kills + killsDiff));
+    let totalReactions = Math.max(0, Math.floor(this.pendingReward.reactions + reactionsDiff));
+    this.pendingReward = { xp: 0, gold: 0, kills: 0, reactions: 0 };
+    this.rewardFlushTimer = 0;
+
+    while (totalXp > 0 || totalGold > 0 || totalKills > 0 || totalReactions > 0) {
+      const xpGain = Math.min(5_000, totalXp);
+      const goldGain = Math.min(2_000, totalGold);
+      const killsDelta = Math.min(20, totalKills);
+      const reactionsDelta = Math.min(30, totalReactions);
+      totalXp -= xpGain;
+      totalGold -= goldGain;
+      totalKills -= killsDelta;
+      totalReactions -= reactionsDelta;
+      void this.gateway.sendAction({
+        type: "reward_combat",
+        xpGain,
+        goldGain,
+        killsDelta,
+        reactionsDelta,
+      });
+    }
+  }
+
+  grantGold(amount: number) {
+    const gain = Math.round(amount);
+    if (gain <= 0) return;
+    this.inv.gold += gain;
+    this.queueReward({ gold: gain });
+  }
+
+  /** Hydrates local profile + inventory state from a server snapshot without resetting world/map progress. */
+  applyAuthoritativeInventory(character: AuthoritativeCharacterSnapshot) {
+    const p = character.profile;
+    this.player.classId = p.activeClass;
+    this.player.level = p.level;
+    this.player.xp = p.xp;
+    this.player.xpNext = p.xpNext;
+    this.player.statPoints = p.statPoints;
+    this.player.allocatedStats = { ...p.allocatedStats };
+    this.player.respawnWaypointId = p.respawnWaypointId || "wp_town";
+    this.inv.loadState(p.gold, character.equipment, character.bag, {
+      bagCapacity: character.bagCapacity,
+      backpackTier: character.backpackTier,
+      stash: character.stash,
+    });
+    this.recalcPlayerStats(true);
+    this._syncRewardBaseline();
+  }
+
+  /** Hydrates full local runtime state from the server-authoritative snapshot on join. */
+  applyAuthoritativeCharacter(character: AuthoritativeCharacterSnapshot) {
+    this.colorSys.loadUnlocked(character.progress.unlockedWaypoints);
+    this.defeatedBossIds = new Set(character.progress.defeatedBossIds);
+    this.discoveredMapIds.clear();
+    for (const mId of character.progress.discoveredMapIds) this.discoveredMapIds.add(mId);
+    this.discoveredMapIds.add("town");
+    this.stats = { ...character.progress.stats };
+    this.applyAuthoritativeInventory(character);
+  }
+
+  /** Sends a gameplay mutation to the authoritative server when connected with an account. */
+  sendAuthoritativeAction(
+    action: AuthoritativeAction
+  ): Promise<{ ok: boolean; message?: string; character?: AuthoritativeCharacterSnapshot } | null> {
+    if (!this.isAuthoritativeOnline()) return Promise.resolve(null);
+    this.flushRewards();
+    return this.gateway.sendAction(action);
   }
 
   saveGame(showToast = true): boolean {
@@ -1109,8 +1237,10 @@ export class PixTelOpenWorldGame {
       sfx.playQuestComplete();
       this.vfx.spawnPooled("collect-burst-legendary", { x: this.player.x, y: this.player.y - 6 });
       if (firstReward) {
-        this.inv.gold += 50;
-        this.inv.addItem("pot_coating", 1, 0);
+        this.grantGold(50);
+        if (this.inv.addItem("pot_coating", 1, 0)) {
+          this.sendAuthoritativeAction({ type: "pickup_loot", defId: "pot_coating", qty: 1 });
+        }
         this.vfx.spawnDamageText(this.player.x, this.player.y - 16, `HOÀN TẤT TÂN THỦ! +50G`, {
           color: "#ffe066",
           crit: true,
@@ -1956,6 +2086,13 @@ export class PixTelOpenWorldGame {
 
       if (pkt.isBoss) {
         this.stats.bossesDefeated += 1;
+        this.sendAuthoritativeAction({
+          type: "record_boss_kill",
+          bossId: pkt.defId,
+          isWorldBoss: pkt.isWorldBoss,
+          xpGain: 0,
+          goldGain: 0,
+        });
         if (this.activeBossLock?.bossUid === pkt.enemyUid) {
           this.activeBossLock = null;
         }
@@ -1989,6 +2126,11 @@ export class PixTelOpenWorldGame {
         }
         this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
         this.saveGame(false);
+        this.sendAuthoritativeAction({
+          type: "unlock_waypoint",
+          waypointId: pkt.wpId,
+          mapId: this.currentMapId,
+        });
         this.ui.onHudUpdate();
       }
       return;
@@ -2205,7 +2347,11 @@ export class PixTelOpenWorldGame {
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
     this.mapLoadingName = map.name;
     this.mapLoadingTimer = 0.65;
-    this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+    if (this.gateway.status === "connected") {
+      this.flushRewards();
+      this.gateway.selectMap(this.currentMapId);
+      this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+    }
     this.setModal(null);
     sfx.playWaypoint();
     this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
@@ -2244,6 +2390,7 @@ export class PixTelOpenWorldGame {
         this.ui.onToast(`Đã hết ${def.name}!`, "warn");
         return false;
       }
+      this.sendAuthoritativeAction({ type: "use_consumable", defId });
       this.itemEffects.onUseConsumable(this._makeCombatContext(), def);
       this.ui.onToast(`🌫 Đã uống ${def.name}: Tàng hình 2.5s (mất aggro) & +40% tốc chạy!`, "good");
       this.ui.onHudUpdate();
@@ -2266,6 +2413,7 @@ export class PixTelOpenWorldGame {
       this.ui.onToast(`Đã hết ${def.name}! Mua thêm tại Thương Nhân Mira.`, "warn");
       return false;
     }
+    this.sendAuthoritativeAction({ type: "use_consumable", defId });
     if (isHpPot) {
       this.player.potCd = 2.5;
     }
@@ -2521,7 +2669,11 @@ export class PixTelOpenWorldGame {
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
     this.mapLoadingName = targetMap.name;
     this.mapLoadingTimer = 0.65;
-    this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+    if (this.gateway.status === "connected") {
+      this.flushRewards();
+      this.gateway.selectMap(this.currentMapId);
+      this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+    }
     this.saveGame(false);
     this.ui.onToast(
       `${levelWarning ? `${levelWarning} ` : ""}Đã đến ${targetMap.name}.`,
@@ -2541,9 +2693,13 @@ export class PixTelOpenWorldGame {
       this._recordChronicle("first_lore", false);
       this.colorSys.triggerWave(wx, wy, 92, 210);
       this.vfx.spawnPooled("collect-burst", { x: wx, y: wy - 6 });
-      this.inv.gold += lore.rewardGold;
-      if (lore.rewardItem) {
-        this.inv.addItem(lore.rewardItem.defId, lore.rewardItem.qty, 0);
+      this.grantGold(lore.rewardGold);
+      if (lore.rewardItem && this.inv.addItem(lore.rewardItem.defId, lore.rewardItem.qty, 0)) {
+        this.sendAuthoritativeAction({
+          type: "pickup_loot",
+          defId: lore.rewardItem.defId,
+          qty: lore.rewardItem.qty,
+        });
       }
       this.gainXp(lore.rewardXp);
       const done = this.quests.recordEvent("read_lore", lore.id, 1);
@@ -2594,7 +2750,7 @@ export class PixTelOpenWorldGame {
         sfx.playQuestComplete();
         this.ui.onToast(`Hoàn thành mục tiêu nhiệm vụ: ${q.title}!`, "good");
       }
-      this.inv.gold += 30;
+      this.grantGold(30);
       if (this.coop.isConnected) {
         this.coop.send({
           type: "waypoint_unlocked",
@@ -2609,6 +2765,11 @@ export class PixTelOpenWorldGame {
         "epic"
       );
       this.saveGame(false);
+      this.sendAuthoritativeAction({
+        type: "unlock_waypoint",
+        waypointId: wp.id,
+        mapId: this.currentMapId,
+      });
     } else {
       this.vfx.spawnPooled("heal-aoe", { x: this.player.x, y: this.player.y });
       this.ui.onToast(`Đã hồi đầy HP/Thể lực tại ${wp.name}. Mở Bản đồ [M] để Dịch Chuyển Nhanh!`, "good");
@@ -2651,7 +2812,7 @@ export class PixTelOpenWorldGame {
     if (idx < 0) return;
 
     if (loot.kind === "gold" && loot.gold) {
-      this.inv.gold += loot.gold;
+      this.grantGold(loot.gold);
       this.spawner.groundLoot.splice(idx, 1);
       sfx.playLootPickup(false);
       this.vfx.spawnPooled("collect-burst", { x: loot.x, y: loot.y });
@@ -2668,6 +2829,7 @@ export class PixTelOpenWorldGame {
       // Auto-Sell Low-Rarity Equipment on pickup (never sells Exotic / Hidden / Seasonal / +N!)
       const autoRes = this.inv.tryAutoSellInstance(loot.item, this.player.classId);
       if (autoRes.sold) {
+        this.queueReward({ gold: autoRes.gold });
         this.spawner.groundLoot.splice(idx, 1);
         sfx.playBuy();
         this.vfx.spawnPooled("collect-burst", { x: loot.x, y: loot.y });
@@ -2684,6 +2846,15 @@ export class PixTelOpenWorldGame {
         );
         return;
       }
+      this.sendAuthoritativeAction({
+        type: "pickup_loot",
+        defId: loot.item.defId,
+        qty: loot.item.qty,
+        itemUid: loot.item.uid,
+        enhanceLevel: loot.item.enhanceLevel,
+        infusedElement: loot.item.infusedElement,
+        bonusStats: loot.item.bonusStats,
+      });
       this.spawner.groundLoot.splice(idx, 1);
       const isRare = def.rarity === "rare" || def.rarity === "epic" || def.rarity === "legendary";
       sfx.playLootPickup(isRare);
@@ -2729,6 +2900,7 @@ export class PixTelOpenWorldGame {
   }
 
   gainXp(amount: number) {
+    if (amount > 0) this.queueReward({ xp: amount });
     this.player.xp += amount;
     let leveled = false;
     let gainedPts = 0;
@@ -3058,6 +3230,13 @@ export class PixTelOpenWorldGame {
           }
         }
         this.saveGame(false);
+        this.sendAuthoritativeAction({
+          type: "record_boss_kill",
+          bossId: enemy.defId,
+          isWorldBoss: Boolean(enemy.isWorldBoss),
+          xpGain: 0,
+          goldGain: 0,
+        });
         this.ui.onHudUpdate();
       },
       onPlayerDefeated: () => {
@@ -3209,6 +3388,10 @@ export class PixTelOpenWorldGame {
     this.colorSys.update(dt);
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
     this.tickNetwork(dt);
+    this.rewardFlushTimer += dt;
+    if (this.rewardFlushTimer >= 1.5) {
+      this.flushRewards();
+    }
     if ((this.stats.reactionsTriggered ?? 0) > 0) this._recordChronicle("first_reaction");
 
     if (this.running && this.player.downed) {

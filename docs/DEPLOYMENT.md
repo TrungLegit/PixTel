@@ -50,7 +50,31 @@ supabase test db
 supabase stop
 ```
 
-`db reset` tạo database local từ migration và seed; `test db` chạy kiểm tra người chơi A không đọc/ghi được save của người chơi B. CI `deploy-server.yml` cũng chạy các bước này. Không có Docker/Supabase CLI thì chưa thể xác nhận migration trên máy local; chạy workflow hoặc các lệnh trên trước khi phát hành.
+`db reset` tạo database local từ migration (bao gồm `20261202090000_authoritative_multiplayer_schema.sql` cho `player_profiles`, `player_inventories`, `player_progress`, `social_relations`, `player_reports`) và seed; `test db` chạy kiểm tra RLS isolation (bao gồm chặn client `INSERT/UPDATE/DELETE` trực tiếp). CI `deploy-server.yml` cũng chạy các bước này.
+
+### Chạy & test Server-Authoritative Multiplayer tại local
+
+1. Cài dependencies và tạo `.env` từ mẫu:
+
+```powershell
+npm install
+Copy-Item .env.example .env
+```
+
+2. Điền `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` vào `.env` (có thể bỏ trống nếu chỉ test chế độ Guest hoặc unit test mock).
+3. Chạy server và frontend ở 2 terminal:
+
+```powershell
+npm run server
+npm run dev
+```
+
+4. Kiểm tra health/typecheck/test tự động:
+
+```powershell
+npm run typecheck
+npm test
+```
 
 ## 3. Tạo Render Web Service
 

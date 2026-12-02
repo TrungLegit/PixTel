@@ -92,6 +92,7 @@ export class InventoryModalUI {
       }
       sfx.playHiddenUnlock();
       this.game.saveGame(false);
+      this.game.sendAuthoritativeAction({ type: "buy_backpack" });
       this.game.refreshHud();
       this.game.uiToast(
         `🎒 Đã mua ${res.upgrade!.name}! Kho đồ mở rộng lên ${res.upgrade!.totalSlots} ô!`,
@@ -556,11 +557,17 @@ export class InventoryModalUI {
     });
 
     this.autoSellBarEl.querySelector("#btn-as-sweep")?.addEventListener("click", () => {
+      const sweptUids = inv.bag
+        .filter((item) => inv.shouldAutoSell(item, this.game.player.classId))
+        .map((item) => item.uid);
       const res = inv.sweepAutoSellBag(this.game.player.classId);
       if (res.soldCount > 0) {
         sfx.playBuy();
         if (this.selectedUid && !inv.findByUid(this.selectedUid)) this.selectedUid = null;
         this.game.saveGame(false);
+        for (const uid of sweptUids) {
+          this.game.sendAuthoritativeAction({ type: "shop_sell", itemUid: uid, qty: 1 });
+        }
         this.game.refreshHud();
         this.game.uiToast(`🧹 Đã quét Auto-Bán ${res.soldCount} trang bị phẩm thấp → +${res.totalGold} G!`, "good");
         this.render();
@@ -652,6 +659,9 @@ export class InventoryModalUI {
 
     this.quickSellBarEl.querySelector("#qs-confirm-sell")?.addEventListener("click", () => {
       if (this.selectedSellUids.size === 0) return;
+      const toSell = inv.bag
+        .filter((item) => this.selectedSellUids.has(item.uid))
+        .map((item) => ({ uid: item.uid, qty: item.qty }));
       const res = inv.sellMultipleFromBag([...this.selectedSellUids]);
       this.selectedSellUids.clear();
       this.quickSellMode = false;
@@ -661,6 +671,9 @@ export class InventoryModalUI {
       if (res.soldCount > 0) {
         sfx.playBuy();
         this.game.saveGame(false);
+        for (const entry of toSell) {
+          this.game.sendAuthoritativeAction({ type: "shop_sell", itemUid: entry.uid, qty: entry.qty });
+        }
         this.game.refreshHud();
         this.game.uiToast(`💰 Đã bán ${res.soldCount} vật phẩm, thu về +${res.totalGold} G!`, "good");
       }
@@ -991,6 +1004,7 @@ export class InventoryModalUI {
       this.game.recalcPlayerStats(true);
       if (res.slot) this._playEquipSfx(res.slot);
       this.game.saveGame(false);
+      this.game.sendAuthoritativeAction({ type: "equip_item", itemUid: item.uid });
       this.game.refreshHud();
       this.game.uiToast(`Đã trang bị ${def.name}!`, "good");
       this.render();
@@ -1001,6 +1015,7 @@ export class InventoryModalUI {
         this.game.recalcPlayerStats(true);
         sfx.playUnequip();
         this.game.saveGame(false);
+        this.game.sendAuthoritativeAction({ type: "unequip_item", slot: location });
         this.game.refreshHud();
         this.render();
       } else if (location !== "bag") {
@@ -1016,6 +1031,7 @@ export class InventoryModalUI {
         if (this.hoveredUid === item.uid) this.hoveredUid = null;
         sfx.playDismantle();
         this.game.saveGame(false);
+        this.game.sendAuthoritativeAction({ type: "dismantle_item", itemUid: item.uid });
         this.game.refreshHud();
         this.game.uiToast(
           `Đã phân rã ${res.itemName} thành +${res.shards} Mảnh Lăng Kính!`,
@@ -1037,6 +1053,7 @@ export class InventoryModalUI {
       if (gained > 0) {
         sfx.playBuy();
         this.game.saveGame(false);
+        this.game.sendAuthoritativeAction({ type: "shop_sell", itemUid: item.uid, qty: 1 });
         this.game.refreshHud();
         this.game.uiToast(`Đã bán ${def.name}, nhận +${gained} G!`, "good");
         this.render();

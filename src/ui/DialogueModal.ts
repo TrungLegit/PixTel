@@ -284,6 +284,7 @@ export class DialogueModalUI {
         }
         sfx.playHiddenUnlock();
         this.game.saveGame(false);
+        this.game.sendAuthoritativeAction({ type: "buy_backpack" });
         this.game.refreshHud();
         this.game.uiToast(
           `🎒 Đã mua ${res.upgrade!.name}! Kho đồ mở rộng lên ${res.upgrade!.totalSlots} ô!`,
@@ -318,6 +319,16 @@ export class DialogueModalUI {
           return;
         }
         this.game.inv.gold -= def.buyPrice;
+        const addedInst =
+          def.category === "equipment"
+            ? [...this.game.inv.bag].reverse().find((b) => b.defId === defId)
+            : undefined;
+        this.game.sendAuthoritativeAction({
+          type: "shop_buy",
+          defId,
+          qty: 1,
+          itemUid: addedInst?.uid,
+        });
         sfx.playBuy();
         this.game.uiToast(`Đã mua ${def.name}!`, "good");
         this.game.refreshHud();
@@ -350,9 +361,21 @@ export class DialogueModalUI {
         const qid = (el as HTMLElement).dataset.turnin!;
         const reward = this.game.quests.turnInQuest(qid, this.game.player.classId);
         if (!reward) return;
-        this.game.inv.gold += reward.gold;
+        this.game.grantGold(reward.gold);
         for (const ri of reward.items) {
-          this.game.inv.addItem(ri.defId, ri.qty, 0);
+          if (this.game.inv.addItem(ri.defId, ri.qty, 0)) {
+            const rDef = ITEMS[ri.defId];
+            const addedInst =
+              rDef?.category === "equipment"
+                ? [...this.game.inv.bag].reverse().find((b) => b.defId === ri.defId)
+                : undefined;
+            this.game.sendAuthoritativeAction({
+              type: "pickup_loot",
+              defId: ri.defId,
+              qty: ri.qty,
+              itemUid: addedInst?.uid,
+            });
+          }
         }
         this.game.gainXp(reward.xp);
         sfx.playLevelUp();

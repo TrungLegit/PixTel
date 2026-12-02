@@ -1,10 +1,17 @@
 import type {
   ActiveBossLock,
+  AllocatedStats,
   BiomeId,
+  CanonicalElement,
   ClassId,
   ElementType,
   EquipSlot,
   InfusableElement,
+  ItemInstance,
+  MapId,
+  QuestProgress,
+  StatAllocKey,
+  StatBonus,
 } from "../data/types";
 import type { HeroAnimState, HeroAttackKind } from "../graphics/paperDoll";
 import type { EnemyAnimKind, PlayerHitStyle } from "../world/entities";
@@ -245,6 +252,101 @@ export type NetGamePacket =
       playerId: string;
     };
 
+export interface AuthoritativeProfile {
+  userId: string;
+  username: string;
+  activeClass: ClassId;
+  level: number;
+  xp: number;
+  xpNext: number;
+  gold: number;
+  hp: number;
+  statPoints: number;
+  allocatedStats: AllocatedStats;
+  respawnWaypointId: string;
+  lastMapId: MapId;
+  lastX: number;
+  lastY: number;
+  updatedAt: string;
+}
+
+export interface AuthoritativeProgress {
+  unlockedElements: CanonicalElement[];
+  unlockedWaypoints: string[];
+  unlockedMapWaypoints: Partial<Record<MapId, string[]>>;
+  discoveredMapIds: MapId[];
+  openedChests: Partial<Record<MapId, string[]>>;
+  defeatedBossIds: string[];
+  worldBossKills: {
+    the_eraser: {
+      kills: number;
+      lastKilledAt: string | null;
+      lastShardId: string | null;
+    };
+  };
+  discoveredLore: string[];
+  unlockedHiddenItems: string[];
+  unlockedHiddenRecipes: string[];
+  quests: Record<string, QuestProgress>;
+  stats: {
+    kills: number;
+    mined: number;
+    chestsOpened: number;
+    bossesDefeated: number;
+    reactionsTriggered: number;
+  };
+  progression: {
+    completedTrials: string[];
+    chronicleEntries: string[];
+    selectedTitle: string;
+    selectedAura: string;
+  };
+}
+
+export interface AuthoritativeCharacterSnapshot {
+  isGuest: boolean;
+  profile: AuthoritativeProfile;
+  equipment: Partial<Record<EquipSlot, ItemInstance>>;
+  bag: ItemInstance[];
+  stash: ItemInstance[];
+  bagCapacity: number;
+  backpackTier: number;
+  progress: AuthoritativeProgress;
+}
+
+export type AuthoritativeAction =
+  | { type: "equip_item"; itemUid: string }
+  | { type: "unequip_item"; slot: EquipSlot }
+  | { type: "switch_class"; classId: ClassId }
+  | { type: "allocate_stat"; stat: StatAllocKey; amount?: number }
+  | { type: "respec_stats" }
+  | { type: "forge_enhance"; itemUid: string; useCatalyst?: boolean }
+  | { type: "forge_infuse"; itemUid: string; element: InfusableElement }
+  | { type: "forge_craft"; recipeId: string }
+  | {
+      type: "pickup_loot";
+      defId: string;
+      qty: number;
+      itemUid?: string;
+      enhanceLevel?: number;
+      infusedElement?: InfusableElement;
+      bonusStats?: StatBonus;
+      isBossDrop?: boolean;
+      sourceEnemyId?: string;
+    }
+  | { type: "shop_buy"; defId: string; qty: number; itemUid?: string }
+  | { type: "shop_sell"; itemUid: string; qty?: number }
+  | { type: "dismantle_item"; itemUid: string }
+  | { type: "stash_deposit"; itemUid: string }
+  | { type: "stash_withdraw"; itemUid: string }
+  | { type: "stash_deposit_materials" }
+  | { type: "use_consumable"; defId: string }
+  | { type: "buy_backpack" }
+  | { type: "unlock_waypoint"; waypointId: string; mapId?: MapId }
+  | { type: "unlock_element"; element: CanonicalElement }
+  | { type: "record_boss_kill"; bossId: string; isWorldBoss?: boolean; xpGain?: number; goldGain?: number }
+  | { type: "reward_combat"; xpGain: number; goldGain: number; killsDelta?: number; reactionsDelta?: number };
+
 /** Wire envelope for Dedicated WebSocket Room Server (`server/coopServer.ts`). */
 export type WsClientToServerMsg =
   | { op: "create_room"; roomCode?: string; name: string }
@@ -254,14 +356,24 @@ export type WsClientToServerMsg =
   | {
       op: "gateway_join";
       protocolVersion: number;
-      accessToken: string;
+      accessToken?: string;
+      isGuest?: boolean;
+      guestName?: string;
       serverId: string;
       mapId: string;
     }
   | { op: "gateway_leave" }
   | { op: "gateway_select_map"; mapId: string }
   | { op: "gateway_presence"; mapId: string; player: PlayerNetSnapshot }
-  | { op: "gateway_chat"; channel: GatewayChatChannel; text: string; recipientName?: string };
+  | { op: "gateway_chat"; channel: GatewayChatChannel; text: string; recipientName?: string }
+  | { op: "gateway_action"; requestId: string; action: AuthoritativeAction }
+  | {
+      op: "gateway_social";
+      requestId: string;
+      command: "friends" | "blocked" | "friend_add" | "friend_remove" | "block" | "unblock";
+      username?: string;
+    }
+  | { op: "gateway_report"; requestId: string; username: string; reason: string };
 
 export type WsServerToClientMsg =
   | { op: "room_ready"; roomCode: string; clientId: string; isHost: boolean; hostId: string; memberCount: number }
@@ -278,6 +390,7 @@ export type WsServerToClientMsg =
       instanceId: string;
       players: PlayerNetSnapshot[];
       messages: GatewayChatMessage[];
+      character?: AuthoritativeCharacterSnapshot;
     }
   | {
       op: "gateway_map";
@@ -285,8 +398,24 @@ export type WsServerToClientMsg =
       instanceId: string;
       players: PlayerNetSnapshot[];
       messages: GatewayChatMessage[];
+      character?: AuthoritativeCharacterSnapshot;
     }
   | { op: "gateway_presence"; action: "upsert"; mapId: string; instanceId: string; player: PlayerNetSnapshot }
   | { op: "gateway_presence"; action: "remove"; mapId: string; instanceId: string; playerId: string }
   | { op: "gateway_chat"; message: GatewayChatMessage }
+  | {
+      op: "gateway_action_result";
+      requestId: string;
+      ok: boolean;
+      message?: string;
+      character?: AuthoritativeCharacterSnapshot;
+    }
+  | {
+      op: "gateway_social_result";
+      requestId: string;
+      ok: boolean;
+      message: string;
+      friends?: Array<{ userId: string; username: string; online?: boolean }>;
+      blocked?: Array<{ userId: string; username: string }>;
+    }
   | { op: "gateway_error"; message: string };
