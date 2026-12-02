@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-01T09:10:36.254241+00:00*
+*Generated: 2026-12-01T17:34:09.361366+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -12,7 +12,7 @@
 - **scripts/** (14 files)
 
 ## Central Nodes
-- `file:DEV_LOG.md` (file, 38 links): Records the latest main-branch Supabase deploy-secret wiring and the verified current-main Co-op counter/revive gameplay QA.
+- `file:DEV_LOG.md` (file, 39 links): Records the failed Pages build root cause, synchronized npm lockfile fix, and successful local verification.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 37 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
 - `decision:20261126160929-pixtel-v33-hybrid-retro` (decision, 23 links): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
 - `decision:20261129140926-add-secure-player-accounts` (decision, 18 links): Implement account registration and login through the existing server using unique normalized usernames, salted scrypt password hashes, expiring bearer sessions, and account-scoped local saves; never persist passwords in the browser. Reduce footstep level and cadence at its source
@@ -31,6 +31,11 @@
 - **Enable solo expansion map travel** (`decision:20261201082719-enable-solo-expansion-map`): Load expansion maps as isolated solo worlds with local mobs/resources/chests and keep Gateway access closed until map instances are supported.
 
 ## Stale Files (Need Re-reading)
+- `file:.brain/INDEX.md` (.brain/INDEX.md)
+- `file:.brain/edges.jsonl` (.brain/edges.jsonl)
+- `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
+- `file:.github/workflows/deploy-pages.yml` (.github/workflows/deploy-pages.yml)
+- `file:package.json` (package.json)
 - `file:.agents/skills/codixel/LICENSE` (.agents/skills/codixel/LICENSE)
 - `file:.agents/skills/codixel/SKILL.md` (.agents/skills/codixel/SKILL.md)
 - `file:.agents/skills/codixel/core/pixel.js` (.agents/skills/codixel/core/pixel.js)
@@ -61,5 +66,3 @@
 - `file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py)
 - `file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py)
 - `file:.agents/skills/spritecook-upload-assets/SKILL.md` (.agents/skills/spritecook-upload-assets/SKILL.md)
-- `file:.agents/skills/spritecook-use-assets-in-godot/SKILL.md` (.agents/skills/spritecook-use-assets-in-godot/SKILL.md)
-- `file:.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml` (.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml)

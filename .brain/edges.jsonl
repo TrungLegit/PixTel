@@ -12,6 +12,7 @@
 {"created": "2026-12-01T07:20:03.145228+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "bug:20261201072003-fix-amber-portal-biome", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:30:08.981416+00:00", "dst": "file:src/ui/ChatPanel.ts", "note": "", "schema_version": 1, "src": "bug:20261201073008-chat-panel-hidden-for", "type": "fixes", "weight": 1.0}
 {"created": "2026-12-01T07:44:02.203863+00:00", "dst": "file:style.css", "note": "", "schema_version": 1, "src": "bug:20261201074402-chat-input-clicks-fell", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-01T17:33:43.211203+00:00", "dst": "file:package-lock.json", "note": "", "schema_version": 1, "src": "bug:20261201173343-pages-build-blocked-by", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:49.304532+00:00", "dst": "file:src/engine/game.js", "note": "", "schema_version": 1, "src": "decision:20261125032449-hybrid-pixelfx-rendering", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:49.304532+00:00", "dst": "file:src/vfx/vfxManager.js", "note": "", "schema_version": 1, "src": "decision:20261125032449-hybrid-pixelfx-rendering", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:28.826831+00:00", "dst": "decision:20261125032449-hybrid-pixelfx-rendering", "note": "", "schema_version": 1, "src": "decision:20261125042128-pixtel-v2-openworld-vite", "type": "supersedes", "weight": 1.0}
@@ -129,6 +130,7 @@
 {"created": "2026-12-01T09:10:25.879226+00:00", "dst": "decision:20261201085502-add-telegraphed-elite-counters", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:07:10.739244+00:00", "dst": "file:AGENTS.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:56:15.244089+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-01T17:33:43.127527+00:00", "dst": "file:package-lock.json", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:13:40.586291+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:30:28.472899+00:00", "dst": "file:src/data/hiddenItems.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:55:15.150999+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -193,6 +195,7 @@
 {"created": "2026-11-25T14:46:03.708318+00:00", "dst": "file:style.css", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:47:12.216299+00:00", "dst": "decision:20261125144603-selfhosted-vietnamese-pixel-ui", "note": "", "schema_version": 1, "src": "file:package-lock.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:06.766493+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:package-lock.json", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-01T17:32:13.297898+00:00", "dst": "file:package-lock.json", "note": "", "schema_version": 1, "src": "file:package-lock.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:33.075709+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:package.json", "type": "implements", "weight": 1.0}
 {"created": "2026-12-01T05:57:06.071877+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:32:36.493735+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:package.json", "type": "relates_to", "weight": 1.0}

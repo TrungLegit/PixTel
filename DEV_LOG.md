@@ -88,6 +88,17 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-01 17:33 UTC] — GitHub Copilot — Sửa Build CI Do Npm Lockfile Lệch
+- **Commit / Branch:** `copilot/fix-github-actions-build-job`
+- **Giai đoạn / Version:** Hạ tầng CI — GitHub Pages build
+- **Đã làm (Done):**
+  - Phân tích Actions run `46622109220`: `npm ci` thất bại vì `package-lock.json` chưa khóa dependency `tsx` đã khai báo trong `package.json` cùng dependency `esbuild` tương ứng.
+  - Đồng bộ lockfile với manifest hiện tại để cài sạch có thể lặp lại trong GitHub Actions.
+- **File chính đã sửa / thêm:** `package-lock.json`, `DEV_LOG.md`, `.brain/nodes.jsonl`, `.brain/edges.jsonl`
+- **Kiểm tra (Verified):** `npm ci`; `node scripts/check-secrets.mjs`; `npm run typecheck`; `npm test` (**32/32**); `npm run build`; npm audit báo **0 vulnerabilities**.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Không có; không thêm dependency mới vào `package.json`.
+- **Gợi ý bước tiếp theo (Next Steps):** Xác nhận workflow GitHub Pages chạy thành công sau khi thay đổi được đẩy lên.
+
 ### [2026-12-01 16:08 UTC+7] — GitHub Copilot — Playtest Co-op Trên Main Mới Nhất
 - **Commit / Branch:** `main` sau `43c5e18`; combat source `3692b71`
 - **Giai đoạn / Version:** `PIXTEL v3.8` — Co-op Gameplay QA
