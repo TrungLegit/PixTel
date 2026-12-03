@@ -4739,10 +4739,25 @@ async function runAsyncSuitesAndPrint() {
     const flushLog: Array<{ userId: string; dirty: { profile: boolean; inventory: boolean; progress: boolean } }> = [];
     const wsReports: Array<{ reporterId: string; username: string; reason: string; shardId?: string; mapId?: string }> = [];
     const wsFriends = new Set<string>();
+    const usernames = new Map<string, string>([
+      ["auth-user-1", "AuthKnight"],
+      ["auth-user-2", "AuthMage"],
+    ]);
 
     const authRepo: import("../server/playerDataRepository").PlayerDataRepository = {
       async getUsername(userId) {
-        return userId === "auth-user-1" ? "AuthKnight" : userId === "auth-user-2" ? "AuthMage" : null;
+        return usernames.get(userId) ?? null;
+      },
+      async setUsername(userId, username) {
+        const lower = username.toLowerCase();
+        for (const existing of usernames.values()) {
+          if (existing.toLowerCase() === lower) {
+            const { PlayerDataError } = await import("../server/playerDataRepository");
+            throw new PlayerDataError("Tên người chơi này đã được sử dụng.", 409);
+          }
+        }
+        usernames.set(userId, username);
+        return username;
       },
       async getSave() { return null; },
       async putSave() { throw new Error("Raw putSave should not be called in authoritative mode"); },
@@ -4788,6 +4803,7 @@ async function runAsyncSuitesAndPrint() {
         async getUserId(token) {
           if (token === "valid-auth-token-user-1-xxxxxxxx") return "auth-user-1";
           if (token === "valid-auth-token-user-2-xxxxxxxx") return "auth-user-2";
+          if (token === "valid-oauth-token-new-user-xxxxxxx") return "oauth-user-1";
           return null;
         },
       },
@@ -4959,6 +4975,39 @@ async function runAsyncSuitesAndPrint() {
 
       p1.ws.close();
       guest.ws.close();
+
+      // 6b. Google OAuth first-time username onboarding (/api/me & /api/me/username)
+      const apiBase = `http://127.0.0.1:${srv.port}`;
+      const oauthHeaders = { Authorization: "Bearer valid-oauth-token-new-user-xxxxxxx" };
+      const meNew = await fetch(`${apiBase}/api/me`, { headers: oauthHeaders });
+      assert.equal(meNew.status, 200);
+      assert.deepEqual(await meNew.json(), { id: "oauth-user-1", username: null, needsUsername: true });
+
+      const badNameRes = await fetch(`${apiBase}/api/me/username`, {
+        method: "POST",
+        headers: { ...oauthHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "a" }),
+      });
+      assert.equal(badNameRes.status, 400, "Rejects short username");
+
+      const dupNameRes = await fetch(`${apiBase}/api/me/username`, {
+        method: "POST",
+        headers: { ...oauthHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "AuthKnight" }),
+      });
+      assert.equal(dupNameRes.status, 409, "Rejects duplicate username");
+
+      const okNameRes = await fetch(`${apiBase}/api/me/username`, {
+        method: "POST",
+        headers: { ...oauthHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "GoogleHero" }),
+      });
+      assert.equal(okNameRes.status, 200);
+      assert.deepEqual(await okNameRes.json(), { id: "oauth-user-1", username: "GoogleHero" });
+
+      const meAfter = await fetch(`${apiBase}/api/me`, { headers: oauthHeaders });
+      assert.equal(meAfter.status, 200);
+      assert.deepEqual(await meAfter.json(), { id: "oauth-user-1", username: "GoogleHero" });
     } finally {
       await srv.close();
     }

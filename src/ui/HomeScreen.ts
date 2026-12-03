@@ -76,6 +76,10 @@ export class HomeScreenUI {
   private readonly accountPasswordInput: HTMLInputElement;
   private readonly accountLoginButton: HTMLButtonElement;
   private readonly accountRegisterButton: HTMLButtonElement;
+  private readonly accountGoogleButton: HTMLButtonElement;
+  private readonly usernameSetupEl: HTMLElement;
+  private readonly oauthUsernameInput: HTMLInputElement;
+  private readonly oauthSetUsernameButton: HTMLButtonElement;
   private readonly accountLogoutButton: HTMLButtonElement;
   private readonly accountImportButton: HTMLButtonElement;
   private readonly serverPanel: HTMLElement;
@@ -111,6 +115,10 @@ export class HomeScreenUI {
     this.accountPasswordInput = document.getElementById("home-account-password") as HTMLInputElement;
     this.accountLoginButton = document.getElementById("btn-account-login") as HTMLButtonElement;
     this.accountRegisterButton = document.getElementById("btn-account-register") as HTMLButtonElement;
+    this.accountGoogleButton = document.getElementById("btn-account-google") as HTMLButtonElement;
+    this.usernameSetupEl = document.getElementById("home-username-setup")!;
+    this.oauthUsernameInput = document.getElementById("home-oauth-username") as HTMLInputElement;
+    this.oauthSetUsernameButton = document.getElementById("btn-oauth-set-username") as HTMLButtonElement;
     this.accountLogoutButton = document.getElementById("btn-account-logout") as HTMLButtonElement;
     this.accountImportButton = document.getElementById("btn-account-import-save") as HTMLButtonElement;
     this.serverPanel = document.getElementById("home-server-panel")!;
@@ -205,6 +213,8 @@ export class HomeScreenUI {
 
     this.accountLoginButton.addEventListener("click", () => void this._authenticateAccount(false));
     this.accountRegisterButton.addEventListener("click", () => void this._authenticateAccount(true));
+    this.accountGoogleButton.addEventListener("click", () => void this._loginWithGoogle());
+    this.oauthSetUsernameButton.addEventListener("click", () => void this._submitOAuthUsername());
     this.accountLogoutButton.addEventListener("click", () => void this._logoutAccount());
     this.accountImportButton.addEventListener("click", () => void this._importLocalSave());
     document.getElementById("btn-home-server-refresh")?.addEventListener("click", () => void this._loadServers());
@@ -276,6 +286,7 @@ export class HomeScreenUI {
     for (const selector of [
       "#btn-account-login",
       "#btn-account-register",
+      "#btn-account-google",
       "#btn-home-continue",
       "#btn-home-next-class",
       "#btn-home-watch-story",
@@ -317,6 +328,53 @@ export class HomeScreenUI {
     }
   }
 
+  private async _loginWithGoogle() {
+    this.accountGoogleButton.disabled = true;
+    this.accountLoginButton.disabled = true;
+    this.accountRegisterButton.disabled = true;
+    this.accountStatusEl.textContent = "Đang chuyển hướng tới Google (Gmail)...";
+    this.accountStatusEl.style.color = "#bdc9df";
+    try {
+      await this.accountClient.loginWithGoogle();
+    } catch (error) {
+      this.accountStatusEl.textContent =
+        error instanceof Error ? error.message : "Không thể đăng nhập bằng Google.";
+      this.accountStatusEl.style.color = "#ff8899";
+      this.accountGoogleButton.disabled = false;
+      this.accountLoginButton.disabled = false;
+      this.accountRegisterButton.disabled = false;
+    }
+  }
+
+  private async _submitOAuthUsername() {
+    const username = this.oauthUsernameInput.value.trim();
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
+      this.accountStatusEl.textContent = "Tên nhân vật phải dài 3–20 ký tự, chỉ gồm chữ, số hoặc _.";
+      this.accountStatusEl.style.color = "#ff8899";
+      return;
+    }
+    if (isProfanePlayerName(username)) {
+      this.accountStatusEl.textContent = "Tên nhân vật chứa từ ngữ không phù hợp.";
+      this.accountStatusEl.style.color = "#ff8899";
+      return;
+    }
+    this.oauthSetUsernameButton.disabled = true;
+    this.accountStatusEl.textContent = "Đang lưu tên nhân vật...";
+    this.accountStatusEl.style.color = "#bdc9df";
+    try {
+      const account = await this.accountClient.setUsername(username);
+      this.oauthUsernameInput.value = "";
+      await this._setAccount(account);
+      this.show();
+    } catch (error) {
+      this.accountStatusEl.textContent =
+        error instanceof Error ? error.message : "Không thể lưu tên nhân vật.";
+      this.accountStatusEl.style.color = "#ff8899";
+    } finally {
+      this.oauthSetUsernameButton.disabled = false;
+    }
+  }
+
   private async _logoutAccount() {
     this.accountLogoutButton.disabled = true;
     try {
@@ -336,10 +394,12 @@ export class HomeScreenUI {
   }
 
   private async _setAccount(account: PlayerAccount | null) {
-    this.currentAccount = account;
-    this.game.saveSys.setAccountScope(account?.username ?? null);
-    this.game.saveSys.setCloudProvider(account ? new HttpCloudSaveProvider(this.accountClient) : null);
+    const readyAccount = account && !account.needsUsername ? account : null;
+    this.currentAccount = readyAccount;
+    this.game.saveSys.setAccountScope(readyAccount?.username ?? null);
+    this.game.saveSys.setCloudProvider(readyAccount ? new HttpCloudSaveProvider(this.accountClient) : null);
     this.accountFormEl.classList.toggle("hidden", Boolean(account));
+    this.usernameSetupEl.classList.toggle("hidden", !account?.needsUsername);
     this.accountLogoutButton.classList.toggle("hidden", !account);
     this.accountImportButton.classList.add("hidden");
     if (!account) {
@@ -347,6 +407,14 @@ export class HomeScreenUI {
       this.game.gateway.disconnect();
       this.accountStatusEl.textContent = "Khách — tiến trình chỉ tạm thời trong phiên này, không lưu vĩnh viễn.";
       this.accountStatusEl.style.color = "#bdc9df";
+      return;
+    }
+    if (account.needsUsername) {
+      this.serverPanel.classList.add("hidden");
+      this.game.gateway.disconnect();
+      this.accountStatusEl.textContent =
+        "Đăng nhập Google thành công! Hãy đặt Tên nhân vật (3–20 ký tự) để bắt đầu.";
+      this.accountStatusEl.style.color = "#70f0b4";
       return;
     }
     this.serverPanel.classList.remove("hidden");

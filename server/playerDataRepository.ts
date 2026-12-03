@@ -49,6 +49,7 @@ export interface PlayerReportContext {
 
 export interface PlayerDataRepository {
   getUsername(userId: string): Promise<string | null>;
+  setUsername?(userId: string, username: string): Promise<string>;
   getSave(userId: string, characterSlot: number): Promise<PlayerSaveRecord | null>;
   putSave(
     userId: string,
@@ -156,6 +157,38 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
       throw new PlayerDataError("Không thể tải hồ sơ người chơi.", 503, { cause: error });
     }
     return typeof data?.username === "string" ? data.username : null;
+  }
+
+  async setUsername(userId: string, username: string): Promise<string> {
+    const clean = username.trim();
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(clean)) {
+      throw new PlayerDataError("Tên hiển thị phải dài 3–20 ký tự, chỉ gồm chữ, số hoặc _.", 400);
+    }
+    const { error: legacyErr } = await this.client
+      .from("profiles")
+      .insert({ id: userId, username: clean });
+    if (legacyErr) {
+      if (legacyErr.code === "23505") {
+        throw new PlayerDataError("Tên người chơi này đã được sử dụng.", 409);
+      }
+      throw new PlayerDataError("Không thể lưu tên người chơi.", 503, { cause: legacyErr });
+    }
+
+    const { error: profErr } = await this.client
+      .from("player_profiles")
+      .upsert({ user_id: userId, username: clean }, { onConflict: "user_id" });
+    if (profErr) {
+      if (profErr.code === "23505") {
+        throw new PlayerDataError("Tên người chơi này đã được sử dụng.", 409);
+      }
+      throw new PlayerDataError("Không thể tạo hồ sơ người chơi.", 503, { cause: profErr });
+    }
+
+    await this.client
+      .from("player_progress")
+      .upsert({ user_id: userId }, { onConflict: "user_id" });
+
+    return clean;
   }
 
   private async findSocialContact(username: string): Promise<SocialContact> {

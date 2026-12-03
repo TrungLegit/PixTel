@@ -88,6 +88,31 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-03 18:41 UTC+7] — Antigravity — Đăng Nhập Google (Gmail OAuth 1 Chạm) & Đặt Username Lần Đầu (`multiplayer`)
+- **Commit / Branch:** `multiplayer`
+- **Giai đoạn / Version:** `PIXTEL v3.8+` — Google OAuth (Gmail) & Onboarding Flow
+- **Đã làm (Done):**
+  - **Database Migration (`supabase/migrations/20261203120000_google_oauth_username_setup.sql`):** Cập nhật trigger `public.create_player_profile()` để cho phép tài khoản OAuth (`provider <> 'email'`) đăng nhập mà chưa cần metadata `username`, sau đó tự tạo hồ sơ khi đặt tên lần đầu; vẫn giữ kiểm tra `^[A-Za-z0-9_]{3,20}$` cho đăng ký Email/Mật khẩu.
+  - **Server API (`server/playerDataRepository.ts`, `server/coopServer.ts`):**
+    - `GET /api/me` trả `{ id, username: null, needsUsername: true }` (HTTP 200) nếu user OAuth mới chưa đặt tên.
+    - Bổ sung `POST /api/me/username` + `SupabasePlayerDataRepository.setUsername()` kiểm tra regex 3–20 ký tự, bộ lọc từ cấm (`isProfanePlayerName`), chống trùng (409), và khởi tạo đồng bộ `profiles`, `player_profiles`, `player_progress`.
+  - **Client & HomeScreen UI (`src/net/accountClient.ts`, `index.html`, `style.css`, `src/ui/HomeScreen.ts`, `docs/DEPLOYMENT.md`):**
+    - Thêm `AccountClient.loginWithGoogle()` (`signInWithOAuth({ provider: "google" })`) và `AccountClient.setUsername()`.
+    - Thêm nút **`G · ĐĂNG NHẬP BẰNG GOOGLE (GMAIL)`** và form **`#home-username-setup`** đặt tên nhân vật duy nhất ngay sau khi xác thực Google lần đầu (giữ nguyên Email/Password verify và chế độ Guest).
+    - Bổ sung hướng dẫn bật Google Provider trong Supabase Dashboard tại `docs/DEPLOYMENT.md`.
+  - **Kiểm thử (`tests/featureTests.ts` — Suite 33):** Kiểm thử `GET /api/me` (`needsUsername: true`), `POST /api/me/username` (từ chối tên ngắn 400, từ chối trùng 409, tạo thành công 200 & xác nhận lại qua `GET /api/me`).
+- **File chính đã sửa / thêm:** `supabase/migrations/20261203120000_google_oauth_username_setup.sql`, `server/playerDataRepository.ts`, `server/coopServer.ts`, `src/net/accountClient.ts`, `src/ui/HomeScreen.ts`, `index.html`, `style.css`, `docs/DEPLOYMENT.md`, `tests/featureTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm.cmd run typecheck`: **0 lỗi**.
+  - `npm.cmd test`: **35/35** suites pass.
+  - `npm.cmd run build`: Vite production build thành công (`1.66s`).
+  - `npm.cmd run build:server`: thành công (`dist-server/coopServer.mjs`, `436.4kb`).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):**
+  - Cần bật **Google Provider** (Client ID + Client Secret từ Google Cloud Console) trong Supabase Dashboard và áp dụng migration `20261203120000_google_oauth_username_setup.sql` (`supabase db push`) để sử dụng trên production.
+- **Gợi ý bước tiếp theo (Next Steps):**
+  1. Bật Google OAuth trên Supabase Dashboard + chạy `supabase db push` (cùng migration `20261202090000` & `20261203120000`).
+  2. Test đăng nhập Google thật trên `.env` hoặc GitHub Pages/Render rồi merge `multiplayer` vào `main`.
+
 ### [2026-12-03 12:30 UTC+7] — Antigravity — Khép Kín `charm_undying` & `roll_enemy_drop` Server-Side + Chạy Demo Live (`multiplayer`)
 - **Commit / Branch:** `multiplayer`
 - **Giai đoạn / Version:** `PIXTEL v3.8+` — Server-Side Enemy Drop Roll & Live Demo Verification

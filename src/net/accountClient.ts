@@ -3,6 +3,7 @@ import { createClient, type Session, type SupabaseClient } from "@supabase/supab
 export interface PlayerAccount {
   id: string;
   username: string;
+  needsUsername?: boolean;
 }
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
@@ -58,6 +59,31 @@ export class AccountClient {
     return this.loadAccount(data.session);
   }
 
+  async loginWithGoogle(): Promise<void> {
+    const redirectTo = `${window.location.origin}${window.location.pathname}`;
+    const { error } = await this.getClient().auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo },
+    });
+    if (error) throw new Error(this.formatAuthError(error.message));
+  }
+
+  async setUsername(username: string): Promise<PlayerAccount> {
+    const clean = username.trim();
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(clean)) {
+      throw new Error("Tên hiển thị phải dài 3–20 ký tự, chỉ gồm chữ, số hoặc _.");
+    }
+    const token = await this.accessToken();
+    if (!token) throw new Error("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.");
+    const account = await this.request<{ id: string; username: string }>("/api/me/username", token, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: clean }),
+    });
+    this.currentAccount = { id: account.id, username: account.username };
+    return this.currentAccount;
+  }
+
   async logout(): Promise<void> {
     if (this.client) {
       const { error } = await this.client.auth.signOut({ scope: "local" });
@@ -78,12 +104,19 @@ export class AccountClient {
   private async loadAccount(session: Session): Promise<PlayerAccount> {
     this.currentSession = session;
     try {
-      const account = await this.request<PlayerAccount>("/api/me", session.access_token);
-      if (!account || typeof account.id !== "string" || typeof account.username !== "string") {
+      const account = await this.request<{ id: string; username: string | null; needsUsername?: boolean }>(
+        "/api/me",
+        session.access_token
+      );
+      if (!account || typeof account.id !== "string") {
         throw new Error("Hồ sơ tài khoản trả về dữ liệu không hợp lệ.");
       }
-      this.currentAccount = account;
-      return account;
+      if (account.needsUsername || !account.username) {
+        this.currentAccount = { id: account.id, username: "", needsUsername: true };
+        return this.currentAccount;
+      }
+      this.currentAccount = { id: account.id, username: account.username };
+      return this.currentAccount;
     } catch (error) {
       if (error instanceof AccountApiError && error.status === 401) {
         await this.getClient().auth.signOut({ scope: "local" });
@@ -111,7 +144,7 @@ export class AccountClient {
     return this.client;
   }
 
-  private async request<T>(path: string, accessToken: string): Promise<T> {
+  private async request<T>(path: string, accessToken: string, init: RequestInit = {}): Promise<T> {
     const url = new URL(`${API_BASE}${path}`, window.location.href);
     if (
       url.protocol !== "https:" &&
@@ -121,7 +154,11 @@ export class AccountClient {
       throw new Error("Đăng nhập yêu cầu kết nối HTTPS để bảo vệ phiên.");
     }
     const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      ...init,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        ...init.headers,
+      },
       cache: "no-store",
       signal: AbortSignal.timeout(90_000),
     });

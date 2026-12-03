@@ -37,6 +37,7 @@ import { EQUIP_SLOTS, type ClassId, type EquipSlot, type InfusableElement } from
 import { MAP_CATALOG } from "../src/data/maps";
 import type { MapId } from "../src/data/types";
 import { GAME_SERVERS } from "./serverConfig";
+import { isProfanePlayerName } from "../src/utils/playerName";
 
 interface ConnectedPeer {
   id: string;
@@ -319,11 +320,14 @@ export function startCoopServer(
     res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify(body));
   };
-  const playerContext = async (req: http.IncomingMessage) => {
+  const authenticatedUserId = async (req: http.IncomingMessage): Promise<string | null> => {
     const token = bearerToken(req);
     if (!token || !accountVerifier || !repository) return null;
-    const userId = await accountVerifier.getUserId(token);
-    if (!userId) return null;
+    return accountVerifier.getUserId(token);
+  };
+  const playerContext = async (req: http.IncomingMessage) => {
+    const userId = await authenticatedUserId(req);
+    if (!userId || !repository) return null;
     const username = await repository.getUsername(userId);
     return username ? { userId, username } : null;
   };
@@ -497,13 +501,48 @@ export function startCoopServer(
         respond(res, 200, { user: muted, expiresAt });
         return;
       }
+      if (req.method === "GET" && path === "/api/me") {
+        const userId = await authenticatedUserId(req);
+        if (!userId || !repository) {
+          respond(res, 401, { error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
+          return;
+        }
+        const username = await repository.getUsername(userId);
+        if (!username) {
+          respond(res, 200, { id: userId, username: null, needsUsername: true });
+          return;
+        }
+        respond(res, 200, { id: userId, username });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/me/username") {
+        const userId = await authenticatedUserId(req);
+        if (!userId || !repository) {
+          respond(res, 401, { error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
+          return;
+        }
+        if (!repository.setUsername) {
+          respond(res, 503, { error: "Máy chủ chưa hỗ trợ đặt tên tài khoản." });
+          return;
+        }
+        const body: unknown = await readRequestBody(req, 1_024);
+        const username = isRecord(body) && typeof body.username === "string" ? body.username.trim() : "";
+        if (!/^[A-Za-z0-9_]{3,20}$/.test(username) || isProfanePlayerName(username)) {
+          respond(res, 400, { error: "Tên hiển thị phải dài 3–20 ký tự (chữ, số, _) và không chứa từ cấm." });
+          return;
+        }
+        const existing = await repository.getUsername(userId);
+        if (existing) {
+          respond(res, 409, { error: "Tài khoản đã có tên người chơi." });
+          return;
+        }
+        const saved = await repository.setUsername(userId, username);
+        respond(res, 200, { id: userId, username: saved });
+        return;
+      }
       const context = await playerContext(req);
       if (!context) {
         respond(res, 401, { error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
-        return;
-      }
-      if (req.method === "GET" && path === "/api/me") {
-        respond(res, 200, { id: context.userId, username: context.username });
         return;
       }
       if (path === "/api/social" && (req.method === "GET" || req.method === "POST")) {

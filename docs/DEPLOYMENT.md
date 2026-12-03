@@ -22,6 +22,7 @@ Giới hạn của gói miễn phí và tên/giá dịch vụ có thể thay đ�
 
 1. Tạo project mới tại [Supabase](https://supabase.com/dashboard), chọn region gần người chơi và lưu database password an toàn.
 2. Trong **Authentication → Providers → Email**, bật đăng ký email. Bật xác nhận email cho production; trong lúc phát triển local có thể dùng Mailpit của Supabase CLI.
+   - *(Tùy chọn)* Để bật **Đăng nhập bằng Google (Gmail OAuth)**: vào **Authentication → Providers → Google**, bật provider và điền **Client ID** + **Client Secret** từ Google Cloud Console (Authorized redirect URI: `https://<PROJECT_REF>.supabase.co/auth/v1/callback`). Khi đăng nhập Google lần đầu, người chơi sẽ được mời đặt Username duy nhất qua `POST /api/me/username`.
 3. Trong **Authentication → URL Configuration**, đặt:
    - Site URL: `https://trunglegit.github.io/PixTel/`
    - Redirect URL cho GitHub Pages: `https://trunglegit.github.io/PixTel/`

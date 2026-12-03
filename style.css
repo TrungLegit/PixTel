@@ -5220,6 +5220,26 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   gap: 6px;
 }
 
+.google-auth-btn {
+  grid-column: 1 / -1;
+  background: #1b2848;
+  border-color: #5ea0ff;
+  color: #e8f2ff;
+}
+
+.google-auth-btn:hover:not(:disabled) {
+  background: #253864;
+  border-color: #8cc0ff;
+}
+
+#home-oauth-username {
+  grid-column: 1 / -1;
+}
+
+#btn-oauth-set-username {
+  grid-column: 1 / -1;
+}
+
 .home-account-note {
   color: #8d9ab8;
 }
