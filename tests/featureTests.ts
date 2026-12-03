@@ -5288,6 +5288,223 @@ async function runAsyncSuitesAndPrint() {
     );
   }
 
+  // Suite 35: 2-Account Full Co-op + Gateway Playthrough (Chat, Friends, Co-op Room, Shared Waypoint, Server Random Forge/Fate Die/Gacha, Independent DB Persistence)
+  {
+    const { createDefaultCharacterSnapshot } = await import("../server/authoritativeState");
+    const accStore = new Map<string, ReturnType<typeof createDefaultCharacterSnapshot>>();
+    const accFriends = new Map<string, Set<string>>([
+      ["acc-user-1", new Set()],
+      ["acc-user-2", new Set()],
+    ]);
+    const acc1Snap = createDefaultCharacterSnapshot("acc-user-1", "PlayerOne", false, "prism_knight");
+    acc1Snap.profile.gold = 1000;
+    const acc2Snap = createDefaultCharacterSnapshot("acc-user-2", "PlayerTwo", false, "chroma_mage");
+    acc2Snap.profile.gold = 500;
+    accStore.set("acc-user-1", acc1Snap);
+    accStore.set("acc-user-2", acc2Snap);
+
+    const twoAccRepo: import("../server/playerDataRepository").PlayerDataRepository = {
+      async getUsername(userId) {
+        return accStore.get(userId)?.profile.username ?? null;
+      },
+      async getSave() { return null; },
+      async putSave() { throw new Error("Raw putSave must not be called"); },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+      async getSocialData(userId) {
+        return {
+          friends: Array.from(accFriends.get(userId) ?? []).map((u) => ({
+            userId: u === "PlayerTwo" ? "acc-user-2" : "acc-user-1",
+            username: u,
+          })),
+          blocked: [],
+        };
+      },
+      async setSocialRelationship(userId, username, relation, enabled) {
+        if (relation === "friend") {
+          const set = accFriends.get(userId) ?? new Set();
+          if (enabled) set.add(username);
+          else set.delete(username);
+          accFriends.set(userId, set);
+        }
+        return { userId: username === "PlayerTwo" ? "acc-user-2" : "acc-user-1", username };
+      },
+      async createChatReport() {},
+      async loadAuthoritativeCharacter(userId) {
+        const snap = accStore.get(userId);
+        return snap ? structuredClone(snap) : null;
+      },
+      async flushAuthoritativeCharacter(snapshot) {
+        accStore.set(snapshot.profile.userId, structuredClone(snapshot));
+      },
+    };
+
+    const srv = await startCoopServer(0, "127.0.0.1", {
+      repository: twoAccRepo,
+      accountVerifier: {
+        async getUserId(token) {
+          if (token === "acc1-token-xxxxxxxxxxxxxxxxxxxxx") return "acc-user-1";
+          if (token === "acc2-token-xxxxxxxxxxxxxxxxxxxxx") return "acc-user-2";
+          return null;
+        },
+      },
+      autoSaveIntervalMs: 60_000,
+    });
+
+    const p1GatewayChats: Array<{ channel: string; text: string; senderName: string }> = [];
+    const p2GatewayChats: Array<{ channel: string; text: string; senderName: string }> = [];
+    const p2PartyChats: Array<{ senderName: string; text: string }> = [];
+    const wsUrl = `ws://127.0.0.1:${srv.port}`;
+    const factory = () => new WebSocket(wsUrl) as unknown as WebSocketLike;
+
+    const p1 = new PixTelOpenWorldGame(
+      makeMockCanvas() as unknown as HTMLCanvasElement,
+      {
+        onHudUpdate: () => {},
+        onModalChange: () => {},
+        onToast: () => {},
+        onBossVictory: () => {},
+        onGatewayChat: (m) => p1GatewayChats.push(m),
+      },
+      factory
+    );
+    const p2 = new PixTelOpenWorldGame(
+      makeMockCanvas() as unknown as HTMLCanvasElement,
+      {
+        onHudUpdate: () => {},
+        onModalChange: () => {},
+        onToast: () => {},
+        onBossVictory: () => {},
+        onGatewayChat: (m) => p2GatewayChats.push(m),
+        onPartyChat: (m) => p2PartyChats.push(m),
+      },
+      factory
+    );
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const priv = (g: PixTelOpenWorldGame) => g as any;
+    const until = async (cond: () => boolean, label: string, timeoutMs = 2500) => {
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        if (cond()) return;
+        await new Promise((r) => setTimeout(r, 15));
+      }
+      throw new Error(`Suite 35 timed out: ${label}`);
+    };
+
+    try {
+      p1.startNewGame("prism_knight", false, "PlayerOne");
+      p2.startNewGame("chroma_mage", false, "PlayerTwo");
+      await p1.gateway.connect("aethel-1", "town", "acc1-token-xxxxxxxxxxxxxxxxxxxxx");
+      await p2.gateway.connect("aethel-1", "town", "acc2-token-xxxxxxxxxxxxxxxxxxxxx");
+      await until(() => p1.isAuthoritativeOnline() && p2.isAuthoritativeOnline(), "both accounts online");
+
+      // 1. Presence & Chat (Area, World, Whisper) + Friend Add
+      p1.gateway.sendPresence(priv(p1)._buildLocalPlayerSnapshot(), "town");
+      p2.gateway.sendPresence(priv(p2)._buildLocalPlayerSnapshot(), "town");
+      await until(() => p2.publicPlayers.has("acc-user-1") && p1.publicPlayers.has("acc-user-2"), "both see each other on shard");
+
+      p1.gateway.sendChat("area", "Chào PlayerTwo!");
+      p2.gateway.sendChat("world", "Ai đi Meadow không?");
+      await until(
+        () =>
+          p2GatewayChats.some((c) => c.channel === "area" && c.text === "Chào PlayerTwo!") &&
+          p1GatewayChats.some((c) => c.channel === "world" && c.text === "Ai đi Meadow không?"),
+        "Area and world chat delivered between accounts"
+      );
+
+      const friendRes = await p1.gateway.sendSocialCommand("friend_add", "PlayerTwo");
+      assert.equal(friendRes.ok, true);
+      assert.ok(friendRes.friends?.some((f) => f.username === "PlayerTwo"), "PlayerTwo added to PlayerOne friends");
+
+      await new Promise((r) => setTimeout(r, 1050));
+      p1.gateway.sendChat("whisper", "Vào phòng co-op nhé", "PlayerTwo");
+      await until(
+        () => p2GatewayChats.some((c) => c.channel === "whisper" && c.text === "Vào phòng co-op nhé"),
+        "PlayerTwo received whisper chat"
+      );
+
+      // 2. Co-op Room Hosting & Joining + Party Chat + Shared Waypoint Unlock
+      const roomCode = await p1.hostCoopSession({ mode: "ws", wsUrl });
+      assert.equal(roomCode.length, 6);
+      await p2.joinCoopSession(roomCode, { mode: "ws", wsUrl });
+      await until(() => p1.remotePlayers.size === 1 && p2.remotePlayers.size === 1, "co-op remotePlayers synced");
+      p1.tickNetwork(0.1);
+      p2.tickNetwork(0.1);
+
+      p1.coop.send({
+        type: "chat_message",
+        channel: "party",
+        senderName: "PlayerOne",
+        text: "Đi săn Boss thôi!",
+        sentAt: Date.now(),
+      });
+      await until(() => p2PartyChats.some((m) => m.text === "Đi săn Boss thôi!"), "party chat delivered");
+
+      p2.coop.send({
+        type: "waypoint_unlocked",
+        wpId: "wp_meadow_east",
+        wx: 400,
+        wy: 400,
+        radiusPx: 180,
+      });
+      await until(() => p1.colorSys.unlockedWaypoints.has("wp_meadow_east"), "shared waypoint synced to PlayerOne");
+
+      // 3. Server-Authoritative forge_reroll, forge_random, and gacha_roll
+      const targetWpnUid = "it_p1_reroll_wpn";
+      await p1.sendAuthoritativeAction({ type: "pickup_loot", defId: "wp_vanguard_chipped", qty: 1, itemUid: targetWpnUid });
+      await p1.sendAuthoritativeAction({ type: "pickup_loot", defId: "cs_fate_die", qty: 1 });
+      const rerollRes = await p1.sendAuthoritativeAction({ type: "forge_reroll", itemUid: targetWpnUid });
+      assert.equal(rerollRes?.ok, true, `forge_reroll succeeds: ${rerollRes?.message}`);
+      p1.applyAuthoritativeInventory(rerollRes!.character!);
+      assert.equal(p1.inv.countItem("cs_fate_die"), 0, "Fate Die consumed by server");
+
+      const sacUids = ["it_p1_sac_1", "it_p1_sac_2", "it_p1_sac_3"];
+      for (const uid of sacUids) {
+        await p1.sendAuthoritativeAction({ type: "pickup_loot", defId: "wp_vanguard_chipped", qty: 1, itemUid: uid });
+      }
+      const goldBeforeRandom = p1.inv.gold;
+      const randomRes = await p1.sendAuthoritativeAction({ type: "forge_random", itemUids: sacUids });
+      assert.equal(randomRes?.ok, true, `forge_random succeeds: ${randomRes?.message}`);
+      p1.applyAuthoritativeInventory(randomRes!.character!);
+      assert.equal(p1.inv.gold, goldBeforeRandom - 150, "Random Forge deducts 150G");
+      for (const uid of sacUids) {
+        assert.ok(!p1.inv.bag.some((b) => b.uid === uid), "Sacrificed item removed by server");
+      }
+
+      await p1.sendAuthoritativeAction({ type: "pickup_loot", defId: "key_season_spring", qty: 1 });
+      const gachaRes = await p1.sendAuthoritativeAction({ type: "gacha_roll", bannerId: "spring", count: 1 });
+      assert.equal(gachaRes?.ok, true, `gacha_roll succeeds: ${gachaRes?.message}`);
+      assert.equal(gachaRes?.gachaOutcomes?.length, 1, "gacha_roll returns 1 outcome");
+      p1.applyAuthoritativeInventory(gachaRes!.character!);
+      assert.equal(p1.inv.countItem("key_season_spring"), 0, "Gacha key consumed by server");
+
+      // 4. Independent DB persistence on disconnect
+      const p1FinalGold = p1.inv.gold;
+      p1.gateway.disconnect();
+      p2.gateway.disconnect();
+      p1.coop.disconnect();
+      p2.coop.disconnect();
+      await until(
+        () =>
+          accStore.get("acc-user-1")?.profile.gold === p1FinalGold &&
+          accStore.get("acc-user-1")?.progress.unlockedWaypoints.includes("wp_meadow_east") === true &&
+          accStore.get("acc-user-2")?.profile.gold === 500 &&
+          accStore.get("acc-user-2")?.profile.activeClass === "chroma_mage",
+        "both accounts persisted independently",
+        2000
+      );
+    } finally {
+      p1.gateway.disconnect();
+      p2.gateway.disconnect();
+      p1.coop.disconnect();
+      p2.coop.disconnect();
+      await srv.close();
+    }
+
+    results.push(
+      "PASS · 2-Account Full Co-op & Gateway Playthrough (Chat/Whisper/Friends, Co-op Room, Shared Waypoint, Server Forge Reroll/Random & Gacha, Independent DB Persistence)"
+    );
+  }
+
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
   console.log("========================================================");

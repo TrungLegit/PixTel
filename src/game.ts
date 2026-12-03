@@ -1123,7 +1123,12 @@ export class PixTelOpenWorldGame {
   /** Sends a gameplay mutation to the authoritative server when connected with an account. */
   sendAuthoritativeAction(
     action: AuthoritativeAction
-  ): Promise<{ ok: boolean; message?: string; character?: AuthoritativeCharacterSnapshot } | null> {
+  ): Promise<{
+    ok: boolean;
+    message?: string;
+    character?: AuthoritativeCharacterSnapshot;
+    gachaOutcomes?: import("./systems/gachaSystem").GachaRollOutcome[];
+  } | null> {
     if (!this.isAuthoritativeOnline()) return Promise.resolve(null);
     this.flushRewards();
     return this.gateway.sendAction(action);

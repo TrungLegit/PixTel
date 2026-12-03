@@ -693,16 +693,13 @@ export class ForgeModalUI {
         if (bs?.aspdPct) bsParts.push(`+${bs.aspdPct}% ASPD`);
         if (bs?.critDmgPct) bsParts.push(`+${bs.critDmgPct}% CRIT DMG`);
         const fateDieCount = this.game.inv.countItem("cs_fate_die");
-        const onlineLocked = this.game.isAuthoritativeOnline();
-        const fateDisabled = onlineLocked || fateDieCount <= 0 || busy;
+        const fateDisabled = fateDieCount <= 0 || busy;
         const fateRow = `
           <div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <button class="px-btn sm ${!fateDisabled ? "primary" : "disabled"}" id="btn-fate-reroll" ${fateDisabled ? "disabled" : ""} data-review-def="cs_fate_die">
               🎲 ĐỔI MỆNH (Xúc Xắc: ${fateDieCount})
             </button>
-            <span style="font-size:11px;color:${onlineLocked ? "#ffcc66" : "#cbd5e1"}">
-              ${onlineLocked ? "Tạm khóa khi chơi online (máy chủ chưa hỗ trợ)" : "Tung Xúc Xắc Đổi Mệnh để reroll chỉ số phụ!"}
-            </span>
+            <span style="font-size:11px;color:#cbd5e1">Tung Xúc Xắc Đổi Mệnh để reroll chỉ số phụ!</span>
           </div>
         `;
         const bonusBox = bsParts.length
@@ -841,14 +838,40 @@ export class ForgeModalUI {
       this.render();
     });
 
-    this.contentEl.querySelector("#btn-fate-reroll")?.addEventListener("click", () => {
+    this.contentEl.querySelector("#btn-fate-reroll")?.addEventListener("click", async () => {
+      if (!this.selectedUid || this.matrixPhase === "channeling" || this.actionBusy) return;
+      const uid = this.selectedUid;
       if (this.game.isAuthoritativeOnline()) {
-        sfx.playForgeFail();
-        this.game.uiToast("Tạm khóa khi chơi online (máy chủ chưa hỗ trợ)", "warn");
+        this.actionBusy = true;
+        try {
+          const res = await this.game.sendAuthoritativeAction({
+            type: "forge_reroll",
+            itemUid: uid,
+          });
+          if (!res || !res.ok || !res.character) {
+            this.resultMsg = res?.message ?? "Không thể kết nối máy chủ để Đổi Mệnh.";
+            this.resultOk = false;
+            sfx.playForgeFail();
+            this.render();
+            return;
+          }
+          this.game.applyAuthoritativeInventory(res.character);
+          this.resultMsg = res.message ?? "Đã Đổi Mệnh thành công!";
+          this.resultOk = true;
+          this.matrixPhase = "success";
+          this.matrixTimer = 1.4;
+          this._burstSparks(true);
+          sfx.playFateReroll();
+          this.game.recalcPlayerStats(true);
+          this.game.refreshHud();
+          this.game.saveGame(false);
+          this.render();
+        } finally {
+          this.actionBusy = false;
+        }
         return;
       }
-      if (!this.selectedUid || this.matrixPhase === "channeling") return;
-      const res = this.game.forge.rerollSubstatsWithFateDie(this.selectedUid, this.game.inv);
+      const res = this.game.forge.rerollSubstatsWithFateDie(uid, this.game.inv);
       this.resultMsg = res.message;
       this.resultOk = res.succeeded;
       if (res.succeeded) {
@@ -1127,7 +1150,6 @@ export class ForgeModalUI {
   }
 
   private _renderRandomForge(banner: string) {
-    const onlineLocked = this.game.isAuthoritativeOnline();
     const eligible = this.game.inv.bag.filter((item) => {
       const def = ITEMS[item.defId];
       return Boolean(def?.category === "equipment" && !def.dropOnly && !def.isHidden && !def.seasonalBannerId);
@@ -1173,9 +1195,8 @@ export class ForgeModalUI {
       <div class="craft-mats">${this.randomForgeUids.size}/${RANDOM_FORGE_SACRIFICE_COUNT} đã chọn · Vàng: ${this.game.inv.gold}</div>
       ${odds}
       ${info.reason ? `<div class="craft-desc" style="color:#ffcc66">${info.reason}</div>` : ""}
-      ${onlineLocked ? `<div class="craft-desc" style="color:#ffcc66">⚠ Tạm khóa khi chơi online (máy chủ chưa hỗ trợ)</div>` : ""}
       <div class="craft-grid">${cards}</div>
-      <button id="btn-random-forge" class="px-btn ${info.canForge && !onlineLocked ? "good" : "disabled"}" ${info.canForge && !onlineLocked ? "" : "disabled"}>
+      <button id="btn-random-forge" class="px-btn ${info.canForge ? "good" : "disabled"}" ${info.canForge ? "" : "disabled"}>
         🎲 RÈN NGẪU NHIÊN · TIÊU HỦY ${RANDOM_FORGE_SACRIFICE_COUNT} MÓN
       </button>
     `;
@@ -1194,10 +1215,36 @@ export class ForgeModalUI {
       });
     });
 
-    this.contentEl.querySelector<HTMLButtonElement>("#btn-random-forge")?.addEventListener("click", () => {
+    this.contentEl.querySelector<HTMLButtonElement>("#btn-random-forge")?.addEventListener("click", async () => {
+      if (this.actionBusy) return;
       if (this.game.isAuthoritativeOnline()) {
-        sfx.playForgeFail();
-        this.game.uiToast("Tạm khóa khi chơi online (máy chủ chưa hỗ trợ)", "warn");
+        this.actionBusy = true;
+        try {
+          const res = await this.game.sendAuthoritativeAction({
+            type: "forge_random",
+            itemUids: [...this.randomForgeUids],
+          });
+          if (!res || !res.ok || !res.character) {
+            this.resultMsg = res?.message ?? "Không thể kết nối máy chủ để Rèn Ngẫu Nhiên.";
+            this.resultOk = false;
+            sfx.playForgeFail();
+            this.render();
+            return;
+          }
+          this.game.applyAuthoritativeInventory(res.character);
+          this.resultMsg = res.message ?? "Rèn Ngẫu Nhiên thành công!";
+          this.resultOk = true;
+          this.randomForgeUids.clear();
+          this.matrixPhase = "success";
+          this.matrixTimer = 1.4;
+          this._burstSparks(true);
+          sfx.playForgeSuccess();
+          this.game.refreshHud();
+          this.game.saveGame(false);
+          this.render();
+        } finally {
+          this.actionBusy = false;
+        }
         return;
       }
       const result = this.game.forge.forgeRandomEquipment(

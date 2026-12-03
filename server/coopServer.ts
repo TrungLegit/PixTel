@@ -1018,6 +1018,7 @@ export function startCoopServer(
       ok: result.ok,
       message: result.message,
       character: result.snapshot,
+      ...(result.gachaOutcomes ? { gachaOutcomes: result.gachaOutcomes } : {}),
     });
   };
   const handleGatewaySocial = async (

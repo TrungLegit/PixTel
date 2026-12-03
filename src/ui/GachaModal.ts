@@ -78,6 +78,7 @@ export class GachaModalUI {
   private stageCtx: CanvasRenderingContext2D;
   private readonly W = 380;
   private readonly H = 128;
+  private rollPending = false;
 
   private selectedBannerId = GACHA_BANNERS[0].id;
   private activeSubTab: "none" | "rates" | "history" = "none";
@@ -196,57 +197,53 @@ export class GachaModalUI {
     this._renderAll();
   }
 
-  startRoll(count: 1 | 5) {
-    if (this.animPhase === "rolling") return;
+  async startRoll(count: 1 | 5) {
+    if (this.animPhase === "rolling" || this.rollPending) return;
     const banner = getGachaBanner(this.selectedBannerId);
-    const res = this.game.gacha.roll(banner.id, count, this.game.inv);
-    if (!res.ok) {
-      sfx.playForgeFail();
-      this.game.refreshHud();
-      const toastMsg = res.reason ?? "Không đủ chìa khóa!";
-      // Dispatch visual shake on roll buttons & toast via save/game
-      this.bannerDescEl.innerHTML = `<span style="color:#ff6688">⚠ ${toastMsg}</span>`;
-      return;
+    let outcomes: GachaRollOutcome[];
+
+    if (this.game.isAuthoritativeOnline()) {
+      this.rollPending = true;
+      try {
+        const res = await this.game.sendAuthoritativeAction({
+          type: "gacha_roll",
+          bannerId: banner.id,
+          count,
+        });
+        if (!res || !res.ok || !res.character || !res.gachaOutcomes?.length) {
+          sfx.playForgeFail();
+          this.game.refreshHud();
+          const toastMsg = res?.message ?? "Không đủ chìa khóa!";
+          this.bannerDescEl.innerHTML = `<span style="color:#ff6688">⚠ ${toastMsg}</span>`;
+          return;
+        }
+        this.game.applyAuthoritativeInventory(res.character);
+        outcomes = res.gachaOutcomes;
+      } finally {
+        this.rollPending = false;
+      }
+    } else {
+      const res = this.game.gacha.roll(banner.id, count, this.game.inv);
+      if (!res.ok) {
+        sfx.playForgeFail();
+        this.game.refreshHud();
+        const toastMsg = res.reason ?? "Không đủ chìa khóa!";
+        // Dispatch visual shake on roll buttons & toast via save/game
+        this.bannerDescEl.innerHTML = `<span style="color:#ff6688">⚠ ${toastMsg}</span>`;
+        return;
+      }
+      outcomes = res.outcomes;
     }
 
     this.game.saveGame(false);
-    if (this.game.isAuthoritativeOnline()) {
-      for (const o of res.outcomes) {
-        if (o.isDuplicate) {
-          if (o.bonusShards > 0) {
-            this.game.sendAuthoritativeAction({
-              type: "pickup_loot",
-              defId: "mat_prism_shard",
-              qty: o.bonusShards,
-            });
-          }
-          if (o.bonusGold > 0) {
-            this.game.queueReward({ gold: o.bonusGold });
-          }
-        } else {
-          const def = ITEMS[o.itemId];
-          const addedInst =
-            def?.category === "equipment"
-              ? [...this.game.inv.bag].reverse().find((b) => b.defId === o.itemId)
-              : undefined;
-          this.game.sendAuthoritativeAction({
-            type: "pickup_loot",
-            defId: o.itemId,
-            qty: o.qty,
-            itemUid: addedInst?.uid,
-          });
-        }
-      }
-      this.game.flushRewards();
-    }
     this.game.refreshHud();
 
-    this.pendingOutcomes = res.outcomes;
-    this.bestOutcome = res.outcomes.reduce((best, cur) => {
+    this.pendingOutcomes = outcomes;
+    this.bestOutcome = outcomes.reduce((best, cur) => {
       const bRank = RARITY_RANK[best.rarity] + (best.featured ? 0.5 : 0);
       const cRank = RARITY_RANK[cur.rarity] + (cur.featured ? 0.5 : 0);
       return cRank > bRank ? cur : best;
-    }, res.outcomes[0]);
+    }, outcomes[0]);
 
     this.animPhase = "rolling";
     this.animTime = 0;

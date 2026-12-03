@@ -76,7 +76,12 @@ export class GameGatewayClient {
   private pendingReject: ((error: Error) => void) | null = null;
   private readonly pendingActions = new Map<
     string,
-    (res: { ok: boolean; message?: string; character?: AuthoritativeCharacterSnapshot }) => void
+    (res: {
+      ok: boolean;
+      message?: string;
+      character?: AuthoritativeCharacterSnapshot;
+      gachaOutcomes?: import("../systems/gachaSystem").GachaRollOutcome[];
+    }) => void
   >();
   private readonly pendingSocial = new Map<
     string,
@@ -163,7 +168,12 @@ export class GameGatewayClient {
 
   async sendAction(
     action: AuthoritativeAction
-  ): Promise<{ ok: boolean; message?: string; character?: AuthoritativeCharacterSnapshot }> {
+  ): Promise<{
+    ok: boolean;
+    message?: string;
+    character?: AuthoritativeCharacterSnapshot;
+    gachaOutcomes?: import("../systems/gachaSystem").GachaRollOutcome[];
+  }> {
     if (this.status !== "connected") {
       return { ok: false, message: "Chưa kết nối máy chủ." };
     }
@@ -379,7 +389,12 @@ export class GameGatewayClient {
         const cb = this.pendingActions.get(message.requestId);
         if (cb) {
           this.pendingActions.delete(message.requestId);
-          cb({ ok: message.ok, message: message.message, character: message.character });
+          cb({
+            ok: message.ok,
+            message: message.message,
+            character: message.character,
+            gachaOutcomes: message.gachaOutcomes,
+          });
         }
       } else if (message.op === "gateway_social_result") {
         const cb = this.pendingSocial.get(message.requestId);

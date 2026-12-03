@@ -88,6 +88,31 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-03 10:42 UTC+7] — Antigravity — Server-Authoritative Gacha/Random Forge/Fate Die & Kiểm Thử 2 Tài Khoản Chơi Chung (`multiplayer`)
+- **Commit / Branch:** `multiplayer`
+- **Giai đoạn / Version:** `PIXTEL v3.8+` — Complete Authoritative Action Parity & 2-Account Co-op Playthrough
+- **Đã làm (Done):**
+  - **Mở rộng Server-Authoritative Actions (`src/net/protocol.ts`, `server/authoritativeState.ts`, `server/coopServer.ts`, `src/net/gameGatewayClient.ts`, `src/game.ts`):**
+    - Bổ sung `forge_random` (hiến tế 3 món + `150G` dùng RNG server), `forge_reroll` (tiêu hao `cs_fate_die` reroll chỉ số phụ trên server), và `gacha_roll` (trừ chìa khóa mùa & quay RNG trên server, trả về `gachaOutcomes` kèm fake-out/pity).
+  - **Mở khóa UI Online (`src/ui/ForgeModal.ts`, `src/ui/GachaModal.ts`):**
+    - Gỡ bỏ khóa tạm thời cho **Rèn Ngẫu Nhiên** và **Xúc Xắc Đổi Mệnh** khi chơi online, chạy bất đồng bộ qua server và hydrate lại túi đồ.
+    - Nối `GachaModalUI.startRoll()` qua `gacha_roll` khi online để tiêu hao chìa khóa đúng trên server và hiển thị hiệu ứng rương theo kết quả RNG từ server.
+  - **Kiểm thử 2 tài khoản chơi chung (`tests/featureTests.ts` — Suite 35):**
+    - Tạo 2 tài khoản riêng (`PlayerOne` `prism_knight` & `PlayerTwo` `chroma_mage`) đăng nhập cùng shard/instance `aethel-1`/`town`.
+    - Kiểm thử đủ luồng chơi chung: `gateway_presence` hai chiều, Area/World/Whisper chat, kết bạn (`/friend` qua WS `gateway_social`), lập phòng Co-op mã 6 ký tự (`hostCoopSession` + `joinCoopSession`), đồng bộ `remotePlayers`, Party chat, mở khóa Trụ Sắc Màu chung (`wp_meadow_east`), `forge_reroll`, `forge_random`, `gacha_roll`, và lưu tiến trình độc lập vào repository khi ngắt kết nối.
+- **File chính đã sửa / thêm:** `src/net/protocol.ts`, `server/authoritativeState.ts`, `server/coopServer.ts`, `src/net/gameGatewayClient.ts`, `src/game.ts`, `src/ui/ForgeModal.ts`, `src/ui/GachaModal.ts`, `tests/featureTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm.cmd run typecheck`: **0 lỗi** (client + `tsconfig.server.json`).
+  - `npm.cmd test`: **35/35** suites pass (gồm Suite 35 2-Account Full Co-op & Gateway Playthrough).
+  - `npm.cmd run build`: Vite production build thành công trong `1.65s` (`dist/assets/index-*.js` 241.09 kB).
+  - `npm.cmd run build:server`: thành công (`dist-server/coopServer.mjs`, `405.0kb`).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):**
+  - Đã khép kín khoảng trống cho Random Forge, Fate Die và Gacha khi chơi online; còn lại `charm_undying` (trong `combat.ts`) và server-side drop roll cho `pickup_loot` (hiện vẫn nhận `defId` từ client).
+  - Chưa có `supabase` CLI / `docker` / `.env` trên máy hiện tại nên chưa chạy `supabase db push` / `supabase test db` (17 pgTAP RLS tests) trên PostgreSQL thật.
+- **Gợi ý bước tiếp theo (Next Steps):**
+  1. Nghiệm thu `supabase db push` / `supabase test db` trên môi trường có Supabase CLI / Docker.
+  2. Triển khai server-side drop roll cho `pickup_loot` nếu muốn chống gian lận item drop tuyệt đối, rồi merge nhánh `multiplayer` vào `main`.
+
 ### [2026-12-03 10:32 UTC+7] — Antigravity — Kiểm Thử Toàn Diện Nhánh `multiplayer` & Bổ Sung Suite 34 Client↔Server E2E
 - **Commit / Branch:** `multiplayer`
 - **Giai đoạn / Version:** `PIXTEL v3.8+` — Authoritative Multiplayer End-to-End Verification

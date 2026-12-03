@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-03T03:32:50.517589+00:00*
+*Generated: 2026-12-03T03:42:50.570640+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -12,16 +12,16 @@
 - **scripts/** (14 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 109 links): Added optimistic reconciliation, applyAuthoritativeInventory, chunked 1.5s reward accumulator, grantGold, and wired gameplay authoritative actions.
-- `file:tests/featureTests.ts` (file, 70 links): Added Suite 34 testing real PixTelOpenWorldGame clients end-to-end against startCoopServer (join hydrate, presence, reward accumulator, UID convergence, rejection rehydrate, server forge RNG, map isolation, disconnect flush) and stabilized Suite 33 auto-save timing.
-- `file:DEV_LOG.md` (file, 39 links): Recorded full multiplayer branch verification, Suite 34 E2E coverage, Vite/server builds, and live 2-client server smoke results.
+- `file:src/game.ts` (file, 109 links): Updated sendAuthoritativeAction return type to include gachaOutcomes.
+- `file:tests/featureTests.ts` (file, 70 links): Added Suite 35 verifying full 2-account co-op playthrough (presence, chat, friends, co-op room, shared waypoint, forge_reroll/random, gacha_roll, independent persistence).
+- `file:DEV_LOG.md` (file, 39 links): Logged authoritative Gacha/Random Forge/Fate Die parity and Suite 35 2-account test.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 37 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
-- `file:src/ui/ForgeModal.ts` (file, 24 links): Wired server-authoritative async enhance/infuse/craft when online and disabled Random Forge and Fate Die reroll online.
+- `file:src/ui/ForgeModal.ts` (file, 24 links): Enabled Random Forge and Fate Die reroll online via server-authoritative forge_random and forge_reroll.
 - `decision:20261126160929-pixtel-v33-hybrid-retro` (decision, 23 links): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
 - `file:src/ui/InventoryModal.ts` (file, 22 links): Wired equip, unequip, dismantle, single/multi/auto-sweep shop_sell, and buy_backpack to sendAuthoritativeAction.
-- `file:src/net/protocol.ts` (file, 18 links): Extended AuthoritativeAction union with dismantle, stash, consumable, respec, backpack actions and optional itemUid on pickup_loot/shop_buy.
+- `file:server/coopServer.ts` (file, 20 links): Forwarded gachaOutcomes in gateway_action_result.
+- `file:src/net/protocol.ts` (file, 18 links): Added forge_random, forge_reroll, gacha_roll actions and gachaOutcomes response field.
 - `decision:20261129140926-add-secure-player-accounts` (decision, 18 links): Implement account registration and login through the existing server using unique normalized usernames, salted scrypt password hashes, expiring bearer sessions, and account-scoped local saves; never persist passwords in the browser. Reduce footstep level and cadence at its source
-- `file:src/ui/DialogueModal.ts` (file, 16 links): Wired buy_backpack, shop_buy with itemUid, and quest turn-in grantGold/pickup_loot to authoritative server actions.
 
 ## Recent Decisions
 - **Optimistic client + server mirror reconciliation for authoritative actions** (`decision:20261202155826-optimistic-client-server`): Client runs optimistic local updates and flushes bounded reward_combat batches every 1.5s and before actions/map changes; gateway_action_result re-hydrates inventory/profile only on server rejection (ok:false), while ForgeModal enhance/infuse/craft awaits server RNG directly when
@@ -64,3 +64,5 @@
 - `file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py)
 - `file:.agents/skills/spritecook-upload-assets/SKILL.md` (.agents/skills/spritecook-upload-assets/SKILL.md)
 - `file:.agents/skills/spritecook-use-assets-in-godot/SKILL.md` (.agents/skills/spritecook-use-assets-in-godot/SKILL.md)
+- `file:.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml` (.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml)
+- `file:.agents/skills/spritecook-use-dual-grid-tilesets/SKILL.md` (.agents/skills/spritecook-use-dual-grid-tilesets/SKILL.md)

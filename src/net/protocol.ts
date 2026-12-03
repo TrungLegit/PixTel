@@ -10,6 +10,7 @@ import type {
   ItemInstance,
   MapId,
   QuestProgress,
+  Rarity,
   StatAllocKey,
   StatBonus,
 } from "../data/types";
@@ -323,6 +324,9 @@ export type AuthoritativeAction =
   | { type: "forge_enhance"; itemUid: string; useCatalyst?: boolean }
   | { type: "forge_infuse"; itemUid: string; element: InfusableElement }
   | { type: "forge_craft"; recipeId: string }
+  | { type: "forge_random"; itemUids: string[] }
+  | { type: "forge_reroll"; itemUid: string }
+  | { type: "gacha_roll"; bannerId: string; count: 1 | 5 }
   | {
       type: "pickup_loot";
       defId: string;
@@ -409,6 +413,19 @@ export type WsServerToClientMsg =
       ok: boolean;
       message?: string;
       character?: AuthoritativeCharacterSnapshot;
+      gachaOutcomes?: Array<{
+        bannerId: string;
+        itemId: string;
+        qty: number;
+        rarity: Rarity;
+        featured: boolean;
+        isDuplicate: boolean;
+        bonusShards: number;
+        bonusGold: number;
+        fakeOutFrom: Rarity | null;
+        pityEpicAfter: number;
+        pityLegendAfter: number;
+      }>;
     }
   | {
       op: "gateway_social_result";

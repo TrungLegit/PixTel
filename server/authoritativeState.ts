@@ -22,6 +22,7 @@ import type {
   PlayerNetSnapshot,
 } from "../src/net/protocol";
 import { ForgeSystem } from "../src/systems/forgeSystem";
+import { GachaSystem, type GachaRollOutcome } from "../src/systems/gachaSystem";
 import { InventorySystem } from "../src/systems/inventorySystem";
 import type {
   AuthoritativeDirtyFlags,
@@ -84,6 +85,7 @@ export interface AuthoritativeSessionState {
   snapshot: AuthoritativeCharacterSnapshot;
   inv: InventorySystem;
   forge: ForgeSystem;
+  gacha: GachaSystem;
   dirty: AuthoritativeDirtyFlags;
   lastFlushAt: number;
   flushInFlight: Promise<void> | null;
@@ -94,6 +96,7 @@ export interface ActionExecutionResult {
   message?: string;
   immediateFlush: boolean;
   snapshot: AuthoritativeCharacterSnapshot;
+  gachaOutcomes?: GachaRollOutcome[];
 }
 
 export function createDefaultCharacterSnapshot(
@@ -170,6 +173,7 @@ export function createAuthoritativeSession(
     snapshot,
     inv,
     forge: new ForgeSystem(),
+    gacha: new GachaSystem(),
     dirty: { profile: false, inventory: false, progress: false },
     lastFlushAt: Date.now(),
     flushInFlight: null,
@@ -342,6 +346,38 @@ export function applyAuthoritativeAction(
       state.dirty.profile = true;
       state.dirty.inventory = true;
       return { ok: true, message: res.message, immediateFlush: true, snapshot: syncSnapshotFromInventory(state) };
+    }
+
+    case "forge_random": {
+      const uids = Array.isArray(action.itemUids)
+        ? action.itemUids.filter((u): u is string => typeof u === "string")
+        : [];
+      const res = state.forge.forgeRandomEquipment(uids, state.inv, state.snapshot.profile.activeClass);
+      if (!res.ok) return fail(res.message);
+      state.dirty.profile = true;
+      state.dirty.inventory = true;
+      return { ok: true, message: res.message, immediateFlush: true, snapshot: syncSnapshotFromInventory(state) };
+    }
+
+    case "forge_reroll": {
+      const res = state.forge.rerollSubstatsWithFateDie(action.itemUid, state.inv);
+      if (!res.ok) return fail(res.message);
+      state.dirty.inventory = true;
+      return { ok: true, message: res.message, immediateFlush: true, snapshot: syncSnapshotFromInventory(state) };
+    }
+
+    case "gacha_roll": {
+      const count = action.count === 5 ? 5 : 1;
+      const res = state.gacha.roll(action.bannerId, count, state.inv);
+      if (!res.ok) return fail(res.reason ?? "Không thể mở Rương Mùa.");
+      state.dirty.profile = true;
+      state.dirty.inventory = true;
+      return {
+        ok: true,
+        immediateFlush: true,
+        snapshot: syncSnapshotFromInventory(state),
+        gachaOutcomes: res.outcomes,
+      };
     }
 
     case "pickup_loot": {
