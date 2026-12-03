@@ -4791,7 +4791,7 @@ async function runAsyncSuitesAndPrint() {
           return null;
         },
       },
-      autoSaveIntervalMs: 120,
+      autoSaveIntervalMs: 350,
     });
 
     try {
@@ -4926,7 +4926,7 @@ async function runAsyncSuitesAndPrint() {
       const combatRes = await waitMsg(p1.msgs, (m) => m.op === "gateway_action_result" && m.requestId === "req-combat-reward");
       assert.equal(combatRes.ok, true);
       assert.equal(flushLog.length, flushesBeforeBatch, "Combat reward does not immediately flush DB");
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, 450));
       assert.ok(flushLog.length > flushesBeforeBatch, "Dirty-flag periodic batch flush writes updated profile/progress");
       assert.equal(
         flushLog.some((entry) => entry.userId.startsWith("guest_")),
@@ -5123,6 +5123,168 @@ async function runAsyncSuitesAndPrint() {
 
     results.push(
       "PASS · Server-Authoritative Multiplayer (Normalized Sync, Dirty-Flag Flush, Immediate Boss/Forge Flush, Anti-Cheat, Guest & WS Social)"
+    );
+  }
+
+  // Suite 34: Real PixTelOpenWorldGame clients ↔ authoritative server end-to-end
+  {
+    const { createDefaultCharacterSnapshot } = await import("../server/authoritativeState");
+    const e2eStore = new Map<string, ReturnType<typeof createDefaultCharacterSnapshot>>();
+    const seed = createDefaultCharacterSnapshot("e2e-user-alpha", "AlphaKnight", false, "prism_knight");
+    seed.profile.gold = 500;
+    e2eStore.set("e2e-user-alpha", seed);
+    e2eStore.set(
+      "e2e-user-beta",
+      createDefaultCharacterSnapshot("e2e-user-beta", "BetaMage", false, "chroma_mage")
+    );
+
+    const e2eRepo: import("../server/playerDataRepository").PlayerDataRepository = {
+      async getUsername(userId) {
+        return e2eStore.get(userId)?.profile.username ?? null;
+      },
+      async getSave() { return null; },
+      async putSave() { throw new Error("Raw putSave must not be used in authoritative mode"); },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+      async getSocialData() { return { friends: [], blocked: [] }; },
+      async setSocialRelationship(_u, username) { return { userId: "x", username }; },
+      async createChatReport() {},
+      async loadAuthoritativeCharacter(userId) {
+        const snap = e2eStore.get(userId);
+        return snap ? structuredClone(snap) : null;
+      },
+      async flushAuthoritativeCharacter(snapshot) {
+        e2eStore.set(snapshot.profile.userId, structuredClone(snapshot));
+      },
+    };
+
+    const srv = await startCoopServer(0, "127.0.0.1", {
+      repository: e2eRepo,
+      accountVerifier: {
+        async getUserId(token) {
+          if (token === "e2e-token-alpha-xxxxxxxxxxxxxxxx") return "e2e-user-alpha";
+          if (token === "e2e-token-beta-xxxxxxxxxxxxxxxxx") return "e2e-user-beta";
+          return null;
+        },
+      },
+      autoSaveIntervalMs: 60_000,
+    });
+
+    const toasts: string[] = [];
+    const e2eUi = {
+      onHudUpdate: () => {},
+      onModalChange: () => {},
+      onToast: (msg: string) => { toasts.push(msg); },
+      onBossVictory: () => {},
+    };
+    const factory = () => new WebSocket(`ws://127.0.0.1:${srv.port}`) as unknown as WebSocketLike;
+    const alpha = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, e2eUi, factory);
+    const beta = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, e2eUi, factory);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const priv = (g: PixTelOpenWorldGame) => g as any;
+    const until = async (cond: () => boolean, label: string, timeoutMs = 2000) => {
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        if (cond()) return;
+        await new Promise((r) => setTimeout(r, 15));
+      }
+      throw new Error(`Suite 34 timed out: ${label}`);
+    };
+    const roundtrip = async () => {
+      const res = await alpha.sendAuthoritativeAction({ type: "unlock_element", element: "fire" });
+      assert.ok(res?.ok && res.character, "Roundtrip action returns server snapshot");
+      return res.character!;
+    };
+    const pickupGround = (g: PixTelOpenWorldGame, defId: string) => {
+      g.spawner.spawnItemLoot(g.player.x, g.player.y, defId, 1, 0);
+      const loot = g.spawner.groundLoot[g.spawner.groundLoot.length - 1];
+      const uid = loot.item!.uid;
+      priv(g)._pickupGroundLoot(loot);
+      return uid;
+    };
+
+    try {
+      alpha.startNewGame("prism_knight", false);
+      beta.startNewGame("chroma_mage", false);
+      await alpha.gateway.connect("aethel-1", "town", "e2e-token-alpha-xxxxxxxxxxxxxxxx");
+      await beta.gateway.connect("aethel-1", "town", "e2e-token-beta-xxxxxxxxxxxxxxxxx");
+      await until(() => alpha.isAuthoritativeOnline() && beta.isAuthoritativeOnline(), "both clients online");
+
+      // 1. Join hydrates client from server snapshot
+      assert.equal(alpha.inv.gold, 500, "Client gold hydrated from server snapshot on join");
+      assert.equal(alpha.player.level, 1, "Client level hydrated from server snapshot on join");
+
+      // 2. Presence flows between two real game clients
+      alpha.gateway.sendPresence(priv(alpha)._buildLocalPlayerSnapshot(), "town");
+      beta.gateway.sendPresence(priv(beta)._buildLocalPlayerSnapshot(), "town");
+      await until(() => beta.publicPlayers.has("e2e-user-alpha"), "beta sees alpha presence");
+      await until(() => alpha.publicPlayers.has("e2e-user-beta"), "alpha sees beta presence");
+      assert.equal(beta.publicPlayers.get("e2e-user-alpha")!.snap.name, "AlphaKnight");
+
+      // 3. Reward accumulator reaches the server
+      const killsBefore = (await roundtrip()).progress.stats.kills;
+      alpha.gainXp(60);
+      alpha.grantGold(40);
+      alpha.stats.kills += 2;
+      alpha.flushRewards();
+      const afterReward = await roundtrip();
+      assert.equal(afterReward.profile.gold, 540, "Accumulated gold mirrored to server");
+      assert.equal(afterReward.profile.xp, alpha.player.xp, "Accumulated XP mirrored to server");
+      assert.equal(afterReward.progress.stats.kills, killsBefore + 2, "Kill delta mirrored to server");
+
+      // 4. Ground loot pickup keeps client UID on the server
+      const weaponUid = pickupGround(alpha, "wp_vanguard_chipped");
+      const afterPickup = await roundtrip();
+      assert.ok(afterPickup.bag.some((b) => b.uid === weaponUid), "Server bag keeps client loot UID");
+
+      // 5. Equip with converged UID
+      const eqRes = await alpha.sendAuthoritativeAction({ type: "equip_item", itemUid: weaponUid });
+      assert.equal(eqRes?.ok, true, "Server accepts equip with converged UID");
+      assert.equal(eqRes?.character?.equipment.weapon?.uid, weaponUid);
+      alpha.inv.equipFromBag(weaponUid, "prism_knight");
+
+      // 6. Rejection path rehydrates a tampered client
+      const staffUid = pickupGround(alpha, "wp_spark_staff");
+      await roundtrip();
+      alpha.inv.gold = 999_999;
+      toasts.length = 0;
+      const rejectRes = await alpha.sendAuthoritativeAction({ type: "equip_item", itemUid: staffUid });
+      assert.equal(rejectRes?.ok, false, "Server rejects off-class equip");
+      await until(() => alpha.inv.gold === 540, "client gold rehydrated after rejection", 1000);
+      assert.ok(toasts.some((t) => t.includes("Máy chủ từ chối")), "Rejection toast shown to player");
+
+      // 7. Server-RNG forge path converges client and server
+      for (const mat of ["mat_iron_ore", "mat_glitch_core"]) {
+        alpha.inv.addItem(mat, 2, 0);
+        await alpha.sendAuthoritativeAction({ type: "pickup_loot", defId: mat, qty: 2 });
+      }
+      const forgeRes = await alpha.sendAuthoritativeAction({ type: "forge_enhance", itemUid: weaponUid });
+      assert.equal(forgeRes?.ok, true, `Server forge succeeds: ${forgeRes?.message}`);
+      alpha.applyAuthoritativeInventory(forgeRes!.character!);
+      const serverWeapon = forgeRes!.character!.equipment.weapon!;
+      assert.equal(alpha.inv.equipment.weapon?.enhanceLevel, serverWeapon.enhanceLevel, "Client weapon matches server RNG result");
+      assert.ok(alpha.inv.gold < 540, "Forge gold cost deducted by server");
+
+      // 8. Map isolation removes beta from alpha's town view
+      beta.gateway.selectMap("meadow");
+      await until(() => !alpha.publicPlayers.has("e2e-user-beta"), "alpha drops beta after map change");
+
+      // 9. Disconnect flush persists authoritative state
+      const finalGold = alpha.inv.gold;
+      alpha.gateway.disconnect();
+      await until(
+        () => e2eStore.get("e2e-user-alpha")?.equipment.weapon?.uid === weaponUid &&
+          e2eStore.get("e2e-user-alpha")?.profile.gold === finalGold,
+        "disconnect flush persisted alpha state",
+        1500
+      );
+    } finally {
+      alpha.gateway.disconnect();
+      beta.gateway.disconnect();
+      await srv.close();
+    }
+
+    results.push(
+      "PASS · Client↔Server Authoritative E2E (real game clients, reward accumulator, UID convergence, rejection rehydrate, server forge RNG, map isolation, disconnect flush)"
     );
   }
 

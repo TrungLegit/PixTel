@@ -88,6 +88,35 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-03 10:32 UTC+7] — Antigravity — Kiểm Thử Toàn Diện Nhánh `multiplayer` & Bổ Sung Suite 34 Client↔Server E2E
+- **Commit / Branch:** `multiplayer`
+- **Giai đoạn / Version:** `PIXTEL v3.8+` — Authoritative Multiplayer End-to-End Verification
+- **Đã làm (Done):**
+  - Bổ sung **Suite 34** vào `tests/featureTests.ts` kiểm thử end-to-end 2 thực thể `PixTelOpenWorldGame` thật (`AlphaKnight` & `BetaMage`) kết nối WebSocket tới `startCoopServer` thật:
+    1. Hydrate level/vàng từ snapshot server khi `gateway.connect()`.
+    2. Đồng bộ `gateway_presence` giữa 2 client thật (`publicPlayers`).
+    3. `Reward Accumulator` (`gainXp`, `grantGold`, `stats.kills`, `flushRewards`) đồng bộ chính xác lên server.
+    4. Nhặt loot mặt đất (`_pickupGroundLoot`) giữ nguyên `itemUid` từ client sang server.
+    5. Trang bị vũ khí (`equip_item`) khớp `itemUid` giữa client và server.
+    6. Anti-cheat từ chối trang bị khác Class (`ok: false`) → tự động rehydrate lại vàng bị sửa (`999999` → `540`) kèm toast `"Máy chủ từ chối"`.
+    7. Cường hóa (`forge_enhance`) dùng RNG server và đồng bộ lại `enhanceLevel`/vàng về client.
+    8. Cô lập bản đồ khi chuyển map (`selectMap("meadow")` xóa presence khỏi `town`).
+    9. Disconnect flush lưu trạng thái cuối vào repository.
+  - Tăng `autoSaveIntervalMs` của Suite 33 từ `120ms` lên `350ms` (và wait `450ms`) để tránh flake do timer auto-save trùng nhịp CPU trước bước kiểm tra `reward_combat`.
+- **File chính đã sửa / thêm:** `tests/featureTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm.cmd run typecheck`: **0 lỗi** (client + `tsconfig.server.json`).
+  - `npm.cmd test`: **34/34** suites pass.
+  - `npm.cmd run build`: Vite production build thành công trong `1.60s` (`dist/assets/index-*.js` 241.06 kB, `game-vfx` 367.99 kB, `vendor` 317.45 kB).
+  - `npm.cmd run build:server`: thành công (`dist-server/coopServer.mjs`, `391.4kb`).
+  - Live 2-client server smoke test (`npm.cmd run server` tại `127.0.0.1:8787`): `/healthz` = 200, `/api/servers` = 200 (5 shards), Gateway 2-player join, Presence anti-cheat, Authoritative actions, Map transition isolation, và Co-op room relay (`roomCode=LQZ5KQ`) đều pass, `/healthz` sau test = 200.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):**
+  - Máy hiện tại không có `supabase` CLI / `docker` và chưa có `.env`, nên chưa chạy được `supabase db push` / `supabase test db` (17 pgTAP RLS tests) cũng như E2E xác thực JWT ghi PostgreSQL thật.
+  - Các giới hạn đã ghi nhận từ phiên trước giữ nguyên: Random Forge & Fate Die tạm khóa khi online; Gacha chưa trừ chìa ở server; `charm_undying` chưa mirror action; `pickup_loot` vẫn tin `defId` từ client (cần server-side drop roll ở bước sau).
+- **Gợi ý bước tiếp theo (Next Steps):**
+  1. Chạy `supabase db push` / `supabase test db` và test E2E có JWT trên môi trường có Supabase CLI / `.env`.
+  2. Tạo PR từ nhánh `multiplayer` vào `main` sau khi review xong.
+
 ### [2026-12-02 22:58 UTC+7] — Antigravity — Nối Toàn Bộ UI/Gameplay Authoritative Actions, Reward Accumulator & Server Forge RNG (`multiplayer`)
 - **Commit / Branch:** `multiplayer`
 - **Giai đoạn / Version:** `PIXTEL v3.8+` — Authoritative Multiplayer Client-Server Action Sync

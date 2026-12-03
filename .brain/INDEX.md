@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-02T15:58:32.954477+00:00*
+*Generated: 2026-12-03T03:32:50.517589+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -13,8 +13,8 @@
 
 ## Central Nodes
 - `file:src/game.ts` (file, 109 links): Added optimistic reconciliation, applyAuthoritativeInventory, chunked 1.5s reward accumulator, grantGold, and wired gameplay authoritative actions.
-- `file:tests/featureTests.ts` (file, 70 links): Extended Suite 33 with unit tests for new server actions, UID handling, unknown action rejection, and client reward accumulator chunking.
-- `file:DEV_LOG.md` (file, 39 links): Added multiplayer client-server action wiring, reconciliation model, E2E smoke test, and handoff gaps entry.
+- `file:tests/featureTests.ts` (file, 70 links): Added Suite 34 testing real PixTelOpenWorldGame clients end-to-end against startCoopServer (join hydrate, presence, reward accumulator, UID convergence, rejection rehydrate, server forge RNG, map isolation, disconnect flush) and stabilized Suite 33 auto-save timing.
+- `file:DEV_LOG.md` (file, 39 links): Recorded full multiplayer branch verification, Suite 34 E2E coverage, Vite/server builds, and live 2-client server smoke results.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 37 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
 - `file:src/ui/ForgeModal.ts` (file, 24 links): Wired server-authoritative async enhance/infuse/craft when online and disabled Random Forge and Fate Die reroll online.
 - `decision:20261126160929-pixtel-v33-hybrid-retro` (decision, 23 links): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
@@ -64,4 +64,3 @@
 - `file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py)
 - `file:.agents/skills/spritecook-upload-assets/SKILL.md` (.agents/skills/spritecook-upload-assets/SKILL.md)
 - `file:.agents/skills/spritecook-use-assets-in-godot/SKILL.md` (.agents/skills/spritecook-use-assets-in-godot/SKILL.md)
-- `file:.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml` (.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml)
