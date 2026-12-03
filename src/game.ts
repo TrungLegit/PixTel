@@ -3202,6 +3202,9 @@ export class PixTelOpenWorldGame {
       },
       notify: (msg, tone = "info") => this.ui.onToast(msg, tone),
       onGainXp: (amt) => this.gainXp(amt),
+      onConsumeItem: (defId) => {
+        void this.sendAuthoritativeAction({ type: "use_consumable", defId });
+      },
       defeatedBossIds: this.defeatedBossIds,
       getBossLock: () => this.activeBossLock,
       onBossLockTrigger: (boss) => this.triggerBossLock(boss),

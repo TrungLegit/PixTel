@@ -1,10 +1,12 @@
 import { ALL_ELEMENTS, INFUSABLE_ELEMENTS } from "../src/data/elements";
 import { ENEMIES } from "../src/data/enemies";
 import { ITEMS, canClassEquip, createItemInstance } from "../src/data/items";
+import { rollEnemyDropTable } from "../src/data/lootTables";
 import { MAP_CATALOG } from "../src/data/maps";
 import { FORGE_RECIPES } from "../src/data/recipes";
 import {
   EQUIP_SLOTS,
+  type BiomeId,
   type CanonicalElement,
   type ClassId,
   type EquipSlot,
@@ -34,6 +36,7 @@ const VALID_ELEMENTS = new Set<CanonicalElement>(ALL_ELEMENTS);
 const VALID_INFUSABLE = new Set<InfusableElement>(INFUSABLE_ELEMENTS);
 const VALID_ALLOC_STATS = new Set<StatAllocKey>(["str", "vit", "agi", "crt"]);
 const VALID_MAP_IDS = new Set<string>(Object.keys(MAP_CATALOG));
+const DROP_TABLE_BIOMES = new Set<string>(["town", "meadow", "quartz", "amber", "ruins"]);
 const HIGH_VALUE_RARITIES = new Set<Rarity>(["rare", "epic", "cursed", "legendary"]);
 
 const MAX_COMBAT_XP_PER_MSG = 5_000;
@@ -377,6 +380,43 @@ export function applyAuthoritativeAction(
         immediateFlush: true,
         snapshot: syncSnapshotFromInventory(state),
         gachaOutcomes: res.outcomes,
+      };
+    }
+
+    case "roll_enemy_drop": {
+      const enemy = ENEMIES[action.enemyDefId];
+      if (!enemy) return fail("Quái không tồn tại.");
+      const targetMapId = action.mapId && VALID_MAP_IDS.has(action.mapId)
+        ? action.mapId
+        : state.snapshot.profile.lastMapId;
+      const biomeForDrop = DROP_TABLE_BIOMES.has(targetMapId) ? (targetMapId as BiomeId) : undefined;
+      const drops = rollEnemyDropTable(enemy.id, biomeForDrop);
+      const [gMin, gMax] = enemy.gold;
+      const goldGain = gMin + Math.floor(Math.random() * (Math.max(gMin, gMax) - gMin + 1));
+      if (goldGain > 0) {
+        state.inv.gold += goldGain;
+        state.dirty.profile = true;
+      }
+      let hasHighValueDrop = Boolean(enemy.isBoss || enemy.isWorldBoss);
+      for (const drop of drops) {
+        const def = ITEMS[drop.itemId];
+        if (!def) continue;
+        const instance = createItemInstance(def.id, drop.qty, drop.enhanceLevel ?? 0);
+        if (state.inv.addExistingInstance(instance)) {
+          state.dirty.inventory = true;
+          if (def.isHidden && !state.snapshot.progress.unlockedHiddenItems.includes(def.id)) {
+            state.snapshot.progress.unlockedHiddenItems.push(def.id);
+            state.dirty.progress = true;
+          }
+          if (def.isHidden || HIGH_VALUE_RARITIES.has(def.rarity)) {
+            hasHighValueDrop = true;
+          }
+        }
+      }
+      return {
+        ok: true,
+        immediateFlush: hasHighValueDrop,
+        snapshot: syncSnapshotFromInventory(state),
       };
     }
 

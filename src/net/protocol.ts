@@ -327,6 +327,7 @@ export type AuthoritativeAction =
   | { type: "forge_random"; itemUids: string[] }
   | { type: "forge_reroll"; itemUid: string }
   | { type: "gacha_roll"; bannerId: string; count: 1 | 5 }
+  | { type: "roll_enemy_drop"; enemyDefId: string; mapId?: MapId }
   | {
       type: "pickup_loot";
       defId: string;

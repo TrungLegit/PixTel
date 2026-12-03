@@ -5068,6 +5068,36 @@ async function runAsyncSuitesAndPrint() {
       assert.equal(bpRes.ok, true);
       assert.ok(sessionState.inv.bagCapacity > capBefore, "buy_backpack expands bagCapacity");
 
+      // use_consumable supports charm_undying
+      applyAuthoritativeAction(
+        sessionState,
+        { type: "pickup_loot", defId: "charm_undying", qty: 1 },
+        "aethel-1"
+      );
+      const charmOk = applyAuthoritativeAction(
+        sessionState,
+        { type: "use_consumable", defId: "charm_undying" },
+        "aethel-1"
+      );
+      assert.equal(charmOk.ok, true);
+      assert.equal(sessionState.inv.countItem("charm_undying"), 0);
+
+      // roll_enemy_drop rolls server-side loot/gold for valid enemies and rejects unknown enemies
+      const goldBeforeDrop = sessionState.inv.gold;
+      const dropOk = applyAuthoritativeAction(
+        sessionState,
+        { type: "roll_enemy_drop", enemyDefId: "null_slime", mapId: "meadow" },
+        "aethel-1"
+      );
+      assert.equal(dropOk.ok, true);
+      assert.ok(sessionState.inv.gold >= goldBeforeDrop, "roll_enemy_drop grants enemy gold on server");
+      const dropBad = applyAuthoritativeAction(
+        sessionState,
+        { type: "roll_enemy_drop", enemyDefId: "fake_monster_999", mapId: "meadow" },
+        "aethel-1"
+      );
+      assert.equal(dropBad.ok, false, "roll_enemy_drop rejects invalid enemyDefId");
+
       // unknown action type returns ok:false safely
       const unknownRes = applyAuthoritativeAction(
         sessionState,

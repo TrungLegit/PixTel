@@ -58,6 +58,7 @@ export interface CombatContext {
   addHitstop: (sec: number) => void;
   notify: (msg: string, tone?: "info" | "good" | "warn" | "epic") => void;
   onGainXp: (amount: number) => void;
+  onConsumeItem?: (defId: string) => void;
   defeatedBossIds?: Set<string>;
   onHiddenLootDropped?: (defId: string, x: number, y: number) => void;
   getBossLock?: () => ActiveBossLock | null;
@@ -3666,6 +3667,7 @@ export class CombatSystem {
       }
       // Check Undying Totem Charm in bag before defeat!
       if (ctx.inv.consumeItem("charm_undying", 1)) {
+        ctx.onConsumeItem?.("charm_undying");
         player.hp = Math.max(15, Math.round(player.maxHp * 0.4));
         player.stamina = player.maxStamina;
         player.exhausted = false;

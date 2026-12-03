@@ -88,6 +88,28 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-03 12:30 UTC+7] — Antigravity — Khép Kín `charm_undying` & `roll_enemy_drop` Server-Side + Chạy Demo Live (`multiplayer`)
+- **Commit / Branch:** `multiplayer`
+- **Giai đoạn / Version:** `PIXTEL v3.8+` — Server-Side Enemy Drop Roll & Live Demo Verification
+- **Đã làm (Done):**
+  - **Đồng bộ `charm_undying` (`src/systems/combat.ts`, `src/game.ts`):** Thêm `onConsumeItem` vào `CombatContext` để tự động gửi `use_consumable` khi `charm_undying` vỡ thay mạng trong chiến đấu.
+  - **Server-side Enemy Drop Roll (`src/net/protocol.ts`, `server/authoritativeState.ts`):** Bổ sung action `roll_enemy_drop` gọi `rollEnemyDropTable` và roll vàng theo `ENEMIES[enemyDefId]` ngay trên server, kèm `immediateFlush` cho Boss/đồ hiếm.
+  - **Kiểm thử mở rộng (`tests/featureTests.ts`):** Bổ sung unit test cho `use_consumable("charm_undying")` và `roll_enemy_drop` (quái hợp lệ `null_slime` vs quái không tồn tại).
+  - **Khởi chạy Live Demo (`npm.cmd run server` + `npm.cmd run dev`):** Server `http://127.0.0.1:8787` (`/healthz` = 200) và Vite `http://127.0.0.1:5173/` (= 200) chạy song song và vượt qua 6 kịch bản WS 2-client trực tiếp.
+- **File chính đã sửa / thêm:** `src/systems/combat.ts`, `src/game.ts`, `src/net/protocol.ts`, `server/authoritativeState.ts`, `tests/featureTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm.cmd run typecheck`: **0 lỗi**.
+  - `npm.cmd test`: **35/35** suites pass.
+  - `npm.cmd run build`: Vite production build thành công (`1.74s`).
+  - `npm.cmd run build:server`: thành công (`dist-server/coopServer.mjs`, `431.3kb`).
+  - Live Demo check: `http://127.0.0.1:8787/healthz` = 200, `http://127.0.0.1:5173/` = 200, 6/6 kịch bản WS 2-client (`multiplayerLiveTest.mjs`, `roomCode=68972C`) pass.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):**
+  - `roll_enemy_drop` đã sẵn sàng trên server; client hiện vẫn gọi `pickup_loot` khi nhặt item rơi ở mặt đất (có thể chuyển hẳn sang `roll_enemy_drop` khi hạ quái ở phase tối ưu tiếp theo nếu muốn bỏ hoàn toàn `pickup_loot` từ client).
+  - Chưa có `supabase` CLI / `docker` / `.env` trên máy hiện tại để chạy `supabase db push` / `supabase test db` (17 pgTAP RLS tests).
+- **Gợi ý bước tiếp theo (Next Steps):**
+  1. Test trực tiếp 2 tab trình duyệt tại `http://127.0.0.1:5173/`.
+  2. Nghiệm thu Supabase migrations + RLS tests trên môi trường có `.env`/Docker và merge nhánh `multiplayer` vào `main`.
+
 ### [2026-12-03 10:42 UTC+7] — Antigravity — Server-Authoritative Gacha/Random Forge/Fate Die & Kiểm Thử 2 Tài Khoản Chơi Chung (`multiplayer`)
 - **Commit / Branch:** `multiplayer`
 - **Giai đoạn / Version:** `PIXTEL v3.8+` — Complete Authoritative Action Parity & 2-Account Co-op Playthrough
