@@ -88,6 +88,17 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-04 14:02] — Antigravity — Fix PR 4 (`gfx/04-portals`): Chuyển Portal Thành Đĩa Dịch Chuyển 2.5D Đa Hướng & Chống Nhảy Cổng Ranh Giới Town
+- **Branch / Commit:** `gfx/04-portals` (cập nhật trên PR 4 @ `e1f1bec`)
+- **Đã làm:**
+  - Thiết kế lại [src/graphics/portalModels.ts](src/graphics/portalModels.ts) từ vòm đứng `36×42` (vốn chắn ngang cổng Đông–Tây) sang **Đĩa Dịch Chuyển Cổ Ngữ 2.5D trên mặt đất (`36×28`) + 4 cọc rune góc thấp + xoáy xoắn 3 nhánh 4-frame**: đi xuyên tự nhiên từ cả 4 hướng Bắc/Nam/Đông/Tây mà không chắn đường hay đụng tường cổng.
+  - Bổ sung `getRenderablePortalsForWorld()` & `drawPa1PortalPlaque()`: giữ nguyên toàn bộ tọa độ logic trong [src/data/maps.ts](src/data/maps.ts) nhưng neo cố định 4 cổng thành Town tại đúng ngưỡng đường cổng (`68*16`, `80*16+8`, `92*16+16`) kèm `pairedIds`, giúp cổng **không nhảy 1 ô hay đổi màu đá** khi bước qua ranh giới Town ↔ Biome; vẽ đĩa ở lớp nền (`y - 12`) và biển tên `[F]` ở lớp trước (`y + 28`).
+  - Cập nhật [src/game.ts](src/game.ts), Suite `20e` trong [tests/featureTests.ts](tests/featureTests.ts) (khẳng định 0px sai lệch tọa độ khi đổi `currentMapId` giữa `town` ↔ `meadow`), và [pr4-portals-before-after.png](docs/media/graphics-after/pr4-portals-before-after.png).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS.
+  - `npm test` — **36/36** feature suites PASS cleanly.
+  - `npm run build` — PASS (`game-graphics`: `183.69 kB / gzip: 52.97 kB`, `index.js`: `234.92 kB / gzip: 70.20 kB`).
+
 ### [2026-12-04 13:36] — Antigravity — Graphics Phase PR 4 (`gfx/04-portals`): Nâng Cấp Cổng Dịch Chuyển Biome Thành Vòm Đá Cổ Ngữ Xoáy Năng Lượng (PA 1)
 - **Branch / Commit:** `gfx/04-portals` (stacked trên `gfx/03-waypoints-totems` @ `8cfdc44`)
 - **Phạm vi:** PR 4/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.

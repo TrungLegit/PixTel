@@ -96,6 +96,8 @@
 {"created": "2026-12-04T06:27:30.019656+00:00", "dst": "file:src/graphics/chestModels.ts", "note": "", "schema_version": 1, "src": "decision:20261204062730-pr-2-pa1-6rarity", "type": "implements", "weight": 1.0}
 {"created": "2026-12-04T06:32:35.637687+00:00", "dst": "file:src/graphics/pillarModels.ts", "note": "", "schema_version": 1, "src": "decision:20261204063235-pr-3-pa1-9theme", "type": "implements", "weight": 1.0}
 {"created": "2026-12-04T06:35:48.201422+00:00", "dst": "file:src/graphics/portalModels.ts", "note": "", "schema_version": 1, "src": "decision:20261204063548-pr-4-pa1-biome", "type": "implements", "weight": 1.0}
+{"created": "2026-12-04T07:02:54.954239+00:00", "dst": "decision:20261204063548-pr-4-pa1-biome", "note": "", "schema_version": 1, "src": "decision:20261204070254-pr-4-25d-ground", "type": "supersedes", "weight": 1.0}
+{"created": "2026-12-04T07:02:54.954239+00:00", "dst": "file:src/graphics/portalModels.ts", "note": "", "schema_version": 1, "src": "decision:20261204070254-pr-4-25d-ground", "type": "implements", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}

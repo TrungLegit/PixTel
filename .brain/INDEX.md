@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-04T06:35:49.359080+00:00*
+*Generated: 2026-12-04T07:02:56.365610+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -12,9 +12,9 @@
 - **scripts/** (14 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 113 links): Replace fillRect portal loop with drawPa1Portal and interact focus reticles
-- `file:tests/featureTests.ts` (file, 73 links): Add Suite 20e verifying all 9 destination portals in locked, open, and hover states
-- `file:DEV_LOG.md` (file, 41 links): Record PR 4 gfx/04-portals implementation, tests, and bundle delta
+- `file:src/game.ts` (file, 113 links): Render stationary ground teleporter pads at y-12 with front [F] plaques at y+28 via getRenderablePortalsForWorld
+- `file:tests/featureTests.ts` (file, 73 links): Update Suite 20e asserting 36x28 ground teleporter pads and 0px gate jump across Town <-> Biome
+- `file:DEV_LOG.md` (file, 41 links): Record PR 4 2.5D ground portal pad redesign and zero-jump Town gate fix
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
 - `file:style.css` (file, 28 links): Add layout and pixel-art styling for .npc-portrait-cv in DialogueModal
 - `file:src/world/entities.ts` (file, 27 links): Add openedAt timestamp on ChestEntity for 2-frame opening transition
@@ -24,11 +24,11 @@
 - `decision:20261129140926-add-secure-player-accounts` (decision, 18 links): Implement account registration and login through the existing server using unique normalized usernames, salted scrypt password hashes, expiring bearer sessions, and account-scoped local saves; never persist passwords in the browser. Reduce footstep level and cadence at its source
 
 ## Recent Decisions
+- **PR 4 2.5D Ground Teleporter Pads** (`decision:20261204070254-pr-4-25d-ground`): Replaced vertical 36x42 portal archways (which looked sideways on E/W gates) with 36x28 foreshortened ground teleporter pads + 4 corner pylons + getRenderablePortalsForWorld() zero-jump Town gate thresholds.
 - **PR 4 PA1 Biome Portal Archways** (`decision:20261204063548-pr-4-pa1-biome`): Replaced 14x8 fillRect portals with 36x42 carved rune arches sharing WAYPOINT_THEMES stone palettes, 4-frame swirling dimensional vortices, red seal chains when level-locked, and ASCII-safe mini hover plaques.
 - **PR 3 PA1 9-Theme Waypoints & Elemental Totems** (`decision:20261204063235-pr-3-pa1-9theme`): Gave all 9 MapIds distinct waypoint stone palettes/motifs with dormant, healing hover, and 4-frame levitating crystal + respawn crown states, plus 9 sculpted elemental Arena Totems.
 - **PR 2 PA1 6-Rarity Chests & Altars** (`decision:20261204062730-pr-2-pa1-6rarity`): Separated 6 Rarity camp/boss chests by material palette + ornament silhouettes, added 0.28s 2-frame opening burst via ChestEntity.openedAt, and sculpted Stash/Gacha Altars.
 - **PR 1 PA1 NPC & Summon Architecture** (`decision:20261204061802-pr-1-pa1-npc`): Implemented PA 1 2.5D Posed & Sculpted NPCs (40x40 idle/talk/rim), 68x68 portraits, rigScale 0.95 Cutscene Elian, and 24x24 Turret / 20x16 Drone with full Node headless mock compatibility.
-- **Gate batch graphics overhaul on 3-option style preview** (`decision:20261204060315-gate-batch-graphics-overhaul`): Complete non-invasive world object/NPC audit, baseline screenshots, ART_STYLE.md, CREDITS.md, and 3 visual style prototypes before modifying src/ across 5 per-group PRs.
 
 ## Stale Files (Need Re-reading)
 - `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
@@ -71,4 +71,3 @@
 - `file:.brain/INDEX.md` (.brain/INDEX.md)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)
 - `file:.env.example` (.env.example)
-- `file:.github/copilot-instructions.md` (.github/copilot-instructions.md)

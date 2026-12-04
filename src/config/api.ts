@@ -5,6 +5,11 @@ function normalizeApiBase(raw: string | undefined): string {
   return trimmed.replace(/\/api$/i, "");
 }
 
+export function isLoopbackHost(hostname: string): boolean {
+  const normalized = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  return normalized === "localhost" || normalized === "127.0.0.1" || normalized === "::1";
+}
+
 export const API_BASE = normalizeApiBase(rawEnv?.VITE_API_URL);
 
 export const WS_BASE = (() => {
@@ -26,4 +31,32 @@ export function requireApiBase(): string {
     throw new Error(API_CONFIG_ERROR);
   }
   return API_BASE;
+}
+
+export function assertSecureTransport(url: URL, featureLabel: string): void {
+  const pageHostname = typeof window !== "undefined" ? window.location.hostname : "127.0.0.1";
+  if (url.protocol !== "https:" && !isLoopbackHost(pageHostname) && !isLoopbackHost(url.hostname)) {
+    throw new Error(`${featureLabel} yêu cầu kết nối HTTPS để bảo vệ phiên.`);
+  }
+}
+
+export function resolveAuthRedirectUrl(currentHref?: string, baseUrl?: string): string {
+  const href =
+    currentHref ??
+    (typeof window !== "undefined" ? window.location.href : "http://127.0.0.1:5173/");
+  const current = new URL(href);
+  current.search = "";
+  current.hash = "";
+  const rawBase = (baseUrl ?? rawEnv?.BASE_URL ?? "./").trim();
+  if (rawBase.startsWith("/")) {
+    return new URL(rawBase, current.origin).toString();
+  }
+  if (!current.pathname.endsWith("/")) {
+    const lastSeg = current.pathname.split("/").pop() ?? "";
+    if (lastSeg && !lastSeg.includes(".")) {
+      current.pathname = `${current.pathname}/`;
+    }
+  }
+  const normalizedRelative = !rawBase || rawBase === "." || rawBase === "./" ? "./" : rawBase;
+  return new URL(normalizedRelative, current).toString();
 }

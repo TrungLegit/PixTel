@@ -257,6 +257,7 @@ export type WsClientToServerMsg =
       accessToken: string;
       serverId: string;
       mapId: string;
+      sessionLeaseId?: string;
     }
   | { op: "gateway_leave" }
   | { op: "gateway_select_map"; mapId: string }
@@ -269,6 +270,7 @@ export type WsServerToClientMsg =
   | { op: "peer_left"; clientId: string; newHostId: string; memberCount: number }
   | { op: "relay"; fromId: string; packet: NetGamePacket }
   | { op: "error"; message: string }
+  | { op: "session_kicked"; message: string }
   | { op: "server_shutdown"; retryAfterMs: number }
   | {
       op: "gateway_ready";
@@ -276,6 +278,7 @@ export type WsServerToClientMsg =
       server: GameServerSummary;
       mapId: string;
       instanceId: string;
+      sessionLeaseId?: string;
       players: PlayerNetSnapshot[];
       messages: GatewayChatMessage[];
     }
