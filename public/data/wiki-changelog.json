@@ -3,11 +3,11 @@
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-04",
   "latestVersion": "PIXTEL v3.9",
-  "totalEntries": 79,
+  "totalEntries": 80,
   "versions": [
     {
       "versionGroup": "v3.9",
-      "count": 1,
+      "count": 2,
       "latestDate": "2026-12-04"
     },
     {
@@ -87,6 +87,72 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-04-thiet-ke-lai-gameplay-muc-2-3-nghien-cuu-co-",
+      "rawTimestamp": "2026-12-04 18:38",
+      "date": "2026-12-04",
+      "time": "18:38",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Thiết Kế Lại Gameplay Mục 2–3: Nghiên Cứu Cơ Chế RPG & Đề Xuất Thiết Kế Toàn Diện (`DESIGN_RESEARCH` + `GAME_DESIGN`)",
+      "commitOrBranch": "`docs/redesign-2-3-research-and-game-design` (trên `feat/redesign-1-font-readability` `b2de500`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v3.9-alpha` — Redesign Steps 2–3 (Documentation Only, Paused at Step 4 Approval Gate)",
+      "version": "PIXTEL v3.9",
+      "versionGroup": "v3.9",
+      "highlights": [
+        "Hoàn thiện [docs/DESIGN_RESEARCH.md](docs/DESIGN_RESEARCH.md): Phân tích cơ chế giữ chân, phân khu bãi săn, sự kiện theo giờ/vé, dungeon phòng ngẫu nhiên, khám phá bí mật & phá khóa yếu điểm của **MU Online**, **Soul Knight**, **Sea of Stars**; tổng hợp thành thiết kế trừu tượng 100% nguyên bản cho **PIXTEL / Aethel-16** (tuyệt đối không sao chép tên riêng/bản đồ/lore/art).",
+        "Hoàn thiện [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) đầy đủ 6 mục `a–f`:",
+        "`a)` Phân vùng bãi farm `XP / Craft / Elite` Lv 1–50 & **Boss Thế Giới hồi sinh theo lịch UTC+7** làm mắt xích tài nguyên chứ không kết thúc game.",
+        "`b)` **Khe Nứt Lăng Kính** (`Chroma Rift` phòng ngẫu nhiên + 3 Thẻ Sắc Quang + Biến Dị ngày) & **Hầm Ngục Sự Kiện Theo Giờ/Vé** (*Pháo Đài Phai Sắc* & *Quảng Trường Hỗn Sắc*) hỗ trợ Solo/Party 2–4p trên `instanceId` sẵn có.",
+        "`c–d)` Nhiệm vụ 4 tuyến (Chính / Phụ / Ngày-Tuần `UTC+7` / Bí Mật) và vòng lặp giữ chân ngắn-trung-dài hạn (Set 4/6 món + 16 Exotic + Codex + Thăng Hoa).",
+        "`e)` Kinh tế 3 đơn vị (**Vàng / Tinh Thể Khóa / Ngọc Sắc Quang**), bể hút chống lạm phát & Shop **Non-P2W** (Skin/Thẻ Tháng/Chroma Pass/Tiện ích; **chưa nối cổng thanh toán thật**).",
+        "`f)` Ma trận tác động codebase và **3 Phương Án (`A: Lean Core Loop`, `B: Live-RPG Chuẩn — Khuyến nghị`, `C: Full Endgame Expansion`)** kèm ưu/nhược điểm rõ ràng."
+      ],
+      "bullets": [
+        {
+          "text": "Hoàn thiện [docs/DESIGN_RESEARCH.md](docs/DESIGN_RESEARCH.md): Phân tích cơ chế giữ chân, phân khu bãi săn, sự kiện theo giờ/vé, dungeon phòng ngẫu nhiên, khám phá bí mật & phá khóa yếu điểm của **MU Online**, **Soul Knight**, **Sea of Stars**; tổng hợp thành thiết kế trừu tượng 100% nguyên bản cho **PIXTEL / Aethel-16** (tuyệt đối không sao chép tên riêng/bản đồ/lore/art).",
+          "depth": 0
+        },
+        {
+          "text": "Hoàn thiện [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) đầy đủ 6 mục `a–f`:",
+          "depth": 0
+        },
+        {
+          "text": "`a)` Phân vùng bãi farm `XP / Craft / Elite` Lv 1–50 & **Boss Thế Giới hồi sinh theo lịch UTC+7** làm mắt xích tài nguyên chứ không kết thúc game.",
+          "depth": 1
+        },
+        {
+          "text": "`b)` **Khe Nứt Lăng Kính** (`Chroma Rift` phòng ngẫu nhiên + 3 Thẻ Sắc Quang + Biến Dị ngày) & **Hầm Ngục Sự Kiện Theo Giờ/Vé** (*Pháo Đài Phai Sắc* & *Quảng Trường Hỗn Sắc*) hỗ trợ Solo/Party 2–4p trên `instanceId` sẵn có.",
+          "depth": 1
+        },
+        {
+          "text": "`c–d)` Nhiệm vụ 4 tuyến (Chính / Phụ / Ngày-Tuần `UTC+7` / Bí Mật) và vòng lặp giữ chân ngắn-trung-dài hạn (Set 4/6 món + 16 Exotic + Codex + Thăng Hoa).",
+          "depth": 1
+        },
+        {
+          "text": "`e)` Kinh tế 3 đơn vị (**Vàng / Tinh Thể Khóa / Ngọc Sắc Quang**), bể hút chống lạm phát & Shop **Non-P2W** (Skin/Thẻ Tháng/Chroma Pass/Tiện ích; **chưa nối cổng thanh toán thật**).",
+          "depth": 1
+        },
+        {
+          "text": "`f)` Ma trận tác động codebase và **3 Phương Án (`A: Lean Core Loop`, `B: Live-RPG Chuẩn — Khuyến nghị`, `C: Full Endgame Expansion`)** kèm ưu/nhược điểm rõ ràng.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "docs/DESIGN_RESEARCH.md",
+        "docs/GAME_DESIGN.md",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        "public/sitemap.xml",
+        "public/robots.txt",
+        ".brain/*"
+      ],
+      "filesText": "`docs/DESIGN_RESEARCH.md`, `docs/GAME_DESIGN.md`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `public/sitemap.xml`, `public/robots.txt`, `.brain/*`",
+      "verified": "Đã chạy `npm run build:wiki`, `npm run typecheck`, `npm run build`, `npm test`, `node scripts/check-secrets.mjs`, `python .agents/skills/project-brain/scripts/brain.py lint` và `git diff --check b2de500` (không thay đổi bất kỳ dòng code gameplay nào).",
+      "handoff": "**Đang dừng tại Mục 4** chờ người dùng duyệt lựa chọn Phương án (`A` / `B` / `C`) trước khi triển khai Mục 5 (`vùng/bãi farm → nhiệm vụ → dungeon → vòng lặp → kinh tế/gói nạp`).",
+      "nextSteps": "Chờ duyệt Phương án tại Mục 4 rồi tạo các nhánh PR nối tiếp theo đúng thứ tự Mục 5."
+    },
     {
       "id": "2026-12-04-thiet-ke-lai-gameplay-muc-1-dai-tu-font-tien",
       "rawTimestamp": "2026-12-04 18:30",

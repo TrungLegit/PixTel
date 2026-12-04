@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-04T11:31:07.760921+00:00*
+*Generated: 2026-12-04T11:37:01.437478+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -8,7 +8,7 @@
 - **src/** (241 files)
 - **public/** (43 files)
 - **.agents/** (38 files)
-- **docs/** (27 files)
+- **docs/** (29 files)
 - **tests/** (24 files)
 
 ## Central Nodes
@@ -24,21 +24,21 @@
 - `decision:20261201071614-add-runtime-portals-over` (decision, 16 links): Implement level-gated portal interactions and map-scoped drop lookup using current biome regions, preserving the existing seamless WorldMap and coordinate-based saves until dedicated map-instance generation is safe.
 
 ## Recent Decisions
+- **Redesign Steps 2-3 Proposal (Awaiting Step 4 Approval)** (`decision:20261204113659-redesign-steps-23-proposal`): Authored DESIGN_RESEARCH.md and GAME_DESIGN.md presenting Lean (A), Balanced Live-RPG (B recommended), and Full Expansion (C) options without modifying gameplay code
 - **Redesign Step 1 Typography Pairing (Be Vietnam Pro + Pixelify Sans)** (`decision:20261204113106-redesign-step-1-typography`): Separated Be Vietnam Pro (SIL OFL) for readable Vietnamese UI/prose/Wiki from Pixelify Sans/PixTel Digits for numeric counters and badges, with even >=12px sizes and user font scale presets
 - **Phase 6 Wiki Completion (8/8)** (`decision:20261204111328-phase-6-wiki-completion`): Completed Phase 6 multi-entry /wiki SPA, auto-catalog, 6 guides, unauthenticated live endpoints without PII leak, SEO sitemap, and full E2E verification
 - **Complete Phase 7 LiveOps Architecture (10/10)** (`decision:20261204102522-complete-phase-7-liveops`): Delivered 10 stacked Phase 7 branches on 767a5dc: Mailbox safe-claim (partialClaim + save_sync), UTC+7 7-day attendance with class-aware Day 3/7 & gold catch-up, server-counted Live Events with bag->Mailbox fallback & non-tradable exclusives, rate-limited Gift Codes, admin CRUD/b
 - **Phase 3 Server-Authoritative Escrow Trading, Guilds & [G]/[K] UI Split** (`decision:20261204083425-phase-3-serverauthoritative-escrow`): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
-- **Complete Phase 4 Map Registry, Server Loot/Pity & Migration** (`decision:20261204063529-complete-phase-4-map`): Completed all 15/15 Phase 4 deliverables across 4 stacked branches (4.1 9x4 server loot/pity, 4.2 JSON/CSV export & BALANCE.md, 4.3 Town save migration & backup/rollback, 4.4 consolidated suite & 100k Monte Carlo <= 5 sigma).
 
 ## Stale Files (Need Re-reading)
 - `file:.brain/INDEX.md` (.brain/INDEX.md)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)
 - `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
 - `file:DEV_LOG.md` (DEV_LOG.md)
+- `file:public/data/wiki-changelog.json` (public/data/wiki-changelog.json)
 - `file:index.html` (index.html)
 - `file:package-lock.json` (package-lock.json)
 - `file:package.json` (package.json)
-- `file:public/data/wiki-changelog.json` (public/data/wiki-changelog.json)
 - `file:src/game.ts` (src/game.ts)
 - `file:src/main.ts` (src/main.ts)
 - `file:src/ui/AttendanceModal.ts` (src/ui/AttendanceModal.ts)
@@ -83,3 +83,4 @@
 - `file:src/graphics/tileRenderer.ts` (src/graphics/tileRenderer.ts)
 - `file:src/ui/HUD.ts` (src/ui/HUD.ts)
 - `file:src/ui/HomeScreen.ts` (src/ui/HomeScreen.ts)
+- `file:src/ui/InventoryModal.ts` (src/ui/InventoryModal.ts)

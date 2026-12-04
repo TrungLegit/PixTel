@@ -9,8 +9,8 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9-alpha` — Hoàn tất **Phase 4 (`15/15`)**, **Phase 3 (`10/10`)**, **Phase 7 (`10/10`)**, **Phase 6 (`8/8`)**, và **Thiết Kế Lại Gameplay — Bước 1 (Font chữ & Khả năng đọc tiếng Việt toàn UI/Canvas/Wiki + `docs/CREDITS.md`)** (đang chuẩn bị tài liệu Thiết kế Mục 2–3 trước khi dừng chờ duyệt tại Mục 4)
-- **Mốc code trên `main` & các nhánh stacked:** `main` (`af10020`, sync `c533da3` + Render/API hardening); Phase 4 (`405e05f`..`feat/phase4-4-tests-checklist-15of15`); Phase 3 (`d9655ec`..`767a5dc`); Phase 7 (`b5d3123`..`4409f1f`); Phase 6 (`3d5becf`..`c286b6e` `feat/phase6-7-wiki-tests-contributing`); Redesign Step 1 (`feat/redesign-1-font-readability`)
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9-alpha` — Hoàn tất **Phase 4 (`15/15`)**, **Phase 3 (`10/10`)**, **Phase 7 (`10/10`)**, **Phase 6 (`8/8`)**, và **Thiết Kế Lại Gameplay Mục 1–3 (`docs/CREDITS.md`, Before/After Font Readability, `docs/DESIGN_RESEARCH.md`, `docs/GAME_DESIGN.md`) — ĐANG DỪNG TẠI MỤC 4 CHỜ DUYỆT PHƯƠNG ÁN (A/B/C)**
+- **Mốc code trên `main` & các nhánh stacked:** `main` (`af10020`, sync `c533da3` + Render/API hardening); Phase 4 (`405e05f`..`feat/phase4-4-tests-checklist-15of15`); Phase 3 (`d9655ec`..`767a5dc`); Phase 7 (`b5d3123`..`4409f1f`); Phase 6 (`3d5becf`..`c286b6e` `feat/phase6-7-wiki-tests-contributing`); Redesign Step 1 (`b2de500` `feat/redesign-1-font-readability`); Redesign Steps 2–3 (`docs/redesign-2-3-research-and-game-design` HEAD)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
   - **Phase 6 — Bách Khoa Toàn Thư `/wiki` (`8/8` HOÀN TẤT):**
@@ -103,6 +103,22 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 18:38] — Antigravity — Thiết Kế Lại Gameplay Mục 2–3: Nghiên Cứu Cơ Chế RPG & Đề Xuất Thiết Kế Toàn Diện (`DESIGN_RESEARCH` + `GAME_DESIGN`)
+- **Commit / Branch:** `docs/redesign-2-3-research-and-game-design` (trên `feat/redesign-1-font-readability` `b2de500`)
+- **Giai đoạn / Version:** `PIXTEL v3.9-alpha` — Redesign Steps 2–3 (Documentation Only, Paused at Step 4 Approval Gate)
+- **Đã làm (Done):**
+  - Hoàn thiện [docs/DESIGN_RESEARCH.md](docs/DESIGN_RESEARCH.md): Phân tích cơ chế giữ chân, phân khu bãi săn, sự kiện theo giờ/vé, dungeon phòng ngẫu nhiên, khám phá bí mật & phá khóa yếu điểm của **MU Online**, **Soul Knight**, **Sea of Stars**; tổng hợp thành thiết kế trừu tượng 100% nguyên bản cho **PIXTEL / Aethel-16** (tuyệt đối không sao chép tên riêng/bản đồ/lore/art).
+  - Hoàn thiện [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) đầy đủ 6 mục `a–f`:
+    - `a)` Phân vùng bãi farm `XP / Craft / Elite` Lv 1–50 & **Boss Thế Giới hồi sinh theo lịch UTC+7** làm mắt xích tài nguyên chứ không kết thúc game.
+    - `b)` **Khe Nứt Lăng Kính** (`Chroma Rift` phòng ngẫu nhiên + 3 Thẻ Sắc Quang + Biến Dị ngày) & **Hầm Ngục Sự Kiện Theo Giờ/Vé** (*Pháo Đài Phai Sắc* & *Quảng Trường Hỗn Sắc*) hỗ trợ Solo/Party 2–4p trên `instanceId` sẵn có.
+    - `c–d)` Nhiệm vụ 4 tuyến (Chính / Phụ / Ngày-Tuần `UTC+7` / Bí Mật) và vòng lặp giữ chân ngắn-trung-dài hạn (Set 4/6 món + 16 Exotic + Codex + Thăng Hoa).
+    - `e)` Kinh tế 3 đơn vị (**Vàng / Tinh Thể Khóa / Ngọc Sắc Quang**), bể hút chống lạm phát & Shop **Non-P2W** (Skin/Thẻ Tháng/Chroma Pass/Tiện ích; **chưa nối cổng thanh toán thật**).
+    - `f)` Ma trận tác động codebase và **3 Phương Án (`A: Lean Core Loop`, `B: Live-RPG Chuẩn — Khuyến nghị`, `C: Full Endgame Expansion`)** kèm ưu/nhược điểm rõ ràng.
+- **File chính đã sửa / thêm:** `docs/DESIGN_RESEARCH.md`, `docs/GAME_DESIGN.md`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `public/sitemap.xml`, `public/robots.txt`, `.brain/*`
+- **Kiểm tra (Verified):** Đã chạy `npm run build:wiki`, `npm run typecheck`, `npm run build`, `npm test`, `node scripts/check-secrets.mjs`, `python .agents/skills/project-brain/scripts/brain.py lint` và `git diff --check b2de500` (không thay đổi bất kỳ dòng code gameplay nào).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** **Đang dừng tại Mục 4** chờ người dùng duyệt lựa chọn Phương án (`A` / `B` / `C`) trước khi triển khai Mục 5 (`vùng/bãi farm → nhiệm vụ → dungeon → vòng lặp → kinh tế/gói nạp`).
+- **Gợi ý bước tiếp theo (Next Steps):** Chờ duyệt Phương án tại Mục 4 rồi tạo các nhánh PR nối tiếp theo đúng thứ tự Mục 5.
 
 ### [2026-12-04 18:30] — Antigravity — Thiết Kế Lại Gameplay Mục 1: Đại Tu Font Tiếng Việt, Tương Phản WCAG AA, Cỡ Chữ Tùy Chỉnh & Before/After
 - **Commit / Branch:** `feat/redesign-1-font-readability` (trên `feat/phase6-7-wiki-tests-contributing` `c286b6e`)
