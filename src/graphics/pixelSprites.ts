@@ -5,6 +5,7 @@ import { EXPANSION_MAPS, getExpansionMapPalette } from "../data/maps";
 import type { BiomeId, ClassId, ExpansionMapId, HeroVisualLoadout } from "../data/types";
 import { buildAllNpcSprites, buildDynamicHeroFrames } from "./heroSprites";
 import { buildPa1SummonCompiledMap } from "./npcModels";
+import { buildPa1LegacyTotemSprites } from "./pillarModels";
 import { getPixelfxHeroCompiled } from "./pixelfxHeroModels";
 import { buildRichBuildings, buildRichInteractables, buildRichTileSet, type RichTileSet } from "./worldSprites";
 
@@ -549,34 +550,10 @@ function buildLoreAndTotemSprites() {
     return c;
   };
 
-  const mkArenaTotem = (col: string | null) => {
-    const { c, ctx } = makeCanvas(16, 24);
-    ctx.fillStyle = "#0e0c18";
-    ctx.fillRect(3, 17, 10, 6);
-    ctx.fillRect(5, 4, 6, 15);
-    ctx.fillStyle = col ? "#4d5678" : "#3a3d47";
-    ctx.fillRect(4, 18, 8, 4);
-    ctx.fillStyle = col ?? "#666b7a";
-    ctx.fillRect(6, 5, 4, 13);
-    if (col) {
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(7, 6, 2, 9);
-    }
-    return c;
-  };
-
   return {
     loreUnread: mkLoreTablet(false),
     loreRead: mkLoreTablet(true),
-    totemOff: mkArenaTotem(null),
-    totem_fire: mkArenaTotem("#ff4433"),
-    totem_ice: mkArenaTotem("#38e8ff"),
-    totem_nature: mkArenaTotem("#44ee88"),
-    totem_volt: mkArenaTotem("#ffee44"),
-    totem_void: mkArenaTotem("#b266ff"),
-    totem_chroma: mkArenaTotem("#ff66c4"),
-    totem_wind: mkArenaTotem("#5ef2d6"),
-    totem_quake: mkArenaTotem("#ff9933"),
+    ...buildPa1LegacyTotemSprites(),
   };
 }
 

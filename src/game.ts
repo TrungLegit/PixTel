@@ -64,6 +64,7 @@ export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
 import { sprites } from "./graphics/pixelSprites";
 import { drawPa1Drone, drawPa1Npc, drawPa1Turret } from "./graphics/npcModels";
 import { drawPa1CampChest, drawPa1GachaAltar, drawPa1StashChest } from "./graphics/chestModels";
+import { drawPa1ArenaTotem, drawPa1Waypoint } from "./graphics/pillarModels";
 import type { InteractFocusMode } from "./graphics/interactHighlight";
 import { drawItemIcon } from "./graphics/itemIcons";
 import { TileRenderer } from "./graphics/tileRenderer";
@@ -3957,36 +3958,64 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Chroma Waypoints
+    // Chroma Waypoints (PA1 9-theme healing & respawn obelisks)
     for (const wp of WAYPOINTS) {
       if (this.world.mapId) continue;
       const wx = wp.tx * TILE_SIZE + 8;
       const wy = wp.ty * TILE_SIZE + 10;
       const sx = Math.round(wx - camX);
       const sy = Math.round(wy - camY);
-      if (sx < -32 || sy < -40 || sx > VIEW_W + 32 || sy > VIEW_H + 40) continue;
+      if (sx < -36 || sy < -52 || sx > VIEW_W + 36 || sy > VIEW_H + 52) continue;
       const unlocked = this.colorSys.unlockedWaypoints.has(wp.id);
+      const focusMode = this._getInteractFocusMode(
+        wx,
+        wy,
+        this.nearestInteractable?.kind === "waypoint" && this.nearestInteractable.wp.id === wp.id,
+        18
+      );
       drawList.push({
         y: wy,
         draw: () => {
-          const img = unlocked ? sprites.interactables.waypointOn : sprites.interactables.waypointOff;
-          ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 4));
+          drawPa1Waypoint(ctx, {
+            x: sx,
+            y: sy + 2,
+            theme: wp.biome,
+            unlocked,
+            isRespawnPoint: this.player.respawnWaypointId === wp.id,
+            time: this.time,
+            focusMode,
+          });
         },
       });
     }
     if (this.world.mapId) {
-      for (const waypoint of EXPANSION_MAPS[this.world.mapId].waypoints) {
+      const activeMapId = this.world.mapId;
+      for (const waypoint of EXPANSION_MAPS[activeMapId].waypoints) {
         const wx = waypoint.tx * TILE_SIZE + 8;
         const wy = waypoint.ty * TILE_SIZE + 10;
         const sx = Math.round(wx - camX);
         const sy = Math.round(wy - camY);
-        if (sx < -32 || sy < -40 || sx > VIEW_W + 32 || sy > VIEW_H + 40) continue;
-        const unlocked = this.unlockedMapWaypointsByMap.get(this.world.mapId)?.has(waypoint.id) ?? false;
+        if (sx < -36 || sy < -52 || sx > VIEW_W + 36 || sy > VIEW_H + 52) continue;
+        const unlocked = this.unlockedMapWaypointsByMap.get(activeMapId)?.has(waypoint.id) ?? false;
+        const focusMode = this._getInteractFocusMode(
+          wx,
+          wy,
+          this.nearestInteractable?.kind === "map_waypoint" &&
+            this.nearestInteractable.waypoint.id === waypoint.id,
+          18
+        );
         drawList.push({
           y: wy,
           draw: () => {
-            const img = unlocked ? sprites.interactables.waypointOn : sprites.interactables.waypointOff;
-            ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 4));
+            drawPa1Waypoint(ctx, {
+              x: sx,
+              y: sy + 2,
+              theme: activeMapId,
+              unlocked,
+              isRespawnPoint: this.player.respawnWaypointId === waypoint.id,
+              time: this.time,
+              focusMode,
+            });
           },
         });
       }
@@ -4062,30 +4091,28 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Arena Chroma Totems (spawned during World Boss The Eraser Phase 2 Classic & Phase 3 Primordial!)
+    // Arena Chroma Totems (PA1 9-element sculpted shrines during World Boss The Eraser)
     for (const totem of this.spawner.arenaTotems) {
       const sx = Math.round(totem.x - camX);
       const sy = Math.round(totem.y - camY);
-      if (sx < -28 || sy < -32 || sx > VIEW_W + 28 || sy > VIEW_H + 32) continue;
+      if (sx < -28 || sy < -40 || sx > VIEW_W + 28 || sy > VIEW_H + 40) continue;
+      const inStrikeRange = !totem.lit && Math.hypot(this.player.x - totem.x, this.player.y - totem.y) <= 44;
+      const focusMode = totem.lit
+        ? "none"
+        : this._getInteractFocusMode(totem.x, totem.y, inStrikeRange, 16);
       drawList.push({
         y: totem.y,
         draw: () => {
-          const img = totem.lit
-            ? sprites.interactables[`totem_${totem.element}`]
-            : sprites.interactables.totemOff;
-          ctx.drawImage(img, sx - 8, sy - 20);
-          const tCol = ELEMENT_META[totem.element].color;
-          if (!totem.lit) {
-            const tw = textWidth("HIT!", "mini");
-            const lx = Math.round(sx - tw / 2);
-            const ly = sy - 28 + Math.round(Math.sin(this.time * 8) * 1);
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(lx - 1, ly - 1, tw + 2, 7);
-            ctx.fillStyle = tCol;
-            rasterText("HIT!", "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
-            // Colored crystal core preview so player knows which of the 8 elements this Totem grants!
-            ctx.fillRect(sx - 2, sy - 14, 4, 4);
-          }
+          drawPa1ArenaTotem(ctx, {
+            x: sx,
+            y: sy + 2,
+            element: totem.element,
+            lit: totem.lit,
+            hitFlash: totem.hitFlash > 0,
+            focusMode,
+            showHitBadge: !totem.lit,
+            time: this.time,
+          });
         },
       });
     }

@@ -19,6 +19,7 @@ import {
   tileFbm,
 } from "./pixelCraft";
 import { buildPa1LegacyChestSprites } from "./chestModels";
+import { buildPa1LegacyWaypointSprites } from "./pillarModels";
 
 export interface RichTileSet {
   grounds: HTMLCanvasElement[]; // 4 seamless 16x16 biome variants
@@ -1010,67 +1011,6 @@ export function buildRichBuildings() {
 // 7. HIGH-CRAFT INTERACTABLES (Waypoints, Chests & Faceted Ore/Crystal Nodes)
 // =========================================================================
 
-function buildWaypointSprite(active: boolean): HTMLCanvasElement {
-  const b = new PixelBuf(28, 44);
-  const stone = active
-    ? hueRamp(5, { hue: 224, sat: 0.34, lightMin: 0.2, lightMax: 0.8, shift: 20 })
-    : hueRamp(5, { hue: 220, sat: 0.08, lightMin: 0.2, lightMax: 0.68, shift: 10 });
-  const cyanR = hueRamp(4, { hue: 188, sat: 0.94, lightMin: 0.32, lightMax: 0.92 });
-  const magR = hueRamp(4, { hue: 320, sat: 0.9, lightMin: 0.32, lightMax: 0.88 });
-  const gold = hexToU32("#ffe066");
-  const white = hexToU32("#ffffff");
-  const out = hexToU32("#0e0c18");
-
-  // Ornate stepped stone pedestal
-  b.litEllipse(14, 37, 11, 4.5, stone);
-  b.rect(5, 31, 18, 6, stone[1]);
-  b.rect(5, 31, 9, 5, stone[3]);
-  b.rect(7, 29, 14, 3, stone[2]);
-  b.rect(7, 29, 7, 2, stone[4]);
-  // Pedestal etched runes
-  for (let x = 8; x <= 19; x += 3) {
-    b.rect(x, 33, 2, 2, active ? (x % 2 === 0 ? cyanR[3] : gold) : stone[0]);
-  }
-
-  // Sculpted Tapered Obelisk Spire
-  for (let y = 5; y <= 29; y++) {
-    const u = (y - 5) / 24;
-    const hw = y < 10 ? 0.8 + (y - 5) * 0.72 : 4.4 - (u - 0.2) * 0.8;
-    for (let x = Math.round(14 - hw); x <= Math.round(14 + hw); x++) {
-      if (active) {
-        const isLeft = x < 14;
-        const ramp = isLeft ? cyanR : magR;
-        const bandIdx = y < 12 ? 3 : y < 20 ? 2 : 1;
-        b.pset(x, y, ramp[bandIdx]);
-      } else {
-        const idx = x < 13 ? 3 : x < 16 ? 2 : 1;
-        b.pset(x, y, stone[idx]);
-      }
-    }
-  }
-  // Vertical specular ridge & pulsing chroma band
-  if (active) {
-    b.line(12, 7, 12, 27, white);
-    b.line(13, 6, 13, 26, cyanR[3]);
-    b.rect(11, 15, 6, 2, gold);
-    b.rect(12, 15, 2, 2, white);
-    // Floating prism shards flanking active obelisk!
-    b.rect(5, 14, 2, 4, cyanR[3]);
-    b.pset(5, 14, white);
-    b.rect(21, 16, 2, 4, magR[3]);
-    b.pset(21, 16, white);
-  } else {
-    // Cracked dormant seams
-    b.line(11, 14, 15, 17, stone[0]);
-    b.line(15, 21, 12, 24, stone[0]);
-  }
-
-  b.smoothEdge();
-  b.applyRimLight(active ? white : stone[4], 0.22, 0.22);
-  b.applySelout(active ? hexToU32("#2c4270") : stone[0], out, 0.34);
-  return b.toCanvas();
-}
-
 function buildResourceNodeSprite(kind: "iron" | "quartz" | "amber" | "void"): HTMLCanvasElement {
   const b = new PixelBuf(24, 24);
   const stone =
@@ -1131,9 +1071,10 @@ function buildResourceNodeSprite(kind: "iron" | "quartz" | "amber" | "void"): HT
 
 export function buildRichInteractables() {
   const legacyChests = buildPa1LegacyChestSprites();
+  const legacyWaypoints = buildPa1LegacyWaypointSprites();
   return {
-    waypointOff: buildWaypointSprite(false),
-    waypointOn: buildWaypointSprite(true),
+    waypointOff: legacyWaypoints.waypointOff,
+    waypointOn: legacyWaypoints.waypointOn,
     chestLocked: legacyChests.chestLocked,
     chestUnlocked: legacyChests.chestUnlocked,
     chestOpened: legacyChests.chestOpened,

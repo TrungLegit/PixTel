@@ -88,6 +88,21 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-04 13:32] — Antigravity — Graphics Phase PR 3 (`gfx/03-waypoints-totems`): Nâng Cấp 9 Theme Trụ Waypoint / Hồi Máu & 9 Totem Nguyên Tố Đấu Trường (PA 1)
+- **Branch / Commit:** `gfx/03-waypoints-totems` (stacked trên `gfx/02-chests` @ `35bf772`)
+- **Phạm vi:** PR 3/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.
+- **Đã làm:**
+  - Tạo [src/graphics/pillarModels.ts](src/graphics/pillarModels.ts):
+    - **9-Theme Chroma Waypoints / Trụ Hồi Máu (`32×48`):** kiến trúc cột đá cổ ngữ + họa tiết đế/thân đặc thù cho đủ 9 `MapId` (`town` vàng kim, `meadow` rêu xanh, `quartz` tinh thể lục lam, `amber` hổ phách đồng thau, `ruins` cổ ngữ tím, `marsh` đầm lầy bào tử, `beach` san hô cát trắng, `ice_cave` băng giá, `volcano` dung nham obsidian); hỗ trợ 3 trạng thái: `dormant` (nứt xám nhấp nháy yếu), Hover `[F]` (`rimCanvas` + reticle + hạt hồi máu `+` xanh ngọc), và `activated` (tinh thể lơ lửng 4-frame + quỹ đạo shard + vương miện Respawn vàng khi là `player.respawnWaypointId`).
+    - **9 Elemental Arena Totems (`22×30`):** trụ đấu trường World Boss The Eraser cho đủ 9 nguyên tố (`fire`, `ice`, `nature`, `volt`, `prism`, `void`, `chroma`, `wind`, `quake`), có lõi ngọc màu nhận diện ngay khi `unlit` + badge `HIT!`, `rimCanvas`/chớp trắng khi `hitFlash > 0`, và cột năng lượng 4-frame khi `lit`.
+  - Cập nhật [src/graphics/worldSprites.ts](src/graphics/worldSprites.ts), [src/graphics/pixelSprites.ts](src/graphics/pixelSprites.ts), và [src/game.ts](src/game.ts): giữ tương thích atlas `waypointOff/On` & `totemOff/totem_<el>`, giữ magic circle back-layer `waypoint-pad`, và nối `drawPa1Waypoint` + `drawPa1ArenaTotem` cho cả map legacy & 4 expansion maps.
+  - Thêm Suite `20d` trong [tests/featureTests.ts](tests/featureTests.ts) và xuất/kiểm duyệt [docs/media/graphics-after/pr3-waypoints-totems-before-after.png](docs/media/graphics-after/pr3-waypoints-totems-before-after.png).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS.
+  - `npm test` — **35/35** feature suites PASS (gồm Suite `20d` kiểm tra đủ 9 theme Waypoint & 9 Totem Nguyên Tố).
+  - `npm run build` — PASS (`game-graphics`: `178.18 kB / gzip: 50.59 kB`, `+1.74 kB` gzip so với PR 2; `index.js`: `234.72 kB / gzip: 70.09 kB`).
+- **Lưu ý / Handoff:** PR 4 (`gfx/04-portals`) sẽ fork từ `gfx/03-waypoints-totems` để thay toàn bộ cổng `fillRect 14×8` bằng vòm đá cổ ngữ xoáy năng lượng theo biome đích.
+
 ### [2026-12-04 13:27] — Antigravity — Graphics Phase PR 2 (`gfx/02-chests`): Nâng Cấp Rương 6 Phẩm Chất, Rương Cá Nhân & Đài Gacha Mùa (PA 1)
 - **Branch / Commit:** `gfx/02-chests` (stacked trên `gfx/01-npcs` @ `fc2fe22`)
 - **Phạm vi:** PR 2/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.

@@ -89,6 +89,12 @@ import {
   getPa1GachaFrame,
   getPa1StashFrame,
 } from "../src/graphics/chestModels";
+import {
+  drawPa1ArenaTotem,
+  drawPa1Waypoint,
+  getPa1TotemFrame,
+  getPa1WaypointFrame,
+} from "../src/graphics/pillarModels";
 import { ATLAS_PRESETS, PIXELFX_MODS } from "../src/vfx/vfxManager";
 import { createFrame, createFx } from "../src/vfx/pixelfx/core/index.js";
 import fs from "node:fs";
@@ -4515,6 +4521,74 @@ async function runAsyncSuitesAndPrint() {
     assert.ok(typeof targetChest.openedAt === "number", "Opening a camp chest records openedAt for the 2-frame transition");
 
     results.push("PASS · Graphics Phase PR 2: PA1 6-Rarity Chests, Opening Transition, Stash & Gacha Altar");
+  }
+
+  // =========================================================================
+  // SUITE 20d: GRAPHICS PHASE PR 3 — 9-THEME WAYPOINTS & 9-ELEMENT ARENA TOTEMS
+  // =========================================================================
+  {
+    sprites.init();
+    assert.ok(sprites.interactables.waypointOff && sprites.interactables.waypointOn);
+    assert.ok(sprites.interactables.totemOff && sprites.interactables.totem_fire && sprites.interactables.totem_quake);
+
+    const mapIds = ["town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano"] as const;
+    const wpActiveSet = new Set<HTMLCanvasElement>();
+    for (const id of mapIds) {
+      const dormant = getPa1WaypointFrame(id, "dormant", 0);
+      const act0 = getPa1WaypointFrame(id, "activated", 0);
+      const act2 = getPa1WaypointFrame(id, "activated", 2);
+      assert.equal(act0.w, 32);
+      assert.equal(act0.h, 48);
+      assert.notEqual(dormant.colorCanvas, act0.colorCanvas, `${id} dormant vs activated distinct`);
+      assert.notEqual(act0.colorCanvas, act2.colorCanvas, `${id} crystal floats across 4 frames`);
+      assert.ok(act0.rimCanvas && act0.lightCanvas);
+      wpActiveSet.add(act0.colorCanvas);
+    }
+    assert.equal(wpActiveSet.size, 9, "All 9 map/biome Waypoints bake unique theme models");
+
+    const totemLitSet = new Set<HTMLCanvasElement>();
+    for (const el of ALL_ELEMENTS) {
+      const unlit = getPa1TotemFrame(el, "unlit", 0);
+      const lit0 = getPa1TotemFrame(el, "lit", 0);
+      const lit2 = getPa1TotemFrame(el, "lit", 2);
+      assert.equal(lit0.w, 22);
+      assert.equal(lit0.h, 30);
+      assert.notEqual(unlit.colorCanvas, lit0.colorCanvas);
+      assert.notEqual(lit0.colorCanvas, lit2.colorCanvas);
+      assert.ok(lit0.whiteCanvas && lit0.rimCanvas && lit0.lightCanvas);
+      totemLitSet.add(lit0.colorCanvas);
+    }
+    assert.equal(totemLitSet.size, ALL_ELEMENTS.length, "All elements bake unique PA1 arena totem models");
+
+    const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
+    const mockCtx = mockCv.getContext("2d")!;
+    drawPa1Waypoint(mockCtx, {
+      x: 40,
+      y: 60,
+      theme: "quartz",
+      unlocked: true,
+      isRespawnPoint: true,
+      time: 0.4,
+      focusMode: "active",
+    });
+    drawPa1ArenaTotem(mockCtx, {
+      x: 90,
+      y: 60,
+      element: "fire",
+      lit: false,
+      hitFlash: true,
+      focusMode: "hover",
+      time: 0.4,
+    });
+    drawPa1ArenaTotem(mockCtx, {
+      x: 130,
+      y: 60,
+      element: "void",
+      lit: true,
+      time: 0.4,
+    });
+
+    results.push("PASS · Graphics Phase PR 3: PA1 9-Theme Healing Waypoints & Elemental Arena Totems");
   }
 
   // =========================================================================
