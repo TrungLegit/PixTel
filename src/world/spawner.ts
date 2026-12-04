@@ -173,7 +173,7 @@ export class WorldSpawner {
 
     const bossId = isSanctum
       ? map.bossIds[0]
-      : map.bossIds.find((id) => !defeatedBossIds.has(id));
+      : map.bossIds.find((id) => !defeatedBossIds.has(`${mapId}:${id}`));
     if (bossId) {
       const bossPoint = map.waypoints[map.waypoints.length - 1] ?? map.spawnPoint;
       const def: CampDef = {

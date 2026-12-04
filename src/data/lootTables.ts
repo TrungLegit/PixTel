@@ -189,6 +189,7 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
       { itemId: "key_season_winter", chance: 0.06 },
       { itemId: "exo_wpn_thunder_halberd", chance: 0.025 },
       { itemId: "exo_helm_frost_gaze", chance: 0.025 },
+      { itemId: "exo_wpn_venom_claws", chance: 0.035 },
     ],
   },
   quartz_knight: {
@@ -910,7 +911,7 @@ function makeEnemyTable(mapId: MapId, enemyId: string): SourceLootTable {
 
   const targetByMap: Record<MapId, (Rarity | string)[]> = {
     town: [],
-    meadow: ["rare", "uncommon", "mat_warden_crest"],
+    meadow: ["rare", "mat_warden_crest"],
     beach: ["rare", "epic", "legendary", "mat_coral_pearl"],
     quartz: ["epic", "legendary", "exo_wpn_tesla_coilgun", "exo_helm_storm_crown", "mat_elder_core"],
     marsh: ["epic", "legendary", "mat_marsh_lotus", "exo_wpn_phantom_boomerang"],
@@ -1101,7 +1102,7 @@ function makeBossTable(mapId: MapId, bossId: string): SourceLootTable {
 
   const isBossOne = bossId === "boss_xing_warden" || mapId === "meadow";
   const isBossTwo = bossId === "boss_blight_root";
-  const isBossFour = bossId === "boss_the_eraser";
+  const isBossFour = bossId === "boss_the_eraser" || mapId === "ice_cave" || mapId === "dungeon_sanctum";
   const maxEquipmentTier = isBossOne ? 2 : isBossTwo ? 3 : isBossFour ? 5 : 4;
   const enhanceRange: [number, number] = isBossOne
     ? [0, 0]
@@ -1114,7 +1115,9 @@ function makeBossTable(mapId: MapId, bossId: string): SourceLootTable {
     ? { common: 25, uncommon: 55, rare: 20 }
     : isBossTwo
       ? { common: 12, uncommon: 34, rare: 46, epic: 8 }
-      : buildSourceQualityWeights(mapId, "boss");
+      : maxEquipmentTier <= 4
+        ? { uncommon: 16, rare: 44, epic: 40 }
+        : buildSourceQualityWeights(mapId, "boss");
 
   const guaranteedRaw = customGuaranteedByMap[mapId] ?? base.guaranteed ?? [];
   return {

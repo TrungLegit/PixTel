@@ -773,7 +773,10 @@ function computeMapSpawnForEnemy(enemy: EnemyDef, mapId: MapId): WikiEnemyMapSpa
       scaledLevel = expMap.enemyLevelRange[1];
     } else {
       const candidateCount = expMap.waypoints.slice(1).length + expMap.mines.length + expMap.chests.length;
-      const campCount = Math.min(candidateCount, Math.max(2, Math.round(expMap.spawnDensity * 4)));
+      const campCount =
+        mapId === "dungeon_sanctum"
+          ? 5
+          : Math.min(candidateCount, Math.max(2, Math.round(expMap.spawnDensity * 4)));
       const campIdx = expMap.enemyIds.findIndex((id, idx) => idx < campCount && id === enemy.id);
       if (campIdx >= 0) {
         scaledLevel = expMap.enemyLevelRange[0] + (campIdx % levelSpan);

@@ -118,6 +118,7 @@ import { runPhase6GuidesTests } from "./phase6GuidesTests";
 import { runPhase6LiveSeoTests } from "./phase6LiveSeoTests";
 import { runPhase6WikiTests } from "./phase6WikiTests";
 import { runRedesignFontTests } from "./redesignFontTests";
+import { runProgressiveMapNpcTests } from "./progressiveMapNpcTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -558,7 +559,7 @@ runTest("Phase 4 MapRegistry level gates and world-content references", () => {
 });
 
 runTest("Phase 4 expansion maps have unique, level-scaled catalog metadata", () => {
-  const expansionIds = ["marsh", "beach", "ice_cave", "volcano"] as const;
+  const expansionIds = ["marsh", "beach", "ice_cave", "volcano", "dungeon_sanctum"] as const;
   for (const id of expansionIds) {
     const map = EXPANSION_MAPS[id];
     assert.equal(map.id, id);
@@ -580,7 +581,7 @@ runTest("Phase 4 expansion maps have unique, level-scaled catalog metadata", () 
     for (const portal of map.portals) assert.ok(MAP_CATALOG[portal.toMapId]);
   }
   assert.deepEqual(Object.keys(MAP_CATALOG), [
-    "town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano",
+    "town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano", "dungeon_sanctum",
   ]);
   assert.equal(canEnterMap("ice_cave", 14), false);
   assert.equal(canEnterMap("ice_cave", 15), true);
@@ -588,7 +589,7 @@ runTest("Phase 4 expansion maps have unique, level-scaled catalog metadata", () 
 });
 
 runTest("Phase 4 expansion layouts are deterministic, distinct, and keep entrances walkable", () => {
-  const mapIds = ["marsh", "beach", "ice_cave", "volcano"] as const;
+  const mapIds = ["marsh", "beach", "ice_cave", "volcano", "dungeon_sanctum"] as const;
   const generated = mapIds.map((mapId) => generateMapInstanceLayout(mapId));
   const renderer = new TileRenderer();
   sprites.init();
@@ -710,7 +711,7 @@ runTest("Phase 4 portal interaction enforces level gates and teleports to destin
   });
   game.startNewGame("prism_knight", false, "Map Tester", false);
 
-  const portal = getMapPortal("town", "town_to_ruins");
+  const portal = getMapPortal("town", "town_to_meadow");
   assert.ok(portal);
   const startX = game.player.x;
   const startY = game.player.y;
@@ -718,15 +719,23 @@ runTest("Phase 4 portal interaction enforces level gates and teleports to destin
   game.interactNearest();
   assert.equal(game.player.x, startX);
   assert.equal(game.player.y, startY);
-  assert.match(toasts[toasts.length - 1], /Cần cấp 15/);
+  assert.match(toasts[toasts.length - 1], /Cần Lv 2/);
 
-  game.player.level = 15;
+  game.player.level = 2;
+  game.interactNearest();
+  assert.equal(game.currentMapId, "town", "Sealed portal still blocks without catalyst materials");
+  assert.match(toasts[toasts.length - 1], /Lõi Glitch/);
+
+  game.inv.addItem("mat_glitch_core", 3);
+  game.inv.addItem("mat_iron_ore", 2);
   game.interactNearest();
   const destination = WAYPOINTS.find((waypoint) => waypoint.id === portal.destinationWaypointId)!;
-  assert.equal(game.currentBiome, "ruins");
+  assert.equal(game.currentBiome, "meadow");
   assert.equal(game.player.x, destination.tx * TILE_SIZE + 8);
   assert.equal(game.player.y, destination.ty * TILE_SIZE + 8);
-  assert.match(toasts[toasts.length - 1], /Đã đến PHẾ TÍCH VÔ SẮC/);
+  assert.equal(game.inv.countItem("mat_glitch_core"), 0, "Seal materials consumed on unlock");
+  assert.equal(game.unlockedPortalIds.has("town_to_meadow"), true);
+  assert.match(toasts[toasts.length - 1], /Đã đến ĐỒNG CỎ XÁM/);
 });
 
 runTest("Phase 4 expansion portal switches isolated world, spawns map content, and returns to legacy map", () => {
@@ -743,7 +752,8 @@ runTest("Phase 4 expansion portal switches isolated world, spawns map content, a
   assert.equal(game.currentMapId, "town", "Undiscovered maps cannot be used for fast travel");
   assert.match(toasts[toasts.length - 1], /chưa được khám phá/i);
 
-  const enterPortal = MAP_REGISTRY.meadow.portals.find((portal) => portal.toMapId === "marsh")!;
+  const enterPortal = MAP_REGISTRY.meadow.portals.find((portal) => portal.toMapId === "beach")!;
+  game.player.level = 2;
   game.nearestInteractable = {
     kind: "portal",
     portal: enterPortal,
@@ -754,24 +764,27 @@ runTest("Phase 4 expansion portal switches isolated world, spawns map content, a
   };
   game.interactNearest();
   assert.equal(game.currentMapId, "town", "Expansion map portal preserves the active world below its level requirement");
-  assert.match(toasts[toasts.length - 1], /Cần cấp 6/);
+  assert.match(toasts[toasts.length - 1], /Cần cấp 3|Cần Lv 4/);
 
-  game.player.level = 6;
+  game.player.level = 4;
+  game.defeatedBossIds.add("boss_xing_warden");
+  game.inv.addItem("mat_warden_crest", 1);
+  game.inv.addItem("mat_ancient_sap", 2);
   game.interactNearest();
 
-  assert.equal(game.currentMapId, "marsh");
-  assert.equal(game.world.mapId, "marsh");
-  assert.equal(game.player.x, EXPANSION_MAPS.marsh.spawnPoint.tx * TILE_SIZE + 8);
+  assert.equal(game.currentMapId, "beach");
+  assert.equal(game.world.mapId, "beach");
+  assert.equal(game.player.x, EXPANSION_MAPS.beach.spawnPoint.tx * TILE_SIZE + 8);
   assert.ok(game.spawner.enemies.length > 0, "Expansion map portal initializes local enemies");
   assert.ok(game.spawner.enemies.some((enemy) => enemy.isBoss), "Expansion map portal initializes its configured boss");
   assert.ok(game.spawner.resources.length > 0, "Expansion map portal initializes local mines");
   assert.ok(game.spawner.chests.length > 0, "Expansion map portal initializes local chests");
   assert.ok(game.mapLoadingTimer > 0, "Map transition displays its loading overlay");
-  assert.equal(game.saveSys.load()?.mapId, "marsh", "Map transition persists the selected map");
-  const deepWaypoint = EXPANSION_MAPS.marsh.waypoints[1];
+  assert.equal(game.saveSys.load()?.mapId, "beach", "Map transition persists the selected map");
+  const deepWaypoint = EXPANSION_MAPS.beach.waypoints[1];
   game.nearestInteractable = {
     kind: "map_waypoint",
-    mapId: "marsh",
+    mapId: "beach",
     waypoint: deepWaypoint,
     unlocked: false,
     x: deepWaypoint.tx * TILE_SIZE + 8,
@@ -782,11 +795,11 @@ runTest("Phase 4 expansion portal switches isolated world, spawns map content, a
   game.interactNearest();
   assert.equal(game.player.respawnWaypointId, deepWaypoint.id, "Map-local waypoint becomes the respawn point");
   assert.ok(
-    game.saveSys.load()?.unlockedMapWaypointsByMap?.marsh?.includes(deepWaypoint.id),
+    game.saveSys.load()?.unlockedMapWaypointsByMap?.beach?.includes(deepWaypoint.id),
     "Map-local waypoint activation is saved by map"
   );
 
-  const exitPortal = EXPANSION_MAPS.marsh.portals[0];
+  const exitPortal = EXPANSION_MAPS.beach.portals[0];
   game.nearestInteractable = {
     kind: "portal",
     portal: exitPortal,
@@ -798,11 +811,11 @@ runTest("Phase 4 expansion portal switches isolated world, spawns map content, a
   game.interactNearest();
   assert.equal(game.currentMapId, "meadow");
   assert.equal(game.world.mapId, null);
-  assert.ok(game.discoveredMapIds.has("marsh") && game.discoveredMapIds.has("meadow"));
-  game.fastTravelToMap("marsh");
-  assert.equal(game.currentMapId, "marsh", "Discovered expansion maps support fast travel");
-  assert.equal(game.world.mapId, "marsh");
-  assert.ok(game.saveSys.load()?.discoveredMapIds?.includes("marsh"), "Discovered map state persists in saves");
+  assert.ok(game.discoveredMapIds.has("beach") && game.discoveredMapIds.has("meadow"));
+  game.fastTravelToMap("beach");
+  assert.equal(game.currentMapId, "beach", "Discovered expansion maps support fast travel");
+  assert.equal(game.world.mapId, "beach");
+  assert.ok(game.saveSys.load()?.discoveredMapIds?.includes("beach"), "Discovered map state persists in saves");
 });
 
 runTest("Phase 4 map safe-zone metadata prevents hostile damage", () => {
@@ -2294,8 +2307,14 @@ runTest("Hidden Items: exclusivity, Craft-Only, Boss-Only, unlocks & stats", () 
   const allHidden = Object.values(HIDDEN_ITEMS);
   assert.ok(allHidden.length >= 6, `At least 6 hidden items exist (${allHidden.length})`);
   assert.ok(
-    allHidden.every((it) => it.isHidden && (it.rarity === "epic" || it.rarity === "legendary")),
-    "All hidden items are Epic or Legendary with isHidden: true"
+    allHidden.every(
+      (it) =>
+        it.isHidden &&
+        (it.hiddenSource === "craft_only"
+          ? it.rarity === "epic" || it.rarity === "legendary"
+          : it.rarity === "uncommon" || it.rarity === "rare" || it.rarity === "epic" || it.rarity === "legendary")
+    ),
+    "All hidden items carry isHidden: true with craft_only Epic/Legendary and anti-snowball boss tiers"
   );
 
   const craftOnly = allHidden.filter((it) => it.hiddenSource === "craft_only");
@@ -2349,6 +2368,11 @@ runTest("Hidden Items: exclusivity, Craft-Only, Boss-Only, unlocks & stats", () 
   h.ctx.defeatedBossIds = defeatedBossIds;
   const warden = spawnDummyEnemy(h.spawner, h.player.x + 40, h.player.y, "boss_xing_warden");
   h.combat.damageEnemy(h.ctx, warden, 999999, false, "hit-cyan");
+  assert.ok(warden.hp > 0, "Boss single-hit Anti-OneShot cap prevents 1-shotting full HP Boss");
+  for (let hitIdx = 0; hitIdx < 10 && warden.hp > 0; hitIdx++) {
+    h.combat.damageEnemy(h.ctx, warden, 999999, false, "hit-cyan");
+  }
+  assert.ok(warden.hp <= 0, "Multi-hit sustained burst defeats boss_xing_warden");
   assert.ok(
     h.spawner.groundLoot.some((l) => l.item?.defId === "hid_boss_warden_mantle"),
     "Defeating boss_xing_warden spawns its exclusive boss_only hidden armor"
@@ -2372,6 +2396,8 @@ runTest("Hidden Items: exclusivity, Craft-Only, Boss-Only, unlocks & stats", () 
 
   // 5. Equipping hidden items updates recalculatePlayerStats() & passive flags
   const h2 = makeTestHarness("prism_knight");
+  h2.player.level = 15;
+  recalculatePlayerStats(h2.player, h2.inv, false);
   const baseAtk = h2.player.atk;
   h2.inv.addItem("hid_boss_eraser_edge", 1, 0);
   h2.inv.addItem("hid_craft_aethel_crown", 1, 0);
@@ -2933,6 +2959,7 @@ runTest("16 Core Items, Passives, 3-Piece Set Bonuses, Hidden Forge Recipes & Cu
 
   // 4c. Blood Shield + Cracked Pact + Undying Wall + Starfall Crit
   const kh = makeTestHarness("prism_knight");
+  kh.player.level = 15;
   const kfx = new ItemEffectSystem();
   kh.ctx.itemEffects = kfx;
   kh.inv.addItem("ar_bloodstone_plate", 1, 0);
@@ -6944,6 +6971,7 @@ async function runAsyncSuitesAndPrint() {
     await runPhase6LiveSeoTests(results);
     await runPhase6WikiTests(results);
     await runRedesignFontTests(results);
+    await runProgressiveMapNpcTests(results);
   }
 
   console.log("\n========================================================");

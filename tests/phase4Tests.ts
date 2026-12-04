@@ -24,6 +24,7 @@ import {
   MAP_CATALOG,
   MAP_REGISTRY,
 } from "../src/data/maps";
+import { getPortalUnlockRule } from "../src/data/portalRules";
 import type { LootSourceKind, MapId, QualityWeights, Rarity, SaveDataV2 } from "../src/data/types";
 import { TILE_SIZE, WAYPOINTS } from "../src/data/worldConfig";
 import { PixTelOpenWorldGame } from "../src/game";
@@ -292,8 +293,8 @@ function runPortalAndLevelGateSuite(results: string[]): void {
   const allMapIds = Object.keys(MAP_CATALOG) as MapId[];
   assert.deepEqual(
     allMapIds,
-    ["town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano"],
-    "All 9 MAP_CATALOG maps exist"
+    ["town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano", "dungeon_sanctum"],
+    "All 10 MAP_CATALOG maps exist"
   );
 
   const colorSys = new ColorRestorationSystem();
@@ -340,12 +341,19 @@ function runPortalAndLevelGateSuite(results: string[]): void {
         assert.equal(found.portal.id, portal.id);
       }
 
-      // Verify runtime portal blocking below minLevel & arrival at destination
+      // Verify runtime portal blocking below minLevel & escalating seal / stat gates + arrival at destination
       const toasts: string[] = [];
       const game = makeHeadlessGame(toasts);
       game.startNewGame("prism_knight", false, "PortalGateTester", false);
+      const unlockRule = getPortalUnlockRule(portal.id);
       if (sourceMapId !== "town") {
         game.player.level = 20;
+        if (sourceMapId === "dungeon_sanctum") {
+          game.player.allocatedStats = { str: 14, vit: 14, agi: 6, crt: 6 };
+          game.inv.equipment.weapon = { uid: 901, defId: "wpn_prism_halberd", enhanceLevel: 4, qty: 1 };
+          game.inv.equipment.armor = { uid: 902, defId: "arm_quartz_plate", enhanceLevel: 4, qty: 1 };
+          game.recalcPlayerStats(false);
+        }
         game.discoveredMapIds.add(sourceMapId);
         game.fastTravelToMap(sourceMapId);
         assert.equal(game.currentMapId, sourceMapId);
@@ -360,10 +368,39 @@ function runPortalAndLevelGateSuite(results: string[]): void {
         assert.equal(game.currentMapId, sourceMapId, `${portal.id} blocks under-leveled travel`);
         assert.equal(game.player.x, preX);
         assert.equal(game.player.y, preY);
-        assert.match(toasts[toasts.length - 1] ?? "", new RegExp(`Cần cấp ${targetMap.minLevel}`));
+        assert.match(
+          toasts[toasts.length - 1] ?? "",
+          new RegExp(`Cần (?:cấp ${targetMap.minLevel}|Lv ${unlockRule?.minLevel ?? targetMap.minLevel})`)
+        );
       }
 
-      game.player.level = Math.max(targetMap.minLevel, targetMap.recommendedLevel);
+      game.player.level = Math.max(
+        targetMap.minLevel,
+        targetMap.recommendedLevel,
+        unlockRule?.minLevel ?? 0
+      );
+      if (unlockRule) {
+        // Without fulfilling seal materials/boss/stats, portal remains locked
+        game.nearestInteractable = { kind: "portal", portal, x: portal.x, y: portal.y, prompt: "", dist: 0 };
+        game.interactNearest();
+        assert.equal(game.currentMapId, sourceMapId, `${portal.id} stays sealed without unlock prerequisites`);
+
+        for (const bossId of unlockRule.requiredDefeatedBossIds ?? []) {
+          game.defeatedBossIds.add(bossId);
+        }
+        for (const cost of unlockRule.requiredItems ?? []) {
+          game.inv.addItem(cost.itemId, cost.qty);
+        }
+        if (unlockRule.minGold) {
+          game.inv.gold += unlockRule.minGold;
+        }
+        if (unlockRule.minStats) {
+          game.player.allocatedStats = { str: 16, vit: 16, agi: 8, crt: 8 };
+          game.inv.equipment.weapon = { uid: 903, defId: "wpn_prism_halberd", enhanceLevel: 4, qty: 1 };
+          game.inv.equipment.armor = { uid: 904, defId: "arm_quartz_plate", enhanceLevel: 4, qty: 1 };
+          game.recalcPlayerStats(false);
+        }
+      }
       game.nearestInteractable = { kind: "portal", portal, x: portal.x, y: portal.y, prompt: "", dist: 0 };
       game.interactNearest();
 

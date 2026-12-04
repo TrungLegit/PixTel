@@ -279,7 +279,7 @@ export async function runPhase4LootServerTests(results: string[]): Promise<void>
   assert.deepEqual(gaps, [], `MAP_SOURCE_LOOT_MATRIX must have zero gaps (found: ${JSON.stringify(gaps)})`);
 
   const allMaps = Object.keys(MAP_CATALOG) as MapId[];
-  assert.equal(allMaps.length, 9, "All 9 maps present in MAP_CATALOG");
+  assert.equal(allMaps.length, 10, "All 10 maps present in MAP_CATALOG");
   assert.equal(MAP_SOURCE_LOOT_MATRIX.town.safeZone, true, "Town explicitly marked safeZone=true");
   for (const kind of ["enemy", "boss", "chest", "mine"] as const) {
     assert.equal(MAP_SOURCE_LOOT_MATRIX.town.sources[kind].safeZone, true);
@@ -331,7 +331,7 @@ export async function runPhase4LootServerTests(results: string[]): Promise<void>
   }
 
   // Legacy compat assertions
-  assert.equal(Object.keys(MAP_ENEMY_DROP_TABLES).length, 9, "MAP_ENEMY_DROP_TABLES supports all 9 maps");
+  assert.equal(Object.keys(MAP_ENEMY_DROP_TABLES).length, 10, "MAP_ENEMY_DROP_TABLES supports all 10 maps");
   assert.ok(MAP_ENEMY_DROP_TABLES.beach.ash_hopper);
   assert.ok(ENEMY_DROP_TABLES.null_slime);
   assert.deepEqual(rollEnemyDropTable("boss_xing_warden", "ruins"), []);

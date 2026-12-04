@@ -1,28 +1,43 @@
 # PIXTEL — Tài Liệu Cân Bằng Độ Khó & Kinh Tế Rơi Đồ (`docs/BALANCE.md`)
 
-> Tài liệu chuẩn hóa các thông số cân bằng thực tế từ mã nguồn **PIXTEL** ([`src/data/maps.ts`](../src/data/maps.ts), [`src/data/enemies.ts`](../src/data/enemies.ts), [`src/world/spawner.ts`](../src/world/spawner.ts), [`src/systems/combat.ts`](../src/systems/combat.ts), [`src/systems/forgeSystem.ts`](../src/systems/forgeSystem.ts), [`src/systems/inventorySystem.ts`](../src/systems/inventorySystem.ts), [`src/data/items.ts`](../src/data/items.ts), [`src/data/lootTables.ts`](../src/data/lootTables.ts)) và khớp 100% với dữ liệu xuất bản cho Wiki tại [`public/data/map-drops.json`](../public/data/map-drops.json) và [`public/data/map-drops.csv`](../public/data/map-drops.csv).
+> Tài liệu chuẩn hóa các thông số cân bằng thực tế từ mã nguồn **PIXTEL** ([`src/data/maps.ts`](../src/data/maps.ts), [`src/data/portalRules.ts`](../src/data/portalRules.ts), [`src/data/enemies.ts`](../src/data/enemies.ts), [`src/world/spawner.ts`](../src/world/spawner.ts), [`src/systems/combat.ts`](../src/systems/combat.ts), [`src/systems/forgeSystem.ts`](../src/systems/forgeSystem.ts), [`src/systems/inventorySystem.ts`](../src/systems/inventorySystem.ts), [`src/data/items.ts`](../src/data/items.ts), [`src/data/hiddenItems.ts`](../src/data/hiddenItems.ts), [`src/data/lootTables.ts`](../src/data/lootTables.ts)) và khớp 100% với dữ liệu xuất bản cho Wiki tại [`public/data/map-drops.json`](../public/data/map-drops.json) và [`public/data/map-drops.csv`](../public/data/map-drops.csv).
 
 ---
 
-## 1. Tổng Quan 9 Bản Đồ Theo Tier & Khuyến Nghị Chuẩn Bị
+## 1. Tổng Quan 10 Bản Đồ Theo Tuyến Leo Thang, Tier & Khuyến Nghị Chuẩn Bị
 
-Hệ thống bản đồ gồm **1 vùng an toàn (`town`)** + **4 quần xã chính (`meadow`, `quartz`, `amber`, `ruins`)** + **4 bản đồ mở rộng (`beach`, `marsh`, `ice_cave`, `volcano`)**:
+Hệ thống bản đồ mở rộng thành **10 bản đồ** vận hành theo **chuỗi tiến trình tuyến tính 9 vùng (`town → meadow → beach → quartz → marsh → amber → volcano → ice_cave → ruins`)** kết hợp **Thánh Điện Khảo Nghiệm (`dungeon_sanctum`)** mở tại Quảng Trường Thị Trấn:
 
-| Tier | `mapId` | Tên Bản Đồ | Loại & Cổng Vào | `minLevel` | `recommendedLevel` | `enemyLevelRange` | Trại / Mỏ / Rương | Khuyến Nghị Chỉ Số & Cường Hóa (Vệ Binh / Tham Chiếu) |
+| Tier | `mapId` | Tên Bản Đồ | Loại & Thứ Tự Tuyến | `minLevel` | `recommendedLevel` | `enemyLevelRange` | Trại / Mỏ / Rương | Khuyến Nghị Chỉ Số, Trang Bị & Điều Kiện Vào |
 | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Tier 0 — An Toàn** | `town` | **THỊ TRẤN KHỞI NGUYÊN** | Hub An Toàn (`safeZone: true`) | 0 | 1 | `—` | 0 / 0 / 0 | Cấp 1+, lấy Vũ Khí Khởi Đầu tại Rương Starter Stash (`+0`). |
-| **Tier 1 — Khởi Đầu** | `meadow` | **ĐỒNG CỎ XÁM** | Quần xã gốc (từ `town`) | 1 | 4 | `1–6` | 9 (8 farm + 1 boss) / 6 / 3 | **Lv.4+**, Giáp/VK Tier 1–2 **+1..+2** (`~370 HP, 62 ATK, 30 DEF`). Đánh Boss cần **Lv.5–6**, **+2..+3**. |
-| **Tier 1 — Khởi Đầu** | `beach` | **Bãi Biển San Hô** | Mở rộng (`biome: meadow`, cổng từ `meadow`) | 3 | 6 | `3–6` | 4 (3 farm + 1 boss) / 2 / 1 | **Lv.5–6**, Bộ Thảo Nguyên **+2..+3** (`~540 HP, 97 ATK, 48 DEF`). |
-| **Tier 2 — Thử Thách** | `quartz` | **RỪNG THẠCH ANH** | Quần xã gốc (từ `town`) | 5 | 9 | `6–10` | 8 (7 farm + 1 boss) / 5 / 3 | **Lv.8–9**, Bộ Thạch Anh **+3..+4** (`~880 HP, 141 ATK, 92 DEF`), chuẩn bị Hỏa/Chấn Động phá khiên. |
-| **Tier 2 — Thử Thách** | `marsh` | **Đầm Lầy Mù Sương** | Mở rộng (`biome: meadow`, cổng từ `meadow`) | 6 | 9 | `6–9` | 4 (3 farm + 1 boss) / 2 / 1 | **Lv.8–9**, Trang bị T2–T3 **+3..+4** (`~850+ HP, 130+ ATK, 80+ DEF`). |
-| **Tier 3 — Nguy Hiểm** | `amber` | **HẦM MỎ HỔ PHÁCH** | Quần xã gốc (từ `town`) | 10 | 14 | `12–15` | 8 (7 farm + 1 boss) / 5 / 3 | **Lv.13–14**, Bộ Hổ Phách **+5..+6** (đã mở **khảm Sắc Tố +5** Băng/Hư Không; `~1.580 HP, 257 ATK, 147 DEF`). |
-| **Tier 6 — Tận Diệt** | `volcano` | **Núi Lửa Tro Đỏ** | Mở rộng (`biome: amber`, cổng từ `amber`) | 12 | 14 | `12–14` | 5 (4 farm + 1 boss) / 2 / 1 | **Lv.13–15**, Bộ Hổ Phách **+5..+6**, ưu tiên kháng Hỏa / khảm **Băng** hoặc **Hư Không**. |
-| **Tier 4 — Tối Thượng** | `ruins` | **PHẾ TÍCH VÔ SẮC** | Quần xã gốc (từ `town`) | 15 | 20 | `16–19` | 8 (7 farm + 1 boss) / 4 / 3 | **Lv.18–20**, Bộ Vô Sắc/Lăng Kính **+7..+8** (`~2.825 HP, 425 ATK, 256 DEF`), kích hoạt đủ 8 Trụ Sắc Màu để tối ưu Nộ `[Q]` trước **The Eraser**. |
-| **Tier 5 — Ác Liệt** | `ice_cave` | **Hang Băng Lam** | Mở rộng (`biome: quartz`, cổng từ `quartz`) | 15 | 18 | `16–18` | 4 (3 farm + 1 boss) / 2 / 1 | **Lv.17–18**, Bộ T4–T5 **+6..+7** (`~2.300+ HP, 320+ ATK, 210+ DEF`), Boss Gilded Null bản Lv.18 đánh rất gắt. |
+| **Tier 0 — An Toàn** | `town` | **THỊ TRẤN KHỞI NGUYÊN** | Hub + Ngoại Vi Khép Kín (`safeZone: true`) | 0 | 1 | `1–1` *(Ngoại Vi)* | 2 trại `null_slime` (6 con) / 2 mỏ `iron_vein` / 0 | Cấp `1–2`, lấy Vũ Khí Khởi Đầu tại Rương Tân Thủ (`+0`), farm Ngoại Vi phá Ấn `town_to_meadow`. |
+| **Tier 1 — Khởi Đầu** | `meadow` | **ĐỒNG CỎ XÁM** | Quần xã gốc · Mốc 1 (từ `town`) | 1 | 4 | `1–6` | 9 (8 farm + 1 boss) / 6 / 3 | **Lv.2–5**, trang bị Tier 1–2 **+1..+2** (`~370 HP, 62 ATK, 30 DEF`). Boss `boss_xing_warden` capped Tier 2. |
+| **Tier 1 — Khởi Đầu** | `beach` | **Bãi Biển San Hô** | Mở rộng · Mốc 2 (từ `meadow`) | 3 | 6 | `3–6` | 4 (3 farm + 1 boss) / 2 / 1 | **Lv.4–7**, Bộ Thảo Nguyên Tier 2 **+2..+3** (`~540 HP, 97 ATK, 48 DEF`). Cần Ấn `meadow_to_beach` (`Lv 4 + Xing Warden`). |
+| **Tier 2 — Thử Thách** | `quartz` | **RỪNG THẠCH ANH** | Quần xã gốc · Mốc 3 (từ `beach`) | 5 | 9 | `6–10` | 8 (7 farm + 1 boss) / 5 / 3 | **Lv.6–10**, Bộ Thạch Anh Tier 3 **+3..+4** (`~880 HP, 141 ATK, 92 DEF`), chuẩn bị Hỏa/Chấn Động phá khiên. |
+| **Tier 2 — Thử Thách** | `marsh` | **Đầm Lầy Mù Sương** | Mở rộng · Mốc 4 (từ `quartz`) | 6 | 9 | `6–9` | 4 (3 farm + 1 boss) / 2 / 1 | **Lv.8–12**, Trang bị Tier 3 **+3..+5** (`~850+ HP, 130+ ATK, 80+ DEF`). Cần Ấn `quartz_to_marsh` (`Lv 8 + Blight Root`). |
+| **Tier 3 — Nguy Hiểm** | `amber` | **HẦM MỎ HỔ PHÁCH** | Quần xã gốc · Mốc 5 (từ `marsh`) | 10 | 14 | `12–15` | 8 (7 farm + 1 boss) / 5 / 3 | **Lv.11–14**, Bộ Hổ Phách Tier 4 **+5..+6** (đã mở **khảm Sắc Tố +5** Băng/Hư Không; `~1.580 HP, 257 ATK, 147 DEF`). |
+| **Tier 6 — Tận Diệt** | `volcano` | **Núi Lửa Tro Đỏ** | Mở rộng · Mốc 6 (từ `amber`) | 12 | 14 | `12–14` | 5 (4 farm + 1 boss) / 2 / 1 | **Lv.13–16**, Bộ Hổ Phách Tier 4 **+5..+6**, ưu tiên kháng Hỏa / khảm **Băng** hoặc **Hư Không**. |
+| **Tier 5 — Ác Liệt** | `ice_cave` | **Hang Băng Lam** | Mở rộng · Mốc 7 (từ `volcano`) | 15 | 18 | `16–18` | 4 (3 farm + 1 boss) / 2 / 1 | **Lv.15–18**, Bộ Tier 4–5 **+6..+7** (`~2.300+ HP, 320+ ATK, 210+ DEF`), tinh luyện `mat_permafrost_core` tại Glacia. |
+| **Tier 4 — Tối Thượng** | `ruins` | **PHẾ TÍCH VÔ SẮC** | Quần xã gốc · Mốc 8 (từ `ice_cave`) | 15 | 20 | `16–19` | 8 (7 farm + 1 boss) / 4 / 3 | **Lv.17–20+**, Bộ Vô Sắc/Lăng Kính Tier 5 **+7..+8** (`~2.825 HP, 425 ATK, 256 DEF`), hạ 3 Boss trước + Ấn `ice_cave_to_ruins`. |
+| **Tier 5 — Bí Cảnh** | `dungeon_sanctum` | **Bí Cảnh Đền Thờ Vô Sắc** *(Thánh Điện Khảo Nghiệm)* | Phụ Bản 5 Phòng (từ Đông Quảng Trường `town`) | 10 | 15 | `12–18` | 5 phòng thử thách + Sảnh Orin / 2 Mỏ / 1 Rương | Kiểm tra lặp lại mỗi lần vào: **`Lv >= 10` · `ATK + MAG >= 75` · `DEF >= 35` · `MaxHP >= 480`**; hỗ trợ Challenge Tier `1 / 2 / 3`. |
 
-> **Lưu ý thiết kế trong mã nguồn (`src/data/maps.ts`):**
-> - Cổng vào bản đồ kiểm tra cứng `playerLevel >= map.minLevel` (`canEnterMap`), và phát cảnh báo nếu `playerLevel + 3 < map.recommendedLevel` (`getMapEntryWarning`).
-> - `volcano` mang nhãn **Tier 6 — Tận Diệt** do mật độ trại dày (`spawnDensity: 0.88`, 4 trại thường + 2 Chiến Binh Hổ Phách + Boss), nhưng cổng mở từ `amber` ở **`minLevel: 12` / `recommendedLevel: 14`** (`enemyLevelRange: [12, 14]`). Ngược lại, `ruins` (**Tier 4**, Lv.15–20) và `ice_cave` (**Tier 5**, Lv.15–18) là nội dung cuối game.
+> **Lưu ý thiết kế trong mã nguồn (`src/data/maps.ts` & `src/data/portalRules.ts`):**
+> - **Gỡ bỏ lối tắt từ Thị Trấn:** `town` chỉ mở đúng 2 cổng ra là `town_to_meadow` (`(56, 80)`) và `town_to_dungeon` (`(86, 82)`). Các lối tắt trực tiếp `town_to_quartz` / `town_to_amber` / `town_to_ruins` đã bị loại bỏ; `canEnterMap` giữ `minLevel` tương thích ngược (`town: 0, meadow: 1, beach: 3, quartz: 5, marsh: 6, amber: 10, volcano: 12, ice_cave: 15, ruins: 15, dungeon_sanctum: 10`), đồng thời `evaluatePortalAccess` khóa thêm **Ấn Niêm Phong Leo Thang** theo chuỗi 8 cổng bên dưới.
+> - `volcano` mang nhãn **Tier 6 — Tận Diệt** do mật độ trại dày (`spawnDensity: 0.88`, 4 trại thường + 2 Chiến Binh Hổ Phách + Boss), mở sau `amber` ở **`minLevel: 12` / Ấn Lv 13**. `ice_cave` (**Tier 5**, Lv.15–18) nằm trước `ruins` (**Tier 4**, Lv.15–20) trong chuỗi 8 cổng để cung cấp `mat_permafrost_core` mở khóa Phế Tích.
+
+### 1.1. Bảng 8 Cơ Chế Mở Khóa Cổng Leo Thang (`PORTAL_UNLOCK_RULES`) & Cổng Thánh Điện
+
+| STT | `portalId` | Tuyến Đường | Cấp (`minLevel`) | Boss Yêu Cầu Hạ | Vật Liệu & Vàng Yêu Cầu | Cơ Chế Tiêu Hao |
+| :---: | :--- | :--- | :---: | :--- | :--- | :---: |
+| **1** | `town_to_meadow` | `town → meadow` | **2** | `—` | `3× mat_glitch_core` + `2× mat_iron_ore` *(Ghép Ấn Khởi Hành)* | Tiêu hao 1 lần (`true`) |
+| **2** | `meadow_to_beach` | `meadow → beach` | **4** | `boss_xing_warden` | `1× mat_warden_crest` + `2× mat_ancient_sap` | Tiêu hao 1 lần (`true`) |
+| **3** | `beach_to_quartz` | `beach → quartz` | **6** | `—` | `2× mat_coral_pearl` + `3× mat_tide_salt` + **`150 Gold`** | Tiêu hao 1 lần (`true`) |
+| **4** | `quartz_to_marsh` | `quartz → marsh` | **8** | `boss_blight_root` | `1× mat_elder_core` + `4× mat_quartz_shard` + `2× mat_prism_shard` | Tiêu hao 1 lần (`true`) |
+| **5** | `marsh_to_amber` | `marsh → amber` | **11** | `—` | `2× mat_marsh_lotus` + `4× mat_marsh_peat` + `1× mat_crystal_heart` + **`400 Gold`** | Tiêu hao 1 lần (`true`) |
+| **6** | `amber_to_volcano` | `amber → volcano` | **13** | `boss_gilded_null` | `1× mat_amber_fang` + `3× mat_eclipse_coal` + `4× mat_amber_gem` | Tiêu hao 1 lần (`true`) |
+| **7** | `volcano_to_ice_cave` | `volcano → ice_cave` | **15** | `—` | `3× mat_magma_core` + `3× mat_obsidian_shard` + `2× mat_blood_shard` + **`900 Gold`** | Tiêu hao 1 lần (`true`) |
+| **8** | `ice_cave_to_ruins` | `ice_cave → ruins` | **17** | `boss_xing_warden` + `boss_blight_root` + `boss_gilded_null` | `2× mat_permafrost_core` + `4× mat_frost_crystal` + `1× mat_void_prism` + **`1500 Gold`** | Tiêu hao 1 lần (`true`) |
+| **Gate** | `town_to_dungeon` | `town → dungeon_sanctum` | **10** | `—` | **Kiểm tra chỉ số thực chiến:** `ATK + MAG >= 75`, `DEF >= 35`, `MaxHP >= 480` | **Không tiêu hao (`false`), kiểm tra mỗi lần vào** |
 
 ---
 
@@ -69,6 +84,34 @@ Hệ thống bản đồ gồm **1 vùng an toàn (`town`)** + **4 quần xã ch
   - Trang bị không bao giờ vỡ/rớt cấp; thất bại tích tụ Pity (+failstack), có thể dùng `2 Mảnh Lăng Kính` để cộng `+15%` từ `+4` trở lên.
   - Công thức vàng: `30 + nextLevel * 28` (`+1: 58G` → `+5: 170G` → `+10: 310G`), tỷ lệ cơ bản: `+1/+2/+3: 100%`, `+4: 90%`, `+5: 80%`, `+6: 70%`, `+7: 60%`, `+8: 50%`, `+9: 42%`, `+10: 35%`.
   - Hệ số tăng chỉ số theo phẩm chất (`RARITY_ENHANCE_MULT`): `mult = 1 + lv * 0.14 * enhanceMult` với `common 1.00`, `uncommon 1.15`, `rare 1.30`, `epic 1.55`, `cursed 1.65`, `legendary 1.85`.
+
+### 2.4. Công Thức Anti-Snowball Boss 1–3, Soft Level-Tier Gear Sync & Thánh Điện Khảo Nghiệm
+
+1. **Soft Level-Tier Gear Sync (`src/systems/inventorySystem.ts`):**
+   - Hàm `maxAllowedEquipTierForLevel(playerLevel)` ánh xạ dải cấp sang trần Tier đồng bộ:
+     - `Lv <= 2 → Tier 1` · `Lv 3–5 → Tier 2` · `Lv 6–10 → Tier 3` · `Lv 11–14 → Tier 4` · `Lv >= 15 → Tier 5`.
+   - Hệ số đồng bộ `computeEquipLevelSyncFactor(equipTier, playerLevel)`:
+     $$\text{syncFactor} = \begin{cases} 1.00 & \text{nếu } \text{equipTier} \le \text{maxTier} \\ \max\Big(0.45,\; \text{round}_2\big(1 - (\text{equipTier} - \text{maxTier}) \times 0.22\big)\Big) & \text{nếu } \text{equipTier} > \text{maxTier} \end{cases}$$
+   - Áp dụng trong `recalculatePlayerStats` lên phần thưởng chỉ số trang bị: trang bị đúng bậc cấp luôn giữ **`1.00×`** (0% hao hụt), trong khi đồ vượt 1 Tier bị nén về **`0.78×`**, vượt 2 Tier về **`0.56×`**, và chạm sàn **`0.45×`**.
+
+2. **Hệ Số Vũ Khí Vùng Khi Đánh Boss (`computeRegionalWeaponTierMultiplier` · `src/systems/combat.ts`):**
+   - Áp dụng khi tấn công Boss (`isBossTarget === true`) bằng vũ khí thấp hơn Tier khuyến nghị của bản đồ (`weaponTier < mapRecommendedTier`):
+     $$\text{regionalWeaponMult} = \begin{cases} 1.00 & \text{nếu không phải Boss hoặc } \text{weaponTier} \ge \text{mapRecommendedTier} \\ 0.92 & \text{nếu } \text{mapRecommendedTier} - \text{weaponTier} = 1 \\ 0.82 & \text{nếu } \text{mapRecommendedTier} - \text{weaponTier} \ge 2 \end{cases}$$
+
+3. **Trần Sát Thương 1 Đòn Lên Boss (`Boss Single-Hit Cap` · `src/systems/combat.ts`):**
+   - Mọi đòn đánh đơn lẻ gây lên mục tiêu `enemy.def.isBoss` bị chặn trần tại **`18% MaxHP`** của Boss:
+     $$\text{finalBossHit} = \min\!\Big(\text{mitigatedDamage},\; \max\big(28,\; \text{round}(\text{enemy.maxHp} \times 0.18)\big)\Big)$$
+
+4. **Điều Chỉnh Cổ Vật & Loot Boss 1–3 Chống Snowball (`src/data/hiddenItems.ts`, `src/data/lootTables.ts`):**
+   - `hid_boss_warden_mantle` (*Áo Giáp Cổ Thụ Bất Diệt*, Boss 1 `boss_xing_warden`): Hạ từ Tier 4 Epic xuống **Tier 2 · `uncommon`**, `baseStats = { def: 9, maxHp: 65, hpRegen: 1.0 }`; bảng rơi `boss_xing_warden` giới hạn tối đa **Tier 2 (`uncommon`/`rare`)** với `enhanceRange: [0, 0]`, loại bỏ drop Tier 4 sớm tại `meadow`.
+   - `hid_boss_prism_visor` (*Mũ Nhãn Rồng Lăng Kính*, Boss 2 `boss_blight_root`): Chuẩn hóa về **Tier 3 · `rare`**, `baseStats = { def: 11, maxHp: 85, mag: 8 }`; pool `boss_blight_root` giữ chuẩn **Tier 3**.
+   - `hid_boss_null_treads` (*Hài Hổ Phách Vô Ảnh*, Boss 3 `boss_gilded_null`): Chuẩn hóa về **Tier 4 · `epic`**, `baseStats = { def: 14, spd: 12, crit: 5 }`; pool `boss_gilded_null` giữ chuẩn **Tier 4**.
+   - `hid_boss_eraser_edge` (*Thần Kiếm Xóa Sắc — Null Sever*, Boss 4 `boss_the_eraser`): Giữ nguyên **Tier 5 · `legendary`**.
+
+5. **Thánh Điện Khảo Nghiệm (`dungeon_sanctum`) & 10 NPC Chuyên Trách Vùng (`src/world/spawner.ts`, `src/data/regionalNpcs.ts`):**
+   - Cổng `town_to_dungeon` kiểm tra lặp lại 4 ngưỡng: **`Lv >= 10`**, **`ATK + MAG >= 75`**, **`DEF >= 35`**, **`MaxHP >= 480`** (không tiêu hao vật phẩm).
+   - Bên trong `dungeon_sanctum` (`Lv 10–25`, 5 phòng khảo nghiệm), Quan Giám Khảo Orin (`npc_curator_dungeon`) cho phép chọn Bậc Thử Thách (`dungeonChallengeTier`): **Tier 1 (`1.00×`)**, **Tier 2 (`1.35×`)**, **Tier 3 (`1.75×`)** chỉ số quái, đi kèm 3 Phước Lành Thánh Điện (`fury` / `bastion` / `swiftness`).
+   - Chuỗi 10 NPC Vùng tạo van xả tài nguyên bản địa (Durgan `npc_smelter_amber` cường hóa dã chiến `+1..+7`; Glacia `npc_cryomancer_ice` tinh luyện `4 mat_frost_crystal + 250G → 1 mat_permafrost_core` mở khóa `ruins`; Kaelen `npc_chronicle_ruins` bán `charm_undying` `160G` / `pot_coating` `60G` & triệu hồi lại Boss `500G`).
 
 ---
 
@@ -139,7 +182,7 @@ Hệ thống bản đồ gồm **1 vùng an toàn (`town`)** + **4 quần xã ch
 
 ## 4. Hệ Thống Tỷ Lệ Rơi, `qualityWeights`, Đồ Độc Quyền, `Luck` & `Pity`
 
-Toàn bộ 8 bản đồ chiến đấu × 4 nguồn rơi (`enemy`, `boss`, `chest`, `mine`) có tổng cộng **84 bảng loot** (**966 dòng rơi** xác thực qua `findLootMatrixGaps() === []`), trong khi `town` là `safeZone: true` (**0 bảng**, chặn toàn bộ roll).
+Toàn bộ 8 bản đồ chiến đấu × 4 nguồn rơi (`enemy`, `boss`, `chest`, `mine`) có tổng cộng **84 bảng loot** (**966 dòng rơi** xác thực qua `findLootMatrixGaps() === []`), trong khi `town` là `safeZone: true` (**0 bảng**, chặn toàn bộ roll). Bổ sung thêm `dungeon_sanctum` (*Thánh Điện Khảo Nghiệm*) có đầy đủ bảng rơi quái/Boss/rương/mỏ trong `MAP_ENEMY_DROP_TABLES`; riêng `boss_xing_warden` tại `meadow` bị khóa trần tối đa Tier 2 (`enhanceRange: [0, 0]`) theo quy tắc Anti-Snowball ở Mục 2.4.
 
 ### 4.1. Trọng số phẩm chất (`qualityWeights`) & Hệ số nguồn rơi
 

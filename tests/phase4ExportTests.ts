@@ -210,6 +210,7 @@ export function runPhase4ExportTests(results: string[]): void {
   const spawner = new WorldSpawner();
   spawner.reset([], [], "meadow");
   const warden = spawner.enemies.find((e) => e.defId === "boss_xing_warden");
+  spawner.reset([], [], "ruins");
   const eraser = spawner.enemies.find((e) => e.defId === "boss_the_eraser");
   assert.ok(warden && eraser, "Legacy spawner produces meadow and ruins bosses");
   assert.ok(

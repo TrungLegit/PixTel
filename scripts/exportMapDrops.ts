@@ -217,6 +217,7 @@ export function validateLootExportData(input: LootValidationInput = {}): {
     if (!items[res.dropItemId]) {
       errors.push(`WORLD_RESOURCES '${res.id}' references unknown dropItemId '${res.dropItemId}'`);
     }
+    if (catalog[res.biome]?.safeZone) continue;
     const mineTable = matrix[res.biome]?.sources.mine.tables[res.id];
     if (!mineTable) {
       errors.push(`WORLD_RESOURCES '${res.id}' (${res.biome}) missing mine loot table in MAP_SOURCE_LOOT_MATRIX`);

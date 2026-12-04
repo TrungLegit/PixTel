@@ -107,7 +107,7 @@ export function runPhase6AutogenTests(results: string[] = []): string[] {
   assert.equal(diskCatalog.enemies.length, Object.keys(ENEMIES).length, "All live ENEMIES present");
   const catalogEnemyMap = new Map(diskCatalog.enemies.map((e) => [e.id, e]));
   const spawner = new WorldSpawner();
-  const mapsToSample: MapId[] = ["meadow", "quartz", "amber", "ruins", "beach", "marsh", "ice_cave", "volcano"];
+  const mapsToSample: MapId[] = ["meadow", "quartz", "amber", "ruins", "beach", "marsh", "ice_cave", "volcano", "dungeon_sanctum"];
   const baseOverworldMaps = new Set<MapId>(["meadow", "quartz", "amber", "ruins"]);
   for (const mapId of mapsToSample) {
     spawner.reset([], [], mapId);
@@ -135,7 +135,7 @@ export function runPhase6AutogenTests(results: string[] = []): string[] {
   results.push(`PASS wiki-catalog enemies + WorldSpawner scaling parity (${diskCatalog.enemies.length} enemies across 8 combat maps)`);
 
   // Maps & 100% map-drops.json rows parity
-  assert.equal(diskCatalog.maps.length, Object.keys(MAP_CATALOG).length, "All 9 MAP_CATALOG maps present");
+  assert.equal(diskCatalog.maps.length, Object.keys(MAP_CATALOG).length, "All 10 MAP_CATALOG maps present");
   const kinds: LootSourceKind[] = ["enemy", "boss", "chest", "mine"];
   const catalogDropRows = diskCatalog.maps.flatMap((m) => kinds.flatMap((k) => m.drops[k]));
   assert.equal(

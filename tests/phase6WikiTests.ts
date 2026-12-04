@@ -56,6 +56,9 @@ export async function runPhase6WikiTests(results: string[] = []): Promise<void> 
   // 2. Boot real CoopServer & verify unauthenticated public Wiki endpoints leak ZERO secrets/PII
   const srv = await startCoopServer(0, "127.0.0.1", {
     repository: createPublicRepoStub(),
+    accountVerifier: {
+      getUserId: async () => null,
+    },
   });
   const baseUrl = `http://127.0.0.1:${srv.port}`;
 
