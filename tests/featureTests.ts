@@ -95,7 +95,12 @@ import {
   getPa1TotemFrame,
   getPa1WaypointFrame,
 } from "../src/graphics/pillarModels";
-import { drawPa1Portal, getPa1PortalFrame } from "../src/graphics/portalModels";
+import {
+  drawPa1Portal,
+  drawPa1PortalPlaque,
+  getPa1PortalFrame,
+  getRenderablePortalsForWorld,
+} from "../src/graphics/portalModels";
 import {
   drawPa1ClassAltar,
   drawPa1LoreTablet,
@@ -4606,7 +4611,7 @@ async function runAsyncSuitesAndPrint() {
   }
 
   // =========================================================================
-  // SUITE 20e: GRAPHICS PHASE PR 4 — BIOME DIMENSIONAL PORTAL ARCHWAYS
+  // SUITE 20e: GRAPHICS PHASE PR 4 — 2.5D GROUND TELEPORTER PORTAL PADS
   // =========================================================================
   {
     const destIds = ["town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano"] as const;
@@ -4616,13 +4621,26 @@ async function runAsyncSuitesAndPrint() {
       const fOpen0 = getPa1PortalFrame(id, "open", 0);
       const fOpen2 = getPa1PortalFrame(id, "open", 2);
       assert.equal(fOpen0.w, 36);
-      assert.equal(fOpen0.h, 42);
+      assert.equal(fOpen0.h, 28);
       assert.notEqual(fLocked.colorCanvas, fOpen0.colorCanvas, `${id} locked vs open distinct`);
       assert.notEqual(fOpen0.colorCanvas, fOpen2.colorCanvas, `${id} vortex animates across 4 frames`);
       assert.ok(fOpen0.rimCanvas && fOpen0.lightCanvas);
       openCanvasSet.add(fOpen0.colorCanvas);
     }
-    assert.equal(openCanvasSet.size, 9, "All 9 destination MapIds bake unique sculpted portal arches");
+    assert.equal(openCanvasSet.size, 9, "All 9 destination MapIds bake unique 2.5D ground teleporter pads");
+
+    // Verify zero position/color jump when crossing Town <-> Ash Meadow border
+    const townRenderList = getRenderablePortalsForWorld(false, "town");
+    const meadowRenderList = getRenderablePortalsForWorld(false, "meadow");
+    const westTown = townRenderList.find((r) => r.key === "gate_west_meadow")!;
+    const westMeadow = meadowRenderList.find((r) => r.key === "gate_west_meadow")!;
+    assert.ok(westTown && westMeadow);
+    assert.equal(westTown.renderX, westMeadow.renderX, "West Gate portal coordinate stays fixed across boundary");
+    assert.equal(westTown.renderY, westMeadow.renderY);
+    assert.equal(westTown.themeMapId, westMeadow.themeMapId);
+    assert.equal(westTown.activePortal.id, "town_to_meadow");
+    assert.equal(westMeadow.activePortal.id, "meadow_to_town");
+    assert.equal(townRenderList.length, 8, "Legacy world renders all 4 gate pads + 4 outer expansion pads");
 
     const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
     const mockCtx = mockCv.getContext("2d")!;
@@ -4631,21 +4649,21 @@ async function runAsyncSuitesAndPrint() {
       y: 60,
       toMapId: "volcano",
       locked: true,
-      minLevel: 12,
       time: 0.4,
       focusMode: "hover",
     });
+    drawPa1PortalPlaque(mockCtx, 50, 60, "volcano", true, 12);
     drawPa1Portal(mockCtx, {
       x: 110,
       y: 60,
       toMapId: "quartz",
       locked: false,
-      minLevel: 5,
       time: 0.4,
       focusMode: "active",
     });
+    drawPa1PortalPlaque(mockCtx, 110, 60, "quartz", false, 5);
 
-    results.push("PASS · Graphics Phase PR 4: PA1 Biome Rune Portal Archways (Locked/Open/Hover)");
+    results.push("PASS · Graphics Phase PR 4: PA1 2.5D Ground Teleporter Pads & Zero Gate Jump");
   }
 
   // =========================================================================

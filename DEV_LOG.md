@@ -15,8 +15,8 @@
 - **Các hệ thống chính đã hoàn thiện:**
   - **Phase Đồ Họa (PA 1 · 5 Stacked PRs `gfx/01-npcs` → `gfx/05-mines-env`):**
     - Hoàn thiện `docs/ART_STYLE.md`, `docs/CREDITS.md` (chỉ dùng CC0 reference + MIT `pixelfx`/`codixel`, tự dựng 100% bằng code) & ảnh so sánh Before/After ở `docs/media/graphics-baseline/` & `docs/media/graphics-after/`.
-    - Nâng cấp đồng bộ 2.5D PA 1 cho: 3 NPC + Portrait `68×68` + Cutscene Elian + Turret/Drone (`gfx/01-npcs`), 6 Rarity Chests + transition mở nắp + Stash + Gacha Altar (`gfx/02-chests`), 9 theme Waypoint + 9 Totem Đấu Trường (`gfx/03-waypoints-totems`), 9 Portal Biome vòm cổ ngữ (`gfx/04-portals`), 4 Mỏ khoáng có hố tái sinh + 8 Bia Ký + 4 Bệ Thử Thách + Đài Class + Notice Board `[F]` + Tượng Guardian (`gfx/05-mines-env`).
-    - Kiểm tra `37/37` suites, `typecheck`, `vite build` (`game-graphics`: `43.01 kB` → `54.88 kB` gzip, `+11.87 kB` cả 5 PRs), `0.957–1.087 ms/frame` CPU step+render & `0` lỗi console live.
+    - Nâng cấp đồng bộ 2.5D PA 1 cho: 3 NPC + Portrait `68×68` + Cutscene Elian + Turret/Drone (`gfx/01-npcs`), 6 Rarity Chests + transition mở nắp + Stash + Gacha Altar (`gfx/02-chests`), 9 theme Waypoint + 9 Totem Đấu Trường (`gfx/03-waypoints-totems`), 9 Portal Biome dạng Đĩa Dịch Chuyển 2.5D đa hướng + neo cổng Town không nhảy tọa độ (`gfx/04-portals`), 4 Mỏ khoáng có hố tái sinh + 8 Bia Ký + 4 Bệ Thử Thách + Đài Class + Notice Board `[F]` + Tượng Guardian (`gfx/05-mines-env`).
+    - Kiểm tra `37/37` suites, `typecheck`, `vite build` (`game-graphics`: `43.01 kB` → `55.39 kB` gzip, `+12.38 kB` cả 5 PRs), `0.957–1.087 ms/frame` CPU step+render & `0` lỗi console live.
   - **PIXTEL v3.8 — Nhịp Chiến Đấu & Khắc Chế Spam LMB:**
     - Một nhóm tinh anh/Boss có ngưỡng áp lực đòn thường, báo trước phản đòn rồi để lộ điểm yếu; Tụ Lực, kỹ năng vũ khí `[E]` hoặc phản ứng nguyên tố có thể ngắt nhịp và mở cơ hội dồn sát thương.
     - Đòn LMB thường không còn hoàn Stamina theo từng hit; finisher vẫn có thưởng, trong khi Tụ Lực và Dash có chi phí/hồi Stamina rõ ràng. Guard và Trụ Eraser Phase 3 yêu cầu nhịp/Nguyên tố phù hợp; Void Gatekeeper hỗ trợ cường hóa đồng minh gần đó.
@@ -91,6 +91,16 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 14:15] — Antigravity — Fix PR 4→PR 5 (`gfx/05-mines-env`): Đồng Bộ Đĩa Dịch Chuyển Portal 2.5D Đa Hướng & Kiểm Tra Live Không Nhảy Cổng Thành
+- **Branch / Commit:** `gfx/05-mines-env` (đồng bộ fix từ `gfx/04-portals` @ `9db637d`)
+- **Đã làm:**
+  - Đồng bộ thiết kế mới từ [src/graphics/portalModels.ts](src/graphics/portalModels.ts) (`36×28` 2.5D Ground Arcane Teleporter Pad + 4 cọc rune góc thấp + `drawPa1PortalPlaque` + `getRenderablePortalsForWorld`), [src/game.ts](src/game.ts), Suite `20e` trong [tests/featureTests.ts](tests/featureTests.ts), và [pr4-portals-before-after.png](docs/media/graphics-after/pr4-portals-before-after.png) vào nhánh PR 5 (`gfx/05-mines-env`).
+  - Xác nhận qua live gameplay (`http://localhost:5173`): cả cổng Tây (`meadow` mở) và cổng Đông (`ruins` khóa đỏ) nằm cân đối ngay giữa đường cổng thành, đi qua từ mọi hướng Bắc/Nam/Đông/Tây không chắn đường, bước qua ranh giới Town ↔ Ash Meadow giữ nguyên vị trí & màu đá **0px nhảy**, biển `[F]` nổi lớp trước (`y + 28`) rõ nét, **0 lỗi console** ([after-live-town.png](docs/media/graphics-after/after-live-town.png), [after-live-outskirts.png](docs/media/graphics-after/after-live-outskirts.png), [live-world-before-vs-after.png](docs/media/graphics-after/live-world-before-vs-after.png)).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS.
+  - `npm test` — **37/37** feature suites PASS cleanly.
+  - `npm run build` — PASS (`game-graphics`: `193.03 kB / gzip: 55.39 kB`, tổng `+12.38 kB` gzip so với baseline `43.01 kB`; `index.js`: `234.85 kB / gzip: 70.12 kB`).
 
 ### [2026-12-04 13:52] — Antigravity — Graphics Phase PR 5 (`gfx/05-mines-env`): Nâng Cấp Mỏ Khoáng (Cạn Tái Sinh), Bia Ký, Bệ Thử Thách, Đài Class, Notice Board & Tượng Môi Trường (PA 1)
 - **Branch / Commit:** `gfx/05-mines-env` (stacked trên `gfx/04-portals` @ `e1f1bec`)

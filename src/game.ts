@@ -66,7 +66,11 @@ import { sprites } from "./graphics/pixelSprites";
 import { drawPa1Drone, drawPa1Npc, drawPa1Turret } from "./graphics/npcModels";
 import { drawPa1CampChest, drawPa1GachaAltar, drawPa1StashChest } from "./graphics/chestModels";
 import { drawPa1ArenaTotem, drawPa1Waypoint } from "./graphics/pillarModels";
-import { drawPa1Portal } from "./graphics/portalModels";
+import {
+  drawPa1Portal,
+  drawPa1PortalPlaque,
+  getRenderablePortalsForWorld,
+} from "./graphics/portalModels";
 import {
   drawPa1ClassAltar,
   drawPa1LoreTablet,
@@ -3821,33 +3825,46 @@ export class PixTelOpenWorldGame {
       drawPa1Plaque(ctx, sx, ly, label, accentCol);
     };
 
-    for (const portal of MAP_CATALOG[this.currentMapId].portals) {
-      const sx = Math.round(portal.x - camX);
-      const sy = Math.round(portal.y - camY);
-      if (sx < -40 || sy < -60 || sx > VIEW_W + 40 || sy > VIEW_H + 46) continue;
-      const destMeta = MAP_CATALOG[portal.toMapId];
-      const locked = !canEnterMap(portal.toMapId, this.player.level);
-      const focusMode = this._getInteractFocusMode(
-        portal.x,
-        portal.y,
-        this.nearestInteractable?.kind === "portal" && this.nearestInteractable.portal.id === portal.id,
-        20
-      );
+    for (const rp of getRenderablePortalsForWorld(Boolean(this.world.mapId), this.currentMapId)) {
+      const sx = Math.round(rp.renderX - camX);
+      const sy = Math.round(rp.renderY - camY);
+      if (sx < -40 || sy < -42 || sx > VIEW_W + 40 || sy > VIEW_H + 36) continue;
+      const destMeta = MAP_CATALOG[rp.activePortal.toMapId];
+      const locked = !canEnterMap(rp.activePortal.toMapId, this.player.level);
+      const isNearest =
+        this.nearestInteractable?.kind === "portal" &&
+        rp.pairedIds.includes(this.nearestInteractable.portal.id);
+      const focusMode = this._getInteractFocusMode(rp.renderX, rp.renderY, isNearest, 20);
       drawList.push({
-        y: portal.y,
+        y: rp.renderY - 12,
         draw: () => {
           drawPa1Portal(ctx, {
             x: sx,
-            y: sy + 2,
-            toMapId: portal.toMapId,
+            y: sy,
+            toMapId: rp.themeMapId,
             locked,
-            minLevel: destMeta.minLevel,
-            tierColor: destMeta.difficultyTier.color,
+            tierColor: rp.tierColor,
             time: this.time,
             focusMode,
           });
         },
       });
+      if (focusMode !== "none") {
+        drawList.push({
+          y: rp.renderY + 28,
+          draw: () => {
+            drawPa1PortalPlaque(
+              ctx,
+              sx,
+              sy,
+              rp.activePortal.toMapId,
+              locked,
+              destMeta.minLevel,
+              rp.tierColor
+            );
+          },
+        });
+      }
     }
 
     // Town Buildings
