@@ -51,8 +51,8 @@ export const TRADE_GUILD_CSS = `
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px;
-  font-family: var(--font-ui, "Pixelify Sans Variable", system-ui, sans-serif);
-  font-size: 13.5px;
+  font-family: var(--font-ui, "Be Vietnam Pro", system-ui, sans-serif);
+  font-size: var(--fs-base, 14px);
   line-height: 1.4;
 }
 
@@ -74,7 +74,7 @@ export const TRADE_GUILD_CSS = `
 }
 
 .ptg-title {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
   color: #ffe066;
   letter-spacing: 0.4px;
@@ -85,7 +85,7 @@ export const TRADE_GUILD_CSS = `
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   border: 2px solid #4a5275;
   background: #171e33;
@@ -145,7 +145,7 @@ export const TRADE_GUILD_CSS = `
   min-height: 40px;
   padding: 6px 12px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: #edf2ff;
   background: #232a44;
@@ -234,7 +234,7 @@ export const TRADE_GUILD_CSS = `
   border: 2px solid #4a5275;
   padding: 6px 10px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   outline: none;
 }
 
@@ -257,7 +257,7 @@ export const TRADE_GUILD_CSS = `
   padding: 8px 10px;
   border: 2px solid #4a5275;
   background: #151c2f;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -345,7 +345,7 @@ export const TRADE_GUILD_CSS = `
   cursor: pointer;
   color: #edf2ff;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -382,7 +382,7 @@ export const TRADE_GUILD_CSS = `
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -392,14 +392,14 @@ export const TRADE_GUILD_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 2px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .ptg-slot-tag {
   display: inline-block;
   padding: 1px 4px;
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 700;
   border: 1px solid #090b14;
   background: #1e2438;
@@ -423,7 +423,7 @@ export const TRADE_GUILD_CSS = `
   background: #4c1421;
   color: #ffffff;
   font-weight: 700;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -464,7 +464,7 @@ export const TRADE_GUILD_CSS = `
 }
 
 .ptg-inspector-title {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 700;
 }
 

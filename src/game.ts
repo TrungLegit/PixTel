@@ -74,6 +74,7 @@ import { drawItemIcon } from "./graphics/itemIcons";
 import { TileRenderer } from "./graphics/tileRenderer";
 import { VfxManager } from "./vfx/vfxManager";
 import { rasterText, textWidth } from "./vfx/pixelfx/core/font.js";
+import { drawOutlinedCanvasText, FONT_STACK_PIXEL } from "./utils/typography";
 import { TileKind, WorldMap } from "./world/worldMap";
 import { WorldSpawner } from "./world/spawner";
 import { findNearestInteractable, type InteractableTarget } from "./world/interactables";
@@ -5128,8 +5129,13 @@ export class PixTelOpenWorldGame {
             ctx.restore();
           }
           if (p.downed) {
+            const dw = textWidth("GỤC", "mini");
+            ctx.fillStyle = "rgba(8, 7, 16, 0.88)";
+            ctx.fillRect(sx - Math.round(dw / 2) - 2, sy - 33, dw + 4, 8);
             ctx.fillStyle = "#ff5268";
-            rasterText("GỤC", "mini", (gx: number, gy: number) => ctx.fillRect(sx - 5 + gx, sy - 31 + gy, 1, 1));
+            rasterText("GỤC", "mini", (gx: number, gy: number) =>
+              ctx.fillRect(sx - Math.round(dw / 2) + gx, sy - 32 + gy, 1, 1)
+            );
           }
 
           // Exhausted grey smoke puffs around chest (image_3 row 1 col 3)
@@ -5309,15 +5315,23 @@ export class PixTelOpenWorldGame {
       ctx.fillStyle = "rgba(8, 10, 22, 0.94)";
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.fillStyle = "#5ef2ff";
-      ctx.fillRect(0, VIEW_H / 2 - 22, VIEW_W, 2);
-      ctx.fillRect(0, VIEW_H / 2 + 22, VIEW_W, 2);
-      ctx.font = "bold 12px monospace";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(this.mapLoadingName, VIEW_W / 2, VIEW_H / 2 - 2);
-      ctx.font = "8px monospace";
-      ctx.fillStyle = "#c7c9dc";
-      ctx.fillText("ĐANG MỞ CỔNG...", VIEW_W / 2, VIEW_H / 2 + 13);
+      ctx.fillRect(0, VIEW_H / 2 - 24, VIEW_W, 2);
+      ctx.fillRect(0, VIEW_H / 2 + 24, VIEW_W, 2);
+      drawOutlinedCanvasText(ctx, this.mapLoadingName, VIEW_W / 2, VIEW_H / 2 - 2, {
+        sizePx: 14,
+        weight: 700,
+        family: FONT_STACK_PIXEL,
+        fillStyle: "#ffffff",
+        strokeStyle: "#05040a",
+        lineWidth: 3,
+      });
+      drawOutlinedCanvasText(ctx, "ĐANG MỞ CỔNG...", VIEW_W / 2, VIEW_H / 2 + 16, {
+        sizePx: 12,
+        weight: 600,
+        fillStyle: "#cbd6f2",
+        strokeStyle: "#05040a",
+        lineWidth: 2,
+      });
     }
   }
 

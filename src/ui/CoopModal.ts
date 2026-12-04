@@ -233,9 +233,9 @@ export class CoopModalUI {
           <div class="coop-member-left">
             <span class="coop-role-pill ${coop.isHost ? "host" : "guest"}">${coop.isHost ? "👑 CHỦ PHÒNG" : "★ BẠN"}</span>
             <b style="color:${myCls.accent}">${coop.playerName}</b>
-            <span style="color:#9ba7c7;font-size:11px">${myCls.vnName} · LV.${p.level}</span>
+            <span style="color:#9ba7c7;font-size:12px">${myCls.vnName} · LV.${p.level}</span>
           </div>
-          <div style="font-size:11px;color:#44ee88">HP ${Math.ceil(p.hp)}/${p.maxHp}</div>
+          <div style="font-size:12px;color:#44ee88">HP ${Math.ceil(p.hp)}/${p.maxHp}</div>
         </div>
       `,
       ...remotes.map((rp) => {
@@ -245,10 +245,10 @@ export class CoopModalUI {
             <div class="coop-member-left">
               <span class="coop-role-pill ${rp.snap.isHost ? "host" : "guest"}">${rp.snap.isHost ? "👑 HOST" : "ĐỒNG ĐỘI"}</span>
               <b style="color:${rCls.accent}">${rp.snap.name}</b>
-              <span style="color:#9ba7c7;font-size:11px">${rCls.vnName} · LV.${rp.snap.level}</span>
+              <span style="color:#9ba7c7;font-size:12px">${rCls.vnName} · LV.${rp.snap.level}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-size:11px;color:#44ee88">HP ${Math.ceil(rp.snap.hp)}/${rp.snap.maxHp}</span>
+              <span style="font-size:12px;color:#44ee88">HP ${Math.ceil(rp.snap.hp)}/${rp.snap.maxHp}</span>
               <button class="px-btn sm primary" data-tp-peer="${rp.snap.id}">⚡ DỊCH CHUYỂN TỚI</button>
             </div>
           </div>
@@ -259,7 +259,7 @@ export class CoopModalUI {
     this.bodyEl.innerHTML = `
       <div class="coop-room-banner">
         <div>
-          <div style="font-size:11px;color:#98a6cc">MÃ PHÒNG ĐANG HOẠT ĐỘNG (${coop.mode === "webrtc" ? "ONLINE WEBRTC P2P" : "DEDICATED WS"})</div>
+          <div style="font-size:12px;color:#98a6cc">MÃ PHÒNG ĐANG HOẠT ĐỘNG (${coop.mode === "webrtc" ? "ONLINE WEBRTC P2P" : "DEDICATED WS"})</div>
           <div class="coop-room-code-big">${coop.roomCode}</div>
         </div>
         <div class="coop-share-btns">

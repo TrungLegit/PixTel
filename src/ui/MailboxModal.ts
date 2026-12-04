@@ -288,13 +288,13 @@ export class MailboxModalUI {
     return `
       <button type="button" class="${cardClasses}" data-mail-select="${escapeHtml(mail.id)}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;flex-wrap:wrap">
-          <span style="font-weight:700;font-size:13px;color:#edf2ff">
+          <span style="font-weight:700;font-size:14px;color:#edf2ff">
             ${isUnread ? `<span class="px-lo-pill cyan" data-unread-badge="true">CHƯA ĐỌC</span> ` : ""}
             ${escapeHtml(mail.title)}
           </span>
           ${statusBadge}
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;font-size:11.5px;color:#aab4cf;flex-wrap:wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;font-size:12px;color:#aab4cf;flex-wrap:wrap">
           <span>[${escapeHtml(sourceLabel)}]${mail.gold > 0 ? ` · ${formatGoldVi(mail.gold)}` : ""}${mail.items.length > 0 ? ` · ${mail.items.length} vật phẩm` : ""}</span>
           <span style="color:${countdown.expired ? "#ff7a92" : countdown.urgent ? "#ffe066" : "#aab4cf"}">${escapeHtml(countdown.text)}</span>
         </div>
@@ -316,7 +316,7 @@ export class MailboxModalUI {
       >
         <span class="px-lo-tier-tag" style="color:${escapeHtml(preview.color)}">${escapeHtml(preview.tierBadge)}</span>
         <span style="color:${escapeHtml(preview.color)}">${escapeHtml(preview.name)}${escapeHtml(enhLabel)}${escapeHtml(qtyLabel)}</span>
-        <span style="font-size:11px;color:${claimed ? "#44ee88" : "#ffe066"}">${claimed ? "✓ Đã nhận" : "Chưa nhận"}</span>
+        <span style="font-size:12px;color:${claimed ? "#44ee88" : "#ffe066"}">${claimed ? "✓ Đã nhận" : "Chưa nhận"}</span>
       </div>
     `;
   }
@@ -342,7 +342,7 @@ export class MailboxModalUI {
         ? `
           <div class="px-lo-attach-chip ${mail.goldClaimed ? "is-claimed" : ""}" style="border-color:#ffe066">
             <span style="color:#ffe066">🪙 ${escapeHtml(formatGoldVi(mail.gold))}</span>
-            <span style="font-size:11px;color:${mail.goldClaimed ? "#44ee88" : "#ffe066"}">${mail.goldClaimed ? "✓ Đã nhận" : "Chưa nhận"}</span>
+            <span style="font-size:12px;color:${mail.goldClaimed ? "#44ee88" : "#ffe066"}">${mail.goldClaimed ? "✓ Đã nhận" : "Chưa nhận"}</span>
           </div>
         `
         : "";
@@ -353,23 +353,23 @@ export class MailboxModalUI {
       <div class="px-lo-mail-detail" data-selected-mail="${escapeHtml(mail.id)}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
           <div>
-            <div style="font-size:15px;font-weight:700;color:#ffe066">${escapeHtml(mail.title)}</div>
+            <div style="font-size:16px;font-weight:700;color:#ffe066">${escapeHtml(mail.title)}</div>
             <div style="font-size:12px;color:#aab4cf">Nguồn: ${escapeHtml(sourceLabel)} · Hạn: <b style="color:${countdown.expired ? "#ff7a92" : "#4be8ff"}">${escapeHtml(countdown.text)}</b></div>
           </div>
           ${!mail.readAt ? `<span class="px-lo-pill cyan">MỚI</span>` : ""}
         </div>
 
-        <div style="padding:8px 10px;background:#0e1220;border:2px solid #2b324f;font-size:13px;line-height:1.5;color:#edf2ff">
+        <div style="padding:8px 10px;background:#0e1220;border:2px solid #2b324f;font-size:14px;line-height:1.5;color:#edf2ff">
           ${escapeHtml(mail.body)}
         </div>
 
         <div class="px-lo-section-hdr">
           <span>PHẦN THƯỞNG ĐÍNH KÈM</span>
-          ${partial ? `<span style="color:#ffaa33;font-size:11.5px">Đã nhận một phần · Vật phẩm còn lại được giữ an toàn</span>` : ""}
+          ${partial ? `<span style="color:#ffaa33;font-size:12px">Đã nhận một phần · Vật phẩm còn lại được giữ an toàn</span>` : ""}
         </div>
 
         <div class="px-lo-mail-attach-list">
-          ${goldChip || itemChips ? `${goldChip}${itemChips}` : `<span style="font-size:12.5px;color:#aab4cf">Thư thông báo không kèm vật phẩm.</span>`}
+          ${goldChip || itemChips ? `${goldChip}${itemChips}` : `<span style="font-size:12px;color:#aab4cf">Thư thông báo không kèm vật phẩm.</span>`}
         </div>
 
         <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px">
@@ -419,7 +419,7 @@ export class MailboxModalUI {
     const bodyHtml = this.state.isGuest
       ? `
         <div class="px-lo-guest-box">
-          <div style="font-size:15px;font-weight:700;color:#ffe066;margin-bottom:6px">🔒 HÒM THƯ CẦN TÀI KHOẢN PIXTEL</div>
+          <div style="font-size:16px;font-weight:700;color:#ffe066;margin-bottom:6px">🔒 HÒM THƯ CẦN TÀI KHOẢN PIXTEL</div>
           <div>Bạn đang ở chế độ Khách (Guest). Đăng nhập tài khoản PixTel ở màn hình chính để nhận thư Điểm Danh, Sự Kiện và Gift Code xuyên thiết bị.</div>
         </div>
       `

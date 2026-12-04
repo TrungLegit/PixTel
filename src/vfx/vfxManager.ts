@@ -766,8 +766,7 @@ export class VfxManager {
 
       ctx.fillStyle = t.outline;
       rasterText(t.text, font, (gx: number, gy: number) => {
-        ctx.fillRect(px + gx - 1, py + gy, 3, 1);
-        ctx.fillRect(px + gx, py + gy - 1, 1, 3);
+        ctx.fillRect(px + gx - 1, py + gy - 1, 3, 3);
       });
       ctx.fillStyle = t.life < 0.06 ? "#ffffff" : t.color;
       rasterText(t.text, font, (gx: number, gy: number) => {

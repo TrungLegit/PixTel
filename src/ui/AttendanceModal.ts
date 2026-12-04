@@ -188,10 +188,10 @@ export class AttendanceModalUI {
     return `
       <div id="att-catchup-prompt" class="px-lo-att-prompt" role="alertdialog">
         <div>
-          <div style="font-weight:700;color:#ffe066;font-size:13.5px">
+          <div style="font-weight:700;color:#ffe066;font-size:14px">
             ↺ Xác nhận điểm danh bù Ngày ${pendingDay}
           </div>
-          <div style="font-size:12.5px;color:#edf2ff">
+          <div style="font-size:12px;color:#edf2ff">
             Chi phí điểm danh bù: <b>${escapeHtml(formatGoldVi(cost))}</b> · Hiện có: <b>${escapeHtml(formatGoldVi(this.state.playerGold))}</b>
             ${!canAfford ? `<span style="color:#ff7a92"> (Không đủ Vàng!)</span>` : ""}
           </div>
@@ -277,7 +277,7 @@ export class AttendanceModalUI {
     }
 
     const milestoneBanner = isMilestone
-      ? `<div class="px-lo-pill purple" style="font-size:11px">★ Thưởng Class ${escapeHtml(className)}${day.classPreviewNote ? ` · ${escapeHtml(day.classPreviewNote)}` : ""}</div>`
+      ? `<div class="px-lo-pill purple" style="font-size:12px">★ Thưởng Class ${escapeHtml(className)}${day.classPreviewNote ? ` · ${escapeHtml(day.classPreviewNote)}` : ""}</div>`
       : "";
 
     return `
@@ -324,7 +324,7 @@ export class AttendanceModalUI {
     return `
       <div class="px-lo-giftcode-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-weight:700;color:#ffe066;font-size:13.5px">🎟 ĐỔI NHANH GIFT CODE</span>
+          <span style="font-weight:700;color:#ffe066;font-size:14px">🎟 ĐỔI NHANH GIFT CODE</span>
           ${
             this.callbacks.onOpenEventGiftCode
               ? `<button type="button" id="btn-att-goto-events" class="px-lo-btn primary">🎉 Mở Sự Kiện &amp; Kho Quà</button>`

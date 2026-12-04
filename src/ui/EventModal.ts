@@ -216,7 +216,7 @@ export class EventModalUI {
               ⏳ ${escapeHtml(countdown.text)}
             </span>
           </div>
-          <div style="font-size:12.5px;color:#d6e0f5">${escapeHtml(ev.subtitle)}</div>
+          <div style="font-size:12px;color:#d6e0f5">${escapeHtml(ev.subtitle)}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <span class="px-lo-pill gold" id="ev-currency-pill">🌸 ${ev.currencyBalance} ${escapeHtml(ev.currencyName)}</span>
@@ -252,7 +252,7 @@ export class EventModalUI {
         return `
           <div class="px-lo-card" data-milestone-id="${escapeHtml(ms.id)}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-              <span style="font-weight:700;font-size:13px;color:#ffe066">${escapeHtml(ms.title)}</span>
+              <span style="font-weight:700;font-size:14px;color:#ffe066">${escapeHtml(ms.title)}</span>
               <span class="px-lo-pill ${ms.claimed ? "green" : reached ? "cyan" : ""}">${ms.pointsRequired} điểm</span>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
@@ -298,8 +298,8 @@ export class EventModalUI {
         return `
           <div class="px-lo-card" data-task-id="${escapeHtml(task.id)}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-              <span style="font-weight:700;font-size:13px;color:#edf2ff">${escapeHtml(task.title)}</span>
-              <span class="px-lo-pill cyan" style="font-size:11px">🛡 ${escapeHtml(task.serverVerifiedLabel ?? "Máy chủ tự đếm")}</span>
+              <span style="font-weight:700;font-size:14px;color:#edf2ff">${escapeHtml(task.title)}</span>
+              <span class="px-lo-pill cyan" style="font-size:12px">🛡 ${escapeHtml(task.serverVerifiedLabel ?? "Máy chủ tự đếm")}</span>
             </div>
             ${task.description ? `<div style="font-size:12px;color:#aab4cf">${escapeHtml(task.description)}</div>` : ""}
             <div style="display:flex;justify-content:space-between;font-size:12px;color:#c3cde6">
@@ -364,7 +364,7 @@ export class EventModalUI {
                 <span class="px-lo-tier-tag" style="color:${escapeHtml(preview.color)}">${escapeHtml(preview.tierBadge)}</span>
                 <span style="color:${escapeHtml(preview.color)}">${escapeHtml(preview.name)}${offer.qty > 1 ? ` x${offer.qty}` : ""}</span>
               </div>
-              ${offer.eventOnly ? `<span class="px-lo-pill purple" style="font-size:11px">★ Độc Quyền</span>` : ""}
+              ${offer.eventOnly ? `<span class="px-lo-pill purple" style="font-size:12px">★ Độc Quyền</span>` : ""}
             </div>
             ${offer.description ? `<div style="font-size:12px;color:#aab4cf">${escapeHtml(offer.description)}</div>` : ""}
             <div style="display:flex;justify-content:space-between;font-size:12px;color:#c3cde6;flex-wrap:wrap;gap:4px">
@@ -427,7 +427,7 @@ export class EventModalUI {
       <div class="px-lo-giftcode-box" id="ev-giftcode-panel">
         <div class="px-lo-section-hdr" style="border-bottom-color:#594819">
           <span style="color:#ffe066">🎟 ĐỔI GIFT CODE</span>
-          <span style="font-size:11.5px;color:#aab4cf">Quà sẽ được gửi an toàn vào Hòm Thư (kể cả khi túi đầy)</span>
+          <span style="font-size:12px;color:#aab4cf">Quà sẽ được gửi an toàn vào Hòm Thư (kể cả khi túi đầy)</span>
         </div>
         <div class="px-lo-giftcode-row">
           <input

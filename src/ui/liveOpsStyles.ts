@@ -29,7 +29,8 @@ export const LIVEOPS_CSS = `
   max-height: 92vh;
   background: #0e1320;
   color: #edf2ff;
-  font-family: var(--font-ui, "Pixelify Sans Variable", system-ui, sans-serif);
+  font-family: var(--font-ui, "Be Vietnam Pro", system-ui, sans-serif);
+  font-size: var(--fs-base, 14px);
   border: 2px solid #8fa2d6;
   box-shadow:
     inset 0 0 0 2px #07060d,
@@ -131,7 +132,7 @@ export const LIVEOPS_CSS = `
   min-width: 40px;
   padding: 6px 12px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: #edf2ff;
   background: #272942;
@@ -213,7 +214,7 @@ export const LIVEOPS_CSS = `
   border: 2px solid #4be8ff;
   background: #102033;
   color: #e6f9ff;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -245,7 +246,7 @@ export const LIVEOPS_CSS = `
   background: #151424;
   border: 2px solid #383e5e;
   color: #c3cde6;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .px-lo-section-hdr {
@@ -254,7 +255,7 @@ export const LIVEOPS_CSS = `
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: #4be8ff;
   border-bottom: 2px solid #2e3454;
@@ -280,7 +281,7 @@ export const LIVEOPS_CSS = `
 }
 
 .px-lo-tier-tag {
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 4px;
   border: 1px solid currentColor;
 }

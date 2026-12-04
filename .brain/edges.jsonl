@@ -106,6 +106,7 @@
 {"created": "2026-12-04T10:25:22.581440+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "decision:20261204102522-complete-phase-7-liveops", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T10:25:22.581440+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "decision:20261204102522-complete-phase-7-liveops", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:14:12.420415+00:00", "dst": "file:src/wiki/wikiApp.ts", "note": "", "schema_version": 1, "src": "decision:20261204111328-phase-6-wiki-completion", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:31:06.132163+00:00", "dst": "file:src/utils/typography.ts", "note": "", "schema_version": 1, "src": "decision:20261204113106-redesign-step-1-typography", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -182,6 +183,7 @@
 {"created": "2026-12-01T07:57:54.402676+00:00", "dst": "file:src/world/mapInstanceLayout.ts", "note": "", "schema_version": 1, "src": "file:docs/ASSET_SOURCES.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:27:07.571491+00:00", "dst": "file:src/world/spawner.ts", "note": "", "schema_version": 1, "src": "file:docs/ASSET_SOURCES.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T06:36:14.980416+00:00", "dst": "file:public/data/map-drops.json", "note": "", "schema_version": 1, "src": "file:docs/BALANCE.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:30:58.869983+00:00", "dst": "file:src/utils/typography.ts", "note": "", "schema_version": 1, "src": "file:docs/CREDITS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:20.074350+00:00", "dst": "file:docs/DECISIONS.md", "note": "", "schema_version": 1, "src": "file:docs/DECISIONS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:56:04.064540+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:docs/DECISIONS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:27:06.343141+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:docs/DECISIONS.md", "type": "relates_to", "weight": 1.0}
@@ -203,6 +205,16 @@
 {"created": "2026-12-04T08:34:27.298221+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:docs/TRADE_AND_GUILD_DESIGN.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:27.298221+00:00", "dst": "file:docs/PROGRESS.md", "note": "", "schema_version": 1, "src": "file:docs/TRADE_AND_GUILD_DESIGN.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:13:46.655262+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:docs/WIKI_ARCHITECTURE.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:31:00.189223+00:00", "dst": "file:docs/CREDITS.md", "note": "", "schema_version": 1, "src": "file:docs/media/font-readability/after-gameplay-hud-canvas.png", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:31:00.797875+00:00", "dst": "file:docs/CREDITS.md", "note": "", "schema_version": 1, "src": "file:docs/media/font-readability/after-home-vi.png", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:31:01.461187+00:00", "dst": "file:docs/CREDITS.md", "note": "", "schema_version": 1, "src": "file:docs/media/font-readability/after-tooltip-pause.png", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:31:02.153644+00:00", "dst": "file:docs/CREDITS.md", "note": "", "schema_version": 1, "src": "file:docs/media/font-readability/after-tutorial-vi.png", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:31:02.822947+00:00", "dst": "file:docs/CREDITS.md", "note": "", "schema_version": 1, "src": "file:docs/media/font-readability/after-wiki-guide.png", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:31:03.432631+00:00", "dst": "file:docs/CREDITS.md", "note": "", "schema_version": 1, "src": "file:docs/media/font-readability/before-gameplay-hud-canvas.png", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:31:03.962723+00:00", "dst": "file:docs/CREDITS.md", "note": "", "schema_version": 1, "src": "file:docs/media/font-readability/before-home-vi.png", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:31:04.491041+00:00", "dst": "file:docs/CREDITS.md", "note": "", "schema_version": 1, "src": "file:docs/media/font-readability/before-tooltip-pause.png", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:31:05.063381+00:00", "dst": "file:docs/CREDITS.md", "note": "", "schema_version": 1, "src": "file:docs/media/font-readability/before-tutorial-vi.png", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:31:05.605759+00:00", "dst": "file:docs/CREDITS.md", "note": "", "schema_version": 1, "src": "file:docs/media/font-readability/before-wiki-guide.png", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:13:56.706805+00:00", "dst": "file:src/wiki/guidesData.ts", "note": "", "schema_version": 1, "src": "file:docs/wiki-guides/class-builds.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:13:56.301796+00:00", "dst": "file:src/wiki/guidesData.ts", "note": "", "schema_version": 1, "src": "file:docs/wiki-guides/combat-and-counterplay.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:13:58.146312+00:00", "dst": "file:src/wiki/guidesData.ts", "note": "", "schema_version": 1, "src": "file:docs/wiki-guides/community-rules.md", "type": "relates_to", "weight": 1.0}
@@ -983,6 +995,7 @@
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/ui/uiManager.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/vfxManager.js", "note": "", "schema_version": 1, "src": "file:src/ui/uiManager.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T15:26:07.047288+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:src/utils/playerName.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:30:58.232051+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:src/utils/typography.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/fxAtlas.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/fxAtlas.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T04:21:19.419859+00:00", "dst": "file:src/vfx/pixelfxTypes.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/fxAtlas.ts", "type": "depends_on", "weight": 1.0}
@@ -1510,6 +1523,7 @@
 {"created": "2026-12-04T10:25:58.096677+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase7GiftCodeTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T10:25:58.662842+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase7MailboxTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T10:25:59.082843+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase7UiTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T11:30:59.421179+00:00", "dst": "file:src/utils/typography.ts", "note": "", "schema_version": 1, "src": "file:tests/redesignFontTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-11-25T04:21:44.600576+00:00", "dst": "file:package.json", "note": "", "schema_version": 1, "src": "file:tsconfig.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:17.126254+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:tsconfig.server.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:32:49.178256+00:00", "dst": "bug:20261201013244-avoid-a-circular-graphics", "note": "", "schema_version": 1, "src": "file:vite.config.ts", "type": "relates_to", "weight": 1.0}

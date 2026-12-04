@@ -1,4 +1,9 @@
 import "@fontsource-variable/pixelify-sans";
+import "@fontsource/be-vietnam-pro/400.css";
+import "@fontsource/be-vietnam-pro/500.css";
+import "@fontsource/be-vietnam-pro/600.css";
+import "@fontsource/be-vietnam-pro/700.css";
+import { applyUiFontScale, loadUiFontScale, type UiFontScalePreset } from "./utils/typography";
 import { PixTelOpenWorldGame, type ModalId } from "./game";
 import { HomeScreenUI } from "./ui/HomeScreen";
 import { ClassSelectUI } from "./ui/ClassSelect";
@@ -30,6 +35,7 @@ import type {
 
 function bootstrap() {
   installRopeFrameAssets();
+  let activeFontPreset: UiFontScalePreset = applyUiFontScale(loadUiFontScale()).preset;
   const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
   const pauseModal = document.getElementById("modal-pause")!;
   const victoryModal = document.getElementById("modal-victory")!;
@@ -304,6 +310,33 @@ function bootstrap() {
   });
   sfx.onChange(syncPauseAudioUi);
   syncPauseAudioUi();
+
+  const fontScaleButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-font-scale-btn]"));
+  const pauseFontVal = document.getElementById("pause-font-val");
+  const FONT_SCALE_LABELS: Record<UiFontScalePreset, string> = {
+    sm: "Nhỏ (100%)",
+    md: "Vừa (115%)",
+    lg: "Lớn (130%)",
+  };
+  const syncPauseFontUi = () => {
+    for (const btn of fontScaleButtons) {
+      const val = btn.dataset.fontScaleBtn as UiFontScalePreset | undefined;
+      const selected = val === activeFontPreset;
+      btn.classList.toggle("active", selected);
+      btn.classList.toggle("primary", selected);
+      btn.setAttribute("aria-pressed", selected ? "true" : "false");
+    }
+    if (pauseFontVal) pauseFontVal.textContent = FONT_SCALE_LABELS[activeFontPreset];
+  };
+  for (const btn of fontScaleButtons) {
+    btn.addEventListener("click", () => {
+      const next = (btn.dataset.fontScaleBtn as UiFontScalePreset | undefined) ?? "sm";
+      activeFontPreset = applyUiFontScale(next).preset;
+      sfx.playUiClick();
+      syncPauseFontUi();
+    });
+  }
+  syncPauseFontUi();
 
   document.getElementById("btn-pause-resume")!.addEventListener("click", () => {
     sfx.playUiClick();

@@ -512,11 +512,11 @@ export class ForgeModalUI {
 
     const deltaLine =
       this.lastFlash && this.lastFlash.deltaText
-        ? `<div style="color:#ffe066;font-size:10px">${this.lastFlash.deltaText}</div>`
+        ? `<div style="color:#ffe066;font-size:12px">${this.lastFlash.deltaText}</div>`
         : "";
     const bonusLine =
       this.lastFlash && this.lastFlash.bonusText
-        ? `<div style="color:#5ef2ff;font-size:10px">${this.lastFlash.bonusText}</div>`
+        ? `<div style="color:#5ef2ff;font-size:12px">${this.lastFlash.bonusText}</div>`
         : "";
 
     this.legendEl.innerHTML = `
@@ -565,7 +565,7 @@ export class ForgeModalUI {
             const sel = item.uid === this.selectedUid ? "selected" : "";
             const infBadge =
               item.enhanceLevel >= 5 && item.infusedElement
-                ? `<span style="color:${ELEMENT_DISPLAY[item.infusedElement].color};font-size:10px">[${ELEMENT_DISPLAY[item.infusedElement].label}]</span>`
+                ? `<span style="color:${ELEMENT_DISPLAY[item.infusedElement].color};font-size:12px">[${ELEMENT_DISPLAY[item.infusedElement].label}]</span>`
                 : "";
             const classWarn = !canClassEquip(def, classId)
               ? `<span class="class-req-bad">Khác Hệ</span>`
@@ -595,7 +595,7 @@ export class ForgeModalUI {
         });
         const info = this.game.forge.getEnhanceInfo(item, this.game.inv, this.useCatalyst);
         const milestones = getItemMilestoneSummary(item)
-          .map((m) => `<div style="font-size:11px;color:${m.startsWith("★") ? "#ffe066" : "#8b95b5"}">${m}</div>`)
+          .map((m) => `<div style="font-size:12px;color:${m.startsWith("★") ? "#ffe066" : "#8b95b5"}">${m}</div>`)
           .join("");
 
         const matHtml = info.materials
@@ -633,7 +633,7 @@ export class ForgeModalUI {
             <button class="px-btn sm ${fateDieCount > 0 && !busy ? "primary" : "disabled"}" id="btn-fate-reroll" ${fateDieCount <= 0 || busy ? "disabled" : ""} data-review-def="cs_fate_die">
               🎲 ĐỔI MỆNH (Xúc Xắc: ${fateDieCount})
             </button>
-            <span style="font-size:11px;color:#cbd5e1">Tung Xúc Xắc Đổi Mệnh để reroll chỉ số phụ!</span>
+            <span style="font-size:12px;color:#cbd5e1">Tung Xúc Xắc Đổi Mệnh để reroll chỉ số phụ!</span>
           </div>
         `;
         const bonusBox = bsParts.length
@@ -660,7 +660,7 @@ export class ForgeModalUI {
               <div style="font-size:12px;font-weight:700;color:#5ef2ff;margin-bottom:3px">
                 ★ KHE NHUỘM 8 SẮC TỐ [+5] · Hiện tại: ${curInf}
               </div>
-              <div style="font-size:10px;color:#9ba4bf;margin-bottom:5px">
+              <div style="font-size:12px;color:#9ba4bf;margin-bottom:5px">
                 Phí khảm/đổi hệ: ${INFUSE_GOLD_COST}G + 1 Bột Sắc Tố (Đạt +10 tự thức tỉnh thêm Hệ Lăng Kính!)
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:5px">${btns}</div>
@@ -668,7 +668,7 @@ export class ForgeModalUI {
           `;
         } else {
           infuseHtml = `
-            <div style="margin-top:8px;padding:6px;background:#100e1c;border:1px dashed #353954;font-size:11px;color:#8b95b5">
+            <div style="margin-top:8px;padding:6px;background:#100e1c;border:1px dashed #353954;font-size:12px;color:#8b95b5">
               🔒 Đạt cấp <b>+5</b> để mở khóa <b>Khe Nhuộm 8 Bột Sắc Tố Nguyên Tố</b>!
             </div>
           `;
@@ -682,7 +682,7 @@ export class ForgeModalUI {
         rightHtml = `
           <div class="forge-detail">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <span style="color:${RARITY_INFO[def.rarity].color};font-size:15px;font-weight:700">
+              <span style="color:${RARITY_INFO[def.rarity].color};font-size:16px;font-weight:700">
                 ${def.name} (+${item.enhanceLevel} → +${info.nextLevel})
               </span>
               ${classReqLine}
@@ -692,7 +692,7 @@ export class ForgeModalUI {
               ${info.pityBonus > 0 ? `<span style="color:#ffe066">(+Pity ${info.pityBonus}%)</span>` : ""}
               · An toàn không mất đồ!
             </div>
-            ${def.passiveDesc ? `<div style="font-size:11px;color:#ff9922;margin:3px 0">${def.passiveDesc}</div>` : ""}
+            ${def.passiveDesc ? `<div style="font-size:12px;color:#ff9922;margin:3px 0">${def.passiveDesc}</div>` : ""}
             ${bonusBox}
             <div class="forge-stat-preview">
               ${curSt.atk || nextSt.atk ? `<div>ATK: ${curSt.atk} → <b style="color:#44ee88">${nextSt.atk}</b></div>` : ""}
@@ -871,7 +871,7 @@ export class ForgeModalUI {
           return `
             <div class="craft-card" style="border-color:#5a4d78;background:#120f1e">
               <div class="craft-head">
-                <div style="width:32px;height:32px;border:2px dashed #7a65a8;display:flex;align-items:center;justify-content:center;color:#ffe066;font-weight:700;font-size:15px">?</div>
+                <div style="width:32px;height:32px;border:2px dashed #7a65a8;display:flex;align-items:center;justify-content:center;color:#ffe066;font-weight:700;font-size:16px">?</div>
                 <span class="tier-pill" style="color:#ff9922;background:#301b3d">BÍ MẬT</span>
                 <b style="color:#c2a8ff">??? — Bản Thiết Kế Bí Ẩn</b>
               </div>
@@ -919,7 +919,7 @@ export class ForgeModalUI {
               ${clsTag}
             </div>
             <div class="craft-desc">${rec.desc}</div>
-            ${def.passiveDesc ? `<div style="font-size:11px;color:#ff9922;margin-bottom:4px">${def.passiveDesc}</div>` : ""}
+            ${def.passiveDesc ? `<div style="font-size:12px;color:#ff9922;margin-bottom:4px">${def.passiveDesc}</div>` : ""}
             <div class="craft-mats">
               ${lvTag}
               <span class="craft-mat ${this.game.inv.gold >= rec.goldCost ? "ok" : "miss"}">${rec.goldCost}G</span>

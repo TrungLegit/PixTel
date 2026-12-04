@@ -64,12 +64,25 @@ export const FONTS = {
   big: { h: 7, space: 3, gap: 1, glyphs: build(BIG, 7) },
 };
 
+function lookupGlyph(F, ch) {
+  if (F.glyphs[ch]) return F.glyphs[ch];
+  const up = ch.toUpperCase();
+  if (F.glyphs[up]) return F.glyphs[up];
+  const folded = ch
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase();
+  return F.glyphs[folded] ?? null;
+}
+
 /** Width in font pixels of a string (before scaling). */
 export function textWidth(str, font = "mini") {
   const F = FONTS[font];
   let w = 0;
   for (const ch of String(str)) {
-    const g = F.glyphs[ch] ?? F.glyphs[ch.toUpperCase()];
+    const g = lookupGlyph(F, ch);
     w += (g ? g.w : F.space) + F.gap;
   }
   return Math.max(0, w - F.gap);
@@ -80,7 +93,7 @@ export function rasterText(str, font, plot) {
   const F = FONTS[font];
   let x = 0;
   for (const ch of String(str)) {
-    const g = F.glyphs[ch] ?? F.glyphs[ch.toUpperCase()];
+    const g = lookupGlyph(F, ch);
     if (!g) {
       x += F.space + F.gap;
       continue;

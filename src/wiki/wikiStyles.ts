@@ -17,7 +17,9 @@ export const WIKI_CSS = `
   --wiki-border-mid: #475480;
   --wiki-border-hi: #8fa2d6;
   --wiki-text: #edf2ff;
-  --wiki-text-dim: #a9b6d9;
+  --wiki-text-dim: #b8c5e2;
+  --wiki-muted: #b8c5e2;
+  --wiki-panel-2: #1b243d;
   --wiki-gold: #ffe066;
   --wiki-cyan: #4be8ff;
   --wiki-green: #44ee88;
@@ -26,7 +28,8 @@ export const WIKI_CSS = `
   --wiki-orange: #ff9922;
   --wiki-sidebar-w: 272px;
   --wiki-topbar-h: 64px;
-  --wiki-font: "Pixelify Sans Variable", "PixTel Digits", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --wiki-font: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --wiki-font-pixel: "PixTel Digits", "Pixelify Sans Variable", "Be Vietnam Pro", monospace;
   --wiki-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -42,9 +45,8 @@ body {
   background: var(--wiki-bg);
   color: var(--wiki-text);
   font-family: var(--wiki-font);
-  font-size: 16px;
-  line-height: 1.5;
-  -webkit-font-smoothing: none;
+  font-size: var(--fs-base, 14px);
+  line-height: 1.55;
 }
 
 a {
@@ -122,8 +124,37 @@ select {
   border: 2px solid var(--wiki-cyan);
   box-shadow: 2px 2px 0 0 var(--wiki-border-dark);
   color: var(--wiki-text);
+  font-family: var(--wiki-font-pixel);
   font-weight: 700;
   letter-spacing: 0.5px;
+}
+
+.wiki-font-switch {
+  display: inline-flex;
+  align-items: center;
+  border: 2px solid var(--wiki-border-mid);
+  background: var(--wiki-surface);
+}
+
+.wiki-font-btn {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: none;
+  border-right: 1px solid var(--wiki-border-mid);
+  background: transparent;
+  color: var(--wiki-text-dim);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wiki-font-btn:last-child {
+  border-right: none;
+}
+
+.wiki-font-btn.is-active {
+  background: #14364a;
+  color: var(--wiki-gold);
 }
 
 .wiki-logo-badge {
@@ -173,7 +204,7 @@ select {
   outline: none;
   background: transparent;
   color: var(--wiki-text);
-  font-size: 14.5px;
+  font-size: 14px;
 }
 
 .wiki-search-input::placeholder {
@@ -186,7 +217,7 @@ select {
   background: var(--wiki-surface-2);
   border: 1px solid var(--wiki-border-mid);
   color: var(--wiki-text-dim);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -197,7 +228,7 @@ select {
   background: transparent;
   color: var(--wiki-text-dim);
   cursor: pointer;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .wiki-search-clear:hover {
@@ -210,7 +241,7 @@ select {
   background: var(--wiki-surface);
   color: var(--wiki-text);
   border: 2px solid var(--wiki-border-mid);
-  font-size: 13.5px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -239,7 +270,7 @@ select {
   background: #0a0f1d;
   border-bottom: 1px solid var(--wiki-border-mid);
   color: var(--wiki-text-dim);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .wiki-search-item {
@@ -271,7 +302,7 @@ select {
 }
 
 .wiki-search-item-sub {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--wiki-text-dim);
   display: block;
 }
@@ -294,7 +325,7 @@ select {
   color: var(--wiki-text);
   border: 2px solid var(--wiki-border-hi);
   box-shadow: inset -2px -2px 0 0 #0d1222, 2px 2px 0 0 var(--wiki-border-dark);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -382,7 +413,7 @@ select {
 
 .wiki-nav-group-label {
   margin: 8px 4px 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.8px;
   text-transform: uppercase;
@@ -461,7 +492,7 @@ select {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--wiki-text-dim);
 }
 
@@ -496,8 +527,10 @@ select {
 
 .wiki-hero-title {
   margin: 4px 0 8px;
-  font-size: clamp(22px, 3vw, 30px);
-  line-height: 1.2;
+  font-family: var(--wiki-font);
+  font-size: var(--fs-title, 28px);
+  font-weight: 800;
+  line-height: 1.25;
   color: var(--wiki-gold);
 }
 
@@ -521,13 +554,14 @@ select {
 }
 
 .wiki-stat-val {
-  font-size: 22px;
+  font-family: var(--wiki-font-pixel);
+  font-size: var(--fs-xl, 22px);
   font-weight: 800;
   color: var(--wiki-gold);
 }
 
 .wiki-stat-lbl {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--wiki-text-dim);
 }
 
@@ -567,7 +601,7 @@ select {
 
 .wiki-card-desc {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--wiki-text-dim);
 }
 
@@ -579,7 +613,7 @@ select {
   border: 1px solid var(--wiki-border-hi);
   background: var(--wiki-bg-deep);
   color: var(--wiki-text);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -604,7 +638,7 @@ select {
   background: #0d091c;
   border: 1px dashed var(--wiki-purple);
   color: #e2c9ff;
-  font-size: 13px;
+  font-size: 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -629,7 +663,7 @@ select {
   background: #2f1b52;
   color: var(--wiki-gold);
   border: 2px solid var(--wiki-purple);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -652,7 +686,7 @@ select {
 .wiki-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .wiki-table th,
@@ -712,7 +746,7 @@ select {
 
 .wiki-section-sub {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--wiki-text-dim);
 }
 
@@ -770,7 +804,7 @@ select {
   background: #102a3d;
   border: 1px solid var(--wiki-cyan);
   color: var(--wiki-cyan);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
@@ -792,7 +826,7 @@ select {
   color: var(--wiki-text);
   border: 2px solid var(--wiki-border-hi);
   box-shadow: inset -2px -2px 0 0 #0d1222, 2px 2px 0 0 var(--wiki-border-dark);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -808,7 +842,7 @@ select {
 .px-btn.sm {
   min-height: 32px;
   padding: 4px 9px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .px-btn.active {
@@ -829,7 +863,7 @@ select {
 .wiki-card-meta,
 .wiki-muted,
 .wiki-hint {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--wiki-text-dim);
 }
 
@@ -838,7 +872,7 @@ select {
   background: var(--wiki-bg-deep);
   border: 1px dashed var(--wiki-border-mid);
   color: var(--wiki-text-dim);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .wiki-stack {
@@ -872,7 +906,7 @@ select {
   padding: 8px 10px;
   background: var(--wiki-bg-deep);
   border: 1px solid var(--wiki-border-mid);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .wiki-skills-grid {
@@ -895,13 +929,20 @@ select {
 
 .wiki-spoiler-mask-text {
   color: #d6b8ff;
-  font-size: 13px;
+  font-size: 14px;
+}
+
+.wiki-prose {
+  font-size: var(--fs-base, 14px);
+  line-height: 1.6;
 }
 
 .wiki-prose h1,
 .wiki-prose h2,
 .wiki-prose h3,
 .wiki-prose h4 {
+  font-family: var(--wiki-font);
+  font-weight: 800;
   color: var(--wiki-gold);
   margin: 1em 0 0.45em;
 }
@@ -982,7 +1023,7 @@ select {
 @media (max-width: 540px) {
   .wiki-search-cat {
     max-width: 112px;
-    font-size: 12.5px;
+    font-size: 12px;
   }
 
   .wiki-px-btn {

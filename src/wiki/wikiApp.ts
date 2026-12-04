@@ -27,6 +27,7 @@ import {
   type WikiChangelogPayload as LiveWikiChangelogPayload,
 } from "./livePages";
 import { applyWikiSeoMeta } from "./wikiLinks";
+import { applyUiFontScale, loadUiFontScale, type UiFontScalePreset } from "../utils/typography";
 import type {
   WikiAppConfig,
   WikiAppController,
@@ -701,6 +702,7 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
   const bindGlobalEvents = config.bindGlobalEvents !== false;
 
   ensureWikiStyles(doc);
+  let activeFontPreset: UiFontScalePreset = applyUiFontScale(loadUiFontScale(storage), doc, storage).preset;
 
   const initialHash = win?.location?.hash ?? "#home";
   const state: WikiAppState = {
@@ -793,6 +795,11 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
         </div>
 
         <div class="wiki-topbar-controls">
+          <div class="wiki-font-switch" role="group" aria-label="Cỡ chữ Wiki">
+            <button class="wiki-font-btn" type="button" data-wiki-font-scale="sm" aria-pressed="true" title="Cỡ chữ nhỏ (100%)">100%</button>
+            <button class="wiki-font-btn" type="button" data-wiki-font-scale="md" aria-pressed="false" title="Cỡ chữ vừa (115%)">115%</button>
+            <button class="wiki-font-btn" type="button" data-wiki-font-scale="lg" aria-pressed="false" title="Cỡ chữ lớn (130%)">130%</button>
+          </div>
           <button
             id="wiki-spoiler-toggle"
             class="wiki-px-btn is-spoiler-hidden"
@@ -856,6 +863,14 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
     navLinks.forEach((node) => {
       const id = node.getAttribute("data-wiki-nav");
       node.classList.toggle("active", id === state.route.navCategory);
+    });
+
+    const fontBtns = container.querySelectorAll("[data-wiki-font-scale]");
+    fontBtns.forEach((btn) => {
+      const preset = btn.getAttribute("data-wiki-font-scale");
+      const active = preset === activeFontPreset;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
 
     const bcEl = container.querySelector("#wiki-breadcrumb") as HTMLElement | null;
@@ -1083,6 +1098,17 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
     if (toggleSpBtn) {
       ev.preventDefault?.();
       void controller.toggleSpoilers();
+      return;
+    }
+
+    const fontScaleBtn = closestWithAttr(target, "data-wiki-font-scale");
+    if (fontScaleBtn) {
+      ev.preventDefault?.();
+      const preset = fontScaleBtn.getAttribute("data-wiki-font-scale") as UiFontScalePreset | null;
+      if (preset) {
+        activeFontPreset = applyUiFontScale(preset, doc, storage).preset;
+        syncChromeUi();
+      }
       return;
     }
 
@@ -1409,6 +1435,10 @@ export function mountWikiApp(config: WikiAppConfig = {}): WikiAppController | nu
 const isNodeRuntime = typeof process !== "undefined" && Boolean(process.versions?.node);
 if (!isNodeRuntime && typeof window !== "undefined" && typeof document !== "undefined") {
   void import("@fontsource-variable/pixelify-sans").catch(() => {});
+  void import("@fontsource/be-vietnam-pro/400.css").catch(() => {});
+  void import("@fontsource/be-vietnam-pro/500.css").catch(() => {});
+  void import("@fontsource/be-vietnam-pro/600.css").catch(() => {});
+  void import("@fontsource/be-vietnam-pro/700.css").catch(() => {});
   const start = () => {
     mountWikiApp();
   };

@@ -187,7 +187,7 @@ export class QuestJournalModalUI {
               <div>
                 <span class="quest-tag ${qTagClass}">${qTagLabel}</span>
                 <b style="color:#b8c2e0">🔒 ${q.title}</b>
-                ${q.chainName ? `<span style="color:#5ef2ff;font-size:11px;margin-left:6px">${q.chainName}</span>` : ""}
+                ${q.chainName ? `<span style="color:#5ef2ff;font-size:12px;margin-left:6px">${q.chainName}</span>` : ""}
               </div>
               <span class="j-giver">${giver}${q.recommendedLevel ? ` · LV.${q.recommendedLevel}` : ""}</span>
             </div>
@@ -269,9 +269,9 @@ export class QuestJournalModalUI {
           <div class="quest-card" style="border-color:#353954;opacity:0.8">
             <div style="display:flex;justify-content:space-between;font-size:12px">
               <b style="color:#8b95b5">🔒 Bia Ký #${idx + 1}: ??? (${t.chapter})</b>
-              <span style="color:#5ef2ff;font-size:11px">Vị trí: ${biomeName} (${t.tx}, ${t.ty})</span>
+              <span style="color:#5ef2ff;font-size:12px">Vị trí: ${biomeName} (${t.tx}, ${t.ty})</span>
             </div>
-            <div style="font-size:11px;color:#777c91;margin-top:3px">
+            <div style="font-size:12px;color:#777c91;margin-top:3px">
               Hãy tìm Bia Đá Cổ phát sáng trên bản đồ (chấm tím trên Minimap) và nhấn [F] để giải mã ký ức này!
             </div>
           </div>
@@ -279,10 +279,10 @@ export class QuestJournalModalUI {
       }
       return `
         <div class="quest-card" data-lore-card="${t.id}" style="border-color:${isFocused ? "#ffe066" : t.accent};background:${isFocused ? "#1f1b38" : "#151424"}">
-          <div style="font-size:10px;color:${t.accent};font-weight:700">${t.chapter} · ${biomeName}</div>
+          <div style="font-size:12px;color:${t.accent};font-weight:700">${t.chapter} · ${biomeName}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin:2px 0 5px">
             <b style="font-size:14px;color:#ffffff">★ Bia Ký #${idx + 1}: ${t.title}</b>
-            <span style="font-size:11px;color:#ffe066">— ${t.author}</span>
+            <span style="font-size:12px;color:#ffe066">— ${t.author}</span>
           </div>
           ${t.body
             .map((para) => `<p style="margin:5px 0;font-size:12px;color:#e4ebff;line-height:1.45">${para}</p>`)
@@ -294,11 +294,11 @@ export class QuestJournalModalUI {
     const bossesHtml = BOSS_CODEX.map((b) => {
       return `
         <div class="quest-card" style="border-color:#ff3b5c">
-          <div style="font-size:10px;color:#ff8899;font-weight:700">${b.chapter} · ${b.biomeLabel}</div>
-          <div style="font-size:13px;font-weight:700;color:#ffe066;margin:2px 0">${b.name}</div>
-          <div style="font-size:11px;color:#9ba4bf;margin-bottom:4px"><i>${b.title}</i></div>
+          <div style="font-size:12px;color:#ff8899;font-weight:700">${b.chapter} · ${b.biomeLabel}</div>
+          <div style="font-size:14px;font-weight:700;color:#ffe066;margin:2px 0">${b.name}</div>
+          <div style="font-size:12px;color:#9ba4bf;margin-bottom:4px"><i>${b.title}</i></div>
           <div style="font-size:12px;color:#edf2ff;margin-bottom:5px">${b.lore}</div>
-          <div style="font-size:11px;color:#44ee88"><b>💡 Chiến thuật khắc chế:</b> ${b.weaknessHint}</div>
+          <div style="font-size:12px;color:#44ee88"><b>💡 Chiến thuật khắc chế:</b> ${b.weaknessHint}</div>
         </div>
       `;
     }).join("");
@@ -319,7 +319,7 @@ export class QuestJournalModalUI {
         <div class="quest-card cs-journal-card" style="border-color:${unlocked ? sc.accent : "#353954"};opacity:${unlocked ? 1 : 0.72}">
           <div class="quest-card-top">
             <div>
-              <div style="font-size:10px;font-weight:700;color:${unlocked ? sc.accent : "#7e86a4"}">${sc.chapter} · ${sc.beats.length} PHÂN CẢNH</div>
+              <div style="font-size:12px;font-weight:700;color:${unlocked ? sc.accent : "#7e86a4"}">${sc.chapter} · ${sc.beats.length} PHÂN CẢNH</div>
               <div style="font-size:14px;font-weight:700;color:${unlocked ? "#ffe066" : "#9ba4bf"};margin-top:2px">
                 ${unlocked ? "🎬" : "🔒"} ${sc.title}
               </div>
@@ -339,7 +339,7 @@ export class QuestJournalModalUI {
 
     return `
       <div class="lore-prologue-box" style="margin-bottom:10px">
-        <div style="color:#5ef2ff;font-weight:700;font-size:13px;margin-bottom:3px">🎬 RẠP CHIẾU BIÊN NIÊN SỬ AETHEL-16</div>
+        <div style="color:#5ef2ff;font-weight:700;font-size:14px;margin-bottom:3px">🎬 RẠP CHIẾU BIÊN NIÊN SỬ AETHEL-16</div>
         <div style="color:#cbd5e1;font-size:12px">Xem lại toàn bộ các phân cảnh cốt truyện 16-bit sống động kết hợp hiệu ứng <b>pixelfx</b> & nhân vật <b>codixel</b> mà bạn đã mở khóa trong hành trình!</div>
       </div>
       ${cards}
@@ -353,7 +353,7 @@ export class QuestJournalModalUI {
       const unlocked = this.game.chronicleEntries.has(entry.id);
       return `
         <div class="quest-card" style="border-color:${unlocked ? "#ffe066" : "#353954"};opacity:${unlocked ? 1 : 0.68}">
-          <div style="font-size:13px;font-weight:700;color:${unlocked ? "#ffe066" : "#8e96b4"}">
+          <div style="font-size:14px;font-weight:700;color:${unlocked ? "#ffe066" : "#8e96b4"}">
             ${unlocked ? "✦" : "🔒"} ${unlocked ? entry.title : "Ký ức chưa được ghi"}
           </div>
           <div class="j-summary">${unlocked ? entry.text : "Hãy tiếp tục khám phá để mở khóa ghi chép này."}</div>
@@ -383,7 +383,7 @@ export class QuestJournalModalUI {
       const complete = this.game.completedTrials.has(trial.id);
       return `
         <div class="quest-card" style="border-color:${complete ? "#44ee88" : postgameLocked ? "#353954" : "#5ef2ff"}">
-          <div style="font-size:13px;font-weight:700;color:${complete ? "#44ee88" : "#5ef2ff"}">
+          <div style="font-size:14px;font-weight:700;color:${complete ? "#44ee88" : "#5ef2ff"}">
             ${complete ? "✓" : postgameLocked ? "🔒" : "✦"} ${trial.title}
           </div>
           <div class="j-summary">${postgameLocked ? "Mở khóa khi gần khôi phục toàn bộ màu sắc và đánh bại 4 Boss." : trial.description}</div>

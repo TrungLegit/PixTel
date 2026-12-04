@@ -2,6 +2,7 @@ import { BIOME_CONFIGS, TILE_SIZE, WAYPOINTS, WORLD_CAMPS, WORLD_COLS, WORLD_ROW
 import { canEnterMap, EXPANSION_MAPS, MAP_CATALOG } from "../data/maps";
 import type { MapId } from "../data/types";
 import type { PixTelOpenWorldGame } from "../game";
+import { drawOutlinedCanvasText, FONT_STACK_SANS } from "../utils/typography";
 import { sfx } from "../audio/chiptuneSynth";
 
 /**
@@ -78,15 +79,19 @@ export class WorldMapModalUI {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.game.tileRenderer.overviewCanvas, 0, 0, w, h);
 
-    ctx.font = "bold 10px 'Pixelify Sans Variable', monospace";
-    ctx.textAlign = "center";
     const drawLbl = (text: string, tx: number, ty: number, col: string) => {
       const x = Math.round(tx * scale);
       const y = Math.round(ty * scale);
-      ctx.fillStyle = "#0e0c18";
-      ctx.fillRect(x - 46, y - 9, 92, 13);
-      ctx.fillStyle = col;
-      ctx.fillText(text, x, y + 1);
+      ctx.fillStyle = "rgba(14, 12, 24, 0.92)";
+      ctx.fillRect(x - 56, y - 10, 112, 16);
+      drawOutlinedCanvasText(ctx, text, x, y + 2, {
+        sizePx: 12,
+        weight: 700,
+        family: FONT_STACK_SANS,
+        fillStyle: col,
+        strokeStyle: "#07060d",
+        lineWidth: 3,
+      });
     };
     if (!this.game.world.mapId) {
       drawLbl("ĐỒNG CỎ (LV1-5)", 34, 16, "#7ef098");

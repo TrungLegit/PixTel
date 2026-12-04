@@ -9,8 +9,8 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8+` — Hoàn tất **Phase 4 (`15/15`)**, **Phase 3 (`10/10`)**, **Phase 7 (`10/10`)**, và **Phase 6 (`8/8`) — Bách Khoa Toàn Thư `/wiki` 16-bit (Auto-Catalog 163 Vật Phẩm, 6 Cẩm Nang Markdown, Trang Live Không Cần Đăng Nhập, SEO & Deep-Links)** (Phase 1/2/3/4/7 còn nghiệm thu dịch vụ thật trên Supabase/Render)
-- **Mốc code trên `main` & các nhánh stacked:** `main` (`af10020`, sync `c533da3` + Render/API hardening); Phase 4 (`405e05f`..`feat/phase4-4-tests-checklist-15of15`); Phase 3 (`d9655ec`..`767a5dc`); Phase 7 (`b5d3123`..`4409f1f`); stacked Phase 6 (`3d5becf` `docs/phase6-1-wiki-audit` → `7898b9c` `6.2` → `6b1fc4d` `6.3` → `515ad0a` `6.4` → `6ecbc25` `6.5` → `a3beb7b` `6.6` → `feat/phase6-7-wiki-tests-contributing` HEAD)
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9-alpha` — Hoàn tất **Phase 4 (`15/15`)**, **Phase 3 (`10/10`)**, **Phase 7 (`10/10`)**, **Phase 6 (`8/8`)**, và **Thiết Kế Lại Gameplay — Bước 1 (Font chữ & Khả năng đọc tiếng Việt toàn UI/Canvas/Wiki + `docs/CREDITS.md`)** (đang chuẩn bị tài liệu Thiết kế Mục 2–3 trước khi dừng chờ duyệt tại Mục 4)
+- **Mốc code trên `main` & các nhánh stacked:** `main` (`af10020`, sync `c533da3` + Render/API hardening); Phase 4 (`405e05f`..`feat/phase4-4-tests-checklist-15of15`); Phase 3 (`d9655ec`..`767a5dc`); Phase 7 (`b5d3123`..`4409f1f`); Phase 6 (`3d5becf`..`c286b6e` `feat/phase6-7-wiki-tests-contributing`); Redesign Step 1 (`feat/redesign-1-font-readability`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
   - **Phase 6 — Bách Khoa Toàn Thư `/wiki` (`8/8` HOÀN TẤT):**
@@ -103,6 +103,19 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 18:30] — Antigravity — Thiết Kế Lại Gameplay Mục 1: Đại Tu Font Tiếng Việt, Tương Phản WCAG AA, Cỡ Chữ Tùy Chỉnh & Before/After
+- **Commit / Branch:** `feat/redesign-1-font-readability` (trên `feat/phase6-7-wiki-tests-contributing` `c286b6e`)
+- **Giai đoạn / Version:** `PIXTEL v3.9-alpha` — Redesign Step 1 (Font & Readability Overhaul)
+- **Đã làm (Done):**
+  - Cài đặt và đóng gói cục bộ `@fontsource/be-vietnam-pro@5.3.0` (giấy phép **SIL OFL-1.1**, hỗ trợ đầy đủ mọi dấu tiếng Việt `ư, ơ, ễ, ặ, ẫ, ậ, đ/Đ`); tách rõ `--font-sans` (`Be Vietnam Pro`) cho toàn bộ văn bản dài, chat, tooltip soi trang bị, nhiệm vụ, nút bấm, modal và `/wiki/`, đồng thời giữ `--font-pixel` (`PixTel Digits`, `Pixelify Sans Variable`) cho số liệu HUD/chỉ số/huy hiệu `16-BIT`.
+  - Tạo [src/utils/typography.ts](src/utils/typography.ts) chuẩn hóa `snapEvenPx()` (chỉ dùng số px chẵn `>= 12px` nhãn và `>= 14px` thân bài), kiểm tra tương phản WCAG AA (`>= 4.5:1`), `drawOutlinedCanvasText()` thêm viền tối `#07060d` cho chữ vẽ trên Canvas (`src/game.ts`, `WorldMapModal.ts`, `GachaModal.ts`) và bổ sung fallback chữ tiếng Việt không dấu cho font bitmap `3x5/5x7` (`src/vfx/pixelfx/core/font.js` + outline `3×3` tại `src/vfx/vfxManager.ts`).
+  - Chuẩn hóa toàn bộ `299` quy tắc `font-size` lẻ/nhỏ trong `style.css`, `wikiStyles.ts`, `liveOpsStyles.ts`, `tradeGuildStyles.ts` và `src/ui/*.ts`; sửa `z-index` khung chat (`45 -> 34`) tránh che modal; tích hợp bộ chọn cỡ chữ **`Nhỏ 100%` / `Vừa 115%` / `Lớn 130%`** trong `[ESC] TẠM DỪNG` và thanh topbar `/wiki/` (`pixtel_ui_font_scale_v1`).
+  - Soạn [docs/CREDITS.md](docs/CREDITS.md) ghi nhận đầy đủ bản quyền SIL OFL-1.1, chụp bộ ảnh đối chiếu Before/After vào `docs/media/font-readability/*.png` và viết bộ kiểm thử `tests/redesignFontTests.ts`.
+- **File chính đã sửa / thêm:** `package.json`, `src/utils/typography.ts`, `src/main.ts`, `index.html`, `style.css`, `wiki/index.html`, `src/wiki/wikiApp.ts`, `src/wiki/wikiStyles.ts`, `src/ui/liveOpsStyles.ts`, `src/ui/tradeGuildStyles.ts`, `src/ui/*Modal.ts`, `src/game.ts`, `src/vfx/vfxManager.ts`, `src/vfx/pixelfx/core/font.js`, `docs/CREDITS.md`, `docs/media/font-readability/*.png`, `tests/redesignFontTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/*`
+- **Kiểm tra (Verified):** Đã chạy kiểm chứng đầy đủ `npm run build:wiki`, `npm run typecheck`, `npm run build`, `npm run build:server`, `npm test` (2 lần liên tiếp), `node scripts/check-secrets.mjs`, `python .agents/skills/project-brain/scripts/brain.py lint` và kiểm tra trực quan 10 ảnh Before/After (`1280×720`).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Cần chạy `npm run build:wiki` sau khi sửa `DEV_LOG.md` để `public/data/wiki-changelog.json` khớp 100% trước khi chạy `npm test`.
+- **Gợi ý bước tiếp theo (Next Steps):** Thực hiện Mục 2 (`docs/DESIGN_RESEARCH.md`) và Mục 3 (`docs/GAME_DESIGN.md` kèm 3 phương án A/B/C), rồi dừng tại Mục 4 chờ duyệt trước khi code hệ thống mới.
 
 ### [2026-12-04 18:15] — Antigravity — Hoàn Tất Phase 6 (8/8): PIXTEL `/wiki` 16-Bit, Auto-Catalog, Cẩm Nang, Live Pages, SEO & E2E Tests
 - **Commit / Branch:** Stacked 7 Phase 6 branches trên `docs/phase7-10-ops-docs-readme` (`4409f1f`):
