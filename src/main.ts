@@ -9,6 +9,7 @@ import { ItemReviewTooltip } from "./ui/ItemReviewTooltip";
 import { normalizeRoomCode } from "./net/protocol";
 import { installRopeFrameAssets } from "./graphics/ropeFrame";
 import { sfx } from "./audio/chiptuneSynth";
+import { bgm } from "./audio/bgmSequencer";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
 import type { CutsceneModalUI, CutscenePlayPayload } from "./ui/CutsceneModal";
 import type { CoopModalUI } from "./ui/CoopModal";
@@ -16,6 +17,7 @@ import type { DialogueModalUI } from "./ui/DialogueModal";
 import type { ForgeModalUI } from "./ui/ForgeModal";
 import type { GachaModalUI } from "./ui/GachaModal";
 import type { InventoryModalUI } from "./ui/InventoryModal";
+import type { MailboxModalUI } from "./ui/MailboxModal";
 import type { QuestJournalModalUI } from "./ui/QuestJournalModal";
 import type { StorageChestModalUI } from "./ui/StorageChestModal";
 import type { TutorialModalUI, TutorialTabId } from "./ui/TutorialModal";
@@ -40,6 +42,7 @@ function bootstrap() {
   let journal: QuestJournalModalUI;
   let tutorial: TutorialModalUI;
   let coopModal: CoopModalUI;
+  let mailboxModal: MailboxModalUI;
   let mobileTouch: MobileTouchUI;
   let itemTooltip: ItemReviewTooltip;
   let chatPanel: ChatPanelUI;
@@ -71,6 +74,7 @@ function bootstrap() {
       journal?.hide();
       tutorial?.hide();
       coopModal?.hide();
+      mailboxModal?.hide();
       pauseModal.classList.add("hidden");
 
       const hideHud = modal === "home" || modal === "class_select" || modal === "cutscene";
@@ -137,6 +141,11 @@ function bootstrap() {
           if (pendingRoomInvite) coopModal.setDraftCode(pendingRoomInvite);
           const code = (payload as { code?: string } | undefined)?.code;
           coopModal.show(code);
+        } else if (modal === "mailbox") {
+          const { MailboxModalUI } = await import("./ui/MailboxModal");
+          if (requestId !== modalRequestId) return;
+          mailboxModal ??= new MailboxModalUI(game);
+          mailboxModal.show();
         } else if (modal === "pause") {
           pauseModal.classList.remove("hidden");
         }
@@ -203,16 +212,26 @@ function bootstrap() {
     }
   }
 
-  // Pause Modal Controls + Persistent 16-bit Audio Settings
+  // Pause Modal Controls + Persistent 16-bit Audio Settings (SFX + BGM)
   const pauseVolSlider = document.getElementById("pause-vol-slider") as HTMLInputElement | null;
   const pauseVolVal = document.getElementById("pause-vol-val");
   const pauseMuteBtn = document.getElementById("btn-pause-mute");
+  const pauseBgmSlider = document.getElementById("pause-bgm-slider") as HTMLInputElement | null;
+  const pauseBgmVal = document.getElementById("pause-bgm-val");
+  const pauseBgmMuteBtn = document.getElementById("btn-pause-bgm-mute");
+
   const syncPauseAudioUi = () => {
     const pct = sfx.muted ? 0 : Math.round(sfx.getVolume() * 100);
     if (pauseVolSlider) pauseVolSlider.value = String(Math.round(sfx.getVolume() * 100));
     if (pauseVolVal) pauseVolVal.textContent = sfx.muted ? "TẮT" : `${pct}%`;
     if (pauseMuteBtn) {
       pauseMuteBtn.textContent = sfx.muted ? "🔊 BẬT LẠI" : "🔇 TẮT TIẾNG";
+    }
+    const bgmPct = bgm.isMuted() ? 0 : Math.round(bgm.getVolume() * 100);
+    if (pauseBgmSlider) pauseBgmSlider.value = String(Math.round(bgm.getVolume() * 100));
+    if (pauseBgmVal) pauseBgmVal.textContent = bgm.isMuted() ? "TẮT" : `${bgmPct}%`;
+    if (pauseBgmMuteBtn) {
+      pauseBgmMuteBtn.textContent = bgm.isMuted() ? "🎵 BẬT BGM" : "🔇 TẮT BGM";
     }
   };
   pauseVolSlider?.addEventListener("input", () => {
@@ -226,12 +245,27 @@ function bootstrap() {
     const m = sfx.toggleMute();
     if (!m) sfx.playUiClick();
   });
+  pauseBgmSlider?.addEventListener("input", () => {
+    sfx.unlock();
+    bgm.unlock();
+    bgm.setVolume(Number(pauseBgmSlider.value) / 100);
+  });
+  pauseBgmMuteBtn?.addEventListener("click", () => {
+    sfx.unlock();
+    bgm.unlock();
+    bgm.toggleMute();
+    sfx.playUiClick();
+  });
   sfx.onChange(syncPauseAudioUi);
+  bgm.onChange(syncPauseAudioUi);
   syncPauseAudioUi();
 
   document.getElementById("btn-pause-resume")!.addEventListener("click", () => {
     sfx.playUiClick();
     game.setModal(null);
+  });
+  document.getElementById("btn-pause-mailbox")?.addEventListener("click", () => {
+    game.toggleModal("mailbox");
   });
   document.getElementById("btn-pause-coop")?.addEventListener("click", () => {
     game.toggleModal("coop");
@@ -246,6 +280,7 @@ function bootstrap() {
     sfx.playUiClick();
     game.saveGame(false);
     game.running = false;
+    bgm.stop();
     game.setModal("home");
   });
   document.getElementById("btn-pause-reset")!.addEventListener("click", () => {

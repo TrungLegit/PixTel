@@ -1,9 +1,12 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { requireApiBase } from "../config/api";
 
+import type { StaffRole } from "./mailboxTypes";
+
 export interface PlayerAccount {
   id: string;
   username: string;
+  role?: StaffRole;
 }
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.trim() ?? "";

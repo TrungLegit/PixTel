@@ -560,6 +560,25 @@ export class SaveSystem {
     }
   }
 
+  /**
+   * Adopts a server-authoritative save returned by a transactional backend operation
+   * (such as Mailbox reward claiming) so local storage and cloudVersion stay synchronized.
+   */
+  acceptServerSave(save: SaveDataV2, version: number): SaveDataV2 | null {
+    const cleaned = sanitizeSaveData(save);
+    if (!cleaned) return null;
+    this.cloudVersion = Math.max(this.cloudVersion, version);
+    this.cloudPending = null;
+    this.cloudPendingKey = "";
+    this.cloudNextPending = null;
+    this.cloudNextPendingKey = "";
+    if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
+    this.cloudRetryTimer = null;
+    this.writeLocalSave(cleaned);
+    this.setCloudStatus("saved");
+    return cleaned;
+  }
+
   async flushCloudSave(): Promise<void> {
     if (this.isGuestMode || !this.cloudProvider || !this.cloudPending || this.cloudIsSyncing) return;
     if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);

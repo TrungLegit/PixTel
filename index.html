@@ -78,6 +78,7 @@
             <button id="hud-btn-bag" class="hud-mini-btn" title="Túi đồ [I / B]">I·TÚI</button>
             <button id="hud-btn-map" class="hud-mini-btn" title="Bản đồ thế giới [M]">M·MAP</button>
             <button id="hud-btn-quest" class="hud-mini-btn" title="Nhiệm vụ & Biên Niên Sử [J]">J·SỔ</button>
+            <button id="hud-btn-mail" class="hud-mini-btn hud-mail-btn" style="color:#5ef2ff;border-color:#5ef2ff" title="Hòm Thư & Nhận Thưởng [L]">✉ THƯ [L]<span id="hud-mail-badge" class="hud-mail-badge hidden">0</span></button>
             <button id="hud-btn-gacha" class="hud-mini-btn" style="color:#ffe066;border-color:#ff99cc" title="Rương Gacha Theo Mùa [G]">G·GACHA</button>
             <button id="hud-btn-coop" class="hud-mini-btn" style="color:#44ee88;border-color:#44ee88" title="Tổ Đội Co-op Online 2–4 Người [P]">P·COOP</button>
             <button id="hud-btn-help" class="hud-mini-btn" style="color:#ffe066;border-color:#ffe066" title="Cẩm Nang Tân Thủ, Combo & 9 Nguyên Tố [H / F1]">H·HDẪN</button>
@@ -92,6 +93,7 @@
             <button id="hud-btn-pause" class="hud-mini-btn" title="Tạm dừng [ESC]">ESC</button>
           </div>
         </div>
+        <div id="hud-perf-overlay" class="hud-panel hud-perf-overlay hidden" aria-live="off"></div>
         <div class="minimap-wrap" title="Nhấn để mở Bản Đồ Thế Giới [M]">
           <canvas id="minimap-canvas" width="108" height="108"></canvas>
           <span class="minimap-tag">BẢN ĐỒ [M]</span>
@@ -311,6 +313,7 @@
             <button id="btn-home-watch-story" class="px-btn" style="border-color:#c478ff;color:#e0b8ff" type="button">🎬 XEM PHIM CỐT TRUYỆN MỞ ĐẦU</button>
             <button id="btn-home-select-server" class="px-btn" style="border-color:#5ef2ff;color:#5ef2ff" type="button">🌐 CHỌN MÁY CHỦ</button>
             <button id="btn-home-tutorial" class="px-btn" style="border-color:#ffe066;color:#ffe066" type="button">📖 CẨM NANG TÂN THỦ [H]</button>
+            <a id="btn-home-admin" class="px-btn hidden" href="./admin.html" target="_blank" rel="noopener" style="border-color:#ff88d1;color:#ff88d1;text-decoration:none">🛡 ADMIN DASHBOARD</a>
           </div>
         </div>
       </div>
@@ -624,6 +627,45 @@
       </div>
     </div>
 
+    <!-- MODAL: MAILBOX & REWARD DELIVERY [L] -->
+    <div id="modal-mailbox" class="modal-backdrop hidden">
+      <div class="modal-box modal-xl mailbox-modal-box">
+        <div class="modal-header">
+          <div class="mailbox-hdr-left">
+            <span>✉ HÒM THƯ &amp; NHẬN THƯỞNG [L]</span>
+            <div class="mailbox-tabs" role="tablist">
+              <button id="btn-mailbox-tab-inbox" class="px-btn sm active" type="button">✉ HÒM THƯ</button>
+              <button id="btn-mailbox-tab-history" class="px-btn sm" type="button">📜 LỊCH SỬ NHẬN THƯỞNG</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button id="btn-mailbox-refresh" class="px-btn sm" type="button" title="Làm mới Hòm Thư">↻ LÀM MỚI</button>
+            <button id="btn-close-mailbox" class="px-btn sm" type="button">✕ ĐÓNG</button>
+          </div>
+        </div>
+        <div id="mailbox-retention-banner" class="mailbox-retention-banner">
+          ⏳ Lưu giữ 14 ngày · Giới hạn 0/200 thư · Hãy nhận thưởng trước khi hết hạn để tránh thất lạc!
+        </div>
+        <div id="mailbox-feedback" class="mailbox-feedback hidden" role="status"></div>
+        <div id="mailbox-inbox-layout" class="mailbox-layout">
+          <div id="mailbox-list" class="mailbox-list"></div>
+          <div id="mailbox-detail" class="mailbox-detail"></div>
+        </div>
+        <div id="mailbox-history" class="mailbox-history hidden"></div>
+        <div class="mailbox-footer">
+          <div class="mailbox-footer-group">
+            <button id="btn-mailbox-claim-all" class="px-btn primary" type="button">★ NHẬN TẤT CẢ</button>
+            <button id="btn-mailbox-delete-read" class="px-btn" type="button">🗑 XÓA THƯ ĐÃ ĐỌC</button>
+          </div>
+          <div class="mailbox-footer-group">
+            <button id="btn-mailbox-delete-one" class="px-btn warn" type="button">🗑 XÓA</button>
+            <button id="btn-mailbox-claim" class="px-btn good" type="button">🎁 NHẬN THƯỞNG</button>
+            <button id="btn-mailbox-claim-delete" class="px-btn primary" type="button">✓ NHẬN &amp; XÓA</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL: PAUSE [ESC] -->
     <div id="modal-pause" class="modal-backdrop hidden">
       <div class="modal-box modal-sm">
@@ -639,11 +681,19 @@
             </div>
             <input id="pause-vol-slider" class="pause-vol-slider" type="range" min="0" max="100" step="5" value="80" aria-label="Âm lượng hiệu ứng SFX" />
           </div>
+          <div class="pause-audio-box">
+            <div class="pause-audio-hdr">
+              <span id="pause-bgm-label">🎵 NHẠC NỀN BGM: <b id="pause-bgm-val">45%</b></span>
+              <button id="btn-pause-bgm-mute" class="px-btn sm" type="button">TẮT BGM</button>
+            </div>
+            <input id="pause-bgm-slider" class="pause-vol-slider" type="range" min="0" max="100" step="5" value="45" aria-label="Âm lượng nhạc nền BGM" />
+          </div>
+          <button id="btn-pause-mailbox" class="px-btn" style="border-color:#5ef2ff;color:#5ef2ff">✉ HÒM THƯ &amp; NHẬN THƯỞNG [L]</button>
           <button id="btn-pause-coop" class="px-btn" style="border-color:#44ee88;color:#44ee88">🤝 TỔ ĐỘI CO-OP ONLINE [P]</button>
-          <button id="btn-pause-help" class="px-btn" style="border-color:#ffe066;color:#ffe066">📖 CẨM NANG & COMBO [H]</button>
+          <button id="btn-pause-help" class="px-btn" style="border-color:#ffe066;color:#ffe066">📖 CẨM NANG &amp; COMBO [H]</button>
           <button id="btn-pause-save" class="px-btn good">💾 LƯU TIẾN TRÌNH</button>
           <button id="btn-pause-title" class="px-btn">🏠 VỀ MÀN HÌNH CHÍNH</button>
-          <button id="btn-pause-reset" class="px-btn warn">🗑 XÓA SAVE & CHƠI MỚI</button>
+          <button id="btn-pause-reset" class="px-btn warn">🗑 XÓA SAVE &amp; CHƠI MỚI</button>
         </div>
       </div>
     </div>

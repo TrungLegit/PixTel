@@ -99,6 +99,10 @@ import type {
 } from "./net/protocol";
 import { BEGINNER_PRACTICE_STEPS } from "./data/tutorialSteps";
 import { sfx, type FootstepSurfaceId } from "./audio/chiptuneSynth";
+import { bgm } from "./audio/bgmSequencer";
+import { PerfMonitor } from "./systems/perfMonitor";
+import type { MailboxClient } from "./net/mailboxClient";
+import type { StaffRole } from "./net/mailboxTypes";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
 
 export type ModalId =
@@ -115,6 +119,7 @@ export type ModalId =
   | "journal"
   | "tutorial"
   | "coop"
+  | "mailbox"
   | "pause";
 
 export interface RemotePlayerRuntime {
@@ -199,6 +204,12 @@ export class PixTelOpenWorldGame {
   activeTrial: ActiveTrialRun | null = null;
   pendingPlayerName = DEFAULT_HERO_NAME;
   compactHud = false;
+  mailboxClient: MailboxClient | null = null;
+  mailboxUnreadCount = 0;
+  mailboxUnclaimedCount = 0;
+  accountRole: StaffRole = "player";
+  readonly perfMonitor = new PerfMonitor(120);
+  showPerfOverlay = false;
 
   camX = 0;
   camY = 0;
@@ -317,6 +328,25 @@ export class PixTelOpenWorldGame {
         if (this.running) this.ui.onHudUpdate();
       },
       onChat: (message) => this.ui.onGatewayChat?.(message),
+      onMailNotify: (notification) => {
+        this.updateMailboxBadge(notification.unreadCount, notification.unclaimedCount);
+        if (notification.latestMail) {
+          sfx.playMailNotify();
+          if (this.running) {
+            this.ui.onToast(
+              `✉ Thư mới từ ${notification.latestMail.senderName}: "${notification.latestMail.subject}" — Nhấn [L] để mở Hòm Thư!`,
+              notification.latestMail.hasAttachments ? "epic" : "info"
+            );
+          }
+        }
+      },
+      onKicked: (reason) => {
+        this.publicPlayers.clear();
+        this.ui.onGatewayError?.(reason);
+        if (this.running) {
+          this.ui.onToast(`🚫 Ngắt kết nối máy chủ: ${reason}`, "warn");
+        }
+      },
       onError: (message) => {
         this.ui.onGatewayError?.(message);
         if (this.running) this.ui.onToast(message, "warn");
@@ -998,6 +1028,43 @@ export class PixTelOpenWorldGame {
       this.ui.onToast(`Đã cất ${unequipped.length} trang bị khác Class về túi đồ: ${unequipped.join(", ")}`, "warn");
     }
     this.saveGame(false);
+    this.ui.onHudUpdate();
+  }
+
+  setMailboxClient(client: MailboxClient | null, role: StaffRole = "player") {
+    this.mailboxClient = client;
+    this.accountRole = role;
+    if (!client) {
+      this.mailboxUnreadCount = 0;
+      this.mailboxUnclaimedCount = 0;
+    } else {
+      void client
+        .list()
+        .then((res) => this.updateMailboxBadge(res.unreadCount, res.unclaimedCount))
+        .catch(() => {});
+    }
+    this.ui.onHudUpdate();
+  }
+
+  updateMailboxBadge(unreadCount: number, unclaimedCount: number) {
+    this.mailboxUnreadCount = Math.max(0, unreadCount);
+    this.mailboxUnclaimedCount = Math.max(0, unclaimedCount);
+    this.ui.onHudUpdate();
+  }
+
+  applyAuthoritativeServerSave(save: SaveDataV2, version: number) {
+    const accepted = this.saveSys.acceptServerSave(save, version);
+    if (!accepted) return;
+    this.inv.loadState(accepted.player.gold, accepted.equipment, accepted.bag, {
+      bagCapacity: accepted.bagCapacity,
+      backpackTier: accepted.backpackTier,
+      stash: accepted.stash,
+      autoSell: accepted.autoSell,
+    });
+    this.recalcPlayerStats(true);
+    if (this.running) {
+      this.vfx.spawnPooled("collect-burst", { x: this.player.x, y: this.player.y - 6 });
+    }
     this.ui.onHudUpdate();
   }
 
@@ -2941,8 +3008,16 @@ export class PixTelOpenWorldGame {
   startLoop() {
     this.lastRaf = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastRaf) / 1000));
+      const frameDeltaMs = Math.max(0.1, now - this.lastRaf);
+      this.perfMonitor.recordFrameMs(frameDeltaMs);
+      const dt = Math.min(0.05, Math.max(0.001, frameDeltaMs / 1000));
       this.lastRaf = now;
+      if (this.running) {
+        const desiredTrack = this.activeBossLock ? "boss" : this.currentMapId;
+        if (bgm.getCurrentTrack() !== desiredTrack) bgm.setTrack(desiredTrack);
+      } else if (bgm.getCurrentTrack() !== null) {
+        bgm.stop();
+      }
       this._update(dt);
       this._render();
       requestAnimationFrame(tick);
@@ -4883,6 +4958,16 @@ export class PixTelOpenWorldGame {
         this.toggleModal("gacha");
         return;
       }
+      if (e.code === "KeyL") {
+        this.toggleModal("mailbox");
+        return;
+      }
+      if (e.code === "F3") {
+        e.preventDefault();
+        this.showPerfOverlay = !this.showPerfOverlay;
+        this.ui.onHudUpdate();
+        return;
+      }
 
       if (!this.running || this.activeModal !== null) return;
       if (this.player.downed) {
@@ -4903,6 +4988,7 @@ export class PixTelOpenWorldGame {
         return;
       }
       sfx.unlock();
+      bgm.unlock();
       this.keys.add(e.code);
 
       if (e.code === "KeyF") {

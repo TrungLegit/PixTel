@@ -26,6 +26,8 @@ export interface GatewayClientCallbacks {
   onPresence: (event: GatewayPresenceEvent) => void;
   onChat: (message: GatewayChatMessage) => void;
   onError: (message: string) => void;
+  onMailNotify?: (notification: import("./mailboxTypes").MailboxNotificationPayload) => void;
+  onKicked?: (reason: string) => void;
 }
 
 export interface GatewaySocialContact {
@@ -253,6 +255,12 @@ export class GameGatewayClient {
         this.callbacks.onPresence(message);
       } else if (message.op === "gateway_chat") {
         this.callbacks.onChat(message.message);
+      } else if (message.op === "gateway_mail_notify") {
+        this.callbacks.onMailNotify?.(message.notification);
+      } else if (message.op === "gateway_kicked") {
+        this.desired = false;
+        this.callbacks.onKicked?.(message.reason);
+        this.failConnection(message.reason);
       } else if (message.op === "gateway_error" || message.op === "error") {
         this.callbacks.onError(message.message);
         if (this.status !== "connected") this.failConnection(message.message);

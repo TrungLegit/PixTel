@@ -345,6 +345,10 @@ export class VfxManager {
 
   private livePool: LiveFxEntry[] = [];
   private pooledFx: PooledFxSlot[];
+
+  get liveCount(): number {
+    return this.livePool.length;
+  }
   private textPool: FloatingTextSlot[];
   private dotPool: PixelDotSlot[];
 

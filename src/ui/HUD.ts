@@ -68,6 +68,8 @@ export class HudUI {
   private lastTipSig = "";
   private lastTutorialStepKey = "";
   private lastPartySig = "";
+  private lastStatusHtml = "";
+  private lastQuestSig = "";
   private cachedHotbarIcons = ["", "", "", ""];
   private cachedSkillIcons: Record<string, string> = {};
   private toastTimers = new WeakMap<HTMLElement, { fade: number; remove?: number }>();
@@ -95,6 +97,7 @@ export class HudUI {
     });
 
     // Quick toolbar buttons
+    document.getElementById("hud-btn-mail")?.addEventListener("click", () => this.game.toggleModal("mailbox"));
     document.getElementById("hud-btn-gacha")?.addEventListener("click", () => this.game.toggleModal("gacha"));
     document.getElementById("hud-btn-coop")?.addEventListener("click", () => this.game.toggleModal("coop"));
     document.getElementById("hud-btn-hud")?.addEventListener("click", () => {
@@ -372,7 +375,37 @@ export class HudUI {
     if (p.bleachDebuffTime > 0) {
       extraBits.push(`<span style="color:#b8c2d6">PHAI SẮC (${Math.ceil(p.bleachDebuffTime)}s)</span>`);
     }
-    document.getElementById("hud-status-line")!.innerHTML = extraBits.join(`<span style="color:#6d78a0">·</span>`);
+    const nextStatusHtml = extraBits.join(`<span style="color:#6d78a0">·</span>`);
+    if (this.lastStatusHtml !== nextStatusHtml) {
+      this.lastStatusHtml = nextStatusHtml;
+      document.getElementById("hud-status-line")!.innerHTML = nextStatusHtml;
+    }
+
+    // Mailbox unread / unclaimed badge sync
+    const mailBadge = document.getElementById("hud-mail-badge");
+    const mailBtn = document.getElementById("hud-btn-mail");
+    const badgeCount = Math.max(this.game.mailboxUnclaimedCount, this.game.mailboxUnreadCount);
+    if (mailBadge) {
+      mailBadge.classList.toggle("hidden", badgeCount <= 0);
+      if (badgeCount > 0) mailBadge.textContent = badgeCount > 99 ? "99+" : String(badgeCount);
+    }
+    mailBtn?.classList.toggle("has-unread", badgeCount > 0);
+
+    // Optional [F3] Performance Telemetry Overlay
+    const perfEl = document.getElementById("hud-perf-overlay");
+    if (perfEl) {
+      perfEl.classList.toggle("hidden", !this.game.showPerfOverlay);
+      if (this.game.showPerfOverlay) {
+        const snap = this.game.perfMonitor.getSnapshot({
+          enemies: this.game.spawner.enemies.length,
+          projectiles: this.game.projectiles.length,
+          vfxActive: this.game.vfx.liveCount ?? 0,
+        });
+        const memTxt = snap.heapUsedMb !== null ? ` · RAM ${snap.heapUsedMb}MB` : "";
+        perfEl.textContent =
+          `FPS ${snap.fps} · ${snap.avgFrameMs}ms (p95 ${snap.p95FrameMs}ms)${memTxt} · Mob ${snap.enemies} · Proj ${snap.projectiles}`;
+      }
+    }
 
     // Live 6-Step Beginner Practice Banner (stacked cleanly in left column, never blocks center view!)
     if (this.tutorialBannerEl) {
@@ -495,27 +528,34 @@ export class HudUI {
 
     const tracker = document.getElementById("hud-quest-list")!;
     const tracked = this.game.quests.getTrackedQuests();
-    if (tracked.length === 0) {
-      tracker.innerHTML = `<div class="qt-empty">Nhấn <b style="color:#5ef2ff">[J]</b> để xem Biên Niên Sử.</div>`;
-    } else {
-      tracker.innerHTML = tracked
-        .slice(0, 3)
-        .map(({ def, progress }) => {
-          const ready = progress.state === "completable";
-          const objs = def.objectives
-            .map((o) => {
-              const cur = progress.counts[o.id] ?? 0;
-              return `<div class="qt-obj ${cur >= o.required ? "done" : ""}">• ${o.label}: ${cur}/${o.required}</div>`;
-            })
-            .join("");
-          return `
-            <div class="qt-item ${ready ? "ready" : ""}">
-              <div class="qt-title">${ready ? "★ " : ""}${def.title}</div>
-              ${ready ? `<div class="qt-ready-note">Sẵn sàng trả nhiệm vụ cho NPC!</div>` : objs}
-            </div>
-          `;
-        })
-        .join("");
+    const questSig = tracked
+      .slice(0, 3)
+      .map(({ def, progress }) => `${def.id}:${progress.state}:${def.objectives.map((o) => progress.counts[o.id] ?? 0).join(",")}`)
+      .join("|");
+    if (this.lastQuestSig !== questSig) {
+      this.lastQuestSig = questSig;
+      if (tracked.length === 0) {
+        tracker.innerHTML = `<div class="qt-empty">Nhấn <b style="color:#5ef2ff">[J]</b> để xem Biên Niên Sử.</div>`;
+      } else {
+        tracker.innerHTML = tracked
+          .slice(0, 3)
+          .map(({ def, progress }) => {
+            const ready = progress.state === "completable";
+            const objs = def.objectives
+              .map((o) => {
+                const cur = progress.counts[o.id] ?? 0;
+                return `<div class="qt-obj ${cur >= o.required ? "done" : ""}">• ${o.label}: ${cur}/${o.required}</div>`;
+              })
+              .join("");
+            return `
+              <div class="qt-item ${ready ? "ready" : ""}">
+                <div class="qt-title">${ready ? "★ " : ""}${def.title}</div>
+                ${ready ? `<div class="qt-ready-note">Sẵn sàng trả nhiệm vụ cho NPC!</div>` : objs}
+              </div>
+            `;
+          })
+          .join("");
+      }
     }
 
     // Pixel Backpack & Seasonal Gacha Chest Buttons (front of bottom bar)

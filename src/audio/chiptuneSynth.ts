@@ -1351,6 +1351,20 @@ export class ChiptuneSynth {
     this.tone(1180, 1568, 0.12, "triangle", 0.18, 0.09);
   }
 
+  playMailNotify() {
+    this.tone(587.33, 587.33, 0.07, "triangle", 0.16, 0);
+    this.tone(880, 880, 0.08, "triangle", 0.18, 0.065);
+    this.tone(1174.66, 1210, 0.15, "triangle", 0.16, 0.13);
+  }
+
+  playRewardClaim() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+    notes.forEach((n, i) => {
+      this.tone(n, n * 1.015, i === notes.length - 1 ? 0.28 : 0.1, "triangle", 0.2, i * 0.045);
+      if (i % 2 === 0) this.tone(n * 0.5, n * 0.5, 0.12, "square", 0.09, i * 0.045);
+    });
+  }
+
   playGachaTick(step: number) {
     const base = 260 + Math.min(18, step) * 44;
     this.tone(base, base * 1.12, 0.055, "square", 0.13 + Math.min(0.08, step * 0.005));

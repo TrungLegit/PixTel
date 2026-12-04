@@ -8,6 +8,7 @@ import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../utils/playerName";
 import { AccountClient, type PlayerAccount } from "../net/accountClient";
 import { HttpCloudSaveProvider } from "../net/cloudSaveClient";
+import { MailboxClient } from "../net/mailboxClient";
 import { GameGatewayClient } from "../net/gameGatewayClient";
 import type { GameServerSummary } from "../net/protocol";
 import { renderPixtelLogo } from "./pixelLogo";
@@ -339,6 +340,15 @@ export class HomeScreenUI {
     this.currentAccount = account;
     this.game.saveSys.setAccountScope(account?.username ?? null);
     this.game.saveSys.setCloudProvider(account ? new HttpCloudSaveProvider(this.accountClient) : null);
+    this.game.setMailboxClient(
+      account ? new MailboxClient(this.accountClient) : null,
+      account?.role ?? "player"
+    );
+    const adminBtn = document.getElementById("btn-home-admin");
+    if (adminBtn) {
+      const isStaff = account?.role === "admin" || account?.role === "moderator";
+      adminBtn.classList.toggle("hidden", !isStaff);
+    }
     this.accountFormEl.classList.toggle("hidden", Boolean(account));
     this.accountLogoutButton.classList.toggle("hidden", !account);
     this.accountImportButton.classList.add("hidden");
