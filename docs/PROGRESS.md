@@ -48,7 +48,7 @@ Work order: Phase 4 → Phase 3 → Phase 7 → Phase 6. Existing Phase 1, 2, an
 
 ## Phase 6 — Wiki
 
-- [ ] Audit existing data sources, build/deploy pipeline, API routes, and existing site navigation.
+- [x] Audit existing data sources, build/deploy pipeline, API routes, and existing site navigation.
 - [ ] Build responsive 16-bit `/wiki` shell with client-side search, sidebar, spoiler controls, and GitHub Pages routing.
 - [ ] Generate item, enemy/boss, map/drop, class/skill, element/reaction, forge-matrix, quest, and lore pages from source data.
 - [ ] Add authored Markdown guides for the first seven days, tips, class builds, trade/guild/chat, FAQ, and community rules.
