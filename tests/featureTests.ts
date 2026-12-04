@@ -80,6 +80,7 @@ import WebSocket from "ws";
 import { PixTelOpenWorldGame } from "../src/game";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../src/utils/playerName";
 import { startCoopServer } from "../server/coopServer";
+import { runPhase4ExportTests } from "./phase4ExportTests";
 import { runPhase4LootServerTests } from "./phase4LootServerTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
@@ -4730,6 +4731,7 @@ async function runAsyncSuitesAndPrint() {
   }
 
   await runPhase4LootServerTests(results);
+  runPhase4ExportTests(results);
 
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
