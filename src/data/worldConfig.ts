@@ -325,6 +325,7 @@ export const CHROMA_RAINBOW = [
 export const CLASS_ALTAR_POS = { tx: 80, ty: 74 };
 export const STORAGE_CHEST_POS = { tx: 77, ty: 82 };
 export const GACHA_ALTAR_POS = { tx: 80, ty: 86 };
+export const TOWN_NOTICE_BOARD_POS = { tx: 83, ty: 79 };
 
 export const TOWN_NPCS: NpcDef[] = [
   {

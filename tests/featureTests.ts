@@ -48,7 +48,7 @@ import { BOSS_CODEX, LORE_TABLETS, WORLD_PROLOGUE } from "../src/data/lore";
 import { QUESTS } from "../src/data/quests";
 import { TRIAL_SHRINES } from "../src/data/progression";
 import { FORGE_RECIPES } from "../src/data/recipes";
-import { BOSS_ARENAS, TILE_SIZE, WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "../src/data/worldConfig";
+import { BOSS_ARENAS, TILE_SIZE, TOWN_NOTICE_BOARD_POS, WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "../src/data/worldConfig";
 import type { ActiveBossLock, ClassId, SaveDataV2 } from "../src/data/types";
 import { ColorRestorationSystem } from "../src/graphics/colorRestoration";
 import {
@@ -96,6 +96,19 @@ import {
   getPa1WaypointFrame,
 } from "../src/graphics/pillarModels";
 import { drawPa1Portal, getPa1PortalFrame } from "../src/graphics/portalModels";
+import {
+  drawPa1ClassAltar,
+  drawPa1LoreTablet,
+  drawPa1MineNode,
+  drawPa1NoticeBoard,
+  drawPa1Plaque,
+  drawPa1TrialShrine,
+  getPa1ClassAltarFrame,
+  getPa1LoreFrame,
+  getPa1MineFrame,
+  getPa1NoticeBoardFrame,
+  getPa1TrialFrame,
+} from "../src/graphics/envInteractableModels";
 import { ATLAS_PRESETS, PIXELFX_MODS } from "../src/vfx/vfxManager";
 import { createFrame, createFx } from "../src/vfx/pixelfx/core/index.js";
 import fs from "node:fs";
@@ -4633,6 +4646,90 @@ async function runAsyncSuitesAndPrint() {
     });
 
     results.push("PASS · Graphics Phase PR 4: PA1 Biome Rune Portal Archways (Locked/Open/Hover)");
+  }
+
+  // =========================================================================
+  // SUITE 20f: GRAPHICS PHASE PR 5 — MINES, LORE, TRIALS, NOTICE BOARD & STATUES
+  // =========================================================================
+  {
+    sprites.init();
+    assert.ok(sprites.interactables.iron_vein && sprites.interactables.quartz_cluster);
+    assert.ok(sprites.interactables.amber_crystal && sprites.interactables.void_crystal);
+    assert.ok(sprites.interactables.loreUnread && sprites.interactables.loreRead);
+    assert.equal(sprites.tilesRestored.ruins.pillars[0].width, 22, "Guardian statue prop upgraded to 22x36");
+    assert.equal(sprites.tilesRestored.ruins.pillars[0].height, 36);
+
+    const mineKinds = ["iron_vein", "quartz_cluster", "amber_crystal", "void_crystal"] as const;
+    for (const kind of mineKinds) {
+      const mIntact = getPa1MineFrame(kind, "intact", 0);
+      const mLow = getPa1MineFrame(kind, "regen_low", 0);
+      const mMid = getPa1MineFrame(kind, "regen_mid", 0);
+      const mHigh = getPa1MineFrame(kind, "regen_high", 0);
+      assert.equal(mIntact.w, 28);
+      assert.equal(mIntact.h, 26);
+      assert.notEqual(mIntact.colorCanvas, mLow.colorCanvas);
+      assert.notEqual(mLow.colorCanvas, mMid.colorCanvas);
+      assert.notEqual(mMid.colorCanvas, mHigh.colorCanvas);
+      assert.ok(mIntact.rimCanvas && mIntact.lightCanvas && mIntact.whiteCanvas);
+    }
+
+    assert.notEqual(getPa1LoreFrame("unread", 0).colorCanvas, getPa1LoreFrame("read", 0).colorCanvas);
+    assert.notEqual(getPa1TrialFrame("ready", false, 0).colorCanvas, getPa1TrialFrame("active", false, 0).colorCanvas);
+    assert.notEqual(getPa1TrialFrame("active", false, 0).colorCanvas, getPa1TrialFrame("completed", false, 0).colorCanvas);
+    assert.notEqual(getPa1ClassAltarFrame(0).colorCanvas, getPa1ClassAltarFrame(2).colorCanvas);
+    assert.notEqual(getPa1NoticeBoardFrame("unread", 0).colorCanvas, getPa1NoticeBoardFrame("read", 0).colorCanvas);
+
+    const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
+    const mockCtx = mockCv.getContext("2d")!;
+    drawPa1MineNode(mockCtx, {
+      x: 30,
+      y: 40,
+      kind: "amber_crystal",
+      alive: false,
+      hp: 0,
+      maxHp: 95,
+      respawnTimer: 10,
+      respawnSec: 30,
+      time: 0.4,
+    });
+    drawPa1MineNode(mockCtx, {
+      x: 70,
+      y: 40,
+      kind: "iron_vein",
+      alive: true,
+      hp: 20,
+      maxHp: 45,
+      hitFlash: 0.1,
+      focusMode: "hover",
+      time: 0.4,
+    });
+    drawPa1LoreTablet(mockCtx, { x: 110, y: 40, read: false, focusMode: "active", time: 0.4 });
+    drawPa1TrialShrine(mockCtx, { x: 150, y: 40, completed: false, active: true, time: 0.4 });
+    drawPa1ClassAltar(mockCtx, { x: 200, y: 50, focusMode: "active", time: 0.4 });
+    drawPa1NoticeBoard(mockCtx, { x: 240, y: 50, read: false, focusMode: "hover", time: 0.4 });
+    drawPa1Plaque(mockCtx, 200, 10, "NOTICE BOARD [F]", "#ffe066");
+
+    // Verify Town Notice Board interaction opens Quest Journal [J] and flips noticeBoardRead
+    let openedModal: string | null = null;
+    const boardGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+      onHudUpdate: () => {},
+      onModalChange: (m) => {
+        openedModal = m;
+      },
+      onToast: () => {},
+      onBossVictory: () => {},
+    });
+    boardGame.startNewGame("prism_knight", false);
+    boardGame.player.x = TOWN_NOTICE_BOARD_POS.tx * TILE_SIZE + 8;
+    boardGame.player.y = TOWN_NOTICE_BOARD_POS.ty * TILE_SIZE + 8;
+    boardGame.step(0.05);
+    assert.equal(boardGame.nearestInteractable?.kind, "notice_board");
+    assert.equal(boardGame.noticeBoardRead, false);
+    boardGame.interactNearest();
+    assert.equal(boardGame.noticeBoardRead, true);
+    assert.equal(openedModal, "journal");
+
+    results.push("PASS · Graphics Phase PR 5: PA1 Mines, Lore Steles, Trial Shrines, Notice Board & Statues");
   }
 
   // =========================================================================

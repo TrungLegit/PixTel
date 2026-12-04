@@ -13,6 +13,10 @@
 - **Mốc code trên `main`:** Combat Rhythm `3692b71`, tích hợp Phase 4 map/Gateway (`43c5e18`), sửa CI lockfile (`c533da3`), chuẩn hóa Render/API config & đồng bộ BƯỚC 0 (`2026-12-04`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **Phase Đồ Họa (PA 1 · 5 Stacked PRs `gfx/01-npcs` → `gfx/05-mines-env`):**
+    - Hoàn thiện `docs/ART_STYLE.md`, `docs/CREDITS.md` (chỉ dùng CC0 reference + MIT `pixelfx`/`codixel`, tự dựng 100% bằng code) & ảnh so sánh Before/After ở `docs/media/graphics-baseline/` & `docs/media/graphics-after/`.
+    - Nâng cấp đồng bộ 2.5D PA 1 cho: 3 NPC + Portrait `68×68` + Cutscene Elian + Turret/Drone (`gfx/01-npcs`), 6 Rarity Chests + transition mở nắp + Stash + Gacha Altar (`gfx/02-chests`), 9 theme Waypoint + 9 Totem Đấu Trường (`gfx/03-waypoints-totems`), 9 Portal Biome vòm cổ ngữ (`gfx/04-portals`), 4 Mỏ khoáng có hố tái sinh + 8 Bia Ký + 4 Bệ Thử Thách + Đài Class + Notice Board `[F]` + Tượng Guardian (`gfx/05-mines-env`).
+    - Kiểm tra `37/37` suites, `typecheck`, `vite build` (`game-graphics`: `43.01 kB` → `54.88 kB` gzip, `+11.87 kB` cả 5 PRs), `0.957–1.087 ms/frame` CPU step+render & `0` lỗi console live.
   - **PIXTEL v3.8 — Nhịp Chiến Đấu & Khắc Chế Spam LMB:**
     - Một nhóm tinh anh/Boss có ngưỡng áp lực đòn thường, báo trước phản đòn rồi để lộ điểm yếu; Tụ Lực, kỹ năng vũ khí `[E]` hoặc phản ứng nguyên tố có thể ngắt nhịp và mở cơ hội dồn sát thương.
     - Đòn LMB thường không còn hoàn Stamina theo từng hit; finisher vẫn có thưởng, trong khi Tụ Lực và Dash có chi phí/hồi Stamina rõ ràng. Guard và Trụ Eraser Phase 3 yêu cầu nhịp/Nguyên tố phù hợp; Void Gatekeeper hỗ trợ cường hóa đồng minh gần đó.
@@ -87,6 +91,30 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 13:52] — Antigravity — Graphics Phase PR 5 (`gfx/05-mines-env`): Nâng Cấp Mỏ Khoáng (Cạn Tái Sinh), Bia Ký, Bệ Thử Thách, Đài Class, Notice Board & Tượng Môi Trường (PA 1)
+- **Branch / Commit:** `gfx/05-mines-env` (stacked trên `gfx/04-portals` @ `e1f1bec`)
+- **Phạm vi:** PR 5/5 (hoàn tất Phase Đồ Họa theo phương án **PA 1 · 2.5D Posed & Sculpted Chroma**).
+- **Đã làm:**
+  - Tạo [src/graphics/envInteractableModels.ts](src/graphics/envInteractableModels.ts):
+    - **4 Mỏ Khoáng (`28×26`):** `iron_vein` (khung gỗ mỏ + cúp rèn + quặng kim loại), `quartz_cluster` (tinh thể lục lam 2 tầng + rãnh rune), `amber_crystal` (hổ phách + cúp + mạch nhựa nóng), `void_crystal` (khe nứt tím lơ lửng); bổ sung **3 giai đoạn cạn mỏ tái sinh (`regen_low/mid/high`)** theo `1 - respawnTimer/respawnSec` thay vì ẩn biến mất khi `!res.alive`, kèm hover rim & thanh HP.
+    - **8 Bia Ký Lăng Kính (`24×32`):** trạng thái chưa đọc (cổ ngữ tím-vàng + huy hiệu nổi), Hover `[F]` (`rimCanvas` + reticle), đã đọc (`#44ee88`).
+    - **4 Bệ Thử Thách (`30×34`):** đài bát giác ngọn lửa chiến đấu (`ready`, Hover/`active` rực lửa + giữ nguyên vòng tròn thu hẹp, `completed` `#44ee88`).
+    - **Đài Đổi Class (`40×46`):** gắn 4 viên ngọc Class ở 4 góc + pha lê lơ lửng 4-frame + Hover `[F]`.
+    - **Bảng Thông Báo Làng (`30×30`, `TOWN_NOTICE_BOARD_POS = { tx: 83, ty: 79 }`):** mái ngói xanh + cuộn giấy + đèn lồng (`unread` dấu `!` + nháy đèn, Hover `[F]` mở Nhật Ký `[J]`, `read`) kèm `drawPa1Plaque` viền đinh tán 16-bit.
+  - Cập nhật [src/data/worldConfig.ts](src/data/worldConfig.ts), [src/world/interactables.ts](src/world/interactables.ts) (thêm target `notice_board` với `priorityBias: 6`), [src/graphics/worldSprites.ts](src/graphics/worldSprites.ts) (nâng cấp `buildBiomePillar` `22×36` thành Tượng Guardian Cổ & Cột Phế Tích Rêu), [src/graphics/pixelSprites.ts](src/graphics/pixelSprites.ts), [src/game.ts](src/game.ts).
+  - Thêm Suite `20f` trong [tests/featureTests.ts](tests/featureTests.ts), xuất ảnh so sánh [docs/media/graphics-after/pr5-mines-env-before-after.png](docs/media/graphics-after/pr5-mines-env-before-after.png), chụp live [after-live-town.png](docs/media/graphics-after/after-live-town.png) & [after-live-outskirts.png](docs/media/graphics-after/after-live-outskirts.png), và ghép [live-world-before-vs-after.png](docs/media/graphics-after/live-world-before-vs-after.png).
+- **Kiểm tra & Hiệu Năng:**
+  - `npm run typecheck` — PASS (`tsc --noEmit && tsc --noEmit -p tsconfig.server.json`).
+  - `npm test` — **37/37** feature suites PASS cleanly.
+  - `npm run build` — PASS. Bảng so sánh Bundle Production (`vite build`, từ Baseline `main` @ `af10020` đến PR 5):
+    - `game-graphics`: Baseline `154.47 kB (gzip 43.01 kB)` → PR1 `162.60 kB (45.74 kB)` → PR2 `171.86 kB (48.85 kB)` → PR3 `178.18 kB (50.59 kB)` → PR4 `182.35 kB (52.45 kB)` → **PR5 `191.69 kB (gzip 54.88 kB)`** (`+11.87 kB` gzip tổng cả 5 PR).
+    - `index.js`: Baseline `234.84 kB (gzip 70.10 kB)` → **PR5 `234.67 kB (gzip 70.05 kB)`** (`-0.05 kB` gzip).
+    - `CutsceneModal.js`: Baseline `19.87 kB (gzip 6.95 kB)` → **PR5 `19.42 kB (gzip 6.86 kB)`** (`-0.09 kB` gzip).
+  - **Live Browser & Profiler Hiệu Năng:**
+    - Chạy live `http://localhost:5173` (Origin Town & Ash Meadow Outskirts) qua `webview_browser`: hiển thị đúng bố cục, **0 console errors** (`webview_browser` chặn `page.evaluate`/`requestAnimationFrame` nên đo frame budget bằng profiler Node chính xác).
+    - Profiler `PixTelOpenWorldGame.step() + _render()` (`bench_graphics_perf.mjs`): Origin Town steady 300 frame đạt **`0.957 ms/frame`** với **`0` canvas tạo mới sau warmup** (~`1019.8 drawImage`, ~`1388.6 fillRect` mỗi frame); Ash Meadow Outskirts 180 frame đạt **`1.087 ms/frame`** (`4` frame quái lazy-bake thêm), tổng bộ nhớ cache offscreen toàn game ~`23.49 MB` (trên 1,091 surface nhỏ, dư >`93%` ngân sách `16.67 ms` của 60 FPS).
+- **Lưu ý / Handoff:** Chuỗi 5 PR đồ họa (`gfx/01-npcs` .. `gfx/05-mines-env`) sẵn sàng review và merge tuần tự vào `main`. Ghi nhận ngoài phạm vi PR đồ họa: khi kiểm thử thủ công ở rìa nam tiếp giáp Amber Mine (Step 32 trong phiên duyệt), `combat.ts:3333` từng phát sinh lỗi TypeError độc lập trong một frame; đã kiểm tra lại tuyến Ash Meadow Outskirts sau reload với 0 lỗi console.
 
 ### [2026-12-04 13:36] — Antigravity — Graphics Phase PR 4 (`gfx/04-portals`): Nâng Cấp Cổng Dịch Chuyển Biome Thành Vòm Đá Cổ Ngữ Xoáy Năng Lượng (PA 1)
 - **Branch / Commit:** `gfx/04-portals` (stacked trên `gfx/03-waypoints-totems` @ `8cfdc44`)
