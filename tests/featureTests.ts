@@ -112,6 +112,7 @@ import { runPhase7EventsTests } from "./phase7EventsTests";
 import { GiftCodeApiError, GiftCodeClient } from "../src/net/giftCodeClient";
 import { runPhase7GiftCodeTests } from "./phase7GiftCodeTests";
 import { runPhase7LiveOpsTests } from "./phase7Tests";
+import { runPhase6ShellTests } from "./phase6ShellTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -6922,6 +6923,16 @@ async function runAsyncSuitesAndPrint() {
 
   {
     await runPhase7LiveOpsTests(results);
+  }
+
+  {
+    const prevDoc = (globalThis as { document?: unknown }).document;
+    const prevWin = (globalThis as { window?: unknown }).window;
+    const prevLs = (globalThis as { localStorage?: unknown }).localStorage;
+    await runPhase6ShellTests(results);
+    assert.equal((globalThis as { document?: unknown }).document, prevDoc, "phase6ShellTests leaves globalThis.document untouched");
+    assert.equal((globalThis as { window?: unknown }).window, prevWin, "phase6ShellTests leaves globalThis.window untouched");
+    assert.equal((globalThis as { localStorage?: unknown }).localStorage, prevLs, "phase6ShellTests leaves globalThis.localStorage untouched");
   }
 
   console.log("\n========================================================");

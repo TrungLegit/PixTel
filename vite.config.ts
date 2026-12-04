@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -13,6 +14,10 @@ export default defineConfig({
     target: "es2022",
     sourcemap: false,
     rollupOptions: {
+      input: {
+        main: resolve(__dirname, "index.html"),
+        wiki: resolve(__dirname, "wiki/index.html"),
+      },
       output: {
         manualChunks(id) {
           if (id.includes("/node_modules/")) return "vendor";
