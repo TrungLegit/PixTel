@@ -9,14 +9,17 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9` — Hoàn thiện Phase A (Mailbox & Reward Delivery), Phase B (Admin Dashboard & RBAC), và Phase C (Optimization, Security, Per-Map BGM & Final QA); giữ nguyên toàn bộ ranh giới các module Khoa đang phụ trách (Phase 3/4/7).
-- **Mốc code trên `main`:** Combat Rhythm `3692b71`, Phase 4 map/Gateway (`43c5e18`), CI lockfile (`c533da3`), Render hardening (`af10020`), Mailbox + Admin Dashboard + Optimization/Security/QA (`2026-12-04`)
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9.1` — Hoàn thiện **Final Super Admin Configuration (GitHub OAuth)** với 3 danh tính Numeric GitHub User ID bất biến + phiên đa thiết bị độc lập, cùng Phase A (Mailbox), Phase B (Admin Dashboard & RBAC), và Phase C (Optimization, Security, Per-Map BGM & Final QA); giữ nguyên toàn bộ ranh giới các module Khoa đang phụ trách (Phase 3/4/7).
+- **Mốc code trên `main`:** Combat Rhythm `3692b71`, Phase 4 map/Gateway (`43c5e18`), CI lockfile (`c533da3`), Render hardening (`af10020`), Mailbox + Admin Dashboard + QA (`0a23bab`), GitHub OAuth Super Admin (`2026-12-04`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **PIXTEL v3.9.1 — Final Super Admin GitHub OAuth & Cross-Device Sessions:**
+    - Xác thực **GitHub OAuth** phía máy chủ (`server/superAdminAuth.ts`, `server/coopServer.ts`) đối chiếu **Numeric GitHub User ID** bất biến đã xác minh qua GitHub API cho đúng 3 Super Administrator ban đầu (`Trung` / `TrungLegit` `#152249507`, `Chương` / `chu0n6-iot` `#353653686`, `BKhoa` / `lukhachyaros` `#78089650`), toàn quyền `super_admin` ngang nhau, từ chối mọi tài khoản GitHub khác (bao gồm `DKhoa` và tấn công giả mạo username).
+    - Hỗ trợ luồng xác nhận tường minh khi username GitHub thay đổi (`/api/admin/auth/confirm-username`), phiên độc lập đa thiết bị lưu SHA-256 hash trong `public.admin_sessions` (RLS chỉ cấp cho `service_role`), tab **Super Admins & Sessions** trên `/admin.html`, và ghi đầy đủ Audit Log.
   - **PIXTEL v3.9 — Phase A (Mailbox & Reward System), Phase B (Admin Dashboard & RBAC), Phase C (Optimization, Security, BGM & QA):**
     - **Mailbox & Reward Delivery (`[L]`):** Hòm thư server-authoritative hỗ trợ thư Hệ Thống, Admin, Phần Thưởng, Sự Kiện, Gift Code, Điểm Danh và Khôi Phục; lưu giữ 14 ngày / tối đa 200 thư; nhận từng món, Nhận & Xóa, Nhận Tất Cả và Xóa thư đã đọc; bảo toàn 100% vật phẩm khi túi đầy (`partial_inventory_full`), giao dịch nguyên tử PostgreSQL `claim_mailbox_reward_tx`, chống dupe bằng `Idempotency-Key` + mutex, đẩy thông báo realtime qua Gateway (`gateway_mail_notify`) và ghi lịch sử nhận thưởng.
-    - **Admin Dashboard (`/admin.html`):** Giao diện quản trị Dark Mode tách riêng bundle (`admin-app`), phân quyền RBAC hoàn toàn phía máy chủ (`Admin` / `Moderator`), quản lý người chơi (tìm kiếm tên/ID, xem chỉ số/tiến trình/túi đồ/vàng, Ban tạm/vĩnh viễn + kick online tức thì, Unban, Mute, đổi quyền), quản lý vật phẩm & tra cứu người sở hữu/lịch sử biến động, gửi quà Mailbox đơn lẻ/nhóm/online/toàn server, giám sát dịch vụ/DB/shard/anomaly, và Audit Log bất biến.
-    - **Optimization, Security & Audio/Visual QA:** Tối ưu cache DOM trên HUD, WebSocket ping/pong heartbeat 30s chống zombie socket leak, rate limiting theo IP/User, HTTP security headers, phát hiện save anomaly, đo hiệu năng `[F3]` (`PerfMonitor` — benchmark 300 frame đạt trung bình `0.35ms`), và bộ phát nhạc nền 16-bit BGM cho toàn bộ 9 map + Boss với thanh trượt SFX/BGM độc lập trong `[ESC]`.
+    - **Admin Dashboard (`/admin.html`):** Giao diện quản trị Dark Mode tách riêng bundle (`admin-app`), phân quyền RBAC hoàn toàn phía máy chủ (`Super Admin` / `Admin` / `Moderator`), quản lý người chơi (tìm kiếm tên/ID, xem chỉ số/tiến trình/túi đồ/vàng, Ban tạm/vĩnh viễn + kick online tức thì, Unban, Mute, đổi quyền), quản lý vật phẩm & tra cứu người sở hữu/lịch sử biến động, gửi quà Mailbox đơn lẻ/nhóm/online/toàn server, quản lý phiên đa thiết bị, giám sát dịch vụ/DB/shard/anomaly, và Audit Log bất biến.
+    - **Optimization, Security & Audio/Visual QA:** Tối ưu cache DOM trên HUD, WebSocket ping/pong heartbeat 30s chống zombie socket leak, rate limiting theo IP/User, HTTP security headers, phát hiện save anomaly, đo hiệu năng `[F3]` (`PerfMonitor` — benchmark 300 frame đạt trung bình `0.46ms`), và bộ phát nhạc nền 16-bit BGM cho toàn bộ 9 map + Boss với thanh trượt SFX/BGM độc lập trong `[ESC]`.
   - **PIXTEL v3.8 — Nhịp Chiến Đấu & Khắc Chế Spam LMB:**
     - Một nhóm tinh anh/Boss có ngưỡng áp lực đòn thường, báo trước phản đòn rồi để lộ điểm yếu; Tụ Lực, kỹ năng vũ khí `[E]` hoặc phản ứng nguyên tố có thể ngắt nhịp và mở cơ hội dồn sát thương.
     - Đòn LMB thường không còn hoàn Stamina theo từng hit; finisher vẫn có thưởng, trong khi Tụ Lực và Dash có chi phí/hồi Stamina rõ ràng. Guard và Trụ Eraser Phase 3 yêu cầu nhịp/Nguyên tố phù hợp; Void Gatekeeper hỗ trợ cường hóa đồng minh gần đó.
@@ -67,9 +70,9 @@
     - **Rương Gacha Theo Mùa (`[G]` + Đài `GACHA ALTAR` Thị Trấn) & 4 Chìa Khóa Quần Xã:** Gỡ sạch toàn bộ rương bãi farm & Trụ Sắc Màu, **chỉ giữ lại đúng 4 Rương Chính tại 4 Đấu Trường Boss**; bổ sung 4 Chìa Mùa (*Xuân / Đông / Hạ / Nhật Thực*) rơi tỉ lệ thấp từ quái đúng quần xã hoặc rèn tại Kael + 8 trang bị Độc Quyền Mùa cân bằng theo Tier; sân khấu mở rương 60FPS có hoạt ảnh tra chìa, rung lắc nhịp tim chiptune, hiệu ứng **"★ LẬT KÈO NÂNG PHẨM! ★"** sét xé màn hình đổi màu phẩm chất, mưa sao confetti, Quay ×1/×5, Bảo hiểm Pity 10/25 & tự quy đổi đồ trùng thành Mảnh Lăng Kính + Vàng.
     - **Quái & Boss Sắc Nét HD (`306` frame) & Cân Bằng Hardcore Grind-to-Boss:** Tăng độ phân giải & làm nét toàn bộ 19 model quái/boss kèm frame đánh **`:atk`** 4 hướng, tia cảnh báo đòn (Danger Glint), gọi bầy đàn `"!"` (`125px`), bật lùi trúng đòn, xuất hiện cổng màu; tăng mạnh HP/ATK/DEF/Giáp Trắng của quái & Boss + hồi chiêu Bình Máu `2.5s` để buộc người chơi farm bãi quái, làm nhiệm vụ & cường hóa trang bị trước khi thách đấu Boss.
 - **Trọng tâm tiếp theo (Active / Next Focus Areas):**
-  - Áp dụng migration mới `20261204010000_mailbox_and_admin_system.sql` và chạy pgTAP `supabase/tests/rls.test.sql` (20 assertions) trên Supabase project thật / GitHub Actions CI.
+  - Áp dụng 2 migration mới (`20261204010000_mailbox_and_admin_system.sql` và `20261204020000_github_super_admin_oauth.sql`) + chạy pgTAP `supabase/tests/rls.test.sql` (24 assertions) trên Supabase project thật / GitHub Actions CI.
+  - Tạo GitHub OAuth App và cấu hình `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL` trên Render để kích hoạt đăng nhập GitHub OAuth production cho 3 Super Admin (`TrungLegit`, `chu0n6-iot`, `lukhachyaros`).
   - Phối hợp với Khoa tích hợp các module Trade, Guild, Event, Daily Check-in, Gift Code vào `deliverMailToPlayer(...)` của Mailbox (xem `docs/MAILBOX_AND_ADMIN.md`).
-  - Nghiệm thu live deployment trên Render + GitHub Pages với biến `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, và thiết lập tài khoản Admin đầu tiên qua `public.user_roles` hoặc `ADMIN_USER_IDS`.
 
 ---
 
@@ -90,6 +93,30 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 07:44 UTC] — chu0n6-iot — Cấu Hình Final Super Admin GitHub OAuth (3 Numeric GitHub ID Bất Biến & Phiên Đa Thiết Bị Độc Lập)
+- **Commit / Branch:** `main`
+- **Giai đoạn / Version:** `PIXTEL v3.9.1` — Final Super Admin GitHub OAuth
+- **Đã làm (Done):**
+  - Xác minh trực tiếp qua GitHub REST API (`gh api`) đúng 3 Numeric GitHub User ID bất biến cho 3 Super Administrator duy nhất:
+    - **Trung** (`TrungLegit`) → `152249507`
+    - **Chương** (`chu0n6-iot`) → `353653686`
+    - **BKhoa** (`lukhachyaros`) → `78089650`
+  - Tạo `server/superAdminAuth.ts` (`APPROVED_SUPER_ADMINS`, `verifyGitHubSuperAdminIdentity`, `GitHubSuperAdminOAuthService`): triển khai toàn bộ luồng GitHub OAuth 2.0 phía máy chủ, đối chiếu nghiêm ngặt theo Numeric GitHub User ID (không dựa vào username hay thống kê commit, không tự cấp quyền contributor khác, không thêm `DKhoa`), bắt buộc xác nhận tường minh nếu username GitHub thay đổi, cấp phiên độc lập `pxadm_*` (lưu SHA-256 hash), và ghi Audit Log đầy đủ.
+  - Tạo migration `supabase/migrations/20261204020000_github_super_admin_oauth.sql` bổ sung bảng `public.super_admin_identities` (seed đúng 3 ID) và `public.admin_sessions` với RLS khóa chặt cho `service_role`, hàm dọn phiên `cleanup_expired_admin_sessions()`, và mở rộng `supabase/tests/rls.test.sql` lên `24` assertions.
+  - Cập nhật `server/playerDataRepository.ts`, `server/inMemoryRepository.ts`, `server/adminService.ts`, và `server/coopServer.ts`: bổ sung 7 endpoint `/api/admin/auth/*` + `/api/admin/sessions*`, hỗ trợ song song GitHub OAuth trực tiếp (`pxadm_*`) và Supabase GitHub OAuth fallback, bảo vệ `super_admin` không thể bị Ban/hạ quyền hoặc gán trái phép qua `/api/admin/players/:id/role`.
+  - Nâng cấp Admin Dashboard (`src/admin/adminClient.ts`, `src/admin/main.ts`, `src/admin/admin.css`, `src/net/accountClient.ts`) với nút đăng nhập chính **GitHub OAuth**, màn hình **Xác Nhận Đổi Tên GitHub**, quản lý phiên độc lập từng thiết bị, và tab **Super Admins & Sessions**.
+  - Bổ sung bộ test tích hợp `tests/superAdminOAuthTests.ts` kiểm chứng cả 3 Super Admin, quyền ngang nhau, từ chối `DKhoa` & tấn công giả mạo username, xác nhận đổi tên, đa thiết bị + thu hồi phiên độc lập, và Audit Logs.
+- **File chính đã sửa / thêm:** `server/superAdminAuth.ts`, `supabase/migrations/20261204020000_github_super_admin_oauth.sql`, `supabase/tests/rls.test.sql`, `src/net/mailboxTypes.ts`, `src/net/accountClient.ts`, `server/playerDataRepository.ts`, `server/inMemoryRepository.ts`, `server/adminService.ts`, `server/coopServer.ts`, `src/admin/adminClient.ts`, `src/admin/main.ts`, `src/admin/admin.css`, `tests/superAdminOAuthTests.ts`, `tests/featureTests.ts`, `.env.example`, `docs/MAILBOX_AND_ADMIN.md`, `docs/DEPLOYMENT.md`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm run typecheck`: PASS (client + server, 0 errors).
+  - `npm test`: PASS (**34/34** suites — Suite 34 xác nhận cả `TrungLegit` #152249507, `chu0n6-iot` #353653686, `lukhachyaros` #78089650 có quyền `super_admin` ngang nhau; `DKhoa` & spoof username bị từ chối; xác nhận đổi tên hoạt động; 4 phiên đa thiết bị chạy song song và thu hồi độc lập; đầy đủ Audit Log).
+  - `npm run build`: PASS (`273` modules; `dist/admin.html`, `admin-app 68.52 kB`).
+  - `npm run build:server`: PASS (`dist-server/coopServer.mjs 389.0 kb`).
+  - `node scripts/check-secrets.mjs`: PASS (`413` files checked, 0 findings).
+  - `git diff --check`: PASS.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Không gây breaking change; không chỉnh sửa bất kỳ module nào của Khoa. Để bật đăng nhập GitHub OAuth trên production Render, cần tạo GitHub OAuth App và điền 3 biến `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL` kèm chạy `supabase db push`.
+- **Gợi ý bước tiếp theo (Next Steps):** Chạy `supabase db push` + `supabase test db` (24 pgTAP assertions) và cấu hình GitHub OAuth App trên Render để kích hoạt live login cho 3 Super Admin trên nhiều thiết bị.
 
 ### [2026-12-04 07:16 UTC] — chu0n6-iot — Hoàn Thiện Phase A (Mailbox & Reward), Phase B (Admin Dashboard & RBAC), và Phase C (Optimization, Security, BGM & Final QA)
 - **Commit / Branch:** `main` (tách commit sạch theo Phase A / B / C & Docs)
