@@ -71,7 +71,7 @@ import { WorldSpawner } from "../src/world/spawner";
 import { TileKind, WorldMap } from "../src/world/worldMap";
 import { generateMapInstanceLayout } from "../src/world/mapInstanceLayout";
 import { TileRenderer } from "../src/graphics/tileRenderer";
-import { sprites } from "../src/graphics/pixelSprites";
+import { PixelSpriteAtlas, sprites } from "../src/graphics/pixelSprites";
 import {
   drawPa1Drone,
   drawPa1Npc,
@@ -136,6 +136,8 @@ import {
   computeSpatialParams,
   sfx,
 } from "../src/audio/chiptuneSynth";
+import { runG2AnimSuite } from "./g2AnimSuite";
+import { runG2VfxSuite } from "./g2VfxSuite";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -5069,6 +5071,48 @@ async function runAsyncSuitesAndPrint() {
     results.push(
       "PASS · Hybrid 16-Bit JRPG SFX Engine (22050Hz .ogg/.mp3, 9-Elem/Class/NPC Synth, Auto-Fallback, Spatial Co-op & PWA)"
     );
+  }
+
+  // =========================================================================
+  // SUITE 22: PHASE G2 — DECLARATIVE ANIM FSM, 0-GC VFX PLATFORM & LAZY ATLAS
+  // =========================================================================
+  {
+    results.push(...runG2AnimSuite());
+    results.push(...runG2VfxSuite());
+
+    const lazyAtlas = new PixelSpriteAtlas();
+    lazyAtlas.init();
+    assert.equal(lazyAtlas.isMapBaked("town"), true, "Boot pre-bakes 'town' tilesets");
+    assert.equal(lazyAtlas.isMapBaked("meadow"), true, "Boot pre-bakes 'meadow' tilesets");
+    assert.equal(lazyAtlas.isMapBaked("quartz"), false, "'quartz' tilesets stay lazy before first access");
+    assert.equal(lazyAtlas.isMapBaked("marsh"), false, "'marsh' expansion tilesets stay lazy before first access");
+
+    assert.ok(lazyAtlas.tilesRestored.quartz.grounds.length > 0, "Lazy getter bakes tilesRestored.quartz on read");
+    assert.ok(lazyAtlas.tilesBleached.quartz.grounds.length > 0, "Lazy getter bakes tilesBleached.quartz on read");
+    assert.equal(lazyAtlas.isMapBaked("quartz"), true, "isMapBaked('quartz') becomes true after bleached & restored access");
+
+    assert.ok(
+      lazyAtlas.expansionTilesRestored.marsh.grounds.length > 0,
+      "Lazy getter bakes expansionTilesRestored.marsh on read"
+    );
+    assert.ok(
+      lazyAtlas.expansionTilesBleached.marsh.grounds.length > 0,
+      "Lazy getter bakes expansionTilesBleached.marsh on read"
+    );
+    assert.equal(lazyAtlas.isMapBaked("marsh"), true, "isMapBaked('marsh') becomes true after bleached & restored access");
+
+    assert.equal(sprites.isMapBaked("town"), true, "Global sprites atlas has 'town' baked");
+    assert.equal(sprites.isMapBaked("meadow"), true, "Global sprites atlas has 'meadow' baked");
+    assert.ok(sprites.tilesRestored.quartz.grounds.length > 0, "Global sprites.tilesRestored.quartz lazy getter works");
+    assert.ok(
+      sprites.expansionTilesRestored.marsh.grounds.length > 0,
+      "Global sprites.expansionTilesRestored.marsh lazy getter works"
+    );
+    sprites.warmupMap("quartz");
+    assert.equal(sprites.isMapBaked("quartz"), true, "Global sprites.isMapBaked('quartz') is true after warmupMap");
+    assert.equal(sprites.isMapBaked("marsh"), true, "Global sprites.isMapBaked('marsh') is true after marsh navigation");
+
+    results.push("PASS · Phase G2 Lazy Atlas (sprites.isMapBaked + quartz/marsh lazy getters)");
   }
 
   console.log("\n========================================================");

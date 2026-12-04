@@ -9,7 +9,21 @@ import {
   type WorkbenchLayerView,
   type WorkbenchZoom,
 } from "./previewTypes";
-import { ATLAS_PRESETS, PIXELFX_MODS, VfxManager } from "../vfx/vfxManager";
+import { ATLAS_PRESETS, PIXELFX_MODS, VfxManager, type VfxManagerStats } from "../vfx/vfxManager";
+import { JuiceController } from "../vfx/juiceController";
+import {
+  applyUiFontScaleToDocument,
+  gfxSettings,
+  type GfxSettings,
+} from "../data/gfxSettings";
+import { getAssetPipelineStats } from "../graphics/assetManifest";
+import {
+  BOSS_ANIM_CLIPS,
+  HERO_ANIM_CLIPS,
+  type BossAnimClipId,
+  type HeroAnimClipId,
+} from "../graphics/animData";
+import { AnimStateMachine } from "../graphics/animStateMachine";
 import { PAL } from "../vfx/pixelfx/core/index.js";
 import { sprites } from "../graphics/pixelSprites";
 import {
@@ -61,47 +75,9 @@ import type {
 const VIEW_W = 480;
 const VIEW_H = 270;
 const TILE_SIZE = 16;
-const GFX_STORAGE_KEY = "pixtel_gfx_settings_v1";
 
 const DISCOVERED_PREVIEW_MODULES: Record<string, DevPreviewModuleShape> =
   import.meta.glob<DevPreviewModuleShape>("./previews/*.preview.ts", { eager: true });
-
-interface VfxStatsSnapshot {
-  liveActive?: number;
-  liveMax?: number;
-  pooledActive?: number;
-  pooledMax?: number;
-  dotsActive?: number;
-  dotsMax?: number;
-  textsActive?: number;
-  textsMax?: number;
-  telegraphsActive?: number;
-  telegraphsMax?: number;
-  droppedByBudget?: number;
-}
-
-type VfxManagerExt = VfxManager & {
-  setQualityTier?: (tier: QualityTier) => void;
-  setReducedMotion?: (enabled: boolean) => void;
-  setReducedFlash?: (enabled: boolean) => void;
-  setAccessibility?: (opts: {
-    qualityTier?: QualityTier;
-    reducedMotion?: boolean;
-    reducedFlash?: boolean;
-    screenShake?: boolean;
-  }) => void;
-  getStats?: () => VfxStatsSnapshot;
-  spawnTelegraph?: (opts: Record<string, unknown>) => unknown;
-  spawnCue?: (cueId: string, opts?: Record<string, unknown>) => unknown;
-};
-
-interface VfxPrivatePools {
-  livePool?: unknown[];
-  pooledFx?: { active?: boolean }[];
-  dotPool?: { active?: boolean }[];
-  textPool?: { active?: boolean }[];
-  telegraphPool?: { active?: boolean }[];
-}
 
 interface BuiltinTabEntry extends DevPreviewPlugin {
   builtin: true;
@@ -144,70 +120,8 @@ function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-function readInitialGfxPreferences(): {
-  qualityTier: QualityTier;
-  reducedMotion: boolean;
-  screenShake: boolean;
-  reducedFlash: boolean;
-} {
-  let qualityTier: QualityTier = "high";
-  let screenShake = true;
-  let reducedFlash = false;
-  let respectReducedMotion = true;
-
-  try {
-    const raw = window.localStorage?.getItem(GFX_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<{
-        vfxQuality: QualityTier;
-        screenShakeScale: number;
-        reduceFlash: boolean;
-        respectReducedMotion: boolean;
-      }>;
-      if (
-        parsed.vfxQuality === "high" ||
-        parsed.vfxQuality === "medium" ||
-        parsed.vfxQuality === "low" ||
-        parsed.vfxQuality === "off"
-      ) {
-        qualityTier = parsed.vfxQuality;
-      }
-      if (typeof parsed.screenShakeScale === "number") {
-        screenShake = parsed.screenShakeScale > 0;
-      }
-      if (typeof parsed.reduceFlash === "boolean") {
-        reducedFlash = parsed.reduceFlash;
-      }
-      if (typeof parsed.respectReducedMotion === "boolean") {
-        respectReducedMotion = parsed.respectReducedMotion;
-      }
-    }
-  } catch {
-    // Ignore malformed localStorage payloads in workbench mode.
-  }
-
-  const osReduced = Boolean(
-    window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
-  );
-  return {
-    qualityTier,
-    reducedMotion: respectReducedMotion && osReduced,
-    screenShake,
-    reducedFlash,
-  };
-}
-
-function syncVfxManagerOptions(vfx: VfxManager, host: DevWorkbenchHost): void {
-  const ext = vfx as VfxManagerExt;
-  ext.setQualityTier?.(host.qualityTier);
-  ext.setReducedMotion?.(host.reducedMotion);
-  ext.setReducedFlash?.(host.reducedFlash);
-  ext.setAccessibility?.({
-    qualityTier: host.qualityTier,
-    reducedMotion: host.reducedMotion,
-    reducedFlash: host.reducedFlash,
-    screenShake: host.screenShake,
-  });
+function syncVfxManagerOptions(vfx: VfxManager, settings: Readonly<GfxSettings>): void {
+  vfx.applyGfxSettings(settings);
 }
 
 function readVfxPoolCounts(vfx: VfxManager): {
@@ -217,36 +131,21 @@ function readVfxPoolCounts(vfx: VfxManager): {
   activeTexts: number;
   activeTelegraphs: number;
   droppedByBudget: number;
+  vfxBakedAtlases: number;
+  lighterSkipped: number;
+  warmedMapsCount: number;
 } {
-  const ext = vfx as VfxManagerExt;
-  const stats = ext.getStats?.();
-  if (stats && typeof stats === "object") {
-    return {
-      activeLiveFx: stats.liveActive ?? 0,
-      activePooledFx: stats.pooledActive ?? 0,
-      activeDots: stats.dotsActive ?? 0,
-      activeTexts: stats.textsActive ?? 0,
-      activeTelegraphs: stats.telegraphsActive ?? 0,
-      droppedByBudget: stats.droppedByBudget ?? 0,
-    };
-  }
-
-  const priv = vfx as unknown as VfxPrivatePools;
-  const countActive = (arr?: { active?: boolean }[]) => {
-    if (!arr) return 0;
-    let n = 0;
-    for (let i = 0; i < arr.length; i++) {
-      if (arr[i]?.active) n++;
-    }
-    return n;
-  };
+  const stats: VfxManagerStats = vfx.getStats();
   return {
-    activeLiveFx: priv.livePool?.length ?? 0,
-    activePooledFx: countActive(priv.pooledFx),
-    activeDots: countActive(priv.dotPool),
-    activeTexts: countActive(priv.textPool),
-    activeTelegraphs: countActive(priv.telegraphPool),
-    droppedByBudget: 0,
+    activeLiveFx: stats.liveCount,
+    activePooledFx: stats.pooledCount,
+    activeDots: stats.dotCount,
+    activeTexts: stats.textCount,
+    activeTelegraphs: stats.telegraphCount,
+    droppedByBudget: stats.culledByBudget,
+    vfxBakedAtlases: stats.bakedAtlasCount,
+    lighterSkipped: stats.lighterSkipped,
+    warmedMapsCount: stats.warmedMaps.length,
   };
 }
 
@@ -849,6 +748,12 @@ function createModelsTab(): BuiltinTabEntry {
   let heroBuff = false;
   let heroShow4Dirs = false;
   let heroShowAllClasses = false;
+  let heroFsmClipId: HeroAnimClipId = "idle";
+  let lastHeroEvent = "none";
+  const heroFsm = new AnimStateMachine<HeroAnimClipId>(HERO_ANIM_CLIPS, "idle");
+  const bossFsm = new AnimStateMachine<BossAnimClipId>(BOSS_ANIM_CLIPS, "idle");
+  let enemyFsmClipId: BossAnimClipId = "idle";
+  let lastEnemyEvent = "none";
   let customEquip: Partial<Record<EquipSlot, ItemInstance>> = {
     ...getClassShowcaseEquipment(heroClass),
   };
@@ -1071,7 +976,7 @@ function createModelsTab(): BuiltinTabEntry {
               </div>
             </div>
             <div class="dvw-card">
-              <div class="dvw-card-title">Tư Thế & Hướng</div>
+              <div class="dvw-card-title">Tư Thế, FSM (0-GC) & Hướng</div>
               <div class="dvw-row">
                 ${(["idle", "run", "attack", "charge", "dash"] as HeroAnimState[])
                   .map(
@@ -1079,6 +984,24 @@ function createModelsTab(): BuiltinTabEntry {
                       `<button class="dvw-btn ${heroAnim === st ? "active" : ""}" data-pose="${st}">${st}</button>`
                   )
                   .join("")}
+              </div>
+              <div class="dvw-row">
+                <div class="dvw-field">
+                  <label>Declarative FSM Clip (${Object.keys(HERO_ANIM_CLIPS).length} clips)</label>
+                  <select class="dvw-select" id="dvw-hero-fsm">
+                    ${(Object.keys(HERO_ANIM_CLIPS) as HeroAnimClipId[])
+                      .map(
+                        (cid) =>
+                          `<option value="${cid}" ${heroFsmClipId === cid ? "selected" : ""}>${cid} (${HERO_ANIM_CLIPS[cid].frames}f@${HERO_ANIM_CLIPS[cid].fps}fps)</option>`
+                      )
+                      .join("")}
+                  </select>
+                </div>
+                <button class="dvw-btn gold" id="dvw-hero-fsm-fire">▶ Force Clip</button>
+                <button class="dvw-btn" id="dvw-hero-fsm-freeze">❄ Freeze 80ms</button>
+              </div>
+              <div class="dvw-stat" id="dvw-hero-fsm-stat">
+                FSM: <strong>${heroFsm.currentClipId}</strong> · Phase: <strong>${heroFsm.getSnapshot().phase}</strong> · Frame: <strong>${heroFsm.getSnapshot().frameIndex}</strong> · Event: <strong>${escapeHtml(lastHeroEvent)}</strong>
               </div>
               <div class="dvw-row">
                 ${(["down", "up", "left", "right"] as HeroFacingDir[])
@@ -1170,8 +1093,37 @@ function createModelsTab(): BuiltinTabEntry {
           body.querySelectorAll<HTMLButtonElement>("[data-pose]").forEach((b) => {
             b.addEventListener("click", () => {
               heroAnim = b.dataset.pose as HeroAnimState;
+              heroFsmClipId =
+                heroAnim === "run"
+                  ? "run"
+                  : heroAnim === "attack"
+                    ? "attack_1"
+                    : heroAnim === "charge"
+                      ? "charge"
+                      : heroAnim === "dash"
+                        ? "dash"
+                        : "idle";
+              heroFsm.request(heroFsmClipId, { force: true, restart: true });
               renderUi();
             });
+          });
+          body.querySelector<HTMLSelectElement>("#dvw-hero-fsm")?.addEventListener("change", (e) => {
+            heroFsmClipId = (e.target as HTMLSelectElement).value as HeroAnimClipId;
+            heroFsm.request(heroFsmClipId, { force: true, restart: true });
+            if (heroFsmClipId === "walk" || heroFsmClipId === "run" || heroFsmClipId === "sprint") heroAnim = "run";
+            else if (heroFsmClipId === "charge") heroAnim = "charge";
+            else if (heroFsmClipId === "dash") heroAnim = "dash";
+            else if (heroFsmClipId.startsWith("attack_") || heroFsmClipId === "skill_e" || heroFsmClipId === "ult_q") heroAnim = "attack";
+            else heroAnim = "idle";
+            renderUi();
+          });
+          body.querySelector("#dvw-hero-fsm-fire")?.addEventListener("click", () => {
+            heroFsm.request(heroFsmClipId, { force: true, restart: true });
+            host.requestRedraw?.();
+          });
+          body.querySelector("#dvw-hero-fsm-freeze")?.addEventListener("click", () => {
+            heroFsm.applyTargetMicroFreeze(80);
+            host.requestRedraw?.();
           });
           body.querySelectorAll<HTMLButtonElement>("[data-hdir]").forEach((b) => {
             b.addEventListener("click", () => {
@@ -1271,13 +1223,29 @@ function createModelsTab(): BuiltinTabEntry {
                   )
                   .join("")}
               </div>
-              <div class="dvw-field">
-                <label>Animation Kind</label>
-                <select class="dvw-select" id="dvw-e-anim">
-                  ${enemyAnimKinds
-                    .map((ak) => `<option value="${ak}" ${enemyAnim === ak ? "selected" : ""}>${ak}</option>`)
-                    .join("")}
-                </select>
+              <div class="dvw-row">
+                <div class="dvw-field">
+                  <label>Animation Kind</label>
+                  <select class="dvw-select" id="dvw-e-anim">
+                    ${enemyAnimKinds
+                      .map((ak) => `<option value="${ak}" ${enemyAnim === ak ? "selected" : ""}>${ak}</option>`)
+                      .join("")}
+                  </select>
+                </div>
+                <div class="dvw-field">
+                  <label>Enemy/Boss FSM (${Object.keys(BOSS_ANIM_CLIPS).length} clips)</label>
+                  <select class="dvw-select" id="dvw-e-fsm">
+                    ${(Object.keys(BOSS_ANIM_CLIPS) as BossAnimClipId[])
+                      .map(
+                        (cid) =>
+                          `<option value="${cid}" ${enemyFsmClipId === cid ? "selected" : ""}>${cid}</option>`
+                      )
+                      .join("")}
+                  </select>
+                </div>
+              </div>
+              <div class="dvw-stat" id="dvw-e-fsm-stat">
+                FSM: <strong>${bossFsm.currentClipId}</strong> · Phase: <strong>${bossFsm.getSnapshot().phase}</strong> · Event: <strong>${escapeHtml(lastEnemyEvent)}</strong>
               </div>
               <div class="dvw-stat">
                 <strong>${escapeHtml(def.name)}</strong> · LV.${def.level} · HP ${def.maxHp} · Radius ${def.radius}px · Sprite ${size ? `${size.w}×${size.h}` : "fallback"}
@@ -1324,6 +1292,11 @@ function createModelsTab(): BuiltinTabEntry {
           body.querySelector<HTMLSelectElement>("#dvw-e-anim")?.addEventListener("change", (e) => {
             enemyAnim = (e.target as HTMLSelectElement).value as EnemyAnimKind;
             host.requestRedraw?.();
+          });
+          body.querySelector<HTMLSelectElement>("#dvw-e-fsm")?.addEventListener("change", (e) => {
+            enemyFsmClipId = (e.target as HTMLSelectElement).value as BossAnimClipId;
+            bossFsm.request(enemyFsmClipId, { force: true, restart: true });
+            renderUi();
           });
           body.querySelectorAll<HTMLButtonElement>("[data-eid]").forEach((b) => {
             b.addEventListener("click", () => {
@@ -1500,10 +1473,29 @@ function createModelsTab(): BuiltinTabEntry {
 
       renderUi();
     },
-    renderCanvas(ctx, _dt, elapsed, host) {
+    renderCanvas(ctx, dt, elapsed, host) {
       const bleached = !host.restoredZone;
-      const walkFrame = Math.floor(elapsed * (heroAnim === "run" ? 9 : 4.5)) & 3;
-      const attackProg = (elapsed * 1.4) % 1;
+      const heroSnap = heroFsm.step(dt, (ev) => {
+        lastHeroEvent = `${ev.kind}@f${ev.frame}`;
+        if (ev.kind === "onVfxFrame" && !host.paused) {
+          host.vfx.spawnPooled("hit-cyan", { x: 325, y: 175 });
+        }
+      });
+      const enemySnap = bossFsm.step(dt, (ev) => {
+        lastEnemyEvent = `${ev.kind}@f${ev.frame}`;
+      });
+      const fsmStatEl = document.querySelector<HTMLElement>("#dvw-hero-fsm-stat");
+      if (fsmStatEl) {
+        fsmStatEl.innerHTML = `FSM: <strong>${heroSnap.currentClipId}</strong> · Phase: <strong>${heroSnap.phase}</strong> · F: <strong>${heroSnap.frameIndex}</strong> · Sq: <strong>${heroSnap.squashX.toFixed(2)}×${heroSnap.squashY.toFixed(2)}</strong> · Ev: <strong>${escapeHtml(lastHeroEvent)}</strong>`;
+      }
+      const walkFrame =
+        heroAnim === "run" || heroAnim === "idle"
+          ? heroSnap.frameIndex & 3
+          : Math.floor(elapsed * 4.5) & 3;
+      const attackProg =
+        heroAnim === "attack" && !HERO_ANIM_CLIPS[heroSnap.currentClipId]?.loop
+          ? heroSnap.normalizedTime
+          : (elapsed * 1.4) % 1;
 
       if (section === "hero") {
         if (heroShowAllClasses) {
@@ -1587,11 +1579,14 @@ function createModelsTab(): BuiltinTabEntry {
           drawCanvasLabel(ctx, "1x GAMEPLAY", 160, 178, "#4be8ff");
           if (host.showHitbox) drawHitboxCircle(ctx, 160, 165, 5.5);
 
+          ctx.save();
+          ctx.translate(310, 185);
+          ctx.scale(heroSnap.squashX, heroSnap.squashY);
           drawPaperDollHero(ctx, {
             classId: heroClass,
             equipment: customEquip,
-            x: 310,
-            y: 185,
+            x: 0,
+            y: 0,
             scale: 2,
             walkFrame,
             facing: heroDir === "left" ? -1 : 1,
@@ -1607,7 +1602,14 @@ function createModelsTab(): BuiltinTabEntry {
             shieldGuard: heroShieldGuard,
             setAuraColor: heroSetAura || null,
           });
-          drawCanvasLabel(ctx, `2x ${heroClass.toUpperCase()} +${heroEnhance}`, 310, 198, "#ffe066");
+          ctx.restore();
+          drawCanvasLabel(
+            ctx,
+            `2x ${heroClass.toUpperCase()} +${heroEnhance} · ${heroSnap.currentClipId}[${heroSnap.phase}]`,
+            310,
+            198,
+            "#ffe066"
+          );
           if (host.showHitbox) drawHitboxCircle(ctx, 310, 185, 11);
         }
       } else if (section === "npc") {
@@ -1682,18 +1684,25 @@ function createModelsTab(): BuiltinTabEntry {
           });
         } else {
           const def = ENEMIES[selectedEnemyId];
+          const enemyStatEl = document.querySelector<HTMLElement>("#dvw-e-fsm-stat");
+          if (enemyStatEl) {
+            enemyStatEl.innerHTML = `FSM: <strong>${enemySnap.currentClipId}</strong> · Phase: <strong>${enemySnap.phase}</strong> · F: <strong>${enemySnap.frameIndex}</strong> · Ev: <strong>${escapeHtml(lastEnemyEvent)}</strong>`;
+          }
           const dirs: EnemyFacingDir[] = ["down", "up", "left", "right"];
           dirs.forEach((d, idx) => {
             const x = 96 + idx * 96;
             const y = 165;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(enemySnap.squashX, enemySnap.squashY);
             const drew = drawCodixelEnemy(ctx, {
               defId: selectedEnemyId,
               uid: idx + 10,
-              x,
-              y,
+              x: 0,
+              y: 0,
               facingDir: d,
               animKind: enemyAnim,
-              animProgress: (elapsed * 0.9) % 1,
+              animProgress: !BOSS_ANIM_CLIPS[enemySnap.currentClipId]?.loop ? enemySnap.normalizedTime : (elapsed * 0.9) % 1,
               animAngle: d === "left" ? Math.PI : d === "up" ? -Math.PI / 2 : d === "down" ? Math.PI / 2 : 0,
               walkTime: elapsed,
               isMoving: enemyMoving,
@@ -1707,13 +1716,20 @@ function createModelsTab(): BuiltinTabEntry {
               alertTimer: enemyAlert ? 0.45 : 0,
             });
             if (!drew) {
-              const spr = sprites.getEnemy(selectedEnemyId, Math.floor(elapsed * 4));
-              ctx.drawImage(spr.right, Math.round(x - spr.w / 2), Math.round(y - spr.h));
+              const spr = sprites.getEnemy(selectedEnemyId, enemySnap.frameIndex);
+              ctx.drawImage(spr.right, Math.round(-spr.w / 2), Math.round(-spr.h));
             }
+            ctx.restore();
             drawCanvasLabel(ctx, d.toUpperCase(), x, y + 10, "#ffe066");
             if (host.showHitbox) drawHitboxCircle(ctx, x, y, def.radius);
           });
-          drawCanvasLabel(ctx, `${selectedEnemyId} (LV.${def.level} · R=${def.radius}px)`, 240, 224, "#4be8ff");
+          drawCanvasLabel(
+            ctx,
+            `${selectedEnemyId} (LV.${def.level} · R=${def.radius}px) · ${enemySnap.currentClipId}[${enemySnap.phase}]`,
+            240,
+            224,
+            "#4be8ff"
+          );
         }
       } else if (section === "chest") {
         const fakeTime =
@@ -2138,7 +2154,7 @@ interface ActiveTelegraphPreview {
   color: string;
 }
 
-function createJuiceTelegraphTab(): BuiltinTabEntry {
+function createJuiceTelegraphTab(juice: JuiceController): BuiltinTabEntry {
   let hitstopMs = 55;
   let coopMicroFreeze = false;
   let shakePx = 4.5;
@@ -2147,17 +2163,13 @@ function createJuiceTelegraphTab(): BuiltinTabEntry {
   let flashTintFrames = 4;
   let flashTintHex = "#38e8ff";
 
-  let hitstopTimer = 0;
-  let targetFreezeTimer = 0;
-  let shakeTimer = 0;
-  let shakeDuration = 0.25;
-  let flashTimer = 0;
   let kbVelX = 0;
   let dummyX = 285;
   const dummyHomeX = 285;
   const dummyY = 150;
   let squashX = 1;
   let squashY = 1;
+  const dummyTargetId = "workbench_boss_dummy";
 
   let teleShape: TelegraphShape = "cross";
   let teleDurationMs = 950;
@@ -2191,15 +2203,24 @@ function createJuiceTelegraphTab(): BuiltinTabEntry {
     hitstopMs = preset.hsMs;
     shakePx = preset.shk;
     flashTintHex = preset.tint;
-    if (coopMicroFreeze) {
-      hitstopTimer = 0;
-      targetFreezeTimer = hitstopMs / 1000;
-    } else {
-      hitstopTimer = hitstopMs / 1000;
-      targetFreezeTimer = 0;
-    }
-    shakeTimer = host.screenShake && !host.reducedMotion && host.qualityTier !== "off" ? shakeDuration : 0;
-    flashTimer = (flashWhiteFrames + flashTintFrames) / 60;
+    juice.triggerHitstop({
+      durationMs: hitstopMs,
+      coopConnected: coopMicroFreeze,
+      targetId: dummyTargetId,
+      crit: preset.crit ?? true,
+      bypassRefractory: true,
+    });
+    juice.triggerShake({
+      ampPx: shakePx,
+      angleRad: 0,
+      freqHz: shakeFreq,
+      decay: "linear_med",
+    });
+    juice.triggerHitFlash(dummyTargetId, {
+      whiteFrames: flashWhiteFrames,
+      tintFrames: flashTintFrames,
+      tintColor: flashTintHex,
+    });
     kbVelX = 120;
     squashX = 1.24;
     squashY = 0.8;
@@ -2231,7 +2252,7 @@ function createJuiceTelegraphTab(): BuiltinTabEntry {
     const halfCone = (teleHalfConeDeg * Math.PI) / 180;
     const palette = teleShape === "safe_zone" ? PAL.heal : PAL.blood;
     if (nativeModSupportsShapes || teleShape === "circle") {
-      host.vfx.spawnLive("pixtel/boss-telegraph", {
+      host.vfx.spawnTelegraph({
         x,
         y,
         priority: 0,
@@ -2243,6 +2264,7 @@ function createJuiceTelegraphTab(): BuiltinTabEntry {
           halfCone,
           angle,
           palette,
+          reducedFlash: host.reducedFlash,
           light: host.reducedFlash ? 0.45 : 1,
         },
         maxLife: teleDurationMs / 1000,
@@ -2508,12 +2530,8 @@ function createJuiceTelegraphTab(): BuiltinTabEntry {
     },
     renderCanvas(ctx, dt, elapsed, host) {
       if (dt > 0) {
-        if (hitstopTimer > 0) hitstopTimer = Math.max(0, hitstopTimer - dt);
-        if (targetFreezeTimer > 0) targetFreezeTimer = Math.max(0, targetFreezeTimer - dt);
-        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
-        if (flashTimer > 0) flashTimer = Math.max(0, flashTimer - dt);
-
-        if (hitstopTimer <= 0) {
+        juice.update(dt);
+        if (juice.getWorldHitstopSec() <= 0) {
           dummyX += kbVelX * dt;
           kbVelX *= Math.max(0, 1 - 12 * dt);
           dummyX += (dummyHomeX - dummyX) * Math.min(1, 10 * dt);
@@ -2536,17 +2554,13 @@ function createJuiceTelegraphTab(): BuiltinTabEntry {
         }
       }
 
-      // Compute pixel-locked Screen Shake
-      let sxOff = 0;
-      let syOff = 0;
-      if (shakeTimer > 0 && host.screenShake && !host.reducedMotion && host.qualityTier !== "off") {
-        const amp = shakePx * (shakeTimer / shakeDuration);
-        sxOff = Math.round(Math.sin(elapsed * shakeFreq * Math.PI * 2) * amp);
-        syOff = Math.round(Math.cos(elapsed * shakeFreq * 1.3 * Math.PI * 2) * amp * 0.65);
-      }
+      const worldHitstopActive = juice.getWorldHitstopSec() > 0;
+      const targetFreezeActive = juice.getTargetMicroFreezeSec(dummyTargetId) > 0;
+      const shakeOffset = juice.getShakeOffset();
+      const hitFlash = juice.getHitFlash(dummyTargetId);
 
       ctx.save();
-      if (sxOff !== 0 || syOff !== 0) ctx.translate(sxOff, syOff);
+      if (shakeOffset.x !== 0 || shakeOffset.y !== 0) ctx.translate(shakeOffset.x, shakeOffset.y);
 
       for (let i = 0; i < telegraphs.length; i++) {
         drawFallbackTelegraph(ctx, telegraphs[i], host);
@@ -2562,7 +2576,7 @@ function createJuiceTelegraphTab(): BuiltinTabEntry {
         walkFrame: Math.floor(elapsed * 4) & 3,
         facing: 1,
         facingDir: "right",
-        animState: hitstopTimer > 0 ? "attack" : "idle",
+        animState: worldHitstopActive ? "attack" : "idle",
         attackKind: "cleave",
         attackProgress: 0.35,
         bleached: !host.restoredZone,
@@ -2570,11 +2584,9 @@ function createJuiceTelegraphTab(): BuiltinTabEntry {
       });
 
       // Target Boss Dummy on right
-      const whiteDur = flashWhiteFrames / 60;
-      const totalFlashDur = (flashWhiteFrames + flashTintFrames) / 60;
-      const inWhitePhase = flashTimer > 0 && totalFlashDur - flashTimer < whiteDur;
-      const inTintPhase = flashTimer > 0 && !inWhitePhase;
-      const freezeJitter = targetFreezeTimer > 0 ? ((Math.floor(elapsed * 60) & 1) ? 1 : -1) : 0;
+      const inWhitePhase = hitFlash.active && hitFlash.phase === "white";
+      const inTintPhase = hitFlash.active && hitFlash.phase === "tint";
+      const freezeJitter = targetFreezeActive ? ((Math.floor(elapsed * 60) & 1) ? 1 : -1) : 0;
 
       ctx.save();
       ctx.translate(Math.round(dummyX + freezeJitter), dummyY);
@@ -2588,23 +2600,23 @@ function createJuiceTelegraphTab(): BuiltinTabEntry {
         animKind: "idle",
         animProgress: 0,
         animAngle: Math.PI,
-        walkTime: targetFreezeTimer > 0 ? 0 : elapsed,
+        walkTime: targetFreezeActive ? 0 : elapsed,
         isMoving: false,
         isBoss: true,
-        hitFlash: inWhitePhase && !host.reducedFlash,
+        hitFlash: inWhitePhase && !juice.isReducedFlashActive(),
         guardTime: 0,
         dashTime: 0,
         dashVx: 0,
         dashVy: 0,
-        time: targetFreezeTimer > 0 ? 0 : elapsed,
+        time: targetFreezeActive ? 0 : elapsed,
       });
       if (!drew) {
         const spr = sprites.getEnemy("boss_the_eraser", 0);
-        ctx.drawImage(inWhitePhase ? spr.whiteLeft : spr.left, -spr.w / 2, -spr.h);
+        ctx.drawImage(inWhitePhase && !juice.isReducedFlashActive() ? spr.whiteLeft : spr.left, -spr.w / 2, -spr.h);
       }
-      if (inTintPhase || (inWhitePhase && host.reducedFlash)) {
-        ctx.globalAlpha = host.reducedFlash ? 0.35 : 0.52;
-        ctx.fillStyle = flashTintHex;
+      if (inTintPhase || (inWhitePhase && juice.isReducedFlashActive())) {
+        ctx.globalAlpha = hitFlash.alpha;
+        ctx.fillStyle = hitFlash.color;
         ctx.fillRect(-16, -38, 32, 38);
       }
       ctx.restore();
@@ -2616,7 +2628,7 @@ function createJuiceTelegraphTab(): BuiltinTabEntry {
 
       drawCanvasLabel(
         ctx,
-        hitstopTimer > 0 ? "HITSTOP FREEZE" : targetFreezeTimer > 0 ? "CO-OP TARGET FREEZE" : "BOSS DUMMY",
+        worldHitstopActive ? "HITSTOP FREEZE" : targetFreezeActive ? "CO-OP TARGET FREEZE" : "BOSS DUMMY",
         dummyX,
         dummyY + 8,
         "#ffe066"
@@ -2858,7 +2870,7 @@ function createStressBenchmarkTab(): BuiltinTabEntry {
 
         for (const tier of tiers) {
           host.qualityTier = tier;
-          syncVfxManagerOptions(host.vfx, host);
+          host.vfx.setQualityTier(tier);
           host.vfx.clearAll();
           const durations: number[] = [];
           let sumDraw = 0;
@@ -2900,13 +2912,33 @@ function createStressBenchmarkTab(): BuiltinTabEntry {
         }
 
         host.qualityTier = origTier;
-        syncVfxManagerOptions(host.vfx, host);
+        syncVfxManagerOptions(host.vfx, gfxSettings.get());
         benchRunning = false;
         renderUi();
       };
 
       const renderUi = () => {
+        const atlasStats = sprites.getAtlasStats();
+        const pipeStats = getAssetPipelineStats();
+        const vfxStats = host.vfx.getStats();
         container.innerHTML = `
+          <div class="dvw-card">
+            <div class="dvw-card-title">Asset Pipeline &amp; Lazy TileSet Telemetry</div>
+            <div class="dvw-stat">
+              Boot Init: <strong>${atlasStats.initDurationMs}ms</strong> · TileSets: <strong>${atlasStats.bakedTileSetCount}/${atlasStats.totalTileSetCount}</strong> · Saved: <strong>${pipeStats.offscreen.savedTileSetCanvases}</strong> cv
+            </div>
+            <div class="dvw-stat">
+              Offscreen Mem: <strong>${pipeStats.offscreen.totalCanvases}</strong> cv (<strong>${pipeStats.offscreen.estimatedMB} MB</strong>) · VFX Atlases: <strong>${vfxStats.bakedAtlasCount}</strong> · Warmed Maps: <strong>${vfxStats.warmedMaps.length}</strong>
+            </div>
+            <div class="dvw-row">
+              ${(["quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano"] as MapId[])
+                .map((m) => {
+                  const baked = sprites.isMapBaked(m);
+                  return `<button class="dvw-btn ${baked ? "good" : ""}" data-warm-map="${m}">${m}${baked ? " ✓" : ""}</button>`;
+                })
+                .join("")}
+            </div>
+          </div>
           <div class="dvw-card">
             <div class="dvw-card-title">Cấu Hình Bài Tải Nặng (4 Hero + ${mobCount} Quái)</div>
             <div class="dvw-row">
@@ -2962,6 +2994,15 @@ function createStressBenchmarkTab(): BuiltinTabEntry {
           </div>
         `;
 
+        container.querySelectorAll<HTMLButtonElement>("[data-warm-map]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const mapId = b.dataset.warmMap as MapId;
+            sprites.warmupMap(mapId);
+            host.vfx.warmupForMap(mapId);
+            renderUi();
+            host.setStatusNote?.(`Đã pre-warm map "${mapId}" vào atlas & VFX cache.`);
+          });
+        });
         container.querySelectorAll<HTMLButtonElement>("[data-mc]").forEach((b) => {
           b.addEventListener("click", () => {
             mobCount = Number(b.dataset.mc);
@@ -3012,8 +3053,13 @@ export async function mountVfxWorkbench(): Promise<void> {
   const vfx = new VfxManager(VIEW_W, VIEW_H);
   vfx.warmup();
 
-  const initialPrefs = readInitialGfxPreferences();
+  const initialGfx = gfxSettings.get();
+  const juice = new JuiceController(initialGfx, false);
+  applyUiFontScaleToDocument(initialGfx.uiFontScale);
   const counters: DrawCounters = { drawImageCalls: 0, fillRectCalls: 0, lighterCalls: 0 };
+  const initAtlasStats = sprites.getAtlasStats();
+  const initPipeStats = getAssetPipelineStats();
+  const initVfxStats = vfx.getStats();
   const telemetry: WorkbenchDrawStats = {
     fps: 60,
     meanMs: 0,
@@ -3021,12 +3067,19 @@ export async function mountVfxWorkbench(): Promise<void> {
     drawImageCalls: 0,
     fillRectCalls: 0,
     lighterCalls: 0,
-    activeLiveFx: 0,
-    activePooledFx: 0,
-    activeDots: 0,
-    activeTexts: 0,
-    activeTelegraphs: 0,
-    droppedByBudget: 0,
+    activeLiveFx: initVfxStats.liveCount,
+    activePooledFx: initVfxStats.pooledCount,
+    activeDots: initVfxStats.dotCount,
+    activeTexts: initVfxStats.textCount,
+    activeTelegraphs: initVfxStats.telegraphCount,
+    droppedByBudget: initVfxStats.culledByBudget,
+    bakedTileSets: initAtlasStats.bakedTileSetCount,
+    totalTileSets: initAtlasStats.totalTileSetCount,
+    offscreenCanvases: initPipeStats.offscreen.totalCanvases,
+    offscreenMB: initPipeStats.offscreen.estimatedMB,
+    vfxBakedAtlases: initVfxStats.bakedAtlasCount,
+    lighterSkipped: initVfxStats.lighterSkipped,
+    warmedMapsCount: initVfxStats.warmedMaps.length,
   };
 
   let backdrop: WorkbenchBackdrop = "grid16";
@@ -3043,7 +3096,7 @@ export async function mountVfxWorkbench(): Promise<void> {
   const builtinTabs: BuiltinTabEntry[] = [
     createModelsTab(),
     createVfxBrowserTab(),
-    createJuiceTelegraphTab(),
+    createJuiceTelegraphTab(juice),
     createStressBenchmarkTab(),
   ];
   const allTabs: AnyTabEntry[] = [...builtinTabs, ...externalPlugins];
@@ -3058,10 +3111,10 @@ export async function mountVfxWorkbench(): Promise<void> {
   let dirtyStaticDraw = true;
 
   const host: DevWorkbenchHost = {
-    qualityTier: initialPrefs.qualityTier,
-    reducedMotion: initialPrefs.reducedMotion,
-    screenShake: initialPrefs.screenShake,
-    reducedFlash: initialPrefs.reducedFlash,
+    qualityTier: initialGfx.quality,
+    reducedMotion: initialGfx.reducedMotion,
+    screenShake: initialGfx.screenShakeEnabled,
+    reducedFlash: initialGfx.reducedFlashEnabled,
     restoredZone: true,
     zoom: 2,
     paused: false,
@@ -3098,7 +3151,7 @@ export async function mountVfxWorkbench(): Promise<void> {
       if (el) el.textContent = note;
     },
   };
-  syncVfxManagerOptions(vfx, host);
+  syncVfxManagerOptions(vfx, initialGfx);
 
   root.innerHTML = `
     <header class="dvw-topbar">
@@ -3237,10 +3290,8 @@ export async function mountVfxWorkbench(): Promise<void> {
 
     toolbarEl.querySelectorAll<HTMLButtonElement>("[data-tier]").forEach((b) => {
       b.addEventListener("click", () => {
-        host.qualityTier = b.dataset.tier as QualityTier;
-        syncVfxManagerOptions(vfx, host);
-        dirtyStaticDraw = true;
-        renderToolbar();
+        const nextTier = b.dataset.tier as QualityTier;
+        gfxSettings.set({ quality: nextTier });
       });
     });
     toolbarEl.querySelector("#dvw-tog-zone")?.addEventListener("click", () => {
@@ -3249,22 +3300,13 @@ export async function mountVfxWorkbench(): Promise<void> {
       renderToolbar();
     });
     toolbarEl.querySelector("#dvw-tog-rm")?.addEventListener("click", () => {
-      host.reducedMotion = !host.reducedMotion;
-      syncVfxManagerOptions(vfx, host);
-      dirtyStaticDraw = true;
-      renderToolbar();
+      gfxSettings.set({ reducedMotion: !gfxSettings.get().reducedMotion });
     });
     toolbarEl.querySelector("#dvw-tog-shk")?.addEventListener("click", () => {
-      host.screenShake = !host.screenShake;
-      syncVfxManagerOptions(vfx, host);
-      dirtyStaticDraw = true;
-      renderToolbar();
+      gfxSettings.set({ screenShakeEnabled: !gfxSettings.get().screenShakeEnabled });
     });
     toolbarEl.querySelector("#dvw-tog-fl")?.addEventListener("click", () => {
-      host.reducedFlash = !host.reducedFlash;
-      syncVfxManagerOptions(vfx, host);
-      dirtyStaticDraw = true;
-      renderToolbar();
+      gfxSettings.set({ reducedFlashEnabled: !gfxSettings.get().reducedFlashEnabled });
     });
     toolbarEl.querySelectorAll<HTMLButtonElement>("[data-zoom]").forEach((b) => {
       b.addEventListener("click", () => {
@@ -3383,6 +3425,7 @@ export async function mountVfxWorkbench(): Promise<void> {
       <span class="dvw-stat ${msClass}">Frame: <strong>${telemetry.meanMs.toFixed(2)}ms</strong> · P95 <strong>${telemetry.p95Ms.toFixed(2)}ms</strong></span>
       <span class="dvw-stat">drawImg: <strong>${telemetry.drawImageCalls}</strong> · fillRect: <strong>${telemetry.fillRectCalls}</strong> · lighter: <strong>${telemetry.lighterCalls}</strong></span>
       <span class="dvw-stat">Live: <strong>${telemetry.activeLiveFx}</strong> · Pool: <strong>${telemetry.activePooledFx}</strong> · Dots: <strong>${telemetry.activeDots}</strong> · Txt: <strong>${telemetry.activeTexts}</strong>${telemetry.activeTelegraphs > 0 ? ` · Tele: <strong>${telemetry.activeTelegraphs}</strong>` : ""}${telemetry.droppedByBudget > 0 ? ` · Cut: <strong>${telemetry.droppedByBudget}</strong>` : ""}</span>
+      <span class="dvw-stat">Atlas: <strong>${telemetry.bakedTileSets ?? 0}/${telemetry.totalTileSets ?? 18}</strong> · Mem: <strong>${telemetry.offscreenCanvases ?? 0}cv (${(telemetry.offscreenMB ?? 0).toFixed(2)}MB)</strong> · VFX: <strong>${telemetry.vfxBakedAtlases ?? 0}</strong></span>
     `;
   };
 
@@ -3451,6 +3494,18 @@ export async function mountVfxWorkbench(): Promise<void> {
   };
   window.addEventListener("keydown", onKeyDown);
 
+  const unsubscribeGfx = gfxSettings.onChange((next) => {
+    host.qualityTier = next.quality;
+    host.reducedMotion = next.reducedMotion;
+    host.screenShake = next.screenShakeEnabled;
+    host.reducedFlash = next.reducedFlashEnabled;
+    syncVfxManagerOptions(vfx, next);
+    juice.applySettings(next);
+    applyUiFontScaleToDocument(next.uiFontScale);
+    dirtyStaticDraw = true;
+    renderToolbar();
+  });
+
   applyCanvasZoomCss();
   renderToolbar();
   selectTab(allTabs[0]);
@@ -3499,6 +3554,8 @@ export async function mountVfxWorkbench(): Promise<void> {
       const p95Ms = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
 
       const counts = readVfxPoolCounts(vfx);
+      const atlasStats = sprites.getAtlasStats();
+      const pipeStats = getAssetPipelineStats();
       telemetry.fps = Math.round(fpsEma);
       telemetry.meanMs = meanMs;
       telemetry.p95Ms = p95Ms;
@@ -3511,6 +3568,13 @@ export async function mountVfxWorkbench(): Promise<void> {
       telemetry.activeTexts = counts.activeTexts;
       telemetry.activeTelegraphs = counts.activeTelegraphs;
       telemetry.droppedByBudget = counts.droppedByBudget;
+      telemetry.bakedTileSets = atlasStats.bakedTileSetCount;
+      telemetry.totalTileSets = atlasStats.totalTileSetCount;
+      telemetry.offscreenCanvases = pipeStats.offscreen.totalCanvases;
+      telemetry.offscreenMB = pipeStats.offscreen.estimatedMB;
+      telemetry.vfxBakedAtlases = counts.vfxBakedAtlases;
+      telemetry.lighterSkipped = counts.lighterSkipped;
+      telemetry.warmedMapsCount = counts.warmedMapsCount;
     }
 
     telemetryTick++;
@@ -3529,6 +3593,7 @@ export async function mountVfxWorkbench(): Promise<void> {
   activeWorkbenchCleanup = () => {
     window.cancelAnimationFrame(rafId);
     window.removeEventListener("keydown", onKeyDown);
+    unsubscribeGfx();
     if (activeUnmount) {
       try {
         activeUnmount();
@@ -3537,7 +3602,9 @@ export async function mountVfxWorkbench(): Promise<void> {
       }
       activeUnmount = null;
     }
+    juice.dispose();
     vfx.clearAll();
+    vfx.dispose();
     root.remove();
     document.getElementById("dev-vfx-workbench-styles")?.remove();
   };

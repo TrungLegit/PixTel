@@ -639,6 +639,38 @@
             </div>
             <input id="pause-vol-slider" class="pause-vol-slider" type="range" min="0" max="100" step="5" value="80" aria-label="Âm lượng hiệu ứng SFX" />
           </div>
+          <div class="pause-gfx-box" id="pause-gfx-box">
+            <div class="pause-gfx-hdr">
+              <span>🎨 ĐỒ HỌA &amp; VFX</span>
+              <b id="pause-gfx-quality-val">Cao</b>
+            </div>
+            <div class="pause-seg-group" id="pause-gfx-quality-group" role="group" aria-label="Chất lượng Đồ họa và VFX">
+              <button class="px-btn sm" type="button" data-gfx-quality="high">Cao</button>
+              <button class="px-btn sm" type="button" data-gfx-quality="medium">Vừa</button>
+              <button class="px-btn sm" type="button" data-gfx-quality="low">Thấp</button>
+              <button class="px-btn sm" type="button" data-gfx-quality="off">Tắt</button>
+            </div>
+            <div class="pause-toggle-grid">
+              <button id="btn-pause-no-shake" class="px-btn sm pause-toggle-btn" type="button" aria-pressed="false">
+                Tắt Rung Màn Hình
+              </button>
+              <button id="btn-pause-reduce-flash" class="px-btn sm pause-toggle-btn" type="button" aria-pressed="false">
+                Giảm Chớp Sáng
+              </button>
+              <button id="btn-pause-reduce-motion" class="px-btn sm pause-toggle-btn" type="button" aria-pressed="false">
+                Giảm Chuyển Động
+              </button>
+            </div>
+            <div class="pause-gfx-hdr">
+              <span>🔤 CỠ CHỮ UI</span>
+              <b id="pause-font-scale-val">100%</b>
+            </div>
+            <div class="pause-seg-group pause-seg-3" id="pause-font-scale-group" role="group" aria-label="Cỡ chữ giao diện UI">
+              <button class="px-btn sm" type="button" data-ui-font-scale="1">100%</button>
+              <button class="px-btn sm" type="button" data-ui-font-scale="1.12">112%</button>
+              <button class="px-btn sm" type="button" data-ui-font-scale="1.25">125%</button>
+            </div>
+          </div>
           <button id="btn-pause-coop" class="px-btn" style="border-color:#44ee88;color:#44ee88">🤝 TỔ ĐỘI CO-OP ONLINE [P]</button>
           <button id="btn-pause-help" class="px-btn" style="border-color:#ffe066;color:#ffe066">📖 CẨM NANG & COMBO [H]</button>
           <button id="btn-pause-save" class="px-btn good">💾 LƯU TIẾN TRÌNH</button>

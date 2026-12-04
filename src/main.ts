@@ -9,6 +9,14 @@ import { ItemReviewTooltip } from "./ui/ItemReviewTooltip";
 import { normalizeRoomCode } from "./net/protocol";
 import { installRopeFrameAssets } from "./graphics/ropeFrame";
 import { sfx } from "./audio/chiptuneSynth";
+import {
+  applyUiFontScaleToDocument,
+  gfxSettings,
+  QUALITY_LABELS,
+  type GfxSettings,
+  type QualityTier,
+  type UiFontScale,
+} from "./data/gfxSettings";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
 import type { CutsceneModalUI, CutscenePlayPayload } from "./ui/CutsceneModal";
 import type { CoopModalUI } from "./ui/CoopModal";
@@ -21,7 +29,22 @@ import type { StorageChestModalUI } from "./ui/StorageChestModal";
 import type { TutorialModalUI, TutorialTabId } from "./ui/TutorialModal";
 import type { WorldMapModalUI } from "./ui/WorldMapModal";
 
-function bootstrap() {
+async function bootstrap() {
+  const pathLower = window.location.pathname.toLowerCase();
+  const hashLower = window.location.hash.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  if (
+    window.location.pathname.endsWith("/dev/vfx") ||
+    pathLower.endsWith("/dev/vfx") ||
+    window.location.hash === "#/dev/vfx" ||
+    hashLower.startsWith("#/dev/vfx?") ||
+    params.get("dev") === "vfx"
+  ) {
+    const { mountVfxWorkbench } = await import("./dev/vfxWorkbench");
+    await mountVfxWorkbench();
+    return;
+  }
+
   installRopeFrameAssets();
   const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
   const pauseModal = document.getElementById("modal-pause")!;
@@ -187,7 +210,6 @@ function bootstrap() {
   };
 
   // URL Invite Link (?room=CODE & optional ?ws=ws://...)
-  const params = new URLSearchParams(window.location.search);
   const wsParam = params.get("ws");
   if (wsParam) {
     game.coop.mode = "ws";
@@ -228,6 +250,93 @@ function bootstrap() {
   });
   sfx.onChange(syncPauseAudioUi);
   syncPauseAudioUi();
+
+  // Pause Modal Graphics, Accessibility & UI Scale Controls (backed by gfxSettings)
+  const pauseQualityVal = document.getElementById("pause-gfx-quality-val");
+  const pauseQualityBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-gfx-quality]")
+  );
+  const pauseNoShakeBtn = document.getElementById("btn-pause-no-shake") as HTMLButtonElement | null;
+  const pauseReduceFlashBtn = document.getElementById("btn-pause-reduce-flash") as HTMLButtonElement | null;
+  const pauseReduceMotionBtn = document.getElementById("btn-pause-reduce-motion") as HTMLButtonElement | null;
+  const pauseFontScaleVal = document.getElementById("pause-font-scale-val");
+  const pauseFontScaleBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-ui-font-scale]")
+  );
+
+  const syncPauseGfxUi = (settings: Readonly<GfxSettings> = gfxSettings.get()) => {
+    applyUiFontScaleToDocument(settings.uiFontScale);
+    document.documentElement.dataset.reducedMotion = String(settings.reducedMotion);
+
+    if (pauseQualityVal) pauseQualityVal.textContent = QUALITY_LABELS[settings.quality];
+    for (const btn of pauseQualityBtns) {
+      const active = btn.dataset.gfxQuality === settings.quality;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    }
+
+    const noShakeOn = !settings.screenShakeEnabled;
+    if (pauseNoShakeBtn) {
+      pauseNoShakeBtn.classList.toggle("active", noShakeOn);
+      pauseNoShakeBtn.classList.toggle("is-on", noShakeOn);
+      pauseNoShakeBtn.setAttribute("aria-pressed", String(noShakeOn));
+      pauseNoShakeBtn.textContent = `Tắt Rung Màn Hình: ${noShakeOn ? "BẬT" : "TẮT"}`;
+    }
+    if (pauseReduceFlashBtn) {
+      pauseReduceFlashBtn.classList.toggle("active", settings.reducedFlashEnabled);
+      pauseReduceFlashBtn.classList.toggle("is-on", settings.reducedFlashEnabled);
+      pauseReduceFlashBtn.setAttribute("aria-pressed", String(settings.reducedFlashEnabled));
+      pauseReduceFlashBtn.textContent = `Giảm Chớp Sáng: ${settings.reducedFlashEnabled ? "BẬT" : "TẮT"}`;
+    }
+    if (pauseReduceMotionBtn) {
+      pauseReduceMotionBtn.classList.toggle("active", settings.reducedMotion);
+      pauseReduceMotionBtn.classList.toggle("is-on", settings.reducedMotion);
+      pauseReduceMotionBtn.setAttribute("aria-pressed", String(settings.reducedMotion));
+      pauseReduceMotionBtn.textContent = `Giảm Chuyển Động: ${settings.reducedMotion ? "BẬT" : "TẮT"}`;
+    }
+
+    if (pauseFontScaleVal) pauseFontScaleVal.textContent = `${Math.round(settings.uiFontScale * 100)}%`;
+    for (const btn of pauseFontScaleBtns) {
+      const scaleVal = Number(btn.dataset.uiFontScale);
+      const active = Math.abs(scaleVal - settings.uiFontScale) < 0.01;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    }
+  };
+
+  for (const btn of pauseQualityBtns) {
+    btn.addEventListener("click", () => {
+      sfx.playUiClick();
+      const quality = btn.dataset.gfxQuality as QualityTier | undefined;
+      if (quality) gfxSettings.set({ quality });
+    });
+  }
+  pauseNoShakeBtn?.addEventListener("click", () => {
+    sfx.playUiClick();
+    const cur = gfxSettings.get();
+    gfxSettings.set({ screenShakeEnabled: !cur.screenShakeEnabled });
+  });
+  pauseReduceFlashBtn?.addEventListener("click", () => {
+    sfx.playUiClick();
+    const cur = gfxSettings.get();
+    gfxSettings.set({ reducedFlashEnabled: !cur.reducedFlashEnabled });
+  });
+  pauseReduceMotionBtn?.addEventListener("click", () => {
+    sfx.playUiClick();
+    const cur = gfxSettings.get();
+    gfxSettings.set({ reducedMotion: !cur.reducedMotion });
+  });
+  for (const btn of pauseFontScaleBtns) {
+    btn.addEventListener("click", () => {
+      sfx.playUiClick();
+      const raw = Number(btn.dataset.uiFontScale);
+      const nextScale: UiFontScale = raw === 1.25 ? 1.25 : raw === 1.12 ? 1.12 : 1;
+      gfxSettings.set({ uiFontScale: nextScale });
+    });
+  }
+
+  gfxSettings.onChange((next) => syncPauseGfxUi(next));
+  syncPauseGfxUi(gfxSettings.get());
 
   document.getElementById("btn-pause-resume")!.addEventListener("click", () => {
     sfx.playUiClick();
@@ -284,4 +393,6 @@ function bootstrap() {
   game.startLoop();
 }
 
-window.addEventListener("DOMContentLoaded", bootstrap);
+window.addEventListener("DOMContentLoaded", () => {
+  void bootstrap().catch((err) => console.error("Failed to bootstrap PIXTEL", err));
+});

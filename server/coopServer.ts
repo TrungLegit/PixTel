@@ -27,6 +27,7 @@ import {
 import { EQUIP_SLOTS, type ClassId, type EquipSlot, type InfusableElement } from "../src/data/types";
 import { MAP_CATALOG } from "../src/data/maps";
 import type { MapId } from "../src/data/types";
+import type { HeroAttackKind } from "../src/graphics/pixelfxHeroModels";
 import { GAME_SERVERS } from "./serverConfig";
 
 interface ConnectedPeer {
@@ -92,11 +93,40 @@ const DEFAULT_ORIGINS = [
 ];
 const VALID_CLASS_IDS = new Set<ClassId>(["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker"]);
 const VALID_ANIM_STATES = new Set(["idle", "run", "attack", "charge", "dash"]);
-const VALID_ATTACK_KINDS = new Set([
-  "punch_1", "punch_2", "punch_3", "uppercut", "slash_1", "slash_2", "cleave", "thrust",
-  "overhead_slam", "halberd_sweep", "iaido_draw", "flurry_1", "flurry_2", "spin",
-  "dual_cross_slash", "chakram_throw", "cast_1", "cast_2", "cast_3",
-]);
+const VALID_ATTACK_KIND_MAP: Record<HeroAttackKind, true> = {
+  punch_1: true,
+  punch_2: true,
+  punch_3: true,
+  uppercut: true,
+  slash_1: true,
+  slash_2: true,
+  cleave: true,
+  thrust: true,
+  overhead_slam: true,
+  halberd_sweep: true,
+  iaido_draw: true,
+  flurry_1: true,
+  flurry_2: true,
+  spin: true,
+  dual_cross_slash: true,
+  chakram_throw: true,
+  cast_1: true,
+  cast_2: true,
+  cast_3: true,
+  cast_heavy: true,
+  cast_ult: true,
+  orb_levitate: true,
+  staff_whirl: true,
+  shoot: true,
+  shoot_heavy: true,
+  beam: true,
+  recoil_barrage: true,
+  storm: true,
+  b1_lance_refract: true,
+  b1_astrolabe_cast: true,
+  b1_chrono_recoil: true,
+};
+const VALID_ATTACK_KINDS = new Set<string>(Object.keys(VALID_ATTACK_KIND_MAP));
 const VALID_ELEMENTS = new Set([
   "fire", "ice", "nature", "volt", "wind", "quake", "void", "chroma", "prism",
 ]);

@@ -13,6 +13,10 @@
 - **Mốc code trên `main`:** Combat Rhythm `3692b71`, tích hợp Phase 4 map/Gateway (`43c5e18`), sửa CI lockfile (`c533da3`), chuẩn hóa Render/API config & đồng bộ BƯỚC 0 (`2026-12-04`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **Phase G2 (Wave 2 Core Platform, 0-GC FSM/VFX & `/dev/vfx`) — Asset Pipeline, Animation FSM, VFX/Juice Platform & Dev Workbench (`feat/g2-core-vfx-platform`):**
+    - Hợp nhất 4 module Wave 2 (`feat/g2-asset-pipeline`, `feat/g2-anim-fsm`, `feat/g2-vfx-platform`, `feat/g2-dev-workbench`) trên nền `004378b` cùng font `@fontsource/vt323` & `@fontsource/be-vietnam-pro`.
+    - `PixelSpriteAtlas` hỗ trợ atlas caching theo bản đồ (`isMapBaked`, `warmupMap`) & lazy-load biome (`quartz`, `marsh`); `AnimStateMachine` + `HERO_ANIM_CLIPS`/`BOSS_ANIM_CLIPS` điều khiển nhịp `windup/active/recover/squash-stretch`; `VfxManager` + `JuiceController` + `vnCanvasFont` + `gfxSettings` quản lý preset VFX, hitstop mục tiêu (an toàn Co-op), rung màn hình hướng, 2-phase hit flash, 4 mức chất lượng & accessibility (`--ui-font-scale`, `prefers-reduced-motion`).
+    - `/dev/vfx` (`src/dev/vfxWorkbench.ts`) tách chunk riêng qua dynamic import trong `bootstrap()` (`dist/assets/vfxWorkbench-CEPpjuMQ.js 80.80 kB / gzip 23.38 kB`), `server/coopServer.ts` đồng bộ đủ 31 `HeroAttackKind`, và `_render()` trong `src/game.ts` tái sử dụng `drawList` pool (`49/49` feature suites pass).
   - **Phase G0 & G1 (Wave 1 Foundation) — Kiểm Kê Asset/Perf, Quy Chuẩn Mỹ Thuật/VFX & Mockup Checkpoint #1 (`feat/g0-g1-wave1-foundation`, `0` thay đổi code):**
     - Hoàn thiện kiểm kê toàn diện [docs/ASSET_INVENTORY.md](docs/ASSET_INVENTORY.md) & [docs/credits/g0-audit.md](docs/credits/g0-audit.md) (`4` Class gồm `pixel_tinker`, `23` loài quái/`370f`, `151` item, `44` weapon skills `[E]`, `9` nguyên tố/`29` phản ứng, `9` bản đồ, `74/79` `pixelfx`, `dist/` `973.0 kB` gz, benchmark Node `480×270` Stress `21.6 FPS` @ `6× CPU` + spike `57.17 ms`).
     - Hoàn thiện [docs/DESIGN_RESEARCH.md](docs/DESIGN_RESEARCH.md), [docs/ART_STYLE.md](docs/ART_STYLE.md), [docs/VFX_STYLE.md](docs/VFX_STYLE.md) & [docs/CREDITS.md](docs/CREDITS.md): đúc kết `7` game tham chiếu + `11` nguồn `CC0 1.0`, phát hiện `@fontsource-variable/pixelify-sans` thiếu `92/134` dấu tiếng Việt (`U+1E00–U+1EFF`) + `font.js` thiếu dấu (`"GỤC"`), phê duyệt bộ đôi `SIL OFL 1.1` (`VT323`/`Tiny5` + `Be Vietnam Pro`/`Lexend`) đạt `WCAG AA/AAA`, cùng đặc tả pool `0 GC`, Combat Juice, Telegraph `4` Tier, `4` VFX Quality Tiers, `prefers-reduced-motion` & `/dev/vfx`.
@@ -95,6 +99,28 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 16:02] — Antigravity (`g2-shepherd`, Wave 2 Swarm) — Phase G2: Hợp nhất & Nối Dây Asset Pipeline, 0-GC FSM/VFX Platform, `/dev/vfx` & Tối ưu `_render()`
+- **Commit / Branch:** `feat/g2-core-vfx-platform` (khởi tạo từ `004378b` `feat/g0-g1-wave1-foundation`, octopus merge `feat/g2-asset-pipeline` `c5b1103`, `feat/g2-anim-fsm` `ce440ed`, `feat/g2-vfx-platform` `6fc7036`, `feat/g2-dev-workbench` `c0bfe50`)
+- **Giai đoạn / Version:** `PIXTEL v3.8` — Phase G2 (Wave 2 Core Platform & `/dev/vfx`)
+- **Đã làm:**
+  - Chạy `npm ci` cài `@fontsource/vt323` và `@fontsource/be-vietnam-pro` từ `package-lock.json`.
+  - Chuyển `bootstrap()` (`src/main.ts`) sang `async function bootstrap()` với early guard route `/dev/vfx` (`pathname.endsWith('/dev/vfx') || hash === '#/dev/vfx' || search ?dev=vfx`) dynamic import `./dev/vfxWorkbench` (`mountVfxWorkbench()`), tách chunk riêng hoàn toàn khỏi bundle gameplay chính.
+  - Bổ sung UI cài đặt đồ họa & accessibility vào `#modal-pause` (`index.html`, `style.css`, `src/main.ts`): Chất lượng Đồ họa/VFX (`Cao / Vừa / Thấp / Tắt`), `Tắt Rung Màn Hình`, `Giảm Chớp Sáng`, `Giảm Chuyển Động`, Cỡ Chữ UI (`100% / 112% / 125%`) nối hai chiều với `gfxSettings` (`src/data/gfxSettings.ts`) & `--ui-font-scale`, kèm `@media (prefers-reduced-motion: reduce)` và `html[data-reduced-motion="true"]`.
+  - Nối `src/dev/vfxWorkbench.ts` & `src/dev/previewTypes.ts` trực tiếp với `gfxSettings` (`get`/`set`/`onChange`), `JuiceController`, `AnimStateMachine` (`HERO_ANIM_CLIPS`, `BOSS_ANIM_CLIPS`), `vfx.getStats()`, `sprites.getAtlasStats()`, `getAssetPipelineStats()`, `spawnTelegraph`, và map warmup Tab 4 (dọn dẹp listener/instance khi unmount).
+  - Tích hợp `src/game.ts`: nối `JuiceController` (`this.juice`) & `gfxSettings` với `this.vfx` (hitstop mục tiêu, directional integer shake, 2-phase hit flash; giữ bất biến Co-op `!this.coop.isConnected` không đóng băng `dt` toàn cục), gọi `sprites.warmupMap(this.currentMapId)` & `this.vfx.warmupForMap(this.currentMapId)` lúc khởi tạo/chuyển bản đồ, và tối ưu `_render()` bằng reusable `_drawPool`/`_drawActive` (`compareDrawEntries`, thay closure `rasterText` bằng `vnCanvasFont.draw`, bỏ array spread & `save()/restore()` thừa) theo đúng quality tier / `maxDots` / reduced motion/flash mà giữ nguyên `100%` hitbox, tâm `(tx*16+8, ty*16+8)`, `INTERACT_RANGE = 32`, và logic combat.
+  - Đồng bộ `VALID_ATTACK_KINDS` (`server/coopServer.ts`) với toàn bộ `31` giá trị `HeroAttackKind` từ `src/graphics/pixelfxHeroModels.ts` thông qua `Record<HeroAttackKind, true>`.
+  - Mở rộng `tests/featureTests.ts` (Suite 22) chạy `runG2AnimSuite()` (`tests/g2AnimSuite.ts`) và `runG2VfxSuite()` (`tests/g2VfxSuite.ts`), kèm assertion kiểm tra `sprites.isMapBaked()`, lazy-load getter `tilesRestored.quartz` / `expansionTilesRestored.marsh`, và `warmupMap`.
+- **File chính đã sửa / thêm:** `index.html`, `style.css`, `src/main.ts`, `src/game.ts`, `server/coopServer.ts`, `src/dev/previewTypes.ts`, `src/dev/vfxWorkbench.ts`, `tests/featureTests.ts`, `DEV_LOG.md` (cùng các module G2 từ 4 nhánh đã merge: `package.json`, `package-lock.json`, `src/data/gfxSettings.ts`, `src/data/vfxCues.ts`, `src/graphics/animData.ts`, `src/graphics/animStateMachine.ts`, `src/graphics/assetManifest.ts`, `src/graphics/codixelAtlas.ts`, `src/graphics/pixelSprites.ts`, `src/vfx/juiceController.ts`, `src/vfx/vfxManager.ts`, `src/vfx/vnCanvasFont.ts`, `src/dev/previews/g2-foundation.preview.ts`, `tests/g2AnimSuite.ts`, `tests/g2VfxSuite.ts`, `docs/credits/g2-*.md`).
+- **Kiểm tra:**
+  - `npm run typecheck`: PASS (`0` lỗi).
+  - `npm test`: PASS (`49/49` feature suites, gồm G2 Anim & G2 VFX `5/5` checks + atlas lazy-load assertions).
+  - `npm run build`: PASS (`vite v6.4.6`, `281` modules transformed, `0` circular chunk warnings, `dist/assets/vfxWorkbench-CEPpjuMQ.js 80.80 kB │ gzip: 23.38 kB`).
+  - `npm run build:server`: PASS (`dist-server\coopServer.mjs 260.4kb`).
+  - `node scripts/check-secrets.mjs`: PASS (`457` files checked).
+  - Headless perf sanity bench (`180` frames `480×270`, 24 mobs + VFX): Stress mean `0.559 ms` (P95 `1.227 ms`, `298.2 FPS @ 6x CPU` ở `high`; `0.32 ms` / `520.4 FPS @ 6x` ở `medium`; `0.312 ms` / `534.6 FPS @ 6x` ở `low`), `lighterPerFrame` `53.9` (`high`) / `41` (`medium`) / `14` (`low`), `savePerFrame` `30.1`.
+- **Lưu ý / Handoff:** Bàn giao trực tiếp nhánh `feat/g2-core-vfx-platform` sang `@g2-verifier` để kiểm thử độc lập trước khi sang Wave 3 (Asset & Rig Pipeline / Preview Gate).
+- **Bước tiếp theo gợi ý:** `@g2-verifier` nghiệm thu đầy đủ build, test, `/dev/vfx` chunk split, Co-op hitstop invariant, và `#modal-pause` controls trên `feat/g2-core-vfx-platform`.
 
 ### [2026-12-04 15:00] — Antigravity (Wave 1 Swarm: g0-auditor, g1-researcher, g1-art-style, g1-vfx-style, mockup-pa-a/b/c, wave1-shepherd) — Phase G0 & G1: Kiểm Kê Baseline, Quy Chuẩn Mỹ Thuật/VFX/Font Tiếng Việt & 3 Mockup Phong Cách (Checkpoint #1)
 - **Commit / Branch:** `feat/g0-g1-wave1-foundation` (hợp nhất 7 nhánh Wave 1 trên nền `f4935af`; `0` thay đổi `src/`, `server/`, `tests/`, `index.html`, `style.css`)

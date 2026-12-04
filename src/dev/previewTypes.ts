@@ -19,6 +19,13 @@ export interface WorkbenchDrawStats {
   activeTexts: number;
   activeTelegraphs: number;
   droppedByBudget: number;
+  bakedTileSets?: number;
+  totalTileSets?: number;
+  offscreenCanvases?: number;
+  offscreenMB?: number;
+  vfxBakedAtlases?: number;
+  lighterSkipped?: number;
+  warmedMapsCount?: number;
 }
 
 /**
