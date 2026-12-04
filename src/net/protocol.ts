@@ -257,6 +257,7 @@ export type WsClientToServerMsg =
       accessToken: string;
       serverId: string;
       mapId: string;
+      sessionLeaseId?: string;
     }
   | { op: "gateway_leave" }
   | { op: "gateway_select_map"; mapId: string }
@@ -278,7 +279,9 @@ export type WsServerToClientMsg =
       instanceId: string;
       players: PlayerNetSnapshot[];
       messages: GatewayChatMessage[];
+      sessionLeaseId?: string;
     }
+  | { op: "session_kicked"; message: string }
   | {
       op: "gateway_map";
       mapId: string;

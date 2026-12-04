@@ -9,10 +9,13 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8` — Combat Rhythm & Counterplay, đồng thời tiếp tục Phase 4 — MapRegistry (Phase 1/2 còn nghiệm thu dịch vụ thật; Guild chat sẽ nối ở Phase 3)
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8` — Sửa lỗi & hoàn thiện Đăng nhập tài khoản (PR 1 `fix/auth-account-session`), chuẩn bị hoàn thiện Multiplayer (PR 2) & tiếp tục Phase 4
 - **Mốc code trên `main`:** Combat Rhythm `3692b71`, tích hợp Phase 4 map/Gateway (`43c5e18`), sửa CI lockfile (`c533da3`), chuẩn hóa Render/API config & đồng bộ BƯỚC 0 (`2026-12-04`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **PHASE ƯU TIÊN (PR 1 `fix/auth-account-session`) — Tài Khoản, Phiên Đăng Nhập, Nâng Cấp Guest & Bảo Mật:**
+    - Chẩn đoán & tái hiện trực tiếp 14 lỗi Auth/Multiplayer trong `docs/MULTIPLAYER_AUTH_DIAG.md` và kiểm tra `.env` / CORS / Supabase Auth / RLS.
+    - Sửa bug `emailRedirectTo` (`./` -> `resolveAuthRedirectUrl()`), chuyển lưu phiên sang `localStorage` kèm di trú 1 lần từ `sessionStorage`, lắng nghe `onAuthStateChange` làm mới token chủ động (`<= 60s`), dừng vòng lặp `401` (`session_expired`), bổ sung Quên / Đặt lại mật khẩu (`PASSWORD_RECOVERY`) & Gửi lại email xác nhận, tự động nâng cấp save Guest lên Tài khoản (`promoteGuestToAccount`), bỏ khóa nút Play khi khôi phục nền, bổ sung `X-Session-Lease` chặn ghi đè save khi đăng nhập trùng (đá phiên Gateway cũ `session_kicked`) và rate limit IP/account (`429 Retry-After`).
   - **PIXTEL v3.8 — Nhịp Chiến Đấu & Khắc Chế Spam LMB:**
     - Một nhóm tinh anh/Boss có ngưỡng áp lực đòn thường, báo trước phản đòn rồi để lộ điểm yếu; Tụ Lực, kỹ năng vũ khí `[E]` hoặc phản ứng nguyên tố có thể ngắt nhịp và mở cơ hội dồn sát thương.
     - Đòn LMB thường không còn hoàn Stamina theo từng hit; finisher vẫn có thưởng, trong khi Tụ Lực và Dash có chi phí/hồi Stamina rõ ràng. Guard và Trụ Eraser Phase 3 yêu cầu nhịp/Nguyên tố phù hợp; Void Gatekeeper hỗ trợ cường hóa đồng minh gần đó.
@@ -87,6 +90,31 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 14:21] — Antigravity — PHASE ƯU TIÊN PR 1 (`fix/auth-account-session`): Sửa Lỗi & Hoàn Thiện Đăng Nhập Tài Khoản, Phiên, Nâng Cấp Guest & Bảo Mật
+- **Commit / Branch:** `fix/auth-account-session` (tách từ `main` @ `af10020`)
+- **Giai đoạn / Version:** `PIXTEL v3.8` — Phase Ưu Tiên (PR 1/2: Account Auth & Session Security)
+- **Đã làm (Done):**
+  - **Chẩn đoán & kiểm tra cấu hình (`docs/MULTIPLAYER_AUTH_DIAG.md`, `.env.example`):** Kiểm tra `.env` / CORS / Supabase Auth settings & RLS, xác nhận 0 secret rò rỉ, xóa `JWT_SECRET` dư trong `.env.example` và bổ sung `CHAT_BANNED_WORDS` + hướng dẫn Supabase Redirect URLs.
+  - **Sửa Redirect URL & HTTPS Enforcement (`src/config/api.ts`, `src/net/cloudSaveClient.ts`, `src/net/gameGatewayClient.ts`):** Thêm `resolveAuthRedirectUrl()` sửa lỗi Vite `base: "./"` tạo URL sai `"https://trunglegit.github.io./"`, bổ sung `isLoopbackHost()` (hỗ trợ `::1`) và `assertSecureTransport()` đồng bộ mọi REST client.
+  - **Luồng Tài Khoản, Token Auto-Refresh & Quên/Đặt Lại Mật Khẩu (`src/net/accountClient.ts`, `src/ui/HomeScreen.ts`, `index.html`, `style.css`):**
+    - Lưu phiên qua `localStorage` (`pixtel_supabase_auth_v1`) kèm di trú 1 lần từ `sessionStorage` để giữ đăng nhập khi mở tab mới / bấm link email xác thực.
+    - Đăng ký `onAuthStateChange` & làm mới JWT chủ động (`<= 60s`), đẩy token mới trực tiếp sang `GameGatewayClient.updateAccessToken()`.
+    - Bổ sung `/api/auth/precheck` (kiểm tra trùng username/tên phản cảm trước khi `signUp`), phát hiện `identities.length === 0` khi email đã đăng ký, nút **Quên mật khẩu?** (`resetPasswordForEmail` + `PASSWORD_RECOVERY` + `completePasswordReset`), và nút **Gửi lại email xác nhận**.
+    - Việt hóa toàn bộ thông báo lỗi phổ biến (sai mật khẩu, chưa xác nhận email, timeout/cold start, mất mạng, `429`) và **không còn khóa nút Chơi Khách / Tiếp tục / Chọn Class** trong lúc khôi phục phiên nền (`90s` giảm xuống timeout `10s/15s`).
+  - **Nâng cấp Guest & Ngăn vòng lặp `401` (`src/systems/saveSystem.ts`, `src/ui/HomeScreen.ts`):** Thêm `promoteGuestToAccount(username)` chuyển toàn bộ save + mở khóa bí mật Guest từ `sessionStorage` sang tài khoản mới (tự nhập lên cloud nếu cloud chưa có save, hoặc giữ nút xác nhận nếu cloud đã có save); thêm trạng thái `session_expired` dừng retry khi token `401` hoặc bị đá phiên `SESSION_SUPERSEDED`.
+  - **Chống đăng nhập trùng & Rate Limit (`server/rateLimiter.ts`, `server/playerDataRepository.ts`, `server/coopServer.ts`, `src/net/protocol.ts`):**
+    - Thêm `POST /api/session/claim` & `POST /api/session/logout` cấp `X-Session-Lease`: đăng nhập mới sẽ gửi `session_kicked` ngắt Gateway cũ và chặn phiên cũ ghi đè save bằng `409 SESSION_SUPERSEDED`.
+    - Bổ sung `SlidingWindowRateLimiter` trên `/api/auth/precheck`, `/api/me` auth thất bại, `/api/session/claim`, `/api/save` và WS `gateway_join` (`429 Retry-After`); thoát wildcard `\%\_` trong `.ilike` của `SupabasePlayerDataRepository`.
+- **File chính đã sửa / thêm:** `docs/MULTIPLAYER_AUTH_DIAG.md`, `.env.example`, `src/config/api.ts`, `server/rateLimiter.ts`, `server/playerDataRepository.ts`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/net/accountClient.ts`, `src/net/cloudSaveClient.ts`, `src/systems/saveSystem.ts`, `src/net/gameGatewayClient.ts`, `index.html`, `style.css`, `src/ui/HomeScreen.ts`, `tests/authTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/*`
+- **Kiểm tra (Verified):**
+  - `npm run typecheck`: PASS (`tsc --noEmit && tsc --noEmit -p tsconfig.server.json`).
+  - `npm test`: PASS (**33/33** feature suites, gồm suite mới `tests/authTests.ts`).
+  - `npm run build`: PASS (`265` modules, `3.98s`).
+  - `npm run build:server`: PASS (`dist-server/coopServer.mjs 274.0kb`).
+  - `node scripts/check-secrets.mjs`: PASS (`397` files checked, 0 secrets).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Thiếu `gh`, `docker`, `supabase` CLI trên máy Windows hiện tại nên kiểm tra RLS pgTAP trực tiếp chưa chạy được tại local (đã xác minh `/auth/v1/settings` + RLS qua REST API ở bước chẩn đoán). Tiếp tục tách PR 2 (`fix/multiplayer-sync-authority`) ngay từ nhánh này để hoàn thiện Multiplayer.
+- **Gợi ý bước tiếp theo (Next Steps):** Triển khai PR 2 cho kết nối/reconnect, nội suy mượt, heartbeat dọn bóng ma, server authority, anti-cheat, party instance, AOI, chat và mô phỏng >= 10 client.
 
 ### [2026-12-04 12:37] — Antigravity — BƯỚC 0: Đồng Bộ Main & Baseline Verification
 - **Commit / Branch:** `6e404e1`, `c1125eb`, `9423297` trên `main` (đồng bộ từ `43c5e18` lên `c533da3`)

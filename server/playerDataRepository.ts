@@ -20,6 +20,7 @@ export interface PlayerSocialData {
 
 export interface PlayerDataRepository {
   getUsername(userId: string): Promise<string | null>;
+  isUsernameAvailable?(username: string): Promise<boolean>;
   getSave(userId: string, characterSlot: number): Promise<PlayerSaveRecord | null>;
   putSave(
     userId: string,
@@ -119,11 +120,27 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return typeof data?.username === "string" ? data.username : null;
   }
 
+  private escapeLikePattern(value: string): string {
+    return value.replace(/[\\%_]/g, "\\$&");
+  }
+
+  async isUsernameAvailable(username: string): Promise<boolean> {
+    const { data, error } = await this.client
+      .from("profiles")
+      .select("id")
+      .ilike("username", this.escapeLikePattern(username))
+      .maybeSingle();
+    if (error) {
+      throw new PlayerDataError("Không thể kiểm tra tên người chơi.", 503, { cause: error });
+    }
+    return !data?.id;
+  }
+
   private async findSocialContact(username: string): Promise<SocialContact> {
     const { data, error } = await this.client
       .from("profiles")
       .select("id, username")
-      .ilike("username", username)
+      .ilike("username", this.escapeLikePattern(username))
       .maybeSingle();
     if (error) {
       throw new PlayerDataError("Không thể tìm tài khoản người chơi.", 503, { cause: error });

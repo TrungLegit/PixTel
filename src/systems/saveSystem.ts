@@ -373,6 +373,70 @@ export class SaveSystem {
     return this.cloudVersion > 0;
   }
 
+  hasGuestProgress(): boolean {
+    if (this.guestSaveMemory || this.guestHiddenMemory.length > 0) return true;
+    try {
+      if (typeof sessionStorage === "undefined") return false;
+      return Boolean(sessionStorage.getItem(GUEST_SAVE_KEY) || sessionStorage.getItem(GUEST_HIDDEN_UNLOCKS_KEY));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Migrates temporary Guest session progress (save + hidden unlocks) into a signed-in account scope
+   * without losing progress or overwriting a newer account local save.
+   */
+  promoteGuestToAccount(username: string): boolean {
+    let guestSave: SaveDataV2 | null = this.guestSaveMemory ? sanitizeSaveData(this.guestSaveMemory) : null;
+    let guestHidden = [...this.guestHiddenMemory];
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        if (!guestSave) {
+          const rawGuest = sessionStorage.getItem(GUEST_SAVE_KEY);
+          if (rawGuest) guestSave = sanitizeSaveData(JSON.parse(rawGuest));
+        }
+        const rawHidden = sessionStorage.getItem(GUEST_HIDDEN_UNLOCKS_KEY);
+        if (rawHidden) {
+          guestHidden = cleanIdList([...guestHidden, ...cleanIdList(JSON.parse(rawHidden))]);
+        }
+      }
+    } catch {
+      // Best-effort read of guest storage.
+    }
+
+    this.setAccountScope(username);
+    if (!guestSave && guestHidden.length === 0) {
+      return false;
+    }
+
+    let promoted = false;
+    if (guestSave) {
+      const existingLocal = this.load();
+      if (!existingLocal || guestSave.savedAt > existingLocal.savedAt) {
+        this.writeLocalSave(guestSave);
+        promoted = true;
+      }
+    }
+    if (guestHidden.length > 0) {
+      const mergedHidden = new Set([...this.loadHiddenUnlocks(), ...guestHidden]);
+      this.saveHiddenUnlocks(mergedHidden);
+      promoted = true;
+    }
+
+    this.guestSaveMemory = null;
+    this.guestHiddenMemory = [];
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        sessionStorage.removeItem(GUEST_SAVE_KEY);
+        sessionStorage.removeItem(GUEST_HIDDEN_UNLOCKS_KEY);
+      }
+    } catch {
+      // Ignore storage cleanup error.
+    }
+    return promoted;
+  }
+
   setCloudProvider(provider: CloudSaveProvider | null) {
     this.cloudProvider = provider;
     this.cloudVersion = 0;
@@ -527,7 +591,7 @@ export class SaveSystem {
       this.setCloudStatus("saved");
       return remote.save ? "cloud" : "empty";
     } catch (error) {
-      this.setCloudStatus("offline");
+      this.setCloudStatus(isAuthExpiredOrSuperseded(error) ? "session_expired" : "offline");
       throw error;
     }
   }
@@ -555,7 +619,11 @@ export class SaveSystem {
       this.cloudRetryTimer = null;
       this.setCloudStatus("saved");
     } catch (error) {
-      this.setCloudStatus(error instanceof Error && "status" in error && error.status === 409 ? "conflict" : "error");
+      if (isAuthExpiredOrSuperseded(error)) {
+        this.setCloudStatus("session_expired");
+      } else {
+        this.setCloudStatus(error instanceof Error && "status" in error && error.status === 409 ? "conflict" : "error");
+      }
       throw error;
     }
   }
@@ -579,13 +647,25 @@ export class SaveSystem {
       this.promoteQueuedCloudSave();
       this.setCloudStatus(this.cloudPending ? "syncing" : "saved");
     } catch (error) {
+      const authStopped = isAuthExpiredOrSuperseded(error);
       const isConflict = error instanceof Error && "status" in error && error.status === 409;
-      this.setCloudStatus(isConflict ? "conflict" : "offline");
-      if (!isConflict) this.scheduleCloudRetry();
+      if (authStopped) {
+        this.cloudNextPending = null;
+        this.cloudNextPendingKey = "";
+        this.setCloudStatus("session_expired");
+      } else {
+        this.setCloudStatus(isConflict ? "conflict" : "offline");
+        if (!isConflict) this.scheduleCloudRetry();
+      }
       throw error;
     } finally {
       this.cloudIsSyncing = false;
-      if (this.cloudPending && this.cloudRetryTimer === null && this.cloudPendingKey !== idempotencyKey) {
+      if (
+        this.cloudSyncStatus !== "session_expired" &&
+        this.cloudPending &&
+        this.cloudRetryTimer === null &&
+        this.cloudPendingKey !== idempotencyKey
+      ) {
         this.queueCloudRetrySoon();
       }
     }
@@ -671,5 +751,12 @@ export class SaveSystem {
   }
 }
 
-export type CloudSaveStatus = "idle" | "syncing" | "saved" | "offline" | "conflict" | "error";
+function isAuthExpiredOrSuperseded(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const status = "status" in error ? error.status : null;
+  const code = "code" in error ? error.code : null;
+  return status === 401 || code === "SESSION_SUPERSEDED";
+}
+
+export type CloudSaveStatus = "idle" | "syncing" | "saved" | "offline" | "conflict" | "session_expired" | "error";
 export type CloudRestoreResult = "cloud" | "local-needs-import" | "empty";

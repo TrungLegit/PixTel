@@ -28,10 +28,13 @@ import { EQUIP_SLOTS, type ClassId, type EquipSlot, type InfusableElement } from
 import { MAP_CATALOG } from "../src/data/maps";
 import type { MapId } from "../src/data/types";
 import { GAME_SERVERS } from "./serverConfig";
+import { SlidingWindowRateLimiter, extractClientIp } from "./rateLimiter";
+import { isProfanePlayerName } from "../src/utils/playerName";
 
 interface ConnectedPeer {
   id: string;
   name: string;
+  ip: string;
   ws: WebSocket;
   roomCode: string | null;
   gateway: GatewaySession | null;
@@ -261,7 +264,8 @@ export function startCoopServer(
   host = "0.0.0.0",
   options: CoopServerOptions = {}
 ): Promise<RunningCoopServer> {
-  const supabaseRepository = SupabasePlayerDataRepository.fromEnvironment();
+  const supabaseRepository =
+    !options.repository || !options.accountVerifier ? SupabasePlayerDataRepository.fromEnvironment() : null;
   const repository = options.repository ?? supabaseRepository;
   const accountVerifier = options.accountVerifier ?? supabaseRepository;
   const allowedOrigins = new Set(
@@ -277,8 +281,18 @@ export function startCoopServer(
   const rooms = new Map<string, CoopRoom>();
   const gatewayPeers = new Set<ConnectedPeer>();
   const pendingGatewayUsers = new Map<string, string>();
+  const recentGatewayJoinAt = new Map<string, number>();
+  const activeAccountSessions = new Map<string, { leaseId: string; claimedAt: number; gatewayPeer: ConnectedPeer | null }>();
   const chatHistory = new Map<string, GatewayChatMessage[]>();
   const reportLimits = new Map<string, { startedAt: number; count: number }>();
+  const precheckIpLimiter = new SlidingWindowRateLimiter(20, 60_000);
+  const authFailedIpLimiter = new SlidingWindowRateLimiter(12, 60_000);
+  const sessionClaimLimiter = new SlidingWindowRateLimiter(15, 60_000);
+  const apiIpLimiter = new SlidingWindowRateLimiter(120, 60_000);
+  const saveWriteLimiter = new SlidingWindowRateLimiter(30, 60_000);
+  const wsJoinIpLimiter = new SlidingWindowRateLimiter(100, 60_000);
+  const wsFailedAuthLimiter = new SlidingWindowRateLimiter(10, 60_000);
+  const wsAccountJoinLimiter = new SlidingWindowRateLimiter(10, 60_000);
   const bannedWords = (process.env.CHAT_BANNED_WORDS ?? "")
     .split(",")
     .map((word) => word.trim())
@@ -286,10 +300,19 @@ export function startCoopServer(
     .slice(0, 100);
   let nextSeq = 1;
 
-  const respond = (res: http.ServerResponse, status: number, body: unknown) => {
-    res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  const respond = (res: http.ServerResponse, status: number, body: unknown, extraHeaders?: Record<string, string>) => {
+    res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", ...extraHeaders });
     res.end(JSON.stringify(body));
   };
+  const respondRateLimited = (res: http.ServerResponse, retryAfterSeconds: number, message: string) => {
+    respond(
+      res,
+      429,
+      { error: `${message} Vui lòng thử lại sau ${retryAfterSeconds} giây.`, code: "RATE_LIMITED" },
+      { "Retry-After": String(retryAfterSeconds) }
+    );
+  };
+  let kickGatewayPeer: (peer: ConnectedPeer, message: string) => void = () => {};
   const playerContext = async (req: http.IncomingMessage) => {
     const token = bearerToken(req);
     if (!token || !accountVerifier || !repository) return null;
@@ -339,7 +362,7 @@ export function startCoopServer(
         return;
       }
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key");
+      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, X-Session-Lease");
       res.writeHead(204).end();
       return;
     }
@@ -425,6 +448,47 @@ export function startCoopServer(
     }
 
     try {
+      const clientIp = extractClientIp(req, trustProxy);
+      const apiLimit = apiIpLimiter.consume(clientIp);
+      if (!apiLimit.allowed) {
+        respondRateLimited(res, apiLimit.retryAfterSeconds, "Quá nhiều yêu cầu tới máy chủ.");
+        return;
+      }
+      if (req.method === "POST" && path === "/api/auth/precheck") {
+        const preLimit = precheckIpLimiter.consume(clientIp);
+        if (!preLimit.allowed) {
+          respondRateLimited(res, preLimit.retryAfterSeconds, "Bạn đang kiểm tra đăng ký quá nhanh.");
+          return;
+        }
+        const body: unknown = await readRequestBody(req, 1_024);
+        const username = isRecord(body) && typeof body.username === "string" ? body.username.trim() : "";
+        if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
+          respond(res, 200, {
+            available: false,
+            reason: "Tên hiển thị phải dài 3–20 ký tự, chỉ gồm chữ cái, số hoặc dấu gạch dưới _.",
+          });
+          return;
+        }
+        if (isProfanePlayerName(username)) {
+          respond(res, 200, {
+            available: false,
+            reason: "Tên người chơi chứa từ ngữ không phù hợp. Hãy chọn tên lịch sự hơn.",
+          });
+          return;
+        }
+        if (repository.isUsernameAvailable) {
+          const available = await repository.isUsernameAvailable(username);
+          if (!available) {
+            respond(res, 200, {
+              available: false,
+              reason: "Tên người chơi này đã có người sử dụng. Vui lòng chọn tên khác.",
+            });
+            return;
+          }
+        }
+        respond(res, 200, { available: true });
+        return;
+      }
       if (req.method === "POST" && path === "/api/internal/maintenance/cleanup") {
         if (!hasMaintenanceAccess(req)) {
           respond(res, 401, { error: "Không có quyền chạy bảo trì." });
@@ -470,11 +534,65 @@ export function startCoopServer(
       }
       const context = await playerContext(req);
       if (!context) {
-        respond(res, 401, { error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
+        if (typeof req.headers.authorization === "string") {
+          const failLimit = authFailedIpLimiter.consume(clientIp);
+          if (!failLimit.allowed) {
+            respondRateLimited(res, failLimit.retryAfterSeconds, "Thử xác thực quá nhiều lần.");
+            return;
+          }
+        }
+        respond(res, 401, { error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.", code: "SESSION_INVALID" });
         return;
       }
       if (req.method === "GET" && path === "/api/me") {
         respond(res, 200, { id: context.userId, username: context.username });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/session/claim") {
+        const claimLimit = sessionClaimLimiter.consume(`${clientIp}:${context.userId}`);
+        if (!claimLimit.allowed) {
+          respondRateLimited(res, claimLimit.retryAfterSeconds, "Bạn đang làm mới phiên quá nhanh.");
+          return;
+        }
+        let kickedPrevious = false;
+        const previous = activeAccountSessions.get(context.userId);
+        if (previous?.gatewayPeer) {
+          kickGatewayPeer(previous.gatewayPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
+          kickedPrevious = true;
+        }
+        for (const existingPeer of Array.from(gatewayPeers)) {
+          if (existingPeer.gateway?.userId === context.userId) {
+            kickGatewayPeer(existingPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
+            kickedPrevious = true;
+          }
+        }
+        const leaseId = randomUUID();
+        activeAccountSessions.set(context.userId, { leaseId, claimedAt: Date.now(), gatewayPeer: null });
+        respond(res, 200, {
+          id: context.userId,
+          username: context.username,
+          sessionLeaseId: leaseId,
+          kickedPrevious,
+        });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/session/logout") {
+        const suppliedLease = typeof req.headers["x-session-lease"] === "string"
+          ? req.headers["x-session-lease"].trim()
+          : "";
+        const active = activeAccountSessions.get(context.userId);
+        if (!active || !suppliedLease || active.leaseId === suppliedLease) {
+          if (active?.gatewayPeer) {
+            kickGatewayPeer(active.gatewayPeer, "Tài khoản đã đăng xuất.");
+          }
+          for (const existingPeer of Array.from(gatewayPeers)) {
+            if (existingPeer.gateway?.userId === context.userId) {
+              kickGatewayPeer(existingPeer, "Tài khoản đã đăng xuất.");
+            }
+          }
+          activeAccountSessions.delete(context.userId);
+        }
+        respond(res, 200, { status: "logged_out" });
         return;
       }
       if (path === "/api/social" && (req.method === "GET" || req.method === "POST")) {
@@ -603,6 +721,24 @@ export function startCoopServer(
             : { save: null, version: 0, updatedAt: null });
           return;
         }
+        const saveLimit = saveWriteLimiter.consume(`${clientIp}:${context.userId}`);
+        if (!saveLimit.allowed) {
+          respondRateLimited(res, saveLimit.retryAfterSeconds, "Bạn đang lưu save quá nhanh.");
+          return;
+        }
+        const activeSession = activeAccountSessions.get(context.userId);
+        if (activeSession) {
+          const suppliedLease = typeof req.headers["x-session-lease"] === "string"
+            ? req.headers["x-session-lease"].trim()
+            : "";
+          if (!suppliedLease || suppliedLease !== activeSession.leaseId) {
+            respond(res, 409, {
+              error: "Phiên đăng nhập này đã bị thay thế ở thiết bị hoặc cửa sổ khác. Đã chặn ghi đè save để bảo vệ dữ liệu.",
+              code: "SESSION_SUPERSEDED",
+            });
+            return;
+          }
+        }
         const body: unknown = await readRequestBody(req);
         const save = isRecord(body) ? sanitizeSaveData(body.save) : null;
         const expectedVersion = isRecord(body) ? body.expectedVersion : null;
@@ -630,6 +766,24 @@ export function startCoopServer(
         return;
       }
       if (req.method === "POST" && path === "/api/save/import-local") {
+        const saveLimit = saveWriteLimiter.consume(`${clientIp}:${context.userId}`);
+        if (!saveLimit.allowed) {
+          respondRateLimited(res, saveLimit.retryAfterSeconds, "Bạn đang lưu save quá nhanh.");
+          return;
+        }
+        const activeSession = activeAccountSessions.get(context.userId);
+        if (activeSession) {
+          const suppliedLease = typeof req.headers["x-session-lease"] === "string"
+            ? req.headers["x-session-lease"].trim()
+            : "";
+          if (!suppliedLease || suppliedLease !== activeSession.leaseId) {
+            respond(res, 409, {
+              error: "Phiên đăng nhập này đã bị thay thế ở thiết bị hoặc cửa sổ khác. Đã chặn ghi đè save để bảo vệ dữ liệu.",
+              code: "SESSION_SUPERSEDED",
+            });
+            return;
+          }
+        }
         const body: unknown = await readRequestBody(req);
         const save = isRecord(body) ? sanitizeSaveData(body.save) : null;
         const expectedVersion = isRecord(body) ? body.expectedVersion : null;
@@ -810,6 +964,11 @@ export function startCoopServer(
     if (!session) return;
     peer.gateway = null;
     gatewayPeers.delete(peer);
+    recentGatewayJoinAt.delete(session.userId);
+    const active = activeAccountSessions.get(session.userId);
+    if (active && active.gatewayPeer === peer) {
+      active.gatewayPeer = null;
+    }
     if (session.player) {
       broadcastGateway(session.serverId, session.mapId, {
         op: "gateway_presence",
@@ -820,7 +979,21 @@ export function startCoopServer(
       });
     }
   };
+  kickGatewayPeer = (peer: ConnectedPeer, message: string) => {
+    sendTo(peer.ws, { op: "session_kicked", message });
+    leaveGateway(peer);
+    try {
+      peer.ws.close(4001, "Session superseded");
+    } catch {
+      peer.ws.terminate();
+    }
+  };
   const handleGatewayJoin = async (peer: ConnectedPeer, msg: Extract<WsClientToServerMsg, { op: "gateway_join" }>) => {
+    const ipJoinLimit = wsJoinIpLimiter.consume(peer.ip);
+    if (!ipJoinLimit.allowed) {
+      sendGatewayError(peer, `Quá nhiều kết nối từ địa chỉ của bạn. Vui lòng thử lại sau ${ipJoinLimit.retryAfterSeconds} giây.`);
+      return;
+    }
     if (msg.protocolVersion !== WS_PROTOCOL_VERSION) {
       sendGatewayError(peer, `Protocol không tương thích. Cần version ${WS_PROTOCOL_VERSION}.`);
       return;
@@ -846,16 +1019,49 @@ export function startCoopServer(
     try {
       const userId = await accountVerifier.getUserId(msg.accessToken);
       if (!userId) {
-        sendGatewayError(peer, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
+        const failLimit = wsFailedAuthLimiter.consume(peer.ip);
+        sendGatewayError(
+          peer,
+          failLimit.allowed
+            ? "Phiên đăng nhập không hợp lệ hoặc đã hết hạn."
+            : `Thử xác thực quá nhiều lần. Vui lòng thử lại sau ${failLimit.retryAfterSeconds} giây.`
+        );
         return;
       }
       if (peer.ws.readyState !== WebSocket.OPEN) return;
-      if (
-        pendingGatewayUsers.has(userId) ||
-        Array.from(gatewayPeers).some((other) => other.gateway?.userId === userId)
-      ) {
+      const acctJoinLimit = wsAccountJoinLimiter.consume(`${peer.ip}:${userId}`);
+      if (!acctJoinLimit.allowed) {
+        sendGatewayError(peer, `Bạn kết nối máy chủ quá nhanh. Chờ ${acctJoinLimit.retryAfterSeconds} giây rồi thử lại.`);
+        return;
+      }
+      const activeLease = activeAccountSessions.get(userId);
+      const suppliedLease = typeof msg.sessionLeaseId === "string" ? msg.sessionLeaseId.trim() : "";
+      if (activeLease && suppliedLease && suppliedLease !== activeLease.leaseId) {
+        sendTo(peer.ws, {
+          op: "session_kicked",
+          message: "Phiên đăng nhập này đã bị thay thế bởi cửa sổ mới hơn.",
+        });
+        try {
+          peer.ws.close(4001, "Session superseded");
+        } catch {
+          peer.ws.terminate();
+        }
+        return;
+      }
+      const existingGatewayPeers = Array.from(gatewayPeers).filter(
+        (other) => other.gateway?.userId === userId
+      );
+      const lastJoinAt = recentGatewayJoinAt.get(userId) ?? 0;
+      const rapidRaceWithoutNewLease =
+        existingGatewayPeers.length > 0 &&
+        Date.now() - lastJoinAt < 150 &&
+        (!activeLease || !suppliedLease);
+      if (pendingGatewayUsers.has(userId) || rapidRaceWithoutNewLease) {
         sendGatewayError(peer, "Tài khoản này đang kết nối Gateway ở một cửa sổ khác.");
         return;
+      }
+      for (const existingPeer of existingGatewayPeers) {
+        kickGatewayPeer(existingPeer, "Tài khoản vừa đăng nhập Gateway ở một cửa sổ khác.");
       }
       const pendingForServer = Array.from(pendingGatewayUsers.values())
         .filter((serverId) => serverId === config.id).length;
@@ -864,6 +1070,7 @@ export function startCoopServer(
         return;
       }
       pendingGatewayUsers.set(userId, config.id);
+      recentGatewayJoinAt.set(userId, Date.now());
       try {
         const username = await repository.getUsername(userId);
         if (peer.ws.readyState !== WebSocket.OPEN) return;
@@ -889,6 +1096,7 @@ export function startCoopServer(
           mutedUntil: activeMute?.expiresAt ?? 0,
         };
         gatewayPeers.add(peer);
+        if (activeLease) activeLease.gatewayPeer = peer;
         const summary = serverSummary(config.id);
         if (!summary) {
           leaveGateway(peer);
@@ -915,6 +1123,7 @@ export function startCoopServer(
           instanceId: peer.gateway.instanceId,
           players,
           messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50)].sort((a, b) => a.sentAt - b.sentAt),
+          ...(activeLease ? { sessionLeaseId: activeLease.leaseId } : {}),
         });
       } finally {
         pendingGatewayUsers.delete(userId);
@@ -1086,6 +1295,7 @@ export function startCoopServer(
     const peer: ConnectedPeer = {
       id: `c_${nextSeq++}_${Math.random().toString(36).slice(2, 6)}`,
       name: "Lữ Khách",
+      ip: extractClientIp(req, trustProxy),
       ws,
       roomCode: null,
       gateway: null,

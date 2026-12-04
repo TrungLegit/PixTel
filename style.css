@@ -5216,8 +5216,17 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 .home-account-buttons {
   grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
+}
+
+.home-password-reset-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #354064;
 }
 
 .home-account-note {
@@ -5450,6 +5459,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 }
 
 .hud-save-sync-state[data-state="conflict"],
+.hud-save-sync-state[data-state="session_expired"],
 .hud-save-sync-state[data-state="error"] {
   color: #ff8899;
 }

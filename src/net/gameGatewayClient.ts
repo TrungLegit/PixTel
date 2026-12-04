@@ -39,7 +39,7 @@ export interface GatewaySocialLists {
   blocked: GatewaySocialContact[];
 }
 
-import { API_BASE, WS_BASE } from "../config/api";
+import { assertSecureTransport, requireApiBase, WS_BASE } from "../config/api";
 
 export type GatewaySocialAction = "friend_add" | "friend_remove" | "block" | "unblock";
 
@@ -62,6 +62,7 @@ export class GameGatewayClient {
   private retryAfterMs = 0;
   private desired = false;
   private token = "";
+  private sessionLeaseId: string | null = null;
   private server: GameServerSummary | null = null;
   private pendingResolve: (() => void) | null = null;
   private pendingReject: ((error: Error) => void) | null = null;
@@ -74,10 +75,9 @@ export class GameGatewayClient {
   }
 
   static async fetchServers(): Promise<GameServerSummary[]> {
-    const url = new URL(`${API_BASE}/api/servers`, window.location.href);
-    if (url.protocol !== "https:" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
-      throw new Error("Danh sách máy chủ yêu cầu HTTPS.");
-    }
+    const apiBase = requireApiBase();
+    const url = new URL(`${apiBase}/api/servers`, window.location.href);
+    assertSecureTransport(url, "Danh sách máy chủ");
     const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
     const payload = (await response.json().catch(() => null)) as
       | { servers?: GameServerSummary[]; error?: string }
@@ -116,12 +116,13 @@ export class GameGatewayClient {
     });
   }
 
-  async connect(serverId: string, mapId: string, accessToken: string): Promise<void> {
+  async connect(serverId: string, mapId: string, accessToken: string, sessionLeaseId?: string | null): Promise<void> {
     this.disconnect();
     if (!accessToken) throw new Error("Cần đăng nhập trước khi vào máy chủ công cộng.");
     this.serverId = serverId;
     this.mapId = mapId;
     this.token = accessToken;
+    this.sessionLeaseId = sessionLeaseId ?? null;
     this.desired = true;
     try {
       localStorage.setItem(LAST_SERVER_KEY, serverId);
@@ -154,9 +155,15 @@ export class GameGatewayClient {
     return this.send({ op: "gateway_chat", channel, text, recipientName });
   }
 
+  updateAccessToken(accessToken: string | null, sessionLeaseId?: string | null) {
+    if (accessToken) this.token = accessToken;
+    if (sessionLeaseId !== undefined) this.sessionLeaseId = sessionLeaseId;
+  }
+
   disconnect() {
     this.desired = false;
     this.token = "";
+    this.sessionLeaseId = null;
     this.instanceId = "";
     this.server = null;
     if (this.retryTimer !== null) clearTimeout(this.retryTimer);
@@ -181,7 +188,9 @@ export class GameGatewayClient {
     init: RequestInit = {}
   ): Promise<T> {
     if (!this.token) throw new Error("Hãy vào máy chủ bằng tài khoản trước khi dùng tính năng xã hội.");
-    const url = new URL(`${API_BASE}${path}`, window.location.href);
+    const apiBase = requireApiBase();
+    const url = new URL(`${apiBase}${path}`, window.location.href);
+    assertSecureTransport(url, "Tính năng xã hội");
     const response = await fetch(url, {
       ...init,
       cache: "no-store",
@@ -217,6 +226,7 @@ export class GameGatewayClient {
         accessToken: this.token,
         serverId: this.serverId,
         mapId: this.mapId,
+        ...(this.sessionLeaseId ? { sessionLeaseId: this.sessionLeaseId } : {}),
       };
       socket.send(JSON.stringify(join));
     };
@@ -256,6 +266,9 @@ export class GameGatewayClient {
       } else if (message.op === "gateway_error" || message.op === "error") {
         this.callbacks.onError(message.message);
         if (this.status !== "connected") this.failConnection(message.message);
+      } else if (message.op === "session_kicked") {
+        this.callbacks.onError(message.message);
+        this.failConnection(message.message);
       } else if (message.op === "server_shutdown") {
         this.retryAfterMs = Math.max(0, message.retryAfterMs);
         socket.close();

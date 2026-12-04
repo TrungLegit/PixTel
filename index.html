@@ -286,8 +286,17 @@
             <input id="home-account-username" class="home-account-input" type="text" minlength="3" maxlength="20" placeholder="Tên người chơi (3–20 ký tự, chỉ khi đăng ký)" autocomplete="username" spellcheck="false" />
             <input id="home-account-password" class="home-account-input" type="password" minlength="10" maxlength="128" placeholder="Mật khẩu (10–128 ký tự)" autocomplete="current-password" />
             <div class="home-account-buttons">
+              <button id="btn-account-forgot" class="px-btn sm" type="button" title="Gửi liên kết đặt lại mật khẩu tới email">QUÊN MẬT KHẨU?</button>
+              <button id="btn-account-resend" class="px-btn sm" type="button" title="Gửi lại thư xác nhận email đăng ký">GỬI LẠI EMAIL XÁC NHẬN</button>
               <button id="btn-account-login" class="px-btn sm" type="button">ĐĂNG NHẬP</button>
               <button id="btn-account-register" class="px-btn sm primary" type="button">TẠO TÀI KHOẢN</button>
+            </div>
+          </div>
+          <div id="home-password-reset-box" class="home-password-reset-box hidden">
+            <input id="home-account-new-password" class="home-account-input" type="password" minlength="10" maxlength="128" placeholder="Mật khẩu mới (10–128 ký tự)" autocomplete="new-password" />
+            <div class="home-account-buttons">
+              <button id="btn-account-reset-submit" class="px-btn sm primary" type="button">LƯU MẬT KHẨU MỚI</button>
+              <button id="btn-account-reset-cancel" class="px-btn sm" type="button">HỦY</button>
             </div>
           </div>
           <button id="btn-account-logout" class="px-btn sm hidden" type="button">ĐĂNG XUẤT</button>

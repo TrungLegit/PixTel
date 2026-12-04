@@ -84,6 +84,7 @@ import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
 import { GameGatewayClient } from "../src/net/gameGatewayClient";
+import { runAuthTestSuite } from "./authTests";
 import { getChatConnectionLabel, getChatUnavailableMessage } from "../src/ui/ChatPanel";
 import { WS_PROTOCOL_VERSION, type PlayerNetSnapshot, type WsServerToClientMsg } from "../src/net/protocol";
 import {
@@ -4727,6 +4728,8 @@ async function runAsyncSuitesAndPrint() {
       "PASS · Hybrid 16-Bit JRPG SFX Engine (22050Hz .ogg/.mp3, 9-Elem/Class/NPC Synth, Auto-Fallback, Spatial Co-op & PWA)"
     );
   }
+
+  await runAuthTestSuite(results);
 
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
