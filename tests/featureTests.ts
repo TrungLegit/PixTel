@@ -72,6 +72,15 @@ import { TileKind, WorldMap } from "../src/world/worldMap";
 import { generateMapInstanceLayout } from "../src/world/mapInstanceLayout";
 import { TileRenderer } from "../src/graphics/tileRenderer";
 import { sprites } from "../src/graphics/pixelSprites";
+import {
+  drawPa1Drone,
+  drawPa1Npc,
+  drawPa1NpcPortrait,
+  drawPa1Turret,
+  getPa1DroneFrame,
+  getPa1NpcFrame,
+  getPa1TurretFrame,
+} from "../src/graphics/npcModels";
 import { ATLAS_PRESETS, PIXELFX_MODS } from "../src/vfx/vfxManager";
 import { createFrame, createFx } from "../src/vfx/pixelfx/core/index.js";
 import fs from "node:fs";
@@ -4405,6 +4414,35 @@ async function runAsyncSuitesAndPrint() {
     assert.equal(savedProgression?.selectedTitle, "conductor");
     assert.equal(savedProgression?.selectedAura, "prism");
     results.push("PASS · Solo Shrine Trials, Micro-Goals, Humorous Chronicle, Cosmetic Unlocks & Postgame Gate");
+  }
+
+  // =========================================================================
+  // SUITE 20b: GRAPHICS PHASE PR 1 — PA1 2.5D POSED NPCs, PORTRAITS & SUMMONS
+  // =========================================================================
+  {
+    sprites.init();
+    for (const kind of ["elder", "blacksmith", "merchant"] as const) {
+      assert.ok(sprites.npcs[kind], `sprites.npcs.${kind} stays backwards-compatible`);
+      assert.ok(sprites.npcs[kind].w >= 32 && sprites.npcs[kind].h >= 32, `PA1 NPC ${kind} uses high-craft 2.5D frame size`);
+      const f0 = getPa1NpcFrame(kind, 0, 1);
+      const f2 = getPa1NpcFrame(kind, 2, -1);
+      assert.notEqual(f0.colorCanvas, f2.colorCanvas, `PA1 NPC ${kind} bakes distinct frames & facings`);
+      assert.ok(f0.hoverCanvas && f0.lightCanvas && f0.bleachedCanvas, `PA1 NPC ${kind} includes hover/light/bleached layers`);
+    }
+    const turret = getPa1TurretFrame(0, false);
+    const turretOc = getPa1TurretFrame(1, true);
+    const drone = getPa1DroneFrame(0);
+    assert.ok(sprites.summons.turret && sprites.summons.drone);
+    assert.notEqual(turret.colorCanvas, turretOc.colorCanvas);
+    assert.ok(drone.lightCanvas);
+
+    const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
+    const mockCtx = mockCv.getContext("2d")!;
+    drawPa1Npc(mockCtx, "elder", { x: 40, y: 50, facing: -1, time: 0.5, focusMode: "active" });
+    drawPa1NpcPortrait(mockCtx, "blacksmith", 68, 0.2, "#ff8844");
+    drawPa1Turret(mockCtx, 60, 70, { time: 0.4, overclocked: true, hitFlash: false });
+    drawPa1Drone(mockCtx, 80, 90, { time: 0.6, bleached: true });
+    results.push("PASS · Graphics Phase PR 1: PA1 2.5D Posed NPCs, Dialogue Portraits & Animated Summons");
   }
 
   // =========================================================================

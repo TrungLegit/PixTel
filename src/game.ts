@@ -62,6 +62,8 @@ import {
 
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
 import { sprites } from "./graphics/pixelSprites";
+import { drawPa1Drone, drawPa1Npc, drawPa1Turret } from "./graphics/npcModels";
+import type { InteractFocusMode } from "./graphics/interactHighlight";
 import { drawCodixelIcon } from "./graphics/codixelAtlas";
 import { drawItemIcon } from "./graphics/itemIcons";
 import { TileRenderer } from "./graphics/tileRenderer";
@@ -3602,6 +3604,21 @@ export class PixTelOpenWorldGame {
     if (this.running && !this.demoMode) this.saveGame(false);
   }
 
+  private _getInteractFocusMode(
+    wx: number,
+    wy: number,
+    isActiveNearest: boolean,
+    hoverRadius = 17
+  ): InteractFocusMode {
+    if (isActiveNearest) return "active";
+    if (!this.mobileMode && this.activeModal === null) {
+      const mwx = this.mouseScreenX + this.camX;
+      const mwy = this.mouseScreenY + this.camY;
+      if (Math.hypot(mwx - wx, mwy - (wy - 8)) <= hoverRadius) return "hover";
+    }
+    return "none";
+  }
+
   private _render() {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
@@ -4145,30 +4162,42 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Town NPCs with overhead ! / ? Quest Badges
+    // Town NPCs with PA1 2.5D posed models, facing, hover rim, and ! / ? quest badges
     for (const npc of TOWN_NPCS) {
       if (this.world.mapId) continue;
       const nx = npc.tx * TILE_SIZE + 8;
       const ny = npc.ty * TILE_SIZE + 8;
       const sx = Math.round(nx - camX);
       const sy = Math.round(ny - camY);
-      if (sx < -24 || sy < -24 || sx > VIEW_W + 24 || sy > VIEW_H + 24) continue;
+      if (sx < -32 || sy < -36 || sx > VIEW_W + 32 || sy > VIEW_H + 36) continue;
       const marker = this.quests.getNpcMarker(npc.id);
+      const isNearest = this.nearestInteractable?.kind === "npc" && this.nearestInteractable.npc.id === npc.id;
+      const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18);
+      const nearDist = Math.hypot(this.player.x - nx, this.player.y - ny);
+      const facing = nearDist <= 64 || focusMode !== "none" ? (this.player.x < nx ? -1 : 1) : 1;
+      const npcBleached = !this.colorSys.isWorldPosRestored(nx, ny);
       drawList.push({
         y: ny,
         draw: () => {
-          ctx.fillStyle = "rgba(0,0,0,0.35)";
-          ctx.fillRect(sx - 6, sy - 1, 12, 3);
-          const sp = sprites.npcs[npc.kind];
-          const bob = Math.floor(this.time * 2) & 1;
-          ctx.drawImage(sp.right, Math.round(sx - sp.w / 2), Math.round(sy - sp.h + 2 + bob));
+          drawPa1Npc(ctx, npc.kind, {
+            x: sx,
+            y: sy + 2,
+            facing,
+            drawScale: 1,
+            time: this.time,
+            bleached: npcBleached,
+            focusMode,
+            accentHex: npc.accent,
+          });
 
           if (marker) {
-            const by = sy - sp.h - 6 + Math.round(Math.sin(this.time * 6) * 2);
+            const by = sy - 33 + Math.round(Math.sin(this.time * 6) * 2);
             ctx.fillStyle = "#100c18";
             ctx.fillRect(sx - 5, by - 1, 10, 10);
             ctx.fillStyle = marker === "?" ? "#44ee88" : "#ffe066";
             ctx.fillRect(sx - 4, by, 8, 8);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(sx - 4, by, 8, 1);
             ctx.fillStyle = "#100c18";
             rasterText(marker, "mini", (gx: number, gy: number) => ctx.fillRect(sx - 2 + gx, by + 1 + gy, 1, 1));
           }
@@ -4176,20 +4205,25 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Compile Turrets
+    // Compile Turrets (PA1 4-frame animated turret)
     for (const t of this.turrets) {
       const sx = Math.round(t.x - camX);
       const sy = Math.round(t.y - camY);
       if (sx < -24 || sy < -24 || sx > VIEW_W + 24 || sy > VIEW_H + 24) continue;
+      const tBleached = !this.colorSys.isWorldPosRestored(t.x, t.y);
       drawList.push({
         y: t.y,
         draw: () => {
-          const sp = sprites.summons.turret;
-          ctx.drawImage(t.hitFlash > 0 ? sp.whiteRight : sp.right, sx - 8, sy - 15);
+          drawPa1Turret(ctx, sx, sy + 2, {
+            time: this.time,
+            overclocked: t.overclockTime > 0,
+            hitFlash: t.hitFlash > 0,
+            bleached: tBleached,
+          });
           ctx.fillStyle = "#100c18";
-          ctx.fillRect(sx - 7, sy - 18, 14, 3);
+          ctx.fillRect(sx - 7, sy - 20, 14, 3);
           ctx.fillStyle = t.overclockTime > 0 ? "#ffe066" : "#44ee88";
-          ctx.fillRect(sx - 6, sy - 17, Math.max(1, Math.round((t.hp / t.maxHp) * 12)), 1);
+          ctx.fillRect(sx - 6, sy - 19, Math.max(1, Math.round((t.hp / t.maxHp) * 12)), 1);
         },
       });
     }
@@ -4659,7 +4693,7 @@ export class PixTelOpenWorldGame {
           if (p.droneTime > 0) {
             const dx = sx + Math.round(Math.cos(this.time * 5.5) * 16);
             const dy = sy - 14 + Math.round(Math.sin(this.time * 5.5) * 7);
-            ctx.drawImage(sprites.summons.drone.right, dx - 6, dy - 6);
+            drawPa1Drone(ctx, dx, dy, { time: this.time, bleached: heroBleached });
           }
         },
       });

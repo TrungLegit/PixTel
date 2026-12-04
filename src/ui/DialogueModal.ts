@@ -9,6 +9,7 @@ import {
 } from "../data/items";
 import { TOWN_NPCS } from "../data/worldConfig";
 import { drawCodixelIcon, onCodixelReady } from "../graphics/codixelAtlas";
+import { drawPa1NpcPortrait } from "../graphics/npcModels";
 import { BACKPACK_UPGRADES } from "../systems/inventorySystem";
 import { uiRarityFx } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
@@ -77,7 +78,12 @@ export class DialogueModalUI {
     const heroName = sanitizePlayerName(this.game.player.name || this.game.pendingPlayerName, DEFAULT_HERO_NAME);
     const shouldType = this.animateGreetingOnce;
     this.animateGreetingOnce = false;
-    let html = `<div class="npc-speech" id="dialogue-speech-box" title="Nhấn để hiện nhanh lời thoại">Chào <b style="color:#ffe066">${heroName}</b>! "<span id="dialogue-greeting-text">${shouldType ? "" : npc.greeting}</span>"</div>`;
+    let html = `
+      <div class="npc-dialogue-hero">
+        <canvas class="npc-portrait-cv" id="dialogue-npc-portrait" width="68" height="68" style="border-color:${npc.accent}"></canvas>
+        <div class="npc-speech" id="dialogue-speech-box" title="Nhấn để hiện nhanh lời thoại">Chào <b style="color:#ffe066">${heroName}</b>! "<span id="dialogue-greeting-text">${shouldType ? "" : npc.greeting}</span>"</div>
+      </div>
+    `;
 
     // Blacksmith Forge launch button
     if (npc.kind === "blacksmith") {
@@ -235,6 +241,12 @@ export class DialogueModalUI {
     }
 
     this.bodyEl.innerHTML = html;
+
+    const portraitCv = this.bodyEl.querySelector<HTMLCanvasElement>("#dialogue-npc-portrait");
+    const portraitCtx = portraitCv?.getContext("2d");
+    if (portraitCv && portraitCtx) {
+      drawPa1NpcPortrait(portraitCtx, npc.kind, portraitCv.width, this.game.time, npc.accent);
+    }
 
     if (shouldType) {
       const greetEl = this.bodyEl.querySelector<HTMLElement>("#dialogue-greeting-text");

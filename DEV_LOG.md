@@ -88,6 +88,40 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-04 13:18] — Antigravity — Graphics Phase PR 1 (`gfx/01-npcs`): Nâng Cấp NPC, Portrait, Cutscene Elian & Summons (PA 1)
+- **Branch / Commit:** `gfx/01-npcs` (stacked trên `main` @ `af10020`, kèm `docs/ART_STYLE.md`, `docs/CREDITS.md`, `docs/media/graphics-baseline/`)
+- **Phạm vi:** PR 1/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.
+- **Đã làm:**
+  - Tạo [src/graphics/interactHighlight.ts](src/graphics/interactHighlight.ts): helper dùng chung `drawGroundedShadow`, `drawInteractFocusReticle`, `drawFacetedGem`, `buildHoverRimCanvasFromPixels`, và type `InteractFocusMode`.
+  - Tạo [src/graphics/npcModels.ts](src/graphics/npcModels.ts): nâng cấp **Trưởng Làng Elian**, **Thợ Rèn Kael**, **Thương Nhân Mira** lên sprite 2.5D `40×40` qua `pixelfx/posedStyled` (`rigScale: 0.62`, idle 2-frame, talk 2-frame, facing left/right theo player, anchor joint cho râu/trượng pha lê/búa rèn/ba lô/đèn lồng/áo choàng), **Overload Drone** (`20×16`, 4-frame rotor + lens glow), và **Turret** (`24×24`, base + overclock amber core), hỗ trợ lazy-bake cached & hover rim.
+  - Cập nhật [src/graphics/heroSprites.ts](src/graphics/heroSprites.ts) & [src/graphics/pixelSprites.ts](src/graphics/pixelSprites.ts): trỏ `buildAllNpcSprites()` & `this.summons` sang PA 1 while keeping backwards-compatible `sprites.npcs` / `sprites.summons`.
+  - Cập nhật [src/game.ts](src/game.ts): thêm `_getInteractFocusMode()`, vẽ NPC có proximity facing + hover rim + reticle `[F]` + grounded shadow, và dùng PA 1 frame cho Turret & Drone.
+  - Cập nhật [src/ui/DialogueModal.ts](src/ui/DialogueModal.ts), [style.css](style.css), [src/ui/CutsceneModal.ts](src/ui/CutsceneModal.ts): thêm chân dung `68×68` trong hộp thoại NPC và nâng cấp Elder Elian trong cutscene từ hình khối `fillRect` lên `drawPa1Npc(..., { rigScale: 0.95 })`.
+  - Xuất & kiểm duyệt ảnh so sánh [docs/media/graphics-after/pr1-npcs-before-after.png](docs/media/graphics-after/pr1-npcs-before-after.png).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS.
+  - `npm test` — **33/33** feature suites PASS (gồm Suite mới `Graphics Phase PR 1: PA1 2.5D Posed NPCs, Dialogue Portraits & Animated Summons`).
+  - `npm run build` — PASS. Bundle delta so với baseline `main` (`af10020`):
+    - `game-graphics`: `154.47 kB` (`gzip: 43.01 kB`) → `162.60 kB` (`gzip: 45.74 kB`, `+2.73 kB` gzip)
+    - `index.js`: `234.84 kB` (`gzip: 70.10 kB`) → `235.37 kB` (`gzip: 70.34 kB`, `+0.24 kB` gzip)
+    - `DialogueModal.js`: `9.97 kB` (`gzip: 3.79 kB`) → `10.31 kB` (`gzip: 3.88 kB`, `+0.09 kB` gzip)
+    - `CutsceneModal.js`: `19.87 kB` (`gzip: 6.95 kB`) → `19.42 kB` (`gzip: 6.86 kB`, `-0.09 kB` gzip)
+    - `index.css`: `79.29 kB` (`gzip: 17.61 kB`) → `79.52 kB` (`gzip: 17.67 kB`, `+0.06 kB` gzip)
+- **Lưu ý / Handoff:** PR 2 (`gfx/02-chests`) sẽ fork từ `gfx/01-npcs` để nâng cấp Camp Chests (6 rarity + mở nắp), Starter Stash Chest, và Gacha Altar.
+
+### [2026-12-04 13:03] — Antigravity — Khảo Sát Phase Đồ Họa, Style Guide, Credits & 3 Phương Án Mẫu
+- **Commit / Branch:** `main` (dựa trên `af10020`, chưa sửa `src/`)
+- **Giai đoạn / Version:** `PIXTEL v3.8` — PHASE ĐỒ HỌA (Bước 1–3: Khảo sát, Tài liệu mỹ thuật & Chọn hướng phong cách)
+- **Đã làm (Done):**
+  - Kiểm kê toàn bộ 15 hạng mục NPC và vật thể tương tác hiện có trong game (tệp định nghĩa, cách render, kích thước, hitbox/tầm tương tác `32px`), giữ nguyên `src/`.
+  - Chụp ảnh trạng thái thực tế hiện tại trong game (`before-live-town.png`, `before-live-outskirts.png`) và trích xuất bảng sprite baseline toàn game 4× (`before-models-catalog.png`) vào `docs/media/graphics-baseline/`.
+  - Nghiên cứu các gói tham khảo giấy phép CC0 1.0 (*Kenney Tiny Dungeon*, *0x72 DungeonTileset II*, *Ninja Adventure*, *Coins & Gems & Chests & More*), biên soạn quy chuẩn mỹ thuật `docs/ART_STYLE.md` và bảng ghi công `docs/CREDITS.md`.
+  - Dựng và kiểm tra trực quan 3 phương án phong cách mẫu (ảnh so sánh tĩnh 4× + frame sheet 4 frame + GIF động) cho NPC Kael, Rương Epic 3 trạng thái, Trụ Sắc Màu và Cổng Portal.
+- **File chính đã sửa / thêm:** `docs/ART_STYLE.md`, `docs/CREDITS.md`, `docs/media/graphics-baseline/before-live-town.png`, `docs/media/graphics-baseline/before-live-outskirts.png`, `docs/media/graphics-baseline/before-models-catalog.png`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck` pass (`exit 0`); `npm test` pass (**32/32** feature suites); kiểm tra trực quan toàn bộ ảnh chụp và sheet mẫu.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Chưa sửa code trong `src/`. Đang chờ người dùng chọn giữa 3 phương án phong cách (PA 1 / PA 2 / PA 3) trước khi triển khai tuần tự 5 PR riêng theo từng nhóm vật thể.
+- **Gợi ý bước tiếp theo (Next Steps):** Sau khi người dùng chọn phong cách, tạo nhánh và triển khai lần lượt 5 PR: `NPC` → `Rương (theo phẩm chất/Stash/Gacha)` → `Trụ Sắc Màu & Totem` → `Portal` → `Mỏ & Vật thể môi trường`.
+
 ### [2026-12-04 12:37] — Antigravity — BƯỚC 0: Đồng Bộ Main & Baseline Verification
 - **Commit / Branch:** `6e404e1`, `c1125eb`, `9423297` trên `main` (đồng bộ từ `43c5e18` lên `c533da3`)
 - **Giai đoạn / Version:** `PIXTEL v3.8` — Step 0 Main Sync, Render/Pages Wiring & Baseline Verification

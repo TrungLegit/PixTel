@@ -4,6 +4,7 @@ import { BIOME_CONFIGS } from "../data/worldConfig";
 import { EXPANSION_MAPS, getExpansionMapPalette } from "../data/maps";
 import type { BiomeId, ClassId, ExpansionMapId, HeroVisualLoadout } from "../data/types";
 import { buildAllNpcSprites, buildDynamicHeroFrames } from "./heroSprites";
+import { buildPa1SummonCompiledMap } from "./npcModels";
 import { getPixelfxHeroCompiled } from "./pixelfxHeroModels";
 import { buildRichBuildings, buildRichInteractables, buildRichTileSet, type RichTileSet } from "./worldSprites";
 
@@ -239,41 +240,7 @@ const HERO_DEFS: Record<ClassId, { pal: Record<string, string>; frames: string[]
 };
 
 // =========================================================================
-// NPC MATRICES (Elder, Blacksmith, Merchant)
-// =========================================================================
-
-const NPC_DEFS: Record<string, { pal: Record<string, string>; rows: string[] }> = {
-  elder: {
-    pal: { k: "#110f1c", w: "#edf2ff", g: "#ffe066", b: "#324994", B: "#5678d6", f: "#f2c29b", t: "#7a4e2b" },
-    rows: [
-      ".....kkkkkk.....", "....kggggggk....", "...kwwwwwwwwk...", "...kwfkwfkwwk...",
-      "...kwwwwwwwwk...", "...kkwwwwwwkk...", "..kBBbbbbbbBtk..", "..kBBbggggbBtk..",
-      "..kBBbbbbbbBtk..", "...kbbbbbbbbgk..", "...kbbbbbbbbtk..", "....kbbbbbbk....",
-      "....kbb..bbk....", "....kkk..kkk....", "................", "................",
-    ],
-  },
-  blacksmith: {
-    pal: { k: "#120d0c", h: "#694127", g: "#ff9933", f: "#e8b48e", a: "#593524", s: "#9aa6ba", S: "#e2edf7" },
-    rows: [
-      "....kkkkkkkk....", "...khhhhhhhhk...", "...khggkkggkh...", "...kffffffffk...",
-      "....khhffhhk....", "..kkkaaaaaakkk..", ".kffkaaaaaakssk.", ".kffkaaaaaakSSk.",
-      ".kffkaaaaaakssk.", "..kk.kaaaak.kh..", ".....kaaaak.kh..", "....khh..hhk....",
-      "....khh..hhk....", "....kkk..kkk....", "................", "................",
-    ],
-  },
-  merchant: {
-    pal: { k: "#0d1714", g: "#1e8050", G: "#5ee896", y: "#ffe066", f: "#f2c29b", b: "#473324" },
-    rows: [
-      "....kkkkkkkk....", "...kGGGGGGGGk...", "..kGGggggggGGk..", "...kgfkffkfkg...",
-      "....kffffffk....", "..kkggggggggkk..", ".kGGggggggggGGk.", ".kGGggyyyyggGGk.",
-      "..kkggggggggkk..", "...kggggggggk...", "....kbbbbbbk....", "....kbb..bbk....",
-      "....kkk..kkk....", "................", "................", "................",
-    ],
-  },
-};
-
-// =========================================================================
-// ENEMY MATRICES (9 Regular Enemies + Turret/Drone)
+// ENEMY MATRICES (9 Regular Enemies)
 // =========================================================================
 
 const ENEMY_MATRICES: Record<string, { pal: Record<string, string>; frames: string[][] }> = {
@@ -412,23 +379,6 @@ const ENEMY_MATRICES: Record<string, { pal: Record<string, string>; frames: stri
       ],
     ],
   },
-};
-
-const TURRET_DEF = {
-  pal: { k: "#0a1216", m: "#47596b", M: "#8da6bf", g: "#44ee88", c: "#33ddff", w: "#ffffff" },
-  rows: [
-    "....kkkkkk....", "...kMMMMMMk...", "..kMmccccmMk..", "..kMmcwwcmMkkk",
-    "..kMmggggmMMMk", "...kmmmmmmkkk.", "....kmmmmk....", "...kkmmmmkk...",
-    "..kmmk..kmmk..", ".kmmk....kmmk.", ".kkk......kkk.",
-  ],
-};
-
-const DRONE_DEF = {
-  pal: { k: "#0b1716", g: "#3be882", G: "#b6ffd2", c: "#38e8ff", m: "#546b78", w: "#ffffff" },
-  rows: [
-    ".kk........kk.", "kGGk..kk..kGGk", ".kkkkmMMmkkkk.", "...kmggggmk...",
-    "..kmGcwwcGmk..", "...kmmmmmmk...", "....kkcckk....",
-  ],
 };
 
 function buildBossSprite(kind: "warden" | "root" | "amber" | "eraser"): CompiledSprite {
@@ -670,10 +620,7 @@ class PixelSpriteAtlas {
       boss_the_eraser: buildBossSprite("eraser"),
     };
 
-    this.summons = {
-      turret: compileMatrix(TURRET_DEF.rows, TURRET_DEF.pal),
-      drone: compileMatrix(DRONE_DEF.rows, DRONE_DEF.pal),
-    };
+    this.summons = buildPa1SummonCompiledMap();
 
     this.tilesBleached = {} as Record<BiomeId, TileSet>;
     this.tilesRestored = {} as Record<BiomeId, TileSet>;
