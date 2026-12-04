@@ -5,7 +5,9 @@ import WebSocket from "ws";
 import { isGatewayWsConfigured, resolveApiBase } from "../src/config/api";
 import { AccountClient, AccountApiError, type AccountAuthClient } from "../src/net/accountClient";
 import { HttpCloudSaveProvider } from "../src/net/cloudSaveClient";
-import { WS_PROTOCOL_VERSION, type WsServerToClientMsg } from "../src/net/protocol";
+import { GameGatewayClient } from "../src/net/gameGatewayClient";
+import { WS_PROTOCOL_VERSION, type GatewayChatMessage, type WsServerToClientMsg } from "../src/net/protocol";
+import { getChatConnectionLabel, getChatUnavailableMessage } from "../src/ui/ChatPanel";
 import { SaveSystem } from "../src/systems/saveSystem";
 import type { SaveDataV2 } from "../src/data/types";
 import { startCoopServer } from "../server/coopServer";
@@ -510,14 +512,19 @@ export async function runAuthTestSuite(results: string[]): Promise<void> {
   await assert.rejects(fencedSave.flushCloudSave(), /Phiên hết hạn/);
   assert.equal(fencedSave.cloudSyncStatus, "session_expired");
 
-  // 4. Live startCoopServer end-to-end: precheck, session claim lease fencing, save put, duplicate WS kick, and 429 rate limit
+  // 4. Live startCoopServer end-to-end: precheck, session claim lease fencing, save put, duplicate WS kick, 429 rate limit & Cloud Chat
   const repo = new InMemoryPlayerDataRepository();
   repo.seedUser("user-live-1", "LiveHero");
+  repo.seedUser("user-live-2", "FriendHero");
+  repo.seedUser("user-live-3", "AllyHero");
   const srv = await startCoopServer(0, "127.0.0.1", {
     repository: repo,
     accountVerifier: {
       async getUserId(token) {
-        return token === "pixtel-live-auth-token-00001" ? "user-live-1" : null;
+        if (token === "pixtel-live-auth-token-00001") return "user-live-1";
+        if (token === "pixtel-live-auth-token-00002") return "user-live-2";
+        if (token === "pixtel-live-auth-token-00003") return "user-live-3";
+        return null;
       },
     },
     allowedOrigins: ["https://trunglegit.github.io"],
@@ -608,6 +615,141 @@ export async function runAuthTestSuite(results: string[]): Promise<void> {
     assert.equal(validPut.status, 200);
     assert.equal(((await validPut.json()) as { version: number }).version, 1);
 
+    // 5. ChatPanel logged-in status & Cloud Gateway Chat (World, Area map isolation, /w Whisper, profanity filter, cooldown & stale lease kick)
+    assert.equal(
+      getChatUnavailableMessage("world", false, false, true, false),
+      "Chưa kết nối kênh chat máy chủ. Hãy bấm Chọn Máy Chủ hoặc thử gửi lại sau giây lát."
+    );
+    assert.equal(
+      getChatUnavailableMessage("world", false, false, true, true),
+      "Đang kết nối kênh chat máy chủ — vui lòng chờ giây lát..."
+    );
+    assert.equal(getChatUnavailableMessage("world", true, false, true, false), null);
+    assert.equal(
+      getChatConnectionLabel(false, false, "", true),
+      "Đã đăng nhập · đang kết nối kênh chat máy chủ..."
+    );
+
+    const cloudFetchFn: typeof fetch = (input, init) => {
+      const targetUrl =
+        typeof input === "string" ? new URL(input) : input instanceof URL ? input : new URL(input.url);
+      const apiPath = targetUrl.pathname.replace(/^\/functions\/v1\/pixtel-api/, "") + targetUrl.search;
+      const headers = new Headers(init?.headers);
+      headers.set("Origin", origin);
+      return fetch(`${baseUrl}${apiPath}`, { ...init, headers });
+    };
+
+    const waitUntil = async (pred: () => boolean, label: string, timeoutMs = 4_000) => {
+      const start = Date.now();
+      while (!pred()) {
+        if (Date.now() - start > timeoutMs) throw new Error(`Timed out waiting for: ${label}`);
+        await new Promise((r) => setTimeout(r, 15));
+      }
+    };
+
+    const heroChats: GatewayChatMessage[] = [];
+    const heroErrors: string[] = [];
+    const heroReadyMaps: { mapId: string; count: number }[] = [];
+    const heroClient = new GameGatewayClient(
+      {
+        onStatus: () => {},
+        onReady: (_s, mapId, _inst, _players, msgs) => heroReadyMaps.push({ mapId, count: msgs.length }),
+        onPresence: () => {},
+        onChat: (msg) => heroChats.push(msg),
+        onError: (msg) => heroErrors.push(msg),
+      },
+      undefined,
+      { forceCloudMode: true, cloudFetchFn }
+    );
+    const friendChats: GatewayChatMessage[] = [];
+    const friendClient = new GameGatewayClient(
+      {
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: (msg) => friendChats.push(msg),
+        onError: () => {},
+      },
+      undefined,
+      { forceCloudMode: true, cloudFetchFn }
+    );
+    const allyChats: GatewayChatMessage[] = [];
+    const allyClient = new GameGatewayClient(
+      {
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: (msg) => allyChats.push(msg),
+        onError: () => {},
+      },
+      undefined,
+      { forceCloudMode: true, cloudFetchFn }
+    );
+
+    try {
+      await heroClient.connect("aethel-1", "town", "pixtel-live-auth-token-00001", claim2.sessionLeaseId);
+      await friendClient.connect("aethel-1", "town", "pixtel-live-auth-token-00002");
+      await allyClient.connect("aethel-1", "town", "pixtel-live-auth-token-00003");
+      assert.equal(heroClient.status, "connected");
+      assert.equal(heroReadyMaps[0]?.mapId, "town");
+
+      // World chat + profanity filter + Vietnamese accents preserved
+      assert.equal(heroClient.sendChat("world", "Chào mọi người fuck test"), true);
+      await waitUntil(() => heroChats.some((m) => m.channel === "world"), "world chat delivery");
+      const worldMsg = heroChats.find((m) => m.channel === "world")!;
+      assert.equal(worldMsg.text, "Chào mọi người *** test");
+
+      // World 5s anti-spam cooldown reports friendly error via onError
+      heroClient.sendChat("world", "Gửi liên tiếp lần hai");
+      await waitUntil(() => heroErrors.some((e) => e.includes("5 giây")), "world cooldown error");
+
+      // Area chat & /w Whisper across distinct cloud users + poll sync
+      friendClient.sendChat("area", "Khu vực Town chào bạn");
+      allyClient.sendChat("world", "/w LiveHero Tin mật nè");
+      await waitUntil(
+        () => friendChats.some((m) => m.channel === "area") && allyChats.some((m) => m.channel === "whisper"),
+        "friend area and ally whisper sends"
+      );
+
+      await heroClient.pollCloudHistory(false);
+      assert.ok(heroChats.some((m) => m.text === "Khu vực Town chào bạn"), "Area chat reaches same-map peer via poll");
+      assert.ok(
+        heroChats.some((m) => m.channel === "whisper" && m.senderName === "AllyHero" && m.text === "Tin mật nè"),
+        "/w whisper reaches recipient via Cloud Chat"
+      );
+
+      // Map transition drops Town area history cleanly on new map view
+      heroClient.selectMap("meadow");
+      await waitUntil(() => heroReadyMaps.some((r) => r.mapId === "meadow"), "map switch cloud history reload");
+      const meadowReady = heroReadyMaps.find((r) => r.mapId === "meadow")!;
+      assert.ok(meadowReady.count >= 1, "World/whisper remain visible after map change");
+
+      // Stale X-Session-Lease on Cloud Chat kicks outdated session (409 SESSION_SUPERSEDED)
+      let staleKicked = "";
+      const staleClient = new GameGatewayClient(
+        {
+          onStatus: () => {},
+          onReady: () => {},
+          onPresence: () => {},
+          onChat: () => {},
+          onError: () => {},
+          onKicked: (reason) => {
+            staleKicked = reason;
+          },
+        },
+        undefined,
+        { forceCloudMode: true, cloudFetchFn }
+      );
+      await staleClient.connect("aethel-1", "town", "pixtel-live-auth-token-00001", claim1.sessionLeaseId);
+      staleClient.sendChat("area", "Tin từ phiên cũ");
+      await waitUntil(() => Boolean(staleKicked), "stale lease kick on cloud chat");
+      staleClient.disconnect();
+    } finally {
+      heroClient.disconnect();
+      friendClient.disconnect();
+      allyClient.disconnect();
+    }
+
     // Precheck rate limit returns 429 with Retry-After after burst (>25/min)
     let gotRateLimited = false;
     for (let i = 0; i < 30; i += 1) {
@@ -628,6 +770,6 @@ export async function runAuthTestSuite(results: string[]): Promise<void> {
   }
 
   results.push(
-    "PASS · Cloud Supabase Auth & Session Suite (Username+Email+Password Register, Username/Email Login, Recovery, Auto-Refresh, Guest Upgrade & Lease Fencing)"
+    "PASS · Cloud Supabase Auth, Chat & Session Suite (Username/Email Auth, Recovery, Guest Upgrade, Live Cloud Chat & Lease Fencing)"
   );
 }

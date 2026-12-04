@@ -7,9 +7,6 @@ import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../utils/playerName";
 import {
-  EXPLICIT_API_BASE,
-  EXPLICIT_WS_BASE,
-  SUPABASE_FUNCTIONS_API_BASE,
   hasBackendApi,
   isGatewayWsConfigured,
 } from "../config/api";
@@ -480,6 +477,7 @@ export class HomeScreenUI {
 
   private async _setAccount(account: PlayerAccount | null) {
     this.currentAccount = account;
+    this.game.accountLoggedIn = Boolean(account);
     const backendReady = hasBackendApi();
     this.cloudOnlySessionReady = Boolean(account) && !isGatewayWsConfigured();
     if (account && this.game.saveSys.hasGuestProgress()) {
@@ -527,6 +525,12 @@ export class HomeScreenUI {
         `Đã đăng nhập: ${account.username} · Lưu tiến trình theo tài khoản trên thiết bị (cấu hình VITE_SUPABASE_URL / VITE_API_URL để đồng bộ Cloud).`;
       this.accountStatusEl.style.color = "#70f0b4";
       return;
+    }
+    if (token && !isGatewayWsConfigured()) {
+      const autoServerId = this.serverSelect.value || GameGatewayClient.getLastServerId();
+      void this.game.gateway
+        .connect(autoServerId, this.game.currentMapId, token, this.accountClient.sessionLeaseId)
+        .catch(() => {});
     }
     this.serverPanel.classList.remove("hidden");
     void this._loadServers();
@@ -637,37 +641,13 @@ export class HomeScreenUI {
       const serverId = this.serverSelect.value;
       if (!serverId) throw new Error("Chưa có máy chủ khả dụng.");
 
+      await this.game.gateway.connect(serverId, this.game.currentMapId, token, this.accountClient.sessionLeaseId);
       if (!isGatewayWsConfigured()) {
-        try {
-          localStorage.setItem("pixtel_last_game_server_v1", serverId);
-        } catch {
-          // ignore
-        }
-        this.game.gateway.serverId = serverId;
-        this.game.gateway.updateAccessToken(token, this.accountClient.sessionLeaseId);
         this.cloudOnlySessionReady = true;
-        this.serverStatus.textContent = "Đã chọn cụm máy chủ · Cloud Save Supabase & Co-op P2P [P] sẵn sàng!";
-        this.serverStatus.style.color = "#70f0b4";
-        this._proceedToClassSelect();
-        return;
       }
-
-      try {
-        await this.game.gateway.connect(serverId, this.game.currentMapId, token, this.accountClient.sessionLeaseId);
-        this.serverStatus.textContent = this.game.gateway.statusDetail;
-        this.serverStatus.style.color = "#70f0b4";
-      } catch (gwErr) {
-        if (!EXPLICIT_API_BASE && !EXPLICIT_WS_BASE && Boolean(SUPABASE_FUNCTIONS_API_BASE)) {
-          this.cloudOnlySessionReady = true;
-          this.game.gateway.serverId = serverId;
-          this.game.gateway.updateAccessToken(token, this.accountClient.sessionLeaseId);
-          this.serverStatus.textContent =
-            "Máy chủ Gateway chưa bật cục bộ · đã chuyển sang chế độ Cloud Save Supabase & Co-op P2P [P].";
-          this.serverStatus.style.color = "#70f0b4";
-        } else {
-          throw gwErr;
-        }
-      }
+      this.serverStatus.textContent =
+        this.game.gateway.statusDetail || "Đã kết nối máy chủ · Cloud Chat & Save Supabase sẵn sàng!";
+      this.serverStatus.style.color = "#70f0b4";
       this._proceedToClassSelect();
     } catch (error) {
       this.serverStatus.textContent = error instanceof Error ? error.message : "Không thể kết nối máy chủ.";

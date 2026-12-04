@@ -23,9 +23,14 @@ const SUBSTRING_PROFANITY = [
   "ditme", "duma", "dkm", "dmm", "vcl", "vkl", "concac", "cailon", "daubuoi",
 ];
 
+const TOKEN_PROFANITY = new Set([
+  "dit", "lon", "loz", "cac", "cak", "buoi", "deo", "dm", "dkm", "dmm", "vcl", "vkl", "vl", "cc", "cl", "chode",
+]);
+
 const MAX_SAVE_BYTES = 64 * 1024;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+const MAP_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 function allowedOriginsSet(): Set<string> {
   const extra = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
@@ -73,8 +78,8 @@ function escapeIlike(raw: string): string {
   return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
-function isProfaneUsername(username: string): boolean {
-  const collapsed = username
+function isProfaneToken(raw: string): boolean {
+  const folded = raw
     .toLowerCase()
     .replace(/đ/g, "d")
     .normalize("NFD")
@@ -83,9 +88,46 @@ function isProfaneUsername(username: string): boolean {
     .replace(/3/g, "e")
     .replace(/0/g, "o")
     .replace(/4|@/g, "a")
-    .replace(/\$|5/g, "s")
-    .replace(/[^a-z]/g, "");
-  return SUBSTRING_PROFANITY.some((root) => collapsed.includes(root));
+    .replace(/\$|5/g, "s");
+  const lettersOnly = folded.replace(/[^a-z0-9]/g, "");
+  if (!lettersOnly) return false;
+  if (SUBSTRING_PROFANITY.some((root) => lettersOnly.includes(root))) return true;
+  const words = folded.split(/[^a-z0-9]+/).filter(Boolean);
+  return words.some((w) => TOKEN_PROFANITY.has(w));
+}
+
+function isProfaneUsername(username: string): boolean {
+  return isProfaneToken(username);
+}
+
+function sanitizeAndMaskChatText(raw: string): string {
+  const cleaned = raw
+    .normalize("NFC")
+    .replace(/[\p{Cc}\p{Cf}]/gu, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 240);
+  if (!cleaned) return "";
+  return cleaned
+    .split(/(\s+)/)
+    .map((part) => (!/^\s+$/.test(part) && isProfaneToken(part) ? "***" : part))
+    .join("");
+}
+
+function mapChatRow(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    channel: String(row.channel),
+    serverId: String(row.server_id),
+    mapId: String(row.map_id),
+    instanceId: typeof row.instance_id === "string" ? row.instance_id : "cloud-1",
+    senderId: String(row.sender_id),
+    senderName: String(row.sender_name),
+    ...(typeof row.recipient_name === "string" && row.recipient_name ? { recipientName: row.recipient_name } : {}),
+    text: String(row.body ?? ""),
+    sentAt: row.created_at ? new Date(String(row.created_at)).getTime() : Date.now(),
+  };
 }
 
 function createClients() {
@@ -679,6 +721,248 @@ Deno.serve(async (req: Request) => {
           .eq("relation", relation);
       }
       return json(200, await loadSocial(), cors);
+    }
+
+    if (path === "/api/chat/history" && req.method === "GET") {
+      const serverId = (url.searchParams.get("serverId") ?? "aethel-1").trim() || "aethel-1";
+      const mapId = (url.searchParams.get("mapId") ?? "town").trim() || "town";
+      const serverSummary = GAME_SERVERS.find((s) => s.id === serverId);
+      if (!serverSummary) {
+        return json(404, { error: "Không tìm thấy máy chủ công cộng." }, cors);
+      }
+      if (!MAP_ID_RE.test(mapId)) {
+        return json(400, { error: "Mã bản đồ không hợp lệ." }, cors);
+      }
+
+      const { data: blockRels } = await admin
+        .from("player_relationships")
+        .select("user_id, target_user_id")
+        .eq("relation", "blocked")
+        .or(`user_id.eq.${user.id},target_user_id.eq.${user.id}`);
+      const blockedByMe = new Set<string>();
+      const blockedEither = new Set<string>();
+      for (const rel of blockRels ?? []) {
+        if (rel.user_id === user.id) {
+          blockedByMe.add(rel.target_user_id);
+          blockedEither.add(rel.target_user_id);
+        } else if (rel.target_user_id === user.id) {
+          blockedEither.add(rel.user_id);
+        }
+      }
+
+      const [worldRes, areaRes, whisperRes] = await Promise.all([
+        admin
+          .from("chat_messages")
+          .select("*")
+          .eq("server_id", serverId)
+          .eq("channel", "world")
+          .order("created_at", { ascending: false })
+          .limit(40),
+        admin
+          .from("chat_messages")
+          .select("*")
+          .eq("server_id", serverId)
+          .eq("map_id", mapId)
+          .eq("channel", "area")
+          .order("created_at", { ascending: false })
+          .limit(30),
+        admin
+          .from("chat_messages")
+          .select("*")
+          .eq("server_id", serverId)
+          .eq("channel", "whisper")
+          .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
+          .order("created_at", { ascending: false })
+          .limit(30),
+      ]);
+
+      if (worldRes.error || areaRes.error || whisperRes.error) {
+        return json(503, { error: "Không tải được lịch sử chat lúc này." }, cors);
+      }
+
+      const seen = new Set<string>();
+      const combined: Record<string, unknown>[] = [];
+      for (const row of [...(worldRes.data ?? []), ...(areaRes.data ?? []), ...(whisperRes.data ?? [])]) {
+        const id = String(row.id);
+        if (seen.has(id)) continue;
+        if (blockedEither.has(String(row.sender_id))) continue;
+        seen.add(id);
+        combined.push(row as Record<string, unknown>);
+      }
+      combined.sort((a, b) => new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime());
+      const messages = combined.slice(-80).map((row) => mapChatRow(row));
+      return json(200, {
+        server: serverSummary,
+        userId: user.id,
+        username,
+        messages,
+        blockedUserIds: Array.from(blockedByMe),
+      }, cors);
+    }
+
+    if (path === "/api/chat/send" && req.method === "POST") {
+      const suppliedLease = req.headers.get("x-session-lease");
+      const leaseOk = await checkLeaseOrSupersede(admin, user.id, suppliedLease);
+      if (!leaseOk) {
+        return json(409, {
+          error: "Phiên đăng nhập này đã được thay thế bởi cửa sổ hoặc thiết bị mới.",
+          code: "SESSION_SUPERSEDED",
+        }, cors);
+      }
+
+      const { data: muteRow } = await admin
+        .from("chat_mutes")
+        .select("expires_at, reason")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (muteRow?.expires_at) {
+        const muteUntil = new Date(muteRow.expires_at).getTime();
+        if (muteUntil > Date.now()) {
+          const remainSec = Math.max(1, Math.ceil((muteUntil - Date.now()) / 1_000));
+          return json(403, { error: `Chat của bạn bị tạm khóa thêm ${remainSec} giây: ${muteRow.reason}` }, cors);
+        }
+      }
+
+      const body = (await req.json().catch(() => null)) as {
+        serverId?: unknown;
+        mapId?: unknown;
+        instanceId?: unknown;
+        channel?: unknown;
+        text?: unknown;
+        recipientName?: unknown;
+      } | null;
+      const serverId = typeof body?.serverId === "string" ? body.serverId.trim() || "aethel-1" : "aethel-1";
+      const mapId = typeof body?.mapId === "string" ? body.mapId.trim() || "town" : "town";
+      const instanceId = typeof body?.instanceId === "string" ? body.instanceId.trim().slice(0, 64) || "cloud-1" : "cloud-1";
+      if (!GAME_SERVERS.some((s) => s.id === serverId)) {
+        return json(404, { error: "Không tìm thấy máy chủ công cộng." }, cors);
+      }
+      if (!MAP_ID_RE.test(mapId)) {
+        return json(400, { error: "Mã bản đồ không hợp lệ." }, cors);
+      }
+
+      let channel = typeof body?.channel === "string" ? body.channel.trim() : "";
+      if (channel !== "world" && channel !== "area" && channel !== "whisper") {
+        return json(400, { error: "Kênh chat không hợp lệ." }, cors);
+      }
+      let recipientName = typeof body?.recipientName === "string" ? body.recipientName.trim().slice(0, 20) : "";
+      let rawText = typeof body?.text === "string" ? body.text : "";
+
+      const whisperCmd = /^\/w\s+([A-Za-z0-9_]{3,20})\s+([\s\S]+)$/i.exec(rawText.trim());
+      const replyCmd = /^\/r\s+([\s\S]+)$/i.exec(rawText.trim());
+      if (whisperCmd) {
+        channel = "whisper";
+        recipientName = whisperCmd[1];
+        rawText = whisperCmd[2];
+      } else if (replyCmd) {
+        channel = "whisper";
+        rawText = replyCmd[1];
+        if (!recipientName) {
+          const { data: lastIn } = await admin
+            .from("chat_messages")
+            .select("sender_name")
+            .eq("server_id", serverId)
+            .eq("channel", "whisper")
+            .eq("recipient_id", user.id)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          recipientName = lastIn?.sender_name ?? "";
+          if (!recipientName) {
+            return json(400, { error: "Chưa có tin nhắn thì thầm để trả lời." }, cors);
+          }
+        }
+      }
+
+      const cleanText = sanitizeAndMaskChatText(rawText);
+      if (!cleanText) {
+        return json(400, { error: "Tin nhắn không được để trống." }, cors);
+      }
+
+      const now = Date.now();
+      const { data: recentSent } = await admin
+        .from("chat_messages")
+        .select("channel, created_at")
+        .eq("sender_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(5);
+      if (recentSent && recentSent.length > 0) {
+        if (channel === "world") {
+          const latestWorld = recentSent.find((r) => r.channel === "world");
+          if (latestWorld && now - new Date(latestWorld.created_at).getTime() < 4_800) {
+            return new Response(JSON.stringify({ error: "Chat Thế Giới có thời gian chờ 5 giây." }), {
+              status: 429,
+              headers: { ...cors, "Retry-After": "5", "Content-Type": "application/json; charset=utf-8" },
+            });
+          }
+        }
+        const latestMs = new Date(recentSent[0].created_at).getTime();
+        if (now - latestMs < 950) {
+          return new Response(JSON.stringify({ error: "Bạn đang gửi tin nhắn quá nhanh." }), {
+            status: 429,
+            headers: { ...cors, "Retry-After": "1", "Content-Type": "application/json; charset=utf-8" },
+          });
+        }
+      }
+
+      let recipientId: string | null = null;
+      let resolvedRecipientName: string | null = null;
+      if (channel === "whisper") {
+        if (!USERNAME_RE.test(recipientName)) {
+          return json(400, { error: "Vui lòng nhập tên người chơi nhận thì thầm (3–20 ký tự)." }, cors);
+        }
+        const { data: targetProf } = await admin
+          .from("profiles")
+          .select("id, username")
+          .ilike("username", escapeIlike(recipientName))
+          .limit(1)
+          .maybeSingle();
+        if (!targetProf?.id) {
+          return json(404, { error: `Không tìm thấy người chơi "${recipientName}".` }, cors);
+        }
+        if (targetProf.id === user.id) {
+          return json(400, { error: "Không thể thì thầm với chính mình." }, cors);
+        }
+        const { data: blockPair } = await admin
+          .from("player_relationships")
+          .select("user_id")
+          .eq("relation", "blocked")
+          .or(`and(user_id.eq.${user.id},target_user_id.eq.${targetProf.id}),and(user_id.eq.${targetProf.id},target_user_id.eq.${user.id})`)
+          .limit(1)
+          .maybeSingle();
+        if (blockPair) {
+          return json(403, { error: "Không thể thì thầm với người chơi đã bị chặn." }, cors);
+        }
+        recipientId = targetProf.id;
+        resolvedRecipientName = targetProf.username;
+      }
+
+      const { data: inserted, error: insertErr } = await admin
+        .from("chat_messages")
+        .insert({
+          server_id: serverId,
+          map_id: mapId,
+          instance_id: instanceId,
+          channel,
+          sender_id: user.id,
+          sender_name: username,
+          recipient_id: recipientId,
+          recipient_name: resolvedRecipientName,
+          body: cleanText,
+        })
+        .select("*")
+        .single();
+
+      if (insertErr || !inserted) {
+        return json(503, { error: "Không thể gửi tin nhắn lúc này." }, cors);
+      }
+
+      if (Math.random() < 0.05) {
+        const cutoffIso = new Date(now - 7 * 24 * 60 * 60 * 1_000).toISOString();
+        void admin.from("chat_messages").delete().lt("created_at", cutoffIso);
+      }
+
+      return json(201, { message: mapChatRow(inserted as Record<string, unknown>) }, cors);
     }
 
     if (path === "/api/chat/report" && req.method === "POST") {

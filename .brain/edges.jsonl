@@ -106,6 +106,9 @@
 {"created": "2026-12-04T08:44:42.196543+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "decision:20261204084442-unify-admin-backend-url", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:44:42.196543+00:00", "dst": "file:src/net/accountClient.ts", "note": "", "schema_version": 1, "src": "decision:20261204084442-unify-admin-backend-url", "type": "implements", "weight": 1.0}
 {"created": "2026-12-04T08:44:42.196543+00:00", "dst": "file:supabase/functions/pixtel-api/index.ts", "note": "", "schema_version": 1, "src": "decision:20261204084442-unify-admin-backend-url", "type": "implements", "weight": 1.0}
+{"created": "2026-12-04T09:08:14.328367+00:00", "dst": "decision:20261204084442-unify-admin-backend-url", "note": "", "schema_version": 1, "src": "decision:20261204090814-cloud-supabase-realtime-chat", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T09:08:14.328367+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "decision:20261204090814-cloud-supabase-realtime-chat", "type": "implements", "weight": 1.0}
+{"created": "2026-12-04T09:08:14.328367+00:00", "dst": "file:supabase/functions/pixtel-api/index.ts", "note": "", "schema_version": 1, "src": "decision:20261204090814-cloud-supabase-realtime-chat", "type": "implements", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -161,7 +164,7 @@
 {"created": "2026-12-01T08:05:51.749179+00:00", "dst": "file:src/systems/saveSystem.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:34:50.394917+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:57:55.956328+00:00", "dst": "file:src/world/mapInstanceLayout.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
-{"created": "2026-12-04T08:44:41.716089+00:00", "dst": "file:supabase/functions/pixtel-api/index.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T09:08:13.817524+00:00", "dst": "file:supabase/functions/pixtel-api/index.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:00:19.353687+00:00", "dst": "file:supabase/migrations/20261201080000_service_role_player_data_grants.sql", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:07:11.036763+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:GEMINI.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:43:59.418737+00:00", "dst": "bug:20261201073008-chat-panel-hidden-for", "note": "", "schema_version": 1, "src": "file:README.md", "type": "relates_to", "weight": 1.0}
@@ -324,6 +327,7 @@
 {"created": "2026-12-01T08:50:03.022889+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:44:39.985570+00:00", "dst": "file:server/playerDataRepository.ts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T07:46:42.388095+00:00", "dst": "file:server/superAdminAuth.ts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "depends_on", "weight": 1.0}
+{"created": "2026-12-04T09:08:11.203087+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/net/protocol.ts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T08:44:39.525221+00:00", "dst": "file:server/playerDataRepository.ts", "note": "", "schema_version": 1, "src": "file:server/inMemoryRepository.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-12-04T07:18:36.841615+00:00", "dst": "file:server/playerDataRepository.ts", "note": "", "schema_version": 1, "src": "file:server/inMemoryRepository.ts", "type": "relates_to", "weight": 1.0}
@@ -495,6 +499,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/systems/questSystem.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T08:05:47.487857+00:00", "dst": "file:src/systems/saveSystem.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/systems/saveSystem.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-04T09:08:11.663100+00:00", "dst": "file:src/ui/ChatPanel.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T09:24:49.356649+00:00", "dst": "file:src/ui/QuestJournalModal.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/ui/TutorialModal.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T15:26:14.101389+00:00", "dst": "file:src/utils/playerName.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
@@ -638,6 +643,7 @@
 {"created": "2026-12-04T05:37:26.441211+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:02.109769+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:44:36.560535+00:00", "dst": "file:src/net/protocol.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "depends_on", "weight": 1.0}
+{"created": "2026-12-04T09:08:12.114643+00:00", "dst": "file:supabase/functions/pixtel-api/index.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T08:44:36.094596+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/mailboxClient.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T07:18:36.346600+00:00", "dst": "file:src/ui/MailboxModal.ts", "note": "", "schema_version": 1, "src": "file:src/net/mailboxClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T07:18:35.858273+00:00", "dst": "decision:20261204071813-implement-serverauthoritative-mailbox-rbac", "note": "", "schema_version": 1, "src": "file:src/net/mailboxTypes.ts", "type": "relates_to", "weight": 1.0}
@@ -741,6 +747,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/types/item.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T06:23:22.402009+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:src/ui/ChatPanel.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:28:35.442605+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:src/ui/ChatPanel.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T09:08:12.576053+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/ui/ChatPanel.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-01T06:10:31.625033+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/ui/ChatPanel.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:37:34.107418+00:00", "dst": "decision:20261125142812-epic-pixelgrid-title-screen", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:38:08.569551+00:00", "dst": "decision:20261125143734-blockpixel-logo-lettering", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "relates_to", "weight": 1.0}
@@ -860,6 +867,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/graphics/pixelfxHeroModels.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T08:44:37.628254+00:00", "dst": "file:src/net/accountClient.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "depends_on", "weight": 1.0}
+{"created": "2026-12-04T09:08:13.000884+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-01T06:23:24.589165+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T00:51:25.732656+00:00", "dst": "file:src/systems/saveSystem.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:04.800383+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
@@ -1344,6 +1352,7 @@
 {"created": "2026-12-04T08:44:32.158530+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/config.toml", "type": "implements", "weight": 1.0}
 {"created": "2026-12-01T05:57:15.264809+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/config.toml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:44:33.114566+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/index.ts", "type": "implements", "weight": 1.0}
+{"created": "2026-12-04T09:08:10.818772+00:00", "dst": "file:supabase/migrations/20261204093000_cloud_chat_messages.sql", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/index.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-01T05:57:15.713391+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201060000_player_profiles_and_cloud_saves.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:20.319565+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201070000_gateway_social_moderation.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:00:17.723198+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201080000_service_role_player_data_grants.sql", "type": "relates_to", "weight": 1.0}
@@ -1351,12 +1360,14 @@
 {"created": "2026-12-04T07:46:41.367943+00:00", "dst": "file:server/superAdminAuth.ts", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204020000_github_super_admin_oauth.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:30:15.781591+00:00", "dst": "file:supabase/migrations/20261204020000_github_super_admin_oauth.sql", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204030000_oauth_profile_trigger_compat.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:44:32.663613+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204083000_account_session_leases.sql", "type": "implements", "weight": 1.0}
+{"created": "2026-12-04T09:08:10.411061+00:00", "dst": "file:supabase/functions/pixtel-api/index.ts", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204093000_cloud_chat_messages.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:16.132070+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/seed.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:16.670272+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:20.967128+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:00:18.635634+00:00", "dst": "file:supabase/migrations/20261201080000_service_role_player_data_grants.sql", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T07:46:46.889518+00:00", "dst": "file:supabase/migrations/20261204020000_github_super_admin_oauth.sql", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "tests", "weight": 1.0}
 {"created": "2026-12-04T08:44:40.460750+00:00", "dst": "file:src/net/accountClient.ts", "note": "", "schema_version": 1, "src": "file:tests/authTests.ts", "type": "tests", "weight": 1.0}
+{"created": "2026-12-04T09:08:13.403008+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:tests/authTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.403808+00:00", "dst": "file:src/data/enemies.ts", "note": "", "schema_version": 1, "src": "file:tests/batchProductionTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.403808+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:tests/batchProductionTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:32:00.381594+00:00", "dst": "bug:20261201013156-keep-tutorialstep-tests-on", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}

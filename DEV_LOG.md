@@ -9,10 +9,13 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9.3` — Hoàn thiện **Cloud Supabase Auth (`pixtel-api` Edge Function), Đăng Ký Username + Password + Email Khôi Phục, Đăng Nhập Username/Email, Quên/Đặt Lại Mật Khẩu, Session Lease Chống Đăng Nhập Trùng & Cloud Save Trực Tiếp Trên Supabase**, hợp nhất trọn vẹn cùng **Production Auth Fallback + Admin Backend URL Connector (`v3.9.2`)**, **Final Super Admin GitHub OAuth (`v3.9.1`)**, Phase A/B/C và **Phase Đồ Họa PA 1**.
-- **Mốc code trên `main`:** Combat Rhythm `3692b71`, Phase 4 map/Gateway (`43c5e18`), CI lockfile (`c533da3`), Render hardening (`af10020`), Mailbox + Admin Dashboard + QA (`0a23bab`), GitHub OAuth Super Admin (`04dad0a`), Phase Đồ Họa PA 1 + Main sync (`f300c1c`), Admin Backend Connector + OAuth Trigger Compat (`5b3e1a1`), Cloud Supabase `pixtel-api` & Session Leases (`v3.9.3`, `2026-12-04`)
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9.4` — Hoàn thiện **Cloud Supabase Realtime Chat (Thế Giới, Khu Vực, Thì Thầm `/w`, `/r`) & Presence** chạy trực tiếp qua `pixtel-api` Edge Function (`v3`) + Supabase Realtime, sửa dứt điểm lỗi báo *"cần đăng nhập và kết nối máy chủ"* sau khi đăng nhập trên GitHub Pages, nối tiếp **Cloud Supabase Auth (`v3.9.3`)**, **Admin Backend URL Connector (`v3.9.2`)**, **Final Super Admin GitHub OAuth (`v3.9.1`)**, Phase A/B/C và **Phase Đồ Họa PA 1**.
+- **Mốc code trên `main`:** Combat Rhythm `3692b71`, Phase 4 map/Gateway (`43c5e18`), CI lockfile (`c533da3`), Render hardening (`af10020`), Mailbox + Admin Dashboard + QA (`0a23bab`), GitHub OAuth Super Admin (`04dad0a`), Phase Đồ Họa PA 1 + Main sync (`f300c1c`), Admin Backend Connector (`5b3e1a1`), Cloud Supabase Auth (`90b74fc`), Cloud Realtime Chat (`v3.9.4`, `2026-12-04`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **PIXTEL v3.9.4 — Cloud Supabase Realtime Chat & Presence (`pixtel-api` v3 + `public.chat_messages`):**
+    - Bổ sung bảng `public.chat_messages` (`supabase/migrations/20261204093000_cloud_chat_messages.sql`) bật RLS + chặn người bị block + xuất bản `supabase_realtime`, cùng cặp API `GET /api/chat/history` & `POST /api/chat/send` trên cả `pixtel-api` (deploy v3 live) và `server/coopServer.ts`.
+    - Nâng cấp `GameGatewayClient` (`src/net/gameGatewayClient.ts`) chạy song song **Cloud Gateway Mode** (Supabase Realtime `postgres_changes` + `broadcast` + `presence` kèm HTTP polling fallback 6s và lọc thô tục/chống spam 1s & 5s kênh Thế Giới/`X-Session-Lease`) khi không có Dedicated WebSocket, tự động kết nối ngay trong `HomeScreen.ts` sau khi đăng nhập và cập nhật trạng thái chính xác trong `ChatPanel.ts`.
   - **PIXTEL v3.9.3 — Cloud Supabase Auth (`pixtel-api` Edge Function), Username/Email Login, Password Recovery & Session Leases:**
     - Đã áp dụng đồng bộ tất cả migrations (`20261204010000_mailbox_and_admin_system`, `20261204020000_github_super_admin_oauth`, `20261204030000_oauth_profile_trigger_compat`, `20261204083000_account_session_leases`) lên Supabase project `PixTel Database` (`evdjkyqvohdisonvhfmv`, 18/18 bảng `public.*` bật RLS sạch).
     - Deploy sống **Supabase Edge Function `pixtel-api`** (`supabase/functions/pixtel-api/index.ts`, `verify_jwt = false`) và tự động fallback `API_BASE` → `${VITE_SUPABASE_URL}/functions/v1/pixtel-api` trong `src/config/api.ts`, giữ nguyên runtime Backend URL override cho Admin (`getDedicatedServerApiBase` / `hasDedicatedServerApi`) và `isGatewayWsConfigured()` cho chế độ Cloud-only trên GitHub Pages.
@@ -101,6 +104,29 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 16:07] — Antigravity — Sửa Lỗi "Cần đăng nhập để chat" Sau Khi Đăng Nhập: Cloud Supabase Realtime Chat & Presence (`PIXTEL v3.9.4`)
+- **Commit / Branch:** `main`
+- **Giai đoạn / Version:** `PIXTEL v3.9.4` — Cloud Supabase Chat (`pixtel-api` v3 + Realtime `public.chat_messages`)
+- **Đã làm (Done):**
+  - **Nguyên nhân gốc:** Dù Auth & Cloud Save đã chạy trên Supabase Edge Function `pixtel-api`, `GameGatewayClient` chỉ kết nối qua WebSocket `VITE_WS_URL` nên khi mở trên GitHub Pages (`!isGatewayWsConfigured()`), `HomeScreen.ts` bỏ qua bước `gateway.connect(...)` khiến `gateway.status === "offline"`, làm `ChatPanel.ts` báo *"Chat công cộng cần đăng nhập và kết nối máy chủ."* ngay cả khi đã đăng nhập.
+  - **Database & Backend (`20261204093000_cloud_chat_messages.sql`, `pixtel-api` v3, `server/coopServer.ts`):**
+    - Tạo & áp dụng migration `public.chat_messages` bật RLS + policy chỉ đọc tin nhắn hợp lệ và ẩn người bị chặn, kích hoạt `supabase_realtime`, Security Advisor đạt 0 lỗi RLS.
+    - Thêm `GET /api/chat/history` (tải `world` + `area` theo map + `whisper` kèm lọc `player_relationships` block) và `POST /api/chat/send` (hỗ trợ `/w`, `/r`, kiểm tra `chat_mutes`, lọc từ thô tục bảo toàn dấu tiếng Việt, chống spam 5 giây Thế Giới / 1 giây chung trả `429 Retry-After`, và `X-Session-Lease` `409 SESSION_SUPERSEDED`) trên cả `pixtel-api` (đã deploy v3 live) lẫn `server/coopServer.ts`.
+  - **Client (`src/game.ts`, `src/net/gameGatewayClient.ts`, `src/ui/ChatPanel.ts`, `src/ui/HomeScreen.ts`):**
+    - Bổ sung **Cloud Gateway Mode** cho `GameGatewayClient`: tự chạy qua `pixtel-api` + Supabase Realtime (`postgres_changes`, `broadcast` chat & presence, 6s polling fallback) khi không có Dedicated WebSocket hoặc khi local WS chưa bật; hỗ trợ chuyển map `selectMap()` và đá phiên cũ nếu `409 SESSION_SUPERSEDED`.
+    - `HomeScreen.ts` tự động kết nối `GameGatewayClient` ngay khi đăng nhập / khôi phục phiên để `ChatPanel` sẵn sàng ngay khi vào game; `ChatPanel.ts` nhận biết `accountLoggedIn` + `gatewayConnecting` và tự gọi `reconnectIfConfigured()` khi cần.
+  - **Kiểm thử (`tests/authTests.ts`):** Mở rộng Suite 35 kiểm chứng `ChatPanel` status/unavailable messages và 3 client Cloud `GameGatewayClient` nói chuyện World/Area/Whisper, lọc thô tục, cooldown 5s Thế Giới, cô lập kênh Khu Vực khi đổi map và `onKicked` khi lease cũ gửi tin.
+- **File chính đã sửa / thêm:** `supabase/migrations/20261204093000_cloud_chat_messages.sql`, `supabase/functions/pixtel-api/index.ts`, `server/coopServer.ts`, `src/game.ts`, `src/net/gameGatewayClient.ts`, `src/ui/ChatPanel.ts`, `src/ui/HomeScreen.ts`, `tests/authTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm run typecheck` — PASS (`0` lỗi client + server).
+  - `npm test` — **ALL 40/40 FEATURE SUITES PASSED CLEANLY!**
+  - `npm run build` — PASS (`279` modules, `dist/index.html` `main 252.25 kB / gzip 74.17 kB`).
+  - `npm run build:server` — PASS (`dist-server/coopServer.mjs 415.1kb`).
+  - `node scripts/check-secrets.mjs` — PASS (`437` files checked, `0` findings).
+  - Supabase `pixtel-api` v3 live `ACTIVE` (`verify_jwt = false`), `cloud_chat_messages` migration applied (`0` RLS lints).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Không gây breaking change; hoàn toàn tương thích ngược với WebSocket Gateway server riêng (`VITE_WS_URL`) và chữ ký 3 tham số cũ của `getChatUnavailableMessage` / `getChatConnectionLabel`.
+- **Gợi ý bước tiếp theo (Next Steps):** Truy cập bản deploy GitHub Pages sau khi Actions build xong, đăng nhập rồi gửi tin nhắn ở các tab **Thế Giới / Khu Vực / Thì Thầm**.
 
 ### [2026-12-04 15:45] — Antigravity — Hoàn Thiện Cloud Supabase Auth (`pixtel-api` Edge Function), Đăng Ký Username+Email+Password, Khôi Phục Mật Khẩu & Session Lease (`PIXTEL v3.9.3`)
 - **Commit / Branch:** `main` (hợp nhất từ `5b3e1a1` cùng `bb8b587`)

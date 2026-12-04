@@ -221,7 +221,10 @@ function maskBannedWords(value: string, bannedWords: readonly string[]): string 
     const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     result = result.replace(new RegExp(escaped, "giu"), (match) => "*".repeat(match.length));
   }
-  return result;
+  return result
+    .split(/(\s+)/)
+    .map((segment) => (!/^\s+$/.test(segment) && isProfanePlayerName(segment) ? "***" : segment))
+    .join("");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -310,6 +313,9 @@ export function startCoopServer(
   const recentGatewayJoinAt = new Map<string, number>();
   const activeAccountSessions = new Map<string, { leaseId: string; claimedAt: number; gatewayPeer: ConnectedPeer | null }>();
   const chatHistory = new Map<string, GatewayChatMessage[]>();
+  const httpWhisperHistory = new Map<string, GatewayChatMessage[]>();
+  const httpChatCooldowns = new Map<string, { lastChatAt: number; lastWorldChatAt: number }>();
+  const httpLastWhisperFrom = new Map<string, { userId: string; username: string }>();
   const reportLimits = new Map<string, { startedAt: number; count: number }>();
   const ipApiLimiter = new SlidingWindowRateLimiter(300, 60_000);
   const precheckIpLimiter = new SlidingWindowRateLimiter(25, 60_000);
@@ -1428,6 +1434,199 @@ export function startCoopServer(
           friends: socialResponse(social.friends),
           blocked: social.blocked,
         });
+        return;
+      }
+      if (req.method === "GET" && path === "/api/chat/history") {
+        const serverId = (requestUrl.searchParams.get("serverId") ?? "aethel-1").trim() || "aethel-1";
+        const mapId = (requestUrl.searchParams.get("mapId") ?? "town").trim() || "town";
+        const instanceId = (requestUrl.searchParams.get("instanceId") ?? "cloud-1").trim() || "cloud-1";
+        const summary = serverSummary(serverId);
+        if (!summary) {
+          respond(res, 404, { error: "Không tìm thấy máy chủ công cộng." });
+          return;
+        }
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(mapId)) {
+          respond(res, 400, { error: "Mã bản đồ không hợp lệ." });
+          return;
+        }
+        const blockedByMe = new Set<string>();
+        if (socialRepositoryAvailable() && repository.getSocialData) {
+          const social = await repository.getSocialData(context.userId);
+          for (const b of social.blocked) blockedByMe.add(b.userId);
+        }
+        const worldMessages = chatHistory.get(chatHistoryKey(serverId, "world", "")) ?? [];
+        const areaMessages = chatHistory.get(chatHistoryKey(serverId, "area", mapId, instanceId)) ?? [];
+        const whispers = (httpWhisperHistory.get(context.userId) ?? []).filter((m) => m.serverId === serverId);
+        const combined = [...worldMessages, ...areaMessages, ...whispers]
+          .filter((m) => !blockedByMe.has(m.senderId))
+          .sort((a, b) => a.sentAt - b.sentAt)
+          .slice(-80);
+        respond(res, 200, {
+          server: summary,
+          userId: context.userId,
+          username: context.username,
+          messages: combined,
+          blockedUserIds: Array.from(blockedByMe),
+        });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/chat/send") {
+        const activeLease = activeAccountSessions.get(context.userId);
+        const suppliedLease = typeof req.headers["x-session-lease"] === "string"
+          ? req.headers["x-session-lease"].trim()
+          : "";
+        if (activeLease && suppliedLease && suppliedLease !== activeLease.leaseId) {
+          respond(res, 409, {
+            error: "Phiên đăng nhập này đã được thay thế bởi cửa sổ hoặc thiết bị mới.",
+            code: "SESSION_SUPERSEDED",
+          });
+          return;
+        }
+        const activeMute = await repository.getActiveChatMute?.(context.userId);
+        if (activeMute && activeMute.expiresAt > Date.now()) {
+          const remainSec = Math.max(1, Math.ceil((activeMute.expiresAt - Date.now()) / 1_000));
+          respond(res, 403, { error: `Chat của bạn bị tạm khóa thêm ${remainSec} giây: ${activeMute.reason}` });
+          return;
+        }
+        const body: unknown = await readRequestBody(req, 2_048);
+        const serverId = isRecord(body) && typeof body.serverId === "string" ? body.serverId.trim() || "aethel-1" : "aethel-1";
+        const mapId = isRecord(body) && typeof body.mapId === "string" ? body.mapId.trim() || "town" : "town";
+        const instanceId = isRecord(body) && typeof body.instanceId === "string" ? body.instanceId.trim().slice(0, 64) || "cloud-1" : "cloud-1";
+        if (!serverSummary(serverId)) {
+          respond(res, 404, { error: "Không tìm thấy máy chủ công cộng." });
+          return;
+        }
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(mapId)) {
+          respond(res, 400, { error: "Mã bản đồ không hợp lệ." });
+          return;
+        }
+        let channel = isRecord(body) && typeof body.channel === "string" ? (body.channel as GatewayChatChannel) : ("world" as GatewayChatChannel);
+        if (channel !== "world" && channel !== "area" && channel !== "whisper") {
+          respond(res, 400, { error: "Kênh chat không hợp lệ." });
+          return;
+        }
+        let recipientName = isRecord(body) && typeof body.recipientName === "string" ? body.recipientName.trim().slice(0, 20) : "";
+        let text = sanitizeChatText(isRecord(body) ? body.text : "");
+        const whisperCommand = /^\/w\s+([A-Za-z0-9_]{3,20})\s+([\s\S]+)$/i.exec(text);
+        const replyCommand = /^\/r\s+([\s\S]+)$/i.exec(text);
+        if (whisperCommand) {
+          channel = "whisper";
+          recipientName = whisperCommand[1];
+          text = sanitizeChatText(whisperCommand[2]);
+        } else if (replyCommand) {
+          channel = "whisper";
+          const lastTarget = httpLastWhisperFrom.get(context.userId);
+          if (!lastTarget) {
+            respond(res, 400, { error: "Chưa có tin nhắn thì thầm để trả lời." });
+            return;
+          }
+          recipientName = lastTarget.username;
+          text = sanitizeChatText(replyCommand[1]);
+        }
+        if (!text) {
+          respond(res, 400, { error: "Tin nhắn không được để trống." });
+          return;
+        }
+        const now = Date.now();
+        const cooldown = httpChatCooldowns.get(context.userId) ?? { lastChatAt: 0, lastWorldChatAt: 0 };
+        if (channel === "world" && now - cooldown.lastWorldChatAt < WORLD_CHAT_COOLDOWN_MS) {
+          res.setHeader("Retry-After", "5");
+          respond(res, 429, { error: "Chat Thế Giới có thời gian chờ 5 giây." });
+          return;
+        }
+        if (now - cooldown.lastChatAt < CHAT_RATE_LIMIT_MS) {
+          res.setHeader("Retry-After", "1");
+          respond(res, 429, { error: "Bạn đang gửi tin nhắn quá nhanh." });
+          return;
+        }
+        text = maskBannedWords(text, bannedWords);
+
+        let targetContact: SocialContact | null = null;
+        if (channel === "whisper") {
+          if (!/^[A-Za-z0-9_]{3,20}$/.test(recipientName)) {
+            respond(res, 400, { error: "Vui lòng nhập tên người chơi nhận thì thầm (3–20 ký tự)." });
+            return;
+          }
+          targetContact = (await repository.findUserIdByUsername?.(recipientName)) ?? (() => {
+            const online = Array.from(gatewayPeers).find(
+              (p) =>
+                p.gateway?.serverId === serverId &&
+                p.gateway.username.toLocaleLowerCase() === recipientName.toLocaleLowerCase()
+            );
+            return online?.gateway
+              ? { userId: online.gateway.userId, username: online.gateway.username }
+              : null;
+          })();
+          if (!targetContact) {
+            respond(res, 404, { error: `Không tìm thấy người chơi "${recipientName}".` });
+            return;
+          }
+          if (targetContact.userId === context.userId) {
+            respond(res, 400, { error: "Không thể thì thầm với chính mình." });
+            return;
+          }
+          if (socialRepositoryAvailable() && repository.getSocialData) {
+            const mySocial = await repository.getSocialData(context.userId);
+            const targetSocial = await repository.getSocialData(targetContact.userId);
+            if (
+              mySocial.blocked.some((b) => b.userId === targetContact!.userId) ||
+              targetSocial.blocked.some((b) => b.userId === context.userId)
+            ) {
+              respond(res, 403, { error: "Không thể thì thầm với người chơi đã bị chặn." });
+              return;
+            }
+          }
+          recipientName = targetContact.username;
+        }
+
+        cooldown.lastChatAt = now;
+        if (channel === "world") cooldown.lastWorldChatAt = now;
+        httpChatCooldowns.set(context.userId, cooldown);
+
+        const message: GatewayChatMessage = {
+          id: randomUUID(),
+          channel,
+          serverId,
+          mapId,
+          instanceId,
+          senderId: context.userId,
+          senderName: context.username,
+          ...(channel === "whisper" ? { recipientName } : {}),
+          text,
+          sentAt: now,
+        };
+
+        if (channel === "whisper" && targetContact) {
+          for (const uid of [context.userId, targetContact.userId]) {
+            const list = httpWhisperHistory.get(uid) ?? [];
+            list.push(message);
+            if (list.length > 50) list.splice(0, list.length - 50);
+            httpWhisperHistory.set(uid, list);
+          }
+          httpLastWhisperFrom.set(targetContact.userId, { userId: context.userId, username: context.username });
+          httpLastWhisperFrom.set(context.userId, { userId: targetContact.userId, username: targetContact.username });
+          for (const peer of gatewayPeers) {
+            if (
+              peer.gateway &&
+              peer.gateway.serverId === serverId &&
+              (peer.gateway.userId === context.userId || peer.gateway.userId === targetContact.userId)
+            ) {
+              sendTo(peer.ws, { op: "gateway_chat", message });
+            }
+          }
+          respond(res, 201, { message });
+          return;
+        }
+
+        addChatHistory(message);
+        for (const peer of gatewayPeers) {
+          const ts = peer.gateway;
+          if (!ts || ts.serverId !== serverId) continue;
+          if (channel === "area" && (ts.mapId !== mapId || ts.instanceId !== instanceId)) continue;
+          if (ts.blockedUserIds.has(context.userId)) continue;
+          sendTo(peer.ws, { op: "gateway_chat", message });
+        }
+        respond(res, 201, { message });
         return;
       }
       if (req.method === "POST" && path === "/api/chat/report") {
