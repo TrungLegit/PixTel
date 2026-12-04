@@ -77,6 +77,12 @@ import {
   type GuildJoinMode,
   type GuildRole,
 } from "../src/data/guildConfig";
+import {
+  MailboxError,
+  MailboxService,
+  MemoryMailboxStore,
+  type MailboxStore,
+} from "./mailboxService";
 
 interface ConnectedPeer {
   id: string;
@@ -103,6 +109,7 @@ interface GatewaySession {
   lastWhisperFrom: { userId: string; username: string } | null;
   blockedUserIds: Set<string>;
   mutedUntil: number;
+  lastSaveSyncVersion: number;
 }
 
 interface CoopRoom {
@@ -120,6 +127,7 @@ export interface RunningCoopServer {
   guildVaultService: GuildVaultService;
   guildMissionService: GuildMissionService;
   guildChatRouter: GuildChatRouter;
+  mailboxService: MailboxService;
   close: () => Promise<void>;
 }
 
@@ -143,6 +151,9 @@ export interface CoopServerOptions {
   guildVaultService?: GuildVaultService;
   guildMissionService?: GuildMissionService;
   guildChatRouter?: GuildChatRouter;
+  mailboxStore?: MailboxStore;
+  mailboxService?: MailboxService;
+  mailboxClock?: () => number;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -331,6 +342,39 @@ function readRequestBody(req: http.IncomingMessage, maxBytes = MAX_SAVE_BYTES + 
   });
 }
 
+function readOptionalJsonBody(req: http.IncomingMessage, maxBytes = 4_096): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let tooLarge = false;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        tooLarge = true;
+        return;
+      }
+      if (!tooLarge) chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (tooLarge) {
+        reject(Object.assign(new Error("Request body is too large."), { statusCode: 413 }));
+        return;
+      }
+      const raw = Buffer.concat(chunks).toString("utf8").trim();
+      if (!raw) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(Object.assign(new Error("Invalid JSON request body."), { statusCode: 400 }));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
 function isLoopbackAddress(address: string | undefined): boolean {
   if (!address) return false;
   const normalized = address.startsWith("::ffff:") ? address.slice(7) : address;
@@ -374,6 +418,55 @@ export function startCoopServer(
 
   const findGatewayPeerByUserId = (userId: string): ConnectedPeer | undefined =>
     Array.from(gatewayPeers).find((peer) => peer.gateway?.userId === userId);
+
+  const pushGatewaySaveSync = (
+    userId: string,
+    save: unknown,
+    version: number,
+    reason: string,
+    nowMs: number
+  ) => {
+    const peer = findGatewayPeerByUserId(userId);
+    if (!peer?.gateway || peer.ws.readyState !== WebSocket.OPEN) return;
+    if (version <= peer.gateway.lastSaveSyncVersion) return;
+    const sanitized = sanitizeSaveData(save);
+    if (!sanitized) return;
+    peer.gateway.lastSaveSyncVersion = version;
+    peer.ws.send(
+      JSON.stringify({
+        op: "save_sync",
+        save: sanitized,
+        version,
+        updatedAt: new Date(nowMs).toISOString(),
+        reason,
+      } satisfies WsServerToClientMsg)
+    );
+  };
+
+  const mailboxClock = options.mailboxClock ?? (() => Date.now());
+  const repoMailboxStore = options.mailboxStore ?? repository?.getMailboxStore?.() ?? null;
+  const defaultMailboxStore: MailboxStore =
+    repoMailboxStore ??
+    new MemoryMailboxStore({
+      saveAdapter: repository
+        ? {
+            getSave: async (userId, slot) => {
+              const rec = await repository.getSave(userId, slot);
+              if (!rec) return null;
+              const cleaned = sanitizeSaveData(rec.save);
+              if (!cleaned) return null;
+              return { save: cleaned, version: rec.version, updatedAt: rec.updatedAt };
+            },
+            putSave: async (userId, slot, save, expectedVersion, idempotencyKey) =>
+              repository.putSave(userId, slot, save, expectedVersion, idempotencyKey),
+          }
+        : undefined,
+    });
+  const mailboxService =
+    options.mailboxService ??
+    new MailboxService(defaultMailboxStore, {
+      nowProvider: mailboxClock,
+    });
 
   const consumePendingTradeRequestId = (userId: string): string | undefined => {
     const queue = pendingWsTradeRequests.get(userId);
@@ -1036,8 +1129,12 @@ export function startCoopServer(
           return;
         }
         try {
-          const removed = await repository.cleanupExpiredIdempotencyKeys();
-          respond(res, 200, { removed });
+          const baseRemoved = await repository.cleanupExpiredIdempotencyKeys();
+          const mailboxRemoved =
+            options.mailboxStore || !repository.getMailboxStore
+              ? ((await defaultMailboxStore.cleanupExpiredIdempotencyKeys?.()) ?? 0)
+              : 0;
+          respond(res, 200, { removed: baseRemoved + mailboxRemoved });
         } catch (error) {
           console.error("Save idempotency cleanup failed:", error);
           respond(res, 503, { error: "Không thể hoàn tất dọn dữ liệu." });
@@ -1054,8 +1151,12 @@ export function startCoopServer(
           respond(res, 401, { error: "Không có quyền chạy bảo trì." });
           return;
         }
-        const removed = await repository.cleanupExpiredIdempotencyKeys();
-        respond(res, 200, { removed });
+        const baseRemoved = await repository.cleanupExpiredIdempotencyKeys();
+        const mailboxRemoved =
+          options.mailboxStore || !repository.getMailboxStore
+            ? ((await defaultMailboxStore.cleanupExpiredIdempotencyKeys?.()) ?? 0)
+            : 0;
+        respond(res, 200, { removed: baseRemoved + mailboxRemoved });
         return;
       }
       if (req.method === "POST" && path === "/api/internal/chat/mutes") {
@@ -2178,8 +2279,87 @@ export function startCoopServer(
           return;
         }
       }
+      const parseMailboxClaimParams = async (): Promise<{ idempotencyKey: string; characterSlot: number } | null> => {
+        const idempotencyKey = req.headers["idempotency-key"];
+        if (typeof idempotencyKey !== "string" || !isUuid(idempotencyKey)) {
+          respond(res, 400, {
+            error: "Idempotency-Key phải là UUID hợp lệ.",
+            code: "MAIL_INVALID_INPUT",
+          });
+          return null;
+        }
+        const body = await readOptionalJsonBody(req, 2_048);
+        const slotRaw = isRecord(body) && body.slot !== undefined
+          ? body.slot
+          : (requestUrl.searchParams.get("slot") ?? 1);
+        const characterSlot = Number(slotRaw);
+        if (!Number.isInteger(characterSlot) || characterSlot < 1 || characterSlot > maxCharacters) {
+          respond(res, 400, {
+            error: `Nhân vật phải nằm trong ô 1–${maxCharacters}.`,
+            code: "MAIL_INVALID_INPUT",
+          });
+          return null;
+        }
+        return { idempotencyKey, characterSlot };
+      };
+      if (req.method === "GET" && path === "/api/mail") {
+        const includeExpired =
+          requestUrl.searchParams.get("includeExpired") === "1" ||
+          requestUrl.searchParams.get("includeExpired") === "true";
+        const result = await mailboxService.listMail(context.userId, undefined, { includeExpired });
+        respond(res, 200, result);
+        return;
+      }
+      if (req.method === "POST" && path === "/api/mail/claim-all") {
+        const claimParams = await parseMailboxClaimParams();
+        if (!claimParams) return;
+        const result = await mailboxService.claimAllEligible(
+          context.userId,
+          claimParams.idempotencyKey,
+          undefined,
+          claimParams.characterSlot
+        );
+        if (
+          result.claimedMailCount > 0 ||
+          result.totalClaimedGold > 0 ||
+          result.totalClaimedItems.length > 0 ||
+          result.results.some((entry) => entry.transferred)
+        ) {
+          pushGatewaySaveSync(context.userId, result.save, result.version, "mailbox", mailboxClock());
+        }
+        respond(res, 200, result);
+        return;
+      }
+      const mailRouteMatch = /^\/api\/mail\/([^/]+)\/(read|claim)$/.exec(path);
+      if (req.method === "POST" && mailRouteMatch) {
+        const mailId = decodeURIComponent(mailRouteMatch[1]!);
+        const mailAction = mailRouteMatch[2];
+        if (mailAction === "read") {
+          const mail = await mailboxService.markRead(context.userId, mailId);
+          respond(res, 200, { mail });
+          return;
+        }
+        const claimParams = await parseMailboxClaimParams();
+        if (!claimParams) return;
+        const result = await mailboxService.claimMail(
+          context.userId,
+          mailId,
+          claimParams.idempotencyKey,
+          undefined,
+          claimParams.characterSlot
+        );
+        if (result.transferred) {
+          pushGatewaySaveSync(context.userId, result.save, result.version, "mailbox", mailboxClock());
+        }
+        respond(res, 200, result);
+        return;
+      }
       respond(res, 404, { error: "Not found." });
     } catch (error) {
+      if (error instanceof MailboxError) {
+        respond(res, error.statusCode, { error: error.message, code: error.code });
+        return;
+      }
       if (error instanceof GuildVaultMissionError) {
         respond(res, error.statusCode, { error: error.message, code: error.code });
         return;
@@ -2472,6 +2652,7 @@ export function startCoopServer(
           lastWhisperFrom: null,
           blockedUserIds: new Set(social.blocked.map((contact) => contact.userId)),
           mutedUntil: activeMute?.expiresAt ?? 0,
+          lastSaveSyncVersion: 0,
         };
         gatewayPeers.add(peer);
         disconnectedTradeContexts.delete(userId);
@@ -3291,6 +3472,7 @@ export function startCoopServer(
               guildVaultService,
               guildMissionService,
               guildChatRouter,
+              mailboxService,
               close: () =>
                 new Promise<void>((resClose) => {
                   clearInterval(tradeSweepTimer);

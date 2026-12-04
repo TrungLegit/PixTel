@@ -76,6 +76,7 @@ import { ATLAS_PRESETS, PIXELFX_MODS } from "../src/vfx/vfxManager";
 import { createFrame, createFx } from "../src/vfx/pixelfx/core/index.js";
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
 import { PixTelOpenWorldGame } from "../src/game";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../src/utils/playerName";
@@ -99,6 +100,9 @@ import { runPhase3GuildCoreTests } from "./phase3GuildCoreTests";
 import { runPhase3GuildVaultMissionsTests } from "./phase3GuildVaultMissionsTests";
 import { runPhase3UiTests } from "./phase3UiTests";
 import { runPhase3E2ESuite } from "./phase3Tests";
+import { MailboxClient } from "../src/net/mailboxClient";
+import { MemoryMailboxStore } from "../server/mailboxService";
+import { runPhase7MailboxTests } from "./phase7MailboxTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -5884,6 +5888,233 @@ async function runAsyncSuitesAndPrint() {
   {
     const e2eLines = await runPhase3E2ESuite();
     results.push(...e2eLines);
+  }
+
+  // =========================================================================
+  // SUITE 30: PHASE 7.2 PERSISTENT MAILBOX & FULL-BAG-SAFE CLAIMS
+  // =========================================================================
+  {
+    const mailboxLines = await runPhase7MailboxTests();
+    results.push(...mailboxLines);
+
+    const saves = new Map<string, PlayerSaveRecord>();
+    const fullBag = Array.from({ length: 39 }, (_, i) => ({
+      uid: `mb_fill_${i}`,
+      defId: "wpn_meadow_edge",
+      qty: 1,
+      enhanceLevel: 0,
+      pityBonus: 0,
+    }));
+    fullBag.push({
+      uid: "mb_pot_stack",
+      defId: "pot_hp",
+      qty: 2,
+      enhanceLevel: 0,
+      pityBonus: 0,
+    });
+    const initialSave = sanitizeSaveData({
+      ...testSave,
+      player: { ...testSave.player, name: "MailTester", gold: 50 },
+      bagCapacity: 40,
+      bag: fullBag,
+    })!;
+    saves.set("mb-user-1:1", {
+      save: initialSave,
+      version: 3,
+      updatedAt: new Date(1_765_000_000_000).toISOString(),
+    });
+
+    const mbRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        return uid === "mb-user-1" ? "MailTester" : null;
+      },
+      async getSave(uid, slot) {
+        return saves.get(`${uid}:${slot}`) ?? null;
+      },
+      async putSave(uid, slot, save, expectedVersion) {
+        const key = `${uid}:${slot}`;
+        const cur = saves.get(key);
+        if ((cur?.version ?? 0) !== expectedVersion) {
+          throw new PlayerDataError("Conflict", 409);
+        }
+        const next: PlayerSaveRecord = {
+          save,
+          version: expectedVersion + 1,
+          updatedAt: new Date().toISOString(),
+        };
+        saves.set(key, next);
+        return next;
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+    };
+
+    let cleanupHits = 0;
+    const srv = await startCoopServer(0, "127.0.0.1", {
+      repository: mbRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          return tok === "tok-mailbox-valid-123456" ? "mb-user-1" : null;
+        },
+      },
+      maintenanceToken: "maint-mail-test-secret-1234",
+      mailboxStore: (() => {
+        const inner = new MemoryMailboxStore({
+          saveAdapter: {
+            getSave: (uid, slot) => mbRepo.getSave(uid, slot),
+            putSave: (uid, slot, save, expectedVersion, idempotencyKey) =>
+              mbRepo.putSave(uid, slot, save, expectedVersion, idempotencyKey),
+          },
+        });
+        return {
+          sendMail: inner.sendMail.bind(inner),
+          listMail: inner.listMail.bind(inner),
+          markRead: inner.markRead.bind(inner),
+          claimMailAtomic: inner.claimMailAtomic.bind(inner),
+          claimAllAtomic: inner.claimAllAtomic.bind(inner),
+          cleanupExpiredIdempotencyKeys: async () => {
+            cleanupHits += 1;
+            return 2;
+          },
+        };
+      })(),
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${srv.port}`;
+      const wsBase = `ws://127.0.0.1:${srv.port}`;
+      const wsSaveSyncs: Array<{ version: number; gold: number; reason: string }> = [];
+      const gw = new GameGatewayClient(
+        {
+          onStatus: () => {},
+          onReady: () => {},
+          onPresence: () => {},
+          onChat: () => {},
+          onError: () => {},
+          onSaveSync: (sync) => {
+            wsSaveSyncs.push({
+              version: sync.version,
+              gold: sync.save.player.gold,
+              reason: sync.reason,
+            });
+          },
+        },
+        () => new WebSocket(wsBase) as unknown as WebSocketLike
+      );
+      await gw.connect("aethel-1", "town", "tok-mailbox-valid-123456");
+
+      const mail1 = (
+        await srv.mailboxService.sendMail({
+          userId: "mb-user-1",
+          sourceKind: "system",
+          sourceRef: "live_p72_1",
+          title: "Quà Tân Thủ",
+          body: "Chứa vàng, bình máu và kiếm",
+          attachments: {
+            gold: 150,
+            items: [
+              { defId: "pot_hp", qty: 5 },
+              { defId: "wpn_meadow_edge", qty: 1 },
+            ],
+          },
+        })
+      ).mail;
+      await srv.mailboxService.sendMail({
+        userId: "mb-user-1",
+        sourceKind: "system",
+        sourceRef: "live_p72_2",
+        title: "Quà Thứ Hai",
+        body: "Vàng + Trượng Thạch Anh",
+        attachments: {
+          gold: 25,
+          items: [{ defId: "wpn_amber_fury", qty: 1 }],
+        },
+      });
+
+      const clientSyncs: number[] = [];
+      const mbClient = new MailboxClient(
+        { accessToken: async () => "tok-mailbox-valid-123456" },
+        {
+          apiBase,
+          onSaveSync: (_save, ver) => clientSyncs.push(ver),
+        }
+      );
+
+      const list1 = await mbClient.listMail();
+      assert.equal(list1.mails.length, 2);
+      assert.equal(list1.unreadCount, 2);
+      assert.equal(list1.claimableCount, 2);
+
+      await mbClient.markRead(mail1.id);
+      const list2 = await mbClient.listMail();
+      assert.equal(list2.unreadCount, 1);
+
+      const claimKey1 = randomUUID();
+      const claim1 = await mbClient.claimMail(mail1.id, claimKey1);
+      assert.equal(claim1.partialClaim, true);
+      assert.equal(claim1.fullyClaimed, false);
+      assert.equal(claim1.claimedGold, 150);
+      assert.equal(claim1.remainingItems.length, 1);
+      assert.equal(claim1.remainingItems[0]?.defId, "wpn_meadow_edge");
+      assert.equal(claim1.save.player.gold, 200);
+      assert.equal(claim1.save.bag.find((i) => i.uid === "mb_pot_stack")?.qty, 7);
+      assert.equal(claim1.version, 4);
+      assert.deepEqual(clientSyncs, [4]);
+
+      const waitWsSync = async (expectedCount: number) => {
+        for (let i = 0; i < 40 && wsSaveSyncs.length < expectedCount; i += 1) {
+          await new Promise((r) => setTimeout(r, 15));
+        }
+      };
+      await waitWsSync(1);
+      assert.deepEqual(wsSaveSyncs[0], { version: 4, gold: 200, reason: "mailbox" });
+
+      // Idempotent replay with same key must not duplicate rewards or emit extra save_sync
+      const replay1 = await mbClient.claimMail(mail1.id, claimKey1);
+      assert.equal(replay1.version, 4);
+      assert.equal(replay1.save.player.gold, 200);
+
+      // Missing Idempotency-Key fails cleanly with 400
+      const badRes = await fetch(`${apiBase}/api/mail/${mail1.id}/claim`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-mailbox-valid-123456" },
+      });
+      assert.equal(badRes.status, 400);
+
+      // Claim-all transfers remaining gold from mail2 while preserving unfitting weapons
+      const claimAllRes = await mbClient.claimAll(randomUUID());
+      assert.equal(claimAllRes.claimedMailCount, 1);
+      assert.equal(claimAllRes.totalClaimedGold, 25);
+      assert.equal(claimAllRes.remainingItemsCount, 2);
+      assert.equal(claimAllRes.save.player.gold, 225);
+      assert.equal(claimAllRes.version, 5);
+      await waitWsSync(2);
+      assert.deepEqual(wsSaveSyncs[1], { version: 5, gold: 225, reason: "mailbox" });
+
+      // Calling claim-all again when nothing fits must not increment version or emit WS save_sync
+      const noOpAll = await mbClient.claimAll(randomUUID());
+      assert.equal(noOpAll.claimedMailCount, 0);
+      assert.equal(noOpAll.version, 5);
+      await new Promise((r) => setTimeout(r, 40));
+      assert.equal(wsSaveSyncs.length, 2);
+
+      // Maintenance cleanup cleans mailbox idempotency keys
+      const cleanRes = await fetch(`${apiBase}/api/internal/maintenance/cleanup`, {
+        method: "POST",
+        headers: { Authorization: "Bearer maint-mail-test-secret-1234" },
+      });
+      assert.equal(cleanRes.status, 200);
+      const cleanJson = (await cleanRes.json()) as { removed: number };
+      assert.equal(cleanupHits, 1);
+      assert.equal(cleanJson.removed, 2);
+
+      gw.disconnect();
+    } finally {
+      await srv.close();
+    }
+
+    results.push("PASS · Phase 7.2 Live Mailbox REST, Full-Bag Partial Claim, Idempotency & WS save_sync");
   }
 
   console.log("\n========================================================");

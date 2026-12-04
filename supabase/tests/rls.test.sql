@@ -1,6 +1,6 @@
 begin;
 
-select plan(46);
+select plan(56);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -154,6 +154,35 @@ insert into public.guild_vault_idempotency (
   'hash-vault-deposit',
   '{"ok":true}'::jsonb
 );
+insert into public.player_mailbox (
+  id, user_id, source_kind, source_ref, title, body, attachments
+) values
+  (
+    'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+    '00000000-0000-0000-0000-000000000001',
+    'system',
+    'rls_alpha_mail',
+    'Alpha Mail',
+    'Alpha rewards',
+    '{"gold":100,"items":[]}'::jsonb
+  ),
+  (
+    'cccccccc-cccc-4ccc-8ccc-ccccccccccc2',
+    '00000000-0000-0000-0000-000000000002',
+    'system',
+    'rls_beta_mail',
+    'Beta Mail',
+    'Beta rewards',
+    '{"gold":200,"items":[]}'::jsonb
+  );
+insert into public.mailbox_idempotency_keys (
+  user_id, idempotency_key, request_hash, response
+) values (
+  '00000000-0000-0000-0000-000000000001',
+  'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+  'hash-mail-claim',
+  '{"ok":true}'::jsonb
+);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
@@ -174,6 +203,74 @@ select throws_ok(
   '42501',
   null,
   'Alpha cannot insert a save for Beta'
+);
+select is(
+  (select count(*)::integer from public.player_mailbox),
+  1,
+  'Alpha can read their own player_mailbox rows'
+);
+select is(
+  (select count(*)::integer from public.player_mailbox where user_id = '00000000-0000-0000-0000-000000000002'),
+  0,
+  'Alpha cannot read Beta player_mailbox rows'
+);
+select throws_ok(
+  $$insert into public.player_mailbox (user_id, source_kind, title)
+    values ('00000000-0000-0000-0000-000000000001', 'system', 'Forged Mail')$$,
+  '42501',
+  null,
+  'Players cannot insert into player_mailbox directly'
+);
+select throws_ok(
+  $$update public.player_mailbox set gold_claimed = true where user_id = '00000000-0000-0000-0000-000000000001'$$,
+  '42501',
+  null,
+  'Players cannot update player_mailbox directly'
+);
+select throws_ok(
+  $$select * from public.mailbox_idempotency_keys$$,
+  '42501',
+  null,
+  'Players cannot read mailbox_idempotency_keys directly'
+);
+select throws_ok(
+  $$select public.send_player_mail(
+    '00000000-0000-0000-0000-000000000001',
+    'system',
+    null,
+    'Hacked',
+    '',
+    '{}'::jsonb,
+    null
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute send_player_mail RPC directly'
+);
+select throws_ok(
+  $$select public.claim_player_mail_atomic(
+    '00000000-0000-0000-0000-000000000001',
+    'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+    1::smallint,
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    'hacked',
+    '{}'
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute claim_player_mail_atomic RPC directly'
+);
+select throws_ok(
+  $$select public.claim_all_player_mail_atomic(
+    '00000000-0000-0000-0000-000000000001',
+    1::smallint,
+    'ffffffff-ffff-4fff-8fff-ffffffffffff',
+    'hacked',
+    '{}'
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute claim_all_player_mail_atomic RPC directly'
 );
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
@@ -476,6 +573,16 @@ select is(
   (select count(*)::integer from public.guild_missions),
   1,
   'Trusted game server can read guild_missions'
+);
+select is(
+  (select count(*)::integer from public.player_mailbox),
+  2,
+  'Trusted game server can read player_mailbox'
+);
+select is(
+  (select count(*)::integer from public.mailbox_idempotency_keys),
+  1,
+  'Trusted game server can read mailbox_idempotency_keys'
 );
 
 select * from finish();

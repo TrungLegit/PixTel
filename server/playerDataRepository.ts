@@ -7,6 +7,10 @@ import {
   SupabaseGuildVaultMissionStore,
   type GuildVaultAndMissionBackend,
 } from "./guildVaultAndMissions";
+import { SupabaseMailboxStore, type MailboxStore } from "./mailboxService";
+import { PlayerDataError } from "./playerDataError";
+
+export { PlayerDataError };
 
 export interface PlayerSaveRecord {
   save: SaveDataV2;
@@ -88,6 +92,7 @@ export interface PlayerDataRepository {
   getTradeStore?(): TradeStore | null;
   getGuildStore?(): GuildStore | null;
   getGuildVaultMissionStore?(): GuildVaultAndMissionBackend | null;
+  getMailboxStore?(): MailboxStore | null;
 }
 
 export interface AccountVerifier {
@@ -95,17 +100,6 @@ export interface AccountVerifier {
 }
 
 export interface SupabasePlayerData extends PlayerDataRepository, AccountVerifier {}
-
-export class PlayerDataError extends Error {
-  constructor(
-    message: string,
-    readonly statusCode: number,
-    options?: ErrorOptions
-  ) {
-    super(message, options);
-    this.name = "PlayerDataError";
-  }
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -458,6 +452,10 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return new SupabaseGuildVaultMissionStore(this.client);
   }
 
+  getMailboxStore(): MailboxStore {
+    return new SupabaseMailboxStore(this.client);
+  }
+
   async cleanupExpiredIdempotencyKeys(): Promise<number> {
     const { data: saveRemoved, error: saveError } = await this.client.rpc(
       "cleanup_expired_save_idempotency_keys"
@@ -499,6 +497,14 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
         cause: vaultError ?? undefined,
       });
     }
-    return saveRemoved + lootRemoved + tradeRemoved + guildRemoved + vaultRemoved;
+    const { data: mailboxRemoved, error: mailboxError } = await this.client.rpc(
+      "cleanup_expired_mailbox_idempotency_keys"
+    );
+    if (mailboxError || typeof mailboxRemoved !== "number") {
+      throw new PlayerDataError("Không thể dọn khóa idempotency hòm thư hết hạn.", 503, {
+        cause: mailboxError ?? undefined,
+      });
+    }
+    return saveRemoved + lootRemoved + tradeRemoved + guildRemoved + vaultRemoved + mailboxRemoved;
   }
 }
