@@ -65,6 +65,7 @@ import { sprites } from "./graphics/pixelSprites";
 import { drawPa1Drone, drawPa1Npc, drawPa1Turret } from "./graphics/npcModels";
 import { drawPa1CampChest, drawPa1GachaAltar, drawPa1StashChest } from "./graphics/chestModels";
 import { drawPa1ArenaTotem, drawPa1Waypoint } from "./graphics/pillarModels";
+import { drawPa1Portal } from "./graphics/portalModels";
 import type { InteractFocusMode } from "./graphics/interactHighlight";
 import { drawItemIcon } from "./graphics/itemIcons";
 import { TileRenderer } from "./graphics/tileRenderer";
@@ -3817,21 +3818,28 @@ export class PixTelOpenWorldGame {
     for (const portal of MAP_CATALOG[this.currentMapId].portals) {
       const sx = Math.round(portal.x - camX);
       const sy = Math.round(portal.y - camY);
-      if (sx < -20 || sy < -24 || sx > VIEW_W + 20 || sy > VIEW_H + 24) continue;
-      const color = MAP_CATALOG[portal.toMapId].difficultyTier.color;
+      if (sx < -40 || sy < -60 || sx > VIEW_W + 40 || sy > VIEW_H + 46) continue;
+      const destMeta = MAP_CATALOG[portal.toMapId];
+      const locked = !canEnterMap(portal.toMapId, this.player.level);
+      const focusMode = this._getInteractFocusMode(
+        portal.x,
+        portal.y,
+        this.nearestInteractable?.kind === "portal" && this.nearestInteractable.portal.id === portal.id,
+        20
+      );
       drawList.push({
         y: portal.y,
         draw: () => {
-          const pulse = Math.floor(this.time * 5) % 2;
-          ctx.fillStyle = "#100c18";
-          ctx.fillRect(sx - 7, sy - 3, 14, 8);
-          ctx.fillStyle = color;
-          ctx.fillRect(sx - 5, sy - 10 - pulse, 2, 8 + pulse * 2);
-          ctx.fillRect(sx + 3, sy - 10 - pulse, 2, 8 + pulse * 2);
-          ctx.fillRect(sx - 3, sy - 12 - pulse, 6, 2);
-          ctx.fillRect(sx - 3, sy - 4, 6, 2);
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(sx - 1, sy - 7, 2, 4);
+          drawPa1Portal(ctx, {
+            x: sx,
+            y: sy + 2,
+            toMapId: portal.toMapId,
+            locked,
+            minLevel: destMeta.minLevel,
+            tierColor: destMeta.difficultyTier.color,
+            time: this.time,
+            focusMode,
+          });
         },
       });
     }

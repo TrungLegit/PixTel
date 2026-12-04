@@ -88,6 +88,22 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-04 13:36] — Antigravity — Graphics Phase PR 4 (`gfx/04-portals`): Nâng Cấp Cổng Dịch Chuyển Biome Thành Vòm Đá Cổ Ngữ Xoáy Năng Lượng (PA 1)
+- **Branch / Commit:** `gfx/04-portals` (stacked trên `gfx/03-waypoints-totems` @ `8cfdc44`)
+- **Phạm vi:** PR 4/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.
+- **Đã làm:**
+  - Tạo [src/graphics/portalModels.ts](src/graphics/portalModels.ts): nâng cấp toàn bộ Portal từ `fillRect 14×8` lên vòm đá cổ ngữ chạm khắc `36×42` dùng chung bảng đá `WAYPOINT_THEMES` cho 9 `MapId` + gem đỉnh `drawFacetedGem` + ánh sáng additive `lightCanvas`; hỗ trợ 3 trạng thái:
+    - `locked` (`!canEnterMap(toMapId, player.level)`): dây phong ấn đỏ + ấn khóa trung tâm + biển `LOCKED LV <minLevel>`.
+    - `open`: xoáy không gian 4-frame theo màu `difficultyTier` của map đích + hạt sao bay lên.
+    - Hover `[F]`: `rimCanvas` sáng cạnh + reticle 4 góc + biển tên map đích ASCII rõ nét không rỗng glyph (`ORIGIN TOWN`, `ASH MEADOW`, `QUARTZ FOREST`, ...).
+  - Cập nhật [src/game.ts](src/game.ts): thay khối `fillRect` portal bằng `drawPa1Portal` kèm `_getInteractFocusMode`.
+  - Thêm Suite `20e` trong [tests/featureTests.ts](tests/featureTests.ts) và xuất/kiểm duyệt [docs/media/graphics-after/pr4-portals-before-after.png](docs/media/graphics-after/pr4-portals-before-after.png).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS.
+  - `npm test` — **36/36** feature suites PASS (gồm Suite `20e` kiểm tra đủ 9 map đích với trạng thái locked / 4-frame open / hover).
+  - `npm run build` — PASS (`game-graphics`: `182.35 kB / gzip: 52.45 kB`, `+1.86 kB` gzip so với PR 3; `index.js`: `234.74 kB / gzip: 70.12 kB`).
+- **Lưu ý / Handoff:** PR 5 (`gfx/05-mines-env`) sẽ fork từ `gfx/04-portals` để nâng cấp 4 mỏ khoáng (gồm trạng thái cạn mỏ tái sinh), 8 Bia Ký, 4 Bệ Thử Thách, Đài Đổi Class, thêm Bảng Thông Báo Làng `[F]`, nâng cấp tượng phế tích môi trường & đo FPS thực tế trên trình duyệt.
+
 ### [2026-12-04 13:32] — Antigravity — Graphics Phase PR 3 (`gfx/03-waypoints-totems`): Nâng Cấp 9 Theme Trụ Waypoint / Hồi Máu & 9 Totem Nguyên Tố Đấu Trường (PA 1)
 - **Branch / Commit:** `gfx/03-waypoints-totems` (stacked trên `gfx/02-chests` @ `35bf772`)
 - **Phạm vi:** PR 3/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.
