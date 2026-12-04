@@ -15,6 +15,7 @@ import {
   WIKI_SPOILER_STORAGE_KEY,
 } from "./wikiSearch";
 import { ensureWikiStyles } from "./wikiStyles";
+import { createCatalogRendererAdapter } from "./renderCatalogPages";
 import type {
   WikiAppConfig,
   WikiAppController,
@@ -1282,7 +1283,10 @@ export function mountWikiApp(config: WikiAppConfig = {}): WikiAppController | nu
   if (!doc) return null;
   const root = doc.getElementById("wiki-app");
   if (!root) return null;
-  return createWikiApp(root, config);
+  return createWikiApp(root, {
+    ...config,
+    catalogRenderer: config.catalogRenderer ?? createCatalogRendererAdapter(),
+  });
 }
 
 // Browser-only bootstrap: skips `.css` import & auto-mount when executed in Node (`tsx` tests).

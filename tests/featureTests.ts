@@ -113,6 +113,7 @@ import { GiftCodeApiError, GiftCodeClient } from "../src/net/giftCodeClient";
 import { runPhase7GiftCodeTests } from "./phase7GiftCodeTests";
 import { runPhase7LiveOpsTests } from "./phase7Tests";
 import { runPhase6ShellTests } from "./phase6ShellTests";
+import { runPhase6AutogenTests } from "./phase6AutogenTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -6933,6 +6934,8 @@ async function runAsyncSuitesAndPrint() {
     assert.equal((globalThis as { document?: unknown }).document, prevDoc, "phase6ShellTests leaves globalThis.document untouched");
     assert.equal((globalThis as { window?: unknown }).window, prevWin, "phase6ShellTests leaves globalThis.window untouched");
     assert.equal((globalThis as { localStorage?: unknown }).localStorage, prevLs, "phase6ShellTests leaves globalThis.localStorage untouched");
+    const autogenMsgs = runPhase6AutogenTests([]);
+    results.push(`PASS · Phase 6.3 Autogen Wiki Catalog & Renderers (${autogenMsgs.length}/7 checks)`);
   }
 
   console.log("\n========================================================");
