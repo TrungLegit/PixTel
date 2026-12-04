@@ -8,8 +8,14 @@ import type {
   LootSourceKind,
   MapId,
   RolledDrop,
+  SaveDataV3,
 } from "../data/types";
 import type { HeroAnimState, HeroAttackKind } from "../graphics/paperDoll";
+import type {
+  TradeAuthoritativeSaveSync,
+  TradeOfferItemInput,
+  TradeSessionSnapshot,
+} from "../systems/tradeRules";
 import type { EnemyAnimKind, PlayerHitStyle } from "../world/entities";
 
 export type FacingDir = "down" | "up" | "left" | "right";
@@ -17,7 +23,7 @@ export type FacingDir = "down" | "up" | "left" | "right";
 export type CoopTransportMode = "webrtc" | "ws";
 
 export const MAX_COOP_PLAYERS = 4;
-export const WS_PROTOCOL_VERSION = 2;
+export const WS_PROTOCOL_VERSION = 3;
 export const GATEWAY_CHAT_CHANNELS = ["world", "area", "party", "guild", "whisper"] as const;
 export type GatewayChatChannel = (typeof GATEWAY_CHAT_CHANNELS)[number];
 
@@ -79,6 +85,9 @@ export interface PlayerNetSnapshot {
   facingDir: FacingDir;
   aimAngle: number;
   downed?: boolean;
+  inCombat?: boolean;
+  bossActive?: boolean;
+  guildTag?: string;
   title?: string;
   aura?: string;
   animState: HeroAnimState;
@@ -280,6 +289,54 @@ export type WsClientToServerMsg =
       scope?: "self" | "instance_party";
       x?: number;
       y?: number;
+    }
+  | {
+      op: "trade_invite";
+      requestId: string;
+      idempotencyKey?: string;
+      partnerUserId?: string;
+      targetUserId?: string;
+      partnerUsername?: string;
+      inCombat?: boolean;
+      bossActive?: boolean;
+    }
+  | {
+      op: "trade_respond";
+      requestId: string;
+      idempotencyKey?: string;
+      tradeId: string;
+      accept: boolean;
+    }
+  | {
+      op: "trade_set_offer";
+      requestId: string;
+      idempotencyKey?: string;
+      tradeId: string;
+      items: TradeOfferItemInput[];
+      gold: number;
+      expectedRevision?: number;
+    }
+  | {
+      op: "trade_lock";
+      requestId: string;
+      idempotencyKey: string;
+      tradeId: string;
+      expectedRevision: number;
+      locked?: boolean;
+    }
+  | {
+      op: "trade_confirm";
+      requestId: string;
+      idempotencyKey: string;
+      tradeId: string;
+      expectedRevision: number;
+    }
+  | {
+      op: "trade_cancel";
+      requestId: string;
+      idempotencyKey?: string;
+      tradeId: string;
+      reason?: string;
     };
 
 export type WsServerToClientMsg =
@@ -325,4 +382,60 @@ export type WsServerToClientMsg =
       serverAuthoritative: true;
       x?: number;
       y?: number;
+    }
+  | {
+      op: "trade_invite";
+      requestId?: string;
+      session: TradeSessionSnapshot;
+    }
+  | {
+      op: "trade_state";
+      requestId?: string;
+      session: TradeSessionSnapshot;
+    }
+  | {
+      op: "trade_completed";
+      requestId?: string;
+      session: TradeSessionSnapshot;
+      saveSync?: TradeAuthoritativeSaveSync;
+    }
+  | {
+      op: "trade_settled";
+      requestId?: string;
+      session: TradeSessionSnapshot;
+      saveSync?: TradeAuthoritativeSaveSync;
+    }
+  | {
+      op: "trade_cancelled";
+      requestId?: string;
+      session: TradeSessionSnapshot;
+      reason?: string;
+      saveSync?: TradeAuthoritativeSaveSync;
+    }
+  | {
+      op: "trade_closed";
+      tradeId: string;
+      status: "completed" | "settled" | "cancelled" | "expired" | "failed";
+      reason?: string;
+    }
+  | {
+      op: "trade_save_sync";
+      requestId?: string;
+      saveSync: TradeAuthoritativeSaveSync;
+    }
+  | {
+      op: "trade_error";
+      requestId?: string;
+      status?: number;
+      code?: string;
+      message: string;
+    }
+  | {
+      op: "save_sync";
+      save: SaveDataV3;
+      version: number;
+      updatedAt: string;
+      reason: "trade" | "guild_create" | "guild_vault" | string;
+      tradeId?: string;
+      guildId?: string;
     };

@@ -27,6 +27,8 @@ export interface GatewayClientCallbacks {
   onChat: (message: GatewayChatMessage) => void;
   onError: (message: string) => void;
   onLootAwarded?: (award: Extract<WsServerToClientMsg, { op: "loot_awarded" }>) => void;
+  onTradeMessage?: (message: WsServerToClientMsg) => void;
+  onSaveSync?: (sync: Extract<WsServerToClientMsg, { op: "save_sync" }>) => void;
 }
 
 export interface GatewaySocialContact {
@@ -161,6 +163,14 @@ export class GameGatewayClient {
     return this.send({ op: "loot_roll_request", ...req });
   }
 
+  get isSocketConnected(): boolean {
+    return this.status === "connected" && this.socket?.readyState === 1;
+  }
+
+  sendMessage(message: WsClientToServerMsg): boolean {
+    return this.send(message);
+  }
+
   disconnect() {
     this.desired = false;
     this.token = "";
@@ -262,6 +272,10 @@ export class GameGatewayClient {
         this.callbacks.onChat(message.message);
       } else if (message.op === "loot_awarded") {
         this.callbacks.onLootAwarded?.(message);
+      } else if (message.op === "save_sync") {
+        this.callbacks.onSaveSync?.(message);
+      } else if (typeof message.op === "string" && message.op.startsWith("trade_")) {
+        this.callbacks.onTradeMessage?.(message);
       } else if (message.op === "gateway_error" || message.op === "error") {
         this.callbacks.onError(message.message);
         if (this.status !== "connected") this.failConnection(message.message);

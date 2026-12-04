@@ -270,6 +270,18 @@ function enrichOfferItemsWithCategory(items: readonly TradeItemOffer[]) {
   }));
 }
 
+export interface MemoryTradeSaveBridge {
+  getSave: (userId: string, characterSlot: number) => Promise<TradeSaveRecord | null>;
+  putSave: (
+    userId: string,
+    characterSlot: number,
+    save: SaveDataV3,
+    expectedVersion: number,
+    idempotencyKey: string
+  ) => Promise<unknown>;
+  restoreSave?: (userId: string, characterSlot: number, prev: TradeSaveRecord | null) => Promise<void>;
+}
+
 /**
  * Deterministic mutex + snapshot-rollback transactional in-memory trade store.
  * Mirrors PostgreSQL lock ordering (ascending userId) and atomic escrow isolation
@@ -287,9 +299,11 @@ export class MemoryTradeStore implements TradeStore {
   private readonly userMutexTails = new Map<string, Promise<void>>();
   private readonly tradeMutexTails = new Map<string, Promise<void>>();
   private faultHook: TradeFaultHook | null = null;
+  private saveBridge: MemoryTradeSaveBridge | null = null;
 
-  constructor(options?: { faultHook?: TradeFaultHook }) {
+  constructor(options?: { faultHook?: TradeFaultHook; saveBridge?: MemoryTradeSaveBridge | null }) {
     this.faultHook = options?.faultHook ?? null;
+    this.saveBridge = options?.saveBridge ?? null;
   }
 
   setFaultHook(hook: TradeFaultHook | null) {
@@ -311,6 +325,13 @@ export class MemoryTradeStore implements TradeStore {
   }
 
   async getSave(userId: string, characterSlot = 1): Promise<TradeSaveRecord | null> {
+    if (this.saveBridge) {
+      const ext = await this.saveBridge.getSave(userId, characterSlot);
+      const local = this.saves.get(`${userId}:${characterSlot}`);
+      if (ext && (!local || ext.version >= local.version)) {
+        this.setSave(userId, ext.save, ext.version, characterSlot);
+      }
+    }
     const rec = this.saves.get(`${userId}:${characterSlot}`);
     return rec ? structuredClone(rec) : null;
   }
@@ -1067,6 +1088,15 @@ export class MemoryTradeStore implements TradeStore {
     userIds: string[],
     fn: () => T | Promise<T>
   ): Promise<T> {
+    if (this.saveBridge) {
+      for (const userId of userIds) {
+        const ext = await this.saveBridge.getSave(userId, 1);
+        const local = this.saves.get(`${userId}:1`);
+        if (ext && (!local || ext.version >= local.version)) {
+          this.setSave(userId, ext.save, ext.version, 1);
+        }
+      }
+    }
     const saveSnapshot = new Map<string, TradeSaveRecord>();
     for (const userId of userIds) {
       for (const slot of [1, 2, 3]) {
@@ -1086,10 +1116,36 @@ export class MemoryTradeStore implements TradeStore {
     }
     const idempotencyKeysBefore = new Set(this.idempotency.keys());
     const auditLengthBefore = this.auditLogs.length;
+    const syncedExternal: Array<{ userId: string; slot: number; prev: TradeSaveRecord | null }> = [];
 
     try {
-      return await fn();
+      const output = await fn();
+      if (this.saveBridge) {
+        for (const userId of [...new Set(userIds)].sort()) {
+          for (const slot of [1, 2, 3]) {
+            const key = `${userId}:${slot}`;
+            const prev = saveSnapshot.get(key) ?? null;
+            const next = this.saves.get(key);
+            if (next && next.version > (prev?.version ?? 0)) {
+              await this.saveBridge.putSave(
+                userId,
+                slot,
+                next.save,
+                prev?.version ?? 0,
+                randomUUID()
+              );
+              syncedExternal.push({ userId, slot, prev });
+            }
+          }
+        }
+      }
+      return output;
     } catch (error) {
+      if (this.saveBridge?.restoreSave) {
+        for (const entry of syncedExternal) {
+          await this.saveBridge.restoreSave(entry.userId, entry.slot, entry.prev);
+        }
+      }
       for (const userId of userIds) {
         for (const slot of [1, 2, 3]) {
           const key = `${userId}:${slot}`;
@@ -2132,6 +2188,67 @@ export class TradeService {
       session: locked.session,
       actorSave: locked.actorSave,
       actorVersion: locked.actorVersion,
+    };
+  }
+
+  async unlockOffer(input: {
+    tradeId: string;
+    actorUserId: string;
+    expectedRevision?: number;
+    idempotencyKey?: string;
+  }): Promise<{
+    session: TradeSessionSnapshot;
+    refundedSaves: Array<{ userId: string; save: SaveDataV3; version: number; updatedAt: string }>;
+  }> {
+    const now = this.clock();
+    const idempotencyKey = input.idempotencyKey ?? randomUUID();
+    if (!isUuid(idempotencyKey)) {
+      throw new TradeServiceError("Idempotency-Key không đúng định dạng UUID.", 400, "invalid_idempotency_key");
+    }
+    const session = await this.requireSession(input.tradeId);
+    if (
+      input.actorUserId !== session.initiator.userId &&
+      input.actorUserId !== session.partner.userId
+    ) {
+      throw new TradeServiceError("Bạn không thuộc phiên giao dịch này.", 403, "trade_forbidden");
+    }
+    const result = await this.store.refundEscrowAtomic({
+      tradeId: input.tradeId,
+      actorUserId: input.actorUserId,
+      characterSlot: 1,
+      reason: "unlocked_by_player",
+      nextStatus: "negotiating",
+      idempotencyKey,
+      requestHash: sha256Hex({
+        op: "unlock",
+        tradeId: input.tradeId,
+        actorUserId: input.actorUserId,
+      }),
+      nowMs: now,
+    });
+    if (!result.idempotentReplay) {
+      for (const s of result.refundedSaves) {
+        this.emit({
+          type: "authoritative_save_sync",
+          userId: s.userId,
+          sync: {
+            tradeId: result.session.id,
+            save: s.save,
+            version: s.version,
+            updatedAt: s.updatedAt,
+            reason: "escrow_refunded",
+          },
+        });
+      }
+      this.emit({
+        type: "trade_state",
+        targetUserIds: [result.session.initiator.userId, result.session.partner.userId],
+        session: result.session,
+      });
+    }
+    return {
+      session: result.session,
+      refundedSaves: result.refundedSaves,
     };
   }
 

@@ -83,6 +83,7 @@ import { startCoopServer } from "../server/coopServer";
 import { runPhase4Suite } from "./phase4Tests";
 import { isItemTradable, validateTradeTransfer } from "../src/systems/tradeRules";
 import { InMemoryTradePresence, MemoryTradeStore, TradeService } from "../server/tradeService";
+import { TradeClient, type TradeWsClientMsg } from "../src/net/tradeClient";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -4825,6 +4826,217 @@ async function runAsyncSuitesAndPrint() {
     assert.equal(lastExpectedVersion, settled.initiatorVersion, "Subsequent cloud saves use updated cloudVersion");
 
     results.push("PASS · Phase 3.2 Trade Escrow Schema, Storage, pgTAP Plan & SaveSystem.applyAuthoritativeSave");
+  }
+
+  // =========================================================================
+  // SUITE 22: PHASE 3.3 REALTIME TRADE LIFECYCLE, WS v3, DISCONNECT & RECOVERY
+  // =========================================================================
+  {
+    assert.equal(WS_PROTOCOL_VERSION, 3, "Gateway & Trade protocol bumped to WS_PROTOCOL_VERSION = 3");
+    let fakeNow = Date.now();
+    const sharedStore = new MemoryTradeStore();
+    const crashHoldItem = createItemInstance("wpn_meadow_edge", 1, 4);
+    const preCrashSave = sanitizeSaveData({
+      ...testSave,
+      player: { ...testSave.player, level: 8, gold: 300 },
+      bag: [],
+    })!;
+    sharedStore.setSave("tl-user-a", preCrashSave, 2);
+    sharedStore.setSave("tl-user-b", preCrashSave, 2);
+    sharedStore.seedRawSession(
+      {
+        id: "99999999-9999-4999-8999-999999999999",
+        serverId: "aethel-1",
+        mapId: "town",
+        instanceId: "town:1",
+        status: "locked",
+        escrowStatus: "locked",
+        offerRevision: 2,
+        initiator: {
+          userId: "tl-user-a", username: "TraderAlpha", level: 8,
+          items: [{ uid: crashHoldItem.uid, defId: crashHoldItem.defId, qty: 1, item: crashHoldItem }],
+          gold: 120, locked: true, confirmed: false, connected: true, disconnectedAt: null, lastReadyRevision: 2,
+        },
+        partner: {
+          userId: "tl-user-b", username: "TraderBeta", level: 8,
+          items: [], gold: 50, locked: true, confirmed: false, connected: true, disconnectedAt: null, lastReadyRevision: 2,
+        },
+        createdAt: fakeNow - 10_000,
+        updatedAt: fakeNow - 5_000,
+        expiresAt: null,
+        disconnectDeadlineAt: null,
+      },
+      [
+        {
+          id: "88888888-8888-4888-8888-888888888881",
+          tradeId: "99999999-9999-4999-8999-999999999999",
+          ownerUserId: "tl-user-a",
+          characterSlot: 1,
+          gold: 120,
+          items: [{ uid: crashHoldItem.uid, defId: crashHoldItem.defId, qty: 1, item: crashHoldItem }],
+          status: "held",
+          lockedAt: fakeNow - 5_000,
+          releasedAt: null,
+        },
+        {
+          id: "88888888-8888-4888-8888-888888888882",
+          tradeId: "99999999-9999-4999-8999-999999999999",
+          ownerUserId: "tl-user-b",
+          characterSlot: 1,
+          gold: 50,
+          items: [],
+          status: "held",
+          lockedAt: fakeNow - 5_000,
+          releasedAt: null,
+        },
+      ]
+    );
+
+    const tlRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        return uid === "tl-user-a" ? "TraderAlpha" : uid === "tl-user-b" ? "TraderBeta" : null;
+      },
+      async getSave(uid, slot) {
+        return sharedStore.getSave(uid, slot);
+      },
+      async putSave(uid, slot, save, expectedVersion) {
+        const cur = await sharedStore.getSave(uid, slot);
+        if ((cur?.version ?? 0) !== expectedVersion) throw new PlayerDataError("Conflict", 409);
+        return sharedStore.setSave(uid, save, expectedVersion + 1, slot);
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+    };
+
+    const tradeSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: tlRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-trader-a-valid-token-1234") return "tl-user-a";
+          if (tok === "tok-trader-b-valid-token-1234") return "tl-user-b";
+          return null;
+        },
+      },
+      tradeStore: sharedStore,
+      tradeClock: () => fakeNow,
+      tradeSweepIntervalMs: 60_000,
+    });
+
+    try {
+      // 1. Startup recoverIncompleteTrades() automatically refunded crashed locked escrow
+      const recA = await sharedStore.getSave("tl-user-a", 1);
+      const recB = await sharedStore.getSave("tl-user-b", 1);
+      assert.equal(recA?.save.player.gold, 420, "Crash recovery refunds held gold to TraderAlpha");
+      assert.equal(recA?.save.bag.some((i) => i.defId === "wpn_meadow_edge" && i.enhanceLevel === 4), true, "Crash recovery refunds held sword");
+      assert.equal(recB?.save.player.gold, 350, "Crash recovery refunds held gold to TraderBeta");
+
+      const wsEndpoint = `ws://127.0.0.1:${tradeSrv.port}`;
+      const httpEndpoint = `http://127.0.0.1:${tradeSrv.port}`;
+      const syncsA: number[] = [];
+      const syncsB: number[] = [];
+
+      const connectGw = async (token: string, userId: string, name: string, x: number, onTradeMsg: (m: WsServerToClientMsg) => void) => {
+        const gw = new GameGatewayClient(
+          {
+            onStatus: () => {},
+            onReady: () => {},
+            onPresence: () => {},
+            onChat: () => {},
+            onError: () => {},
+            onTradeMessage: onTradeMsg,
+            onSaveSync: (s) => (userId === "tl-user-a" ? syncsA : syncsB).push(s.version),
+          },
+          () => new WebSocket(wsEndpoint) as unknown as WebSocketLike
+        );
+        await gw.connect("aethel-1", "town", token);
+        gw.sendPresence({
+          id: userId, name, isHost: false, classId: "prism_knight", level: 8, hp: 120, maxHp: 120,
+          x, y: 1200, facing: 1, facingDir: "down", aimAngle: 0, animState: "idle", attackKind: "punch_1",
+          attackProgress: 0, shieldGuard: false, aegisActive: false, buffActive: false, chargePct: 0, walkTime: 0,
+          equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+        }, "town");
+        await sleep(30);
+        return gw;
+      };
+
+      let clientA!: TradeClient;
+      let clientB!: TradeClient;
+      const gwA = await connectGw("tok-trader-a-valid-token-1234", "tl-user-a", "TraderAlpha", 1200, (m) => clientA?.handleServerMessage(m));
+      let gwB = await connectGw("tok-trader-b-valid-token-1234", "tl-user-b", "TraderBeta", 1240, (m) => clientB?.handleServerMessage(m));
+
+      clientA = new TradeClient({
+        currentUserId: "tl-user-a",
+        account: { accessToken: async () => "tok-trader-a-valid-token-1234" },
+        apiBase: httpEndpoint,
+        wsTransport: { isConnected: () => gwA.isSocketConnected, send: (m: TradeWsClientMsg) => gwA.sendMessage(m as unknown as import("../src/net/protocol").WsClientToServerMsg) },
+        countdownIntervalMs: 0,
+        now: () => fakeNow,
+      });
+      clientB = new TradeClient({
+        currentUserId: "tl-user-b",
+        account: { accessToken: async () => "tok-trader-b-valid-token-1234" },
+        apiBase: httpEndpoint,
+        wsTransport: { isConnected: () => gwB.isSocketConnected, send: (m: TradeWsClientMsg) => gwB.sendMessage(m as unknown as import("../src/net/protocol").WsClientToServerMsg) },
+        countdownIntervalMs: 0,
+        now: () => fakeNow,
+      });
+
+      // 2. Full WS trade lifecycle + 30s disconnect grace + reconnect resume + settlement
+      const swordUid = (await sharedStore.getSave("tl-user-a", 1))!.save.bag[0]!.uid;
+      const invited = await clientA.inviteByUsername("TraderBeta");
+      await waitUntil(() => clientB.getPendingInvite()?.id === invited.id);
+      await clientB.respond(invited.id, true);
+      await clientA.setOffer(invited.id, [{ uid: swordUid, qty: 1 }], 0);
+      const revSession = await clientB.setOffer(invited.id, [], 150);
+      assert.equal(revSession.initiator.items[0]?.item.enhanceLevel, 4, "Partner sees full +4 enhanceLevel item snapshot");
+
+      await clientA.lockOffer(invited.id, revSession.offerRevision);
+      await clientB.lockOffer(invited.id, revSession.offerRevision);
+
+      // Simulate Beta disconnecting mid-escrow, then reconnecting within 30s!
+      gwB.disconnect();
+      await waitUntil(() => clientA.isPartnerDisconnected());
+      assert.equal(clientA.getDisconnectRemainingSec(), 30, "30s disconnect countdown exposed on partner drop");
+      fakeNow += 10_000;
+      assert.equal(clientA.getDisconnectRemainingSec(), 20);
+
+      gwB = await connectGw("tok-trader-b-valid-token-1234", "tl-user-b", "TraderBeta", 1240, (m) => clientB.handleServerMessage(m));
+      await waitUntil(() => !clientA.isPartnerDisconnected() && clientB.session?.id === invited.id);
+
+      await clientA.confirmTrade(invited.id, revSession.offerRevision);
+      const done = await clientB.confirmTrade(invited.id, revSession.offerRevision);
+      assert.equal(done.settled, true, "Trade settles cleanly after reconnect");
+      assert.ok(syncsA.length >= 2 && syncsB.length >= 2, "Both peers receive WS save_sync packets");
+
+      // 3. Disconnect >30s grace timeout auto-refunds locked escrow + GET /api/trades/history
+      fakeNow += 5_000;
+      const s2 = await clientA.invite("tl-user-b");
+      await waitUntil(() => clientB.getPendingInvite()?.id === s2.id);
+      await clientB.respond(s2.id, true);
+      const s2Offer = await clientA.setOffer(s2.id, [], 100);
+      await clientA.lockOffer(s2.id, s2Offer.offerRevision);
+      assert.equal((await sharedStore.getSave("tl-user-a", 1))?.save.player.gold, 470, "100G held in escrow");
+      gwB.disconnect();
+      await waitUntil(() => clientA.isPartnerDisconnected());
+      fakeNow += 31_000;
+      await tradeSrv.tradeService.sweepExpiredTrades(fakeNow);
+      await waitUntil(() => clientA.session?.status === "expired");
+      assert.equal((await sharedStore.getSave("tl-user-a", 1))?.save.player.gold, 570, "100G refunded after 30s grace expiry");
+
+      const histRes = await fetch(`${httpEndpoint}/api/trades/history`, {
+        headers: { Authorization: "Bearer tok-trader-a-valid-token-1234" },
+      });
+      assert.equal(histRes.status, 200);
+      const histJson = (await histRes.json()) as { logs: Array<{ eventType: string }> };
+      assert.ok(histJson.logs.some((l) => l.eventType === "trade_settled"), "GET /api/trades/history returns settled audit log");
+
+      clientA.dispose();
+      clientB.dispose();
+      gwA.disconnect();
+    } finally {
+      await tradeSrv.close();
+    }
+
+    results.push("PASS · Phase 3.3 Realtime Trade Lifecycle (WS v3, Inspect, 30s Reconnect, Timeout Refund & Crash Recovery)");
   }
 
   console.log("\n========================================================");

@@ -40,6 +40,17 @@ import {
   rollMapSourceLoot,
 } from "../src/data/lootTables";
 import { GAME_SERVERS } from "./serverConfig";
+import {
+  TRADE_RECONNECT_GRACE_MS,
+  type TradeOfferItemInput,
+} from "../src/systems/tradeRules";
+import {
+  MemoryTradeStore,
+  TradeService,
+  TradeServiceError,
+  type TradePlayerContext,
+  type TradeStore,
+} from "./tradeService";
 
 interface ConnectedPeer {
   id: string;
@@ -75,6 +86,7 @@ interface CoopRoom {
 export interface RunningCoopServer {
   port: number;
   rooms: Map<string, CoopRoom>;
+  tradeService: TradeService;
   close: () => Promise<void>;
 }
 
@@ -85,6 +97,12 @@ export interface CoopServerOptions {
   trustProxy?: boolean;
   version?: string;
   maintenanceToken?: string;
+  tradeStore?: TradeStore;
+  tradeService?: TradeService;
+  tradeClock?: () => number;
+  tradeInviteTtlMs?: number;
+  tradeReconnectGraceMs?: number;
+  tradeSweepIntervalMs?: number;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -181,6 +199,8 @@ function sanitizeGatewayPlayer(
     facingDir,
     aimAngle: boundedNumber(value.aimAngle, 0, -Math.PI * 4, Math.PI * 4),
     downed: value.downed === true,
+    ...(value.inCombat === true ? { inCombat: true } : {}),
+    ...(value.bossActive === true ? { bossActive: true } : {}),
     title: typeof value.title === "string" ? value.title.slice(0, 64) : undefined,
     aura: typeof value.aura === "string" ? value.aura.slice(0, 64) : undefined,
     animState: typeof value.animState === "string" && VALID_ANIM_STATES.has(value.animState)
@@ -305,6 +325,216 @@ export function startCoopServer(
   const chatHistory = new Map<string, GatewayChatMessage[]>();
   const reportLimits = new Map<string, { startedAt: number; count: number }>();
   const lootUserLocks = new Map<string, Promise<unknown>>();
+  const tradeClock = options.tradeClock ?? (() => Date.now());
+  const tradeReconnectGraceMs = options.tradeReconnectGraceMs ?? TRADE_RECONNECT_GRACE_MS;
+  const disconnectedTradeContexts = new Map<string, { ctx: TradePlayerContext; expiresAt: number }>();
+  const pendingWsTradeRequests = new Map<string, { requestId: string; consumed: boolean }>();
+
+  const findGatewayPeerByUserId = (userId: string): ConnectedPeer | undefined =>
+    Array.from(gatewayPeers).find((peer) => peer.gateway?.userId === userId);
+
+  const consumePendingTradeRequestId = (userId: string): string | undefined => {
+    const entry = pendingWsTradeRequests.get(userId);
+    if (!entry || entry.consumed) return undefined;
+    entry.consumed = true;
+    return entry.requestId;
+  };
+
+  const buildGatewayTradeContext = (session: GatewaySession, connected = true): TradePlayerContext => ({
+    userId: session.userId,
+    username: session.username,
+    isGuest: false,
+    serverId: session.serverId,
+    mapId: session.mapId,
+    instanceId: session.instanceId,
+    x: session.player?.x ?? 0,
+    y: session.player?.y ?? 0,
+    level: session.player?.level ?? 1,
+    downed: session.player?.downed === true || (session.player !== null && session.player.hp <= 0),
+    inCombat: session.player?.inCombat === true,
+    bossActive: session.player?.bossActive === true,
+    connected,
+    blockedUserIds: new Set(session.blockedUserIds),
+    characterSlot: 1,
+  });
+
+  const defaultTradeStore: TradeStore =
+    options.tradeStore ??
+    repository?.getTradeStore?.() ??
+    new MemoryTradeStore({
+      saveBridge: repository
+        ? {
+            getSave: async (userId, slot) => {
+              const rec = await repository.getSave(userId, slot);
+              if (!rec) return null;
+              const cleaned = sanitizeSaveData(rec.save);
+              if (!cleaned) return null;
+              return { save: cleaned, version: rec.version, updatedAt: rec.updatedAt };
+            },
+            putSave: async (userId, slot, save, expectedVersion, idempotencyKey) =>
+              repository.putSave(userId, slot, save, expectedVersion, idempotencyKey),
+          }
+        : null,
+    });
+
+  const tradeService =
+    options.tradeService ??
+    new TradeService({
+      store: defaultTradeStore,
+      clock: tradeClock,
+      inviteTtlMs: options.tradeInviteTtlMs,
+      reconnectGraceMs: tradeReconnectGraceMs,
+      presence: {
+        getPlayerContext: async (userId) => {
+          const livePeer = findGatewayPeerByUserId(userId);
+          if (livePeer?.gateway) {
+            let level = livePeer.gateway.player?.level;
+            if (level === undefined && repository) {
+              const saveRec = await repository.getSave(userId, 1);
+              level = saveRec?.save.player.level ?? 1;
+            }
+            return {
+              ...buildGatewayTradeContext(livePeer.gateway, true),
+              level: level ?? 1,
+            };
+          }
+          const cached = disconnectedTradeContexts.get(userId);
+          if (cached) {
+            if (tradeClock() <= cached.expiresAt) {
+              return { ...cached.ctx, connected: false };
+            }
+            disconnectedTradeContexts.delete(userId);
+          }
+          return null;
+        },
+      },
+      onEvent: (event) => {
+        if (event.type === "authoritative_save_sync") {
+          const peer = findGatewayPeerByUserId(event.userId);
+          if (!peer) return;
+          const updatedAt = event.sync.updatedAt ?? new Date(tradeClock()).toISOString();
+          if (peer.ws.readyState === WebSocket.OPEN) {
+            peer.ws.send(
+              JSON.stringify({
+                op: "save_sync",
+                save: event.sync.save,
+                version: event.sync.version,
+                updatedAt,
+                reason: "trade",
+                tradeId: event.sync.tradeId,
+              } satisfies WsServerToClientMsg)
+            );
+            if (event.sync.reason !== "trade_settled") {
+              peer.ws.send(
+                JSON.stringify({
+                  op: "trade_save_sync",
+                  saveSync: { ...event.sync, updatedAt },
+                } satisfies WsServerToClientMsg)
+              );
+            }
+          }
+          return;
+        }
+        if (event.type === "trade_invite") {
+          const peer = findGatewayPeerByUserId(event.recipientUserId);
+          if (peer && peer.ws.readyState === WebSocket.OPEN) {
+            peer.ws.send(
+              JSON.stringify({
+                op: "trade_invite",
+                session: event.session,
+              } satisfies WsServerToClientMsg)
+            );
+          }
+          return;
+        }
+        if (event.type === "trade_state") {
+          for (const targetUserId of event.targetUserIds) {
+            const peer = findGatewayPeerByUserId(targetUserId);
+            if (!peer || peer.ws.readyState !== WebSocket.OPEN) continue;
+            const reqId = consumePendingTradeRequestId(targetUserId);
+            peer.ws.send(
+              JSON.stringify({
+                op: "trade_state",
+                ...(reqId ? { requestId: reqId } : {}),
+                session: event.session,
+              } satisfies WsServerToClientMsg)
+            );
+          }
+          return;
+        }
+        if (event.type === "trade_completed") {
+          for (const targetUserId of event.targetUserIds) {
+            const peer = findGatewayPeerByUserId(targetUserId);
+            if (!peer || peer.ws.readyState !== WebSocket.OPEN) continue;
+            const reqId = consumePendingTradeRequestId(targetUserId);
+            const saveEntry = event.saves.find((s) => s.userId === targetUserId);
+            peer.ws.send(
+              JSON.stringify({
+                op: "trade_completed",
+                ...(reqId ? { requestId: reqId } : {}),
+                session: event.session,
+                ...(saveEntry ? { saveSync: saveEntry.sync } : {}),
+              } satisfies WsServerToClientMsg)
+            );
+          }
+          return;
+        }
+        if (event.type === "trade_cancelled") {
+          for (const targetUserId of event.targetUserIds) {
+            const peer = findGatewayPeerByUserId(targetUserId);
+            if (!peer || peer.ws.readyState !== WebSocket.OPEN) continue;
+            const reqId = consumePendingTradeRequestId(targetUserId);
+            const saveEntry = event.saves.find((s) => s.userId === targetUserId);
+            peer.ws.send(
+              JSON.stringify({
+                op: "trade_cancelled",
+                ...(reqId ? { requestId: reqId } : {}),
+                session: event.session,
+                ...(event.reason ? { reason: event.reason } : {}),
+                ...(saveEntry ? { saveSync: saveEntry.sync } : {}),
+              } satisfies WsServerToClientMsg)
+            );
+          }
+        }
+      },
+    });
+
+  const resolveTradePartnerUserId = (
+    initiatorUserId: string,
+    payload: { partnerUserId?: unknown; targetUserId?: unknown; partnerUsername?: unknown }
+  ): string | null => {
+    if (typeof payload.partnerUserId === "string" && payload.partnerUserId.trim()) {
+      return payload.partnerUserId.trim();
+    }
+    if (typeof payload.targetUserId === "string" && payload.targetUserId.trim()) {
+      return payload.targetUserId.trim();
+    }
+    if (typeof payload.partnerUsername === "string" && payload.partnerUsername.trim()) {
+      const targetLower = payload.partnerUsername.trim().toLowerCase();
+      const initiatorPeer = findGatewayPeerByUserId(initiatorUserId);
+      const match = Array.from(gatewayPeers).find(
+        (p) =>
+          p.gateway &&
+          p.gateway.userId !== initiatorUserId &&
+          (!initiatorPeer?.gateway || p.gateway.serverId === initiatorPeer.gateway.serverId) &&
+          p.gateway.username.toLowerCase() === targetLower
+      );
+      if (match?.gateway) return match.gateway.userId;
+    }
+    return null;
+  };
+
+  const parseOfferItemsInput = (raw: unknown): TradeOfferItemInput[] | null => {
+    if (!Array.isArray(raw)) return null;
+    const out: TradeOfferItemInput[] = [];
+    for (const item of raw) {
+      if (!isRecord(item) || typeof item.uid !== "string" || typeof item.qty !== "number") {
+        return null;
+      }
+      out.push({ uid: item.uid, qty: item.qty });
+    }
+    return out;
+  };
   const withUserLootLock = <T>(userId: string, task: () => Promise<T>): Promise<T> => {
     const prev = lootUserLocks.get(userId) ?? Promise.resolve();
     const next = prev.then(task);
@@ -643,6 +873,18 @@ export function startCoopServer(
           if (enabled) currentSession.blockedUserIds.add(contact.userId);
           else currentSession.blockedUserIds.delete(contact.userId);
           if (enabled) {
+            const activeTrade = await tradeService.getActiveSessionForUser(context.userId);
+            if (
+              activeTrade &&
+              (activeTrade.initiator.userId === contact.userId ||
+                activeTrade.partner.userId === contact.userId)
+            ) {
+              await tradeService.cancelTrade({
+                tradeId: activeTrade.id,
+                actorUserId: context.userId,
+                reason: "player_blocked",
+              }).catch(() => {});
+            }
             const targetPeer = Array.from(gatewayPeers)
               .find((peer) => peer.gateway?.userId === contact.userId);
             if (
@@ -875,8 +1117,214 @@ export function startCoopServer(
         respond(res, 200, result);
         return;
       }
+      if (req.method === "GET" && (path === "/api/trades/history" || path === "/api/trade/history")) {
+        const rawLimit = Number(requestUrl.searchParams.get("limit") ?? 50);
+        const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.floor(rawLimit))) : 50;
+        const logs = await tradeService.getTradeHistory(context.userId, limit);
+        respond(res, 200, { logs });
+        return;
+      }
+      if (req.method === "GET" && path === "/api/trade/active") {
+        const session = await tradeService.getActiveSessionForUser(context.userId);
+        respond(res, 200, { session });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/trade/invite") {
+        const body: unknown = await readRequestBody(req, 4_096);
+        if (!isRecord(body)) {
+          respond(res, 400, { error: "Yêu cầu mời giao dịch không hợp lệ." });
+          return;
+        }
+        const partnerUserId = resolveTradePartnerUserId(context.userId, body);
+        if (!partnerUserId) {
+          respond(res, 404, { error: "Không tìm thấy người chơi trực tuyến để mời giao dịch.", code: "trade_player_offline" });
+          return;
+        }
+        const idempotencyKey = typeof req.headers["idempotency-key"] === "string"
+          ? req.headers["idempotency-key"]
+          : undefined;
+        const created = await tradeService.invite({
+          initiatorUserId: context.userId,
+          partnerUserId,
+          idempotencyKey,
+        });
+        respond(res, 201, created);
+        return;
+      }
+      const tradeRouteMatch = /^\/api\/trade\/([A-Za-z0-9_-]{1,64})(?:\/(respond|offer|lock|confirm|cancel))?$/.exec(path);
+      if (tradeRouteMatch) {
+        const tradeId = decodeURIComponent(tradeRouteMatch[1]!);
+        const subAction = tradeRouteMatch[2];
+        const headerIdempotency = typeof req.headers["idempotency-key"] === "string"
+          ? req.headers["idempotency-key"]
+          : undefined;
+
+        if (!subAction && req.method === "GET") {
+          const session = await tradeService.getSession(tradeId);
+          if (!session) {
+            respond(res, 404, { error: "Không tìm thấy phiên giao dịch.", code: "trade_not_found" });
+            return;
+          }
+          if (session.initiator.userId !== context.userId && session.partner.userId !== context.userId) {
+            respond(res, 403, { error: "Bạn không thuộc phiên giao dịch này.", code: "trade_forbidden" });
+            return;
+          }
+          const logs = await tradeService.getAuditLogs(tradeId);
+          respond(res, 200, { session, logs });
+          return;
+        }
+        if (subAction === "respond" && req.method === "POST") {
+          const body: unknown = await readRequestBody(req, 2_048);
+          if (!isRecord(body) || typeof body.accept !== "boolean") {
+            respond(res, 400, { error: "Tham số phản hồi giao dịch không hợp lệ." });
+            return;
+          }
+          const out = await tradeService.respond({
+            tradeId,
+            actorUserId: context.userId,
+            accept: body.accept,
+            idempotencyKey: headerIdempotency,
+          });
+          respond(res, 200, out);
+          return;
+        }
+        if (subAction === "offer" && req.method === "POST") {
+          const body: unknown = await readRequestBody(req, 16_384);
+          const items = isRecord(body) ? parseOfferItemsInput(body.items) : null;
+          if (!isRecord(body) || !items || typeof body.gold !== "number") {
+            respond(res, 400, { error: "Đề nghị giao dịch không hợp lệ." });
+            return;
+          }
+          const expectedRevision = typeof body.expectedRevision === "number" ? body.expectedRevision : undefined;
+          const out = await tradeService.setOffer({
+            tradeId,
+            actorUserId: context.userId,
+            items,
+            gold: body.gold,
+            expectedRevision,
+            idempotencyKey: headerIdempotency,
+          });
+          respond(res, 200, out);
+          return;
+        }
+        if (subAction === "lock" && req.method === "POST") {
+          const body: unknown = await readRequestBody(req, 2_048);
+          if (!isRecord(body) || typeof body.expectedRevision !== "number") {
+            respond(res, 400, { error: "expectedRevision không hợp lệ." });
+            return;
+          }
+          if (body.locked === false) {
+            const unlocked = await tradeService.unlockOffer({
+              tradeId,
+              actorUserId: context.userId,
+              expectedRevision: body.expectedRevision,
+              idempotencyKey: headerIdempotency,
+            });
+            const myRefund = unlocked.refundedSaves.find((r) => r.userId === context.userId);
+            respond(res, 200, {
+              session: unlocked.session,
+              ...(myRefund
+                ? {
+                    actorSave: myRefund.save,
+                    actorVersion: myRefund.version,
+                    updatedAt: myRefund.updatedAt,
+                    saveSync: {
+                      tradeId,
+                      save: myRefund.save,
+                      version: myRefund.version,
+                      updatedAt: myRefund.updatedAt,
+                      reason: "escrow_refunded",
+                    },
+                  }
+                : {}),
+            });
+            return;
+          }
+          const out = await tradeService.lockOffer({
+            tradeId,
+            actorUserId: context.userId,
+            expectedRevision: body.expectedRevision,
+            idempotencyKey: headerIdempotency,
+          });
+          respond(res, 200, {
+            ...out,
+            saveSync: {
+              tradeId,
+              save: out.actorSave,
+              version: out.actorVersion,
+              reason: "escrow_locked",
+            },
+          });
+          return;
+        }
+        if (subAction === "confirm" && req.method === "POST") {
+          const body: unknown = await readRequestBody(req, 2_048);
+          if (!isRecord(body) || typeof body.expectedRevision !== "number") {
+            respond(res, 400, { error: "expectedRevision không hợp lệ." });
+            return;
+          }
+          if (!headerIdempotency) {
+            respond(res, 400, { error: "Idempotency-Key phải là UUID hợp lệ.", code: "invalid_idempotency_key" });
+            return;
+          }
+          const out = await tradeService.confirmTrade({
+            tradeId,
+            actorUserId: context.userId,
+            expectedRevision: body.expectedRevision,
+            idempotencyKey: headerIdempotency,
+          });
+          const isInit = out.session.initiator.userId === context.userId;
+          const mySave = isInit ? out.initiatorSave : out.partnerSave;
+          const myVer = isInit ? out.initiatorVersion : out.partnerVersion;
+          respond(res, 200, {
+            settled: out.settled,
+            session: out.session,
+            ...(out.settled && mySave && typeof myVer === "number"
+              ? {
+                  saveSync: {
+                    tradeId,
+                    save: mySave,
+                    version: myVer,
+                    reason: "trade_settled",
+                  },
+                }
+              : {}),
+          });
+          return;
+        }
+        if (subAction === "cancel" && req.method === "POST") {
+          const body: unknown = await readRequestBody(req, 2_048).catch(() => ({}));
+          const reason = isRecord(body) && typeof body.reason === "string" ? body.reason : undefined;
+          const out = await tradeService.cancelTrade({
+            tradeId,
+            actorUserId: context.userId,
+            reason,
+            idempotencyKey: headerIdempotency,
+          });
+          const myRefund = out.refundedSaves.find((r) => r.userId === context.userId);
+          respond(res, 200, {
+            session: out.session,
+            ...(myRefund
+              ? {
+                  saveSync: {
+                    tradeId,
+                    save: myRefund.save,
+                    version: myRefund.version,
+                    updatedAt: myRefund.updatedAt,
+                    reason: "escrow_refunded",
+                  },
+                }
+              : {}),
+          });
+          return;
+        }
+      }
       respond(res, 404, { error: "Not found." });
     } catch (error) {
+      if (error instanceof TradeServiceError) {
+        respond(res, error.statusCode, { error: error.message, code: error.code });
+        return;
+      }
       if (error instanceof PlayerDataError) {
         respond(res, error.statusCode, { error: error.message });
         return;
@@ -1018,9 +1466,10 @@ export function startCoopServer(
       }
     }
   };
-  const leaveGateway = (peer: ConnectedPeer) => {
+  const leaveGateway = (peer: ConnectedPeer, options?: { socketClosed?: boolean }) => {
     const session = peer.gateway;
     if (!session) return;
+    const disconnectSnapshot = buildGatewayTradeContext(session, false);
     peer.gateway = null;
     gatewayPeers.delete(peer);
     if (session.player) {
@@ -1031,6 +1480,26 @@ export function startCoopServer(
         instanceId: session.instanceId,
         playerId: session.userId,
       });
+    }
+    if (options?.socketClosed) {
+      disconnectedTradeContexts.set(session.userId, {
+        ctx: disconnectSnapshot,
+        expiresAt: tradeClock() + tradeReconnectGraceMs + 5_000,
+      });
+      void tradeService.handleDisconnect(session.userId).catch((error: unknown) => {
+        console.warn("Trade disconnect handling failed:", error);
+      });
+    } else {
+      void (async () => {
+        const active = await tradeService.getActiveSessionForUser(session.userId);
+        if (active) {
+          await tradeService.cancelTrade({
+            tradeId: active.id,
+            actorUserId: session.userId,
+            reason: "gateway_left",
+          });
+        }
+      })().catch(() => {});
     }
   };
   const handleGatewayJoin = async (peer: ConnectedPeer, msg: Extract<WsClientToServerMsg, { op: "gateway_join" }>) => {
@@ -1102,6 +1571,7 @@ export function startCoopServer(
           mutedUntil: activeMute?.expiresAt ?? 0,
         };
         gatewayPeers.add(peer);
+        disconnectedTradeContexts.delete(userId);
         const summary = serverSummary(config.id);
         if (!summary) {
           leaveGateway(peer);
@@ -1128,6 +1598,9 @@ export function startCoopServer(
           instanceId: peer.gateway.instanceId,
           players,
           messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50)].sort((a, b) => a.sentAt - b.sentAt),
+        });
+        await tradeService.handleReconnect(userId).catch((error: unknown) => {
+          console.warn("Trade reconnect recovery failed:", error);
         });
       } finally {
         pendingGatewayUsers.delete(userId);
@@ -1363,6 +1836,209 @@ export function startCoopServer(
         session.instanceId = allocateMapInstance(session.serverId, mapId, peer);
         session.player = null;
         gatewayMapSnapshot(peer, mapId, session.instanceId);
+        void (async () => {
+          const active = await tradeService.getActiveSessionForUser(session.userId);
+          if (active) {
+            await tradeService.cancelTrade({
+              tradeId: active.id,
+              actorUserId: session.userId,
+              reason: "map_changed",
+            });
+          }
+        })().catch(() => {});
+        return;
+      }
+      if (
+        msg.op === "trade_invite" ||
+        msg.op === "trade_respond" ||
+        msg.op === "trade_set_offer" ||
+        msg.op === "trade_lock" ||
+        msg.op === "trade_confirm" ||
+        msg.op === "trade_cancel"
+      ) {
+        const session = peer.gateway;
+        const reqId = typeof msg.requestId === "string" && msg.requestId ? msg.requestId : undefined;
+        if (!session) {
+          sendTo(peer.ws, {
+            op: "trade_error",
+            ...(reqId ? { requestId: reqId } : {}),
+            status: 401,
+            code: "trade_guest_forbidden",
+            message: "Cần đăng nhập tài khoản và kết nối Gateway để giao dịch.",
+          });
+          return;
+        }
+        void (async () => {
+          if (reqId) {
+            pendingWsTradeRequests.set(session.userId, { requestId: reqId, consumed: false });
+          }
+          try {
+            if (msg.op === "trade_invite") {
+              if (session.player) {
+                if (msg.inCombat === true) session.player.inCombat = true;
+                if (msg.bossActive === true) session.player.bossActive = true;
+              }
+              const partnerUserId = resolveTradePartnerUserId(session.userId, msg);
+              if (!partnerUserId) {
+                throw new TradeServiceError(
+                  "Không tìm thấy người chơi trực tuyến để mời giao dịch.",
+                  404,
+                  "trade_player_offline"
+                );
+              }
+              const res = await tradeService.invite({
+                initiatorUserId: session.userId,
+                partnerUserId,
+                idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
+              });
+              const unconsumed = consumePendingTradeRequestId(session.userId);
+              if (unconsumed) {
+                sendTo(peer.ws, { op: "trade_state", requestId: unconsumed, session: res.session });
+              }
+            } else if (msg.op === "trade_respond") {
+              if (typeof msg.tradeId !== "string" || typeof msg.accept !== "boolean") {
+                throw new TradeServiceError("Tham số phản hồi giao dịch không hợp lệ.", 400, "trade_invalid");
+              }
+              const res = await tradeService.respond({
+                tradeId: msg.tradeId,
+                actorUserId: session.userId,
+                accept: msg.accept,
+                idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
+              });
+              const unconsumed = consumePendingTradeRequestId(session.userId);
+              if (unconsumed) {
+                sendTo(peer.ws, {
+                  op: msg.accept ? "trade_state" : "trade_cancelled",
+                  requestId: unconsumed,
+                  session: res.session,
+                });
+              }
+            } else if (msg.op === "trade_set_offer") {
+              const items = parseOfferItemsInput(msg.items);
+              if (typeof msg.tradeId !== "string" || !items || typeof msg.gold !== "number") {
+                throw new TradeServiceError("Đề nghị giao dịch không hợp lệ.", 400, "trade_offer_invalid");
+              }
+              const res = await tradeService.setOffer({
+                tradeId: msg.tradeId,
+                actorUserId: session.userId,
+                items,
+                gold: msg.gold,
+                expectedRevision: typeof msg.expectedRevision === "number" ? msg.expectedRevision : undefined,
+                idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
+              });
+              const unconsumed = consumePendingTradeRequestId(session.userId);
+              if (unconsumed) {
+                sendTo(peer.ws, { op: "trade_state", requestId: unconsumed, session: res.session });
+              }
+            } else if (msg.op === "trade_lock") {
+              if (typeof msg.tradeId !== "string" || typeof msg.expectedRevision !== "number") {
+                throw new TradeServiceError("Tham số khóa đề nghị không hợp lệ.", 400, "invalid_revision");
+              }
+              if (msg.locked === false) {
+                const res = await tradeService.unlockOffer({
+                  tradeId: msg.tradeId,
+                  actorUserId: session.userId,
+                  expectedRevision: msg.expectedRevision,
+                  idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
+                });
+                const unconsumed = consumePendingTradeRequestId(session.userId);
+                if (unconsumed) {
+                  sendTo(peer.ws, { op: "trade_state", requestId: unconsumed, session: res.session });
+                }
+              } else {
+                const res = await tradeService.lockOffer({
+                  tradeId: msg.tradeId,
+                  actorUserId: session.userId,
+                  expectedRevision: msg.expectedRevision,
+                  idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
+                });
+                const unconsumed = consumePendingTradeRequestId(session.userId);
+                if (unconsumed) {
+                  sendTo(peer.ws, { op: "trade_state", requestId: unconsumed, session: res.session });
+                }
+              }
+            } else if (msg.op === "trade_confirm") {
+              if (
+                typeof msg.tradeId !== "string" ||
+                typeof msg.expectedRevision !== "number" ||
+                typeof msg.idempotencyKey !== "string"
+              ) {
+                throw new TradeServiceError(
+                  "Xác nhận giao dịch yêu cầu tradeId, expectedRevision và Idempotency-Key.",
+                  400,
+                  "invalid_idempotency_key"
+                );
+              }
+              const res = await tradeService.confirmTrade({
+                tradeId: msg.tradeId,
+                actorUserId: session.userId,
+                expectedRevision: msg.expectedRevision,
+                idempotencyKey: msg.idempotencyKey,
+              });
+              const unconsumed = consumePendingTradeRequestId(session.userId);
+              if (unconsumed) {
+                if (res.settled) {
+                  const isInit = res.session.initiator.userId === session.userId;
+                  const mySave = isInit ? res.initiatorSave : res.partnerSave;
+                  const myVer = isInit ? res.initiatorVersion : res.partnerVersion;
+                  sendTo(peer.ws, {
+                    op: "trade_completed",
+                    requestId: unconsumed,
+                    session: res.session,
+                    ...(mySave && typeof myVer === "number"
+                      ? {
+                          saveSync: {
+                            tradeId: res.session.id,
+                            save: mySave,
+                            version: myVer,
+                            reason: "trade_settled",
+                          },
+                        }
+                      : {}),
+                  });
+                } else {
+                  sendTo(peer.ws, { op: "trade_state", requestId: unconsumed, session: res.session });
+                }
+              }
+            } else if (msg.op === "trade_cancel") {
+              if (typeof msg.tradeId !== "string") {
+                throw new TradeServiceError("Thiếu tradeId cần hủy.", 400, "trade_invalid");
+              }
+              const res = await tradeService.cancelTrade({
+                tradeId: msg.tradeId,
+                actorUserId: session.userId,
+                reason: typeof msg.reason === "string" ? msg.reason : undefined,
+                idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
+              });
+              const unconsumed = consumePendingTradeRequestId(session.userId);
+              if (unconsumed) {
+                sendTo(peer.ws, {
+                  op: "trade_cancelled",
+                  requestId: unconsumed,
+                  session: res.session,
+                });
+              }
+            }
+          } catch (error) {
+            consumePendingTradeRequestId(session.userId);
+            const tradeErr =
+              error instanceof TradeServiceError
+                ? error
+                : new TradeServiceError("Không thể xử lý yêu cầu giao dịch.", 500, "trade_internal_error");
+            sendTo(peer.ws, {
+              op: "trade_error",
+              ...(reqId ? { requestId: reqId } : {}),
+              status: tradeErr.statusCode,
+              code: tradeErr.code,
+              message: tradeErr.message,
+            });
+          } finally {
+            const currentPending = pendingWsTradeRequests.get(session.userId);
+            if (currentPending?.requestId === reqId) {
+              pendingWsTradeRequests.delete(session.userId);
+            }
+          }
+        })();
         return;
       }
       if (msg.op === "gateway_chat") {
@@ -1594,48 +2270,71 @@ export function startCoopServer(
     });
 
     ws.on("close", () => {
-      leaveGateway(peer);
+      leaveGateway(peer, { socketClosed: true });
       removePeerFromRoom(peer);
     });
     ws.on("error", () => {
-      leaveGateway(peer);
+      leaveGateway(peer, { socketClosed: true });
       removePeerFromRoom(peer);
     });
   });
 
-  return new Promise((resolve, reject) => {
-    httpServer.once("error", reject);
-    httpServer.listen(port, host, () => {
-      httpServer.off("error", reject);
-      const addr = httpServer.address();
-      const actualPort = typeof addr === "object" && addr ? addr.port : port;
-      resolve({
-        port: actualPort,
-        rooms,
-        close: () =>
-          new Promise<void>((resClose) => {
-            const forceClose = setTimeout(() => {
-              for (const client of wss.clients) client.terminate();
-            }, 2_000);
-            forceClose.unref();
-            for (const client of wss.clients) {
-              if (client.readyState === WebSocket.OPEN) {
-                client.send(JSON.stringify({ op: "server_shutdown", retryAfterMs: 30_000 }));
-                client.close(1012, "Server restarting");
-              } else {
-                client.terminate();
-              }
-            }
-            wss.close(() => {
-              httpServer.close(() => {
-                clearTimeout(forceClose);
-                resClose();
-              });
-            });
-          }),
-      });
+  const sweepIntervalMs = options.tradeSweepIntervalMs ?? 2_000;
+  const tradeSweepTimer = setInterval(() => {
+    void tradeService.sweepExpiredTrades().catch((error: unknown) => {
+      console.warn("Trade expiry sweep failed:", error);
     });
-  });
+  }, sweepIntervalMs);
+  tradeSweepTimer.unref();
+
+  return tradeService
+    .recoverIncompleteTrades()
+    .catch((error: unknown) => {
+      console.warn("Startup trade escrow recovery failed:", error);
+      return { recoveredSessions: 0, refundedHoldings: 0 };
+    })
+    .then(
+      () =>
+        new Promise<RunningCoopServer>((resolve, reject) => {
+          const onListenError = (err: Error) => {
+            clearInterval(tradeSweepTimer);
+            reject(err);
+          };
+          httpServer.once("error", onListenError);
+          httpServer.listen(port, host, () => {
+            httpServer.off("error", onListenError);
+            const addr = httpServer.address();
+            const actualPort = typeof addr === "object" && addr ? addr.port : port;
+            resolve({
+              port: actualPort,
+              rooms,
+              tradeService,
+              close: () =>
+                new Promise<void>((resClose) => {
+                  clearInterval(tradeSweepTimer);
+                  const forceClose = setTimeout(() => {
+                    for (const client of wss.clients) client.terminate();
+                  }, 2_000);
+                  forceClose.unref();
+                  for (const client of wss.clients) {
+                    if (client.readyState === WebSocket.OPEN) {
+                      client.send(JSON.stringify({ op: "server_shutdown", retryAfterMs: 30_000 }));
+                      client.close(1012, "Server restarting");
+                    } else {
+                      client.terminate();
+                    }
+                  }
+                  wss.close(() => {
+                    httpServer.close(() => {
+                      clearTimeout(forceClose);
+                      resClose();
+                    });
+                  });
+                }),
+            });
+          });
+        })
+    );
 }
 
 // Run standalone when executed via `npm run server`
