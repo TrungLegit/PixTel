@@ -53,6 +53,11 @@ import {
   type WaypointDef,
 } from "./data/types";
 import { ColorRestorationSystem } from "./graphics/colorRestoration";
+import {
+  WorldEnvRenderer,
+  getMapTransitionDurationSec,
+  type WorldHazardKind,
+} from "./graphics/env/worldEnvRenderer";
 import { drawCodixelEnemy, getCodixelEnemySize } from "./graphics/enemyAtlas";
 import {
   drawPaperDollHero,
@@ -282,7 +287,9 @@ export class PixTelOpenWorldGame {
   currentBiome: BiomeId = "town";
   currentMapId: MapId = "town";
   mapLoadingTimer = 0;
+  mapLoadingDuration = 0.65;
   mapLoadingName = "";
+  private readonly worldEnv = new WorldEnvRenderer();
   private readonly openedChestsByMap = new Map<MapId, Set<string>>();
   private readonly unlockedMapWaypointsByMap = new Map<MapId, Set<string>>();
   readonly discoveredMapIds = new Set<MapId>(["town"]);
@@ -338,6 +345,7 @@ export class PixTelOpenWorldGame {
   private weaponGlowTimer = 0;
   private weaponPixelfxTimer = 0;
   private lastBarrierWarn = 0;
+  private lastBagFullWarn = -Infinity;
   private lastRaf = 0;
   private ui: GameUiCallbacks;
 
@@ -1549,10 +1557,23 @@ export class PixTelOpenWorldGame {
     });
   }
 
+  private _resolvePlayerAnimState(moving: boolean, moveMag = 1): HeroAnimState {
+    const p = this.player;
+    if (p.downed) return "downed";
+    if ((p.reviveAnimTime ?? 0) > 0) return "revive";
+    if (p.stormTime > 0 || p.attackAnimTime > 0) return "attack";
+    if (p.dashing > 0) return "dash";
+    if (p.hitFlash > 0.04 && !p.charging) return "hurt";
+    if (p.charging && p.chargeTime > 0.12) return "charge";
+    if (moving) return p.sprinting ? "sprint" : moveMag < 0.55 ? "walk" : "run";
+    if ((p.idleRestTime ?? 0) >= 4.0 && this.world.isInSafeTown(p.x, p.y)) return "sit_rest";
+    return "idle";
+  }
+
   private _buildLocalPlayerSnapshot(): PlayerNetSnapshot {
     const p = this.player;
-    const isMoving =
-      Math.hypot(this.touchMoveX, this.touchMoveY) > 0.1 ||
+    const touchMag = Math.hypot(this.touchMoveX, this.touchMoveY);
+    const hasKeyMove =
       this.keys.has("KeyW") ||
       this.keys.has("KeyS") ||
       this.keys.has("KeyA") ||
@@ -1561,16 +1582,8 @@ export class PixTelOpenWorldGame {
       this.keys.has("ArrowDown") ||
       this.keys.has("ArrowLeft") ||
       this.keys.has("ArrowRight");
-    const animState: HeroAnimState =
-      !p.downed && (p.stormTime > 0 || p.attackAnimTime > 0)
-        ? "attack"
-        : !p.downed && p.dashing > 0
-          ? "dash"
-          : p.charging && p.chargeTime > 0.12
-            ? "charge"
-            : isMoving
-              ? "run"
-              : "idle";
+    const isMoving = touchMag > 0.1 || hasKeyMove;
+    const animState = this._resolvePlayerAnimState(isMoving, hasKeyMove ? 1 : touchMag);
     const reqCharge = p.quickChargeTimer > 0 ? 0.26 : 0.38;
     const equip = {} as Record<EquipSlot, CompactEquipSlot | null>;
     for (const slot of EQUIP_SLOTS) {
@@ -2296,7 +2309,11 @@ export class PixTelOpenWorldGame {
     this._snapCamera();
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
     this.mapLoadingName = map.name;
-    this.mapLoadingTimer = 0.65;
+    this.mapLoadingDuration = getMapTransitionDurationSec(
+      this.vfx.getQualityTier(),
+      getGfxSettings().reducedMotion
+    );
+    this.mapLoadingTimer = this.mapLoadingDuration;
     this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
     this.setModal(null);
     sfx.playWaypoint();
@@ -2620,7 +2637,11 @@ export class PixTelOpenWorldGame {
     this.vfx.spawnPooled("portal-void", { x: this.player.x, y: this.player.y });
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
     this.mapLoadingName = targetMap.name;
-    this.mapLoadingTimer = 0.65;
+    this.mapLoadingDuration = getMapTransitionDurationSec(
+      this.vfx.getQualityTier(),
+      getGfxSettings().reducedMotion
+    );
+    this.mapLoadingTimer = this.mapLoadingDuration;
     this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
     this.saveGame(false);
     this.ui.onToast(
@@ -2778,10 +2799,15 @@ export class PixTelOpenWorldGame {
       }
 
       if (!this.inv.addExistingInstance(loot.item)) {
-        this.ui.onToast(
-          `Túi đồ đã đầy (${this.inv.bag.length}/${this.inv.bagCapacity})! Bật Auto-Bán [I], mua Balo mới hoặc cất vào Rương Cá Nhân!`,
-          "warn"
-        );
+        if (this.time - this.lastBagFullWarn >= 2.5) {
+          this.lastBagFullWarn = this.time;
+          sfx.playForgeFail();
+          this.vfx.spawnDamageText(loot.x, loot.y - 12, "TÚI ĐẦY!", { color: "#ff6678" });
+          this.ui.onToast(
+            `🎒 Túi đồ đã đầy (${this.inv.bag.length}/${this.inv.bagCapacity})! Bật Auto-Bán [I], mua Balo mới hoặc cất vào Rương Cá Nhân!`,
+            "warn"
+          );
+        }
         return;
       }
       this.spawner.groundLoot.splice(idx, 1);
@@ -3199,6 +3225,8 @@ export class PixTelOpenWorldGame {
     }
     this.player.downed = false;
     this.downedTimer = 0;
+    this.player.reviveAnimTime = 0.65;
+    this.player.idleRestTime = 0;
     let respawnName = "Thị Trấn Khởi Nguyên";
     if (this.world.mapId) {
       const map = EXPANSION_MAPS[this.world.mapId];
@@ -3298,9 +3326,17 @@ export class PixTelOpenWorldGame {
   private _reviveLocalPlayer() {
     this.player.downed = false;
     this.downedTimer = 0;
+    this.player.reviveAnimTime = 0.65;
+    this.player.idleRestTime = 0;
     this.player.hp = Math.max(1, Math.round(this.player.maxHp * 0.35));
     this.player.stamina = Math.round(this.player.maxStamina * 0.35);
     this.player.invuln = 3;
+    this.vfx.spawnCue("cue_revive", {
+      x: this.player.x,
+      y: this.player.y,
+      juiceController: this.juice,
+      coopConnected: this.coop.isConnected,
+    });
     this.recalcPlayerStats(true);
     this.saveGame(false);
   }
@@ -3311,6 +3347,7 @@ export class PixTelOpenWorldGame {
     this.juice.update(dt);
     this.colorSys.update(dt);
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
+    this.worldEnv.update(dt, this.currentMapId, this.vfx.getQualityTier(), getGfxSettings().reducedMotion);
     this.tickNetwork(dt);
     if ((this.stats.reactionsTriggered ?? 0) > 0) this._recordChronicle("first_reaction");
 
@@ -3345,6 +3382,9 @@ export class PixTelOpenWorldGame {
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
     if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
     if (p.attackAnimTime > 0) p.attackAnimTime = Math.max(0, p.attackAnimTime - dt);
+    if ((p.reviveAnimTime ?? 0) > 0) {
+      p.reviveAnimTime = Math.max(0, (p.reviveAnimTime ?? 0) - dt);
+    }
 
     // Passive HP regen inside Origin Town Safe Zone
     if (!p.downed && this.world.isInSafeTown(p.x, p.y) && p.hp < p.maxHp) {
@@ -3402,6 +3442,20 @@ export class PixTelOpenWorldGame {
       !p.exhausted &&
       p.dashing <= 0;
     p.sprinting = wantSprint && p.stamina > 0;
+    if (
+      moving ||
+      p.downed ||
+      p.charging ||
+      this.mouseDown ||
+      p.dashing > 0 ||
+      p.attackAnimTime > 0 ||
+      p.hitFlash > 0 ||
+      !this.world.isInSafeTown(p.x, p.y)
+    ) {
+      p.idleRestTime = 0;
+    } else {
+      p.idleRestTime = Math.min(12, (p.idleRestTime ?? 0) + dt);
+    }
 
     if (p.sprinting) {
       p.stamina = Math.max(0, p.stamina - 28 * dt);
@@ -3531,16 +3585,7 @@ export class PixTelOpenWorldGame {
       wpnDef?.rarity === "epic" || wpnDef?.rarity === "legendary" || wpnLv >= 7;
     if (isHighTierWeapon || wpnLv >= 5) {
       const bleachedHere = !this.colorSys.isWorldPosRestored(p.x, p.y);
-      const animState: HeroAnimState =
-        p.stormTime > 0 || p.attackAnimTime > 0
-          ? "attack"
-          : p.dashing > 0
-            ? "dash"
-            : p.charging && p.chargeTime > 0.12
-              ? "charge"
-              : moving
-                ? "run"
-                : "idle";
+      const animState = this._resolvePlayerAnimState(moving, rawMag);
       const anchor = getWeaponAnchorOffset(p.facing, p.facingDir, animState);
       const wx = p.x + anchor.dx;
       const wy = p.y + anchor.dy;
@@ -3822,7 +3867,7 @@ export class PixTelOpenWorldGame {
     // 1. Viewport-culled 16-bit Tilemap Ground
     this.tileRenderer.drawVisibleGround(ctx, this.world, this.colorSys, camX, camY, VIEW_W, VIEW_H, this.time);
 
-    // 1b. Persistent Ground Fields (Acid Pool, Moss Pool, Flame Trail, Bleach Zone, Null Frost, Chroma Bloom!)
+    // 1b. Persistent Ground Fields (Pre-baked 4-frame PA-A bordered Hazard Sprites — 0 fillRect grid loops!)
     for (let i = 0; i < this.hazards.length; i++) {
       const h = this.hazards[i];
       if (
@@ -3838,33 +3883,19 @@ export class PixTelOpenWorldGame {
       const sx = Math.round(h.x - camX);
       const sy = Math.round(h.y - camY);
       if (sx < -48 || sy < -48 || sx > VIEW_W + 48 || sy > VIEW_H + 48) continue;
-      const r = Math.round(h.radius * 0.65);
-      ctx.fillStyle =
-        h.kind === "acid_pool" || h.kind === "moss_pool"
-          ? "rgba(46, 204, 102, 0.35)"
-          : h.kind === "flame_trail"
-            ? "rgba(255, 110, 34, 0.38)"
-            : h.kind === "null_frost"
-              ? "rgba(110, 175, 255, 0.34)"
-              : h.kind === "chroma_bloom"
-                ? "rgba(255, 102, 196, 0.30)"
-                : "rgba(220, 228, 242, 0.36)";
-      ctx.fillRect(sx - r, sy - Math.round(r * 0.55), r * 2, Math.round(r * 1.1));
-      if (allowDots && allowDecorMotion) {
-        ctx.fillStyle =
-          h.kind === "acid_pool" || h.kind === "moss_pool"
-            ? "#66ff88"
-            : h.kind === "flame_trail"
-              ? "#ffee55"
-              : h.kind === "null_frost"
-                ? "#b266ff"
-                : h.kind === "chroma_bloom"
-                  ? "#44ee88"
-                  : "#ffffff";
-        const bub = Math.floor(this.time * 6 + h.uid) % 5;
-        ctx.fillRect(sx - r + bub * 5, sy - 2, 2, 2);
-        ctx.fillRect(sx + r - bub * 4 - 2, sy + 2, 2, 2);
-      }
+      this.worldEnv.drawHazard(
+        ctx,
+        h.kind as WorldHazardKind,
+        sx,
+        sy,
+        h.radius,
+        this.time,
+        h.uid,
+        h.kind === "bleach_zone" ? false : this.colorSys.isWorldPosRestored(h.x, h.y),
+        qualityTier,
+        reducedFlash,
+        allowDecorMotion
+      );
     }
 
     // 2. Back pixelfx Layer (teleporter pads, spawn portals, ground waves, P0 telegraphs)
@@ -3919,9 +3950,34 @@ export class PixTelOpenWorldGame {
           if (qualityTier !== "off" || l.rarity === "legendary" || def.isHidden) {
             const beam = this.vfx.getAtlas(RARITY_INFO[l.rarity].beamPreset);
             this.vfx.drawAtlasInstance(ctx, beam, sx, sy - 6, this.time + l.bobPhase, 0, false, 1, 0.95);
+            // Quality-gated MU-Online vertical beam spire (22px Rare -> 52px Legendary/Hidden)
+            const spireH =
+              l.rarity === "legendary" || def.isHidden
+                ? 52
+                : l.rarity === "epic"
+                  ? 36
+                  : 22;
+            const scaledH = qualityTier === "low" ? Math.round(spireH * 0.5) : spireH;
+            if (scaledH > 0) {
+              const prevA = ctx.globalAlpha;
+              const col = RARITY_INFO[l.rarity].color;
+              ctx.globalAlpha = prevA * (reducedFlash ? 0.24 : 0.42);
+              ctx.fillStyle = col;
+              ctx.fillRect(sx - 2, sy - scaledH, 4, scaledH);
+              ctx.globalAlpha = prevA * (reducedFlash ? 0.45 : 0.72);
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(sx - 1, sy - Math.round(scaledH * 0.78), 2, Math.round(scaledH * 0.78));
+              if (!isLowOrOff && allowDecorMotion && (l.rarity === "legendary" || def.isHidden)) {
+                const glY = sy - scaledH - Math.round(Math.sin(this.time * 6 + l.bobPhase) * 2);
+                ctx.fillStyle = "#ffe066";
+                ctx.fillRect(sx - 3, glY, 6, 1);
+                ctx.fillRect(sx, glY - 3, 1, 6);
+              }
+              ctx.globalAlpha = prevA;
+            }
           }
 
-          // Crisp 16x16 pixel drop pedestal + 12x12 codixel item icon
+          // Crisp 16x16 pixel drop pedestal + 12x12 codixel/procedural PA-A item icon
           ctx.fillStyle = "#0b0914";
           ctx.fillRect(sx - 8, vy - 8, 16, 16);
           ctx.fillStyle = RARITY_INFO[l.rarity].color;
@@ -3929,6 +3985,19 @@ export class PixTelOpenWorldGame {
           ctx.fillStyle = "#141022";
           ctx.fillRect(sx - 6, vy - 6, 12, 12);
           drawItemIcon(ctx, def, 12, sx - 6, vy - 6);
+
+          if (
+            def.category === "equipment" &&
+            !this.inv.shouldAutoSell(l.item, this.player.classId) &&
+            this.inv.bag.length >= this.inv.bagCapacity &&
+            Math.hypot(l.x - this.player.x, l.y - this.player.y) < 56
+          ) {
+            vnCanvasFont.draw(ctx, "TÚI ĐẦY!", sx - 12, vy - 17, {
+              font: "mini",
+              color: "#ff6678",
+              outline: "#100c18",
+            });
+          }
 
           // Hidden Relic exclusive rainbow ground pulse + legendary aura!
           if (def.isHidden) {
@@ -4292,8 +4361,18 @@ export class PixTelOpenWorldGame {
       this.vfx.drawAtlasInstance(ctx, atlas, sx, sy, pr.life, pr.angle, false, 1, 1);
     }
 
-    // 7. Front pixelfx Layer
+    // 7. Front pixelfx Layer + 7b. Restored-Zone 9-Biome Ambient Weather Particles
     this.vfx.drawLayer(ctx, camX, camY, "front");
+    this.worldEnv.drawWeather(
+      ctx,
+      this.currentMapId,
+      camX,
+      camY,
+      this.colorSys,
+      qualityTier,
+      gfx.reducedMotion,
+      reducedFlash
+    );
 
     // 8. Crisp World-Space Pixel Stamina Wheel
     this._drawStaminaWheel(ctx, Math.round(this.player.x - camX) + 14, Math.round(this.player.y - camY) - 10);
@@ -4335,18 +4414,17 @@ export class PixTelOpenWorldGame {
     }
 
     if (this.mapLoadingTimer > 0) {
-      ctx.fillStyle = "rgba(8, 10, 22, 0.94)";
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      ctx.fillStyle = "#5ef2ff";
-      ctx.fillRect(0, VIEW_H / 2 - 22, VIEW_W, 2);
-      ctx.fillRect(0, VIEW_H / 2 + 22, VIEW_W, 2);
-      ctx.font = "bold 12px monospace";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(this.mapLoadingName, VIEW_W / 2, VIEW_H / 2 - 2);
-      ctx.font = "8px monospace";
-      ctx.fillStyle = "#c7c9dc";
-      ctx.fillText("ĐANG MỞ CỔNG...", VIEW_W / 2, VIEW_H / 2 + 13);
+      this.worldEnv.drawTransitionOverlay(
+        ctx,
+        this.currentMapId,
+        this.mapLoadingName,
+        this.mapLoadingTimer,
+        this.mapLoadingDuration,
+        this.player.x - camX,
+        this.player.y - camY,
+        qualityTier,
+        gfx.reducedMotion
+      );
     }
   }
 
@@ -4594,14 +4672,29 @@ export class PixTelOpenWorldGame {
           accentHex: npc.accent,
         });
         if (entry.auxStr) {
-          const by = sy - 33 + (reducedMotion ? 0 : Math.round(Math.sin(this.time * 6) * 2));
+          const by = sy - 35 + (reducedMotion ? 0 : Math.round(Math.sin(this.time * 6) * 2));
+          const isTurnIn = entry.auxStr === "?";
+          const isAvail = entry.auxStr === "!";
+          const badgeFill = isTurnIn ? "#44ee88" : isAvail ? "#ffe066" : "#8492c4";
+          const badgeShade = isTurnIn ? "#199450" : isAvail ? "#d48c1c" : "#4b5785";
+          if (!isLowOrOff && !reducedMotion && (isTurnIn || isAvail)) {
+            const pulseA = 0.22 + 0.16 * Math.sin(this.time * 7);
+            ctx.fillStyle = `rgba(${isTurnIn ? "68,238,136" : "255,224,102"},${pulseA.toFixed(2)})`;
+            ctx.fillRect(sx - 6, by - 2, 12, 12);
+          }
+          // PA-A scalloped pixel shield quest badge with bottom pointer
           ctx.fillStyle = "#100c18";
           ctx.fillRect(sx - 5, by - 1, 10, 10);
-          ctx.fillStyle = entry.auxStr === "?" ? "#44ee88" : "#ffe066";
+          ctx.fillRect(sx - 2, by + 9, 4, 1);
+          ctx.fillRect(sx - 1, by + 10, 2, 1);
+          ctx.fillStyle = badgeFill;
           ctx.fillRect(sx - 4, by, 8, 8);
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(sx - 4, by, 8, 1);
-          vnCanvasFont.draw(ctx, entry.auxStr, sx - 2, by + 1, {
+          ctx.fillStyle = badgeShade;
+          ctx.fillRect(sx - 4, by + 7, 8, 1);
+          ctx.fillRect(sx - 1, by + 8, 2, 1);
+          vnCanvasFont.draw(ctx, entry.auxStr, sx - (entry.auxStr === "..." ? 3 : 2), by + 1, {
             font: "mini",
             color: "#100c18",
             outline: null,
@@ -4886,7 +4979,7 @@ export class PixTelOpenWorldGame {
       case "player": {
         const p = this.player;
         const heroBleached = entry.flag;
-        const isMovingNow =
+        const hasKeyMove =
           this.keys.has("KeyW") ||
           this.keys.has("KeyS") ||
           this.keys.has("KeyA") ||
@@ -4895,16 +4988,9 @@ export class PixTelOpenWorldGame {
           this.keys.has("ArrowDown") ||
           this.keys.has("ArrowLeft") ||
           this.keys.has("ArrowRight");
-        const heroAnim: HeroAnimState =
-          p.stormTime > 0 || p.attackAnimTime > 0
-            ? "attack"
-            : p.dashing > 0
-              ? "dash"
-              : p.charging && p.chargeTime > 0.12
-                ? "charge"
-                : isMovingNow
-                  ? "run"
-                  : "idle";
+        const touchMag = Math.hypot(this.touchMoveX, this.touchMoveY);
+        const isMovingNow = hasKeyMove || touchMag > 0.08;
+        const heroAnim = this._resolvePlayerAnimState(isMovingNow, hasKeyMove ? 1 : touchMag);
         const activeAttackKind: HeroAttackKind =
           p.stormTime > 0 ? "storm" : p.attackAnimKind;
         const activeAttackProgress =

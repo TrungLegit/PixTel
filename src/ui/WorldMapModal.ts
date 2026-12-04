@@ -78,7 +78,7 @@ export class WorldMapModalUI {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.game.tileRenderer.overviewCanvas, 0, 0, w, h);
 
-    ctx.font = "bold 10px 'Pixelify Sans Variable', monospace";
+    ctx.font = "bold 11px 'Be Vietnam Pro', system-ui, sans-serif";
     ctx.textAlign = "center";
     const drawLbl = (text: string, tx: number, ty: number, col: string) => {
       const x = Math.round(tx * scale);

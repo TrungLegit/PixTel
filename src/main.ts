@@ -1,4 +1,8 @@
-import "@fontsource-variable/pixelify-sans";
+import "@fontsource/vt323/400.css";
+import "@fontsource/be-vietnam-pro/400.css";
+import "@fontsource/be-vietnam-pro/600.css";
+import "@fontsource/be-vietnam-pro/700.css";
+import "./ui/theme/pa1Theme.css";
 import { PixTelOpenWorldGame, type ModalId } from "./game";
 import { HomeScreenUI } from "./ui/HomeScreen";
 import { ClassSelectUI } from "./ui/ClassSelect";

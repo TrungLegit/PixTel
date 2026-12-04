@@ -92,7 +92,21 @@ const DEFAULT_ORIGINS = [
   "http://localhost:5173",
 ];
 const VALID_CLASS_IDS = new Set<ClassId>(["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker"]);
-const VALID_ANIM_STATES = new Set(["idle", "run", "attack", "charge", "dash"]);
+const VALID_ANIM_STATES = new Set([
+  "idle",
+  "walk",
+  "run",
+  "sprint",
+  "attack",
+  "charge",
+  "dash",
+  "skill_e",
+  "ult_q",
+  "hurt",
+  "downed",
+  "revive",
+  "sit_rest",
+]);
 const VALID_ATTACK_KIND_MAP: Record<HeroAttackKind, true> = {
   punch_1: true,
   punch_2: true,

@@ -1,5 +1,6 @@
 import type { ClassId, EquipSlot, ItemDef, ItemIconKind, ItemInstance } from "../data/types";
 import { drawCodixelIcon } from "./codixelAtlas";
+import { drawProceduralItemIcon } from "./items/prismItemIcons";
 import { drawPixelfxHero } from "./pixelfxHeroModels";
 
 // 16x16 pixel silhouettes for crisp procedural 16-bit icons
@@ -355,6 +356,9 @@ export function drawItemIcon(
 ) {
   ctx.imageSmoothingEnabled = false;
   if (def.spriteKey && drawCodixelIcon(ctx, def.spriteKey, offsetX, offsetY, targetSize)) {
+    return;
+  }
+  if (drawProceduralItemIcon(ctx, def.id, offsetX, offsetY, targetSize)) {
     return;
   }
 

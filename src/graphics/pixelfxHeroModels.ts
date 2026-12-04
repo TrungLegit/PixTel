@@ -26,6 +26,7 @@ import type {
 } from "../vfx/pixelfxTypes";
 import { FxAtlas, type BakedAtlas } from "../vfx/fxAtlas";
 import * as setAuraMod from "../vfx/pixelfx/fx/pixtel/set-aura.js";
+import { PixelBuf, hexToU32, mixU32 } from "./pixelCraft";
 
 type SetAuraTheme = "forest" | "forge" | "eclipse";
 const setAuraAtlas = new FxAtlas();
@@ -71,7 +72,20 @@ function drawSetAuraLayer(
   ctx.restore();
 }
 
-export type PixelfxHeroAnimState = "idle" | "run" | "attack" | "charge" | "dash";
+export type PixelfxHeroAnimState =
+  | "idle"
+  | "walk"
+  | "run"
+  | "sprint"
+  | "attack"
+  | "charge"
+  | "dash"
+  | "skill_e"
+  | "ult_q"
+  | "hurt"
+  | "downed"
+  | "revive"
+  | "sit_rest";
 
 export type HeroAttackKind =
   | "punch_1"
@@ -849,6 +863,29 @@ function buildPoseForState(
     return { ...base, crouch: breath + gCrouch, fx: 2, fy: -15, bx: bx ?? 9, by: by ?? -17, sa: -0.55 };
   }
 
+  if (animState === "walk") {
+    const walks = [
+      { crouch: 0.4, lean: 1.0, ffx: 3.2, ffy: -3.0, fbx: -3.0, fby: -3.0, armShift: 1.5 },
+      { crouch: 1.1, lean: 1.4, ffx: 0.6, ffy: -4.0, fbx: 0.6, fby: -2.6, armShift: 0 },
+      { crouch: 0.4, lean: 1.0, ffx: -3.0, ffy: -3.0, fbx: 3.2, fby: -3.0, armShift: -1.5 },
+      { crouch: 1.1, lean: 1.4, ffx: -0.6, ffy: -2.6, fbx: -0.6, fby: -4.0, armShift: 0 },
+    ][wf];
+    return {
+      ...base,
+      crouch: walks.crouch + (shieldGuard ? 1.5 : 0),
+      lean: walks.lean,
+      ffx: walks.ffx,
+      ffy: walks.ffy,
+      fbx: walks.fbx,
+      fby: walks.fby,
+      fx: (isBare ? 7 : 3) + walks.armShift,
+      fy: -16 + (wf & 1),
+      bx: shieldGuard ? 11 : (isBare ? 10 : 7) - walks.armShift,
+      by: shieldGuard ? -23 : -16,
+      armsFront: isBare || classId === "pixel_tinker",
+    };
+  }
+
   if (animState === "run") {
     // 4-phase stride cycle matching 16-bit action cadence
     const strides = [
@@ -870,6 +907,173 @@ function buildPoseForState(
       bx: shieldGuard ? 11 : (isBare ? 10 : 7) - strides.armShift,
       by: shieldGuard ? -23 : -16,
       armsFront: isBare || classId === "pixel_tinker",
+    };
+  }
+
+  if (animState === "sprint") {
+    const sprints = [
+      { crouch: 2.2, y: 0, lean: 4.8, ffx: 8, ffy: -4.2, fbx: -8, fby: -3.8, armShift: 4.5, toeB: true },
+      { crouch: 3.2, y: -1.5, lean: 5.5, ffx: 2, ffy: -6.0, fbx: -1, fby: -4.2, armShift: 1, toeF: true },
+      { crouch: 2.2, y: 0, lean: 4.8, ffx: -8, ffy: -3.8, fbx: 8, fby: -4.2, armShift: -4.5, toeF: true },
+      { crouch: 3.2, y: -1.5, lean: 5.5, ffx: -1, ffy: -4.2, fbx: 2, fby: -6.0, armShift: -1, toeB: true },
+    ][wf];
+    return {
+      ...base,
+      crouch: sprints.crouch + (shieldGuard ? 1 : 0),
+      y: sprints.y,
+      lean: sprints.lean,
+      ffx: sprints.ffx,
+      ffy: sprints.ffy,
+      fbx: sprints.fbx,
+      fby: sprints.fby,
+      toeF: sprints.toeF,
+      toeB: sprints.toeB,
+      fx: (isBare ? 6 : 2) + sprints.armShift,
+      fy: -15 + (wf & 1),
+      bx: shieldGuard ? 11 : (isBare ? 9 : 6) - sprints.armShift,
+      by: shieldGuard ? -22 : -15,
+      sa: classId === "chroma_mage" ? -1.7 : -2.1,
+      armsFront: isBare || classId === "pixel_tinker",
+    };
+  }
+
+  if (animState === "skill_e") {
+    if (classId === "chroma_mage") {
+      return {
+        ...base,
+        crouch: wf === 1 ? 1.5 : 3.0,
+        y: wf === 1 || wf === 2 ? -2.0 : 0,
+        lean: wf >= 1 ? 4.5 : -2.0,
+        fx: wf === 0 ? 5 : 16,
+        fy: wf === 0 ? -25 : -29 + pitch * 5,
+        bx: 11,
+        by: -24,
+        sa: wf === 0 ? -1.4 : -0.45 + pitch * 0.6,
+        armsFront: true,
+        ffx: 9,
+        fbx: -8,
+      };
+    }
+    if (classId === "bit_rogue") {
+      return {
+        ...base,
+        crouch: 5.5,
+        y: wf === 1 ? -1.5 : 0,
+        lean: wf === 0 ? -3.0 : 6.5,
+        fx: wf === 0 ? -6 : 16,
+        fy: wf === 0 ? -16 : -21 + pitch * 5,
+        bx: wf === 0 ? 8 : 13,
+        by: -20,
+        sa: wf === 0 ? -2.5 : -0.05 + pitch * 0.5,
+        sb: 0.3,
+        ffx: 11,
+        fbx: -10,
+      };
+    }
+    if (classId === "pixel_tinker") {
+      return {
+        ...base,
+        crouch: 4.0,
+        lean: wf === 1 ? -2.5 : 2.0,
+        fx: 15,
+        fy: -22 + pitch * 5,
+        bx: 8,
+        by: -21,
+        sa: pitch - (wf === 1 ? 0.35 : 0.05),
+        armsFront: true,
+        ffx: 9,
+        fbx: -7,
+      };
+    }
+    // Prism Knight Aegis brace & forward cleave
+    return {
+      ...base,
+      crouch: wf === 0 ? 4.5 : 3.2,
+      lean: wf === 0 ? 0.5 : 4.5,
+      fx: wf >= 1 ? 15 : 4,
+      fy: wf >= 1 ? -21 : -16,
+      bx: 12,
+      by: -22,
+      sa: wf >= 1 ? -0.15 : -0.65,
+      ffx: 10,
+      fbx: -8,
+    };
+  }
+
+  if (animState === "ult_q") {
+    const leap = wf === 1 || wf === 2;
+    return {
+      ...base,
+      two: hasWeapon && classId !== "bit_rogue",
+      crouch: leap ? 0.5 : 3.5,
+      y: leap ? -4.0 : 0,
+      lean: wf === 0 ? -3.0 : leap ? 3.5 : 1.0,
+      fx: leap ? 14 : 7,
+      fy: leap ? -35 : -24,
+      bx: 11,
+      by: -28,
+      sa: leap ? -1.48 : -0.8,
+      armsFront: true,
+      ffx: leap ? 8 : 6,
+      fbx: leap ? -8 : -6,
+      toeF: leap,
+    };
+  }
+
+  if (animState === "hurt") {
+    const hurtFrames: PoseRecord[] = [
+      { ...base, crouch: 4.5, lean: -7.0, hx: -2, hy: -2.0, fx: -8, fy: -25, bx: 11, by: -26, sa: -2.2, ffx: 6, fbx: -8, toeF: true },
+      { ...base, crouch: 5.5, lean: -4.2, hx: -1, hy: -1.2, fx: -4, fy: -20, bx: 9, by: -22, sa: -1.8, ffx: 5, fbx: -7 },
+      { ...base, crouch: 3.2, lean: -1.5, hx: 0, hy: -0.4, fx: 0, fy: -17, bx: 9, by: -19, sa: -1.1, ffx: 4, fbx: -5 },
+      { ...base, crouch: 1.5, lean: -0.5, hx: 0, hy: 0, fx: 2, fy: -16, bx: 9, by: -18, sa: -0.7, ffx: 3, fbx: -4 },
+    ];
+    return hurtFrames[wf];
+  }
+
+  if (animState === "revive") {
+    const revFrames: PoseRecord[] = [
+      { ...base, y: 0, crouch: 9.2, lean: 4.0, fx: 8, fy: -11, bx: -4, by: -15, sa: -0.9, ffx: 7, ffy: -2, fbx: -7, fby: -5 },
+      { ...base, y: -1.0, crouch: 5.5, lean: 2.0, fx: 10, fy: -24, bx: 3, by: -20, sa: -1.25, ffx: 5, ffy: -2.5, fbx: -5, fby: -3.5 },
+      { ...base, y: -1.5, crouch: 0.5, lean: -1.5, fx: 9, fy: -36, bx: 7, by: -24, sa: -1.55, ffx: 3, ffy: -3, fbx: -3, fby: -3, toeF: true },
+      { ...base, y: 0, crouch: 1.0, lean: 0.0, fx: 3, fy: -16, bx: 9, by: -18, sa: -0.55, ffx: -2, ffy: -3, fbx: 3, fby: -3 },
+    ];
+    return revFrames[wf];
+  }
+
+  if (animState === "downed") {
+    return {
+      ...base,
+      crouch: 9.5,
+      lean: 5.5,
+      hx: 1,
+      hy: 2,
+      fx: 8,
+      fy: -10,
+      bx: -4,
+      by: -12,
+      sa: 0.65,
+      ffx: 6,
+      ffy: -2,
+      fbx: -6,
+      fby: -2,
+    };
+  }
+
+  if (animState === "sit_rest") {
+    const b = wf === 1 || wf === 2 ? 0.8 : 0;
+    return {
+      ...base,
+      crouch: 6.5 + b,
+      lean: 0.5,
+      fx: 6,
+      fy: -13 + b,
+      bx: 9,
+      by: -15 + b,
+      sa: -0.35,
+      ffx: 4,
+      ffy: -2,
+      fbx: -4,
+      fby: -2,
     };
   }
 
@@ -1150,8 +1354,9 @@ function buildLoadoutKey(
     shieldGuard
   );
 
-  const elemTag = wInst?.infusedElement && (wInst.enhanceLevel ?? 0) >= 5 ? wInst.infusedElement : "";
-  const enhTag = (wInst?.enhanceLevel ?? 0) >= 5 ? "glow" : "";
+  const wLv = wInst?.enhanceLevel ?? 0;
+  const elemTag = wInst?.infusedElement && wLv >= 5 ? wInst.infusedElement : "";
+  const enhTag = wLv >= 10 ? "e10" : wLv >= 7 ? "e7" : wLv >= 5 ? "e5" : "";
   const dirTag = facingDir === "up" ? "U" : "F";
   const fSign = facing < 0 ? -1 : 1;
   const stateTag =
@@ -1167,6 +1372,7 @@ function buildLoadoutKey(
     aDef?.id ?? "na",
     bDef?.id ?? "nb",
     wDef?.id ?? "nw",
+    accDef?.id ?? "nacc",
     elemTag,
     enhTag,
     isUnarmored ? "u" : "g",
@@ -1202,39 +1408,28 @@ function toBleachedColor(col: number): number {
   return ((a << 24) | (bb << 16) | (bg << 8) | br) >>> 0;
 }
 
-function bakeFrame(
-  pose: PoseRecord,
-  theme: PixelfxPosedTheme,
-  rigScale: number,
+function rampToU32DarkToLight(ramp: readonly number[] | undefined, fallback = [0xffffffff, 0xffaab8d4, 0xff5a6a8a, 0xff262e42]): Uint32Array {
+  const r = ramp && ramp.length >= 4 ? ramp : fallback;
+  return new Uint32Array([
+    r[3] >>> 0,
+    r[2] >>> 0,
+    r[1] >>> 0,
+    r[0] >>> 0,
+  ]);
+}
+
+function finalizeHeroBakedFrame(
+  w: number,
+  h: number,
+  anchorX: number,
+  anchorY: number,
+  frame: PixelfxFrame,
+  maskData: Uint8Array,
+  pixels: Uint32Array,
+  glows: readonly { x: number; y: number; color: number; radius: number }[],
   wGlow: number,
   hasGlowBoost: boolean
 ): BakedPixelfxHero {
-  const out = posedFn(pose, theme, rigScale);
-  const fullScale = rigScale >= 0.9;
-  const w = fullScale ? 92 : 72;
-  const h = fullScale ? 76 : 56;
-  const anchorX = Math.floor(w / 2);
-  const anchorY = fullScale ? 64 : 46;
-
-  const frame: PixelfxFrame = createFrame(w, h, 0, 0);
-  clearFrame(frame);
-
-  const maskData = new Uint8Array(w * h);
-  const pixels = new Uint32Array(w * h);
-
-  for (let i = 0; i < out.n; i++) {
-    const px = anchorX + out.xs[i];
-    const py = anchorY + out.ys[i];
-    if (px < 0 || py < 0 || px >= w || py >= h) continue;
-    const idx = py * w + px;
-    const c = out.color[i];
-    frame.color[idx] = c;
-    maskData[idx] = 1;
-    pixels[idx] = c;
-  }
-
-  // Stamp additive pixelfx light glow spots (visor, orb, coil, weapon gem) into frame.light
-  const glows = out.glows ?? [];
   for (const g of glows) {
     const gx = anchorX + g.x;
     const gy = anchorY + g.y;
@@ -1265,8 +1460,8 @@ function bakeFrame(
     const cr = wGlow & 0xff;
     const cg = (wGlow >>> 8) & 0xff;
     const cb = (wGlow >>> 16) & 0xff;
-    const cy = Math.round(anchorY - 14 * rigScale);
-    const rad = Math.round(11 * rigScale);
+    const cy = Math.round(anchorY - 9);
+    const rad = 7;
     for (let dy = -rad; dy <= rad; dy++) {
       for (let dx = -rad; dx <= rad; dx++) {
         const px = anchorX + dx;
@@ -1324,14 +1519,229 @@ function bakeFrame(
       y: -anchorY,
       w,
       h,
-      head: [0, -Math.round(30 * rigScale)],
-      chest: [0, -Math.round(21 * rigScale)],
+      head: [0, -18],
+      chest: [0, -12],
     },
   };
 }
 
+function drawCustomHeadgear(
+  buf: PixelBuf,
+  cx: number,
+  cy: number,
+  theme: PixelfxPosedTheme,
+  dir: string,
+  fSign: number,
+  fallen: boolean
+) {
+  const headR = rampToU32DarkToLight(theme.head);
+  const hairR = rampToU32DarkToLight(theme.hair);
+  const cloakR = rampToU32DarkToLight(theme.cloak);
+  const hAccent = (theme.helmetAccent ?? theme.mark ?? 0xff66e0ff) >>> 0;
+  const mark = (theme.mark ?? 0xff66f2ff) >>> 0;
+  const eye = (theme.eye ?? 0xff66f8ff) >>> 0;
+  buf.litEllipse(cx, cy, 4.1, 3.6, theme.bareHands ? hairR : headR);
+
+  if (theme.headgear === "wizard_hat") {
+    buf.litEllipse(cx, cy - 2.2, 5.2, 1.5, headR);
+    buf.litCapsule(cx, cy - 3, cx - fSign * 2, cy - 7, 2.2, 0.8, headR);
+  } else if (theme.headgear === "assassin_hood") {
+    buf.litEllipse(cx, cy - 0.5, 4.4, 3.8, headR);
+    buf.litCapsule(cx - fSign * 2, cy + 1, cx - fSign * 4, cy + 3, 1.8, 1.0, cloakR);
+  } else if (theme.headgear === "tinker_goggles") {
+    buf.litEllipse(cx, cy - 1.5, 4.3, 2.5, hairR);
+    if (dir !== "up") {
+      buf.rect(cx - 2.5, cy - 1.5, 5, 2, hAccent);
+    }
+  } else if (theme.headgear === "royal_crown" || theme.headgear === "halo_crown") {
+    buf.rect(cx - 3, cy - 4.2, 6, 1.6, hAccent);
+    buf.pset(cx - 2, cy - 5, mark);
+    buf.pset(cx + 2, cy - 5, mark);
+  } else if (theme.headgear === "antler_crest") {
+    buf.pset(cx - 3, cy - 4, hAccent);
+    buf.pset(cx - 4, cy - 5, mark);
+    buf.pset(cx + 3, cy - 4, hAccent);
+    buf.pset(cx + 4, cy - 5, mark);
+  } else if (theme.headgear === "plume_helm" || theme.headgear === "dragon_helm") {
+    buf.litCapsule(cx - fSign, cy - 3.5, cx - fSign * 4.5, cy - 2.5, 1.4, 0.7, cloakR);
+  }
+
+  if (dir !== "up" && !fallen) {
+    const faceX = cx + (dir === "down" ? 0 : fSign * 1.4);
+    buf.pset(faceX - 1, cy + 0.5, eye);
+    buf.pset(faceX + 1, cy + 0.5, eye);
+  }
+}
+
+function bakeCustomHeroStateFrame(
+  animState: "downed" | "sit_rest",
+  wf: number,
+  facing: number,
+  facingDir: string | undefined,
+  theme: PixelfxPosedTheme,
+  rigScale: number,
+  wGlow: number,
+  hasGlowBoost: boolean
+): BakedPixelfxHero {
+  const fullScale = rigScale >= 0.9;
+  const w = fullScale ? 92 : 72;
+  const h = fullScale ? 76 : 56;
+  const anchorX = Math.floor(w / 2);
+  const anchorY = fullScale ? 64 : 46;
+  const s = rigScale / 0.62;
+  const buf = new PixelBuf(w, h);
+
+  const shellR = rampToU32DarkToLight(theme.shell);
+  const coreR = rampToU32DarkToLight(theme.core, theme.shell);
+  const bootsR = rampToU32DarkToLight(theme.boots);
+  const cloakR = rampToU32DarkToLight(theme.cloak);
+  const markCol = (theme.mark ?? 0xff66f2ff) >>> 0;
+  const fSign = facing < 0 ? -1 : 1;
+  const dir = facingDir ?? (fSign < 0 ? "left" : "right");
+  const glows: { x: number; y: number; color: number; radius: number }[] = [];
+
+  if (animState === "downed") {
+    const ax = anchorX;
+    const ay = anchorY;
+    if (wf === 0) {
+      // Kneeling drop
+      buf.litEllipse(ax - fSign * 2 * s, ay - 6 * s, 4.8 * s, 3.8 * s, cloakR);
+      buf.litCapsule(ax - fSign * 3 * s, ay - 2 * s, ax + fSign * 2 * s, ay - 2 * s, 2.0 * s, 1.7 * s, bootsR);
+      buf.litEllipse(ax + fSign * 1 * s, ay - 8 * s, 3.8 * s, 4.2 * s, shellR);
+      buf.litCapsule(ax + fSign * 3 * s, ay - 7 * s, ax + fSign * 6 * s, ay - 2 * s, 1.3 * s, 1.1 * s, coreR);
+      drawCustomHeadgear(buf, ax + fSign * 3 * s, ay - 13 * s, theme, dir, fSign, true);
+      glows.push({ x: Math.round(fSign * 2 * s), y: Math.round(-9 * s), color: markCol, radius: 3 });
+    } else if (wf === 1) {
+      // Collapsing sideways
+      buf.litEllipse(ax - fSign * 4 * s, ay - 4 * s, 5.2 * s, 3.0 * s, cloakR);
+      buf.litCapsule(ax - fSign * 7 * s, ay - 2 * s, ax - fSign * 1 * s, ay - 2 * s, 1.9 * s, 1.7 * s, bootsR);
+      buf.litEllipse(ax + fSign * 1.5 * s, ay - 5 * s, 4.6 * s, 3.3 * s, shellR);
+      buf.litCapsule(ax + fSign * 3 * s, ay - 4 * s, ax + fSign * 8 * s, ay - 2 * s, 1.3 * s, 1.1 * s, coreR);
+      drawCustomHeadgear(buf, ax + fSign * 6.5 * s, ay - 7.5 * s, theme, dir, fSign, true);
+      glows.push({ x: Math.round(fSign * 2 * s), y: Math.round(-6 * s), color: markCol, radius: 3 });
+    } else {
+      // Prone horizontal on floor with shallow breathing on frame 3
+      const breath = wf === 3 ? -0.6 * s : 0;
+      buf.litEllipse(ax - fSign * 2 * s, ay - 4 * s, 7.0 * s, 2.6 * s, cloakR);
+      buf.litCapsule(ax - fSign * 10 * s, ay - 2 * s, ax - fSign * 5 * s, ay - 2 * s, 1.9 * s, 1.6 * s, bootsR);
+      buf.litCapsule(ax - fSign * 9 * s, ay - 3.5 * s, ax - fSign * 4 * s, ay - 3 * s, 1.8 * s, 1.6 * s, bootsR);
+      buf.litEllipse(ax + fSign * 0.5 * s, ay - 3.5 * s + breath, 5.2 * s, 2.8 * s, shellR);
+      buf.litCapsule(ax + fSign * 2 * s, ay - 2.5 * s, ax + fSign * 9 * s, ay - 1.5 * s, 1.3 * s, 1.1 * s, coreR);
+      buf.pset(ax + fSign * 1.5 * s, ay - 4 * s + breath, markCol);
+      drawCustomHeadgear(buf, ax + fSign * 7.5 * s, ay - 4 * s + breath * 0.5, theme, dir, fSign, true);
+      glows.push({ x: Math.round(fSign * 1.5 * s), y: Math.round(-4 * s), color: markCol, radius: 3 });
+    }
+  } else {
+    // sit_rest: calm cross-legged rest pose respecting facingDir & class headgear
+    const ax = anchorX;
+    const ay = anchorY;
+    const b = (wf === 1 ? 0.5 : wf === 2 ? 1.0 : wf === 3 ? 0.5 : 0) * s;
+    if (dir === "down" || dir === "up") {
+      if (dir === "down") {
+        buf.litEllipse(ax, ay - 5 * s + b * 0.4, 5.8 * s, 3.8 * s, cloakR);
+      }
+      buf.litCapsule(ax - 5 * s, ay - 2 * s, ax - 1 * s, ay - 1.5 * s, 1.8 * s, 1.6 * s, bootsR);
+      buf.litCapsule(ax + 5 * s, ay - 2 * s, ax + 1 * s, ay - 1.5 * s, 1.8 * s, 1.6 * s, bootsR);
+      buf.litEllipse(ax, ay - 7 * s + b, 4.1 * s, 4.0 * s, shellR);
+      if (dir === "up") {
+        buf.litEllipse(ax, ay - 5 * s + b * 0.5, 5.6 * s, 4.2 * s, cloakR);
+      }
+      buf.litEllipse(ax - 3.8 * s, ay - 8.5 * s + b, 2.0 * s, 1.6 * s, shellR);
+      buf.litEllipse(ax + 3.8 * s, ay - 8.5 * s + b, 2.0 * s, 1.6 * s, shellR);
+      if (dir === "down") {
+        buf.pset(ax, ay - 7 * s + b, markCol);
+        buf.litCapsule(ax - 4 * s, ay - 7.5 * s + b, ax - 2 * s, ay - 3.5 * s, 1.2 * s, 1.0 * s, coreR);
+        buf.litCapsule(ax + 4 * s, ay - 7.5 * s + b, ax + 2.5 * s, ay - 3.5 * s, 1.2 * s, 1.0 * s, coreR);
+      }
+      drawCustomHeadgear(buf, ax, ay - 12.5 * s + b, theme, dir, fSign, false);
+    } else {
+      buf.litEllipse(ax - fSign * 4 * s, ay - 4 * s + b * 0.3, 4.3 * s, 3.4 * s, cloakR);
+      buf.litCapsule(ax - fSign * 2 * s, ay - 2 * s, ax + fSign * 4 * s, ay - 3.8 * s, 1.9 * s, 1.7 * s, coreR);
+      buf.litCapsule(ax + fSign * 4 * s, ay - 3.8 * s, ax + fSign * 5 * s, ay - 1.5 * s, 1.8 * s, 1.6 * s, bootsR);
+      buf.litEllipse(ax - fSign * 3 * s, ay - 2 * s, 1.9 * s, 1.5 * s, bootsR);
+      buf.litEllipse(ax - fSign * 0.8 * s, ay - 7 * s + b, 3.5 * s, 4.0 * s, shellR);
+      buf.pset(ax + fSign * 1.4 * s, ay - 7 * s + b, markCol);
+      buf.litCapsule(ax, ay - 7.5 * s + b, ax + fSign * 4.5 * s, ay - 4.5 * s + b * 0.5, 1.2 * s, 1.0 * s, coreR);
+      drawCustomHeadgear(buf, ax + fSign * 0.5 * s, ay - 13 * s + b, theme, dir, fSign, false);
+    }
+    if (!theme.bareHands) {
+      // Resting weapon leaned beside sitting hero
+      const wx = ax + (dir === "up" ? 6.5 : fSign * 6.5) * s;
+      const bladeCol = theme.weaponColors?.blade ?? theme.helmetAccent ?? 0xffe066ff;
+      buf.line(wx, ay - 13 * s, wx, ay - 1 * s, bladeCol >>> 0);
+      buf.rect(wx - 1.5 * s, ay - 10.5 * s, 3 * s, 1 * s, markCol);
+    }
+    glows.push({ x: 0, y: Math.round(-9 * s), color: markCol, radius: 4 });
+  }
+
+  buf.applyRimLight(0xffe8f8ff, 0.24, 0.2);
+  buf.applySelout(hexToU32("#1e233b"), hexToU32("#100c18"), 0.42);
+
+  const frame: PixelfxFrame = createFrame(w, h, 0, 0);
+  clearFrame(frame);
+  frame.color.set(buf.px);
+  const maskData = new Uint8Array(w * h);
+  const pixels = new Uint32Array(w * h);
+  for (let i = 0; i < buf.px.length; i++) {
+    const c = buf.px[i];
+    if ((c >>> 24) > 128) {
+      maskData[i] = 1;
+      pixels[i] = c;
+    }
+  }
+  return finalizeHeroBakedFrame(w, h, anchorX, anchorY, frame, maskData, pixels, glows, wGlow, hasGlowBoost);
+}
+
+function bakeFrame(
+  pose: PoseRecord,
+  theme: PixelfxPosedTheme,
+  rigScale: number,
+  wGlow: number,
+  hasGlowBoost: boolean
+): BakedPixelfxHero {
+  const out = posedFn(pose, theme, rigScale);
+  const fullScale = rigScale >= 0.9;
+  const w = fullScale ? 92 : 72;
+  const h = fullScale ? 76 : 56;
+  const anchorX = Math.floor(w / 2);
+  const anchorY = fullScale ? 64 : 46;
+
+  const frame: PixelfxFrame = createFrame(w, h, 0, 0);
+  clearFrame(frame);
+
+  const maskData = new Uint8Array(w * h);
+  const pixels = new Uint32Array(w * h);
+
+  for (let i = 0; i < out.n; i++) {
+    const px = anchorX + out.xs[i];
+    const py = anchorY + out.ys[i];
+    if (px < 0 || py < 0 || px >= w || py >= h) continue;
+    const idx = py * w + px;
+    const c = out.color[i];
+    frame.color[idx] = c;
+    maskData[idx] = 1;
+    pixels[idx] = c;
+  }
+
+  const baked = finalizeHeroBakedFrame(
+    w,
+    h,
+    anchorX,
+    anchorY,
+    frame,
+    maskData,
+    pixels,
+    out.glows ?? [],
+    wGlow,
+    hasGlowBoost
+  );
+  baked.actor.head = [0, -Math.round(30 * rigScale)];
+  baked.actor.chest = [0, -Math.round(21 * rigScale)];
+  return baked;
+}
+
 const FRAME_CACHE = new Map<string, BakedPixelfxHero>();
-const MAX_CACHE_SIZE = 600;
+const MAX_CACHE_SIZE = 900;
 
 export function getOrBakePixelfxHero(
   classId: ClassId,
@@ -1362,7 +1772,20 @@ export function getOrBakePixelfxHero(
         wDef?.rarity === "epic" ||
         wDef?.rarity === "legendary"
     );
-    baked = bakeFrame(built.pose, built.theme, rigScale, built.wGlow, hasGlowBoost);
+    if (animState === "downed" || animState === "sit_rest") {
+      baked = bakeCustomHeroStateFrame(
+        animState,
+        ((Math.floor(frameIdx) % 4) + 4) % 4,
+        facing,
+        facingDir,
+        built.theme,
+        rigScale,
+        built.wGlow,
+        hasGlowBoost
+      );
+    } else {
+      baked = bakeFrame(built.pose, built.theme, rigScale, built.wGlow, hasGlowBoost);
+    }
     FRAME_CACHE.set(built.key, baked);
   }
   return baked;
@@ -1408,11 +1831,63 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     shieldGuard,
   });
 
-  const bobY = animState === "idle" && Math.sin(time * 4.2) > 0.65 ? -0.5 * drawScale : 0;
+  const bobY =
+    animState === "idle" && Math.sin(time * 4.2) > 0.65
+      ? -0.5 * drawScale
+      : 0;
   const dx = Math.round(x - baked.anchorX * drawScale);
   const dy = Math.round(y - baked.anchorY * drawScale + bobY);
   const dw = Math.round(baked.w * drawScale);
   const dh = Math.round(baked.h * drawScale);
+
+  const wpnInst = equipment.weapon;
+  const wpnLv = wpnInst?.enhanceLevel ?? 0;
+  if (wpnLv >= 5 && !hitFlash && !bleached) {
+    const elemCol = wpnInst?.infusedElement
+      ? ELEMENT_META[normalizeElement(wpnInst.infusedElement)].color
+      : "#ffe066";
+    const auraCol = wpnLv >= 10 ? "#ffe066" : elemCol;
+    const prevA = ctx.globalAlpha;
+    const wRadius = Math.round((wpnLv >= 10 ? 9 : 6) * rigScale * drawScale);
+    ctx.globalAlpha = prevA * (wpnLv >= 10 ? 0.52 : 0.32);
+    ctx.fillStyle = auraCol;
+    ctx.fillRect(Math.round(x - wRadius), Math.round(y - drawScale), wRadius * 2, Math.max(1, Math.round(drawScale * 2)));
+    if (wpnLv >= 10) {
+      const unit = Math.max(1, Math.round(drawScale));
+      const a = time * 2.8;
+      for (let g = 0; g < 2; g++) {
+        const ga = a + g * Math.PI;
+        const gx = Math.round(x + Math.cos(ga) * 9 * rigScale * drawScale);
+        const gy = Math.round(y - (13 + Math.sin(ga * 1.4) * 4) * rigScale * drawScale);
+        ctx.globalAlpha = prevA * 0.85;
+        ctx.fillStyle = g === 0 ? "#ffffff" : "#4be8ff";
+        ctx.fillRect(gx - unit, gy, unit * 3, unit);
+        ctx.fillRect(gx, gy - unit, unit, unit * 3);
+      }
+    }
+    ctx.globalAlpha = prevA;
+  }
+
+  if (animState === "downed" && !hitFlash) {
+    const prevA = ctx.globalAlpha;
+    ctx.globalAlpha = prevA * (0.48 + 0.28 * Math.sin(time * 5.2));
+    ctx.fillStyle = bleached ? "#b8c0d0" : "#ff5268";
+    const rw = Math.round(10 * rigScale * drawScale);
+    ctx.fillRect(Math.round(x - rw), Math.round(y - drawScale), rw * 2, Math.max(1, Math.round(drawScale * 2)));
+    ctx.globalAlpha = prevA;
+  }
+
+  if (animState === "revive" && !hitFlash && !bleached) {
+    const prevA = ctx.globalAlpha;
+    ctx.globalAlpha = prevA * 0.34;
+    const bw = Math.round(6 * rigScale * drawScale);
+    const bh = Math.round(32 * rigScale * drawScale);
+    ctx.fillStyle = "#4be8ff";
+    ctx.fillRect(Math.round(x - bw), Math.round(y - bh), bw * 2, bh);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(Math.round(x - Math.max(1, bw >> 1)), Math.round(y - bh), Math.max(2, bw), bh);
+    ctx.globalAlpha = prevA;
+  }
 
   const setAuraTheme = setAuraColor && !hitFlash && !bleached ? resolveSetAuraTheme(setAuraColor) : null;
   if (setAuraTheme) {
@@ -1425,11 +1900,17 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
       ? baked.bleachedCanvas
       : baked.colorCanvas;
 
-  if (animState === "dash" && dashAngle !== undefined && !hitFlash) {
-    const trailX = Math.round(Math.cos(dashAngle) * 5 * drawScale);
-    const trailY = Math.round(Math.sin(dashAngle) * 5 * drawScale);
+  if ((animState === "dash" || animState === "sprint") && !hitFlash) {
+    const trailX =
+      animState === "dash" && dashAngle !== undefined
+        ? Math.round(Math.cos(dashAngle) * 5 * drawScale)
+        : Math.round(facing * 4 * drawScale);
+    const trailY =
+      animState === "dash" && dashAngle !== undefined
+        ? Math.round(Math.sin(dashAngle) * 5 * drawScale)
+        : 0;
     ctx.save();
-    ctx.globalAlpha = 0.28;
+    ctx.globalAlpha = animState === "dash" ? 0.28 : 0.16;
     ctx.drawImage(baseImg, 0, 0, baked.w, baked.h, dx - trailX, dy - trailY, dw, dh);
     ctx.restore();
   }

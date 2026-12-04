@@ -978,7 +978,21 @@ function createModelsTab(): BuiltinTabEntry {
             <div class="dvw-card">
               <div class="dvw-card-title">Tư Thế, FSM (0-GC) & Hướng</div>
               <div class="dvw-row">
-                ${(["idle", "run", "attack", "charge", "dash"] as HeroAnimState[])
+                ${([
+                  "idle",
+                  "walk",
+                  "run",
+                  "sprint",
+                  "attack",
+                  "charge",
+                  "dash",
+                  "skill_e",
+                  "ult_q",
+                  "hurt",
+                  "downed",
+                  "revive",
+                  "sit_rest",
+                ] as HeroAnimState[])
                   .map(
                     (st) =>
                       `<button class="dvw-btn ${heroAnim === st ? "active" : ""}" data-pose="${st}">${st}</button>`

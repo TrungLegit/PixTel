@@ -492,9 +492,14 @@ function paintOriginStar(buf: PixelBuf, k: number) {
   dpx(buf, k, cx - 1, cy - 1, WHITE);
 }
 
-function paintPigment(buf: PixelBuf, k: number) {
+function paintPigmentVariant(
+  buf: PixelBuf,
+  k: number,
+  heap: Uint32Array,
+  glint: number,
+  shardCount: 1 | 2 | 3
+) {
   const r = ramps();
-  // Bowl body (lower half ellipse)
   const body = r.stone;
   const bx = 24;
   const by = 31;
@@ -509,11 +514,8 @@ function paintPigment(buf: PixelBuf, k: number) {
       buf.pset(px, py, body[band(v, body.length, px, py, 0.2)]);
     }
   }
-  // Rim + dark interior
   ellipse(buf, k, bx, by, 16.2, 4.6, r.stone, 0.18);
   ellipse(buf, k, bx, by + 0.2, 13.8, 3.3, ramp("#0e0b19", "#17122a"), 0);
-  // Powder heap (glowing ice cyan), clipped to sit inside the bowl mouth
-  const heap = r.ice;
   for (let py = 0; py < buf.h; py++) {
     const dyd = (py + 0.5) / k;
     if (dyd > by + 1.6) continue;
@@ -527,16 +529,143 @@ function paintPigment(buf: PixelBuf, k: number) {
       buf.pset(px, py, heap[band(v, heap.length, px, py, 0.22)]);
     }
   }
-  // Ice shards poking out of the heap
   const shard = (cx: number, top: number, h: number, w: number) => {
-    litPoly(buf, k, [cx, top, cx + w, top + h * 0.55, cx, top + h, cx - w, top + h * 0.55], r.ice, 0.14, 0.1);
-    dline(buf, k, cx - 0.2, top + 0.6, cx - 0.2, top + h * 0.55, r.ice[4]);
+    litPoly(buf, k, [cx, top, cx + w, top + h * 0.55, cx, top + h, cx - w, top + h * 0.55], heap, 0.14, 0.1);
+    dline(buf, k, cx - 0.2, top + 0.6, cx - 0.2, top + h * 0.55, heap[heap.length - 1]);
   };
   shard(17.8, 19.6, 8, 2.4);
-  shard(29.6, 17.2, 9.6, 2.8);
-  shard(23.6, 13.4, 11.4, 3.2);
-  dpx(buf, k, 20.4, 26.2, WHITE);
+  if (shardCount >= 2) shard(29.6, 17.2, 9.6, 2.8);
+  shard(23.6, 13.4, shardCount === 3 ? 11.8 : 10.6, 3.2);
+  dpx(buf, k, 20.4, 26.2, glint);
   dpx(buf, k, 27.4, 27.6, WHITE);
+}
+
+function paintPigment(buf: PixelBuf, k: number) {
+  paintPigmentVariant(buf, k, ramps().ice, WHITE, 3);
+}
+
+function paintPotCoating(buf: PixelBuf, k: number) {
+  const r = ramps();
+  const prismGlass = ramp("#281038", "#6d229c", "#d946c8", "#ff96f2", "#ffffff");
+  const cyanSwirl = r.crystal;
+  // Cork + golden collar
+  capsule(buf, k, 24, 5.2, 24, 9.8, 3.2, r.leather);
+  ellipse(buf, k, 24, 12.2, 6.2, 2.5, r.gold, 0.12);
+  // Faceted hexagonal alchemical prism flask
+  litPoly(buf, k, [19, 13, 29, 13, 38.5, 24.5, 36.5, 39.5, 24, 44.2, 11.5, 39.5, 9.5, 24.5], prismGlass, 0.06);
+  // Swirling chromatic oil band inside
+  litPoly(buf, k, [12.5, 27, 35.5, 24, 34.5, 37.5, 24, 41.8, 13.5, 37.5], cyanSwirl, 0.12, 0.14);
+  // Specular highlights + prismatic droplets
+  dline(buf, k, 14.5, 21.5, 13, 35, WHITE);
+  dline(buf, k, 21, 14.5, 27, 14.5, r.gold[4]);
+  dpx(buf, k, 28.5, 31.5, hexToU32("#ff88f2"));
+  dpx(buf, k, 21, 34, WHITE);
+}
+
+function paintCharmUndying(buf: PixelBuf, k: number) {
+  const r = ramps();
+  const emerald = ramp("#0a2e1d", "#18854e", "#44ee88", "#a8ffd0", "#ffffff");
+  // Angelic wing feathers
+  litPoly(buf, k, [16, 17, 6.5, 11, 5.5, 22, 10, 29, 17, 25], r.silver, 0.12);
+  litPoly(buf, k, [32, 17, 41.5, 11, 42.5, 22, 38, 29, 31, 25], r.silver, -0.14);
+  // Golden shield charm body + crown loop
+  ellipse(buf, k, 24, 8.2, 3.2, 3.2, r.gold, 0.1);
+  clearEllipse(buf, k, 24, 8.2, 1.4, 1.4);
+  litPoly(buf, k, [15, 12.5, 33, 12.5, 33.5, 28, 24, 42.5, 14.5, 28], r.gold, 0.08);
+  // Undying emerald core
+  litPoly(buf, k, [24, 16.8, 30.2, 23.5, 24, 34.8, 17.8, 23.5], emerald, 0.18, 0.1);
+  dline(buf, k, 21.2, 21, 24, 18, WHITE);
+  dpx(buf, k, 24, 24, WHITE);
+}
+
+function paintWardenCrest(buf: PixelBuf, k: number) {
+  const r = ramps();
+  const cobalt = ramp("#101b36", "#25497d", "#3b78ad", "#7dc4ff", "#e8f8ff");
+  litPoly(buf, k, [10, 8, 38, 8, 36.5, 30, 24, 43, 11.5, 30], cobalt, 0.06);
+  litPoly(buf, k, [14, 11.5, 34, 11.5, 33, 28.5, 24, 38.8, 15, 28.5], r.stone, -0.05);
+  // Golden Warden crest cross & center gem
+  flatPoly(buf, k, [22, 13.5, 26, 13.5, 26, 34.5, 22, 34.5], r.gold[2]);
+  flatPoly(buf, k, [16, 20.5, 32, 20.5, 32, 24.5, 16, 24.5], r.gold[2]);
+  ellipse(buf, k, 24, 22.5, 4.2, 4.2, r.starGold, 0.14);
+  dline(buf, k, 11, 9, 36, 9, cobalt[4]);
+  dpx(buf, k, 23, 21.5, WHITE);
+}
+
+function paintCrystalHeart(buf: PixelBuf, k: number) {
+  const r = ramps();
+  litPoly(buf, k, [15, 11, 22, 16.5, 26, 16.5, 33, 11, 41.5, 19.5, 24, 43, 6.5, 19.5], r.ice, 0.08);
+  litPoly(buf, k, [16.5, 14, 24, 21, 14, 27, 9.5, 20], r.crystal, 0.22);
+  litPoly(buf, k, [24, 21, 31.5, 14, 38.5, 20, 34, 27], r.crystal, -0.18);
+  ellipse(buf, k, 24, 25.5, 4.8, 5.2, r.crystal, 0.18);
+  dline(buf, k, 13.5, 14, 10, 19.5, WHITE);
+  dpx(buf, k, 23, 23.5, WHITE);
+}
+
+function paintAmberFang(buf: PixelBuf, k: number) {
+  const r = ramps();
+  const root = ramp("#381506", "#7a300c", "#b85518", "#f08826", "#ffd68a");
+  // Heavy root socket
+  litPoly(buf, k, [10, 12, 25, 8, 28, 19, 13, 23], root, 0.05);
+  // Curved glowing amber fang blade
+  litPoly(buf, k, [13, 21, 27.5, 17, 36.5, 29, 39.5, 43.5, 26, 37, 17, 30], r.ember, 0.12);
+  dline(buf, k, 20, 18.5, 36, 38.5, r.starGold[4]);
+  dline(buf, k, 14.5, 22.5, 26.5, 36, r.ember[0]);
+  dpx(buf, k, 31.5, 30, WHITE);
+}
+
+function paintGrimoireArcane(buf: PixelBuf, k: number) {
+  const r = ramps();
+  // Parchment thickness block + leather spine
+  flatPoly(buf, k, [10, 35, 36, 39, 40, 33, 14, 29], ramp("#9a8b78", "#e8dcc8", "#ffffff")[1]);
+  litPoly(buf, k, [9, 11, 33, 7, 40, 32, 15, 37], r.violet, 0.06);
+  capsule(buf, k, 9.5, 11.5, 15.2, 36.5, 2.2, r.leather);
+  // Golden metal corners & star sigil on cover
+  ellipse(buf, k, 25, 21.5, 6.2, 6.2, r.gold, 0.12);
+  dline(buf, k, 25, 14.5, 25, 28.5, r.starGold[4]);
+  dline(buf, k, 18.5, 21.5, 31.5, 21.5, r.starGold[4]);
+  dpx(buf, k, 24.5, 21, WHITE);
+  dline(buf, k, 11, 12, 32, 8.5, r.violet[4]);
+}
+
+function paintDiscSpectrum(buf: PixelBuf, k: number) {
+  const r = ramps();
+  const magenta = ramp("#2e0b2b", "#7a1c69", "#e04896", "#ff96cf", "#fff0fa");
+  ellipse(buf, k, 24, 24, 17.5, 17.5, r.gold, 0.05);
+  ellipse(buf, k, 24, 24, 14.2, 14.2, magenta, 0.1);
+  clearEllipse(buf, k, 24, 24, 5.2, 5.2);
+  // Prismatic notched ticks around compass rim
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    dpx(buf, k, 24 + Math.cos(a) * 15.8, 24 + Math.sin(a) * 15.8, r.crystal[3]);
+  }
+  ellipse(buf, k, 24, 24, 3.2, 3.2, r.ice, 0.2);
+  dpx(buf, k, 23, 23, WHITE);
+}
+
+function paintWindFeather(buf: PixelBuf, k: number) {
+  const r = ramps();
+  // Diagonal curved vane from bottom-left quill to upper-right plume tip
+  litPoly(buf, k, [14, 32, 22, 17, 36, 7.5, 42, 7.5, 38.5, 15.5, 29, 28.5, 19, 34.5], r.jade, 0.12);
+  // Feather notches
+  clearEllipse(buf, k, 27.5, 12.2, 2.2, 1.5);
+  clearEllipse(buf, k, 32.5, 24.8, 2.2, 1.5);
+  // Quill shaft + gold collar
+  capsule(buf, k, 7.5, 41.5, 39.5, 9.5, 1.15, r.silver);
+  ellipse(buf, k, 15.5, 33.5, 2.8, 2.8, r.gold, 0.1);
+  dline(buf, k, 23, 18, 36.5, 9, WHITE);
+}
+
+function paintChromaHeart(buf: PixelBuf, k: number) {
+  const r = ramps();
+  const iris = ramp("#3b0c34", "#9e1c78", "#ff4eb8", "#ffa6de", "#ffffff");
+  ellipse(buf, k, 24, 24, 16, 16, r.gold, 0.04);
+  clearEllipse(buf, k, 24, 24, 12.2, 12.2);
+  litPoly(buf, k, [17, 15, 22.5, 19, 25.5, 19, 31, 15, 36.5, 21.5, 24, 38, 11.5, 21.5], iris, 0.15);
+  // Triad prismatic gems around gold filigree ring
+  ellipse(buf, k, 24, 8, 2.5, 2.5, r.crystal, 0.16);
+  ellipse(buf, k, 10, 31, 2.4, 2.4, r.jade, 0.12);
+  ellipse(buf, k, 38, 31, 2.4, 2.4, r.starGold, 0.14);
+  dpx(buf, k, 21.5, 21.5, WHITE);
 }
 
 function paintKey(buf: PixelBuf, k: number) {
@@ -560,6 +689,58 @@ function paintKey(buf: PixelBuf, k: number) {
   dpx(buf, k, 41, 5.4, WHITE);
   // Shaft glint
   dline(buf, k, 22.4, 24, 38.4, 8, r.keyMetal[4]);
+}
+
+type ProceduralPainterEntry = {
+  readonly outlineHex: string;
+  paint(buf: PixelBuf, k: number): void;
+};
+
+const PIGMENT_CONFIGS = {
+  mat_pigment_red: { ramp: ["#450a0a", "#991b1b", "#e63222", "#ff8a66", "#ffe0cc"] as const, outline: "#3a1014", shards: 3 as const },
+  mat_pigment_green: { ramp: ["#0a2917", "#156e39", "#24b862", "#7effa8", "#e0fff0"] as const, outline: "#122e1d", shards: 2 as const },
+  mat_pigment_gold: { ramp: ["#452804", "#99650a", "#e6b81c", "#ffe666", "#ffffff"] as const, outline: "#3a280c", shards: 3 as const },
+  mat_pigment_void: { ramp: ["#1c0836", "#4b1696", "#7a2ce0", "#c48aff", "#f5e6ff"] as const, outline: "#261040", shards: 3 as const },
+  mat_pigment_chroma: { ramp: ["#3b0a2c", "#961868", "#e0389e", "#ff96d8", "#fff0fa"] as const, outline: "#36102c", shards: 3 as const },
+  mat_pigment_wind: { ramp: ["#0b2924", "#146e5f", "#24b89e", "#80f7df", "#e6fffb"] as const, outline: "#102e29", shards: 2 as const },
+  mat_pigment_quake: { ramp: ["#361404", "#7d3508", "#cc6614", "#ffa84a", "#ffe8bf"] as const, outline: "#301908", shards: 1 as const },
+} as const;
+
+const PROCEDURAL_REGISTRY: Record<string, ProceduralPainterEntry> = {
+  wpn_prism_halberd: { outlineHex: "#14243a", paint: paintHalberd },
+  arm_prism_mantle: { outlineHex: "#24103c", paint: paintMantle },
+  acc_amulet_wind: { outlineHex: "#0e2a2a", paint: paintAmulet },
+  mat_origin_star: { outlineHex: "#4a2408", paint: paintOriginStar },
+  mat_pigment_cyan: { outlineHex: "#1c1a30", paint: paintPigment },
+  key_season_winter: { outlineHex: "#13243a", paint: paintKey },
+  pot_coating: { outlineHex: "#2b1240", paint: paintPotCoating },
+  charm_undying: { outlineHex: "#38240a", paint: paintCharmUndying },
+  mat_warden_crest: { outlineHex: "#162440", paint: paintWardenCrest },
+  mat_crystal_heart: { outlineHex: "#0e2b45", paint: paintCrystalHeart },
+  mat_amber_fang: { outlineHex: "#3b1b0a", paint: paintAmberFang },
+  acc_grimoire_arcane: { outlineHex: "#24123b", paint: paintGrimoireArcane },
+  acc_disc_spectrum: { outlineHex: "#361230", paint: paintDiscSpectrum },
+  acc_wind_feather: { outlineHex: "#0e2b26", paint: paintWindFeather },
+  acc_chroma_heart: { outlineHex: "#381034", paint: paintChromaHeart },
+  ...Object.fromEntries(
+    (Object.keys(PIGMENT_CONFIGS) as (keyof typeof PIGMENT_CONFIGS)[]).map((id) => {
+      const cfg = PIGMENT_CONFIGS[id];
+      return [
+        id,
+        {
+          outlineHex: cfg.outline,
+          paint: (buf: PixelBuf, k: number) =>
+            paintPigmentVariant(buf, k, ramp(...cfg.ramp), hexToU32(cfg.ramp[4]), cfg.shards),
+        },
+      ];
+    })
+  ),
+};
+
+export const PROCEDURAL_ITEM_IDS: readonly string[] = Object.keys(PROCEDURAL_REGISTRY);
+
+export function hasProceduralItemIcon(id: string | undefined): boolean {
+  return Boolean(id && PROCEDURAL_REGISTRY[id]);
 }
 
 const PAINTERS: Record<SliceItemId, (buf: PixelBuf, k: number) => void> = {
@@ -596,6 +777,7 @@ export interface BakedSliceIcon {
 }
 
 const iconCache = new Map<string, BakedSliceIcon>();
+const iconCanvasCache = new Map<string, HTMLCanvasElement>();
 
 function computeHalo(buf: PixelBuf): { halo: Int16Array; count: number; solid: number } {
   const { w, h, px } = buf;
@@ -614,14 +796,41 @@ function computeHalo(buf: PixelBuf): { halo: Int16Array; count: number; solid: n
   return { halo: new Int16Array(tmp), count: tmp.length >> 1, solid };
 }
 
-/** Lazily bakes (and memoises) a procedural icon at 16, 24 or 48 px. */
-export function getSliceIcon(id: SliceItemId, size: SliceIconSize): BakedSliceIcon {
+/** Lazily bakes (and memoises) any registered procedural icon at 16, 24 or 48 px. */
+export function getProceduralItemIcon(id: string, size: SliceIconSize): BakedSliceIcon | null {
+  const entry = PROCEDURAL_REGISTRY[id];
+  if (!entry) return null;
   const key = `${id}@${size}`;
   const hit = iconCache.get(key);
   if (hit) return hit;
   const buf = new PixelBuf(size, size);
   const k = size / 48;
-  PAINTERS[id](buf, k);
+  entry.paint(buf, k);
+  buf.smoothEdge();
+  buf.applyRimLight(RIM_WARM, size >= 48 ? 0.3 : 0.24);
+  buf.applySelout(hexToU32(entry.outlineHex), INK, 0.3);
+  const { halo, count, solid } = computeHalo(buf);
+  const baked: BakedSliceIcon = {
+    id: id as SliceItemId,
+    size,
+    buf,
+    halo,
+    haloCount: count,
+    solidCount: solid,
+  };
+  iconCache.set(key, baked);
+  return baked;
+}
+
+/** Lazily bakes (and memoises) a procedural slice icon at 16, 24 or 48 px. */
+export function getSliceIcon(id: SliceItemId, size: SliceIconSize): BakedSliceIcon {
+  const got = getProceduralItemIcon(id, size);
+  if (got) return got;
+  const key = `${id}@${size}`;
+  const hit = iconCache.get(key);
+  if (hit) return hit;
+  const buf = new PixelBuf(size, size);
+  PAINTERS[id](buf, size / 48);
   buf.smoothEdge();
   buf.applyRimLight(RIM_WARM, size >= 48 ? 0.3 : 0.24);
   buf.applySelout(hexToU32(LIT_OUTLINE[id]), INK, 0.3);
@@ -629,6 +838,47 @@ export function getSliceIcon(id: SliceItemId, size: SliceIconSize): BakedSliceIc
   const baked: BakedSliceIcon = { id, size, buf, halo, haloCount: count, solidCount: solid };
   iconCache.set(key, baked);
   return baked;
+}
+
+/**
+ * Draws any registered G6 procedural PA-A item icon into `(dx, dy, targetSize)` using cached
+ * offscreen canvases (zero per-frame allocations).
+ */
+export function drawProceduralItemIcon(
+  ctx: CanvasRenderingContext2D,
+  id: string | undefined,
+  dx: number,
+  dy: number,
+  targetSize: number
+): boolean {
+  if (!id || !PROCEDURAL_REGISTRY[id]) return false;
+  const bakeSize: SliceIconSize = targetSize <= 16 ? 16 : targetSize <= 24 ? 24 : 48;
+  const baked = getProceduralItemIcon(id, bakeSize);
+  if (!baked) return false;
+  const key = `${id}@${bakeSize}`;
+  if (typeof document !== "undefined") {
+    let cv = iconCanvasCache.get(key);
+    if (!cv) {
+      cv = baked.buf.toCanvas();
+      iconCanvasCache.set(key, cv);
+    }
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cv, Math.round(dx), Math.round(dy), Math.round(targetSize), Math.round(targetSize));
+    ctx.restore();
+    return true;
+  }
+  const scale = targetSize / bakeSize;
+  const { w, h, px } = baked.buf;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const col = px[y * w + x];
+      if ((col >>> 24) < 128) continue;
+      ctx.fillStyle = `rgb(${col & 255},${(col >>> 8) & 255},${(col >>> 16) & 255})`;
+      ctx.fillRect(Math.round(dx + x * scale), Math.round(dy + y * scale), Math.ceil(scale), Math.ceil(scale));
+    }
+  }
+  return true;
 }
 
 // =========================================================================

@@ -813,7 +813,7 @@ export class InventoryModalUI {
                   ? "Vật thể quỹ đạo bay quanh"
                   : "";
       if (dollHint) {
-        notes.push(`<div class="info-meta-note" style="border-left-color:#64748b;color:#cbd5e1">✦ Paper-Doll: ${dollHint}</div>`);
+        notes.push(`<div class="info-meta-note" style="border-left-color:#8492c4;color:#cbd5e1">✦ Paper-Doll: ${dollHint}</div>`);
       }
       extraNotesHtml = notes.join("");
 

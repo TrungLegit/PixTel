@@ -81,6 +81,8 @@ export interface PlayerEntity {
   droneTick: number;
   elementIdx: number; // Chroma Mage 0:fire, 1:ice, 2:poison
   walkTime: number;
+  idleRestTime?: number;
+  reviveAnimTime?: number;
   attackAnimTime: number;
   attackAnimDuration: number;
   attackAnimKind: HeroAttackKind;

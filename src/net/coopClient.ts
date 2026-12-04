@@ -126,7 +126,11 @@ export class CoopClient {
         const curStep = Math.floor(rp.walkTime * 0.75);
         if (rp.animState === "dash" && prev?.animState !== "dash") {
           sfx.playSpatialSfx("dash", listener.x, listener.y, rp.x, rp.y, { classId: rp.classId });
-        } else if (rp.animState === "run" && prev && curStep !== prev.walkStep) {
+        } else if (
+          (rp.animState === "run" || rp.animState === "walk" || rp.animState === "sprint") &&
+          prev &&
+          curStep !== prev.walkStep
+        ) {
           sfx.playSpatialSfx("footstep", listener.x, listener.y, rp.x, rp.y, { maxDist: 280 });
         }
         this.peerStepState.set(rp.id, { walkStep: curStep, animState: rp.animState });

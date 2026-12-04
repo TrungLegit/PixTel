@@ -372,7 +372,7 @@ export class HudUI {
     if (p.bleachDebuffTime > 0) {
       extraBits.push(`<span style="color:#b8c2d6">PHAI SẮC (${Math.ceil(p.bleachDebuffTime)}s)</span>`);
     }
-    document.getElementById("hud-status-line")!.innerHTML = extraBits.join(`<span style="color:#6d78a0">·</span>`);
+    document.getElementById("hud-status-line")!.innerHTML = extraBits.join(`<span style="color:#8492c4">·</span>`);
 
     // Live 6-Step Beginner Practice Banner (stacked cleanly in left column, never blocks center view!)
     if (this.tutorialBannerEl) {

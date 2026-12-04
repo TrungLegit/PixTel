@@ -18,6 +18,17 @@ import { ENEMY_DROP_TABLES, MAP_ENEMY_DROP_TABLES, rollEnemyDropTable } from "..
 import { WEAPON_SKILLS, getWeaponSkillForItem } from "../src/data/weaponSkills";
 import codixelEnemiesMeta from "../src/assets/codixel-enemies.json";
 import codixelIconsMeta from "../src/assets/codixel-icons.json";
+import core16ItemsMeta from "../src/assets/core16-items.json";
+import { hasProceduralItemIcon, getProceduralItemIcon, drawProceduralItemIcon } from "../src/graphics/items/prismItemIcons";
+import { WorldEnvRenderer, BIOME_ENV_SPECS, getMapTransitionDurationSec, getWeatherDensityBudget } from "../src/graphics/env/worldEnvRenderer";
+import { G5BossProtoController, G5_ACTOR_META, G5_TELEGRAPH_TIERS } from "../src/graphics/enemies/g5BossProto";
+import { G7CombatProtoController } from "../src/vfx/combat/g7CombatProto";
+import g2Plugin from "../src/dev/previews/g2-foundation.preview";
+import g4Plugin from "../src/dev/previews/g4-entities.preview";
+import g5Plugin from "../src/dev/previews/g5-mobs-bosses.preview";
+import g6Plugin from "../src/dev/previews/g6-items-loot.preview";
+import g7Plugin from "../src/dev/previews/g7-combat-vfx.preview";
+import g8Plugin from "../src/dev/previews/g8-environment.preview";
 import { PAL, clearFrame, createFrame, createFx, posedStyled } from "../src/vfx/pixelfx/core/index.js";
 import { rasterText } from "../src/vfx/pixelfx/core/font.js";
 import { BIOME_CONFIGS, GACHA_ALTAR_POS, STORAGE_CHEST_POS, TOWN_BOUNDS } from "../src/data/worldConfig";
@@ -5113,6 +5124,152 @@ async function runAsyncSuitesAndPrint() {
     assert.equal(sprites.isMapBaked("marsh"), true, "Global sprites.isMapBaked('marsh') is true after marsh navigation");
 
     results.push("PASS · Phase G2 Lazy Atlas (sprites.isMapBaked + quartz/marsh lazy getters)");
+  }
+
+  // =========================================================================
+  // SUITE 23: WAVE 3 BATCH (G3/G4/G6/G8) & WAVE 4 PROTOTYPES (G5/G7)
+  // =========================================================================
+  {
+    const iconFrames = (codixelIconsMeta as { frames: Record<string, unknown> }).frames;
+    const coreFrames = (core16ItemsMeta as { frames: Record<string, unknown> }).frames;
+    const allItems = Object.values(ITEMS);
+    assert.equal(allItems.length, 151, "All 151 ITEMS accounted for");
+
+    const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
+    const mockCtx = mockCv.getContext("2d")!;
+    for (const def of allItems) {
+      const inAtlas = Boolean(def.spriteKey && (iconFrames[def.spriteKey] || coreFrames[def.spriteKey]));
+      const inProc = hasProceduralItemIcon(def.id);
+      assert.ok(inAtlas || inProc, `Item ${def.id} has either codixel atlas spriteKey or G6 procedural icon`);
+      if (inProc) {
+        const baked = getProceduralItemIcon(def.id, 24);
+        assert.ok(baked && baked.solidCount > 25, `Procedural icon ${def.id}@24 has crisp geometry`);
+        assert.equal(drawProceduralItemIcon(mockCtx, def.id, 0, 0, 24), true);
+      }
+    }
+
+    // G4 Batch: 4 classes x 13 states + accessory & enhance cache key sensitivity
+    const heroStates = [
+      "idle",
+      "walk",
+      "run",
+      "sprint",
+      "attack",
+      "charge",
+      "dash",
+      "skill_e",
+      "ult_q",
+      "hurt",
+      "downed",
+      "revive",
+      "sit_rest",
+    ] as const;
+    const classes: ClassId[] = ["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker"];
+    for (const cls of classes) {
+      const eq = getClassShowcaseEquipment(cls);
+      for (const st of heroStates) {
+        const baked = getOrBakePixelfxHero(cls, eq, st, 1, 1, "down", 0.62);
+        assert.ok(baked.w > 0 && baked.h > 0, `Class ${cls} bakes ${st}`);
+      }
+      const noAcc = { ...eq, accessory: undefined };
+      const fNoAcc = getOrBakePixelfxHero(cls, noAcc, "idle", 0, 1, "down", 0.62);
+      const fAcc = getOrBakePixelfxHero(cls, eq, "idle", 0, 1, "down", 0.62);
+      assert.ok(fNoAcc && fAcc, `Class ${cls} supports accessory cache keys`);
+    }
+
+    // Hitbox & animation state invariants on live Game
+    const batchGame = new PixTelOpenWorldGame(mockCv, {
+      onHudUpdate: () => {},
+      onModalChange: () => {},
+      onToast: () => {},
+      onBossVictory: () => {},
+    });
+    batchGame.startNewGame("prism_knight", false);
+    assert.equal(batchGame.player.radius, 5.5, "Player collision radius invariant (5.5px)");
+    const lt = LORE_TABLETS[0];
+    const ltWx = lt.tx * TILE_SIZE + 8;
+    const ltWy = lt.ty * TILE_SIZE + 8;
+    const nearLt = findNearestInteractable(ltWx + 31.5, ltWy, batchGame.colorSys, [], [], new Set(), false, new Set(), false);
+    const farLt = findNearestInteractable(ltWx + 32.5, ltWy, batchGame.colorSys, [], [], new Set(), false, new Set(), false);
+    assert.equal(nearLt?.kind, "lore", "Interact probe hits Lore Tablet at 31.5px (INTERACT_RANGE=32)");
+    assert.equal(farLt, null, "Interact probe stays null outside INTERACT_RANGE=32");
+    batchGame.player.idleRestTime = 4.5;
+    batchGame.step(0.02);
+    const snapFn = (batchGame as unknown as { _buildLocalPlayerSnapshot: () => PlayerNetSnapshot })._buildLocalPlayerSnapshot();
+    assert.equal(snapFn.animState, "sit_rest", "Safe town idle >= 4s enters sit_rest");
+    batchGame.player.downed = true;
+    const snapDowned = (batchGame as unknown as { _buildLocalPlayerSnapshot: () => PlayerNetSnapshot })._buildLocalPlayerSnapshot();
+    assert.equal(snapDowned.animState, "downed", "Downed state emits downed animState");
+
+    // G8 Batch: 9 biomes, 0-fillRect hazard sprites, weather caps, 650ms/200ms wipe
+    const env = new WorldEnvRenderer();
+    const mapIds = ["town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano"] as const;
+    for (const mid of mapIds) {
+      assert.ok(BIOME_ENV_SPECS[mid], `WorldEnvRenderer has spec for ${mid}`);
+      env.update(0.05, mid, "high", false);
+    }
+    assert.equal(getWeatherDensityBudget("high", false), 24);
+    assert.equal(getWeatherDensityBudget("medium", false), 12);
+    assert.equal(getWeatherDensityBudget("low", false), 5);
+    assert.equal(getWeatherDensityBudget("off", false), 0);
+    assert.equal(getWeatherDensityBudget("high", true), 0);
+    assert.equal(getMapTransitionDurationSec("high", false), 0.65);
+    assert.equal(getMapTransitionDurationSec("high", true), 0.2);
+    assert.equal(getMapTransitionDurationSec("off", false), 0.2);
+
+    let hazardFillRects = 0;
+    const hazardProbeCtx = {
+      ...mockCtx,
+      fillRect: () => {
+        hazardFillRects++;
+      },
+    } as unknown as CanvasRenderingContext2D;
+    for (const hk of ["moss_pool", "acid_pool", "flame_trail", "bleach_zone", "null_frost", "chroma_bloom"] as const) {
+      env.drawHazard(hazardProbeCtx, hk, 100, 100, 22, 1.2, 1, true, "high", false, true);
+    }
+    assert.equal(hazardFillRects, 0, "Pre-baked G8 ground hazards emit 0 fillRect calls");
+
+    // Wave 4 Prototypes (G5 + G7) & 7 Auto-Discovered /dev/vfx Plugins
+    const previewDir = path.resolve(process.cwd(), "src/dev/previews");
+    const previewFiles = fs.readdirSync(previewDir).filter((f) => f.endsWith(".preview.ts")).sort();
+    assert.equal(previewFiles.length, 7, "All 7 /dev/vfx *.preview.ts plugins present");
+    assert.equal(fs.existsSync(path.join(previewDir, "g3-ui-ux.preview.ts")), true);
+    const previewPlugins = [g2Plugin, g4Plugin, g5Plugin, g6Plugin, g7Plugin, g8Plugin];
+    assert.equal(new Set(previewPlugins.map((p) => p.id)).size, 6, "Unique preview plugin IDs for canvas tracks");
+
+    assert.equal(G5_ACTOR_META.boss_the_eraser.hitboxRadius, 18, "Boss hitbox radius unchanged");
+    assert.equal(G5_ACTOR_META.quartz_knight.hitboxRadius, 13, "Elite hitbox radius unchanged");
+    assert.deepEqual(
+      G5_TELEGRAPH_TIERS.map((t) => t.durationMs),
+      [320, 520, 850, 1450],
+      "4-Tier telegraph timings standardized"
+    );
+    const g5 = new G5BossProtoController();
+    g5.triggerClip("phase_shift", "ring", "t4_signature");
+    g5.update(0.1);
+    g5.renderActor(mockCtx, 240, 170, 1, {
+      elapsed: 0.5,
+      showHitbox: true,
+      quality: "high",
+      reducedFlash: false,
+      reducedMotion: false,
+    });
+
+    const g7Coop = new G7CombatProtoController();
+    g7Coop.coopConnected = true;
+    g7Coop.triggerStrike("finisher", 200, 150, "high");
+    assert.equal(g7Coop.juice.getWorldHitstopSec(), 0, "Co-op strike NEVER freezes global world simulation");
+    g7Coop.triggerFourPlayerCoopBurst(200, 150, "low");
+    const stLow = g7Coop.getStats("low");
+    assert.ok(stLow.allyActiveCount <= stLow.budgetCap, "4P Co-op burst respects Low P3 Ally cap");
+    assert.ok(stLow.coalescedCount + stLow.culledCount > 0, "4P Co-op burst exercises spatial coalescing/culling");
+
+    const g7Solo = new G7CombatProtoController();
+    g7Solo.coopConnected = false;
+    g7Solo.triggerStrike("finisher", 200, 150, "high");
+    assert.ok(g7Solo.juice.getWorldHitstopSec() > 0, "Solo finisher engages local hitstop cleanly");
+
+    results.push("PASS · Wave 3 Batch (151/151 items, 4x13 heroes, 9-biome WorldEnv) & Wave 4 G5/G7 Prototypes");
   }
 
   console.log("\n========================================================");

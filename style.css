@@ -14,16 +14,21 @@
 
 :root {
   --ui-font-scale: 1;
-  --font-ui: "PixTel Digits", "Pixelify Sans Variable", system-ui, sans-serif;
-  --font-pixel: "PixTel Digits", "Pixelify Sans Variable", monospace;
+  --font-ui: "PixTel Digits", "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-pixel: "PixTel Digits", "VT323", monospace;
   --bg-deep: #0b0a14;
   --panel-bg: #151424;
   --panel-bg-2: #1d1c30;
+  --wood-dark: #231811;
+  --wood-mid: #3d2817;
+  --bronze-mid: #b88437;
+  --bronze-hi: #e8c86a;
   --border-dark: #07060d;
   --border-mid: #4a5275;
   --border-hi: #8fa2d6;
   --text-main: #edf2ff;
   --text-dim: #aab4cf;
+  --text-muted: #8492c4;
   --accent-cyan: #4be8ff;
   --accent-gold: #ffe066;
   --accent-green: #44ee88;
@@ -86,11 +91,28 @@ html, body {
 .modal-box,
 .class-select-box {
   background: var(--panel-bg);
-  border: 2px solid var(--border-hi);
+  border: 2px solid var(--bronze-mid, #b88437);
   box-shadow:
-    inset 0 0 0 2px var(--border-dark),
+    inset 0 0 0 2px var(--wood-mid, #3d2817),
+    inset 0 0 0 4px var(--border-dark),
     0 0 0 2px var(--border-dark),
     4px 4px 0 0 #05040a;
+}
+
+.modal-box:not(.hidden),
+.class-select-box:not(.hidden) {
+  animation: pa1-modal-pop 0.14s steps(4, end);
+}
+
+@keyframes pa1-modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .px-btn {
@@ -104,6 +126,7 @@ html, body {
   padding: 6px 12px;
   cursor: pointer;
   letter-spacing: 0.2px;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
 }
 
 .px-btn:hover {
@@ -1666,8 +1689,8 @@ body.hud-compact #minimap-canvas {
 }
 
 .slot-none {
-  font-size: 12px;
-  color: #6f7796;
+  font-size: calc(12px * var(--ui-font-scale, 1));
+  color: var(--text-muted, #8492c4);
 }
 
 .inv-hero-stats {
@@ -4771,8 +4794,8 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 }
 
 .pd-slot-empty {
-  color: #52587a;
-  font-size: 13px;
+  color: var(--text-muted, #8492c4);
+  font-size: calc(13px * var(--ui-font-scale, 1));
   margin-bottom: 10px;
 }
 
@@ -5003,8 +5026,8 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 }
 
 .info-set-row {
-  font-size: 11.5px;
-  color: #64748b;
+  font-size: calc(11.5px * var(--ui-font-scale, 1));
+  color: var(--text-muted, #8492c4);
 }
 
 .info-set-row.on {
@@ -5016,8 +5039,8 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #64748b;
-  font-size: 10px;
+  color: var(--text-muted, #8492c4);
+  font-size: calc(11.5px * var(--ui-font-scale, 1));
 }
 
 .info-pixel-divider::before,
@@ -5875,6 +5898,61 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 
 .cs-journal-card:hover {
   transform: translateY(-1px);
+}
+
+/* =========================================================================
+   G3 BATCH: PA-A UI SCALE, VT323 HEADERS, WCAG AA CONTRAST & MOBILE >=44PX
+   ========================================================================= */
+
+.modal-hdr,
+.hud-class-badge,
+.hud-gold,
+.boss-name,
+.qt-hdr {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.4px;
+}
+
+.hud-class-badge {
+  font-size: calc(16px * var(--ui-font-scale, 1));
+  line-height: 1.05;
+}
+
+.hud-gold {
+  font-size: calc(16px * var(--ui-font-scale, 1));
+  line-height: 1.05;
+}
+
+.hud-meta-row,
+.hud-goal-line,
+.hud-status-line,
+.dlg-text,
+.game-chat-log,
+.tut-tab-body {
+  font-family: var(--font-ui);
+  font-size: calc(12.5px * var(--ui-font-scale, 1));
+}
+
+.hud-mini-btn {
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+body.is-mobile-touch .hud-mini-btn,
+body.is-mobile-touch .game-chat-tabs button,
+body.is-mobile-touch .px-btn,
+body.is-mobile-touch .mobile-touch-layer button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+body.is-mobile-touch .hud-toolbar {
+  max-width: min(440px, 56vw);
+  gap: 4px;
+}
+
+body.is-mobile-touch .hud-mini-btn {
+  padding: 6px 8px;
+  font-size: 11.5px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -16,6 +16,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes("/node_modules/")) return "vendor";
+          if (id.includes("/src/dev/")) return "vfx-workbench";
           if (id.includes("/src/data/")) return "game-data";
           if (id.endsWith("/src/vfx/uiRarityFx.ts")) return "game-graphics";
           if (id.includes("/src/graphics/")) return "game-graphics";
