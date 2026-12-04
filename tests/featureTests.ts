@@ -92,6 +92,8 @@ import {
   canManageTargetRole,
   hasGuildPermission,
 } from "../src/data/guildConfig";
+import { GuildClient } from "../src/net/guildClient";
+import { runPhase3GuildCoreTests } from "./phase3GuildCoreTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -5322,6 +5324,165 @@ async function runAsyncSuitesAndPrint() {
     }
 
     results.push("PASS · Phase 3.5 Guild Core Schema, Role Permissions, RLS Plan(37) & Creation Routes");
+  }
+
+  // =========================================================================
+  // SUITE 25: PHASE 3.6 GUILD MEMBERSHIP, PROGRESSION, CLIENT & WS EVENTS
+  // =========================================================================
+  {
+    const coreLines = await runPhase3GuildCoreTests();
+    results.push(...coreLines);
+
+    const gSaves = new Map<string, PlayerSaveRecord>();
+    gSaves.set("gm-leader", {
+      save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, name: "GuildMaster", level: 10, gold: 1500 } })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+    gSaves.set("gm-member", {
+      save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, name: "GuildRecruit", level: 8, gold: 600 } })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+    gSaves.set("gm-vet", {
+      save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, name: "GuildVet", level: 9, gold: 600 } })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+
+    const gRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        if (uid === "gm-leader") return "GuildMaster";
+        if (uid === "gm-member") return "GuildRecruit";
+        if (uid === "gm-vet") return "GuildVet";
+        return null;
+      },
+      async getSave(uid) { return gSaves.get(uid) ?? null; },
+      async putSave(uid, _slot, save, expectedVersion) {
+        const cur = gSaves.get(uid);
+        if ((cur?.version ?? 0) !== expectedVersion) throw new PlayerDataError("Conflict", 409);
+        const rec = { save: sanitizeSaveData(save)!, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+        gSaves.set(uid, rec);
+        return rec;
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+    };
+
+    const gSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: gRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-gm-leader-valid-1234") return "gm-leader";
+          if (tok === "tok-gm-member-valid-1234") return "gm-member";
+          if (tok === "tok-gm-vet-valid-1234") return "gm-vet";
+          return null;
+        },
+      },
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${gSrv.port}`;
+      const wsUrl = `ws://127.0.0.1:${gSrv.port}`;
+      const wsEventsLeader: string[] = [];
+      const wsEventsRecruit: string[] = [];
+      const makeWsFactory = () => (url: string) => new WebSocket(url === "/ws" ? wsUrl : wsUrl) as unknown as WebSocketLike;
+
+      const gwLeader = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: () => {},
+        onError: () => {},
+        onGuildEvent: (ev) => wsEventsLeader.push(ev.type),
+      }, makeWsFactory());
+
+      const gwRecruit = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: () => {},
+        onError: () => {},
+        onGuildEvent: (ev) => wsEventsRecruit.push(ev.type),
+      }, makeWsFactory());
+
+      await gwLeader.connect("aethel-1", "town", "tok-gm-leader-valid-1234");
+      await gwRecruit.connect("aethel-1", "town", "tok-gm-member-valid-1234");
+
+      let syncedLeaderVer = 0;
+      const leaderClient = new GuildClient(
+        { accessToken: async () => "tok-gm-leader-valid-1234" },
+        fetch,
+        apiBase,
+        (sync) => { syncedLeaderVer = sync.version; }
+      );
+      const recruitClient = new GuildClient(
+        { accessToken: async () => "tok-gm-member-valid-1234" },
+        fetch,
+        apiBase
+      );
+      const vetClient = new GuildClient(
+        { accessToken: async () => "tok-gm-vet-valid-1234" },
+        fetch,
+        apiBase
+      );
+
+      const created = await leaderClient.createGuild({
+        name: "Hội Tinh Quang",
+        tag: "htq",
+        joinMode: "approval",
+        minLevel: 5,
+        motd: "Ánh sáng vĩnh hằng",
+      });
+      assert.equal(syncedLeaderVer, 2);
+
+      const searched = await recruitClient.searchGuilds({ query: "Tinh" });
+      assert.equal(searched.length, 1);
+      assert.equal(searched[0]!.tag, "HTQ");
+
+      // Apply + approve flow
+      const applied = await recruitClient.applyToGuild(created.guild.id, "Cho mình vào bang!");
+      assert.equal(applied.joined, false);
+      assert.ok(applied.application);
+      await waitUntil(() => wsEventsLeader.includes("application_received"));
+
+      const reviewed = await leaderClient.reviewApplication(created.guild.id, applied.application.id, true);
+      assert.equal(reviewed.approved, true);
+      await waitUntil(() => wsEventsRecruit.includes("application_reviewed") && wsEventsRecruit.includes("member_joined"));
+
+      // Invite by username + accept flow
+      const invited = await leaderClient.invitePlayer(created.guild.id, { userId: "gm-vet", message: "Mời chiến hữu" });
+      assert.equal(invited.kind, "invite");
+      const acceptedInv = await vetClient.respondToInvite(created.guild.id, invited.id, true);
+      assert.equal(acceptedInv.accepted, true);
+
+      // Promote recruit -> officer, update settings, transfer leadership, logs, leave & disband
+      const promoted = await leaderClient.promoteOrDemoteMember(created.guild.id, "gm-member", "officer");
+      assert.equal(promoted.member.role, "officer");
+
+      const updatedGuild = await recruitClient.updateSettings(created.guild.id, { motd: "MOTD mới từ Phó Bang" });
+      assert.equal(updatedGuild.motd, "MOTD mới từ Phó Bang");
+
+      await recruitClient.kickMember(created.guild.id, "gm-vet", "Test kick");
+      const transferred = await leaderClient.transferLeadership(created.guild.id, "gm-member");
+      assert.equal(transferred.newLeaderId, "gm-member");
+
+      const logs = await recruitClient.getLogs(created.guild.id, { limit: 20 });
+      assert.ok(logs.some((l) => l.action === "leader_transferred"));
+
+      const left = await leaderClient.leaveGuild(created.guild.id);
+      assert.equal(left.left, true);
+      assert.equal(left.disbanded, false);
+
+      const disbanded = await recruitClient.disbandGuild(created.guild.id);
+      assert.equal(disbanded.disbanded, true);
+
+      gwLeader.disconnect();
+      gwRecruit.disconnect();
+    } finally {
+      await gSrv.close();
+    }
+
+    results.push("PASS · Phase 3.6 Live GuildClient Membership, Approvals, Transfers, Logs & WS Events");
   }
 
   console.log("\n========================================================");

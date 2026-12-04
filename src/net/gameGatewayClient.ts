@@ -29,6 +29,7 @@ export interface GatewayClientCallbacks {
   onLootAwarded?: (award: Extract<WsServerToClientMsg, { op: "loot_awarded" }>) => void;
   onTradeMessage?: (message: WsServerToClientMsg) => void;
   onSaveSync?: (sync: Extract<WsServerToClientMsg, { op: "save_sync" }>) => void;
+  onGuildEvent?: (event: Extract<WsServerToClientMsg, { op: "guild_event" }>["event"]) => void;
 }
 
 export interface GatewaySocialContact {
@@ -274,6 +275,8 @@ export class GameGatewayClient {
         this.callbacks.onLootAwarded?.(message);
       } else if (message.op === "save_sync") {
         this.callbacks.onSaveSync?.(message);
+      } else if (message.op === "guild_event") {
+        this.callbacks.onGuildEvent?.(message.event);
       } else if (typeof message.op === "string" && message.op.startsWith("trade_")) {
         this.callbacks.onTradeMessage?.(message);
       } else if (message.op === "gateway_error" || message.op === "error") {

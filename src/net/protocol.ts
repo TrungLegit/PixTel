@@ -438,4 +438,17 @@ export type WsServerToClientMsg =
       reason: "trade" | "guild_create" | "guild_vault" | string;
       tradeId?: string;
       guildId?: string;
+    }
+  | {
+      op: "guild_event";
+      event: {
+        type: string;
+        guildId: string;
+        guildName?: string;
+        guildTag?: string;
+        actorId: string | null;
+        summary: string;
+        at: string;
+        data?: Record<string, unknown>;
+      };
     };

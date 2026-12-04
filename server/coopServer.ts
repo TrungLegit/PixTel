@@ -57,7 +57,7 @@ import {
   MemoryGuildStore,
   type GuildStore,
 } from "./guildService";
-import type { GuildEmblem, GuildJoinMode } from "../src/data/guildConfig";
+import type { GuildEmblem, GuildJoinMode, GuildRole } from "../src/data/guildConfig";
 
 interface ConnectedPeer {
   id: string;
@@ -572,6 +572,27 @@ export function startCoopServer(
       store: defaultGuildStore,
       now: guildClock,
     });
+  const unsubscribeGuildNotifications = guildService.onNotification((event) => {
+    for (const targetUserId of event.targetUserIds) {
+      const peer = findGatewayPeerByUserId(targetUserId);
+      if (!peer || peer.ws.readyState !== WebSocket.OPEN) continue;
+      peer.ws.send(
+        JSON.stringify({
+          op: "guild_event",
+          event: {
+            type: event.type,
+            guildId: event.guildId,
+            ...(event.guildName ? { guildName: event.guildName } : {}),
+            ...(event.guildTag ? { guildTag: event.guildTag } : {}),
+            actorId: event.actorId ?? null,
+            summary: event.summary,
+            at: event.at,
+            ...(event.data ? { data: event.data } : {}),
+          },
+        } satisfies WsServerToClientMsg)
+      );
+    }
+  });
   const withUserLootLock = <T>(userId: string, task: () => Promise<T>): Promise<T> => {
     const prev = lootUserLocks.get(userId) ?? Promise.resolve();
     const next = prev.then(task);
@@ -859,6 +880,36 @@ export function startCoopServer(
           if (peer.gateway?.userId === muted.userId) peer.gateway.mutedUntil = expiresAt;
         }
         respond(res, 200, { user: muted, expiresAt });
+        return;
+      }
+      if (req.method === "GET" && path === "/api/guilds") {
+        const q = requestUrl.searchParams.get("q") ?? requestUrl.searchParams.get("query") ?? undefined;
+        const joinModeRaw = requestUrl.searchParams.get("joinMode");
+        const joinMode =
+          joinModeRaw === "open" || joinModeRaw === "approval" || joinModeRaw === "invite_only"
+            ? (joinModeRaw as GuildJoinMode)
+            : undefined;
+        const minLevelMaxRaw = requestUrl.searchParams.get("minLevelMax");
+        const minLevelMax =
+          minLevelMaxRaw !== null && Number.isFinite(Number(minLevelMaxRaw))
+            ? Math.max(1, Math.min(100, Math.floor(Number(minLevelMaxRaw))))
+            : undefined;
+        const includeFullRaw = requestUrl.searchParams.get("includeFull");
+        const includeFull =
+          includeFullRaw === "false" ? false : includeFullRaw === "true" ? true : undefined;
+        const limitRaw = Number(requestUrl.searchParams.get("limit") ?? 25);
+        const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(100, Math.floor(limitRaw))) : 25;
+        const offsetRaw = Number(requestUrl.searchParams.get("offset") ?? 0);
+        const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
+        const guilds = await guildService.searchGuilds({
+          query: q,
+          joinMode,
+          minLevelMax,
+          includeFull,
+          limit,
+          offset,
+        });
+        respond(res, 200, { guilds });
         return;
       }
       const publicGuildDetailMatch = /^\/api\/guilds\/([A-Za-z0-9_-]{1,64})$/.exec(path);
@@ -1435,6 +1486,229 @@ export function startCoopServer(
           updatedAt: created.saveRecord.updatedAt,
         });
         return;
+      }
+      const guildActionMatch =
+        /^\/api\/guilds\/([A-Za-z0-9_-]{1,64})(?:\/(apply|invite|respond|kick|promote|demote|role|transfer|leave|logs)|\/applications\/([A-Za-z0-9_-]{1,64})\/respond)?$/.exec(
+          path
+        );
+      if (
+        guildActionMatch &&
+        guildActionMatch[1] !== "me" &&
+        guildActionMatch[1] !== "rankings"
+      ) {
+        const guildId = decodeURIComponent(guildActionMatch[1]!);
+        const subAction = guildActionMatch[2];
+        const pathApplicationId = guildActionMatch[3]
+          ? decodeURIComponent(guildActionMatch[3])
+          : undefined;
+        const headerIdempotency =
+          typeof req.headers["idempotency-key"] === "string"
+            ? req.headers["idempotency-key"]
+            : undefined;
+
+        if (!subAction && !pathApplicationId && req.method === "PATCH") {
+          const body: unknown = await readRequestBody(req, 4_096);
+          if (!isRecord(body)) {
+            respond(res, 400, { error: "Cài đặt bang hội không hợp lệ." });
+            return;
+          }
+          const updated = await guildService.updateSettings({
+            actorId: context.userId,
+            guildId,
+            motd: typeof body.motd === "string" ? body.motd : undefined,
+            emblem: isRecord(body.emblem) ? (body.emblem as Partial<GuildEmblem>) : undefined,
+            joinMode: typeof body.joinMode === "string" ? (body.joinMode as GuildJoinMode) : undefined,
+            minLevel: typeof body.minLevel === "number" ? body.minLevel : undefined,
+          });
+          respond(res, 200, updated);
+          return;
+        }
+        if (!subAction && !pathApplicationId && req.method === "DELETE") {
+          if (!headerIdempotency || !isUuid(headerIdempotency)) {
+            respond(res, 400, { error: "Idempotency-Key phải là UUID hợp lệ.", code: "invalid_uuid" });
+            return;
+          }
+          const disbanded = await guildService.disbandGuild({
+            actorId: context.userId,
+            guildId,
+            idempotencyKey: headerIdempotency,
+          });
+          respond(res, 200, {
+            disbanded: true,
+            guildId: disbanded.guildId,
+            guildName: disbanded.guildName,
+            guildTag: disbanded.guildTag,
+          });
+          return;
+        }
+        if (subAction === "apply" && req.method === "POST") {
+          const body: unknown = await readRequestBody(req, 2_048).catch(() => ({}));
+          const message = isRecord(body) && typeof body.message === "string" ? body.message : "";
+          const out = await guildService.applyToGuild({
+            userId: context.userId,
+            guildId,
+            message,
+          });
+          respond(res, 200, out);
+          return;
+        }
+        if (subAction === "invite" && req.method === "POST") {
+          const body: unknown = await readRequestBody(req, 2_048);
+          if (!isRecord(body)) {
+            respond(res, 400, { error: "Yêu cầu mời vào bang hội không hợp lệ." });
+            return;
+          }
+          const targetUserId =
+            typeof body.userId === "string"
+              ? body.userId
+              : typeof body.targetUserId === "string"
+                ? body.targetUserId
+                : undefined;
+          const targetUsername =
+            typeof body.username === "string"
+              ? body.username
+              : typeof body.targetUsername === "string"
+                ? body.targetUsername
+                : undefined;
+          const invite = await guildService.invitePlayer({
+            actorId: context.userId,
+            guildId,
+            targetUserId,
+            targetUsername,
+            message: typeof body.message === "string" ? body.message : undefined,
+          });
+          respond(res, 201, invite);
+          return;
+        }
+        if ((subAction === "respond" || pathApplicationId) && req.method === "POST") {
+          const body: unknown = await readRequestBody(req, 2_048);
+          if (!isRecord(body)) {
+            respond(res, 400, { error: "Tham số phản hồi không hợp lệ." });
+            return;
+          }
+          const applicationId =
+            pathApplicationId ??
+            (typeof body.applicationId === "string" ? body.applicationId : "");
+          if (!applicationId) {
+            respond(res, 400, { error: "Thiếu applicationId." });
+            return;
+          }
+          const isApplicationReview =
+            body.kind === "application" ||
+            (body.kind !== "invite" && (Boolean(pathApplicationId) || typeof body.approve === "boolean"));
+          if (isApplicationReview) {
+            const approve =
+              typeof body.approve === "boolean"
+                ? body.approve
+                : typeof body.accept === "boolean"
+                  ? body.accept
+                  : null;
+            if (approve === null) {
+              respond(res, 400, { error: "Thiếu cờ approve/accept." });
+              return;
+            }
+            const out = await guildService.reviewApplication({
+              actorId: context.userId,
+              guildId,
+              applicationId,
+              approve,
+            });
+            respond(res, 200, out);
+            return;
+          }
+          if (typeof body.accept !== "boolean") {
+            respond(res, 400, { error: "Thiếu cờ accept." });
+            return;
+          }
+          const out = await guildService.respondToInvite({
+            userId: context.userId,
+            applicationId,
+            accept: body.accept,
+          });
+          respond(res, 200, out);
+          return;
+        }
+        if (subAction === "kick" && req.method === "POST") {
+          const body: unknown = await readRequestBody(req, 2_048);
+          if (!isRecord(body) || typeof body.targetUserId !== "string" || !body.targetUserId) {
+            respond(res, 400, { error: "Thiếu targetUserId cần trục xuất." });
+            return;
+          }
+          const out = await guildService.kickMember({
+            actorId: context.userId,
+            guildId,
+            targetUserId: body.targetUserId,
+            reason: typeof body.reason === "string" ? body.reason : undefined,
+          });
+          respond(res, 200, out);
+          return;
+        }
+        if (
+          (subAction === "promote" || subAction === "demote" || subAction === "role") &&
+          req.method === "POST"
+        ) {
+          const body: unknown = await readRequestBody(req, 2_048);
+          if (
+            !isRecord(body) ||
+            typeof body.targetUserId !== "string" ||
+            !body.targetUserId ||
+            typeof body.nextRole !== "string"
+          ) {
+            respond(res, 400, { error: "Thiếu targetUserId hoặc nextRole." });
+            return;
+          }
+          const out = await guildService.promoteOrDemoteMember({
+            actorId: context.userId,
+            guildId,
+            targetUserId: body.targetUserId,
+            nextRole: body.nextRole as GuildRole,
+          });
+          respond(res, 200, out);
+          return;
+        }
+        if (subAction === "transfer" && req.method === "POST") {
+          if (!headerIdempotency || !isUuid(headerIdempotency)) {
+            respond(res, 400, { error: "Idempotency-Key phải là UUID hợp lệ.", code: "invalid_uuid" });
+            return;
+          }
+          const body: unknown = await readRequestBody(req, 2_048);
+          if (!isRecord(body) || typeof body.targetUserId !== "string" || !body.targetUserId) {
+            respond(res, 400, { error: "Thiếu targetUserId nhận quyền Bang Chủ." });
+            return;
+          }
+          const out = await guildService.transferLeadership({
+            actorId: context.userId,
+            guildId,
+            targetUserId: body.targetUserId,
+            idempotencyKey: headerIdempotency,
+          });
+          respond(res, 200, out);
+          return;
+        }
+        if (subAction === "leave" && req.method === "POST") {
+          const out = await guildService.leaveGuild({
+            userId: context.userId,
+            guildId,
+          });
+          respond(res, 200, out);
+          return;
+        }
+        if (subAction === "logs" && req.method === "GET") {
+          const limitRaw = Number(requestUrl.searchParams.get("limit") ?? 30);
+          const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(100, Math.floor(limitRaw))) : 30;
+          const offsetRaw = Number(requestUrl.searchParams.get("offset") ?? 0);
+          const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
+          const action = requestUrl.searchParams.get("action") ?? undefined;
+          const logs = await guildService.getGuildLogs({
+            actorId: context.userId,
+            guildId,
+            limit,
+            offset,
+            action,
+          });
+          respond(res, 200, { logs });
+          return;
+        }
       }
       respond(res, 404, { error: "Not found." });
     } catch (error) {
@@ -2442,6 +2716,7 @@ export function startCoopServer(
         new Promise<RunningCoopServer>((resolve, reject) => {
           const onListenError = (err: Error) => {
             clearInterval(tradeSweepTimer);
+            unsubscribeGuildNotifications();
             reject(err);
           };
           httpServer.once("error", onListenError);
@@ -2457,6 +2732,7 @@ export function startCoopServer(
               close: () =>
                 new Promise<void>((resClose) => {
                   clearInterval(tradeSweepTimer);
+                  unsubscribeGuildNotifications();
                   const forceClose = setTimeout(() => {
                     for (const client of wss.clients) client.terminate();
                   }, 2_000);
