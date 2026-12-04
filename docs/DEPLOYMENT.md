@@ -67,6 +67,8 @@ supabase stop
    | `MAINTENANCE_TOKEN` | Chuỗi ngẫu nhiên dài tối thiểu 32 bytes; dùng cho cleanup và endpoint mute kiểm duyệt |
    | `NODE_ENV` | `production` |
    | `JWT_SECRET` | Được giữ trong mẫu cấu hình cho khả năng mở rộng; hiện chưa dùng để ký token vì Supabase Auth quản lý token |
+   | `ADMIN_USER_IDS` | (Tùy chọn) Danh sách UUID tài khoản Admin bootstrap ban đầu, phân tách dấu phẩy; ưu tiên quản lý qua bảng `public.user_roles` |
+   | `MODERATOR_USER_IDS` | (Tùy chọn) Danh sách UUID tài khoản Moderator bootstrap ban đầu, phân tách dấu phẩy |
 
    Render cấp `PORT` tự động, server đọc giá trị đó và mặc định `8787` khi chạy local. Không cần thêm `PORT` thủ công trên Render. Node được giới hạn V8 heap ở 384 MB để chừa headroom cho socket/runtime trong gói 512 MB; đây là heap limit, không phải cam kết RSS tuyệt đối. Server giới hạn tối đa 25 phòng × 4 người, payload WebSocket 64 KB, tắt nén WebSocket để tránh overhead và dọn room trống. Server trả `GET /healthz` nhẹ để health check, `GET /status` cho phiên bản và số người đang online; `GET/POST /api/social` và `POST /api/chat/report` yêu cầu Supabase access token; moderator có thể gọi `POST /api/internal/chat/mutes` bằng `MAINTENANCE_TOKEN`.
 3. Chờ deploy thành công, ghi lại URL HTTPS, ví dụ `https://pixtel-game-server.onrender.com`.

@@ -9,10 +9,14 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8` — Combat Rhythm & Counterplay, đồng thời tiếp tục Phase 4 — MapRegistry (Phase 1/2 còn nghiệm thu dịch vụ thật; Guild chat sẽ nối ở Phase 3)
-- **Mốc code trên `main`:** Combat Rhythm `3692b71`, tích hợp Phase 4 map/Gateway (`43c5e18`), sửa CI lockfile (`c533da3`), chuẩn hóa Render/API config & đồng bộ BƯỚC 0 (`2026-12-04`)
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9` — Hoàn thiện Phase A (Mailbox & Reward Delivery), Phase B (Admin Dashboard & RBAC), và Phase C (Optimization, Security, Per-Map BGM & Final QA); giữ nguyên toàn bộ ranh giới các module Khoa đang phụ trách (Phase 3/4/7).
+- **Mốc code trên `main`:** Combat Rhythm `3692b71`, Phase 4 map/Gateway (`43c5e18`), CI lockfile (`c533da3`), Render hardening (`af10020`), Mailbox + Admin Dashboard + Optimization/Security/QA (`2026-12-04`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **PIXTEL v3.9 — Phase A (Mailbox & Reward System), Phase B (Admin Dashboard & RBAC), Phase C (Optimization, Security, BGM & QA):**
+    - **Mailbox & Reward Delivery (`[L]`):** Hòm thư server-authoritative hỗ trợ thư Hệ Thống, Admin, Phần Thưởng, Sự Kiện, Gift Code, Điểm Danh và Khôi Phục; lưu giữ 14 ngày / tối đa 200 thư; nhận từng món, Nhận & Xóa, Nhận Tất Cả và Xóa thư đã đọc; bảo toàn 100% vật phẩm khi túi đầy (`partial_inventory_full`), giao dịch nguyên tử PostgreSQL `claim_mailbox_reward_tx`, chống dupe bằng `Idempotency-Key` + mutex, đẩy thông báo realtime qua Gateway (`gateway_mail_notify`) và ghi lịch sử nhận thưởng.
+    - **Admin Dashboard (`/admin.html`):** Giao diện quản trị Dark Mode tách riêng bundle (`admin-app`), phân quyền RBAC hoàn toàn phía máy chủ (`Admin` / `Moderator`), quản lý người chơi (tìm kiếm tên/ID, xem chỉ số/tiến trình/túi đồ/vàng, Ban tạm/vĩnh viễn + kick online tức thì, Unban, Mute, đổi quyền), quản lý vật phẩm & tra cứu người sở hữu/lịch sử biến động, gửi quà Mailbox đơn lẻ/nhóm/online/toàn server, giám sát dịch vụ/DB/shard/anomaly, và Audit Log bất biến.
+    - **Optimization, Security & Audio/Visual QA:** Tối ưu cache DOM trên HUD, WebSocket ping/pong heartbeat 30s chống zombie socket leak, rate limiting theo IP/User, HTTP security headers, phát hiện save anomaly, đo hiệu năng `[F3]` (`PerfMonitor` — benchmark 300 frame đạt trung bình `0.35ms`), và bộ phát nhạc nền 16-bit BGM cho toàn bộ 9 map + Boss với thanh trượt SFX/BGM độc lập trong `[ESC]`.
   - **PIXTEL v3.8 — Nhịp Chiến Đấu & Khắc Chế Spam LMB:**
     - Một nhóm tinh anh/Boss có ngưỡng áp lực đòn thường, báo trước phản đòn rồi để lộ điểm yếu; Tụ Lực, kỹ năng vũ khí `[E]` hoặc phản ứng nguyên tố có thể ngắt nhịp và mở cơ hội dồn sát thương.
     - Đòn LMB thường không còn hoàn Stamina theo từng hit; finisher vẫn có thưởng, trong khi Tụ Lực và Dash có chi phí/hồi Stamina rõ ràng. Guard và Trụ Eraser Phase 3 yêu cầu nhịp/Nguyên tố phù hợp; Void Gatekeeper hỗ trợ cường hóa đồng minh gần đó.
@@ -63,10 +67,9 @@
     - **Rương Gacha Theo Mùa (`[G]` + Đài `GACHA ALTAR` Thị Trấn) & 4 Chìa Khóa Quần Xã:** Gỡ sạch toàn bộ rương bãi farm & Trụ Sắc Màu, **chỉ giữ lại đúng 4 Rương Chính tại 4 Đấu Trường Boss**; bổ sung 4 Chìa Mùa (*Xuân / Đông / Hạ / Nhật Thực*) rơi tỉ lệ thấp từ quái đúng quần xã hoặc rèn tại Kael + 8 trang bị Độc Quyền Mùa cân bằng theo Tier; sân khấu mở rương 60FPS có hoạt ảnh tra chìa, rung lắc nhịp tim chiptune, hiệu ứng **"★ LẬT KÈO NÂNG PHẨM! ★"** sét xé màn hình đổi màu phẩm chất, mưa sao confetti, Quay ×1/×5, Bảo hiểm Pity 10/25 & tự quy đổi đồ trùng thành Mảnh Lăng Kính + Vàng.
     - **Quái & Boss Sắc Nét HD (`306` frame) & Cân Bằng Hardcore Grind-to-Boss:** Tăng độ phân giải & làm nét toàn bộ 19 model quái/boss kèm frame đánh **`:atk`** 4 hướng, tia cảnh báo đòn (Danger Glint), gọi bầy đàn `"!"` (`125px`), bật lùi trúng đòn, xuất hiện cổng màu; tăng mạnh HP/ATK/DEF/Giáp Trắng của quái & Boss + hồi chiêu Bình Máu `2.5s` để buộc người chơi farm bãi quái, làm nhiệm vụ & cường hóa trang bị trước khi thách đấu Boss.
 - **Trọng tâm tiếp theo (Active / Next Focus Areas):**
-  - Tạo Supabase project, áp dụng migration và kiểm thử RLS; cấu hình Render/GitHub secrets rồi nghiệm thu đăng ký, cloud save, reconnect và backup/restore.
-  - Kiểm thử co-op cứu đồng đội trên nhiều máy/độ trễ mạng thực tế và cân bằng cooldown, phạm vi cứu, cửa sổ gục.
-  - Điều chỉnh độ khó và phần thưởng của các Bệ Thử Thách dựa trên playtest ở từng cấp độ/trang bị.
-  - Giai đoạn 3 (tùy chọn mở rộng): Nhạc nền BGM 16-bit biến thiên động theo Quần xã / Boss Phase, Authoritative Cloud Server (Colyseus / Fly.io / Railway), hoặc đóng gói Capacitor lên Google Play / App Store.
+  - Áp dụng migration mới `20261204010000_mailbox_and_admin_system.sql` và chạy pgTAP `supabase/tests/rls.test.sql` (20 assertions) trên Supabase project thật / GitHub Actions CI.
+  - Phối hợp với Khoa tích hợp các module Trade, Guild, Event, Daily Check-in, Gift Code vào `deliverMailToPlayer(...)` của Mailbox (xem `docs/MAILBOX_AND_ADMIN.md`).
+  - Nghiệm thu live deployment trên Render + GitHub Pages với biến `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, và thiết lập tài khoản Admin đầu tiên qua `public.user_roles` hoặc `ADMIN_USER_IDS`.
 
 ---
 
@@ -87,6 +90,31 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 07:16 UTC] — chu0n6-iot — Hoàn Thiện Phase A (Mailbox & Reward), Phase B (Admin Dashboard & RBAC), và Phase C (Optimization, Security, BGM & Final QA)
+- **Commit / Branch:** `main` (tách commit sạch theo Phase A / B / C & Docs)
+- **Giai đoạn / Version:** `PIXTEL v3.9` — Mailbox, Admin Operations, Security & QA Completion
+- **Đã làm (Done):**
+  - **Phase A — Mailbox & Reward Delivery:**
+    - Tạo schema PostgreSQL + RLS + RPC giao dịch nguyên tử `claim_mailbox_reward_tx` & `cleanup_expired_mailbox_messages` (`supabase/migrations/20261204010000_mailbox_and_admin_system.sql`) cùng 20 assertions trong `supabase/tests/rls.test.sql`.
+    - Xây dựng engine server-authoritative `server/mailboxService.ts`, mở rộng `server/playerDataRepository.ts` + `server/inMemoryRepository.ts` và 8 REST endpoint `/api/mailbox*` + `/api/internal/mailbox/deliver`, bảo toàn 100% vật phẩm khi túi đầy, chống dupe bằng `Idempotency-Key` + per-user lock, và thông báo realtime `gateway_mail_notify`.
+    - Xây dựng `src/net/mailboxClient.ts` (giữ khóa idempotency khi retry/reconnect), đồng bộ `SaveSystem.acceptServerSave()`, và giao diện 16-bit responsive `src/ui/MailboxModal.ts` (`[L]` + badge HUD) với đầy đủ tab Hòm Thư / Lịch Sử Nhận Thưởng, nhận từng món, Nhận & Xóa, Nhận Tất Cả, Xóa Thư Đã Đọc, trạng thái Loading/Empty/Error/Success/Túi Đầy.
+  - **Phase B — Admin Dashboard & Game Management:**
+    - Triển khai `server/adminService.ts` với phân quyền RBAC phía máy chủ (`Admin` / `Moderator`), 15 REST endpoint `/api/admin/*`, kiểm tra Ban trên REST & Gateway kèm kick session realtime (`gateway_kicked`), tra cứu người sở hữu vật phẩm + item overrides + item audit logs, phát quà Mailbox đơn lẻ/nhóm/online/all, phát hiện save anomaly và Audit Log bất biến.
+    - Xây dựng trang quản trị độc lập `admin.html` (`src/admin/main.ts`, `src/admin/adminClient.ts`, `src/admin/admin.css`) tách bundle qua `vite.config.ts`, gồm 5 module: Dashboard/System Monitoring (KPI + biểu đồ SVG Shard + Health DB/RAM), Player Management + Drawer, Item Management + Holders/Override Drawer, Mailbox Reward Composer + History, và Audit Logs.
+  - **Phase C — Optimization, Security, Per-Map BGM & Final QA:**
+    - Bổ sung `src/audio/bgmSequencer.ts` (10 bản BGM 16-bit cho 9 map + Boss, thanh trượt SFX & BGM độc lập trong `[ESC]`), SFX `playRewardClaim()` & `playMailNotify()`, và `src/systems/perfMonitor.ts` (`[F3]` overlay).
+    - Tối ưu DOM caching trong `src/ui/HUD.ts`, thêm WebSocket heartbeat ping/pong 30s chống zombie socket leak, `SlidingWindowRateLimiter`, và HTTP security headers (`X-Frame-Options`, `Referrer-Policy`, `X-Content-Type-Options`).
+    - Bổ sung bộ test tích hợp `tests/mailboxAdminQaTests.ts` và tài liệu `docs/MAILBOX_AND_ADMIN.md` (kèm báo cáo tích hợp & khoảng trống các module Khoa đang làm) + `docs/QA_PERFORMANCE_SECURITY_REPORT.md`.
+- **File chính đã sửa / thêm:** `supabase/migrations/20261204010000_mailbox_and_admin_system.sql`, `supabase/tests/rls.test.sql`, `src/net/mailboxTypes.ts`, `src/net/mailboxClient.ts`, `src/net/accountClient.ts`, `src/net/gameGatewayClient.ts`, `src/net/protocol.ts`, `server/mailboxService.ts`, `server/adminService.ts`, `server/playerDataRepository.ts`, `server/inMemoryRepository.ts`, `server/coopServer.ts`, `src/ui/MailboxModal.ts`, `src/ui/HUD.ts`, `src/ui/HomeScreen.ts`, `src/audio/bgmSequencer.ts`, `src/audio/chiptuneSynth.ts`, `src/systems/perfMonitor.ts`, `src/systems/saveSystem.ts`, `src/vfx/vfxManager.ts`, `src/game.ts`, `src/main.ts`, `index.html`, `style.css`, `admin.html`, `src/admin/main.ts`, `src/admin/adminClient.ts`, `src/admin/admin.css`, `vite.config.ts`, `tests/mailboxAdminQaTests.ts`, `tests/featureTests.ts`, `docs/MAILBOX_AND_ADMIN.md`, `docs/QA_PERFORMANCE_SECURITY_REPORT.md`, `docs/DEPLOYMENT.md`, `.env.example`, `README.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm run typecheck`: PASS (client + server, 0 errors).
+  - `npm test`: PASS (**33/33** suites — bao gồm Full-Inventory Retention, Idempotency Replay, 5x Concurrent Claim Race, Live WS Push, Admin RBAC/Ban Kick/Items/Anomalies/Audit, 300-Frame Perf Benchmark `avg 0.35ms / p95 0.51ms`, 10-Map BGM & Rate Limiter).
+  - `npm run build`: PASS (`273` modules; `dist/index.html` + `dist/admin.html` tách bundle `admin-app 55.86 kB` và lazy `MailboxModal 18.12 kB`).
+  - `npm run build:server`: PASS (`dist-server/coopServer.mjs 354.2 kb`).
+  - `node scripts/check-secrets.mjs`: PASS (`408` files checked, 0 findings).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Không gây breaking change cho API cũ (`/api/me` giữ nguyên schema cho player thường, `WS_PROTOCOL_VERSION` giữ nguyên v2 với các op mới dạng additive) và không đụng vào bất kỳ module nào Khoa phụ trách. Cần chạy `supabase db push` và `supabase test db` trên Supabase thật để áp dụng migration mới.
+- **Gợi ý bước tiếp theo (Next Steps):** Áp dụng migration `20261204010000_mailbox_and_admin_system.sql` lên Supabase production, gán tài khoản Admin đầu tiên trong `public.user_roles`, và nối các module Event / Gift Code / Daily Check-in / Trade của Khoa vào `deliverMailToPlayer(...)`.
 
 ### [2026-12-04 12:37] — Antigravity — BƯỚC 0: Đồng Bộ Main & Baseline Verification
 - **Commit / Branch:** `6e404e1`, `c1125eb`, `9423297` trên `main` (đồng bộ từ `43c5e18` lên `c533da3`)

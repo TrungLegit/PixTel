@@ -94,6 +94,7 @@ import {
   computeSpatialParams,
   sfx,
 } from "../src/audio/chiptuneSynth";
+import { runMailboxAdminAndQaTests } from "./mailboxAdminQaTests";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -4725,6 +4726,23 @@ async function runAsyncSuitesAndPrint() {
 
     results.push(
       "PASS · Hybrid 16-Bit JRPG SFX Engine (22050Hz .ogg/.mp3, 9-Elem/Class/NPC Synth, Auto-Fallback, Spatial Co-op & PWA)"
+    );
+  }
+
+  // Suite 33–35: Phase A (Mailbox & Reward Delivery), Phase B (Admin Dashboard & RBAC), Phase C (Perf/BGM/Security QA)
+  {
+    await runMailboxAdminAndQaTests(() => {
+      const perfGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+        onHudUpdate: () => {},
+        onModalChange: () => {},
+        onToast: () => {},
+        onBossVictory: () => {},
+      });
+      perfGame.startNewGame("prism_knight", "PerfBenchHero", false);
+      return perfGame;
+    });
+    results.push(
+      "PASS · Phase A/B/C: Mailbox Full-Inv & 5x Race Safety, Admin RBAC/Ban/Items/Audit, 300-Frame Perf, 10-Map BGM & Rate Limiter"
     );
   }
 
