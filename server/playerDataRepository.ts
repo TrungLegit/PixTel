@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { LootSourceKind, MapId, RolledDrop, SaveDataV2 } from "../src/data/types";
 import { sanitizeSaveData } from "../src/systems/saveSystem";
+import { SupabaseTradeStore, type TradeStore } from "./tradeService";
 
 export interface PlayerSaveRecord {
   save: SaveDataV2;
@@ -79,6 +80,7 @@ export interface PlayerDataRepository {
   createChatReport?(reporterId: string, username: string, reason: string): Promise<void>;
   getActiveChatMute?(userId: string): Promise<{ expiresAt: number; reason: string } | null>;
   setChatMute?(username: string, expiresAt: number, reason: string): Promise<SocialContact>;
+  getTradeStore?(): TradeStore | null;
 }
 
 export interface AccountVerifier {
@@ -437,6 +439,10 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return lootResultFromDatabase(data);
   }
 
+  getTradeStore(): TradeStore {
+    return new SupabaseTradeStore(this.client);
+  }
+
   async cleanupExpiredIdempotencyKeys(): Promise<number> {
     const { data: saveRemoved, error: saveError } = await this.client.rpc(
       "cleanup_expired_save_idempotency_keys"
@@ -454,6 +460,14 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
         cause: lootError ?? undefined,
       });
     }
-    return saveRemoved + lootRemoved;
+    const { data: tradeRemoved, error: tradeError } = await this.client.rpc(
+      "cleanup_expired_trade_idempotency_keys"
+    );
+    if (tradeError || typeof tradeRemoved !== "number") {
+      throw new PlayerDataError("Không thể dọn khóa idempotency giao dịch hết hạn.", 503, {
+        cause: tradeError ?? undefined,
+      });
+    }
+    return saveRemoved + lootRemoved + tradeRemoved;
   }
 }

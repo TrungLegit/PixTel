@@ -1,6 +1,6 @@
 begin;
 
-select plan(18);
+select plan(28);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -17,6 +17,12 @@ insert into auth.users (
     'authenticated', 'authenticated', 'beta@example.test', 'test-hash', now(),
     '{"provider":"email","providers":["email"]}'::jsonb,
     '{"username":"BetaTest"}'::jsonb, now(), now()
+  ),
+  (
+    '00000000-0000-0000-0000-000000000003',
+    'authenticated', 'authenticated', 'gamma@example.test', 'test-hash', now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    '{"username":"GammaTest"}'::jsonb, now(), now()
   );
 
 insert into public.player_saves (user_id, character_slot, save_json, version)
@@ -45,6 +51,42 @@ insert into public.loot_roll_logs (user_id, map_id, source_kind, source_id, drop
 values
   ('00000000-0000-0000-0000-000000000001', 'meadow', 'enemy', 'null_slime', '[]'::jsonb, 0.2),
   ('00000000-0000-0000-0000-000000000002', 'ruins', 'boss', 'boss_the_eraser', '[]'::jsonb, 0.5);
+
+insert into public.trade_sessions (
+  id, server_id, map_id, instance_id, initiator_id, partner_id, status, escrow_status
+) values (
+  '33333333-3333-4333-8333-333333333333',
+  'aethel-1', 'town', 'town:1',
+  '00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000002',
+  'locked', 'locked'
+);
+insert into public.trade_escrow_holdings (
+  trade_id, owner_user_id, character_slot, gold, items, status
+) values (
+  '33333333-3333-4333-8333-333333333333',
+  '00000000-0000-0000-0000-000000000001',
+  1, 100, '[]'::jsonb, 'held'
+);
+insert into public.trade_idempotency_keys (
+  user_id, idempotency_key, operation, trade_id, request_hash, response
+) values (
+  '00000000-0000-0000-0000-000000000001',
+  '44444444-4444-4444-8444-444444444444',
+  'lock',
+  '33333333-3333-4333-8333-333333333333',
+  'hash-trade-lock',
+  '{"ok":true}'::jsonb
+);
+insert into public.trade_audit_logs (
+  trade_id, actor_user_id, initiator_id, partner_id, event_type, offer_revision, escrow_status, details
+) values (
+  '33333333-3333-4333-8333-333333333333',
+  '00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000002',
+  'trade_settled', 1, 'settled', '{}'::jsonb
+);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
@@ -142,11 +184,68 @@ select throws_ok(
   null,
   'Players cannot execute server loot RPC directly'
 );
+select throws_ok(
+  $$select * from public.trade_sessions$$,
+  '42501',
+  null,
+  'Players cannot read trade_sessions directly'
+);
+select throws_ok(
+  $$select * from public.trade_escrow_holdings$$,
+  '42501',
+  null,
+  'Players cannot read trade_escrow_holdings directly'
+);
+select throws_ok(
+  $$select * from public.trade_idempotency_keys$$,
+  '42501',
+  null,
+  'Players cannot read trade_idempotency_keys directly'
+);
+select is(
+  (select count(*)::integer from public.trade_audit_logs),
+  1,
+  'Beta can read their own trade audit logs'
+);
+select throws_ok(
+  $$insert into public.trade_audit_logs (
+    trade_id, actor_user_id, initiator_id, partner_id, event_type, offer_revision, escrow_status
+  ) values (
+    '33333333-3333-4333-8333-333333333333',
+    '00000000-0000-0000-0000-000000000002',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000002',
+    'forged', 1, 'settled'
+  )$$,
+  '42501',
+  null,
+  'Players cannot mutate trade_audit_logs directly'
+);
+select throws_ok(
+  $$select public.settle_trade_escrow_atomic(
+    '33333333-3333-4333-8333-333333333333',
+    '00000000-0000-0000-0000-000000000002',
+    1::smallint,
+    1,
+    '55555555-5555-4555-8555-555555555555',
+    'hacked'
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute server trade escrow RPCs directly'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', true);
+select is(
+  (select count(*)::integer from public.trade_audit_logs),
+  0,
+  'Gamma cannot read Alpha/Beta trade audit logs'
+);
 
 set local role service_role;
 select is(
   (select count(*)::integer from public.profiles),
-  2,
+  3,
   'Trusted game server can read player profiles'
 );
 select is(
@@ -163,6 +262,21 @@ select is(
   (select count(*)::integer from public.loot_roll_logs),
   2,
   'Trusted game server can read loot roll audit logs'
+);
+select is(
+  (select count(*)::integer from public.trade_sessions),
+  1,
+  'Trusted game server can read trade sessions'
+);
+select is(
+  (select count(*)::integer from public.trade_escrow_holdings),
+  1,
+  'Trusted game server can read trade escrow holdings'
+);
+select is(
+  (select count(*)::integer from public.trade_audit_logs),
+  1,
+  'Trusted game server can read trade audit logs'
 );
 
 select * from finish();

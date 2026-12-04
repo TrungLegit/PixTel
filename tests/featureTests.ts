@@ -81,6 +81,8 @@ import { PixTelOpenWorldGame } from "../src/game";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../src/utils/playerName";
 import { startCoopServer } from "../server/coopServer";
 import { runPhase4Suite } from "./phase4Tests";
+import { isItemTradable, validateTradeTransfer } from "../src/systems/tradeRules";
+import { InMemoryTradePresence, MemoryTradeStore, TradeService } from "../server/tradeService";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -4730,6 +4732,100 @@ async function runAsyncSuitesAndPrint() {
   }
 
   await runPhase4Suite(results);
+
+  // =========================================================================
+  // SUITE 21: PHASE 3.2 TRADE ESCROW SCHEMA, STORAGE & AUTHORITATIVE SAVE SYNC
+  // =========================================================================
+  {
+    const schemaSql = fs.readFileSync(
+      path.resolve("supabase/migrations/20261204100000_phase3_trade_escrow.sql"),
+      "utf8"
+    );
+    assert.ok(schemaSql.includes("create table public.trade_sessions"), "Trade migration creates trade_sessions");
+    assert.ok(schemaSql.includes("create table public.trade_escrow_holdings"), "Trade migration creates trade_escrow_holdings");
+    assert.ok(schemaSql.includes("create table public.trade_idempotency_keys"), "Trade migration creates trade_idempotency_keys");
+    assert.ok(schemaSql.includes("create table public.trade_audit_logs"), "Trade migration creates trade_audit_logs");
+    assert.ok(schemaSql.includes("order by user_id asc") && schemaSql.includes("for update"), "Trade RPCs lock saves in deterministic ascending order");
+    assert.ok(schemaSql.includes("create_trade_session_atomic"), "Trade migration defines race-safe create_trade_session_atomic");
+    assert.ok(schemaSql.includes('{"idempotentReplay": true}'), "Trade RPCs propagate idempotentReplay on retries");
+
+    const rlsSql = fs.readFileSync(path.resolve("supabase/tests/rls.test.sql"), "utf8");
+    const planMatch = /select plan\((\d+)\);/i.exec(rlsSql);
+    const assertCalls = (rlsSql.match(/select (?:is|throws_ok)\(/gi) ?? []).length;
+    assert.ok(planMatch && Number(planMatch[1]) === assertCalls, `pgTAP plan(${planMatch?.[1]}) matches ${assertCalls} assertions`);
+
+    assert.equal(isItemTradable("wpn_meadow_edge").tradable, true);
+    assert.equal(isItemTradable("exo_wpn_blood_greatsword").tradable, false);
+    assert.equal(isItemTradable("hid_craft_prism_blade").tradable, false);
+
+    const store = new MemoryTradeStore();
+    const presence = new InMemoryTradePresence();
+    const svc = new TradeService({ store, presence });
+    const sword = createItemInstance("wpn_meadow_edge", 1, 2);
+    const aliceSave = sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 5, gold: 400 }, bag: [sword] })!;
+    const bobSave = sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 5, gold: 600 }, bag: [] })!;
+    store.setSave("trade-a", aliceSave, 1);
+    store.setSave("trade-b", bobSave, 1);
+    presence.upsert({
+      userId: "trade-a", username: "TradeA", serverId: "aethel-1", mapId: "town", instanceId: "town:1",
+      x: 100, y: 100, level: 5, connected: true,
+    });
+    presence.upsert({
+      userId: "trade-b", username: "TradeB", serverId: "aethel-1", mapId: "town", instanceId: "town:1",
+      x: 112, y: 100, level: 5, connected: true,
+    });
+    const bagCheck = validateTradeTransfer({
+      senderSave: aliceSave,
+      receiverSave: bobSave,
+      items: [{ uid: sword.uid, qty: 1 }],
+      gold: 0,
+    });
+    assert.equal(bagCheck.valid, true);
+    const inv = await svc.invite({ initiatorUserId: "trade-a", partnerUserId: "trade-b" });
+    await svc.respond({ tradeId: inv.session.id, actorUserId: "trade-b", accept: true });
+    const offerRes = await svc.setOffer({ tradeId: inv.session.id, actorUserId: "trade-a", items: [{ uid: sword.uid, qty: 1 }], gold: 0 });
+    const offer2 = await svc.setOffer({ tradeId: inv.session.id, actorUserId: "trade-b", items: [], gold: 250 });
+    await svc.lockOffer({ tradeId: inv.session.id, actorUserId: "trade-a", expectedRevision: offer2.session.offerRevision, idempotencyKey: "11111111-1111-4111-8111-111111111111" });
+    await svc.lockOffer({ tradeId: inv.session.id, actorUserId: "trade-b", expectedRevision: offer2.session.offerRevision, idempotencyKey: "22222222-2222-4222-8222-222222222222" });
+    await svc.confirmTrade({ tradeId: inv.session.id, actorUserId: "trade-a", expectedRevision: offer2.session.offerRevision, idempotencyKey: "33333333-3333-4333-8333-333333333333" });
+    const settled = await svc.confirmTrade({ tradeId: inv.session.id, actorUserId: "trade-b", expectedRevision: offer2.session.offerRevision, idempotencyKey: "44444444-4444-4444-8444-444444444444" });
+    assert.equal(settled.settled, true);
+    assert.equal(settled.initiatorSave?.player.gold, 650);
+    assert.equal(settled.partnerSave?.bag.some((b) => b.defId === "wpn_meadow_edge" && b.enhanceLevel === 2), true);
+    assert.equal(offerRes.session.offerRevision, 2);
+
+    // SaveSystem.applyAuthoritativeSave updates cloudVersion & cancels stale debounced writes
+    const authSaveSys = new SaveSystem();
+    authSaveSys.setAccountScope("auth-sync-tester");
+    localStorage.removeItem("pixtel_save_auth-sync-tester");
+    let putCalls = 0;
+    let lastExpectedVersion = -1;
+    authSaveSys.setCloudProvider({
+      async fetchSave() { return { save: aliceSave, version: 1, updatedAt: new Date().toISOString() }; },
+      async putSave(save, expectedVersion) {
+        putCalls += 1;
+        lastExpectedVersion = expectedVersion;
+        return { save, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+      },
+      async importLocalSave(save, expectedVersion) {
+        return { save, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+      },
+    });
+    await authSaveSys.restoreCloudSave();
+    authSaveSys.save(aliceSave);
+    assert.equal(authSaveSys.hasPendingCloudSync(), true);
+    const applied = authSaveSys.applyAuthoritativeSave(settled.initiatorSave!, settled.initiatorVersion!);
+    assert.ok(applied);
+    assert.equal(authSaveSys.hasPendingCloudSync(), false, "applyAuthoritativeSave cancels stale pending cloud writes");
+    assert.equal(authSaveSys.getCloudVersion(), settled.initiatorVersion);
+    await authSaveSys.flushCloudSave();
+    assert.equal(putCalls, 0, "No stale PUT /api/save fires after authoritative save sync");
+    authSaveSys.save(applied);
+    await authSaveSys.flushCloudSave();
+    assert.equal(lastExpectedVersion, settled.initiatorVersion, "Subsequent cloud saves use updated cloudVersion");
+
+    results.push("PASS · Phase 3.2 Trade Escrow Schema, Storage, pgTAP Plan & SaveSystem.applyAuthoritativeSave");
+  }
 
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");

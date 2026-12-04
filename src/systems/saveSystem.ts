@@ -416,6 +416,7 @@ export class SaveSystem {
   private cloudNextPending: SaveDataV2 | null = null;
   private cloudNextPendingKey = "";
   private cloudIsSyncing = false;
+  private cloudEpoch = 0;
   private cloudImportKey = "";
   private cloudRetryTimer: ReturnType<typeof setTimeout> | null = null;
   private cloudRetryCount = 0;
@@ -426,6 +427,7 @@ export class SaveSystem {
     const nextScope = username?.trim().toLowerCase() || null;
     if (nextScope === this.accountScope) return;
     this.accountScope = nextScope;
+    this.cloudEpoch += 1;
     this.cloudVersion = 0;
     this.cloudPending = null;
     this.cloudPendingKey = "";
@@ -449,6 +451,14 @@ export class SaveSystem {
 
   get hasCloudSave(): boolean {
     return this.cloudVersion > 0;
+  }
+
+  getCloudVersion(): number {
+    return this.cloudVersion;
+  }
+
+  hasPendingCloudSync(): boolean {
+    return this.cloudPending !== null || this.cloudNextPending !== null || this.cloudRetryTimer !== null;
   }
 
   setCloudProvider(provider: CloudSaveProvider | null) {
@@ -740,11 +750,14 @@ export class SaveSystem {
     if (!local) throw new Error("Không tìm thấy save local để nhập.");
     this.setCloudStatus("syncing");
     try {
+      const startEpoch = this.cloudEpoch;
       const remote = await this.cloudProvider.importLocalSave(
         local,
         this.cloudVersion,
         this.cloudImportKey || (this.cloudImportKey = this.createIdempotencyKey())
       );
+      if (this.cloudEpoch !== startEpoch) return;
+      this.cloudEpoch += 1;
       this.cloudVersion = remote.version;
       this.cloudImportKey = "";
       this.cloudPending = null;
@@ -760,16 +773,55 @@ export class SaveSystem {
     }
   }
 
+  /**
+   * Applies an authoritative save snapshot pushed by server-side mutations
+   * (Trade Escrow lock/settle/refund, Guild create/vault) so cloudVersion advances
+   * and stale debounced local cloud writes cannot cause 409 Conflict.
+   */
+  applyAuthoritativeSave(save: SaveDataV2 | SaveDataV3, version: number): SaveDataV3 | null {
+    const cleaned = sanitizeSaveData(save);
+    if (!cleaned) return null;
+    this.cloudEpoch += 1;
+    if (typeof version === "number" && Number.isFinite(version) && version >= 0) {
+      this.cloudVersion = Math.floor(version);
+    }
+    this.cloudPending = null;
+    this.cloudPendingKey = "";
+    this.cloudNextPending = null;
+    this.cloudNextPendingKey = "";
+    this.cloudRetryCount = 0;
+    if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
+    this.cloudRetryTimer = null;
+
+    if (this.isGuestMode) {
+      this.guestSaveMemory = cleaned;
+      this.guestMemoryOnly = !this.getStorage();
+      this.guestRawSaveMemory = null;
+    }
+    const store = this.getStorage();
+    if (store) {
+      try {
+        store.setItem(this.scopedKey(SAVE_KEY), JSON.stringify(cleaned));
+      } catch {
+        // Keep in-memory state updated even if browser quota is full.
+      }
+    }
+    this.setCloudStatus(!this.isGuestMode && this.cloudProvider ? "saved" : "idle");
+    return cleaned;
+  }
+
   async flushCloudSave(): Promise<void> {
     if (this.isGuestMode || !this.cloudProvider || !this.cloudPending || this.cloudIsSyncing) return;
     if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
     this.cloudRetryTimer = null;
     const pending = this.cloudPending;
     const idempotencyKey = this.cloudPendingKey;
+    const startEpoch = this.cloudEpoch;
     this.cloudIsSyncing = true;
     this.setCloudStatus("syncing");
     try {
       const remote = await this.cloudProvider.putSave(pending, this.cloudVersion, idempotencyKey);
+      if (this.cloudEpoch !== startEpoch) return;
       this.cloudVersion = remote.version;
       if (this.cloudPendingKey === idempotencyKey) {
         this.cloudPending = null;
@@ -779,13 +831,19 @@ export class SaveSystem {
       this.promoteQueuedCloudSave();
       this.setCloudStatus(this.cloudPending ? "syncing" : "saved");
     } catch (error) {
+      if (this.cloudEpoch !== startEpoch) return;
       const isConflict = error instanceof Error && "status" in error && error.status === 409;
       this.setCloudStatus(isConflict ? "conflict" : "offline");
       if (!isConflict) this.scheduleCloudRetry();
       throw error;
     } finally {
       this.cloudIsSyncing = false;
-      if (this.cloudPending && this.cloudRetryTimer === null && this.cloudPendingKey !== idempotencyKey) {
+      if (
+        this.cloudEpoch === startEpoch &&
+        this.cloudPending &&
+        this.cloudRetryTimer === null &&
+        this.cloudPendingKey !== idempotencyKey
+      ) {
         this.queueCloudRetrySoon();
       }
     }
