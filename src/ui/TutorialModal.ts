@@ -10,6 +10,7 @@ import { BEGINNER_PRACTICE_STEPS } from "../data/tutorialSteps";
 import type { CanonicalElement } from "../data/types";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
+import { buildWikiGuideUrl } from "../wiki/wikiLinks";
 
 export type TutorialTabId =
   | "tan_thu"
@@ -158,15 +159,18 @@ export class TutorialModalUI {
         </div>
         ${
           isInWorld
-            ? `<div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0">
+            ? `<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
                 <button id="btn-tut-start-live" class="px-btn good sm">▶ ${this.game.tutorialActive ? "LÀM LẠI TỪ BƯỚC 1" : "BẬT THỰC HÀNH 6 BƯỚC"}</button>
                 ${
                   this.game.tutorialActive
                     ? `<button id="btn-tut-skip-live" class="px-btn sm">✕ TẮT BANNER HƯỚNG DẪN</button>`
                     : ""
                 }
+                <a class="px-btn sm" href="${buildWikiGuideUrl("first-7-days")}" target="_blank" rel="noopener noreferrer" style="border-color:#5ef2ff;color:#8eeeff;text-align:center;text-decoration:none">🌐 MỞ PIXTEL WIKI</a>
               </div>`
-            : ""
+            : `<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+                <a class="px-btn sm" href="${buildWikiGuideUrl("first-7-days")}" target="_blank" rel="noopener noreferrer" style="border-color:#5ef2ff;color:#8eeeff;text-align:center;text-decoration:none">🌐 MỞ PIXTEL WIKI</a>
+              </div>`
         }
       </div>
 

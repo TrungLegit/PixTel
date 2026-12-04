@@ -23,6 +23,7 @@ import { uiRarityFx } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
+import { buildWikiGuideUrl } from "../wiki/wikiLinks";
 
 const CLASS_SKILL_ICONS: Record<ClassId, { lmb: string; skill: string; ult: string }> = {
   prism_knight: { lmb: "skill_knight_lmb", skill: "skill_knight_e", ult: "skill_knight_q" },
@@ -119,6 +120,10 @@ export class HudUI {
     });
     document.addEventListener("fullscreenchange", () => this._syncFullscreenBtn());
     document.getElementById("hud-btn-help")?.addEventListener("click", () => this.game.toggleModal("tutorial"));
+    document.getElementById("hud-btn-wiki")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      window.open(buildWikiGuideUrl("first-7-days"), "_blank", "noopener,noreferrer");
+    });
     document.getElementById("hud-btn-map")!.addEventListener("click", () => this.game.toggleModal("world_map"));
     document.getElementById("hud-btn-bag")!.addEventListener("click", () => this.game.toggleModal("inventory"));
     document.getElementById("slot-bag")?.addEventListener("click", () => this.game.toggleModal("inventory"));

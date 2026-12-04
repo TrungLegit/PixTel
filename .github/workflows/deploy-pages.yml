@@ -33,6 +33,9 @@ jobs:
       - name: Check tracked files for secrets
         run: node scripts/check-secrets.mjs
 
+      - name: Export verified map drop & Wiki static catalogs
+        run: npm run export:map-drops && npm run build:wiki
+
       - name: Typecheck frontend and server
         run: npm run typecheck
 

@@ -11,6 +11,7 @@ import { HttpCloudSaveProvider } from "../net/cloudSaveClient";
 import { GameGatewayClient } from "../net/gameGatewayClient";
 import type { GameServerSummary } from "../net/protocol";
 import { renderPixtelLogo } from "./pixelLogo";
+import { buildWikiUrl } from "../wiki/wikiLinks";
 
 const LAST_NAME_KEY = "pixtel_last_player_name";
 
@@ -201,6 +202,12 @@ export class HomeScreenUI {
       sfx.unlock();
       sfx.playUiClick();
       this.game.openTutorialFromTitle("home");
+    });
+
+    document.getElementById("btn-home-wiki")?.addEventListener("click", () => {
+      sfx.unlock();
+      sfx.playUiClick();
+      window.open(buildWikiUrl("home"), "_blank", "noopener,noreferrer");
     });
 
     this.accountLoginButton.addEventListener("click", () => void this._authenticateAccount(false));

@@ -15,6 +15,7 @@ import { ALL_SET_BONUSES } from "../data/sets";
 import { EQUIP_SLOTS, type AutoSellMode, type EquipSlot, type StatAllocKey } from "../data/types";
 import { getWeaponSkillForItem } from "../data/weaponSkills";
 import { MAX_EXPANDED_BAG_SLOTS } from "../systems/inventorySystem";
+import { buildWikiItemUrl } from "../wiki/wikiLinks";
 
 const STAT_ALLOC_ROWS: { key: StatAllocKey; label: string; effect: string }[] = [
   { key: "str", label: "STR", effect: "+3 ATK" },
@@ -977,7 +978,7 @@ export class InventoryModalUI {
         <span>${footerLeft}</span>
         <span>${footerRight}</span>
       </div>
-      <div class="detail-actions">${btns}</div>
+      <div class="detail-actions">${btns}<a class="px-btn sm" href="${buildWikiItemUrl(def.id)}" target="_blank" rel="noopener noreferrer" style="border-color:#5ef2ff;color:#8eeeff;text-decoration:none">🌐 WIKI</a></div>
     `;
     this._paintAllIcons(this.detailEl);
 

@@ -115,6 +115,7 @@ import { runPhase7LiveOpsTests } from "./phase7Tests";
 import { runPhase6ShellTests } from "./phase6ShellTests";
 import { runPhase6AutogenTests } from "./phase6AutogenTests";
 import { runPhase6GuidesTests } from "./phase6GuidesTests";
+import { runPhase6LiveSeoTests } from "./phase6LiveSeoTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -6938,6 +6939,7 @@ async function runAsyncSuitesAndPrint() {
     const autogenMsgs = runPhase6AutogenTests([]);
     results.push(`PASS · Phase 6.3 Autogen Wiki Catalog & Renderers (${autogenMsgs.length}/7 checks)`);
     runPhase6GuidesTests(results);
+    await runPhase6LiveSeoTests(results);
   }
 
   console.log("\n========================================================");

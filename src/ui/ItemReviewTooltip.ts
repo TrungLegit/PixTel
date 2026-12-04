@@ -26,6 +26,7 @@ import {
 } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
+import { buildWikiItemUrl } from "../wiki/wikiLinks";
 
 const CAPE_LABELS: Record<string, string> = {
   cape_t1: "Khăn Choàng Du Mục",
@@ -492,6 +493,7 @@ export class ItemReviewTooltip {
       <div class="rope-divider"></div>
       <div class="review-foot">
         <span>${footerLeft}</span>
+        <a class="review-wiki-link" href="${buildWikiItemUrl(def.id)}" target="_blank" rel="noopener noreferrer" style="color:#1b4f72;text-decoration:underline">🌐 Wiki</a>
         <span>${footerRight}</span>
       </div>
     `;
