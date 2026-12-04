@@ -51,6 +51,13 @@ import {
   type TradePlayerContext,
   type TradeStore,
 } from "./tradeService";
+import {
+  GuildService,
+  GuildServiceError,
+  MemoryGuildStore,
+  type GuildStore,
+} from "./guildService";
+import type { GuildEmblem, GuildJoinMode } from "../src/data/guildConfig";
 
 interface ConnectedPeer {
   id: string;
@@ -87,6 +94,7 @@ export interface RunningCoopServer {
   port: number;
   rooms: Map<string, CoopRoom>;
   tradeService: TradeService;
+  guildService: GuildService;
   close: () => Promise<void>;
 }
 
@@ -103,6 +111,9 @@ export interface CoopServerOptions {
   tradeInviteTtlMs?: number;
   tradeReconnectGraceMs?: number;
   tradeSweepIntervalMs?: number;
+  guildStore?: GuildStore;
+  guildService?: GuildService;
+  guildClock?: () => number;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -535,6 +546,32 @@ export function startCoopServer(
     }
     return out;
   };
+
+  const guildClock = options.guildClock ?? (() => Date.now());
+  const defaultGuildStore: GuildStore =
+    options.guildStore ??
+    repository?.getGuildStore?.() ??
+    new MemoryGuildStore({
+      repository: repository ?? undefined,
+      now: guildClock,
+      resolveUserIdByUsername: async (targetUsername) => {
+        const needle = targetUsername.trim().toLowerCase();
+        const online = Array.from(gatewayPeers).find(
+          (p) => p.gateway && p.gateway.username.toLowerCase() === needle
+        );
+        if (online?.gateway) {
+          return { userId: online.gateway.userId, username: online.gateway.username };
+        }
+        return null;
+      },
+    });
+
+  const guildService =
+    options.guildService ??
+    new GuildService({
+      store: defaultGuildStore,
+      now: guildClock,
+    });
   const withUserLootLock = <T>(userId: string, task: () => Promise<T>): Promise<T> => {
     const prev = lootUserLocks.get(userId) ?? Promise.resolve();
     const next = prev.then(task);
@@ -822,6 +859,23 @@ export function startCoopServer(
           if (peer.gateway?.userId === muted.userId) peer.gateway.mutedUntil = expiresAt;
         }
         respond(res, 200, { user: muted, expiresAt });
+        return;
+      }
+      const publicGuildDetailMatch = /^\/api\/guilds\/([A-Za-z0-9_-]{1,64})$/.exec(path);
+      if (
+        req.method === "GET" &&
+        publicGuildDetailMatch &&
+        publicGuildDetailMatch[1] !== "me" &&
+        publicGuildDetailMatch[1] !== "rankings"
+      ) {
+        const guildId = decodeURIComponent(publicGuildDetailMatch[1]!);
+        const viewerCtx = await playerContext(req);
+        const details = await guildService.getGuildDetails(guildId, viewerCtx?.userId);
+        if (!details) {
+          respond(res, 404, { error: "Không tìm thấy bang hội.", code: "guild_not_found" });
+          return;
+        }
+        respond(res, 200, details);
         return;
       }
       const context = await playerContext(req);
@@ -1325,8 +1379,69 @@ export function startCoopServer(
           return;
         }
       }
+      if (req.method === "GET" && path === "/api/guilds/me") {
+        const [myGuild, pendingInvites] = await Promise.all([
+          guildService.getPlayerGuild(context.userId),
+          guildService.getPlayerInvites(context.userId),
+        ]);
+        respond(res, 200, {
+          guild: myGuild?.guild ?? null,
+          member: myGuild?.member ?? null,
+          buffs: myGuild?.buffs ?? null,
+          pendingInvites,
+        });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/guilds") {
+        const idempotencyKey = req.headers["idempotency-key"];
+        if (typeof idempotencyKey !== "string" || !isUuid(idempotencyKey)) {
+          respond(res, 400, { error: "Idempotency-Key phải là UUID hợp lệ.", code: "invalid_uuid" });
+          return;
+        }
+        const body: unknown = await readRequestBody(req, 4_096);
+        if (!isRecord(body) || typeof body.name !== "string" || typeof body.tag !== "string") {
+          respond(res, 400, { error: "Tên và Tag bang hội không hợp lệ." });
+          return;
+        }
+        const created = await guildService.createGuild({
+          userId: context.userId,
+          characterSlot: typeof body.characterSlot === "number" ? body.characterSlot : 1,
+          idempotencyKey,
+          name: body.name,
+          tag: body.tag,
+          emblem: isRecord(body.emblem) ? (body.emblem as Partial<GuildEmblem>) : undefined,
+          joinMode: typeof body.joinMode === "string" ? (body.joinMode as GuildJoinMode) : undefined,
+          minLevel: typeof body.minLevel === "number" ? body.minLevel : undefined,
+          motd: typeof body.motd === "string" ? body.motd : undefined,
+        });
+        const cleanedSave = sanitizeSaveData(created.saveRecord.save);
+        const peer = findGatewayPeerByUserId(context.userId);
+        if (peer && cleanedSave && peer.ws.readyState === WebSocket.OPEN) {
+          sendTo(peer.ws, {
+            op: "save_sync",
+            save: cleanedSave,
+            version: created.saveRecord.version,
+            updatedAt: created.saveRecord.updatedAt,
+            reason: "guild_create",
+            guildId: created.guild.id,
+          });
+        }
+        respond(res, 201, {
+          guild: created.guild,
+          member: created.member,
+          buffs: created.buffs,
+          save: created.saveRecord.save,
+          version: created.saveRecord.version,
+          updatedAt: created.saveRecord.updatedAt,
+        });
+        return;
+      }
       respond(res, 404, { error: "Not found." });
     } catch (error) {
+      if (error instanceof GuildServiceError) {
+        respond(res, error.statusCode, { error: error.message, code: error.code });
+        return;
+      }
       if (error instanceof TradeServiceError) {
         respond(res, error.statusCode, { error: error.message, code: error.code });
         return;
@@ -2338,6 +2453,7 @@ export function startCoopServer(
               port: actualPort,
               rooms,
               tradeService,
+              guildService,
               close: () =>
                 new Promise<void>((resClose) => {
                   clearInterval(tradeSweepTimer);

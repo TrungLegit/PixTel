@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { LootSourceKind, MapId, RolledDrop, SaveDataV2 } from "../src/data/types";
 import { sanitizeSaveData } from "../src/systems/saveSystem";
 import { SupabaseTradeStore, type TradeStore } from "./tradeService";
+import { SupabaseGuildStore, type GuildStore } from "./guildService";
 
 export interface PlayerSaveRecord {
   save: SaveDataV2;
@@ -81,6 +82,7 @@ export interface PlayerDataRepository {
   getActiveChatMute?(userId: string): Promise<{ expiresAt: number; reason: string } | null>;
   setChatMute?(username: string, expiresAt: number, reason: string): Promise<SocialContact>;
   getTradeStore?(): TradeStore | null;
+  getGuildStore?(): GuildStore | null;
 }
 
 export interface AccountVerifier {
@@ -443,6 +445,10 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return new SupabaseTradeStore(this.client);
   }
 
+  getGuildStore(): GuildStore {
+    return new SupabaseGuildStore(this.client);
+  }
+
   async cleanupExpiredIdempotencyKeys(): Promise<number> {
     const { data: saveRemoved, error: saveError } = await this.client.rpc(
       "cleanup_expired_save_idempotency_keys"
@@ -468,6 +474,14 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
         cause: tradeError ?? undefined,
       });
     }
-    return saveRemoved + lootRemoved + tradeRemoved;
+    const { data: guildRemoved, error: guildError } = await this.client.rpc(
+      "cleanup_expired_guild_idempotency_keys"
+    );
+    if (guildError || typeof guildRemoved !== "number") {
+      throw new PlayerDataError("Không thể dọn khóa idempotency bang hội hết hạn.", 503, {
+        cause: guildError ?? undefined,
+      });
+    }
+    return saveRemoved + lootRemoved + tradeRemoved + guildRemoved;
   }
 }

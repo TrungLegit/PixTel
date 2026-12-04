@@ -85,6 +85,13 @@ import { isItemTradable, validateTradeTransfer } from "../src/systems/tradeRules
 import { InMemoryTradePresence, MemoryTradeStore, TradeService } from "../server/tradeService";
 import { TradeClient, type TradeWsClientMsg } from "../src/net/tradeClient";
 import { runPhase3TradeTests } from "./phase3TradeTests";
+import {
+  GUILD_CREATE_COST_GOLD,
+  GUILD_CREATE_MIN_LEVEL,
+  canAssignTargetRole,
+  canManageTargetRole,
+  hasGuildPermission,
+} from "../src/data/guildConfig";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -5200,6 +5207,121 @@ async function runAsyncSuitesAndPrint() {
     } finally {
       await ruleSrv.close();
     }
+  }
+
+  // =========================================================================
+  // SUITE 24: PHASE 3.5 GUILD CORE, ROLES, PERMISSIONS & LIVE CREATION ROUTES
+  // =========================================================================
+  {
+    assert.equal(GUILD_CREATE_MIN_LEVEL, 5);
+    assert.equal(GUILD_CREATE_COST_GOLD, 500);
+    assert.equal(hasGuildPermission("leader", "disband"), true);
+    assert.equal(hasGuildPermission("officer", "disband"), false);
+    assert.equal(hasGuildPermission("officer", "kick"), true);
+    assert.equal(hasGuildPermission("veteran", "kick"), false);
+    assert.equal(canManageTargetRole("officer", "veteran"), true);
+    assert.equal(canManageTargetRole("officer", "officer"), false);
+    assert.equal(canAssignTargetRole("officer", "member", "veteran"), true);
+    assert.equal(canAssignTargetRole("officer", "veteran", "officer"), false);
+
+    const gSaves = new Map<string, PlayerSaveRecord>();
+    gSaves.set("g-leader", {
+      save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, name: "GuildFounder", level: 6, gold: 900 } })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+    gSaves.set("g-low", {
+      save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, name: "LowNovice", level: 4, gold: 900 } })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+
+    const gRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        return uid === "g-leader" ? "GuildFounder" : uid === "g-low" ? "LowNovice" : null;
+      },
+      async getSave(uid) { return gSaves.get(uid) ?? null; },
+      async putSave(uid, _slot, save, expectedVersion) {
+        const cur = gSaves.get(uid);
+        if ((cur?.version ?? 0) !== expectedVersion) throw new PlayerDataError("Conflict", 409);
+        const rec = { save: sanitizeSaveData(save)!, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+        gSaves.set(uid, rec);
+        return rec;
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+    };
+
+    const gSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: gRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-guild-founder-valid-1234") return "g-leader";
+          if (tok === "tok-guild-lowlvl-valid-1234") return "g-low";
+          return null;
+        },
+      },
+    });
+
+    try {
+      const api = `http://127.0.0.1:${gSrv.port}`;
+      // Level < 5 blocked
+      const lowCreate = await fetch(`${api}/api/guilds`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-guild-lowlvl-valid-1234",
+          "Content-Type": "application/json",
+          "Idempotency-Key": "77777777-7777-4777-8777-777777777771",
+        },
+        body: JSON.stringify({ name: "Novice Clan", tag: "NOV" }),
+      });
+      assert.equal(lowCreate.status, 403, "Level < 5 cannot create guild");
+
+      // Valid create deducts 500G, increments save version, and is idempotent
+      const createKey = "77777777-7777-4777-8777-777777777772";
+      const okCreate = await fetch(`${api}/api/guilds`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-guild-founder-valid-1234",
+          "Content-Type": "application/json",
+          "Idempotency-Key": createKey,
+        },
+        body: JSON.stringify({ name: "Hội Lăng Kính", tag: "hlk", joinMode: "approval", minLevel: 5 }),
+      });
+      assert.equal(okCreate.status, 201);
+      const createdJson = (await okCreate.json()) as { guild: { id: string; tag: string }; version: number; save: SaveDataV2 };
+      assert.equal(createdJson.guild.tag, "HLK");
+      assert.equal(createdJson.save.player.gold, 400, "500G creation cost deducted atomically");
+      assert.equal(createdJson.version, 2);
+
+      // Replay with same Idempotency-Key does not double-charge
+      const replayCreate = await fetch(`${api}/api/guilds`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-guild-founder-valid-1234",
+          "Content-Type": "application/json",
+          "Idempotency-Key": createKey,
+        },
+        body: JSON.stringify({ name: "Hội Lăng Kính", tag: "hlk", joinMode: "approval", minLevel: 5 }),
+      });
+      assert.equal(replayCreate.status, 201);
+      assert.equal(gSaves.get("g-leader")?.save.player.gold, 400);
+
+      // GET /api/guilds/me & GET /api/guilds/:id
+      const meRes = await fetch(`${api}/api/guilds/me`, {
+        headers: { Authorization: "Bearer tok-guild-founder-valid-1234" },
+      });
+      assert.equal(meRes.status, 200);
+      const meJson = (await meRes.json()) as { guild: { id: string } | null; member: { role: string } | null };
+      assert.equal(meJson.guild?.id, createdJson.guild.id);
+      assert.equal(meJson.member?.role, "leader");
+
+      const detailPublic = await fetch(`${api}/api/guilds/${createdJson.guild.id}`);
+      assert.equal(detailPublic.status, 200, "Public GET /api/guilds/:id returns guild details");
+    } finally {
+      await gSrv.close();
+    }
+
+    results.push("PASS · Phase 3.5 Guild Core Schema, Role Permissions, RLS Plan(37) & Creation Routes");
   }
 
   console.log("\n========================================================");

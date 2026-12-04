@@ -1,6 +1,6 @@
 begin;
 
-select plan(28);
+select plan(37);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -86,6 +86,29 @@ insert into public.trade_audit_logs (
   '00000000-0000-0000-0000-000000000001',
   '00000000-0000-0000-0000-000000000002',
   'trade_settled', 1, 'settled', '{}'::jsonb
+);
+
+insert into public.guilds (
+  id, name, tag, leader_id, level, xp, gold_treasury, vault_capacity, join_mode, min_level, motd
+) values (
+  '66666666-6666-4666-8666-666666666666',
+  'Hoi Sac Quang', 'HSQ',
+  '00000000-0000-0000-0000-000000000001',
+  1, 0, 500, 40, 'approval', 5, 'Welcome'
+);
+insert into public.guild_members (guild_id, user_id, role)
+values ('66666666-6666-4666-8666-666666666666', '00000000-0000-0000-0000-000000000001', 'leader');
+insert into public.guild_applications (guild_id, user_id, kind, status)
+values ('66666666-6666-4666-8666-666666666666', '00000000-0000-0000-0000-000000000002', 'application', 'pending');
+insert into public.guild_logs (guild_id, actor_id, action, details)
+values ('66666666-6666-4666-8666-666666666666', '00000000-0000-0000-0000-000000000001', 'guild_created', '{}'::jsonb);
+insert into public.guild_idempotency_keys (user_id, idempotency_key, action, request_hash, response)
+values (
+  '00000000-0000-0000-0000-000000000001',
+  '77777777-7777-4777-8777-777777777777',
+  'create_guild',
+  'hash-guild-create',
+  '{"ok":true}'::jsonb
 );
 
 set local role authenticated;
@@ -241,6 +264,49 @@ select is(
   0,
   'Gamma cannot read Alpha/Beta trade audit logs'
 );
+select throws_ok(
+  $$select * from public.guilds$$,
+  '42501',
+  null,
+  'Players cannot read guilds table directly without server API'
+);
+select throws_ok(
+  $$select * from public.guild_members$$,
+  '42501',
+  null,
+  'Players cannot read guild_members directly'
+);
+select throws_ok(
+  $$select * from public.guild_applications$$,
+  '42501',
+  null,
+  'Players cannot read guild_applications directly'
+);
+select throws_ok(
+  $$select * from public.guild_logs$$,
+  '42501',
+  null,
+  'Players cannot read guild_logs directly'
+);
+select throws_ok(
+  $$select * from public.guild_idempotency_keys$$,
+  '42501',
+  null,
+  'Players cannot read guild_idempotency_keys directly'
+);
+select throws_ok(
+  $$select public.create_guild_atomic(
+    '00000000-0000-0000-0000-000000000002',
+    1::smallint,
+    '88888888-8888-4888-8888-888888888888',
+    'hacked',
+    'Hacked Guild',
+    'HACK'
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute create_guild_atomic RPC directly'
+);
 
 set local role service_role;
 select is(
@@ -277,6 +343,21 @@ select is(
   (select count(*)::integer from public.trade_audit_logs),
   1,
   'Trusted game server can read trade audit logs'
+);
+select is(
+  (select count(*)::integer from public.guilds),
+  1,
+  'Trusted game server can read guilds'
+);
+select is(
+  (select count(*)::integer from public.guild_members),
+  1,
+  'Trusted game server can read guild_members'
+);
+select is(
+  (select count(*)::integer from public.guild_logs),
+  1,
+  'Trusted game server can read guild_logs'
 );
 
 select * from finish();
