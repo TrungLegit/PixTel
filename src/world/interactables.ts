@@ -1,9 +1,10 @@
-import { CLASS_ALTAR_POS, GACHA_ALTAR_POS, STORAGE_CHEST_POS, TILE_SIZE, TOWN_NPCS, WAYPOINTS } from "../data/worldConfig";
+import { CLASS_ALTAR_POS, GACHA_ALTAR_POS, STORAGE_CHEST_POS, TILE_SIZE, WAYPOINTS } from "../data/worldConfig";
 import { ITEMS } from "../data/items";
 import { LORE_TABLETS } from "../data/lore";
 import { EXPANSION_MAPS, MAP_CATALOG, type MapPortalDefinition, type MapWaypointDefinition } from "../data/maps";
 import { getPortalUnlockRule } from "../data/portalRules";
 import { TRIAL_SHRINES } from "../data/progression";
+import { getNpcsForMap } from "../data/regionalNpcs";
 import type { MapId, LoreTabletDef, NpcDef, WaypointDef } from "../data/types";
 import type { ChestEntity, GroundLootEntity } from "./entities";
 import type { ColorRestorationSystem } from "../graphics/colorRestoration";
@@ -102,19 +103,19 @@ export function findNearestInteractable(
       );
     }
   }
-  const isTownMap = !activeMapId || activeMapId === "town";
-  if (isTownMap) {
-  // 1. Town NPCs
-  for (const npc of TOWN_NPCS) {
+  // 1. Active-map NPCs (Origin Town + 10 Functional Regional Specialists)
+  for (const npc of getNpcsForMap(activeMapId ?? "town")) {
     const x = npc.tx * TILE_SIZE + 8;
     const y = npc.ty * TILE_SIZE + 8;
     const dist = Math.hypot(px - x, py - y);
     consider(
-      { kind: "npc", npc, x, y, prompt: `[F] Nói chuyện: ${npc.name}`, dist },
+      { kind: "npc", npc: npc as unknown as NpcDef, x, y, prompt: `[F] Nói chuyện: ${npc.name}`, dist },
       0
     );
   }
 
+  const isTownMap = !activeMapId || activeMapId === "town";
+  if (isTownMap) {
   // 2. Class Altar
   {
     const x = CLASS_ALTAR_POS.tx * TILE_SIZE + 8;

@@ -6,10 +6,10 @@ import { LORE_TABLETS } from "../data/lore";
 import { TRIAL_SHRINES } from "../data/progression";
 import type { ClassId } from "../data/types";
 import { getWeaponSkillForItem } from "../data/weaponSkills";
+import { getNpcsForMap } from "../data/regionalNpcs";
 import {
   BIOME_CONFIGS,
   TILE_SIZE,
-  TOWN_NPCS,
   WAYPOINTS,
   WORLD_CAMPS,
   WORLD_COLS,
@@ -836,7 +836,8 @@ export class HudUI {
         plot(trial.tx, trial.ty, complete ? "#44ee88" : "#ffcc55", 3);
       }
     }
-    for (const npc of TOWN_NPCS) {
+    const activeMapId = String(this.game.currentMapId ?? this.game.world?.mapId ?? "town");
+    for (const npc of getNpcsForMap(activeMapId)) {
       const m = this.game.quests.getNpcMarker(npc.id);
       plot(npc.tx, npc.ty, m === "?" ? "#44ee88" : m === "!" ? "#ffe066" : "#ffaa44", 3);
     }

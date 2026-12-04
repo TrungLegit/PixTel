@@ -24,6 +24,9 @@ import {
   inferUnlockedPortalsFromDiscoveredMaps,
   PORTAL_UNLOCK_RULES,
 } from "./data/portalRules";
+import { findNpcById, getNpcsForMap } from "./data/regionalNpcs";
+import { getNpcSpriteKey } from "./graphics/heroSprites";
+import type { RegionalBuffPayload } from "./ui/DialogueModal";
 import { LORE_TABLETS } from "./data/lore";
 import {
   CHRONICLE_ENTRIES,
@@ -2403,6 +2406,121 @@ export class PixTelOpenWorldGame {
       : map.waypointIds.includes(waypointId) && this.colorSys.unlockedWaypoints.has(waypointId);
   }
 
+  getCurrentMapId(): string {
+    return this.currentMapId;
+  }
+
+  getDefeatedBossIds(): ReadonlySet<string> {
+    return this.defeatedBossIds;
+  }
+
+  getDungeonChallengeTier(): number {
+    return this.dungeonChallengeTier;
+  }
+
+  openStatsPanel(): void {
+    this.setModal("inventory");
+  }
+
+  applyRegionalBuff(buff: RegionalBuffPayload): void {
+    if (!this.player) return;
+    if (buff.healPct && buff.healPct > 0) {
+      const heal = Math.round(this.player.maxHp * buff.healPct);
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
+      this.player.stamina = this.player.maxStamina;
+      this.player.exhausted = false;
+    }
+    if (buff.speedPct && buff.durationSec > 0) {
+      this.player.speedBuffTime = Math.max(this.player.speedBuffTime, buff.durationSec);
+      this.player.speedBuffPct = Math.max(this.player.speedBuffPct, buff.speedPct);
+      this.vfx.spawnLive("status/haste", { x: this.player.x, y: this.player.y, follow: this.player, maxLife: 1.1 });
+    }
+    if ((buff.atkPct || buff.critBonus) && buff.durationSec > 0) {
+      this.player.atkBuffTime = Math.max(this.player.atkBuffTime, buff.durationSec);
+      this.player.atkBuffPct = Math.max(this.player.atkBuffPct, buff.atkPct ?? 0);
+      this.player.atkBuffCrit = Math.max(this.player.atkBuffCrit, buff.critBonus ?? 0);
+      this.vfx.spawnLive("pixtel/overdrive-aura", { x: this.player.x, y: this.player.y, follow: this.player, maxLife: 1.1 });
+    }
+    if ((buff.defPct || buff.shieldSec) && (buff.durationSec > 0 || (buff.shieldSec ?? 0) > 0)) {
+      const defDur = buff.durationSec > 0 ? buff.durationSec : (buff.shieldSec ?? 8);
+      this.player.defBuffTime = Math.max(this.player.defBuffTime, defDur);
+      this.player.defBuffPct = Math.max(this.player.defBuffPct, buff.defPct ?? 0.2);
+      if (buff.shieldSec && buff.shieldSec > 0) {
+        this.player.aegisTime = Math.max(this.player.aegisTime, buff.shieldSec);
+      }
+      this.vfx.spawnLive("impacts/shield-block", { x: this.player.x, y: this.player.y, follow: this.player, maxLife: 1.0 });
+    }
+    this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
+    this.ui.onToast(`✦ ${buff.label}`, "epic");
+    this.ui.onHudUpdate();
+  }
+
+  respawnDefeatedBosses(): number {
+    const count = this.defeatedBossIds.size;
+    if (count === 0) {
+      this.ui.onToast("Chưa có Thủ Lĩnh nào bị đánh bại để tái triệu hồi.", "info");
+      return 0;
+    }
+    this.defeatedBossIds.clear();
+    this.spawner.reset(
+      Array.from(this.openedChestsByMap.get(this.currentMapId) ?? []),
+      Array.from(this.colorSys.unlockedWaypoints),
+      this.currentMapId,
+      this.defeatedBossIds,
+      this.dungeonChallengeTier
+    );
+    this.vfx.spawnPooled("portal-void", { x: this.player.x, y: this.player.y });
+    this.saveGame(false);
+    this.ui.onHudUpdate();
+    this.ui.onToast(`⚔️ Đã tái triệu hồi ${count} Thủ Lĩnh thế giới!`, "epic");
+    return count;
+  }
+
+  setDungeonChallengeTier(tier: 1 | 2 | 3): void {
+    this.dungeonChallengeTier = tier;
+    if (this.currentMapId === "dungeon_sanctum" && !this.activeBossLock) {
+      this.spawner.reset(
+        Array.from(this.openedChestsByMap.get("dungeon_sanctum") ?? []),
+        Array.from(this.colorSys.unlockedWaypoints),
+        "dungeon_sanctum",
+        this.defeatedBossIds,
+        tier
+      );
+    }
+    this.saveGame(false);
+    this.ui.onHudUpdate();
+    this.ui.onToast(`🏛️ Đã đặt Độ Khó Thánh Điện: Tầng ${tier}!`, "good");
+  }
+
+  applyDungeonBlessing(kind: "fury" | "bastion" | "swiftness"): void {
+    const map: Record<"fury" | "bastion" | "swiftness", RegionalBuffPayload> = {
+      fury: {
+        id: "blessing_fury",
+        label: "Chúc Phúc Cuồng Chiến (+18% ATK, +12% Crit · 120s)",
+        durationSec: 120,
+        atkPct: 0.18,
+        critBonus: 12,
+      },
+      bastion: {
+        id: "blessing_bastion",
+        label: "Chúc Phúc Pháo Đài (+25% DEF, Khiên 10s, +35% HP · 120s)",
+        durationSec: 120,
+        defPct: 0.25,
+        shieldSec: 10,
+        healPct: 0.35,
+      },
+      swiftness: {
+        id: "blessing_swiftness",
+        label: "Chúc Phúc Thần Tốc (+18% SPD, +15% Crit, +25% HP · 120s)",
+        durationSec: 120,
+        speedPct: 0.18,
+        critBonus: 15,
+        healPct: 0.25,
+      },
+    };
+    this.applyRegionalBuff(map[kind]);
+  }
+
   private _fastTravelToMapPoint(mapId: MapId, waypointId: string) {
     const map = MAP_CATALOG[mapId];
     const openedChestIds = this.spawner.chests
@@ -3194,7 +3312,7 @@ export class PixTelOpenWorldGame {
     const tracked = this.quests.getTrackedQuests()[0];
     if (!tracked) return null;
     const { def, progress } = tracked;
-    const questGiver = TOWN_NPCS.find((npc) => npc.id === def.giverNpcId);
+    const questGiver = findNpcById(def.giverNpcId) ?? TOWN_NPCS.find((npc) => npc.id === def.giverNpcId);
     if (progress.state === "completable") {
       return questGiver
         ? {
@@ -4823,9 +4941,8 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Town NPCs with overhead ! / ? Quest Badges
-    for (const npc of TOWN_NPCS) {
-      if (this.world.mapId) continue;
+    // Active Map NPCs (Town NPCs + 10 Functional Regional Specialists) with overhead Quest/Role Badges
+    for (const npc of getNpcsForMap(this.currentMapId)) {
       const nx = npc.tx * TILE_SIZE + 8;
       const ny = npc.ty * TILE_SIZE + 8;
       const sx = Math.round(nx - camX);
@@ -4837,7 +4954,8 @@ export class PixTelOpenWorldGame {
         draw: () => {
           ctx.fillStyle = "rgba(0,0,0,0.35)";
           ctx.fillRect(sx - 6, sy - 1, 12, 3);
-          const sp = sprites.npcs[npc.kind];
+          const spriteKey = getNpcSpriteKey(npc.id) as keyof typeof sprites.npcs;
+          const sp = sprites.npcs[spriteKey] ?? sprites.npcs.elder;
           const bob = Math.floor(this.time * 2) & 1;
           ctx.drawImage(sp.right, Math.round(sx - sp.w / 2), Math.round(sy - sp.h + 2 + bob));
 
@@ -4849,6 +4967,12 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx - 4, by, 8, 8);
             ctx.fillStyle = "#100c18";
             rasterText(marker, "mini", (gx: number, gy: number) => ctx.fillRect(sx - 2 + gx, by + 1 + gy, 1, 1));
+          } else {
+            const dy = sy - sp.h - 3 + bob;
+            ctx.fillStyle = "#100c18";
+            ctx.fillRect(sx - 2, dy - 1, 4, 4);
+            ctx.fillStyle = npc.accent;
+            ctx.fillRect(sx - 1, dy, 2, 2);
           }
         },
       });

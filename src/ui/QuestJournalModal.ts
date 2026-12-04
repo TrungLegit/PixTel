@@ -8,7 +8,8 @@ import {
   COSMETIC_TITLES,
   TRIAL_SHRINES,
 } from "../data/progression";
-import { BIOME_CONFIGS, TOWN_NPCS } from "../data/worldConfig";
+import { findNpcById } from "../data/regionalNpcs";
+import { BIOME_CONFIGS } from "../data/worldConfig";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 
@@ -163,7 +164,7 @@ export class QuestJournalModalUI {
 
       const st = this.game.quests.getState(q.id);
       const p = this.game.quests.progress[q.id];
-      const giver = TOWN_NPCS.find((n) => n.id === q.giverNpcId)?.name ?? "NPC";
+      const giver = findNpcById(q.giverNpcId)?.name ?? "NPC";
       const allRewards = [
         ...(q.rewards.items ?? []),
         ...(q.rewards.classRewards ?? []).map((key) => ({
