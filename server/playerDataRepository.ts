@@ -8,6 +8,7 @@ import {
   type GuildVaultAndMissionBackend,
 } from "./guildVaultAndMissions";
 import { SupabaseMailboxStore, type MailboxStore } from "./mailboxService";
+import { SupabaseAttendanceStore, type AttendanceStore } from "./attendanceService";
 import { PlayerDataError } from "./playerDataError";
 
 export { PlayerDataError };
@@ -93,6 +94,7 @@ export interface PlayerDataRepository {
   getGuildStore?(): GuildStore | null;
   getGuildVaultMissionStore?(): GuildVaultAndMissionBackend | null;
   getMailboxStore?(): MailboxStore | null;
+  getAttendanceStore?(): AttendanceStore | null;
 }
 
 export interface AccountVerifier {
@@ -456,6 +458,10 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return new SupabaseMailboxStore(this.client);
   }
 
+  getAttendanceStore(): AttendanceStore {
+    return new SupabaseAttendanceStore(this.client);
+  }
+
   async cleanupExpiredIdempotencyKeys(): Promise<number> {
     const { data: saveRemoved, error: saveError } = await this.client.rpc(
       "cleanup_expired_save_idempotency_keys"
@@ -505,6 +511,22 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
         cause: mailboxError ?? undefined,
       });
     }
-    return saveRemoved + lootRemoved + tradeRemoved + guildRemoved + vaultRemoved + mailboxRemoved;
+    const { data: attendanceRemoved, error: attendanceError } = await this.client.rpc(
+      "cleanup_expired_attendance_idempotency_keys"
+    );
+    if (attendanceError || typeof attendanceRemoved !== "number") {
+      throw new PlayerDataError("Không thể dọn khóa idempotency điểm danh hết hạn.", 503, {
+        cause: attendanceError ?? undefined,
+      });
+    }
+    return (
+      saveRemoved +
+      lootRemoved +
+      tradeRemoved +
+      guildRemoved +
+      vaultRemoved +
+      mailboxRemoved +
+      attendanceRemoved
+    );
   }
 }

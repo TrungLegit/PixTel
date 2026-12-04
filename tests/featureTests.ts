@@ -103,6 +103,8 @@ import { runPhase3E2ESuite } from "./phase3Tests";
 import { MailboxClient } from "../src/net/mailboxClient";
 import { MemoryMailboxStore } from "../server/mailboxService";
 import { runPhase7MailboxTests } from "./phase7MailboxTests";
+import { AttendanceApiError, AttendanceClient } from "../src/net/attendanceClient";
+import { runPhase7AttendanceTests } from "./phase7AttendanceTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -6115,6 +6117,183 @@ async function runAsyncSuitesAndPrint() {
     }
 
     results.push("PASS · Phase 7.2 Live Mailbox REST, Full-Bag Partial Claim, Idempotency & WS save_sync");
+  }
+
+  // =========================================================================
+  // SUITE 31: PHASE 7.3 UTC+7 ATTENDANCE, CLASS REWARDS, CATCH-UP & MAIL DELIVERY
+  // =========================================================================
+  {
+    await runPhase7AttendanceTests(results);
+
+    const attSaves = new Map<string, PlayerSaveRecord>();
+    attSaves.set("att-user-1:1", {
+      save: sanitizeSaveData({
+        ...testSave,
+        classId: "chroma_mage",
+        player: { ...testSave.player, name: "AttendTester", gold: 120 },
+      })!,
+      version: 1,
+      updatedAt: new Date(1_765_000_000_000).toISOString(),
+    });
+
+    const attRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        return uid === "att-user-1" ? "AttendTester" : null;
+      },
+      async getSave(uid, slot) {
+        return attSaves.get(`${uid}:${slot}`) ?? null;
+      },
+      async putSave(uid, slot, save, expectedVersion) {
+        const key = `${uid}:${slot}`;
+        const cur = attSaves.get(key);
+        if ((cur?.version ?? 0) !== expectedVersion) {
+          throw new PlayerDataError("Conflict", 409);
+        }
+        const next: PlayerSaveRecord = {
+          save,
+          version: expectedVersion + 1,
+          updatedAt: new Date().toISOString(),
+        };
+        attSaves.set(key, next);
+        return next;
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+    };
+
+    let fakeUtc7NowMs = Date.parse("2026-12-04T23:55:00+07:00");
+    const attSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: attRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          return tok === "tok-attendance-valid-123" ? "att-user-1" : null;
+        },
+      },
+      mailboxClock: () => fakeUtc7NowMs,
+      attendanceClock: () => fakeUtc7NowMs,
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${attSrv.port}`;
+      const wsBase = `ws://127.0.0.1:${attSrv.port}`;
+      const wsSyncs: Array<{ version: number; gold: number; reason: string }> = [];
+      const gw = new GameGatewayClient(
+        {
+          onStatus: () => {},
+          onReady: () => {},
+          onPresence: () => {},
+          onChat: () => {},
+          onError: () => {},
+          onSaveSync: (sync) => {
+            wsSyncs.push({
+              version: sync.version,
+              gold: sync.save.player.gold,
+              reason: sync.reason,
+            });
+          },
+        },
+        () => new WebSocket(wsBase) as unknown as WebSocketLike
+      );
+      await gw.connect("aethel-1", "town", "tok-attendance-valid-123");
+
+      const clientSyncs: number[] = [];
+      const attClient = new AttendanceClient({
+        account: { accessToken: async () => "tok-attendance-valid-123" },
+        apiBase,
+        onSaveSync: (sync) => clientSyncs.push(sync.version),
+      });
+      const mbClient = new MailboxClient(
+        { accessToken: async () => "tok-attendance-valid-123" },
+        { apiBase }
+      );
+
+      const statusDay1 = await attClient.getStatus();
+      assert.equal(statusDay1.serverDateUtc7, "2026-12-04");
+      assert.equal(statusDay1.classId, "chroma_mage");
+      assert.equal(statusDay1.unlockedDayIndex, 1);
+      assert.equal(statusDay1.days[0]?.status, "available");
+      assert.equal(statusDay1.days[1]?.status, "locked_future");
+
+      // Tampering client headers/body cannot unlock future Day 2
+      const tamperRes = await fetch(`${apiBase}/api/attendance/claim`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-attendance-valid-123",
+          "Content-Type": "application/json",
+          "Idempotency-Key": randomUUID(),
+          "x-client-date": "2026-12-10",
+        },
+        body: JSON.stringify({
+          dayIndex: 2,
+          kind: "daily",
+          clientNow: "2026-12-10T12:00:00Z",
+        }),
+      });
+      assert.equal(tamperRes.status, 403);
+
+      const day1Claim = await attClient.claimDay({ dayIndex: 1, kind: "daily" });
+      assert.ok(day1Claim.mailId);
+      assert.equal(day1Claim.claim.claimKind, "daily");
+      assert.equal(wsSyncs.length, 0);
+
+      const mailAfterDay1 = await mbClient.listMail();
+      assert.equal(mailAfterDay1.mails.length, 1);
+      assert.equal(mailAfterDay1.mails[0]?.sourceKind, "attendance");
+      assert.equal(mailAfterDay1.mails[0]?.sourceRef, "beginner_7d:day:1");
+
+      // Advance server UTC+7 clock across midnight into 2026-12-06 -> Day 3 unlocked, Day 2 catch-up!
+      fakeUtc7NowMs = Date.parse("2026-12-06T00:05:00+07:00");
+      const statusDay3 = await attClient.getStatus({ classId: "chroma_mage" });
+      assert.equal(statusDay3.serverDateUtc7, "2026-12-06");
+      assert.equal(statusDay3.unlockedDayIndex, 3);
+      assert.equal(statusDay3.days[1]?.status, "catchup_available");
+      assert.equal(statusDay3.days[2]?.status, "available");
+
+      const day3Claim = await attClient.claimDay({ dayIndex: 3, kind: "daily", classId: "chroma_mage" });
+      assert.ok(day3Claim.mailId);
+
+      // Catch-up Day 2 deducts 50 gold -> emits WS save_sync + client onSaveSync + delivers mail
+      const catchupKey = randomUUID();
+      const day2Catchup = await attClient.claimDay(
+        { dayIndex: 2, kind: "catchup", classId: "chroma_mage" },
+        catchupKey
+      );
+      assert.equal(day2Catchup.claim.goldSpent, 50);
+      assert.equal(day2Catchup.save?.player.gold, 70);
+      assert.equal(day2Catchup.version, 2);
+      assert.deepEqual(clientSyncs, [2]);
+
+      for (let i = 0; i < 40 && wsSyncs.length < 1; i += 1) {
+        await new Promise((r) => setTimeout(r, 15));
+      }
+      assert.deepEqual(wsSyncs[0], { version: 2, gold: 70, reason: "attendance_catchup" });
+
+      // Idempotent replay returns cached result without deducting twice or emitting duplicate save_sync
+      const day2Replay = await attClient.claimDay(
+        { dayIndex: 2, kind: "catchup", classId: "chroma_mage" },
+        catchupKey
+      );
+      assert.equal(day2Replay.idempotentReplay, true);
+      assert.equal(day2Replay.version, 2);
+      await new Promise((r) => setTimeout(r, 30));
+      assert.equal(wsSyncs.length, 1);
+
+      // Double-claim with fresh key is rejected with 409 ALREADY_CLAIMED
+      await assert.rejects(
+        () => attClient.claimDay({ dayIndex: 2, kind: "catchup", classId: "chroma_mage" }),
+        (err: unknown) => err instanceof AttendanceApiError && err.status === 409 && err.code === "ALREADY_CLAIMED"
+      );
+
+      const mailAll = await mbClient.listMail();
+      assert.equal(mailAll.mails.length, 3, "All 3 attendance claims delivered cleanly into Mailbox");
+
+      gw.disconnect();
+    } finally {
+      await attSrv.close();
+    }
+
+    results.push("PASS · Phase 7.3 Live UTC+7 Attendance REST, Mailbox Delivery, Catch-Up WS save_sync & Anti-Tamper");
   }
 
   console.log("\n========================================================");

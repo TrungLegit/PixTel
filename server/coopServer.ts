@@ -83,6 +83,16 @@ import {
   MemoryMailboxStore,
   type MailboxStore,
 } from "./mailboxService";
+import {
+  AttendanceError,
+  AttendanceService,
+  MemoryAttendanceStore,
+  type AttendanceStore,
+} from "./attendanceService";
+import {
+  isValidAttendanceClassId,
+  type AttendanceClaimKind,
+} from "../src/data/attendanceRewards";
 
 interface ConnectedPeer {
   id: string;
@@ -128,6 +138,7 @@ export interface RunningCoopServer {
   guildMissionService: GuildMissionService;
   guildChatRouter: GuildChatRouter;
   mailboxService: MailboxService;
+  attendanceService: AttendanceService;
   close: () => Promise<void>;
 }
 
@@ -154,6 +165,9 @@ export interface CoopServerOptions {
   mailboxStore?: MailboxStore;
   mailboxService?: MailboxService;
   mailboxClock?: () => number;
+  attendanceStore?: AttendanceStore;
+  attendanceService?: AttendanceService;
+  attendanceClock?: () => number;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -443,29 +457,69 @@ export function startCoopServer(
     );
   };
 
+  const repositorySaveBridge = repository
+    ? {
+        getSave: async (userId: string, slot: number) => {
+          const rec = await repository.getSave(userId, slot);
+          if (!rec) return null;
+          const cleaned = sanitizeSaveData(rec.save);
+          if (!cleaned) return null;
+          return { save: cleaned, version: rec.version, updatedAt: rec.updatedAt };
+        },
+        putSave: async (
+          userId: string,
+          slot: number,
+          save: Parameters<PlayerDataRepository["putSave"]>[2],
+          expectedVersion: number,
+          idempotencyKey: string
+        ) => repository.putSave(userId, slot, save, expectedVersion, idempotencyKey),
+      }
+    : null;
+
   const mailboxClock = options.mailboxClock ?? (() => Date.now());
   const repoMailboxStore = options.mailboxStore ?? repository?.getMailboxStore?.() ?? null;
   const defaultMailboxStore: MailboxStore =
     repoMailboxStore ??
     new MemoryMailboxStore({
-      saveAdapter: repository
-        ? {
-            getSave: async (userId, slot) => {
-              const rec = await repository.getSave(userId, slot);
-              if (!rec) return null;
-              const cleaned = sanitizeSaveData(rec.save);
-              if (!cleaned) return null;
-              return { save: cleaned, version: rec.version, updatedAt: rec.updatedAt };
-            },
-            putSave: async (userId, slot, save, expectedVersion, idempotencyKey) =>
-              repository.putSave(userId, slot, save, expectedVersion, idempotencyKey),
-          }
-        : undefined,
+      saveAdapter: repositorySaveBridge ?? undefined,
     });
   const mailboxService =
     options.mailboxService ??
     new MailboxService(defaultMailboxStore, {
       nowProvider: mailboxClock,
+    });
+
+  const attendanceClock = options.attendanceClock ?? (() => Date.now());
+  const repoAttendanceStore = options.attendanceStore ?? repository?.getAttendanceStore?.() ?? null;
+  const defaultAttendanceStore: AttendanceStore =
+    repoAttendanceStore ??
+    new MemoryAttendanceStore({
+      savePort: repositorySaveBridge ?? undefined,
+    });
+  const attendanceService =
+    options.attendanceService ??
+    new AttendanceService({
+      store: defaultAttendanceStore,
+      nowProvider: attendanceClock,
+      savePort: repositorySaveBridge ?? undefined,
+      mailDeliveryCallback: async (req) => {
+        const sent = await mailboxService.sendMail({
+          userId: req.userId,
+          sourceKind: req.sourceKind,
+          sourceRef: req.sourceRef,
+          title: req.title,
+          body: req.body,
+          attachments: {
+            gold: req.rewards.gold,
+            items: req.rewards.items,
+          },
+          expiresAt: req.expiresAt,
+        });
+        return {
+          mailId: sent.mail.id,
+          deliveredViaMailbox: true,
+        };
+      },
     });
 
   const consumePendingTradeRequestId = (userId: string): string | undefined => {
@@ -2354,8 +2408,96 @@ export function startCoopServer(
         respond(res, 200, result);
         return;
       }
+      const resolveAttendanceClassId = async (
+        userId: string,
+        characterSlot: number,
+        requestedClassId: unknown
+      ): Promise<ClassId> => {
+        if (requestedClassId !== undefined && requestedClassId !== null && requestedClassId !== "") {
+          if (typeof requestedClassId !== "string" || !isValidAttendanceClassId(requestedClassId)) {
+            throw new AttendanceError(400, "ClassId không hợp lệ.", "INVALID_INPUT");
+          }
+          return requestedClassId;
+        }
+        const saveRec = await repository.getSave(userId, characterSlot);
+        const savedClass = saveRec?.save.classId;
+        return savedClass && isValidAttendanceClassId(savedClass) ? savedClass : "prism_knight";
+      };
+      if (req.method === "GET" && path === "/api/attendance") {
+        const slotRaw = requestUrl.searchParams.get("slot") ?? 1;
+        const characterSlot = Number(slotRaw);
+        if (!Number.isInteger(characterSlot) || characterSlot < 1 || characterSlot > maxCharacters) {
+          respond(res, 400, {
+            error: `Nhân vật phải nằm trong ô 1–${maxCharacters}.`,
+            code: "INVALID_INPUT",
+          });
+          return;
+        }
+        const cycleId = requestUrl.searchParams.get("cycleId") ?? undefined;
+        const classId = await resolveAttendanceClassId(
+          context.userId,
+          characterSlot,
+          requestUrl.searchParams.get("classId") ?? undefined
+        );
+        const status = await attendanceService.getAttendanceStatus(context.userId, classId, {
+          cycleId,
+          characterSlot,
+        });
+        respond(res, 200, status);
+        return;
+      }
+      if (req.method === "POST" && path === "/api/attendance/claim") {
+        const idempotencyKey = req.headers["idempotency-key"];
+        if (typeof idempotencyKey !== "string" || !isUuid(idempotencyKey)) {
+          respond(res, 400, {
+            error: "Idempotency-Key phải là UUID hợp lệ.",
+            code: "INVALID_IDEMPOTENCY_KEY",
+          });
+          return;
+        }
+        const body = await readRequestBody(req, 4_096);
+        if (!isRecord(body)) {
+          respond(res, 400, { error: "Yêu cầu điểm danh không hợp lệ.", code: "INVALID_INPUT" });
+          return;
+        }
+        const slotRaw = body.slot ?? requestUrl.searchParams.get("slot") ?? 1;
+        const characterSlot = Number(slotRaw);
+        if (!Number.isInteger(characterSlot) || characterSlot < 1 || characterSlot > maxCharacters) {
+          respond(res, 400, {
+            error: `Nhân vật phải nằm trong ô 1–${maxCharacters}.`,
+            code: "INVALID_INPUT",
+          });
+          return;
+        }
+        const classId = await resolveAttendanceClassId(context.userId, characterSlot, body.classId);
+        const cycleId = typeof body.cycleId === "string" ? body.cycleId : undefined;
+        const result = await attendanceService.claimDay({
+          userId: context.userId,
+          classId,
+          dayIndex: body.dayIndex as number,
+          kind: body.kind as AttendanceClaimKind,
+          idempotencyKey,
+          cycleId,
+          characterSlot,
+        });
+        if (result.save && typeof result.version === "number") {
+          pushGatewaySaveSync(
+            context.userId,
+            result.save,
+            result.version,
+            "attendance_catchup",
+            attendanceClock()
+          );
+        }
+        respond(res, 200, result);
+        return;
+      }
       respond(res, 404, { error: "Not found." });
     } catch (error) {
+      if (error instanceof AttendanceError) {
+        respond(res, error.statusCode, { error: error.message, code: error.code });
+        return;
+      }
       if (error instanceof MailboxError) {
         respond(res, error.statusCode, { error: error.message, code: error.code });
         return;
@@ -3473,6 +3615,7 @@ export function startCoopServer(
               guildMissionService,
               guildChatRouter,
               mailboxService,
+              attendanceService,
               close: () =>
                 new Promise<void>((resClose) => {
                   clearInterval(tradeSweepTimer);

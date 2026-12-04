@@ -37,7 +37,7 @@ Work order: Phase 4 → Phase 3 → Phase 7 → Phase 6. Existing Phase 1, 2, an
 
 - [x] Audit account creation timestamps, inventory capacity, mailbox, server time, persistence, and admin/auth patterns.
 - [x] Add persistent mailbox messages/rewards with expiry, read state, atomic claims, and full-inventory retention.
-- [ ] Implement UTC+7 seven-day beginner attendance, increasing class-aware rewards, catch-up claims, and unique claim constraints.
+- [x] Implement UTC+7 seven-day beginner attendance, increasing class-aware rewards, catch-up claims, and unique claim constraints.
 - [ ] Add login attendance calendar and HUD entry point.
 - [ ] Implement event definitions, server-counted real-action tasks, event currency, milestone rewards, limited-use event shop, and event-only items.
 - [ ] Add authenticated JSON-based event administration and a complete sample event.

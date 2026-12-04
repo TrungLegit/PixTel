@@ -1,6 +1,6 @@
 begin;
 
-select plan(56);
+select plan(66);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -183,6 +183,42 @@ insert into public.mailbox_idempotency_keys (
   'hash-mail-claim',
   '{"ok":true}'::jsonb
 );
+insert into public.player_attendance_cycles (
+  user_id, cycle_id, start_date_utc7
+) values
+  ('00000000-0000-0000-0000-000000000001', 'beginner_7d', '2026-12-04'),
+  ('00000000-0000-0000-0000-000000000002', 'beginner_7d', '2026-12-04');
+insert into public.player_attendance_claims (
+  user_id, cycle_id, day_index, claim_kind, claimed_date_utc7, gold_spent, rewards, idempotency_key
+) values
+  (
+    '00000000-0000-0000-0000-000000000001',
+    'beginner_7d',
+    1,
+    'daily',
+    '2026-12-04',
+    0,
+    '{"gold":100,"items":[]}'::jsonb,
+    '12121212-1212-4212-8212-121212121211'
+  ),
+  (
+    '00000000-0000-0000-0000-000000000002',
+    'beginner_7d',
+    1,
+    'daily',
+    '2026-12-04',
+    0,
+    '{"gold":100,"items":[]}'::jsonb,
+    '12121212-1212-4212-8212-121212121212'
+  );
+insert into public.attendance_idempotency_keys (
+  user_id, idempotency_key, request_hash, response
+) values (
+  '00000000-0000-0000-0000-000000000001',
+  '13131313-1313-4313-8313-131313131311',
+  'hash-att-claim',
+  '{"ok":true}'::jsonb
+);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
@@ -271,6 +307,78 @@ select throws_ok(
   '42501',
   null,
   'Players cannot execute claim_all_player_mail_atomic RPC directly'
+);
+select is(
+  (select count(*)::integer from public.player_attendance_cycles),
+  1,
+  'Alpha can read their own player_attendance_cycles rows'
+);
+select is(
+  (select count(*)::integer from public.player_attendance_cycles where user_id = '00000000-0000-0000-0000-000000000002'),
+  0,
+  'Alpha cannot read Beta player_attendance_cycles rows'
+);
+select is(
+  (select count(*)::integer from public.player_attendance_claims),
+  1,
+  'Alpha can read their own player_attendance_claims rows'
+);
+select is(
+  (select count(*)::integer from public.player_attendance_claims where user_id = '00000000-0000-0000-0000-000000000002'),
+  0,
+  'Alpha cannot read Beta player_attendance_claims rows'
+);
+select throws_ok(
+  $$insert into public.player_attendance_claims (
+    user_id, cycle_id, day_index, claim_kind, claimed_date_utc7, gold_spent, rewards, idempotency_key
+  ) values (
+    '00000000-0000-0000-0000-000000000001',
+    'beginner_7d',
+    2::smallint,
+    'daily',
+    '2026-12-04',
+    0,
+    '{}'::jsonb,
+    '14141414-1414-4414-8414-141414141414'
+  )$$,
+  '42501',
+  null,
+  'Players cannot insert into player_attendance_claims directly'
+);
+select throws_ok(
+  $$select * from public.attendance_idempotency_keys$$,
+  '42501',
+  null,
+  'Players cannot read attendance_idempotency_keys directly'
+);
+select throws_ok(
+  $$select public.get_or_init_attendance_status(
+    '00000000-0000-0000-0000-000000000001',
+    'beginner_7d'
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute get_or_init_attendance_status RPC directly'
+);
+select throws_ok(
+  $$select public.claim_attendance_day_atomic(
+    '00000000-0000-0000-0000-000000000001',
+    'beginner_7d',
+    2::smallint,
+    'daily',
+    0,
+    '{}'::jsonb,
+    'Hack',
+    '',
+    now() + interval '1 day',
+    '15151515-1515-4515-8515-151515151515',
+    'hacked',
+    1::smallint,
+    true
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute claim_attendance_day_atomic RPC directly'
 );
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
@@ -583,6 +691,16 @@ select is(
   (select count(*)::integer from public.mailbox_idempotency_keys),
   1,
   'Trusted game server can read mailbox_idempotency_keys'
+);
+select is(
+  (select count(*)::integer from public.player_attendance_cycles),
+  2,
+  'Trusted game server can read player_attendance_cycles'
+);
+select is(
+  (select count(*)::integer from public.player_attendance_claims),
+  2,
+  'Trusted game server can read player_attendance_claims'
 );
 
 select * from finish();
