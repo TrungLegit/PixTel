@@ -41,11 +41,10 @@ export interface GatewaySocialLists {
   blocked: GatewaySocialContact[];
 }
 
-import { API_BASE, WS_BASE } from "../config/api";
+import { getApiBase, getWsBase } from "../config/api";
 
 export type GatewaySocialAction = "friend_add" | "friend_remove" | "block" | "unblock";
 
-const DEFAULT_WS_SERVER_URL = WS_BASE;
 const LAST_SERVER_KEY = "pixtel_last_game_server_v1";
 
 export class GameGatewayClient {
@@ -57,7 +56,7 @@ export class GameGatewayClient {
 
   private readonly callbacks: GatewayClientCallbacks;
   private readonly wsFactory: WebSocketFactory;
-  private readonly wsUrl: string;
+  private readonly wsUrl?: string;
   private socket: WebSocketLike | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryCount = 0;
@@ -72,11 +71,10 @@ export class GameGatewayClient {
     this.callbacks = callbacks;
     this.wsFactory =
       wsFactory ?? ((url) => new WebSocket(url) as unknown as WebSocketLike);
-    this.wsUrl = DEFAULT_WS_SERVER_URL;
   }
 
   static async fetchServers(): Promise<GameServerSummary[]> {
-    const url = new URL(`${API_BASE}/api/servers`, window.location.href);
+    const url = new URL(`${getApiBase()}/api/servers`, window.location.href);
     if (url.protocol !== "https:" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
       throw new Error("Danh sách máy chủ yêu cầu HTTPS.");
     }
@@ -183,7 +181,7 @@ export class GameGatewayClient {
     init: RequestInit = {}
   ): Promise<T> {
     if (!this.token) throw new Error("Hãy vào máy chủ bằng tài khoản trước khi dùng tính năng xã hội.");
-    const url = new URL(`${API_BASE}${path}`, window.location.href);
+    const url = new URL(`${getApiBase()}${path}`, window.location.href);
     const response = await fetch(url, {
       ...init,
       cache: "no-store",
@@ -206,7 +204,7 @@ export class GameGatewayClient {
     if (!this.desired) return;
     let socket: WebSocketLike;
     try {
-      socket = this.wsFactory(this.wsUrl);
+      socket = this.wsFactory(this.wsUrl ?? getWsBase());
     } catch {
       this.scheduleReconnect();
       return;

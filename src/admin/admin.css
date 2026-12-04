@@ -557,16 +557,40 @@ tbody tr:hover {
   .grid-2, .grid-equal { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 780px) {
+@media (max-width: 900px) {
   .admin-shell { grid-template-columns: 1fr; }
   .sidebar {
     position: static;
     height: auto;
+    padding: 10px 12px;
+    gap: 8px;
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
-  .nav-list { flex-direction: row; flex-wrap: wrap; }
-  .nav-btn { width: auto; }
-  .main-area { padding: 16px; }
+  .nav-section-lbl { display: none; }
+  .nav-list {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .nav-btn {
+    width: auto;
+    white-space: nowrap;
+    padding: 8px 11px;
+    min-height: 40px;
+  }
+  .sidebar-foot {
+    margin-top: 0;
+    padding-top: 8px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .staff-pill {
+    flex: 1 1 200px;
+    padding: 6px 10px;
+  }
+  .main-area { padding: 14px; }
   .kpi-grid { grid-template-columns: 1fr; }
 }

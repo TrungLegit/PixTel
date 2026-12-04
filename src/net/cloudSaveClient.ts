@@ -17,7 +17,7 @@ export interface CloudSaveProvider {
   ): Promise<CloudSaveRecord>;
 }
 
-import { API_BASE } from "../config/api";
+import { getApiBase } from "../config/api";
 
 export interface AccessTokenProvider {
   accessToken(): Promise<string | null>;
@@ -67,7 +67,7 @@ export class HttpCloudSaveProvider implements CloudSaveProvider {
     const headers = new Headers({ Authorization: `Bearer ${token}` });
     if (options.body) headers.set("Content-Type", "application/json");
     if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
-    const response = await fetch(new URL(`${API_BASE}${path}`, window.location.href), {
+    const response = await fetch(new URL(`${getApiBase()}${path}`, window.location.href), {
       method: options.method ?? "GET",
       headers,
       body: options.body,

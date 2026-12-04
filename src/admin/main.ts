@@ -67,10 +67,12 @@ class PixTelAdminApp {
   private me: AdminMeResponse | null = null;
   private authLoading = true;
   private authError: string | null = null;
+  private authInfo: string | null = null;
   private authProviders: AdminAuthProvidersResponse = {
-    githubOAuthEnabled: true,
+    githubOAuthEnabled: false,
     supabaseOAuthEnabled: this.account.isConfigured,
     approvedSuperAdminCount: 3,
+    backendReachable: false,
   };
   private pendingConfirm: AdminPendingUsernameConfirm | null = null;
 
@@ -178,27 +180,29 @@ class PixTelAdminApp {
         }
       }
 
-      // 1. Restore existing independent GitHub OAuth Super Admin session
-      if (this.api.hasAdminSessionToken()) {
-        try {
+      if (this.authProviders.backendReachable) {
+        // 1. Restore existing independent GitHub OAuth Super Admin session
+        if (this.api.hasAdminSessionToken()) {
+          try {
+            this.me = await this.api.getMe();
+            this.authLoading = false;
+            this.render();
+            await this.loadActiveTab();
+            return;
+          } catch {
+            this.api.clearAdminSessionToken();
+          }
+        }
+
+        // 2. Fallback: Restore Supabase session (Supabase GitHub OAuth or Staff account)
+        const restored = await this.account.restore().catch(() => null);
+        if (restored) {
           this.me = await this.api.getMe();
           this.authLoading = false;
           this.render();
           await this.loadActiveTab();
           return;
-        } catch {
-          this.api.clearAdminSessionToken();
         }
-      }
-
-      // 2. Fallback: Restore Supabase session (Supabase GitHub OAuth or Staff account)
-      const restored = await this.account.restore().catch(() => null);
-      if (restored) {
-        this.me = await this.api.getMe();
-        this.authLoading = false;
-        this.render();
-        await this.loadActiveTab();
-        return;
       }
     } catch (error) {
       this.authError = error instanceof Error ? error.message : "Không thể xác thực quyền quản trị.";
@@ -208,16 +212,43 @@ class PixTelAdminApp {
     this.render();
   }
 
+  private async handleSaveBackendUrl(rawUrl: string) {
+    this.authError = null;
+    this.authInfo = null;
+    this.authLoading = true;
+    this.render();
+    const saved = this.api.setBackendOverride(rawUrl);
+    this.authProviders = await this.api.getAuthProviders();
+    this.authLoading = false;
+    if (this.authProviders.backendReachable) {
+      this.authInfo = `✓ Đã kết nối máy chủ Backend (${saved || "mặc định"})${
+        this.authProviders.githubOAuthEnabled ? " · GitHub OAuth đã sẵn sàng!" : " · Cần thêm GITHUB_OAUTH_CLIENT_ID trên server hoặc bật GitHub Provider trên Supabase."
+      }`;
+    } else if (saved) {
+      this.authError = `Không thể kết nối tới "${saved}/api/admin/auth/providers". Hãy kiểm tra máy chủ đang chạy và ALLOWED_ORIGINS cho phép ${window.location.origin}.`;
+    }
+    this.render();
+  }
+
   private async handleGitHubSignIn() {
     this.authError = null;
+    this.authInfo = null;
+    this.authLoading = true;
+    this.render();
+    this.authProviders = await this.api.getAuthProviders();
+    if (!this.authProviders.backendReachable) {
+      this.authLoading = false;
+      this.authError =
+        "Chưa kết nối được máy chủ Backend (VITE_API_URL). Vì GitHub Pages là trang tĩnh, hãy chạy máy chủ Backend (Render hoặc `npm run server` tại http://127.0.0.1:8787) và nhập URL máy chủ vào ô bên dưới trước khi đăng nhập.";
+      this.render();
+      return;
+    }
     if (this.authProviders.githubOAuthEnabled) {
       window.location.assign(this.api.getGitHubStartUrl());
       return;
     }
     if (this.account.isConfigured) {
       try {
-        this.authLoading = true;
-        this.render();
         await this.account.loginWithGitHub(`${window.location.origin}${window.location.pathname}`);
       } catch (error) {
         this.authError = error instanceof Error ? error.message : "Không thể mở GitHub OAuth.";
@@ -226,7 +257,9 @@ class PixTelAdminApp {
       }
       return;
     }
-    this.authError = "GitHub OAuth chưa được cấu hình trên máy chủ (cần GITHUB_OAUTH_CLIENT_ID & GITHUB_OAUTH_CLIENT_SECRET).";
+    this.authLoading = false;
+    this.authError =
+      "Máy chủ Backend đã kết nối nhưng chưa cấu hình GITHUB_OAUTH_CLIENT_ID & GITHUB_OAUTH_CLIENT_SECRET (hoặc bật GitHub Provider trong Supabase).";
     this.render();
   }
 
@@ -474,6 +507,9 @@ class PixTelAdminApp {
       return;
     }
 
+    const showBackendConfig = !this.authProviders.backendReachable || Boolean(this.api.getBackendOverride());
+    const currentApiUrl = this.api.getBackendOverride() || this.api.getBackendUrl();
+
     this.root.innerHTML = `
       <div class="auth-shell">
         <div class="auth-card">
@@ -485,6 +521,26 @@ class PixTelAdminApp {
             Đăng nhập bằng <b>GitHub OAuth</b>. Hệ thống xác minh <b>Numeric GitHub User ID</b> bất biến phía máy chủ cho đúng <b>${this.authProviders.approvedSuperAdminCount} Super Admin</b> được phê duyệt.
           </p>
           ${this.authError ? `<div class="banner error">${esc(this.authError)}</div>` : ""}
+          ${this.authInfo ? `<div class="banner good">${esc(this.authInfo)}</div>` : ""}
+          ${
+            showBackendConfig
+              ? `<div class="confirm-box" style="margin-bottom:14px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+                    <b style="font-size:12px">Máy Chủ Backend (VITE_API_URL)</b>
+                    <span class="badge ${this.authProviders.backendReachable ? "online" : "warn"}">
+                      ${this.authProviders.backendReachable ? "ONLINE" : "CHƯA KẾT NỐI"}
+                    </span>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">
+                    Nhập URL Render (<code>https://...onrender.com</code>) hoặc máy chủ local (<code>http://127.0.0.1:8787</code> khi chạy <code>npm run server</code>):
+                  </div>
+                  <form id="admin-api-url-form" style="display:flex;gap:6px">
+                    <input id="adm-api-url" class="input" style="flex:1" type="url" placeholder="https://pixtel-game-server.onrender.com" value="${esc(currentApiUrl)}" />
+                    <button class="btn primary sm" type="submit" ${this.authLoading ? "disabled" : ""}>Kết nối</button>
+                  </form>
+                </div>`
+              : ""
+          }
           <button id="btn-github-oauth" class="btn github" type="button" ${this.authLoading ? "disabled" : ""}>
             <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
@@ -525,6 +581,11 @@ class PixTelAdminApp {
       </div>
     `;
 
+    this.root.querySelector<HTMLFormElement>("#admin-api-url-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = (this.root.querySelector("#adm-api-url") as HTMLInputElement).value.trim();
+      void this.handleSaveBackendUrl(val);
+    });
     this.root.querySelector("#btn-github-oauth")?.addEventListener("click", () => void this.handleGitHubSignIn());
     const form = this.root.querySelector<HTMLFormElement>("#admin-login-form");
     form?.addEventListener("submit", (e) => {

@@ -1,4 +1,9 @@
-import { API_BASE } from "../config/api";
+import {
+  getApiBase,
+  getRuntimeApiOverride,
+  hasBackendApi,
+  setRuntimeApiOverride,
+} from "../config/api";
 import { AccountApiError, type AccountClient } from "../net/accountClient";
 import { newIdempotencyKey } from "../net/cloudSaveClient";
 import type {
@@ -26,6 +31,22 @@ const ADMIN_SESSION_STORAGE_KEY = "pixtel_admin_session_token_v1";
 
 export class AdminApiClient {
   constructor(private readonly account: AccountClient) {}
+
+  hasBackendServer(): boolean {
+    return hasBackendApi();
+  }
+
+  getBackendUrl(): string {
+    return getApiBase();
+  }
+
+  getBackendOverride(): string {
+    return getRuntimeApiOverride();
+  }
+
+  setBackendOverride(rawUrl: string): string {
+    return setRuntimeApiOverride(rawUrl);
+  }
 
   hasAdminSessionToken(): boolean {
     try {
@@ -61,21 +82,43 @@ export class AdminApiClient {
 
   getGitHubStartUrl(): string {
     const redirect = `${window.location.origin}${window.location.pathname}`;
-    const url = new URL(`${API_BASE}/api/admin/auth/github/start`, window.location.href);
+    const url = new URL(`${getApiBase()}/api/admin/auth/github/start`, window.location.href);
     url.searchParams.set("redirect", redirect);
     return url.toString();
   }
 
   async getAuthProviders(): Promise<AdminAuthProvidersResponse> {
-    const res = await fetch(new URL(`${API_BASE}/api/admin/auth/providers`, window.location.href), {
-      cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
-    });
-    const payload = (await res.json().catch(() => null)) as AdminAuthProvidersResponse | null;
-    if (!res.ok || !payload) {
-      return { githubOAuthEnabled: false, supabaseOAuthEnabled: this.account.isConfigured, approvedSuperAdminCount: 3 };
+    if (!hasBackendApi()) {
+      return {
+        githubOAuthEnabled: false,
+        supabaseOAuthEnabled: this.account.isConfigured,
+        approvedSuperAdminCount: 3,
+        backendReachable: false,
+      };
     }
-    return payload;
+    try {
+      const res = await fetch(new URL(`${getApiBase()}/api/admin/auth/providers`, window.location.href), {
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      });
+      const payload = (await res.json().catch(() => null)) as AdminAuthProvidersResponse | null;
+      if (!res.ok || !payload || typeof payload.approvedSuperAdminCount !== "number") {
+        return {
+          githubOAuthEnabled: false,
+          supabaseOAuthEnabled: this.account.isConfigured,
+          approvedSuperAdminCount: 3,
+          backendReachable: false,
+        };
+      }
+      return { ...payload, backendReachable: true };
+    } catch {
+      return {
+        githubOAuthEnabled: false,
+        supabaseOAuthEnabled: this.account.isConfigured,
+        approvedSuperAdminCount: 3,
+        backendReachable: false,
+      };
+    }
   }
 
   async exchangeCode(code: string): Promise<AdminOAuthExchangeResponse> {
@@ -244,7 +287,7 @@ export class AdminApiClient {
   }
 
   private async publicPost<T>(path: string, body: unknown): Promise<T> {
-    const response = await fetch(new URL(`${API_BASE}${path}`, window.location.href), {
+    const response = await fetch(new URL(`${getApiBase()}${path}`, window.location.href), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -267,6 +310,12 @@ export class AdminApiClient {
     path: string,
     options: { method?: string; body?: string; idempotencyKey?: string } = {}
   ): Promise<T> {
+    if (!hasBackendApi()) {
+      throw new AccountApiError(
+        503,
+        "Chưa cấu hình URL máy chủ Backend (VITE_API_URL). Hãy triển khai server lên Render hoặc nhập URL máy chủ Backend ở màn hình đăng nhập Admin."
+      );
+    }
     const adminToken = this.readAdminSessionToken();
     const token = adminToken || (await this.account.accessToken());
     if (!token) {
@@ -276,7 +325,7 @@ export class AdminApiClient {
     if (options.body) headers.set("Content-Type", "application/json");
     if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
 
-    const response = await fetch(new URL(`${API_BASE}${path}`, window.location.href), {
+    const response = await fetch(new URL(`${getApiBase()}${path}`, window.location.href), {
       method: options.method ?? "GET",
       headers,
       body: options.body,

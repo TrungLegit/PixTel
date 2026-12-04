@@ -98,6 +98,23 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-04 08:29 UTC] — chu0n6-iot — Sửa Lỗi Đăng Nhập Tài Khoản & GitHub OAuth Admin Khi Chưa Cấu Hình `VITE_API_URL` Trên Production
+- **Commit / Branch:** `main`
+- **Giai đoạn / Version:** `PIXTEL v3.9.2` — Production Auth Fallback, Admin Backend Connector & OAuth Profile Trigger
+- **Đã làm (Done):**
+  - **Sửa lỗi Tạo Tài Khoản / Đăng Nhập Người Chơi khi thiếu `VITE_API_URL` trên GitHub Pages:** Bổ sung `hasBackendApi()`, `getApiBase()`, `getWsBase()` và runtime override `pixtel_api_url_override_v1` trong `src/config/api.ts`; cập nhật `AccountClient.loadAccount()` (`src/net/accountClient.ts`) và `HomeScreen` (`src/ui/HomeScreen.ts`) tự động đọc hồ sơ trực tiếp từ `public.profiles` qua Supabase RLS và mở thẳng vào màn chọn Class khi backend Render chưa được cấu hình, đồng thời bổ sung nhận diện `role === "super_admin"` cho nút Admin ở màn hình chính.
+  - **Sửa lỗi màn hình JSON đen `Unsupported provider: provider is not enabled` khi đăng nhập Admin bằng GitHub:** Kiểm tra trước `/auth/v1/settings` (`external.github === true`) trước khi gọi `signInWithOAuth`, kiểm tra `backendReachable` trên `/admin.html` (`src/admin/adminClient.ts`, `src/admin/main.ts`), và bổ sung khung nhập & kết nối trực tiếp URL máy chủ Backend (`Render` hoặc `http://127.0.0.1:8787`) ngay tại màn hình đăng nhập Admin kèm thu gọn thanh `.sidebar` trên màn hình `<900px` (`src/admin/admin.css`).
+  - **Tương thích trigger tạo profile cho OAuth & CI/Render:** Tạo migration `supabase/migrations/20261204030000_oauth_profile_trigger_compat.sql` để `public.create_player_profile()` tự chuẩn hóa username OAuth (ví dụ `chu0n6-iot` → `chu0n6_iot`) khi không truyền `username` tường minh (vẫn giữ kiểm tra nghiêm ngặt cho đăng ký email); cập nhật `.github/workflows/deploy-pages.yml` đọc cả `secrets.VITE_* || vars.VITE_*` và bổ sung `GITHUB_OAUTH_*` vào `render.yaml`.
+- **File chính đã sửa / thêm:** `src/config/api.ts`, `src/net/accountClient.ts`, `src/net/cloudSaveClient.ts`, `src/net/mailboxClient.ts`, `src/net/gameGatewayClient.ts`, `src/net/mailboxTypes.ts`, `src/ui/HomeScreen.ts`, `src/admin/adminClient.ts`, `src/admin/main.ts`, `src/admin/admin.css`, `.github/workflows/deploy-pages.yml`, `render.yaml`, `supabase/migrations/20261204030000_oauth_profile_trigger_compat.sql`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm run typecheck`: PASS (`0` lỗi client + server).
+  - `npm test`: PASS (**39/39** feature suites).
+  - `npm run build`: PASS (`279` modules; `dist/index.html` + `dist/admin.html`).
+  - `npm run build:server`: PASS (`dist-server/coopServer.mjs 389.0 kb`).
+  - `node scripts/check-secrets.mjs`: PASS (`0` findings); `git diff --check`: PASS.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Không gây breaking change. Sau khi deploy lên GitHub Pages, người chơi tạo tài khoản/đăng nhập email hoạt động ngay lập tức mà không còn bị chặn bởi `VITE_API_URL`; với Admin Dashboard, chỉ cần triển khai `server/coopServer.ts` lên Render (hoặc chạy `npm run server` local) và cấu hình `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` (hoặc bật GitHub Provider trong Supabase).
+- **Gợi ý bước tiếp theo (Next Steps):** Triển khai service `pixtel-game-server` trên Render từ `render.yaml`, thêm `VITE_API_URL` vào GitHub Secrets/Variables, và chạy `supabase db push` để cập nhật đầy đủ migrations mới.
+
 ### [2026-12-04 14:52] — Antigravity — Gộp & Đồng Bộ Toàn Bộ Phase Đồ Họa PA 1 (`gfx/01-npcs` → `gfx/05-mines-env`) Lên `main` (`PIXTEL v3.9.1`)
 - **Commit / Branch:** `main` (merge `--no-ff` từ `gfx/05-mines-env` @ `f4935af` và đồng bộ `origin/main` @ `04dad0a`)
 - **Giai đoạn / Version:** `PIXTEL v3.9.1` + Phase Đồ Họa PA 1

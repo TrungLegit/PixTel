@@ -115,7 +115,7 @@
 {"created": "2026-12-01T05:57:02.319744+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.github/workflows/backup.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:29.055495+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.github/workflows/deploy-pages.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:20.075416+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:.github/workflows/deploy-pages.yml", "type": "relates_to", "weight": 1.0}
-{"created": "2026-12-04T05:37:29.055495+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:.github/workflows/deploy-pages.yml", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:14.783600+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:.github/workflows/deploy-pages.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:03.765526+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.github/workflows/deploy-server.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:04.380638+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.github/workflows/keepalive.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:33.288023+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:.gitignore", "type": "implements", "weight": 1.0}
@@ -149,6 +149,7 @@
 {"created": "2026-12-04T07:46:48.328323+00:00", "dst": "file:docs/MAILBOX_AND_ADMIN.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T17:33:43.127527+00:00", "dst": "file:package-lock.json", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T07:18:18.084958+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:16.321046+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:30:28.472899+00:00", "dst": "file:src/data/hiddenItems.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:55:15.150999+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:27:10.120681+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -286,6 +287,7 @@
 {"created": "2026-11-26T07:32:21.184849+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:public/sw.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:29.434415+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:raw_sfx/README.md", "type": "implements", "weight": 1.0}
 {"created": "2026-12-04T05:37:28.579038+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:render.yaml", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:15.282154+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:render.yaml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:21.285270+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:scripts/build_digits_font.py", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:07.869340+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:scripts/check-secrets.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:29.219759+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:scripts/convert_sfx.py", "type": "implements", "weight": 1.0}
@@ -326,11 +328,12 @@
 {"created": "2026-12-01T06:34:46.745598+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/serverConfig.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T07:46:40.364792+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/superAdminAuth.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T07:18:35.373934+00:00", "dst": "file:admin.html", "note": "", "schema_version": 1, "src": "file:src/admin/admin.css", "type": "relates_to", "weight": 1.0}
-{"created": "2026-12-04T07:46:45.919953+00:00", "dst": "file:src/admin/main.ts", "note": "", "schema_version": 1, "src": "file:src/admin/admin.css", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:14.257360+00:00", "dst": "file:src/admin/main.ts", "note": "", "schema_version": 1, "src": "file:src/admin/admin.css", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T07:18:34.888129+00:00", "dst": "file:src/admin/main.ts", "note": "", "schema_version": 1, "src": "file:src/admin/adminClient.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:13.259767+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/admin/adminClient.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T07:46:44.934010+00:00", "dst": "file:src/net/mailboxTypes.ts", "note": "", "schema_version": 1, "src": "file:src/admin/adminClient.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T07:18:16.573834+00:00", "dst": "file:server/adminService.ts", "note": "", "schema_version": 1, "src": "file:src/admin/main.ts", "type": "relates_to", "weight": 1.0}
-{"created": "2026-12-04T07:46:45.426554+00:00", "dst": "file:src/admin/adminClient.ts", "note": "", "schema_version": 1, "src": "file:src/admin/main.ts", "type": "depends_on", "weight": 1.0}
+{"created": "2026-12-04T08:30:13.755264+00:00", "dst": "file:src/admin/adminClient.ts", "note": "", "schema_version": 1, "src": "file:src/admin/main.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T17:16:41.990023+00:00", "dst": "file:src/data/enemies.ts", "note": "", "schema_version": 1, "src": "file:src/assets/codixel-enemies.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:10.944897+00:00", "dst": "file:src/graphics/enemyAtlas.ts", "note": "", "schema_version": 1, "src": "file:src/assets/codixel-enemies.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T17:16:42.631176+00:00", "dst": "file:src/assets/codixel-enemies.json", "note": "", "schema_version": 1, "src": "file:src/assets/codixel-enemies.png", "type": "relates_to", "weight": 1.0}
@@ -345,6 +348,7 @@
 {"created": "2026-11-25T14:30:28.005224+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "file:src/audio/chiptuneSynth.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T05:53:32.316351+00:00", "dst": "file:src/ui/InventoryModal.ts", "note": "", "schema_version": 1, "src": "file:src/audio/chiptuneSynth.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:24.309317+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/config/api.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:09.595105+00:00", "dst": "file:src/net/accountClient.ts", "note": "", "schema_version": 1, "src": "file:src/config/api.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T10:17:25.000886+00:00", "dst": "file:src/data/elements.ts", "note": "", "schema_version": 1, "src": "file:src/data/classes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:13.750121+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/classes.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/classes.ts", "type": "imports", "weight": 1.0}
@@ -607,8 +611,10 @@
 {"created": "2026-11-29T14:16:29.105926+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:24.753232+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T07:46:46.404551+00:00", "dst": "file:src/admin/adminClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:10.136598+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T05:37:24.753232+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:25.269165+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/net/cloudSaveClient.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:10.731457+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/cloudSaveClient.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T05:37:25.269165+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/cloudSaveClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:30.927336+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:src/net/coopClient.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-12-01T05:57:12.710094+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/net/coopClient.ts", "type": "relates_to", "weight": 1.0}
@@ -620,11 +626,14 @@
 {"created": "2026-12-01T06:23:21.683953+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:28:34.268460+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:26.441211+00:00", "dst": "decision:20261201085010-allocate-gateway-map-instances", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:11.735233+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T05:37:26.441211+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:02.109769+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:11.241885+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/mailboxClient.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T07:18:36.346600+00:00", "dst": "file:src/ui/MailboxModal.ts", "note": "", "schema_version": 1, "src": "file:src/net/mailboxClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T07:18:35.858273+00:00", "dst": "decision:20261204071813-implement-serverauthoritative-mailbox-rbac", "note": "", "schema_version": 1, "src": "file:src/net/mailboxTypes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T07:46:44.403903+00:00", "dst": "file:server/superAdminAuth.ts", "note": "", "schema_version": 1, "src": "file:src/net/mailboxTypes.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:12.225630+00:00", "dst": "file:src/admin/adminClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/mailboxTypes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:30.712345+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-11-29T14:36:33.020169+00:00", "dst": "decision:20261129143619-guided-quest-progression-and", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T00:57:05.796131+00:00", "dst": "decision:20261201005637-add-hostvalidated-coop-downed", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "relates_to", "weight": 1.0}
@@ -839,6 +848,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/classes.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/graphics/pixelfxHeroModels.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-04T08:30:12.763384+00:00", "dst": "file:src/net/accountClient.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-01T06:23:24.589165+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T00:51:25.732656+00:00", "dst": "file:src/systems/saveSystem.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:04.800383+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
@@ -1326,6 +1336,7 @@
 {"created": "2026-12-01T07:00:17.723198+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201080000_service_role_player_data_grants.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T07:18:37.333469+00:00", "dst": "decision:20261204071813-implement-serverauthoritative-mailbox-rbac", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204010000_mailbox_and_admin_system.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T07:46:41.367943+00:00", "dst": "file:server/superAdminAuth.ts", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204020000_github_super_admin_oauth.sql", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T08:30:15.781591+00:00", "dst": "file:supabase/migrations/20261204020000_github_super_admin_oauth.sql", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204030000_oauth_profile_trigger_compat.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:16.132070+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/seed.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:16.670272+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:20.967128+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "relates_to", "weight": 1.0}

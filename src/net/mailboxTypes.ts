@@ -196,6 +196,7 @@ export interface AdminAuthProvidersResponse {
   githubOAuthEnabled: boolean;
   supabaseOAuthEnabled: boolean;
   approvedSuperAdminCount: number;
+  backendReachable?: boolean;
 }
 
 export interface AdminOAuthExchangeResponse {

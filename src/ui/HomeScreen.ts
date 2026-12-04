@@ -6,6 +6,7 @@ import type { PixelfxFrame, PixelfxInstance } from "../vfx/pixelfxTypes";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../utils/playerName";
+import { hasBackendApi } from "../config/api";
 import { AccountClient, type PlayerAccount } from "../net/accountClient";
 import { HttpCloudSaveProvider } from "../net/cloudSaveClient";
 import { MailboxClient } from "../net/mailboxClient";
@@ -338,15 +339,19 @@ export class HomeScreenUI {
 
   private async _setAccount(account: PlayerAccount | null) {
     this.currentAccount = account;
+    const backendReady = hasBackendApi();
     this.game.saveSys.setAccountScope(account?.username ?? null);
-    this.game.saveSys.setCloudProvider(account ? new HttpCloudSaveProvider(this.accountClient) : null);
+    this.game.saveSys.setCloudProvider(
+      account && backendReady ? new HttpCloudSaveProvider(this.accountClient) : null
+    );
     this.game.setMailboxClient(
-      account ? new MailboxClient(this.accountClient) : null,
+      account && backendReady ? new MailboxClient(this.accountClient) : null,
       account?.role ?? "player"
     );
     const adminBtn = document.getElementById("btn-home-admin");
     if (adminBtn) {
-      const isStaff = account?.role === "admin" || account?.role === "moderator";
+      const isStaff =
+        account?.role === "super_admin" || account?.role === "admin" || account?.role === "moderator";
       adminBtn.classList.toggle("hidden", !isStaff);
     }
     this.accountFormEl.classList.toggle("hidden", Boolean(account));
@@ -357,6 +362,14 @@ export class HomeScreenUI {
       this.game.gateway.disconnect();
       this.accountStatusEl.textContent = "Khách — tiến trình chỉ tạm thời trong phiên này, không lưu vĩnh viễn.";
       this.accountStatusEl.style.color = "#bdc9df";
+      return;
+    }
+    if (!backendReady) {
+      this.serverPanel.classList.add("hidden");
+      this.game.gateway.disconnect();
+      this.accountStatusEl.textContent =
+        `Đã đăng nhập: ${account.username} · Lưu tiến trình theo tài khoản trên thiết bị (cấu hình VITE_API_URL / Render để đồng bộ Cloud & vào cụm Server).`;
+      this.accountStatusEl.style.color = "#70f0b4";
       return;
     }
     this.serverPanel.classList.remove("hidden");
@@ -561,7 +574,7 @@ export class HomeScreenUI {
 
   private _proceedToClassSelect() {
     if (this.accountRestorePending) return;
-    if (this.currentAccount && this.game.gateway.status !== "connected") {
+    if (this.currentAccount && hasBackendApi() && this.game.gateway.status !== "connected") {
       this.serverStatus.textContent = "Đăng nhập xong, hãy chọn một máy chủ còn chỗ trước khi chọn Class.";
       this.serverStatus.style.color = "#ffcc66";
       this._focusServerPanel();
@@ -596,7 +609,7 @@ export class HomeScreenUI {
 
   show() {
     this.root.classList.remove("hidden");
-    if (this.currentAccount) void this._loadServers();
+    if (this.currentAccount && hasBackendApi()) void this._loadServers();
     try {
       const rawLast = localStorage.getItem(LAST_NAME_KEY);
       if (rawLast && isProfanePlayerName(rawLast)) {
