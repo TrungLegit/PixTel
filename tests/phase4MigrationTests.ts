@@ -472,3 +472,10 @@ export function registerPhase4MigrationTests(runTest: (name: string, fn: () => v
     }
   });
 }
+
+export function runPhase4MigrationTests(results: string[]): void {
+  registerPhase4MigrationTests((name, fn) => {
+    fn();
+    results.push(`PASS · ${name}`);
+  });
+}

@@ -9,8 +9,8 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8` — Combat Rhythm & Counterplay, đồng thời tiếp tục Phase 4 — MapRegistry (Phase 1/2 còn nghiệm thu dịch vụ thật; Guild chat sẽ nối ở Phase 3)
-- **Mốc code trên `main`:** Combat Rhythm `3692b71`, tích hợp Phase 4 map/Gateway (`43c5e18`), sửa CI lockfile (`c533da3`), chuẩn hóa Render/API config & đồng bộ BƯỚC 0 (`2026-12-04`)
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8` — Combat Rhythm & Counterplay, hoàn tất **Phase 4 (`15/15`) — MapRegistry, Server Loot/Pity, Drop Export/Balance & Town Migration**, chuẩn bị bước sang Phase 3 — Trading & Guilds (Phase 1/2 còn nghiệm thu dịch vụ thật)
+- **Mốc code trên `main` & nhánh Phase 4:** `main` (`af10020`, sync `c533da3` + Render/API hardening), stacked Phase 4 branches: `feat/phase4-1-server-loot-pity` (`405e05f`), `feat/phase4-2-drop-export-balance` (`e826490`), `feat/phase4-3-save-migration-town` (`78f6b59`), `feat/phase4-4-tests-checklist-15of15` (HEAD)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
   - **PIXTEL v3.8 — Nhịp Chiến Đấu & Khắc Chế Spam LMB:**
@@ -27,10 +27,11 @@
     - Đã thêm protocol version, xác thực access token khi vào Gateway, presence theo server/map/instance, chat Thế Giới/Khu Vực/Thì Thầm, lọc nội dung cơ bản và reconnect có jitter.
     - Chat panel hiện trong gameplay cả khi Guest/offline; public channels cần tài khoản + Gateway, còn chat Tổ Đội khả dụng qua phòng Co-op. Gửi khi chưa kết nối được báo lý do.
     - Đã bổ sung danh sách bạn bè/chặn, report có rate-limit và mute có thời hạn; Guild chat phụ thuộc hệ bang hội Phase 3. Migration social/RLS và dịch vụ Render/Supabase vẫn cần nghiệm thu thật.
-  - **Phase 4 — MapRegistry (đang triển khai):**
-    - Đã tạo registry metadata cho 5 vùng hiện tại, yêu cầu cấp, độ khó, spawn count/dải cấp quái, waypoint hồi sinh, camp/quái/boss, rương, tài nguyên và liên kết portal; Gateway v2 chấp nhận mọi MapId trong catalog.
-    - Cổng `[F]` tại các lối Town đã hoạt động: kiểm tra cấp tối thiểu, cảnh báo cấp khuyến nghị, chuyển tới waypoint đích, cập nhật Gateway presence và lưu vị trí. Drop lookup hiện kiểm tra enemy có thuộc biome đã đăng ký; vẫn giữ API cũ tương thích.
-    - Save V2 cũ được chuyển về Town và đặt lại điểm hồi sinh Town, vẫn giữ quest/inventory; Save V3 mới có MapId được kiểm tra theo catalog, Save V3 cũ suy map từ tọa độ. Có kiểm thử 100k lần cho xác suất drop và lệnh xuất JSON theo map. Catalog mở rộng có Đầm Lầy, Bãi Biển, Hang Băng và Núi Lửa; terrain generator, palette, renderer, solo portal travel, camp quái/mỏ/rương, boss encounters, waypoint/respawn theo map, Town safe-zone và bản đồ [M] có discovery/fast travel đã có. Gateway v2 chấp nhận catalog MapId, tự gán tối đa 20 người cho mỗi instance và cô lập presence/chat Khu Vực theo instance; loot server-authoritative/độc quyền/pity và export còn thiếu.
+  - **Phase 4 — MapRegistry, Map × Nguồn Loot, Server Pity, Drop Export & Save Migration (HOÀN TẤT `15/15`):**
+    - Đã hoàn thiện catalog **9 map** (`town` safeZone + 8 combat maps `meadow`, `beach`, `quartz`, `marsh`, `amber`, `volcano`, `ruins`, `ice_cave`), portal 2 chiều có kiểm tra `minLevel`/`recommendedLevel`, terrain generator/palette/renderer cho 4 expansion maps, bản đồ `[M]` có discovery + fast travel + khóa phong ấn Boss, và Gateway v2 chia instance (`<= 20` người/instance), cô lập presence/chat Khu Vực/loot theo instance.
+    - Đã hoàn tất ma trận **9×4 `MAP_SOURCE_LOOT_MATRIX`** (`84` bảng nguồn quái/boss/rương/mỏ, `0` ô trống), đồ độc quyền theo map (`19` item), điều kiện (`minPlayerLevel`, `firstClearOnly`, `requiresRestoredBiome`, `preferredClassBonus`), `qualityWeights`, công thức `luck` `[0..1]`, soft+hard `pity` bền qua reconnect phía server (`POST /api/loot/roll`, `GET /api/loot/pity`, WS `loot_roll_request`/`loot_awarded`, SQL migration + `18` pgTAP RLS assertions).
+    - Đã nâng cấp `scripts/exportMapDrops.ts` xuất `public/data/map-drops.json` + `public/data/map-drops.csv` (`84` bảng, `966` dòng, `133` item duy nhất, `0` lỗi) kèm tài liệu cân bằng `docs/BALANCE.md` (Tier 0–6).
+    - Đã hoàn thiện `migrateSaveData()` idempotent 100%, backup không ghi đè & `rollbackMigration()` kèm 6 bộ save mẫu (`fresh_starter`, `midgame_adventurer`, `endgame_veteran`, `full_bag_hoarder` 40/80, `dangerous_map_stranded`, `corrupted_partial_save`) và bộ test hợp nhất `tests/phase4Tests.ts` (`40/40` feature suites + mô phỏng Monte Carlo `100,000` lượt × 4 nguồn trong ngưỡng `5σ`).
   - **PIXTEL v3.7 — Thử Thách Chơi Đơn, Nhật Ký Vui Nhộn, Cá Nhân Hóa & Cứu Đồng Đội:**
     - Thêm 3 Bệ Thử Thách 35–45 giây (sống sót trong vòng co hẹp không trúng đòn, hạ quái, kích hoạt phản ứng) và một thử thách Boss hậu kỳ; phần thưởng chỉ nhận một lần, thất bại không mất vật phẩm cốt lõi.
     - Thêm mục tiêu nhỏ theo tiến trình, ghi chép dí dỏm mở khóa theo sự kiện, danh hiệu/hào quang chọn được và lưu mở rộng tương thích ngược qua `progression` tùy chọn.
@@ -87,6 +88,32 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 13:35] — Antigravity — Hoàn Tất Phase 4 (15/15): Map × Nguồn Loot, Server Pity, Export/Balance, Migration & 100k Simulation
+- **Commit / Branch:** Stacked 4 Phase 4 branches trên `main` (`af10020`):
+  - `feat/phase4-1-server-loot-pity` (`405e05f`): Ma trận loot 9×4, điều kiện/phẩm chất/độc quyền/luck/pity, SQL migration + RLS (`18` pgTAP), server-authoritative `GET /api/loot/pity`, `POST /api/loot/roll` & WS `loot_roll_request`/`loot_awarded` bền qua reconnect.
+  - `feat/phase4-2-drop-export-balance` (`e826490`): `scripts/exportMapDrops.ts`, `public/data/map-drops.json` & `.csv` (`84` bảng, `966` dòng, `133` item, `0` gaps), `docs/BALANCE.md` (Tier 0–6 & kỳ vọng thu nhập), `tests/phase4ExportTests.ts`.
+  - `feat/phase4-3-save-migration-town` (`78f6b59`): `migrateSaveData()` idempotent tuyệt đối, backup có scope không ghi đè & `rollbackMigration()`, 6 save mẫu `tests/fixtures/legacySaves.ts`, `tests/phase4MigrationTests.ts`.
+  - `feat/phase4-4-tests-checklist-15of15` (nhánh hiện tại): Bộ test hợp nhất `tests/phase4Tests.ts` (`runPhase4Suite`), sửa lỗi reset `pityLegend` ở `GachaSystem._isJackpot()`, đánh dấu checklist `15/15` trong `docs/PROGRESS.md` & cập nhật `DEV_LOG.md` / `.brain/`.
+- **Giai đoạn / Version:** `PIXTEL v3.8` — Phase 4 Complete (`15/15`)
+- **Đã làm (Done):**
+  - Tạo [tests/phase4Tests.ts](tests/phase4Tests.ts) (`runPhase4Suite()`) hợp nhất `runPhase4LootServerTests`, `runPhase4ExportTests`, `runPhase4MigrationTests` và bổ sung 4 suite tập trung:
+    - **Migration Integration:** kiểm chứng 6 save mẫu (`fresh_starter`, `midgame_adventurer`, `endgame_veteran`, `full_bag_hoarder` 40/80, `dangerous_map_stranded`, `corrupted_partial_save`), idempotency 3 lần, backup/rollback/re-migration và nạp trực tiếp vào `PixTelOpenWorldGame.loadSavedGame()`.
+    - **Portal & Level-Gate Suite:** kiểm tra toàn bộ **9 map** trong `MAP_CATALOG` và toàn bộ **16 cổng portal** (`canEnterMap`, `getMapEntryWarning`, chặn dưới `minLevel`, dịch chuyển đúng tọa độ đích) cùng `[M]` discovery, mở khóa waypoint từng map và chặn fast-travel khi dính `activeBossLock`.
+    - **Map Instances & Server-Authoritative Loot/Pity:** kiểm chứng chia **50 người** trên map mở rộng `"beach"` thành `>= 3` instance (`<= 20` người/instance, người thứ 51 bị từ chối), cô lập presence/area chat/loot giữa các instance, roll độc lập từng người qua `POST /api/loot/roll` & WS `instance_party`, replay `Idempotency-Key` không đổi pity, và pity server bền qua ngắt kết nối WebSocket + kết nối lại.
+    - **Mô phỏng Monte Carlo 100.000 lượt (`rollMapSourceLoot`):** chạy **100,000 lượt thực/nguồn** trên cả 4 nguồn `enemy` (`null_slime`), `boss` (`boss_gilded_null`), `chest` (`marsh_sunken_cache`), `mine` (`volcano_obsidian`) — toàn bộ **39/39** mục roll nằm trong ngưỡng `5σ` (`maxZ = 2.13σ`), kiểm tra `luckRating` `0 → 0.5 → 1.0` tăng đơn điệu cả tỷ lệ rơi lẫn tỷ trọng phẩm chất `rare+` (`36.0% → 45.7% → 54.3%`), và mô phỏng **100,000 lượt pity liên tục** (`preSoft 7.72% → soft 30.09%`, `0` chuỗi trượt vượt `hardPity=15`, `maxMissStreak=14/15`, mọi lần trúng mục tiêu đều reset counter về `0`).
+  - Điều tra và sửa lỗi `GachaSystem._isJackpot()` trong [src/systems/gachaSystem.ts](src/systems/gachaSystem.ts) (nguyên nhân gây flake ~`0.5%` ở test `Hard Pity 25` trên `banner_winter` do item `epic` không phải `featured` như `acc_grimoire_arcane` tự reset `pityLegend`); giữ nguyên 100% assertion test (`0/10,000` lỗi).
+  - Đánh dấu hoàn tất `4/4` mục còn lại trong [docs/PROGRESS.md](docs/PROGRESS.md) (Phase 4 đạt **15/15** `[x]`) và đồng bộ Project Brain.
+- **File chính đã sửa / thêm:** `tests/phase4Tests.ts`, `tests/phase4MigrationTests.ts`, `tests/featureTests.ts`, `src/systems/gachaSystem.ts`, `docs/PROGRESS.md`, `DEV_LOG.md`, `.brain/*`
+- **Kiểm tra (Verified):**
+  - `npm run export:map-drops`: PASS (`84 tables, 966 rows, 133 unique items, 0 gaps`).
+  - `npm run typecheck`: PASS (`tsc --noEmit && tsc --noEmit -p tsconfig.server.json`).
+  - `npm test` (chạy 2 lần liên tiếp): PASS **40/40** feature suites cả 2 lần, `0` flake.
+  - `npm run build`: PASS (`266` modules trong `4.49s`, chunk lớn nhất `game-vfx-uei9nFmr.js 367.99 kB`).
+  - `npm run build:server`: PASS (`dist-server\coopServer.mjs 346.7kb`).
+  - `node scripts/check-secrets.mjs`: PASS (`403` files checked).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Toàn bộ 4 nhánh Phase 4 (`4.1` → `4.2` → `4.3` → `4.4`) đã stack sạch trên `main` (`af10020`). Cần đẩy/merge tuần tự 4 nhánh lên `main` và áp migration `20261204090000_player_loot_pity_and_logs.sql` lên Supabase production khi nghiệm thu live.
+- **Gợi ý bước tiếp theo (Next Steps):** Bắt đầu **Phase 3 — Trading and Guilds** theo kiến trúc escrow & bang hội đã khảo sát.
 
 ### [2026-12-04 12:37] — Antigravity — BƯỚC 0: Đồng Bộ Main & Baseline Verification
 - **Commit / Branch:** `6e404e1`, `c1125eb`, `9423297` trên `main` (đồng bộ từ `43c5e18` lên `c533da3`)

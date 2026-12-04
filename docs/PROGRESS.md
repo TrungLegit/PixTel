@@ -15,10 +15,10 @@ Work order: Phase 4 → Phase 3 → Phase 7 → Phase 6. Existing Phase 1, 2, an
 - [x] Add expansion boss encounters, Town safe-zone enforcement, and persistent map-local waypoint activation/respawn.
 - [x] Add the [M] map catalog with persisted discovery, level-gated map fast travel, waypoint travel, and touch-friendly controls.
 - [x] Enforce map-scoped multiplayer instances, visibility, capacity splitting, and authoritative presence updates.
-- [ ] Complete map × source loot tables for enemies, bosses, chests, and mines, including conditions, quality weights, exclusive drops, luck, pity, and per-player instanced rolls.
-- [ ] Export validated drop data for the Wiki and add tier balance documentation.
-- [ ] Complete legacy-save migration to Town while preserving player progress.
-- [ ] Add focused migration, portal/level, instance, and 100k-roll probability tests.
+- [x] Complete map × source loot tables for enemies, bosses, chests, and mines, including conditions, quality weights, exclusive drops, luck, pity, and per-player instanced rolls.
+- [x] Export validated drop data for the Wiki and add tier balance documentation.
+- [x] Complete legacy-save migration to Town while preserving player progress.
+- [x] Add focused migration, portal/level, instance, and 100k-roll probability tests.
 
 ## Phase 3 — Trading and guilds
 

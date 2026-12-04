@@ -13,6 +13,8 @@
 {"created": "2026-12-01T07:30:08.981416+00:00", "dst": "file:src/ui/ChatPanel.ts", "note": "", "schema_version": 1, "src": "bug:20261201073008-chat-panel-hidden-for", "type": "fixes", "weight": 1.0}
 {"created": "2026-12-01T07:44:02.203863+00:00", "dst": "file:style.css", "note": "", "schema_version": 1, "src": "bug:20261201074402-chat-input-clicks-fell", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T17:33:43.211203+00:00", "dst": "file:package-lock.json", "note": "", "schema_version": 1, "src": "bug:20261201173343-pages-build-blocked-by", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:35:29.852118+00:00", "dst": "file:src/systems/gachaSystem.ts", "note": "", "schema_version": 1, "src": "bug:20261204063529-fix-premature-pitylegend-reset", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:35:29.852118+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "bug:20261204063529-fix-premature-pitylegend-reset", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:49.304532+00:00", "dst": "file:src/engine/game.js", "note": "", "schema_version": 1, "src": "decision:20261125032449-hybrid-pixelfx-rendering", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:49.304532+00:00", "dst": "file:src/vfx/vfxManager.js", "note": "", "schema_version": 1, "src": "decision:20261125032449-hybrid-pixelfx-rendering", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:28.826831+00:00", "dst": "decision:20261125032449-hybrid-pixelfx-rendering", "note": "", "schema_version": 1, "src": "decision:20261125042128-pixtel-v2-openworld-vite", "type": "supersedes", "weight": 1.0}
@@ -90,6 +92,9 @@
 {"created": "2026-12-01T08:44:14.207064+00:00", "dst": "file:docs/DECISIONS.md", "note": "", "schema_version": 1, "src": "decision:20261201084414-gate-map-travel-by", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:10.070642+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "decision:20261201085010-allocate-gateway-map-instances", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:55:02.797941+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "decision:20261201085502-add-telegraphed-elite-counters", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:35:29.450064+00:00", "dst": "decision:20261201062118-build-phase-4-mapregistry", "note": "", "schema_version": 1, "src": "decision:20261204063529-complete-phase-4-map", "type": "implements", "weight": 1.0}
+{"created": "2026-12-04T06:35:29.450064+00:00", "dst": "file:docs/PROGRESS.md", "note": "", "schema_version": 1, "src": "decision:20261204063529-complete-phase-4-map", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:35:29.450064+00:00", "dst": "file:tests/phase4Tests.ts", "note": "", "schema_version": 1, "src": "decision:20261204063529-complete-phase-4-map", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -98,6 +103,7 @@
 {"created": "2026-11-25T15:03:54.153043+00:00", "dst": "decision:20261125144603-selfhosted-vietnamese-pixel-ui", "note": "", "schema_version": 1, "src": "file:.brain/nodes.jsonl", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:43:22.791847+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.env", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:01.670342+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.env.example", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:36:17.935101+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:.git", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:07:11.188224+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:.github/copilot-instructions.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:02.319744+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.github/workflows/backup.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:29.055495+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.github/workflows/deploy-pages.yml", "type": "relates_to", "weight": 1.0}
@@ -132,6 +138,7 @@
 {"created": "2026-12-01T09:10:25.879226+00:00", "dst": "decision:20261201085502-add-telegraphed-elite-counters", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:07:10.739244+00:00", "dst": "file:AGENTS.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:56:15.244089+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:35:29.040994+00:00", "dst": "file:docs/PROGRESS.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T17:33:43.127527+00:00", "dst": "file:package-lock.json", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:13:40.586291+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:30:28.472899+00:00", "dst": "file:src/data/hiddenItems.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -161,6 +168,7 @@
 {"created": "2026-12-01T08:01:03.356870+00:00", "dst": "file:src/graphics/pixelSprites.ts", "note": "", "schema_version": 1, "src": "file:docs/ASSET_SOURCES.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:57:54.402676+00:00", "dst": "file:src/world/mapInstanceLayout.ts", "note": "", "schema_version": 1, "src": "file:docs/ASSET_SOURCES.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:27:07.571491+00:00", "dst": "file:src/world/spawner.ts", "note": "", "schema_version": 1, "src": "file:docs/ASSET_SOURCES.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:36:14.980416+00:00", "dst": "file:public/data/map-drops.json", "note": "", "schema_version": 1, "src": "file:docs/BALANCE.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:20.074350+00:00", "dst": "file:docs/DECISIONS.md", "note": "", "schema_version": 1, "src": "file:docs/DECISIONS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:56:04.064540+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:docs/DECISIONS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:27:06.343141+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:docs/DECISIONS.md", "type": "relates_to", "weight": 1.0}
@@ -170,6 +178,7 @@
 {"created": "2026-12-01T05:57:18.070606+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:docs/DEPLOYMENT.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:27.291905+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:docs/DEPLOYMENT.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:20.175890+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:docs/ITEM_VISUAL_REPORT.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:35:28.604244+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:docs/PROGRESS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:06.473794+00:00", "dst": "file:docs/PROGRESS.md", "note": "", "schema_version": 1, "src": "file:docs/PROGRESS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:56:03.062857+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:docs/PROGRESS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:27:05.115376+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:docs/PROGRESS.md", "type": "relates_to", "weight": 1.0}
@@ -219,6 +228,7 @@
 {"created": "2026-11-26T15:26:15.996007+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:preview for devs/README.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:20.275501+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:preview for devs/README.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T17:16:44.496214+00:00", "dst": "file:preview for devs/2026-11-27-batch1-production-items-preview.md", "note": "", "schema_version": 1, "src": "file:preview for devs/README.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:36:15.392522+00:00", "dst": "file:scripts/exportMapDrops.ts", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.csv", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:32:37.300341+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:38:02.224310+00:00", "dst": "decision:20261201073239-verify-and-export-current", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:27:18.308371+00:00", "dst": "file:scripts/exportMapDrops.ts", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.json", "type": "derived_from", "weight": 1.0}
@@ -565,6 +575,7 @@
 {"created": "2026-12-04T05:37:26.441211+00:00", "dst": "decision:20261201085010-allocate-gateway-map-instances", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:26.441211+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:02.109769+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:36:15.799447+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:src/net/lootClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:30.712345+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-11-29T14:36:33.020169+00:00", "dst": "decision:20261129143619-guided-quest-progression-and", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T00:57:05.796131+00:00", "dst": "decision:20261201005637-add-hostvalidated-coop-downed", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "relates_to", "weight": 1.0}
@@ -633,6 +644,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/systems/gachaSystem.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/systems/gachaSystem.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/systems/inventorySystem.ts", "note": "", "schema_version": 1, "src": "file:src/systems/gachaSystem.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-04T06:35:28.192727+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:src/systems/gachaSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/classes.ts", "note": "", "schema_version": 1, "src": "file:src/systems/inventorySystem.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/systems/inventorySystem.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T14:30:27.102209+00:00", "dst": "file:src/data/hiddenItems.ts", "note": "", "schema_version": 1, "src": "file:src/systems/inventorySystem.ts", "type": "relates_to", "weight": 1.0}
@@ -1259,6 +1271,7 @@
 {"created": "2026-12-01T05:57:15.713391+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201060000_player_profiles_and_cloud_saves.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:20.319565+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201070000_gateway_social_moderation.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:00:17.723198+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201080000_service_role_player_data_grants.sql", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:36:16.316047+00:00", "dst": "file:server/playerDataRepository.ts", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204090000_player_loot_pity_and_logs.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:16.132070+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/seed.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:16.670272+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:20.967128+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "relates_to", "weight": 1.0}
@@ -1331,6 +1344,12 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/spawner.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/worldMap.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T08:55:01.293821+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:35:27.695202+00:00", "dst": "file:tests/phase4Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-04T06:36:17.551758+00:00", "dst": "file:tests/phase4MigrationTests.ts", "note": "", "schema_version": 1, "src": "file:tests/fixtures/legacySaves.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:36:16.713446+00:00", "dst": "file:tests/phase4Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase4ExportTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:36:17.118849+00:00", "dst": "file:tests/phase4Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase4LootServerTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:35:27.182755+00:00", "dst": "file:tests/phase4Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase4MigrationTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T06:35:26.610626+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase4Tests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:44.600576+00:00", "dst": "file:package.json", "note": "", "schema_version": 1, "src": "file:tsconfig.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:17.126254+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:tsconfig.server.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:32:49.178256+00:00", "dst": "bug:20261201013244-avoid-a-circular-graphics", "note": "", "schema_version": 1, "src": "file:vite.config.ts", "type": "relates_to", "weight": 1.0}

@@ -63,7 +63,6 @@ import { GachaSystem } from "../src/systems/gachaSystem";
 import { BACKPACK_UPGRADES, InventorySystem, MAX_STASH_SLOTS, recalculatePlayerStats } from "../src/systems/inventorySystem";
 import { QuestSystem } from "../src/systems/questSystem";
 import { migrateV2toV3, sanitizeSaveData, SaveSystem } from "../src/systems/saveSystem";
-import { registerPhase4MigrationTests } from "./phase4MigrationTests";
 import type { CloudSaveProvider } from "../src/net/cloudSaveClient";
 import { BEGINNER_PRACTICE_STEPS } from "../src/data/tutorialSteps";
 import type { EnemyEntity, HazardEntity, PlayerEntity, ProjectileEntity, TurretEntity } from "../src/world/entities";
@@ -81,8 +80,7 @@ import WebSocket from "ws";
 import { PixTelOpenWorldGame } from "../src/game";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../src/utils/playerName";
 import { startCoopServer } from "../server/coopServer";
-import { runPhase4ExportTests } from "./phase4ExportTests";
-import { runPhase4LootServerTests } from "./phase4LootServerTests";
+import { runPhase4Suite } from "./phase4Tests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -1478,8 +1476,6 @@ runTest("4-Class Kits, Beginner Tutorial Handbook & SaveDataV2 Persistence", () 
   assert.equal(loaded.equipment.weapon?.infusedElement, "void");
   assert.equal(loaded.equipment.weapon?.pityBonus, 40);
 });
-
-registerPhase4MigrationTests(runTest);
 
 // ============================================================================
 // 7. HARDCORE RPG PROGRESSION: BARE-HANDS, CLASS LOCKS, MATRIX FORGE & SEALS
@@ -4733,8 +4729,7 @@ async function runAsyncSuitesAndPrint() {
     );
   }
 
-  await runPhase4LootServerTests(results);
-  runPhase4ExportTests(results);
+  await runPhase4Suite(results);
 
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
