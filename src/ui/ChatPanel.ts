@@ -13,10 +13,15 @@ const CHANNEL_LABELS: Record<GatewayChatChannel, string> = {
 export function getChatUnavailableMessage(
   channel: GatewayChatChannel,
   gatewayConnected: boolean,
-  partyConnected: boolean
+  partyConnected: boolean,
+  hasGatewayParty = false
 ): string | null {
   if (channel === "guild") return "Chat Bang Hội chưa khả dụng.";
-  if (channel === "party") return partyConnected ? null : "Hãy tham gia phòng Co-op để chat Tổ Đội.";
+  if (channel === "party") {
+    return partyConnected || (gatewayConnected && hasGatewayParty)
+      ? null
+      : "Hãy tham gia phòng Co-op để chat Tổ Đội.";
+  }
   return gatewayConnected ? null : "Chat công cộng cần đăng nhập và kết nối máy chủ.";
 }
 
@@ -76,21 +81,33 @@ export class ChatPanelUI {
   }
 
   setConnection(status: string, detail: string) {
-    this.statusEl.textContent = getChatConnectionLabel(
+    const label = getChatConnectionLabel(
       status === "connected",
       this.game.coop.isConnected,
       status === "connecting" || status === "error" ? detail || status : ""
     );
+    const snap = status === "connected" ? this.game.gateway.telemetry.snapshot() : null;
+    this.statusEl.textContent = snap && snap.rttMs > 0
+      ? `${label} · ${snap.rttMs}ms (${snap.txKBps}/${snap.rxKBps} KB/s)`
+      : label;
     this.root.classList.toggle("hidden", !this.game.running);
   }
 
   refreshConnection() {
     const status = this.game.gateway.status;
-    this.statusEl.textContent = getChatConnectionLabel(
+    const label = getChatConnectionLabel(
       status === "connected",
       this.game.coop.isConnected,
       status === "connecting" || status === "error" ? this.game.gateway.statusDetail : ""
     );
+    const snap = status === "connected"
+      ? this.game.gateway.telemetry.snapshot()
+      : this.game.coop.isConnected
+        ? this.game.coop.telemetry.snapshot()
+        : null;
+    this.statusEl.textContent = snap && snap.rttMs > 0
+      ? `${label} · ${snap.rttMs}ms (${snap.txKBps}/${snap.rxKBps} KB/s)`
+      : label;
     this.root.classList.toggle("hidden", !this.game.running);
   }
 
@@ -136,7 +153,8 @@ export class ChatPanelUI {
     const unavailable = getChatUnavailableMessage(
       this.activeChannel,
       this.game.gateway.status === "connected",
-      this.game.coop.isConnected
+      this.game.coop.isConnected,
+      Boolean(this.game.gateway.partyCode)
     );
     if (unavailable) {
       this.addSystemMessage(unavailable);
@@ -146,19 +164,15 @@ export class ChatPanelUI {
       this.input.value = "";
       return;
     }
-    if (this.activeChannel === "party") {
-      if (!this.game.coop.isConnected) {
-        this.addSystemMessage("Chưa tham gia phòng Tổ Đội Co-op.");
-      } else {
-        this.game.coop.send({
-          type: "chat_message",
-          channel: "party",
-          senderName: this.game.coop.playerName,
-          text: text.slice(0, 240),
-          sentAt: Date.now(),
-        });
-        this.receivePartyMessage(this.game.coop.playerName, text.slice(0, 240), Date.now());
-      }
+    if (this.activeChannel === "party" && this.game.coop.isConnected) {
+      this.game.coop.send({
+        type: "chat_message",
+        channel: "party",
+        senderName: this.game.coop.playerName,
+        text: text.slice(0, 240),
+        sentAt: Date.now(),
+      });
+      this.receivePartyMessage(this.game.coop.playerName, text.slice(0, 240), Date.now());
     } else {
       const recipientName = this.activeChannel === "whisper" ? this.recipient.value.trim() : undefined;
       if (!this.game.gateway.sendChat(this.activeChannel, text, recipientName)) {

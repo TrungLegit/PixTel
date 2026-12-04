@@ -64,6 +64,8 @@ export interface CompactEquipSlot {
 
 export interface PlayerNetSnapshot {
   id: string;
+  accountId?: string;
+  mapId?: string;
   name: string;
   isHost: boolean;
   classId: ClassId;
@@ -72,6 +74,8 @@ export interface PlayerNetSnapshot {
   maxHp: number;
   x: number;
   y: number;
+  vx?: number;
+  vy?: number;
   facing: 1 | -1;
   facingDir: FacingDir;
   aimAngle: number;
@@ -87,6 +91,25 @@ export interface PlayerNetSnapshot {
   chargePct: number;
   walkTime: number;
   equip: Record<EquipSlot, CompactEquipSlot | null>;
+}
+
+export interface AuthoritativeLootItem {
+  defId: string;
+  qty: number;
+  enhanceLevel?: number;
+}
+
+export interface AuthoritativeLootGrant {
+  grantId: string;
+  ownerId: string;
+  enemyUid: number;
+  defId: string;
+  x: number;
+  y: number;
+  gold: number;
+  xp: number;
+  items: AuthoritativeLootItem[];
+  expiresAt: number;
 }
 
 export interface EnemyNetSnapshot {
@@ -199,6 +222,7 @@ export type NetGamePacket =
       y: number;
       isBoss: boolean;
       isWorldBoss: boolean;
+      authoritativeRewards?: Record<string, { gold: number; xp: number; items: AuthoritativeLootItem[] }>;
     }
   | {
       type: "reaction_vfx";
@@ -249,7 +273,9 @@ export type NetGamePacket =
 export type WsClientToServerMsg =
   | { op: "create_room"; roomCode?: string; name: string }
   | { op: "join_room"; roomCode: string; name: string }
+  | { op: "rejoin_room"; roomCode: string; rejoinToken: string; name: string }
   | { op: "leave_room" }
+  | { op: "ping"; clientSentAt: number }
   | { op: "relay"; targetId?: string; packet: NetGamePacket }
   | {
       op: "gateway_join";
@@ -258,17 +284,49 @@ export type WsClientToServerMsg =
       serverId: string;
       mapId: string;
       sessionLeaseId?: string;
+      partyCode?: string;
     }
   | { op: "gateway_leave" }
-  | { op: "gateway_select_map"; mapId: string }
+  | { op: "gateway_select_map"; mapId: string; partyCode?: string }
   | { op: "gateway_presence"; mapId: string; player: PlayerNetSnapshot }
-  | { op: "gateway_chat"; channel: GatewayChatChannel; text: string; recipientName?: string };
+  | { op: "gateway_chat"; channel: GatewayChatChannel; text: string; recipientName?: string }
+  | {
+      op: "gateway_combat_intent";
+      mapId: string;
+      enemyUid: number;
+      defId: string;
+      campId: string;
+      enemyX: number;
+      enemyY: number;
+      enemyMaxHp?: number;
+      isBoss?: boolean;
+      isWorldBoss?: boolean;
+      attackKind: HeroAttackKind;
+      skillMultiplier?: number;
+      element?: ElementType;
+    }
+  | {
+      op: "gateway_pickup_intent";
+      mapId: string;
+      grantId: string;
+      playerX: number;
+      playerY: number;
+    };
 
 export type WsServerToClientMsg =
-  | { op: "room_ready"; roomCode: string; clientId: string; isHost: boolean; hostId: string; memberCount: number }
+  | {
+      op: "room_ready";
+      roomCode: string;
+      clientId: string;
+      isHost: boolean;
+      hostId: string;
+      memberCount: number;
+      rejoinToken?: string;
+    }
   | { op: "peer_joined"; clientId: string; name: string; memberCount: number }
   | { op: "peer_left"; clientId: string; newHostId: string; memberCount: number }
   | { op: "relay"; fromId: string; packet: NetGamePacket }
+  | { op: "pong"; clientSentAt: number; serverTime: number }
   | { op: "error"; message: string }
   | { op: "server_shutdown"; retryAfterMs: number }
   | {
@@ -280,8 +338,12 @@ export type WsServerToClientMsg =
       players: PlayerNetSnapshot[];
       messages: GatewayChatMessage[];
       sessionLeaseId?: string;
+      accountId?: string;
     }
-  | { op: "session_kicked"; message: string }
+  | {
+      op: "session_kicked";
+      message: string;
+    }
   | {
       op: "gateway_map";
       mapId: string;
@@ -292,4 +354,30 @@ export type WsServerToClientMsg =
   | { op: "gateway_presence"; action: "upsert"; mapId: string; instanceId: string; player: PlayerNetSnapshot }
   | { op: "gateway_presence"; action: "remove"; mapId: string; instanceId: string; playerId: string }
   | { op: "gateway_chat"; message: GatewayChatMessage }
+  | { op: "gateway_correction"; mapId: string; x: number; y: number; reason: string }
+  | {
+      op: "gateway_combat_event";
+      mapId: string;
+      instanceId: string;
+      attackerId: string;
+      enemyUid: number;
+      defId: string;
+      damage: number;
+      hp: number;
+      maxHp: number;
+      killed: boolean;
+      x: number;
+      y: number;
+      grants?: AuthoritativeLootGrant[];
+    }
+  | {
+      op: "gateway_loot_claimed";
+      mapId: string;
+      instanceId: string;
+      grantId: string;
+      ownerId: string;
+      gold: number;
+      xp: number;
+      items: AuthoritativeLootItem[];
+    }
   | { op: "gateway_error"; message: string };

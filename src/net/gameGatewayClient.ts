@@ -1,4 +1,6 @@
 import type {
+  AuthoritativeLootGrant,
+  AuthoritativeLootItem,
   GameServerSummary,
   GatewayChatChannel,
   GatewayChatMessage,
@@ -6,8 +8,11 @@ import type {
   WsClientToServerMsg,
   WsServerToClientMsg,
 } from "./protocol";
-import { WS_PROTOCOL_VERSION } from "./protocol";
+import { WS_PROTOCOL_VERSION, normalizeRoomCode } from "./protocol";
 import type { WebSocketFactory, WebSocketLike } from "./coopClient";
+import type { ElementType } from "../data/types";
+import type { HeroAttackKind } from "../graphics/paperDoll";
+import { NetTelemetry } from "./netTelemetry";
 
 export type GatewayConnectionStatus = "offline" | "connecting" | "connected" | "error";
 export type GatewayPresenceEvent =
@@ -26,6 +31,9 @@ export interface GatewayClientCallbacks {
   onPresence: (event: GatewayPresenceEvent) => void;
   onChat: (message: GatewayChatMessage) => void;
   onError: (message: string) => void;
+  onCorrection?: (x: number, y: number, mapId: string, reason: string) => void;
+  onCombatEvent?: (event: Extract<WsServerToClientMsg, { op: "gateway_combat_event" }>) => void;
+  onLootClaimed?: (event: { grantId: string; ownerId: string; gold: number; xp: number; items: AuthoritativeLootItem[] }) => void;
 }
 
 export interface GatewaySocialContact {
@@ -52,17 +60,22 @@ export class GameGatewayClient {
   serverId = "";
   mapId = "town";
   instanceId = "";
+  accountId = "";
+  partyCode = "";
+  readonly telemetry = new NetTelemetry();
 
   private readonly callbacks: GatewayClientCallbacks;
   private readonly wsFactory: WebSocketFactory;
   private readonly wsUrl: string;
   private socket: WebSocketLike | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
   private retryCount = 0;
   private retryAfterMs = 0;
   private desired = false;
   private token = "";
   private sessionLeaseId: string | null = null;
+  private tokenProvider: (() => Promise<string | null>) | null = null;
   private server: GameServerSummary | null = null;
   private pendingResolve: (() => void) | null = null;
   private pendingReject: ((error: Error) => void) | null = null;
@@ -137,10 +150,31 @@ export class GameGatewayClient {
     });
   }
 
+  setTokenProvider(provider: (() => Promise<string | null>) | null) {
+    this.tokenProvider = provider;
+  }
+
+  setPartyCode(code: string) {
+    const clean = normalizeRoomCode(code);
+    if (clean === this.partyCode) return;
+    this.partyCode = clean;
+    if (this.status === "connected") {
+      this.send({
+        op: "gateway_select_map",
+        mapId: this.mapId,
+        ...(this.partyCode ? { partyCode: this.partyCode } : {}),
+      });
+    }
+  }
+
   sendPresence(player: PlayerNetSnapshot, mapId = this.mapId) {
     if (mapId !== this.mapId) {
       this.mapId = mapId;
-      this.send({ op: "gateway_select_map", mapId });
+      this.send({
+        op: "gateway_select_map",
+        mapId,
+        ...(this.partyCode ? { partyCode: this.partyCode } : {}),
+      });
     }
     this.send({ op: "gateway_presence", player, mapId });
   }
@@ -148,7 +182,32 @@ export class GameGatewayClient {
   selectMap(mapId: string) {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(mapId)) return;
     this.mapId = mapId;
-    this.send({ op: "gateway_select_map", mapId });
+    this.send({
+      op: "gateway_select_map",
+      mapId,
+      ...(this.partyCode ? { partyCode: this.partyCode } : {}),
+    });
+  }
+
+  sendCombatIntent(intent: {
+    mapId: string;
+    enemyUid: number;
+    defId: string;
+    campId: string;
+    enemyX: number;
+    enemyY: number;
+    enemyMaxHp?: number;
+    isBoss?: boolean;
+    isWorldBoss?: boolean;
+    attackKind: HeroAttackKind;
+    skillMultiplier?: number;
+    element?: ElementType;
+  }): boolean {
+    return this.send({ op: "gateway_combat_intent", ...intent });
+  }
+
+  sendPickupIntent(mapId: string, grantId: string, playerX: number, playerY: number): boolean {
+    return this.send({ op: "gateway_pickup_intent", mapId, grantId, playerX, playerY });
   }
 
   sendChat(channel: GatewayChatChannel, text: string, recipientName?: string): boolean {
@@ -164,10 +223,13 @@ export class GameGatewayClient {
     this.desired = false;
     this.token = "";
     this.sessionLeaseId = null;
+    this.accountId = "";
     this.instanceId = "";
     this.server = null;
     if (this.retryTimer !== null) clearTimeout(this.retryTimer);
     this.retryTimer = null;
+    this.stopPingLoop();
+    this.telemetry.reset();
     const socket = this.socket;
     this.socket = null;
     if (socket) socket.close();
@@ -179,8 +241,29 @@ export class GameGatewayClient {
 
   private send(message: WsClientToServerMsg): boolean {
     if (this.status !== "connected" || this.socket?.readyState !== 1) return false;
-    this.socket.send(JSON.stringify(message));
+    const encoded = JSON.stringify(message);
+    this.telemetry.recordTx(encoded.length);
+    this.socket.send(encoded);
     return true;
+  }
+
+  private startPingLoop() {
+    this.stopPingLoop();
+    this.pingTimer = setInterval(() => {
+      if (this.status === "connected" && this.socket?.readyState === 1) {
+        this.send({ op: "ping", clientSentAt: Date.now() });
+      }
+    }, 5_000);
+    if (typeof this.pingTimer === "object" && this.pingTimer && "unref" in this.pingTimer) {
+      (this.pingTimer as { unref(): void }).unref();
+    }
+  }
+
+  private stopPingLoop() {
+    if (this.pingTimer !== null) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
   }
 
   private async requestSocialApi<T = GatewaySocialLists>(
@@ -220,24 +303,48 @@ export class GameGatewayClient {
     }
     this.socket = socket;
     socket.onopen = () => {
-      const join: WsClientToServerMsg = {
-        op: "gateway_join",
-        protocolVersion: WS_PROTOCOL_VERSION,
-        accessToken: this.token,
-        serverId: this.serverId,
-        mapId: this.mapId,
-        ...(this.sessionLeaseId ? { sessionLeaseId: this.sessionLeaseId } : {}),
+      const sendJoin = (tok: string) => {
+        if (!this.desired || socket.readyState !== 1) return;
+        this.token = tok;
+        const join: WsClientToServerMsg = {
+          op: "gateway_join",
+          protocolVersion: WS_PROTOCOL_VERSION,
+          accessToken: tok,
+          serverId: this.serverId,
+          mapId: this.mapId,
+          ...(this.sessionLeaseId ? { sessionLeaseId: this.sessionLeaseId } : {}),
+          ...(this.partyCode ? { partyCode: this.partyCode } : {}),
+        };
+        const encoded = JSON.stringify(join);
+        this.telemetry.recordTx(encoded.length);
+        socket.send(encoded);
       };
-      socket.send(JSON.stringify(join));
+      if (this.retryCount > 0 && this.tokenProvider) {
+        void this.tokenProvider()
+          .then((fresh) => {
+            if (!fresh) {
+              this.failConnection("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+              return;
+            }
+            sendJoin(fresh);
+          })
+          .catch(() => sendJoin(this.token));
+      } else {
+        sendJoin(this.token);
+      }
     };
     socket.onmessage = (event) => {
+      const rawText = String(event.data);
+      this.telemetry.recordRx(rawText.length);
       let message: WsServerToClientMsg;
       try {
-        message = JSON.parse(String(event.data)) as WsServerToClientMsg;
+        message = JSON.parse(rawText) as WsServerToClientMsg;
       } catch {
         return;
       }
-      if (message.op === "gateway_ready") {
+      if (message.op === "pong") {
+        this.telemetry.recordRtt(Date.now() - message.clientSentAt);
+      } else if (message.op === "gateway_ready") {
         if (message.protocolVersion !== WS_PROTOCOL_VERSION) {
           this.failConnection("Gateway protocol không tương thích.");
           return;
@@ -245,9 +352,13 @@ export class GameGatewayClient {
         this.serverId = message.server.id;
         this.mapId = message.mapId;
         this.instanceId = message.instanceId;
+        if (message.accountId) this.accountId = message.accountId;
+        if (message.sessionLeaseId) this.sessionLeaseId = message.sessionLeaseId;
         this.server = message.server;
         this.retryCount = 0;
         this.setStatus("connected", `Đã kết nối ${message.server.name}.`);
+        this.startPingLoop();
+        this.send({ op: "ping", clientSentAt: Date.now() });
         this.callbacks.onReady(message.server, message.mapId, message.instanceId, message.players, message.messages);
         this.pendingResolve?.();
         this.pendingResolve = null;
@@ -263,6 +374,12 @@ export class GameGatewayClient {
         this.callbacks.onPresence(message);
       } else if (message.op === "gateway_chat") {
         this.callbacks.onChat(message.message);
+      } else if (message.op === "gateway_correction") {
+        this.callbacks.onCorrection?.(message.x, message.y, message.mapId, message.reason);
+      } else if (message.op === "gateway_combat_event") {
+        this.callbacks.onCombatEvent?.(message);
+      } else if (message.op === "gateway_loot_claimed") {
+        this.callbacks.onLootClaimed?.(message);
       } else if (message.op === "gateway_error" || message.op === "error") {
         this.callbacks.onError(message.message);
         if (this.status !== "connected") this.failConnection(message.message);
@@ -278,6 +395,7 @@ export class GameGatewayClient {
       this.setStatus("connecting", "Đang đánh thức máy chủ, vui lòng chờ ~30–60 giây.");
     };
     socket.onclose = () => {
+      this.stopPingLoop();
       if (this.socket === socket) this.socket = null;
       if (this.desired) this.scheduleReconnect();
     };

@@ -29,7 +29,17 @@ import { MAP_CATALOG } from "../src/data/maps";
 import type { MapId } from "../src/data/types";
 import { GAME_SERVERS } from "./serverConfig";
 import { SlidingWindowRateLimiter, extractClientIp } from "./rateLimiter";
-import { isProfanePlayerName } from "../src/utils/playerName";
+import { isProfanePlayerName, maskChatProfanity } from "../src/utils/playerName";
+import { NetTelemetry } from "../src/net/netTelemetry";
+import {
+  checkCombatRateLimit,
+  consumePacketBudget,
+  createAntiCheatState,
+  grantTeleportGrace,
+  validatePlayerMovement,
+  type AntiCheatPeerState,
+} from "./antiCheat";
+import { ServerWorldAuthority } from "./worldAuthority";
 
 interface ConnectedPeer {
   id: string;
@@ -37,8 +47,14 @@ interface ConnectedPeer {
   ip: string;
   ws: WebSocket;
   roomCode: string | null;
+  rejoinToken: string | null;
   gateway: GatewaySession | null;
   lastRoomChatAt: number;
+  lastPongAt: number;
+  antiCheat: AntiCheatPeerState;
+  chatBurstTimestamps: number[];
+  lastChatText: string;
+  lastChatTextAt: number;
 }
 
 interface GatewaySession {
@@ -47,7 +63,9 @@ interface GatewaySession {
   serverId: string;
   mapId: string;
   instanceId: string;
+  partyCode: string;
   player: PlayerNetSnapshot | null;
+  visiblePeers: Set<string>;
   lastChatAt: number;
   lastWorldChatAt: number;
   lastPresenceAt: number;
@@ -56,10 +74,19 @@ interface GatewaySession {
   mutedUntil: number;
 }
 
+interface RoomRejoinReservation {
+  peerId: string;
+  name: string;
+  wasHost: boolean;
+  disconnectedAt: number | null;
+}
+
 interface CoopRoom {
   code: string;
   hostId: string;
   members: Map<string, ConnectedPeer>;
+  rejoinTokens: Map<string, RoomRejoinReservation>;
+  cleanupTimer: ReturnType<typeof setTimeout> | null;
   createdAt: number;
 }
 
@@ -76,6 +103,9 @@ export interface CoopServerOptions {
   trustProxy?: boolean;
   version?: string;
   maintenanceToken?: string;
+  heartbeatIntervalMs?: number;
+  heartbeatTimeoutMs?: number;
+  roomGraceMs?: number;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -84,7 +114,12 @@ const MAX_CHAT_LENGTH = 240;
 const CHAT_HISTORY_LIMIT = 100;
 const CHAT_RATE_LIMIT_MS = 1_000;
 const WORLD_CHAT_COOLDOWN_MS = 5_000;
-const PRESENCE_RATE_LIMIT_MS = 80;
+const CHAT_BURST_MAX = 4;
+const CHAT_BURST_WINDOW_MS = 6_000;
+const CHAT_REPEAT_COOLDOWN_MS = 4_000;
+const PRESENCE_RATE_LIMIT_MS = 75;
+const AOI_ENTER_RADIUS = 640;
+const AOI_EXIT_RADIUS = 700;
 const MAX_MAP_ID_LENGTH = 64;
 const MAX_MAP_INSTANCE_PLAYERS = 20;
 const VALID_MAP_IDS = new Set<string>(Object.keys(MAP_CATALOG));
@@ -96,9 +131,13 @@ const DEFAULT_ORIGINS = [
 const VALID_CLASS_IDS = new Set<ClassId>(["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker"]);
 const VALID_ANIM_STATES = new Set(["idle", "run", "attack", "charge", "dash"]);
 const VALID_ATTACK_KINDS = new Set([
-  "punch_1", "punch_2", "punch_3", "uppercut", "slash_1", "slash_2", "cleave", "thrust",
-  "overhead_slam", "halberd_sweep", "iaido_draw", "flurry_1", "flurry_2", "spin",
-  "dual_cross_slash", "chakram_throw", "cast_1", "cast_2", "cast_3",
+  "punch_1", "punch_2", "punch_3", "uppercut",
+  "slash_1", "slash_2", "cleave", "thrust",
+  "overhead_slam", "halberd_sweep", "iaido_draw",
+  "flurry_1", "flurry_2", "spin", "dual_cross_slash", "chakram_throw",
+  "cast_1", "cast_2", "cast_3", "cast_heavy", "cast_ult", "orb_levitate", "staff_whirl",
+  "shoot", "shoot_heavy", "beam", "recoil_barrage", "storm",
+  "b1_lance_refract", "b1_astrolabe_cast", "b1_chrono_recoil",
 ]);
 const VALID_ELEMENTS = new Set([
   "fire", "ice", "nature", "volt", "wind", "quake", "void", "chroma", "prism",
@@ -147,6 +186,7 @@ function sanitizeGatewayPlayer(
     : "down";
   return {
     id: userId,
+    accountId: userId,
     name: username,
     isHost: false,
     classId: value.classId as ClassId,
@@ -155,6 +195,8 @@ function sanitizeGatewayPlayer(
     maxHp,
     x: boundedNumber(value.x, 0, -1_000_000, 1_000_000),
     y: boundedNumber(value.y, 0, -1_000_000, 1_000_000),
+    vx: boundedNumber(value.vx, 0, -1_000, 1_000),
+    vy: boundedNumber(value.vy, 0, -1_000, 1_000),
     facing: value.facing === -1 ? -1 : 1,
     facingDir,
     aimAngle: boundedNumber(value.aimAngle, 0, -Math.PI * 4, Math.PI * 4),
@@ -298,6 +340,11 @@ export function startCoopServer(
     .map((word) => word.trim())
     .filter(Boolean)
     .slice(0, 100);
+  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 15_000;
+  const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? 35_000;
+  const roomGraceMs = options.roomGraceMs ?? 45_000;
+  const worldAuthority = new ServerWorldAuthority();
+  const serverTelemetry = new NetTelemetry();
   let nextSeq = 1;
 
   const respond = (res: http.ServerResponse, status: number, body: unknown, extraHeaders?: Record<string, string>) => {
@@ -383,12 +430,19 @@ export function startCoopServer(
       let onlinePlayers = 0;
       for (const room of rooms.values()) onlinePlayers += room.members.size;
       onlinePlayers += gatewayPeers.size;
+      const net = serverTelemetry.snapshot();
       respond(res, 200, {
         service: "pixtel-game-server",
         status: "ok",
         version,
         activeRooms: rooms.size,
         onlinePlayers,
+        telemetry: {
+          txKBps: net.txKBps,
+          rxKBps: net.rxKBps,
+          txPackets: net.txPackets,
+          rxPackets: net.rxPackets,
+        },
       });
       return;
     }
@@ -852,10 +906,13 @@ export function startCoopServer(
 
   const sendTo = (ws: WebSocket, msg: WsServerToClientMsg) => {
     if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(msg));
+      const encoded = JSON.stringify(msg);
+      serverTelemetry.recordTx(Buffer.byteLength(encoded, "utf8"));
+      ws.send(encoded);
     }
   };
 
+  const peerByWs = new Map<WebSocket, ConnectedPeer>();
   const onlineCount = (serverId: string): number =>
     Array.from(gatewayPeers).filter((peer) => peer.gateway?.serverId === serverId).length;
   const serverSummary = (serverId: string): GameServerSummary | null => {
@@ -891,14 +948,27 @@ export function startCoopServer(
   };
   const sendGatewayError = (peer: ConnectedPeer, message: string) =>
     sendTo(peer.ws, { op: "gateway_error", message });
-  const allocateMapInstance = (serverId: string, mapId: string, excludePeer?: ConnectedPeer): string => {
+  const allocateMapInstance = (
+    serverId: string,
+    mapId: string,
+    partyCode = "",
+    excludePeer?: ConnectedPeer
+  ): string => {
+    const cleanParty = normalizeRoomCode(partyCode);
     const occupancy = new Map<string, number>();
+    let partyInstance = "";
     for (const candidate of gatewayPeers) {
       if (candidate === excludePeer) continue;
       const session = candidate.gateway;
       if (session?.serverId === serverId && session.mapId === mapId) {
         occupancy.set(session.instanceId, (occupancy.get(session.instanceId) ?? 0) + 1);
+        if (cleanParty && session.partyCode === cleanParty && !partyInstance) {
+          partyInstance = session.instanceId;
+        }
       }
+    }
+    if (partyInstance && (occupancy.get(partyInstance) ?? 0) < MAX_MAP_INSTANCE_PLAYERS) {
+      return partyInstance;
     }
     for (let index = 1; ; index++) {
       const instanceId = `${mapId}:${index}`;
@@ -916,7 +986,9 @@ export function startCoopServer(
         other !== peer &&
         other.gateway?.serverId === session.serverId &&
         other.gateway.mapId === mapId &&
-        other.gateway.instanceId === instanceId
+        other.gateway.instanceId === instanceId &&
+        !other.gateway.blockedUserIds.has(session.userId) &&
+        !session.blockedUserIds.has(other.gateway.userId)
       )
       .flatMap((other) => other.gateway?.player ? [other.gateway.player] : []);
     sendTo(peer.ws, {
@@ -926,6 +998,82 @@ export function startCoopServer(
       players,
       messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50)].sort((a, b) => a.sentAt - b.sentAt),
     });
+  };
+  const deliverPresenceWithAoi = (senderPeer: ConnectedPeer, senderSession: GatewaySession, player: PlayerNetSnapshot) => {
+    for (const target of gatewayPeers) {
+      if (
+        target === senderPeer ||
+        !target.gateway ||
+        target.gateway.serverId !== senderSession.serverId ||
+        target.gateway.mapId !== senderSession.mapId ||
+        target.gateway.instanceId !== senderSession.instanceId
+      ) continue;
+      if (
+        target.gateway.blockedUserIds.has(senderSession.userId) ||
+        senderSession.blockedUserIds.has(target.gateway.userId)
+      ) {
+        if (target.gateway.visiblePeers.delete(senderSession.userId)) {
+          sendTo(target.ws, {
+            op: "gateway_presence",
+            action: "remove",
+            mapId: senderSession.mapId,
+            instanceId: senderSession.instanceId,
+            playerId: senderSession.userId,
+          });
+        }
+        continue;
+      }
+      if (!target.gateway.player) {
+        sendTo(target.ws, {
+          op: "gateway_presence",
+          action: "upsert",
+          mapId: senderSession.mapId,
+          instanceId: senderSession.instanceId,
+          player,
+        });
+        continue;
+      }
+      const dist = Math.hypot(player.x - target.gateway.player.x, player.y - target.gateway.player.y);
+      const alreadyVisible = target.gateway.visiblePeers.has(senderSession.userId);
+      const inRange = alreadyVisible ? dist <= AOI_EXIT_RADIUS : dist <= AOI_ENTER_RADIUS;
+      if (inRange) {
+        target.gateway.visiblePeers.add(senderSession.userId);
+        sendTo(target.ws, {
+          op: "gateway_presence",
+          action: "upsert",
+          mapId: senderSession.mapId,
+          instanceId: senderSession.instanceId,
+          player,
+        });
+        if (!senderSession.visiblePeers.has(target.gateway.userId)) {
+          senderSession.visiblePeers.add(target.gateway.userId);
+          sendTo(senderPeer.ws, {
+            op: "gateway_presence",
+            action: "upsert",
+            mapId: senderSession.mapId,
+            instanceId: senderSession.instanceId,
+            player: target.gateway.player,
+          });
+        }
+      } else if (alreadyVisible) {
+        target.gateway.visiblePeers.delete(senderSession.userId);
+        senderSession.visiblePeers.delete(target.gateway.userId);
+        sendTo(target.ws, {
+          op: "gateway_presence",
+          action: "remove",
+          mapId: senderSession.mapId,
+          instanceId: senderSession.instanceId,
+          playerId: senderSession.userId,
+        });
+        sendTo(senderPeer.ws, {
+          op: "gateway_presence",
+          action: "remove",
+          mapId: senderSession.mapId,
+          instanceId: senderSession.instanceId,
+          playerId: target.gateway.userId,
+        });
+      }
+    }
   };
   const broadcastGateway = (
     serverId: string,
@@ -946,7 +1094,8 @@ export function startCoopServer(
         target !== exceptPeer &&
         target.gateway?.serverId === serverId &&
         target.gateway.mapId === mapId &&
-        (message.op !== "gateway_presence" || target.gateway.instanceId === message.instanceId)
+        (message.op !== "gateway_presence" || target.gateway.instanceId === message.instanceId) &&
+        (message.op !== "gateway_combat_event" || target.gateway.instanceId === message.instanceId)
       ) {
         if (
           sourceUserId &&
@@ -968,6 +1117,9 @@ export function startCoopServer(
     const active = activeAccountSessions.get(session.userId);
     if (active && active.gatewayPeer === peer) {
       active.gatewayPeer = null;
+    }
+    for (const other of gatewayPeers) {
+      other.gateway?.visiblePeers.delete(session.userId);
     }
     if (session.player) {
       broadcastGateway(session.serverId, session.mapId, {
@@ -1081,13 +1233,17 @@ export function startCoopServer(
         const social = await repository.getSocialData?.(userId) ?? { friends: [], blocked: [] };
         const activeMute = await repository.getActiveChatMute?.(userId) ?? null;
         if (peer.ws.readyState !== WebSocket.OPEN) return;
+        const partyCode = typeof msg.partyCode === "string" ? normalizeRoomCode(msg.partyCode) : "";
+        grantTeleportGrace(peer.antiCheat, mapId, Date.now(), 2_000);
         peer.gateway = {
           userId,
           username,
           serverId: config.id,
           mapId,
-          instanceId: allocateMapInstance(config.id, mapId),
+          instanceId: allocateMapInstance(config.id, mapId, partyCode),
+          partyCode,
           player: null,
+          visiblePeers: new Set<string>(),
           lastChatAt: 0,
           lastWorldChatAt: 0,
           lastPresenceAt: 0,
@@ -1112,7 +1268,9 @@ export function startCoopServer(
             other !== peer &&
             other.gateway?.serverId === config.id &&
             other.gateway.mapId === mapId &&
-            other.gateway.instanceId === peer.gateway?.instanceId
+            other.gateway.instanceId === peer.gateway?.instanceId &&
+            !other.gateway.blockedUserIds.has(userId) &&
+            !peer.gateway?.blockedUserIds.has(other.gateway.userId)
           )
           .flatMap((other) => other.gateway?.player ? [other.gateway.player] : []);
         sendTo(peer.ws, {
@@ -1123,6 +1281,7 @@ export function startCoopServer(
           instanceId: peer.gateway.instanceId,
           players,
           messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50)].sort((a, b) => a.sentAt - b.sentAt),
+          accountId: userId,
           ...(activeLease ? { sessionLeaseId: activeLease.leaseId } : {}),
         });
       } finally {
@@ -1140,21 +1299,48 @@ export function startCoopServer(
     if (now - session.lastPresenceAt < PRESENCE_RATE_LIMIT_MS) return;
     const player = sanitizeGatewayPlayer(msg.player, session.userId, session.username);
     if (!player) return;
+
+    const movement = validatePlayerMovement(peer.antiCheat, session.mapId as MapId, player.x, player.y, now);
+    player.x = movement.x;
+    player.y = movement.y;
+    player.vx = movement.vx;
+    player.vy = movement.vy;
+    player.mapId = session.mapId;
+    if (movement.corrected) {
+      sendTo(peer.ws, {
+        op: "gateway_correction",
+        mapId: session.mapId,
+        x: movement.x,
+        y: movement.y,
+        reason: movement.reason ?? "Vị trí đã được đồng bộ lại.",
+      });
+    }
+
     session.lastPresenceAt = now;
     session.player = player;
-    broadcastGateway(session.serverId, session.mapId, {
-      op: "gateway_presence",
-      action: "upsert",
-      mapId: session.mapId,
-      instanceId: session.instanceId,
-      player,
-    }, peer);
+    deliverPresenceWithAoi(peer, session, player);
   };
   const resolveWhisperTarget = (session: GatewaySession, username: string) =>
     Array.from(gatewayPeers).find((candidate) =>
       candidate.gateway?.serverId === session.serverId &&
       candidate.gateway.username.toLocaleLowerCase() === username.toLocaleLowerCase()
     );
+  const checkSpamGuard = (peer: ConnectedPeer, filteredText: string, now: number): string | null => {
+    while (peer.chatBurstTimestamps.length > 0 && now - peer.chatBurstTimestamps[0]! >= CHAT_BURST_WINDOW_MS) {
+      peer.chatBurstTimestamps.shift();
+    }
+    if (peer.chatBurstTimestamps.length >= CHAT_BURST_MAX) {
+      return "Bạn gửi tin nhắn quá dồn dập. Hãy chờ vài giây.";
+    }
+    if (
+      peer.lastChatText &&
+      peer.lastChatText.toLowerCase() === filteredText.toLowerCase() &&
+      now - peer.lastChatTextAt < CHAT_REPEAT_COOLDOWN_MS
+    ) {
+      return "Vui lòng không lặp lại cùng một tin nhắn liên tiếp.";
+    }
+    return null;
+  };
   const handleGatewayChat = (peer: ConnectedPeer, msg: Extract<WsClientToServerMsg, { op: "gateway_chat" }>) => {
     const session = peer.gateway;
     if (!session || !GATEWAY_CHAT_CHANNELS.includes(msg.channel)) return;
@@ -1190,17 +1376,46 @@ export function startCoopServer(
       sendGatewayError(peer, "Tin nhắn không được để trống.");
       return;
     }
-    if (channel === "party" || channel === "guild") {
-      sendGatewayError(peer, channel === "party"
-        ? "Chat tổ đội cần tham gia cùng một phòng Gateway."
-        : "Chat Bang Hội sẽ khả dụng khi hệ thống Bang Hội được triển khai.");
+    if (channel === "guild") {
+      sendGatewayError(peer, "Chat Bang Hội sẽ khả dụng khi hệ thống Bang Hội được triển khai.");
+      return;
+    }
+    if (channel === "party" && !session.partyCode) {
+      sendGatewayError(peer, "Chat tổ đội cần tham gia cùng một phòng Gateway.");
       return;
     }
     if (channel === "world" && now - session.lastWorldChatAt < WORLD_CHAT_COOLDOWN_MS) {
       sendGatewayError(peer, "Chat Thế Giới có thời gian chờ 5 giây.");
       return;
     }
-    text = maskBannedWords(text, bannedWords);
+    text = maskChatProfanity(maskBannedWords(text, bannedWords), bannedWords).slice(0, MAX_CHAT_LENGTH);
+    let whisperTarget: ConnectedPeer | undefined;
+    if (channel === "whisper") {
+      whisperTarget = resolveWhisperTarget(session, recipientName);
+      if (!whisperTarget?.gateway) {
+        sendGatewayError(peer, `Người chơi "${recipientName}" không trực tuyến trên máy chủ này.`);
+        return;
+      }
+      if (whisperTarget === peer) {
+        sendGatewayError(peer, "Không thể thì thầm với chính mình.");
+        return;
+      }
+      if (
+        session.blockedUserIds.has(whisperTarget.gateway.userId) ||
+        whisperTarget.gateway.blockedUserIds.has(session.userId)
+      ) {
+        sendGatewayError(peer, "Không thể thì thầm với người chơi đã bị chặn.");
+        return;
+      }
+    }
+    const spamReason = checkSpamGuard(peer, text, now);
+    if (spamReason) {
+      sendGatewayError(peer, spamReason);
+      return;
+    }
+    peer.chatBurstTimestamps.push(now);
+    peer.lastChatText = text;
+    peer.lastChatTextAt = now;
     session.lastChatAt = now;
     if (channel === "world") session.lastWorldChatAt = now;
     const message: GatewayChatMessage = {
@@ -1215,27 +1430,11 @@ export function startCoopServer(
       text,
       sentAt: now,
     };
-    if (channel === "whisper") {
-      const target = resolveWhisperTarget(session, recipientName);
-      if (!target?.gateway) {
-        sendGatewayError(peer, `Người chơi "${recipientName}" không trực tuyến trên máy chủ này.`);
-        return;
-      }
-      if (target === peer) {
-        sendGatewayError(peer, "Không thể thì thầm với chính mình.");
-        return;
-      }
-      if (
-        session.blockedUserIds.has(target.gateway.userId) ||
-        target.gateway.blockedUserIds.has(session.userId)
-      ) {
-        sendGatewayError(peer, "Không thể thì thầm với người chơi đã bị chặn.");
-        return;
-      }
-      session.lastWhisperFrom = { userId: target.gateway.userId, username: target.gateway.username };
-      target.gateway.lastWhisperFrom = { userId: session.userId, username: session.username };
+    if (channel === "whisper" && whisperTarget?.gateway) {
+      session.lastWhisperFrom = { userId: whisperTarget.gateway.userId, username: whisperTarget.gateway.username };
+      whisperTarget.gateway.lastWhisperFrom = { userId: session.userId, username: session.username };
       sendTo(peer.ws, { op: "gateway_chat", message });
-      sendTo(target.ws, { op: "gateway_chat", message });
+      sendTo(whisperTarget.ws, { op: "gateway_chat", message });
       return;
     }
     addChatHistory(message);
@@ -1246,6 +1445,7 @@ export function startCoopServer(
         channel === "area" &&
         (targetSession.mapId !== session.mapId || targetSession.instanceId !== session.instanceId)
       ) continue;
+      if (channel === "party" && targetSession.partyCode !== session.partyCode) continue;
       if (
         targetSession.blockedUserIds.has(session.userId) ||
         session.blockedUserIds.has(targetSession.userId)
@@ -1254,16 +1454,37 @@ export function startCoopServer(
     }
   };
 
-  const removePeerFromRoom = (peer: ConnectedPeer) => {
+  const removePeerFromRoom = (peer: ConnectedPeer, intentionalLeave: boolean) => {
     if (!peer.roomCode) return;
     const code = peer.roomCode;
+    const rejoinToken = peer.rejoinToken;
     peer.roomCode = null;
+    peer.rejoinToken = null;
     const room = rooms.get(code);
     if (!room) return;
 
     room.members.delete(peer.id);
+    if (rejoinToken) {
+      if (intentionalLeave || roomGraceMs <= 0) {
+        room.rejoinTokens.delete(rejoinToken);
+      } else {
+        const res = room.rejoinTokens.get(rejoinToken);
+        if (res) res.disconnectedAt = Date.now();
+      }
+    }
+
     if (room.members.size === 0) {
-      rooms.delete(code);
+      if (intentionalLeave || room.rejoinTokens.size === 0 || roomGraceMs <= 0) {
+        if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
+        rooms.delete(code);
+      } else {
+        if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
+        room.cleanupTimer = setTimeout(() => {
+          room.cleanupTimer = null;
+          if (room.members.size === 0) rooms.delete(code);
+        }, roomGraceMs);
+        room.cleanupTimer.unref();
+      }
       return;
     }
 
@@ -1282,6 +1503,29 @@ export function startCoopServer(
     }
   };
 
+  const heartbeatTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [ws, peer] of peerByWs) {
+      if (now - peer.lastPongAt > heartbeatTimeoutMs) {
+        peerByWs.delete(ws);
+        leaveGateway(peer);
+        removePeerFromRoom(peer, false);
+        try {
+          ws.terminate();
+        } catch {
+          // Ignore already closed socket.
+        }
+      } else if (ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.ping();
+        } catch {
+          // Ignore transient ping failure; timeout sweep handles dead sockets.
+        }
+      }
+    }
+  }, heartbeatIntervalMs);
+  heartbeatTimer.unref();
+
   wss.on("connection", (ws, req) => {
     if (wss.clients.size > MAX_COOP_ROOMS * MAX_COOP_PLAYERS) {
       ws.close(1013, "Server capacity reached.");
@@ -1292,24 +1536,43 @@ export function startCoopServer(
       ws.close(1008, "Origin is not allowed.");
       return;
     }
+    const nowInit = Date.now();
     const peer: ConnectedPeer = {
       id: `c_${nextSeq++}_${Math.random().toString(36).slice(2, 6)}`,
       name: "Lữ Khách",
       ip: extractClientIp(req, trustProxy),
       ws,
       roomCode: null,
+      rejoinToken: null,
       gateway: null,
       lastRoomChatAt: 0,
+      lastPongAt: nowInit,
+      antiCheat: createAntiCheatState("town", nowInit),
+      chatBurstTimestamps: [],
+      lastChatText: "",
+      lastChatTextAt: 0,
     };
+    peerByWs.set(ws, peer);
+
+    ws.on("pong", () => {
+      peer.lastPongAt = Date.now();
+    });
 
     ws.on("message", (raw) => {
+      const nowMsg = Date.now();
+      peer.lastPongAt = nowMsg;
       const rawBuffer = Array.isArray(raw)
         ? Buffer.concat(raw)
         : Buffer.isBuffer(raw)
           ? raw
           : Buffer.from(raw);
+      serverTelemetry.recordRx(rawBuffer.byteLength, nowMsg);
       if (rawBuffer.byteLength > 64 * 1024) {
         ws.close(1009, "Message too large.");
+        return;
+      }
+      if (!consumePacketBudget(peer.antiCheat, nowMsg)) {
+        sendGatewayError(peer, "Tốc độ gửi gói tin vượt giới hạn.");
         return;
       }
       let msg: WsClientToServerMsg;
@@ -1319,6 +1582,11 @@ export function startCoopServer(
         return;
       }
       if (!isRecord(msg) || typeof msg.op !== "string") return;
+      if (msg.op === "ping") {
+        const sentAt = typeof msg.clientSentAt === "number" && Number.isFinite(msg.clientSentAt) ? msg.clientSentAt : nowMsg;
+        sendTo(ws, { op: "pong", clientSentAt: sentAt, serverTime: Date.now() });
+        return;
+      }
       if (msg.op === "gateway_join") {
         if (peer.gateway) {
           sendGatewayError(peer, "Gateway đã được kết nối.");
@@ -1343,11 +1611,21 @@ export function startCoopServer(
           return;
         }
         const session = peer.gateway;
+        const nextPartyCode = typeof msg.partyCode === "string"
+          ? normalizeRoomCode(msg.partyCode)
+          : session.partyCode;
+        session.partyCode = nextPartyCode;
+        grantTeleportGrace(peer.antiCheat, mapId, nowMsg, 2_000);
         if (session.mapId === mapId) {
+          session.lastPresenceAt = 0;
           gatewayMapSnapshot(peer, mapId, session.instanceId);
           return;
         }
-        if (peer.gateway.player) {
+        for (const other of gatewayPeers) {
+          other.gateway?.visiblePeers.delete(session.userId);
+        }
+        session.visiblePeers.clear();
+        if (session.player) {
           broadcastGateway(session.serverId, session.mapId, {
             op: "gateway_presence",
             action: "remove",
@@ -1357,8 +1635,9 @@ export function startCoopServer(
           });
         }
         session.mapId = mapId;
-        session.instanceId = allocateMapInstance(session.serverId, mapId, peer);
+        session.instanceId = allocateMapInstance(session.serverId, mapId, session.partyCode, peer);
         session.player = null;
+        session.lastPresenceAt = 0;
         gatewayMapSnapshot(peer, mapId, session.instanceId);
         return;
       }
@@ -1366,9 +1645,96 @@ export function startCoopServer(
         handleGatewayChat(peer, msg);
         return;
       }
+      if (msg.op === "gateway_combat_intent") {
+        const session = peer.gateway;
+        if (!session || !session.player || !isValidMapId(msg.mapId) || msg.mapId !== session.mapId) return;
+        if (!checkCombatRateLimit(peer.antiCheat, nowMsg)) {
+          sendGatewayError(peer, "Tốc độ tấn công vượt giới hạn cho phép.");
+          return;
+        }
+        const result = worldAuthority.processCombatIntent({
+          serverId: session.serverId,
+          mapId: session.mapId,
+          instanceId: session.instanceId,
+          attacker: session.player,
+          enemyUid: msg.enemyUid,
+          defId: typeof msg.defId === "string" ? msg.defId : "",
+          campId: typeof msg.campId === "string" ? msg.campId : "",
+          enemyX: msg.enemyX,
+          enemyY: msg.enemyY,
+          enemyMaxHp: msg.enemyMaxHp,
+          skillMultiplier: msg.skillMultiplier,
+        }, nowMsg);
+        if (!result.ok) {
+          sendGatewayError(peer, result.reason);
+          return;
+        }
+        const combatEvent: WsServerToClientMsg = {
+          op: "gateway_combat_event",
+          mapId: session.mapId,
+          instanceId: session.instanceId,
+          attackerId: session.userId,
+          enemyUid: msg.enemyUid,
+          defId: msg.defId,
+          damage: result.damage,
+          hp: result.hp,
+          maxHp: result.maxHp,
+          killed: result.killed,
+          x: result.x,
+          y: result.y,
+        };
+        broadcastGateway(session.serverId, session.mapId, combatEvent);
+        if (result.killed && result.grants.length > 0) {
+          for (const grant of result.grants) {
+            const ownerPeer = Array.from(gatewayPeers).find(
+              (candidate) =>
+                candidate.gateway?.serverId === session.serverId &&
+                candidate.gateway.mapId === session.mapId &&
+                candidate.gateway.instanceId === session.instanceId &&
+                candidate.gateway.userId === grant.ownerId
+            );
+            if (ownerPeer) {
+              sendTo(ownerPeer.ws, {
+                ...combatEvent,
+                grants: [grant],
+              });
+            }
+          }
+        }
+        return;
+      }
+      if (msg.op === "gateway_pickup_intent") {
+        const session = peer.gateway;
+        if (!session || !session.player || !isValidMapId(msg.mapId) || msg.mapId !== session.mapId) return;
+        const picked = worldAuthority.processPickupIntent(
+          session.serverId,
+          session.mapId,
+          session.instanceId,
+          session.userId,
+          typeof msg.grantId === "string" ? msg.grantId : "",
+          session.player.x,
+          session.player.y,
+          nowMsg
+        );
+        if (!picked.ok) {
+          sendGatewayError(peer, picked.reason);
+          return;
+        }
+        sendTo(peer.ws, {
+          op: "gateway_loot_claimed",
+          mapId: session.mapId,
+          instanceId: session.instanceId,
+          grantId: picked.grant.grantId,
+          ownerId: picked.grant.ownerId,
+          gold: picked.grant.gold,
+          xp: picked.grant.xp,
+          items: picked.grant.items,
+        });
+        return;
+      }
 
       if (msg.op === "create_room") {
-        removePeerFromRoom(peer);
+        removePeerFromRoom(peer, true);
         peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, 16) || "Chủ Phòng" : "Chủ Phòng";
         if (rooms.size >= MAX_COOP_ROOMS) {
           sendTo(ws, { op: "error", message: "Máy chủ đã đủ số phòng. Vui lòng thử lại sau." });
@@ -1378,14 +1744,18 @@ export function startCoopServer(
         if (code.length < 4 || rooms.has(code)) {
           code = generateRoomCode(6);
         }
+        const rejoinToken = randomUUID();
         const room: CoopRoom = {
           code,
           hostId: peer.id,
           members: new Map([[peer.id, peer]]),
+          rejoinTokens: new Map([[rejoinToken, { peerId: peer.id, name: peer.name, wasHost: true, disconnectedAt: null }]]),
+          cleanupTimer: null,
           createdAt: Date.now(),
         };
         rooms.set(code, room);
         peer.roomCode = code;
+        peer.rejoinToken = rejoinToken;
         sendTo(ws, {
           op: "room_ready",
           roomCode: code,
@@ -1393,18 +1763,74 @@ export function startCoopServer(
           isHost: true,
           hostId: peer.id,
           memberCount: 1,
+          rejoinToken,
         });
         return;
       }
 
+      if (msg.op === "rejoin_room") {
+        const code = normalizeRoomCode(typeof msg.roomCode === "string" ? msg.roomCode : "");
+        const token = typeof msg.rejoinToken === "string" ? msg.rejoinToken.trim() : "";
+        const room = rooms.get(code);
+        const reservation = room?.rejoinTokens.get(token);
+        if (!room || !reservation || (reservation.disconnectedAt !== null && Date.now() - reservation.disconnectedAt > roomGraceMs)) {
+          sendTo(ws, { op: "error", message: `Phiên tổ đội [${code}] đã hết hạn.` });
+          return;
+        }
+        if (room.cleanupTimer) {
+          clearTimeout(room.cleanupTimer);
+          room.cleanupTimer = null;
+        }
+        removePeerFromRoom(peer, true);
+        const staleMember = room.members.get(reservation.peerId);
+        if (staleMember && staleMember !== peer) {
+          room.members.delete(reservation.peerId);
+          staleMember.roomCode = null;
+          staleMember.rejoinToken = null;
+        }
+        peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, 16) || reservation.name : reservation.name;
+        reservation.peerId = peer.id;
+        reservation.disconnectedAt = null;
+        if (reservation.wasHost) {
+          room.hostId = peer.id;
+        }
+        room.members.set(peer.id, peer);
+        peer.roomCode = code;
+        peer.rejoinToken = token;
+        sendTo(ws, {
+          op: "room_ready",
+          roomCode: code,
+          clientId: peer.id,
+          isHost: room.hostId === peer.id,
+          hostId: room.hostId,
+          memberCount: room.members.size,
+          rejoinToken: token,
+        });
+        for (const member of room.members.values()) {
+          if (member.id !== peer.id) {
+            sendTo(member.ws, {
+              op: "peer_joined",
+              clientId: peer.id,
+              name: peer.name,
+              memberCount: room.members.size,
+            });
+          }
+        }
+        return;
+      }
+
       if (msg.op === "join_room") {
-        removePeerFromRoom(peer);
+        removePeerFromRoom(peer, true);
         peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, 16) || "Đồng Đội" : "Đồng Đội";
         const code = normalizeRoomCode(typeof msg.roomCode === "string" ? msg.roomCode : "");
         const room = rooms.get(code);
         if (!room) {
           sendTo(ws, { op: "error", message: `Phòng [${code}] không tồn tại!` });
           return;
+        }
+        if (room.cleanupTimer) {
+          clearTimeout(room.cleanupTimer);
+          room.cleanupTimer = null;
         }
         if (room.members.size >= MAX_COOP_PLAYERS) {
           sendTo(ws, {
@@ -1414,8 +1840,11 @@ export function startCoopServer(
           return;
         }
 
+        const rejoinToken = randomUUID();
         room.members.set(peer.id, peer);
+        room.rejoinTokens.set(rejoinToken, { peerId: peer.id, name: peer.name, wasHost: false, disconnectedAt: null });
         peer.roomCode = code;
+        peer.rejoinToken = rejoinToken;
 
         sendTo(ws, {
           op: "room_ready",
@@ -1424,6 +1853,7 @@ export function startCoopServer(
           isHost: false,
           hostId: room.hostId,
           memberCount: room.members.size,
+          rejoinToken,
         });
 
         for (const member of room.members.values()) {
@@ -1440,7 +1870,7 @@ export function startCoopServer(
       }
 
       if (msg.op === "leave_room") {
-        removePeerFromRoom(peer);
+        removePeerFromRoom(peer, true);
         return;
       }
 
@@ -1449,22 +1879,61 @@ export function startCoopServer(
         const room = rooms.get(peer.roomCode);
         if (!room || !isRecord(msg.packet) || typeof msg.packet.type !== "string") return;
 
+        const isRoomHost = room.hostId === peer.id;
+        if (
+          !isRoomHost &&
+          (msg.packet.type === "welcome" ||
+            msg.packet.type === "world_state" ||
+            msg.packet.type === "party_roster" ||
+            msg.packet.type === "revive_player" ||
+            msg.packet.type === "enemy_killed")
+        ) {
+          sendTo(ws, { op: "error", message: "Chỉ Chủ phòng mới có quyền phát gói đồng bộ thế giới." });
+          return;
+        }
+
         let packet = msg.packet;
-        if (msg.packet.type === "chat_message") {
-          const now = Date.now();
-          if (now - peer.lastRoomChatAt < CHAT_RATE_LIMIT_MS) {
+        if (msg.packet.type === "hit_enemy") {
+          if (!checkCombatRateLimit(peer.antiCheat, nowMsg)) return;
+          packet = {
+            ...msg.packet,
+            attackerId: peer.id,
+            rawDamage: boundedNumber(msg.packet.rawDamage, 0, 1, 100_000),
+          };
+        } else if (msg.packet.type === "enemy_killed" && isRoomHost) {
+          const authoritativeRewards = worldAuthority.rollCoopEnemyRewards(
+            typeof msg.packet.defId === "string" ? msg.packet.defId : "",
+            Array.from(room.members.keys())
+          );
+          if (authoritativeRewards) {
+            packet = {
+              ...msg.packet,
+              authoritativeRewards,
+            };
+          }
+        } else if (msg.packet.type === "chat_message") {
+          if (nowMsg - peer.lastRoomChatAt < CHAT_RATE_LIMIT_MS) {
             sendTo(ws, { op: "error", message: "Bạn đang gửi tin nhắn tổ đội quá nhanh." });
             return;
           }
-          const text = sanitizeChatText(msg.packet.text);
-          if (!text || msg.packet.channel !== "party") return;
-          peer.lastRoomChatAt = now;
+          const rawText = sanitizeChatText(msg.packet.text);
+          if (!rawText || msg.packet.channel !== "party") return;
+          const filtered = maskChatProfanity(maskBannedWords(rawText, bannedWords), bannedWords).slice(0, MAX_CHAT_LENGTH);
+          const spamReason = checkSpamGuard(peer, filtered, nowMsg);
+          if (spamReason) {
+            sendTo(ws, { op: "error", message: spamReason });
+            return;
+          }
+          peer.chatBurstTimestamps.push(nowMsg);
+          peer.lastChatText = filtered;
+          peer.lastChatTextAt = nowMsg;
+          peer.lastRoomChatAt = nowMsg;
           packet = {
             type: "chat_message",
             channel: "party",
             senderName: peer.name,
-            text,
-            sentAt: now,
+            text: filtered,
+            sentAt: nowMsg,
           };
         }
         if (typeof msg.targetId === "string") {
@@ -1483,12 +1952,14 @@ export function startCoopServer(
     });
 
     ws.on("close", () => {
+      peerByWs.delete(ws);
       leaveGateway(peer);
-      removePeerFromRoom(peer);
+      removePeerFromRoom(peer, false);
     });
     ws.on("error", () => {
+      peerByWs.delete(ws);
       leaveGateway(peer);
-      removePeerFromRoom(peer);
+      removePeerFromRoom(peer, false);
     });
   });
 
@@ -1503,6 +1974,10 @@ export function startCoopServer(
         rooms,
         close: () =>
           new Promise<void>((resClose) => {
+            clearInterval(heartbeatTimer);
+            for (const room of rooms.values()) {
+              if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
+            }
             const forceClose = setTimeout(() => {
               for (const client of wss.clients) client.terminate();
             }, 2_000);

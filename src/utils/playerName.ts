@@ -145,3 +145,39 @@ export function sanitizePlayerName(
   }
   return clean;
 }
+
+const CHAT_PROFANITY_PATTERNS: readonly RegExp[] = [
+  /\b(?:fuck(?:ing|er|ed)?|fuk|shit+|bitch(?:es)?|cunt|dick|cock|pussy|whore|slut|rape)\b/giu,
+  /\b(?:nigg(?:er|a)s?|fagg(?:ot|it)s?)\b/giu,
+  /(?:đ[iị]t\s*m[eẹ]|dit\s*me|đ[uụù]\s*m[aá]|du\s*ma|đ[eé]o\s*m[eẹ]|deo\s*me)/giu,
+  /(?:con\s*c[aặ]c|c[aá]i\s*l[oồ]n|đ[aầ]u\s*bu[oồ]i)/giu,
+  /\b(?:vcl|vkl|vl|dm|dkm|dmm|cc|cl|dit|địt|lon|loz|lồn|cac|cặc|đéo)\b/giu,
+];
+
+/**
+ * Strips control characters/HTML tags and masks Vietnamese/English profanity
+ * plus any custom server-configured banned words across all chat channels.
+ */
+export function maskChatProfanity(
+  raw: string,
+  extraBannedWords: readonly string[] = []
+): string {
+  if (typeof raw !== "string") return "";
+  let clean = raw
+    .normalize("NFC")
+    .replace(/[\p{Cc}\p{Cf}]/gu, " ")
+    .replace(/<[^>]*>/g, "")
+    .trim();
+  if (!clean) return "";
+
+  for (const pattern of CHAT_PROFANITY_PATTERNS) {
+    clean = clean.replace(pattern, (match) => "*".repeat(Math.max(2, match.length)));
+  }
+  for (const word of extraBannedWords) {
+    const token = word.trim();
+    if (!token) continue;
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    clean = clean.replace(new RegExp(escaped, "giu"), (match) => "*".repeat(Math.max(2, match.length)));
+  }
+  return clean;
+}

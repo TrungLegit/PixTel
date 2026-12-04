@@ -120,6 +120,7 @@ export class HomeScreenUI {
         void this._handleSessionSuperseded(message);
       },
     });
+    this.game.gateway.setTokenProvider(() => this.accountClient.accessToken());
     this.accountStatusEl = document.getElementById("home-account-status")!;
     this.accountFormEl = document.getElementById("home-account-form")!;
     this.accountEmailInput = document.getElementById("home-account-email") as HTMLInputElement;

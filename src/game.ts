@@ -233,6 +233,12 @@ export class PixTelOpenWorldGame {
   private netPlayerTimer = 0;
   private netWorldTimer = 0;
   private gatewayPresenceTimer = 0;
+  private netIdleKeepaliveTimer = 0;
+  private lastSentGatewaySig = "";
+  private lastSentCoopSig = "";
+  private lastSnapSample: { x: number; y: number; time: number } | null = null;
+  private lastCorrectionToastAt = 0;
+  private readonly pendingGatewayGrants = new Map<string, import("./net/protocol").AuthoritativeLootGrant>();
   private readonly reviveCooldowns = new Map<string, number>();
   downedTimer = 0;
 
@@ -290,6 +296,18 @@ export class PixTelOpenWorldGame {
           }
           this.ui.onHudUpdate();
         },
+        onReconnected: () => {
+          if (this.coop.isHost) {
+            this._sendWelcomeSnapshot();
+          } else {
+            this.coop.send({
+              type: "hello",
+              player: this._buildLocalPlayerSnapshot(),
+            });
+          }
+          this.ui.onToast(`🔄 Đã kết nối lại phòng Co-op [${this.coop.roomCode}].`, "good");
+          this.ui.onHudUpdate();
+        },
       },
       customWsFactory
     );
@@ -299,12 +317,18 @@ export class PixTelOpenWorldGame {
     this.gateway = new GameGatewayClient({
       onStatus: (status, detail) => {
         this.ui.onGatewayStatus?.(status, detail);
-        if (status === "offline") this.publicPlayers.clear();
+        if (status === "offline") {
+          this.publicPlayers.clear();
+          this.pendingGatewayGrants.clear();
+        }
         if (this.running) this.ui.onHudUpdate();
       },
       onReady: (server, mapId, _instanceId, players, messages) => {
         this.publicPlayers.clear();
         for (const player of players) this._upsertPublicPlayer(player);
+        if (this.running) {
+          this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+        }
         this.ui.onGatewayReady?.(server, mapId, messages);
         if (this.running) this.ui.onHudUpdate();
       },
@@ -317,6 +341,42 @@ export class PixTelOpenWorldGame {
         if (this.running) this.ui.onHudUpdate();
       },
       onChat: (message) => this.ui.onGatewayChat?.(message),
+      onCorrection: (x, y, mapId, reason) => {
+        if (mapId === this.currentMapId && this.running) {
+          this.player.x = x;
+          this.player.y = y;
+          this._snapCamera();
+          if (this.time - this.lastCorrectionToastAt > 2.5) {
+            this.lastCorrectionToastAt = this.time;
+            this.ui.onToast(`🛡 ${reason}`, "warn");
+          }
+        }
+      },
+      onCombatEvent: (event) => {
+        if (event.mapId !== this.currentMapId) return;
+        const enemy = this.spawner.enemies.find((e) => e.uid === event.enemyUid);
+        if (enemy && event.attackerId !== this.gateway.accountId) {
+          enemy.hp = Math.max(0, Math.min(enemy.maxHp, event.hp));
+          enemy.hitFlash = 0.12;
+        }
+        if (event.killed && event.grants) {
+          for (const grant of event.grants) {
+            this.pendingGatewayGrants.set(grant.grantId, grant);
+            this.gateway.sendPickupIntent(this.currentMapId, grant.grantId, this.player.x, this.player.y);
+          }
+        }
+      },
+      onLootClaimed: (reward) => {
+        this.pendingGatewayGrants.delete(reward.grantId);
+        if (reward.gold > 0) this.inv.gold += reward.gold;
+        if (reward.xp > 0) this.gainXp(reward.xp);
+        for (const it of reward.items) {
+          this.inv.addItem(it.defId, it.qty, it.enhanceLevel ?? 0);
+        }
+        if (this.running) {
+          this.ui.onHudUpdate();
+        }
+      },
       onError: (message) => {
         this.ui.onGatewayError?.(message);
         if (this.running) this.ui.onToast(message, "warn");
@@ -745,6 +805,7 @@ export class PixTelOpenWorldGame {
     ];
 
     this.recalcPlayerStats(false);
+    this._resetNetSnapshotSigs();
     this._syncMapState();
     this._snapCamera();
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
@@ -807,6 +868,7 @@ export class PixTelOpenWorldGame {
       this.coop.playerName = cleanName;
     }
     this.recalcPlayerStats(false);
+    this._resetNetSnapshotSigs();
     this._syncMapState();
     this._snapCamera();
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
@@ -951,6 +1013,7 @@ export class PixTelOpenWorldGame {
     this.recalcPlayerStats(false);
     this.player.hp = Math.min(this.player.maxHp, Math.max(10, data.player.hp));
 
+    this._resetNetSnapshotSigs();
     this._syncMapState();
     this._snapCamera();
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
@@ -1373,7 +1436,9 @@ export class PixTelOpenWorldGame {
 
   async hostCoopSession(opts?: { mode?: "webrtc" | "ws"; roomCode?: string; wsUrl?: string }): Promise<string> {
     this.remotePlayers.clear();
+    this._resetNetSnapshotSigs();
     const code = await this.coop.hostRoom(opts);
+    this.gateway.setPartyCode(code);
     this.ui.onToast(`🌟 Đã mở phòng Co-op [${code}]! Gửi mã cho bạn bè vào chung nhé!`, "epic");
     this.ui.onHudUpdate();
     return code;
@@ -1381,7 +1446,9 @@ export class PixTelOpenWorldGame {
 
   async joinCoopSession(code: string, opts?: { mode?: "webrtc" | "ws"; wsUrl?: string }): Promise<string> {
     this.remotePlayers.clear();
+    this._resetNetSnapshotSigs();
     const joined = await this.coop.joinRoom(code, opts);
+    this.gateway.setPartyCode(joined);
     this.coop.send({
       type: "hello",
       player: this._buildLocalPlayerSnapshot(),
@@ -1394,6 +1461,7 @@ export class PixTelOpenWorldGame {
   leaveCoopSession() {
     if (this.player.downed) this._respawnPlayerAfterDefeat();
     this.coop.disconnect();
+    this.gateway.setPartyCode("");
     this.remotePlayers.clear();
     this.reviveCooldowns.clear();
     this.ui.onToast("Đã rời phòng Co-op và quay về chế độ Đơn.", "info");
@@ -1491,8 +1559,19 @@ export class PixTelOpenWorldGame {
         : null;
     }
 
+    let vx = 0;
+    let vy = 0;
+    if (this.lastSnapSample) {
+      const elapsed = Math.max(0.016, this.time - this.lastSnapSample.time);
+      vx = Math.round(Math.max(-360, Math.min(360, (p.x - this.lastSnapSample.x) / elapsed)));
+      vy = Math.round(Math.max(-360, Math.min(360, (p.y - this.lastSnapSample.y) / elapsed)));
+    }
+    this.lastSnapSample = { x: p.x, y: p.y, time: this.time };
+
     return {
       id: this.coop.localId,
+      ...(this.gateway.accountId ? { accountId: this.gateway.accountId } : {}),
+      mapId: this.currentMapId,
       name: this.coop.playerName,
       isHost: this.coop.isHost,
       classId: p.classId,
@@ -1501,6 +1580,8 @@ export class PixTelOpenWorldGame {
       maxHp: p.maxHp,
       x: Math.round(p.x * 10) / 10,
       y: Math.round(p.y * 10) / 10,
+      vx,
+      vy,
       facing: p.facing < 0 ? -1 : 1,
       facingDir: p.facingDir,
       aimAngle: Math.round(p.aimAngle * 100) / 100,
@@ -1621,7 +1702,9 @@ export class PixTelOpenWorldGame {
 
     const existing = this.remotePlayers.get(snap.id);
     if (existing) {
-      const jumped = Math.hypot(snap.x - existing.renderX, snap.y - existing.renderY) > 96;
+      const jumped =
+        existing.snap.mapId !== snap.mapId ||
+        Math.hypot(snap.x - existing.renderX, snap.y - existing.renderY) > 220;
       existing.snap = snap;
       if (jumped) {
         existing.renderX = snap.x;
@@ -1656,7 +1739,9 @@ export class PixTelOpenWorldGame {
     }).join("|");
     const existing = this.publicPlayers.get(snap.id);
     if (existing) {
-      const jumped = Math.hypot(snap.x - existing.renderX, snap.y - existing.renderY) > 96;
+      const jumped =
+        existing.snap.mapId !== snap.mapId ||
+        Math.hypot(snap.x - existing.renderX, snap.y - existing.renderY) > 220;
       existing.snap = snap;
       if (jumped) {
         existing.renderX = snap.x;
@@ -1940,7 +2025,14 @@ export class PixTelOpenWorldGame {
       const waveR = pkt.isWorldBoss ? 480 : pkt.isBoss ? 260 : 62;
       this.colorSys.triggerWave(pkt.x, pkt.y, waveR, pkt.isBoss ? 280 : 180);
 
-      if (edef) {
+      const serverReward = pkt.authoritativeRewards?.[this.coop.localId];
+      if (serverReward) {
+        if (serverReward.xp > 0) this.gainXp(serverReward.xp);
+        if (serverReward.gold > 0) this.spawner.spawnGoldLoot(pkt.x, pkt.y, serverReward.gold);
+        for (const d of serverReward.items) {
+          this.spawner.spawnItemLoot(pkt.x, pkt.y, d.defId, d.qty, d.enhanceLevel ?? 0);
+        }
+      } else if (edef) {
         this.gainXp(edef.xp);
         const [gMin, gMax] = edef.gold;
         const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
@@ -2018,33 +2110,71 @@ export class PixTelOpenWorldGame {
     }
   }
 
-  /** Advances Gateway presence, Co-op state sync and 60FPS remote interpolation. */
+  /** Advances Gateway presence, Co-op state sync and 60FPS velocity-assisted remote interpolation. */
   tickNetwork(dt: number) {
     if (!this.running) return;
 
-    for (const rp of [...this.remotePlayers.values(), ...this.publicPlayers.values()]) {
-      const alpha = Math.min(1, dt * 14);
-      rp.renderX += (rp.snap.x - rp.renderX) * alpha;
-      rp.renderY += (rp.snap.y - rp.renderY) * alpha;
+    const blendAlpha = 1 - Math.exp(-16 * dt);
+    for (const [id, rp] of this.remotePlayers) {
+      if (this.time - rp.lastSeen > 25) {
+        this.remotePlayers.delete(id);
+        continue;
+      }
+      const predAge = Math.min(0.11, Math.max(0, this.time - rp.lastSeen));
+      const targetX = rp.snap.x + (rp.snap.vx ?? 0) * predAge;
+      const targetY = rp.snap.y + (rp.snap.vy ?? 0) * predAge;
+      rp.renderX += (targetX - rp.renderX) * blendAlpha;
+      rp.renderY += (targetY - rp.renderY) * blendAlpha;
+    }
+    for (const [id, rp] of this.publicPlayers) {
+      if (this.time - rp.lastSeen > 25) {
+        this.publicPlayers.delete(id);
+        continue;
+      }
+      const predAge = Math.min(0.11, Math.max(0, this.time - rp.lastSeen));
+      const targetX = rp.snap.x + (rp.snap.vx ?? 0) * predAge;
+      const targetY = rp.snap.y + (rp.snap.vy ?? 0) * predAge;
+      rp.renderX += (targetX - rp.renderX) * blendAlpha;
+      rp.renderY += (targetY - rp.renderY) * blendAlpha;
     }
 
-    if (this.gateway.status === "connected") {
+    const gatewayConnected = this.gateway.status === "connected";
+    const coopConnected = this.coop.isConnected;
+    if (!gatewayConnected && !coopConnected) return;
+
+    const snap = this._buildLocalPlayerSnapshot();
+    const equipSig = EQUIP_SLOTS.map((s) => snap.equip[s]?.defId ?? "-").join(",");
+    const sig = `${snap.mapId}:${snap.x}:${snap.y}:${snap.facing}:${snap.facingDir}:${snap.animState}:${snap.attackKind}:${snap.level}:${snap.hp}:${snap.downed ? 1 : 0}:${snap.shieldGuard ? 1 : 0}:${snap.aegisActive ? 1 : 0}:${snap.buffActive ? 1 : 0}:${equipSig}`;
+
+    this.netIdleKeepaliveTimer += dt;
+    const keepaliveDue = this.netIdleKeepaliveTimer >= 1.0;
+
+    if (gatewayConnected) {
       this.gatewayPresenceTimer += dt;
-      if (this.gatewayPresenceTimer >= 0.1) {
+      const gatewayChanged = sig !== this.lastSentGatewaySig;
+      if ((gatewayChanged && this.gatewayPresenceTimer >= 0.08) || keepaliveDue) {
         this.gatewayPresenceTimer = 0;
-        this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+        this.lastSentGatewaySig = sig;
+        this.gateway.sendPresence(snap, this.currentMapId);
       }
     }
 
-    if (!this.coop.isConnected) return;
+    if (!coopConnected) {
+      if (keepaliveDue) this.netIdleKeepaliveTimer = 0;
+      return;
+    }
+
     this.netPlayerTimer += dt;
-    if (this.netPlayerTimer >= 0.05) {
+    const coopChanged = sig !== this.lastSentCoopSig;
+    if ((coopChanged && this.netPlayerTimer >= 0.05) || keepaliveDue) {
       this.netPlayerTimer = 0;
+      this.lastSentCoopSig = sig;
       this.coop.send({
         type: "player_state",
-        player: this._buildLocalPlayerSnapshot(),
+        player: snap,
       });
     }
+    if (keepaliveDue) this.netIdleKeepaliveTimer = 0;
 
     if (this.coop.isHost) {
       this.netWorldTimer += dt;
@@ -2955,6 +3085,26 @@ export class PixTelOpenWorldGame {
     this._update(dt);
   }
 
+  /** Returns current-map remote Co-op and Gateway players deduplicated across transports. */
+  getRenderablePeers(): RemotePlayerRuntime[] {
+    const seenAccountIds = new Set<string>();
+    const seenCoopNames = new Set<string>();
+    const renderablePeers: RemotePlayerRuntime[] = [];
+    for (const rp of this.remotePlayers.values()) {
+      if (rp.snap.mapId && rp.snap.mapId !== this.currentMapId) continue;
+      renderablePeers.push(rp);
+      if (rp.snap.accountId) seenAccountIds.add(rp.snap.accountId);
+      seenCoopNames.add(rp.snap.name.toLowerCase());
+    }
+    for (const rp of this.publicPlayers.values()) {
+      if (rp.snap.mapId && rp.snap.mapId !== this.currentMapId) continue;
+      if (rp.snap.accountId && seenAccountIds.has(rp.snap.accountId)) continue;
+      if (this.coop.isConnected && seenCoopNames.has(rp.snap.name.toLowerCase())) continue;
+      renderablePeers.push(rp);
+    }
+    return renderablePeers;
+  }
+
   private _makeCombatContext(): CombatContext {
     const isGuest = this.coop.isConnected && !this.coop.isHost;
     const coopTargets =
@@ -3004,6 +3154,24 @@ export class PixTelOpenWorldGame {
           this.coop.send({
             type: "enemy_killed",
             ...kill,
+          });
+        }
+      },
+      onGatewayHitEnemy: ({ enemy, element }) => {
+        if (this.gateway.status === "connected" && !isGuest) {
+          this.gateway.sendCombatIntent({
+            mapId: this.currentMapId,
+            enemyUid: enemy.uid,
+            defId: enemy.defId,
+            campId: enemy.campId,
+            enemyX: enemy.x,
+            enemyY: enemy.y,
+            enemyMaxHp: enemy.maxHp,
+            isBoss: enemy.isBoss,
+            isWorldBoss: enemy.isWorldBoss,
+            attackKind: this.player.attackAnimKind || "punch_1",
+            skillMultiplier: 1,
+            element,
           });
         }
       },
@@ -3179,6 +3347,11 @@ export class PixTelOpenWorldGame {
     this.ui.onHudUpdate();
   }
 
+  private _resetNetSnapshotSigs() {
+    this.lastSentGatewaySig = "";
+    this.lastSentCoopSig = "";
+  }
+
   private _applyReviveBroadcast(targetId: string, reviverName: string) {
     if (targetId === this.coop.localId) {
       this._reviveLocalPlayer();
@@ -3190,6 +3363,7 @@ export class PixTelOpenWorldGame {
       target.snap.downed = false;
       target.snap.hp = Math.max(1, Math.round(target.snap.maxHp * 0.35));
     }
+    this._resetNetSnapshotSigs();
     this.ui.onHudUpdate();
   }
 
@@ -3199,6 +3373,7 @@ export class PixTelOpenWorldGame {
     this.player.hp = Math.max(1, Math.round(this.player.maxHp * 0.35));
     this.player.stamina = Math.round(this.player.maxStamina * 0.35);
     this.player.invuln = 3;
+    this._resetNetSnapshotSigs();
     this.recalcPlayerStats(true);
     this.saveGame(false);
   }
@@ -3594,6 +3769,12 @@ export class PixTelOpenWorldGame {
     this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
     this.currentMapId = this.world.mapId ?? this.currentBiome;
     this._markMapDiscovered(this.currentMapId);
+    this._resetNetSnapshotSigs();
+    if (this.gateway.status === "connected" && this.gateway.mapId !== this.currentMapId) {
+      this.publicPlayers.clear();
+      this.pendingGatewayGrants.clear();
+      this.gateway.selectMap(this.currentMapId);
+    }
   }
 
   private _markMapDiscovered(mapId: MapId) {
@@ -4665,8 +4846,8 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Remote Co-op Party Heroes (2-4 Players, Y-sorted with full 5-slot Paper-Doll + Nameplate!)
-    for (const rp of [...this.remotePlayers.values(), ...this.publicPlayers.values()]) {
+    // Remote Co-op & Public Gateway Heroes (map-filtered & deduplicated with full 5-slot Paper-Doll + Nameplate!)
+    for (const rp of this.getRenderablePeers()) {
       const rs = rp.snap;
       const sx = Math.round(rp.renderX - camX);
       const sy = Math.round(rp.renderY - camY);

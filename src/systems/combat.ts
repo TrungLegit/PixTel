@@ -93,6 +93,11 @@ export interface CombatContext {
     isBoss: boolean;
     isWorldBoss: boolean;
   }) => void;
+  onGatewayHitEnemy?: (hit: {
+    enemy: EnemyEntity;
+    rawDamage: number;
+    element?: ElementType;
+  }) => void;
   onCoopReactionVfx?: (rx: { x: number; y: number; tag: string; color: string }) => void;
   stats: {
     kills: number;
@@ -2706,6 +2711,7 @@ export class CombatSystem {
     if (e.isBoss && ctx.onBossLockTrigger && !ctx.getBossLock?.()) {
       ctx.onBossLockTrigger(e);
     }
+    ctx.onGatewayHitEnemy?.({ enemy: e, rawDamage, element });
 
     const edef = ENEMIES[e.defId];
     const normEl = element ? normalizeElement(element) : undefined;

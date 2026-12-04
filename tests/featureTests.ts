@@ -85,6 +85,7 @@ import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } fro
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
 import { GameGatewayClient } from "../src/net/gameGatewayClient";
 import { runAuthTestSuite } from "./authTests";
+import { runMultiplayerTestSuite } from "./multiplayerTests";
 import { getChatConnectionLabel, getChatUnavailableMessage } from "../src/ui/ChatPanel";
 import { WS_PROTOCOL_VERSION, type PlayerNetSnapshot, type WsServerToClientMsg } from "../src/net/protocol";
 import {
@@ -4730,6 +4731,7 @@ async function runAsyncSuitesAndPrint() {
   }
 
   await runAuthTestSuite(results);
+  await runMultiplayerTestSuite(results, () => makeMockCanvas() as unknown as HTMLCanvasElement);
 
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");

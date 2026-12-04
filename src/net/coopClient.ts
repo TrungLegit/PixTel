@@ -8,8 +8,9 @@ import {
   type WsClientToServerMsg,
   type WsServerToClientMsg,
 } from "./protocol";
-import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
+import { DEFAULT_HERO_NAME, maskChatProfanity, sanitizePlayerName } from "../utils/playerName";
 import { sfx, type SpatialSfxKind } from "../audio/chiptuneSynth";
+import { NetTelemetry } from "./netTelemetry";
 
 export type CoopConnectionStatus = "offline" | "connecting" | "connected" | "error";
 
@@ -18,6 +19,7 @@ export interface CoopClientCallbacks {
   onPacket: (fromId: string, packet: NetGamePacket) => void;
   onPeerJoined: (peerId: string) => void;
   onPeerLeft: (peerId: string) => void;
+  onReconnected?: () => void;
 }
 
 export interface WebSocketLike {
@@ -53,6 +55,7 @@ export class CoopClient {
   isHost = false;
   hostId = "";
   wsServerUrl = DEFAULT_WS_SERVER_URL;
+  readonly telemetry = new NetTelemetry();
 
   private cb: CoopClientCallbacks;
   private wsFactory: WebSocketFactory;
@@ -66,7 +69,9 @@ export class CoopClient {
 
   // WebSocket state
   private ws: WebSocketLike | null = null;
-  private wsIntent: { op: "create_room" | "join_room"; code: string } | null = null;
+  private wsIntent: { op: "create_room" | "join_room" | "rejoin_room"; code: string; rejoinToken?: string } | null = null;
+  private rejoinToken = "";
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
   private wsRetryTimer: ReturnType<typeof setTimeout> | null = null;
   private wsRetryAttempt = 0;
   private wsRetryAfterMs = 0;
@@ -202,35 +207,52 @@ export class CoopClient {
   /** Sends a game packet to Host (if Guest) or broadcasts to all Guests (if Host), or to a specific `targetId`. */
   send(packet: NetGamePacket, targetId?: string) {
     if (this.status !== "connected") return;
+    const outbound: NetGamePacket =
+      packet.type === "chat_message"
+        ? { ...packet, text: maskChatProfanity(packet.text).slice(0, 240) }
+        : packet;
 
     if (this.mode === "ws") {
       if (!this.ws || this.ws.readyState !== 1) return;
       const env: WsClientToServerMsg = {
         op: "relay",
         targetId: targetId ?? (this.isHost ? undefined : this.hostId),
-        packet,
+        packet: outbound,
       };
-      this.ws.send(JSON.stringify(env));
+      const encoded = JSON.stringify(env);
+      this.telemetry.recordTx(encoded.length);
+      this.ws.send(encoded);
       return;
     }
 
     // WebRTC PeerJS mode
+    const approxBytes = JSON.stringify(outbound).length;
     if (this.isHost) {
       if (targetId) {
         const c = this.guestConns.get(targetId);
-        if (c?.open) c.send(packet);
+        if (c?.open) {
+          this.telemetry.recordTx(approxBytes);
+          c.send(outbound);
+        }
       } else {
         for (const c of this.guestConns.values()) {
-          if (c.open) c.send(packet);
+          if (c.open) {
+            this.telemetry.recordTx(approxBytes);
+            c.send(outbound);
+          }
         }
       }
     } else if (this.hostConn?.open) {
-      this.hostConn.send(packet);
+      this.telemetry.recordTx(approxBytes);
+      this.hostConn.send(outbound);
     }
   }
 
   disconnect() {
     this.wsIntent = null;
+    this.rejoinToken = "";
+    this.stopWsPingLoop();
+    this.telemetry.reset();
     if (this.wsRetryTimer !== null) clearTimeout(this.wsRetryTimer);
     this.wsRetryTimer = null;
     if (!this.wsInitialSettled) {
@@ -302,8 +324,31 @@ export class CoopClient {
     return u.toString();
   }
 
+  private startWsPingLoop() {
+    this.stopWsPingLoop();
+    this.pingTimer = setInterval(() => {
+      if (this.ws?.readyState === 1) {
+        const msg: WsClientToServerMsg = { op: "ping", clientSentAt: Date.now() };
+        const encoded = JSON.stringify(msg);
+        this.telemetry.recordTx(encoded.length);
+        this.ws.send(encoded);
+      }
+    }, 5_000);
+    if (typeof this.pingTimer === "object" && this.pingTimer && "unref" in this.pingTimer) {
+      (this.pingTimer as { unref(): void }).unref();
+    }
+  }
+
+  private stopWsPingLoop() {
+    if (this.pingTimer !== null) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+  }
+
   private _connectWs(op: "create_room" | "join_room", code: string): Promise<string> {
     return new Promise((resolve, reject) => {
+      this.rejoinToken = "";
       this.wsIntent = { op, code };
       this.wsRetryAttempt = 0;
       this.wsRetryAfterMs = 0;
@@ -328,30 +373,43 @@ export class CoopClient {
 
       sock.onopen = () => {
         const hello: WsClientToServerMsg =
-          intent.op === "create_room"
-            ? { op: "create_room", roomCode: intent.code, name: this.playerName }
-            : { op: "join_room", roomCode: intent.code, name: this.playerName };
-        sock.send(JSON.stringify(hello));
+          intent.op === "rejoin_room" && intent.rejoinToken
+            ? { op: "rejoin_room", roomCode: intent.code, rejoinToken: intent.rejoinToken, name: this.playerName }
+            : intent.op === "create_room"
+              ? { op: "create_room", roomCode: intent.code, name: this.playerName }
+              : { op: "join_room", roomCode: intent.code, name: this.playerName };
+        const encoded = JSON.stringify(hello);
+        this.telemetry.recordTx(encoded.length);
+        sock.send(encoded);
       };
 
       sock.onmessage = (ev) => {
+        const rawText = String(ev.data);
+        this.telemetry.recordRx(rawText.length);
         let msg: WsServerToClientMsg;
         try {
-          msg = JSON.parse(String(ev.data)) as WsServerToClientMsg;
+          msg = JSON.parse(rawText) as WsServerToClientMsg;
         } catch {
           return;
         }
 
-        if (msg.op === "room_ready") {
+        if (msg.op === "pong") {
+          this.telemetry.recordRtt(Date.now() - msg.clientSentAt);
+        } else if (msg.op === "room_ready") {
+          const isReconnect = this.wsInitialSettled;
           this.roomCode = msg.roomCode;
           this.localId = msg.clientId;
           this.isHost = msg.isHost;
           this.hostId = msg.hostId;
+          if (msg.rejoinToken) this.rejoinToken = msg.rejoinToken;
           this.wsRetryAttempt = 0;
           this.wsRetryAfterMs = 0;
-          this.wsIntent = { op: msg.isHost ? "create_room" : "join_room", code: msg.roomCode };
+          this.wsIntent = this.rejoinToken
+            ? { op: "rejoin_room", code: msg.roomCode, rejoinToken: this.rejoinToken }
+            : { op: msg.isHost ? "create_room" : "join_room", code: msg.roomCode };
           if (this.wsRetryTimer !== null) clearTimeout(this.wsRetryTimer);
           this.wsRetryTimer = null;
+          this.startWsPingLoop();
           if (!this.wsInitialSettled) {
             this.wsInitialSettled = true;
             this.wsInitialResolve?.(msg.roomCode);
@@ -362,6 +420,9 @@ export class CoopClient {
             "connected",
             `Phòng ${msg.roomCode} (${msg.isHost ? "Chủ phòng" : "Thành viên"} · ${msg.memberCount}/${MAX_COOP_PLAYERS})`
           );
+          if (isReconnect) {
+            this.cb.onReconnected?.();
+          }
         } else if (msg.op === "peer_joined") {
           this.cb.onPeerJoined(msg.clientId);
         } else if (msg.op === "peer_left") {
@@ -379,6 +440,7 @@ export class CoopClient {
           sock.close();
         } else if (msg.op === "error") {
           this._setStatus("error", msg.message);
+          this.rejoinToken = "";
           this.wsIntent = null;
           if (!this.wsInitialSettled) {
             this.wsInitialSettled = true;
@@ -395,6 +457,7 @@ export class CoopClient {
       };
 
       sock.onclose = () => {
+        this.stopWsPingLoop();
         if (this.ws === sock) {
           this.ws = null;
           if (!this.wsIntent) return;
@@ -470,18 +533,23 @@ export class CoopClient {
         conn.on("data", (raw) => {
           const pkt = raw as NetGamePacket;
           if (!pkt || typeof pkt !== "object" || !("type" in pkt)) return;
-          this._emitPeerPacket(conn.peer, pkt);
+          const sanitized: NetGamePacket =
+            pkt.type === "chat_message"
+              ? { ...pkt, text: maskChatProfanity(pkt.text).slice(0, 240) }
+              : pkt;
+          this.telemetry.recordRx(JSON.stringify(sanitized).length);
+          this._emitPeerPacket(conn.peer, sanitized);
           // Relay common broadcast events from one Guest to other Guests!
           if (
-            pkt.type === "player_state" ||
-            pkt.type === "hero_fx" ||
-            pkt.type === "waypoint_unlocked" ||
-            pkt.type === "ping_beacon" ||
-            pkt.type === "chat_message"
+            sanitized.type === "player_state" ||
+            sanitized.type === "hero_fx" ||
+            sanitized.type === "waypoint_unlocked" ||
+            sanitized.type === "ping_beacon" ||
+            sanitized.type === "chat_message"
           ) {
             for (const [otherId, otherConn] of this.guestConns) {
               if (otherId !== conn.peer && otherConn.open) {
-                otherConn.send(pkt);
+                otherConn.send(sanitized);
               }
             }
           }
@@ -556,7 +624,12 @@ export class CoopClient {
         conn.on("data", (raw) => {
           const pkt = raw as NetGamePacket;
           if (!pkt || typeof pkt !== "object" || !("type" in pkt)) return;
-          this._emitPeerPacket(hostPeerId, pkt);
+          const sanitized: NetGamePacket =
+            pkt.type === "chat_message"
+              ? { ...pkt, text: maskChatProfanity(pkt.text).slice(0, 240) }
+              : pkt;
+          this.telemetry.recordRx(JSON.stringify(sanitized).length);
+          this._emitPeerPacket(hostPeerId, sanitized);
         });
 
         conn.on("close", () => {

@@ -9,10 +9,13 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8` — Sửa lỗi & hoàn thiện Đăng nhập tài khoản (PR 1 `fix/auth-account-session`), chuẩn bị hoàn thiện Multiplayer (PR 2) & tiếp tục Phase 4
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8` — Hoàn thiện Phase ƯU TIÊN Đăng nhập tài khoản (PR 1 `fix/auth-account-session`) + Multiplayer & Server Authority (PR 2 `fix/multiplayer-sync-authority`), sẵn sàng bước tiếp Phase 4 / Trade / Bang Hội
 - **Mốc code trên `main`:** Combat Rhythm `3692b71`, tích hợp Phase 4 map/Gateway (`43c5e18`), sửa CI lockfile (`c533da3`), chuẩn hóa Render/API config & đồng bộ BƯỚC 0 (`2026-12-04`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **PHASE ƯU TIÊN (PR 2 `fix/multiplayer-sync-authority`) — Multiplayer Đồng Bộ, Reconnect, Heartbeat, Server Authority, AOI & Telemetry:**
+    - Khắc phục `MP-01..06`: đồng bộ ngay presence sau chuyển map (`lastPresenceAt = 0`) & load save; `CoopClient` + server `rejoinToken`/`rejoin_room` grace `45s` bảo toàn mã phòng và quyền Chủ phòng; mở rộng đủ 31 `HeroAttackKind`, nội suy bù vận tốc `vx`/`vy`, lọc chéo map & chống trùng Co-op/Gateway (`getRenderablePeers`); heartbeat WebSocket `ping`/`pong` + timeout dọn bóng ma; `server/antiCheat.ts` + `server/worldAuthority.ts` (kiểm tra map walkable/tốc độ + rubber-band `gateway_correction`, combat & loot grant nguyên tử một lần chống nhặt trùng, chặn Guest giả mạo `world_state`/`enemy_killed`/`welcome`); `allocateMapInstance` gom party theo `partyCode` (`<= 20`/instance); Chat `party` Gateway + `maskChatProfanity` + chống spam dồn/lặp; AOI hysteresis `640/700px`, tiết lưu đứng yên `1 Hz` (`lastSentGatewaySig`/`lastSentCoopSig`), và đo `RTT`/`tx/rx KB/s` qua `NetTelemetry` + `/status`.
+    - Kiểm chứng bởi suite mới `tests/multiplayerTests.ts` (**34/34** tổng suite) và mô phỏng 12 client đồng thời `scripts/simMultiplayerLoad.ts` (`npm run test:multiplayer`: giảm **54.5%** gói presence nhờ AOI, `0` dupe loot, `0` drops dưới jitter `191ms RTT`, `0` bóng ma sau chaos disconnect).
   - **PHASE ƯU TIÊN (PR 1 `fix/auth-account-session`) — Tài Khoản, Phiên Đăng Nhập, Nâng Cấp Guest & Bảo Mật:**
     - Chẩn đoán & tái hiện trực tiếp 14 lỗi Auth/Multiplayer trong `docs/MULTIPLAYER_AUTH_DIAG.md` và kiểm tra `.env` / CORS / Supabase Auth / RLS.
     - Sửa bug `emailRedirectTo` (`./` -> `resolveAuthRedirectUrl()`), chuyển lưu phiên sang `localStorage` kèm di trú 1 lần từ `sessionStorage`, lắng nghe `onAuthStateChange` làm mới token chủ động (`<= 60s`), dừng vòng lặp `401` (`session_expired`), bổ sung Quên / Đặt lại mật khẩu (`PASSWORD_RECOVERY`) & Gửi lại email xác nhận, tự động nâng cấp save Guest lên Tài khoản (`promoteGuestToAccount`), bỏ khóa nút Play khi khôi phục nền, bổ sung `X-Session-Lease` chặn ghi đè save khi đăng nhập trùng (đá phiên Gateway cũ `session_kicked`) và rate limit IP/account (`429 Retry-After`).
@@ -90,6 +93,36 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 14:53] — Antigravity — PHASE ƯU TIÊN PR 2 (`fix/multiplayer-sync-authority`): Hoàn Thiện Multiplayer, Reconnect, Server Authority, AOI & Mô Phỏng 12 Client
+- **Commit / Branch:** `fix/multiplayer-sync-authority` (stack từ PR 1 `fix/auth-account-session` @ `4ee81f8`)
+- **Giai đoạn / Version:** `PIXTEL v3.8` — Phase Ưu Tiên (PR 2/2: Multiplayer Sync, Authority, Anti-Cheat, Chat & Performance)
+- **Đã làm (Done):**
+  - **Tổng hợp 14 lỗi tìm thấy -> nguyên nhân gốc -> cách sửa (PR 1 + PR 2):**
+    - `CFG-01`: Vite `base: "./"` tạo `emailRedirectTo = https://trunglegit.github.io./` -> sửa bằng `resolveAuthRedirectUrl()` (`src/config/api.ts`).
+    - `CFG-02`: Thiếu `requireApiBase()`, loopback `::1` & xóa `JWT_SECRET` dư -> đồng bộ `src/config/api.ts`, `cloudSaveClient.ts`, `gameGatewayClient.ts`, `.env.example`.
+    - `AUTH-01`: Phiên nằm ở `sessionStorage` mất khi mở tab/link email; JWT refresh không đồng bộ Gateway; `401` retry vô tận -> lưu `localStorage` + di trú 1 lần, `onAuthStateChange` đẩy token sang Gateway, làm mới chủ động `<= 60s`, dừng loop với trạng thái `session_expired`.
+    - `AUTH-02`: Thiếu Quên/Đặt lại mật khẩu (`PASSWORD_RECOVERY`), Gửi lại email xác nhận & bắt sai email trùng `identities: []` -> bổ sung đủ UI + API trong `AccountClient`, `HomeScreen`, `index.html`, `style.css`.
+    - `AUTH-03`: Đăng ký/đăng nhập từ Guest làm rơi save -> `promoteGuestToAccount()` chuyển save & hidden unlocks sang tài khoản + hỗ trợ đồng bộ cloud.
+    - `AUTH-04`: Khóa nút Play tới 90–180s & lỗi tiếng Anh thô -> bỏ khóa nút Khách/Play khi khôi phục nền, chuẩn hóa thông báo tiếng Việt.
+    - `AUTH-05`: Đăng nhập trùng khóa tab 2 & tab cũ ghi đè save -> `POST /api/session/claim` cấp `X-Session-Lease` đá Gateway cũ (`session_kicked`) và chặn save cũ bằng `409 SESSION_SUPERSEDED`.
+    - `AUTH-06`: Thiếu rate limit Auth/WS -> `SlidingWindowRateLimiter` (`429 Retry-After`) trên REST & WS auth + thoát wildcard `ilike`.
+    - `MP-01`: `gateway_select_map` không reset `lastPresenceAt` làm rơi presence đầu ở map mới -> reset `session.lastPresenceAt = 0`, gọi `gateway.selectMap` trong `loadSavedGame`, tự bắn presence ở `gateway_ready`/`gateway_map`.
+    - `MP-02`: Co-op WS rớt mạng làm đổi `roomCode` & mất Host -> `rejoinToken` / `rejoin_room` với `roomGraceMs: 45s` khôi phục đúng mã phòng, quyền Chủ phòng & đồng bộ lại `hello`/`welcome`.
+    - `MP-03`: `VALID_ATTACK_KINDS` thiếu 12/31 đòn đánh; thiếu `mapId`/`accountId`/`vx`/`vy`; trùng nhân vật Co-op+Gateway -> đủ 31 `HeroAttackKind`, nội suy bù vận tốc `blendAlpha + vx/vy`, `getRenderablePeers()` lọc chéo map & deduplicate theo `accountId`; tách `lastSentGatewaySig` / `lastSentCoopSig` trong `src/game.ts` tránh bỏ sót state transition sau revive/map switch.
+    - `MP-04`: Không dọn socket câm (half-open) -> server heartbeat WS `ping`/`pong` + timeout dọn phòng/Gateway và quét `lastSeen` phía client (`0` bóng ma).
+    - `MP-05`: Chưa có kiểm tra vị trí/tốc độ/combat/loot server-authoritative -> thêm `server/antiCheat.ts` (`WorldMap.isBlocked`, bounds, `520 px/s`, `65 pkt/s`, combat `100ms` CD, `gateway_correction` rubber-band) & `server/worldAuthority.ts` (`gateway_combat_intent`, loot grant nguyên tử `gateway_pickup_intent`, Co-op `authoritativeRewards` + chặn Guest giả mạo `world_state`/`enemy_killed`/`welcome`).
+    - `MP-06`: Party bị tách instance; chat Party chưa lọc thô tục/anti-spam; thiếu AOI & telemetry -> `allocateMapInstance` gom theo `partyCode` (`<= 20`/instance); `maskChatProfanity` + anti-spam burst/repeat; `AOI` hysteresis `640/700px`; tiết lưu đứng yên `1 Hz`; `src/net/netTelemetry.ts` (`RTT ms`, `jitterMs`, `tx/rx KB/s`) + `/status` + UI `ChatPanel`/`CoopModal`/`HomeScreen`.
+  - **Kiểm thử & Mô phỏng (`tests/multiplayerTests.ts`, `scripts/simMultiplayerLoad.ts`, `docs/MULTIPLAYER_AUTH_DIAG.md`):** Thêm suite E2E thứ 34 và script `npm run test:multiplayer` mô phỏng 12 client qua 3 kịch bản (Normal Load, Slow+Jitter ~191ms RTT, Disconnect/Reconnect Chaos).
+- **File chính đã sửa / thêm:** `src/net/protocol.ts`, `src/net/netTelemetry.ts`, `src/utils/playerName.ts`, `server/antiCheat.ts`, `server/worldAuthority.ts`, `server/coopServer.ts`, `src/net/gameGatewayClient.ts`, `src/net/coopClient.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/HomeScreen.ts`, `src/ui/ChatPanel.ts`, `src/ui/CoopModal.ts`, `tests/multiplayerTests.ts`, `tests/featureTests.ts`, `scripts/simMultiplayerLoad.ts`, `package.json`, `docs/MULTIPLAYER_AUTH_DIAG.md`, `DEV_LOG.md`, `.brain/*`
+- **Kiểm tra (Verified):**
+  - `npm run typecheck`: PASS (`tsc --noEmit && tsc --noEmit -p tsconfig.server.json`).
+  - `npm test`: PASS (**34/34** feature suites, gồm Suite 33 Auth & Suite 34 Multiplayer).
+  - `npm run test:multiplayer` (12 clients): Normal Load (`54.5%` AOI reduction, `1` loot claim / `0` dupe, `0` false corrections, `tx 180.09 KB/s`, `rx 30.48 KB/s`); Slow+Jitter (`avgRtt 191ms`, `maxRtt 231ms`, `0` drops); Chaos Disconnect/Reconnect (`2/2` Gateway reconnected, Co-op Host recovered, `recoveryMs 1860ms`, `0` lingering ghosts).
+  - `npm run build` (`266` modules, `4.78s`) & `npm run build:server` (`dist-server/coopServer.mjs 364.4kb`): PASS.
+  - `node scripts/check-secrets.mjs`: PASS (`402` files checked, `0` secrets).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Thiếu `gh`, `docker`, `supabase` CLI trên máy cục bộ nên chưa chạy được pgTAP (`supabase/tests/rls.test.sql`) hay `gh pr create`; cả 2 nhánh `fix/auth-account-session` và `fix/multiplayer-sync-authority` đã push sạch lên GitHub để mở 2 PR tách biệt.
+- **Gợi ý bước tiếp theo (Next Steps):** Review & merge PR 1 (`fix/auth-account-session`) trước rồi PR 2 (`fix/multiplayer-sync-authority`), sau đó bắt đầu Phase Trade / Bang Hội / Sự kiện trên nền Auth + Multiplayer đã ổn định.
 
 ### [2026-12-04 14:21] — Antigravity — PHASE ƯU TIÊN PR 1 (`fix/auth-account-session`): Sửa Lỗi & Hoàn Thiện Đăng Nhập Tài Khoản, Phiên, Nâng Cấp Guest & Bảo Mật
 - **Commit / Branch:** `fix/auth-account-session` (tách từ `main` @ `af10020`)

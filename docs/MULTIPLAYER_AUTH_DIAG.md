@@ -107,3 +107,30 @@
   - `allocateMapInstance()` chưa gom đồng đội chung `partyCode` vào cùng instance (trừ khi vừa khít slot trống).
   - Gateway chưa giới hạn `AOI` (phát presence mọi người trên toàn bản đồ ngay cả khi ở rìa xa), chưa giảm nhịp gửi khi đứng yên (gửi đều `10 Hz`/`20 Hz` ngay cả khi idle), và chưa đo `RTT ms` + băng thông `tx/rx KB/s`.
 - **File / dòng nghi ngờ:** [`server/coopServer.ts:740-753,776-807,1243-1259`](../server/coopServer.ts#L740-L807), [`src/game.ts:2022-2067`](../src/game.ts#L2022-L2067).
+
+---
+
+## 3. Kết Quả Kiểm Thử Tự Động & Mô Phỏng 12 Client Đồng Thời (PR 1 + PR 2)
+
+> Thực hiện sau khi hoàn tất toàn bộ bản vá PR 2 trên nhánh `fix/multiplayer-sync-authority` (stack trên PR 1 `fix/auth-account-session`).
+
+### 3.1 Kết quả Gate Kiểm Thử & Build Tự Động
+- `npm run typecheck` (`tsc --noEmit && tsc --noEmit -p tsconfig.server.json`): **PASS** (`exit 0`).
+- `npm test` (`tests/featureTests.ts`): **PASS 34/34 suites**, bao gồm:
+  - Suite 33 (`tests/authTests.ts`): Redirect URL, username/profanity precheck, Forgot/Reset password (`PASSWORD_RECOVERY`), resend confirmation, auto-refresh 60s + `onAuthStateChange`, nâng cấp Guest -> Account bảo toàn save & hidden unlocks, `X-Session-Lease` (`session_kicked` + `409 SESSION_SUPERSEDED`), graceful `401`, `429 Retry-After`.
+  - Suite 34 (`tests/multiplayerTests.ts`): Map switch presence ngay lập tức, rời map/disconnect, reconnect + `tokenProvider`, concurrent join race, Co-op WS `rejoin_room` grace window giữ nguyên mã phòng & quyền Chủ phòng, toàn bộ 31 `HeroAttackKind` + 5-slot Paper-Doll, lọc chéo map & chống trùng Co-op/Gateway (`getRenderablePeers`), heartbeat ping/pong dọn bóng ma, anti-cheat OOB/wall/speed rubber-band, chặn Guest spoof `relay` (`world_state`, `enemy_killed`, `welcome`), combat server-authoritative + loot claim nguyên tử chống nhặt trùng, party instance isolation (`<= 20`/instance), party chat + lọc từ thô tục/anti-spam, AOI hysteresis `640/700px`, `1 Hz` idle keepalive và `NetTelemetry`.
+- `npm run build`: **PASS** (`266` modules, `4.78s`).
+- `npm run build:server`: **PASS** (`dist-server/coopServer.mjs 364.4kb`).
+- `node scripts/check-secrets.mjs`: **PASS** (`402` files checked, `0` secrets).
+
+### 3.2 Kết quả Mô Phỏng Tải & Rớt Mạng 12 Client (`npm run test:multiplayer` -> `scripts/simMultiplayerLoad.ts`)
+
+| Kịch bản | Số Client đồng thời | Chỉ số đo trực tiếp | Kết luận |
+|---|---:|---|---|
+| **A. Normal Load** (2 party × 4 + 4 solo, 2 cụm cách >840px, 8 nhịp di chuyển + chat + tranh loot) | **12** | `presenceDelivered`: `480` vs `naiveBroadcasts`: `1056` (**giảm `54.5%` gói presence nhờ AOI**); `partyAlphaChatOk`: `4/4`; `partyBravoChatOk`: `4/4`; `lootClaimCount`: `1` (chặn trùng/cướp thành công); `unexpectedCorrections`: `0`; `txKBps`: `180.09 KB/s`; `rxKBps`: `30.48 KB/s` | **PASS** |
+| **B. Slow & Jittery Network** (gắn FIFO jitter ~45–115ms mỗi chiều) | **12** | `avgRttMs`: `191 ms`; `maxRttMs`: `231 ms`; `drops`: `0` | **PASS** |
+| **C. Mid-Session Disconnect & Reconnect Chaos** (`heartbeatIntervalMs: 60`, `heartbeatTimeoutMs: 180`, ngắt đột ngột Gateway + Co-op Host + 2 socket câm `autoPong: false`) | **12** | `reconnectedGatewayClients`: `2/2`; `coopHostRecovered`: `true` (giữ đúng `roomCode` & quyền Host); `recoveryMs`: `1860 ms`; `ghostPlayersRemaining`: `0` | **PASS** |
+
+### 3.3 Giới Hạn Môi Trường Cục Bộ Đã Ghi Nhận
+- Máy chạy kiểm thử chưa cài `gh` CLI (hai PR được đẩy thành công lên remote kèm URL tạo PR trực tiếp trên GitHub), `docker` và `supabase` CLI (Supabase Auth/RLS REST + `/auth/v1/settings` đã kiểm trực tiếp ở bước chẩn đoán và toàn bộ luồng auth/save/gateway/multiplayer đã kiểm E2E qua server & mock harness cục bộ; riêng suite `supabase/tests/rls.test.sql` pgTAP cần môi trường có `supabase`/`docker` CLI).
+

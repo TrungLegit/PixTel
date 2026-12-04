@@ -256,10 +256,15 @@ export class CoopModalUI {
       }),
     ].join("");
 
+    const net = coop.telemetry.snapshot();
+    const netTag = coop.mode === "ws" && net.rttMs > 0
+      ? ` · RTT ${net.rttMs}ms · ↑${net.txKBps}/↓${net.rxKBps} KB/s`
+      : "";
+
     this.bodyEl.innerHTML = `
       <div class="coop-room-banner">
         <div>
-          <div style="font-size:11px;color:#98a6cc">MÃ PHÒNG ĐANG HOẠT ĐỘNG (${coop.mode === "webrtc" ? "ONLINE WEBRTC P2P" : "DEDICATED WS"})</div>
+          <div style="font-size:11px;color:#98a6cc">MÃ PHÒNG ĐANG HOẠT ĐỘNG (${coop.mode === "webrtc" ? "ONLINE WEBRTC P2P" : "DEDICATED WS"}${netTag})</div>
           <div class="coop-room-code-big">${coop.roomCode}</div>
         </div>
         <div class="coop-share-btns">
