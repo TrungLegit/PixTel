@@ -77,9 +77,9 @@ Mọi PR chạm tới dữ liệu game, logic gameplay, server hoặc Wiki phả
 | Thứ Tự | Lệnh Kiểm Tra | Mục Đích |
 | :---: | :--- | :--- |
 | `1` | `npm run export:map-drops` | Xuất & kiểm tra ma trận rơi đồ 9×4 ra `public/data/map-drops.json` & `.csv` (`0` gaps). |
-| `2` | `npm run build:wiki` | Sinh lại dữ liệu Wiki tự động (`wiki-catalog.json`, changelog/SEO) không lệch nguồn `src/data/*`. |
+| `2` | `npm run build:wiki` | Chạy `npm run export:wiki` + `npm run export:wiki-seo` sinh `wiki-catalog.json`, `wiki-changelog.json`, `sitemap.xml` & `robots.txt` không lệch nguồn. |
 | `3` | `npm run typecheck` | Kiểm tra kiểu TypeScript nghiêm ngặt cho cả client (`tsconfig.json`) và server (`tsconfig.server.json`). |
-| `4` | `npm test` | Chạy toàn bộ feature test tự động (cộng thêm test theo Phase bằng `npx tsx tests/<suite>.ts` nếu có). |
+| `4` | `npm test` | Chạy toàn bộ feature test tự động (kèm `npx tsx tests/phase6WikiTests.ts`, `phase6ShellTests`, `phase6AutogenTests`, `phase6GuidesTests`, `phase6LiveSeoTests`). |
 | `5` | `npm run build` | Build production Vite + PWA ra `dist/` (bao gồm entry `/wiki`). |
 | `6` | `npm run build:server` | Đóng gói server Node REST + WebSocket ra `dist-server/coopServer.mjs`. |
 | `7` | `node scripts/check-secrets.mjs` | Quét toàn bộ file theo dõi để chắc chắn không rò rỉ private key / token / `service_role` JWT. |
@@ -116,6 +116,7 @@ Các bài hướng dẫn người chơi bằng tiếng Việt được lưu bả
 3. Chạy kiểm tra tự động:
    ```bash
    npx tsx tests/phase6GuidesTests.ts
+   npx tsx tests/phase6WikiTests.ts
    npm run typecheck
    ```
-   Bộ test sẽ xác minh: không có lỗi XSS, đủ toàn bộ file `.md` khớp 100% với `WIKI_GUIDES`, không có mục rỗng và không có link neo `#...` gãy.
+   Bộ test sẽ xác minh: không có lỗi XSS, đủ toàn bộ file `.md` khớp 100% với `WIKI_GUIDES`, không có mục rỗng, không có link neo `#...` gãy, build `/wiki` đa entry hoạt động và endpoint công khai không rò rỉ dữ liệu nhạy cảm.

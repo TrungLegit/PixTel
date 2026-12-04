@@ -3,11 +3,11 @@
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-04",
   "latestVersion": "PIXTEL v3.8+",
-  "totalEntries": 77,
+  "totalEntries": 78,
   "versions": [
     {
       "versionGroup": "v3.8",
-      "count": 7,
+      "count": 8,
       "latestDate": "2026-12-04"
     },
     {
@@ -82,6 +82,71 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-04-hoan-tat-phase-6-8-8-pixtel-wiki-16-bit-auto",
+      "rawTimestamp": "2026-12-04 18:15",
+      "date": "2026-12-04",
+      "time": "18:15",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Hoàn Tất Phase 6 (8/8): PIXTEL `/wiki` 16-Bit, Auto-Catalog, Cẩm Nang, Live Pages, SEO & E2E Tests",
+      "commitOrBranch": "Stacked 7 Phase 6 branches trên `docs/phase7-10-ops-docs-readme` (`4409f1f`):",
+      "commitNotes": [
+        "`docs/phase6-1-wiki-audit` (`3d5becf`): Khảo sát kiến trúc nguồn dữ liệu, multi-entry Vite & API routes (`docs/WIKI_ARCHITECTURE.md`).",
+        "`feat/phase6-2-wiki-shell` (`7898b9c`): Shell `/wiki/` responsive 16-bit, router hash, tìm kiếm tiếng Việt không dấu, ẩn Spoiler mặc định, `vite.config.ts` multi-entry, `public/sw.js` fallback & `tests/phase6ShellTests.ts`.",
+        "`feat/phase6-3-wiki-auto-catalog` (`6b1fc4d`): `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`, `public/data/wiki-catalog.json` (163 items gồm 4 món sự kiện `ev_*`, 23 quái/Boss, 9 bản đồ, 966 drop, 59 công thức rèn, 25 quest, 8 bia ký) & `tests/phase6AutogenTests.ts`.",
+        "`docs/phase6-4-wiki-guides` (`515ad0a`): 6 bài hướng dẫn tiếng Việt `docs/wiki-guides/*.md`, `src/wiki/guidesData.ts`, bộ render chống XSS `src/wiki/markdownRenderer.ts`, `CONTRIBUTING.md` & `tests/phase6GuidesTests.ts`.",
+        "`feat/phase6-5-wiki-live-pages` (`6ecbc25`): `scripts/buildWikiSeo.ts`, `src/wiki/livePages.ts`, `src/wiki/wikiLinks.ts`, route công khai không cần đăng nhập `GET /api/leaderboard`, `GET /api/giftcodes/public`, `GET /api/events/active` & `public/data/wiki-changelog.json`.",
+        "`feat/phase6-6-wiki-ingame-seo-deploy` (`a3beb7b`): Deep-links mở Wiki theo ngữ cảnh từ Home/HUD/Pause/Tutorial/Túi đồ/Tooltip, OpenGraph + Twitter + canonical trên `wiki/index.html`, `public/sitemap.xml` + `robots.txt`, cập nhật `.github/workflows/deploy-pages.yml` & `tests/phase6LiveSeoTests.ts`.",
+        "`feat/phase6-7-wiki-tests-contributing` (nhánh hiện tại): Hoàn thiện `tests/phase6WikiTests.ts` (E2E endpoint công khai không rò rỉ PII/code mật + mount full-catalog 163 món + kiểm tra build/SW/multi-entry), tinh chỉnh `CONTRIBUTING.md`, đánh dấu `8/8` trong `docs/PROGRESS.md` & đồng bộ `DEV_LOG.md` / `.brain/`."
+      ],
+      "stage": "`PIXTEL v3.8+` — Phase 6 Complete (`8/8`)",
+      "version": "PIXTEL v3.8+",
+      "versionGroup": "v3.8",
+      "highlights": [
+        "Hợp nhất và hoàn tất toàn bộ hệ thống `/wiki` độc lập cho PIXTEL chạy mượt cả offline/PWA (GitHub Pages subpath) lẫn live server, đồng bộ tự động từ dữ liệu nguồn (`build:wiki`).",
+        "Bảo đảm endpoint công khai (`GET /api/leaderboard`, `GET /api/events/active`, `GET /api/giftcodes/public`) chỉ trả dữ liệu công cộng, ẩn hoàn toàn `vip_private` campaign codes, UID thật, email hay token; đồng thời bảo vệ an toàn `createDefaultLiveAdapters(targetDoc)` khi chạy trong môi trường test độc lập."
+      ],
+      "bullets": [
+        {
+          "text": "Hợp nhất và hoàn tất toàn bộ hệ thống `/wiki` độc lập cho PIXTEL chạy mượt cả offline/PWA (GitHub Pages subpath) lẫn live server, đồng bộ tự động từ dữ liệu nguồn (`build:wiki`).",
+          "depth": 0
+        },
+        {
+          "text": "Bảo đảm endpoint công khai (`GET /api/leaderboard`, `GET /api/events/active`, `GET /api/giftcodes/public`) chỉ trả dữ liệu công cộng, ẩn hoàn toàn `vip_private` campaign codes, UID thật, email hay token; đồng thời bảo vệ an toàn `createDefaultLiveAdapters(targetDoc)` khi chạy trong môi trường test độc lập.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "wiki/index.html",
+        "src/wiki/*",
+        "scripts/buildWikiData.ts",
+        "scripts/buildWikiSeo.ts",
+        "docs/WIKI_ARCHITECTURE.md",
+        "docs/wiki-guides/*.md",
+        "docs/PROGRESS.md",
+        "CONTRIBUTING.md",
+        "DEV_LOG.md",
+        "public/data/wiki-catalog.json",
+        "public/data/wiki-changelog.json",
+        "public/sitemap.xml",
+        "public/robots.txt",
+        "public/sw.js",
+        "vite.config.ts",
+        ".github/workflows/deploy-pages.yml",
+        "server/coopServer.ts",
+        "server/eventService.ts",
+        "server/playerDataRepository.ts",
+        "src/ui/*",
+        "tests/phase6*Tests.ts",
+        "tests/featureTests.ts",
+        ".brain/*"
+      ],
+      "filesText": "`wiki/index.html`, `src/wiki/*`, `scripts/buildWikiData.ts`, `scripts/buildWikiSeo.ts`, `docs/WIKI_ARCHITECTURE.md`, `docs/wiki-guides/*.md`, `docs/PROGRESS.md`, `CONTRIBUTING.md`, `DEV_LOG.md`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `public/sitemap.xml`, `public/robots.txt`, `public/sw.js`, `vite.config.ts`, `.github/workflows/deploy-pages.yml`, `server/coopServer.ts`, `server/eventService.ts`, `server/playerDataRepository.ts`, `src/ui/*`, `tests/phase6*Tests.ts`, `tests/featureTests.ts`, `.brain/*`",
+      "verified": "Đã kiểm chứng toàn bộ: `npm run export:map-drops`, `npm run build:wiki`, `npm run typecheck`, `npm test` (2 lần liên tiếp toàn bộ suite), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs`, `python .agents/skills/project-brain/scripts/brain.py lint`, và `git diff --check 4409f1f..HEAD`.",
+      "handoff": "Luôn chạy `npm run build:wiki` ngay sau khi cập nhật `DEV_LOG.md` hoặc `src/data/*` để `wiki-changelog.json` / `wiki-catalog.json` / `sitemap.xml` khớp nguồn trước khi chạy `npm test`.",
+      "nextSteps": "Bước sang giai đoạn thiết kế lại gameplay: Mục 1 (Font chữ & khả năng đọc tiếng Việt), Mục 2 (`docs/DESIGN_RESEARCH.md`), Mục 3 (`docs/GAME_DESIGN.md`) rồi dừng chờ duyệt tại Mục 4."
+    },
     {
       "id": "2026-12-04-hoan-tat-phase-7-10-10-hom-thu-an-toan-diem-",
       "rawTimestamp": "2026-12-04 17:25",

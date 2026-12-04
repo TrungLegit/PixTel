@@ -355,6 +355,14 @@ class MockDocument {
     return walk(this.documentElement);
   }
 
+  querySelector(selector: string): MockElement | null {
+    return this.documentElement.querySelector(selector);
+  }
+
+  querySelectorAll(selector: string): MockElement[] {
+    return this.documentElement.querySelectorAll(selector);
+  }
+
   addEventListener(type: string, fn: (ev: MockEvent) => void): void {
     const arr = this.listeners.get(type) ?? [];
     arr.push(fn);
@@ -385,7 +393,7 @@ class MockStorage implements Pick<Storage, "getItem" | "setItem"> {
   }
 }
 
-function createMockDomEnv(initialHash = "#home") {
+export function createMockDomEnv(initialHash = "#home") {
   const doc = new MockDocument();
   const root = doc.createElement("div");
   root.id = "wiki-app";

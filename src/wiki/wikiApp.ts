@@ -1330,7 +1330,7 @@ function createDefaultGuidesAdapter(): NonNullable<WikiAppConfig["guidesAdapter"
   };
 }
 
-function createDefaultLiveAdapters(): NonNullable<WikiAppConfig["liveAdapters"]> {
+function createDefaultLiveAdapters(targetDoc?: Document): NonNullable<WikiAppConfig["liveAdapters"]> {
   let cachedChangelog: LiveWikiChangelogPayload | null = null;
   const filterState = { versionGroup: "all", query: "" };
 
@@ -1340,7 +1340,7 @@ function createDefaultLiveAdapters(): NonNullable<WikiAppConfig["liveAdapters"]>
   });
 
   const bindChangelogInteractions = (docObj: Document) => {
-    if (!cachedChangelog) return;
+    if (!cachedChangelog || typeof docObj.querySelector !== "function") return;
     const payload = cachedChangelog;
     const updateList = () => {
       const filtered = filterChangelogEntries(payload.entries, filterState);
@@ -1377,8 +1377,9 @@ function createDefaultLiveAdapters(): NonNullable<WikiAppConfig["liveAdapters"]>
       if (clState.status === "live" && clState.payload) {
         cachedChangelog = clState.payload;
       }
-      if (typeof globalThis.document !== "undefined" && typeof queueMicrotask === "function") {
-        queueMicrotask(() => bindChangelogInteractions(globalThis.document));
+      const docRef = targetDoc ?? (typeof globalThis.document !== "undefined" ? globalThis.document : undefined);
+      if (docRef && typeof queueMicrotask === "function") {
+        queueMicrotask(() => bindChangelogInteractions(docRef));
       }
       return renderChangelogHtml(clState, filterState);
     },
@@ -1395,7 +1396,7 @@ export function mountWikiApp(config: WikiAppConfig = {}): WikiAppController | nu
     guides: config.guides ?? DEFAULT_WIKI_GUIDES,
     guidesAdapter: config.guidesAdapter ?? createDefaultGuidesAdapter(),
     catalogRenderer: config.catalogRenderer ?? createCatalogRendererAdapter(),
-    liveAdapters: config.liveAdapters ?? createDefaultLiveAdapters(),
+    liveAdapters: config.liveAdapters ?? createDefaultLiveAdapters(doc),
     onRouteMeta:
       config.onRouteMeta ??
       ((route, title, description) => {
