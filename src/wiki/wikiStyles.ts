@@ -987,9 +987,101 @@ select {
 
   .wiki-px-btn {
     padding: 6px 9px;
-    font-size: 12.5px;
+    font-size: 12px;
   }
 }
+
+/* Guides & Markdown prose classes */
+.wiki-guides-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.wiki-guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: var(--wiki-panel-2);
+  border: 2px solid var(--wiki-border-mid);
+  box-shadow: 0 3px 0 0 #070a14;
+  color: var(--wiki-text);
+  text-decoration: none;
+}
+
+.wiki-guide-card:hover {
+  border-color: var(--wiki-cyan);
+}
+
+.wiki-guide-card-top,
+.wiki-guide-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--wiki-muted);
+}
+
+.wiki-guide-cat {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #14364a;
+  border: 1px solid var(--wiki-cyan);
+  color: #8eeeff;
+  font-weight: 700;
+}
+
+.wiki-guide-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wiki-guide-tag,
+.wiki-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #1a243d;
+  border: 1px solid #4a5a82;
+  color: var(--wiki-text);
+  font-size: 12px;
+}
+
+.md-content table,
+.wiki-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+.md-content th,
+.md-content td,
+.wiki-table th,
+.wiki-table td {
+  border: 1px solid var(--wiki-border-mid);
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.md-content th,
+.wiki-table th {
+  background: #141c30;
+  color: var(--wiki-gold);
+}
+
+.md-callout {
+  padding: 10px 14px;
+  margin: 12px 0;
+  border-left: 4px solid var(--wiki-cyan);
+  background: #132136;
+}
+
+.md-callout-tip { border-left-color: var(--wiki-green); background: #102a22; }
+.md-callout-warning { border-left-color: var(--wiki-gold); background: #2b2210; }
+.md-callout-caution, .md-callout-important { border-left-color: var(--wiki-red); background: #2c141d; }
 `;
 
 /**

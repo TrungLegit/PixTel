@@ -16,6 +16,7 @@ import {
 } from "./wikiSearch";
 import { ensureWikiStyles } from "./wikiStyles";
 import { createCatalogRendererAdapter } from "./renderCatalogPages";
+import { WIKI_GUIDES, renderGuideHtml, renderGuidesIndexHtml } from "./guidesData";
 import type {
   WikiAppConfig,
   WikiAppController,
@@ -1278,6 +1279,27 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
   return controller;
 }
 
+const DEFAULT_WIKI_GUIDES: WikiGuideDoc[] = WIKI_GUIDES.map((g) => ({
+  slug: g.slug,
+  title: g.title,
+  summary: g.subtitle,
+  category: g.category,
+  order: g.order,
+  readingTimeMin: g.readTimeMinutes,
+  tags: [...g.tags],
+  updatedAt: g.updatedAt,
+  markdown: g.markdown,
+}));
+
+function createDefaultGuidesAdapter(): NonNullable<WikiAppConfig["guidesAdapter"]> {
+  return {
+    guides: DEFAULT_WIKI_GUIDES,
+    renderGuideList: () => renderGuidesIndexHtml(),
+    renderGuideDetail: (slug) => `<article class="wiki-panel wiki-prose">${renderGuideHtml(slug)}</article>`,
+    renderGuideHtml: (slug) => renderGuideHtml(slug),
+  };
+}
+
 export function mountWikiApp(config: WikiAppConfig = {}): WikiAppController | null {
   const doc = config.doc ?? globalThis.document;
   if (!doc) return null;
@@ -1285,6 +1307,8 @@ export function mountWikiApp(config: WikiAppConfig = {}): WikiAppController | nu
   if (!root) return null;
   return createWikiApp(root, {
     ...config,
+    guides: config.guides ?? DEFAULT_WIKI_GUIDES,
+    guidesAdapter: config.guidesAdapter ?? createDefaultGuidesAdapter(),
     catalogRenderer: config.catalogRenderer ?? createCatalogRendererAdapter(),
   });
 }
