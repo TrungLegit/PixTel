@@ -18,6 +18,12 @@ import {
   smoothstep,
   tileFbm,
 } from "./pixelCraft";
+import { buildPa1LegacyChestSprites } from "./chestModels";
+import { buildPa1LegacyWaypointSprites } from "./pillarModels";
+import {
+  buildPa1LegacyClassAltarSprites,
+  buildPa1LegacyMineAndLoreSprites,
+} from "./envInteractableModels";
 
 export interface RichTileSet {
   grounds: HTMLCanvasElement[]; // 4 seamless 16x16 biome variants
@@ -658,13 +664,15 @@ function buildBiomeRock(biome: BiomeId, pal: BiomePalette, variant: number, rest
 }
 
 function buildBiomePillar(biome: BiomeId, pal: BiomePalette, variant: number, restored: boolean): HTMLCanvasElement {
-  const b = new PixelBuf(20, 34);
+  // Variant 0: Sculpted Ancient Chroma Guardian Statue (22x36)
+  // Variant 1: Weathered Fluted Ruins Column + Moss & Fallen Rubble (22x36)
+  const b = new PixelBuf(22, 36);
   const stone = new Uint32Array([
     mixU32(hexToU32(pal.wallDark), hexToU32(pal.outline), 0.3),
     hexToU32(pal.wallDark),
     hexToU32(pal.wallMid),
     hexToU32(pal.wallLight),
-    mixU32(hexToU32(pal.wallLight), hexToU32("#ffffff"), 0.28),
+    mixU32(hexToU32(pal.wallLight), hexToU32("#ffffff"), 0.3),
   ]);
   const crys = new Uint32Array([
     hexToU32(pal.crystalDark),
@@ -673,51 +681,72 @@ function buildBiomePillar(biome: BiomeId, pal: BiomePalette, variant: number, re
     hexToU32("#ffffff"),
   ]);
   const moss = hexToU32(pal.foliageMid);
+  const mossHi = hexToU32(pal.foliageLight);
 
-  // Stepped carved plinth at bottom
-  b.rect(3, 27, 14, 5, stone[1]);
-  b.rect(3, 27, 14, 2, stone[3]);
-  b.rect(3, 27, 7, 1, stone[4]);
-  b.rect(5, 24, 10, 3, stone[2]);
-  b.rect(5, 24, 5, 2, stone[3]);
-
-  const topY = variant === 0 ? 8 : 14;
-  // Fluted stone column shaft with directional lighting & cracks
-  for (let y = topY; y < 25; y++) {
-    for (let x = 6; x <= 13; x++) {
-      // Jagged fracture on variant 1 (broken ruin column!)
-      if (variant === 1 && y < topY + 3 && x > 8 + (y - topY) * 2) continue;
-      const flute = x === 8 || x === 11 ? -1 : 0;
-      const baseIdx = x < 9 ? 3 : x < 12 ? 2 : 1;
-      b.pset(x, y, stone[clamp(baseIdx + flute, 0, 4)]);
-    }
-  }
-  // Hairline crack
-  b.line(9, 17, 12, 20, stone[0]);
+  // Shared stepped carved stone plinth base (y 28..34, x 3..18)
+  b.rect(3, 30, 16, 4, stone[1]);
+  b.rect(3, 30, 16, 1, stone[3]);
+  b.rect(3, 30, 8, 1, stone[4]);
+  b.rect(5, 27, 12, 3, stone[2]);
+  b.rect(5, 27, 6, 2, stone[3]);
 
   if (variant === 0) {
-    // Ornate carved capital & floating chroma crystal finial
-    b.rect(4, 7, 12, 3, stone[2]);
-    b.rect(4, 7, 12, 1, stone[4]);
-    b.rect(5, 9, 10, 1, stone[1]);
-    // Glowing rune band etched down the column face
-    for (let y = 12; y <= 21; y += 2) {
-      b.pset(9, y, restored ? crys[2] : stone[1]);
-      b.pset(10, y, restored ? crys[3] : stone[0]);
+    // Ancient Hooded Chroma Guardian Statue clasping a faceted prism core!
+    // Carved robe lower torso (y 17..27)
+    for (let y = 17; y <= 27; y++) {
+      const hw = 4 + Math.floor((y - 17) * 0.15);
+      for (let x = 11 - hw; x <= 10 + hw; x++) {
+        const fold = x === 9 || x === 13 ? -1 : 0;
+        const base = x < 9 ? 3 : x < 12 ? 2 : 1;
+        b.pset(x, y, stone[clamp(base + fold, 0, 4)]);
+      }
     }
-    drawCrystalSpire(b, 10, 6, 10, 1, 2.6, crys, hexToU32("#ffffff"));
-  } else {
-    // Broken ruin column with climbing moss & fallen rubble stone
+    // Broad sculpted shoulder pauldrons & cloak mantle (y 11..17)
+    b.rect(5, 11, 12, 6, stone[2]);
+    b.rect(5, 11, 6, 5, stone[3]);
+    b.rect(4, 12, 2, 4, stone[3]);
+    b.rect(16, 12, 2, 4, stone[1]);
+    // Clasped hands & luminous Chroma Relic Orb/Crystal on chest (restored glows bright!)
+    if (restored) {
+      drawCrystalSpire(b, 11, 19, 11, 13, 2.2, crys, hexToU32("#ffffff"));
+    } else {
+      b.rect(10, 14, 2, 4, stone[1]);
+    }
+    // Hooded Sentinel Head & Crown Peak (y 4..11)
+    b.rect(8, 5, 6, 6, stone[2]);
+    b.rect(8, 5, 3, 5, stone[3]);
+    b.rect(9, 4, 4, 2, stone[4]);
+    b.rect(9, 8, 4, 2, stone[0]);
+    b.pset(10, 9, restored ? crys[2] : stone[1]);
+    b.pset(12, 9, restored ? crys[2] : stone[1]);
     if (biome === "meadow" || biome === "quartz") {
-      b.rect(6, 18, 3, 4, moss);
-      b.pset(7, 17, hexToU32(pal.foliageLight));
+      b.rect(4, 29, 4, 2, moss);
+      b.pset(5, 28, mossHi);
     }
-    b.litEllipse(15.5, 29.5, 2.5, 2.0, stone);
+  } else {
+    // Shattered Fluted Ruins Column + Hanging Moss / Crystal Shard + Rubble
+    for (let y = 12; y <= 27; y++) {
+      for (let x = 7; x <= 14; x++) {
+        if (y < 16 && x > 8 + (y - 12) * 2) continue;
+        const flute = x === 9 || x === 12 ? -1 : 0;
+        const baseIdx = x < 10 ? 3 : x < 13 ? 2 : 1;
+        b.pset(x, y, stone[clamp(baseIdx + flute, 0, 4)]);
+      }
+    }
+    b.line(9, 19, 13, 23, stone[0]);
+    if (restored && (biome === "quartz" || biome === "ruins")) {
+      drawCrystalSpire(b, 13, 27, 15, 21, 1.5, crys, hexToU32("#ffffff"));
+    } else {
+      b.rect(7, 17, 3, 5, moss);
+      b.pset(8, 16, mossHi);
+    }
+    // Fallen broken capital rubble on ground right side
+    b.litEllipse(17, 30.5, 3, 2.2, stone);
   }
 
   b.smoothEdge();
-  b.applyRimLight(stone[4], 0.24, 0.25);
-  b.applySelout(mixU32(stone[1], hexToU32(pal.outline), 0.45), hexToU32(pal.outline), 0.32);
+  b.applyRimLight(restored && variant === 0 ? crys[2] : stone[4], 0.24, 0.24);
+  b.applySelout(mixU32(stone[1], hexToU32(pal.outline), 0.45), hexToU32(pal.outline), 0.34);
   return b.toCanvas();
 }
 
@@ -920,61 +949,8 @@ function buildTownHouse(opts: {
   return b.toCanvas();
 }
 
-function buildClassAltarSprites(): { base: HTMLCanvasElement; crystal: HTMLCanvasElement } {
-  // Tiered octagonal carved stone dais with etched glowing rainbow chroma ring
-  const base = new PixelBuf(36, 32);
-  const stone = hueRamp(5, { hue: 226, sat: 0.24, satDrop: 0.1, lightMin: 0.2, lightMax: 0.82, shift: 18 });
-  const cyan = hexToU32("#4be8ff");
-  const mag = hexToU32("#ff66d8");
-  const gold = hexToU32("#ffe066");
-  const out = hexToU32("#100e1c");
-
-  // Outer stepped stone ring
-  base.litEllipse(18, 21, 15.5, 8.5, stone);
-  // Recessed dark rune groove
-  base.fillEllipse(18, 19.5, 12.2, 6.2, stone[0]);
-  // Inner carved platform
-  base.litEllipse(18, 19, 10.6, 5.2, stone);
-  // Glowing chroma rune circle inlaid around dais
-  for (let a = 0; a < 24; a++) {
-    const ang = (a / 24) * Math.PI * 2;
-    const rx = Math.round(18 + Math.cos(ang) * 11.4);
-    const ry = Math.round(19.5 + Math.sin(ang) * 5.7);
-    base.pset(rx, ry, a % 3 === 0 ? cyan : a % 3 === 1 ? mag : gold);
-  }
-  // Central brass cradle pedestal
-  base.litEllipse(18, 18.5, 4.5, 2.5, hueRamp(4, { hue: 44, sat: 0.85, lightMin: 0.3, lightMax: 0.84 }));
-  base.smoothEdge();
-  base.applySelout(stone[1], out, 0.3);
-
-  // Separate floating multi-faceted Prismatic Gem (bobs smoothly above altar in game.ts!)
-  const crys = new PixelBuf(18, 22);
-  const cyanR = hueRamp(4, { hue: 188, sat: 0.94, lightMin: 0.32, lightMax: 0.92 });
-  const magR = hueRamp(4, { hue: 320, sat: 0.9, lightMin: 0.32, lightMax: 0.88 });
-  // Faceted diamond crystal: left facets cyan, right facets magenta, top-left white specular!
-  for (let y = 2; y <= 19; y++) {
-    const dy = Math.abs(y - 10.5) / 8.5;
-    const hw = Math.max(0.5, (1 - dy) * 6.5);
-    for (let x = Math.round(9 - hw); x <= Math.round(9 + hw); x++) {
-      const isLeft = x < 9;
-      const isUpper = y < 10;
-      const ramp = isLeft ? cyanR : magR;
-      const idx = isUpper ? (isLeft ? 3 : 2) : isLeft ? 2 : 1;
-      crys.pset(x, y, ramp[idx]);
-    }
-  }
-  // Crisp diamond specular core
-  crys.line(7, 5, 7, 12, hexToU32("#ffffff"));
-  crys.pset(8, 6, hexToU32("#ffffff"));
-  crys.pset(9, 10, gold);
-  crys.smoothEdge();
-  crys.applySelout(hexToU32("#2a4066"), out, 0.35);
-
-  return { base: base.toCanvas(), crystal: crys.toCanvas() };
-}
-
 export function buildRichBuildings() {
-  const altar = buildClassAltarSprites();
+  const altar = buildPa1LegacyClassAltarSprites();
   return {
     elderHouse: buildTownHouse({
       roofHue: 224,
@@ -1009,197 +985,19 @@ export function buildRichBuildings() {
 // 7. HIGH-CRAFT INTERACTABLES (Waypoints, Chests & Faceted Ore/Crystal Nodes)
 // =========================================================================
 
-function buildWaypointSprite(active: boolean): HTMLCanvasElement {
-  const b = new PixelBuf(28, 44);
-  const stone = active
-    ? hueRamp(5, { hue: 224, sat: 0.34, lightMin: 0.2, lightMax: 0.8, shift: 20 })
-    : hueRamp(5, { hue: 220, sat: 0.08, lightMin: 0.2, lightMax: 0.68, shift: 10 });
-  const cyanR = hueRamp(4, { hue: 188, sat: 0.94, lightMin: 0.32, lightMax: 0.92 });
-  const magR = hueRamp(4, { hue: 320, sat: 0.9, lightMin: 0.32, lightMax: 0.88 });
-  const gold = hexToU32("#ffe066");
-  const white = hexToU32("#ffffff");
-  const out = hexToU32("#0e0c18");
-
-  // Ornate stepped stone pedestal
-  b.litEllipse(14, 37, 11, 4.5, stone);
-  b.rect(5, 31, 18, 6, stone[1]);
-  b.rect(5, 31, 9, 5, stone[3]);
-  b.rect(7, 29, 14, 3, stone[2]);
-  b.rect(7, 29, 7, 2, stone[4]);
-  // Pedestal etched runes
-  for (let x = 8; x <= 19; x += 3) {
-    b.rect(x, 33, 2, 2, active ? (x % 2 === 0 ? cyanR[3] : gold) : stone[0]);
-  }
-
-  // Sculpted Tapered Obelisk Spire
-  for (let y = 5; y <= 29; y++) {
-    const u = (y - 5) / 24;
-    const hw = y < 10 ? 0.8 + (y - 5) * 0.72 : 4.4 - (u - 0.2) * 0.8;
-    for (let x = Math.round(14 - hw); x <= Math.round(14 + hw); x++) {
-      if (active) {
-        const isLeft = x < 14;
-        const ramp = isLeft ? cyanR : magR;
-        const bandIdx = y < 12 ? 3 : y < 20 ? 2 : 1;
-        b.pset(x, y, ramp[bandIdx]);
-      } else {
-        const idx = x < 13 ? 3 : x < 16 ? 2 : 1;
-        b.pset(x, y, stone[idx]);
-      }
-    }
-  }
-  // Vertical specular ridge & pulsing chroma band
-  if (active) {
-    b.line(12, 7, 12, 27, white);
-    b.line(13, 6, 13, 26, cyanR[3]);
-    b.rect(11, 15, 6, 2, gold);
-    b.rect(12, 15, 2, 2, white);
-    // Floating prism shards flanking active obelisk!
-    b.rect(5, 14, 2, 4, cyanR[3]);
-    b.pset(5, 14, white);
-    b.rect(21, 16, 2, 4, magR[3]);
-    b.pset(21, 16, white);
-  } else {
-    // Cracked dormant seams
-    b.line(11, 14, 15, 17, stone[0]);
-    b.line(15, 21, 12, 24, stone[0]);
-  }
-
-  b.smoothEdge();
-  b.applyRimLight(active ? white : stone[4], 0.22, 0.22);
-  b.applySelout(active ? hexToU32("#2c4270") : stone[0], out, 0.34);
-  return b.toCanvas();
-}
-
-function buildChestSprite(state: "locked" | "unlocked" | "opened"): HTMLCanvasElement {
-  const b = new PixelBuf(20, 18);
-  const wood = hueRamp(4, { hue: 26, sat: 0.68, lightMin: 0.2, lightMax: 0.64, shift: 20 });
-  const trim =
-    state === "locked"
-      ? hueRamp(4, { hue: 348, sat: 0.9, lightMin: 0.28, lightMax: 0.78, shift: 18 })
-      : hueRamp(4, { hue: 44, sat: 0.92, lightMin: 0.32, lightMax: 0.86, shift: 20 });
-  const out = hexToU32("#120d16");
-  const white = hexToU32("#ffffff");
-
-  if (state === "opened") {
-    // Open curved lid raised behind chest
-    b.rect(3, 2, 14, 5, wood[1]);
-    b.rect(4, 2, 12, 2, wood[3]);
-    b.rect(3, 6, 14, 2, wood[0]);
-    // Open chest interior overflowing with gleaming gold coins & gems!
-    b.rect(3, 8, 14, 8, wood[1]);
-    b.rect(3, 8, 6, 7, wood[2]);
-    b.rect(4, 7, 12, 3, hexToU32("#24120c"));
-    // Glittering coins & cyan/magenta jewels inside
-    for (let x = 5; x <= 14; x++) {
-      b.pset(x, 8, x % 3 === 0 ? white : trim[3]);
-      b.pset(x, 9, trim[2]);
-    }
-    b.pset(8, 7, hexToU32("#4be8ff"));
-    b.pset(12, 7, hexToU32("#ff66d8"));
-    // Side iron/gold bands
-    b.rect(4, 9, 2, 7, trim[2]);
-    b.rect(14, 9, 2, 7, trim[1]);
-  } else {
-    // Domed wooden treasure chest body
-    b.rect(3, 4, 14, 5, wood[2]);
-    b.rect(4, 3, 12, 2, wood[3]);
-    b.rect(3, 9, 14, 7, wood[1]);
-    b.rect(3, 9, 7, 6, wood[2]);
-    // Plank shading lines
-    b.rect(3, 6, 14, 1, wood[1]);
-    b.rect(3, 12, 14, 1, wood[0]);
-    // Riveted vertical metallic straps
-    b.rect(4, 3, 2, 13, trim[2]);
-    b.rect(4, 3, 1, 7, trim[3]);
-    b.rect(14, 3, 2, 13, trim[1]);
-    b.rect(14, 3, 1, 7, trim[2]);
-    // Horizontal center lip & ornate clasp lock
-    b.rect(3, 8, 14, 2, trim[2]);
-    b.rect(3, 8, 9, 1, trim[3]);
-    b.rect(8, 7, 4, 5, trim[2]);
-    b.rect(9, 8, 2, 3, state === "locked" ? hexToU32("#ff2e55") : white);
-    if (state === "locked") {
-      // Glowing magical lock chains across front
-      b.line(3, 10, 8, 12, trim[3]);
-      b.line(16, 10, 11, 12, trim[3]);
-    } else {
-      b.pset(5, 4, white); // Gleam on unlocked chest lid
-    }
-  }
-
-  b.smoothEdge();
-  b.applySelout(wood[0], out, 0.34);
-  return b.toCanvas();
-}
-
-function buildResourceNodeSprite(kind: "iron" | "quartz" | "amber" | "void"): HTMLCanvasElement {
-  const b = new PixelBuf(24, 24);
-  const stone =
-    kind === "void"
-      ? hueRamp(4, { hue: 265, sat: 0.24, lightMin: 0.14, lightMax: 0.46 })
-      : kind === "amber"
-        ? hueRamp(4, { hue: 20, sat: 0.22, lightMin: 0.16, lightMax: 0.48 })
-        : hueRamp(4, { hue: 218, sat: 0.16, lightMin: 0.2, lightMax: 0.56 });
-
-  const oreRamp =
-    kind === "iron"
-      ? hueRamp(5, { hue: 212, sat: 0.36, lightMin: 0.28, lightMax: 0.92, shift: 22 })
-      : kind === "quartz"
-        ? hueRamp(5, { hue: 188, sat: 0.9, lightMin: 0.28, lightMax: 0.94, shift: 18 })
-        : kind === "amber"
-          ? hueRamp(5, { hue: 34, sat: 0.94, lightMin: 0.3, lightMax: 0.9, shift: 24 })
-          : hueRamp(5, { hue: 294, sat: 0.9, lightMin: 0.24, lightMax: 0.9, shift: 28 });
-
-  const white = hexToU32("#ffffff");
-  const out = hexToU32("#100d18");
-  const seed = kind.charCodeAt(0) * 31 + 17;
-
-  // Rugged rock mound base using height-field lighting
-  for (let y = 11; y <= 21; y++) {
-    for (let x = 3; x <= 20; x++) {
-      const nx = (x + 0.5 - 12) / 8.2;
-      const ny = (y + 0.5 - 16.5) / 4.8;
-      const d = Math.hypot(nx, ny) + (fbm(x * 0.28, y * 0.28, 2, seed) - 0.5) * 0.25;
-      if (d > 1.0) continue;
-      const h = rockHeight(x, y, seed, 0.26);
-      const val = clamp(0.45 - nx * 0.26 - ny * 0.32 + (h - 0.5) * 0.5);
-      b.pset(x, y, stone[band(val, stone.length, x, y, 0.16)]);
-    }
-  }
-
-  // Multi-spire faceted crystal / metallic ore cluster erupting from the rock!
-  if (kind === "iron") {
-    // Chunky faceted metallic steel ore outcrops
-    b.litEllipse(9, 13, 4.2, 3.8, oreRamp);
-    b.litEllipse(15, 12, 4.0, 4.5, oreRamp);
-    b.litEllipse(12, 9.5, 3.6, 3.4, oreRamp);
-    b.pset(10, 8, white);
-    b.pset(14, 9, white);
-    b.pset(8, 12, white);
-  } else {
-    // Sharp faceted hexagonal crystal spires (Codixel Gem-style alternating light/dark planes)
-    drawCrystalSpire(b, 8, 17, 4, 7, 2.4, oreRamp, white);
-    drawCrystalSpire(b, 16, 17, 20, 8, 2.4, oreRamp, white);
-    drawCrystalSpire(b, 12, 16, 12, 2, 3.4, oreRamp, white);
-    drawCrystalSpire(b, 15, 18, 17, 12, 2.0, oreRamp, white);
-  }
-
-  b.smoothEdge();
-  b.applyRimLight(oreRamp[oreRamp.length - 1], 0.22, 0.24);
-  b.applySelout(mixU32(oreRamp[0], out, 0.45), out, 0.32);
-  return b.toCanvas();
-}
-
 export function buildRichInteractables() {
+  const legacyChests = buildPa1LegacyChestSprites();
+  const legacyWaypoints = buildPa1LegacyWaypointSprites();
+  const legacyMines = buildPa1LegacyMineAndLoreSprites();
   return {
-    waypointOff: buildWaypointSprite(false),
-    waypointOn: buildWaypointSprite(true),
-    chestLocked: buildChestSprite("locked"),
-    chestUnlocked: buildChestSprite("unlocked"),
-    chestOpened: buildChestSprite("opened"),
-    iron_vein: buildResourceNodeSprite("iron"),
-    quartz_cluster: buildResourceNodeSprite("quartz"),
-    amber_crystal: buildResourceNodeSprite("amber"),
-    void_crystal: buildResourceNodeSprite("void"),
+    waypointOff: legacyWaypoints.waypointOff,
+    waypointOn: legacyWaypoints.waypointOn,
+    chestLocked: legacyChests.chestLocked,
+    chestUnlocked: legacyChests.chestUnlocked,
+    chestOpened: legacyChests.chestOpened,
+    iron_vein: legacyMines.iron_vein,
+    quartz_cluster: legacyMines.quartz_cluster,
+    amber_crystal: legacyMines.amber_crystal,
+    void_crystal: legacyMines.void_crystal,
   };
 }

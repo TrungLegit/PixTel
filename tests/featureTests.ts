@@ -48,7 +48,7 @@ import { BOSS_CODEX, LORE_TABLETS, WORLD_PROLOGUE } from "../src/data/lore";
 import { QUESTS } from "../src/data/quests";
 import { TRIAL_SHRINES } from "../src/data/progression";
 import { FORGE_RECIPES } from "../src/data/recipes";
-import { BOSS_ARENAS, TILE_SIZE, WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "../src/data/worldConfig";
+import { BOSS_ARENAS, TILE_SIZE, TOWN_NOTICE_BOARD_POS, WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "../src/data/worldConfig";
 import type { ActiveBossLock, ClassId, SaveDataV2 } from "../src/data/types";
 import { ColorRestorationSystem } from "../src/graphics/colorRestoration";
 import {
@@ -72,6 +72,48 @@ import { TileKind, WorldMap } from "../src/world/worldMap";
 import { generateMapInstanceLayout } from "../src/world/mapInstanceLayout";
 import { TileRenderer } from "../src/graphics/tileRenderer";
 import { sprites } from "../src/graphics/pixelSprites";
+import {
+  drawPa1Drone,
+  drawPa1Npc,
+  drawPa1NpcPortrait,
+  drawPa1Turret,
+  getPa1DroneFrame,
+  getPa1NpcFrame,
+  getPa1TurretFrame,
+} from "../src/graphics/npcModels";
+import {
+  drawPa1CampChest,
+  drawPa1GachaAltar,
+  drawPa1StashChest,
+  getPa1ChestFrame,
+  getPa1GachaFrame,
+  getPa1StashFrame,
+} from "../src/graphics/chestModels";
+import {
+  drawPa1ArenaTotem,
+  drawPa1Waypoint,
+  getPa1TotemFrame,
+  getPa1WaypointFrame,
+} from "../src/graphics/pillarModels";
+import {
+  drawPa1Portal,
+  drawPa1PortalPlaque,
+  getPa1PortalFrame,
+  getRenderablePortalsForWorld,
+} from "../src/graphics/portalModels";
+import {
+  drawPa1ClassAltar,
+  drawPa1LoreTablet,
+  drawPa1MineNode,
+  drawPa1NoticeBoard,
+  drawPa1Plaque,
+  drawPa1TrialShrine,
+  getPa1ClassAltarFrame,
+  getPa1LoreFrame,
+  getPa1MineFrame,
+  getPa1NoticeBoardFrame,
+  getPa1TrialFrame,
+} from "../src/graphics/envInteractableModels";
 import { ATLAS_PRESETS, PIXELFX_MODS } from "../src/vfx/vfxManager";
 import { createFrame, createFx } from "../src/vfx/pixelfx/core/index.js";
 import fs from "node:fs";
@@ -4406,6 +4448,307 @@ async function runAsyncSuitesAndPrint() {
     assert.equal(savedProgression?.selectedTitle, "conductor");
     assert.equal(savedProgression?.selectedAura, "prism");
     results.push("PASS · Solo Shrine Trials, Micro-Goals, Humorous Chronicle, Cosmetic Unlocks & Postgame Gate");
+  }
+
+  // =========================================================================
+  // SUITE 20b: GRAPHICS PHASE PR 1 — PA1 2.5D POSED NPCs, PORTRAITS & SUMMONS
+  // =========================================================================
+  {
+    sprites.init();
+    for (const kind of ["elder", "blacksmith", "merchant"] as const) {
+      assert.ok(sprites.npcs[kind], `sprites.npcs.${kind} stays backwards-compatible`);
+      assert.ok(sprites.npcs[kind].w >= 32 && sprites.npcs[kind].h >= 32, `PA1 NPC ${kind} uses high-craft 2.5D frame size`);
+      const f0 = getPa1NpcFrame(kind, 0, 1);
+      const f2 = getPa1NpcFrame(kind, 2, -1);
+      assert.notEqual(f0.colorCanvas, f2.colorCanvas, `PA1 NPC ${kind} bakes distinct frames & facings`);
+      assert.ok(f0.hoverCanvas && f0.lightCanvas && f0.bleachedCanvas, `PA1 NPC ${kind} includes hover/light/bleached layers`);
+    }
+    const turret = getPa1TurretFrame(0, false);
+    const turretOc = getPa1TurretFrame(1, true);
+    const drone = getPa1DroneFrame(0);
+    assert.ok(sprites.summons.turret && sprites.summons.drone);
+    assert.notEqual(turret.colorCanvas, turretOc.colorCanvas);
+    assert.ok(drone.lightCanvas);
+
+    const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
+    const mockCtx = mockCv.getContext("2d")!;
+    drawPa1Npc(mockCtx, "elder", { x: 40, y: 50, facing: -1, time: 0.5, focusMode: "active" });
+    drawPa1NpcPortrait(mockCtx, "blacksmith", 68, 0.2, "#ff8844");
+    drawPa1Turret(mockCtx, 60, 70, { time: 0.4, overclocked: true, hitFlash: false });
+    drawPa1Drone(mockCtx, 80, 90, { time: 0.6, bleached: true });
+    results.push("PASS · Graphics Phase PR 1: PA1 2.5D Posed NPCs, Dialogue Portraits & Animated Summons");
+  }
+
+  // =========================================================================
+  // SUITE 20c: GRAPHICS PHASE PR 2 — 6-RARITY CHESTS, STASH CHEST & GACHA ALTAR
+  // =========================================================================
+  {
+    sprites.init();
+    assert.ok(sprites.interactables.chestLocked && sprites.interactables.chestUnlocked && sprites.interactables.chestOpened);
+
+    const rarities = ["common", "uncommon", "rare", "epic", "cursed", "legendary"] as const;
+    const rarityLockedSet = new Set<HTMLCanvasElement>();
+    for (const r of rarities) {
+      const fLocked = getPa1ChestFrame(r, "locked", 0);
+      const fUnlocked = getPa1ChestFrame(r, "unlocked", 0);
+      const fOpen0 = getPa1ChestFrame(r, "opening_0", 0);
+      const fOpen1 = getPa1ChestFrame(r, "opening_1", 0);
+      const fOpened = getPa1ChestFrame(r, "opened", 0);
+      assert.equal(fLocked.w, 26);
+      assert.equal(fLocked.h, 24);
+      assert.ok(fUnlocked.rimCanvas && fUnlocked.lightCanvas);
+      assert.notEqual(fLocked.colorCanvas, fUnlocked.colorCanvas);
+      assert.notEqual(fOpen0.colorCanvas, fOpen1.colorCanvas);
+      assert.notEqual(fOpen1.colorCanvas, fOpened.colorCanvas);
+      rarityLockedSet.add(fUnlocked.colorCanvas);
+    }
+    assert.equal(rarityLockedSet.size, 6, "All 6 Rarity chest tiers bake distinct color models");
+
+    const st0 = getPa1StashFrame("starter", 0);
+    const st1 = getPa1StashFrame("normal", 0);
+    const st2 = getPa1StashFrame("open", 0);
+    assert.notEqual(st0.colorCanvas, st1.colorCanvas);
+    assert.notEqual(st1.colorCanvas, st2.colorCanvas);
+
+    const g0 = getPa1GachaFrame("normal", 0);
+    const g1 = getPa1GachaFrame("open", 0);
+    assert.notEqual(g0.colorCanvas, g1.colorCanvas);
+
+    const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
+    const mockCtx = mockCv.getContext("2d")!;
+    drawPa1CampChest(mockCtx, { x: 40, y: 50, rarity: "legendary", state: "unlocked", time: 0.5, focusMode: "active" });
+    drawPa1CampChest(mockCtx, { x: 70, y: 50, rarity: "epic", state: "opened", openedAt: 0.4, time: 0.5 });
+    drawPa1StashChest(mockCtx, { x: 100, y: 50, needsStarterStash: true, time: 0.5, focusMode: "hover" });
+    drawPa1GachaAltar(mockCtx, { x: 140, y: 50, modalOpen: false, time: 0.5, focusMode: "active" });
+
+    // Verify interactNearest records openedAt timestamp on unlocked camp chest
+    const chestGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+      onHudUpdate: () => {},
+      onModalChange: () => {},
+      onToast: () => {},
+      onBossVictory: () => {},
+    });
+    chestGame.startNewGame("prism_knight", false);
+    const targetChest = chestGame.spawner.chests[0];
+    assert.ok(targetChest, "Spawner places camp/boss chests");
+    targetChest.state = "unlocked";
+    chestGame.player.x = targetChest.x;
+    chestGame.player.y = targetChest.y;
+    chestGame.step(0.05);
+    assert.equal(chestGame.nearestInteractable?.kind, "chest");
+    chestGame.interactNearest();
+    assert.equal(targetChest.state, "opened");
+    assert.ok(typeof targetChest.openedAt === "number", "Opening a camp chest records openedAt for the 2-frame transition");
+
+    results.push("PASS · Graphics Phase PR 2: PA1 6-Rarity Chests, Opening Transition, Stash & Gacha Altar");
+  }
+
+  // =========================================================================
+  // SUITE 20d: GRAPHICS PHASE PR 3 — 9-THEME WAYPOINTS & 9-ELEMENT ARENA TOTEMS
+  // =========================================================================
+  {
+    sprites.init();
+    assert.ok(sprites.interactables.waypointOff && sprites.interactables.waypointOn);
+    assert.ok(sprites.interactables.totemOff && sprites.interactables.totem_fire && sprites.interactables.totem_quake);
+
+    const mapIds = ["town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano"] as const;
+    const wpActiveSet = new Set<HTMLCanvasElement>();
+    for (const id of mapIds) {
+      const dormant = getPa1WaypointFrame(id, "dormant", 0);
+      const act0 = getPa1WaypointFrame(id, "activated", 0);
+      const act2 = getPa1WaypointFrame(id, "activated", 2);
+      assert.equal(act0.w, 32);
+      assert.equal(act0.h, 48);
+      assert.notEqual(dormant.colorCanvas, act0.colorCanvas, `${id} dormant vs activated distinct`);
+      assert.notEqual(act0.colorCanvas, act2.colorCanvas, `${id} crystal floats across 4 frames`);
+      assert.ok(act0.rimCanvas && act0.lightCanvas);
+      wpActiveSet.add(act0.colorCanvas);
+    }
+    assert.equal(wpActiveSet.size, 9, "All 9 map/biome Waypoints bake unique theme models");
+
+    const totemLitSet = new Set<HTMLCanvasElement>();
+    for (const el of ALL_ELEMENTS) {
+      const unlit = getPa1TotemFrame(el, "unlit", 0);
+      const lit0 = getPa1TotemFrame(el, "lit", 0);
+      const lit2 = getPa1TotemFrame(el, "lit", 2);
+      assert.equal(lit0.w, 22);
+      assert.equal(lit0.h, 30);
+      assert.notEqual(unlit.colorCanvas, lit0.colorCanvas);
+      assert.notEqual(lit0.colorCanvas, lit2.colorCanvas);
+      assert.ok(lit0.whiteCanvas && lit0.rimCanvas && lit0.lightCanvas);
+      totemLitSet.add(lit0.colorCanvas);
+    }
+    assert.equal(totemLitSet.size, ALL_ELEMENTS.length, "All elements bake unique PA1 arena totem models");
+
+    const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
+    const mockCtx = mockCv.getContext("2d")!;
+    drawPa1Waypoint(mockCtx, {
+      x: 40,
+      y: 60,
+      theme: "quartz",
+      unlocked: true,
+      isRespawnPoint: true,
+      time: 0.4,
+      focusMode: "active",
+    });
+    drawPa1ArenaTotem(mockCtx, {
+      x: 90,
+      y: 60,
+      element: "fire",
+      lit: false,
+      hitFlash: true,
+      focusMode: "hover",
+      time: 0.4,
+    });
+    drawPa1ArenaTotem(mockCtx, {
+      x: 130,
+      y: 60,
+      element: "void",
+      lit: true,
+      time: 0.4,
+    });
+
+    results.push("PASS · Graphics Phase PR 3: PA1 9-Theme Healing Waypoints & Elemental Arena Totems");
+  }
+
+  // =========================================================================
+  // SUITE 20e: GRAPHICS PHASE PR 4 — 2.5D GROUND TELEPORTER PORTAL PADS
+  // =========================================================================
+  {
+    const destIds = ["town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano"] as const;
+    const openCanvasSet = new Set<HTMLCanvasElement>();
+    for (const id of destIds) {
+      const fLocked = getPa1PortalFrame(id, "locked", 0);
+      const fOpen0 = getPa1PortalFrame(id, "open", 0);
+      const fOpen2 = getPa1PortalFrame(id, "open", 2);
+      assert.equal(fOpen0.w, 36);
+      assert.equal(fOpen0.h, 28);
+      assert.notEqual(fLocked.colorCanvas, fOpen0.colorCanvas, `${id} locked vs open distinct`);
+      assert.notEqual(fOpen0.colorCanvas, fOpen2.colorCanvas, `${id} vortex animates across 4 frames`);
+      assert.ok(fOpen0.rimCanvas && fOpen0.lightCanvas);
+      openCanvasSet.add(fOpen0.colorCanvas);
+    }
+    assert.equal(openCanvasSet.size, 9, "All 9 destination MapIds bake unique 2.5D ground teleporter pads");
+
+    // Verify zero position/color jump when crossing Town <-> Ash Meadow border
+    const townRenderList = getRenderablePortalsForWorld(false, "town");
+    const meadowRenderList = getRenderablePortalsForWorld(false, "meadow");
+    const westTown = townRenderList.find((r) => r.key === "gate_west_meadow")!;
+    const westMeadow = meadowRenderList.find((r) => r.key === "gate_west_meadow")!;
+    assert.ok(westTown && westMeadow);
+    assert.equal(westTown.renderX, westMeadow.renderX, "West Gate portal coordinate stays fixed across boundary");
+    assert.equal(westTown.renderY, westMeadow.renderY);
+    assert.equal(westTown.themeMapId, westMeadow.themeMapId);
+    assert.equal(westTown.activePortal.id, "town_to_meadow");
+    assert.equal(westMeadow.activePortal.id, "meadow_to_town");
+    assert.equal(townRenderList.length, 8, "Legacy world renders all 4 gate pads + 4 outer expansion pads");
+
+    const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
+    const mockCtx = mockCv.getContext("2d")!;
+    drawPa1Portal(mockCtx, {
+      x: 50,
+      y: 60,
+      toMapId: "volcano",
+      locked: true,
+      time: 0.4,
+      focusMode: "hover",
+    });
+    drawPa1PortalPlaque(mockCtx, 50, 60, "volcano", true, 12);
+    drawPa1Portal(mockCtx, {
+      x: 110,
+      y: 60,
+      toMapId: "quartz",
+      locked: false,
+      time: 0.4,
+      focusMode: "active",
+    });
+    drawPa1PortalPlaque(mockCtx, 110, 60, "quartz", false, 5);
+
+    results.push("PASS · Graphics Phase PR 4: PA1 2.5D Ground Teleporter Pads & Zero Gate Jump");
+  }
+
+  // =========================================================================
+  // SUITE 20f: GRAPHICS PHASE PR 5 — MINES, LORE, TRIALS, NOTICE BOARD & STATUES
+  // =========================================================================
+  {
+    sprites.init();
+    assert.ok(sprites.interactables.iron_vein && sprites.interactables.quartz_cluster);
+    assert.ok(sprites.interactables.amber_crystal && sprites.interactables.void_crystal);
+    assert.ok(sprites.interactables.loreUnread && sprites.interactables.loreRead);
+    assert.equal(sprites.tilesRestored.ruins.pillars[0].width, 22, "Guardian statue prop upgraded to 22x36");
+    assert.equal(sprites.tilesRestored.ruins.pillars[0].height, 36);
+
+    const mineKinds = ["iron_vein", "quartz_cluster", "amber_crystal", "void_crystal"] as const;
+    for (const kind of mineKinds) {
+      const mIntact = getPa1MineFrame(kind, "intact", 0);
+      const mLow = getPa1MineFrame(kind, "regen_low", 0);
+      const mMid = getPa1MineFrame(kind, "regen_mid", 0);
+      const mHigh = getPa1MineFrame(kind, "regen_high", 0);
+      assert.equal(mIntact.w, 28);
+      assert.equal(mIntact.h, 26);
+      assert.notEqual(mIntact.colorCanvas, mLow.colorCanvas);
+      assert.notEqual(mLow.colorCanvas, mMid.colorCanvas);
+      assert.notEqual(mMid.colorCanvas, mHigh.colorCanvas);
+      assert.ok(mIntact.rimCanvas && mIntact.lightCanvas && mIntact.whiteCanvas);
+    }
+
+    assert.notEqual(getPa1LoreFrame("unread", 0).colorCanvas, getPa1LoreFrame("read", 0).colorCanvas);
+    assert.notEqual(getPa1TrialFrame("ready", false, 0).colorCanvas, getPa1TrialFrame("active", false, 0).colorCanvas);
+    assert.notEqual(getPa1TrialFrame("active", false, 0).colorCanvas, getPa1TrialFrame("completed", false, 0).colorCanvas);
+    assert.notEqual(getPa1ClassAltarFrame(0).colorCanvas, getPa1ClassAltarFrame(2).colorCanvas);
+    assert.notEqual(getPa1NoticeBoardFrame("unread", 0).colorCanvas, getPa1NoticeBoardFrame("read", 0).colorCanvas);
+
+    const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
+    const mockCtx = mockCv.getContext("2d")!;
+    drawPa1MineNode(mockCtx, {
+      x: 30,
+      y: 40,
+      kind: "amber_crystal",
+      alive: false,
+      hp: 0,
+      maxHp: 95,
+      respawnTimer: 10,
+      respawnSec: 30,
+      time: 0.4,
+    });
+    drawPa1MineNode(mockCtx, {
+      x: 70,
+      y: 40,
+      kind: "iron_vein",
+      alive: true,
+      hp: 20,
+      maxHp: 45,
+      hitFlash: 0.1,
+      focusMode: "hover",
+      time: 0.4,
+    });
+    drawPa1LoreTablet(mockCtx, { x: 110, y: 40, read: false, focusMode: "active", time: 0.4 });
+    drawPa1TrialShrine(mockCtx, { x: 150, y: 40, completed: false, active: true, time: 0.4 });
+    drawPa1ClassAltar(mockCtx, { x: 200, y: 50, focusMode: "active", time: 0.4 });
+    drawPa1NoticeBoard(mockCtx, { x: 240, y: 50, read: false, focusMode: "hover", time: 0.4 });
+    drawPa1Plaque(mockCtx, 200, 10, "NOTICE BOARD [F]", "#ffe066");
+
+    // Verify Town Notice Board interaction opens Quest Journal [J] and flips noticeBoardRead
+    let openedModal: string | null = null;
+    const boardGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+      onHudUpdate: () => {},
+      onModalChange: (m) => {
+        openedModal = m;
+      },
+      onToast: () => {},
+      onBossVictory: () => {},
+    });
+    boardGame.startNewGame("prism_knight", false);
+    boardGame.player.x = TOWN_NOTICE_BOARD_POS.tx * TILE_SIZE + 8;
+    boardGame.player.y = TOWN_NOTICE_BOARD_POS.ty * TILE_SIZE + 8;
+    boardGame.step(0.05);
+    assert.equal(boardGame.nearestInteractable?.kind, "notice_board");
+    assert.equal(boardGame.noticeBoardRead, false);
+    boardGame.interactNearest();
+    assert.equal(boardGame.noticeBoardRead, true);
+    assert.equal(openedModal, "journal");
+
+    results.push("PASS · Graphics Phase PR 5: PA1 Mines, Lore Steles, Trial Shrines, Notice Board & Statues");
   }
 
   // =========================================================================

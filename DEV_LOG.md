@@ -10,13 +10,17 @@
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
 - **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9` — Hoàn thiện Phase A (Mailbox & Reward Delivery), Phase B (Admin Dashboard & RBAC), và Phase C (Optimization, Security, Per-Map BGM & Final QA); giữ nguyên toàn bộ ranh giới các module Khoa đang phụ trách (Phase 3/4/7).
-- **Mốc code trên `main`:** Combat Rhythm `3692b71`, Phase 4 map/Gateway (`43c5e18`), CI lockfile (`c533da3`), Render hardening (`af10020`), Mailbox + Admin Dashboard + Optimization/Security/QA (`2026-12-04`)
+- **Mốc code trên `main`:** Combat Rhythm `3692b71`, Phase 4 map/Gateway (`43c5e18`), CI lockfile (`c533da3`), Render hardening (`af10020`), Mailbox + Admin Dashboard + QA (`0a23bab`), Phase Đồ Họa PA 1 (`gfx/01-npcs`→`gfx/05-mines-env`, `2026-12-04`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
   - **PIXTEL v3.9 — Phase A (Mailbox & Reward System), Phase B (Admin Dashboard & RBAC), Phase C (Optimization, Security, BGM & QA):**
     - **Mailbox & Reward Delivery (`[L]`):** Hòm thư server-authoritative hỗ trợ thư Hệ Thống, Admin, Phần Thưởng, Sự Kiện, Gift Code, Điểm Danh và Khôi Phục; lưu giữ 14 ngày / tối đa 200 thư; nhận từng món, Nhận & Xóa, Nhận Tất Cả và Xóa thư đã đọc; bảo toàn 100% vật phẩm khi túi đầy (`partial_inventory_full`), giao dịch nguyên tử PostgreSQL `claim_mailbox_reward_tx`, chống dupe bằng `Idempotency-Key` + mutex, đẩy thông báo realtime qua Gateway (`gateway_mail_notify`) và ghi lịch sử nhận thưởng.
     - **Admin Dashboard (`/admin.html`):** Giao diện quản trị Dark Mode tách riêng bundle (`admin-app`), phân quyền RBAC hoàn toàn phía máy chủ (`Admin` / `Moderator`), quản lý người chơi (tìm kiếm tên/ID, xem chỉ số/tiến trình/túi đồ/vàng, Ban tạm/vĩnh viễn + kick online tức thì, Unban, Mute, đổi quyền), quản lý vật phẩm & tra cứu người sở hữu/lịch sử biến động, gửi quà Mailbox đơn lẻ/nhóm/online/toàn server, giám sát dịch vụ/DB/shard/anomaly, và Audit Log bất biến.
     - **Optimization, Security & Audio/Visual QA:** Tối ưu cache DOM trên HUD, WebSocket ping/pong heartbeat 30s chống zombie socket leak, rate limiting theo IP/User, HTTP security headers, phát hiện save anomaly, đo hiệu năng `[F3]` (`PerfMonitor` — benchmark 300 frame đạt trung bình `0.35ms`), và bộ phát nhạc nền 16-bit BGM cho toàn bộ 9 map + Boss với thanh trượt SFX/BGM độc lập trong `[ESC]`.
+  - **Phase Đồ Họa (PA 1 · 5 Stacked PRs `gfx/01-npcs` → `gfx/05-mines-env`):**
+    - Hoàn thiện `docs/ART_STYLE.md`, `docs/CREDITS.md` (chỉ dùng CC0 reference + MIT `pixelfx`/`codixel`, tự dựng 100% bằng code) & ảnh so sánh Before/After ở `docs/media/graphics-baseline/` & `docs/media/graphics-after/`.
+    - Nâng cấp đồng bộ 2.5D PA 1 cho: 3 NPC + Portrait `68×68` + Cutscene Elian + Turret/Drone (`gfx/01-npcs`), 6 Rarity Chests + transition mở nắp + Stash + Gacha Altar (`gfx/02-chests`), 9 theme Waypoint + 9 Totem Đấu Trường (`gfx/03-waypoints-totems`), 9 Portal Biome dạng Đĩa Dịch Chuyển 2.5D đa hướng + neo cổng Town không nhảy tọa độ (`gfx/04-portals`), 4 Mỏ khoáng có hố tái sinh + 8 Bia Ký + 4 Bệ Thử Thách + Đài Class + Notice Board `[F]` + Tượng Guardian (`gfx/05-mines-env`).
+    - Kiểm tra `37/37` suites, `typecheck`, `vite build` (`game-graphics`: `43.01 kB` → `55.39 kB` gzip, `+12.38 kB` cả 5 PRs), `0.957–1.087 ms/frame` CPU step+render & `0` lỗi console live.
   - **PIXTEL v3.8 — Nhịp Chiến Đấu & Khắc Chế Spam LMB:**
     - Một nhóm tinh anh/Boss có ngưỡng áp lực đòn thường, báo trước phản đòn rồi để lộ điểm yếu; Tụ Lực, kỹ năng vũ khí `[E]` hoặc phản ứng nguyên tố có thể ngắt nhịp và mở cơ hội dồn sát thương.
     - Đòn LMB thường không còn hoàn Stamina theo từng hit; finisher vẫn có thưởng, trong khi Tụ Lực và Dash có chi phí/hồi Stamina rõ ràng. Guard và Trụ Eraser Phase 3 yêu cầu nhịp/Nguyên tố phù hợp; Void Gatekeeper hỗ trợ cường hóa đồng minh gần đó.
@@ -91,6 +95,17 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-04 14:48] — Antigravity — Gộp Toàn Bộ Phase Đồ Họa PA 1 (`gfx/01-npcs` → `gfx/05-mines-env`) Vào `main`
+- **Branch / Commit:** `main` (merge `--no-ff` từ `gfx/05-mines-env` @ `f4935af` lên `origin/main` @ `0a23bab`)
+- **Đã làm:**
+  - Hợp nhất sạch toàn bộ 5 nhóm nâng cấp đồ họa PA 1 (NPC + Portraits + Summons, Rương 6 Rarity + Stash + Gacha Altar, 9-Theme Waypoints + Arena Totems, Đĩa Dịch Chuyển Portal 2.5D đa hướng không nhảy cổng thành, Mỏ khoáng có hố cạn tái sinh + Bia Ký + Bệ Thử Thách + Đài Class + Notice Board + Tượng Guardian), `docs/ART_STYLE.md`, `docs/CREDITS.md` và thư viện ảnh Before/After (`docs/media/graphics-baseline/` & `docs/media/graphics-after/`) vào `main` cùng hệ thống Mailbox / Admin / BGM / PerfMonitor (`PIXTEL v3.9`).
+  - Bảo toàn toàn bộ lịch sử `DEV_LOG.md` và hợp nhất `.brain/` sạch sẽ (giữ riêng nhóm 7 file WIP multiplayer/auth bên ngoài).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS (`0` lỗi client + server).
+  - `npm test` — **38/38** Feature Suites PASS cleanly (gồm toàn bộ Phase A/B/C Mailbox/Admin/QA + Phase 4 + Graphics Phase PR 1–5).
+  - `npm run build` — PASS (`279` modules, `game-graphics: 193.03 kB / gzip 55.39 kB`, `main: 235.55 kB / gzip 70.14 kB`).
+  - `npm run build:server` — PASS (`dist-server/coopServer.mjs 354.3 kb`); `node scripts/check-secrets.mjs` — PASS (`437` files).
+
 ### [2026-12-04 07:16 UTC] — chu0n6-iot — Hoàn Thiện Phase A (Mailbox & Reward), Phase B (Admin Dashboard & RBAC), và Phase C (Optimization, Security, BGM & Final QA)
 - **Commit / Branch:** `main` (tách commit sạch theo Phase A / B / C & Docs)
 - **Giai đoạn / Version:** `PIXTEL v3.9` — Mailbox, Admin Operations, Security & QA Completion
@@ -115,6 +130,122 @@
   - `node scripts/check-secrets.mjs`: PASS (`408` files checked, 0 findings).
 - **Lưu ý / Handoff (Breaking changes / Đang dở):** Không gây breaking change cho API cũ (`/api/me` giữ nguyên schema cho player thường, `WS_PROTOCOL_VERSION` giữ nguyên v2 với các op mới dạng additive) và không đụng vào bất kỳ module nào Khoa phụ trách. Cần chạy `supabase db push` và `supabase test db` trên Supabase thật để áp dụng migration mới.
 - **Gợi ý bước tiếp theo (Next Steps):** Áp dụng migration `20261204010000_mailbox_and_admin_system.sql` lên Supabase production, gán tài khoản Admin đầu tiên trong `public.user_roles`, và nối các module Event / Gift Code / Daily Check-in / Trade của Khoa vào `deliverMailToPlayer(...)`.
+
+### [2026-12-04 14:15] — Antigravity — Fix PR 4→PR 5 (`gfx/05-mines-env`): Đồng Bộ Đĩa Dịch Chuyển Portal 2.5D Đa Hướng & Kiểm Tra Live Không Nhảy Cổng Thành
+- **Branch / Commit:** `gfx/05-mines-env` (đồng bộ fix từ `gfx/04-portals` @ `9db637d`)
+- **Đã làm:**
+  - Đồng bộ thiết kế mới từ [src/graphics/portalModels.ts](src/graphics/portalModels.ts) (`36×28` 2.5D Ground Arcane Teleporter Pad + 4 cọc rune góc thấp + `drawPa1PortalPlaque` + `getRenderablePortalsForWorld`), [src/game.ts](src/game.ts), Suite `20e` trong [tests/featureTests.ts](tests/featureTests.ts), và [pr4-portals-before-after.png](docs/media/graphics-after/pr4-portals-before-after.png) vào nhánh PR 5 (`gfx/05-mines-env`).
+  - Xác nhận qua live gameplay (`http://localhost:5173`): cả cổng Tây (`meadow` mở) và cổng Đông (`ruins` khóa đỏ) nằm cân đối ngay giữa đường cổng thành, đi qua từ mọi hướng Bắc/Nam/Đông/Tây không chắn đường, bước qua ranh giới Town ↔ Ash Meadow giữ nguyên vị trí & màu đá **0px nhảy**, biển `[F]` nổi lớp trước (`y + 28`) rõ nét, **0 lỗi console** ([after-live-town.png](docs/media/graphics-after/after-live-town.png), [after-live-outskirts.png](docs/media/graphics-after/after-live-outskirts.png), [live-world-before-vs-after.png](docs/media/graphics-after/live-world-before-vs-after.png)).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS.
+  - `npm test` — **37/37** feature suites PASS cleanly.
+  - `npm run build` — PASS (`game-graphics`: `193.03 kB / gzip: 55.39 kB`, tổng `+12.38 kB` gzip so với baseline `43.01 kB`; `index.js`: `234.85 kB / gzip: 70.12 kB`).
+
+### [2026-12-04 13:52] — Antigravity — Graphics Phase PR 5 (`gfx/05-mines-env`): Nâng Cấp Mỏ Khoáng (Cạn Tái Sinh), Bia Ký, Bệ Thử Thách, Đài Class, Notice Board & Tượng Môi Trường (PA 1)
+- **Branch / Commit:** `gfx/05-mines-env` (stacked trên `gfx/04-portals` @ `e1f1bec`)
+- **Phạm vi:** PR 5/5 (hoàn tất Phase Đồ Họa theo phương án **PA 1 · 2.5D Posed & Sculpted Chroma**).
+- **Đã làm:**
+  - Tạo [src/graphics/envInteractableModels.ts](src/graphics/envInteractableModels.ts):
+    - **4 Mỏ Khoáng (`28×26`):** `iron_vein` (khung gỗ mỏ + cúp rèn + quặng kim loại), `quartz_cluster` (tinh thể lục lam 2 tầng + rãnh rune), `amber_crystal` (hổ phách + cúp + mạch nhựa nóng), `void_crystal` (khe nứt tím lơ lửng); bổ sung **3 giai đoạn cạn mỏ tái sinh (`regen_low/mid/high`)** theo `1 - respawnTimer/respawnSec` thay vì ẩn biến mất khi `!res.alive`, kèm hover rim & thanh HP.
+    - **8 Bia Ký Lăng Kính (`24×32`):** trạng thái chưa đọc (cổ ngữ tím-vàng + huy hiệu nổi), Hover `[F]` (`rimCanvas` + reticle), đã đọc (`#44ee88`).
+    - **4 Bệ Thử Thách (`30×34`):** đài bát giác ngọn lửa chiến đấu (`ready`, Hover/`active` rực lửa + giữ nguyên vòng tròn thu hẹp, `completed` `#44ee88`).
+    - **Đài Đổi Class (`40×46`):** gắn 4 viên ngọc Class ở 4 góc + pha lê lơ lửng 4-frame + Hover `[F]`.
+    - **Bảng Thông Báo Làng (`30×30`, `TOWN_NOTICE_BOARD_POS = { tx: 83, ty: 79 }`):** mái ngói xanh + cuộn giấy + đèn lồng (`unread` dấu `!` + nháy đèn, Hover `[F]` mở Nhật Ký `[J]`, `read`) kèm `drawPa1Plaque` viền đinh tán 16-bit.
+  - Cập nhật [src/data/worldConfig.ts](src/data/worldConfig.ts), [src/world/interactables.ts](src/world/interactables.ts) (thêm target `notice_board` với `priorityBias: 6`), [src/graphics/worldSprites.ts](src/graphics/worldSprites.ts) (nâng cấp `buildBiomePillar` `22×36` thành Tượng Guardian Cổ & Cột Phế Tích Rêu), [src/graphics/pixelSprites.ts](src/graphics/pixelSprites.ts), [src/game.ts](src/game.ts).
+  - Thêm Suite `20f` trong [tests/featureTests.ts](tests/featureTests.ts), xuất ảnh so sánh [docs/media/graphics-after/pr5-mines-env-before-after.png](docs/media/graphics-after/pr5-mines-env-before-after.png), chụp live [after-live-town.png](docs/media/graphics-after/after-live-town.png) & [after-live-outskirts.png](docs/media/graphics-after/after-live-outskirts.png), và ghép [live-world-before-vs-after.png](docs/media/graphics-after/live-world-before-vs-after.png).
+- **Kiểm tra & Hiệu Năng:**
+  - `npm run typecheck` — PASS (`tsc --noEmit && tsc --noEmit -p tsconfig.server.json`).
+  - `npm test` — **37/37** feature suites PASS cleanly.
+  - `npm run build` — PASS. Bảng so sánh Bundle Production (`vite build`, từ Baseline `main` @ `af10020` đến PR 5):
+    - `game-graphics`: Baseline `154.47 kB (gzip 43.01 kB)` → PR1 `162.60 kB (45.74 kB)` → PR2 `171.86 kB (48.85 kB)` → PR3 `178.18 kB (50.59 kB)` → PR4 `182.35 kB (52.45 kB)` → **PR5 `191.69 kB (gzip 54.88 kB)`** (`+11.87 kB` gzip tổng cả 5 PR).
+    - `index.js`: Baseline `234.84 kB (gzip 70.10 kB)` → **PR5 `234.67 kB (gzip 70.05 kB)`** (`-0.05 kB` gzip).
+    - `CutsceneModal.js`: Baseline `19.87 kB (gzip 6.95 kB)` → **PR5 `19.42 kB (gzip 6.86 kB)`** (`-0.09 kB` gzip).
+  - **Live Browser & Profiler Hiệu Năng:**
+    - Chạy live `http://localhost:5173` (Origin Town & Ash Meadow Outskirts) qua `webview_browser`: hiển thị đúng bố cục, **0 console errors** (`webview_browser` chặn `page.evaluate`/`requestAnimationFrame` nên đo frame budget bằng profiler Node chính xác).
+    - Profiler `PixTelOpenWorldGame.step() + _render()` (`bench_graphics_perf.mjs`): Origin Town steady 300 frame đạt **`0.957 ms/frame`** với **`0` canvas tạo mới sau warmup** (~`1019.8 drawImage`, ~`1388.6 fillRect` mỗi frame); Ash Meadow Outskirts 180 frame đạt **`1.087 ms/frame`** (`4` frame quái lazy-bake thêm), tổng bộ nhớ cache offscreen toàn game ~`23.49 MB` (trên 1,091 surface nhỏ, dư >`93%` ngân sách `16.67 ms` của 60 FPS).
+- **Lưu ý / Handoff:** Chuỗi 5 PR đồ họa (`gfx/01-npcs` .. `gfx/05-mines-env`) sẵn sàng review và merge tuần tự vào `main`. Ghi nhận ngoài phạm vi PR đồ họa: khi kiểm thử thủ công ở rìa nam tiếp giáp Amber Mine (Step 32 trong phiên duyệt), `combat.ts:3333` từng phát sinh lỗi TypeError độc lập trong một frame; đã kiểm tra lại tuyến Ash Meadow Outskirts sau reload với 0 lỗi console.
+
+### [2026-12-04 13:36] — Antigravity — Graphics Phase PR 4 (`gfx/04-portals`): Nâng Cấp Cổng Dịch Chuyển Biome Thành Vòm Đá Cổ Ngữ Xoáy Năng Lượng (PA 1)
+- **Branch / Commit:** `gfx/04-portals` (stacked trên `gfx/03-waypoints-totems` @ `8cfdc44`)
+- **Phạm vi:** PR 4/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.
+- **Đã làm:**
+  - Tạo [src/graphics/portalModels.ts](src/graphics/portalModels.ts): nâng cấp toàn bộ Portal từ `fillRect 14×8` lên vòm đá cổ ngữ chạm khắc `36×42` dùng chung bảng đá `WAYPOINT_THEMES` cho 9 `MapId` + gem đỉnh `drawFacetedGem` + ánh sáng additive `lightCanvas`; hỗ trợ 3 trạng thái:
+    - `locked` (`!canEnterMap(toMapId, player.level)`): dây phong ấn đỏ + ấn khóa trung tâm + biển `LOCKED LV <minLevel>`.
+    - `open`: xoáy không gian 4-frame theo màu `difficultyTier` của map đích + hạt sao bay lên.
+    - Hover `[F]`: `rimCanvas` sáng cạnh + reticle 4 góc + biển tên map đích ASCII rõ nét không rỗng glyph (`ORIGIN TOWN`, `ASH MEADOW`, `QUARTZ FOREST`, ...).
+  - Cập nhật [src/game.ts](src/game.ts): thay khối `fillRect` portal bằng `drawPa1Portal` kèm `_getInteractFocusMode`.
+  - Thêm Suite `20e` trong [tests/featureTests.ts](tests/featureTests.ts) và xuất/kiểm duyệt [docs/media/graphics-after/pr4-portals-before-after.png](docs/media/graphics-after/pr4-portals-before-after.png).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS.
+  - `npm test` — **36/36** feature suites PASS (gồm Suite `20e` kiểm tra đủ 9 map đích với trạng thái locked / 4-frame open / hover).
+  - `npm run build` — PASS (`game-graphics`: `182.35 kB / gzip: 52.45 kB`, `+1.86 kB` gzip so với PR 3; `index.js`: `234.74 kB / gzip: 70.12 kB`).
+- **Lưu ý / Handoff:** PR 5 (`gfx/05-mines-env`) sẽ fork từ `gfx/04-portals` để nâng cấp 4 mỏ khoáng (gồm trạng thái cạn mỏ tái sinh), 8 Bia Ký, 4 Bệ Thử Thách, Đài Đổi Class, thêm Bảng Thông Báo Làng `[F]`, nâng cấp tượng phế tích môi trường & đo FPS thực tế trên trình duyệt.
+
+### [2026-12-04 13:32] — Antigravity — Graphics Phase PR 3 (`gfx/03-waypoints-totems`): Nâng Cấp 9 Theme Trụ Waypoint / Hồi Máu & 9 Totem Nguyên Tố Đấu Trường (PA 1)
+- **Branch / Commit:** `gfx/03-waypoints-totems` (stacked trên `gfx/02-chests` @ `35bf772`)
+- **Phạm vi:** PR 3/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.
+- **Đã làm:**
+  - Tạo [src/graphics/pillarModels.ts](src/graphics/pillarModels.ts):
+    - **9-Theme Chroma Waypoints / Trụ Hồi Máu (`32×48`):** kiến trúc cột đá cổ ngữ + họa tiết đế/thân đặc thù cho đủ 9 `MapId` (`town` vàng kim, `meadow` rêu xanh, `quartz` tinh thể lục lam, `amber` hổ phách đồng thau, `ruins` cổ ngữ tím, `marsh` đầm lầy bào tử, `beach` san hô cát trắng, `ice_cave` băng giá, `volcano` dung nham obsidian); hỗ trợ 3 trạng thái: `dormant` (nứt xám nhấp nháy yếu), Hover `[F]` (`rimCanvas` + reticle + hạt hồi máu `+` xanh ngọc), và `activated` (tinh thể lơ lửng 4-frame + quỹ đạo shard + vương miện Respawn vàng khi là `player.respawnWaypointId`).
+    - **9 Elemental Arena Totems (`22×30`):** trụ đấu trường World Boss The Eraser cho đủ 9 nguyên tố (`fire`, `ice`, `nature`, `volt`, `prism`, `void`, `chroma`, `wind`, `quake`), có lõi ngọc màu nhận diện ngay khi `unlit` + badge `HIT!`, `rimCanvas`/chớp trắng khi `hitFlash > 0`, và cột năng lượng 4-frame khi `lit`.
+  - Cập nhật [src/graphics/worldSprites.ts](src/graphics/worldSprites.ts), [src/graphics/pixelSprites.ts](src/graphics/pixelSprites.ts), và [src/game.ts](src/game.ts): giữ tương thích atlas `waypointOff/On` & `totemOff/totem_<el>`, giữ magic circle back-layer `waypoint-pad`, và nối `drawPa1Waypoint` + `drawPa1ArenaTotem` cho cả map legacy & 4 expansion maps.
+  - Thêm Suite `20d` trong [tests/featureTests.ts](tests/featureTests.ts) và xuất/kiểm duyệt [docs/media/graphics-after/pr3-waypoints-totems-before-after.png](docs/media/graphics-after/pr3-waypoints-totems-before-after.png).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS.
+  - `npm test` — **35/35** feature suites PASS (gồm Suite `20d` kiểm tra đủ 9 theme Waypoint & 9 Totem Nguyên Tố).
+  - `npm run build` — PASS (`game-graphics`: `178.18 kB / gzip: 50.59 kB`, `+1.74 kB` gzip so với PR 2; `index.js`: `234.72 kB / gzip: 70.09 kB`).
+- **Lưu ý / Handoff:** PR 4 (`gfx/04-portals`) sẽ fork từ `gfx/03-waypoints-totems` để thay toàn bộ cổng `fillRect 14×8` bằng vòm đá cổ ngữ xoáy năng lượng theo biome đích.
+
+### [2026-12-04 13:27] — Antigravity — Graphics Phase PR 2 (`gfx/02-chests`): Nâng Cấp Rương 6 Phẩm Chất, Rương Cá Nhân & Đài Gacha Mùa (PA 1)
+- **Branch / Commit:** `gfx/02-chests` (stacked trên `gfx/01-npcs` @ `fc2fe22`)
+- **Phạm vi:** PR 2/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.
+- **Đã làm:**
+  - Tạo [src/graphics/chestModels.ts](src/graphics/chestModels.ts): nâng cấp toàn bộ rương trong game thành sprite `PixelBuf` có chiều sâu, faceted gem & additive `lightCanvas`:
+    - **6 Rarity Camp/Boss Chests (`26×24`):** phân biệt hoàn toàn màu gỗ/kim loại + phụ kiện riêng (`common` sắt mộc, `uncommon` viền ngọc lục bảo, `rare` tai cánh sapphire, `epic` sừng tím + vàng, `cursed` gai huyết ngọc, `legendary` vương miện vàng + cánh phụng), hỗ trợ đầy đủ trạng thái `locked` (xích sắt + ổ khóa đỏ), `unlocked` + Hover `[F]` (`rimCanvas` + reticle), chuyển cảnh 2-frame **`opening_0`/`opening_1` (`0.28s`)**, và **`opened`** (hầm châu báu & đồng vàng).
+    - **Personal Stash Chest (`30×30`):** bệ đá-gỗ vát cạnh + cuộn giấy hành trang + khóa ngọc (`starter` nháy vàng `!`, `normal`, `open` khi mở modal `stash`).
+    - **Seasonal Gacha Altar (`38×42`):** bệ đá bát giác chạm khắc + 4 trụ obelisk góc + rương Gacha bay lơ lửng + ngọc lăng kính quỹ đạo (`normal`, Hover `[F]`, `open` khi mở modal `gacha`).
+  - Cập nhật [src/world/entities.ts](src/world/entities.ts): thêm `openedAt?: number` cho `ChestEntity`.
+  - Cập nhật [src/graphics/worldSprites.ts](src/graphics/worldSprites.ts) & [src/game.ts](src/game.ts): giữ tương thích `chestLocked/Unlocked/Opened` trên `sprites.interactables`, ghi `t.chest.openedAt = this.time` khi mở rương trại, và kết nối `drawPa1CampChest`, `drawPa1StashChest`, `drawPa1GachaAltar` kèm `_getInteractFocusMode`.
+  - Thêm Suite `20c` trong [tests/featureTests.ts](tests/featureTests.ts) và xuất/kiểm duyệt [docs/media/graphics-after/pr2-chests-before-after.png](docs/media/graphics-after/pr2-chests-before-after.png).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS.
+  - `npm test` — **34/34** feature suites PASS (gồm Suite `20c` kiểm tra đủ 6 rarity, transition `openedAt`, Stash & Gacha Altar).
+  - `npm run build` — PASS (`game-graphics`: `171.86 kB / gzip: 48.85 kB`, `+3.11 kB` gzip so với PR 1; `index.js`: `234.59 kB / gzip: 70.00 kB`, `-0.34 kB` gzip).
+- **Lưu ý / Handoff:** PR 3 (`gfx/03-waypoints-totems`) sẽ fork từ `gfx/02-chests` để nâng cấp 9 theme Trụ Sắc Màu / Hồi Máu và 8 Trụ Totem Nguyên Tố Đấu Trường.
+
+### [2026-12-04 13:18] — Antigravity — Graphics Phase PR 1 (`gfx/01-npcs`): Nâng Cấp NPC, Portrait, Cutscene Elian & Summons (PA 1)
+- **Branch / Commit:** `gfx/01-npcs` (stacked trên `main` @ `af10020`, kèm `docs/ART_STYLE.md`, `docs/CREDITS.md`, `docs/media/graphics-baseline/`)
+- **Phạm vi:** PR 1/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.
+- **Đã làm:**
+  - Tạo [src/graphics/interactHighlight.ts](src/graphics/interactHighlight.ts): helper dùng chung `drawGroundedShadow`, `drawInteractFocusReticle`, `drawFacetedGem`, `buildHoverRimCanvasFromPixels`, và type `InteractFocusMode`.
+  - Tạo [src/graphics/npcModels.ts](src/graphics/npcModels.ts): nâng cấp **Trưởng Làng Elian**, **Thợ Rèn Kael**, **Thương Nhân Mira** lên sprite 2.5D `40×40` qua `pixelfx/posedStyled` (`rigScale: 0.62`, idle 2-frame, talk 2-frame, facing left/right theo player, anchor joint cho râu/trượng pha lê/búa rèn/ba lô/đèn lồng/áo choàng), **Overload Drone** (`20×16`, 4-frame rotor + lens glow), và **Turret** (`24×24`, base + overclock amber core), hỗ trợ lazy-bake cached & hover rim.
+  - Cập nhật [src/graphics/heroSprites.ts](src/graphics/heroSprites.ts) & [src/graphics/pixelSprites.ts](src/graphics/pixelSprites.ts): trỏ `buildAllNpcSprites()` & `this.summons` sang PA 1 while keeping backwards-compatible `sprites.npcs` / `sprites.summons`.
+  - Cập nhật [src/game.ts](src/game.ts): thêm `_getInteractFocusMode()`, vẽ NPC có proximity facing + hover rim + reticle `[F]` + grounded shadow, và dùng PA 1 frame cho Turret & Drone.
+  - Cập nhật [src/ui/DialogueModal.ts](src/ui/DialogueModal.ts), [style.css](style.css), [src/ui/CutsceneModal.ts](src/ui/CutsceneModal.ts): thêm chân dung `68×68` trong hộp thoại NPC và nâng cấp Elder Elian trong cutscene từ hình khối `fillRect` lên `drawPa1Npc(..., { rigScale: 0.95 })`.
+  - Xuất & kiểm duyệt ảnh so sánh [docs/media/graphics-after/pr1-npcs-before-after.png](docs/media/graphics-after/pr1-npcs-before-after.png).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS.
+  - `npm test` — **33/33** feature suites PASS (gồm Suite mới `Graphics Phase PR 1: PA1 2.5D Posed NPCs, Dialogue Portraits & Animated Summons`).
+  - `npm run build` — PASS. Bundle delta so với baseline `main` (`af10020`):
+    - `game-graphics`: `154.47 kB` (`gzip: 43.01 kB`) → `162.60 kB` (`gzip: 45.74 kB`, `+2.73 kB` gzip)
+    - `index.js`: `234.84 kB` (`gzip: 70.10 kB`) → `235.37 kB` (`gzip: 70.34 kB`, `+0.24 kB` gzip)
+    - `DialogueModal.js`: `9.97 kB` (`gzip: 3.79 kB`) → `10.31 kB` (`gzip: 3.88 kB`, `+0.09 kB` gzip)
+    - `CutsceneModal.js`: `19.87 kB` (`gzip: 6.95 kB`) → `19.42 kB` (`gzip: 6.86 kB`, `-0.09 kB` gzip)
+    - `index.css`: `79.29 kB` (`gzip: 17.61 kB`) → `79.52 kB` (`gzip: 17.67 kB`, `+0.06 kB` gzip)
+- **Lưu ý / Handoff:** PR 2 (`gfx/02-chests`) sẽ fork từ `gfx/01-npcs` để nâng cấp Camp Chests (6 rarity + mở nắp), Starter Stash Chest, và Gacha Altar.
+
+### [2026-12-04 13:03] — Antigravity — Khảo Sát Phase Đồ Họa, Style Guide, Credits & 3 Phương Án Mẫu
+- **Commit / Branch:** `main` (dựa trên `af10020`, chưa sửa `src/`)
+- **Giai đoạn / Version:** `PIXTEL v3.8` — PHASE ĐỒ HỌA (Bước 1–3: Khảo sát, Tài liệu mỹ thuật & Chọn hướng phong cách)
+- **Đã làm (Done):**
+  - Kiểm kê toàn bộ 15 hạng mục NPC và vật thể tương tác hiện có trong game (tệp định nghĩa, cách render, kích thước, hitbox/tầm tương tác `32px`), giữ nguyên `src/`.
+  - Chụp ảnh trạng thái thực tế hiện tại trong game (`before-live-town.png`, `before-live-outskirts.png`) và trích xuất bảng sprite baseline toàn game 4× (`before-models-catalog.png`) vào `docs/media/graphics-baseline/`.
+  - Nghiên cứu các gói tham khảo giấy phép CC0 1.0 (*Kenney Tiny Dungeon*, *0x72 DungeonTileset II*, *Ninja Adventure*, *Coins & Gems & Chests & More*), biên soạn quy chuẩn mỹ thuật `docs/ART_STYLE.md` và bảng ghi công `docs/CREDITS.md`.
+  - Dựng và kiểm tra trực quan 3 phương án phong cách mẫu (ảnh so sánh tĩnh 4× + frame sheet 4 frame + GIF động) cho NPC Kael, Rương Epic 3 trạng thái, Trụ Sắc Màu và Cổng Portal.
+- **File chính đã sửa / thêm:** `docs/ART_STYLE.md`, `docs/CREDITS.md`, `docs/media/graphics-baseline/before-live-town.png`, `docs/media/graphics-baseline/before-live-outskirts.png`, `docs/media/graphics-baseline/before-models-catalog.png`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm run typecheck` pass (`exit 0`); `npm test` pass (**32/32** feature suites); kiểm tra trực quan toàn bộ ảnh chụp và sheet mẫu.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Chưa sửa code trong `src/`. Đang chờ người dùng chọn giữa 3 phương án phong cách (PA 1 / PA 2 / PA 3) trước khi triển khai tuần tự 5 PR riêng theo từng nhóm vật thể.
+- **Gợi ý bước tiếp theo (Next Steps):** Sau khi người dùng chọn phong cách, tạo nhánh và triển khai lần lượt 5 PR: `NPC` → `Rương (theo phẩm chất/Stash/Gacha)` → `Trụ Sắc Màu & Totem` → `Portal` → `Mỏ & Vật thể môi trường`.
 
 ### [2026-12-04 12:37] — Antigravity — BƯỚC 0: Đồng Bộ Main & Baseline Verification
 - **Commit / Branch:** `6e404e1`, `c1125eb`, `9423297` trên `main` (đồng bộ từ `43c5e18` lên `c533da3`)

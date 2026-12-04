@@ -29,6 +29,7 @@ import {
   GACHA_ALTAR_POS,
   STORAGE_CHEST_POS,
   TILE_SIZE,
+  TOWN_NOTICE_BOARD_POS,
   TOWN_NPCS,
   WAYPOINTS,
   WORLD_H,
@@ -62,7 +63,23 @@ import {
 
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
 import { sprites } from "./graphics/pixelSprites";
-import { drawCodixelIcon } from "./graphics/codixelAtlas";
+import { drawPa1Drone, drawPa1Npc, drawPa1Turret } from "./graphics/npcModels";
+import { drawPa1CampChest, drawPa1GachaAltar, drawPa1StashChest } from "./graphics/chestModels";
+import { drawPa1ArenaTotem, drawPa1Waypoint } from "./graphics/pillarModels";
+import {
+  drawPa1Portal,
+  drawPa1PortalPlaque,
+  getRenderablePortalsForWorld,
+} from "./graphics/portalModels";
+import {
+  drawPa1ClassAltar,
+  drawPa1LoreTablet,
+  drawPa1MineNode,
+  drawPa1NoticeBoard,
+  drawPa1Plaque,
+  drawPa1TrialShrine,
+} from "./graphics/envInteractableModels";
+import type { InteractFocusMode } from "./graphics/interactHighlight";
 import { drawItemIcon } from "./graphics/itemIcons";
 import { TileRenderer } from "./graphics/tileRenderer";
 import { VfxManager } from "./vfx/vfxManager";
@@ -193,6 +210,7 @@ export class PixTelOpenWorldGame {
   readonly turrets: TurretEntity[] = [];
   readonly hazards: HazardEntity[] = [];
   discoveredLore = new Set<string>();
+  noticeBoardRead = false;
   unlockedHiddenItems = new Set<string>();
   unlockedHiddenRecipes = new Set<string>();
   defeatedBossIds = new Set<string>();
@@ -2458,6 +2476,13 @@ export class PixTelOpenWorldGame {
       return;
     }
 
+    if (t.kind === "notice_board") {
+      this.noticeBoardRead = true;
+      sfx.playUiClick();
+      this.setModal("journal");
+      return;
+    }
+
     if (t.kind === "stash_chest") {
       sfx.playChestOpen();
       this.setModal("stash");
@@ -2510,6 +2535,7 @@ export class PixTelOpenWorldGame {
       }
       if (t.chest.state === "unlocked") {
         this.spawner.openChest(t.chest, this.vfx, this.player.classId);
+        t.chest.openedAt = this.time;
         sfx.playChestOpen();
         this.stats.chestsOpened += 1;
         const done = this.quests.recordEvent("open_chest", undefined, 1);
@@ -3637,7 +3663,8 @@ export class PixTelOpenWorldGame {
       this.completedTrials,
       this.getPostgameUnlocked(),
       this.currentMapId,
-      this.unlockedMapWaypointsByMap.get(this.currentMapId)
+      this.unlockedMapWaypointsByMap.get(this.currentMapId),
+      this.noticeBoardRead
     );
 
     // Smooth camera follow clamped to world bounds
@@ -3675,6 +3702,21 @@ export class PixTelOpenWorldGame {
     if (this.discoveredMapIds.has(mapId)) return;
     this.discoveredMapIds.add(mapId);
     if (this.running && !this.demoMode) this.saveGame(false);
+  }
+
+  private _getInteractFocusMode(
+    wx: number,
+    wy: number,
+    isActiveNearest: boolean,
+    hoverRadius = 17
+  ): InteractFocusMode {
+    if (isActiveNearest) return "active";
+    if (!this.mobileMode && this.activeModal === null) {
+      const mwx = this.mouseScreenX + this.camX;
+      const mwy = this.mouseScreenY + this.camY;
+      if (Math.hypot(mwx - wx, mwy - (wy - 8)) <= hoverRadius) return "hover";
+    }
+    return "none";
   }
 
   private _render() {
@@ -3855,41 +3897,49 @@ export class PixTelOpenWorldGame {
     const drawList: { y: number; draw: () => void }[] = [];
 
     const drawTownPlaque = (sx: number, ly: number, label: string, accentCol: string) => {
-      const tw = textWidth(label, "mini");
-      const lx = Math.round(sx - tw / 2);
-      ctx.fillStyle = "rgba(8, 7, 16, 0.92)";
-      ctx.fillRect(lx - 3, ly - 2, tw + 6, 9);
-      ctx.fillStyle = accentCol;
-      ctx.fillRect(lx - 3, ly - 2, tw + 6, 1);
-      ctx.fillRect(lx - 3, ly + 6, tw + 6, 1);
-      ctx.fillRect(lx - 3, ly - 2, 1, 9);
-      ctx.fillRect(lx + tw + 2, ly - 2, 1, 9);
-      ctx.fillStyle = "#05040a";
-      rasterText(label, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx + 1, ly + gy + 1, 1, 1));
-      ctx.fillStyle = accentCol;
-      rasterText(label, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
+      drawPa1Plaque(ctx, sx, ly, label, accentCol);
     };
 
-    for (const portal of MAP_CATALOG[this.currentMapId].portals) {
-      const sx = Math.round(portal.x - camX);
-      const sy = Math.round(portal.y - camY);
-      if (sx < -20 || sy < -24 || sx > VIEW_W + 20 || sy > VIEW_H + 24) continue;
-      const color = MAP_CATALOG[portal.toMapId].difficultyTier.color;
+    for (const rp of getRenderablePortalsForWorld(Boolean(this.world.mapId), this.currentMapId)) {
+      const sx = Math.round(rp.renderX - camX);
+      const sy = Math.round(rp.renderY - camY);
+      if (sx < -40 || sy < -42 || sx > VIEW_W + 40 || sy > VIEW_H + 36) continue;
+      const destMeta = MAP_CATALOG[rp.activePortal.toMapId];
+      const locked = !canEnterMap(rp.activePortal.toMapId, this.player.level);
+      const isNearest =
+        this.nearestInteractable?.kind === "portal" &&
+        rp.pairedIds.includes(this.nearestInteractable.portal.id);
+      const focusMode = this._getInteractFocusMode(rp.renderX, rp.renderY, isNearest, 20);
       drawList.push({
-        y: portal.y,
+        y: rp.renderY - 12,
         draw: () => {
-          const pulse = Math.floor(this.time * 5) % 2;
-          ctx.fillStyle = "#100c18";
-          ctx.fillRect(sx - 7, sy - 3, 14, 8);
-          ctx.fillStyle = color;
-          ctx.fillRect(sx - 5, sy - 10 - pulse, 2, 8 + pulse * 2);
-          ctx.fillRect(sx + 3, sy - 10 - pulse, 2, 8 + pulse * 2);
-          ctx.fillRect(sx - 3, sy - 12 - pulse, 6, 2);
-          ctx.fillRect(sx - 3, sy - 4, 6, 2);
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(sx - 1, sy - 7, 2, 4);
+          drawPa1Portal(ctx, {
+            x: sx,
+            y: sy,
+            toMapId: rp.themeMapId,
+            locked,
+            tierColor: rp.tierColor,
+            time: this.time,
+            focusMode,
+          });
         },
       });
+      if (focusMode !== "none") {
+        drawList.push({
+          y: rp.renderY + 28,
+          draw: () => {
+            drawPa1PortalPlaque(
+              ctx,
+              sx,
+              sy,
+              rp.activePortal.toMapId,
+              locked,
+              destMeta.minLevel,
+              rp.tierColor
+            );
+          },
+        });
+      }
     }
 
     // Town Buildings
@@ -3902,13 +3952,19 @@ export class PixTelOpenWorldGame {
         draw: () => {
           const img = sprites.buildings[b.kind];
           if (b.kind === "classAltar") {
-            ctx.fillStyle = "rgba(8, 10, 20, 0.34)";
-            ctx.fillRect(sx - 16, sy - 2, 32, 6);
-            ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 7));
-            const crys = sprites.buildings.classAltarCrystal;
-            const bob = Math.round(Math.sin(this.time * 3.2) * 2);
-            ctx.drawImage(crys, Math.round(sx - crys.width / 2), Math.round(sy - 33 + bob));
-            drawTownPlaque(sx, Math.round(sy - 42), "CLASS ALTAR [F]", "#5ef2ff");
+            const focusMode = this._getInteractFocusMode(
+              b.x,
+              b.y,
+              this.nearestInteractable?.kind === "altar",
+              22
+            );
+            drawPa1ClassAltar(ctx, {
+              x: sx,
+              y: sy + 5,
+              focusMode,
+              time: this.time,
+            });
+            drawTownPlaque(sx, Math.round(sy - 44), "CLASS ALTAR [F]", "#5ef2ff");
           } else {
             ctx.fillStyle = "rgba(8, 10, 20, 0.3)";
             ctx.fillRect(sx - 27, sy - 1, 54, 7);
@@ -3918,41 +3974,34 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Personal Storage Chest right beside Spawn (Rương Cá Nhân / Rương Tân Thủ)
+    // Personal Storage Chest right beside Spawn (PA1 sculpted dais + trunk)
     {
       const cx = STORAGE_CHEST_POS.tx * TILE_SIZE + 8;
       const cy = STORAGE_CHEST_POS.ty * TILE_SIZE + 10;
       const sx = Math.round(cx - camX);
       const sy = Math.round(cy - camY);
       if (!this.world.mapId && sx > -44 && sy > -56 && sx < VIEW_W + 44 && sy < VIEW_H + 44) {
+        const focusMode = this._getInteractFocusMode(
+          cx,
+          cy,
+          this.nearestInteractable?.kind === "stash_chest",
+          18
+        );
         drawList.push({
           y: cy,
           draw: () => {
             const needsStarterStash =
               !this.inv.getValidEquippedWeapon(this.player.classId) && this.inv.stash.length > 0;
-            // Cozy timber/stone pad right next to Spawn Waypoint
-            ctx.fillStyle = "rgba(8, 10, 20, 0.36)";
-            ctx.fillRect(sx - 13, sy - 2, 26, 6);
-            ctx.fillStyle = "#181d2e";
-            ctx.fillRect(sx - 11, sy - 6, 22, 7);
-            ctx.fillStyle = "#31486b";
-            ctx.fillRect(sx - 10, sy - 5, 20, 5);
-            ctx.fillStyle = needsStarterStash ? "#ffe066" : "#5ef2ff";
-            ctx.fillRect(sx - 9, sy - 5, 18, 1);
-            // Crisp codixel Personal Stash Chest icon
-            const glow = 0.45 + 0.55 * Math.sin(this.time * (needsStarterStash ? 6.0 : 3.0));
-            if (glow > 0.45) {
-              ctx.fillStyle = needsStarterStash
-                ? "rgba(255, 224, 102, 0.28)"
-                : "rgba(94, 242, 255, 0.16)";
-              ctx.fillRect(sx - 10, sy - 23, 20, 19);
-            }
-            if (!drawCodixelIcon(ctx, "ui_stash_chest", sx - 10, sy - 23, 20)) {
-              ctx.fillStyle = "#c8863c";
-              ctx.fillRect(sx - 8, sy - 18, 16, 12);
-            }
+            drawPa1StashChest(ctx, {
+              x: sx,
+              y: sy + 2,
+              needsStarterStash,
+              modalOpen: this.activeModal === "stash",
+              time: this.time,
+              focusMode,
+            });
             const label = needsStarterStash ? "STARTER STASH [F]" : "STASH CHEST [F]";
-            drawTownPlaque(sx, Math.round(sy - 32), label, "#ffe066");
+            drawTownPlaque(sx, Math.round(sy - 32), label, needsStarterStash ? "#ffe066" : "#5ef2ff");
             if (needsStarterStash) {
               const by = Math.round(sy - 44 + Math.sin(this.time * 7) * 2);
               ctx.fillStyle = "#080710";
@@ -3967,51 +4016,66 @@ export class PixTelOpenWorldGame {
       }
     }
 
-    // Seasonal Gacha Altar (Đài Rương Gacha Mùa in Origin Town)
+    // Seasonal Gacha Altar (PA1 octagonal starlight dais + hovering chest)
     {
       const gx = GACHA_ALTAR_POS.tx * TILE_SIZE + 8;
       const gy = GACHA_ALTAR_POS.ty * TILE_SIZE + 10;
       const sx = Math.round(gx - camX);
       const sy = Math.round(gy - camY);
-      if (!this.world.mapId && sx > -48 && sy > -54 && sx < VIEW_W + 48 && sy < VIEW_H + 48) {
+      if (!this.world.mapId && sx > -48 && sy > -56 && sx < VIEW_W + 48 && sy < VIEW_H + 48) {
+        const focusMode = this._getInteractFocusMode(
+          gx,
+          gy,
+          this.nearestInteractable?.kind === "gacha_altar",
+          20
+        );
         drawList.push({
           y: gy,
           draw: () => {
-            const pulse = 0.5 + 0.5 * Math.sin(this.time * 4.5);
-            const rainbow = CHROMA_RAINBOW[Math.floor(this.time * 4) % CHROMA_RAINBOW.length];
-            // Ground shadow & golden rune circle
-            ctx.fillStyle = "rgba(8, 10, 20, 0.38)";
-            ctx.fillRect(sx - 16, sy - 3, 32, 7);
-            ctx.fillStyle = "#1c132d";
-            ctx.fillRect(sx - 14, sy - 7, 28, 8);
-            ctx.fillStyle = "#3a275c";
-            ctx.fillRect(sx - 13, sy - 6, 26, 6);
-            ctx.fillStyle = "#ffd95e";
-            ctx.fillRect(sx - 12, sy - 6, 24, 1);
-            ctx.fillRect(sx - 12, sy - 1, 24, 1);
-            // Rainbow rune glow strips
-            ctx.fillStyle = rainbow;
-            ctx.fillRect(sx - 8, sy - 4, 4, 2);
-            ctx.fillRect(sx + 4, sy - 4, 4, 2);
-            // Floating Seasonal Gacha Chest (crisp codixel icon)
-            const bob = Math.round(Math.sin(this.time * 3.6) * 2.2);
-            if (pulse > 0.35) {
-              ctx.fillStyle = "rgba(255, 224, 102, 0.22)";
-              ctx.fillRect(sx - 11, sy - 27 + bob, 22, 22);
+            drawPa1GachaAltar(ctx, {
+              x: sx,
+              y: sy + 2,
+              modalOpen: this.activeModal === "gacha",
+              time: this.time,
+              focusMode,
+            });
+            drawTownPlaque(sx, Math.round(sy - 42), "GACHA ALTAR [F]", "#ff99cc");
+          },
+        });
+      }
+    }
+
+    // Town Notice Board (PA1 roofed bulletin board opening Quest Journal [J])
+    {
+      const nx = TOWN_NOTICE_BOARD_POS.tx * TILE_SIZE + 8;
+      const ny = TOWN_NOTICE_BOARD_POS.ty * TILE_SIZE + 10;
+      const sx = Math.round(nx - camX);
+      const sy = Math.round(ny - camY);
+      if (!this.world.mapId && sx > -44 && sy > -52 && sx < VIEW_W + 44 && sy < VIEW_H + 44) {
+        const focusMode = this._getInteractFocusMode(
+          nx,
+          ny,
+          this.nearestInteractable?.kind === "notice_board",
+          18
+        );
+        drawList.push({
+          y: ny,
+          draw: () => {
+            drawPa1NoticeBoard(ctx, {
+              x: sx,
+              y: sy + 2,
+              read: this.noticeBoardRead,
+              focusMode,
+              time: this.time,
+            });
+            if (focusMode !== "none" || !this.noticeBoardRead) {
+              drawTownPlaque(
+                sx,
+                Math.round(this.noticeBoardRead ? sy - 31 : sy - 43),
+                "NOTICE BOARD [F]",
+                "#ffe066"
+              );
             }
-            if (!drawCodixelIcon(ctx, "ui_gacha_chest", sx - 10, sy - 26 + bob, 20)) {
-              ctx.fillStyle = "#ffe066";
-              ctx.fillRect(sx - 7, sy - 21 + bob, 14, 11);
-            }
-            // Orbiting starlight sparkles
-            for (let i = 0; i < 3; i++) {
-              const a = this.time * 2.6 + (i * Math.PI * 2) / 3;
-              const px = Math.round(sx + Math.cos(a) * 12);
-              const py = Math.round(sy - 16 + bob + Math.sin(a) * 5);
-              ctx.fillStyle = i === 0 ? "#ffffff" : rainbow;
-              ctx.fillRect(px, py, 2, 2);
-            }
-            drawTownPlaque(sx, Math.round(sy - 37), "GACHA ALTAR [F]", "#ff99cc");
           },
         });
       }
@@ -4042,69 +4106,99 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Chroma Waypoints
+    // Chroma Waypoints (PA1 9-theme healing & respawn obelisks)
     for (const wp of WAYPOINTS) {
       if (this.world.mapId) continue;
       const wx = wp.tx * TILE_SIZE + 8;
       const wy = wp.ty * TILE_SIZE + 10;
       const sx = Math.round(wx - camX);
       const sy = Math.round(wy - camY);
-      if (sx < -32 || sy < -40 || sx > VIEW_W + 32 || sy > VIEW_H + 40) continue;
+      if (sx < -36 || sy < -52 || sx > VIEW_W + 36 || sy > VIEW_H + 52) continue;
       const unlocked = this.colorSys.unlockedWaypoints.has(wp.id);
+      const focusMode = this._getInteractFocusMode(
+        wx,
+        wy,
+        this.nearestInteractable?.kind === "waypoint" && this.nearestInteractable.wp.id === wp.id,
+        18
+      );
       drawList.push({
         y: wy,
         draw: () => {
-          const img = unlocked ? sprites.interactables.waypointOn : sprites.interactables.waypointOff;
-          ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 4));
+          drawPa1Waypoint(ctx, {
+            x: sx,
+            y: sy + 2,
+            theme: wp.biome,
+            unlocked,
+            isRespawnPoint: this.player.respawnWaypointId === wp.id,
+            time: this.time,
+            focusMode,
+          });
         },
       });
     }
     if (this.world.mapId) {
-      for (const waypoint of EXPANSION_MAPS[this.world.mapId].waypoints) {
+      const activeMapId = this.world.mapId;
+      for (const waypoint of EXPANSION_MAPS[activeMapId].waypoints) {
         const wx = waypoint.tx * TILE_SIZE + 8;
         const wy = waypoint.ty * TILE_SIZE + 10;
         const sx = Math.round(wx - camX);
         const sy = Math.round(wy - camY);
-        if (sx < -32 || sy < -40 || sx > VIEW_W + 32 || sy > VIEW_H + 40) continue;
-        const unlocked = this.unlockedMapWaypointsByMap.get(this.world.mapId)?.has(waypoint.id) ?? false;
+        if (sx < -36 || sy < -52 || sx > VIEW_W + 36 || sy > VIEW_H + 52) continue;
+        const unlocked = this.unlockedMapWaypointsByMap.get(activeMapId)?.has(waypoint.id) ?? false;
+        const focusMode = this._getInteractFocusMode(
+          wx,
+          wy,
+          this.nearestInteractable?.kind === "map_waypoint" &&
+            this.nearestInteractable.waypoint.id === waypoint.id,
+          18
+        );
         drawList.push({
           y: wy,
           draw: () => {
-            const img = unlocked ? sprites.interactables.waypointOn : sprites.interactables.waypointOff;
-            ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 4));
+            drawPa1Waypoint(ctx, {
+              x: sx,
+              y: sy + 2,
+              theme: activeMapId,
+              unlocked,
+              isRespawnPoint: this.player.respawnWaypointId === waypoint.id,
+              time: this.time,
+              focusMode,
+            });
           },
         });
       }
     }
 
-    // Ancient Lore Tablets (8 Bia Ký Lăng Kính)
+    // Ancient Lore Tablets (PA1 8 Bia Ký Lăng Kính steles — Unread / Hover / Read)
     for (const lore of LORE_TABLETS) {
       if (this.world.mapId) continue;
       const wx = lore.tx * TILE_SIZE + 8;
       const wy = lore.ty * TILE_SIZE + 10;
       const sx = Math.round(wx - camX);
       const sy = Math.round(wy - camY);
-      if (sx < -28 || sy < -32 || sx > VIEW_W + 28 || sy > VIEW_H + 32) continue;
+      if (sx < -28 || sy < -40 || sx > VIEW_W + 28 || sy > VIEW_H + 34) continue;
       const isRead = this.discoveredLore.has(lore.id);
+      const focusMode = this._getInteractFocusMode(
+        wx,
+        wy,
+        this.nearestInteractable?.kind === "lore" && this.nearestInteractable.lore.id === lore.id,
+        16
+      );
       drawList.push({
         y: wy,
         draw: () => {
-          const img = isRead ? sprites.interactables.loreRead : sprites.interactables.loreUnread;
-          ctx.drawImage(img, sx - 8, sy - 18);
-          if (!isRead) {
-            const by = sy - 25 + Math.round(Math.sin(this.time * 5 + lore.tx) * 2);
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(sx - 4, by - 1, 8, 7);
-            ctx.fillStyle = "#c266ff";
-            ctx.fillRect(sx - 3, by, 6, 5);
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(sx - 1, by + 1, 2, 3);
-          }
+          drawPa1LoreTablet(ctx, {
+            x: sx,
+            y: sy + 2,
+            read: isRead,
+            focusMode,
+            time: this.time,
+          });
         },
       });
     }
 
-    // Trial shrines use native pixel geometry so they remain crisp at the fixed 480x270 resolution.
+    // Trial Shrines (PA1 octagonal martial shrines — Ready / Active / Completed)
     for (const trial of TRIAL_SHRINES) {
       if (this.world.mapId) continue;
       if (trial.id === "trial_eraser_echo" && !this.getPostgameUnlocked()) continue;
@@ -4112,23 +4206,28 @@ export class PixTelOpenWorldGame {
       const wy = trial.ty * TILE_SIZE + 10;
       const sx = Math.round(wx - camX);
       const sy = Math.round(wy - camY);
-      if (sx < -30 || sy < -34 || sx > VIEW_W + 30 || sy > VIEW_H + 34) continue;
+      if (sx < -34 || sy < -44 || sx > VIEW_W + 34 || sy > VIEW_H + 36) continue;
       const complete = this.completedTrials.has(trial.id);
       const active = this.activeTrial?.id === trial.id;
       const color = complete ? "#44ee88" : trial.id === "trial_eraser_echo" ? "#c266ff" : "#ffcc55";
+      const focusMode = this._getInteractFocusMode(
+        wx,
+        wy,
+        this.nearestInteractable?.kind === "trial" && this.nearestInteractable.challengeId === trial.id,
+        18
+      );
       drawList.push({
         y: wy,
         draw: () => {
-          ctx.fillStyle = "rgba(8, 7, 16, 0.62)";
-          ctx.fillRect(sx - 10, sy - 1, 20, 5);
-          ctx.fillStyle = "#342b45";
-          ctx.fillRect(sx - 8, sy - 5, 16, 5);
-          ctx.fillStyle = color;
-          ctx.fillRect(sx - 7, sy - 5, 14, 2);
-          ctx.fillRect(sx - 4, sy - 8, 8, 3);
-          ctx.fillRect(sx - 2, sy - 11, 4, 3);
-          ctx.fillStyle = "#fff4b0";
-          ctx.fillRect(sx - 1, sy - 10, 2, 2);
+          drawPa1TrialShrine(ctx, {
+            x: sx,
+            y: sy + 2,
+            completed: complete,
+            active,
+            isEcho: trial.id === "trial_eraser_echo",
+            focusMode,
+            time: this.time,
+          });
           if (active) {
             const radius = Math.max(28, Math.round(78 - (this.activeTrial?.elapsed ?? 0) * 1.35));
             ctx.fillStyle = "#ffe066";
@@ -4141,109 +4240,133 @@ export class PixTelOpenWorldGame {
             }
           }
           if (Math.hypot(this.player.x - wx, this.player.y - wy) < 112) {
-            drawTownPlaque(sx, sy - 20, active ? "TRIAL ACTIVE" : "TRIAL [F]", color);
+            drawTownPlaque(sx, sy - 36, active ? "TRIAL ACTIVE" : "TRIAL [F]", color);
           }
         },
       });
     }
 
-    // Arena Chroma Totems (spawned during World Boss The Eraser Phase 2 Classic & Phase 3 Primordial!)
+    // Arena Chroma Totems (PA1 9-element sculpted shrines during World Boss The Eraser)
     for (const totem of this.spawner.arenaTotems) {
       const sx = Math.round(totem.x - camX);
       const sy = Math.round(totem.y - camY);
-      if (sx < -28 || sy < -32 || sx > VIEW_W + 28 || sy > VIEW_H + 32) continue;
+      if (sx < -28 || sy < -40 || sx > VIEW_W + 28 || sy > VIEW_H + 40) continue;
+      const inStrikeRange = !totem.lit && Math.hypot(this.player.x - totem.x, this.player.y - totem.y) <= 44;
+      const focusMode = totem.lit
+        ? "none"
+        : this._getInteractFocusMode(totem.x, totem.y, inStrikeRange, 16);
       drawList.push({
         y: totem.y,
         draw: () => {
-          const img = totem.lit
-            ? sprites.interactables[`totem_${totem.element}`]
-            : sprites.interactables.totemOff;
-          ctx.drawImage(img, sx - 8, sy - 20);
-          const tCol = ELEMENT_META[totem.element].color;
-          if (!totem.lit) {
-            const tw = textWidth("HIT!", "mini");
-            const lx = Math.round(sx - tw / 2);
-            const ly = sy - 28 + Math.round(Math.sin(this.time * 8) * 1);
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(lx - 1, ly - 1, tw + 2, 7);
-            ctx.fillStyle = tCol;
-            rasterText("HIT!", "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
-            // Colored crystal core preview so player knows which of the 8 elements this Totem grants!
-            ctx.fillRect(sx - 2, sy - 14, 4, 4);
-          }
+          drawPa1ArenaTotem(ctx, {
+            x: sx,
+            y: sy + 2,
+            element: totem.element,
+            lit: totem.lit,
+            hitFlash: totem.hitFlash > 0,
+            focusMode,
+            showHitBadge: !totem.lit,
+            time: this.time,
+          });
         },
       });
     }
 
-    // Camp Treasure Chests
+    // Camp & Boss Treasure Chests (PA1 6-rarity tiers, lock/unlocked/opening/opened + hover reticle)
     for (const ch of this.spawner.chests) {
       const sx = Math.round(ch.x - camX);
       const sy = Math.round(ch.y - camY);
-      if (sx < -24 || sy < -24 || sx > VIEW_W + 24 || sy > VIEW_H + 24) continue;
+      if (sx < -28 || sy < -30 || sx > VIEW_W + 28 || sy > VIEW_H + 30) continue;
+      const focusMode =
+        ch.state === "opened"
+          ? "none"
+          : this._getInteractFocusMode(
+              ch.x,
+              ch.y,
+              this.nearestInteractable?.kind === "chest" && this.nearestInteractable.chest === ch,
+              16
+            );
       drawList.push({
         y: ch.y,
         draw: () => {
-          ctx.fillStyle = "rgba(8, 10, 20, 0.34)";
-          ctx.fillRect(sx - 8, sy - 1, 16, 4);
-          const img =
-            ch.state === "opened"
-              ? sprites.interactables.chestOpened
-              : ch.state === "unlocked"
-                ? sprites.interactables.chestUnlocked
-                : sprites.interactables.chestLocked;
-          ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 3));
+          drawPa1CampChest(ctx, {
+            x: sx,
+            y: sy + 1,
+            rarity: ch.rarity,
+            state: ch.state,
+            openedAt: ch.openedAt,
+            time: this.time,
+            focusMode,
+          });
         },
       });
     }
 
-    // Resource Nodes (Ores & Crystals)
+    // Resource Nodes (PA1 Ores & Crystals — renders intact, damaged/hovered, and depleted regenerating craters!)
     for (const res of this.spawner.resources) {
-      if (!res.alive) continue;
       const sx = Math.round(res.x - camX);
       const sy = Math.round(res.y - camY);
-      if (sx < -28 || sy < -28 || sx > VIEW_W + 28 || sy > VIEW_H + 28) continue;
+      if (sx < -30 || sy < -32 || sx > VIEW_W + 30 || sy > VIEW_H + 30) continue;
+      const nearMine = res.alive && Math.hypot(this.player.x - res.x, this.player.y - res.y) <= 36;
+      const focusMode = res.alive
+        ? this._getInteractFocusMode(res.x, res.y, nearMine, 16)
+        : "none";
       drawList.push({
         y: res.y,
         draw: () => {
-          ctx.fillStyle = "rgba(8, 10, 20, 0.32)";
-          ctx.fillRect(sx - 9, sy - 1, 18, 4);
-          const img = sprites.interactables[res.def.kind];
-          const jx = res.hitFlash > 0 ? Math.round((Math.random() - 0.5) * 2) : 0;
-          ctx.drawImage(img, Math.round(sx - img.width / 2 + jx), Math.round(sy - img.height + 4));
-          if (res.hp < res.maxHp) {
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(sx - 8, sy - img.height + 1, 16, 3);
-            ctx.fillStyle = "#ffe066";
-            ctx.fillRect(sx - 7, sy - img.height + 2, Math.max(1, Math.round((res.hp / res.maxHp) * 14)), 1);
-          }
+          drawPa1MineNode(ctx, {
+            x: sx,
+            y: sy + 2,
+            kind: res.def.kind,
+            alive: res.alive,
+            hp: res.hp,
+            maxHp: res.maxHp,
+            hitFlash: res.hitFlash,
+            respawnTimer: res.respawnTimer,
+            respawnSec: res.def.respawnSec,
+            focusMode,
+            time: this.time,
+          });
         },
       });
     }
 
-    // Town NPCs with overhead ! / ? Quest Badges
+    // Town NPCs with PA1 2.5D posed models, facing, hover rim, and ! / ? quest badges
     for (const npc of TOWN_NPCS) {
       if (this.world.mapId) continue;
       const nx = npc.tx * TILE_SIZE + 8;
       const ny = npc.ty * TILE_SIZE + 8;
       const sx = Math.round(nx - camX);
       const sy = Math.round(ny - camY);
-      if (sx < -24 || sy < -24 || sx > VIEW_W + 24 || sy > VIEW_H + 24) continue;
+      if (sx < -32 || sy < -36 || sx > VIEW_W + 32 || sy > VIEW_H + 36) continue;
       const marker = this.quests.getNpcMarker(npc.id);
+      const isNearest = this.nearestInteractable?.kind === "npc" && this.nearestInteractable.npc.id === npc.id;
+      const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18);
+      const nearDist = Math.hypot(this.player.x - nx, this.player.y - ny);
+      const facing = nearDist <= 64 || focusMode !== "none" ? (this.player.x < nx ? -1 : 1) : 1;
+      const npcBleached = !this.colorSys.isWorldPosRestored(nx, ny);
       drawList.push({
         y: ny,
         draw: () => {
-          ctx.fillStyle = "rgba(0,0,0,0.35)";
-          ctx.fillRect(sx - 6, sy - 1, 12, 3);
-          const sp = sprites.npcs[npc.kind];
-          const bob = Math.floor(this.time * 2) & 1;
-          ctx.drawImage(sp.right, Math.round(sx - sp.w / 2), Math.round(sy - sp.h + 2 + bob));
+          drawPa1Npc(ctx, npc.kind, {
+            x: sx,
+            y: sy + 2,
+            facing,
+            drawScale: 1,
+            time: this.time,
+            bleached: npcBleached,
+            focusMode,
+            accentHex: npc.accent,
+          });
 
           if (marker) {
-            const by = sy - sp.h - 6 + Math.round(Math.sin(this.time * 6) * 2);
+            const by = sy - 33 + Math.round(Math.sin(this.time * 6) * 2);
             ctx.fillStyle = "#100c18";
             ctx.fillRect(sx - 5, by - 1, 10, 10);
             ctx.fillStyle = marker === "?" ? "#44ee88" : "#ffe066";
             ctx.fillRect(sx - 4, by, 8, 8);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(sx - 4, by, 8, 1);
             ctx.fillStyle = "#100c18";
             rasterText(marker, "mini", (gx: number, gy: number) => ctx.fillRect(sx - 2 + gx, by + 1 + gy, 1, 1));
           }
@@ -4251,20 +4374,25 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Compile Turrets
+    // Compile Turrets (PA1 4-frame animated turret)
     for (const t of this.turrets) {
       const sx = Math.round(t.x - camX);
       const sy = Math.round(t.y - camY);
       if (sx < -24 || sy < -24 || sx > VIEW_W + 24 || sy > VIEW_H + 24) continue;
+      const tBleached = !this.colorSys.isWorldPosRestored(t.x, t.y);
       drawList.push({
         y: t.y,
         draw: () => {
-          const sp = sprites.summons.turret;
-          ctx.drawImage(t.hitFlash > 0 ? sp.whiteRight : sp.right, sx - 8, sy - 15);
+          drawPa1Turret(ctx, sx, sy + 2, {
+            time: this.time,
+            overclocked: t.overclockTime > 0,
+            hitFlash: t.hitFlash > 0,
+            bleached: tBleached,
+          });
           ctx.fillStyle = "#100c18";
-          ctx.fillRect(sx - 7, sy - 18, 14, 3);
+          ctx.fillRect(sx - 7, sy - 20, 14, 3);
           ctx.fillStyle = t.overclockTime > 0 ? "#ffe066" : "#44ee88";
-          ctx.fillRect(sx - 6, sy - 17, Math.max(1, Math.round((t.hp / t.maxHp) * 12)), 1);
+          ctx.fillRect(sx - 6, sy - 19, Math.max(1, Math.round((t.hp / t.maxHp) * 12)), 1);
         },
       });
     }
@@ -4734,7 +4862,7 @@ export class PixTelOpenWorldGame {
           if (p.droneTime > 0) {
             const dx = sx + Math.round(Math.cos(this.time * 5.5) * 16);
             const dy = sy - 14 + Math.round(Math.sin(this.time * 5.5) * 7);
-            ctx.drawImage(sprites.summons.drone.right, dx - 6, dy - 6);
+            drawPa1Drone(ctx, dx, dy, { time: this.time, bleached: heroBleached });
           }
         },
       });

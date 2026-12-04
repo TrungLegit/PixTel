@@ -1,6 +1,7 @@
 import type { ClassId, GearVisualTier, HeroVisualLoadout } from "../data/types";
 import type { CompiledSprite } from "./pixelSprites";
 import { PixelBuf, hexToU32, hueRamp } from "./pixelCraft";
+import { buildPa1NpcCompiledMap } from "./npcModels";
 
 export type { HeroVisualLoadout };
 
@@ -690,119 +691,6 @@ function buildPixelTinkerFrame(frame: number, loadout: HeroVisualLoadout): Compi
 }
 
 // =========================================================================
-// 5. ORIGIN TOWN NPCs (24x24 High-Craft)
-// =========================================================================
-
-function buildElderNpc(): CompiledSprite {
-  const b = new PixelBuf(24, 24);
-  const robe = hueRamp(5, { hue: 224, sat: 0.62, satDrop: 0.14, lightMin: 0.2, lightMax: 0.72, shift: 24 });
-  const gold = hueRamp(4, { hue: 46, sat: 0.88, satDrop: 0.12, lightMin: 0.34, lightMax: 0.88, shift: 20 });
-  const hair = hueRamp(4, { hue: 220, sat: 0.16, satDrop: 0.08, lightMin: 0.56, lightMax: 0.96, shift: 14 });
-  const skin = hueRamp(4, { hue: 24, sat: 0.5, satDrop: 0.12, lightMin: 0.44, lightMax: 0.84, shift: 16 });
-  const wood = hueRamp(4, { hue: 28, sat: 0.52, satDrop: 0.12, lightMin: 0.22, lightMax: 0.56, shift: 16 });
-
-  for (let row = 0; row < 10; row++) {
-    const hw = 3.5 + row * 0.22;
-    for (let x = Math.round(11 - hw); x <= Math.round(11 + hw); x++) {
-      b.pset(x, 11 + row, x < 11 ? robe[3] : x < 13 ? robe[2] : robe[1]);
-    }
-  }
-  b.rect(10, 12, 2, 8, gold[2]);
-  b.rect(7, 20, 9, 1, gold[2]);
-  b.litEllipse(11, 12, 5.2, 2.2, robe);
-  b.rect(7, 13, 8, 1, gold[3]);
-
-  b.litEllipse(11, 6.5, 3.6, 3.2, hair);
-  b.rect(9, 6, 5, 3, skin[2]);
-  b.pset(10, 7, hexToU32("#1b2640"));
-  b.pset(13, 7, hexToU32("#1b2640"));
-  b.rect(9, 9, 5, 3, hair[2]);
-  b.rect(10, 12, 3, 2, hair[3]);
-  b.pset(11, 14, hair[3]);
-  b.rect(8, 4, 7, 1, gold[2]);
-  b.rect(10, 3, 3, 2, gold[3]);
-
-  b.rect(18, 8, 2, 13, wood[1]);
-  b.rect(18, 8, 1, 13, wood[3]);
-  b.litEllipse(18.5, 6, 2.2, 2.2, gold);
-  b.pset(18, 5, hexToU32("#ffffff"));
-
-  return finalizeCharacter(b, "#394d80", "#111021", "#fff6d8");
-}
-
-function buildBlacksmithNpc(): CompiledSprite {
-  const b = new PixelBuf(24, 24);
-  const skin = hueRamp(4, { hue: 22, sat: 0.54, satDrop: 0.12, lightMin: 0.36, lightMax: 0.8, shift: 18 });
-  const apron = hueRamp(4, { hue: 20, sat: 0.48, satDrop: 0.12, lightMin: 0.18, lightMax: 0.54, shift: 18 });
-  const band = hueRamp(4, { hue: 14, sat: 0.88, satDrop: 0.12, lightMin: 0.32, lightMax: 0.78, shift: 22 });
-  const steel = hueRamp(4, { hue: 212, sat: 0.24, satDrop: 0.1, lightMin: 0.26, lightMax: 0.88, shift: 18 });
-  const ember = hueRamp(4, { hue: 28, sat: 0.95, satDrop: 0.1, lightMin: 0.42, lightMax: 0.9, shift: 20 });
-
-  b.rect(7, 19, 4, 3, apron[0]);
-  b.rect(12, 19, 4, 3, apron[1]);
-
-  b.rect(6, 10, 11, 9, apron[1]);
-  b.rect(6, 10, 5, 8, apron[2]);
-  b.rect(8, 11, 7, 8, apron[1]);
-  b.rect(8, 11, 3, 7, apron[3]);
-  b.rect(7, 15, 9, 1, steel[2]);
-  b.pset(11, 15, ember[3]);
-  b.litEllipse(6, 12.5, 2, 2.8, skin);
-  b.litEllipse(16.5, 12.5, 2, 2.8, skin);
-
-  b.litEllipse(11, 6.8, 3.8, 3.2, skin);
-  b.rect(7, 4, 9, 2, band[2]);
-  b.rect(8, 4, 5, 1, band[3]);
-  b.pset(6, 5, band[1]);
-  b.pset(10, 7, hexToU32("#181010"));
-  b.pset(13, 7, hexToU32("#181010"));
-  b.rect(8, 8, 6, 3, apron[0]);
-  b.rect(9, 9, 4, 2, apron[1]);
-
-  b.rect(18, 9, 2, 10, apron[2]);
-  b.rect(16, 6, 6, 4, steel[2]);
-  b.rect(16, 6, 4, 2, steel[3]);
-  b.rect(20, 6, 2, 4, ember[2]);
-  b.pset(21, 7, ember[3]);
-
-  return finalizeCharacter(b, "#5c3424", "#170c0b", "#ffe5cc");
-}
-
-function buildMerchantNpc(): CompiledSprite {
-  const b = new PixelBuf(24, 24);
-  const cloak = hueRamp(5, { hue: 148, sat: 0.64, satDrop: 0.14, lightMin: 0.18, lightMax: 0.74, shift: 24 });
-  const pack = hueRamp(4, { hue: 26, sat: 0.56, satDrop: 0.12, lightMin: 0.22, lightMax: 0.58, shift: 18 });
-  const gold = hueRamp(4, { hue: 46, sat: 0.9, satDrop: 0.1, lightMin: 0.36, lightMax: 0.88, shift: 20 });
-  const skin = hueRamp(4, { hue: 24, sat: 0.54, satDrop: 0.12, lightMin: 0.44, lightMax: 0.86, shift: 16 });
-
-  b.rect(4, 10, 4, 7, pack[1]);
-  b.rect(4, 10, 2, 4, pack[3]);
-  b.rect(4, 12, 4, 1, gold[2]);
-
-  b.rect(8, 19, 3, 3, pack[0]);
-  b.rect(12, 19, 3, 3, pack[1]);
-  for (let row = 0; row < 9; row++) {
-    const hw = 3.4 + row * 0.22;
-    for (let x = Math.round(11 - hw); x <= Math.round(11 + hw); x++) {
-      b.pset(x, 11 + row, x < 11 ? cloak[3] : x < 14 ? cloak[2] : cloak[1]);
-    }
-  }
-  b.rect(8, 15, 7, 1, pack[2]);
-  b.litEllipse(15.5, 16, 2, 2, gold);
-  b.pset(15, 15, hexToU32("#ffffff"));
-
-  b.litEllipse(11, 7.5, 3.2, 2.8, skin);
-  b.pset(10, 8, hexToU32("#10241a"));
-  b.pset(13, 8, hexToU32("#10241a"));
-  b.litEllipse(10.5, 4.8, 5, 2.2, cloak);
-  b.rect(8, 5, 6, 1, gold[2]);
-  b.line(14, 4, 17, 2, gold[3]);
-  b.pset(16, 3, gold[2]);
-
-  return finalizeCharacter(b, "#266143", "#0b1a12", "#e8ffef");
-}
-
-// =========================================================================
 // PUBLIC BUILDER EXPORTS
 // =========================================================================
 
@@ -835,9 +723,5 @@ export function buildAllHeroSprites(): Record<ClassId, CompiledSprite[]> {
 }
 
 export function buildAllNpcSprites(): Record<string, CompiledSprite> {
-  return {
-    elder: buildElderNpc(),
-    blacksmith: buildBlacksmithNpc(),
-    merchant: buildMerchantNpc(),
-  };
+  return buildPa1NpcCompiledMap();
 }

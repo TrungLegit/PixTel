@@ -390,6 +390,7 @@ export interface ChestEntity {
   y: number;
   rarity: Rarity;
   state: "locked" | "unlocked" | "opened";
+  openedAt?: number;
 }
 
 export interface CampRuntime {

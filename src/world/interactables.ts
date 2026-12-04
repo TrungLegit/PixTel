@@ -1,4 +1,12 @@
-import { CLASS_ALTAR_POS, GACHA_ALTAR_POS, STORAGE_CHEST_POS, TILE_SIZE, TOWN_NPCS, WAYPOINTS } from "../data/worldConfig";
+import {
+  CLASS_ALTAR_POS,
+  GACHA_ALTAR_POS,
+  STORAGE_CHEST_POS,
+  TILE_SIZE,
+  TOWN_NOTICE_BOARD_POS,
+  TOWN_NPCS,
+  WAYPOINTS,
+} from "../data/worldConfig";
 import { ITEMS } from "../data/items";
 import { LORE_TABLETS } from "../data/lore";
 import { EXPANSION_MAPS, MAP_CATALOG, type MapPortalDefinition, type MapWaypointDefinition } from "../data/maps";
@@ -12,6 +20,7 @@ export type InteractableTarget =
   | { kind: "altar"; x: number; y: number; prompt: string; dist: number }
   | { kind: "stash_chest"; x: number; y: number; prompt: string; dist: number }
   | { kind: "gacha_altar"; x: number; y: number; prompt: string; dist: number }
+  | { kind: "notice_board"; read: boolean; x: number; y: number; prompt: string; dist: number }
   | { kind: "portal"; portal: MapPortalDefinition; x: number; y: number; prompt: string; dist: number }
   | { kind: "waypoint"; wp: WaypointDef; unlocked: boolean; x: number; y: number; prompt: string; dist: number }
   | { kind: "map_waypoint"; mapId: MapId; waypoint: MapWaypointDefinition; unlocked: boolean; x: number; y: number; prompt: string; dist: number }
@@ -36,7 +45,8 @@ export function findNearestInteractable(
   completedTrials: ReadonlySet<string> = new Set(),
   postgameUnlocked = false,
   activeMapId?: MapId,
-  unlockedMapWaypoints: ReadonlySet<string> = new Set()
+  unlockedMapWaypoints: ReadonlySet<string> = new Set(),
+  noticeBoardRead = false
 ): InteractableTarget | null {
   let best: InteractableTarget | null = null;
   let bestScore = Infinity;
@@ -141,6 +151,26 @@ export function findNearestInteractable(
     consider(
       { kind: "gacha_altar", x, y, prompt: `[F] ★ Đài Rương Gacha Mùa [G]`, dist },
       1
+    );
+  }
+
+  // 2d. Origin Town Notice Board (Bảng Thông Báo Làng — Nhật Ký Hành Trình [J])
+  {
+    const x = TOWN_NOTICE_BOARD_POS.tx * TILE_SIZE + 8;
+    const y = TOWN_NOTICE_BOARD_POS.ty * TILE_SIZE + 8;
+    const dist = Math.hypot(px - x, py - y);
+    consider(
+      {
+        kind: "notice_board",
+        read: noticeBoardRead,
+        x,
+        y,
+        prompt: noticeBoardRead
+          ? `[F] Bảng Thông Báo Làng (Nhật Ký [J])`
+          : `[F] ★ Đọc Bảng Thông Báo Làng Mới!`,
+        dist,
+      },
+      6
     );
   }
 

@@ -10,6 +10,7 @@ import {
   type StoryCutsceneId,
 } from "../data/cutscenes";
 import { drawCodixelEnemy } from "../graphics/enemyAtlas";
+import { drawPa1Npc } from "../graphics/npcModels";
 import { drawPixelfxHero, getClassShowcaseEquipment, type HeroAttackKind } from "../graphics/pixelfxHeroModels";
 import { createFrame, clearFrame, createFx, PAL } from "../vfx/pixelfx/core/index.js";
 import { PIXELFX_MODS } from "../vfx/vfxManager";
@@ -898,32 +899,15 @@ export class CutsceneModalUI {
   }
 
   private _drawElderElian(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, facing: 1 | -1) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale * facing, scale);
-    ctx.fillStyle = "#080a14";
-    ctx.fillRect(-6, -24, 12, 24);
-    ctx.fillStyle = "#20508c";
-    ctx.fillRect(-5, -15, 10, 14);
-    ctx.fillStyle = "#3684d4";
-    ctx.fillRect(-4, -14, 6, 12);
-    ctx.fillStyle = "#ffe066";
-    ctx.fillRect(-1, -14, 2, 12);
-    ctx.fillStyle = "#f2c6a0";
-    ctx.fillRect(-3, -22, 6, 6);
-    ctx.fillStyle = "#eef6ff";
-    ctx.fillRect(-3, -17, 6, 4);
-    ctx.fillStyle = "#193a6b";
-    ctx.fillRect(-5, -24, 10, 4);
-    ctx.fillStyle = "#0b0d14";
-    ctx.fillRect(1, -20, 1, 1);
-    ctx.fillStyle = "#8a5a2c";
-    ctx.fillRect(6, -25, 2, 24);
-    ctx.fillStyle = "#5ef2ff";
-    ctx.fillRect(5, -28, 4, 4);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(6, -27, 2, 2);
-    ctx.restore();
+    drawPa1Npc(ctx, "elder", {
+      x,
+      y,
+      facing,
+      drawScale: scale,
+      rigScale: 0.95,
+      time: this.beatT,
+      accentHex: "#ffe066",
+    });
   }
 
   private _drawChromaCrystal(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {

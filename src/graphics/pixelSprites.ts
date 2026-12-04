@@ -4,6 +4,9 @@ import { BIOME_CONFIGS } from "../data/worldConfig";
 import { EXPANSION_MAPS, getExpansionMapPalette } from "../data/maps";
 import type { BiomeId, ClassId, ExpansionMapId, HeroVisualLoadout } from "../data/types";
 import { buildAllNpcSprites, buildDynamicHeroFrames } from "./heroSprites";
+import { buildPa1LegacyMineAndLoreSprites } from "./envInteractableModels";
+import { buildPa1SummonCompiledMap } from "./npcModels";
+import { buildPa1LegacyTotemSprites } from "./pillarModels";
 import { getPixelfxHeroCompiled } from "./pixelfxHeroModels";
 import { buildRichBuildings, buildRichInteractables, buildRichTileSet, type RichTileSet } from "./worldSprites";
 
@@ -239,41 +242,7 @@ const HERO_DEFS: Record<ClassId, { pal: Record<string, string>; frames: string[]
 };
 
 // =========================================================================
-// NPC MATRICES (Elder, Blacksmith, Merchant)
-// =========================================================================
-
-const NPC_DEFS: Record<string, { pal: Record<string, string>; rows: string[] }> = {
-  elder: {
-    pal: { k: "#110f1c", w: "#edf2ff", g: "#ffe066", b: "#324994", B: "#5678d6", f: "#f2c29b", t: "#7a4e2b" },
-    rows: [
-      ".....kkkkkk.....", "....kggggggk....", "...kwwwwwwwwk...", "...kwfkwfkwwk...",
-      "...kwwwwwwwwk...", "...kkwwwwwwkk...", "..kBBbbbbbbBtk..", "..kBBbggggbBtk..",
-      "..kBBbbbbbbBtk..", "...kbbbbbbbbgk..", "...kbbbbbbbbtk..", "....kbbbbbbk....",
-      "....kbb..bbk....", "....kkk..kkk....", "................", "................",
-    ],
-  },
-  blacksmith: {
-    pal: { k: "#120d0c", h: "#694127", g: "#ff9933", f: "#e8b48e", a: "#593524", s: "#9aa6ba", S: "#e2edf7" },
-    rows: [
-      "....kkkkkkkk....", "...khhhhhhhhk...", "...khggkkggkh...", "...kffffffffk...",
-      "....khhffhhk....", "..kkkaaaaaakkk..", ".kffkaaaaaakssk.", ".kffkaaaaaakSSk.",
-      ".kffkaaaaaakssk.", "..kk.kaaaak.kh..", ".....kaaaak.kh..", "....khh..hhk....",
-      "....khh..hhk....", "....kkk..kkk....", "................", "................",
-    ],
-  },
-  merchant: {
-    pal: { k: "#0d1714", g: "#1e8050", G: "#5ee896", y: "#ffe066", f: "#f2c29b", b: "#473324" },
-    rows: [
-      "....kkkkkkkk....", "...kGGGGGGGGk...", "..kGGggggggGGk..", "...kgfkffkfkg...",
-      "....kffffffk....", "..kkggggggggkk..", ".kGGggggggggGGk.", ".kGGggyyyyggGGk.",
-      "..kkggggggggkk..", "...kggggggggk...", "....kbbbbbbk....", "....kbb..bbk....",
-      "....kkk..kkk....", "................", "................", "................",
-    ],
-  },
-};
-
-// =========================================================================
-// ENEMY MATRICES (9 Regular Enemies + Turret/Drone)
+// ENEMY MATRICES (9 Regular Enemies)
 // =========================================================================
 
 const ENEMY_MATRICES: Record<string, { pal: Record<string, string>; frames: string[][] }> = {
@@ -412,23 +381,6 @@ const ENEMY_MATRICES: Record<string, { pal: Record<string, string>; frames: stri
       ],
     ],
   },
-};
-
-const TURRET_DEF = {
-  pal: { k: "#0a1216", m: "#47596b", M: "#8da6bf", g: "#44ee88", c: "#33ddff", w: "#ffffff" },
-  rows: [
-    "....kkkkkk....", "...kMMMMMMk...", "..kMmccccmMk..", "..kMmcwwcmMkkk",
-    "..kMmggggmMMMk", "...kmmmmmmkkk.", "....kmmmmk....", "...kkmmmmkk...",
-    "..kmmk..kmmk..", ".kmmk....kmmk.", ".kkk......kkk.",
-  ],
-};
-
-const DRONE_DEF = {
-  pal: { k: "#0b1716", g: "#3be882", G: "#b6ffd2", c: "#38e8ff", m: "#546b78", w: "#ffffff" },
-  rows: [
-    ".kk........kk.", "kGGk..kk..kGGk", ".kkkkmMMmkkkk.", "...kmggggmk...",
-    "..kmGcwwcGmk..", "...kmmmmmmk...", "....kkcckk....",
-  ],
 };
 
 function buildBossSprite(kind: "warden" | "root" | "amber" | "eraser"): CompiledSprite {
@@ -578,55 +530,11 @@ function buildBossSprite(kind: "warden" | "root" | "amber" | "eraser"): Compiled
 // =========================================================================
 
 function buildLoreAndTotemSprites() {
-  const mkLoreTablet = (read: boolean) => {
-    const { c, ctx } = makeCanvas(16, 22);
-    ctx.fillStyle = "#0e0c18";
-    ctx.fillRect(2, 16, 12, 5);
-    ctx.fillRect(3, 3, 10, 15);
-    ctx.fillRect(5, 1, 6, 4);
-    ctx.fillStyle = read ? "#435275" : "#2f384f";
-    ctx.fillRect(3, 17, 10, 3);
-    ctx.fillStyle = read ? "#657aa8" : "#515e7d";
-    ctx.fillRect(4, 4, 8, 13);
-    ctx.fillRect(6, 2, 4, 3);
-    // Glowing ancient runes
-    ctx.fillStyle = read ? "#44ee88" : "#ffe066";
-    ctx.fillRect(6, 5, 4, 1);
-    ctx.fillRect(5, 8, 6, 1);
-    ctx.fillRect(6, 11, 4, 1);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(7, 5, 2, 1);
-    return c;
-  };
-
-  const mkArenaTotem = (col: string | null) => {
-    const { c, ctx } = makeCanvas(16, 24);
-    ctx.fillStyle = "#0e0c18";
-    ctx.fillRect(3, 17, 10, 6);
-    ctx.fillRect(5, 4, 6, 15);
-    ctx.fillStyle = col ? "#4d5678" : "#3a3d47";
-    ctx.fillRect(4, 18, 8, 4);
-    ctx.fillStyle = col ?? "#666b7a";
-    ctx.fillRect(6, 5, 4, 13);
-    if (col) {
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(7, 6, 2, 9);
-    }
-    return c;
-  };
-
+  const legacyEnv = buildPa1LegacyMineAndLoreSprites();
   return {
-    loreUnread: mkLoreTablet(false),
-    loreRead: mkLoreTablet(true),
-    totemOff: mkArenaTotem(null),
-    totem_fire: mkArenaTotem("#ff4433"),
-    totem_ice: mkArenaTotem("#38e8ff"),
-    totem_nature: mkArenaTotem("#44ee88"),
-    totem_volt: mkArenaTotem("#ffee44"),
-    totem_void: mkArenaTotem("#b266ff"),
-    totem_chroma: mkArenaTotem("#ff66c4"),
-    totem_wind: mkArenaTotem("#5ef2d6"),
-    totem_quake: mkArenaTotem("#ff9933"),
+    loreUnread: legacyEnv.loreUnread,
+    loreRead: legacyEnv.loreRead,
+    ...buildPa1LegacyTotemSprites(),
   };
 }
 
@@ -670,10 +578,7 @@ class PixelSpriteAtlas {
       boss_the_eraser: buildBossSprite("eraser"),
     };
 
-    this.summons = {
-      turret: compileMatrix(TURRET_DEF.rows, TURRET_DEF.pal),
-      drone: compileMatrix(DRONE_DEF.rows, DRONE_DEF.pal),
-    };
+    this.summons = buildPa1SummonCompiledMap();
 
     this.tilesBleached = {} as Record<BiomeId, TileSet>;
     this.tilesRestored = {} as Record<BiomeId, TileSet>;
