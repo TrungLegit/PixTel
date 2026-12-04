@@ -6809,6 +6809,116 @@ async function runAsyncSuitesAndPrint() {
     results.push("PASS · Phase 7.7 Live Gift Code Redemption, Mailbox Delivery, Eligibility & 429 Rate Limit");
   }
 
+  {
+    const adminToken = "maint-admin-token-phase78-0123456789";
+    const gcAdminRepo: PlayerDataRepository = {
+      async getUsername(userId) {
+        return userId === "gc-admin-player" ? "CodeFan" : null;
+      },
+      async getSave(userId, slot) {
+        if (userId !== "gc-admin-player" || slot !== 1) return null;
+        return {
+          save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 30 } })!,
+          version: 1,
+          updatedAt: new Date(1_796_800_000_000).toISOString(),
+        };
+      },
+      async putSave() {
+        throw new PlayerDataError("Not supported", 400);
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+    };
+    const gcAdminServer = await startCoopServer(0, "127.0.0.1", {
+      repository: gcAdminRepo,
+      accountVerifier: {
+        async getUserId(token) {
+          return token === "tok-gc-admin-player-valid-123456" ? "gc-admin-player" : null;
+        },
+      },
+      maintenanceToken: adminToken,
+      giftCodeClock: () => Date.parse("2026-12-10T12:00:00+07:00"),
+    });
+    try {
+      const apiBase = `http://127.0.0.1:${gcAdminServer.port}`;
+      const admin = new GiftCodeClient(null, fetch, apiBase, () => adminToken);
+      const intruder = new GiftCodeClient(null, fetch, apiBase, () => "tok-gc-admin-player-valid-123456");
+      const player = new GiftCodeClient({ accessToken: async () => "tok-gc-admin-player-valid-123456" }, fetch, apiBase);
+
+      await assert.rejects(
+        () => intruder.listCodes(),
+        (err: unknown) => err instanceof GiftCodeApiError && err.status === 401,
+        "Player tokens cannot access gift code admin routes"
+      );
+
+      const single = await admin.createCode({
+        code: "winter_glow",
+        campaign: "winter",
+        rewards: { gold: 500 },
+        maxTotalUses: 2,
+      });
+      assert.equal(single.code, "WINTER_GLOW");
+      await assert.rejects(
+        () => admin.createCode({ code: "x", rewards: { gold: 1 }, maxTotalUses: 1 }),
+        (err: unknown) => err instanceof GiftCodeApiError && err.status === 400
+      );
+
+      const bulk = await admin.bulkCreateCodes({
+        prefix: "DEC",
+        count: 25,
+        randomLength: 8,
+        campaign: "community_giveaway_dec",
+        rewards: { gold: 100, items: [{ defId: "pot_hp", qty: 2 }] },
+        maxTotalUses: 1,
+      });
+      assert.equal(bulk.generatedCodes.length, 25);
+      assert.equal(new Set(bulk.generatedCodes).size, 25, "Bulk codes are unique");
+      assert.ok(bulk.generatedCodes.every((code) => code.startsWith("DEC") && !/[01IOL]/.test(code.slice(3))));
+
+      const listed = await admin.listCodes({ campaign: "community_giveaway_dec" });
+      assert.equal(listed.codes.length, 25);
+
+      const csvPrimary = await admin.exportCodesCsv({ campaign: "community_giveaway_dec" });
+      const csvRows = csvPrimary.trim().split("\n");
+      assert.equal(csvRows.length, 26, "CSV export has header + 25 rows");
+      assert.ok(csvRows[0]!.startsWith("code,campaign,max_total_uses"));
+      const csvAliasRes = await fetch(`${apiBase}/api/internal/giftcodes/export?campaign=community_giveaway_dec`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(csvAliasRes.status, 200);
+      assert.ok((csvAliasRes.headers.get("content-type") ?? "").includes("text/csv"));
+      assert.equal(await csvAliasRes.text(), csvPrimary, "Documented /export alias mirrors /export.csv");
+
+      await player.redeemCode(bulk.generatedCodes[0]!);
+      const disabled = await admin.disableCode(bulk.generatedCodes[1]!);
+      assert.equal(disabled.disabled, true);
+      await assert.rejects(
+        () => player.redeemCode(bulk.generatedCodes[1]!),
+        (err: unknown) => err instanceof GiftCodeApiError && err.errorCode === "GIFT_CODE_DISABLED",
+        "Disabled codes are blocked immediately"
+      );
+
+      const history = await admin.getRedemptionHistory({ code: bulk.generatedCodes[0] });
+      assert.equal(history.redemptions.length, 1);
+      assert.equal(history.redemptions[0]?.userId, "gc-admin-player");
+      const logsAliasRes = await fetch(
+        `${apiBase}/api/internal/giftcodes/logs?code=${encodeURIComponent(bulk.generatedCodes[1]!)}&limit=100`,
+        { headers: { Authorization: `Bearer ${adminToken}` } }
+      );
+      assert.equal(logsAliasRes.status, 200);
+      const logsAlias = (await logsAliasRes.json()) as { auditLogs: Array<{ outcome: string }> };
+      assert.ok(
+        logsAlias.auditLogs.some((log) => log.outcome === "disabled"),
+        "Documented /logs alias exposes disabled-code audit entries"
+      );
+    } finally {
+      await gcAdminServer.close();
+    }
+
+    results.push("PASS · Phase 7.8 Gift Code Admin Create/Bulk/List, CSV Export & Logs Aliases, Disable & History");
+  }
+
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
   console.log("========================================================");

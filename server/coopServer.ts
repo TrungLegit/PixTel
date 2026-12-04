@@ -1426,6 +1426,88 @@ export function startCoopServer(
         respond(res, 404, { error: "Not found." });
         return;
       }
+      if (path === "/api/internal/giftcodes" || path.startsWith("/api/internal/giftcodes/")) {
+        if (!hasMaintenanceAccess(req)) {
+          respond(res, 401, { error: "Không có quyền quản trị Gift Code." });
+          return;
+        }
+        const qp = requestUrl.searchParams;
+        const parseIntParam = (key: string, fallback: number, max: number) => {
+          const raw = Number(qp.get(key) ?? fallback);
+          return Number.isInteger(raw) ? Math.max(0, Math.min(max, raw)) : fallback;
+        };
+        const disabledParam = qp.get("disabled");
+        const listFilter = {
+          ...(qp.get("campaign") ? { campaign: qp.get("campaign")! } : {}),
+          ...(disabledParam === "true" || disabledParam === "false" ? { disabled: disabledParam === "true" } : {}),
+          limit: Math.max(1, parseIntParam("limit", 200, 1_000)),
+          offset: parseIntParam("offset", 0, 1_000_000),
+        };
+        if (req.method === "GET" && path === "/api/internal/giftcodes") {
+          const codes = await giftCodeService.listCodes(listFilter);
+          respond(res, 200, { codes });
+          return;
+        }
+        if (req.method === "POST" && path === "/api/internal/giftcodes") {
+          const body = await readRequestBody(req, 16_384);
+          if (!isRecord(body)) {
+            respond(res, 400, { error: "Payload Gift Code không hợp lệ.", errorCode: "GIFT_CODE_INVALID_INPUT" });
+            return;
+          }
+          const created = await giftCodeService.createCode(body as unknown as Parameters<GiftCodeService["createCode"]>[0]);
+          respond(res, 201, created);
+          return;
+        }
+        if (req.method === "POST" && path === "/api/internal/giftcodes/bulk") {
+          const body = await readRequestBody(req, 16_384);
+          if (!isRecord(body)) {
+            respond(res, 400, { error: "Payload tạo hàng loạt không hợp lệ.", errorCode: "GIFT_CODE_INVALID_INPUT" });
+            return;
+          }
+          const bulk = await giftCodeService.bulkCreateCodes(
+            body as unknown as Parameters<GiftCodeService["bulkCreateCodes"]>[0]
+          );
+          respond(res, 201, bulk);
+          return;
+        }
+        if (
+          req.method === "GET" &&
+          (path === "/api/internal/giftcodes/export" || path === "/api/internal/giftcodes/export.csv")
+        ) {
+          const csv = await giftCodeService.exportCodesCsv({ ...listFilter, limit: 1_000, offset: 0 });
+          res.writeHead(200, {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="giftcodes.csv"',
+            "Cache-Control": "no-store",
+          });
+          res.end(csv);
+          return;
+        }
+        if (
+          req.method === "GET" &&
+          (path === "/api/internal/giftcodes/logs" || path === "/api/internal/giftcodes/history")
+        ) {
+          const history = await giftCodeService.getRedemptionHistory({
+            ...(qp.get("code") ? { code: qp.get("code")!.trim().toUpperCase() } : {}),
+            ...(qp.get("userId") ? { userId: qp.get("userId")! } : {}),
+            ...(qp.get("outcome") ? { outcome: qp.get("outcome") as never } : {}),
+            limit: Math.max(1, parseIntParam("limit", 100, 1_000)),
+            offset: parseIntParam("offset", 0, 1_000_000),
+          });
+          respond(res, 200, history);
+          return;
+        }
+        const disableMatch = /^\/api\/internal\/giftcodes\/([^/]+)\/disable$/.exec(path);
+        if (req.method === "POST" && disableMatch) {
+          const body = await readOptionalJsonBody(req, 1_024);
+          const disabled = isRecord(body) && typeof body.disabled === "boolean" ? body.disabled : true;
+          const updated = await giftCodeService.disableCode(decodeURIComponent(disableMatch[1]!), disabled);
+          respond(res, 200, updated);
+          return;
+        }
+        respond(res, 404, { error: "Not found." });
+        return;
+      }
       if (req.method === "POST" && path === "/api/internal/chat/mutes") {
         if (!hasMaintenanceAccess(req)) {
           respond(res, 401, { error: "Không có quyền kiểm duyệt chat." });
