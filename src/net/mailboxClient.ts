@@ -1,4 +1,4 @@
-import { getApiBase } from "../config/api";
+import { fetchApiWithFallback } from "../config/api";
 import { AccountApiError } from "./accountClient";
 import { newIdempotencyKey, type AccessTokenProvider } from "./cloudSaveClient";
 import type {
@@ -104,13 +104,17 @@ export class MailboxClient {
     if (options.body) headers.set("Content-Type", "application/json");
     if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
 
-    const response = await fetch(new URL(`${getApiBase()}${path}`, window.location.href), {
-      method: options.method ?? "GET",
-      headers,
-      body: options.body,
-      cache: "no-store",
-      signal: AbortSignal.timeout(30_000),
-    });
+    const response = await fetchApiWithFallback(
+      path,
+      {
+        method: options.method ?? "GET",
+        headers,
+        body: options.body,
+        cache: "no-store",
+        signal: AbortSignal.timeout(30_000),
+      },
+      { featureLabel: "Hòm thư" }
+    );
     const payload = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
     if (!response.ok || !payload) {
       throw new AccountApiError(

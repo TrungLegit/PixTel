@@ -103,6 +103,23 @@ export interface SystemEventInput {
 
 export interface PlayerDataRepository {
   getUsername(userId: string): Promise<string | null>;
+  isUsernameAvailable?(username: string): Promise<boolean>;
+  signInWithUsernameOrEmail?(
+    identifier: string,
+    password: string
+  ): Promise<{
+    session: {
+      access_token: string;
+      refresh_token: string;
+      expires_in: number;
+      expires_at?: number;
+      token_type: string;
+      user: { id: string; user_metadata?: Record<string, unknown> };
+    };
+    userId: string;
+    username: string;
+  } | null>;
+  requestPasswordResetByIdentifier?(identifier: string, redirectTo: string): Promise<void>;
   getSave(userId: string, characterSlot: number): Promise<PlayerSaveRecord | null>;
   putSave(
     userId: string,
@@ -269,21 +286,34 @@ function isBanCurrentlyActive(ban: PlayerBanRecord | null, now = Date.now()): bo
   return Number.isFinite(exp) && exp > now;
 }
 
+function escapeIlike(raw: string): string {
+  return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
 export class SupabasePlayerDataRepository implements SupabasePlayerData {
-  constructor(private readonly client: SupabaseClient) {}
+  constructor(
+    private readonly client: SupabaseClient,
+    private readonly authClient?: SupabaseClient
+  ) {}
 
   static fromEnvironment(): SupabasePlayerDataRepository | null {
     const url = process.env.SUPABASE_URL?.trim();
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    const anonKey =
+      process.env.SUPABASE_ANON_KEY?.trim() ||
+      process.env.VITE_SUPABASE_ANON_KEY?.trim() ||
+      serviceKey;
     if (!url && !serviceKey) return null;
     if (!url || !serviceKey) {
       throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must both be configured.");
     }
-    return new SupabasePlayerDataRepository(
-      createClient(url, serviceKey, {
-        auth: { autoRefreshToken: false, persistSession: false },
-      })
-    );
+    const admin = createClient(url, serviceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const pub = anonKey
+      ? createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } })
+      : admin;
+    return new SupabasePlayerDataRepository(admin, pub);
   }
 
   async getUserId(accessToken: string): Promise<string | null> {
@@ -346,17 +376,86 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return typeof data?.username === "string" ? data.username : null;
   }
 
+  async isUsernameAvailable(username: string): Promise<boolean> {
+    const { data, error } = await this.client
+      .from("profiles")
+      .select("id")
+      .ilike("username", escapeIlike(username))
+      .limit(1)
+      .maybeSingle();
+    if (error) {
+      throw new PlayerDataError("Không thể kiểm tra tên người chơi.", 503, { cause: error });
+    }
+    return !data;
+  }
+
   async findUserIdByUsername(username: string): Promise<SocialContact | null> {
     const { data, error } = await this.client
       .from("profiles")
       .select("id, username")
-      .ilike("username", username)
+      .ilike("username", escapeIlike(username))
       .maybeSingle();
     if (error) {
       throw new PlayerDataError("Không thể tìm tài khoản người chơi.", 503, { cause: error });
     }
     if (typeof data?.id !== "string" || typeof data.username !== "string") return null;
     return { userId: data.id, username: data.username };
+  }
+
+  async signInWithUsernameOrEmail(identifier: string, password: string) {
+    const clean = identifier.trim();
+    let resolvedEmail = clean.includes("@") ? clean : "";
+    let profileUsername = clean;
+    if (!resolvedEmail) {
+      const contact = await this.findUserIdByUsername(clean);
+      if (!contact) return null;
+      profileUsername = contact.username;
+      const { data: userRes, error: userErr } = await this.client.auth.admin.getUserById(contact.userId);
+      if (userErr || !userRes.user?.email) return null;
+      resolvedEmail = userRes.user.email;
+    }
+    const auth = this.authClient ?? this.client;
+    const { data, error } = await auth.auth.signInWithPassword({ email: resolvedEmail, password });
+    if (error) {
+      if (error.message.toLowerCase().includes("email not confirmed")) {
+        throw new PlayerDataError(
+          "Email chưa được xác nhận. Hãy kiểm tra hộp thư hoặc bấm 'Gửi lại email xác nhận'.",
+          401
+        );
+      }
+      return null;
+    }
+    if (!data.session || !data.user) return null;
+    const resolvedName = (await this.getUsername(data.user.id)) ?? profileUsername;
+    return {
+      session: {
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+        expires_in: data.session.expires_in,
+        expires_at: data.session.expires_at,
+        token_type: data.session.token_type,
+        user: {
+          id: data.user.id,
+          user_metadata: data.user.user_metadata,
+        },
+      },
+      userId: data.user.id,
+      username: resolvedName,
+    };
+  }
+
+  async requestPasswordResetByIdentifier(identifier: string, redirectTo: string): Promise<void> {
+    const clean = identifier.trim();
+    let resolvedEmail = clean.includes("@") ? clean : "";
+    if (!resolvedEmail) {
+      const contact = await this.findUserIdByUsername(clean);
+      if (!contact) return;
+      const { data: userRes } = await this.client.auth.admin.getUserById(contact.userId);
+      if (!userRes.user?.email) return;
+      resolvedEmail = userRes.user.email;
+    }
+    const auth = this.authClient ?? this.client;
+    await auth.auth.resetPasswordForEmail(resolvedEmail, { redirectTo });
   }
 
   private async findSocialContact(username: string): Promise<SocialContact> {

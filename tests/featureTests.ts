@@ -153,6 +153,7 @@ import {
 } from "../src/audio/chiptuneSynth";
 import { runMailboxAdminAndQaTests } from "./mailboxAdminQaTests";
 import { runSuperAdminOAuthTests } from "./superAdminOAuthTests";
+import { runAuthTestSuite } from "./authTests";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -6017,6 +6018,11 @@ async function runAsyncSuitesAndPrint() {
     results.push(
       "PASS · BUG 01–16 Regression Suite (Expansion Bosses/Drops, Co-op MapId, Save Pending/Flush, WS 4001 Takeover, Ranged N3/hitStyle, 31 AttackKinds, Overrides & Quest Stash Overflow)"
     );
+  }
+
+  // Suite 36: Cloud Supabase Auth, Username/Email Login, Recovery, Auto-Refresh, Guest Upgrade & Lease Fencing
+  {
+    await runAuthTestSuite(results);
   }
 
   console.log("\n========================================================");

@@ -288,6 +288,7 @@ export class PixTelOpenWorldGame {
   private lastRaf = 0;
   private ui: GameUiCallbacks;
 
+  accountLoggedIn = false;
   activeBossLock: ActiveBossLock | null = null;
 
   constructor(canvas: HTMLCanvasElement, ui: GameUiCallbacks, customWsFactory?: WebSocketFactory) {

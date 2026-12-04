@@ -13,20 +13,30 @@ const CHANNEL_LABELS: Record<GatewayChatChannel, string> = {
 export function getChatUnavailableMessage(
   channel: GatewayChatChannel,
   gatewayConnected: boolean,
-  partyConnected: boolean
+  partyConnected: boolean,
+  accountLoggedIn = false,
+  gatewayConnecting = false
 ): string | null {
   if (channel === "guild") return "Chat Bang Hội chưa khả dụng.";
   if (channel === "party") return partyConnected ? null : "Hãy tham gia phòng Co-op để chat Tổ Đội.";
-  return gatewayConnected ? null : "Chat công cộng cần đăng nhập và kết nối máy chủ.";
+  if (gatewayConnected) return null;
+  if (accountLoggedIn) {
+    return gatewayConnecting
+      ? "Đang kết nối kênh chat máy chủ — vui lòng chờ giây lát..."
+      : "Chưa kết nối kênh chat máy chủ. Hãy bấm Chọn Máy Chủ hoặc thử gửi lại sau giây lát.";
+  }
+  return "Chat công cộng cần đăng nhập và kết nối máy chủ.";
 }
 
 export function getChatConnectionLabel(
   gatewayConnected: boolean,
   partyConnected: boolean,
-  detail: string
+  detail: string,
+  accountLoggedIn = false
 ): string {
   if (gatewayConnected) return detail || "Đã kết nối máy chủ công cộng.";
   if (partyConnected) return "Phòng Co-op đang hoạt động · chat Tổ Đội";
+  if (accountLoggedIn) return detail || "Đã đăng nhập · đang kết nối kênh chat máy chủ...";
   return detail || "Chat công cộng cần đăng nhập và kết nối máy chủ.";
 }
 
@@ -218,7 +228,8 @@ export class ChatPanelUI {
     this.statusEl.textContent = getChatConnectionLabel(
       status === "connected",
       this.game.coop.isConnected,
-      status === "connecting" || status === "error" ? detail || status : ""
+      status === "connecting" || status === "error" ? detail || status : "",
+      this.game.accountLoggedIn
     );
     this.root.classList.toggle("hidden", !this.game.running);
     if (!this.game.running && (document.activeElement === this.input || document.activeElement === this.recipient)) {
@@ -232,7 +243,8 @@ export class ChatPanelUI {
     this.statusEl.textContent = getChatConnectionLabel(
       status === "connected",
       this.game.coop.isConnected,
-      status === "connecting" || status === "error" ? this.game.gateway.statusDetail : ""
+      status === "connecting" || status === "error" ? this.game.gateway.statusDetail : "",
+      this.game.accountLoggedIn
     );
     this.root.classList.toggle("hidden", !this.game.running);
     if (!this.game.running && (document.activeElement === this.input || document.activeElement === this.recipient)) {
@@ -283,9 +295,14 @@ export class ChatPanelUI {
     const unavailable = getChatUnavailableMessage(
       this.activeChannel,
       this.game.gateway.status === "connected",
-      this.game.coop.isConnected
+      this.game.coop.isConnected,
+      this.game.accountLoggedIn,
+      this.game.gateway.status === "connecting"
     );
     if (unavailable) {
+      if (this.game.accountLoggedIn && this.game.gateway.status !== "connected" && this.game.gateway.status !== "connecting") {
+        void this.game.gateway.reconnectIfConfigured();
+      }
       this.addSystemMessage(unavailable);
       return;
     }

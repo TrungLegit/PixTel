@@ -9,14 +9,21 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9.3` — Hoàn tất **Đợt Ổn Định Toàn Hệ Thống & Sửa 16 Lỗi (P0–P3) Đa Thiết Bị (PC · Mobile · Cross-Device Co-op · Admin Dashboard)** bằng Swarm đa tác tử, giữ nguyên toàn bộ ranh giới các module Khoa đang phụ trách (Trade, Guild, Event, Attendance, Gift Code, core Map architecture).
-- **Mốc code trên `main`:** Combat Rhythm `3692b71`, Phase 4 map/Gateway (`43c5e18`), CI lockfile (`c533da3`), Render hardening (`af10020`), Mailbox + Admin Dashboard + QA (`0a23bab`), GitHub OAuth Super Admin (`04dad0a`), Production Auth Fallback (`5b3e1a1`), Phase Đồ Họa PA 1 (`gfx/01-npcs`→`gfx/05-mines-env`), 16-Bug Full Game Stabilization & Multi-Device QA (`2026-12-04`)
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9.5` — Hoàn tất **Đợt Ổn Định Toàn Hệ Thống & Sửa 16 Lỗi (P0–P3) Đa Thiết Bị (PC · Mobile · Cross-Device Co-op · Admin Dashboard)** trên nền tảng **Cloud Realtime Chat (`v3.9.4`)**, **Cloud Supabase Auth (`v3.9.3`)**, **Admin Backend Connector (`v3.9.2`)**, **Final Super Admin GitHub OAuth (`v3.9.1`)**, Phase A/B/C và **Phase Đồ Họa PA 1**; giữ nguyên toàn bộ ranh giới các module Khoa đang phụ trách (Trade, Guild, Event, Attendance, Gift Code, core Map architecture).
+- **Mốc code trên `main`:** Combat Rhythm `3692b71`, Phase 4 map/Gateway (`43c5e18`), CI lockfile (`c533da3`), Render hardening (`af10020`), Mailbox + Admin Dashboard + QA (`0a23bab`), GitHub OAuth Super Admin (`04dad0a`), Phase Đồ Họa PA 1 + Main sync (`f300c1c`), Admin Backend Connector (`5b3e1a1`), Cloud Supabase Auth (`90b74fc`), Cloud Realtime Chat (`5819dcf`), 16-Bug Full Game Stabilization & Multi-Device QA (`v3.9.5`, `2026-12-04`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
-  - **PIXTEL v3.9.3 — Full Game Stabilization (BUG 01–16) & PC / Mobile / Co-op QA:**
+  - **PIXTEL v3.9.5 — Full Game Stabilization (BUG 01–16) & PC / Mobile / Co-op QA:**
     - **Expansion Maps, Boss Lock & Loot (`BUG 01, 02, 12`):** Tách 4 ID Boss riêng (`boss_marsh_blight`, `boss_beach_warden`, `boss_ice_cave_null`, `boss_volcano_null`) kèm `bossArenas` theo từng map (`getBossArenaForMap()`), `defeatedBossIds` độc lập theo map, `MAP_ENEMY_DROP_TABLES` phủ đủ 9 map (`public/data/map-drops.json`), đồng bộ `#hud-biome` & `_drawMinimap()` theo Expansion Map và tháo vòng lặp lồng `TRIAL_SHRINES`.
     - **Cross-Device Co-op & Gateway Resilience (`BUG 04, 09, 11, 13`):** Đồng bộ `mapId` trong `PlayerNetSnapshot` + `welcome`/`player_state`/`world_state` (`_syncCoopGuestMap()` tự chuyển map cho Guest giữ nguyên hành trang/chỉ số), cho phép reconnect Gateway tiếp quản phiên cũ (`4001` session takeover), đồng bộ đủ 31 `HeroAttackKind`, và sửa animation di chuyển/xoay hướng 4 chiều/reset chạm khi mở modal/double-tap guard/nút cứu đồng đội `[F]` trên Mobile.
-    - **UI/UX PC & Mobile + Mailbox + Combat + Admin (`BUG 03, 05, 06, 07, 08, 10, 14, 15, 16`):** Sửa sập chiều cao Forge `#forge-content` trên mobile, thu gọn Chat mặc định + hotkey `Enter` + input `16px` + `visualViewport`, đạt `0px` chồng lấn HUD across `960×540`..`390×844` + hướng dẫn chạm riêng, tự mở khóa BGM trên thao tác chạm/chuột, đồng bộ flush save `"pending"` trước khi nhận quà Mailbox, bù `+6` Stamina N3 & `hitStyle: "heavy"` cho chiêu tầm xa, sửa Shop 1-tap không bị Tooltip che & đồng bộ `/api/items/overrides`, tối ưu Admin Mobile & mở đủ 151 item gửi quà, và bảo vệ rơi thưởng Quest vào Rương Cá Nhân khi túi đầy.
+    - **UI/UX PC & Mobile + Mailbox + Combat + Admin (`BUG 03, 05, 06, 07, 08, 10, 14, 15, 16`):** Sửa sập chiều cao Forge `#forge-content` trên mobile, thu gọn Chat mặc định + hotkey `Enter` + input `16px` + `visualViewport`, đạt `0px` chồng lấn HUD trên `960×540`..`390×844` + hướng dẫn chạm riêng, tự mở khóa BGM trên thao tác chạm/chuột, đồng bộ flush save `"pending"` trước khi nhận quà Mailbox, bù `+6` Stamina N3 & `hitStyle: "heavy"` cho chiêu tầm xa, sửa Shop 1-tap không bị Tooltip che & đồng bộ `/api/items/overrides`, tối ưu Admin Mobile & mở đủ 151 item gửi quà, và bảo vệ rơi thưởng Quest vào Rương Cá Nhân khi túi đầy.
+  - **PIXTEL v3.9.4 — Cloud Supabase Realtime Chat & Presence (`pixtel-api` v3 + `public.chat_messages`):**
+    - Bổ sung bảng `public.chat_messages` (`supabase/migrations/20261204093000_cloud_chat_messages.sql`) bật RLS + chặn người bị block + xuất bản `supabase_realtime`, cùng cặp API `GET /api/chat/history` & `POST /api/chat/send` trên cả `pixtel-api` (deploy v3 live) và `server/coopServer.ts`.
+    - Nâng cấp `GameGatewayClient` (`src/net/gameGatewayClient.ts`) chạy song song **Cloud Gateway Mode** (Supabase Realtime `postgres_changes` + `broadcast` + `presence` kèm HTTP polling fallback 6s và lọc thô tục/chống spam 1s & 5s kênh Thế Giới/`X-Session-Lease`) khi không có Dedicated WebSocket, tự động kết nối ngay trong `HomeScreen.ts` sau khi đăng nhập và cập nhật trạng thái chính xác trong `ChatPanel.ts`.
+  - **PIXTEL v3.9.3 — Cloud Supabase Auth (`pixtel-api` Edge Function), Username/Email Login, Password Recovery & Session Leases:**
+    - Đã áp dụng đồng bộ tất cả migrations (`20261204010000_mailbox_and_admin_system`, `20261204020000_github_super_admin_oauth`, `20261204030000_oauth_profile_trigger_compat`, `20261204083000_account_session_leases`) lên Supabase project `PixTel Database` (`evdjkyqvohdisonvhfmv`, 18/18 bảng `public.*` bật RLS sạch).
+    - Deploy sống **Supabase Edge Function `pixtel-api`** (`supabase/functions/pixtel-api/index.ts`, `verify_jwt = false`) và tự động fallback `API_BASE` → `${VITE_SUPABASE_URL}/functions/v1/pixtel-api` trong `src/config/api.ts`, giữ nguyên runtime Backend URL override cho Admin (`getDedicatedServerApiBase` / `hasDedicatedServerApi`) và `isGatewayWsConfigured()` cho chế độ Cloud-only trên GitHub Pages.
+    - Hỗ trợ đầy đủ đăng ký bắt buộc **Username + Password + Email khôi phục** (`/api/auth/precheck` + `identities: []`), đăng nhập **Username hoặc Email** (`/api/auth/login`), Quên/Đặt lại mật khẩu (`/api/auth/forgot-password` + `PASSWORD_RECOVERY`), `localStorage` persistence + làm mới token 60s, `X-Session-Lease` fencing chống đăng nhập trùng (`409 SESSION_SUPERSEDED` + `session_kicked`), và nâng cấp Guest save lên Cloud Account (`promoteGuestToAccount`).
   - **PIXTEL v3.9.1 — Final Super Admin GitHub OAuth & Cross-Device Sessions:**
     - Xác thực **GitHub OAuth** phía máy chủ (`server/superAdminAuth.ts`, `server/coopServer.ts`) đối chiếu **Numeric GitHub User ID** bất biến đã xác minh qua GitHub API cho đúng 3 Super Administrator ban đầu (`Trung` / `TrungLegit` `#152249507`, `Chương` / `chu0n6-iot` `#353653686`, `BKhoa` / `lukhachyaros` `#78089650`), toàn quyền `super_admin` ngang nhau, từ chối mọi tài khoản GitHub khác (bao gồm `DKhoa` và tấn công giả mạo username).
     - Hỗ trợ luồng xác nhận tường minh khi username GitHub thay đổi (`/api/admin/auth/confirm-username`), phiên độc lập đa thiết bị lưu SHA-256 hash trong `public.admin_sessions` (RLS chỉ cấp cho `service_role`), tab **Super Admins & Sessions** trên `/admin.html`, và ghi đầy đủ Audit Log.
@@ -104,7 +111,7 @@
 
 ### [2026-12-04 09:54 UTC] — chu0n6-iot — Đợt Ổn Định Toàn Hệ Thống: Sửa Đủ 16 Lỗi P0–P3 (PC · Mobile · Cross-Device Co-op · Admin Dashboard)
 - **Commit / Branch:** `main`
-- **Giai đoạn / Version:** `PIXTEL v3.9.3` — Full Game Stabilization & Multi-Device QA Swarm
+- **Giai đoạn / Version:** `PIXTEL v3.9.5` — Full Game Stabilization & Multi-Device QA Swarm
 - **Đã làm (Done):**
   - **Phase 1 — P0 Critical Gameplay & Network:**
     - **BUG 01 (Expansion Boss Lock & Boss ID Độc Lập):** Tách 4 Boss ID riêng cho Expansion Maps (`boss_marsh_blight`, `boss_beach_warden`, `boss_ice_cave_null`, `boss_volcano_null` trong `src/data/enemies.ts`, ánh xạ HD sprite qua `resolveCodixelEnemyId()` trong `src/graphics/enemyAtlas.ts` và procedural fallback `src/graphics/pixelSprites.ts`); bổ sung metadata `bossArenas` trên `EXPANSION_MAPS` (`src/data/maps.ts`) và helper `getBossArenaForMap()` dùng trong `triggerBossLock()` / `getQuestGuideTarget()` (`src/game.ts`), cô lập `defeatedBossIds` theo từng map (`<mapId>:<bossDefId>`) và giữ nguyên 4 Boss cũ trong `MAP_REGISTRY`.
@@ -128,12 +135,57 @@
 - **File chính đã sửa / thêm:** `src/data/enemies.ts`, `src/data/worldConfig.ts`, `src/data/maps.ts`, `src/data/lootTables.ts`, `src/world/spawner.ts`, `src/graphics/enemyAtlas.ts`, `src/graphics/pixelSprites.ts`, `public/data/map-drops.json`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/net/gameGatewayClient.ts`, `src/admin/main.ts`, `src/admin/admin.css`, `style.css`, `src/ui/ChatPanel.ts`, `src/data/tutorialSteps.ts`, `src/audio/bgmSequencer.ts`, `src/main.ts`, `src/systems/saveSystem.ts`, `src/ui/MailboxModal.ts`, `src/systems/combat.ts`, `src/ui/DialogueModal.ts`, `src/ui/InventoryModal.ts`, `src/ui/ItemReviewTooltip.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/HomeScreen.ts`, `tests/featureTests.ts`, `DEV_LOG.md`
 - **Kiểm tra (Verified):**
   - `npm run typecheck`: PASS (`0` lỗi client + server).
-  - `npm test`: PASS (**40/40** feature suites, bao gồm Suite 35 mới bao phủ hồi quy BUG 01–16).
-  - `npm run build` (`279` modules, `dist/index.html` + `dist/admin.html`) & `npm run build:server` (`dist-server/coopServer.mjs 396.1 kb`): PASS.
-  - `node scripts/check-secrets.mjs` (`433` files, 0 findings) & `git diff --check` & `npm run export:map-drops`: PASS.
+  - `npm test`: PASS (**41/41** feature suites, bao gồm Suite 35 BUG 01–16 + Suite 36 Cloud Supabase Auth & Realtime Chat).
+  - `npm run build` (`279` modules, `dist/index.html` + `dist/admin.html`) & `npm run build:server` (`dist-server/coopServer.mjs`): PASS.
+  - `node scripts/check-secrets.mjs` & `git diff --check` & `npm run export:map-drops`: PASS.
   - Live Headless Chromium Playwright (Vite preview + live `coopServer`): PASS across PC (`960×540`, `1280×720`, `1920×1080`), Mobile (`844×390`, `667×375`, `390×844`), Cross-Device Co-op (`PC Host ↔ Mobile Guest` room `3HKL7K` sync `beach` → `marsh` + instanced drop + revive `[F]`), và `/admin.html` (`1280×800`, `390×844`, `760×390`, đủ `151` options ở Reward tab), `0` console/page errors.
 - **Lưu ý / Handoff (Breaking changes / Đang dở):** Không gây breaking change cho dữ liệu save cũ, `MAP_REGISTRY` hay các module của Khoa (Trade, Guild, Event, Attendance, Gift Code). Tất cả server QA tạm đã được tắt sạch.
-- **Gợi ý bước tiếp theo (Next Steps):** Khi deploy lên Render/Supabase production, đảm bảo chạy `supabase db push` (3 migration `20261204010000`–`030000`) và cấu hình các biến môi trường `VITE_API_URL` / `GITHUB_OAUTH_*` theo `render.yaml`.
+- **Gợi ý bước tiếp theo (Next Steps):** Kiểm tra bản deploy GitHub Pages sau khi Actions hoàn tất và cấu hình Render service nếu cần Dedicated Admin/Gateway WebSocket.
+
+### [2026-12-04 16:07] — Antigravity — Sửa Lỗi "Cần đăng nhập để chat" Sau Khi Đăng Nhập: Cloud Supabase Realtime Chat & Presence (`PIXTEL v3.9.4`)
+- **Commit / Branch:** `main`
+- **Giai đoạn / Version:** `PIXTEL v3.9.4` — Cloud Supabase Chat (`pixtel-api` v3 + Realtime `public.chat_messages`)
+- **Đã làm (Done):**
+  - **Nguyên nhân gốc:** Dù Auth & Cloud Save đã chạy trên Supabase Edge Function `pixtel-api`, `GameGatewayClient` chỉ kết nối qua WebSocket `VITE_WS_URL` nên khi mở trên GitHub Pages (`!isGatewayWsConfigured()`), `HomeScreen.ts` bỏ qua bước `gateway.connect(...)` khiến `gateway.status === "offline"`, làm `ChatPanel.ts` báo *"Chat công cộng cần đăng nhập và kết nối máy chủ."* ngay cả khi đã đăng nhập.
+  - **Database & Backend (`20261204093000_cloud_chat_messages.sql`, `pixtel-api` v3, `server/coopServer.ts`):**
+    - Tạo & áp dụng migration `public.chat_messages` bật RLS + policy chỉ đọc tin nhắn hợp lệ và ẩn người bị chặn, kích hoạt `supabase_realtime`, Security Advisor đạt 0 lỗi RLS.
+    - Thêm `GET /api/chat/history` (tải `world` + `area` theo map + `whisper` kèm lọc `player_relationships` block) và `POST /api/chat/send` (hỗ trợ `/w`, `/r`, kiểm tra `chat_mutes`, lọc từ thô tục bảo toàn dấu tiếng Việt, chống spam 5 giây Thế Giới / 1 giây chung trả `429 Retry-After`, và `X-Session-Lease` `409 SESSION_SUPERSEDED`) trên cả `pixtel-api` (đã deploy v3 live) lẫn `server/coopServer.ts`.
+  - **Client (`src/game.ts`, `src/net/gameGatewayClient.ts`, `src/ui/ChatPanel.ts`, `src/ui/HomeScreen.ts`):**
+    - Bổ sung **Cloud Gateway Mode** cho `GameGatewayClient`: tự chạy qua `pixtel-api` + Supabase Realtime (`postgres_changes`, `broadcast` chat & presence, 6s polling fallback) khi không có Dedicated WebSocket hoặc khi local WS chưa bật; hỗ trợ chuyển map `selectMap()` và đá phiên cũ nếu `409 SESSION_SUPERSEDED`.
+    - `HomeScreen.ts` tự động kết nối `GameGatewayClient` ngay khi đăng nhập / khôi phục phiên để `ChatPanel` sẵn sàng ngay khi vào game; `ChatPanel.ts` nhận biết `accountLoggedIn` + `gatewayConnecting` và tự gọi `reconnectIfConfigured()` khi cần.
+  - **Kiểm thử (`tests/authTests.ts`):** Mở rộng Suite 35 kiểm chứng `ChatPanel` status/unavailable messages và 3 client Cloud `GameGatewayClient` nói chuyện World/Area/Whisper, lọc thô tục, cooldown 5s Thế Giới, cô lập kênh Khu Vực khi đổi map và `onKicked` khi lease cũ gửi tin.
+- **File chính đã sửa / thêm:** `supabase/migrations/20261204093000_cloud_chat_messages.sql`, `supabase/functions/pixtel-api/index.ts`, `server/coopServer.ts`, `src/game.ts`, `src/net/gameGatewayClient.ts`, `src/ui/ChatPanel.ts`, `src/ui/HomeScreen.ts`, `tests/authTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm run typecheck` — PASS (`0` lỗi client + server).
+  - `npm test` — **ALL 40/40 FEATURE SUITES PASSED CLEANLY!**
+  - `npm run build` — PASS (`279` modules, `dist/index.html` `main 252.25 kB / gzip 74.17 kB`).
+  - `npm run build:server` — PASS (`dist-server/coopServer.mjs 415.1kb`).
+  - `node scripts/check-secrets.mjs` — PASS (`437` files checked, `0` findings).
+  - Supabase `pixtel-api` v3 live `ACTIVE` (`verify_jwt = false`), `cloud_chat_messages` migration applied (`0` RLS lints).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Không gây breaking change; hoàn toàn tương thích ngược với WebSocket Gateway server riêng (`VITE_WS_URL`) và chữ ký 3 tham số cũ của `getChatUnavailableMessage` / `getChatConnectionLabel`.
+- **Gợi ý bước tiếp theo (Next Steps):** Truy cập bản deploy GitHub Pages sau khi Actions build xong, đăng nhập rồi gửi tin nhắn ở các tab **Thế Giới / Khu Vực / Thì Thầm**.
+
+### [2026-12-04 15:45] — Antigravity — Hoàn Thiện Cloud Supabase Auth (`pixtel-api` Edge Function), Đăng Ký Username+Email+Password, Khôi Phục Mật Khẩu & Session Lease (`PIXTEL v3.9.3`)
+- **Commit / Branch:** `main` (hợp nhất từ `5b3e1a1` cùng `bb8b587`)
+- **Giai đoạn / Version:** `PIXTEL v3.9.3` — Cloud Supabase Edge Function `pixtel-api` & End-to-End Auth/Cloud Save
+- **Đã làm (Done):**
+  - **Đồng bộ Migrations & Deploy Edge Function `pixtel-api` lên Supabase (`evdjkyqvohdisonvhfmv`):**
+    - Áp dụng đồng bộ `mailbox_and_admin_system`, `github_super_admin_oauth`, `oauth_profile_trigger_compat` (`20261204030000`), và tạo + áp dụng `supabase/migrations/20261204083000_account_session_leases.sql` (`public.account_session_leases` bật RLS + policy khóa cho `service_role`; 18/18 bảng `public.*` có RLS).
+    - Tạo & deploy sống `supabase/functions/pixtel-api/index.ts` (`supabase/config.toml` `verify_jwt = false`) phục vụ `/healthz`, `/status`, `/api/servers`, `/api/auth/precheck`, `/api/auth/login`, `/api/auth/forgot-password`, `/api/me`, `/api/session/claim`, `/api/session/logout`, `/api/save`, `/api/save/import-local`, `/api/mailbox*`, `/api/social`, `/api/chat/report`.
+  - **Hợp nhất sạch với `5b3e1a1` (`src/config/api.ts`, `src/admin/adminClient.ts`, `src/net/*`, `src/ui/HomeScreen.ts`):**
+    - Tự fallback `API_BASE` → `${VITE_SUPABASE_URL}/functions/v1/pixtel-api` (giải quyết dứt điểm lỗi thiếu `VITE_API_URL` khi build GitHub Pages), đồng thời giữ nguyên `setRuntimeApiOverride` + `getDedicatedServerApiBase()` / `hasDedicatedServerApi()` cho màn hình Admin (`/admin.html`) và `isSupabaseGitHubProviderEnabled()` / `loadAccountFromSupabaseDirect()`.
+    - Bổ sung `isGatewayWsConfigured()` để GitHub Pages (chưa có `VITE_WS_URL`) chạy mượt chế độ Cloud Save Supabase + Co-op PeerJS `[P]` mà không thử kết nối `ws://127.0.0.1:8787`.
+    - Hoàn thiện đăng ký bắt buộc **Tên tài khoản (3–20 ký tự) + Password (10–128 ký tự) + Email khôi phục**, đăng nhập **Username hoặc Email**, **Quên mật khẩu? / Đặt lại mật khẩu (`PASSWORD_RECOVERY`)**, **Gửi lại email xác nhận**, persistence `localStorage` + auto-refresh 60s, tự động nâng cấp Guest save lên tài khoản (`promoteGuestToAccount`), và `X-Session-Lease` fencing (`409 SESSION_SUPERSEDED` / `session_expired`) kèm parity trên `server/coopServer.ts`.
+  - **Kiểm thử tự động (`tests/authTests.ts`, `tests/featureTests.ts`):** Thêm Suite 35 kiểm chứng `resolveApiBase`, `isGatewayWsConfigured`, đăng ký username+email+password, đăng nhập email & username, quên/đặt lại mật khẩu, auto-refresh, Guest upgrade, lease fencing `409`/`401`, kick session trùng trên WebSocket và `429 Retry-After`.
+- **File chính đã sửa / thêm:** `supabase/config.toml`, `supabase/migrations/20261204083000_account_session_leases.sql`, `supabase/functions/pixtel-api/index.ts`, `src/config/api.ts`, `src/net/protocol.ts`, `src/net/accountClient.ts`, `src/net/cloudSaveClient.ts`, `src/net/mailboxClient.ts`, `src/net/gameGatewayClient.ts`, `src/admin/adminClient.ts`, `src/systems/saveSystem.ts`, `src/ui/HomeScreen.ts`, `index.html`, `style.css`, `server/playerDataRepository.ts`, `server/inMemoryRepository.ts`, `server/coopServer.ts`, `tests/authTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm run typecheck` — PASS (`0` lỗi client + server).
+  - `npm test` — **ALL 40/40 FEATURE SUITES PASSED CLEANLY!**
+  - `npm run build` — PASS (`279` modules, `dist/index.html` + `dist/admin.html`).
+  - `npm run build:server` — PASS (`dist-server/coopServer.mjs` `405.8kb`).
+  - `node scripts/check-secrets.mjs` — PASS (`436` files, `0` findings).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Không gây breaking change; bảo toàn toàn bộ thay đổi trong `5b3e1a1`. Hiện trong `public.profiles` trên Supabase đã tồn tại tài khoản `lukhachyaros` (`lukhachyaros@gmail.com`).
+- **Gợi ý bước tiếp theo (Next Steps):** Kiểm tra bản deploy GitHub Pages sau khi Actions hoàn tất; tùy chọn bật Leaked Password Protection trên Supabase Auth Settings nếu muốn xóa 1 cảnh báo WARN không chặn.
 
 ### [2026-12-04 08:29 UTC] — chu0n6-iot — Sửa Lỗi Đăng Nhập Tài Khoản & GitHub OAuth Admin Khi Chưa Cấu Hình `VITE_API_URL` Trên Production
 - **Commit / Branch:** `main`

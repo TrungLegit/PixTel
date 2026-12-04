@@ -284,12 +284,23 @@
           <div class="home-account-heading">🔐 TÀI KHOẢN NGƯỜI CHƠI</div>
           <div id="home-account-status" class="home-account-status" role="status">Khách — tiến trình chỉ tạm thời trong phiên này, không lưu vĩnh viễn.</div>
           <div id="home-account-form" class="home-account-form">
-            <input id="home-account-email" class="home-account-input" type="email" maxlength="254" placeholder="Email" autocomplete="email" />
-            <input id="home-account-username" class="home-account-input" type="text" minlength="3" maxlength="20" placeholder="Tên người chơi (3–20 ký tự, chỉ khi đăng ký)" autocomplete="username" spellcheck="false" />
+            <input id="home-account-username" class="home-account-input" type="text" minlength="3" maxlength="20" placeholder="Tên tài khoản (3–20 ký tự · dùng đăng nhập hoặc đăng ký)" autocomplete="username" spellcheck="false" />
+            <input id="home-account-email" class="home-account-input" type="email" maxlength="254" placeholder="Email (bắt buộc khi đăng ký để lấy lại mật khẩu)" autocomplete="email" />
             <input id="home-account-password" class="home-account-input" type="password" minlength="10" maxlength="128" placeholder="Mật khẩu (10–128 ký tự)" autocomplete="current-password" />
+            <div class="home-account-aux">
+              <button id="btn-account-forgot" class="home-account-link" type="button">Quên mật khẩu?</button>
+              <button id="btn-account-resend" class="px-btn sm hidden" type="button">Gửi lại email xác nhận</button>
+            </div>
             <div class="home-account-buttons">
               <button id="btn-account-login" class="px-btn sm" type="button">ĐĂNG NHẬP</button>
               <button id="btn-account-register" class="px-btn sm primary" type="button">TẠO TÀI KHOẢN</button>
+            </div>
+          </div>
+          <div id="home-recovery-form" class="home-account-form hidden">
+            <input id="home-recovery-password" class="home-account-input" type="password" minlength="10" maxlength="128" placeholder="Nhập mật khẩu mới (10–128 ký tự)" autocomplete="new-password" />
+            <div class="home-account-buttons">
+              <button id="btn-account-cancel-recovery" class="px-btn sm" type="button">HỦY</button>
+              <button id="btn-account-save-password" class="px-btn sm primary" type="button">LƯU MẬT KHẨU MỚI</button>
             </div>
           </div>
           <button id="btn-account-logout" class="px-btn sm hidden" type="button">ĐĂNG XUẤT</button>
@@ -303,7 +314,7 @@
             </div>
             <div id="home-server-status" class="home-server-status" role="status"></div>
           </div>
-          <div class="home-account-note">Xác thực do Supabase xử lý; tên người chơi duy nhất, không phân biệt hoa/thường. Save cloud được kiểm tra phiên bản trước khi ghi.</div>
+          <div class="home-account-note">Đăng ký bắt buộc gồm Tên tài khoản + Mật khẩu + Email khôi phục. Đăng nhập bằng Tên tài khoản hoặc Email; dữ liệu lưu trực tiếp trên Cloud Supabase.</div>
         </div>
 
         <div class="home-actions">

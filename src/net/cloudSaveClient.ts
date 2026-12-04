@@ -1,4 +1,5 @@
 import type { SaveDataV2 } from "../data/types";
+import { assertSecureTransport, fetchApiWithFallback, requireApiBase } from "../config/api";
 import { AccountApiError } from "./accountClient";
 
 export interface CloudSaveRecord {
@@ -17,10 +18,10 @@ export interface CloudSaveProvider {
   ): Promise<CloudSaveRecord>;
 }
 
-import { getApiBase } from "../config/api";
-
 export interface AccessTokenProvider {
   accessToken(): Promise<string | null>;
+  sessionLeaseId?: string | null;
+  notifySessionSuperseded?: (message: string) => void;
 }
 
 export function newIdempotencyKey(): string {
@@ -28,7 +29,10 @@ export function newIdempotencyKey(): string {
 }
 
 export class HttpCloudSaveProvider implements CloudSaveProvider {
-  constructor(private readonly account: AccessTokenProvider) {}
+  constructor(
+    private readonly account: AccessTokenProvider,
+    private readonly fetchFn?: typeof fetch
+  ) {}
 
   fetchSave(): Promise<CloudSaveRecord> {
     return this.request("/api/save?slot=1");
@@ -63,27 +67,54 @@ export class HttpCloudSaveProvider implements CloudSaveProvider {
     options: { method?: string; body?: string; idempotencyKey?: string } = {}
   ): Promise<CloudSaveRecord> {
     const token = await this.account.accessToken();
-    if (!token) throw new AccountApiError(401, "Vui lòng đăng nhập để đồng bộ save.");
+    if (!token) throw new AccountApiError(401, "Vui lòng đăng nhập để đồng bộ save.", "SESSION_INVALID");
+
     const headers = new Headers({ Authorization: `Bearer ${token}` });
     if (options.body) headers.set("Content-Type", "application/json");
     if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
-    const response = await fetch(new URL(`${getApiBase()}${path}`, window.location.href), {
-      method: options.method ?? "GET",
-      headers,
-      body: options.body,
-      cache: "no-store",
-      signal: AbortSignal.timeout(90_000),
-    });
+    if (this.account.sessionLeaseId) headers.set("X-Session-Lease", this.account.sessionLeaseId);
+
+    let response: Response;
+    if (this.fetchFn) {
+      const apiBase = requireApiBase();
+      const baseHref = typeof window !== "undefined" && window.location?.href
+        ? window.location.href
+        : "http://127.0.0.1:5173/";
+      const url = new URL(`${apiBase}${path}`, baseHref);
+      assertSecureTransport(url, "Cloud save");
+      response = await this.fetchFn(url, {
+        method: options.method ?? "GET",
+        headers,
+        body: options.body,
+        cache: "no-store",
+        signal: AbortSignal.timeout(30_000),
+      });
+    } else {
+      response = await fetchApiWithFallback(
+        path,
+        {
+          method: options.method ?? "GET",
+          headers,
+          body: options.body,
+          cache: "no-store",
+          signal: AbortSignal.timeout(30_000),
+        },
+        { featureLabel: "Cloud save" }
+      );
+    }
+
     const payload = (await response.json().catch(() => null)) as
-      | (CloudSaveRecord & { error?: string })
+      | (CloudSaveRecord & { error?: string; code?: string })
       | null;
     if (!response.ok) {
-      throw new AccountApiError(
-        response.status,
+      const message =
         payload && typeof payload.error === "string"
           ? payload.error
-          : `Cloud save trả về lỗi ${response.status}.`
-      );
+          : `Cloud save trả về lỗi ${response.status}.`;
+      if (response.status === 409 && payload?.code === "SESSION_SUPERSEDED") {
+        this.account.notifySessionSuperseded?.(message);
+      }
+      throw new AccountApiError(response.status, message, payload?.code);
     }
     if (
       !payload ||

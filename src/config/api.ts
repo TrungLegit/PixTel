@@ -33,7 +33,17 @@ export function getRuntimeApiOverride(): string {
   return readRuntimeApiOverride();
 }
 
-export const API_BASE = normalizeApiBase(rawEnv?.VITE_API_URL);
+export const EXPLICIT_API_BASE = normalizeApiBase(rawEnv?.VITE_API_URL);
+
+export const EXPLICIT_WS_BASE = (rawEnv?.VITE_WS_URL ?? "").trim().replace(/\/+$/, "");
+
+export const SUPABASE_URL_BASE = normalizeApiBase(rawEnv?.VITE_SUPABASE_URL);
+
+export const SUPABASE_FUNCTIONS_API_BASE = SUPABASE_URL_BASE
+  ? `${SUPABASE_URL_BASE}/functions/v1/pixtel-api`
+  : "";
+
+export const API_BASE = EXPLICIT_API_BASE || SUPABASE_FUNCTIONS_API_BASE;
 
 export function getApiBase(): string {
   return readRuntimeApiOverride() || API_BASE;
@@ -41,36 +51,150 @@ export function getApiBase(): string {
 
 export function hasBackendApi(): boolean {
   if (getApiBase()) return true;
-  // In local Vite dev mode (!PROD), relative /api requests or local server can be used
+  return !rawEnv?.PROD;
+}
+
+export function getDedicatedServerApiBase(): string {
+  return readRuntimeApiOverride() || EXPLICIT_API_BASE;
+}
+
+export function hasDedicatedServerApi(): boolean {
+  if (getDedicatedServerApiBase()) return true;
   return !rawEnv?.PROD;
 }
 
 export function getWsBase(): string {
-  const explicitWs = (rawEnv?.VITE_WS_URL ?? "").trim().replace(/\/+$/, "");
   const override = readRuntimeApiOverride();
   if (override) {
     return override.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:");
   }
-  if (explicitWs) return explicitWs;
-  if (API_BASE) {
-    return API_BASE.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:");
+  if (EXPLICIT_WS_BASE) return EXPLICIT_WS_BASE;
+  if (EXPLICIT_API_BASE) {
+    return EXPLICIT_API_BASE.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:");
   }
   return "ws://127.0.0.1:8787";
 }
 
 export const WS_BASE = getWsBase();
 
+export function isGatewayWsConfigured(opts?: {
+  explicitWsUrl?: string;
+  explicitApiUrl?: string;
+  pageProtocol?: string;
+  pageHostname?: string;
+}): boolean {
+  if (opts?.explicitWsUrl === undefined && opts?.explicitApiUrl === undefined && readRuntimeApiOverride()) {
+    return true;
+  }
+  const explicitWs =
+    opts?.explicitWsUrl !== undefined ? opts.explicitWsUrl.trim().replace(/\/+$/, "") : EXPLICIT_WS_BASE;
+  if (explicitWs) return true;
+  const explicitApi =
+    opts?.explicitApiUrl !== undefined ? normalizeApiBase(opts.explicitApiUrl) : EXPLICIT_API_BASE;
+  if (explicitApi) return true;
+
+  const pageProtocol =
+    opts?.pageProtocol ??
+    (typeof window !== "undefined" && window.location?.protocol ? window.location.protocol : "http:");
+  const pageHostname =
+    opts?.pageHostname ??
+    (typeof window !== "undefined" && window.location?.hostname ? window.location.hostname : "127.0.0.1");
+
+  if (pageProtocol === "https:" && !isLoopbackHost(pageHostname)) {
+    return false;
+  }
+  return true;
+}
+
+export function resolveApiBase(opts?: {
+  prod?: boolean;
+  explicitApiUrl?: string;
+  supabaseUrl?: string;
+}): string {
+  const explicit = opts?.explicitApiUrl !== undefined ? normalizeApiBase(opts.explicitApiUrl) : EXPLICIT_API_BASE;
+  if (explicit) return explicit;
+  const sb = opts?.supabaseUrl !== undefined ? normalizeApiBase(opts.supabaseUrl) : SUPABASE_URL_BASE;
+  return sb ? `${sb}/functions/v1/pixtel-api` : "";
+}
+
 export const API_CONFIG_ERROR =
   rawEnv?.PROD && !API_BASE
-    ? "Chưa cấu hình VITE_API_URL cho bản production. Vui lòng thiết lập biến môi trường VITE_API_URL."
+    ? "Chưa cấu hình VITE_API_URL hoặc VITE_SUPABASE_URL cho bản production."
     : null;
 
 export function requireApiBase(): string {
   const active = getApiBase();
   if (rawEnv?.PROD && !active) {
     throw new Error(
-      "Chưa cấu hình máy chủ Backend (VITE_API_URL). Hãy triển khai server lên Render và thêm VITE_API_URL vào GitHub Secrets/Variables (hoặc nhập URL máy chủ tại trang Admin)."
+      "Chưa cấu hình VITE_API_URL hoặc VITE_SUPABASE_URL cho bản production."
     );
   }
   return active;
+}
+
+export function isLoopbackHost(hostname: string): boolean {
+  const clean = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return clean === "localhost" || clean === "127.0.0.1" || clean === "::1";
+}
+
+export function assertSecureTransport(url: URL, featureLabel = "Tính năng trực tuyến"): void {
+  const pageHost = typeof window !== "undefined" && window.location ? window.location.hostname : "";
+  if (url.protocol !== "https:" && !isLoopbackHost(url.hostname) && !(pageHost && isLoopbackHost(pageHost))) {
+    throw new Error(`${featureLabel} yêu cầu kết nối HTTPS để bảo vệ phiên đăng nhập.`);
+  }
+}
+
+export async function fetchApiWithFallback(
+  path: string,
+  init: RequestInit = {},
+  opts: { fetchFn?: typeof fetch; baseHref?: string; featureLabel?: string } = {}
+): Promise<Response> {
+  const doFetch = opts.fetchFn ?? fetch;
+  const baseHref =
+    opts.baseHref ??
+    (typeof window !== "undefined" && window.location?.href ? window.location.href : "http://127.0.0.1:5173/");
+  const primaryBase = requireApiBase();
+  const primaryUrl = new URL(`${primaryBase}${path}`, baseHref);
+  assertSecureTransport(primaryUrl, opts.featureLabel ?? "Dịch vụ trực tuyến");
+
+  try {
+    return await doFetch(primaryUrl, init);
+  } catch (err) {
+    const canFallbackToEdge =
+      !opts.fetchFn &&
+      Boolean(EXPLICIT_API_BASE || readRuntimeApiOverride()) &&
+      Boolean(SUPABASE_FUNCTIONS_API_BASE) &&
+      SUPABASE_FUNCTIONS_API_BASE !== primaryBase &&
+      isLoopbackHost(primaryUrl.hostname) &&
+      err instanceof TypeError;
+    if (!canFallbackToEdge) throw err;
+    const edgeUrl = new URL(`${SUPABASE_FUNCTIONS_API_BASE}${path}`, baseHref);
+    assertSecureTransport(edgeUrl, opts.featureLabel ?? "Dịch vụ trực tuyến");
+    return await doFetch(edgeUrl, init);
+  }
+}
+
+/**
+ * Returns a clean redirect URL stripped of legacy OAuth/recovery parameters and safe under Vite relative `base: "./"`.
+ */
+export function resolveAuthRedirectUrl(href?: string): string {
+  const raw = href ?? (typeof window !== "undefined" && window.location?.href ? window.location.href : "");
+  if (!raw) return "http://127.0.0.1:5173/";
+  try {
+    const parsed = new URL(raw);
+    parsed.hash = "";
+    parsed.searchParams.delete("code");
+    parsed.searchParams.delete("error");
+    parsed.searchParams.delete("error_code");
+    parsed.searchParams.delete("error_description");
+    parsed.searchParams.delete("token_hash");
+    parsed.searchParams.delete("type");
+    if (!parsed.pathname.endsWith("/")) {
+      const idx = parsed.pathname.lastIndexOf("/");
+      parsed.pathname = idx >= 0 ? parsed.pathname.slice(0, idx + 1) : "/";
+    }
+    return parsed.toString();
+  } catch {
+    return raw;
+  }
 }

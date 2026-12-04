@@ -241,7 +241,11 @@ export class MailboxModalUI {
   private async ensureCloudSaveFlushed(): Promise<boolean> {
     const saveSys = this.game.saveSys;
     if (saveSys.isGuestMode) return true;
-    if (!saveSys.hasPendingCloudSave() && saveSys.cloudSyncStatus !== "conflict") {
+    if (
+      !saveSys.hasPendingCloudSave() &&
+      saveSys.cloudSyncStatus !== "conflict" &&
+      saveSys.cloudSyncStatus !== "session_expired"
+    ) {
       return true;
     }
     try {
@@ -250,7 +254,8 @@ export class MailboxModalUI {
         !synced ||
         saveSys.cloudSyncStatus === "offline" ||
         saveSys.cloudSyncStatus === "conflict" ||
-        saveSys.cloudSyncStatus === "error"
+        saveSys.cloudSyncStatus === "error" ||
+        saveSys.cloudSyncStatus === "session_expired"
       ) {
         this.reportCloudSyncError();
         return false;

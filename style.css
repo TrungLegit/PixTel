@@ -5192,8 +5192,35 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   font: inherit;
 }
 
-#home-account-email {
+#home-account-username,
+#home-account-email,
+#home-account-password,
+#home-recovery-password {
   grid-column: 1 / -1;
+}
+
+.home-account-aux {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.home-account-link {
+  border: none;
+  background: transparent;
+  color: #5ef2ff;
+  font: inherit;
+  font-size: 11px;
+  padding: 2px 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.home-account-link:hover {
+  color: #a8f7ff;
 }
 
 .home-account-buttons {

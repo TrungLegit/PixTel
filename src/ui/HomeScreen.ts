@@ -6,7 +6,10 @@ import type { PixelfxFrame, PixelfxInstance } from "../vfx/pixelfxTypes";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../utils/playerName";
-import { hasBackendApi } from "../config/api";
+import {
+  hasBackendApi,
+  isGatewayWsConfigured,
+} from "../config/api";
 import { AccountClient, type PlayerAccount } from "../net/accountClient";
 import { HttpCloudSaveProvider } from "../net/cloudSaveClient";
 import { MailboxClient } from "../net/mailboxClient";
@@ -68,16 +71,27 @@ export class HomeScreenUI {
   private lastT = 0;
   private animT = 0;
   private game: PixTelOpenWorldGame;
-  private accountRestorePending = true;
+  private accountRestorePending = false;
+  private cloudOnlySessionReady = false;
   private currentAccount: PlayerAccount | null = null;
-  private readonly accountClient = new AccountClient();
+  private readonly accountClient = new AccountClient({
+    onSessionChange: (token, leaseId) => this.game.gateway.updateAccessToken(token, leaseId),
+    onPasswordRecovery: () => this._enterPasswordRecoveryMode(),
+    onSessionSuperseded: (message) => void this._handleSessionSuperseded(message),
+  });
   private readonly accountStatusEl: HTMLElement;
   private readonly accountFormEl: HTMLElement;
   private readonly accountEmailInput: HTMLInputElement;
   private readonly accountUsernameInput: HTMLInputElement;
   private readonly accountPasswordInput: HTMLInputElement;
+  private readonly accountForgotButton: HTMLButtonElement | null;
+  private readonly accountResendButton: HTMLButtonElement | null;
   private readonly accountLoginButton: HTMLButtonElement;
   private readonly accountRegisterButton: HTMLButtonElement;
+  private readonly recoveryFormEl: HTMLElement | null;
+  private readonly recoveryPasswordInput: HTMLInputElement | null;
+  private readonly recoverySaveButton: HTMLButtonElement | null;
+  private readonly recoveryCancelButton: HTMLButtonElement | null;
   private readonly accountLogoutButton: HTMLButtonElement;
   private readonly accountImportButton: HTMLButtonElement;
   private readonly serverPanel: HTMLElement;
@@ -111,8 +125,14 @@ export class HomeScreenUI {
     this.accountEmailInput = document.getElementById("home-account-email") as HTMLInputElement;
     this.accountUsernameInput = document.getElementById("home-account-username") as HTMLInputElement;
     this.accountPasswordInput = document.getElementById("home-account-password") as HTMLInputElement;
+    this.accountForgotButton = document.getElementById("btn-account-forgot") as HTMLButtonElement | null;
+    this.accountResendButton = document.getElementById("btn-account-resend") as HTMLButtonElement | null;
     this.accountLoginButton = document.getElementById("btn-account-login") as HTMLButtonElement;
     this.accountRegisterButton = document.getElementById("btn-account-register") as HTMLButtonElement;
+    this.recoveryFormEl = document.getElementById("home-recovery-form");
+    this.recoveryPasswordInput = document.getElementById("home-recovery-password") as HTMLInputElement | null;
+    this.recoverySaveButton = document.getElementById("btn-account-save-password") as HTMLButtonElement | null;
+    this.recoveryCancelButton = document.getElementById("btn-account-cancel-recovery") as HTMLButtonElement | null;
     this.accountLogoutButton = document.getElementById("btn-account-logout") as HTMLButtonElement;
     this.accountImportButton = document.getElementById("btn-account-import-save") as HTMLButtonElement;
     this.serverPanel = document.getElementById("home-server-panel")!;
@@ -177,7 +197,7 @@ export class HomeScreenUI {
     this.continueBtn.addEventListener("click", () => {
       sfx.unlock();
       sfx.playUiClick();
-      if (this.currentAccount && this.game.gateway.status !== "connected") {
+      if (this._requiresGatewayBeforePlay()) {
         this._focusServerPanel();
         return;
       }
@@ -207,12 +227,22 @@ export class HomeScreenUI {
 
     this.accountLoginButton.addEventListener("click", () => void this._authenticateAccount(false));
     this.accountRegisterButton.addEventListener("click", () => void this._authenticateAccount(true));
+    this.accountForgotButton?.addEventListener("click", () => void this._handleForgotPassword());
+    this.accountResendButton?.addEventListener("click", () => void this._handleResendConfirmation());
+    this.recoverySaveButton?.addEventListener("click", () => void this._handleSaveRecoveredPassword());
+    this.recoveryCancelButton?.addEventListener("click", () => this._exitPasswordRecoveryMode());
+    this.accountPasswordInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !this.accountLoginButton.disabled) {
+        e.preventDefault();
+        void this._authenticateAccount(false);
+      }
+    });
     this.accountLogoutButton.addEventListener("click", () => void this._logoutAccount());
     this.accountImportButton.addEventListener("click", () => void this._importLocalSave());
     document.getElementById("btn-home-server-refresh")?.addEventListener("click", () => void this._loadServers());
     this.serverConnectButton.addEventListener("click", () => void this._connectGameServer());
     window.setInterval(() => {
-      if (this.currentAccount && !this.root.classList.contains("hidden")) {
+      if (this.currentAccount && hasBackendApi() && !this.root.classList.contains("hidden")) {
         void this._loadServers();
       }
     }, 15_000);
@@ -226,6 +256,7 @@ export class HomeScreenUI {
           saved: ["✓", "Save đã đồng bộ"],
           offline: ["◌", "Đang đánh thức máy chủ / chờ mạng"],
           conflict: ["!", "Có xung đột save — cần chọn nhập local"],
+          session_expired: ["!", "Phiên đăng nhập hết hạn — hãy đăng nhập lại"],
           error: ["!", "Lỗi đồng bộ save"],
         } as const;
         const [icon, label] = labels[status];
@@ -233,6 +264,13 @@ export class HomeScreenUI {
         state.title = label;
         state.setAttribute("aria-label", label);
         state.dataset.state = status;
+      }
+      if (status === "session_expired") {
+        this.accountStatusEl.textContent = "⚠ Phiên đăng nhập hết hạn — hãy đăng nhập lại để tiếp tục lưu cloud.";
+        this.accountStatusEl.style.color = "#ffcc66";
+        if (this.game.running) {
+          this.game.uiToast("⚠ Phiên đăng nhập hết hạn — hãy đăng nhập lại để lưu cloud.", "warn");
+        }
       }
     });
     const saveAndFlush = () => {
@@ -261,7 +299,9 @@ export class HomeScreenUI {
     try {
       const account = await this.accountClient.restore();
       await this._setAccount(account);
-      if (!account && !this.accountClient.isConfigured) {
+      if (this.accountClient.isPasswordRecoveryPending) {
+        this._enterPasswordRecoveryMode();
+      } else if (!account && !this.accountClient.isConfigured) {
         this.accountStatusEl.textContent = "Khách — cấu hình Supabase để đăng nhập và lưu cloud.";
       }
       if (!this.root.classList.contains("hidden")) this.show();
@@ -279,45 +319,143 @@ export class HomeScreenUI {
     for (const selector of [
       "#btn-account-login",
       "#btn-account-register",
-      "#btn-home-continue",
-      "#btn-home-next-class",
-      "#btn-home-watch-story",
-      "#btn-home-select-server",
-      "#btn-home-tutorial",
+      "#btn-account-forgot",
     ]) {
       const button = document.querySelector<HTMLButtonElement>(selector);
       if (button) button.disabled = disabled;
     }
   }
 
+  private _requiresGatewayBeforePlay(): boolean {
+    return (
+      Boolean(this.currentAccount) &&
+      hasBackendApi() &&
+      isGatewayWsConfigured() &&
+      !this.cloudOnlySessionReady &&
+      this.game.gateway.status !== "connected"
+    );
+  }
+
   private async _authenticateAccount(register: boolean) {
     const email = this.accountEmailInput.value.trim();
     const username = this.accountUsernameInput.value.trim();
     const password = this.accountPasswordInput.value;
-    this.accountLoginButton.disabled = true;
-    this.accountRegisterButton.disabled = true;
+    this.accountResendButton?.classList.add("hidden");
+    this._setTitleActionsDisabled(true);
     this.accountStatusEl.textContent = register ? "Đang tạo tài khoản..." : "Đang đăng nhập...";
     this.accountStatusEl.style.color = "#bdc9df";
     try {
+      const identifier = email || username;
       const account = register
         ? await this.accountClient.register(email, username, password)
-        : await this.accountClient.login(email, password);
+        : await this.accountClient.login(identifier, password);
       this.accountPasswordInput.value = "";
       if (!account) {
-        this.accountStatusEl.textContent = "Đã tạo tài khoản. Hãy xác nhận email rồi đăng nhập để lưu cloud.";
+        this.accountStatusEl.textContent = "Đã tạo tài khoản. Hãy mở email xác nhận rồi đăng nhập để lưu cloud.";
         this.accountStatusEl.style.color = "#70f0b4";
+        this.accountResendButton?.classList.remove("hidden");
       } else {
         await this._setAccount(account);
         this.show();
       }
     } catch (error) {
+      const msg = error instanceof Error ? error.message : "Không thể xác thực tài khoản.";
+      this.accountStatusEl.textContent = msg;
+      this.accountStatusEl.style.color = "#ff8899";
+      if (!register && msg.toLowerCase().includes("xác nhận email") && email) {
+        this.accountResendButton?.classList.remove("hidden");
+      }
+    } finally {
+      this._setTitleActionsDisabled(false);
+    }
+  }
+
+  private async _handleForgotPassword() {
+    const identifier = this.accountEmailInput.value.trim() || this.accountUsernameInput.value.trim();
+    this._setTitleActionsDisabled(true);
+    this.accountStatusEl.textContent = "Đang gửi link đặt lại mật khẩu...";
+    this.accountStatusEl.style.color = "#bdc9df";
+    try {
+      await this.accountClient.requestPasswordReset(identifier);
       this.accountStatusEl.textContent =
-        error instanceof Error ? error.message : "Không thể xác thực tài khoản.";
+        "Nếu tài khoản tồn tại, email khôi phục mật khẩu đã được gửi! Hãy kiểm tra hộp thư (cả mục Spam).";
+      this.accountStatusEl.style.color = "#70f0b4";
+    } catch (error) {
+      this.accountStatusEl.textContent =
+        error instanceof Error ? error.message : "Không thể gửi yêu cầu khôi phục mật khẩu.";
       this.accountStatusEl.style.color = "#ff8899";
     } finally {
-      this.accountLoginButton.disabled = false;
-      this.accountRegisterButton.disabled = false;
+      this._setTitleActionsDisabled(false);
     }
+  }
+
+  private async _handleResendConfirmation() {
+    const email = this.accountEmailInput.value.trim();
+    if (!this.accountResendButton) return;
+    this.accountResendButton.disabled = true;
+    try {
+      await this.accountClient.resendConfirmationEmail(email);
+      this.accountStatusEl.textContent = "Đã gửi lại email xác nhận. Vui lòng kiểm tra hộp thư của bạn.";
+      this.accountStatusEl.style.color = "#70f0b4";
+      this.accountResendButton.classList.add("hidden");
+    } catch (error) {
+      this.accountStatusEl.textContent =
+        error instanceof Error ? error.message : "Không thể gửi lại email xác nhận.";
+      this.accountStatusEl.style.color = "#ff8899";
+    } finally {
+      this.accountResendButton.disabled = false;
+    }
+  }
+
+  private _enterPasswordRecoveryMode() {
+    this.accountFormEl.classList.add("hidden");
+    this.recoveryFormEl?.classList.remove("hidden");
+    this.accountStatusEl.textContent = "🔐 Nhập mật khẩu mới (10–128 ký tự) để hoàn tất khôi phục tài khoản.";
+    this.accountStatusEl.style.color = "#5ef2ff";
+    this.recoveryPasswordInput?.focus();
+  }
+
+  private _exitPasswordRecoveryMode() {
+    this.recoveryFormEl?.classList.add("hidden");
+    if (this.recoveryPasswordInput) this.recoveryPasswordInput.value = "";
+    this.accountFormEl.classList.toggle("hidden", Boolean(this.currentAccount));
+    if (!this.currentAccount) {
+      this.accountStatusEl.textContent = "Khách — tiến trình chỉ tạm thời trong phiên này, không lưu vĩnh viễn.";
+      this.accountStatusEl.style.color = "#bdc9df";
+    }
+  }
+
+  private async _handleSaveRecoveredPassword() {
+    const newPassword = this.recoveryPasswordInput?.value ?? "";
+    if (this.recoverySaveButton) this.recoverySaveButton.disabled = true;
+    this.accountStatusEl.textContent = "Đang cập nhật mật khẩu mới...";
+    this.accountStatusEl.style.color = "#bdc9df";
+    try {
+      const account = await this.accountClient.completePasswordReset(newPassword);
+      this._exitPasswordRecoveryMode();
+      await this._setAccount(account);
+      this.accountStatusEl.textContent = account
+        ? `Đã cập nhật mật khẩu và đăng nhập lại: ${account.username}.`
+        : "Đã cập nhật mật khẩu mới! Hãy đăng nhập lại.";
+      this.accountStatusEl.style.color = "#70f0b4";
+      this.show();
+    } catch (error) {
+      this.accountStatusEl.textContent =
+        error instanceof Error ? error.message : "Không thể cập nhật mật khẩu mới.";
+      this.accountStatusEl.style.color = "#ff8899";
+    } finally {
+      if (this.recoverySaveButton) this.recoverySaveButton.disabled = false;
+    }
+  }
+
+  private async _handleSessionSuperseded(message: string) {
+    await this._setAccount(null);
+    this.accountStatusEl.textContent = message;
+    this.accountStatusEl.style.color = "#ffcc66";
+    if (this.game.running) {
+      this.game.uiToast(`⚠ ${message}`, "warn");
+    }
+    this.show();
   }
 
   private async _logoutAccount() {
@@ -340,7 +478,12 @@ export class HomeScreenUI {
 
   private async _setAccount(account: PlayerAccount | null) {
     this.currentAccount = account;
+    this.game.accountLoggedIn = Boolean(account);
     const backendReady = hasBackendApi();
+    this.cloudOnlySessionReady = Boolean(account) && !isGatewayWsConfigured();
+    if (account && this.game.saveSys.hasGuestProgress()) {
+      this.game.saveSys.promoteGuestToAccount(account.username);
+    }
     this.game.saveSys.setAccountScope(account?.username ?? null);
     this.game.saveSys.setCloudProvider(
       account && backendReady ? new HttpCloudSaveProvider(this.accountClient) : null
@@ -352,10 +495,13 @@ export class HomeScreenUI {
     const adminBtn = document.getElementById("btn-home-admin");
     if (adminBtn) {
       const isStaff =
-        account?.role === "super_admin" || account?.role === "admin" || account?.role === "moderator";
+        account?.role === "admin" || account?.role === "moderator" || account?.role === "super_admin";
       adminBtn.classList.toggle("hidden", !isStaff);
     }
-    this.accountFormEl.classList.toggle("hidden", Boolean(account));
+    this.accountFormEl.classList.toggle("hidden", Boolean(account) || this.accountClient.isPasswordRecoveryPending);
+    if (!this.accountClient.isPasswordRecoveryPending) {
+      this.recoveryFormEl?.classList.add("hidden");
+    }
     this.accountLogoutButton.classList.toggle("hidden", !account);
     this.accountImportButton.classList.add("hidden");
     if (!account) {
@@ -365,13 +511,27 @@ export class HomeScreenUI {
       this.accountStatusEl.style.color = "#bdc9df";
       return;
     }
+    const token = await this.accountClient.accessToken();
+    this.game.gateway.updateAccessToken(token, this.accountClient.sessionLeaseId);
+    if (!this.nameInput.value.trim() || this.nameInput.value.trim() === DEFAULT_HERO_NAME) {
+      const cleanName = sanitizePlayerName(account.username, DEFAULT_HERO_NAME);
+      this.nameInput.value = cleanName;
+      this.game.pendingPlayerName = cleanName;
+    }
     if (!backendReady) {
+      this.cloudOnlySessionReady = true;
       this.serverPanel.classList.add("hidden");
       this.game.gateway.disconnect();
       this.accountStatusEl.textContent =
-        `Đã đăng nhập: ${account.username} · Lưu tiến trình theo tài khoản trên thiết bị (cấu hình VITE_API_URL / Render để đồng bộ Cloud & vào cụm Server).`;
+        `Đã đăng nhập: ${account.username} · Lưu tiến trình theo tài khoản trên thiết bị (cấu hình VITE_SUPABASE_URL / VITE_API_URL để đồng bộ Cloud).`;
       this.accountStatusEl.style.color = "#70f0b4";
       return;
+    }
+    if (token && !isGatewayWsConfigured()) {
+      const autoServerId = this.serverSelect.value || GameGatewayClient.getLastServerId();
+      void this.game.gateway
+        .connect(autoServerId, this.game.currentMapId, token, this.accountClient.sessionLeaseId)
+        .catch(() => {});
     }
     this.serverPanel.classList.remove("hidden");
     void this._loadServers();
@@ -381,6 +541,16 @@ export class HomeScreenUI {
     try {
       const result = await this.game.saveSys.restoreCloudSave();
       if (result === "local-needs-import") {
+        if (!this.game.saveSys.hasCloudSave) {
+          try {
+            await this.game.saveSys.importLocalSave();
+            this.accountStatusEl.textContent = `Đã đăng nhập: ${account.username} · tiến trình đã được tự động đồng bộ lên cloud!`;
+            this.accountStatusEl.style.color = "#70f0b4";
+            return;
+          } catch {
+            // Fall back to explicit manual import button below if network failed.
+          }
+        }
         this.accountImportButton.classList.remove("hidden");
         this.accountStatusEl.textContent = "Có save local chưa nhập lên tài khoản. Hãy chọn nhập trước khi chơi tiếp.";
         this.accountStatusEl.style.color = "#ffcc66";
@@ -471,8 +641,13 @@ export class HomeScreenUI {
       if (!token) throw new Error("Hãy đăng nhập tài khoản trước khi chọn máy chủ.");
       const serverId = this.serverSelect.value;
       if (!serverId) throw new Error("Chưa có máy chủ khả dụng.");
-      await this.game.gateway.connect(serverId, this.game.currentMapId, token);
-      this.serverStatus.textContent = this.game.gateway.statusDetail;
+
+      await this.game.gateway.connect(serverId, this.game.currentMapId, token, this.accountClient.sessionLeaseId);
+      if (!isGatewayWsConfigured()) {
+        this.cloudOnlySessionReady = true;
+      }
+      this.serverStatus.textContent =
+        this.game.gateway.statusDetail || "Đã kết nối máy chủ · Cloud Chat & Save Supabase sẵn sàng!";
       this.serverStatus.style.color = "#70f0b4";
       this._proceedToClassSelect();
     } catch (error) {
@@ -575,7 +750,7 @@ export class HomeScreenUI {
 
   private _proceedToClassSelect() {
     if (this.accountRestorePending) return;
-    if (this.currentAccount && hasBackendApi() && this.game.gateway.status !== "connected") {
+    if (this._requiresGatewayBeforePlay()) {
       this.serverStatus.textContent = "Đăng nhập xong, hãy chọn một máy chủ còn chỗ trước khi chọn Class.";
       this.serverStatus.style.color = "#ffcc66";
       this._focusServerPanel();

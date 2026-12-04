@@ -71,6 +71,10 @@ export class InMemoryPlayerDataRepository implements PlayerDataRepository {
     return this.profiles.get(userId)?.username ?? null;
   }
 
+  async isUsernameAvailable(username: string): Promise<boolean> {
+    return (await this.findUserIdByUsername(username)) === null;
+  }
+
   async findUserIdByUsername(username: string): Promise<SocialContact | null> {
     const target = username.trim().toLowerCase();
     for (const [userId, profile] of this.profiles.entries()) {
