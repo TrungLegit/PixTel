@@ -84,6 +84,7 @@ import { runPhase4Suite } from "./phase4Tests";
 import { isItemTradable, validateTradeTransfer } from "../src/systems/tradeRules";
 import { InMemoryTradePresence, MemoryTradeStore, TradeService } from "../server/tradeService";
 import { TradeClient, type TradeWsClientMsg } from "../src/net/tradeClient";
+import { runPhase3TradeTests } from "./phase3TradeTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -5037,6 +5038,168 @@ async function runAsyncSuitesAndPrint() {
     }
 
     results.push("PASS · Phase 3.3 Realtime Trade Lifecycle (WS v3, Inspect, 30s Reconnect, Timeout Refund & Crash Recovery)");
+  }
+
+  // =========================================================================
+  // SUITE 23: PHASE 3.4 FULL TRADE RULES, LIVE COMBAT CANCEL, RACE & AUDIT
+  // =========================================================================
+  {
+    const tradeSuiteLines = await runPhase3TradeTests();
+    results.push(...tradeSuiteLines);
+
+    // Live server enforcement: combat/boss/distance/level/untradable + mid-escrow combat auto-cancel
+    const liveStore = new MemoryTradeStore();
+    const exoticWpn = createItemInstance("exo_wpn_blood_greatsword", 1, 0);
+    const validWpn = createItemInstance("wpn_meadow_edge", 1, 1);
+    liveStore.setSave(
+      "r-user-a",
+      sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 5, gold: 500 }, bag: [exoticWpn, validWpn] })!,
+      1
+    );
+    liveStore.setSave(
+      "r-user-b",
+      sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 5, gold: 500 }, bag: [] })!,
+      1
+    );
+    liveStore.setSave(
+      "r-user-low",
+      sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 2, gold: 100 }, bag: [] })!,
+      1
+    );
+
+    const ruleRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        if (uid === "r-user-a") return "RuleAlpha";
+        if (uid === "r-user-b") return "RuleBeta";
+        if (uid === "r-user-low") return "RuleLow";
+        return null;
+      },
+      async getSave(uid, slot) { return liveStore.getSave(uid, slot); },
+      async putSave(uid, slot, save, expectedVersion) {
+        return liveStore.setSave(uid, save, expectedVersion + 1, slot);
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+    };
+
+    const ruleSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: ruleRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-rule-alpha-valid-123456") return "r-user-a";
+          if (tok === "tok-rule-beta-valid-1234567") return "r-user-b";
+          if (tok === "tok-rule-lowlv-valid-123456") return "r-user-low";
+          return null;
+        },
+      },
+      tradeStore: liveStore,
+    });
+
+    try {
+      const wsBase = `ws://127.0.0.1:${ruleSrv.port}`;
+      const httpBase = `http://127.0.0.1:${ruleSrv.port}`;
+      const openGw = async (tok: string, uid: string, name: string, lv: number, x: number) => {
+        const gw = new GameGatewayClient(
+          { onStatus: () => {}, onReady: () => {}, onPresence: () => {}, onChat: () => {}, onError: () => {} },
+          () => new WebSocket(wsBase) as unknown as WebSocketLike
+        );
+        await gw.connect("aethel-1", "town", tok);
+        gw.sendPresence({
+          id: uid, name, isHost: false, classId: "prism_knight", level: lv, hp: 100, maxHp: 100,
+          x, y: 1000, facing: 1, facingDir: "down", aimAngle: 0, animState: "idle", attackKind: "punch_1",
+          attackProgress: 0, shieldGuard: false, aegisActive: false, buffActive: false, chargePct: 0, walkTime: 0,
+          equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+        }, "town");
+        await sleep(30);
+        return gw;
+      };
+
+      const gwA = await openGw("tok-rule-alpha-valid-123456", "r-user-a", "RuleAlpha", 5, 1000);
+      const gwB = await openGw("tok-rule-beta-valid-1234567", "r-user-b", "RuleBeta", 5, 1250); // > 96px!
+      const gwLow = await openGw("tok-rule-lowlv-valid-123456", "r-user-low", "RuleLow", 2, 1020);
+
+      // Distance > 96px rejected
+      const farRes = await fetch(`${httpBase}/api/trade/invite`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-alpha-valid-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ partnerUserId: "r-user-b" }),
+      });
+      assert.equal(farRes.status, 409, "Trade invite beyond 96px is rejected on live server");
+
+      // Level < 3 rejected
+      const lowRes = await fetch(`${httpBase}/api/trade/invite`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-alpha-valid-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ partnerUserId: "r-user-low" }),
+      });
+      assert.equal(lowRes.status, 403, "Trade invite with level < 3 player is rejected on live server");
+
+      // Move Beta within 96px -> invite succeeds -> untradable exotic rejected -> lock valid offer -> combat auto-cancels & refunds!
+      await sleep(90);
+      gwB.sendPresence({
+        id: "r-user-b", name: "RuleBeta", isHost: false, classId: "prism_knight", level: 5, hp: 100, maxHp: 100,
+        x: 1040, y: 1000, facing: 1, facingDir: "down", aimAngle: 0, animState: "idle", attackKind: "punch_1",
+        attackProgress: 0, shieldGuard: false, aegisActive: false, buffActive: false, chargePct: 0, walkTime: 0,
+        equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+      }, "town");
+      await sleep(30);
+
+      const invOk = await fetch(`${httpBase}/api/trade/invite`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-alpha-valid-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ partnerUserId: "r-user-b" }),
+      });
+      assert.equal(invOk.status, 201);
+      const { session: created } = (await invOk.json()) as { session: { id: string } };
+
+      await fetch(`${httpBase}/api/trade/${created.id}/respond`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-beta-valid-1234567", "Content-Type": "application/json" },
+        body: JSON.stringify({ accept: true }),
+      });
+
+      // Untradable exotic item rejected
+      const badOffer = await fetch(`${httpBase}/api/trade/${created.id}/offer`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-alpha-valid-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ items: [{ uid: exoticWpn.uid, qty: 1 }], gold: 0 }),
+      });
+      assert.equal(badOffer.status, 400, "Drop-only exotic item is rejected on live HTTP /offer");
+
+      // Valid offer + lock -> entering combat via Gateway presence auto-cancels & refunds!
+      const okOfferRes = await fetch(`${httpBase}/api/trade/${created.id}/offer`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-alpha-valid-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ items: [{ uid: validWpn.uid, qty: 1 }], gold: 200 }),
+      });
+      const { session: offered } = (await okOfferRes.json()) as { session: { offerRevision: number } };
+      const lockRes = await fetch(`${httpBase}/api/trade/${created.id}/lock`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-rule-alpha-valid-123456",
+          "Content-Type": "application/json",
+          "Idempotency-Key": "66666666-6666-4666-8666-666666666666",
+        },
+        body: JSON.stringify({ expectedRevision: offered.offerRevision }),
+      });
+      assert.equal(lockRes.status, 200);
+      assert.equal((await liveStore.getSave("r-user-a", 1))?.save.player.gold, 300);
+
+      await sleep(90);
+      gwA.sendPresence({
+        id: "r-user-a", name: "RuleAlpha", isHost: false, classId: "prism_knight", level: 5, hp: 100, maxHp: 100,
+        x: 1000, y: 1000, facing: 1, facingDir: "down", aimAngle: 0, inCombat: true, animState: "attack", attackKind: "punch_1",
+        attackProgress: 0.5, shieldGuard: false, aegisActive: false, buffActive: false, chargePct: 0, walkTime: 0,
+        equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+      }, "town");
+      await waitUntil(() => liveStore.getHolding(created.id, "r-user-a")?.status === "refunded");
+      assert.equal((await liveStore.getSave("r-user-a", 1))?.save.player.gold, 500, "Combat entry auto-cancels trade and refunds escrow");
+
+      gwA.disconnect();
+      gwB.disconnect();
+      gwLow.disconnect();
+    } finally {
+      await ruleSrv.close();
+    }
   }
 
   console.log("\n========================================================");

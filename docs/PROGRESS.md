@@ -25,7 +25,7 @@ Work order: Phase 4 → Phase 3 → Phase 7 → Phase 6. Existing Phase 1, 2, an
 - [x] Audit inventory, currency, proximity/combat state, multiplayer protocol, chat, persistence, and existing UI.
 - [x] Add persistent trade/guild data schema and transactional, idempotent server-side escrow operations.
 - [x] Implement nearby/non-combat trade invitations, item/currency offers, lock/confirm flow, cancellation, reconnect recovery, and complete item inspection.
-- [ ] Enforce tradable/bound rules, minimum levels, race safety, and trade audit logs.
+- [x] Enforce tradable/bound rules, minimum levels, race safety, and trade audit logs.
 - [ ] Implement guild creation, unique names, fee/level requirements, tags, roles, and explicit role permissions.
 - [ ] Implement guild invite/apply/approval/kick/leave/disband/transfer, search, level/contribution/buffs, notifications, and logs.
 - [ ] Implement guild vault with role withdrawal limits and auditable transactions.

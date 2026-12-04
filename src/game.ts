@@ -1511,6 +1511,14 @@ export class PixTelOpenWorldGame {
         : null;
     }
 
+    const bossActive =
+      this.activeBossLock !== null ||
+      this.spawner.enemies.some((e) => e.hp > 0 && e.isBoss && e.state === "aggro");
+    const inCombat =
+      bossActive ||
+      this.activeTrial !== null ||
+      this.spawner.enemies.some((e) => e.hp > 0 && e.state === "aggro");
+
     return {
       id: this.coop.localId,
       name: this.coop.playerName,
@@ -1525,6 +1533,8 @@ export class PixTelOpenWorldGame {
       facingDir: p.facingDir,
       aimAngle: Math.round(p.aimAngle * 100) / 100,
       downed: p.downed === true,
+      ...(inCombat ? { inCombat: true } : {}),
+      ...(bossActive ? { bossActive: true } : {}),
       title: this.selectedTitle,
       aura: this.selectedAura,
       animState,

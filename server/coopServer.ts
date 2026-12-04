@@ -1135,6 +1135,12 @@ export function startCoopServer(
           respond(res, 400, { error: "Yêu cầu mời giao dịch không hợp lệ." });
           return;
         }
+        if (body.bossActive === true) {
+          throw new TradeServiceError("Không thể giao dịch khi đang giao chiến với Boss.", 409, "trade_boss_active");
+        }
+        if (body.inCombat === true) {
+          throw new TradeServiceError("Không thể giao dịch khi đang trong chiến đấu.", 409, "trade_in_combat");
+        }
         const partnerUserId = resolveTradePartnerUserId(context.userId, body);
         if (!partnerUserId) {
           respond(res, 404, { error: "Không tìm thấy người chơi trực tuyến để mời giao dịch.", code: "trade_player_offline" });
@@ -1619,6 +1625,23 @@ export function startCoopServer(
     if (!player) return;
     session.lastPresenceAt = now;
     session.player = player;
+    if (player.downed || player.inCombat || player.bossActive) {
+      void (async () => {
+        const active = await tradeService.getActiveSessionForUser(session.userId);
+        if (active) {
+          const reason = player.downed
+            ? "player_downed"
+            : player.bossActive
+              ? "boss_lock_active"
+              : "entered_combat";
+          await tradeService.cancelTrade({
+            tradeId: active.id,
+            actorUserId: session.userId,
+            reason,
+          });
+        }
+      })().catch(() => {});
+    }
     broadcastGateway(session.serverId, session.mapId, {
       op: "gateway_presence",
       action: "upsert",
@@ -1877,6 +1900,12 @@ export function startCoopServer(
               if (session.player) {
                 if (msg.inCombat === true) session.player.inCombat = true;
                 if (msg.bossActive === true) session.player.bossActive = true;
+              }
+              if (msg.bossActive === true) {
+                throw new TradeServiceError("Không thể giao dịch khi đang giao chiến với Boss.", 409, "trade_boss_active");
+              }
+              if (msg.inCombat === true) {
+                throw new TradeServiceError("Không thể giao dịch khi đang trong chiến đấu.", 409, "trade_in_combat");
               }
               const partnerUserId = resolveTradePartnerUserId(session.userId, msg);
               if (!partnerUserId) {
