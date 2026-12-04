@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-04T09:02:22.990540+00:00*
+*Generated: 2026-12-04T09:18:58.799811+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -9,12 +9,12 @@
 - **public/** (40 files)
 - **.agents/** (38 files)
 - **(root)/** (19 files)
-- **docs/** (16 files)
+- **docs/** (17 files)
 
 ## Central Nodes
 - `file:src/game.ts` (file, 120 links): Core loop integrating JuiceController, gfxSettings, map atlas/VFX warmup, Co-op target micro-freeze hitstop invariant, and zero-closure reusable drawList _render().
 - `file:tests/featureTests.ts` (file, 77 links): Feature test harness (49 suites) including Suite 22 running runG2AnimSuite(), runG2VfxSuite(), and PixelSpriteAtlas lazy-load/isMapBaked assertions.
-- `file:DEV_LOG.md` (file, 43 links): Project snapshot and newest-first changelog updated with Phase G2 Wave 2 integration, /dev/vfx split-chunk metrics, and @g2-verifier handoff.
+- `file:DEV_LOG.md` (file, 44 links): Added Wave 2 Gatekeeper (g2-verifier) verification log with G2 vs G0 benchmark metrics, chunk audit, and /dev/vfx live screenshot.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
 - `file:src/main.ts` (file, 36 links): Async bootstrap with /dev/vfx dynamic-import route guard (+0 KB main bundle) and bidirectional #modal-pause graphics/accessibility bindings via gfxSettings.
 - `file:style.css` (file, 30 links): Stylesheet supporting --ui-font-scale responsive scaling, pause-modal graphics controls styling, and prefers-reduced-motion / data-reduced-motion accessibility rules.

@@ -100,6 +100,18 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-04 16:18] — Antigravity (`g2-verifier`, Wave 2 Gatekeeper) — Kiểm Định Độc Lập Phase G2 (`feat/g2-core-vfx-platform`), Benchmark Đối Chiếu G0 & Ảnh Live `/dev/vfx`
+- **Commit / Branch:** `verify-g2` -> đẩy lên `origin/feat/g2-core-vfx-platform` (kiểm định từ commit bàn giao `e1856dc`)
+- **Giai đoạn / Version:** `PIXTEL v3.8` — Phase G2 (Wave 2 Verification Gate)
+- **Đã làm (Done):**
+  - Thực thi `npm ci`, kiểm tra toàn bộ cổng bắt buộc trên nhánh `verify-g2` tách từ `e1856dc`: `npm run typecheck`, `npm test` (`49/49` suites), `npm run build` (`281` modules, `0` cảnh báo circular chunk, `vfxWorkbench-CEPpjuMQ.js` tách chunk riêng `80.80 kB / gzip 23.38 kB` không lọt vào `index-CYC8LwWV.js`), `npm run build:server`, và `node scripts/check-secrets.mjs`.
+  - Chạy benchmark Node headless `480×270` đối chiếu trực tiếp G2 (`high` / `medium` / `low`) với G0 (`004378b`): Boot `600` vs `930` canvas (`-35.5%`), `sprites.init()` `100 ms` (`4/18` tilesets), Town tĩnh `0.371 ms` (`449.5 FPS @ 6x`), Stress 24 quái + Đa nguyên tố VFX (DOM stamp mode) đạt `2.69 ms` / `268.9 fillRect` (`-90.2%`) / `37 save-restore` (`-82.9%`) / **`62.0 FPS @ 6x CPU`** (vs G0 `7.706 ms` / `2,733 fillRect` / `21.6 FPS @ 6x`), và stress `livePool` nặng giảm `-26.2%` (`medium`) / `-67.9%` (`low`).
+  - Chạy `npx vite preview --port 4179` và chụp ảnh trực tiếp `http://127.0.0.1:4179/?dev=vfx` bằng Edge headless (`1440×900`) lưu tại [g2-dev-vfx-live.png](docs/media/g2-workbench/g2-dev-vfx-live.png); kiểm duyệt trực quan `read_file` xác nhận render `480×270` sắc nét, đủ 4 tab chính + plugin `G2 Foundation`, Telemetry bar hoạt động (`FPS 112`, `Atlas 4/18 (1.24MB)`, `VFX: 30`), không lỗi dấu tiếng Việt.
+- **File chính đã sửa / thêm:** [docs/media/g2-workbench/g2-dev-vfx-live.png](docs/media/g2-workbench/g2-dev-vfx-live.png), [DEV_LOG.md](DEV_LOG.md), `.brain/INDEX.md`, `.brain/nodes.jsonl`, `.brain/edges.jsonl`
+- **Kiểm tra (Verified):** `npm run typecheck` PASS, `npm test` `49/49` PASS, `npm run build` PASS (`1,032,810 B` gz9 tổng `69` file / `1,009,501 B` gz9 không tính chunk lazy `/dev/vfx`), `npm run build:server` PASS (`260.4 kb`), `node scripts/check-secrets.mjs` PASS, kiểm duyệt ảnh PNG live `/dev/vfx` PASS.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Trong Ash Meadow giao tranh hỗn loạn (`livePool` + nhiều số sát thương rời), `vnCanvasFont` tạo offscreen `<canvas>` riêng cho từng chuỗi số sát thương biến thiên sau ngưỡng `160` entry (`+55` canvas ở `high`), và `livePool` (`melee/sword-slash`) vẫn rasterize CPU; khuyến nghị Wave 3/G4 cân nhắc cache theo từng ký tự cho số sát thương và chuyển dần `melee/*` sang baked `FxAtlas`.
+- **Gợi ý bước tiếp theo (Next Steps):** Coordinator duyệt Gate Wave 2 và chuyển sang Wave 3 (chuẩn hóa asset/rig & nâng cấp sprite).
+
 ### [2026-12-04 16:02] — Antigravity (`g2-shepherd`, Wave 2 Swarm) — Phase G2: Hợp nhất & Nối Dây Asset Pipeline, 0-GC FSM/VFX Platform, `/dev/vfx` & Tối ưu `_render()`
 - **Commit / Branch:** `feat/g2-core-vfx-platform` (khởi tạo từ `004378b` `feat/g0-g1-wave1-foundation`, octopus merge `feat/g2-asset-pipeline` `c5b1103`, `feat/g2-anim-fsm` `ce440ed`, `feat/g2-vfx-platform` `6fc7036`, `feat/g2-dev-workbench` `c0bfe50`)
 - **Giai đoạn / Version:** `PIXTEL v3.8` — Phase G2 (Wave 2 Core Platform & `/dev/vfx`)

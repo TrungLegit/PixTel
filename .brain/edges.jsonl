@@ -142,6 +142,7 @@
 {"created": "2026-12-01T07:38:37.952378+00:00", "dst": "decision:20261201062118-build-phase-4-mapregistry", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:32:38.989312+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T09:10:25.879226+00:00", "dst": "decision:20261201085502-add-telegraphed-elite-counters", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T09:18:57.425576+00:00", "dst": "decision:20261204090202-phase-g2-wave-2", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:07:10.739244+00:00", "dst": "file:AGENTS.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:56:15.244089+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:01:19.151510+00:00", "dst": "file:docs/ART_STYLE.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -202,6 +203,7 @@
 {"created": "2026-12-04T09:02:16.248702+00:00", "dst": "decision:20261204090202-phase-g2-wave-2", "note": "", "schema_version": 1, "src": "file:docs/credits/g2-asset-pipeline.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T09:02:16.660460+00:00", "dst": "file:src/dev/vfxWorkbench.ts", "note": "", "schema_version": 1, "src": "file:docs/credits/g2-dev-workbench.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T09:02:16.998599+00:00", "dst": "decision:20261204090202-phase-g2-wave-2", "note": "", "schema_version": 1, "src": "file:docs/credits/g2-vfx-platform.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T09:18:56.898505+00:00", "dst": "decision:20261204090202-phase-g2-wave-2", "note": "", "schema_version": 1, "src": "file:docs/media/g2-workbench/g2-dev-vfx-live.png", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:38:08.471041+00:00", "dst": "decision:20261125143734-blockpixel-logo-lettering", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:32.438089+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:index.html", "type": "implements", "weight": 1.0}
 {"created": "2026-11-29T14:12:06.477365+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
