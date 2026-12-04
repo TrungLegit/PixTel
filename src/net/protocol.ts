@@ -5,9 +5,17 @@ import type {
   ElementType,
   EquipSlot,
   InfusableElement,
+  LootSourceKind,
   MapId,
+  RolledDrop,
+  SaveDataV3,
 } from "../data/types";
 import type { HeroAnimState, HeroAttackKind } from "../graphics/paperDoll";
+import type {
+  TradeAuthoritativeSaveSync,
+  TradeOfferItemInput,
+  TradeSessionSnapshot,
+} from "../systems/tradeRules";
 import type { EnemyAnimKind, PlayerHitStyle } from "../world/entities";
 
 export type FacingDir = "down" | "up" | "left" | "right";
@@ -15,7 +23,7 @@ export type FacingDir = "down" | "up" | "left" | "right";
 export type CoopTransportMode = "webrtc" | "ws";
 
 export const MAX_COOP_PLAYERS = 4;
-export const WS_PROTOCOL_VERSION = 2;
+export const WS_PROTOCOL_VERSION = 3;
 export const GATEWAY_CHAT_CHANNELS = ["world", "area", "party", "guild", "whisper"] as const;
 export type GatewayChatChannel = (typeof GATEWAY_CHAT_CHANNELS)[number];
 
@@ -78,6 +86,9 @@ export interface PlayerNetSnapshot {
   aimAngle: number;
   downed?: boolean;
   mapId?: MapId;
+  inCombat?: boolean;
+  bossActive?: boolean;
+  guildTag?: string;
   title?: string;
   aura?: string;
   animState: HeroAnimState;
@@ -267,7 +278,71 @@ export type WsClientToServerMsg =
   | { op: "gateway_leave" }
   | { op: "gateway_select_map"; mapId: string }
   | { op: "gateway_presence"; mapId: string; player: PlayerNetSnapshot }
-  | { op: "gateway_chat"; channel: GatewayChatChannel; text: string; recipientName?: string };
+  | { op: "gateway_chat"; channel: GatewayChatChannel; text: string; recipientName?: string }
+  | {
+      op: "loot_roll_request";
+      requestId: string;
+      idempotencyKey: string;
+      mapId: MapId;
+      sourceKind: LootSourceKind;
+      sourceId: string;
+      playerLevel: number;
+      luck?: number;
+      classId?: ClassId;
+      alreadyCleared?: boolean;
+      restoredBiome?: boolean;
+      scope?: "self" | "instance_party";
+      x?: number;
+      y?: number;
+    }
+  | {
+      op: "trade_invite";
+      requestId: string;
+      idempotencyKey?: string;
+      partnerUserId?: string;
+      targetUserId?: string;
+      partnerUsername?: string;
+      inCombat?: boolean;
+      bossActive?: boolean;
+    }
+  | {
+      op: "trade_respond";
+      requestId: string;
+      idempotencyKey?: string;
+      tradeId: string;
+      accept: boolean;
+    }
+  | {
+      op: "trade_set_offer";
+      requestId: string;
+      idempotencyKey?: string;
+      tradeId: string;
+      items: TradeOfferItemInput[];
+      gold: number;
+      expectedRevision?: number;
+    }
+  | {
+      op: "trade_lock";
+      requestId: string;
+      idempotencyKey: string;
+      tradeId: string;
+      expectedRevision: number;
+      locked?: boolean;
+    }
+  | {
+      op: "trade_confirm";
+      requestId: string;
+      idempotencyKey: string;
+      tradeId: string;
+      expectedRevision: number;
+    }
+  | {
+      op: "trade_cancel";
+      requestId: string;
+      idempotencyKey?: string;
+      tradeId: string;
+      reason?: string;
+    };
 
 export type WsServerToClientMsg =
   | { op: "room_ready"; roomCode: string; clientId: string; isHost: boolean; hostId: string; memberCount: number }
@@ -298,4 +373,90 @@ export type WsServerToClientMsg =
   | { op: "gateway_mail_notify"; notification: import("./mailboxTypes").MailboxNotificationPayload }
   | { op: "gateway_kicked"; reason: string }
   | { op: "session_kicked"; message: string }
-  | { op: "gateway_error"; message: string };
+  | { op: "gateway_error"; message: string }
+  | {
+      op: "loot_awarded";
+      requestId: string;
+      rollId: string;
+      recipientUserId: string;
+      mapId: MapId;
+      sourceKind: LootSourceKind;
+      sourceId: string;
+      drops: RolledDrop[];
+      goldBonus: number;
+      pityCounters: Record<string, number>;
+      totalRolls: number;
+      updatedAt: string;
+      serverAuthoritative: true;
+      x?: number;
+      y?: number;
+    }
+  | {
+      op: "trade_invite";
+      requestId?: string;
+      session: TradeSessionSnapshot;
+    }
+  | {
+      op: "trade_state";
+      requestId?: string;
+      session: TradeSessionSnapshot;
+    }
+  | {
+      op: "trade_completed";
+      requestId?: string;
+      session: TradeSessionSnapshot;
+      saveSync?: TradeAuthoritativeSaveSync;
+    }
+  | {
+      op: "trade_settled";
+      requestId?: string;
+      session: TradeSessionSnapshot;
+      saveSync?: TradeAuthoritativeSaveSync;
+    }
+  | {
+      op: "trade_cancelled";
+      requestId?: string;
+      session: TradeSessionSnapshot;
+      reason?: string;
+      saveSync?: TradeAuthoritativeSaveSync;
+    }
+  | {
+      op: "trade_closed";
+      tradeId: string;
+      status: "completed" | "settled" | "cancelled" | "expired" | "failed";
+      reason?: string;
+    }
+  | {
+      op: "trade_save_sync";
+      requestId?: string;
+      saveSync: TradeAuthoritativeSaveSync;
+    }
+  | {
+      op: "trade_error";
+      requestId?: string;
+      status?: number;
+      code?: string;
+      message: string;
+    }
+  | {
+      op: "save_sync";
+      save: SaveDataV3;
+      version: number;
+      updatedAt: string;
+      reason: "trade" | "guild_create" | "guild_vault" | string;
+      tradeId?: string;
+      guildId?: string;
+    }
+  | {
+      op: "guild_event";
+      event: {
+        type: string;
+        guildId: string;
+        guildName?: string;
+        guildTag?: string;
+        actorId: string | null;
+        summary: string;
+        at: string;
+        data?: Record<string, unknown>;
+      };
+    };

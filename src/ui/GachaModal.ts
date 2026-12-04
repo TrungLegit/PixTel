@@ -8,6 +8,7 @@ import { drawItemIcon } from "../graphics/itemIcons";
 import type { GachaRollOutcome } from "../systems/gachaSystem";
 import { sfx } from "../audio/chiptuneSynth";
 import type { PixTelOpenWorldGame } from "../game";
+import { drawOutlinedCanvasText, FONT_STACK_SANS } from "../utils/typography";
 
 const RARITY_RANK: Record<Rarity, number> = {
   common: 1,
@@ -929,14 +930,18 @@ export class GachaModalUI {
 
       // Dramatic pixel banner
       ctx.fillStyle = "rgba(18, 8, 36, 0.9)";
-      ctx.fillRect(cx - 88, 10, 176, 18);
+      ctx.fillRect(cx - 98, 8, 196, 20);
       ctx.strokeStyle = "#ffe066";
       ctx.lineWidth = 1;
-      ctx.strokeRect(cx - 88.5, 10.5, 177, 17);
-      ctx.fillStyle = "#ffe066";
-      ctx.font = "bold 10px monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("★ LẬT KÈO NÂNG PHẨM! ★", cx, 23);
+      ctx.strokeRect(cx - 98.5, 8.5, 197, 19);
+      drawOutlinedCanvasText(ctx, "★ LẬT KÈO NÂNG PHẨM! ★", cx, 23, {
+        sizePx: 12,
+        weight: 700,
+        family: FONT_STACK_SANS,
+        fillStyle: "#ffe066",
+        strokeStyle: "#07060d",
+        lineWidth: 3,
+      });
       ctx.restore();
     }
 
@@ -946,7 +951,7 @@ export class GachaModalUI {
       if (bestDef) {
         const bob = Math.round(Math.sin(this.idleTime * 4.5) * 2.5);
         const ix = cx - 20;
-        const iy = 28 + bob;
+        const iy = 30 + bob;
         // Halo ring
         ctx.fillStyle = dynBeamColor;
         ctx.globalAlpha = 0.28;
@@ -961,26 +966,34 @@ export class GachaModalUI {
 
         // Top rarity banner (crisp, never clipped!)
         const rInfo = RARITY_INFO[this.bestOutcome.rarity];
-        ctx.fillStyle = "rgba(12, 8, 24, 0.9)";
-        ctx.fillRect(cx - 122, 6, 244, 15);
+        ctx.fillStyle = "rgba(12, 8, 24, 0.92)";
+        ctx.fillRect(cx - 134, 4, 268, 18);
         ctx.strokeStyle = dynBeamColor;
         ctx.lineWidth = 1;
-        ctx.strokeRect(cx - 122.5, 6.5, 245, 14);
-        ctx.fillStyle = rInfo.color;
-        ctx.font = "bold 9px monospace";
-        ctx.textAlign = "center";
+        ctx.strokeRect(cx - 134.5, 4.5, 269, 17);
         const tag = this.bestOutcome.featured
           ? `★ JACKPOT MÙA: ${bestDef.name.toUpperCase()} ★`
           : `✦ ${rInfo.label.toUpperCase()}: ${bestDef.name.toUpperCase()}`;
-        ctx.fillText(tag.slice(0, 40), cx, 17);
+        drawOutlinedCanvasText(ctx, tag.slice(0, 38), cx, 17, {
+          sizePx: 12,
+          weight: 700,
+          family: FONT_STACK_SANS,
+          fillStyle: rInfo.color,
+          strokeStyle: "#07060d",
+          lineWidth: 3,
+        });
       }
     } else if (this.animPhase === "idle") {
-      ctx.fillStyle = "rgba(12, 8, 24, 0.72)";
-      ctx.fillRect(cx - 88, 6, 176, 14);
-      ctx.fillStyle = "#ffe066";
-      ctx.font = "bold 8px monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("CHỌN MÙA · TRA CHÌA · MỞ RƯƠNG KHO BÁU!", cx, 16);
+      ctx.fillStyle = "rgba(12, 8, 24, 0.82)";
+      ctx.fillRect(cx - 120, 4, 240, 18);
+      drawOutlinedCanvasText(ctx, "CHỌN MÙA · TRA CHÌA · MỞ RƯƠNG KHO BÁU!", cx, 17, {
+        sizePx: 12,
+        weight: 700,
+        family: FONT_STACK_SANS,
+        fillStyle: "#ffe066",
+        strokeStyle: "#07060d",
+        lineWidth: 3,
+      });
     }
 
     // 9. Particles (Ambient + Sparks + Confetti + Stars)

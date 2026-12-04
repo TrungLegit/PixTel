@@ -27,10 +27,17 @@
   - Phối hợp **Phản Ứng Nguyên Tố Kép 9 Hệ** chéo giữa các thành viên, chia sẻ thắp **Trụ Sắc Màu**, ưu tiên kéo aggro cho khiên **Prism Knight**, **Dịch Chuyển nhanh tới đồng đội** ngay trên khung Tổ Đội HUD và nhận **100% XP + Vật phẩm rơi riêng (Instanced Loot)** cho từng người.
 - **Tài khoản & Cloud Save (Phase 1):** Đăng nhập email bằng Supabase Auth, username duy nhất, save được đồng bộ qua API server; vẫn có thể chơi Guest/offline. Save local cũ được giữ lại để người chơi chủ động nhập vào tài khoản. Cần cấu hình Supabase và server theo [hướng dẫn triển khai](docs/DEPLOYMENT.md); không đưa service-role key vào frontend.
 - **Gateway công cộng & Chat (Phase 2 — nền tảng đã triển khai):** Có 5 shard Aethel với tên riêng, tối đa 50 người/shard; mỗi MapId được chia thành instance do server cấp, tối đa 20 người/instance. Presence và chat Khu Vực chỉ hiển thị trong cùng shard/map/instance; chat Thế Giới vẫn dùng chung shard. Danh sách cập nhật số người online và trạng thái mỗi 15 giây. Luồng tài khoản là đăng nhập → chọn shard → kết nối → chọn Class/bắt đầu; Gateway từ chối khi shard đã đầy. Chat trong game luôn hiện để giải thích trạng thái, nhận click/nhập liệu riêng và vẫn dùng được khi mở modal như Túi Đồ: Thế Giới/Khu Vực/Thì Thầm cần đăng nhập và vào Gateway; Tổ Đội dùng phòng Co-op P2P hoặc WebSocket. Tin nhắn không gửi được sẽ báo nguyên nhân thay vì bị bỏ im lặng. Lệnh chat: `/friends`, `/blocked`, `/friend <tên>`, `/unfriend <tên>`, `/block <tên>`, `/unblock <tên>`, `/report <tên> <lý do>`; moderator dùng `MAINTENANCE_TOKEN` để gọi endpoint mute có thời hạn. Guild chat chờ Phase 3; migration social/RLS cần chạy và nghiệm thu trên Supabase thật.
-- **Phase 4 — MapRegistry (đang triển khai):** Catalog data-driven mô tả 5 vùng cũ và 4 map mở rộng; portal hai chiều chuyển solo giữa thế giới cũ và `WorldMap(mapId)` riêng, kiểm tra cấp, cảnh báo độ khó và hiện màn chuyển map. Map mở rộng tải camp quái theo dải cấp, boss encounter từ archetype có sẵn, mỏ, rương và waypoint hồi sinh riêng; waypoint được lưu theo map, còn Town bảo vệ khỏi damage trong đúng biome an toàn. Bản đồ [M] lưu MapId đã khám phá, hiển thị độ khó/yêu cầu cấp, chặn fast travel tới vùng chưa khám phá hoặc chưa đủ cấp, và có nút chạm cỡ lớn. Save V2 cũ vẫn về Town, Save V3 cũ suy map theo tọa độ. Gateway v2 hiện chấp nhận toàn bộ catalog và phân tách presence/chat theo instance; còn thiếu drop server-authoritative đa nguồn, độc quyền/pity, xuất dữ liệu và một số test migration/loot. Chạy `npm run export:map-drops` để xuất metadata hiện tại; nguồn asset xem [docs/ASSET_SOURCES.md](docs/ASSET_SOURCES.md).
-- **Hòm Thư & Nhận Thưởng (`[L]` — Phase A):** Hỗ trợ thư Hệ Thống, Admin/GM, Phần Thưởng, Sự Kiện, Gift Code, Điểm Danh và Khôi Phục; thông báo realtime qua Gateway (`gateway_mail_notify`), giới hạn 200 thư / lưu giữ 14 ngày, nhận từng món hoặc Nhận Tất Cả an toàn khi túi đồ đầy (không mất vật phẩm), chống nhận trùng bằng `Idempotency-Key` + transaction DB và ghi lịch sử đầy đủ.
-- **Admin Dashboard (`/admin.html` — Phase B & GitHub OAuth Super Admin):** Cổng quản trị vận hành tách bundle riêng (`admin-app`), xác thực Super Admin qua **GitHub OAuth** đối chiếu **Numeric GitHub User ID** bất biến phía server (3 Super Admin được phê duyệt: `TrungLegit`, `chu0n6-iot`, `lukhachyaros` với quyền ngang nhau và phiên độc lập đa thiết bị), cùng phân quyền RBAC (`Super Admin` / `Admin` / `Moderator`), quản lý người chơi, vật phẩm, phát quà Mailbox, giám sát hệ thống và Audit Log bất biến. Tài liệu chi tiết: [docs/MAILBOX_AND_ADMIN.md](docs/MAILBOX_AND_ADMIN.md) và [docs/QA_PERFORMANCE_SECURITY_REPORT.md](docs/QA_PERFORMANCE_SECURITY_REPORT.md).
-- **Nhạc Nền BGM 16-Bit Theo Map & Telemetry `[F3]` (Phase C):** 10 bản BGM chiptune riêng cho 9 map + đấu trường Boss, thanh trượt âm lượng SFX & BGM độc lập trong `[ESC]`, kèm bộ đo hiệu năng `[F3]` (`PerfMonitor`).
+- **Phase 4 — MapRegistry, 8 Ấn Cổng Tiến Trình & Thánh Điện Khảo Nghiệm (`15/15`):** Catalog data-driven **10 bản đồ** (`town` + 8 map chiến đấu `meadow`, `beach`, `quartz`, `marsh`, `amber`, `volcano`, `ruins`, `ice_cave` + `dungeon_sanctum` 3 tầng độ khó), 8 Ấn Cổng leo thang & Cổng Thánh Điện kiểm định chỉ số (`town_to_dungeon`), **10 NPC Chuyên Trách Vùng**, **4 Boss Mở Rộng độc lập** (`boss_beach_warden`, `boss_marsh_blight`, `boss_volcano_null`, `boss_ice_cave_null`), bản đồ `[M]` fast travel & discovery, Gateway v2 cô lập instance (`<= 20` người/instance), loot/pity server-authoritative Anti-Snowball và xuất dữ liệu qua `npm run export:map-drops` (`public/data/map-drops.json` / `.csv`); nguồn asset xem [docs/ASSET_SOURCES.md](docs/ASSET_SOURCES.md) & [docs/CREDITS.md](docs/CREDITS.md).
+- **Phase 3 — Giao dịch Escrow 2 chiều & Bang Hội (`[G]`/`[K]` — `10/10`):** Giao dịch escrow chống nhân bản (`offerRevision`, rớt mạng `30s`, `WS_PROTOCOL_VERSION = 3`, `save_sync`), bang hội 4 vai trò (`[TAG]` trên đầu nhân vật, Kho Bang, Nhiệm Vụ Tuần `UTC+7`, BXH & chat Bang cô lập).
+- **Phase 7 — LiveOps: Hòm Thư `[L]`, Điểm Danh `UTC+7` `[O]`, Sự Kiện & Gift Code `[N]` (`10/10`):**
+  - **Hòm Thư bền vững (`[L]`):** Hỗ trợ thư Hệ Thống, Admin/GM, Phần Thưởng, Sự Kiện, Gift Code, Điểm Danh và Khôi Phục; thông báo realtime qua Gateway (`gateway_mail_notify`), giới hạn 200 thư / lưu giữ 14 ngày, nhận từng món hoặc Nhận Tất Cả an toàn khi túi đồ đầy (`partial_inventory_full` giữ phần dư trong DB), chống nhận trùng bằng `Idempotency-Key` + transaction DB và ghi lịch sử đầy đủ.
+  - **Điểm Danh 7 Ngày `UTC+7` (`[O]`):** Chốt lịch theo đồng hồ máy chủ `Asia/Ho_Chi_Minh` (`00:00 UTC+7`), bỏ qua mọi đồng hồ máy khách, phần thưởng ngày 3 & ngày 7 tự chọn trang bị đúng Class và hỗ trợ **Điểm danh bù** tốn Vàng gửi thẳng vào Hòm Thư.
+  - **Sự Kiện Live (`[N]`) & Gift Code:** Tiến độ nhiệm vụ (`kill_enemies`, `defeat_boss`, `mine_resources`, `trigger_reactions`, `complete_coop`) **chỉ máy chủ tự đếm** qua các hook thực chiến; hỗ trợ mốc điểm, Cửa Hàng Sự Kiện giới hạn tồn kho + vật phẩm độc quyền không thể giao dịch, kèm đổi Gift Code giới hạn tần suất (`429 Retry-After`) & bảng điều hành admin (`MAINTENANCE_TOKEN`) trong [docs/OPERATIONS.md](docs/OPERATIONS.md).
+- **Phase 6 — PIXTEL Wiki (`/wiki/`) & Chuẩn Chữ Tiếng Việt (Wave 4 + Redesign):**
+  - Bách khoa toàn thư tích hợp `/wiki/` (vật phẩm, quái & Boss, bản đồ rơi đồ, 6 cẩm nang tiếng Việt, Gift Code, Sự Kiện, Changelog, BXH công khai & liên kết `? WIKI` trực tiếp từ Home/HUD/Pause).
+  - Bộ UI 16-bit (`pixelUiKit`, 9 khu vực UI/HUD, 27 quái/boss `SkeletonRig` + tiếng Việt `font.js`) kết hợp **Be Vietnam Pro + Pixelify Sans + PixTel Digits** (cỡ chữ chẵn `>= 12px`, tương phản WCAG AA) và 3 mức phóng chữ (`Nhỏ 100%` / `Vừa 115%` / `Lớn 130%`) trong `[ESC]` & `/wiki/`.
+- **Admin Dashboard (`/admin.html` — Phase B & GitHub OAuth Super Admin):** Cổng quản trị vận hành tách bundle riêng (`admin-app`), xác thực Super Admin qua **GitHub OAuth** đối chiếu **Numeric GitHub User ID** bất biến phía server (3 Super Admin được phê duyệt: `TrungLegit`, `chu0n6-iot`, `lukhachyaros` với quyền ngang nhau và phiên độc lập đa thiết bị), cùng phân quyền RBAC (`Super Admin` / `Admin` / `Moderator`), quản lý người chơi, vật phẩm (kèm `/api/items/overrides`), phát quà Mailbox, giám sát hệ thống và Audit Log bất biến. Tài liệu chi tiết: [docs/MAILBOX_AND_ADMIN.md](docs/MAILBOX_AND_ADMIN.md) và [docs/QA_PERFORMANCE_SECURITY_REPORT.md](docs/QA_PERFORMANCE_SECURITY_REPORT.md).
+- **Nhạc Nền BGM 16-Bit Theo Map & Telemetry `[F3]` (Phase C):** Bản BGM chiptune riêng cho các bản đồ + đấu trường Boss, thanh trượt âm lượng SFX & BGM độc lập trong `[ESC]`, kèm bộ đo hiệu năng `[F3]` (`PerfMonitor`).
 
 ---
 
@@ -125,12 +132,15 @@ Ngoài ra bản đồ còn có **12 Trại Quái** (diệt sạch mở khóa Rư
 | `Q` | Nút **`🔥 [Q]`** | Kích hoạt Tuyệt Kỹ *(yêu cầu đeo Phụ Kiện & đủ `100% Overdrive`)* |
 | `F` | Nút **`🖐 [F]`** | Tương tác (NPC, Đài Chuyển Chức, Trụ Sắc Màu, Bia Ký, Rương, Nhặt đồ) |
 | `1` `2` `3` `4` | Chạm thanh Hotbar dưới đáy | Dùng nhanh bình thuốc Máu / Thể Lực / Công Kích / Hộ Thuẫn & Dầu Phủ |
-| `P` | Nút **`P·COOP`** trên HUD | Mở phòng **Tổ Đội Co-op Online 2–4 Người** (WebRTC P2P / WebSocket) |
-| `I` hoặc `B` | Nút **`I·TÚI`** | Mở / Đóng **Túi Đồ, Trang Bị & Điểm Tiềm Năng** |
-| `J` | Nút **`J·SỔ`** | Mở / Đóng **Sổ Nhiệm Vụ & Biên Niên Sử Aethel-16** |
-| `M` | Nút **`M·MAP`** / Minimap | Mở / Đóng **Bản Đồ Thế Giới & Dịch Chuyển Nhanh** |
-| `H` hoặc `F1` | Nút **`H·HDẪN`** | Mở **Cẩm Nang Tân Thủ & Bảng 29 Phản Ứng 9 Nguyên Tố** |
-| `ESC` | Nút **`ESC`** · **`📱`** · **`⛶`** | Tạm dừng / Bật-tắt nút cảm ứng / Toàn màn hình ngang |
+| `P` | Nút **`COOP [P]`** trên HUD | Mở phòng **Tổ Đội Co-op Online 2–4 Người** (WebRTC P2P / WebSocket) |
+| `G` / `K` | Nút **`G·BANG`** / **`K·GACHA`** | Mở **Bang Hội & Kho Bang** (`[G]`) hoặc **Rương Gacha Theo Mùa** (`[K]`) |
+| `L` / `O` / `N` | **`THƯ [L]`** / **`Đ.DANH [O]`** / **`S.KIỆN [N]`** | Mở **Hòm Thư** (`[L]`), **Điểm Danh 7 Ngày UTC+7** (`[O]`) và **Sự Kiện & Gift Code** (`[N]`) |
+| `I` hoặc `B` | Nút **`TÚI [I]`** | Mở / Đóng **Túi Đồ, Trang Bị & Điểm Tiềm Năng** |
+| `J` | Nút **`SỔ [J]`** | Mở / Đóng **Sổ Nhiệm Vụ & Biên Niên Sử Aethel-16** |
+| `M` | Nút **`MAP [M]`** / Minimap | Mở / Đóng **Bản Đồ Thế Giới & Dịch Chuyển Nhanh** |
+| `H` hoặc `F1` | Nút **`HDẪN [H]`** | Mở **Cẩm Nang Tân Thủ & Bảng 29 Phản Ứng 9 Nguyên Tố** |
+| `F3` / `V` | Nút **`HUD [V]`** | Bật/tắt Telemetry `[F3]` (`PerfMonitor`) / Thu gọn HUD `[V]` |
+| `ESC` | Nút **`ESC`** · **`📱`** · **`F11`** | Tạm dừng (SFX/BGM & Cỡ chữ) / Nút cảm ứng / Toàn màn hình ngang |
 
 ---
 
@@ -189,11 +199,14 @@ PixTel/
 │   ├── keepalive.yml            # Ping Render/Supabase và dọn idempotency cũ
 │   └── backup.yml               # pg_dump mã hóa age, artifact 30 ngày
 ├── index.html                   # Shell HTML, HUD, Co-op/Mobile layers & các modal giao diện 16-bit
-├── style.css                    # Theme Pixelify Sans offline, responsive integer canvas & Mobile HUD
+├── admin.html                   # Giao diện GameMaster Admin Dashboard tách bundle (admin-app)
+├── wiki/index.html              # Shell Bách Khoa Toàn Thư PIXTEL Wiki (/wiki/)
+├── style.css                    # Theme Be Vietnam Pro + Pixelify Sans offline, font-scale & Mobile HUD
 ├── public/
 │   ├── manifest.webmanifest     # Cấu hình PWA cài đặt fullscreen ngang trên Android / iOS
 │   ├── sw.js                    # Service Worker cache tài nguyên PWA
 │   ├── icon.svg                 # Biểu tượng app PixTel PWA
+│   ├── data/                    # map-drops.{json,csv}, wiki-catalog.json, wiki-changelog.json
 │   └── licenses/
 │       └── Pixelify-Sans-OFL.txt
 ├── server/
@@ -225,11 +238,14 @@ PixTel/
     ├── data/
     │   ├── classes.ts           # Cấu hình 4 Class & bộ chiêu thức
     │   ├── elements.ts          # 9 Nguyên Tố & Ma trận 28 phản ứng theo cặp + Khúc Xạ Cầu Vồng
-    │   ├── enemies.ts           # 12 loại quái/boss phụ + 4 Boss (Xing Warden, Blight Prism, Gilded Null, The Eraser)
+    │   ├── enemies.ts           # 19 quái/elite & 8 Boss (4 Boss chính + 4 Expansion Boss độc lập)
     │   ├── equipments.ts        # Trang bị 5 ô khóa theo Class & bộ chỉ số Set Bonus
     │   ├── hiddenItems.ts       # 8 Cổ Vật Ẩn (4 craft_only + 4 boss_only) & nội tại đặc biệt
     │   ├── items.ts             # Kho đồ, khóa vũ khí Class, Shop Mira & scaling +0..+10
-    │   ├── lootTables.ts        # Tỷ lệ rơi đồ quái & Boss
+    │   ├── lootTables.ts        # Ma trận rơi đồ theo bản đồ & Pity Anti-Snowball
+    │   ├── maps.ts              # Catalog 10 bản đồ (town, 8 map chiến đấu, dungeon_sanctum)
+    │   ├── portalRules.ts       # 8 Ấn Cổng leo thang & Cổng Thánh Điện kiểm định chỉ số
+    │   ├── regionalNpcs.ts      # 10 NPC Chuyên Trách Vùng + 3 NPC Thị Trấn Khởi Nguyên
     │   ├── lore.ts              # Biên niên sử Aethel-16 & 8 Bia Ký
     │   ├── quests.ts            # 25 Nhiệm vụ (10 Chính, 12 Chuỗi Phụ, 3 Truy Nã)
     │   ├── recipes.ts           # 33 công thức chế tạo + Bản Vẽ Ẩn
@@ -237,7 +253,8 @@ PixTel/
     │   └── worldConfig.ts       # Bản đồ 160×160, 4 Quần Xã, 9 Trụ, 12 Trại, 20 Mỏ & Boss Arenas
     ├── graphics/
     │   ├── colorRestoration.ts  # Vùng khôi phục màu & sóng cầu vồng
-    │   ├── enemyAtlas.ts        # Renderer 4 hướng 122-frame cho 10 quái/boss + bóng đổ động
+    │   ├── enemyAtlas.ts        # Renderer 4 hướng & hoạt ảnh 3 nhịp từ SkeletonRig 27 loài
+    │   ├── skeletalRig.ts       # Bộ khung xương phân cấp 27 loài quái & Boss (Wave 4)
     │   ├── itemIcons.ts         # Icon trang bị & nguyên liệu 5 tầng phẩm chất
     │   ├── paperDoll.ts         # Paper-Doll trang bị mặc trực tiếp lên nhân vật (Local + Co-op Peers)
     │   ├── pixelSprites.ts      # Atlas sprite 16-bit & NPC/Boss dự phòng
@@ -246,21 +263,30 @@ PixTel/
     ├── systems/
     │   ├── combat.ts            # Combat 4 Class, khóa vũ khí Class, AI quái, Boss Phase 1–3 & Co-op hooks
     │   ├── forgeSystem.ts       # Ma Trận Luyện Khí (+0..+10), 8 Bột Sắc Tố & Chế Tạo
-    │   ├── inventorySystem.ts   # Túi 40 ô, 5 ô trang bị, Equip Best, Bán Nhanh & khóa Class
+    │   ├── inventorySystem.ts   # Túi 40–80 ô, 5 ô trang bị, Equip Best, Bán Nhanh & Level-Tier Sync
     │   ├── questSystem.ts       # Theo dõi 25 nhiệm vụ & phần thưởng theo Class
-    │   └── saveSystem.ts        # Guest/local save, migrate SaveDataV2→V3 & cloud sync
+    │   └── saveSystem.ts        # Guest/local save, migrate SaveDataV2→V3, rollback & cloud sync
     ├── ui/
+    │   ├── pixelUiKit.{ts,css}  # Bộ nguyên thủy UI 16-bit, SVG icon 12×12 & dark scrollbar (Wave 4)
     │   ├── ClassSelect.ts       # Màn hình PIXTEL 16-BIT pixel-grid, 4 Class preview & `?room=CODE`
     │   ├── CoopModal.ts         # Phòng Co-op Online 2–4 Người [P] (WebRTC P2P / Dedicated WS)
-    │   ├── DialogueModal.ts     # Hội thoại NPC, nhiệm vụ & Cửa hàng Mira (nhãn Hệ Class)
+    │   ├── DialogueModal.ts     # Hội thoại NPC, dịch vụ 10 NPC vùng, nhiệm vụ & Cửa hàng Mira
     │   ├── ForgeModal.ts        # Ma Trận Luyện Khí & Tab ✦ Bản Vẽ Ẩn
     │   ├── HUD.ts               # Thanh HP/XP, Tổ Đội Co-op, Minimap, Quest Tracker & Hotbar
     │   ├── InventoryModal.ts    # Túi đồ, Preview Hero 3D, Tiềm Năng & Bán Nhanh
     │   ├── ItemReviewTooltip.ts # Khung xem trước trang bị 5 tầng phẩm chất, Tap-to-Inspect & che ??? đồ ẩn
+    │   ├── MailboxModal.ts      # Giao diện Hòm Thư 16-bit, nhận quà & cảnh báo đầy túi [L]
+    │   ├── AttendanceModal.ts   # Giao diện Điểm Danh 7 Ngày UTC+7 & điểm danh bù [O]
+    │   ├── EventModal.ts        # Giao diện Sự Kiện Live, Cửa Hàng Sự Kiện & nhập Gift Code [N]
+    │   ├── GuildModal.ts        # Bang Hội, Kho Bang, Nhiệm Vụ Tuần & BXH [G]
+    │   ├── TradeModal.ts        # Giao dịch Escrow 2 chiều chống nhân bản
+    │   ├── liveOpsController.ts # Lazy controller cho Mailbox, Attendance & Event/GiftCode modals
     │   ├── MobileTouchUI.ts     # Điều khiển Twin-Stick Joystick trái & cụm nút chiến đấu đa điểm phải
     │   ├── QuestJournalModal.ts # Sổ Nhiệm Vụ [J] & Bia Ký Aethel-16
     │   ├── TutorialModal.ts     # Cẩm Nang Tân Thủ 5 Tab & Ma trận Nguyên Tố [H]
     │   └── WorldMapModal.ts     # Bản đồ thế giới [M] & Dịch Chuyển Nhanh
+    ├── wiki/                    # Ứng dụng /wiki/ tra cứu vật phẩm, quái, cẩm nang, Gift Code & BXH
+    ├── admin/                   # Cổng quản trị GameMaster (/admin.html)
     ├── vfx/
     │   ├── fxAtlas.ts           # Pre-bake atlas pool cho đạn, nổ & loot beam
     │   ├── pixelfx/             # Engine pixelfx core & custom VFX (sonic-wave, leaf-storm, rainbow-burst, hex-shield...)
@@ -273,4 +299,4 @@ PixTel/
 
 ## Giấy Phép (License)
 
-Dự án được phát hành theo giấy phép **MIT** — xem chi tiết tại [LICENSE](LICENSE). Bộ font **Pixelify Sans Variable** được đóng gói nội bộ theo giấy phép [SIL OFL 1.1](public/licenses/Pixelify-Sans-OFL.txt).
+Dự án được phát hành theo giấy phép **MIT** — xem chi tiết tại [LICENSE](LICENSE). Bộ font **Be Vietnam Pro** & **Pixelify Sans Variable** được đóng gói nội bộ theo giấy phép **SIL Open Font License 1.1** ([OFL-1.1](public/licenses/Pixelify-Sans-OFL.txt) — chi tiết đầy đủ tại [docs/CREDITS.md](docs/CREDITS.md)).

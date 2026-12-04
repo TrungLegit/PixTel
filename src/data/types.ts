@@ -2,7 +2,7 @@ export type ClassId = "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tink
 
 export type BiomeId = "town" | "meadow" | "quartz" | "amber" | "ruins";
 
-export type MapId = BiomeId | "marsh" | "beach" | "ice_cave" | "volcano";
+export type MapId = BiomeId | "marsh" | "beach" | "ice_cave" | "volcano" | "dungeon_sanctum";
 
 export type ExpansionMapId = Exclude<MapId, BiomeId>;
 
@@ -246,6 +246,7 @@ export interface StatBonus {
   mag?: number;
   def?: number;
   maxHp?: number;
+  hpRegen?: number;
   spd?: number;
   aspdPct?: number;
   crit?: number; // percentage points, e.g. 5 = +5%
@@ -296,8 +297,12 @@ export interface ItemDef {
   weaponSkillId?: WeaponSkillId;
   exoticModId?: ExoticSkillModId;
   dropOnly?: boolean;
+  exclusiveToMaps?: MapId[];
   seasonalBannerId?: string;
   gachaKeyBiome?: BiomeId;
+  eventOnly?: boolean;
+  tradable?: boolean;
+  eventId?: string;
   pigmentElement?: InfusableElement;
   sellPrice: number;
   buyPrice?: number;
@@ -416,11 +421,27 @@ export interface WaypointDef {
   initiallyUnlocked?: boolean;
 }
 
+export type NpcKind =
+  | "elder"
+  | "blacksmith"
+  | "merchant"
+  | "gatekeeper"
+  | "scout"
+  | "artisan"
+  | "scholar"
+  | "herbalist"
+  | "smelter"
+  | "pyromancer"
+  | "cryomancer"
+  | "chronicle"
+  | "curator";
+
 export interface NpcDef {
   id: string;
   name: string;
   role: string;
-  kind: "elder" | "blacksmith" | "merchant";
+  kind: NpcKind;
+  mapId?: MapId;
   tx: number;
   ty: number;
   accent: string;
@@ -518,6 +539,8 @@ export interface SaveDataV2 {
   openedChestsByMap?: Partial<Record<MapId, string[]>>;
   unlockedMapWaypointsByMap?: Partial<Record<MapId, string[]>>;
   discoveredMapIds?: MapId[];
+  unlockedPortalIds?: string[];
+  dungeonChallengeTier?: number;
   discoveredLore?: string[];
   unlockedHiddenItems?: string[];
   unlockedHiddenRecipes?: string[];
@@ -542,3 +565,57 @@ export interface SaveDataV2 {
 }
 
 export type SaveDataV3 = Omit<SaveDataV2, "version"> & { version: 3 };
+
+export type LootSourceKind = "enemy" | "boss" | "chest" | "mine";
+
+export type QualityWeights = Partial<Record<Rarity, number>>;
+
+export interface LootConditions {
+  minPlayerLevel?: number;
+  firstClearOnly?: boolean;
+  requiresRestoredBiome?: boolean;
+  allowedClasses?: ClassId[];
+  preferredClassBonus?: number;
+}
+
+export interface PityRule {
+  poolId: string;
+  softPityStart: number;
+  softPityStep: number;
+  hardPity: number;
+  targetRarityOrItemIds: (Rarity | string)[];
+}
+
+export interface RolledDrop {
+  itemId: string;
+  qty: number;
+  enhanceLevel: number;
+  rarity?: Rarity;
+  pityTriggered?: boolean;
+}
+
+export interface LootRollInput {
+  mapId: MapId;
+  sourceKind: LootSourceKind;
+  sourceId: string;
+  playerLevel: number;
+  luck?: number;
+  classId?: ClassId;
+  alreadyCleared?: boolean;
+  restoredBiome?: boolean;
+  pityCounters?: Record<string, number>;
+}
+
+export interface LootRollOutcome {
+  mapId: MapId;
+  sourceKind: LootSourceKind;
+  sourceId: string;
+  drops: RolledDrop[];
+  goldBonus: number;
+  pityCounters: Record<string, number>;
+  pityHitPoolId: string | null;
+  softPityActive: boolean;
+  hardPityTriggered: boolean;
+  luckApplied: number;
+  blockedReason: string | null;
+}

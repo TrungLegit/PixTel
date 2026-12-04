@@ -29,6 +29,16 @@ export type NpcVoiceId =
   | "npc_elder"
   | "npc_blacksmith"
   | "npc_merchant"
+  | "npc_gatekeeper"
+  | "npc_scout_meadow"
+  | "npc_angler_beach"
+  | "npc_scholar_quartz"
+  | "npc_herbalist_marsh"
+  | "npc_smelter_amber"
+  | "npc_pyromancer_volcano"
+  | "npc_cryomancer_ice"
+  | "npc_chronicle_ruins"
+  | "npc_curator_dungeon"
   | "narrator"
   | "prism_knight"
   | "chroma_mage"
@@ -53,6 +63,16 @@ export const NPC_VOICE_PROFILES: Record<NpcVoiceId, NpcVoiceProfile> = {
   npc_elder: { id: "npc_elder", baseFreq: 215, wave: "triangle", dur: 0.052, vol: 0.16, harmonicRatio: 1.5 },
   npc_blacksmith: { id: "npc_blacksmith", baseFreq: 154, wave: "sawtooth", dur: 0.055, vol: 0.15, harmonicRatio: 2.0 },
   npc_merchant: { id: "npc_merchant", baseFreq: 432, wave: "triangle", dur: 0.044, vol: 0.15, harmonicRatio: 1.25 },
+  npc_gatekeeper: { id: "npc_gatekeeper", baseFreq: 196, wave: "square", dur: 0.048, vol: 0.14, harmonicRatio: 1.5 },
+  npc_scout_meadow: { id: "npc_scout_meadow", baseFreq: 356, wave: "triangle", dur: 0.04, vol: 0.13, harmonicRatio: 1.25 },
+  npc_angler_beach: { id: "npc_angler_beach", baseFreq: 288, wave: "triangle", dur: 0.046, vol: 0.14, harmonicRatio: 1.33 },
+  npc_scholar_quartz: { id: "npc_scholar_quartz", baseFreq: 528, wave: "triangle", dur: 0.042, vol: 0.13, harmonicRatio: 2.0 },
+  npc_herbalist_marsh: { id: "npc_herbalist_marsh", baseFreq: 318, wave: "sine", dur: 0.052, vol: 0.14, harmonicRatio: 1.5 },
+  npc_smelter_amber: { id: "npc_smelter_amber", baseFreq: 138, wave: "sawtooth", dur: 0.056, vol: 0.15, harmonicRatio: 1.5 },
+  npc_pyromancer_volcano: { id: "npc_pyromancer_volcano", baseFreq: 244, wave: "sawtooth", dur: 0.046, vol: 0.15, harmonicRatio: 2.0 },
+  npc_cryomancer_ice: { id: "npc_cryomancer_ice", baseFreq: 584, wave: "sine", dur: 0.048, vol: 0.13, harmonicRatio: 1.5 },
+  npc_chronicle_ruins: { id: "npc_chronicle_ruins", baseFreq: 174, wave: "square", dur: 0.054, vol: 0.14, harmonicRatio: 1.5 },
+  npc_curator_dungeon: { id: "npc_curator_dungeon", baseFreq: 330, wave: "square", dur: 0.05, vol: 0.14, harmonicRatio: 2.0 },
   narrator: { id: "narrator", baseFreq: 312, wave: "triangle", dur: 0.046, vol: 0.13, harmonicRatio: 2.0 },
   prism_knight: { id: "prism_knight", baseFreq: 274, wave: "square", dur: 0.045, vol: 0.13 },
   chroma_mage: { id: "chroma_mage", baseFreq: 392, wave: "triangle", dur: 0.046, vol: 0.14, harmonicRatio: 1.5 },
@@ -1105,9 +1125,39 @@ export class ChiptuneSynth {
   // ============================================================================
   resolveVoiceProfile(speakerOrId?: string, fallbackClassId: ClassId = "prism_knight"): NpcVoiceProfile {
     const raw = (speakerOrId ?? "").trim().toLowerCase();
-    if (!raw) return NPC_VOICE_PROFILES[fallbackClassId];
-    if (raw in NPC_VOICE_PROFILES) {
+    if (!raw) return NPC_VOICE_PROFILES[fallbackClassId] ?? NPC_VOICE_PROFILES.narrator;
+    if (Object.prototype.hasOwnProperty.call(NPC_VOICE_PROFILES, raw)) {
       return NPC_VOICE_PROFILES[raw as NpcVoiceId];
+    }
+    if (raw.includes("veyra") || raw.includes("gatekeeper") || raw.includes("thủ vệ thánh cổng")) {
+      return NPC_VOICE_PROFILES.npc_gatekeeper;
+    }
+    if (raw.includes("rowan") || raw.includes("trinh sát") || raw.includes("scout")) {
+      return NPC_VOICE_PROFILES.npc_scout_meadow;
+    }
+    if (raw.includes("corin") || raw.includes("ngư dân") || raw.includes("angler")) {
+      return NPC_VOICE_PROFILES.npc_angler_beach;
+    }
+    if (raw.includes("lyra") || raw.includes("học giả") || raw.includes("scholar")) {
+      return NPC_VOICE_PROFILES.npc_scholar_quartz;
+    }
+    if (raw.includes("vesper") || raw.includes("dược sư") || raw.includes("herbalist")) {
+      return NPC_VOICE_PROFILES.npc_herbalist_marsh;
+    }
+    if (raw.includes("durgan") || raw.includes("thợ đúc") || raw.includes("smelter")) {
+      return NPC_VOICE_PROFILES.npc_smelter_amber;
+    }
+    if (raw.includes("ignis") || raw.includes("lửa sư") || raw.includes("pyromancer")) {
+      return NPC_VOICE_PROFILES.npc_pyromancer_volcano;
+    }
+    if (raw.includes("glacia") || raw.includes("băng tế") || raw.includes("cryomancer")) {
+      return NPC_VOICE_PROFILES.npc_cryomancer_ice;
+    }
+    if (raw.includes("kaelen") || raw.includes("tàn tích") || raw.includes("chronicle")) {
+      return NPC_VOICE_PROFILES.npc_chronicle_ruins;
+    }
+    if (raw.includes("orin") || raw.includes("giám khảo") || raw.includes("curator")) {
+      return NPC_VOICE_PROFILES.npc_curator_dungeon;
     }
     if (raw.includes("elian") || raw.includes("trưởng làng") || raw.includes("elder")) {
       return NPC_VOICE_PROFILES.npc_elder;

@@ -13,6 +13,7 @@ import { EQUIPMENT_ITEMS, RARITY_ENHANCE_MULT, STARTER_WEAPON_BY_CLASS, TIER_INF
 import { EXOTIC_ITEMS } from "./exoticItems";
 import { GACHA_KEY_ITEMS, SEASONAL_ITEMS } from "./gacha";
 import { HIDDEN_ITEMS } from "./hiddenItems";
+import { EVENT_EXCLUSIVE_ITEMS } from "./eventItemCatalog";
 
 export const CLASS_DISPLAY_NAMES: Record<ClassId, string> = {
   prism_knight: "Vệ Binh Lăng Kính",
@@ -780,6 +781,121 @@ export const CORE_MATERIALS: Record<string, ItemDef> = {
   },
 };
 
+export const MAP_EXCLUSIVE_MATERIALS: Record<string, ItemDef> = {
+  mat_coral_pearl: {
+    id: "mat_coral_pearl",
+    name: "Ngọc Trai San Hô",
+    category: "material",
+    rarity: "rare",
+    tier: 2,
+    iconColor: "#64d9e8",
+    iconKind: "shard",
+    visualColor: "#257eaf",
+    accentColor: "#ff99cc",
+    exclusiveToMaps: ["beach"],
+    desc: "Độc quyền Bãi Biển San Hô. Kết tinh phát sáng khai thác từ rạn san hô cổ.",
+    sellPrice: 38,
+  },
+  mat_tide_salt: {
+    id: "mat_tide_salt",
+    name: "Muối Triều Tinh Khiết",
+    category: "material",
+    rarity: "uncommon",
+    tier: 2,
+    iconColor: "#c4f5ff",
+    iconKind: "ore",
+    visualColor: "#61d5e8",
+    accentColor: "#ffffff",
+    exclusiveToMaps: ["beach"],
+    desc: "Độc quyền Bãi Biển San Hô. Khoáng muối biển lấp lánh đọng sau thủy triều.",
+    sellPrice: 20,
+  },
+  mat_marsh_peat: {
+    id: "mat_marsh_peat",
+    name: "Than Bùn Đầm Sương",
+    category: "material",
+    rarity: "uncommon",
+    tier: 3,
+    iconColor: "#77d69b",
+    iconKind: "ore",
+    visualColor: "#425e3e",
+    accentColor: "#a1c85b",
+    exclusiveToMaps: ["marsh"],
+    desc: "Độc quyền Đầm Lầy Mù Sương. Lớp bùn nén giàu nguyên tố Mộc cổ đại.",
+    sellPrice: 28,
+  },
+  mat_marsh_lotus: {
+    id: "mat_marsh_lotus",
+    name: "Bạch Liên Đầm Lầy",
+    category: "material",
+    rarity: "rare",
+    tier: 3,
+    iconColor: "#a1c85b",
+    iconKind: "totem",
+    visualColor: "#45a08a",
+    accentColor: "#ffe066",
+    exclusiveToMaps: ["marsh"],
+    desc: "Độc quyền Đầm Lầy Mù Sương. Đóa sen tinh thể chỉ nở giữa vùng đầm cổ.",
+    sellPrice: 52,
+  },
+  mat_magma_core: {
+    id: "mat_magma_core",
+    name: "Lõi Dung Nham Tro Đỏ",
+    category: "material",
+    rarity: "rare",
+    tier: 4,
+    iconColor: "#ff6347",
+    iconKind: "core",
+    visualColor: "#e04420",
+    accentColor: "#ffb52e",
+    exclusiveToMaps: ["volcano"],
+    desc: "Độc quyền Núi Lửa Tro Đỏ. Kết hạch nham thạch sôi sục từ mạch núi lửa.",
+    sellPrice: 68,
+  },
+  mat_obsidian_shard: {
+    id: "mat_obsidian_shard",
+    name: "Mảnh Hắc Diệu Thạch",
+    category: "material",
+    rarity: "epic",
+    tier: 4,
+    iconColor: "#ff9b26",
+    iconKind: "shard",
+    visualColor: "#472c2c",
+    accentColor: "#ff6347",
+    exclusiveToMaps: ["volcano"],
+    desc: "Độc quyền Núi Lửa Tro Đỏ. Thủy tinh núi lửa sắc lẹm rèn giáp kháng hỏa.",
+    sellPrice: 95,
+  },
+  mat_frost_crystal: {
+    id: "mat_frost_crystal",
+    name: "Tinh Thể Băng Lam",
+    category: "material",
+    rarity: "epic",
+    tier: 5,
+    iconColor: "#72bfff",
+    iconKind: "shard",
+    visualColor: "#3980b1",
+    accentColor: "#c4f5ff",
+    exclusiveToMaps: ["ice_cave"],
+    desc: "Độc quyền Hang Băng Lam. Thạch nhũ băng tinh thuần không bao giờ tan chảy.",
+    sellPrice: 105,
+  },
+  mat_permafrost_core: {
+    id: "mat_permafrost_core",
+    name: "Lõi Băng Vĩnh Cửu",
+    category: "material",
+    rarity: "legendary",
+    tier: 5,
+    iconColor: "#8be7fa",
+    iconKind: "core",
+    visualColor: "#1b8fd1",
+    accentColor: "#ffffff",
+    exclusiveToMaps: ["ice_cave"],
+    desc: "Độc quyền Hang Băng Lam. Hạt nhân hàn khí cực hiếm ở lõi sâu nhất Hang Băng.",
+    sellPrice: 175,
+  },
+};
+
 export const CORE_16_ITEMS: Record<string, ItemDef> = {
   // === HÀNG 1 & 2: 6 VŨ KHÍ CỐT LÕI ===
   wp_vanguard_chipped: {
@@ -1285,7 +1401,7 @@ export const CORE_16_ITEMS: Record<string, ItemDef> = {
   },
 };
 
-Object.assign(ITEMS, CORE_MATERIALS, CORE_16_ITEMS);
+Object.assign(ITEMS, CORE_MATERIALS, MAP_EXCLUSIVE_MATERIALS, CORE_16_ITEMS, EVENT_EXCLUSIVE_ITEMS);
 
 /** Kho hàng của Thương Nhân Mira (gồm tiêu thụ T1-T4, vũ khí T1-T2 các class & 8 loại Bột Sắc Tố) */
 export const MERCHANT_STOCK = [
@@ -1511,7 +1627,11 @@ export function getDismantleShardYield(inst: ItemInstance): number {
   return base + Math.floor(inst.enhanceLevel * 0.85);
 }
 
-export function pickRandomEquipByRarity(rarity: Rarity, preferredClassId?: ClassId): string {
+export function pickRandomEquipByRarity(
+  rarity: Rarity,
+  preferredClassId?: ClassId,
+  rng: () => number = Math.random
+): string {
   const pool = Object.values(ITEMS).filter(
     (it) =>
       it.category === "equipment" &&
@@ -1519,14 +1639,15 @@ export function pickRandomEquipByRarity(rarity: Rarity, preferredClassId?: Class
       !it.isHidden &&
       !it.dropOnly &&
       !it.seasonalBannerId &&
+      !it.eventOnly &&
       (rarity === "cursed" || it.rarity !== "cursed")
   );
   if (pool.length === 0) return resolveClassReward(preferredClassId ?? "prism_knight", "meadow_weapon");
-  if (preferredClassId && Math.random() < 0.6) {
+  if (preferredClassId && rng() < 0.6) {
     const matching = pool.filter((it) => canClassEquip(it, preferredClassId));
     if (matching.length > 0) {
-      return matching[Math.floor(Math.random() * matching.length)].id;
+      return matching[Math.floor(rng() * matching.length)].id;
     }
   }
-  return pool[Math.floor(Math.random() * pool.length)].id;
+  return pool[Math.floor(rng() * pool.length)].id;
 }

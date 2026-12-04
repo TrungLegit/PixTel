@@ -1,68 +1,91 @@
 # Project Brain Index
-*Generated: 2026-12-04T12:38:12.845335+00:00*
+*Generated: 2026-12-04T15:56:09.806335+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
 
 ## Main Modules
-- **src/** (228 files)
+- **src/** (262 files)
+- **public/** (43 files)
 - **.agents/** (38 files)
-- **public/** (38 files)
-- **(root)/** (19 files)
-- **scripts/** (15 files)
+- **docs/** (32 files)
+- **tests/** (29 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 121 links): Fixed Canvas HP/LV/GỤC/co-op nameplate/mapLoadingName text alignment, bounds clamping, and preserved HP bar visuals/bevels.
-- `file:tests/featureTests.ts` (file, 79 links): Wired runWave4UiAndRigTests into the master 42-suite automated feature test runner.
-- `file:DEV_LOG.md` (file, 45 links): Updated Current Project Stage Snapshot to PIXTEL v4.0 (Wave 4) and prepended newest-first release entry.
+- `file:src/game.ts` (file, 130 links): Core game engine uniting Wave 4 27-species SkeletonRigs, PA 1 art, BUG 01-16, 10-map portals, Dungeon Sanctum, and 10 regional NPCs.
+- `file:tests/featureTests.ts` (file, 92 links): Master 125-suite verification runner combining main Wave 4/Auth/Admin/BUG01-16 suites and Phase 3/4/6/7 + Redesign suites.
+- `file:DEV_LOG.md` (file, 46 links): Chronological team dev log combining Wave 4 UI/Rigs, Cloud Auth/Admin, and Redesign 10-Map/Portal/NPC + Phase 3/4/6/7 stack.
+- `file:server/coopServer.ts` (file, 42 links): Unified HTTP + WS v3 server hosting Cloud Auth/Chat, Super Admin OAuth, dual /api/mail* & /api/mailbox*, Loot Pity, Trade, Guilds & LiveOps.
+- `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
-- `file:src/main.ts` (file, 36 links): Imported shared pixelUiKit.css, hudPreGameRedesign.css, and modalsRedesign.css in load order after style.css.
-- `file:src/ui/HUD.ts` (file, 35 links): Updated RPG Status Plate, Boss Bar compact title (36 chars), Guide [H] help button, pixel dock/system icons, and keycap indicators.
-- `file:style.css` (file, 30 links): Lowered .mobile-rotate-banner z-index below .modal-backdrop while preserving existing combat bar fills and gradients.
-- `decision:20261204123709-wave-4-16bit-ui` (decision, 28 links): Redesigned all 9 UI/HUD areas using shared 16-bit pixel primitives (pixelUiKit, dark pixel-scrollbar, zero blur), fixed DOM & font.js Vietnamese diacritic bar overflow, enforced pointer:coarse touch gating with 0px overlaps across 1440x900/844x390/390x844, and rebuilt all 19 mobs
-- `file:index.html` (file, 25 links): Applied 16-bit semantic pixel classes and ARIA structure across Areas 1-6 while preserving every DOM ID and listener hook.
-- `file:src/ui/HomeScreen.ts` (file, 25 links): Redesigned Bước 1/3 login and hero naming terminal using pixelUiKit icons and keycaps while preserving Supabase auth and cloud save listeners.
+- `file:src/data/maps.ts` (file, 27 links): Unified 10-map catalog combining Starter Outskirts, 8 progressive portals, Dungeon Sanctum, 4 Expansion Boss IDs & bossArenas.
+- `decision:20261126160929-pixtel-v33-hybrid-retro` (decision, 23 links): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
+- `file:src/ui/DialogueModal.ts` (file, 20 links): Unified dialogue & shop UI combining Wave 4 PA 1 portraits, Admin price overrides, quest stash overflow, and 10 regional NPC panels.
+- `decision:20261129140926-add-secure-player-accounts` (decision, 18 links): Implement account registration and login through the existing server using unique normalized usernames, salted scrypt password hashes, expiring bearer sessions, and account-scoped local saves; never persist passwords in the browser. Reduce footstep level and cadence at its source
 
 ## Recent Decisions
-- **Wave 4 16-Bit UI Overhaul & 27-Species Skeletal Rigging** (`decision:20261204123709-wave-4-16bit-ui`): Redesigned all 9 UI/HUD areas using shared 16-bit pixel primitives (pixelUiKit, dark pixel-scrollbar, zero blur), fixed DOM & font.js Vietnamese diacritic bar overflow, enforced pointer:coarse touch gating with 0px overlaps across 1440x900/844x390/390x844, and rebuilt all 19 mobs
-- **PIXTEL v3.9.3 Full 16-Bug Stabilization and Multi-Device QA** (`decision:20261204095436-pixtel-v393-full-16bug`): Separated 4 unique expansion boss IDs and per-map bossArenas, indexed MAP_ENEMY_DROP_TABLES by MapId, synchronized Co-op mapId Host->Guest, eliminated Mobile Forge collapse & HUD/Chat overlaps (0px overlap across PC/Mobile), added idempotent BGM auto-unlock, SaveSystem pending fl
-- **Final Super Admin GitHub OAuth Whitelist** (`decision:20261204074640-final-super-admin-github`): Admin authentication uses server-side GitHub OAuth verified strictly by immutable numeric GitHub User IDs for exactly 3 Super Admins (TrungLegit=152249507, chu0n6-iot=353653686, lukhachyaros=78089650) with equal permissions, explicit username mismatch confirmation, independent SH
-- **Implement server-authoritative Mailbox, RBAC Admin Dashboard, and Phase C QA hardening** (`decision:20261204071813-implement-serverauthoritative-mailbox-rbac`): Added PostgreSQL RLS migration + atomic claim_mailbox_reward_tx RPC, server-authoritative Mailbox with full-inventory retention and WS push notifications, isolated /admin.html GameMaster Dashboard with server-enforced Admin/Moderator RBAC and Audit Logs, per-map 16-bit BGM sequen
-- **PR 5 Synced 2.5D Ground Teleporter Pads** (`decision:20261204071448-pr-5-synced-25d`): Synced 36x28 2.5D ground teleporter pads and getRenderablePortalsForWorld() into gfx/05-mines-env with live verification confirming zero jump and unobstructed E-W/N-S passage.
+- **Unified Merge: 10-Map Portal/Dungeon/NPC Redesign + Phase 3/4/6/7 with Wave 4 UI & Cloud Auth on main** (`decision:20261204155608-unified-merge-10map-portaldungeonnpc`): Merged db12afc into main (ea4c28c) via 4 Swarm workers preserving 10 maps, 8 escalating portal seals, Dungeon Sanctum stat gate, 10 specialist NPCs, Be Vietnam Pro typography, Phase 3/4/6/7 LiveOps/Trade/Guild/Wiki, Wave 4 16-bit UI/27 rigs, Cloud Auth/Chat, and Super Admin OAuth
+- **Replace open 4-corner town shortcuts with 10-map sealed progression, Spawn Dungeon stat gate, Anti-Snowball, and 10 regional NPCs** (`decision:20261204125956-replace-open-4corner-town`): Enclosed starter town + outskirts (Lv1-2), 8 escalating PORTAL_UNLOCK_RULES, repeatable town_to_dungeon stat+level gate (Lv>=10, ATK+MAG>=75, DEF>=35, MaxHP>=480), Boss 1-3 tier attenuation + Soft Level-Tier Gear Sync + 18% boss hit cap, and 10 functional regional NPCs.
+- **Redesign Steps 2-3 Proposal (Awaiting Step 4 Approval)** (`decision:20261204113659-redesign-steps-23-proposal`): Authored DESIGN_RESEARCH.md and GAME_DESIGN.md presenting Lean (A), Balanced Live-RPG (B recommended), and Full Expansion (C) options without modifying gameplay code
+- **Redesign Step 1 Typography Pairing (Be Vietnam Pro + Pixelify Sans)** (`decision:20261204113106-redesign-step-1-typography`): Separated Be Vietnam Pro (SIL OFL) for readable Vietnamese UI/prose/Wiki from Pixelify Sans/PixTel Digits for numeric counters and badges, with even >=12px sizes and user font scale presets
+- **Phase 6 Wiki Completion (8/8)** (`decision:20261204111328-phase-6-wiki-completion`): Completed Phase 6 multi-entry /wiki SPA, auto-catalog, 6 guides, unauthenticated live endpoints without PII leak, SEO sitemap, and full E2E verification
 
 ## Stale Files (Need Re-reading)
+- `file:.brain/INDEX.md` (.brain/INDEX.md)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)
 - `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
+- `file:.env.example` (.env.example)
+- `file:.github/workflows/deploy-pages.yml` (.github/workflows/deploy-pages.yml)
+- `file:README.md` (README.md)
+- `file:docs/BALANCE.md` (docs/BALANCE.md)
+- `file:docs/CREDITS.md` (docs/CREDITS.md)
+- `file:docs/DEPLOYMENT.md` (docs/DEPLOYMENT.md)
+- `file:index.html` (index.html)
+- `file:package.json` (package.json)
+- `file:preview for devs/README.md` (preview for devs/README.md)
+- `file:public/data/map-drops.csv` (public/data/map-drops.csv)
+- `file:public/data/map-drops.json` (public/data/map-drops.json)
+- `file:public/data/wiki-catalog.json` (public/data/wiki-catalog.json)
+- `file:public/data/wiki-changelog.json` (public/data/wiki-changelog.json)
+- `file:render.yaml` (render.yaml)
+- `file:server/mailboxService.ts` (server/mailboxService.ts)
+- `file:server/playerDataRepository.ts` (server/playerDataRepository.ts)
 - `file:src/assets/codixel-enemies.json` (src/assets/codixel-enemies.json)
 - `file:src/assets/codixel-enemies.png` (src/assets/codixel-enemies.png)
-- `file:.agents/skills/codixel/LICENSE` (.agents/skills/codixel/LICENSE)
-- `file:.agents/skills/codixel/SKILL.md` (.agents/skills/codixel/SKILL.md)
-- `file:.agents/skills/codixel/core/pixel.js` (.agents/skills/codixel/core/pixel.js)
-- `file:.agents/skills/pixelfx/LICENSE` (.agents/skills/pixelfx/LICENSE)
-- `file:.agents/skills/pixelfx/references/AUTHORING.md` (.agents/skills/pixelfx/references/AUTHORING.md)
-- `file:.agents/skills/pixelfx/references/CATALOG.md` (.agents/skills/pixelfx/references/CATALOG.md)
-- `file:.agents/skills/pixelfx/scripts/act.mjs` (.agents/skills/pixelfx/scripts/act.mjs)
-- `file:.agents/skills/pixelfx/scripts/check.mjs` (.agents/skills/pixelfx/scripts/check.mjs)
-- `file:.agents/skills/pixelfx/scripts/compare.mjs` (.agents/skills/pixelfx/scripts/compare.mjs)
-- `file:.agents/skills/pixelfx/scripts/lib/fxlib.mjs` (.agents/skills/pixelfx/scripts/lib/fxlib.mjs)
-- `file:.agents/skills/pixelfx/scripts/lib/png.mjs` (.agents/skills/pixelfx/scripts/lib/png.mjs)
-- `file:.agents/skills/pixelfx/scripts/list.mjs` (.agents/skills/pixelfx/scripts/list.mjs)
-- `file:.agents/skills/pixelfx/scripts/new.mjs` (.agents/skills/pixelfx/scripts/new.mjs)
-- `file:.agents/skills/pixelfx/scripts/render.mjs` (.agents/skills/pixelfx/scripts/render.mjs)
-- `file:.agents/skills/pixelfx/scripts/sheets.mjs` (.agents/skills/pixelfx/scripts/sheets.mjs)
-- `file:.agents/skills/project-brain/SKILL.md` (.agents/skills/project-brain/SKILL.md)
-- `file:.agents/skills/project-brain/assets/agent-block.md` (.agents/skills/project-brain/assets/agent-block.md)
-- `file:.agents/skills/project-brain/assets/viewer.html` (.agents/skills/project-brain/assets/viewer.html)
-- `file:.agents/skills/project-brain/scripts/brain.py` (.agents/skills/project-brain/scripts/brain.py)
-- `file:.agents/skills/spritecook-animate-assets/SKILL.md` (.agents/skills/spritecook-animate-assets/SKILL.md)
-- `file:.agents/skills/spritecook-build-ui-kits/SKILL.md` (.agents/skills/spritecook-build-ui-kits/SKILL.md)
-- `file:.agents/skills/spritecook-build-ui-kits/agents/openai.yaml` (.agents/skills/spritecook-build-ui-kits/agents/openai.yaml)
-- `file:.agents/skills/spritecook-generate-sprites/SKILL.md` (.agents/skills/spritecook-generate-sprites/SKILL.md)
-- `file:.agents/skills/spritecook-generate-sprites/references/character-workflows.md` (.agents/skills/spritecook-generate-sprites/references/character-workflows.md)
-- `file:.agents/skills/spritecook-generate-tilesets/SKILL.md` (.agents/skills/spritecook-generate-tilesets/SKILL.md)
-- `file:.agents/skills/spritecook-polish-sprites/.gitignore` (.agents/skills/spritecook-polish-sprites/.gitignore)
-- `file:.agents/skills/spritecook-polish-sprites/SKILL.md` (.agents/skills/spritecook-polish-sprites/SKILL.md)
-- `file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py)
-- `file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py)
-- `file:.agents/skills/spritecook-upload-assets/SKILL.md` (.agents/skills/spritecook-upload-assets/SKILL.md)
-- `file:.agents/skills/spritecook-use-assets-in-godot/SKILL.md` (.agents/skills/spritecook-use-assets-in-godot/SKILL.md)
+- `file:src/audio/chiptuneSynth.ts` (src/audio/chiptuneSynth.ts)
+- `file:src/config/api.ts` (src/config/api.ts)
+- `file:src/data/enemies.ts` (src/data/enemies.ts)
+- `file:src/data/tutorialSteps.ts` (src/data/tutorialSteps.ts)
+- `file:src/data/worldConfig.ts` (src/data/worldConfig.ts)
+- `file:src/graphics/enemyAtlas.ts` (src/graphics/enemyAtlas.ts)
+- `file:src/graphics/heroSprites.ts` (src/graphics/heroSprites.ts)
+- `file:src/graphics/pixelSprites.ts` (src/graphics/pixelSprites.ts)
+- `file:src/graphics/worldSprites.ts` (src/graphics/worldSprites.ts)
+- `file:src/main.ts` (src/main.ts)
+- `file:src/net/accountClient.ts` (src/net/accountClient.ts)
+- `file:src/net/cloudSaveClient.ts` (src/net/cloudSaveClient.ts)
+- `file:src/net/gameGatewayClient.ts` (src/net/gameGatewayClient.ts)
+- `file:src/net/mailboxClient.ts` (src/net/mailboxClient.ts)
+- `file:src/net/protocol.ts` (src/net/protocol.ts)
+- `file:src/systems/combat.ts` (src/systems/combat.ts)
+- `file:src/systems/saveSystem.ts` (src/systems/saveSystem.ts)
+- `file:src/ui/ChatPanel.ts` (src/ui/ChatPanel.ts)
+- `file:src/ui/ClassSelect.ts` (src/ui/ClassSelect.ts)
+- `file:src/ui/CutsceneModal.ts` (src/ui/CutsceneModal.ts)
+- `file:src/ui/HUD.ts` (src/ui/HUD.ts)
+- `file:src/ui/HomeScreen.ts` (src/ui/HomeScreen.ts)
+- `file:src/ui/InventoryModal.ts` (src/ui/InventoryModal.ts)
+- `file:src/ui/ItemReviewTooltip.ts` (src/ui/ItemReviewTooltip.ts)
+- `file:src/ui/MobileTouchUI.ts` (src/ui/MobileTouchUI.ts)
+- `file:src/ui/QuestJournalModal.ts` (src/ui/QuestJournalModal.ts)
+- `file:src/vfx/pixelfx/core/font.js` (src/vfx/pixelfx/core/font.js)
+- `file:src/vfx/vfxManager.ts` (src/vfx/vfxManager.ts)
+- `file:src/world/entities.ts` (src/world/entities.ts)
+- `file:src/world/interactables.ts` (src/world/interactables.ts)
+- `file:src/world/spawner.ts` (src/world/spawner.ts)
+- `file:style.css` (style.css)
+- `file:supabase/config.toml` (supabase/config.toml)
+- `file:supabase/tests/rls.test.sql` (supabase/tests/rls.test.sql)
+- `file:tests/phase4ExportTests.ts` (tests/phase4ExportTests.ts)
+- `file:tests/phase4LootServerTests.ts` (tests/phase4LootServerTests.ts)
+- `file:tests/phase4Tests.ts` (tests/phase4Tests.ts)

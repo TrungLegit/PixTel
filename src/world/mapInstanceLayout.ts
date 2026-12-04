@@ -29,6 +29,7 @@ const MAP_SEEDS: Record<ExpansionMapId, number> = {
   beach: 2207,
   ice_cave: 3301,
   volcano: 4409,
+  dungeon_sanctum: 5503,
 };
 
 function insideCircle(tx: number, ty: number, cx: number, cy: number, radius: number): boolean {
@@ -41,7 +42,6 @@ export function generateMapInstanceLayout(mapId: ExpansionMapId): MapInstanceLay
   const definition = EXPANSION_MAPS[mapId];
   const tiles = new Uint8Array(WORLD_COLS * WORLD_ROWS);
   const variants = new Uint8Array(tiles.length);
-  const portalCorridorX = Math.floor(definition.portals[0].x / TILE_SIZE);
   const seed = MAP_SEEDS[mapId];
 
   for (let ty = 0; ty < WORLD_ROWS; ty++) {
@@ -72,8 +72,44 @@ export function generateMapInstanceLayout(mapId: ExpansionMapId): MapInstanceLay
         if (insideCircle(tx, ty, 80, 52, 13) || Math.abs(tx - craterX) <= 2 || Math.abs(ty - craterY) <= 1) {
           tiles[index] = TileKind.Lava;
         }
+      } else if (mapId === "dungeon_sanctum") {
+        tiles[index] = TileKind.Wall;
       }
     }
+  }
+
+  const carveRect = (x0: number, y0: number, x1: number, y1: number, kind: TileKind) => {
+    for (let ty = Math.max(2, y0); ty <= Math.min(WORLD_ROWS - 3, y1); ty++) {
+      for (let tx = Math.max(2, x0); tx <= Math.min(WORLD_COLS - 3, x1); tx++) {
+        tiles[ty * WORLD_COLS + tx] = kind;
+      }
+    }
+  };
+
+  if (mapId === "dungeon_sanctum") {
+    // 5-Chamber Procedural Sanctum Trial Layout + 7-tile Wide Corridors
+    // Chamber 1: Safe Entrance Plaza (covers dungeon_to_town (80,8), wp_dungeon_entrance (80,10), Orin (84,12), spawn (80,14))
+    carveRect(66, 6, 94, 24, TileKind.Ground);
+    carveRect(77, 7, 83, 24, TileKind.Road);
+    // Corridor North -> Central Hall
+    carveRect(77, 25, 83, 53, TileKind.Road);
+    // Chamber 2: West Trial Wing (covers sanctum_prism_vein (42,52))
+    carveRect(28, 38, 56, 68, TileKind.Ground);
+    carveRect(57, 54, 65, 62, TileKind.Road);
+    // Chamber 3: Central Crucible Hall
+    carveRect(64, 54, 96, 86, TileKind.Ground);
+    carveRect(76, 54, 84, 86, TileKind.Road);
+    // Chamber 4: East Shadow Gallery (covers sanctum_void_crystal (118,88))
+    carveRect(104, 72, 132, 102, TileKind.Ground);
+    carveRect(97, 76, 103, 84, TileKind.Road);
+    // Corridor Central -> Apex Arena
+    carveRect(77, 87, 83, 113, TileKind.Road);
+    // Chamber 5: Sanctum Apex Arena (covers wp_dungeon_heart (80,128) & dungeon_sanctum_reliquary (80,136))
+    carveRect(60, 114, 100, 146, TileKind.Ground);
+    carveRect(76, 114, 84, 138, TileKind.Road);
+    // Decorative corner water pools strictly clear of POIs/corridors in Central Hall
+    carveRect(66, 56, 69, 59, TileKind.Water);
+    carveRect(91, 81, 94, 84, TileKind.Water);
   }
 
   const clearRadius = (tx: number, ty: number, radius: number) => {
@@ -98,12 +134,27 @@ export function generateMapInstanceLayout(mapId: ExpansionMapId): MapInstanceLay
     }
   };
   clearRadius(definition.spawnPoint.tx, definition.spawnPoint.ty, 5);
+  if (mapId === "dungeon_sanctum") {
+    // Keep Entrance Plaza (80, 8..16) & Orin (84, 12) completely walkable without overriding Road/Ground aesthetics
+    clearRadius(84, 12, 3);
+  }
   for (const point of [...definition.waypoints, ...definition.mines, ...definition.chests]) {
     clearRadius(point.tx, point.ty, 3);
-    clearPath(definition.spawnPoint.tx, definition.spawnPoint.ty, point.tx, point.ty);
+    if (mapId !== "dungeon_sanctum") {
+      clearPath(definition.spawnPoint.tx, definition.spawnPoint.ty, point.tx, point.ty);
+    }
   }
-  clearPath(definition.spawnPoint.tx, definition.spawnPoint.ty, portalCorridorX, 8);
-  for (let ty = 2; ty <= 10; ty++) clearRadius(portalCorridorX, ty, 2);
+  for (const portal of definition.portals) {
+    const ptx = Math.floor(portal.x / TILE_SIZE);
+    const pty = Math.floor(portal.y / TILE_SIZE);
+    clearRadius(ptx, pty, 3);
+    if (mapId !== "dungeon_sanctum") {
+      clearPath(definition.spawnPoint.tx, definition.spawnPoint.ty, ptx, pty);
+    }
+    if (pty <= 10) {
+      for (let ty = 2; ty <= 10; ty++) clearRadius(ptx, ty, 2);
+    }
+  }
 
   return {
     mapId,

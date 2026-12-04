@@ -1,8 +1,15 @@
 import { getClassDef } from "../data/classes";
 import { ENEMIES } from "../data/enemies";
 import { rollBossHiddenDrops } from "../data/hiddenItems";
-import { ITEMS, RARITY_INFO } from "../data/items";
-import { rollEnemyDropTable } from "../data/lootTables";
+import { ITEMS, RARITY_INFO, getItemTier } from "../data/items";
+import { maxAllowedEquipTierForLevel } from "./inventorySystem";
+import {
+  derivePlayerLuckRating,
+  getMapSourceLootTable,
+  rollEnemyDropTable,
+  rollMapSourceLoot,
+} from "../data/lootTables";
+import { MAP_CATALOG } from "../data/maps";
 import { getWeaponSkillForItem } from "../data/weaponSkills";
 import { CHROMA_RAINBOW } from "../data/worldConfig";
 import {
@@ -15,10 +22,13 @@ import {
 } from "../data/elements";
 import type {
   ActiveBossLock,
+  BiomeId,
   CanonicalElement,
   ElementType,
   ExoticSkillModId,
   InfusableElement,
+  LootSourceKind,
+  MapId,
 } from "../data/types";
 import type {
   EnemyAnimKind,
@@ -64,6 +74,19 @@ export interface CombatContext {
   onBossLockTrigger?: (enemy: EnemyEntity) => void;
   onBossDefeated: (enemy: EnemyEntity) => void;
   onPlayerDefeated: () => void;
+  mapId?: MapId;
+  luckRating?: number;
+  pityCounters?: Record<string, number>;
+  onPityCountersUpdated?: (counters: Record<string, number>) => void;
+  onRequestAuthoritativeLoot?: (req: {
+    mapId: MapId;
+    sourceKind: LootSourceKind;
+    sourceId: string;
+    x: number;
+    y: number;
+    alreadyCleared?: boolean;
+    restoredBiome?: boolean;
+  }) => boolean;
   isCoopGuest?: boolean;
   coopTargets?: ReadonlyArray<{
     id: string;
@@ -204,6 +227,37 @@ const ENEMY_COUNTER_PROFILES: Record<string, EnemyCounterProfile> = {
     vulnerableTime: 2.4,
   },
 };
+
+const MAP_RECOMMENDED_TIER: Record<MapId, number> = {
+  town: 1,
+  meadow: 2,
+  beach: 2,
+  quartz: 3,
+  marsh: 3,
+  amber: 4,
+  volcano: 4,
+  dungeon_sanctum: 4,
+  ice_cave: 5,
+  ruins: 5,
+};
+
+export function computeRegionalWeaponTierMultiplier(
+  weaponTier: number,
+  mapRecommendedTier: number,
+  isBossTarget: boolean
+): number {
+  if (!isBossTarget || weaponTier >= mapRecommendedTier) return 1;
+  const gap = mapRecommendedTier - weaponTier;
+  return gap >= 2 ? 0.82 : 0.92;
+}
+
+function clampBossSingleHitDamage(e: EnemyEntity, dmg: number): number {
+  const isBossTarget = Boolean(ENEMIES[e.defId]?.isBoss || e.isBoss);
+  if (isBossTarget && e.maxHp > 0) {
+    return Math.min(dmg, Math.max(28, Math.round(e.maxHp * 0.18)));
+  }
+  return dmg;
+}
 
 export class CombatSystem {
   private lastLevelWarnTime = 0;
@@ -2659,7 +2713,7 @@ export class CombatSystem {
   damageResource(
     ctx: CombatContext,
     res: {
-      def: { dropItemId: string; dropQty: [number, number]; respawnSec: number };
+      def: { id?: string; biome?: BiomeId; dropItemId: string; dropQty: [number, number]; respawnSec: number };
       x: number;
       y: number;
       hp: number;
@@ -2680,16 +2734,70 @@ export class CombatSystem {
       res.respawnTimer = res.def.respawnSec;
       sfx.playMine(true);
       ctx.vfx.spawnPooled("mine-break", { x: res.x, y: res.y - 2 });
-      const [minQ, maxQ] = res.def.dropQty;
-      const qty = minQ + Math.floor(Math.random() * (maxQ - minQ + 1));
-      ctx.spawner.spawnItemLoot(res.x, res.y, res.def.dropItemId, qty);
+      const worldMapId = (ctx.world as { mapId?: MapId | null } | undefined)?.mapId ?? undefined;
+      const mapId: MapId = ctx.mapId ?? worldMapId ?? res.def.biome ?? "meadow";
+      const sourceId = res.def.id ?? "";
+      const restoredBiome = ctx.colorSys.unlockedWaypoints.size > 0;
+      const delegated =
+        Boolean(sourceId) &&
+        Boolean(getMapSourceLootTable(mapId, "mine", sourceId)) &&
+        Boolean(
+          ctx.onRequestAuthoritativeLoot?.({
+            mapId,
+            sourceKind: "mine",
+            sourceId,
+            x: res.x,
+            y: res.y,
+            restoredBiome,
+          })
+        );
+      let displayQty = 0;
+      if (!delegated) {
+        if (sourceId && getMapSourceLootTable(mapId, "mine", sourceId)) {
+          const minMapLevel = MAP_CATALOG[mapId].minLevel;
+          const outcome = rollMapSourceLoot({
+            mapId,
+            sourceKind: "mine",
+            sourceId,
+            playerLevel: Math.max(ctx.player.level, minMapLevel),
+            luck:
+              ctx.luckRating ??
+              derivePlayerLuckRating({
+                crit: ctx.player.crit,
+                elementBonus: ctx.player.elementBonus,
+                level: ctx.player.level,
+              }),
+            classId: ctx.player.classId,
+            restoredBiome,
+            pityCounters: ctx.pityCounters,
+          });
+          ctx.onPityCountersUpdated?.(outcome.pityCounters);
+          if (outcome.goldBonus > 0) {
+            ctx.spawner.spawnGoldLoot(res.x - 4, res.y + 4, outcome.goldBonus);
+          }
+          for (const d of outcome.drops) {
+            ctx.spawner.spawnItemLoot(res.x, res.y, d.itemId, d.qty, d.enhanceLevel);
+            displayQty += d.qty;
+          }
+        } else {
+          const [minQ, maxQ] = res.def.dropQty;
+          const qty = minQ + Math.floor(Math.random() * (maxQ - minQ + 1));
+          ctx.spawner.spawnItemLoot(res.x, res.y, res.def.dropItemId, qty);
+          displayQty = qty;
+        }
+      }
       ctx.stats.mined += 1;
       const completed = ctx.quests.recordEvent("mine_resource", res.def.dropItemId, 1);
       for (const q of completed) {
         sfx.playQuestComplete();
         ctx.notify(`Hoàn thành mục tiêu nhiệm vụ: ${q.title}! Quay về gặp NPC.`, "good");
       }
-      ctx.vfx.spawnDamageText(res.x, res.y - 10, `+${qty} ORE`, { color: "#ffe066" });
+      ctx.vfx.spawnDamageText(
+        res.x,
+        res.y - 10,
+        displayQty > 0 ? `+${displayQty} ORE` : "MINED!",
+        { color: "#ffe066" }
+      );
     } else {
       sfx.playMine(false);
     }
@@ -2709,7 +2817,7 @@ export class CombatSystem {
     hitStyle: PlayerHitStyle = poiseMult >= 1.55 ? "heavy" : poiseMult >= 1.25 ? "skill" : "light"
   ) {
     const idx = ctx.spawner.enemies.indexOf(e);
-    if (idx < 0) return;
+    if (idx < 0 || e.hp <= 0) return;
 
     if (ctx.isCoopGuest) {
       e.hitFlash = 0.13;
@@ -2764,7 +2872,23 @@ export class CombatSystem {
         : overLevelGap > 2
           ? Math.max(0.25, 1 - (overLevelGap - 2) * 0.07)
           : 1.0;
-    let mitigated = Math.max(2, Math.round(rawDamage * defMult * gapMult)) + decayChip;
+    const weaponInst = ctx.inv?.equipment?.weapon;
+    const weaponDef = weaponInst ? ITEMS[weaponInst.defId] : undefined;
+    const weaponTier = weaponDef ? getItemTier(weaponDef) : 1;
+    const activeMapId: MapId =
+      ctx.mapId ??
+      ((ctx.world as { mapId?: MapId | null } | undefined)?.mapId ?? undefined) ??
+      e.biome;
+    const mapRecommendedTier =
+      MAP_RECOMMENDED_TIER[activeMapId] ??
+      maxAllowedEquipTierForLevel(MAP_CATALOG[activeMapId]?.recommendedLevel ?? 1);
+    const weaponTierMult = computeRegionalWeaponTierMultiplier(
+      weaponTier,
+      mapRecommendedTier,
+      Boolean(edef?.isBoss || e.isBoss)
+    );
+    let mitigated =
+      Math.max(2, Math.round(rawDamage * defMult * gapMult * weaponTierMult)) + decayChip;
     if (e.vulnTime > 0) {
       mitigated = Math.round(mitigated * 1.38 * (hitStyle === "light" ? 1 : 1.2));
     }
@@ -2807,6 +2931,7 @@ export class CombatSystem {
       }
     }
 
+    mitigated = clampBossSingleHitDamage(e, mitigated);
     e.hp -= mitigated;
     e.hitFlash = 0.13;
     e.hurtTilt = 0.16;
@@ -2992,7 +3117,7 @@ export class CombatSystem {
       if (other === primary) continue;
       if (Math.hypot(other.x - primary.x, other.y - primary.y) <= radius + other.radius) {
         hitCount++;
-        other.hp -= splashDmg;
+        other.hp -= clampBossSingleHitDamage(other, splashDmg);
         other.hitFlash = 0.13;
         if (spreadAura && !other.element) {
           other.element = spreadAura;
@@ -3146,10 +3271,11 @@ export class CombatSystem {
     const spec = REACTION_BY_KEY.get(pair);
     const mult = spec?.atkMult ?? 1.5;
     const dmg = Math.max(4, Math.round(ctx.player.atk * mult * elemScale));
+    const appliedDmg = clampBossSingleHitDamage(e, dmg);
     const color = spec?.color ?? "#ffe066";
     const label = spec?.shortTag ?? "PHẢN ỨNG";
 
-    e.hp -= dmg;
+    e.hp -= appliedDmg;
     sfx.playReaction(a, b, fromPrism);
     ctx.onCoopReactionVfx?.({ x: e.x, y: e.y, tag: `${label}!`, color });
 
@@ -3183,7 +3309,10 @@ export class CombatSystem {
       });
     } else if (pair === "ice+nature") {
       // Kết Tinh Bào Tử (Cryo-Root): Root 1.8s (Boss slow 45% 2.5s) + %maxHP corrosion (capped 2.2x ATK)
-      const hpCorrosion = Math.min(Math.round(ctx.player.atk * 2.2), Math.round(e.maxHp * 0.06));
+      const hpCorrosion = clampBossSingleHitDamage(
+        e,
+        Math.min(Math.round(ctx.player.atk * 2.2), Math.round(e.maxHp * 0.06))
+      );
       e.hp -= hpCorrosion;
       e.rootTime = e.isBoss ? 0 : Math.max(e.rootTime, 1.8);
       e.slowTime = Math.max(e.slowTime, 2.8);
@@ -3203,7 +3332,7 @@ export class CombatSystem {
         if (other === e || chains >= 4) continue;
         if (Math.hypot(other.x - e.x, other.y - e.y) <= 72 + other.radius) {
           chains++;
-          other.hp -= Math.round(dmg * 0.85);
+          other.hp -= clampBossSingleHitDamage(other, Math.round(dmg * 0.85));
           other.critVulnTime = Math.max(other.critVulnTime, 5.0);
           if (!other.isBoss) other.stunTime = Math.max(other.stunTime, 0.4);
           other.hitFlash = 0.14;
@@ -3269,7 +3398,7 @@ export class CombatSystem {
         if (other === e || chains >= 4) continue;
         if (Math.hypot(other.x - e.x, other.y - e.y) <= 76 + other.radius) {
           chains++;
-          other.hp -= Math.round(dmg * 0.82);
+          other.hp -= clampBossSingleHitDamage(other, Math.round(dmg * 0.82));
           other.disruptTime = Math.max(other.disruptTime, 2.2);
           other.hitFlash = 0.14;
           ctx.vfx.spawnPooled("zap-hit", { x: other.x, y: other.y - 4 });
@@ -3314,7 +3443,7 @@ export class CombatSystem {
         if (other === e || chains >= 4) continue;
         if (Math.hypot(other.x - e.x, other.y - e.y) <= 74 + other.radius) {
           chains++;
-          other.hp -= Math.round(dmg * 0.8);
+          other.hp -= clampBossSingleHitDamage(other, Math.round(dmg * 0.8));
           other.hitFlash = 0.14;
           ctx.vfx.spawnPooled("zap-hit", { x: other.x, y: other.y - 4 });
           if (other.hp <= 0) this._killEnemy(ctx, other);
@@ -3482,7 +3611,7 @@ export class CombatSystem {
       ctx.vfx.spawnPooled("heal-burst", { x: ctx.player.x, y: ctx.player.y - 8, scale: 0.72 });
     }
 
-    ctx.vfx.spawnDamageText(e.x, e.y - 18, `${label} ${dmg}!`, {
+    ctx.vfx.spawnDamageText(e.x, e.y - 18, `${label} ${appliedDmg}!`, {
       crit: true,
       color,
     });
@@ -3543,22 +3672,96 @@ export class CombatSystem {
       maxLife: e.isBoss ? 1.4 : 0.7,
     });
 
+    const spawnedHiddenIds = new Set<string>();
+    let lootHandledByServer = false;
+    const worldMapId = (ctx.world as { mapId?: MapId | null } | undefined)?.mapId ?? undefined;
+    const mapId: MapId = ctx.mapId ?? worldMapId ?? e.biome;
+    const alreadyDefeatedBoss = e.isBoss
+      ? Boolean(ctx.defeatedBossIds?.has(e.defId)) || Boolean(ctx.defeatedBossIds?.has(`${mapId}:${e.defId}`))
+      : false;
+    const restoredBiome = ctx.colorSys.unlockedWaypoints.size > 0;
     if (edef) {
       ctx.onGainXp(edef.xp);
-      const [gMin, gMax] = edef.gold;
-      const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
-      ctx.spawner.spawnGoldLoot(e.x, e.y, gold);
+      const sourceKind: LootSourceKind = e.isBoss ? "boss" : "enemy";
+      lootHandledByServer = Boolean(
+        getMapSourceLootTable(mapId, sourceKind, e.defId) &&
+          ctx.onRequestAuthoritativeLoot?.({
+            mapId,
+            sourceKind,
+            sourceId: e.defId,
+            x: e.x,
+            y: e.y,
+            alreadyCleared: alreadyDefeatedBoss,
+            restoredBiome,
+          })
+      );
 
-      const drops = rollEnemyDropTable(e.defId, ctx.world.mapId ?? e.biome);
-      for (const d of drops) {
-        ctx.spawner.spawnItemLoot(e.x, e.y, d.itemId, d.qty, d.enhanceLevel);
-        const dropDef = ITEMS[d.itemId];
-        if (
-          dropDef &&
-          dropDef.category === "equipment" &&
-          (dropDef.rarity === "rare" || dropDef.rarity === "epic" || dropDef.rarity === "legendary")
-        ) {
-          ctx.notify(`Rơi trang bị [${RARITY_INFO[dropDef.rarity].label}] ${dropDef.name}!`, "epic");
+      if (!lootHandledByServer) {
+        const matrixTable = getMapSourceLootTable(mapId, sourceKind, e.defId);
+        if (matrixTable) {
+          const minMapLevel = MAP_CATALOG[mapId].minLevel;
+          const outcome = rollMapSourceLoot({
+            mapId,
+            sourceKind,
+            sourceId: e.defId,
+            playerLevel: Math.max(ctx.player.level, minMapLevel),
+            luck:
+              ctx.luckRating ??
+              derivePlayerLuckRating({
+                crit: ctx.player.crit,
+                elementBonus: ctx.player.elementBonus,
+                level: ctx.player.level,
+              }),
+            classId: ctx.player.classId,
+            alreadyCleared: alreadyDefeatedBoss,
+            restoredBiome,
+            pityCounters: ctx.pityCounters,
+          });
+          ctx.onPityCountersUpdated?.(outcome.pityCounters);
+          if (outcome.goldBonus > 0) {
+            ctx.spawner.spawnGoldLoot(e.x, e.y, outcome.goldBonus);
+          }
+          for (const d of outcome.drops) {
+            ctx.spawner.spawnItemLoot(e.x, e.y, d.itemId, d.qty, d.enhanceLevel);
+            const dropDef = ITEMS[d.itemId];
+            if (dropDef?.isHidden) {
+              spawnedHiddenIds.add(d.itemId);
+              sfx.playHiddenDrop();
+              ctx.vfx.spawnLive("pixtel/rainbow-burst", {
+                x: e.x,
+                y: e.y - 6,
+                priority: 6,
+                maxLife: 1.4,
+              });
+              ctx.vfx.spawnPooled("waypoint-pillar", { x: e.x, y: e.y });
+              ctx.notify(`✦ RƠI CỔ VẬT ẨN [${RARITY_INFO[dropDef.rarity].label}]: ${dropDef.name}!`, "epic");
+              ctx.onHiddenLootDropped?.(d.itemId, e.x, e.y);
+            } else if (
+              dropDef &&
+              dropDef.category === "equipment" &&
+              (dropDef.rarity === "rare" || dropDef.rarity === "epic" || dropDef.rarity === "legendary")
+            ) {
+              ctx.notify(`Rơi trang bị [${RARITY_INFO[dropDef.rarity].label}] ${dropDef.name}!`, "epic");
+            }
+          }
+        } else {
+          const [gMin, gMax] = edef.gold;
+          const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
+          ctx.spawner.spawnGoldLoot(e.x, e.y, gold);
+
+          const fallbackMapId = e.biome === "town" ? undefined : mapId === "town" ? undefined : mapId;
+          const drops = rollEnemyDropTable(e.defId, fallbackMapId);
+          for (const d of drops) {
+            ctx.spawner.spawnItemLoot(e.x, e.y, d.itemId, d.qty, d.enhanceLevel);
+            const dropDef = ITEMS[d.itemId];
+            if (
+              dropDef &&
+              dropDef.category === "equipment" &&
+              (dropDef.rarity === "rare" || dropDef.rarity === "epic" || dropDef.rarity === "legendary")
+            ) {
+              ctx.notify(`Rơi trang bị [${RARITY_INFO[dropDef.rarity].label}] ${dropDef.name}!`, "epic");
+            }
+          }
         }
       }
     }
@@ -3577,23 +3780,25 @@ export class CombatSystem {
     }
 
     if (e.isBoss) {
-      const alreadyDefeated = ctx.defeatedBossIds?.has(e.defId) ?? false;
-      const hiddenDrops = rollBossHiddenDrops(e.defId, alreadyDefeated);
-      for (const hd of hiddenDrops) {
-        ctx.spawner.spawnItemLoot(e.x, e.y, hd.itemId, hd.qty, hd.enhanceLevel);
-        const hDef = ITEMS[hd.itemId];
-        sfx.playHiddenDrop();
-        ctx.vfx.spawnLive("pixtel/rainbow-burst", {
-          x: e.x,
-          y: e.y - 6,
-          priority: 6,
-          maxLife: 1.4,
-        });
-        ctx.vfx.spawnPooled("waypoint-pillar", { x: e.x, y: e.y });
-        if (hDef) {
-          ctx.notify(`✦ RƠI CỔ VẬT ẨN [${RARITY_INFO[hDef.rarity].label}]: ${hDef.name}!`, "epic");
+      if (!lootHandledByServer) {
+        const hiddenDrops = rollBossHiddenDrops(e.defId, alreadyDefeatedBoss);
+        for (const hd of hiddenDrops) {
+          if (spawnedHiddenIds.has(hd.itemId)) continue;
+          ctx.spawner.spawnItemLoot(e.x, e.y, hd.itemId, hd.qty, hd.enhanceLevel);
+          const hDef = ITEMS[hd.itemId];
+          sfx.playHiddenDrop();
+          ctx.vfx.spawnLive("pixtel/rainbow-burst", {
+            x: e.x,
+            y: e.y - 6,
+            priority: 6,
+            maxLife: 1.4,
+          });
+          ctx.vfx.spawnPooled("waypoint-pillar", { x: e.x, y: e.y });
+          if (hDef) {
+            ctx.notify(`✦ RƠI CỔ VẬT ẨN [${RARITY_INFO[hDef.rarity].label}]: ${hDef.name}!`, "epic");
+          }
+          ctx.onHiddenLootDropped?.(hd.itemId, e.x, e.y);
         }
-        ctx.onHiddenLootDropped?.(hd.itemId, e.x, e.y);
       }
       ctx.defeatedBossIds?.add(e.defId);
 

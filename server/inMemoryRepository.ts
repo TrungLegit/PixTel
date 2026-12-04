@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { SaveDataV2 } from "../src/data/types";
+import type { LootSourceKind, MapId, SaveDataV2 } from "../src/data/types";
 import { sanitizeSaveData } from "../src/systems/saveSystem";
 import {
   MAIL_MAX_MESSAGES,
@@ -18,12 +18,16 @@ import {
   PlayerDataError,
   type AdminAuditInput,
   type ClaimMailTxInput,
+  type CommitLootRollInput,
   type DeliverMailInput,
   type ItemAuditInput,
+  type LootRollResult,
   type PlayerDataRepository,
+  type PlayerLootPityState,
   type PlayerProfileSummary,
   type PlayerSaveRecord,
   type PlayerSocialData,
+  type PublicLeaderboardPlayerEntry,
   type SocialContact,
   type SystemEventInput,
 } from "./playerDataRepository";
@@ -51,6 +55,15 @@ export class InMemoryPlayerDataRepository implements PlayerDataRepository {
   readonly itemAuditLogs: ItemAuditLogEntry[] = [];
   readonly adminAuditLogs: AdminAuditLogEntry[] = [];
   readonly systemEvents: SystemEventRecord[] = [];
+  readonly lootStates = new Map<string, PlayerLootPityState>();
+  readonly lootIdempotency = new Map<string, { requestHash: string; result: LootRollResult }>();
+  readonly lootLogs: Array<{
+    rollId: string;
+    userId: string;
+    mapId: MapId;
+    sourceKind: LootSourceKind;
+    sourceId: string;
+  }> = [];
 
   seedUser(userId: string, username: string, role: StaffRole = "player", save?: SaveDataV2) {
     this.profiles.set(userId, { username, createdAt: new Date().toISOString() });
@@ -69,6 +82,39 @@ export class InMemoryPlayerDataRepository implements PlayerDataRepository {
 
   async getUsername(userId: string): Promise<string | null> {
     return this.profiles.get(userId)?.username ?? null;
+  }
+
+  async getAccountCreatedAt(userId: string): Promise<string | null> {
+    return this.profiles.get(userId)?.createdAt ?? null;
+  }
+
+  async getPublicPlayerLeaderboard(limit = 25): Promise<PublicLeaderboardPlayerEntry[]> {
+    const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(50, Math.floor(limit))) : 25;
+    const bestByUser = new Map<string, PublicLeaderboardPlayerEntry>();
+    for (const [saveKey, rec] of this.saves.entries()) {
+      const userId = saveKey.split(":")[0] ?? "";
+      const username = this.profiles.get(userId)?.username;
+      if (!username) continue;
+      const level = Math.max(1, Math.min(100, Math.floor(rec.save.player.level ?? 1)));
+      const xp = Math.max(0, Math.floor(rec.save.player.xp ?? 0));
+      const classId = rec.save.classId ?? "prism_knight";
+      const bossKills = Array.isArray(rec.save.defeatedBossIds) ? rec.save.defeatedBossIds.length : 0;
+      const score = level * 1000 + bossKills * 250 + Math.min(999, xp);
+      const prev = bestByUser.get(username.toLowerCase());
+      if (!prev || score > prev.score) {
+        bestByUser.set(username.toLowerCase(), {
+          username,
+          classId,
+          level,
+          score,
+          bossKills,
+          metricLabel: bossKills > 0 ? `Lực chiến · ${bossKills} Boss` : "Cấp & XP",
+        });
+      }
+    }
+    return Array.from(bestByUser.values())
+      .sort((a, b) => b.level - a.level || b.score - a.score || a.username.localeCompare(b.username, "en"))
+      .slice(0, safeLimit);
   }
 
   async isUsernameAvailable(username: string): Promise<boolean> {
@@ -127,9 +173,80 @@ export class InMemoryPlayerDataRepository implements PlayerDataRepository {
   }
 
   async cleanupExpiredIdempotencyKeys(): Promise<number> {
-    const count = this.saveIdempotency.size;
+    const count = this.saveIdempotency.size + this.lootIdempotency.size;
     this.saveIdempotency.clear();
+    this.lootIdempotency.clear();
     return count;
+  }
+
+  async getLootPityState(userId: string, characterSlot = 1): Promise<PlayerLootPityState> {
+    const state = this.lootStates.get(`${userId}:${characterSlot}`);
+    if (!state) {
+      return {
+        pityCounters: {},
+        totalRolls: 0,
+        updatedAt: new Date(0).toISOString(),
+      };
+    }
+    return structuredClone(state);
+  }
+
+  async getLootRollByIdempotency(
+    userId: string,
+    idempotencyKey: string,
+    requestHash: string
+  ): Promise<LootRollResult | null> {
+    const cached = this.lootIdempotency.get(`${userId}:${idempotencyKey}`);
+    if (!cached) return null;
+    if (cached.requestHash !== requestHash) {
+      throw new PlayerDataError("Idempotency-Key đã được dùng cho yêu cầu loot khác.", 409);
+    }
+    return structuredClone(cached.result);
+  }
+
+  async commitLootRoll(input: CommitLootRollInput): Promise<LootRollResult> {
+    const idemKey = `${input.userId}:${input.idempotencyKey}`;
+    const existing = this.lootIdempotency.get(idemKey);
+    if (existing) {
+      if (existing.requestHash !== input.requestHash) {
+        throw new PlayerDataError("Idempotency-Key đã được dùng cho yêu cầu loot khác.", 409);
+      }
+      return structuredClone(existing.result);
+    }
+    const stateKey = `${input.userId}:${input.characterSlot}`;
+    const prev = this.lootStates.get(stateKey);
+    const updatedAt = new Date().toISOString();
+    const nextState: PlayerLootPityState = {
+      pityCounters: { ...input.nextPityCounters },
+      totalRolls: (prev?.totalRolls ?? 0) + 1,
+      updatedAt,
+    };
+    this.lootStates.set(stateKey, nextState);
+    const rollId = randomUUID();
+    this.lootLogs.push({
+      rollId,
+      userId: input.userId,
+      mapId: input.mapId,
+      sourceKind: input.sourceKind,
+      sourceId: input.sourceId,
+    });
+    const result: LootRollResult = {
+      rollId,
+      mapId: input.mapId,
+      sourceKind: input.sourceKind,
+      sourceId: input.sourceId,
+      drops: structuredClone(input.drops),
+      goldBonus: input.goldBonus,
+      pityCounters: { ...nextState.pityCounters },
+      totalRolls: nextState.totalRolls,
+      updatedAt,
+      serverAuthoritative: true,
+    };
+    this.lootIdempotency.set(idemKey, {
+      requestHash: input.requestHash,
+      result: structuredClone(result),
+    });
+    return result;
   }
 
   async getSocialData(userId: string): Promise<PlayerSocialData> {

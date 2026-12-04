@@ -4,13 +4,14 @@ import {
   STORAGE_CHEST_POS,
   TILE_SIZE,
   TOWN_NOTICE_BOARD_POS,
-  TOWN_NPCS,
   WAYPOINTS,
 } from "../data/worldConfig";
 import { ITEMS } from "../data/items";
 import { LORE_TABLETS } from "../data/lore";
 import { EXPANSION_MAPS, MAP_CATALOG, type MapPortalDefinition, type MapWaypointDefinition } from "../data/maps";
+import { getPortalUnlockRule } from "../data/portalRules";
 import { TRIAL_SHRINES } from "../data/progression";
+import { getNpcsForMap } from "../data/regionalNpcs";
 import type { MapId, LoreTabletDef, NpcDef, WaypointDef } from "../data/types";
 import type { ChestEntity, GroundLootEntity } from "./entities";
 import type { ColorRestorationSystem } from "../graphics/colorRestoration";
@@ -46,8 +47,21 @@ export function findNearestInteractable(
   postgameUnlocked = false,
   activeMapId?: MapId,
   unlockedMapWaypoints: ReadonlySet<string> = new Set(),
-  noticeBoardRead = false
+  unlockedPortalIdsOrNoticeRead: ReadonlySet<string> | boolean = new Set(),
+  noticeBoardReadOrPortals: boolean | ReadonlySet<string> = false
 ): InteractableTarget | null {
+  const unlockedPortalIds: ReadonlySet<string> =
+    typeof unlockedPortalIdsOrNoticeRead !== "boolean"
+      ? unlockedPortalIdsOrNoticeRead
+      : typeof noticeBoardReadOrPortals !== "boolean"
+        ? noticeBoardReadOrPortals
+        : new Set();
+  const noticeBoardRead =
+    typeof noticeBoardReadOrPortals === "boolean"
+      ? noticeBoardReadOrPortals
+      : typeof unlockedPortalIdsOrNoticeRead === "boolean"
+        ? unlockedPortalIdsOrNoticeRead
+        : false;
   let best: InteractableTarget | null = null;
   let bestScore = Infinity;
 
@@ -65,13 +79,22 @@ export function findNearestInteractable(
       const y = portal.y;
       const dist = Math.hypot(px - x, py - y);
       const destination = MAP_CATALOG[portal.toMapId];
+      const rule = getPortalUnlockRule(portal.id);
+      const isGateSealed = Boolean(
+        rule && (rule.alwaysCheckRequirements || !unlockedPortalIds.has(portal.id))
+      );
+      const prompt = !isGateSealed || !rule
+        ? `[F] Đi đến ${destination.name}`
+        : rule.alwaysCheckRequirements
+          ? `[F] ⚔️ Thẩm Định & Vào ${destination.name} (Lv${rule.minLevel}+)`
+          : `[F] 🔒 Mở ${rule.title} → ${destination.name}`;
       consider(
         {
           kind: "portal",
           portal,
           x,
           y,
-          prompt: `[F] Đi đến ${destination.name}`,
+          prompt,
           dist,
         },
         -8
@@ -101,18 +124,19 @@ export function findNearestInteractable(
       );
     }
   }
-  if (!isExpansionMap) {
-  // 1. Town NPCs
-  for (const npc of TOWN_NPCS) {
+  // 1. Active-map NPCs (Origin Town + 10 Functional Regional Specialists)
+  for (const npc of getNpcsForMap(activeMapId ?? "town")) {
     const x = npc.tx * TILE_SIZE + 8;
     const y = npc.ty * TILE_SIZE + 8;
     const dist = Math.hypot(px - x, py - y);
     consider(
-      { kind: "npc", npc, x, y, prompt: `[F] Nói chuyện: ${npc.name}`, dist },
+      { kind: "npc", npc: npc as unknown as NpcDef, x, y, prompt: `[F] Nói chuyện: ${npc.name}`, dist },
       0
     );
   }
 
+  const isTownMap = !activeMapId || activeMapId === "town";
+  if (isTownMap) {
   // 2. Class Altar
   {
     const x = CLASS_ALTAR_POS.tx * TILE_SIZE + 8;
@@ -149,7 +173,7 @@ export function findNearestInteractable(
     const y = GACHA_ALTAR_POS.ty * TILE_SIZE + 8;
     const dist = Math.hypot(px - x, py - y);
     consider(
-      { kind: "gacha_altar", x, y, prompt: `[F] ★ Đài Rương Gacha Mùa [G]`, dist },
+      { kind: "gacha_altar", x, y, prompt: `[F] ★ Đài Rương Gacha Mùa [K]`, dist },
       1
     );
   }
@@ -173,9 +197,12 @@ export function findNearestInteractable(
       6
     );
   }
+  }
 
+  if (!isExpansionMap) {
   // 3. Chroma Waypoints
   for (const wp of WAYPOINTS) {
+    if (activeMapId && wp.biome !== activeMapId) continue;
     const x = wp.tx * TILE_SIZE + 8;
     const y = wp.ty * TILE_SIZE + 8;
     const dist = Math.hypot(px - x, py - y);
@@ -196,6 +223,7 @@ export function findNearestInteractable(
 
   // 3b. Ancient Lore Tablets (Bia Ký Lăng Kính)
   for (const lore of LORE_TABLETS) {
+    if (activeMapId && lore.biome !== activeMapId) continue;
     const x = lore.tx * TILE_SIZE + 8;
     const y = lore.ty * TILE_SIZE + 8;
     const dist = Math.hypot(px - x, py - y);

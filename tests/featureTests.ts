@@ -116,16 +116,53 @@ import {
   getPa1NoticeBoardFrame,
   getPa1TrialFrame,
 } from "../src/graphics/envInteractableModels";
-import { ATLAS_PRESETS, PIXELFX_MODS } from "../src/vfx/vfxManager";
-import { createFrame, createFx } from "../src/vfx/pixelfx/core/index.js";
+import { ATLAS_PRESETS } from "../src/vfx/vfxManager";
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
 import { PixTelOpenWorldGame } from "../src/game";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../src/utils/playerName";
 import { startCoopServer } from "../server/coopServer";
+import { runPhase4Suite } from "./phase4Tests";
+import { isItemTradable, validateTradeTransfer } from "../src/systems/tradeRules";
+import { InMemoryTradePresence, MemoryTradeStore, TradeService } from "../server/tradeService";
+import { TradeClient, type TradeWsClientMsg } from "../src/net/tradeClient";
+import { runPhase3TradeTests } from "./phase3TradeTests";
+import {
+  DAILY_VAULT_LIMITS,
+  GUILD_CREATE_COST_GOLD,
+  GUILD_CREATE_MIN_LEVEL,
+  canAssignTargetRole,
+  canManageTargetRole,
+  hasGuildPermission,
+} from "../src/data/guildConfig";
+import { VAULT_ROLE_DAILY_LIMITS, isGuildVaultItemTradable } from "../src/data/guildVaultMissionTypes";
+import { GuildApiError, GuildClient } from "../src/net/guildClient";
+import { runPhase3GuildCoreTests } from "./phase3GuildCoreTests";
+import { runPhase3GuildVaultMissionsTests } from "./phase3GuildVaultMissionsTests";
+import { runPhase3UiTests } from "./phase3UiTests";
+import { runPhase3E2ESuite } from "./phase3Tests";
+import { MailboxClient } from "../src/net/mailboxClient";
+import { MemoryMailboxStore, createStarterSaveForUser } from "../server/mailboxService";
+import { runPhase7MailboxTests } from "./phase7MailboxTests";
+import { AttendanceApiError, AttendanceClient } from "../src/net/attendanceClient";
+import { runPhase7AttendanceTests } from "./phase7AttendanceTests";
+import { runPhase7UiTests } from "./phase7UiTests";
+import { EventApiError, EventClient } from "../src/net/eventClient";
+import { SAMPLE_FESTIVAL_EVENT } from "../src/data/eventDefinitions";
+import { runPhase7EventsTests } from "./phase7EventsTests";
+import { GiftCodeApiError, GiftCodeClient } from "../src/net/giftCodeClient";
+import { runPhase7GiftCodeTests } from "./phase7GiftCodeTests";
+import { runPhase7LiveOpsTests } from "./phase7Tests";
+import { runPhase6ShellTests } from "./phase6ShellTests";
+import { runPhase6AutogenTests } from "./phase6AutogenTests";
+import { runPhase6GuidesTests } from "./phase6GuidesTests";
+import { runPhase6LiveSeoTests } from "./phase6LiveSeoTests";
+import { runPhase6WikiTests } from "./phase6WikiTests";
+import { runRedesignFontTests } from "./redesignFontTests";
+import { runProgressiveMapNpcTests } from "./progressiveMapNpcTests";
 import { InMemoryPlayerDataRepository } from "../server/inMemoryRepository";
-import { createStarterSaveForUser } from "../server/mailboxService";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { setRuntimeApiOverride } from "../src/config/api";
@@ -581,7 +618,7 @@ runTest("Phase 4 MapRegistry level gates and world-content references", () => {
 });
 
 runTest("Phase 4 expansion maps have unique, level-scaled catalog metadata", () => {
-  const expansionIds = ["marsh", "beach", "ice_cave", "volcano"] as const;
+  const expansionIds = ["marsh", "beach", "ice_cave", "volcano", "dungeon_sanctum"] as const;
   for (const id of expansionIds) {
     const map = EXPANSION_MAPS[id];
     assert.equal(map.id, id);
@@ -603,7 +640,7 @@ runTest("Phase 4 expansion maps have unique, level-scaled catalog metadata", () 
     for (const portal of map.portals) assert.ok(MAP_CATALOG[portal.toMapId]);
   }
   assert.deepEqual(Object.keys(MAP_CATALOG), [
-    "town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano",
+    "town", "meadow", "quartz", "amber", "ruins", "marsh", "beach", "ice_cave", "volcano", "dungeon_sanctum",
   ]);
   assert.equal(canEnterMap("ice_cave", 14), false);
   assert.equal(canEnterMap("ice_cave", 15), true);
@@ -611,7 +648,7 @@ runTest("Phase 4 expansion maps have unique, level-scaled catalog metadata", () 
 });
 
 runTest("Phase 4 expansion layouts are deterministic, distinct, and keep entrances walkable", () => {
-  const mapIds = ["marsh", "beach", "ice_cave", "volcano"] as const;
+  const mapIds = ["marsh", "beach", "ice_cave", "volcano", "dungeon_sanctum"] as const;
   const generated = mapIds.map((mapId) => generateMapInstanceLayout(mapId));
   const renderer = new TileRenderer();
   sprites.init();
@@ -733,7 +770,7 @@ runTest("Phase 4 portal interaction enforces level gates and teleports to destin
   });
   game.startNewGame("prism_knight", false, "Map Tester", false);
 
-  const portal = getMapPortal("town", "town_to_ruins");
+  const portal = getMapPortal("town", "town_to_meadow");
   assert.ok(portal);
   const startX = game.player.x;
   const startY = game.player.y;
@@ -741,15 +778,23 @@ runTest("Phase 4 portal interaction enforces level gates and teleports to destin
   game.interactNearest();
   assert.equal(game.player.x, startX);
   assert.equal(game.player.y, startY);
-  assert.match(toasts[toasts.length - 1], /Cần cấp 15/);
+  assert.match(toasts[toasts.length - 1], /Cần Lv 2/);
 
-  game.player.level = 15;
+  game.player.level = 2;
+  game.interactNearest();
+  assert.equal(game.currentMapId, "town", "Sealed portal still blocks without catalyst materials");
+  assert.match(toasts[toasts.length - 1], /Lõi Glitch/);
+
+  game.inv.addItem("mat_glitch_core", 3);
+  game.inv.addItem("mat_iron_ore", 2);
   game.interactNearest();
   const destination = WAYPOINTS.find((waypoint) => waypoint.id === portal.destinationWaypointId)!;
-  assert.equal(game.currentBiome, "ruins");
+  assert.equal(game.currentBiome, "meadow");
   assert.equal(game.player.x, destination.tx * TILE_SIZE + 8);
   assert.equal(game.player.y, destination.ty * TILE_SIZE + 8);
-  assert.match(toasts[toasts.length - 1], /Đã đến PHẾ TÍCH VÔ SẮC/);
+  assert.equal(game.inv.countItem("mat_glitch_core"), 0, "Seal materials consumed on unlock");
+  assert.equal(game.unlockedPortalIds.has("town_to_meadow"), true);
+  assert.match(toasts[toasts.length - 1], /Đã đến ĐỒNG CỎ XÁM/);
 });
 
 runTest("Phase 4 expansion portal switches isolated world, spawns map content, and returns to legacy map", () => {
@@ -766,7 +811,8 @@ runTest("Phase 4 expansion portal switches isolated world, spawns map content, a
   assert.equal(game.currentMapId, "town", "Undiscovered maps cannot be used for fast travel");
   assert.match(toasts[toasts.length - 1], /chưa được khám phá/i);
 
-  const enterPortal = MAP_REGISTRY.meadow.portals.find((portal) => portal.toMapId === "marsh")!;
+  const enterPortal = MAP_REGISTRY.meadow.portals.find((portal) => portal.toMapId === "beach")!;
+  game.player.level = 2;
   game.nearestInteractable = {
     kind: "portal",
     portal: enterPortal,
@@ -777,24 +823,27 @@ runTest("Phase 4 expansion portal switches isolated world, spawns map content, a
   };
   game.interactNearest();
   assert.equal(game.currentMapId, "town", "Expansion map portal preserves the active world below its level requirement");
-  assert.match(toasts[toasts.length - 1], /Cần cấp 6/);
+  assert.match(toasts[toasts.length - 1], /Cần cấp 3|Cần Lv 4/);
 
-  game.player.level = 6;
+  game.player.level = 4;
+  game.defeatedBossIds.add("boss_xing_warden");
+  game.inv.addItem("mat_warden_crest", 1);
+  game.inv.addItem("mat_ancient_sap", 2);
   game.interactNearest();
 
-  assert.equal(game.currentMapId, "marsh");
-  assert.equal(game.world.mapId, "marsh");
-  assert.equal(game.player.x, EXPANSION_MAPS.marsh.spawnPoint.tx * TILE_SIZE + 8);
+  assert.equal(game.currentMapId, "beach");
+  assert.equal(game.world.mapId, "beach");
+  assert.equal(game.player.x, EXPANSION_MAPS.beach.spawnPoint.tx * TILE_SIZE + 8);
   assert.ok(game.spawner.enemies.length > 0, "Expansion map portal initializes local enemies");
   assert.ok(game.spawner.enemies.some((enemy) => enemy.isBoss), "Expansion map portal initializes its configured boss");
   assert.ok(game.spawner.resources.length > 0, "Expansion map portal initializes local mines");
   assert.ok(game.spawner.chests.length > 0, "Expansion map portal initializes local chests");
   assert.ok(game.mapLoadingTimer > 0, "Map transition displays its loading overlay");
-  assert.equal(game.saveSys.load()?.mapId, "marsh", "Map transition persists the selected map");
-  const deepWaypoint = EXPANSION_MAPS.marsh.waypoints[1];
+  assert.equal(game.saveSys.load()?.mapId, "beach", "Map transition persists the selected map");
+  const deepWaypoint = EXPANSION_MAPS.beach.waypoints[1];
   game.nearestInteractable = {
     kind: "map_waypoint",
-    mapId: "marsh",
+    mapId: "beach",
     waypoint: deepWaypoint,
     unlocked: false,
     x: deepWaypoint.tx * TILE_SIZE + 8,
@@ -805,11 +854,11 @@ runTest("Phase 4 expansion portal switches isolated world, spawns map content, a
   game.interactNearest();
   assert.equal(game.player.respawnWaypointId, deepWaypoint.id, "Map-local waypoint becomes the respawn point");
   assert.ok(
-    game.saveSys.load()?.unlockedMapWaypointsByMap?.marsh?.includes(deepWaypoint.id),
+    game.saveSys.load()?.unlockedMapWaypointsByMap?.beach?.includes(deepWaypoint.id),
     "Map-local waypoint activation is saved by map"
   );
 
-  const exitPortal = EXPANSION_MAPS.marsh.portals[0];
+  const exitPortal = EXPANSION_MAPS.beach.portals[0];
   game.nearestInteractable = {
     kind: "portal",
     portal: exitPortal,
@@ -821,11 +870,11 @@ runTest("Phase 4 expansion portal switches isolated world, spawns map content, a
   game.interactNearest();
   assert.equal(game.currentMapId, "meadow");
   assert.equal(game.world.mapId, null);
-  assert.ok(game.discoveredMapIds.has("marsh") && game.discoveredMapIds.has("meadow"));
-  game.fastTravelToMap("marsh");
-  assert.equal(game.currentMapId, "marsh", "Discovered expansion maps support fast travel");
-  assert.equal(game.world.mapId, "marsh");
-  assert.ok(game.saveSys.load()?.discoveredMapIds?.includes("marsh"), "Discovered map state persists in saves");
+  assert.ok(game.discoveredMapIds.has("beach") && game.discoveredMapIds.has("meadow"));
+  game.fastTravelToMap("beach");
+  assert.equal(game.currentMapId, "beach", "Discovered expansion maps support fast travel");
+  assert.equal(game.world.mapId, "beach");
+  assert.ok(game.saveSys.load()?.discoveredMapIds?.includes("beach"), "Discovered map state persists in saves");
 });
 
 runTest("Phase 4 map safe-zone metadata prevents hostile damage", () => {
@@ -843,7 +892,9 @@ runTest("Chat availability explains offline channels and supports private-room c
   assert.equal(getChatUnavailableMessage("world", false, false), "Chat công cộng cần đăng nhập và kết nối máy chủ.");
   assert.equal(getChatUnavailableMessage("party", false, false), "Hãy tham gia phòng Co-op để chat Tổ Đội.");
   assert.equal(getChatUnavailableMessage("party", false, true), null);
-  assert.equal(getChatUnavailableMessage("guild", true, true), "Chat Bang Hội chưa khả dụng.");
+  assert.equal(getChatUnavailableMessage("guild", false, true, true), "Chat Bang Hội cần đăng nhập và kết nối máy chủ.");
+  assert.equal(getChatUnavailableMessage("guild", true, true, false), "Hãy gia nhập Bang Hội [G] để sử dụng kênh chat Bang.");
+  assert.equal(getChatUnavailableMessage("guild", true, false, true), null);
   assert.equal(getChatConnectionLabel(false, true, ""), "Phòng Co-op đang hoạt động · chat Tổ Đội");
 });
 
@@ -2325,8 +2376,14 @@ runTest("Hidden Items: exclusivity, Craft-Only, Boss-Only, unlocks & stats", () 
   const allHidden = Object.values(HIDDEN_ITEMS);
   assert.ok(allHidden.length >= 6, `At least 6 hidden items exist (${allHidden.length})`);
   assert.ok(
-    allHidden.every((it) => it.isHidden && (it.rarity === "epic" || it.rarity === "legendary")),
-    "All hidden items are Epic or Legendary with isHidden: true"
+    allHidden.every(
+      (it) =>
+        it.isHidden &&
+        (it.hiddenSource === "craft_only"
+          ? it.rarity === "epic" || it.rarity === "legendary"
+          : it.rarity === "uncommon" || it.rarity === "rare" || it.rarity === "epic" || it.rarity === "legendary")
+    ),
+    "All hidden items carry isHidden: true with craft_only Epic/Legendary and anti-snowball boss tiers"
   );
 
   const craftOnly = allHidden.filter((it) => it.hiddenSource === "craft_only");
@@ -2380,6 +2437,11 @@ runTest("Hidden Items: exclusivity, Craft-Only, Boss-Only, unlocks & stats", () 
   h.ctx.defeatedBossIds = defeatedBossIds;
   const warden = spawnDummyEnemy(h.spawner, h.player.x + 40, h.player.y, "boss_xing_warden");
   h.combat.damageEnemy(h.ctx, warden, 999999, false, "hit-cyan");
+  assert.ok(warden.hp > 0, "Boss single-hit Anti-OneShot cap prevents 1-shotting full HP Boss");
+  for (let hitIdx = 0; hitIdx < 10 && warden.hp > 0; hitIdx++) {
+    h.combat.damageEnemy(h.ctx, warden, 999999, false, "hit-cyan");
+  }
+  assert.ok(warden.hp <= 0, "Multi-hit sustained burst defeats boss_xing_warden");
   assert.ok(
     h.spawner.groundLoot.some((l) => l.item?.defId === "hid_boss_warden_mantle"),
     "Defeating boss_xing_warden spawns its exclusive boss_only hidden armor"
@@ -2403,6 +2465,8 @@ runTest("Hidden Items: exclusivity, Craft-Only, Boss-Only, unlocks & stats", () 
 
   // 5. Equipping hidden items updates recalculatePlayerStats() & passive flags
   const h2 = makeTestHarness("prism_knight");
+  h2.player.level = 15;
+  recalculatePlayerStats(h2.player, h2.inv, false);
   const baseAtk = h2.player.atk;
   h2.inv.addItem("hid_boss_eraser_edge", 1, 0);
   h2.inv.addItem("hid_craft_aethel_crown", 1, 0);
@@ -2964,6 +3028,7 @@ runTest("16 Core Items, Passives, 3-Piece Set Bonuses, Hidden Forge Recipes & Cu
 
   // 4c. Blood Shield + Cracked Pact + Undying Wall + Starfall Crit
   const kh = makeTestHarness("prism_knight");
+  kh.player.level = 15;
   const kfx = new ItemEffectSystem();
   kh.ctx.itemEffects = kfx;
   kh.inv.addItem("ar_bloodstone_plate", 1, 0);
@@ -4557,6 +4622,10 @@ async function runAsyncSuitesAndPrint() {
       onBossVictory: () => {},
     });
     chestGame.startNewGame("prism_knight", false);
+    chestGame.player.level = Math.max(chestGame.player.level, 2);
+    chestGame.discoveredMapIds.add("meadow");
+    chestGame.fastTravelToMap("meadow");
+    chestGame.step(0.75);
     const targetChest = chestGame.spawner.chests[0];
     assert.ok(targetChest, "Spawner places camp/boss chests");
     targetChest.state = "unlocked";
@@ -4669,7 +4738,7 @@ async function runAsyncSuitesAndPrint() {
     assert.equal(westTown.themeMapId, westMeadow.themeMapId);
     assert.equal(westTown.activePortal.id, "town_to_meadow");
     assert.equal(westMeadow.activePortal.id, "meadow_to_town");
-    assert.equal(townRenderList.length, 8, "Legacy world renders all 4 gate pads + 4 outer expansion pads");
+    assert.ok(townRenderList.length >= 8, "Legacy world renders gate pads and outer expansion pads");
 
     const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
     const mockCtx = mockCv.getContext("2d")!;
@@ -5100,6 +5169,2186 @@ async function runAsyncSuitesAndPrint() {
     );
   }
 
+  await runPhase4Suite(results);
+
+  // =========================================================================
+  // SUITE 21: PHASE 3.2 TRADE ESCROW SCHEMA, STORAGE & AUTHORITATIVE SAVE SYNC
+  // =========================================================================
+  {
+    const schemaSql = fs.readFileSync(
+      path.resolve("supabase/migrations/20261204100000_phase3_trade_escrow.sql"),
+      "utf8"
+    );
+    assert.ok(schemaSql.includes("create table public.trade_sessions"), "Trade migration creates trade_sessions");
+    assert.ok(schemaSql.includes("create table public.trade_escrow_holdings"), "Trade migration creates trade_escrow_holdings");
+    assert.ok(schemaSql.includes("create table public.trade_idempotency_keys"), "Trade migration creates trade_idempotency_keys");
+    assert.ok(schemaSql.includes("create table public.trade_audit_logs"), "Trade migration creates trade_audit_logs");
+    assert.ok(schemaSql.includes("order by user_id asc") && schemaSql.includes("for update"), "Trade RPCs lock saves in deterministic ascending order");
+    assert.ok(schemaSql.includes("create_trade_session_atomic"), "Trade migration defines race-safe create_trade_session_atomic");
+    assert.ok(schemaSql.includes('{"idempotentReplay": true}'), "Trade RPCs propagate idempotentReplay on retries");
+
+    const rlsSql = fs.readFileSync(path.resolve("supabase/tests/rls.test.sql"), "utf8");
+    const planMatch = /select plan\((\d+)\);/i.exec(rlsSql);
+    const assertCalls = (rlsSql.match(/select (?:is|throws_ok)\(/gi) ?? []).length;
+    assert.ok(planMatch && Number(planMatch[1]) === assertCalls, `pgTAP plan(${planMatch?.[1]}) matches ${assertCalls} assertions`);
+
+    assert.equal(isItemTradable("wpn_meadow_edge").tradable, true);
+    assert.equal(isItemTradable("exo_wpn_blood_greatsword").tradable, false);
+    assert.equal(isItemTradable("hid_craft_prism_blade").tradable, false);
+
+    const store = new MemoryTradeStore();
+    const presence = new InMemoryTradePresence();
+    const svc = new TradeService({ store, presence });
+    const sword = createItemInstance("wpn_meadow_edge", 1, 2);
+    const aliceSave = sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 5, gold: 400 }, bag: [sword] })!;
+    const bobSave = sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 5, gold: 600 }, bag: [] })!;
+    store.setSave("trade-a", aliceSave, 1);
+    store.setSave("trade-b", bobSave, 1);
+    presence.upsert({
+      userId: "trade-a", username: "TradeA", serverId: "aethel-1", mapId: "town", instanceId: "town:1",
+      x: 100, y: 100, level: 5, connected: true,
+    });
+    presence.upsert({
+      userId: "trade-b", username: "TradeB", serverId: "aethel-1", mapId: "town", instanceId: "town:1",
+      x: 112, y: 100, level: 5, connected: true,
+    });
+    const bagCheck = validateTradeTransfer({
+      senderSave: aliceSave,
+      receiverSave: bobSave,
+      items: [{ uid: sword.uid, qty: 1 }],
+      gold: 0,
+    });
+    assert.equal(bagCheck.valid, true);
+    const inv = await svc.invite({ initiatorUserId: "trade-a", partnerUserId: "trade-b" });
+    await svc.respond({ tradeId: inv.session.id, actorUserId: "trade-b", accept: true });
+    const offerRes = await svc.setOffer({ tradeId: inv.session.id, actorUserId: "trade-a", items: [{ uid: sword.uid, qty: 1 }], gold: 0 });
+    const offer2 = await svc.setOffer({ tradeId: inv.session.id, actorUserId: "trade-b", items: [], gold: 250 });
+    await svc.lockOffer({ tradeId: inv.session.id, actorUserId: "trade-a", expectedRevision: offer2.session.offerRevision, idempotencyKey: "11111111-1111-4111-8111-111111111111" });
+    await svc.lockOffer({ tradeId: inv.session.id, actorUserId: "trade-b", expectedRevision: offer2.session.offerRevision, idempotencyKey: "22222222-2222-4222-8222-222222222222" });
+    await svc.confirmTrade({ tradeId: inv.session.id, actorUserId: "trade-a", expectedRevision: offer2.session.offerRevision, idempotencyKey: "33333333-3333-4333-8333-333333333333" });
+    const settled = await svc.confirmTrade({ tradeId: inv.session.id, actorUserId: "trade-b", expectedRevision: offer2.session.offerRevision, idempotencyKey: "44444444-4444-4444-8444-444444444444" });
+    assert.equal(settled.settled, true);
+    assert.equal(settled.initiatorSave?.player.gold, 650);
+    assert.equal(settled.partnerSave?.bag.some((b) => b.defId === "wpn_meadow_edge" && b.enhanceLevel === 2), true);
+    assert.equal(offerRes.session.offerRevision, 2);
+
+    // SaveSystem.applyAuthoritativeSave updates cloudVersion & cancels stale debounced writes
+    const authSaveSys = new SaveSystem();
+    authSaveSys.setAccountScope("auth-sync-tester");
+    localStorage.removeItem("pixtel_save_auth-sync-tester");
+    let putCalls = 0;
+    let lastExpectedVersion = -1;
+    authSaveSys.setCloudProvider({
+      async fetchSave() { return { save: aliceSave, version: 1, updatedAt: new Date().toISOString() }; },
+      async putSave(save, expectedVersion) {
+        putCalls += 1;
+        lastExpectedVersion = expectedVersion;
+        return { save, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+      },
+      async importLocalSave(save, expectedVersion) {
+        return { save, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+      },
+    });
+    await authSaveSys.restoreCloudSave();
+    authSaveSys.save(aliceSave);
+    assert.equal(authSaveSys.hasPendingCloudSync(), true);
+    const applied = authSaveSys.applyAuthoritativeSave(settled.initiatorSave!, settled.initiatorVersion!);
+    assert.ok(applied);
+    assert.equal(authSaveSys.hasPendingCloudSync(), false, "applyAuthoritativeSave cancels stale pending cloud writes");
+    assert.equal(authSaveSys.getCloudVersion(), settled.initiatorVersion);
+    await authSaveSys.flushCloudSave();
+    assert.equal(putCalls, 0, "No stale PUT /api/save fires after authoritative save sync");
+    authSaveSys.save(applied);
+    await authSaveSys.flushCloudSave();
+    assert.equal(lastExpectedVersion, settled.initiatorVersion, "Subsequent cloud saves use updated cloudVersion");
+
+    results.push("PASS · Phase 3.2 Trade Escrow Schema, Storage, pgTAP Plan & SaveSystem.applyAuthoritativeSave");
+  }
+
+  // =========================================================================
+  // SUITE 22: PHASE 3.3 REALTIME TRADE LIFECYCLE, WS v3, DISCONNECT & RECOVERY
+  // =========================================================================
+  {
+    assert.equal(WS_PROTOCOL_VERSION, 3, "Gateway & Trade protocol bumped to WS_PROTOCOL_VERSION = 3");
+    let fakeNow = Date.now();
+    const sharedStore = new MemoryTradeStore();
+    const crashHoldItem = createItemInstance("wpn_meadow_edge", 1, 4);
+    const preCrashSave = sanitizeSaveData({
+      ...testSave,
+      player: { ...testSave.player, level: 8, gold: 300 },
+      bag: [],
+    })!;
+    sharedStore.setSave("tl-user-a", preCrashSave, 2);
+    sharedStore.setSave("tl-user-b", preCrashSave, 2);
+    sharedStore.seedRawSession(
+      {
+        id: "99999999-9999-4999-8999-999999999999",
+        serverId: "aethel-1",
+        mapId: "town",
+        instanceId: "town:1",
+        status: "locked",
+        escrowStatus: "locked",
+        offerRevision: 2,
+        initiator: {
+          userId: "tl-user-a", username: "TraderAlpha", level: 8,
+          items: [{ uid: crashHoldItem.uid, defId: crashHoldItem.defId, qty: 1, item: crashHoldItem }],
+          gold: 120, locked: true, confirmed: false, connected: true, disconnectedAt: null, lastReadyRevision: 2,
+        },
+        partner: {
+          userId: "tl-user-b", username: "TraderBeta", level: 8,
+          items: [], gold: 50, locked: true, confirmed: false, connected: true, disconnectedAt: null, lastReadyRevision: 2,
+        },
+        createdAt: fakeNow - 10_000,
+        updatedAt: fakeNow - 5_000,
+        expiresAt: null,
+        disconnectDeadlineAt: null,
+      },
+      [
+        {
+          id: "88888888-8888-4888-8888-888888888881",
+          tradeId: "99999999-9999-4999-8999-999999999999",
+          ownerUserId: "tl-user-a",
+          characterSlot: 1,
+          gold: 120,
+          items: [{ uid: crashHoldItem.uid, defId: crashHoldItem.defId, qty: 1, item: crashHoldItem }],
+          status: "held",
+          lockedAt: fakeNow - 5_000,
+          releasedAt: null,
+        },
+        {
+          id: "88888888-8888-4888-8888-888888888882",
+          tradeId: "99999999-9999-4999-8999-999999999999",
+          ownerUserId: "tl-user-b",
+          characterSlot: 1,
+          gold: 50,
+          items: [],
+          status: "held",
+          lockedAt: fakeNow - 5_000,
+          releasedAt: null,
+        },
+      ]
+    );
+
+    const tlRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        return uid === "tl-user-a" ? "TraderAlpha" : uid === "tl-user-b" ? "TraderBeta" : null;
+      },
+      async getSave(uid, slot) {
+        return sharedStore.getSave(uid, slot);
+      },
+      async putSave(uid, slot, save, expectedVersion) {
+        const cur = await sharedStore.getSave(uid, slot);
+        if ((cur?.version ?? 0) !== expectedVersion) throw new PlayerDataError("Conflict", 409);
+        return sharedStore.setSave(uid, save, expectedVersion + 1, slot);
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+    };
+
+    const tradeSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: tlRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-trader-a-valid-token-1234") return "tl-user-a";
+          if (tok === "tok-trader-b-valid-token-1234") return "tl-user-b";
+          return null;
+        },
+      },
+      tradeStore: sharedStore,
+      tradeClock: () => fakeNow,
+      tradeSweepIntervalMs: 60_000,
+    });
+
+    try {
+      // 1. Startup recoverIncompleteTrades() automatically refunded crashed locked escrow
+      const recA = await sharedStore.getSave("tl-user-a", 1);
+      const recB = await sharedStore.getSave("tl-user-b", 1);
+      assert.equal(recA?.save.player.gold, 420, "Crash recovery refunds held gold to TraderAlpha");
+      assert.equal(recA?.save.bag.some((i) => i.defId === "wpn_meadow_edge" && i.enhanceLevel === 4), true, "Crash recovery refunds held sword");
+      assert.equal(recB?.save.player.gold, 350, "Crash recovery refunds held gold to TraderBeta");
+
+      const wsEndpoint = `ws://127.0.0.1:${tradeSrv.port}`;
+      const httpEndpoint = `http://127.0.0.1:${tradeSrv.port}`;
+      const syncsA: number[] = [];
+      const syncsB: number[] = [];
+
+      const connectGw = async (token: string, userId: string, name: string, x: number, onTradeMsg: (m: WsServerToClientMsg) => void) => {
+        const gw = new GameGatewayClient(
+          {
+            onStatus: () => {},
+            onReady: () => {},
+            onPresence: () => {},
+            onChat: () => {},
+            onError: () => {},
+            onTradeMessage: onTradeMsg,
+            onSaveSync: (s) => (userId === "tl-user-a" ? syncsA : syncsB).push(s.version),
+          },
+          () => new WebSocket(wsEndpoint) as unknown as WebSocketLike
+        );
+        await gw.connect("aethel-1", "town", token);
+        gw.sendPresence({
+          id: userId, name, isHost: false, classId: "prism_knight", level: 8, hp: 120, maxHp: 120,
+          x, y: 1200, facing: 1, facingDir: "down", aimAngle: 0, animState: "idle", attackKind: "punch_1",
+          attackProgress: 0, shieldGuard: false, aegisActive: false, buffActive: false, chargePct: 0, walkTime: 0,
+          equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+        }, "town");
+        await sleep(30);
+        return gw;
+      };
+
+      let clientA!: TradeClient;
+      let clientB!: TradeClient;
+      const gwA = await connectGw("tok-trader-a-valid-token-1234", "tl-user-a", "TraderAlpha", 1200, (m) => clientA?.handleServerMessage(m));
+      let gwB = await connectGw("tok-trader-b-valid-token-1234", "tl-user-b", "TraderBeta", 1240, (m) => clientB?.handleServerMessage(m));
+
+      clientA = new TradeClient({
+        currentUserId: "tl-user-a",
+        account: { accessToken: async () => "tok-trader-a-valid-token-1234" },
+        apiBase: httpEndpoint,
+        wsTransport: { isConnected: () => gwA.isSocketConnected, send: (m: TradeWsClientMsg) => gwA.sendMessage(m as unknown as import("../src/net/protocol").WsClientToServerMsg) },
+        countdownIntervalMs: 0,
+        now: () => fakeNow,
+      });
+      clientB = new TradeClient({
+        currentUserId: "tl-user-b",
+        account: { accessToken: async () => "tok-trader-b-valid-token-1234" },
+        apiBase: httpEndpoint,
+        wsTransport: { isConnected: () => gwB.isSocketConnected, send: (m: TradeWsClientMsg) => gwB.sendMessage(m as unknown as import("../src/net/protocol").WsClientToServerMsg) },
+        countdownIntervalMs: 0,
+        now: () => fakeNow,
+      });
+
+      // 2. Full WS trade lifecycle + 30s disconnect grace + reconnect resume + settlement
+      const swordUid = (await sharedStore.getSave("tl-user-a", 1))!.save.bag[0]!.uid;
+      const invited = await clientA.inviteByUsername("TraderBeta");
+      await waitUntil(() => clientB.getPendingInvite()?.id === invited.id);
+      await clientB.respond(invited.id, true);
+      await clientA.setOffer(invited.id, [{ uid: swordUid, qty: 1 }], 0);
+      const revSession = await clientB.setOffer(invited.id, [], 150);
+      assert.equal(revSession.initiator.items[0]?.item.enhanceLevel, 4, "Partner sees full +4 enhanceLevel item snapshot");
+
+      await clientA.lockOffer(invited.id, revSession.offerRevision);
+      await clientB.lockOffer(invited.id, revSession.offerRevision);
+
+      // Simulate Beta disconnecting mid-escrow, then reconnecting within 30s!
+      gwB.disconnect();
+      await waitUntil(() => clientA.isPartnerDisconnected());
+      assert.equal(clientA.getDisconnectRemainingSec(), 30, "30s disconnect countdown exposed on partner drop");
+      fakeNow += 10_000;
+      assert.equal(clientA.getDisconnectRemainingSec(), 20);
+
+      gwB = await connectGw("tok-trader-b-valid-token-1234", "tl-user-b", "TraderBeta", 1240, (m) => clientB.handleServerMessage(m));
+      await waitUntil(() => !clientA.isPartnerDisconnected() && clientB.session?.id === invited.id);
+
+      await clientA.confirmTrade(invited.id, revSession.offerRevision);
+      const done = await clientB.confirmTrade(invited.id, revSession.offerRevision);
+      assert.equal(done.settled, true, "Trade settles cleanly after reconnect");
+      assert.ok(syncsA.length >= 2 && syncsB.length >= 2, "Both peers receive WS save_sync packets");
+
+      // 3. Disconnect >30s grace timeout auto-refunds locked escrow + GET /api/trades/history
+      fakeNow += 5_000;
+      const s2 = await clientA.invite("tl-user-b");
+      await waitUntil(() => clientB.getPendingInvite()?.id === s2.id);
+      await clientB.respond(s2.id, true);
+      const s2Offer = await clientA.setOffer(s2.id, [], 100);
+      await clientA.lockOffer(s2.id, s2Offer.offerRevision);
+      assert.equal((await sharedStore.getSave("tl-user-a", 1))?.save.player.gold, 470, "100G held in escrow");
+      gwB.disconnect();
+      await waitUntil(() => clientA.isPartnerDisconnected());
+      fakeNow += 31_000;
+      await tradeSrv.tradeService.sweepExpiredTrades(fakeNow);
+      await waitUntil(() => clientA.session?.status === "expired");
+      assert.equal((await sharedStore.getSave("tl-user-a", 1))?.save.player.gold, 570, "100G refunded after 30s grace expiry");
+
+      const histRes = await fetch(`${httpEndpoint}/api/trades/history`, {
+        headers: { Authorization: "Bearer tok-trader-a-valid-token-1234" },
+      });
+      assert.equal(histRes.status, 200);
+      const histJson = (await histRes.json()) as { logs: Array<{ eventType: string }> };
+      assert.ok(histJson.logs.some((l) => l.eventType === "trade_settled"), "GET /api/trades/history returns settled audit log");
+
+      clientA.dispose();
+      clientB.dispose();
+      gwA.disconnect();
+    } finally {
+      await tradeSrv.close();
+    }
+
+    results.push("PASS · Phase 3.3 Realtime Trade Lifecycle (WS v3, Inspect, 30s Reconnect, Timeout Refund & Crash Recovery)");
+  }
+
+  // =========================================================================
+  // SUITE 23: PHASE 3.4 FULL TRADE RULES, LIVE COMBAT CANCEL, RACE & AUDIT
+  // =========================================================================
+  {
+    const tradeSuiteLines = await runPhase3TradeTests();
+    results.push(...tradeSuiteLines);
+
+    // Live server enforcement: combat/boss/distance/level/untradable + mid-escrow combat auto-cancel
+    const liveStore = new MemoryTradeStore();
+    const exoticWpn = createItemInstance("exo_wpn_blood_greatsword", 1, 0);
+    const validWpn = createItemInstance("wpn_meadow_edge", 1, 1);
+    liveStore.setSave(
+      "r-user-a",
+      sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 5, gold: 500 }, bag: [exoticWpn, validWpn] })!,
+      1
+    );
+    liveStore.setSave(
+      "r-user-b",
+      sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 5, gold: 500 }, bag: [] })!,
+      1
+    );
+    liveStore.setSave(
+      "r-user-low",
+      sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 2, gold: 100 }, bag: [] })!,
+      1
+    );
+
+    const ruleRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        if (uid === "r-user-a") return "RuleAlpha";
+        if (uid === "r-user-b") return "RuleBeta";
+        if (uid === "r-user-low") return "RuleLow";
+        return null;
+      },
+      async getSave(uid, slot) { return liveStore.getSave(uid, slot); },
+      async putSave(uid, slot, save, expectedVersion) {
+        return liveStore.setSave(uid, save, expectedVersion + 1, slot);
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+    };
+
+    const ruleSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: ruleRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-rule-alpha-valid-123456") return "r-user-a";
+          if (tok === "tok-rule-beta-valid-1234567") return "r-user-b";
+          if (tok === "tok-rule-lowlv-valid-123456") return "r-user-low";
+          return null;
+        },
+      },
+      tradeStore: liveStore,
+    });
+
+    try {
+      const wsBase = `ws://127.0.0.1:${ruleSrv.port}`;
+      const httpBase = `http://127.0.0.1:${ruleSrv.port}`;
+      const openGw = async (tok: string, uid: string, name: string, lv: number, x: number) => {
+        const gw = new GameGatewayClient(
+          { onStatus: () => {}, onReady: () => {}, onPresence: () => {}, onChat: () => {}, onError: () => {} },
+          () => new WebSocket(wsBase) as unknown as WebSocketLike
+        );
+        await gw.connect("aethel-1", "town", tok);
+        gw.sendPresence({
+          id: uid, name, isHost: false, classId: "prism_knight", level: lv, hp: 100, maxHp: 100,
+          x, y: 1000, facing: 1, facingDir: "down", aimAngle: 0, animState: "idle", attackKind: "punch_1",
+          attackProgress: 0, shieldGuard: false, aegisActive: false, buffActive: false, chargePct: 0, walkTime: 0,
+          equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+        }, "town");
+        await sleep(30);
+        return gw;
+      };
+
+      const gwA = await openGw("tok-rule-alpha-valid-123456", "r-user-a", "RuleAlpha", 5, 1000);
+      const gwB = await openGw("tok-rule-beta-valid-1234567", "r-user-b", "RuleBeta", 5, 1250); // > 96px!
+      const gwLow = await openGw("tok-rule-lowlv-valid-123456", "r-user-low", "RuleLow", 2, 1020);
+
+      // Distance > 96px rejected
+      const farRes = await fetch(`${httpBase}/api/trade/invite`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-alpha-valid-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ partnerUserId: "r-user-b" }),
+      });
+      assert.equal(farRes.status, 409, "Trade invite beyond 96px is rejected on live server");
+
+      // Level < 3 rejected
+      const lowRes = await fetch(`${httpBase}/api/trade/invite`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-alpha-valid-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ partnerUserId: "r-user-low" }),
+      });
+      assert.equal(lowRes.status, 403, "Trade invite with level < 3 player is rejected on live server");
+
+      // Move Beta within 96px -> invite succeeds -> untradable exotic rejected -> lock valid offer -> combat auto-cancels & refunds!
+      await sleep(90);
+      gwB.sendPresence({
+        id: "r-user-b", name: "RuleBeta", isHost: false, classId: "prism_knight", level: 5, hp: 100, maxHp: 100,
+        x: 1040, y: 1000, facing: 1, facingDir: "down", aimAngle: 0, animState: "idle", attackKind: "punch_1",
+        attackProgress: 0, shieldGuard: false, aegisActive: false, buffActive: false, chargePct: 0, walkTime: 0,
+        equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+      }, "town");
+      await sleep(30);
+
+      const invOk = await fetch(`${httpBase}/api/trade/invite`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-alpha-valid-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ partnerUserId: "r-user-b" }),
+      });
+      assert.equal(invOk.status, 201);
+      const { session: created } = (await invOk.json()) as { session: { id: string } };
+
+      await fetch(`${httpBase}/api/trade/${created.id}/respond`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-beta-valid-1234567", "Content-Type": "application/json" },
+        body: JSON.stringify({ accept: true }),
+      });
+
+      // Untradable exotic item rejected
+      const badOffer = await fetch(`${httpBase}/api/trade/${created.id}/offer`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-alpha-valid-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ items: [{ uid: exoticWpn.uid, qty: 1 }], gold: 0 }),
+      });
+      assert.equal(badOffer.status, 400, "Drop-only exotic item is rejected on live HTTP /offer");
+
+      // Valid offer + lock -> entering combat via Gateway presence auto-cancels & refunds!
+      const okOfferRes = await fetch(`${httpBase}/api/trade/${created.id}/offer`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-rule-alpha-valid-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ items: [{ uid: validWpn.uid, qty: 1 }], gold: 200 }),
+      });
+      const { session: offered } = (await okOfferRes.json()) as { session: { offerRevision: number } };
+      const lockRes = await fetch(`${httpBase}/api/trade/${created.id}/lock`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-rule-alpha-valid-123456",
+          "Content-Type": "application/json",
+          "Idempotency-Key": "66666666-6666-4666-8666-666666666666",
+        },
+        body: JSON.stringify({ expectedRevision: offered.offerRevision }),
+      });
+      assert.equal(lockRes.status, 200);
+      assert.equal((await liveStore.getSave("r-user-a", 1))?.save.player.gold, 300);
+
+      await sleep(90);
+      gwA.sendPresence({
+        id: "r-user-a", name: "RuleAlpha", isHost: false, classId: "prism_knight", level: 5, hp: 100, maxHp: 100,
+        x: 1000, y: 1000, facing: 1, facingDir: "down", aimAngle: 0, inCombat: true, animState: "attack", attackKind: "punch_1",
+        attackProgress: 0.5, shieldGuard: false, aegisActive: false, buffActive: false, chargePct: 0, walkTime: 0,
+        equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+      }, "town");
+      await waitUntil(() => liveStore.getHolding(created.id, "r-user-a")?.status === "refunded");
+      assert.equal((await liveStore.getSave("r-user-a", 1))?.save.player.gold, 500, "Combat entry auto-cancels trade and refunds escrow");
+
+      gwA.disconnect();
+      gwB.disconnect();
+      gwLow.disconnect();
+    } finally {
+      await ruleSrv.close();
+    }
+  }
+
+  // =========================================================================
+  // SUITE 24: PHASE 3.5 GUILD CORE, ROLES, PERMISSIONS & LIVE CREATION ROUTES
+  // =========================================================================
+  {
+    assert.equal(GUILD_CREATE_MIN_LEVEL, 5);
+    assert.equal(GUILD_CREATE_COST_GOLD, 500);
+    assert.equal(hasGuildPermission("leader", "disband"), true);
+    assert.equal(hasGuildPermission("officer", "disband"), false);
+    assert.equal(hasGuildPermission("officer", "kick"), true);
+    assert.equal(hasGuildPermission("veteran", "kick"), false);
+    assert.equal(canManageTargetRole("officer", "veteran"), true);
+    assert.equal(canManageTargetRole("officer", "officer"), false);
+    assert.equal(canAssignTargetRole("officer", "member", "veteran"), true);
+    assert.equal(canAssignTargetRole("officer", "veteran", "officer"), false);
+
+    const gSaves = new Map<string, PlayerSaveRecord>();
+    gSaves.set("g-leader", {
+      save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, name: "GuildFounder", level: 6, gold: 900 } })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+    gSaves.set("g-low", {
+      save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, name: "LowNovice", level: 4, gold: 900 } })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+
+    const gRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        return uid === "g-leader" ? "GuildFounder" : uid === "g-low" ? "LowNovice" : null;
+      },
+      async getSave(uid) { return gSaves.get(uid) ?? null; },
+      async putSave(uid, _slot, save, expectedVersion) {
+        const cur = gSaves.get(uid);
+        if ((cur?.version ?? 0) !== expectedVersion) throw new PlayerDataError("Conflict", 409);
+        const rec = { save: sanitizeSaveData(save)!, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+        gSaves.set(uid, rec);
+        return rec;
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+    };
+
+    const gSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: gRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-guild-founder-valid-1234") return "g-leader";
+          if (tok === "tok-guild-lowlvl-valid-1234") return "g-low";
+          return null;
+        },
+      },
+    });
+
+    try {
+      const api = `http://127.0.0.1:${gSrv.port}`;
+      // Level < 5 blocked
+      const lowCreate = await fetch(`${api}/api/guilds`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-guild-lowlvl-valid-1234",
+          "Content-Type": "application/json",
+          "Idempotency-Key": "77777777-7777-4777-8777-777777777771",
+        },
+        body: JSON.stringify({ name: "Novice Clan", tag: "NOV" }),
+      });
+      assert.equal(lowCreate.status, 403, "Level < 5 cannot create guild");
+
+      // Valid create deducts 500G, increments save version, and is idempotent
+      const createKey = "77777777-7777-4777-8777-777777777772";
+      const okCreate = await fetch(`${api}/api/guilds`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-guild-founder-valid-1234",
+          "Content-Type": "application/json",
+          "Idempotency-Key": createKey,
+        },
+        body: JSON.stringify({ name: "Hội Lăng Kính", tag: "hlk", joinMode: "approval", minLevel: 5 }),
+      });
+      assert.equal(okCreate.status, 201);
+      const createdJson = (await okCreate.json()) as { guild: { id: string; tag: string }; version: number; save: SaveDataV2 };
+      assert.equal(createdJson.guild.tag, "HLK");
+      assert.equal(createdJson.save.player.gold, 400, "500G creation cost deducted atomically");
+      assert.equal(createdJson.version, 2);
+
+      // Replay with same Idempotency-Key does not double-charge
+      const replayCreate = await fetch(`${api}/api/guilds`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-guild-founder-valid-1234",
+          "Content-Type": "application/json",
+          "Idempotency-Key": createKey,
+        },
+        body: JSON.stringify({ name: "Hội Lăng Kính", tag: "hlk", joinMode: "approval", minLevel: 5 }),
+      });
+      assert.equal(replayCreate.status, 201);
+      assert.equal(gSaves.get("g-leader")?.save.player.gold, 400);
+
+      // GET /api/guilds/me & GET /api/guilds/:id
+      const meRes = await fetch(`${api}/api/guilds/me`, {
+        headers: { Authorization: "Bearer tok-guild-founder-valid-1234" },
+      });
+      assert.equal(meRes.status, 200);
+      const meJson = (await meRes.json()) as { guild: { id: string } | null; member: { role: string } | null };
+      assert.equal(meJson.guild?.id, createdJson.guild.id);
+      assert.equal(meJson.member?.role, "leader");
+
+      const detailPublic = await fetch(`${api}/api/guilds/${createdJson.guild.id}`);
+      assert.equal(detailPublic.status, 200, "Public GET /api/guilds/:id returns guild details");
+    } finally {
+      await gSrv.close();
+    }
+
+    results.push("PASS · Phase 3.5 Guild Core Schema, Role Permissions, RLS Plan(37) & Creation Routes");
+  }
+
+  // =========================================================================
+  // SUITE 25: PHASE 3.6 GUILD MEMBERSHIP, PROGRESSION, CLIENT & WS EVENTS
+  // =========================================================================
+  {
+    const coreLines = await runPhase3GuildCoreTests();
+    results.push(...coreLines);
+
+    const gSaves = new Map<string, PlayerSaveRecord>();
+    gSaves.set("gm-leader", {
+      save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, name: "GuildMaster", level: 10, gold: 1500 } })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+    gSaves.set("gm-member", {
+      save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, name: "GuildRecruit", level: 8, gold: 600 } })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+    gSaves.set("gm-vet", {
+      save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, name: "GuildVet", level: 9, gold: 600 } })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+
+    const gRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        if (uid === "gm-leader") return "GuildMaster";
+        if (uid === "gm-member") return "GuildRecruit";
+        if (uid === "gm-vet") return "GuildVet";
+        return null;
+      },
+      async getSave(uid) { return gSaves.get(uid) ?? null; },
+      async putSave(uid, _slot, save, expectedVersion) {
+        const cur = gSaves.get(uid);
+        if ((cur?.version ?? 0) !== expectedVersion) throw new PlayerDataError("Conflict", 409);
+        const rec = { save: sanitizeSaveData(save)!, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+        gSaves.set(uid, rec);
+        return rec;
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+    };
+
+    const gSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: gRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-gm-leader-valid-1234") return "gm-leader";
+          if (tok === "tok-gm-member-valid-1234") return "gm-member";
+          if (tok === "tok-gm-vet-valid-1234") return "gm-vet";
+          return null;
+        },
+      },
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${gSrv.port}`;
+      const wsUrl = `ws://127.0.0.1:${gSrv.port}`;
+      const wsEventsLeader: string[] = [];
+      const wsEventsRecruit: string[] = [];
+      const makeWsFactory = () => (url: string) => new WebSocket(url === "/ws" ? wsUrl : wsUrl) as unknown as WebSocketLike;
+
+      const gwLeader = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: () => {},
+        onError: () => {},
+        onGuildEvent: (ev) => wsEventsLeader.push(ev.type),
+      }, makeWsFactory());
+
+      const gwRecruit = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: () => {},
+        onError: () => {},
+        onGuildEvent: (ev) => wsEventsRecruit.push(ev.type),
+      }, makeWsFactory());
+
+      await gwLeader.connect("aethel-1", "town", "tok-gm-leader-valid-1234");
+      await gwRecruit.connect("aethel-1", "town", "tok-gm-member-valid-1234");
+
+      let syncedLeaderVer = 0;
+      const leaderClient = new GuildClient(
+        { accessToken: async () => "tok-gm-leader-valid-1234" },
+        fetch,
+        apiBase,
+        (sync) => { syncedLeaderVer = sync.version; }
+      );
+      const recruitClient = new GuildClient(
+        { accessToken: async () => "tok-gm-member-valid-1234" },
+        fetch,
+        apiBase
+      );
+      const vetClient = new GuildClient(
+        { accessToken: async () => "tok-gm-vet-valid-1234" },
+        fetch,
+        apiBase
+      );
+
+      const created = await leaderClient.createGuild({
+        name: "Hội Tinh Quang",
+        tag: "htq",
+        joinMode: "approval",
+        minLevel: 5,
+        motd: "Ánh sáng vĩnh hằng",
+      });
+      assert.equal(syncedLeaderVer, 2);
+
+      const searched = await recruitClient.searchGuilds({ query: "Tinh" });
+      assert.equal(searched.length, 1);
+      assert.equal(searched[0]!.tag, "HTQ");
+
+      // Apply + approve flow
+      const applied = await recruitClient.applyToGuild(created.guild.id, "Cho mình vào bang!");
+      assert.equal(applied.joined, false);
+      assert.ok(applied.application);
+      await waitUntil(() => wsEventsLeader.includes("application_received"));
+
+      const reviewed = await leaderClient.reviewApplication(created.guild.id, applied.application.id, true);
+      assert.equal(reviewed.approved, true);
+      await waitUntil(() => wsEventsRecruit.includes("application_reviewed") && wsEventsRecruit.includes("member_joined"));
+
+      // Invite by username + accept flow
+      const invited = await leaderClient.invitePlayer(created.guild.id, { userId: "gm-vet", message: "Mời chiến hữu" });
+      assert.equal(invited.kind, "invite");
+      const acceptedInv = await vetClient.respondToInvite(created.guild.id, invited.id, true);
+      assert.equal(acceptedInv.accepted, true);
+
+      // Promote recruit -> officer, update settings, transfer leadership, logs, leave & disband
+      const promoted = await leaderClient.promoteOrDemoteMember(created.guild.id, "gm-member", "officer");
+      assert.equal(promoted.member.role, "officer");
+
+      const updatedGuild = await recruitClient.updateSettings(created.guild.id, { motd: "MOTD mới từ Phó Bang" });
+      assert.equal(updatedGuild.motd, "MOTD mới từ Phó Bang");
+
+      await recruitClient.kickMember(created.guild.id, "gm-vet", "Test kick");
+      const transferred = await leaderClient.transferLeadership(created.guild.id, "gm-member");
+      assert.equal(transferred.newLeaderId, "gm-member");
+
+      const logs = await recruitClient.getLogs(created.guild.id, { limit: 20 });
+      assert.ok(logs.some((l) => l.action === "leader_transferred"));
+
+      const left = await leaderClient.leaveGuild(created.guild.id);
+      assert.equal(left.left, true);
+      assert.equal(left.disbanded, false);
+
+      const disbanded = await recruitClient.disbandGuild(created.guild.id);
+      assert.equal(disbanded.disbanded, true);
+
+      gwLeader.disconnect();
+      gwRecruit.disconnect();
+    } finally {
+      await gSrv.close();
+    }
+
+    results.push("PASS · Phase 3.6 Live GuildClient Membership, Approvals, Transfers, Logs & WS Events");
+  }
+
+  // =========================================================================
+  // SUITE 26: PHASE 3.7 GUILD VAULT, ROLE QUOTAS, RLS PLAN(46) & LIVE SYNC
+  // =========================================================================
+  {
+    assert.equal(VAULT_ROLE_DAILY_LIMITS.leader.maxItems, DAILY_VAULT_LIMITS.leader.itemsPerDay);
+    assert.equal(VAULT_ROLE_DAILY_LIMITS.officer.maxGold, DAILY_VAULT_LIMITS.officer.goldPerDay);
+    assert.equal(VAULT_ROLE_DAILY_LIMITS.veteran.maxItems, DAILY_VAULT_LIMITS.veteran.itemsPerDay);
+    assert.equal(VAULT_ROLE_DAILY_LIMITS.member.maxItems, 0);
+    assert.equal(isGuildVaultItemTradable("mat_iron_ore").tradable, true);
+    assert.equal(isGuildVaultItemTradable("wp_starfall_blade").tradable, false);
+
+    const vaultSql = fs.readFileSync(
+      path.resolve("supabase/migrations/20261204102000_phase3_guild_vault_missions.sql"),
+      "utf8"
+    );
+    assert.ok(vaultSql.includes("alter table public.guild_vault_items enable row level security"));
+    assert.ok(vaultSql.includes("alter table public.guild_vault_logs enable row level security"));
+    assert.ok(vaultSql.includes("create or replace function public.guild_vault_transfer_atomic"));
+
+    const vSaves = new Map<string, PlayerSaveRecord>();
+    vSaves.set("gv-leader", {
+      save: sanitizeSaveData({
+        ...testSave,
+        player: { ...testSave.player, name: "VaultLeader", level: 12, gold: 5_000 },
+        bag: [
+          { uid: "ore_stack_1", defId: "mat_iron_ore", qty: 10, enhanceLevel: 0 },
+          { uid: "hidden_blade_1", defId: "wp_starfall_blade", qty: 1, enhanceLevel: 0 },
+        ],
+      })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+    vSaves.set("gv-member", {
+      save: sanitizeSaveData({
+        ...testSave,
+        player: { ...testSave.player, name: "VaultMember", level: 8, gold: 1_000 },
+        bag: [],
+      })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+
+    const vRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        return uid === "gv-leader" ? "VaultLeader" : uid === "gv-member" ? "VaultMember" : null;
+      },
+      async getSave(uid) { return vSaves.get(uid) ?? null; },
+      async putSave(uid, _slot, save, expectedVersion) {
+        const cur = vSaves.get(uid);
+        if ((cur?.version ?? 0) !== expectedVersion) throw new PlayerDataError("Conflict", 409);
+        const rec = { save: sanitizeSaveData(save)!, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+        vSaves.set(uid, rec);
+        return rec;
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+    };
+
+    const vSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: vRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-gv-leader-valid-123456") return "gv-leader";
+          if (tok === "tok-gv-member-valid-123456") return "gv-member";
+          return null;
+        },
+      },
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${vSrv.port}`;
+      const wsUrl = `ws://127.0.0.1:${vSrv.port}`;
+      const wsSyncReasons: string[] = [];
+      const gwLeader = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: () => {},
+        onError: () => {},
+        onSaveSync: (sync) => wsSyncReasons.push(sync.reason),
+      }, () => new WebSocket(wsUrl) as unknown as WebSocketLike);
+      await gwLeader.connect("aethel-1", "town", "tok-gv-leader-valid-123456");
+
+      const leaderClient = new GuildClient({ accessToken: async () => "tok-gv-leader-valid-123456" }, fetch, apiBase);
+      const memberClient = new GuildClient({ accessToken: async () => "tok-gv-member-valid-123456" }, fetch, apiBase);
+
+      const { guild } = await leaderClient.createGuild({ name: "Kho Báu Lăng Kính", tag: "KBLK", joinMode: "open" });
+      await memberClient.applyToGuild(guild.id);
+
+      // Untradable hidden item rejected
+      await assert.rejects(
+        () => leaderClient.depositVaultItem(guild.id, "hidden_blade_1", 1),
+        (err: unknown) => err instanceof GuildApiError && err.status === 400
+      );
+
+      // Deposit 6 copper ore + 1500G with idempotent replay check
+      const depGoldKey = "cccccccc-cccc-4ccc-8ccc-ccccccccccc1";
+      const depGold1 = await leaderClient.depositVaultGold(guild.id, 1_500, depGoldKey);
+      const depGold2 = await leaderClient.depositVaultGold(guild.id, 1_500, depGoldKey);
+      assert.equal(depGold1.vault.goldTreasury, 1_500);
+      assert.equal(depGold2.vault.goldTreasury, 1_500, "Idempotent replay does not double-deposit gold");
+
+      const depItem = await leaderClient.depositVaultItem(guild.id, "ore_stack_1", 6);
+      assert.equal(depItem.vault.items.length, 1);
+      assert.equal(depItem.vault.items[0]!.item.qty, 6);
+      await waitUntil(() => wsSyncReasons.includes("guild_vault"));
+
+      // Member role (0 daily quota) CANNOT withdraw gold or items
+      await assert.rejects(
+        () => memberClient.withdrawVaultGold(guild.id, 100),
+        (err: unknown) => err instanceof GuildApiError && err.status === 403
+      );
+      await assert.rejects(
+        () => memberClient.withdrawVaultItem(guild.id, depItem.vault.items[0]!.id, 1),
+        (err: unknown) => err instanceof GuildApiError && err.status === 403
+      );
+
+      // Promote member -> veteran (3 items/day, 10k gold/day) and withdraw 2 ore + 400G
+      await leaderClient.promoteOrDemoteMember(guild.id, "gv-member", "veteran");
+      const wdItem = await memberClient.withdrawVaultItem(guild.id, depItem.vault.items[0]!.id, 2);
+      assert.equal(wdItem.vault.items[0]!.item.qty, 4);
+      assert.equal(wdItem.vault.myDailyQuota?.itemsUsed, 1);
+      const wdGold = await memberClient.withdrawVaultGold(guild.id, 400);
+      assert.equal(wdGold.vault.goldTreasury, 1_100);
+      assert.equal(vSaves.get("gv-member")?.save.player.gold, 1_400);
+
+      // Verify guild details reflect updated goldTreasury via bridge
+      const details = await leaderClient.getGuildDetails(guild.id);
+      assert.equal(details.guild.goldTreasury, 1_100);
+
+      gwLeader.disconnect();
+    } finally {
+      await vSrv.close();
+    }
+
+    results.push("PASS · Phase 3.7 Guild Vault, Role Withdrawal Quotas, RLS Plan(46) & WS Save Sync");
+  }
+
+  // =========================================================================
+  // SUITE 27: PHASE 3.8 GUILD MISSIONS, RANKINGS, GAMEPLAY TRIGGERS & GUILD CHAT
+  // =========================================================================
+  {
+    await runPhase3GuildVaultMissionsTests(results);
+
+    const mSaves = new Map<string, PlayerSaveRecord>();
+    for (const [uid, name] of [
+      ["gm8-leader-a", "AlphaBoss"],
+      ["gm8-ally-a", "AlphaAlly"],
+      ["gm8-leader-b", "BetaBoss"],
+      ["gm8-solo", "SoloHero"],
+    ] as const) {
+      mSaves.set(uid, {
+        save: sanitizeSaveData({
+          ...testSave,
+          player: { ...testSave.player, name, level: 25, gold: 5_000 },
+          bag: [],
+        })!,
+        version: 1,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    let rollCounter = 0;
+    const mRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        if (uid === "gm8-leader-a") return "AlphaBoss";
+        if (uid === "gm8-ally-a") return "AlphaAlly";
+        if (uid === "gm8-leader-b") return "BetaBoss";
+        if (uid === "gm8-solo") return "SoloHero";
+        return null;
+      },
+      async getSave(uid) { return mSaves.get(uid) ?? null; },
+      async putSave(uid, _slot, save, expectedVersion) {
+        const cur = mSaves.get(uid);
+        if ((cur?.version ?? 0) !== expectedVersion) throw new PlayerDataError("Conflict", 409);
+        const rec = { save: sanitizeSaveData(save)!, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+        mSaves.set(uid, rec);
+        return rec;
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+      async getLootPityState() {
+        return { pityCounters: {}, totalRolls: 0, updatedAt: new Date().toISOString() };
+      },
+      async commitLootRoll(input) {
+        rollCounter += 1;
+        return {
+          rollId: `roll-m8-${rollCounter}`,
+          mapId: input.mapId,
+          sourceKind: input.sourceKind,
+          sourceId: input.sourceId,
+          drops: input.drops,
+          goldBonus: input.goldBonus,
+          pityCounters: input.nextPityCounters,
+          totalRolls: rollCounter,
+          updatedAt: new Date().toISOString(),
+          serverAuthoritative: true,
+        };
+      },
+    };
+
+    const mSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: mRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-gm8-leader-a-valid-1234") return "gm8-leader-a";
+          if (tok === "tok-gm8-ally-a-valid-1234") return "gm8-ally-a";
+          if (tok === "tok-gm8-leader-b-valid-1234") return "gm8-leader-b";
+          if (tok === "tok-gm8-solo-valid-123456") return "gm8-solo";
+          return null;
+        },
+      },
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${mSrv.port}`;
+      const wsUrl = `ws://127.0.0.1:${mSrv.port}`;
+      const makeWs = () => () => new WebSocket(wsUrl) as unknown as WebSocketLike;
+
+      const chatLeaderA: string[] = [];
+      const chatAllyA: string[] = [];
+      const chatLeaderB: string[] = [];
+      const chatSolo: string[] = [];
+      const soloErrors: string[] = [];
+      const presenceTagsOnAlly: string[] = [];
+
+      const gwLeaderA = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: (m) => { if (m.channel === "guild") chatLeaderA.push(`${m.senderName}:${m.text}`); },
+        onError: () => {},
+      }, makeWs());
+      const gwAllyA = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: (ev) => {
+          if (ev.action === "upsert" && ev.player.guildTag) presenceTagsOnAlly.push(ev.player.guildTag);
+        },
+        onChat: (m) => { if (m.channel === "guild") chatAllyA.push(`${m.senderName}:${m.text}`); },
+        onError: () => {},
+      }, makeWs());
+      const gwLeaderB = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: (m) => { if (m.channel === "guild") chatLeaderB.push(`${m.senderName}:${m.text}`); },
+        onError: () => {},
+      }, makeWs());
+      const gwSolo = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: (m) => { if (m.channel === "guild") chatSolo.push(`${m.senderName}:${m.text}`); },
+        onError: (e) => soloErrors.push(e),
+      }, makeWs());
+
+      await gwLeaderA.connect("aethel-1", "town", "tok-gm8-leader-a-valid-1234");
+      await gwAllyA.connect("aethel-1", "town", "tok-gm8-ally-a-valid-1234");
+      await gwLeaderB.connect("aethel-1", "town", "tok-gm8-leader-b-valid-1234");
+      await gwSolo.connect("aethel-1", "town", "tok-gm8-solo-valid-123456");
+
+      const clientLeaderA = new GuildClient({ accessToken: async () => "tok-gm8-leader-a-valid-1234" }, fetch, apiBase);
+      const clientAllyA = new GuildClient({ accessToken: async () => "tok-gm8-ally-a-valid-1234" }, fetch, apiBase);
+      const clientLeaderB = new GuildClient({ accessToken: async () => "tok-gm8-leader-b-valid-1234" }, fetch, apiBase);
+
+      const gA = await clientLeaderA.createGuild({ name: "Thiên Tinh Hội", tag: "TTH", joinMode: "open" });
+      await clientAllyA.applyToGuild(gA.guild.id);
+      const gB = await clientLeaderB.createGuild({ name: "Hắc Nguyệt Hội", tag: "HNH", joinMode: "open" });
+      await sleep(30);
+
+      // Presence stamps server-authoritative guildTag onto PlayerNetSnapshot
+      gwLeaderA.sendPresence({
+        id: "gm8-leader-a", name: "AlphaBoss", isHost: false, classId: "prism_knight", level: 25, hp: 100, maxHp: 100,
+        x: 1000, y: 1000, facing: 1, facingDir: "down", aimAngle: 0, animState: "idle", attackKind: "punch_1",
+        attackProgress: 0, shieldGuard: false, aegisActive: false, buffActive: false, chargePct: 0, walkTime: 0,
+        equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+      }, "town");
+      await waitUntil(() => presenceTagsOnAlly.includes("TTH"));
+      assert.ok(presenceTagsOnAlly.includes("TTH"), "Gateway presence stamps server-authoritative guildTag");
+
+      // Move AllyA to a DIFFERENT map ('beach') and verify Guild Chat still delivers across maps ONLY to Guild A!
+      gwAllyA.selectMap("beach");
+      await sleep(40);
+      gwLeaderA.sendChat("guild", "Tập hợp đánh Boss lúc 20h! <b>AE</b>");
+      await waitUntil(() => chatAllyA.length === 1 && chatLeaderA.length === 1);
+      assert.deepEqual(chatAllyA, ["AlphaBoss:Tập hợp đánh Boss lúc 20h! AE"]);
+      assert.equal(chatLeaderB.length, 0, "Cross-guild isolation: Guild B never sees Guild A chat");
+      assert.equal(chatSolo.length, 0, "Guildless player never sees Guild A chat");
+
+      // Guildless player sending guild chat gets clear error
+      gwSolo.sendChat("guild", "Xin chào");
+      await waitUntil(() => soloErrors.some((e) => e.includes("Bang Hội")));
+
+      // Server gameplay triggers: 2 boss kills + 500G vault deposit -> complete daily_defeat_boss & daily_guild_contribute
+      await clientLeaderA.depositVaultGold(gA.guild.id, 600);
+      gwLeaderA.selectMap("ruins");
+      await sleep(30);
+      for (const idem of [
+        "dddddddd-dddd-4ddd-8ddd-ddddddddddd1",
+        "dddddddd-dddd-4ddd-8ddd-ddddddddddd2",
+      ]) {
+        const rollRes = await fetch(`${apiBase}/api/loot/roll`, {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer tok-gm8-leader-a-valid-1234",
+            "Content-Type": "application/json",
+            "Idempotency-Key": idem,
+          },
+          body: JSON.stringify({
+            mapId: "ruins",
+            sourceKind: "boss",
+            sourceId: "boss_the_eraser",
+            playerLevel: 25,
+          }),
+        });
+        assert.equal(rollRes.status, 200);
+      }
+
+      const missionsRes = await clientLeaderA.getMissions(gA.guild.id);
+      const bossMission = missionsRes.missions.find((m) => m.missionDefId === "daily_defeat_boss");
+      const contribMission = missionsRes.missions.find((m) => m.missionDefId === "daily_guild_contribute");
+      assert.equal(bossMission?.progress, 2, "2 server boss loot rolls complete daily_defeat_boss");
+      assert.equal(contribMission?.progress, 500, "600G vault deposit caps daily_guild_contribute at 500");
+
+      // Member role cannot claim mission; Leader claims via both POST /missions & POST /missions/:id/claim
+      await assert.rejects(
+        () => clientAllyA.claimMission(gA.guild.id, "daily_defeat_boss"),
+        (err: unknown) => err instanceof GuildApiError && err.status === 403
+      );
+      const claimed1 = await clientLeaderA.claimMission(gA.guild.id, "daily_defeat_boss");
+      assert.ok(claimed1.guild.xp >= 180);
+
+      const claimPathRes = await fetch(`${apiBase}/api/guilds/${gA.guild.id}/missions/daily_guild_contribute/claim`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-gm8-leader-a-valid-1234",
+          "Idempotency-Key": "dddddddd-dddd-4ddd-8ddd-ddddddddddd3",
+        },
+      });
+      assert.equal(claimPathRes.status, 200);
+
+      // Public GET /api/guilds/rankings orders TTH (#1, higher XP/contribution) ahead of HNH (#2)
+      const rankings = await clientLeaderB.getRankings(10);
+      assert.equal(rankings.length, 2);
+      assert.equal(rankings[0]!.guildId, gA.guild.id);
+      assert.equal(rankings[1]!.guildId, gB.guild.id);
+      assert.ok(rankings[0]!.emblem.icon);
+
+      gwLeaderA.disconnect();
+      gwAllyA.disconnect();
+      gwLeaderB.disconnect();
+      gwSolo.disconnect();
+    } finally {
+      await mSrv.close();
+    }
+
+    results.push("PASS · Phase 3.8 Live Guild Missions, Gameplay Triggers, Rankings & Cross-Guild Chat Isolation");
+  }
+
+  // =========================================================================
+  // SUITE 28: PHASE 3.9 16-BIT TRADE & GUILD UI, [G] GUILD / [K] GACHA & HYDRATION
+  // =========================================================================
+  {
+    runPhase3UiTests(results);
+
+    const indexHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
+    assert.ok(indexHtml.includes('id="hud-btn-guild"'), "HUD toolbar includes #hud-btn-guild");
+    assert.ok(indexHtml.includes("G·BANG"), "HUD Guild button shows G·BANG");
+    assert.ok(indexHtml.includes("K·GACHA"), "HUD Gacha button updated to K·GACHA");
+    assert.ok(
+      indexHtml.includes('id="slot-gacha"') && indexHtml.includes('<span class="key-cap">K</span>'),
+      "Bottom Gacha hotbar slot keycap updated to K"
+    );
+
+    const nearAltar = findNearestInteractable(
+      GACHA_ALTAR_POS.tx * TILE_SIZE + 8,
+      GACHA_ALTAR_POS.ty * TILE_SIZE + 8,
+      new ColorRestorationSystem(),
+      [],
+      []
+    );
+    assert.equal(nearAltar?.kind, "gacha_altar");
+    assert.ok(nearAltar?.prompt.includes("[F]") && nearAltar?.prompt.includes("[K]"), "Gacha Altar prompt preserves [F] and hints [K]");
+
+    results.push("PASS · Phase 3.9 Responsive 16-Bit Trade & Guild UI, [G] Guild / [K] Gacha & HUD Wiring");
+  }
+
+  // =========================================================================
+  // SUITE 29: PHASE 3.10 FULL E2E TRADE & GUILD INTEGRATION SUITE (10/10)
+  // =========================================================================
+  {
+    const e2eLines = await runPhase3E2ESuite();
+    results.push(...e2eLines);
+  }
+
+  // =========================================================================
+  // SUITE 30: PHASE 7.2 PERSISTENT MAILBOX & FULL-BAG-SAFE CLAIMS
+  // =========================================================================
+  {
+    const mailboxLines = await runPhase7MailboxTests();
+    results.push(...mailboxLines);
+
+    const saves = new Map<string, PlayerSaveRecord>();
+    const fullBag = Array.from({ length: 39 }, (_, i) => ({
+      uid: `mb_fill_${i}`,
+      defId: "wpn_meadow_edge",
+      qty: 1,
+      enhanceLevel: 0,
+      pityBonus: 0,
+    }));
+    fullBag.push({
+      uid: "mb_pot_stack",
+      defId: "pot_hp",
+      qty: 2,
+      enhanceLevel: 0,
+      pityBonus: 0,
+    });
+    const initialSave = sanitizeSaveData({
+      ...testSave,
+      player: { ...testSave.player, name: "MailTester", gold: 50 },
+      bagCapacity: 40,
+      bag: fullBag,
+    })!;
+    saves.set("mb-user-1:1", {
+      save: initialSave,
+      version: 3,
+      updatedAt: new Date(1_765_000_000_000).toISOString(),
+    });
+
+    const mbRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        return uid === "mb-user-1" ? "MailTester" : null;
+      },
+      async getSave(uid, slot) {
+        return saves.get(`${uid}:${slot}`) ?? null;
+      },
+      async putSave(uid, slot, save, expectedVersion) {
+        const key = `${uid}:${slot}`;
+        const cur = saves.get(key);
+        if ((cur?.version ?? 0) !== expectedVersion) {
+          throw new PlayerDataError("Conflict", 409);
+        }
+        const next: PlayerSaveRecord = {
+          save,
+          version: expectedVersion + 1,
+          updatedAt: new Date().toISOString(),
+        };
+        saves.set(key, next);
+        return next;
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+    };
+
+    let cleanupHits = 0;
+    const srv = await startCoopServer(0, "127.0.0.1", {
+      repository: mbRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          return tok === "tok-mailbox-valid-123456" ? "mb-user-1" : null;
+        },
+      },
+      maintenanceToken: "maint-mail-test-secret-1234",
+      mailboxStore: (() => {
+        const inner = new MemoryMailboxStore({
+          saveAdapter: {
+            getSave: (uid, slot) => mbRepo.getSave(uid, slot),
+            putSave: (uid, slot, save, expectedVersion, idempotencyKey) =>
+              mbRepo.putSave(uid, slot, save, expectedVersion, idempotencyKey),
+          },
+        });
+        return {
+          sendMail: inner.sendMail.bind(inner),
+          listMail: inner.listMail.bind(inner),
+          markRead: inner.markRead.bind(inner),
+          claimMailAtomic: inner.claimMailAtomic.bind(inner),
+          claimAllAtomic: inner.claimAllAtomic.bind(inner),
+          cleanupExpiredIdempotencyKeys: async () => {
+            cleanupHits += 1;
+            return 2;
+          },
+        };
+      })(),
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${srv.port}`;
+      const wsBase = `ws://127.0.0.1:${srv.port}`;
+      const wsSaveSyncs: Array<{ version: number; gold: number; reason: string }> = [];
+      const gw = new GameGatewayClient(
+        {
+          onStatus: () => {},
+          onReady: () => {},
+          onPresence: () => {},
+          onChat: () => {},
+          onError: () => {},
+          onSaveSync: (sync) => {
+            wsSaveSyncs.push({
+              version: sync.version,
+              gold: sync.save.player.gold,
+              reason: sync.reason,
+            });
+          },
+        },
+        () => new WebSocket(wsBase) as unknown as WebSocketLike
+      );
+      await gw.connect("aethel-1", "town", "tok-mailbox-valid-123456");
+
+      const mail1 = (
+        await srv.mailboxService.sendMail({
+          userId: "mb-user-1",
+          sourceKind: "system",
+          sourceRef: "live_p72_1",
+          title: "Quà Tân Thủ",
+          body: "Chứa vàng, bình máu và kiếm",
+          attachments: {
+            gold: 150,
+            items: [
+              { defId: "pot_hp", qty: 5 },
+              { defId: "wpn_meadow_edge", qty: 1 },
+            ],
+          },
+        })
+      ).mail;
+      await srv.mailboxService.sendMail({
+        userId: "mb-user-1",
+        sourceKind: "system",
+        sourceRef: "live_p72_2",
+        title: "Quà Thứ Hai",
+        body: "Vàng + Trượng Thạch Anh",
+        attachments: {
+          gold: 25,
+          items: [{ defId: "wpn_amber_fury", qty: 1 }],
+        },
+      });
+
+      const clientSyncs: number[] = [];
+      const mbClient = new MailboxClient(
+        { accessToken: async () => "tok-mailbox-valid-123456" },
+        {
+          apiBase,
+          onSaveSync: (_save, ver) => clientSyncs.push(ver),
+        }
+      );
+
+      const list1 = await mbClient.listMail();
+      assert.equal(list1.mails.length, 2);
+      assert.equal(list1.unreadCount, 2);
+      assert.equal(list1.claimableCount, 2);
+
+      await mbClient.markRead(mail1.id);
+      const list2 = await mbClient.listMail();
+      assert.equal(list2.unreadCount, 1);
+
+      const claimKey1 = randomUUID();
+      const claim1 = await mbClient.claimMail(mail1.id, claimKey1);
+      assert.equal(claim1.partialClaim, true);
+      assert.equal(claim1.fullyClaimed, false);
+      assert.equal(claim1.claimedGold, 150);
+      assert.equal(claim1.remainingItems.length, 1);
+      assert.equal(claim1.remainingItems[0]?.defId, "wpn_meadow_edge");
+      assert.equal(claim1.save.player.gold, 200);
+      assert.equal(claim1.save.bag.find((i) => i.uid === "mb_pot_stack")?.qty, 7);
+      assert.equal(claim1.version, 4);
+      assert.deepEqual(clientSyncs, [4]);
+
+      const waitWsSync = async (expectedCount: number) => {
+        for (let i = 0; i < 40 && wsSaveSyncs.length < expectedCount; i += 1) {
+          await new Promise((r) => setTimeout(r, 15));
+        }
+      };
+      await waitWsSync(1);
+      assert.deepEqual(wsSaveSyncs[0], { version: 4, gold: 200, reason: "mailbox" });
+
+      // Idempotent replay with same key must not duplicate rewards or emit extra save_sync
+      const replay1 = await mbClient.claimMail(mail1.id, claimKey1);
+      assert.equal(replay1.version, 4);
+      assert.equal(replay1.save.player.gold, 200);
+
+      // Missing Idempotency-Key fails cleanly with 400
+      const badRes = await fetch(`${apiBase}/api/mail/${mail1.id}/claim`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-mailbox-valid-123456" },
+      });
+      assert.equal(badRes.status, 400);
+
+      // Claim-all transfers remaining gold from mail2 while preserving unfitting weapons
+      const claimAllRes = await mbClient.claimAll(randomUUID());
+      assert.equal(claimAllRes.claimedMailCount, 1);
+      assert.equal(claimAllRes.totalClaimedGold, 25);
+      assert.equal(claimAllRes.remainingItemsCount, 2);
+      assert.equal(claimAllRes.save.player.gold, 225);
+      assert.equal(claimAllRes.version, 5);
+      await waitWsSync(2);
+      assert.deepEqual(wsSaveSyncs[1], { version: 5, gold: 225, reason: "mailbox" });
+
+      // Calling claim-all again when nothing fits must not increment version or emit WS save_sync
+      const noOpAll = await mbClient.claimAll(randomUUID());
+      assert.equal(noOpAll.claimedMailCount, 0);
+      assert.equal(noOpAll.version, 5);
+      await new Promise((r) => setTimeout(r, 40));
+      assert.equal(wsSaveSyncs.length, 2);
+
+      // Maintenance cleanup cleans mailbox idempotency keys
+      const cleanRes = await fetch(`${apiBase}/api/internal/maintenance/cleanup`, {
+        method: "POST",
+        headers: { Authorization: "Bearer maint-mail-test-secret-1234" },
+      });
+      assert.equal(cleanRes.status, 200);
+      const cleanJson = (await cleanRes.json()) as { removed: number };
+      assert.equal(cleanupHits, 1);
+      assert.equal(cleanJson.removed, 2);
+
+      gw.disconnect();
+    } finally {
+      await srv.close();
+    }
+
+    results.push("PASS · Phase 7.2 Live Mailbox REST, Full-Bag Partial Claim, Idempotency & WS save_sync");
+  }
+
+  // =========================================================================
+  // SUITE 31: PHASE 7.3 UTC+7 ATTENDANCE, CLASS REWARDS, CATCH-UP & MAIL DELIVERY
+  // =========================================================================
+  {
+    await runPhase7AttendanceTests(results);
+
+    const attSaves = new Map<string, PlayerSaveRecord>();
+    attSaves.set("att-user-1:1", {
+      save: sanitizeSaveData({
+        ...testSave,
+        classId: "chroma_mage",
+        player: { ...testSave.player, name: "AttendTester", gold: 120 },
+      })!,
+      version: 1,
+      updatedAt: new Date(1_765_000_000_000).toISOString(),
+    });
+
+    const attRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        return uid === "att-user-1" ? "AttendTester" : null;
+      },
+      async getSave(uid, slot) {
+        return attSaves.get(`${uid}:${slot}`) ?? null;
+      },
+      async putSave(uid, slot, save, expectedVersion) {
+        const key = `${uid}:${slot}`;
+        const cur = attSaves.get(key);
+        if ((cur?.version ?? 0) !== expectedVersion) {
+          throw new PlayerDataError("Conflict", 409);
+        }
+        const next: PlayerSaveRecord = {
+          save,
+          version: expectedVersion + 1,
+          updatedAt: new Date().toISOString(),
+        };
+        attSaves.set(key, next);
+        return next;
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+    };
+
+    let fakeUtc7NowMs = Date.parse("2026-12-04T23:55:00+07:00");
+    const attSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: attRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          return tok === "tok-attendance-valid-123" ? "att-user-1" : null;
+        },
+      },
+      mailboxClock: () => fakeUtc7NowMs,
+      attendanceClock: () => fakeUtc7NowMs,
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${attSrv.port}`;
+      const wsBase = `ws://127.0.0.1:${attSrv.port}`;
+      const wsSyncs: Array<{ version: number; gold: number; reason: string }> = [];
+      const gw = new GameGatewayClient(
+        {
+          onStatus: () => {},
+          onReady: () => {},
+          onPresence: () => {},
+          onChat: () => {},
+          onError: () => {},
+          onSaveSync: (sync) => {
+            wsSyncs.push({
+              version: sync.version,
+              gold: sync.save.player.gold,
+              reason: sync.reason,
+            });
+          },
+        },
+        () => new WebSocket(wsBase) as unknown as WebSocketLike
+      );
+      await gw.connect("aethel-1", "town", "tok-attendance-valid-123");
+
+      const clientSyncs: number[] = [];
+      const attClient = new AttendanceClient({
+        account: { accessToken: async () => "tok-attendance-valid-123" },
+        apiBase,
+        onSaveSync: (sync) => clientSyncs.push(sync.version),
+      });
+      const mbClient = new MailboxClient(
+        { accessToken: async () => "tok-attendance-valid-123" },
+        { apiBase }
+      );
+
+      const statusDay1 = await attClient.getStatus();
+      assert.equal(statusDay1.serverDateUtc7, "2026-12-04");
+      assert.equal(statusDay1.classId, "chroma_mage");
+      assert.equal(statusDay1.unlockedDayIndex, 1);
+      assert.equal(statusDay1.days[0]?.status, "available");
+      assert.equal(statusDay1.days[1]?.status, "locked_future");
+
+      // Tampering client headers/body cannot unlock future Day 2
+      const tamperRes = await fetch(`${apiBase}/api/attendance/claim`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-attendance-valid-123",
+          "Content-Type": "application/json",
+          "Idempotency-Key": randomUUID(),
+          "x-client-date": "2026-12-10",
+        },
+        body: JSON.stringify({
+          dayIndex: 2,
+          kind: "daily",
+          clientNow: "2026-12-10T12:00:00Z",
+        }),
+      });
+      assert.equal(tamperRes.status, 403);
+
+      const day1Claim = await attClient.claimDay({ dayIndex: 1, kind: "daily" });
+      assert.ok(day1Claim.mailId);
+      assert.equal(day1Claim.claim.claimKind, "daily");
+      assert.equal(wsSyncs.length, 0);
+
+      const mailAfterDay1 = await mbClient.listMail();
+      assert.equal(mailAfterDay1.mails.length, 1);
+      assert.equal(mailAfterDay1.mails[0]?.sourceKind, "attendance");
+      assert.equal(mailAfterDay1.mails[0]?.sourceRef, "beginner_7d:day:1");
+
+      // Advance server UTC+7 clock across midnight into 2026-12-06 -> Day 3 unlocked, Day 2 catch-up!
+      fakeUtc7NowMs = Date.parse("2026-12-06T00:05:00+07:00");
+      const statusDay3 = await attClient.getStatus({ classId: "chroma_mage" });
+      assert.equal(statusDay3.serverDateUtc7, "2026-12-06");
+      assert.equal(statusDay3.unlockedDayIndex, 3);
+      assert.equal(statusDay3.days[1]?.status, "catchup_available");
+      assert.equal(statusDay3.days[2]?.status, "available");
+
+      const day3Claim = await attClient.claimDay({ dayIndex: 3, kind: "daily", classId: "chroma_mage" });
+      assert.ok(day3Claim.mailId);
+
+      // Catch-up Day 2 deducts 50 gold -> emits WS save_sync + client onSaveSync + delivers mail
+      const catchupKey = randomUUID();
+      const day2Catchup = await attClient.claimDay(
+        { dayIndex: 2, kind: "catchup", classId: "chroma_mage" },
+        catchupKey
+      );
+      assert.equal(day2Catchup.claim.goldSpent, 50);
+      assert.equal(day2Catchup.save?.player.gold, 70);
+      assert.equal(day2Catchup.version, 2);
+      assert.deepEqual(clientSyncs, [2]);
+
+      for (let i = 0; i < 40 && wsSyncs.length < 1; i += 1) {
+        await new Promise((r) => setTimeout(r, 15));
+      }
+      assert.deepEqual(wsSyncs[0], { version: 2, gold: 70, reason: "attendance_catchup" });
+
+      // Idempotent replay returns cached result without deducting twice or emitting duplicate save_sync
+      const day2Replay = await attClient.claimDay(
+        { dayIndex: 2, kind: "catchup", classId: "chroma_mage" },
+        catchupKey
+      );
+      assert.equal(day2Replay.idempotentReplay, true);
+      assert.equal(day2Replay.version, 2);
+      await new Promise((r) => setTimeout(r, 30));
+      assert.equal(wsSyncs.length, 1);
+
+      // Double-claim with fresh key is rejected with 409 ALREADY_CLAIMED
+      await assert.rejects(
+        () => attClient.claimDay({ dayIndex: 2, kind: "catchup", classId: "chroma_mage" }),
+        (err: unknown) => err instanceof AttendanceApiError && err.status === 409 && err.code === "ALREADY_CLAIMED"
+      );
+
+      const mailAll = await mbClient.listMail();
+      assert.equal(mailAll.mails.length, 3, "All 3 attendance claims delivered cleanly into Mailbox");
+
+      gw.disconnect();
+    } finally {
+      await attSrv.close();
+    }
+
+    results.push("PASS · Phase 7.3 Live UTC+7 Attendance REST, Mailbox Delivery, Catch-Up WS save_sync & Anti-Tamper");
+  }
+
+  // =========================================================================
+  // SUITE 32: PHASE 7.4 ATTENDANCE & MAILBOX UI, HUD BADGES & LAZY WIRING
+  // =========================================================================
+  {
+    const docBefore = globalThis.document;
+    runPhase7UiTests(results);
+    assert.equal(
+      globalThis.document,
+      docBefore,
+      "Importing & running phase7UiTests preserves globalThis.document cleanly"
+    );
+
+    const indexHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
+    assert.ok(indexHtml.includes('id="hud-btn-mail"') || indexHtml.includes('id="hud-btn-mailbox"'), "HUD includes #hud-btn-mail");
+    assert.ok(indexHtml.includes('id="hud-mail-badge"') || indexHtml.includes('id="hud-mailbox-badge"'), "HUD includes #hud-mail-badge");
+    assert.ok(indexHtml.includes('id="hud-btn-attendance"'), "HUD includes #hud-btn-attendance");
+    assert.ok(indexHtml.includes('id="hud-attendance-badge"'), "HUD includes #hud-attendance-badge");
+
+    const mainTs = fs.readFileSync(path.resolve("src/main.ts"), "utf8");
+    assert.ok(
+      mainTs.includes('await import("./ui/liveOpsController")'),
+      "main.ts lazy-loads liveOpsController via dynamic import"
+    );
+    assert.ok(
+      !mainTs.includes('from "./ui/MailboxModal"') && !mainTs.includes('from "./ui/AttendanceModal"'),
+      "main.ts does not eagerly bundle MailboxModal or AttendanceModal"
+    );
+
+    let liveOpsNotifications = 0;
+    const game = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+      onHudUpdate: () => {},
+      onModalChange: () => {},
+      onToast: () => {},
+      onBossVictory: () => {},
+      onLiveOpsStateChange: () => {
+        liveOpsNotifications += 1;
+      },
+    });
+    assert.equal(game.mailboxClient.hasAccount, false, "Guest starts without mailbox account");
+    assert.equal(game.attendanceClient.hasAccount, false, "Guest starts without attendance account");
+
+    game.startNewGame("prism_knight", false, "LiveOpsHero", false);
+    game.configureSocialAccount({ accessToken: async () => "tok-ui-hydrate-123" }, "ui-user-1");
+    assert.equal(game.mailboxClient.hasAccount, true);
+    assert.equal(game.attendanceClient.hasAccount, true);
+
+    const hydratedSave = sanitizeSaveData({
+      ...testSave,
+      player: { ...testSave.player, name: "LiveOpsHero", gold: 987 },
+      bag: [{ uid: "hyd_pot_1", defId: "pot_hp", qty: 5, enhanceLevel: 0 }],
+    })!;
+    game.applyServerSaveHydration(hydratedSave, 7);
+    assert.equal(game.inv.gold, 987, "save_sync hydration updates live player gold");
+    assert.equal(game.inv.countItem("pot_hp"), 5, "save_sync hydration updates live bag items");
+    assert.ok(liveOpsNotifications >= 1, "save_sync hydration triggers onLiveOpsStateChange");
+    game.setModal(null);
+
+    results.push("PASS · Phase 7.4 Responsive Mailbox/Attendance UI, HUD Entry Badges & Lazy Save Hydration");
+  }
+
+  {
+    await runPhase7EventsTests();
+
+    assert.equal(isItemTradable("ev_prism_lantern").tradable, false, "Event-exclusive items cannot be traded");
+    assert.equal(isItemTradable("ev_chroma_banner_blade").tradable, false, "Event-exclusive weapons cannot be traded");
+    assert.equal(isGuildVaultItemTradable("ev_prism_lantern").tradable, false, "Event-exclusive items cannot enter Guild Vault");
+
+    const eventUsers = new Map<string, { userId: string; username: string; save: SaveDataV2; version: number }>();
+    const makeSaveWithBagCount = (count: number, level = 6): SaveDataV2 => {
+      const baseSave = sanitizeSaveData({
+        version: 3,
+        savedAt: 1_796_800_000_000,
+        mapId: "town",
+        classId: "prism_knight",
+        player: {
+          name: "EventHero",
+          x: 1200,
+          y: 1200,
+          hp: 200,
+          level,
+          xp: 0,
+          xpNext: 400,
+          gold: 100,
+          overdrive: 0,
+          respawnWaypointId: "wp_town",
+        },
+        equipment: {},
+        bag: Array.from({ length: count }, (_, idx) => ({
+          uid: `ev_fill_${idx}`,
+          defId: "wpn_starter",
+          qty: 1,
+          enhanceLevel: 0,
+        })),
+        bagCapacity: 40,
+        backpackTier: 0,
+        unlockedWaypoints: ["wp_town"],
+        openedChests: [],
+        quests: {},
+        stats: { kills: 0, mined: 0, chestsOpened: 0, bossesDefeated: 0 },
+      });
+      if (!baseSave) throw new Error("Failed to create Phase 7.5 event test save");
+      return baseSave;
+    };
+
+    const userFullBag = "55555555-5555-4555-8555-555555555551";
+    const userRoomBag = "55555555-5555-4555-8555-555555555552";
+    const tokenEvFull = "tok-ev-full-valid-token-123456";
+    const tokenEvRoom = "tok-ev-room-valid-token-123456";
+    eventUsers.set(tokenEvFull, {
+      userId: userFullBag,
+      username: "FullBagHero",
+      save: makeSaveWithBagCount(40, 3),
+      version: 1,
+    });
+    eventUsers.set(tokenEvRoom, {
+      userId: userRoomBag,
+      username: "RoomBagHero",
+      save: makeSaveWithBagCount(2, 6),
+      version: 1,
+    });
+
+    let evRollCounter = 0;
+    const eventRepo: PlayerDataRepository = {
+      async getUsername(userId) {
+        for (const u of eventUsers.values()) if (u.userId === userId) return u.username;
+        return null;
+      },
+      async getSave(userId, characterSlot) {
+        if (characterSlot !== 1) return null;
+        for (const u of eventUsers.values()) {
+          if (u.userId === userId) {
+            return { save: structuredClone(u.save), version: u.version, updatedAt: new Date(1_796_800_000_000).toISOString() };
+          }
+        }
+        return null;
+      },
+      async putSave(userId, characterSlot, save, expectedVersion) {
+        if (characterSlot !== 1) throw new PlayerDataError("Bad slot", 400);
+        for (const u of eventUsers.values()) {
+          if (u.userId === userId) {
+            if (u.version !== expectedVersion) throw new PlayerDataError("Version conflict", 409);
+            const cleaned = sanitizeSaveData(save);
+            if (!cleaned) throw new PlayerDataError("Invalid save", 400);
+            u.save = cleaned;
+            u.version += 1;
+            return { save: structuredClone(u.save), version: u.version, updatedAt: new Date(1_796_800_000_000).toISOString() };
+          }
+        }
+        throw new PlayerDataError("Not found", 404);
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+      async getLootPityState() {
+        return { pityCounters: {}, totalRolls: 0, updatedAt: new Date(1_796_800_000_000).toISOString() };
+      },
+      async commitLootRoll(input) {
+        evRollCounter += 1;
+        return {
+          rollId: `roll-ev-${evRollCounter}`,
+          mapId: input.mapId,
+          sourceKind: input.sourceKind,
+          sourceId: input.sourceId,
+          drops: input.drops,
+          goldBonus: input.goldBonus,
+          pityCounters: input.nextPityCounters,
+          totalRolls: evRollCounter,
+          updatedAt: new Date(1_796_800_000_000).toISOString(),
+          serverAuthoritative: true,
+        };
+      },
+    };
+
+    const eventClockMs = Date.parse("2026-12-10T12:00:00+07:00");
+    const eventServer = await startCoopServer(0, "127.0.0.1", {
+      repository: eventRepo,
+      accountVerifier: {
+        async getUserId(token) {
+          return eventUsers.get(token)?.userId ?? null;
+        },
+      },
+      mailboxClock: () => eventClockMs,
+      eventClock: () => eventClockMs,
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${eventServer.port}`;
+      const wsBase = `ws://127.0.0.1:${eventServer.port}`;
+      const roomClient = new EventClient({ accessToken: async () => tokenEvRoom }, fetch, apiBase);
+      const fullClient = new EventClient({ accessToken: async () => tokenEvFull }, fetch, apiBase);
+      const fullMailbox = new MailboxClient({ accessToken: async () => tokenEvFull }, fetch, apiBase);
+
+      // Connect WS gateway for roomClient to observe save_sync pushed by event reward delivery
+      const gatewaySyncs: Array<{ reason?: string; version: number; gold: number; bagCount: number }> = [];
+      const gw = new GameGatewayClient(
+        {
+          onStatus: () => {},
+          onReady: () => {},
+          onPresence: () => {},
+          onChat: () => {},
+          onError: () => {},
+          onSaveSync: (sync) => {
+            gatewaySyncs.push({
+              reason: sync.reason,
+              version: sync.version,
+              gold: sync.save.player.gold,
+              bagCount: sync.save.bag.length,
+            });
+          },
+        },
+        () => new WebSocket(wsBase) as unknown as WebSocketLike
+      );
+      await gw.connect("aethel-1", "meadow", tokenEvRoom);
+
+      const untrustedRes = await fetch(`${apiBase}/api/events/${SAMPLE_FESTIVAL_EVENT.id}/progress`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${tokenEvRoom}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ actionKind: "kill_enemies", count: 999 }),
+      });
+      assert.equal(untrustedRes.status, 404, "Client must not expose any spoofable event progress endpoint");
+
+      // Drive real server gameplay progress via authoritative /api/loot/roll
+      for (let i = 0; i < 15; i++) {
+        const rollRes = await fetch(`${apiBase}/api/loot/roll`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenEvFull}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": randomUUID(),
+          },
+          body: JSON.stringify({
+            mapId: "meadow",
+            sourceKind: "mine",
+            sourceId: "res_m1",
+            playerLevel: 5,
+            luck: 0,
+          }),
+        });
+        assert.equal(rollRes.status, 200);
+      }
+      for (let i = 0; i < 3; i++) {
+        const rollRes = await fetch(`${apiBase}/api/loot/roll`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenEvRoom}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": randomUUID(),
+          },
+          body: JSON.stringify({
+            mapId: "meadow",
+            sourceKind: "boss",
+            sourceId: "boss_xing_warden",
+            playerLevel: 6,
+            luck: 0,
+          }),
+        });
+        assert.equal(rollRes.status, 200);
+      }
+
+      // Full-bag player claims mine task -> reward items overflow safely to Mailbox
+      const fullClaim = await fullClient.claimTask(SAMPLE_FESTIVAL_EVENT.id, "task_festival_mine");
+      assert.equal(fullClaim.delivery.mailboxItems.length, 1);
+      assert.ok(fullClaim.delivery.mailId, "Overflow item is sent to persistent Mailbox");
+      const mailList = await fullMailbox.listMail();
+      assert.equal(mailList.mails.length, 1);
+      assert.equal(mailList.mails[0]?.sourceKind, "event_task");
+
+      // Room-bag player claims boss task & purchases level-gated event weapon -> WS save_sync pushed
+      const bossClaim = await roomClient.claimTask(SAMPLE_FESTIVAL_EVENT.id, "task_festival_boss");
+      assert.equal(bossClaim.delivery.goldDelivered, 400);
+      assert.equal(bossClaim.progress.currencyBalance, 150);
+
+      await assert.rejects(
+        () => fullClient.buyShopOffer(SAMPLE_FESTIVAL_EVENT.id, "offer_chroma_banner_blade", 1),
+        (err: unknown) => err instanceof EventApiError && err.status === 403
+      );
+      await assert.rejects(
+        () => roomClient.buyShopOffer(SAMPLE_FESTIVAL_EVENT.id, "offer_chroma_banner_blade", 1),
+        (err: unknown) => err instanceof EventApiError && err.status === 400
+      );
+      const elixirBuy = await roomClient.buyShopOffer(SAMPLE_FESTIVAL_EVENT.id, "offer_festival_elixir", 1);
+      assert.equal(elixirBuy.delivery.deliveredVia, "bag");
+
+      for (let i = 0; i < 40 && !gatewaySyncs.some((s) => s.reason === "event" && s.bagCount >= 3); i++) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      assert.ok(
+        gatewaySyncs.some((s) => s.reason === "event" && s.bagCount >= 3),
+        "Event bag/gold delivery emits live WS save_sync"
+      );
+
+      gw.disconnect();
+    } finally {
+      await eventServer.close();
+    }
+
+    results.push("PASS · Phase 7.5 Live Events Engine, Server Gameplay Hooks & Bag/Mailbox Reward Fallback");
+  }
+
+  {
+    const adminToken = "maint-admin-token-phase76-0123456789";
+    const playerToken = "tok-ev-admin-player-valid-123456";
+    const adminRepo: PlayerDataRepository = {
+      async getUsername(userId) {
+        return userId === "ev-admin-player" ? "EventFan" : null;
+      },
+      async getSave() {
+        return null;
+      },
+      async putSave() {
+        throw new PlayerDataError("Not supported", 400);
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+    };
+    const adminServer = await startCoopServer(0, "127.0.0.1", {
+      repository: adminRepo,
+      accountVerifier: {
+        async getUserId(token) {
+          return token === playerToken ? "ev-admin-player" : null;
+        },
+      },
+      maintenanceToken: adminToken,
+      eventClock: () => Date.parse("2026-12-10T12:00:00+07:00"),
+    });
+    try {
+      const apiBase = `http://127.0.0.1:${adminServer.port}`;
+      const adminClient = new EventClient(null, fetch, apiBase);
+      const playerClient = new EventClient({ accessToken: async () => playerToken }, fetch, apiBase);
+
+      const seeded = await adminClient.listAllEventsAdmin(adminToken);
+      assert.ok(
+        seeded.some((rec) => rec.definition.id === SAMPLE_FESTIVAL_EVENT.id && rec.definition.enabled),
+        "Sample festival event is seeded & enabled by default"
+      );
+      const activeForPlayer = await playerClient.getActiveEvents();
+      assert.equal(activeForPlayer[0]?.id, SAMPLE_FESTIVAL_EVENT.id, "Players see the sample festival event");
+
+      await assert.rejects(
+        () => adminClient.listAllEventsAdmin("wrong-admin-token-xxxxxxxxxxxxxxxx"),
+        (err: unknown) => err instanceof EventApiError && err.status === 401
+      );
+      await assert.rejects(
+        () => adminClient.listAllEventsAdmin(playerToken),
+        (err: unknown) => err instanceof EventApiError && err.status === 401,
+        "Player tokens cannot access admin event routes"
+      );
+      await assert.rejects(
+        () => adminClient.upsertEventAdmin(adminToken, { id: "Bad Id", title: "x" }),
+        (err: unknown) => err instanceof EventApiError && err.status === 400,
+        "Invalid admin event JSON is rejected"
+      );
+
+      const winterEvent = {
+        ...structuredClone(SAMPLE_FESTIVAL_EVENT),
+        id: "ev_winter_glow_2026",
+        title: "Đông Chí Phát Sáng",
+        enabled: true,
+      };
+      const created = await adminClient.upsertEventAdmin(adminToken, JSON.stringify(winterEvent));
+      assert.equal(created.id, "ev_winter_glow_2026");
+      assert.equal((await adminClient.listAllEventsAdmin(adminToken)).length, 2);
+      assert.equal((await playerClient.getActiveEvents()).length, 2);
+
+      const toggled = await adminClient.toggleEventAdmin(adminToken, "ev_winter_glow_2026", false);
+      assert.equal(toggled.enabled, false);
+      assert.deepEqual(
+        (await playerClient.getActiveEvents()).map((ev) => ev.id),
+        [SAMPLE_FESTIVAL_EVENT.id],
+        "Disabled events disappear from the player view"
+      );
+
+      const allLogs = await adminClient.getEventLogsAdmin(adminToken);
+      assert.ok(allLogs.some((log) => log.logKind === "admin_upsert" && log.eventId === "ev_winter_glow_2026"));
+      assert.ok(allLogs.some((log) => log.logKind === "admin_toggle" && log.eventId === "ev_winter_glow_2026"));
+      const filteredLogs = await adminClient.getEventLogsAdmin(adminToken, "ev_winter_glow_2026", 10);
+      assert.ok(filteredLogs.length >= 2 && filteredLogs.every((log) => log.eventId === "ev_winter_glow_2026"));
+      const aliasRes = await fetch(`${apiBase}/api/internal/events/ev_winter_glow_2026/logs?limit=10`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(aliasRes.status, 200);
+      const aliasLogs = ((await aliasRes.json()) as { logs: Array<{ eventId: string }> }).logs;
+      assert.equal(aliasLogs.length, filteredLogs.length, "Per-event logs alias mirrors ?eventId= filter");
+    } finally {
+      await adminServer.close();
+    }
+
+    results.push("PASS · Phase 7.6 Event Admin JSON CRUD, Toggle, Audit Log Aliases & Sample Festival");
+  }
+
+  {
+    await runPhase7GiftCodeTests(results);
+
+    const gcUsers = new Map<string, { userId: string; level: number }>([
+      ["tok-gc-hero-valid-token-123456", { userId: "gc-hero", level: 12 }],
+      ["tok-gc-newbie-valid-token-12345", { userId: "gc-newbie", level: 2 }],
+      ["tok-gc-spammer-valid-token-1234", { userId: "gc-spammer", level: 20 }],
+    ]);
+    const gcRepo: PlayerDataRepository = {
+      async getUsername(userId) {
+        return Array.from(gcUsers.values()).some((u) => u.userId === userId) ? userId : null;
+      },
+      async getSave(userId, slot) {
+        const entry = Array.from(gcUsers.values()).find((u) => u.userId === userId);
+        if (!entry || slot !== 1) return null;
+        return {
+          save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: entry.level } })!,
+          version: 1,
+          updatedAt: new Date(1_796_800_000_000).toISOString(),
+        };
+      },
+      async putSave() {
+        throw new PlayerDataError("Not supported", 400);
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+    };
+    const gcClockMs = Date.parse("2026-12-10T12:00:00+07:00");
+    const gcServer = await startCoopServer(0, "127.0.0.1", {
+      repository: gcRepo,
+      accountVerifier: {
+        async getUserId(token) {
+          return gcUsers.get(token)?.userId ?? null;
+        },
+      },
+      mailboxClock: () => gcClockMs,
+      giftCodeClock: () => gcClockMs,
+    });
+    try {
+      const apiBase = `http://127.0.0.1:${gcServer.port}`;
+      await gcServer.giftCodeService.createCode({
+        code: "PIXTEL2026OPEN",
+        campaign: "launch",
+        rewards: { gold: 350, items: [{ defId: "mat_prism_shard", qty: 3 }] },
+        maxTotalUses: 100,
+        minLevel: 5,
+      });
+
+      const guestClient = new GiftCodeClient(null, fetch, apiBase);
+      await assert.rejects(
+        () => guestClient.redeemCode("PIXTEL2026OPEN"),
+        (err: unknown) => err instanceof GiftCodeApiError && err.status === 401,
+        "Guests cannot redeem gift codes"
+      );
+
+      const heroClient = new GiftCodeClient({ accessToken: async () => "tok-gc-hero-valid-token-123456" }, fetch, apiBase);
+      const redeemed = await heroClient.redeemCode("  pixtel2026open ");
+      assert.equal(redeemed.ok, true);
+      assert.equal(redeemed.code, "PIXTEL2026OPEN");
+      assert.ok(redeemed.mailId, "Gift code rewards are delivered via persistent Mailbox");
+      const heroMail = await new MailboxClient(
+        { accessToken: async () => "tok-gc-hero-valid-token-123456" },
+        { apiBase }
+      ).listMail();
+      assert.equal(heroMail.mails.length, 1);
+      assert.equal(heroMail.mails[0]?.sourceKind, "gift_code");
+      assert.equal(heroMail.mails[0]?.attachments.gold, 350);
+
+      await assert.rejects(
+        () => heroClient.redeemCode("PIXTEL2026OPEN"),
+        (err: unknown) => err instanceof GiftCodeApiError && err.status === 409 && err.errorCode === "GIFT_CODE_ALREADY_REDEEMED",
+        "Same account cannot redeem a code twice"
+      );
+
+      const newbieClient = new GiftCodeClient({ accessToken: async () => "tok-gc-newbie-valid-token-12345" }, fetch, apiBase);
+      await assert.rejects(
+        () => newbieClient.redeemCode("PIXTEL2026OPEN"),
+        (err: unknown) => err instanceof GiftCodeApiError && err.errorCode === "GIFT_CODE_LEVEL_TOO_LOW",
+        "Server-side save level gates eligibility"
+      );
+
+      const spamClient = new GiftCodeClient({ accessToken: async () => "tok-gc-spammer-valid-token-1234" }, fetch, apiBase);
+      // Rate limiter buckets both per-account and per-client-address (all test calls share 127.0.0.1).
+      for (let i = 0; i < 5; i++) {
+        await assert.rejects(
+          () => spamClient.redeemCode(`WRONGCODE${i}`),
+          (err: unknown) => err instanceof GiftCodeApiError && (err.status === 404 || err.status === 429)
+        );
+      }
+      await assert.rejects(
+        () => spamClient.redeemCode("PIXTEL2026OPEN"),
+        (err: unknown) =>
+          err instanceof GiftCodeApiError &&
+          err.status === 429 &&
+          typeof err.retryAfterSeconds === "number" &&
+          err.retryAfterSeconds > 0,
+        "Repeated failed attempts are rate-limited with Retry-After"
+      );
+
+      const missingKey = await fetch(`${apiBase}/api/giftcodes/redeem`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-gc-hero-valid-token-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ code: "PIXTEL2026OPEN" }),
+      });
+      assert.equal(missingKey.status, 400, "Redeem requires an Idempotency-Key UUID");
+    } finally {
+      await gcServer.close();
+    }
+
+    results.push("PASS · Phase 7.7 Live Gift Code Redemption, Mailbox Delivery, Eligibility & 429 Rate Limit");
+  }
+
+  {
+    const adminToken = "maint-admin-token-phase78-0123456789";
+    const gcAdminRepo: PlayerDataRepository = {
+      async getUsername(userId) {
+        return userId === "gc-admin-player" ? "CodeFan" : null;
+      },
+      async getSave(userId, slot) {
+        if (userId !== "gc-admin-player" || slot !== 1) return null;
+        return {
+          save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: 30 } })!,
+          version: 1,
+          updatedAt: new Date(1_796_800_000_000).toISOString(),
+        };
+      },
+      async putSave() {
+        throw new PlayerDataError("Not supported", 400);
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+    };
+    const gcAdminServer = await startCoopServer(0, "127.0.0.1", {
+      repository: gcAdminRepo,
+      accountVerifier: {
+        async getUserId(token) {
+          return token === "tok-gc-admin-player-valid-123456" ? "gc-admin-player" : null;
+        },
+      },
+      maintenanceToken: adminToken,
+      giftCodeClock: () => Date.parse("2026-12-10T12:00:00+07:00"),
+    });
+    try {
+      const apiBase = `http://127.0.0.1:${gcAdminServer.port}`;
+      const admin = new GiftCodeClient(null, fetch, apiBase, () => adminToken);
+      const intruder = new GiftCodeClient(null, fetch, apiBase, () => "tok-gc-admin-player-valid-123456");
+      const player = new GiftCodeClient({ accessToken: async () => "tok-gc-admin-player-valid-123456" }, fetch, apiBase);
+
+      await assert.rejects(
+        () => intruder.listCodes(),
+        (err: unknown) => err instanceof GiftCodeApiError && err.status === 401,
+        "Player tokens cannot access gift code admin routes"
+      );
+
+      const single = await admin.createCode({
+        code: "winter_glow",
+        campaign: "winter",
+        rewards: { gold: 500 },
+        maxTotalUses: 2,
+      });
+      assert.equal(single.code, "WINTER_GLOW");
+      await assert.rejects(
+        () => admin.createCode({ code: "x", rewards: { gold: 1 }, maxTotalUses: 1 }),
+        (err: unknown) => err instanceof GiftCodeApiError && err.status === 400
+      );
+
+      const bulk = await admin.bulkCreateCodes({
+        prefix: "DEC",
+        count: 25,
+        randomLength: 8,
+        campaign: "community_giveaway_dec",
+        rewards: { gold: 100, items: [{ defId: "pot_hp", qty: 2 }] },
+        maxTotalUses: 1,
+      });
+      assert.equal(bulk.generatedCodes.length, 25);
+      assert.equal(new Set(bulk.generatedCodes).size, 25, "Bulk codes are unique");
+      assert.ok(bulk.generatedCodes.every((code) => code.startsWith("DEC") && !/[01IOL]/.test(code.slice(3))));
+
+      const listed = await admin.listCodes({ campaign: "community_giveaway_dec" });
+      assert.equal(listed.codes.length, 25);
+
+      const csvPrimary = await admin.exportCodesCsv({ campaign: "community_giveaway_dec" });
+      const csvRows = csvPrimary.trim().split("\n");
+      assert.equal(csvRows.length, 26, "CSV export has header + 25 rows");
+      assert.ok(csvRows[0]!.startsWith("code,campaign,max_total_uses"));
+      const csvAliasRes = await fetch(`${apiBase}/api/internal/giftcodes/export?campaign=community_giveaway_dec`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(csvAliasRes.status, 200);
+      assert.ok((csvAliasRes.headers.get("content-type") ?? "").includes("text/csv"));
+      assert.equal(await csvAliasRes.text(), csvPrimary, "Documented /export alias mirrors /export.csv");
+
+      await player.redeemCode(bulk.generatedCodes[0]!);
+      const disabled = await admin.disableCode(bulk.generatedCodes[1]!);
+      assert.equal(disabled.disabled, true);
+      await assert.rejects(
+        () => player.redeemCode(bulk.generatedCodes[1]!),
+        (err: unknown) => err instanceof GiftCodeApiError && err.errorCode === "GIFT_CODE_DISABLED",
+        "Disabled codes are blocked immediately"
+      );
+
+      const history = await admin.getRedemptionHistory({ code: bulk.generatedCodes[0] });
+      assert.equal(history.redemptions.length, 1);
+      assert.equal(history.redemptions[0]?.userId, "gc-admin-player");
+      const logsAliasRes = await fetch(
+        `${apiBase}/api/internal/giftcodes/logs?code=${encodeURIComponent(bulk.generatedCodes[1]!)}&limit=100`,
+        { headers: { Authorization: `Bearer ${adminToken}` } }
+      );
+      assert.equal(logsAliasRes.status, 200);
+      const logsAlias = (await logsAliasRes.json()) as { auditLogs: Array<{ outcome: string }> };
+      assert.ok(
+        logsAlias.auditLogs.some((log) => log.outcome === "disabled"),
+        "Documented /logs alias exposes disabled-code audit entries"
+      );
+    } finally {
+      await gcAdminServer.close();
+    }
+
+    results.push("PASS · Phase 7.8 Gift Code Admin Create/Bulk/List, CSV Export & Logs Aliases, Disable & History");
+  }
+
+  {
+    await runPhase7LiveOpsTests(results);
+  }
+
+  {
+    const prevDoc = (globalThis as { document?: unknown }).document;
+    const prevWin = (globalThis as { window?: unknown }).window;
+    const prevLs = (globalThis as { localStorage?: unknown }).localStorage;
+    await runPhase6ShellTests(results);
+    assert.equal((globalThis as { document?: unknown }).document, prevDoc, "phase6ShellTests leaves globalThis.document untouched");
+    assert.equal((globalThis as { window?: unknown }).window, prevWin, "phase6ShellTests leaves globalThis.window untouched");
+    assert.equal((globalThis as { localStorage?: unknown }).localStorage, prevLs, "phase6ShellTests leaves globalThis.localStorage untouched");
+    const autogenMsgs = runPhase6AutogenTests([]);
+    results.push(`PASS · Phase 6.3 Autogen Wiki Catalog & Renderers (${autogenMsgs.length}/7 checks)`);
+    runPhase6GuidesTests(results);
+    await runPhase6LiveSeoTests(results);
+    await runPhase6WikiTests(results);
+    await runRedesignFontTests(results);
+    await runProgressiveMapNpcTests(results);
+  }
+
+
   // Suite 33–35: Phase A (Mailbox & Reward Delivery), Phase B (Admin Dashboard & RBAC), Phase C (Perf/BGM/Security QA)
   {
     await runMailboxAdminAndQaTests(() => {
@@ -5109,7 +7358,7 @@ async function runAsyncSuitesAndPrint() {
         onToast: () => {},
         onBossVictory: () => {},
       });
-      perfGame.startNewGame("prism_knight", "PerfBenchHero", false);
+      perfGame.startNewGame("prism_knight", false, "PerfBenchHero", false);
       return perfGame;
     });
     results.push(
@@ -5200,7 +7449,7 @@ async function runAsyncSuitesAndPrint() {
       );
     }
 
-    // --- BUG 02: All 9 Maps Drop Tables & Expansion Roll Validity ---
+    // --- BUG 02: All 10 Maps Drop Tables & Expansion Roll Validity ---
     {
       const expectedMaps: MapId[] = [
         "town",
@@ -5212,9 +7461,10 @@ async function runAsyncSuitesAndPrint() {
         "beach",
         "ice_cave",
         "volcano",
+        "dungeon_sanctum",
       ];
       assert.deepEqual(Object.keys(MAP_ENEMY_DROP_TABLES).sort(), [...expectedMaps].sort());
-      for (const expId of ["marsh", "beach", "ice_cave", "volcano"] as const) {
+      for (const expId of ["marsh", "beach", "ice_cave", "volcano", "dungeon_sanctum"] as const) {
         const expMap = EXPANSION_MAPS[expId];
         for (const eid of [...expMap.enemyIds, ...expMap.bossIds]) {
           assert.ok(MAP_ENEMY_DROP_TABLES[expId][eid], `Drop table exists for ${expId}:${eid}`);

@@ -691,8 +691,373 @@ function buildPixelTinkerFrame(frame: number, loadout: HeroVisualLoadout): Compi
 }
 
 // =========================================================================
+// 5. REGIONAL & SANCTUM SPECIALIST NPCs (24x24 High-Craft)
+// =========================================================================
+
+function buildGatekeeperNpc(): CompiledSprite {
+  const b = new PixelBuf(24, 24);
+  const plate = hueRamp(5, { hue: 212, sat: 0.28, satDrop: 0.08, lightMin: 0.24, lightMax: 0.88, shift: 18 });
+  const cyan = hueRamp(4, { hue: 188, sat: 0.92, satDrop: 0.1, lightMin: 0.38, lightMax: 0.92, shift: 18 });
+  const cape = hueRamp(4, { hue: 224, sat: 0.68, satDrop: 0.14, lightMin: 0.2, lightMax: 0.62, shift: 22 });
+  const skin = hueRamp(4, { hue: 24, sat: 0.48, satDrop: 0.12, lightMin: 0.44, lightMax: 0.84, shift: 16 });
+
+  // Flowing astral cape + boots
+  b.rect(5, 11, 3, 9, cape[1]);
+  b.rect(8, 19, 3, 3, plate[0]);
+  b.rect(12, 19, 3, 3, plate[1]);
+  // Armored torso + cyan sanctum crest
+  b.rect(7, 11, 9, 8, plate[1]);
+  b.rect(7, 11, 4, 7, plate[3]);
+  b.rect(10, 12, 3, 4, cyan[2]);
+  b.pset(11, 13, hexToU32("#ffffff"));
+  b.rect(7, 16, 9, 1, cyan[1]);
+  // Left shield rim
+  b.rect(4, 12, 3, 6, plate[2]);
+  b.pset(5, 14, cyan[3]);
+  // Crested sentinel helmet
+  b.litEllipse(11, 7, 3.6, 3.2, plate);
+  b.rect(9, 7, 5, 2, skin[2]);
+  b.pset(10, 8, cyan[3]);
+  b.pset(13, 8, cyan[3]);
+  b.rect(8, 4, 7, 2, plate[3]);
+  b.rect(10, 2, 3, 2, cyan[2]);
+  b.pset(11, 2, hexToU32("#ffffff"));
+  // Sanctum halberd on right
+  b.rect(18, 6, 2, 15, plate[2]);
+  b.rect(17, 2, 4, 4, cyan[2]);
+  b.rect(18, 2, 2, 2, hexToU32("#ffffff"));
+
+  return finalizeCharacter(b, "#397299", "#0f1526", "#dcfbff");
+}
+
+function buildScoutMeadowNpc(): CompiledSprite {
+  const b = new PixelBuf(24, 24);
+  const cloak = hueRamp(5, { hue: 138, sat: 0.66, satDrop: 0.14, lightMin: 0.18, lightMax: 0.72, shift: 24 });
+  const leather = hueRamp(4, { hue: 26, sat: 0.56, satDrop: 0.12, lightMin: 0.22, lightMax: 0.58, shift: 16 });
+  const feather = hueRamp(4, { hue: 40, sat: 0.9, satDrop: 0.1, lightMin: 0.42, lightMax: 0.88, shift: 18 });
+  const skin = hueRamp(4, { hue: 24, sat: 0.52, satDrop: 0.12, lightMin: 0.44, lightMax: 0.84, shift: 16 });
+
+  // Quiver on back
+  b.rect(5, 9, 3, 7, leather[1]);
+  b.pset(5, 8, feather[3]);
+  b.pset(7, 8, feather[2]);
+  // Boots + ranger tunic
+  b.rect(8, 19, 3, 3, leather[0]);
+  b.rect(12, 19, 3, 3, leather[1]);
+  b.rect(7, 11, 8, 8, cloak[1]);
+  b.rect(7, 11, 4, 7, cloak[3]);
+  b.rect(7, 15, 8, 1, leather[2]);
+  b.pset(11, 15, feather[3]);
+  // Hooded head + feather
+  b.litEllipse(11, 7.2, 3.4, 3, skin);
+  b.pset(10, 8, hexToU32("#122416"));
+  b.pset(13, 8, hexToU32("#122416"));
+  b.litEllipse(10.8, 5, 4.2, 2.2, cloak);
+  b.line(13, 4, 16, 2, feather[3]);
+  // Recurve bow on right
+  b.line(17, 7, 19, 10, leather[3]);
+  b.rect(19, 10, 1, 5, leather[2]);
+  b.line(19, 15, 17, 18, leather[3]);
+  b.line(17, 8, 17, 17, hexToU32("#dce8d6"));
+
+  return finalizeCharacter(b, "#2b6e44", "#0c1c12", "#e4ffe8");
+}
+
+function buildAnglerBeachNpc(): CompiledSprite {
+  const b = new PixelBuf(24, 24);
+  const straw = hueRamp(4, { hue: 44, sat: 0.78, satDrop: 0.12, lightMin: 0.34, lightMax: 0.86, shift: 18 });
+  const sea = hueRamp(5, { hue: 196, sat: 0.72, satDrop: 0.12, lightMin: 0.22, lightMax: 0.78, shift: 20 });
+  const coral = hueRamp(4, { hue: 342, sat: 0.85, satDrop: 0.1, lightMin: 0.36, lightMax: 0.86, shift: 16 });
+  const skin = hueRamp(4, { hue: 22, sat: 0.58, satDrop: 0.12, lightMin: 0.38, lightMax: 0.78, shift: 16 });
+
+  b.rect(8, 19, 3, 3, skin[1]);
+  b.rect(12, 19, 3, 3, skin[1]);
+  b.rect(7, 16, 8, 3, sea[0]);
+  b.rect(7, 11, 8, 5, sea[2]);
+  b.rect(7, 11, 4, 5, sea[3]);
+  b.rect(6, 11, 2, 2, coral[2]); // Coral shoulder charm
+  b.litEllipse(11, 8, 3.2, 2.6, skin);
+  b.pset(10, 8, hexToU32("#10222e"));
+  b.pset(13, 8, hexToU32("#10222e"));
+  // Wide straw sunhat
+  b.rect(5, 5, 13, 2, straw[2]);
+  b.rect(6, 5, 6, 1, straw[3]);
+  b.litEllipse(11, 4, 3.6, 1.6, straw);
+  b.rect(8, 5, 6, 1, coral[2]);
+  // Fishing rod & pearl bobber
+  b.line(16, 14, 21, 3, straw[1]);
+  b.line(21, 4, 21, 12, hexToU32("#d8f6ff"));
+  b.litEllipse(21, 13, 1.5, 1.5, coral);
+  b.pset(21, 12, hexToU32("#ffffff"));
+
+  return finalizeCharacter(b, "#247699", "#0c1d2b", "#fff7d6");
+}
+
+function buildScholarQuartzNpc(): CompiledSprite {
+  const b = new PixelBuf(24, 24);
+  const coat = hueRamp(5, { hue: 204, sat: 0.66, satDrop: 0.12, lightMin: 0.2, lightMax: 0.78, shift: 20 });
+  const quartz = hueRamp(4, { hue: 186, sat: 0.94, satDrop: 0.08, lightMin: 0.42, lightMax: 0.95, shift: 16 });
+  const silver = hueRamp(4, { hue: 215, sat: 0.16, satDrop: 0.08, lightMin: 0.52, lightMax: 0.94, shift: 14 });
+  const skin = hueRamp(4, { hue: 24, sat: 0.46, satDrop: 0.1, lightMin: 0.48, lightMax: 0.88, shift: 14 });
+
+  b.rect(8, 19, 3, 3, coat[0]);
+  b.rect(12, 19, 3, 3, coat[1]);
+  for (let row = 0; row < 9; row++) {
+    const hw = 3.3 + row * 0.18;
+    for (let x = Math.round(11 - hw); x <= Math.round(11 + hw); x++) {
+      b.pset(x, 11 + row, x < 11 ? coat[3] : coat[1]);
+    }
+  }
+  b.rect(9, 11, 4, 8, silver[2]);
+  b.pset(11, 13, quartz[3]);
+  // Hair & glowing quartz monocle
+  b.litEllipse(11, 6.8, 3.6, 3.2, silver);
+  b.rect(9, 6, 5, 3, skin[2]);
+  b.pset(10, 7, hexToU32("#182b44"));
+  b.rect(12, 7, 2, 1, quartz[3]);
+  b.rect(8, 4, 6, 2, silver[3]);
+  // Open crystal tome
+  b.rect(16, 11, 5, 5, coat[2]);
+  b.rect(17, 12, 3, 3, quartz[3]);
+  b.pset(18, 13, hexToU32("#ffffff"));
+  b.pset(19, 7, quartz[3]);
+  b.pset(19, 8, quartz[2]);
+
+  return finalizeCharacter(b, "#2e7e99", "#0f192b", "#e6fdff");
+}
+
+function buildHerbalistMarshNpc(): CompiledSprite {
+  const b = new PixelBuf(24, 24);
+  const robe = hueRamp(5, { hue: 146, sat: 0.54, satDrop: 0.14, lightMin: 0.16, lightMax: 0.66, shift: 24 });
+  const lotus = hueRamp(4, { hue: 300, sat: 0.72, satDrop: 0.12, lightMin: 0.36, lightMax: 0.86, shift: 20 });
+  const potion = hueRamp(4, { hue: 118, sat: 0.9, satDrop: 0.1, lightMin: 0.38, lightMax: 0.9, shift: 16 });
+  const skin = hueRamp(4, { hue: 26, sat: 0.44, satDrop: 0.1, lightMin: 0.44, lightMax: 0.84, shift: 14 });
+
+  for (let row = 0; row < 10; row++) {
+    const hw = 3.5 + row * 0.2;
+    for (let x = Math.round(11 - hw); x <= Math.round(11 + hw); x++) {
+      b.pset(x, 11 + row, x < 11 ? robe[3] : robe[1]);
+    }
+  }
+  b.rect(9, 12, 4, 2, lotus[2]);
+  b.pset(11, 12, hexToU32("#ffe885"));
+  // Apothecary hood
+  b.litEllipse(11, 6.6, 4, 3.4, lotus);
+  b.rect(9, 6, 5, 3, skin[2]);
+  b.pset(10, 7, hexToU32("#19291e"));
+  b.pset(13, 7, hexToU32("#19291e"));
+  b.pset(11, 3, robe[4]);
+  // Bubbling herbal flask
+  b.rect(17, 11, 2, 2, lotus[2]);
+  b.litEllipse(18, 15, 2.2, 2.2, potion);
+  b.pset(17, 14, hexToU32("#ffffff"));
+
+  return finalizeCharacter(b, "#396b4d", "#111b15", "#e8ffdc");
+}
+
+function buildSmelterAmberNpc(): CompiledSprite {
+  const b = new PixelBuf(24, 24);
+  const apron = hueRamp(4, { hue: 24, sat: 0.44, satDrop: 0.1, lightMin: 0.18, lightMax: 0.52, shift: 16 });
+  const amber = hueRamp(4, { hue: 36, sat: 0.94, satDrop: 0.1, lightMin: 0.38, lightMax: 0.92, shift: 20 });
+  const brass = hueRamp(4, { hue: 46, sat: 0.78, satDrop: 0.12, lightMin: 0.3, lightMax: 0.82, shift: 16 });
+  const skin = hueRamp(4, { hue: 20, sat: 0.56, satDrop: 0.12, lightMin: 0.38, lightMax: 0.78, shift: 16 });
+
+  b.rect(7, 19, 4, 3, apron[0]);
+  b.rect(12, 19, 4, 3, apron[1]);
+  b.rect(6, 10, 11, 9, apron[1]);
+  b.rect(7, 11, 9, 7, apron[2]);
+  b.rect(7, 15, 9, 1, brass[2]);
+  b.rect(10, 12, 3, 3, amber[2]);
+  b.litEllipse(6, 12.5, 2, 2.6, skin);
+  b.litEllipse(16.5, 12.5, 2, 2.6, skin);
+  // Head + brass forge goggles
+  b.litEllipse(11, 6.8, 3.8, 3.1, skin);
+  b.rect(7, 4, 8, 2, brass[2]);
+  b.rect(8, 4, 2, 2, amber[3]);
+  b.rect(12, 4, 2, 2, amber[3]);
+  b.pset(10, 7, hexToU32("#201208"));
+  b.pset(13, 7, hexToU32("#201208"));
+  b.rect(8, 8, 6, 3, apron[0]);
+  // Molten amber crucible hammer
+  b.rect(18, 9, 2, 11, apron[2]);
+  b.rect(16, 5, 6, 4, amber[2]);
+  b.rect(17, 6, 4, 2, amber[3]);
+  b.pset(20, 6, hexToU32("#ffffff"));
+
+  return finalizeCharacter(b, "#80491f", "#1d0f0a", "#ffebb8");
+}
+
+function buildPyromancerVolcanoNpc(): CompiledSprite {
+  const b = new PixelBuf(24, 24);
+  const mantle = hueRamp(5, { hue: 10, sat: 0.82, satDrop: 0.14, lightMin: 0.18, lightMax: 0.72, shift: 24 });
+  const magma = hueRamp(4, { hue: 30, sat: 0.96, satDrop: 0.08, lightMin: 0.44, lightMax: 0.94, shift: 22 });
+  const obsidian = hueRamp(4, { hue: 260, sat: 0.18, satDrop: 0.08, lightMin: 0.14, lightMax: 0.46, shift: 16 });
+  const skin = hueRamp(4, { hue: 22, sat: 0.5, satDrop: 0.12, lightMin: 0.42, lightMax: 0.82, shift: 16 });
+
+  for (let row = 0; row < 10; row++) {
+    const hw = 3.6 + row * 0.22;
+    for (let x = Math.round(11 - hw); x <= Math.round(11 + hw); x++) {
+      b.pset(x, 11 + row, x < 11 ? mantle[3] : mantle[1]);
+    }
+  }
+  b.rect(10, 12, 2, 8, magma[2]);
+  b.litEllipse(11, 12, 5.2, 2, obsidian);
+  b.rect(8, 12, 6, 1, magma[3]);
+  // Flame crown head
+  b.litEllipse(11, 7, 3.4, 3, skin);
+  b.pset(10, 7, magma[3]);
+  b.pset(13, 7, magma[3]);
+  b.rect(7, 4, 8, 2, obsidian[2]);
+  b.pset(8, 2, magma[3]);
+  b.pset(11, 1, magma[3]);
+  b.pset(14, 2, magma[3]);
+  // Blazing volcano staff
+  b.rect(18, 8, 2, 13, obsidian[2]);
+  b.litEllipse(19, 5.5, 2.3, 2.5, magma);
+  b.pset(19, 5, hexToU32("#ffffff"));
+
+  return finalizeCharacter(b, "#962e1e", "#1d090a", "#ffdcb8");
+}
+
+function buildCryomancerIceNpc(): CompiledSprite {
+  const b = new PixelBuf(24, 24);
+  const robe = hueRamp(5, { hue: 198, sat: 0.64, satDrop: 0.14, lightMin: 0.24, lightMax: 0.84, shift: 18 });
+  const ice = hueRamp(4, { hue: 188, sat: 0.9, satDrop: 0.08, lightMin: 0.48, lightMax: 0.96, shift: 16 });
+  const hair = hueRamp(4, { hue: 205, sat: 0.32, satDrop: 0.08, lightMin: 0.64, lightMax: 0.96, shift: 12 });
+  const skin = hueRamp(4, { hue: 215, sat: 0.24, satDrop: 0.08, lightMin: 0.6, lightMax: 0.92, shift: 10 });
+
+  for (let row = 0; row < 10; row++) {
+    const hw = 3.4 + row * 0.22;
+    for (let x = Math.round(11 - hw); x <= Math.round(11 + hw); x++) {
+      b.pset(x, 11 + row, x < 11 ? robe[3] : robe[1]);
+    }
+  }
+  b.rect(10, 12, 2, 8, ice[3]);
+  b.litEllipse(11, 12, 5.1, 2, hair);
+  // Frost-pale face & crystalline tiara
+  b.litEllipse(11, 6.8, 3.5, 3, hair);
+  b.rect(9, 6, 5, 3, skin[2]);
+  b.pset(10, 7, hexToU32("#184570"));
+  b.pset(13, 7, hexToU32("#184570"));
+  b.rect(8, 3, 7, 2, ice[2]);
+  b.pset(11, 1, hexToU32("#ffffff"));
+  b.pset(9, 2, ice[3]);
+  b.pset(13, 2, ice[3]);
+  // Permafrost scepter
+  b.rect(18, 8, 2, 13, robe[2]);
+  b.rect(17, 3, 4, 4, ice[2]);
+  b.pset(19, 4, hexToU32("#ffffff"));
+  b.pset(18, 2, ice[3]);
+
+  return finalizeCharacter(b, "#3982b0", "#101e33", "#e6fbff");
+}
+
+function buildChronicleRuinsNpc(): CompiledSprite {
+  const b = new PixelBuf(24, 24);
+  const armor = hueRamp(5, { hue: 256, sat: 0.34, satDrop: 0.1, lightMin: 0.18, lightMax: 0.74, shift: 22 });
+  const cloak = hueRamp(4, { hue: 280, sat: 0.66, satDrop: 0.12, lightMin: 0.2, lightMax: 0.66, shift: 22 });
+  const rune = hueRamp(4, { hue: 288, sat: 0.9, satDrop: 0.08, lightMin: 0.44, lightMax: 0.92, shift: 18 });
+
+  b.rect(5, 11, 3, 9, cloak[1]);
+  b.rect(8, 19, 3, 3, armor[0]);
+  b.rect(12, 19, 3, 3, armor[1]);
+  b.rect(7, 11, 9, 8, armor[2]);
+  b.rect(7, 11, 4, 7, armor[3]);
+  b.rect(10, 12, 3, 4, rune[2]);
+  // Plumed ruins knight helm
+  b.litEllipse(11, 7, 3.6, 3.2, armor);
+  b.rect(9, 7, 5, 1, rune[3]);
+  b.rect(8, 3, 6, 2, cloak[2]);
+  b.pset(7, 2, rune[3]);
+  // Chronicle greatsword
+  b.rect(18, 4, 2, 14, armor[4]);
+  b.rect(16, 15, 6, 2, rune[2]);
+  b.rect(18, 17, 2, 4, cloak[1]);
+  b.pset(19, 6, rune[3]);
+
+  return finalizeCharacter(b, "#5c3e8c", "#140d24", "#eedcff");
+}
+
+function buildCuratorDungeonNpc(): CompiledSprite {
+  const b = new PixelBuf(24, 24);
+  const robe = hueRamp(5, { hue: 244, sat: 0.62, satDrop: 0.14, lightMin: 0.18, lightMax: 0.7, shift: 24 });
+  const gold = hueRamp(4, { hue: 46, sat: 0.92, satDrop: 0.1, lightMin: 0.36, lightMax: 0.9, shift: 20 });
+  const prism = hueRamp(4, { hue: 186, sat: 0.9, satDrop: 0.08, lightMin: 0.44, lightMax: 0.94, shift: 18 });
+  const skin = hueRamp(4, { hue: 24, sat: 0.48, satDrop: 0.12, lightMin: 0.44, lightMax: 0.84, shift: 16 });
+
+  for (let row = 0; row < 10; row++) {
+    const hw = 3.5 + row * 0.22;
+    for (let x = Math.round(11 - hw); x <= Math.round(11 + hw); x++) {
+      b.pset(x, 11 + row, x < 11 ? robe[3] : robe[1]);
+    }
+  }
+  b.rect(10, 12, 2, 8, gold[2]);
+  b.rect(7, 20, 9, 1, gold[3]);
+  b.litEllipse(11, 12, 5.2, 2, gold);
+  // Arbiter crown + face
+  b.litEllipse(11, 7, 3.4, 3, skin);
+  b.pset(10, 7, hexToU32("#191438"));
+  b.pset(13, 7, hexToU32("#191438"));
+  b.rect(8, 3, 7, 2, gold[2]);
+  b.rect(10, 1, 3, 2, gold[3]);
+  b.pset(11, 2, prism[3]);
+  // Tri-prism sanctum scepter
+  b.rect(18, 8, 2, 13, gold[2]);
+  b.rect(17, 4, 4, 4, prism[2]);
+  b.pset(18, 5, hexToU32("#ffffff"));
+  b.pset(19, 3, gold[3]);
+
+  return finalizeCharacter(b, "#5c4d99", "#130f26", "#fff6d8");
+}
+
+
+// =========================================================================
 // PUBLIC BUILDER EXPORTS
 // =========================================================================
+
+const NPC_ID_TO_SPRITE_KEY: Record<string, string> = {
+  npc_elder: "elder",
+  elder: "elder",
+  npc_blacksmith: "blacksmith",
+  blacksmith: "blacksmith",
+  npc_merchant: "merchant",
+  merchant: "merchant",
+  npc_gatekeeper: "gatekeeper",
+  gatekeeper: "gatekeeper",
+  npc_scout_meadow: "scout_meadow",
+  scout_meadow: "scout_meadow",
+  scout: "scout_meadow",
+  npc_angler_beach: "angler_beach",
+  angler_beach: "angler_beach",
+  artisan: "angler_beach",
+  npc_scholar_quartz: "scholar_quartz",
+  scholar_quartz: "scholar_quartz",
+  scholar: "scholar_quartz",
+  npc_herbalist_marsh: "herbalist_marsh",
+  herbalist_marsh: "herbalist_marsh",
+  herbalist: "herbalist_marsh",
+  npc_smelter_amber: "smelter_amber",
+  smelter_amber: "smelter_amber",
+  smelter: "smelter_amber",
+  npc_pyromancer_volcano: "pyromancer_volcano",
+  pyromancer_volcano: "pyromancer_volcano",
+  pyromancer: "pyromancer_volcano",
+  npc_cryomancer_ice: "cryomancer_ice",
+  cryomancer_ice: "cryomancer_ice",
+  cryomancer: "cryomancer_ice",
+  npc_chronicle_ruins: "chronicle_ruins",
+  chronicle_ruins: "chronicle_ruins",
+  chronicle: "chronicle_ruins",
+  npc_curator_dungeon: "curator_dungeon",
+  curator_dungeon: "curator_dungeon",
+  curator: "curator_dungeon",
+};
+
+/** Resolves any NPC id or kind to its canonical sprite key in `buildAllNpcSprites()`. */
+export function getNpcSpriteKey(npcId: string): string {
+  return NPC_ID_TO_SPRITE_KEY[npcId] ?? "elder";
+}
+
 
 const PREVIEW_LOADOUT: HeroVisualLoadout = {
   weaponTier: "rare",
@@ -723,5 +1088,59 @@ export function buildAllHeroSprites(): Record<ClassId, CompiledSprite[]> {
 }
 
 export function buildAllNpcSprites(): Record<string, CompiledSprite> {
-  return buildPa1NpcCompiledMap();
+  const pa1 = buildPa1NpcCompiledMap();
+  const elder = pa1.elder;
+  const blacksmith = pa1.blacksmith;
+  const merchant = pa1.merchant;
+  const gatekeeper = buildGatekeeperNpc();
+  const scout = buildScoutMeadowNpc();
+  const angler = buildAnglerBeachNpc();
+  const scholar = buildScholarQuartzNpc();
+  const herbalist = buildHerbalistMarshNpc();
+  const smelter = buildSmelterAmberNpc();
+  const pyromancer = buildPyromancerVolcanoNpc();
+  const cryomancer = buildCryomancerIceNpc();
+  const chronicle = buildChronicleRuinsNpc();
+  const curator = buildCuratorDungeonNpc();
+
+  return {
+    // Existing Origin Town PA1 keys (spread preserves any extra PA1 entries + canonical/full-id aliases)
+    ...pa1,
+    elder,
+    blacksmith,
+    merchant,
+    npc_elder: elder,
+    npc_blacksmith: blacksmith,
+    npc_merchant: merchant,
+    // 10 Regional & Sanctum Specialists (suffix + kind + full id)
+    gatekeeper,
+    npc_gatekeeper: gatekeeper,
+    scout_meadow: scout,
+    scout,
+    npc_scout_meadow: scout,
+    angler_beach: angler,
+    artisan: angler,
+    npc_angler_beach: angler,
+    scholar_quartz: scholar,
+    scholar,
+    npc_scholar_quartz: scholar,
+    herbalist_marsh: herbalist,
+    herbalist,
+    npc_herbalist_marsh: herbalist,
+    smelter_amber: smelter,
+    smelter,
+    npc_smelter_amber: smelter,
+    pyromancer_volcano: pyromancer,
+    pyromancer,
+    npc_pyromancer_volcano: pyromancer,
+    cryomancer_ice: cryomancer,
+    cryomancer,
+    npc_cryomancer_ice: cryomancer,
+    chronicle_ruins: chronicle,
+    chronicle,
+    npc_chronicle_ruins: chronicle,
+    curator_dungeon: curator,
+    curator,
+    npc_curator_dungeon: curator,
+  };
 }

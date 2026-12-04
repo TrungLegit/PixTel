@@ -25,9 +25,29 @@
 |---|---|---|---|---|
 | **pixelfx** (2D/2.5D VFX & Skeletal Rig Engine) | Patch & Hugo Duprez | https://github.com/patch-gg/pixelfx · `.agents/skills/pixelfx/LICENSE` · `src/vfx/pixelfx/core/` | **MIT License** (giữ nguyên thông báo bản quyền & giấy phép) | Bộ khung xương 2.5D (`rig.js`), hai lớp màu + sáng cộng tính (`color` + `light`) cho nhân vật, NPC và hiệu ứng kỹ năng |
 | **codixel** (Procedural Pixel Art Engine) | mankidev | `.agents/skills/codixel/LICENSE` · `src/graphics/pixelCraft.ts` | **MIT License** (giữ nguyên thông báo bản quyền & giấy phép) | Công cụ dựng `hueRamp`, `P.Gem` dò tia đá quý, `smoothEdge`, `rimLight`, `selout` cho icon, rương, tinh thể và quái |
-| **Pixelify Sans (Variable Font)** | The Pixelify Sans Project Authors | https://github.com/eifetx/Pixelify-Sans · `public/licenses/Pixelify-Sans-OFL.txt` | **SIL Open Font License 1.1** (giữ nguyên file `OFL.txt` khi phân phối) | Font chữ pixel hỗ trợ đầy đủ tiếng Việt có dấu cho HUD, UI và biển hiệu thế giới |
+| **Be Vietnam Pro** (`@fontsource/be-vietnam-pro`) | The Be Vietnam Pro Project Authors | https://github.com/bettergui/BeVietnamPro · `node_modules/@fontsource/be-vietnam-pro/LICENSE` | **SIL Open Font License 1.1** (`SIL OFL-1.1` — nhúng offline trong Vite / PWA, giữ nguyên thông báo bản quyền & OFL) | Phông chữ chính không chân cho văn bản tiếng Việt dài (`ư, ơ, ễ, ặ, ẫ, ậ, ể, ỉ, ỗ, ợ, ữ, ự, đ/Đ`), mô tả nhiệm vụ, hộp thoại NPC, lịch sử chat, tooltip soi trang bị và `/wiki/` |
+| **Pixelify Sans (Variable Font)** (`@fontsource-variable/pixelify-sans`) | The Pixelify Sans Project Authors | https://github.com/eifetx/Pixelify-Sans · `public/licenses/Pixelify-Sans-OFL.txt` · `node_modules/@fontsource-variable/pixelify-sans/LICENSE` | **SIL Open Font License 1.1** (`SIL OFL-1.1` — giữ nguyên file `OFL.txt` khi phân phối) | Font chữ hiển thị 16-bit dùng riêng cho tiêu đề lớn, header modal, huy hiệu HUD và số/chỉ số RPG |
+| **PixTel Digits** (`src/assets/pixtel-digits.woff2`) | Dự án PIXTEL | `scripts/build_digits_font.py` · `src/assets/pixtel-digits.woff2` | **MIT License** (tài nguyên nội bộ dự án PIXTEL) | Tập ký tự số bitmap/pixel sắc nét chuyên biệt cho vùng mã Unicode chữ số (`U+0030–U+0039`) trên thanh máu, vàng và huy hiệu 16-bit |
 | **SFX 16-bit Procedural Seeds** | Tự tổng hợp cho PixTel | `scripts/convert_sfx.py` · `public/sfx/` | **CC0 / Tự sinh trong dự án** | 16 âm thanh 16-bit chuẩn 22050 Hz Mono không vướng bản quyền ngoài |
 
 ---
 
-*Cập nhật lần cuối: 2026-12-04 — Khởi tạo cho PHASE ĐỒ HỌA PixTel. Mọi nguồn tham khảo hoặc asset bổ sung ở các PR tiếp theo phải được ghi đầy đủ vào bảng trên trước khi merge.*
+## 4. Nguyên Tắc Thiết Kế Chữ & Khả Năng Đọc (Typography & Readability)
+
+1. **Tách vai trò font (`--font-sans` vs `--font-pixel`):** Văn bản có dấu tiếng Việt sử dụng **Be Vietnam Pro** (tránh lỗi rớt chữ fallback hệ thống không đồng nhất); **Pixelify Sans** và **PixTel Digits** chỉ giữ ở tiêu đề, nút ngắn và số liệu RPG.
+2. **Cỡ chữ chẵn & ngưỡng tối thiểu:** Toàn bộ CSS & Canvas text được làm tròn về số pixel **chẵn `>= 12px`** (và `>= 14px` cho văn bản chính) để tránh mờ khi render ở độ phân giải màn hình `1x / 2x` và mobile landscape.
+3. **Tương phản WCAG AA (`>= 4.5:1`) & Viền Canvas:** Toàn bộ chữ phụ (`--text-dim`, `--wiki-text-dim`) trên nền tối (`#151424`, `#0e1320`) đạt chuẩn tương phản WCAG AA; chữ vẽ đè lên bản đồ Canvas đều có viền tối `#07060d` (`strokeText` / outline `3×3` cho bitmap text).
+4. **Tùy chỉnh cỡ chữ cho người chơi:** Hỗ trợ 3 mức (`Nhỏ 100%` / `Vừa 115%` / `Lớn 130%`) lưu đồng bộ trong `localStorage` (`pixtel_ui_font_scale_v1`) từ menu `[ESC] TẠM DỪNG` và thanh công cụ `/wiki`.
+
+---
+
+## 5. Tóm Tắt Giấy Phép SIL Open Font License 1.1 (OFL-1.1)
+
+Toàn văn giấy phép chuẩn **SIL Open Font License 1.1** áp dụng cho **Be Vietnam Pro** và **Pixelify Sans**:
+
+- Các phông chữ được tự do sử dụng, nghiên cứu, sửa đổi và phân phối lại (bao gồm đóng gói cùng ứng dụng web/game thương mại) với điều kiện giữ nguyên thông báo bản quyền + văn bản giấy phép **SIL Open Font License 1.1** và không bán riêng lẻ từng file font như sản phẩm độc lập.
+- Chi tiết giấy phép đi kèm trực tiếp trong `public/licenses/Pixelify-Sans-OFL.txt`, `node_modules/@fontsource/be-vietnam-pro/LICENSE` và `node_modules/@fontsource-variable/pixelify-sans/LICENSE`.
+
+---
+
+*Cập nhật lần cuối: 2026-12-04 — Hợp nhất đầy đủ nguồn tham khảo CC0 (PHASE ĐỒ HỌA PA 1), MIT (`pixelfx`, `codixel`, `PixTel Digits`), và SIL Open Font License 1.1 (`Be Vietnam Pro`, `Pixelify Sans`).*

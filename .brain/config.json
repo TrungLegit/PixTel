@@ -1,6 +1,7 @@
 {
   "ignore_globs": [
     "node_modules/**",
+    ".git",
     ".git/**",
     "__pycache__/**",
     "*.pyc",

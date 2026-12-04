@@ -17,6 +17,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, "index.html"),
         admin: resolve(__dirname, "admin.html"),
+        wiki: resolve(__dirname, "wiki/index.html"),
       },
       output: {
         manualChunks(id) {

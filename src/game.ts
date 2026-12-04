@@ -4,7 +4,12 @@ import { ELEMENT_META, normalizeElement } from "./data/elements";
 import { ENEMIES } from "./data/enemies";
 import { STARTER_WEAPON_BY_CLASS } from "./data/equipments";
 import { CONSUMABLE_GROUP_LABELS, ITEMS, RARITY_INFO, createItemInstance } from "./data/items";
-import { rollEnemyDropTable } from "./data/lootTables";
+import {
+  derivePlayerLuckRating,
+  getMapSourceLootTable,
+  rollEnemyDropTable,
+  rollMapSourceLoot,
+} from "./data/lootTables";
 import {
   canEnterMap,
   EXPANSION_MAPS,
@@ -14,6 +19,15 @@ import {
   MAP_REGISTRY,
   type MapPortalDefinition,
 } from "./data/maps";
+import {
+  evaluatePortalAccess,
+  getPortalUnlockRule,
+  inferUnlockedPortalsFromDiscoveredMaps,
+  PORTAL_UNLOCK_RULES,
+} from "./data/portalRules";
+import { findNpcById, getNpcsForMap } from "./data/regionalNpcs";
+import { getNpcSpriteKey } from "./graphics/heroSprites";
+import type { RegionalBuffPayload } from "./ui/DialogueModal";
 import { LORE_TABLETS } from "./data/lore";
 import {
   CHRONICLE_ENTRIES,
@@ -45,9 +59,11 @@ import {
   type EquipSlot,
   type ExpansionMapId,
   type ItemInstance,
+  type LootSourceKind,
   type LoreTabletDef,
   type MapId,
   type RecipeDef,
+  type RolledDrop,
   type SaveDataV2,
   type StatAllocKey,
   type WaypointDef,
@@ -69,7 +85,6 @@ import { drawPa1ArenaTotem, drawPa1Waypoint } from "./graphics/pillarModels";
 import {
   drawPa1Portal,
   drawPa1PortalPlaque,
-  getRenderablePortalsForWorld,
 } from "./graphics/portalModels";
 import {
   drawPa1ClassAltar,
@@ -84,6 +99,7 @@ import { drawItemIcon } from "./graphics/itemIcons";
 import { TileRenderer } from "./graphics/tileRenderer";
 import { VfxManager } from "./vfx/vfxManager";
 import { rasterText, textWidth } from "./vfx/pixelfx/core/font.js";
+import { drawOutlinedCanvasText, FONT_STACK_PIXEL } from "./utils/typography";
 import { TileKind, WorldMap } from "./world/worldMap";
 import { WorldSpawner } from "./world/spawner";
 import { findNearestInteractable, type InteractableTarget } from "./world/interactables";
@@ -102,6 +118,15 @@ import { GachaSystem } from "./systems/gachaSystem";
 import { SaveSystem } from "./systems/saveSystem";
 import { CombatSystem, type CombatContext } from "./systems/combat";
 import { CoopClient, type WebSocketFactory } from "./net/coopClient";
+import type { AccessTokenProvider } from "./net/cloudSaveClient";
+import { LootClient } from "./net/lootClient";
+import { TradeClient } from "./net/tradeClient";
+import { GuildClient } from "./net/guildClient";
+import { MailboxClient } from "./net/mailboxClient";
+import { AttendanceClient } from "./net/attendanceClient";
+import { EventClient } from "./net/eventClient";
+import { GiftCodeClient } from "./net/giftCodeClient";
+import { MIN_TRADE_LEVEL, TRADE_MAX_DISTANCE_PX } from "./systems/tradeRules";
 import {
   GameGatewayClient,
   type GatewayConnectionStatus,
@@ -113,12 +138,12 @@ import type {
   GameServerSummary,
   NetGamePacket,
   PlayerNetSnapshot,
+  WsServerToClientMsg,
 } from "./net/protocol";
 import { BEGINNER_PRACTICE_STEPS } from "./data/tutorialSteps";
 import { sfx, type FootstepSurfaceId } from "./audio/chiptuneSynth";
-import { bgm } from "./audio/bgmSequencer";
+import { BGM_TRACKS, bgm, type BgmTrackId } from "./audio/bgmSequencer";
 import { PerfMonitor } from "./systems/perfMonitor";
-import type { MailboxClient } from "./net/mailboxClient";
 import type { StaffRole } from "./net/mailboxTypes";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
 
@@ -132,11 +157,15 @@ export type ModalId =
   | "stash"
   | "forge"
   | "gacha"
+  | "trade"
+  | "guild"
+  | "mailbox"
+  | "attendance"
+  | "events"
   | "world_map"
   | "journal"
   | "tutorial"
   | "coop"
-  | "mailbox"
   | "pause";
 
 export interface RemotePlayerRuntime {
@@ -169,6 +198,10 @@ export interface GameUiCallbacks {
   onGatewayChat?: (message: GatewayChatMessage) => void;
   onPartyChat?: (message: Extract<NetGamePacket, { type: "chat_message" }>) => void;
   onGatewayError?: (message: string) => void;
+  onTradeInvite?: () => void;
+  onTradeGuildStateChange?: () => void;
+  onLiveOpsStateChange?: () => void;
+  onGuildEvent?: (event: Extract<WsServerToClientMsg, { op: "guild_event" }>["event"]) => void;
 }
 
 const VIEW_W = 480;
@@ -202,6 +235,13 @@ export class PixTelOpenWorldGame {
   readonly itemEffects = new ItemEffectSystem();
   readonly coop: CoopClient;
   readonly gateway: GameGatewayClient;
+  readonly lootClient = new LootClient();
+  readonly tradeClient: TradeClient;
+  readonly guildClient: GuildClient;
+  mailboxClient: MailboxClient;
+  readonly attendanceClient: AttendanceClient;
+  readonly eventClient: EventClient;
+  readonly giftCodeClient = new GiftCodeClient();
   readonly remotePlayers = new Map<string, RemotePlayerRuntime>();
   readonly publicPlayers = new Map<string, RemotePlayerRuntime>();
 
@@ -222,9 +262,15 @@ export class PixTelOpenWorldGame {
   activeTrial: ActiveTrialRun | null = null;
   pendingPlayerName = DEFAULT_HERO_NAME;
   compactHud = false;
-  mailboxClient: MailboxClient | null = null;
+  currentGuildId: string | null = null;
+  currentGuildTag: string | null = null;
+  currentAccountUserId: string | null = null;
   mailboxUnreadCount = 0;
   mailboxUnclaimedCount = 0;
+  mailboxClaimableCount = 0;
+  attendanceAvailableCount = 0;
+  eventClaimableCount = 0;
+  localLootPityCounters: Record<string, number> = {};
   accountRole: StaffRole = "player";
   readonly perfMonitor = new PerfMonitor(120);
   showPerfOverlay = false;
@@ -242,6 +288,8 @@ export class PixTelOpenWorldGame {
   private readonly openedChestsByMap = new Map<MapId, Set<string>>();
   private readonly unlockedMapWaypointsByMap = new Map<MapId, Set<string>>();
   readonly discoveredMapIds = new Set<MapId>(["town"]);
+  readonly unlockedPortalIds = new Set<string>();
+  dungeonChallengeTier = 1;
   nearestInteractable: InteractableTarget | null = null;
   tutorialActive = false;
   tutorialStep = 0;
@@ -331,12 +379,23 @@ export class PixTelOpenWorldGame {
       onStatus: (status, detail) => {
         this.ui.onGatewayStatus?.(status, detail);
         if (status === "offline") this.publicPlayers.clear();
+        this.ui.onTradeGuildStateChange?.();
         if (this.running) this.ui.onHudUpdate();
       },
       onReady: (server, mapId, _instanceId, players, messages) => {
         this.publicPlayers.clear();
         for (const player of players) this._upsertPublicPlayer(player);
         this.ui.onGatewayReady?.(server, mapId, messages);
+        if (this.lootClient.hasAccount) {
+          void this.syncServerLootState().catch(() => {});
+        }
+        if (this.guildClient.hasAccount) {
+          void this.refreshMyGuildSummary().catch(() => {});
+        }
+        if (this.mailboxClient.hasAccount) {
+          void this.refreshLiveOpsBadges().catch(() => {});
+        }
+        this.ui.onTradeGuildStateChange?.();
         if (this.running) this.ui.onHudUpdate();
       },
       onPresence: (event) => {
@@ -367,11 +426,102 @@ export class PixTelOpenWorldGame {
           this.ui.onToast(`🚫 Ngắt kết nối máy chủ: ${reason}`, "warn");
         }
       },
+      onLootAwarded: (award) => {
+        this.lootClient.applyServerPity(award.pityCounters, award.totalRolls, award.updatedAt);
+        if (this.running) {
+          this._applyServerLootAward(award, award.x ?? this.player.x, award.y ?? this.player.y);
+        }
+      },
+      onTradeMessage: (msg) => {
+        this.tradeClient.handleServerMessage(msg);
+        this.ui.onTradeGuildStateChange?.();
+      },
+      onSaveSync: (sync) => {
+        this.applyServerSaveHydration(sync.save, sync.version);
+        if (sync.reason === "mailbox" || sync.reason === "attendance_catchup" || sync.reason === "event") {
+          void this.refreshLiveOpsBadges().catch(() => {});
+        }
+      },
+      onGuildEvent: (ev) => {
+        void this.refreshMyGuildSummary().catch(() => {});
+        this.ui.onGuildEvent?.(ev);
+        if (this.running) this.ui.onToast(ev.summary, "info");
+      },
       onError: (message) => {
         this.ui.onGatewayError?.(message);
         if (this.running) this.ui.onToast(message, "warn");
       },
     }, customWsFactory);
+
+    this.tradeClient = new TradeClient({
+      wsTransport: {
+        isConnected: () => this.gateway.isSocketConnected,
+        send: (msg) => this.gateway.sendMessage(msg),
+      },
+      callbacks: {
+        onInviteReceived: (session) => {
+          this.ui.onToast(`🤝 ${session.initiator.username} mời bạn giao dịch!`, "info");
+          this.ui.onTradeInvite?.();
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onSessionChange: (session) => {
+          if (
+            session &&
+            session.status === "negotiating" &&
+            this.running &&
+            this.activeModal !== "trade"
+          ) {
+            this.setModal("trade");
+          }
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onOfferRevisionChanged: () => {
+          this.ui.onToast("⚠ Đề nghị giao dịch vừa thay đổi — hãy kiểm tra lại trước khi Khóa!", "warn");
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onDisconnectCountdown: () => {
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onTradeCompleted: () => {
+          sfx.playChestOpen();
+          this.ui.onToast("✦ Giao dịch thành công! Túi đồ & Vàng đã được đồng bộ an toàn.", "good");
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onTradeCancelled: (_session, reason) => {
+          if (this.running) {
+            this.ui.onToast(`Giao dịch đã đóng${reason ? ` (${reason})` : ""}. Vật phẩm ký quỹ đã hoàn trả.`, "warn");
+          }
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onError: (err) => {
+          if (this.running) this.ui.onToast(err.message, "warn");
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onAuthoritativeSaveSync: (sync) => {
+          this.applyServerSaveHydration(sync.save, sync.version);
+        },
+      },
+    });
+
+    this.guildClient = new GuildClient(null, undefined, undefined, (sync) => {
+      this.applyServerSaveHydration(sync.save, sync.version);
+    });
+
+    this.mailboxClient = new MailboxClient(null, {
+      onSaveSync: (save, version) => {
+        this.applyServerSaveHydration(save, version);
+      },
+    });
+
+    this.attendanceClient = new AttendanceClient({
+      onSaveSync: (sync) => {
+        this.applyServerSaveHydration(sync.save, sync.version);
+      },
+    });
+
+    this.eventClient = new EventClient(null, undefined, undefined, () => {
+      void this.refreshLiveOpsBadges().catch(() => {});
+    });
 
     sprites.init();
     this.vfx.warmup();
@@ -725,6 +875,8 @@ export class PixTelOpenWorldGame {
     this.unlockedMapWaypointsByMap.clear();
     this.discoveredMapIds.clear();
     this.discoveredMapIds.add("town");
+    this.unlockedPortalIds.clear();
+    this.dungeonChallengeTier = 1;
     this.projectiles.length = 0;
     this.turrets.length = 0;
     this.hazards.length = 0;
@@ -749,7 +901,7 @@ export class PixTelOpenWorldGame {
     this.unlockedHiddenItems.add("ar_aegis_mantle");
     this.unlockedHiddenRecipes = new Set(["rec_wp_starfall_blade", "rec_ar_aegis_mantle"]);
     this.defeatedBossIds = new Set(["boss_blight_root"]);
-    this.spawner.reset([]);
+    this.spawner.reset([], [], "town", this.defeatedBossIds, 1);
     this.stats = { kills: 42, mined: 18, chestsOpened: 4, bossesDefeated: 2, reactionsTriggered: 14 };
 
     this._initBlankPlayer("prism_knight");
@@ -818,6 +970,8 @@ export class PixTelOpenWorldGame {
     this.unlockedMapWaypointsByMap.clear();
     this.discoveredMapIds.clear();
     this.discoveredMapIds.add("town");
+    this.unlockedPortalIds.clear();
+    this.dungeonChallengeTier = 1;
     sfx.unlock();
     this.demoMode = false;
     this.projectiles.length = 0;
@@ -846,7 +1000,7 @@ export class PixTelOpenWorldGame {
     this.unlockedHiddenRecipes.clear();
     this.defeatedBossIds.clear();
     this.seenCutscenes = new Set(["scene_intro"]);
-    this.spawner.reset([]);
+    this.spawner.reset([], [], "town", this.defeatedBossIds, this.dungeonChallengeTier);
     this.stats = { kills: 0, mined: 0, chestsOpened: 0, bossesDefeated: 0, reactionsTriggered: 0 };
 
     const cleanName = sanitizePlayerName(playerName ?? this.pendingPlayerName, DEFAULT_HERO_NAME);
@@ -935,6 +1089,15 @@ export class PixTelOpenWorldGame {
     for (const mapId of data.discoveredMapIds ?? []) this.discoveredMapIds.add(mapId);
     this.discoveredMapIds.add("town");
     this.discoveredMapIds.add(data.mapId ?? "town");
+    this.unlockedPortalIds.clear();
+    const restoredPortals =
+      data.unlockedPortalIds ??
+      inferUnlockedPortalsFromDiscoveredMaps(this.discoveredMapIds, data.defeatedBossIds);
+    for (const portalId of restoredPortals) this.unlockedPortalIds.add(portalId);
+    this.dungeonChallengeTier =
+      data.dungeonChallengeTier === 2 || data.dungeonChallengeTier === 3
+        ? data.dungeonChallengeTier
+        : 1;
 
     this.inv.loadState(data.player.gold, data.equipment, data.bag, {
       bagCapacity: data.bagCapacity,
@@ -970,8 +1133,9 @@ export class PixTelOpenWorldGame {
     this.spawner.reset(
       data.openedChestsByMap?.[data.mapId ?? "town"] ?? data.openedChests,
       data.unlockedWaypoints,
-      data.mapId,
-      this.defeatedBossIds
+      data.mapId ?? "town",
+      this.defeatedBossIds,
+      this.dungeonChallengeTier
     );
     this.stats = { reactionsTriggered: 0, ...data.stats };
     this.tutorialCompleted = Boolean(data.tutorialCompleted);
@@ -1052,16 +1216,26 @@ export class PixTelOpenWorldGame {
   }
 
   setMailboxClient(client: MailboxClient | null, role: StaffRole = "player") {
-    this.mailboxClient = client;
     this.accountRole = role;
     if (!client) {
+      this.mailboxClient.setAccountProvider(null);
       this.mailboxUnreadCount = 0;
       this.mailboxUnclaimedCount = 0;
+      this.mailboxClaimableCount = 0;
+      this.ui.onLiveOpsStateChange?.();
     } else {
+      this.mailboxClient = client;
       void client
-        .list()
-        .then((res) => this.updateMailboxBadge(res.unreadCount, res.unclaimedCount))
-        .catch(() => {});
+        .listMail()
+        .then(() => {
+          this.syncMailboxCountsFromClient();
+        })
+        .catch(() =>
+          client
+            .list()
+            .then((res) => this.updateMailboxBadge(res.unreadCount, res.unclaimedCount))
+            .catch(() => {})
+        );
     }
     this.ui.onHudUpdate();
   }
@@ -1069,6 +1243,8 @@ export class PixTelOpenWorldGame {
   updateMailboxBadge(unreadCount: number, unclaimedCount: number) {
     this.mailboxUnreadCount = Math.max(0, unreadCount);
     this.mailboxUnclaimedCount = Math.max(0, unclaimedCount);
+    this.mailboxClaimableCount = Math.max(0, unclaimedCount);
+    this.ui.onLiveOpsStateChange?.();
     this.ui.onHudUpdate();
   }
 
@@ -1085,6 +1261,7 @@ export class PixTelOpenWorldGame {
     if (this.running) {
       this.vfx.spawnPooled("collect-burst", { x: this.player.x, y: this.player.y - 6 });
     }
+    this.ui.onLiveOpsStateChange?.();
     this.ui.onHudUpdate();
   }
 
@@ -1127,6 +1304,8 @@ export class PixTelOpenWorldGame {
       openedChestsByMap,
       unlockedMapWaypointsByMap,
       discoveredMapIds: Array.from(this.discoveredMapIds),
+      unlockedPortalIds: Array.from(this.unlockedPortalIds),
+      dungeonChallengeTier: this.dungeonChallengeTier,
       discoveredLore: Array.from(this.discoveredLore),
       unlockedHiddenItems: Array.from(this.unlockedHiddenItems),
       unlockedHiddenRecipes: Array.from(this.unlockedHiddenRecipes),
@@ -1582,6 +1761,14 @@ export class PixTelOpenWorldGame {
         : null;
     }
 
+    const bossActive =
+      this.activeBossLock !== null ||
+      this.spawner.enemies.some((e) => e.hp > 0 && e.isBoss && e.state === "aggro");
+    const inCombat =
+      bossActive ||
+      this.activeTrial !== null ||
+      this.spawner.enemies.some((e) => e.hp > 0 && e.state === "aggro");
+
     return {
       id: this.coop.localId,
       name: this.coop.playerName,
@@ -1597,6 +1784,9 @@ export class PixTelOpenWorldGame {
       aimAngle: Math.round(p.aimAngle * 100) / 100,
       downed: p.downed === true,
       mapId: this.currentMapId,
+      ...(inCombat ? { inCombat: true } : {}),
+      ...(bossActive ? { bossActive: true } : {}),
+      ...(this.currentGuildTag ? { guildTag: this.currentGuildTag } : {}),
       title: this.selectedTitle,
       aura: this.selectedAura,
       animState,
@@ -1769,7 +1959,8 @@ export class PixTelOpenWorldGame {
         Array.from(this.openedChestsByMap.get(hostMapId) ?? []),
         Array.from(this.colorSys.unlockedWaypoints),
         hostMapId,
-        this.defeatedBossIds
+        this.defeatedBossIds,
+        this.dungeonChallengeTier
       );
       this.projectiles.length = 0;
       this.activeBossLock = null;
@@ -2163,12 +2354,48 @@ export class PixTelOpenWorldGame {
 
       if (edef) {
         this.gainXp(edef.xp);
-        const [gMin, gMax] = edef.gold;
-        const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
-        this.spawner.spawnGoldLoot(pkt.x, pkt.y, gold);
-        const drops = rollEnemyDropTable(pkt.defId, this.currentMapId);
-        for (const d of drops) {
-          this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
+        const sourceKind: LootSourceKind = pkt.isBoss ? "boss" : "enemy";
+        const alreadyCleared = pkt.isBoss ? this.defeatedBossIds.has(pkt.defId) : false;
+        const restoredBiome = this.colorSys.unlockedWaypoints.size > 0;
+        const handled =
+          Boolean(getMapSourceLootTable(this.currentMapId, sourceKind, pkt.defId)) &&
+          this._requestAuthoritativeLoot({
+            mapId: this.currentMapId,
+            sourceKind,
+            sourceId: pkt.defId,
+            x: pkt.x,
+            y: pkt.y,
+            alreadyCleared,
+            restoredBiome,
+          });
+        if (!handled) {
+          if (getMapSourceLootTable(this.currentMapId, sourceKind, pkt.defId)) {
+            const minMapLevel = MAP_CATALOG[this.currentMapId].minLevel;
+            const outcome = rollMapSourceLoot({
+              mapId: this.currentMapId,
+              sourceKind,
+              sourceId: pkt.defId,
+              playerLevel: Math.max(this.player.level, minMapLevel),
+              luck: this._currentLootLuck(),
+              classId: this.player.classId,
+              alreadyCleared,
+              restoredBiome,
+              pityCounters: this.localLootPityCounters,
+            });
+            this.localLootPityCounters = { ...outcome.pityCounters };
+            if (outcome.goldBonus > 0) this.spawner.spawnGoldLoot(pkt.x, pkt.y, outcome.goldBonus);
+            for (const d of outcome.drops) {
+              this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
+            }
+          } else {
+            const [gMin, gMax] = edef.gold;
+            const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
+            this.spawner.spawnGoldLoot(pkt.x, pkt.y, gold);
+            const drops = rollEnemyDropTable(pkt.defId, this.currentMapId);
+            for (const d of drops) {
+              this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
+            }
+          }
         }
       }
       this.quests.recordEvent("kill_enemy", pkt.defId, 1);
@@ -2327,6 +2554,26 @@ export class PixTelOpenWorldGame {
       this.ui.onToast(getMapEntryWarning(mapId, this.player.level) ?? "Chưa đủ cấp để đến bản đồ này.", "warn");
       return;
     }
+    if (mapId === "dungeon_sanctum") {
+      const check = evaluatePortalAccess({
+        portalId: PORTAL_UNLOCK_RULES.town_to_dungeon.portalId,
+        playerLevel: this.player.level,
+        gold: this.inv.gold,
+        stats: {
+          atk: this.player.atk,
+          mag: this.player.mag,
+          def: this.player.def,
+          maxHp: this.player.maxHp,
+        },
+        unlockedPortalIds: this.unlockedPortalIds,
+        defeatedBossIds: this.defeatedBossIds,
+        getItemCount: (id) => this.inv.countItem(id),
+      });
+      if (!check.allowed) {
+        this.ui.onToast(`🔒 Cổng Thánh Điện: ${check.missingReasons.slice(0, 3).join(" · ")}`, "warn");
+        return;
+      }
+    }
 
     const map = MAP_CATALOG[mapId];
     if ("spawnPoint" in map) {
@@ -2360,6 +2607,26 @@ export class PixTelOpenWorldGame {
       this.ui.onToast(getMapEntryWarning(mapId, this.player.level) ?? "Chưa đủ cấp để đến bản đồ này.", "warn");
       return;
     }
+    if (mapId === "dungeon_sanctum") {
+      const check = evaluatePortalAccess({
+        portalId: PORTAL_UNLOCK_RULES.town_to_dungeon.portalId,
+        playerLevel: this.player.level,
+        gold: this.inv.gold,
+        stats: {
+          atk: this.player.atk,
+          mag: this.player.mag,
+          def: this.player.def,
+          maxHp: this.player.maxHp,
+        },
+        unlockedPortalIds: this.unlockedPortalIds,
+        defeatedBossIds: this.defeatedBossIds,
+        getItemCount: (id) => this.inv.countItem(id),
+      });
+      if (!check.allowed) {
+        this.ui.onToast(`🔒 Cổng Thánh Điện: ${check.missingReasons.slice(0, 3).join(" · ")}`, "warn");
+        return;
+      }
+    }
     if ("spawnPoint" in map) {
       if (!map.waypointIds.includes(waypointId) || !this.unlockedMapWaypointsByMap.get(mapId)?.has(waypointId)) return;
     } else if (!map.waypointIds.includes(waypointId) || !this.colorSys.unlockedWaypoints.has(waypointId)) {
@@ -2373,6 +2640,121 @@ export class PixTelOpenWorldGame {
     return "spawnPoint" in map
       ? map.waypointIds.includes(waypointId) && (this.unlockedMapWaypointsByMap.get(mapId)?.has(waypointId) ?? false)
       : map.waypointIds.includes(waypointId) && this.colorSys.unlockedWaypoints.has(waypointId);
+  }
+
+  getCurrentMapId(): string {
+    return this.currentMapId;
+  }
+
+  getDefeatedBossIds(): ReadonlySet<string> {
+    return this.defeatedBossIds;
+  }
+
+  getDungeonChallengeTier(): number {
+    return this.dungeonChallengeTier;
+  }
+
+  openStatsPanel(): void {
+    this.setModal("inventory");
+  }
+
+  applyRegionalBuff(buff: RegionalBuffPayload): void {
+    if (!this.player) return;
+    if (buff.healPct && buff.healPct > 0) {
+      const heal = Math.round(this.player.maxHp * buff.healPct);
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
+      this.player.stamina = this.player.maxStamina;
+      this.player.exhausted = false;
+    }
+    if (buff.speedPct && buff.durationSec > 0) {
+      this.player.speedBuffTime = Math.max(this.player.speedBuffTime, buff.durationSec);
+      this.player.speedBuffPct = Math.max(this.player.speedBuffPct, buff.speedPct);
+      this.vfx.spawnLive("status/haste", { x: this.player.x, y: this.player.y, follow: this.player, maxLife: 1.1 });
+    }
+    if ((buff.atkPct || buff.critBonus) && buff.durationSec > 0) {
+      this.player.atkBuffTime = Math.max(this.player.atkBuffTime, buff.durationSec);
+      this.player.atkBuffPct = Math.max(this.player.atkBuffPct, buff.atkPct ?? 0);
+      this.player.atkBuffCrit = Math.max(this.player.atkBuffCrit, buff.critBonus ?? 0);
+      this.vfx.spawnLive("pixtel/overdrive-aura", { x: this.player.x, y: this.player.y, follow: this.player, maxLife: 1.1 });
+    }
+    if ((buff.defPct || buff.shieldSec) && (buff.durationSec > 0 || (buff.shieldSec ?? 0) > 0)) {
+      const defDur = buff.durationSec > 0 ? buff.durationSec : (buff.shieldSec ?? 8);
+      this.player.defBuffTime = Math.max(this.player.defBuffTime, defDur);
+      this.player.defBuffPct = Math.max(this.player.defBuffPct, buff.defPct ?? 0.2);
+      if (buff.shieldSec && buff.shieldSec > 0) {
+        this.player.aegisTime = Math.max(this.player.aegisTime, buff.shieldSec);
+      }
+      this.vfx.spawnLive("impacts/shield-block", { x: this.player.x, y: this.player.y, follow: this.player, maxLife: 1.0 });
+    }
+    this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
+    this.ui.onToast(`✦ ${buff.label}`, "epic");
+    this.ui.onHudUpdate();
+  }
+
+  respawnDefeatedBosses(): number {
+    const count = this.defeatedBossIds.size;
+    if (count === 0) {
+      this.ui.onToast("Chưa có Thủ Lĩnh nào bị đánh bại để tái triệu hồi.", "info");
+      return 0;
+    }
+    this.defeatedBossIds.clear();
+    this.spawner.reset(
+      Array.from(this.openedChestsByMap.get(this.currentMapId) ?? []),
+      Array.from(this.colorSys.unlockedWaypoints),
+      this.currentMapId,
+      this.defeatedBossIds,
+      this.dungeonChallengeTier
+    );
+    this.vfx.spawnPooled("portal-void", { x: this.player.x, y: this.player.y });
+    this.saveGame(false);
+    this.ui.onHudUpdate();
+    this.ui.onToast(`⚔️ Đã tái triệu hồi ${count} Thủ Lĩnh thế giới!`, "epic");
+    return count;
+  }
+
+  setDungeonChallengeTier(tier: 1 | 2 | 3): void {
+    this.dungeonChallengeTier = tier;
+    if (this.currentMapId === "dungeon_sanctum" && !this.activeBossLock) {
+      this.spawner.reset(
+        Array.from(this.openedChestsByMap.get("dungeon_sanctum") ?? []),
+        Array.from(this.colorSys.unlockedWaypoints),
+        "dungeon_sanctum",
+        this.defeatedBossIds,
+        tier
+      );
+    }
+    this.saveGame(false);
+    this.ui.onHudUpdate();
+    this.ui.onToast(`🏛️ Đã đặt Độ Khó Thánh Điện: Tầng ${tier}!`, "good");
+  }
+
+  applyDungeonBlessing(kind: "fury" | "bastion" | "swiftness"): void {
+    const map: Record<"fury" | "bastion" | "swiftness", RegionalBuffPayload> = {
+      fury: {
+        id: "blessing_fury",
+        label: "Chúc Phúc Cuồng Chiến (+18% ATK, +12% Crit · 120s)",
+        durationSec: 120,
+        atkPct: 0.18,
+        critBonus: 12,
+      },
+      bastion: {
+        id: "blessing_bastion",
+        label: "Chúc Phúc Pháo Đài (+25% DEF, Khiên 10s, +35% HP · 120s)",
+        durationSec: 120,
+        defPct: 0.25,
+        shieldSec: 10,
+        healPct: 0.35,
+      },
+      swiftness: {
+        id: "blessing_swiftness",
+        label: "Chúc Phúc Thần Tốc (+18% SPD, +15% Crit, +25% HP · 120s)",
+        durationSec: 120,
+        speedPct: 0.18,
+        critBonus: 15,
+        healPct: 0.25,
+      },
+    };
+    this.applyRegionalBuff(map[kind]);
   }
 
   private _fastTravelToMapPoint(mapId: MapId, waypointId: string) {
@@ -2398,7 +2780,8 @@ export class PixTelOpenWorldGame {
         Array.from(this.openedChestsByMap.get(mapId) ?? []),
         Array.from(this.colorSys.unlockedWaypoints),
         map.id,
-        this.defeatedBossIds
+        this.defeatedBossIds,
+        this.dungeonChallengeTier
       );
       this.player.x = waypoint.tx * TILE_SIZE + 8;
       this.player.y = (waypoint.ty + 1) * TILE_SIZE + 8;
@@ -2416,7 +2799,8 @@ export class PixTelOpenWorldGame {
         Array.from(this.openedChestsByMap.get(mapId) ?? []),
         Array.from(this.colorSys.unlockedWaypoints),
         mapId,
-        this.defeatedBossIds
+        this.defeatedBossIds,
+        this.dungeonChallengeTier
       );
       this.player.x = waypoint.tx * TILE_SIZE + 8;
       this.player.y = (waypoint.ty + 1) * TILE_SIZE + 8;
@@ -2590,6 +2974,11 @@ export class PixTelOpenWorldGame {
     if (this.player.downed) return;
     const t = this.nearestInteractable;
     if (!t) {
+      const tradeCandidate = this.findNearestTradeCandidate();
+      if (tradeCandidate) {
+        void this.requestTradeWithPlayer(tradeCandidate.id, tradeCandidate.name);
+        return;
+      }
       this._recordChronicle("missed_interaction");
       return;
     }
@@ -2676,8 +3065,31 @@ export class PixTelOpenWorldGame {
         return;
       }
       if (t.chest.state === "unlocked") {
-        this.spawner.openChest(t.chest, this.vfx, this.player.classId);
+        const restoredBiome = this.colorSys.unlockedWaypoints.size > 0;
+        const useServerChestLoot =
+          this.lootClient.hasAccount &&
+          Boolean(getMapSourceLootTable(this.currentMapId, "chest", t.chest.campId));
+        const outcome = this.spawner.openChest(t.chest, this.vfx, this.player.classId, {
+          mapId: this.currentMapId,
+          playerLevel: this.player.level,
+          luck: this._currentLootLuck(),
+          restoredBiome,
+          pityCounters: this.localLootPityCounters,
+          deferLootToServer: useServerChestLoot,
+        });
         t.chest.openedAt = this.time;
+        if (useServerChestLoot) {
+          this._requestAuthoritativeLoot({
+            mapId: this.currentMapId,
+            sourceKind: "chest",
+            sourceId: t.chest.campId,
+            x: t.chest.x,
+            y: t.chest.y,
+            restoredBiome,
+          });
+        } else if (outcome) {
+          this.localLootPityCounters = { ...outcome.pityCounters };
+        }
         sfx.playChestOpen();
         this.stats.chestsOpened += 1;
         const done = this.quests.recordEvent("open_chest", undefined, 1);
@@ -2696,11 +3108,84 @@ export class PixTelOpenWorldGame {
     }
   }
 
+  private _formatPortalMissingReasons(portalId: string): string[] {
+    const access = evaluatePortalAccess({
+      portalId,
+      playerLevel: this.player.level,
+      gold: this.inv.gold,
+      stats: {
+        atk: this.player.atk,
+        mag: this.player.mag,
+        def: this.player.def,
+        maxHp: this.player.maxHp,
+      },
+      unlockedPortalIds: this.unlockedPortalIds,
+      defeatedBossIds: this.defeatedBossIds,
+      getItemCount: (id) => this.inv.countItem(id),
+    });
+    const out: string[] = [];
+    if (access.missingLevel !== null && access.rule) {
+      out.push(`Cần Lv ${access.rule.minLevel}`);
+    }
+    for (const bossId of access.missingBossIds) {
+      out.push(`Hạ ${ENEMIES[bossId]?.name ?? bossId}`);
+    }
+    for (const item of access.missingItems) {
+      out.push(`${ITEMS[item.itemId]?.name ?? item.itemId} (${item.owned}/${item.required})`);
+    }
+    if (access.missingGold > 0 && access.rule?.minGold) {
+      out.push(`${access.rule.minGold} Vàng`);
+    }
+    for (const statKey of access.failedStats) {
+      if (statKey === "combatPower" && access.rule?.minStats?.minCombatPower !== undefined) {
+        out.push(`Lực chiến >= ${access.rule.minStats.minCombatPower}`);
+      } else if (statKey === "def" && access.rule?.minStats?.minDef !== undefined) {
+        out.push(`DEF >= ${access.rule.minStats.minDef}`);
+      } else if (statKey === "maxHp" && access.rule?.minStats?.minMaxHp !== undefined) {
+        out.push(`MaxHP >= ${access.rule.minStats.minMaxHp}`);
+      }
+    }
+    return out.length > 0 ? out : access.missingReasons;
+  }
+
   private _useMapPortal(portal: MapPortalDefinition) {
-    if (!canEnterMap(portal.toMapId, this.player.level)) {
-      const warning = getMapEntryWarning(portal.toMapId, this.player.level);
-      this.ui.onToast(warning ?? "Không thể vào khu vực này.", "warn");
+    const access = evaluatePortalAccess({
+      portalId: portal.id,
+      playerLevel: this.player.level,
+      gold: this.inv.gold,
+      stats: {
+        atk: this.player.atk,
+        mag: this.player.mag,
+        def: this.player.def,
+        maxHp: this.player.maxHp,
+      },
+      unlockedPortalIds: this.unlockedPortalIds,
+      defeatedBossIds: this.defeatedBossIds,
+      getItemCount: (id) => this.inv.countItem(id),
+    });
+    if (!canEnterMap(portal.toMapId, this.player.level) || !access.allowed) {
+      const reasons = this._formatPortalMissingReasons(portal.id);
+      const levelWarn = getMapEntryWarning(portal.toMapId, this.player.level);
+      const msg =
+        reasons.length > 0
+          ? `🔒 ${access.rule?.title ?? MAP_CATALOG[portal.toMapId].name}: ${reasons.join(" · ")}`
+          : (levelWarn ?? "Không thể vào khu vực này.");
+      this.ui.onToast(msg, "warn");
       return;
+    }
+
+    if (access.requiresUnlockAction && access.rule) {
+      for (const reqItem of access.rule.requiredItems ?? []) {
+        this.inv.consumeItem(reqItem.itemId, reqItem.qty);
+      }
+      if (access.rule.minGold && access.rule.minGold > 0) {
+        this.inv.gold = Math.max(0, this.inv.gold - access.rule.minGold);
+      }
+      this.unlockedPortalIds.add(portal.id);
+      this.vfx.spawnPooled("level-up", { x: this.player.x, y: this.player.y });
+      this.ui.onToast(`🔓 Đã khai mở ${access.rule.title}!`, "epic");
+    } else if (access.rule && !access.rule.alwaysCheckRequirements && !this.unlockedPortalIds.has(portal.id)) {
+      this.unlockedPortalIds.add(portal.id);
     }
 
     const targetMap = MAP_CATALOG[portal.toMapId];
@@ -2720,7 +3205,8 @@ export class PixTelOpenWorldGame {
         Array.from(this.openedChestsByMap.get(portal.toMapId) ?? []),
         Array.from(this.colorSys.unlockedWaypoints),
         portal.toMapId,
-        this.defeatedBossIds
+        this.defeatedBossIds,
+        this.dungeonChallengeTier
       );
       const spawn = expansionMap.spawnPoint;
       this.player.x = spawn.tx * TILE_SIZE + 8;
@@ -2742,7 +3228,8 @@ export class PixTelOpenWorldGame {
         Array.from(this.openedChestsByMap.get(portal.toMapId) ?? []),
         Array.from(this.colorSys.unlockedWaypoints),
         portal.toMapId,
-        this.defeatedBossIds
+        this.defeatedBossIds,
+        this.dungeonChallengeTier
       );
       this.player.x = waypoint.tx * TILE_SIZE + 8;
       this.player.y = waypoint.ty * TILE_SIZE + 8;
@@ -3069,7 +3556,7 @@ export class PixTelOpenWorldGame {
     const tracked = this.quests.getTrackedQuests()[0];
     if (!tracked) return null;
     const { def, progress } = tracked;
-    const questGiver = TOWN_NPCS.find((npc) => npc.id === def.giverNpcId);
+    const questGiver = findNpcById(def.giverNpcId) ?? TOWN_NPCS.find((npc) => npc.id === def.giverNpcId);
     if (progress.state === "completable") {
       return questGiver
         ? {
@@ -3183,7 +3670,10 @@ export class PixTelOpenWorldGame {
       const dt = Math.min(0.05, Math.max(0.001, frameDeltaMs / 1000));
       this.lastRaf = now;
       if (this.running) {
-        const desiredTrack = this.activeBossLock ? "boss" : this.currentMapId;
+        const mapTrack: BgmTrackId = Object.prototype.hasOwnProperty.call(BGM_TRACKS, this.currentMapId)
+          ? (this.currentMapId as BgmTrackId)
+          : "ruins";
+        const desiredTrack: BgmTrackId = this.activeBossLock ? "boss" : mapTrack;
         if (bgm.getCurrentTrack() !== desiredTrack) bgm.setTrack(desiredTrack);
       } else if (bgm.getCurrentTrack() !== null) {
         bgm.stop();
@@ -3198,6 +3688,306 @@ export class PixTelOpenWorldGame {
   /** Steps simulation deterministically by `dt` seconds (used by automated headless tests). */
   step(dt: number) {
     this._update(dt);
+  }
+
+  configureLootAccount(provider: AccessTokenProvider | null) {
+    this.lootClient.setAccountProvider(provider);
+    if (!provider) {
+      this.localLootPityCounters = {};
+    }
+  }
+
+  configureSocialAccount(provider: AccessTokenProvider | null, userId: string | null = null) {
+    this.currentAccountUserId = provider ? userId : null;
+    this.configureLootAccount(provider);
+    this.tradeClient.setAccountProvider(provider, this.currentAccountUserId);
+    this.guildClient.setAccountProvider(provider);
+    this.mailboxClient.setAccountProvider(provider);
+    this.attendanceClient.setAccountProvider(provider);
+    this.eventClient.setAccountProvider(provider);
+    this.giftCodeClient.setAccountProvider(provider);
+    if (!provider) {
+      this.currentGuildId = null;
+      this.currentGuildTag = null;
+      this.mailboxUnreadCount = 0;
+      this.mailboxUnclaimedCount = 0;
+      this.mailboxClaimableCount = 0;
+      this.attendanceAvailableCount = 0;
+      this.eventClaimableCount = 0;
+      this.ui.onTradeGuildStateChange?.();
+      this.ui.onLiveOpsStateChange?.();
+      if (this.running) this.ui.onHudUpdate();
+      return;
+    }
+    void this.refreshMyGuildSummary().catch(() => {});
+    void this.refreshLiveOpsBadges().catch(() => {});
+  }
+
+  syncMailboxCountsFromClient() {
+    this.mailboxUnreadCount = this.mailboxClient.unreadCount;
+    this.mailboxUnclaimedCount = this.mailboxClient.claimableCount;
+    this.mailboxClaimableCount = this.mailboxClient.claimableCount;
+    this.ui.onLiveOpsStateChange?.();
+    if (this.running) this.ui.onHudUpdate();
+  }
+
+  syncAttendanceCountsFromClient() {
+    const status = this.attendanceClient.lastStatus;
+    this.attendanceAvailableCount = status
+      ? status.days.filter((day) => day.status === "available").length
+      : 0;
+    this.ui.onLiveOpsStateChange?.();
+    if (this.running) this.ui.onHudUpdate();
+  }
+
+  async refreshLiveOpsBadges(): Promise<void> {
+    if (!this.mailboxClient.hasAccount || !this.attendanceClient.hasAccount) {
+      this.mailboxUnreadCount = 0;
+      this.mailboxUnclaimedCount = 0;
+      this.mailboxClaimableCount = 0;
+      this.attendanceAvailableCount = 0;
+      this.eventClaimableCount = 0;
+      this.ui.onLiveOpsStateChange?.();
+      if (this.running) this.ui.onHudUpdate();
+      return;
+    }
+    await Promise.allSettled([
+      this.mailboxClient.listMail().then(() => {
+        this.mailboxUnreadCount = this.mailboxClient.unreadCount;
+        this.mailboxUnclaimedCount = this.mailboxClient.claimableCount;
+        this.mailboxClaimableCount = this.mailboxClient.claimableCount;
+      }),
+      this.attendanceClient.getStatus({ classId: this.player?.classId ?? "prism_knight" }).then((status) => {
+        this.attendanceAvailableCount = status.days.filter((day) => day.status === "available").length;
+      }),
+      this.eventClient.hasAccount
+        ? this.eventClient.getActiveEvents().then((events) => {
+            this.eventClaimableCount = events.reduce(
+              (sum, ev) =>
+                sum +
+                ev.tasks.filter((task) => task.canClaim).length +
+                ev.milestones.filter((ms) => ms.canClaim).length,
+              0
+            );
+          })
+        : Promise.resolve(),
+    ]);
+    this.ui.onLiveOpsStateChange?.();
+    if (this.running) this.ui.onHudUpdate();
+  }
+
+  async refreshMyGuildSummary(): Promise<void> {
+    if (!this.guildClient.hasAccount) return;
+    const me = await this.guildClient.getMyGuild();
+    this.currentGuildId = me.guild?.id ?? null;
+    this.currentGuildTag = me.guild?.tag ?? null;
+    this.ui.onTradeGuildStateChange?.();
+    if (this.running) this.ui.onHudUpdate();
+  }
+
+  getEquippedAndStarterUids(): ReadonlySet<string> {
+    const uids = new Set<string>();
+    for (const eq of Object.values(this.inv.equipment)) {
+      if (eq) uids.add(eq.uid);
+    }
+    const starterDefId = STARTER_WEAPON_BY_CLASS[this.player?.classId ?? "prism_knight"];
+    if (starterDefId) {
+      const allOwned = [
+        ...Object.values(this.inv.equipment).filter((x): x is NonNullable<typeof x> => Boolean(x)),
+        ...this.inv.bag,
+        ...this.inv.stash,
+      ].filter((it) => ITEMS[it.defId]?.slot === "weapon");
+      if (allOwned.length <= 1) {
+        for (const it of allOwned) {
+          if (it.defId === starterDefId) uids.add(it.uid);
+        }
+      }
+    }
+    return uids;
+  }
+
+  applyServerSaveHydration(save: SaveDataV2, version: number) {
+    const applied = this.saveSys.applyAuthoritativeSave(save, version);
+    if (!applied) return;
+    if (this.running && this.player) {
+      this.inv.loadState(save.player.gold, save.equipment, save.bag, {
+        bagCapacity: save.bagCapacity,
+        backpackTier: save.backpackTier,
+        stash: save.stash,
+        autoSell: save.autoSell,
+      });
+      this.player.level = save.player.level;
+      this.recalcPlayerStats(false);
+      this.ui.onHudUpdate();
+    }
+    this.ui.onTradeGuildStateChange?.();
+    this.ui.onLiveOpsStateChange?.();
+  }
+
+  findNearestTradeCandidate(): PlayerNetSnapshot | null {
+    if (!this.running || !this.player || this.player.downed || this.gateway.status !== "connected") {
+      return null;
+    }
+    let best: PlayerNetSnapshot | null = null;
+    let bestDist = TRADE_MAX_DISTANCE_PX;
+    for (const rp of this.publicPlayers.values()) {
+      if (rp.snap.downed) continue;
+      const d = Math.hypot(rp.renderX - this.player.x, rp.renderY - this.player.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = rp.snap;
+      }
+    }
+    return best;
+  }
+
+  private _checkLocalTradePreconditions(): string | null {
+    if (this.saveSys.isGuestMode || !this.currentAccountUserId) {
+      return "Vui lòng đăng nhập tài khoản để sử dụng Giao Dịch.";
+    }
+    if (this.gateway.status !== "connected") {
+      return "Cần kết nối máy chủ công cộng (Gateway) để giao dịch.";
+    }
+    if ((this.player?.level ?? 1) < MIN_TRADE_LEVEL) {
+      return `Nhân vật cần đạt Cấp ${MIN_TRADE_LEVEL} trở lên để giao dịch.`;
+    }
+    if (this.player?.downed) {
+      return "Không thể giao dịch khi nhân vật đang gục.";
+    }
+    const snap = this._buildLocalPlayerSnapshot();
+    if (snap.bossActive) {
+      return "Không thể giao dịch khi đang giao chiến với Boss.";
+    }
+    if (snap.inCombat) {
+      return "Không thể giao dịch khi đang trong chiến đấu.";
+    }
+    return null;
+  }
+
+  async requestTradeWithPlayer(partnerUserId: string, partnerName?: string): Promise<boolean> {
+    const blocked = this._checkLocalTradePreconditions();
+    if (blocked) {
+      this.ui.onToast(blocked, "warn");
+      this.setModal("trade");
+      return false;
+    }
+    this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+    this.setModal("trade");
+    try {
+      await this.tradeClient.invite(partnerUserId);
+      if (partnerName) {
+        this.ui.onToast(`🤝 Đã gửi lời mời giao dịch tới ${partnerName}.`, "info");
+      }
+      this.ui.onTradeGuildStateChange?.();
+      return true;
+    } catch (err) {
+      if (err instanceof Error) this.ui.onToast(err.message, "warn");
+      this.ui.onTradeGuildStateChange?.();
+      return false;
+    }
+  }
+
+  async requestTradeByUsername(username: string): Promise<boolean> {
+    const blocked = this._checkLocalTradePreconditions();
+    if (blocked) {
+      this.ui.onToast(blocked, "warn");
+      this.setModal("trade");
+      return false;
+    }
+    this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+    this.setModal("trade");
+    try {
+      await this.tradeClient.inviteByUsername(username);
+      this.ui.onToast(`🤝 Đã gửi lời mời giao dịch tới ${username}.`, "info");
+      this.ui.onTradeGuildStateChange?.();
+      return true;
+    } catch (err) {
+      if (err instanceof Error) this.ui.onToast(err.message, "warn");
+      this.ui.onTradeGuildStateChange?.();
+      return false;
+    }
+  }
+
+  async syncServerLootState(): Promise<void> {
+    const state = await this.lootClient.syncPity(1);
+    if (state) {
+      this.localLootPityCounters = { ...state.pityCounters };
+    }
+  }
+
+  private _currentLootLuck(): number {
+    return derivePlayerLuckRating({
+      crit: this.player?.crit ?? 5,
+      elementBonus: this.player?.elementBonus ?? 0,
+      level: this.player?.level ?? 1,
+      buffActive: Boolean(this.player && (this.player.atkBuffTime > 0 || this.player.coatingTime > 0)),
+    });
+  }
+
+  private _applyServerLootAward(
+    award: { drops: RolledDrop[]; goldBonus: number; pityCounters: Record<string, number> },
+    x: number,
+    y: number
+  ) {
+    this.localLootPityCounters = { ...award.pityCounters };
+    if (award.goldBonus > 0) {
+      this.spawner.spawnGoldLoot(x - 6, y + 6, award.goldBonus);
+    }
+    let pityNotified = false;
+    for (const d of award.drops) {
+      this.spawner.spawnItemLoot(x, y, d.itemId, d.qty, d.enhanceLevel);
+      const dropDef = ITEMS[d.itemId];
+      if (dropDef?.isHidden) {
+        sfx.playHiddenDrop();
+        this.vfx.spawnLive("pixtel/rainbow-burst", { x, y: y - 6, priority: 6, maxLife: 1.4 });
+        this.vfx.spawnPooled("waypoint-pillar", { x, y });
+        this.ui.onToast(`✦ RƠI CỔ VẬT ẨN [${RARITY_INFO[dropDef.rarity].label}]: ${dropDef.name}!`, "epic");
+      } else if (
+        dropDef &&
+        dropDef.category === "equipment" &&
+        (dropDef.rarity === "rare" || dropDef.rarity === "epic" || dropDef.rarity === "legendary")
+      ) {
+        this.ui.onToast(`Rơi trang bị [${RARITY_INFO[dropDef.rarity].label}] ${dropDef.name}!`, "epic");
+      }
+      if (d.pityTriggered && !pityNotified) {
+        pityNotified = true;
+        this.ui.onToast("★ Bảo hiểm Pity máy chủ kích hoạt! Rơi vật phẩm hiếm!", "epic");
+      }
+    }
+  }
+
+  private _requestAuthoritativeLoot(req: {
+    mapId: MapId;
+    sourceKind: LootSourceKind;
+    sourceId: string;
+    x: number;
+    y: number;
+    alreadyCleared?: boolean;
+    restoredBiome?: boolean;
+  }): boolean {
+    if (!this.lootClient.hasAccount) return false;
+    const minMapLevel = MAP_CATALOG[req.mapId]?.minLevel ?? 1;
+    void this.lootClient
+      .rollLoot({
+        mapId: req.mapId,
+        sourceKind: req.sourceKind,
+        sourceId: req.sourceId,
+        playerLevel: Math.max(this.player.level, minMapLevel),
+        luck: this._currentLootLuck(),
+        classId: this.player.classId,
+        alreadyCleared: req.alreadyCleared,
+        restoredBiome: req.restoredBiome,
+      })
+      .then((res) => {
+        if (this.running) this._applyServerLootAward(res, req.x, req.y);
+      })
+      .catch((error: unknown) => {
+        console.warn("Server loot roll failed:", error);
+        if (this.running) {
+          this.ui.onToast("Không thể nhận loot từ máy chủ (mất kết nối).", "warn");
+        }
+      });
+    return true;
   }
 
   private _makeCombatContext(): CombatContext {
@@ -3227,6 +4017,13 @@ export class PixTelOpenWorldGame {
       hazards: this.hazards,
       safeZone:
         MAP_CATALOG[this.currentMapId].safeZone && this.world.isInSafeTown(this.player.x, this.player.y),
+      mapId: this.currentMapId,
+      luckRating: this._currentLootLuck(),
+      pityCounters: this.localLootPityCounters,
+      onPityCountersUpdated: (counters) => {
+        this.localLootPityCounters = { ...counters };
+      },
+      onRequestAuthoritativeLoot: (req) => this._requestAuthoritativeLoot(req),
       isCoopGuest: isGuest,
       coopTargets,
       onCoopClientHitEnemy: (hit) => {
@@ -3827,6 +4624,7 @@ export class PixTelOpenWorldGame {
       this.getPostgameUnlocked(),
       this.currentMapId,
       this.unlockedMapWaypointsByMap.get(this.currentMapId),
+      this.unlockedPortalIds,
       this.noticeBoardRead
     );
 
@@ -4063,42 +4861,72 @@ export class PixTelOpenWorldGame {
       drawPa1Plaque(ctx, sx, ly, label, accentCol);
     };
 
-    for (const rp of getRenderablePortalsForWorld(Boolean(this.world.mapId), this.currentMapId)) {
-      const sx = Math.round(rp.renderX - camX);
-      const sy = Math.round(rp.renderY - camY);
+    for (const portal of MAP_CATALOG[this.currentMapId].portals) {
+      const sx = Math.round(portal.x - camX);
+      const sy = Math.round(portal.y - camY);
       if (sx < -40 || sy < -42 || sx > VIEW_W + 40 || sy > VIEW_H + 36) continue;
-      const destMeta = MAP_CATALOG[rp.activePortal.toMapId];
-      const locked = !canEnterMap(rp.activePortal.toMapId, this.player.level);
+      const destMeta = MAP_CATALOG[portal.toMapId];
+      const rule = getPortalUnlockRule(portal.id);
+      const isDungeonGate = portal.id === "town_to_dungeon";
+      const isSealed = Boolean(rule && !rule.alwaysCheckRequirements && !this.unlockedPortalIds.has(portal.id));
+      const access = evaluatePortalAccess({
+        portalId: portal.id,
+        playerLevel: this.player.level,
+        gold: this.inv.gold,
+        stats: {
+          atk: this.player.atk,
+          mag: this.player.mag,
+          def: this.player.def,
+          maxHp: this.player.maxHp,
+        },
+        unlockedPortalIds: this.unlockedPortalIds,
+        defeatedBossIds: this.defeatedBossIds,
+        getItemCount: (id) => this.inv.countItem(id),
+      });
+      const locked = !canEnterMap(portal.toMapId, this.player.level) || !access.allowed;
+      const tierColor = isDungeonGate
+        ? "#c084fc"
+        : isSealed
+          ? "#ff9b26"
+          : destMeta.difficultyTier.color;
       const isNearest =
         this.nearestInteractable?.kind === "portal" &&
-        rp.pairedIds.includes(this.nearestInteractable.portal.id);
-      const focusMode = this._getInteractFocusMode(rp.renderX, rp.renderY, isNearest, 20);
+        this.nearestInteractable.portal.id === portal.id;
+      const focusMode = this._getInteractFocusMode(portal.x, portal.y, isNearest, 20);
       drawList.push({
-        y: rp.renderY - 12,
+        y: portal.y - 12,
         draw: () => {
           drawPa1Portal(ctx, {
             x: sx,
             y: sy,
-            toMapId: rp.themeMapId,
+            toMapId: portal.toMapId,
             locked,
-            tierColor: rp.tierColor,
+            tierColor,
             time: this.time,
             focusMode,
           });
+          if (isSealed) {
+            ctx.fillStyle = "#100c18";
+            ctx.fillRect(sx - 4, sy - 11, 8, 5);
+            ctx.fillStyle = "#ff4466";
+            ctx.fillRect(sx - 3, sy - 9, 6, 2);
+            ctx.fillStyle = "#ffe066";
+            ctx.fillRect(sx - 1, sy - 10, 2, 4);
+          }
         },
       });
       if (focusMode !== "none") {
         drawList.push({
-          y: rp.renderY + 28,
+          y: portal.y + 28,
           draw: () => {
             drawPa1PortalPlaque(
               ctx,
               sx,
               sy,
-              rp.activePortal.toMapId,
+              portal.toMapId,
               locked,
               destMeta.minLevel,
-              rp.tierColor
+              tierColor
             );
           },
         });
@@ -4494,9 +5322,8 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Town NPCs with PA1 2.5D posed models, facing, hover rim, and ! / ? quest badges
-    for (const npc of TOWN_NPCS) {
-      if (this.world.mapId) continue;
+    // Active Map NPCs (Town PA1 2.5D NPCs + 10 Functional Regional Specialists) with overhead Quest/Role Badges
+    for (const npc of getNpcsForMap(this.currentMapId)) {
       const nx = npc.tx * TILE_SIZE + 8;
       const ny = npc.ty * TILE_SIZE + 8;
       const sx = Math.round(nx - camX);
@@ -4508,22 +5335,44 @@ export class PixTelOpenWorldGame {
       const nearDist = Math.hypot(this.player.x - nx, this.player.y - ny);
       const facing = nearDist <= 64 || focusMode !== "none" ? (this.player.x < nx ? -1 : 1) : 1;
       const npcBleached = !this.colorSys.isWorldPosRestored(nx, ny);
+      const isTownPa1Npc =
+        TOWN_NPCS.some((t) => t.id === npc.id) &&
+        (npc.kind === "elder" || npc.kind === "blacksmith" || npc.kind === "merchant");
       drawList.push({
         y: ny,
         draw: () => {
-          drawPa1Npc(ctx, npc.kind, {
-            x: sx,
-            y: sy + 2,
-            facing,
-            drawScale: 1,
-            time: this.time,
-            bleached: npcBleached,
-            focusMode,
-            accentHex: npc.accent,
-          });
+          let badgeTopY = sy - 33;
+          if (isTownPa1Npc) {
+            drawPa1Npc(ctx, npc.kind as "elder" | "blacksmith" | "merchant", {
+              x: sx,
+              y: sy + 2,
+              facing,
+              drawScale: 1,
+              time: this.time,
+              bleached: npcBleached,
+              focusMode,
+              accentHex: npc.accent,
+            });
+          } else {
+            ctx.fillStyle = "rgba(0,0,0,0.35)";
+            ctx.fillRect(sx - 6, sy - 1, 12, 3);
+            const spriteKey = getNpcSpriteKey(npc.id) as keyof typeof sprites.npcs;
+            const sp = sprites.npcs[spriteKey] ?? sprites.npcs.elder;
+            const bob = Math.floor(this.time * 2) & 1;
+            const img = facing < 0 ? sp.left : sp.right;
+            if (focusMode !== "none") {
+              ctx.fillStyle = focusMode === "active" ? "#ffe066" : npc.accent;
+              ctx.fillRect(sx - 8, sy - sp.h + bob, 3, 1);
+              ctx.fillRect(sx + 5, sy - sp.h + bob, 3, 1);
+              ctx.fillRect(sx - 8, sy + 1, 3, 1);
+              ctx.fillRect(sx + 5, sy + 1, 3, 1);
+            }
+            ctx.drawImage(img, Math.round(sx - sp.w / 2), Math.round(sy - sp.h + 2 + bob));
+            badgeTopY = sy - sp.h - 3 + bob;
+          }
 
           if (marker) {
-            const by = sy - 33 + Math.round(Math.sin(this.time * 6) * 2);
+            const by = badgeTopY + Math.round(Math.sin(this.time * 6) * 2);
             ctx.fillStyle = "#100c18";
             ctx.fillRect(sx - 5, by - 1, 10, 10);
             ctx.fillStyle = marker === "?" ? "#44ee88" : "#ffe066";
@@ -4532,6 +5381,11 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx - 4, by, 8, 1);
             ctx.fillStyle = "#100c18";
             rasterText(marker, "mini", (gx: number, gy: number) => ctx.fillRect(sx - 2 + gx, by + 1 + gy, 1, 1));
+          } else if (!isTownPa1Npc) {
+            ctx.fillStyle = "#100c18";
+            ctx.fillRect(sx - 2, badgeTopY - 1, 4, 4);
+            ctx.fillStyle = npc.accent;
+            ctx.fillRect(sx - 1, badgeTopY, 2, 2);
           }
         },
       });
@@ -5093,7 +5947,8 @@ export class PixTelOpenWorldGame {
           ctx.fillRect(sx - 8, topY + 1, hpW, 1);
 
           const title = COSMETIC_TITLES.find((entry) => entry.id === rs.title)?.label;
-          const tag = `${isDowned ? "GỤC " : ""}${title && rs.title !== "wanderer" ? `${title.slice(0, 6)} ` : ""}${rs.name.toUpperCase().slice(0, 8)} LV.${rs.level}`;
+          const guildPrefix = rs.guildTag ? `[${rs.guildTag.slice(0, 5)}] ` : "";
+          const tag = `${isDowned ? "GỤC " : ""}${guildPrefix}${title && rs.title !== "wanderer" ? `${title.slice(0, 6)} ` : ""}${rs.name.toUpperCase().slice(0, 8)} LV.${rs.level}`;
           const tw = textWidth(tag, "mini");
           const lx = Math.max(2, Math.min(VIEW_W - tw - 2, Math.round(sx - tw / 2)));
           const ly = Math.max(5, Math.min(VIEW_H - 9, topY - 10));
@@ -5164,16 +6019,23 @@ export class PixTelOpenWorldGame {
       ctx.fillStyle = "rgba(8, 10, 22, 0.94)";
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.fillStyle = "#5ef2ff";
-      ctx.fillRect(0, VIEW_H / 2 - 22, VIEW_W, 2);
-      ctx.fillRect(0, VIEW_H / 2 + 22, VIEW_W, 2);
-      ctx.font = 'bold 12px "Pixelify Sans Variable", system-ui, monospace';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(this.mapLoadingName, VIEW_W / 2, VIEW_H / 2 - 6, VIEW_W - 24);
-      ctx.font = 'bold 8px "Pixelify Sans Variable", system-ui, monospace';
-      ctx.fillStyle = "#c7c9dc";
-      ctx.fillText("ĐANG MỞ CỔNG...", VIEW_W / 2, VIEW_H / 2 + 12, VIEW_W - 24);
+      ctx.fillRect(0, VIEW_H / 2 - 24, VIEW_W, 2);
+      ctx.fillRect(0, VIEW_H / 2 + 24, VIEW_W, 2);
+      drawOutlinedCanvasText(ctx, this.mapLoadingName, VIEW_W / 2, VIEW_H / 2 - 2, {
+        sizePx: 14,
+        weight: 700,
+        family: FONT_STACK_PIXEL,
+        fillStyle: "#ffffff",
+        strokeStyle: "#05040a",
+        lineWidth: 3,
+      });
+      drawOutlinedCanvasText(ctx, "ĐANG MỞ CỔNG...", VIEW_W / 2, VIEW_H / 2 + 16, {
+        sizePx: 12,
+        weight: 600,
+        fillStyle: "#cbd6f2",
+        strokeStyle: "#05040a",
+        lineWidth: 2,
+      });
       ctx.restore();
     }
   }
@@ -5259,11 +6121,23 @@ export class PixTelOpenWorldGame {
         return;
       }
       if (e.code === "KeyG") {
+        this.toggleModal("guild");
+        return;
+      }
+      if (e.code === "KeyK") {
         this.toggleModal("gacha");
         return;
       }
       if (e.code === "KeyL") {
         this.toggleModal("mailbox");
+        return;
+      }
+      if (e.code === "KeyO") {
+        this.toggleModal("attendance");
+        return;
+      }
+      if (e.code === "KeyN") {
+        this.toggleModal("events");
         return;
       }
       if (e.code === "F3") {

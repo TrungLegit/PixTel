@@ -51,6 +51,7 @@ const PORTAL_SHORT_LABEL: Record<MapId, string> = {
   beach: "CORAL BEACH",
   ice_cave: "ICE CAVERN",
   volcano: "ASH VOLCANO",
+  dungeon_sanctum: "SANCTUM",
 };
 
 const TOWN_GATE_GATES: ReadonlyArray<{

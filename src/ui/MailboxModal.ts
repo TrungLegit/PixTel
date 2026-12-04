@@ -1,4 +1,5 @@
 import { ITEMS, RARITY_INFO } from "../data/items";
+import type { InfusableElement, Rarity, StatBonus } from "../data/types";
 import { drawItemIcon } from "../graphics/itemIcons";
 import { sfx } from "../audio/chiptuneSynth";
 import type { PixTelOpenWorldGame } from "../game";
@@ -8,6 +9,87 @@ import type {
   MailboxMessage,
   MailType,
 } from "../net/mailboxTypes";
+import {
+  createStandaloneModalShell,
+  ensureLiveOpsStyles,
+  escapeHtml,
+  formatCountdownVi,
+  formatGoldVi,
+  readElementAttr,
+  resolveItemPreview,
+} from "./liveOpsStyles";
+
+export const MAILBOX_FULL_BAG_WARNING =
+  "Túi đầy! Vật phẩm chưa nhận vẫn an toàn trong Hòm Thư.";
+
+export interface MailAttachmentItem {
+  defId: string;
+  qty: number;
+  enhanceLevel?: number;
+  infusedElement?: InfusableElement;
+  bonusStats?: StatBonus;
+  uid?: string;
+  name?: string;
+  rarity?: Rarity;
+}
+
+export interface MailEntryView {
+  id: string;
+  sourceKind: string;
+  sourceRef?: string;
+  title: string;
+  body: string;
+  gold: number;
+  items: MailAttachmentItem[];
+  claimedAttachmentIndices: number[];
+  goldClaimed: boolean;
+  readAt: string | null;
+  claimedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface MailboxBannerState {
+  kind: "partial_claim" | "full_bag" | "error" | "success" | "info";
+  message: string;
+  mailId?: string;
+}
+
+export interface MailboxModalState {
+  isGuest?: boolean;
+  mails: MailEntryView[];
+  selectedMailId?: string | null;
+  nowMs?: number;
+  bagUsed?: number;
+  bagCapacity?: number;
+  loading?: boolean;
+  claimingMailId?: string | null;
+  claimingAll?: boolean;
+  banner?: MailboxBannerState | null;
+}
+
+export interface MailboxModalCallbacks {
+  onClose?: () => void;
+  onRefresh?: () => void | Promise<void>;
+  onSelectMail?: (mailId: string) => void | Promise<void>;
+  onMarkRead?: (mailId: string) => void | Promise<void>;
+  onClaimMail?: (mailId: string) => void | Promise<void>;
+  onClaimAll?: () => void | Promise<void>;
+}
+
+export interface MailboxModalOptions {
+  root?: HTMLElement | null;
+  initialState?: Partial<MailboxModalState>;
+  callbacks?: MailboxModalCallbacks;
+}
+
+const SOURCE_KIND_LABELS: Record<string, string> = {
+  attendance: "Điểm Danh",
+  event: "Sự Kiện",
+  giftcode: "Gift Code",
+  compensation: "Bồi Thường",
+  system: "Hệ Thống",
+};
 
 const MAIL_TYPE_META: Record<MailType, { label: string; color: string; icon: string }> = {
   system: { label: "HỆ THỐNG", color: "#5ef2ff", icon: "✉" },
@@ -19,12 +101,40 @@ const MAIL_TYPE_META: Record<MailType, { label: string; color: string; icon: str
   checkin: { label: "ĐIỂM DANH", color: "#7cc8ff", icon: "📅" },
 };
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+function isGameInstance(arg: unknown): arg is PixTelOpenWorldGame {
+  return Boolean(arg && typeof arg === "object" && "saveSys" in arg && "setModal" in arg);
+}
+
+function hasRemainingGold(mail: MailEntryView): boolean {
+  return mail.gold > 0 && !mail.goldClaimed;
+}
+
+function getUnclaimedItemIndices(mail: MailEntryView): number[] {
+  const claimedSet = new Set(mail.claimedAttachmentIndices);
+  const indices: number[] = [];
+  for (let i = 0; i < mail.items.length; i++) {
+    if (!claimedSet.has(i)) indices.push(i);
+  }
+  return indices;
+}
+
+function isMailFullyClaimed(mail: MailEntryView): boolean {
+  if (mail.claimedAt) return true;
+  return !hasRemainingGold(mail) && getUnclaimedItemIndices(mail).length === 0;
+}
+
+function isMailPartiallyClaimed(mail: MailEntryView): boolean {
+  if (isMailFullyClaimed(mail)) return false;
+  return mail.goldClaimed || mail.claimedAttachmentIndices.length > 0;
+}
+
+function isMailExpired(mail: MailEntryView, nowMs: number): boolean {
+  return formatCountdownVi(mail.expiresAt, nowMs).expired;
+}
+
+function isMailClaimable(mail: MailEntryView, nowMs: number): boolean {
+  if (isMailExpired(mail, nowMs)) return false;
+  return !isMailFullyClaimed(mail);
 }
 
 function formatDateTime(iso: string): string {
@@ -69,26 +179,33 @@ function attachmentLabel(att: MailAttachment): { name: string; color: string; qt
 }
 
 /**
- * 16-Bit Mailbox & Reward Delivery Modal [L]:
- * Two-column layout (Mail List + Detail / Attachment Grid) + Reward Claim History tab,
- * supporting single attachment claim, full mail claim, Claim & Delete, Claim All,
- * Delete All Read, and full-inventory safety retention.
+ * Unified 16-Bit Mailbox Modal [L]:
+ * Supports BOTH:
+ * 1) `new MailboxModalUI(options: MailboxModalOptions)` (Phase 7 LiveOps controller & DOM tests)
+ * 2) `new MailboxModalUI(game: PixTelOpenWorldGame)` (Phase A static DOM shell & admin/history view)
  */
 export class MailboxModalUI {
   private readonly root: HTMLElement;
-  private readonly bannerEl: HTMLElement;
-  private readonly listEl: HTMLElement;
-  private readonly detailEl: HTMLElement;
-  private readonly historyEl: HTMLElement;
-  private readonly inboxWrapEl: HTMLElement;
-  private readonly statusEl: HTMLElement;
-  private readonly tabInboxBtn: HTMLButtonElement;
-  private readonly tabHistoryBtn: HTMLButtonElement;
-  private readonly btnClaimAll: HTMLButtonElement;
-  private readonly btnDeleteRead: HTMLButtonElement;
-  private readonly btnClaim: HTMLButtonElement;
-  private readonly btnClaimDelete: HTMLButtonElement;
-  private readonly btnDeleteOne: HTMLButtonElement;
+  private readonly ownedRoot: boolean;
+  private readonly game: PixTelOpenWorldGame | null = null;
+  private callbacks: MailboxModalCallbacks = {};
+  private state: MailboxModalState;
+  private visible = false;
+
+  // Legacy Phase A static shell references (populated only in game mode)
+  private bannerEl: HTMLElement | null = null;
+  private listEl: HTMLElement | null = null;
+  private detailEl: HTMLElement | null = null;
+  private historyEl: HTMLElement | null = null;
+  private inboxWrapEl: HTMLElement | null = null;
+  private statusEl: HTMLElement | null = null;
+  private tabInboxBtn: HTMLButtonElement | null = null;
+  private tabHistoryBtn: HTMLButtonElement | null = null;
+  private btnClaimAll: HTMLButtonElement | null = null;
+  private btnDeleteRead: HTMLButtonElement | null = null;
+  private btnClaim: HTMLButtonElement | null = null;
+  private btnClaimDelete: HTMLButtonElement | null = null;
+  private btnDeleteOne: HTMLButtonElement | null = null;
 
   private activeTab: "inbox" | "history" = "inbox";
   private messages: MailboxMessage[] = [];
@@ -101,69 +218,184 @@ export class MailboxModalUI {
   private errorMsg: string | null = null;
   private feedback: { tone: "good" | "warn" | "info"; text: string; showBagAction?: boolean } | null = null;
 
-  constructor(private readonly game: PixTelOpenWorldGame) {
-    this.root = document.getElementById("modal-mailbox")!;
-    this.bannerEl = document.getElementById("mailbox-retention-banner")!;
-    this.listEl = document.getElementById("mailbox-list")!;
-    this.detailEl = document.getElementById("mailbox-detail")!;
-    this.historyEl = document.getElementById("mailbox-history")!;
-    this.inboxWrapEl = document.getElementById("mailbox-inbox-layout")!;
-    this.statusEl = document.getElementById("mailbox-feedback")!;
-    this.tabInboxBtn = document.getElementById("btn-mailbox-tab-inbox") as HTMLButtonElement;
-    this.tabHistoryBtn = document.getElementById("btn-mailbox-tab-history") as HTMLButtonElement;
-    this.btnClaimAll = document.getElementById("btn-mailbox-claim-all") as HTMLButtonElement;
-    this.btnDeleteRead = document.getElementById("btn-mailbox-delete-read") as HTMLButtonElement;
-    this.btnClaim = document.getElementById("btn-mailbox-claim") as HTMLButtonElement;
-    this.btnClaimDelete = document.getElementById("btn-mailbox-claim-delete") as HTMLButtonElement;
-    this.btnDeleteOne = document.getElementById("btn-mailbox-delete-one") as HTMLButtonElement;
+  constructor(gameOrOptions: PixTelOpenWorldGame | MailboxModalOptions = {}) {
+    if (isGameInstance(gameOrOptions)) {
+      this.game = gameOrOptions;
+      this.ownedRoot = false;
+      this.root = document.getElementById("modal-mailbox")!;
+      this.state = {
+        isGuest: gameOrOptions.saveSys.isGuestMode,
+        mails: [],
+        selectedMailId: null,
+        nowMs: Date.now(),
+        bagUsed: 0,
+        bagCapacity: 40,
+        loading: false,
+        claimingMailId: null,
+        claimingAll: false,
+        banner: null,
+      };
+      this.initGameShell();
+      return;
+    }
+
+    const options = gameOrOptions ?? {};
+    const shell = createStandaloneModalShell({
+      root: options.root,
+      modalId: "modal-mailbox",
+    });
+    this.root = shell.root;
+    this.ownedRoot = shell.ownedRoot;
+    this.callbacks = options.callbacks ?? {};
+    this.state = {
+      isGuest: false,
+      mails: [],
+      selectedMailId: null,
+      nowMs: Date.now(),
+      bagUsed: 0,
+      bagCapacity: 40,
+      loading: false,
+      claimingMailId: null,
+      claimingAll: false,
+      banner: null,
+      ...options.initialState,
+    };
+    this.render();
+  }
+
+  private initGameShell(): void {
+    const game = this.game!;
+    this.bannerEl = document.getElementById("mailbox-retention-banner");
+    this.listEl = document.getElementById("mailbox-list");
+    this.detailEl = document.getElementById("mailbox-detail");
+    this.historyEl = document.getElementById("mailbox-history");
+    this.inboxWrapEl = document.getElementById("mailbox-inbox-layout");
+    this.statusEl = document.getElementById("mailbox-feedback");
+    this.tabInboxBtn = document.getElementById("btn-mailbox-tab-inbox") as HTMLButtonElement | null;
+    this.tabHistoryBtn = document.getElementById("btn-mailbox-tab-history") as HTMLButtonElement | null;
+    this.btnClaimAll = document.getElementById("btn-mailbox-claim-all") as HTMLButtonElement | null;
+    this.btnDeleteRead = document.getElementById("btn-mailbox-delete-read") as HTMLButtonElement | null;
+    this.btnClaim = document.getElementById("btn-mailbox-claim") as HTMLButtonElement | null;
+    this.btnClaimDelete = document.getElementById("btn-mailbox-claim-delete") as HTMLButtonElement | null;
+    this.btnDeleteOne = document.getElementById("btn-mailbox-delete-one") as HTMLButtonElement | null;
 
     document.getElementById("btn-close-mailbox")?.addEventListener("click", () => {
       sfx.playUiClick();
-      this.game.setModal(null);
+      game.setModal(null);
     });
     document.getElementById("btn-mailbox-refresh")?.addEventListener("click", () => {
       sfx.playUiClick();
       void this.refresh();
     });
-    this.tabInboxBtn.addEventListener("click", () => {
+    this.tabInboxBtn?.addEventListener("click", () => {
       sfx.playUiClick();
       this.activeTab = "inbox";
       this.render();
     });
-    this.tabHistoryBtn.addEventListener("click", () => {
+    this.tabHistoryBtn?.addEventListener("click", () => {
       sfx.playUiClick();
       this.activeTab = "history";
       this.render();
     });
-    this.btnClaimAll.addEventListener("click", () => {
+    this.btnClaimAll?.addEventListener("click", () => {
       void this.handleClaimAll();
     });
-    this.btnDeleteRead.addEventListener("click", () => {
+    this.btnDeleteRead?.addEventListener("click", () => {
       void this.handleDeleteRead();
     });
-    this.btnClaim.addEventListener("click", () => {
+    this.btnClaim?.addEventListener("click", () => {
       void this.handleClaimSelected(false);
     });
-    this.btnClaimDelete.addEventListener("click", () => {
+    this.btnClaimDelete?.addEventListener("click", () => {
       void this.handleClaimSelected(true);
     });
-    this.btnDeleteOne.addEventListener("click", () => {
+    this.btnDeleteOne?.addEventListener("click", () => {
       void this.handleDeleteSelected();
     });
   }
 
-  show() {
-    this.root.classList.remove("hidden");
-    this.feedback = null;
-    this.errorMsg = null;
-    void this.refresh();
+  getRoot(): HTMLElement {
+    return this.root;
   }
 
-  hide() {
+  isVisible(): boolean {
+    if (this.game) {
+      return !this.root.classList.contains("hidden");
+    }
+    return this.visible && !this.root.classList.contains("hidden");
+  }
+
+  setCallbacks(callbacks: MailboxModalCallbacks): void {
+    this.callbacks = callbacks;
+  }
+
+  setState(next: Partial<MailboxModalState>): void {
+    this.state = { ...this.state, ...next };
+    if (
+      this.state.selectedMailId &&
+      !this.state.mails.some((m) => m.id === this.state.selectedMailId)
+    ) {
+      this.state.selectedMailId = this.state.mails[0]?.id ?? null;
+    }
+    this.render();
+  }
+
+  getState(): MailboxModalState {
+    return this.state;
+  }
+
+  showPartialClaimWarning(customMessage?: string, mailId?: string): void {
+    const message = customMessage?.includes(MAILBOX_FULL_BAG_WARNING)
+      ? customMessage
+      : customMessage
+        ? `${MAILBOX_FULL_BAG_WARNING} ${customMessage}`
+        : MAILBOX_FULL_BAG_WARNING;
+    this.setState({
+      banner: {
+        kind: "partial_claim",
+        message,
+        mailId,
+      },
+    });
+  }
+
+  show(nextState?: Partial<MailboxModalState>): void {
+    if (this.game) {
+      this.visible = true;
+      this.root.classList.remove("hidden");
+      this.feedback = null;
+      this.errorMsg = null;
+      void this.refresh();
+      return;
+    }
+
+    ensureLiveOpsStyles();
+    if (nextState) {
+      this.state = { ...this.state, ...nextState };
+    }
+    this.visible = true;
+    this.root.classList.remove("hidden");
+    this.render();
+  }
+
+  hide(): void {
+    this.visible = false;
     this.root.classList.add("hidden");
   }
 
-  async refresh() {
+  destroy(): void {
+    if (this.ownedRoot && this.root.parentElement) {
+      this.root.parentElement.removeChild(this.root);
+    } else if (!this.game) {
+      this.root.innerHTML = "";
+    }
+  }
+
+  async refresh(): Promise<void> {
+    if (!this.game) {
+      await this.callbacks.onRefresh?.();
+      return;
+    }
     if (!this.game.mailboxClient || this.game.saveSys.isGuestMode) {
       this.loading = false;
       this.messages = [];
@@ -181,7 +413,7 @@ export class MailboxModalUI {
       this.history = data.history;
       this.maxMessages = data.maxMessages;
       this.retentionDays = data.retentionDays;
-      this.game.updateMailboxBadge(data.unreadCount, data.unclaimedCount);
+      this.game.updateMailboxBadge?.(data.unreadCount, data.unclaimedCount);
       if (!this.selectedId || !this.messages.some((m) => m.id === this.selectedId)) {
         this.selectedId = this.messages[0]?.id ?? null;
       }
@@ -199,8 +431,318 @@ export class MailboxModalUI {
     }
   }
 
+  // =========================================================================
+  // Phase 7 Options Mode Render & Handlers
+  // =========================================================================
+
+  private resolveSelectedMail(): MailEntryView | null {
+    if (this.state.mails.length === 0) return null;
+    if (this.state.selectedMailId) {
+      const found = this.state.mails.find((m) => m.id === this.state.selectedMailId);
+      if (found) return found;
+    }
+    return this.state.mails[0] ?? null;
+  }
+
+  private renderWarningBanner(nowMs: number): string {
+    const banner = this.state.banner;
+    const bagFull =
+      typeof this.state.bagUsed === "number" &&
+      typeof this.state.bagCapacity === "number" &&
+      this.state.bagUsed >= this.state.bagCapacity;
+    const hasUnclaimedItems = this.state.mails.some(
+      (m) => !isMailExpired(m, nowMs) && getUnclaimedItemIndices(m).length > 0
+    );
+
+    if (banner) {
+      const needsSafeText =
+        (banner.kind === "partial_claim" || banner.kind === "full_bag") &&
+        !banner.message.includes(MAILBOX_FULL_BAG_WARNING);
+      const displayMsg = needsSafeText
+        ? `${MAILBOX_FULL_BAG_WARNING} ${banner.message}`
+        : banner.message;
+      return `
+        <div id="mailbox-banner" class="px-lo-banner ${escapeHtml(banner.kind)}" role="status">
+          <span>${escapeHtml(displayMsg)}</span>
+        </div>
+      `;
+    }
+
+    if (bagFull && hasUnclaimedItems) {
+      return `
+        <div id="mailbox-banner" class="px-lo-banner full_bag" role="status">
+          <span>⚠ ${escapeHtml(MAILBOX_FULL_BAG_WARNING)} (${this.state.bagUsed}/${this.state.bagCapacity} ô)</span>
+        </div>
+      `;
+    }
+
+    return "";
+  }
+
+  private renderMailCard(mail: MailEntryView, selectedId: string | null, nowMs: number): string {
+    const isUnread = !mail.readAt;
+    const isSelected = mail.id === selectedId;
+    const countdown = formatCountdownVi(mail.expiresAt, nowMs);
+    const fullyClaimed = isMailFullyClaimed(mail);
+    const partial = isMailPartiallyClaimed(mail);
+    const sourceLabel = SOURCE_KIND_LABELS[mail.sourceKind] ?? mail.sourceKind;
+    const remainingItems = getUnclaimedItemIndices(mail).length;
+
+    const statusBadge = countdown.expired
+      ? `<span class="px-lo-pill red">Hết hạn</span>`
+      : fullyClaimed
+        ? `<span class="px-lo-pill">Đã nhận</span>`
+        : partial
+          ? `<span class="px-lo-pill gold">Còn ${remainingItems} món</span>`
+          : `<span class="px-lo-pill green">Có quà</span>`;
+
+    const cardClasses = [
+      "px-lo-mail-card",
+      isUnread ? "unread" : "",
+      isSelected ? "selected" : "",
+      countdown.expired ? "expired" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    return `
+      <button type="button" class="${cardClasses}" data-mail-select="${escapeHtml(mail.id)}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;flex-wrap:wrap">
+          <span style="font-weight:700;font-size:14px;color:#edf2ff">
+            ${isUnread ? `<span class="px-lo-pill cyan" data-unread-badge="true">CHƯA ĐỌC</span> ` : ""}
+            ${escapeHtml(mail.title)}
+          </span>
+          ${statusBadge}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;font-size:12px;color:#aab4cf;flex-wrap:wrap">
+          <span>[${escapeHtml(sourceLabel)}]${mail.gold > 0 ? ` · ${formatGoldVi(mail.gold)}` : ""}${mail.items.length > 0 ? ` · ${mail.items.length} vật phẩm` : ""}</span>
+          <span style="color:${countdown.expired ? "#ff7a92" : countdown.urgent ? "#ffe066" : "#aab4cf"}">${escapeHtml(countdown.text)}</span>
+        </div>
+      </button>
+    `;
+  }
+
+  private renderAttachmentChip(mail: MailEntryView, item: MailAttachmentItem, index: number): string {
+    const claimed = mail.claimedAttachmentIndices.includes(index);
+    const preview = resolveItemPreview(item.defId, item.name, item.rarity);
+    const enhLabel = item.enhanceLevel && item.enhanceLevel > 0 ? ` +${item.enhanceLevel}` : "";
+    const qtyLabel = item.qty > 1 || !preview.isEquipment ? ` x${item.qty}` : "";
+    const uidAttr = item.uid ? ` data-review-uid="${escapeHtml(item.uid)}"` : "";
+    return `
+      <div
+        class="px-lo-attach-chip ${claimed ? "is-claimed" : ""}"
+        data-review-def="${escapeHtml(preview.defId)}"${uidAttr}
+        style="border-color:${escapeHtml(preview.color)}"
+      >
+        <span class="px-lo-tier-tag" style="color:${escapeHtml(preview.color)}">${escapeHtml(preview.tierBadge)}</span>
+        <span style="color:${escapeHtml(preview.color)}">${escapeHtml(preview.name)}${escapeHtml(enhLabel)}${escapeHtml(qtyLabel)}</span>
+        <span style="font-size:12px;color:${claimed ? "#44ee88" : "#ffe066"}">${claimed ? "✓ Đã nhận" : "Chưa nhận"}</span>
+      </div>
+    `;
+  }
+
+  private renderDetailPane(mail: MailEntryView | null, nowMs: number): string {
+    if (!mail) {
+      return `
+        <div class="px-lo-empty-state">
+          Chọn một thư ở danh sách bên trái để xem chi tiết và nhận quà.
+        </div>
+      `;
+    }
+
+    const countdown = formatCountdownVi(mail.expiresAt, nowMs);
+    const claimable = isMailClaimable(mail, nowMs);
+    const isBusy = this.state.claimingAll || this.state.claimingMailId === mail.id;
+    const disableClaim = this.state.isGuest || !claimable || isBusy;
+    const sourceLabel = SOURCE_KIND_LABELS[mail.sourceKind] ?? mail.sourceKind;
+    const partial = isMailPartiallyClaimed(mail);
+
+    const goldChip =
+      mail.gold > 0
+        ? `
+          <div class="px-lo-attach-chip ${mail.goldClaimed ? "is-claimed" : ""}" style="border-color:#ffe066">
+            <span style="color:#ffe066">🪙 ${escapeHtml(formatGoldVi(mail.gold))}</span>
+            <span style="font-size:12px;color:${mail.goldClaimed ? "#44ee88" : "#ffe066"}">${mail.goldClaimed ? "✓ Đã nhận" : "Chưa nhận"}</span>
+          </div>
+        `
+        : "";
+
+    const itemChips = mail.items.map((item, idx) => this.renderAttachmentChip(mail, item, idx)).join("");
+
+    return `
+      <div class="px-lo-mail-detail" data-selected-mail="${escapeHtml(mail.id)}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:16px;font-weight:700;color:#ffe066">${escapeHtml(mail.title)}</div>
+            <div style="font-size:12px;color:#aab4cf">Nguồn: ${escapeHtml(sourceLabel)} · Hạn: <b style="color:${countdown.expired ? "#ff7a92" : "#4be8ff"}">${escapeHtml(countdown.text)}</b></div>
+          </div>
+          ${!mail.readAt ? `<span class="px-lo-pill cyan">MỚI</span>` : ""}
+        </div>
+
+        <div style="padding:8px 10px;background:#0e1220;border:2px solid #2b324f;font-size:14px;line-height:1.5;color:#edf2ff">
+          ${escapeHtml(mail.body)}
+        </div>
+
+        <div class="px-lo-section-hdr">
+          <span>PHẦN THƯỞNG ĐÍNH KÈM</span>
+          ${partial ? `<span style="color:#ffaa33;font-size:12px">Đã nhận một phần · Vật phẩm còn lại được giữ an toàn</span>` : ""}
+        </div>
+
+        <div class="px-lo-mail-attach-list">
+          ${goldChip || itemChips ? `${goldChip}${itemChips}` : `<span style="font-size:12px;color:#aab4cf">Thư thông báo không kèm vật phẩm.</span>`}
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px">
+          ${
+            !mail.readAt && !this.state.isGuest
+              ? `<button type="button" class="px-lo-btn" data-mark-read="${escapeHtml(mail.id)}">✓ Đánh Dấu Đã Đọc</button>`
+              : ""
+          }
+          <button
+            type="button"
+            class="px-lo-btn ${disableClaim ? "disabled" : "good"}"
+            data-claim-mail="${escapeHtml(mail.id)}"
+            ${disableClaim ? "disabled" : ""}
+          >
+            ${
+              this.state.claimingMailId === mail.id
+                ? "Đang nhận..."
+                : countdown.expired
+                  ? "Đã Hết Hạn"
+                  : isMailFullyClaimed(mail)
+                    ? "Đã Nhận Hết"
+                    : "🎁 Nhận Quà"
+            }
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  private renderOptionsModal(): void {
+    const nowMs = this.state.nowMs ?? Date.now();
+    const unreadCount = this.state.mails.filter((m) => !m.readAt).length;
+    const claimableCount = this.state.mails.filter((m) => isMailClaimable(m, nowMs)).length;
+    const selectedMail = this.resolveSelectedMail();
+    const disableClaimAll =
+      Boolean(this.state.isGuest) ||
+      Boolean(this.state.loading) ||
+      Boolean(this.state.claimingAll) ||
+      claimableCount === 0;
+
+    const bagInfo =
+      typeof this.state.bagUsed === "number" && typeof this.state.bagCapacity === "number"
+        ? `<span class="px-lo-pill ${this.state.bagUsed >= this.state.bagCapacity ? "red" : "cyan"}">🎒 Túi: ${this.state.bagUsed}/${this.state.bagCapacity}</span>`
+        : "";
+
+    const bodyHtml = this.state.isGuest
+      ? `
+        <div class="px-lo-guest-box">
+          <div style="font-size:16px;font-weight:700;color:#ffe066;margin-bottom:6px">🔒 HÒM THƯ CẦN TÀI KHOẢN PIXTEL</div>
+          <div>Bạn đang ở chế độ Khách (Guest). Đăng nhập tài khoản PixTel ở màn hình chính để nhận thư Điểm Danh, Sự Kiện và Gift Code xuyên thiết bị.</div>
+        </div>
+      `
+      : this.state.mails.length === 0
+        ? `
+          <div class="px-lo-empty-state">
+            ${
+              this.state.loading
+                ? "Đang tải hòm thư từ máy chủ..."
+                : "📭 Hòm thư đang trống. Quà Điểm Danh 7 Ngày, Sự Kiện và Gift Code sẽ được gửi về đây!"
+            }
+          </div>
+        `
+        : `
+          <div class="px-lo-mail-layout">
+            <div class="px-lo-mail-list">
+              ${this.state.mails.map((m) => this.renderMailCard(m, selectedMail?.id ?? null, nowMs)).join("")}
+            </div>
+            ${this.renderDetailPane(selectedMail, nowMs)}
+          </div>
+        `;
+
+    this.root.innerHTML = `
+      <div class="px-lo-modal" role="dialog" aria-label="Hòm Thư PixTel">
+        <div class="px-lo-header">
+          <div class="px-lo-title-wrap">
+            <span class="px-lo-title">📬 HÒM THƯ</span>
+            <span class="px-lo-pill ${unreadCount > 0 ? "cyan" : ""}" id="mailbox-unread-pill">${unreadCount} chưa đọc</span>
+            ${bagInfo}
+          </div>
+          <div class="px-lo-header-actions">
+            <button type="button" id="btn-mailbox-refresh" class="px-lo-btn" ${this.state.loading ? "disabled" : ""}>↻ Làm Mới</button>
+            <button
+              type="button"
+              id="btn-mailbox-claim-all"
+              class="px-lo-btn ${disableClaimAll ? "disabled" : "gold"}"
+              ${disableClaimAll ? "disabled" : ""}
+            >
+              ${this.state.claimingAll ? "Đang nhận..." : `🎁 Nhận Tất Cả (${claimableCount})`}
+            </button>
+            <button type="button" id="btn-close-mailbox" class="px-lo-btn warn">✕ Đóng</button>
+          </div>
+        </div>
+        <div class="px-lo-body">
+          ${this.renderWarningBanner(nowMs)}
+          ${bodyHtml}
+        </div>
+      </div>
+    `;
+
+    this.bindOptionsEvents();
+  }
+
+  private bindOptionsEvents(): void {
+    this.root.querySelector("#btn-close-mailbox")?.addEventListener("click", () => {
+      this.hide();
+      this.callbacks.onClose?.();
+    });
+
+    this.root.querySelector("#btn-mailbox-refresh")?.addEventListener("click", () => {
+      void this.callbacks.onRefresh?.();
+    });
+
+    this.root.querySelector("#btn-mailbox-claim-all")?.addEventListener("click", () => {
+      if (this.state.isGuest || this.state.claimingAll) return;
+      void this.callbacks.onClaimAll?.();
+    });
+
+    this.root.querySelectorAll("[data-mail-select]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const mailId = readElementAttr(el, "data-mail-select");
+        if (!mailId) return;
+        const target = this.state.mails.find((m) => m.id === mailId);
+        this.state = { ...this.state, selectedMailId: mailId };
+        this.render();
+        void this.callbacks.onSelectMail?.(mailId);
+        if (target && !target.readAt) {
+          void this.callbacks.onMarkRead?.(mailId);
+        }
+      });
+    });
+
+    this.root.querySelectorAll("[data-mark-read]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const mailId = readElementAttr(el, "data-mark-read");
+        if (mailId) void this.callbacks.onMarkRead?.(mailId);
+      });
+    });
+
+    this.root.querySelectorAll("[data-claim-mail]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const mailId = readElementAttr(el, "data-claim-mail");
+        if (!mailId || this.state.isGuest) return;
+        void this.callbacks.onClaimMail?.(mailId);
+      });
+    });
+  }
+
+  // =========================================================================
+  // Legacy Game-Bound Phase A Render & Handlers
+  // =========================================================================
+
   private async markSelectedRead(mailId: string) {
-    if (!this.game.mailboxClient) return;
+    if (!this.game?.mailboxClient) return;
     try {
       const updated = await this.game.mailboxClient.markRead(mailId);
       const idx = this.messages.findIndex((m) => m.id === mailId);
@@ -213,9 +755,10 @@ export class MailboxModalUI {
   }
 
   private syncLocalBadge() {
+    if (!this.game) return;
     const unread = this.messages.filter((m) => !m.isRead).length;
     const unclaimed = this.messages.filter((m) => hasUnclaimed(m)).length;
-    this.game.updateMailboxBadge(unread, unclaimed);
+    this.game.updateMailboxBadge?.(unread, unclaimed);
   }
 
   private getSelectedMail(): MailboxMessage | null {
@@ -223,6 +766,7 @@ export class MailboxModalUI {
   }
 
   private reportCloudSyncError(error?: unknown) {
+    if (!this.game) return;
     sfx.playForgeFail();
     const status = this.game.saveSys.cloudSyncStatus;
     let text: string;
@@ -239,6 +783,7 @@ export class MailboxModalUI {
   }
 
   private async ensureCloudSaveFlushed(): Promise<boolean> {
+    if (!this.game) return true;
     const saveSys = this.game.saveSys;
     if (saveSys.isGuestMode) return true;
     if (
@@ -269,7 +814,7 @@ export class MailboxModalUI {
 
   private async handleClaimSelected(deleteAfter: boolean, onlyAttachmentIds?: string[]) {
     const mail = this.getSelectedMail();
-    if (!mail || !this.game.mailboxClient || this.busy) return;
+    if (!mail || !this.game?.mailboxClient || this.busy) return;
     this.busy = true;
     this.feedback = null;
     this.render();
@@ -290,10 +835,12 @@ export class MailboxModalUI {
         this.game.uiToast("Túi đồ đầy — vật phẩm chưa nhận vẫn được giữ nguyên trong Hòm Thư!", "warn");
       } else {
         sfx.playRewardClaim();
-        const summary = res.claimedAttachments.map((a) => {
-          const info = attachmentLabel(a);
-          return `${info.name} ${info.qtyText}`;
-        }).join(", ");
+        const summary = res.claimedAttachments
+          .map((a) => {
+            const info = attachmentLabel(a);
+            return `${info.name} ${info.qtyText}`;
+          })
+          .join(", ");
         this.feedback = {
           tone: "good",
           text: `✓ Đã nhận thưởng thành công: ${summary || "Hoàn tất"}!`,
@@ -323,7 +870,7 @@ export class MailboxModalUI {
   }
 
   private async handleClaimAll() {
-    if (!this.game.mailboxClient || this.busy) return;
+    if (!this.game?.mailboxClient || this.busy) return;
     this.busy = true;
     this.feedback = null;
     this.render();
@@ -334,7 +881,7 @@ export class MailboxModalUI {
         this.game.applyAuthoritativeServerSave(res.save, res.version);
       }
       this.messages = res.messages;
-      this.game.updateMailboxBadge(res.unreadCount, res.unclaimedCount);
+      this.game.updateMailboxBadge?.(res.unreadCount, res.unclaimedCount);
       if (res.claimedAttachments.length === 0 && res.inventoryFull) {
         sfx.playForgeFail();
         this.feedback = {
@@ -374,7 +921,7 @@ export class MailboxModalUI {
 
   private async handleDeleteSelected() {
     const mail = this.getSelectedMail();
-    if (!mail || !this.game.mailboxClient || this.busy) return;
+    if (!mail || !this.game?.mailboxClient || this.busy) return;
     if (hasUnclaimed(mail)) {
       sfx.playForgeFail();
       this.feedback = { tone: "warn", text: "Hãy nhận hết phần thưởng trước khi xóa thư này." };
@@ -398,7 +945,7 @@ export class MailboxModalUI {
   }
 
   private async handleDeleteRead() {
-    if (!this.game.mailboxClient || this.busy) return;
+    if (!this.game?.mailboxClient || this.busy) return;
     this.busy = true;
     try {
       const count = await this.game.mailboxClient.deleteReadClaimed();
@@ -416,7 +963,25 @@ export class MailboxModalUI {
     }
   }
 
-  private render() {
+  render(): void {
+    if (!this.game) {
+      this.renderOptionsModal();
+      return;
+    }
+
+    if (
+      !this.bannerEl ||
+      !this.listEl ||
+      !this.detailEl ||
+      !this.historyEl ||
+      !this.inboxWrapEl ||
+      !this.statusEl ||
+      !this.tabInboxBtn ||
+      !this.tabHistoryBtn
+    ) {
+      return;
+    }
+
     this.bannerEl.textContent = `⏳ Lưu giữ ${this.retentionDays} ngày · Giới hạn ${this.messages.length}/${this.maxMessages} thư · Hãy nhận thưởng trước khi hết hạn để tránh thất lạc!`;
 
     this.tabInboxBtn.classList.toggle("active", this.activeTab === "inbox");
@@ -424,7 +989,6 @@ export class MailboxModalUI {
     this.inboxWrapEl.classList.toggle("hidden", this.activeTab !== "inbox");
     this.historyEl.classList.toggle("hidden", this.activeTab !== "history");
 
-    // Feedback bar
     if (this.feedback) {
       this.statusEl.className = `mailbox-feedback tone-${this.feedback.tone}`;
       this.statusEl.innerHTML = `
@@ -433,23 +997,18 @@ export class MailboxModalUI {
       `;
       this.statusEl.querySelector("#btn-mailbox-open-bag")?.addEventListener("click", () => {
         sfx.playUiClick();
-        this.game.setModal("inventory");
+        this.game!.setModal("inventory");
       });
     } else {
       this.statusEl.className = "mailbox-feedback hidden";
       this.statusEl.innerHTML = "";
     }
 
-    // Guest / unauthenticated guard
     if (this.game.saveSys.isGuestMode || !this.game.mailboxClient) {
       this.listEl.innerHTML = `<div class="mailbox-empty">🔐 Chế độ Khách (Guest) không kết nối Hòm Thư máy chủ.<br/>Hãy đăng nhập tài khoản tại Màn Hình Chính để nhận quà Sự Kiện, Admin & Hệ Thống!</div>`;
       this.detailEl.innerHTML = `<div class="mailbox-empty">Đăng nhập tài khoản để đồng bộ Hòm Thư và bảo toàn phần thưởng trên Cloud.</div>`;
       this.historyEl.innerHTML = `<div class="mailbox-empty">Chưa có lịch sử nhận thưởng ở chế độ Khách.</div>`;
-      this.btnClaimAll.disabled = true;
-      this.btnDeleteRead.disabled = true;
-      this.btnClaim.disabled = true;
-      this.btnClaimDelete.disabled = true;
-      this.btnDeleteOne.disabled = true;
+      this.disableAllActions(true);
       return;
     }
 
@@ -479,7 +1038,6 @@ export class MailboxModalUI {
       return;
     }
 
-    // Inbox list
     if (this.messages.length === 0) {
       this.listEl.innerHTML = `<div class="mailbox-empty">📭 Hòm thư hiện đang trống.<br/>Quà hệ thống, phần thưởng sự kiện và quà từ GM sẽ hiển thị tại đây!</div>`;
       this.detailEl.innerHTML = `<div class="mailbox-empty">Chọn một bức thư để xem nội dung và nhận phần thưởng đính kèm.</div>`;
@@ -525,7 +1083,6 @@ export class MailboxModalUI {
       });
     });
 
-    // Selected mail detail
     const selected = this.getSelectedMail();
     if (!selected) {
       this.detailEl.innerHTML = `<div class="mailbox-empty">Chọn một bức thư bên trái để xem chi tiết.</div>`;
@@ -584,7 +1141,6 @@ export class MailboxModalUI {
             } else if (att.kind === "currency" && att.currency === "prism_shards" && ITEMS.mat_prism_shard) {
               drawItemIcon(ctx, ITEMS.mat_prism_shard, 36);
             } else {
-              // Crisp pixel gold coin icon
               ctx.fillStyle = "#5c3b00";
               ctx.fillRect(10, 6, 16, 24);
               ctx.fillRect(6, 10, 24, 16);
@@ -625,19 +1181,19 @@ export class MailboxModalUI {
       }
     }
 
-    // Footer buttons state
     const anyClaimable = this.messages.some((m) => hasUnclaimed(m));
     const anyDeletableRead = this.messages.some((m) => m.isRead && !hasUnclaimed(m));
     const selUnclaimed = selected ? hasUnclaimed(selected) : false;
 
-    this.btnClaimAll.disabled = this.busy || !anyClaimable;
-    this.btnDeleteRead.disabled = this.busy || !anyDeletableRead;
-    this.btnClaim.disabled = this.busy || !selected || !selUnclaimed;
-    this.btnClaimDelete.disabled = this.busy || !selected || !selUnclaimed;
-    this.btnDeleteOne.disabled = this.busy || !selected || selUnclaimed;
+    if (this.btnClaimAll) this.btnClaimAll.disabled = this.busy || !anyClaimable;
+    if (this.btnDeleteRead) this.btnDeleteRead.disabled = this.busy || !anyDeletableRead;
+    if (this.btnClaim) this.btnClaim.disabled = this.busy || !selected || !selUnclaimed;
+    if (this.btnClaimDelete) this.btnClaimDelete.disabled = this.busy || !selected || !selUnclaimed;
+    if (this.btnDeleteOne) this.btnDeleteOne.disabled = this.busy || !selected || selUnclaimed;
   }
 
   private renderHistory() {
+    if (!this.historyEl) return;
     if (this.history.length === 0) {
       this.historyEl.innerHTML = `<div class="mailbox-empty">📜 Bạn chưa có lịch sử nhận thưởng nào.</div>`;
       return;
@@ -672,10 +1228,10 @@ export class MailboxModalUI {
   }
 
   private disableAllActions(disabled: boolean) {
-    this.btnClaimAll.disabled = disabled;
-    this.btnDeleteRead.disabled = disabled;
-    this.btnClaim.disabled = disabled;
-    this.btnClaimDelete.disabled = disabled;
-    this.btnDeleteOne.disabled = disabled;
+    if (this.btnClaimAll) this.btnClaimAll.disabled = disabled;
+    if (this.btnDeleteRead) this.btnDeleteRead.disabled = disabled;
+    if (this.btnClaim) this.btnClaim.disabled = disabled;
+    if (this.btnClaimDelete) this.btnClaimDelete.disabled = disabled;
+    if (this.btnDeleteOne) this.btnDeleteOne.disabled = disabled;
   }
 }

@@ -22,8 +22,23 @@ import {
   type EquipSlot,
   type ExoticSkillModId,
   type ItemInstance,
+  type ItemTier,
   type Rarity,
 } from "../data/types";
+
+export function maxAllowedEquipTierForLevel(playerLevel: number): ItemTier {
+  if (playerLevel <= 2) return 1;
+  if (playerLevel <= 5) return 2;
+  if (playerLevel <= 10) return 3;
+  if (playerLevel <= 14) return 4;
+  return 5;
+}
+
+export function computeEquipLevelSyncFactor(equipTier: number, playerLevel: number): number {
+  const maxTier = maxAllowedEquipTierForLevel(playerLevel);
+  if (equipTier <= maxTier) return 1;
+  return Math.max(0.45, Number((1 - (equipTier - maxTier) * 0.22).toFixed(2)));
+}
 import type { PlayerEntity } from "../world/entities";
 
 export const MAX_BAG_SLOTS = 40;
@@ -134,7 +149,7 @@ export function recalculatePlayerStats(
   const prevMax = Math.max(1, player.maxHp);
   const ratio = player.hp / prevMax;
   const cdef = getClassDef(player.classId);
-  const eq = inv.getTotalEquipBonuses(player.classId);
+  const eq = inv.getTotalEquipBonuses(player.classId, player.level);
   const sets = inv.getActiveSetBonusStats(player.classId);
   const lv = player.level - 1;
   const alloc = player.allocatedStats ?? { str: 0, vit: 0, agi: 0, crt: 0 };
@@ -703,7 +718,7 @@ export class InventorySystem {
     return set;
   }
 
-  getTotalEquipBonuses(classId?: ClassId): NormalizedEquipStats {
+  getTotalEquipBonuses(classId?: ClassId, playerLevel?: number): NormalizedEquipStats {
     const sum: NormalizedEquipStats = {
       atk: 0,
       mag: 0,
@@ -722,28 +737,36 @@ export class InventorySystem {
       poiseBreakPct: 0,
       skillCdPct: 0,
     };
+    const scalePos = (val: number, sync: number): number =>
+      sync >= 1 || val <= 0 ? val : Math.round(val * sync);
+    const scaleNeg = (val: number, sync: number): number =>
+      sync >= 1 || val >= 0 ? val : Math.round(val * sync);
     for (const slot of EQUIP_SLOTS) {
       const eq = this.equipment[slot];
       if (!eq) continue;
       const def = ITEMS[eq.defId];
       if (!def || (classId && !canClassEquip(def, classId))) continue;
       const st = getItemEffectiveStats(eq);
-      sum.atk += st.atk;
-      sum.mag += st.mag;
-      sum.def += st.def;
-      sum.maxHp += st.maxHp;
-      sum.spd += st.spd;
-      sum.aspdPct += st.aspdPct;
-      sum.moveSpeedPct += st.moveSpeedPct;
-      sum.crit += st.crit;
-      sum.critDmgPct += st.critDmgPct;
-      sum.lifestealPct += st.lifestealPct;
-      sum.fireResPct += st.fireResPct;
-      sum.elementBonus += st.elementBonus;
-      sum.maxStamina += st.maxStamina;
-      sum.staminaCostPct += st.staminaCostPct;
-      sum.poiseBreakPct += st.poiseBreakPct;
-      sum.skillCdPct += st.skillCdPct;
+      const sync =
+        typeof playerLevel === "number" && Number.isFinite(playerLevel)
+          ? computeEquipLevelSyncFactor(getItemTier(def), playerLevel)
+          : 1;
+      sum.atk += scalePos(st.atk, sync);
+      sum.mag += scalePos(st.mag, sync);
+      sum.def += scalePos(st.def, sync);
+      sum.maxHp += scalePos(st.maxHp, sync);
+      sum.spd += scalePos(st.spd, sync);
+      sum.aspdPct += scalePos(st.aspdPct, sync);
+      sum.moveSpeedPct += scalePos(st.moveSpeedPct, sync);
+      sum.crit += sync >= 1 || st.crit <= 0 ? st.crit : Math.round(st.crit * sync * 10) / 10;
+      sum.critDmgPct += scalePos(st.critDmgPct, sync);
+      sum.lifestealPct += scalePos(st.lifestealPct, sync);
+      sum.fireResPct += scalePos(st.fireResPct, sync);
+      sum.elementBonus += scalePos(st.elementBonus, sync);
+      sum.maxStamina += scalePos(st.maxStamina, sync);
+      sum.staminaCostPct += scaleNeg(st.staminaCostPct, sync);
+      sum.poiseBreakPct += scalePos(st.poiseBreakPct, sync);
+      sum.skillCdPct += scaleNeg(st.skillCdPct, sync);
     }
     return sum;
   }

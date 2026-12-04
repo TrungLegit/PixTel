@@ -124,6 +124,17 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     leadGain: 0.025,
     bassGain: 0.028,
   },
+  dungeon_sanctum: {
+    id: "dungeon_sanctum",
+    label: "Thánh Điện Vô Sắc",
+    bpm: 132,
+    leadWave: "square",
+    bassWave: "triangle",
+    leadNotes: [69, 72, 76, 75, 72, 69, 68, 72, 76, 79, 81, 79, 76, 74, 72, 0],
+    bassNotes: [45, 0, 52, 45, 44, 0, 50, 44, 43, 0, 50, 43, 41, 43, 45, 0],
+    leadGain: 0.028,
+    bassGain: 0.044,
+  },
   boss: {
     id: "boss",
     label: "Đấu Trường Thủ Lĩnh",

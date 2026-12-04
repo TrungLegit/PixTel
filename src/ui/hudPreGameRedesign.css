@@ -77,7 +77,7 @@
   border: 2px solid #ffe066;
   color: #ffe885;
   font-family: var(--font-pixel);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.9px;
   text-shadow: 1px 1px 0 #05040c;
@@ -113,7 +113,7 @@
 #screen-home .home-name-input.pixel-inset {
   border-color: #5ef2ff;
   padding: 8px 12px;
-  font-size: 15.5px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -151,7 +151,7 @@
   gap: 8px;
   min-height: 44px;
   padding: 9px 18px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
   letter-spacing: 0.6px;
   text-shadow: 1px 1px 0 #05040c;
@@ -195,7 +195,7 @@
 
 #screen-home .home-sub-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
 }
@@ -207,7 +207,7 @@
   gap: 6px;
   min-height: 40px;
   padding: 6px 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.2;
   text-align: center;
   flex: initial;
@@ -297,7 +297,7 @@
   color: #06060e;
   border: 1px solid #05040c;
   font-family: var(--font-pixel);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.4px;
   box-shadow: 2px 2px 0 #05040c;
@@ -356,7 +356,7 @@
   border: 1px solid var(--accent, #5ef2ff);
   padding: 1px 5px;
   font-family: var(--font-pixel);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.4px;
   box-shadow: 1px 1px 0 #05040c;
@@ -414,7 +414,7 @@
 .class-skill-line .pixel-keycap {
   min-width: 34px;
   height: 15px;
-  font-size: 9px;
+  font-size: 12px;
   padding: 0 4px;
 }
 
@@ -483,7 +483,7 @@
   width: 100%;
   text-align: center;
   font-family: var(--font-pixel);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 1.25;
   padding: 1px 2px;
@@ -542,7 +542,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   padding: 1px 6px;
   background: #0d0c1c;
@@ -582,7 +582,7 @@
   align-items: center;
   justify-content: center;
   line-height: 1;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -603,13 +603,13 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 5px;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.25;
   text-align: left;
 }
 
 #hud-layer #hud-boss-name.boss-name.is-compact {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .boss-title-text {
@@ -632,7 +632,7 @@
 .boss-lv-pill,
 .boss-phase-pill {
   font-family: var(--font-pixel);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 1.2;
   padding: 1px 5px;
@@ -704,7 +704,7 @@
   align-items: center;
   gap: 4px;
   padding: 2px 6px;
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 #hud-layer .tut-banner-main .tut-key-pill {
@@ -715,7 +715,7 @@
    AREA 5: Pixel Action Dock + System Micro-Cluster (.hud-toolbar)
    ------------------------------------------------------------------------- */
 #hud-layer .hud-top-right {
-  max-width: 430px;
+  max-width: 500px;
 }
 
 #hud-layer .hud-toolbar {
@@ -726,11 +726,15 @@
 
 #hud-layer .hud-toolbar-row-primary {
   gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 #hud-layer .hud-toolbar-row-system {
   gap: 4px;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 #hud-layer .hud-dock-btn {
@@ -744,7 +748,7 @@
     inset 0 1px 0 0 rgba(215, 230, 255, 0.2),
     inset 0 -2px 0 0 rgba(5, 4, 12, 0.6),
     2px 2px 0 0 #05040c;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 #hud-layer .hud-dock-btn:hover {
@@ -764,7 +768,7 @@
   box-shadow:
     inset 0 1px 0 0 rgba(195, 215, 255, 0.14),
     2px 2px 0 0 #05040c;
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 #hud-layer .hud-dock-btn .pixel-keycap,
@@ -773,7 +777,7 @@
   height: 15px;
   min-width: 15px;
   padding: 0 4px;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 #hud-layer #hud-btn-save:disabled {
@@ -811,7 +815,7 @@
 .minimap-dir {
   position: absolute;
   font-family: var(--font-pixel);
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 900;
   line-height: 1;
   color: #93a6de;
@@ -863,7 +867,7 @@
   background: #14172d;
   border: 1px solid #596799;
   color: #ffe066;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 1.2;
   text-shadow: 1px 1px 0 #040309;
@@ -872,7 +876,7 @@
 #hud-layer .minimap-tag .pixel-keycap {
   height: 14px;
   min-width: 14px;
-  font-size: 8.5px;
+  font-size: 12px;
   padding: 0 3px;
 }
 
@@ -909,7 +913,7 @@
   }
 
   .hud-level-pill {
-    font-size: 8.5px;
+    font-size: 12px;
     padding: 0 2px;
   }
 
@@ -928,7 +932,7 @@
   }
 
   #hud-layer .hud-gold {
-    font-size: 10.5px;
+    font-size: 12px;
     padding: 0 4px;
   }
 
@@ -941,7 +945,7 @@
   }
 
   #hud-layer .px-bar .px-bar-lbl {
-    font-size: 9.5px;
+    font-size: 12px;
     padding: 0 4px;
   }
 
@@ -951,12 +955,12 @@
     flex-direction: row;
     align-items: flex-start;
     gap: 4px;
-    max-width: min(296px, calc(100vw - 210px));
+    max-width: min(312px, calc(100vw - 216px));
   }
 
   #hud-layer .hud-toolbar {
     width: auto;
-    max-width: 210px;
+    max-width: 234px;
     gap: 2px;
   }
 
@@ -992,7 +996,7 @@
     height: 44px;
     min-height: 44px;
     padding: 0 3px;
-    font-size: 9px;
+    font-size: 12px;
     box-sizing: border-box;
   }
 
@@ -1016,7 +1020,7 @@
   }
 
   #hud-layer .minimap-tag {
-    font-size: 8.5px;
+    font-size: 12px;
     padding: 1px 4px;
     margin-top: 2px;
   }
@@ -1051,14 +1055,14 @@
   }
 
   #hud-layer #hud-boss-name.boss-name {
-    font-size: 11px;
+    font-size: 12px;
     margin-bottom: 3px;
     gap: 5px;
   }
 
   .boss-lv-pill,
   .boss-phase-pill {
-    font-size: 8.5px;
+    font-size: 12px;
     padding: 0 4px;
   }
 
@@ -1110,7 +1114,7 @@
     transform: none;
     justify-content: space-between;
     padding: 3px 8px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   #hud-layer .hud-left-stack {

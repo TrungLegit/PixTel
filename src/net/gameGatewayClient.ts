@@ -39,6 +39,10 @@ export interface GatewayClientCallbacks {
   onError: (message: string) => void;
   onMailNotify?: (notification: import("./mailboxTypes").MailboxNotificationPayload) => void;
   onKicked?: (reason: string) => void;
+  onLootAwarded?: (award: Extract<WsServerToClientMsg, { op: "loot_awarded" }>) => void;
+  onTradeMessage?: (message: WsServerToClientMsg) => void;
+  onSaveSync?: (sync: Extract<WsServerToClientMsg, { op: "save_sync" }>) => void;
+  onGuildEvent?: (event: Extract<WsServerToClientMsg, { op: "guild_event" }>["event"]) => void;
 }
 
 export interface GatewayClientOptions {
@@ -270,6 +274,20 @@ export class GameGatewayClient {
       return true;
     }
     return this.send({ op: "gateway_chat", channel, text, recipientName });
+  }
+
+  requestLootRoll(
+    req: Omit<Extract<WsClientToServerMsg, { op: "loot_roll_request" }>, "op">
+  ): boolean {
+    return this.send({ op: "loot_roll_request", ...req });
+  }
+
+  get isSocketConnected(): boolean {
+    return this.status === "connected" && this.socket?.readyState === 1;
+  }
+
+  sendMessage(message: WsClientToServerMsg): boolean {
+    return this.send(message);
   }
 
   updateAccessToken(accessToken: string | null, sessionLeaseId?: string | null) {
@@ -727,6 +745,14 @@ export class GameGatewayClient {
         this.callbacks.onPresence(message);
       } else if (message.op === "gateway_chat") {
         this.callbacks.onChat(message.message);
+      } else if (message.op === "loot_awarded") {
+        this.callbacks.onLootAwarded?.(message);
+      } else if (message.op === "save_sync") {
+        this.callbacks.onSaveSync?.(message);
+      } else if (message.op === "guild_event") {
+        this.callbacks.onGuildEvent?.(message.event);
+      } else if (typeof message.op === "string" && message.op.startsWith("trade_")) {
+        this.callbacks.onTradeMessage?.(message);
       } else if (message.op === "gateway_mail_notify") {
         this.callbacks.onMailNotify?.(message.notification);
       } else if (message.op === "gateway_kicked") {

@@ -10,6 +10,7 @@ import { BEGINNER_PRACTICE_STEPS } from "../data/tutorialSteps";
 import type { CanonicalElement } from "../data/types";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
+import { buildWikiGuideUrl } from "../wiki/wikiLinks";
 
 export type TutorialTabId =
   | "tan_thu"
@@ -152,21 +153,24 @@ export class TutorialModalUI {
           <div class="tut-callout-sub">
             Thế giới đang bị <b>Nhiễu Trắng (Bleach)</b> rút cạn màu sắc. Sứ mệnh của bạn là đánh thức <b>9 Trụ Sắc Màu</b>, giải mã <b>8 Bia Ký Cổ</b>, làm chủ <b>9 Nguyên Tố</b> và thanh tẩy <b>The Eraser</b>!
           </div>
-          <div style="font-size:11px;color:#ffe066;margin-top:4px">
+          <div style="font-size:12px;color:#ffe066;margin-top:4px">
             Trạng thái Hướng dẫn thực hành trực tiếp: <b>${practiceState}</b>
           </div>
         </div>
         ${
           isInWorld
-            ? `<div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0">
+            ? `<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
                 <button id="btn-tut-start-live" class="px-btn good sm">▶ ${this.game.tutorialActive ? "LÀM LẠI TỪ BƯỚC 1" : "BẬT THỰC HÀNH 6 BƯỚC"}</button>
                 ${
                   this.game.tutorialActive
                     ? `<button id="btn-tut-skip-live" class="px-btn sm">✕ TẮT BANNER HƯỚNG DẪN</button>`
                     : ""
                 }
+                <a class="px-btn sm" href="${buildWikiGuideUrl("first-7-days")}" target="_blank" rel="noopener noreferrer" style="border-color:#5ef2ff;color:#8eeeff;text-align:center;text-decoration:none">🌐 MỞ PIXTEL WIKI</a>
               </div>`
-            : ""
+            : `<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+                <a class="px-btn sm" href="${buildWikiGuideUrl("first-7-days")}" target="_blank" rel="noopener noreferrer" style="border-color:#5ef2ff;color:#8eeeff;text-align:center;text-decoration:none">🌐 MỞ PIXTEL WIKI</a>
+              </div>`
         }
       </div>
 
@@ -319,7 +323,7 @@ export class TutorialModalUI {
         <div class="tut-class-card" style="border-color:${cls.accent}">
           <div class="tut-class-head">
             <div>
-              <span style="color:${cls.accent};font-size:15px;font-weight:700">${cls.vnName}</span>
+              <span style="color:${cls.accent};font-size:16px;font-weight:700">${cls.vnName}</span>
               <span style="color:#9aa4c2;font-size:12px"> (${cls.name}) · ${cls.role}</span>
             </div>
             ${isCurrent ? `<span class="tut-badge" style="color:#44ee88;border-color:#44ee88">★ CLASS ĐANG DÙNG</span>` : `<span class="tut-badge" style="color:${cls.accent};border-color:${cls.accent}">${cls.weaponType}</span>`}
@@ -374,10 +378,10 @@ export class TutorialModalUI {
         <div class="tut-elem-card ${active}" data-elem-pick="${el}" style="border-color:${m.color}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
             <b style="color:${m.color}">${m.name} (${m.shortLabel})</b>
-            ${m.infuseBonusDesc ? `<span style="font-size:10px;color:#ffe066">[+5: ${m.infuseBonusDesc}]</span>` : `<span style="font-size:10px;color:#ff88f2">[Thức tỉnh +10]</span>`}
+            ${m.infuseBonusDesc ? `<span style="font-size:12px;color:#ffe066">[+5: ${m.infuseBonusDesc}]</span>` : `<span style="font-size:12px;color:#ff88f2">[Thức tỉnh +10]</span>`}
           </div>
-          <div style="font-size:11px;color:#d9e2ff;font-weight:600">${m.role}</div>
-          <div style="font-size:11px;color:#98a2c0">${m.mechanic}</div>
+          <div style="font-size:12px;color:#d9e2ff;font-weight:600">${m.role}</div>
+          <div style="font-size:12px;color:#98a2c0">${m.mechanic}</div>
         </div>
       `;
     }).join("");
@@ -419,7 +423,7 @@ export class TutorialModalUI {
               <span class="reaction-grp">${grpTag}</span>
             </div>
             <div class="reaction-name" style="color:${r.color}">
-              ${r.vnName} <span style="color:#8b95b5;font-weight:400;font-size:11px">(${r.enName})</span>
+              ${r.vnName} <span style="color:#8b95b5;font-weight:400;font-size:12px">(${r.enName})</span>
             </div>
             <div class="reaction-desc">${r.summary}</div>
           </div>
@@ -481,14 +485,14 @@ export class TutorialModalUI {
           <div class="tut-info-box" style="border-color:${b.isWorldBoss ? "#ff5577" : "#42496e"}">
             <div style="display:flex;justify-content:space-between;gap:6px">
               <b style="color:${b.isWorldBoss ? "#ff6688" : "#ffe066"}">${b.name}</b>
-              ${aff ? `<span style="font-size:11px;color:${aff.color}">Hệ chủ đạo: ${aff.name}</span>` : ""}
+              ${aff ? `<span style="font-size:12px;color:${aff.color}">Hệ chủ đạo: ${aff.name}</span>` : ""}
             </div>
-            <p style="margin:3px 0;font-size:11px;color:#d6def5">
+            <p style="margin:3px 0;font-size:12px;color:#d6def5">
               Điểm yếu Phá Giáp (+35% sát thương lên Giáp Trắng): ${weak}
             </p>
             ${
               b.isWorldBoss
-                ? `<p style="margin:0;font-size:11px;color:#ff99cc">★ Pha 2 triệu hồi 4 Trụ Cổ Điển (Hỏa/Băng/Mộc/Lôi) · Pha 3 triệu hồi 4 Trụ Nguyên Thủy (Hư Không/Sắc Độ/Gió/Chấn Động). Thắp 2 Trụ khác hệ sẽ nhận Cộng Hưởng Nguyên Tố & bắn Tia Hội Tụ phá Khiên, gây 12% sát thương chuẩn!</p>`
+                ? `<p style="margin:0;font-size:12px;color:#ff99cc">★ Pha 2 triệu hồi 4 Trụ Cổ Điển (Hỏa/Băng/Mộc/Lôi) · Pha 3 triệu hồi 4 Trụ Nguyên Thủy (Hư Không/Sắc Độ/Gió/Chấn Động). Thắp 2 Trụ khác hệ sẽ nhận Cộng Hưởng Nguyên Tố & bắn Tia Hội Tụ phá Khiên, gây 12% sát thương chuẩn!</p>`
                 : ""
             }
           </div>

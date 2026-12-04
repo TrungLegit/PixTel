@@ -17,6 +17,8 @@ import { GameGatewayClient } from "../net/gameGatewayClient";
 import type { GameServerSummary } from "../net/protocol";
 import { renderPixtelLogo } from "./pixelLogo";
 import { escapeHtml, renderPixelIcon } from "./pixelUiKit";
+import { applyUiFontScale, loadUiFontScale } from "../utils/typography";
+import { buildWikiUrl } from "../wiki/wikiLinks";
 
 const LAST_NAME_KEY = "pixtel_last_player_name";
 
@@ -159,6 +161,7 @@ export class HomeScreenUI {
     this.fxLightU32 = new Uint32Array(this.fxLightImg.data.buffer);
 
     // Restore last entered name if present (automatically purge profane legacy names!)
+    applyUiFontScale(loadUiFontScale());
     this._cleanAndRestoreStoredName();
     this._decorateButtons();
 
@@ -225,6 +228,12 @@ export class HomeScreenUI {
       sfx.unlock();
       sfx.playUiClick();
       this.game.openTutorialFromTitle("home");
+    });
+
+    document.getElementById("btn-home-wiki")?.addEventListener("click", () => {
+      sfx.unlock();
+      sfx.playUiClick();
+      window.open(buildWikiUrl("home"), "_blank", "noopener,noreferrer");
     });
 
     this.accountLoginButton.addEventListener("click", () => void this._authenticateAccount(false));
@@ -490,6 +499,7 @@ export class HomeScreenUI {
     this.game.saveSys.setCloudProvider(
       account && backendReady ? new HttpCloudSaveProvider(this.accountClient) : null
     );
+    this.game.configureSocialAccount(account ? this.accountClient : null, account?.id ?? null);
     this.game.setMailboxClient(
       account && backendReady ? new MailboxClient(this.accountClient) : null,
       account?.role ?? "player"
@@ -537,6 +547,9 @@ export class HomeScreenUI {
     }
     this.serverPanel.classList.remove("hidden");
     void this._loadServers();
+    void this.game.syncServerLootState().catch((error: unknown) => {
+      console.warn("Could not sync server loot pity state on login:", error);
+    });
 
     this.accountStatusEl.textContent = `Đang tải save cloud cho ${account.username}...`;
     this.accountStatusEl.style.color = "#bdc9df";
@@ -859,6 +872,7 @@ export class HomeScreenUI {
     setBtn("btn-home-watch-story", "film", 14, "XEM PHIM CỐT TRUYỆN MỞ ĐẦU");
     setBtn("btn-home-select-server", "compass", 14, "CHỌN MÁY CHỦ");
     setBtn("btn-home-tutorial", "book", 14, "CẨM NANG TÂN THỦ [H]");
+    setBtn("btn-home-wiki", "wiki", 14, "MỞ PIXTEL WIKI");
     setBtn("btn-home-admin", "shield", 14, "ADMIN DASHBOARD");
   }
 

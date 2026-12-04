@@ -14,7 +14,8 @@ import {
   COSMETIC_TITLES,
   TRIAL_SHRINES,
 } from "../data/progression";
-import { BIOME_CONFIGS, TOWN_NPCS } from "../data/worldConfig";
+import { findNpcById } from "../data/regionalNpcs";
+import { BIOME_CONFIGS } from "../data/worldConfig";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
@@ -247,7 +248,7 @@ export class QuestJournalModalUI {
 
       const st = this.game.quests.getState(q.id);
       const p = this.game.quests.progress[q.id];
-      const giver = TOWN_NPCS.find((n) => n.id === q.giverNpcId)?.name ?? "NPC";
+      const giver = findNpcById(q.giverNpcId)?.name ?? "NPC";
       const allRewards = [
         ...(q.rewards.items ?? []),
         ...(q.rewards.classRewards ?? []).map((key) => ({
@@ -404,8 +405,8 @@ export class QuestJournalModalUI {
         return `
           <div class="pixel-card lore-tablet-card is-locked">
             <div class="lore-tablet-top">
-              <b style="color:#9aa4c4;font-size:13px">${renderPixelIcon("lock", 12)} Bia Ký #${idx + 1}: ??? (${escapeHtml(t.chapter)})</b>
-              <span style="color:#5ef2ff;font-size:11px;font-weight:700">Vị trí: ${escapeHtml(biomeName)} (${t.tx}, ${t.ty})</span>
+              <b style="color:#9aa4c4;font-size:14px">${renderPixelIcon("lock", 12)} Bia Ký #${idx + 1}: ??? (${escapeHtml(t.chapter)})</b>
+              <span style="color:#5ef2ff;font-size:12px;font-weight:700">Vị trí: ${escapeHtml(biomeName)} (${t.tx}, ${t.ty})</span>
             </div>
             <div class="j-summary" style="color:#8f97b5;font-size:12px">
               Hãy tìm Bia Đá Cổ phát sáng trên bản đồ (chấm tím trên Minimap) và nhấn ${renderKeycap("F")} để giải mã ký ức này!
@@ -434,9 +435,9 @@ export class QuestJournalModalUI {
     const bossesHtml = BOSS_CODEX.map((b) => {
       return `
         <div class="pixel-card boss-codex-card">
-          <div style="font-size:10.5px;color:#ff8ea3;font-weight:800">${escapeHtml(b.chapter)} · ${escapeHtml(b.biomeLabel)}</div>
-          <div style="font-size:13.5px;font-weight:800;color:#ffe066">${renderPixelIcon("skull", 14)} ${escapeHtml(b.name)}</div>
-          <div style="font-size:11.5px;color:#b2bddb"><i>${escapeHtml(b.title)}</i></div>
+          <div style="font-size:12px;color:#ff8ea3;font-weight:800">${escapeHtml(b.chapter)} · ${escapeHtml(b.biomeLabel)}</div>
+          <div style="font-size:14px;font-weight:800;color:#ffe066">${renderPixelIcon("skull", 14)} ${escapeHtml(b.name)}</div>
+          <div style="font-size:12px;color:#b2bddb"><i>${escapeHtml(b.title)}</i></div>
           <div class="j-summary" style="font-size:12px">${escapeHtml(b.lore)}</div>
           <div class="boss-codex-hint"><b>💡 Chiến thuật khắc chế:</b> ${escapeHtml(b.weaknessHint)}</div>
         </div>
@@ -464,7 +465,7 @@ export class QuestJournalModalUI {
         <div class="pixel-card quest-card cs-journal-card ${unlocked ? "" : "is-locked"}" style="border-color:${unlocked ? sc.accent : "#353954"}">
           <div class="quest-card-top">
             <div style="min-width:0">
-              <div style="font-size:10.5px;font-weight:800;color:${unlocked ? sc.accent : "#7e86a4"}">${escapeHtml(sc.chapter)} · ${sc.beats.length} PHÂN CẢNH</div>
+              <div style="font-size:12px;font-weight:800;color:${unlocked ? sc.accent : "#7e86a4"}">${escapeHtml(sc.chapter)} · ${sc.beats.length} PHÂN CẢNH</div>
               <div style="font-size:14px;font-weight:800;color:${unlocked ? "#ffe066" : "#9ba4bf"};margin-top:2px">
                 ${unlocked ? renderPixelIcon("film", 14) : renderPixelIcon("lock", 14)} ${escapeHtml(sc.title)}
               </div>
@@ -508,7 +509,7 @@ export class QuestJournalModalUI {
       const unlocked = this.game.chronicleEntries.has(entry.id);
       return `
         <div class="pixel-card quest-card ${unlocked ? "" : "is-locked"}" style="border-color:${unlocked ? "#ffe066" : "#353954"};opacity:${unlocked ? 1 : 0.7}">
-          <div style="font-size:13px;font-weight:800;color:${unlocked ? "#ffe066" : "#8e96b4"}">
+          <div style="font-size:14px;font-weight:800;color:${unlocked ? "#ffe066" : "#8e96b4"}">
             ${unlocked ? renderPixelIcon("trophy", 12) : renderPixelIcon("lock", 12)} ${escapeHtml(unlocked ? entry.title : "Ký ức chưa được ghi")}
           </div>
           <div class="j-summary">${escapeHtml(unlocked ? entry.text : "Hãy tiếp tục khám phá để mở khóa ghi chép này.")}</div>
@@ -544,7 +545,7 @@ export class QuestJournalModalUI {
       const complete = this.game.completedTrials.has(trial.id);
       return `
         <div class="pixel-card trial-card" style="border-color:${complete ? "#44ee88" : postgameLocked ? "#353954" : "#5ef2ff"}">
-          <div style="font-size:13px;font-weight:800;color:${complete ? "#44ee88" : postgameLocked ? "#8e96b4" : "#5ef2ff"}">
+          <div style="font-size:14px;font-weight:800;color:${complete ? "#44ee88" : postgameLocked ? "#8e96b4" : "#5ef2ff"}">
             ${complete ? "✓" : postgameLocked ? renderPixelIcon("lock", 12) : "✦"} ${escapeHtml(trial.title)}
           </div>
           <div class="j-summary">${escapeHtml(postgameLocked ? "Mở khóa khi gần khôi phục toàn bộ màu sắc và đánh bại 4 Boss." : trial.description)}</div>

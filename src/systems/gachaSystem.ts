@@ -84,6 +84,7 @@ export class GachaSystem {
 
   private _isJackpot(banner: GachaBannerDef, entry: GachaPoolEntry): boolean {
     if (entry.featured) return true;
+    if (banner.pool.some((p) => p.featured)) return false;
     const maxRank = Math.max(...banner.pool.map((p) => RARITY_RANK[p.rarity]));
     return RARITY_RANK[entry.rarity] >= maxRank;
   }

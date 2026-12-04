@@ -138,6 +138,15 @@ export const WAYPOINT_THEMES: Record<MapId, WaypointThemeSpec> = {
     secondaryHex: "#ffaa33",
     motif: "magma_cracks",
   },
+  dungeon_sanctum: {
+    stoneHue: 280,
+    stoneSat: 0.32,
+    stoneLMin: 0.14,
+    stoneLMax: 0.44,
+    primaryHex: "#cc55ff",
+    secondaryHex: "#ffd54f",
+    motif: "violet_runes",
+  },
 };
 
 const waypointCache = new Map<string, BakedPillarSprite>();

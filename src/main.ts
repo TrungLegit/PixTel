@@ -1,7 +1,12 @@
 import "@fontsource-variable/pixelify-sans";
+import "@fontsource/be-vietnam-pro/400.css";
+import "@fontsource/be-vietnam-pro/500.css";
+import "@fontsource/be-vietnam-pro/600.css";
+import "@fontsource/be-vietnam-pro/700.css";
 import "./ui/pixelUiKit.css";
 import "./ui/hudPreGameRedesign.css";
 import "./ui/modalsRedesign.css";
+import { applyUiFontScale, loadUiFontScale, type UiFontScalePreset } from "./utils/typography";
 import { PixTelOpenWorldGame, type ModalId } from "./game";
 import { HomeScreenUI } from "./ui/HomeScreen";
 import { ClassSelectUI } from "./ui/ClassSelect";
@@ -20,14 +25,21 @@ import type { DialogueModalUI } from "./ui/DialogueModal";
 import type { ForgeModalUI } from "./ui/ForgeModal";
 import type { GachaModalUI } from "./ui/GachaModal";
 import type { InventoryModalUI } from "./ui/InventoryModal";
-import type { MailboxModalUI } from "./ui/MailboxModal";
 import type { QuestJournalModalUI } from "./ui/QuestJournalModal";
 import type { StorageChestModalUI } from "./ui/StorageChestModal";
 import type { TutorialModalUI, TutorialTabId } from "./ui/TutorialModal";
 import type { WorldMapModalUI } from "./ui/WorldMapModal";
+import type { GuildTabId } from "./ui/GuildModal";
+import type { GuildModalController, TradeModalController } from "./ui/tradeGuildController";
+import type {
+  AttendanceModalController,
+  EventModalController,
+  MailboxModalController,
+} from "./ui/liveOpsController";
 
 function bootstrap() {
   installRopeFrameAssets();
+  let activeFontPreset: UiFontScalePreset = applyUiFontScale(loadUiFontScale()).preset;
   const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
   const pauseModal = document.getElementById("modal-pause")!;
   const victoryModal = document.getElementById("modal-victory")!;
@@ -45,7 +57,11 @@ function bootstrap() {
   let journal: QuestJournalModalUI;
   let tutorial: TutorialModalUI;
   let coopModal: CoopModalUI;
-  let mailboxModal: MailboxModalUI;
+  let tradeController: TradeModalController;
+  let guildController: GuildModalController;
+  let mailboxController: MailboxModalController;
+  let attendanceController: AttendanceModalController;
+  let eventController: EventModalController;
   let mobileTouch: MobileTouchUI;
   let itemTooltip: ItemReviewTooltip;
   let chatPanel: ChatPanelUI;
@@ -59,6 +75,17 @@ function bootstrap() {
       chatPanel?.refreshConnection();
       if (game.activeModal === "coop" && game.coop.isConnected) {
         coopModal?.render();
+      }
+      if (game.activeModal === "trade") {
+        tradeController?.refresh();
+      } else if (game.activeModal === "guild") {
+        guildController?.refresh();
+      } else if (game.activeModal === "mailbox") {
+        mailboxController?.refresh();
+      } else if (game.activeModal === "attendance") {
+        attendanceController?.refresh();
+      } else if (game.activeModal === "events") {
+        eventController?.refresh();
       }
     },
     onToast: (msg, tone) => hud?.toast(msg, tone),
@@ -77,7 +104,11 @@ function bootstrap() {
       journal?.hide();
       tutorial?.hide();
       coopModal?.hide();
-      mailboxModal?.hide();
+      tradeController?.hide();
+      guildController?.hide();
+      mailboxController?.hide();
+      attendanceController?.hide();
+      eventController?.hide();
       pauseModal.classList.add("hidden");
 
       const hideHud = modal === "home" || modal === "class_select" || modal === "cutscene";
@@ -144,11 +175,32 @@ function bootstrap() {
           if (pendingRoomInvite) coopModal.setDraftCode(pendingRoomInvite);
           const code = (payload as { code?: string } | undefined)?.code;
           coopModal.show(code);
-        } else if (modal === "mailbox") {
-          const { MailboxModalUI } = await import("./ui/MailboxModal");
+        } else if (modal === "trade") {
+          const { TradeModalController } = await import("./ui/tradeGuildController");
           if (requestId !== modalRequestId) return;
-          mailboxModal ??= new MailboxModalUI(game);
-          mailboxModal.show();
+          tradeController ??= new TradeModalController(game);
+          tradeController.show();
+        } else if (modal === "guild") {
+          const { GuildModalController } = await import("./ui/tradeGuildController");
+          if (requestId !== modalRequestId) return;
+          guildController ??= new GuildModalController(game);
+          const initTab = (payload as { tab?: GuildTabId } | undefined)?.tab;
+          guildController.show(initTab);
+        } else if (modal === "mailbox") {
+          const { MailboxModalController } = await import("./ui/liveOpsController");
+          if (requestId !== modalRequestId) return;
+          mailboxController ??= new MailboxModalController(game);
+          mailboxController.show();
+        } else if (modal === "attendance") {
+          const { AttendanceModalController } = await import("./ui/liveOpsController");
+          if (requestId !== modalRequestId) return;
+          attendanceController ??= new AttendanceModalController(game);
+          attendanceController.show();
+        } else if (modal === "events") {
+          const { EventModalController } = await import("./ui/liveOpsController");
+          if (requestId !== modalRequestId) return;
+          eventController ??= new EventModalController(game);
+          eventController.show();
         } else if (modal === "pause") {
           pauseModal.classList.remove("hidden");
         }
@@ -178,6 +230,28 @@ function bootstrap() {
     onGatewayChat: (message) => chatPanel?.receiveMessage(message),
     onPartyChat: (message) => chatPanel?.receivePartyMessage(message.senderName, message.text, message.sentAt),
     onGatewayError: (message) => chatPanel?.showSystemMessage(message),
+    onTradeInvite: () => {
+      void import("./ui/tradeGuildController").then(({ TradeModalController }) => {
+        tradeController ??= new TradeModalController(game);
+        tradeController.refresh();
+      });
+    },
+    onTradeGuildStateChange: () => {
+      tradeController?.refresh();
+      if (game.activeModal === "guild") {
+        guildController?.refresh();
+      }
+    },
+    onLiveOpsStateChange: () => {
+      mailboxController?.refresh();
+      attendanceController?.refresh();
+      eventController?.refresh();
+    },
+    onGuildEvent: () => {
+      if (game.activeModal === "guild" && guildController) {
+        void guildController.reloadGuildData();
+      }
+    },
   });
 
   homeScreen = new HomeScreenUI(game);
@@ -274,6 +348,33 @@ function bootstrap() {
   bgm.onChange(syncPauseAudioUi);
   syncPauseAudioUi();
 
+  const fontScaleButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-font-scale-btn]"));
+  const pauseFontVal = document.getElementById("pause-font-val");
+  const FONT_SCALE_LABELS: Record<UiFontScalePreset, string> = {
+    sm: "Nhỏ (100%)",
+    md: "Vừa (115%)",
+    lg: "Lớn (130%)",
+  };
+  const syncPauseFontUi = () => {
+    for (const btn of fontScaleButtons) {
+      const val = btn.dataset.fontScaleBtn as UiFontScalePreset | undefined;
+      const selected = val === activeFontPreset;
+      btn.classList.toggle("active", selected);
+      btn.classList.toggle("primary", selected);
+      btn.setAttribute("aria-pressed", selected ? "true" : "false");
+    }
+    if (pauseFontVal) pauseFontVal.textContent = FONT_SCALE_LABELS[activeFontPreset];
+  };
+  for (const btn of fontScaleButtons) {
+    btn.addEventListener("click", () => {
+      const next = (btn.dataset.fontScaleBtn as UiFontScalePreset | undefined) ?? "sm";
+      activeFontPreset = applyUiFontScale(next).preset;
+      sfx.playUiClick();
+      syncPauseFontUi();
+    });
+  }
+  syncPauseFontUi();
+
   document.getElementById("btn-pause-resume")!.addEventListener("click", () => {
     sfx.playUiClick();
     game.setModal(null);
@@ -301,6 +402,7 @@ function bootstrap() {
     sfx.playUiClick();
     game.saveSys.clear();
     game.running = false;
+    bgm.stop();
     game.setModal("home");
     hud.toast("Đã xóa file Save cũ. Hãy đặt tên & chọn Class để bắt đầu hành trình mới!", "warn");
   });

@@ -12,12 +12,16 @@
     "sfx": "python3 scripts/convert_sfx.py",
     "build:server": "esbuild server/coopServer.ts --bundle --platform=node --format=esm --external:ws --external:dotenv/config --external:@supabase/supabase-js --outfile=dist-server/coopServer.mjs",
     "export:map-drops": "esbuild scripts/exportMapDrops.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/exportMapDrops.mjs && node node_modules/.cache/exportMapDrops.mjs",
+    "export:wiki": "esbuild scripts/buildWikiData.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/buildWikiData.mjs && node node_modules/.cache/buildWikiData.mjs",
+    "export:wiki-seo": "esbuild scripts/buildWikiSeo.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/buildWikiSeo.mjs && node node_modules/.cache/buildWikiSeo.mjs",
+    "build:wiki": "npm run export:wiki && npm run export:wiki-seo",
     "start:server": "node --max-old-space-size=384 dist-server/coopServer.mjs",
     "server": "npm run build:server && node --max-old-space-size=384 dist-server/coopServer.mjs",
-    "test": "esbuild tests/featureTests.ts --bundle --platform=node --format=esm --external:ws --external:peerjs --external:dotenv/config --external:@supabase/supabase-js --loader:.png=dataurl --outfile=node_modules/.cache/featureTests.mjs && node node_modules/.cache/featureTests.mjs"
+    "test": "esbuild tests/featureTests.ts --bundle --platform=node --format=esm --external:ws --external:peerjs --external:dotenv/config --external:@supabase/supabase-js --external:@fontsource-variable/pixelify-sans --external:@fontsource/be-vietnam-pro --loader:.css=empty --loader:.png=dataurl --outfile=node_modules/.cache/featureTests.mjs && node node_modules/.cache/featureTests.mjs"
   },
   "dependencies": {
     "@fontsource-variable/pixelify-sans": "^5.3.0",
+    "@fontsource/be-vietnam-pro": "^5.3.0",
     "@supabase/supabase-js": "^2.57.0",
     "dotenv": "^18.0.10",
     "peerjs": "^1.5.5",

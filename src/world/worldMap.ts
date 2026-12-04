@@ -1,8 +1,12 @@
+import { MAP_REGISTRY } from "../data/maps";
 import {
   CLASS_ALTAR_POS,
+  GACHA_ALTAR_POS,
+  STORAGE_CHEST_POS,
   TILE_SIZE,
   TOWN_BOUNDS,
   TOWN_NPCS,
+  TOWN_OUTSKIRTS_BOUNDS,
   WAYPOINTS,
   WORLD_CAMPS,
   WORLD_COLS,
@@ -160,54 +164,42 @@ export class WorldMap {
       }
     }
 
-    // 3. Origin Town perimeter walls (68..92) with 4 wide open gates
+    // 3. Enclosed Origin Town + Starter Forest Outskirts [54..92, 68..92]
     const { x0, y0, x1, y1, cx, cy } = TOWN_BOUNDS;
-    for (let tx = x0; tx <= x1; tx++) {
-      const isGate = Math.abs(tx - cx) <= 2;
-      if (!isGate) {
-        this._setTile(tx, y0, TileKind.Wall);
-        this._setTile(tx, y1, TileKind.Wall);
+    for (let ty = TOWN_OUTSKIRTS_BOUNDS.y0 + 1; ty <= TOWN_OUTSKIRTS_BOUNDS.y1 - 1; ty++) {
+      for (let tx = TOWN_OUTSKIRTS_BOUNDS.x0 + 1; tx <= x1 - 1; tx++) {
+        this._setTile(tx, ty, TileKind.Ground);
       }
     }
-    for (let ty = y0; ty <= y1; ty++) {
-      const isGate = Math.abs(ty - cy) <= 2;
-      if (!isGate) {
-        this._setTile(x0, ty, TileKind.Wall);
-        this._setTile(x1, ty, TileKind.Wall);
-      }
-    }
-    // Town paved plaza & gate avenues
+    // Town paved plaza & internal outskirts paths
     for (let ty = 74; ty <= 86; ty++) {
       for (let tx = 73; tx <= 87; tx++) {
         this._setTile(tx, ty, TileKind.Road);
       }
     }
-    this._carveRoad(cx, y0 - 2, cx, y1 + 2, 1);
-    this._carveRoad(x0 - 2, cy, x1 + 2, cy, 1);
+    this._carveRoad(cx, y0 + 1, cx, y1 - 1, 1);
+    this._carveRoad(56, cy, x1 - 1, cy, 1);
+    this._carveRoad(64, cy, 58, 76, 1);
+    this._carveRoad(64, cy, 59, 86, 1);
 
-    // 4. Main highways from 4 gates to every biome's waypoints & boss arenas (auto-builds bridges!)
-    // West gate -> Meadow camps, waypoints & Xing Warden boss arena
-    this._carveRoad(x0 - 2, cy, 56, 76, 1);
-    this._carveRoad(56, 76, 52, 56, 1);
+    // 4. Outer biome highways linking regional portals, waypoints & boss arenas (auto-builds bridges!)
+    // Meadow NW
+    this._carveRoad(54, 58, 52, 56, 1);
     this._carveRoad(52, 56, 22, 28, 1);
     this._carveRoad(22, 28, 16, 18, 1);
-    this._carveRoad(cx, y0 - 2, 52, 56, 1);
 
-    // North/East gates -> Quartz Forest & Blight Root boss
-    this._carveRoad(cx, y0 - 2, 108, 54, 1);
-    this._carveRoad(x1 + 2, cy, 108, 54, 1);
+    // Quartz Forest NE
+    this._carveRoad(96, 62, 108, 54, 1);
     this._carveRoad(108, 54, 132, 26, 1);
     this._carveRoad(132, 26, 138, 20, 1);
 
-    // West/South gates -> Amber Mines & Gilded Null boss
-    this._carveRoad(x0 - 2, cy, 52, 108, 1);
-    this._carveRoad(cx, y1 + 2, 52, 108, 1);
+    // Amber Mines SW
+    this._carveRoad(68, 98, 52, 108, 1);
     this._carveRoad(52, 108, 24, 134, 1);
     this._carveRoad(24, 134, 20, 140, 1);
 
-    // East/South gates -> Blank Ruins & World Boss The Eraser
-    this._carveRoad(x1 + 2, cy, 108, 108, 1);
-    this._carveRoad(cx, y1 + 2, 108, 108, 1);
+    // Blank Ruins SE
+    this._carveRoad(98, 98, 108, 108, 1);
     this._carveRoad(108, 108, 128, 126, 1);
     this._carveRoad(128, 126, 140, 140, 1);
 
@@ -246,10 +238,39 @@ export class WorldMap {
         }
       }
     };
+    const extraNpcSpots = [
+      { tx: 84, ty: 82 },
+      { tx: 54, ty: 56 },
+      { tx: 106, ty: 54 },
+      { tx: 54, ty: 108 },
+      { tx: 106, ty: 108 },
+    ];
     for (const wp of WAYPOINTS) clearPatch(wp.tx, wp.ty, 3);
     for (const camp of WORLD_CAMPS) clearPatch(camp.tx, camp.ty, 4);
     for (const res of WORLD_RESOURCES) clearPatch(res.tx, res.ty, 2);
     for (const lore of LORE_TABLETS) clearPatch(lore.tx, lore.ty, 2);
+    for (const npc of [...TOWN_NPCS, ...extraNpcSpots]) clearPatch(npc.tx, npc.ty, 4);
+    for (const mapDef of Object.values(MAP_REGISTRY)) {
+      for (const portal of mapDef.portals) {
+        clearPatch(Math.floor(portal.x / TILE_SIZE), Math.floor(portal.y / TILE_SIZE), 2);
+      }
+    }
+
+    // Stamp solid stone perimeter walls enclosing [54..92, 68..92] AFTER clearing patches,
+    // plus inner Plaza->Outskirts divider wall with 5-tile open arch at (68, 78..82).
+    for (let tx = TOWN_OUTSKIRTS_BOUNDS.x0; tx <= x1; tx++) {
+      this._setTile(tx, TOWN_OUTSKIRTS_BOUNDS.y0, TileKind.Wall);
+      this._setTile(tx, TOWN_OUTSKIRTS_BOUNDS.y1, TileKind.Wall);
+    }
+    for (let ty = TOWN_OUTSKIRTS_BOUNDS.y0; ty <= TOWN_OUTSKIRTS_BOUNDS.y1; ty++) {
+      this._setTile(TOWN_OUTSKIRTS_BOUNDS.x0, ty, TileKind.Wall);
+      this._setTile(x1, ty, TileKind.Wall);
+      if (Math.abs(ty - cy) > 2) {
+        this._setTile(x0, ty, TileKind.Wall);
+      } else {
+        this._setTile(x0, ty, TileKind.Road);
+      }
+    }
 
     // 5. Place Origin Town Buildings + Class Altar (all clear of gates, roads, NPCs, waypoints)
     this.buildings.push(
@@ -297,8 +318,19 @@ export class WorldMap {
     for (const camp of WORLD_CAMPS) keepClearPts.push({ x: camp.tx, y: camp.ty, r: 7 });
     for (const res of WORLD_RESOURCES) keepClearPts.push({ x: res.tx, y: res.ty, r: 3 });
     for (const lore of LORE_TABLETS) keepClearPts.push({ x: lore.tx, y: lore.ty, r: 3 });
-    for (const npc of TOWN_NPCS) keepClearPts.push({ x: npc.tx, y: npc.ty, r: 4 });
+    for (const npc of [...TOWN_NPCS, ...extraNpcSpots]) keepClearPts.push({ x: npc.tx, y: npc.ty, r: 4 });
+    for (const mapDef of Object.values(MAP_REGISTRY)) {
+      for (const portal of mapDef.portals) {
+        keepClearPts.push({
+          x: Math.floor(portal.x / TILE_SIZE),
+          y: Math.floor(portal.y / TILE_SIZE),
+          r: 3,
+        });
+      }
+    }
     keepClearPts.push({ x: CLASS_ALTAR_POS.tx, y: CLASS_ALTAR_POS.ty, r: 4 });
+    keepClearPts.push({ x: STORAGE_CHEST_POS.tx, y: STORAGE_CHEST_POS.ty, r: 3 });
+    keepClearPts.push({ x: GACHA_ALTAR_POS.tx, y: GACHA_ALTAR_POS.ty, r: 3 });
 
     let nextPropId = 1;
     for (let ty = 4; ty < this.rows - 4; ty += 2) {
@@ -387,7 +419,15 @@ export class WorldMap {
   }
 
   isInSafeTown(wx: number, wy: number): boolean {
-    return this.getBiomeAtWorld(wx, wy) === "town";
+    if (this.mapId !== null) return false;
+    const tx = Math.floor(wx / TILE_SIZE);
+    const ty = Math.floor(wy / TILE_SIZE);
+    return (
+      tx >= TOWN_BOUNDS.x0 &&
+      tx <= TOWN_BOUNDS.x1 &&
+      ty >= TOWN_BOUNDS.y0 &&
+      ty <= TOWN_BOUNDS.y1
+    );
   }
 
   /** Checks tile walkability, building footprints, and nearby chunk props. */

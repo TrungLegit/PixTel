@@ -15,6 +15,13 @@ export const TOWN_BOUNDS = {
   cy: 80,
 };
 
+export const TOWN_OUTSKIRTS_BOUNDS = {
+  x0: 54,
+  y0: 68,
+  x1: 67,
+  y1: 92,
+};
+
 export interface BiomePalette {
   groundA: string;
   groundB: string;
@@ -382,12 +389,33 @@ export const WAYPOINTS: WaypointDef[] = [
 
 // Enemy Camps & Boss Arenas (patrol + aggro + leash + respawn; ONLY the 4 Boss Arenas hold Main Chests!)
 export const WORLD_CAMPS: CampDef[] = [
+  // Starter Forest Outskirts (Town Lv 1 — Farm & Seal I Prep)
+  {
+    id: "camp_town_1",
+    biome: "town",
+    tx: 58,
+    ty: 76,
+    enemies: [{ typeId: "null_slime", count: 3 }],
+    hasLockedChest: false,
+    chestRarity: "common",
+    respawnSec: 20,
+  },
+  {
+    id: "camp_town_2",
+    biome: "town",
+    tx: 59,
+    ty: 86,
+    enemies: [{ typeId: "null_slime", count: 3 }],
+    hasLockedChest: false,
+    chestRarity: "common",
+    respawnSec: 20,
+  },
   // Meadow (Lv 1-6) — starter camps + Meadow Boss Xing Warden!
   {
     id: "camp_meadow_1",
     biome: "meadow",
-    tx: 56,
-    ty: 76,
+    tx: 49,
+    ty: 64,
     enemies: [{ typeId: "null_slime", count: 4 }],
     hasLockedChest: false,
     chestRarity: "uncommon",
@@ -815,9 +843,12 @@ export const WORLD_CAMPS: CampDef[] = [
 
 // Respawning Resource Nodes across all 4 Biomes
 export const WORLD_RESOURCES: ResourceNodeDef[] = [
-  // Starter Iron & Quartz right outside town gates for early mining quest!
-  { id: "res_m1", kind: "iron_vein", biome: "meadow", tx: 63, ty: 74, dropItemId: "mat_iron_ore", dropQty: [2, 3], maxHp: 45, respawnSec: 26 },
-  { id: "res_m2", kind: "iron_vein", biome: "meadow", tx: 61, ty: 84, dropItemId: "mat_iron_ore", dropQty: [2, 3], maxHp: 45, respawnSec: 26 },
+  // Starter Forest Outskirts Iron Veins (Town — safe starter mining for Seal I)
+  { id: "res_t1", kind: "iron_vein", biome: "town", tx: 57, ty: 72, dropItemId: "mat_iron_ore", dropQty: [2, 3], maxHp: 40, respawnSec: 24 },
+  { id: "res_t2", kind: "iron_vein", biome: "town", tx: 61, ty: 88, dropItemId: "mat_iron_ore", dropQty: [2, 3], maxHp: 40, respawnSec: 24 },
+  // Meadow Iron & Quartz nodes outside starter outskirts
+  { id: "res_m1", kind: "iron_vein", biome: "meadow", tx: 50, ty: 62, dropItemId: "mat_iron_ore", dropQty: [2, 3], maxHp: 45, respawnSec: 26 },
+  { id: "res_m2", kind: "iron_vein", biome: "meadow", tx: 46, ty: 62, dropItemId: "mat_iron_ore", dropQty: [2, 3], maxHp: 45, respawnSec: 26 },
   { id: "res_m3", kind: "iron_vein", biome: "meadow", tx: 50, ty: 65, dropItemId: "mat_iron_ore", dropQty: [2, 4], maxHp: 45, respawnSec: 28 },
   { id: "res_m4", kind: "iron_vein", biome: "meadow", tx: 36, ty: 44, dropItemId: "mat_iron_ore", dropQty: [2, 4], maxHp: 50, respawnSec: 28 },
   { id: "res_m5", kind: "quartz_cluster", biome: "meadow", tx: 72, ty: 62, dropItemId: "mat_quartz_shard", dropQty: [1, 2], maxHp: 55, respawnSec: 28 },
@@ -843,6 +874,14 @@ export const WORLD_RESOURCES: ResourceNodeDef[] = [
 
 export function getBiomeAtTile(tx: number, ty: number): BiomeId {
   if (tx >= TOWN_BOUNDS.x0 && tx <= TOWN_BOUNDS.x1 && ty >= TOWN_BOUNDS.y0 && ty <= TOWN_BOUNDS.y1) {
+    return "town";
+  }
+  if (
+    tx >= TOWN_OUTSKIRTS_BOUNDS.x0 &&
+    tx <= TOWN_OUTSKIRTS_BOUNDS.x1 &&
+    ty >= TOWN_OUTSKIRTS_BOUNDS.y0 &&
+    ty <= TOWN_OUTSKIRTS_BOUNDS.y1
+  ) {
     return "town";
   }
   if (tx < 80 && ty < 80) return "meadow";

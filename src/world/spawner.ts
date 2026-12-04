@@ -1,8 +1,18 @@
 import { ENEMIES } from "../data/enemies";
-import { EXPANSION_MAPS } from "../data/maps";
+import { EXPANSION_MAPS, MAP_CATALOG } from "../data/maps";
 import { ITEMS, createItemInstance, pickRandomEquipByRarity } from "../data/items";
+import { getMapSourceLootTable, rollMapSourceLoot } from "../data/lootTables";
 import { TILE_SIZE, WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "../data/worldConfig";
-import type { CampDef, ClassId, ExpansionMapId, InfusableElement, MapId, Rarity, WaypointDef } from "../data/types";
+import type {
+  CampDef,
+  ClassId,
+  ExpansionMapId,
+  InfusableElement,
+  LootRollOutcome,
+  MapId,
+  Rarity,
+  WaypointDef,
+} from "../data/types";
 import type {
   ArenaTotemEntity,
   CampRuntime,
@@ -34,7 +44,8 @@ export class WorldSpawner {
     openedChestIds: string[] = [],
     unlockedWaypoints: string[] = [],
     mapId?: MapId,
-    defeatedBossIds: ReadonlySet<string> = new Set()
+    defeatedBossIds: ReadonlySet<string> = new Set(),
+    dungeonChallengeTier = 1
   ) {
     this.camps.length = 0;
     this.chests.length = 0;
@@ -47,11 +58,13 @@ export class WorldSpawner {
     const unlockedSet = new Set(unlockedWaypoints);
 
     if (mapId && Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, mapId)) {
-      this._resetExpansionMap(mapId as ExpansionMapId, openedSet, defeatedBossIds);
+      this._resetExpansionMap(mapId as ExpansionMapId, openedSet, defeatedBossIds, dungeonChallengeTier);
       return;
     }
 
+    const activeBiome = mapId ?? null;
     for (const def of WORLD_CAMPS) {
+      if (activeBiome && def.biome !== activeBiome) continue;
       this.camps.push({
         def,
         respawnTimer: 0,
@@ -74,6 +87,7 @@ export class WorldSpawner {
     // Restore Waypoint Chroma Chests for previously unlocked non-town waypoints
     for (const wp of WAYPOINTS) {
       if (wp.initiallyUnlocked || !unlockedSet.has(wp.id)) continue;
+      if (activeBiome && wp.biome !== activeBiome) continue;
       const cid = `wp_chest_${wp.id}`;
       this.chests.push({
         campId: cid,
@@ -85,6 +99,7 @@ export class WorldSpawner {
     }
 
     for (const rdef of WORLD_RESOURCES) {
+      if (activeBiome && rdef.biome !== activeBiome) continue;
       this.resources.push({
         def: rdef,
         x: rdef.tx * TILE_SIZE + 8,
@@ -101,11 +116,30 @@ export class WorldSpawner {
   private _resetExpansionMap(
     mapId: ExpansionMapId,
     openedSet: ReadonlySet<string>,
-    defeatedBossIds: ReadonlySet<string>
+    defeatedBossIds: ReadonlySet<string>,
+    dungeonChallengeTier = 1
   ) {
     const map = EXPANSION_MAPS[mapId];
-    const candidatePoints = [...map.waypoints.slice(1), ...map.mines, ...map.chests];
-    const campCount = Math.min(candidatePoints.length, Math.max(2, Math.round(map.spawnDensity * 4)));
+    const isSanctum = mapId === "dungeon_sanctum";
+    const tierMult = isSanctum
+      ? dungeonChallengeTier === 3
+        ? 1.75
+        : dungeonChallengeTier === 2
+          ? 1.35
+          : 1.0
+      : 1.0;
+    const candidatePoints = isSanctum
+      ? [
+          { tx: 42, ty: 52 },
+          { tx: 80, ty: 70 },
+          { tx: 118, ty: 88 },
+          { tx: 72, ty: 124 },
+          { tx: 88, ty: 124 },
+        ]
+      : [...map.waypoints.slice(1), ...map.mines, ...map.chests];
+    const campCount = isSanctum
+      ? candidatePoints.length
+      : Math.min(candidatePoints.length, Math.max(2, Math.round(map.spawnDensity * 4)));
     const levelSpan = map.enemyLevelRange[1] - map.enemyLevelRange[0] + 1;
 
     for (let i = 0; i < campCount; i++) {
@@ -128,7 +162,7 @@ export class WorldSpawner {
       for (let enemyIndex = firstSpawned; enemyIndex < this.enemies.length; enemyIndex++) {
         const enemy = this.enemies[enemyIndex];
         const targetLevel = map.enemyLevelRange[0] + (i % levelSpan);
-        const statScale = Math.max(0.6, Math.min(2.2, 1 + (targetLevel - enemy.level) * 0.07));
+        const statScale = Math.max(0.6, Math.min(2.2, 1 + (targetLevel - enemy.level) * 0.07)) * tierMult;
         enemy.level = targetLevel;
         enemy.maxHp = Math.round(enemy.maxHp * statScale);
         enemy.hp = enemy.maxHp;
@@ -137,9 +171,11 @@ export class WorldSpawner {
       }
     }
 
-    const bossId = map.bossIds.find(
-      (id) => !defeatedBossIds.has(id) && !defeatedBossIds.has(`${mapId}:${id}`)
-    );
+    const bossId = isSanctum
+      ? map.bossIds[0]
+      : map.bossIds.find(
+          (id) => !defeatedBossIds.has(id) && !defeatedBossIds.has(`${mapId}:${id}`)
+        );
     if (bossId) {
       const arena = map.bossArenas?.[bossId];
       const bossPoint = map.waypoints[map.waypoints.length - 1] ?? map.spawnPoint;
@@ -169,7 +205,7 @@ export class WorldSpawner {
           enemy.patrolTargetY = arena.cy;
         }
         const targetLevel = map.enemyLevelRange[1];
-        const statScale = Math.max(0.6, Math.min(2.2, 1 + (targetLevel - enemy.level) * 0.07));
+        const statScale = Math.max(0.6, Math.min(2.2, 1 + (targetLevel - enemy.level) * 0.07)) * tierMult;
         enemy.level = targetLevel;
         enemy.maxHp = Math.round(enemy.maxHp * statScale);
         enemy.hp = enemy.maxHp;
@@ -436,13 +472,61 @@ export class WorldSpawner {
     }
   }
 
+  private _inferChestMapId(campId: string): MapId | null {
+    for (const entry of Object.values(MAP_CATALOG)) {
+      if (entry.chestIds.includes(campId)) return entry.id;
+    }
+    return null;
+  }
+
   /** Opens an unlocked camp/waypoint Chroma Chest and bursts gold + equipment + Prism Shards. */
-  openChest(chest: ChestEntity, vfx: VfxManager, preferredClassId?: ClassId) {
-    if (chest.state !== "unlocked") return;
+  openChest(
+    chest: ChestEntity,
+    vfx: VfxManager,
+    preferredClassId?: ClassId,
+    options?: {
+      mapId?: MapId;
+      playerLevel?: number;
+      luck?: number;
+      restoredBiome?: boolean;
+      pityCounters?: Record<string, number>;
+      deferLootToServer?: boolean;
+    }
+  ): LootRollOutcome | null {
+    if (chest.state !== "unlocked") return null;
     chest.state = "opened";
     vfx.spawnPooled("chest-open", { x: chest.x, y: chest.y - 4, scale: 1.1 });
 
-    // Gold burst
+    if (options?.deferLootToServer) {
+      return null;
+    }
+
+    const mapId = options?.mapId ?? this._inferChestMapId(chest.campId);
+    if (mapId && getMapSourceLootTable(mapId, "chest", chest.campId)) {
+      const minMapLevel = MAP_CATALOG[mapId].minLevel;
+      const outcome = rollMapSourceLoot({
+        mapId,
+        sourceKind: "chest",
+        sourceId: chest.campId,
+        playerLevel: Math.max(options?.playerLevel ?? minMapLevel, minMapLevel),
+        luck: options?.luck ?? 0,
+        classId: preferredClassId,
+        restoredBiome: options?.restoredBiome ?? false,
+        pityCounters: options?.pityCounters,
+      });
+      if (outcome.goldBonus > 0) {
+        this.spawnGoldLoot(chest.x - 10, chest.y + 8, outcome.goldBonus);
+      }
+      for (let i = 0; i < outcome.drops.length; i++) {
+        const drop = outcome.drops[i];
+        const ox = ((i % 3) - 1) * 6;
+        const oy = 8 + Math.floor(i / 3) * 4;
+        this.spawnItemLoot(chest.x + ox, chest.y + oy, drop.itemId, drop.qty, drop.enhanceLevel);
+      }
+      return outcome;
+    }
+
+    // Legacy fallback for synthetic test chests outside MAP_CATALOG
     const goldBase =
       chest.rarity === "legendary"
         ? 260
@@ -453,12 +537,10 @@ export class WorldSpawner {
             : 45;
     this.spawnGoldLoot(chest.x - 10, chest.y + 8, goldBase + Math.floor(Math.random() * 35));
 
-    // Guaranteed equipment of chest rarity (biased toward active class + slight +1/+2 pre-enhance chance)
     const eqId = pickRandomEquipByRarity(chest.rarity, preferredClassId);
     const enh = chest.rarity === "legendary" ? 2 : chest.rarity === "epic" ? 1 : 0;
     this.spawnItemLoot(chest.x + 10, chest.y + 8, eqId, 1, enh);
 
-    // Prism Shards + crafting material
     const shardQty = chest.rarity === "legendary" ? 6 : chest.rarity === "epic" ? 4 : 2;
     this.spawnItemLoot(chest.x - 4, chest.y + 12, "mat_prism_shard", shardQty);
 
@@ -472,7 +554,6 @@ export class WorldSpawner {
             : "pot_hp";
     this.spawnItemLoot(chest.x + 4, chest.y + 13, bonusId, 2);
 
-    // Boss Main Chests always award a matching Biome Seasonal Gacha Key!
     const bossKeyMap: Record<string, string> = {
       camp_meadow_boss: "key_season_spring",
       camp_quartz_boss: "key_season_winter",
@@ -483,6 +564,7 @@ export class WorldSpawner {
     if (keyId) {
       this.spawnItemLoot(chest.x, chest.y + 15, keyId, 1);
     }
+    return null;
   }
 
   spawnGoldLoot(x: number, y: number, gold: number) {

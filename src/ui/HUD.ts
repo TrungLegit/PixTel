@@ -7,10 +7,10 @@ import { EXPANSION_MAPS } from "../data/maps";
 import { TRIAL_SHRINES } from "../data/progression";
 import type { ClassId, ExpansionMapId } from "../data/types";
 import { getWeaponSkillForItem } from "../data/weaponSkills";
+import { getNpcsForMap } from "../data/regionalNpcs";
 import {
   BIOME_CONFIGS,
   TILE_SIZE,
-  TOWN_NPCS,
   WAYPOINTS,
   WORLD_CAMPS,
   WORLD_COLS,
@@ -26,6 +26,7 @@ import { uiRarityFx } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
+import { buildWikiGuideUrl } from "../wiki/wikiLinks";
 import {
   compactBossTitle,
   escapeHtml,
@@ -118,7 +119,11 @@ export class HudUI {
     });
 
     // Quick toolbar buttons
+    document.getElementById("hud-btn-guild")?.addEventListener("click", () => this.game.toggleModal("guild"));
     document.getElementById("hud-btn-mail")?.addEventListener("click", () => this.game.toggleModal("mailbox"));
+    document.getElementById("hud-btn-mailbox")?.addEventListener("click", () => this.game.toggleModal("mailbox"));
+    document.getElementById("hud-btn-attendance")?.addEventListener("click", () => this.game.toggleModal("attendance"));
+    document.getElementById("hud-btn-events")?.addEventListener("click", () => this.game.toggleModal("events"));
     document.getElementById("hud-btn-gacha")?.addEventListener("click", () => this.game.toggleModal("gacha"));
     document.getElementById("hud-btn-coop")?.addEventListener("click", () => this.game.toggleModal("coop"));
     document.getElementById("hud-btn-hud")?.addEventListener("click", () => {
@@ -139,6 +144,10 @@ export class HudUI {
     });
     document.addEventListener("fullscreenchange", () => this._syncFullscreenBtn());
     document.getElementById("hud-btn-help")?.addEventListener("click", () => this.game.toggleModal("tutorial"));
+    document.getElementById("hud-btn-wiki")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      window.open(buildWikiGuideUrl("first-7-days"), "_blank", "noopener,noreferrer");
+    });
     document.getElementById("hud-btn-map")!.addEventListener("click", () => this.game.toggleModal("world_map"));
     document.getElementById("hud-btn-bag")!.addEventListener("click", () => this.game.toggleModal("inventory"));
     document.getElementById("slot-bag")?.addEventListener("click", () => this.game.toggleModal("inventory"));
@@ -231,7 +240,8 @@ export class HudUI {
     setPrimary("hud-btn-bag", "bag", "TÚI", "I");
     setPrimary("hud-btn-map", "map", "MAP", "M");
     setPrimary("hud-btn-quest", "quest", "SỔ", "J");
-    setPrimary("hud-btn-gacha", "gacha", "GACHA", "G");
+    setPrimary("hud-btn-guild", "shield", "BANG", "G");
+    setPrimary("hud-btn-gacha", "gacha", "GACHA", "K");
     setPrimary("hud-btn-coop", "coop", "COOP", "P");
 
     const mailBtn = document.getElementById("hud-btn-mail");
@@ -239,6 +249,24 @@ export class HudUI {
       mailBtn.innerHTML =
         `${renderPixelIcon("mail", 13)}<span class="hud-dock-lbl">THƯ</span>${renderKeycap("L")}` +
         `<span id="hud-mail-badge" class="hud-mail-badge hidden">0</span>`;
+    }
+    const mailboxBtn = document.getElementById("hud-btn-mailbox");
+    if (mailboxBtn) {
+      mailboxBtn.innerHTML =
+        `${renderPixelIcon("mail", 13)}<span class="hud-dock-lbl">THƯ</span>${renderKeycap("L")}` +
+        `<span id="hud-mailbox-badge" class="hud-btn-badge hidden">0</span>`;
+    }
+    const attBtn = document.getElementById("hud-btn-attendance");
+    if (attBtn) {
+      attBtn.innerHTML =
+        `${renderPixelIcon("attendance", 13)}<span class="hud-dock-lbl">Đ.DANH</span>${renderKeycap("O")}` +
+        `<span id="hud-attendance-badge" class="hud-btn-badge hidden">!</span>`;
+    }
+    const evBtn = document.getElementById("hud-btn-events");
+    if (evBtn) {
+      evBtn.innerHTML =
+        `${renderPixelIcon("event", 13)}<span class="hud-dock-lbl">S.KIỆN</span>${renderKeycap("N")}` +
+        `<span id="hud-events-badge" class="hud-btn-badge hidden">!</span>`;
     }
 
     const setSystem = (id: string, icon: PixelIconName, label?: string, key?: string) => {
@@ -251,6 +279,7 @@ export class HudUI {
     };
     setSystem("hud-btn-fs", "fullscreen", undefined, "F11");
     setSystem("hud-btn-touch", "touch");
+    setSystem("hud-btn-wiki", "wiki", "WIKI");
     setSystem("hud-btn-help", "guide", "HDẪN", "H");
     setSystem("hud-btn-pause", "pause", undefined, "ESC");
 
@@ -468,15 +497,53 @@ export class HudUI {
       document.getElementById("hud-status-line")!.innerHTML = nextStatusHtml;
     }
 
-    // Mailbox unread / unclaimed badge sync
+    // LiveOps unread / unclaimed badges sync (Mailbox [L], Attendance [O], Events [N])
+    const gCounts = this.game as unknown as {
+      mailboxUnreadCount?: number;
+      mailboxUnclaimedCount?: number;
+      mailboxClaimableCount?: number;
+      attendanceAvailableCount?: number;
+      eventClaimableCount?: number;
+    };
+    const badgeCount = Math.max(
+      gCounts.mailboxUnreadCount ?? 0,
+      gCounts.mailboxUnclaimedCount ?? 0,
+      gCounts.mailboxClaimableCount ?? 0
+    );
     const mailBadge = document.getElementById("hud-mail-badge");
     const mailBtn = document.getElementById("hud-btn-mail");
-    const badgeCount = Math.max(this.game.mailboxUnclaimedCount, this.game.mailboxUnreadCount);
     if (mailBadge) {
       mailBadge.classList.toggle("hidden", badgeCount <= 0);
       if (badgeCount > 0) mailBadge.textContent = badgeCount > 99 ? "99+" : String(badgeCount);
     }
     mailBtn?.classList.toggle("has-unread", badgeCount > 0);
+    mailBtn?.classList.toggle("has-alert", badgeCount > 0);
+
+    const legacyMailboxBadge = document.getElementById("hud-mailbox-badge");
+    const legacyMailboxBtn = document.getElementById("hud-btn-mailbox");
+    if (legacyMailboxBadge) {
+      legacyMailboxBadge.classList.toggle("hidden", badgeCount <= 0);
+      if (badgeCount > 0) legacyMailboxBadge.textContent = badgeCount > 99 ? "99+" : String(badgeCount);
+    }
+    legacyMailboxBtn?.classList.toggle("has-alert", badgeCount > 0);
+
+    const attCount = gCounts.attendanceAvailableCount ?? 0;
+    const attBtn = document.getElementById("hud-btn-attendance");
+    const attBadge = document.getElementById("hud-attendance-badge");
+    if (attBadge) {
+      attBadge.textContent = attCount > 0 ? String(attCount) : "";
+      attBadge.classList.toggle("hidden", attCount <= 0);
+    }
+    attBtn?.classList.toggle("has-alert", attCount > 0);
+
+    const evCount = gCounts.eventClaimableCount ?? 0;
+    const evBtn = document.getElementById("hud-btn-events");
+    const evBadge = document.getElementById("hud-events-badge");
+    if (evBadge) {
+      evBadge.textContent = evCount > 99 ? "99+" : evCount > 0 ? String(evCount) : "";
+      evBadge.classList.toggle("hidden", evCount <= 0);
+    }
+    evBtn?.classList.toggle("has-alert", evCount > 0);
 
     // Optional [F3] Performance Telemetry Overlay
     const perfEl = document.getElementById("hud-perf-overlay");
@@ -841,7 +908,13 @@ export class HudUI {
       promptEl.textContent = this.game.nearestInteractable.prompt;
       promptEl.classList.remove("hidden");
     } else {
-      promptEl.classList.add("hidden");
+      const tradeTarget = this.game.activeModal === null ? this.game.findNearestTradeCandidate?.() : null;
+      if (tradeTarget) {
+        promptEl.textContent = `[F] 🤝 Mời Giao Dịch: ${tradeTarget.name}`;
+        promptEl.classList.remove("hidden");
+      } else {
+        promptEl.classList.add("hidden");
+      }
     }
 
     // Co-op Party Roster Box (Top-Left below Hero Panel)
@@ -1093,10 +1166,6 @@ export class HudUI {
         const complete = this.game.completedTrials.has(trial.id);
         plot(trial.tx, trial.ty, complete ? "#44ee88" : "#ffcc55", 3);
       }
-      for (const npc of TOWN_NPCS) {
-        const m = this.game.quests.getNpcMarker(npc.id);
-        plot(npc.tx, npc.ty, m === "?" ? "#44ee88" : m === "!" ? "#ffe066" : "#ffaa44", 3);
-      }
       for (const camp of WORLD_CAMPS) {
         const isBoss = camp.id.includes("boss");
         if (isBoss) {
@@ -1110,6 +1179,12 @@ export class HudUI {
           plot(ch.x / TILE_SIZE, ch.y / TILE_SIZE, ch.state === "unlocked" ? "#ffe066" : "#ff6688", 3);
         }
       }
+    }
+
+    const activeMapId = String(this.game.currentMapId ?? this.game.world?.mapId ?? "town");
+    for (const npc of getNpcsForMap(activeMapId)) {
+      const m = this.game.quests.getNpcMarker(npc.id);
+      plot(npc.tx, npc.ty, m === "?" ? "#44ee88" : m === "!" ? "#ffe066" : "#ffaa44", 3);
     }
 
     // Co-op teammates on the same world instance (green dots)
@@ -1174,7 +1249,7 @@ export class HudUI {
     } else if (kind === "gacha") {
       iconKey = "ui_gacha_chest";
       name = "Đài Rương Gacha Theo Mùa";
-      keyTag = "G";
+      keyTag = "K";
       const keyParts = GACHA_BANNERS.map(
         (b) => `${b.seasonTag.split("·")[0].trim()}: <b>x${this.game.inv.countItem(b.keyItemId)}</b>`
       );
@@ -1185,7 +1260,7 @@ export class HudUI {
         "Mở 4 Rương Mùa (Xuân / Đông / Hạ / Nhật Thực) bằng Chìa Khóa riêng từng quần xã. Bảo hiểm Pity 10/25 minh bạch & cơ chế Lật Kèo Đổi Màu siêu hồi hộp!";
       extraBlock = `<b>Chìa hiện có:</b> ${keyParts.join(" · ")}`;
       footLeft = `Tổng lượt mở: ${this.game.gacha.totalRolls}`;
-      footRight = "Nhấn [G] để mở";
+      footRight = "Nhấn [K] để mở";
     } else if (kind === "lmb") {
       iconKey = eqWeapon ? skillSet.lmb : "skill_unarmed";
       keyTag = "LMB / GIỮ";

@@ -10,18 +10,39 @@ const CHANNEL_LABELS: Record<GatewayChatChannel, string> = {
   whisper: "Thì Thầm",
 };
 
+export interface ChatAvailabilityContext {
+  hasGuild?: boolean;
+  accountLoggedIn?: boolean;
+  gatewayConnecting?: boolean;
+}
+
 export function getChatUnavailableMessage(
   channel: GatewayChatChannel,
   gatewayConnected: boolean,
   partyConnected: boolean,
-  accountLoggedIn = false,
-  gatewayConnecting = false
+  fourth: boolean | ChatAvailabilityContext = false,
+  fifth = false
 ): string | null {
-  if (channel === "guild") return "Chat Bang Hội chưa khả dụng.";
+  const ctx: ChatAvailabilityContext =
+    typeof fourth === "object" && fourth !== null
+      ? fourth
+      : channel === "guild"
+        ? { hasGuild: fourth, accountLoggedIn: fifth, gatewayConnecting: false }
+        : { hasGuild: false, accountLoggedIn: fourth, gatewayConnecting: fifth };
+  if (channel === "guild") {
+    if (!gatewayConnected) {
+      return ctx.accountLoggedIn
+        ? ctx.gatewayConnecting
+          ? "Đang kết nối kênh chat Bang Hội — vui lòng chờ giây lát..."
+          : "Chat Bang Hội cần đăng nhập và kết nối máy chủ."
+        : "Chat Bang Hội cần đăng nhập và kết nối máy chủ.";
+    }
+    return ctx.hasGuild ? null : "Hãy gia nhập Bang Hội [G] để sử dụng kênh chat Bang.";
+  }
   if (channel === "party") return partyConnected ? null : "Hãy tham gia phòng Co-op để chat Tổ Đội.";
   if (gatewayConnected) return null;
-  if (accountLoggedIn) {
-    return gatewayConnecting
+  if (ctx.accountLoggedIn) {
+    return ctx.gatewayConnecting
       ? "Đang kết nối kênh chat máy chủ — vui lòng chờ giây lát..."
       : "Chưa kết nối kênh chat máy chủ. Hãy bấm Chọn Máy Chủ hoặc thử gửi lại sau giây lát.";
   }
@@ -292,12 +313,19 @@ export class ChatPanelUI {
   private sendMessage() {
     const text = this.input.value.trim();
     if (!text) return;
+    if (/^\/trade\s+[A-Za-z0-9_]{3,20}$/i.test(text) && this.handleSocialCommand(text)) {
+      this.input.value = "";
+      return;
+    }
     const unavailable = getChatUnavailableMessage(
       this.activeChannel,
       this.game.gateway.status === "connected",
       this.game.coop.isConnected,
-      this.game.accountLoggedIn,
-      this.game.gateway.status === "connecting"
+      {
+        hasGuild: Boolean(this.game.currentGuildId),
+        accountLoggedIn: this.game.accountLoggedIn,
+        gatewayConnecting: this.game.gateway.status === "connecting",
+      }
     );
     if (unavailable) {
       if (this.game.accountLoggedIn && this.game.gateway.status !== "connected" && this.game.gateway.status !== "connecting") {
@@ -362,6 +390,11 @@ export class ChatPanelUI {
         .catch((error: unknown) => this.addSystemMessage(error instanceof Error ? error.message : "Không cập nhật được danh sách."));
       return true;
     }
+    const tradeMatch = /^\/trade\s+([A-Za-z0-9_]{3,20})$/i.exec(text);
+    if (tradeMatch) {
+      void this.game.requestTradeByUsername(tradeMatch[1]!);
+      return true;
+    }
     const reportMatch = /^\/report\s+([A-Za-z0-9_]{3,20})\s+([\s\S]{5,500})$/i.exec(text);
     if (reportMatch) {
       void this.game.gateway.reportPlayer(reportMatch[1]!, reportMatch[2]!)
@@ -394,8 +427,8 @@ export class ChatPanelUI {
     });
     this.recipient.classList.toggle("hidden", this.activeChannel !== "whisper");
     this.input.placeholder = this.activeChannel === "whisper"
-      ? "Nội dung, /w tên nội dung · /r trả lời"
-      : `Nhắn ${CHANNEL_LABELS[this.activeChannel]} · /friends /friend /block /report`;
+      ? "Nội dung, /w tên nội dung · /r trả lời · /trade tên"
+      : `Nhắn ${CHANNEL_LABELS[this.activeChannel]} · /trade /friends /friend /block`;
     this.messagesEl.replaceChildren();
     for (const message of this.messages.get(this.activeChannel) ?? []) {
       const line = document.createElement("p");
@@ -418,7 +451,23 @@ export class ChatPanelUI {
       });
       const body = document.createElement("span");
       body.textContent = message.text;
-      line.append(time, document.createTextNode(" "), sender, body);
+      if (
+        message.senderId !== "system" &&
+        message.senderId !== this.game.currentAccountUserId &&
+        message.senderName !== this.game.saveSys.getAccountScope()
+      ) {
+        const tradeBtn = document.createElement("button");
+        tradeBtn.type = "button";
+        tradeBtn.className = "chat-trade-btn";
+        tradeBtn.title = `Mời giao dịch với ${message.senderName}`;
+        tradeBtn.textContent = "🤝";
+        tradeBtn.addEventListener("click", () => {
+          void this.game.requestTradeByUsername(message.senderName);
+        });
+        line.append(time, document.createTextNode(" "), sender, tradeBtn, document.createTextNode(" "), body);
+      } else {
+        line.append(time, document.createTextNode(" "), sender, body);
+      }
       this.messagesEl.append(line);
     }
     this.messagesEl.scrollTop = this.messagesEl.scrollHeight;
