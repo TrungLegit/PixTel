@@ -1,0 +1,390 @@
+@import "@fontsource/vt323/400.css";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+
+/* =========================================================================
+   PIXTEL G3 — PA-A Theme Tokens & 16-Bit Wood-Bronze-Stone Prism Surfaces
+   Strict 16-bit pixel geometry: zero blur, zero soft gradients, WCAG AA >= 4.5:1
+   ========================================================================= */
+
+:root,
+.pa1-theme {
+  --ui-font-scale: 1;
+
+  /* Typography (SIL OFL 1.1, 100% native Vietnamese U+1E00-U+1EFF) */
+  --pa1-font-pixel: "VT323", "PixTel Digits", monospace;
+  --pa1-font-ui: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --pa1-legacy-font: "Pixelify Sans Variable", system-ui, sans-serif;
+
+  /* PA-A Warm Wood - Bronze - Stone Surfaces */
+  --pa1-bg-deep: #0b0a14;
+  --pa1-stone-bg: #151424;
+  --pa1-stone-bg-2: #1d1c30;
+  --pa1-wood-dark: #231811;
+  --pa1-wood-mid: #3d2817;
+  --pa1-wood-hi: #5c3b20;
+  --pa1-bronze-dark: #784d22;
+  --pa1-bronze-mid: #b88437;
+  --pa1-bronze-hi: #e8c86a;
+  --pa1-ink-dark: #07060d;
+
+  /* Prism Accents (PA-A + selective PA-B telemetry clarity) */
+  --pa1-accent-cyan: #4be8ff;
+  --pa1-accent-gold: #ffe066;
+  --pa1-accent-green: #44ee88;
+  --pa1-accent-red: #ff3b5c;
+  --pa1-accent-red-text: #ff6b85;
+  --pa1-accent-purple: #c084fc;
+  --pa1-accent-void-bg: #2d164d;
+  --pa1-accent-void-fg: #f0ccff;
+
+  /* WCAG 2.1 AA/AAA Text Tokens (upgraded #6d78a0 -> #8492c4) */
+  --pa1-text-main: #edf2ff;
+  --pa1-text-dim: #aab4cf;
+  --pa1-text-muted: #8492c4;
+  --pa1-legacy-muted: #6d78a0;
+
+  /* Scaled Typography Floor (never < 11.5px at 1.0 scale for readable labels) */
+  --pa1-text-badge: calc(12px * var(--ui-font-scale, 1));
+  --pa1-text-body: calc(13.5px * var(--ui-font-scale, 1));
+  --pa1-text-sub: calc(14px * var(--ui-font-scale, 1));
+  --pa1-text-pixel-sm: calc(16px * var(--ui-font-scale, 1));
+  --pa1-text-pixel-md: calc(20px * var(--ui-font-scale, 1));
+  --pa1-text-pixel-lg: calc(24px * var(--ui-font-scale, 1));
+
+  /* Mobile Touch Hitbox Floor (Apple HIG / WCAG 2.5.5) */
+  --pa1-touch-min: 44px;
+}
+
+.pa1-theme {
+  font-family: var(--pa1-font-ui);
+  color: var(--pa1-text-main);
+  line-height: 1.45;
+  image-rendering: pixelated;
+}
+
+.pa1-theme * {
+  box-sizing: border-box;
+}
+
+.pa1-font-pixel {
+  font-family: var(--pa1-font-pixel);
+  letter-spacing: 0.4px;
+  line-height: 1.1;
+}
+
+.pa1-font-ui {
+  font-family: var(--pa1-font-ui);
+  line-height: 1.45;
+}
+
+/* Warm 16-bit Wood-Bronze-Stone Stepped Frame */
+.pa1-panel {
+  position: relative;
+  background: var(--pa1-stone-bg);
+  border: 2px solid var(--pa1-bronze-mid);
+  box-shadow:
+    inset 0 0 0 2px var(--pa1-wood-mid),
+    inset 0 0 0 4px var(--pa1-ink-dark),
+    0 0 0 2px var(--pa1-ink-dark),
+    4px 4px 0 0 #05040a;
+  border-radius: 0;
+}
+
+.pa1-panel::before,
+.pa1-panel::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  height: 3px;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--pa1-bronze-hi) 0 3px, transparent 3px calc(100% - 3px), var(--pa1-bronze-hi) calc(100% - 3px) 100%);
+}
+
+.pa1-panel::before {
+  top: 3px;
+}
+
+.pa1-panel::after {
+  bottom: 3px;
+}
+
+.pa1-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--pa1-wood-dark);
+  border-bottom: 2px solid var(--pa1-bronze-dark);
+  padding: 5px 8px;
+}
+
+.pa1-bar {
+  position: relative;
+  height: 20px;
+  background: var(--pa1-bg-deep);
+  border: 2px solid var(--pa1-bronze-dark);
+  box-shadow: inset 0 0 0 1px var(--pa1-ink-dark);
+  overflow: hidden;
+}
+
+.pa1-bar-fill {
+  height: 100%;
+  transition: width 160ms steps(8, end);
+}
+
+.pa1-bar-hp .pa1-bar-fill {
+  background: #dc2f54;
+  border-top: 2px solid #ff7a96;
+  border-bottom: 3px solid #8a1630;
+}
+
+.pa1-bar-xp {
+  height: 18px;
+}
+
+.pa1-bar-xp .pa1-bar-fill {
+  background: #27a8e0;
+  border-top: 2px solid #86e6ff;
+  border-bottom: 2px solid #16608a;
+}
+
+.pa1-bar-lbl {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--pa1-font-pixel);
+  font-size: calc(15px * var(--ui-font-scale, 1));
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 var(--pa1-ink-dark), -1px -1px 0 var(--pa1-ink-dark);
+  letter-spacing: 0.6px;
+}
+
+/* 16-bit Skill Slots & Hover Micro-animation */
+.pa1-skill-slot {
+  position: relative;
+  min-width: 68px;
+  min-height: 70px;
+  background: var(--pa1-wood-dark);
+  border: 2px solid var(--pa1-bronze-mid);
+  box-shadow:
+    inset 0 0 0 2px var(--pa1-ink-dark),
+    0 2px 0 0 var(--pa1-ink-dark);
+  color: var(--pa1-text-main);
+  padding: 15px 6px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform 110ms steps(3, end), border-color 110ms linear, background-color 110ms linear;
+}
+
+.pa1-skill-slot:hover,
+.pa1-skill-slot.is-hovered {
+  transform: translateY(-2px);
+  border-color: var(--pa1-accent-cyan);
+  background: #24213b;
+  box-shadow:
+    inset 0 0 0 2px var(--pa1-ink-dark),
+    0 0 0 1px var(--pa1-accent-cyan),
+    0 4px 0 0 var(--pa1-ink-dark);
+}
+
+.pa1-skill-slot:active {
+  transform: translateY(1px);
+}
+
+.pa1-skill-slot.is-ult-ready {
+  border-color: var(--pa1-accent-gold);
+  box-shadow:
+    inset 0 0 0 2px var(--pa1-bronze-dark),
+    0 0 0 1px var(--pa1-accent-gold),
+    0 2px 0 0 var(--pa1-ink-dark);
+}
+
+.pa1-skill-slot.is-ult-ready::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 224, 102, 0.22) 48%,
+    rgba(94, 242, 255, 0.16) 54%,
+    transparent 78%
+  );
+  transform: translateX(-100%);
+  animation: pa1SheenSweep 2.4s steps(10, end) infinite;
+  pointer-events: none;
+}
+
+@keyframes pa1SheenSweep {
+  0% { transform: translateX(-110%); }
+  45%, 100% { transform: translateX(110%); }
+}
+
+.pa1-keycap {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 4;
+  padding: 0 4px;
+  min-width: 18px;
+  background: var(--pa1-bg-deep);
+  border: 1px solid var(--pa1-bronze-hi);
+  color: var(--pa1-accent-gold);
+  font-family: var(--pa1-font-pixel);
+  font-size: calc(14px * var(--ui-font-scale, 1));
+  line-height: 1.05;
+  text-align: center;
+}
+
+.pa1-slot-badge {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  z-index: 4;
+  padding: 1px 4px;
+  background: var(--pa1-bg-deep);
+  border: 1px solid var(--pa1-bronze-dark);
+  color: var(--pa1-accent-cyan);
+  font-family: var(--pa1-font-pixel);
+  font-size: calc(14px * var(--ui-font-scale, 1));
+  line-height: 1;
+}
+
+/* 4-Tier PA-A Tooltip Frame */
+.pa1-tooltip-card {
+  position: relative;
+  background: var(--pa1-stone-bg);
+  border: 2px solid var(--pa1-bronze-hi);
+  box-shadow:
+    inset 0 0 0 2px var(--pa1-wood-mid),
+    inset 0 0 0 4px var(--pa1-ink-dark),
+    0 0 0 2px var(--pa1-ink-dark),
+    4px 4px 0 0 #05040a;
+  padding: 10px;
+  color: var(--pa1-text-main);
+  font-family: var(--pa1-font-ui);
+  font-size: var(--pa1-text-body);
+}
+
+.pa1-rope-sep {
+  height: 6px;
+  margin: 7px 0;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      var(--pa1-bronze-mid) 0 4px,
+      var(--pa1-wood-mid) 4px 6px,
+      var(--pa1-bronze-dark) 6px 10px,
+      var(--pa1-ink-dark) 10px 12px
+    );
+  border-top: 1px solid var(--pa1-ink-dark);
+  border-bottom: 1px solid var(--pa1-ink-dark);
+}
+
+/* Interactive Buttons & Mobile Touch Hitbox Compliance (>= 44x44 CSS px) */
+.pa1-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: var(--pa1-font-ui);
+  font-size: var(--pa1-text-badge);
+  font-weight: 700;
+  background: var(--pa1-stone-bg-2);
+  color: var(--pa1-text-main);
+  border: 2px solid var(--pa1-bronze-mid);
+  box-shadow: inset -2px -2px 0 0 var(--pa1-ink-dark), 2px 2px 0 0 var(--pa1-ink-dark);
+  padding: 4px 8px;
+  min-height: 28px;
+  cursor: pointer;
+  transition: transform 90ms steps(2, end), border-color 90ms linear, background-color 90ms linear;
+}
+
+.pa1-mini-btn:hover {
+  border-color: var(--pa1-accent-cyan);
+  color: var(--pa1-accent-cyan);
+  transform: translateY(-1px);
+}
+
+.pa1-mini-btn.touch-mode,
+.pa1-touch-btn {
+  min-width: var(--pa1-touch-min);
+  min-height: var(--pa1-touch-min);
+  padding: 6px 10px;
+  touch-action: manipulation;
+}
+
+.pa1-touch-btn {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(21, 20, 36, 0.94);
+  border: 2px solid var(--pa1-bronze-hi);
+  box-shadow:
+    inset 0 0 0 2px var(--pa1-wood-mid),
+    2px 2px 0 0 var(--pa1-ink-dark);
+  color: var(--pa1-text-main);
+  cursor: pointer;
+  transition: transform 90ms steps(2, end), border-color 90ms linear;
+}
+
+.pa1-touch-btn:hover {
+  border-color: var(--pa1-accent-cyan);
+  transform: translateY(-1px);
+}
+
+/* Respect Reduced Motion (DevWorkbenchHost + OS prefers-reduced-motion) */
+[data-reduced-motion="true"] .pa1-skill-slot,
+[data-reduced-motion="true"] .pa1-mini-btn,
+[data-reduced-motion="true"] .pa1-touch-btn,
+[data-reduced-motion="true"] .pa1-bar-fill {
+  transition: none !important;
+  animation: none !important;
+}
+
+[data-reduced-motion="true"] .pa1-skill-slot:hover,
+[data-reduced-motion="true"] .pa1-skill-slot.is-hovered,
+[data-reduced-motion="true"] .pa1-mini-btn:hover,
+[data-reduced-motion="true"] .pa1-touch-btn:hover {
+  transform: none !important;
+}
+
+[data-reduced-motion="true"] .pa1-skill-slot.is-ult-ready::after {
+  animation: none !important;
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa1-skill-slot,
+  .pa1-mini-btn,
+  .pa1-touch-btn,
+  .pa1-bar-fill {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .pa1-skill-slot:hover,
+  .pa1-skill-slot.is-hovered,
+  .pa1-mini-btn:hover,
+  .pa1-touch-btn:hover {
+    transform: none !important;
+  }
+
+  .pa1-skill-slot.is-ult-ready::after {
+    animation: none !important;
+    display: none !important;
+  }
+}
