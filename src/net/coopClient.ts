@@ -32,9 +32,10 @@ export interface WebSocketLike {
 
 export type WebSocketFactory = (url: string) => WebSocketLike;
 
+import { WS_BASE } from "../config/api";
+
 const PEER_ROOM_PREFIX = "pixtel-coop-v27-";
-const DEFAULT_WS_SERVER_URL =
-  import.meta.env?.VITE_WS_URL?.trim() || "ws://127.0.0.1:8787";
+const DEFAULT_WS_SERVER_URL = WS_BASE;
 
 /**
  * Dual-Transport Co-op Network Manager:

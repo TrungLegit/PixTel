@@ -17,11 +17,11 @@ export interface CloudSaveProvider {
   ): Promise<CloudSaveRecord>;
 }
 
+import { API_BASE } from "../config/api";
+
 export interface AccessTokenProvider {
   accessToken(): Promise<string | null>;
 }
-
-const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();

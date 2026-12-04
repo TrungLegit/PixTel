@@ -1,11 +1,11 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { requireApiBase } from "../config/api";
 
 export interface PlayerAccount {
   id: string;
   username: string;
 }
 
-const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.trim() ?? "";
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? "";
 
@@ -41,7 +41,10 @@ export class AccountClient {
     const { data, error } = await this.getClient().auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { username } },
+      options: {
+        data: { username },
+        emailRedirectTo: window.location.origin + import.meta.env.BASE_URL,
+      },
     });
     if (error) throw new Error(this.formatAuthError(error.message));
     if (!data.session) return null;
@@ -112,7 +115,8 @@ export class AccountClient {
   }
 
   private async request<T>(path: string, accessToken: string): Promise<T> {
-    const url = new URL(`${API_BASE}${path}`, window.location.href);
+    const apiBase = requireApiBase();
+    const url = new URL(`${apiBase}${path}`, window.location.href);
     if (
       url.protocol !== "https:" &&
       !isLoopbackHost(window.location.hostname) &&

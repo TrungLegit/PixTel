@@ -39,13 +39,11 @@ export interface GatewaySocialLists {
   blocked: GatewaySocialContact[];
 }
 
+import { API_BASE, WS_BASE } from "../config/api";
+
 export type GatewaySocialAction = "friend_add" | "friend_remove" | "block" | "unblock";
 
-const API_BASE =
-  (typeof import.meta.env === "object" ? import.meta.env.VITE_API_URL ?? "" : "").replace(/\/+$/, "");
-const DEFAULT_WS_SERVER_URL =
-  (typeof import.meta.env === "object" ? import.meta.env.VITE_WS_URL?.trim() : undefined) ||
-  "ws://127.0.0.1:8787";
+const DEFAULT_WS_SERVER_URL = WS_BASE;
 const LAST_SERVER_KEY = "pixtel_last_game_server_v1";
 
 export class GameGatewayClient {
