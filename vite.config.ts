@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -13,9 +14,14 @@ export default defineConfig({
     target: "es2022",
     sourcemap: false,
     rollupOptions: {
+      input: {
+        main: resolve(__dirname, "index.html"),
+        admin: resolve(__dirname, "admin.html"),
+      },
       output: {
         manualChunks(id) {
           if (id.includes("/node_modules/")) return "vendor";
+          if (id.includes("/src/admin/")) return "admin-app";
           if (id.includes("/src/data/")) return "game-data";
           if (id.endsWith("/src/vfx/uiRarityFx.ts")) return "game-graphics";
           if (id.includes("/src/graphics/")) return "game-graphics";
