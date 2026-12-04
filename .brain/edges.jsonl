@@ -102,6 +102,9 @@
 {"created": "2026-12-04T08:34:25.926269+00:00", "dst": "file:docs/TRADE_AND_GUILD_DESIGN.md", "note": "", "schema_version": 1, "src": "decision:20261204083425-phase-3-serverauthoritative-escrow", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:25.926269+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "decision:20261204083425-phase-3-serverauthoritative-escrow", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:25.926269+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "decision:20261204083425-phase-3-serverauthoritative-escrow", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:22.581440+00:00", "dst": "file:docs/OPERATIONS.md", "note": "", "schema_version": 1, "src": "decision:20261204102522-complete-phase-7-liveops", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:22.581440+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "decision:20261204102522-complete-phase-7-liveops", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:22.581440+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "decision:20261204102522-complete-phase-7-liveops", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -186,6 +189,7 @@
 {"created": "2026-12-01T05:57:18.070606+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:docs/DEPLOYMENT.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:27.291905+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:docs/DEPLOYMENT.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:20.175890+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:docs/ITEM_VISUAL_REPORT.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:02.815438+00:00", "dst": "file:docs/LIVEOPS_DESIGN.md", "note": "", "schema_version": 1, "src": "file:docs/OPERATIONS.md", "type": "implements", "weight": 1.0}
 {"created": "2026-12-04T08:34:43.008335+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:docs/PROGRESS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:43.008335+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:docs/PROGRESS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:06.473794+00:00", "dst": "file:docs/PROGRESS.md", "note": "", "schema_version": 1, "src": "file:docs/PROGRESS.md", "type": "relates_to", "weight": 1.0}
@@ -306,6 +310,7 @@
 {"created": "2026-11-29T14:16:29.918582+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:server/accountAuth.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:10.661023+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:server/accountAuth.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T00:51:25.647311+00:00", "dst": "file:server/accountAuth.ts", "note": "", "schema_version": 1, "src": "file:server/accountAuth.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:48.497025+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/attendanceService.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:12:00.551409+00:00", "dst": "bug:20261201061147-serialize-gateway-account-and", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-29T14:13:05.935615+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:27.101447+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
@@ -317,12 +322,16 @@
 {"created": "2026-12-04T08:34:36.659694+00:00", "dst": "file:server/guildService.ts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:36.659694+00:00", "dst": "file:server/tradeService.ts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/net/protocol.ts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-04T10:25:48.891074+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/eventService.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:49.299345+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/giftCodeService.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:30.331104+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:server/guildService.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:30.331104+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/guildService.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:30.331104+00:00", "dst": "file:src/data/guildConfig.ts", "note": "", "schema_version": 1, "src": "file:server/guildService.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:31.970277+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:server/guildVaultAndMissions.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:31.970277+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/guildVaultAndMissions.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:31.970277+00:00", "dst": "file:src/data/guildVaultMissionTypes.ts", "note": "", "schema_version": 1, "src": "file:server/guildVaultAndMissions.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:49.699517+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/mailboxService.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:50.089241+00:00", "dst": "file:server/playerDataRepository.ts", "note": "", "schema_version": 1, "src": "file:server/playerDataError.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:10.154416+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:server/playerDataRepository.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:19.617434+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:server/playerDataRepository.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:37.086167+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:server/playerDataRepository.ts", "type": "relates_to", "weight": 1.0}
@@ -344,6 +353,7 @@
 {"created": "2026-11-25T14:30:28.005224+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "file:src/audio/chiptuneSynth.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T05:53:32.316351+00:00", "dst": "file:src/ui/InventoryModal.ts", "note": "", "schema_version": 1, "src": "file:src/audio/chiptuneSynth.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:24.309317+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/config/api.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:50.498057+00:00", "dst": "file:server/attendanceService.ts", "note": "", "schema_version": 1, "src": "file:src/data/attendanceRewards.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T10:17:25.000886+00:00", "dst": "file:src/data/elements.ts", "note": "", "schema_version": 1, "src": "file:src/data/classes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:13.750121+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/classes.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/classes.ts", "type": "imports", "weight": 1.0}
@@ -361,6 +371,9 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/equipments.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T09:24:41.508788+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/equipments.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T06:00:50.397737+00:00", "dst": "file:src/graphics/paperDoll.ts", "note": "", "schema_version": 1, "src": "file:src/data/equipments.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:50.918615+00:00", "dst": "file:server/eventService.ts", "note": "", "schema_version": 1, "src": "file:src/data/eventDefinitions.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:51.315925+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/data/eventItemCatalog.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:51.701015+00:00", "dst": "file:src/data/eventItemCatalog.ts", "note": "", "schema_version": 1, "src": "file:src/data/eventItems.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/exoticItems.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/gacha.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.507729+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/data/guildConfig.ts", "type": "relates_to", "weight": 1.0}
@@ -593,11 +606,13 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/ui/StorageChestModal.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/ui/TutorialModal.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/ui/WorldMapModal.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-04T10:25:47.773248+00:00", "dst": "file:src/ui/liveOpsController.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T08:34:40.949249+00:00", "dst": "file:src/ui/tradeGuildController.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:46:03.824453+00:00", "dst": "file:style.css", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-29T14:16:29.105926+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:24.753232+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:24.753232+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:52.095602+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/net/attendanceClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:25.269165+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/net/cloudSaveClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:25.269165+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/cloudSaveClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:30.927336+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:src/net/coopClient.ts", "type": "implements", "weight": 1.0}
@@ -606,6 +621,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/net/protocol.ts", "note": "", "schema_version": 1, "src": "file:src/net/coopClient.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T06:23:24.113728+00:00", "dst": "file:src/net/protocol.ts", "note": "", "schema_version": 1, "src": "file:src/net/coopClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T15:26:12.230006+00:00", "dst": "file:src/utils/playerName.ts", "note": "", "schema_version": 1, "src": "file:src/net/coopClient.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-04T10:25:52.501001+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/net/eventClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:24:26.317011+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:21.683953+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:28:34.268460+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
@@ -615,10 +631,12 @@
 {"created": "2026-12-01T08:50:02.109769+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:38.359534+00:00", "dst": "file:src/net/protocol.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:38.359534+00:00", "dst": "file:src/net/tradeClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/gameGatewayClient.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:53.038780+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/net/giftCodeClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:30.732749+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/net/guildClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:30.732749+00:00", "dst": "file:server/guildService.ts", "note": "", "schema_version": 1, "src": "file:src/net/guildClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:30.732749+00:00", "dst": "file:src/ui/GuildModal.ts", "note": "", "schema_version": 1, "src": "file:src/net/guildClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T06:36:15.799447+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:src/net/lootClient.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:53.489729+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/net/mailboxClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:30.712345+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-11-29T14:36:33.020169+00:00", "dst": "decision:20261129143619-guided-quest-progression-and", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T00:57:05.796131+00:00", "dst": "decision:20261201005637-add-hostvalidated-coop-downed", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "relates_to", "weight": 1.0}
@@ -721,6 +739,7 @@
 {"created": "2026-12-04T08:34:27.721210+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/systems/tradeRules.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:27.721210+00:00", "dst": "file:server/tradeService.ts", "note": "", "schema_version": 1, "src": "file:src/systems/tradeRules.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/types/item.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-04T10:25:53.927116+00:00", "dst": "file:src/ui/liveOpsController.ts", "note": "", "schema_version": 1, "src": "file:src/ui/AttendanceModal.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:22.402009+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:src/ui/ChatPanel.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:28:35.442605+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:src/ui/ChatPanel.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:38.771997+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/ui/ChatPanel.ts", "type": "relates_to", "weight": 1.0}
@@ -774,6 +793,7 @@
 {"created": "2026-11-26T15:26:11.300716+00:00", "dst": "file:src/utils/playerName.ts", "note": "", "schema_version": 1, "src": "file:src/ui/DialogueModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/uiRarityFx.ts", "note": "", "schema_version": 1, "src": "file:src/ui/DialogueModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T08:04:57.372112+00:00", "dst": "file:src/vfx/uiRarityFx.ts", "note": "", "schema_version": 1, "src": "file:src/ui/DialogueModal.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:54.399222+00:00", "dst": "file:src/ui/liveOpsController.ts", "note": "", "schema_version": 1, "src": "file:src/ui/EventModal.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:31.571501+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:src/ui/ForgeModal.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-11-29T14:13:29.996650+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:src/ui/ForgeModal.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/ui/ForgeModal.ts", "type": "imports", "weight": 1.0}
@@ -896,6 +916,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfxTypes.ts", "note": "", "schema_version": 1, "src": "file:src/ui/ItemReviewTooltip.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/uiRarityFx.ts", "note": "", "schema_version": 1, "src": "file:src/ui/ItemReviewTooltip.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T08:04:54.798666+00:00", "dst": "file:src/vfx/uiRarityFx.ts", "note": "", "schema_version": 1, "src": "file:src/ui/ItemReviewTooltip.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:55.384416+00:00", "dst": "file:src/ui/liveOpsController.ts", "note": "", "schema_version": 1, "src": "file:src/ui/MailboxModal.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/ui/MobileTouchUI.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/MobileTouchUI.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T01:02:31.386549+00:00", "dst": "decision:20261201010033-add-additive-solo-trials", "note": "", "schema_version": 1, "src": "file:src/ui/QuestJournalModal.ts", "type": "relates_to", "weight": 1.0}
@@ -933,6 +954,7 @@
 {"created": "2026-11-25T04:21:28.082906+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/WorldMapModal.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/WorldMapModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T08:43:59.977567+00:00", "dst": "file:src/ui/WorldMapModal.ts", "note": "", "schema_version": 1, "src": "file:src/ui/WorldMapModal.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:54.976158+00:00", "dst": "file:src/ui/MailboxModal.ts", "note": "", "schema_version": 1, "src": "file:src/ui/liveOpsStyles.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:33.738672+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/ui/tradeGuildController.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:33.738672+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/tradeGuildController.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:33.738672+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:src/ui/tradeGuildController.ts", "type": "relates_to", "weight": 1.0}
@@ -1350,6 +1372,10 @@
 {"created": "2026-12-04T08:34:29.952822+00:00", "dst": "file:supabase/tests/rls.test.sql", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204101000_phase3_guilds_core.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:31.549231+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204102000_phase3_guild_vault_missions.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:31.549231+00:00", "dst": "file:supabase/tests/rls.test.sql", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204102000_phase3_guild_vault_missions.sql", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:26:15.430223+00:00", "dst": "decision:20261204102522-complete-phase-7-liveops", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204110000_phase7_mailbox.sql", "type": "implements", "weight": 1.0}
+{"created": "2026-12-04T10:26:15.832895+00:00", "dst": "decision:20261204102522-complete-phase-7-liveops", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204111000_phase7_attendance.sql", "type": "implements", "weight": 1.0}
+{"created": "2026-12-04T10:26:16.257408+00:00", "dst": "decision:20261204102522-complete-phase-7-liveops", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204112000_phase7_events.sql", "type": "implements", "weight": 1.0}
+{"created": "2026-12-04T10:26:16.700316+00:00", "dst": "decision:20261204102522-complete-phase-7-liveops", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204113000_phase7_giftcodes.sql", "type": "implements", "weight": 1.0}
 {"created": "2026-12-01T05:57:16.132070+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/seed.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:16.670272+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:20.967128+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "relates_to", "weight": 1.0}
@@ -1427,6 +1453,7 @@
 {"created": "2026-12-01T08:55:01.293821+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:42.634689+00:00", "dst": "file:tests/phase3Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T06:35:27.695202+00:00", "dst": "file:tests/phase4Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-04T10:25:48.140572+00:00", "dst": "file:tests/phase7Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-04T06:36:17.551758+00:00", "dst": "file:tests/phase4MigrationTests.ts", "note": "", "schema_version": 1, "src": "file:tests/fixtures/legacySaves.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:34.698189+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:tests/phase3GuildCoreTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:34.698189+00:00", "dst": "file:server/guildService.ts", "note": "", "schema_version": 1, "src": "file:tests/phase3GuildCoreTests.ts", "type": "relates_to", "weight": 1.0}
@@ -1448,6 +1475,11 @@
 {"created": "2026-12-04T06:36:17.118849+00:00", "dst": "file:tests/phase4Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase4LootServerTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T06:35:27.182755+00:00", "dst": "file:tests/phase4Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase4MigrationTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T06:35:26.610626+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase4Tests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:57.125998+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase7AttendanceTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:57.671421+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase7EventsTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:58.096677+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase7GiftCodeTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:58.662842+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase7MailboxTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-04T10:25:59.082843+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase7UiTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:44.600576+00:00", "dst": "file:package.json", "note": "", "schema_version": 1, "src": "file:tsconfig.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:17.126254+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:tsconfig.server.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:32:49.178256+00:00", "dst": "bug:20261201013244-avoid-a-circular-graphics", "note": "", "schema_version": 1, "src": "file:vite.config.ts", "type": "relates_to", "weight": 1.0}

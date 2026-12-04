@@ -27,7 +27,12 @@
   - Phối hợp **Phản Ứng Nguyên Tố Kép 9 Hệ** chéo giữa các thành viên, chia sẻ thắp **Trụ Sắc Màu**, ưu tiên kéo aggro cho khiên **Prism Knight**, **Dịch Chuyển nhanh tới đồng đội** ngay trên khung Tổ Đội HUD và nhận **100% XP + Vật phẩm rơi riêng (Instanced Loot)** cho từng người.
 - **Tài khoản & Cloud Save (Phase 1):** Đăng nhập email bằng Supabase Auth, username duy nhất, save được đồng bộ qua API server; vẫn có thể chơi Guest/offline. Save local cũ được giữ lại để người chơi chủ động nhập vào tài khoản. Cần cấu hình Supabase và server theo [hướng dẫn triển khai](docs/DEPLOYMENT.md); không đưa service-role key vào frontend.
 - **Gateway công cộng & Chat (Phase 2 — nền tảng đã triển khai):** Có 5 shard Aethel với tên riêng, tối đa 50 người/shard; mỗi MapId được chia thành instance do server cấp, tối đa 20 người/instance. Presence và chat Khu Vực chỉ hiển thị trong cùng shard/map/instance; chat Thế Giới vẫn dùng chung shard. Danh sách cập nhật số người online và trạng thái mỗi 15 giây. Luồng tài khoản là đăng nhập → chọn shard → kết nối → chọn Class/bắt đầu; Gateway từ chối khi shard đã đầy. Chat trong game luôn hiện để giải thích trạng thái, nhận click/nhập liệu riêng và vẫn dùng được khi mở modal như Túi Đồ: Thế Giới/Khu Vực/Thì Thầm cần đăng nhập và vào Gateway; Tổ Đội dùng phòng Co-op P2P hoặc WebSocket. Tin nhắn không gửi được sẽ báo nguyên nhân thay vì bị bỏ im lặng. Lệnh chat: `/friends`, `/blocked`, `/friend <tên>`, `/unfriend <tên>`, `/block <tên>`, `/unblock <tên>`, `/report <tên> <lý do>`; moderator dùng `MAINTENANCE_TOKEN` để gọi endpoint mute có thời hạn. Guild chat chờ Phase 3; migration social/RLS cần chạy và nghiệm thu trên Supabase thật.
-- **Phase 4 — MapRegistry (đang triển khai):** Catalog data-driven mô tả 5 vùng cũ và 4 map mở rộng; portal hai chiều chuyển solo giữa thế giới cũ và `WorldMap(mapId)` riêng, kiểm tra cấp, cảnh báo độ khó và hiện màn chuyển map. Map mở rộng tải camp quái theo dải cấp, boss encounter từ archetype có sẵn, mỏ, rương và waypoint hồi sinh riêng; waypoint được lưu theo map, còn Town bảo vệ khỏi damage trong đúng biome an toàn. Bản đồ [M] lưu MapId đã khám phá, hiển thị độ khó/yêu cầu cấp, chặn fast travel tới vùng chưa khám phá hoặc chưa đủ cấp, và có nút chạm cỡ lớn. Save V2 cũ vẫn về Town, Save V3 cũ suy map theo tọa độ. Gateway v2 hiện chấp nhận toàn bộ catalog và phân tách presence/chat theo instance; còn thiếu drop server-authoritative đa nguồn, độc quyền/pity, xuất dữ liệu và một số test migration/loot. Chạy `npm run export:map-drops` để xuất metadata hiện tại; nguồn asset xem [docs/ASSET_SOURCES.md](docs/ASSET_SOURCES.md).
+- **Phase 4 — MapRegistry (hoàn tất `15/15`):** Catalog data-driven 9 vùng (`town` + 8 map chiến đấu `meadow`, `beach`, `quartz`, `marsh`, `amber`, `volcano`, `ruins`, `ice_cave`), portal hai chiều, bản đồ `[M]` fast travel & discovery, Gateway v2 cô lập instance (`<= 20` người/instance), loot/pity server-authoritative (`9×4` nguồn, `84` bảng, `0` lỗi) và xuất dữ liệu qua `npm run export:map-drops` (`public/data/map-drops.json` / `.csv`); nguồn asset xem [docs/ASSET_SOURCES.md](docs/ASSET_SOURCES.md).
+- **Phase 3 — Giao dịch Escrow 2 chiều & Bang Hội (`[G]`/`[K]` — hoàn tất `10/10`):** Giao dịch escrow chống nhân bản (`offerRevision`, rớt mạng `30s`, `WS_PROTOCOL_VERSION = 3`, `save_sync`), bang hội 4 vai trò (`[TAG]` trên đầu nhân vật, Kho Bang, Nhiệm Vụ Tuần `UTC+7`, BXH & chat Bang cô lập).
+- **Phase 7 — LiveOps: Hòm Thư `[L]`, Điểm Danh `UTC+7` `[O]`, Sự Kiện & Gift Code `[N]` (hoàn tất `10/10`):**
+  - **Hòm Thư bền vững (`[L]` · `L·THƯ`):** Nhận thư & quà từ Điểm danh / Sự kiện / Gift Code / Hệ thống với kiểm tra sức chứa Túi đồ (`40..80` ô); khi túi đầy, phần dư được giữ nguyên an toàn trong `player_mailbox` (`partialClaim`) và tự động đồng bộ `save_sync`.
+  - **Điểm Danh 7 Ngày `UTC+7` (`[O]` · `O·Đ.DANH`):** Chốt lịch theo đồng hồ máy chủ `Asia/Ho_Chi_Minh` (`00:00 UTC+7`), bỏ qua mọi đồng hồ máy khách, phần thưởng ngày 3 & ngày 7 tự chọn trang bị đúng Class và hỗ trợ **Điểm danh bù** tốn Vàng gửi thẳng vào Hòm Thư.
+  - **Sự Kiện Live (`[N]` · `N·S.KIỆN`) & Gift Code:** Tiến độ nhiệm vụ (`kill_enemies`, `defeat_boss`, `mine_resources`, `trigger_reactions`, `complete_coop`) **chỉ máy chủ tự đếm** qua các hook thực chiến; hỗ trợ mốc điểm, Cửa Hàng Sự Kiện giới hạn tồn kho + 4 vật phẩm độc quyền không thể giao dịch, kèm đổi Gift Code giới hạn tần suất (`429 Retry-After`) & bảng điều hành admin (`MAINTENANCE_TOKEN`) trong [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ---
 
@@ -123,6 +128,8 @@ Ngoài ra bản đồ còn có **12 Trại Quái** (diệt sạch mở khóa Rư
 | `F` | Nút **`🖐 [F]`** | Tương tác (NPC, Đài Chuyển Chức, Trụ Sắc Màu, Bia Ký, Rương, Nhặt đồ) |
 | `1` `2` `3` `4` | Chạm thanh Hotbar dưới đáy | Dùng nhanh bình thuốc Máu / Thể Lực / Công Kích / Hộ Thuẫn & Dầu Phủ |
 | `P` | Nút **`P·COOP`** trên HUD | Mở phòng **Tổ Đội Co-op Online 2–4 Người** (WebRTC P2P / WebSocket) |
+| `G` / `K` | Nút **`G·BANG`** / **`K·GACHA`** | Mở **Bang Hội & Kho Bang** (`[G]`) hoặc **Rương Gacha Theo Mùa** (`[K]`) |
+| `L` / `O` / `N` | **`L·THƯ`** / **`O·Đ.DANH`** / **`N·S.KIỆN`** | Mở **Hòm Thư** (`[L]`), **Điểm Danh 7 Ngày UTC+7** (`[O]`) và **Sự Kiện & Gift Code** (`[N]`) |
 | `I` hoặc `B` | Nút **`I·TÚI`** | Mở / Đóng **Túi Đồ, Trang Bị & Điểm Tiềm Năng** |
 | `J` | Nút **`J·SỔ`** | Mở / Đóng **Sổ Nhiệm Vụ & Biên Niên Sử Aethel-16** |
 | `M` | Nút **`M·MAP`** / Minimap | Mở / Đóng **Bản Đồ Thế Giới & Dịch Chuyển Nhanh** |
@@ -194,36 +201,58 @@ PixTel/
 │   └── licenses/
 │       └── Pixelify-Sans-OFL.txt
 ├── server/
-│   ├── coopServer.ts            # REST API, health/status và Dedicated WebSocket server
-│   └── playerDataRepository.ts  # Interface + Supabase adapter cho dữ liệu tài khoản/save
+│   ├── coopServer.ts            # REST API, health/status, LiveOps admin/player routes & Dedicated WS Server
+│   ├── playerDataRepository.ts  # Interface + Supabase adapter cho tài khoản/save, Trade, Guild & LiveOps
+│   ├── tradeService.ts          # Giao dịch Escrow 2 chiều chống nhân bản & hồi phục sau restart
+│   ├── guildService.ts          # Bang hội, 4 vai trò, xếp hạng & chat Bang cô lập
+│   ├── guildVaultAndMissions.ts # Kho Bang hội & Nhiệm vụ tuần UTC+7
+│   ├── mailboxService.ts        # Hòm Thư bền vững, nhận từng phần an toàn khi đầy túi
+│   ├── attendanceService.ts     # Điểm danh 7 ngày UTC+7, phần thưởng theo Class & điểm danh bù
+│   ├── eventService.ts          # Sự kiện Live, đếm hành động phía server, mốc & shop giới hạn
+│   └── giftCodeService.ts       # Gift Code giới hạn tần suất (429), điều kiện & bulk/CSV admin
 ├── supabase/
-│   ├── migrations/              # Schema, RLS và RPC lưu save có version/idempotency
-│   ├── tests/                   # Kiểm thử cách ly RLS
+│   ├── migrations/              # Schema, RLS & RPC (Auth/Save, Gateway, Loot/Pity, Phase 3 Trade/Guild, Phase 7 LiveOps)
+│   ├── tests/                   # Kiểm thử cách ly RLS pgTAP (plan(86))
 │   └── seed.sql                 # Dữ liệu app settings ban đầu
-├── docs/DEPLOYMENT.md           # Hướng dẫn triển khai, secrets, backup và khôi phục
+├── docs/
+│   ├── DEPLOYMENT.md            # Hướng dẫn triển khai, secrets, backup và khôi phục
+│   ├── LIVEOPS_DESIGN.md        # Đặc tả kiến trúc Phase 7 (Mailbox, Attendance UTC+7, Events, Gift Codes)
+│   └── OPERATIONS.md            # Sổ tay vận hành LiveOps (`MAINTENANCE_TOKEN`, Events, Gift Codes, Audit)
 ├── docs/media/                  # Video MP4, GIF demo & 6 ảnh màn hình PIXTEL v2.7
 ├── scripts/
 │   ├── check-secrets.mjs        # Quét credential pattern trong tracked files
 │   ├── verify-restore.ps1       # Giải mã và thử restore backup vào DB dùng một lần
 │   └── extract_enemy_sprites.py # Pipeline trích & sinh atlas quái 4 hướng 122 frame
 ├── tests/
-│   └── featureTests.ts          # Feature tests tự động (9 Elements, Class Locks, Hidden Relics, Mobile, Co-op & Cloud Save)
+│   ├── featureTests.ts          # Bộ test hợp nhất (Phase 1–4, Phase 3 Trade/Guild, Phase 7 LiveOps — 106 suites)
+│   ├── phase7Tests.ts           # Bộ E2E LiveOps (trùng lặp, gian lận giờ, đua tranh, túi đầy 40/80)
+│   └── phase7*Tests.ts          # Các suite unit/integration cho Mailbox, Attendance, Events, Gift Codes & UI
 └── src/
-    ├── main.ts                  # Khởi chạy font offline, Canvas, Mobile/Co-op modal & Service Worker
-    ├── game.ts                  # Vòng lặp 60FPS (480×270), Auto-Aim, đồng bộ Co-op, Dual-Grid & Input
+    ├── main.ts                  # Khởi chạy font offline, Canvas, lazy modal controllers & Service Worker
+    ├── game.ts                  # Vòng lặp 60FPS (480×270), Auto-Aim, đồng bộ Co-op, LiveOps & Input
     ├── net/
-    │   ├── protocol.ts          # Giao thức Co-op (mã phòng 6 ký tự, trạng thái đồng đội, hit/loot/reaction)
+    │   ├── protocol.ts          # Giao thức Co-op & Gateway WS v3 (save_sync, guild_event, loot, trade)
     │   ├── coopClient.ts        # Dual transport client: WebRTC P2P (PeerJS) + WebSocket Server
     │   ├── accountClient.ts     # Supabase Auth session và API tài khoản
-    │   └── cloudSaveClient.ts   # HTTP client cho cloud save/import
+    │   ├── cloudSaveClient.ts   # HTTP client cho cloud save/import
+    │   ├── tradeClient.ts       # Client giao dịch Escrow WS/HTTP
+    │   ├── guildClient.ts       # Client Bang Hội, Kho Bang, Nhiệm Vụ & BXH
+    │   ├── mailboxClient.ts     # Client Hòm Thư với Idempotency UUID & save_sync
+    │   ├── attendanceClient.ts  # Client Điểm Danh 7 Ngày UTC+7 & điểm danh bù
+    │   ├── eventClient.ts       # Client Sự Kiện Live & Cửa Hàng Sự Kiện
+    │   └── giftCodeClient.ts    # Client đổi Gift Code & quản trị hàng loạt
     ├── assets/                  # Sprite atlases PNG/JSON (Hero Paper-Doll, Icons, 122-frame Enemies)
     ├── audio/
     │   └── chiptuneSynth.ts     # Bộ tổng hợp SFX 8-bit/16-bit bằng Web Audio API
     ├── data/
+    │   ├── attendanceRewards.ts # Lịch điểm danh 7 ngày UTC+7 & quà theo Class
     │   ├── classes.ts           # Cấu hình 4 Class & bộ chiêu thức
     │   ├── elements.ts          # 9 Nguyên Tố & Ma trận 28 phản ứng theo cặp + Khúc Xạ Cầu Vồng
     │   ├── enemies.ts           # 12 loại quái/boss phụ + 4 Boss (Xing Warden, Blight Prism, Gilded Null, The Eraser)
     │   ├── equipments.ts        # Trang bị 5 ô khóa theo Class & bộ chỉ số Set Bonus
+    │   ├── eventDefinitions.ts  # Schema Sự Kiện Live, validator JSON & SAMPLE_FESTIVAL_EVENT
+    │   ├── eventItemCatalog.ts  # Vật phẩm độc quyền Sự Kiện (`eventOnly`, `tradable: false`)
+    │   ├── eventItems.ts        # Helper tra cứu vật phẩm sự kiện & tính khả dụng giao dịch
     │   ├── hiddenItems.ts       # 8 Cổ Vật Ẩn (4 craft_only + 4 boss_only) & nội tại đặc biệt
     │   ├── items.ts             # Kho đồ, khóa vũ khí Class, Shop Mira & scaling +0..+10
     │   ├── lootTables.ts        # Tỷ lệ rơi đồ quái & Boss
@@ -254,6 +283,10 @@ PixTel/
     │   ├── HUD.ts               # Thanh HP/XP, Tổ Đội Co-op, Minimap, Quest Tracker & Hotbar
     │   ├── InventoryModal.ts    # Túi đồ, Preview Hero 3D, Tiềm Năng & Bán Nhanh
     │   ├── ItemReviewTooltip.ts # Khung xem trước trang bị 5 tầng phẩm chất, Tap-to-Inspect & che ??? đồ ẩn
+    │   ├── MailboxModal.ts      # Giao diện Hòm Thư 16-bit, nhận quà & cảnh báo đầy túi [L]
+    │   ├── AttendanceModal.ts   # Giao diện Điểm Danh 7 Ngày UTC+7 & điểm danh bù [O]
+    │   ├── EventModal.ts        # Giao diện Sự Kiện Live, Cửa Hàng Sự Kiện & nhập Gift Code [N]
+    │   ├── liveOpsController.ts # Lazy controller cho Mailbox, Attendance & Event/GiftCode modals
     │   ├── MobileTouchUI.ts     # Điều khiển Twin-Stick Joystick trái & cụm nút chiến đấu đa điểm phải
     │   ├── QuestJournalModal.ts # Sổ Nhiệm Vụ [J] & Bia Ký Aethel-16
     │   ├── TutorialModal.ts     # Cẩm Nang Tân Thủ 5 Tab & Ma trận Nguyên Tố [H]

@@ -318,6 +318,7 @@ export async function runPhase7MailboxTests(): Promise<string[]> {
     assert.ok(currentAfter2);
     const trimmed1: SaveDataV3 = {
       ...currentAfter2.save,
+      version: 3,
       bag: currentAfter2.save.bag.slice(0, 39),
     };
     await store.setSave(userId, trimmed1, currentAfter2.version);
@@ -338,6 +339,7 @@ export async function runPhase7MailboxTests(): Promise<string[]> {
     assert.ok(currentAfter3);
     const trimmed2: SaveDataV3 = {
       ...currentAfter3.save,
+      version: 3,
       bag: currentAfter3.save.bag.slice(0, 39),
     };
     await store.setSave(userId, trimmed2, currentAfter3.version);

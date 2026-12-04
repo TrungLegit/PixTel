@@ -44,7 +44,7 @@ Work order: Phase 4 → Phase 3 → Phase 7 → Phase 6. Existing Phase 1, 2, an
 - [x] Implement rate-limited gift-code redemption, eligibility/expiry/redemption constraints, audit logs, clear errors, and mailbox rewards.
 - [x] Add authenticated gift-code bulk create/export/disable administration.
 - [x] Add focused duplicate-claim, clock tampering, concurrency, exhausted-code, and full-inventory tests.
-- [ ] Document operational setup and update the main README and development log.
+- [x] Document operational setup and update the main README and development log.
 
 ## Phase 6 — Wiki
 
