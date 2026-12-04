@@ -338,7 +338,7 @@ export function startCoopServer(
         respond(res, 403, { error: "Origin is not allowed." });
         return;
       }
-      res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
       res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key");
       res.writeHead(204).end();
       return;
@@ -686,6 +686,14 @@ export function startCoopServer(
     server: httpServer,
     maxPayload: 64 * 1024,
     perMessageDeflate: false,
+    verifyClient: ({ origin, req }, callback) => {
+      const headerOrigin = origin ?? req.headers.origin;
+      if (typeof headerOrigin === "string" && !allowedOrigins.has(headerOrigin)) {
+        callback(false, 403, "Origin is not allowed.");
+        return;
+      }
+      callback(true);
+    },
   });
 
   const sendTo = (ws: WebSocket, msg: WsServerToClientMsg) => {
