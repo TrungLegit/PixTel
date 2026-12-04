@@ -1,6 +1,6 @@
 begin;
 
-select plan(10);
+select plan(20);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -30,6 +30,18 @@ insert into public.chat_reports (reporter_id, reported_user_id, reason)
 values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'test report');
 insert into public.chat_mutes (user_id, expires_at, reason)
 values ('00000000-0000-0000-0000-000000000002', now() + interval '1 hour', 'test mute');
+insert into public.user_roles (user_id, role)
+values ('00000000-0000-0000-0000-000000000001', 'admin');
+insert into public.player_bans (user_id, reason)
+values ('00000000-0000-0000-0000-000000000002', 'test ban');
+insert into public.mailbox_messages (recipient_user_id, sender_name, mail_type, subject, body, attachments)
+values
+  ('00000000-0000-0000-0000-000000000001', 'System', 'reward', 'Alpha Gift', 'Reward for alpha', '[]'::jsonb),
+  ('00000000-0000-0000-0000-000000000002', 'System', 'reward', 'Beta Gift', 'Reward for beta', '[]'::jsonb);
+insert into public.admin_audit_logs (actor_user_id, actor_username, actor_role, action, target_type, details)
+values ('00000000-0000-0000-0000-000000000001', 'AlphaTest', 'admin', 'ban_player', 'player', '{}'::jsonb);
+insert into public.system_events (severity, category, message)
+values ('warn', 'suspicious_activity', 'test anomaly');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
@@ -51,6 +63,55 @@ select throws_ok(
   null,
   'Alpha cannot insert a save for Beta'
 );
+select is(
+  (select count(*)::integer from public.mailbox_messages),
+  1,
+  'Alpha can read only their own mailbox messages'
+);
+select throws_ok(
+  $$insert into public.mailbox_messages (recipient_user_id, sender_name, mail_type, subject, body, attachments)
+    values ('00000000-0000-0000-0000-000000000001', 'Self', 'reward', 'Fake', 'Fake', '[]'::jsonb)$$,
+  '42501',
+  null,
+  'Clients cannot insert mailbox messages directly'
+);
+select throws_ok(
+  $$update public.mailbox_messages set claimed_at = null$$,
+  '42501',
+  null,
+  'Clients cannot mutate mailbox messages directly'
+);
+select throws_ok(
+  $$select * from public.user_roles$$,
+  '42501',
+  null,
+  'Clients cannot read or tamper with user_roles directly'
+);
+select throws_ok(
+  $$insert into public.user_roles (user_id, role)
+    values ('00000000-0000-0000-0000-000000000002', 'admin')$$,
+  '42501',
+  null,
+  'Clients cannot self-assign admin role'
+);
+select throws_ok(
+  $$select * from public.player_bans$$,
+  '42501',
+  null,
+  'Clients cannot read player_bans directly'
+);
+select throws_ok(
+  $$select * from public.admin_audit_logs$$,
+  '42501',
+  null,
+  'Clients cannot read admin_audit_logs directly'
+);
+select throws_ok(
+  $$select * from public.system_events$$,
+  '42501',
+  null,
+  'Clients cannot read system_events directly'
+);
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
 select is(
@@ -62,6 +123,11 @@ select is(
   (select count(*)::integer from public.profiles),
   1,
   'Profile rows are isolated by auth.uid()'
+);
+select is(
+  (select count(*)::integer from public.mailbox_messages where recipient_user_id = '00000000-0000-0000-0000-000000000001'),
+  0,
+  'Beta cannot read Alpha mailbox messages'
 );
 select throws_ok(
   $$select * from public.player_relationships$$,
@@ -92,6 +158,11 @@ select is(
   (select count(*)::integer from public.player_saves),
   2,
   'Trusted game server can read cloud saves'
+);
+select is(
+  (select count(*)::integer from public.mailbox_messages),
+  2,
+  'Trusted game server can read all mailbox messages'
 );
 
 select * from finish();

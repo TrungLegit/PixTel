@@ -28,6 +28,13 @@ import { EQUIP_SLOTS, type ClassId, type EquipSlot, type InfusableElement } from
 import { MAP_CATALOG } from "../src/data/maps";
 import type { MapId } from "../src/data/types";
 import { GAME_SERVERS } from "./serverConfig";
+import {
+  GameManagementService,
+  SlidingWindowRateLimiter,
+  type ServerRuntimeBridge,
+} from "./adminService";
+import { detectSaveAnomalies } from "./mailboxService";
+import type { AdminSendRewardRequest, StaffRole } from "../src/net/mailboxTypes";
 
 interface ConnectedPeer {
   id: string;
@@ -36,6 +43,7 @@ interface ConnectedPeer {
   roomCode: string | null;
   gateway: GatewaySession | null;
   lastRoomChatAt: number;
+  alive: boolean;
 }
 
 interface GatewaySession {
@@ -63,6 +71,7 @@ interface CoopRoom {
 export interface RunningCoopServer {
   port: number;
   rooms: Map<string, CoopRoom>;
+  management?: GameManagementService;
   close: () => Promise<void>;
 }
 
@@ -73,6 +82,8 @@ export interface CoopServerOptions {
   trustProxy?: boolean;
   version?: string;
   maintenanceToken?: string;
+  bootstrapAdminIds?: string[];
+  bootstrapModeratorIds?: string[];
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -273,18 +284,87 @@ export function startCoopServer(
   );
   const trustProxy = options.trustProxy ?? process.env.TRUST_PROXY === "1";
   const version = options.version ?? process.env.npm_package_version ?? "0.0.0";
+  const startedAt = Date.now();
   const maxCharacters = Math.min(3, Math.max(1, Number(process.env.MAX_CHARACTERS_PER_ACCOUNT) || 1));
   const rooms = new Map<string, CoopRoom>();
   const gatewayPeers = new Set<ConnectedPeer>();
   const pendingGatewayUsers = new Map<string, string>();
   const chatHistory = new Map<string, GatewayChatMessage[]>();
   const reportLimits = new Map<string, { startedAt: number; count: number }>();
+  const ipApiLimiter = new SlidingWindowRateLimiter(300, 60_000);
+  const mailboxLimiter = new SlidingWindowRateLimiter(40, 60_000);
+  const adminLimiter = new SlidingWindowRateLimiter(120, 60_000);
   const bannedWords = (process.env.CHAT_BANNED_WORDS ?? "")
     .split(",")
     .map((word) => word.trim())
     .filter(Boolean)
     .slice(0, 100);
   let nextSeq = 1;
+  let wssRef: WebSocketServer | null = null;
+  let leaveGatewayRef: ((peer: ConnectedPeer) => void) | null = null;
+
+  const clientIp = (req: http.IncomingMessage): string => {
+    if (trustProxy) {
+      const fwd = req.headers["x-forwarded-for"];
+      if (typeof fwd === "string" && fwd.trim()) return fwd.split(",")[0].trim().slice(0, 64);
+    }
+    return req.socket.remoteAddress ?? "unknown";
+  };
+
+  const runtimeBridge: ServerRuntimeBridge = {
+    startedAt,
+    version,
+    getOnlineGatewayUsers: () =>
+      Array.from(gatewayPeers).flatMap((peer) =>
+        peer.gateway
+          ? [{
+              userId: peer.gateway.userId,
+              username: peer.gateway.username,
+              serverId: peer.gateway.serverId,
+              mapId: peer.gateway.mapId,
+              instanceId: peer.gateway.instanceId,
+            }]
+          : []
+      ),
+    getActiveCoopRoomCount: () => rooms.size,
+    getWsConnectionCount: () => wssRef?.clients.size ?? 0,
+    notifyUserMail: (userId, notification) => {
+      let sent = false;
+      for (const peer of gatewayPeers) {
+        if (peer.gateway?.userId === userId && peer.ws.readyState === WebSocket.OPEN) {
+          peer.ws.send(JSON.stringify({ op: "gateway_mail_notify", notification }));
+          sent = true;
+        }
+      }
+      return sent;
+    },
+    kickOnlineUser: (userId, reason) => {
+      let kicked = 0;
+      for (const peer of Array.from(gatewayPeers)) {
+        if (peer.gateway?.userId === userId) {
+          if (peer.ws.readyState === WebSocket.OPEN) {
+            peer.ws.send(JSON.stringify({ op: "gateway_kicked", reason }));
+            peer.ws.close(4003, reason.slice(0, 120));
+          }
+          leaveGatewayRef?.(peer);
+          kicked += 1;
+        }
+      }
+      return kicked;
+    },
+    applyLiveMute: (userId, expiresAt) => {
+      for (const peer of gatewayPeers) {
+        if (peer.gateway?.userId === userId) peer.gateway.mutedUntil = expiresAt;
+      }
+    },
+  };
+
+  const management = repository
+    ? new GameManagementService(repository, runtimeBridge, {
+        bootstrapAdminIds: options.bootstrapAdminIds,
+        bootstrapModeratorIds: options.bootstrapModeratorIds,
+      })
+    : undefined;
 
   const respond = (res: http.ServerResponse, status: number, body: unknown) => {
     res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
@@ -323,6 +403,8 @@ export function startCoopServer(
   const handleHttp = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
     const origin = req.headers.origin;
     const originAllowed = typeof origin !== "string" || allowedOrigins.has(origin);
     const requestUrl = new URL(req.url ?? "/", "http://localhost");
@@ -346,6 +428,14 @@ export function startCoopServer(
     if (isApiRequest && !originAllowed) {
       respond(res, 403, { error: "Origin is not allowed." });
       return;
+    }
+    if (isApiRequest) {
+      const ipCheck = ipApiLimiter.consume(clientIp(req));
+      if (!ipCheck.allowed) {
+        res.setHeader("Retry-After", String(ipCheck.retryAfterSec));
+        respond(res, 429, { error: "Quá nhiều yêu cầu từ địa chỉ này. Vui lòng thử lại sau." });
+        return;
+      }
     }
 
     const secureRequest =
@@ -431,7 +521,49 @@ export function startCoopServer(
           return;
         }
         const removed = await repository.cleanupExpiredIdempotencyKeys();
-        respond(res, 200, { removed });
+        const removedMails = (await repository.cleanupExpiredMailboxMessages?.()) ?? 0;
+        respond(res, 200, { removed, removedMails });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/internal/mailbox/deliver") {
+        if (!hasMaintenanceAccess(req)) {
+          respond(res, 401, { error: "Không có quyền gửi thư hệ thống." });
+          return;
+        }
+        if (!management) {
+          respond(res, 503, { error: "Hệ thống Hòm Thư chưa sẵn sàng." });
+          return;
+        }
+        const body: unknown = await readRequestBody(req, 16_384);
+        if (!isRecord(body)) {
+          respond(res, 400, { error: "Payload gửi thư không hợp lệ." });
+          return;
+        }
+        let recipientUserId = typeof body.recipientUserId === "string" ? body.recipientUserId.trim() : "";
+        if (!recipientUserId && typeof body.recipientUsername === "string" && body.recipientUsername.trim()) {
+          const contact = await repository.findUserIdByUsername?.(body.recipientUsername.trim());
+          if (!contact) {
+            respond(res, 404, { error: "Không tìm thấy người chơi nhận thư." });
+            return;
+          }
+          recipientUserId = contact.userId;
+        }
+        if (!recipientUserId) {
+          respond(res, 400, { error: "Cần cung cấp recipientUserId hoặc recipientUsername." });
+          return;
+        }
+        const delivered = await management.deliverMailToPlayer({
+          recipientUserId,
+          senderName: typeof body.senderName === "string" ? body.senderName : "Hệ Thống PIXTEL",
+          mailType: (typeof body.mailType === "string" ? body.mailType : "system") as "system",
+          subject: typeof body.subject === "string" ? body.subject : "",
+          body: typeof body.body === "string" ? body.body : "",
+          attachments: body.attachments,
+          sourceType: typeof body.sourceType === "string" ? body.sourceType : "system",
+          sourceRef: typeof body.sourceRef === "string" ? body.sourceRef : null,
+          expiresInDays: typeof body.expiresInDays === "number" ? body.expiresInDays : undefined,
+        });
+        respond(res, delivered.duplicate ? 200 : 201, delivered);
         return;
       }
       if (req.method === "POST" && path === "/api/internal/chat/mutes") {
@@ -473,8 +605,33 @@ export function startCoopServer(
         respond(res, 401, { error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
         return;
       }
+      const activeBan = await repository.getActiveBan?.(context.userId);
+      if (activeBan) {
+        await management?.recordSystemEvent({
+          severity: "warn",
+          category: "auth",
+          message: `Tài khoản bị khóa (${context.username}) cố truy cập ${req.method} ${path}.`,
+          userId: context.userId,
+          username: context.username,
+          metadata: { reason: activeBan.reason, expiresAt: activeBan.expiresAt },
+        });
+        respond(res, 403, {
+          error: activeBan.expiresAt
+            ? `Tài khoản đang bị tạm khóa tới ${activeBan.expiresAt}: ${activeBan.reason}`
+            : `Tài khoản đã bị khóa vĩnh viễn: ${activeBan.reason}`,
+          banned: true,
+          banReason: activeBan.reason,
+          banExpiresAt: activeBan.expiresAt,
+        });
+        return;
+      }
       if (req.method === "GET" && path === "/api/me") {
-        respond(res, 200, { id: context.userId, username: context.username });
+        const role = (await management?.resolveStaffRole(context.userId)) ?? "player";
+        respond(res, 200, {
+          id: context.userId,
+          username: context.username,
+          ...(role !== "player" ? { role } : {}),
+        });
         return;
       }
       if (path === "/api/social" && (req.method === "GET" || req.method === "POST")) {
@@ -619,6 +776,18 @@ export function startCoopServer(
           respond(res, 400, { error: "Idempotency-Key phải là UUID hợp lệ." });
           return;
         }
+        const previousRecord = await repository.getSave(context.userId, characterSlot);
+        const anomalies = detectSaveAnomalies(previousRecord?.save ?? null, save, body);
+        for (const anomaly of anomalies) {
+          await management?.recordSystemEvent({
+            severity: anomaly.severity,
+            category: "suspicious_activity",
+            message: `[${context.username}] ${anomaly.message}`,
+            userId: context.userId,
+            username: context.username,
+            metadata: { code: anomaly.code, ...anomaly.metadata },
+          });
+        }
         const record = await repository.putSave(
           context.userId,
           characterSlot,
@@ -662,6 +831,265 @@ export function startCoopServer(
         respond(res, 201, { save: record.save, version: record.version, updatedAt: record.updatedAt });
         return;
       }
+
+      // ======================================================================
+      // PHASE A: MAILBOX & REWARD DELIVERY ENDPOINTS
+      // ======================================================================
+      if (path.startsWith("/api/mailbox")) {
+        if (!management) {
+          respond(res, 503, { error: "Hệ thống Hòm Thư chưa sẵn sàng." });
+          return;
+        }
+        const mbRate = mailboxLimiter.consume(context.userId);
+        if (!mbRate.allowed) {
+          res.setHeader("Retry-After", String(mbRate.retryAfterSec));
+          respond(res, 429, { error: "Bạn thao tác Hòm Thư quá nhanh. Vui lòng chờ giây lát." });
+          return;
+        }
+        if (req.method === "GET" && path === "/api/mailbox") {
+          const mailbox = await management.getPlayerMailbox(context.userId);
+          respond(res, 200, mailbox);
+          return;
+        }
+        if (req.method === "GET" && path === "/api/mailbox/history") {
+          const history = (await repository.listMailboxClaimLogs?.(context.userId, 50)) ?? [];
+          respond(res, 200, { history });
+          return;
+        }
+        if (req.method === "POST" && path === "/api/mailbox/claim-all") {
+          const idempotencyKey = req.headers["idempotency-key"];
+          if (typeof idempotencyKey !== "string" || !isUuid(idempotencyKey)) {
+            respond(res, 400, { error: "Idempotency-Key phải là UUID hợp lệ." });
+            return;
+          }
+          const result = await management.claimAllPlayerMails(context.userId, context.username, idempotencyKey);
+          respond(res, 200, result);
+          return;
+        }
+        if (req.method === "POST" && path === "/api/mailbox/delete-read") {
+          const deletedCount = await management.deletePlayerReadClaimedMails(context.userId);
+          respond(res, 200, { deletedCount });
+          return;
+        }
+        const readMatch = /^\/api\/mailbox\/([A-Za-z0-9-]+)\/read$/.exec(path);
+        if (req.method === "POST" && readMatch) {
+          const mail = await management.markPlayerMailRead(context.userId, readMatch[1]);
+          respond(res, 200, { mail });
+          return;
+        }
+        const claimMatch = /^\/api\/mailbox\/([A-Za-z0-9-]+)\/claim$/.exec(path);
+        if (req.method === "POST" && claimMatch) {
+          const idempotencyKey = req.headers["idempotency-key"];
+          if (typeof idempotencyKey !== "string" || !isUuid(idempotencyKey)) {
+            respond(res, 400, { error: "Idempotency-Key phải là UUID hợp lệ." });
+            return;
+          }
+          let attachmentIds: string[] | undefined;
+          const contentLen = Number(req.headers["content-length"] ?? 0);
+          if (contentLen > 0) {
+            const body: unknown = await readRequestBody(req, 4_096);
+            if (isRecord(body) && Array.isArray(body.attachmentIds)) {
+              attachmentIds = body.attachmentIds.filter((x): x is string => typeof x === "string");
+            }
+          }
+          const result = await management.claimPlayerMail(
+            context.userId,
+            context.username,
+            claimMatch[1],
+            idempotencyKey,
+            attachmentIds
+          );
+          respond(res, 200, result);
+          return;
+        }
+        const deleteMatch = /^\/api\/mailbox\/([A-Za-z0-9-]+)$/.exec(path);
+        if (req.method === "DELETE" && deleteMatch) {
+          await management.deletePlayerMail(context.userId, deleteMatch[1]);
+          respond(res, 200, { deleted: true, id: deleteMatch[1] });
+          return;
+        }
+      }
+
+      // ======================================================================
+      // PHASE B: ADMIN DASHBOARD & GAME MANAGEMENT (SERVER-ENFORCED RBAC)
+      // ======================================================================
+      if (path.startsWith("/api/admin")) {
+        if (!management) {
+          respond(res, 503, { error: "Hệ thống quản trị chưa được cấu hình." });
+          return;
+        }
+        const admRate = adminLimiter.consume(context.userId);
+        if (!admRate.allowed) {
+          res.setHeader("Retry-After", String(admRate.retryAfterSec));
+          respond(res, 429, { error: "Vượt giới hạn tốc độ truy vấn quản trị." });
+          return;
+        }
+        const ip = clientIp(req);
+        if (req.method === "GET" && path === "/api/admin/me") {
+          const role = await management.resolveStaffRole(context.userId);
+          if (role === "player") {
+            respond(res, 403, { error: "Tài khoản của bạn không có quyền Admin hoặc Moderator." });
+            return;
+          }
+          respond(res, 200, {
+            id: context.userId,
+            username: context.username,
+            role,
+            permissions: management.getPermissionsForRole(role),
+          });
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/overview") {
+          await management.assertPermission(context.userId, context.username, "monitoring:read");
+          const overview = await management.getAdminOverview();
+          respond(res, 200, overview);
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/players") {
+          await management.assertPermission(context.userId, context.username, "players:read");
+          const result = await management.listAdminPlayers({
+            query: requestUrl.searchParams.get("q") ?? undefined,
+            status: requestUrl.searchParams.get("status") ?? undefined,
+            limit: Number(requestUrl.searchParams.get("limit") ?? 50) || 50,
+            offset: Number(requestUrl.searchParams.get("offset") ?? 0) || 0,
+          });
+          respond(res, 200, result);
+          return;
+        }
+        const playerBanMatch = /^\/api\/admin\/players\/([^/]+)\/ban$/.exec(path);
+        if (req.method === "POST" && playerBanMatch) {
+          const actor = await management.assertPermission(context.userId, context.username, "players:ban");
+          const body: unknown = await readRequestBody(req, 4_096);
+          const reason = isRecord(body) && typeof body.reason === "string" ? body.reason : "";
+          const durationHours = isRecord(body) && typeof body.durationHours === "number" ? body.durationHours : null;
+          const result = await management.banPlayer(
+            { ...actor, ip },
+            decodeURIComponent(playerBanMatch[1]),
+            reason,
+            durationHours
+          );
+          respond(res, 200, result);
+          return;
+        }
+        const playerUnbanMatch = /^\/api\/admin\/players\/([^/]+)\/unban$/.exec(path);
+        if (req.method === "POST" && playerUnbanMatch) {
+          const actor = await management.assertPermission(context.userId, context.username, "players:ban");
+          const result = await management.unbanPlayer({ ...actor, ip }, decodeURIComponent(playerUnbanMatch[1]));
+          respond(res, 200, result);
+          return;
+        }
+        const playerMuteMatch = /^\/api\/admin\/players\/([^/]+)\/mute$/.exec(path);
+        if (req.method === "POST" && playerMuteMatch) {
+          const actor = await management.assertPermission(context.userId, context.username, "players:mute");
+          const body: unknown = await readRequestBody(req, 4_096);
+          const durationSeconds = isRecord(body) && typeof body.durationSeconds === "number" ? body.durationSeconds : 0;
+          const reason = isRecord(body) && typeof body.reason === "string" ? body.reason : "";
+          const result = await management.mutePlayer(
+            { ...actor, ip },
+            decodeURIComponent(playerMuteMatch[1]),
+            durationSeconds,
+            reason
+          );
+          respond(res, 200, result);
+          return;
+        }
+        const playerRoleMatch = /^\/api\/admin\/players\/([^/]+)\/role$/.exec(path);
+        if (req.method === "POST" && playerRoleMatch) {
+          const actor = await management.assertPermission(context.userId, context.username, "roles:manage");
+          const body: unknown = await readRequestBody(req, 2_048);
+          const nextRole = isRecord(body) && typeof body.role === "string" ? (body.role as StaffRole) : ("invalid" as StaffRole);
+          const result = await management.updatePlayerRole(
+            { ...actor, ip },
+            decodeURIComponent(playerRoleMatch[1]),
+            nextRole
+          );
+          respond(res, 200, result);
+          return;
+        }
+        const playerDetailMatch = /^\/api\/admin\/players\/([^/]+)$/.exec(path);
+        if (req.method === "GET" && playerDetailMatch) {
+          await management.assertPermission(context.userId, context.username, "players:read");
+          const detail = await management.getAdminPlayerDetail(decodeURIComponent(playerDetailMatch[1]));
+          respond(res, 200, detail);
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/items") {
+          await management.assertPermission(context.userId, context.username, "items:read");
+          const items = await management.listAdminItems({
+            query: requestUrl.searchParams.get("q") ?? undefined,
+            category: requestUrl.searchParams.get("category") ?? undefined,
+            rarity: requestUrl.searchParams.get("rarity") ?? undefined,
+          });
+          respond(res, 200, { items, total: items.length });
+          return;
+        }
+        const itemHoldersMatch = /^\/api\/admin\/items\/([^/]+)\/holders$/.exec(path);
+        if (req.method === "GET" && itemHoldersMatch) {
+          await management.assertPermission(context.userId, context.username, "items:read");
+          const data = await management.getAdminItemHolders(decodeURIComponent(itemHoldersMatch[1]));
+          respond(res, 200, data);
+          return;
+        }
+        const itemPatchMatch = /^\/api\/admin\/items\/([^/]+)$/.exec(path);
+        if (req.method === "PATCH" && itemPatchMatch) {
+          const actor = await management.assertPermission(context.userId, context.username, "items:write");
+          const body: unknown = await readRequestBody(req, 4_096);
+          if (!isRecord(body)) {
+            respond(res, 400, { error: "Dữ liệu cập nhật vật phẩm không hợp lệ." });
+            return;
+          }
+          const updated = await management.updateAdminItemOverride(
+            { ...actor, ip },
+            decodeURIComponent(itemPatchMatch[1]),
+            body as { enabled?: boolean; buyPrice?: number | null; sellPrice?: number | null; tradable?: boolean; notes?: string }
+          );
+          respond(res, 200, { override: updated });
+          return;
+        }
+        if (req.method === "POST" && path === "/api/admin/rewards/send") {
+          const actor = await management.assertPermission(context.userId, context.username, "rewards:send");
+          const body: unknown = await readRequestBody(req, 32_768);
+          if (!isRecord(body)) {
+            respond(res, 400, { error: "Dữ liệu gửi quà không hợp lệ." });
+            return;
+          }
+          const rawKey = req.headers["idempotency-key"];
+          const idempotencyKey = typeof rawKey === "string" && isUuid(rawKey) ? rawKey : undefined;
+          const result = await management.sendAdminRewards(
+            { ...actor, ip },
+            body as unknown as AdminSendRewardRequest,
+            idempotencyKey
+          );
+          respond(res, 201, result);
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/rewards/history") {
+          await management.assertPermission(context.userId, context.username, "monitoring:read");
+          const deliveries = (await repository.listRecentMailDeliveries?.(100)) ?? [];
+          respond(res, 200, { deliveries });
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/audit-logs") {
+          await management.assertPermission(context.userId, context.username, "audit:read");
+          const logs = (await repository.listAdminAuditLogs?.({
+            action: requestUrl.searchParams.get("action") ?? undefined,
+            actor: requestUrl.searchParams.get("actor") ?? undefined,
+            limit: Number(requestUrl.searchParams.get("limit") ?? 100) || 100,
+          })) ?? [];
+          respond(res, 200, { logs });
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/monitoring/anomalies") {
+          await management.assertPermission(context.userId, context.username, "monitoring:read");
+          const events = (await repository.listSystemEvents?.({
+            category: requestUrl.searchParams.get("category") ?? undefined,
+            limit: Number(requestUrl.searchParams.get("limit") ?? 80) || 80,
+          })) ?? [];
+          respond(res, 200, { events });
+          return;
+        }
+      }
+
       respond(res, 404, { error: "Not found." });
     } catch (error) {
       if (error instanceof PlayerDataError) {
@@ -674,6 +1102,12 @@ export function startCoopServer(
         return;
       }
       console.error("Player API request failed:", error);
+      await management?.recordSystemEvent({
+        severity: "error",
+        category: "system_error",
+        message: error instanceof Error ? error.message : "Unknown server error",
+        metadata: { method: req.method, path },
+      });
       respond(res, 500, { error: "Yêu cầu không thể hoàn tất. Vui lòng thử lại." });
     }
   };
@@ -695,6 +1129,8 @@ export function startCoopServer(
       callback(true);
     },
   });
+
+  wssRef = wss;
 
   const sendTo = (ws: WebSocket, msg: WsServerToClientMsg) => {
     if (ws.readyState === WebSocket.OPEN) {
@@ -820,6 +1256,7 @@ export function startCoopServer(
       });
     }
   };
+  leaveGatewayRef = leaveGateway;
   const handleGatewayJoin = async (peer: ConnectedPeer, msg: Extract<WsClientToServerMsg, { op: "gateway_join" }>) => {
     if (msg.protocolVersion !== WS_PROTOCOL_VERSION) {
       sendGatewayError(peer, `Protocol không tương thích. Cần version ${WS_PROTOCOL_VERSION}.`);
@@ -847,6 +1284,16 @@ export function startCoopServer(
       const userId = await accountVerifier.getUserId(msg.accessToken);
       if (!userId) {
         sendGatewayError(peer, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
+        return;
+      }
+      const activeBan = await repository.getActiveBan?.(userId);
+      if (activeBan) {
+        sendGatewayError(
+          peer,
+          activeBan.expiresAt
+            ? `Tài khoản đang bị tạm khóa tới ${activeBan.expiresAt}: ${activeBan.reason}`
+            : `Tài khoản đã bị khóa vĩnh viễn: ${activeBan.reason}`
+        );
         return;
       }
       if (peer.ws.readyState !== WebSocket.OPEN) return;
@@ -916,6 +1363,22 @@ export function startCoopServer(
           players,
           messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50)].sort((a, b) => a.sentAt - b.sentAt),
         });
+        if (management && repository.listMailbox) {
+          void management
+            .getPlayerMailbox(userId)
+            .then((mb) => {
+              if ((mb.unreadCount > 0 || mb.unclaimedCount > 0) && peer.ws.readyState === WebSocket.OPEN) {
+                sendTo(peer.ws, {
+                  op: "gateway_mail_notify",
+                  notification: {
+                    unreadCount: mb.unreadCount,
+                    unclaimedCount: mb.unclaimedCount,
+                  },
+                });
+              }
+            })
+            .catch(() => {});
+        }
       } finally {
         pendingGatewayUsers.delete(userId);
       }
@@ -1073,6 +1536,30 @@ export function startCoopServer(
     }
   };
 
+  const connectedPeers = new Set<ConnectedPeer>();
+
+  const heartbeatTimer = setInterval(() => {
+    for (const peer of Array.from(connectedPeers)) {
+      if (!peer.alive) {
+        connectedPeers.delete(peer);
+        leaveGateway(peer);
+        removePeerFromRoom(peer);
+        peer.ws.terminate();
+        continue;
+      }
+      peer.alive = false;
+      try {
+        peer.ws.ping();
+      } catch {
+        connectedPeers.delete(peer);
+        leaveGateway(peer);
+        removePeerFromRoom(peer);
+        peer.ws.terminate();
+      }
+    }
+  }, 30_000);
+  heartbeatTimer.unref();
+
   wss.on("connection", (ws, req) => {
     if (wss.clients.size > MAX_COOP_ROOMS * MAX_COOP_PLAYERS) {
       ws.close(1013, "Server capacity reached.");
@@ -1090,9 +1577,15 @@ export function startCoopServer(
       roomCode: null,
       gateway: null,
       lastRoomChatAt: 0,
+      alive: true,
     };
+    connectedPeers.add(peer);
+    ws.on("pong", () => {
+      peer.alive = true;
+    });
 
     ws.on("message", (raw) => {
+      peer.alive = true;
       const rawBuffer = Array.isArray(raw)
         ? Buffer.concat(raw)
         : Buffer.isBuffer(raw)
@@ -1273,10 +1766,12 @@ export function startCoopServer(
     });
 
     ws.on("close", () => {
+      connectedPeers.delete(peer);
       leaveGateway(peer);
       removePeerFromRoom(peer);
     });
     ws.on("error", () => {
+      connectedPeers.delete(peer);
       leaveGateway(peer);
       removePeerFromRoom(peer);
     });
@@ -1291,8 +1786,10 @@ export function startCoopServer(
       resolve({
         port: actualPort,
         rooms,
+        management,
         close: () =>
           new Promise<void>((resClose) => {
+            clearInterval(heartbeatTimer);
             const forceClose = setTimeout(() => {
               for (const client of wss.clients) client.terminate();
             }, 2_000);

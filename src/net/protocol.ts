@@ -289,4 +289,6 @@ export type WsServerToClientMsg =
   | { op: "gateway_presence"; action: "upsert"; mapId: string; instanceId: string; player: PlayerNetSnapshot }
   | { op: "gateway_presence"; action: "remove"; mapId: string; instanceId: string; playerId: string }
   | { op: "gateway_chat"; message: GatewayChatMessage }
+  | { op: "gateway_mail_notify"; notification: import("./mailboxTypes").MailboxNotificationPayload }
+  | { op: "gateway_kicked"; reason: string }
   | { op: "gateway_error"; message: string };

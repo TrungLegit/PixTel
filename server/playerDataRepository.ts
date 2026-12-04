@@ -1,6 +1,20 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { SaveDataV2 } from "../src/data/types";
 import { sanitizeSaveData } from "../src/systems/saveSystem";
+import {
+  MAIL_MAX_MESSAGES,
+  type AdminAuditLogEntry,
+  type ItemAuditLogEntry,
+  type ItemCatalogOverride,
+  type MailAttachment,
+  type MailboxClaimLogEntry,
+  type MailboxClaimResponse,
+  type MailboxMessage,
+  type MailType,
+  type PlayerBanRecord,
+  type StaffRole,
+  type SystemEventRecord,
+} from "../src/net/mailboxTypes";
 
 export interface PlayerSaveRecord {
   save: SaveDataV2;
@@ -16,6 +30,74 @@ export interface SocialContact {
 export interface PlayerSocialData {
   friends: SocialContact[];
   blocked: SocialContact[];
+}
+
+export interface PlayerProfileSummary {
+  userId: string;
+  username: string;
+  createdAt: string;
+  role: StaffRole;
+  save: SaveDataV2 | null;
+  saveVersion: number;
+  lastSavedAt: string | null;
+  ban: PlayerBanRecord | null;
+  mutedUntil: number;
+}
+
+export interface DeliverMailInput {
+  recipientUserId: string;
+  senderUserId?: string | null;
+  senderName: string;
+  mailType: MailType;
+  subject: string;
+  body: string;
+  attachments: MailAttachment[];
+  sourceType: string;
+  sourceRef?: string | null;
+  expiresAt: string;
+}
+
+export interface ClaimMailTxInput {
+  userId: string;
+  mailId: string;
+  idempotencyKey: string;
+  newSave: SaveDataV2;
+  expectedSaveVersion: number;
+  updatedAttachments: MailAttachment[];
+  claimedAttachments: MailAttachment[];
+  remainingAttachments: MailAttachment[];
+  status: "claimed" | "partial_inventory_full";
+  markFullyClaimed: boolean;
+}
+
+export interface AdminAuditInput {
+  actorUserId: string | null;
+  actorUsername: string;
+  actorRole: StaffRole | "system";
+  action: string;
+  targetType: string;
+  targetId?: string | null;
+  details?: Record<string, unknown>;
+  ipAddress?: string | null;
+}
+
+export interface ItemAuditInput {
+  targetUserId: string;
+  actorUserId?: string | null;
+  action: string;
+  itemId?: string | null;
+  qtyDelta?: number;
+  goldDelta?: number;
+  source: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface SystemEventInput {
+  severity: "info" | "warn" | "error" | "critical";
+  category: "system_error" | "suspicious_activity" | "auth" | "mailbox" | "admin";
+  message: string;
+  userId?: string | null;
+  metadata?: Record<string, unknown>;
 }
 
 export interface PlayerDataRepository {
@@ -39,6 +121,46 @@ export interface PlayerDataRepository {
   createChatReport?(reporterId: string, username: string, reason: string): Promise<void>;
   getActiveChatMute?(userId: string): Promise<{ expiresAt: number; reason: string } | null>;
   setChatMute?(username: string, expiresAt: number, reason: string): Promise<SocialContact>;
+
+  // Mailbox & Reward Delivery
+  listMailbox?(userId: string, limit?: number): Promise<MailboxMessage[]>;
+  getMailById?(userId: string, mailId: string): Promise<MailboxMessage | null>;
+  deliverMail?(input: DeliverMailInput): Promise<{ mail: MailboxMessage; duplicate: boolean }>;
+  markMailRead?(userId: string, mailId: string): Promise<MailboxMessage | null>;
+  deleteMail?(userId: string, mailId: string): Promise<boolean>;
+  deleteReadClaimedMails?(userId: string): Promise<number>;
+  claimMailTransaction?(input: ClaimMailTxInput): Promise<MailboxClaimResponse>;
+  listMailboxClaimLogs?(userId: string, limit?: number): Promise<MailboxClaimLogEntry[]>;
+  listRecentMailDeliveries?(limit?: number): Promise<MailboxMessage[]>;
+  cleanupExpiredMailboxMessages?(): Promise<number>;
+
+  // Admin RBAC, Bans, Player Management, Items, Monitoring & Audit
+  getUserRole?(userId: string): Promise<StaffRole>;
+  setUserRole?(userId: string, role: StaffRole, grantedBy: string | null): Promise<StaffRole>;
+  getActiveBan?(userId: string): Promise<PlayerBanRecord | null>;
+  setPlayerBan?(
+    userId: string,
+    bannedBy: string | null,
+    reason: string,
+    expiresAt: string | null
+  ): Promise<PlayerBanRecord>;
+  unbanPlayer?(userId: string): Promise<boolean>;
+  listAllPlayerProfiles?(query?: string): Promise<PlayerProfileSummary[]>;
+  findUserIdByUsername?(username: string): Promise<SocialContact | null>;
+  listItemOverrides?(): Promise<ItemCatalogOverride[]>;
+  upsertItemOverride?(
+    itemId: string,
+    patch: Partial<Pick<ItemCatalogOverride, "enabled" | "buyPrice" | "sellPrice" | "tradable" | "notes">>,
+    updatedBy: string | null
+  ): Promise<ItemCatalogOverride>;
+  recordItemAuditLog?(input: ItemAuditInput): Promise<void>;
+  listItemAuditLogs?(filter?: { userId?: string; itemId?: string; limit?: number }): Promise<ItemAuditLogEntry[]>;
+  recordAdminAuditLog?(input: AdminAuditInput): Promise<void>;
+  listAdminAuditLogs?(filter?: { action?: string; actor?: string; limit?: number }): Promise<AdminAuditLogEntry[]>;
+  recordSystemEvent?(input: SystemEventInput): Promise<void>;
+  listSystemEvents?(filter?: { category?: string; limit?: number }): Promise<SystemEventRecord[]>;
+  countOpenReports?(): Promise<number>;
+  pingDatabase?(): Promise<{ ok: boolean; latencyMs: number }>;
 }
 
 export interface AccountVerifier {
@@ -80,6 +202,45 @@ function recordFromDatabase(value: unknown): PlayerSaveRecord {
   };
 }
 
+function mailFromRow(row: Record<string, unknown>): MailboxMessage {
+  return {
+    id: String(row.id ?? ""),
+    recipientUserId: String(row.recipient_user_id ?? ""),
+    senderUserId: typeof row.sender_user_id === "string" ? row.sender_user_id : null,
+    senderName: String(row.sender_name ?? "Hệ Thống"),
+    mailType: String(row.mail_type ?? "system") as MailType,
+    subject: String(row.subject ?? ""),
+    body: String(row.body ?? ""),
+    attachments: Array.isArray(row.attachments) ? (row.attachments as MailAttachment[]) : [],
+    sourceType: String(row.source_type ?? "system"),
+    sourceRef: typeof row.source_ref === "string" ? row.source_ref : null,
+    isRead: row.is_read === true,
+    readAt: typeof row.read_at === "string" ? row.read_at : null,
+    claimedAt: typeof row.claimed_at === "string" ? row.claimed_at : null,
+    expiresAt: String(row.expires_at ?? new Date().toISOString()),
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+  };
+}
+
+function banFromRow(row: Record<string, unknown>): PlayerBanRecord {
+  return {
+    userId: String(row.user_id ?? ""),
+    bannedBy: typeof row.banned_by === "string" ? row.banned_by : null,
+    reason: String(row.reason ?? ""),
+    expiresAt: typeof row.expires_at === "string" ? row.expires_at : null,
+    active: row.active === true,
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+    updatedAt: String(row.updated_at ?? new Date().toISOString()),
+  };
+}
+
+function isBanCurrentlyActive(ban: PlayerBanRecord | null, now = Date.now()): boolean {
+  if (!ban || !ban.active) return false;
+  if (!ban.expiresAt) return true;
+  const exp = Date.parse(ban.expiresAt);
+  return Number.isFinite(exp) && exp > now;
+}
+
 export class SupabasePlayerDataRepository implements SupabasePlayerData {
   constructor(private readonly client: SupabaseClient) {}
 
@@ -119,7 +280,7 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return typeof data?.username === "string" ? data.username : null;
   }
 
-  private async findSocialContact(username: string): Promise<SocialContact> {
+  async findUserIdByUsername(username: string): Promise<SocialContact | null> {
     const { data, error } = await this.client
       .from("profiles")
       .select("id, username")
@@ -128,10 +289,16 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     if (error) {
       throw new PlayerDataError("Không thể tìm tài khoản người chơi.", 503, { cause: error });
     }
-    if (typeof data?.id !== "string" || typeof data.username !== "string") {
+    if (typeof data?.id !== "string" || typeof data.username !== "string") return null;
+    return { userId: data.id, username: data.username };
+  }
+
+  private async findSocialContact(username: string): Promise<SocialContact> {
+    const found = await this.findUserIdByUsername(username);
+    if (!found) {
       throw new PlayerDataError("Không tìm thấy người chơi.", 404);
     }
-    return { userId: data.id, username: data.username };
+    return found;
   }
 
   async getSocialData(userId: string): Promise<PlayerSocialData> {
@@ -288,5 +455,570 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
       throw new PlayerDataError("Không thể dọn khóa idempotency hết hạn.", 503, { cause: error ?? undefined });
     }
     return data;
+  }
+
+  // ==========================================================================
+  // Mailbox & Reward Delivery (Supabase PostgreSQL)
+  // ==========================================================================
+
+  async listMailbox(userId: string, limit = MAIL_MAX_MESSAGES): Promise<MailboxMessage[]> {
+    const { data, error } = await this.client
+      .from("mailbox_messages")
+      .select("*")
+      .eq("recipient_user_id", userId)
+      .is("deleted_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(Math.min(MAIL_MAX_MESSAGES, Math.max(1, limit)));
+    if (error) {
+      throw new PlayerDataError("Không thể tải hộp thư người chơi.", 503, { cause: error });
+    }
+    return (data ?? []).map((row) => mailFromRow(row as Record<string, unknown>));
+  }
+
+  async getMailById(userId: string, mailId: string): Promise<MailboxMessage | null> {
+    const { data, error } = await this.client
+      .from("mailbox_messages")
+      .select("*")
+      .eq("id", mailId)
+      .eq("recipient_user_id", userId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (error) {
+      throw new PlayerDataError("Không thể tải chi tiết thư.", 503, { cause: error });
+    }
+    return data ? mailFromRow(data as Record<string, unknown>) : null;
+  }
+
+  async deliverMail(input: DeliverMailInput): Promise<{ mail: MailboxMessage; duplicate: boolean }> {
+    if (input.sourceRef) {
+      const { data: existing } = await this.client
+        .from("mailbox_messages")
+        .select("*")
+        .eq("recipient_user_id", input.recipientUserId)
+        .eq("source_type", input.sourceType)
+        .eq("source_ref", input.sourceRef)
+        .maybeSingle();
+      if (existing) {
+        return { mail: mailFromRow(existing as Record<string, unknown>), duplicate: true };
+      }
+    }
+    const { data, error } = await this.client
+      .from("mailbox_messages")
+      .insert({
+        recipient_user_id: input.recipientUserId,
+        sender_user_id: input.senderUserId ?? null,
+        sender_name: input.senderName,
+        mail_type: input.mailType,
+        subject: input.subject,
+        body: input.body,
+        attachments: input.attachments,
+        source_type: input.sourceType,
+        source_ref: input.sourceRef ?? null,
+        expires_at: input.expiresAt,
+      })
+      .select("*")
+      .single();
+    if (error) {
+      if (error.code === "23505" && input.sourceRef) {
+        const { data: existing } = await this.client
+          .from("mailbox_messages")
+          .select("*")
+          .eq("recipient_user_id", input.recipientUserId)
+          .eq("source_type", input.sourceType)
+          .eq("source_ref", input.sourceRef)
+          .maybeSingle();
+        if (existing) {
+          return { mail: mailFromRow(existing as Record<string, unknown>), duplicate: true };
+        }
+      }
+      throw new PlayerDataError("Không thể gửi thư vào hòm thư.", 503, { cause: error });
+    }
+    return { mail: mailFromRow(data as Record<string, unknown>), duplicate: false };
+  }
+
+  async markMailRead(userId: string, mailId: string): Promise<MailboxMessage | null> {
+    const nowIso = new Date().toISOString();
+    const { data, error } = await this.client
+      .from("mailbox_messages")
+      .update({ is_read: true, read_at: nowIso })
+      .eq("id", mailId)
+      .eq("recipient_user_id", userId)
+      .is("deleted_at", null)
+      .select("*")
+      .maybeSingle();
+    if (error) {
+      throw new PlayerDataError("Không thể cập nhật trạng thái đã đọc.", 503, { cause: error });
+    }
+    return data ? mailFromRow(data as Record<string, unknown>) : null;
+  }
+
+  async deleteMail(userId: string, mailId: string): Promise<boolean> {
+    const mail = await this.getMailById(userId, mailId);
+    if (!mail) return false;
+    const hasUnclaimed = !mail.claimedAt && mail.attachments.some((a) => !a.claimed);
+    if (hasUnclaimed) {
+      throw new PlayerDataError("Không thể xóa thư vẫn còn phần thưởng chưa nhận.", 409);
+    }
+    const { error } = await this.client
+      .from("mailbox_messages")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", mailId)
+      .eq("recipient_user_id", userId)
+      .is("deleted_at", null);
+    if (error) {
+      throw new PlayerDataError("Không thể xóa thư.", 503, { cause: error });
+    }
+    return true;
+  }
+
+  async deleteReadClaimedMails(userId: string): Promise<number> {
+    const mails = await this.listMailbox(userId, MAIL_MAX_MESSAGES);
+    const deletableIds = mails
+      .filter((m) => m.isRead && (Boolean(m.claimedAt) || m.attachments.every((a) => a.claimed)))
+      .map((m) => m.id);
+    if (deletableIds.length === 0) return 0;
+    const { error } = await this.client
+      .from("mailbox_messages")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("recipient_user_id", userId)
+      .in("id", deletableIds);
+    if (error) {
+      throw new PlayerDataError("Không thể xóa danh sách thư đã đọc.", 503, { cause: error });
+    }
+    return deletableIds.length;
+  }
+
+  async claimMailTransaction(input: ClaimMailTxInput): Promise<MailboxClaimResponse> {
+    const { data, error } = await this.client.rpc("claim_mailbox_reward_tx", {
+      p_user_id: input.userId,
+      p_mail_id: input.mailId,
+      p_idempotency_key: input.idempotencyKey,
+      p_new_save_json: input.newSave,
+      p_expected_save_version: input.expectedSaveVersion,
+      p_updated_attachments: input.updatedAttachments,
+      p_claimed_attachments: input.claimedAttachments,
+      p_remaining_attachments: input.remainingAttachments,
+      p_status: input.status,
+      p_mark_fully_claimed: input.markFullyClaimed,
+    });
+    if (error) {
+      if (error.message.includes("mail_not_found")) {
+        throw new PlayerDataError("Không tìm thấy thư hoặc bạn không có quyền sở hữu.", 404, { cause: error });
+      }
+      if (error.message.includes("mail_expired")) {
+        throw new PlayerDataError("Thư đã hết hạn nhận thưởng.", 410, { cause: error });
+      }
+      if (error.message.includes("mail_already_claimed")) {
+        throw new PlayerDataError("Phần thưởng trong thư này đã được nhận.", 409, { cause: error });
+      }
+      if (error.message.includes("save_conflict")) {
+        throw new PlayerDataError("Save cloud đang đồng bộ ở phiên khác, hãy thử nhận lại.", 409, { cause: error });
+      }
+      if (error.message.includes("idempotency_key_reused")) {
+        throw new PlayerDataError("Idempotency-Key đã được sử dụng cho thư khác.", 409, { cause: error });
+      }
+      throw new PlayerDataError("Không thể nhận thưởng từ hòm thư.", 503, { cause: error });
+    }
+    if (!isRecord(data) || !isRecord(data.mail) || !isRecord(data.save_json)) {
+      throw new PlayerDataError("Phản hồi nhận thưởng từ cơ sở dữ liệu không hợp lệ.", 502);
+    }
+    const save = sanitizeSaveData(data.save_json);
+    if (!save) throw new PlayerDataError("Save sau nhận thưởng không hợp lệ.", 502);
+    return {
+      mail: mailFromRow(data.mail),
+      status: data.status === "partial_inventory_full" ? "partial_inventory_full" : "claimed",
+      claimedAttachments: Array.isArray(data.claimed_attachments)
+        ? (data.claimed_attachments as MailAttachment[])
+        : [],
+      remainingAttachments: Array.isArray(data.remaining_attachments)
+        ? (data.remaining_attachments as MailAttachment[])
+        : [],
+      save,
+      version: typeof data.version === "number" ? data.version : 1,
+      updatedAt: typeof data.updated_at === "string" ? data.updated_at : new Date().toISOString(),
+      replayed: data.replayed === true,
+    };
+  }
+
+  async listMailboxClaimLogs(userId: string, limit = 50): Promise<MailboxClaimLogEntry[]> {
+    const { data, error } = await this.client
+      .from("mailbox_claim_logs")
+      .select("id, mail_id, user_id, idempotency_key, claimed_attachments, remaining_attachments, status, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(Math.min(100, Math.max(1, limit)));
+    if (error) {
+      throw new PlayerDataError("Không thể tải lịch sử nhận thưởng.", 503, { cause: error });
+    }
+    return (data ?? []).map((row) => ({
+      id: String(row.id),
+      mailId: String(row.mail_id),
+      userId: String(row.user_id),
+      idempotencyKey: String(row.idempotency_key),
+      claimedAttachments: Array.isArray(row.claimed_attachments) ? (row.claimed_attachments as MailAttachment[]) : [],
+      remainingAttachments: Array.isArray(row.remaining_attachments)
+        ? (row.remaining_attachments as MailAttachment[])
+        : [],
+      status: row.status === "partial_inventory_full" ? "partial_inventory_full" : "claimed",
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  async listRecentMailDeliveries(limit = 100): Promise<MailboxMessage[]> {
+    const { data, error } = await this.client
+      .from("mailbox_messages")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(Math.min(200, Math.max(1, limit)));
+    if (error) {
+      throw new PlayerDataError("Không thể tải lịch sử gửi quà.", 503, { cause: error });
+    }
+    return (data ?? []).map((row) => mailFromRow(row as Record<string, unknown>));
+  }
+
+  async cleanupExpiredMailboxMessages(): Promise<number> {
+    const { data, error } = await this.client.rpc("cleanup_expired_mailbox_messages");
+    if (error || typeof data !== "number") {
+      throw new PlayerDataError("Không thể dọn thư hết hạn.", 503, { cause: error ?? undefined });
+    }
+    return data;
+  }
+
+  // ==========================================================================
+  // Admin RBAC, Bans, Player Management, Items, Audit & Monitoring
+  // ==========================================================================
+
+  async getUserRole(userId: string): Promise<StaffRole> {
+    const { data, error } = await this.client
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) {
+      throw new PlayerDataError("Không thể kiểm tra phân quyền người dùng.", 503, { cause: error });
+    }
+    if (data?.role === "admin" || data?.role === "moderator") return data.role;
+    return "player";
+  }
+
+  async setUserRole(userId: string, role: StaffRole, grantedBy: string | null): Promise<StaffRole> {
+    const { error } = await this.client
+      .from("user_roles")
+      .upsert(
+        { user_id: userId, role, granted_by: grantedBy, updated_at: new Date().toISOString() },
+        { onConflict: "user_id" }
+      );
+    if (error) {
+      throw new PlayerDataError("Không thể cập nhật phân quyền người dùng.", 503, { cause: error });
+    }
+    return role;
+  }
+
+  async getActiveBan(userId: string): Promise<PlayerBanRecord | null> {
+    const { data, error } = await this.client
+      .from("player_bans")
+      .select("*")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) {
+      throw new PlayerDataError("Không thể kiểm tra trạng thái cấm tài khoản.", 503, { cause: error });
+    }
+    if (!data) return null;
+    const ban = banFromRow(data as Record<string, unknown>);
+    return isBanCurrentlyActive(ban) ? ban : null;
+  }
+
+  async setPlayerBan(
+    userId: string,
+    bannedBy: string | null,
+    reason: string,
+    expiresAt: string | null
+  ): Promise<PlayerBanRecord> {
+    const nowIso = new Date().toISOString();
+    const { data, error } = await this.client
+      .from("player_bans")
+      .upsert(
+        {
+          user_id: userId,
+          banned_by: bannedBy,
+          reason,
+          expires_at: expiresAt,
+          active: true,
+          updated_at: nowIso,
+        },
+        { onConflict: "user_id" }
+      )
+      .select("*")
+      .single();
+    if (error) {
+      throw new PlayerDataError("Không thể khóa tài khoản người chơi.", 503, { cause: error });
+    }
+    return banFromRow(data as Record<string, unknown>);
+  }
+
+  async unbanPlayer(userId: string): Promise<boolean> {
+    const { error } = await this.client
+      .from("player_bans")
+      .update({ active: false, updated_at: new Date().toISOString() })
+      .eq("user_id", userId);
+    if (error) {
+      throw new PlayerDataError("Không thể mở khóa tài khoản người chơi.", 503, { cause: error });
+    }
+    return true;
+  }
+
+  async listAllPlayerProfiles(query?: string): Promise<PlayerProfileSummary[]> {
+    const [profilesRes, savesRes, rolesRes, bansRes, mutesRes] = await Promise.all([
+      this.client.from("profiles").select("id, username, created_at").order("created_at", { ascending: false }).limit(500),
+      this.client.from("player_saves").select("user_id, save_json, version, updated_at").eq("character_slot", 1),
+      this.client.from("user_roles").select("user_id, role"),
+      this.client.from("player_bans").select("*").eq("active", true),
+      this.client.from("chat_mutes").select("user_id, expires_at"),
+    ]);
+    if (profilesRes.error) {
+      throw new PlayerDataError("Không thể tải danh sách người chơi.", 503, { cause: profilesRes.error });
+    }
+    const saveMap = new Map<string, { save: SaveDataV2 | null; version: number; updatedAt: string | null }>();
+    for (const row of savesRes.data ?? []) {
+      const sanitized = isRecord(row.save_json) ? sanitizeSaveData(row.save_json) : null;
+      saveMap.set(String(row.user_id), {
+        save: sanitized,
+        version: typeof row.version === "number" ? row.version : 0,
+        updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
+      });
+    }
+    const roleMap = new Map<string, StaffRole>();
+    for (const row of rolesRes.data ?? []) {
+      if (row.role === "admin" || row.role === "moderator") {
+        roleMap.set(String(row.user_id), row.role);
+      }
+    }
+    const banMap = new Map<string, PlayerBanRecord>();
+    for (const row of bansRes.data ?? []) {
+      const ban = banFromRow(row as Record<string, unknown>);
+      if (isBanCurrentlyActive(ban)) banMap.set(ban.userId, ban);
+    }
+    const muteMap = new Map<string, number>();
+    const now = Date.now();
+    for (const row of mutesRes.data ?? []) {
+      const exp = typeof row.expires_at === "string" ? Date.parse(row.expires_at) : 0;
+      if (Number.isFinite(exp) && exp > now) muteMap.set(String(row.user_id), exp);
+    }
+    const q = (query ?? "").trim().toLowerCase();
+    const list: PlayerProfileSummary[] = [];
+    for (const p of profilesRes.data ?? []) {
+      const userId = String(p.id);
+      const username = String(p.username);
+      if (q && !username.toLowerCase().includes(q) && !userId.toLowerCase().includes(q)) continue;
+      const sv = saveMap.get(userId);
+      list.push({
+        userId,
+        username,
+        createdAt: String(p.created_at ?? new Date().toISOString()),
+        role: roleMap.get(userId) ?? "player",
+        save: sv?.save ?? null,
+        saveVersion: sv?.version ?? 0,
+        lastSavedAt: sv?.updatedAt ?? null,
+        ban: banMap.get(userId) ?? null,
+        mutedUntil: muteMap.get(userId) ?? 0,
+      });
+    }
+    return list;
+  }
+
+  async listItemOverrides(): Promise<ItemCatalogOverride[]> {
+    const { data, error } = await this.client.from("item_catalog_overrides").select("*");
+    if (error) {
+      throw new PlayerDataError("Không thể tải cấu hình vật phẩm.", 503, { cause: error });
+    }
+    return (data ?? []).map((row) => ({
+      itemId: String(row.item_id),
+      enabled: row.enabled !== false,
+      buyPrice: typeof row.buy_price === "number" ? row.buy_price : null,
+      sellPrice: typeof row.sell_price === "number" ? row.sell_price : null,
+      tradable: row.tradable !== false,
+      notes: typeof row.notes === "string" ? row.notes : "",
+      updatedBy: typeof row.updated_by === "string" ? row.updated_by : null,
+      updatedAt: String(row.updated_at ?? new Date().toISOString()),
+    }));
+  }
+
+  async upsertItemOverride(
+    itemId: string,
+    patch: Partial<Pick<ItemCatalogOverride, "enabled" | "buyPrice" | "sellPrice" | "tradable" | "notes">>,
+    updatedBy: string | null
+  ): Promise<ItemCatalogOverride> {
+    const existing = (await this.listItemOverrides()).find((o) => o.itemId === itemId);
+    const next = {
+      item_id: itemId,
+      enabled: patch.enabled ?? existing?.enabled ?? true,
+      buy_price: patch.buyPrice !== undefined ? patch.buyPrice : existing?.buyPrice ?? null,
+      sell_price: patch.sellPrice !== undefined ? patch.sellPrice : existing?.sellPrice ?? null,
+      tradable: patch.tradable ?? existing?.tradable ?? true,
+      notes: patch.notes !== undefined ? patch.notes : existing?.notes ?? "",
+      updated_by: updatedBy,
+      updated_at: new Date().toISOString(),
+    };
+    const { data, error } = await this.client
+      .from("item_catalog_overrides")
+      .upsert(next, { onConflict: "item_id" })
+      .select("*")
+      .single();
+    if (error) {
+      throw new PlayerDataError("Không thể lưu cấu hình vật phẩm.", 503, { cause: error });
+    }
+    return {
+      itemId: String(data.item_id),
+      enabled: data.enabled !== false,
+      buyPrice: typeof data.buy_price === "number" ? data.buy_price : null,
+      sellPrice: typeof data.sell_price === "number" ? data.sell_price : null,
+      tradable: data.tradable !== false,
+      notes: typeof data.notes === "string" ? data.notes : "",
+      updatedBy: typeof data.updated_by === "string" ? data.updated_by : null,
+      updatedAt: String(data.updated_at),
+    };
+  }
+
+  async recordItemAuditLog(input: ItemAuditInput): Promise<void> {
+    const { error } = await this.client.from("item_audit_logs").insert({
+      target_user_id: input.targetUserId,
+      actor_user_id: input.actorUserId ?? null,
+      action: input.action,
+      item_id: input.itemId ?? null,
+      qty_delta: input.qtyDelta ?? 0,
+      gold_delta: input.goldDelta ?? 0,
+      source: input.source,
+      metadata: input.metadata ?? {},
+    });
+    if (error) {
+      console.warn("Could not write item_audit_logs:", error.message);
+    }
+  }
+
+  async listItemAuditLogs(filter?: {
+    userId?: string;
+    itemId?: string;
+    limit?: number;
+  }): Promise<ItemAuditLogEntry[]> {
+    let query = this.client
+      .from("item_audit_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(Math.min(200, Math.max(1, filter?.limit ?? 80)));
+    if (filter?.userId) query = query.eq("target_user_id", filter.userId);
+    if (filter?.itemId) query = query.eq("item_id", filter.itemId);
+    const { data, error } = await query;
+    if (error) {
+      throw new PlayerDataError("Không thể tải lịch sử thay đổi vật phẩm.", 503, { cause: error });
+    }
+    return (data ?? []).map((row) => ({
+      id: String(row.id),
+      targetUserId: String(row.target_user_id),
+      actorUserId: typeof row.actor_user_id === "string" ? row.actor_user_id : null,
+      action: String(row.action),
+      itemId: typeof row.item_id === "string" ? row.item_id : null,
+      qtyDelta: typeof row.qty_delta === "number" ? row.qty_delta : 0,
+      goldDelta: typeof row.gold_delta === "number" ? row.gold_delta : 0,
+      source: String(row.source ?? "system"),
+      metadata: isRecord(row.metadata) ? row.metadata : {},
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  async recordAdminAuditLog(input: AdminAuditInput): Promise<void> {
+    const { error } = await this.client.from("admin_audit_logs").insert({
+      actor_user_id: input.actorUserId,
+      actor_username: input.actorUsername,
+      actor_role: input.actorRole,
+      action: input.action,
+      target_type: input.targetType,
+      target_id: input.targetId ?? null,
+      details: input.details ?? {},
+      ip_address: input.ipAddress ?? null,
+    });
+    if (error) {
+      console.warn("Could not write admin_audit_logs:", error.message);
+    }
+  }
+
+  async listAdminAuditLogs(filter?: {
+    action?: string;
+    actor?: string;
+    limit?: number;
+  }): Promise<AdminAuditLogEntry[]> {
+    let query = this.client
+      .from("admin_audit_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(Math.min(200, Math.max(1, filter?.limit ?? 100)));
+    if (filter?.action) query = query.eq("action", filter.action);
+    if (filter?.actor) query = query.ilike("actor_username", `%${filter.actor}%`);
+    const { data, error } = await query;
+    if (error) {
+      throw new PlayerDataError("Không thể tải nhật ký kiểm toán quản trị.", 503, { cause: error });
+    }
+    return (data ?? []).map((row) => ({
+      id: String(row.id),
+      actorUserId: typeof row.actor_user_id === "string" ? row.actor_user_id : null,
+      actorUsername: String(row.actor_username),
+      actorRole: String(row.actor_role) as AdminAuditLogEntry["actorRole"],
+      action: String(row.action),
+      targetType: String(row.target_type),
+      targetId: typeof row.target_id === "string" ? row.target_id : null,
+      details: isRecord(row.details) ? row.details : {},
+      ipAddress: typeof row.ip_address === "string" ? row.ip_address : null,
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  async recordSystemEvent(input: SystemEventInput): Promise<void> {
+    const { error } = await this.client.from("system_events").insert({
+      severity: input.severity,
+      category: input.category,
+      message: input.message.slice(0, 500),
+      user_id: input.userId ?? null,
+      metadata: input.metadata ?? {},
+    });
+    if (error) {
+      console.warn("Could not write system_events:", error.message);
+    }
+  }
+
+  async listSystemEvents(filter?: { category?: string; limit?: number }): Promise<SystemEventRecord[]> {
+    let query = this.client
+      .from("system_events")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(Math.min(200, Math.max(1, filter?.limit ?? 80)));
+    if (filter?.category) query = query.eq("category", filter.category);
+    const { data, error } = await query;
+    if (error) {
+      throw new PlayerDataError("Không thể tải sự kiện hệ thống.", 503, { cause: error });
+    }
+    return (data ?? []).map((row) => ({
+      id: String(row.id),
+      severity: String(row.severity) as SystemEventRecord["severity"],
+      category: String(row.category) as SystemEventRecord["category"],
+      message: String(row.message),
+      userId: typeof row.user_id === "string" ? row.user_id : null,
+      metadata: isRecord(row.metadata) ? row.metadata : {},
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  async countOpenReports(): Promise<number> {
+    const { count, error } = await this.client
+      .from("chat_reports")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "open");
+    if (error) return 0;
+    return count ?? 0;
+  }
+
+  async pingDatabase(): Promise<{ ok: boolean; latencyMs: number }> {
+    const started = Date.now();
+    const { error } = await this.client.from("app_settings").select("key").limit(1);
+    return { ok: !error, latencyMs: Date.now() - started };
   }
 }
