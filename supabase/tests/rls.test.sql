@@ -1,6 +1,6 @@
 begin;
 
-select plan(37);
+select plan(46);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -108,6 +108,50 @@ values (
   '77777777-7777-4777-8777-777777777777',
   'create_guild',
   'hash-guild-create',
+  '{"ok":true}'::jsonb
+);
+insert into public.guild_vault_items (
+  guild_id, item_uid, def_id, qty, enhance_level, item_json, deposited_by
+) values (
+  '66666666-6666-4666-8666-666666666666',
+  'gv_test_item_1',
+  'mat_iron_ore',
+  5,
+  0,
+  '{"uid":"gv_test_item_1","defId":"mat_iron_ore","qty":5,"enhanceLevel":0}'::jsonb,
+  '00000000-0000-0000-0000-000000000001'
+);
+insert into public.guild_vault_logs (
+  guild_id, actor_id, actor_name, action, item_uid, item_def_id, qty
+) values (
+  '66666666-6666-4666-8666-666666666666',
+  '00000000-0000-0000-0000-000000000001',
+  'AlphaTest',
+  'deposit_item',
+  'gv_test_item_1',
+  'mat_iron_ore',
+  5
+);
+insert into public.guild_missions (
+  guild_id, period_type, period_key, mission_def_id, mission_kind, progress, target, reward_guild_xp, reward_guild_gold
+) values (
+  '66666666-6666-4666-8666-666666666666',
+  'daily',
+  '2026-12-04',
+  'daily_kill_enemies',
+  'kill_enemies',
+  10,
+  30,
+  120,
+  300
+);
+insert into public.guild_vault_idempotency (
+  user_id, idempotency_key, operation, request_hash, response
+) values (
+  '00000000-0000-0000-0000-000000000001',
+  '99999999-9999-4999-8999-999999999999',
+  'deposit_gold',
+  'hash-vault-deposit',
   '{"ok":true}'::jsonb
 );
 
@@ -307,6 +351,65 @@ select throws_ok(
   null,
   'Players cannot execute create_guild_atomic RPC directly'
 );
+select throws_ok(
+  $$select * from public.guild_vault_items$$,
+  '42501',
+  null,
+  'Players cannot read guild_vault_items directly'
+);
+select throws_ok(
+  $$select * from public.guild_vault_logs$$,
+  '42501',
+  null,
+  'Players cannot read guild_vault_logs directly'
+);
+select throws_ok(
+  $$select * from public.guild_missions$$,
+  '42501',
+  null,
+  'Players cannot read guild_missions directly'
+);
+select throws_ok(
+  $$select * from public.guild_vault_idempotency$$,
+  '42501',
+  null,
+  'Players cannot read guild_vault_idempotency directly'
+);
+select throws_ok(
+  $$select public.guild_vault_transfer_atomic(
+    '66666666-6666-4666-8666-666666666666',
+    '00000000-0000-0000-0000-000000000001',
+    1::smallint,
+    'withdraw_gold',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'hacked',
+    null,
+    null,
+    1,
+    false,
+    true,
+    500,
+    'Hacker'
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute guild_vault_transfer_atomic RPC directly'
+);
+select throws_ok(
+  $$select public.claim_guild_mission_atomic(
+    '66666666-6666-4666-8666-666666666666',
+    '00000000-0000-0000-0000-000000000001',
+    'daily',
+    '2026-12-04',
+    'daily_kill_enemies',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    'hacked',
+    40
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute claim_guild_mission_atomic RPC directly'
+);
 
 set local role service_role;
 select is(
@@ -358,6 +461,21 @@ select is(
   (select count(*)::integer from public.guild_logs),
   1,
   'Trusted game server can read guild_logs'
+);
+select is(
+  (select count(*)::integer from public.guild_vault_items),
+  1,
+  'Trusted game server can read guild_vault_items'
+);
+select is(
+  (select count(*)::integer from public.guild_vault_logs),
+  1,
+  'Trusted game server can read guild_vault_logs'
+);
+select is(
+  (select count(*)::integer from public.guild_missions),
+  1,
+  'Trusted game server can read guild_missions'
 );
 
 select * from finish();

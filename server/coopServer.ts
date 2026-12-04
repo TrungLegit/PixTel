@@ -57,7 +57,14 @@ import {
   MemoryGuildStore,
   type GuildStore,
 } from "./guildService";
-import type { GuildEmblem, GuildJoinMode, GuildRole } from "../src/data/guildConfig";
+import {
+  GuildVaultMissionError,
+  GuildVaultService,
+  MemoryGuildVaultMissionStore,
+  type GuildVaultAndMissionBackend,
+  type GuildVaultSnapshot as ServerGuildVaultSnapshot,
+} from "./guildVaultAndMissions";
+import { resolveGuildLevelFromXp, type GuildEmblem, type GuildJoinMode, type GuildRole } from "../src/data/guildConfig";
 
 interface ConnectedPeer {
   id: string;
@@ -95,6 +102,7 @@ export interface RunningCoopServer {
   rooms: Map<string, CoopRoom>;
   tradeService: TradeService;
   guildService: GuildService;
+  guildVaultService: GuildVaultService;
   close: () => Promise<void>;
 }
 
@@ -114,6 +122,8 @@ export interface CoopServerOptions {
   guildStore?: GuildStore;
   guildService?: GuildService;
   guildClock?: () => number;
+  guildVaultBackend?: GuildVaultAndMissionBackend;
+  guildVaultService?: GuildVaultService;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -592,6 +602,70 @@ export function startCoopServer(
         } satisfies WsServerToClientMsg)
       );
     }
+  });
+
+  const defaultGuildVaultBackend: GuildVaultAndMissionBackend =
+    options.guildVaultBackend ??
+    repository?.getGuildVaultMissionStore?.() ??
+    new MemoryGuildVaultMissionStore({
+      playerRepo: repository ?? undefined,
+      levelForXp: (xp) => resolveGuildLevelFromXp(xp).level,
+      guildBridge: {
+        getGuildDetails: (guildId) => guildService.getGuildDetails(guildId),
+        listGuilds: async () =>
+          guildService.store instanceof MemoryGuildStore
+            ? guildService.store.listAllGuildSummaries()
+            : guildService.searchGuilds({ includeFull: true, limit: 100 }),
+        syncGuildState: (patch) => {
+          if (guildService.store instanceof MemoryGuildStore) {
+            guildService.store.syncExternalGuildState(patch);
+          }
+        },
+      },
+    });
+
+  const guildVaultService =
+    options.guildVaultService ??
+    new GuildVaultService(defaultGuildVaultBackend, {
+      nowMs: guildClock,
+    });
+
+  const formatVaultSnapshotDto = (snap: ServerGuildVaultSnapshot) => ({
+    guildId: snap.guildId,
+    capacity: snap.vaultCapacity,
+    vaultCapacity: snap.vaultCapacity,
+    goldTreasury: snap.goldTreasury,
+    items: snap.items.map((entry) => ({
+      id: entry.item.uid,
+      guildId: snap.guildId,
+      item: entry.item,
+      depositedBy: entry.depositedBy || null,
+      depositedByUsername: entry.depositedByName ?? null,
+      depositedAt: entry.depositedAt,
+      updatedAt: entry.updatedAt,
+    })),
+    logs: snap.logs.map((log) => ({
+      id: log.id,
+      guildId: log.guildId,
+      actorId: log.actorId || null,
+      actorUsername: log.actorName || null,
+      actorName: log.actorName,
+      action: log.action,
+      itemUid: log.itemUid ?? null,
+      itemDefId: log.itemDefId ?? null,
+      itemQty: log.qty ?? null,
+      qty: log.qty ?? null,
+      goldAmount: log.goldAmount ?? null,
+      createdAt: log.createdAt,
+    })),
+    myDailyQuota: {
+      itemsUsed: snap.quota.usedItems,
+      itemsLimit: snap.quota.limits.maxItems,
+      goldUsed: snap.quota.usedGold,
+      goldLimit: snap.quota.limits.maxGold,
+      resetDate: snap.quota.withdrawResetDate,
+    },
+    quota: snap.quota,
   });
   const withUserLootLock = <T>(userId: string, task: () => Promise<T>): Promise<T> => {
     const prev = lootUserLocks.get(userId) ?? Promise.resolve();
@@ -1488,7 +1562,7 @@ export function startCoopServer(
         return;
       }
       const guildActionMatch =
-        /^\/api\/guilds\/([A-Za-z0-9_-]{1,64})(?:\/(apply|invite|respond|kick|promote|demote|role|transfer|leave|logs)|\/applications\/([A-Za-z0-9_-]{1,64})\/respond)?$/.exec(
+        /^\/api\/guilds\/([A-Za-z0-9_-]{1,64})(?:\/(apply|invite|respond|kick|promote|demote|role|transfer|leave|logs|vault)|\/applications\/([A-Za-z0-9_-]{1,64})\/respond)?$/.exec(
           path
         );
       if (
@@ -1709,9 +1783,144 @@ export function startCoopServer(
           respond(res, 200, { logs });
           return;
         }
+        if (subAction === "vault" && req.method === "GET") {
+          const snap = await guildVaultService.getVaultSnapshot(guildId, context.userId);
+          respond(res, 200, formatVaultSnapshotDto(snap));
+          return;
+        }
+        if (subAction === "vault" && req.method === "POST") {
+          if (!headerIdempotency || !isUuid(headerIdempotency)) {
+            respond(res, 400, { error: "Idempotency-Key phải là UUID hợp lệ.", code: "invalid_uuid" });
+            return;
+          }
+          const body: unknown = await readRequestBody(req, 8_192);
+          if (!isRecord(body) || typeof body.action !== "string") {
+            respond(res, 400, { error: "Thao tác Kho Bang không hợp lệ." });
+            return;
+          }
+          const characterSlot = typeof body.characterSlot === "number" ? body.characterSlot : 1;
+          let transferResult;
+          if (body.action === "deposit_item") {
+            const itemUid =
+              typeof body.uid === "string"
+                ? body.uid
+                : typeof body.itemUid === "string"
+                  ? body.itemUid
+                  : "";
+            transferResult = await guildVaultService.depositItem({
+              guildId,
+              userId: context.userId,
+              characterSlot,
+              itemUid,
+              defId: typeof body.defId === "string" ? body.defId : undefined,
+              qty: typeof body.qty === "number" ? body.qty : undefined,
+              idempotencyKey: headerIdempotency,
+              actorName: context.username,
+            });
+          } else if (body.action === "withdraw_item") {
+            const itemUid =
+              typeof body.vaultItemId === "string"
+                ? body.vaultItemId
+                : typeof body.itemUid === "string"
+                  ? body.itemUid
+                  : typeof body.uid === "string"
+                    ? body.uid
+                    : "";
+            transferResult = await guildVaultService.withdrawItem({
+              guildId,
+              userId: context.userId,
+              characterSlot,
+              itemUid,
+              qty: typeof body.qty === "number" ? body.qty : undefined,
+              idempotencyKey: headerIdempotency,
+              actorName: context.username,
+            });
+          } else if (body.action === "deposit_gold") {
+            const amount =
+              typeof body.amount === "number"
+                ? body.amount
+                : typeof body.goldAmount === "number"
+                  ? body.goldAmount
+                  : 0;
+            transferResult = await guildVaultService.depositGold({
+              guildId,
+              userId: context.userId,
+              characterSlot,
+              amount,
+              idempotencyKey: headerIdempotency,
+              actorName: context.username,
+            });
+          } else if (body.action === "withdraw_gold") {
+            const amount =
+              typeof body.amount === "number"
+                ? body.amount
+                : typeof body.goldAmount === "number"
+                  ? body.goldAmount
+                  : 0;
+            transferResult = await guildVaultService.withdrawGold({
+              guildId,
+              userId: context.userId,
+              characterSlot,
+              amount,
+              idempotencyKey: headerIdempotency,
+              actorName: context.username,
+            });
+          } else {
+            respond(res, 400, { error: "Hành động Kho Bang không được hỗ trợ.", code: "vault_invalid_action" });
+            return;
+          }
+
+          const actorPeer = findGatewayPeerByUserId(context.userId);
+          const cleanedSave = sanitizeSaveData(transferResult.save);
+          if (actorPeer && cleanedSave && actorPeer.ws.readyState === WebSocket.OPEN) {
+            sendTo(actorPeer.ws, {
+              op: "save_sync",
+              save: cleanedSave,
+              version: transferResult.version,
+              updatedAt: transferResult.updatedAt,
+              reason: "guild_vault",
+              guildId,
+            });
+          }
+          if (!transferResult.replayed) {
+            const details = await guildService.getGuildDetails(guildId, context.userId);
+            const memberIds = details?.members.map((m) => m.userId) ?? [context.userId];
+            for (const targetUserId of memberIds) {
+              const memberPeer = findGatewayPeerByUserId(targetUserId);
+              if (!memberPeer || memberPeer.ws.readyState !== WebSocket.OPEN) continue;
+              sendTo(memberPeer.ws, {
+                op: "guild_event",
+                event: {
+                  type: "vault_updated",
+                  guildId,
+                  ...(details?.guild.name ? { guildName: details.guild.name } : {}),
+                  ...(details?.guild.tag ? { guildTag: details.guild.tag } : {}),
+                  actorId: context.userId,
+                  summary: `${context.username} vừa thực hiện giao dịch Kho Bang (${transferResult.action}).`,
+                  at: transferResult.updatedAt,
+                  data: { action: transferResult.action },
+                },
+              });
+            }
+          }
+
+          const snap = await guildVaultService.getVaultSnapshot(guildId, context.userId);
+          respond(res, 200, {
+            vault: formatVaultSnapshotDto(snap),
+            save: transferResult.save,
+            version: transferResult.version,
+            updatedAt: transferResult.updatedAt,
+            replayed: transferResult.replayed,
+          });
+          return;
+        }
       }
       respond(res, 404, { error: "Not found." });
     } catch (error) {
+      if (error instanceof GuildVaultMissionError) {
+        respond(res, error.statusCode, { error: error.message, code: error.code });
+        return;
+      }
       if (error instanceof GuildServiceError) {
         respond(res, error.statusCode, { error: error.message, code: error.code });
         return;
@@ -2729,6 +2938,7 @@ export function startCoopServer(
               rooms,
               tradeService,
               guildService,
+              guildVaultService,
               close: () =>
                 new Promise<void>((resClose) => {
                   clearInterval(tradeSweepTimer);

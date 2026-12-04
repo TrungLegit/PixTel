@@ -3,6 +3,10 @@ import type { LootSourceKind, MapId, RolledDrop, SaveDataV2 } from "../src/data/
 import { sanitizeSaveData } from "../src/systems/saveSystem";
 import { SupabaseTradeStore, type TradeStore } from "./tradeService";
 import { SupabaseGuildStore, type GuildStore } from "./guildService";
+import {
+  SupabaseGuildVaultMissionStore,
+  type GuildVaultAndMissionBackend,
+} from "./guildVaultAndMissions";
 
 export interface PlayerSaveRecord {
   save: SaveDataV2;
@@ -83,6 +87,7 @@ export interface PlayerDataRepository {
   setChatMute?(username: string, expiresAt: number, reason: string): Promise<SocialContact>;
   getTradeStore?(): TradeStore | null;
   getGuildStore?(): GuildStore | null;
+  getGuildVaultMissionStore?(): GuildVaultAndMissionBackend | null;
 }
 
 export interface AccountVerifier {
@@ -449,6 +454,10 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return new SupabaseGuildStore(this.client);
   }
 
+  getGuildVaultMissionStore(): GuildVaultAndMissionBackend {
+    return new SupabaseGuildVaultMissionStore(this.client);
+  }
+
   async cleanupExpiredIdempotencyKeys(): Promise<number> {
     const { data: saveRemoved, error: saveError } = await this.client.rpc(
       "cleanup_expired_save_idempotency_keys"
@@ -482,6 +491,14 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
         cause: guildError ?? undefined,
       });
     }
-    return saveRemoved + lootRemoved + tradeRemoved + guildRemoved;
+    const { data: vaultRemoved, error: vaultError } = await this.client.rpc(
+      "cleanup_expired_guild_vault_idempotency"
+    );
+    if (vaultError || typeof vaultRemoved !== "number") {
+      throw new PlayerDataError("Không thể dọn khóa idempotency kho bang hết hạn.", 503, {
+        cause: vaultError ?? undefined,
+      });
+    }
+    return saveRemoved + lootRemoved + tradeRemoved + guildRemoved + vaultRemoved;
   }
 }

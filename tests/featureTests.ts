@@ -86,13 +86,15 @@ import { InMemoryTradePresence, MemoryTradeStore, TradeService } from "../server
 import { TradeClient, type TradeWsClientMsg } from "../src/net/tradeClient";
 import { runPhase3TradeTests } from "./phase3TradeTests";
 import {
+  DAILY_VAULT_LIMITS,
   GUILD_CREATE_COST_GOLD,
   GUILD_CREATE_MIN_LEVEL,
   canAssignTargetRole,
   canManageTargetRole,
   hasGuildPermission,
 } from "../src/data/guildConfig";
-import { GuildClient } from "../src/net/guildClient";
+import { VAULT_ROLE_DAILY_LIMITS, isGuildVaultItemTradable } from "../src/data/guildVaultMissionTypes";
+import { GuildApiError, GuildClient } from "../src/net/guildClient";
 import { runPhase3GuildCoreTests } from "./phase3GuildCoreTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
@@ -5483,6 +5485,143 @@ async function runAsyncSuitesAndPrint() {
     }
 
     results.push("PASS · Phase 3.6 Live GuildClient Membership, Approvals, Transfers, Logs & WS Events");
+  }
+
+  // =========================================================================
+  // SUITE 26: PHASE 3.7 GUILD VAULT, ROLE QUOTAS, RLS PLAN(46) & LIVE SYNC
+  // =========================================================================
+  {
+    assert.equal(VAULT_ROLE_DAILY_LIMITS.leader.maxItems, DAILY_VAULT_LIMITS.leader.itemsPerDay);
+    assert.equal(VAULT_ROLE_DAILY_LIMITS.officer.maxGold, DAILY_VAULT_LIMITS.officer.goldPerDay);
+    assert.equal(VAULT_ROLE_DAILY_LIMITS.veteran.maxItems, DAILY_VAULT_LIMITS.veteran.itemsPerDay);
+    assert.equal(VAULT_ROLE_DAILY_LIMITS.member.maxItems, 0);
+    assert.equal(isGuildVaultItemTradable("mat_iron_ore").tradable, true);
+    assert.equal(isGuildVaultItemTradable("wp_starfall_blade").tradable, false);
+
+    const vaultSql = fs.readFileSync(
+      path.resolve("supabase/migrations/20261204102000_phase3_guild_vault_missions.sql"),
+      "utf8"
+    );
+    assert.ok(vaultSql.includes("alter table public.guild_vault_items enable row level security"));
+    assert.ok(vaultSql.includes("alter table public.guild_vault_logs enable row level security"));
+    assert.ok(vaultSql.includes("create or replace function public.guild_vault_transfer_atomic"));
+
+    const vSaves = new Map<string, PlayerSaveRecord>();
+    vSaves.set("gv-leader", {
+      save: sanitizeSaveData({
+        ...testSave,
+        player: { ...testSave.player, name: "VaultLeader", level: 12, gold: 5_000 },
+        bag: [
+          { uid: "ore_stack_1", defId: "mat_iron_ore", qty: 10, enhanceLevel: 0 },
+          { uid: "hidden_blade_1", defId: "wp_starfall_blade", qty: 1, enhanceLevel: 0 },
+        ],
+      })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+    vSaves.set("gv-member", {
+      save: sanitizeSaveData({
+        ...testSave,
+        player: { ...testSave.player, name: "VaultMember", level: 8, gold: 1_000 },
+        bag: [],
+      })!,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+
+    const vRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        return uid === "gv-leader" ? "VaultLeader" : uid === "gv-member" ? "VaultMember" : null;
+      },
+      async getSave(uid) { return vSaves.get(uid) ?? null; },
+      async putSave(uid, _slot, save, expectedVersion) {
+        const cur = vSaves.get(uid);
+        if ((cur?.version ?? 0) !== expectedVersion) throw new PlayerDataError("Conflict", 409);
+        const rec = { save: sanitizeSaveData(save)!, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+        vSaves.set(uid, rec);
+        return rec;
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+    };
+
+    const vSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: vRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-gv-leader-valid-123456") return "gv-leader";
+          if (tok === "tok-gv-member-valid-123456") return "gv-member";
+          return null;
+        },
+      },
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${vSrv.port}`;
+      const wsUrl = `ws://127.0.0.1:${vSrv.port}`;
+      const wsSyncReasons: string[] = [];
+      const gwLeader = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: () => {},
+        onError: () => {},
+        onSaveSync: (sync) => wsSyncReasons.push(sync.reason),
+      }, () => new WebSocket(wsUrl) as unknown as WebSocketLike);
+      await gwLeader.connect("aethel-1", "town", "tok-gv-leader-valid-123456");
+
+      const leaderClient = new GuildClient({ accessToken: async () => "tok-gv-leader-valid-123456" }, fetch, apiBase);
+      const memberClient = new GuildClient({ accessToken: async () => "tok-gv-member-valid-123456" }, fetch, apiBase);
+
+      const { guild } = await leaderClient.createGuild({ name: "Kho Báu Lăng Kính", tag: "KBLK", joinMode: "open" });
+      await memberClient.applyToGuild(guild.id);
+
+      // Untradable hidden item rejected
+      await assert.rejects(
+        () => leaderClient.depositVaultItem(guild.id, "hidden_blade_1", 1),
+        (err: unknown) => err instanceof GuildApiError && err.status === 400
+      );
+
+      // Deposit 6 copper ore + 1500G with idempotent replay check
+      const depGoldKey = "cccccccc-cccc-4ccc-8ccc-ccccccccccc1";
+      const depGold1 = await leaderClient.depositVaultGold(guild.id, 1_500, depGoldKey);
+      const depGold2 = await leaderClient.depositVaultGold(guild.id, 1_500, depGoldKey);
+      assert.equal(depGold1.vault.goldTreasury, 1_500);
+      assert.equal(depGold2.vault.goldTreasury, 1_500, "Idempotent replay does not double-deposit gold");
+
+      const depItem = await leaderClient.depositVaultItem(guild.id, "ore_stack_1", 6);
+      assert.equal(depItem.vault.items.length, 1);
+      assert.equal(depItem.vault.items[0]!.item.qty, 6);
+      await waitUntil(() => wsSyncReasons.includes("guild_vault"));
+
+      // Member role (0 daily quota) CANNOT withdraw gold or items
+      await assert.rejects(
+        () => memberClient.withdrawVaultGold(guild.id, 100),
+        (err: unknown) => err instanceof GuildApiError && err.status === 403
+      );
+      await assert.rejects(
+        () => memberClient.withdrawVaultItem(guild.id, depItem.vault.items[0]!.id, 1),
+        (err: unknown) => err instanceof GuildApiError && err.status === 403
+      );
+
+      // Promote member -> veteran (3 items/day, 10k gold/day) and withdraw 2 ore + 400G
+      await leaderClient.promoteOrDemoteMember(guild.id, "gv-member", "veteran");
+      const wdItem = await memberClient.withdrawVaultItem(guild.id, depItem.vault.items[0]!.id, 2);
+      assert.equal(wdItem.vault.items[0]!.item.qty, 4);
+      assert.equal(wdItem.vault.myDailyQuota?.itemsUsed, 1);
+      const wdGold = await memberClient.withdrawVaultGold(guild.id, 400);
+      assert.equal(wdGold.vault.goldTreasury, 1_100);
+      assert.equal(vSaves.get("gv-member")?.save.player.gold, 1_400);
+
+      // Verify guild details reflect updated goldTreasury via bridge
+      const details = await leaderClient.getGuildDetails(guild.id);
+      assert.equal(details.guild.goldTreasury, 1_100);
+
+      gwLeader.disconnect();
+    } finally {
+      await vSrv.close();
+    }
+
+    results.push("PASS · Phase 3.7 Guild Vault, Role Withdrawal Quotas, RLS Plan(46) & WS Save Sync");
   }
 
   console.log("\n========================================================");

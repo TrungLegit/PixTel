@@ -599,6 +599,67 @@ export class MemoryGuildStore implements GuildStore {
     return rec ? { save: cloneSave(rec.save), version: rec.version, updatedAt: rec.updatedAt } : null;
   }
 
+  listAllGuildSummaries(): GuildSummary[] {
+    return Array.from(this.guilds.values()).map((g) => this.summarizeGuild(g));
+  }
+
+  syncExternalGuildState(params: {
+    guildId: string;
+    level?: number;
+    xp?: number;
+    goldTreasury?: number;
+    vaultCapacity?: number;
+    weeklyContribution?: number;
+    member?: {
+      userId: string;
+      contributionXp?: number;
+      contributionGold?: number;
+      dailyWithdrawCount?: number;
+      dailyWithdrawGold?: number;
+      withdrawResetDate?: string;
+    };
+  }): void {
+    const guild = this.guilds.get(params.guildId);
+    if (!guild) return;
+    if (typeof params.xp === "number" && Number.isFinite(params.xp)) {
+      guild.xp = Math.max(0, Math.floor(params.xp));
+    }
+    if (typeof params.level === "number" && Number.isFinite(params.level)) {
+      guild.level = clampGuildLevel(params.level);
+      guild.vaultCapacity = getGuildVaultCapacity(guild.level);
+    }
+    if (typeof params.vaultCapacity === "number" && Number.isFinite(params.vaultCapacity)) {
+      guild.vaultCapacity = Math.max(guild.vaultCapacity, Math.min(80, Math.floor(params.vaultCapacity)));
+    }
+    if (typeof params.goldTreasury === "number" && Number.isFinite(params.goldTreasury)) {
+      guild.goldTreasury = Math.max(0, Math.min(GUILD_MAX_GOLD, Math.floor(params.goldTreasury)));
+    }
+    if (typeof params.weeklyContribution === "number" && Number.isFinite(params.weeklyContribution)) {
+      guild.weeklyContribution = Math.max(0, Math.floor(params.weeklyContribution));
+    }
+    guild.updatedAt = new Date(this.now()).toISOString();
+    if (params.member) {
+      const m = this.members.get(params.member.userId);
+      if (m && m.guildId === params.guildId) {
+        if (typeof params.member.contributionXp === "number") {
+          m.contributionXp = Math.max(0, Math.floor(params.member.contributionXp));
+        }
+        if (typeof params.member.contributionGold === "number") {
+          m.contributionGold = Math.max(0, Math.floor(params.member.contributionGold));
+        }
+        if (typeof params.member.dailyWithdrawCount === "number") {
+          m.dailyWithdrawCount = Math.max(0, Math.floor(params.member.dailyWithdrawCount));
+        }
+        if (typeof params.member.dailyWithdrawGold === "number") {
+          m.dailyWithdrawGold = Math.max(0, Math.floor(params.member.dailyWithdrawGold));
+        }
+        if (typeof params.member.withdrawResetDate === "string") {
+          m.withdrawResetDate = params.member.withdrawResetDate;
+        }
+      }
+    }
+  }
+
   private async getUsernameOrThrow(userId: string): Promise<string> {
     const username = this.repository
       ? await this.repository.getUsername(userId)

@@ -28,7 +28,7 @@ Work order: Phase 4 → Phase 3 → Phase 7 → Phase 6. Existing Phase 1, 2, an
 - [x] Enforce tradable/bound rules, minimum levels, race safety, and trade audit logs.
 - [x] Implement guild creation, unique names, fee/level requirements, tags, roles, and explicit role permissions.
 - [x] Implement guild invite/apply/approval/kick/leave/disband/transfer, search, level/contribution/buffs, notifications, and logs.
-- [ ] Implement guild vault with role withdrawal limits and auditable transactions.
+- [x] Implement guild vault with role withdrawal limits and auditable transactions.
 - [ ] Implement daily/weekly guild missions, rankings, and Guild chat integration.
 - [ ] Add responsive 16-bit G-key guild UI with Members/Vault/Missions/Log/Settings tabs and trade UI.
 - [ ] Add focused dupe, cancellation, reconnect, permission, and concurrent-request tests.
