@@ -35,7 +35,7 @@ Work order: Phase 4 → Phase 3 → Phase 7 → Phase 6. Existing Phase 1, 2, an
 
 ## Phase 7 — Events, attendance, and gift codes
 
-- [ ] Audit account creation timestamps, inventory capacity, mailbox, server time, persistence, and admin/auth patterns.
+- [x] Audit account creation timestamps, inventory capacity, mailbox, server time, persistence, and admin/auth patterns.
 - [ ] Add persistent mailbox messages/rewards with expiry, read state, atomic claims, and full-inventory retention.
 - [ ] Implement UTC+7 seven-day beginner attendance, increasing class-aware rewards, catch-up claims, and unique claim constraints.
 - [ ] Add login attendance calendar and HUD entry point.
