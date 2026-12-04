@@ -34,10 +34,10 @@ Trước Phase G0, `HEAD` hiện tại (`f4935af` — `fix(graphics): sync 2.5D 
 
 | `id` (`ClassId`) | Tên hiển thị | Vũ khí chính | Ultimate `[Q]` | HP / ATK / SPD |
 |---|---|---|---|---|
-| `prism_knight` | `PRISM KNIGHT` (Vệ Binh Lăng Kính) | Kiếm & Khiên | Bão Lăng Kính (`stormTime`) | `290` / `20` / `82` |
-| `chroma_mage` | `CHROMA MAGE` (Pháp Sư Sắc Độ) | Trượng Phép | Quang Phổ Bùng Nổ | `220` / `23` / `84` |
-| `bit_rogue` | `BIT ROGUE` (Sát Thủ Điểm Ảnh) | Song Đao | Phân Thân Hư Ảnh (`cloneTime`) | `240` / `21` / `94` |
-| `pixel_tinker` | `PIXEL TINKER` (Kỹ Sư Mạch Sáng) | Súng Hạt | Drone Quá Tải (`droneTime`) | `250` / `19` / `88` |
+| `prism_knight` | `PRISM KNIGHT` (Vệ Binh Lăng Kính) | Kiếm & Khiên | Bão Kiếm Ánh Sáng (`stormTime`) | `115` / `11` / `92` |
+| `chroma_mage` | `CHROMA MAGE` (Pháp Sư Sắc Độ) | Trượng Phép | Mưa Thiên Thạch Thất Sắc | `90` / `12` / `96` |
+| `bit_rogue` | `BIT ROGUE` (Sát Thủ Điểm Ảnh) | Song Đao | Phân Thân Ảo Ảnh (`cloneTime`) | `88` / `10` / `112` |
+| `pixel_tinker` | `PIXEL TINKER` (Kỹ Sư Mạch Sáng) | Súng Hạt | Drone Sắc Độ Quá Tải (`droneTime`) | `98` / `10` / `98` |
 
 ### 2. Kiến Trúc Render & Kích Thước (`src/graphics/paperDoll.ts`, `src/graphics/pixelfxHeroModels.ts`)
 - **Luồng render thực tế:** `src/game.ts` gọi `drawPaperDollHero` (`src/graphics/paperDoll.ts`), hàm này ủy quyền cho `drawPixelfxHero` (`src/graphics/pixelfxHeroModels.ts`) sử dụng `pixelfx/core/rig.js`.

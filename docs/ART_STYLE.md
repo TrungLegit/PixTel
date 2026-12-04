@@ -172,7 +172,7 @@ Bắt buộc áp dụng **Bộ Đôi Font SIL Open Font License 1.1 (OFL)** hỗ
 
 ### 3.4. Ngôn Ngữ Khung UI 16-Bit & Vùng Chạm Mobile (`>= 44 × 44 CSS px`)
 - **Khung Panel & Modal (Eastward × Kenney Pixel UI):** Giữ viền kép `2 px` vát rãnh (`inset 0 0 0 2px var(--border-dark)`), chấm đinh tán 4 góc pixel ở modal lớn, **zero `blur`**, nền tối ấm hoặc chàm trầm theo phương án được chốt ở Checkpoint #1.
-- **Tooltip 4 Tầng (Stardew Principle):** (1) Tên màu Rarity + Bậc cường hóa `+N` + Icon `24–48 px`; (2) Chỉ số chính & Nguyên tố khảm; (3) Dòng phụ / Độc lạ / Set Bonus (`2/4` món); (4) Lore/Mô tả ngữ cảnh chữ Sans `>= 13 px`.
+- **Tooltip 4 Tầng (Stardew Principle):** (1) Tên màu Rarity + Bậc cường hóa `+N` + Icon `24–48 px`; (2) Chỉ số chính & Nguyên tố khảm; (3) Dòng phụ / Độc lạ / Set Bonus (`3/4` món); (4) Lore/Mô tả ngữ cảnh chữ Sans `>= 13 px`.
 - **Vùng Chạm Mobile & Tablet (`src/ui/MobileTouchUI.ts`, `style.css:3229-3340`):**
   - Mọi nút bấm tương tác trên thiết bị chạm **tối thiểu `44 × 44 CSS px`** (Apple HIG / WCAG 2.5.5):
     - Nút Đánh / Giữ Tụ Lực (`.touch-atk-btn`): `88 × 88 px` (bật viền trắng-vàng ở khung *Just-Charge*).
