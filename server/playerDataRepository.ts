@@ -20,7 +20,6 @@ export interface PlayerSocialData {
 
 export interface PlayerDataRepository {
   getUsername(userId: string): Promise<string | null>;
-  isUsernameAvailable?(username: string): Promise<boolean>;
   getSave(userId: string, characterSlot: number): Promise<PlayerSaveRecord | null>;
   putSave(
     userId: string,
@@ -120,41 +119,19 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return typeof data?.username === "string" ? data.username : null;
   }
 
-  async isUsernameAvailable(username: string): Promise<boolean> {
-    const escaped = username.replace(/[\\%_]/g, "\\$&");
-    const { data, error } = await this.client
-      .from("profiles")
-      .select("username")
-      .ilike("username", escaped)
-      .limit(10);
-    if (error) {
-      throw new PlayerDataError("Không thể kiểm tra tên người chơi.", 503, { cause: error });
-    }
-    const lower = username.toLowerCase();
-    const conflict = (data ?? []).some(
-      (row) => typeof row.username === "string" && row.username.toLowerCase() === lower
-    );
-    return !conflict;
-  }
-
   private async findSocialContact(username: string): Promise<SocialContact> {
-    const escaped = username.replace(/[\\%_]/g, "\\$&");
     const { data, error } = await this.client
       .from("profiles")
       .select("id, username")
-      .ilike("username", escaped)
-      .limit(10);
+      .ilike("username", username)
+      .maybeSingle();
     if (error) {
       throw new PlayerDataError("Không thể tìm tài khoản người chơi.", 503, { cause: error });
     }
-    const lower = username.toLowerCase();
-    const match = (data ?? []).find(
-      (row) => typeof row.id === "string" && typeof row.username === "string" && row.username.toLowerCase() === lower
-    );
-    if (!match || typeof match.id !== "string" || typeof match.username !== "string") {
+    if (typeof data?.id !== "string" || typeof data.username !== "string") {
       throw new PlayerDataError("Không tìm thấy người chơi.", 404);
     }
-    return { userId: match.id, username: match.username };
+    return { userId: data.id, username: data.username };
   }
 
   async getSocialData(userId: string): Promise<PlayerSocialData> {
