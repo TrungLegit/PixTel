@@ -18,10 +18,15 @@ import type { CloudSaveProvider } from "../net/cloudSaveClient";
 const SAVE_KEY = "pixtel_openworld_save_v3";
 const HIDDEN_UNLOCKS_KEY = "pixtel_hidden_unlocks_v1";
 const GUEST_SAVE_KEY = "pixtel_guest_save_v1";
+const GUEST_SAVE_BACKUP_KEY = "pixtel_guest_save_backup_v2";
 const GUEST_HIDDEN_UNLOCKS_KEY = "pixtel_guest_hidden_unlocks_v1";
 const ACCOUNT_SAVE_PREFIX = "pixtel_save_";
+const ACCOUNT_SAVE_BACKUP_PREFIX = "pixtel_save_backup_v2:";
 const MAX_SAVED_ITEMS = 80;
 const MAX_LIST_SIZE = 5000;
+const MAX_TIMESTAMP_MS = 9_999_999_999_999;
+const SAFE_ID_PATTERN = /^[A-Za-z0-9:_-]{1,96}$/;
+const UNSAFE_RECORD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const VALID_CLASSES = new Set(CLASSES.map((entry) => entry.id));
 const VALID_SLOTS: readonly EquipSlot[] = ["weapon", "helmet", "armor", "boots", "accessory"];
 const VALID_ELEMENTS: readonly InfusableElement[] = [
@@ -67,20 +72,26 @@ function isMapId(value: unknown): value is MapId {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(MAP_CATALOG, value);
 }
 
+function isSafeIdKey(key: string): boolean {
+  return !UNSAFE_RECORD_KEYS.has(key) && SAFE_ID_PATTERN.test(key);
+}
+
 function finiteNumber(value: unknown, fallback: number, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
-  return Math.max(min, Math.min(max, value));
+  const clamped = Math.max(min, Math.min(max, value));
+  return Object.is(clamped, -0) ? 0 : clamped;
 }
 
 function finiteInteger(value: unknown, fallback: number, min: number, max: number): number {
-  return Math.round(finiteNumber(value, fallback, min, max));
+  const rounded = Math.round(finiteNumber(value, fallback, min, max));
+  return Object.is(rounded, -0) ? 0 : rounded;
 }
 
 function cleanIdList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const cleaned = value.filter(
     (entry): entry is string =>
-      typeof entry === "string" && entry.length > 0 && entry.length <= 96 && /^[A-Za-z0-9:_-]+$/.test(entry)
+      typeof entry === "string" && SAFE_ID_PATTERN.test(entry)
   );
   return Array.from(new Set(cleaned)).slice(0, MAX_LIST_SIZE);
 }
@@ -100,27 +111,47 @@ function sanitizeBonusStats(value: unknown): StatBonus | undefined {
   for (const key of BONUS_KEYS) {
     const raw = value[key];
     if (typeof raw === "number" && Number.isFinite(raw)) {
-      result[key] = Math.max(-10000, Math.min(10000, raw));
+      const clamped = Math.max(-10000, Math.min(10000, raw));
+      result[key] = Object.is(clamped, -0) ? 0 : clamped;
     }
   }
   return Object.keys(result).length > 0 ? result as StatBonus : undefined;
+}
+
+function allocateUniqueUid(
+  rawUid: unknown,
+  defId: string,
+  scope: string,
+  index: number,
+  usedUids: Set<string>
+): string {
+  if (typeof rawUid === "string" && rawUid.length > 0 && rawUid.length <= 100 && !usedUids.has(rawUid)) {
+    usedUids.add(rawUid);
+    return rawUid;
+  }
+  const safeDef = defId.slice(0, 64);
+  const base = `repair_${scope}_${safeDef}_${index}`.slice(0, 96);
+  let candidate = base;
+  let suffix = 1;
+  while (usedUids.has(candidate)) {
+    candidate = `${base.slice(0, 90)}_${suffix}`;
+    suffix += 1;
+  }
+  usedUids.add(candidate);
+  return candidate;
 }
 
 function sanitizeItem(
   value: unknown,
   index: number,
   usedUids: Set<string>,
+  scope: string,
   requiredSlot?: EquipSlot
 ): ItemInstance | null {
   if (!isRecord(value) || typeof value.defId !== "string") return null;
   const def = ITEMS[value.defId];
   if (!def || (requiredSlot && (def.category !== "equipment" || def.slot !== requiredSlot))) return null;
-  const uid =
-    typeof value.uid === "string" && value.uid.length > 0 && value.uid.length <= 100 && !usedUids.has(value.uid)
-      ? value.uid
-      : `repair_${value.defId}_${index}`;
-  if (usedUids.has(uid)) return null;
-  usedUids.add(uid);
+  const uid = allocateUniqueUid(value.uid, value.defId, scope, index, usedUids);
   const instance: ItemInstance = {
     uid,
     defId: value.defId,
@@ -138,11 +169,12 @@ function sanitizeItem(
   return instance;
 }
 
-function sanitizeItemList(value: unknown, usedUids: Set<string>): ItemInstance[] {
+function sanitizeItemList(value: unknown, usedUids: Set<string>, scope: string): ItemInstance[] {
   if (!Array.isArray(value)) return [];
   const result: ItemInstance[] = [];
-  for (const [index, raw] of value.slice(0, MAX_SAVED_ITEMS).entries()) {
-    const item = sanitizeItem(raw, index, usedUids);
+  for (const [index, raw] of value.slice(0, MAX_LIST_SIZE).entries()) {
+    if (result.length >= MAX_SAVED_ITEMS) break;
+    const item = sanitizeItem(raw, index, usedUids, scope);
     if (item) result.push(item);
   }
   return result;
@@ -152,17 +184,20 @@ function sanitizeQuestState(value: unknown): SaveDataV2["quests"] {
   if (!isRecord(value)) return {};
   const quests: SaveDataV2["quests"] = {};
   for (const [key, raw] of Object.entries(value).slice(0, 256)) {
-    if (!isRecord(raw)) continue;
-    const questId = typeof raw.questId === "string" ? raw.questId.slice(0, 96) : key.slice(0, 96);
+    if (!isSafeIdKey(key) || !isRecord(raw)) continue;
+    const questId = typeof raw.questId === "string" && SAFE_ID_PATTERN.test(raw.questId)
+      ? raw.questId
+      : key;
     const state = raw.state;
     if (!questId || !["available", "active", "completable", "completed"].includes(String(state))) continue;
     const counts: Record<string, number> = {};
     if (isRecord(raw.counts)) {
       for (const [objectiveId, count] of Object.entries(raw.counts).slice(0, 64)) {
-        counts[objectiveId.slice(0, 96)] = finiteInteger(count, 0, 0, 1_000_000);
+        if (!isSafeIdKey(objectiveId)) continue;
+        counts[objectiveId] = finiteInteger(count, 0, 0, 1_000_000);
       }
     }
-    quests[key.slice(0, 96)] = {
+    quests[key] = {
       questId,
       state: state as SaveDataV2["quests"][string]["state"],
       counts,
@@ -176,7 +211,8 @@ function sanitizeCounterRecord(value: unknown): Record<string, number> {
   if (!isRecord(value)) return {};
   const result: Record<string, number> = {};
   for (const [key, count] of Object.entries(value).slice(0, 256)) {
-    result[key.slice(0, 96)] = finiteInteger(count, 0, 0, 1_000_000);
+    if (!isSafeIdKey(key)) continue;
+    result[key] = finiteInteger(count, 0, 0, 1_000_000);
   }
   return result;
 }
@@ -188,7 +224,9 @@ function sanitizeGachaState(value: unknown): SaveDataV2["gachaState"] {
         if (!isRecord(raw)) return [];
         if (
           typeof raw.itemId !== "string" ||
+          raw.itemId.length === 0 ||
           typeof raw.bannerId !== "string" ||
+          raw.bannerId.length === 0 ||
           typeof raw.rarity !== "string" ||
           !VALID_RARITIES.includes(raw.rarity as Rarity)
         ) {
@@ -198,7 +236,7 @@ function sanitizeGachaState(value: unknown): SaveDataV2["gachaState"] {
           itemId: raw.itemId.slice(0, 96),
           bannerId: raw.bannerId.slice(0, 96),
           rarity: raw.rarity as Rarity,
-          at: finiteInteger(raw.at, 0, 0, Date.now()),
+          at: finiteInteger(raw.at, 0, 0, MAX_TIMESTAMP_MS),
         }];
       })
     : [];
@@ -210,6 +248,7 @@ function sanitizeGachaState(value: unknown): SaveDataV2["gachaState"] {
   };
 }
 
+/** Validates, migrates, and deterministically normalizes V2/V3 save payloads into SaveDataV3. */
 export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
   if (!isRecord(value) || (value.version !== 2 && value.version !== 3)) return null;
   if (typeof value.classId !== "string" || !VALID_CLASSES.has(value.classId as SaveDataV2["classId"])) return null;
@@ -217,16 +256,27 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
 
   const player = value.player;
   const legacyTown = WAYPOINTS.find((waypoint) => waypoint.id === "wp_town");
+  const townX = legacyTown ? legacyTown.tx * TILE_SIZE + 8 : 80 * TILE_SIZE + 8;
+  const townY = legacyTown ? legacyTown.ty * TILE_SIZE + 8 : 82 * TILE_SIZE + 8;
   const usedUids = new Set<string>();
   const equipment: Partial<Record<EquipSlot, ItemInstance>> = {};
   if (isRecord(value.equipment)) {
-    for (const slot of VALID_SLOTS) {
-      const item = sanitizeItem(value.equipment[slot], 1000 + VALID_SLOTS.indexOf(slot), usedUids, slot);
+    for (const [idx, slot] of VALID_SLOTS.entries()) {
+      const item = sanitizeItem(value.equipment[slot], 1000 + idx, usedUids, "eq", slot);
       if (item) equipment[slot] = item;
     }
+    if (!equipment.accessory) {
+      for (const [idx, legacySlot] of (["ring", "chip"] as const).entries()) {
+        const item = sanitizeItem(value.equipment[legacySlot], 1010 + idx, usedUids, "eq", "accessory");
+        if (item) {
+          equipment.accessory = item;
+          break;
+        }
+      }
+    }
   }
-  const bag = sanitizeItemList(value.bag, usedUids);
-  const stash = sanitizeItemList(value.stash, usedUids);
+  const bag = sanitizeItemList(value.bag, usedUids, "bag");
+  const stash = sanitizeItemList(value.stash, usedUids, "stash");
   const rawStats = isRecord(value.stats) ? value.stats : {};
   const autoSellRaw = isRecord(value.autoSell) ? value.autoSell : {};
   const autoSellMode =
@@ -235,14 +285,18 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
       : "off";
   const allocatedRaw = isRecord(player.allocatedStats) ? player.allocatedStats : {};
   const respawn = typeof player.respawnWaypointId === "string" &&
-    /^[A-Za-z0-9:_-]{1,96}$/.test(player.respawnWaypointId)
+    SAFE_ID_PATTERN.test(player.respawnWaypointId)
       ? player.respawnWaypointId
       : "wp_town";
   const progressionRaw = isRecord(value.progression) ? value.progression : {};
   const selectedCosmetic = (raw: unknown, fallback: string) =>
     typeof raw === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(raw) ? raw : fallback;
-  const savedAt = finiteInteger(value.savedAt, Date.now(), 0, Date.now());
+  const savedAt = finiteInteger(value.savedAt, 0, 0, MAX_TIMESTAMP_MS);
+  const backpackTier = finiteInteger(value.backpackTier, 0, 0, 4);
+  const bagCapacity = finiteInteger(value.bagCapacity, 40 + backpackTier * 10, 40, 80);
+
   let mapId: MapId = "town";
+  let relocateToTown = value.version === 2;
   if (value.version !== 2) {
     if (value.mapId === undefined) {
       mapId = getBiomeAtTile(
@@ -251,8 +305,30 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
       );
     } else if (isMapId(value.mapId)) {
       mapId = value.mapId;
+    } else {
+      mapId = "town";
+      relocateToTown = true;
     }
   }
+
+  const rawXValid = typeof player.x === "number" && Number.isFinite(player.x);
+  const rawYValid = typeof player.y === "number" && Number.isFinite(player.y);
+  const playerX = relocateToTown
+    ? townX
+    : mapId === "town" && (!rawXValid || (player.x as number) < 0)
+      ? townX
+      : finiteNumber(player.x, 0, -100_000, 100_000);
+  const playerY = relocateToTown
+    ? townY
+    : mapId === "town" && (!rawYValid || (player.y as number) < 0)
+      ? townY
+      : finiteNumber(player.y, 0, -100_000, 100_000);
+
+  const discoveredMapIds = cleanIdList(value.discoveredMapIds).filter(isMapId);
+  if (!discoveredMapIds.includes("town")) {
+    discoveredMapIds.unshift("town");
+  }
+  const gachaState = sanitizeGachaState(value.gachaState);
 
   return {
     version: 3,
@@ -261,14 +337,8 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
     classId: value.classId as SaveDataV2["classId"],
     player: {
       ...(typeof player.name === "string" ? { name: player.name.trim().slice(0, 64) } : {}),
-      x:
-        value.version === 2 && legacyTown
-          ? legacyTown.tx * TILE_SIZE + 8
-          : finiteNumber(player.x, 0, -100_000, 100_000),
-      y:
-        value.version === 2 && legacyTown
-          ? legacyTown.ty * TILE_SIZE + 8
-          : finiteNumber(player.y, 0, -100_000, 100_000),
+      x: playerX,
+      y: playerY,
       hp: finiteNumber(player.hp, 100, 1, 1_000_000),
       level: finiteInteger(player.level, 1, 1, 100),
       xp: finiteNumber(player.xp, 0, 0, 1_000_000_000),
@@ -282,12 +352,12 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
         agi: finiteInteger(allocatedRaw.agi, 0, 0, 100_000),
         crt: finiteInteger(allocatedRaw.crt, 0, 0, 100_000),
       },
-      respawnWaypointId: value.version === 2 ? "wp_town" : respawn,
+      respawnWaypointId: relocateToTown ? "wp_town" : respawn,
     },
     equipment,
     bag,
-    bagCapacity: finiteInteger(value.bagCapacity, 40, 40, 80),
-    backpackTier: finiteInteger(value.backpackTier, 0, 0, 4),
+    bagCapacity,
+    backpackTier,
     stash,
     autoSell: {
       maxRarity: autoSellMode,
@@ -297,14 +367,14 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
     openedChests: cleanIdList(value.openedChests),
     openedChestsByMap: sanitizeMapIdListRecord(value.openedChestsByMap),
     unlockedMapWaypointsByMap: sanitizeMapIdListRecord(value.unlockedMapWaypointsByMap),
-    discoveredMapIds: cleanIdList(value.discoveredMapIds).filter(isMapId),
+    discoveredMapIds,
     discoveredLore: cleanIdList(value.discoveredLore),
     unlockedHiddenItems: cleanIdList(value.unlockedHiddenItems),
     unlockedHiddenRecipes: cleanIdList(value.unlockedHiddenRecipes),
     defeatedBossIds: cleanIdList(value.defeatedBossIds),
     seenCutscenes: cleanIdList(value.seenCutscenes),
     tutorialCompleted: value.tutorialCompleted === true,
-    gachaState: sanitizeGachaState(value.gachaState),
+    ...(gachaState ? { gachaState } : {}),
     progression: {
       completedTrials: cleanIdList(progressionRaw.completedTrials),
       chronicleEntries: cleanIdList(progressionRaw.chronicleEntries),
@@ -322,14 +392,22 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
   };
 }
 
+/** Idempotently migrates V2 or V3 save data to canonical SaveDataV3 (Town-relocated when V2 or invalid mapId). */
+export function migrateSaveData(value: unknown): SaveDataV3 | null {
+  return sanitizeSaveData(value);
+}
+
 export function migrateV2toV3(value: unknown): SaveDataV3 | null {
   if (!isRecord(value) || value.version !== 2) return null;
-  return sanitizeSaveData(value);
+  return migrateSaveData(value);
 }
 
 export class SaveSystem {
   private accountScope: string | null = null;
   private guestSaveMemory: SaveDataV2 | null = null;
+  private guestMemoryOnly = false;
+  private guestRawSaveMemory: string | null = null;
+  private guestBackupMemory: string | null = null;
   private guestHiddenMemory: string[] = [];
   private cloudProvider: CloudSaveProvider | null = null;
   private cloudVersion = 0;
@@ -407,17 +485,107 @@ export class SaveSystem {
     }
   }
 
+  private backupKey(): string {
+    return this.accountScope
+      ? `${ACCOUNT_SAVE_BACKUP_PREFIX}${this.accountScope}`
+      : GUEST_SAVE_BACKUP_KEY;
+  }
+
   private readScopedValue(base: string): string | null {
+    return this.readScopedValueWithSource(base)?.raw ?? null;
+  }
+
+  private readScopedValueWithSource(base: string): { raw: string; fromLegacyAccountKey: boolean } | null {
     const store = this.getStorage();
     if (!store) return null;
     try {
       const current = store.getItem(this.scopedKey(base));
-      if (current || !this.accountScope) return current;
+      if (current !== null) return { raw: current, fromLegacyAccountKey: false };
+      if (!this.accountScope) return null;
       const legacyKey = `${base}:account:${encodeURIComponent(this.accountScope)}`;
-      return store.getItem(legacyKey);
+      const legacy = store.getItem(legacyKey);
+      return legacy !== null ? { raw: legacy, fromLegacyAccountKey: true } : null;
     } catch {
       return null;
     }
+  }
+
+  /** Returns true when a pre-migration backup snapshot exists for the active account/guest scope. */
+  hasMigrationBackup(): boolean {
+    const backup = this.getMigrationBackup();
+    return typeof backup === "string" && backup.length > 0;
+  }
+
+  /** Returns the raw pre-migration JSON snapshot for the active scope, or null if absent. */
+  getMigrationBackup(): string | null {
+    const store = this.getStorage();
+    if (store) {
+      try {
+        const stored = store.getItem(this.backupKey());
+        if (stored !== null) return stored;
+      } catch {
+        // Fall through to in-memory guest backup if storage read fails.
+      }
+    }
+    return this.isGuestMode ? this.guestBackupMemory : null;
+  }
+
+  /** Removes the pre-migration backup snapshot for the active scope. */
+  clearMigrationBackup(): void {
+    if (this.isGuestMode) {
+      this.guestBackupMemory = null;
+    }
+    const store = this.getStorage();
+    if (!store) return;
+    try {
+      store.removeItem(this.backupKey());
+    } catch {
+      // ignore storage failure
+    }
+  }
+
+  private writeMigrationBackup(raw: string): void {
+    if (this.hasMigrationBackup()) return;
+    if (this.isGuestMode) {
+      this.guestBackupMemory = raw;
+    }
+    const store = this.getStorage();
+    if (!store) return;
+    try {
+      store.setItem(this.backupKey(), raw);
+    } catch {
+      // Keep guestBackupMemory in guest mode if storage write fails.
+    }
+  }
+
+  /**
+   * Restores the backed-up raw pre-migration JSON back into storage/guest state
+   * without re-migrating until the next load(), and clears the backup snapshot.
+   */
+  rollbackMigration(): boolean {
+    const backupRaw = this.getMigrationBackup();
+    if (!backupRaw) return false;
+    const store = this.getStorage();
+    if (this.isGuestMode) {
+      this.guestSaveMemory = null;
+      this.guestMemoryOnly = false;
+      this.guestRawSaveMemory = backupRaw;
+      try {
+        store?.setItem(this.scopedKey(SAVE_KEY), backupRaw);
+      } catch {
+        // Keep guestRawSaveMemory as in-memory rollback state.
+      }
+      this.clearMigrationBackup();
+      return true;
+    }
+    if (!store) return false;
+    try {
+      store.setItem(this.scopedKey(SAVE_KEY), backupRaw);
+    } catch {
+      return false;
+    }
+    this.clearMigrationBackup();
+    return true;
   }
 
   loadHiddenUnlocks(): string[] {
@@ -465,18 +633,44 @@ export class SaveSystem {
   }
 
   load(): SaveDataV2 | null {
-    if (this.isGuestMode && this.guestSaveMemory) return this.guestSaveMemory;
-    const raw = this.readScopedValue(SAVE_KEY);
+    if (this.isGuestMode && this.guestMemoryOnly && this.guestSaveMemory) {
+      return this.guestSaveMemory;
+    }
+    let raw: string | null = null;
+    let fromLegacyAccountKey = false;
+    if (this.isGuestMode && this.guestRawSaveMemory !== null) {
+      raw = this.guestRawSaveMemory;
+      this.guestRawSaveMemory = null;
+    } else {
+      const source = this.readScopedValueWithSource(SAVE_KEY);
+      if (source) {
+        raw = source.raw;
+        fromLegacyAccountKey = source.fromLegacyAccountKey;
+      } else if (this.isGuestMode && this.guestSaveMemory) {
+        return this.guestSaveMemory;
+      }
+    }
     if (!raw) return null;
     try {
-      const cleaned = sanitizeSaveData(JSON.parse(raw));
+      const parsed: unknown = JSON.parse(raw);
+      const cleaned = sanitizeSaveData(parsed);
       if (!cleaned) return null;
+      const needsMigrationBackup =
+        fromLegacyAccountKey ||
+        (isRecord(parsed) && parsed.version === 2) ||
+        (isRecord(parsed) && parsed.version === 3 && parsed.mapId !== undefined && !isMapId(parsed.mapId));
+      if (needsMigrationBackup) {
+        this.writeMigrationBackup(raw);
+      }
+      const serialized = JSON.stringify(cleaned);
       if (this.isGuestMode) {
         this.guestSaveMemory = cleaned;
-      } else {
+        this.guestRawSaveMemory = null;
+      }
+      if (needsMigrationBackup || !this.isGuestMode) {
         const storage = this.getStorage();
         try {
-          storage?.setItem(this.scopedKey(SAVE_KEY), JSON.stringify(cleaned));
+          storage?.setItem(this.scopedKey(SAVE_KEY), serialized);
         } catch {
           // Keep the valid legacy save readable if migration cannot be written.
         }
@@ -490,17 +684,23 @@ export class SaveSystem {
   save(data: SaveDataV2): boolean {
     const cleaned = sanitizeSaveData(data);
     if (!cleaned) return false;
-    if (this.isGuestMode) this.guestSaveMemory = cleaned;
+    if (this.isGuestMode) {
+      this.guestSaveMemory = cleaned;
+      this.guestRawSaveMemory = null;
+    }
     const store = this.getStorage();
     if (!store) {
+      if (this.isGuestMode) this.guestMemoryOnly = true;
       if (!this.isGuestMode && this.cloudProvider) this.queueCloudSave(cleaned);
       return this.isGuestMode;
     }
     try {
       store.setItem(this.scopedKey(SAVE_KEY), JSON.stringify(cleaned));
+      if (this.isGuestMode) this.guestMemoryOnly = false;
       if (!this.isGuestMode && this.cloudProvider) this.queueCloudSave(cleaned);
       return true;
     } catch {
+      if (this.isGuestMode) this.guestMemoryOnly = true;
       if (!this.isGuestMode && this.cloudProvider) this.queueCloudSave(cleaned);
       return this.isGuestMode;
     }
@@ -649,6 +849,8 @@ export class SaveSystem {
     if (!cleaned) throw new Error("Save cloud không vượt qua bước kiểm tra dữ liệu.");
     if (this.isGuestMode) {
       this.guestSaveMemory = cleaned;
+      this.guestMemoryOnly = false;
+      this.guestRawSaveMemory = null;
       return;
     }
     const storage = this.getStorage();
@@ -657,7 +859,12 @@ export class SaveSystem {
   }
 
   clear() {
-    if (this.isGuestMode) this.guestSaveMemory = null;
+    if (this.isGuestMode) {
+      this.guestSaveMemory = null;
+      this.guestMemoryOnly = false;
+      this.guestRawSaveMemory = null;
+    }
+    this.clearMigrationBackup();
     const store = this.getStorage();
     if (!store) return;
     try {
