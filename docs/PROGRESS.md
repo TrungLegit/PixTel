@@ -31,7 +31,7 @@ Work order: Phase 4 → Phase 3 → Phase 7 → Phase 6. Existing Phase 1, 2, an
 - [x] Implement guild vault with role withdrawal limits and auditable transactions.
 - [x] Implement daily/weekly guild missions, rankings, and Guild chat integration.
 - [x] Add responsive 16-bit G-key guild UI with Members/Vault/Missions/Log/Settings tabs and trade UI.
-- [ ] Add focused dupe, cancellation, reconnect, permission, and concurrent-request tests.
+- [x] Add focused dupe, cancellation, reconnect, permission, and concurrent-request tests.
 
 ## Phase 7 — Events, attendance, and gift codes
 

@@ -98,6 +98,7 @@ import { GuildApiError, GuildClient } from "../src/net/guildClient";
 import { runPhase3GuildCoreTests } from "./phase3GuildCoreTests";
 import { runPhase3GuildVaultMissionsTests } from "./phase3GuildVaultMissionsTests";
 import { runPhase3UiTests } from "./phase3UiTests";
+import { runPhase3E2ESuite } from "./phase3Tests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -5875,6 +5876,14 @@ async function runAsyncSuitesAndPrint() {
     assert.ok(nearAltar?.prompt.includes("[F]") && nearAltar?.prompt.includes("[K]"), "Gacha Altar prompt preserves [F] and hints [K]");
 
     results.push("PASS · Phase 3.9 Responsive 16-Bit Trade & Guild UI, [G] Guild / [K] Gacha & HUD Wiring");
+  }
+
+  // =========================================================================
+  // SUITE 29: PHASE 3.10 FULL E2E TRADE & GUILD INTEGRATION SUITE (10/10)
+  // =========================================================================
+  {
+    const e2eLines = await runPhase3E2ESuite();
+    results.push(...e2eLines);
   }
 
   console.log("\n========================================================");

@@ -1116,7 +1116,12 @@ export class MemoryTradeStore implements TradeStore {
     }
     const idempotencyKeysBefore = new Set(this.idempotency.keys());
     const auditLengthBefore = this.auditLogs.length;
-    const syncedExternal: Array<{ userId: string; slot: number; prev: TradeSaveRecord | null }> = [];
+    const syncedExternal: Array<{
+      userId: string;
+      slot: number;
+      prev: TradeSaveRecord | null;
+      committedVersion: number;
+    }> = [];
 
     try {
       const output = await fn();
@@ -1127,23 +1132,43 @@ export class MemoryTradeStore implements TradeStore {
             const prev = saveSnapshot.get(key) ?? null;
             const next = this.saves.get(key);
             if (next && next.version > (prev?.version ?? 0)) {
+              const expectedVer = prev?.version ?? 0;
               await this.saveBridge.putSave(
                 userId,
                 slot,
                 next.save,
-                prev?.version ?? 0,
+                expectedVer,
                 randomUUID()
               );
-              syncedExternal.push({ userId, slot, prev });
+              syncedExternal.push({
+                userId,
+                slot,
+                prev,
+                committedVersion: expectedVer + 1,
+              });
             }
           }
         }
       }
       return output;
     } catch (error) {
-      if (this.saveBridge?.restoreSave) {
+      if (this.saveBridge) {
         for (const entry of syncedExternal) {
-          await this.saveBridge.restoreSave(entry.userId, entry.slot, entry.prev);
+          if (this.saveBridge.restoreSave) {
+            await this.saveBridge.restoreSave(entry.userId, entry.slot, entry.prev);
+          } else if (entry.prev) {
+            await this.saveBridge.putSave(
+              entry.userId,
+              entry.slot,
+              entry.prev.save,
+              entry.committedVersion,
+              randomUUID()
+            );
+            saveSnapshot.set(`${entry.userId}:${entry.slot}`, {
+              ...entry.prev,
+              version: entry.committedVersion + 1,
+            });
+          }
         }
       }
       for (const userId of userIds) {

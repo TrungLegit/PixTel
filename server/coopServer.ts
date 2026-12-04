@@ -370,14 +370,16 @@ export function startCoopServer(
   const tradeClock = options.tradeClock ?? (() => Date.now());
   const tradeReconnectGraceMs = options.tradeReconnectGraceMs ?? TRADE_RECONNECT_GRACE_MS;
   const disconnectedTradeContexts = new Map<string, { ctx: TradePlayerContext; expiresAt: number }>();
-  const pendingWsTradeRequests = new Map<string, { requestId: string; consumed: boolean }>();
+  const pendingWsTradeRequests = new Map<string, Array<{ requestId: string; consumed: boolean }>>();
 
   const findGatewayPeerByUserId = (userId: string): ConnectedPeer | undefined =>
     Array.from(gatewayPeers).find((peer) => peer.gateway?.userId === userId);
 
   const consumePendingTradeRequestId = (userId: string): string | undefined => {
-    const entry = pendingWsTradeRequests.get(userId);
-    if (!entry || entry.consumed) return undefined;
+    const queue = pendingWsTradeRequests.get(userId);
+    if (!queue) return undefined;
+    const entry = queue.find((item) => !item.consumed);
+    if (!entry) return undefined;
     entry.consumed = true;
     return entry.requestId;
   };
@@ -2819,9 +2821,20 @@ export function startCoopServer(
           return;
         }
         void (async () => {
-          if (reqId) {
-            pendingWsTradeRequests.set(session.userId, { requestId: reqId, consumed: false });
+          const reqEntry = reqId ? { requestId: reqId, consumed: false } : null;
+          if (reqEntry) {
+            const queue = pendingWsTradeRequests.get(session.userId);
+            if (queue) {
+              queue.push(reqEntry);
+            } else {
+              pendingWsTradeRequests.set(session.userId, [reqEntry]);
+            }
           }
+          const takeOwnUnconsumedReqId = (): string | undefined => {
+            if (!reqEntry || reqEntry.consumed) return undefined;
+            reqEntry.consumed = true;
+            return reqEntry.requestId;
+          };
           try {
             if (msg.op === "trade_invite") {
               if (session.player) {
@@ -2847,7 +2860,7 @@ export function startCoopServer(
                 partnerUserId,
                 idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
               });
-              const unconsumed = consumePendingTradeRequestId(session.userId);
+              const unconsumed = takeOwnUnconsumedReqId();
               if (unconsumed) {
                 sendTo(peer.ws, { op: "trade_state", requestId: unconsumed, session: res.session });
               }
@@ -2861,7 +2874,7 @@ export function startCoopServer(
                 accept: msg.accept,
                 idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
               });
-              const unconsumed = consumePendingTradeRequestId(session.userId);
+              const unconsumed = takeOwnUnconsumedReqId();
               if (unconsumed) {
                 sendTo(peer.ws, {
                   op: msg.accept ? "trade_state" : "trade_cancelled",
@@ -2882,7 +2895,7 @@ export function startCoopServer(
                 expectedRevision: typeof msg.expectedRevision === "number" ? msg.expectedRevision : undefined,
                 idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
               });
-              const unconsumed = consumePendingTradeRequestId(session.userId);
+              const unconsumed = takeOwnUnconsumedReqId();
               if (unconsumed) {
                 sendTo(peer.ws, { op: "trade_state", requestId: unconsumed, session: res.session });
               }
@@ -2897,7 +2910,7 @@ export function startCoopServer(
                   expectedRevision: msg.expectedRevision,
                   idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
                 });
-                const unconsumed = consumePendingTradeRequestId(session.userId);
+                const unconsumed = takeOwnUnconsumedReqId();
                 if (unconsumed) {
                   sendTo(peer.ws, { op: "trade_state", requestId: unconsumed, session: res.session });
                 }
@@ -2908,7 +2921,7 @@ export function startCoopServer(
                   expectedRevision: msg.expectedRevision,
                   idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
                 });
-                const unconsumed = consumePendingTradeRequestId(session.userId);
+                const unconsumed = takeOwnUnconsumedReqId();
                 if (unconsumed) {
                   sendTo(peer.ws, { op: "trade_state", requestId: unconsumed, session: res.session });
                 }
@@ -2931,7 +2944,7 @@ export function startCoopServer(
                 expectedRevision: msg.expectedRevision,
                 idempotencyKey: msg.idempotencyKey,
               });
-              const unconsumed = consumePendingTradeRequestId(session.userId);
+              const unconsumed = takeOwnUnconsumedReqId();
               if (unconsumed) {
                 if (res.settled) {
                   const isInit = res.session.initiator.userId === session.userId;
@@ -2966,7 +2979,7 @@ export function startCoopServer(
                 reason: typeof msg.reason === "string" ? msg.reason : undefined,
                 idempotencyKey: typeof msg.idempotencyKey === "string" ? msg.idempotencyKey : undefined,
               });
-              const unconsumed = consumePendingTradeRequestId(session.userId);
+              const unconsumed = takeOwnUnconsumedReqId();
               if (unconsumed) {
                 sendTo(peer.ws, {
                   op: "trade_cancelled",
@@ -2976,7 +2989,9 @@ export function startCoopServer(
               }
             }
           } catch (error) {
-            consumePendingTradeRequestId(session.userId);
+            if (reqEntry) {
+              reqEntry.consumed = true;
+            }
             const tradeErr =
               error instanceof TradeServiceError
                 ? error
@@ -2989,9 +3004,15 @@ export function startCoopServer(
               message: tradeErr.message,
             });
           } finally {
-            const currentPending = pendingWsTradeRequests.get(session.userId);
-            if (currentPending?.requestId === reqId) {
-              pendingWsTradeRequests.delete(session.userId);
+            if (reqEntry) {
+              const queue = pendingWsTradeRequests.get(session.userId);
+              if (queue) {
+                const idx = queue.indexOf(reqEntry);
+                if (idx >= 0) queue.splice(idx, 1);
+                if (queue.length === 0) {
+                  pendingWsTradeRequests.delete(session.userId);
+                }
+              }
             }
           }
         })();
