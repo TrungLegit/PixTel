@@ -9,10 +9,14 @@
 
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
-- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9.1` — Hoàn thiện **Final Super Admin Configuration (GitHub OAuth)** với 3 danh tính Numeric GitHub User ID bất biến + phiên đa thiết bị độc lập, cùng Phase A (Mailbox), Phase B (Admin Dashboard & RBAC), Phase C (Optimization, Security, Per-Map BGM & Final QA), và **Phase Đồ Họa PA 1** (`gfx/01-npcs` → `gfx/05-mines-env`); giữ nguyên toàn bộ ranh giới các module Khoa đang phụ trách (Phase 3/4/7).
-- **Mốc code trên `main`:** Combat Rhythm `3692b71`, Phase 4 map/Gateway (`43c5e18`), CI lockfile (`c533da3`), Render hardening (`af10020`), Mailbox + Admin Dashboard + QA (`0a23bab`), GitHub OAuth Super Admin (`04dad0a`), Phase Đồ Họa PA 1 (`gfx/01-npcs`→`gfx/05-mines-env`, `2026-12-04`)
+- **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.9.3` — Hoàn thiện **Cloud Supabase Auth (`pixtel-api` Edge Function), Đăng Ký Username + Password + Email Khôi Phục, Đăng Nhập Username/Email, Quên/Đặt Lại Mật Khẩu, Session Lease Chống Đăng Nhập Trùng & Cloud Save Trực Tiếp Trên Supabase**, hợp nhất trọn vẹn cùng **Production Auth Fallback + Admin Backend URL Connector (`v3.9.2`)**, **Final Super Admin GitHub OAuth (`v3.9.1`)**, Phase A/B/C và **Phase Đồ Họa PA 1**.
+- **Mốc code trên `main`:** Combat Rhythm `3692b71`, Phase 4 map/Gateway (`43c5e18`), CI lockfile (`c533da3`), Render hardening (`af10020`), Mailbox + Admin Dashboard + QA (`0a23bab`), GitHub OAuth Super Admin (`04dad0a`), Phase Đồ Họa PA 1 + Main sync (`f300c1c`), Admin Backend Connector + OAuth Trigger Compat (`5b3e1a1`), Cloud Supabase `pixtel-api` & Session Leases (`v3.9.3`, `2026-12-04`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
+  - **PIXTEL v3.9.3 — Cloud Supabase Auth (`pixtel-api` Edge Function), Username/Email Login, Password Recovery & Session Leases:**
+    - Đã áp dụng đồng bộ tất cả migrations (`20261204010000_mailbox_and_admin_system`, `20261204020000_github_super_admin_oauth`, `20261204030000_oauth_profile_trigger_compat`, `20261204083000_account_session_leases`) lên Supabase project `PixTel Database` (`evdjkyqvohdisonvhfmv`, 18/18 bảng `public.*` bật RLS sạch).
+    - Deploy sống **Supabase Edge Function `pixtel-api`** (`supabase/functions/pixtel-api/index.ts`, `verify_jwt = false`) và tự động fallback `API_BASE` → `${VITE_SUPABASE_URL}/functions/v1/pixtel-api` trong `src/config/api.ts`, giữ nguyên runtime Backend URL override cho Admin (`getDedicatedServerApiBase` / `hasDedicatedServerApi`) và `isGatewayWsConfigured()` cho chế độ Cloud-only trên GitHub Pages.
+    - Hỗ trợ đầy đủ đăng ký bắt buộc **Username + Password + Email khôi phục** (`/api/auth/precheck` + `identities: []`), đăng nhập **Username hoặc Email** (`/api/auth/login`), Quên/Đặt lại mật khẩu (`/api/auth/forgot-password` + `PASSWORD_RECOVERY`), `localStorage` persistence + làm mới token 60s, `X-Session-Lease` fencing chống đăng nhập trùng (`409 SESSION_SUPERSEDED` + `session_kicked`), và nâng cấp Guest save lên Cloud Account (`promoteGuestToAccount`).
   - **PIXTEL v3.9.1 — Final Super Admin GitHub OAuth & Cross-Device Sessions:**
     - Xác thực **GitHub OAuth** phía máy chủ (`server/superAdminAuth.ts`, `server/coopServer.ts`) đối chiếu **Numeric GitHub User ID** bất biến đã xác minh qua GitHub API cho đúng 3 Super Administrator ban đầu (`Trung` / `TrungLegit` `#152249507`, `Chương` / `chu0n6-iot` `#353653686`, `BKhoa` / `lukhachyaros` `#78089650`), toàn quyền `super_admin` ngang nhau, từ chối mọi tài khoản GitHub khác (bao gồm `DKhoa` và tấn công giả mạo username).
     - Hỗ trợ luồng xác nhận tường minh khi username GitHub thay đổi (`/api/admin/auth/confirm-username`), phiên độc lập đa thiết bị lưu SHA-256 hash trong `public.admin_sessions` (RLS chỉ cấp cho `service_role`), tab **Super Admins & Sessions** trên `/admin.html`, và ghi đầy đủ Audit Log.
@@ -97,6 +101,28 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 15:45] — Antigravity — Hoàn Thiện Cloud Supabase Auth (`pixtel-api` Edge Function), Đăng Ký Username+Email+Password, Khôi Phục Mật Khẩu & Session Lease (`PIXTEL v3.9.3`)
+- **Commit / Branch:** `main` (hợp nhất từ `5b3e1a1` cùng `bb8b587`)
+- **Giai đoạn / Version:** `PIXTEL v3.9.3` — Cloud Supabase Edge Function `pixtel-api` & End-to-End Auth/Cloud Save
+- **Đã làm (Done):**
+  - **Đồng bộ Migrations & Deploy Edge Function `pixtel-api` lên Supabase (`evdjkyqvohdisonvhfmv`):**
+    - Áp dụng đồng bộ `mailbox_and_admin_system`, `github_super_admin_oauth`, `oauth_profile_trigger_compat` (`20261204030000`), và tạo + áp dụng `supabase/migrations/20261204083000_account_session_leases.sql` (`public.account_session_leases` bật RLS + policy khóa cho `service_role`; 18/18 bảng `public.*` có RLS).
+    - Tạo & deploy sống `supabase/functions/pixtel-api/index.ts` (`supabase/config.toml` `verify_jwt = false`) phục vụ `/healthz`, `/status`, `/api/servers`, `/api/auth/precheck`, `/api/auth/login`, `/api/auth/forgot-password`, `/api/me`, `/api/session/claim`, `/api/session/logout`, `/api/save`, `/api/save/import-local`, `/api/mailbox*`, `/api/social`, `/api/chat/report`.
+  - **Hợp nhất sạch với `5b3e1a1` (`src/config/api.ts`, `src/admin/adminClient.ts`, `src/net/*`, `src/ui/HomeScreen.ts`):**
+    - Tự fallback `API_BASE` → `${VITE_SUPABASE_URL}/functions/v1/pixtel-api` (giải quyết dứt điểm lỗi thiếu `VITE_API_URL` khi build GitHub Pages), đồng thời giữ nguyên `setRuntimeApiOverride` + `getDedicatedServerApiBase()` / `hasDedicatedServerApi()` cho màn hình Admin (`/admin.html`) và `isSupabaseGitHubProviderEnabled()` / `loadAccountFromSupabaseDirect()`.
+    - Bổ sung `isGatewayWsConfigured()` để GitHub Pages (chưa có `VITE_WS_URL`) chạy mượt chế độ Cloud Save Supabase + Co-op PeerJS `[P]` mà không thử kết nối `ws://127.0.0.1:8787`.
+    - Hoàn thiện đăng ký bắt buộc **Tên tài khoản (3–20 ký tự) + Password (10–128 ký tự) + Email khôi phục**, đăng nhập **Username hoặc Email**, **Quên mật khẩu? / Đặt lại mật khẩu (`PASSWORD_RECOVERY`)**, **Gửi lại email xác nhận**, persistence `localStorage` + auto-refresh 60s, tự động nâng cấp Guest save lên tài khoản (`promoteGuestToAccount`), và `X-Session-Lease` fencing (`409 SESSION_SUPERSEDED` / `session_expired`) kèm parity trên `server/coopServer.ts`.
+  - **Kiểm thử tự động (`tests/authTests.ts`, `tests/featureTests.ts`):** Thêm Suite 35 kiểm chứng `resolveApiBase`, `isGatewayWsConfigured`, đăng ký username+email+password, đăng nhập email & username, quên/đặt lại mật khẩu, auto-refresh, Guest upgrade, lease fencing `409`/`401`, kick session trùng trên WebSocket và `429 Retry-After`.
+- **File chính đã sửa / thêm:** `supabase/config.toml`, `supabase/migrations/20261204083000_account_session_leases.sql`, `supabase/functions/pixtel-api/index.ts`, `src/config/api.ts`, `src/net/protocol.ts`, `src/net/accountClient.ts`, `src/net/cloudSaveClient.ts`, `src/net/mailboxClient.ts`, `src/net/gameGatewayClient.ts`, `src/admin/adminClient.ts`, `src/systems/saveSystem.ts`, `src/ui/HomeScreen.ts`, `index.html`, `style.css`, `server/playerDataRepository.ts`, `server/inMemoryRepository.ts`, `server/coopServer.ts`, `tests/authTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):**
+  - `npm run typecheck` — PASS (`0` lỗi client + server).
+  - `npm test` — **ALL 40/40 FEATURE SUITES PASSED CLEANLY!**
+  - `npm run build` — PASS (`279` modules, `dist/index.html` + `dist/admin.html`).
+  - `npm run build:server` — PASS (`dist-server/coopServer.mjs` `405.8kb`).
+  - `node scripts/check-secrets.mjs` — PASS (`436` files, `0` findings).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Không gây breaking change; bảo toàn toàn bộ thay đổi trong `5b3e1a1`. Hiện trong `public.profiles` trên Supabase đã tồn tại tài khoản `lukhachyaros` (`lukhachyaros@gmail.com`).
+- **Gợi ý bước tiếp theo (Next Steps):** Kiểm tra bản deploy GitHub Pages sau khi Actions hoàn tất; tùy chọn bật Leaked Password Protection trên Supabase Auth Settings nếu muốn xóa 1 cảnh báo WARN không chặn.
 
 ### [2026-12-04 08:29 UTC] — chu0n6-iot — Sửa Lỗi Đăng Nhập Tài Khoản & GitHub OAuth Admin Khi Chưa Cấu Hình `VITE_API_URL` Trên Production
 - **Commit / Branch:** `main`

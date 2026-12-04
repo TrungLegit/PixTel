@@ -138,6 +138,7 @@ import {
 } from "../src/audio/chiptuneSynth";
 import { runMailboxAdminAndQaTests } from "./mailboxAdminQaTests";
 import { runSuperAdminOAuthTests } from "./superAdminOAuthTests";
+import { runAuthTestSuite } from "./authTests";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -5096,6 +5097,11 @@ async function runAsyncSuitesAndPrint() {
     results.push(
       "PASS · Final Super Admin GitHub OAuth (TrungLegit/chu0n6-iot/lukhachyaros Numeric IDs, Denial, Mismatch Confirm & Cross-Device Sessions)"
     );
+  }
+
+  // Suite 35: Cloud Supabase Auth, Username/Email Login, Recovery, Auto-Refresh, Guest Upgrade & Lease Fencing
+  {
+    await runAuthTestSuite(results);
   }
 
   console.log("\n========================================================");

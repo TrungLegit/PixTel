@@ -35,6 +35,7 @@ import {
   type ServerRuntimeBridge,
 } from "./adminService";
 import { detectSaveAnomalies } from "./mailboxService";
+import { isProfanePlayerName } from "../src/utils/playerName";
 import {
   APPROVED_SUPER_ADMINS,
   ADMIN_SESSION_TOKEN_PREFIX,
@@ -306,9 +307,14 @@ export function startCoopServer(
   const rooms = new Map<string, CoopRoom>();
   const gatewayPeers = new Set<ConnectedPeer>();
   const pendingGatewayUsers = new Map<string, string>();
+  const recentGatewayJoinAt = new Map<string, number>();
+  const activeAccountSessions = new Map<string, { leaseId: string; claimedAt: number; gatewayPeer: ConnectedPeer | null }>();
   const chatHistory = new Map<string, GatewayChatMessage[]>();
   const reportLimits = new Map<string, { startedAt: number; count: number }>();
   const ipApiLimiter = new SlidingWindowRateLimiter(300, 60_000);
+  const precheckIpLimiter = new SlidingWindowRateLimiter(25, 60_000);
+  const authFailedIpLimiter = new SlidingWindowRateLimiter(12, 60_000);
+  const sessionClaimLimiter = new SlidingWindowRateLimiter(20, 60_000);
   const mailboxLimiter = new SlidingWindowRateLimiter(40, 60_000);
   const adminLimiter = new SlidingWindowRateLimiter(120, 60_000);
   const bannedWords = (process.env.CHAT_BANNED_WORDS ?? "")
@@ -319,6 +325,7 @@ export function startCoopServer(
   let nextSeq = 1;
   let wssRef: WebSocketServer | null = null;
   let leaveGatewayRef: ((peer: ConnectedPeer) => void) | null = null;
+  let kickGatewayPeerRef: ((peer: ConnectedPeer, message: string) => void) | null = null;
 
   const clientIp = (req: http.IncomingMessage): string => {
     if (trustProxy) {
@@ -587,7 +594,7 @@ export function startCoopServer(
         return;
       }
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key");
+      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, X-Session-Lease, apikey");
       res.writeHead(204).end();
       return;
     }
@@ -681,6 +688,137 @@ export function startCoopServer(
     }
 
     try {
+      const reqIp = clientIp(req);
+      if (req.method === "POST" && path === "/api/auth/precheck") {
+        const preLimit = precheckIpLimiter.consume(reqIp);
+        if (!preLimit.allowed) {
+          res.setHeader("Retry-After", String(preLimit.retryAfterSec));
+          respond(res, 429, {
+            error: `Bạn đang kiểm tra đăng ký quá nhanh. Vui lòng thử lại sau ${preLimit.retryAfterSec} giây.`,
+            code: "RATE_LIMITED",
+          });
+          return;
+        }
+        const body: unknown = await readRequestBody(req, 1_024);
+        const username = isRecord(body) && typeof body.username === "string" ? body.username.trim() : "";
+        if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
+          respond(res, 200, {
+            available: false,
+            reason: "Tên hiển thị phải dài 3–20 ký tự, chỉ gồm chữ cái, số hoặc dấu gạch dưới _.",
+          });
+          return;
+        }
+        if (isProfanePlayerName(username)) {
+          respond(res, 200, {
+            available: false,
+            reason: "Tên người chơi chứa từ ngữ không phù hợp. Hãy chọn tên lịch sự hơn.",
+          });
+          return;
+        }
+        if (repository.isUsernameAvailable) {
+          const available = await repository.isUsernameAvailable(username);
+          if (!available) {
+            respond(res, 200, {
+              available: false,
+              reason: "Tên người chơi này đã có người sử dụng. Vui lòng chọn tên khác.",
+            });
+            return;
+          }
+        }
+        respond(res, 200, { available: true });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/auth/login") {
+        if (!repository.signInWithUsernameOrEmail) {
+          respond(res, 503, { error: "Đăng nhập qua máy chủ chưa được cấu hình." });
+          return;
+        }
+        const body: unknown = await readRequestBody(req, 2_048);
+        const identifier = isRecord(body)
+          ? typeof body.identifier === "string"
+            ? body.identifier.trim()
+            : typeof body.email === "string"
+              ? body.email.trim()
+              : ""
+          : "";
+        const password = isRecord(body) && typeof body.password === "string" ? body.password : "";
+        if (!identifier || !password) {
+          respond(res, 400, { error: "Vui lòng nhập tên người chơi/email và mật khẩu." });
+          return;
+        }
+        const signed = await repository.signInWithUsernameOrEmail(identifier, password);
+        if (!signed) {
+          const failLimit = authFailedIpLimiter.consume(reqIp);
+          if (!failLimit.allowed) {
+            res.setHeader("Retry-After", String(failLimit.retryAfterSec));
+            respond(res, 429, {
+              error: `Bạn thử đăng nhập quá nhiều lần. Vui lòng thử lại sau ${failLimit.retryAfterSec} giây.`,
+              code: "RATE_LIMITED",
+            });
+            return;
+          }
+          respond(res, 401, { error: "Tên người chơi, email hoặc mật khẩu chưa đúng." });
+          return;
+        }
+        const activeBan = await repository.getActiveBan?.(signed.userId);
+        if (activeBan) {
+          respond(res, 403, {
+            error: activeBan.expiresAt
+              ? `Tài khoản đang bị tạm khóa tới ${activeBan.expiresAt}: ${activeBan.reason}`
+              : `Tài khoản đã bị khóa vĩnh viễn: ${activeBan.reason}`,
+          });
+          return;
+        }
+        const previous = activeAccountSessions.get(signed.userId);
+        if (previous?.gatewayPeer) {
+          kickGatewayPeerRef?.(previous.gatewayPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
+        }
+        for (const existingPeer of Array.from(gatewayPeers)) {
+          if (existingPeer.gateway?.userId === signed.userId) {
+            kickGatewayPeerRef?.(existingPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
+          }
+        }
+        const leaseId = randomUUID();
+        activeAccountSessions.set(signed.userId, { leaseId, claimedAt: Date.now(), gatewayPeer: null });
+        const role = (await management?.resolveStaffRole(signed.userId)) ?? "player";
+        respond(res, 200, {
+          session: signed.session,
+          account: {
+            id: signed.userId,
+            username: signed.username,
+            ...(role !== "player" ? { role } : {}),
+            sessionLeaseId: leaseId,
+          },
+        });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/auth/forgot-password") {
+        const body: unknown = await readRequestBody(req, 2_048);
+        const identifier = isRecord(body)
+          ? typeof body.identifier === "string"
+            ? body.identifier.trim()
+            : typeof body.email === "string"
+              ? body.email.trim()
+              : ""
+          : "";
+        const rawRedirect = isRecord(body) && typeof body.redirectTo === "string" ? body.redirectTo.trim() : "";
+        let safeRedirect = "https://trunglegit.github.io/PixTel/";
+        try {
+          const parsed = new URL(rawRedirect);
+          if (allowedOrigins.has(parsed.origin)) safeRedirect = parsed.toString();
+        } catch {
+          // Keep safe default redirect.
+        }
+        if (!identifier) {
+          respond(res, 400, { error: "Vui lòng nhập email hoặc tên người chơi đã đăng ký." });
+          return;
+        }
+        if (repository.requestPasswordResetByIdentifier) {
+          await repository.requestPasswordResetByIdentifier(identifier, safeRedirect);
+        }
+        respond(res, 200, { ok: true });
+        return;
+      }
       if (req.method === "POST" && path === "/api/internal/maintenance/cleanup") {
         if (!hasMaintenanceAccess(req)) {
           respond(res, 401, { error: "Không có quyền chạy bảo trì." });
@@ -1115,7 +1253,18 @@ export function startCoopServer(
 
       const context = await playerContext(req);
       if (!context) {
-        respond(res, 401, { error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
+        if (typeof req.headers.authorization === "string") {
+          const failLimit = authFailedIpLimiter.consume(clientIp(req));
+          if (!failLimit.allowed) {
+            res.setHeader("Retry-After", String(failLimit.retryAfterSec));
+            respond(res, 429, {
+              error: `Thử xác thực quá nhiều lần. Vui lòng thử lại sau ${failLimit.retryAfterSec} giây.`,
+              code: "RATE_LIMITED",
+            });
+            return;
+          }
+        }
+        respond(res, 401, { error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.", code: "SESSION_INVALID" });
         return;
       }
       const activeBan = await repository.getActiveBan?.(context.userId);
@@ -1145,6 +1294,59 @@ export function startCoopServer(
           username: context.username,
           ...(role !== "player" ? { role } : {}),
         });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/session/claim") {
+        const claimLimit = sessionClaimLimiter.consume(`${clientIp(req)}:${context.userId}`);
+        if (!claimLimit.allowed) {
+          res.setHeader("Retry-After", String(claimLimit.retryAfterSec));
+          respond(res, 429, {
+            error: `Bạn đang làm mới phiên quá nhanh. Vui lòng thử lại sau ${claimLimit.retryAfterSec} giây.`,
+            code: "RATE_LIMITED",
+          });
+          return;
+        }
+        let kickedPrevious = false;
+        const previous = activeAccountSessions.get(context.userId);
+        if (previous?.gatewayPeer) {
+          kickGatewayPeerRef?.(previous.gatewayPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
+          kickedPrevious = true;
+        }
+        for (const existingPeer of Array.from(gatewayPeers)) {
+          if (existingPeer.gateway?.userId === context.userId) {
+            kickGatewayPeerRef?.(existingPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
+            kickedPrevious = true;
+          }
+        }
+        const leaseId = randomUUID();
+        activeAccountSessions.set(context.userId, { leaseId, claimedAt: Date.now(), gatewayPeer: null });
+        const role = (await management?.resolveStaffRole(context.userId)) ?? "player";
+        respond(res, 200, {
+          id: context.userId,
+          username: context.username,
+          ...(role !== "player" ? { role } : {}),
+          sessionLeaseId: leaseId,
+          kickedPrevious,
+        });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/session/logout") {
+        const suppliedLease = typeof req.headers["x-session-lease"] === "string"
+          ? req.headers["x-session-lease"].trim()
+          : "";
+        const active = activeAccountSessions.get(context.userId);
+        if (!active || !suppliedLease || active.leaseId === suppliedLease) {
+          if (active?.gatewayPeer) {
+            kickGatewayPeerRef?.(active.gatewayPeer, "Tài khoản đã đăng xuất.");
+          }
+          for (const existingPeer of Array.from(gatewayPeers)) {
+            if (existingPeer.gateway?.userId === context.userId) {
+              kickGatewayPeerRef?.(existingPeer, "Tài khoản đã đăng xuất.");
+            }
+          }
+          activeAccountSessions.delete(context.userId);
+        }
+        respond(res, 200, { status: "logged_out" });
         return;
       }
       if (path === "/api/social" && (req.method === "GET" || req.method === "POST")) {
@@ -1273,6 +1475,17 @@ export function startCoopServer(
             : { save: null, version: 0, updatedAt: null });
           return;
         }
+        const activeLease = activeAccountSessions.get(context.userId);
+        const suppliedLease = typeof req.headers["x-session-lease"] === "string"
+          ? req.headers["x-session-lease"].trim()
+          : "";
+        if (activeLease && suppliedLease && suppliedLease !== activeLease.leaseId) {
+          respond(res, 409, {
+            error: "Phiên đăng nhập này đã bị thay thế bởi cửa sổ hoặc thiết bị mới.",
+            code: "SESSION_SUPERSEDED",
+          });
+          return;
+        }
         const body: unknown = await readRequestBody(req);
         const save = isRecord(body) ? sanitizeSaveData(body.save) : null;
         const expectedVersion = isRecord(body) ? body.expectedVersion : null;
@@ -1312,6 +1525,17 @@ export function startCoopServer(
         return;
       }
       if (req.method === "POST" && path === "/api/save/import-local") {
+        const activeLease = activeAccountSessions.get(context.userId);
+        const suppliedLease = typeof req.headers["x-session-lease"] === "string"
+          ? req.headers["x-session-lease"].trim()
+          : "";
+        if (activeLease && suppliedLease && suppliedLease !== activeLease.leaseId) {
+          respond(res, 409, {
+            error: "Phiên đăng nhập này đã bị thay thế bởi cửa sổ hoặc thiết bị mới.",
+            code: "SESSION_SUPERSEDED",
+          });
+          return;
+        }
         const body: unknown = await readRequestBody(req);
         const save = isRecord(body) ? sanitizeSaveData(body.save) : null;
         const expectedVersion = isRecord(body) ? body.expectedVersion : null;
@@ -1579,6 +1803,11 @@ export function startCoopServer(
     if (!session) return;
     peer.gateway = null;
     gatewayPeers.delete(peer);
+    recentGatewayJoinAt.delete(session.userId);
+    const active = activeAccountSessions.get(session.userId);
+    if (active && active.gatewayPeer === peer) {
+      active.gatewayPeer = null;
+    }
     if (session.player) {
       broadcastGateway(session.serverId, session.mapId, {
         op: "gateway_presence",
@@ -1590,6 +1819,15 @@ export function startCoopServer(
     }
   };
   leaveGatewayRef = leaveGateway;
+  kickGatewayPeerRef = (peer: ConnectedPeer, message: string) => {
+    sendTo(peer.ws, { op: "session_kicked", message });
+    leaveGateway(peer);
+    try {
+      peer.ws.close(4001, "Session superseded");
+    } catch {
+      peer.ws.terminate();
+    }
+  };
   const handleGatewayJoin = async (peer: ConnectedPeer, msg: Extract<WsClientToServerMsg, { op: "gateway_join" }>) => {
     if (msg.protocolVersion !== WS_PROTOCOL_VERSION) {
       sendGatewayError(peer, `Protocol không tương thích. Cần version ${WS_PROTOCOL_VERSION}.`);
@@ -1630,12 +1868,34 @@ export function startCoopServer(
         return;
       }
       if (peer.ws.readyState !== WebSocket.OPEN) return;
-      if (
-        pendingGatewayUsers.has(userId) ||
-        Array.from(gatewayPeers).some((other) => other.gateway?.userId === userId)
-      ) {
+      const activeLease = activeAccountSessions.get(userId);
+      const suppliedLease = typeof msg.sessionLeaseId === "string" ? msg.sessionLeaseId.trim() : "";
+      if (activeLease && suppliedLease && suppliedLease !== activeLease.leaseId) {
+        sendTo(peer.ws, {
+          op: "session_kicked",
+          message: "Phiên đăng nhập này đã bị thay thế bởi cửa sổ mới hơn.",
+        });
+        try {
+          peer.ws.close(4001, "Session superseded");
+        } catch {
+          peer.ws.terminate();
+        }
+        return;
+      }
+      const existingGatewayPeers = Array.from(gatewayPeers).filter(
+        (other) => other.gateway?.userId === userId
+      );
+      const lastJoinAt = recentGatewayJoinAt.get(userId) ?? 0;
+      const rapidRaceWithoutNewLease =
+        existingGatewayPeers.length > 0 &&
+        Date.now() - lastJoinAt < 150 &&
+        (!activeLease || !suppliedLease);
+      if (pendingGatewayUsers.has(userId) || rapidRaceWithoutNewLease) {
         sendGatewayError(peer, "Tài khoản này đang kết nối Gateway ở một cửa sổ khác.");
         return;
+      }
+      for (const existingPeer of existingGatewayPeers) {
+        kickGatewayPeerRef?.(existingPeer, "Tài khoản vừa đăng nhập Gateway ở một cửa sổ khác.");
       }
       const pendingForServer = Array.from(pendingGatewayUsers.values())
         .filter((serverId) => serverId === config.id).length;
@@ -1644,6 +1904,7 @@ export function startCoopServer(
         return;
       }
       pendingGatewayUsers.set(userId, config.id);
+      recentGatewayJoinAt.set(userId, Date.now());
       try {
         const username = await repository.getUsername(userId);
         if (peer.ws.readyState !== WebSocket.OPEN) return;
@@ -1669,6 +1930,7 @@ export function startCoopServer(
           mutedUntil: activeMute?.expiresAt ?? 0,
         };
         gatewayPeers.add(peer);
+        if (activeLease) activeLease.gatewayPeer = peer;
         const summary = serverSummary(config.id);
         if (!summary) {
           leaveGateway(peer);

@@ -1,7 +1,7 @@
 import {
-  getApiBase,
+  getDedicatedServerApiBase,
   getRuntimeApiOverride,
-  hasBackendApi,
+  hasDedicatedServerApi,
   setRuntimeApiOverride,
 } from "../config/api";
 import { AccountApiError, type AccountClient } from "../net/accountClient";
@@ -33,11 +33,11 @@ export class AdminApiClient {
   constructor(private readonly account: AccountClient) {}
 
   hasBackendServer(): boolean {
-    return hasBackendApi();
+    return hasDedicatedServerApi();
   }
 
   getBackendUrl(): string {
-    return getApiBase();
+    return getDedicatedServerApiBase();
   }
 
   getBackendOverride(): string {
@@ -82,13 +82,13 @@ export class AdminApiClient {
 
   getGitHubStartUrl(): string {
     const redirect = `${window.location.origin}${window.location.pathname}`;
-    const url = new URL(`${getApiBase()}/api/admin/auth/github/start`, window.location.href);
+    const url = new URL(`${getDedicatedServerApiBase()}/api/admin/auth/github/start`, window.location.href);
     url.searchParams.set("redirect", redirect);
     return url.toString();
   }
 
   async getAuthProviders(): Promise<AdminAuthProvidersResponse> {
-    if (!hasBackendApi()) {
+    if (!hasDedicatedServerApi()) {
       return {
         githubOAuthEnabled: false,
         supabaseOAuthEnabled: this.account.isConfigured,
@@ -97,7 +97,7 @@ export class AdminApiClient {
       };
     }
     try {
-      const res = await fetch(new URL(`${getApiBase()}/api/admin/auth/providers`, window.location.href), {
+      const res = await fetch(new URL(`${getDedicatedServerApiBase()}/api/admin/auth/providers`, window.location.href), {
         cache: "no-store",
         signal: AbortSignal.timeout(10_000),
       });
@@ -287,7 +287,7 @@ export class AdminApiClient {
   }
 
   private async publicPost<T>(path: string, body: unknown): Promise<T> {
-    const response = await fetch(new URL(`${getApiBase()}${path}`, window.location.href), {
+    const response = await fetch(new URL(`${getDedicatedServerApiBase()}${path}`, window.location.href), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -310,7 +310,7 @@ export class AdminApiClient {
     path: string,
     options: { method?: string; body?: string; idempotencyKey?: string } = {}
   ): Promise<T> {
-    if (!hasBackendApi()) {
+    if (!hasDedicatedServerApi()) {
       throw new AccountApiError(
         503,
         "Chưa cấu hình URL máy chủ Backend (VITE_API_URL). Hãy triển khai server lên Render hoặc nhập URL máy chủ Backend ở màn hình đăng nhập Admin."
@@ -325,7 +325,7 @@ export class AdminApiClient {
     if (options.body) headers.set("Content-Type", "application/json");
     if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
 
-    const response = await fetch(new URL(`${getApiBase()}${path}`, window.location.href), {
+    const response = await fetch(new URL(`${getDedicatedServerApiBase()}${path}`, window.location.href), {
       method: options.method ?? "GET",
       headers,
       body: options.body,

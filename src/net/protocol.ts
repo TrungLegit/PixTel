@@ -257,6 +257,7 @@ export type WsClientToServerMsg =
       accessToken: string;
       serverId: string;
       mapId: string;
+      sessionLeaseId?: string;
     }
   | { op: "gateway_leave" }
   | { op: "gateway_select_map"; mapId: string }
@@ -291,4 +292,5 @@ export type WsServerToClientMsg =
   | { op: "gateway_chat"; message: GatewayChatMessage }
   | { op: "gateway_mail_notify"; notification: import("./mailboxTypes").MailboxNotificationPayload }
   | { op: "gateway_kicked"; reason: string }
+  | { op: "session_kicked"; message: string }
   | { op: "gateway_error"; message: string };

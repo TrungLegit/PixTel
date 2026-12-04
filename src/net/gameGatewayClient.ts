@@ -41,7 +41,7 @@ export interface GatewaySocialLists {
   blocked: GatewaySocialContact[];
 }
 
-import { getApiBase, getWsBase } from "../config/api";
+import { assertSecureTransport, fetchApiWithFallback, getWsBase } from "../config/api";
 
 export type GatewaySocialAction = "friend_add" | "friend_remove" | "block" | "unblock";
 
@@ -63,6 +63,7 @@ export class GameGatewayClient {
   private retryAfterMs = 0;
   private desired = false;
   private token = "";
+  private sessionLeaseId: string | null = null;
   private server: GameServerSummary | null = null;
   private pendingResolve: (() => void) | null = null;
   private pendingReject: ((error: Error) => void) | null = null;
@@ -74,11 +75,11 @@ export class GameGatewayClient {
   }
 
   static async fetchServers(): Promise<GameServerSummary[]> {
-    const url = new URL(`${getApiBase()}/api/servers`, window.location.href);
-    if (url.protocol !== "https:" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
-      throw new Error("Danh sách máy chủ yêu cầu HTTPS.");
-    }
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    const response = await fetchApiWithFallback(
+      "/api/servers",
+      { cache: "no-store", signal: AbortSignal.timeout(15_000) },
+      { featureLabel: "Danh sách máy chủ" }
+    );
     const payload = (await response.json().catch(() => null)) as
       | { servers?: GameServerSummary[]; error?: string }
       | null;
@@ -116,12 +117,13 @@ export class GameGatewayClient {
     });
   }
 
-  async connect(serverId: string, mapId: string, accessToken: string): Promise<void> {
+  async connect(serverId: string, mapId: string, accessToken: string, sessionLeaseId?: string | null): Promise<void> {
     this.disconnect();
     if (!accessToken) throw new Error("Cần đăng nhập trước khi vào máy chủ công cộng.");
     this.serverId = serverId;
     this.mapId = mapId;
     this.token = accessToken;
+    this.sessionLeaseId = sessionLeaseId ?? null;
     this.desired = true;
     try {
       localStorage.setItem(LAST_SERVER_KEY, serverId);
@@ -154,9 +156,15 @@ export class GameGatewayClient {
     return this.send({ op: "gateway_chat", channel, text, recipientName });
   }
 
+  updateAccessToken(accessToken: string | null, sessionLeaseId?: string | null) {
+    if (accessToken) this.token = accessToken;
+    if (sessionLeaseId !== undefined) this.sessionLeaseId = sessionLeaseId;
+  }
+
   disconnect() {
     this.desired = false;
     this.token = "";
+    this.sessionLeaseId = null;
     this.instanceId = "";
     this.server = null;
     if (this.retryTimer !== null) clearTimeout(this.retryTimer);
@@ -181,16 +189,19 @@ export class GameGatewayClient {
     init: RequestInit = {}
   ): Promise<T> {
     if (!this.token) throw new Error("Hãy vào máy chủ bằng tài khoản trước khi dùng tính năng xã hội.");
-    const url = new URL(`${getApiBase()}${path}`, window.location.href);
-    const response = await fetch(url, {
-      ...init,
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
-      headers: {
-        Authorization: `Bearer ${this.token}`,
-        ...init.headers,
+    const response = await fetchApiWithFallback(
+      path,
+      {
+        ...init,
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          Authorization: `Bearer ${this.token}`,
+          ...init.headers,
+        },
       },
-    });
+      { featureLabel: "Tính năng xã hội" }
+    );
     const payload = (await response.json().catch(() => null)) as
       | (T & { error?: string })
       | null;
@@ -217,6 +228,7 @@ export class GameGatewayClient {
         accessToken: this.token,
         serverId: this.serverId,
         mapId: this.mapId,
+        ...(this.sessionLeaseId ? { sessionLeaseId: this.sessionLeaseId } : {}),
       };
       socket.send(JSON.stringify(join));
     };
@@ -259,6 +271,10 @@ export class GameGatewayClient {
         this.desired = false;
         this.callbacks.onKicked?.(message.reason);
         this.failConnection(message.reason);
+      } else if (message.op === "session_kicked") {
+        this.desired = false;
+        this.callbacks.onError(message.message);
+        this.failConnection(message.message);
       } else if (message.op === "gateway_error" || message.op === "error") {
         this.callbacks.onError(message.message);
         if (this.status !== "connected") this.failConnection(message.message);

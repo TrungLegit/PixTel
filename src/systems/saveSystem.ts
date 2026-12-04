@@ -527,9 +527,73 @@ export class SaveSystem {
       this.setCloudStatus("saved");
       return remote.save ? "cloud" : "empty";
     } catch (error) {
-      this.setCloudStatus("offline");
+      this.setCloudStatus(isSessionExpiredSaveError(error) ? "session_expired" : "offline");
       throw error;
     }
+  }
+
+  hasGuestProgress(): boolean {
+    if (this.guestSaveMemory || this.guestHiddenMemory.length > 0) return true;
+    try {
+      return Boolean(
+        sessionStorage.getItem(GUEST_SAVE_KEY) ||
+        sessionStorage.getItem(GUEST_HIDDEN_UNLOCKS_KEY)
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  promoteGuestToAccount(username: string): boolean {
+    const scope = username.trim().toLowerCase();
+    if (!scope) return false;
+    let guestSave: SaveDataV2 | null = this.guestSaveMemory;
+    if (!guestSave) {
+      try {
+        const raw = sessionStorage.getItem(GUEST_SAVE_KEY);
+        if (raw) guestSave = sanitizeSaveData(JSON.parse(raw));
+      } catch {
+        guestSave = null;
+      }
+    }
+    let guestUnlocks = [...this.guestHiddenMemory];
+    if (guestUnlocks.length === 0) {
+      try {
+        const rawUnlocks = sessionStorage.getItem(GUEST_HIDDEN_UNLOCKS_KEY);
+        if (rawUnlocks) guestUnlocks = cleanIdList(JSON.parse(rawUnlocks));
+      } catch {
+        guestUnlocks = [];
+      }
+    }
+    if (!guestSave && guestUnlocks.length === 0) return false;
+
+    this.setAccountScope(scope);
+    let migrated = false;
+    if (guestSave && !this.load()) {
+      const upgraded = sanitizeSaveData({
+        ...guestSave,
+        player: { ...guestSave.player, name: username.trim().slice(0, 16) },
+      });
+      if (upgraded) {
+        this.writeLocalSave(upgraded);
+        migrated = true;
+      }
+    }
+    if (guestUnlocks.length > 0) {
+      const merged = new Set([...this.loadHiddenUnlocks(), ...guestUnlocks]);
+      this.saveHiddenUnlocks(merged);
+      migrated = true;
+    }
+
+    this.guestSaveMemory = null;
+    this.guestHiddenMemory = [];
+    try {
+      sessionStorage.removeItem(GUEST_SAVE_KEY);
+      sessionStorage.removeItem(GUEST_HIDDEN_UNLOCKS_KEY);
+    } catch {
+      // ignore storage cleanup errors
+    }
+    return migrated;
   }
 
   async importLocalSave(): Promise<void> {
@@ -598,9 +662,21 @@ export class SaveSystem {
       this.promoteQueuedCloudSave();
       this.setCloudStatus(this.cloudPending ? "syncing" : "saved");
     } catch (error) {
-      const isConflict = error instanceof Error && "status" in error && error.status === 409;
-      this.setCloudStatus(isConflict ? "conflict" : "offline");
-      if (!isConflict) this.scheduleCloudRetry();
+      const status = error instanceof Error && "status" in error && typeof error.status === "number"
+        ? error.status
+        : 0;
+      const sessionExpired = isSessionExpiredSaveError(error);
+      const isConflict = status === 409 && !sessionExpired;
+      if (sessionExpired) {
+        this.cloudPending = null;
+        this.cloudPendingKey = "";
+        this.cloudNextPending = null;
+        this.cloudNextPendingKey = "";
+        this.setCloudStatus("session_expired");
+      } else {
+        this.setCloudStatus(isConflict ? "conflict" : "offline");
+        if (!isConflict) this.scheduleCloudRetry();
+      }
       throw error;
     } finally {
       this.cloudIsSyncing = false;
@@ -690,5 +766,12 @@ export class SaveSystem {
   }
 }
 
-export type CloudSaveStatus = "idle" | "syncing" | "saved" | "offline" | "conflict" | "error";
+function isSessionExpiredSaveError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const status = "status" in error ? error.status : undefined;
+  const code = "code" in error ? error.code : undefined;
+  return status === 401 || (status === 409 && code === "SESSION_SUPERSEDED");
+}
+
+export type CloudSaveStatus = "idle" | "syncing" | "saved" | "offline" | "conflict" | "error" | "session_expired";
 export type CloudRestoreResult = "cloud" | "local-needs-import" | "empty";
