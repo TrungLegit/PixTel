@@ -2,7 +2,7 @@ import { hex } from "../vfx/pixelfx/core/color.js";
 import type { PixelfxActor } from "../vfx/pixelfxTypes";
 import { BIOME_CONFIGS } from "../data/worldConfig";
 import { EXPANSION_MAPS, getExpansionMapPalette } from "../data/maps";
-import type { BiomeId, ClassId, ExpansionMapId, HeroVisualLoadout } from "../data/types";
+import type { BiomeId, ClassId, ExpansionMapId, HeroVisualLoadout, MapId } from "../data/types";
 import { buildAllNpcSprites, buildDynamicHeroFrames } from "./heroSprites";
 import { buildPa1LegacyMineAndLoreSprites } from "./envInteractableModels";
 import { buildPa1SummonCompiledMap } from "./npcModels";
@@ -538,9 +538,72 @@ function buildLoreAndTotemSprites() {
   };
 }
 
-class PixelSpriteAtlas {
+const BOOT_PREBAKE_BIOMES: ReadonlySet<BiomeId> = new Set<BiomeId>(["town", "meadow"]);
+const ALL_BIOME_IDS: readonly BiomeId[] = ["town", "meadow", "quartz", "amber", "ruins"];
+const ALL_EXPANSION_IDS: readonly ExpansionMapId[] = ["marsh", "beach", "ice_cave", "volcano"];
+const ALL_MAP_IDS: readonly MapId[] = [...ALL_BIOME_IDS, ...ALL_EXPANSION_IDS];
+
+export const TOTAL_TILESET_COUNT = ALL_MAP_IDS.length * 2;
+
+export interface PixelSpriteAtlasStats {
+  ready: boolean;
+  initDurationMs: number;
+  bootPrebakedMaps: readonly MapId[];
+  bakedTileSetCount: number;
+  totalTileSetCount: number;
+  bakedMaps: MapId[];
+  pendingMaps: MapId[];
+  bakedTileKeys: string[];
+  tileSetCanvases: number;
+  tileSetBytes: number;
+  totalCanvases: number;
+  estimatedBytes: number;
+  dynamicHeroCacheEntries: number;
+}
+
+function collectCompiledSpriteCanvases(seen: Set<HTMLCanvasElement>, sprite: CompiledSprite | undefined) {
+  if (!sprite) return;
+  if (sprite.right) seen.add(sprite.right);
+  if (sprite.left) seen.add(sprite.left);
+  if (sprite.whiteRight) seen.add(sprite.whiteRight);
+  if (sprite.whiteLeft) seen.add(sprite.whiteLeft);
+  if (sprite.bleachedRight) seen.add(sprite.bleachedRight);
+  if (sprite.bleachedLeft) seen.add(sprite.bleachedLeft);
+}
+
+function collectTileSetCanvases(seen: Set<HTMLCanvasElement>, set: TileSet) {
+  for (const c of set.grounds) seen.add(c);
+  seen.add(set.groundDual);
+  seen.add(set.roadDual);
+  for (const c of set.waterDual) seen.add(c);
+  for (const c of set.lavaDual) seen.add(c);
+  seen.add(set.wallTop);
+  seen.add(set.wallVert);
+  seen.add(set.wallFront);
+  seen.add(set.bridgeH);
+  seen.add(set.bridgeV);
+  for (const c of set.trees) seen.add(c);
+  for (const c of set.rocks) seen.add(c);
+  for (const c of set.pillars) seen.add(c);
+}
+
+function sumCanvasBytes(canvases: Iterable<HTMLCanvasElement>): number {
+  let bytes = 0;
+  for (const c of canvases) {
+    bytes += (c.width || 0) * (c.height || 0) * 4;
+  }
+  return bytes;
+}
+
+/**
+ * Global sprite & tileset atlas with boot pre-baking for starter zones (town + meadow)
+ * and memoized lazy Object.defineProperty getters for remaining biomes & expansion maps.
+ */
+export class PixelSpriteAtlas {
   private ready = false;
+  private initDurationMs = 0;
   private dynamicHeroCache = new Map<string, CompiledSprite[]>();
+  private bakedTileSets = new Map<string, TileSet>();
   heroes!: Record<ClassId, CompiledSprite[]>;
   npcs!: Record<string, CompiledSprite>;
   enemies!: Record<string, CompiledSprite[]>;
@@ -553,9 +616,49 @@ class PixelSpriteAtlas {
   buildings!: ReturnType<typeof buildRichBuildings>;
   interactables!: ReturnType<typeof buildRichInteractables> & ReturnType<typeof buildLoreAndTotemSprites>;
 
+  private bakeTileSet(mapId: MapId, restored: boolean): TileSet {
+    const key = `${mapId}:${restored ? "restored" : "bleached"}`;
+    const existing = this.bakedTileSets.get(key);
+    if (existing) return existing;
+
+    let set: TileSet;
+    if (Object.prototype.hasOwnProperty.call(BIOME_CONFIGS, mapId)) {
+      const biome = BIOME_CONFIGS[mapId as BiomeId];
+      set = buildRichTileSet(biome.id, restored ? biome.restored : biome.bleached, restored);
+    } else {
+      const map = EXPANSION_MAPS[mapId as ExpansionMapId];
+      set = buildRichTileSet(map.biome, getExpansionMapPalette(map.id, restored), restored);
+    }
+    this.bakedTileSets.set(key, set);
+    return set;
+  }
+
+  private defineLazyTileSet<K extends string>(
+    target: Record<K, TileSet>,
+    key: K,
+    mapId: MapId,
+    restored: boolean
+  ) {
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      configurable: true,
+      get: (): TileSet => {
+        const baked = this.bakeTileSet(mapId, restored);
+        Object.defineProperty(target, key, {
+          value: baked,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+        return baked;
+      },
+    });
+  }
+
   init() {
     if (this.ready) return;
     this.ready = true;
+    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
 
     this.heroes = {
       prism_knight: HERO_DEFS.prism_knight.frames.map((f) => compileMatrix(f, HERO_DEFS.prism_knight.pal)),
@@ -583,28 +686,105 @@ class PixelSpriteAtlas {
     this.tilesBleached = {} as Record<BiomeId, TileSet>;
     this.tilesRestored = {} as Record<BiomeId, TileSet>;
     for (const biome of Object.values(BIOME_CONFIGS)) {
-      this.tilesBleached[biome.id] = buildRichTileSet(biome.id, biome.bleached, false);
-      this.tilesRestored[biome.id] = buildRichTileSet(biome.id, biome.restored, true);
+      if (BOOT_PREBAKE_BIOMES.has(biome.id)) {
+        this.tilesBleached[biome.id] = this.bakeTileSet(biome.id, false);
+        this.tilesRestored[biome.id] = this.bakeTileSet(biome.id, true);
+      } else {
+        this.defineLazyTileSet(this.tilesBleached, biome.id, biome.id, false);
+        this.defineLazyTileSet(this.tilesRestored, biome.id, biome.id, true);
+      }
     }
+
     this.expansionTilesBleached = {} as Record<ExpansionMapId, TileSet>;
     this.expansionTilesRestored = {} as Record<ExpansionMapId, TileSet>;
     for (const map of Object.values(EXPANSION_MAPS)) {
-      this.expansionTilesBleached[map.id] = buildRichTileSet(
-        map.biome,
-        getExpansionMapPalette(map.id, false),
-        false
-      );
-      this.expansionTilesRestored[map.id] = buildRichTileSet(
-        map.biome,
-        getExpansionMapPalette(map.id, true),
-        true
-      );
+      this.defineLazyTileSet(this.expansionTilesBleached, map.id, map.id, false);
+      this.defineLazyTileSet(this.expansionTilesRestored, map.id, map.id, true);
     }
 
     this.buildings = buildRichBuildings();
     this.interactables = {
       ...buildLoreAndTotemSprites(),
       ...buildRichInteractables(),
+    };
+
+    const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
+    this.initDurationMs = Number(Math.max(0, t1 - t0).toFixed(2));
+  }
+
+  /** Pre-warms both bleached and restored tilesets for a given MapId on demand. */
+  warmupMap(mapId: MapId): void {
+    this.init();
+    if (Object.prototype.hasOwnProperty.call(BIOME_CONFIGS, mapId)) {
+      const id = mapId as BiomeId;
+      void this.tilesBleached[id];
+      void this.tilesRestored[id];
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, mapId)) {
+      const id = mapId as ExpansionMapId;
+      void this.expansionTilesBleached[id];
+      void this.expansionTilesRestored[id];
+    }
+  }
+
+  /** Returns true once both bleached and restored tilesets for `mapId` are baked in cache. */
+  isMapBaked(mapId: MapId): boolean {
+    if (!this.ready) return false;
+    return this.bakedTileSets.has(`${mapId}:bleached`) && this.bakedTileSets.has(`${mapId}:restored`);
+  }
+
+  /** Reports baked tileset counts and offscreen canvas memory without triggering lazy getters. */
+  getAtlasStats(): PixelSpriteAtlasStats {
+    const tileCanvases = new Set<HTMLCanvasElement>();
+    for (const set of this.bakedTileSets.values()) {
+      collectTileSetCanvases(tileCanvases, set);
+    }
+
+    const allCanvases = new Set<HTMLCanvasElement>(tileCanvases);
+    if (this.ready) {
+      for (const frames of Object.values(this.heroes)) {
+        for (const sp of frames) collectCompiledSpriteCanvases(allCanvases, sp);
+      }
+      for (const sp of Object.values(this.npcs)) {
+        collectCompiledSpriteCanvases(allCanvases, sp);
+      }
+      for (const frames of Object.values(this.enemies)) {
+        for (const sp of frames) collectCompiledSpriteCanvases(allCanvases, sp);
+      }
+      for (const sp of Object.values(this.bosses)) {
+        collectCompiledSpriteCanvases(allCanvases, sp);
+      }
+      collectCompiledSpriteCanvases(allCanvases, this.summons.turret);
+      collectCompiledSpriteCanvases(allCanvases, this.summons.drone);
+      for (const frames of this.dynamicHeroCache.values()) {
+        for (const sp of frames) collectCompiledSpriteCanvases(allCanvases, sp);
+      }
+      for (const c of Object.values(this.buildings)) {
+        if (c) allCanvases.add(c);
+      }
+      for (const c of Object.values(this.interactables)) {
+        if (c) allCanvases.add(c);
+      }
+    }
+
+    const bakedMaps = ALL_MAP_IDS.filter((id) => this.isMapBaked(id));
+    const pendingMaps = ALL_MAP_IDS.filter((id) => !this.isMapBaked(id));
+
+    return {
+      ready: this.ready,
+      initDurationMs: this.initDurationMs,
+      bootPrebakedMaps: ["town", "meadow"],
+      bakedTileSetCount: this.bakedTileSets.size,
+      totalTileSetCount: TOTAL_TILESET_COUNT,
+      bakedMaps,
+      pendingMaps,
+      bakedTileKeys: Array.from(this.bakedTileSets.keys()),
+      tileSetCanvases: tileCanvases.size,
+      tileSetBytes: sumCanvasBytes(tileCanvases),
+      totalCanvases: allCanvases.size,
+      estimatedBytes: sumCanvasBytes(allCanvases),
+      dynamicHeroCacheEntries: this.dynamicHeroCache.size,
     };
   }
 

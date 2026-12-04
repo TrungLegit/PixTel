@@ -22,11 +22,22 @@ let pdImg: HTMLImageElement | null = null;
 let pdBleachedCanvas: HTMLCanvasElement | null = null;
 let iconsReady = false;
 let core16Ready = false;
+let pdRequested = false;
 let pdReady = false;
 const readyListeners = new Set<() => void>();
 
+export interface CodixelAtlasStats {
+  iconsReady: boolean;
+  core16Ready: boolean;
+  paperdollRequested: boolean;
+  paperdollReady: boolean;
+  paperdollBleachedBaked: boolean;
+  offscreenCanvasCount: number;
+  estimatedOffscreenBytes: number;
+}
+
 function notifyReady() {
-  if (iconsReady && core16Ready && pdReady) {
+  if (iconsReady && core16Ready) {
     for (const cb of readyListeners) cb();
   }
 }
@@ -67,26 +78,45 @@ function ensureInit() {
     notifyReady();
   };
   core16Img.src = core16Url;
+}
 
+function ensurePaperdollInit() {
+  if (typeof Image === "undefined" || pdImg) return;
+  pdRequested = true;
   pdImg = new Image();
   pdImg.onload = () => {
-    pdBleachedCanvas = buildBleachedOffscreen(pdImg!);
     pdReady = true;
-    notifyReady();
+    for (const cb of readyListeners) cb();
   };
   pdImg.src = pdUrl;
 }
 
 ensureInit();
 
+export function getCodixelAtlasStats(): CodixelAtlasStats {
+  const offscreenCanvasCount = pdBleachedCanvas ? 1 : 0;
+  const estimatedOffscreenBytes = pdBleachedCanvas
+    ? (pdBleachedCanvas.width || 0) * (pdBleachedCanvas.height || 0) * 4
+    : 0;
+  return {
+    iconsReady,
+    core16Ready,
+    paperdollRequested: pdRequested,
+    paperdollReady: pdReady,
+    paperdollBleachedBaked: Boolean(pdBleachedCanvas),
+    offscreenCanvasCount,
+    estimatedOffscreenBytes,
+  };
+}
+
 export function isCodixelReady(): boolean {
   ensureInit();
-  return iconsReady && core16Ready && pdReady;
+  return iconsReady && core16Ready;
 }
 
 export function onCodixelReady(cb: () => void): () => void {
   ensureInit();
-  if (iconsReady && core16Ready && pdReady) {
+  if (iconsReady && core16Ready) {
     cb();
   }
   readyListeners.add(cb);
@@ -140,6 +170,7 @@ export function drawCodixelIcon(
 
 /**
  * Draws a 24x24 codixel Paper-Doll overlay sprite onto target context with horizontal flip & Bleached support.
+ * Loads codixel-paperdoll.png and builds its bleached offscreen buffer lazily on demand.
  */
 export function drawCodixelOverlay(
   ctx: CanvasRenderingContext2D,
@@ -151,10 +182,13 @@ export function drawCodixelOverlay(
   flip = false,
   bleached = false
 ): boolean {
-  ensureInit();
+  ensurePaperdollInit();
   if (!pdReady || !pdImg || !key) return false;
   const f = PD_FRAMES[key];
   if (!f) return false;
+  if (bleached && !pdBleachedCanvas) {
+    pdBleachedCanvas = buildBleachedOffscreen(pdImg);
+  }
   const src: CanvasImageSource = bleached && pdBleachedCanvas ? pdBleachedCanvas : pdImg;
 
   ctx.save();
