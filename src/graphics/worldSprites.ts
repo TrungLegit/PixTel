@@ -18,6 +18,7 @@ import {
   smoothstep,
   tileFbm,
 } from "./pixelCraft";
+import { buildPa1LegacyChestSprites } from "./chestModels";
 
 export interface RichTileSet {
   grounds: HTMLCanvasElement[]; // 4 seamless 16x16 biome variants
@@ -1070,68 +1071,6 @@ function buildWaypointSprite(active: boolean): HTMLCanvasElement {
   return b.toCanvas();
 }
 
-function buildChestSprite(state: "locked" | "unlocked" | "opened"): HTMLCanvasElement {
-  const b = new PixelBuf(20, 18);
-  const wood = hueRamp(4, { hue: 26, sat: 0.68, lightMin: 0.2, lightMax: 0.64, shift: 20 });
-  const trim =
-    state === "locked"
-      ? hueRamp(4, { hue: 348, sat: 0.9, lightMin: 0.28, lightMax: 0.78, shift: 18 })
-      : hueRamp(4, { hue: 44, sat: 0.92, lightMin: 0.32, lightMax: 0.86, shift: 20 });
-  const out = hexToU32("#120d16");
-  const white = hexToU32("#ffffff");
-
-  if (state === "opened") {
-    // Open curved lid raised behind chest
-    b.rect(3, 2, 14, 5, wood[1]);
-    b.rect(4, 2, 12, 2, wood[3]);
-    b.rect(3, 6, 14, 2, wood[0]);
-    // Open chest interior overflowing with gleaming gold coins & gems!
-    b.rect(3, 8, 14, 8, wood[1]);
-    b.rect(3, 8, 6, 7, wood[2]);
-    b.rect(4, 7, 12, 3, hexToU32("#24120c"));
-    // Glittering coins & cyan/magenta jewels inside
-    for (let x = 5; x <= 14; x++) {
-      b.pset(x, 8, x % 3 === 0 ? white : trim[3]);
-      b.pset(x, 9, trim[2]);
-    }
-    b.pset(8, 7, hexToU32("#4be8ff"));
-    b.pset(12, 7, hexToU32("#ff66d8"));
-    // Side iron/gold bands
-    b.rect(4, 9, 2, 7, trim[2]);
-    b.rect(14, 9, 2, 7, trim[1]);
-  } else {
-    // Domed wooden treasure chest body
-    b.rect(3, 4, 14, 5, wood[2]);
-    b.rect(4, 3, 12, 2, wood[3]);
-    b.rect(3, 9, 14, 7, wood[1]);
-    b.rect(3, 9, 7, 6, wood[2]);
-    // Plank shading lines
-    b.rect(3, 6, 14, 1, wood[1]);
-    b.rect(3, 12, 14, 1, wood[0]);
-    // Riveted vertical metallic straps
-    b.rect(4, 3, 2, 13, trim[2]);
-    b.rect(4, 3, 1, 7, trim[3]);
-    b.rect(14, 3, 2, 13, trim[1]);
-    b.rect(14, 3, 1, 7, trim[2]);
-    // Horizontal center lip & ornate clasp lock
-    b.rect(3, 8, 14, 2, trim[2]);
-    b.rect(3, 8, 9, 1, trim[3]);
-    b.rect(8, 7, 4, 5, trim[2]);
-    b.rect(9, 8, 2, 3, state === "locked" ? hexToU32("#ff2e55") : white);
-    if (state === "locked") {
-      // Glowing magical lock chains across front
-      b.line(3, 10, 8, 12, trim[3]);
-      b.line(16, 10, 11, 12, trim[3]);
-    } else {
-      b.pset(5, 4, white); // Gleam on unlocked chest lid
-    }
-  }
-
-  b.smoothEdge();
-  b.applySelout(wood[0], out, 0.34);
-  return b.toCanvas();
-}
-
 function buildResourceNodeSprite(kind: "iron" | "quartz" | "amber" | "void"): HTMLCanvasElement {
   const b = new PixelBuf(24, 24);
   const stone =
@@ -1191,12 +1130,13 @@ function buildResourceNodeSprite(kind: "iron" | "quartz" | "amber" | "void"): HT
 }
 
 export function buildRichInteractables() {
+  const legacyChests = buildPa1LegacyChestSprites();
   return {
     waypointOff: buildWaypointSprite(false),
     waypointOn: buildWaypointSprite(true),
-    chestLocked: buildChestSprite("locked"),
-    chestUnlocked: buildChestSprite("unlocked"),
-    chestOpened: buildChestSprite("opened"),
+    chestLocked: legacyChests.chestLocked,
+    chestUnlocked: legacyChests.chestUnlocked,
+    chestOpened: legacyChests.chestOpened,
     iron_vein: buildResourceNodeSprite("iron"),
     quartz_cluster: buildResourceNodeSprite("quartz"),
     amber_crystal: buildResourceNodeSprite("amber"),

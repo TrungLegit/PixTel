@@ -63,8 +63,8 @@ import {
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
 import { sprites } from "./graphics/pixelSprites";
 import { drawPa1Drone, drawPa1Npc, drawPa1Turret } from "./graphics/npcModels";
+import { drawPa1CampChest, drawPa1GachaAltar, drawPa1StashChest } from "./graphics/chestModels";
 import type { InteractFocusMode } from "./graphics/interactHighlight";
-import { drawCodixelIcon } from "./graphics/codixelAtlas";
 import { drawItemIcon } from "./graphics/itemIcons";
 import { TileRenderer } from "./graphics/tileRenderer";
 import { VfxManager } from "./vfx/vfxManager";
@@ -2445,6 +2445,7 @@ export class PixTelOpenWorldGame {
       }
       if (t.chest.state === "unlocked") {
         this.spawner.openChest(t.chest, this.vfx, this.player.classId);
+        t.chest.openedAt = this.time;
         sfx.playChestOpen();
         this.stats.chestsOpened += 1;
         const done = this.quests.recordEvent("open_chest", undefined, 1);
@@ -3860,41 +3861,34 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Personal Storage Chest right beside Spawn (Rương Cá Nhân / Rương Tân Thủ)
+    // Personal Storage Chest right beside Spawn (PA1 sculpted dais + trunk)
     {
       const cx = STORAGE_CHEST_POS.tx * TILE_SIZE + 8;
       const cy = STORAGE_CHEST_POS.ty * TILE_SIZE + 10;
       const sx = Math.round(cx - camX);
       const sy = Math.round(cy - camY);
       if (!this.world.mapId && sx > -44 && sy > -56 && sx < VIEW_W + 44 && sy < VIEW_H + 44) {
+        const focusMode = this._getInteractFocusMode(
+          cx,
+          cy,
+          this.nearestInteractable?.kind === "stash_chest",
+          18
+        );
         drawList.push({
           y: cy,
           draw: () => {
             const needsStarterStash =
               !this.inv.getValidEquippedWeapon(this.player.classId) && this.inv.stash.length > 0;
-            // Cozy timber/stone pad right next to Spawn Waypoint
-            ctx.fillStyle = "rgba(8, 10, 20, 0.36)";
-            ctx.fillRect(sx - 13, sy - 2, 26, 6);
-            ctx.fillStyle = "#181d2e";
-            ctx.fillRect(sx - 11, sy - 6, 22, 7);
-            ctx.fillStyle = "#31486b";
-            ctx.fillRect(sx - 10, sy - 5, 20, 5);
-            ctx.fillStyle = needsStarterStash ? "#ffe066" : "#5ef2ff";
-            ctx.fillRect(sx - 9, sy - 5, 18, 1);
-            // Crisp codixel Personal Stash Chest icon
-            const glow = 0.45 + 0.55 * Math.sin(this.time * (needsStarterStash ? 6.0 : 3.0));
-            if (glow > 0.45) {
-              ctx.fillStyle = needsStarterStash
-                ? "rgba(255, 224, 102, 0.28)"
-                : "rgba(94, 242, 255, 0.16)";
-              ctx.fillRect(sx - 10, sy - 23, 20, 19);
-            }
-            if (!drawCodixelIcon(ctx, "ui_stash_chest", sx - 10, sy - 23, 20)) {
-              ctx.fillStyle = "#c8863c";
-              ctx.fillRect(sx - 8, sy - 18, 16, 12);
-            }
+            drawPa1StashChest(ctx, {
+              x: sx,
+              y: sy + 2,
+              needsStarterStash,
+              modalOpen: this.activeModal === "stash",
+              time: this.time,
+              focusMode,
+            });
             const label = needsStarterStash ? "STARTER STASH [F]" : "STASH CHEST [F]";
-            drawTownPlaque(sx, Math.round(sy - 32), label, "#ffe066");
+            drawTownPlaque(sx, Math.round(sy - 32), label, needsStarterStash ? "#ffe066" : "#5ef2ff");
             if (needsStarterStash) {
               const by = Math.round(sy - 44 + Math.sin(this.time * 7) * 2);
               ctx.fillStyle = "#080710";
@@ -3909,51 +3903,30 @@ export class PixTelOpenWorldGame {
       }
     }
 
-    // Seasonal Gacha Altar (Đài Rương Gacha Mùa in Origin Town)
+    // Seasonal Gacha Altar (PA1 octagonal starlight dais + hovering chest)
     {
       const gx = GACHA_ALTAR_POS.tx * TILE_SIZE + 8;
       const gy = GACHA_ALTAR_POS.ty * TILE_SIZE + 10;
       const sx = Math.round(gx - camX);
       const sy = Math.round(gy - camY);
-      if (!this.world.mapId && sx > -48 && sy > -54 && sx < VIEW_W + 48 && sy < VIEW_H + 48) {
+      if (!this.world.mapId && sx > -48 && sy > -56 && sx < VIEW_W + 48 && sy < VIEW_H + 48) {
+        const focusMode = this._getInteractFocusMode(
+          gx,
+          gy,
+          this.nearestInteractable?.kind === "gacha_altar",
+          20
+        );
         drawList.push({
           y: gy,
           draw: () => {
-            const pulse = 0.5 + 0.5 * Math.sin(this.time * 4.5);
-            const rainbow = CHROMA_RAINBOW[Math.floor(this.time * 4) % CHROMA_RAINBOW.length];
-            // Ground shadow & golden rune circle
-            ctx.fillStyle = "rgba(8, 10, 20, 0.38)";
-            ctx.fillRect(sx - 16, sy - 3, 32, 7);
-            ctx.fillStyle = "#1c132d";
-            ctx.fillRect(sx - 14, sy - 7, 28, 8);
-            ctx.fillStyle = "#3a275c";
-            ctx.fillRect(sx - 13, sy - 6, 26, 6);
-            ctx.fillStyle = "#ffd95e";
-            ctx.fillRect(sx - 12, sy - 6, 24, 1);
-            ctx.fillRect(sx - 12, sy - 1, 24, 1);
-            // Rainbow rune glow strips
-            ctx.fillStyle = rainbow;
-            ctx.fillRect(sx - 8, sy - 4, 4, 2);
-            ctx.fillRect(sx + 4, sy - 4, 4, 2);
-            // Floating Seasonal Gacha Chest (crisp codixel icon)
-            const bob = Math.round(Math.sin(this.time * 3.6) * 2.2);
-            if (pulse > 0.35) {
-              ctx.fillStyle = "rgba(255, 224, 102, 0.22)";
-              ctx.fillRect(sx - 11, sy - 27 + bob, 22, 22);
-            }
-            if (!drawCodixelIcon(ctx, "ui_gacha_chest", sx - 10, sy - 26 + bob, 20)) {
-              ctx.fillStyle = "#ffe066";
-              ctx.fillRect(sx - 7, sy - 21 + bob, 14, 11);
-            }
-            // Orbiting starlight sparkles
-            for (let i = 0; i < 3; i++) {
-              const a = this.time * 2.6 + (i * Math.PI * 2) / 3;
-              const px = Math.round(sx + Math.cos(a) * 12);
-              const py = Math.round(sy - 16 + bob + Math.sin(a) * 5);
-              ctx.fillStyle = i === 0 ? "#ffffff" : rainbow;
-              ctx.fillRect(px, py, 2, 2);
-            }
-            drawTownPlaque(sx, Math.round(sy - 37), "GACHA ALTAR [F]", "#ff99cc");
+            drawPa1GachaAltar(ctx, {
+              x: sx,
+              y: sy + 2,
+              modalOpen: this.activeModal === "gacha",
+              time: this.time,
+              focusMode,
+            });
+            drawTownPlaque(sx, Math.round(sy - 42), "GACHA ALTAR [F]", "#ff99cc");
           },
         });
       }
@@ -4117,23 +4090,32 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Camp Treasure Chests
+    // Camp & Boss Treasure Chests (PA1 6-rarity tiers, lock/unlocked/opening/opened + hover reticle)
     for (const ch of this.spawner.chests) {
       const sx = Math.round(ch.x - camX);
       const sy = Math.round(ch.y - camY);
-      if (sx < -24 || sy < -24 || sx > VIEW_W + 24 || sy > VIEW_H + 24) continue;
+      if (sx < -28 || sy < -30 || sx > VIEW_W + 28 || sy > VIEW_H + 30) continue;
+      const focusMode =
+        ch.state === "opened"
+          ? "none"
+          : this._getInteractFocusMode(
+              ch.x,
+              ch.y,
+              this.nearestInteractable?.kind === "chest" && this.nearestInteractable.chest === ch,
+              16
+            );
       drawList.push({
         y: ch.y,
         draw: () => {
-          ctx.fillStyle = "rgba(8, 10, 20, 0.34)";
-          ctx.fillRect(sx - 8, sy - 1, 16, 4);
-          const img =
-            ch.state === "opened"
-              ? sprites.interactables.chestOpened
-              : ch.state === "unlocked"
-                ? sprites.interactables.chestUnlocked
-                : sprites.interactables.chestLocked;
-          ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 3));
+          drawPa1CampChest(ctx, {
+            x: sx,
+            y: sy + 1,
+            rarity: ch.rarity,
+            state: ch.state,
+            openedAt: ch.openedAt,
+            time: this.time,
+            focusMode,
+          });
         },
       });
     }

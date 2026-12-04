@@ -81,6 +81,14 @@ import {
   getPa1NpcFrame,
   getPa1TurretFrame,
 } from "../src/graphics/npcModels";
+import {
+  drawPa1CampChest,
+  drawPa1GachaAltar,
+  drawPa1StashChest,
+  getPa1ChestFrame,
+  getPa1GachaFrame,
+  getPa1StashFrame,
+} from "../src/graphics/chestModels";
 import { ATLAS_PRESETS, PIXELFX_MODS } from "../src/vfx/vfxManager";
 import { createFrame, createFx } from "../src/vfx/pixelfx/core/index.js";
 import fs from "node:fs";
@@ -4443,6 +4451,70 @@ async function runAsyncSuitesAndPrint() {
     drawPa1Turret(mockCtx, 60, 70, { time: 0.4, overclocked: true, hitFlash: false });
     drawPa1Drone(mockCtx, 80, 90, { time: 0.6, bleached: true });
     results.push("PASS · Graphics Phase PR 1: PA1 2.5D Posed NPCs, Dialogue Portraits & Animated Summons");
+  }
+
+  // =========================================================================
+  // SUITE 20c: GRAPHICS PHASE PR 2 — 6-RARITY CHESTS, STASH CHEST & GACHA ALTAR
+  // =========================================================================
+  {
+    sprites.init();
+    assert.ok(sprites.interactables.chestLocked && sprites.interactables.chestUnlocked && sprites.interactables.chestOpened);
+
+    const rarities = ["common", "uncommon", "rare", "epic", "cursed", "legendary"] as const;
+    const rarityLockedSet = new Set<HTMLCanvasElement>();
+    for (const r of rarities) {
+      const fLocked = getPa1ChestFrame(r, "locked", 0);
+      const fUnlocked = getPa1ChestFrame(r, "unlocked", 0);
+      const fOpen0 = getPa1ChestFrame(r, "opening_0", 0);
+      const fOpen1 = getPa1ChestFrame(r, "opening_1", 0);
+      const fOpened = getPa1ChestFrame(r, "opened", 0);
+      assert.equal(fLocked.w, 26);
+      assert.equal(fLocked.h, 24);
+      assert.ok(fUnlocked.rimCanvas && fUnlocked.lightCanvas);
+      assert.notEqual(fLocked.colorCanvas, fUnlocked.colorCanvas);
+      assert.notEqual(fOpen0.colorCanvas, fOpen1.colorCanvas);
+      assert.notEqual(fOpen1.colorCanvas, fOpened.colorCanvas);
+      rarityLockedSet.add(fUnlocked.colorCanvas);
+    }
+    assert.equal(rarityLockedSet.size, 6, "All 6 Rarity chest tiers bake distinct color models");
+
+    const st0 = getPa1StashFrame("starter", 0);
+    const st1 = getPa1StashFrame("normal", 0);
+    const st2 = getPa1StashFrame("open", 0);
+    assert.notEqual(st0.colorCanvas, st1.colorCanvas);
+    assert.notEqual(st1.colorCanvas, st2.colorCanvas);
+
+    const g0 = getPa1GachaFrame("normal", 0);
+    const g1 = getPa1GachaFrame("open", 0);
+    assert.notEqual(g0.colorCanvas, g1.colorCanvas);
+
+    const mockCv = makeMockCanvas() as unknown as HTMLCanvasElement;
+    const mockCtx = mockCv.getContext("2d")!;
+    drawPa1CampChest(mockCtx, { x: 40, y: 50, rarity: "legendary", state: "unlocked", time: 0.5, focusMode: "active" });
+    drawPa1CampChest(mockCtx, { x: 70, y: 50, rarity: "epic", state: "opened", openedAt: 0.4, time: 0.5 });
+    drawPa1StashChest(mockCtx, { x: 100, y: 50, needsStarterStash: true, time: 0.5, focusMode: "hover" });
+    drawPa1GachaAltar(mockCtx, { x: 140, y: 50, modalOpen: false, time: 0.5, focusMode: "active" });
+
+    // Verify interactNearest records openedAt timestamp on unlocked camp chest
+    const chestGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+      onHudUpdate: () => {},
+      onModalChange: () => {},
+      onToast: () => {},
+      onBossVictory: () => {},
+    });
+    chestGame.startNewGame("prism_knight", false);
+    const targetChest = chestGame.spawner.chests[0];
+    assert.ok(targetChest, "Spawner places camp/boss chests");
+    targetChest.state = "unlocked";
+    chestGame.player.x = targetChest.x;
+    chestGame.player.y = targetChest.y;
+    chestGame.step(0.05);
+    assert.equal(chestGame.nearestInteractable?.kind, "chest");
+    chestGame.interactNearest();
+    assert.equal(targetChest.state, "opened");
+    assert.ok(typeof targetChest.openedAt === "number", "Opening a camp chest records openedAt for the 2-frame transition");
+
+    results.push("PASS · Graphics Phase PR 2: PA1 6-Rarity Chests, Opening Transition, Stash & Gacha Altar");
   }
 
   // =========================================================================

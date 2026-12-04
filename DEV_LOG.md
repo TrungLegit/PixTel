@@ -88,6 +88,23 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-04 13:27] — Antigravity — Graphics Phase PR 2 (`gfx/02-chests`): Nâng Cấp Rương 6 Phẩm Chất, Rương Cá Nhân & Đài Gacha Mùa (PA 1)
+- **Branch / Commit:** `gfx/02-chests` (stacked trên `gfx/01-npcs` @ `fc2fe22`)
+- **Phạm vi:** PR 2/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.
+- **Đã làm:**
+  - Tạo [src/graphics/chestModels.ts](src/graphics/chestModels.ts): nâng cấp toàn bộ rương trong game thành sprite `PixelBuf` có chiều sâu, faceted gem & additive `lightCanvas`:
+    - **6 Rarity Camp/Boss Chests (`26×24`):** phân biệt hoàn toàn màu gỗ/kim loại + phụ kiện riêng (`common` sắt mộc, `uncommon` viền ngọc lục bảo, `rare` tai cánh sapphire, `epic` sừng tím + vàng, `cursed` gai huyết ngọc, `legendary` vương miện vàng + cánh phụng), hỗ trợ đầy đủ trạng thái `locked` (xích sắt + ổ khóa đỏ), `unlocked` + Hover `[F]` (`rimCanvas` + reticle), chuyển cảnh 2-frame **`opening_0`/`opening_1` (`0.28s`)**, và **`opened`** (hầm châu báu & đồng vàng).
+    - **Personal Stash Chest (`30×30`):** bệ đá-gỗ vát cạnh + cuộn giấy hành trang + khóa ngọc (`starter` nháy vàng `!`, `normal`, `open` khi mở modal `stash`).
+    - **Seasonal Gacha Altar (`38×42`):** bệ đá bát giác chạm khắc + 4 trụ obelisk góc + rương Gacha bay lơ lửng + ngọc lăng kính quỹ đạo (`normal`, Hover `[F]`, `open` khi mở modal `gacha`).
+  - Cập nhật [src/world/entities.ts](src/world/entities.ts): thêm `openedAt?: number` cho `ChestEntity`.
+  - Cập nhật [src/graphics/worldSprites.ts](src/graphics/worldSprites.ts) & [src/game.ts](src/game.ts): giữ tương thích `chestLocked/Unlocked/Opened` trên `sprites.interactables`, ghi `t.chest.openedAt = this.time` khi mở rương trại, và kết nối `drawPa1CampChest`, `drawPa1StashChest`, `drawPa1GachaAltar` kèm `_getInteractFocusMode`.
+  - Thêm Suite `20c` trong [tests/featureTests.ts](tests/featureTests.ts) và xuất/kiểm duyệt [docs/media/graphics-after/pr2-chests-before-after.png](docs/media/graphics-after/pr2-chests-before-after.png).
+- **Kiểm tra:**
+  - `npm run typecheck` — PASS.
+  - `npm test` — **34/34** feature suites PASS (gồm Suite `20c` kiểm tra đủ 6 rarity, transition `openedAt`, Stash & Gacha Altar).
+  - `npm run build` — PASS (`game-graphics`: `171.86 kB / gzip: 48.85 kB`, `+3.11 kB` gzip so với PR 1; `index.js`: `234.59 kB / gzip: 70.00 kB`, `-0.34 kB` gzip).
+- **Lưu ý / Handoff:** PR 3 (`gfx/03-waypoints-totems`) sẽ fork từ `gfx/02-chests` để nâng cấp 9 theme Trụ Sắc Màu / Hồi Máu và 8 Trụ Totem Nguyên Tố Đấu Trường.
+
 ### [2026-12-04 13:18] — Antigravity — Graphics Phase PR 1 (`gfx/01-npcs`): Nâng Cấp NPC, Portrait, Cutscene Elian & Summons (PA 1)
 - **Branch / Commit:** `gfx/01-npcs` (stacked trên `main` @ `af10020`, kèm `docs/ART_STYLE.md`, `docs/CREDITS.md`, `docs/media/graphics-baseline/`)
 - **Phạm vi:** PR 1/5 thuộc Phase Đồ Họa theo phương án **PA 1 (2.5D Posed & Sculpted Chroma)**.
