@@ -66,6 +66,8 @@ export interface PlayerSocialData {
 
 export interface PlayerDataRepository {
   getUsername(userId: string): Promise<string | null>;
+  /** Authoritative account creation timestamp (profiles.created_at) for LiveOps eligibility gates. */
+  getAccountCreatedAt?(userId: string): Promise<string | null>;
   getSave(userId: string, characterSlot: number): Promise<PlayerSaveRecord | null>;
   putSave(
     userId: string,
@@ -205,6 +207,18 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
       throw new PlayerDataError("Không thể tải hồ sơ người chơi.", 503, { cause: error });
     }
     return typeof data?.username === "string" ? data.username : null;
+  }
+
+  async getAccountCreatedAt(userId: string): Promise<string | null> {
+    const { data, error } = await this.client
+      .from("profiles")
+      .select("created_at")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error) {
+      throw new PlayerDataError("Không thể tải hồ sơ người chơi.", 503, { cause: error });
+    }
+    return typeof data?.created_at === "string" ? data.created_at : null;
   }
 
   private async findSocialContact(username: string): Promise<SocialContact> {

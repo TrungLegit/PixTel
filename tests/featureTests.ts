@@ -111,6 +111,7 @@ import { SAMPLE_FESTIVAL_EVENT } from "../src/data/eventDefinitions";
 import { runPhase7EventsTests } from "./phase7EventsTests";
 import { GiftCodeApiError, GiftCodeClient } from "../src/net/giftCodeClient";
 import { runPhase7GiftCodeTests } from "./phase7GiftCodeTests";
+import { runPhase7LiveOpsTests } from "./phase7Tests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -6917,6 +6918,10 @@ async function runAsyncSuitesAndPrint() {
     }
 
     results.push("PASS · Phase 7.8 Gift Code Admin Create/Bulk/List, CSV Export & Logs Aliases, Disable & History");
+  }
+
+  {
+    await runPhase7LiveOpsTests(results);
   }
 
   console.log("\n========================================================");

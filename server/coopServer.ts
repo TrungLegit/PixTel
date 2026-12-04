@@ -104,6 +104,7 @@ import {
   GiftCodeService,
   GiftCodeServiceError,
   MemoryGiftCodeStore,
+  type GiftCodeRateLimitOptions,
   type GiftCodeStore,
 } from "./giftCodeService";
 
@@ -189,6 +190,7 @@ export interface CoopServerOptions {
   giftCodeStore?: GiftCodeStore;
   giftCodeService?: GiftCodeService;
   giftCodeClock?: () => number;
+  giftCodeRateLimit?: GiftCodeRateLimitOptions;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -628,6 +630,7 @@ export function startCoopServer(
     new GiftCodeService({
       store: repoGiftCodeStore ?? new MemoryGiftCodeStore(),
       nowProvider: giftCodeClock,
+      ...(options.giftCodeRateLimit ? { rateLimit: options.giftCodeRateLimit } : {}),
       mailboxPort: {
         deliverGiftCodeMail: async (input) => {
           const sent = await mailboxService.sendMail({
@@ -648,12 +651,15 @@ export function startCoopServer(
       eligibilityProvider: {
         getPlayerContext: async (userId, characterSlot = 1) => {
           if (!repository) return null;
-          const saveRec = await repository.getSave(userId, characterSlot);
+          const [saveRec, accountCreatedAt] = await Promise.all([
+            repository.getSave(userId, characterSlot),
+            repository.getAccountCreatedAt ? repository.getAccountCreatedAt(userId) : Promise.resolve(null),
+          ]);
           const lvl = saveRec?.save.player.level;
           return {
             userId,
             level: typeof lvl === "number" && Number.isFinite(lvl) ? Math.max(1, Math.min(100, Math.floor(lvl))) : 1,
-            accountCreatedAt: null,
+            accountCreatedAt,
           };
         },
       },
