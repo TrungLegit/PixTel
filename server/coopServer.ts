@@ -1,13 +1,14 @@
 import "dotenv/config";
 import http from "node:http";
 import { isIP } from "node:net";
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { sanitizeSaveData } from "../src/systems/saveSystem";
 import {
   PlayerDataError,
   SupabasePlayerDataRepository,
   type AccountVerifier,
+  type LootRollResult,
   type PlayerDataRepository,
   type SocialContact,
 } from "./playerDataRepository";
@@ -24,9 +25,20 @@ import {
   type WsClientToServerMsg,
   type WsServerToClientMsg,
 } from "../src/net/protocol";
-import { EQUIP_SLOTS, type ClassId, type EquipSlot, type InfusableElement } from "../src/data/types";
+import {
+  EQUIP_SLOTS,
+  type ClassId,
+  type EquipSlot,
+  type InfusableElement,
+  type LootSourceKind,
+  type MapId,
+} from "../src/data/types";
 import { MAP_CATALOG } from "../src/data/maps";
-import type { MapId } from "../src/data/types";
+import {
+  clampLuckRating,
+  getMapSourceLootTable,
+  rollMapSourceLoot,
+} from "../src/data/lootTables";
 import { GAME_SERVERS } from "./serverConfig";
 
 interface ConnectedPeer {
@@ -85,6 +97,19 @@ const PRESENCE_RATE_LIMIT_MS = 80;
 const MAX_MAP_ID_LENGTH = 64;
 const MAX_MAP_INSTANCE_PLAYERS = 20;
 const VALID_MAP_IDS = new Set<string>(Object.keys(MAP_CATALOG));
+const VALID_LOOT_SOURCE_KINDS = new Set<LootSourceKind>(["enemy", "boss", "chest", "mine"]);
+
+function cryptoRandomFloat(): number {
+  return randomInt(0, 0x1_0000_0000) / 0x1_0000_0000;
+}
+
+function deriveUuidFromSeed(seed: string): string {
+  const bytes = createHash("sha256").update(seed).digest().subarray(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
 const DEFAULT_ORIGINS = [
   "https://trunglegit.github.io",
   "http://127.0.0.1:5173",
@@ -279,6 +304,107 @@ export function startCoopServer(
   const pendingGatewayUsers = new Map<string, string>();
   const chatHistory = new Map<string, GatewayChatMessage[]>();
   const reportLimits = new Map<string, { startedAt: number; count: number }>();
+  const lootUserLocks = new Map<string, Promise<unknown>>();
+  const withUserLootLock = <T>(userId: string, task: () => Promise<T>): Promise<T> => {
+    const prev = lootUserLocks.get(userId) ?? Promise.resolve();
+    const next = prev.then(task);
+    const tracked = next
+      .then(
+        () => undefined,
+        () => undefined
+      )
+      .finally(() => {
+        if (lootUserLocks.get(userId) === tracked) lootUserLocks.delete(userId);
+      });
+    lootUserLocks.set(userId, tracked);
+    return next;
+  };
+  const lootRepositoryAvailable = () =>
+    Boolean(repository?.getLootPityState && repository.commitLootRoll);
+  const executeServerLootRollForUser = async (params: {
+    userId: string;
+    characterSlot: number;
+    idempotencyKey: string;
+    mapId: MapId;
+    sourceKind: LootSourceKind;
+    sourceId: string;
+    playerLevel: number;
+    luck: number;
+    classId?: ClassId;
+    alreadyCleared: boolean;
+    restoredBiome: boolean;
+  }): Promise<LootRollResult> => {
+    if (!repository?.getLootPityState || !repository.commitLootRoll) {
+      throw new PlayerDataError("Dịch vụ loot máy chủ chưa được cấu hình.", 503);
+    }
+    const mapDef = MAP_CATALOG[params.mapId];
+    if (!mapDef || mapDef.safeZone) {
+      throw new PlayerDataError("Bản đồ an toàn không có nguồn rơi loot.", 400);
+    }
+    if (params.playerLevel < mapDef.minLevel) {
+      throw new PlayerDataError(`Cần cấp ${mapDef.minLevel} để nhận loot tại ${mapDef.name}.`, 403);
+    }
+    const table = getMapSourceLootTable(params.mapId, params.sourceKind, params.sourceId);
+    if (!table) {
+      throw new PlayerDataError("Nguồn rơi loot không tồn tại trên bản đồ này.", 400);
+    }
+    const requestHash = createHash("sha256")
+      .update(
+        JSON.stringify({
+          slot: params.characterSlot,
+          mapId: params.mapId,
+          sourceKind: params.sourceKind,
+          sourceId: params.sourceId,
+          playerLevel: params.playerLevel,
+          luck: params.luck,
+          classId: params.classId ?? null,
+          alreadyCleared: params.alreadyCleared,
+          restoredBiome: params.restoredBiome,
+        })
+      )
+      .digest("hex");
+
+    return withUserLootLock(params.userId, async () => {
+      const cached = await repository.getLootRollByIdempotency?.(
+        params.userId,
+        params.idempotencyKey,
+        requestHash
+      );
+      if (cached) return cached;
+
+      const currentPity = await repository.getLootPityState!(params.userId, params.characterSlot);
+      const outcome = rollMapSourceLoot(
+        {
+          mapId: params.mapId,
+          sourceKind: params.sourceKind,
+          sourceId: params.sourceId,
+          playerLevel: params.playerLevel,
+          luck: params.luck,
+          classId: params.classId,
+          alreadyCleared: params.alreadyCleared,
+          restoredBiome: params.restoredBiome,
+          pityCounters: currentPity.pityCounters,
+        },
+        cryptoRandomFloat
+      );
+      if (outcome.blockedReason) {
+        throw new PlayerDataError("Điều kiện nhận loot chưa thỏa mãn.", 403);
+      }
+      return repository.commitLootRoll!({
+        userId: params.userId,
+        characterSlot: params.characterSlot,
+        idempotencyKey: params.idempotencyKey,
+        requestHash,
+        mapId: params.mapId,
+        sourceKind: params.sourceKind,
+        sourceId: params.sourceId,
+        nextPityCounters: outcome.pityCounters,
+        drops: outcome.drops,
+        goldBonus: outcome.goldBonus,
+        luck: params.luck,
+      });
+    });
+  };
   const bannedWords = (process.env.CHAT_BANNED_WORDS ?? "")
     .split(",")
     .map((word) => word.trim())
@@ -660,6 +786,93 @@ export function startCoopServer(
           idempotencyKey
         );
         respond(res, 201, { save: record.save, version: record.version, updatedAt: record.updatedAt });
+        return;
+      }
+      if (req.method === "GET" && path === "/api/loot/pity") {
+        if (!repository.getLootPityState) {
+          respond(res, 503, { error: "Dịch vụ pity loot chưa được cấu hình." });
+          return;
+        }
+        const characterSlot = Number(requestUrl.searchParams.get("slot") ?? 1);
+        if (!Number.isInteger(characterSlot) || characterSlot < 1 || characterSlot > maxCharacters) {
+          respond(res, 400, { error: `Nhân vật phải nằm trong ô 1–${maxCharacters}.` });
+          return;
+        }
+        const state = await repository.getLootPityState(context.userId, characterSlot);
+        respond(res, 200, state);
+        return;
+      }
+      if (req.method === "POST" && path === "/api/loot/roll") {
+        if (!lootRepositoryAvailable()) {
+          respond(res, 503, { error: "Dịch vụ loot máy chủ chưa được cấu hình." });
+          return;
+        }
+        const idempotencyKey = req.headers["idempotency-key"];
+        if (typeof idempotencyKey !== "string" || !isUuid(idempotencyKey)) {
+          respond(res, 400, { error: "Idempotency-Key phải là UUID hợp lệ." });
+          return;
+        }
+        const body: unknown = await readRequestBody(req, 4_096);
+        if (!isRecord(body)) {
+          respond(res, 400, { error: "Yêu cầu loot không hợp lệ." });
+          return;
+        }
+        const slotRaw = body.slot ?? requestUrl.searchParams.get("slot") ?? 1;
+        const characterSlot = Number(slotRaw);
+        if (!Number.isInteger(characterSlot) || characterSlot < 1 || characterSlot > maxCharacters) {
+          respond(res, 400, { error: `Nhân vật phải nằm trong ô 1–${maxCharacters}.` });
+          return;
+        }
+        const mapId = isValidMapId(body.mapId) ? body.mapId : null;
+        const sourceKind =
+          typeof body.sourceKind === "string" && VALID_LOOT_SOURCE_KINDS.has(body.sourceKind as LootSourceKind)
+            ? (body.sourceKind as LootSourceKind)
+            : null;
+        const sourceId = typeof body.sourceId === "string" ? body.sourceId.trim() : "";
+        if (!mapId || !sourceKind || !sourceId || sourceId.length > 96) {
+          respond(res, 400, { error: "mapId, sourceKind hoặc sourceId không hợp lệ." });
+          return;
+        }
+        const rawLevel = body.playerLevel;
+        if (typeof rawLevel !== "number" || !Number.isFinite(rawLevel) || rawLevel < 1 || rawLevel > 100) {
+          respond(res, 400, { error: "playerLevel phải nằm trong khoảng 1–100." });
+          return;
+        }
+        const playerLevel = Math.floor(rawLevel);
+        if (body.luck !== undefined && (typeof body.luck !== "number" || !Number.isFinite(body.luck))) {
+          respond(res, 400, { error: "Tham số luck phải là số hợp lệ." });
+          return;
+        }
+        const luck = clampLuckRating(typeof body.luck === "number" ? body.luck : 0);
+        let classId: ClassId | undefined;
+        if (body.classId !== undefined) {
+          if (typeof body.classId !== "string" || !VALID_CLASS_IDS.has(body.classId as ClassId)) {
+            respond(res, 400, { error: "classId không hợp lệ." });
+            return;
+          }
+          classId = body.classId as ClassId;
+        }
+        const activeGateway = Array.from(gatewayPeers).find(
+          (peer) => peer.gateway?.userId === context.userId
+        )?.gateway;
+        if (activeGateway && activeGateway.mapId !== mapId) {
+          respond(res, 409, { error: "Vị trí Gateway hiện tại không khớp với bản đồ nhận loot." });
+          return;
+        }
+        const result = await executeServerLootRollForUser({
+          userId: context.userId,
+          characterSlot,
+          idempotencyKey,
+          mapId,
+          sourceKind,
+          sourceId,
+          playerLevel,
+          luck,
+          classId,
+          alreadyCleared: body.alreadyCleared === true,
+          restoredBiome: body.restoredBiome === true,
+        });
+        respond(res, 200, result);
         return;
       }
       respond(res, 404, { error: "Not found." });
@@ -1154,6 +1367,114 @@ export function startCoopServer(
       }
       if (msg.op === "gateway_chat") {
         handleGatewayChat(peer, msg);
+        return;
+      }
+      if (msg.op === "loot_roll_request") {
+        const session = peer.gateway;
+        if (!session) {
+          sendGatewayError(peer, "Cần kết nối Gateway bằng tài khoản để nhận loot máy chủ.");
+          return;
+        }
+        if (!lootRepositoryAvailable()) {
+          sendGatewayError(peer, "Dịch vụ loot máy chủ chưa được cấu hình.");
+          return;
+        }
+        if (
+          typeof msg.requestId !== "string" ||
+          !msg.requestId ||
+          typeof msg.idempotencyKey !== "string" ||
+          !isUuid(msg.idempotencyKey) ||
+          !isValidMapId(msg.mapId) ||
+          !VALID_LOOT_SOURCE_KINDS.has(msg.sourceKind) ||
+          typeof msg.sourceId !== "string" ||
+          !msg.sourceId.trim() ||
+          msg.sourceId.length > 96 ||
+          typeof msg.playerLevel !== "number" ||
+          !Number.isFinite(msg.playerLevel) ||
+          msg.playerLevel < 1 ||
+          msg.playerLevel > 100
+        ) {
+          sendGatewayError(peer, "Yêu cầu loot Gateway không hợp lệ.");
+          return;
+        }
+        if (msg.mapId !== session.mapId) {
+          sendGatewayError(peer, "Bản đồ nhận loot không khớp vị trí Gateway hiện tại.");
+          return;
+        }
+        const luck = clampLuckRating(typeof msg.luck === "number" ? msg.luck : 0);
+        const classId =
+          typeof msg.classId === "string" && VALID_CLASS_IDS.has(msg.classId)
+            ? msg.classId
+            : session.player?.classId;
+        const recipients: ConnectedPeer[] = [peer];
+        if (msg.scope === "instance_party") {
+          const room = peer.roomCode ? rooms.get(peer.roomCode) : null;
+          if (room) {
+            for (const member of room.members.values()) {
+              if (
+                member !== peer &&
+                member.gateway &&
+                member.gateway.serverId === session.serverId &&
+                member.gateway.mapId === session.mapId &&
+                member.gateway.instanceId === session.instanceId
+              ) {
+                recipients.push(member);
+              }
+            }
+          }
+        }
+        void (async () => {
+          for (const targetPeer of recipients) {
+            const targetSession = targetPeer.gateway;
+            if (!targetSession) continue;
+            const targetLevel = Math.max(
+              1,
+              Math.min(100, Math.floor(targetSession.player?.level ?? msg.playerLevel))
+            );
+            const targetClassId = targetSession.player?.classId ?? classId;
+            const targetIdemKey =
+              targetPeer === peer
+                ? msg.idempotencyKey
+                : deriveUuidFromSeed(`${msg.idempotencyKey}:${targetSession.userId}`);
+            try {
+              const result = await executeServerLootRollForUser({
+                userId: targetSession.userId,
+                characterSlot: 1,
+                idempotencyKey: targetIdemKey,
+                mapId: msg.mapId,
+                sourceKind: msg.sourceKind,
+                sourceId: msg.sourceId.trim(),
+                playerLevel: targetLevel,
+                luck,
+                classId: targetClassId,
+                alreadyCleared: msg.alreadyCleared === true,
+                restoredBiome: msg.restoredBiome === true,
+              });
+              sendTo(targetPeer.ws, {
+                op: "loot_awarded",
+                requestId: msg.requestId,
+                rollId: result.rollId,
+                recipientUserId: targetSession.userId,
+                mapId: result.mapId,
+                sourceKind: result.sourceKind,
+                sourceId: result.sourceId,
+                drops: result.drops,
+                goldBonus: result.goldBonus,
+                pityCounters: result.pityCounters,
+                totalRolls: result.totalRolls,
+                updatedAt: result.updatedAt,
+                serverAuthoritative: true,
+                ...(typeof msg.x === "number" && Number.isFinite(msg.x) ? { x: msg.x } : {}),
+                ...(typeof msg.y === "number" && Number.isFinite(msg.y) ? { y: msg.y } : {}),
+              });
+            } catch (error) {
+              sendGatewayError(
+                targetPeer,
+                error instanceof PlayerDataError ? error.message : "Không thể xử lý loot máy chủ."
+              );
+            }
+          }
+        })();
         return;
       }
 

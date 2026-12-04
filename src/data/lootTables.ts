@@ -1,5 +1,32 @@
-import { MAP_REGISTRY } from "./maps";
-import type { BiomeId } from "./types";
+import { ENEMIES } from "./enemies";
+import { canClassEquip, ITEMS, pickRandomEquipByRarity } from "./items";
+import { EXPANSION_MAPS, MAP_CATALOG, MAP_REGISTRY } from "./maps";
+import type {
+  BiomeId,
+  ClassId,
+  LootConditions,
+  LootRollInput,
+  LootRollOutcome,
+  LootSourceKind,
+  MapId,
+  PityRule,
+  QualityWeights,
+  Rarity,
+  RolledDrop,
+} from "./types";
+import { WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "./worldConfig";
+
+export type {
+  LootConditions,
+  LootRollInput,
+  LootRollOutcome,
+  LootSourceKind,
+  PityRule,
+  QualityWeights,
+  RolledDrop,
+} from "./types";
+
+export type LootRng = () => number;
 
 export interface DropTableEntry {
   itemId: string;
@@ -7,6 +34,9 @@ export interface DropTableEntry {
   minQty?: number;
   maxQty?: number;
   enhanceLevel?: number;
+  conditions?: LootConditions;
+  exclusiveToMaps?: MapId[];
+  luckScale?: number;
 }
 
 export interface EnemyDropTable {
@@ -14,9 +44,46 @@ export interface EnemyDropTable {
   rolls: DropTableEntry[];
 }
 
+export interface SourceLootTable {
+  sourceId: string;
+  sourceKind: LootSourceKind;
+  mapId: MapId;
+  label: string;
+  conditions?: LootConditions;
+  qualityWeights: QualityWeights;
+  exclusiveToMaps?: MapId[];
+  exclusiveItemIds?: string[];
+  pity?: PityRule;
+  goldRange?: [number, number];
+  guaranteed?: DropTableEntry[];
+  rolls: DropTableEntry[];
+  bonusEquipmentRolls?: number;
+  equipmentEnhanceLevel?: number;
+}
+
+export interface MapSourceCell {
+  safeZone: boolean;
+  tables: Record<string, SourceLootTable>;
+}
+
+export interface MapSourceLootMatrixEntry {
+  mapId: MapId;
+  safeZone: boolean;
+  exclusiveItemIds: string[];
+  qualityWeights: QualityWeights;
+  sources: Record<LootSourceKind, MapSourceCell>;
+}
+
+export interface LootMatrixGap {
+  mapId: MapId;
+  sourceKind: LootSourceKind | "matrix";
+  sourceId: string;
+  reason: string;
+}
+
 /**
  * Bảng tỷ lệ rơi đồ (Drop Table) cho quái thường, tinh anh các quần xã
- * và 3 Boss (Blight Root, Gilded Null, World Boss The Eraser).
+ * và 4 Boss (Xing Warden, Blight Root, Gilded Null, World Boss The Eraser).
  */
 export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
   // === ĐỒNG CỎ XÁM (LV 1-5) ===
@@ -512,30 +579,29 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
   },
 };
 
-export const MAP_ENEMY_DROP_TABLES: Record<BiomeId, Record<string, EnemyDropTable>> = {
+export const MAP_ENEMY_DROP_TABLES: Record<MapId, Record<string, EnemyDropTable>> = {
   town: {},
   meadow: {},
+  beach: {},
   quartz: {},
+  marsh: {},
   amber: {},
+  volcano: {},
   ruins: {},
+  ice_cave: {},
 };
 
-for (const map of Object.values(MAP_REGISTRY)) {
-  for (const enemyId of map.enemyIds) {
+for (const map of Object.values(MAP_CATALOG)) {
+  if (map.safeZone) continue;
+  for (const enemyId of [...map.enemyIds, ...map.bossIds]) {
     const table = ENEMY_DROP_TABLES[enemyId];
     if (table) MAP_ENEMY_DROP_TABLES[map.id][enemyId] = table;
   }
 }
 
-export interface RolledDrop {
-  itemId: string;
-  qty: number;
-  enhanceLevel: number;
-}
-
-/** Rolls drops only when the enemy is registered for the supplied map. */
-export function rollEnemyDropTable(enemyId: string, mapId?: BiomeId): RolledDrop[] {
-  const table = mapId ? MAP_ENEMY_DROP_TABLES[mapId][enemyId] : ENEMY_DROP_TABLES[enemyId];
+/** Rolls drops only when the enemy is registered for the supplied map (legacy compat). */
+export function rollEnemyDropTable(enemyId: string, mapId?: MapId): RolledDrop[] {
+  const table = mapId ? MAP_ENEMY_DROP_TABLES[mapId]?.[enemyId] : ENEMY_DROP_TABLES[enemyId];
   if (!table) return [];
   const out: RolledDrop[] = [];
 
@@ -556,4 +622,1292 @@ export function rollEnemyDropTable(enemyId: string, mapId?: BiomeId): RolledDrop
   if (table.guaranteed) processList(table.guaranteed, true);
   processList(table.rolls, false);
   return out;
+}
+
+// ============================================================================
+// PHASE 4 ITEM 1 — COMPLETE MAP × SOURCE LOOT MATRIX, LUCK & PITY ENGINE
+// ============================================================================
+
+const RARITY_ORDER: readonly Rarity[] = ["common", "uncommon", "rare", "epic", "cursed", "legendary"];
+const RARITY_SET = new Set<string>(RARITY_ORDER);
+
+export const MAP_EXCLUSIVE_ITEM_IDS: Readonly<Record<MapId, readonly string[]>> = {
+  town: [],
+  meadow: ["mat_warden_crest", "hid_boss_warden_mantle"],
+  beach: ["mat_coral_pearl", "mat_tide_salt"],
+  quartz: ["mat_crystal_heart", "mat_elder_core", "hid_boss_prism_visor"],
+  marsh: ["mat_marsh_peat", "mat_marsh_lotus"],
+  amber: ["mat_amber_fang", "hid_boss_null_treads"],
+  volcano: ["mat_magma_core", "mat_obsidian_shard"],
+  ruins: ["mat_origin_star", "mat_eclipse_heart", "hid_boss_eraser_edge", "hm_eclipse_crown"],
+  ice_cave: ["mat_frost_crystal", "mat_permafrost_core"],
+};
+
+const ITEM_EXCLUSIVE_MAP_LOOKUP: ReadonlyMap<string, readonly MapId[]> = (() => {
+  const lookup = new Map<string, MapId[]>();
+  for (const [mapId, ids] of Object.entries(MAP_EXCLUSIVE_ITEM_IDS) as [MapId, readonly string[]][]) {
+    for (const id of ids) {
+      const existing = lookup.get(id) ?? [];
+      if (!existing.includes(mapId)) existing.push(mapId);
+      lookup.set(id, existing);
+    }
+  }
+  for (const item of Object.values(ITEMS)) {
+    if (item.exclusiveToMaps?.length) {
+      const existing = lookup.get(item.id) ?? [];
+      for (const mapId of item.exclusiveToMaps) {
+        if (!existing.includes(mapId)) existing.push(mapId);
+      }
+      lookup.set(item.id, existing);
+    }
+  }
+  return lookup;
+})();
+
+export const MAP_QUALITY_WEIGHTS: Readonly<Record<MapId, QualityWeights>> = {
+  town: {},
+  meadow: { common: 48, uncommon: 34, rare: 15, epic: 2.5, legendary: 0.5 },
+  beach: { common: 40, uncommon: 36, rare: 19, epic: 4, legendary: 1 },
+  quartz: { common: 22, uncommon: 38, rare: 29, epic: 9, legendary: 2 },
+  marsh: { common: 18, uncommon: 36, rare: 32, epic: 11.5, legendary: 2.5 },
+  amber: { common: 8, uncommon: 24, rare: 38, epic: 23, legendary: 7 },
+  volcano: { common: 6, uncommon: 20, rare: 39, epic: 26, legendary: 9 },
+  ruins: { common: 2, uncommon: 12, rare: 34, epic: 36, legendary: 16 },
+  ice_cave: { common: 2, uncommon: 11, rare: 33, epic: 37, legendary: 17 },
+};
+
+const SOURCE_QUALITY_MULT: Readonly<Record<LootSourceKind, Record<Rarity, number>>> = {
+  enemy: { common: 1.0, uncommon: 1.0, rare: 1.0, epic: 1.0, cursed: 1.0, legendary: 1.0 },
+  mine: { common: 1.1, uncommon: 1.15, rare: 1.05, epic: 0.9, cursed: 0.5, legendary: 0.85 },
+  chest: { common: 0.35, uncommon: 0.9, rare: 1.45, epic: 1.65, cursed: 1.1, legendary: 1.55 },
+  boss: { common: 0.15, uncommon: 0.65, rare: 1.35, epic: 2.2, cursed: 1.4, legendary: 2.8 },
+};
+
+const LUCK_QUALITY_SHIFT: Readonly<Record<Rarity, number>> = {
+  common: -0.45,
+  uncommon: -0.1,
+  rare: 0.55,
+  epic: 1.15,
+  cursed: 0.85,
+  legendary: 1.8,
+};
+
+export function clampLuckRating(luck?: number): number {
+  if (typeof luck !== "number" || !Number.isFinite(luck)) return 0;
+  return Math.max(0, Math.min(1, luck));
+}
+
+export function derivePlayerLuckRating(stats?: {
+  crit?: number;
+  elementBonus?: number;
+  buffActive?: boolean;
+  level?: number;
+  luckBonus?: number;
+}): number {
+  if (!stats) return 0;
+  const critPart = Math.max(0, (stats.crit ?? 5) - 5) * 0.008;
+  const elemPart = Math.max(0, stats.elementBonus ?? 0) * 0.002;
+  const levelPart = Math.max(0, (stats.level ?? 1) - 1) * 0.005;
+  const buffPart = stats.buffActive ? 0.1 : 0;
+  const bonusPart = stats.luckBonus ?? 0;
+  return clampLuckRating(critPart + elemPart + levelPart + buffPart + bonusPart);
+}
+
+export function scaleDropChanceWithLuck(baseChance: number, luckRating: number, luckScale = 1): number {
+  if (!Number.isFinite(baseChance) || baseChance <= 0) return 0;
+  if (baseChance >= 1) return 1;
+  const luck = clampLuckRating(luckRating);
+  const scale = Number.isFinite(luckScale) ? Math.max(0, luckScale) : 1;
+  const boosted = baseChance * (1 + luck * 0.65 * scale);
+  return Math.min(0.995, boosted);
+}
+
+export function computeEffectiveQualityWeights(
+  baseWeights: QualityWeights,
+  luckRating = 0
+): QualityWeights {
+  const luck = clampLuckRating(luckRating);
+  const out: QualityWeights = {};
+  for (const rarity of RARITY_ORDER) {
+    const raw = baseWeights[rarity];
+    if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) continue;
+    const factor = Math.max(0.1, 1 + LUCK_QUALITY_SHIFT[rarity] * luck);
+    out[rarity] = Number((raw * factor).toFixed(4));
+  }
+  return out;
+}
+
+function buildSourceQualityWeights(mapId: MapId, sourceKind: LootSourceKind): QualityWeights {
+  const base = MAP_QUALITY_WEIGHTS[mapId];
+  const mult = SOURCE_QUALITY_MULT[sourceKind];
+  const out: QualityWeights = {};
+  for (const rarity of RARITY_ORDER) {
+    const w = base[rarity];
+    if (typeof w !== "number" || w <= 0) continue;
+    out[rarity] = Number((w * mult[rarity]).toFixed(4));
+  }
+  return out;
+}
+
+function selectRarityFromWeights(weights: QualityWeights, rng: LootRng): Rarity {
+  const pairs: [Rarity, number][] = [];
+  let total = 0;
+  for (const rarity of RARITY_ORDER) {
+    const w = weights[rarity];
+    if (typeof w === "number" && Number.isFinite(w) && w > 0) {
+      pairs.push([rarity, w]);
+      total += w;
+    }
+  }
+  if (pairs.length === 0 || total <= 0) return "uncommon";
+  let cursor = rng() * total;
+  for (const [rarity, w] of pairs) {
+    cursor -= w;
+    if (cursor <= 0) return rarity;
+  }
+  return pairs[pairs.length - 1][0];
+}
+
+export function pickEquipmentForMapSource(
+  mapId: MapId,
+  rarity: Rarity,
+  preferredClassId?: ClassId,
+  preferredClassBonus = 0,
+  rng: LootRng = Math.random
+): string {
+  const isAllowedForMap = (itemId: string) => {
+    const allowed = ITEM_EXCLUSIVE_MAP_LOOKUP.get(itemId);
+    return !allowed || allowed.includes(mapId);
+  };
+  const findCandidates = (targetRarity: Rarity) =>
+    Object.values(ITEMS).filter(
+      (it) =>
+        it.category === "equipment" &&
+        it.rarity === targetRarity &&
+        !it.isHidden &&
+        !it.dropOnly &&
+        !it.seasonalBannerId &&
+        it.rarity !== "cursed" &&
+        isAllowedForMap(it.id)
+    );
+  const fallbacks: Rarity[] =
+    rarity === "legendary"
+      ? ["legendary", "epic", "rare", "uncommon", "common"]
+      : rarity === "epic"
+        ? ["epic", "rare", "uncommon", "common"]
+        : rarity === "rare"
+          ? ["rare", "uncommon", "common"]
+          : rarity === "uncommon"
+            ? ["uncommon", "rare", "common"]
+            : ["common", "uncommon", "rare"];
+  let pool = findCandidates(rarity);
+  if (pool.length === 0) {
+    for (const candidateRarity of fallbacks) {
+      pool = findCandidates(candidateRarity);
+      if (pool.length > 0) break;
+    }
+  }
+  if (pool.length === 0) {
+    return pickRandomEquipByRarity(rarity, preferredClassId, rng);
+  }
+  const classBias = Math.min(0.9, 0.6 + Math.max(0, preferredClassBonus));
+  if (preferredClassId && rng() < classBias) {
+    const classPool = pool.filter((it) => canClassEquip(it, preferredClassId));
+    if (classPool.length > 0) {
+      return classPool[Math.floor(rng() * classPool.length)].id;
+    }
+  }
+  return pool[Math.floor(rng() * pool.length)].id;
+}
+
+function getAllowedMapsForItem(entry: DropTableEntry): readonly MapId[] | undefined {
+  const itemAllowed = ITEM_EXCLUSIVE_MAP_LOOKUP.get(entry.itemId);
+  if (entry.exclusiveToMaps?.length && itemAllowed?.length) {
+    return entry.exclusiveToMaps.filter((m) => itemAllowed.includes(m));
+  }
+  return entry.exclusiveToMaps ?? itemAllowed;
+}
+
+function cloneEntryForMap(entry: DropTableEntry, mapId: MapId): DropTableEntry {
+  const allowed = getAllowedMapsForItem(entry);
+  return {
+    ...entry,
+    ...(allowed ? { exclusiveToMaps: [...allowed] } : {}),
+  };
+}
+
+function sanitizeRollsForMap(
+  entries: readonly DropTableEntry[],
+  mapId: MapId,
+  extraEntries: readonly DropTableEntry[] = []
+): DropTableEntry[] {
+  const filtered = entries
+    .filter((entry) => {
+      const allowed = getAllowedMapsForItem(entry);
+      return !allowed || allowed.includes(mapId);
+    })
+    .map((entry) => cloneEntryForMap(entry, mapId));
+  const seen = new Set(filtered.map((e) => e.itemId));
+  for (const extra of extraEntries) {
+    const allowed = getAllowedMapsForItem(extra);
+    if (allowed && !allowed.includes(mapId)) continue;
+    if (!seen.has(extra.itemId)) {
+      filtered.push(cloneEntryForMap(extra, mapId));
+      seen.add(extra.itemId);
+    }
+  }
+  return filtered;
+}
+
+function makeEnemyTable(mapId: MapId, enemyId: string): SourceLootTable {
+  const edef = ENEMIES[enemyId];
+  const base = ENEMY_DROP_TABLES[enemyId] ?? { rolls: [] };
+  const mapDef = MAP_CATALOG[mapId];
+  const extraByMap: Partial<Record<MapId, DropTableEntry[]>> = {
+    meadow: [{ itemId: "mat_warden_crest", chance: 0.035, exclusiveToMaps: ["meadow"] }],
+    beach: [
+      { itemId: "mat_tide_salt", chance: 0.34, minQty: 1, maxQty: 2, exclusiveToMaps: ["beach"] },
+      { itemId: "mat_coral_pearl", chance: 0.08, exclusiveToMaps: ["beach"] },
+      { itemId: "key_season_spring", chance: 0.05 },
+    ],
+    quartz: [{ itemId: "mat_elder_core", chance: 0.03, exclusiveToMaps: ["quartz"] }],
+    marsh: [
+      { itemId: "mat_marsh_peat", chance: 0.36, minQty: 1, maxQty: 2, exclusiveToMaps: ["marsh"] },
+      { itemId: "mat_marsh_lotus", chance: 0.075, exclusiveToMaps: ["marsh"] },
+      { itemId: "mat_ancient_sap", chance: 0.25 },
+      { itemId: "key_season_winter", chance: 0.055 },
+    ],
+    amber: [{ itemId: "mat_amber_fang", chance: 0.025, exclusiveToMaps: ["amber"] }],
+    volcano: [
+      { itemId: "mat_magma_core", chance: 0.26, exclusiveToMaps: ["volcano"] },
+      { itemId: "mat_obsidian_shard", chance: 0.085, exclusiveToMaps: ["volcano"] },
+      { itemId: "mat_eclipse_coal", chance: 0.3 },
+      { itemId: "key_season_summer", chance: 0.065 },
+    ],
+    ruins: [{ itemId: "mat_origin_star", chance: 0.02, exclusiveToMaps: ["ruins"] }],
+    ice_cave: [
+      { itemId: "mat_frost_crystal", chance: 0.24, exclusiveToMaps: ["ice_cave"] },
+      { itemId: "mat_permafrost_core", chance: 0.075, exclusiveToMaps: ["ice_cave"] },
+      { itemId: "mat_pigment_cyan", chance: 0.26 },
+      { itemId: "pot_aegis_flask", chance: 0.14 },
+      { itemId: "key_season_eclipse", chance: 0.065 },
+    ],
+  };
+
+  const targetByMap: Record<MapId, (Rarity | string)[]> = {
+    town: [],
+    meadow: ["rare", "epic", "legendary", "mat_warden_crest"],
+    beach: ["rare", "epic", "legendary", "mat_coral_pearl"],
+    quartz: ["epic", "legendary", "exo_wpn_tesla_coilgun", "exo_helm_storm_crown", "mat_elder_core"],
+    marsh: ["epic", "legendary", "mat_marsh_lotus", "exo_wpn_phantom_boomerang"],
+    amber: ["epic", "legendary", "mat_amber_fang", "exo_armor_magma_core"],
+    volcano: ["epic", "legendary", "mat_obsidian_shard", "exo_wpn_phoenix_rod"],
+    ruins: ["legendary", "exo_wpn_blackhole_orb", "exo_armor_void_shroud", "mat_origin_star"],
+    ice_cave: ["epic", "legendary", "mat_permafrost_core", "exo_helm_frost_gaze"],
+  };
+
+  return {
+    sourceId: enemyId,
+    sourceKind: "enemy",
+    mapId,
+    label: edef?.name ?? enemyId,
+    conditions: {
+      minPlayerLevel: mapDef.minLevel,
+      preferredClassBonus: 0.25,
+    },
+    qualityWeights: buildSourceQualityWeights(mapId, "enemy"),
+    exclusiveItemIds: [...MAP_EXCLUSIVE_ITEM_IDS[mapId]],
+    pity: {
+      poolId: `pity_${mapId}_enemy`,
+      softPityStart: 8,
+      softPityStep: 0.05,
+      hardPity: 15,
+      targetRarityOrItemIds: targetByMap[mapId],
+    },
+    goldRange: edef?.gold ?? [12, 24],
+    guaranteed: base.guaranteed ? sanitizeRollsForMap(base.guaranteed, mapId) : undefined,
+    rolls: sanitizeRollsForMap(base.rolls, mapId, extraByMap[mapId] ?? []),
+  };
+}
+
+function makeBossTable(mapId: MapId, bossId: string): SourceLootTable {
+  const edef = ENEMIES[bossId];
+  const mapDef = MAP_CATALOG[mapId];
+  const base = ENEMY_DROP_TABLES[bossId] ?? { guaranteed: [], rolls: [] };
+
+  const customGuaranteedByMap: Partial<Record<MapId, DropTableEntry[]>> = {
+    beach: [
+      { itemId: "mat_coral_pearl", chance: 1, minQty: 2, maxQty: 3, exclusiveToMaps: ["beach"] },
+      { itemId: "mat_tide_salt", chance: 1, minQty: 3, maxQty: 5, exclusiveToMaps: ["beach"] },
+      { itemId: "mat_prism_shard", chance: 1, minQty: 3, maxQty: 4 },
+      { itemId: "mat_pigment_wind", chance: 1, minQty: 1, maxQty: 2 },
+      { itemId: "wpn_warden_cleaver", chance: 1, enhanceLevel: 1 },
+    ],
+    marsh: [
+      { itemId: "mat_marsh_lotus", chance: 1, minQty: 1, maxQty: 2, exclusiveToMaps: ["marsh"] },
+      { itemId: "mat_marsh_peat", chance: 1, minQty: 3, maxQty: 5, exclusiveToMaps: ["marsh"] },
+      { itemId: "mat_ancient_sap", chance: 1, minQty: 3, maxQty: 4 },
+      { itemId: "mat_prism_shard", chance: 1, minQty: 3, maxQty: 5 },
+      { itemId: "mat_pigment_green", chance: 1, minQty: 1, maxQty: 2 },
+      { itemId: "chp_root_pulse", chance: 1, enhanceLevel: 2 },
+    ],
+    volcano: [
+      { itemId: "mat_magma_core", chance: 1, minQty: 2, maxQty: 3, exclusiveToMaps: ["volcano"] },
+      { itemId: "mat_eclipse_coal", chance: 1, minQty: 3, maxQty: 5 },
+      { itemId: "mat_amber_gem", chance: 1, minQty: 3, maxQty: 5 },
+      { itemId: "mat_pigment_red", chance: 1, minQty: 1, maxQty: 2 },
+      { itemId: "wpn_amber_fury", chance: 1, enhanceLevel: 3 },
+      { itemId: "pot_hp_supreme", chance: 1, minQty: 2, maxQty: 3 },
+    ],
+    ice_cave: [
+      { itemId: "mat_frost_crystal", chance: 1, minQty: 2, maxQty: 4, exclusiveToMaps: ["ice_cave"] },
+      { itemId: "mat_quartz_shard", chance: 1, minQty: 4, maxQty: 6 },
+      { itemId: "mat_void_prism", chance: 1, minQty: 2, maxQty: 3 },
+      { itemId: "mat_pigment_cyan", chance: 1, minQty: 1, maxQty: 2 },
+      { itemId: "pot_aegis_flask", chance: 1, minQty: 2, maxQty: 3 },
+    ],
+  };
+
+  const extraRollsByMap: Partial<Record<MapId, DropTableEntry[]>> = {
+    meadow: [
+      {
+        itemId: "hid_boss_warden_mantle",
+        chance: 1.0,
+        enhanceLevel: 2,
+        exclusiveToMaps: ["meadow"],
+        conditions: { firstClearOnly: true },
+      },
+      {
+        itemId: "hid_boss_warden_mantle",
+        chance: 0.4,
+        enhanceLevel: 2,
+        exclusiveToMaps: ["meadow"],
+      },
+    ],
+    beach: [
+      { itemId: "mat_coral_pearl", chance: 0.65, minQty: 1, maxQty: 2, exclusiveToMaps: ["beach"] },
+      { itemId: "key_season_spring", chance: 0.78, minQty: 1, maxQty: 2 },
+      { itemId: "exo_wpn_venom_claws", chance: 0.24, enhanceLevel: 1 },
+    ],
+    quartz: [
+      {
+        itemId: "hid_boss_prism_visor",
+        chance: 1.0,
+        enhanceLevel: 2,
+        exclusiveToMaps: ["quartz"],
+        conditions: { firstClearOnly: true },
+      },
+      {
+        itemId: "hid_boss_prism_visor",
+        chance: 0.4,
+        enhanceLevel: 2,
+        exclusiveToMaps: ["quartz"],
+      },
+    ],
+    marsh: [
+      { itemId: "mat_marsh_lotus", chance: 0.6, minQty: 1, maxQty: 2, exclusiveToMaps: ["marsh"] },
+      { itemId: "cs_mirage_vial", chance: 0.55 },
+      { itemId: "key_season_winter", chance: 0.75, minQty: 1, maxQty: 2 },
+    ],
+    amber: [
+      {
+        itemId: "hid_boss_null_treads",
+        chance: 1.0,
+        enhanceLevel: 2,
+        exclusiveToMaps: ["amber"],
+        conditions: { firstClearOnly: true },
+      },
+      {
+        itemId: "hid_boss_null_treads",
+        chance: 0.4,
+        enhanceLevel: 2,
+        exclusiveToMaps: ["amber"],
+      },
+    ],
+    volcano: [
+      { itemId: "mat_obsidian_shard", chance: 0.65, minQty: 1, maxQty: 2, exclusiveToMaps: ["volcano"] },
+      { itemId: "exo_armor_magma_core", chance: 0.24, enhanceLevel: 2 },
+      { itemId: "exo_boots_quake_stompers", chance: 0.24, enhanceLevel: 2 },
+      { itemId: "exo_wpn_phoenix_rod", chance: 0.22, enhanceLevel: 2 },
+    ],
+    ruins: [
+      {
+        itemId: "hid_boss_eraser_edge",
+        chance: 1.0,
+        enhanceLevel: 3,
+        exclusiveToMaps: ["ruins"],
+        conditions: { firstClearOnly: true },
+      },
+      {
+        itemId: "hid_boss_eraser_edge",
+        chance: 0.45,
+        enhanceLevel: 3,
+        exclusiveToMaps: ["ruins"],
+      },
+      {
+        itemId: "hm_eclipse_crown",
+        chance: 0.08,
+        enhanceLevel: 0,
+        exclusiveToMaps: ["ruins"],
+      },
+    ],
+    ice_cave: [
+      { itemId: "mat_permafrost_core", chance: 0.55, minQty: 1, maxQty: 2, exclusiveToMaps: ["ice_cave"] },
+      { itemId: "exo_helm_frost_gaze", chance: 0.26, enhanceLevel: 2 },
+      { itemId: "exo_armor_void_shroud", chance: 0.22, enhanceLevel: 2 },
+      { itemId: "exo_boots_blink_treads", chance: 0.22, enhanceLevel: 2 },
+    ],
+  };
+
+  const bossPityTargets: Record<MapId, (Rarity | string)[]> = {
+    town: [],
+    meadow: ["epic", "legendary", "exo_wpn_venom_claws"],
+    beach: ["epic", "legendary", "exo_wpn_venom_claws"],
+    quartz: ["legendary", "exo_wpn_thunder_halberd", "exo_helm_storm_crown", "exo_helm_frost_gaze", "mat_meteor_shard"],
+    marsh: ["legendary", "exo_wpn_thunder_halberd", "exo_wpn_phantom_boomerang", "mat_meteor_shard"],
+    amber: ["exo_wpn_blood_greatsword", "exo_wpn_phoenix_rod", "exo_armor_magma_core", "wp_forge_hammer"],
+    volcano: ["mat_obsidian_shard", "exo_wpn_phoenix_rod", "exo_armor_magma_core", "exo_boots_quake_stompers"],
+    ruins: ["exo_wpn_blackhole_orb", "exo_armor_void_shroud", "exo_acc_twin_prism", "hm_eclipse_crown"],
+    ice_cave: ["mat_permafrost_core", "exo_helm_frost_gaze", "exo_armor_void_shroud", "exo_boots_blink_treads"],
+  };
+
+  const guaranteedRaw = customGuaranteedByMap[mapId] ?? base.guaranteed ?? [];
+  return {
+    sourceId: bossId,
+    sourceKind: "boss",
+    mapId,
+    label: edef?.name ?? bossId,
+    conditions: {
+      minPlayerLevel: mapDef.minLevel,
+      preferredClassBonus: 0.3,
+    },
+    qualityWeights: buildSourceQualityWeights(mapId, "boss"),
+    exclusiveItemIds: [...MAP_EXCLUSIVE_ITEM_IDS[mapId]],
+    pity: {
+      poolId: `pity_${mapId}_boss`,
+      softPityStart: 2,
+      softPityStep: 0.15,
+      hardPity: 5,
+      targetRarityOrItemIds: bossPityTargets[mapId],
+    },
+    goldRange: edef?.gold ?? [200, 320],
+    guaranteed: sanitizeRollsForMap(guaranteedRaw, mapId),
+    rolls: sanitizeRollsForMap(base.rolls, mapId, extraRollsByMap[mapId] ?? []),
+    bonusEquipmentRolls: 1,
+    equipmentEnhanceLevel: mapDef.difficultyTier.rank >= 4 ? 2 : 1,
+  };
+}
+
+function makeChestTable(mapId: MapId, chestId: string, label: string): SourceLootTable {
+  const mapDef = MAP_CATALOG[mapId];
+  const isBossChest = chestId.includes("boss") || chestId.includes("cache") || chestId.includes("coffer");
+  const isLegacyBossKey: Partial<Record<string, string>> = {
+    camp_meadow_boss: "key_season_spring",
+    camp_quartz_boss: "key_season_winter",
+    camp_amber_boss: "key_season_summer",
+    camp_world_boss: "key_season_eclipse",
+  };
+
+  const shardQty = mapDef.difficultyTier.rank >= 4 ? 6 : mapDef.difficultyTier.rank >= 2 ? 4 : 2;
+  const goldRange: [number, number] =
+    mapDef.difficultyTier.rank >= 5
+      ? [240, 320]
+      : mapDef.difficultyTier.rank >= 3
+        ? [135, 195]
+        : [65, 115];
+
+  const guaranteed: DropTableEntry[] = [{ itemId: "mat_prism_shard", chance: 1, minQty: shardQty, maxQty: shardQty + 2 }];
+  const bossKey = isLegacyBossKey[chestId];
+  if (bossKey) {
+    guaranteed.push({ itemId: bossKey, chance: 1, minQty: 1, maxQty: 1 });
+  }
+
+  const rollsByMap: Record<MapId, DropTableEntry[]> = {
+    town: [],
+    meadow: [
+      { itemId: "mat_warden_crest", chance: 0.35, exclusiveToMaps: ["meadow"] },
+      { itemId: "mat_ancient_sap", chance: 0.6, minQty: 1, maxQty: 2 },
+      { itemId: "pot_hp", chance: 0.75, minQty: 2, maxQty: 3 },
+      { itemId: "key_season_spring", chance: 0.25 },
+      { itemId: "mat_pigment_wind", chance: 0.35, conditions: { requiresRestoredBiome: true } },
+    ],
+    beach: [
+      { itemId: "mat_coral_pearl", chance: 0.55, minQty: 1, maxQty: 2, exclusiveToMaps: ["beach"] },
+      { itemId: "mat_tide_salt", chance: 0.85, minQty: 2, maxQty: 4, exclusiveToMaps: ["beach"] },
+      { itemId: "pot_stamina", chance: 0.65, minQty: 1, maxQty: 2 },
+      { itemId: "key_season_spring", chance: 0.35 },
+      { itemId: "pot_wind_surge", chance: 0.35, conditions: { requiresRestoredBiome: true } },
+    ],
+    quartz: [
+      { itemId: "mat_crystal_heart", chance: 0.35, exclusiveToMaps: ["quartz"] },
+      { itemId: "mat_quartz_shard", chance: 0.85, minQty: 2, maxQty: 4 },
+      { itemId: "pot_hp_greater", chance: 0.75, minQty: 2, maxQty: 3 },
+      { itemId: "key_season_winter", chance: 0.3 },
+      { itemId: "mat_pigment_cyan", chance: 0.4, conditions: { requiresRestoredBiome: true } },
+    ],
+    marsh: [
+      { itemId: "mat_marsh_lotus", chance: 0.52, minQty: 1, maxQty: 2, exclusiveToMaps: ["marsh"] },
+      { itemId: "mat_marsh_peat", chance: 0.85, minQty: 2, maxQty: 4, exclusiveToMaps: ["marsh"] },
+      { itemId: "cs_mirage_vial", chance: 0.45, minQty: 1, maxQty: 2 },
+      { itemId: "key_season_winter", chance: 0.35 },
+      { itemId: "mat_pigment_green", chance: 0.4, conditions: { requiresRestoredBiome: true } },
+    ],
+    amber: [
+      { itemId: "mat_amber_fang", chance: 0.35, exclusiveToMaps: ["amber"] },
+      { itemId: "mat_amber_gem", chance: 0.85, minQty: 2, maxQty: 4 },
+      { itemId: "mat_eclipse_coal", chance: 0.6, minQty: 1, maxQty: 2 },
+      { itemId: "key_season_summer", chance: 0.35 },
+      { itemId: "cs_fate_die", chance: 0.25, conditions: { requiresRestoredBiome: true } },
+    ],
+    volcano: [
+      { itemId: "mat_obsidian_shard", chance: 0.48, minQty: 1, maxQty: 2, exclusiveToMaps: ["volcano"] },
+      { itemId: "mat_magma_core", chance: 0.8, minQty: 2, maxQty: 3, exclusiveToMaps: ["volcano"] },
+      { itemId: "mat_eclipse_coal", chance: 0.7, minQty: 1, maxQty: 3 },
+      { itemId: "key_season_summer", chance: 0.4 },
+      { itemId: "mat_pigment_red", chance: 0.45, conditions: { requiresRestoredBiome: true } },
+    ],
+    ruins: [
+      { itemId: "mat_origin_star", chance: 0.3, exclusiveToMaps: ["ruins"] },
+      { itemId: "mat_void_prism", chance: 0.85, minQty: 2, maxQty: 3 },
+      { itemId: "mat_meteor_shard", chance: 0.35 },
+      { itemId: "cs_fate_die", chance: 0.38 },
+      { itemId: "key_season_eclipse", chance: 0.4 },
+    ],
+    ice_cave: [
+      { itemId: "mat_permafrost_core", chance: 0.42, minQty: 1, maxQty: 2, exclusiveToMaps: ["ice_cave"] },
+      { itemId: "mat_frost_crystal", chance: 0.82, minQty: 2, maxQty: 4, exclusiveToMaps: ["ice_cave"] },
+      { itemId: "pot_aegis_flask", chance: 0.6, minQty: 1, maxQty: 2 },
+      { itemId: "key_season_eclipse", chance: 0.38 },
+      { itemId: "mat_pigment_chroma", chance: 0.32, conditions: { requiresRestoredBiome: true } },
+    ],
+  };
+
+  const chestPityTargets: Record<MapId, (Rarity | string)[]> = {
+    town: [],
+    meadow: ["epic", "legendary", "mat_warden_crest"],
+    beach: ["epic", "legendary", "mat_coral_pearl"],
+    quartz: ["epic", "legendary", "mat_crystal_heart"],
+    marsh: ["epic", "legendary", "mat_marsh_lotus"],
+    amber: ["legendary", "mat_amber_fang", "cs_fate_die"],
+    volcano: ["epic", "legendary", "mat_obsidian_shard"],
+    ruins: ["legendary", "mat_origin_star", "mat_meteor_shard"],
+    ice_cave: ["legendary", "mat_permafrost_core"],
+  };
+
+  return {
+    sourceId: chestId,
+    sourceKind: "chest",
+    mapId,
+    label,
+    conditions: {
+      minPlayerLevel: mapDef.minLevel,
+      preferredClassBonus: 0.25,
+    },
+    qualityWeights: buildSourceQualityWeights(mapId, "chest"),
+    exclusiveItemIds: [...MAP_EXCLUSIVE_ITEM_IDS[mapId]],
+    pity: {
+      poolId: `pity_${mapId}_chest`,
+      softPityStart: 2,
+      softPityStep: 0.16,
+      hardPity: 4,
+      targetRarityOrItemIds: chestPityTargets[mapId],
+    },
+    goldRange,
+    guaranteed,
+    rolls: rollsByMap[mapId],
+    bonusEquipmentRolls: 1,
+    equipmentEnhanceLevel: mapDef.difficultyTier.rank >= 4 ? 2 : isBossChest ? 1 : 0,
+  };
+}
+
+function makeMineTable(
+  mapId: MapId,
+  mineId: string,
+  label: string,
+  primaryItemId: string,
+  primaryQty: [number, number],
+  rolls: DropTableEntry[],
+  pityTargets: (Rarity | string)[]
+): SourceLootTable {
+  const mapDef = MAP_CATALOG[mapId];
+  return {
+    sourceId: mineId,
+    sourceKind: "mine",
+    mapId,
+    label,
+    conditions: {
+      minPlayerLevel: mapDef.minLevel,
+    },
+    qualityWeights: buildSourceQualityWeights(mapId, "mine"),
+    exclusiveItemIds: [...MAP_EXCLUSIVE_ITEM_IDS[mapId]],
+    pity: {
+      poolId: `pity_${mapId}_mine`,
+      softPityStart: 5,
+      softPityStep: 0.1,
+      hardPity: 10,
+      targetRarityOrItemIds: pityTargets,
+    },
+    goldRange: [4, 14],
+    guaranteed: [{ itemId: primaryItemId, chance: 1, minQty: primaryQty[0], maxQty: primaryQty[1] }],
+    rolls,
+  };
+}
+
+function buildMapSourceLootMatrix(): Readonly<Record<MapId, MapSourceLootMatrixEntry>> {
+  const matrix = {} as Record<MapId, MapSourceLootMatrixEntry>;
+
+  for (const mapId of Object.keys(MAP_CATALOG) as MapId[]) {
+    const mapDef = MAP_CATALOG[mapId];
+    if (mapDef.safeZone) {
+      matrix[mapId] = {
+        mapId,
+        safeZone: true,
+        exclusiveItemIds: [],
+        qualityWeights: {},
+        sources: {
+          enemy: { safeZone: true, tables: {} },
+          boss: { safeZone: true, tables: {} },
+          chest: { safeZone: true, tables: {} },
+          mine: { safeZone: true, tables: {} },
+        },
+      };
+      continue;
+    }
+
+    const enemyTables: Record<string, SourceLootTable> = {};
+    for (const enemyId of mapDef.enemyIds) {
+      if (ENEMIES[enemyId]?.isBoss) continue;
+      enemyTables[enemyId] = makeEnemyTable(mapId, enemyId);
+    }
+
+    const bossTables: Record<string, SourceLootTable> = {};
+    for (const bossId of mapDef.bossIds) {
+      bossTables[bossId] = makeBossTable(mapId, bossId);
+    }
+
+    const chestTables: Record<string, SourceLootTable> = {};
+    for (const chestId of mapDef.chestIds) {
+      const label = chestId.startsWith("wp_chest_")
+        ? `Rương Trụ ${WAYPOINTS.find((w) => `wp_chest_${w.id}` === chestId)?.name ?? chestId}`
+        : chestId.includes("boss")
+          ? `Rương Thủ Lĩnh ${mapDef.name}`
+          : `Kho Báu ${mapDef.name}`;
+      chestTables[chestId] = makeChestTable(mapId, chestId, label);
+    }
+
+    const mineTables: Record<string, SourceLootTable> = {};
+    if (mapId in MAP_REGISTRY) {
+      for (const rdef of WORLD_RESOURCES.filter((r) => r.biome === mapId)) {
+        const extraMineRolls: Record<BiomeId, DropTableEntry[]> = {
+          town: [],
+          meadow: [
+            { itemId: "mat_prism_shard", chance: 0.22 },
+            { itemId: "mat_ancient_sap", chance: 0.25 },
+            { itemId: "mat_warden_crest", chance: 0.04, exclusiveToMaps: ["meadow"] },
+            { itemId: "mat_pigment_green", chance: 0.12, conditions: { requiresRestoredBiome: true } },
+          ],
+          quartz: [
+            { itemId: "mat_prism_shard", chance: 0.3 },
+            { itemId: "mat_pigment_cyan", chance: 0.16 },
+            { itemId: "mat_elder_core", chance: 0.045, exclusiveToMaps: ["quartz"] },
+            { itemId: "mat_crystal_heart", chance: 0.035, exclusiveToMaps: ["quartz"], conditions: { requiresRestoredBiome: true } },
+          ],
+          amber: [
+            { itemId: "mat_eclipse_coal", chance: 0.34 },
+            { itemId: "mat_pigment_quake", chance: 0.18 },
+            { itemId: "mat_amber_fang", chance: 0.04, exclusiveToMaps: ["amber"] },
+            { itemId: "mat_blood_shard", chance: 0.15, conditions: { requiresRestoredBiome: true } },
+          ],
+          ruins: [
+            { itemId: "mat_blood_shard", chance: 0.35 },
+            { itemId: "mat_meteor_shard", chance: 0.12 },
+            { itemId: "mat_origin_star", chance: 0.04, exclusiveToMaps: ["ruins"] },
+            { itemId: "mat_pigment_chroma", chance: 0.2, conditions: { requiresRestoredBiome: true } },
+          ],
+        };
+        const minePityTargets: Record<BiomeId, (Rarity | string)[]> = {
+          town: [],
+          meadow: ["mat_warden_crest", "mat_ancient_sap"],
+          quartz: ["mat_elder_core", "mat_crystal_heart", "mat_pigment_cyan"],
+          amber: ["mat_amber_fang", "mat_blood_shard", "mat_eclipse_coal"],
+          ruins: ["mat_origin_star", "mat_meteor_shard", "mat_blood_shard"],
+        };
+        mineTables[rdef.id] = makeMineTable(
+          mapId,
+          rdef.id,
+          `${mapDef.name} (${rdef.kind})`,
+          rdef.dropItemId,
+          rdef.dropQty,
+          extraMineRolls[mapId as BiomeId],
+          minePityTargets[mapId as BiomeId]
+        );
+      }
+    } else {
+      const expansionMineSpecs: Record<
+        string,
+        {
+          label: string;
+          primaryItemId: string;
+          primaryQty: [number, number];
+          rolls: DropTableEntry[];
+          pityTargets: (Rarity | string)[];
+        }
+      > = {
+        marsh_sap_pool: {
+          label: "Hồ Nhựa Cổ Đầm Lầy",
+          primaryItemId: "mat_ancient_sap",
+          primaryQty: [2, 4],
+          rolls: [
+            { itemId: "mat_marsh_lotus", chance: 0.22, exclusiveToMaps: ["marsh"] },
+            { itemId: "mat_pigment_green", chance: 0.24 },
+            { itemId: "cs_mirage_vial", chance: 0.14 },
+            { itemId: "mat_prism_shard", chance: 0.28, conditions: { requiresRestoredBiome: true } },
+          ],
+          pityTargets: ["mat_marsh_lotus", "cs_mirage_vial"],
+        },
+        marsh_peat_vein: {
+          label: "Mạch Than Bùn Đầm Sương",
+          primaryItemId: "mat_marsh_peat",
+          primaryQty: [2, 4],
+          rolls: [
+            { itemId: "mat_iron_ore", chance: 0.55, minQty: 2, maxQty: 3 },
+            { itemId: "mat_prism_shard", chance: 0.3 },
+            { itemId: "mat_marsh_lotus", chance: 0.15, exclusiveToMaps: ["marsh"] },
+          ],
+          pityTargets: ["mat_marsh_lotus"],
+        },
+        beach_coral_node: {
+          label: "Rạn San Hô Phát Sáng",
+          primaryItemId: "mat_coral_pearl",
+          primaryQty: [1, 3],
+          rolls: [
+            { itemId: "mat_quartz_shard", chance: 0.42, minQty: 1, maxQty: 2 },
+            { itemId: "mat_pigment_wind", chance: 0.2 },
+            { itemId: "mat_prism_shard", chance: 0.26 },
+          ],
+          pityTargets: ["mat_pigment_wind", "mat_prism_shard"],
+        },
+        beach_salt_crystal: {
+          label: "Tinh Thể Muối Triều",
+          primaryItemId: "mat_tide_salt",
+          primaryQty: [2, 4],
+          rolls: [
+            { itemId: "mat_iron_ore", chance: 0.5, minQty: 1, maxQty: 3 },
+            { itemId: "mat_coral_pearl", chance: 0.24, exclusiveToMaps: ["beach"] },
+            { itemId: "pot_stamina", chance: 0.2 },
+          ],
+          pityTargets: ["mat_coral_pearl"],
+        },
+        ice_blue_crystal: {
+          label: "Mỏ Tinh Thể Băng Lam",
+          primaryItemId: "mat_frost_crystal",
+          primaryQty: [2, 3],
+          rolls: [
+            { itemId: "mat_quartz_shard", chance: 0.65, minQty: 2, maxQty: 4 },
+            { itemId: "mat_pigment_cyan", chance: 0.3 },
+            { itemId: "mat_permafrost_core", chance: 0.14, exclusiveToMaps: ["ice_cave"] },
+          ],
+          pityTargets: ["mat_permafrost_core"],
+        },
+        ice_frost_vein: {
+          label: "Mạch Băng Vĩnh Cửu",
+          primaryItemId: "mat_frost_crystal",
+          primaryQty: [2, 4],
+          rolls: [
+            { itemId: "mat_permafrost_core", chance: 0.25, exclusiveToMaps: ["ice_cave"] },
+            { itemId: "mat_void_prism", chance: 0.32 },
+            { itemId: "mat_prism_shard", chance: 0.48, minQty: 1, maxQty: 3 },
+            { itemId: "pot_aegis_flask", chance: 0.16 },
+          ],
+          pityTargets: ["mat_permafrost_core", "mat_void_prism"],
+        },
+        volcano_magma_vein: {
+          label: "Mạch Dung Nham Sôi",
+          primaryItemId: "mat_magma_core",
+          primaryQty: [2, 3],
+          rolls: [
+            { itemId: "mat_eclipse_coal", chance: 0.65, minQty: 1, maxQty: 3 },
+            { itemId: "mat_pigment_red", chance: 0.28 },
+            { itemId: "mat_obsidian_shard", chance: 0.18, exclusiveToMaps: ["volcano"] },
+          ],
+          pityTargets: ["mat_obsidian_shard"],
+        },
+        volcano_obsidian: {
+          label: "Mỏ Hắc Diệu Thạch",
+          primaryItemId: "mat_obsidian_shard",
+          primaryQty: [1, 3],
+          rolls: [
+            { itemId: "mat_amber_gem", chance: 0.65, minQty: 2, maxQty: 3 },
+            { itemId: "mat_blood_shard", chance: 0.3 },
+            { itemId: "mat_magma_core", chance: 0.45, exclusiveToMaps: ["volcano"] },
+          ],
+          pityTargets: ["mat_blood_shard", "mat_amber_gem"],
+        },
+      };
+
+      for (const mineId of mapDef.mineIds) {
+        const spec = expansionMineSpecs[mineId];
+        if (!spec) continue;
+        mineTables[mineId] = makeMineTable(
+          mapId,
+          mineId,
+          spec.label,
+          spec.primaryItemId,
+          spec.primaryQty,
+          spec.rolls,
+          spec.pityTargets
+        );
+      }
+    }
+
+    matrix[mapId] = {
+      mapId,
+      safeZone: false,
+      exclusiveItemIds: [...MAP_EXCLUSIVE_ITEM_IDS[mapId]],
+      qualityWeights: { ...MAP_QUALITY_WEIGHTS[mapId] },
+      sources: {
+        enemy: { safeZone: false, tables: enemyTables },
+        boss: { safeZone: false, tables: bossTables },
+        chest: { safeZone: false, tables: chestTables },
+        mine: { safeZone: false, tables: mineTables },
+      },
+    };
+  }
+
+  return matrix;
+}
+
+export const MAP_SOURCE_LOOT_MATRIX: Readonly<Record<MapId, MapSourceLootMatrixEntry>> =
+  buildMapSourceLootMatrix();
+
+export function getMapSourceLootTable(
+  mapId: MapId,
+  sourceKind: LootSourceKind,
+  sourceId: string
+): SourceLootTable | null {
+  const mapEntry = MAP_SOURCE_LOOT_MATRIX[mapId];
+  if (!mapEntry || mapEntry.safeZone) return null;
+  const direct = mapEntry.sources[sourceKind]?.tables[sourceId];
+  if (direct) return direct;
+  if (sourceKind === "enemy" && ENEMIES[sourceId]?.isBoss) {
+    return mapEntry.sources.boss.tables[sourceId] ?? null;
+  }
+  return null;
+}
+
+export function findLootMatrixGaps(): LootMatrixGap[] {
+  const gaps: LootMatrixGap[] = [];
+  const sourceKinds: readonly LootSourceKind[] = ["enemy", "boss", "chest", "mine"];
+
+  for (const mapDef of Object.values(MAP_CATALOG)) {
+    const entry = MAP_SOURCE_LOOT_MATRIX[mapDef.id];
+    if (!entry) {
+      gaps.push({
+        mapId: mapDef.id,
+        sourceKind: "matrix",
+        sourceId: mapDef.id,
+        reason: "Missing map entry in MAP_SOURCE_LOOT_MATRIX",
+      });
+      continue;
+    }
+
+    if (mapDef.safeZone) {
+      if (!entry.safeZone) {
+        gaps.push({
+          mapId: mapDef.id,
+          sourceKind: "matrix",
+          sourceId: mapDef.id,
+          reason: "Safe-zone map must have safeZone=true",
+        });
+      }
+      for (const kind of sourceKinds) {
+        const cell = entry.sources[kind];
+        if (!cell?.safeZone || Object.keys(cell.tables).length > 0) {
+          gaps.push({
+            mapId: mapDef.id,
+            sourceKind: kind,
+            sourceId: "*",
+            reason: "Safe-zone map must not contain combat/boss/chest/mine loot tables",
+          });
+        }
+      }
+      continue;
+    }
+
+    const expectedByKind: Record<LootSourceKind, readonly string[]> = {
+      enemy: mapDef.enemyIds.filter((id) => !ENEMIES[id]?.isBoss),
+      boss: mapDef.bossIds,
+      chest: mapDef.chestIds,
+      mine: mapDef.mineIds,
+    };
+
+    const producedItemIds = new Set<string>();
+    for (const kind of sourceKinds) {
+      const cell = entry.sources[kind];
+      if (!cell || cell.safeZone) {
+        gaps.push({
+          mapId: mapDef.id,
+          sourceKind: kind,
+          sourceId: "*",
+          reason: `Combat map missing active ${kind} source cell`,
+        });
+        continue;
+      }
+      if (Object.keys(cell.tables).length === 0) {
+        gaps.push({
+          mapId: mapDef.id,
+          sourceKind: kind,
+          sourceId: "*",
+          reason: `Combat map has zero ${kind} loot tables`,
+        });
+      }
+      for (const expectedId of expectedByKind[kind]) {
+        if (!cell.tables[expectedId]) {
+          gaps.push({
+            mapId: mapDef.id,
+            sourceKind: kind,
+            sourceId: expectedId,
+            reason: `Missing ${kind} loot table for '${expectedId}'`,
+          });
+        }
+      }
+      for (const table of Object.values(cell.tables)) {
+        const qualityTotal = Object.values(table.qualityWeights).reduce(
+          (sum, v) => sum + (typeof v === "number" && v > 0 ? v : 0),
+          0
+        );
+        if (qualityTotal <= 0) {
+          gaps.push({
+            mapId: mapDef.id,
+            sourceKind: kind,
+            sourceId: table.sourceId,
+            reason: "qualityWeights total must be > 0",
+          });
+        }
+        if (table.pity) {
+          if (table.pity.hardPity < table.pity.softPityStart || table.pity.softPityStart < 1) {
+            gaps.push({
+              mapId: mapDef.id,
+              sourceKind: kind,
+              sourceId: table.sourceId,
+              reason: `Invalid pity bounds for pool '${table.pity.poolId}'`,
+            });
+          }
+        }
+        for (const dropEntry of [...(table.guaranteed ?? []), ...table.rolls]) {
+          if (!ITEMS[dropEntry.itemId]) {
+            gaps.push({
+              mapId: mapDef.id,
+              sourceKind: kind,
+              sourceId: table.sourceId,
+              reason: `Unknown itemId '${dropEntry.itemId}'`,
+            });
+          }
+          const allowed = getAllowedMapsForItem(dropEntry);
+          if (allowed && !allowed.includes(mapDef.id)) {
+            gaps.push({
+              mapId: mapDef.id,
+              sourceKind: kind,
+              sourceId: table.sourceId,
+              reason: `Map-exclusive item '${dropEntry.itemId}' leaked into '${mapDef.id}'`,
+            });
+          }
+          producedItemIds.add(dropEntry.itemId);
+        }
+      }
+    }
+
+    for (const exclusiveId of entry.exclusiveItemIds) {
+      if (!ITEMS[exclusiveId]) {
+        gaps.push({
+          mapId: mapDef.id,
+          sourceKind: "matrix",
+          sourceId: exclusiveId,
+          reason: `Exclusive itemId '${exclusiveId}' does not exist in ITEMS`,
+        });
+      } else if (!producedItemIds.has(exclusiveId)) {
+        gaps.push({
+          mapId: mapDef.id,
+          sourceKind: "matrix",
+          sourceId: exclusiveId,
+          reason: `Exclusive itemId '${exclusiveId}' never appears in ${mapDef.id} drop tables`,
+        });
+      }
+    }
+  }
+
+  return gaps;
+}
+
+function passesConditions(conditions: LootConditions | undefined, input: LootRollInput): boolean {
+  if (!conditions) return true;
+  if (conditions.minPlayerLevel !== undefined && input.playerLevel < conditions.minPlayerLevel) {
+    return false;
+  }
+  if (conditions.firstClearOnly && input.alreadyCleared) {
+    return false;
+  }
+  if (conditions.requiresRestoredBiome && !input.restoredBiome) {
+    return false;
+  }
+  if (conditions.allowedClasses?.length && input.classId && !conditions.allowedClasses.includes(input.classId)) {
+    return false;
+  }
+  return true;
+}
+
+function isEntryAllowedInInput(entry: DropTableEntry, input: LootRollInput): boolean {
+  if (!ITEMS[entry.itemId]) return false;
+  const allowed = getAllowedMapsForItem(entry);
+  if (allowed && !allowed.includes(input.mapId)) return false;
+  return passesConditions(entry.conditions, input);
+}
+
+export function isPityTargetItem(itemId: string, pity: PityRule): boolean {
+  if (pity.targetRarityOrItemIds.includes(itemId)) return true;
+  const def = ITEMS[itemId];
+  if (!def) return false;
+  return pity.targetRarityOrItemIds.some((token) => RARITY_SET.has(token) && token === def.rarity);
+}
+
+export function computeEffectiveEntryChance(
+  entry: DropTableEntry,
+  input: Pick<LootRollInput, "luck" | "classId" | "pityCounters">,
+  table?: Pick<SourceLootTable, "conditions" | "pity">
+): number {
+  if (entry.chance >= 1) return 1;
+  if (entry.chance <= 0) return 0;
+
+  let base = entry.chance;
+  const classBonus = entry.conditions?.preferredClassBonus ?? table?.conditions?.preferredClassBonus ?? 0;
+  if (classBonus > 0 && input.classId) {
+    const def = ITEMS[entry.itemId];
+    if (def?.category === "equipment" && canClassEquip(def, input.classId)) {
+      base = Math.min(0.99, base * (1 + classBonus));
+    }
+  }
+
+  let effective = scaleDropChanceWithLuck(base, input.luck ?? 0, entry.luckScale ?? 1);
+  if (table?.pity && isPityTargetItem(entry.itemId, table.pity)) {
+    const prev = Math.max(0, Math.floor(input.pityCounters?.[table.pity.poolId] ?? 0));
+    const attempt = prev + 1;
+    if (attempt >= table.pity.hardPity) {
+      return 1;
+    }
+    if (attempt >= table.pity.softPityStart) {
+      const steps = attempt - table.pity.softPityStart + 1;
+      effective = Math.min(0.995, effective + steps * table.pity.softPityStep);
+    }
+  }
+  return effective;
+}
+
+function sanitizePityCounters(raw?: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [key, val] of Object.entries(raw)) {
+    if (typeof key === "string" && key.length <= 96 && typeof val === "number" && Number.isFinite(val) && val >= 0) {
+      out[key] = Math.floor(val);
+    }
+  }
+  return out;
+}
+
+function rollQty(entry: DropTableEntry, rng: LootRng): number {
+  const minQ = Math.max(1, entry.minQty ?? 1);
+  const maxQ = Math.max(minQ, entry.maxQty ?? minQ);
+  return minQ + Math.floor(rng() * (maxQ - minQ + 1));
+}
+
+export function rollMapSourceLoot(
+  input: LootRollInput,
+  rng: LootRng = Math.random
+): LootRollOutcome {
+  const luckApplied = clampLuckRating(input.luck);
+  const pityCounters = sanitizePityCounters(input.pityCounters);
+  const mapEntry = MAP_SOURCE_LOOT_MATRIX[input.mapId];
+  const mapDef = MAP_CATALOG[input.mapId];
+
+  const blockedOutcome = (reason: string): LootRollOutcome => ({
+    mapId: input.mapId,
+    sourceKind: input.sourceKind,
+    sourceId: input.sourceId,
+    drops: [],
+    goldBonus: 0,
+    pityCounters,
+    pityHitPoolId: null,
+    softPityActive: false,
+    hardPityTriggered: false,
+    luckApplied,
+    blockedReason: reason,
+  });
+
+  if (!mapEntry || !mapDef) return blockedOutcome("unknown_map");
+  if (mapEntry.safeZone || mapDef.safeZone) return blockedOutcome("safe_zone");
+  if (!Number.isFinite(input.playerLevel) || input.playerLevel < mapDef.minLevel) {
+    return blockedOutcome("player_level_too_low");
+  }
+
+  const table = getMapSourceLootTable(input.mapId, input.sourceKind, input.sourceId);
+  if (!table) return blockedOutcome("unknown_source");
+  if (table.exclusiveToMaps && !table.exclusiveToMaps.includes(input.mapId)) {
+    return blockedOutcome("map_exclusive");
+  }
+  if (!passesConditions(table.conditions, input)) {
+    return blockedOutcome("condition_not_met");
+  }
+
+  const drops: RolledDrop[] = [];
+  const chaseDrops: RolledDrop[] = [];
+
+  for (const entry of table.guaranteed ?? []) {
+    if (!isEntryAllowedInInput(entry, input)) continue;
+    const def = ITEMS[entry.itemId];
+    drops.push({
+      itemId: entry.itemId,
+      qty: rollQty(entry, rng),
+      enhanceLevel: entry.enhanceLevel ?? 0,
+      rarity: def?.rarity,
+    });
+  }
+
+  const pityRule = table.pity;
+  const prevPity = pityRule ? (pityCounters[pityRule.poolId] ?? 0) : 0;
+  const attemptCount = prevPity + 1;
+  const softPityActive = Boolean(
+    pityRule && attemptCount >= pityRule.softPityStart && attemptCount < pityRule.hardPity
+  );
+  const hardPityDue = Boolean(pityRule && attemptCount >= pityRule.hardPity);
+  const softPityBonus =
+    pityRule && softPityActive
+      ? (attemptCount - pityRule.softPityStart + 1) * pityRule.softPityStep
+      : 0;
+
+  const eligibleRolls = table.rolls.filter((entry) => isEntryAllowedInInput(entry, input));
+  for (const entry of eligibleRolls) {
+    let base = entry.chance;
+    const classBonus = entry.conditions?.preferredClassBonus ?? table.conditions?.preferredClassBonus ?? 0;
+    if (classBonus > 0 && input.classId) {
+      const def = ITEMS[entry.itemId];
+      if (def?.category === "equipment" && canClassEquip(def, input.classId)) {
+        base = Math.min(0.99, base * (1 + classBonus));
+      }
+    }
+    let effective = scaleDropChanceWithLuck(base, luckApplied, entry.luckScale ?? 1);
+    if (pityRule && softPityActive && isPityTargetItem(entry.itemId, pityRule) && effective < 1) {
+      effective = Math.min(0.995, effective + softPityBonus);
+    }
+    if (rng() < effective) {
+      const def = ITEMS[entry.itemId];
+      const drop: RolledDrop = {
+        itemId: entry.itemId,
+        qty: rollQty(entry, rng),
+        enhanceLevel: entry.enhanceLevel ?? 0,
+        rarity: def?.rarity,
+      };
+      drops.push(drop);
+      chaseDrops.push(drop);
+    }
+  }
+
+  if (table.bonusEquipmentRolls && table.bonusEquipmentRolls > 0) {
+    const effectiveWeights = computeEffectiveQualityWeights(table.qualityWeights, luckApplied);
+    for (let i = 0; i < table.bonusEquipmentRolls; i++) {
+      const rarity = selectRarityFromWeights(effectiveWeights, rng);
+      const eqId = pickEquipmentForMapSource(
+        input.mapId,
+        rarity,
+        input.classId,
+        table.conditions?.preferredClassBonus ?? 0,
+        rng
+      );
+      const def = ITEMS[eqId];
+      if (def) {
+        const eqDrop: RolledDrop = {
+          itemId: eqId,
+          qty: 1,
+          enhanceLevel: table.equipmentEnhanceLevel ?? (def.rarity === "legendary" ? 2 : def.rarity === "epic" ? 1 : 0),
+          rarity: def.rarity,
+        };
+        drops.push(eqDrop);
+        chaseDrops.push(eqDrop);
+      }
+    }
+  }
+
+  let pityHitPoolId: string | null = null;
+  let hardPityTriggered = false;
+  if (pityRule) {
+    const hitNaturalChase = chaseDrops.some((d) => isPityTargetItem(d.itemId, pityRule));
+    if (hitNaturalChase) {
+      pityCounters[pityRule.poolId] = 0;
+      pityHitPoolId = pityRule.poolId;
+    } else if (hardPityDue) {
+      const pityCandidates = eligibleRolls.filter((entry) => isPityTargetItem(entry.itemId, pityRule));
+      if (pityCandidates.length > 0) {
+        const totalWeight = pityCandidates.reduce((sum, entry) => sum + Math.max(0.01, entry.chance), 0);
+        let cursor = rng() * totalWeight;
+        let chosen = pityCandidates[pityCandidates.length - 1];
+        for (const candidate of pityCandidates) {
+          cursor -= Math.max(0.01, candidate.chance);
+          if (cursor <= 0) {
+            chosen = candidate;
+            break;
+          }
+        }
+        const def = ITEMS[chosen.itemId];
+        drops.push({
+          itemId: chosen.itemId,
+          qty: rollQty(chosen, rng),
+          enhanceLevel: chosen.enhanceLevel ?? 0,
+          rarity: def?.rarity,
+          pityTriggered: true,
+        });
+      } else {
+        // Fallback: award a pity equipment drop at the highest targeted rarity
+        const fallbackRarity =
+          pityRule.targetRarityOrItemIds.find((tok): tok is Rarity => RARITY_SET.has(tok)) ?? "epic";
+        const eqId = pickEquipmentForMapSource(
+          input.mapId,
+          fallbackRarity,
+          input.classId,
+          table.conditions?.preferredClassBonus ?? 0,
+          rng
+        );
+        drops.push({
+          itemId: eqId,
+          qty: 1,
+          enhanceLevel: table.equipmentEnhanceLevel ?? 1,
+          rarity: ITEMS[eqId]?.rarity ?? fallbackRarity,
+          pityTriggered: true,
+        });
+      }
+      pityCounters[pityRule.poolId] = 0;
+      pityHitPoolId = pityRule.poolId;
+      hardPityTriggered = true;
+    } else {
+      pityCounters[pityRule.poolId] = attemptCount;
+    }
+  }
+
+  let goldBonus = 0;
+  if (table.goldRange) {
+    const [gMin, gMax] = table.goldRange;
+    const baseGold = gMin + Math.floor(rng() * (gMax - gMin + 1));
+    goldBonus = Math.round(baseGold * (1 + luckApplied * 0.25));
+  }
+
+  return {
+    mapId: input.mapId,
+    sourceKind: input.sourceKind,
+    sourceId: input.sourceId,
+    drops,
+    goldBonus,
+    pityCounters,
+    pityHitPoolId,
+    softPityActive,
+    hardPityTriggered,
+    luckApplied,
+    blockedReason: null,
+  };
 }

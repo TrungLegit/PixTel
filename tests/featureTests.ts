@@ -80,6 +80,7 @@ import WebSocket from "ws";
 import { PixTelOpenWorldGame } from "../src/game";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../src/utils/playerName";
 import { startCoopServer } from "../server/coopServer";
+import { runPhase4LootServerTests } from "./phase4LootServerTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -4727,6 +4728,8 @@ async function runAsyncSuitesAndPrint() {
       "PASS · Hybrid 16-Bit JRPG SFX Engine (22050Hz .ogg/.mp3, 9-Elem/Class/NPC Synth, Auto-Fallback, Spatial Co-op & PWA)"
     );
   }
+
+  await runPhase4LootServerTests(results);
 
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");

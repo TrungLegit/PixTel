@@ -339,6 +339,7 @@ export class HomeScreenUI {
     this.currentAccount = account;
     this.game.saveSys.setAccountScope(account?.username ?? null);
     this.game.saveSys.setCloudProvider(account ? new HttpCloudSaveProvider(this.accountClient) : null);
+    this.game.configureLootAccount(account ? this.accountClient : null);
     this.accountFormEl.classList.toggle("hidden", Boolean(account));
     this.accountLogoutButton.classList.toggle("hidden", !account);
     this.accountImportButton.classList.add("hidden");
@@ -351,6 +352,9 @@ export class HomeScreenUI {
     }
     this.serverPanel.classList.remove("hidden");
     void this._loadServers();
+    void this.game.syncServerLootState().catch((error: unknown) => {
+      console.warn("Could not sync server loot pity state on login:", error);
+    });
 
     this.accountStatusEl.textContent = `Đang tải save cloud cho ${account.username}...`;
     this.accountStatusEl.style.color = "#bdc9df";

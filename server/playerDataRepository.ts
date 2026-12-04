@@ -1,11 +1,44 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { SaveDataV2 } from "../src/data/types";
+import type { LootSourceKind, MapId, RolledDrop, SaveDataV2 } from "../src/data/types";
 import { sanitizeSaveData } from "../src/systems/saveSystem";
 
 export interface PlayerSaveRecord {
   save: SaveDataV2;
   version: number;
   updatedAt: string;
+}
+
+export interface PlayerLootPityState {
+  pityCounters: Record<string, number>;
+  totalRolls: number;
+  updatedAt: string;
+}
+
+export interface CommitLootRollInput {
+  userId: string;
+  characterSlot: number;
+  idempotencyKey: string;
+  requestHash: string;
+  mapId: MapId;
+  sourceKind: LootSourceKind;
+  sourceId: string;
+  nextPityCounters: Record<string, number>;
+  drops: RolledDrop[];
+  goldBonus: number;
+  luck: number;
+}
+
+export interface LootRollResult {
+  rollId: string;
+  mapId: MapId;
+  sourceKind: LootSourceKind;
+  sourceId: string;
+  drops: RolledDrop[];
+  goldBonus: number;
+  pityCounters: Record<string, number>;
+  totalRolls: number;
+  updatedAt: string;
+  serverAuthoritative: true;
 }
 
 export interface SocialContact {
@@ -29,6 +62,13 @@ export interface PlayerDataRepository {
     idempotencyKey: string
   ): Promise<PlayerSaveRecord>;
   cleanupExpiredIdempotencyKeys(): Promise<number>;
+  getLootPityState?(userId: string, characterSlot?: number): Promise<PlayerLootPityState>;
+  getLootRollByIdempotency?(
+    userId: string,
+    idempotencyKey: string,
+    requestHash: string
+  ): Promise<LootRollResult | null>;
+  commitLootRoll?(input: CommitLootRollInput): Promise<LootRollResult>;
   getSocialData?(userId: string): Promise<PlayerSocialData>;
   setSocialRelationship?(
     userId: string,
@@ -60,6 +100,45 @@ export class PlayerDataError extends Error {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function sanitizePityCounters(value: unknown): Record<string, number> {
+  if (!isRecord(value)) return {};
+  const out: Record<string, number> = {};
+  for (const [key, raw] of Object.entries(value)) {
+    if (typeof key === "string" && key.length <= 96 && typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
+      out[key] = Math.floor(raw);
+    }
+  }
+  return out;
+}
+
+function lootResultFromDatabase(value: unknown): LootRollResult {
+  if (
+    !isRecord(value) ||
+    typeof value.rollId !== "string" ||
+    typeof value.mapId !== "string" ||
+    typeof value.sourceKind !== "string" ||
+    typeof value.sourceId !== "string" ||
+    !Array.isArray(value.drops) ||
+    typeof value.goldBonus !== "number" ||
+    typeof value.totalRolls !== "number" ||
+    typeof value.updatedAt !== "string"
+  ) {
+    throw new PlayerDataError("Dữ liệu loot từ cơ sở dữ liệu không hợp lệ.", 502);
+  }
+  return {
+    rollId: value.rollId,
+    mapId: value.mapId as MapId,
+    sourceKind: value.sourceKind as LootSourceKind,
+    sourceId: value.sourceId,
+    drops: value.drops as RolledDrop[],
+    goldBonus: Math.max(0, Math.floor(value.goldBonus)),
+    pityCounters: sanitizePityCounters(value.pityCounters),
+    totalRolls: Math.max(0, Math.floor(value.totalRolls)),
+    updatedAt: value.updatedAt,
+    serverAuthoritative: true,
+  };
 }
 
 function recordFromDatabase(value: unknown): PlayerSaveRecord {
@@ -282,11 +361,99 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return recordFromDatabase(data);
   }
 
-  async cleanupExpiredIdempotencyKeys(): Promise<number> {
-    const { data, error } = await this.client.rpc("cleanup_expired_save_idempotency_keys");
-    if (error || typeof data !== "number") {
-      throw new PlayerDataError("Không thể dọn khóa idempotency hết hạn.", 503, { cause: error ?? undefined });
+  async getLootPityState(userId: string, characterSlot = 1): Promise<PlayerLootPityState> {
+    const { data, error } = await this.client
+      .from("player_loot_state")
+      .select("pity_counters, total_rolls, updated_at")
+      .eq("user_id", userId)
+      .eq("character_slot", characterSlot)
+      .maybeSingle();
+    if (error) {
+      throw new PlayerDataError("Không thể tải trạng thái pity loot.", 503, { cause: error });
     }
-    return data;
+    if (!data) {
+      return {
+        pityCounters: {},
+        totalRolls: 0,
+        updatedAt: new Date(0).toISOString(),
+      };
+    }
+    return {
+      pityCounters: sanitizePityCounters(data.pity_counters),
+      totalRolls: typeof data.total_rolls === "number" && Number.isFinite(data.total_rolls)
+        ? Math.max(0, Math.floor(data.total_rolls))
+        : 0,
+      updatedAt: typeof data.updated_at === "string" ? data.updated_at : new Date(0).toISOString(),
+    };
+  }
+
+  async getLootRollByIdempotency(
+    userId: string,
+    idempotencyKey: string,
+    requestHash: string
+  ): Promise<LootRollResult | null> {
+    const { data, error } = await this.client
+      .from("loot_roll_idempotency")
+      .select("request_hash, response")
+      .eq("user_id", userId)
+      .eq("idempotency_key", idempotencyKey)
+      .maybeSingle();
+    if (error) {
+      throw new PlayerDataError("Không thể kiểm tra khóa idempotency loot.", 503, { cause: error });
+    }
+    if (!data) return null;
+    if (data.request_hash !== requestHash) {
+      throw new PlayerDataError("Idempotency-Key đã được dùng cho yêu cầu loot khác.", 409);
+    }
+    return lootResultFromDatabase(data.response);
+  }
+
+  async commitLootRoll(input: CommitLootRollInput): Promise<LootRollResult> {
+    const { data, error } = await this.client.rpc("commit_player_loot_roll", {
+      p_user_id: input.userId,
+      p_character_slot: input.characterSlot,
+      p_idempotency_key: input.idempotencyKey,
+      p_request_hash: input.requestHash,
+      p_map_id: input.mapId,
+      p_source_kind: input.sourceKind,
+      p_source_id: input.sourceId,
+      p_next_pity_counters: input.nextPityCounters,
+      p_drops: input.drops,
+      p_gold_bonus: input.goldBonus,
+      p_luck: input.luck,
+    });
+    if (error) {
+      if (error.message.includes("idempotency_key_reused")) {
+        throw new PlayerDataError("Idempotency-Key đã được dùng cho yêu cầu loot khác.", 409, { cause: error });
+      }
+      if (error.message.includes("profile_not_found")) {
+        throw new PlayerDataError("Không tìm thấy hồ sơ người chơi.", 404, { cause: error });
+      }
+      if (error.message.includes("loot_invalid")) {
+        throw new PlayerDataError("Tham số loot không hợp lệ.", 400, { cause: error });
+      }
+      throw new PlayerDataError("Không thể ghi nhận kết quả loot trên máy chủ.", 503, { cause: error });
+    }
+    return lootResultFromDatabase(data);
+  }
+
+  async cleanupExpiredIdempotencyKeys(): Promise<number> {
+    const { data: saveRemoved, error: saveError } = await this.client.rpc(
+      "cleanup_expired_save_idempotency_keys"
+    );
+    if (saveError || typeof saveRemoved !== "number") {
+      throw new PlayerDataError("Không thể dọn khóa idempotency hết hạn.", 503, {
+        cause: saveError ?? undefined,
+      });
+    }
+    const { data: lootRemoved, error: lootError } = await this.client.rpc(
+      "cleanup_expired_loot_idempotency_keys"
+    );
+    if (lootError || typeof lootRemoved !== "number") {
+      throw new PlayerDataError("Không thể dọn khóa idempotency loot hết hạn.", 503, {
+        cause: lootError ?? undefined,
+      });
+    }
+    return saveRemoved + lootRemoved;
   }
 }

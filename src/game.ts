@@ -4,7 +4,12 @@ import { ELEMENT_META, normalizeElement } from "./data/elements";
 import { ENEMIES } from "./data/enemies";
 import { STARTER_WEAPON_BY_CLASS } from "./data/equipments";
 import { CONSUMABLE_GROUP_LABELS, ITEMS, RARITY_INFO, createItemInstance } from "./data/items";
-import { rollEnemyDropTable } from "./data/lootTables";
+import {
+  derivePlayerLuckRating,
+  getMapSourceLootTable,
+  rollEnemyDropTable,
+  rollMapSourceLoot,
+} from "./data/lootTables";
 import {
   canEnterMap,
   EXPANSION_MAPS,
@@ -44,9 +49,11 @@ import {
   type EquipSlot,
   type ExpansionMapId,
   type ItemInstance,
+  type LootSourceKind,
   type LoreTabletDef,
   type MapId,
   type RecipeDef,
+  type RolledDrop,
   type SaveDataV2,
   type StatAllocKey,
   type WaypointDef,
@@ -85,6 +92,8 @@ import { GachaSystem } from "./systems/gachaSystem";
 import { SaveSystem } from "./systems/saveSystem";
 import { CombatSystem, type CombatContext } from "./systems/combat";
 import { CoopClient, type WebSocketFactory } from "./net/coopClient";
+import type { AccessTokenProvider } from "./net/cloudSaveClient";
+import { LootClient } from "./net/lootClient";
 import {
   GameGatewayClient,
   type GatewayConnectionStatus,
@@ -180,6 +189,8 @@ export class PixTelOpenWorldGame {
   readonly itemEffects = new ItemEffectSystem();
   readonly coop: CoopClient;
   readonly gateway: GameGatewayClient;
+  readonly lootClient = new LootClient();
+  localLootPityCounters: Record<string, number> = {};
   readonly remotePlayers = new Map<string, RemotePlayerRuntime>();
   readonly publicPlayers = new Map<string, RemotePlayerRuntime>();
 
@@ -306,6 +317,9 @@ export class PixTelOpenWorldGame {
         this.publicPlayers.clear();
         for (const player of players) this._upsertPublicPlayer(player);
         this.ui.onGatewayReady?.(server, mapId, messages);
+        if (this.lootClient.hasAccount) {
+          void this.syncServerLootState().catch(() => {});
+        }
         if (this.running) this.ui.onHudUpdate();
       },
       onPresence: (event) => {
@@ -317,6 +331,12 @@ export class PixTelOpenWorldGame {
         if (this.running) this.ui.onHudUpdate();
       },
       onChat: (message) => this.ui.onGatewayChat?.(message),
+      onLootAwarded: (award) => {
+        this.lootClient.applyServerPity(award.pityCounters, award.totalRolls, award.updatedAt);
+        if (this.running) {
+          this._applyServerLootAward(award, award.x ?? this.player.x, award.y ?? this.player.y);
+        }
+      },
       onError: (message) => {
         this.ui.onGatewayError?.(message);
         if (this.running) this.ui.onToast(message, "warn");
@@ -1942,12 +1962,48 @@ export class PixTelOpenWorldGame {
 
       if (edef) {
         this.gainXp(edef.xp);
-        const [gMin, gMax] = edef.gold;
-        const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
-        this.spawner.spawnGoldLoot(pkt.x, pkt.y, gold);
-        const drops = rollEnemyDropTable(pkt.defId, this.currentBiome);
-        for (const d of drops) {
-          this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
+        const sourceKind: LootSourceKind = pkt.isBoss ? "boss" : "enemy";
+        const alreadyCleared = pkt.isBoss ? this.defeatedBossIds.has(pkt.defId) : false;
+        const restoredBiome = this.colorSys.unlockedWaypoints.size > 0;
+        const handled =
+          Boolean(getMapSourceLootTable(this.currentMapId, sourceKind, pkt.defId)) &&
+          this._requestAuthoritativeLoot({
+            mapId: this.currentMapId,
+            sourceKind,
+            sourceId: pkt.defId,
+            x: pkt.x,
+            y: pkt.y,
+            alreadyCleared,
+            restoredBiome,
+          });
+        if (!handled) {
+          if (getMapSourceLootTable(this.currentMapId, sourceKind, pkt.defId)) {
+            const minMapLevel = MAP_CATALOG[this.currentMapId].minLevel;
+            const outcome = rollMapSourceLoot({
+              mapId: this.currentMapId,
+              sourceKind,
+              sourceId: pkt.defId,
+              playerLevel: Math.max(this.player.level, minMapLevel),
+              luck: this._currentLootLuck(),
+              classId: this.player.classId,
+              alreadyCleared,
+              restoredBiome,
+              pityCounters: this.localLootPityCounters,
+            });
+            this.localLootPityCounters = { ...outcome.pityCounters };
+            if (outcome.goldBonus > 0) this.spawner.spawnGoldLoot(pkt.x, pkt.y, outcome.goldBonus);
+            for (const d of outcome.drops) {
+              this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
+            }
+          } else {
+            const [gMin, gMax] = edef.gold;
+            const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
+            this.spawner.spawnGoldLoot(pkt.x, pkt.y, gold);
+            const drops = rollEnemyDropTable(pkt.defId, this.currentBiome);
+            for (const d of drops) {
+              this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
+            }
+          }
         }
       }
       this.quests.recordEvent("kill_enemy", pkt.defId, 1);
@@ -2442,7 +2498,30 @@ export class PixTelOpenWorldGame {
         return;
       }
       if (t.chest.state === "unlocked") {
-        this.spawner.openChest(t.chest, this.vfx, this.player.classId);
+        const restoredBiome = this.colorSys.unlockedWaypoints.size > 0;
+        const useServerChestLoot =
+          this.lootClient.hasAccount &&
+          Boolean(getMapSourceLootTable(this.currentMapId, "chest", t.chest.campId));
+        const outcome = this.spawner.openChest(t.chest, this.vfx, this.player.classId, {
+          mapId: this.currentMapId,
+          playerLevel: this.player.level,
+          luck: this._currentLootLuck(),
+          restoredBiome,
+          pityCounters: this.localLootPityCounters,
+          deferLootToServer: useServerChestLoot,
+        });
+        if (useServerChestLoot) {
+          this._requestAuthoritativeLoot({
+            mapId: this.currentMapId,
+            sourceKind: "chest",
+            sourceId: t.chest.campId,
+            x: t.chest.x,
+            y: t.chest.y,
+            restoredBiome,
+          });
+        } else if (outcome) {
+          this.localLootPityCounters = { ...outcome.pityCounters };
+        }
         sfx.playChestOpen();
         this.stats.chestsOpened += 1;
         const done = this.quests.recordEvent("open_chest", undefined, 1);
@@ -2955,6 +3034,95 @@ export class PixTelOpenWorldGame {
     this._update(dt);
   }
 
+  configureLootAccount(provider: AccessTokenProvider | null) {
+    this.lootClient.setAccountProvider(provider);
+    if (!provider) {
+      this.localLootPityCounters = {};
+    }
+  }
+
+  async syncServerLootState(): Promise<void> {
+    const state = await this.lootClient.syncPity(1);
+    if (state) {
+      this.localLootPityCounters = { ...state.pityCounters };
+    }
+  }
+
+  private _currentLootLuck(): number {
+    return derivePlayerLuckRating({
+      crit: this.player?.crit ?? 5,
+      elementBonus: this.player?.elementBonus ?? 0,
+      level: this.player?.level ?? 1,
+      buffActive: Boolean(this.player && (this.player.atkBuffTime > 0 || this.player.coatingTime > 0)),
+    });
+  }
+
+  private _applyServerLootAward(
+    award: { drops: RolledDrop[]; goldBonus: number; pityCounters: Record<string, number> },
+    x: number,
+    y: number
+  ) {
+    this.localLootPityCounters = { ...award.pityCounters };
+    if (award.goldBonus > 0) {
+      this.spawner.spawnGoldLoot(x - 6, y + 6, award.goldBonus);
+    }
+    let pityNotified = false;
+    for (const d of award.drops) {
+      this.spawner.spawnItemLoot(x, y, d.itemId, d.qty, d.enhanceLevel);
+      const dropDef = ITEMS[d.itemId];
+      if (dropDef?.isHidden) {
+        sfx.playHiddenDrop();
+        this.vfx.spawnLive("pixtel/rainbow-burst", { x, y: y - 6, priority: 6, maxLife: 1.4 });
+        this.vfx.spawnPooled("waypoint-pillar", { x, y });
+        this.ui.onToast(`✦ RƠI CỔ VẬT ẨN [${RARITY_INFO[dropDef.rarity].label}]: ${dropDef.name}!`, "epic");
+      } else if (
+        dropDef &&
+        dropDef.category === "equipment" &&
+        (dropDef.rarity === "rare" || dropDef.rarity === "epic" || dropDef.rarity === "legendary")
+      ) {
+        this.ui.onToast(`Rơi trang bị [${RARITY_INFO[dropDef.rarity].label}] ${dropDef.name}!`, "epic");
+      }
+      if (d.pityTriggered && !pityNotified) {
+        pityNotified = true;
+        this.ui.onToast("★ Bảo hiểm Pity máy chủ kích hoạt! Rơi vật phẩm hiếm!", "epic");
+      }
+    }
+  }
+
+  private _requestAuthoritativeLoot(req: {
+    mapId: MapId;
+    sourceKind: LootSourceKind;
+    sourceId: string;
+    x: number;
+    y: number;
+    alreadyCleared?: boolean;
+    restoredBiome?: boolean;
+  }): boolean {
+    if (!this.lootClient.hasAccount) return false;
+    const minMapLevel = MAP_CATALOG[req.mapId]?.minLevel ?? 1;
+    void this.lootClient
+      .rollLoot({
+        mapId: req.mapId,
+        sourceKind: req.sourceKind,
+        sourceId: req.sourceId,
+        playerLevel: Math.max(this.player.level, minMapLevel),
+        luck: this._currentLootLuck(),
+        classId: this.player.classId,
+        alreadyCleared: req.alreadyCleared,
+        restoredBiome: req.restoredBiome,
+      })
+      .then((res) => {
+        if (this.running) this._applyServerLootAward(res, req.x, req.y);
+      })
+      .catch((error: unknown) => {
+        console.warn("Server loot roll failed:", error);
+        if (this.running) {
+          this.ui.onToast("Không thể nhận loot từ máy chủ (mất kết nối).", "warn");
+        }
+      });
+    return true;
+  }
+
   private _makeCombatContext(): CombatContext {
     const isGuest = this.coop.isConnected && !this.coop.isHost;
     const coopTargets =
@@ -2982,6 +3150,13 @@ export class PixTelOpenWorldGame {
       hazards: this.hazards,
       safeZone:
         MAP_CATALOG[this.currentMapId].safeZone && this.world.isInSafeTown(this.player.x, this.player.y),
+      mapId: this.currentMapId,
+      luckRating: this._currentLootLuck(),
+      pityCounters: this.localLootPityCounters,
+      onPityCountersUpdated: (counters) => {
+        this.localLootPityCounters = { ...counters };
+      },
+      onRequestAuthoritativeLoot: (req) => this._requestAuthoritativeLoot(req),
       isCoopGuest: isGuest,
       coopTargets,
       onCoopClientHitEnemy: (hit) => {

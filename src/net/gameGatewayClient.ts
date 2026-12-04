@@ -26,6 +26,7 @@ export interface GatewayClientCallbacks {
   onPresence: (event: GatewayPresenceEvent) => void;
   onChat: (message: GatewayChatMessage) => void;
   onError: (message: string) => void;
+  onLootAwarded?: (award: Extract<WsServerToClientMsg, { op: "loot_awarded" }>) => void;
 }
 
 export interface GatewaySocialContact {
@@ -154,6 +155,12 @@ export class GameGatewayClient {
     return this.send({ op: "gateway_chat", channel, text, recipientName });
   }
 
+  requestLootRoll(
+    req: Omit<Extract<WsClientToServerMsg, { op: "loot_roll_request" }>, "op">
+  ): boolean {
+    return this.send({ op: "loot_roll_request", ...req });
+  }
+
   disconnect() {
     this.desired = false;
     this.token = "";
@@ -253,6 +260,8 @@ export class GameGatewayClient {
         this.callbacks.onPresence(message);
       } else if (message.op === "gateway_chat") {
         this.callbacks.onChat(message.message);
+      } else if (message.op === "loot_awarded") {
+        this.callbacks.onLootAwarded?.(message);
       } else if (message.op === "gateway_error" || message.op === "error") {
         this.callbacks.onError(message.message);
         if (this.status !== "connected") this.failConnection(message.message);

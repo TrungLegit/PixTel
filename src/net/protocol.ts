@@ -5,6 +5,9 @@ import type {
   ElementType,
   EquipSlot,
   InfusableElement,
+  LootSourceKind,
+  MapId,
+  RolledDrop,
 } from "../data/types";
 import type { HeroAnimState, HeroAttackKind } from "../graphics/paperDoll";
 import type { EnemyAnimKind, PlayerHitStyle } from "../world/entities";
@@ -261,7 +264,23 @@ export type WsClientToServerMsg =
   | { op: "gateway_leave" }
   | { op: "gateway_select_map"; mapId: string }
   | { op: "gateway_presence"; mapId: string; player: PlayerNetSnapshot }
-  | { op: "gateway_chat"; channel: GatewayChatChannel; text: string; recipientName?: string };
+  | { op: "gateway_chat"; channel: GatewayChatChannel; text: string; recipientName?: string }
+  | {
+      op: "loot_roll_request";
+      requestId: string;
+      idempotencyKey: string;
+      mapId: MapId;
+      sourceKind: LootSourceKind;
+      sourceId: string;
+      playerLevel: number;
+      luck?: number;
+      classId?: ClassId;
+      alreadyCleared?: boolean;
+      restoredBiome?: boolean;
+      scope?: "self" | "instance_party";
+      x?: number;
+      y?: number;
+    };
 
 export type WsServerToClientMsg =
   | { op: "room_ready"; roomCode: string; clientId: string; isHost: boolean; hostId: string; memberCount: number }
@@ -289,4 +308,21 @@ export type WsServerToClientMsg =
   | { op: "gateway_presence"; action: "upsert"; mapId: string; instanceId: string; player: PlayerNetSnapshot }
   | { op: "gateway_presence"; action: "remove"; mapId: string; instanceId: string; playerId: string }
   | { op: "gateway_chat"; message: GatewayChatMessage }
-  | { op: "gateway_error"; message: string };
+  | { op: "gateway_error"; message: string }
+  | {
+      op: "loot_awarded";
+      requestId: string;
+      rollId: string;
+      recipientUserId: string;
+      mapId: MapId;
+      sourceKind: LootSourceKind;
+      sourceId: string;
+      drops: RolledDrop[];
+      goldBonus: number;
+      pityCounters: Record<string, number>;
+      totalRolls: number;
+      updatedAt: string;
+      serverAuthoritative: true;
+      x?: number;
+      y?: number;
+    };
