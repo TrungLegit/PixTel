@@ -9,6 +9,7 @@ import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
 import { renderPixtelLogo } from "./pixelLogo";
+import { escapeHtml, renderKeycap, renderPixelIcon } from "./pixelUiKit";
 
 interface CardPreview {
   classId: ClassId;
@@ -72,6 +73,12 @@ export class ClassSelectUI {
 
     this._buildCards();
     this._drawLogo();
+
+    const tutBtn = document.getElementById("btn-open-tutorial");
+    if (tutBtn) {
+      tutBtn.innerHTML = `${renderPixelIcon("book", 14)}<span>HƯỚNG DẪN TÂN THỦ &amp; COMBO [H]</span>`;
+    }
+    this.continueBtn.innerHTML = `${renderPixelIcon("spark", 14)}<span>▶ TIẾP TỤC PHIÊU LƯU (SAVE)</span>`;
 
     document.getElementById("btn-start-adventure")!.addEventListener("click", () => {
       sfx.unlock();
@@ -180,17 +187,18 @@ export class ClassSelectUI {
       const ultName = cls.skills.ult.name.replace(/\s*\(Q\)\s*/i, "");
 
       card.innerHTML = `
+        <span class="class-selected-ribbon" aria-hidden="true">★ ĐÃ CHỌN</span>
         <div class="class-card-head">
           <canvas class="class-sprite-cv" width="84" height="68"></canvas>
           <div class="class-card-meta">
-            <div class="class-name" style="color:${cls.accent}">${cls.name}</div>
-            <div class="class-vn">${cls.vnName}</div>
-            <div class="class-role">${cls.role} · ${cls.weaponType}</div>
+            <div class="class-name" style="color:${cls.accent}">${escapeHtml(cls.name)}</div>
+            <div class="class-vn">${escapeHtml(cls.vnName)}</div>
+            <div class="class-role">${escapeHtml(cls.role)} · ${escapeHtml(cls.weaponType)}</div>
           </div>
         </div>
         <div class="class-fx-box">
           <canvas class="class-fx-cv" width="168" height="80"></canvas>
-          <span class="fx-tag" style="color:${cls.accent}">SKILL [Q] PREVIEW</span>
+          <span class="fx-tag" style="color:${cls.accent};border-color:${cls.accent}">SKILL [Q] PREVIEW</span>
         </div>
         <div class="class-stats">
           ${bars("HP ", cls.uiBars.hp)}
@@ -198,10 +206,10 @@ export class ClassSelectUI {
           ${bars("SPD", cls.uiBars.spd)}
         </div>
         <div class="class-skills">
-          <div><b>Đánh thường (LMB):</b> ${cls.skills.lmb.name}</div>
-          <div><b>Giữ (Hold LMB):</b> ${chargeName}</div>
-          <div><b>Skill cố định [Q]:</b> ${ultName}</div>
-          <div class="class-weapon-e-note">✦ [E]: Kỹ năng riêng theo từng Vũ Khí</div>
+          <div class="class-skill-line">${renderKeycap("LMB")}<span class="class-skill-copy"><b>Đánh thường:</b> ${escapeHtml(cls.skills.lmb.name)}</span></div>
+          <div class="class-skill-line">${renderKeycap("HOLD")}<span class="class-skill-copy"><b>Tụ lực:</b> ${escapeHtml(chargeName)}</span></div>
+          <div class="class-skill-line">${renderKeycap("Q")}<span class="class-skill-copy"><b>Tuyệt kỹ:</b> ${escapeHtml(ultName)}</span></div>
+          <div class="class-skill-line class-weapon-e-note">${renderKeycap("E")}<span class="class-skill-copy">Kỹ năng riêng theo từng Vũ Khí</span></div>
         </div>
       `;
 
@@ -278,10 +286,12 @@ export class ClassSelectUI {
     const backHomeBtn = document.getElementById("btn-back-home");
     const playerBanner = document.getElementById("class-player-name-banner");
     const guideWrap = document.getElementById("newbie-guide-wrap");
+    const stepBadge = document.getElementById("class-step-badge");
     if (switching) {
       this.selectClass(this.game.player.classId);
+      if (stepBadge) stepBadge.textContent = "✦ ĐÀI ĐỔI LỚP NHÂN VẬT · THỊ TRẤN KHỞI NGUYÊN";
       this.titleSubEl.textContent = "ĐÀI ĐỔI CLASS — Chọn nhân vật mới (giữ nguyên cấp độ, trang bị & nhiệm vụ)";
-      startBtn.textContent = "ĐỔI SANG CLASS NÀY";
+      startBtn.innerHTML = `${renderPixelIcon("sword", 16)}<span>ĐỔI SANG CLASS NÀY</span>`;
       this.continueBtn.classList.add("hidden");
       this.closeBtn.classList.remove("hidden");
       backHomeBtn?.classList.add("hidden");
@@ -290,16 +300,17 @@ export class ClassSelectUI {
     } else {
       const heroName = sanitizePlayerName(this.game.pendingPlayerName || this.game.player.name, DEFAULT_HERO_NAME);
       const selectedServer = this.game.gateway.status === "connected";
+      if (stepBadge) stepBadge.textContent = "✦ BƯỚC 3/3 · BÀN THỜ CHỌN LỚP NHÂN VẬT";
       this.titleSubEl.textContent = selectedServer
         ? "BƯỚC 3/3: CHỌN CLASS CHIẾN ĐẤU — Sau đó nhấn BẮT ĐẦU để mở màn Biên Niên Sử!"
         : "CHỌN CLASS CHIẾN ĐẤU — Sau đó nhấn BẮT ĐẦU để mở màn Biên Niên Sử!";
-      startBtn.textContent = `⚔ BẮT ĐẦU PHIÊU LƯU (${heroName})`;
+      startBtn.innerHTML = `${renderPixelIcon("sword", 16)}<span>BẮT ĐẦU PHIÊU LƯU (${escapeHtml(heroName)})</span>`;
       this.continueBtn.classList.toggle("hidden", !this.game.saveSys.hasSave());
       this.closeBtn.classList.add("hidden");
       backHomeBtn?.classList.remove("hidden");
       if (playerBanner) {
         playerBanner.classList.remove("hidden");
-        playerBanner.innerHTML = `✨ CHIẾN BINH: <b style="color:#ffe066">${heroName}</b> <span style="opacity:0.75">· ${selectedServer ? "Bước 3/3: Chọn Class khởi đầu" : "Chọn Class khởi đầu"}</span>`;
+        playerBanner.innerHTML = `✨ CHIẾN BINH: <b style="color:#ffe066">${escapeHtml(heroName)}</b> <span style="opacity:0.75">· ${selectedServer ? "Bước 3/3: Chọn Class khởi đầu" : "Chọn Class khởi đầu"}</span>`;
       }
       guideWrap?.classList.remove("hidden");
     }
@@ -371,19 +382,37 @@ export class ClassSelectUI {
     const CYCLE_DUR = 2.4;
 
     for (const p of this.previews) {
-      // 1. Top-left crisp standing/running hero showcase portrait
-      p.spriteCtx.clearRect(0, 0, p.spriteCanvas.width, p.spriteCanvas.height);
-      p.spriteCtx.fillStyle = "#100e1c";
-      p.spriteCtx.fillRect(0, 0, p.spriteCanvas.width, p.spriteCanvas.height);
-      p.spriteCtx.fillStyle = "#262242";
-      p.spriteCtx.fillRect(18, 56, 48, 5);
-      p.spriteCtx.fillStyle = "#3a3561";
-      p.spriteCtx.fillRect(22, 54, 40, 3);
-      drawPixelfxHero(p.spriteCtx, {
+      // 1. Top-left crisp standing/running hero showcase portrait on multi-tier stone/prism pedestal
+      const sc = p.spriteCtx;
+      const sw = p.spriteCanvas.width;
+      const sh = p.spriteCanvas.height;
+      sc.clearRect(0, 0, sw, sh);
+      sc.fillStyle = "#0b0c18";
+      sc.fillRect(0, 0, sw, sh);
+      sc.fillStyle = "rgba(116, 138, 204, 0.08)";
+      sc.fillRect(0, 0, sw, 36);
+      sc.fillStyle = `${p.accent}22`;
+      sc.fillRect(28, 12, 28, 40);
+      // Multi-tier stepped stone + prism pedestal
+      sc.fillStyle = "#060710";
+      sc.fillRect(11, 60, 62, 6);
+      sc.fillStyle = "#191b33";
+      sc.fillRect(13, 58, 58, 5);
+      sc.fillStyle = "#2b2f54";
+      sc.fillRect(17, 55, 50, 4);
+      sc.fillStyle = "#41487a";
+      sc.fillRect(21, 53, 42, 3);
+      sc.fillStyle = p.accent;
+      sc.fillRect(23, 53, 38, 1);
+      sc.fillStyle = "#ffffff";
+      sc.fillRect(27, 53, 30, 1);
+      sc.fillStyle = "rgba(0,0,0,0.45)";
+      sc.fillRect(30, 56, 24, 2);
+      drawPixelfxHero(sc, {
         classId: p.classId,
         equipment: getClassShowcaseEquipment(p.classId),
         x: 42,
-        y: 58,
+        y: 57,
         rigScale: 1.0,
         drawScale: 1,
         walkFrame,

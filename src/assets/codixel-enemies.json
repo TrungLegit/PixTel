@@ -3,2709 +3,4808 @@
     "null_slime:front": {
       "x": 2,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "null_slime:front:1": {
-      "x": 32,
+      "x": 34,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "null_slime:front:2": {
-      "x": 62,
+      "x": 66,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "null_slime:front:atk": {
-      "x": 92,
+      "x": 98,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "null_slime:right": {
-      "x": 122,
+      "x": 194,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "null_slime:right:1": {
-      "x": 152,
+      "x": 226,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "null_slime:right:2": {
-      "x": 182,
+      "x": 258,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "null_slime:right:atk": {
-      "x": 212,
+      "x": 290,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "null_slime:left": {
-      "x": 242,
+      "x": 386,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "null_slime:left:1": {
-      "x": 272,
+      "x": 418,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "null_slime:left:2": {
-      "x": 302,
+      "x": 450,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "null_slime:left:atk": {
-      "x": 332,
-      "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
-    },
-    "null_slime:back": {
-      "x": 362,
-      "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
-    },
-    "null_slime:back:1": {
-      "x": 392,
-      "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
-    },
-    "null_slime:back:2": {
-      "x": 422,
-      "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
-    },
-    "null_slime:back:atk": {
-      "x": 452,
-      "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
-    },
-    "null_slime:slam": {
       "x": 482,
       "y": 2,
-      "w": 28,
-      "h": 26,
-      "anchorY": 26
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:back": {
+      "x": 578,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:back:1": {
+      "x": 610,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:back:2": {
+      "x": 642,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:back:atk": {
+      "x": 674,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:slam": {
+      "x": 770,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
     },
     "ash_hopper:front": {
       "x": 2,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:front:1": {
-      "x": 36,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 38,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:front:2": {
-      "x": 70,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 74,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:front:atk": {
-      "x": 104,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 110,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:right": {
-      "x": 138,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 218,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:right:1": {
-      "x": 172,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 254,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:right:2": {
-      "x": 206,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 290,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:right:atk": {
-      "x": 240,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 326,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:left": {
-      "x": 274,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 434,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:left:1": {
-      "x": 308,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 470,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:left:2": {
-      "x": 342,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 506,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:left:atk": {
-      "x": 376,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 542,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:back": {
-      "x": 410,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 650,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:back:1": {
-      "x": 444,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 686,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:back:2": {
-      "x": 478,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 722,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:back:atk": {
-      "x": 512,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 758,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "ash_hopper:roll": {
-      "x": 546,
-      "y": 30,
-      "w": 32,
-      "h": 28,
-      "anchorY": 28
+      "x": 38,
+      "y": 64,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
     },
     "thorn_archer:front": {
       "x": 2,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:front:1": {
-      "x": 38,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 40,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:front:2": {
-      "x": 74,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 78,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:front:atk": {
-      "x": 110,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 116,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:right": {
-      "x": 146,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 230,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:right:1": {
-      "x": 182,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 268,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:right:2": {
-      "x": 218,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 306,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:right:atk": {
-      "x": 254,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 344,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:left": {
-      "x": 290,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 458,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:left:1": {
-      "x": 326,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 496,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:left:2": {
-      "x": 362,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 534,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:left:atk": {
-      "x": 398,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 572,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:back": {
-      "x": 434,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 686,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:back:1": {
-      "x": 470,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 724,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:back:2": {
-      "x": 506,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 762,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "thorn_archer:back:atk": {
-      "x": 542,
-      "y": 60,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 800,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
     },
     "root_golem:front": {
       "x": 2,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:front:1": {
-      "x": 50,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 54,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:front:2": {
-      "x": 98,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 106,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:front:atk": {
-      "x": 146,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 158,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:right": {
-      "x": 194,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 314,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:right:1": {
-      "x": 242,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 366,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:right:2": {
-      "x": 290,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 418,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:right:atk": {
-      "x": 338,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 470,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:left": {
-      "x": 386,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 626,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:left:1": {
-      "x": 434,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 678,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:left:2": {
-      "x": 482,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 730,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:left:atk": {
-      "x": 530,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 782,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:back": {
-      "x": 578,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 106,
+      "y": 212,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:back:1": {
-      "x": 626,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 158,
+      "y": 212,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:back:2": {
-      "x": 674,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
+      "x": 210,
+      "y": 212,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "root_golem:back:atk": {
-      "x": 722,
-      "y": 92,
-      "w": 46,
-      "h": 44,
-      "anchorY": 44
-    },
-    "boss_xing_warden:front": {
-      "x": 2,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:front:1": {
-      "x": 58,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:front:2": {
-      "x": 114,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:front:atk": {
-      "x": 170,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:right": {
-      "x": 226,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:right:1": {
-      "x": 282,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:right:2": {
-      "x": 338,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:right:atk": {
-      "x": 394,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:left": {
-      "x": 450,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:left:1": {
-      "x": 506,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:left:2": {
-      "x": 562,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:left:atk": {
-      "x": 618,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:back": {
-      "x": 674,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:back:1": {
-      "x": 730,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:back:2": {
-      "x": 786,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "boss_xing_warden:back:atk": {
-      "x": 842,
-      "y": 138,
-      "w": 54,
-      "h": 52,
-      "anchorY": 52
-    },
-    "bleach_hound:front": {
-      "x": 2,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:front:1": {
-      "x": 38,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:front:2": {
-      "x": 74,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:front:atk": {
-      "x": 110,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:right": {
-      "x": 146,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:right:1": {
-      "x": 182,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:right:2": {
-      "x": 218,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:right:atk": {
-      "x": 254,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:left": {
-      "x": 290,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:left:1": {
-      "x": 326,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:left:2": {
-      "x": 362,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:left:atk": {
-      "x": 398,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:back": {
-      "x": 434,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:back:1": {
-      "x": 470,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:back:2": {
-      "x": 506,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "bleach_hound:back:atk": {
-      "x": 542,
-      "y": 192,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:front": {
-      "x": 2,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:front:1": {
-      "x": 38,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:front:2": {
-      "x": 74,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:front:atk": {
-      "x": 110,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:right": {
-      "x": 146,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:right:1": {
-      "x": 182,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:right:2": {
-      "x": 218,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:right:atk": {
-      "x": 254,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:left": {
-      "x": 290,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:left:1": {
-      "x": 326,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:left:2": {
-      "x": 362,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:left:atk": {
-      "x": 398,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:back": {
-      "x": 434,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:back:1": {
-      "x": 470,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:back:2": {
-      "x": 506,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
-    },
-    "quartz_stalker:back:atk": {
-      "x": 542,
-      "y": 224,
-      "w": 34,
-      "h": 30,
-      "anchorY": 30
+      "x": 262,
+      "y": 212,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
     },
     "static_imp:front": {
       "x": 2,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:front:1": {
-      "x": 34,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 36,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:front:2": {
-      "x": 66,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 70,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:front:atk": {
-      "x": 98,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 104,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:right": {
-      "x": 130,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 206,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:right:1": {
-      "x": 162,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 240,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:right:2": {
-      "x": 194,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 274,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:right:atk": {
-      "x": 226,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 308,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:left": {
-      "x": 258,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 410,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:left:1": {
-      "x": 290,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 444,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:left:2": {
-      "x": 322,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 478,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:left:atk": {
-      "x": 354,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 512,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:back": {
-      "x": 386,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 614,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:back:1": {
-      "x": 418,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 648,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:back:2": {
-      "x": 450,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "x": 682,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
     },
     "static_imp:back:atk": {
+      "x": 716,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:front": {
+      "x": 2,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:front:1": {
+      "x": 42,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:front:2": {
+      "x": 82,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:front:atk": {
+      "x": 122,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:right": {
+      "x": 242,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:right:1": {
+      "x": 282,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:right:2": {
+      "x": 322,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:right:atk": {
+      "x": 362,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:left": {
       "x": 482,
-      "y": 256,
-      "w": 30,
-      "h": 30,
-      "anchorY": 30
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:left:1": {
+      "x": 522,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:left:2": {
+      "x": 562,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:left:atk": {
+      "x": 602,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:back": {
+      "x": 722,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:back:1": {
+      "x": 762,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:back:2": {
+      "x": 802,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:back:atk": {
+      "x": 2,
+      "y": 328,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:front": {
+      "x": 2,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:front:1": {
+      "x": 42,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:front:2": {
+      "x": 82,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:front:atk": {
+      "x": 122,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:right": {
+      "x": 242,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:right:1": {
+      "x": 282,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:right:2": {
+      "x": 322,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:right:atk": {
+      "x": 362,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:left": {
+      "x": 482,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:left:1": {
+      "x": 522,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:left:2": {
+      "x": 562,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:left:atk": {
+      "x": 602,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:back": {
+      "x": 722,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:back:1": {
+      "x": 762,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:back:2": {
+      "x": 802,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:back:atk": {
+      "x": 2,
+      "y": 396,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
     },
     "quartz_knight:front": {
       "x": 2,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:front:1": {
-      "x": 52,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 56,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:front:2": {
-      "x": 102,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 110,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:front:atk": {
-      "x": 152,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 164,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:right": {
-      "x": 202,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 326,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:right:1": {
-      "x": 252,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 380,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:right:2": {
-      "x": 302,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 434,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:right:atk": {
-      "x": 352,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 488,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:left": {
-      "x": 402,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 650,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:left:1": {
-      "x": 452,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 704,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:left:2": {
-      "x": 502,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 758,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:left:atk": {
-      "x": 552,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 2,
+      "y": 480,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:back": {
-      "x": 602,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 164,
+      "y": 480,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:back:1": {
-      "x": 652,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 218,
+      "y": 480,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:back:2": {
-      "x": 702,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 272,
+      "y": 480,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "quartz_knight:back:atk": {
-      "x": 752,
-      "y": 288,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
-    },
-    "boss_blight_root:front": {
-      "x": 2,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:front:1": {
-      "x": 60,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:front:2": {
-      "x": 118,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:front:atk": {
-      "x": 176,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:right": {
-      "x": 234,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:right:1": {
-      "x": 292,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:right:2": {
-      "x": 350,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:right:atk": {
-      "x": 408,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:left": {
-      "x": 466,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:left:1": {
-      "x": 524,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:left:2": {
-      "x": 582,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:left:atk": {
-      "x": 640,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:back": {
-      "x": 698,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:back:1": {
-      "x": 756,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:back:2": {
-      "x": 814,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_blight_root:back:atk": {
-      "x": 872,
-      "y": 336,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "cinder_imp:front": {
-      "x": 2,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:front:1": {
-      "x": 36,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:front:2": {
-      "x": 70,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:front:atk": {
-      "x": 104,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:right": {
-      "x": 138,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:right:1": {
-      "x": 172,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:right:2": {
-      "x": 206,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:right:atk": {
-      "x": 240,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:left": {
-      "x": 274,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:left:1": {
-      "x": 308,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:left:2": {
-      "x": 342,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:left:atk": {
-      "x": 376,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:back": {
-      "x": 410,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:back:1": {
-      "x": 444,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:back:2": {
-      "x": 478,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
-    },
-    "cinder_imp:back:atk": {
-      "x": 512,
-      "y": 392,
-      "w": 32,
-      "h": 32,
-      "anchorY": 32
+      "x": 326,
+      "y": 480,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_beetle:front": {
       "x": 2,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:front:1": {
-      "x": 44,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 48,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:front:2": {
-      "x": 86,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 94,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:front:atk": {
-      "x": 128,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 140,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:right": {
-      "x": 170,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 278,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:right:1": {
-      "x": 212,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 324,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:right:2": {
-      "x": 254,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 370,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:right:atk": {
-      "x": 296,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 416,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:left": {
-      "x": 338,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 554,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:left:1": {
-      "x": 380,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 600,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:left:2": {
-      "x": 422,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 646,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:left:atk": {
-      "x": 464,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 692,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:back": {
-      "x": 506,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 2,
+      "y": 564,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:back:1": {
-      "x": 548,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 48,
+      "y": 564,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:back:2": {
-      "x": 590,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 94,
+      "y": 564,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
     },
     "amber_beetle:back:atk": {
-      "x": 632,
-      "y": 426,
-      "w": 40,
-      "h": 30,
-      "anchorY": 30
+      "x": 140,
+      "y": 564,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
+    },
+    "cinder_imp:front": {
+      "x": 2,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:front:1": {
+      "x": 38,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:front:2": {
+      "x": 74,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:front:atk": {
+      "x": 110,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:right": {
+      "x": 218,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:right:1": {
+      "x": 254,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:right:2": {
+      "x": 290,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:right:atk": {
+      "x": 326,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:left": {
+      "x": 434,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:left:1": {
+      "x": 470,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:left:2": {
+      "x": 506,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:left:atk": {
+      "x": 542,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:back": {
+      "x": 650,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:back:1": {
+      "x": 686,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:back:2": {
+      "x": 722,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:back:atk": {
+      "x": 758,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
     },
     "amber_warrior:front": {
       "x": 2,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:front:1": {
-      "x": 52,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 56,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:front:2": {
-      "x": 102,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 110,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:front:atk": {
-      "x": 152,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 164,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:right": {
-      "x": 202,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 326,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:right:1": {
-      "x": 252,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 380,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:right:2": {
-      "x": 302,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 434,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:right:atk": {
-      "x": 352,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 488,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:left": {
-      "x": 402,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 650,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:left:1": {
-      "x": 452,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 704,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:left:2": {
-      "x": 502,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 758,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:left:atk": {
-      "x": 552,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 2,
+      "y": 720,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:back": {
-      "x": 602,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 164,
+      "y": 720,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:back:1": {
-      "x": 652,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 218,
+      "y": 720,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:back:2": {
-      "x": 702,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 272,
+      "y": 720,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "amber_warrior:back:atk": {
-      "x": 752,
-      "y": 458,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
-    },
-    "boss_gilded_null:front": {
-      "x": 2,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:front:1": {
-      "x": 60,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:front:2": {
-      "x": 118,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:front:atk": {
-      "x": 176,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:right": {
-      "x": 234,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:right:1": {
-      "x": 292,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:right:2": {
-      "x": 350,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:right:atk": {
-      "x": 408,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:left": {
-      "x": 466,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:left:1": {
-      "x": 524,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:left:2": {
-      "x": 582,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:left:atk": {
-      "x": 640,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:back": {
-      "x": 698,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:back:1": {
-      "x": 756,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:back:2": {
-      "x": 814,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "boss_gilded_null:back:atk": {
-      "x": 872,
-      "y": 506,
-      "w": 56,
-      "h": 54,
-      "anchorY": 54
-    },
-    "void_wraith:front": {
-      "x": 2,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:front:1": {
-      "x": 38,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:front:2": {
-      "x": 74,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:front:atk": {
-      "x": 110,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:right": {
-      "x": 146,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:right:1": {
-      "x": 182,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:right:2": {
-      "x": 218,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:right:atk": {
-      "x": 254,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:left": {
-      "x": 290,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:left:1": {
       "x": 326,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:left:2": {
-      "x": 362,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:left:atk": {
-      "x": 398,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:back": {
-      "x": 434,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:back:1": {
-      "x": 470,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:back:2": {
-      "x": 506,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
-    },
-    "void_wraith:back:atk": {
-      "x": 542,
-      "y": 562,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "y": 720,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "prism_golem:front": {
       "x": 2,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:front:1": {
-      "x": 38,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 42,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:front:2": {
-      "x": 74,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 82,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:front:atk": {
-      "x": 110,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 122,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:right": {
-      "x": 146,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 242,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:right:1": {
-      "x": 182,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 282,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:right:2": {
-      "x": 218,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 322,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:right:atk": {
-      "x": 254,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 362,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:left": {
-      "x": 290,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 482,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:left:1": {
-      "x": 326,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 522,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:left:2": {
-      "x": 362,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 562,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:left:atk": {
-      "x": 398,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 602,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:back": {
-      "x": 434,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 722,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:back:1": {
-      "x": 470,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 762,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:back:2": {
-      "x": 506,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 802,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "prism_golem:back:atk": {
-      "x": 542,
-      "y": 598,
-      "w": 34,
-      "h": 34,
-      "anchorY": 34
+      "x": 2,
+      "y": 808,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:front": {
+      "x": 2,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:front:1": {
+      "x": 42,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:front:2": {
+      "x": 82,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:front:atk": {
+      "x": 122,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:right": {
+      "x": 242,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:right:1": {
+      "x": 282,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:right:2": {
+      "x": 322,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:right:atk": {
+      "x": 362,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:left": {
+      "x": 482,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:left:1": {
+      "x": 522,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:left:2": {
+      "x": 562,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:left:atk": {
+      "x": 602,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:back": {
+      "x": 722,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:back:1": {
+      "x": 762,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:back:2": {
+      "x": 802,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:back:atk": {
+      "x": 2,
+      "y": 884,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
     },
     "null_knight:front": {
       "x": 2,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:front:1": {
-      "x": 48,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 52,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:front:2": {
-      "x": 94,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 102,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:front:atk": {
-      "x": 140,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 152,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:right": {
-      "x": 186,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 302,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:right:1": {
-      "x": 232,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 352,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:right:2": {
-      "x": 278,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 402,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:right:atk": {
-      "x": 324,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 452,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:left": {
-      "x": 370,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 602,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:left:1": {
-      "x": 416,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 652,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:left:2": {
-      "x": 462,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 702,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:left:atk": {
-      "x": 508,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 752,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:back": {
-      "x": 554,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 52,
+      "y": 970,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:back:1": {
-      "x": 600,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 102,
+      "y": 970,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:back:2": {
-      "x": 646,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 152,
+      "y": 970,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "null_knight:back:atk": {
-      "x": 692,
-      "y": 634,
-      "w": 44,
-      "h": 44,
-      "anchorY": 44
+      "x": 202,
+      "y": 970,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
     },
     "void_gatekeeper:front": {
       "x": 2,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:front:1": {
-      "x": 54,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 58,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:front:2": {
-      "x": 106,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 114,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:front:atk": {
-      "x": 158,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 170,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:right": {
-      "x": 210,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 338,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:right:1": {
-      "x": 262,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 394,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:right:2": {
-      "x": 314,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 450,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:right:atk": {
-      "x": 366,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 506,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:left": {
-      "x": 418,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 674,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:left:1": {
-      "x": 470,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 730,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:left:2": {
-      "x": 522,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 786,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:left:atk": {
-      "x": 574,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 2,
+      "y": 1070,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:back": {
-      "x": 626,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 170,
+      "y": 1070,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:back:1": {
-      "x": 678,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 226,
+      "y": 1070,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:back:2": {
-      "x": 730,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
+      "x": 282,
+      "y": 1070,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "void_gatekeeper:back:atk": {
-      "x": 782,
-      "y": 680,
-      "w": 50,
-      "h": 48,
-      "anchorY": 48
-    },
-    "boss_the_eraser:front": {
-      "x": 2,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:front:1": {
-      "x": 64,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:front:2": {
-      "x": 126,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:front:atk": {
-      "x": 188,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:right": {
-      "x": 250,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:right:1": {
-      "x": 312,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:right:2": {
-      "x": 374,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:right:atk": {
-      "x": 436,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:left": {
-      "x": 498,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:left:1": {
-      "x": 560,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:left:2": {
-      "x": 622,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:left:atk": {
-      "x": 684,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:back": {
-      "x": 746,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:back:1": {
-      "x": 808,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:back:2": {
-      "x": 870,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
-    },
-    "boss_the_eraser:back:atk": {
-      "x": 932,
-      "y": 730,
-      "w": 60,
-      "h": 58,
-      "anchorY": 58
+      "x": 338,
+      "y": 1070,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
     },
     "zephyr_moth:front": {
       "x": 2,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:front:1": {
-      "x": 38,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 42,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:front:2": {
-      "x": 74,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 82,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:front:atk": {
-      "x": 110,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 122,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:right": {
-      "x": 146,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 242,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:right:1": {
-      "x": 182,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 282,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:right:2": {
-      "x": 218,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 322,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:right:atk": {
-      "x": 254,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 362,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:left": {
-      "x": 290,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 482,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:left:1": {
-      "x": 326,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 522,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:left:2": {
-      "x": 362,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 562,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:left:atk": {
-      "x": 398,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 602,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:back": {
-      "x": 434,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 722,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:back:1": {
-      "x": 470,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 762,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:back:2": {
-      "x": 506,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 802,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "zephyr_moth:back:atk": {
-      "x": 542,
-      "y": 790,
-      "w": 34,
-      "h": 32,
-      "anchorY": 32
+      "x": 2,
+      "y": 1158,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:front": {
       "x": 2,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:front:1": {
-      "x": 40,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 44,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:front:2": {
-      "x": 78,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 86,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:front:atk": {
-      "x": 116,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 128,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:right": {
-      "x": 154,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 254,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:right:1": {
-      "x": 192,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 296,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:right:2": {
-      "x": 230,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 338,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:right:atk": {
-      "x": 268,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 380,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:left": {
-      "x": 306,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 506,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:left:1": {
-      "x": 344,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 548,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:left:2": {
-      "x": 382,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 590,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:left:atk": {
-      "x": 420,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 632,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:back": {
-      "x": 458,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 758,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:back:1": {
-      "x": 496,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 800,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:back:2": {
-      "x": 534,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 2,
+      "y": 1230,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "prism_arachnid:back:atk": {
-      "x": 572,
-      "y": 824,
-      "w": 36,
-      "h": 32,
-      "anchorY": 32
+      "x": 44,
+      "y": 1230,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
     },
     "amber_crucible:front": {
       "x": 2,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:front:1": {
-      "x": 40,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 44,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:front:2": {
-      "x": 78,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 86,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:front:atk": {
-      "x": 116,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 128,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:right": {
-      "x": 154,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 254,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:right:1": {
-      "x": 192,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 296,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:right:2": {
-      "x": 230,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 338,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:right:atk": {
-      "x": 268,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 380,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:left": {
-      "x": 306,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 506,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:left:1": {
-      "x": 344,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 548,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:left:2": {
-      "x": 382,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 590,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:left:atk": {
-      "x": 420,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 632,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:back": {
-      "x": 458,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 758,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:back:1": {
-      "x": 496,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 800,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:back:2": {
-      "x": 534,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 2,
+      "y": 1308,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "amber_crucible:back:atk": {
-      "x": 572,
-      "y": 858,
-      "w": 36,
-      "h": 38,
-      "anchorY": 38
+      "x": 44,
+      "y": 1308,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
     },
     "chrono_arbiter:front": {
       "x": 2,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:front:1": {
-      "x": 52,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 56,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:front:2": {
-      "x": 102,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 110,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:front:atk": {
-      "x": 152,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 164,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:right": {
-      "x": 202,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 326,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:right:1": {
-      "x": 252,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 380,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:right:2": {
-      "x": 302,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 434,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:right:atk": {
-      "x": 352,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 488,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:left": {
-      "x": 402,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 650,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:left:1": {
-      "x": 452,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 704,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:left:2": {
-      "x": 502,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 758,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:left:atk": {
-      "x": 552,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 2,
+      "y": 1400,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:back": {
-      "x": 602,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 164,
+      "y": 1400,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:back:1": {
-      "x": 652,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 218,
+      "y": 1400,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:back:2": {
-      "x": 702,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 272,
+      "y": 1400,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
     },
     "chrono_arbiter:back:atk": {
-      "x": 752,
-      "y": 898,
-      "w": 48,
-      "h": 46,
-      "anchorY": 46
+      "x": 326,
+      "y": 1400,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "boss_xing_warden:front": {
+      "x": 2,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:front:1": {
+      "x": 60,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:front:2": {
+      "x": 118,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:front:atk": {
+      "x": 176,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:right": {
+      "x": 350,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:right:1": {
+      "x": 408,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:right:2": {
+      "x": 466,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:right:atk": {
+      "x": 524,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:left": {
+      "x": 698,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:left:1": {
+      "x": 756,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:left:2": {
+      "x": 2,
+      "y": 1506,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:left:atk": {
+      "x": 60,
+      "y": 1506,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:back": {
+      "x": 234,
+      "y": 1506,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:back:1": {
+      "x": 292,
+      "y": 1506,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:back:2": {
+      "x": 350,
+      "y": 1506,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:back:atk": {
+      "x": 408,
+      "y": 1506,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_blight_root:front": {
+      "x": 2,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:front:1": {
+      "x": 62,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:front:2": {
+      "x": 122,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:front:atk": {
+      "x": 182,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:right": {
+      "x": 362,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:right:1": {
+      "x": 422,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:right:2": {
+      "x": 482,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:right:atk": {
+      "x": 542,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:left": {
+      "x": 722,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:left:1": {
+      "x": 782,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:left:2": {
+      "x": 2,
+      "y": 1620,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:left:atk": {
+      "x": 62,
+      "y": 1620,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:back": {
+      "x": 242,
+      "y": 1620,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:back:1": {
+      "x": 302,
+      "y": 1620,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:back:2": {
+      "x": 362,
+      "y": 1620,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:back:atk": {
+      "x": 422,
+      "y": 1620,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:front": {
+      "x": 2,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:front:1": {
+      "x": 62,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:front:2": {
+      "x": 122,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:front:atk": {
+      "x": 182,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:right": {
+      "x": 362,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:right:1": {
+      "x": 422,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:right:2": {
+      "x": 482,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:right:atk": {
+      "x": 542,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:left": {
+      "x": 722,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:left:1": {
+      "x": 782,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:left:2": {
+      "x": 2,
+      "y": 1736,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:left:atk": {
+      "x": 62,
+      "y": 1736,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:back": {
+      "x": 242,
+      "y": 1736,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:back:1": {
+      "x": 302,
+      "y": 1736,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:back:2": {
+      "x": 362,
+      "y": 1736,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:back:atk": {
+      "x": 422,
+      "y": 1736,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_the_eraser:front": {
+      "x": 2,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:front:1": {
+      "x": 68,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:front:2": {
+      "x": 134,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:front:atk": {
+      "x": 200,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:right": {
+      "x": 398,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:right:1": {
+      "x": 464,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:right:2": {
+      "x": 530,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:right:atk": {
+      "x": 596,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:left": {
+      "x": 794,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:left:1": {
+      "x": 2,
+      "y": 1858,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:left:2": {
+      "x": 68,
+      "y": 1858,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:left:atk": {
+      "x": 134,
+      "y": 1858,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:back": {
+      "x": 332,
+      "y": 1858,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:back:1": {
+      "x": 398,
+      "y": 1858,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:back:2": {
+      "x": 464,
+      "y": 1858,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:back:atk": {
+      "x": 530,
+      "y": 1858,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
     }
   },
   "monsters": {
     "null_slime": {
-      "w": 28,
-      "h": 26,
-      "floating": false
-    },
-    "ash_hopper": {
-      "w": 32,
+      "w": 30,
       "h": 28,
       "floating": false
     },
-    "thorn_archer": {
+    "ash_hopper": {
       "w": 34,
       "h": 30,
+      "floating": false
+    },
+    "thorn_archer": {
+      "w": 36,
+      "h": 32,
       "floating": false
     },
     "root_golem": {
-      "w": 46,
-      "h": 44,
-      "floating": false
-    },
-    "boss_xing_warden": {
-      "w": 54,
-      "h": 52,
-      "floating": false
-    },
-    "bleach_hound": {
-      "w": 34,
-      "h": 30,
-      "floating": true
-    },
-    "quartz_stalker": {
-      "w": 34,
-      "h": 30,
-      "floating": false
-    },
-    "static_imp": {
-      "w": 30,
-      "h": 30,
-      "floating": true
-    },
-    "quartz_knight": {
-      "w": 48,
+      "w": 50,
       "h": 46,
       "floating": false
     },
-    "boss_blight_root": {
-      "w": 56,
-      "h": 54,
-      "floating": true
-    },
-    "cinder_imp": {
+    "static_imp": {
       "w": 32,
       "h": 32,
       "floating": true
     },
-    "amber_beetle": {
-      "w": 40,
-      "h": 30,
+    "bleach_hound": {
+      "w": 38,
+      "h": 32,
+      "floating": true
+    },
+    "quartz_stalker": {
+      "w": 38,
+      "h": 32,
       "floating": false
     },
+    "quartz_knight": {
+      "w": 52,
+      "h": 48,
+      "floating": false
+    },
+    "amber_beetle": {
+      "w": 44,
+      "h": 32,
+      "floating": false
+    },
+    "cinder_imp": {
+      "w": 34,
+      "h": 34,
+      "floating": true
+    },
     "amber_warrior": {
+      "w": 52,
+      "h": 48,
+      "floating": false
+    },
+    "prism_golem": {
+      "w": 38,
+      "h": 36,
+      "floating": true
+    },
+    "void_wraith": {
+      "w": 38,
+      "h": 36,
+      "floating": true
+    },
+    "null_knight": {
       "w": 48,
       "h": 46,
       "floating": false
     },
-    "boss_gilded_null": {
+    "void_gatekeeper": {
+      "w": 54,
+      "h": 50,
+      "floating": true
+    },
+    "zephyr_moth": {
+      "w": 38,
+      "h": 34,
+      "floating": true
+    },
+    "prism_arachnid": {
+      "w": 40,
+      "h": 34,
+      "floating": false
+    },
+    "amber_crucible": {
+      "w": 40,
+      "h": 40,
+      "floating": false
+    },
+    "chrono_arbiter": {
+      "w": 52,
+      "h": 48,
+      "floating": true
+    },
+    "boss_xing_warden": {
       "w": 56,
       "h": 54,
       "floating": false
     },
-    "void_wraith": {
+    "boss_blight_root": {
+      "w": 58,
+      "h": 56,
+      "floating": true
+    },
+    "boss_gilded_null": {
+      "w": 58,
+      "h": 56,
+      "floating": false
+    },
+    "boss_the_eraser": {
+      "w": 64,
+      "h": 62,
+      "floating": true
+    }
+  },
+  "rigFrames": {
+    "null_slime:front:windup": {
+      "x": 130,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:front:recover": {
+      "x": 162,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:right:windup": {
+      "x": 322,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:right:recover": {
+      "x": 354,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:left:windup": {
+      "x": 514,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:left:recover": {
+      "x": 546,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:back:windup": {
+      "x": 706,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "null_slime:back:recover": {
+      "x": 738,
+      "y": 2,
+      "w": 30,
+      "h": 28,
+      "anchorY": 28
+    },
+    "ash_hopper:front:windup": {
+      "x": 146,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
+    },
+    "ash_hopper:front:recover": {
+      "x": 182,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
+    },
+    "ash_hopper:right:windup": {
+      "x": 362,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
+    },
+    "ash_hopper:right:recover": {
+      "x": 398,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
+    },
+    "ash_hopper:left:windup": {
+      "x": 578,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
+    },
+    "ash_hopper:left:recover": {
+      "x": 614,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
+    },
+    "ash_hopper:back:windup": {
+      "x": 794,
+      "y": 32,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
+    },
+    "ash_hopper:back:recover": {
+      "x": 2,
+      "y": 64,
+      "w": 34,
+      "h": 30,
+      "anchorY": 30
+    },
+    "thorn_archer:front:windup": {
+      "x": 154,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
+    },
+    "thorn_archer:front:recover": {
+      "x": 192,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
+    },
+    "thorn_archer:right:windup": {
+      "x": 382,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
+    },
+    "thorn_archer:right:recover": {
+      "x": 420,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
+    },
+    "thorn_archer:left:windup": {
+      "x": 610,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
+    },
+    "thorn_archer:left:recover": {
+      "x": 648,
+      "y": 96,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
+    },
+    "thorn_archer:back:windup": {
+      "x": 2,
+      "y": 130,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
+    },
+    "thorn_archer:back:recover": {
+      "x": 40,
+      "y": 130,
+      "w": 36,
+      "h": 32,
+      "anchorY": 32
+    },
+    "root_golem:front:windup": {
+      "x": 210,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
+    },
+    "root_golem:front:recover": {
+      "x": 262,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
+    },
+    "root_golem:right:windup": {
+      "x": 522,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
+    },
+    "root_golem:right:recover": {
+      "x": 574,
+      "y": 164,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
+    },
+    "root_golem:left:windup": {
+      "x": 2,
+      "y": 212,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
+    },
+    "root_golem:left:recover": {
+      "x": 54,
+      "y": 212,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
+    },
+    "root_golem:back:windup": {
+      "x": 314,
+      "y": 212,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
+    },
+    "root_golem:back:recover": {
+      "x": 366,
+      "y": 212,
+      "w": 50,
+      "h": 46,
+      "anchorY": 46
+    },
+    "static_imp:front:windup": {
+      "x": 138,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
+    },
+    "static_imp:front:recover": {
+      "x": 172,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
+    },
+    "static_imp:right:windup": {
+      "x": 342,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
+    },
+    "static_imp:right:recover": {
+      "x": 376,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
+    },
+    "static_imp:left:windup": {
+      "x": 546,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
+    },
+    "static_imp:left:recover": {
+      "x": 580,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
+    },
+    "static_imp:back:windup": {
+      "x": 750,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
+    },
+    "static_imp:back:recover": {
+      "x": 784,
+      "y": 260,
+      "w": 32,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:front:windup": {
+      "x": 162,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:front:recover": {
+      "x": 202,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:right:windup": {
+      "x": 402,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:right:recover": {
+      "x": 442,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:left:windup": {
+      "x": 642,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:left:recover": {
+      "x": 682,
+      "y": 294,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:back:windup": {
+      "x": 42,
+      "y": 328,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "bleach_hound:back:recover": {
+      "x": 82,
+      "y": 328,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:front:windup": {
+      "x": 162,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:front:recover": {
+      "x": 202,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:right:windup": {
+      "x": 402,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:right:recover": {
+      "x": 442,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:left:windup": {
+      "x": 642,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:left:recover": {
+      "x": 682,
+      "y": 362,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:back:windup": {
+      "x": 42,
+      "y": 396,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_stalker:back:recover": {
+      "x": 82,
+      "y": 396,
+      "w": 38,
+      "h": 32,
+      "anchorY": 32
+    },
+    "quartz_knight:front:windup": {
+      "x": 218,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "quartz_knight:front:recover": {
+      "x": 272,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "quartz_knight:right:windup": {
+      "x": 542,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "quartz_knight:right:recover": {
+      "x": 596,
+      "y": 430,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "quartz_knight:left:windup": {
+      "x": 56,
+      "y": 480,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "quartz_knight:left:recover": {
+      "x": 110,
+      "y": 480,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "quartz_knight:back:windup": {
+      "x": 380,
+      "y": 480,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "quartz_knight:back:recover": {
+      "x": 434,
+      "y": 480,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "amber_beetle:front:windup": {
+      "x": 186,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
+    },
+    "amber_beetle:front:recover": {
+      "x": 232,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
+    },
+    "amber_beetle:right:windup": {
+      "x": 462,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
+    },
+    "amber_beetle:right:recover": {
+      "x": 508,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
+    },
+    "amber_beetle:left:windup": {
+      "x": 738,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
+    },
+    "amber_beetle:left:recover": {
+      "x": 784,
+      "y": 530,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
+    },
+    "amber_beetle:back:windup": {
+      "x": 186,
+      "y": 564,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
+    },
+    "amber_beetle:back:recover": {
+      "x": 232,
+      "y": 564,
+      "w": 44,
+      "h": 32,
+      "anchorY": 32
+    },
+    "cinder_imp:front:windup": {
+      "x": 146,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:front:recover": {
+      "x": 182,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:right:windup": {
+      "x": 362,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:right:recover": {
+      "x": 398,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:left:windup": {
+      "x": 578,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:left:recover": {
+      "x": 614,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:back:windup": {
+      "x": 794,
+      "y": 598,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "cinder_imp:back:recover": {
+      "x": 2,
+      "y": 634,
+      "w": 34,
+      "h": 34,
+      "anchorY": 34
+    },
+    "amber_warrior:front:windup": {
+      "x": 218,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "amber_warrior:front:recover": {
+      "x": 272,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "amber_warrior:right:windup": {
+      "x": 542,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "amber_warrior:right:recover": {
+      "x": 596,
+      "y": 670,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "amber_warrior:left:windup": {
+      "x": 56,
+      "y": 720,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "amber_warrior:left:recover": {
+      "x": 110,
+      "y": 720,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "amber_warrior:back:windup": {
+      "x": 380,
+      "y": 720,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "amber_warrior:back:recover": {
+      "x": 434,
+      "y": 720,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "prism_golem:front:windup": {
+      "x": 162,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "prism_golem:front:recover": {
+      "x": 202,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "prism_golem:right:windup": {
+      "x": 402,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "prism_golem:right:recover": {
+      "x": 442,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "prism_golem:left:windup": {
+      "x": 642,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "prism_golem:left:recover": {
+      "x": 682,
+      "y": 770,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "prism_golem:back:windup": {
+      "x": 42,
+      "y": 808,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "prism_golem:back:recover": {
+      "x": 82,
+      "y": 808,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:front:windup": {
+      "x": 162,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:front:recover": {
+      "x": 202,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:right:windup": {
+      "x": 402,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:right:recover": {
+      "x": 442,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:left:windup": {
+      "x": 642,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:left:recover": {
+      "x": 682,
+      "y": 846,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:back:windup": {
+      "x": 42,
+      "y": 884,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "void_wraith:back:recover": {
+      "x": 82,
+      "y": 884,
+      "w": 38,
+      "h": 36,
+      "anchorY": 36
+    },
+    "null_knight:front:windup": {
+      "x": 202,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
+    },
+    "null_knight:front:recover": {
+      "x": 252,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
+    },
+    "null_knight:right:windup": {
+      "x": 502,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
+    },
+    "null_knight:right:recover": {
+      "x": 552,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
+    },
+    "null_knight:left:windup": {
+      "x": 802,
+      "y": 922,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
+    },
+    "null_knight:left:recover": {
+      "x": 2,
+      "y": 970,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
+    },
+    "null_knight:back:windup": {
+      "x": 252,
+      "y": 970,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
+    },
+    "null_knight:back:recover": {
+      "x": 302,
+      "y": 970,
+      "w": 48,
+      "h": 46,
+      "anchorY": 46
+    },
+    "void_gatekeeper:front:windup": {
+      "x": 226,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
+    },
+    "void_gatekeeper:front:recover": {
+      "x": 282,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
+    },
+    "void_gatekeeper:right:windup": {
+      "x": 562,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
+    },
+    "void_gatekeeper:right:recover": {
+      "x": 618,
+      "y": 1018,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
+    },
+    "void_gatekeeper:left:windup": {
+      "x": 58,
+      "y": 1070,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
+    },
+    "void_gatekeeper:left:recover": {
+      "x": 114,
+      "y": 1070,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
+    },
+    "void_gatekeeper:back:windup": {
+      "x": 394,
+      "y": 1070,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
+    },
+    "void_gatekeeper:back:recover": {
+      "x": 450,
+      "y": 1070,
+      "w": 54,
+      "h": 50,
+      "anchorY": 50
+    },
+    "zephyr_moth:front:windup": {
+      "x": 162,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
+    },
+    "zephyr_moth:front:recover": {
+      "x": 202,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
+    },
+    "zephyr_moth:right:windup": {
+      "x": 402,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
+    },
+    "zephyr_moth:right:recover": {
+      "x": 442,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
+    },
+    "zephyr_moth:left:windup": {
+      "x": 642,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
+    },
+    "zephyr_moth:left:recover": {
+      "x": 682,
+      "y": 1122,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
+    },
+    "zephyr_moth:back:windup": {
+      "x": 42,
+      "y": 1158,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
+    },
+    "zephyr_moth:back:recover": {
+      "x": 82,
+      "y": 1158,
+      "w": 38,
+      "h": 34,
+      "anchorY": 34
+    },
+    "prism_arachnid:front:windup": {
+      "x": 170,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
+    },
+    "prism_arachnid:front:recover": {
+      "x": 212,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
+    },
+    "prism_arachnid:right:windup": {
+      "x": 422,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
+    },
+    "prism_arachnid:right:recover": {
+      "x": 464,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
+    },
+    "prism_arachnid:left:windup": {
+      "x": 674,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
+    },
+    "prism_arachnid:left:recover": {
+      "x": 716,
+      "y": 1194,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
+    },
+    "prism_arachnid:back:windup": {
+      "x": 86,
+      "y": 1230,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
+    },
+    "prism_arachnid:back:recover": {
+      "x": 128,
+      "y": 1230,
+      "w": 40,
+      "h": 34,
+      "anchorY": 34
+    },
+    "amber_crucible:front:windup": {
+      "x": 170,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
+    },
+    "amber_crucible:front:recover": {
+      "x": 212,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
+    },
+    "amber_crucible:right:windup": {
+      "x": 422,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
+    },
+    "amber_crucible:right:recover": {
+      "x": 464,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
+    },
+    "amber_crucible:left:windup": {
+      "x": 674,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
+    },
+    "amber_crucible:left:recover": {
+      "x": 716,
+      "y": 1266,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
+    },
+    "amber_crucible:back:windup": {
+      "x": 86,
+      "y": 1308,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
+    },
+    "amber_crucible:back:recover": {
+      "x": 128,
+      "y": 1308,
+      "w": 40,
+      "h": 40,
+      "anchorY": 40
+    },
+    "chrono_arbiter:front:windup": {
+      "x": 218,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "chrono_arbiter:front:recover": {
+      "x": 272,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "chrono_arbiter:right:windup": {
+      "x": 542,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "chrono_arbiter:right:recover": {
+      "x": 596,
+      "y": 1350,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "chrono_arbiter:left:windup": {
+      "x": 56,
+      "y": 1400,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "chrono_arbiter:left:recover": {
+      "x": 110,
+      "y": 1400,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "chrono_arbiter:back:windup": {
+      "x": 380,
+      "y": 1400,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "chrono_arbiter:back:recover": {
+      "x": 434,
+      "y": 1400,
+      "w": 52,
+      "h": 48,
+      "anchorY": 48
+    },
+    "boss_xing_warden:front:windup": {
+      "x": 234,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:front:recover": {
+      "x": 292,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:right:windup": {
+      "x": 582,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:right:recover": {
+      "x": 640,
+      "y": 1450,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:left:windup": {
+      "x": 118,
+      "y": 1506,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:left:recover": {
+      "x": 176,
+      "y": 1506,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:back:windup": {
+      "x": 466,
+      "y": 1506,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_xing_warden:back:recover": {
+      "x": 524,
+      "y": 1506,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_blight_root:front:windup": {
+      "x": 242,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:front:recover": {
+      "x": 302,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:right:windup": {
+      "x": 602,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:right:recover": {
+      "x": 662,
+      "y": 1562,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:left:windup": {
+      "x": 122,
+      "y": 1620,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:left:recover": {
+      "x": 182,
+      "y": 1620,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:back:windup": {
+      "x": 482,
+      "y": 1620,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_blight_root:back:recover": {
+      "x": 542,
+      "y": 1620,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:front:windup": {
+      "x": 242,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:front:recover": {
+      "x": 302,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:right:windup": {
+      "x": 602,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:right:recover": {
+      "x": 662,
+      "y": 1678,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:left:windup": {
+      "x": 122,
+      "y": 1736,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:left:recover": {
+      "x": 182,
+      "y": 1736,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:back:windup": {
+      "x": 482,
+      "y": 1736,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_gilded_null:back:recover": {
+      "x": 542,
+      "y": 1736,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_the_eraser:front:windup": {
+      "x": 266,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:front:recover": {
+      "x": 332,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:right:windup": {
+      "x": 662,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:right:recover": {
+      "x": 728,
+      "y": 1794,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:left:windup": {
+      "x": 200,
+      "y": 1858,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:left:recover": {
+      "x": 266,
+      "y": 1858,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:back:windup": {
+      "x": 596,
+      "y": 1858,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_the_eraser:back:recover": {
+      "x": 662,
+      "y": 1858,
+      "w": 64,
+      "h": 62,
+      "anchorY": 62
+    },
+    "boss_beach_warden:front": {
+      "x": 2,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:front:1": {
+      "x": 60,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:front:2": {
+      "x": 118,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:front:windup": {
+      "x": 176,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:front:atk": {
+      "x": 234,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:front:recover": {
+      "x": 292,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:right": {
+      "x": 350,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:right:1": {
+      "x": 408,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:right:2": {
+      "x": 466,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:right:windup": {
+      "x": 524,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:right:atk": {
+      "x": 582,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:right:recover": {
+      "x": 640,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:left": {
+      "x": 698,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:left:1": {
+      "x": 756,
+      "y": 1922,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:left:2": {
+      "x": 2,
+      "y": 1978,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:left:windup": {
+      "x": 60,
+      "y": 1978,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:left:atk": {
+      "x": 118,
+      "y": 1978,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:left:recover": {
+      "x": 176,
+      "y": 1978,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:back": {
+      "x": 234,
+      "y": 1978,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:back:1": {
+      "x": 292,
+      "y": 1978,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:back:2": {
+      "x": 350,
+      "y": 1978,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:back:windup": {
+      "x": 408,
+      "y": 1978,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:back:atk": {
+      "x": 466,
+      "y": 1978,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_beach_warden:back:recover": {
+      "x": 524,
+      "y": 1978,
+      "w": 56,
+      "h": 54,
+      "anchorY": 54
+    },
+    "boss_marsh_blight:front": {
+      "x": 2,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:front:1": {
+      "x": 62,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:front:2": {
+      "x": 122,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:front:windup": {
+      "x": 182,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:front:atk": {
+      "x": 242,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:front:recover": {
+      "x": 302,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:right": {
+      "x": 362,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:right:1": {
+      "x": 422,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:right:2": {
+      "x": 482,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:right:windup": {
+      "x": 542,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:right:atk": {
+      "x": 602,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:right:recover": {
+      "x": 662,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:left": {
+      "x": 722,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:left:1": {
+      "x": 782,
+      "y": 2034,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:left:2": {
+      "x": 2,
+      "y": 2092,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:left:windup": {
+      "x": 62,
+      "y": 2092,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:left:atk": {
+      "x": 122,
+      "y": 2092,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:left:recover": {
+      "x": 182,
+      "y": 2092,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:back": {
+      "x": 242,
+      "y": 2092,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:back:1": {
+      "x": 302,
+      "y": 2092,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:back:2": {
+      "x": 362,
+      "y": 2092,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:back:windup": {
+      "x": 422,
+      "y": 2092,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:back:atk": {
+      "x": 482,
+      "y": 2092,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_marsh_blight:back:recover": {
+      "x": 542,
+      "y": 2092,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:front": {
+      "x": 2,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:front:1": {
+      "x": 62,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:front:2": {
+      "x": 122,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:front:windup": {
+      "x": 182,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:front:atk": {
+      "x": 242,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:front:recover": {
+      "x": 302,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:right": {
+      "x": 362,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:right:1": {
+      "x": 422,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:right:2": {
+      "x": 482,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:right:windup": {
+      "x": 542,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:right:atk": {
+      "x": 602,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:right:recover": {
+      "x": 662,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:left": {
+      "x": 722,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:left:1": {
+      "x": 782,
+      "y": 2150,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:left:2": {
+      "x": 2,
+      "y": 2208,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:left:windup": {
+      "x": 62,
+      "y": 2208,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:left:atk": {
+      "x": 122,
+      "y": 2208,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:left:recover": {
+      "x": 182,
+      "y": 2208,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:back": {
+      "x": 242,
+      "y": 2208,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:back:1": {
+      "x": 302,
+      "y": 2208,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:back:2": {
+      "x": 362,
+      "y": 2208,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:back:windup": {
+      "x": 422,
+      "y": 2208,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:back:atk": {
+      "x": 482,
+      "y": 2208,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_volcano_null:back:recover": {
+      "x": 542,
+      "y": 2208,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:front": {
+      "x": 2,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:front:1": {
+      "x": 62,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:front:2": {
+      "x": 122,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:front:windup": {
+      "x": 182,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:front:atk": {
+      "x": 242,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:front:recover": {
+      "x": 302,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:right": {
+      "x": 362,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:right:1": {
+      "x": 422,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:right:2": {
+      "x": 482,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:right:windup": {
+      "x": 542,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:right:atk": {
+      "x": 602,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:right:recover": {
+      "x": 662,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:left": {
+      "x": 722,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:left:1": {
+      "x": 782,
+      "y": 2266,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:left:2": {
+      "x": 2,
+      "y": 2324,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:left:windup": {
+      "x": 62,
+      "y": 2324,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:left:atk": {
+      "x": 122,
+      "y": 2324,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:left:recover": {
+      "x": 182,
+      "y": 2324,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:back": {
+      "x": 242,
+      "y": 2324,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:back:1": {
+      "x": 302,
+      "y": 2324,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:back:2": {
+      "x": 362,
+      "y": 2324,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:back:windup": {
+      "x": 422,
+      "y": 2324,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:back:atk": {
+      "x": 482,
+      "y": 2324,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    },
+    "boss_ice_cave_null:back:recover": {
+      "x": 542,
+      "y": 2324,
+      "w": 58,
+      "h": 56,
+      "anchorY": 56
+    }
+  },
+  "rigMonsters": {
+    "null_slime": {
+      "w": 30,
+      "h": 28,
+      "floating": false
+    },
+    "ash_hopper": {
+      "w": 34,
+      "h": 30,
+      "floating": false
+    },
+    "thorn_archer": {
+      "w": 36,
+      "h": 32,
+      "floating": false
+    },
+    "root_golem": {
+      "w": 50,
+      "h": 46,
+      "floating": false
+    },
+    "static_imp": {
+      "w": 32,
+      "h": 32,
+      "floating": true
+    },
+    "bleach_hound": {
+      "w": 38,
+      "h": 32,
+      "floating": true
+    },
+    "quartz_stalker": {
+      "w": 38,
+      "h": 32,
+      "floating": false
+    },
+    "quartz_knight": {
+      "w": 52,
+      "h": 48,
+      "floating": false
+    },
+    "amber_beetle": {
+      "w": 44,
+      "h": 32,
+      "floating": false
+    },
+    "cinder_imp": {
       "w": 34,
       "h": 34,
       "floating": true
     },
+    "amber_warrior": {
+      "w": 52,
+      "h": 48,
+      "floating": false
+    },
     "prism_golem": {
-      "w": 34,
-      "h": 34,
+      "w": 38,
+      "h": 36,
+      "floating": true
+    },
+    "void_wraith": {
+      "w": 38,
+      "h": 36,
       "floating": true
     },
     "null_knight": {
-      "w": 44,
-      "h": 44,
+      "w": 48,
+      "h": 46,
       "floating": false
     },
     "void_gatekeeper": {
-      "w": 50,
-      "h": 48,
-      "floating": true
-    },
-    "boss_the_eraser": {
-      "w": 60,
-      "h": 58,
+      "w": 54,
+      "h": 50,
       "floating": true
     },
     "zephyr_moth": {
-      "w": 34,
-      "h": 32,
+      "w": 38,
+      "h": 34,
       "floating": true
     },
     "prism_arachnid": {
-      "w": 36,
-      "h": 32,
+      "w": 40,
+      "h": 34,
       "floating": false
     },
     "amber_crucible": {
-      "w": 36,
-      "h": 38,
-      "floating": true
+      "w": 40,
+      "h": 40,
+      "floating": false
     },
     "chrono_arbiter": {
-      "w": 48,
-      "h": 46,
+      "w": 52,
+      "h": 48,
       "floating": true
+    },
+    "boss_xing_warden": {
+      "w": 56,
+      "h": 54,
+      "floating": false
+    },
+    "boss_blight_root": {
+      "w": 58,
+      "h": 56,
+      "floating": true
+    },
+    "boss_gilded_null": {
+      "w": 58,
+      "h": 56,
+      "floating": false
+    },
+    "boss_the_eraser": {
+      "w": 64,
+      "h": 62,
+      "floating": true
+    },
+    "boss_beach_warden": {
+      "w": 56,
+      "h": 54,
+      "floating": false
+    },
+    "boss_marsh_blight": {
+      "w": 58,
+      "h": 56,
+      "floating": true
+    },
+    "boss_volcano_null": {
+      "w": 58,
+      "h": 56,
+      "floating": false
+    },
+    "boss_ice_cave_null": {
+      "w": 58,
+      "h": 56,
+      "floating": false
     }
   }
 }

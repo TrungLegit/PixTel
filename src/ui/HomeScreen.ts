@@ -16,6 +16,7 @@ import { MailboxClient } from "../net/mailboxClient";
 import { GameGatewayClient } from "../net/gameGatewayClient";
 import type { GameServerSummary } from "../net/protocol";
 import { renderPixtelLogo } from "./pixelLogo";
+import { escapeHtml, renderPixelIcon } from "./pixelUiKit";
 
 const LAST_NAME_KEY = "pixtel_last_player_name";
 
@@ -159,6 +160,7 @@ export class HomeScreenUI {
 
     // Restore last entered name if present (automatically purge profane legacy names!)
     this._cleanAndRestoreStoredName();
+    this._decorateButtons();
 
     document.getElementById("btn-home-random-name")?.addEventListener("click", () => {
       sfx.unlock();
@@ -811,7 +813,7 @@ export class HomeScreenUI {
         this.game.saveSys.save(saved);
       }
       this.continueBtn.classList.remove("hidden");
-      this.continueBtn.textContent = `▶ TIẾP TỤC: ${savedName} (${cls.vnName} · LV.${saved.player.level})`;
+      this.continueBtn.innerHTML = `${renderPixelIcon("spark", 16)}<span>▶ TIẾP TỤC: ${escapeHtml(savedName)} (${escapeHtml(cls.vnName)} · LV.${saved.player.level})</span>`;
       if (!this.nameInput.value.trim() && savedName) {
         this.nameInput.value = savedName;
         this.game.pendingPlayerName = savedName;
@@ -845,6 +847,19 @@ export class HomeScreenUI {
 
   hide() {
     this.root.classList.add("hidden");
+  }
+
+  private _decorateButtons() {
+    const setBtn = (id: string, icon: Parameters<typeof renderPixelIcon>[0], size: number, label: string) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = `${renderPixelIcon(icon, size)}<span>${label}</span>`;
+    };
+    setBtn("btn-home-random-name", "spark", 12, "NGẪU NHIÊN");
+    setBtn("btn-home-next-class", "sword", 16, "TIẾP TỤC → CHỌN CLASS");
+    setBtn("btn-home-watch-story", "film", 14, "XEM PHIM CỐT TRUYỆN MỞ ĐẦU");
+    setBtn("btn-home-select-server", "compass", 14, "CHỌN MÁY CHỦ");
+    setBtn("btn-home-tutorial", "book", 14, "CẨM NANG TÂN THỦ [H]");
+    setBtn("btn-home-admin", "shield", 14, "ADMIN DASHBOARD");
   }
 
   private _tick(dt: number) {

@@ -22,22 +22,35 @@
     <div id="hud-layer" class="hidden">
       <!-- Left Vertical Stack: Hero Panel -> Co-op Party -> Guided Beginner Banner (Zero center screen occlusion) -->
       <div class="hud-left-stack">
-        <!-- Top-Left Hero Panel -->
-        <div class="hud-panel hud-top-left">
-          <div class="hud-hero-row">
-            <div id="hud-class-badge" class="hud-class-badge">Vệ Binh Lăng Kính · LV.1</div>
-            <div id="hud-gold" class="hud-gold">30 G</div>
+        <!-- Top-Left Hero RPG Status Plate -->
+        <div class="hud-panel pixel-panel hud-top-left">
+          <div class="hud-plate-top">
+            <div class="hud-avatar-frame">
+              <canvas id="hud-hero-avatar" width="36" height="36" aria-label="Chân dung anh hùng"></canvas>
+              <span id="hud-level-pill" class="hud-level-pill">LV.1</span>
+            </div>
+            <div class="hud-plate-bars">
+              <div class="hud-hero-row">
+                <div id="hud-class-badge" class="hud-class-badge">Vệ Binh Lăng Kính · LV.1</div>
+                <div class="hud-hero-right">
+                  <div id="hud-weapon-mini" class="item-well hud-weapon-mini" title="Vũ khí đang trang bị">
+                    <canvas id="hud-weapon-mini-cv" width="24" height="24"></canvas>
+                  </div>
+                  <div id="hud-gold" class="hud-gold">30 G</div>
+                </div>
+              </div>
+              <div class="px-bar hp-bar">
+                <div id="hud-hp-fill" class="px-bar-fill"></div>
+                <span id="hud-hp-text" class="px-bar-lbl">HP 155/155</span>
+              </div>
+              <div class="px-bar xp-bar">
+                <div id="hud-xp-fill" class="px-bar-fill"></div>
+                <span id="hud-xp-text" class="px-bar-lbl">XP 0/90</span>
+              </div>
+            </div>
           </div>
           <div id="hud-session-badge" class="hud-session-badge">GUEST · KHÔNG LƯU VĨNH VIỄN</div>
           <div id="hud-downed-banner" class="hud-downed-banner hidden"></div>
-          <div class="px-bar hp-bar">
-            <div id="hud-hp-fill" class="px-bar-fill"></div>
-            <span id="hud-hp-text" class="px-bar-lbl">HP 155/155</span>
-          </div>
-          <div class="px-bar xp-bar">
-            <div id="hud-xp-fill" class="px-bar-fill"></div>
-            <span id="hud-xp-text" class="px-bar-lbl">XP 0/90</span>
-          </div>
           <div class="hud-meta-row">
             <span id="hud-biome">THỊ TRẤN KHỞI NGUYÊN (SAFE)</span>
           </div>
@@ -71,32 +84,38 @@
         <div id="hud-boss-lock-tag" class="boss-lock-tag hidden">🔒 LÃNH ĐỊA PHONG ẤN — KHÔNG THỂ THOÁT</div>
       </div>
 
-      <!-- Top-Right 2-Row Toolbar + Minimap + Quest Tracker -->
+      <!-- Top-Right 2-Row Pixel Action Dock + Minimap + Quest Tracker -->
       <div class="hud-top-right">
         <div class="hud-toolbar">
           <div class="hud-toolbar-row hud-toolbar-row-primary">
-            <button id="hud-btn-bag" class="hud-mini-btn" title="Túi đồ [I / B]">I·TÚI</button>
-            <button id="hud-btn-map" class="hud-mini-btn" title="Bản đồ thế giới [M]">M·MAP</button>
-            <button id="hud-btn-quest" class="hud-mini-btn" title="Nhiệm vụ & Biên Niên Sử [J]">J·SỔ</button>
-            <button id="hud-btn-mail" class="hud-mini-btn hud-mail-btn" style="color:#5ef2ff;border-color:#5ef2ff" title="Hòm Thư & Nhận Thưởng [L]">✉ THƯ [L]<span id="hud-mail-badge" class="hud-mail-badge hidden">0</span></button>
-            <button id="hud-btn-gacha" class="hud-mini-btn" style="color:#ffe066;border-color:#ff99cc" title="Rương Gacha Theo Mùa [G]">G·GACHA</button>
-            <button id="hud-btn-coop" class="hud-mini-btn" style="color:#44ee88;border-color:#44ee88" title="Tổ Đội Co-op Online 2–4 Người [P]">P·COOP</button>
-            <button id="hud-btn-help" class="hud-mini-btn" style="color:#ffe066;border-color:#ffe066" title="Cẩm Nang Tân Thủ, Combo & 9 Nguyên Tố [H / F1]">H·HDẪN</button>
+            <button id="hud-btn-bag" class="hud-mini-btn hud-dock-btn" data-touch-target title="Túi đồ [I / B]">TÚI [I]</button>
+            <button id="hud-btn-map" class="hud-mini-btn hud-dock-btn" data-touch-target title="Bản đồ thế giới [M]">MAP [M]</button>
+            <button id="hud-btn-quest" class="hud-mini-btn hud-dock-btn" data-touch-target title="Nhiệm vụ & Biên Niên Sử [J]">SỔ [J]</button>
+            <button id="hud-btn-mail" class="hud-mini-btn hud-dock-btn hud-mail-btn" data-touch-target style="color:#5ef2ff;border-color:#5ef2ff" title="Hòm Thư & Nhận Thưởng [L]">THƯ [L]<span id="hud-mail-badge" class="hud-mail-badge hidden">0</span></button>
+            <button id="hud-btn-gacha" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#ffe066;border-color:#ff99cc" title="Rương Gacha Theo Mùa [G]">GACHA [G]</button>
+            <button id="hud-btn-coop" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#44ee88;border-color:#44ee88" title="Tổ Đội Co-op Online 2–4 Người [P]">COOP [P]</button>
           </div>
           <div class="hud-toolbar-row hud-toolbar-row-system">
-            <button id="hud-btn-hud" class="hud-mini-btn" title="Thu gọn / Hiện đầy đủ HUD chiến đấu [V]">👁 HUD [V]</button>
-            <button id="hud-btn-fs" class="hud-mini-btn" title="Bật / Tắt Toàn màn hình [F11]">⛶ F11</button>
-            <button id="hud-btn-touch" class="hud-mini-btn" title="Bật/Tắt nút cảm ứng Mobile">📱</button>
+            <button id="hud-btn-hud" class="hud-mini-btn hud-sys-btn" data-touch-target title="Thu gọn / Hiện đầy đủ HUD chiến đấu [V]">HUD [V]</button>
+            <button id="hud-btn-fs" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật / Tắt Toàn màn hình [F11]">F11</button>
+            <button id="hud-btn-touch" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật/Tắt nút cảm ứng Mobile">📱</button>
             <span id="hud-save-sync-state" class="hud-save-sync-state" role="status" aria-label="Chỉ lưu trong phiên" title="Chỉ lưu trong phiên">◇</span>
-            <button id="hud-btn-save" class="hud-mini-btn" title="Lưu tạm trong phiên Guest; đăng nhập để lưu vĩnh viễn">LƯU TẠM</button>
-            <button id="hud-btn-mute" class="hud-mini-btn" title="Bật/Tắt âm thanh">SFX</button>
-            <button id="hud-btn-pause" class="hud-mini-btn" title="Tạm dừng [ESC]">ESC</button>
+            <button id="hud-btn-save" class="hud-mini-btn hud-sys-btn" data-touch-target title="Lưu tạm trong phiên Guest; đăng nhập để lưu vĩnh viễn">LƯU TẠM</button>
+            <button id="hud-btn-mute" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật/Tắt âm thanh">SFX</button>
+            <button id="hud-btn-help" class="hud-mini-btn hud-sys-btn" data-touch-target style="color:#ffe066;border-color:#ffe066" title="Cẩm Nang Tân Thủ, Combo & 9 Nguyên Tố [H / F1]">? WIKI [H]</button>
+            <button id="hud-btn-pause" class="hud-mini-btn hud-sys-btn" data-touch-target title="Tạm dừng [ESC]">ESC</button>
           </div>
         </div>
         <div id="hud-perf-overlay" class="hud-panel hud-perf-overlay hidden" aria-live="off"></div>
-        <div class="minimap-wrap" title="Nhấn để mở Bản Đồ Thế Giới [M]">
-          <canvas id="minimap-canvas" width="108" height="108"></canvas>
-          <span class="minimap-tag">BẢN ĐỒ [M]</span>
+        <div id="hud-minimap-wrap" class="minimap-wrap pixel-panel" title="Nhấn để mở Bản Đồ Thế Giới [M]">
+          <div class="minimap-bezel">
+            <span class="minimap-dir mm-n" aria-hidden="true">N</span>
+            <span class="minimap-dir mm-e" aria-hidden="true">E</span>
+            <span class="minimap-dir mm-s" aria-hidden="true">S</span>
+            <span class="minimap-dir mm-w" aria-hidden="true">W</span>
+            <canvas id="minimap-canvas" width="108" height="108"></canvas>
+          </div>
+          <div id="hud-minimap-tag" class="minimap-tag">BẢN ĐỒ [M]</div>
         </div>
         <button id="hud-objective-guide" class="hud-panel objective-guide hidden" title="Nhấn để mở Bản Đồ Thế Giới [M]">
           <span id="hud-guide-arrow" class="guide-arrow" aria-hidden="true">➤</span>
@@ -245,8 +264,13 @@
     <!-- SCREEN: HOME / TITLE & HERO NAMING (STEP 1 OF NEW GAME) -->
     <div id="screen-home" class="overlay-screen home-screen">
       <canvas id="home-bg-canvas" class="home-bg-canvas" width="480" height="270"></canvas>
-      <div class="home-card">
+      <div class="home-card pixel-window">
+        <span class="rune-clasp rune-tl" aria-hidden="true"></span>
+        <span class="rune-clasp rune-tr" aria-hidden="true"></span>
+        <span class="rune-clasp rune-bl" aria-hidden="true"></span>
+        <span class="rune-clasp rune-br" aria-hidden="true"></span>
         <div class="title-header">
+          <div class="runic-step-badge">✦ BƯỚC 1/3 · CỔNG TRIỆU HỒI AETHEL-16</div>
           <canvas
             id="pixtel-home-logo"
             class="pixel-logo-canvas home-logo-canvas"
@@ -263,12 +287,12 @@
 
         <div id="home-room-invite-banner" class="coop-invite-banner hidden"></div>
 
-        <div class="home-name-panel">
+        <div class="home-name-panel pixel-panel">
           <label for="home-name-input" class="home-name-label">✦ TÊN NHÂN VẬT (HIỂN THỊ TRONG GAME, CỐT TRUYỆN &amp; CO-OP)</label>
           <div class="home-name-row">
             <input
               id="home-name-input"
-              class="home-name-input"
+              class="home-name-input pixel-inset"
               type="text"
               maxlength="16"
               placeholder="Nhập tên chiến binh... (VD: Aetherion)"
@@ -280,13 +304,13 @@
           <div id="home-name-hint" class="home-name-hint">Nhập tên anh hùng của bạn (1–16 ký tự), rồi chọn Class để bắt đầu!</div>
         </div>
 
-        <div class="home-account-panel">
+        <div class="home-account-panel pixel-panel">
           <div class="home-account-heading">🔐 TÀI KHOẢN NGƯỜI CHƠI</div>
           <div id="home-account-status" class="home-account-status" role="status">Khách — tiến trình chỉ tạm thời trong phiên này, không lưu vĩnh viễn.</div>
           <div id="home-account-form" class="home-account-form">
-            <input id="home-account-username" class="home-account-input" type="text" minlength="3" maxlength="20" placeholder="Tên tài khoản (3–20 ký tự · dùng đăng nhập hoặc đăng ký)" autocomplete="username" spellcheck="false" />
-            <input id="home-account-email" class="home-account-input" type="email" maxlength="254" placeholder="Email (bắt buộc khi đăng ký để lấy lại mật khẩu)" autocomplete="email" />
-            <input id="home-account-password" class="home-account-input" type="password" minlength="10" maxlength="128" placeholder="Mật khẩu (10–128 ký tự)" autocomplete="current-password" />
+            <input id="home-account-username" class="home-account-input pixel-inset" type="text" minlength="3" maxlength="20" placeholder="Tên tài khoản (3–20 ký tự · dùng đăng nhập hoặc đăng ký)" autocomplete="username" spellcheck="false" />
+            <input id="home-account-email" class="home-account-input pixel-inset" type="email" maxlength="254" placeholder="Email (bắt buộc khi đăng ký để lấy lại mật khẩu)" autocomplete="email" />
+            <input id="home-account-password" class="home-account-input pixel-inset" type="password" minlength="10" maxlength="128" placeholder="Mật khẩu (10–128 ký tự)" autocomplete="current-password" />
             <div class="home-account-aux">
               <button id="btn-account-forgot" class="home-account-link" type="button">Quên mật khẩu?</button>
               <button id="btn-account-resend" class="px-btn sm hidden" type="button">Gửi lại email xác nhận</button>
@@ -297,7 +321,7 @@
             </div>
           </div>
           <div id="home-recovery-form" class="home-account-form hidden">
-            <input id="home-recovery-password" class="home-account-input" type="password" minlength="10" maxlength="128" placeholder="Nhập mật khẩu mới (10–128 ký tự)" autocomplete="new-password" />
+            <input id="home-recovery-password" class="home-account-input pixel-inset" type="password" minlength="10" maxlength="128" placeholder="Nhập mật khẩu mới (10–128 ký tự)" autocomplete="new-password" />
             <div class="home-account-buttons">
               <button id="btn-account-cancel-recovery" class="px-btn sm" type="button">HỦY</button>
               <button id="btn-account-save-password" class="px-btn sm primary" type="button">LƯU MẬT KHẨU MỚI</button>
@@ -308,7 +332,7 @@
           <div id="home-server-panel" class="home-server-panel hidden">
             <label for="home-server-select">🌐 MÁY CHỦ CÔNG CỘNG</label>
             <div class="home-server-controls">
-              <select id="home-server-select" class="px-input"></select>
+              <select id="home-server-select" class="px-input pixel-inset"></select>
               <button id="btn-home-server-refresh" class="px-btn sm" type="button" aria-label="Làm mới danh sách máy chủ">↻</button>
               <button id="btn-home-server-connect" class="px-btn sm primary" type="button">CHỌN SERVER &amp; TIẾP TỤC</button>
             </div>
@@ -318,13 +342,13 @@
         </div>
 
         <div class="home-actions">
-          <button id="btn-home-continue" class="px-btn good big hidden" type="button">▶ TIẾP TỤC PHIÊU LƯU</button>
-          <button id="btn-home-next-class" class="px-btn primary big home-cta-btn" type="button">⚔ TIẾP TỤC → CHỌN CLASS</button>
+          <button id="btn-home-continue" class="px-btn good big cta-start hidden" type="button">▶ TIẾP TỤC PHIÊU LƯU</button>
+          <button id="btn-home-next-class" class="px-btn primary big home-cta-btn cta-start" type="button">⚔ TIẾP TỤC → CHỌN CLASS</button>
           <div class="home-sub-actions">
-            <button id="btn-home-watch-story" class="px-btn" style="border-color:#c478ff;color:#e0b8ff" type="button">🎬 XEM PHIM CỐT TRUYỆN MỞ ĐẦU</button>
-            <button id="btn-home-select-server" class="px-btn" style="border-color:#5ef2ff;color:#5ef2ff" type="button">🌐 CHỌN MÁY CHỦ</button>
-            <button id="btn-home-tutorial" class="px-btn" style="border-color:#ffe066;color:#ffe066" type="button">📖 CẨM NANG TÂN THỦ [H]</button>
-            <a id="btn-home-admin" class="px-btn hidden" href="./admin.html" target="_blank" rel="noopener" style="border-color:#ff88d1;color:#ff88d1;text-decoration:none">🛡 ADMIN DASHBOARD</a>
+            <button id="btn-home-watch-story" class="px-btn home-aux-btn" type="button">XEM PHIM CỐT TRUYỆN MỞ ĐẦU</button>
+            <button id="btn-home-select-server" class="px-btn home-aux-btn" type="button">CHỌN MÁY CHỦ</button>
+            <button id="btn-home-tutorial" class="px-btn home-aux-btn" type="button">CẨM NANG TÂN THỦ [H]</button>
+            <a id="btn-home-admin" class="px-btn home-admin-btn hidden" href="./admin.html" target="_blank" rel="noopener" style="border-color:#ff88d1;color:#ff88d1;text-decoration:none">🛡 ADMIN DASHBOARD</a>
           </div>
         </div>
       </div>
@@ -332,8 +356,9 @@
 
     <!-- SCREEN: CLASS SELECT / TITLE / CLASS ALTAR -->
     <div id="screen-class-select" class="overlay-screen hidden">
-      <div class="class-select-box">
+      <div class="class-select-box pixel-window">
         <div class="title-header">
+          <div id="class-step-badge" class="runic-step-badge class-step-badge">✦ BƯỚC 3/3 · BÀN THỜ CHỌN LỚP NHÂN VẬT</div>
           <canvas
             id="pixtel-logo"
             class="pixel-logo-canvas"
@@ -361,9 +386,9 @@
         </div>
         <div class="title-actions">
           <button id="btn-back-home" class="px-btn big">← ĐỔI TÊN / TRANG CHỦ</button>
-          <button id="btn-continue-save" class="px-btn good big hidden">▶ TIẾP TỤC PHIÊU LƯU (SAVE)</button>
-          <button id="btn-start-adventure" class="px-btn primary big">BẮT ĐẦU PHIÊU LƯU MỚI</button>
-          <button id="btn-open-tutorial" class="px-btn big" style="border-color:#ffe066;color:#ffe066">📖 HƯỚNG DẪN TÂN THỦ & COMBO [H]</button>
+          <button id="btn-continue-save" class="px-btn good big cta-start hidden">▶ TIẾP TỤC PHIÊU LƯU (SAVE)</button>
+          <button id="btn-start-adventure" class="px-btn primary big cta-start">BẮT ĐẦU PHIÊU LƯU MỚI</button>
+          <button id="btn-open-tutorial" class="px-btn big" style="border-color:#ffe066;color:#ffe066">HƯỚNG DẪN TÂN THỦ & COMBO [H]</button>
           <button id="btn-close-class-select" class="px-btn big hidden">ĐÓNG</button>
         </div>
       </div>

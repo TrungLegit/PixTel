@@ -1,0 +1,1539 @@
+/* =========================================================================
+   PIXTEL — Wave 2 Areas 7–9 Redesign Stylesheet
+   Strict 16-Bit Pixel RPG Aesthetics (Zero backdrop-filter, Zero soft blur)
+   Covers:
+   - Area 7: [J] Chronicle Tome & Quest Journal (#modal-journal)
+   - Area 8: JRPG NPC Dialogue Box & Guild Quest Board (#modal-dialogue)
+   - Area 9: Merchant Mira Shop Slots & Backpack Upgrades (#modal-dialogue)
+   ========================================================================= */
+
+/* -------------------------------------------------------------------------
+   Shared Modal Shell Hardening (16-bit Crisp Surfaces & Custom Scrollbar)
+   ------------------------------------------------------------------------- */
+#modal-journal,
+#modal-dialogue {
+  background: rgba(5, 4, 12, 0.84);
+}
+
+#modal-journal .modal-box,
+#modal-dialogue .modal-box {
+  width: min(900px, 95vw);
+  max-width: 96vw;
+  max-height: 92vh;
+  max-height: 92dvh;
+  padding: 12px 14px;
+  gap: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+#modal-journal .modal-header,
+#modal-dialogue .modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 4px 8px;
+  border-bottom: 2px solid #485485;
+  box-shadow: 0 2px 0 0 #070610;
+  flex-shrink: 0;
+}
+
+#journal-body,
+#dialogue-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 6px 6px 2px;
+  gap: 9px;
+  scrollbar-width: thin;
+  scrollbar-color: #465385 #080712;
+}
+
+#journal-body::-webkit-scrollbar,
+#dialogue-body::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+#journal-body::-webkit-scrollbar-track,
+#dialogue-body::-webkit-scrollbar-track {
+  background: #080712;
+  border-left: 1px solid #222742;
+}
+
+#journal-body::-webkit-scrollbar-thumb,
+#dialogue-body::-webkit-scrollbar-thumb {
+  background: #35416b;
+  border: 2px solid #080712;
+  box-shadow:
+    inset 1px 1px 0 0 #8fa3dc,
+    inset -1px -1px 0 0 #1b213a;
+}
+
+#journal-body::-webkit-scrollbar-thumb:hover,
+#dialogue-body::-webkit-scrollbar-thumb:hover {
+  background: #485b94;
+  box-shadow:
+    inset 1px 1px 0 0 #5ef2ff,
+    inset -1px -1px 0 0 #1e2b4d;
+}
+
+/* Crisp 0-blur stepped .item-well override inside modals */
+#modal-journal .item-well,
+#modal-dialogue .item-well {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  background: #090a16;
+  border: 2px solid var(--tier-color, #4a5682);
+  box-shadow:
+    inset 2px 2px 0 0 #03040a,
+    inset -2px -2px 0 0 rgba(160, 184, 240, 0.14),
+    0 0 0 1px #05040c;
+}
+
+#modal-journal .item-well.tier-1,
+#modal-dialogue .item-well.tier-1,
+#modal-dialogue .item-well.rarity-common {
+  background: #0d101d;
+  border-color: var(--tier-1);
+  box-shadow: inset 2px 2px 0 0 #05060d, inset -2px -2px 0 0 #232a42, 0 0 0 1px #05040c;
+}
+
+#modal-journal .item-well.tier-2,
+#modal-dialogue .item-well.tier-2,
+#modal-dialogue .item-well.rarity-uncommon {
+  background: #091813 !important;
+  border-color: var(--tier-2);
+  box-shadow: inset 2px 2px 0 0 #040c08, inset -2px -2px 0 0 #1c4a34, 0 0 0 1px #05040c;
+}
+
+#modal-journal .item-well.tier-3,
+#modal-dialogue .item-well.tier-3,
+#modal-dialogue .item-well.rarity-rare {
+  background: #091727 !important;
+  border-color: var(--tier-3);
+  box-shadow: inset 2px 2px 0 0 #040b14, inset -2px -2px 0 0 #184966, 0 0 0 1px #05040c;
+}
+
+#modal-journal .item-well.tier-4,
+#modal-dialogue .item-well.tier-4,
+#modal-dialogue .item-well.rarity-epic {
+  background: #190d2a !important;
+  border-color: var(--tier-4);
+  box-shadow: inset 2px 2px 0 0 #090412, inset -2px -2px 0 0 #4d227a, 0 0 0 1px #05040c;
+}
+
+#modal-journal .item-well.tier-5,
+#modal-dialogue .item-well.tier-5,
+#modal-dialogue .item-well.rarity-legendary {
+  background: #231807 !important;
+  border-color: var(--tier-5);
+  box-shadow: inset 2px 2px 0 0 #0d0802, inset -2px -2px 0 0 #6b4c14, 0 0 0 1px #05040c;
+}
+
+#modal-dialogue .item-well.rarity-cursed {
+  background: #240a14 !important;
+  border-color: #ff476a;
+  box-shadow: inset 2px 2px 0 0 #0f0308, inset -2px -2px 0 0 #66172d, 0 0 0 1px #05040c;
+}
+
+/* Crisp 0-blur pixel cards inside Areas 7-9 */
+#modal-journal .pixel-card,
+#modal-dialogue .pixel-card {
+  box-shadow:
+    inset 0 0 0 1px #0a0916,
+    inset 0 2px 0 0 rgba(210, 225, 255, 0.1),
+    inset 0 -2px 0 0 rgba(4, 3, 10, 0.72),
+    2px 2px 0 0 #05040c;
+}
+
+#modal-journal .section-hdr,
+#modal-dialogue .section-hdr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #5ef2ff;
+  border-bottom: 2px solid #2e3659;
+  padding: 4px 2px 4px;
+  margin-top: 4px;
+  text-shadow: 1px 1px 0 #05040c;
+}
+
+/* Shared RPG Reward Badges */
+.j-rewards-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed #2e3657;
+}
+
+.j-rewards-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #9ba8cf;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.j-reward-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #0d0e1d;
+  border: 1px solid #3c4670;
+  box-shadow: inset 1px 1px 0 0 #05050d;
+  font-variant-numeric: tabular-nums;
+}
+
+.j-reward-badge.reward-gold {
+  color: #ffe066;
+  border-color: #947221;
+  background: #1b160a;
+}
+
+.j-reward-badge.reward-xp {
+  color: #5ef2ff;
+  border-color: #256e87;
+  background: #0b1924;
+}
+
+#modal-journal .reward-item-pill,
+#modal-dialogue .reward-item-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e9f4ff;
+  background: #101626;
+  border: 1px solid var(--tier-color, #44ee88);
+  box-shadow: inset 1px 1px 0 0 #06080f, 1px 1px 0 0 #05040c;
+  text-decoration: none;
+  cursor: help;
+}
+
+#modal-journal .reward-item-pill:hover,
+#modal-dialogue .reward-item-pill:hover {
+  border-color: #ffffff;
+  filter: brightness(1.12);
+}
+
+.reward-tier-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  line-height: 1.2;
+}
+
+/* =========================================================================
+   AREA 7: [J] CHRONICLE TOME & QUEST JOURNAL (#modal-journal)
+   ========================================================================= */
+#modal-journal .modal-box {
+  background-color: #131126;
+  background-image:
+    linear-gradient(90deg, #ffe066 0, #ffe066 3px, transparent 3px),
+    linear-gradient(180deg, #ffe066 0, #ffe066 3px, transparent 3px),
+    linear-gradient(270deg, #ffe066 0, #ffe066 3px, transparent 3px),
+    linear-gradient(0deg, #ffe066 0, #ffe066 3px, transparent 3px),
+    linear-gradient(90deg, rgba(255, 224, 102, 0.08) 0, rgba(255, 224, 102, 0.08) 4px, transparent 4px),
+    linear-gradient(180deg, #1d1a38 0%, #111022 100%);
+  background-size:
+    4px 4px,
+    4px 4px,
+    4px 4px,
+    4px 4px,
+    100% 100%,
+    100% 100%;
+  background-position:
+    top 3px left 3px,
+    bottom 3px right 3px,
+    top 3px right 3px,
+    bottom 3px left 3px,
+    0 0,
+    0 0;
+  background-repeat: no-repeat;
+  border: 2px solid #8a6c34;
+  box-shadow:
+    inset 0 0 0 2px #0b0a18,
+    inset 2px 2px 0 1px rgba(255, 224, 102, 0.16),
+    inset -2px -2px 0 1px rgba(4, 3, 10, 0.8),
+    0 0 0 2px #05040c,
+    5px 5px 0 0 #040309;
+}
+
+.j-tome-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffe066;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-shadow: 1px 1px 0 #05040c;
+}
+
+/* Bookmark Folder Tabs */
+.j-book-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 2px 4px 0;
+  border-bottom: 2px solid #ffe066;
+  margin-bottom: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.j-book-tabs .pixel-book-tab {
+  background: #131228;
+  border-color: #464e7a;
+  color: #a9b6de;
+  padding: 7px 11px 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  margin-bottom: 0;
+  border-bottom: 2px solid transparent;
+  box-shadow: inset 0 2px 0 0 rgba(180, 200, 255, 0.1);
+}
+
+.j-book-tabs .pixel-book-tab:hover {
+  background: #1c1a38;
+  color: #ffffff;
+  border-color: #7c8fd0;
+}
+
+.j-book-tabs .pixel-book-tab.active {
+  background: #1b1a36;
+  color: #ffe066;
+  border-color: #ffe066;
+  border-bottom: 2px solid #1b1a36;
+  margin-bottom: -2px;
+  padding-top: 9px;
+  padding-bottom: 8px;
+  z-index: 3;
+  box-shadow:
+    inset 0 2px 0 0 rgba(255, 224, 102, 0.3),
+    2px 0 0 0 #05040c;
+}
+
+.j-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  height: 16px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: #0d0e1e;
+  border: 1px solid #444f7c;
+  color: #dbe6ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.pixel-book-tab.active .j-tab-count {
+  border-color: #c9a63a;
+  color: #ffe066;
+  background: #29220e;
+}
+
+/* Ledger Page Body under Bookmark Tabs */
+.j-ledger-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #1b1a36;
+  border: 2px solid #464f80;
+  border-top: none;
+  padding: 10px 11px;
+  box-shadow:
+    inset 0 2px 0 0 rgba(255, 224, 102, 0.08),
+    inset 0 -2px 0 0 rgba(5, 4, 12, 0.72),
+    2px 2px 0 0 #05040c;
+}
+
+/* Filter Chips */
+#modal-journal .j-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+#modal-journal .pixel-chip {
+  padding: 4px 9px;
+  font-size: 12px;
+  background: #121327;
+  border-color: #3f4a75;
+  color: #b5c3e8;
+}
+
+#modal-journal .pixel-chip.active {
+  background: #19445e;
+  border-color: #5ef2ff;
+  color: #ffffff;
+  box-shadow: inset 0 2px 0 0 rgba(94, 242, 255, 0.28), 2px 2px 0 0 #05040c;
+}
+
+#modal-journal .pixel-chip.jfilter-main.active {
+  background: #3d2f11;
+  border-color: #ffe066;
+  color: #ffe066;
+}
+
+#modal-journal .pixel-chip.jfilter-side.active {
+  background: #123c4e;
+  border-color: #4be8ff;
+  color: #d6fbff;
+}
+
+#modal-journal .pixel-chip.jfilter-bounty.active {
+  background: #2f1847;
+  border-color: #c266ff;
+  color: #f0d6ff;
+}
+
+.j-chip-count {
+  padding: 0 5px;
+  font-size: 10.5px;
+  background: #0a0b17;
+  border: 1px solid currentColor;
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quest Cards in Journal */
+#modal-journal .j-quest-card {
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: #15142b;
+  border: 2px solid #444f7c;
+}
+
+#modal-journal .j-quest-card.qcat-main {
+  border-color: #9e7d2c;
+}
+
+#modal-journal .j-quest-card.qcat-side {
+  border-color: #2f7b96;
+}
+
+#modal-journal .j-quest-card.qcat-bounty {
+  border-color: #7945a8;
+}
+
+#modal-journal .j-quest-card.state-completable {
+  border-color: #44ee88;
+  background: #12211c;
+}
+
+#modal-journal .j-quest-card.state-completed {
+  border-color: #354759;
+  background: #121524;
+  opacity: 0.88;
+}
+
+#modal-journal .j-quest-card.state-locked {
+  border-color: #323650;
+  background: #101020;
+  opacity: 0.78;
+}
+
+.quest-meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #7eeeff;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #272c4a;
+}
+
+.quest-meta-left {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quest-lvl-pill {
+  padding: 0 5px;
+  font-size: 10px;
+  color: #ffe066;
+  background: #29210c;
+  border: 1px solid #8a6c22;
+}
+
+.j-giver-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffe066;
+  background: #141225;
+  border: 1px solid #4d456e;
+  padding: 1px 6px;
+}
+
+#modal-journal .quest-card-top,
+#modal-dialogue .quest-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.j-quest-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.j-quest-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f4f7ff;
+  text-shadow: 1px 1px 0 #05040c;
+}
+
+/* Category Ribbons */
+#modal-journal .quest-tag,
+#modal-dialogue .quest-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 6px;
+  margin-right: 2px;
+  letter-spacing: 0.4px;
+  border: 1px solid #8a73c9;
+  box-shadow: 1px 1px 0 0 #05040c;
+}
+
+#modal-journal .quest-tag.main,
+#modal-dialogue .quest-tag.main {
+  background: #3d2e0f;
+  border-color: #ffe066;
+  color: #ffe066;
+}
+
+#modal-journal .quest-tag.side-chain,
+#modal-dialogue .quest-tag.side-chain {
+  background: #103242;
+  border-color: #4be8ff;
+  color: #4be8ff;
+}
+
+#modal-journal .quest-tag.side,
+#modal-dialogue .quest-tag.side {
+  background: #2b1844;
+  border-color: #c266ff;
+  color: #e6b8ff;
+}
+
+.j-state-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  background: #0b0c18;
+  white-space: nowrap;
+}
+
+.j-state-pill.ready {
+  color: #44ee88;
+  background: #0d2418;
+}
+
+.j-state-pill.done {
+  color: #8fe8b4;
+  background: #112119;
+}
+
+.j-state-pill.active {
+  color: #5ef2ff;
+  background: #0d202e;
+}
+
+/* Glowing 3px Left Chroma Accent Lore Quote */
+#modal-journal .quest-lore-quote {
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: #cfd9f7;
+  font-style: italic;
+  margin: 2px 0;
+  padding: 5px 9px;
+  background: #101225;
+  border: 1px solid #262c4a;
+  border-left: 3px solid var(--q-accent, #4be8ff);
+  box-shadow: inset 3px 0 0 0 rgba(75, 232, 255, 0.14);
+}
+
+#modal-journal .qcat-main .quest-lore-quote {
+  --q-accent: #ffe066;
+  box-shadow: inset 3px 0 0 0 rgba(255, 224, 102, 0.18);
+}
+
+#modal-journal .qcat-bounty .quest-lore-quote {
+  --q-accent: #c266ff;
+  box-shadow: inset 3px 0 0 0 rgba(194, 102, 255, 0.18);
+}
+
+/* Pixel Objective Checklist */
+.j-obj-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  background: #0d0e1d;
+  border: 1px solid #2b3357;
+}
+
+#modal-journal .j-obj {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.5px;
+  color: #cad4f0;
+}
+
+.j-obj-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.j-obj-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.j-obj-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #090a14;
+  border: 1px solid #485685;
+  color: #6b7aa8;
+  flex-shrink: 0;
+}
+
+#modal-journal .j-obj.done {
+  color: #55f59d;
+}
+
+#modal-journal .j-obj.done .j-obj-check {
+  background: #102e1d;
+  border-color: #44ee88;
+  color: #55f59d;
+}
+
+.j-obj-count {
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tab 2: Lore Prologue, Tablets & Boss Codex */
+.lore-prologue-card {
+  padding: 10px 12px;
+  border-color: #ffe066 !important;
+  background: #15142b !important;
+}
+
+.lore-prologue-hdr {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffe066;
+  font-weight: 800;
+  font-size: 14px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #3c3420;
+}
+
+.lore-p {
+  margin: 5px 0;
+  font-size: 12.5px;
+  color: #dce5ff;
+  line-height: 1.5;
+}
+
+.j-progress-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 10px;
+  background: #111226;
+  border: 2px solid #3c4875;
+}
+
+.j-progress-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #dbe6ff;
+}
+
+.lore-tablet-card {
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-left-width: 4px !important;
+}
+
+.lore-tablet-card.is-locked {
+  background: #101120 !important;
+  border-color: #323857 !important;
+  opacity: 0.84;
+}
+
+.lore-tablet-card.is-focused {
+  background: #201c3a !important;
+  border-color: #ffe066 !important;
+}
+
+.lore-tablet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lore-chapter {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+
+.lore-author {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffe066;
+}
+
+.boss-codex-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.boss-codex-card {
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-color: #b8334e !important;
+  background: #1a1220 !important;
+}
+
+.boss-codex-hint {
+  margin-top: auto;
+  padding: 5px 7px;
+  background: #0d1d16;
+  border: 1px solid #286e4b;
+  font-size: 11.5px;
+  color: #6df7ab;
+  line-height: 1.4;
+}
+
+/* Tab 3: Cutscenes Cinema */
+.cs-cinema-banner {
+  padding: 9px 11px;
+  border-color: #8f54db !important;
+  background: #17122b !important;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#modal-journal .cs-journal-card {
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-left-width: 4px !important;
+}
+
+#modal-journal .cs-journal-card.is-locked {
+  background: #111122 !important;
+  border-color: #353b59 !important;
+  opacity: 0.78;
+}
+
+/* Tab 4: Chronicle, Trials, Titles & Auras */
+.chronicle-goal-card {
+  padding: 9px 11px;
+  border-color: #4be8ff !important;
+  background: #111c2b !important;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trial-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.trial-card {
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.aura-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid #ffffff;
+  flex-shrink: 0;
+}
+
+.chronicle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* =========================================================================
+   AREA 8: JRPG NPC DIALOGUE BOX & GUILD QUEST BOARD (#modal-dialogue)
+   ========================================================================= */
+#modal-dialogue .modal-box {
+  background-color: #131227;
+  border-color: #5b6ca3;
+}
+
+.dlg-header-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.dlg-title-name {
+  font-size: 15px;
+  font-weight: 800;
+  text-shadow: 1px 1px 0 #05040c;
+}
+
+.dlg-title-role {
+  font-size: 12px;
+  color: #b4c2e8;
+  font-weight: 600;
+}
+
+/* Hero Dialogue Stage */
+#modal-dialogue .npc-dialogue-hero {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 12px 10px 8px;
+  background: #0d0e1c;
+  border: 2px solid #3c4775;
+  box-shadow:
+    inset 0 2px 0 0 rgba(180, 204, 255, 0.1),
+    inset 0 -2px 0 0 #05040c,
+    2px 2px 0 0 #05040c;
+}
+
+.dlg-portrait-pedestal {
+  width: 84px !important;
+  height: 84px !important;
+  min-width: 84px;
+  min-height: 84px;
+  align-self: center;
+  background: #0a0915 !important;
+  border: 2px solid var(--npc-accent, #ffe066) !important;
+  box-shadow:
+    inset 2px 2px 0 0 #03040a,
+    inset -2px -2px 0 0 rgba(255, 255, 255, 0.12),
+    0 0 0 2px #05040c,
+    2px 2px 0 0 #040309 !important;
+}
+
+#modal-dialogue .npc-portrait-cv {
+  width: 80px;
+  height: 80px;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+}
+
+.dlg-speech-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-top: 12px;
+}
+
+.dlg-npc-nameplate {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  z-index: 2;
+  max-width: calc(100% - 20px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #14172e;
+}
+
+.dlg-nameplate-role {
+  font-weight: 600;
+  color: #cfe0ff;
+  font-size: 11px;
+}
+
+#modal-dialogue .npc-speech {
+  position: relative;
+  flex: 1;
+  background: #14152c;
+  border: 2px solid #53639c;
+  box-shadow:
+    inset 0 0 0 1px #080914,
+    inset 2px 2px 0 0 rgba(180, 205, 255, 0.1),
+    2px 2px 0 0 #05040c;
+  padding: 17px 24px 12px 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #f4f7ff;
+  cursor: pointer;
+}
+
+.dlg-advance-tri {
+  position: absolute;
+  right: 9px;
+  bottom: 6px;
+  font-size: 11px;
+  line-height: 1;
+  color: #ffe066;
+  text-shadow: 1px 1px 0 #05040c;
+  animation: dlgTriBlink 0.9s steps(2, end) infinite;
+  pointer-events: none;
+}
+
+@keyframes dlgTriBlink {
+  0%, 49% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  50%, 100% {
+    opacity: 0.35;
+    transform: translateY(2px);
+  }
+}
+
+.dlg-forge-cta {
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 13.5px;
+}
+
+/* Guild Commission / Quest Board Cards inside DialogueModal */
+#modal-dialogue .dlg-quest-card {
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #17162e;
+  border: 2px solid #495688;
+}
+
+#modal-dialogue .dlg-quest-card.state-completable {
+  border-color: #44ee88;
+  background: #12241c;
+}
+
+#modal-dialogue .dlg-quest-card.state-available {
+  border-color: #ffe066;
+  background: #1b192e;
+}
+
+.dlg-quest-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dlg-quest-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+  font-weight: 900;
+  border: 2px solid #ffe066;
+  background: #2e200e;
+  color: #ffe066;
+  box-shadow: inset 1px 1px 0 0 rgba(255, 255, 255, 0.25), 2px 2px 0 0 #05040c;
+  flex-shrink: 0;
+}
+
+.dlg-quest-seal.seal-completable {
+  background: #164028;
+  border-color: #55f59d;
+  color: #55f59d;
+}
+
+.dlg-quest-seal.seal-active {
+  background: #12293b;
+  border-color: #5ef2ff;
+  color: #5ef2ff;
+}
+
+#modal-dialogue .quest-speech {
+  padding: 6px 9px;
+  background: #0f1021;
+  border: 1px solid #2b3357;
+  border-left: 3px solid #5ef2ff;
+  font-size: 13px;
+  line-height: 1.48;
+  color: #e4ecff;
+  font-style: italic;
+}
+
+.dlg-quest-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+#modal-dialogue .badge-active {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #5ef2ff;
+  background: #0e1e2c;
+  border: 2px solid #35809e;
+  box-shadow: inset 1px 1px 0 0 #050a12;
+}
+
+/* =========================================================================
+   AREA 9: MERCHANT MIRA SHOP (#modal-dialogue)
+   ========================================================================= */
+.shop-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #111428;
+  border: 2px solid #4d628c;
+}
+
+.shop-status-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  background: #090b17;
+  border: 2px solid #3f4b78;
+  box-shadow: inset 1px 1px 0 0 #04050c;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #dbe6ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-stat-pill.gold-pill {
+  border-color: #9e7824;
+  background: #191408;
+}
+
+.shop-gold-val {
+  color: #ffe066;
+  font-size: 13.5px;
+}
+
+.shop-stat-pill.bag-pill {
+  border-color: #2f7d99;
+  background: #091721;
+}
+
+.shop-bag-val {
+  color: #5ef2ff;
+  font-size: 13.5px;
+}
+
+.shop-stat-pill.bag-pill.is-near-full {
+  border-color: #ffaa33;
+  background: #241908;
+}
+
+.shop-stat-pill.bag-pill.is-near-full .shop-bag-val {
+  color: #ffcc55;
+}
+
+.shop-stat-pill.bag-pill.is-full {
+  border-color: #ff476a;
+  background: #290e17;
+}
+
+.shop-stat-pill.bag-pill.is-full .shop-bag-val {
+  color: #ff6682;
+}
+
+.shop-bag-warn-tag {
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+  background: #b82843;
+  border: 1px solid #ff889e;
+}
+
+.shop-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+#modal-dialogue .shop-cat-hdr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #ffe066;
+  padding: 4px 2px 3px;
+  border-bottom: 1px solid #2d3559;
+  margin-top: 4px;
+}
+
+/* Backpack Upgrades T1..T4 */
+#modal-dialogue .backpack-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+#modal-dialogue .backpack-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  background: #15142a;
+  border: 2px solid #464e7a;
+}
+
+#modal-dialogue .backpack-card.next {
+  background: #181a36;
+  border-color: #ffe066;
+}
+
+#modal-dialogue .backpack-card.owned {
+  background: #10241b;
+  border-color: #3a9964;
+  opacity: 0.92;
+}
+
+#modal-dialogue .backpack-card.locked {
+  background: #101020;
+  border-color: #303552;
+  opacity: 0.68;
+}
+
+#modal-dialogue .bp-icon-cv {
+  background: transparent;
+  border: none;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.bp-head-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+#modal-dialogue .bp-name {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+#modal-dialogue .bp-desc {
+  font-size: 11px;
+  color: #b7c2e2;
+  line-height: 1.35;
+}
+
+.bp-act {
+  flex-shrink: 0;
+}
+
+#modal-dialogue .bp-owned-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #55f59d;
+  background: #0d2618;
+  border: 1px solid #44ee88;
+  white-space: nowrap;
+}
+
+#modal-dialogue .bp-lock-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #9ba5c4;
+  background: #0d0e1c;
+  border: 1px solid #353b59;
+  white-space: nowrap;
+}
+
+/* RPG Item Shop Grid & Cards */
+#modal-dialogue .shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#modal-dialogue .shop-item,
+#modal-dialogue .shop-item.rarity-common,
+#modal-dialogue .shop-item.rarity-uncommon,
+#modal-dialogue .shop-item.rarity-rare,
+#modal-dialogue .shop-item.rarity-epic,
+#modal-dialogue .shop-item.rarity-cursed,
+#modal-dialogue .shop-item.rarity-legendary {
+  background: #16162d !important;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+}
+
+#modal-dialogue .shop-item-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.shop-item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.shop-item-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+#modal-dialogue .shop-desc {
+  font-size: 11.5px;
+  color: #b7c4e6;
+  line-height: 1.38;
+}
+
+.shop-class-tag {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 0 5px;
+  background: #0b0c18;
+  border: 1px solid currentColor;
+}
+
+#modal-dialogue .shop-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #2e3659;
+}
+
+.shop-meta-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.shop-owned-pill,
+.shop-sell-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  background: #0c0d1b;
+  border: 1px solid #353d63;
+  color: #b8c5e8;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-owned-pill b {
+  color: #ffffff;
+}
+
+.shop-sell-pill {
+  color: #f5d47a;
+  border-color: #5c4b22;
+}
+
+/* Tactile Buy / Sell Buttons (Affordable vs Insufficient Gold contrast) */
+.shop-buy-btn,
+.shop-sell-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#modal-dialogue .px-btn.good.is-affordable {
+  background: linear-gradient(180deg, #27995d 0%, #17613b 100%);
+  border-color: #ffe066;
+  color: #fffde6;
+  box-shadow:
+    inset 0 2px 0 0 rgba(255, 250, 195, 0.36),
+    inset 0 -3px 0 0 rgba(6, 30, 16, 0.72),
+    0 0 0 1px #05040c,
+    2px 2px 0 0 #040309;
+}
+
+#modal-dialogue .px-btn.good.is-affordable:hover {
+  background: linear-gradient(180deg, #31b870 0%, #1e7a4a 100%);
+  border-color: #ffffff;
+}
+
+#modal-dialogue .px-btn.disabled.is-unaffordable,
+#modal-dialogue .backpack-card .px-btn.disabled {
+  background: #1b131c;
+  border-color: #6b3847;
+  color: #a67e8b;
+  box-shadow: inset 2px 2px 0 0 #0d080e;
+  opacity: 0.92;
+  cursor: not-allowed;
+}
+
+.shop-sell-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 9px;
+  background: #121022;
+  border: 2px solid #8a5165;
+  box-shadow: inset 0 0 0 1px #080710, 2px 2px 0 0 #05040c;
+}
+
+/* =========================================================================
+   MOBILE & LANDSCAPE RESPONSIVENESS (max-width: 760px & max-height: 540px)
+   ========================================================================= */
+@media (max-width: 760px) {
+  #modal-journal .modal-box,
+  #modal-dialogue .modal-box {
+    width: 97vw !important;
+    max-width: 98vw;
+    padding: 8px 9px;
+  }
+
+  .j-book-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    padding: 0 0 6px;
+  }
+
+  .j-book-tabs .pixel-book-tab,
+  .j-book-tabs .pixel-book-tab.active {
+    margin-bottom: 0;
+    padding: 8px 8px;
+    justify-content: center;
+    text-align: center;
+    border-bottom: 2px solid #464e7a;
+  }
+
+  .j-book-tabs .pixel-book-tab.active {
+    border-color: #ffe066;
+    border-bottom: 2px solid #ffe066;
+  }
+
+  .j-ledger-page {
+    border-top: 2px solid #464f80;
+    padding: 8px;
+  }
+
+  .boss-codex-grid,
+  .trial-grid,
+  .chronicle-grid,
+  #modal-dialogue .backpack-shop-grid,
+  #modal-dialogue .shop-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #modal-dialogue .npc-dialogue-hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .dlg-portrait-pedestal {
+    align-self: center;
+  }
+
+  .dlg-npc-nameplate {
+    position: static;
+    align-self: flex-start;
+    margin-bottom: -2px;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .dlg-speech-wrap {
+    padding-top: 0;
+  }
+
+  .shop-status-strip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .shop-status-actions {
+    width: 100%;
+  }
+
+  .shop-status-actions .px-btn {
+    flex: 1 1 140px;
+  }
+}
+
+@media (max-height: 540px) {
+  #modal-journal .modal-box,
+  #modal-dialogue .modal-box {
+    max-height: 95vh;
+    max-height: 95dvh;
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  #modal-dialogue .npc-dialogue-hero {
+    flex-direction: row;
+    align-items: center;
+    padding: 8px;
+    gap: 9px;
+  }
+
+  .dlg-portrait-pedestal {
+    width: 68px !important;
+    height: 68px !important;
+    min-width: 68px;
+    min-height: 68px;
+  }
+
+  #modal-dialogue .npc-portrait-cv {
+    width: 64px;
+    height: 64px;
+  }
+
+  #modal-dialogue .npc-speech {
+    padding: 12px 22px 9px 10px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 760px), (max-height: 540px), (pointer: coarse) {
+  #btn-close-journal,
+  #btn-close-dialogue,
+  #modal-journal .pixel-book-tab,
+  #modal-journal .pixel-chip,
+  #modal-journal [data-replay-scene],
+  #modal-journal [data-select-title],
+  #modal-journal [data-select-aura],
+  #modal-dialogue .shop-buy-btn,
+  #modal-dialogue .shop-sell-btn,
+  #modal-dialogue [data-buy],
+  #modal-dialogue [data-buy-backpack],
+  #modal-dialogue [data-sell-uid],
+  #modal-dialogue [data-accept],
+  #modal-dialogue [data-turnin],
+  #modal-dialogue [data-action] {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  #btn-close-journal,
+  #btn-close-dialogue {
+    min-width: 44px;
+  }
+}

@@ -1,0 +1,1229 @@
+/* =========================================================================
+   PIXTEL — Pre-Game (Areas 1–2), Core HUD, Action Dock, Minimap (Areas 3–6)
+   & Complete DOM HP Bar Text Alignment Redesign (Aethel-16 Palette)
+   ========================================================================= */
+
+/* -------------------------------------------------------------------------
+   AREA 1: Bước 1/3 — Aethel-16 Ancient Rune Terminal (#screen-home)
+   ------------------------------------------------------------------------- */
+#screen-home .home-card.pixel-window {
+  position: relative;
+  width: min(700px, 95vw);
+  max-height: 95vh;
+  padding: 16px 22px 18px;
+  border: 3px solid #5ef2ff;
+  background-color: #0b0d1e;
+  background-image:
+    linear-gradient(90deg, #ffe066 0, #ffe066 4px, transparent 4px),
+    linear-gradient(180deg, #ffe066 0, #ffe066 4px, transparent 4px),
+    linear-gradient(270deg, #ffe066 0, #ffe066 4px, transparent 4px),
+    linear-gradient(0deg, #ffe066 0, #ffe066 4px, transparent 4px),
+    linear-gradient(180deg, rgba(24, 30, 60, 0.94) 0%, rgba(10, 12, 26, 0.96) 100%);
+  background-size: 5px 5px, 5px 5px, 5px 5px, 5px 5px, 100% 100%;
+  background-position: top 4px left 4px, bottom 4px right 4px, top 4px right 4px, bottom 4px left 4px, 0 0;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 0 0 2px #070814,
+    inset 0 2px 0 2px rgba(94, 242, 255, 0.18),
+    inset 0 -3px 0 2px rgba(4, 3, 10, 0.85),
+    0 0 0 3px #05040c,
+    6px 6px 0 0 #040309;
+}
+
+#screen-home .rune-clasp {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+#screen-home .rune-tl {
+  top: -3px;
+  left: -3px;
+  border-top: 3px solid #ffe066;
+  border-left: 3px solid #ffe066;
+}
+
+#screen-home .rune-tr {
+  top: -3px;
+  right: -3px;
+  border-top: 3px solid #ffe066;
+  border-right: 3px solid #ffe066;
+}
+
+#screen-home .rune-bl {
+  bottom: -3px;
+  left: -3px;
+  border-bottom: 3px solid #ffe066;
+  border-left: 3px solid #ffe066;
+}
+
+#screen-home .rune-br {
+  bottom: -3px;
+  right: -3px;
+  border-bottom: 3px solid #ffe066;
+  border-right: 3px solid #ffe066;
+}
+
+.runic-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 11px;
+  margin-bottom: 4px;
+  background: linear-gradient(180deg, #1b2247 0%, #10142e 100%);
+  border: 2px solid #ffe066;
+  color: #ffe885;
+  font-family: var(--font-pixel);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  text-shadow: 1px 1px 0 #05040c;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    2px 2px 0 0 #040309;
+}
+
+#screen-home .home-name-panel.pixel-panel,
+#screen-home .home-account-panel.pixel-panel {
+  width: 100%;
+  background: linear-gradient(180deg, #12162d 0%, #0d1022 100%);
+  border: 2px solid #3f4d7d;
+  box-shadow:
+    inset 0 0 0 1px #080914,
+    inset 0 2px 0 0 rgba(160, 190, 255, 0.1),
+    3px 3px 0 0 #040309;
+}
+
+#screen-home .home-name-input.pixel-inset,
+#screen-home .home-account-input.pixel-inset,
+#screen-home #home-server-select.pixel-inset {
+  background: #060813;
+  border: 2px solid #47578f;
+  color: #f4f7ff;
+  font-family: var(--font-ui);
+  box-shadow:
+    inset 2px 2px 0 0 #020309,
+    inset -1px -1px 0 0 rgba(130, 160, 235, 0.16),
+    0 1px 0 0 #03040a;
+}
+
+#screen-home .home-name-input.pixel-inset {
+  border-color: #5ef2ff;
+  padding: 8px 12px;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+
+#screen-home .home-name-input.pixel-inset:focus,
+#screen-home .home-account-input.pixel-inset:focus,
+#screen-home #home-server-select.pixel-inset:focus {
+  outline: none;
+  border-color: #ffe066;
+  box-shadow:
+    inset 2px 2px 0 0 #020309,
+    0 0 0 2px rgba(255, 224, 102, 0.28);
+}
+
+#screen-home #btn-home-random-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+#screen-home .home-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#screen-home #btn-home-continue.cta-start,
+#screen-home #btn-home-next-class.cta-start,
+#screen-class-select #btn-start-adventure.cta-start,
+#screen-class-select #btn-continue-save.cta-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 18px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-shadow: 1px 1px 0 #05040c;
+  box-shadow:
+    inset 0 2px 0 0 rgba(255, 255, 255, 0.36),
+    inset 0 -4px 0 0 rgba(6, 12, 22, 0.68),
+    0 0 0 2px #05040c,
+    4px 4px 0 0 #040309;
+}
+
+#screen-home #btn-home-next-class.cta-start,
+#screen-class-select #btn-start-adventure.cta-start {
+  background: linear-gradient(180deg, #218fbf 0%, #15628a 58%, #104969 100%);
+  border: 2px solid #7cf4ff;
+  color: #ffffff;
+}
+
+#screen-home #btn-home-next-class.cta-start:hover:not(:disabled),
+#screen-class-select #btn-start-adventure.cta-start:hover:not(:disabled) {
+  background: linear-gradient(180deg, #28a8de 0%, #1b78a6 100%);
+  border-color: #ffffff;
+  box-shadow:
+    inset 0 2px 0 0 rgba(255, 255, 255, 0.45),
+    inset 0 -4px 0 0 rgba(6, 12, 22, 0.62),
+    0 0 0 2px #05040c,
+    0 0 12px rgba(94, 242, 255, 0.45);
+}
+
+#screen-home #btn-home-continue.cta-start,
+#screen-class-select #btn-continue-save.cta-start {
+  background: linear-gradient(180deg, #2a9762 0%, #1a6946 58%, #144d35 100%);
+  border: 2px solid #ffe066;
+  color: #fffde6;
+}
+
+#screen-home #btn-home-continue.cta-start:hover:not(:disabled),
+#screen-class-select #btn-continue-save.cta-start:hover:not(:disabled) {
+  background: linear-gradient(180deg, #33b576 0%, #207d54 100%);
+  border-color: #ffffff;
+}
+
+#screen-home .home-sub-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+#screen-home .home-aux-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 11.5px;
+  line-height: 1.2;
+  text-align: center;
+  flex: initial;
+}
+
+#screen-home #btn-home-watch-story {
+  border-color: #c478ff;
+  color: #ebd0ff;
+}
+
+#screen-home #btn-home-select-server {
+  border-color: #5ef2ff;
+  color: #a6f8ff;
+}
+
+#screen-home #btn-home-tutorial {
+  border-color: #ffe066;
+  color: #fff0a8;
+}
+
+#screen-home .home-admin-btn {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* -------------------------------------------------------------------------
+   AREA 2: Bước 3/3 — Class Select RPG Hero Cards (#screen-class-select)
+   ------------------------------------------------------------------------- */
+#screen-class-select .class-select-box.pixel-window {
+  border: 3px solid #8d7a4e;
+  background-color: #0d0e1c;
+  box-shadow:
+    inset 0 0 0 2px #070814,
+    inset 0 2px 0 2px rgba(255, 224, 102, 0.14),
+    0 0 0 3px #05040c,
+    5px 5px 0 0 #040309;
+}
+
+#screen-class-select .class-step-badge {
+  margin-bottom: 2px;
+}
+
+#screen-class-select .class-card {
+  position: relative;
+  background: linear-gradient(180deg, #1b1c36 0%, #121226 100%);
+  border: 2px solid #444d7a;
+  box-shadow:
+    inset 0 0 0 1px #090814,
+    inset 0 2px 0 0 rgba(215, 228, 255, 0.1),
+    3px 3px 0 0 #05040c;
+  transition: transform 80ms steps(2), border-color 100ms linear, box-shadow 100ms linear;
+}
+
+#screen-class-select .class-card:hover {
+  border-color: var(--accent, #5ef2ff);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1px var(--accent, #5ef2ff),
+    0 0 12px color-mix(in srgb, var(--accent, #5ef2ff) 32%, transparent),
+    4px 4px 0 0 #05040c;
+}
+
+#screen-class-select .class-card.selected {
+  border-color: var(--accent, #5ef2ff);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent, #5ef2ff) 16%, #1f203d) 0%,
+    #15142b 100%
+  );
+  box-shadow:
+    inset 0 0 0 2px var(--accent, #5ef2ff),
+    0 0 14px color-mix(in srgb, var(--accent, #5ef2ff) 40%, transparent),
+    4px 4px 0 0 #05040c;
+}
+
+.class-selected-ribbon {
+  display: none;
+  position: absolute;
+  top: -2px;
+  right: 8px;
+  z-index: 3;
+  padding: 1px 6px;
+  background: var(--accent, #5ef2ff);
+  color: #06060e;
+  border: 1px solid #05040c;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  box-shadow: 2px 2px 0 #05040c;
+}
+
+#screen-class-select .class-card.selected .class-selected-ribbon {
+  display: inline-block;
+}
+
+#screen-class-select .class-sprite-cv {
+  background: #0b0c18;
+  border: 2px solid #596599;
+  box-shadow:
+    inset 2px 2px 0 #04050c,
+    0 0 0 1px #05040c;
+}
+
+#screen-class-select .class-card.selected .class-sprite-cv {
+  border-color: var(--accent, #5ef2ff);
+}
+
+/* Mini Arcade CRT Bezel */
+#screen-class-select .class-fx-box {
+  position: relative;
+  padding: 3px;
+  background: linear-gradient(180deg, #272c4d 0%, #171a30 100%);
+  border: 2px solid #5b6799;
+  box-shadow:
+    inset 0 0 0 2px #070812,
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    2px 2px 0 0 #05040c;
+}
+
+#screen-class-select .class-fx-box::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.16) 0 1px,
+    transparent 1px 3px
+  );
+}
+
+#screen-class-select .class-fx-cv {
+  border: 1px solid #2e3556;
+  background: #0b0c18;
+}
+
+#screen-class-select .fx-tag {
+  top: 5px;
+  right: 6px;
+  z-index: 2;
+  background: #0c0e1d;
+  border: 1px solid var(--accent, #5ef2ff);
+  padding: 1px 5px;
+  font-family: var(--font-pixel);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  box-shadow: 1px 1px 0 #05040c;
+}
+
+/* Faceted Pixel Energy Gems (.stat-pip) */
+#screen-class-select .stat-pips {
+  gap: 4px;
+}
+
+#screen-class-select .stat-pip {
+  position: relative;
+  width: 17px;
+  height: 9px;
+  background: #0b0c19;
+  border: 1px solid #3c456e;
+  box-shadow: inset 1px 1px 0 #04050c;
+}
+
+#screen-class-select .stat-pip.on {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent, #5ef2ff) 82%, #ffffff) 0%,
+    var(--accent, #5ef2ff) 55%,
+    color-mix(in srgb, var(--accent, #5ef2ff) 55%, #070812) 100%
+  );
+  border-color: #ffffff;
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.7),
+    0 0 6px color-mix(in srgb, var(--accent, #5ef2ff) 50%, transparent);
+}
+
+#screen-class-select .stat-pip.on::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  width: 4px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+#screen-class-select .class-skills {
+  gap: 4px;
+  padding-top: 5px;
+}
+
+.class-skill-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.class-skill-line .pixel-keycap {
+  min-width: 34px;
+  height: 15px;
+  font-size: 9px;
+  padding: 0 4px;
+}
+
+.class-skill-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+#screen-class-select .title-actions {
+  align-items: center;
+  gap: 10px;
+}
+
+#screen-class-select .title-actions .px-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+}
+
+/* -------------------------------------------------------------------------
+   AREA 3: Top-Left RPG Status Plate + Complete DOM HP Bar Text Fix + Boss Bar
+   ------------------------------------------------------------------------- */
+#hud-layer .hud-left-stack {
+  width: 304px;
+  max-width: calc(50vw - 20px);
+}
+
+#hud-layer .hud-top-left {
+  padding: 8px 9px;
+}
+
+.hud-plate-top {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.hud-avatar-frame {
+  position: relative;
+  width: 42px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+#hud-hero-avatar {
+  display: block;
+  width: 36px;
+  height: 36px;
+  background: #080914;
+  border: 2px solid #7586bd;
+  box-shadow:
+    inset 1px 1px 0 #020308,
+    0 0 0 1px #05040c,
+    2px 2px 0 #040309;
+  image-rendering: pixelated;
+}
+
+.hud-level-pill {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-family: var(--font-pixel);
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  padding: 1px 2px;
+  background: #141936;
+  border: 1px solid #ffe066;
+  color: #ffe066;
+  text-shadow: 1px 1px 0 #05040c;
+  box-shadow: 1px 1px 0 #040309;
+  white-space: nowrap;
+}
+
+.hud-plate-bars {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#hud-layer .hud-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin-bottom: 0;
+}
+
+.hud-hero-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+#hud-weapon-mini.hud-weapon-mini {
+  width: 24px;
+  height: 24px;
+  padding: 1px;
+  background: #080914;
+  pointer-events: auto;
+}
+
+#hud-weapon-mini canvas {
+  width: 20px;
+  height: 20px;
+  display: block;
+  image-rendering: pixelated;
+}
+
+#hud-weapon-mini.unarmed {
+  border-color: #464e73;
+  opacity: 0.72;
+}
+
+#hud-layer .hud-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  background: #0d0c1c;
+  border: 1px solid #7a6124;
+  box-shadow: inset 1px 1px 0 #05040c;
+}
+
+/* DOM HP / XP / Boss Bar Text Alignment Lock (colors/bevels preserved!) */
+#hud-layer .px-bar {
+  box-sizing: border-box;
+  margin-bottom: 0;
+}
+
+#hud-layer .px-bar.hp-bar {
+  height: 18px;
+}
+
+#hud-layer .px-bar.xp-bar {
+  height: 16px;
+}
+
+#hud-layer .px-bar.boss-hp {
+  height: 20px;
+}
+
+#hud-layer .px-bar.boss-shield {
+  height: 18px;
+  margin-top: 4px;
+  margin-bottom: 0;
+}
+
+#hud-layer .px-bar .px-bar-lbl {
+  position: absolute;
+  inset: 0;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Boss Bar Header Row */
+#hud-layer .hud-boss-bar {
+  width: min(420px, calc(100vw - 24px));
+  padding: 7px 11px;
+}
+
+#hud-layer #hud-boss-name.boss-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: left;
+}
+
+#hud-layer #hud-boss-name.boss-name.is-compact {
+  font-size: 11.5px;
+}
+
+.boss-title-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ff6680;
+  text-shadow: 1px 1px 0 #07060d;
+}
+
+.boss-meta-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.boss-lv-pill,
+.boss-phase-pill {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2;
+  padding: 1px 5px;
+  background: #1d0c14;
+  border: 1px solid #75273b;
+  color: #ffe066;
+  white-space: nowrap;
+}
+
+.boss-phase-pill {
+  border-color: #ab3550;
+  color: #ff9cb0;
+}
+
+#hud-layer .toast-stack.boss-up {
+  top: 124px;
+}
+
+/* Party Box Truncation Fix */
+#hud-layer .hud-party-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hud-party-peer-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#hud-layer .hud-party-lv {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* -------------------------------------------------------------------------
+   AREA 4: Guided Beginner Practice Card (#hud-tutorial-banner)
+   ------------------------------------------------------------------------- */
+#hud-layer .tutorial-banner {
+  padding: 8px 10px;
+  gap: 5px;
+  border: 2px solid #44ee88;
+  background: linear-gradient(180deg, rgba(16, 22, 44, 0.96) 0%, rgba(11, 14, 28, 0.96) 100%);
+  box-shadow:
+    inset 0 0 0 1px #080a16,
+    inset 0 2px 0 0 rgba(68, 238, 136, 0.2),
+    3px 3px 0 0 #040309;
+}
+
+#hud-layer .tutorial-banner.warn-step {
+  border-color: #ffe066;
+  box-shadow:
+    inset 0 0 0 1px #080a16,
+    inset 0 2px 0 0 rgba(255, 224, 102, 0.24),
+    3px 3px 0 0 #040309;
+}
+
+.tut-banner-progress {
+  margin: 1px 0;
+}
+
+#hud-layer .tut-banner-btns .hud-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  font-size: 10.5px;
+}
+
+#hud-layer .tut-banner-main .tut-key-pill {
+  margin-left: 0;
+}
+
+/* -------------------------------------------------------------------------
+   AREA 5: Pixel Action Dock + System Micro-Cluster (.hud-toolbar)
+   ------------------------------------------------------------------------- */
+#hud-layer .hud-top-right {
+  max-width: 430px;
+}
+
+#hud-layer .hud-toolbar {
+  max-width: none;
+  width: auto;
+  gap: 4px;
+}
+
+#hud-layer .hud-toolbar-row-primary {
+  gap: 5px;
+}
+
+#hud-layer .hud-toolbar-row-system {
+  gap: 4px;
+  align-items: center;
+}
+
+#hud-layer .hud-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  background: linear-gradient(180deg, #212545 0%, #14172e 100%);
+  border: 2px solid #5a699e;
+  box-shadow:
+    inset 0 1px 0 0 rgba(215, 230, 255, 0.2),
+    inset 0 -2px 0 0 rgba(5, 4, 12, 0.6),
+    2px 2px 0 0 #05040c;
+  font-size: 11px;
+}
+
+#hud-layer .hud-dock-btn:hover {
+  border-color: #5ef2ff;
+  background: linear-gradient(180deg, #2b325c 0%, #1a2040 100%);
+}
+
+#hud-layer .hud-sys-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 25px;
+  padding: 2px 6px;
+  background: #121428;
+  border: 2px solid #444e78;
+  box-shadow:
+    inset 0 1px 0 0 rgba(195, 215, 255, 0.14),
+    2px 2px 0 0 #05040c;
+  font-size: 10.5px;
+}
+
+#hud-layer .hud-dock-btn .pixel-keycap,
+#hud-layer .hud-sys-btn .pixel-keycap,
+#hud-layer .tut-banner-btns .pixel-keycap {
+  height: 15px;
+  min-width: 15px;
+  padding: 0 4px;
+  font-size: 9px;
+}
+
+#hud-layer #hud-btn-save:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* -------------------------------------------------------------------------
+   AREA 6: Minimap Prism Compass / Radar Bezel (.minimap-wrap)
+   ------------------------------------------------------------------------- */
+#hud-layer .minimap-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 5px;
+  background: linear-gradient(180deg, #1d213b 0%, #111326 100%);
+  border: 2px solid #7586bd;
+  box-shadow:
+    inset 0 0 0 2px #090a15,
+    0 0 0 2px #05040c,
+    3px 3px 0 0 #040309;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.minimap-bezel {
+  position: relative;
+  padding: 9px;
+  background: #080914;
+  border: 2px solid #353f66;
+  box-shadow: inset 2px 2px 0 0 #020308;
+}
+
+.minimap-dir {
+  position: absolute;
+  font-family: var(--font-pixel);
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 1;
+  color: #93a6de;
+  text-shadow: 1px 1px 0 #040309;
+  pointer-events: none;
+}
+
+.minimap-dir.mm-n {
+  top: 1px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ff6b80;
+}
+
+.minimap-dir.mm-s {
+  bottom: 1px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.minimap-dir.mm-w {
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.minimap-dir.mm-e {
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+#hud-layer #minimap-canvas {
+  display: block;
+  width: 108px;
+  height: 108px;
+  border: 1px solid #48568a;
+  image-rendering: pixelated;
+}
+
+#hud-layer .minimap-tag {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 4px;
+  padding: 2px 6px;
+  background: #14172d;
+  border: 1px solid #596799;
+  color: #ffe066;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-shadow: 1px 1px 0 #040309;
+}
+
+#hud-layer .minimap-tag .pixel-keycap {
+  height: 14px;
+  min-width: 14px;
+  font-size: 8.5px;
+  padding: 0 3px;
+}
+
+/* -------------------------------------------------------------------------
+   RESPONSIVE BREAKPOINTS (960x540 Landscape · 390x844 Portrait · Touch)
+   ------------------------------------------------------------------------- */
+@media (max-width: 960px), (max-height: 540px) {
+  #screen-home .home-card.pixel-window {
+    padding: 12px 14px;
+  }
+
+  #hud-layer .hud-left-stack {
+    width: 204px;
+    max-width: calc(44vw - 10px);
+  }
+
+  #hud-layer .hud-top-left {
+    padding: 4px 6px;
+    max-height: 118px;
+  }
+
+  .hud-plate-top {
+    gap: 5px;
+    margin-bottom: 2px;
+  }
+
+  .hud-avatar-frame {
+    width: 32px;
+  }
+
+  #hud-hero-avatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  .hud-level-pill {
+    font-size: 8.5px;
+    padding: 0 2px;
+  }
+
+  .hud-plate-bars {
+    gap: 2px;
+  }
+
+  #hud-weapon-mini.hud-weapon-mini {
+    width: 20px;
+    height: 20px;
+  }
+
+  #hud-weapon-mini canvas {
+    width: 16px;
+    height: 16px;
+  }
+
+  #hud-layer .hud-gold {
+    font-size: 10.5px;
+    padding: 0 4px;
+  }
+
+  #hud-layer .px-bar.hp-bar {
+    height: 16px;
+  }
+
+  #hud-layer .px-bar.xp-bar {
+    height: 14px;
+  }
+
+  #hud-layer .px-bar .px-bar-lbl {
+    font-size: 9.5px;
+    padding: 0 4px;
+  }
+
+  #hud-layer .hud-top-right {
+    top: max(6px, env(safe-area-inset-top));
+    right: max(6px, env(safe-area-inset-right));
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 4px;
+    max-width: min(296px, calc(100vw - 210px));
+  }
+
+  #hud-layer .hud-toolbar {
+    width: auto;
+    max-width: 210px;
+    gap: 2px;
+  }
+
+  #hud-layer .hud-toolbar-row {
+    max-width: 100%;
+    flex-wrap: wrap;
+    overflow: visible;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+
+  #hud-layer #hud-save-sync-state {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  #hud-layer .hud-toolbar .pixel-keycap,
+  #hud-layer .hud-toolbar .hud-dock-lbl,
+  #hud-layer .hud-toolbar .hud-sys-lbl {
+    display: none;
+  }
+
+  #hud-layer .hud-dock-btn,
+  #hud-layer .hud-sys-btn {
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 3px;
+    font-size: 9px;
+    box-sizing: border-box;
+  }
+
+  #hud-layer .minimap-wrap {
+    padding: 3px;
+    flex-shrink: 0;
+  }
+
+  .minimap-bezel {
+    padding: 4px;
+  }
+
+  #hud-layer #minimap-canvas {
+    width: 58px;
+    height: 58px;
+  }
+
+  body.hud-compact #hud-layer #minimap-canvas {
+    width: 52px;
+    height: 52px;
+  }
+
+  #hud-layer .minimap-tag {
+    font-size: 8.5px;
+    padding: 1px 4px;
+    margin-top: 2px;
+  }
+
+  #hud-layer .minimap-tag .pixel-keycap {
+    display: none;
+  }
+
+  #hud-layer #hud-objective-guide {
+    top: auto;
+    bottom: 94px;
+    right: 194px;
+    left: auto;
+    max-width: 152px;
+  }
+
+  #hud-layer .hud-boss-bar {
+    top: 6px;
+    left: calc(50% - 50px);
+    transform: translateX(-50%);
+    width: min(306px, calc(100vw - 500px));
+    padding: 4px 8px;
+  }
+
+  #hud-layer .px-bar.boss-hp {
+    height: 18px;
+  }
+
+  #hud-layer .px-bar.boss-shield {
+    height: 16px;
+    margin-top: 3px;
+  }
+
+  #hud-layer #hud-boss-name.boss-name {
+    font-size: 11px;
+    margin-bottom: 3px;
+    gap: 5px;
+  }
+
+  .boss-lv-pill,
+  .boss-phase-pill {
+    font-size: 8.5px;
+    padding: 0 4px;
+  }
+
+  #hud-layer .toast-stack {
+    top: 6px;
+    left: calc(50% - 50px);
+    transform: translateX(-50%);
+    max-width: min(296px, calc(100vw - 500px));
+  }
+
+  #hud-layer .toast-stack.boss-up {
+    top: 118px;
+  }
+
+  #hud-layer #hud-tutorial-banner {
+    left: calc(50% - 50px);
+    transform: translateX(-50%);
+    top: 46px;
+    width: min(296px, calc(100vw - 500px));
+  }
+}
+
+@media (max-width: 760px) {
+  #hud-layer .hud-left-stack {
+    width: 184px;
+  }
+
+  #hud-layer .hud-top-right {
+    max-width: calc(100vw - 198px);
+  }
+}
+
+@media (max-width: 600px) {
+  #screen-home .home-sub-actions {
+    grid-template-columns: 1fr;
+  }
+
+  #screen-home .home-aux-btn {
+    min-height: 44px;
+  }
+}
+
+/* Narrow Portrait Phones (390x844) */
+@media (max-width: 520px) and (min-height: 600px) {
+  body.has-rotate-banner .mobile-rotate-banner {
+    top: 4px;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    justify-content: space-between;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  #hud-layer .hud-left-stack {
+    width: 180px;
+    max-width: none;
+  }
+
+  body.has-rotate-banner #hud-layer .hud-left-stack,
+  body.has-rotate-banner #hud-layer .hud-top-right {
+    top: 64px;
+  }
+
+  #hud-layer .hud-top-right {
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: calc(100vw - 196px);
+  }
+
+  #hud-layer .hud-toolbar {
+    max-width: 194px;
+  }
+
+  #hud-layer #hud-objective-guide {
+    top: 140px;
+    bottom: auto;
+    left: 6px;
+    right: auto;
+    max-width: 180px;
+  }
+
+  body.has-rotate-banner #hud-layer #hud-objective-guide {
+    top: 194px;
+  }
+
+  #hud-layer .game-chat.collapsed,
+  .game-chat.collapsed {
+    top: 196px;
+    left: 6px;
+    max-width: 180px;
+  }
+
+  body.has-rotate-banner #hud-layer .game-chat.collapsed,
+  body.has-rotate-banner .game-chat.collapsed {
+    top: 252px;
+  }
+
+  #hud-layer .hud-boss-bar {
+    top: 298px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100vw - 20px);
+    max-width: 370px;
+  }
+
+  body.has-rotate-banner #hud-layer .hud-boss-bar {
+    top: 356px;
+  }
+
+  #hud-layer .toast-stack {
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
+    top: 298px;
+  }
+
+  body.has-rotate-banner #hud-layer .toast-stack {
+    top: 356px;
+  }
+
+  #hud-layer .toast-stack.boss-up {
+    top: 408px;
+  }
+
+  body.has-rotate-banner #hud-layer .toast-stack.boss-up {
+    top: 466px;
+  }
+
+  #hud-layer #hud-tutorial-banner {
+    top: 340px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100vw - 20px);
+    max-width: 370px;
+    max-height: 118px;
+  }
+
+  body.has-rotate-banner #hud-layer #hud-tutorial-banner {
+    top: 398px;
+  }
+}
+
+/* Prevent iOS Safari input auto-zoom on Home/Login inputs */
+@media (max-width: 960px), (max-height: 540px), (pointer: coarse) {
+  #home-name-input,
+  #home-account-username,
+  #home-account-email,
+  #home-account-password,
+  #home-recovery-password,
+  #home-server-select {
+    font-size: 16px !important;
+  }
+}
+
+/* Minimum 44x44px interactive touch targets on mobile/coarse pointers */
+@media (max-width: 960px), (pointer: coarse) {
+  [data-touch-target],
+  #hud-layer .hud-mini-btn,
+  #hud-layer .tut-banner-btns button {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+  }
+}

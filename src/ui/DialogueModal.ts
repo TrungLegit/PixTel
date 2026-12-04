@@ -5,6 +5,7 @@ import {
   RARITY_INFO,
   canClassEquip,
   createItemInstance,
+  getItemTier,
   getTierBadge,
   resolveClassReward,
 } from "../data/items";
@@ -20,6 +21,7 @@ import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
 import { getApiBase, hasBackendApi } from "../config/api";
 import type { ItemCatalogOverride } from "../net/mailboxTypes";
+import { escapeHtml, renderPixelIcon, type PixelIconName } from "./pixelUiKit";
 
 const OVERRIDES_CACHE_TTL_MS = 15_000;
 let itemOverridesCache = new Map<string, ItemCatalogOverride>();
@@ -182,7 +184,7 @@ export async function syncItemCatalogOverrides(force = false): Promise<boolean> 
  * RPG NPC Dialogue Modal:
  * - Elder Elian: Accept / Turn-In Main & Bounty quests
  * - Blacksmith Kael: Launch Prism Forge + Mining Bounty quest
- * - Merchant Mira: Buy Potions & Materials + Sell / Quick-sell items
+ * - Merchant Mira: Buy Potions & Materials + Backpack Upgrades + Sell / Quick-sell items
  */
 export class DialogueModalUI {
   private game: PixTelOpenWorldGame;
@@ -199,6 +201,7 @@ export class DialogueModalUI {
     this.root = document.getElementById("modal-dialogue")!;
     this.titleEl = document.getElementById("dialogue-npc-title")!;
     this.bodyEl = document.getElementById("dialogue-body")!;
+    this.bodyEl.classList?.add("pixel-scrollbar");
 
     document.getElementById("btn-close-dialogue")!.addEventListener("click", () => {
       sfx.playUiClick();
@@ -308,15 +311,39 @@ export class DialogueModalUI {
   render() {
     this._stopTypewriter();
     const npc = TOWN_NPCS.find((n) => n.id === this.currentNpcId) ?? TOWN_NPCS[0];
-    this.titleEl.innerHTML = `<span style="color:${npc.accent}">${npc.name}</span> <small>— ${npc.role}</small>`;
+    const npcIcon: PixelIconName =
+      npc.kind === "blacksmith" ? "anvil" : npc.kind === "merchant" ? "coin" : "quest";
 
-    const heroName = sanitizePlayerName(this.game.player.name || this.game.pendingPlayerName, DEFAULT_HERO_NAME);
+    this.titleEl.innerHTML = `
+      <span class="dlg-header-title">
+        ${renderPixelIcon(npcIcon, 16)}
+        <span class="dlg-title-name" style="color:${npc.accent}">${escapeHtml(npc.name)}</span>
+        <small class="dlg-title-role">— ${escapeHtml(npc.role)}</small>
+      </span>
+    `;
+
+    const heroName = sanitizePlayerName(
+      this.game.player.name || this.game.pendingPlayerName,
+      DEFAULT_HERO_NAME
+    );
     const shouldType = this.animateGreetingOnce;
     this.animateGreetingOnce = false;
+
     let html = `
       <div class="npc-dialogue-hero">
-        <canvas class="npc-portrait-cv" id="dialogue-npc-portrait" width="68" height="68" style="border-color:${npc.accent}"></canvas>
-        <div class="npc-speech" id="dialogue-speech-box" title="Nhấn để hiện nhanh lời thoại">Chào <b style="color:#ffe066">${heroName}</b>! "<span id="dialogue-greeting-text">${shouldType ? "" : npc.greeting}</span>"</div>
+        <div class="pixel-slot dlg-portrait-pedestal" style="--tier-color:${npc.accent};--npc-accent:${npc.accent}">
+          <canvas class="npc-portrait-cv" id="dialogue-npc-portrait" width="84" height="84"></canvas>
+        </div>
+        <div class="dlg-speech-wrap">
+          <div class="pixel-nameplate dlg-npc-nameplate" style="border-color:${npc.accent};color:${npc.accent}">
+            <span>${escapeHtml(npc.name)}</span>
+            <span class="dlg-nameplate-role">— ${escapeHtml(npc.role)}</span>
+          </div>
+          <div class="npc-speech pixel-panel" id="dialogue-speech-box" title="Nhấn để hiện nhanh lời thoại">
+            Chào <b style="color:#ffe066">${escapeHtml(heroName)}</b>! "<span id="dialogue-greeting-text">${shouldType ? "" : escapeHtml(npc.greeting)}</span>"
+            <span class="dlg-advance-tri" aria-hidden="true">▼</span>
+          </div>
+        </div>
       </div>
     `;
 
@@ -324,32 +351,121 @@ export class DialogueModalUI {
     if (npc.kind === "blacksmith") {
       html += `
         <div class="npc-action-row">
-          <button class="px-btn primary" data-action="open-forge">✡ MỞ MA TRẬN LUYỆN KHÍ (Luyện Trận, Khảm Sắc & Chế Tạo)</button>
+          <button type="button" class="px-btn primary dlg-forge-cta" data-action="open-forge">
+            ${renderPixelIcon("anvil", 14)}
+            <span>MỞ MA TRẬN LUYỆN KHÍ (Luyện Trận, Khảm Sắc &amp; Chế Tạo)</span>
+          </button>
         </div>
       `;
     }
 
-    // Merchant Shop
+    // Merchant Mira Shop
     if (npc.kind === "merchant") {
-      html += `<div class="section-hdr">CỬA HÀNG VẬT PHẨM (Vàng hiện có: <b style="color:#ffe066">${this.game.inv.gold} G</b> · Kho đồ: <b style="color:#5ef2ff">${this.game.inv.bag.length}/${this.game.inv.bagCapacity} Ô</b>)</div>`;
+      const bagLen = this.game.inv.bag.length;
+      const bagCap = this.game.inv.bagCapacity;
+      const isFull = bagLen >= bagCap;
+      const isNearFull = !isFull && bagLen >= Math.max(1, bagCap - 4);
+      const bagStateCls = isFull ? "is-full" : isNearFull ? "is-near-full" : "";
+      const bagWarnBadge = isFull
+        ? `<span class="shop-bag-warn-tag">ĐẦY!</span>`
+        : isNearFull
+          ? `<span class="shop-bag-warn-tag" style="background:#8a5612;border-color:#ffe066">SẮP ĐẦY</span>`
+          : "";
+
+      html += `
+        <div class="pixel-panel shop-status-strip">
+          <div class="shop-status-metrics">
+            <div class="shop-stat-pill gold-pill">
+              ${renderPixelIcon("coin", 16)}
+              <span>VÀNG HIỆN CÓ:</span>
+              <b class="shop-gold-val">${this.game.inv.gold} G</b>
+            </div>
+            <div class="shop-stat-pill bag-pill ${bagStateCls}">
+              ${renderPixelIcon("bag", 16)}
+              <span>KHO ĐỒ:</span>
+              <b class="shop-bag-val">${bagLen}/${bagCap} Ô</b>
+              ${bagWarnBadge}
+            </div>
+          </div>
+          <div class="shop-status-actions">
+            <button type="button" class="px-btn sm warn" data-action="open-quicksell">
+              ${renderPixelIcon("coin", 12)} BÁN NHANH (ĐỒ DƯ)
+            </button>
+            <button type="button" class="px-btn sm ${this.shopSellView ? "primary" : ""}" data-action="toggle-shop-sell">
+              ${renderPixelIcon("bag", 12)} ${this.shopSellView ? "ẨN QUẦY BÁN LẺ" : `BÁN LẺ TẠI QUẦY (${bagLen})`}
+            </button>
+          </div>
+        </div>
+      `;
+
+      // Retail Sell View right under status strip when toggled ON
+      if (this.shopSellView) {
+        html += `<div class="shop-sell-drawer">`;
+        html += `<div class="shop-cat-hdr" style="margin-top:0;color:#ff8ea3">${renderPixelIcon("coin", 14)} Quầy Thu Mua — Bán Vật Phẩm Trong Túi Đồ (${bagLen}/${bagCap} Ô)</div>`;
+        if (bagLen === 0) {
+          html += `<div class="detail-empty">Túi đồ đang trống, chưa có vật phẩm để bán.</div>`;
+        } else {
+          html += `<div class="shop-grid">`;
+          for (const it of this.game.inv.bag) {
+            const def = ITEMS[it.defId];
+            if (!def) continue;
+            const unitSell = getEffectiveItemSellValue(it, false);
+            const tier = getItemTier(def);
+            const tInfo = getTierBadge(def);
+            const rColor = RARITY_INFO[def.rarity].color;
+            const enhTxt = it.enhanceLevel > 0 ? ` +${it.enhanceLevel}` : "";
+            const qtyTxt = it.qty > 1 ? ` · ×${it.qty}` : "";
+            html += `
+              <div class="pixel-card shop-item tier-${tier} rarity-${def.rarity}" data-review-uid="${it.uid}" style="border-color:${rColor}">
+                <div class="shop-item-top">
+                  <div class="item-well tier-${tier} rarity-${def.rarity}">
+                    <canvas class="px-item-icon" width="32" height="32" data-icon-def="${def.id}" data-icon-enh="${it.enhanceLevel}"></canvas>
+                  </div>
+                  <div class="shop-item-info">
+                    <div class="shop-item-title-row" style="color:${rColor}">
+                      <span class="tier-pill" style="color:${tInfo.color};background:${tInfo.bg}">${tInfo.badge}</span>
+                      <span>${escapeHtml(def.name)}${enhTxt}</span>
+                    </div>
+                    <div class="shop-desc">Giá thu mua: <b style="color:#ffe066">${unitSell}G</b>${qtyTxt}</div>
+                  </div>
+                </div>
+                <div class="shop-item-foot">
+                  <div class="shop-meta-pills">
+                    <span class="shop-owned-pill">Trong túi: <b>${it.qty}</b></span>
+                  </div>
+                  <button type="button" class="px-btn sm ${unitSell > 0 ? "warn" : "disabled"} shop-sell-btn" data-sell-uid="${it.uid}">${renderPixelIcon("coin", 12)} Bán 1 · +${unitSell}G</button>
+                </div>
+              </div>
+            `;
+          }
+          html += `</div>`;
+        }
+        html += `</div>`;
+      }
 
       // Backpack Expansion Upgrades (40 -> 50 -> 60 -> 70 -> 80 slots)
-      html += `<div class="shop-cat-hdr">🎒 Mở Rộng Balo Hành Trang (Tối đa 80 Ô)</div><div class="backpack-shop-grid">`;
+      html += `<div class="shop-cat-hdr">${renderPixelIcon("bag", 14)} Mở Rộng Balo Hành Trang (Tối đa 80 Ô)</div><div class="backpack-shop-grid">`;
       for (const bp of BACKPACK_UPGRADES) {
         const owned = this.game.inv.backpackTier >= bp.tier;
         const isNext = this.game.inv.backpackTier + 1 === bp.tier;
         const canBuy = isNext && this.game.inv.gold >= bp.price;
+        const bpVisualTier = Math.min(5, bp.tier + 1);
         const btn = owned
           ? `<span class="bp-owned-tag">✓ ĐÃ SỞ HỮU</span>`
           : isNext
-            ? `<button class="px-btn sm ${canBuy ? "good" : "disabled"}" data-buy-backpack="${bp.tier}">Mua · ${bp.price}G</button>`
-            : `<span class="bp-lock-tag">🔒 Cần Balo cấp ${bp.tier - 1}</span>`;
+            ? `<button type="button" class="px-btn sm ${canBuy ? "good is-affordable" : "disabled is-unaffordable"} shop-buy-btn" data-buy-backpack="${bp.tier}">${renderPixelIcon("coin", 12)} Mua · ${bp.price}G</button>`
+            : `<span class="bp-lock-tag">${renderPixelIcon("lock", 12)} Cần Balo cấp ${bp.tier - 1}</span>`;
         html += `
-          <div class="backpack-card ${owned ? "owned" : isNext ? "next" : "locked"}" style="border-color:${owned ? "#44ee88" : bp.color}">
-            <canvas class="bp-icon-cv" data-bp-icon="${bp.iconKey}" width="32" height="32"></canvas>
+          <div class="pixel-card backpack-card ${owned ? "owned" : isNext ? "next" : "locked"}" style="border-color:${owned ? "#44ee88" : bp.color}">
+            <div class="item-well tier-${bpVisualTier}" style="--tier-color:${owned ? "#44ee88" : bp.color}">
+              <canvas class="bp-icon-cv" data-bp-icon="${bp.iconKey}" width="32" height="32"></canvas>
+            </div>
             <div class="bp-info">
-              <div class="bp-name" style="color:${bp.color}">${bp.name}</div>
-              <div class="bp-desc">${bp.desc}</div>
+              <div class="bp-head-row">
+                <span class="tier-pill" style="color:${bp.color};background:#0b0d1b">T${bp.tier}</span>
+                <span class="bp-name" style="color:${bp.color}">${escapeHtml(bp.name)}</span>
+              </div>
+              <div class="bp-desc">${escapeHtml(bp.desc)}</div>
             </div>
             <div class="bp-act">${btn}</div>
           </div>
@@ -365,24 +481,27 @@ export class DialogueModalUI {
         return getEffectiveBuyPrice(def, ov) !== null;
       };
 
-      const groups: { title: string; ids: string[] }[] = [
+      const groups: { title: string; icon: PixelIconName; ids: string[] }[] = [
         {
           title: "Dược Phẩm Tiêu Thụ (Đa Tier)",
+          icon: "heart",
           ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "consumable" && isEnabledShopItem(id)),
         },
         {
           title: "Vũ Khí & Trang Bị",
+          icon: "sword",
           ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "equipment" && isEnabledShopItem(id)),
         },
         {
           title: "Nguyên Liệu Rèn",
+          icon: "anvil",
           ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "material" && isEnabledShopItem(id)),
         },
       ];
 
       for (const g of groups) {
         if (g.ids.length === 0) continue;
-        html += `<div class="shop-cat-hdr">${g.title}</div><div class="shop-grid">`;
+        html += `<div class="shop-cat-hdr">${renderPixelIcon(g.icon, 14)} ${g.title}</div><div class="shop-grid">`;
         for (const id of g.ids) {
           const def = ITEMS[id];
           if (!def) continue;
@@ -393,82 +512,47 @@ export class DialogueModalUI {
           const sellPrice = getEffectiveBaseSellPrice(def, ov);
           const owned = this.game.inv.countItem(id);
           const canAfford = this.game.inv.gold >= buyPrice;
+          const tier = getItemTier(def);
           const tInfo = getTierBadge(def);
+          const rColor = RARITY_INFO[def.rarity].color;
           const usable = def.category !== "equipment" || canClassEquip(def, this.game.player.classId);
           const classBadge =
             def.category === "equipment" && def.requiredClass && def.requiredClass !== "all"
-              ? `<span class="${usable ? "class-req-ok" : "class-req-bad"}">Hệ: ${CLASS_DISPLAY_NAMES[def.requiredClass]}</span>`
+              ? `<span class="shop-class-tag ${usable ? "class-req-ok" : "class-req-bad"}">${usable ? "✓" : "✕"} Hệ: ${escapeHtml(CLASS_DISPLAY_NAMES[def.requiredClass])}</span>`
               : "";
           html += `
-            <div class="shop-item rarity-${def.rarity}" data-review-def="${def.id}" style="border-color:${RARITY_INFO[def.rarity].color}">
+            <div class="pixel-card shop-item tier-${tier} rarity-${def.rarity}" data-review-def="${def.id}" style="border-color:${rColor}">
               <div class="shop-item-top">
-                <canvas class="px-item-icon" width="32" height="32" data-icon-def="${def.id}" data-icon-enh="0"></canvas>
-                <div>
-                  <div style="color:${RARITY_INFO[def.rarity].color};font-weight:700">
+                <div class="item-well tier-${tier} rarity-${def.rarity}">
+                  <canvas class="px-item-icon" width="32" height="32" data-icon-def="${def.id}" data-icon-enh="0"></canvas>
+                </div>
+                <div class="shop-item-info">
+                  <div class="shop-item-title-row" style="color:${rColor}">
                     <span class="tier-pill" style="color:${tInfo.color};background:${tInfo.bg}">${tInfo.badge}</span>
-                    ${def.name}
+                    <span>${escapeHtml(def.name)}</span>
                   </div>
-                  ${classBadge ? `<div class="forge-meta">${classBadge}</div>` : ""}
-                  <div class="shop-desc">${def.desc}</div>
+                  ${classBadge ? `<div>${classBadge}</div>` : ""}
+                  <div class="shop-desc">${escapeHtml(def.desc)}</div>
                 </div>
               </div>
               <div class="shop-item-foot">
-                <span class="shop-owned">Đang có: ${owned} · Bán: ${sellPrice}G</span>
-                <button class="px-btn ${canAfford ? "good" : "disabled"}" data-buy="${def.id}">Mua · ${buyPrice}G</button>
+                <div class="shop-meta-pills">
+                  <span class="shop-owned-pill">Đang có: <b>${owned}</b></span>
+                  <span class="shop-sell-pill">Bán: ${sellPrice}G</span>
+                </div>
+                <button type="button" class="px-btn shop-buy-btn ${canAfford ? "good is-affordable" : "disabled is-unaffordable"}" data-buy="${def.id}">${renderPixelIcon("coin", 12)} <span>Mua · ${buyPrice}G</span></button>
               </div>
             </div>
           `;
         }
         html += `</div>`;
       }
-      html += `
-        <div class="npc-action-row">
-          <button class="px-btn warn" data-action="open-quicksell">💰 MỞ BÁN NHANH (CHỌN ĐỒ KHÁC CLASS &amp; ĐỒ DƯ)</button>
-          <button class="px-btn ${this.shopSellView ? "primary" : ""}" data-action="toggle-shop-sell">🏷 ${this.shopSellView ? "ẨN QUẦY BÁN LẺ" : `BÁN LẺ TẠI QUẦY (${this.game.inv.bag.length})`}</button>
-        </div>
-      `;
-
-      if (this.shopSellView) {
-        html += `<div class="shop-cat-hdr">🏷 Bán Vật Phẩm Trong Túi Đồ</div>`;
-        if (this.game.inv.bag.length === 0) {
-          html += `<div class="detail-empty">Túi đồ đang trống, chưa có vật phẩm để bán.</div>`;
-        } else {
-          html += `<div class="shop-grid">`;
-          for (const it of this.game.inv.bag) {
-            const def = ITEMS[it.defId];
-            if (!def) continue;
-            const unitSell = getEffectiveItemSellValue(it, false);
-            const tInfo = getTierBadge(def);
-            const enhTxt = it.enhanceLevel > 0 ? ` +${it.enhanceLevel}` : "";
-            const qtyTxt = it.qty > 1 ? ` · x${it.qty}` : "";
-            html += `
-              <div class="shop-item rarity-${def.rarity}" data-review-uid="${it.uid}" style="border-color:${RARITY_INFO[def.rarity].color}">
-                <div class="shop-item-top">
-                  <canvas class="px-item-icon" width="32" height="32" data-icon-def="${def.id}" data-icon-enh="${it.enhanceLevel}"></canvas>
-                  <div>
-                    <div style="color:${RARITY_INFO[def.rarity].color};font-weight:700">
-                      <span class="tier-pill" style="color:${tInfo.color};background:${tInfo.bg}">${tInfo.badge}</span>
-                      ${def.name}${enhTxt}
-                    </div>
-                    <div class="shop-desc">Giá thu mua: ${unitSell}G${qtyTxt}</div>
-                  </div>
-                </div>
-                <div class="shop-item-foot">
-                  <span class="shop-owned">Trong túi: ${it.qty}</span>
-                  <button class="px-btn sm ${unitSell > 0 ? "warn" : "disabled"}" data-sell-uid="${it.uid}">Bán 1 · +${unitSell}G</button>
-                </div>
-              </div>
-            `;
-          }
-          html += `</div>`;
-        }
-      }
     }
 
-    // Quests offered by this NPC
+    // Quests offered by this NPC (Guild Commission / Quest Board Cards)
     const quests = this.game.quests.getQuestsForNpc(npc.id);
     if (quests.length > 0) {
-      html += `<div class="section-hdr">NHIỆM VỤ TỪ ${npc.name.toUpperCase()}</div>`;
+      html += `<div class="section-hdr">${renderPixelIcon("quest", 14)} BẢNG ỦY THÁC NHIỆM VỤ — ${escapeHtml(npc.name.toUpperCase())}</div>`;
       for (const { def, state } of quests) {
         const allRewards = [
           ...(def.rewards.items ?? []),
@@ -478,11 +562,15 @@ export class DialogueModalUI {
           })),
         ];
         const rewardItems = allRewards
-          .map(
-            (ri) =>
-              `<span class="reward-item-pill" data-review-def="${ri.defId}">${ITEMS[ri.defId]?.name ?? ri.defId} x${ri.qty}</span>`
-          )
-          .join(", ");
+          .map((ri) => {
+            const rDef = ITEMS[ri.defId];
+            const tier = getItemTier(rDef);
+            const tInfo = getTierBadge(rDef);
+            const rColor = rDef ? RARITY_INFO[rDef.rarity].color : "#44ee88";
+            return `<span class="reward-item-pill tier-${tier}" data-review-def="${escapeHtml(ri.defId)}" style="--tier-color:${rColor}"><span class="reward-tier-tag" style="color:${tInfo.color}">${escapeHtml(tInfo.badge)}</span><span>${escapeHtml(rDef?.name ?? ri.defId)}</span><b>×${ri.qty}</b></span>`;
+          })
+          .join("");
+
         const speech =
           state === "completable"
             ? def.dialogueComplete
@@ -500,30 +588,46 @@ export class DialogueModalUI {
           .filter(Boolean)
           .join(" · ");
 
+        const sealCls =
+          state === "completable"
+            ? "seal-completable"
+            : state === "available"
+              ? "seal-available"
+              : "seal-active";
+        const sealGlyph = state === "completable" ? "★" : state === "available" ? "!" : "⏳";
+
         const btnHtml =
           state === "completable"
-            ? `<button class="px-btn good" data-turnin="${def.id}">★ TRẢ NHIỆM VỤ & NHẬN THƯỞNG</button>`
+            ? `<button type="button" class="px-btn good dlg-quest-btn" data-turnin="${def.id}">★ TRẢ NHIỆM VỤ &amp; NHẬN THƯỞNG</button>`
             : state === "available"
-              ? `<button class="px-btn primary" data-accept="${def.id}">! NHẬN NHIỆM VỤ</button>`
-              : `<span class="badge-active">ĐANG THỰC HIỆN</span>`;
+              ? `<button type="button" class="px-btn primary dlg-quest-btn" data-accept="${def.id}">! NHẬN NHIỆM VỤ</button>`
+              : `<span class="badge-active">⏳ ĐANG THỰC HIỆN</span>`;
 
         html += `
-          <div class="quest-card state-${state}">
-            ${metaHint ? `<div class="quest-chain-hint">${metaHint}</div>` : ""}
+          <div class="pixel-card quest-card dlg-quest-card state-${state} qcat-${qCat}">
+            ${metaHint ? `<div class="quest-chain-hint">${escapeHtml(metaHint)}</div>` : ""}
             <div class="quest-card-top">
-              <div>
-                <span class="quest-tag ${qTagClass}">${qTagLabel}</span>
-                <b>${def.title}</b>
+              <div class="dlg-quest-head">
+                <span class="dlg-quest-seal ${sealCls}" aria-hidden="true">${sealGlyph}</span>
+                <div class="j-quest-title-wrap">
+                  <span class="quest-tag ${qTagClass}">${qTagLabel}</span>
+                  <b class="j-quest-title">${escapeHtml(def.title)}</b>
+                </div>
               </div>
               ${btnHtml}
             </div>
-            <div class="quest-speech">"${speech}"</div>
-            <div class="quest-reward">Thưởng: <b style="color:#ffe066">${def.rewards.gold}G</b> · <b style="color:#5ef2ff">${def.rewards.xp} XP</b>${rewardItems ? ` · <b style="color:#44ee88">${rewardItems}</b>` : ""}</div>
+            <div class="quest-speech">"${escapeHtml(speech)}"</div>
+            <div class="j-rewards-row">
+              <span class="j-rewards-lbl">Thưởng:</span>
+              <span class="j-reward-badge reward-gold">${renderPixelIcon("coin", 12)} <b>${def.rewards.gold} G</b></span>
+              <span class="j-reward-badge reward-xp">${renderPixelIcon("spark", 12)} <b>${def.rewards.xp} XP</b></span>
+              ${rewardItems}
+            </div>
           </div>
         `;
       }
     } else if (npc.kind === "elder") {
-      html += `<div class="quest-done-note">Tất cả nhiệm vụ cốt truyện đã hoàn tất! Bạn đã trở thành Huyền Thoại của PIXTEL!</div>`;
+      html += `<div class="pixel-card quest-done-note">${renderPixelIcon("trophy", 14)} Tất cả nhiệm vụ cốt truyện đã hoàn tất! Bạn đã trở thành Huyền Thoại của PIXTEL!</div>`;
     }
 
     this.bodyEl.innerHTML = html;

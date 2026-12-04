@@ -1,4 +1,7 @@
 import "@fontsource-variable/pixelify-sans";
+import "./ui/pixelUiKit.css";
+import "./ui/hudPreGameRedesign.css";
+import "./ui/modalsRedesign.css";
 import { PixTelOpenWorldGame, type ModalId } from "./game";
 import { HomeScreenUI } from "./ui/HomeScreen";
 import { ClassSelectUI } from "./ui/ClassSelect";

@@ -3343,21 +3343,21 @@ textarea {
 
 .mobile-rotate-banner {
   position: absolute;
-  top: max(8px, env(safe-area-inset-top));
+  top: max(6px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 55;
+  z-index: 26;
   background: #291a0d;
   border: 2px solid var(--accent-gold);
   box-shadow: 0 0 0 2px #07060d;
-  padding: 6px 12px;
+  padding: 5px 10px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--accent-gold);
-  max-width: 94vw;
+  max-width: calc(100vw - 16px);
 }
 
 body.is-mobile-touch #game-canvas {

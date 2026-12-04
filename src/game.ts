@@ -4752,7 +4752,8 @@ export class PixTelOpenWorldGame {
           }
 
           // Compact pixel HP + Bleach Shield bars (non-bosses) + Level danger tag
-          if (!e.isBoss && (e.hp < e.maxHp || e.bleachShield > 0)) {
+          const hasOverheadBar = !e.isBoss && (e.hp < e.maxHp || e.bleachShield > 0);
+          if (hasOverheadBar) {
             ctx.fillStyle = "#100c18";
             ctx.fillRect(sx - 8, topY - 4, 16, 3);
             ctx.fillStyle = "#ff3355";
@@ -4772,18 +4773,19 @@ export class PixTelOpenWorldGame {
           const lvDiff = e.level - this.player.level;
           const lvTag = `LV.${e.level}`;
           const lw = textWidth(lvTag, "mini");
-          const lx = Math.round(sx - lw / 2);
-          const barOff =
-            (e.counterWindupTime ?? 0) > 0
-              ? 25
-              : e.element
-                ? 18
-                : !e.isBoss && (e.hp < e.maxHp || e.bleachShield > 0)
-                  ? 13
-                  : 9;
-          const ly = topY - barOff;
-          ctx.fillStyle = "rgba(10, 8, 18, 0.72)";
-          ctx.fillRect(lx - 1, ly - 1, lw + 2, 6);
+          let highestY = topY;
+          if (hasOverheadBar) {
+            highestY = e.bleachShield > 0 && e.maxBleachShield > 0 ? topY - 7 : topY - 4;
+          }
+          if (e.element) highestY = Math.min(highestY, topY - 11);
+          if (e.stunTime > 0) highestY = Math.min(highestY, topY - 13);
+          else if (e.vulnTime > 0) highestY = Math.min(highestY, topY - 16);
+          if ((e.counterWindupTime ?? 0) > 0) highestY = Math.min(highestY, topY - 19);
+          const barOff = topY - highestY + 8;
+          const lx = Math.max(2, Math.min(VIEW_W - lw - 2, Math.round(sx - lw / 2)));
+          const ly = Math.max(4, Math.min(VIEW_H - 9, Math.round(topY - barOff)));
+          ctx.fillStyle = "rgba(10, 8, 18, 0.78)";
+          ctx.fillRect(lx - 1, ly - 3, lw + 2, 9);
           ctx.fillStyle = lvDiff >= 5 ? "#ff4466" : lvDiff >= 2 ? "#ffaa33" : "#b8f2a6";
           rasterText(lvTag, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
         },
@@ -4975,8 +4977,14 @@ export class PixTelOpenWorldGame {
             ctx.restore();
           }
           if (p.downed) {
+            const downedTag = "GỤC";
+            const dw = textWidth(downedTag, "mini");
+            const lx = Math.max(2, Math.min(VIEW_W - dw - 2, Math.round(sx - dw / 2)));
+            const ly = Math.max(5, Math.min(VIEW_H - 9, sy - 33));
+            ctx.fillStyle = "rgba(18, 6, 14, 0.86)";
+            ctx.fillRect(lx - 2, ly - 4, dw + 4, 12);
             ctx.fillStyle = "#ff5268";
-            rasterText("GỤC", "mini", (gx: number, gy: number) => ctx.fillRect(sx - 5 + gx, sy - 31 + gy, 1, 1));
+            rasterText(downedTag, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
           }
 
           // Exhausted grey smoke puffs around chest (image_3 row 1 col 3)
@@ -5087,10 +5095,10 @@ export class PixTelOpenWorldGame {
           const title = COSMETIC_TITLES.find((entry) => entry.id === rs.title)?.label;
           const tag = `${isDowned ? "GỤC " : ""}${title && rs.title !== "wanderer" ? `${title.slice(0, 6)} ` : ""}${rs.name.toUpperCase().slice(0, 8)} LV.${rs.level}`;
           const tw = textWidth(tag, "mini");
-          const lx = Math.round(sx - tw / 2);
-          const ly = topY - 7;
-          ctx.fillStyle = "rgba(10, 8, 18, 0.78)";
-          ctx.fillRect(lx - 1, ly - 1, tw + 2, 6);
+          const lx = Math.max(2, Math.min(VIEW_W - tw - 2, Math.round(sx - tw / 2)));
+          const ly = Math.max(5, Math.min(VIEW_H - 9, topY - 10));
+          ctx.fillStyle = "rgba(10, 8, 18, 0.82)";
+          ctx.fillRect(lx - 2, ly - 4, tw + 4, 12);
           ctx.fillStyle = getClassDef(rs.classId).accent;
           rasterText(tag, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
         },
@@ -5152,18 +5160,21 @@ export class PixTelOpenWorldGame {
     }
 
     if (this.mapLoadingTimer > 0) {
+      ctx.save();
       ctx.fillStyle = "rgba(8, 10, 22, 0.94)";
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.fillStyle = "#5ef2ff";
       ctx.fillRect(0, VIEW_H / 2 - 22, VIEW_W, 2);
       ctx.fillRect(0, VIEW_H / 2 + 22, VIEW_W, 2);
-      ctx.font = "bold 12px monospace";
+      ctx.font = 'bold 12px "Pixelify Sans Variable", system-ui, monospace';
       ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
       ctx.fillStyle = "#ffffff";
-      ctx.fillText(this.mapLoadingName, VIEW_W / 2, VIEW_H / 2 - 2);
-      ctx.font = "8px monospace";
+      ctx.fillText(this.mapLoadingName, VIEW_W / 2, VIEW_H / 2 - 6, VIEW_W - 24);
+      ctx.font = 'bold 8px "Pixelify Sans Variable", system-ui, monospace';
       ctx.fillStyle = "#c7c9dc";
-      ctx.fillText("ĐANG MỞ CỔNG...", VIEW_W / 2, VIEW_H / 2 + 13);
+      ctx.fillText("ĐANG MỞ CỔNG...", VIEW_W / 2, VIEW_H / 2 + 12, VIEW_W - 24);
+      ctx.restore();
     }
   }
 

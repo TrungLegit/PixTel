@@ -1,0 +1,465 @@
+/* =========================================================================
+   PIXTEL — Authentic 16-Bit Pixel RPG Design System (Aethel-16 Palette)
+   Stepped corners, 9-slice metal/prism bevels, tactile 3D buttons,
+   mechanical keycaps, custom pixel scrollbars, and rarity/tier wells.
+   ========================================================================= */
+
+:root {
+  --px-ink: #05040c;
+  --px-ink-soft: #0c0b1a;
+  --px-bg-deep: #080712;
+  --px-bg-0: #0d0c1c;
+  --px-bg-1: #141328;
+  --px-bg-2: #1c1b36;
+  --px-bg-3: #262547;
+  --px-border-lo: #2b3152;
+  --px-border-mid: #4e5b8c;
+  --px-border-hi: #94a8e0;
+  --px-rivet: #ffd86b;
+  --px-bevel-hi: rgba(212, 228, 255, 0.24);
+  --px-bevel-lo: rgba(3, 2, 10, 0.88);
+
+  --tier-1: #939db8;
+  --tier-2: #44ee88;
+  --tier-3: #4be8ff;
+  --tier-4: #c266ff;
+  --tier-5: #ffe066;
+
+  --px-pixel-glow: rgba(94, 242, 255, 0.22);
+}
+
+/* -------------------------------------------------------------------------
+   1. Custom Dark 16-Bit Scrollbar (Replaces default white browser scrollbars)
+   ------------------------------------------------------------------------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #465385 #080712;
+}
+
+*::-webkit-scrollbar,
+.pixel-scrollbar::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track,
+.pixel-scrollbar::-webkit-scrollbar-track {
+  background: #080712;
+  border-left: 1px solid #222742;
+}
+
+*::-webkit-scrollbar-thumb,
+.pixel-scrollbar::-webkit-scrollbar-thumb {
+  background: #35416b;
+  border: 2px solid #080712;
+  box-shadow:
+    inset 1px 1px 0 0 #8fa3dc,
+    inset -1px -1px 0 0 #1b213a;
+}
+
+*::-webkit-scrollbar-thumb:hover,
+.pixel-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #485b94;
+  box-shadow:
+    inset 1px 1px 0 0 #5ef2ff,
+    inset -1px -1px 0 0 #1e2b4d;
+}
+
+*::-webkit-scrollbar-corner,
+.pixel-scrollbar::-webkit-scrollbar-corner {
+  background: #080712;
+}
+
+/* Crisp SVG pixel-art icons */
+.px-ico {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.px-ico-12 {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+
+.px-ico-16 {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+/* -------------------------------------------------------------------------
+   2. 9-Slice Double-Bevel Pixel Windows & Panels (Corner Rivets, No Clipping!)
+   ------------------------------------------------------------------------- */
+.pixel-window,
+.pixel-panel,
+.hud-panel,
+.modal-box,
+.class-select-box {
+  background-color: var(--px-bg-1);
+  background-image:
+    /* Top-left corner rivet */
+    linear-gradient(90deg, var(--px-rivet) 0, var(--px-rivet) 3px, transparent 3px),
+    linear-gradient(180deg, var(--px-rivet) 0, var(--px-rivet) 3px, transparent 3px),
+    /* Top-right corner rivet */
+    linear-gradient(270deg, var(--px-rivet) 0, var(--px-rivet) 3px, transparent 3px),
+    /* Bottom-left corner rivet */
+    linear-gradient(0deg, var(--px-rivet) 0, var(--px-rivet) 3px, transparent 3px),
+    /* Subtle dithered vertical panel depth */
+    linear-gradient(180deg, rgba(36, 38, 72, 0.55) 0%, rgba(16, 15, 32, 0.92) 100%);
+  background-size:
+    4px 4px,
+    4px 4px,
+    4px 4px,
+    4px 4px,
+    100% 100%;
+  background-position:
+    top 3px left 3px,
+    bottom 3px right 3px,
+    top 3px right 3px,
+    bottom 3px left 3px,
+    0 0;
+  background-repeat: no-repeat;
+  border: 2px solid var(--px-border-mid);
+  box-shadow:
+    inset 0 0 0 2px #0b0a18,
+    inset 2px 2px 0 1px rgba(176, 198, 255, 0.14),
+    inset -2px -2px 0 1px rgba(3, 2, 10, 0.72),
+    0 0 0 2px var(--px-ink),
+    4px 4px 0 0 #040309;
+  image-rendering: pixelated;
+}
+
+.pixel-panel {
+  box-shadow:
+    inset 0 0 0 1px #0a0916,
+    inset 2px 2px 0 0 rgba(170, 194, 255, 0.12),
+    inset -2px -2px 0 0 rgba(3, 2, 10, 0.72),
+    0 0 0 2px var(--px-ink),
+    3px 3px 0 0 #040309;
+}
+
+.pixel-inset {
+  background: #070814;
+  border: 2px solid #3c4874;
+  box-shadow:
+    inset 2px 2px 0 0 #020308,
+    inset -1px -1px 0 0 rgba(128, 152, 224, 0.18),
+    0 1px 0 0 rgba(0, 0, 0, 0.8);
+  color: #f4f7ff;
+  font-family: var(--font-ui);
+}
+
+.pixel-inset:focus {
+  outline: none;
+  border-color: var(--tier-5);
+  box-shadow:
+    inset 2px 2px 0 0 #020308,
+    0 0 0 2px rgba(255, 224, 102, 0.3);
+}
+
+/* -------------------------------------------------------------------------
+   3. Pixel Cards & Rarity-Coded Item Wells (.tier-1 .. .tier-5)
+   ------------------------------------------------------------------------- */
+.pixel-card {
+  position: relative;
+  background: #17162d;
+  border: 2px solid #444f7c;
+  box-shadow:
+    inset 0 0 0 1px #0b0a18,
+    inset 0 2px 0 0 rgba(210, 225, 255, 0.12),
+    inset 0 -2px 0 0 rgba(4, 3, 10, 0.7),
+    2px 2px 0 0 #05040c;
+}
+
+.pixel-slot,
+.item-well {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #090a16;
+  border: 2px solid var(--tier-color, #4a5682);
+  box-shadow:
+    inset 2px 2px 0 0 #03040a,
+    inset -2px -2px 0 0 rgba(140, 165, 235, 0.14),
+    0 0 0 1px #05040c;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.tier-1,
+.rarity-common {
+  --tier-color: var(--tier-1);
+}
+
+.tier-2,
+.rarity-uncommon {
+  --tier-color: var(--tier-2);
+}
+
+.tier-3,
+.rarity-rare {
+  --tier-color: var(--tier-3);
+}
+
+.tier-4,
+.rarity-epic {
+  --tier-color: var(--tier-4);
+}
+
+.tier-5,
+.rarity-legendary,
+.quest-main-gold {
+  --tier-color: var(--tier-5);
+}
+
+.item-well.tier-2,
+.item-well.rarity-uncommon {
+  background: linear-gradient(180deg, #0b1815 0%, #08100d 100%);
+  box-shadow: inset 2px 2px 0 #030a07, inset 0 0 8px rgba(68, 238, 136, 0.18), 0 0 0 1px #05040c;
+}
+
+.item-well.tier-3,
+.item-well.rarity-rare {
+  background: linear-gradient(180deg, #091724 0%, #070f1a 100%);
+  box-shadow: inset 2px 2px 0 #030810, inset 0 0 9px rgba(75, 232, 255, 0.22), 0 0 0 1px #05040c;
+}
+
+.item-well.tier-4,
+.item-well.rarity-epic {
+  background: linear-gradient(180deg, #1a0f2c 0%, #10091c 100%);
+  box-shadow: inset 2px 2px 0 #07030f, inset 0 0 10px rgba(194, 102, 255, 0.26), 0 0 0 1px #05040c;
+}
+
+.item-well.tier-5,
+.item-well.rarity-legendary {
+  background: linear-gradient(180deg, #241b09 0%, #140f05 100%);
+  box-shadow: inset 2px 2px 0 #0c0802, inset 0 0 10px rgba(255, 224, 102, 0.28), 0 0 0 1px #05040c;
+}
+
+/* -------------------------------------------------------------------------
+   4. Tactile 3D Pixel Buttons & Folder Tabs & Keycaps
+   ------------------------------------------------------------------------- */
+.pixel-btn,
+.px-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-family: var(--font-ui);
+  font-weight: 700;
+  background: linear-gradient(180deg, #32375a 0%, #232642 100%);
+  color: #f4f7ff;
+  border: 2px solid #7586bd;
+  box-shadow:
+    inset 0 2px 0 0 rgba(215, 230, 255, 0.24),
+    inset 0 -3px 0 0 rgba(8, 7, 18, 0.65),
+    0 0 0 1px #06050d,
+    2px 2px 0 0 #05040c;
+  text-shadow: 1px 1px 0 #06050d;
+  cursor: pointer;
+  transition: transform 60ms steps(2), filter 80ms linear, border-color 80ms linear;
+}
+
+.pixel-btn:hover:not(.disabled):not(:disabled),
+.px-btn:hover:not(.disabled):not(:disabled) {
+  background: linear-gradient(180deg, #3f4672 0%, #2d3257 100%);
+  border-color: #aeeeff;
+  box-shadow:
+    inset 0 2px 0 0 rgba(255, 255, 255, 0.34),
+    inset 0 -3px 0 0 rgba(8, 7, 18, 0.62),
+    0 0 0 1px #06050d,
+    0 0 8px rgba(94, 242, 255, 0.35);
+}
+
+.pixel-btn:active:not(.disabled):not(:disabled),
+.px-btn:active:not(.disabled):not(:disabled) {
+  transform: translate(1px, 2px);
+  box-shadow:
+    inset 0 2px 0 0 rgba(5, 4, 12, 0.8),
+    inset 0 -1px 0 0 rgba(180, 205, 255, 0.14),
+    0 0 0 1px #06050d;
+}
+
+.px-btn.primary,
+.pixel-btn.primary {
+  background: linear-gradient(180deg, #2185b0 0%, #155c7e 100%);
+  border-color: #66eeff;
+}
+.px-btn.primary:hover:not(.disabled):not(:disabled),
+.pixel-btn.primary:hover:not(.disabled):not(:disabled) {
+  background: linear-gradient(180deg, #2ba0d1 0%, #1c729b 100%);
+  border-color: #ffffff;
+}
+
+.px-btn.good,
+.pixel-btn.good {
+  background: linear-gradient(180deg, #248d56 0%, #17613b 100%);
+  border-color: #55f59d;
+}
+.px-btn.good:hover:not(.disabled):not(:disabled),
+.pixel-btn.good:hover:not(.disabled):not(:disabled) {
+  background: linear-gradient(180deg, #2eb06c 0%, #1d7a4a 100%);
+  border-color: #d6ffe8;
+}
+
+.px-btn.warn,
+.pixel-btn.warn {
+  background: linear-gradient(180deg, #9e2d43 0%, #6e1c2c 100%);
+  border-color: #ff6682;
+}
+.px-btn.warn:hover:not(.disabled):not(:disabled),
+.pixel-btn.warn:hover:not(.disabled):not(:disabled) {
+  background: linear-gradient(180deg, #be3651 0%, #872337 100%);
+  border-color: #ffc8d3;
+}
+
+.px-btn.disabled,
+.px-btn:disabled,
+.pixel-btn.disabled,
+.pixel-btn:disabled {
+  background: #171824;
+  border-color: #363a4f;
+  color: #6d7591;
+  box-shadow: inset 1px 1px 0 0 #0c0d16;
+  cursor: not-allowed;
+  opacity: 0.78;
+}
+
+.pixel-btn.cta-start,
+.px-btn.cta-start {
+  background: linear-gradient(180deg, #2a9762 0%, #1a6946 58%, #144d35 100%);
+  border: 2px solid #ffe066;
+  color: #fffde6;
+  font-size: 16px;
+  letter-spacing: 0.6px;
+  box-shadow:
+    inset 0 2px 0 0 rgba(255, 252, 205, 0.45),
+    inset 0 -4px 0 0 rgba(8, 36, 20, 0.72),
+    0 0 0 2px #05040c,
+    4px 4px 0 0 #040309;
+}
+
+.pixel-btn.cta-start:hover:not(:disabled),
+.px-btn.cta-start:hover:not(:disabled) {
+  background: linear-gradient(180deg, #33b576 0%, #207d54 100%);
+  border-color: #ffffff;
+  box-shadow:
+    inset 0 2px 0 0 rgba(255, 255, 255, 0.52),
+    inset 0 -4px 0 0 rgba(8, 36, 20, 0.65),
+    0 0 0 2px #05040c,
+    0 0 12px rgba(255, 224, 102, 0.42);
+}
+
+/* Bookmark / Folder Tabs */
+.pixel-book-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px 6px;
+  background: #151428;
+  color: #a6b4db;
+  border: 2px solid #444f7b;
+  border-bottom: none;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-bottom: -2px;
+  box-shadow: inset 0 2px 0 0 rgba(180, 200, 255, 0.14);
+}
+
+.pixel-book-tab:hover {
+  background: #1e1d38;
+  color: #eef4ff;
+  border-color: #7084c4;
+}
+
+.pixel-book-tab.active {
+  background: #232145;
+  color: var(--tier-5);
+  border-color: var(--tier-5);
+  padding-top: 9px;
+  z-index: 2;
+  box-shadow:
+    inset 0 2px 0 0 rgba(255, 224, 102, 0.35),
+    0 -2px 0 0 #05040c;
+}
+
+/* Pixel Filter Chips */
+.pixel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  background: #141528;
+  color: #b4c2e8;
+  border: 2px solid #3f4a75;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: inset 0 -2px 0 0 rgba(5, 4, 12, 0.7);
+}
+
+.pixel-chip:hover {
+  border-color: #5ef2ff;
+  color: #ffffff;
+}
+
+.pixel-chip.active {
+  background: #1a4761;
+  border-color: #5ef2ff;
+  color: #ffffff;
+  box-shadow: inset 0 2px 0 0 rgba(94, 242, 255, 0.32), 2px 2px 0 0 #05040c;
+}
+
+/* Mechanical Keycap Badge */
+.pixel-keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 17px;
+  padding: 0 5px;
+  background: linear-gradient(180deg, #2c3357 0%, #1c203b 100%);
+  color: #ffe885;
+  border: 1px solid #8fa3dc;
+  border-bottom: 3px solid #090b17;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.25),
+    0 0 0 1px #05040c;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.4px;
+  text-shadow: 1px 1px 0 #06050d;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pixel-nameplate {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  background: #14172e;
+  border: 2px solid var(--tier-5);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+    2px 2px 0 0 #05040c;
+  color: var(--tier-5);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-shadow: 1px 1px 0 #05040c;
+}

@@ -57,9 +57,14 @@ export class MobileTouchUI {
     this.interactBtn = document.getElementById("touch-btn-interact")!;
     this.rotateBanner = document.getElementById("mobile-rotate-banner")!;
 
-    const isTouchCapable =
-      (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) ||
-      (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches);
+    const isCoarsePointer =
+      typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+    const isSmallTouchViewport =
+      typeof navigator !== "undefined" &&
+      navigator.maxTouchPoints > 0 &&
+      typeof window !== "undefined" &&
+      (window.innerWidth <= 1024 || Math.min(window.innerWidth, window.innerHeight) <= 640);
+    const isTouchCapable = isCoarsePointer || isSmallTouchViewport;
 
     if (isTouchCapable) {
       this.game.mobileMode = true;
@@ -86,7 +91,9 @@ export class MobileTouchUI {
   private _checkOrientation() {
     if (!this.rotateBanner) return;
     const isPortrait = window.innerHeight > window.innerWidth * 1.05;
-    this.rotateBanner.classList.toggle("hidden", !(this.game.mobileMode && isPortrait));
+    const showRotate = Boolean(this.game.mobileMode && isPortrait);
+    this.rotateBanner.classList.toggle("hidden", !showRotate);
+    document.body.classList.toggle("has-rotate-banner", showRotate);
   }
 
   private _resetAllTouches() {

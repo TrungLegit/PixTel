@@ -154,6 +154,7 @@ import {
 import { runMailboxAdminAndQaTests } from "./mailboxAdminQaTests";
 import { runSuperAdminOAuthTests } from "./superAdminOAuthTests";
 import { runAuthTestSuite } from "./authTests";
+import { runWave4UiAndRigTests } from "./wave4UiAndRigTests";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -6023,6 +6024,11 @@ async function runAsyncSuitesAndPrint() {
   // Suite 36: Cloud Supabase Auth, Username/Email Login, Recovery, Auto-Refresh, Guest Upgrade & Lease Fencing
   {
     await runAuthTestSuite(results);
+  }
+
+  // Suite 37: Wave 4 16-Bit UI/HUD Overhaul, Vietnamese font.js, Hierarchical Rigs & 27-Species Atlas
+  {
+    runWave4UiAndRigTests(results);
   }
 
   console.log("\n========================================================");

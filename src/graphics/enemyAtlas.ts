@@ -16,8 +16,18 @@ interface MonsterMeta {
   floating: boolean;
 }
 
-const FRAMES = enemiesMeta.frames as Record<string, AtlasFrame>;
-const MONSTERS = enemiesMeta.monsters as Record<string, MonsterMeta>;
+interface EnemiesAtlasMeta {
+  frames: Record<string, AtlasFrame>;
+  monsters: Record<string, MonsterMeta>;
+  rigFrames?: Record<string, AtlasFrame>;
+  rigMonsters?: Record<string, MonsterMeta>;
+}
+
+const META = enemiesMeta as EnemiesAtlasMeta;
+const FRAMES = META.frames;
+const MONSTERS = META.monsters;
+const RIG_FRAMES: Record<string, AtlasFrame> = META.rigFrames ?? {};
+const RIG_MONSTERS: Record<string, MonsterMeta> = META.rigMonsters ?? {};
 const WALK_CYCLE = [0, 1, 0, 2] as const;
 
 let atlasImg: HTMLImageElement | null = null;
@@ -62,16 +72,25 @@ const ATLAS_ID_ALIASES: Record<string, string> = {
   boss_volcano_null: "boss_gilded_null",
 };
 
+function getDirectMonsterMeta(id: string): MonsterMeta | undefined {
+  return RIG_MONSTERS[id] ?? MONSTERS[id];
+}
+
+function getAtlasFrame(key: string): AtlasFrame | undefined {
+  return RIG_FRAMES[key] ?? FRAMES[key];
+}
+
 export function resolveCodixelEnemyId(defId: string): string {
+  if (getDirectMonsterMeta(defId)) return defId;
   return ATLAS_ID_ALIASES[defId] ?? defId;
 }
 
 export function hasCodixelEnemy(defId: string): boolean {
-  return Boolean(MONSTERS[resolveCodixelEnemyId(defId)]);
+  return Boolean(getDirectMonsterMeta(resolveCodixelEnemyId(defId)));
 }
 
 export function getCodixelEnemySize(defId: string): { w: number; h: number } | null {
-  const m = MONSTERS[resolveCodixelEnemyId(defId)];
+  const m = getDirectMonsterMeta(resolveCodixelEnemyId(defId));
   return m ? { w: m.w, h: m.h } : null;
 }
 
@@ -109,43 +128,57 @@ function selectMonsterFrame(
   opts: CodixelEnemyDrawOpts,
   dirKey: "front" | "back" | "left" | "right",
   meta: MonsterMeta
-): { frame: AtlasFrame; isRollBall: boolean } {
+): { frame: AtlasFrame; isRollBall: boolean; usedRigAttackPose: boolean } {
   const { defId: rawDefId, animKind, animProgress: u, walkTime, time, isMoving, uid } = opts;
-  const defId = resolveCodixelEnemyId(rawDefId);
+  const resolvedId = resolveCodixelEnemyId(rawDefId);
+  const targetId = getDirectMonsterMeta(rawDefId) ? rawDefId : resolvedId;
 
   // Special attack silhouette frames
-  if (defId === "null_slime" && animKind === "leap_slam" && u >= 0.72 && FRAMES["null_slime:slam"]) {
-    return { frame: FRAMES["null_slime:slam"], isRollBall: false };
+  if (targetId === "null_slime" && animKind === "leap_slam" && u >= 0.65) {
+    const slamFrame = getAtlasFrame("null_slime:slam");
+    if (slamFrame) {
+      return { frame: slamFrame, isRollBall: false, usedRigAttackPose: true };
+    }
   }
-  if (
-    defId === "ash_hopper" &&
-    animKind === "roll_charge" &&
-    u >= 0.16 &&
-    u <= 0.88 &&
-    FRAMES["ash_hopper:roll"]
-  ) {
-    return { frame: FRAMES["ash_hopper:roll"], isRollBall: true };
+  if (targetId === "ash_hopper" && animKind === "roll_charge" && u >= 0.16 && u <= 0.88) {
+    const rollFrame = getAtlasFrame("ash_hopper:roll");
+    if (rollFrame) {
+      return { frame: rollFrame, isRollBall: true, usedRigAttackPose: true };
+    }
   }
 
-  // Dedicated directional :atk strike silhouette during active attack window!
-  if (
-    animKind !== "idle" &&
-    animKind !== "bark_shield" &&
-    animKind !== "quartz_shield" &&
-    u >= 0.26 &&
-    u <= 0.78 &&
-    FRAMES[`${defId}:${dirKey}:atk`]
-  ) {
-    return { frame: FRAMES[`${defId}:${dirKey}:atk`], isRollBall: false };
+  // Dedicated 3-beat skeletal attack poses (:windup -> :atk -> :recover)
+  if (animKind !== "idle" && animKind !== "bark_shield" && animKind !== "quartz_shield") {
+    if (u > 0.02 && u < 0.28) {
+      const windup = getAtlasFrame(`${targetId}:${dirKey}:windup`);
+      if (windup) {
+        return { frame: windup, isRollBall: false, usedRigAttackPose: true };
+      }
+    } else if (u >= 0.28 && u <= 0.72) {
+      const atk = getAtlasFrame(`${targetId}:${dirKey}:atk`);
+      if (atk) {
+        return { frame: atk, isRollBall: false, usedRigAttackPose: true };
+      }
+    } else if (u > 0.72) {
+      const recover = getAtlasFrame(`${targetId}:${dirKey}:recover`);
+      if (recover) {
+        return { frame: recover, isRollBall: false, usedRigAttackPose: true };
+      }
+    }
   }
 
   let frameIdx = 0;
-  if (defId === "bleach_hound" || defId === "boss_blight_root" || defId === "boss_the_eraser") {
+  if (
+    targetId === "bleach_hound" ||
+    targetId === "boss_blight_root" ||
+    targetId === "boss_marsh_blight" ||
+    targetId === "boss_the_eraser"
+  ) {
     const flapSpd = animKind !== "idle" ? 11.5 : isMoving ? 8.5 : 6.8;
     frameIdx = WALK_CYCLE[Math.floor(time * flapSpd + uid * 0.7) & 3];
   } else if (meta.floating) {
     frameIdx = WALK_CYCLE[Math.floor(time * 4.8 + uid * 0.7) & 3];
-  } else if (defId === "null_slime") {
+  } else if (targetId === "null_slime") {
     if (animKind === "leap_slam") {
       frameIdx = u < 0.22 ? 1 : 2;
     } else if (animKind === "spit_moss") {
@@ -168,15 +201,18 @@ function selectMonsterFrame(
     frameIdx = WALK_CYCLE[Math.floor(walkTime * 7.5) & 3];
   }
 
-  const key = frameIdx === 0 ? `${defId}:${dirKey}` : `${defId}:${dirKey}:${frameIdx}`;
-  const frame = FRAMES[key] ?? FRAMES[`${defId}:${dirKey}`] ?? FRAMES[`${defId}:front`];
-  return { frame, isRollBall: false };
+  const key = frameIdx === 0 ? `${targetId}:${dirKey}` : `${targetId}:${dirKey}:${frameIdx}`;
+  const frame =
+    getAtlasFrame(key) ??
+    getAtlasFrame(`${targetId}:${dirKey}`) ??
+    getAtlasFrame(`${targetId}:front`)!;
+  return { frame, isRollBall: false, usedRigAttackPose: false };
 }
 
 /**
  * Renders 4-direction multi-frame monster & boss sprites from `codixel-enemies.png`
  * with crisp pixel-locked walk/flap/hop frames, dynamic shadow scaling, hit recoil,
- * and phase-synced skill keyframes. Returns false if fallback sprite should be used.
+ * and phase-synced 3-beat skeletal skill keyframes. Returns false if fallback sprite should be used.
  */
 export function drawCodixelEnemy(
   ctx: CanvasRenderingContext2D,
@@ -184,11 +220,11 @@ export function drawCodixelEnemy(
 ): boolean {
   ensureInit();
   const resolvedId = resolveCodixelEnemyId(opts.defId);
-  if (!atlasReady || !atlasImg || !MONSTERS[resolvedId]) return false;
+  const meta = getDirectMonsterMeta(resolvedId);
+  if (!atlasReady || !atlasImg || !meta) return false;
 
-  const meta = MONSTERS[resolvedId];
   const dirKey = opts.animKind === "rainbow_storm" ? "front" : dirToAtlasKey(opts.facingDir);
-  const { frame: f, isRollBall } = selectMonsterFrame(opts, dirKey, meta);
+  const { frame: f, isRollBall, usedRigAttackPose } = selectMonsterFrame(opts, dirKey, meta);
   if (!f) return false;
 
   const { animKind, animProgress: u, animAngle, walkTime, time } = opts;
@@ -207,36 +243,42 @@ export function drawCodixelEnemy(
   if (meta.floating) {
     oy += Math.round(Math.sin(time * 4.8 + opts.uid) * 2.5);
   } else if (resolvedId === "null_slime") {
-    if (opts.isMoving) {
+    if (opts.isMoving && !usedRigAttackPose) {
       const hop = Math.abs(Math.sin(walkTime * 5.6));
       oy -= Math.round(hop * 2.5);
-    } else {
+    } else if (!usedRigAttackPose) {
       const b = Math.sin(time * 3.2 + opts.uid);
       scaleX = 1 - b * 0.035;
       scaleY = 1 + b * 0.035;
     }
-  } else if (!opts.isMoving && animKind === "idle") {
+  } else if (!opts.isMoving && animKind === "idle" && !usedRigAttackPose) {
     const b = Math.sin(time * 3.4 + opts.uid);
     scaleY = 1 + b * 0.032;
     scaleX = 1 - b * 0.022;
   }
 
-  // Synchronized skill animations
+  // Synchronized skill motion offsets (preserve pixel-locked 1:1 silhouettes when a rigged 3-beat pose is active)
   if (animKind === "leap_slam") {
     if (u < 0.22) {
-      const k = u / 0.22;
-      scaleX = 1 + 0.26 * k;
-      scaleY = 1 - 0.24 * k;
+      if (!usedRigAttackPose) {
+        const k = u / 0.22;
+        scaleX = 1 + 0.26 * k;
+        scaleY = 1 - 0.24 * k;
+      }
       oy = 0;
     } else if (u < 0.74) {
       const arc = Math.sin(((u - 0.22) / 0.52) * Math.PI);
       oy = -Math.round(arc * 19);
-      scaleX = 0.88;
-      scaleY = 1.16;
+      if (!usedRigAttackPose) {
+        scaleX = 0.88;
+        scaleY = 1.16;
+      }
     } else {
-      const k = 1 - (u - 0.74) / 0.26;
-      scaleX = 1 + 0.34 * k;
-      scaleY = 1 - 0.32 * k;
+      if (!usedRigAttackPose) {
+        const k = 1 - (u - 0.74) / 0.26;
+        scaleX = 1 + 0.34 * k;
+        scaleY = 1 - 0.32 * k;
+      }
       oy = 0;
     }
   } else if (
@@ -250,14 +292,18 @@ export function drawCodixelEnemy(
       const k = u / 0.3;
       ox -= Math.round(cs * 2.5 * k);
       oy -= Math.round(sn * 1.5 * k);
-      scaleX = 1 + 0.16 * k;
-      scaleY = 1 - 0.1 * k;
+      if (!usedRigAttackPose) {
+        scaleX = 1 + 0.16 * k;
+        scaleY = 1 - 0.1 * k;
+      }
     } else if (u < 0.66) {
       const k = 1 - (u - 0.3) / 0.36;
       ox += Math.round(cs * 3.5 * k);
       oy += Math.round(sn * 2.0 * k);
-      scaleX = 1 - 0.08 * k;
-      scaleY = 1 + 0.12 * k;
+      if (!usedRigAttackPose) {
+        scaleX = 1 - 0.08 * k;
+        scaleY = 1 + 0.12 * k;
+      }
     }
   } else if (
     animKind === "roll_charge" ||
@@ -269,8 +315,10 @@ export function drawCodixelEnemy(
     if (u < 0.18) {
       const k = u / 0.18;
       ox -= Math.round(cs * 3 * k);
-      scaleX = 1.15;
-      scaleY = 0.85;
+      if (!usedRigAttackPose) {
+        scaleX = 1.15;
+        scaleY = 0.85;
+      }
     } else if (u < 0.88) {
       if (isRollBall) {
         // Cardinal 90-degree crisp spin for Ash Hopper rolling shell ball
@@ -278,9 +326,11 @@ export function drawCodixelEnemy(
         oy -= 2;
       } else {
         ox += Math.round(cs * 2.5);
-        scaleX = 1.14;
-        scaleY = 0.88;
-        rot = (cs >= 0 ? 1 : -1) * 0.12;
+        if (!usedRigAttackPose) {
+          scaleX = 1.14;
+          scaleY = 0.88;
+          rot = (cs >= 0 ? 1 : -1) * 0.12;
+        }
       }
     }
   } else if (
@@ -296,14 +346,18 @@ export function drawCodixelEnemy(
     if (u < 0.35) {
       const k = u / 0.35;
       oy -= Math.round(5 * k);
-      scaleX = 1 - 0.08 * k;
-      scaleY = 1 + 0.15 * k;
+      if (!usedRigAttackPose) {
+        scaleX = 1 - 0.08 * k;
+        scaleY = 1 + 0.15 * k;
+      }
     } else if (u < 0.72) {
       const k = 1 - (u - 0.35) / 0.37;
       oy += Math.round(1.5 * k);
       ox += Math.round(Math.sin(time * 65) * 1.4 * k);
-      scaleX = 1 + 0.24 * k;
-      scaleY = 1 - 0.2 * k;
+      if (!usedRigAttackPose) {
+        scaleX = 1 + 0.24 * k;
+        scaleY = 1 - 0.2 * k;
+      }
     }
   } else if (
     animKind === "root_whip" ||
@@ -313,13 +367,17 @@ export function drawCodixelEnemy(
     if (u < 0.25) {
       const k = u / 0.25;
       ox -= Math.round(cs * 3.5 * k);
-      rot = (cs >= 0 ? -1 : 1) * 0.1 * k;
+      if (!usedRigAttackPose) {
+        rot = (cs >= 0 ? -1 : 1) * 0.1 * k;
+      }
     } else if (u < 0.68) {
       const k = 1 - (u - 0.25) / 0.43;
       ox += Math.round(cs * 5.5 * k);
       oy += Math.round(sn * 3 * k);
-      rot = (cs >= 0 ? 1 : -1) * 0.14 * k;
-      scaleX = 1 + 0.12 * k;
+      if (!usedRigAttackPose) {
+        rot = (cs >= 0 ? 1 : -1) * 0.14 * k;
+        scaleX = 1 + 0.12 * k;
+      }
     }
   } else if (animKind === "bark_shield" || animKind === "quartz_shield") {
     scaleX = 1.07;
@@ -332,13 +390,17 @@ export function drawCodixelEnemy(
   ) {
     if (u < 0.34) {
       ox += ((Math.floor(time * 48) & 1) ? 1 : -1);
-      scaleX = 0.94;
-      scaleY = 1.08;
+      if (!usedRigAttackPose) {
+        scaleX = 0.94;
+        scaleY = 1.08;
+      }
     } else if (u < 0.85) {
       ox += Math.round(cs * 2.5);
       oy += Math.round(sn * 1.4);
-      scaleX = 1.07;
-      scaleY = 0.95;
+      if (!usedRigAttackPose) {
+        scaleX = 1.07;
+        scaleY = 0.95;
+      }
     }
   } else if (
     animKind === "leaf_storm" ||
@@ -347,9 +409,11 @@ export function drawCodixelEnemy(
     animKind === "erase_cast"
   ) {
     oy -= 3;
-    const p = 1 + Math.sin(u * Math.PI * 6) * 0.08;
-    scaleX = p;
-    scaleY = p;
+    if (!usedRigAttackPose) {
+      const p = 1 + Math.sin(u * Math.PI * 6) * 0.08;
+      scaleX = p;
+      scaleY = p;
+    }
   }
 
   // Hit-flash micro-squash + recoil tilt + shiver
@@ -359,8 +423,10 @@ export function drawCodixelEnemy(
     ox += (opts.facingDir === "left" ? 2 : -2) * k;
   }
   if (opts.hitFlash) {
-    scaleX *= 1.13;
-    scaleY *= 0.88;
+    if (!usedRigAttackPose) {
+      scaleX *= 1.13;
+      scaleY *= 0.88;
+    }
     ox += ((Math.floor(time * 55) + opts.uid) & 1) ? 1 : -1;
   }
 
@@ -385,12 +451,12 @@ export function drawCodixelEnemy(
     if (isRollBall) {
       ctx.translate(Math.round(opts.x + ox), Math.round(opts.y + oy - f.h * 0.5));
       ctx.rotate(rot);
-      ctx.scale(scaleX, scaleY);
+      if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
       ctx.drawImage(imgSrc, f.x, f.y, f.w, f.h, -f.w / 2, -f.h / 2, f.w, f.h);
     } else {
       ctx.translate(Math.round(opts.x + ox), Math.round(opts.y + oy));
       if (rot !== 0) ctx.rotate(rot);
-      ctx.scale(scaleX, scaleY);
+      if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
       ctx.drawImage(imgSrc, f.x, f.y, f.w, f.h, -f.w / 2, -f.anchorY, f.w, f.h);
     }
   };
