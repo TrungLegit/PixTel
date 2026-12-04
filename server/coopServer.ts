@@ -58,13 +58,25 @@ import {
   type GuildStore,
 } from "./guildService";
 import {
+  GuildChatRouter,
+  GuildMissionService,
   GuildVaultMissionError,
   GuildVaultService,
   MemoryGuildVaultMissionStore,
+  computeGuildRankings,
+  type GuildChatPeer,
   type GuildVaultAndMissionBackend,
   type GuildVaultSnapshot as ServerGuildVaultSnapshot,
 } from "./guildVaultAndMissions";
-import { resolveGuildLevelFromXp, type GuildEmblem, type GuildJoinMode, type GuildRole } from "../src/data/guildConfig";
+import type { GuildMissionProgressRecord } from "../src/data/guildVaultMissionTypes";
+import {
+  DEFAULT_GUILD_EMBLEM,
+  hasGuildPermission,
+  resolveGuildLevelFromXp,
+  type GuildEmblem,
+  type GuildJoinMode,
+  type GuildRole,
+} from "../src/data/guildConfig";
 
 interface ConnectedPeer {
   id: string;
@@ -82,6 +94,9 @@ interface GatewaySession {
   mapId: string;
   instanceId: string;
   player: PlayerNetSnapshot | null;
+  guildId: string | null;
+  guildTag: string | null;
+  guildRole: GuildRole | null;
   lastChatAt: number;
   lastWorldChatAt: number;
   lastPresenceAt: number;
@@ -103,6 +118,8 @@ export interface RunningCoopServer {
   tradeService: TradeService;
   guildService: GuildService;
   guildVaultService: GuildVaultService;
+  guildMissionService: GuildMissionService;
+  guildChatRouter: GuildChatRouter;
   close: () => Promise<void>;
 }
 
@@ -124,6 +141,8 @@ export interface CoopServerOptions {
   guildClock?: () => number;
   guildVaultBackend?: GuildVaultAndMissionBackend;
   guildVaultService?: GuildVaultService;
+  guildMissionService?: GuildMissionService;
+  guildChatRouter?: GuildChatRouter;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -178,7 +197,8 @@ function isValidMapId(value: unknown): value is MapId {
 function sanitizeGatewayPlayer(
   value: unknown,
   userId: string,
-  username: string
+  username: string,
+  guildTag?: string | null
 ): PlayerNetSnapshot | null {
   if (!isRecord(value) || typeof value.classId !== "string" || !VALID_CLASS_IDS.has(value.classId as ClassId)) {
     return null;
@@ -222,6 +242,7 @@ function sanitizeGatewayPlayer(
     downed: value.downed === true,
     ...(value.inCombat === true ? { inCombat: true } : {}),
     ...(value.bossActive === true ? { bossActive: true } : {}),
+    ...(guildTag ? { guildTag: guildTag.slice(0, 5) } : {}),
     title: typeof value.title === "string" ? value.title.slice(0, 64) : undefined,
     aura: typeof value.aura === "string" ? value.aura.slice(0, 64) : undefined,
     animState: typeof value.animState === "string" && VALID_ANIM_STATES.has(value.animState)
@@ -576,6 +597,20 @@ export function startCoopServer(
       },
     });
 
+  const bannedWords = (process.env.CHAT_BANNED_WORDS ?? "")
+    .split(",")
+    .map((word) => word.trim())
+    .filter(Boolean)
+    .slice(0, 100);
+
+  const guildChatRouter =
+    options.guildChatRouter ??
+    new GuildChatRouter({
+      bannedWords,
+    });
+
+  let refreshOnlinePeerGuildState: (userId: string) => Promise<void> = async () => {};
+
   const guildService =
     options.guildService ??
     new GuildService({
@@ -583,6 +618,24 @@ export function startCoopServer(
       now: guildClock,
     });
   const unsubscribeGuildNotifications = guildService.onNotification((event) => {
+    if (event.type === "guild_disbanded") {
+      guildChatRouter.clearHistory(event.guildId);
+    }
+    if (
+      event.type === "guild_created" ||
+      event.type === "member_joined" ||
+      event.type === "member_left" ||
+      event.type === "member_kicked" ||
+      event.type === "member_role_changed" ||
+      event.type === "leader_transferred" ||
+      event.type === "guild_disbanded"
+    ) {
+      const affected = new Set<string>(event.targetUserIds);
+      if (event.actorId) affected.add(event.actorId);
+      for (const uid of affected) {
+        void refreshOnlinePeerGuildState(uid).catch(() => {});
+      }
+    }
     for (const targetUserId of event.targetUserIds) {
       const peer = findGatewayPeerByUserId(targetUserId);
       if (!peer || peer.ws.readyState !== WebSocket.OPEN) continue;
@@ -624,11 +677,54 @@ export function startCoopServer(
       },
     });
 
+  const guildMissionService =
+    options.guildMissionService ??
+    new GuildMissionService(defaultGuildVaultBackend, {
+      nowMs: guildClock,
+      canClaimRole: (role) => hasGuildPermission(role, "claim_mission"),
+      levelForXp: (xp) => resolveGuildLevelFromXp(xp).level,
+    });
+
   const guildVaultService =
     options.guildVaultService ??
     new GuildVaultService(defaultGuildVaultBackend, {
       nowMs: guildClock,
+      onContribution: async (ev) => {
+        await guildMissionService
+          .recordProgress({
+            guildId: ev.guildId,
+            userId: ev.userId,
+            kind: "guild_contribute",
+            amount: ev.amount,
+            nowMs: ev.nowMs,
+          })
+          .catch(() => {});
+      },
     });
+
+  const formatMissionDto = (guildId: string, rec: GuildMissionProgressRecord) => ({
+    id: rec.missionDefId,
+    guildId,
+    periodType: rec.period,
+    period: rec.period,
+    periodKey: rec.periodKey,
+    missionDefId: rec.missionDefId,
+    title: rec.title,
+    description: rec.description,
+    kind: rec.kind,
+    progress: rec.progress,
+    target: rec.target,
+    xpReward: rec.rewardGuildXp,
+    goldReward: rec.rewardGuildGold,
+    rewardGuildXp: rec.rewardGuildXp,
+    rewardGuildGold: rec.rewardGuildGold,
+    rewardMemberContribution: rec.rewardMemberContribution,
+    completed: rec.completed,
+    claimed: rec.claimed,
+    completedAt: rec.completedAt,
+    claimedAt: rec.claimedAt,
+    claimedByUserId: rec.claimedByUserId,
+  });
 
   const formatVaultSnapshotDto = (snap: ServerGuildVaultSnapshot) => ({
     guildId: snap.guildId,
@@ -752,7 +848,7 @@ export function startCoopServer(
       if (outcome.blockedReason) {
         throw new PlayerDataError("Điều kiện nhận loot chưa thỏa mãn.", 403);
       }
-      return repository.commitLootRoll!({
+      const committed = await repository.commitLootRoll!({
         userId: params.userId,
         characterSlot: params.characterSlot,
         idempotencyKey: params.idempotencyKey,
@@ -765,13 +861,51 @@ export function startCoopServer(
         goldBonus: outcome.goldBonus,
         luck: params.luck,
       });
+      if (
+        params.sourceKind === "enemy" ||
+        params.sourceKind === "boss" ||
+        params.sourceKind === "mine"
+      ) {
+        await (async () => {
+          const pg = await guildService.getPlayerGuild(params.userId);
+          if (!pg) return;
+          if (params.sourceKind === "enemy") {
+            await guildMissionService.recordProgress({
+              guildId: pg.guild.id,
+              userId: params.userId,
+              kind: "kill_enemies",
+              amount: 1,
+              sourceEventId: committed.rollId,
+            });
+          } else if (params.sourceKind === "boss") {
+            await guildMissionService.recordProgress({
+              guildId: pg.guild.id,
+              userId: params.userId,
+              kind: "defeat_boss",
+              amount: 1,
+              sourceEventId: `${committed.rollId}:boss`,
+            });
+            await guildMissionService.recordProgress({
+              guildId: pg.guild.id,
+              userId: params.userId,
+              kind: "kill_enemies",
+              amount: 1,
+              sourceEventId: `${committed.rollId}:kill`,
+            });
+          } else if (params.sourceKind === "mine") {
+            await guildMissionService.recordProgress({
+              guildId: pg.guild.id,
+              userId: params.userId,
+              kind: "mine_resources",
+              amount: 1,
+              sourceEventId: committed.rollId,
+            });
+          }
+        })().catch(() => {});
+      }
+      return committed;
     });
   };
-  const bannedWords = (process.env.CHAT_BANNED_WORDS ?? "")
-    .split(",")
-    .map((word) => word.trim())
-    .filter(Boolean)
-    .slice(0, 100);
   let nextSeq = 1;
 
   const respond = (res: http.ServerResponse, status: number, body: unknown) => {
@@ -984,6 +1118,23 @@ export function startCoopServer(
           offset,
         });
         respond(res, 200, { guilds });
+        return;
+      }
+      if (req.method === "GET" && path === "/api/guilds/rankings") {
+        const limitRaw = Number(requestUrl.searchParams.get("limit") ?? 25);
+        const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(100, Math.floor(limitRaw))) : 25;
+        const [allGuilds, summaries] = await Promise.all([
+          defaultGuildVaultBackend.listGuilds(),
+          guildService.store instanceof MemoryGuildStore
+            ? Promise.resolve(guildService.store.listAllGuildSummaries())
+            : guildService.searchGuilds({ includeFull: true, limit: 100 }),
+        ]);
+        const emblemById = new Map(summaries.map((s) => [s.id, s.emblem]));
+        const ranked = computeGuildRankings(allGuilds, limit).map((row) => ({
+          ...row,
+          emblem: emblemById.get(row.guildId) ?? { ...DEFAULT_GUILD_EMBLEM },
+        }));
+        respond(res, 200, { rankings: ranked });
         return;
       }
       const publicGuildDetailMatch = /^\/api\/guilds\/([A-Za-z0-9_-]{1,64})$/.exec(path);
@@ -1562,7 +1713,7 @@ export function startCoopServer(
         return;
       }
       const guildActionMatch =
-        /^\/api\/guilds\/([A-Za-z0-9_-]{1,64})(?:\/(apply|invite|respond|kick|promote|demote|role|transfer|leave|logs|vault)|\/applications\/([A-Za-z0-9_-]{1,64})\/respond)?$/.exec(
+        /^\/api\/guilds\/([A-Za-z0-9_-]{1,64})(?:\/(apply|invite|respond|kick|promote|demote|role|transfer|leave|logs|vault|missions)|\/applications\/([A-Za-z0-9_-]{1,64})\/respond|\/missions\/([A-Za-z0-9:_-]{1,96})\/claim)?$/.exec(
           path
         );
       if (
@@ -1575,12 +1726,15 @@ export function startCoopServer(
         const pathApplicationId = guildActionMatch[3]
           ? decodeURIComponent(guildActionMatch[3])
           : undefined;
+        const pathMissionId = guildActionMatch[4]
+          ? decodeURIComponent(guildActionMatch[4])
+          : undefined;
         const headerIdempotency =
           typeof req.headers["idempotency-key"] === "string"
             ? req.headers["idempotency-key"]
             : undefined;
 
-        if (!subAction && !pathApplicationId && req.method === "PATCH") {
+        if (!subAction && !pathApplicationId && !pathMissionId && req.method === "PATCH") {
           const body: unknown = await readRequestBody(req, 4_096);
           if (!isRecord(body)) {
             respond(res, 400, { error: "Cài đặt bang hội không hợp lệ." });
@@ -1597,7 +1751,7 @@ export function startCoopServer(
           respond(res, 200, updated);
           return;
         }
-        if (!subAction && !pathApplicationId && req.method === "DELETE") {
+        if (!subAction && !pathApplicationId && !pathMissionId && req.method === "DELETE") {
           if (!headerIdempotency || !isUuid(headerIdempotency)) {
             respond(res, 400, { error: "Idempotency-Key phải là UUID hợp lệ.", code: "invalid_uuid" });
             return;
@@ -1914,6 +2068,113 @@ export function startCoopServer(
           });
           return;
         }
+        if (subAction === "missions" && req.method === "GET") {
+          const board = await guildMissionService.getGuildMissions(guildId, context.userId);
+          const missions = [
+            ...board.daily.map((m) => formatMissionDto(guildId, m)),
+            ...board.weekly.map((m) => formatMissionDto(guildId, m)),
+          ];
+          respond(res, 200, {
+            guildId,
+            periodKeys: { daily: board.dailyKey, weekly: board.weeklyKey },
+            nextDailyResetAtMs: board.nextDailyResetAtMs,
+            nextWeeklyResetAtMs: board.nextWeeklyResetAtMs,
+            daily: board.daily.map((m) => formatMissionDto(guildId, m)),
+            weekly: board.weekly.map((m) => formatMissionDto(guildId, m)),
+            missions,
+          });
+          return;
+        }
+        if ((subAction === "missions" || pathMissionId) && req.method === "POST") {
+          if (!headerIdempotency || !isUuid(headerIdempotency)) {
+            respond(res, 400, { error: "Idempotency-Key phải là UUID hợp lệ.", code: "invalid_uuid" });
+            return;
+          }
+          const body: unknown = await readRequestBody(req, 2_048).catch(() => ({}));
+          const rawMissionId =
+            pathMissionId ??
+            (isRecord(body) && typeof body.missionId === "string"
+              ? body.missionId
+              : isRecord(body) && typeof body.missionDefId === "string"
+                ? body.missionDefId
+                : "");
+          if (!rawMissionId) {
+            respond(res, 400, { error: "Thiếu missionId cần nhận thưởng." });
+            return;
+          }
+          const parts = rawMissionId.split(":");
+          const missionDefId = parts.length >= 3 ? parts.slice(2).join(":") : rawMissionId;
+          const periodKey =
+            isRecord(body) && typeof body.periodKey === "string"
+              ? body.periodKey
+              : parts.length >= 3
+                ? parts[1]
+                : undefined;
+
+          const beforeDetails = await guildService.getGuildDetails(guildId, context.userId);
+          const previousLevel = beforeDetails?.guild.level ?? 1;
+          const claimed = await guildMissionService.claimMissionReward({
+            guildId,
+            userId: context.userId,
+            missionDefId,
+            periodKey,
+            idempotencyKey: headerIdempotency,
+          });
+          const afterDetails = await guildService.getGuildDetails(guildId, context.userId);
+          const leveledUp = (afterDetails?.guild.level ?? claimed.guildLevel) > previousLevel;
+
+          if (!claimed.replayed && afterDetails) {
+            const memberIds = afterDetails.members.map((m) => m.userId);
+            for (const targetUserId of memberIds) {
+              const memberPeer = findGatewayPeerByUserId(targetUserId);
+              if (!memberPeer || memberPeer.ws.readyState !== WebSocket.OPEN) continue;
+              sendTo(memberPeer.ws, {
+                op: "guild_event",
+                event: {
+                  type: "mission_claimed",
+                  guildId,
+                  guildName: afterDetails.guild.name,
+                  guildTag: afterDetails.guild.tag,
+                  actorId: context.userId,
+                  summary: `${context.username} đã nhận thưởng nhiệm vụ bang "${claimed.mission.title}".`,
+                  at: claimed.claimedAt,
+                  data: {
+                    missionDefId: claimed.mission.missionDefId,
+                    rewardGuildXp: claimed.rewardGuildXp,
+                    rewardGuildGold: claimed.rewardGuildGold,
+                  },
+                },
+              });
+              if (leveledUp) {
+                sendTo(memberPeer.ws, {
+                  op: "guild_event",
+                  event: {
+                    type: "guild_level_up",
+                    guildId,
+                    guildName: afterDetails.guild.name,
+                    guildTag: afterDetails.guild.tag,
+                    actorId: context.userId,
+                    summary: `Bang hội [${afterDetails.guild.tag}] đã thăng lên cấp ${afterDetails.guild.level}!`,
+                    at: claimed.claimedAt,
+                    data: {
+                      previousLevel,
+                      newLevel: afterDetails.guild.level,
+                      buffs: afterDetails.buffs,
+                    },
+                  },
+                });
+              }
+            }
+          }
+
+          respond(res, 200, {
+            guild: afterDetails?.guild ?? null,
+            mission: formatMissionDto(guildId, claimed.mission),
+            leveledUp,
+            replayed: claimed.replayed,
+          });
+          return;
+        }
       }
       respond(res, 404, { error: "Not found." });
     } catch (error) {
@@ -2022,6 +2283,9 @@ export function startCoopServer(
     const worldMessages = chatHistory.get(chatHistoryKey(session.serverId, "world", "")) ?? [];
     const areaMessages =
       chatHistory.get(chatHistoryKey(session.serverId, "area", mapId, instanceId)) ?? [];
+    const guildMessages = session.guildId
+      ? guildChatRouter.getHistory(session.guildId, session.blockedUserIds, 50)
+      : [];
     const players = Array.from(gatewayPeers)
       .filter((other) =>
         other !== peer &&
@@ -2035,7 +2299,7 @@ export function startCoopServer(
       mapId,
       instanceId,
       players,
-      messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50)].sort((a, b) => a.sentAt - b.sentAt),
+      messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50), ...guildMessages].sort((a, b) => a.sentAt - b.sentAt),
     });
   };
   const broadcastGateway = (
@@ -2068,6 +2332,35 @@ export function startCoopServer(
         ) continue;
         sendTo(target.ws, message);
       }
+    }
+  };
+  refreshOnlinePeerGuildState = async (userId: string) => {
+    const peer = findGatewayPeerByUserId(userId);
+    if (!peer?.gateway) return;
+    const pg = await guildService.getPlayerGuild(userId).catch(() => null);
+    if (!peer.gateway) return;
+    const prevTag = peer.gateway.guildTag;
+    peer.gateway.guildId = pg?.guild.id ?? null;
+    peer.gateway.guildTag = pg?.guild.tag ?? null;
+    peer.gateway.guildRole = pg?.member.role ?? null;
+    if (peer.gateway.player && prevTag !== peer.gateway.guildTag) {
+      if (peer.gateway.guildTag) {
+        peer.gateway.player.guildTag = peer.gateway.guildTag;
+      } else {
+        delete peer.gateway.player.guildTag;
+      }
+      broadcastGateway(
+        peer.gateway.serverId,
+        peer.gateway.mapId,
+        {
+          op: "gateway_presence",
+          action: "upsert",
+          mapId: peer.gateway.mapId,
+          instanceId: peer.gateway.instanceId,
+          player: peer.gateway.player,
+        },
+        peer
+      );
     }
   };
   const leaveGateway = (peer: ConnectedPeer, options?: { socketClosed?: boolean }) => {
@@ -2159,6 +2452,7 @@ export function startCoopServer(
         }
         const social = await repository.getSocialData?.(userId) ?? { friends: [], blocked: [] };
         const activeMute = await repository.getActiveChatMute?.(userId) ?? null;
+        const myGuild = await guildService.getPlayerGuild(userId).catch(() => null);
         if (peer.ws.readyState !== WebSocket.OPEN) return;
         peer.gateway = {
           userId,
@@ -2167,6 +2461,9 @@ export function startCoopServer(
           mapId,
           instanceId: allocateMapInstance(config.id, mapId),
           player: null,
+          guildId: myGuild?.guild.id ?? null,
+          guildTag: myGuild?.guild.tag ?? null,
+          guildRole: myGuild?.member.role ?? null,
           lastChatAt: 0,
           lastWorldChatAt: 0,
           lastPresenceAt: 0,
@@ -2186,6 +2483,9 @@ export function startCoopServer(
         const areaMessages = chatHistory.get(
           chatHistoryKey(config.id, "area", mapId, peer.gateway.instanceId)
         ) ?? [];
+        const guildMessages = peer.gateway.guildId
+          ? guildChatRouter.getHistory(peer.gateway.guildId, peer.gateway.blockedUserIds, 50)
+          : [];
         const players = Array.from(gatewayPeers)
           .filter((other) =>
             other !== peer &&
@@ -2201,7 +2501,7 @@ export function startCoopServer(
           mapId,
           instanceId: peer.gateway.instanceId,
           players,
-          messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50)].sort((a, b) => a.sentAt - b.sentAt),
+          messages: [...worldMessages.slice(-50), ...areaMessages.slice(-50), ...guildMessages].sort((a, b) => a.sentAt - b.sentAt),
         });
         await tradeService.handleReconnect(userId).catch((error: unknown) => {
           console.warn("Trade reconnect recovery failed:", error);
@@ -2219,7 +2519,7 @@ export function startCoopServer(
     if (!session || !isValidMapId(msg.mapId) || msg.mapId !== session.mapId) return;
     const now = Date.now();
     if (now - session.lastPresenceAt < PRESENCE_RATE_LIMIT_MS) return;
-    const player = sanitizeGatewayPlayer(msg.player, session.userId, session.username);
+    const player = sanitizeGatewayPlayer(msg.player, session.userId, session.username, session.guildTag);
     if (!player) return;
     session.lastPresenceAt = now;
     session.player = player;
@@ -2288,10 +2588,39 @@ export function startCoopServer(
       sendGatewayError(peer, "Tin nhắn không được để trống.");
       return;
     }
-    if (channel === "party" || channel === "guild") {
-      sendGatewayError(peer, channel === "party"
-        ? "Chat tổ đội cần tham gia cùng một phòng Gateway."
-        : "Chat Bang Hội sẽ khả dụng khi hệ thống Bang Hội được triển khai.");
+    if (channel === "party") {
+      sendGatewayError(peer, "Chat tổ đội cần tham gia cùng một phòng Gateway.");
+      return;
+    }
+    if (channel === "guild") {
+      const toChatPeer = (p: ConnectedPeer): GuildChatPeer | null => {
+        const s = p.gateway;
+        if (!s) return null;
+        return {
+          userId: s.userId,
+          username: s.username,
+          serverId: s.serverId,
+          mapId: s.mapId,
+          instanceId: s.instanceId,
+          guildId: s.guildId,
+          guildTag: s.guildTag,
+          blockedUserIds: s.blockedUserIds,
+          mutedUntil: s.mutedUntil,
+          lastChatAt: s.lastChatAt,
+          send: (payload) => sendTo(p.ws, payload),
+        };
+      };
+      const senderChatPeer = toChatPeer(peer);
+      if (!senderChatPeer) return;
+      const allChatPeers = Array.from(gatewayPeers)
+        .map(toChatPeer)
+        .filter((cp): cp is GuildChatPeer => cp !== null);
+      const routed = guildChatRouter.sendGuildMessage(senderChatPeer, text, allChatPeers, now);
+      if (!routed.ok) {
+        sendGatewayError(peer, routed.error);
+        return;
+      }
+      session.lastChatAt = senderChatPeer.lastChatAt;
       return;
     }
     if (channel === "world" && now - session.lastWorldChatAt < WORLD_CHAT_COOLDOWN_MS) {
@@ -2939,6 +3268,8 @@ export function startCoopServer(
               tradeService,
               guildService,
               guildVaultService,
+              guildMissionService,
+              guildChatRouter,
               close: () =>
                 new Promise<void>((resClose) => {
                   clearInterval(tradeSweepTimer);

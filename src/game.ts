@@ -210,6 +210,8 @@ export class PixTelOpenWorldGame {
   activeTrial: ActiveTrialRun | null = null;
   pendingPlayerName = DEFAULT_HERO_NAME;
   compactHud = false;
+  currentGuildId: string | null = null;
+  currentGuildTag: string | null = null;
 
   camX = 0;
   camY = 0;
@@ -1535,6 +1537,7 @@ export class PixTelOpenWorldGame {
       downed: p.downed === true,
       ...(inCombat ? { inCombat: true } : {}),
       ...(bossActive ? { bossActive: true } : {}),
+      ...(this.currentGuildTag ? { guildTag: this.currentGuildTag } : {}),
       title: this.selectedTitle,
       aura: this.selectedAura,
       animState,
@@ -4902,7 +4905,8 @@ export class PixTelOpenWorldGame {
           ctx.fillRect(sx - 8, topY + 1, hpW, 1);
 
           const title = COSMETIC_TITLES.find((entry) => entry.id === rs.title)?.label;
-          const tag = `${isDowned ? "GỤC " : ""}${title && rs.title !== "wanderer" ? `${title.slice(0, 6)} ` : ""}${rs.name.toUpperCase().slice(0, 8)} LV.${rs.level}`;
+          const guildPrefix = rs.guildTag ? `[${rs.guildTag.slice(0, 5)}] ` : "";
+          const tag = `${isDowned ? "GỤC " : ""}${guildPrefix}${title && rs.title !== "wanderer" ? `${title.slice(0, 6)} ` : ""}${rs.name.toUpperCase().slice(0, 8)} LV.${rs.level}`;
           const tw = textWidth(tag, "mini");
           const lx = Math.round(sx - tw / 2);
           const ly = topY - 7;

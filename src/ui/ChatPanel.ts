@@ -13,9 +13,13 @@ const CHANNEL_LABELS: Record<GatewayChatChannel, string> = {
 export function getChatUnavailableMessage(
   channel: GatewayChatChannel,
   gatewayConnected: boolean,
-  partyConnected: boolean
+  partyConnected: boolean,
+  hasGuild = false
 ): string | null {
-  if (channel === "guild") return "Chat Bang Hội chưa khả dụng.";
+  if (channel === "guild") {
+    if (!gatewayConnected) return "Chat Bang Hội cần đăng nhập và kết nối máy chủ.";
+    return hasGuild ? null : "Hãy gia nhập Bang Hội [G] để sử dụng kênh chat Bang.";
+  }
   if (channel === "party") return partyConnected ? null : "Hãy tham gia phòng Co-op để chat Tổ Đội.";
   return gatewayConnected ? null : "Chat công cộng cần đăng nhập và kết nối máy chủ.";
 }
@@ -136,7 +140,8 @@ export class ChatPanelUI {
     const unavailable = getChatUnavailableMessage(
       this.activeChannel,
       this.game.gateway.status === "connected",
-      this.game.coop.isConnected
+      this.game.coop.isConnected,
+      Boolean(this.game.currentGuildId)
     );
     if (unavailable) {
       this.addSystemMessage(unavailable);

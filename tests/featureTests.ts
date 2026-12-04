@@ -96,6 +96,7 @@ import {
 import { VAULT_ROLE_DAILY_LIMITS, isGuildVaultItemTradable } from "../src/data/guildVaultMissionTypes";
 import { GuildApiError, GuildClient } from "../src/net/guildClient";
 import { runPhase3GuildCoreTests } from "./phase3GuildCoreTests";
+import { runPhase3GuildVaultMissionsTests } from "./phase3GuildVaultMissionsTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -798,7 +799,9 @@ runTest("Chat availability explains offline channels and supports private-room c
   assert.equal(getChatUnavailableMessage("world", false, false), "Chat công cộng cần đăng nhập và kết nối máy chủ.");
   assert.equal(getChatUnavailableMessage("party", false, false), "Hãy tham gia phòng Co-op để chat Tổ Đội.");
   assert.equal(getChatUnavailableMessage("party", false, true), null);
-  assert.equal(getChatUnavailableMessage("guild", true, true), "Chat Bang Hội chưa khả dụng.");
+  assert.equal(getChatUnavailableMessage("guild", false, true, true), "Chat Bang Hội cần đăng nhập và kết nối máy chủ.");
+  assert.equal(getChatUnavailableMessage("guild", true, true, false), "Hãy gia nhập Bang Hội [G] để sử dụng kênh chat Bang.");
+  assert.equal(getChatUnavailableMessage("guild", true, false, true), null);
   assert.equal(getChatConnectionLabel(false, true, ""), "Phòng Co-op đang hoạt động · chat Tổ Đội");
 });
 
@@ -5622,6 +5625,227 @@ async function runAsyncSuitesAndPrint() {
     }
 
     results.push("PASS · Phase 3.7 Guild Vault, Role Withdrawal Quotas, RLS Plan(46) & WS Save Sync");
+  }
+
+  // =========================================================================
+  // SUITE 27: PHASE 3.8 GUILD MISSIONS, RANKINGS, GAMEPLAY TRIGGERS & GUILD CHAT
+  // =========================================================================
+  {
+    await runPhase3GuildVaultMissionsTests(results);
+
+    const mSaves = new Map<string, PlayerSaveRecord>();
+    for (const [uid, name] of [
+      ["gm8-leader-a", "AlphaBoss"],
+      ["gm8-ally-a", "AlphaAlly"],
+      ["gm8-leader-b", "BetaBoss"],
+      ["gm8-solo", "SoloHero"],
+    ] as const) {
+      mSaves.set(uid, {
+        save: sanitizeSaveData({
+          ...testSave,
+          player: { ...testSave.player, name, level: 25, gold: 5_000 },
+          bag: [],
+        })!,
+        version: 1,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    let rollCounter = 0;
+    const mRepo: PlayerDataRepository = {
+      async getUsername(uid) {
+        if (uid === "gm8-leader-a") return "AlphaBoss";
+        if (uid === "gm8-ally-a") return "AlphaAlly";
+        if (uid === "gm8-leader-b") return "BetaBoss";
+        if (uid === "gm8-solo") return "SoloHero";
+        return null;
+      },
+      async getSave(uid) { return mSaves.get(uid) ?? null; },
+      async putSave(uid, _slot, save, expectedVersion) {
+        const cur = mSaves.get(uid);
+        if ((cur?.version ?? 0) !== expectedVersion) throw new PlayerDataError("Conflict", 409);
+        const rec = { save: sanitizeSaveData(save)!, version: expectedVersion + 1, updatedAt: new Date().toISOString() };
+        mSaves.set(uid, rec);
+        return rec;
+      },
+      async cleanupExpiredIdempotencyKeys() { return 0; },
+      async getLootPityState() {
+        return { pityCounters: {}, totalRolls: 0, updatedAt: new Date().toISOString() };
+      },
+      async commitLootRoll(input) {
+        rollCounter += 1;
+        return {
+          rollId: `roll-m8-${rollCounter}`,
+          mapId: input.mapId,
+          sourceKind: input.sourceKind,
+          sourceId: input.sourceId,
+          drops: input.drops,
+          goldBonus: input.goldBonus,
+          pityCounters: input.nextPityCounters,
+          totalRolls: rollCounter,
+          updatedAt: new Date().toISOString(),
+          serverAuthoritative: true,
+        };
+      },
+    };
+
+    const mSrv = await startCoopServer(0, "127.0.0.1", {
+      repository: mRepo,
+      accountVerifier: {
+        async getUserId(tok) {
+          if (tok === "tok-gm8-leader-a-valid-1234") return "gm8-leader-a";
+          if (tok === "tok-gm8-ally-a-valid-1234") return "gm8-ally-a";
+          if (tok === "tok-gm8-leader-b-valid-1234") return "gm8-leader-b";
+          if (tok === "tok-gm8-solo-valid-123456") return "gm8-solo";
+          return null;
+        },
+      },
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${mSrv.port}`;
+      const wsUrl = `ws://127.0.0.1:${mSrv.port}`;
+      const makeWs = () => () => new WebSocket(wsUrl) as unknown as WebSocketLike;
+
+      const chatLeaderA: string[] = [];
+      const chatAllyA: string[] = [];
+      const chatLeaderB: string[] = [];
+      const chatSolo: string[] = [];
+      const soloErrors: string[] = [];
+      const presenceTagsOnAlly: string[] = [];
+
+      const gwLeaderA = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: (m) => { if (m.channel === "guild") chatLeaderA.push(`${m.senderName}:${m.text}`); },
+        onError: () => {},
+      }, makeWs());
+      const gwAllyA = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: (ev) => {
+          if (ev.action === "upsert" && ev.player.guildTag) presenceTagsOnAlly.push(ev.player.guildTag);
+        },
+        onChat: (m) => { if (m.channel === "guild") chatAllyA.push(`${m.senderName}:${m.text}`); },
+        onError: () => {},
+      }, makeWs());
+      const gwLeaderB = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: (m) => { if (m.channel === "guild") chatLeaderB.push(`${m.senderName}:${m.text}`); },
+        onError: () => {},
+      }, makeWs());
+      const gwSolo = new GameGatewayClient({
+        onStatus: () => {},
+        onReady: () => {},
+        onPresence: () => {},
+        onChat: (m) => { if (m.channel === "guild") chatSolo.push(`${m.senderName}:${m.text}`); },
+        onError: (e) => soloErrors.push(e),
+      }, makeWs());
+
+      await gwLeaderA.connect("aethel-1", "town", "tok-gm8-leader-a-valid-1234");
+      await gwAllyA.connect("aethel-1", "town", "tok-gm8-ally-a-valid-1234");
+      await gwLeaderB.connect("aethel-1", "town", "tok-gm8-leader-b-valid-1234");
+      await gwSolo.connect("aethel-1", "town", "tok-gm8-solo-valid-123456");
+
+      const clientLeaderA = new GuildClient({ accessToken: async () => "tok-gm8-leader-a-valid-1234" }, fetch, apiBase);
+      const clientAllyA = new GuildClient({ accessToken: async () => "tok-gm8-ally-a-valid-1234" }, fetch, apiBase);
+      const clientLeaderB = new GuildClient({ accessToken: async () => "tok-gm8-leader-b-valid-1234" }, fetch, apiBase);
+
+      const gA = await clientLeaderA.createGuild({ name: "Thiên Tinh Hội", tag: "TTH", joinMode: "open" });
+      await clientAllyA.applyToGuild(gA.guild.id);
+      const gB = await clientLeaderB.createGuild({ name: "Hắc Nguyệt Hội", tag: "HNH", joinMode: "open" });
+      await sleep(30);
+
+      // Presence stamps server-authoritative guildTag onto PlayerNetSnapshot
+      gwLeaderA.sendPresence({
+        id: "gm8-leader-a", name: "AlphaBoss", isHost: false, classId: "prism_knight", level: 25, hp: 100, maxHp: 100,
+        x: 1000, y: 1000, facing: 1, facingDir: "down", aimAngle: 0, animState: "idle", attackKind: "punch_1",
+        attackProgress: 0, shieldGuard: false, aegisActive: false, buffActive: false, chargePct: 0, walkTime: 0,
+        equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+      }, "town");
+      await waitUntil(() => presenceTagsOnAlly.includes("TTH"));
+      assert.ok(presenceTagsOnAlly.includes("TTH"), "Gateway presence stamps server-authoritative guildTag");
+
+      // Move AllyA to a DIFFERENT map ('beach') and verify Guild Chat still delivers across maps ONLY to Guild A!
+      gwAllyA.selectMap("beach");
+      await sleep(40);
+      gwLeaderA.sendChat("guild", "Tập hợp đánh Boss lúc 20h! <b>AE</b>");
+      await waitUntil(() => chatAllyA.length === 1 && chatLeaderA.length === 1);
+      assert.deepEqual(chatAllyA, ["AlphaBoss:Tập hợp đánh Boss lúc 20h! AE"]);
+      assert.equal(chatLeaderB.length, 0, "Cross-guild isolation: Guild B never sees Guild A chat");
+      assert.equal(chatSolo.length, 0, "Guildless player never sees Guild A chat");
+
+      // Guildless player sending guild chat gets clear error
+      gwSolo.sendChat("guild", "Xin chào");
+      await waitUntil(() => soloErrors.some((e) => e.includes("Bang Hội")));
+
+      // Server gameplay triggers: 2 boss kills + 500G vault deposit -> complete daily_defeat_boss & daily_guild_contribute
+      await clientLeaderA.depositVaultGold(gA.guild.id, 600);
+      gwLeaderA.selectMap("ruins");
+      await sleep(30);
+      for (const idem of [
+        "dddddddd-dddd-4ddd-8ddd-ddddddddddd1",
+        "dddddddd-dddd-4ddd-8ddd-ddddddddddd2",
+      ]) {
+        const rollRes = await fetch(`${apiBase}/api/loot/roll`, {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer tok-gm8-leader-a-valid-1234",
+            "Content-Type": "application/json",
+            "Idempotency-Key": idem,
+          },
+          body: JSON.stringify({
+            mapId: "ruins",
+            sourceKind: "boss",
+            sourceId: "boss_the_eraser",
+            playerLevel: 25,
+          }),
+        });
+        assert.equal(rollRes.status, 200);
+      }
+
+      const missionsRes = await clientLeaderA.getMissions(gA.guild.id);
+      const bossMission = missionsRes.missions.find((m) => m.missionDefId === "daily_defeat_boss");
+      const contribMission = missionsRes.missions.find((m) => m.missionDefId === "daily_guild_contribute");
+      assert.equal(bossMission?.progress, 2, "2 server boss loot rolls complete daily_defeat_boss");
+      assert.equal(contribMission?.progress, 500, "600G vault deposit caps daily_guild_contribute at 500");
+
+      // Member role cannot claim mission; Leader claims via both POST /missions & POST /missions/:id/claim
+      await assert.rejects(
+        () => clientAllyA.claimMission(gA.guild.id, "daily_defeat_boss"),
+        (err: unknown) => err instanceof GuildApiError && err.status === 403
+      );
+      const claimed1 = await clientLeaderA.claimMission(gA.guild.id, "daily_defeat_boss");
+      assert.ok(claimed1.guild.xp >= 180);
+
+      const claimPathRes = await fetch(`${apiBase}/api/guilds/${gA.guild.id}/missions/daily_guild_contribute/claim`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer tok-gm8-leader-a-valid-1234",
+          "Idempotency-Key": "dddddddd-dddd-4ddd-8ddd-ddddddddddd3",
+        },
+      });
+      assert.equal(claimPathRes.status, 200);
+
+      // Public GET /api/guilds/rankings orders TTH (#1, higher XP/contribution) ahead of HNH (#2)
+      const rankings = await clientLeaderB.getRankings(10);
+      assert.equal(rankings.length, 2);
+      assert.equal(rankings[0]!.guildId, gA.guild.id);
+      assert.equal(rankings[1]!.guildId, gB.guild.id);
+      assert.ok(rankings[0]!.emblem.icon);
+
+      gwLeaderA.disconnect();
+      gwAllyA.disconnect();
+      gwLeaderB.disconnect();
+      gwSolo.disconnect();
+    } finally {
+      await mSrv.close();
+    }
+
+    results.push("PASS · Phase 3.8 Live Guild Missions, Gameplay Triggers, Rankings & Cross-Guild Chat Isolation");
   }
 
   console.log("\n========================================================");
