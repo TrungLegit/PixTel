@@ -39,9 +39,10 @@ jobs:
       - name: Run automated feature tests
         run: npm test
 
-      - name: Build
+      - name: Build production web & PWA bundle
         run: npm run build
         env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 

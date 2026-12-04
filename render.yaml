@@ -3,9 +3,10 @@ services:
     name: pixtel-game-server
     runtime: node
     plan: free
+    numInstances: 1
     region: singapore
-    buildCommand: npm ci && npm run build:server
-    startCommand: npm run start:server
+    buildCommand: npm ci || npm install
+    startCommand: npm start
     healthCheckPath: /healthz
     envVars:
       - key: NODE_ENV
@@ -20,7 +21,7 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: JWT_SECRET
-        sync: false
       - key: MAINTENANCE_TOKEN
+        sync: false
+      - key: CHAT_BANNED_WORDS
         sync: false
