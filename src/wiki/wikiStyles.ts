@@ -1082,6 +1082,134 @@ select {
 .md-callout-tip { border-left-color: var(--wiki-green); background: #102a22; }
 .md-callout-warning { border-left-color: var(--wiki-gold); background: #2b2210; }
 .md-callout-caution, .md-callout-important { border-left-color: var(--wiki-red); background: #2c141d; }
+
+/* Live pages (Codes, Events, Leaderboard, Changelog) */
+.wiki-live-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wiki-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--wiki-panel-2);
+  border: 2px solid var(--wiki-border-hi);
+}
+
+.wiki-status-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #142838;
+  border: 1px solid var(--wiki-cyan);
+  color: #8eeeff;
+}
+
+.wiki-header-actions,
+.wiki-shop-meta,
+.wiki-task-badges,
+.wiki-version-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.wiki-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--wiki-text);
+  background: #232d48;
+  border: 2px solid var(--wiki-border-hi);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wiki-btn-accent {
+  background: #154d63;
+  border-color: var(--wiki-cyan);
+  color: #e6fbff;
+}
+
+.wiki-card-grid,
+.wiki-milestone-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.wiki-event-task-list,
+.wiki-shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 0;
+  list-style: none;
+}
+
+.wiki-event-task,
+.wiki-milestone-card,
+.wiki-shop-offer {
+  padding: 12px;
+  background: var(--wiki-panel-2);
+  border: 2px solid var(--wiki-border-mid);
+}
+
+.wiki-pill-active {
+  background: #123c2c;
+  border-color: var(--wiki-green);
+  color: #9bf5be;
+}
+
+.wiki-pill-claimed {
+  background: #2a243d;
+  border-color: var(--wiki-purple);
+  color: #e6c6ff;
+}
+
+.wiki-empty-box {
+  padding: 12px 14px;
+  background: #141b2e;
+  border: 2px dashed var(--wiki-border-mid);
+  color: var(--wiki-muted);
+  font-size: 14px;
+}
+
+.wiki-changelog-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.wiki-changelog-toolbar input,
+.wiki-changelog-toolbar select {
+  min-height: 40px;
+  padding: 8px 10px;
+  background: #0c101b;
+  color: var(--wiki-text);
+  border: 2px solid var(--wiki-border-mid);
+  font: inherit;
+  font-size: 14px;
+}
+
+.wiki-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
 `;
 
 /**

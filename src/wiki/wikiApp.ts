@@ -17,6 +17,16 @@ import {
 import { ensureWikiStyles } from "./wikiStyles";
 import { createCatalogRendererAdapter } from "./renderCatalogPages";
 import { WIKI_GUIDES, renderGuideHtml, renderGuidesIndexHtml } from "./guidesData";
+import {
+  filterChangelogEntries,
+  loadChangelogPage,
+  loadLiveWikiPage,
+  renderChangelogEntriesListHtml,
+  renderChangelogHtml,
+  type LivePageContext,
+  type WikiChangelogPayload as LiveWikiChangelogPayload,
+} from "./livePages";
+import { applyWikiSeoMeta } from "./wikiLinks";
 import type {
   WikiAppConfig,
   WikiAppController,
@@ -1084,6 +1094,26 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
       return;
     }
 
+    const refreshEl = closestWithAttr(target, "data-wiki-action");
+    if (refreshEl?.getAttribute("data-wiki-action") === "refresh") {
+      ev.preventDefault?.();
+      void renderMainContent();
+      return;
+    }
+
+    const copyBtn = closestWithAttr(target, "data-copy-code");
+    if (copyBtn) {
+      const code = copyBtn.getAttribute("data-copy-code") ?? "";
+      if (code) {
+        const nav = typeof navigator !== "undefined" ? navigator : undefined;
+        if (nav?.clipboard && typeof nav.clipboard.writeText === "function") {
+          void nav.clipboard.writeText(code).catch(() => undefined);
+        }
+        copyBtn.textContent = `Đã chép: ${code}`;
+      }
+      return;
+    }
+
     const routeEl = closestWithAttr(target, "data-wiki-route");
     if (routeEl) {
       const targetRoute = routeEl.getAttribute("data-wiki-route");
@@ -1300,6 +1330,61 @@ function createDefaultGuidesAdapter(): NonNullable<WikiAppConfig["guidesAdapter"
   };
 }
 
+function createDefaultLiveAdapters(): NonNullable<WikiAppConfig["liveAdapters"]> {
+  let cachedChangelog: LiveWikiChangelogPayload | null = null;
+  const filterState = { versionGroup: "all", query: "" };
+
+  const toLiveCtx = (ctx: WikiRenderContext): LivePageContext => ({
+    apiBase: ctx.apiBase,
+    fetchImpl: ctx.fetchImpl as LivePageContext["fetchImpl"],
+  });
+
+  const bindChangelogInteractions = (docObj: Document) => {
+    if (!cachedChangelog) return;
+    const payload = cachedChangelog;
+    const updateList = () => {
+      const filtered = filterChangelogEntries(payload.entries, filterState);
+      const listEl = docObj.querySelector("[data-changelog-list]");
+      const countEl = docObj.querySelector("[data-changelog-count]");
+      if (listEl) listEl.innerHTML = renderChangelogEntriesListHtml(filtered);
+      if (countEl) countEl.textContent = `Hiển thị ${filtered.length} / ${payload.totalEntries} bản ghi`;
+    };
+    const selectEl = docObj.querySelector("[data-changelog-version]") as HTMLSelectElement | null;
+    selectEl?.addEventListener("change", () => {
+      filterState.versionGroup = selectEl.value;
+      updateList();
+    });
+    const searchEl = docObj.querySelector("[data-changelog-search]") as HTMLInputElement | null;
+    searchEl?.addEventListener("input", () => {
+      filterState.query = searchEl.value;
+      updateList();
+    });
+    docObj.querySelectorAll?.("[data-version-filter]").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        filterState.versionGroup = pill.getAttribute("data-version-filter") ?? "all";
+        if (selectEl) selectEl.value = filterState.versionGroup;
+        updateList();
+      });
+    });
+  };
+
+  return {
+    renderCodes: async (ctx) => (await loadLiveWikiPage("codes", toLiveCtx(ctx))).html,
+    renderEvents: async (ctx) => (await loadLiveWikiPage("events", toLiveCtx(ctx))).html,
+    renderLeaderboard: async (ctx) => (await loadLiveWikiPage("leaderboard", toLiveCtx(ctx))).html,
+    renderChangelog: async (ctx) => {
+      const clState = await loadChangelogPage({ ...toLiveCtx(ctx), changelogData: cachedChangelog });
+      if (clState.status === "live" && clState.payload) {
+        cachedChangelog = clState.payload;
+      }
+      if (typeof globalThis.document !== "undefined" && typeof queueMicrotask === "function") {
+        queueMicrotask(() => bindChangelogInteractions(globalThis.document));
+      }
+      return renderChangelogHtml(clState, filterState);
+    },
+  };
+}
+
 export function mountWikiApp(config: WikiAppConfig = {}): WikiAppController | null {
   const doc = config.doc ?? globalThis.document;
   if (!doc) return null;
@@ -1310,6 +1395,12 @@ export function mountWikiApp(config: WikiAppConfig = {}): WikiAppController | nu
     guides: config.guides ?? DEFAULT_WIKI_GUIDES,
     guidesAdapter: config.guidesAdapter ?? createDefaultGuidesAdapter(),
     catalogRenderer: config.catalogRenderer ?? createCatalogRendererAdapter(),
+    liveAdapters: config.liveAdapters ?? createDefaultLiveAdapters(),
+    onRouteMeta:
+      config.onRouteMeta ??
+      ((route, title, description) => {
+        applyWikiSeoMeta(title, description, route.normalizedHash);
+      }),
   });
 }
 

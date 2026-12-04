@@ -1595,6 +1595,125 @@ export function startCoopServer(
         respond(res, 200, { rankings: ranked });
         return;
       }
+      if (req.method === "GET" && path === "/api/leaderboard") {
+        const limitRaw = Number(requestUrl.searchParams.get("limit") ?? 25);
+        const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(50, Math.floor(limitRaw))) : 25;
+        const [allGuilds, summaries, repoPlayers] = await Promise.all([
+          defaultGuildVaultBackend.listGuilds(),
+          guildService.store instanceof MemoryGuildStore
+            ? Promise.resolve(guildService.store.listAllGuildSummaries())
+            : guildService.searchGuilds({ includeFull: true, limit: 100 }),
+          repository?.getPublicPlayerLeaderboard
+            ? repository.getPublicPlayerLeaderboard(limit).catch(() => [])
+            : Promise.resolve([]),
+        ]);
+        const emblemById = new Map(summaries.map((s) => [s.id, s.emblem]));
+        const guilds = computeGuildRankings(allGuilds, limit).map((row) => ({
+          ...row,
+          emblem: emblemById.get(row.guildId) ?? { ...DEFAULT_GUILD_EMBLEM },
+        }));
+        const byName = new Map<
+          string,
+          {
+            username: string;
+            classId: string;
+            level: number;
+            score: number;
+            metricLabel: string;
+            serverName?: string;
+            guildTag?: string;
+          }
+        >();
+        for (const rp of repoPlayers) {
+          byName.set(rp.username.toLowerCase(), {
+            username: rp.username,
+            classId: rp.classId,
+            level: rp.level,
+            score: rp.score,
+            metricLabel: rp.metricLabel,
+            guildTag: rp.guildTag,
+          });
+        }
+        for (const peer of gatewayPeers) {
+          const gw = peer.gateway;
+          if (!gw?.username || !gw.player) continue;
+          const level = Math.max(1, Math.min(100, Math.floor(gw.player.level || 1)));
+          const serverDef = GAME_SERVERS.find((s) => s.id === gw.serverId);
+          const key = gw.username.toLowerCase();
+          const prev = byName.get(key);
+          const onlineScore = Math.max(prev?.score ?? 0, level * 1000);
+          byName.set(key, {
+            username: gw.username,
+            classId: gw.player.classId || prev?.classId || "prism_knight",
+            level: Math.max(prev?.level ?? 1, level),
+            score: onlineScore,
+            metricLabel: prev?.metricLabel ?? "Đang trực tuyến",
+            serverName: serverDef?.name ?? "Aethel",
+            guildTag: gw.guildTag ?? gw.player.guildTag ?? prev?.guildTag,
+          });
+        }
+        const players = Array.from(byName.values())
+          .sort((a, b) => b.level - a.level || b.score - a.score || a.username.localeCompare(b.username, "en"))
+          .slice(0, limit)
+          .map((p, idx) => ({
+            rank: idx + 1,
+            userId: `lb-${idx + 1}`,
+            username: p.username,
+            classId: p.classId,
+            level: p.level,
+            score: p.score,
+            metricLabel: p.metricLabel,
+            ...(p.serverName ? { serverName: p.serverName } : {}),
+            ...(p.guildTag ? { guildTag: p.guildTag } : {}),
+          }));
+        respond(res, 200, {
+          players,
+          guilds,
+          updatedAt: new Date().toISOString(),
+        });
+        return;
+      }
+      if (req.method === "GET" && path === "/api/giftcodes/public") {
+        const nowMs = Date.now();
+        const allCodes = await giftCodeService.listCodes({ disabled: false, limit: 50 });
+        const publicCodes = allCodes
+          .filter((c) => {
+            if (c.disabled || c.campaign.toLowerCase() !== "public") return false;
+            if (c.usedCount >= c.maxTotalUses) return false;
+            if (c.startsAt && Date.parse(c.startsAt) > nowMs) return false;
+            if (c.expiresAt && Date.parse(c.expiresAt) <= nowMs) return false;
+            return true;
+          })
+          .map((c) => {
+            const parts: string[] = [];
+            if (typeof c.rewards.gold === "number" && c.rewards.gold > 0) {
+              parts.push(`${c.rewards.gold.toLocaleString("vi-VN")} Vàng`);
+            }
+            for (const item of c.rewards.items ?? []) {
+              parts.push(`${item.defId} ×${item.qty}`);
+            }
+            const remaining = Math.max(0, c.maxTotalUses - c.usedCount);
+            return {
+              code: c.code,
+              campaign: c.campaign,
+              description: "Mã quà tặng công khai — nhập trong [N] Sự Kiện hoặc [O] Điểm Danh.",
+              rewardsText: parts.join(" · ") || "Quà sự kiện",
+              minLevel: c.minLevel,
+              minAccountAgeHours: c.minAccountAgeHours,
+              expiresAt: c.expiresAt,
+              remainingUses: remaining,
+              maxTotalUses: c.maxTotalUses,
+              status: remaining <= Math.max(5, Math.floor(c.maxTotalUses * 0.2)) ? "limited" : "active",
+            };
+          });
+        respond(res, 200, { codes: publicCodes });
+        return;
+      }
+      if (req.method === "GET" && path === "/api/events/active" && !bearerToken(req)) {
+        const events = await eventService.getPublicActiveEvents();
+        respond(res, 200, { events });
+        return;
+      }
       const publicGuildDetailMatch = /^\/api\/guilds\/([A-Za-z0-9_-]{1,64})$/.exec(path);
       if (
         req.method === "GET" &&

@@ -1508,6 +1508,54 @@ export class EventService {
     };
   }
 
+  /** Public read-only view of active LiveOps events for the Wiki & unauthenticated previews (no player PII/progress). */
+  async getPublicActiveEvents(): Promise<ActiveEventView[]> {
+    const nowMs = this.nowProvider();
+    const serverNow = new Date(nowMs).toISOString();
+    const activeRecords = await this.store.listActiveEvents(nowMs);
+    return activeRecords.map((rec) => {
+      const def = rec.definition;
+      return {
+        id: def.id,
+        title: def.title,
+        subtitle: def.subtitle,
+        bannerColor: def.bannerColor,
+        startsAt: def.startsAt,
+        endsAt: def.endsAt,
+        enabled: def.enabled,
+        currencyId: def.currencyId,
+        currencyName: def.currencyName,
+        serverNow,
+        points: 0,
+        currencyBalance: 0,
+        tasks: def.tasks.map((task) => ({
+          ...cloneJson(task),
+          currentCount: 0,
+          claimed: false,
+          canClaim: false,
+        })),
+        milestones: def.milestones.map((ms) => ({
+          ...cloneJson(ms),
+          claimed: false,
+          canClaim: false,
+        })),
+        shopItems: def.shopItems.map((offer) => {
+          const globalPurchased = rec.shopStockCounts[offer.offerId] ?? 0;
+          return {
+            ...cloneJson(offer),
+            purchasedByUser: 0,
+            remainingUserQuota: offer.purchaseLimitPerUser,
+            globalPurchased,
+            remainingGlobalStock:
+              offer.globalStockLimit !== undefined
+                ? Math.max(0, offer.globalStockLimit - globalPurchased)
+                : null,
+          };
+        }),
+      };
+    });
+  }
+
   async getActiveEventsForPlayer(userId: string): Promise<ActiveEventView[]> {
     if (typeof userId !== "string" || !userId.trim()) {
       throw new EventServiceError(400, "Thiếu userId hợp lệ.", "invalid_user");

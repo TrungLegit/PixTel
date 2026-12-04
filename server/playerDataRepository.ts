@@ -64,8 +64,20 @@ export interface PlayerSocialData {
   blocked: SocialContact[];
 }
 
+export interface PublicLeaderboardPlayerEntry {
+  username: string;
+  classId: string;
+  level: number;
+  score: number;
+  bossKills: number;
+  metricLabel: string;
+  guildTag?: string;
+}
+
 export interface PlayerDataRepository {
   getUsername(userId: string): Promise<string | null>;
+  /** Sanitized public leaderboard summary (no userId, email, tokens, or raw saves). */
+  getPublicPlayerLeaderboard?(limit: number): Promise<PublicLeaderboardPlayerEntry[]>;
   /** Authoritative account creation timestamp (profiles.created_at) for LiveOps eligibility gates. */
   getAccountCreatedAt?(userId: string): Promise<string | null>;
   getSave(userId: string, characterSlot: number): Promise<PlayerSaveRecord | null>;
@@ -219,6 +231,61 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
       throw new PlayerDataError("Không thể tải hồ sơ người chơi.", 503, { cause: error });
     }
     return typeof data?.created_at === "string" ? data.created_at : null;
+  }
+
+  async getPublicPlayerLeaderboard(limit = 25): Promise<PublicLeaderboardPlayerEntry[]> {
+    const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(50, Math.floor(limit))) : 25;
+    const { data, error } = await this.client
+      .from("player_saves")
+      .select("character_slot, save_json, updated_at, profiles!inner(username)")
+      .order("updated_at", { ascending: false })
+      .limit(200);
+    if (error || !Array.isArray(data)) {
+      return [];
+    }
+    const bestByUser = new Map<string, PublicLeaderboardPlayerEntry>();
+    for (const row of data) {
+      const profileRel = (row as { profiles?: { username?: unknown } | Array<{ username?: unknown }> }).profiles;
+      const username = Array.isArray(profileRel)
+        ? typeof profileRel[0]?.username === "string"
+          ? profileRel[0].username
+          : ""
+        : typeof profileRel?.username === "string"
+          ? profileRel.username
+          : "";
+      if (!username) continue;
+      const saveObj = (row as { save_json?: Record<string, unknown> }).save_json;
+      const playerObj =
+        saveObj && typeof saveObj.player === "object" && saveObj.player !== null
+          ? (saveObj.player as Record<string, unknown>)
+          : null;
+      const level =
+        typeof playerObj?.level === "number" && Number.isFinite(playerObj.level)
+          ? Math.max(1, Math.min(100, Math.floor(playerObj.level)))
+          : 1;
+      const xp =
+        typeof playerObj?.xp === "number" && Number.isFinite(playerObj.xp)
+          ? Math.max(0, Math.floor(playerObj.xp))
+          : 0;
+      const classId = typeof playerObj?.classId === "string" ? playerObj.classId : "prism_knight";
+      const bossesRaw = (saveObj as { world?: { bossesDefeated?: unknown } })?.world?.bossesDefeated;
+      const bossKills = Array.isArray(bossesRaw) ? bossesRaw.length : 0;
+      const score = level * 1000 + bossKills * 250 + Math.min(999, xp);
+      const prev = bestByUser.get(username.toLowerCase());
+      if (!prev || score > prev.score) {
+        bestByUser.set(username.toLowerCase(), {
+          username,
+          classId,
+          level,
+          score,
+          bossKills,
+          metricLabel: bossKills > 0 ? `Lực chiến · ${bossKills} Boss` : "Cấp & XP",
+        });
+      }
+    }
+    return Array.from(bestByUser.values())
+      .sort((a, b) => b.level - a.level || b.score - a.score || a.username.localeCompare(b.username, "en"))
+      .slice(0, safeLimit);
   }
 
   private async findSocialContact(username: string): Promise<SocialContact> {
