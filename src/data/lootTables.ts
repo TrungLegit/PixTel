@@ -1,5 +1,5 @@
 import { ENEMIES } from "./enemies";
-import { canClassEquip, ITEMS, pickRandomEquipByRarity } from "./items";
+import { canClassEquip, getItemTier, ITEMS, pickRandomEquipByRarity } from "./items";
 import { EXPANSION_MAPS, MAP_CATALOG, MAP_REGISTRY } from "./maps";
 import type {
   BiomeId,
@@ -59,6 +59,8 @@ export interface SourceLootTable {
   rolls: DropTableEntry[];
   bonusEquipmentRolls?: number;
   equipmentEnhanceLevel?: number;
+  maxEquipmentTier?: number;
+  enhanceRange?: [number, number];
 }
 
 export interface MapSourceCell {
@@ -112,7 +114,6 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
       { itemId: "wpn_meadow_wand", chance: 0.06 },
       { itemId: "wpn_volt_blaster", chance: 0.06 },
       { itemId: "key_season_spring", chance: 0.055 },
-      { itemId: "exo_wpn_venom_claws", chance: 0.025 },
     ],
   },
   thorn_archer: {
@@ -128,7 +129,6 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
       { itemId: "hm_moss_hood", chance: 0.07 },
       { itemId: "cs_mirage_vial", chance: 0.09 },
       { itemId: "key_season_spring", chance: 0.06 },
-      { itemId: "exo_wpn_venom_claws", chance: 0.03 },
     ],
   },
   root_golem: {
@@ -141,11 +141,8 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
       { itemId: "wpn_meadow_edge", chance: 0.2 },
       { itemId: "wpn_meadow_wand", chance: 0.18 },
       { itemId: "wp_vanguard_chipped", chance: 0.18 },
-      { itemId: "ar_briar_cloak", chance: 0.12 },
-      { itemId: "wp_briar_dagger", chance: 0.1 },
-      { itemId: "acc_wind_feather", chance: 0.14 },
-      { itemId: "key_season_spring", chance: 0.18 },
-      { itemId: "exo_wpn_venom_claws", chance: 0.09 },
+      { itemId: "chp_overclock", chance: 0.12 },
+      { itemId: "key_season_spring", chance: 0.14 },
     ],
   },
 
@@ -384,7 +381,6 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
       { itemId: "chp_overclock", chance: 0.07 },
       { itemId: "bts_meadow_strider", chance: 0.09 },
       { itemId: "key_season_spring", chance: 0.06 },
-      { itemId: "exo_wpn_venom_claws", chance: 0.03 },
     ],
   },
   prism_arachnid: {
@@ -464,18 +460,19 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
       { itemId: "mat_prism_shard", chance: 1, minQty: 2, maxQty: 4 },
       { itemId: "mat_pigment_wind", chance: 1, minQty: 1, maxQty: 2 },
       { itemId: "mat_ancient_sap", chance: 1, minQty: 2, maxQty: 3 },
-      { itemId: "wpn_warden_cleaver", chance: 1, enhanceLevel: 1 },
+      { itemId: "wpn_meadow_edge", chance: 1, enhanceLevel: 0 },
     ],
     rolls: [
       { itemId: "key_season_spring", chance: 0.72, minQty: 1, maxQty: 2 },
-      { itemId: "exo_wpn_venom_claws", chance: 0.22, enhanceLevel: 1 },
-      { itemId: "acc_wind_feather", chance: 0.55, enhanceLevel: 1 },
-      { itemId: "acc_amulet_wind", chance: 0.6, enhanceLevel: 1 },
-      { itemId: "arm_meadow_mail", chance: 0.55, enhanceLevel: 1 },
-      { itemId: "hlm_meadow_crest", chance: 0.55, enhanceLevel: 1 },
-      { itemId: "hm_moss_hood", chance: 0.45 },
-      { itemId: "ar_briar_cloak", chance: 0.35 },
-      { itemId: "wp_briar_dagger", chance: 0.3 },
+      { itemId: "arm_meadow_mail", chance: 0.55, enhanceLevel: 0 },
+      { itemId: "hlm_meadow_crest", chance: 0.55, enhanceLevel: 0 },
+      { itemId: "bts_meadow_strider", chance: 0.5, enhanceLevel: 0 },
+      { itemId: "rng_breeze", chance: 0.48, enhanceLevel: 0 },
+      { itemId: "chp_overclock", chance: 0.42, enhanceLevel: 0 },
+      { itemId: "wpn_leaf_daggers", chance: 0.35, enhanceLevel: 0 },
+      { itemId: "wpn_meadow_wand", chance: 0.35, enhanceLevel: 0 },
+      { itemId: "wpn_volt_blaster", chance: 0.35, enhanceLevel: 0 },
+      { itemId: "hm_moss_hood", chance: 0.45, enhanceLevel: 0 },
     ],
   },
   boss_blight_root: {
@@ -485,12 +482,12 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
       { itemId: "mat_quartz_shard", chance: 1, minQty: 3, maxQty: 4 },
       { itemId: "mat_prism_shard", chance: 1, minQty: 3, maxQty: 5 },
       { itemId: "mat_pigment_cyan", chance: 1, minQty: 1, maxQty: 2 },
-      { itemId: "chp_root_pulse", chance: 1, enhanceLevel: 2 },
+      { itemId: "chp_prism_core", chance: 1, enhanceLevel: 1 },
       { itemId: "pot_hp_greater", chance: 1, minQty: 2, maxQty: 3 },
     ],
     rolls: [
       { itemId: "key_season_winter", chance: 0.75, minQty: 1, maxQty: 2 },
-      { itemId: "mat_meteor_shard", chance: 0.55, minQty: 1, maxQty: 1 },
+      { itemId: "mat_meteor_shard", chance: 0.4, minQty: 1, maxQty: 1 },
       { itemId: "wp_spark_staff", chance: 0.38 },
       { itemId: "cs_mirage_vial", chance: 0.45 },
       { itemId: "exo_wpn_thunder_halberd", chance: 0.2, enhanceLevel: 1 },
@@ -499,11 +496,10 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
       { itemId: "exo_helm_storm_crown", chance: 0.2, enhanceLevel: 1 },
       { itemId: "exo_helm_frost_gaze", chance: 0.2, enhanceLevel: 1 },
       { itemId: "mat_pigment_green", chance: 0.7, minQty: 1, maxQty: 2 },
-      { itemId: "acc_grimoire_arcane", chance: 0.55, enhanceLevel: 2 },
-      { itemId: "hlm_quartz_visor", chance: 0.55, enhanceLevel: 2 },
-      { itemId: "arm_quartz_plate", chance: 0.55, enhanceLevel: 2 },
-      { itemId: "wpn_prism_halberd", chance: 0.35, enhanceLevel: 2 },
-      { itemId: "wpn_chroma_scepter", chance: 0.35, enhanceLevel: 2 },
+      { itemId: "hlm_quartz_visor", chance: 0.55, enhanceLevel: 1 },
+      { itemId: "arm_quartz_plate", chance: 0.55, enhanceLevel: 1 },
+      { itemId: "wpn_prism_halberd", chance: 0.35, enhanceLevel: 1 },
+      { itemId: "wpn_chroma_scepter", chance: 0.35, enhanceLevel: 1 },
     ],
   },
   boss_gilded_null: {
@@ -589,6 +585,7 @@ export const MAP_ENEMY_DROP_TABLES: Record<MapId, Record<string, EnemyDropTable>
   volcano: {},
   ruins: {},
   ice_cave: {},
+  dungeon_sanctum: {},
 };
 
 for (const map of Object.values(MAP_CATALOG)) {
@@ -641,6 +638,7 @@ export const MAP_EXCLUSIVE_ITEM_IDS: Readonly<Record<MapId, readonly string[]>> 
   volcano: ["mat_magma_core", "mat_obsidian_shard"],
   ruins: ["mat_origin_star", "mat_eclipse_heart", "hid_boss_eraser_edge", "hm_eclipse_crown"],
   ice_cave: ["mat_frost_crystal", "mat_permafrost_core"],
+  dungeon_sanctum: [],
 };
 
 const ITEM_EXCLUSIVE_MAP_LOOKUP: ReadonlyMap<string, readonly MapId[]> = (() => {
@@ -674,6 +672,7 @@ export const MAP_QUALITY_WEIGHTS: Readonly<Record<MapId, QualityWeights>> = {
   volcano: { common: 6, uncommon: 20, rare: 39, epic: 26, legendary: 9 },
   ruins: { common: 2, uncommon: 12, rare: 34, epic: 36, legendary: 16 },
   ice_cave: { common: 2, uncommon: 11, rare: 33, epic: 37, legendary: 17 },
+  dungeon_sanctum: { common: 2, uncommon: 14, rare: 36, epic: 34, legendary: 14 },
 };
 
 const SOURCE_QUALITY_MULT: Readonly<Record<LootSourceKind, Record<Rarity, number>>> = {
@@ -773,13 +772,14 @@ export function pickEquipmentForMapSource(
   rarity: Rarity,
   preferredClassId?: ClassId,
   preferredClassBonus = 0,
-  rng: LootRng = Math.random
+  rng: LootRng = Math.random,
+  maxTier?: number
 ): string {
   const isAllowedForMap = (itemId: string) => {
     const allowed = ITEM_EXCLUSIVE_MAP_LOOKUP.get(itemId);
     return !allowed || allowed.includes(mapId);
   };
-  const findCandidates = (targetRarity: Rarity) =>
+  const findCandidates = (targetRarity: Rarity, enforceTier = true) =>
     Object.values(ITEMS).filter(
       (it) =>
         it.category === "equipment" &&
@@ -788,6 +788,7 @@ export function pickEquipmentForMapSource(
         !it.dropOnly &&
         !it.seasonalBannerId &&
         it.rarity !== "cursed" &&
+        (!enforceTier || maxTier === undefined || getItemTier(it) <= maxTier) &&
         isAllowedForMap(it.id)
     );
   const fallbacks: Rarity[] =
@@ -800,10 +801,18 @@ export function pickEquipmentForMapSource(
           : rarity === "uncommon"
             ? ["uncommon", "rare", "common"]
             : ["common", "uncommon", "rare"];
-  let pool = findCandidates(rarity);
+  let pool = findCandidates(rarity, true);
   if (pool.length === 0) {
     for (const candidateRarity of fallbacks) {
-      pool = findCandidates(candidateRarity);
+      if (maxTier === 2 && (candidateRarity === "epic" || candidateRarity === "legendary")) continue;
+      if (maxTier === 3 && (candidateRarity === "epic" || candidateRarity === "legendary")) continue;
+      pool = findCandidates(candidateRarity, true);
+      if (pool.length > 0) break;
+    }
+  }
+  if (pool.length === 0) {
+    for (const candidateRarity of fallbacks) {
+      pool = findCandidates(candidateRarity, false);
       if (pool.length > 0) break;
     }
   }
@@ -892,11 +901,16 @@ function makeEnemyTable(mapId: MapId, enemyId: string): SourceLootTable {
       { itemId: "pot_aegis_flask", chance: 0.14 },
       { itemId: "key_season_eclipse", chance: 0.065 },
     ],
+    dungeon_sanctum: [
+      { itemId: "mat_void_prism", chance: 0.28 },
+      { itemId: "mat_prism_shard", chance: 0.42, minQty: 1, maxQty: 2 },
+      { itemId: "pot_overdrive_vial", chance: 0.14 },
+    ],
   };
 
   const targetByMap: Record<MapId, (Rarity | string)[]> = {
     town: [],
-    meadow: ["rare", "epic", "legendary", "mat_warden_crest"],
+    meadow: ["rare", "uncommon", "mat_warden_crest"],
     beach: ["rare", "epic", "legendary", "mat_coral_pearl"],
     quartz: ["epic", "legendary", "exo_wpn_tesla_coilgun", "exo_helm_storm_crown", "mat_elder_core"],
     marsh: ["epic", "legendary", "mat_marsh_lotus", "exo_wpn_phantom_boomerang"],
@@ -904,6 +918,7 @@ function makeEnemyTable(mapId: MapId, enemyId: string): SourceLootTable {
     volcano: ["epic", "legendary", "mat_obsidian_shard", "exo_wpn_phoenix_rod"],
     ruins: ["legendary", "exo_wpn_blackhole_orb", "exo_armor_void_shroud", "mat_origin_star"],
     ice_cave: ["epic", "legendary", "mat_permafrost_core", "exo_helm_frost_gaze"],
+    dungeon_sanctum: ["epic", "legendary", "exo_wpn_blackhole_orb", "b1_wpn_chrono_disruptor"],
   };
 
   return {
@@ -941,7 +956,7 @@ function makeBossTable(mapId: MapId, bossId: string): SourceLootTable {
       { itemId: "mat_tide_salt", chance: 1, minQty: 3, maxQty: 5, exclusiveToMaps: ["beach"] },
       { itemId: "mat_prism_shard", chance: 1, minQty: 3, maxQty: 4 },
       { itemId: "mat_pigment_wind", chance: 1, minQty: 1, maxQty: 2 },
-      { itemId: "wpn_warden_cleaver", chance: 1, enhanceLevel: 1 },
+      { itemId: "wpn_meadow_edge", chance: 1, enhanceLevel: 0 },
     ],
     marsh: [
       { itemId: "mat_marsh_lotus", chance: 1, minQty: 1, maxQty: 2, exclusiveToMaps: ["marsh"] },
@@ -949,14 +964,14 @@ function makeBossTable(mapId: MapId, bossId: string): SourceLootTable {
       { itemId: "mat_ancient_sap", chance: 1, minQty: 3, maxQty: 4 },
       { itemId: "mat_prism_shard", chance: 1, minQty: 3, maxQty: 5 },
       { itemId: "mat_pigment_green", chance: 1, minQty: 1, maxQty: 2 },
-      { itemId: "chp_root_pulse", chance: 1, enhanceLevel: 2 },
+      { itemId: "chp_prism_core", chance: 1, enhanceLevel: 1 },
     ],
     volcano: [
       { itemId: "mat_magma_core", chance: 1, minQty: 2, maxQty: 3, exclusiveToMaps: ["volcano"] },
       { itemId: "mat_eclipse_coal", chance: 1, minQty: 3, maxQty: 5 },
       { itemId: "mat_amber_gem", chance: 1, minQty: 3, maxQty: 5 },
       { itemId: "mat_pigment_red", chance: 1, minQty: 1, maxQty: 2 },
-      { itemId: "wpn_amber_fury", chance: 1, enhanceLevel: 3 },
+      { itemId: "wpn_amber_fury", chance: 1, enhanceLevel: 2 },
       { itemId: "pot_hp_supreme", chance: 1, minQty: 2, maxQty: 3 },
     ],
     ice_cave: [
@@ -966,6 +981,13 @@ function makeBossTable(mapId: MapId, bossId: string): SourceLootTable {
       { itemId: "mat_pigment_cyan", chance: 1, minQty: 1, maxQty: 2 },
       { itemId: "pot_aegis_flask", chance: 1, minQty: 2, maxQty: 3 },
     ],
+    dungeon_sanctum: [
+      { itemId: "mat_void_prism", chance: 1, minQty: 3, maxQty: 5 },
+      { itemId: "mat_amber_fang", chance: 1, minQty: 1, maxQty: 2 },
+      { itemId: "mat_eclipse_coal", chance: 1, minQty: 2, maxQty: 4 },
+      { itemId: "pot_elixir_chroma", chance: 1, minQty: 1, maxQty: 2 },
+      { itemId: "wpn_amber_fury", chance: 1, enhanceLevel: 2 },
+    ],
   };
 
   const extraRollsByMap: Partial<Record<MapId, DropTableEntry[]>> = {
@@ -973,34 +995,34 @@ function makeBossTable(mapId: MapId, bossId: string): SourceLootTable {
       {
         itemId: "hid_boss_warden_mantle",
         chance: 1.0,
-        enhanceLevel: 2,
+        enhanceLevel: 0,
         exclusiveToMaps: ["meadow"],
         conditions: { firstClearOnly: true },
       },
       {
         itemId: "hid_boss_warden_mantle",
         chance: 0.4,
-        enhanceLevel: 2,
+        enhanceLevel: 0,
         exclusiveToMaps: ["meadow"],
       },
     ],
     beach: [
       { itemId: "mat_coral_pearl", chance: 0.65, minQty: 1, maxQty: 2, exclusiveToMaps: ["beach"] },
       { itemId: "key_season_spring", chance: 0.78, minQty: 1, maxQty: 2 },
-      { itemId: "exo_wpn_venom_claws", chance: 0.24, enhanceLevel: 1 },
+      { itemId: "exo_wpn_venom_claws", chance: 0.24, enhanceLevel: 0 },
     ],
     quartz: [
       {
         itemId: "hid_boss_prism_visor",
         chance: 1.0,
-        enhanceLevel: 2,
+        enhanceLevel: 1,
         exclusiveToMaps: ["quartz"],
         conditions: { firstClearOnly: true },
       },
       {
         itemId: "hid_boss_prism_visor",
         chance: 0.4,
-        enhanceLevel: 2,
+        enhanceLevel: 1,
         exclusiveToMaps: ["quartz"],
       },
     ],
@@ -1057,19 +1079,42 @@ function makeBossTable(mapId: MapId, bossId: string): SourceLootTable {
       { itemId: "exo_armor_void_shroud", chance: 0.22, enhanceLevel: 2 },
       { itemId: "exo_boots_blink_treads", chance: 0.22, enhanceLevel: 2 },
     ],
+    dungeon_sanctum: [
+      { itemId: "exo_wpn_blood_greatsword", chance: 0.24, enhanceLevel: 2 },
+      { itemId: "exo_acc_twin_prism", chance: 0.22, enhanceLevel: 2 },
+      { itemId: "b1_arm_crimson_ward", chance: 0.14, enhanceLevel: 1 },
+    ],
   };
 
   const bossPityTargets: Record<MapId, (Rarity | string)[]> = {
     town: [],
-    meadow: ["epic", "legendary", "exo_wpn_venom_claws"],
-    beach: ["epic", "legendary", "exo_wpn_venom_claws"],
-    quartz: ["legendary", "exo_wpn_thunder_halberd", "exo_helm_storm_crown", "exo_helm_frost_gaze", "mat_meteor_shard"],
-    marsh: ["legendary", "exo_wpn_thunder_halberd", "exo_wpn_phantom_boomerang", "mat_meteor_shard"],
+    meadow: ["rare", "uncommon", "arm_meadow_mail", "hlm_meadow_crest"],
+    beach: ["rare", "exo_wpn_venom_claws"],
+    quartz: ["rare", "exo_wpn_thunder_halberd", "exo_helm_storm_crown", "exo_helm_frost_gaze", "mat_meteor_shard"],
+    marsh: ["rare", "exo_wpn_thunder_halberd", "exo_wpn_phantom_boomerang", "mat_meteor_shard"],
     amber: ["exo_wpn_blood_greatsword", "exo_wpn_phoenix_rod", "exo_armor_magma_core", "wp_forge_hammer"],
     volcano: ["mat_obsidian_shard", "exo_wpn_phoenix_rod", "exo_armor_magma_core", "exo_boots_quake_stompers"],
     ruins: ["exo_wpn_blackhole_orb", "exo_armor_void_shroud", "exo_acc_twin_prism", "hm_eclipse_crown"],
     ice_cave: ["mat_permafrost_core", "exo_helm_frost_gaze", "exo_armor_void_shroud", "exo_boots_blink_treads"],
+    dungeon_sanctum: ["epic", "legendary", "exo_wpn_blood_greatsword", "exo_acc_twin_prism"],
   };
+
+  const isBossOne = bossId === "boss_xing_warden" || mapId === "meadow";
+  const isBossTwo = bossId === "boss_blight_root";
+  const isBossFour = bossId === "boss_the_eraser";
+  const maxEquipmentTier = isBossOne ? 2 : isBossTwo ? 3 : isBossFour ? 5 : 4;
+  const enhanceRange: [number, number] = isBossOne
+    ? [0, 0]
+    : isBossTwo
+      ? [0, 1]
+      : isBossFour
+        ? [2, 3]
+        : [0, 2];
+  const qualityWeights: QualityWeights = isBossOne
+    ? { common: 25, uncommon: 55, rare: 20 }
+    : isBossTwo
+      ? { common: 12, uncommon: 34, rare: 46, epic: 8 }
+      : buildSourceQualityWeights(mapId, "boss");
 
   const guaranteedRaw = customGuaranteedByMap[mapId] ?? base.guaranteed ?? [];
   return {
@@ -1081,7 +1126,7 @@ function makeBossTable(mapId: MapId, bossId: string): SourceLootTable {
       minPlayerLevel: mapDef.minLevel,
       preferredClassBonus: 0.3,
     },
-    qualityWeights: buildSourceQualityWeights(mapId, "boss"),
+    qualityWeights,
     exclusiveItemIds: [...MAP_EXCLUSIVE_ITEM_IDS[mapId]],
     pity: {
       poolId: `pity_${mapId}_boss`,
@@ -1094,7 +1139,9 @@ function makeBossTable(mapId: MapId, bossId: string): SourceLootTable {
     guaranteed: sanitizeRollsForMap(guaranteedRaw, mapId),
     rolls: sanitizeRollsForMap(base.rolls, mapId, extraRollsByMap[mapId] ?? []),
     bonusEquipmentRolls: 1,
-    equipmentEnhanceLevel: mapDef.difficultyTier.rank >= 4 ? 2 : 1,
+    equipmentEnhanceLevel: enhanceRange[1],
+    maxEquipmentTier,
+    enhanceRange,
   };
 }
 
@@ -1180,6 +1227,12 @@ function makeChestTable(mapId: MapId, chestId: string, label: string): SourceLoo
       { itemId: "key_season_eclipse", chance: 0.38 },
       { itemId: "mat_pigment_chroma", chance: 0.32, conditions: { requiresRestoredBiome: true } },
     ],
+    dungeon_sanctum: [
+      { itemId: "mat_void_prism", chance: 0.85, minQty: 2, maxQty: 4 },
+      { itemId: "mat_blood_shard", chance: 0.6, minQty: 1, maxQty: 2 },
+      { itemId: "cs_fate_die", chance: 0.35 },
+      { itemId: "pot_elixir_chroma", chance: 0.5, minQty: 1, maxQty: 2 },
+    ],
   };
 
   const chestPityTargets: Record<MapId, (Rarity | string)[]> = {
@@ -1192,6 +1245,7 @@ function makeChestTable(mapId: MapId, chestId: string, label: string): SourceLoo
     volcano: ["epic", "legendary", "mat_obsidian_shard"],
     ruins: ["legendary", "mat_origin_star", "mat_meteor_shard"],
     ice_cave: ["legendary", "mat_permafrost_core"],
+    dungeon_sanctum: ["epic", "legendary", "cs_fate_die", "mat_void_prism"],
   };
 
   return {
@@ -1442,6 +1496,28 @@ function buildMapSourceLootMatrix(): Readonly<Record<MapId, MapSourceLootMatrixE
             { itemId: "mat_magma_core", chance: 0.45, exclusiveToMaps: ["volcano"] },
           ],
           pityTargets: ["mat_blood_shard", "mat_amber_gem"],
+        },
+        sanctum_prism_vein: {
+          label: "Mạch Lăng Kính Thánh Điện",
+          primaryItemId: "mat_prism_shard",
+          primaryQty: [3, 5],
+          rolls: [
+            { itemId: "mat_void_prism", chance: 0.4, minQty: 1, maxQty: 2 },
+            { itemId: "mat_quartz_shard", chance: 0.65, minQty: 2, maxQty: 4 },
+            { itemId: "mat_pigment_chroma", chance: 0.22 },
+          ],
+          pityTargets: ["mat_void_prism", "mat_pigment_chroma"],
+        },
+        sanctum_void_crystal: {
+          label: "Tinh Thể Hư Không Thử Thách",
+          primaryItemId: "mat_void_prism",
+          primaryQty: [2, 4],
+          rolls: [
+            { itemId: "mat_blood_shard", chance: 0.35, minQty: 1, maxQty: 2 },
+            { itemId: "mat_amber_gem", chance: 0.55, minQty: 2, maxQty: 3 },
+            { itemId: "pot_overdrive_vial", chance: 0.18 },
+          ],
+          pityTargets: ["mat_blood_shard", "pot_overdrive_vial"],
         },
       };
 
@@ -1760,13 +1836,19 @@ export function rollMapSourceLoot(
   const drops: RolledDrop[] = [];
   const chaseDrops: RolledDrop[] = [];
 
+  const clampEnhance = (lvl: number): number => {
+    if (!table.enhanceRange) return lvl;
+    const [eMin, eMax] = table.enhanceRange;
+    return Math.max(eMin, Math.min(eMax, lvl));
+  };
+
   for (const entry of table.guaranteed ?? []) {
     if (!isEntryAllowedInInput(entry, input)) continue;
     const def = ITEMS[entry.itemId];
     drops.push({
       itemId: entry.itemId,
       qty: rollQty(entry, rng),
-      enhanceLevel: entry.enhanceLevel ?? 0,
+      enhanceLevel: def?.category === "equipment" ? clampEnhance(entry.enhanceLevel ?? 0) : entry.enhanceLevel ?? 0,
       rarity: def?.rarity,
     });
   }
@@ -1802,7 +1884,7 @@ export function rollMapSourceLoot(
       const drop: RolledDrop = {
         itemId: entry.itemId,
         qty: rollQty(entry, rng),
-        enhanceLevel: entry.enhanceLevel ?? 0,
+        enhanceLevel: def?.category === "equipment" ? clampEnhance(entry.enhanceLevel ?? 0) : entry.enhanceLevel ?? 0,
         rarity: def?.rarity,
       };
       drops.push(drop);
@@ -1819,14 +1901,16 @@ export function rollMapSourceLoot(
         rarity,
         input.classId,
         table.conditions?.preferredClassBonus ?? 0,
-        rng
+        rng,
+        table.maxEquipmentTier
       );
       const def = ITEMS[eqId];
       if (def) {
+        const rawEnh = table.equipmentEnhanceLevel ?? (def.rarity === "legendary" ? 2 : def.rarity === "epic" ? 1 : 0);
         const eqDrop: RolledDrop = {
           itemId: eqId,
           qty: 1,
-          enhanceLevel: table.equipmentEnhanceLevel ?? (def.rarity === "legendary" ? 2 : def.rarity === "epic" ? 1 : 0),
+          enhanceLevel: clampEnhance(rawEnh),
           rarity: def.rarity,
         };
         drops.push(eqDrop);
@@ -1859,7 +1943,7 @@ export function rollMapSourceLoot(
         drops.push({
           itemId: chosen.itemId,
           qty: rollQty(chosen, rng),
-          enhanceLevel: chosen.enhanceLevel ?? 0,
+          enhanceLevel: def?.category === "equipment" ? clampEnhance(chosen.enhanceLevel ?? 0) : chosen.enhanceLevel ?? 0,
           rarity: def?.rarity,
           pityTriggered: true,
         });
@@ -1872,12 +1956,13 @@ export function rollMapSourceLoot(
           fallbackRarity,
           input.classId,
           table.conditions?.preferredClassBonus ?? 0,
-          rng
+          rng,
+          table.maxEquipmentTier
         );
         drops.push({
           itemId: eqId,
           qty: 1,
-          enhanceLevel: table.equipmentEnhanceLevel ?? 1,
+          enhanceLevel: clampEnhance(table.equipmentEnhanceLevel ?? 1),
           rarity: ITEMS[eqId]?.rarity ?? fallbackRarity,
           pityTriggered: true,
         });

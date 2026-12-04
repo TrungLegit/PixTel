@@ -44,7 +44,8 @@ export class WorldSpawner {
     openedChestIds: string[] = [],
     unlockedWaypoints: string[] = [],
     mapId?: MapId,
-    defeatedBossIds: ReadonlySet<string> = new Set()
+    defeatedBossIds: ReadonlySet<string> = new Set(),
+    dungeonChallengeTier = 1
   ) {
     this.camps.length = 0;
     this.chests.length = 0;
@@ -57,11 +58,13 @@ export class WorldSpawner {
     const unlockedSet = new Set(unlockedWaypoints);
 
     if (mapId && Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, mapId)) {
-      this._resetExpansionMap(mapId as ExpansionMapId, openedSet, defeatedBossIds);
+      this._resetExpansionMap(mapId as ExpansionMapId, openedSet, defeatedBossIds, dungeonChallengeTier);
       return;
     }
 
+    const activeBiome = mapId ?? null;
     for (const def of WORLD_CAMPS) {
+      if (activeBiome && def.biome !== activeBiome) continue;
       this.camps.push({
         def,
         respawnTimer: 0,
@@ -84,6 +87,7 @@ export class WorldSpawner {
     // Restore Waypoint Chroma Chests for previously unlocked non-town waypoints
     for (const wp of WAYPOINTS) {
       if (wp.initiallyUnlocked || !unlockedSet.has(wp.id)) continue;
+      if (activeBiome && wp.biome !== activeBiome) continue;
       const cid = `wp_chest_${wp.id}`;
       this.chests.push({
         campId: cid,
@@ -95,6 +99,7 @@ export class WorldSpawner {
     }
 
     for (const rdef of WORLD_RESOURCES) {
+      if (activeBiome && rdef.biome !== activeBiome) continue;
       this.resources.push({
         def: rdef,
         x: rdef.tx * TILE_SIZE + 8,
@@ -111,11 +116,30 @@ export class WorldSpawner {
   private _resetExpansionMap(
     mapId: ExpansionMapId,
     openedSet: ReadonlySet<string>,
-    defeatedBossIds: ReadonlySet<string>
+    defeatedBossIds: ReadonlySet<string>,
+    dungeonChallengeTier = 1
   ) {
     const map = EXPANSION_MAPS[mapId];
-    const candidatePoints = [...map.waypoints.slice(1), ...map.mines, ...map.chests];
-    const campCount = Math.min(candidatePoints.length, Math.max(2, Math.round(map.spawnDensity * 4)));
+    const isSanctum = mapId === "dungeon_sanctum";
+    const tierMult = isSanctum
+      ? dungeonChallengeTier === 3
+        ? 1.75
+        : dungeonChallengeTier === 2
+          ? 1.35
+          : 1.0
+      : 1.0;
+    const candidatePoints = isSanctum
+      ? [
+          { tx: 42, ty: 52 },
+          { tx: 80, ty: 70 },
+          { tx: 118, ty: 88 },
+          { tx: 72, ty: 124 },
+          { tx: 88, ty: 124 },
+        ]
+      : [...map.waypoints.slice(1), ...map.mines, ...map.chests];
+    const campCount = isSanctum
+      ? candidatePoints.length
+      : Math.min(candidatePoints.length, Math.max(2, Math.round(map.spawnDensity * 4)));
     const levelSpan = map.enemyLevelRange[1] - map.enemyLevelRange[0] + 1;
 
     for (let i = 0; i < campCount; i++) {
@@ -138,7 +162,7 @@ export class WorldSpawner {
       for (let enemyIndex = firstSpawned; enemyIndex < this.enemies.length; enemyIndex++) {
         const enemy = this.enemies[enemyIndex];
         const targetLevel = map.enemyLevelRange[0] + (i % levelSpan);
-        const statScale = Math.max(0.6, Math.min(2.2, 1 + (targetLevel - enemy.level) * 0.07));
+        const statScale = Math.max(0.6, Math.min(2.2, 1 + (targetLevel - enemy.level) * 0.07)) * tierMult;
         enemy.level = targetLevel;
         enemy.maxHp = Math.round(enemy.maxHp * statScale);
         enemy.hp = enemy.maxHp;
@@ -147,7 +171,9 @@ export class WorldSpawner {
       }
     }
 
-    const bossId = map.bossIds.find((id) => !defeatedBossIds.has(id));
+    const bossId = isSanctum
+      ? map.bossIds[0]
+      : map.bossIds.find((id) => !defeatedBossIds.has(id));
     if (bossId) {
       const bossPoint = map.waypoints[map.waypoints.length - 1] ?? map.spawnPoint;
       const def: CampDef = {
@@ -166,7 +192,7 @@ export class WorldSpawner {
       for (let i = firstSpawned; i < this.enemies.length; i++) {
         const enemy = this.enemies[i];
         const targetLevel = map.enemyLevelRange[1];
-        const statScale = Math.max(0.6, Math.min(2.2, 1 + (targetLevel - enemy.level) * 0.07));
+        const statScale = Math.max(0.6, Math.min(2.2, 1 + (targetLevel - enemy.level) * 0.07)) * tierMult;
         enemy.level = targetLevel;
         enemy.maxHp = Math.round(enemy.maxHp * statScale);
         enemy.hp = enemy.maxHp;

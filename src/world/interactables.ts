@@ -2,6 +2,7 @@ import { CLASS_ALTAR_POS, GACHA_ALTAR_POS, STORAGE_CHEST_POS, TILE_SIZE, TOWN_NP
 import { ITEMS } from "../data/items";
 import { LORE_TABLETS } from "../data/lore";
 import { EXPANSION_MAPS, MAP_CATALOG, type MapPortalDefinition, type MapWaypointDefinition } from "../data/maps";
+import { getPortalUnlockRule } from "../data/portalRules";
 import { TRIAL_SHRINES } from "../data/progression";
 import type { MapId, LoreTabletDef, NpcDef, WaypointDef } from "../data/types";
 import type { ChestEntity, GroundLootEntity } from "./entities";
@@ -36,7 +37,8 @@ export function findNearestInteractable(
   completedTrials: ReadonlySet<string> = new Set(),
   postgameUnlocked = false,
   activeMapId?: MapId,
-  unlockedMapWaypoints: ReadonlySet<string> = new Set()
+  unlockedMapWaypoints: ReadonlySet<string> = new Set(),
+  unlockedPortalIds: ReadonlySet<string> = new Set()
 ): InteractableTarget | null {
   let best: InteractableTarget | null = null;
   let bestScore = Infinity;
@@ -55,13 +57,22 @@ export function findNearestInteractable(
       const y = portal.y;
       const dist = Math.hypot(px - x, py - y);
       const destination = MAP_CATALOG[portal.toMapId];
+      const rule = getPortalUnlockRule(portal.id);
+      const isGateSealed = Boolean(
+        rule && (rule.alwaysCheckRequirements || !unlockedPortalIds.has(portal.id))
+      );
+      const prompt = !isGateSealed || !rule
+        ? `[F] Đi đến ${destination.name}`
+        : rule.alwaysCheckRequirements
+          ? `[F] ⚔️ Thẩm Định & Vào ${destination.name} (Lv${rule.minLevel}+)`
+          : `[F] 🔒 Mở ${rule.title} → ${destination.name}`;
       consider(
         {
           kind: "portal",
           portal,
           x,
           y,
-          prompt: `[F] Đi đến ${destination.name}`,
+          prompt,
           dist,
         },
         -8
@@ -91,7 +102,8 @@ export function findNearestInteractable(
       );
     }
   }
-  if (!isExpansionMap) {
+  const isTownMap = !activeMapId || activeMapId === "town";
+  if (isTownMap) {
   // 1. Town NPCs
   for (const npc of TOWN_NPCS) {
     const x = npc.tx * TILE_SIZE + 8;
@@ -143,9 +155,12 @@ export function findNearestInteractable(
       1
     );
   }
+  }
 
+  if (!isExpansionMap) {
   // 3. Chroma Waypoints
   for (const wp of WAYPOINTS) {
+    if (activeMapId && wp.biome !== activeMapId) continue;
     const x = wp.tx * TILE_SIZE + 8;
     const y = wp.ty * TILE_SIZE + 8;
     const dist = Math.hypot(px - x, py - y);
@@ -166,6 +181,7 @@ export function findNearestInteractable(
 
   // 3b. Ancient Lore Tablets (Bia Ký Lăng Kính)
   for (const lore of LORE_TABLETS) {
+    if (activeMapId && lore.biome !== activeMapId) continue;
     const x = lore.tx * TILE_SIZE + 8;
     const y = lore.ty * TILE_SIZE + 8;
     const dist = Math.hypot(px - x, py - y);

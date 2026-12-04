@@ -46,6 +46,7 @@ const BONUS_KEYS: readonly (keyof StatBonus)[] = [
   "mag",
   "def",
   "maxHp",
+  "hpRegen",
   "spd",
   "aspdPct",
   "crit",
@@ -328,6 +329,13 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
   if (!discoveredMapIds.includes("town")) {
     discoveredMapIds.unshift("town");
   }
+  const hasUnlockedPortalIds = Array.isArray(value.unlockedPortalIds);
+  const unlockedPortalIds = hasUnlockedPortalIds ? cleanIdList(value.unlockedPortalIds) : undefined;
+  const hasDungeonChallengeTier =
+    typeof value.dungeonChallengeTier === "number" && Number.isFinite(value.dungeonChallengeTier);
+  const dungeonChallengeTier = hasDungeonChallengeTier
+    ? Math.max(1, Math.min(3, Math.floor(value.dungeonChallengeTier as number)))
+    : undefined;
   const gachaState = sanitizeGachaState(value.gachaState);
 
   return {
@@ -368,6 +376,8 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
     openedChestsByMap: sanitizeMapIdListRecord(value.openedChestsByMap),
     unlockedMapWaypointsByMap: sanitizeMapIdListRecord(value.unlockedMapWaypointsByMap),
     discoveredMapIds,
+    ...(unlockedPortalIds !== undefined ? { unlockedPortalIds } : {}),
+    ...(dungeonChallengeTier !== undefined ? { dungeonChallengeTier } : {}),
     discoveredLore: cleanIdList(value.discoveredLore),
     unlockedHiddenItems: cleanIdList(value.unlockedHiddenItems),
     unlockedHiddenRecipes: cleanIdList(value.unlockedHiddenRecipes),

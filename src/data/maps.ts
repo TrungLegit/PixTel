@@ -99,10 +99,8 @@ const METADATA: Record<BiomeId, MapMetadata> = {
     recommendedLevel: 1,
     difficultyTier: { rank: 0, label: "An Toàn", color: "#70f0b4" },
     portals: [
-        { id: "town_to_meadow", toMapId: "meadow", x: 68 * TILE_SIZE + 8, y: 80 * TILE_SIZE + 8, destinationWaypointId: "wp_meadow_east", minLevel: 1 },
-        { id: "town_to_quartz", toMapId: "quartz", x: 80 * TILE_SIZE + 8, y: 68 * TILE_SIZE + 8, destinationWaypointId: "wp_quartz_south", minLevel: 5 },
-        { id: "town_to_amber", toMapId: "amber", x: 80 * TILE_SIZE + 8, y: 92 * TILE_SIZE + 8, destinationWaypointId: "wp_amber_north", minLevel: 10 },
-        { id: "town_to_ruins", toMapId: "ruins", x: 92 * TILE_SIZE + 8, y: 80 * TILE_SIZE + 8, destinationWaypointId: "wp_ruins_gate", minLevel: 15 },
+      { id: "town_to_meadow", toMapId: "meadow", x: 56 * TILE_SIZE + 8, y: 80 * TILE_SIZE + 8, destinationWaypointId: "wp_meadow_east", minLevel: 1 },
+      { id: "town_to_dungeon", toMapId: "dungeon_sanctum", x: 86 * TILE_SIZE + 8, y: 82 * TILE_SIZE + 8, destinationWaypointId: "wp_dungeon_entrance", minLevel: 10 },
     ],
   },
   meadow: {
@@ -110,9 +108,8 @@ const METADATA: Record<BiomeId, MapMetadata> = {
     recommendedLevel: 4,
     difficultyTier: { rank: 1, label: "Khởi Đầu", color: "#70f0b4" },
     portals: [
-      { id: "meadow_to_town", toMapId: "town", x: 67 * TILE_SIZE + 8, y: 79 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
-      { id: "meadow_to_marsh", toMapId: "marsh", x: 44 * TILE_SIZE + 8, y: 66 * TILE_SIZE + 8, minLevel: 6 },
-      { id: "meadow_to_beach", toMapId: "beach", x: 60 * TILE_SIZE + 8, y: 44 * TILE_SIZE + 8, minLevel: 3 },
+      { id: "meadow_to_town", toMapId: "town", x: 54 * TILE_SIZE + 8, y: 58 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
+      { id: "meadow_to_beach", toMapId: "beach", x: 60 * TILE_SIZE + 8, y: 44 * TILE_SIZE + 8, destinationWaypointId: "wp_beach_entry", minLevel: 3 },
     ],
   },
   quartz: {
@@ -120,8 +117,9 @@ const METADATA: Record<BiomeId, MapMetadata> = {
     recommendedLevel: 9,
     difficultyTier: { rank: 2, label: "Thử Thách", color: "#5ef2ff" },
     portals: [
-      { id: "quartz_to_town", toMapId: "town", x: 80 * TILE_SIZE + 8, y: 67 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
-      { id: "quartz_to_ice_cave", toMapId: "ice_cave", x: 118 * TILE_SIZE + 8, y: 58 * TILE_SIZE + 8, minLevel: 15 },
+      { id: "quartz_to_beach", toMapId: "beach", x: 106 * TILE_SIZE + 8, y: 56 * TILE_SIZE + 8, destinationWaypointId: "wp_beach_entry", minLevel: 3 },
+      { id: "quartz_to_town", toMapId: "town", x: 96 * TILE_SIZE + 8, y: 62 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
+      { id: "quartz_to_marsh", toMapId: "marsh", x: 118 * TILE_SIZE + 8, y: 58 * TILE_SIZE + 8, destinationWaypointId: "wp_marsh_entry", minLevel: 6 },
     ],
   },
   amber: {
@@ -129,8 +127,9 @@ const METADATA: Record<BiomeId, MapMetadata> = {
     recommendedLevel: 14,
     difficultyTier: { rank: 3, label: "Nguy Hiểm", color: "#ffb347" },
     portals: [
-      { id: "amber_to_town", toMapId: "town", x: 79 * TILE_SIZE + 8, y: 93 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
-      { id: "amber_to_volcano", toMapId: "volcano", x: 52 * TILE_SIZE + 8, y: 108 * TILE_SIZE + 8, minLevel: 12 },
+      { id: "amber_to_marsh", toMapId: "marsh", x: 50 * TILE_SIZE + 8, y: 108 * TILE_SIZE + 8, destinationWaypointId: "wp_marsh_entry", minLevel: 6 },
+      { id: "amber_to_town", toMapId: "town", x: 68 * TILE_SIZE + 8, y: 98 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
+      { id: "amber_to_volcano", toMapId: "volcano", x: 52 * TILE_SIZE + 8, y: 114 * TILE_SIZE + 8, destinationWaypointId: "wp_volcano_entry", minLevel: 12 },
     ],
   },
   ruins: {
@@ -138,7 +137,8 @@ const METADATA: Record<BiomeId, MapMetadata> = {
     recommendedLevel: 20,
     difficultyTier: { rank: 4, label: "Tối Thượng", color: "#ff6688" },
     portals: [
-      { id: "ruins_to_town", toMapId: "town", x: 93 * TILE_SIZE + 8, y: 80 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
+      { id: "ruins_to_ice_cave", toMapId: "ice_cave", x: 104 * TILE_SIZE + 8, y: 110 * TILE_SIZE + 8, destinationWaypointId: "wp_ice_cave_entry", minLevel: 15 },
+      { id: "ruins_to_town", toMapId: "town", x: 98 * TILE_SIZE + 8, y: 98 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
     ],
   },
 };
@@ -235,7 +235,9 @@ export const EXPANSION_MAPS: Readonly<Record<ExpansionMapId, ExpansionMapDefinit
     ],
     respawnWaypointId: "wp_marsh_entry",
     portals: [
-      { id: "marsh_to_meadow", toMapId: "meadow", x: 80 * TILE_SIZE, y: 8 * TILE_SIZE, minLevel: 0 },
+      { id: "marsh_to_quartz", toMapId: "quartz", x: 80 * TILE_SIZE + 8, y: 8 * TILE_SIZE + 8, destinationWaypointId: "wp_quartz_south", minLevel: 5 },
+      { id: "marsh_to_town", toMapId: "town", x: 76 * TILE_SIZE + 8, y: 12 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
+      { id: "marsh_to_amber", toMapId: "amber", x: 124 * TILE_SIZE + 8, y: 122 * TILE_SIZE + 8, destinationWaypointId: "wp_amber_north", minLevel: 10 },
     ],
   },
   beach: {
@@ -281,7 +283,9 @@ export const EXPANSION_MAPS: Readonly<Record<ExpansionMapId, ExpansionMapDefinit
     ],
     respawnWaypointId: "wp_beach_entry",
     portals: [
-      { id: "beach_to_meadow", toMapId: "meadow", x: 80 * TILE_SIZE, y: 8 * TILE_SIZE, minLevel: 0 },
+      { id: "beach_to_meadow", toMapId: "meadow", x: 80 * TILE_SIZE + 8, y: 8 * TILE_SIZE + 8, destinationWaypointId: "wp_meadow_east", minLevel: 1 },
+      { id: "beach_to_town", toMapId: "town", x: 76 * TILE_SIZE + 8, y: 12 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
+      { id: "beach_to_quartz", toMapId: "quartz", x: 122 * TILE_SIZE + 8, y: 118 * TILE_SIZE + 8, destinationWaypointId: "wp_quartz_south", minLevel: 5 },
     ],
   },
   ice_cave: {
@@ -327,7 +331,9 @@ export const EXPANSION_MAPS: Readonly<Record<ExpansionMapId, ExpansionMapDefinit
     ],
     respawnWaypointId: "wp_ice_cave_entry",
     portals: [
-      { id: "ice_cave_to_quartz", toMapId: "quartz", x: 80 * TILE_SIZE, y: 8 * TILE_SIZE, minLevel: 0 },
+      { id: "ice_cave_to_volcano", toMapId: "volcano", x: 80 * TILE_SIZE + 8, y: 8 * TILE_SIZE + 8, destinationWaypointId: "wp_volcano_entry", minLevel: 12 },
+      { id: "ice_cave_to_town", toMapId: "town", x: 76 * TILE_SIZE + 8, y: 12 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
+      { id: "ice_cave_to_ruins", toMapId: "ruins", x: 122 * TILE_SIZE + 8, y: 120 * TILE_SIZE + 8, destinationWaypointId: "wp_ruins_gate", minLevel: 15 },
     ],
   },
   volcano: {
@@ -375,7 +381,65 @@ export const EXPANSION_MAPS: Readonly<Record<ExpansionMapId, ExpansionMapDefinit
     ],
     respawnWaypointId: "wp_volcano_entry",
     portals: [
-      { id: "volcano_to_amber", toMapId: "amber", x: 80 * TILE_SIZE, y: 8 * TILE_SIZE, minLevel: 0 },
+      { id: "volcano_to_amber", toMapId: "amber", x: 80 * TILE_SIZE + 8, y: 8 * TILE_SIZE + 8, destinationWaypointId: "wp_amber_north", minLevel: 10 },
+      { id: "volcano_to_town", toMapId: "town", x: 76 * TILE_SIZE + 8, y: 12 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
+      { id: "volcano_to_ice_cave", toMapId: "ice_cave", x: 120 * TILE_SIZE + 8, y: 118 * TILE_SIZE + 8, destinationWaypointId: "wp_ice_cave_entry", minLevel: 15 },
+    ],
+  },
+  dungeon_sanctum: {
+    id: "dungeon_sanctum",
+    name: "Bí Cảnh Đền Thờ Vô Sắc",
+    subtitle: "Đấu trường 5 phòng thử thách — Tầng I / II / III",
+    size: { columns: WORLD_COLS, rows: WORLD_ROWS, tileSize: TILE_SIZE },
+    tileset: "procedural-dungeon-sanctum",
+    biome: "ruins",
+    musicId: "bgm_dungeon_sanctum",
+    palettes: {
+      bleached: {
+        groundA: "#423a54", groundB: "#332d45", groundC: "#544968",
+        waterA: "#2a3552", waterB: "#4e5b88",
+        wallDark: "#191426", wallMid: "#473b66", wallLight: "#76679e",
+        foliageDark: "#2b233e", foliageMid: "#4e3f6e", foliageLight: "#7c6ea3", flower: "#b6a2d6",
+      },
+      restored: {
+        groundA: "#2a205c", groundB: "#1e1645", groundC: "#382b78",
+        waterA: "#1b4494", waterB: "#4df2ff",
+        wallDark: "#120d2e", wallMid: "#493e99", wallLight: "#9388ff",
+        foliageDark: "#28144d", foliageMid: "#722ad6", foliageLight: "#d96eff", flower: "#ffe066",
+      },
+    },
+    minLevel: 10,
+    recommendedLevel: 15,
+    difficultyTier: { rank: 5, label: "Bí Cảnh", color: "#c084fc" },
+    safeZone: false,
+    spawnDensity: 0.9,
+    enemyLevelRange: [12, 18],
+    enemyIds: [
+      "amber_beetle",
+      "cinder_imp",
+      "amber_warrior",
+      "prism_golem",
+      "null_knight",
+      "void_gatekeeper",
+      "chrono_arbiter",
+    ],
+    bossIds: ["boss_gilded_null"],
+    spawnPoint: { tx: 80, ty: 14 },
+    mineIds: ["sanctum_prism_vein", "sanctum_void_crystal"],
+    mines: [
+      { id: "sanctum_prism_vein", tx: 42, ty: 52 },
+      { id: "sanctum_void_crystal", tx: 118, ty: 88 },
+    ],
+    chestIds: ["dungeon_sanctum_reliquary"],
+    chests: [{ id: "dungeon_sanctum_reliquary", tx: 80, ty: 136 }],
+    waypointIds: ["wp_dungeon_entrance", "wp_dungeon_heart"],
+    waypoints: [
+      { id: "wp_dungeon_entrance", name: "Tiền Sảnh Thử Thách", tx: 80, ty: 10 },
+      { id: "wp_dungeon_heart", name: "Tế Đàn Tối Thượng", tx: 80, ty: 128 },
+    ],
+    respawnWaypointId: "wp_dungeon_entrance",
+    portals: [
+      { id: "dungeon_to_town", toMapId: "town", x: 80 * TILE_SIZE + 8, y: 8 * TILE_SIZE + 8, destinationWaypointId: "wp_town", minLevel: 0 },
     ],
   },
 };
@@ -414,6 +478,6 @@ export function getMapEntryWarning(mapId: string, playerLevel: number): string |
   return null;
 }
 
-export function getMapPortal(mapId: BiomeId, portalId: string): MapPortalDefinition | null {
-  return MAP_REGISTRY[mapId].portals.find((portal) => portal.id === portalId) ?? null;
+export function getMapPortal(mapId: MapId, portalId: string): MapPortalDefinition | null {
+  return MAP_CATALOG[mapId].portals.find((portal) => portal.id === portalId) ?? null;
 }

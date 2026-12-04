@@ -18,6 +18,12 @@ import {
   MAP_REGISTRY,
   type MapPortalDefinition,
 } from "./data/maps";
+import {
+  evaluatePortalAccess,
+  getPortalUnlockRule,
+  inferUnlockedPortalsFromDiscoveredMaps,
+  PORTAL_UNLOCK_RULES,
+} from "./data/portalRules";
 import { LORE_TABLETS } from "./data/lore";
 import {
   CHRONICLE_ENTRIES,
@@ -255,6 +261,8 @@ export class PixTelOpenWorldGame {
   private readonly openedChestsByMap = new Map<MapId, Set<string>>();
   private readonly unlockedMapWaypointsByMap = new Map<MapId, Set<string>>();
   readonly discoveredMapIds = new Set<MapId>(["town"]);
+  readonly unlockedPortalIds = new Set<string>();
+  dungeonChallengeTier = 1;
   nearestInteractable: InteractableTarget | null = null;
   tutorialActive = false;
   tutorialStep = 0;
@@ -819,6 +827,8 @@ export class PixTelOpenWorldGame {
     this.unlockedMapWaypointsByMap.clear();
     this.discoveredMapIds.clear();
     this.discoveredMapIds.add("town");
+    this.unlockedPortalIds.clear();
+    this.dungeonChallengeTier = 1;
     this.projectiles.length = 0;
     this.turrets.length = 0;
     this.hazards.length = 0;
@@ -843,7 +853,7 @@ export class PixTelOpenWorldGame {
     this.unlockedHiddenItems.add("ar_aegis_mantle");
     this.unlockedHiddenRecipes = new Set(["rec_wp_starfall_blade", "rec_ar_aegis_mantle"]);
     this.defeatedBossIds = new Set(["boss_blight_root"]);
-    this.spawner.reset([]);
+    this.spawner.reset([], [], "town", this.defeatedBossIds, 1);
     this.stats = { kills: 42, mined: 18, chestsOpened: 4, bossesDefeated: 2, reactionsTriggered: 14 };
 
     this._initBlankPlayer("prism_knight");
@@ -912,6 +922,8 @@ export class PixTelOpenWorldGame {
     this.unlockedMapWaypointsByMap.clear();
     this.discoveredMapIds.clear();
     this.discoveredMapIds.add("town");
+    this.unlockedPortalIds.clear();
+    this.dungeonChallengeTier = 1;
     sfx.unlock();
     this.demoMode = false;
     this.projectiles.length = 0;
@@ -940,7 +952,7 @@ export class PixTelOpenWorldGame {
     this.unlockedHiddenRecipes.clear();
     this.defeatedBossIds.clear();
     this.seenCutscenes = new Set(["scene_intro"]);
-    this.spawner.reset([]);
+    this.spawner.reset([], [], "town", this.defeatedBossIds, this.dungeonChallengeTier);
     this.stats = { kills: 0, mined: 0, chestsOpened: 0, bossesDefeated: 0, reactionsTriggered: 0 };
 
     const cleanName = sanitizePlayerName(playerName ?? this.pendingPlayerName, DEFAULT_HERO_NAME);
@@ -1029,6 +1041,15 @@ export class PixTelOpenWorldGame {
     for (const mapId of data.discoveredMapIds ?? []) this.discoveredMapIds.add(mapId);
     this.discoveredMapIds.add("town");
     this.discoveredMapIds.add(data.mapId ?? "town");
+    this.unlockedPortalIds.clear();
+    const restoredPortals =
+      data.unlockedPortalIds ??
+      inferUnlockedPortalsFromDiscoveredMaps(this.discoveredMapIds, data.defeatedBossIds);
+    for (const portalId of restoredPortals) this.unlockedPortalIds.add(portalId);
+    this.dungeonChallengeTier =
+      data.dungeonChallengeTier === 2 || data.dungeonChallengeTier === 3
+        ? data.dungeonChallengeTier
+        : 1;
 
     this.inv.loadState(data.player.gold, data.equipment, data.bag, {
       bagCapacity: data.bagCapacity,
@@ -1064,8 +1085,9 @@ export class PixTelOpenWorldGame {
     this.spawner.reset(
       data.openedChestsByMap?.[data.mapId ?? "town"] ?? data.openedChests,
       data.unlockedWaypoints,
-      data.mapId,
-      this.defeatedBossIds
+      data.mapId ?? "town",
+      this.defeatedBossIds,
+      this.dungeonChallengeTier
     );
     this.stats = { reactionsTriggered: 0, ...data.stats };
     this.tutorialCompleted = Boolean(data.tutorialCompleted);
@@ -1184,6 +1206,8 @@ export class PixTelOpenWorldGame {
       openedChestsByMap,
       unlockedMapWaypointsByMap,
       discoveredMapIds: Array.from(this.discoveredMapIds),
+      unlockedPortalIds: Array.from(this.unlockedPortalIds),
+      dungeonChallengeTier: this.dungeonChallengeTier,
       discoveredLore: Array.from(this.discoveredLore),
       unlockedHiddenItems: Array.from(this.unlockedHiddenItems),
       unlockedHiddenRecipes: Array.from(this.unlockedHiddenRecipes),
@@ -2291,6 +2315,26 @@ export class PixTelOpenWorldGame {
       this.ui.onToast(getMapEntryWarning(mapId, this.player.level) ?? "Chưa đủ cấp để đến bản đồ này.", "warn");
       return;
     }
+    if (mapId === "dungeon_sanctum") {
+      const check = evaluatePortalAccess({
+        portalId: PORTAL_UNLOCK_RULES.town_to_dungeon.portalId,
+        playerLevel: this.player.level,
+        gold: this.inv.gold,
+        stats: {
+          atk: this.player.atk,
+          mag: this.player.mag,
+          def: this.player.def,
+          maxHp: this.player.maxHp,
+        },
+        unlockedPortalIds: this.unlockedPortalIds,
+        defeatedBossIds: this.defeatedBossIds,
+        getItemCount: (id) => this.inv.countItem(id),
+      });
+      if (!check.allowed) {
+        this.ui.onToast(`🔒 Cổng Thánh Điện: ${check.missingReasons.slice(0, 3).join(" · ")}`, "warn");
+        return;
+      }
+    }
 
     const map = MAP_CATALOG[mapId];
     if ("spawnPoint" in map) {
@@ -2323,6 +2367,26 @@ export class PixTelOpenWorldGame {
     if (!canEnterMap(mapId, this.player.level)) {
       this.ui.onToast(getMapEntryWarning(mapId, this.player.level) ?? "Chưa đủ cấp để đến bản đồ này.", "warn");
       return;
+    }
+    if (mapId === "dungeon_sanctum") {
+      const check = evaluatePortalAccess({
+        portalId: PORTAL_UNLOCK_RULES.town_to_dungeon.portalId,
+        playerLevel: this.player.level,
+        gold: this.inv.gold,
+        stats: {
+          atk: this.player.atk,
+          mag: this.player.mag,
+          def: this.player.def,
+          maxHp: this.player.maxHp,
+        },
+        unlockedPortalIds: this.unlockedPortalIds,
+        defeatedBossIds: this.defeatedBossIds,
+        getItemCount: (id) => this.inv.countItem(id),
+      });
+      if (!check.allowed) {
+        this.ui.onToast(`🔒 Cổng Thánh Điện: ${check.missingReasons.slice(0, 3).join(" · ")}`, "warn");
+        return;
+      }
     }
     if ("spawnPoint" in map) {
       if (!map.waypointIds.includes(waypointId) || !this.unlockedMapWaypointsByMap.get(mapId)?.has(waypointId)) return;
@@ -2362,7 +2426,8 @@ export class PixTelOpenWorldGame {
         Array.from(this.openedChestsByMap.get(mapId) ?? []),
         Array.from(this.colorSys.unlockedWaypoints),
         map.id,
-        this.defeatedBossIds
+        this.defeatedBossIds,
+        this.dungeonChallengeTier
       );
       this.player.x = waypoint.tx * TILE_SIZE + 8;
       this.player.y = (waypoint.ty + 1) * TILE_SIZE + 8;
@@ -2380,7 +2445,8 @@ export class PixTelOpenWorldGame {
         Array.from(this.openedChestsByMap.get(mapId) ?? []),
         Array.from(this.colorSys.unlockedWaypoints),
         mapId,
-        this.defeatedBossIds
+        this.defeatedBossIds,
+        this.dungeonChallengeTier
       );
       this.player.x = waypoint.tx * TILE_SIZE + 8;
       this.player.y = (waypoint.ty + 1) * TILE_SIZE + 8;
@@ -2680,11 +2746,84 @@ export class PixTelOpenWorldGame {
     }
   }
 
+  private _formatPortalMissingReasons(portalId: string): string[] {
+    const access = evaluatePortalAccess({
+      portalId,
+      playerLevel: this.player.level,
+      gold: this.inv.gold,
+      stats: {
+        atk: this.player.atk,
+        mag: this.player.mag,
+        def: this.player.def,
+        maxHp: this.player.maxHp,
+      },
+      unlockedPortalIds: this.unlockedPortalIds,
+      defeatedBossIds: this.defeatedBossIds,
+      getItemCount: (id) => this.inv.countItem(id),
+    });
+    const out: string[] = [];
+    if (access.missingLevel !== null && access.rule) {
+      out.push(`Cần Lv ${access.rule.minLevel}`);
+    }
+    for (const bossId of access.missingBossIds) {
+      out.push(`Hạ ${ENEMIES[bossId]?.name ?? bossId}`);
+    }
+    for (const item of access.missingItems) {
+      out.push(`${ITEMS[item.itemId]?.name ?? item.itemId} (${item.owned}/${item.required})`);
+    }
+    if (access.missingGold > 0 && access.rule?.minGold) {
+      out.push(`${access.rule.minGold} Vàng`);
+    }
+    for (const statKey of access.failedStats) {
+      if (statKey === "combatPower" && access.rule?.minStats?.minCombatPower !== undefined) {
+        out.push(`Lực chiến >= ${access.rule.minStats.minCombatPower}`);
+      } else if (statKey === "def" && access.rule?.minStats?.minDef !== undefined) {
+        out.push(`DEF >= ${access.rule.minStats.minDef}`);
+      } else if (statKey === "maxHp" && access.rule?.minStats?.minMaxHp !== undefined) {
+        out.push(`MaxHP >= ${access.rule.minStats.minMaxHp}`);
+      }
+    }
+    return out.length > 0 ? out : access.missingReasons;
+  }
+
   private _useMapPortal(portal: MapPortalDefinition) {
-    if (!canEnterMap(portal.toMapId, this.player.level)) {
-      const warning = getMapEntryWarning(portal.toMapId, this.player.level);
-      this.ui.onToast(warning ?? "Không thể vào khu vực này.", "warn");
+    const access = evaluatePortalAccess({
+      portalId: portal.id,
+      playerLevel: this.player.level,
+      gold: this.inv.gold,
+      stats: {
+        atk: this.player.atk,
+        mag: this.player.mag,
+        def: this.player.def,
+        maxHp: this.player.maxHp,
+      },
+      unlockedPortalIds: this.unlockedPortalIds,
+      defeatedBossIds: this.defeatedBossIds,
+      getItemCount: (id) => this.inv.countItem(id),
+    });
+    if (!canEnterMap(portal.toMapId, this.player.level) || !access.allowed) {
+      const reasons = this._formatPortalMissingReasons(portal.id);
+      const levelWarn = getMapEntryWarning(portal.toMapId, this.player.level);
+      const msg =
+        reasons.length > 0
+          ? `🔒 ${access.rule?.title ?? MAP_CATALOG[portal.toMapId].name}: ${reasons.join(" · ")}`
+          : (levelWarn ?? "Không thể vào khu vực này.");
+      this.ui.onToast(msg, "warn");
       return;
+    }
+
+    if (access.requiresUnlockAction && access.rule) {
+      for (const reqItem of access.rule.requiredItems ?? []) {
+        this.inv.consumeItem(reqItem.itemId, reqItem.qty);
+      }
+      if (access.rule.minGold && access.rule.minGold > 0) {
+        this.inv.gold = Math.max(0, this.inv.gold - access.rule.minGold);
+      }
+      this.unlockedPortalIds.add(portal.id);
+      this.vfx.spawnPooled("level-up", { x: this.player.x, y: this.player.y });
+      this.ui.onToast(`🔓 Đã khai mở ${access.rule.title}!`, "epic");
+    } else if (access.rule && !access.rule.alwaysCheckRequirements && !this.unlockedPortalIds.has(portal.id)) {
+      this.unlockedPortalIds.add(portal.id);
     }
 
     const targetMap = MAP_CATALOG[portal.toMapId];
@@ -2704,7 +2843,8 @@ export class PixTelOpenWorldGame {
         Array.from(this.openedChestsByMap.get(portal.toMapId) ?? []),
         Array.from(this.colorSys.unlockedWaypoints),
         portal.toMapId,
-        this.defeatedBossIds
+        this.defeatedBossIds,
+        this.dungeonChallengeTier
       );
       const spawn = expansionMap.spawnPoint;
       this.player.x = spawn.tx * TILE_SIZE + 8;
@@ -2726,7 +2866,8 @@ export class PixTelOpenWorldGame {
         Array.from(this.openedChestsByMap.get(portal.toMapId) ?? []),
         Array.from(this.colorSys.unlockedWaypoints),
         portal.toMapId,
-        this.defeatedBossIds
+        this.defeatedBossIds,
+        this.dungeonChallengeTier
       );
       this.player.x = waypoint.tx * TILE_SIZE + 8;
       this.player.y = waypoint.ty * TILE_SIZE + 8;
@@ -4084,7 +4225,8 @@ export class PixTelOpenWorldGame {
       this.completedTrials,
       this.getPostgameUnlocked(),
       this.currentMapId,
-      this.unlockedMapWaypointsByMap.get(this.currentMapId)
+      this.unlockedMapWaypointsByMap.get(this.currentMapId),
+      this.unlockedPortalIds
     );
 
     // Smooth camera follow clamped to world bounds
@@ -4321,7 +4463,14 @@ export class PixTelOpenWorldGame {
       const sx = Math.round(portal.x - camX);
       const sy = Math.round(portal.y - camY);
       if (sx < -20 || sy < -24 || sx > VIEW_W + 20 || sy > VIEW_H + 24) continue;
-      const color = MAP_CATALOG[portal.toMapId].difficultyTier.color;
+      const rule = getPortalUnlockRule(portal.id);
+      const isDungeonGate = portal.id === "town_to_dungeon";
+      const isSealed = Boolean(rule && !rule.alwaysCheckRequirements && !this.unlockedPortalIds.has(portal.id));
+      const color = isDungeonGate
+        ? "#c084fc"
+        : isSealed
+          ? "#ff9b26"
+          : MAP_CATALOG[portal.toMapId].difficultyTier.color;
       drawList.push({
         y: portal.y,
         draw: () => {
@@ -4333,8 +4482,15 @@ export class PixTelOpenWorldGame {
           ctx.fillRect(sx + 3, sy - 10 - pulse, 2, 8 + pulse * 2);
           ctx.fillRect(sx - 3, sy - 12 - pulse, 6, 2);
           ctx.fillRect(sx - 3, sy - 4, 6, 2);
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(sx - 1, sy - 7, 2, 4);
+          if (isSealed) {
+            ctx.fillStyle = "#ff4466";
+            ctx.fillRect(sx - 3, sy - 8, 6, 2);
+            ctx.fillStyle = "#ffe066";
+            ctx.fillRect(sx - 1, sy - 9, 2, 4);
+          } else {
+            ctx.fillStyle = isDungeonGate ? "#ffe066" : "#ffffff";
+            ctx.fillRect(sx - 1, sy - 7, 2, 4);
+          }
         },
       });
     }

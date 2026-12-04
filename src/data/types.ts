@@ -2,7 +2,7 @@ export type ClassId = "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tink
 
 export type BiomeId = "town" | "meadow" | "quartz" | "amber" | "ruins";
 
-export type MapId = BiomeId | "marsh" | "beach" | "ice_cave" | "volcano";
+export type MapId = BiomeId | "marsh" | "beach" | "ice_cave" | "volcano" | "dungeon_sanctum";
 
 export type ExpansionMapId = Exclude<MapId, BiomeId>;
 
@@ -246,6 +246,7 @@ export interface StatBonus {
   mag?: number;
   def?: number;
   maxHp?: number;
+  hpRegen?: number;
   spd?: number;
   aspdPct?: number;
   crit?: number; // percentage points, e.g. 5 = +5%
@@ -420,11 +421,27 @@ export interface WaypointDef {
   initiallyUnlocked?: boolean;
 }
 
+export type NpcKind =
+  | "elder"
+  | "blacksmith"
+  | "merchant"
+  | "gatekeeper"
+  | "scout"
+  | "artisan"
+  | "scholar"
+  | "herbalist"
+  | "smelter"
+  | "pyromancer"
+  | "cryomancer"
+  | "chronicle"
+  | "curator";
+
 export interface NpcDef {
   id: string;
   name: string;
   role: string;
-  kind: "elder" | "blacksmith" | "merchant";
+  kind: NpcKind;
+  mapId?: MapId;
   tx: number;
   ty: number;
   accent: string;
@@ -522,6 +539,8 @@ export interface SaveDataV2 {
   openedChestsByMap?: Partial<Record<MapId, string[]>>;
   unlockedMapWaypointsByMap?: Partial<Record<MapId, string[]>>;
   discoveredMapIds?: MapId[];
+  unlockedPortalIds?: string[];
+  dungeonChallengeTier?: number;
   discoveredLore?: string[];
   unlockedHiddenItems?: string[];
   unlockedHiddenRecipes?: string[];

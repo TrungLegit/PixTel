@@ -1,7 +1,8 @@
 import { getClassDef } from "../data/classes";
 import { ENEMIES } from "../data/enemies";
 import { rollBossHiddenDrops } from "../data/hiddenItems";
-import { ITEMS, RARITY_INFO } from "../data/items";
+import { ITEMS, RARITY_INFO, getItemTier } from "../data/items";
+import { maxAllowedEquipTierForLevel } from "./inventorySystem";
 import {
   derivePlayerLuckRating,
   getMapSourceLootTable,
@@ -226,6 +227,37 @@ const ENEMY_COUNTER_PROFILES: Record<string, EnemyCounterProfile> = {
     vulnerableTime: 2.4,
   },
 };
+
+const MAP_RECOMMENDED_TIER: Record<MapId, number> = {
+  town: 1,
+  meadow: 2,
+  beach: 2,
+  quartz: 3,
+  marsh: 3,
+  amber: 4,
+  volcano: 4,
+  dungeon_sanctum: 4,
+  ice_cave: 5,
+  ruins: 5,
+};
+
+export function computeRegionalWeaponTierMultiplier(
+  weaponTier: number,
+  mapRecommendedTier: number,
+  isBossTarget: boolean
+): number {
+  if (!isBossTarget || weaponTier >= mapRecommendedTier) return 1;
+  const gap = mapRecommendedTier - weaponTier;
+  return gap >= 2 ? 0.82 : 0.92;
+}
+
+function clampBossSingleHitDamage(e: EnemyEntity, dmg: number): number {
+  const isBossTarget = Boolean(ENEMIES[e.defId]?.isBoss || e.isBoss);
+  if (isBossTarget && e.maxHp > 0) {
+    return Math.min(dmg, Math.max(28, Math.round(e.maxHp * 0.18)));
+  }
+  return dmg;
+}
 
 export class CombatSystem {
   private lastLevelWarnTime = 0;
@@ -2807,7 +2839,23 @@ export class CombatSystem {
         : overLevelGap > 2
           ? Math.max(0.25, 1 - (overLevelGap - 2) * 0.07)
           : 1.0;
-    let mitigated = Math.max(2, Math.round(rawDamage * defMult * gapMult)) + decayChip;
+    const weaponInst = ctx.inv?.equipment?.weapon;
+    const weaponDef = weaponInst ? ITEMS[weaponInst.defId] : undefined;
+    const weaponTier = weaponDef ? getItemTier(weaponDef) : 1;
+    const activeMapId: MapId =
+      ctx.mapId ??
+      ((ctx.world as { mapId?: MapId | null } | undefined)?.mapId ?? undefined) ??
+      e.biome;
+    const mapRecommendedTier =
+      MAP_RECOMMENDED_TIER[activeMapId] ??
+      maxAllowedEquipTierForLevel(MAP_CATALOG[activeMapId]?.recommendedLevel ?? 1);
+    const weaponTierMult = computeRegionalWeaponTierMultiplier(
+      weaponTier,
+      mapRecommendedTier,
+      Boolean(edef?.isBoss || e.isBoss)
+    );
+    let mitigated =
+      Math.max(2, Math.round(rawDamage * defMult * gapMult * weaponTierMult)) + decayChip;
     if (e.vulnTime > 0) {
       mitigated = Math.round(mitigated * 1.38 * (hitStyle === "light" ? 1 : 1.2));
     }
@@ -2850,6 +2898,7 @@ export class CombatSystem {
       }
     }
 
+    mitigated = clampBossSingleHitDamage(e, mitigated);
     e.hp -= mitigated;
     e.hitFlash = 0.13;
     e.hurtTilt = 0.16;
@@ -3035,7 +3084,7 @@ export class CombatSystem {
       if (other === primary) continue;
       if (Math.hypot(other.x - primary.x, other.y - primary.y) <= radius + other.radius) {
         hitCount++;
-        other.hp -= splashDmg;
+        other.hp -= clampBossSingleHitDamage(other, splashDmg);
         other.hitFlash = 0.13;
         if (spreadAura && !other.element) {
           other.element = spreadAura;
@@ -3189,10 +3238,11 @@ export class CombatSystem {
     const spec = REACTION_BY_KEY.get(pair);
     const mult = spec?.atkMult ?? 1.5;
     const dmg = Math.max(4, Math.round(ctx.player.atk * mult * elemScale));
+    const appliedDmg = clampBossSingleHitDamage(e, dmg);
     const color = spec?.color ?? "#ffe066";
     const label = spec?.shortTag ?? "PHẢN ỨNG";
 
-    e.hp -= dmg;
+    e.hp -= appliedDmg;
     sfx.playReaction(a, b, fromPrism);
     ctx.onCoopReactionVfx?.({ x: e.x, y: e.y, tag: `${label}!`, color });
 
@@ -3226,7 +3276,10 @@ export class CombatSystem {
       });
     } else if (pair === "ice+nature") {
       // Kết Tinh Bào Tử (Cryo-Root): Root 1.8s (Boss slow 45% 2.5s) + %maxHP corrosion (capped 2.2x ATK)
-      const hpCorrosion = Math.min(Math.round(ctx.player.atk * 2.2), Math.round(e.maxHp * 0.06));
+      const hpCorrosion = clampBossSingleHitDamage(
+        e,
+        Math.min(Math.round(ctx.player.atk * 2.2), Math.round(e.maxHp * 0.06))
+      );
       e.hp -= hpCorrosion;
       e.rootTime = e.isBoss ? 0 : Math.max(e.rootTime, 1.8);
       e.slowTime = Math.max(e.slowTime, 2.8);
@@ -3246,7 +3299,7 @@ export class CombatSystem {
         if (other === e || chains >= 4) continue;
         if (Math.hypot(other.x - e.x, other.y - e.y) <= 72 + other.radius) {
           chains++;
-          other.hp -= Math.round(dmg * 0.85);
+          other.hp -= clampBossSingleHitDamage(other, Math.round(dmg * 0.85));
           other.critVulnTime = Math.max(other.critVulnTime, 5.0);
           if (!other.isBoss) other.stunTime = Math.max(other.stunTime, 0.4);
           other.hitFlash = 0.14;
@@ -3312,7 +3365,7 @@ export class CombatSystem {
         if (other === e || chains >= 4) continue;
         if (Math.hypot(other.x - e.x, other.y - e.y) <= 76 + other.radius) {
           chains++;
-          other.hp -= Math.round(dmg * 0.82);
+          other.hp -= clampBossSingleHitDamage(other, Math.round(dmg * 0.82));
           other.disruptTime = Math.max(other.disruptTime, 2.2);
           other.hitFlash = 0.14;
           ctx.vfx.spawnPooled("zap-hit", { x: other.x, y: other.y - 4 });
@@ -3357,7 +3410,7 @@ export class CombatSystem {
         if (other === e || chains >= 4) continue;
         if (Math.hypot(other.x - e.x, other.y - e.y) <= 74 + other.radius) {
           chains++;
-          other.hp -= Math.round(dmg * 0.8);
+          other.hp -= clampBossSingleHitDamage(other, Math.round(dmg * 0.8));
           other.hitFlash = 0.14;
           ctx.vfx.spawnPooled("zap-hit", { x: other.x, y: other.y - 4 });
           if (other.hp <= 0) this._killEnemy(ctx, other);
@@ -3525,7 +3578,7 @@ export class CombatSystem {
       ctx.vfx.spawnPooled("heal-burst", { x: ctx.player.x, y: ctx.player.y - 8, scale: 0.72 });
     }
 
-    ctx.vfx.spawnDamageText(e.x, e.y - 18, `${label} ${dmg}!`, {
+    ctx.vfx.spawnDamageText(e.x, e.y - 18, `${label} ${appliedDmg}!`, {
       crit: true,
       color,
     });
@@ -3660,7 +3713,7 @@ export class CombatSystem {
           const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
           ctx.spawner.spawnGoldLoot(e.x, e.y, gold);
 
-          const drops = rollEnemyDropTable(e.defId, e.biome);
+          const drops = rollEnemyDropTable(e.defId, e.biome === "town" ? undefined : e.biome);
           for (const d of drops) {
             ctx.spawner.spawnItemLoot(e.x, e.y, d.itemId, d.qty, d.enhanceLevel);
             const dropDef = ITEMS[d.itemId];
