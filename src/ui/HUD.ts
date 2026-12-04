@@ -96,6 +96,8 @@ export class HudUI {
 
     // Quick toolbar buttons
     document.getElementById("hud-btn-guild")?.addEventListener("click", () => this.game.toggleModal("guild"));
+    document.getElementById("hud-btn-mailbox")?.addEventListener("click", () => this.game.toggleModal("mailbox"));
+    document.getElementById("hud-btn-attendance")?.addEventListener("click", () => this.game.toggleModal("attendance"));
     document.getElementById("hud-btn-gacha")?.addEventListener("click", () => this.game.toggleModal("gacha"));
     document.getElementById("hud-btn-coop")?.addEventListener("click", () => this.game.toggleModal("coop"));
     document.getElementById("hud-btn-hud")?.addEventListener("click", () => {
@@ -541,6 +543,24 @@ export class HudUI {
     }
     document.getElementById("slot-gacha")?.classList.toggle("has-keys", totalGachaKeys > 0);
     document.getElementById("hud-btn-gacha")?.classList.toggle("has-keys", totalGachaKeys > 0);
+
+    const mailCount = Math.max(this.game.mailboxUnreadCount, this.game.mailboxClaimableCount);
+    const mailBtn = document.getElementById("hud-btn-mailbox");
+    const mailBadge = document.getElementById("hud-mailbox-badge");
+    if (mailBadge) {
+      mailBadge.textContent = mailCount > 99 ? "99+" : String(mailCount);
+      mailBadge.classList.toggle("hidden", mailCount <= 0);
+    }
+    mailBtn?.classList.toggle("has-alert", mailCount > 0);
+
+    const attCount = this.game.attendanceAvailableCount;
+    const attBtn = document.getElementById("hud-btn-attendance");
+    const attBadge = document.getElementById("hud-attendance-badge");
+    if (attBadge) {
+      attBadge.textContent = attCount > 0 ? String(attCount) : "";
+      attBadge.classList.toggle("hidden", attCount <= 0);
+    }
+    attBtn?.classList.toggle("has-alert", attCount > 0);
 
     // Weapon-Driven Pixel Skill Icon Bar:
     // LMB (Fixed Class Basic + Charge), [E] (Dynamic Weapon Skill per equipped weapon!), [Q] (Fixed Class Signature Skill!), [SPACE] (Dash)

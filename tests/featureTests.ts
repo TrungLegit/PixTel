@@ -105,6 +105,7 @@ import { MemoryMailboxStore } from "../server/mailboxService";
 import { runPhase7MailboxTests } from "./phase7MailboxTests";
 import { AttendanceApiError, AttendanceClient } from "../src/net/attendanceClient";
 import { runPhase7AttendanceTests } from "./phase7AttendanceTests";
+import { runPhase7UiTests } from "./phase7UiTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -6294,6 +6295,66 @@ async function runAsyncSuitesAndPrint() {
     }
 
     results.push("PASS · Phase 7.3 Live UTC+7 Attendance REST, Mailbox Delivery, Catch-Up WS save_sync & Anti-Tamper");
+  }
+
+  // =========================================================================
+  // SUITE 32: PHASE 7.4 ATTENDANCE & MAILBOX UI, HUD BADGES & LAZY WIRING
+  // =========================================================================
+  {
+    const docBefore = globalThis.document;
+    runPhase7UiTests(results);
+    assert.equal(
+      globalThis.document,
+      docBefore,
+      "Importing & running phase7UiTests preserves globalThis.document cleanly"
+    );
+
+    const indexHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
+    assert.ok(indexHtml.includes('id="hud-btn-mailbox"'), "HUD includes #hud-btn-mailbox");
+    assert.ok(indexHtml.includes('id="hud-mailbox-badge"'), "HUD includes #hud-mailbox-badge");
+    assert.ok(indexHtml.includes('id="hud-btn-attendance"'), "HUD includes #hud-btn-attendance");
+    assert.ok(indexHtml.includes('id="hud-attendance-badge"'), "HUD includes #hud-attendance-badge");
+
+    const mainTs = fs.readFileSync(path.resolve("src/main.ts"), "utf8");
+    assert.ok(
+      mainTs.includes('await import("./ui/liveOpsController")'),
+      "main.ts lazy-loads liveOpsController via dynamic import"
+    );
+    assert.ok(
+      !mainTs.includes('from "./ui/MailboxModal"') && !mainTs.includes('from "./ui/AttendanceModal"'),
+      "main.ts does not eagerly bundle MailboxModal or AttendanceModal"
+    );
+
+    let liveOpsNotifications = 0;
+    const game = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+      onHudUpdate: () => {},
+      onModalChange: () => {},
+      onToast: () => {},
+      onBossVictory: () => {},
+      onLiveOpsStateChange: () => {
+        liveOpsNotifications += 1;
+      },
+    });
+    assert.equal(game.mailboxClient.hasAccount, false, "Guest starts without mailbox account");
+    assert.equal(game.attendanceClient.hasAccount, false, "Guest starts without attendance account");
+
+    game.startNewGame("prism_knight", false, "LiveOpsHero", false);
+    game.configureSocialAccount({ accessToken: async () => "tok-ui-hydrate-123" }, "ui-user-1");
+    assert.equal(game.mailboxClient.hasAccount, true);
+    assert.equal(game.attendanceClient.hasAccount, true);
+
+    const hydratedSave = sanitizeSaveData({
+      ...testSave,
+      player: { ...testSave.player, name: "LiveOpsHero", gold: 987 },
+      bag: [{ uid: "hyd_pot_1", defId: "pot_hp", qty: 5, enhanceLevel: 0 }],
+    })!;
+    game.applyServerSaveHydration(hydratedSave, 7);
+    assert.equal(game.inv.gold, 987, "save_sync hydration updates live player gold");
+    assert.equal(game.inv.countItem("pot_hp"), 5, "save_sync hydration updates live bag items");
+    assert.ok(liveOpsNotifications >= 1, "save_sync hydration triggers onLiveOpsStateChange");
+    game.setModal(null);
+
+    results.push("PASS · Phase 7.4 Responsive Mailbox/Attendance UI, HUD Entry Badges & Lazy Save Hydration");
   }
 
   console.log("\n========================================================");

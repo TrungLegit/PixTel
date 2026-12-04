@@ -96,6 +96,8 @@ import type { AccessTokenProvider } from "./net/cloudSaveClient";
 import { LootClient } from "./net/lootClient";
 import { TradeClient } from "./net/tradeClient";
 import { GuildClient } from "./net/guildClient";
+import { MailboxClient } from "./net/mailboxClient";
+import { AttendanceClient } from "./net/attendanceClient";
 import { MIN_TRADE_LEVEL, TRADE_MAX_DISTANCE_PX } from "./systems/tradeRules";
 import {
   GameGatewayClient,
@@ -126,6 +128,8 @@ export type ModalId =
   | "gacha"
   | "trade"
   | "guild"
+  | "mailbox"
+  | "attendance"
   | "world_map"
   | "journal"
   | "tutorial"
@@ -164,6 +168,7 @@ export interface GameUiCallbacks {
   onGatewayError?: (message: string) => void;
   onTradeInvite?: () => void;
   onTradeGuildStateChange?: () => void;
+  onLiveOpsStateChange?: () => void;
   onGuildEvent?: (event: Extract<WsServerToClientMsg, { op: "guild_event" }>["event"]) => void;
 }
 
@@ -201,6 +206,11 @@ export class PixTelOpenWorldGame {
   readonly lootClient = new LootClient();
   readonly tradeClient: TradeClient;
   readonly guildClient: GuildClient;
+  readonly mailboxClient: MailboxClient;
+  readonly attendanceClient: AttendanceClient;
+  mailboxUnreadCount = 0;
+  mailboxClaimableCount = 0;
+  attendanceAvailableCount = 0;
   localLootPityCounters: Record<string, number> = {};
   readonly remotePlayers = new Map<string, RemotePlayerRuntime>();
   readonly publicPlayers = new Map<string, RemotePlayerRuntime>();
@@ -338,6 +348,9 @@ export class PixTelOpenWorldGame {
         if (this.guildClient.hasAccount) {
           void this.refreshMyGuildSummary().catch(() => {});
         }
+        if (this.mailboxClient.hasAccount) {
+          void this.refreshLiveOpsBadges().catch(() => {});
+        }
         this.ui.onTradeGuildStateChange?.();
         if (this.running) this.ui.onHudUpdate();
       },
@@ -362,6 +375,9 @@ export class PixTelOpenWorldGame {
       },
       onSaveSync: (sync) => {
         this.applyServerSaveHydration(sync.save, sync.version);
+        if (sync.reason === "mailbox" || sync.reason === "attendance_catchup") {
+          void this.refreshLiveOpsBadges().catch(() => {});
+        }
       },
       onGuildEvent: (ev) => {
         void this.refreshMyGuildSummary().catch(() => {});
@@ -426,6 +442,18 @@ export class PixTelOpenWorldGame {
 
     this.guildClient = new GuildClient(null, undefined, undefined, (sync) => {
       this.applyServerSaveHydration(sync.save, sync.version);
+    });
+
+    this.mailboxClient = new MailboxClient(null, {
+      onSaveSync: (save, version) => {
+        this.applyServerSaveHydration(save, version);
+      },
+    });
+
+    this.attendanceClient = new AttendanceClient({
+      onSaveSync: (sync) => {
+        this.applyServerSaveHydration(sync.save, sync.version);
+      },
     });
 
     sprites.init();
@@ -3147,13 +3175,59 @@ export class PixTelOpenWorldGame {
     this.configureLootAccount(provider);
     this.tradeClient.setAccountProvider(provider, this.currentAccountUserId);
     this.guildClient.setAccountProvider(provider);
+    this.mailboxClient.setAccountProvider(provider);
+    this.attendanceClient.setAccountProvider(provider);
     if (!provider) {
       this.currentGuildId = null;
       this.currentGuildTag = null;
+      this.mailboxUnreadCount = 0;
+      this.mailboxClaimableCount = 0;
+      this.attendanceAvailableCount = 0;
       this.ui.onTradeGuildStateChange?.();
+      this.ui.onLiveOpsStateChange?.();
+      if (this.running) this.ui.onHudUpdate();
       return;
     }
     void this.refreshMyGuildSummary().catch(() => {});
+    void this.refreshLiveOpsBadges().catch(() => {});
+  }
+
+  syncMailboxCountsFromClient() {
+    this.mailboxUnreadCount = this.mailboxClient.unreadCount;
+    this.mailboxClaimableCount = this.mailboxClient.claimableCount;
+    this.ui.onLiveOpsStateChange?.();
+    if (this.running) this.ui.onHudUpdate();
+  }
+
+  syncAttendanceCountsFromClient() {
+    const status = this.attendanceClient.lastStatus;
+    this.attendanceAvailableCount = status
+      ? status.days.filter((day) => day.status === "available").length
+      : 0;
+    this.ui.onLiveOpsStateChange?.();
+    if (this.running) this.ui.onHudUpdate();
+  }
+
+  async refreshLiveOpsBadges(): Promise<void> {
+    if (!this.mailboxClient.hasAccount || !this.attendanceClient.hasAccount) {
+      this.mailboxUnreadCount = 0;
+      this.mailboxClaimableCount = 0;
+      this.attendanceAvailableCount = 0;
+      this.ui.onLiveOpsStateChange?.();
+      if (this.running) this.ui.onHudUpdate();
+      return;
+    }
+    await Promise.allSettled([
+      this.mailboxClient.listMail().then(() => {
+        this.mailboxUnreadCount = this.mailboxClient.unreadCount;
+        this.mailboxClaimableCount = this.mailboxClient.claimableCount;
+      }),
+      this.attendanceClient.getStatus({ classId: this.player?.classId ?? "prism_knight" }).then((status) => {
+        this.attendanceAvailableCount = status.days.filter((day) => day.status === "available").length;
+      }),
+    ]);
+    this.ui.onLiveOpsStateChange?.();
+    if (this.running) this.ui.onHudUpdate();
   }
 
   async refreshMyGuildSummary(): Promise<void> {
@@ -3201,6 +3275,7 @@ export class PixTelOpenWorldGame {
       this.ui.onHudUpdate();
     }
     this.ui.onTradeGuildStateChange?.();
+    this.ui.onLiveOpsStateChange?.();
   }
 
   findNearestTradeCandidate(): PlayerNetSnapshot | null {
@@ -5307,6 +5382,14 @@ export class PixTelOpenWorldGame {
       }
       if (e.code === "KeyK") {
         this.toggleModal("gacha");
+        return;
+      }
+      if (e.code === "KeyL") {
+        this.toggleModal("mailbox");
+        return;
+      }
+      if (e.code === "KeyO") {
+        this.toggleModal("attendance");
         return;
       }
 

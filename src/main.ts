@@ -22,6 +22,7 @@ import type { TutorialModalUI, TutorialTabId } from "./ui/TutorialModal";
 import type { WorldMapModalUI } from "./ui/WorldMapModal";
 import type { GuildTabId } from "./ui/GuildModal";
 import type { GuildModalController, TradeModalController } from "./ui/tradeGuildController";
+import type { AttendanceModalController, MailboxModalController } from "./ui/liveOpsController";
 
 function bootstrap() {
   installRopeFrameAssets();
@@ -44,6 +45,8 @@ function bootstrap() {
   let coopModal: CoopModalUI;
   let tradeController: TradeModalController;
   let guildController: GuildModalController;
+  let mailboxController: MailboxModalController;
+  let attendanceController: AttendanceModalController;
   let mobileTouch: MobileTouchUI;
   let itemTooltip: ItemReviewTooltip;
   let chatPanel: ChatPanelUI;
@@ -62,6 +65,10 @@ function bootstrap() {
         tradeController?.refresh();
       } else if (game.activeModal === "guild") {
         guildController?.refresh();
+      } else if (game.activeModal === "mailbox") {
+        mailboxController?.refresh();
+      } else if (game.activeModal === "attendance") {
+        attendanceController?.refresh();
       }
     },
     onToast: (msg, tone) => hud?.toast(msg, tone),
@@ -82,6 +89,8 @@ function bootstrap() {
       coopModal?.hide();
       tradeController?.hide();
       guildController?.hide();
+      mailboxController?.hide();
+      attendanceController?.hide();
       pauseModal.classList.add("hidden");
 
       const hideHud = modal === "home" || modal === "class_select" || modal === "cutscene";
@@ -159,6 +168,16 @@ function bootstrap() {
           guildController ??= new GuildModalController(game);
           const initTab = (payload as { tab?: GuildTabId } | undefined)?.tab;
           guildController.show(initTab);
+        } else if (modal === "mailbox") {
+          const { MailboxModalController } = await import("./ui/liveOpsController");
+          if (requestId !== modalRequestId) return;
+          mailboxController ??= new MailboxModalController(game);
+          mailboxController.show();
+        } else if (modal === "attendance") {
+          const { AttendanceModalController } = await import("./ui/liveOpsController");
+          if (requestId !== modalRequestId) return;
+          attendanceController ??= new AttendanceModalController(game);
+          attendanceController.show();
         } else if (modal === "pause") {
           pauseModal.classList.remove("hidden");
         }
@@ -199,6 +218,10 @@ function bootstrap() {
       if (game.activeModal === "guild") {
         guildController?.refresh();
       }
+    },
+    onLiveOpsStateChange: () => {
+      mailboxController?.refresh();
+      attendanceController?.refresh();
     },
     onGuildEvent: () => {
       if (game.activeModal === "guild" && guildController) {
