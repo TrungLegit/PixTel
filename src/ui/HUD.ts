@@ -98,6 +98,7 @@ export class HudUI {
     document.getElementById("hud-btn-guild")?.addEventListener("click", () => this.game.toggleModal("guild"));
     document.getElementById("hud-btn-mailbox")?.addEventListener("click", () => this.game.toggleModal("mailbox"));
     document.getElementById("hud-btn-attendance")?.addEventListener("click", () => this.game.toggleModal("attendance"));
+    document.getElementById("hud-btn-events")?.addEventListener("click", () => this.game.toggleModal("events"));
     document.getElementById("hud-btn-gacha")?.addEventListener("click", () => this.game.toggleModal("gacha"));
     document.getElementById("hud-btn-coop")?.addEventListener("click", () => this.game.toggleModal("coop"));
     document.getElementById("hud-btn-hud")?.addEventListener("click", () => {
@@ -561,6 +562,15 @@ export class HudUI {
       attBadge.classList.toggle("hidden", attCount <= 0);
     }
     attBtn?.classList.toggle("has-alert", attCount > 0);
+
+    const evCount = this.game.eventClaimableCount;
+    const evBtn = document.getElementById("hud-btn-events");
+    const evBadge = document.getElementById("hud-events-badge");
+    if (evBadge) {
+      evBadge.textContent = evCount > 99 ? "99+" : evCount > 0 ? String(evCount) : "";
+      evBadge.classList.toggle("hidden", evCount <= 0);
+    }
+    evBtn?.classList.toggle("has-alert", evCount > 0);
 
     // Weapon-Driven Pixel Skill Icon Bar:
     // LMB (Fixed Class Basic + Charge), [E] (Dynamic Weapon Skill per equipped weapon!), [Q] (Fixed Class Signature Skill!), [SPACE] (Dash)

@@ -98,6 +98,7 @@ import { TradeClient } from "./net/tradeClient";
 import { GuildClient } from "./net/guildClient";
 import { MailboxClient } from "./net/mailboxClient";
 import { AttendanceClient } from "./net/attendanceClient";
+import { EventClient } from "./net/eventClient";
 import { MIN_TRADE_LEVEL, TRADE_MAX_DISTANCE_PX } from "./systems/tradeRules";
 import {
   GameGatewayClient,
@@ -130,6 +131,7 @@ export type ModalId =
   | "guild"
   | "mailbox"
   | "attendance"
+  | "events"
   | "world_map"
   | "journal"
   | "tutorial"
@@ -208,9 +210,11 @@ export class PixTelOpenWorldGame {
   readonly guildClient: GuildClient;
   readonly mailboxClient: MailboxClient;
   readonly attendanceClient: AttendanceClient;
+  readonly eventClient: EventClient;
   mailboxUnreadCount = 0;
   mailboxClaimableCount = 0;
   attendanceAvailableCount = 0;
+  eventClaimableCount = 0;
   localLootPityCounters: Record<string, number> = {};
   readonly remotePlayers = new Map<string, RemotePlayerRuntime>();
   readonly publicPlayers = new Map<string, RemotePlayerRuntime>();
@@ -375,7 +379,7 @@ export class PixTelOpenWorldGame {
       },
       onSaveSync: (sync) => {
         this.applyServerSaveHydration(sync.save, sync.version);
-        if (sync.reason === "mailbox" || sync.reason === "attendance_catchup") {
+        if (sync.reason === "mailbox" || sync.reason === "attendance_catchup" || sync.reason === "event") {
           void this.refreshLiveOpsBadges().catch(() => {});
         }
       },
@@ -454,6 +458,10 @@ export class PixTelOpenWorldGame {
       onSaveSync: (sync) => {
         this.applyServerSaveHydration(sync.save, sync.version);
       },
+    });
+
+    this.eventClient = new EventClient(null, undefined, undefined, () => {
+      void this.refreshLiveOpsBadges().catch(() => {});
     });
 
     sprites.init();
@@ -3177,12 +3185,14 @@ export class PixTelOpenWorldGame {
     this.guildClient.setAccountProvider(provider);
     this.mailboxClient.setAccountProvider(provider);
     this.attendanceClient.setAccountProvider(provider);
+    this.eventClient.setAccountProvider(provider);
     if (!provider) {
       this.currentGuildId = null;
       this.currentGuildTag = null;
       this.mailboxUnreadCount = 0;
       this.mailboxClaimableCount = 0;
       this.attendanceAvailableCount = 0;
+      this.eventClaimableCount = 0;
       this.ui.onTradeGuildStateChange?.();
       this.ui.onLiveOpsStateChange?.();
       if (this.running) this.ui.onHudUpdate();
@@ -3213,6 +3223,7 @@ export class PixTelOpenWorldGame {
       this.mailboxUnreadCount = 0;
       this.mailboxClaimableCount = 0;
       this.attendanceAvailableCount = 0;
+      this.eventClaimableCount = 0;
       this.ui.onLiveOpsStateChange?.();
       if (this.running) this.ui.onHudUpdate();
       return;
@@ -3225,6 +3236,17 @@ export class PixTelOpenWorldGame {
       this.attendanceClient.getStatus({ classId: this.player?.classId ?? "prism_knight" }).then((status) => {
         this.attendanceAvailableCount = status.days.filter((day) => day.status === "available").length;
       }),
+      this.eventClient.hasAccount
+        ? this.eventClient.getActiveEvents().then((events) => {
+            this.eventClaimableCount = events.reduce(
+              (sum, ev) =>
+                sum +
+                ev.tasks.filter((task) => task.canClaim).length +
+                ev.milestones.filter((ms) => ms.canClaim).length,
+              0
+            );
+          })
+        : Promise.resolve(),
     ]);
     this.ui.onLiveOpsStateChange?.();
     if (this.running) this.ui.onHudUpdate();
@@ -5390,6 +5412,10 @@ export class PixTelOpenWorldGame {
       }
       if (e.code === "KeyO") {
         this.toggleModal("attendance");
+        return;
+      }
+      if (e.code === "KeyN") {
+        this.toggleModal("events");
         return;
       }
 

@@ -40,7 +40,7 @@ Work order: Phase 4 → Phase 3 → Phase 7 → Phase 6. Existing Phase 1, 2, an
 - [x] Implement UTC+7 seven-day beginner attendance, increasing class-aware rewards, catch-up claims, and unique claim constraints.
 - [x] Add login attendance calendar and HUD entry point.
 - [x] Implement event definitions, server-counted real-action tasks, event currency, milestone rewards, limited-use event shop, and event-only items.
-- [ ] Add authenticated JSON-based event administration and a complete sample event.
+- [x] Add authenticated JSON-based event administration and a complete sample event.
 - [ ] Implement rate-limited gift-code redemption, eligibility/expiry/redemption constraints, audit logs, clear errors, and mailbox rewards.
 - [ ] Add authenticated gift-code bulk create/export/disable administration.
 - [ ] Add focused duplicate-claim, clock tampering, concurrency, exhausted-code, and full-inventory tests.

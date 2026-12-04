@@ -6602,6 +6602,98 @@ async function runAsyncSuitesAndPrint() {
     results.push("PASS · Phase 7.5 Live Events Engine, Server Gameplay Hooks & Bag/Mailbox Reward Fallback");
   }
 
+  {
+    const adminToken = "maint-admin-token-phase76-0123456789";
+    const playerToken = "tok-ev-admin-player-valid-123456";
+    const adminRepo: PlayerDataRepository = {
+      async getUsername(userId) {
+        return userId === "ev-admin-player" ? "EventFan" : null;
+      },
+      async getSave() {
+        return null;
+      },
+      async putSave() {
+        throw new PlayerDataError("Not supported", 400);
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+    };
+    const adminServer = await startCoopServer(0, "127.0.0.1", {
+      repository: adminRepo,
+      accountVerifier: {
+        async getUserId(token) {
+          return token === playerToken ? "ev-admin-player" : null;
+        },
+      },
+      maintenanceToken: adminToken,
+      eventClock: () => Date.parse("2026-12-10T12:00:00+07:00"),
+    });
+    try {
+      const apiBase = `http://127.0.0.1:${adminServer.port}`;
+      const adminClient = new EventClient(null, fetch, apiBase);
+      const playerClient = new EventClient({ accessToken: async () => playerToken }, fetch, apiBase);
+
+      const seeded = await adminClient.listAllEventsAdmin(adminToken);
+      assert.ok(
+        seeded.some((rec) => rec.definition.id === SAMPLE_FESTIVAL_EVENT.id && rec.definition.enabled),
+        "Sample festival event is seeded & enabled by default"
+      );
+      const activeForPlayer = await playerClient.getActiveEvents();
+      assert.equal(activeForPlayer[0]?.id, SAMPLE_FESTIVAL_EVENT.id, "Players see the sample festival event");
+
+      await assert.rejects(
+        () => adminClient.listAllEventsAdmin("wrong-admin-token-xxxxxxxxxxxxxxxx"),
+        (err: unknown) => err instanceof EventApiError && err.status === 401
+      );
+      await assert.rejects(
+        () => adminClient.listAllEventsAdmin(playerToken),
+        (err: unknown) => err instanceof EventApiError && err.status === 401,
+        "Player tokens cannot access admin event routes"
+      );
+      await assert.rejects(
+        () => adminClient.upsertEventAdmin(adminToken, { id: "Bad Id", title: "x" }),
+        (err: unknown) => err instanceof EventApiError && err.status === 400,
+        "Invalid admin event JSON is rejected"
+      );
+
+      const winterEvent = {
+        ...structuredClone(SAMPLE_FESTIVAL_EVENT),
+        id: "ev_winter_glow_2026",
+        title: "Đông Chí Phát Sáng",
+        enabled: true,
+      };
+      const created = await adminClient.upsertEventAdmin(adminToken, JSON.stringify(winterEvent));
+      assert.equal(created.id, "ev_winter_glow_2026");
+      assert.equal((await adminClient.listAllEventsAdmin(adminToken)).length, 2);
+      assert.equal((await playerClient.getActiveEvents()).length, 2);
+
+      const toggled = await adminClient.toggleEventAdmin(adminToken, "ev_winter_glow_2026", false);
+      assert.equal(toggled.enabled, false);
+      assert.deepEqual(
+        (await playerClient.getActiveEvents()).map((ev) => ev.id),
+        [SAMPLE_FESTIVAL_EVENT.id],
+        "Disabled events disappear from the player view"
+      );
+
+      const allLogs = await adminClient.getEventLogsAdmin(adminToken);
+      assert.ok(allLogs.some((log) => log.logKind === "admin_upsert" && log.eventId === "ev_winter_glow_2026"));
+      assert.ok(allLogs.some((log) => log.logKind === "admin_toggle" && log.eventId === "ev_winter_glow_2026"));
+      const filteredLogs = await adminClient.getEventLogsAdmin(adminToken, "ev_winter_glow_2026", 10);
+      assert.ok(filteredLogs.length >= 2 && filteredLogs.every((log) => log.eventId === "ev_winter_glow_2026"));
+      const aliasRes = await fetch(`${apiBase}/api/internal/events/ev_winter_glow_2026/logs?limit=10`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(aliasRes.status, 200);
+      const aliasLogs = ((await aliasRes.json()) as { logs: Array<{ eventId: string }> }).logs;
+      assert.equal(aliasLogs.length, filteredLogs.length, "Per-event logs alias mirrors ?eventId= filter");
+    } finally {
+      await adminServer.close();
+    }
+
+    results.push("PASS · Phase 7.6 Event Admin JSON CRUD, Toggle, Audit Log Aliases & Sample Festival");
+  }
+
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
   console.log("========================================================");

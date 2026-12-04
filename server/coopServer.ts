@@ -1335,6 +1335,49 @@ export function startCoopServer(
         respond(res, 200, { removed: baseRemoved + mailboxRemoved });
         return;
       }
+      if (path === "/api/internal/events" || path.startsWith("/api/internal/events/")) {
+        if (!hasMaintenanceAccess(req)) {
+          respond(res, 401, { error: "Không có quyền quản trị sự kiện." });
+          return;
+        }
+        const logsLimitRaw = Number(requestUrl.searchParams.get("limit") ?? 100);
+        const logsLimit = Number.isInteger(logsLimitRaw) ? Math.max(1, Math.min(500, logsLimitRaw)) : 100;
+        if (req.method === "GET" && path === "/api/internal/events") {
+          const events = await eventService.listAllEventsAdmin();
+          respond(res, 200, { events });
+          return;
+        }
+        if (req.method === "POST" && path === "/api/internal/events") {
+          const body = await readRequestBody(req, 128_000);
+          const event = await eventService.upsertEventFromJson(body);
+          respond(res, 200, { event });
+          return;
+        }
+        if (req.method === "GET" && path === "/api/internal/events/logs") {
+          const eventId = requestUrl.searchParams.get("eventId") ?? undefined;
+          const logs = await eventService.getEventLogsAdmin(eventId || undefined, logsLimit);
+          respond(res, 200, { logs });
+          return;
+        }
+        const adminEventMatch = /^\/api\/internal\/events\/([^/]+)\/(toggle|logs)$/.exec(path);
+        if (adminEventMatch) {
+          const eventId = decodeURIComponent(adminEventMatch[1]!);
+          if (req.method === "POST" && adminEventMatch[2] === "toggle") {
+            const body = await readRequestBody(req, 1_024);
+            const enabled = isRecord(body) ? body.enabled : undefined;
+            const event = await eventService.toggleEvent(eventId, enabled as boolean);
+            respond(res, 200, { event });
+            return;
+          }
+          if (req.method === "GET" && adminEventMatch[2] === "logs") {
+            const logs = await eventService.getEventLogsAdmin(eventId, logsLimit);
+            respond(res, 200, { logs });
+            return;
+          }
+        }
+        respond(res, 404, { error: "Not found." });
+        return;
+      }
       if (req.method === "POST" && path === "/api/internal/chat/mutes") {
         if (!hasMaintenanceAccess(req)) {
           respond(res, 401, { error: "Không có quyền kiểm duyệt chat." });

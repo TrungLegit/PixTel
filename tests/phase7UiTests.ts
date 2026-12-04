@@ -10,6 +10,10 @@ import {
   AttendanceModalUI,
   type AttendanceDayView,
 } from "../src/ui/AttendanceModal";
+import {
+  EventModalUI,
+  type ActiveEventView,
+} from "../src/ui/EventModal";
 
 // ============================================================================
 // Lightweight Standalone Mock DOM (supports innerHTML parsing + querySelector)
@@ -553,12 +557,168 @@ function testAttendanceModal(results: string[]): void {
   results.push("AttendanceModalUI: 7-day UTC+7 grid, class-aware Day 3/7, catch-up prompt, quick gift code");
 }
 
+function testEventModal(results: string[]): void {
+  const doc = setupMockDocument();
+  const nowMs = Date.parse("2026-12-04T07:00:00Z");
+
+  let claimedTask: { eventId: string; taskId: string } | null = null;
+  let claimedMilestone: { eventId: string; milestoneId: string } | null = null;
+  let boughtOffer: { eventId: string; offerId: string } | null = null;
+  let redeemedCode = "";
+  let openedMailbox = 0;
+
+  const sampleEvent: ActiveEventView = {
+    id: "ev_chroma_fest",
+    title: "Lễ Hội Sắc Quang Rực Rỡ",
+    subtitle: "Hoàn thành nhiệm vụ thực để nhận Cánh Hoa Sắc Quang!",
+    bannerColor: "#4be8ff",
+    startsAt: "2026-12-01T00:00:00+07:00",
+    endsAt: "2026-12-10T23:59:59+07:00",
+    enabled: true,
+    currencyName: "Cánh Hoa Sắc Quang",
+    currencyBalance: 85,
+    points: 75,
+    tasks: [
+      {
+        id: "t_kill",
+        title: "Thanh Tẩy Bóng Nhiễu",
+        actionKind: "kill_enemies",
+        currentCount: 20,
+        targetCount: 20,
+        rewardCurrency: 30,
+        rewardPoints: 40,
+        claimed: false,
+      },
+      {
+        id: "t_boss",
+        title: "Hạ Boss Hầm Mỏ",
+        actionKind: "defeat_boss",
+        currentCount: 1,
+        targetCount: 3,
+        rewardCurrency: 60,
+        rewardPoints: 80,
+        claimed: false,
+      },
+    ],
+    milestones: [
+      {
+        id: "ms_50",
+        title: "Mốc 50 Điểm",
+        pointsRequired: 50,
+        rewards: { gold: 300, items: [{ defId: "pot_hp_greater", qty: 2 }] },
+        claimed: false,
+      },
+      {
+        id: "ms_150",
+        title: "Mốc 150 Điểm",
+        pointsRequired: 150,
+        rewards: { gold: 800, items: [{ defId: "ev_prism_lantern", qty: 1, label: "Đèn Lồng Sắc Quang", rarity: "epic" }] },
+        claimed: false,
+      },
+    ],
+    shopItems: [
+      {
+        offerId: "shop_lantern",
+        itemId: "ev_prism_lantern",
+        itemName: "Đèn Lồng Sắc Quang",
+        rarity: "epic",
+        qty: 1,
+        cost: 80,
+        purchasedCount: 0,
+        purchaseLimitPerUser: 1,
+        globalRemainingStock: 50,
+        eventOnly: true,
+      },
+      {
+        offerId: "shop_soldout",
+        itemId: "mat_prism_shard",
+        qty: 5,
+        cost: 20,
+        purchasedCount: 2,
+        purchaseLimitPerUser: 2,
+      },
+    ],
+  };
+
+  const modal = new EventModalUI({
+    initialState: {
+      playerLevel: 5,
+      nowMs,
+      event: sampleEvent,
+    },
+    callbacks: {
+      onClaimTask: (eventId, taskId) => { claimedTask = { eventId, taskId }; },
+      onClaimMilestone: (eventId, milestoneId) => { claimedMilestone = { eventId, milestoneId }; },
+      onBuyShopOffer: (eventId, offerId) => { boughtOffer = { eventId, offerId }; },
+      onRedeemGiftCode: (code) => { redeemedCode = code; },
+      onOpenMailbox: () => { openedMailbox += 1; },
+    },
+  });
+
+  modal.show();
+  const root = modal.getRoot();
+  const evText = root.textContent ?? "";
+  assert.ok(evText.includes("Lễ Hội Sắc Quang Rực Rỡ"));
+  assert.ok(evText.includes("Máy chủ tự đếm"));
+  assert.ok((root.querySelector("#ev-countdown-pill")?.textContent ?? "").includes("Còn"));
+
+  // Claim completed task & milestone
+  (root.querySelector('[data-ev-claim-task="t_kill"]') as HTMLButtonElement).click();
+  assert.deepEqual(claimedTask, { eventId: "ev_chroma_fest", taskId: "t_kill" });
+  assert.equal((root.querySelector('[data-ev-claim-task="t_boss"]') as HTMLButtonElement).disabled, true);
+
+  (root.querySelector('[data-ev-claim-milestone="ms_50"]') as HTMLButtonElement).click();
+  assert.deepEqual(claimedMilestone, { eventId: "ev_chroma_fest", milestoneId: "ms_50" });
+  assert.equal((root.querySelector('[data-ev-claim-milestone="ms_150"]') as HTMLButtonElement).disabled, true);
+
+  // Buy available shop offer; sold-out offer is disabled
+  (root.querySelector('[data-ev-buy-offer="shop_lantern"]') as HTMLButtonElement).click();
+  assert.deepEqual(boughtOffer, { eventId: "ev_chroma_fest", offerId: "shop_lantern" });
+  assert.equal((root.querySelector('[data-ev-buy-offer="shop_soldout"]') as HTMLButtonElement).disabled, true);
+
+  // Gift code submission + rate-limit feedback + success pointing to Hòm Thư
+  const codeInput = root.querySelector("#ev-giftcode-input") as HTMLInputElement;
+  codeInput.value = " pixtel2026open ";
+  (root.querySelector("#btn-ev-giftcode-submit") as HTMLButtonElement).click();
+  assert.equal(redeemedCode, "PIXTEL2026OPEN");
+
+  modal.setState({
+    giftCodeFeedback: {
+      kind: "rate_limited",
+      message: "Bạn nhập sai quá nhiều lần.",
+      retryAfterSec: 42,
+    },
+  });
+  assert.ok((root.querySelector("#ev-giftcode-feedback")?.textContent ?? "").includes("42 giây"));
+
+  modal.setState({
+    giftCodeFeedback: {
+      kind: "success",
+      code: "PIXTEL2026OPEN",
+      message: "Đổi mã PIXTEL2026OPEN thành công! Quà đã gửi vào Hòm Thư.",
+      rewardsSummary: "350 Vàng + Mảnh Lăng Kính x3",
+    },
+  });
+  assert.ok((root.querySelector("#ev-giftcode-feedback")?.textContent ?? "").includes("Hòm Thư"));
+  (root.querySelector("#btn-ev-open-mailbox-code") as HTMLButtonElement).click();
+  assert.equal(openedMailbox, 1);
+
+  // Empty event still shows Gift Code panel
+  modal.setState({ event: null });
+  assert.ok(root.querySelector("#ev-giftcode-panel"), "Gift Code panel remains available without active event");
+  assert.equal(doc.body.querySelectorAll("#modal-events").length, 1);
+  modal.destroy();
+  results.push("EventModalUI: banner, countdown, tasks, milestones, limited shop, gift code & rate-limit");
+}
+
+
 export function runPhase7UiTests(results: string[] = []): string[] {
   const prevDocument = (globalThis as { document?: unknown }).document;
   try {
     testStylesIdempotency(results);
     testMailboxModal(results);
     testAttendanceModal(results);
+    testEventModal(results);
   } finally {
     if (prevDocument === undefined) {
       delete (globalThis as { document?: unknown }).document;

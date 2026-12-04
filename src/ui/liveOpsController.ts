@@ -9,15 +9,75 @@ import { sfx } from "../audio/chiptuneSynth";
 import type { PixTelOpenWorldGame } from "../game";
 import type { ClientMailView } from "../net/mailboxClient";
 import type { AttendanceStatusResponse } from "../net/attendanceClient";
+import type { ActiveEventView as ServerActiveEventView } from "../data/eventDefinitions";
 import {
   AttendanceModalUI,
   type AttendanceDayView,
 } from "./AttendanceModal";
 import {
+  EventModalUI,
+  type ActiveEventView as EventModalEventView,
+} from "./EventModal";
+import {
   MAILBOX_FULL_BAG_WARNING,
   MailboxModalUI,
   type MailEntryView,
 } from "./MailboxModal";
+
+function mapServerEventToView(ev: ServerActiveEventView): EventModalEventView {
+  return {
+    id: ev.id,
+    title: ev.title,
+    subtitle: ev.subtitle,
+    bannerColor: ev.bannerColor,
+    startsAt: ev.startsAt,
+    endsAt: ev.endsAt,
+    enabled: ev.enabled,
+    currencyName: ev.currencyName,
+    currencyBalance: ev.currencyBalance,
+    points: ev.points,
+    tasks: ev.tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      description: task.description,
+      actionKind: task.actionKind,
+      currentCount: task.currentCount,
+      targetCount: task.targetCount,
+      rewardCurrency: task.rewardCurrency,
+      rewardPoints: task.rewardPoints,
+      claimed: task.claimed,
+    })),
+    milestones: ev.milestones.map((ms) => ({
+      id: ms.id,
+      title: ms.title,
+      pointsRequired: ms.pointsRequired,
+      rewards: {
+        gold: ms.rewards.gold,
+        currency: ms.rewards.currency,
+        items: (ms.rewards.items ?? []).map((item) => ({
+          defId: item.defId,
+          qty: item.qty,
+          label: ITEMS[item.defId]?.name,
+          rarity: ITEMS[item.defId]?.rarity,
+        })),
+      },
+      claimed: ms.claimed,
+    })),
+    shopItems: ev.shopItems.map((offer) => ({
+      offerId: offer.offerId,
+      itemId: offer.itemId,
+      itemName: ITEMS[offer.itemId]?.name,
+      rarity: ITEMS[offer.itemId]?.rarity,
+      qty: offer.qty,
+      cost: offer.cost,
+      purchasedCount: offer.purchasedByUser,
+      purchaseLimitPerUser: offer.purchaseLimitPerUser,
+      globalRemainingStock: offer.remainingGlobalStock,
+      ...(offer.minLevel !== undefined ? { minLevel: offer.minLevel } : {}),
+      eventOnly: ITEMS[offer.itemId]?.eventOnly === true,
+    })),
+  };
+}
 
 function mapClientMailToEntry(mail: ClientMailView): MailEntryView {
   return {
@@ -289,6 +349,9 @@ export class AttendanceModalController {
         onOpenMailbox: () => {
           this.game.setModal("mailbox");
         },
+        onOpenEventGiftCode: () => {
+          this.game.setModal("events");
+        },
         onRedeemGiftCode: () => {
           this.ui.setState({
             giftCodeFeedback: {
@@ -411,6 +474,133 @@ export class AttendanceModalController {
         claimingDay: null,
         banner: { kind: "error", message: msg },
       });
+    }
+  }
+}
+
+
+export class EventModalController {
+  readonly ui: EventModalUI;
+  private visible = false;
+  private events: ServerActiveEventView[] = [];
+  private selectedEventId: string | null = null;
+
+  constructor(private readonly game: PixTelOpenWorldGame) {
+    this.ui = new EventModalUI({
+      callbacks: {
+        onClose: () => {
+          this.visible = false;
+          if (this.game.activeModal === "events") {
+            this.game.setModal(null);
+          }
+        },
+        onClaimTask: (eventId, taskId) => this.runAction(`task:${taskId}`, async () => {
+          const res = await this.game.eventClient.claimTask(eventId, taskId);
+          return res.delivery.mailId
+            ? "🎁 Đã nhận thưởng nhiệm vụ! Phần dư đã gửi vào Hòm Thư."
+            : "🎁 Đã nhận thưởng nhiệm vụ sự kiện!";
+        }),
+        onClaimMilestone: (eventId, milestoneId) => this.runAction(`ms:${milestoneId}`, async () => {
+          const res = await this.game.eventClient.claimMilestone(eventId, milestoneId);
+          return res.delivery.mailId
+            ? "🏆 Đã nhận mốc thưởng! Phần dư đã gửi vào Hòm Thư."
+            : "🏆 Đã nhận mốc thưởng sự kiện!";
+        }),
+        onBuyShopOffer: (eventId, offerId) => this.runAction(`shop:${offerId}`, async () => {
+          const res = await this.game.eventClient.buyShopOffer(eventId, offerId, 1);
+          return res.delivery.mailId
+            ? "🛒 Mua thành công! Túi đầy nên vật phẩm đã vào Hòm Thư."
+            : "🛒 Đổi vật phẩm sự kiện thành công!";
+        }),
+        onRedeemGiftCode: () => {
+          this.ui.setState({
+            giftCodeFeedback: {
+              kind: "info",
+              message: "Đổi mã Gift Code sẽ được mở ngay sau bản cập nhật Gift Code.",
+            },
+          });
+        },
+        onOpenMailbox: () => {
+          this.game.setModal("mailbox");
+        },
+        onSelectEvent: (eventId) => {
+          this.selectedEventId = eventId;
+          this.render();
+        },
+      },
+    });
+  }
+
+  show(): void {
+    this.visible = true;
+    const isGuest = !this.game.eventClient.hasAccount;
+    this.ui.show({
+      isGuest,
+      playerLevel: this.game.player?.level ?? 1,
+      nowMs: Date.now(),
+      event: null,
+      events: [],
+      banner: null,
+      giftCodeFeedback: null,
+    });
+    if (!isGuest) {
+      void this.reloadEvents();
+    }
+  }
+
+  hide(): void {
+    this.visible = false;
+    this.ui.hide();
+  }
+
+  refresh(): void {
+    if (!this.visible) return;
+    this.render();
+  }
+
+  async reloadEvents(): Promise<void> {
+    if (!this.game.eventClient.hasAccount) {
+      this.render();
+      return;
+    }
+    try {
+      this.events = await this.game.eventClient.getActiveEvents();
+      if (!this.events.some((ev) => ev.id === this.selectedEventId)) {
+        this.selectedEventId = this.events[0]?.id ?? null;
+      }
+      this.render();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Không thể tải sự kiện.";
+      this.ui.setState({ banner: { kind: "error", message: msg } });
+    }
+  }
+
+  private render(): void {
+    const isGuest = !this.game.eventClient.hasAccount;
+    const views = isGuest ? [] : this.events.map(mapServerEventToView);
+    const selected = views.find((ev) => ev.id === this.selectedEventId) ?? views[0] ?? null;
+    const serverNow = this.events[0]?.serverNow;
+    this.ui.setState({
+      isGuest,
+      playerLevel: this.game.player?.level ?? 1,
+      nowMs: serverNow ? Date.parse(serverNow) : Date.now(),
+      event: selected,
+      events: views,
+    });
+  }
+
+  private async runAction(actionKey: string, action: () => Promise<string>): Promise<void> {
+    if (!this.game.eventClient.hasAccount) return;
+    this.ui.setState({ busyActionKey: actionKey, banner: null });
+    try {
+      const message = await action();
+      sfx.playChestOpen();
+      await this.reloadEvents();
+      void this.game.refreshLiveOpsBadges().catch(() => {});
+      this.ui.setState({ busyActionKey: null, banner: { kind: "success", message } });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Không thể thực hiện thao tác sự kiện.";
+      this.ui.setState({ busyActionKey: null, banner: { kind: "error", message: msg } });
     }
   }
 }
