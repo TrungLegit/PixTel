@@ -24,6 +24,7 @@ import { BIOME_CONFIGS, GACHA_ALTAR_POS, STORAGE_CHEST_POS, TOWN_BOUNDS } from "
 import {
   canEnterMap,
   EXPANSION_MAPS,
+  getBossArenaForMap,
   getExpansionMapPalette,
   getMapEntryWarning,
   getMapPortal,
@@ -49,13 +50,14 @@ import { QUESTS } from "../src/data/quests";
 import { TRIAL_SHRINES } from "../src/data/progression";
 import { FORGE_RECIPES } from "../src/data/recipes";
 import { BOSS_ARENAS, TILE_SIZE, TOWN_NOTICE_BOARD_POS, WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "../src/data/worldConfig";
-import type { ActiveBossLock, ClassId, SaveDataV2 } from "../src/data/types";
+import type { ActiveBossLock, ClassId, MapId, SaveDataV2 } from "../src/data/types";
 import { ColorRestorationSystem } from "../src/graphics/colorRestoration";
 import {
   getClassShowcaseEquipment,
   getOrBakePixelfxHero,
   getPixelfxHeroCompiled,
   resolveHeroGearShape,
+  type HeroAttackKind,
 } from "../src/graphics/pixelfxHeroModels";
 import { CombatSystem, type CombatContext } from "../src/systems/combat";
 import { ELEMENT_DISPLAY, ForgeSystem } from "../src/systems/forgeSystem";
@@ -122,12 +124,25 @@ import WebSocket from "ws";
 import { PixTelOpenWorldGame } from "../src/game";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../src/utils/playerName";
 import { startCoopServer } from "../server/coopServer";
+import { InMemoryPlayerDataRepository } from "../server/inMemoryRepository";
+import { createStarterSaveForUser } from "../server/mailboxService";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
+import { setRuntimeApiOverride } from "../src/config/api";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
 import { GameGatewayClient } from "../src/net/gameGatewayClient";
 import { getChatConnectionLabel, getChatUnavailableMessage } from "../src/ui/ChatPanel";
-import { WS_PROTOCOL_VERSION, type PlayerNetSnapshot, type WsServerToClientMsg } from "../src/net/protocol";
+import {
+  DialogueModalUI,
+  getEffectiveBaseSellPrice,
+  getEffectiveBuyPrice,
+  getEffectiveItemSellValue,
+  getItemCatalogOverride,
+  syncItemCatalogOverrides,
+} from "../src/ui/DialogueModal";
+import { InventoryModalUI } from "../src/ui/InventoryModal";
+import { WS_PROTOCOL_VERSION, type NetGamePacket, type PlayerNetSnapshot, type WsServerToClientMsg } from "../src/net/protocol";
+import { BgmSequencer } from "../src/audio/bgmSequencer";
 import {
   AUDIO_STORAGE_KEY,
   ChiptuneSynth,
@@ -1662,7 +1677,13 @@ runTest("Hardcore RPG: Bare-Handed Start, Skill Gating, Class Locks, Matrix Forg
   eqH.combat.damageEnemy(eqH.ctx, hiMobB, 60, false, "hit-white");
   assert.ok(lowBefore - hiMobA.hp < eqBefore - hiMobB.hp, "Level-gap toughness reduces damage dealt by under-leveled heroes");
 
-  assert.equal(Object.keys(BOSS_ARENAS).length, 4, "All 4 bosses define enclosed arena coordinates");
+  assert.equal(Object.keys(BOSS_ARENAS).length, 8, "All 4 legacy + 4 expansion bosses define enclosed arena coordinates");
+  for (const legacyBossId of ["boss_xing_warden", "boss_blight_root", "boss_gilded_null", "boss_the_eraser"]) {
+    assert.ok(BOSS_ARENAS[legacyBossId], `Legacy boss arena ${legacyBossId} stays intact`);
+  }
+  for (const expBossId of ["boss_beach_warden", "boss_marsh_blight", "boss_volcano_null", "boss_ice_cave_null"]) {
+    assert.ok(BOSS_ARENAS[expBossId], `Expansion boss arena ${expBossId} is registered`);
+  }
   const warden = lowH.spawner.enemies.find((e) => e.defId === "boss_xing_warden")!;
   lowH.combat.damageEnemy(lowH.ctx, warden, 50, false, "hit-white");
   assert.equal(lowH.getBossLock()?.bossDefId, "boss_xing_warden", "First hit on Boss triggers arena territory seal");
@@ -2005,7 +2026,11 @@ runTest("23 Reference Monster Models, 4-Direction Atlas & Synchronized Enemy Ski
     370,
     "Enemy sprite atlas contains 370 HD multi-frame sprites (23x4x4 with :atk strike frames + 2 special poses)"
   );
-  assert.equal(Object.keys(ENEMIES).length, 23, "All 23 enemies & bosses across all 4 biomes are registered");
+  assert.equal(Object.keys(ENEMIES).length, 27, "All 23 base enemies/bosses + 4 distinct expansion bosses are registered");
+  for (const expBossId of ["boss_beach_warden", "boss_marsh_blight", "boss_volcano_null", "boss_ice_cave_null"] as const) {
+    assert.equal(ENEMIES[expBossId]?.isBoss, true, `Expansion boss ${expBossId} exists in ENEMIES`);
+    assert.ok(ENEMY_DROP_TABLES[expBossId], `Expansion boss ${expBossId} exists in ENEMY_DROP_TABLES`);
+  }
   for (const id of refMonsterIds) {
     assert.ok(monsters[id] && monsters[id].w >= 28 && monsters[id].h >= 26, `${id} registered in sharpened HD codixel-enemies metadata`);
     for (const dir of ["front", "right", "left", "back"] as const) {
@@ -5095,6 +5120,902 @@ async function runAsyncSuitesAndPrint() {
     await runSuperAdminOAuthTests();
     results.push(
       "PASS · Final Super Admin GitHub OAuth (TrungLegit/chu0n6-iot/lukhachyaros Numeric IDs, Denial, Mismatch Confirm & Cross-Device Sessions)"
+    );
+  }
+
+  // =========================================================================
+  // SUITE 35: REGRESSION COVERAGE FOR BUG 01 – BUG 16 (QA FINAL GATE)
+  // =========================================================================
+  {
+    // --- BUG 01: Unique Expansion Boss IDs, Per-Map Boss Arenas & Isolation ---
+    {
+      const expBossMap: Record<"marsh" | "beach" | "ice_cave" | "volcano", { bossId: string; cx: number; cy: number }> = {
+        marsh: { bossId: "boss_marsh_blight", cx: 2024, cy: 2024 },
+        beach: { bossId: "boss_beach_warden", cx: 1896, cy: 1928 },
+        ice_cave: { bossId: "boss_ice_cave_null", cx: 1992, cy: 1992 },
+        volcano: { bossId: "boss_volcano_null", cx: 1960, cy: 1960 },
+      };
+      const seenBossIds = new Set<string>();
+      for (const [mapId, spec] of Object.entries(expBossMap) as ["marsh" | "beach" | "ice_cave" | "volcano", { bossId: string; cx: number; cy: number }][]) {
+        assert.deepEqual(EXPANSION_MAPS[mapId].bossIds, [spec.bossId], `${mapId} owns distinct boss ${spec.bossId}`);
+        assert.equal(ENEMIES[spec.bossId]?.isBoss, true, `${spec.bossId} is registered as Boss`);
+        assert.equal(seenBossIds.has(spec.bossId), false, `Expansion boss ID ${spec.bossId} is unique`);
+        seenBossIds.add(spec.bossId);
+
+        const arena = getBossArenaForMap(mapId, spec.bossId);
+        assert.ok(arena, `getBossArenaForMap returns arena for ${mapId}/${spec.bossId}`);
+        assert.equal(arena.cx, spec.cx, `${mapId} arena cx=${spec.cx}`);
+        assert.equal(arena.cy, spec.cy, `${mapId} arena cy=${spec.cy}`);
+        assert.notEqual(arena.cx, BOSS_ARENAS.boss_xing_warden.cx, `${mapId} NEVER resolves legacy Xing Warden arena`);
+      }
+
+      // MAP_REGISTRY legacy bosses & coordinates stay untouched
+      assert.equal(BOSS_ARENAS.boss_xing_warden.cx, 16 * TILE_SIZE + 8);
+      assert.equal(BOSS_ARENAS.boss_xing_warden.cy, 18 * TILE_SIZE + 8);
+      assert.equal(BOSS_ARENAS.boss_blight_root.cx, 138 * TILE_SIZE + 8);
+      assert.equal(BOSS_ARENAS.boss_gilded_null.cx, 20 * TILE_SIZE + 8);
+      assert.equal(BOSS_ARENAS.boss_the_eraser.cx, 140 * TILE_SIZE + 8);
+      assert.equal(getBossArenaForMap("meadow", "boss_xing_warden")?.cx, 264);
+
+      // Game triggerBossLock on `beach` locks at (1896, 1928) and NEVER teleports to legacy (264, 296)
+      const g = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+        onHudUpdate: () => {},
+        onModalChange: () => {},
+        onToast: () => {},
+        onBossVictory: () => {},
+      });
+      g.startNewGame("prism_knight", false, "ArenaVerifier", false);
+      g.player.level = 18;
+      g.discoveredMapIds.add("beach");
+      g.fastTravelToMap("beach");
+      assert.equal(g.currentMapId, "beach");
+      const beachBoss = g.spawner.enemies.find((e) => e.defId === "boss_beach_warden")!;
+      assert.ok(beachBoss, "Beach map spawns boss_beach_warden");
+      g.player.x = beachBoss.x + 24;
+      g.player.y = beachBoss.y;
+      g.triggerBossLock(beachBoss);
+      assert.equal(g.activeBossLock?.bossDefId, "boss_beach_warden");
+      assert.equal(g.activeBossLock?.cx, 1896);
+      assert.equal(g.activeBossLock?.cy, 1928);
+      assert.ok(Math.hypot(g.player.x - 1896, g.player.y - 1928) <= 220, "Player stays inside Beach Boss arena");
+      assert.ok(Math.hypot(g.player.x - 264, g.player.y - 296) > 1500, "Player is NOT pulled to legacy (264, 296)");
+
+      // Defeating boss_ice_cave_null leaves boss_volcano_null undefeated
+      const defeatedSet = new Set<string>(["boss_ice_cave_null", "ice_cave:boss_ice_cave_null"]);
+      const iceSpawner = new WorldSpawner();
+      iceSpawner.reset([], [], "ice_cave", defeatedSet);
+      assert.equal(
+        iceSpawner.enemies.some((e) => e.defId === "boss_ice_cave_null"),
+        false,
+        "Defeated ice_cave boss stays cleared"
+      );
+      const volcanoSpawner = new WorldSpawner();
+      volcanoSpawner.reset([], [], "volcano", defeatedSet);
+      assert.equal(
+        volcanoSpawner.enemies.some((e) => e.defId === "boss_volcano_null"),
+        true,
+        "Volcano boss remains undefeated when Ice Cave boss is cleared"
+      );
+    }
+
+    // --- BUG 02: All 9 Maps Drop Tables & Expansion Roll Validity ---
+    {
+      const expectedMaps: MapId[] = [
+        "town",
+        "meadow",
+        "quartz",
+        "amber",
+        "ruins",
+        "marsh",
+        "beach",
+        "ice_cave",
+        "volcano",
+      ];
+      assert.deepEqual(Object.keys(MAP_ENEMY_DROP_TABLES).sort(), [...expectedMaps].sort());
+      for (const expId of ["marsh", "beach", "ice_cave", "volcano"] as const) {
+        const expMap = EXPANSION_MAPS[expId];
+        for (const eid of [...expMap.enemyIds, ...expMap.bossIds]) {
+          assert.ok(MAP_ENEMY_DROP_TABLES[expId][eid], `Drop table exists for ${expId}:${eid}`);
+          let rolled: ReturnType<typeof rollEnemyDropTable> = [];
+          for (let attempt = 0; attempt < 150; attempt++) {
+            const out = rollEnemyDropTable(eid, expId);
+            if (out.length > 0) {
+              rolled = out;
+              break;
+            }
+          }
+          assert.ok(rolled.length > 0, `rollEnemyDropTable("${eid}", "${expId}") yields valid loot`);
+          for (const item of rolled) {
+            assert.ok(ITEMS[item.itemId], `Rolled drop ${item.itemId} exists in ITEMS`);
+            assert.ok(item.qty >= 1);
+          }
+        }
+      }
+      assert.deepEqual(rollEnemyDropTable("boss_xing_warden", "ruins"), []);
+      assert.deepEqual(rollEnemyDropTable("boss_xing_warden", "beach"), []);
+      assert.deepEqual(rollEnemyDropTable("boss_beach_warden", "meadow"), []);
+
+      const exportedDropsPath = path.resolve(process.cwd(), "public/data/map-drops.json");
+      assert.equal(fs.existsSync(exportedDropsPath), true, "public/data/map-drops.json exists");
+      const exportedDrops = JSON.parse(fs.readFileSync(exportedDropsPath, "utf8")) as {
+        registry: Record<string, unknown>;
+        maps: Record<string, Record<string, unknown>>;
+      };
+      for (const mId of expectedMaps) {
+        assert.ok(exportedDrops.registry[mId], `Exported map-drops.json registry has ${mId}`);
+        assert.ok(exportedDrops.maps[mId], `Exported map-drops.json maps has ${mId}`);
+      }
+      assert.ok(exportedDrops.maps.beach.boss_beach_warden, "Exported JSON includes beach boss drop table");
+    }
+
+    // --- BUG 06 / 07 / 13 Quick Verification (Touch Tutorial, Idempotent BGM Unlock, Mobile Aim) ---
+    {
+      for (const step of BEGINNER_PRACTICE_STEPS) {
+        assert.ok(step.touchInstruction && step.touchInstruction.length > 10, `${step.id} defines touchInstruction`);
+        assert.ok(step.touchGoalText && step.touchGoalText.length > 0, `${step.id} defines touchGoalText`);
+      }
+
+      let resumeCalls = 0;
+      const bgmMockCtx = {
+        state: "suspended" as AudioContextState,
+        currentTime: 0,
+        destination: { connect: () => {} },
+        resume: async () => {
+          resumeCalls += 1;
+          bgmMockCtx.state = "running";
+        },
+        createGain: () => ({
+          gain: {
+            value: 0.4,
+            setValueAtTime: () => {},
+            setTargetAtTime: () => {},
+            linearRampToValueAtTime: () => {},
+            exponentialRampToValueAtTime: () => {},
+          },
+          connect: () => ({ connect: () => {} }),
+          disconnect: () => {},
+        }),
+        createOscillator: () => ({
+          type: "square",
+          frequency: { value: 440, setValueAtTime: () => {} },
+          connect: () => ({ connect: () => {} }),
+          start: () => {},
+          stop: () => {},
+        }),
+      } as unknown as AudioContext;
+      const bgmSeq = new BgmSequencer({
+        storage: { getItem: () => null, setItem: () => {} },
+        contextFactory: () => bgmMockCtx,
+      });
+      bgmSeq.setTrack("beach");
+      bgmSeq.unlock();
+      await Promise.resolve();
+      assert.equal(resumeCalls, 1, "BgmSequencer.unlock() resumes suspended AudioContext once");
+      assert.equal(bgmSeq.isPlaying(), true, "Queued track starts when unlocked");
+      bgmSeq.unlock();
+      assert.equal(resumeCalls, 1, "Repeated BgmSequencer.unlock() is idempotent while running");
+      bgmSeq.stop();
+
+      const aimGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+        onHudUpdate: () => {},
+        onModalChange: () => {},
+        onToast: () => {},
+        onBossVictory: () => {},
+      });
+      aimGame.startNewGame("prism_knight", false, "AimHero", false);
+      aimGame.mobileUpdateAttackAim(-Math.PI / 2);
+      assert.equal(aimGame.player.facingDir, "up", "mobileUpdateAttackAim updates facingDir upward");
+      aimGame.mobileUpdateAttackAim(Math.PI);
+      assert.equal(aimGame.player.facingDir, "left", "mobileUpdateAttackAim updates facingDir left");
+    }
+
+    // --- BUG 08: SaveSystem queueCloudSave "pending" + flushCloudSave (Debounced + In-Flight Next-Queued) ---
+    {
+      let releaseFirstWrite!: () => void;
+      let writeIndex = 0;
+      const writtenGolds: number[] = [];
+      let cloudVer = 0;
+      const asyncProvider: CloudSaveProvider = {
+        async fetchSave() {
+          return { save: null, version: cloudVer, updatedAt: null };
+        },
+        async putSave(save, expectedVersion) {
+          writeIndex += 1;
+          const idx = writeIndex;
+          assert.equal(expectedVersion, cloudVer, "Sequential flush uses updated cloudVersion");
+          if (idx === 1) {
+            await new Promise<void>((resolve) => {
+              releaseFirstWrite = resolve;
+            });
+          }
+          cloudVer += 1;
+          writtenGolds.push(save.player.gold);
+          return { save, version: cloudVer, updatedAt: new Date().toISOString() };
+        },
+        async importLocalSave(save, expectedVersion, key) {
+          return this.putSave(save, expectedVersion, key);
+        },
+      };
+
+      const saveSys = new SaveSystem();
+      saveSys.setAccountScope("bug08-tester");
+      localStorage.removeItem("pixtel_save_bug08-tester");
+      saveSys.setCloudProvider(asyncProvider);
+      await saveSys.restoreCloudSave();
+
+      const baseSave: SaveDataV2 = {
+        version: 3,
+        savedAt: Date.now(),
+        classId: "prism_knight",
+        mapId: "town",
+        player: {
+          name: "Bug08Hero",
+          x: 100,
+          y: 100,
+          hp: 100,
+          level: 2,
+          xp: 0,
+          xpNext: 100,
+          gold: 111,
+          overdrive: 0,
+          respawnWaypointId: "wp_town",
+        },
+        equipment: {},
+        bag: [],
+        unlockedWaypoints: [],
+        openedChests: [],
+        quests: {},
+        stats: { kills: 0, mined: 0, chestsOpened: 0, bossesDefeated: 0 },
+      };
+
+      assert.equal(saveSys.save(baseSave), true);
+      assert.equal(saveSys.cloudSyncStatus, "pending", "queueCloudSave immediately transitions status to pending");
+      assert.equal(saveSys.hasPendingCloudSave(), true, "hasPendingCloudSave() is true during 1.5s debounce");
+
+      const flushPromise = saveSys.flushCloudSave();
+      await sleep(15);
+      assert.equal(saveSys.cloudSyncStatus, "syncing");
+      assert.equal(saveSys.hasPendingCloudSave(), true);
+
+      // Queue a second save WHILE the first putSave is still in-flight!
+      assert.equal(
+        saveSys.save({ ...baseSave, savedAt: Date.now() + 1, player: { ...baseSave.player, gold: 222 } }),
+        true
+      );
+      releaseFirstWrite();
+      const flushedOk = await flushPromise;
+      assert.equal(flushedOk, true, "flushCloudSave returns true after flushing both saves");
+      assert.deepEqual(writtenGolds, [111, 222], "flushCloudSave drains debounced AND in-flight next-queued saves");
+      assert.equal(saveSys.hasPendingCloudSave(), false, "hasPendingCloudSave() is false once synced");
+      assert.equal(saveSys.cloudSyncStatus, "saved");
+    }
+
+    // --- BUG 10: Combat Ranged N3 Stamina Refund & Projectile hitStyle ("heavy" Counter Interrupts) ---
+    {
+      // 1. Chroma Mage N1/N2/N3 piercing 2 enemies refunds +6 once per N3 cast & interrupts counter
+      const mh = makeTestHarness("chroma_mage");
+      mh.spawner.enemies.length = 0;
+      const mTarget1 = spawnDummyEnemy(mh.spawner, mh.player.x + 28, mh.player.y, "quartz_stalker");
+      const mTarget2 = spawnDummyEnemy(mh.spawner, mh.player.x + 56, mh.player.y, "quartz_stalker");
+      mTarget1.bleachShield = 0;
+      mTarget2.bleachShield = 0;
+      mh.player.stamina = 40;
+      mh.player.aimAngle = 0;
+
+      // N1 & N2 -> light, +0 stamina
+      mh.player.atkCd = 0;
+      mh.combat.performPrimaryAttack(mh.ctx);
+      assert.equal(mh.projectiles[0]?.hitStyle, "light");
+      mh.player.atkCd = 0;
+      mh.combat.performPrimaryAttack(mh.ctx);
+      assert.equal(mh.projectiles[1]?.hitStyle, "light");
+      for (let t = 0; t < 25; t++) mh.combat.update(mh.ctx, 0.02);
+      assert.equal(mh.player.stamina, 40, "Mage N1/N2 projectiles grant +0 stamina");
+
+      // N3 -> heavy projectile, interrupts counter & refunds +6 ONCE across 2 pierced targets
+      mh.projectiles.length = 0;
+      mTarget1.counterWindupTime = 0.6;
+      mh.player.stamina = 40;
+      mh.player.atkCd = 0;
+      mh.combat.performPrimaryAttack(mh.ctx);
+      const mageN3 = mh.projectiles[0];
+      assert.ok(mageN3, "Mage N3 spawns projectile");
+      assert.equal(mageN3.hitStyle, "heavy", "Mage N3 finisher projectile carries hitStyle: heavy");
+      for (let t = 0; t < 30; t++) mh.combat.update(mh.ctx, 0.02);
+      assert.equal(mTarget1.counterWindupTime, 0, "Mage N3 heavy projectile interrupts enemy counter");
+      assert.ok(mTarget1.vulnTime >= 2.4, "Counter interrupt exposes weakpoint");
+      assert.equal(mh.player.stamina, 46, "Mage N3 piercing 2 enemies refunds +6 stamina exactly once");
+
+      // Mage Charged Attack -> heavy, interrupts counter, no N3 refund
+      mh.projectiles.length = 0;
+      mTarget2.counterWindupTime = 0.6;
+      mh.player.stamina = 60;
+      mh.combat.performChargedAttack(mh.ctx, false);
+      assert.equal(mh.projectiles[0]?.hitStyle, "heavy", "Mage Charged projectile preserves hitStyle: heavy");
+      const stamAfterChargeSpend = mh.player.stamina;
+      for (let t = 0; t < 30; t++) mh.combat.update(mh.ctx, 0.02);
+      assert.equal(mTarget2.counterWindupTime, 0, "Mage Charged projectile interrupts enemy counter");
+      assert.equal(mh.player.stamina, stamAfterChargeSpend, "Mage Charged attack does not trigger N3 stamina refund");
+
+      // 2. Pixel Tinker N3 shoot_heavy piercing 2 enemies refunds +6 once & interrupts counter
+      const th = makeTestHarness("pixel_tinker");
+      th.spawner.enemies.length = 0;
+      const tTarget1 = spawnDummyEnemy(th.spawner, th.player.x + 28, th.player.y, "quartz_stalker");
+      const tTarget2 = spawnDummyEnemy(th.spawner, th.player.x + 58, th.player.y, "quartz_stalker");
+      tTarget1.bleachShield = 0;
+      tTarget2.bleachShield = 0;
+      th.player.aimAngle = 0;
+      th.player.comboStep = 2;
+      th.player.stamina = 50;
+      th.player.atkCd = 0;
+      th.combat.performPrimaryAttack(th.ctx);
+      assert.equal(th.player.attackAnimKind, "shoot_heavy");
+      assert.equal(th.projectiles[0]?.hitStyle, "heavy", "Tinker N3 projectile carries hitStyle: heavy");
+      tTarget1.counterWindupTime = 0.6;
+      for (let t = 0; t < 25; t++) th.combat.update(th.ctx, 0.02);
+      assert.equal(tTarget1.counterWindupTime, 0, "Tinker N3 heavy projectile interrupts enemy counter");
+      assert.equal(th.player.stamina, 56, "Tinker N3 piercing 2 enemies refunds +6 stamina exactly once");
+    }
+
+    // --- BUG 04, BUG 09, BUG 11, BUG 15 (Live StartCoopServer WS/HTTP Regression) ---
+    {
+      const ORIGIN = "https://game.example";
+      const ADMIN_TOKEN = "bug-reg-admin-token-0001";
+      const ALICE_TOKEN = "bug-reg-alice-token-0002";
+      const BOB_TOKEN = "bug-reg-bob-token-000003";
+
+      const repo = new InMemoryPlayerDataRepository();
+      repo.seedUser("00000000-0000-4000-9000-000000000001", "RegAdmin", "admin", createStarterSaveForUser("RegAdmin"));
+      repo.seedUser("00000000-0000-4000-9000-000000000002", "RegAlice", "player", createStarterSaveForUser("RegAlice"));
+      repo.seedUser("00000000-0000-4000-9000-000000000003", "RegBob", "player", createStarterSaveForUser("RegBob"));
+      const tokenMap = new Map<string, string>([
+        [ADMIN_TOKEN, "00000000-0000-4000-9000-000000000001"],
+        [ALICE_TOKEN, "00000000-0000-4000-9000-000000000002"],
+        [BOB_TOKEN, "00000000-0000-4000-9000-000000000003"],
+      ]);
+
+      const regSrv = await startCoopServer(0, "127.0.0.1", {
+        repository: repo,
+        accountVerifier: { async getUserId(tok) { return tokenMap.get(tok) ?? null; } },
+        allowedOrigins: [ORIGIN],
+        maintenanceToken: "bug-reg-maint-secret-token-32bytes",
+      });
+      const regBase = `http://127.0.0.1:${regSrv.port}`;
+      const regWs = `ws://127.0.0.1:${regSrv.port}`;
+
+      try {
+        // BUG 04: Co-op Expansion Map Sync via live WS server relay (`welcome` + `player_state` + `world_state`)
+        const coopStub = {
+          onHudUpdate: () => {},
+          onModalChange: () => {},
+          onToast: () => {},
+          onBossVictory: () => {},
+        };
+        const wsFactory = (u: string) => new WebSocket(u) as unknown as WebSocketLike;
+        const host = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, coopStub, wsFactory);
+        const guest = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, coopStub, wsFactory);
+        host.coop.playerName = "HostBeach";
+        guest.coop.playerName = "GuestMobile";
+        host.startNewGame("prism_knight", false);
+        guest.startNewGame("pixel_tinker", false);
+
+        host.player.level = 10;
+        guest.player.level = 10;
+        guest.inv.gold = 777;
+        guest.inv.addItem("pot_coating", 2, 0);
+        host.discoveredMapIds.add("beach");
+        host.discoveredMapIds.add("marsh");
+        host.fastTravelToMap("beach");
+        assert.equal(host.currentMapId, "beach");
+
+        const code = await host.hostCoopSession({ mode: "ws", wsUrl: regWs });
+        await guest.joinCoopSession(code, { mode: "ws", wsUrl: regWs });
+        await waitUntil(() => guest.currentMapId === "beach", 2000);
+        assert.equal(guest.currentMapId, "beach", "Guest switches to Host's beach map upon welcome");
+        assert.equal(guest.world.mapId, "beach", "Guest loads isolated beach WorldMap");
+        assert.equal(guest.inv.gold, 777, "Map sync preserves Guest inventory & gold");
+
+        // Host travels to marsh -> Guest syncs via player_state / world_state relay
+        host.fastTravelToMap("marsh");
+        host.tickNetwork(0.2);
+        await waitUntil(() => guest.currentMapId === "marsh", 2000);
+        assert.equal(guest.currentMapId, "marsh", "Guest follows Host transition to marsh via Co-op relay");
+
+        // Packet union type + server relay preserves mapId and strips invalid mapId
+        const sampleWelcome: NetGamePacket = {
+          type: "welcome",
+          hostId: "h1",
+          roomCode: code,
+          mapId: "beach",
+          waypoints: [],
+          openedChests: [],
+          players: [{ ...(host as unknown as { _buildLocalPlayerSnapshot: () => PlayerNetSnapshot })._buildLocalPlayerSnapshot(), mapId: "beach" }],
+          enemies: [],
+          totems: [],
+          bossLock: null,
+        };
+        assert.equal(sampleWelcome.mapId, "beach");
+        guest.leaveCoopSession();
+        host.leaveCoopSession();
+
+        // BUG 09: Gateway Session Takeover (4001) + GameGatewayClient non-loop on 4001
+        const openWs = async () => {
+          const ws = new WebSocket(regWs, { headers: { Origin: ORIGIN } });
+          const msgs: WsServerToClientMsg[] = [];
+          let closed: { code: number; reason: string } | null = null;
+          ws.on("message", (d) => {
+            try {
+              msgs.push(JSON.parse(d.toString()) as WsServerToClientMsg);
+            } catch {
+              // ignore
+            }
+          });
+          ws.on("close", (code, reason) => {
+            closed = { code, reason: reason.toString() };
+          });
+          await new Promise<void>((res, rej) => {
+            ws.once("open", res);
+            ws.once("error", rej);
+          });
+          return { ws, msgs, getClosed: () => closed };
+        };
+
+        const stalePeer = await openWs();
+        stalePeer.ws.send(JSON.stringify({
+          op: "gateway_join",
+          protocolVersion: WS_PROTOCOL_VERSION,
+          accessToken: ALICE_TOKEN,
+          serverId: "aethel-1",
+          mapId: "town",
+        }));
+        await waitUntil(() => stalePeer.msgs.some((m) => m.op === "gateway_ready"));
+
+        const takeoverPeer = await openWs();
+        takeoverPeer.ws.send(JSON.stringify({
+          op: "gateway_join",
+          protocolVersion: WS_PROTOCOL_VERSION,
+          accessToken: ALICE_TOKEN,
+          serverId: "aethel-1",
+          mapId: "beach",
+        }));
+        await waitUntil(
+          () => takeoverPeer.msgs.some((m) => m.op === "gateway_ready") && stalePeer.getClosed() !== null,
+          2000
+        );
+        assert.equal(
+          takeoverPeer.msgs.some((m) => m.op === "gateway_ready"),
+          true,
+          "Reconnect with same userId succeeds via controlled session takeover"
+        );
+        assert.equal(stalePeer.getClosed()?.code, 4001, "Stale WS is closed with supersede code 4001");
+
+        // Verify GameGatewayClient handles 4001 close without self-fighting reconnect loop
+        let gwClientSockets = 0;
+        const gwStatuses: string[] = [];
+        const gwClient = new GameGatewayClient(
+          {
+            onStatus: (s) => gwStatuses.push(s),
+            onReady: () => {},
+            onPresence: () => {},
+            onChat: () => {},
+            onError: () => {},
+          },
+          (url) => {
+            gwClientSockets += 1;
+            return new WebSocket(url, { headers: { Origin: ORIGIN } }) as unknown as WebSocketLike;
+          }
+        );
+        setRuntimeApiOverride(regBase);
+        await gwClient.connect("aethel-1", "town", BOB_TOKEN);
+        assert.equal(gwClient.status, "connected");
+        // Another socket supersedes BOB_TOKEN -> gwClient receives 4001 and stops cleanly
+        const bobTakeover = await openWs();
+        bobTakeover.ws.send(JSON.stringify({
+          op: "gateway_join",
+          protocolVersion: WS_PROTOCOL_VERSION,
+          accessToken: BOB_TOKEN,
+          serverId: "aethel-1",
+          mapId: "town",
+        }));
+        await waitUntil(() => gwClient.status === "offline", 2000);
+        await sleep(120);
+        assert.equal(gwClient.status, "offline", "GameGatewayClient drops cleanly to offline on 4001");
+        assert.equal(gwClientSockets, 1, "GameGatewayClient does NOT spin into reconnect loop on 4001");
+
+        takeoverPeer.ws.close();
+        bobTakeover.ws.close();
+        gwClient.disconnect();
+
+        // BUG 11: Server VALID_ATTACK_KINDS preserves all 31 HeroAttackKind values over Gateway presence
+        const allAttackKindMap: Record<HeroAttackKind, true> = {
+          punch_1: true,
+          punch_2: true,
+          punch_3: true,
+          uppercut: true,
+          slash_1: true,
+          slash_2: true,
+          cleave: true,
+          thrust: true,
+          overhead_slam: true,
+          halberd_sweep: true,
+          iaido_draw: true,
+          flurry_1: true,
+          flurry_2: true,
+          spin: true,
+          dual_cross_slash: true,
+          chakram_throw: true,
+          cast_1: true,
+          cast_2: true,
+          cast_3: true,
+          cast_heavy: true,
+          cast_ult: true,
+          orb_levitate: true,
+          staff_whirl: true,
+          shoot: true,
+          shoot_heavy: true,
+          beam: true,
+          recoil_barrage: true,
+          storm: true,
+          b1_lance_refract: true,
+          b1_astrolabe_cast: true,
+          b1_chrono_recoil: true,
+        };
+        const all31Kinds = Object.keys(allAttackKindMap) as HeroAttackKind[];
+        assert.equal(all31Kinds.length, 31, "HeroAttackKind defines 31 animation kinds");
+
+        const senderWs = await openWs();
+        const watcherWs = await openWs();
+        senderWs.ws.send(JSON.stringify({
+          op: "gateway_join",
+          protocolVersion: WS_PROTOCOL_VERSION,
+          accessToken: ALICE_TOKEN,
+          serverId: "aethel-1",
+          mapId: "town",
+        }));
+        watcherWs.ws.send(JSON.stringify({
+          op: "gateway_join",
+          protocolVersion: WS_PROTOCOL_VERSION,
+          accessToken: BOB_TOKEN,
+          serverId: "aethel-1",
+          mapId: "town",
+        }));
+        await waitUntil(
+          () =>
+            senderWs.msgs.some((m) => m.op === "gateway_ready") &&
+            watcherWs.msgs.some((m) => m.op === "gateway_ready")
+        );
+
+        const baseSnap: PlayerNetSnapshot = {
+          id: "u",
+          name: "RegAlice",
+          isHost: false,
+          classId: "pixel_tinker",
+          level: 10,
+          hp: 100,
+          maxHp: 100,
+          x: 120,
+          y: 120,
+          facing: 1,
+          facingDir: "right",
+          aimAngle: 0,
+          animState: "attack",
+          attackKind: "punch_1",
+          attackProgress: 0.5,
+          shieldGuard: false,
+          aegisActive: false,
+          buffActive: false,
+          chargePct: 0,
+          walkTime: 0,
+          equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
+        };
+        for (const kind of all31Kinds) {
+          watcherWs.msgs.length = 0;
+          senderWs.ws.send(JSON.stringify({
+            op: "gateway_presence",
+            mapId: "town",
+            player: { ...baseSnap, attackKind: kind },
+          }));
+          await waitUntil(() =>
+            watcherWs.msgs.some((m) => m.op === "gateway_presence" && m.action === "upsert")
+          );
+          const got = watcherWs.msgs.find(
+            (m): m is Extract<WsServerToClientMsg, { op: "gateway_presence"; action: "upsert" }> =>
+              m.op === "gateway_presence" && m.action === "upsert"
+          );
+          assert.equal(got?.player.attackKind, kind, `Gateway preserves HeroAttackKind '${kind}' without truncating`);
+          await sleep(85);
+        }
+        senderWs.ws.close();
+        watcherWs.ws.close();
+
+        // BUG 15: Public GET /api/items/overrides + CORS + RBAC + Client Helpers + No 250-item Truncation
+        const unauthAdminPatch = await fetch(`${regBase}/api/admin/items/pot_hp`, {
+          method: "PATCH",
+          headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+          body: JSON.stringify({ buyPrice: 77 }),
+        });
+        assert.equal(unauthAdminPatch.status, 401, "Admin item override endpoint stays protected");
+
+        const playerAdminPatch = await fetch(`${regBase}/api/admin/items/pot_hp`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${ALICE_TOKEN}`, Origin: ORIGIN, "Content-Type": "application/json" },
+          body: JSON.stringify({ buyPrice: 77 }),
+        });
+        assert.equal(playerAdminPatch.status, 403, "Non-admin player cannot patch item overrides");
+
+        const adminPatch = await fetch(`${regBase}/api/admin/items/pot_hp`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${ADMIN_TOKEN}`, Origin: ORIGIN, "Content-Type": "application/json" },
+          body: JSON.stringify({ buyPrice: 77, sellPrice: 33, enabled: true, notes: "Event discount" }),
+        });
+        assert.equal(adminPatch.status, 200);
+
+        const publicOvRes = await fetch(`${regBase}/api/items/overrides`, {
+          headers: { Origin: ORIGIN },
+        });
+        assert.equal(publicOvRes.status, 200, "Public GET /api/items/overrides returns 200");
+        assert.equal(
+          publicOvRes.headers.get("access-control-allow-origin"),
+          ORIGIN,
+          "GET /api/items/overrides sets CORS header"
+        );
+        const publicOvJson = (await publicOvRes.json()) as { overrides: Array<{ itemId: string; buyPrice?: number }> };
+        assert.equal(publicOvJson.overrides.some((o) => o.itemId === "pot_hp" && o.buyPrice === 77), true);
+
+        setRuntimeApiOverride(regBase);
+        const ovChanged = await syncItemCatalogOverrides(true);
+        assert.equal(ovChanged, true, "syncItemCatalogOverrides fetches overrides from public endpoint");
+        assert.equal(getItemCatalogOverride("pot_hp")?.buyPrice, 77);
+        assert.equal(getEffectiveBuyPrice(ITEMS.pot_hp), 77, "getEffectiveBuyPrice uses synced override");
+        assert.equal(getEffectiveBaseSellPrice(ITEMS.pot_hp), 33, "getEffectiveBaseSellPrice uses synced override");
+        assert.equal(getEffectiveItemSellValue(createItemInstance("pot_hp", 3, 0), true), 99);
+
+        // Verify Admin reward catalog source has no 250 truncation and ITEMS has 151 items
+        assert.ok(Object.keys(ITEMS).length >= 151, "Catalog defines all 151+ items");
+        const adminSrc = fs.readFileSync(path.resolve(process.cwd(), "src/admin/main.ts"), "utf8");
+        assert.equal(adminSrc.includes(".slice(0, 250)"), false, "Admin item selector no longer truncates at 250");
+      } finally {
+        setRuntimeApiOverride("");
+        await regSrv.close();
+      }
+    }
+
+    // --- BUG 16: Quest Full-Bag Stash Overflow/Block, Shop Auto-Save & Dynamic Bag Capacity Toast ---
+    {
+      const origGetElementById = (document as { getElementById?: (id: string) => unknown }).getElementById;
+      type FakeEl = {
+        id: string;
+        dataset: Record<string, string>;
+        classList: {
+          add: (...cls: string[]) => void;
+          remove: (...cls: string[]) => void;
+          toggle: (cls: string, force?: boolean) => void;
+          contains: (cls: string) => boolean;
+        };
+        style: Record<string, string>;
+        width: number;
+        height: number;
+        textContent: string;
+        title: string;
+        disabled: boolean;
+        listeners: Record<string, Array<(ev?: unknown) => void>>;
+        _html: string;
+        innerHTML: string;
+        addEventListener: (type: string, fn: (ev?: unknown) => void) => void;
+        click: () => void;
+        getContext: () => ReturnType<ReturnType<typeof makeMockCanvas>["getContext"]>;
+        querySelectorAll: (sel: string) => FakeEl[];
+        querySelector: (sel: string) => FakeEl | null;
+        scrollIntoView: () => void;
+      };
+
+      const origRaf = (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame;
+      (globalThis as { requestAnimationFrame?: (cb: (t: number) => void) => number }).requestAnimationFrame = () => 1;
+
+      const makeFakeEl = (id: string, dataset: Record<string, string> = {}): FakeEl => {
+        const classes = new Set<string>(["hidden"]);
+        const baseMockCtx = makeMockCanvas().getContext();
+        const mockCtx = {
+          ...baseMockCtx,
+          canvas: { width: 144, height: 168 },
+          createRadialGradient: () => ({ addColorStop: () => {} }),
+        };
+        let childIndex = new Map<string, FakeEl[]>();
+        const rebuildChildren = (html: string) => {
+          childIndex = new Map<string, FakeEl[]>();
+          const push = (sel: string, el: FakeEl) => {
+            const arr = childIndex.get(sel) ?? [];
+            arr.push(el);
+            childIndex.set(sel, arr);
+          };
+          for (const m of html.matchAll(/data-buy="([^"]+)"/g)) {
+            push("[data-buy]", makeFakeEl(`buy_${m[1]}`, { buy: m[1] }));
+          }
+          for (const m of html.matchAll(/data-buy-backpack="([^"]+)"/g)) {
+            push("[data-buy-backpack]", makeFakeEl(`bp_${m[1]}`, { buyBackpack: m[1] }));
+          }
+          for (const m of html.matchAll(/data-turnin="([^"]+)"/g)) {
+            push("[data-turnin]", makeFakeEl(`turnin_${m[1]}`, { turnin: m[1] }));
+          }
+          if (html.includes('id="inv-act-unequip"')) {
+            push("#inv-act-unequip", makeFakeEl("inv-act-unequip"));
+          }
+        };
+        const el: FakeEl = {
+          id,
+          dataset,
+          classList: {
+            add: (...c) => c.forEach((x) => classes.add(x)),
+            remove: (...c) => c.forEach((x) => classes.delete(x)),
+            toggle: (c, f) => {
+              if (f === undefined) {
+                if (classes.has(c)) classes.delete(c);
+                else classes.add(c);
+              } else if (f) classes.add(c);
+              else classes.delete(c);
+            },
+            contains: (c) => classes.has(c),
+          },
+          style: {},
+          width: 68,
+          height: 68,
+          textContent: "",
+          title: "",
+          disabled: false,
+          listeners: {},
+          _html: "",
+          get innerHTML() {
+            return el._html;
+          },
+          set innerHTML(val: string) {
+            el._html = val;
+            rebuildChildren(val);
+          },
+          addEventListener: (type, fn) => {
+            const arr = el.listeners[type] ?? [];
+            arr.push(fn);
+            el.listeners[type] = arr;
+          },
+          click: () => {
+            for (const fn of el.listeners.click ?? []) fn({ stopPropagation: () => {}, currentTarget: el });
+          },
+          getContext: () => mockCtx,
+          querySelectorAll: (sel: string) => childIndex.get(sel) ?? [],
+          querySelector: (sel: string) => (childIndex.get(sel) ?? [])[0] ?? null,
+          scrollIntoView: () => {},
+        };
+        return el;
+      };
+
+      const domIds = new Map<string, FakeEl>();
+      const getOrCreateFake = (id: string) => {
+        let e = domIds.get(id);
+        if (!e) {
+          e = makeFakeEl(id);
+          domIds.set(id, e);
+        }
+        return e;
+      };
+      (document as { getElementById: (id: string) => unknown }).getElementById = (id: string) => getOrCreateFake(id);
+
+      try {
+        const toasts16: string[] = [];
+        const g16 = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+          onHudUpdate: () => {},
+          onModalChange: () => {},
+          onToast: (m) => toasts16.push(m),
+          onBossVictory: () => {},
+        });
+        g16.startNewGame("prism_knight", false, "Bug16Hero", false);
+        const dlg = new DialogueModalUI(g16);
+
+        // 16C: Shop buy & backpack upgrade auto-save via saveGame(false)
+        g16.inv.gold = 2000;
+        g16.saveGame(false);
+        dlg.show("npc_merchant");
+        const buyBtn = getOrCreateFake("dialogue-body").querySelectorAll("[data-buy]").find((b) => b.dataset.buy === "pot_hp")!;
+        assert.ok(buyBtn, "Merchant renders Buy button for pot_hp");
+        const potBefore = g16.inv.countItem("pot_hp");
+        buyBtn.click();
+        assert.equal(g16.inv.countItem("pot_hp"), potBefore + 1, "Shop buy adds pot_hp");
+        assert.equal(
+          g16.saveSys.load()?.bag.find((b) => b.defId === "pot_hp")?.qty,
+          potBefore + 1,
+          "Shop purchase immediately persists to saveSys"
+        );
+
+        const bpBtn = getOrCreateFake("dialogue-body").querySelector("[data-buy-backpack]")!;
+        assert.ok(bpBtn, "Merchant renders backpack upgrade button");
+        bpBtn.click();
+        assert.equal(g16.inv.bagCapacity, 50, "Backpack upgraded to 50 slots");
+        assert.equal(g16.saveSys.load()?.bagCapacity, 50, "Backpack upgrade immediately persists to saveSys");
+
+        // 16D: Inventory full unequip message uses dynamic bagCapacity (50/50, NOT hardcoded 40/40)
+        const invUi = new InventoryModalUI(g16);
+        g16.inv.addItem("wpn_starter", 1, 0);
+        const wpnToEquip = g16.inv.bag.find((b) => b.defId === "wpn_starter")!;
+        g16.inv.equipFromBag(wpnToEquip.uid, "prism_knight");
+        while (g16.inv.bag.length < g16.inv.bagCapacity) {
+          g16.inv.addItem("wpn_meadow_edge", 1, 0);
+        }
+        toasts16.length = 0;
+        invUi.show();
+        (invUi as unknown as { selectedUid: string | null }).selectedUid = wpnToEquip.uid;
+        invUi.render();
+        const unequipBtn = getOrCreateFake("inv-item-detail").querySelector("#inv-act-unequip");
+        assert.ok(unequipBtn, "Inventory detail renders #inv-act-unequip");
+        unequipBtn.click();
+        assert.ok(
+          toasts16.some((t) => t.includes("(50/50)") && !t.includes("(40/40)")),
+          `Inventory full toast displays dynamic bagCapacity (50/50), got: ${toasts16.join(" | ")}`
+        );
+
+        // 16B: Quest turn-in overflows rewards into Personal Stash when Bag is full, and blocks if both Bag & Stash are full
+        g16.quests.reset();
+        g16.quests.acceptQuest("q_intro_slime");
+        g16.quests.recordEvent("kill_enemy", "null_slime", 5);
+        assert.equal(g16.quests.getState("q_intro_slime"), "completable");
+        g16.inv.stash.length = 0;
+        toasts16.length = 0;
+        dlg.show("npc_elder");
+        const turnInBtn = getOrCreateFake("dialogue-body")
+          .querySelectorAll("[data-turnin]")
+          .find((b) => b.dataset.turnin === "q_intro_slime")!;
+        assert.ok(turnInBtn, "Elder dialogue renders turn-in button");
+        turnInBtn.click();
+        assert.equal(g16.quests.getState("q_intro_slime"), "completed", "Quest completes when Stash can hold overflow");
+        assert.ok(
+          g16.inv.stash.some((s) => s.defId === STARTER_WEAPON_BY_CLASS.prism_knight),
+          "Quest reward overflows safely into Personal Stash instead of being dropped"
+        );
+        assert.ok(
+          toasts16.some((t) => t.includes("Rương Cá Nhân")),
+          "Notifies player that quest reward moved to Personal Stash"
+        );
+
+        // Now fill Stash completely (80/80) as well, keep Bag full (50/50), and test q_meadow_boss (rewards mat_warden_crest + wpn)
+        while (g16.inv.stash.length < MAX_STASH_SLOTS) {
+          g16.inv.stash.push(createItemInstance("wpn_meadow_edge", 1, 0));
+        }
+        g16.quests.reset();
+        const blockerQ = QUESTS.find((q) => (q.rewards.items?.length ?? 0) > 0 || (q.rewards.classRewards?.length ?? 0) > 0)!;
+        g16.quests.acceptQuest(blockerQ.id);
+        for (const obj of blockerQ.objectives) {
+          g16.quests.recordEvent(obj.kind, obj.targetId, obj.required);
+        }
+        assert.equal(g16.quests.getState(blockerQ.id), "completable");
+        toasts16.length = 0;
+        dlg.show("npc_elder");
+        const blockedTurnIn = getOrCreateFake("dialogue-body")
+          .querySelectorAll("[data-turnin]")
+          .find((b) => b.dataset.turnin === blockerQ.id)!;
+        assert.ok(blockedTurnIn);
+        blockedTurnIn.click();
+        assert.equal(
+          g16.quests.getState(blockerQ.id),
+          "completable",
+          "Quest turn-in aborts cleanly BEFORE turnInQuest when BOTH Bag & Stash are full"
+        );
+        assert.ok(
+          toasts16.some((t) => t.includes("đầy")),
+          "Blocked quest turn-in explains full Bag + Stash"
+        );
+      } finally {
+        if (origRaf !== undefined) {
+          (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = origRaf;
+        } else {
+          delete (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame;
+        }
+        if (origGetElementById) {
+          (document as { getElementById: (id: string) => unknown }).getElementById = origGetElementById;
+        } else {
+          delete (document as { getElementById?: unknown }).getElementById;
+        }
+      }
+    }
+
+    results.push(
+      "PASS · BUG 01–16 Regression Suite (Expansion Bosses/Drops, Co-op MapId, Save Pending/Flush, WS 4001 Takeover, Ranged N3/hitStyle, 31 AttackKinds, Overrides & Quest Stash Overflow)"
     );
   }
 

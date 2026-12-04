@@ -27,6 +27,12 @@ import { drawEquippedHeroPreview } from "../graphics/itemIcons";
 import { uiRarityFx } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
+import {
+  getEffectiveBuyPrice,
+  getEffectiveItemSellValue,
+  getItemCatalogOverride,
+  syncItemCatalogOverrides,
+} from "./DialogueModal";
 
 /**
  * 16-Bit RPG Inventory & Character UI [I / B]:
@@ -165,6 +171,13 @@ export class InventoryModalUI {
     }
   }
 
+  private _isCompactViewport(): boolean {
+    return (
+      typeof window !== "undefined" &&
+      (window.innerWidth <= 960 || window.innerHeight <= 540)
+    );
+  }
+
   show(opts?: { quickSell?: boolean }) {
     this.root.classList.remove("hidden");
     this.hoveredUid = null;
@@ -187,6 +200,12 @@ export class InventoryModalUI {
     sfx.playBagOpen();
     this.render();
     this._startLoop();
+
+    void syncItemCatalogOverrides().then((changed) => {
+      if (changed && !this.root.classList.contains("hidden")) {
+        this.render();
+      }
+    });
   }
 
   hide() {
@@ -463,11 +482,16 @@ export class InventoryModalUI {
             this.selectedSellUids.add(uid);
           }
           this.selectedUid = uid;
+          this.hoveredUid = null;
           this.render();
           return;
         }
         this.selectedUid = uid;
+        this.hoveredUid = null;
         this.render();
+        if (this._isCompactViewport()) {
+          this.detailEl.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+        }
       });
       el.addEventListener("mouseenter", () => {
         if (this.hoveredUid !== uid) {
@@ -582,7 +606,7 @@ export class InventoryModalUI {
     let itemCount = 0;
     for (const item of inv.bag) {
       if (!this.selectedSellUids.has(item.uid)) continue;
-      totalGold += inv.getItemSellValue(item, true);
+      totalGold += getEffectiveItemSellValue(item, true);
       itemCount++;
     }
 
@@ -652,7 +676,15 @@ export class InventoryModalUI {
 
     this.quickSellBarEl.querySelector("#qs-confirm-sell")?.addEventListener("click", () => {
       if (this.selectedSellUids.size === 0) return;
+      let expectedGold = 0;
+      for (const item of inv.bag) {
+        if (!this.selectedSellUids.has(item.uid)) continue;
+        expectedGold += getEffectiveItemSellValue(item, true);
+      }
       const res = inv.sellMultipleFromBag([...this.selectedSellUids]);
+      if (res.soldCount > 0 && res.totalGold !== expectedGold) {
+        inv.gold = Math.max(0, inv.gold + (expectedGold - res.totalGold));
+      }
       this.selectedSellUids.clear();
       this.quickSellMode = false;
       if (this.selectedUid && !inv.findByUid(this.selectedUid)) {
@@ -662,7 +694,7 @@ export class InventoryModalUI {
         sfx.playBuy();
         this.game.saveGame(false);
         this.game.refreshHud();
-        this.game.uiToast(`💰 Đã bán ${res.soldCount} vật phẩm, thu về +${res.totalGold} G!`, "good");
+        this.game.uiToast(`💰 Đã bán ${res.soldCount} vật phẩm, thu về +${expectedGold} G!`, "good");
       }
       this.render();
     });
@@ -875,9 +907,9 @@ export class InventoryModalUI {
       footerLeft = `Trong túi: <b>x${owned}</b>`;
     }
 
-    const buyText = def.buyPrice ? `Mua <b>${def.buyPrice}G</b> · ` : "";
-    const sellVal =
-      def.category === "equipment" ? def.sellPrice + item.enhanceLevel * 12 : def.sellPrice;
+    const effectiveBuyPrice = getEffectiveBuyPrice(def, getItemCatalogOverride(def.id));
+    const buyText = effectiveBuyPrice !== null ? `Mua <b>${effectiveBuyPrice}G</b> · ` : "";
+    const sellVal = getEffectiveItemSellValue(item, false);
     const footerRight = `${buyText}Bán <b>${sellVal}G</b>`;
 
     let btns = "";
@@ -886,15 +918,18 @@ export class InventoryModalUI {
         const shards = getDismantleShardYield(item);
         btns += `<button class="px-btn ${classMismatch ? "disabled" : "primary"}" id="inv-act-equip">TRANG BỊ</button>`;
         btns += `<button class="px-btn good" id="inv-act-dismantle">PHÂN RÃ (+${shards} LK)</button>`;
-        btns += `<button class="px-btn warn" id="inv-act-sell">BÁN (+${def.sellPrice + item.enhanceLevel * 12}G)</button>`;
+        btns += `<button class="px-btn warn" id="inv-act-sell">BÁN (+${sellVal}G)</button>`;
       } else {
         btns += `<button class="px-btn" id="inv-act-unequip">THÁO XUỐNG TÚI</button>`;
       }
     } else if (def.category === "consumable") {
       btns += `<button class="px-btn good" id="inv-act-use">SỬ DỤNG NGAY</button>`;
-      btns += `<button class="px-btn warn" id="inv-act-sell">BÁN 1 (+${def.sellPrice}G)</button>`;
+      btns += `<button class="px-btn warn" id="inv-act-sell">BÁN 1 (+${sellVal}G)</button>`;
     } else {
-      btns += `<button class="px-btn warn" id="inv-act-sell">BÁN 1 (+${def.sellPrice}G)</button>`;
+      btns += `<button class="px-btn warn" id="inv-act-sell">BÁN 1 (+${sellVal}G)</button>`;
+    }
+    if (this._isCompactViewport()) {
+      btns += `<button class="px-btn sm" id="inv-act-back-bag">⬆ TÚI ĐỒ</button>`;
     }
 
     const wpnSkill = def.slot === "weapon" ? getWeaponSkillForItem(def.id) : null;
@@ -1005,7 +1040,10 @@ export class InventoryModalUI {
         this.render();
       } else if (location !== "bag") {
         sfx.playForgeFail();
-        this.game.uiToast("Túi đồ đã đầy (40/40)!", "warn");
+        this.game.uiToast(
+          `Túi đồ đã đầy (${this.game.inv.bag.length}/${this.game.inv.bagCapacity})!`,
+          "warn"
+        );
       }
     });
 
@@ -1033,14 +1071,37 @@ export class InventoryModalUI {
     });
 
     this.detailEl.querySelector("#inv-act-sell")?.addEventListener("click", () => {
-      const gained = this.game.inv.sellBagItem(item.uid);
-      if (gained > 0) {
-        sfx.playBuy();
-        this.game.saveGame(false);
-        this.game.refreshHud();
-        this.game.uiToast(`Đã bán ${def.name}, nhận +${gained} G!`, "good");
-        this.render();
+      const expectedGain = getEffectiveItemSellValue(item, false);
+      if (expectedGain <= 0) {
+        sfx.playForgeFail();
+        this.game.uiToast("Vật phẩm này hiện không có giá bán (0G).", "warn");
+        return;
       }
+      const baseGained = this.game.inv.sellBagItem(item.uid);
+      if (baseGained > 0) {
+        if (baseGained !== expectedGain) {
+          this.game.inv.gold = Math.max(0, this.game.inv.gold + (expectedGain - baseGained));
+        }
+      } else {
+        const idx = this.game.inv.bag.findIndex((b) => b.uid === item.uid);
+        if (idx < 0) return;
+        this.game.inv.gold += expectedGain;
+        if (this.game.inv.bag[idx].qty > 1) {
+          this.game.inv.bag[idx].qty -= 1;
+        } else {
+          this.game.inv.bag.splice(idx, 1);
+        }
+      }
+      sfx.playBuy();
+      this.game.saveGame(false);
+      this.game.refreshHud();
+      this.game.uiToast(`Đã bán ${def.name}, nhận +${expectedGain} G!`, "good");
+      this.render();
+    });
+
+    this.detailEl.querySelector("#inv-act-back-bag")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      (this.bagTitleEl ?? this.bagEl).scrollIntoView?.({ block: "start", behavior: "smooth" });
     });
   }
 }

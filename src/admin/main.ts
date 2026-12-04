@@ -98,6 +98,7 @@ class PixTelAdminApp {
   } | null = null;
 
   private rewardDeliveries: MailboxMessage[] = [];
+  private rewardItemFilter = "";
   private rewardDraft: {
     targetMode: "single" | "group" | "online" | "all";
     recipientsText: string;
@@ -122,6 +123,37 @@ class PixTelAdminApp {
 
   private approvedSuperAdmins: ApprovedSuperAdminSummary[] = [];
   private activeSessions: AdminSessionInfo[] = [];
+
+  private getSortedRewardCatalogItems() {
+    const categoryRank: Record<string, number> = {
+      equipment: 0,
+      consumable: 1,
+      material: 2,
+    };
+    return Object.values(ITEMS).sort((a, b) => {
+      const ra = categoryRank[a.category] ?? 9;
+      const rb = categoryRank[b.category] ?? 9;
+      if (ra !== rb) return ra - rb;
+      return a.name.localeCompare(b.name, "vi") || a.id.localeCompare(b.id);
+    });
+  }
+
+  private renderRewardItemOptions(filterText = this.rewardItemFilter): string {
+    const q = filterText.trim().toLowerCase();
+    const matched = this.getSortedRewardCatalogItems().filter(
+      (it) =>
+        !q ||
+        it.name.toLowerCase().includes(q) ||
+        it.id.toLowerCase().includes(q) ||
+        it.category.toLowerCase().includes(q)
+    );
+    if (matched.length === 0) {
+      return `<option value="" disabled>Không tìm thấy vật phẩm khớp "${esc(filterText)}"</option>`;
+    }
+    return matched
+      .map((it) => `<option value="${esc(it.id)}">[${esc(it.category)}] ${esc(it.name)} (${esc(it.id)})</option>`)
+      .join("");
+  }
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -1110,10 +1142,7 @@ class PixTelAdminApp {
   }
 
   private renderRewardsTab(): string {
-    const itemOptions = Object.values(ITEMS)
-      .slice(0, 250)
-      .map((it) => `<option value="${esc(it.id)}">${esc(it.name)} (${esc(it.id)})</option>`)
-      .join("");
+    const itemOptions = this.renderRewardItemOptions();
 
     return `
       <div class="page-header">
@@ -1177,6 +1206,7 @@ class PixTelAdminApp {
                     <option value="prism_shards">💎 Mảnh Lăng Kính</option>
                     <option value="item">⚔ Vật phẩm (Catalog)</option>
                   </select>
+                  <input id="rw-att-item-filter" class="input" type="search" style="width:170px" placeholder="Lọc vật phẩm..." value="${esc(this.rewardItemFilter)}" />
                   <select id="rw-att-item" class="select" style="max-width:260px">${itemOptions}</select>
                   <input id="rw-att-qty" class="input" type="number" min="1" value="500" style="width:110px" placeholder="Số lượng" />
                   <input id="rw-att-enh" class="input" type="number" min="0" max="10" value="0" style="width:76px" title="Cường hóa +0..+10 (chỉ trang bị)" />
@@ -1483,6 +1513,13 @@ class PixTelAdminApp {
       syncRewardDraftFromDom();
       this.render();
     });
+    this.root.querySelector<HTMLInputElement>("#rw-att-item-filter")?.addEventListener("input", (e) => {
+      this.rewardItemFilter = (e.currentTarget as HTMLInputElement).value;
+      const itemSelect = this.root.querySelector<HTMLSelectElement>("#rw-att-item");
+      if (itemSelect) {
+        itemSelect.innerHTML = this.renderRewardItemOptions(this.rewardItemFilter);
+      }
+    });
     this.root.querySelector("#btn-rw-add-att")?.addEventListener("click", () => {
       syncRewardDraftFromDom();
       const kind = (this.root.querySelector("#rw-att-kind") as HTMLSelectElement).value;
@@ -1492,6 +1529,7 @@ class PixTelAdminApp {
       if (kind === "gold" || kind === "prism_shards") {
         this.rewardDraft.attachments.push({ kind: "currency", currency: kind, amount: qty });
       } else {
+        if (!itemId || !ITEMS[itemId]) return;
         this.rewardDraft.attachments.push({ kind: "item", defId: itemId, qty, enhanceLevel: enh });
       }
       this.render();

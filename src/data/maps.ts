@@ -1,6 +1,7 @@
 import { ENEMIES } from "./enemies";
 import {
   BIOME_CONFIGS,
+  BOSS_ARENAS,
   TILE_SIZE,
   WAYPOINTS,
   WORLD_CAMPS,
@@ -8,6 +9,7 @@ import {
   WORLD_RESOURCES,
   WORLD_ROWS,
   type BiomePalette,
+  type BossArenaDef,
 } from "./worldConfig";
 import type { BiomeId, ExpansionMapId, MapId } from "./types";
 
@@ -53,6 +55,8 @@ export interface MapWaypointDefinition {
   ty: number;
 }
 
+export type ExpansionBossArenaDef = BossArenaDef;
+
 export interface ExpansionMapDefinition {
   id: ExpansionMapId;
   name: string;
@@ -73,6 +77,7 @@ export interface ExpansionMapDefinition {
   enemyLevelRange: [number, number];
   enemyIds: string[];
   bossIds: string[];
+  bossArenas: Record<string, ExpansionBossArenaDef>;
   spawnPoint: { tx: number; ty: number };
   mineIds: string[];
   mines: { id: string; tx: number; ty: number }[];
@@ -219,7 +224,15 @@ export const EXPANSION_MAPS: Readonly<Record<ExpansionMapId, ExpansionMapDefinit
     spawnDensity: 0.72,
     enemyLevelRange: [6, 9],
     enemyIds: ["static_imp", "bleach_hound", "quartz_stalker"],
-    bossIds: ["boss_blight_root"],
+    bossIds: ["boss_marsh_blight"],
+    bossArenas: {
+      boss_marsh_blight: {
+        cx: 126 * TILE_SIZE + 8,
+        cy: 126 * TILE_SIZE + 8,
+        radius: 210,
+        label: "LÃNH ĐỊA MARSH BLIGHT",
+      },
+    },
     spawnPoint: { tx: 80, ty: 80 },
     mineIds: ["marsh_sap_pool", "marsh_peat_vein"],
     mines: [
@@ -265,7 +278,15 @@ export const EXPANSION_MAPS: Readonly<Record<ExpansionMapId, ExpansionMapDefinit
     spawnDensity: 0.64,
     enemyLevelRange: [3, 6],
     enemyIds: ["ash_hopper", "zephyr_moth", "static_imp"],
-    bossIds: ["boss_xing_warden"],
+    bossIds: ["boss_beach_warden"],
+    bossArenas: {
+      boss_beach_warden: {
+        cx: 118 * TILE_SIZE + 8,
+        cy: 120 * TILE_SIZE + 8,
+        radius: 210,
+        label: "LÃNH ĐỊA BEACH WARDEN",
+      },
+    },
     spawnPoint: { tx: 80, ty: 80 },
     mineIds: ["beach_coral_node", "beach_salt_crystal"],
     mines: [
@@ -311,7 +332,15 @@ export const EXPANSION_MAPS: Readonly<Record<ExpansionMapId, ExpansionMapDefinit
     spawnDensity: 0.8,
     enemyLevelRange: [16, 18],
     enemyIds: ["prism_golem", "void_wraith", "null_knight", "void_gatekeeper"],
-    bossIds: ["boss_gilded_null"],
+    bossIds: ["boss_ice_cave_null"],
+    bossArenas: {
+      boss_ice_cave_null: {
+        cx: 124 * TILE_SIZE + 8,
+        cy: 124 * TILE_SIZE + 8,
+        radius: 210,
+        label: "LÃNH ĐỊA FROST NULL",
+      },
+    },
     spawnPoint: { tx: 80, ty: 80 },
     mineIds: ["ice_blue_crystal", "ice_frost_vein"],
     mines: [
@@ -359,7 +388,15 @@ export const EXPANSION_MAPS: Readonly<Record<ExpansionMapId, ExpansionMapDefinit
     spawnDensity: 0.88,
     enemyLevelRange: [12, 14],
     enemyIds: ["amber_beetle", "cinder_imp", "amber_warrior"],
-    bossIds: ["boss_gilded_null"],
+    bossIds: ["boss_volcano_null"],
+    bossArenas: {
+      boss_volcano_null: {
+        cx: 122 * TILE_SIZE + 8,
+        cy: 122 * TILE_SIZE + 8,
+        radius: 210,
+        label: "LÃNH ĐỊA VOLCANO NULL",
+      },
+    },
     spawnPoint: { tx: 80, ty: 80 },
     mineIds: ["volcano_magma_vein", "volcano_obsidian"],
     mines: [
@@ -416,4 +453,53 @@ export function getMapEntryWarning(mapId: string, playerLevel: number): string |
 
 export function getMapPortal(mapId: BiomeId, portalId: string): MapPortalDefinition | null {
   return MAP_REGISTRY[mapId].portals.find((portal) => portal.id === portalId) ?? null;
+}
+
+const LEGACY_BOSS_IDS = new Set(
+  Object.values(MAP_REGISTRY).flatMap((map) => map.bossIds)
+);
+
+export function getBossArenaForMap(
+  mapId: MapId,
+  bossDefId: string,
+  fallbackX?: number,
+  fallbackY?: number
+): BossArenaDef | null {
+  if (Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, mapId)) {
+    const expMap = EXPANSION_MAPS[mapId as ExpansionMapId];
+    const configured = expMap.bossArenas[bossDefId];
+    if (configured) return configured;
+    if (
+      fallbackX !== undefined &&
+      fallbackY !== undefined &&
+      Number.isFinite(fallbackX) &&
+      Number.isFinite(fallbackY)
+    ) {
+      return {
+        cx: fallbackX,
+        cy: fallbackY,
+        radius: 210,
+        label: `LÃNH ĐỊA ${ENEMIES[bossDefId]?.name ?? "BOSS"}`,
+      };
+    }
+    return null;
+  }
+
+  if (LEGACY_BOSS_IDS.has(bossDefId) && BOSS_ARENAS[bossDefId]) {
+    return BOSS_ARENAS[bossDefId];
+  }
+  if (
+    fallbackX !== undefined &&
+    fallbackY !== undefined &&
+    Number.isFinite(fallbackX) &&
+    Number.isFinite(fallbackY)
+  ) {
+    return {
+      cx: fallbackX,
+      cy: fallbackY,
+      radius: 210,
+      label: `LÃNH ĐỊA ${ENEMIES[bossDefId]?.name ?? "BOSS"}`,
+    };
+  }
+  return null;
 }

@@ -609,7 +609,7 @@ body.hud-compact #minimap-canvas {
 /* Toast Stack (Top-Center Flush, Shifts Down When Boss Bar Active) */
 .toast-stack {
   position: absolute;
-  top: 6px;
+  top: 8px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -617,7 +617,7 @@ body.hud-compact #minimap-canvas {
   align-items: center;
   gap: 3px;
   width: max-content;
-  max-width: min(560px, calc(100vw - 640px));
+  max-width: min(340px, 40vw);
   pointer-events: none;
   z-index: 25;
 }
@@ -636,19 +636,11 @@ body.hud-compact #minimap-canvas {
   font-weight: 700;
   text-align: center;
   text-shadow: 1px 1px 0 #07060d;
-  white-space: nowrap;
+  white-space: normal;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: min(560px, calc(100vw - 640px));
+  max-width: 100%;
   pointer-events: none;
-}
-
-@media (max-width: 960px) {
-  .toast-stack,
-  .pixel-toast {
-    max-width: 88vw;
-    white-space: normal;
-  }
 }
 
 .pixel-toast.tone-good {
@@ -3701,44 +3693,18 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
     gap: 8px;
   }
 
-  .hud-left-stack {
-    width: 220px;
-    top: max(6px, env(safe-area-inset-top));
-    left: max(6px, env(safe-area-inset-left));
-    gap: 5px;
-  }
-
-  .hud-top-left {
-    padding: 6px 8px;
-  }
-
-  .hud-top-right {
-    top: max(6px, env(safe-area-inset-top));
-    right: max(6px, env(safe-area-inset-right));
-    max-width: 310px;
-  }
-
-  #minimap-canvas {
-    width: 82px;
-    height: 82px;
-  }
-
   .quest-tracker {
     display: none;
-  }
-
-  .hud-bottom-bar {
-    bottom: max(6px, env(safe-area-inset-bottom));
   }
 
   .modal-box {
     width: 96vw !important;
     max-height: 94vh;
+    max-height: 94dvh;
     padding: 8px 10px;
   }
 
   .inv-layout,
-  .forge-matrix-shell,
   .forge-split,
   .map-layout,
   .coop-split-cards,
@@ -5435,18 +5401,6 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   font-size: 11px;
 }
 
-@media (max-width: 700px) {
-  .game-chat {
-    left: 7px;
-    bottom: 142px;
-    width: min(48vw, 310px);
-    min-width: 225px;
-    height: 195px;
-    max-height: 40vh;
-    resize: none;
-  }
-}
-
 .hud-save-sync-state {
   display: inline-flex;
   align-items: center;
@@ -5461,6 +5415,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   color: #70f0b4;
 }
 
+.hud-save-sync-state[data-state="pending"],
 .hud-save-sync-state[data-state="syncing"],
 .hud-save-sync-state[data-state="offline"] {
   color: #ffcc66;
@@ -6312,5 +6267,576 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   }
   .mailbox-footer {
     justify-content: center;
+  }
+}
+
+/* =========================================================================
+   UNIFIED MOBILE & COMPACT VIEWPORT FIXES (BUG 03, 05, 06, 14A, 14D)
+   ========================================================================= */
+
+@media (max-width: 960px), (max-height: 540px) {
+  /* BUG 03: Forge scrollable single-column shell so #forge-content never collapses to 0px */
+  #modal-forge .modal-box {
+    max-height: 94vh;
+    max-height: 94dvh;
+  }
+  .forge-tabs {
+    flex-wrap: wrap;
+  }
+  .forge-matrix-shell {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+    gap: 10px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .forge-matrix-col {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .forge-canvas-wrap {
+    flex-shrink: 0;
+  }
+  #forge-vfx-canvas,
+  #forge-anvil-canvas {
+    width: 150px;
+    height: 110px;
+  }
+  .forge-matrix-legend {
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+  }
+  #forge-content {
+    flex: 1 0 auto;
+    min-height: 220px;
+    overflow-y: visible;
+  }
+  .forge-list {
+    max-height: 165px;
+  }
+
+  /* BUG 14D: Scrollable Gacha modal & capped stage height so Roll buttons stay reachable */
+  #modal-gacha .modal-box,
+  .gacha-modal-box {
+    max-height: 94vh;
+    max-height: 94dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .gacha-body {
+    max-height: none;
+    overflow: visible;
+    gap: 6px;
+  }
+  .gacha-stage-wrap {
+    max-height: 120px;
+  }
+  #gacha-stage-canvas,
+  .gacha-stage-canvas {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 120px;
+    margin: 0 auto;
+  }
+
+  /* BUG 14A: Inventory stacking & reachable #inv-item-detail on mobile */
+  #modal-inventory .modal-box {
+    max-height: 94vh;
+    max-height: 94dvh;
+  }
+  #modal-inventory .inv-layout {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 8px;
+  }
+  #modal-inventory .inv-bag-scroll {
+    max-height: 190px;
+  }
+  #modal-inventory .item-detail-box,
+  #inv-item-detail {
+    min-height: 150px;
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  /* BUG 05: Chat collapsed anchored below compact top-left hero panel; expanded above touch zone */
+  .game-chat.collapsed {
+    top: 124px;
+    left: max(6px, env(safe-area-inset-left));
+    bottom: auto;
+    width: auto;
+    min-width: 0;
+    max-width: 158px;
+    height: auto;
+    z-index: 35;
+    resize: none;
+  }
+  .game-chat.collapsed #game-chat-status {
+    display: none;
+  }
+  .game-chat:not(.collapsed) {
+    top: 46px;
+    left: 10px;
+    bottom: auto;
+    width: min(300px, calc(100vw - 20px));
+    min-width: 0;
+    height: auto;
+    max-height: min(210px, calc(100dvh - 185px));
+    resize: none;
+    z-index: 60;
+    opacity: 0.98;
+  }
+
+  /* BUG 06: Zero-overlap compact HUD, Tutorial Banner, Party Box, Toast & Bottom Bar */
+  .hud-left-stack {
+    width: 192px;
+    max-width: calc(44vw - 12px);
+    top: max(6px, env(safe-area-inset-top));
+    left: max(6px, env(safe-area-inset-left));
+    gap: 4px;
+  }
+  .hud-top-left {
+    padding: 4px 6px;
+    max-height: 114px;
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+  .hud-hero-row {
+    margin-bottom: 2px;
+  }
+  .hud-class-badge {
+    font-size: 10.5px;
+  }
+  .hud-gold {
+    font-size: 11px;
+    padding: 0 4px;
+  }
+  .hud-session-badge {
+    font-size: 8px;
+    padding: 1px 4px;
+    margin: 0 0 2px;
+  }
+  .px-bar {
+    height: 13px;
+    margin-bottom: 2px;
+  }
+  .xp-bar {
+    height: 10px;
+  }
+  .px-bar-lbl {
+    font-size: 9.5px;
+  }
+  .hud-meta-row {
+    font-size: 9.5px;
+    line-height: 1.15;
+    padding: 1px 4px;
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hud-goal-line {
+    font-size: 8.5px;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hud-status-line {
+    font-size: 9.5px;
+    min-height: 12px;
+    margin-top: 1px;
+    gap: 3px;
+  }
+
+  .hud-top-right {
+    top: max(6px, env(safe-area-inset-top));
+    right: max(6px, env(safe-area-inset-right));
+    max-width: min(240px, calc(100vw - 210px));
+    gap: 4px;
+  }
+  .hud-toolbar {
+    max-width: 100%;
+    width: 100%;
+    gap: 3px;
+  }
+  .hud-toolbar-row {
+    max-width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+    gap: 4px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    pointer-events: auto;
+  }
+  .hud-toolbar-row::-webkit-scrollbar {
+    display: none;
+  }
+  #minimap-canvas {
+    width: 68px;
+    height: 68px;
+  }
+  body.hud-compact #minimap-canvas {
+    width: 58px;
+    height: 58px;
+  }
+  #hud-objective-guide {
+    position: fixed;
+    top: 102px;
+    right: 84px;
+    bottom: auto;
+    width: auto;
+    max-width: 165px;
+    min-height: 40px;
+    padding: 4px 7px;
+    z-index: 23;
+  }
+  .hud-boss-bar {
+    top: 30px;
+    width: min(300px, calc(100vw - 400px));
+    padding: 4px 8px;
+    z-index: 24;
+  }
+  .toast-stack {
+    top: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: min(310px, 38vw);
+    pointer-events: none;
+    z-index: 28;
+  }
+  .toast-stack.boss-up {
+    top: 4px;
+  }
+  .pixel-toast {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    font-size: 10.5px;
+    padding: 2px 8px;
+  }
+
+  #hud-tutorial-banner {
+    position: fixed;
+    top: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: auto;
+    width: min(310px, calc(100vw - 456px));
+    max-height: 94px;
+    overflow-y: auto;
+    padding: 4px 6px;
+    z-index: 24;
+  }
+  .tut-banner-head {
+    gap: 3px;
+  }
+  .tut-banner-step {
+    font-size: 10px;
+  }
+  .tut-banner-main {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .tut-banner-desc {
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+
+  #hud-party-box {
+    position: fixed;
+    top: 150px;
+    left: 176px;
+    bottom: auto;
+    width: 142px;
+    max-width: 142px;
+    max-height: 92px;
+    overflow-y: auto;
+    padding: 4px 6px;
+    z-index: 23;
+  }
+
+  .touch-joy-zone {
+    left: max(6px, env(safe-area-inset-left));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: 164px;
+    height: 170px;
+  }
+  .touch-joy-base {
+    left: 14px;
+    bottom: 12px;
+    width: 88px;
+    height: 88px;
+  }
+  .touch-sprint-pill {
+    left: 14px;
+    bottom: 112px;
+    min-width: 88px;
+    min-height: 44px;
+    padding: 4px 10px;
+  }
+  .touch-action-zone {
+    right: max(6px, env(safe-area-inset-right));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: 182px;
+    height: 180px;
+  }
+  .touch-atk-btn {
+    right: 4px;
+    bottom: 4px;
+    width: 72px;
+    height: 72px;
+  }
+  .touch-arc-btn.dash-btn {
+    right: 82px;
+    bottom: 6px;
+    width: 52px;
+    height: 46px;
+  }
+  .touch-arc-btn.ult-btn {
+    right: 12px;
+    bottom: 84px;
+    width: 52px;
+    height: 46px;
+  }
+  .touch-arc-btn.skill-btn {
+    right: 78px;
+    bottom: 60px;
+    width: 52px;
+    height: 46px;
+  }
+  .touch-arc-btn.interact-btn {
+    right: 134px;
+    bottom: 60px;
+    width: 46px;
+    height: 44px;
+  }
+
+  body.is-mobile-touch .hud-bottom-bar {
+    bottom: max(4px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 376px);
+    gap: 2px;
+    padding: 3px 4px;
+  }
+  body.is-mobile-touch .hud-bottom-bar .skill-slot,
+  body.is-mobile-touch .hud-bottom-bar .icon-skill-slot,
+  body.is-mobile-touch .hud-bottom-bar .cons-slot {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+  }
+  body.is-mobile-touch .hud-bottom-bar .skill-icon-canvas,
+  body.is-mobile-touch .hud-bottom-bar .hotbar-icon {
+    width: 26px;
+    height: 26px;
+  }
+  body.is-mobile-touch .hud-bottom-bar .hotbar-sep {
+    height: 30px;
+    margin: 0 1px;
+  }
+  body:not(.is-mobile-touch) .hud-bottom-bar {
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
+    overflow-x: auto;
+    gap: 4px;
+    padding: 4px 7px;
+  }
+  body.is-mobile-touch #interact-prompt {
+    bottom: 58px;
+    left: 50%;
+    transform: translateX(-50%);
+    right: auto;
+    max-width: calc(100vw - 380px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 3px 10px;
+    font-size: 11.5px;
+  }
+  body:not(.is-mobile-touch) #interact-prompt {
+    bottom: 82px;
+    left: 50%;
+    transform: translateX(-50%);
+    right: auto;
+    max-width: calc(100vw - 32px);
+  }
+}
+
+@media (max-width: 760px) {
+  .hud-left-stack {
+    width: 174px;
+  }
+  .hud-top-right {
+    max-width: 204px;
+  }
+  .toast-stack {
+    max-width: 236px;
+  }
+  #hud-tutorial-banner {
+    width: 236px;
+  }
+  #hud-objective-guide {
+    max-width: 118px;
+    right: 82px;
+  }
+  body.is-mobile-touch .hud-bottom-bar {
+    gap: 1px;
+    padding: 2px 3px;
+  }
+}
+
+@media (max-height: 540px) {
+  .gacha-stage-wrap,
+  #gacha-stage-canvas,
+  .gacha-stage-canvas {
+    max-height: 96px;
+  }
+}
+
+@media (max-height: 540px) and (min-width: 600px) {
+  .gacha-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Narrow Portrait Phones (e.g. 390x844) */
+@media (max-width: 520px) and (min-height: 600px) {
+  .hud-left-stack {
+    width: 176px;
+    max-width: none;
+  }
+  .hud-top-right {
+    max-width: calc(100vw - 194px);
+  }
+  #hud-objective-guide {
+    top: 102px;
+    right: 82px;
+    max-width: 118px;
+  }
+  .game-chat.collapsed {
+    top: 126px;
+    left: 6px;
+    max-width: 172px;
+  }
+  .toast-stack {
+    top: 182px;
+    max-width: calc(100vw - 24px);
+  }
+  .toast-stack.boss-up {
+    top: 182px;
+  }
+  .pixel-toast {
+    white-space: normal;
+  }
+  .hud-boss-bar {
+    top: 182px;
+    width: calc(100vw - 20px);
+    max-width: 360px;
+  }
+  #hud-tutorial-banner {
+    top: 246px;
+    width: calc(100vw - 20px);
+    max-width: 370px;
+    max-height: 110px;
+  }
+  #hud-party-box {
+    top: 362px;
+    left: 6px;
+    width: 180px;
+    max-width: 180px;
+    max-height: 110px;
+  }
+  body.is-mobile-touch .hud-bottom-bar {
+    bottom: 196px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    gap: 3px;
+    padding: 4px 6px;
+  }
+  body.is-mobile-touch #interact-prompt {
+    bottom: 254px;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 480px) {
+  .forge-matrix-col {
+    flex-direction: column;
+  }
+  #forge-vfx-canvas,
+  #forge-anvil-canvas {
+    margin: 0 auto;
+  }
+  .craft-grid {
+    grid-template-columns: 1fr;
+  }
+  .inv-hero-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .inv-paperdoll-frame {
+    grid-template-columns: 52px 1fr 52px;
+    gap: 4px;
+  }
+  #modal-inventory #inv-hero-canvas {
+    width: 112px;
+    height: 130px;
+  }
+}
+
+/* Prevent iOS Safari input auto-zoom */
+@media (max-width: 960px), (max-height: 540px), (pointer: coarse) {
+  #game-chat-input,
+  #game-chat-recipient {
+    font-size: 16px;
+  }
+}
+
+/* BUG 14A: Minimum 44x44px interactive touch targets */
+@media (max-width: 960px), (pointer: coarse) {
+  .hud-mini-btn,
+  #touch-btn-sprint,
+  #game-chat-collapse,
+  .game-chat-tab,
+  .game-chat-tabs button,
+  [data-chat-tab],
+  #game-chat-send,
+  .game-chat-form button,
+  .modal-close,
+  .modal-header .px-btn,
+  [id^="btn-close-"],
+  .hud-tutorial-actions button,
+  .tut-banner-btns button,
+  .wmap-node-btn,
+  .map-catalog-row .px-btn,
+  .wp-row .px-btn {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+  }
+  .hud-mini-btn {
+    padding: 2px 5px;
+    font-size: 10px;
+    line-height: 1.1;
+  }
+  .tut-banner-btns .hud-mini-btn {
+    padding: 2px 5px;
+    font-size: 9px;
   }
 }

@@ -338,6 +338,8 @@ export class SaveSystem {
   private cloudNextPending: SaveDataV2 | null = null;
   private cloudNextPendingKey = "";
   private cloudIsSyncing = false;
+  private cloudInFlight: Promise<boolean> | null = null;
+  private cloudEpoch = 0;
   private cloudImportKey = "";
   private cloudRetryTimer: ReturnType<typeof setTimeout> | null = null;
   private cloudRetryCount = 0;
@@ -348,12 +350,14 @@ export class SaveSystem {
     const nextScope = username?.trim().toLowerCase() || null;
     if (nextScope === this.accountScope) return;
     this.accountScope = nextScope;
+    this.cloudEpoch += 1;
     this.cloudVersion = 0;
     this.cloudPending = null;
     this.cloudPendingKey = "";
     this.cloudNextPending = null;
     this.cloudNextPendingKey = "";
     this.cloudIsSyncing = false;
+    this.cloudInFlight = null;
     this.cloudImportKey = "";
     this.cloudRetryCount = 0;
     if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
@@ -373,9 +377,31 @@ export class SaveSystem {
     return this.cloudVersion > 0;
   }
 
+  hasPendingCloudSave(): boolean {
+    if (this.isGuestMode || !this.cloudProvider) return false;
+    return (
+      this.cloudRetryTimer !== null ||
+      this.cloudPending !== null ||
+      this.cloudNextPending !== null ||
+      this.cloudInFlight !== null ||
+      this.cloudIsSyncing ||
+      this.cloudSyncStatus === "pending" ||
+      this.cloudSyncStatus === "syncing"
+    );
+  }
+
   setCloudProvider(provider: CloudSaveProvider | null) {
     this.cloudProvider = provider;
+    this.cloudEpoch += 1;
     this.cloudVersion = 0;
+    this.cloudPending = null;
+    this.cloudPendingKey = "";
+    this.cloudNextPending = null;
+    this.cloudNextPendingKey = "";
+    this.cloudIsSyncing = false;
+    this.cloudInFlight = null;
+    if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
+    this.cloudRetryTimer = null;
     this.setCloudStatus(provider && !this.isGuestMode ? "saved" : "idle");
   }
 
@@ -545,12 +571,15 @@ export class SaveSystem {
         this.cloudVersion,
         this.cloudImportKey || (this.cloudImportKey = this.createIdempotencyKey())
       );
+      this.cloudEpoch += 1;
       this.cloudVersion = remote.version;
       this.cloudImportKey = "";
       this.cloudPending = null;
       this.cloudPendingKey = "";
       this.cloudNextPending = null;
       this.cloudNextPendingKey = "";
+      this.cloudIsSyncing = false;
+      this.cloudInFlight = null;
       if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
       this.cloudRetryTimer = null;
       this.setCloudStatus("saved");
@@ -567,11 +596,14 @@ export class SaveSystem {
   acceptServerSave(save: SaveDataV2, version: number): SaveDataV2 | null {
     const cleaned = sanitizeSaveData(save);
     if (!cleaned) return null;
+    this.cloudEpoch += 1;
     this.cloudVersion = Math.max(this.cloudVersion, version);
     this.cloudPending = null;
     this.cloudPendingKey = "";
     this.cloudNextPending = null;
     this.cloudNextPendingKey = "";
+    this.cloudIsSyncing = false;
+    this.cloudInFlight = null;
     if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
     this.cloudRetryTimer = null;
     this.writeLocalSave(cleaned);
@@ -579,38 +611,104 @@ export class SaveSystem {
     return cleaned;
   }
 
-  async flushCloudSave(): Promise<void> {
-    if (this.isGuestMode || !this.cloudProvider || !this.cloudPending || this.cloudIsSyncing) return;
-    if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
-    this.cloudRetryTimer = null;
-    const pending = this.cloudPending;
-    const idempotencyKey = this.cloudPendingKey;
-    this.cloudIsSyncing = true;
-    this.setCloudStatus("syncing");
-    try {
-      const remote = await this.cloudProvider.putSave(pending, this.cloudVersion, idempotencyKey);
-      this.cloudVersion = remote.version;
-      if (this.cloudPendingKey === idempotencyKey) {
-        this.cloudPending = null;
-        this.cloudPendingKey = "";
+  async flushCloudSave(): Promise<boolean> {
+    if (this.isGuestMode || !this.cloudProvider) return false;
+    if (this.cloudInFlight) {
+      return this.cloudInFlight;
+    }
+
+    const epochAtStart = this.cloudEpoch;
+    const providerAtStart = this.cloudProvider;
+
+    const run = (async (): Promise<boolean> => {
+      if (this.cloudRetryTimer !== null) {
+        clearTimeout(this.cloudRetryTimer);
+        this.cloudRetryTimer = null;
       }
-      this.cloudRetryCount = 0;
-      this.promoteQueuedCloudSave();
-      this.setCloudStatus(this.cloudPending ? "syncing" : "saved");
-    } catch (error) {
-      const isConflict = error instanceof Error && "status" in error && error.status === 409;
-      this.setCloudStatus(isConflict ? "conflict" : "offline");
-      if (!isConflict) this.scheduleCloudRetry();
-      throw error;
+
+      if (!this.cloudPending && this.cloudNextPending) {
+        this.promoteQueuedCloudSave();
+      }
+
+      if (!this.cloudPending) {
+        if (
+          this.cloudSyncStatus === "offline" ||
+          this.cloudSyncStatus === "conflict" ||
+          this.cloudSyncStatus === "error"
+        ) {
+          return false;
+        }
+        if (this.cloudSyncStatus === "pending" || this.cloudSyncStatus === "syncing") {
+          this.setCloudStatus("saved");
+        }
+        return true;
+      }
+
+      this.cloudIsSyncing = true;
+      try {
+        while (this.cloudPending || this.cloudNextPending || this.cloudRetryTimer !== null) {
+          if (this.cloudRetryTimer !== null) {
+            clearTimeout(this.cloudRetryTimer);
+            this.cloudRetryTimer = null;
+          }
+          if (!this.cloudPending && this.cloudNextPending) {
+            this.promoteQueuedCloudSave();
+          }
+          const pending = this.cloudPending;
+          if (!pending) break;
+          if (
+            this.isGuestMode ||
+            this.cloudEpoch !== epochAtStart ||
+            this.cloudProvider !== providerAtStart
+          ) {
+            return false;
+          }
+
+          const idempotencyKey = this.cloudPendingKey;
+          this.setCloudStatus("syncing");
+          try {
+            const remote = await providerAtStart.putSave(pending, this.cloudVersion, idempotencyKey);
+            if (this.cloudEpoch !== epochAtStart || this.cloudProvider !== providerAtStart) {
+              return false;
+            }
+            this.cloudVersion = remote.version;
+            if (this.cloudPendingKey === idempotencyKey) {
+              this.cloudPending = null;
+              this.cloudPendingKey = "";
+            }
+            this.cloudRetryCount = 0;
+            this.promoteQueuedCloudSave();
+          } catch (error) {
+            if (this.cloudEpoch !== epochAtStart || this.cloudProvider !== providerAtStart) {
+              return false;
+            }
+            const isConflict = error instanceof Error && "status" in error && error.status === 409;
+            this.setCloudStatus(isConflict ? "conflict" : "offline");
+            if (!isConflict) this.scheduleCloudRetry();
+            throw error;
+          }
+        }
+        this.setCloudStatus("saved");
+        return true;
+      } finally {
+        if (this.cloudEpoch === epochAtStart) {
+          this.cloudIsSyncing = false;
+        }
+      }
+    })();
+
+    this.cloudInFlight = run;
+    try {
+      return await run;
     } finally {
-      this.cloudIsSyncing = false;
-      if (this.cloudPending && this.cloudRetryTimer === null && this.cloudPendingKey !== idempotencyKey) {
-        this.queueCloudRetrySoon();
+      if (this.cloudInFlight === run) {
+        this.cloudInFlight = null;
       }
     }
   }
 
   private queueCloudSave(save: SaveDataV2) {
+    if (this.isGuestMode || !this.cloudProvider) return;
     if (this.cloudIsSyncing) {
       this.cloudNextPending = save;
       this.cloudNextPendingKey = this.createIdempotencyKey();
@@ -620,6 +718,7 @@ export class SaveSystem {
     this.cloudPendingKey = this.createIdempotencyKey();
     this.cloudRetryCount = 0;
     if (this.cloudRetryTimer !== null) clearTimeout(this.cloudRetryTimer);
+    this.setCloudStatus("pending");
     this.cloudRetryTimer = setTimeout(() => {
       this.cloudRetryTimer = null;
       void this.flushCloudSave().catch((error: unknown) => {
@@ -648,15 +747,6 @@ export class SaveSystem {
     this.cloudNextPending = null;
     this.cloudNextPendingKey = "";
     this.cloudRetryCount = 0;
-  }
-
-  private queueCloudRetrySoon() {
-    this.cloudRetryTimer = setTimeout(() => {
-      this.cloudRetryTimer = null;
-      void this.flushCloudSave().catch((error: unknown) => {
-        console.warn("Queued cloud save failed; retry is scheduled.", error);
-      });
-    }, 1_500);
   }
 
   private createIdempotencyKey(): string {
@@ -690,5 +780,6 @@ export class SaveSystem {
   }
 }
 
-export type CloudSaveStatus = "idle" | "syncing" | "saved" | "offline" | "conflict" | "error";
+export type CloudSaveStatus = "idle" | "pending" | "syncing" | "saved" | "offline" | "conflict" | "error";
+export type CloudSyncStatus = CloudSaveStatus;
 export type CloudRestoreResult = "cloud" | "local-needs-import" | "empty";

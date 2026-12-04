@@ -234,14 +234,25 @@ function bootstrap() {
       pauseBgmMuteBtn.textContent = bgm.isMuted() ? "🎵 BẬT BGM" : "🔇 TẮT BGM";
     }
   };
+  const unlockAudioOnGesture = () => {
+    sfx.unlock();
+    bgm.unlock();
+  };
+  window.addEventListener("pointerdown", unlockAudioOnGesture, { capture: true, passive: true });
+  window.addEventListener("touchstart", unlockAudioOnGesture, { capture: true, passive: true });
+  window.addEventListener("mousedown", unlockAudioOnGesture, { capture: true, passive: true });
+  window.addEventListener("keydown", unlockAudioOnGesture, { capture: true, passive: true });
+
   pauseVolSlider?.addEventListener("input", () => {
     sfx.unlock();
+    bgm.unlock();
     const v = Number(pauseVolSlider.value) / 100;
     sfx.setVolume(v);
     sfx.playUiClick();
   });
   pauseMuteBtn?.addEventListener("click", () => {
     sfx.unlock();
+    bgm.unlock();
     const m = sfx.toggleMute();
     if (!m) sfx.playUiClick();
   });

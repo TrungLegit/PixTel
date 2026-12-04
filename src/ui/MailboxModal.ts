@@ -222,6 +222,46 @@ export class MailboxModalUI {
     return this.messages.find((m) => m.id === this.selectedId) ?? null;
   }
 
+  private reportCloudSyncError(error?: unknown) {
+    sfx.playForgeFail();
+    const status = this.game.saveSys.cloudSyncStatus;
+    let text: string;
+    if (status === "conflict") {
+      text = "⚠ Dữ liệu Save đang xung đột với Cloud! Vui lòng đồng bộ lại ở Màn Hình Chính rồi thử nhận thưởng lại.";
+    } else if (status === "offline") {
+      text = "⚠ Chưa thể đồng bộ Save lên Cloud (mất kết nối hoặc máy chủ bận). Vui lòng kiểm tra mạng và bấm Nhận Thưởng lại!";
+    } else {
+      const detail = error instanceof Error && error.message ? ` (${error.message})` : "";
+      text = `⚠ Chưa đồng bộ xong Save mới nhất lên Cloud${detail}. Vui lòng thử nhận thưởng lại!`;
+    }
+    this.feedback = { tone: "warn", text };
+    this.game.uiToast(text, "warn");
+  }
+
+  private async ensureCloudSaveFlushed(): Promise<boolean> {
+    const saveSys = this.game.saveSys;
+    if (saveSys.isGuestMode) return true;
+    if (!saveSys.hasPendingCloudSave() && saveSys.cloudSyncStatus !== "conflict") {
+      return true;
+    }
+    try {
+      const synced = await saveSys.flushCloudSave();
+      if (
+        !synced ||
+        saveSys.cloudSyncStatus === "offline" ||
+        saveSys.cloudSyncStatus === "conflict" ||
+        saveSys.cloudSyncStatus === "error"
+      ) {
+        this.reportCloudSyncError();
+        return false;
+      }
+      return true;
+    } catch (error) {
+      this.reportCloudSyncError(error);
+      return false;
+    }
+  }
+
   private async handleClaimSelected(deleteAfter: boolean, onlyAttachmentIds?: string[]) {
     const mail = this.getSelectedMail();
     if (!mail || !this.game.mailboxClient || this.busy) return;
@@ -229,10 +269,7 @@ export class MailboxModalUI {
     this.feedback = null;
     this.render();
     try {
-      // Flush any unsaved local changes first so server save has freshest bag state
-      if (this.game.saveSys.cloudSyncStatus === "syncing") {
-        await this.game.saveSys.flushCloudSave().catch(() => {});
-      }
+      if (!(await this.ensureCloudSaveFlushed())) return;
       const res = await this.game.mailboxClient.claim(mail.id, onlyAttachmentIds);
       this.game.applyAuthoritativeServerSave(res.save, res.version);
       const idx = this.messages.findIndex((m) => m.id === mail.id);
@@ -286,6 +323,7 @@ export class MailboxModalUI {
     this.feedback = null;
     this.render();
     try {
+      if (!(await this.ensureCloudSaveFlushed())) return;
       const res = await this.game.mailboxClient.claimAll();
       if (res.save) {
         this.game.applyAuthoritativeServerSave(res.save, res.version);

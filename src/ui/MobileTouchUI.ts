@@ -1,4 +1,5 @@
 import { sfx } from "../audio/chiptuneSynth";
+import { bgm } from "../audio/bgmSequencer";
 import type { PixTelOpenWorldGame } from "../game";
 
 /**
@@ -36,6 +37,7 @@ export class MobileTouchUI {
   private atkTouchId: number | null = null;
   private atkOriginX = 0;
   private atkOriginY = 0;
+  private wasVisible = false;
 
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
@@ -77,6 +79,7 @@ export class MobileTouchUI {
       this._resetAllTouches();
     }
     this.update();
+    this.game.refreshHud();
     this._checkOrientation();
   }
 
@@ -104,11 +107,13 @@ export class MobileTouchUI {
       "touchstart",
       () => {
         sfx.unlock();
+        bgm.unlock();
         if (!this.game.mobileMode) {
           this.game.mobileMode = true;
           document.body.classList.add("is-mobile-touch");
           this._checkOrientation();
           this.update();
+          this.game.refreshHud();
         }
       },
       { passive: true }
@@ -116,6 +121,7 @@ export class MobileTouchUI {
 
     document.getElementById("btn-rotate-fullscreen")?.addEventListener("click", () => {
       sfx.unlock();
+      bgm.unlock();
       sfx.playUiClick();
       this.game.toggleFullscreen();
     });
@@ -125,6 +131,7 @@ export class MobileTouchUI {
       ev.preventDefault();
       ev.stopPropagation();
       sfx.unlock();
+      bgm.unlock();
       sfx.playUiClick();
       this.sprintLocked = !this.sprintLocked;
       this.sprintBtn.classList.toggle("on", this.sprintLocked);
@@ -138,6 +145,7 @@ export class MobileTouchUI {
         if (!this.game.running || this.game.activeModal !== null) return;
         ev.preventDefault();
         sfx.unlock();
+        bgm.unlock();
         if (this.joyTouchId !== null) return;
         const t = ev.changedTouches[0];
         if (!t) return;
@@ -195,6 +203,7 @@ export class MobileTouchUI {
         if (!this.game.running || this.game.activeModal !== null) return;
         ev.preventDefault();
         sfx.unlock();
+        bgm.unlock();
         if (this.atkTouchId !== null) return;
         const t = ev.changedTouches[0];
         if (!t) return;
@@ -247,6 +256,7 @@ export class MobileTouchUI {
       if (ev.button !== 0 || this.atkTouchId !== null) return;
       ev.preventDefault();
       sfx.unlock();
+      bgm.unlock();
       this.atkBtn.classList.add("pressing");
       this.game.mobileStartAttack();
     });
@@ -259,18 +269,23 @@ export class MobileTouchUI {
 
     // === DASH / SKILL [E] / ULT [Q] / INTERACT [F] ===
     const bindInstantBtn = (el: HTMLElement, fn: () => void) => {
+      let lastTouchAt = 0;
       el.addEventListener(
         "touchstart",
         (ev) => {
           ev.preventDefault();
+          lastTouchAt = Date.now();
           sfx.unlock();
+          bgm.unlock();
           fn();
         },
         { passive: false }
       );
       el.addEventListener("click", (ev) => {
         ev.preventDefault();
+        if (Date.now() - lastTouchAt < 500) return;
         sfx.unlock();
+        bgm.unlock();
         fn();
       });
     };
@@ -311,7 +326,21 @@ export class MobileTouchUI {
     const show =
       this.game.mobileMode && this.game.running && this.game.activeModal === null;
     this.root.classList.toggle("hidden", !show);
-    if (!show) return;
+    if (!show) {
+      if (
+        this.wasVisible ||
+        this.joyTouchId !== null ||
+        this.atkTouchId !== null ||
+        this.atkBtn.classList.contains("pressing") ||
+        this.game.touchMoveX !== 0 ||
+        this.game.touchMoveY !== 0
+      ) {
+        this._resetAllTouches();
+      }
+      this.wasVisible = false;
+      return;
+    }
+    this.wasVisible = true;
 
     const p = this.game.player;
     const reqCharge = p.quickChargeTimer > 0 ? 0.26 : 0.38;
@@ -336,7 +365,9 @@ export class MobileTouchUI {
     this.ultSubEl.textContent = ultPct >= 100 ? "BÙNG NỔ!" : `${ultPct}%`;
     this.ultBtn.classList.toggle("ult-ready", ultPct >= 100);
 
-    const hasInteract = Boolean(this.game.nearestInteractable);
+    const hasInteract =
+      Boolean(this.game.nearestInteractable) ||
+      Boolean(this.game.coop.isConnected && this.game.getNearestDownedAlly());
     this.interactBtn.classList.toggle("active-target", hasInteract);
   }
 }

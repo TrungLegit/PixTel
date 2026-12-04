@@ -851,7 +851,14 @@ export function getBiomeAtTile(tx: number, ty: number): BiomeId {
   return "ruins";
 }
 
-export const BOSS_ARENAS: Record<string, { cx: number; cy: number; radius: number; label: string }> = {
+export interface BossArenaDef {
+  cx: number;
+  cy: number;
+  radius: number;
+  label: string;
+}
+
+export const BOSS_ARENAS: Record<string, BossArenaDef> = {
   boss_xing_warden: {
     cx: 16 * TILE_SIZE + 8,
     cy: 18 * TILE_SIZE + 8,
@@ -875,5 +882,29 @@ export const BOSS_ARENAS: Record<string, { cx: number; cy: number; radius: numbe
     cy: 140 * TILE_SIZE + 8,
     radius: 11.5 * TILE_SIZE,
     label: "THÁNH ĐỊA THE ERASER",
+  },
+  boss_marsh_blight: {
+    cx: 126 * TILE_SIZE + 8,
+    cy: 126 * TILE_SIZE + 8,
+    radius: 210,
+    label: "LÃNH ĐỊA MARSH BLIGHT",
+  },
+  boss_beach_warden: {
+    cx: 118 * TILE_SIZE + 8,
+    cy: 120 * TILE_SIZE + 8,
+    radius: 210,
+    label: "LÃNH ĐỊA BEACH WARDEN",
+  },
+  boss_ice_cave_null: {
+    cx: 124 * TILE_SIZE + 8,
+    cy: 124 * TILE_SIZE + 8,
+    radius: 210,
+    label: "LÃNH ĐỊA FROST NULL",
+  },
+  boss_volcano_null: {
+    cx: 122 * TILE_SIZE + 8,
+    cy: 122 * TILE_SIZE + 8,
+    radius: 210,
+    label: "LÃNH ĐỊA VOLCANO NULL",
   },
 };

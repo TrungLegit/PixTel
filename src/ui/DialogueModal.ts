@@ -4,23 +4,185 @@ import {
   MERCHANT_STOCK,
   RARITY_INFO,
   canClassEquip,
+  createItemInstance,
   getTierBadge,
   resolveClassReward,
 } from "../data/items";
+import { getQuestDef } from "../data/quests";
+import type { ItemDef, ItemInstance } from "../data/types";
 import { TOWN_NPCS } from "../data/worldConfig";
 import { drawCodixelIcon, onCodixelReady } from "../graphics/codixelAtlas";
 import { drawPa1NpcPortrait } from "../graphics/npcModels";
-import { BACKPACK_UPGRADES } from "../systems/inventorySystem";
+import { BACKPACK_UPGRADES, MAX_STASH_SLOTS } from "../systems/inventorySystem";
 import { uiRarityFx } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
+import { getApiBase, hasBackendApi } from "../config/api";
+import type { ItemCatalogOverride } from "../net/mailboxTypes";
+
+const OVERRIDES_CACHE_TTL_MS = 15_000;
+let itemOverridesCache = new Map<string, ItemCatalogOverride>();
+let lastOverridesSyncAt = 0;
+let overridesSyncedOnce = false;
+let overridesInFlight: Promise<boolean> | null = null;
+let overridesSyncSeq = 0;
+
+function publishOverridesGlobal() {
+  try {
+    (globalThis as { __pixtelItemOverrides?: Map<string, ItemCatalogOverride> }).__pixtelItemOverrides =
+      itemOverridesCache;
+  } catch {
+    // Ignore read-only global environments
+  }
+}
+
+function overrideSignaturesMatch(
+  prev: Map<string, ItemCatalogOverride>,
+  next: Map<string, ItemCatalogOverride>
+): boolean {
+  if (prev.size !== next.size) return false;
+  for (const [id, a] of prev) {
+    const b = next.get(id);
+    if (!b) return false;
+    if (
+      a.enabled !== b.enabled ||
+      a.buyPrice !== b.buyPrice ||
+      a.sellPrice !== b.sellPrice ||
+      a.tradable !== b.tradable ||
+      a.notes !== b.notes
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function getItemCatalogOverride(itemId: string): ItemCatalogOverride | undefined {
+  return itemOverridesCache.get(itemId);
+}
+
+export function getEffectiveBuyPrice(
+  def: ItemDef | undefined,
+  override = def ? getItemCatalogOverride(def.id) : undefined
+): number | null {
+  if (!def || override?.enabled === false) return null;
+  if (
+    override &&
+    typeof override.buyPrice === "number" &&
+    Number.isFinite(override.buyPrice) &&
+    override.buyPrice >= 0
+  ) {
+    return override.buyPrice;
+  }
+  if (typeof def.buyPrice === "number" && Number.isFinite(def.buyPrice) && def.buyPrice >= 0) {
+    return def.buyPrice;
+  }
+  return null;
+}
+
+export function getEffectiveBaseSellPrice(
+  def: ItemDef | undefined,
+  override = def ? getItemCatalogOverride(def.id) : undefined
+): number {
+  if (!def) return 0;
+  if (
+    override &&
+    typeof override.sellPrice === "number" &&
+    Number.isFinite(override.sellPrice) &&
+    override.sellPrice >= 0
+  ) {
+    return override.sellPrice;
+  }
+  return def.sellPrice;
+}
+
+export function getEffectiveItemSellValue(item: ItemInstance, fullStack = false): number {
+  const def = ITEMS[item.defId];
+  if (!def) return 0;
+  const baseSell = getEffectiveBaseSellPrice(def);
+  if (def.category === "equipment") {
+    return baseSell + item.enhanceLevel * 12;
+  }
+  return baseSell * (fullStack ? item.qty : 1);
+}
+
+export async function syncItemCatalogOverrides(force = false): Promise<boolean> {
+  if (!hasBackendApi() || typeof fetch !== "function") return false;
+  const now = Date.now();
+  if (!force && overridesSyncedOnce && now - lastOverridesSyncAt < OVERRIDES_CACHE_TTL_MS) {
+    return false;
+  }
+  if (!force && overridesInFlight) {
+    return overridesInFlight;
+  }
+
+  const seq = ++overridesSyncSeq;
+  const run = (async () => {
+    try {
+      const base = getApiBase();
+      const rawPath = `${base}/api/items/overrides`;
+      const url =
+        base || typeof window === "undefined" || !window.location?.href
+          ? rawPath
+          : new URL(rawPath, window.location.href).toString();
+      const signal =
+        typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+          ? AbortSignal.timeout(5_000)
+          : undefined;
+      const response = await fetch(url, {
+        method: "GET",
+        cache: "no-store",
+        ...(signal ? { signal } : {}),
+      });
+      if (seq !== overridesSyncSeq) return false;
+      lastOverridesSyncAt = Date.now();
+      overridesSyncedOnce = true;
+      if (!response.ok) return false;
+      const payload = (await response.json().catch(() => null)) as
+        | { overrides?: ItemCatalogOverride[] }
+        | ItemCatalogOverride[]
+        | null;
+      if (seq !== overridesSyncSeq) return false;
+      const list = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.overrides)
+          ? payload.overrides
+          : null;
+      if (!list) return false;
+
+      const nextMap = new Map<string, ItemCatalogOverride>();
+      for (const entry of list) {
+        if (entry && typeof entry.itemId === "string" && entry.itemId) {
+          nextMap.set(entry.itemId, entry);
+        }
+      }
+      const changed = !overrideSignaturesMatch(itemOverridesCache, nextMap);
+      itemOverridesCache = nextMap;
+      publishOverridesGlobal();
+      return changed;
+    } catch {
+      if (seq === overridesSyncSeq) {
+        lastOverridesSyncAt = Date.now();
+        overridesSyncedOnce = true;
+      }
+      return false;
+    } finally {
+      if (seq === overridesSyncSeq) {
+        overridesInFlight = null;
+      }
+    }
+  })();
+
+  overridesInFlight = run;
+  return run;
+}
 
 /**
  * RPG NPC Dialogue Modal:
  * - Elder Elian: Accept / Turn-In Main & Bounty quests
  * - Blacksmith Kael: Launch Prism Forge + Mining Bounty quest
- * - Merchant Mira: Buy Potions & Materials + Quick-sell Common junk
+ * - Merchant Mira: Buy Potions & Materials + Sell / Quick-sell items
  */
 export class DialogueModalUI {
   private game: PixTelOpenWorldGame;
@@ -30,6 +192,7 @@ export class DialogueModalUI {
   private currentNpcId = "npc_elder";
   private typeTimer = 0;
   private animateGreetingOnce = false;
+  private shopSellView = false;
 
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
@@ -56,18 +219,90 @@ export class DialogueModalUI {
     }
   }
 
+  async syncItemOverrides(force = false): Promise<boolean> {
+    return syncItemCatalogOverrides(force);
+  }
+
   show(npcId: string) {
     this._stopTypewriter();
     this.currentNpcId = npcId;
+    this.shopSellView = false;
     this.animateGreetingOnce = true;
     this.root.classList.remove("hidden");
     sfx.playNpcVoice(npcId, "a", this.game.player.classId);
     this.render();
+
+    const npc = TOWN_NPCS.find((n) => n.id === npcId);
+    if (npc?.kind === "merchant") {
+      void this.syncItemOverrides().then((changed) => {
+        if (changed && !this.root.classList.contains("hidden") && this.currentNpcId === npcId) {
+          this.render();
+        }
+      });
+    }
   }
 
   hide() {
     this._stopTypewriter();
+    this.shopSellView = false;
     this.root.classList.add("hidden");
+  }
+
+  private _canFitQuestRewards(items: readonly { defId: string; qty: number }[]): boolean {
+    const inv = this.game.inv;
+    let bagLen = inv.bag.length;
+    const bagStackDefs = new Set(
+      inv.bag.filter((b) => ITEMS[b.defId]?.category !== "equipment").map((b) => b.defId)
+    );
+    let stashLen = inv.stash.length;
+    const stashStackDefs = new Set(
+      inv.stash.filter((s) => ITEMS[s.defId]?.category !== "equipment").map((s) => s.defId)
+    );
+
+    for (const ri of items) {
+      const def = ITEMS[ri.defId];
+      if (!def || ri.qty <= 0) continue;
+      if (def.category !== "equipment") {
+        if (bagStackDefs.has(ri.defId)) continue;
+        if (bagLen < inv.bagCapacity) {
+          bagLen += 1;
+          bagStackDefs.add(ri.defId);
+          continue;
+        }
+        if (stashStackDefs.has(ri.defId)) continue;
+        if (stashLen < MAX_STASH_SLOTS) {
+          stashLen += 1;
+          stashStackDefs.add(ri.defId);
+          continue;
+        }
+        return false;
+      }
+      for (let i = 0; i < ri.qty; i++) {
+        if (bagLen < inv.bagCapacity) {
+          bagLen += 1;
+        } else if (stashLen < MAX_STASH_SLOTS) {
+          stashLen += 1;
+        } else {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  private _depositRewardToStash(defId: string, qty: number) {
+    const def = ITEMS[defId];
+    if (!def || qty <= 0) return;
+    if (def.category !== "equipment") {
+      const existing = this.game.inv.stash.find((s) => s.defId === defId);
+      if (existing) {
+        existing.qty += qty;
+        return;
+      }
+    }
+    if (this.game.inv.stash.length < MAX_STASH_SLOTS) {
+      this.game.inv.stash.push(createItemInstance(defId, qty, 0));
+    }
   }
 
   render() {
@@ -121,18 +356,27 @@ export class DialogueModalUI {
         `;
       }
       html += `</div>`;
+
+      const isEnabledShopItem = (id: string): boolean => {
+        const def = ITEMS[id];
+        if (!def) return false;
+        const ov = getItemCatalogOverride(id);
+        if (ov?.enabled === false) return false;
+        return getEffectiveBuyPrice(def, ov) !== null;
+      };
+
       const groups: { title: string; ids: string[] }[] = [
         {
           title: "Dược Phẩm Tiêu Thụ (Đa Tier)",
-          ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "consumable"),
+          ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "consumable" && isEnabledShopItem(id)),
         },
         {
           title: "Vũ Khí & Trang Bị",
-          ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "equipment"),
+          ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "equipment" && isEnabledShopItem(id)),
         },
         {
           title: "Nguyên Liệu Rèn",
-          ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "material"),
+          ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "material" && isEnabledShopItem(id)),
         },
       ];
 
@@ -141,9 +385,14 @@ export class DialogueModalUI {
         html += `<div class="shop-cat-hdr">${g.title}</div><div class="shop-grid">`;
         for (const id of g.ids) {
           const def = ITEMS[id];
-          if (!def || !def.buyPrice) continue;
+          if (!def) continue;
+          const ov = getItemCatalogOverride(id);
+          if (ov?.enabled === false) continue;
+          const buyPrice = getEffectiveBuyPrice(def, ov);
+          if (buyPrice === null) continue;
+          const sellPrice = getEffectiveBaseSellPrice(def, ov);
           const owned = this.game.inv.countItem(id);
-          const canAfford = this.game.inv.gold >= def.buyPrice;
+          const canAfford = this.game.inv.gold >= buyPrice;
           const tInfo = getTierBadge(def);
           const usable = def.category !== "equipment" || canClassEquip(def, this.game.player.classId);
           const classBadge =
@@ -164,8 +413,8 @@ export class DialogueModalUI {
                 </div>
               </div>
               <div class="shop-item-foot">
-                <span class="shop-owned">Đang có: ${owned}</span>
-                <button class="px-btn ${canAfford ? "good" : "disabled"}" data-buy="${def.id}">Mua · ${def.buyPrice}G</button>
+                <span class="shop-owned">Đang có: ${owned} · Bán: ${sellPrice}G</span>
+                <button class="px-btn ${canAfford ? "good" : "disabled"}" data-buy="${def.id}">Mua · ${buyPrice}G</button>
               </div>
             </div>
           `;
@@ -175,8 +424,45 @@ export class DialogueModalUI {
       html += `
         <div class="npc-action-row">
           <button class="px-btn warn" data-action="open-quicksell">💰 MỞ BÁN NHANH (CHỌN ĐỒ KHÁC CLASS &amp; ĐỒ DƯ)</button>
+          <button class="px-btn ${this.shopSellView ? "primary" : ""}" data-action="toggle-shop-sell">🏷 ${this.shopSellView ? "ẨN QUẦY BÁN LẺ" : `BÁN LẺ TẠI QUẦY (${this.game.inv.bag.length})`}</button>
         </div>
       `;
+
+      if (this.shopSellView) {
+        html += `<div class="shop-cat-hdr">🏷 Bán Vật Phẩm Trong Túi Đồ</div>`;
+        if (this.game.inv.bag.length === 0) {
+          html += `<div class="detail-empty">Túi đồ đang trống, chưa có vật phẩm để bán.</div>`;
+        } else {
+          html += `<div class="shop-grid">`;
+          for (const it of this.game.inv.bag) {
+            const def = ITEMS[it.defId];
+            if (!def) continue;
+            const unitSell = getEffectiveItemSellValue(it, false);
+            const tInfo = getTierBadge(def);
+            const enhTxt = it.enhanceLevel > 0 ? ` +${it.enhanceLevel}` : "";
+            const qtyTxt = it.qty > 1 ? ` · x${it.qty}` : "";
+            html += `
+              <div class="shop-item rarity-${def.rarity}" data-review-uid="${it.uid}" style="border-color:${RARITY_INFO[def.rarity].color}">
+                <div class="shop-item-top">
+                  <canvas class="px-item-icon" width="32" height="32" data-icon-def="${def.id}" data-icon-enh="${it.enhanceLevel}"></canvas>
+                  <div>
+                    <div style="color:${RARITY_INFO[def.rarity].color};font-weight:700">
+                      <span class="tier-pill" style="color:${tInfo.color};background:${tInfo.bg}">${tInfo.badge}</span>
+                      ${def.name}${enhTxt}
+                    </div>
+                    <div class="shop-desc">Giá thu mua: ${unitSell}G${qtyTxt}</div>
+                  </div>
+                </div>
+                <div class="shop-item-foot">
+                  <span class="shop-owned">Trong túi: ${it.qty}</span>
+                  <button class="px-btn sm ${unitSell > 0 ? "warn" : "disabled"}" data-sell-uid="${it.uid}">Bán 1 · +${unitSell}G</button>
+                </div>
+              </div>
+            `;
+          }
+          html += `</div>`;
+        }
+      }
     }
 
     // Quests offered by this NPC
@@ -316,21 +602,30 @@ export class DialogueModalUI {
       el.addEventListener("click", () => {
         const defId = (el as HTMLElement).dataset.buy!;
         const def = ITEMS[defId];
-        if (!def || !def.buyPrice) return;
-        if (this.game.inv.gold < def.buyPrice) {
+        const ov = getItemCatalogOverride(defId);
+        if (!def || ov?.enabled === false) {
+          sfx.playForgeFail();
+          this.game.uiToast("Vật phẩm này hiện tạm ngừng bán.", "warn");
+          return;
+        }
+        const buyPrice = getEffectiveBuyPrice(def, ov);
+        if (buyPrice === null) return;
+        if (this.game.inv.gold < buyPrice) {
           sfx.playForgeFail();
           this.game.uiToast("Không đủ Vàng!", "warn");
           return;
         }
         if (!this.game.inv.addItem(defId, 1, 0)) {
+          sfx.playForgeFail();
           this.game.uiToast(
             `Túi đồ đã đầy (${this.game.inv.bag.length}/${this.game.inv.bagCapacity})! Hãy mua Balo lớn hơn hoặc cất vào Rương Cá Nhân!`,
             "warn"
           );
           return;
         }
-        this.game.inv.gold -= def.buyPrice;
+        this.game.inv.gold -= buyPrice;
         sfx.playBuy();
+        this.game.saveGame(false);
         this.game.uiToast(`Đã mua ${def.name}!`, "good");
         this.game.refreshHud();
         this.render();
@@ -341,6 +636,52 @@ export class DialogueModalUI {
       el.addEventListener("click", () => {
         sfx.playUiClick();
         this.game.setModal("inventory", { quickSell: true });
+      });
+    });
+
+    this.bodyEl.querySelectorAll("[data-action='toggle-shop-sell']").forEach((el) => {
+      el.addEventListener("click", () => {
+        sfx.playUiClick();
+        this.shopSellView = !this.shopSellView;
+        this.render();
+      });
+    });
+
+    this.bodyEl.querySelectorAll("[data-sell-uid]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const uid = (el as HTMLElement).dataset.sellUid;
+        if (!uid) return;
+        const found = this.game.inv.findByUid(uid);
+        if (!found || found.location !== "bag") return;
+        const item = found.item;
+        const def = ITEMS[item.defId];
+        if (!def) return;
+        const unitSell = getEffectiveItemSellValue(item, false);
+        if (unitSell <= 0) {
+          sfx.playForgeFail();
+          this.game.uiToast("Vật phẩm này hiện không có giá bán (0G).", "warn");
+          return;
+        }
+        const baseGained = this.game.inv.sellBagItem(uid);
+        if (baseGained > 0) {
+          if (baseGained !== unitSell) {
+            this.game.inv.gold = Math.max(0, this.game.inv.gold + (unitSell - baseGained));
+          }
+        } else {
+          const idx = this.game.inv.bag.findIndex((b) => b.uid === uid);
+          if (idx < 0) return;
+          this.game.inv.gold += unitSell;
+          if (this.game.inv.bag[idx].qty > 1) {
+            this.game.inv.bag[idx].qty -= 1;
+          } else {
+            this.game.inv.bag.splice(idx, 1);
+          }
+        }
+        sfx.playBuy();
+        this.game.saveGame(false);
+        this.game.refreshHud();
+        this.game.uiToast(`Đã bán ${def.name}, nhận +${unitSell} G!`, "good");
+        this.render();
       });
     });
 
@@ -360,15 +701,53 @@ export class DialogueModalUI {
     this.bodyEl.querySelectorAll("[data-turnin]").forEach((el) => {
       el.addEventListener("click", () => {
         const qid = (el as HTMLElement).dataset.turnin!;
+        const qDef = getQuestDef(qid);
+        if (!qDef || this.game.quests.getState(qid) !== "completable") return;
+
+        const plannedRewardItems: { defId: string; qty: number }[] = [
+          ...(qDef.rewards.items ?? []).map((ri) => ({ ...ri })),
+          ...(qDef.rewards.classRewards ?? []).map((key) => ({
+            defId: resolveClassReward(this.game.player.classId, key),
+            qty: 1,
+          })),
+        ];
+
+        if (!this._canFitQuestRewards(plannedRewardItems)) {
+          sfx.playForgeFail();
+          this.game.uiToast(
+            `Túi đồ (${this.game.inv.bag.length}/${this.game.inv.bagCapacity}) và Rương Cá Nhân (${this.game.inv.stash.length}/${MAX_STASH_SLOTS}) đều đã đầy! Hãy dọn ít nhất 1 ô trống trước khi trả nhiệm vụ.`,
+            "warn"
+          );
+          return;
+        }
+
         const reward = this.game.quests.turnInQuest(qid, this.game.player.classId);
         if (!reward) return;
         this.game.inv.gold += reward.gold;
+        let movedToStash = false;
         for (const ri of reward.items) {
-          this.game.inv.addItem(ri.defId, ri.qty, 0);
+          const def = ITEMS[ri.defId];
+          if (!def || ri.qty <= 0) continue;
+          if (def.category === "equipment") {
+            for (let i = 0; i < ri.qty; i++) {
+              if (!this.game.inv.addItem(ri.defId, 1, 0)) {
+                this._depositRewardToStash(ri.defId, 1);
+                movedToStash = true;
+              }
+            }
+          } else {
+            if (!this.game.inv.addItem(ri.defId, ri.qty, 0)) {
+              this._depositRewardToStash(ri.defId, ri.qty);
+              movedToStash = true;
+            }
+          }
         }
         this.game.gainXp(reward.xp);
         sfx.playLevelUp();
         this.game.uiToast(`Hoàn thành "${reward.quest.title}"! +${reward.gold}G, +${reward.xp} XP!`, "epic");
+        if (movedToStash) {
+          this.game.uiToast("📦 Túi đồ đầy — phần thưởng nhiệm vụ đã được chuyển vào Rương Cá Nhân!", "warn");
+        }
         const nextMainQuest = this.game.quests.acceptNextMainQuest(reward.quest.id);
         if (nextMainQuest) {
           this.game.uiToast(`Nhiệm vụ tiếp theo: ${nextMainQuest.title}. La bàn góc phải đang dẫn đường!`, "good");

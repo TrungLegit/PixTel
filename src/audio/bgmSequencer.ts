@@ -137,6 +137,11 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   },
 };
 
+export interface BgmSequencerOptions {
+  storage?: Pick<Storage, "getItem" | "setItem">;
+  contextFactory?: () => AudioContext | null;
+}
+
 export class BgmSequencer {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -145,9 +150,18 @@ export class BgmSequencer {
   private stepIdx = 0;
   private volume = 0.45;
   private muted = false;
+  private visibilityBound = false;
+  private readonly storage?: Pick<Storage, "getItem" | "setItem">;
+  private readonly contextFactory?: () => AudioContext | null;
   private listeners = new Set<(muted: boolean, volume: number, track: BgmTrackId | null) => void>();
 
-  constructor(private readonly storage?: Pick<Storage, "getItem" | "setItem">) {
+  constructor(storageOrOpts?: Pick<Storage, "getItem" | "setItem"> | BgmSequencerOptions) {
+    if (storageOrOpts && "getItem" in storageOrOpts) {
+      this.storage = storageOrOpts;
+    } else if (storageOrOpts) {
+      this.storage = storageOrOpts.storage;
+      this.contextFactory = storageOrOpts.contextFactory;
+    }
     this.loadSettings();
   }
 
@@ -205,6 +219,10 @@ export class BgmSequencer {
     return this.currentTrack;
   }
 
+  isPlaying(): boolean {
+    return this.timer !== null && this.isAudioRunning();
+  }
+
   setVolume(vol: number) {
     this.volume = Math.max(0, Math.min(1, vol));
     if (this.volume > 0 && this.muted) this.muted = false;
@@ -225,28 +243,141 @@ export class BgmSequencer {
     return this.muted;
   }
 
+  private isAudioRunning(): boolean {
+    return Boolean(this.ctx && this.masterGain && this.ctx.state === "running");
+  }
+
+  private ensurePlaybackStarted() {
+    if (!this.currentTrack || this.timer !== null) return;
+    if (!this.isAudioRunning()) return;
+    this.restartLoop();
+  }
+
+  private bindVisibilityHandler() {
+    if (
+      this.visibilityBound ||
+      typeof document === "undefined" ||
+      typeof document.addEventListener !== "function"
+    ) {
+      return;
+    }
+    this.visibilityBound = true;
+    document.addEventListener("visibilitychange", () => {
+      if (
+        document.visibilityState === "visible" &&
+        this.ctx &&
+        this.ctx.state !== "running" &&
+        this.ctx.state !== "closed" &&
+        typeof this.ctx.resume === "function"
+      ) {
+        const targetCtx = this.ctx;
+        void targetCtx
+          .resume()
+          .then(() => {
+            if (this.ctx === targetCtx && this.isAudioRunning()) {
+              this.ensurePlaybackStarted();
+            }
+          })
+          .catch(() => {});
+      }
+    });
+  }
+
+  private playSilentIosUnlockPulse() {
+    if (!this.ctx) return;
+    try {
+      if (typeof this.ctx.createBuffer !== "function" || typeof this.ctx.createBufferSource !== "function") {
+        return;
+      }
+      const buf = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 22050);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.ctx.destination);
+      src.start(0);
+    } catch {
+      // ignore
+    }
+  }
+
   unlock(sharedCtx?: AudioContext | null) {
     if (sharedCtx) {
-      this.ctx = sharedCtx;
-    } else if (!this.ctx && typeof window !== "undefined") {
-      const AudioCtor =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtor) {
-        try {
-          this.ctx = new AudioCtor();
-        } catch {
-          return;
+      if (this.ctx !== sharedCtx) {
+        if (this.masterGain) {
+          try {
+            this.masterGain.disconnect();
+          } catch {
+            // ignore
+          }
+          this.masterGain = null;
         }
+        this.ctx = sharedCtx;
+      }
+    } else {
+      if (this.ctx && this.ctx.state === "closed") {
+        if (this.masterGain) {
+          try {
+            this.masterGain.disconnect();
+          } catch {
+            // ignore
+          }
+        }
+        this.ctx = null;
+        this.masterGain = null;
+      }
+      if (!this.ctx) {
+        let created: AudioContext | null = null;
+        if (this.contextFactory) {
+          created = this.contextFactory();
+        } else if (typeof window !== "undefined") {
+          const AudioCtor =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          if (AudioCtor) {
+            try {
+              created = new AudioCtor();
+            } catch {
+              return;
+            }
+          }
+        }
+        if (!created) return;
+        this.ctx = created;
       }
     }
-    if (this.ctx && !this.masterGain) {
+
+    if (!this.ctx) return;
+    this.bindVisibilityHandler();
+
+    if (!this.masterGain) {
       this.masterGain = this.ctx.createGain();
       this.masterGain.connect(this.ctx.destination);
       this.applyMasterGain();
+      if (!sharedCtx) {
+        this.playSilentIosUnlockPulse();
+      }
     }
-    if (this.ctx && this.ctx.state === "suspended") {
-      void this.ctx.resume().catch(() => {});
+
+    const state = this.ctx.state as string;
+    if (state === "running") {
+      this.ensurePlaybackStarted();
+      return;
+    }
+
+    if (state !== "closed" && typeof this.ctx.resume === "function") {
+      const targetCtx = this.ctx;
+      const resumeRes = targetCtx.resume();
+      if (resumeRes && typeof resumeRes.then === "function") {
+        void resumeRes
+          .then(() => {
+            if (this.ctx === targetCtx && this.isAudioRunning()) {
+              this.ensurePlaybackStarted();
+            }
+          })
+          .catch(() => {});
+      }
+      if (this.isAudioRunning()) {
+        this.ensurePlaybackStarted();
+      }
     }
   }
 
@@ -261,10 +392,20 @@ export class BgmSequencer {
   }
 
   setTrack(track: BgmTrackId) {
-    if (this.currentTrack === track && this.timer !== null) return;
+    if (this.currentTrack === track) {
+      if (this.timer === null && this.isAudioRunning()) {
+        this.restartLoop();
+      }
+      return;
+    }
     this.currentTrack = track;
     this.stepIdx = 0;
-    this.restartLoop();
+    if (this.isAudioRunning()) {
+      this.restartLoop();
+    } else if (this.timer !== null) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
     this.notify();
   }
 
@@ -274,6 +415,7 @@ export class BgmSequencer {
       this.timer = null;
     }
     this.currentTrack = null;
+    this.stepIdx = 0;
     this.notify();
   }
 
@@ -286,6 +428,9 @@ export class BgmSequencer {
     const spec = BGM_TRACKS[this.currentTrack];
     const stepMs = Math.max(90, Math.round((60_000 / spec.bpm) / 2)); // 8th-note steps
     this.timer = setInterval(() => this.tickStep(spec), stepMs);
+    if (this.isAudioRunning()) {
+      this.tickStep(spec);
+    }
   }
 
   private tickStep(spec: BgmTrackSpec) {

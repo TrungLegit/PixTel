@@ -62,6 +62,9 @@ export class GameGatewayClient {
   private retryCount = 0;
   private retryAfterMs = 0;
   private desired = false;
+  private hasConnectedOnce = false;
+  private lastGatewayError = "";
+  private lastGatewayErrorAt = 0;
   private token = "";
   private server: GameServerSummary | null = null;
   private pendingResolve: (() => void) | null = null;
@@ -123,6 +126,9 @@ export class GameGatewayClient {
     this.mapId = mapId;
     this.token = accessToken;
     this.desired = true;
+    this.hasConnectedOnce = false;
+    this.retryCount = 0;
+    this.retryAfterMs = 0;
     try {
       localStorage.setItem(LAST_SERVER_KEY, serverId);
     } catch {
@@ -156,6 +162,11 @@ export class GameGatewayClient {
 
   disconnect() {
     this.desired = false;
+    this.hasConnectedOnce = false;
+    this.retryCount = 0;
+    this.retryAfterMs = 0;
+    this.lastGatewayError = "";
+    this.lastGatewayErrorAt = 0;
     this.token = "";
     this.instanceId = "";
     this.server = null;
@@ -200,6 +211,20 @@ export class GameGatewayClient {
     return payload;
   }
 
+  private isFatalGatewayError(message: string): boolean {
+    const lower = message.toLowerCase();
+    return (
+      lower.includes("protocol") ||
+      lower.includes("tạm khóa") ||
+      lower.includes("khóa vĩnh viễn") ||
+      lower.includes("hết hạn") ||
+      lower.includes("token đăng nhập không hợp lệ") ||
+      lower.includes("không tìm thấy hồ sơ") ||
+      lower.includes("máy chủ hoặc bản đồ không hợp lệ") ||
+      lower.includes("supabase auth")
+    );
+  }
+
   private openSocket() {
     if (!this.desired) return;
     let socket: WebSocketLike;
@@ -210,7 +235,10 @@ export class GameGatewayClient {
       return;
     }
     this.socket = socket;
+    this.lastGatewayError = "";
+    this.lastGatewayErrorAt = 0;
     socket.onopen = () => {
+      if (this.socket !== socket || !this.desired) return;
       const join: WsClientToServerMsg = {
         op: "gateway_join",
         protocolVersion: WS_PROTOCOL_VERSION,
@@ -221,6 +249,7 @@ export class GameGatewayClient {
       socket.send(JSON.stringify(join));
     };
     socket.onmessage = (event) => {
+      if (this.socket && this.socket !== socket) return;
       let message: WsServerToClientMsg;
       try {
         message = JSON.parse(String(event.data)) as WsServerToClientMsg;
@@ -236,7 +265,11 @@ export class GameGatewayClient {
         this.mapId = message.mapId;
         this.instanceId = message.instanceId;
         this.server = message.server;
+        this.hasConnectedOnce = true;
         this.retryCount = 0;
+        this.retryAfterMs = 0;
+        this.lastGatewayError = "";
+        this.lastGatewayErrorAt = 0;
         this.setStatus("connected", `Đã kết nối ${message.server.name}.`);
         this.callbacks.onReady(message.server, message.mapId, message.instanceId, message.players, message.messages);
         this.pendingResolve?.();
@@ -260,26 +293,81 @@ export class GameGatewayClient {
         this.callbacks.onKicked?.(message.reason);
         this.failConnection(message.reason);
       } else if (message.op === "gateway_error" || message.op === "error") {
+        this.lastGatewayError = message.message;
+        this.lastGatewayErrorAt = Date.now();
         this.callbacks.onError(message.message);
-        if (this.status !== "connected") this.failConnection(message.message);
+        if (this.status !== "connected") {
+          if (!this.hasConnectedOnce || this.isFatalGatewayError(message.message)) {
+            this.failConnection(message.message);
+          } else {
+            socket.close();
+          }
+        }
       } else if (message.op === "server_shutdown") {
         this.retryAfterMs = Math.max(0, message.retryAfterMs);
         socket.close();
       }
     };
     socket.onerror = () => {
-      this.setStatus("connecting", "Đang đánh thức máy chủ, vui lòng chờ ~30–60 giây.");
+      if (this.socket && this.socket !== socket) return;
+      if (!this.desired) return;
+      this.setStatus(
+        "connecting",
+        this.hasConnectedOnce
+          ? "Mất kết nối máy chủ — đang tự động kết nối lại..."
+          : "Đang đánh thức máy chủ, vui lòng chờ ~30–60 giây."
+      );
     };
-    socket.onclose = () => {
+    socket.onclose = (event) => {
+      if (this.socket && this.socket !== socket) return;
       if (this.socket === socket) this.socket = null;
-      if (this.desired) this.scheduleReconnect();
+      if (!this.desired) return;
+
+      const closeEv = event as { code?: unknown; reason?: unknown } | undefined;
+      const closeCode = typeof closeEv?.code === "number" ? closeEv.code : 0;
+      const closeReason = typeof closeEv?.reason === "string" ? closeEv.reason.trim() : "";
+
+      if (closeCode === 4001) {
+        const supersededMsg = "Phiên Gateway đã được chuyển sang kết nối mới.";
+        const recentlyNotified =
+          this.lastGatewayError !== "" && Date.now() - this.lastGatewayErrorAt < 2_000;
+        this.desired = false;
+        this.hasConnectedOnce = false;
+        this.instanceId = "";
+        this.server = null;
+        this.retryCount = 0;
+        this.retryAfterMs = 0;
+        if (this.retryTimer !== null) {
+          clearTimeout(this.retryTimer);
+          this.retryTimer = null;
+        }
+        if (!recentlyNotified) {
+          this.callbacks.onError(supersededMsg);
+        }
+        this.lastGatewayError = "";
+        this.lastGatewayErrorAt = 0;
+        this.setStatus("offline", supersededMsg);
+        this.pendingReject?.(new Error(closeReason || supersededMsg));
+        this.pendingResolve = null;
+        this.pendingReject = null;
+        return;
+      }
+
+      if (closeCode === 4003) {
+        this.failConnection(closeReason || "Kết nối Gateway đã bị đóng bởi máy chủ.");
+        return;
+      }
+
+      this.scheduleReconnect();
     };
   }
 
   private scheduleReconnect() {
     if (!this.desired || this.retryTimer !== null) return;
-    if (this.retryCount >= 12) {
-      this.failConnection(`Không thể kết nối máy chủ (${this.wsUrl}) sau nhiều lần thử.`);
+    if (!this.hasConnectedOnce && this.retryCount >= 12) {
+      this.failConnection(
+        `Không thể kết nối máy chủ (${this.wsUrl ?? getWsBase()}) sau nhiều lần thử.`
+      );
       return;
     }
     const delay = Math.max(
@@ -288,7 +376,12 @@ export class GameGatewayClient {
     ) + Math.floor(Math.random() * 1_000);
     this.retryCount += 1;
     this.retryAfterMs = 0;
-    this.setStatus("connecting", "Đang đánh thức máy chủ, vui lòng chờ ~30–60 giây.");
+    this.setStatus(
+      "connecting",
+      this.hasConnectedOnce
+        ? "Mất kết nối máy chủ — đang tự động kết nối lại..."
+        : "Đang đánh thức máy chủ, vui lòng chờ ~30–60 giây."
+    );
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
       this.openSocket();
@@ -297,12 +390,22 @@ export class GameGatewayClient {
 
   private failConnection(message: string) {
     this.desired = false;
+    this.hasConnectedOnce = false;
+    this.instanceId = "";
+    this.server = null;
+    this.retryCount = 0;
+    this.retryAfterMs = 0;
+    if (this.retryTimer !== null) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    const socket = this.socket;
+    this.socket = null;
     this.setStatus("error", message);
     this.pendingReject?.(new Error(message));
     this.pendingResolve = null;
     this.pendingReject = null;
-    this.socket?.close();
-    this.socket = null;
+    socket?.close();
   }
 
   private setStatus(status: GatewayConnectionStatus, detail: string) {

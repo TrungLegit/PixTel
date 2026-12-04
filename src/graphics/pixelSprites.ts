@@ -571,11 +571,19 @@ class PixelSpriteAtlas {
       this.enemies[id] = def.frames.map((f) => compileMatrix(f, def.pal));
     }
 
+    const wardenSprite = buildBossSprite("warden");
+    const rootSprite = buildBossSprite("root");
+    const amberSprite = buildBossSprite("amber");
+    const eraserSprite = buildBossSprite("eraser");
     this.bosses = {
-      boss_xing_warden: buildBossSprite("warden"),
-      boss_blight_root: buildBossSprite("root"),
-      boss_gilded_null: buildBossSprite("amber"),
-      boss_the_eraser: buildBossSprite("eraser"),
+      boss_xing_warden: wardenSprite,
+      boss_beach_warden: wardenSprite,
+      boss_blight_root: rootSprite,
+      boss_marsh_blight: rootSprite,
+      boss_gilded_null: amberSprite,
+      boss_ice_cave_null: amberSprite,
+      boss_volcano_null: amberSprite,
+      boss_the_eraser: eraserSprite,
     };
 
     this.summons = buildPa1SummonCompiledMap();

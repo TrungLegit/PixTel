@@ -1,5 +1,5 @@
-import { MAP_REGISTRY } from "./maps";
-import type { BiomeId } from "./types";
+import { EXPANSION_MAPS, MAP_REGISTRY } from "./maps";
+import type { MapId } from "./types";
 
 export interface DropTableEntry {
   itemId: string;
@@ -510,18 +510,150 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
       { itemId: "wpn_singularity_cannon", chance: 0.45, enhanceLevel: 3 },
     ],
   },
+
+  // === EXPANSION MAP BOSSES (BEACH, MARSH, VOLCANO, ICE CAVE) ===
+  boss_beach_warden: {
+    guaranteed: [
+      { itemId: "mat_warden_crest", chance: 1, minQty: 1, maxQty: 1 },
+      { itemId: "mat_prism_shard", chance: 1, minQty: 2, maxQty: 3 },
+      { itemId: "mat_pigment_wind", chance: 1, minQty: 1, maxQty: 2 },
+      { itemId: "mat_iron_ore", chance: 1, minQty: 2, maxQty: 4 },
+      { itemId: "pot_hp", chance: 1, minQty: 2, maxQty: 3 },
+    ],
+    rolls: [
+      { itemId: "key_season_spring", chance: 0.65, minQty: 1, maxQty: 2 },
+      { itemId: "wpn_warden_cleaver", chance: 0.45, enhanceLevel: 1 },
+      { itemId: "exo_wpn_venom_claws", chance: 0.16, enhanceLevel: 1 },
+      { itemId: "acc_wind_feather", chance: 0.45, enhanceLevel: 1 },
+      { itemId: "acc_amulet_wind", chance: 0.5, enhanceLevel: 1 },
+      { itemId: "arm_meadow_mail", chance: 0.5, enhanceLevel: 1 },
+      { itemId: "hlm_meadow_crest", chance: 0.5, enhanceLevel: 1 },
+      { itemId: "bts_meadow_strider", chance: 0.5, enhanceLevel: 1 },
+      { itemId: "rng_breeze", chance: 0.45, enhanceLevel: 1 },
+      { itemId: "wpn_meadow_edge", chance: 0.35, enhanceLevel: 1 },
+      { itemId: "wpn_meadow_wand", chance: 0.35, enhanceLevel: 1 },
+      { itemId: "wpn_leaf_daggers", chance: 0.35, enhanceLevel: 1 },
+      { itemId: "wpn_volt_blaster", chance: 0.35, enhanceLevel: 1 },
+      { itemId: "cs_mirage_vial", chance: 0.35 },
+    ],
+  },
+  boss_marsh_blight: {
+    guaranteed: [
+      { itemId: "mat_crystal_heart", chance: 1, minQty: 1, maxQty: 1 },
+      { itemId: "mat_ancient_sap", chance: 1, minQty: 3, maxQty: 5 },
+      { itemId: "mat_quartz_shard", chance: 1, minQty: 2, maxQty: 4 },
+      { itemId: "mat_prism_shard", chance: 1, minQty: 3, maxQty: 4 },
+      { itemId: "mat_pigment_green", chance: 1, minQty: 1, maxQty: 2 },
+      { itemId: "pot_hp_greater", chance: 1, minQty: 2, maxQty: 3 },
+    ],
+    rolls: [
+      { itemId: "key_season_winter", chance: 0.65, minQty: 1, maxQty: 1 },
+      { itemId: "key_season_spring", chance: 0.45, minQty: 1, maxQty: 1 },
+      { itemId: "chp_root_pulse", chance: 0.5, enhanceLevel: 1 },
+      { itemId: "mat_elder_core", chance: 0.45, minQty: 1, maxQty: 1 },
+      { itemId: "wp_spark_staff", chance: 0.32 },
+      { itemId: "ar_briar_cloak", chance: 0.35 },
+      { itemId: "hm_moss_hood", chance: 0.38 },
+      { itemId: "cs_mirage_vial", chance: 0.4 },
+      { itemId: "exo_wpn_venom_claws", chance: 0.16, enhanceLevel: 1 },
+      { itemId: "exo_helm_frost_gaze", chance: 0.15, enhanceLevel: 1 },
+      { itemId: "exo_helm_storm_crown", chance: 0.15, enhanceLevel: 1 },
+      { itemId: "hlm_quartz_visor", chance: 0.48, enhanceLevel: 1 },
+      { itemId: "arm_quartz_plate", chance: 0.48, enhanceLevel: 1 },
+      { itemId: "bts_quartz_greaves", chance: 0.45, enhanceLevel: 1 },
+      { itemId: "wpn_quartz_reaver", chance: 0.3, enhanceLevel: 1 },
+      { itemId: "wpn_chroma_scepter", chance: 0.3, enhanceLevel: 1 },
+      { itemId: "wpn_glitch_fangs", chance: 0.3, enhanceLevel: 1 },
+      { itemId: "wpn_pulse_carbine", chance: 0.3, enhanceLevel: 1 },
+    ],
+  },
+  boss_volcano_null: {
+    guaranteed: [
+      { itemId: "mat_amber_fang", chance: 1, minQty: 1, maxQty: 1 },
+      { itemId: "mat_eclipse_coal", chance: 1, minQty: 2, maxQty: 3 },
+      { itemId: "mat_amber_gem", chance: 1, minQty: 3, maxQty: 4 },
+      { itemId: "mat_prism_shard", chance: 1, minQty: 4, maxQty: 6 },
+      { itemId: "mat_pigment_red", chance: 1, minQty: 1, maxQty: 2 },
+      { itemId: "pot_hp_supreme", chance: 1, minQty: 2, maxQty: 3 },
+    ],
+    rolls: [
+      { itemId: "key_season_summer", chance: 0.7, minQty: 1, maxQty: 2 },
+      { itemId: "mat_blood_shard", chance: 0.55, minQty: 1, maxQty: 2 },
+      { itemId: "wp_forge_hammer", chance: 0.28 },
+      { itemId: "hm_ash_visor", chance: 0.34 },
+      { itemId: "ac_ember_crest", chance: 0.32 },
+      { itemId: "cs_fate_die", chance: 0.28 },
+      { itemId: "exo_wpn_phoenix_rod", chance: 0.16, enhanceLevel: 2 },
+      { itemId: "exo_wpn_rocket_barrage", chance: 0.16, enhanceLevel: 2 },
+      { itemId: "exo_armor_magma_core", chance: 0.16, enhanceLevel: 2 },
+      { itemId: "exo_boots_quake_stompers", chance: 0.16, enhanceLevel: 2 },
+      { itemId: "exo_acc_meteor_band", chance: 0.16, enhanceLevel: 2 },
+      { itemId: "wpn_amber_fury", chance: 0.5, enhanceLevel: 2 },
+      { itemId: "wpn_amber_staff", chance: 0.38, enhanceLevel: 2 },
+      { itemId: "wpn_magma_fangs", chance: 0.38, enhanceLevel: 2 },
+      { itemId: "wpn_thermal_repeater", chance: 0.38, enhanceLevel: 2 },
+      { itemId: "hlm_amber_crown", chance: 0.52, enhanceLevel: 2 },
+      { itemId: "arm_amber_aegis", chance: 0.52, enhanceLevel: 2 },
+      { itemId: "bts_amber_treads", chance: 0.52, enhanceLevel: 2 },
+      { itemId: "rng_amber_heart", chance: 0.45, enhanceLevel: 2 },
+    ],
+  },
+  boss_ice_cave_null: {
+    guaranteed: [
+      { itemId: "mat_crystal_heart", chance: 1, minQty: 1, maxQty: 2 },
+      { itemId: "mat_void_prism", chance: 1, minQty: 3, maxQty: 4 },
+      { itemId: "mat_quartz_shard", chance: 1, minQty: 4, maxQty: 6 },
+      { itemId: "mat_prism_shard", chance: 1, minQty: 5, maxQty: 8 },
+      { itemId: "mat_pigment_cyan", chance: 1, minQty: 1, maxQty: 2 },
+      { itemId: "pot_hp_supreme", chance: 1, minQty: 2, maxQty: 3 },
+    ],
+    rolls: [
+      { itemId: "key_season_winter", chance: 0.55, minQty: 1, maxQty: 2 },
+      { itemId: "key_season_eclipse", chance: 0.72, minQty: 1, maxQty: 2 },
+      { itemId: "mat_meteor_shard", chance: 0.45, minQty: 1, maxQty: 1 },
+      { itemId: "mat_blood_shard", chance: 0.65, minQty: 1, maxQty: 2 },
+      { itemId: "pot_elixir_chroma", chance: 0.35 },
+      { itemId: "pot_overdrive_vial", chance: 0.35 },
+      { itemId: "exo_helm_frost_gaze", chance: 0.22, enhanceLevel: 2 },
+      { itemId: "exo_wpn_tesla_coilgun", chance: 0.18, enhanceLevel: 2 },
+      { itemId: "exo_wpn_thunder_halberd", chance: 0.18, enhanceLevel: 2 },
+      { itemId: "exo_armor_void_shroud", chance: 0.18, enhanceLevel: 3 },
+      { itemId: "exo_boots_blink_treads", chance: 0.2, enhanceLevel: 2 },
+      { itemId: "exo_acc_twin_prism", chance: 0.18, enhanceLevel: 3 },
+      { itemId: "hlm_prism_halo", chance: 0.45, enhanceLevel: 2 },
+      { itemId: "arm_prism_mantle", chance: 0.45, enhanceLevel: 2 },
+      { itemId: "bts_void_walkers", chance: 0.45, enhanceLevel: 2 },
+      { itemId: "acc_grimoire_arcane", chance: 0.45, enhanceLevel: 2 },
+      { itemId: "wpn_void_scythe", chance: 0.4, enhanceLevel: 2 },
+      { itemId: "wpn_astral_scepter", chance: 0.32, enhanceLevel: 2 },
+      { itemId: "wpn_quantum_blades", chance: 0.32, enhanceLevel: 2 },
+      { itemId: "wpn_singularity_cannon", chance: 0.32, enhanceLevel: 2 },
+      { itemId: "cs_fate_die", chance: 0.4 },
+    ],
+  },
 };
 
-export const MAP_ENEMY_DROP_TABLES: Record<BiomeId, Record<string, EnemyDropTable>> = {
+export const MAP_ENEMY_DROP_TABLES: Record<MapId, Record<string, EnemyDropTable>> = {
   town: {},
   meadow: {},
   quartz: {},
   amber: {},
   ruins: {},
+  marsh: {},
+  beach: {},
+  ice_cave: {},
+  volcano: {},
 };
 
 for (const map of Object.values(MAP_REGISTRY)) {
-  for (const enemyId of map.enemyIds) {
+  for (const enemyId of [...map.enemyIds, ...map.bossIds]) {
+    const table = ENEMY_DROP_TABLES[enemyId];
+    if (table) MAP_ENEMY_DROP_TABLES[map.id][enemyId] = table;
+  }
+}
+
+for (const map of Object.values(EXPANSION_MAPS)) {
+  for (const enemyId of [...map.enemyIds, ...map.bossIds]) {
     const table = ENEMY_DROP_TABLES[enemyId];
     if (table) MAP_ENEMY_DROP_TABLES[map.id][enemyId] = table;
   }
@@ -534,8 +666,8 @@ export interface RolledDrop {
 }
 
 /** Rolls drops only when the enemy is registered for the supplied map. */
-export function rollEnemyDropTable(enemyId: string, mapId?: BiomeId): RolledDrop[] {
-  const table = mapId ? MAP_ENEMY_DROP_TABLES[mapId][enemyId] : ENEMY_DROP_TABLES[enemyId];
+export function rollEnemyDropTable(enemyId: string, mapId?: MapId): RolledDrop[] {
+  const table = mapId ? MAP_ENEMY_DROP_TABLES[mapId]?.[enemyId] : ENEMY_DROP_TABLES[enemyId];
   if (!table) return [];
   const out: RolledDrop[] = [];
 

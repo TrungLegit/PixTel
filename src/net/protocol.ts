@@ -5,6 +5,7 @@ import type {
   ElementType,
   EquipSlot,
   InfusableElement,
+  MapId,
 } from "../data/types";
 import type { HeroAnimState, HeroAttackKind } from "../graphics/paperDoll";
 import type { EnemyAnimKind, PlayerHitStyle } from "../world/entities";
@@ -76,6 +77,7 @@ export interface PlayerNetSnapshot {
   facingDir: FacingDir;
   aimAngle: number;
   downed?: boolean;
+  mapId?: MapId;
   title?: string;
   aura?: string;
   animState: HeroAnimState;
@@ -141,6 +143,7 @@ export type NetGamePacket =
       type: "welcome";
       hostId: string;
       roomCode: string;
+      mapId?: MapId;
       waypoints: string[];
       openedChests: string[];
       players: PlayerNetSnapshot[];
@@ -150,6 +153,7 @@ export type NetGamePacket =
     }
   | {
       type: "player_state";
+      mapId?: MapId;
       player: PlayerNetSnapshot;
     }
   | {
@@ -167,6 +171,7 @@ export type NetGamePacket =
     }
   | {
       type: "world_state";
+      mapId?: MapId;
       enemies: EnemyNetSnapshot[];
       totems: TotemNetSnapshot[];
       bossLock: ActiveBossLock | null;

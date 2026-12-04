@@ -8,6 +8,7 @@ import { rollEnemyDropTable } from "./data/lootTables";
 import {
   canEnterMap,
   EXPANSION_MAPS,
+  getBossArenaForMap,
   getMapEntryWarning,
   MAP_CATALOG,
   MAP_REGISTRY,
@@ -23,7 +24,6 @@ import {
 } from "./data/progression";
 import {
   BIOME_CONFIGS,
-  BOSS_ARENAS,
   CHROMA_RAINBOW,
   CLASS_ALTAR_POS,
   GACHA_ALTAR_POS,
@@ -262,6 +262,7 @@ export class PixTelOpenWorldGame {
   private netPlayerTimer = 0;
   private netWorldTimer = 0;
   private gatewayPresenceTimer = 0;
+  private _coopMapTransitioning = false;
   private readonly reviveCooldowns = new Map<string, number>();
   downedTimer = 0;
 
@@ -1388,7 +1389,11 @@ export class PixTelOpenWorldGame {
   mobileUpdateAttackAim(angle: number) {
     if (this.player.downed) return;
     this.player.aimAngle = angle;
-    this.player.facing = Math.cos(angle) < 0 ? -1 : 1;
+    const cx = Math.cos(angle);
+    const sy = Math.sin(angle);
+    this.player.facing = cx < 0 ? -1 : 1;
+    this.player.facingDir =
+      Math.abs(cx) >= Math.abs(sy) ? (cx < 0 ? "left" : "right") : sy < 0 ? "up" : "down";
   }
 
   mobileEndAttack() {
@@ -1590,6 +1595,7 @@ export class PixTelOpenWorldGame {
       facingDir: p.facingDir,
       aimAngle: Math.round(p.aimAngle * 100) / 100,
       downed: p.downed === true,
+      mapId: this.currentMapId,
       title: this.selectedTitle,
       aura: this.selectedAura,
       animState,
@@ -1676,6 +1682,7 @@ export class PixTelOpenWorldGame {
         type: "welcome",
         hostId: this.coop.localId,
         roomCode: this.coop.roomCode,
+        mapId: this.currentMapId,
         waypoints: Array.from(this.colorSys.unlockedWaypoints),
         openedChests: this.spawner.getOpenedChestIds(),
         players: allPlayers,
@@ -1691,6 +1698,109 @@ export class PixTelOpenWorldGame {
       },
       targetId
     );
+  }
+
+  private _findSafeWalkableSpot(
+    prefX: number,
+    prefY: number,
+    fallbackX: number,
+    fallbackY: number
+  ): { x: number; y: number } {
+    const r = this.player?.radius ?? 5.5;
+    const isOk = (cx: number, cy: number) =>
+      Number.isFinite(cx) &&
+      Number.isFinite(cy) &&
+      cx >= 24 &&
+      cy >= 24 &&
+      cx <= WORLD_W - 24 &&
+      cy <= WORLD_H - 24 &&
+      !this.world.isBlocked(cx, cy, r);
+    const candidates: [number, number][] = [
+      [prefX + 16, prefY + 4],
+      [prefX - 16, prefY + 4],
+      [prefX, prefY + 16],
+      [prefX, prefY - 16],
+      [prefX, prefY],
+      [fallbackX, fallbackY],
+      [fallbackX + 16, fallbackY],
+      [fallbackX - 16, fallbackY],
+      [fallbackX, fallbackY + 16],
+      [fallbackX, fallbackY - 16],
+    ];
+    for (const [cx, cy] of candidates) {
+      if (isOk(cx, cy)) return { x: cx, y: cy };
+    }
+    return { x: fallbackX, y: fallbackY };
+  }
+
+  private _syncCoopGuestMap(hostMapId?: MapId, targetX?: number, targetY?: number): boolean {
+    if (!this.coop.isConnected || this.coop.isHost || this._coopMapTransitioning) return false;
+    if (!hostMapId || !Object.prototype.hasOwnProperty.call(MAP_CATALOG, hostMapId)) return false;
+    if (hostMapId === this.currentMapId) return false;
+    const targetWorldId: ExpansionMapId | null = isExpansionMapId(hostMapId) ? hostMapId : null;
+    if (this.world.mapId === targetWorldId) return false;
+
+    this._coopMapTransitioning = true;
+    try {
+      this.openedChestsByMap.set(this.currentMapId, new Set(this.spawner.getOpenedChestIds()));
+
+      let mapSpawnX: number;
+      let mapSpawnY: number;
+      let respawnWpId: string;
+      if (targetWorldId) {
+        const expMap = EXPANSION_MAPS[targetWorldId];
+        const unlocked = this.unlockedMapWaypointsByMap.get(targetWorldId) ?? new Set<string>();
+        unlocked.add(expMap.respawnWaypointId);
+        this.unlockedMapWaypointsByMap.set(targetWorldId, unlocked);
+        this.world = new WorldMap(targetWorldId);
+        mapSpawnX = expMap.spawnPoint.tx * TILE_SIZE + 8;
+        mapSpawnY = expMap.spawnPoint.ty * TILE_SIZE + 8;
+        respawnWpId = expMap.respawnWaypointId;
+      } else {
+        this.world = new WorldMap();
+        const wp = WAYPOINTS.find((w) => w.biome === hostMapId) ?? WAYPOINTS[0];
+        mapSpawnX = wp.tx * TILE_SIZE + 8;
+        mapSpawnY = (wp.ty + 1) * TILE_SIZE + 8;
+        respawnWpId = wp.id;
+      }
+
+      this.spawner.reset(
+        Array.from(this.openedChestsByMap.get(hostMapId) ?? []),
+        Array.from(this.colorSys.unlockedWaypoints),
+        hostMapId,
+        this.defeatedBossIds
+      );
+      this.projectiles.length = 0;
+      this.activeBossLock = null;
+      this.player.dashing = 0;
+      this.player.respawnWaypointId = respawnWpId;
+
+      const hasValidTarget =
+        targetX !== undefined &&
+        targetY !== undefined &&
+        Number.isFinite(targetX) &&
+        Number.isFinite(targetY);
+      const shouldUseTarget =
+        hasValidTarget &&
+        (!targetWorldId ? hostMapId === "town" || !this.world.isInSafeTown(targetX, targetY) : true);
+      const prefX = shouldUseTarget ? targetX! : mapSpawnX;
+      const prefY = shouldUseTarget ? targetY! : mapSpawnY;
+      const spot = this._findSafeWalkableSpot(prefX, prefY, mapSpawnX, mapSpawnY);
+      this.player.x = spot.x;
+      this.player.y = spot.y;
+
+      this._markMapDiscovered(hostMapId);
+      this._syncMapState();
+      this.colorSys.dirtyMapPixels = true;
+      this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
+      this._snapCamera();
+      if (this.gateway.status === "connected") {
+        this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+      }
+      return true;
+    } finally {
+      this._coopMapTransitioning = false;
+    }
   }
 
   private _upsertRemotePlayer(rawSnap: PlayerNetSnapshot) {
@@ -1924,15 +2034,19 @@ export class PixTelOpenWorldGame {
 
     if (pkt.type === "welcome") {
       this.colorSys.loadUnlocked(pkt.waypoints);
-      this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
+      const hostSnap = pkt.players.find((pl) => pl.isHost);
+      const welcomeMapId = pkt.mapId ?? hostSnap?.mapId;
+      const syncedMap = this._syncCoopGuestMap(welcomeMapId, hostSnap?.x, hostSnap?.y);
+      if (!syncedMap) {
+        this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
+      }
       // Replace local enemy table cleanly on initial Guest join so UIDs match Host 1:1!
       this.spawner.enemies.length = 0;
       for (const pl of pkt.players) {
         this._upsertRemotePlayer(pl);
       }
       this._applyWorldStateFromHost(pkt.enemies, pkt.totems as never, pkt.bossLock);
-      const hostSnap = pkt.players.find((pl) => pl.isHost);
-      if (hostSnap && this.world.isInSafeTown(this.player.x, this.player.y)) {
+      if (!syncedMap && hostSnap && this.world.isInSafeTown(this.player.x, this.player.y)) {
         this.player.x = hostSnap.x + 16;
         this.player.y = hostSnap.y + 4;
         this._syncMapState();
@@ -1944,6 +2058,17 @@ export class PixTelOpenWorldGame {
 
     if (pkt.type === "player_state") {
       this._upsertRemotePlayer(pkt.player);
+      if (!this.coop.isHost && pkt.player.isHost) {
+        const syncedMap = this._syncCoopGuestMap(
+          pkt.mapId ?? pkt.player.mapId,
+          pkt.player.x,
+          pkt.player.y
+        );
+        if (syncedMap) {
+          this.spawner.enemies.length = 0;
+          this.ui.onHudUpdate();
+        }
+      }
       return;
     }
 
@@ -1969,7 +2094,17 @@ export class PixTelOpenWorldGame {
 
     if (pkt.type === "world_state") {
       if (!this.coop.isHost) {
+        const hostRemote = Array.from(this.remotePlayers.values()).find((r) => r.snap.isHost);
+        const targetX = hostRemote && pkt.mapId && hostRemote.snap.mapId === pkt.mapId ? hostRemote.snap.x : undefined;
+        const targetY = hostRemote && pkt.mapId && hostRemote.snap.mapId === pkt.mapId ? hostRemote.snap.y : undefined;
+        const syncedMap = this._syncCoopGuestMap(pkt.mapId, targetX, targetY);
+        if (syncedMap) {
+          this.spawner.enemies.length = 0;
+        }
         this._applyWorldStateFromHost(pkt.enemies, pkt.totems as never, pkt.bossLock);
+        if (syncedMap) {
+          this.ui.onHudUpdate();
+        }
       }
       return;
     }
@@ -2030,7 +2165,7 @@ export class PixTelOpenWorldGame {
         const [gMin, gMax] = edef.gold;
         const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
         this.spawner.spawnGoldLoot(pkt.x, pkt.y, gold);
-        const drops = rollEnemyDropTable(pkt.defId, this.currentBiome);
+        const drops = rollEnemyDropTable(pkt.defId, this.currentMapId);
         for (const d of drops) {
           this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
         }
@@ -2040,6 +2175,10 @@ export class PixTelOpenWorldGame {
       this.spawner.onEnemyRemoved(pkt.campId, this.vfx);
 
       if (pkt.isBoss) {
+        this.defeatedBossIds.add(pkt.defId);
+        if (isExpansionMapId(this.currentMapId)) {
+          this.defeatedBossIds.add(`${this.currentMapId}:${pkt.defId}`);
+        }
         this.stats.bossesDefeated += 1;
         if (this.activeBossLock?.bossUid === pkt.enemyUid) {
           this.activeBossLock = null;
@@ -2127,6 +2266,7 @@ export class PixTelOpenWorldGame {
       this.netPlayerTimer = 0;
       this.coop.send({
         type: "player_state",
+        mapId: this.currentMapId,
         player: this._buildLocalPlayerSnapshot(),
       });
     }
@@ -2137,6 +2277,7 @@ export class PixTelOpenWorldGame {
         this.netWorldTimer = 0;
         this.coop.send({
           type: "world_state",
+          mapId: this.currentMapId,
           enemies: this._buildEnemySnapshots(),
           totems: this.spawner.arenaTotems.map((t) => ({
             uid: t.uid,
@@ -2854,7 +2995,7 @@ export class PixTelOpenWorldGame {
   }
 
   triggerBossLock(boss: EnemyEntity) {
-    const arena = BOSS_ARENAS[boss.defId];
+    const arena = getBossArenaForMap(this.currentMapId, boss.defId, boss.homeX, boss.homeY);
     if (!arena) return;
     if (this.activeBossLock?.bossUid === boss.uid) return;
     const bossName = ENEMIES[boss.defId]?.name ?? "BOSS";
@@ -3007,17 +3148,19 @@ export class PixTelOpenWorldGame {
           y: enemy.y,
           label: ENEMIES[enemy.defId]?.name ?? objective.label,
         };
-      } else if (objective.targetId && BOSS_ARENAS[objective.targetId]) {
-        const arena = BOSS_ARENAS[objective.targetId];
-        target = { x: arena.cx, y: arena.cy, label: ENEMIES[objective.targetId]?.name ?? objective.label };
       } else if (objective.targetId) {
-        const camp = nearest(
-          WORLD_CAMPS.filter((item) => item.enemies.some((spawn) => spawn.typeId === objective.targetId)).map((item) => ({
-            x: item.tx * TILE_SIZE + 8,
-            y: item.ty * TILE_SIZE + 8,
-          }))
-        );
-        if (camp) target = { ...camp, label: objective.label };
+        const arena = getBossArenaForMap(this.currentMapId, objective.targetId);
+        if (arena) {
+          target = { x: arena.cx, y: arena.cy, label: ENEMIES[objective.targetId]?.name ?? objective.label };
+        } else if (!isExpansionMapId(this.currentMapId)) {
+          const camp = nearest(
+            WORLD_CAMPS.filter((item) => item.enemies.some((spawn) => spawn.typeId === objective.targetId)).map((item) => ({
+              x: item.tx * TILE_SIZE + 8,
+              y: item.ty * TILE_SIZE + 8,
+            }))
+          );
+          if (camp) target = { ...camp, label: objective.label };
+        }
       }
     }
 
@@ -3131,6 +3274,9 @@ export class PixTelOpenWorldGame {
       onBossLockTrigger: (boss) => this.triggerBossLock(boss),
       onBossDefeated: (enemy) => {
         const name = ENEMIES[enemy.defId]?.name ?? "BOSS";
+        if (isExpansionMapId(this.currentMapId)) {
+          this.defeatedBossIds.add(`${this.currentMapId}:${enemy.defId}`);
+        }
         if (this.activeBossLock?.bossUid === enemy.uid) {
           this.activeBossLock = null;
           this.ui.onToast(`🔓 Phong ấn Lãnh Địa [${name}] đã được giải trừ!`, "good");
@@ -3232,10 +3378,26 @@ export class PixTelOpenWorldGame {
     this.ui.onHudUpdate();
   }
 
+  getNearestDownedAlly(maxDist = 48): RemotePlayerRuntime | null {
+    if (!this.coop.isConnected || this.player.downed) return null;
+    let best: RemotePlayerRuntime | null = null;
+    let bestDist = maxDist;
+    for (const remote of this.remotePlayers.values()) {
+      if (!remote.snap.downed && remote.snap.hp > 0) continue;
+      const remoteWorldId =
+        remote.snap.mapId && isExpansionMapId(remote.snap.mapId) ? remote.snap.mapId : null;
+      if (remoteWorldId !== this.world.mapId) continue;
+      const dist = Math.hypot(remote.snap.x - this.player.x, remote.snap.y - this.player.y);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        best = remote;
+      }
+    }
+    return best;
+  }
+
   private _tryReviveNearby(): boolean {
-    const target = Array.from(this.remotePlayers.values())
-      .filter((remote) => remote.snap.downed || remote.snap.hp <= 0)
-      .find((remote) => Math.hypot(remote.snap.x - this.player.x, remote.snap.y - this.player.y) <= 42);
+    const target = this.getNearestDownedAlly(48);
     if (!target) return false;
     if (this.coop.isHost) {
       this._processReviveRequest(this.coop.localId, target.snap.id);
@@ -3254,7 +3416,7 @@ export class PixTelOpenWorldGame {
     const targetRemote = targetIsLocal ? null : this.remotePlayers.get(targetId);
     const target = targetIsLocal ? this.player : targetRemote?.snap;
     if (!target || (!target.downed && target.hp > 0)) return;
-    if (Math.hypot(target.x - reviver.x, target.y - reviver.y) > 42) return;
+    if (Math.hypot(target.x - reviver.x, target.y - reviver.y) > 48) return;
 
     const lastRevive = this.reviveCooldowns.get(reviverId) ?? -Infinity;
     if (this.time - lastRevive < 60) {
@@ -4634,14 +4796,16 @@ export class PixTelOpenWorldGame {
       const sy = Math.round(p.y - camY);
       const heroBleached = !this.colorSys.isWorldPosRestored(p.x, p.y);
       const isMovingNow =
-        this.keys.has("KeyW") ||
-        this.keys.has("KeyS") ||
-        this.keys.has("KeyA") ||
-        this.keys.has("KeyD") ||
-        this.keys.has("ArrowUp") ||
-        this.keys.has("ArrowDown") ||
-        this.keys.has("ArrowLeft") ||
-        this.keys.has("ArrowRight");
+        !p.downed &&
+        (Math.hypot(this.touchMoveX, this.touchMoveY) > 0.08 ||
+          this.keys.has("KeyW") ||
+          this.keys.has("KeyS") ||
+          this.keys.has("KeyA") ||
+          this.keys.has("KeyD") ||
+          this.keys.has("ArrowUp") ||
+          this.keys.has("ArrowDown") ||
+          this.keys.has("ArrowLeft") ||
+          this.keys.has("ArrowRight"));
       const heroAnim: HeroAnimState =
         p.stormTime > 0 || p.attackAnimTime > 0
           ? "attack"

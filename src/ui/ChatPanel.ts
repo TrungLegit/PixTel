@@ -39,7 +39,10 @@ export class ChatPanelUI {
   private readonly input: HTMLInputElement;
   private readonly recipient: HTMLInputElement;
   private readonly form: HTMLFormElement;
+  private readonly collapseBtn: HTMLButtonElement | null;
   private activeChannel: GatewayChatChannel = "world";
+  private collapsed = true;
+  private keyboardAdjusted = false;
   private readonly messages = new Map<GatewayChatChannel, GatewayChatMessage[]>();
   private readonly unread = new Set<GatewayChatChannel>();
 
@@ -52,6 +55,7 @@ export class ChatPanelUI {
     this.input = document.getElementById("game-chat-input") as HTMLInputElement;
     this.recipient = document.getElementById("game-chat-recipient") as HTMLInputElement;
     this.form = document.getElementById("game-chat-form") as HTMLFormElement;
+    this.collapseBtn = document.getElementById("game-chat-collapse") as HTMLButtonElement | null;
 
     this.root.querySelectorAll<HTMLButtonElement>("[data-chat-tab]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -62,17 +66,152 @@ export class ChatPanelUI {
         this.render();
       });
     });
-    document.getElementById("game-chat-collapse")?.addEventListener("click", (event) => {
+    this.collapseBtn?.addEventListener("click", (event) => {
       event.stopPropagation();
-      this.root.classList.toggle("collapsed");
+      this.collapsed = !this.collapsed;
+      this.syncCollapsedUi();
+      this.updateViewportOffset();
+    });
+    this.header.addEventListener("click", (event) => {
+      if ((event.target as HTMLElement).closest("button")) return;
+      if (this.collapsed) {
+        this.collapsed = false;
+        this.syncCollapsedUi();
+        this.updateViewportOffset();
+      }
     });
     this.form.addEventListener("submit", (event) => {
       event.preventDefault();
       this.sendMessage();
     });
-    this.root.addEventListener("pointerdown", () => this.root.focus(), { passive: true });
+    const onFieldKeydown = (event: KeyboardEvent) => {
+      event.stopPropagation();
+      if (event.key === "Escape" || event.code === "Escape") {
+        event.preventDefault();
+        (event.currentTarget as HTMLElement).blur();
+        if (this.isCompactViewport()) {
+          this.collapsed = true;
+          this.syncCollapsedUi();
+        }
+        this.updateViewportOffset();
+      }
+    };
+    this.input.addEventListener("keydown", onFieldKeydown);
+    this.recipient.addEventListener("keydown", onFieldKeydown);
+    this.input.addEventListener("focus", () => this.updateViewportOffset());
+    this.recipient.addEventListener("focus", () => this.updateViewportOffset());
+    this.input.addEventListener("blur", () => {
+      window.setTimeout(() => this.updateViewportOffset(), 80);
+    });
+    this.recipient.addEventListener("blur", () => {
+      window.setTimeout(() => this.updateViewportOffset(), 80);
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.code !== "Enter") return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!this.isGameplayActive()) return;
+      const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (
+        activeTag === "INPUT" ||
+        activeTag === "TEXTAREA" ||
+        activeTag === "SELECT" ||
+        activeTag === "BUTTON"
+      ) {
+        return;
+      }
+      event.preventDefault();
+      this.collapsed = false;
+      this.syncCollapsedUi();
+      this.input.focus();
+      this.updateViewportOffset();
+    });
+
+    const vv = window.visualViewport;
+    if (vv) {
+      vv.addEventListener("resize", () => this.updateViewportOffset());
+      vv.addEventListener("scroll", () => this.updateViewportOffset());
+    }
+    window.addEventListener("resize", () => {
+      if (this.isCompactViewport() && !this.keyboardAdjusted) {
+        this.clearInlinePosition();
+      }
+      this.updateViewportOffset();
+    });
+
+    this.root.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (!(event.target as HTMLElement | null)?.closest("input, button, textarea, select")) {
+          this.root.focus();
+        }
+      },
+      { passive: true }
+    );
     this.bindDrag();
+    this.syncCollapsedUi();
     this.render();
+  }
+
+  private isCompactViewport(): boolean {
+    return (
+      window.innerWidth <= 960 ||
+      window.innerHeight <= 540 ||
+      Boolean(window.matchMedia?.("(pointer: coarse)").matches)
+    );
+  }
+
+  private isGameplayActive(): boolean {
+    if (!this.game.running || this.game.activeModal !== null) return false;
+    const homeScreen = document.getElementById("screen-home") ?? document.getElementById("home-screen");
+    if (homeScreen && !homeScreen.classList.contains("hidden")) return false;
+    const classScreen = document.getElementById("screen-class-select");
+    if (classScreen && !classScreen.classList.contains("hidden")) return false;
+    if (document.querySelector(".modal-backdrop:not(.hidden), .modal-overlay:not(.hidden)")) return false;
+    return true;
+  }
+
+  private clearInlinePosition() {
+    this.root.style.removeProperty("left");
+    this.root.style.removeProperty("top");
+    this.root.style.removeProperty("bottom");
+  }
+
+  private syncCollapsedUi() {
+    this.root.classList.toggle("collapsed", this.collapsed);
+    if (this.collapseBtn) {
+      this.collapseBtn.textContent = this.collapsed ? "+" : "−";
+      this.collapseBtn.setAttribute("aria-label", this.collapsed ? "Mở rộng chat" : "Thu gọn chat");
+      this.collapseBtn.setAttribute("aria-expanded", String(!this.collapsed));
+    }
+    if (this.isCompactViewport() && !this.keyboardAdjusted) {
+      this.clearInlinePosition();
+    }
+  }
+
+  private updateViewportOffset() {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const keyboardOpen = window.innerHeight - vv.height > 80;
+    if (!keyboardOpen || this.collapsed || !this.game.running) {
+      this.root.style.removeProperty("max-height");
+      if (this.keyboardAdjusted) {
+        this.keyboardAdjusted = false;
+        this.clearInlinePosition();
+      }
+      return;
+    }
+    const visibleTop = vv.offsetTop + 6;
+    const visibleBottom = vv.offsetTop + vv.height - 6;
+    const availH = Math.max(118, Math.round(vv.height - 12));
+    this.keyboardAdjusted = true;
+    this.root.style.maxHeight = `${availH}px`;
+    const rect = this.root.getBoundingClientRect();
+    if (rect.bottom > visibleBottom || rect.top < visibleTop) {
+      const targetTop = Math.max(visibleTop, visibleBottom - Math.min(rect.height || availH, availH));
+      this.root.style.top = `${Math.round(targetTop)}px`;
+      this.root.style.bottom = "auto";
+    }
   }
 
   setConnection(status: string, detail: string) {
@@ -82,6 +221,10 @@ export class ChatPanelUI {
       status === "connecting" || status === "error" ? detail || status : ""
     );
     this.root.classList.toggle("hidden", !this.game.running);
+    if (!this.game.running && (document.activeElement === this.input || document.activeElement === this.recipient)) {
+      (document.activeElement as HTMLElement).blur();
+    }
+    this.syncCollapsedUi();
   }
 
   refreshConnection() {
@@ -92,6 +235,10 @@ export class ChatPanelUI {
       status === "connecting" || status === "error" ? this.game.gateway.statusDetail : ""
     );
     this.root.classList.toggle("hidden", !this.game.running);
+    if (!this.game.running && (document.activeElement === this.input || document.activeElement === this.recipient)) {
+      (document.activeElement as HTMLElement).blur();
+    }
+    this.syncCollapsedUi();
   }
 
   receiveHistory(messages: GatewayChatMessage[]) {
@@ -247,6 +394,8 @@ export class ChatPanelUI {
         this.activeChannel = "whisper";
         this.recipient.value = message.senderName;
         this.unread.delete("whisper");
+        this.collapsed = false;
+        this.syncCollapsedUi();
         this.render();
         this.input.focus();
       });
@@ -265,7 +414,7 @@ export class ChatPanelUI {
     let originTop = 0;
     let dragging = false;
     this.header.addEventListener("pointerdown", (event) => {
-      if ((event.target as HTMLElement).closest("button")) return;
+      if (this.isCompactViewport() || (event.target as HTMLElement).closest("button")) return;
       const rect = this.root.getBoundingClientRect();
       startX = event.clientX;
       startY = event.clientY;

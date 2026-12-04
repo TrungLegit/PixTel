@@ -221,6 +221,7 @@ export class HomeScreenUI {
       if (state) {
         const labels = {
           idle: ["◇", "Chỉ lưu trong phiên"],
+          pending: ["◌", "Đang chờ đồng bộ save"],
           syncing: ["◌", "Đang đồng bộ save"],
           saved: ["✓", "Save đã đồng bộ"],
           offline: ["◌", "Đang đánh thức máy chủ / chờ mạng"],

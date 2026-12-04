@@ -3,8 +3,9 @@ import { ENEMIES } from "../data/enemies";
 import { GACHA_BANNERS } from "../data/gacha";
 import { CONSUMABLE_GROUP_LABELS, ITEMS, getTierBadge } from "../data/items";
 import { LORE_TABLETS } from "../data/lore";
+import { EXPANSION_MAPS } from "../data/maps";
 import { TRIAL_SHRINES } from "../data/progression";
-import type { ClassId } from "../data/types";
+import type { ClassId, ExpansionMapId } from "../data/types";
 import { getWeaponSkillForItem } from "../data/weaponSkills";
 import {
   BIOME_CONFIGS,
@@ -305,7 +306,12 @@ export class HudUI {
     document.getElementById("hud-xp-text")!.textContent = `XP ${p.xp}/${p.xpNext}`;
 
     document.getElementById("hud-gold")!.textContent = `${this.game.inv.gold} G`;
-    document.getElementById("hud-biome")!.textContent = `${biomeCfg.name} (${biomeCfg.levelRange})`;
+    const expMap = Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, this.game.currentMapId)
+      ? EXPANSION_MAPS[this.game.currentMapId as ExpansionMapId]
+      : null;
+    document.getElementById("hud-biome")!.textContent = expMap
+      ? `${expMap.name.toUpperCase()} (LV ${expMap.enemyLevelRange[0]}–${expMap.enemyLevelRange[1]})`
+      : `${biomeCfg.name} (${biomeCfg.levelRange})`;
     document.getElementById("hud-restore")!.textContent = `Màu: ${this.game.colorSys.getProgressPct()}% · Trụ ${this.game.colorSys.unlockedWaypoints.size}/${WAYPOINTS.length} · Bia Ký ${this.game.discoveredLore.size}/${LORE_TABLETS.length}`;
     const goalEl = document.getElementById("hud-goal-line");
     if (goalEl) {
@@ -415,17 +421,30 @@ export class HudUI {
         this.tutorialBannerEl.classList.remove("hidden");
         const needsWeaponForE = stepDef.id === "skill_e" && !wpn;
         this.tutorialBannerEl.classList.toggle("warn-step", needsWeaponForE);
-        const stepKey = `${this.game.tutorialStep}:${this.game.tutorialComboHits}:${Boolean(wpn)}`;
+        const isTouchUi = this.game.mobileMode;
+        const stepKey = `${this.game.tutorialStep}:${this.game.tutorialComboHits}:${Boolean(wpn)}:${isTouchUi}`;
         if (this.lastTutorialStepKey !== stepKey) {
           this.lastTutorialStepKey = stepKey;
           const extraCombo =
             stepDef.id === "combo3" ? ` (${Math.min(3, this.game.tutorialComboHits)}/3 nhịp)` : "";
+          const keyBadgeText = isTouchUi ? (stepDef.touchGoalText ?? stepDef.keyBadge) : stepDef.keyBadge;
           const descHtml =
             stepDef.id === "skill_e" && !wpn
-              ? `<span style="color:#ffe066;font-weight:700">📦 Mở Rương Tân Thủ [F] ngay cạnh Quảng Trường để nhận Vũ Khí, sau đó nhấn [E] (hoặc Chuột Phải) tung Kỹ Năng Vũ Khí!</span>`
+              ? `<span style="color:#ffe066;font-weight:700">📦 ${
+                  isTouchUi
+                    ? stepDef.touchInstruction ??
+                      "Mở Rương Tân Thủ bằng nút 🖐 [F] cạnh Quảng Trường để mặc Vũ Khí, rồi chạm ✦ [E]!"
+                    : "Mở Rương Tân Thủ [F] ngay cạnh Quảng Trường để nhận Vũ Khí, sau đó nhấn [E] (hoặc Chuột Phải) tung Kỹ Năng Vũ Khí!"
+                }</span>`
               : stepDef.id === "skill_e" && wpn
-                ? `<span style="color:#6effa8;font-weight:700">⚔ Đã trang bị Vũ Khí! Nhấn phím [E] (hoặc Chuột Phải) ngay bây giờ để tung Kỹ Năng Vũ Khí!</span>`
-                : stepDef.desc;
+                ? `<span style="color:#6effa8;font-weight:700">⚔ ${
+                    isTouchUi
+                      ? "Đã trang bị Vũ Khí! Chạm nút ✦ [E] bên phải ngay bây giờ để tung Kỹ Năng Vũ Khí!"
+                      : "Đã trang bị Vũ Khí! Nhấn phím [E] (hoặc Chuột Phải) ngay bây giờ để tung Kỹ Năng Vũ Khí!"
+                  }</span>`
+                : isTouchUi
+                  ? (stepDef.touchInstruction ?? stepDef.desc)
+                  : stepDef.desc;
           this.tutorialBannerEl.innerHTML = `
             <div class="tut-banner-head">
               <span class="tut-banner-step">🌱 TÂN THỦ · BƯỚC ${this.game.tutorialStep + 1}/${BEGINNER_PRACTICE_STEPS.length}</span>
@@ -435,7 +454,7 @@ export class HudUI {
               </div>
             </div>
             <div class="tut-banner-main">
-              <span class="tut-key-pill">${stepDef.keyBadge}</span>
+              <span class="tut-key-pill">${keyBadgeText}</span>
               <b>${stepDef.title}${extraCombo}</b>
             </div>
             <div class="tut-banner-desc">${descHtml}</div>
@@ -712,8 +731,15 @@ export class HudUI {
 
     // [F] Interact Prompt
     const promptEl = document.getElementById("interact-prompt")!;
+    const reviveAlly =
+      this.game.coop.isConnected && this.game.activeModal === null
+        ? this.game.getNearestDownedAlly()
+        : null;
     if (p.downed && this.game.coop.isConnected && this.game.activeModal === null) {
       promptEl.textContent = "ĐANG GỤC · ĐỒNG ĐỘI NHẤN [F] ĐỂ CỨU";
+      promptEl.classList.remove("hidden");
+    } else if (reviveAlly) {
+      promptEl.textContent = `🤝 [F] CỨU ${sanitizePlayerName(reviveAlly.snap.name, DEFAULT_HERO_NAME)}`;
       promptEl.classList.remove("hidden");
     } else if (this.game.nearestInteractable && this.game.activeModal === null) {
       promptEl.textContent = this.game.nearestInteractable.prompt;
@@ -804,8 +830,10 @@ export class HudUI {
     const span = 54;
     const ptx = this.game.player.x / TILE_SIZE;
     const pty = this.game.player.y / TILE_SIZE;
-    const sx0 = Math.max(0, Math.min(WORLD_COLS - span, Math.round(ptx - span / 2)));
-    const sy0 = Math.max(0, Math.min(WORLD_ROWS - span, Math.round(pty - span / 2)));
+    const mapCols = this.game.world.cols ?? WORLD_COLS;
+    const mapRows = this.game.world.rows ?? WORLD_ROWS;
+    const sx0 = Math.max(0, Math.min(mapCols - span, Math.round(ptx - span / 2)));
+    const sy0 = Math.max(0, Math.min(mapRows - span, Math.round(pty - span / 2)));
     const scale = w / span;
 
     ctx.drawImage(this.game.tileRenderer.overviewCanvas, sx0, sy0, span, span, 0, 0, w, h);
@@ -820,40 +848,97 @@ export class HudUI {
       ctx.fillRect(x, y, size, size);
     };
 
-    for (const wp of WAYPOINTS) {
-      const on = this.game.colorSys.unlockedWaypoints.has(wp.id);
-      plot(wp.tx, wp.ty, on ? "#38f2ff" : "#b4bcc9", 4);
-    }
-    for (const lore of LORE_TABLETS) {
-      if (!this.game.discoveredLore.has(lore.id)) {
-        plot(lore.tx, lore.ty, "#c266ff", 3);
+    const activeExpId =
+      this.game.world.mapId ??
+      (Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, this.game.currentMapId)
+        ? (this.game.currentMapId as ExpansionMapId)
+        : null);
+    const expMap = activeExpId ? EXPANSION_MAPS[activeExpId] : null;
+
+    if (expMap) {
+      for (const wp of expMap.waypoints) {
+        const on = this.game.isMapWaypointUnlocked(expMap.id, wp.id);
+        plot(wp.tx, wp.ty, on ? "#38f2ff" : "#b4bcc9", 4);
+      }
+      for (const portal of expMap.portals) {
+        plot(portal.x / TILE_SIZE, portal.y / TILE_SIZE, "#c266ff", 4);
+      }
+      for (const mine of expMap.mines) {
+        plot(mine.tx, mine.ty, "#5ef2ff", 2);
+      }
+      if (this.game.spawner.chests.length > 0) {
+        for (const ch of this.game.spawner.chests) {
+          if (ch.state !== "opened") {
+            plot(ch.x / TILE_SIZE, ch.y / TILE_SIZE, ch.state === "unlocked" ? "#ffe066" : "#ff6688", 3);
+          }
+        }
+      } else {
+        for (const ch of expMap.chests) {
+          plot(ch.tx, ch.ty, "#ffe066", 3);
+        }
+      }
+      for (const e of this.game.spawner.enemies) {
+        if (!e.isBoss && e.hp > 0) {
+          plot(e.x / TILE_SIZE, e.y / TILE_SIZE, "#ff9944", 2);
+        }
+      }
+      const activeBoss = this.game.spawner.enemies.find((e) => e.isBoss && e.hp > 0);
+      if (activeBoss) {
+        plot(activeBoss.x / TILE_SIZE, activeBoss.y / TILE_SIZE, "#ff3355", 5);
+      } else {
+        for (const bossId of expMap.bossIds) {
+          if (
+            this.game.defeatedBossIds.has(bossId) ||
+            this.game.defeatedBossIds.has(`${expMap.id}:${bossId}`)
+          ) {
+            continue;
+          }
+          const arena = expMap.bossArenas[bossId];
+          if (arena) plot(arena.cx / TILE_SIZE, arena.cy / TILE_SIZE, "#ff3355", 5);
+        }
+      }
+    } else {
+      for (const wp of WAYPOINTS) {
+        const on = this.game.colorSys.unlockedWaypoints.has(wp.id);
+        plot(wp.tx, wp.ty, on ? "#38f2ff" : "#b4bcc9", 4);
+      }
+      for (const lore of LORE_TABLETS) {
+        if (!this.game.discoveredLore.has(lore.id)) {
+          plot(lore.tx, lore.ty, "#c266ff", 3);
+        }
       }
       for (const trial of TRIAL_SHRINES) {
         if (trial.id === "trial_eraser_echo" && !this.game.getPostgameUnlocked()) continue;
         const complete = this.game.completedTrials.has(trial.id);
         plot(trial.tx, trial.ty, complete ? "#44ee88" : "#ffcc55", 3);
       }
-    }
-    for (const npc of TOWN_NPCS) {
-      const m = this.game.quests.getNpcMarker(npc.id);
-      plot(npc.tx, npc.ty, m === "?" ? "#44ee88" : m === "!" ? "#ffe066" : "#ffaa44", 3);
-    }
-    for (const camp of WORLD_CAMPS) {
-      const isBoss = camp.id.includes("boss");
-      if (isBoss) {
-        plot(camp.tx, camp.ty, "#ff3355", 5);
-      } else {
-        plot(camp.tx, camp.ty, "#ff9944", 2);
+      for (const npc of TOWN_NPCS) {
+        const m = this.game.quests.getNpcMarker(npc.id);
+        plot(npc.tx, npc.ty, m === "?" ? "#44ee88" : m === "!" ? "#ffe066" : "#ffaa44", 3);
       }
-    }
-    for (const ch of this.game.spawner.chests) {
-      if (ch.state !== "opened") {
-        plot(ch.x / TILE_SIZE, ch.y / TILE_SIZE, ch.state === "unlocked" ? "#ffe066" : "#ff6688", 3);
+      for (const camp of WORLD_CAMPS) {
+        const isBoss = camp.id.includes("boss");
+        if (isBoss) {
+          plot(camp.tx, camp.ty, "#ff3355", 5);
+        } else {
+          plot(camp.tx, camp.ty, "#ff9944", 2);
+        }
+      }
+      for (const ch of this.game.spawner.chests) {
+        if (ch.state !== "opened") {
+          plot(ch.x / TILE_SIZE, ch.y / TILE_SIZE, ch.state === "unlocked" ? "#ffe066" : "#ff6688", 3);
+        }
       }
     }
 
-    // Co-op teammates (green dots)
+    // Co-op teammates on the same world instance (green dots)
+    const myWorldId = this.game.world.mapId;
     for (const rp of this.game.remotePlayers.values()) {
+      const rpWorldId =
+        rp.snap.mapId && Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, rp.snap.mapId)
+          ? rp.snap.mapId
+          : null;
+      if (rpWorldId !== myWorldId) continue;
       plot(rp.renderX / TILE_SIZE, rp.renderY / TILE_SIZE, "#44ee88", 4);
     }
 

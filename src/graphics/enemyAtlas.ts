@@ -55,12 +55,23 @@ function ensureInit() {
 
 ensureInit();
 
+const ATLAS_ID_ALIASES: Record<string, string> = {
+  boss_marsh_blight: "boss_blight_root",
+  boss_beach_warden: "boss_xing_warden",
+  boss_ice_cave_null: "boss_gilded_null",
+  boss_volcano_null: "boss_gilded_null",
+};
+
+export function resolveCodixelEnemyId(defId: string): string {
+  return ATLAS_ID_ALIASES[defId] ?? defId;
+}
+
 export function hasCodixelEnemy(defId: string): boolean {
-  return Boolean(MONSTERS[defId]);
+  return Boolean(MONSTERS[resolveCodixelEnemyId(defId)]);
 }
 
 export function getCodixelEnemySize(defId: string): { w: number; h: number } | null {
-  const m = MONSTERS[defId];
+  const m = MONSTERS[resolveCodixelEnemyId(defId)];
   return m ? { w: m.w, h: m.h } : null;
 }
 
@@ -99,7 +110,8 @@ function selectMonsterFrame(
   dirKey: "front" | "back" | "left" | "right",
   meta: MonsterMeta
 ): { frame: AtlasFrame; isRollBall: boolean } {
-  const { defId, animKind, animProgress: u, walkTime, time, isMoving, uid } = opts;
+  const { defId: rawDefId, animKind, animProgress: u, walkTime, time, isMoving, uid } = opts;
+  const defId = resolveCodixelEnemyId(rawDefId);
 
   // Special attack silhouette frames
   if (defId === "null_slime" && animKind === "leap_slam" && u >= 0.72 && FRAMES["null_slime:slam"]) {
@@ -171,9 +183,10 @@ export function drawCodixelEnemy(
   opts: CodixelEnemyDrawOpts
 ): boolean {
   ensureInit();
-  if (!atlasReady || !atlasImg || !MONSTERS[opts.defId]) return false;
+  const resolvedId = resolveCodixelEnemyId(opts.defId);
+  if (!atlasReady || !atlasImg || !MONSTERS[resolvedId]) return false;
 
-  const meta = MONSTERS[opts.defId];
+  const meta = MONSTERS[resolvedId];
   const dirKey = opts.animKind === "rainbow_storm" ? "front" : dirToAtlasKey(opts.facingDir);
   const { frame: f, isRollBall } = selectMonsterFrame(opts, dirKey, meta);
   if (!f) return false;
@@ -193,7 +206,7 @@ export function drawCodixelEnemy(
   // Crisp 0-blur baseline motion (no sub-pixel rotation wobble on walk)
   if (meta.floating) {
     oy += Math.round(Math.sin(time * 4.8 + opts.uid) * 2.5);
-  } else if (opts.defId === "null_slime") {
+  } else if (resolvedId === "null_slime") {
     if (opts.isMoving) {
       const hop = Math.abs(Math.sin(walkTime * 5.6));
       oy -= Math.round(hop * 2.5);
@@ -425,8 +438,8 @@ export function drawCodixelEnemy(
           ? "rgba(255, 166, 56, 0.82)"
           : animKind === "void_barrage" ||
               animKind === "erase_cast" ||
-              opts.defId === "void_gatekeeper" ||
-              opts.defId === "boss_the_eraser"
+              resolvedId === "void_gatekeeper" ||
+              resolvedId === "boss_the_eraser"
             ? "rgba(216, 128, 255, 0.84)"
             : "rgba(120, 245, 255, 0.82)";
     ctx.fillRect(
@@ -441,9 +454,9 @@ export function drawCodixelEnemy(
   // Crisp pixel chamfered hex-barrier / diamond-crystal shield accent when guardTime > 0
   if (opts.guardTime > 0 && !opts.hitFlash) {
     const isHexBarrier =
-      opts.defId === "root_golem" ||
-      opts.defId === "void_gatekeeper" ||
-      opts.defId === "amber_warrior";
+      resolvedId === "root_golem" ||
+      resolvedId === "void_gatekeeper" ||
+      resolvedId === "amber_warrior";
     const pulse = 0.55 + Math.sin(time * 9) * 0.16;
     ctx.save();
     ctx.globalAlpha = pulse;
@@ -454,12 +467,12 @@ export function drawCodixelEnemy(
       const ch = 6;
       const cx = Math.round(opts.x + ox);
       ctx.strokeStyle =
-        opts.defId === "void_gatekeeper"
+        resolvedId === "void_gatekeeper"
           ? "#e5b8ff"
-          : opts.defId === "amber_warrior"
+          : resolvedId === "amber_warrior"
             ? "#ffaa33"
             : "#7effa8";
-      ctx.lineWidth = opts.defId === "void_gatekeeper" ? 1.5 : 1;
+      ctx.lineWidth = resolvedId === "void_gatekeeper" ? 1.5 : 1;
       ctx.beginPath();
       ctx.moveTo(cx - rx + ch, cy - ry);
       ctx.lineTo(cx + rx - ch, cy - ry);

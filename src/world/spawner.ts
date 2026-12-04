@@ -137,14 +137,19 @@ export class WorldSpawner {
       }
     }
 
-    const bossId = map.bossIds.find((id) => !defeatedBossIds.has(id));
+    const bossId = map.bossIds.find(
+      (id) => !defeatedBossIds.has(id) && !defeatedBossIds.has(`${mapId}:${id}`)
+    );
     if (bossId) {
+      const arena = map.bossArenas?.[bossId];
       const bossPoint = map.waypoints[map.waypoints.length - 1] ?? map.spawnPoint;
+      const bossTx = arena ? Math.floor(arena.cx / TILE_SIZE) : bossPoint.tx;
+      const bossTy = arena ? Math.floor(arena.cy / TILE_SIZE) : bossPoint.ty;
       const def: CampDef = {
         id: `${mapId}_boss`,
         biome: map.biome,
-        tx: bossPoint.tx,
-        ty: bossPoint.ty,
+        tx: bossTx,
+        ty: bossTy,
         enemies: [{ typeId: bossId, count: 1 }],
         hasLockedChest: false,
         chestRarity: "epic",
@@ -155,6 +160,14 @@ export class WorldSpawner {
       this._spawnCampEnemies(def.id, null);
       for (let i = firstSpawned; i < this.enemies.length; i++) {
         const enemy = this.enemies[i];
+        if (arena) {
+          enemy.x = arena.cx;
+          enemy.y = arena.cy;
+          enemy.homeX = arena.cx;
+          enemy.homeY = arena.cy;
+          enemy.patrolTargetX = arena.cx;
+          enemy.patrolTargetY = arena.cy;
+        }
         const targetLevel = map.enemyLevelRange[1];
         const statScale = Math.max(0.6, Math.min(2.2, 1 + (targetLevel - enemy.level) * 0.07));
         enemy.level = targetLevel;

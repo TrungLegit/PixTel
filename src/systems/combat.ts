@@ -209,9 +209,20 @@ export class CombatSystem {
   private lastLevelWarnTime = 0;
   private fallbackItemEffects = new ItemEffectSystem();
   private _mineLiveFx = new Map<number, LiveFxEntry>();
+  private _finisherProjTokens = new Map<number, { refunded: boolean }>();
 
   public reset(): void {
     this._mineLiveFx.clear();
+    this._finisherProjTokens.clear();
+  }
+
+  private _pruneFinisherProjTokens(ctx: CombatContext): void {
+    if (this._finisherProjTokens.size === 0) return;
+    const activeUids = new Set<number>();
+    for (const p of ctx.projectiles) activeUids.add(p.uid);
+    for (const uid of this._finisherProjTokens.keys()) {
+      if (!activeUids.has(uid)) this._finisherProjTokens.delete(uid);
+    }
   }
 
   private _pruneMineLiveFx(ctx: CombatContext): void {
@@ -605,6 +616,7 @@ export class CombatSystem {
         hitPreset: ELEMENT_HIT_PRESET[elem],
         poiseMult: isFinisher ? 1.4 : 1.0,
         hitStyle: isFinisher ? "heavy" : "light",
+        isFinisher,
       });
       player.chromaCounterTimer = 0;
       return;
@@ -615,6 +627,7 @@ export class CombatSystem {
       const rogueElem: ElementType | undefined = isFinisher ? (bonusElem ?? "wind") : bonusElem;
       const defaultKind: HeroAttackKind = isFinisher ? "spin" : step === 0 ? "flurry_1" : "flurry_2";
       const animKind = this._pickWeaponComboAnim(player.classId, equippedWpnId, step, defaultKind);
+      const finisherToken = isFinisher ? { refunded: false } : undefined;
       if (isFinisher && animKind !== "chakram_throw") {
         this._startAttackAnim(player, animKind, 0.30, ang);
         vfx.spawnLive("melee/spin-slash", {
@@ -667,6 +680,8 @@ export class CombatSystem {
             hitPreset: ELEMENT_HIT_PRESET[rogueElem ?? "wind"],
             poiseMult: 0.85,
             hitStyle: isFinisher ? "heavy" : "light",
+            isFinisher,
+            finisherToken,
           });
         }
       }
@@ -682,7 +697,8 @@ export class CombatSystem {
         rogueElem,
         isFinisher ? 1.35 : 1.0,
         isFinisher,
-        isFinisher ? "heavy" : "light"
+        isFinisher ? "heavy" : "light",
+        finisherToken
       );
 
       if (player.cloneTime > 0) {
@@ -766,6 +782,7 @@ export class CombatSystem {
         canOverclockTurret: true,
         poiseMult: isFinisher ? 1.35 : 1.0,
         hitStyle: isFinisher ? "heavy" : "light",
+        isFinisher,
       });
       player.chromaCounterTimer = 0;
     }
@@ -1016,6 +1033,7 @@ export class CombatSystem {
           element: elem,
           hitPreset: ELEMENT_HIT_PRESET[elem],
           poiseMult: 1.5,
+          hitStyle: "heavy",
         });
       }
       player.chromaCounterTimer = 0;
@@ -1058,6 +1076,7 @@ export class CombatSystem {
           element: fanElem,
           hitPreset: "crit-gold",
           poiseMult: 1.4,
+          hitStyle: "heavy",
         });
       }
       if (player.cloneTime > 0) {
@@ -1077,6 +1096,7 @@ export class CombatSystem {
             element: fanElem,
             hitPreset: "hit-gold",
             poiseMult: 1.1,
+            hitStyle: "heavy",
           });
         }
       }
@@ -1112,7 +1132,8 @@ export class CombatSystem {
         2.25 * justMult,
         ELEMENT_HIT_PRESET[railElem],
         railElem,
-        poiseMult
+        poiseMult,
+        "heavy"
       );
       for (const t of ctx.turrets) {
         t.overclockTime = 5.5;
@@ -2329,14 +2350,20 @@ export class CombatSystem {
       canOverclockTurret?: boolean;
       poiseMult?: number;
       hitStyle?: PlayerHitStyle;
+      isFinisher?: boolean;
+      finisherToken?: { refunded: boolean };
       homing?: boolean;
       ignoreUid?: number;
     }
   ) {
+    const uid = nextEntityUid();
     const hitSet = new Set<number>();
     if (p.ignoreUid !== undefined) hitSet.add(p.ignoreUid);
+    if (p.finisherToken || p.isFinisher) {
+      this._finisherProjTokens.set(uid, p.finisherToken ?? { refunded: false });
+    }
     ctx.projectiles.push({
-      uid: nextEntityUid(),
+      uid,
       owner: "player",
       x: p.x,
       y: p.y,
@@ -2372,7 +2399,8 @@ export class CombatSystem {
     element?: ElementType,
     poiseMult = 1.0,
     isFinisher = false,
-    hitStyle: PlayerHitStyle = isFinisher ? "heavy" : "light"
+    hitStyle: PlayerHitStyle = isFinisher ? "heavy" : "light",
+    finisherToken?: { refunded: boolean }
   ) {
     const { spawner, player } = ctx;
     let hitAny = false;
@@ -2412,7 +2440,10 @@ export class CombatSystem {
       }
     }
 
-    if (hitAny && isFinisher) player.stamina = Math.min(player.maxStamina, player.stamina + 6);
+    if (hitAny && isFinisher && (!finisherToken || !finisherToken.refunded)) {
+      if (finisherToken) finisherToken.refunded = true;
+      player.stamina = Math.min(player.maxStamina, player.stamina + 6);
+    }
 
     // Light Arena Chroma Totems (The Eraser Boss Phase 2/3)
     this._checkHitArenaTotems(ctx, ox, oy, range + 10, element);
@@ -2437,7 +2468,8 @@ export class CombatSystem {
     mult: number,
     hitPreset: string,
     element?: ElementType,
-    poiseMult = 1.8
+    poiseMult = 1.8,
+    hitStyle?: PlayerHitStyle
   ) {
     const dirX = Math.cos(angle);
     const dirY = Math.sin(angle);
@@ -2450,7 +2482,7 @@ export class CombatSystem {
       const perp = Math.abs(rx * -dirY + ry * dirX);
       if (perp <= halfWidth + e.radius) {
         const { dmg, crit } = this._rollDamage(ctx, mult, 10, !!element, e, true);
-        this.damageEnemy(ctx, e, dmg, crit, hitPreset, element, dirX, dirY, poiseMult);
+        this.damageEnemy(ctx, e, dmg, crit, hitPreset, element, dirX, dirY, poiseMult, false, hitStyle);
       }
     }
 
@@ -3517,7 +3549,7 @@ export class CombatSystem {
       const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
       ctx.spawner.spawnGoldLoot(e.x, e.y, gold);
 
-      const drops = rollEnemyDropTable(e.defId, e.biome);
+      const drops = rollEnemyDropTable(e.defId, ctx.world.mapId ?? e.biome);
       for (const d of drops) {
         ctx.spawner.spawnItemLoot(e.x, e.y, d.itemId, d.qty, d.enhanceLevel);
         const dropDef = ITEMS[d.itemId];
@@ -3693,6 +3725,7 @@ export class CombatSystem {
   update(ctx: CombatContext, dt: number) {
     const { player, spawner, vfx, world } = ctx;
     this._pruneMineLiveFx(ctx);
+    this._pruneFinisherProjTokens(ctx);
 
     this._fx(ctx).update(ctx, dt, (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.2) => {
       this.damageEnemy(ctx, tgt, pdmg, c, preset, el, kx, ky, pm, true);
@@ -3961,6 +3994,7 @@ export class CombatSystem {
 
       if (p.life >= p.maxLife || world.getTileAtWorld(p.x, p.y) === 2) {
         if (p.owner === "enemy") this._onEnemyProjectileEnd(ctx, p);
+        this._finisherProjTokens.delete(p.uid);
         ctx.projectiles.splice(i, 1);
         continue;
       }
@@ -3980,6 +4014,7 @@ export class CombatSystem {
             }
           }
           if (overclocked) {
+            this._finisherProjTokens.delete(p.uid);
             ctx.projectiles.splice(i, 1);
             continue;
           }
@@ -3996,6 +4031,7 @@ export class CombatSystem {
           }
         }
         if (litTotem && p.pierce <= 0) {
+          this._finisherProjTokens.delete(p.uid);
           ctx.projectiles.splice(i, 1);
           continue;
         }
@@ -4003,10 +4039,11 @@ export class CombatSystem {
         // Hit enemies
         let consumed = false;
         for (const e of [...spawner.enemies]) {
-          if (p.hitSet.has(e.uid)) continue;
+          if (e.hp <= 0 || !spawner.enemies.includes(e) || p.hitSet.has(e.uid)) continue;
           if (Math.hypot(e.x - p.x, e.y - 4 - p.y) <= e.radius + p.radius) {
             p.hitSet.add(e.uid);
             const spd = Math.hypot(p.vx, p.vy) || 1;
+            const hitStyle: PlayerHitStyle = p.hitStyle ?? "skill";
             this.damageEnemy(
               ctx,
               e,
@@ -4016,8 +4053,17 @@ export class CombatSystem {
               p.element,
               p.vx / spd,
               p.vy / spd,
-              p.poiseMult ?? 1.0
+              p.poiseMult ?? 1.0,
+              false,
+              hitStyle
             );
+            if (p.owner === "player") {
+              const finisherToken = this._finisherProjTokens.get(p.uid);
+              if (finisherToken && !finisherToken.refunded) {
+                finisherToken.refunded = true;
+                player.stamina = Math.min(player.maxStamina, player.stamina + 6);
+              }
+            }
             if (p.pierce > 0) {
               p.pierce--;
             } else {
@@ -4027,6 +4073,7 @@ export class CombatSystem {
           }
         }
         if (consumed) {
+          this._finisherProjTokens.delete(p.uid);
           ctx.projectiles.splice(i, 1);
           continue;
         }
@@ -4036,6 +4083,7 @@ export class CombatSystem {
           if (!res.alive) continue;
           if (Math.hypot(res.x - p.x, res.y - 4 - p.y) <= 12 + p.radius) {
             this.damageResource(ctx, res, p.damage);
+            this._finisherProjTokens.delete(p.uid);
             ctx.projectiles.splice(i, 1);
             consumed = true;
             break;

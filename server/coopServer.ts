@@ -20,6 +20,7 @@ import {
   type GameServerSummary,
   type GatewayChatChannel,
   type GatewayChatMessage,
+  type NetGamePacket,
   type PlayerNetSnapshot,
   type WsClientToServerMsg,
   type WsServerToClientMsg,
@@ -27,6 +28,7 @@ import {
 import { EQUIP_SLOTS, type ClassId, type EquipSlot, type InfusableElement } from "../src/data/types";
 import { MAP_CATALOG } from "../src/data/maps";
 import type { MapId } from "../src/data/types";
+import type { HeroAttackKind } from "../src/graphics/paperDoll";
 import { GAME_SERVERS } from "./serverConfig";
 import {
   GameManagementService,
@@ -49,6 +51,7 @@ import {
   type AdminMeResponse,
   type AdminPermission,
   type AdminSendRewardRequest,
+  type ItemCatalogOverride,
   type StaffRole,
 } from "../src/net/mailboxTypes";
 
@@ -58,6 +61,7 @@ interface ConnectedPeer {
   ws: WebSocket;
   roomCode: string | null;
   gateway: GatewaySession | null;
+  joiningGateway: boolean;
   lastRoomChatAt: number;
   alive: boolean;
 }
@@ -120,11 +124,40 @@ const DEFAULT_ORIGINS = [
 ];
 const VALID_CLASS_IDS = new Set<ClassId>(["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker"]);
 const VALID_ANIM_STATES = new Set(["idle", "run", "attack", "charge", "dash"]);
-const VALID_ATTACK_KINDS = new Set([
-  "punch_1", "punch_2", "punch_3", "uppercut", "slash_1", "slash_2", "cleave", "thrust",
-  "overhead_slam", "halberd_sweep", "iaido_draw", "flurry_1", "flurry_2", "spin",
-  "dual_cross_slash", "chakram_throw", "cast_1", "cast_2", "cast_3",
-]);
+const VALID_ATTACK_KIND_MAP: Record<HeroAttackKind, true> = {
+  punch_1: true,
+  punch_2: true,
+  punch_3: true,
+  uppercut: true,
+  slash_1: true,
+  slash_2: true,
+  cleave: true,
+  thrust: true,
+  overhead_slam: true,
+  halberd_sweep: true,
+  iaido_draw: true,
+  flurry_1: true,
+  flurry_2: true,
+  spin: true,
+  dual_cross_slash: true,
+  chakram_throw: true,
+  cast_1: true,
+  cast_2: true,
+  cast_3: true,
+  cast_heavy: true,
+  cast_ult: true,
+  orb_levitate: true,
+  staff_whirl: true,
+  shoot: true,
+  shoot_heavy: true,
+  beam: true,
+  recoil_barrage: true,
+  storm: true,
+  b1_lance_refract: true,
+  b1_astrolabe_cast: true,
+  b1_chrono_recoil: true,
+};
+const VALID_ATTACK_KINDS = new Set<string>(Object.keys(VALID_ATTACK_KIND_MAP));
 const VALID_ELEMENTS = new Set([
   "fire", "ice", "nature", "volt", "wind", "quake", "void", "chroma", "prism",
 ]);
@@ -137,6 +170,42 @@ function boundedNumber(value: unknown, fallback: number, min: number, max: numbe
 
 function isValidMapId(value: unknown): value is MapId {
   return typeof value === "string" && value.length <= MAX_MAP_ID_LENGTH && VALID_MAP_IDS.has(value);
+}
+
+function sanitizeSnapshotMapField<T extends object>(obj: T): T {
+  const rec = obj as Record<string, unknown>;
+  if (!("mapId" in rec) || rec.mapId === undefined || isValidMapId(rec.mapId)) {
+    return obj;
+  }
+  const { mapId: _invalidMapId, ...rest } = rec;
+  return rest as T;
+}
+
+function sanitizeRelayedCoopPacket(rawPacket: NetGamePacket): NetGamePacket {
+  if (rawPacket.type === "welcome") {
+    const base = sanitizeSnapshotMapField(rawPacket);
+    if (Array.isArray(base.players)) {
+      return {
+        ...base,
+        players: base.players.map((pl) => sanitizeSnapshotMapField(pl)),
+      };
+    }
+    return base;
+  }
+  if (rawPacket.type === "player_state") {
+    const base = sanitizeSnapshotMapField(rawPacket);
+    if (isRecord(base.player)) {
+      return {
+        ...base,
+        player: sanitizeSnapshotMapField(base.player),
+      };
+    }
+    return base;
+  }
+  if (rawPacket.type === "world_state") {
+    return sanitizeSnapshotMapField(rawPacket);
+  }
+  return rawPacket;
 }
 
 function sanitizeGatewayPlayer(
@@ -184,6 +253,7 @@ function sanitizeGatewayPlayer(
     facingDir,
     aimAngle: boundedNumber(value.aimAngle, 0, -Math.PI * 4, Math.PI * 4),
     downed: value.downed === true,
+    ...(isValidMapId(value.mapId) ? { mapId: value.mapId } : {}),
     title: typeof value.title === "string" ? value.title.slice(0, 64) : undefined,
     aura: typeof value.aura === "string" ? value.aura.slice(0, 64) : undefined,
     animState: typeof value.animState === "string" && VALID_ANIM_STATES.has(value.animState)
@@ -305,7 +375,8 @@ export function startCoopServer(
   const maxCharacters = Math.min(3, Math.max(1, Number(process.env.MAX_CHARACTERS_PER_ACCOUNT) || 1));
   const rooms = new Map<string, CoopRoom>();
   const gatewayPeers = new Set<ConnectedPeer>();
-  const pendingGatewayUsers = new Map<string, string>();
+  const pendingGatewayUsers = new Map<string, { serverId: string; peerId: string }>();
+  const pendingGatewayTokens = new Map<string, string>();
   const chatHistory = new Map<string, GatewayChatMessage[]>();
   const reportLimits = new Map<string, { startedAt: number; count: number }>();
   const ipApiLimiter = new SlidingWindowRateLimiter(300, 60_000);
@@ -643,6 +714,19 @@ export function startCoopServer(
         };
       });
       respond(res, 200, { protocolVersion: WS_PROTOCOL_VERSION, servers });
+      return;
+    }
+    if (req.method === "GET" && path === "/api/items/overrides") {
+      let overrides: ItemCatalogOverride[] = [];
+      if (repository?.listItemOverrides) {
+        try {
+          overrides = await repository.listItemOverrides();
+        } catch (error) {
+          console.warn("Could not load public item overrides:", error);
+          overrides = [];
+        }
+      }
+      respond(res, 200, { overrides });
       return;
     }
     if (!isApiRequest) {
@@ -1613,38 +1697,51 @@ export function startCoopServer(
       sendGatewayError(peer, "Gateway yêu cầu cấu hình Supabase Auth.");
       return;
     }
+    const racedToken = pendingGatewayTokens.has(msg.accessToken);
+    if (!racedToken) pendingGatewayTokens.set(msg.accessToken, peer.id);
+    peer.joiningGateway = true;
     try {
       const userId = await accountVerifier.getUserId(msg.accessToken);
       if (!userId) {
         sendGatewayError(peer, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
         return;
       }
-      const activeBan = await repository.getActiveBan?.(userId);
-      if (activeBan) {
-        sendGatewayError(
-          peer,
-          activeBan.expiresAt
-            ? `Tài khoản đang bị tạm khóa tới ${activeBan.expiresAt}: ${activeBan.reason}`
-            : `Tài khoản đã bị khóa vĩnh viễn: ${activeBan.reason}`
-        );
-        return;
-      }
       if (peer.ws.readyState !== WebSocket.OPEN) return;
       if (
         pendingGatewayUsers.has(userId) ||
-        Array.from(gatewayPeers).some((other) => other.gateway?.userId === userId)
+        (racedToken &&
+          Array.from(gatewayPeers).some(
+            (other) => other !== peer && other.gateway?.userId === userId
+          ))
       ) {
         sendGatewayError(peer, "Tài khoản này đang kết nối Gateway ở một cửa sổ khác.");
         return;
       }
+      const existingOnTargetServerForUser = Array.from(gatewayPeers).filter(
+        (other) =>
+          other !== peer &&
+          other.gateway?.userId === userId &&
+          other.gateway.serverId === config.id
+      ).length;
       const pendingForServer = Array.from(pendingGatewayUsers.values())
-        .filter((serverId) => serverId === config.id).length;
-      if (onlineCount(config.id) + pendingForServer >= config.capacity) {
+        .filter((entry) => entry.serverId === config.id).length;
+      if (onlineCount(config.id) - existingOnTargetServerForUser + pendingForServer >= config.capacity) {
         sendGatewayError(peer, "Máy chủ đã đầy.");
         return;
       }
-      pendingGatewayUsers.set(userId, config.id);
+      pendingGatewayUsers.set(userId, { serverId: config.id, peerId: peer.id });
       try {
+        const activeBan = await repository.getActiveBan?.(userId);
+        if (activeBan) {
+          sendGatewayError(
+            peer,
+            activeBan.expiresAt
+              ? `Tài khoản đang bị tạm khóa tới ${activeBan.expiresAt}: ${activeBan.reason}`
+              : `Tài khoản đã bị khóa vĩnh viễn: ${activeBan.reason}`
+          );
+          return;
+        }
+        if (peer.ws.readyState !== WebSocket.OPEN) return;
         const username = await repository.getUsername(userId);
         if (peer.ws.readyState !== WebSocket.OPEN) return;
         if (!username) {
@@ -1654,6 +1751,26 @@ export function startCoopServer(
         const social = await repository.getSocialData?.(userId) ?? { friends: [], blocked: [] };
         const activeMute = await repository.getActiveChatMute?.(userId) ?? null;
         if (peer.ws.readyState !== WebSocket.OPEN) return;
+
+        // Controlled Session Takeover: cleanly evict any stale/existing session for this userId
+        for (const other of Array.from(gatewayPeers)) {
+          if (other !== peer && other.gateway?.userId === userId) {
+            if (other.ws.readyState === WebSocket.OPEN) {
+              sendTo(other.ws, {
+                op: "gateway_error",
+                message: "Phiên Gateway đã được chuyển sang kết nối mới.",
+              });
+            }
+            leaveGateway(other);
+            if (
+              other.ws.readyState === WebSocket.OPEN ||
+              other.ws.readyState === WebSocket.CONNECTING
+            ) {
+              other.ws.close(4001, "Superseded by new connection");
+            }
+          }
+        }
+
         peer.gateway = {
           userId,
           username,
@@ -1713,11 +1830,18 @@ export function startCoopServer(
             .catch(() => {});
         }
       } finally {
-        pendingGatewayUsers.delete(userId);
+        if (pendingGatewayUsers.get(userId)?.peerId === peer.id) {
+          pendingGatewayUsers.delete(userId);
+        }
       }
     } catch (error) {
       console.error("Gateway authentication failed:", error);
       sendGatewayError(peer, "Không thể xác thực phiên Gateway. Vui lòng thử lại.");
+    } finally {
+      peer.joiningGateway = false;
+      if (pendingGatewayTokens.get(msg.accessToken) === peer.id) {
+        pendingGatewayTokens.delete(msg.accessToken);
+      }
     }
   };
   const handleGatewayPresence = (peer: ConnectedPeer, msg: Extract<WsClientToServerMsg, { op: "gateway_presence" }>) => {
@@ -1909,6 +2033,7 @@ export function startCoopServer(
       ws,
       roomCode: null,
       gateway: null,
+      joiningGateway: false,
       lastRoomChatAt: 0,
       alive: true,
     };
@@ -1936,7 +2061,7 @@ export function startCoopServer(
       }
       if (!isRecord(msg) || typeof msg.op !== "string") return;
       if (msg.op === "gateway_join") {
-        if (peer.gateway) {
+        if (peer.gateway || peer.joiningGateway) {
           sendGatewayError(peer, "Gateway đã được kết nối.");
           return;
         }
@@ -2065,7 +2190,7 @@ export function startCoopServer(
         const room = rooms.get(peer.roomCode);
         if (!room || !isRecord(msg.packet) || typeof msg.packet.type !== "string") return;
 
-        let packet = msg.packet;
+        let packet = sanitizeRelayedCoopPacket(msg.packet);
         if (msg.packet.type === "chat_message") {
           const now = Date.now();
           if (now - peer.lastRoomChatAt < CHAT_RATE_LIMIT_MS) {

@@ -27,6 +27,13 @@ import {
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 
+import type { ItemCatalogOverride } from "../net/mailboxTypes";
+
+const INTERACTIVE_ACTION_SELECTOR =
+  "button, [data-buy], [data-buy-backpack], [data-upgrade-bag], [data-accept], [data-turnin], [data-craft], a, input, select";
+const EXPLICIT_ACTION_SELECTOR =
+  "[data-buy], [data-buy-backpack], [data-upgrade-bag], [data-accept], [data-turnin], [data-craft], a, input, select";
+
 const CAPE_LABELS: Record<string, string> = {
   cape_t1: "Khăn Choàng Du Mục",
   cape_t2: "Áo Choàng Thảo Nguyên",
@@ -85,6 +92,7 @@ export class ItemReviewTooltip {
   private lastT = 0;
   private lastMouseX = 0;
   private lastMouseY = 0;
+  private lastTouchAt = 0;
 
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
@@ -110,11 +118,28 @@ export class ItemReviewTooltip {
     this._bindGlobalEvents();
   }
 
+  private _asElement(node: EventTarget | null): HTMLElement | null {
+    if (!node) return null;
+    if (typeof (node as HTMLElement).closest === "function") return node as HTMLElement;
+    return (node as Node).parentElement ?? null;
+  }
+
   private _bindGlobalEvents() {
     document.addEventListener("mouseover", (ev) => {
-      const target = (ev.target as HTMLElement | null)?.closest(
-        "[data-review-uid], [data-review-def]"
-      ) as HTMLElement | null;
+      const raw = this._asElement(ev.target);
+      const actionEl = raw?.closest(INTERACTIVE_ACTION_SELECTOR) as HTMLElement | null;
+      if (Date.now() - this.lastTouchAt < 750) {
+        return;
+      }
+
+      const target = raw?.closest("[data-review-uid], [data-review-def]") as HTMLElement | null;
+      if (actionEl) {
+        const isExplicitAction = actionEl.matches(EXPLICIT_ACTION_SELECTOR);
+        if (isExplicitAction || !target || actionEl !== target) {
+          this.hide();
+          return;
+        }
+      }
 
       if (!target) return;
       if (target.closest("#modal-inventory")) {
@@ -144,7 +169,8 @@ export class ItemReviewTooltip {
 
     document.addEventListener("mouseout", (ev) => {
       if (!this.activeTargetEl) return;
-      const related = ev.relatedTarget as HTMLElement | null;
+      if (Date.now() - this.lastTouchAt < 750) return;
+      const related = this._asElement(ev.relatedTarget);
       if (!related || !this.activeTargetEl.contains(related)) {
         const nextTarget = related?.closest("[data-review-uid], [data-review-def]") as HTMLElement | null;
         if (!nextTarget) {
@@ -154,10 +180,44 @@ export class ItemReviewTooltip {
     });
 
     document.addEventListener(
+      "pointerdown",
+      (ev) => {
+        const raw = this._asElement(ev.target);
+        if (raw && this.root.contains(raw)) return;
+        if (ev.pointerType === "touch") {
+          this.lastTouchAt = Date.now();
+        }
+        if (raw?.closest(INTERACTIVE_ACTION_SELECTOR)) {
+          this.hide();
+          return;
+        }
+      },
+      true
+    );
+
+    document.addEventListener(
+      "click",
+      (ev) => {
+        const raw = this._asElement(ev.target);
+        if (raw && this.root.contains(raw)) return;
+        if (raw?.closest(INTERACTIVE_ACTION_SELECTOR)) {
+          this.hide();
+          return;
+        }
+      },
+      true
+    );
+
+    document.addEventListener(
       "touchstart",
       (ev) => {
-        const raw = ev.target as HTMLElement | null;
+        const raw = this._asElement(ev.target);
         if (raw && this.root.contains(raw)) return;
+        this.lastTouchAt = Date.now();
+        if (raw?.closest(INTERACTIVE_ACTION_SELECTOR)) {
+          this.hide();
+          return;
+        }
         const target = raw?.closest("[data-review-uid], [data-review-def]") as HTMLElement | null;
         if (!target || target.dataset.reviewSource === "hud" || target.closest("#modal-inventory")) {
           if (this.activeTargetEl) this.hide();
@@ -456,9 +516,24 @@ export class ItemReviewTooltip {
       footerLeft = `Trong túi: <b>x${owned}</b>`;
     }
 
-    const buyText = def.buyPrice ? `Mua <b>${def.buyPrice}G</b> · ` : "";
+    const overrides = (globalThis as { __pixtelItemOverrides?: Map<string, ItemCatalogOverride> })
+      .__pixtelItemOverrides;
+    const ov = overrides?.get(def.id);
+    const effectiveBuyPrice =
+      ov?.enabled === false
+        ? null
+        : ov && typeof ov.buyPrice === "number" && Number.isFinite(ov.buyPrice) && ov.buyPrice >= 0
+          ? ov.buyPrice
+          : typeof def.buyPrice === "number" && def.buyPrice >= 0
+            ? def.buyPrice
+            : null;
+    const effectiveBaseSell =
+      ov && typeof ov.sellPrice === "number" && Number.isFinite(ov.sellPrice) && ov.sellPrice >= 0
+        ? ov.sellPrice
+        : def.sellPrice;
+    const buyText = effectiveBuyPrice !== null ? `Mua <b>${effectiveBuyPrice}G</b> · ` : "";
     const sellVal =
-      def.category === "equipment" ? def.sellPrice + inst.enhanceLevel * 12 : def.sellPrice;
+      def.category === "equipment" ? effectiveBaseSell + inst.enhanceLevel * 12 : effectiveBaseSell;
     const footerRight = `${buyText}Bán <b>${sellVal}G</b>`;
 
     const enhBadge =
