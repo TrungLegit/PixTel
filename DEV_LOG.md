@@ -10,7 +10,7 @@
 ## Trạng Thái Hiện Tại (Current Project Stage Snapshot)
 
 - **Giai đoạn / Phiên bản hiện tại:** `PIXTEL v3.8` — Combat Rhythm & Counterplay, đồng thời tiếp tục Phase 4 — MapRegistry (Phase 1/2 còn nghiệm thu dịch vụ thật; Guild chat sẽ nối ở Phase 3)
-- **Mốc code trên `main`:** Combat Rhythm `3692b71`, tích hợp Phase 4 map/Gateway (`43c5e18`); Supabase deploy secrets được nối tại `91f1fe0`
+- **Mốc code trên `main`:** Combat Rhythm `3692b71`, tích hợp Phase 4 map/Gateway (`43c5e18`), sửa CI lockfile (`c533da3`), chuẩn hóa Render/API config & đồng bộ BƯỚC 0 (`2026-12-04`)
 - **Thành viên / AI đóng góp gần đây:** `chu0n6-iot`, `TrungLegit`, `Antigravity`, `Yaros`, `GitHub Copilot`
 - **Các hệ thống chính đã hoàn thiện:**
   - **PIXTEL v3.8 — Nhịp Chiến Đấu & Khắc Chế Spam LMB:**
@@ -87,6 +87,39 @@
 ---
 
 ## Nhật Ký Cập Nhật (Newest First)
+
+### [2026-12-04 12:37] — Antigravity — BƯỚC 0: Đồng Bộ Main & Baseline Verification
+- **Commit / Branch:** `6e404e1`, `c1125eb`, `9423297` trên `main` (đồng bộ từ `43c5e18` lên `c533da3`)
+- **Giai đoạn / Version:** `PIXTEL v3.8` — Step 0 Main Sync, Render/Pages Wiring & Baseline Verification
+- **Đã làm (Done):**
+  - Sao lưu toàn bộ thay đổi chưa commit của worktree trước đó, khôi phục sạch và fast-forward `main` từ `43c5e18` lên `origin/main` (`c533da3`), bảo toàn đầy đủ các commit CI/playtest/DB từ remote.
+  - Tách lại các thay đổi Render/API hardening thành 3 commit gọn trên `c533da3`: `6e404e1` (`src/config/api.ts` và 4 client `src/net/*`), `c1125eb` (`server/coopServer.ts` CORS methods + WebSocket `verifyClient`), `9423297` (sửa `"start": "tsx server/coopServer.ts"`, chuyển `ws` sang `dependencies`, đặt `engines.node >= 20.0.0`, cập nhật `render.yaml`, đồng bộ `package-lock.json` qua `npm install --package-lock-only` và khôi phục `VITE_API_URL: ${{ secrets.VITE_API_URL }}` trong `.github/workflows/deploy-pages.yml` sau khi xác nhận `c533da3` bị thiếu biến này).
+  - Kiểm chứng `npm ci` (`added 39 packages, and audited 40 packages in 3s`, `0 vulnerabilities`) và chạy lại toàn bộ baseline checks trước khi cập nhật `DEV_LOG.md` & `.brain/`.
+- **File chính đã sửa / thêm:** `src/config/api.ts`, `src/net/accountClient.ts`, `src/net/cloudSaveClient.ts`, `src/net/coopClient.ts`, `src/net/gameGatewayClient.ts`, `server/coopServer.ts`, `package.json`, `package-lock.json`, `render.yaml`, `.github/workflows/deploy-pages.yml`, `DEV_LOG.md`, `.brain/*`
+- **Kiểm tra (Verified):**
+  - `npm ci`: PASS (`added 39 packages, and audited 40 packages in 3s`, `0 vulnerabilities`).
+  - `npm run typecheck`: PASS (`tsc --noEmit && tsc --noEmit -p tsconfig.server.json`).
+  - `npm test`: PASS (**32/32** feature suites, bundle `node_modules\.cache\featureTests.mjs 2.3mb` trong `95ms`).
+  - `npm run build`: PASS (`265` modules transformed trong `4.89s`; chunk JS lớn nhất `game-vfx-uei9nFmr.js 367.99 kB`).
+  - `npm run build:server`: PASS (`dist-server\coopServer.mjs 260.0kb` trong `22ms`).
+  - `node scripts/check-secrets.mjs`: PASS (`394` tracked and non-ignored untracked files checked).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Bảo toàn toàn bộ lịch sử `DEV_LOG.md` từ `c533da3`. Cần thiết lập `VITE_API_URL` trong GitHub Repository Secrets cùng các biến Render/Supabase thật trước khi nghiệm thu live.
+- **Gợi ý bước tiếp theo (Next Steps):** Để `step0-verifier` kiểm duyệt 4 commit trên `main`, đẩy lên `origin/main` rồi triển khai Phase 4 phần Loot & Export còn lại.
+
+### [2026-12-01 16:58] — Antigravity — Render Deployment Hardening & GitHub Pages API Wiring
+- **Commit / Branch:** `main` (re-applied on top of `c533da3` in `6e404e1`, `c1125eb`, `9423297`)
+- **Giai đoạn / Version:** `PIXTEL v3.8` — Render Web Service & GitHub Pages Deployment
+- **Đã làm (Done):**
+  - Cập nhật `package.json`: chuyển `ws` sang `dependencies`, giữ `tsx` (`^4.19.0`) ở `dependencies`, sửa script `"start": "tsx server/coopServer.ts"`, đặt `engines.node >= 20.0.0`.
+  - Cập nhật `render.yaml`: cấu hình `numInstances: 1`, `buildCommand: npm ci || npm install`, `startCommand: npm start`, `healthCheckPath: /healthz`, các secret dùng `sync: false`.
+  - Gia cố `server/coopServer.ts`: mở rộng `Access-Control-Allow-Methods` (`GET, POST, PUT, PATCH, DELETE, OPTIONS`) và thêm `verifyClient` trên `WebSocketServer` dùng chung `allowedOrigins`.
+  - Tạo `src/config/api.ts` chuẩn hóa `API_BASE` (xóa dấu `/` và `/api` cuối) và `WS_BASE` (`https` -> `wss`, `http` -> `ws`), báo lỗi rõ ràng ở production nếu thiếu `VITE_API_URL`.
+  - Cập nhật `src/net/accountClient.ts`, `src/net/cloudSaveClient.ts`, `src/net/coopClient.ts`, `src/net/gameGatewayClient.ts` dùng `src/config/api.ts`; thêm `emailRedirectTo: window.location.origin + import.meta.env.BASE_URL` khi đăng ký Supabase.
+  - Cập nhật `.github/workflows/deploy-pages.yml` để truyền `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` từ `secrets.*`.
+- **File chính đã sửa / thêm:** `package.json`, `render.yaml`, `server/coopServer.ts`, `src/config/api.ts`, `src/net/accountClient.ts`, `src/net/cloudSaveClient.ts`, `src/net/coopClient.ts`, `src/net/gameGatewayClient.ts`, `.github/workflows/deploy-pages.yml`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** `npm install`, `npm run typecheck`, `npm run build` đều pass; kiểm thử local server với env giả lập: `GET /healthz` -> `200` JSON, `GET /api/me` -> `401` JSON, `OPTIONS /api/me` từ `https://trunglegit.github.io` -> `204`, từ origin lạ -> `403` JSON.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Cần cấu hình các secret trên Render và GitHub Actions trước khi deploy thật.
+- **Gợi ý bước tiếp theo (Next Steps):** Thiết lập env vars trên Render và `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` trong GitHub Repository Secrets rồi kích hoạt deploy.
 
 ### [2026-12-01 17:33 UTC] — GitHub Copilot — Sửa Build CI Do Npm Lockfile Lệch
 - **Commit / Branch:** `copilot/fix-github-actions-build-job`

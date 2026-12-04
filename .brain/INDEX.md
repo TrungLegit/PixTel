@@ -1,27 +1,27 @@
 # Project Brain Index
-*Generated: 2026-12-01T17:34:09.361366+00:00*
+*Generated: 2026-12-04T05:37:37.411356+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
 
 ## Main Modules
-- **src/** (206 files)
+- **src/** (207 files)
 - **.agents/** (38 files)
 - **public/** (38 files)
 - **(root)/** (18 files)
 - **scripts/** (14 files)
 
 ## Central Nodes
-- `file:DEV_LOG.md` (file, 39 links): Records the failed Pages build root cause, synchronized npm lockfile fix, and successful local verification.
-- `decision:20261201053853-use-supabase-auth-and` (decision, 37 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
+- `file:DEV_LOG.md` (file, 40 links): Records Render hardening and Step 0 main sync and baseline verification while preserving c533da3 history.
+- `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
 - `decision:20261126160929-pixtel-v33-hybrid-retro` (decision, 23 links): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
+- `file:server/coopServer.ts` (file, 22 links): Allows REST CORS methods, enforces allowedOrigins in WebSocket verifyClient, and allocates map-scoped Gateway instances.
 - `decision:20261129140926-add-secure-player-accounts` (decision, 18 links): Implement account registration and login through the existing server using unique normalized usernames, salted scrypt password hashes, expiring bearer sessions, and account-scoped local saves; never persist passwords in the browser. Reduce footstep level and cadence at its source
 - `file:README.md` (file, 17 links): Documents Gateway v2 map instances and the remaining Phase 4 loot work.
 - `file:src/graphics/tileRenderer.ts` (file, 16 links): Selects map-specific procedural tile atlases for standalone WorldMap instances and overview colors.
 - `decision:20261201071614-add-runtime-portals-over` (decision, 16 links): Implement level-gated portal interactions and map-scoped drop lookup using current biome regions, preserving the existing seamless WorldMap and coordinate-based saves until dedicated map-instance generation is safe.
 - `decision:20261201010033-add-additive-solo-trials` (decision, 13 links): Keep solo challenge and cosmetic progress in an optional sanitized progression save namespace; define trial and chronicle catalogs separately, use existing world interactions and statistics, and leave item/enemy schemas unchanged.
 - `decision:20261129143619-guided-quest-progression-and` (decision, 12 links): Auto-accept sequential main quests and guide players toward active objectives; use the sender's known co-op level for damage and apply level-gap and late-biome enemy scaling.
-- `decision:20261201061434-persist-gateway-social-and` (decision, 11 links): Store friend/block relationships, player reports, and timed chat mutes in RLS-protected tables; expose them only through authenticated server APIs and server-authoritative Gateway filtering.
 
 ## Recent Decisions
 - **Add telegraphed elite counters and interrupt windows** (`decision:20261201085502-add-telegraphed-elite-counters`): Elite/Boss counter pressure is telegraphed and can be interrupted by charged attacks, weapon skills, or elemental reactions; attack style distinguishes light, heavy, and skill guard interactions while syncing counter state over Co-op.
@@ -31,11 +31,7 @@
 - **Enable solo expansion map travel** (`decision:20261201082719-enable-solo-expansion-map`): Load expansion maps as isolated solo worlds with local mobs/resources/chests and keep Gateway access closed until map instances are supported.
 
 ## Stale Files (Need Re-reading)
-- `file:.brain/INDEX.md` (.brain/INDEX.md)
-- `file:.brain/edges.jsonl` (.brain/edges.jsonl)
 - `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
-- `file:.github/workflows/deploy-pages.yml` (.github/workflows/deploy-pages.yml)
-- `file:package.json` (package.json)
 - `file:.agents/skills/codixel/LICENSE` (.agents/skills/codixel/LICENSE)
 - `file:.agents/skills/codixel/SKILL.md` (.agents/skills/codixel/SKILL.md)
 - `file:.agents/skills/codixel/core/pixel.js` (.agents/skills/codixel/core/pixel.js)
@@ -66,3 +62,5 @@
 - `file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py)
 - `file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py)
 - `file:.agents/skills/spritecook-upload-assets/SKILL.md` (.agents/skills/spritecook-upload-assets/SKILL.md)
+- `file:.agents/skills/spritecook-use-assets-in-godot/SKILL.md` (.agents/skills/spritecook-use-assets-in-godot/SKILL.md)
+- `file:.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml` (.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml)
