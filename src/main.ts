@@ -20,6 +20,8 @@ import type { QuestJournalModalUI } from "./ui/QuestJournalModal";
 import type { StorageChestModalUI } from "./ui/StorageChestModal";
 import type { TutorialModalUI, TutorialTabId } from "./ui/TutorialModal";
 import type { WorldMapModalUI } from "./ui/WorldMapModal";
+import type { GuildTabId } from "./ui/GuildModal";
+import type { GuildModalController, TradeModalController } from "./ui/tradeGuildController";
 
 function bootstrap() {
   installRopeFrameAssets();
@@ -40,6 +42,8 @@ function bootstrap() {
   let journal: QuestJournalModalUI;
   let tutorial: TutorialModalUI;
   let coopModal: CoopModalUI;
+  let tradeController: TradeModalController;
+  let guildController: GuildModalController;
   let mobileTouch: MobileTouchUI;
   let itemTooltip: ItemReviewTooltip;
   let chatPanel: ChatPanelUI;
@@ -53,6 +57,11 @@ function bootstrap() {
       chatPanel?.refreshConnection();
       if (game.activeModal === "coop" && game.coop.isConnected) {
         coopModal?.render();
+      }
+      if (game.activeModal === "trade") {
+        tradeController?.refresh();
+      } else if (game.activeModal === "guild") {
+        guildController?.refresh();
       }
     },
     onToast: (msg, tone) => hud?.toast(msg, tone),
@@ -71,6 +80,8 @@ function bootstrap() {
       journal?.hide();
       tutorial?.hide();
       coopModal?.hide();
+      tradeController?.hide();
+      guildController?.hide();
       pauseModal.classList.add("hidden");
 
       const hideHud = modal === "home" || modal === "class_select" || modal === "cutscene";
@@ -137,6 +148,17 @@ function bootstrap() {
           if (pendingRoomInvite) coopModal.setDraftCode(pendingRoomInvite);
           const code = (payload as { code?: string } | undefined)?.code;
           coopModal.show(code);
+        } else if (modal === "trade") {
+          const { TradeModalController } = await import("./ui/tradeGuildController");
+          if (requestId !== modalRequestId) return;
+          tradeController ??= new TradeModalController(game);
+          tradeController.show();
+        } else if (modal === "guild") {
+          const { GuildModalController } = await import("./ui/tradeGuildController");
+          if (requestId !== modalRequestId) return;
+          guildController ??= new GuildModalController(game);
+          const initTab = (payload as { tab?: GuildTabId } | undefined)?.tab;
+          guildController.show(initTab);
         } else if (modal === "pause") {
           pauseModal.classList.remove("hidden");
         }
@@ -166,6 +188,23 @@ function bootstrap() {
     onGatewayChat: (message) => chatPanel?.receiveMessage(message),
     onPartyChat: (message) => chatPanel?.receivePartyMessage(message.senderName, message.text, message.sentAt),
     onGatewayError: (message) => chatPanel?.showSystemMessage(message),
+    onTradeInvite: () => {
+      void import("./ui/tradeGuildController").then(({ TradeModalController }) => {
+        tradeController ??= new TradeModalController(game);
+        tradeController.refresh();
+      });
+    },
+    onTradeGuildStateChange: () => {
+      tradeController?.refresh();
+      if (game.activeModal === "guild") {
+        guildController?.refresh();
+      }
+    },
+    onGuildEvent: () => {
+      if (game.activeModal === "guild" && guildController) {
+        void guildController.reloadGuildData();
+      }
+    },
   });
 
   homeScreen = new HomeScreenUI(game);

@@ -97,6 +97,7 @@ import { VAULT_ROLE_DAILY_LIMITS, isGuildVaultItemTradable } from "../src/data/g
 import { GuildApiError, GuildClient } from "../src/net/guildClient";
 import { runPhase3GuildCoreTests } from "./phase3GuildCoreTests";
 import { runPhase3GuildVaultMissionsTests } from "./phase3GuildVaultMissionsTests";
+import { runPhase3UiTests } from "./phase3UiTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -5846,6 +5847,34 @@ async function runAsyncSuitesAndPrint() {
     }
 
     results.push("PASS · Phase 3.8 Live Guild Missions, Gameplay Triggers, Rankings & Cross-Guild Chat Isolation");
+  }
+
+  // =========================================================================
+  // SUITE 28: PHASE 3.9 16-BIT TRADE & GUILD UI, [G] GUILD / [K] GACHA & HYDRATION
+  // =========================================================================
+  {
+    runPhase3UiTests(results);
+
+    const indexHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
+    assert.ok(indexHtml.includes('id="hud-btn-guild"'), "HUD toolbar includes #hud-btn-guild");
+    assert.ok(indexHtml.includes("G·BANG"), "HUD Guild button shows G·BANG");
+    assert.ok(indexHtml.includes("K·GACHA"), "HUD Gacha button updated to K·GACHA");
+    assert.ok(
+      indexHtml.includes('id="slot-gacha"') && indexHtml.includes('<span class="key-cap">K</span>'),
+      "Bottom Gacha hotbar slot keycap updated to K"
+    );
+
+    const nearAltar = findNearestInteractable(
+      GACHA_ALTAR_POS.tx * TILE_SIZE + 8,
+      GACHA_ALTAR_POS.ty * TILE_SIZE + 8,
+      new ColorRestorationSystem(),
+      [],
+      []
+    );
+    assert.equal(nearAltar?.kind, "gacha_altar");
+    assert.ok(nearAltar?.prompt.includes("[F]") && nearAltar?.prompt.includes("[K]"), "Gacha Altar prompt preserves [F] and hints [K]");
+
+    results.push("PASS · Phase 3.9 Responsive 16-Bit Trade & Guild UI, [G] Guild / [K] Gacha & HUD Wiring");
   }
 
   console.log("\n========================================================");

@@ -94,6 +94,9 @@ import { CombatSystem, type CombatContext } from "./systems/combat";
 import { CoopClient, type WebSocketFactory } from "./net/coopClient";
 import type { AccessTokenProvider } from "./net/cloudSaveClient";
 import { LootClient } from "./net/lootClient";
+import { TradeClient } from "./net/tradeClient";
+import { GuildClient } from "./net/guildClient";
+import { MIN_TRADE_LEVEL, TRADE_MAX_DISTANCE_PX } from "./systems/tradeRules";
 import {
   GameGatewayClient,
   type GatewayConnectionStatus,
@@ -105,6 +108,7 @@ import type {
   GameServerSummary,
   NetGamePacket,
   PlayerNetSnapshot,
+  WsServerToClientMsg,
 } from "./net/protocol";
 import { BEGINNER_PRACTICE_STEPS } from "./data/tutorialSteps";
 import { sfx, type FootstepSurfaceId } from "./audio/chiptuneSynth";
@@ -120,6 +124,8 @@ export type ModalId =
   | "stash"
   | "forge"
   | "gacha"
+  | "trade"
+  | "guild"
   | "world_map"
   | "journal"
   | "tutorial"
@@ -156,6 +162,9 @@ export interface GameUiCallbacks {
   onGatewayChat?: (message: GatewayChatMessage) => void;
   onPartyChat?: (message: Extract<NetGamePacket, { type: "chat_message" }>) => void;
   onGatewayError?: (message: string) => void;
+  onTradeInvite?: () => void;
+  onTradeGuildStateChange?: () => void;
+  onGuildEvent?: (event: Extract<WsServerToClientMsg, { op: "guild_event" }>["event"]) => void;
 }
 
 const VIEW_W = 480;
@@ -190,6 +199,8 @@ export class PixTelOpenWorldGame {
   readonly coop: CoopClient;
   readonly gateway: GameGatewayClient;
   readonly lootClient = new LootClient();
+  readonly tradeClient: TradeClient;
+  readonly guildClient: GuildClient;
   localLootPityCounters: Record<string, number> = {};
   readonly remotePlayers = new Map<string, RemotePlayerRuntime>();
   readonly publicPlayers = new Map<string, RemotePlayerRuntime>();
@@ -212,6 +223,7 @@ export class PixTelOpenWorldGame {
   compactHud = false;
   currentGuildId: string | null = null;
   currentGuildTag: string | null = null;
+  currentAccountUserId: string | null = null;
 
   camX = 0;
   camY = 0;
@@ -313,6 +325,7 @@ export class PixTelOpenWorldGame {
       onStatus: (status, detail) => {
         this.ui.onGatewayStatus?.(status, detail);
         if (status === "offline") this.publicPlayers.clear();
+        this.ui.onTradeGuildStateChange?.();
         if (this.running) this.ui.onHudUpdate();
       },
       onReady: (server, mapId, _instanceId, players, messages) => {
@@ -322,6 +335,10 @@ export class PixTelOpenWorldGame {
         if (this.lootClient.hasAccount) {
           void this.syncServerLootState().catch(() => {});
         }
+        if (this.guildClient.hasAccount) {
+          void this.refreshMyGuildSummary().catch(() => {});
+        }
+        this.ui.onTradeGuildStateChange?.();
         if (this.running) this.ui.onHudUpdate();
       },
       onPresence: (event) => {
@@ -339,11 +356,77 @@ export class PixTelOpenWorldGame {
           this._applyServerLootAward(award, award.x ?? this.player.x, award.y ?? this.player.y);
         }
       },
+      onTradeMessage: (msg) => {
+        this.tradeClient.handleServerMessage(msg);
+        this.ui.onTradeGuildStateChange?.();
+      },
+      onSaveSync: (sync) => {
+        this.applyServerSaveHydration(sync.save, sync.version);
+      },
+      onGuildEvent: (ev) => {
+        void this.refreshMyGuildSummary().catch(() => {});
+        this.ui.onGuildEvent?.(ev);
+        if (this.running) this.ui.onToast(ev.summary, "info");
+      },
       onError: (message) => {
         this.ui.onGatewayError?.(message);
         if (this.running) this.ui.onToast(message, "warn");
       },
     }, customWsFactory);
+
+    this.tradeClient = new TradeClient({
+      wsTransport: {
+        isConnected: () => this.gateway.isSocketConnected,
+        send: (msg) => this.gateway.sendMessage(msg),
+      },
+      callbacks: {
+        onInviteReceived: (session) => {
+          this.ui.onToast(`🤝 ${session.initiator.username} mời bạn giao dịch!`, "info");
+          this.ui.onTradeInvite?.();
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onSessionChange: (session) => {
+          if (
+            session &&
+            session.status === "negotiating" &&
+            this.running &&
+            this.activeModal !== "trade"
+          ) {
+            this.setModal("trade");
+          }
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onOfferRevisionChanged: () => {
+          this.ui.onToast("⚠ Đề nghị giao dịch vừa thay đổi — hãy kiểm tra lại trước khi Khóa!", "warn");
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onDisconnectCountdown: () => {
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onTradeCompleted: () => {
+          sfx.playChestOpen();
+          this.ui.onToast("✦ Giao dịch thành công! Túi đồ & Vàng đã được đồng bộ an toàn.", "good");
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onTradeCancelled: (_session, reason) => {
+          if (this.running) {
+            this.ui.onToast(`Giao dịch đã đóng${reason ? ` (${reason})` : ""}. Vật phẩm ký quỹ đã hoàn trả.`, "warn");
+          }
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onError: (err) => {
+          if (this.running) this.ui.onToast(err.message, "warn");
+          this.ui.onTradeGuildStateChange?.();
+        },
+        onAuthoritativeSaveSync: (sync) => {
+          this.applyServerSaveHydration(sync.save, sync.version);
+        },
+      },
+    });
+
+    this.guildClient = new GuildClient(null, undefined, undefined, (sync) => {
+      this.applyServerSaveHydration(sync.save, sync.version);
+    });
 
     sprites.init();
     this.vfx.warmup();
@@ -2432,6 +2515,11 @@ export class PixTelOpenWorldGame {
     if (this.player.downed) return;
     const t = this.nearestInteractable;
     if (!t) {
+      const tradeCandidate = this.findNearestTradeCandidate();
+      if (tradeCandidate) {
+        void this.requestTradeWithPlayer(tradeCandidate.id, tradeCandidate.name);
+        return;
+      }
       this._recordChronicle("missed_interaction");
       return;
     }
@@ -3051,6 +3139,151 @@ export class PixTelOpenWorldGame {
     this.lootClient.setAccountProvider(provider);
     if (!provider) {
       this.localLootPityCounters = {};
+    }
+  }
+
+  configureSocialAccount(provider: AccessTokenProvider | null, userId: string | null = null) {
+    this.currentAccountUserId = provider ? userId : null;
+    this.configureLootAccount(provider);
+    this.tradeClient.setAccountProvider(provider, this.currentAccountUserId);
+    this.guildClient.setAccountProvider(provider);
+    if (!provider) {
+      this.currentGuildId = null;
+      this.currentGuildTag = null;
+      this.ui.onTradeGuildStateChange?.();
+      return;
+    }
+    void this.refreshMyGuildSummary().catch(() => {});
+  }
+
+  async refreshMyGuildSummary(): Promise<void> {
+    if (!this.guildClient.hasAccount) return;
+    const me = await this.guildClient.getMyGuild();
+    this.currentGuildId = me.guild?.id ?? null;
+    this.currentGuildTag = me.guild?.tag ?? null;
+    this.ui.onTradeGuildStateChange?.();
+    if (this.running) this.ui.onHudUpdate();
+  }
+
+  getEquippedAndStarterUids(): ReadonlySet<string> {
+    const uids = new Set<string>();
+    for (const eq of Object.values(this.inv.equipment)) {
+      if (eq) uids.add(eq.uid);
+    }
+    const starterDefId = STARTER_WEAPON_BY_CLASS[this.player?.classId ?? "prism_knight"];
+    if (starterDefId) {
+      const allOwned = [
+        ...Object.values(this.inv.equipment).filter((x): x is NonNullable<typeof x> => Boolean(x)),
+        ...this.inv.bag,
+        ...this.inv.stash,
+      ].filter((it) => ITEMS[it.defId]?.slot === "weapon");
+      if (allOwned.length <= 1) {
+        for (const it of allOwned) {
+          if (it.defId === starterDefId) uids.add(it.uid);
+        }
+      }
+    }
+    return uids;
+  }
+
+  applyServerSaveHydration(save: SaveDataV2, version: number) {
+    const applied = this.saveSys.applyAuthoritativeSave(save, version);
+    if (!applied) return;
+    if (this.running && this.player) {
+      this.inv.loadState(save.player.gold, save.equipment, save.bag, {
+        bagCapacity: save.bagCapacity,
+        backpackTier: save.backpackTier,
+        stash: save.stash,
+        autoSell: save.autoSell,
+      });
+      this.player.level = save.player.level;
+      this.recalcPlayerStats(false);
+      this.ui.onHudUpdate();
+    }
+    this.ui.onTradeGuildStateChange?.();
+  }
+
+  findNearestTradeCandidate(): PlayerNetSnapshot | null {
+    if (!this.running || !this.player || this.player.downed || this.gateway.status !== "connected") {
+      return null;
+    }
+    let best: PlayerNetSnapshot | null = null;
+    let bestDist = TRADE_MAX_DISTANCE_PX;
+    for (const rp of this.publicPlayers.values()) {
+      if (rp.snap.downed) continue;
+      const d = Math.hypot(rp.renderX - this.player.x, rp.renderY - this.player.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = rp.snap;
+      }
+    }
+    return best;
+  }
+
+  private _checkLocalTradePreconditions(): string | null {
+    if (this.saveSys.isGuestMode || !this.currentAccountUserId) {
+      return "Vui lòng đăng nhập tài khoản để sử dụng Giao Dịch.";
+    }
+    if (this.gateway.status !== "connected") {
+      return "Cần kết nối máy chủ công cộng (Gateway) để giao dịch.";
+    }
+    if ((this.player?.level ?? 1) < MIN_TRADE_LEVEL) {
+      return `Nhân vật cần đạt Cấp ${MIN_TRADE_LEVEL} trở lên để giao dịch.`;
+    }
+    if (this.player?.downed) {
+      return "Không thể giao dịch khi nhân vật đang gục.";
+    }
+    const snap = this._buildLocalPlayerSnapshot();
+    if (snap.bossActive) {
+      return "Không thể giao dịch khi đang giao chiến với Boss.";
+    }
+    if (snap.inCombat) {
+      return "Không thể giao dịch khi đang trong chiến đấu.";
+    }
+    return null;
+  }
+
+  async requestTradeWithPlayer(partnerUserId: string, partnerName?: string): Promise<boolean> {
+    const blocked = this._checkLocalTradePreconditions();
+    if (blocked) {
+      this.ui.onToast(blocked, "warn");
+      this.setModal("trade");
+      return false;
+    }
+    this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+    this.setModal("trade");
+    try {
+      await this.tradeClient.invite(partnerUserId);
+      if (partnerName) {
+        this.ui.onToast(`🤝 Đã gửi lời mời giao dịch tới ${partnerName}.`, "info");
+      }
+      this.ui.onTradeGuildStateChange?.();
+      return true;
+    } catch (err) {
+      if (err instanceof Error) this.ui.onToast(err.message, "warn");
+      this.ui.onTradeGuildStateChange?.();
+      return false;
+    }
+  }
+
+  async requestTradeByUsername(username: string): Promise<boolean> {
+    const blocked = this._checkLocalTradePreconditions();
+    if (blocked) {
+      this.ui.onToast(blocked, "warn");
+      this.setModal("trade");
+      return false;
+    }
+    this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+    this.setModal("trade");
+    try {
+      await this.tradeClient.inviteByUsername(username);
+      this.ui.onToast(`🤝 Đã gửi lời mời giao dịch tới ${username}.`, "info");
+      this.ui.onTradeGuildStateChange?.();
+      return true;
+    } catch (err) {
+      if (err instanceof Error) this.ui.onToast(err.message, "warn");
+      this.ui.onTradeGuildStateChange?.();
+      return false;
     }
   }
 
@@ -5069,6 +5302,10 @@ export class PixTelOpenWorldGame {
         return;
       }
       if (e.code === "KeyG") {
+        this.toggleModal("guild");
+        return;
+      }
+      if (e.code === "KeyK") {
         this.toggleModal("gacha");
         return;
       }

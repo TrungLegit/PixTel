@@ -5815,3 +5815,19 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 .cs-journal-card:hover {
   transform: translateY(-1px);
 }
+
+/* Phase 3.9 — HUD Guild Button & Chat Trade Action */
+.chat-trade-btn {
+  background: #141a2e;
+  border: 1px solid #38e8ff;
+  color: #ffe066;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  padding: 0 3px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+.chat-trade-btn:hover {
+  background: #23335a;
+  border-color: #ffe066;
+}

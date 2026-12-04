@@ -137,6 +137,10 @@ export class ChatPanelUI {
   private sendMessage() {
     const text = this.input.value.trim();
     if (!text) return;
+    if (this.handleSocialCommand(text)) {
+      this.input.value = "";
+      return;
+    }
     const unavailable = getChatUnavailableMessage(
       this.activeChannel,
       this.game.gateway.status === "connected",
@@ -145,10 +149,6 @@ export class ChatPanelUI {
     );
     if (unavailable) {
       this.addSystemMessage(unavailable);
-      return;
-    }
-    if (this.handleSocialCommand(text)) {
-      this.input.value = "";
       return;
     }
     if (this.activeChannel === "party") {
@@ -203,6 +203,11 @@ export class ChatPanelUI {
         .catch((error: unknown) => this.addSystemMessage(error instanceof Error ? error.message : "Không cập nhật được danh sách."));
       return true;
     }
+    const tradeMatch = /^\/trade\s+([A-Za-z0-9_]{3,20})$/i.exec(text);
+    if (tradeMatch) {
+      void this.game.requestTradeByUsername(tradeMatch[1]!);
+      return true;
+    }
     const reportMatch = /^\/report\s+([A-Za-z0-9_]{3,20})\s+([\s\S]{5,500})$/i.exec(text);
     if (reportMatch) {
       void this.game.gateway.reportPlayer(reportMatch[1]!, reportMatch[2]!)
@@ -235,8 +240,8 @@ export class ChatPanelUI {
     });
     this.recipient.classList.toggle("hidden", this.activeChannel !== "whisper");
     this.input.placeholder = this.activeChannel === "whisper"
-      ? "Nội dung, /w tên nội dung · /r trả lời"
-      : `Nhắn ${CHANNEL_LABELS[this.activeChannel]} · /friends /friend /block /report`;
+      ? "Nội dung, /w tên nội dung · /r trả lời · /trade tên"
+      : `Nhắn ${CHANNEL_LABELS[this.activeChannel]} · /trade /friends /friend /block`;
     this.messagesEl.replaceChildren();
     for (const message of this.messages.get(this.activeChannel) ?? []) {
       const line = document.createElement("p");
@@ -257,7 +262,23 @@ export class ChatPanelUI {
       });
       const body = document.createElement("span");
       body.textContent = message.text;
-      line.append(time, document.createTextNode(" "), sender, body);
+      if (
+        message.senderId !== "system" &&
+        message.senderId !== this.game.currentAccountUserId &&
+        message.senderName !== this.game.saveSys.getAccountScope()
+      ) {
+        const tradeBtn = document.createElement("button");
+        tradeBtn.type = "button";
+        tradeBtn.className = "chat-trade-btn";
+        tradeBtn.title = `Mời giao dịch với ${message.senderName}`;
+        tradeBtn.textContent = "🤝";
+        tradeBtn.addEventListener("click", () => {
+          void this.game.requestTradeByUsername(message.senderName);
+        });
+        line.append(time, document.createTextNode(" "), sender, tradeBtn, document.createTextNode(" "), body);
+      } else {
+        line.append(time, document.createTextNode(" "), sender, body);
+      }
       this.messagesEl.append(line);
     }
     this.messagesEl.scrollTop = this.messagesEl.scrollHeight;

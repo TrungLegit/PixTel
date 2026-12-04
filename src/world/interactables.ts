@@ -139,7 +139,7 @@ export function findNearestInteractable(
     const y = GACHA_ALTAR_POS.ty * TILE_SIZE + 8;
     const dist = Math.hypot(px - x, py - y);
     consider(
-      { kind: "gacha_altar", x, y, prompt: `[F] ★ Đài Rương Gacha Mùa [G]`, dist },
+      { kind: "gacha_altar", x, y, prompt: `[F] ★ Đài Rương Gacha Mùa [K]`, dist },
       1
     );
   }

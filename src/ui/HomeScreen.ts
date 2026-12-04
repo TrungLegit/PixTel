@@ -339,7 +339,7 @@ export class HomeScreenUI {
     this.currentAccount = account;
     this.game.saveSys.setAccountScope(account?.username ?? null);
     this.game.saveSys.setCloudProvider(account ? new HttpCloudSaveProvider(this.accountClient) : null);
-    this.game.configureLootAccount(account ? this.accountClient : null);
+    this.game.configureSocialAccount(account ? this.accountClient : null, account?.id ?? null);
     this.accountFormEl.classList.toggle("hidden", Boolean(account));
     this.accountLogoutButton.classList.toggle("hidden", !account);
     this.accountImportButton.classList.add("hidden");

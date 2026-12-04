@@ -95,6 +95,7 @@ export class HudUI {
     });
 
     // Quick toolbar buttons
+    document.getElementById("hud-btn-guild")?.addEventListener("click", () => this.game.toggleModal("guild"));
     document.getElementById("hud-btn-gacha")?.addEventListener("click", () => this.game.toggleModal("gacha"));
     document.getElementById("hud-btn-coop")?.addEventListener("click", () => this.game.toggleModal("coop"));
     document.getElementById("hud-btn-hud")?.addEventListener("click", () => {
@@ -679,7 +680,13 @@ export class HudUI {
       promptEl.textContent = this.game.nearestInteractable.prompt;
       promptEl.classList.remove("hidden");
     } else {
-      promptEl.classList.add("hidden");
+      const tradeTarget = this.game.activeModal === null ? this.game.findNearestTradeCandidate() : null;
+      if (tradeTarget) {
+        promptEl.textContent = `[F] 🤝 Mời Giao Dịch: ${tradeTarget.name}`;
+        promptEl.classList.remove("hidden");
+      } else {
+        promptEl.classList.add("hidden");
+      }
     }
 
     // Co-op Party Roster Box (Top-Left below Hero Panel)
@@ -868,7 +875,7 @@ export class HudUI {
     } else if (kind === "gacha") {
       iconKey = "ui_gacha_chest";
       name = "Đài Rương Gacha Theo Mùa";
-      keyTag = "G";
+      keyTag = "K";
       const keyParts = GACHA_BANNERS.map(
         (b) => `${b.seasonTag.split("·")[0].trim()}: <b>x${this.game.inv.countItem(b.keyItemId)}</b>`
       );
@@ -879,7 +886,7 @@ export class HudUI {
         "Mở 4 Rương Mùa (Xuân / Đông / Hạ / Nhật Thực) bằng Chìa Khóa riêng từng quần xã. Bảo hiểm Pity 10/25 minh bạch & cơ chế Lật Kèo Đổi Màu siêu hồi hộp!";
       extraBlock = `<b>Chìa hiện có:</b> ${keyParts.join(" · ")}`;
       footLeft = `Tổng lượt mở: ${this.game.gacha.totalRolls}`;
-      footRight = "Nhấn [G] để mở";
+      footRight = "Nhấn [K] để mở";
     } else if (kind === "lmb") {
       iconKey = eqWeapon ? skillSet.lmb : "skill_unarmed";
       keyTag = "LMB / GIỮ";
