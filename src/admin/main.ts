@@ -3,13 +3,17 @@ import { EQUIP_SLOTS, type EquipSlot } from "../data/types";
 import { AccountClient } from "../net/accountClient";
 import type {
   AdminAuditLogEntry,
+  AdminAuthProvidersResponse,
   AdminItemCatalogEntry,
   AdminItemHolder,
   AdminMeResponse,
   AdminOverviewResponse,
+  AdminPendingUsernameConfirm,
   AdminPermission,
   AdminPlayerDetail,
   AdminPlayerSummary,
+  AdminSessionInfo,
+  ApprovedSuperAdminSummary,
   ItemAuditLogEntry,
   MailAttachmentInput,
   MailboxMessage,
@@ -18,7 +22,7 @@ import type {
 } from "../net/mailboxTypes";
 import { AdminApiClient } from "./adminClient";
 
-type AdminTab = "overview" | "players" | "items" | "rewards" | "audit";
+type AdminTab = "overview" | "players" | "items" | "rewards" | "audit" | "sessions";
 
 function esc(value: unknown): string {
   return String(value ?? "")
@@ -26,6 +30,17 @@ function esc(value: unknown): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function roleBadgeClass(role: string): string {
+  if (role === "super_admin") return "super_admin";
+  if (role === "admin") return "admin";
+  return "mod";
+}
+
+function roleBadgeLabel(role: string): string {
+  if (role === "super_admin") return "SUPER ADMIN";
+  return role.toUpperCase();
 }
 
 function fmtDate(iso: string | null | undefined): string {
@@ -52,6 +67,12 @@ class PixTelAdminApp {
   private me: AdminMeResponse | null = null;
   private authLoading = true;
   private authError: string | null = null;
+  private authProviders: AdminAuthProvidersResponse = {
+    githubOAuthEnabled: true,
+    supabaseOAuthEnabled: this.account.isConfigured,
+    approvedSuperAdminCount: 3,
+  };
+  private pendingConfirm: AdminPendingUsernameConfirm | null = null;
 
   private activeTab: AdminTab = "overview";
   private tabLoading = false;
@@ -97,6 +118,9 @@ class PixTelAdminApp {
   private auditActorFilter = "";
   private auditActionFilter = "";
 
+  private approvedSuperAdmins: ApprovedSuperAdminSummary[] = [];
+  private activeSessions: AdminSessionInfo[] = [];
+
   constructor(root: HTMLElement) {
     this.root = root;
     void this.init();
@@ -110,7 +134,65 @@ class PixTelAdminApp {
     this.authLoading = true;
     this.render();
     try {
-      const restored = await this.account.restore();
+      this.authProviders = await this.api.getAuthProviders().catch(() => this.authProviders);
+
+      // Inspect OAuth callback fragment (#admin_code, #admin_confirm, #admin_error)
+      const rawHash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
+      if (rawHash) {
+        const params = new URLSearchParams(rawHash);
+        const adminCode = params.get("admin_code");
+        const adminConfirm = params.get("admin_confirm");
+        const adminError = params.get("admin_error");
+
+        if (adminCode || adminConfirm || adminError) {
+          window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        }
+
+        if (adminError) {
+          this.authError = adminError;
+          this.authLoading = false;
+          this.render();
+          return;
+        }
+
+        if (adminConfirm) {
+          this.pendingConfirm = {
+            confirmToken: adminConfirm,
+            githubUserId: Number(params.get("github_id") ?? 0),
+            expectedLogin: params.get("expected") ?? "",
+            actualLogin: params.get("actual") ?? "",
+            displayName: params.get("name") ?? "Super Admin",
+          };
+          this.authLoading = false;
+          this.render();
+          return;
+        }
+
+        if (adminCode) {
+          const exchanged = await this.api.exchangeCode(adminCode);
+          this.me = exchanged.admin;
+          this.authLoading = false;
+          this.render();
+          await this.loadActiveTab();
+          return;
+        }
+      }
+
+      // 1. Restore existing independent GitHub OAuth Super Admin session
+      if (this.api.hasAdminSessionToken()) {
+        try {
+          this.me = await this.api.getMe();
+          this.authLoading = false;
+          this.render();
+          await this.loadActiveTab();
+          return;
+        } catch {
+          this.api.clearAdminSessionToken();
+        }
+      }
+
+      // 2. Fallback: Restore Supabase session (Supabase GitHub OAuth or Staff account)
+      const restored = await this.account.restore().catch(() => null);
       if (restored) {
         this.me = await this.api.getMe();
         this.authLoading = false;
@@ -126,11 +208,59 @@ class PixTelAdminApp {
     this.render();
   }
 
+  private async handleGitHubSignIn() {
+    this.authError = null;
+    if (this.authProviders.githubOAuthEnabled) {
+      window.location.assign(this.api.getGitHubStartUrl());
+      return;
+    }
+    if (this.account.isConfigured) {
+      try {
+        this.authLoading = true;
+        this.render();
+        await this.account.loginWithGitHub(`${window.location.origin}${window.location.pathname}`);
+      } catch (error) {
+        this.authError = error instanceof Error ? error.message : "Không thể mở GitHub OAuth.";
+        this.authLoading = false;
+        this.render();
+      }
+      return;
+    }
+    this.authError = "GitHub OAuth chưa được cấu hình trên máy chủ (cần GITHUB_OAUTH_CLIENT_ID & GITHUB_OAUTH_CLIENT_SECRET).";
+    this.render();
+  }
+
+  private async handleConfirmUsername(confirmed: boolean) {
+    if (!this.pendingConfirm) return;
+    const token = this.pendingConfirm.confirmToken;
+    this.authLoading = true;
+    this.authError = null;
+    this.render();
+    try {
+      const exchanged = await this.api.confirmUsername(token, confirmed);
+      this.pendingConfirm = null;
+      this.me = exchanged.admin;
+      this.authLoading = false;
+      this.banner = {
+        tone: "good",
+        text: `Đã xác nhận và liên kết tên GitHub mới @${exchanged.admin.githubLogin} cho Super Admin #${exchanged.admin.githubUserId}.`,
+      };
+      this.render();
+      await this.loadActiveTab();
+    } catch (error) {
+      this.pendingConfirm = null;
+      this.authError = error instanceof Error ? error.message : "Xác nhận tên GitHub thất bại.";
+      this.authLoading = false;
+      this.render();
+    }
+  }
+
   private async handleLogin(email: string, password: string) {
     this.authError = null;
     this.authLoading = true;
     this.render();
     try {
+      this.api.clearAdminSessionToken();
       await this.account.login(email, password);
       this.me = await this.api.getMe();
       this.authLoading = false;
@@ -145,11 +275,13 @@ class PixTelAdminApp {
   }
 
   private async handleLogout() {
+    await this.api.logoutAdminSession().catch(() => {});
     await this.account.logout().catch(() => {});
     this.me = null;
     this.overview = null;
     this.inspectedPlayer = null;
     this.inspectedItem = null;
+    this.pendingConfirm = null;
     this.banner = null;
     this.render();
   }
@@ -195,6 +327,10 @@ class PixTelAdminApp {
           limit: 120,
         });
         this.auditLogs = res.logs;
+      } else if (this.activeTab === "sessions") {
+        const res = await this.api.listSessions();
+        this.approvedSuperAdmins = res.approvedSuperAdmins;
+        this.activeSessions = res.sessions;
       }
     } catch (error) {
       this.banner = {
@@ -245,6 +381,9 @@ class PixTelAdminApp {
       { id: "items", icon: "⚔", label: "Item Management" },
       { id: "rewards", icon: "🎁", label: "Mailbox Rewards" },
       { id: "audit", icon: "📜", label: "Audit Logs" },
+      ...(this.can("sessions:manage")
+        ? [{ id: "sessions" as const, icon: "🔐", label: "Super Admins & Sessions" }]
+        : []),
     ];
 
     this.root.innerHTML = `
@@ -270,14 +409,19 @@ class PixTelAdminApp {
           </div>
           <div class="sidebar-foot">
             <div class="staff-pill">
-              <div class="staff-name">${esc(this.me.username)}</div>
-              <div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between">
-                <span class="badge ${this.me.role === "admin" ? "admin" : "mod"}">${this.me.role.toUpperCase()}</span>
-                <span class="mono" style="color:var(--muted)">RBAC Verified</span>
+              <div class="staff-name">${esc(this.me.displayName ? `${this.me.displayName} (@${this.me.githubLogin ?? this.me.username})` : this.me.username)}</div>
+              ${
+                this.me.githubUserId
+                  ? `<div class="mono" style="color:var(--muted);margin-top:2px">GitHub ID #${this.me.githubUserId}</div>`
+                  : ""
+              }
+              <div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <span class="badge ${roleBadgeClass(this.me.role)}">${roleBadgeLabel(this.me.role)}</span>
+                <span class="mono" style="color:var(--muted)">${this.me.authProvider === "github_oauth" ? "GitHub OAuth" : "Verified"}</span>
               </div>
             </div>
             <a class="btn sm" href="./index.html">🎮 Quay về Game</a>
-            <button id="btn-admin-logout" class="btn sm danger" type="button">Đăng xuất</button>
+            <button id="btn-admin-logout" class="btn sm danger" type="button">Đăng xuất thiết bị này</button>
           </div>
         </aside>
         <main class="main-area">
@@ -293,6 +437,43 @@ class PixTelAdminApp {
   }
 
   private renderAuthGate() {
+    if (this.pendingConfirm) {
+      const pc = this.pendingConfirm;
+      this.root.innerHTML = `
+        <div class="auth-shell">
+          <div class="auth-card">
+            <div class="brand-row">
+              <span class="brand-badge">◈</span>
+              <span>Xác Nhận Danh Tính GitHub</span>
+            </div>
+            <p class="auth-sub">
+              Numeric GitHub User ID của bạn khớp với Super Admin được phê duyệt, nhưng tên tài khoản GitHub hiện tại khác với tên đăng ký ban đầu.
+            </p>
+            <div class="confirm-box">
+              <div><b>Super Admin:</b> ${esc(pc.displayName)}</div>
+              <div class="mono" style="margin-top:4px">GitHub Numeric ID: <b>#${pc.githubUserId}</b></div>
+              <div class="mono" style="margin-top:4px">Tên dự kiến: <b>@${esc(pc.expectedLogin)}</b></div>
+              <div class="mono" style="margin-top:4px;color:var(--warn)">Tên thực tế từ OAuth: <b>@${esc(pc.actualLogin)}</b></div>
+            </div>
+            <p class="auth-sub" style="margin-top:0">
+              Vui lòng xác nhận bạn đã đổi tên tài khoản GitHub trước khi liên kết và kích hoạt phiên Super Admin.
+            </p>
+            <div style="display:flex;gap:10px">
+              <button id="btn-confirm-gh-yes" class="btn primary" style="flex:1" type="button" ${this.authLoading ? "disabled" : ""}>
+                ✓ Xác nhận &amp; Liên kết
+              </button>
+              <button id="btn-confirm-gh-no" class="btn danger" type="button" ${this.authLoading ? "disabled" : ""}>
+                Hủy
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      this.root.querySelector("#btn-confirm-gh-yes")?.addEventListener("click", () => void this.handleConfirmUsername(true));
+      this.root.querySelector("#btn-confirm-gh-no")?.addEventListener("click", () => void this.handleConfirmUsername(false));
+      return;
+    }
+
     this.root.innerHTML = `
       <div class="auth-shell">
         <div class="auth-card">
@@ -301,27 +482,42 @@ class PixTelAdminApp {
             <span>PIXTEL GameMaster</span>
           </div>
           <p class="auth-sub">
-            Đăng nhập bằng tài khoản Supabase có quyền <b>Admin</b> hoặc <b>Moderator</b>. Quyền truy cập được xác thực hoàn toàn phía máy chủ.
+            Đăng nhập bằng <b>GitHub OAuth</b>. Hệ thống xác minh <b>Numeric GitHub User ID</b> bất biến phía máy chủ cho đúng <b>${this.authProviders.approvedSuperAdminCount} Super Admin</b> được phê duyệt.
           </p>
           ${this.authError ? `<div class="banner error">${esc(this.authError)}</div>` : ""}
-          ${
-            !this.account.isConfigured
-              ? `<div class="banner info">Chưa cấu hình <code>VITE_SUPABASE_URL</code> / <code>VITE_SUPABASE_ANON_KEY</code> trong môi trường frontend.</div>`
-              : ""
-          }
-          <form id="admin-login-form">
-            <div class="field">
-              <label for="adm-email">Email quản trị</label>
-              <input id="adm-email" class="input" type="email" required placeholder="gm@pixtel.game" autocomplete="email" />
-            </div>
-            <div class="field">
-              <label for="adm-pass">Mật khẩu</label>
-              <input id="adm-pass" class="input" type="password" required minlength="6" placeholder="••••••••••" autocomplete="current-password" />
-            </div>
-            <button class="btn primary" style="width:100%;margin-top:6px" type="submit" ${this.authLoading ? "disabled" : ""}>
-              ${this.authLoading ? "⏳ Đang xác thực..." : "🔐 Đăng nhập GameMaster"}
-            </button>
-          </form>
+          <button id="btn-github-oauth" class="btn github" type="button" ${this.authLoading ? "disabled" : ""}>
+            <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+            </svg>
+            <span>${this.authLoading ? "⏳ Đang xác thực..." : "Đăng nhập Super Admin bằng GitHub"}</span>
+          </button>
+          <div style="margin-top:8px;font-size:11px;color:var(--muted);text-align:center">
+            Hỗ trợ đăng nhập đa thiết bị với phiên độc lập · Mọi thao tác đều ghi Audit Log
+          </div>
+
+          <div class="auth-divider">Hoặc tài khoản Moderator / Staff</div>
+          <details class="details-staff">
+            <summary>Đăng nhập bằng Email / Mật khẩu (Supabase Staff)</summary>
+            ${
+              !this.account.isConfigured
+                ? `<div class="banner info">Chưa cấu hình <code>VITE_SUPABASE_URL</code> / <code>VITE_SUPABASE_ANON_KEY</code>.</div>`
+                : ""
+            }
+            <form id="admin-login-form">
+              <div class="field">
+                <label for="adm-email">Email quản trị</label>
+                <input id="adm-email" class="input" type="email" required placeholder="mod@pixtel.game" autocomplete="email" />
+              </div>
+              <div class="field">
+                <label for="adm-pass">Mật khẩu</label>
+                <input id="adm-pass" class="input" type="password" required minlength="6" placeholder="••••••••••" autocomplete="current-password" />
+              </div>
+              <button class="btn primary" style="width:100%;margin-top:6px" type="submit" ${this.authLoading ? "disabled" : ""}>
+                ${this.authLoading ? "⏳ Đang xác thực..." : "🔐 Đăng nhập Staff"}
+              </button>
+            </form>
+          </details>
+
           <div style="margin-top:14px;text-align:center">
             <a href="./index.html" style="color:var(--muted);font-size:12px">← Quay lại PIXTEL Game</a>
           </div>
@@ -329,6 +525,7 @@ class PixTelAdminApp {
       </div>
     `;
 
+    this.root.querySelector("#btn-github-oauth")?.addEventListener("click", () => void this.handleGitHubSignIn());
     const form = this.root.querySelector<HTMLFormElement>("#admin-login-form");
     form?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -343,6 +540,7 @@ class PixTelAdminApp {
     if (this.activeTab === "players") return this.renderPlayersTab();
     if (this.activeTab === "items") return this.renderItemsTab();
     if (this.activeTab === "rewards") return this.renderRewardsTab();
+    if (this.activeTab === "sessions") return this.renderSessionsTab();
     return this.renderAuditTab();
   }
 
@@ -458,7 +656,7 @@ class PixTelAdminApp {
                       .slice(0, 8)
                       .map(
                         (a) => `<tr>
-                          <td><b>${esc(a.actorUsername)}</b> <span class="badge ${a.actorRole === "admin" ? "admin" : "mod"}">${esc(a.actorRole)}</span></td>
+                          <td><b>${esc(a.actorUsername)}</b> <span class="badge ${roleBadgeClass(a.actorRole)}">${roleBadgeLabel(a.actorRole)}</span></td>
                           <td class="mono">${esc(a.action)}</td>
                           <td class="mono">${esc(a.targetId ?? a.targetType)}</td>
                           <td>${fmtDate(a.createdAt)}</td>
@@ -542,7 +740,7 @@ class PixTelAdminApp {
                       .map(
                         (p) => `<tr>
                           <td>
-                            <div style="font-weight:700">${esc(p.username)} ${p.role !== "player" ? `<span class="badge ${p.role === "admin" ? "admin" : "mod"}">${esc(p.role)}</span>` : ""}</div>
+                            <div style="font-weight:700">${esc(p.username)} ${p.role !== "player" ? `<span class="badge ${roleBadgeClass(p.role)}">${roleBadgeLabel(p.role)}</span>` : ""}</div>
                             <div class="mono" style="color:var(--muted)">${esc(p.userId)}</div>
                           </td>
                           <td>
@@ -998,7 +1196,7 @@ class PixTelAdminApp {
                     .map(
                       (l) => `<tr>
                         <td>${fmtDate(l.createdAt)}</td>
-                        <td><b>${esc(l.actorUsername)}</b> <span class="badge ${l.actorRole === "admin" ? "admin" : "mod"}">${esc(l.actorRole)}</span></td>
+                        <td><b>${esc(l.actorUsername)}</b> <span class="badge ${roleBadgeClass(l.actorRole)}">${roleBadgeLabel(l.actorRole)}</span></td>
                         <td class="mono">${esc(l.action)}</td>
                         <td class="mono">${esc(l.targetType)}:${esc(l.targetId ?? "—")}</td>
                         <td class="mono" style="max-width:340px;word-break:break-all;color:var(--muted)">${esc(JSON.stringify(l.details))}</td>
@@ -1007,6 +1205,72 @@ class PixTelAdminApp {
                     .join("")}
                 </tbody>
               </table></div>`
+        }
+      </div>
+    `;
+  }
+
+  private renderSessionsTab(): string {
+    return `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Super Admins &amp; Cross-Device Sessions</h1>
+          <p class="page-subtitle">Danh sách 3 Super Admin được xác minh qua Numeric GitHub User ID và quản lý phiên độc lập trên nhiều thiết bị</p>
+        </div>
+        <button id="btn-reload-tab" class="btn primary" type="button">↻ Làm mới</button>
+      </div>
+
+      <div class="card" style="margin-bottom:18px">
+        <h2 class="card-title">Approved Super Administrators (Immutable Whitelist · ${this.approvedSuperAdmins.length}/3)</h2>
+        <p class="card-desc">Xác thực bằng GitHub OAuth + đối chiếu Numeric GitHub User ID bất biến phía máy chủ. Cả 3 tài khoản có quyền ngang nhau tuyệt đối.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Tên</th><th>GitHub Username</th><th>Immutable GitHub User ID</th><th>Vai trò</th><th>Phạm vi quyền</th></tr></thead>
+          <tbody>
+            ${this.approvedSuperAdmins
+              .map(
+                (sa) => `<tr>
+                  <td><b>${esc(sa.name)}</b></td>
+                  <td class="mono">@${esc(sa.githubLogin)}</td>
+                  <td class="mono">#${sa.githubUserId}</td>
+                  <td><span class="badge super_admin">SUPER ADMIN</span></td>
+                  <td>Toàn quyền quản trị (Players, Items, Rewards, Audit, Sessions)</td>
+                </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Phiên Đăng Nhập Đa Thiết Bị Đang Hoạt Động (${this.activeSessions.length})</h2>
+        <p class="card-desc">Mỗi thiết bị sở hữu một phiên độc lập (lưu hash SHA-256). Thu hồi 1 thiết bị sẽ không ảnh hưởng các thiết bị hoặc Super Admin khác.</p>
+        ${
+          this.tabLoading
+            ? `<div class="empty-state">⏳ Đang tải danh sách phiên...</div>`
+            : this.activeSessions.length === 0
+              ? `<div class="empty-state">Chưa có phiên GitHub OAuth trực tiếp nào đang hoạt động.</div>`
+              : `<div class="table-wrap"><table>
+                  <thead><tr><th>Super Admin</th><th>Thiết bị / Trình duyệt</th><th>IP</th><th>Đăng nhập lúc</th><th>Hoạt động cuối</th><th>Thao tác</th></tr></thead>
+                  <tbody>
+                    ${this.activeSessions
+                      .map(
+                        (s) => `<tr>
+                          <td>
+                            <b>${esc(s.displayName)}</b> <span class="mono">@${esc(s.githubLogin)}</span>
+                            <div class="mono" style="color:var(--muted)">#${s.githubUserId} ${s.current ? `<span class="badge online">PHIÊN HIỆN TẠI</span>` : ""}</div>
+                          </td>
+                          <td class="mono" style="max-width:280px;word-break:break-word">${esc(s.deviceLabel)}</td>
+                          <td class="mono">${esc(s.ipAddress ?? "—")}</td>
+                          <td>${fmtDate(s.createdAt)}</td>
+                          <td>${fmtDate(s.lastSeenAt)}</td>
+                          <td>
+                            <button class="btn sm danger" type="button" data-revoke-session="${esc(s.id)}">Thu hồi</button>
+                          </td>
+                        </tr>`
+                      )
+                      .join("")}
+                  </tbody>
+                </table></div>`
         }
       </div>
     `;
@@ -1214,6 +1478,25 @@ class PixTelAdminApp {
       this.auditActorFilter = (this.root.querySelector("#audit-actor-input") as HTMLInputElement)?.value.trim() ?? "";
       this.auditActionFilter = (this.root.querySelector("#audit-action-input") as HTMLInputElement)?.value.trim() ?? "";
       void this.loadActiveTab();
+    });
+
+    // Sessions tab
+    this.root.querySelectorAll<HTMLButtonElement>("[data-revoke-session]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const sessionId = btn.dataset.revokeSession!;
+        try {
+          await this.api.revokeSession(sessionId);
+          if (this.me?.sessionId === sessionId) {
+            await this.handleLogout();
+            return;
+          }
+          this.banner = { tone: "good", text: `Đã thu hồi phiên quản trị ${sessionId.slice(0, 8)}… và ghi Audit Log.` };
+          await this.loadActiveTab();
+        } catch (err) {
+          this.banner = { tone: "error", text: err instanceof Error ? err.message : "Thu hồi phiên thất bại." };
+          this.render();
+        }
+      });
     });
   }
 }

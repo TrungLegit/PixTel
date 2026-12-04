@@ -4,6 +4,7 @@ import { sanitizeSaveData } from "../src/systems/saveSystem";
 import {
   MAIL_MAX_MESSAGES,
   type AdminAuditLogEntry,
+  type AdminSessionInfo,
   type ItemAuditLogEntry,
   type ItemCatalogOverride,
   type MailboxClaimLogEntry,
@@ -540,5 +541,90 @@ export class InMemoryPlayerDataRepository implements PlayerDataRepository {
 
   async pingDatabase(): Promise<{ ok: boolean; latencyMs: number }> {
     return { ok: true, latencyMs: 1 };
+  }
+
+  // GitHub OAuth Super Admin Identities & Independent Cross-Device Sessions
+  private readonly confirmedSuperAdminLogins = new Map<number, string>();
+  private readonly adminSessions = new Map<string, AdminSessionInfo & { tokenHash: string }>();
+
+  async getConfirmedSuperAdminLogin(githubUserId: number): Promise<string | null> {
+    return this.confirmedSuperAdminLogins.get(githubUserId) ?? null;
+  }
+
+  async confirmSuperAdminIdentity(githubUserId: number, githubLogin: string): Promise<void> {
+    this.confirmedSuperAdminLogins.set(githubUserId, githubLogin);
+  }
+
+  async createAdminSession(input: {
+    id: string;
+    tokenHash: string;
+    githubUserId: number;
+    githubLogin: string;
+    displayName: string;
+    role: "super_admin";
+    deviceLabel: string;
+    ipAddress: string | null;
+    expiresAt: string;
+  }): Promise<AdminSessionInfo> {
+    const nowIso = new Date().toISOString();
+    const record: AdminSessionInfo & { tokenHash: string } = {
+      id: input.id,
+      tokenHash: input.tokenHash,
+      githubUserId: input.githubUserId,
+      githubLogin: input.githubLogin,
+      displayName: input.displayName,
+      role: "super_admin",
+      deviceLabel: input.deviceLabel,
+      ipAddress: input.ipAddress,
+      createdAt: nowIso,
+      lastSeenAt: nowIso,
+      expiresAt: input.expiresAt,
+      revokedAt: null,
+    };
+    this.adminSessions.set(record.id, record);
+    const { tokenHash: _h, ...clean } = record;
+    return structuredClone(clean);
+  }
+
+  async getAdminSessionByTokenHash(tokenHash: string): Promise<AdminSessionInfo | null> {
+    for (const s of this.adminSessions.values()) {
+      if (s.tokenHash === tokenHash) {
+        const { tokenHash: _h, ...clean } = s;
+        return structuredClone(clean);
+      }
+    }
+    return null;
+  }
+
+  async touchAdminSession(sessionId: string): Promise<void> {
+    const s = this.adminSessions.get(sessionId);
+    if (s) s.lastSeenAt = new Date().toISOString();
+  }
+
+  async revokeAdminSession(sessionId: string): Promise<boolean> {
+    const s = this.adminSessions.get(sessionId);
+    if (!s || s.revokedAt) return false;
+    s.revokedAt = new Date().toISOString();
+    return true;
+  }
+
+  async listActiveAdminSessions(): Promise<AdminSessionInfo[]> {
+    const now = Date.now();
+    return Array.from(this.adminSessions.values())
+      .filter((s) => !s.revokedAt && Date.parse(s.expiresAt) > now)
+      .sort((a, b) => Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt))
+      .map(({ tokenHash: _h, ...clean }) => structuredClone(clean));
+  }
+
+  async cleanupExpiredAdminSessions(): Promise<number> {
+    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    let removed = 0;
+    for (const [id, s] of this.adminSessions) {
+      if (Date.parse(s.expiresAt) < cutoff || (s.revokedAt && Date.parse(s.revokedAt) < cutoff)) {
+        this.adminSessions.delete(id);
+        removed += 1;
+      }
+    }
+    return removed;
   }
 }

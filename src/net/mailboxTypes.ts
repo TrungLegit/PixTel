@@ -123,7 +123,7 @@ export interface MailboxNotificationPayload {
 // Admin RBAC, Player Management, Item Management & Monitoring Types
 // ============================================================================
 
-export type StaffRole = "player" | "moderator" | "admin";
+export type StaffRole = "player" | "moderator" | "admin" | "super_admin";
 
 export type AdminPermission =
   | "players:read"
@@ -135,7 +135,22 @@ export type AdminPermission =
   | "rewards:send"
   | "monitoring:read"
   | "audit:read"
-  | "roles:manage";
+  | "roles:manage"
+  | "sessions:manage";
+
+const FULL_ADMIN_PERMISSIONS: readonly AdminPermission[] = [
+  "players:read",
+  "players:mute",
+  "players:ban",
+  "players:ban_permanent",
+  "items:read",
+  "items:write",
+  "rewards:send",
+  "monitoring:read",
+  "audit:read",
+  "roles:manage",
+  "sessions:manage",
+];
 
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
   player: [],
@@ -147,22 +162,54 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
     "monitoring:read",
     "audit:read",
   ],
-  admin: [
-    "players:read",
-    "players:mute",
-    "players:ban",
-    "players:ban_permanent",
-    "items:read",
-    "items:write",
-    "rewards:send",
-    "monitoring:read",
-    "audit:read",
-    "roles:manage",
-  ],
+  admin: FULL_ADMIN_PERMISSIONS,
+  super_admin: FULL_ADMIN_PERMISSIONS,
 };
 
 export function hasAdminPermission(role: StaffRole, permission: AdminPermission): boolean {
   return ROLE_PERMISSIONS[role].includes(permission);
+}
+
+export interface ApprovedSuperAdminSummary {
+  name: string;
+  githubLogin: string;
+  githubUserId: number;
+  role: "super_admin";
+}
+
+export interface AdminSessionInfo {
+  id: string;
+  githubUserId: number;
+  githubLogin: string;
+  displayName: string;
+  role: "super_admin";
+  deviceLabel: string;
+  ipAddress: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  current?: boolean;
+}
+
+export interface AdminAuthProvidersResponse {
+  githubOAuthEnabled: boolean;
+  supabaseOAuthEnabled: boolean;
+  approvedSuperAdminCount: number;
+}
+
+export interface AdminOAuthExchangeResponse {
+  token: string;
+  session: AdminSessionInfo;
+  admin: AdminMeResponse;
+}
+
+export interface AdminPendingUsernameConfirm {
+  confirmToken: string;
+  githubUserId: number;
+  expectedLogin: string;
+  actualLogin: string;
+  displayName: string;
 }
 
 export interface PlayerBanRecord {
@@ -178,6 +225,11 @@ export interface PlayerBanRecord {
 export interface AdminMeResponse {
   id: string;
   username: string;
+  displayName?: string;
+  githubUserId?: number;
+  githubLogin?: string;
+  sessionId?: string;
+  authProvider?: "github_oauth" | "supabase_github" | "supabase_role";
   role: StaffRole;
   permissions: readonly AdminPermission[];
 }

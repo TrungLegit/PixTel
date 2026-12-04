@@ -137,6 +137,7 @@ import {
   sfx,
 } from "../src/audio/chiptuneSynth";
 import { runMailboxAdminAndQaTests } from "./mailboxAdminQaTests";
+import { runSuperAdminOAuthTests } from "./superAdminOAuthTests";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -5086,6 +5087,14 @@ async function runAsyncSuitesAndPrint() {
     });
     results.push(
       "PASS · Phase A/B/C: Mailbox Full-Inv & 5x Race Safety, Admin RBAC/Ban/Items/Audit, 300-Frame Perf, 10-Map BGM & Rate Limiter"
+    );
+  }
+
+  // Suite 34: Final Super Admin GitHub OAuth (3 Verified Numeric IDs, Spoof/DKhoa Denial, Username Confirmation, Cross-Device Sessions & Audit)
+  {
+    await runSuperAdminOAuthTests();
+    results.push(
+      "PASS · Final Super Admin GitHub OAuth (TrungLegit/chu0n6-iot/lukhachyaros Numeric IDs, Denial, Mismatch Confirm & Cross-Device Sessions)"
     );
   }
 

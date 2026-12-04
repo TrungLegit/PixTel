@@ -41,23 +41,47 @@ Tài liệu kỹ thuật cho **Phase A (Mailbox & Reward System)** và **Phase B
 - `gateway_mail_notify`: Máy chủ tự đẩy số thư chưa đọc/chưa nhận & tóm tắt thư mới tới người chơi đang online để cập nhật badge HUD `[L]` và phát SFX + toast theo thời gian thực.
 - `gateway_kicked`: Ngắt kết nối Gateway ngay lập tức khi tài khoản bị Admin/Mod khóa (Ban).
 
-### 2.3 Admin Dashboard APIs & Ma Trận Phân Quyền (RBAC)
-Trang quản trị độc lập tại **`/admin.html`** (bundle tách riêng `admin-app`). Quyền luôn do máy chủ xác thực từ `public.user_roles` (và biến bootstrap tùy chọn `ADMIN_USER_IDS` / `MODERATOR_USER_IDS`).
+### 2.3 Admin Dashboard APIs, GitHub OAuth Super Admin & Ma Trận Phân Quyền (RBAC)
+Trang quản trị độc lập tại **`/admin.html`** (bundle tách riêng `admin-app`).
 
-| Quyền (`AdminPermission`) | `player` | `moderator` | `admin` | Endpoint chính |
-| --- | :---: | :---: | :---: | --- |
-| `monitoring:read` | ✗ | ✓ | ✓ | `GET /api/admin/overview`, `/api/admin/monitoring/anomalies`, `/api/admin/rewards/history` |
-| `players:read` | ✗ | ✓ | ✓ | `GET /api/admin/players`, `GET /api/admin/players/:userId` |
-| `players:mute` | ✗ | ✓ | ✓ | `POST /api/admin/players/:userId/mute` |
-| `players:ban` (≤ 7 ngày) & Unban | ✗ | ✓ | ✓ | `POST /api/admin/players/:userId/ban`, `/unban` |
-| `players:ban_permanent` | ✗ | ✗ | ✓ | `POST /api/admin/players/:userId/ban` (`durationHours: null`) |
-| `items:read` | ✗ | ✓ | ✓ | `GET /api/admin/items`, `GET /api/admin/items/:itemId/holders` |
-| `items:write` | ✗ | ✗ | ✓ | `PATCH /api/admin/items/:itemId` |
-| `rewards:send` | ✗ | ✗ | ✓ | `POST /api/admin/rewards/send` (`single` / `group` / `online` / `all`) |
-| `audit:read` | ✗ | ✓ | ✓ | `GET /api/admin/audit-logs` |
-| `roles:manage` | ✗ | ✗ | ✓ | `POST /api/admin/players/:userId/role` |
+#### Xác Thực Super Admin Bằng GitHub OAuth (3 Danh Tính Cố Định)
+- Hệ thống chỉ phê duyệt **đúng 3 Super Administrator ban đầu** theo **Numeric GitHub User ID bất biến** đã xác minh qua GitHub REST API (`server/superAdminAuth.ts` và `supabase/migrations/20261204020000_github_super_admin_oauth.sql`):
 
-Mọi thao tác ghi đều bắt buộc ghi bản ghi bất biến vào `public.admin_audit_logs` (Actor, Role, Action, Target, Timestamp, IP, JSON details).
+| Tên | GitHub Username | Immutable Numeric GitHub User ID | Vai trò |
+| --- | --- | :---: | :---: |
+| **Trung** | `TrungLegit` | `152249507` | `super_admin` |
+| **Chương** | `chu0n6-iot` | `353653686` | `super_admin` |
+| **BKhoa** | `lukhachyaros` | `78089650` | `super_admin` |
+
+- **Bảo vệ nghiêm ngặt phía máy chủ:**
+  - Đối chiếu bằng **Numeric GitHub User ID**, tuyệt đối không dựa vào username đơn thuần hay lịch sử commit; mọi tài khoản GitHub khác (bao gồm contributor khác hoặc `DKhoa`) đều bị từ chối và ghi vào `admin_audit_logs` (`admin_github_login_denied`).
+  - Nếu một trong 3 Numeric ID đổi GitHub username, máy chủ phát hiện sai lệch và yêu cầu xác nhận tường minh (`POST /api/admin/auth/confirm-username`) trước khi liên kết phiên.
+  - Mỗi lần đăng nhập tạo **phiên độc lập đa thiết bị** (`public.admin_sessions`, chỉ lưu SHA-256 hash của token `pxadm_*`), hỗ trợ 3 Super Admin truy cập đồng thời từ nhiều thiết bị và thu hồi riêng từng thiết bị qua tab **Super Admins & Sessions**.
+  - Không thể nâng cấp người chơi thành `super_admin` qua `POST /api/admin/players/:userId/role`.
+- **Auth & Session Endpoints:**
+  - `GET /api/admin/auth/providers` — Kiểm tra nhà cung cấp OAuth khả dụng.
+  - `GET /api/admin/auth/github/start` — Khởi tạo luồng GitHub OAuth kèm CSRF `state` và kiểm tra `redirect` an toàn.
+  - `GET /api/admin/auth/github/callback` — Trao đổi code, xác minh `api.github.com/user` & whitelist numeric ID, cấp mã đổi phiên một lần (`#admin_code`) hoặc yêu cầu xác nhận đổi tên (`#admin_confirm`).
+  - `POST /api/admin/auth/exchange` — Đổi mã một lần lấy token phiên `pxadm_*`.
+  - `POST /api/admin/auth/confirm-username` — Xác nhận / hủy khi username GitHub thay đổi.
+  - `POST /api/admin/auth/logout` — Đăng xuất và thu hồi phiên hiện tại.
+  - `GET /api/admin/sessions` & `DELETE /api/admin/sessions/:sessionId` — Liệt kê và thu hồi phiên đa thiết bị.
+
+| Quyền (`AdminPermission`) | `player` | `moderator` | `admin` | `super_admin` | Endpoint chính |
+| --- | :---: | :---: | :---: | :---: | --- |
+| `monitoring:read` | ✗ | ✓ | ✓ | ✓ | `GET /api/admin/overview`, `/api/admin/monitoring/anomalies`, `/api/admin/rewards/history` |
+| `players:read` | ✗ | ✓ | ✓ | ✓ | `GET /api/admin/players`, `GET /api/admin/players/:userId` |
+| `players:mute` | ✗ | ✓ | ✓ | ✓ | `POST /api/admin/players/:userId/mute` |
+| `players:ban` (≤ 7 ngày) & Unban | ✗ | ✓ | ✓ | ✓ | `POST /api/admin/players/:userId/ban`, `/unban` |
+| `players:ban_permanent` | ✗ | ✗ | ✓ | ✓ | `POST /api/admin/players/:userId/ban` (`durationHours: null`) |
+| `items:read` | ✗ | ✓ | ✓ | ✓ | `GET /api/admin/items`, `GET /api/admin/items/:itemId/holders` |
+| `items:write` | ✗ | ✗ | ✓ | ✓ | `PATCH /api/admin/items/:itemId` |
+| `rewards:send` | ✗ | ✗ | ✓ | ✓ | `POST /api/admin/rewards/send` (`single` / `group` / `online` / `all`) |
+| `audit:read` | ✗ | ✓ | ✓ | ✓ | `GET /api/admin/audit-logs` |
+| `roles:manage` | ✗ | ✗ | ✓ | ✓ | `POST /api/admin/players/:userId/role` (`player`/`moderator`/`admin` only) |
+| `sessions:manage` | ✗ | ✗ | ✓ | ✓ | `GET /api/admin/sessions`, `DELETE /api/admin/sessions/:sessionId` |
+
+Mọi thao tác đăng nhập, từ chối truy cập, thu hồi phiên và thay đổi quản trị đều bắt buộc ghi bản ghi bất biến vào `public.admin_audit_logs` (Actor, Role, Action, Target, Timestamp, IP, JSON details).
 
 ---
 

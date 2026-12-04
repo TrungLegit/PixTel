@@ -1,6 +1,6 @@
 begin;
 
-select plan(20);
+select plan(24);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -147,6 +147,25 @@ select throws_ok(
   null,
   'Players cannot read moderation state directly'
 );
+select throws_ok(
+  $$select * from public.super_admin_identities$$,
+  '42501',
+  null,
+  'Clients cannot read super_admin_identities directly'
+);
+select throws_ok(
+  $$insert into public.super_admin_identities (github_user_id, display_name, expected_github_login)
+    values (999999999, 'Attacker', 'Attacker')$$,
+  '42501',
+  null,
+  'Clients cannot add themselves to super_admin_identities'
+);
+select throws_ok(
+  $$select * from public.admin_sessions$$,
+  '42501',
+  null,
+  'Clients cannot read admin_sessions directly'
+);
 
 set local role service_role;
 select is(
@@ -163,6 +182,11 @@ select is(
   (select count(*)::integer from public.mailbox_messages),
   2,
   'Trusted game server can read all mailbox messages'
+);
+select is(
+  (select count(*)::integer from public.super_admin_identities),
+  3,
+  'Exactly three verified Super Admin identities are seeded'
 );
 
 select * from finish();
