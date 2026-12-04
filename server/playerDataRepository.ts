@@ -4,6 +4,7 @@ import { sanitizeSaveData } from "../src/systems/saveSystem";
 import {
   MAIL_MAX_MESSAGES,
   type AdminAuditLogEntry,
+  type AdminSessionInfo,
   type ItemAuditLogEntry,
   type ItemCatalogOverride,
   type MailAttachment,
@@ -161,10 +162,37 @@ export interface PlayerDataRepository {
   listSystemEvents?(filter?: { category?: string; limit?: number }): Promise<SystemEventRecord[]>;
   countOpenReports?(): Promise<number>;
   pingDatabase?(): Promise<{ ok: boolean; latencyMs: number }>;
+
+  // GitHub OAuth Super Admin Identities & Independent Cross-Device Sessions
+  getConfirmedSuperAdminLogin?(githubUserId: number): Promise<string | null>;
+  confirmSuperAdminIdentity?(githubUserId: number, githubLogin: string): Promise<void>;
+  createAdminSession?(input: {
+    id: string;
+    tokenHash: string;
+    githubUserId: number;
+    githubLogin: string;
+    displayName: string;
+    role: "super_admin";
+    deviceLabel: string;
+    ipAddress: string | null;
+    expiresAt: string;
+  }): Promise<AdminSessionInfo>;
+  getAdminSessionByTokenHash?(tokenHash: string): Promise<AdminSessionInfo | null>;
+  touchAdminSession?(sessionId: string): Promise<void>;
+  revokeAdminSession?(sessionId: string): Promise<boolean>;
+  listActiveAdminSessions?(): Promise<AdminSessionInfo[]>;
+  cleanupExpiredAdminSessions?(): Promise<number>;
+}
+
+export interface VerifiedSupabaseGitHubIdentity {
+  supabaseUserId: string;
+  githubUserId: number;
+  githubLogin: string;
 }
 
 export interface AccountVerifier {
   getUserId(accessToken: string): Promise<string | null>;
+  getVerifiedGitHubIdentity?(accessToken: string): Promise<VerifiedSupabaseGitHubIdentity | null>;
 }
 
 export interface SupabasePlayerData extends PlayerDataRepository, AccountVerifier {}
@@ -266,6 +294,44 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     }
     if (!data.user) return null;
     return data.user.id;
+  }
+
+  async getVerifiedGitHubIdentity(accessToken: string): Promise<VerifiedSupabaseGitHubIdentity | null> {
+    const { data, error } = await this.client.auth.getUser(accessToken);
+    if (error) {
+      if (error.status === 401 || error.status === 403) return null;
+      throw new PlayerDataError("Không thể xác thực GitHub OAuth với Supabase Auth.", 503, { cause: error });
+    }
+    const user = data.user;
+    if (!user || !Array.isArray(user.identities)) return null;
+    const ghIdentity = user.identities.find((ident) => ident.provider === "github");
+    if (!ghIdentity) return null;
+
+    const identityData = isRecord(ghIdentity.identity_data) ? ghIdentity.identity_data : {};
+    const rawNumericId =
+      ghIdentity.id ??
+      identityData.provider_id ??
+      identityData.sub;
+    const parsedId =
+      typeof rawNumericId === "number"
+        ? rawNumericId
+        : typeof rawNumericId === "string" && /^\d+$/.test(rawNumericId.trim())
+          ? Number(rawNumericId.trim())
+          : NaN;
+    if (!Number.isSafeInteger(parsedId) || parsedId <= 0) return null;
+
+    const rawLogin =
+      identityData.user_name ??
+      identityData.preferred_username ??
+      identityData.login;
+    const githubLogin = typeof rawLogin === "string" ? rawLogin.trim() : "";
+    if (!githubLogin) return null;
+
+    return {
+      supabaseUserId: user.id,
+      githubUserId: parsedId,
+      githubLogin,
+    };
   }
 
   async getUsername(userId: string): Promise<string | null> {
@@ -698,7 +764,7 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     if (error) {
       throw new PlayerDataError("Không thể kiểm tra phân quyền người dùng.", 503, { cause: error });
     }
-    if (data?.role === "admin" || data?.role === "moderator") return data.role;
+    if (data?.role === "super_admin" || data?.role === "admin" || data?.role === "moderator") return data.role;
     return "player";
   }
 
@@ -790,7 +856,7 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     }
     const roleMap = new Map<string, StaffRole>();
     for (const row of rolesRes.data ?? []) {
-      if (row.role === "admin" || row.role === "moderator") {
+      if (row.role === "super_admin" || row.role === "admin" || row.role === "moderator") {
         roleMap.set(String(row.user_id), row.role);
       }
     }
@@ -1020,5 +1086,148 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     const started = Date.now();
     const { error } = await this.client.from("app_settings").select("key").limit(1);
     return { ok: !error, latencyMs: Date.now() - started };
+  }
+
+  // ==========================================================================
+  // GitHub OAuth Super Admin Identities & Independent Cross-Device Sessions
+  // ==========================================================================
+
+  private adminSessionFromRow(row: Record<string, unknown>): AdminSessionInfo {
+    return {
+      id: String(row.id ?? ""),
+      githubUserId: Number(row.github_user_id ?? 0),
+      githubLogin: String(row.github_login ?? ""),
+      displayName: String(row.display_name ?? ""),
+      role: "super_admin",
+      deviceLabel: String(row.device_label ?? "Unknown Device"),
+      ipAddress: typeof row.ip_address === "string" ? row.ip_address : null,
+      createdAt: String(row.created_at ?? new Date().toISOString()),
+      lastSeenAt: String(row.last_seen_at ?? new Date().toISOString()),
+      expiresAt: String(row.expires_at ?? new Date().toISOString()),
+      revokedAt: typeof row.revoked_at === "string" ? row.revoked_at : null,
+    };
+  }
+
+  async getConfirmedSuperAdminLogin(githubUserId: number): Promise<string | null> {
+    const { data, error } = await this.client
+      .from("super_admin_identities")
+      .select("confirmed_github_login")
+      .eq("github_user_id", githubUserId)
+      .maybeSingle();
+    if (error) {
+      throw new PlayerDataError("Không thể kiểm tra danh tính Super Admin.", 503, { cause: error });
+    }
+    return typeof data?.confirmed_github_login === "string" ? data.confirmed_github_login : null;
+  }
+
+  async confirmSuperAdminIdentity(githubUserId: number, githubLogin: string): Promise<void> {
+    const nowIso = new Date().toISOString();
+    const { error } = await this.client
+      .from("super_admin_identities")
+      .update({
+        confirmed_github_login: githubLogin,
+        confirmed_at: nowIso,
+        updated_at: nowIso,
+      })
+      .eq("github_user_id", githubUserId);
+    if (error) {
+      throw new PlayerDataError("Không thể xác nhận liên kết tên GitHub cho Super Admin.", 503, { cause: error });
+    }
+  }
+
+  async createAdminSession(input: {
+    id: string;
+    tokenHash: string;
+    githubUserId: number;
+    githubLogin: string;
+    displayName: string;
+    role: "super_admin";
+    deviceLabel: string;
+    ipAddress: string | null;
+    expiresAt: string;
+  }): Promise<AdminSessionInfo> {
+    const nowIso = new Date().toISOString();
+    const { data, error } = await this.client
+      .from("admin_sessions")
+      .insert({
+        id: input.id,
+        token_hash: input.tokenHash,
+        github_user_id: input.githubUserId,
+        github_login: input.githubLogin,
+        display_name: input.displayName,
+        role: input.role,
+        device_label: input.deviceLabel,
+        ip_address: input.ipAddress,
+        created_at: nowIso,
+        last_seen_at: nowIso,
+        expires_at: input.expiresAt,
+      })
+      .select("*")
+      .single();
+    if (error || !data) {
+      throw new PlayerDataError("Không thể khởi tạo phiên quản trị mới.", 503, { cause: error ?? undefined });
+    }
+    await this.client
+      .from("super_admin_identities")
+      .update({ last_login_at: nowIso, updated_at: nowIso })
+      .eq("github_user_id", input.githubUserId);
+    return this.adminSessionFromRow(data as Record<string, unknown>);
+  }
+
+  async getAdminSessionByTokenHash(tokenHash: string): Promise<AdminSessionInfo | null> {
+    const { data, error } = await this.client
+      .from("admin_sessions")
+      .select("*")
+      .eq("token_hash", tokenHash)
+      .maybeSingle();
+    if (error) {
+      throw new PlayerDataError("Không thể xác thực phiên quản trị.", 503, { cause: error });
+    }
+    if (!data) return null;
+    return this.adminSessionFromRow(data as Record<string, unknown>);
+  }
+
+  async touchAdminSession(sessionId: string): Promise<void> {
+    await this.client
+      .from("admin_sessions")
+      .update({ last_seen_at: new Date().toISOString() })
+      .eq("id", sessionId)
+      .is("revoked_at", null);
+  }
+
+  async revokeAdminSession(sessionId: string): Promise<boolean> {
+    const { data, error } = await this.client
+      .from("admin_sessions")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("id", sessionId)
+      .is("revoked_at", null)
+      .select("id");
+    if (error) {
+      throw new PlayerDataError("Không thể thu hồi phiên quản trị.", 503, { cause: error });
+    }
+    return Array.isArray(data) && data.length > 0;
+  }
+
+  async listActiveAdminSessions(): Promise<AdminSessionInfo[]> {
+    const nowIso = new Date().toISOString();
+    const { data, error } = await this.client
+      .from("admin_sessions")
+      .select("*")
+      .is("revoked_at", null)
+      .gt("expires_at", nowIso)
+      .order("last_seen_at", { ascending: false })
+      .limit(100);
+    if (error) {
+      throw new PlayerDataError("Không thể tải danh sách phiên quản trị đang hoạt động.", 503, { cause: error });
+    }
+    return (data ?? []).map((row) => this.adminSessionFromRow(row as Record<string, unknown>));
+  }
+
+  async cleanupExpiredAdminSessions(): Promise<number> {
+    const { data, error } = await this.client.rpc("cleanup_expired_admin_sessions");
+    if (error || typeof data !== "number") {
+      throw new PlayerDataError("Không thể dọn phiên quản trị hết hạn.", 503, { cause: error ?? undefined });
+    }
+    return data;
   }
 }

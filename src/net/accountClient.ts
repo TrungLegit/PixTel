@@ -64,6 +64,16 @@ export class AccountClient {
     return this.loadAccount(data.session);
   }
 
+  async loginWithGitHub(redirectTo?: string): Promise<void> {
+    const { error } = await this.getClient().auth.signInWithOAuth({
+      provider: "github",
+      options: {
+        redirectTo: redirectTo ?? `${window.location.origin}${window.location.pathname}`,
+      },
+    });
+    if (error) throw new Error(this.formatAuthError(error.message));
+  }
+
   async logout(): Promise<void> {
     if (this.client) {
       const { error } = await this.client.auth.signOut({ scope: "local" });

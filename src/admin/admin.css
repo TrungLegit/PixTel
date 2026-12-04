@@ -423,9 +423,59 @@ tbody tr:hover {
 .badge.online { background: rgba(45, 212, 143, 0.14); color: var(--good); border-color: rgba(45, 212, 143, 0.4); }
 .badge.offline { background: rgba(139, 153, 184, 0.12); color: var(--muted); border-color: rgba(139, 153, 184, 0.25); }
 .badge.banned { background: rgba(244, 91, 105, 0.16); color: var(--danger); border-color: rgba(244, 91, 105, 0.45); }
+.badge.super_admin { background: linear-gradient(135deg, rgba(245, 185, 66, 0.22), rgba(167, 123, 255, 0.22)); color: #ffd97d; border-color: rgba(245, 185, 66, 0.6); }
 .badge.admin { background: rgba(167, 123, 255, 0.16); color: var(--purple); border-color: rgba(167, 123, 255, 0.45); }
 .badge.mod { background: rgba(56, 232, 255, 0.14); color: var(--cyan); border-color: rgba(56, 232, 255, 0.4); }
 .badge.warn { background: rgba(245, 185, 66, 0.16); color: var(--warn); border-color: rgba(245, 185, 66, 0.45); }
+
+.btn.github {
+  background: #24292f;
+  border-color: #444c56;
+  color: #ffffff;
+  width: 100%;
+  padding: 11px 16px;
+  font-size: 14px;
+}
+
+.btn.github:hover:not(:disabled) {
+  background: #2f363d;
+  border-color: #6e7681;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 12px;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.confirm-box {
+  background: rgba(245, 185, 66, 0.08);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.details-staff summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  user-select: none;
+  margin-bottom: 10px;
+}
 
 /* Drawer */
 .drawer-backdrop {

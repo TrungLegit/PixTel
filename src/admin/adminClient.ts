@@ -3,14 +3,18 @@ import { AccountApiError, type AccountClient } from "../net/accountClient";
 import { newIdempotencyKey } from "../net/cloudSaveClient";
 import type {
   AdminAuditLogEntry,
+  AdminAuthProvidersResponse,
   AdminItemCatalogEntry,
   AdminItemHolder,
   AdminMeResponse,
+  AdminOAuthExchangeResponse,
   AdminOverviewResponse,
   AdminPlayerDetail,
   AdminPlayerSummary,
   AdminSendRewardRequest,
   AdminSendRewardResponse,
+  AdminSessionInfo,
+  ApprovedSuperAdminSummary,
   ItemAuditLogEntry,
   ItemCatalogOverride,
   MailboxMessage,
@@ -18,8 +22,101 @@ import type {
   SystemEventRecord,
 } from "../net/mailboxTypes";
 
+const ADMIN_SESSION_STORAGE_KEY = "pixtel_admin_session_token_v1";
+
 export class AdminApiClient {
   constructor(private readonly account: AccountClient) {}
+
+  hasAdminSessionToken(): boolean {
+    try {
+      return Boolean(window.sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY));
+    } catch {
+      return false;
+    }
+  }
+
+  setAdminSessionToken(token: string) {
+    try {
+      window.sessionStorage.setItem(ADMIN_SESSION_STORAGE_KEY, token);
+    } catch {
+      // Ignore storage quota / private mode failures
+    }
+  }
+
+  clearAdminSessionToken() {
+    try {
+      window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  }
+
+  private readAdminSessionToken(): string | null {
+    try {
+      return window.sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  getGitHubStartUrl(): string {
+    const redirect = `${window.location.origin}${window.location.pathname}`;
+    const url = new URL(`${API_BASE}/api/admin/auth/github/start`, window.location.href);
+    url.searchParams.set("redirect", redirect);
+    return url.toString();
+  }
+
+  async getAuthProviders(): Promise<AdminAuthProvidersResponse> {
+    const res = await fetch(new URL(`${API_BASE}/api/admin/auth/providers`, window.location.href), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    const payload = (await res.json().catch(() => null)) as AdminAuthProvidersResponse | null;
+    if (!res.ok || !payload) {
+      return { githubOAuthEnabled: false, supabaseOAuthEnabled: this.account.isConfigured, approvedSuperAdminCount: 3 };
+    }
+    return payload;
+  }
+
+  async exchangeCode(code: string): Promise<AdminOAuthExchangeResponse> {
+    const data = await this.publicPost<AdminOAuthExchangeResponse>("/api/admin/auth/exchange", { code });
+    this.setAdminSessionToken(data.token);
+    return data;
+  }
+
+  async confirmUsername(confirmToken: string, confirmed: boolean): Promise<AdminOAuthExchangeResponse> {
+    const data = await this.publicPost<AdminOAuthExchangeResponse>("/api/admin/auth/confirm-username", {
+      confirmToken,
+      confirmed,
+    });
+    this.setAdminSessionToken(data.token);
+    return data;
+  }
+
+  async logoutAdminSession(): Promise<void> {
+    try {
+      if (this.readAdminSessionToken()) {
+        await this.request<{ loggedOut: boolean }>("/api/admin/auth/logout", { method: "POST" });
+      }
+    } catch {
+      // Best-effort server revocation even if token already expired
+    } finally {
+      this.clearAdminSessionToken();
+    }
+  }
+
+  async listSessions(): Promise<{
+    approvedSuperAdmins: ApprovedSuperAdminSummary[];
+    sessions: AdminSessionInfo[];
+  }> {
+    return this.request("/api/admin/sessions");
+  }
+
+  async revokeSession(sessionId: string): Promise<{ revoked: boolean; sessionId: string }> {
+    return this.request(`/api/admin/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "DELETE",
+    });
+  }
 
   async getMe(): Promise<AdminMeResponse> {
     return this.request<AdminMeResponse>("/api/admin/me");
@@ -146,11 +243,32 @@ export class AdminApiClient {
     return this.request(`/api/admin/monitoring/anomalies${suffix}`);
   }
 
+  private async publicPost<T>(path: string, body: unknown): Promise<T> {
+    const response = await fetch(new URL(`${API_BASE}${path}`, window.location.href), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
+    const payload = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
+    if (!response.ok || !payload) {
+      throw new AccountApiError(
+        response.status,
+        payload && typeof payload.error === "string"
+          ? payload.error
+          : `Admin Auth API trả về lỗi ${response.status}.`
+      );
+    }
+    return payload;
+  }
+
   private async request<T>(
     path: string,
     options: { method?: string; body?: string; idempotencyKey?: string } = {}
   ): Promise<T> {
-    const token = await this.account.accessToken();
+    const adminToken = this.readAdminSessionToken();
+    const token = adminToken || (await this.account.accessToken());
     if (!token) {
       throw new AccountApiError(401, "Vui lòng đăng nhập tài khoản quản trị.");
     }
@@ -167,6 +285,9 @@ export class AdminApiClient {
     });
     const payload = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
     if (!response.ok || !payload) {
+      if (response.status === 401 && adminToken) {
+        this.clearAdminSessionToken();
+      }
       throw new AccountApiError(
         response.status,
         payload && typeof payload.error === "string"

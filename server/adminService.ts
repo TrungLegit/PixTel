@@ -60,6 +60,14 @@ export interface ServerRuntimeBridge {
   applyLiveMute(userId: string, expiresAt: number): void;
 }
 
+export interface AdminActor {
+  userId: string | null;
+  username: string;
+  role: StaffRole;
+  ip: string | null;
+  githubUserId?: number;
+}
+
 /**
  * Per-user async mutex to serialize concurrent reward claims and prevent race conditions
  * even before hitting the database transaction lock.
@@ -158,9 +166,9 @@ export class GameManagementService {
   }
 
   async resolveStaffRole(userId: string): Promise<StaffRole> {
-    if (this.bootstrapAdmins.has(userId)) return "admin";
     const dbRole = (await this.repository.getUserRole?.(userId)) ?? "player";
-    if (dbRole === "admin") return "admin";
+    if (dbRole === "super_admin") return "super_admin";
+    if (this.bootstrapAdmins.has(userId) || dbRole === "admin") return "admin";
     if (this.bootstrapModerators.has(userId) || dbRole === "moderator") return "moderator";
     return "player";
   }
@@ -677,12 +685,12 @@ export class GameManagementService {
   }
 
   async banPlayer(
-    actor: { userId: string; username: string; role: StaffRole; ip: string | null },
+    actor: AdminActor,
     targetUserId: string,
     reason: string,
     durationHours: number | null
   ) {
-    if (targetUserId === actor.userId) {
+    if (actor.userId && targetUserId === actor.userId) {
       throw new PlayerDataError("Không thể tự khóa tài khoản của chính mình.", 400);
     }
     const cleanReason = sanitizeMailText(reason, 500);
@@ -702,7 +710,10 @@ export class GameManagementService {
       }
     }
     const targetRole = await this.resolveStaffRole(targetUserId);
-    if (targetRole === "admin" && actor.role !== "admin") {
+    if (targetRole === "super_admin") {
+      throw new PlayerDataError("Không thể khóa tài khoản Super Admin.", 403);
+    }
+    if (targetRole === "admin" && actor.role !== "admin" && actor.role !== "super_admin") {
       throw new PlayerDataError("Không thể khóa tài khoản có quyền cao hơn.", 403);
     }
     const expiresAt = isPermanent ? null : new Date(Date.now() + durationHours! * 3600_000).toISOString();
@@ -715,14 +726,20 @@ export class GameManagementService {
       action: isPermanent ? "ban_player_permanent" : "ban_player_temporary",
       targetType: "player",
       targetId: targetUserId,
-      details: { reason: cleanReason, durationHours, expiresAt, kickedSessions: kicked },
+      details: {
+        reason: cleanReason,
+        durationHours,
+        expiresAt,
+        kickedSessions: kicked,
+        ...(actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {}),
+      },
       ipAddress: actor.ip,
     });
     return { ban, kickedSessions: kicked };
   }
 
   async unbanPlayer(
-    actor: { userId: string; username: string; role: StaffRole; ip: string | null },
+    actor: AdminActor,
     targetUserId: string
   ) {
     await this.repository.unbanPlayer!(targetUserId);
@@ -733,14 +750,14 @@ export class GameManagementService {
       action: "unban_player",
       targetType: "player",
       targetId: targetUserId,
-      details: {},
+      details: actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {},
       ipAddress: actor.ip,
     });
     return { unbanned: true, userId: targetUserId };
   }
 
   async mutePlayer(
-    actor: { userId: string; username: string; role: StaffRole; ip: string | null },
+    actor: AdminActor,
     targetUserId: string,
     durationSeconds: number,
     reason: string
@@ -766,24 +783,39 @@ export class GameManagementService {
       action: "mute_player",
       targetType: "player",
       targetId: targetUserId,
-      details: { username, durationSeconds, expiresAt, reason: cleanReason },
+      details: {
+        username,
+        durationSeconds,
+        expiresAt,
+        reason: cleanReason,
+        ...(actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {}),
+      },
       ipAddress: actor.ip,
     });
     return { userId: targetUserId, username, expiresAt, reason: cleanReason };
   }
 
   async updatePlayerRole(
-    actor: { userId: string; username: string; role: StaffRole; ip: string | null },
+    actor: AdminActor,
     targetUserId: string,
     nextRole: StaffRole
   ) {
+    if (nextRole === "super_admin") {
+      throw new PlayerDataError(
+        "Quyền super_admin chỉ được cấp qua danh sách whitelist GitHub User ID đã xác minh.",
+        400
+      );
+    }
     if (!["player", "moderator", "admin"].includes(nextRole)) {
       throw new PlayerDataError("Vai trò không hợp lệ.", 400);
     }
-    if (targetUserId === actor.userId && nextRole !== "admin") {
+    if (actor.userId && targetUserId === actor.userId && nextRole !== "admin") {
       throw new PlayerDataError("Không thể tự hạ quyền Admin của chính mình.", 400);
     }
     const previousRole = await this.resolveStaffRole(targetUserId);
+    if (previousRole === "super_admin") {
+      throw new PlayerDataError("Không thể thay đổi vai trò của tài khoản Super Admin.", 403);
+    }
     const updated = await this.repository.setUserRole!(targetUserId, nextRole, actor.userId);
     await this.repository.recordAdminAuditLog?.({
       actorUserId: actor.userId,
@@ -792,7 +824,11 @@ export class GameManagementService {
       action: "change_role",
       targetType: "player",
       targetId: targetUserId,
-      details: { previousRole, nextRole: updated },
+      details: {
+        previousRole,
+        nextRole: updated,
+        ...(actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {}),
+      },
       ipAddress: actor.ip,
     });
     return { userId: targetUserId, role: updated };
@@ -918,7 +954,7 @@ export class GameManagementService {
   }
 
   async updateAdminItemOverride(
-    actor: { userId: string; username: string; role: StaffRole; ip: string | null },
+    actor: AdminActor,
     itemId: string,
     patch: { enabled?: boolean; buyPrice?: number | null; sellPrice?: number | null; tradable?: boolean; notes?: string }
   ) {
@@ -948,14 +984,17 @@ export class GameManagementService {
       action: "update_item_override",
       targetType: "item",
       targetId: itemId,
-      details: cleanedPatch,
+      details: {
+        ...cleanedPatch,
+        ...(actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {}),
+      },
       ipAddress: actor.ip,
     });
     return updated;
   }
 
   async sendAdminRewards(
-    actor: { userId: string; username: string; role: StaffRole; ip: string | null },
+    actor: AdminActor,
     request: AdminSendRewardRequest,
     idempotencyKey?: string
   ): Promise<AdminSendRewardResponse> {
@@ -1038,6 +1077,7 @@ export class GameManagementService {
         mailType,
         subject,
         attachments: validated.attachments,
+        ...(actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {}),
       },
       ipAddress: actor.ip,
     });

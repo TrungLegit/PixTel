@@ -31,10 +31,26 @@ import { GAME_SERVERS } from "./serverConfig";
 import {
   GameManagementService,
   SlidingWindowRateLimiter,
+  type AdminActor,
   type ServerRuntimeBridge,
 } from "./adminService";
 import { detectSaveAnomalies } from "./mailboxService";
-import type { AdminSendRewardRequest, StaffRole } from "../src/net/mailboxTypes";
+import {
+  APPROVED_SUPER_ADMINS,
+  ADMIN_SESSION_TOKEN_PREFIX,
+  GitHubSuperAdminOAuthService,
+  getApprovedSuperAdminSummaries,
+  verifyGitHubSuperAdminIdentity,
+  type GitHubOAuthConfig,
+} from "./superAdminAuth";
+import {
+  ROLE_PERMISSIONS,
+  hasAdminPermission,
+  type AdminMeResponse,
+  type AdminPermission,
+  type AdminSendRewardRequest,
+  type StaffRole,
+} from "../src/net/mailboxTypes";
 
 interface ConnectedPeer {
   id: string;
@@ -84,6 +100,7 @@ export interface CoopServerOptions {
   maintenanceToken?: string;
   bootstrapAdminIds?: string[];
   bootstrapModeratorIds?: string[];
+  githubOAuth?: Partial<GitHubOAuthConfig>;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -365,10 +382,41 @@ export function startCoopServer(
         bootstrapModeratorIds: options.bootstrapModeratorIds,
       })
     : undefined;
+  const githubOAuth = repository
+    ? new GitHubSuperAdminOAuthService(repository, options.githubOAuth)
+    : undefined;
 
   const respond = (res: http.ServerResponse, status: number, body: unknown) => {
     res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify(body));
+  };
+  const serverOriginFrom = (req: http.IncomingMessage): string => {
+    const protoHeader = trustProxy ? req.headers["x-forwarded-proto"] : undefined;
+    const proto =
+      typeof protoHeader === "string" && protoHeader.trim()
+        ? protoHeader.split(",")[0].trim()
+        : (req.socket as typeof req.socket & { encrypted?: boolean }).encrypted
+          ? "https"
+          : "http";
+    const hostHeader = (trustProxy ? req.headers["x-forwarded-host"] : undefined) ?? req.headers.host ?? "localhost";
+    const host = String(Array.isArray(hostHeader) ? hostHeader[0] : hostHeader).split(",")[0].trim();
+    return `${proto}://${host}`;
+  };
+  const resolveSafeAdminRedirect = (rawRedirect: string | null, serverOrigin: string): string => {
+    const fallbackOrigin = Array.from(allowedOrigins)[0] ?? serverOrigin;
+    const fallback = `${fallbackOrigin.replace(/\/$/, "")}/admin.html`;
+    if (!rawRedirect) return fallback;
+    try {
+      const parsed = new URL(rawRedirect);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return fallback;
+      if (allowedOrigins.has(parsed.origin) || parsed.origin === serverOrigin) {
+        parsed.hash = "";
+        return parsed.toString();
+      }
+      return fallback;
+    } catch {
+      return fallback;
+    }
   };
   const playerContext = async (req: http.IncomingMessage) => {
     const token = bearerToken(req);
@@ -377,6 +425,124 @@ export function startCoopServer(
     if (!userId) return null;
     const username = await repository.getUsername(userId);
     return username ? { userId, username } : null;
+  };
+  type ResolvedAdminAuth =
+    | { status: "ok"; admin: AdminMeResponse; actor: AdminActor; sessionId?: string }
+    | { status: "unauthenticated" }
+    | { status: "forbidden"; error: string }
+    | {
+        status: "username_confirmation_required";
+        githubUserId: number;
+        expectedLogin: string;
+        actualLogin: string;
+        displayName: string;
+      };
+  const resolveAdminAuth = async (req: http.IncomingMessage): Promise<ResolvedAdminAuth> => {
+    const token = bearerToken(req);
+    if (!token || !repository || !management) return { status: "unauthenticated" };
+    const ip = clientIp(req);
+
+    // 1. Primary path: Independent GitHub OAuth Super Admin session token (pxadm_...)
+    if (token.startsWith(ADMIN_SESSION_TOKEN_PREFIX)) {
+      if (!githubOAuth) return { status: "unauthenticated" };
+      const verified = await githubOAuth.authenticateSessionToken(token);
+      if (!verified) return { status: "unauthenticated" };
+      return {
+        status: "ok",
+        admin: verified.admin,
+        actor: {
+          userId: null,
+          username: `${verified.admin.githubLogin} (${verified.admin.displayName ?? verified.admin.username})`,
+          role: "super_admin",
+          ip,
+          githubUserId: verified.admin.githubUserId,
+        },
+        sessionId: verified.session.id,
+      };
+    }
+
+    // 2. Secondary path: Supabase GitHub OAuth provider identity (strictly checked against 3-ID whitelist)
+    if (accountVerifier?.getVerifiedGitHubIdentity) {
+      const gh = await accountVerifier.getVerifiedGitHubIdentity(token);
+      if (gh) {
+        const boundLogin = await repository.getConfirmedSuperAdminLogin?.(gh.githubUserId);
+        const check = verifyGitHubSuperAdminIdentity(
+          { id: gh.githubUserId, login: gh.githubLogin },
+          boundLogin
+        );
+        if (check.status === "authorized") {
+          const admin: AdminMeResponse = {
+            id: gh.supabaseUserId,
+            username: gh.githubLogin,
+            displayName: check.entry.name,
+            githubUserId: check.entry.githubUserId,
+            githubLogin: gh.githubLogin,
+            authProvider: "supabase_github",
+            role: "super_admin",
+            permissions: ROLE_PERMISSIONS.super_admin,
+          };
+          return {
+            status: "ok",
+            admin,
+            actor: {
+              userId: gh.supabaseUserId,
+              username: `${gh.githubLogin} (${check.entry.name})`,
+              role: "super_admin",
+              ip,
+              githubUserId: check.entry.githubUserId,
+            },
+          };
+        }
+        if (check.status === "needs_username_confirmation") {
+          return {
+            status: "username_confirmation_required",
+            githubUserId: check.entry.githubUserId,
+            expectedLogin: check.entry.expectedLogin,
+            actualLogin: gh.githubLogin,
+            displayName: check.entry.name,
+          };
+        }
+        await repository.recordAdminAuditLog?.({
+          actorUserId: gh.supabaseUserId,
+          actorUsername: `${gh.githubLogin} (#${gh.githubUserId})`,
+          actorRole: "player",
+          action: "admin_github_login_denied",
+          targetType: "admin_auth",
+          targetId: String(gh.githubUserId),
+          details: { githubUserId: gh.githubUserId, githubLogin: gh.githubLogin, reason: check.reason },
+          ipAddress: ip,
+        });
+        return { status: "forbidden", error: check.reason };
+      }
+    }
+
+    // 3. Fallback path: Supabase Staff account (Moderator / DB-assigned Admin)
+    const context = await playerContext(req);
+    if (!context) return { status: "unauthenticated" };
+    const activeBan = await repository.getActiveBan?.(context.userId);
+    if (activeBan) {
+      return { status: "forbidden", error: "Tài khoản quản trị đang bị khóa." };
+    }
+    const role = await management.resolveStaffRole(context.userId);
+    if (role === "player") {
+      return { status: "forbidden", error: "Tài khoản của bạn không có quyền Admin hoặc Moderator." };
+    }
+    return {
+      status: "ok",
+      admin: {
+        id: context.userId,
+        username: context.username,
+        authProvider: "supabase_role",
+        role,
+        permissions: ROLE_PERMISSIONS[role],
+      },
+      actor: {
+        userId: context.userId,
+        username: context.username,
+        role,
+        ip,
+      },
+    };
   };
   const cleanupToken = options.maintenanceToken ?? process.env.MAINTENANCE_TOKEN ?? "";
   const hasMaintenanceAccess = (req: http.IncomingMessage): boolean => {
@@ -522,7 +688,8 @@ export function startCoopServer(
         }
         const removed = await repository.cleanupExpiredIdempotencyKeys();
         const removedMails = (await repository.cleanupExpiredMailboxMessages?.()) ?? 0;
-        respond(res, 200, { removed, removedMails });
+        const removedAdminSessions = (await repository.cleanupExpiredAdminSessions?.()) ?? 0;
+        respond(res, 200, { removed, removedMails, removedAdminSessions });
         return;
       }
       if (req.method === "POST" && path === "/api/internal/mailbox/deliver") {
@@ -600,6 +767,352 @@ export function startCoopServer(
         respond(res, 200, { user: muted, expiresAt });
         return;
       }
+
+      // ======================================================================
+      // GITHUB OAUTH SUPER ADMIN AUTH & ADMIN DASHBOARD (SERVER-ENFORCED RBAC)
+      // ======================================================================
+      if (req.method === "GET" && path === "/api/admin/auth/providers") {
+        respond(res, 200, {
+          githubOAuthEnabled: Boolean(githubOAuth?.isConfigured),
+          supabaseOAuthEnabled: Boolean(process.env.SUPABASE_URL),
+          approvedSuperAdminCount: APPROVED_SUPER_ADMINS.length,
+        });
+        return;
+      }
+      if (req.method === "GET" && path === "/api/admin/auth/github/start") {
+        if (!githubOAuth || !githubOAuth.isConfigured) {
+          respond(res, 503, {
+            error: "GitHub OAuth chưa được cấu hình trên máy chủ (thiếu GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET).",
+          });
+          return;
+        }
+        const originNow = serverOriginFrom(req);
+        const redirectTo = resolveSafeAdminRedirect(requestUrl.searchParams.get("redirect"), originNow);
+        const { authorizeUrl } = githubOAuth.buildAuthorizeUrl({ redirectTo, serverOrigin: originNow });
+        res.writeHead(302, { Location: authorizeUrl });
+        res.end();
+        return;
+      }
+      if (req.method === "GET" && path === "/api/admin/auth/github/callback") {
+        if (!githubOAuth || !githubOAuth.isConfigured) {
+          respond(res, 503, { error: "GitHub OAuth chưa được cấu hình trên máy chủ." });
+          return;
+        }
+        const code = requestUrl.searchParams.get("code") ?? "";
+        const state = requestUrl.searchParams.get("state") ?? "";
+        const oauthError = requestUrl.searchParams.get("error_description") ?? requestUrl.searchParams.get("error");
+        const originNow = serverOriginFrom(req);
+        const deviceLabel = String(req.headers["user-agent"] ?? "Unknown Browser").slice(0, 140);
+        const outcome = await githubOAuth.handleCallback({
+          code: oauthError ? "" : code,
+          state,
+          serverOrigin: originNow,
+          deviceLabel,
+          ipAddress: clientIp(req),
+        });
+        if (outcome.outcome === "authorized") {
+          const hash = new URLSearchParams({ admin_code: outcome.exchangeCode }).toString();
+          res.writeHead(302, { Location: `${outcome.redirectUrl}#${hash}` });
+          res.end();
+          return;
+        }
+        if (outcome.outcome === "needs_username_confirmation") {
+          const hash = new URLSearchParams({
+            admin_confirm: outcome.confirmToken,
+            github_id: String(outcome.githubUserId),
+            expected: outcome.expectedLogin,
+            actual: outcome.actualLogin,
+            name: outcome.displayName,
+          }).toString();
+          res.writeHead(302, { Location: `${outcome.redirectUrl}#${hash}` });
+          res.end();
+          return;
+        }
+        const hash = new URLSearchParams({
+          admin_error: oauthError ? `GitHub OAuth từ chối: ${oauthError}` : outcome.reason,
+        }).toString();
+        res.writeHead(302, { Location: `${outcome.redirectUrl}#${hash}` });
+        res.end();
+        return;
+      }
+      if (req.method === "POST" && path === "/api/admin/auth/exchange") {
+        if (!githubOAuth) {
+          respond(res, 503, { error: "Hệ thống xác thực Super Admin chưa sẵn sàng." });
+          return;
+        }
+        const body: unknown = await readRequestBody(req, 2_048);
+        const code = isRecord(body) && typeof body.code === "string" ? body.code.trim() : "";
+        if (!code) {
+          respond(res, 400, { error: "Thiếu mã trao đổi phiên đăng nhập." });
+          return;
+        }
+        const exchanged = githubOAuth.redeemExchangeCode(code);
+        respond(res, 200, exchanged);
+        return;
+      }
+      if (req.method === "POST" && path === "/api/admin/auth/confirm-username") {
+        if (!githubOAuth) {
+          respond(res, 503, { error: "Hệ thống xác thực Super Admin chưa sẵn sàng." });
+          return;
+        }
+        const body: unknown = await readRequestBody(req, 2_048);
+        const confirmToken = isRecord(body) && typeof body.confirmToken === "string" ? body.confirmToken.trim() : "";
+        const confirmed = isRecord(body) && body.confirmed === true;
+        if (!confirmToken) {
+          respond(res, 400, { error: "Thiếu confirmToken xác nhận danh tính GitHub." });
+          return;
+        }
+        const result = await githubOAuth.confirmUsernameAndIssueSession(confirmToken, confirmed, clientIp(req));
+        respond(res, 200, result);
+        return;
+      }
+
+      if (path.startsWith("/api/admin")) {
+        if (!management) {
+          respond(res, 503, { error: "Hệ thống quản trị chưa được cấu hình." });
+          return;
+        }
+        const auth = await resolveAdminAuth(req);
+        if (auth.status === "unauthenticated") {
+          respond(res, 401, { error: "Phiên đăng nhập quản trị không hợp lệ hoặc đã hết hạn." });
+          return;
+        }
+        if (auth.status === "username_confirmation_required") {
+          respond(res, 409, {
+            code: "username_confirmation_required",
+            error: `Tài khoản GitHub #${auth.githubUserId} có tên đăng nhập "${auth.actualLogin}" khác với tên dự kiến "${auth.expectedLogin}". Vui lòng đăng nhập qua nút GitHub OAuth để xác nhận liên kết.`,
+            githubUserId: auth.githubUserId,
+            expectedLogin: auth.expectedLogin,
+            actualLogin: auth.actualLogin,
+            displayName: auth.displayName,
+          });
+          return;
+        }
+        if (auth.status === "forbidden") {
+          respond(res, 403, { error: auth.error });
+          return;
+        }
+
+        const admRate = adminLimiter.consume(auth.admin.id);
+        if (!admRate.allowed) {
+          res.setHeader("Retry-After", String(admRate.retryAfterSec));
+          respond(res, 429, { error: "Vượt giới hạn tốc độ truy vấn quản trị." });
+          return;
+        }
+
+        const requirePerm = async (permission: AdminPermission): Promise<AdminActor> => {
+          if (!hasAdminPermission(auth.actor.role, permission)) {
+            await management.recordSystemEvent({
+              severity: "warn",
+              category: "auth",
+              message: `Từ chối truy cập quản trị (${permission}) cho ${auth.actor.username} (role=${auth.actor.role}).`,
+              userId: auth.actor.userId,
+              metadata: { permission, role: auth.actor.role, githubUserId: auth.actor.githubUserId ?? null },
+            });
+            throw new PlayerDataError("Bạn không có quyền thực hiện thao tác quản trị này.", 403);
+          }
+          return auth.actor;
+        };
+
+        if (req.method === "GET" && path === "/api/admin/me") {
+          respond(res, 200, auth.admin);
+          return;
+        }
+        if (req.method === "POST" && path === "/api/admin/auth/logout") {
+          let revoked = false;
+          if (auth.sessionId && githubOAuth) {
+            revoked = await githubOAuth.revokeSession(
+              auth.sessionId,
+              {
+                username: auth.actor.username,
+                githubUserId: auth.actor.githubUserId,
+                ipAddress: auth.actor.ip,
+              },
+              "admin_logout"
+            );
+          }
+          respond(res, 200, { loggedOut: true, revoked });
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/sessions") {
+          await requirePerm("sessions:manage");
+          const sessions = (await githubOAuth?.listActiveSessions(auth.sessionId)) ?? [];
+          respond(res, 200, {
+            approvedSuperAdmins: getApprovedSuperAdminSummaries(),
+            sessions,
+          });
+          return;
+        }
+        const sessionDeleteMatch = /^\/api\/admin\/sessions\/([^/]+)$/.exec(path);
+        if (req.method === "DELETE" && sessionDeleteMatch) {
+          await requirePerm("sessions:manage");
+          const targetSessionId = decodeURIComponent(sessionDeleteMatch[1]);
+          const revoked =
+            (await githubOAuth?.revokeSession(
+              targetSessionId,
+              {
+                username: auth.actor.username,
+                githubUserId: auth.actor.githubUserId,
+                ipAddress: auth.actor.ip,
+              },
+              "admin_session_revoke"
+            )) ?? false;
+          respond(res, 200, { revoked, sessionId: targetSessionId });
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/overview") {
+          await requirePerm("monitoring:read");
+          const overview = await management.getAdminOverview();
+          respond(res, 200, overview);
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/players") {
+          await requirePerm("players:read");
+          const result = await management.listAdminPlayers({
+            query: requestUrl.searchParams.get("q") ?? undefined,
+            status: requestUrl.searchParams.get("status") ?? undefined,
+            limit: Number(requestUrl.searchParams.get("limit") ?? 50) || 50,
+            offset: Number(requestUrl.searchParams.get("offset") ?? 0) || 0,
+          });
+          respond(res, 200, result);
+          return;
+        }
+        const playerBanMatch = /^\/api\/admin\/players\/([^/]+)\/ban$/.exec(path);
+        if (req.method === "POST" && playerBanMatch) {
+          const actor = await requirePerm("players:ban");
+          const body: unknown = await readRequestBody(req, 4_096);
+          const reason = isRecord(body) && typeof body.reason === "string" ? body.reason : "";
+          const durationHours = isRecord(body) && typeof body.durationHours === "number" ? body.durationHours : null;
+          const result = await management.banPlayer(
+            actor,
+            decodeURIComponent(playerBanMatch[1]),
+            reason,
+            durationHours
+          );
+          respond(res, 200, result);
+          return;
+        }
+        const playerUnbanMatch = /^\/api\/admin\/players\/([^/]+)\/unban$/.exec(path);
+        if (req.method === "POST" && playerUnbanMatch) {
+          const actor = await requirePerm("players:ban");
+          const result = await management.unbanPlayer(actor, decodeURIComponent(playerUnbanMatch[1]));
+          respond(res, 200, result);
+          return;
+        }
+        const playerMuteMatch = /^\/api\/admin\/players\/([^/]+)\/mute$/.exec(path);
+        if (req.method === "POST" && playerMuteMatch) {
+          const actor = await requirePerm("players:mute");
+          const body: unknown = await readRequestBody(req, 4_096);
+          const durationSeconds = isRecord(body) && typeof body.durationSeconds === "number" ? body.durationSeconds : 0;
+          const reason = isRecord(body) && typeof body.reason === "string" ? body.reason : "";
+          const result = await management.mutePlayer(
+            actor,
+            decodeURIComponent(playerMuteMatch[1]),
+            durationSeconds,
+            reason
+          );
+          respond(res, 200, result);
+          return;
+        }
+        const playerRoleMatch = /^\/api\/admin\/players\/([^/]+)\/role$/.exec(path);
+        if (req.method === "POST" && playerRoleMatch) {
+          const actor = await requirePerm("roles:manage");
+          const body: unknown = await readRequestBody(req, 2_048);
+          const nextRole = isRecord(body) && typeof body.role === "string" ? (body.role as StaffRole) : ("invalid" as StaffRole);
+          const result = await management.updatePlayerRole(
+            actor,
+            decodeURIComponent(playerRoleMatch[1]),
+            nextRole
+          );
+          respond(res, 200, result);
+          return;
+        }
+        const playerDetailMatch = /^\/api\/admin\/players\/([^/]+)$/.exec(path);
+        if (req.method === "GET" && playerDetailMatch) {
+          await requirePerm("players:read");
+          const detail = await management.getAdminPlayerDetail(decodeURIComponent(playerDetailMatch[1]));
+          respond(res, 200, detail);
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/items") {
+          await requirePerm("items:read");
+          const items = await management.listAdminItems({
+            query: requestUrl.searchParams.get("q") ?? undefined,
+            category: requestUrl.searchParams.get("category") ?? undefined,
+            rarity: requestUrl.searchParams.get("rarity") ?? undefined,
+          });
+          respond(res, 200, { items, total: items.length });
+          return;
+        }
+        const itemHoldersMatch = /^\/api\/admin\/items\/([^/]+)\/holders$/.exec(path);
+        if (req.method === "GET" && itemHoldersMatch) {
+          await requirePerm("items:read");
+          const data = await management.getAdminItemHolders(decodeURIComponent(itemHoldersMatch[1]));
+          respond(res, 200, data);
+          return;
+        }
+        const itemPatchMatch = /^\/api\/admin\/items\/([^/]+)$/.exec(path);
+        if (req.method === "PATCH" && itemPatchMatch) {
+          const actor = await requirePerm("items:write");
+          const body: unknown = await readRequestBody(req, 4_096);
+          if (!isRecord(body)) {
+            respond(res, 400, { error: "Dữ liệu cập nhật vật phẩm không hợp lệ." });
+            return;
+          }
+          const updated = await management.updateAdminItemOverride(
+            actor,
+            decodeURIComponent(itemPatchMatch[1]),
+            body as { enabled?: boolean; buyPrice?: number | null; sellPrice?: number | null; tradable?: boolean; notes?: string }
+          );
+          respond(res, 200, { override: updated });
+          return;
+        }
+        if (req.method === "POST" && path === "/api/admin/rewards/send") {
+          const actor = await requirePerm("rewards:send");
+          const body: unknown = await readRequestBody(req, 32_768);
+          if (!isRecord(body)) {
+            respond(res, 400, { error: "Dữ liệu gửi quà không hợp lệ." });
+            return;
+          }
+          const rawKey = req.headers["idempotency-key"];
+          const idempotencyKey = typeof rawKey === "string" && isUuid(rawKey) ? rawKey : undefined;
+          const result = await management.sendAdminRewards(
+            actor,
+            body as unknown as AdminSendRewardRequest,
+            idempotencyKey
+          );
+          respond(res, 201, result);
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/rewards/history") {
+          await requirePerm("monitoring:read");
+          const deliveries = (await repository.listRecentMailDeliveries?.(100)) ?? [];
+          respond(res, 200, { deliveries });
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/audit-logs") {
+          await requirePerm("audit:read");
+          const logs = (await repository.listAdminAuditLogs?.({
+            action: requestUrl.searchParams.get("action") ?? undefined,
+            actor: requestUrl.searchParams.get("actor") ?? undefined,
+            limit: Number(requestUrl.searchParams.get("limit") ?? 100) || 100,
+          })) ?? [];
+          respond(res, 200, { logs });
+          return;
+        }
+        if (req.method === "GET" && path === "/api/admin/monitoring/anomalies") {
+          await requirePerm("monitoring:read");
+          const events = (await repository.listSystemEvents?.({
+            category: requestUrl.searchParams.get("category") ?? undefined,
+            limit: Number(requestUrl.searchParams.get("limit") ?? 80) || 80,
+          })) ?? [];
+          respond(res, 200, { events });
+          return;
+        }
+        respond(res, 404, { error: "Admin endpoint not found." });
+        return;
+      }
+
       const context = await playerContext(req);
       if (!context) {
         respond(res, 401, { error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
@@ -906,186 +1419,6 @@ export function startCoopServer(
         if (req.method === "DELETE" && deleteMatch) {
           await management.deletePlayerMail(context.userId, deleteMatch[1]);
           respond(res, 200, { deleted: true, id: deleteMatch[1] });
-          return;
-        }
-      }
-
-      // ======================================================================
-      // PHASE B: ADMIN DASHBOARD & GAME MANAGEMENT (SERVER-ENFORCED RBAC)
-      // ======================================================================
-      if (path.startsWith("/api/admin")) {
-        if (!management) {
-          respond(res, 503, { error: "Hệ thống quản trị chưa được cấu hình." });
-          return;
-        }
-        const admRate = adminLimiter.consume(context.userId);
-        if (!admRate.allowed) {
-          res.setHeader("Retry-After", String(admRate.retryAfterSec));
-          respond(res, 429, { error: "Vượt giới hạn tốc độ truy vấn quản trị." });
-          return;
-        }
-        const ip = clientIp(req);
-        if (req.method === "GET" && path === "/api/admin/me") {
-          const role = await management.resolveStaffRole(context.userId);
-          if (role === "player") {
-            respond(res, 403, { error: "Tài khoản của bạn không có quyền Admin hoặc Moderator." });
-            return;
-          }
-          respond(res, 200, {
-            id: context.userId,
-            username: context.username,
-            role,
-            permissions: management.getPermissionsForRole(role),
-          });
-          return;
-        }
-        if (req.method === "GET" && path === "/api/admin/overview") {
-          await management.assertPermission(context.userId, context.username, "monitoring:read");
-          const overview = await management.getAdminOverview();
-          respond(res, 200, overview);
-          return;
-        }
-        if (req.method === "GET" && path === "/api/admin/players") {
-          await management.assertPermission(context.userId, context.username, "players:read");
-          const result = await management.listAdminPlayers({
-            query: requestUrl.searchParams.get("q") ?? undefined,
-            status: requestUrl.searchParams.get("status") ?? undefined,
-            limit: Number(requestUrl.searchParams.get("limit") ?? 50) || 50,
-            offset: Number(requestUrl.searchParams.get("offset") ?? 0) || 0,
-          });
-          respond(res, 200, result);
-          return;
-        }
-        const playerBanMatch = /^\/api\/admin\/players\/([^/]+)\/ban$/.exec(path);
-        if (req.method === "POST" && playerBanMatch) {
-          const actor = await management.assertPermission(context.userId, context.username, "players:ban");
-          const body: unknown = await readRequestBody(req, 4_096);
-          const reason = isRecord(body) && typeof body.reason === "string" ? body.reason : "";
-          const durationHours = isRecord(body) && typeof body.durationHours === "number" ? body.durationHours : null;
-          const result = await management.banPlayer(
-            { ...actor, ip },
-            decodeURIComponent(playerBanMatch[1]),
-            reason,
-            durationHours
-          );
-          respond(res, 200, result);
-          return;
-        }
-        const playerUnbanMatch = /^\/api\/admin\/players\/([^/]+)\/unban$/.exec(path);
-        if (req.method === "POST" && playerUnbanMatch) {
-          const actor = await management.assertPermission(context.userId, context.username, "players:ban");
-          const result = await management.unbanPlayer({ ...actor, ip }, decodeURIComponent(playerUnbanMatch[1]));
-          respond(res, 200, result);
-          return;
-        }
-        const playerMuteMatch = /^\/api\/admin\/players\/([^/]+)\/mute$/.exec(path);
-        if (req.method === "POST" && playerMuteMatch) {
-          const actor = await management.assertPermission(context.userId, context.username, "players:mute");
-          const body: unknown = await readRequestBody(req, 4_096);
-          const durationSeconds = isRecord(body) && typeof body.durationSeconds === "number" ? body.durationSeconds : 0;
-          const reason = isRecord(body) && typeof body.reason === "string" ? body.reason : "";
-          const result = await management.mutePlayer(
-            { ...actor, ip },
-            decodeURIComponent(playerMuteMatch[1]),
-            durationSeconds,
-            reason
-          );
-          respond(res, 200, result);
-          return;
-        }
-        const playerRoleMatch = /^\/api\/admin\/players\/([^/]+)\/role$/.exec(path);
-        if (req.method === "POST" && playerRoleMatch) {
-          const actor = await management.assertPermission(context.userId, context.username, "roles:manage");
-          const body: unknown = await readRequestBody(req, 2_048);
-          const nextRole = isRecord(body) && typeof body.role === "string" ? (body.role as StaffRole) : ("invalid" as StaffRole);
-          const result = await management.updatePlayerRole(
-            { ...actor, ip },
-            decodeURIComponent(playerRoleMatch[1]),
-            nextRole
-          );
-          respond(res, 200, result);
-          return;
-        }
-        const playerDetailMatch = /^\/api\/admin\/players\/([^/]+)$/.exec(path);
-        if (req.method === "GET" && playerDetailMatch) {
-          await management.assertPermission(context.userId, context.username, "players:read");
-          const detail = await management.getAdminPlayerDetail(decodeURIComponent(playerDetailMatch[1]));
-          respond(res, 200, detail);
-          return;
-        }
-        if (req.method === "GET" && path === "/api/admin/items") {
-          await management.assertPermission(context.userId, context.username, "items:read");
-          const items = await management.listAdminItems({
-            query: requestUrl.searchParams.get("q") ?? undefined,
-            category: requestUrl.searchParams.get("category") ?? undefined,
-            rarity: requestUrl.searchParams.get("rarity") ?? undefined,
-          });
-          respond(res, 200, { items, total: items.length });
-          return;
-        }
-        const itemHoldersMatch = /^\/api\/admin\/items\/([^/]+)\/holders$/.exec(path);
-        if (req.method === "GET" && itemHoldersMatch) {
-          await management.assertPermission(context.userId, context.username, "items:read");
-          const data = await management.getAdminItemHolders(decodeURIComponent(itemHoldersMatch[1]));
-          respond(res, 200, data);
-          return;
-        }
-        const itemPatchMatch = /^\/api\/admin\/items\/([^/]+)$/.exec(path);
-        if (req.method === "PATCH" && itemPatchMatch) {
-          const actor = await management.assertPermission(context.userId, context.username, "items:write");
-          const body: unknown = await readRequestBody(req, 4_096);
-          if (!isRecord(body)) {
-            respond(res, 400, { error: "Dữ liệu cập nhật vật phẩm không hợp lệ." });
-            return;
-          }
-          const updated = await management.updateAdminItemOverride(
-            { ...actor, ip },
-            decodeURIComponent(itemPatchMatch[1]),
-            body as { enabled?: boolean; buyPrice?: number | null; sellPrice?: number | null; tradable?: boolean; notes?: string }
-          );
-          respond(res, 200, { override: updated });
-          return;
-        }
-        if (req.method === "POST" && path === "/api/admin/rewards/send") {
-          const actor = await management.assertPermission(context.userId, context.username, "rewards:send");
-          const body: unknown = await readRequestBody(req, 32_768);
-          if (!isRecord(body)) {
-            respond(res, 400, { error: "Dữ liệu gửi quà không hợp lệ." });
-            return;
-          }
-          const rawKey = req.headers["idempotency-key"];
-          const idempotencyKey = typeof rawKey === "string" && isUuid(rawKey) ? rawKey : undefined;
-          const result = await management.sendAdminRewards(
-            { ...actor, ip },
-            body as unknown as AdminSendRewardRequest,
-            idempotencyKey
-          );
-          respond(res, 201, result);
-          return;
-        }
-        if (req.method === "GET" && path === "/api/admin/rewards/history") {
-          await management.assertPermission(context.userId, context.username, "monitoring:read");
-          const deliveries = (await repository.listRecentMailDeliveries?.(100)) ?? [];
-          respond(res, 200, { deliveries });
-          return;
-        }
-        if (req.method === "GET" && path === "/api/admin/audit-logs") {
-          await management.assertPermission(context.userId, context.username, "audit:read");
-          const logs = (await repository.listAdminAuditLogs?.({
-            action: requestUrl.searchParams.get("action") ?? undefined,
-            actor: requestUrl.searchParams.get("actor") ?? undefined,
-            limit: Number(requestUrl.searchParams.get("limit") ?? 100) || 100,
-          })) ?? [];
-          respond(res, 200, { logs });
-          return;
-        }
-        if (req.method === "GET" && path === "/api/admin/monitoring/anomalies") {
-          await management.assertPermission(context.userId, context.username, "monitoring:read");
-          const events = (await repository.listSystemEvents?.({
-            category: requestUrl.searchParams.get("category") ?? undefined,
-            limit: Number(requestUrl.searchParams.get("limit") ?? 80) || 80,
-          })) ?? [];
-          respond(res, 200, { events });
           return;
         }
       }
