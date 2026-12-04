@@ -208,6 +208,9 @@ export function isItemTradable(
   if (def.isHidden) {
     return { tradable: false, reason: "Cổ vật Ẩn (Hidden) gắn với tiến trình cá nhân, không thể giao dịch." };
   }
+  if (def.eventOnly || def.tradable === false) {
+    return { tradable: false, reason: "Vật phẩm Độc Quyền Sự Kiện không thể giao dịch." };
+  }
   if (def.dropOnly) {
     return { tradable: false, reason: "Trang bị Độc Lạ (Drop-Only) chỉ rơi từ quái/Boss, không thể giao dịch." };
   }

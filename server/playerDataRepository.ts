@@ -9,6 +9,7 @@ import {
 } from "./guildVaultAndMissions";
 import { SupabaseMailboxStore, type MailboxStore } from "./mailboxService";
 import { SupabaseAttendanceStore, type AttendanceStore } from "./attendanceService";
+import { SupabaseEventStore, type EventStore } from "./eventService";
 import { PlayerDataError } from "./playerDataError";
 
 export { PlayerDataError };
@@ -95,6 +96,7 @@ export interface PlayerDataRepository {
   getGuildVaultMissionStore?(): GuildVaultAndMissionBackend | null;
   getMailboxStore?(): MailboxStore | null;
   getAttendanceStore?(): AttendanceStore | null;
+  getEventStore?(): EventStore | null;
 }
 
 export interface AccountVerifier {
@@ -462,6 +464,10 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return new SupabaseAttendanceStore(this.client);
   }
 
+  getEventStore(): EventStore {
+    return new SupabaseEventStore(this.client);
+  }
+
   async cleanupExpiredIdempotencyKeys(): Promise<number> {
     const { data: saveRemoved, error: saveError } = await this.client.rpc(
       "cleanup_expired_save_idempotency_keys"
@@ -519,6 +525,14 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
         cause: attendanceError ?? undefined,
       });
     }
+    const { data: eventRemoved, error: eventError } = await this.client.rpc(
+      "cleanup_expired_event_idempotency_keys"
+    );
+    if (eventError || typeof eventRemoved !== "number") {
+      throw new PlayerDataError("Không thể dọn khóa idempotency sự kiện hết hạn.", 503, {
+        cause: eventError ?? undefined,
+      });
+    }
     return (
       saveRemoved +
       lootRemoved +
@@ -526,7 +540,8 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
       guildRemoved +
       vaultRemoved +
       mailboxRemoved +
-      attendanceRemoved
+      attendanceRemoved +
+      eventRemoved
     );
   }
 }

@@ -299,6 +299,9 @@ export interface ItemDef {
   exclusiveToMaps?: MapId[];
   seasonalBannerId?: string;
   gachaKeyBiome?: BiomeId;
+  eventOnly?: boolean;
+  tradable?: boolean;
+  eventId?: string;
   pigmentElement?: InfusableElement;
   sellPrice: number;
   buyPrice?: number;

@@ -13,6 +13,7 @@ import { EQUIPMENT_ITEMS, RARITY_ENHANCE_MULT, STARTER_WEAPON_BY_CLASS, TIER_INF
 import { EXOTIC_ITEMS } from "./exoticItems";
 import { GACHA_KEY_ITEMS, SEASONAL_ITEMS } from "./gacha";
 import { HIDDEN_ITEMS } from "./hiddenItems";
+import { EVENT_EXCLUSIVE_ITEMS } from "./eventItemCatalog";
 
 export const CLASS_DISPLAY_NAMES: Record<ClassId, string> = {
   prism_knight: "Vệ Binh Lăng Kính",
@@ -1400,7 +1401,7 @@ export const CORE_16_ITEMS: Record<string, ItemDef> = {
   },
 };
 
-Object.assign(ITEMS, CORE_MATERIALS, MAP_EXCLUSIVE_MATERIALS, CORE_16_ITEMS);
+Object.assign(ITEMS, CORE_MATERIALS, MAP_EXCLUSIVE_MATERIALS, CORE_16_ITEMS, EVENT_EXCLUSIVE_ITEMS);
 
 /** Kho hàng của Thương Nhân Mira (gồm tiêu thụ T1-T4, vũ khí T1-T2 các class & 8 loại Bột Sắc Tố) */
 export const MERCHANT_STOCK = [
@@ -1638,6 +1639,7 @@ export function pickRandomEquipByRarity(
       !it.isHidden &&
       !it.dropOnly &&
       !it.seasonalBannerId &&
+      !it.eventOnly &&
       (rarity === "cursed" || it.rarity !== "cursed")
   );
   if (pool.length === 0) return resolveClassReward(preferredClassId ?? "prism_knight", "meadow_weapon");

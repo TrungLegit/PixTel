@@ -106,6 +106,9 @@ import { runPhase7MailboxTests } from "./phase7MailboxTests";
 import { AttendanceApiError, AttendanceClient } from "../src/net/attendanceClient";
 import { runPhase7AttendanceTests } from "./phase7AttendanceTests";
 import { runPhase7UiTests } from "./phase7UiTests";
+import { EventApiError, EventClient } from "../src/net/eventClient";
+import { SAMPLE_FESTIVAL_EVENT } from "../src/data/eventDefinitions";
+import { runPhase7EventsTests } from "./phase7EventsTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -6355,6 +6358,248 @@ async function runAsyncSuitesAndPrint() {
     game.setModal(null);
 
     results.push("PASS · Phase 7.4 Responsive Mailbox/Attendance UI, HUD Entry Badges & Lazy Save Hydration");
+  }
+
+  {
+    await runPhase7EventsTests();
+
+    assert.equal(isItemTradable("ev_prism_lantern").tradable, false, "Event-exclusive items cannot be traded");
+    assert.equal(isItemTradable("ev_chroma_banner_blade").tradable, false, "Event-exclusive weapons cannot be traded");
+    assert.equal(isGuildVaultItemTradable("ev_prism_lantern").tradable, false, "Event-exclusive items cannot enter Guild Vault");
+
+    const eventUsers = new Map<string, { userId: string; username: string; save: SaveDataV2; version: number }>();
+    const makeSaveWithBagCount = (count: number, level = 6): SaveDataV2 => {
+      const baseSave = sanitizeSaveData({
+        version: 3,
+        savedAt: 1_796_800_000_000,
+        mapId: "town",
+        classId: "prism_knight",
+        player: {
+          name: "EventHero",
+          x: 1200,
+          y: 1200,
+          hp: 200,
+          level,
+          xp: 0,
+          xpNext: 400,
+          gold: 100,
+          overdrive: 0,
+          respawnWaypointId: "wp_town",
+        },
+        equipment: {},
+        bag: Array.from({ length: count }, (_, idx) => ({
+          uid: `ev_fill_${idx}`,
+          defId: "wpn_starter",
+          qty: 1,
+          enhanceLevel: 0,
+        })),
+        bagCapacity: 40,
+        backpackTier: 0,
+        unlockedWaypoints: ["wp_town"],
+        openedChests: [],
+        quests: {},
+        stats: { kills: 0, mined: 0, chestsOpened: 0, bossesDefeated: 0 },
+      });
+      if (!baseSave) throw new Error("Failed to create Phase 7.5 event test save");
+      return baseSave;
+    };
+
+    const userFullBag = "55555555-5555-4555-8555-555555555551";
+    const userRoomBag = "55555555-5555-4555-8555-555555555552";
+    const tokenEvFull = "tok-ev-full-valid-token-123456";
+    const tokenEvRoom = "tok-ev-room-valid-token-123456";
+    eventUsers.set(tokenEvFull, {
+      userId: userFullBag,
+      username: "FullBagHero",
+      save: makeSaveWithBagCount(40, 3),
+      version: 1,
+    });
+    eventUsers.set(tokenEvRoom, {
+      userId: userRoomBag,
+      username: "RoomBagHero",
+      save: makeSaveWithBagCount(2, 6),
+      version: 1,
+    });
+
+    let evRollCounter = 0;
+    const eventRepo: PlayerDataRepository = {
+      async getUsername(userId) {
+        for (const u of eventUsers.values()) if (u.userId === userId) return u.username;
+        return null;
+      },
+      async getSave(userId, characterSlot) {
+        if (characterSlot !== 1) return null;
+        for (const u of eventUsers.values()) {
+          if (u.userId === userId) {
+            return { save: structuredClone(u.save), version: u.version, updatedAt: new Date(1_796_800_000_000).toISOString() };
+          }
+        }
+        return null;
+      },
+      async putSave(userId, characterSlot, save, expectedVersion) {
+        if (characterSlot !== 1) throw new PlayerDataError("Bad slot", 400);
+        for (const u of eventUsers.values()) {
+          if (u.userId === userId) {
+            if (u.version !== expectedVersion) throw new PlayerDataError("Version conflict", 409);
+            const cleaned = sanitizeSaveData(save);
+            if (!cleaned) throw new PlayerDataError("Invalid save", 400);
+            u.save = cleaned;
+            u.version += 1;
+            return { save: structuredClone(u.save), version: u.version, updatedAt: new Date(1_796_800_000_000).toISOString() };
+          }
+        }
+        throw new PlayerDataError("Not found", 404);
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+      async getLootPityState() {
+        return { pityCounters: {}, totalRolls: 0, updatedAt: new Date(1_796_800_000_000).toISOString() };
+      },
+      async commitLootRoll(input) {
+        evRollCounter += 1;
+        return {
+          rollId: `roll-ev-${evRollCounter}`,
+          mapId: input.mapId,
+          sourceKind: input.sourceKind,
+          sourceId: input.sourceId,
+          drops: input.drops,
+          goldBonus: input.goldBonus,
+          pityCounters: input.nextPityCounters,
+          totalRolls: evRollCounter,
+          updatedAt: new Date(1_796_800_000_000).toISOString(),
+          serverAuthoritative: true,
+        };
+      },
+    };
+
+    const eventClockMs = Date.parse("2026-12-10T12:00:00+07:00");
+    const eventServer = await startCoopServer(0, "127.0.0.1", {
+      repository: eventRepo,
+      accountVerifier: {
+        async getUserId(token) {
+          return eventUsers.get(token)?.userId ?? null;
+        },
+      },
+      mailboxClock: () => eventClockMs,
+      eventClock: () => eventClockMs,
+    });
+
+    try {
+      const apiBase = `http://127.0.0.1:${eventServer.port}`;
+      const wsBase = `ws://127.0.0.1:${eventServer.port}`;
+      const roomClient = new EventClient({ accessToken: async () => tokenEvRoom }, fetch, apiBase);
+      const fullClient = new EventClient({ accessToken: async () => tokenEvFull }, fetch, apiBase);
+      const fullMailbox = new MailboxClient({ accessToken: async () => tokenEvFull }, fetch, apiBase);
+
+      // Connect WS gateway for roomClient to observe save_sync pushed by event reward delivery
+      const gatewaySyncs: Array<{ reason?: string; version: number; gold: number; bagCount: number }> = [];
+      const gw = new GameGatewayClient(
+        {
+          onStatus: () => {},
+          onReady: () => {},
+          onPresence: () => {},
+          onChat: () => {},
+          onError: () => {},
+          onSaveSync: (sync) => {
+            gatewaySyncs.push({
+              reason: sync.reason,
+              version: sync.version,
+              gold: sync.save.player.gold,
+              bagCount: sync.save.bag.length,
+            });
+          },
+        },
+        () => new WebSocket(wsBase) as unknown as WebSocketLike
+      );
+      await gw.connect("aethel-1", "meadow", tokenEvRoom);
+
+      const untrustedRes = await fetch(`${apiBase}/api/events/${SAMPLE_FESTIVAL_EVENT.id}/progress`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${tokenEvRoom}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ actionKind: "kill_enemies", count: 999 }),
+      });
+      assert.equal(untrustedRes.status, 404, "Client must not expose any spoofable event progress endpoint");
+
+      // Drive real server gameplay progress via authoritative /api/loot/roll
+      for (let i = 0; i < 15; i++) {
+        const rollRes = await fetch(`${apiBase}/api/loot/roll`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenEvFull}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": randomUUID(),
+          },
+          body: JSON.stringify({
+            mapId: "meadow",
+            sourceKind: "mine",
+            sourceId: "res_m1",
+            playerLevel: 5,
+            luck: 0,
+          }),
+        });
+        assert.equal(rollRes.status, 200);
+      }
+      for (let i = 0; i < 3; i++) {
+        const rollRes = await fetch(`${apiBase}/api/loot/roll`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenEvRoom}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": randomUUID(),
+          },
+          body: JSON.stringify({
+            mapId: "meadow",
+            sourceKind: "boss",
+            sourceId: "boss_xing_warden",
+            playerLevel: 6,
+            luck: 0,
+          }),
+        });
+        assert.equal(rollRes.status, 200);
+      }
+
+      // Full-bag player claims mine task -> reward items overflow safely to Mailbox
+      const fullClaim = await fullClient.claimTask(SAMPLE_FESTIVAL_EVENT.id, "task_festival_mine");
+      assert.equal(fullClaim.delivery.mailboxItems.length, 1);
+      assert.ok(fullClaim.delivery.mailId, "Overflow item is sent to persistent Mailbox");
+      const mailList = await fullMailbox.listMail();
+      assert.equal(mailList.mails.length, 1);
+      assert.equal(mailList.mails[0]?.sourceKind, "event_task");
+
+      // Room-bag player claims boss task & purchases level-gated event weapon -> WS save_sync pushed
+      const bossClaim = await roomClient.claimTask(SAMPLE_FESTIVAL_EVENT.id, "task_festival_boss");
+      assert.equal(bossClaim.delivery.goldDelivered, 400);
+      assert.equal(bossClaim.progress.currencyBalance, 150);
+
+      await assert.rejects(
+        () => fullClient.buyShopOffer(SAMPLE_FESTIVAL_EVENT.id, "offer_chroma_banner_blade", 1),
+        (err: unknown) => err instanceof EventApiError && err.status === 403
+      );
+      await assert.rejects(
+        () => roomClient.buyShopOffer(SAMPLE_FESTIVAL_EVENT.id, "offer_chroma_banner_blade", 1),
+        (err: unknown) => err instanceof EventApiError && err.status === 400
+      );
+      const elixirBuy = await roomClient.buyShopOffer(SAMPLE_FESTIVAL_EVENT.id, "offer_festival_elixir", 1);
+      assert.equal(elixirBuy.delivery.deliveredVia, "bag");
+
+      for (let i = 0; i < 40 && !gatewaySyncs.some((s) => s.reason === "event" && s.bagCount >= 3); i++) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      assert.ok(
+        gatewaySyncs.some((s) => s.reason === "event" && s.bagCount >= 3),
+        "Event bag/gold delivery emits live WS save_sync"
+      );
+
+      gw.disconnect();
+    } finally {
+      await eventServer.close();
+    }
+
+    results.push("PASS · Phase 7.5 Live Events Engine, Server Gameplay Hooks & Bag/Mailbox Reward Fallback");
   }
 
   console.log("\n========================================================");

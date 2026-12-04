@@ -237,6 +237,13 @@ export function isGuildVaultItemTradable(
       isStackable,
     };
   }
+  if (def.eventOnly || def.tradable === false) {
+    return {
+      tradable: false,
+      reason: "Vật phẩm Độc Quyền Sự Kiện bị khóa tài khoản, không thể gửi vào Kho Bang.",
+      isStackable,
+    };
+  }
   if (def.dropOnly) {
     return {
       tradable: false,

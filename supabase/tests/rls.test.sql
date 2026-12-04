@@ -1,6 +1,6 @@
 begin;
 
-select plan(66);
+select plan(78);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -219,6 +219,50 @@ insert into public.attendance_idempotency_keys (
   'hash-att-claim',
   '{"ok":true}'::jsonb
 );
+insert into public.live_events (
+  id, title, subtitle, banner_color, currency_id, currency_name, starts_at, ends_at, enabled, definition_json
+) values
+  (
+    'ev_rls_enabled',
+    'Su Kien RLS Bat',
+    'Su kien dang hoat dong',
+    '#ff66c4',
+    'chroma_petals',
+    'Canh Hoa',
+    '2026-12-01T00:00:00Z',
+    '2026-12-31T23:59:59Z',
+    true,
+    '{"id":"ev_rls_enabled"}'::jsonb
+  ),
+  (
+    'ev_rls_disabled',
+    'Su Kien RLS Tat',
+    'Su kien dang tat',
+    '#ff66c4',
+    'chroma_petals',
+    'Canh Hoa',
+    '2026-12-01T00:00:00Z',
+    '2026-12-31T23:59:59Z',
+    false,
+    '{"id":"ev_rls_disabled"}'::jsonb
+  );
+insert into public.player_event_progress (
+  event_id, user_id, action_counts, points, currency_balance
+) values
+  (
+    'ev_rls_enabled',
+    '00000000-0000-0000-0000-000000000001',
+    '{"kill_enemies":5}'::jsonb,
+    10,
+    5
+  ),
+  (
+    'ev_rls_enabled',
+    '00000000-0000-0000-0000-000000000002',
+    '{"kill_enemies":9}'::jsonb,
+    20,
+    15
+  );
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
@@ -379,6 +423,87 @@ select throws_ok(
   '42501',
   null,
   'Players cannot execute claim_attendance_day_atomic RPC directly'
+);
+select is(
+  (select count(*)::integer from public.live_events),
+  1,
+  'Alpha can read only enabled live_events'
+);
+select throws_ok(
+  $$insert into public.live_events (
+    id, title, subtitle, currency_name, starts_at, ends_at, enabled, definition_json
+  ) values (
+    'ev_hack', 'Hack', 'Hack', 'Hoa', now(), now() + interval '1 day', true, '{}'::jsonb
+  )$$,
+  '42501',
+  null,
+  'Players cannot insert live_events directly'
+);
+select is(
+  (select count(*)::integer from public.player_event_progress),
+  1,
+  'Alpha can read only own player_event_progress'
+);
+select is(
+  (select count(*)::integer from public.player_event_progress where user_id = '00000000-0000-0000-0000-000000000002'),
+  0,
+  'Alpha cannot read Beta player_event_progress'
+);
+select throws_ok(
+  $$update public.player_event_progress set points = 9999 where user_id = '00000000-0000-0000-0000-000000000001'$$,
+  '42501',
+  null,
+  'Players cannot update player_event_progress directly'
+);
+select throws_ok(
+  $$select * from public.event_idempotency_keys$$,
+  '42501',
+  null,
+  'Players cannot read event_idempotency_keys directly'
+);
+select throws_ok(
+  $$select * from public.event_logs$$,
+  '42501',
+  null,
+  'Players cannot read event_logs directly'
+);
+select throws_ok(
+  $$select public.record_event_action_atomic(
+    '00000000-0000-0000-0000-000000000001',
+    'kill_enemies',
+    5,
+    '{}'::jsonb
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute record_event_action_atomic RPC directly'
+);
+select throws_ok(
+  $$select public.claim_event_reward_atomic(
+    '00000000-0000-0000-0000-000000000001',
+    'ev_rls_enabled',
+    'task',
+    't1',
+    '16161616-1616-4616-8616-161616161616',
+    'hack'
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute claim_event_reward_atomic RPC directly'
+);
+select throws_ok(
+  $$select public.buy_event_shop_atomic(
+    '00000000-0000-0000-0000-000000000001',
+    'ev_rls_enabled',
+    'offer1',
+    1,
+    10,
+    '17171717-1717-4717-8717-171717171717',
+    'hack'
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute buy_event_shop_atomic RPC directly'
 );
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
@@ -701,6 +826,16 @@ select is(
   (select count(*)::integer from public.player_attendance_claims),
   2,
   'Trusted game server can read player_attendance_claims'
+);
+select is(
+  (select count(*)::integer from public.live_events),
+  2,
+  'Trusted game server can read all live_events'
+);
+select is(
+  (select count(*)::integer from public.player_event_progress),
+  2,
+  'Trusted game server can read player_event_progress'
 );
 
 select * from finish();

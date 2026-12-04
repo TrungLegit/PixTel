@@ -93,6 +93,13 @@ import {
   isValidAttendanceClassId,
   type AttendanceClaimKind,
 } from "../src/data/attendanceRewards";
+import {
+  EventService,
+  EventServiceError,
+  MemoryEventStore,
+  deliverEventRewardsWithBagFallback,
+  type EventStore,
+} from "./eventService";
 
 interface ConnectedPeer {
   id: string;
@@ -139,6 +146,7 @@ export interface RunningCoopServer {
   guildChatRouter: GuildChatRouter;
   mailboxService: MailboxService;
   attendanceService: AttendanceService;
+  eventService: EventService;
   close: () => Promise<void>;
 }
 
@@ -168,6 +176,9 @@ export interface CoopServerOptions {
   attendanceStore?: AttendanceStore;
   attendanceService?: AttendanceService;
   attendanceClock?: () => number;
+  eventStore?: EventStore;
+  eventService?: EventService;
+  eventClock?: () => number;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -424,6 +435,7 @@ export function startCoopServer(
   const pendingGatewayUsers = new Map<string, string>();
   const chatHistory = new Map<string, GatewayChatMessage[]>();
   const reportLimits = new Map<string, { startedAt: number; count: number }>();
+  const roomReactionEventAt = new Map<string, number>();
   const lootUserLocks = new Map<string, Promise<unknown>>();
   const tradeClock = options.tradeClock ?? (() => Date.now());
   const tradeReconnectGraceMs = options.tradeReconnectGraceMs ?? TRADE_RECONNECT_GRACE_MS;
@@ -519,6 +531,83 @@ export function startCoopServer(
           mailId: sent.mail.id,
           deliveredViaMailbox: true,
         };
+      },
+    });
+
+  const eventClock = options.eventClock ?? (() => Date.now());
+  const repoEventStore = options.eventStore ?? repository?.getEventStore?.() ?? null;
+  const defaultEventStore: EventStore = repoEventStore ?? new MemoryEventStore(undefined, eventClock());
+  const sendEventMail = async (req: {
+    userId: string;
+    sourceKind: string;
+    sourceRef: string;
+    title: string;
+    body: string;
+    gold: number;
+    items: Array<{ defId: string; qty: number; enhanceLevel?: number }>;
+  }) => {
+    const sent = await mailboxService.sendMail({
+      userId: req.userId,
+      sourceKind: req.sourceKind,
+      sourceRef: req.sourceRef,
+      title: req.title,
+      body: req.body,
+      attachments: {
+        gold: req.gold,
+        items: req.items,
+      },
+    });
+    return { mailId: sent.mail.id };
+  };
+  const eventService =
+    options.eventService ??
+    new EventService({
+      store: defaultEventStore,
+      nowProvider: eventClock,
+      getPlayerLevel: async (userId) => {
+        if (!repository) return 1;
+        const saveRec = await repository.getSave(userId, 1);
+        const lvl = saveRec?.save.player.level;
+        return typeof lvl === "number" && Number.isFinite(lvl)
+          ? Math.max(1, Math.min(100, Math.floor(lvl)))
+          : 1;
+      },
+      deliverRewards: async (req) => {
+        const saveRec = repository ? await repository.getSave(req.userId, 1) : null;
+        if (!saveRec || !repository) {
+          if (req.gold <= 0 && req.items.length === 0) {
+            return {
+              deliveredVia: "bag",
+              bagAddedItems: [],
+              mailboxItems: [],
+              goldDelivered: 0,
+            };
+          }
+          const sent = await sendEventMail(req);
+          return {
+            deliveredVia: "mailbox",
+            mailId: sent.mailId,
+            bagAddedItems: [],
+            mailboxItems: req.items.map((item) => ({ ...item })),
+            goldDelivered: Math.max(0, Math.floor(req.gold)),
+          };
+        }
+        const summary = await deliverEventRewardsWithBagFallback({
+          save: saveRec.save,
+          req,
+          sendToMailbox: sendEventMail,
+        });
+        if (summary.bagAddedItems.length > 0 || summary.goldDelivered > 0) {
+          const saved = await repository.putSave(
+            req.userId,
+            1,
+            saveRec.save,
+            saveRec.version,
+            deriveUuidFromSeed(`event-delivery:${req.userId}:${req.sourceRef}`)
+          );
+          pushGatewaySaveSync(req.userId, saved.save, saved.version, "event", eventClock());
+        }
+        return summary;
       },
     });
 
@@ -1016,6 +1105,39 @@ export function startCoopServer(
         params.sourceKind === "mine"
       ) {
         await (async () => {
+          const eventActions: Promise<unknown>[] = [];
+          if (params.sourceKind === "enemy") {
+            eventActions.push(
+              eventService.recordRealAction(params.userId, "kill_enemies", 1, {
+                source: "loot_roll",
+                mapId: params.mapId,
+                encounterId: committed.rollId,
+              })
+            );
+          } else if (params.sourceKind === "boss") {
+            eventActions.push(
+              eventService.recordRealAction(params.userId, "defeat_boss", 1, {
+                source: "loot_roll",
+                mapId: params.mapId,
+                encounterId: `${committed.rollId}:boss`,
+              }),
+              eventService.recordRealAction(params.userId, "kill_enemies", 1, {
+                source: "loot_roll",
+                mapId: params.mapId,
+                encounterId: `${committed.rollId}:kill`,
+              })
+            );
+          } else if (params.sourceKind === "mine") {
+            eventActions.push(
+              eventService.recordRealAction(params.userId, "mine_resources", 1, {
+                source: "loot_roll",
+                mapId: params.mapId,
+                encounterId: committed.rollId,
+              })
+            );
+          }
+          await Promise.allSettled(eventActions);
+
           const pg = await guildService.getPlayerGuild(params.userId);
           if (!pg) return;
           if (params.sourceKind === "enemy") {
@@ -2492,8 +2614,72 @@ export function startCoopServer(
         respond(res, 200, result);
         return;
       }
+      if (req.method === "GET" && path === "/api/events/active") {
+        const events = await eventService.getActiveEventsForPlayer(context.userId);
+        respond(res, 200, { events });
+        return;
+      }
+      const eventClaimMatch = /^\/api\/events\/([^/]+)\/(tasks|milestones)\/([^/]+)\/claim$/.exec(path);
+      if (req.method === "POST" && eventClaimMatch) {
+        const idempotencyKey = req.headers["idempotency-key"];
+        if (typeof idempotencyKey !== "string" || !isUuid(idempotencyKey)) {
+          respond(res, 400, {
+            error: "Idempotency-Key phải là UUID hợp lệ.",
+            code: "invalid_idempotency_key",
+          });
+          return;
+        }
+        await readOptionalJsonBody(req, 2_048);
+        const eventId = decodeURIComponent(eventClaimMatch[1]!);
+        const claimKind = eventClaimMatch[2];
+        const targetId = decodeURIComponent(eventClaimMatch[3]!);
+        const result =
+          claimKind === "tasks"
+            ? await eventService.claimTask({
+                userId: context.userId,
+                eventId,
+                taskId: targetId,
+                idempotencyKey,
+              })
+            : await eventService.claimMilestone({
+                userId: context.userId,
+                eventId,
+                milestoneId: targetId,
+                idempotencyKey,
+              });
+        respond(res, 200, result);
+        return;
+      }
+      const eventShopMatch = /^\/api\/events\/([^/]+)\/shop\/([^/]+)\/buy$/.exec(path);
+      if (req.method === "POST" && eventShopMatch) {
+        const idempotencyKey = req.headers["idempotency-key"];
+        if (typeof idempotencyKey !== "string" || !isUuid(idempotencyKey)) {
+          respond(res, 400, {
+            error: "Idempotency-Key phải là UUID hợp lệ.",
+            code: "invalid_idempotency_key",
+          });
+          return;
+        }
+        const body = await readOptionalJsonBody(req, 4_096);
+        const rawQty = isRecord(body) && body.quantity !== undefined ? body.quantity : 1;
+        const eventId = decodeURIComponent(eventShopMatch[1]!);
+        const offerId = decodeURIComponent(eventShopMatch[2]!);
+        const result = await eventService.buyShopOffer({
+          userId: context.userId,
+          eventId,
+          offerId,
+          quantity: typeof rawQty === "number" ? rawQty : Number(rawQty),
+          idempotencyKey,
+        });
+        respond(res, 200, result);
+        return;
+      }
       respond(res, 404, { error: "Not found." });
     } catch (error) {
+      if (error instanceof EventServiceError) {
+        respond(res, error.statusCode, { error: error.message, code: error.code });
+        return;
+      }
       if (error instanceof AttendanceError) {
         respond(res, error.statusCode, { error: error.message, code: error.code });
         return;
@@ -3443,6 +3629,20 @@ export function startCoopServer(
                 ...(typeof msg.x === "number" && Number.isFinite(msg.x) ? { x: msg.x } : {}),
                 ...(typeof msg.y === "number" && Number.isFinite(msg.y) ? { y: msg.y } : {}),
               });
+              if (
+                msg.scope === "instance_party" &&
+                recipients.length > 1 &&
+                msg.sourceKind === "boss"
+              ) {
+                await eventService
+                  .recordRealAction(targetSession.userId, "complete_coop", 1, {
+                    source: "coop_boss_loot",
+                    mapId: result.mapId,
+                    roomId: peer.roomCode ?? undefined,
+                    encounterId: result.rollId,
+                  })
+                  .catch(() => {});
+              }
             } catch (error) {
               sendGatewayError(
                 targetPeer,
@@ -3553,6 +3753,29 @@ export function startCoopServer(
             text,
             sentAt: now,
           };
+        } else if (
+          msg.packet.type === "reaction_vfx" &&
+          peer.id === room.hostId &&
+          typeof msg.packet.tag === "string" &&
+          msg.packet.tag.trim()
+        ) {
+          const now = Date.now();
+          const lastAt = roomReactionEventAt.get(room.code) ?? 0;
+          if (now - lastAt >= 150) {
+            roomReactionEventAt.set(room.code, now);
+            const reactionTag = msg.packet.tag.trim().slice(0, 48);
+            for (const member of room.members.values()) {
+              if (!member.gateway) continue;
+              void eventService
+                .recordRealAction(member.gateway.userId, "trigger_reactions", 1, {
+                  source: "coop_reaction",
+                  roomId: room.code,
+                  mapId: member.gateway.mapId,
+                  tag: reactionTag,
+                })
+                .catch(() => {});
+            }
+          }
         }
         if (typeof msg.targetId === "string") {
           const target = room.members.get(msg.targetId);
@@ -3616,6 +3839,7 @@ export function startCoopServer(
               guildChatRouter,
               mailboxService,
               attendanceService,
+              eventService,
               close: () =>
                 new Promise<void>((resClose) => {
                   clearInterval(tradeSweepTimer);
