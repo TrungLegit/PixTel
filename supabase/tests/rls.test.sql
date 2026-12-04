@@ -1,6 +1,6 @@
 begin;
 
-select plan(78);
+select plan(86);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -263,6 +263,17 @@ insert into public.player_event_progress (
     20,
     15
   );
+insert into public.gift_codes (code, campaign, rewards, max_total_uses)
+values ('RLSCODE2026', 'rls', '{"gold":100}'::jsonb, 10);
+insert into public.gift_code_redemptions (code, user_id, status, idempotency_key)
+values (
+  'RLSCODE2026',
+  '00000000-0000-0000-0000-000000000001',
+  'delivered',
+  '18181818-1818-4818-8818-181818181818'
+);
+insert into public.gift_code_audit_logs (code, user_id, outcome, reason)
+values ('RLSCODE2026', '00000000-0000-0000-0000-000000000001', 'redeemed', 'rls seed');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
@@ -504,6 +515,43 @@ select throws_ok(
   '42501',
   null,
   'Players cannot execute buy_event_shop_atomic RPC directly'
+);
+select throws_ok(
+  $$select * from public.gift_codes$$,
+  '42501',
+  null,
+  'Players cannot read gift_codes directly'
+);
+select throws_ok(
+  $$insert into public.gift_codes (code, rewards, max_total_uses) values ('HACKCODE', '{"gold":999999}'::jsonb, 1)$$,
+  '42501',
+  null,
+  'Players cannot create gift_codes directly'
+);
+select throws_ok(
+  $$select * from public.gift_code_redemptions$$,
+  '42501',
+  null,
+  'Players cannot read gift_code_redemptions directly'
+);
+select throws_ok(
+  $$select * from public.gift_code_audit_logs$$,
+  '42501',
+  null,
+  'Players cannot read gift_code_audit_logs directly'
+);
+select throws_ok(
+  $$select public.redeem_gift_code_atomic(
+    '00000000-0000-0000-0000-000000000001',
+    'RLSCODE2026',
+    '19191919-1919-4919-8919-191919191919',
+    '',
+    1::smallint,
+    10::smallint
+  )$$,
+  '42501',
+  null,
+  'Players cannot execute redeem_gift_code_atomic RPC directly'
 );
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
@@ -836,6 +884,21 @@ select is(
   (select count(*)::integer from public.player_event_progress),
   2,
   'Trusted game server can read player_event_progress'
+);
+select is(
+  (select count(*)::integer from public.gift_codes),
+  1,
+  'Trusted game server can read gift_codes'
+);
+select is(
+  (select count(*)::integer from public.gift_code_redemptions),
+  1,
+  'Trusted game server can read gift_code_redemptions'
+);
+select is(
+  (select count(*)::integer from public.gift_code_audit_logs),
+  1,
+  'Trusted game server can read gift_code_audit_logs'
 );
 
 select * from finish();

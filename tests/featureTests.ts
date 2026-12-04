@@ -109,6 +109,8 @@ import { runPhase7UiTests } from "./phase7UiTests";
 import { EventApiError, EventClient } from "../src/net/eventClient";
 import { SAMPLE_FESTIVAL_EVENT } from "../src/data/eventDefinitions";
 import { runPhase7EventsTests } from "./phase7EventsTests";
+import { GiftCodeApiError, GiftCodeClient } from "../src/net/giftCodeClient";
+import { runPhase7GiftCodeTests } from "./phase7GiftCodeTests";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
@@ -6692,6 +6694,119 @@ async function runAsyncSuitesAndPrint() {
     }
 
     results.push("PASS · Phase 7.6 Event Admin JSON CRUD, Toggle, Audit Log Aliases & Sample Festival");
+  }
+
+  {
+    await runPhase7GiftCodeTests(results);
+
+    const gcUsers = new Map<string, { userId: string; level: number }>([
+      ["tok-gc-hero-valid-token-123456", { userId: "gc-hero", level: 12 }],
+      ["tok-gc-newbie-valid-token-12345", { userId: "gc-newbie", level: 2 }],
+      ["tok-gc-spammer-valid-token-1234", { userId: "gc-spammer", level: 20 }],
+    ]);
+    const gcRepo: PlayerDataRepository = {
+      async getUsername(userId) {
+        return Array.from(gcUsers.values()).some((u) => u.userId === userId) ? userId : null;
+      },
+      async getSave(userId, slot) {
+        const entry = Array.from(gcUsers.values()).find((u) => u.userId === userId);
+        if (!entry || slot !== 1) return null;
+        return {
+          save: sanitizeSaveData({ ...testSave, player: { ...testSave.player, level: entry.level } })!,
+          version: 1,
+          updatedAt: new Date(1_796_800_000_000).toISOString(),
+        };
+      },
+      async putSave() {
+        throw new PlayerDataError("Not supported", 400);
+      },
+      async cleanupExpiredIdempotencyKeys() {
+        return 0;
+      },
+    };
+    const gcClockMs = Date.parse("2026-12-10T12:00:00+07:00");
+    const gcServer = await startCoopServer(0, "127.0.0.1", {
+      repository: gcRepo,
+      accountVerifier: {
+        async getUserId(token) {
+          return gcUsers.get(token)?.userId ?? null;
+        },
+      },
+      mailboxClock: () => gcClockMs,
+      giftCodeClock: () => gcClockMs,
+    });
+    try {
+      const apiBase = `http://127.0.0.1:${gcServer.port}`;
+      await gcServer.giftCodeService.createCode({
+        code: "PIXTEL2026OPEN",
+        campaign: "launch",
+        rewards: { gold: 350, items: [{ defId: "mat_prism_shard", qty: 3 }] },
+        maxTotalUses: 100,
+        minLevel: 5,
+      });
+
+      const guestClient = new GiftCodeClient(null, fetch, apiBase);
+      await assert.rejects(
+        () => guestClient.redeemCode("PIXTEL2026OPEN"),
+        (err: unknown) => err instanceof GiftCodeApiError && err.status === 401,
+        "Guests cannot redeem gift codes"
+      );
+
+      const heroClient = new GiftCodeClient({ accessToken: async () => "tok-gc-hero-valid-token-123456" }, fetch, apiBase);
+      const redeemed = await heroClient.redeemCode("  pixtel2026open ");
+      assert.equal(redeemed.ok, true);
+      assert.equal(redeemed.code, "PIXTEL2026OPEN");
+      assert.ok(redeemed.mailId, "Gift code rewards are delivered via persistent Mailbox");
+      const heroMail = await new MailboxClient(
+        { accessToken: async () => "tok-gc-hero-valid-token-123456" },
+        { apiBase }
+      ).listMail();
+      assert.equal(heroMail.mails.length, 1);
+      assert.equal(heroMail.mails[0]?.sourceKind, "gift_code");
+      assert.equal(heroMail.mails[0]?.attachments.gold, 350);
+
+      await assert.rejects(
+        () => heroClient.redeemCode("PIXTEL2026OPEN"),
+        (err: unknown) => err instanceof GiftCodeApiError && err.status === 409 && err.errorCode === "GIFT_CODE_ALREADY_REDEEMED",
+        "Same account cannot redeem a code twice"
+      );
+
+      const newbieClient = new GiftCodeClient({ accessToken: async () => "tok-gc-newbie-valid-token-12345" }, fetch, apiBase);
+      await assert.rejects(
+        () => newbieClient.redeemCode("PIXTEL2026OPEN"),
+        (err: unknown) => err instanceof GiftCodeApiError && err.errorCode === "GIFT_CODE_LEVEL_TOO_LOW",
+        "Server-side save level gates eligibility"
+      );
+
+      const spamClient = new GiftCodeClient({ accessToken: async () => "tok-gc-spammer-valid-token-1234" }, fetch, apiBase);
+      // Rate limiter buckets both per-account and per-client-address (all test calls share 127.0.0.1).
+      for (let i = 0; i < 5; i++) {
+        await assert.rejects(
+          () => spamClient.redeemCode(`WRONGCODE${i}`),
+          (err: unknown) => err instanceof GiftCodeApiError && (err.status === 404 || err.status === 429)
+        );
+      }
+      await assert.rejects(
+        () => spamClient.redeemCode("PIXTEL2026OPEN"),
+        (err: unknown) =>
+          err instanceof GiftCodeApiError &&
+          err.status === 429 &&
+          typeof err.retryAfterSeconds === "number" &&
+          err.retryAfterSeconds > 0,
+        "Repeated failed attempts are rate-limited with Retry-After"
+      );
+
+      const missingKey = await fetch(`${apiBase}/api/giftcodes/redeem`, {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-gc-hero-valid-token-123456", "Content-Type": "application/json" },
+        body: JSON.stringify({ code: "PIXTEL2026OPEN" }),
+      });
+      assert.equal(missingKey.status, 400, "Redeem requires an Idempotency-Key UUID");
+    } finally {
+      await gcServer.close();
+    }
+
+    results.push("PASS · Phase 7.7 Live Gift Code Redemption, Mailbox Delivery, Eligibility & 429 Rate Limit");
   }
 
   console.log("\n========================================================");

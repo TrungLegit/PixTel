@@ -100,6 +100,12 @@ import {
   deliverEventRewardsWithBagFallback,
   type EventStore,
 } from "./eventService";
+import {
+  GiftCodeService,
+  GiftCodeServiceError,
+  MemoryGiftCodeStore,
+  type GiftCodeStore,
+} from "./giftCodeService";
 
 interface ConnectedPeer {
   id: string;
@@ -147,6 +153,7 @@ export interface RunningCoopServer {
   mailboxService: MailboxService;
   attendanceService: AttendanceService;
   eventService: EventService;
+  giftCodeService: GiftCodeService;
   close: () => Promise<void>;
 }
 
@@ -179,6 +186,9 @@ export interface CoopServerOptions {
   eventStore?: EventStore;
   eventService?: EventService;
   eventClock?: () => number;
+  giftCodeStore?: GiftCodeStore;
+  giftCodeService?: GiftCodeService;
+  giftCodeClock?: () => number;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -608,6 +618,44 @@ export function startCoopServer(
           pushGatewaySaveSync(req.userId, saved.save, saved.version, "event", eventClock());
         }
         return summary;
+      },
+    });
+
+  const giftCodeClock = options.giftCodeClock ?? (() => Date.now());
+  const repoGiftCodeStore = options.giftCodeStore ?? repository?.getGiftCodeStore?.() ?? null;
+  const giftCodeService =
+    options.giftCodeService ??
+    new GiftCodeService({
+      store: repoGiftCodeStore ?? new MemoryGiftCodeStore(),
+      nowProvider: giftCodeClock,
+      mailboxPort: {
+        deliverGiftCodeMail: async (input) => {
+          const sent = await mailboxService.sendMail({
+            userId: input.userId,
+            sourceKind: "gift_code",
+            sourceRef: input.sourceRef,
+            title: input.title,
+            body: input.body,
+            attachments: {
+              gold: input.rewards.gold ?? 0,
+              items: input.rewards.items ?? [],
+            },
+            expiresAt: input.expiresAt,
+          });
+          return { mailId: sent.mail.id, expiresAt: sent.mail.expiresAt ?? undefined };
+        },
+      },
+      eligibilityProvider: {
+        getPlayerContext: async (userId, characterSlot = 1) => {
+          if (!repository) return null;
+          const saveRec = await repository.getSave(userId, characterSlot);
+          const lvl = saveRec?.save.player.level;
+          return {
+            userId,
+            level: typeof lvl === "number" && Number.isFinite(lvl) ? Math.max(1, Math.min(100, Math.floor(lvl))) : 1,
+            accountCreatedAt: null,
+          };
+        },
       },
     });
 
@@ -2717,8 +2765,40 @@ export function startCoopServer(
         respond(res, 200, result);
         return;
       }
+      if (req.method === "POST" && path === "/api/giftcodes/redeem") {
+        const idempotencyKey = req.headers["idempotency-key"];
+        if (typeof idempotencyKey !== "string" || !isUuid(idempotencyKey)) {
+          respond(res, 400, {
+            error: "Idempotency-Key phải là UUID hợp lệ.",
+            errorCode: "GIFT_CODE_INVALID_INPUT",
+          });
+          return;
+        }
+        const body = await readOptionalJsonBody(req, 2_048);
+        const slotRaw = isRecord(body) && body.slot !== undefined ? body.slot : 1;
+        const result = await giftCodeService.redeemCode({
+          userId: context.userId,
+          code: isRecord(body) && typeof body.code === "string" ? body.code : "",
+          idempotencyKey,
+          ipOrKey: req.socket.remoteAddress ?? "",
+          characterSlot: Number(slotRaw),
+        });
+        respond(res, 200, result);
+        return;
+      }
       respond(res, 404, { error: "Not found." });
     } catch (error) {
+      if (error instanceof GiftCodeServiceError) {
+        if (error.retryAfterSeconds !== undefined) {
+          res.setHeader("Retry-After", String(error.retryAfterSeconds));
+        }
+        respond(res, error.statusCode, {
+          error: error.message,
+          errorCode: error.errorCode,
+          ...(error.retryAfterSeconds !== undefined ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
+        });
+        return;
+      }
       if (error instanceof EventServiceError) {
         respond(res, error.statusCode, { error: error.message, code: error.code });
         return;
@@ -3883,6 +3963,7 @@ export function startCoopServer(
               mailboxService,
               attendanceService,
               eventService,
+              giftCodeService,
               close: () =>
                 new Promise<void>((resClose) => {
                   clearInterval(tradeSweepTimer);

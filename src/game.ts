@@ -99,6 +99,7 @@ import { GuildClient } from "./net/guildClient";
 import { MailboxClient } from "./net/mailboxClient";
 import { AttendanceClient } from "./net/attendanceClient";
 import { EventClient } from "./net/eventClient";
+import { GiftCodeClient } from "./net/giftCodeClient";
 import { MIN_TRADE_LEVEL, TRADE_MAX_DISTANCE_PX } from "./systems/tradeRules";
 import {
   GameGatewayClient,
@@ -211,6 +212,7 @@ export class PixTelOpenWorldGame {
   readonly mailboxClient: MailboxClient;
   readonly attendanceClient: AttendanceClient;
   readonly eventClient: EventClient;
+  readonly giftCodeClient = new GiftCodeClient();
   mailboxUnreadCount = 0;
   mailboxClaimableCount = 0;
   attendanceAvailableCount = 0;
@@ -3186,6 +3188,7 @@ export class PixTelOpenWorldGame {
     this.mailboxClient.setAccountProvider(provider);
     this.attendanceClient.setAccountProvider(provider);
     this.eventClient.setAccountProvider(provider);
+    this.giftCodeClient.setAccountProvider(provider);
     if (!provider) {
       this.currentGuildId = null;
       this.currentGuildTag = null;

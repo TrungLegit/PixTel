@@ -17,12 +17,57 @@ import {
 import {
   EventModalUI,
   type ActiveEventView as EventModalEventView,
+  type GiftCodeFeedbackView,
 } from "./EventModal";
+import { GiftCodeApiError } from "../net/giftCodeClient";
 import {
   MAILBOX_FULL_BAG_WARNING,
   MailboxModalUI,
   type MailEntryView,
 } from "./MailboxModal";
+
+function summarizeGiftCodeRewards(rewards: { gold?: number; items?: Array<{ defId: string; qty: number }> }): string {
+  const parts: string[] = [];
+  if (rewards.gold && rewards.gold > 0) parts.push(`${rewards.gold.toLocaleString("vi-VN")} Vàng`);
+  for (const item of rewards.items ?? []) {
+    parts.push(`${ITEMS[item.defId]?.name ?? item.defId} x${item.qty}`);
+  }
+  return parts.join(" + ");
+}
+
+/** Redeems a gift code through the authoritative server and maps the outcome to modal feedback. */
+export async function redeemGiftCodeForGame(
+  game: PixTelOpenWorldGame,
+  rawCode: string
+): Promise<GiftCodeFeedbackView> {
+  if (!game.giftCodeClient.hasAccount) {
+    return { kind: "error", message: "Cần đăng nhập tài khoản để đổi mã quà tặng." };
+  }
+  try {
+    const res = await game.giftCodeClient.redeemCode(rawCode);
+    sfx.playChestOpen();
+    void game.refreshLiveOpsBadges().catch(() => {});
+    return {
+      kind: "success",
+      code: res.code,
+      message: `Đổi mã ${res.code} thành công! Quà đã gửi vào Hòm Thư.`,
+      mailId: res.mailId,
+      rewardsSummary: summarizeGiftCodeRewards(res.rewards),
+    };
+  } catch (err) {
+    if (err instanceof GiftCodeApiError && err.status === 429) {
+      return {
+        kind: "rate_limited",
+        message: err.message,
+        ...(err.retryAfterSeconds !== undefined ? { retryAfterSec: err.retryAfterSeconds } : {}),
+      };
+    }
+    return {
+      kind: "error",
+      message: err instanceof Error ? err.message : "Không thể đổi mã quà tặng.",
+    };
+  }
+}
 
 function mapServerEventToView(ev: ServerActiveEventView): EventModalEventView {
   return {
@@ -352,13 +397,9 @@ export class AttendanceModalController {
         onOpenEventGiftCode: () => {
           this.game.setModal("events");
         },
-        onRedeemGiftCode: () => {
-          this.ui.setState({
-            giftCodeFeedback: {
-              kind: "info",
-              message: "Đổi mã Gift Code đang được kết nối ở bước tiếp theo!",
-            },
-          });
+        onRedeemGiftCode: async (code) => {
+          const feedback = await redeemGiftCodeForGame(this.game, code);
+          this.ui.setState({ giftCodeFeedback: feedback });
         },
       },
     });
@@ -512,13 +553,10 @@ export class EventModalController {
             ? "🛒 Mua thành công! Túi đầy nên vật phẩm đã vào Hòm Thư."
             : "🛒 Đổi vật phẩm sự kiện thành công!";
         }),
-        onRedeemGiftCode: () => {
-          this.ui.setState({
-            giftCodeFeedback: {
-              kind: "info",
-              message: "Đổi mã Gift Code sẽ được mở ngay sau bản cập nhật Gift Code.",
-            },
-          });
+        onRedeemGiftCode: async (code) => {
+          this.ui.setState({ giftCodeSubmitting: true, giftCodeFeedback: null });
+          const feedback = await redeemGiftCodeForGame(this.game, code);
+          this.ui.setState({ giftCodeSubmitting: false, giftCodeFeedback: feedback });
         },
         onOpenMailbox: () => {
           this.game.setModal("mailbox");

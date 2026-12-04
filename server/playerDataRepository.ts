@@ -10,6 +10,7 @@ import {
 import { SupabaseMailboxStore, type MailboxStore } from "./mailboxService";
 import { SupabaseAttendanceStore, type AttendanceStore } from "./attendanceService";
 import { SupabaseEventStore, type EventStore } from "./eventService";
+import { SupabaseGiftCodeStore, type GiftCodeStore } from "./giftCodeService";
 import { PlayerDataError } from "./playerDataError";
 
 export { PlayerDataError };
@@ -97,6 +98,7 @@ export interface PlayerDataRepository {
   getMailboxStore?(): MailboxStore | null;
   getAttendanceStore?(): AttendanceStore | null;
   getEventStore?(): EventStore | null;
+  getGiftCodeStore?(): GiftCodeStore | null;
 }
 
 export interface AccountVerifier {
@@ -466,6 +468,10 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
 
   getEventStore(): EventStore {
     return new SupabaseEventStore(this.client);
+  }
+
+  getGiftCodeStore(): GiftCodeStore {
+    return new SupabaseGiftCodeStore(this.client);
   }
 
   async cleanupExpiredIdempotencyKeys(): Promise<number> {

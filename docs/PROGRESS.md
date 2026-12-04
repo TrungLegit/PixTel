@@ -41,7 +41,7 @@ Work order: Phase 4 → Phase 3 → Phase 7 → Phase 6. Existing Phase 1, 2, an
 - [x] Add login attendance calendar and HUD entry point.
 - [x] Implement event definitions, server-counted real-action tasks, event currency, milestone rewards, limited-use event shop, and event-only items.
 - [x] Add authenticated JSON-based event administration and a complete sample event.
-- [ ] Implement rate-limited gift-code redemption, eligibility/expiry/redemption constraints, audit logs, clear errors, and mailbox rewards.
+- [x] Implement rate-limited gift-code redemption, eligibility/expiry/redemption constraints, audit logs, clear errors, and mailbox rewards.
 - [ ] Add authenticated gift-code bulk create/export/disable administration.
 - [ ] Add focused duplicate-claim, clock tampering, concurrency, exhausted-code, and full-inventory tests.
 - [ ] Document operational setup and update the main README and development log.
