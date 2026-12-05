@@ -846,28 +846,28 @@
       </div>
     </div>
 
-    <!-- MODAL: WORLD MAP & FAST TRAVEL [M] -->
+    <!-- MODAL: WORLD MAP & FAST TRAVEL [M] — VINTAGE PARCHMENT MOCKUP -->
     <div id="modal-world-map" class="modal-backdrop hidden">
-      <div class="modal-box modal-xl">
-        <div class="modal-header">
-          <div>BẢN ĐỒ THẾ GIỚI & DỊCH CHUYỂN NHANH [M]</div>
-          <button id="btn-close-map" class="px-btn sm">✕ ĐÓNG</button>
+      <div class="modal-box modal-xl wmap-mockup-box mockup-bronze-frame">
+        <div class="wmap-top-bar">
+          <button id="btn-wmap-drawer-toggle" class="px-btn sm mockup-dark-btn wmap-drawer-btn" type="button" aria-expanded="false">🗺 Danh sách 10 Vùng &amp; Dịch chuyển ▾</button>
+          <button id="btn-close-map" class="px-btn sm mockup-dark-btn wmap-close-btn" type="button" title="Đóng Bản Đồ [M / ESC]">✕</button>
         </div>
-        <div id="world-map-stats" class="map-stats-bar"></div>
-        <div class="map-layout">
-          <div class="map-canvas-col">
-            <canvas id="world-map-canvas" width="320" height="320"></canvas>
-            <div class="map-legend">
-              <span><i style="background:#ffe066"></i> Bạn</span>
-              <span><i style="background:#38f2ff"></i> Điểm dịch chuyển đã mở</span>
-              <span><i style="background:#7c8291"></i> Điểm chưa mở</span>
-              <span><i style="background:#ff9933"></i> Trại / Mỏ</span>
-              <span><i style="background:#ffe066"></i> Rương</span>
-              <span><i style="background:#ff2e55"></i> Boss</span>
-            </div>
+        <div class="wmap-canvas-stage">
+          <canvas id="world-map-canvas" width="560" height="360"></canvas>
+        </div>
+        <div id="wmap-drawer" class="wmap-drawer hidden">
+          <div id="world-map-stats" class="map-stats-bar"></div>
+          <div class="map-legend">
+            <span><i style="background:#ffe066"></i> Bạn</span>
+            <span><i style="background:#38f2ff"></i> Điểm dịch chuyển đã mở</span>
+            <span><i style="background:#7c8291"></i> Điểm chưa mở</span>
+            <span><i style="background:#ff9933"></i> Trại / Mỏ</span>
+            <span><i style="background:#ffe066"></i> Rương</span>
+            <span><i style="background:#ff2e55"></i> Boss</span>
           </div>
           <div class="map-list-col">
-            <div class="section-hdr">BẢN ĐỒ & ĐIỂM DỊCH CHUYỂN</div>
+            <div class="section-hdr">BẢN ĐỒ &amp; ĐIỂM DỊCH CHUYỂN</div>
             <div id="waypoint-fast-list" class="wp-list"></div>
           </div>
         </div>
