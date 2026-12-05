@@ -53,6 +53,19 @@ const targetBranch = explicitBranch
     ? normalizeBranchSlug(currentGitBranch() === "main" ? `preview-${Date.now().toString(36)}` : currentGitBranch())
     : "main";
 
+function sanitizeProdPublicUrl(raw) {
+  const clean = (raw ?? "").trim();
+  if (!clean) return "";
+  if (/^(?:http|ws):\/\//i.test(clean)) return "";
+  try {
+    const host = new URL(clean).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (host === "localhost" || host === "127.0.0.1" || host === "::1") return "";
+    return clean;
+  } catch {
+    return "";
+  }
+}
+
 runStep("1. Strict secret & zero-GitHub check", process.execPath, ["scripts/check-secrets.mjs", "--strict"]);
 runStep("2. Export verified map drops", npmCmd, ["run", "export:map-drops"]);
 runStep("3. Build Wiki catalog & SEO sitemap/robots", npmCmd, ["run", "build:wiki"]);
@@ -62,6 +75,8 @@ if (!skipTests && args.includes("--with-tests")) {
 }
 runStep("5. Build production bundle (dist/)", npmCmd, ["run", "build"], {
   VITE_BASE_PATH: process.env.VITE_BASE_PATH || "./",
+  VITE_API_URL: sanitizeProdPublicUrl(process.env.VITE_API_URL),
+  VITE_WS_URL: sanitizeProdPublicUrl(process.env.VITE_WS_URL),
 });
 
 const requiredOutputs = [

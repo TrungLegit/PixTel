@@ -1,8 +1,16 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
+const pkg = JSON.parse(readFileSync(resolve(__dirname, "package.json"), "utf-8")) as {
+  version?: string;
+};
+
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || "./",
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version ?? "2.0.0"),
+  },
   server: {
     host: "127.0.0.1",
     port: 5173,

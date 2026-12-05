@@ -126,6 +126,18 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-05 13:57] — Antigravity — Chặn Rò Rỉ Biến Môi Trường Local Loopback Khi Build & Deploy Production
+- **Commit / Branch:** `main` (nối tiếp `bd9243a`)
+- **Giai đoạn / Version:** `PIXTEL v4.1.1` — Production Build Loopback Guard
+- **Đã làm (Done):**
+  - **Bảo vệ runtime trên HTTPS (`src/config/api.ts`):** Bổ sung `isLoopbackEndpointUrl()` & `isHttpsPublicPage()` để `getApiBase()`, `getDedicatedServerApiBase()`, `getWsBase()`, `isGatewayWsConfigured()`, và `resolveApiBase({ prod: true })` tự động bỏ qua các địa chỉ loopback/http/ws thường (`127.0.0.1`/`localhost`) khi trang chạy trên HTTPS công khai, rơi sạch về Supabase Edge Function `pixtel-api`.
+  - **Khử biến loopback khi đóng gói (`scripts/deploy.mjs`):** Thêm `sanitizeProdPublicUrl()` ghi đè `VITE_API_URL` & `VITE_WS_URL` thành rỗng nếu đang trỏ loopback/`http://`/`ws://` từ `.env` máy local trước khi gọi `npm run build`.
+  - **Kiểm thử (`tests/authTests.ts`):** Bổ sung assertion kiểm tra `resolveApiBase` & `isGatewayWsConfigured` chống rò rỉ `http://127.0.0.1:8787` / `ws://127.0.0.1:8787` trên `https://pixtel.pages.dev`.
+- **File chính đã sửa / thêm:** `src/config/api.ts`, `scripts/deploy.mjs`, `tests/authTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** Chạy `npm run deploy:check`, kiểm tra bundle `dist/assets/` và chạy `npm test` (`127/127`).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Chuẩn bị đăng nhập `wrangler` & deploy trực tiếp lên `https://pixtel.pages.dev/`.
+- **Gợi ý bước tiếp theo (Next Steps):** Ủy quyền Cloudflare OAuth cho `wrangler` và chạy `npm run deploy`.
+
 ### [2026-12-05 13:45] — Antigravity — Di cư PIXTEL hoàn toàn khỏi GitHub sang Cloudflare Pages (`pixtel.pages.dev`) & GitLab CI/CD
 - **Commit / Branch:** `main` (migration trên nền `ab12168`)
 - **Giai đoạn / Version:** `PIXTEL v4.1.0` — Independent Hosting, Zero-GitHub OAuth2 & CLI/CI Deploy

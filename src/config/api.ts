@@ -45,8 +45,34 @@ export const SUPABASE_FUNCTIONS_API_BASE = SUPABASE_URL_BASE
 
 export const API_BASE = EXPLICIT_API_BASE || SUPABASE_FUNCTIONS_API_BASE;
 
+export function isLoopbackEndpointUrl(rawUrl: string): boolean {
+  const clean = rawUrl.trim();
+  if (!clean) return false;
+  try {
+    const parsed = new URL(clean);
+    return isLoopbackHost(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function isHttpsPublicPage(opts?: { pageProtocol?: string; pageHostname?: string }): boolean {
+  const pageProtocol =
+    opts?.pageProtocol ??
+    (typeof window !== "undefined" && window.location?.protocol ? window.location.protocol : "http:");
+  const pageHostname =
+    opts?.pageHostname ??
+    (typeof window !== "undefined" && window.location?.hostname ? window.location.hostname : "127.0.0.1");
+  return pageProtocol === "https:" && !isLoopbackHost(pageHostname);
+}
+
 export function getApiBase(): string {
-  return readRuntimeApiOverride() || API_BASE;
+  const override = readRuntimeApiOverride();
+  if (override) return override;
+  if (isHttpsPublicPage() && isLoopbackEndpointUrl(EXPLICIT_API_BASE) && SUPABASE_FUNCTIONS_API_BASE) {
+    return SUPABASE_FUNCTIONS_API_BASE;
+  }
+  return API_BASE;
 }
 
 export function hasBackendApi(): boolean {
@@ -55,7 +81,12 @@ export function hasBackendApi(): boolean {
 }
 
 export function getDedicatedServerApiBase(): string {
-  return readRuntimeApiOverride() || EXPLICIT_API_BASE;
+  const override = readRuntimeApiOverride();
+  if (override) return override;
+  if (isHttpsPublicPage() && isLoopbackEndpointUrl(EXPLICIT_API_BASE)) {
+    return "";
+  }
+  return EXPLICIT_API_BASE;
 }
 
 export function hasDedicatedServerApi(): boolean {
@@ -68,9 +99,13 @@ export function getWsBase(): string {
   if (override) {
     return override.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:");
   }
-  if (EXPLICIT_WS_BASE) return EXPLICIT_WS_BASE;
-  if (EXPLICIT_API_BASE) {
-    return EXPLICIT_API_BASE.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:");
+  if (!isHttpsPublicPage() || (!isLoopbackEndpointUrl(EXPLICIT_WS_BASE) && !/^ws:/i.test(EXPLICIT_WS_BASE))) {
+    if (EXPLICIT_WS_BASE) return EXPLICIT_WS_BASE;
+  }
+  if (!isHttpsPublicPage() || (!isLoopbackEndpointUrl(EXPLICIT_API_BASE) && !/^http:/i.test(EXPLICIT_API_BASE))) {
+    if (EXPLICIT_API_BASE) {
+      return EXPLICIT_API_BASE.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:");
+    }
   }
   return "ws://127.0.0.1:8787";
 }
@@ -86,21 +121,23 @@ export function isGatewayWsConfigured(opts?: {
   if (opts?.explicitWsUrl === undefined && opts?.explicitApiUrl === undefined && readRuntimeApiOverride()) {
     return true;
   }
+  const httpsPublic = isHttpsPublicPage(opts);
   const explicitWs =
     opts?.explicitWsUrl !== undefined ? opts.explicitWsUrl.trim().replace(/\/+$/, "") : EXPLICIT_WS_BASE;
-  if (explicitWs) return true;
+  if (explicitWs) {
+    if (!httpsPublic || (!isLoopbackEndpointUrl(explicitWs) && !/^ws:/i.test(explicitWs))) {
+      return true;
+    }
+  }
   const explicitApi =
     opts?.explicitApiUrl !== undefined ? normalizeApiBase(opts.explicitApiUrl) : EXPLICIT_API_BASE;
-  if (explicitApi) return true;
+  if (explicitApi) {
+    if (!httpsPublic || (!isLoopbackEndpointUrl(explicitApi) && !/^http:/i.test(explicitApi))) {
+      return true;
+    }
+  }
 
-  const pageProtocol =
-    opts?.pageProtocol ??
-    (typeof window !== "undefined" && window.location?.protocol ? window.location.protocol : "http:");
-  const pageHostname =
-    opts?.pageHostname ??
-    (typeof window !== "undefined" && window.location?.hostname ? window.location.hostname : "127.0.0.1");
-
-  if (pageProtocol === "https:" && !isLoopbackHost(pageHostname)) {
+  if (httpsPublic) {
     return false;
   }
   return true;
@@ -112,8 +149,13 @@ export function resolveApiBase(opts?: {
   supabaseUrl?: string;
 }): string {
   const explicit = opts?.explicitApiUrl !== undefined ? normalizeApiBase(opts.explicitApiUrl) : EXPLICIT_API_BASE;
-  if (explicit) return explicit;
   const sb = opts?.supabaseUrl !== undefined ? normalizeApiBase(opts.supabaseUrl) : SUPABASE_URL_BASE;
+  if (explicit) {
+    if (opts?.prod && isLoopbackEndpointUrl(explicit) && sb) {
+      return `${sb}/functions/v1/pixtel-api`;
+    }
+    return explicit;
+  }
   return sb ? `${sb}/functions/v1/pixtel-api` : "";
 }
 

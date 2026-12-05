@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-05T06:43:54.336166+00:00*
+*Generated: 2026-12-05T06:59:01.694265+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -13,7 +13,7 @@
 
 ## Central Nodes
 - `file:src/vfx/vfxManager.ts` (file, 93 links): Mutable viewport w/h with resize() for dynamic camera FOV.
-- `file:DEV_LOG.md` (file, 50 links): Updated current snapshot and prepended PIXTEL v4.1.0 zero-GitHub migration log entry
+- `file:DEV_LOG.md` (file, 51 links): Updated with PIXTEL v4.1.1 production loopback-env guard log entry
 - `file:server/coopServer.ts` (file, 43 links): Updated CORS origins to pixtel.pages.dev and wildcard preview subdomains, /api/admin/auth/oauth/* routes, and PUBLIC_SITE_URL password reset fallback
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 - `file:src/main.ts` (file, 40 links): Pause Modal camera zoom controls with live preview, preset buttons, slider, and reset-to-auto.
@@ -45,7 +45,6 @@
 - `file:docs/wiki-guides/faq.md` (docs/wiki-guides/faq.md)
 - `file:index.html` (index.html)
 - `file:package.json` (package.json)
-- `file:public/data/wiki-changelog.json` (public/data/wiki-changelog.json)
 - `file:public/robots.txt` (public/robots.txt)
 - `file:public/sitemap.xml` (public/sitemap.xml)
 - `file:render.yaml` (render.yaml)
@@ -65,7 +64,6 @@
 - `file:src/wiki/wikiLinks.ts` (src/wiki/wikiLinks.ts)
 - `file:src/wiki/wikiRouter.ts` (src/wiki/wikiRouter.ts)
 - `file:supabase/config.toml` (supabase/config.toml)
-- `file:tests/authTests.ts` (tests/authTests.ts)
 - `file:tests/batchProductionTests.ts` (tests/batchProductionTests.ts)
 - `file:tests/featureTests.ts` (tests/featureTests.ts)
 - `file:tests/phase6GuidesTests.ts` (tests/phase6GuidesTests.ts)
@@ -86,3 +84,4 @@
 - `file:public/data/wiki-catalog.json` (public/data/wiki-catalog.json)
 - `file:scripts/build_digits_font.py` (scripts/build_digits_font.py)
 - `file:scripts/build_rigged_enemies.ts` (scripts/build_rigged_enemies.ts)
+- `file:scripts/extract_core16_sprites.py` (scripts/extract_core16_sprites.py)

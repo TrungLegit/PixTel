@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-05",
-  "latestVersion": "PIXTEL v4.1.0",
-  "totalEntries": 101,
+  "latestVersion": "PIXTEL v4.1.1",
+  "totalEntries": 102,
   "versions": [
     {
       "versionGroup": "v4.1",
-      "count": 1,
+      "count": 2,
       "latestDate": "2026-12-05"
     },
     {
@@ -102,6 +102,49 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-05-chan-ro-ri-bien-moi-truong-local-loopback-kh",
+      "rawTimestamp": "2026-12-05 13:57",
+      "date": "2026-12-05",
+      "time": "13:57",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Chặn Rò Rỉ Biến Môi Trường Local Loopback Khi Build & Deploy Production",
+      "commitOrBranch": "`main` (nối tiếp `bd9243a`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.1.1` — Production Build Loopback Guard",
+      "version": "PIXTEL v4.1.1",
+      "versionGroup": "v4.1",
+      "highlights": [
+        "**Bảo vệ runtime trên HTTPS (`src/config/api.ts`):** Bổ sung `isLoopbackEndpointUrl()` & `isHttpsPublicPage()` để `getApiBase()`, `getDedicatedServerApiBase()`, `getWsBase()`, `isGatewayWsConfigured()`, và `resolveApiBase({ prod: true })` tự động bỏ qua các địa chỉ loopback/http/ws thường (`127.0.0.1`/`localhost`) khi trang chạy trên HTTPS công khai, rơi sạch về Supabase Edge Function `pixtel-api`.",
+        "**Khử biến loopback khi đóng gói (`scripts/deploy.mjs`):** Thêm `sanitizeProdPublicUrl()` ghi đè `VITE_API_URL` & `VITE_WS_URL` thành rỗng nếu đang trỏ loopback/`http://`/`ws://` từ `.env` máy local trước khi gọi `npm run build`.",
+        "**Kiểm thử (`tests/authTests.ts`):** Bổ sung assertion kiểm tra `resolveApiBase` & `isGatewayWsConfigured` chống rò rỉ `http://127.0.0.1:8787` / `ws://127.0.0.1:8787` trên `https://pixtel.pages.dev`."
+      ],
+      "bullets": [
+        {
+          "text": "**Bảo vệ runtime trên HTTPS (`src/config/api.ts`):** Bổ sung `isLoopbackEndpointUrl()` & `isHttpsPublicPage()` để `getApiBase()`, `getDedicatedServerApiBase()`, `getWsBase()`, `isGatewayWsConfigured()`, và `resolveApiBase({ prod: true })` tự động bỏ qua các địa chỉ loopback/http/ws thường (`127.0.0.1`/`localhost`) khi trang chạy trên HTTPS công khai, rơi sạch về Supabase Edge Function `pixtel-api`.",
+          "depth": 0
+        },
+        {
+          "text": "**Khử biến loopback khi đóng gói (`scripts/deploy.mjs`):** Thêm `sanitizeProdPublicUrl()` ghi đè `VITE_API_URL` & `VITE_WS_URL` thành rỗng nếu đang trỏ loopback/`http://`/`ws://` từ `.env` máy local trước khi gọi `npm run build`.",
+          "depth": 0
+        },
+        {
+          "text": "**Kiểm thử (`tests/authTests.ts`):** Bổ sung assertion kiểm tra `resolveApiBase` & `isGatewayWsConfigured` chống rò rỉ `http://127.0.0.1:8787` / `ws://127.0.0.1:8787` trên `https://pixtel.pages.dev`.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "src/config/api.ts",
+        "scripts/deploy.mjs",
+        "tests/authTests.ts",
+        "DEV_LOG.md"
+      ],
+      "filesText": "`src/config/api.ts`, `scripts/deploy.mjs`, `tests/authTests.ts`, `DEV_LOG.md`",
+      "verified": "Chạy `npm run deploy:check`, kiểm tra bundle `dist/assets/` và chạy `npm test` (`127/127`).",
+      "handoff": "Chuẩn bị đăng nhập `wrangler` & deploy trực tiếp lên `https://pixtel.pages.dev/`.",
+      "nextSteps": "Ủy quyền Cloudflare OAuth cho `wrangler` và chạy `npm run deploy`."
+    },
     {
       "id": "2026-12-05-di-cu-pixtel-hoan-toan-khoi-github-sang-clou",
       "rawTimestamp": "2026-12-05 13:45",

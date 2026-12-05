@@ -183,6 +183,15 @@ export async function runAuthTestSuite(results: string[]): Promise<void> {
     "Explicit VITE_API_URL overrides Supabase Edge Function fallback"
   );
   assert.equal(
+    resolveApiBase({
+      prod: true,
+      explicitApiUrl: "http://127.0.0.1:8787",
+      supabaseUrl: "https://example.supabase.co",
+    }),
+    "https://example.supabase.co/functions/v1/pixtel-api",
+    "Loopback VITE_API_URL falls back to Supabase Edge Function in production builds"
+  );
+  assert.equal(
     isGatewayWsConfigured({
       explicitWsUrl: "",
       explicitApiUrl: "",
@@ -191,6 +200,16 @@ export async function runAuthTestSuite(results: string[]): Promise<void> {
     }),
     false,
     "HTTPS hosting without VITE_WS_URL/VITE_API_URL skips ws://127.0.0.1 mixed content"
+  );
+  assert.equal(
+    isGatewayWsConfigured({
+      explicitWsUrl: "ws://127.0.0.1:8787",
+      explicitApiUrl: "http://127.0.0.1:8787",
+      pageProtocol: "https:",
+      pageHostname: "pixtel.pages.dev",
+    }),
+    false,
+    "HTTPS hosting ignores leaked local ws://127.0.0.1:8787 / http://127.0.0.1:8787 endpoints"
   );
   assert.equal(
     isGatewayWsConfigured({
