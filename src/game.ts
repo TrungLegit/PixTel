@@ -376,6 +376,7 @@ export class PixTelOpenWorldGame {
   private netPlayerTimer = 0;
   private netWorldTimer = 0;
   private netWorldSyncTick = 0;
+  private lastCoopHostMapId: MapId | null = null;
   private lastCoopMapLockWarn = 0;
   private gatewayPresenceTimer = 0;
   private _coopMapTransitioning = false;
@@ -1835,7 +1836,7 @@ export class PixTelOpenWorldGame {
     const wpnDef = wpnInst ? ITEMS[wpnInst.defId] : undefined;
     const rSpec = p.classId === "chroma_ranger" ? getRangerWeaponSpec(wpnDef) : null;
     const effectiveMaxRange =
-      maxRange ?? (rSpec ? Math.min(280, Math.round(rSpec.range * (1 + (p.rangePct ?? 0) / 100))) : 172);
+      maxRange ?? (rSpec ? Math.min(460, Math.round(rSpec.range * (1 + (p.rangePct ?? 0) / 100))) : 172);
 
     // 1. Unlit Arena Chroma Totems within strike range
     let bestTotemD = 115;
@@ -1882,6 +1883,29 @@ export class PixTelOpenWorldGame {
     return bestResAng;
   }
 
+  getRequiredChargeSec(): number {
+    const p = this.player;
+    if (p.classId === "chroma_ranger") {
+      if (p.quickChargeTimer > 0) return 0.24;
+      const wpnInst = this.inv.getValidEquippedWeapon(p.classId);
+      const wpnDef = wpnInst ? ITEMS[wpnInst.defId] : undefined;
+      const rSpec = getRangerWeaponSpec(wpnDef);
+      if (rSpec?.chargeMaxSec) {
+        return Math.max(0.28, Math.min(0.48, rSpec.chargeMaxSec * 0.56));
+      }
+      return 0.38;
+    }
+    return p.quickChargeTimer > 0 ? 0.26 : 0.38;
+  }
+
+  private _canRangerCharge(): boolean {
+    const p = this.player;
+    if (p.classId !== "chroma_ranger") return true;
+    if ((p.rangerReloadTimer ?? 0) > 0) return false;
+    if ((p.rangerMaxAmmo ?? 0) > 0 && (p.rangerAmmo ?? 0) <= 0) return false;
+    return true;
+  }
+
   private _applySmartAim(manualAngle?: number) {
     const p = this.player;
     const chosen =
@@ -1904,11 +1928,17 @@ export class PixTelOpenWorldGame {
   mobileStartAttack(manualAngle?: number) {
     if (!this.running || this.activeModal !== null || this.player.downed) return;
     this._applySmartAim(manualAngle);
-    this.mouseDown = true;
+    const canCharge = this._canRangerCharge();
+    this.mouseDown = canCharge;
     this.player.chargeTime = 0;
-    this.player.charging = true;
+    this.player.charging = canCharge;
     const prevAtkCd = this.player.atkCd;
     this.combat.performPrimaryAttack(this._makeCombatContext());
+    if (!this._canRangerCharge()) {
+      this.mouseDown = false;
+      this.player.charging = false;
+      this.player.chargeTime = 0;
+    }
     if (this.player.atkCd > prevAtkCd) {
       this._broadcastHeroFx("slash");
       if (this.tutorialActive && BEGINNER_PRACTICE_STEPS[this.tutorialStep]?.id === "combo3") {
@@ -1999,6 +2029,7 @@ export class PixTelOpenWorldGame {
 
   async hostCoopSession(opts?: { mode?: "webrtc" | "ws"; roomCode?: string; wsUrl?: string }): Promise<string> {
     this.remotePlayers.clear();
+    this.lastCoopHostMapId = null;
     const code = await this.coop.hostRoom(opts);
     this.ui.onToast(`🌟 Đã mở phòng Co-op [${code}]! Gửi mã cho bạn bè vào chung nhé!`, "epic");
     this.ui.onHudUpdate();
@@ -2007,6 +2038,7 @@ export class PixTelOpenWorldGame {
 
   async joinCoopSession(code: string, opts?: { mode?: "webrtc" | "ws"; wsUrl?: string }): Promise<string> {
     this.remotePlayers.clear();
+    this.lastCoopHostMapId = null;
     const joined = await this.coop.joinRoom(code, opts);
     this.coop.send({
       type: "hello",
@@ -2091,6 +2123,7 @@ export class PixTelOpenWorldGame {
     this.coop.disconnect();
     this.remotePlayers.clear();
     this.reviveCooldowns.clear();
+    this.lastCoopHostMapId = null;
     this.spawner.setCoopPartySize(1);
     this.ui.onToast("Đã rời phòng Co-op và quay về chế độ Đơn.", "info");
     this.ui.onHudUpdate();
@@ -2549,7 +2582,7 @@ export class PixTelOpenWorldGame {
             : isMoving
               ? "run"
               : "idle";
-    const reqCharge = p.quickChargeTimer > 0 ? 0.26 : 0.38;
+    const reqCharge = this.getRequiredChargeSec();
     const equip = {} as Record<EquipSlot, CompactEquipSlot | null>;
     for (const slot of EQUIP_SLOTS) {
       const it =
@@ -2608,7 +2641,7 @@ export class PixTelOpenWorldGame {
           : Math.min(1, Math.max(0, 1 - p.attackAnimTime / Math.max(0.05, p.attackAnimDuration))),
       shieldGuard: p.shieldTime > 0,
       aegisActive: p.aegisTime > 0 || p.shieldTime > 0,
-      buffActive: p.atkBuffTime > 0,
+      buffActive: p.atkBuffTime > 0 || (p.chromaticHuntTime ?? 0) > 0,
       chargePct: p.charging ? Math.min(1, p.chargeTime / reqCharge) : 0,
       walkTime: Math.round(p.walkTime * 100) / 100,
       atk: p.atk,
@@ -2811,10 +2844,65 @@ export class PixTelOpenWorldGame {
     return { x: fallbackX, y: fallbackY };
   }
 
-  private _syncCoopGuestMap(hostMapId?: MapId, targetX?: number, targetY?: number): boolean {
+  private _syncCoopGuestMap(
+    hostMapId?: MapId,
+    targetX?: number,
+    targetY?: number,
+    fromWelcome = false
+  ): boolean {
     if (!this.coop.isConnected || this.coop.isHost || this._coopMapTransitioning) return false;
     if (!hostMapId || !Object.prototype.hasOwnProperty.call(MAP_CATALOG, hostMapId)) return false;
-    if (hostMapId === this.currentMapId) return false;
+    if (hostMapId === this.currentMapId) {
+      this.lastCoopHostMapId = hostMapId;
+      return false;
+    }
+    const targetWorldId: ExpansionMapId | null = isExpansionMapId(hostMapId) ? hostMapId : null;
+    if (this.world.mapId === targetWorldId) {
+      if (this.world.mapId !== null || targetWorldId !== null) return false;
+      const hostChangedBiome = this.lastCoopHostMapId !== hostMapId;
+      if (!fromWelcome && !hostChangedBiome) return false;
+      const hasCoords =
+        targetX !== undefined &&
+        targetY !== undefined &&
+        Number.isFinite(targetX) &&
+        Number.isFinite(targetY);
+      if (!fromWelcome && !hasCoords) return false;
+      const distToHost = hasCoords
+        ? Math.hypot(targetX! - this.player.x, targetY! - this.player.y)
+        : Infinity;
+      if (!fromWelcome && distToHost <= 220) return false;
+
+      const gate = this._canCoopFollowOrTeleportToMap(hostMapId, false);
+      if (!gate.ok) {
+        if (this.time - this.lastCoopMapLockWarn > 5.0) {
+          this.lastCoopMapLockWarn = this.time;
+          this.ui.onToast(`🔒 Chưa thể theo Host sang ${MAP_CATALOG[hostMapId].name}: ${gate.reason}`, "warn");
+        }
+        return false;
+      }
+
+      this.lastCoopHostMapId = hostMapId;
+      const wp = WAYPOINTS.find((w) => w.biome === hostMapId) ?? WAYPOINTS[0];
+      const fallbackX = wp.tx * TILE_SIZE + 8;
+      const fallbackY = (wp.ty + 1) * TILE_SIZE + 8;
+      const shouldUseTarget =
+        hasCoords && (hostMapId === "town" || !this.world.isInSafeTown(targetX!, targetY!));
+      const prefX = shouldUseTarget ? targetX! : fallbackX;
+      const prefY = shouldUseTarget ? targetY! : fallbackY;
+      const spot = this._findSafeWalkableSpot(prefX, prefY, fallbackX, fallbackY);
+      this.player.x = spot.x;
+      this.player.y = spot.y;
+      this.player.dashing = 0;
+      this.player.respawnWaypointId = wp.id;
+      this._syncMapState(false);
+      this._snapCamera();
+      if (this.gateway.status === "connected") {
+        this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+      }
+      this.ui.onHudUpdate();
+      return false;
+    }
+
     const gate = this._canCoopFollowOrTeleportToMap(hostMapId, false);
     if (!gate.ok) {
       if (this.time - this.lastCoopMapLockWarn > 5.0) {
@@ -2823,11 +2911,10 @@ export class PixTelOpenWorldGame {
       }
       return false;
     }
-    const targetWorldId: ExpansionMapId | null = isExpansionMapId(hostMapId) ? hostMapId : null;
-    if (this.world.mapId === targetWorldId) return false;
 
     this._coopMapTransitioning = true;
     try {
+      this.lastCoopHostMapId = hostMapId;
       this.openedChestsByMap.set(this.currentMapId, new Set(this.spawner.getOpenedChestIds()));
 
       let mapSpawnX: number;
@@ -3259,7 +3346,7 @@ export class PixTelOpenWorldGame {
       this.colorSys.loadUnlocked(pkt.waypoints);
       const hostSnap = pkt.players.find((pl) => pl.isHost);
       const welcomeMapId = pkt.mapId ?? hostSnap?.mapId;
-      const syncedMap = this._syncCoopGuestMap(welcomeMapId, hostSnap?.x, hostSnap?.y);
+      const syncedMap = this._syncCoopGuestMap(welcomeMapId, hostSnap?.x, hostSnap?.y, true);
       if (!syncedMap) {
         this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
       }
@@ -3356,12 +3443,30 @@ export class PixTelOpenWorldGame {
       const hitKey = `${fromId}:${target.uid}`;
       const nowMs = Date.now();
       const minHitMs = Math.max(40, getServerMinAttackIntervalMs(attacker.snap.classId));
-      const maxBurst = 6;
+      const maxBurst = 16;
       const prevBucket = this.remoteHitBuckets.get(hitKey) ?? { lastMs: nowMs, tokens: maxBurst };
       const replenished = Math.min(maxBurst, prevBucket.tokens + Math.max(0, nowMs - prevBucket.lastMs) / minHitMs);
       if (replenished < 1) return;
       this.remoteHitBuckets.set(hitKey, { lastMs: nowMs, tokens: replenished - 1 });
       const safeRawDamage = Math.max(1, Number.isFinite(pkt.rawDamage) ? pkt.rawDamage : 1);
+      const safeArmorPenPct =
+        typeof pkt.armorPenPct === "number" && Number.isFinite(pkt.armorPenPct)
+          ? Math.max(0, Math.min(85, pkt.armorPenPct))
+          : 0;
+      const safePoiseBreakPct =
+        typeof pkt.poiseBreakPct === "number" && Number.isFinite(pkt.poiseBreakPct)
+          ? Math.max(0, Math.min(80, pkt.poiseBreakPct))
+          : 0;
+      const hitWeakPoint = pkt.hitWeakPoint === true;
+      if (hitWeakPoint && target.weakPointActive && (target.weakPointIcd ?? 0) <= 0) {
+        target.weakPointAngle = ((target.weakPointAngle ?? 0) + Math.PI * 0.75) % (Math.PI * 2);
+        target.weakPointIcd = 0.28;
+        sfx.playWeakPointHit();
+        this.vfx.spawnDamageText(target.x, target.y - 18, "WEAK POINT!", {
+          crit: true,
+          color: "#ff55aa",
+        });
+      }
       const hitStyle =
         pkt.hitStyle === "light" || pkt.hitStyle === "heavy" || pkt.hitStyle === "skill"
           ? pkt.hitStyle
@@ -3384,7 +3489,11 @@ export class PixTelOpenWorldGame {
           atk: attacker.snap.atk,
           elementBonus: attacker.snap.elementBonus,
           weaponTier: attacker.snap.weaponTier,
-        }
+          armorPenPct: safeArmorPenPct,
+          poiseBreakPct: safePoiseBreakPct,
+        },
+        safeArmorPenPct,
+        hitWeakPoint
       );
       if (dmgDealt > 0) {
         this.coop.send(
@@ -5731,6 +5840,8 @@ export class PixTelOpenWorldGame {
 
     if (p.dashing > 0) {
       p.dashing -= dt;
+      p.vx = p.dashVx;
+      p.vy = p.dashVy;
       this.world.moveWithCollision(p, p.dashVx * dt, p.dashVy * dt, p.radius);
     } else if (moving) {
       const sprintMult = p.sprinting ? 1.48 : 1.0;
@@ -5756,7 +5867,9 @@ export class PixTelOpenWorldGame {
         comboKiteMult *
         exhaustSlow *
         chargeSlow;
-      const movedRes = this.world.moveWithCollision(p, mx * spd * dt, my * spd * dt, p.radius);
+      p.vx = mx * spd;
+      p.vy = my * spd;
+      const movedRes = this.world.moveWithCollision(p, p.vx * dt, p.vy * dt, p.radius);
       p.walkTime += dt * (p.sprinting ? 11 : 7.5);
       if (movedRes.movedX || movedRes.movedY) {
         const curTile = this.world.getTileAtWorld(p.x, p.y);
@@ -5779,6 +5892,9 @@ export class PixTelOpenWorldGame {
           this._advanceTutorial("move");
         }
       }
+    } else {
+      p.vx = 0;
+      p.vy = 0;
     }
 
     // Enforce Boss Arena Territory Lock perimeter barrier
@@ -5816,11 +5932,12 @@ export class PixTelOpenWorldGame {
       }
     }
 
-    // Hold LMB Charge Attack logic (supports Quick-Charge after N3/[E] & Golden Just-Charge Lv2 window!)
-    const reqCharge = p.quickChargeTimer > 0 ? 0.26 : 0.38;
+    // Hold LMB Charge Attack logic (supports Quick-Charge after N3/[E], Ranger chargeMaxSec & Golden Just-Charge Lv2!)
+    const reqCharge = this.getRequiredChargeSec();
+    const canHoldCharge = this._canRangerCharge();
     const isJustWindow =
       p.chargeTime >= reqCharge + 0.12 && p.chargeTime <= reqCharge + 0.34;
-    if (this.mouseDown) {
+    if (this.mouseDown && canHoldCharge) {
       p.charging = true;
       p.chargeTime += dt;
       if (p.chargeTime > 0.12 && p.attackAnimTime <= 0) {
@@ -5839,10 +5956,13 @@ export class PixTelOpenWorldGame {
         );
       }
     } else if (p.charging) {
-      if (p.chargeTime >= reqCharge) {
+      if (p.chargeTime >= reqCharge && canHoldCharge) {
+        const prevNext = p.nextAttackTime ?? 0;
         this.combat.performChargedAttack(combatCtx, isJustWindow);
-        this._broadcastHeroFx("charge");
-        this._advanceTutorial("charge");
+        if ((p.nextAttackTime ?? 0) > prevNext) {
+          this._broadcastHeroFx("charge");
+          this._advanceTutorial("charge");
+        }
       }
       p.charging = false;
       p.chargeTime = 0;
@@ -7071,7 +7191,7 @@ export class PixTelOpenWorldGame {
             );
       const activeAimAngle = p.attackAnimTime > 0 ? p.attackAnimAngle : p.aimAngle;
       const heroDashAngle = p.dashing > 0 ? Math.atan2(p.dashVy, p.dashVx) : undefined;
-      const reqCharge = p.quickChargeTimer > 0 ? 0.26 : 0.38;
+      const reqCharge = this.getRequiredChargeSec();
       const chargePct = p.charging ? Math.min(1, p.chargeTime / reqCharge) : 0;
       const inJustWindow =
         p.charging && p.chargeTime >= reqCharge + 0.12 && p.chargeTime <= reqCharge + 0.34;
@@ -7986,12 +8106,18 @@ export class PixTelOpenWorldGame {
       sfx.unlock();
       updateMouse(ev);
       if (ev.button === 0) {
-        this.mouseDown = true;
+        const canCharge = this._canRangerCharge();
+        this.mouseDown = canCharge;
         this.player.chargeTime = 0;
-        this.player.charging = true;
+        this.player.charging = canCharge;
         const prevAtkCd = this.player.atkCd;
-        // Immediate crisp primary attack on click (and holding >= 0.38s releases Charged Attack!)
+        // Immediate crisp primary attack on click (and holding >= reqCharge releases Charged Attack!)
         this.combat.performPrimaryAttack(this._makeCombatContext());
+        if (!this._canRangerCharge()) {
+          this.mouseDown = false;
+          this.player.charging = false;
+          this.player.chargeTime = 0;
+        }
         if (this.player.atkCd > prevAtkCd) {
           this._broadcastHeroFx("slash");
           if (this.tutorialActive && BEGINNER_PRACTICE_STEPS[this.tutorialStep]?.id === "combo3") {

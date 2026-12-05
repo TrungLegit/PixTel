@@ -29,6 +29,10 @@ export interface WikiStatBonus {
   staminaCostPct?: number;
   poiseBreakPct?: number;
   skillCdPct?: number;
+  projDmgPct?: number;
+  projSpeedPct?: number;
+  rangePct?: number;
+  armorPenPct?: number;
 }
 
 export interface WikiObtainSource {
@@ -647,6 +651,10 @@ export function formatStatBonusList(stats: WikiStatBonus | null | undefined): st
   add(stats.maxStamina, "Thể Lực");
   add(stats.staminaCostPct, "% Tiêu Hao Lực");
   add(stats.poiseBreakPct, "% Phá Giáp Trắng");
+  add(stats.armorPenPct, "% Xuyên Giáp");
+  add(stats.projDmgPct, "% ST Đạn");
+  add(stats.projSpeedPct, "% Tốc Đạn");
+  add(stats.rangePct, "% Tầm Bắn");
   add(stats.skillCdPct, "% Hồi Chiêu [E]");
   return bits;
 }

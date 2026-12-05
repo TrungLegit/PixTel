@@ -200,9 +200,9 @@ export const RANGER_EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     weaponSkillId: "ws_prism_quiver",
     rangerSpec: {
       ...RANGER_WEAPON_SUBTYPE_PRESETS.recurve_bow,
-      attackSpeedMult: 1.26,
-      damageMult: 1.18,
-      armorPenPct: 16,
+      attackSpeedMult: 1.18,
+      damageMult: 0.92,
+      armorPenPct: 14,
       pierceCount: 1,
       element: "prism",
       projectileColor: "#ff77ee",
@@ -210,7 +210,7 @@ export const RANGER_EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     },
     desc: "[Huyền Thoại · Cung Phản Khúc] Kiệt tác của Tinh Linh Xạ Thủ: tốc đánh cao, tên xuyên đích & bùng nổ Quang Phổ.",
     sellPrice: 520,
-    baseStats: { atk: 38, aspdPct: 24, critRate: 16, critDmgPct: 35, armorPenPct: 16, spd: 12, elementBonus: 22 },
+    baseStats: { atk: 35, aspdPct: 18, critRate: 15, critDmgPct: 26, armorPenPct: 14, spd: 10, elementBonus: 16 },
   },
   wpn_deadeye_crossbow: {
     id: "wpn_deadeye_crossbow",
@@ -512,6 +512,6 @@ export const RANGER_EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     dismantleShards: 20,
     desc: "[Huyền Thoại · Săn Boss] Ấn tinh linh khuếch đại toàn diện Sát Thương Đạn, Xuyên Giáp & Chí Mạng.",
     sellPrice: 450,
-    baseStats: { atk: 14, critRate: 12, critDmgPct: 38, armorPenPct: 24, projDmgPct: 22, rangePct: 15 },
+    baseStats: { atk: 12, critRate: 11, critDmgPct: 28, armorPenPct: 20, projDmgPct: 16, rangePct: 15 },
   },
 };

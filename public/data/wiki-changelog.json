@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-05",
-  "latestVersion": "PIXTEL v4.1.0",
-  "totalEntries": 104,
+  "latestVersion": "PIXTEL v4.1.0+",
+  "totalEntries": 105,
   "versions": [
     {
       "versionGroup": "v4.1",
-      "count": 2,
+      "count": 3,
       "latestDate": "2026-12-05"
     },
     {
@@ -102,6 +102,100 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-05-va-toan-dien-co-che-chien-dau-dong-bo-co-op-",
+      "rawTimestamp": "2026-12-05 10:35 UTC",
+      "date": "2026-12-05",
+      "time": "10:35",
+      "timezone": "UTC",
+      "author": "Antigravity (`ranger-fixer` · `/swarm`)",
+      "title": "Vá Toàn Diện Cơ Chế Chiến Đấu, Đồng Bộ Co-op, Cân Bằng & UI Xạ Thủ Tinh Linh (`chroma_ranger`)",
+      "commitOrBranch": "`main` (nối tiếp `PIXTEL v4.1.0`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.1.0+` — Chroma Ranger Combat, Co-op Sync, Balance & UI Polish",
+      "version": "PIXTEL v4.1.0+",
+      "versionGroup": "v4.1",
+      "highlights": [
+        "**Đồng Bộ Co-op Cho Xạ Thủ (`src/net/protocol.ts`, `src/systems/combat.ts`, `src/game.ts`):**",
+        "Bổ sung `armorPenPct`, `poiseBreakPct`, `hitWeakPoint` vào `HitEnemyPacket` / `RemoteAttackerOverride` / `onCoopClientHitEnemy`: Guest truyền đúng Xuyên Giáp, Phá Giáp Trắng & Điểm Yếu lên Host (`armorPenPct` giới hạn `[0, 85]`, `poiseBreakPct` giới hạn `[0, 80]`), Host xoay góc `weakPointAngle` +`135°` với `0.28s` ICD và hiện `\"WEAK POINT!\"`.",
+        "Mở rộng `remoteHitBuckets.maxBurst` (`6 -> 16`) không rớt đạn khi xả combo nhiều mũi/nỏ liên hoàn, đồng bộ `buffActive` cho `chromaticHuntTime > 0`, và nâng cấp `_syncCoopGuestMap()` giúp Guest tự theo Host khi Fast Travel qua lại các quần xã Overworld (`town/meadow/quartz/amber/ruins`) mà vẫn giữ nguyên toàn bộ cổng kiểm tra chống nhảy cóc & Expansion Maps.",
+        "**Sửa Lỗi Điểm Yếu Boss, Băng Đạn Nỏ, Tụ Lực & Muzzle Wall (`src/world/entities.ts`, `src/systems/inventorySystem.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/MobileTouchUI.ts`):**",
+        "Thêm `EnemyEntity.weakPointIcd` (`0.28s`), xoay góc Điểm Yếu `+135°` sau mỗi lần kích nổ tạo lối đánh chéo góc Co-op, cộng `critDmgBonus` của Nỏ vào `player.critDmgPct`, áp dụng đúng `player.critMult` khi Điểm Yếu nâng đòn không chí mạng thành Chí Mạng kèm nhân `(1 + critDmgPct / 180)`, và reset nạp đạn / đầy băng khi đổi sang Nỏ khác `defId` cùng cỡ băng (`rangerWeaponDefId`).",
+        "Khóa triệt để tụ lực & `performChargedAttack` khi Nỏ đang nạp hoặc hết đạn (`0` đạn); trừ đạn trên Tụ Lực Nỏ + tự động nạp ngay khi hết băng; điều chỉnh thời gian nạp theo `aspdPct`; dùng `chargeMaxSec` (`clamp(0.28, 0.48, chargeMaxSec * 0.56)` / `0.24s` Quick-Charge) cho `reqCharge` trên HUD, Hold-LMB & Mobile.",
+        "Liên kết bắn đa mũi (`recurve_bow` N3 / `repeating_crossbow`) qua `_comboShotTokens` để không phạt nhầm `precisionCombo` khi có ít nhất 1 mũi trúng; lùi nòng `_weaponOrigin()` khỏi tường `TileKind.Wall` liền kề và kẹp tầm khi địch ở cự ly cận chiến `< 18px`; thêm nổ AoE `34px` (`0.72×`) cho `ws_elemental_arrow` & kế thừa `spec.element` trong `performSkillE` (`wpn_frost_longbow` `[E]` bắn băng).",
+        "**Cân Bằng Sức Mạnh & Giao Diện / Wiki (`src/data/classes.ts`, `src/data/rangerItems.ts`, `src/data/weaponSkills.ts`, `src/ui/HUD.ts`, `src/ui/InventoryModal.ts`, `src/ui/ItemReviewTooltip.ts`, `src/ui/tradeGuildStyles.ts`, `src/wiki/renderCatalogPages.ts`, `src/wiki/guidesData.ts`, `docs/wiki-guides/class-builds.md`):**",
+        "Điều chỉnh `wpn_prism_wind_bow` (`damageMult: 0.92`, `attackSpeedMult: 1.18`), đồng bộ `chroma_ranger` `baseStats` (`92 / 11 / 1`) khớp cẩm nang, giảm nhẹ quá tải T5 (`chp_piercing_sight`), sửa `ws_prism_quiver` cấp đúng `+30% ASPD` (`quiverHasteTime`) + mũi tên truy kích `0.88×` thay cho buff ATK ngầm, đồng bộ `player.vx/vy` khi di chuyển để `ws_quickstep_shot` lướt đúng hướng WASD/Joystick, và bổ sung nhịp nổ Phá Giáp Trắng trễ (`shatterMult`) cho Nỏ Nặng / Nỏ Chính Xác trước `clampBossSingleHitDamage` (Boss DPS Lv18+5: `wpn_prism_wind_bow` `3827`, `wpn_deadeye_crossbow` `4618`, `wpn_amber_heavy_crossbow` `2516`, `chroma_mage` `4000`).",
+        "Nâng trần Mobile Smart Auto-Aim tôn trọng `range * (1 + rangePct/100)` (`<= 460px`), bổ sung `armorPenPct` / `projDmgPct` / `projSpeedPct` / `rangePct` / `critDmgPct` / `aspdPct` vào `computeEquipScore()`, `[I]` Inventory, Tooltip, Trade Inspector & Wiki, đồng thời đồng bộ cẩm nang `[E] / RMB`, `9.0s` và tên vũ khí."
+      ],
+      "bullets": [
+        {
+          "text": "**Đồng Bộ Co-op Cho Xạ Thủ (`src/net/protocol.ts`, `src/systems/combat.ts`, `src/game.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung `armorPenPct`, `poiseBreakPct`, `hitWeakPoint` vào `HitEnemyPacket` / `RemoteAttackerOverride` / `onCoopClientHitEnemy`: Guest truyền đúng Xuyên Giáp, Phá Giáp Trắng & Điểm Yếu lên Host (`armorPenPct` giới hạn `[0, 85]`, `poiseBreakPct` giới hạn `[0, 80]`), Host xoay góc `weakPointAngle` +`135°` với `0.28s` ICD và hiện `\"WEAK POINT!\"`.",
+          "depth": 1
+        },
+        {
+          "text": "Mở rộng `remoteHitBuckets.maxBurst` (`6 -> 16`) không rớt đạn khi xả combo nhiều mũi/nỏ liên hoàn, đồng bộ `buffActive` cho `chromaticHuntTime > 0`, và nâng cấp `_syncCoopGuestMap()` giúp Guest tự theo Host khi Fast Travel qua lại các quần xã Overworld (`town/meadow/quartz/amber/ruins`) mà vẫn giữ nguyên toàn bộ cổng kiểm tra chống nhảy cóc & Expansion Maps.",
+          "depth": 1
+        },
+        {
+          "text": "**Sửa Lỗi Điểm Yếu Boss, Băng Đạn Nỏ, Tụ Lực & Muzzle Wall (`src/world/entities.ts`, `src/systems/inventorySystem.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/MobileTouchUI.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thêm `EnemyEntity.weakPointIcd` (`0.28s`), xoay góc Điểm Yếu `+135°` sau mỗi lần kích nổ tạo lối đánh chéo góc Co-op, cộng `critDmgBonus` của Nỏ vào `player.critDmgPct`, áp dụng đúng `player.critMult` khi Điểm Yếu nâng đòn không chí mạng thành Chí Mạng kèm nhân `(1 + critDmgPct / 180)`, và reset nạp đạn / đầy băng khi đổi sang Nỏ khác `defId` cùng cỡ băng (`rangerWeaponDefId`).",
+          "depth": 1
+        },
+        {
+          "text": "Khóa triệt để tụ lực & `performChargedAttack` khi Nỏ đang nạp hoặc hết đạn (`0` đạn); trừ đạn trên Tụ Lực Nỏ + tự động nạp ngay khi hết băng; điều chỉnh thời gian nạp theo `aspdPct`; dùng `chargeMaxSec` (`clamp(0.28, 0.48, chargeMaxSec * 0.56)` / `0.24s` Quick-Charge) cho `reqCharge` trên HUD, Hold-LMB & Mobile.",
+          "depth": 1
+        },
+        {
+          "text": "Liên kết bắn đa mũi (`recurve_bow` N3 / `repeating_crossbow`) qua `_comboShotTokens` để không phạt nhầm `precisionCombo` khi có ít nhất 1 mũi trúng; lùi nòng `_weaponOrigin()` khỏi tường `TileKind.Wall` liền kề và kẹp tầm khi địch ở cự ly cận chiến `< 18px`; thêm nổ AoE `34px` (`0.72×`) cho `ws_elemental_arrow` & kế thừa `spec.element` trong `performSkillE` (`wpn_frost_longbow` `[E]` bắn băng).",
+          "depth": 1
+        },
+        {
+          "text": "**Cân Bằng Sức Mạnh & Giao Diện / Wiki (`src/data/classes.ts`, `src/data/rangerItems.ts`, `src/data/weaponSkills.ts`, `src/ui/HUD.ts`, `src/ui/InventoryModal.ts`, `src/ui/ItemReviewTooltip.ts`, `src/ui/tradeGuildStyles.ts`, `src/wiki/renderCatalogPages.ts`, `src/wiki/guidesData.ts`, `docs/wiki-guides/class-builds.md`):**",
+          "depth": 0
+        },
+        {
+          "text": "Điều chỉnh `wpn_prism_wind_bow` (`damageMult: 0.92`, `attackSpeedMult: 1.18`), đồng bộ `chroma_ranger` `baseStats` (`92 / 11 / 1`) khớp cẩm nang, giảm nhẹ quá tải T5 (`chp_piercing_sight`), sửa `ws_prism_quiver` cấp đúng `+30% ASPD` (`quiverHasteTime`) + mũi tên truy kích `0.88×` thay cho buff ATK ngầm, đồng bộ `player.vx/vy` khi di chuyển để `ws_quickstep_shot` lướt đúng hướng WASD/Joystick, và bổ sung nhịp nổ Phá Giáp Trắng trễ (`shatterMult`) cho Nỏ Nặng / Nỏ Chính Xác trước `clampBossSingleHitDamage` (Boss DPS Lv18+5: `wpn_prism_wind_bow` `3827`, `wpn_deadeye_crossbow` `4618`, `wpn_amber_heavy_crossbow` `2516`, `chroma_mage` `4000`).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng trần Mobile Smart Auto-Aim tôn trọng `range * (1 + rangePct/100)` (`<= 460px`), bổ sung `armorPenPct` / `projDmgPct` / `projSpeedPct` / `rangePct` / `critDmgPct` / `aspdPct` vào `computeEquipScore()`, `[I]` Inventory, Tooltip, Trade Inspector & Wiki, đồng thời đồng bộ cẩm nang `[E] / RMB`, `9.0s` và tên vũ khí.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/net/protocol.ts",
+        "src/world/entities.ts",
+        "src/data/classes.ts",
+        "src/data/rangerItems.ts",
+        "src/data/weaponSkills.ts",
+        "src/systems/inventorySystem.ts",
+        "src/systems/combat.ts",
+        "src/game.ts",
+        "src/ui/HUD.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/ui/InventoryModal.ts",
+        "src/ui/ItemReviewTooltip.ts",
+        "src/ui/tradeGuildStyles.ts",
+        "src/wiki/renderCatalogPages.ts",
+        "src/wiki/guidesData.ts",
+        "docs/wiki-guides/class-builds.md",
+        "tests/rangerClassTests.ts",
+        "public/data/wiki-catalog.json",
+        "DEV_LOG.md",
+        ".brain/*"
+      ],
+      "filesText": "`src/net/protocol.ts`, `src/world/entities.ts`, `src/data/classes.ts`, `src/data/rangerItems.ts`, `src/data/weaponSkills.ts`, `src/systems/inventorySystem.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/InventoryModal.ts`, `src/ui/ItemReviewTooltip.ts`, `src/ui/tradeGuildStyles.ts`, `src/wiki/renderCatalogPages.ts`, `src/wiki/guidesData.ts`, `docs/wiki-guides/class-builds.md`, `tests/rangerClassTests.ts`, `public/data/wiki-catalog.json`, `DEV_LOG.md`, `.brain/*`",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (tất cả `129/129` bộ test + bộ kiểm thử hồi quy `tests/rangerClassTests.ts` gồm Co-op 2 Ranger qua WebSocket), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs`, `git -c core.whitespace=cr-at-eol diff --check`.",
+      "handoff": "Không có breaking change với save hoặc class cũ.",
+      "nextSteps": "Kiểm thử trực quan ngắn trên trình duyệt nếu cần kiểm tra cảm giác kiting Nỏ/Cung trực tiếp."
+    },
     {
       "id": "2026-12-05-class-xa-thu-tinh-linh-chroma-ranger-he-thon",
       "rawTimestamp": "2026-12-05 09:35 UTC",

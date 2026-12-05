@@ -792,6 +792,10 @@ const STAT_DISPLAY_LABELS: [keyof ReturnType<typeof getItemEffectiveStats>, stri
   ["maxStamina", "THỂ LỰC", ""],
   ["staminaCostPct", "TIÊU HAO TL", "%"],
   ["poiseBreakPct", "PHÁ GIÁP", "%"],
+  ["armorPenPct", "XUYÊN GIÁP", "%"],
+  ["projDmgPct", "ST ĐẠN", "%"],
+  ["projSpeedPct", "TỐC ĐẠN", "%"],
+  ["rangePct", "TẦM BẮN", "%"],
   ["skillCdPct", "GIẢM CD [E]", "%"],
 ];
 
@@ -812,6 +816,10 @@ const BONUS_STAT_LABELS: Record<string, [string, string]> = {
   maxStamina: ["Thể lực phụ", ""],
   staminaCostPct: ["Tiêu hao TL phụ", "%"],
   poiseBreakPct: ["Phá giáp phụ", "%"],
+  armorPenPct: ["Xuyên giáp phụ", "%"],
+  projDmgPct: ["ST đạn phụ", "%"],
+  projSpeedPct: ["Tốc đạn phụ", "%"],
+  rangePct: ["Tầm bắn phụ", "%"],
   skillCdPct: ["Giảm CD [E] phụ", "%"],
 };
 

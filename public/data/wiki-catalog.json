@@ -28016,11 +28016,11 @@
       "buyPrice": null,
       "dismantleShards": 20,
       "baseStats": {
-        "atk": 14,
-        "critRate": 12,
-        "critDmgPct": 38,
-        "armorPenPct": 24,
-        "projDmgPct": 22,
+        "atk": 12,
+        "critRate": 11,
+        "critDmgPct": 28,
+        "armorPenPct": 20,
+        "projDmgPct": 16,
         "rangePct": 15
       },
       "passiveName": null,
@@ -30526,13 +30526,13 @@
       "buyPrice": null,
       "dismantleShards": 22,
       "baseStats": {
-        "atk": 38,
-        "aspdPct": 24,
-        "critRate": 16,
-        "critDmgPct": 35,
-        "armorPenPct": 16,
-        "spd": 12,
-        "elementBonus": 22
+        "atk": 35,
+        "aspdPct": 18,
+        "critRate": 15,
+        "critDmgPct": 26,
+        "armorPenPct": 14,
+        "spd": 10,
+        "elementBonus": 16
       },
       "passiveName": null,
       "passiveDesc": null,
@@ -94561,9 +94561,9 @@
       "accent": "#38e89e",
       "secondary": "#ffe066",
       "baseStats": {
-        "hp": 94,
-        "atk": 13,
-        "def": 2,
+        "hp": 92,
+        "atk": 11,
+        "def": 1,
         "spd": 108,
         "crit": 14,
         "critMult": 1.9,
@@ -94724,7 +94724,7 @@
           "elementName": "Lăng Kính",
           "cooldown": 5.2,
           "shortDesc": "Bắn 5 mũi tên Prism truy kích & tăng +30% Tốc Đánh 4.0s",
-          "detailDesc": "Xả 5 mũi tên ánh sáng hình quạt (1.05×/mũi) xuyên 2 mục tiêu, tự kích chuỗi chính xác và cường hóa +30% tốc đánh trong 4.0s.",
+          "detailDesc": "Xả 5 mũi tên ánh sáng truy kích hình quạt (0.88×/mũi) xuyên 2 mục tiêu, tự kích chuỗi chính xác và cường hóa +30% tốc đánh trong 4.0s.",
           "spoiler": false
         },
         {
@@ -94843,7 +94843,7 @@
           "elementName": "Lăng Kính",
           "cooldown": 5.2,
           "shortDesc": "Bắn 5 mũi tên Prism truy kích & tăng +30% Tốc Đánh 4.0s",
-          "detailDesc": "Xả 5 mũi tên ánh sáng hình quạt (1.05×/mũi) xuyên 2 mục tiêu, tự kích chuỗi chính xác và cường hóa +30% tốc đánh trong 4.0s.",
+          "detailDesc": "Xả 5 mũi tên ánh sáng truy kích hình quạt (0.88×/mũi) xuyên 2 mục tiêu, tự kích chuỗi chính xác và cường hóa +30% tốc đánh trong 4.0s.",
           "spoiler": false
         }
       ]
@@ -96061,7 +96061,7 @@
       "id": "ws_prism_quiver",
       "name": "Ống Tên Lăng Kính",
       "shortDesc": "Bắn 5 mũi tên Prism truy kích & tăng +30% Tốc Đánh 4.0s",
-      "detailDesc": "Xả 5 mũi tên ánh sáng hình quạt (1.05×/mũi) xuyên 2 mục tiêu, tự kích chuỗi chính xác và cường hóa +30% tốc đánh trong 4.0s.",
+      "detailDesc": "Xả 5 mũi tên ánh sáng truy kích hình quạt (0.88×/mũi) xuyên 2 mục tiêu, tự kích chuỗi chính xác và cường hóa +30% tốc đánh trong 4.0s.",
       "iconKey": "ws_ranger_volley",
       "cooldown": 5.2,
       "element": "prism",

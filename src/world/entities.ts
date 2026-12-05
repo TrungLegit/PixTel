@@ -116,6 +116,8 @@ export interface PlayerEntity {
   precisionComboTimer?: number;
   chromaticHuntTime?: number; // Ranger Q Overdrive state
   quickstepBuffTime?: number; // Next basic shot empowered by Quickstep / Precision Evade
+  quiverHasteTime?: number; // Ranger ws_prism_quiver +30% ASPD buff timer
+  rangerWeaponDefId?: string;
   rangerAmmo?: number;
   rangerMaxAmmo?: number;
   rangerReloadTimer?: number;
@@ -282,6 +284,7 @@ export interface EnemyEntity {
   counterAngle?: number;
   weakPointAngle?: number;
   weakPointActive?: boolean;
+  weakPointIcd?: number;
 }
 
 export type PlayerHitStyle = "light" | "heavy" | "skill";
@@ -327,6 +330,9 @@ export interface ProjectileEntity {
   critDmgPct?: number;
   canMissCombo?: boolean;
   isBolt?: boolean;
+  aoeRadius?: number;
+  aoeDmgMult?: number;
+  shatterMult?: number;
   arrowColor?: string;
   arrowTrailColor?: string;
 }

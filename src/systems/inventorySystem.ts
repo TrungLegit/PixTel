@@ -161,9 +161,14 @@ export function recalculatePlayerStats(
   const moveSpeedPct = eq.moveSpeedPct + sets.moveSpeedPct;
   const rawSpd = cdef.baseStats.spd + alloc.agi * 2.5 + eq.spd + sets.spd;
   player.spd = Math.max(45, Math.round(rawSpd * (1 + moveSpeedPct / 100)));
+  const eqWpn = inv.getValidEquippedWeapon(player.classId);
+  const eqWpnDef = eqWpn ? ITEMS[eqWpn.defId] : undefined;
+  const rSpec = eqWpnDef?.rangerSpec;
+  const wpnCritDmgBonus = player.classId === "chroma_ranger" ? (rSpec?.critDmgBonus ?? 0) : 0;
+
   player.aspdPct = eq.aspdPct + sets.aspdPct;
   player.moveSpeedPct = moveSpeedPct;
-  player.critDmgPct = eq.critDmgPct + sets.critDmgPct;
+  player.critDmgPct = eq.critDmgPct + sets.critDmgPct + wpnCritDmgBonus;
   player.lifestealPct = eq.lifestealPct + sets.lifestealPct;
   player.fireResPct = Math.min(90, eq.fireResPct + sets.fireResPct);
   player.crit = Math.min(95, Math.round((cdef.baseStats.crit + alloc.crt * 1.5 + eq.crit + sets.crit) * 10) / 10);
@@ -183,14 +188,14 @@ export function recalculatePlayerStats(
   player.armorPenPct = Math.min(85, eq.armorPenPct + sets.armorPenPct);
 
   // Sync Ranger crossbow magazine metadata & cadence interval when equipping/updating weapon
-  const eqWpn = inv.getValidEquippedWeapon(player.classId);
-  const eqWpnDef = eqWpn ? ITEMS[eqWpn.defId] : undefined;
-  const rSpec = eqWpnDef?.rangerSpec;
+  const curWpnDefId = eqWpn?.defId;
+  const weaponChanged = curWpnDefId !== player.rangerWeaponDefId;
+  player.rangerWeaponDefId = curWpnDefId;
   if (player.classId === "chroma_ranger" && rSpec?.magazineSize && rSpec.magazineSize > 0) {
     const prevMaxAmmo = player.rangerMaxAmmo ?? 0;
     player.rangerMaxAmmo = rSpec.magazineSize;
     player.rangerReloadDuration = rSpec.reloadTime ?? 0.8;
-    if (prevMaxAmmo !== rSpec.magazineSize || player.rangerAmmo === undefined) {
+    if (weaponChanged || prevMaxAmmo !== rSpec.magazineSize || player.rangerAmmo === undefined) {
       player.rangerAmmo = rSpec.magazineSize;
       player.rangerReloadTimer = 0;
     } else {
@@ -662,13 +667,20 @@ export class InventorySystem {
     const rarityIdx = RARITY_INFO[def.rarity].tier;
     return (
       st.atk * 4.5 +
+      st.mag * 3.8 +
       st.def * 3.2 +
       st.maxHp * 0.45 +
       st.crit * 3.0 +
+      st.critDmgPct * 1.2 +
+      st.aspdPct * 1.9 +
       st.spd * 2.0 +
       st.elementBonus * 1.8 +
       st.maxStamina * 0.5 +
       st.poiseBreakPct * 1.1 +
+      st.armorPenPct * 1.6 +
+      st.projDmgPct * 1.8 +
+      st.projSpeedPct * 0.7 +
+      st.rangePct * 0.9 +
       Math.abs(st.skillCdPct) * 1.6 +
       (def.passiveId ? 18 : 0) +
       rarityIdx * 4

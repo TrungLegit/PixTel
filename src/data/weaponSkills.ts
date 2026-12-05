@@ -552,7 +552,7 @@ export const WEAPON_SKILLS: Record<WeaponSkillId, WeaponSkillDef> = {
     id: "ws_prism_quiver",
     name: "Ống Tên Lăng Kính",
     shortDesc: "Bắn 5 mũi tên Prism truy kích & tăng +30% Tốc Đánh 4.0s",
-    detailDesc: "Xả 5 mũi tên ánh sáng hình quạt (1.05×/mũi) xuyên 2 mục tiêu, tự kích chuỗi chính xác và cường hóa +30% tốc đánh trong 4.0s.",
+    detailDesc: "Xả 5 mũi tên ánh sáng truy kích hình quạt (0.88×/mũi) xuyên 2 mục tiêu, tự kích chuỗi chính xác và cường hóa +30% tốc đánh trong 4.0s.",
     iconKey: "ws_ranger_volley",
     cooldown: 5.2,
     element: "prism",

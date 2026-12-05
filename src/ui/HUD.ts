@@ -497,6 +497,9 @@ export class HudUI {
       if ((p.chromaticHuntTime ?? 0) > 0) {
         extraBits.push(`<span style="color:#ff66d8">★ SĂN MỒI ${Math.ceil(p.chromaticHuntTime!)}s</span>`);
       }
+      if ((p.quiverHasteTime ?? 0) > 0) {
+        extraBits.push(`<span style="color:#ff88f2">ASPD+30% (${Math.ceil(p.quiverHasteTime!)}s)</span>`);
+      }
     }
 
     if (wpn && wpn.enhanceLevel > 0) {

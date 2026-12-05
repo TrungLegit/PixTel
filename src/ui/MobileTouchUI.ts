@@ -373,7 +373,7 @@ export class MobileTouchUI {
     this.wasVisible = true;
 
     const p = this.game.player;
-    const reqCharge = p.quickChargeTimer > 0 ? 0.26 : 0.38;
+    const reqCharge = this.game.getRequiredChargeSec();
     const inJust =
       p.charging && p.chargeTime >= reqCharge + 0.12 && p.chargeTime <= reqCharge + 0.34;
     this.atkBtn.classList.toggle("just-window", inJust);

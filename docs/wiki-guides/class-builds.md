@@ -89,13 +89,13 @@
 - **Bộ chiêu thức:**
   - `LMB` *(Nhắm thủ công / `🎯 TỰ NGẮM` tùy chọn trên Mobile)*: Bắn tên hoặc tên nỏ theo **nhịp thời gian độc lập FPS (`effectiveAttackInterval`)**, tự động giữ khoảng cách & tích **Chuỗi Chuẩn Xác (`0..6`)** nâng Crit và Tốc Đánh.
   - `Giữ LMB / Tụ Lực`: **Xuyên Giáp Tầm Xa** — mũi tên/chùy nỏ xuyên nhiều mục tiêu và gây thêm sát thương lên **Điểm Yếu Boss**.
-  - `[E]` / `Shift` *(Quickstep + Kỹ Năng Vũ Khí)*: Lướt né giữ khoảng cách và cường hóa đòn bắn kế tiếp, kết hợp **Xuyên Phá / Mưa Tên (Volley)**.
+  - `[E]` / `RMB` *(Quickstep + Kỹ Năng Vũ Khí)*: Lướt né giữ khoảng cách và cường hóa đòn bắn kế tiếp, kết hợp **Xuyên Phá / Mưa Tên (Volley)**.
   - `[R]`: **Thay Đạn Nỏ** tức thì cho các dòng Nỏ Nhẹ, Nỏ Nặng, Nỏ Liên Hoàn và Nỏ Chính Xác.
-  - `[Q]`: **Cuộc Săn Sắc Độ (Chromatic Hunt)** — tăng mạnh Tốc Đánh, Tỉ Lệ Chí Mạng, Tốc Độ Chạy & giảm hồi chiêu lướt né trong `6.5s`.
+  - `[Q]`: **Cuộc Săn Sắc Độ (Chromatic Hunt)** — tăng mạnh Tốc Đánh, Tỉ Lệ Chí Mạng, Tốc Độ Chạy & giảm hồi chiêu lướt né trong `9.0s`.
 - **Vũ khí `[E]` tiêu biểu:**
-  - *Cung Tên (4 dòng):* `Đoản Cung Tân Binh` (`wpn_oak_shortbow`), `Cung Phản Khúc Lục Bảo` (`wpn_emerald_recurve`), `Trường Cung Băng Giá` (`wpn_frost_longbow`), `Cung Lửa Sắc Độ` (`wpn_blaze_elem_bow`), `Cung Cuồng Phong Thất Sắc` (*Độc Lạ* `exo_chroma_gale_bow`).
-  - *Nỏ Chiến (4 dòng):* `Nỏ Nhẹ Trinh Sát` (`wpn_scout_light_crossbow`), `Nỏ Sét Liên Hoàn` (`wpn_volt_repeating_crossbow`), `Nỏ Trọng Hổ Phách` (`wpn_amber_heavy_crossbow`), `Nỏ Bắn Tỉa Thần Nhãn` (`wpn_deadeye_crossbow`), `Nỏ Xuyên Giáp Nguyên Thủy` (*Độc Lạ* `exo_piercing_arbalest`), `Nỏ Nhật Thực Cổ Đại` (*Cổ Vật Ẩn* `hid_craft_eclipse_crossbow`).
-- **Trang bị chuyên biệt:** `Mũ Trùm Xạ Thủ`, `Thị Kính Thần Nhãn`, `Áo Choàng Xạ Thủ`, `Ống Tên Lông Vàng`, `Ống Ngắm Xuyên Thấu` (tăng `ASP%`, `Xuyên Giáp%`, `Tốc Bay Đạn%`, `Tầm Bắn%`).
+  - *Cung Tên (4 dòng):* `Đoản Cung Tân Binh` (`wpn_oak_shortbow`), `Cung Phản Khúc Lục Bảo` (`wpn_emerald_recurve`), `Trường Cung Băng Thạch` (`wpn_frost_longbow`), `Cung Nguyên Tố Hỏa Phách` (`wpn_blaze_elem_bow`), `Đoản Cung Cuồng Phong Sắc Độ` (*Độc Lạ* `exo_chroma_gale_bow`), `Cung Phong Khúc Xạ Tối Thượng` (`wpn_prism_wind_bow`).
+  - *Nỏ Chiến (4 dòng):* `Nỏ Nhẹ Trinh Sát` (`wpn_scout_light_crossbow`), `Liên Nỏ Lôi Mạch` (`wpn_volt_repeating_crossbow`), `Trọng Nỏ Hổ Phách Phá Giáp` (`wpn_amber_heavy_crossbow`), `Thần Nỏ Tâm Điểm Nhật Thực` (`wpn_deadeye_crossbow`), `Nỏ Bắn Tỉa Tinh Thạch` (*Độc Lạ* `exo_piercing_arbalest`), `Nỏ Nhật Thực Đoạt Mệnh` (*Cổ Vật Ẩn* `hid_craft_eclipse_crossbow`).
+- **Trang bị chuyên biệt:** `Mũ Trùm Xạ Thủ Thảo Nguyên`, `Áo Choàng Du Kích Tinh Linh`, `Ủng Săn Đêm Gió Thoảng`, `Ống Tên Lông Vũ Sắc Độ`, `Kính Nhắm Bách Phát Tinh Thể`, `Ủng Quickstep Bạch Quang`, `Ấn Tinh Linh Xuyên Tâm` (tăng `ASPD%`, `Xuyên Giáp%`, `ST Đạn%`, `Tốc Bay Đạn%`, `Tầm Bắn%`).
 - **Phân bổ Tiềm Năng:** **`CRT`** + **`AGI`** + **`STR`** để tối ưu hóa nhịp hit-and-run và sát thương chí mạng lên Điểm Yếu Boss.
 
 ---

@@ -1059,6 +1059,10 @@ export class InventoryModalUI {
         ["ELEM", st.elementBonus, diff?.elementBonus, "%"],
         ["STAM", st.maxStamina, diff?.maxStamina, ""],
         ["PHÁ GIÁP", st.poiseBreakPct, diff?.poiseBreakPct, "%"],
+        ["XUYÊN GIÁP", st.armorPenPct, diff?.armorPenPct, "%"],
+        ["ST ĐẠN", st.projDmgPct, diff?.projDmgPct, "%"],
+        ["TỐC ĐẠN", st.projSpeedPct, diff?.projSpeedPct, "%"],
+        ["TẦM BẮN", st.rangePct, diff?.rangePct, "%"],
         ["GIẢM CD [E]", st.skillCdPct, diff?.skillCdPct, "%"],
       ];
       statsHtml = `<div class="detail-stats">${rows

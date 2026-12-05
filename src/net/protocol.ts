@@ -375,6 +375,9 @@ export type NetGamePacket =
       kbY: number;
       poiseMult: number;
       hitStyle?: PlayerHitStyle;
+      armorPenPct?: number;
+      poiseBreakPct?: number;
+      hitWeakPoint?: boolean;
     }
   | {
       type: "light_totem";

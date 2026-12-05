@@ -199,9 +199,9 @@ export const CLASSES: ClassDef[] = [
     accent: "#38e89e",
     secondary: "#ffe066",
     baseStats: {
-      hp: 94,
-      atk: 13,
-      def: 2,
+      hp: 92,
+      atk: 11,
+      def: 1,
       spd: 108,
       crit: 14,
       critMult: 1.9,
