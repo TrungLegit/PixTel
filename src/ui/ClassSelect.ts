@@ -135,11 +135,11 @@ class MockupTempleStageRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly w = 480;
-  private readonly h = 224;
+  private readonly h = 320;
   private readonly bufCanvas: HTMLCanvasElement;
   private readonly bufCtx: CanvasRenderingContext2D;
   private readonly bw = 240;
-  private readonly bh = 112;
+  private readonly bh = 160;
   private readonly fxColorCanvas: HTMLCanvasElement;
   private readonly fxColorCtx: CanvasRenderingContext2D;
   private readonly fxColorImg: ImageData;
@@ -304,83 +304,27 @@ class MockupTempleStageRenderer {
     const w = this.bw;
     const h = this.bh;
 
-    // 1. Dark temple background
-    c.fillStyle = "#0b111c";
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = "#0f1726";
-    c.fillRect(0, 0, w, 74);
+    // Transparent stage layer: let authentic upscaled class_select_bg.png show through!
+    c.clearRect(0, 0, w, h);
 
-    // Temple pillars (dark charcoal-navy pixel architecture matching mockup)
-    for (const pxCol of [10, 44, 182, 216]) {
-      c.fillStyle = "#070b13";
-      c.fillRect(pxCol, 0, 14, 76);
-      c.fillStyle = "#141d2e";
-      c.fillRect(pxCol + 2, 0, 5, 74);
-      c.fillStyle = "#1c283d";
-      c.fillRect(pxCol + 3, 4, 2, 66);
-    }
-
-    // Temple floor
-    c.fillStyle = "#121a28";
-    c.fillRect(0, 74, w, h - 74);
-    c.fillStyle = "#192436";
-    c.fillRect(0, 74, w, 2);
-
-    // 2. Vertical cyan aurora light curtain rising from dais (softly arched & centered)
     const cx = 120;
-    const cy = 79;
-    const beamBands = [
-      { half: 42, top: 14, a: 0.08 },
-      { half: 34, top: 8, a: 0.12 },
-      { half: 26, top: 4, a: 0.16 },
-      { half: 18, top: 2, a: 0.2 },
-    ];
-    for (const band of beamBands) {
-      c.fillStyle = `rgba(68, 224, 255, ${band.a})`;
-      c.fillRect(cx - band.half, band.top, band.half * 2, cy - band.top);
-    }
+    const cy = 152;
 
-    // Floating cyan pixel sparkles in the light column
+    // Floating cyan pixel sparkles over the glowing rune pedestal
     for (const m of this.motes) {
       const tw = Math.sin(this.animT * 4 + m.phase);
       if (tw > -0.25) {
         c.fillStyle = tw > 0.5 ? "#ffffff" : "#6cf3ff";
-        c.fillRect(Math.round(m.x), Math.round(m.y), m.s, m.s);
+        c.fillRect(Math.round(m.x), Math.round(m.y + 32), m.s, m.s);
       }
     }
 
-    // 3. Stepped circular stone dais + glowing cyan rune circles
-    const drawEllipseBand = (rx: number, ry: number, yOff: number, col: string) => {
-      c.fillStyle = col;
-      for (let dy = -ry; dy <= ry; dy++) {
-        const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / Math.max(1, ry * ry))));
-        c.fillRect(cx - hw, cy + yOff + dy, hw * 2, 1);
-      }
-    };
-
-    // Outer rune circuit arcs extending to left/right
-    c.fillStyle = "#1dbde8";
-    c.fillRect(cx - 72, cy + 4, 144, 1);
-    c.fillRect(cx - 64, cy + 8, 128, 1);
-    c.fillRect(cx - 8, cy - 8, 16, 22);
-    drawEllipseBand(56, 15, 4, "#1592c4");
-    drawEllipseBand(53, 14, 4, "#0d1624");
-    drawEllipseBand(46, 12, 3, "#49ebff");
-    drawEllipseBand(43, 11, 3, "#1f2a3b");
-    drawEllipseBand(40, 10, 1, "#37465e");
-    drawEllipseBand(34, 8, 0, "#5df4ff");
-    drawEllipseBand(30, 7, 0, "#c8fbff");
-    drawEllipseBand(24, 5, 0, "#243247");
-
-    // 4. Back VFX layer + Hero standing in center (iconic starter silhouette without oversized lance)
+    // Live animated Hero sprite + VFX standing directly on the pedestal
     const walkFrame = Math.floor(this.animT * 4) % 4;
     const isPreviewing = this.previewMode !== "idle" && this.previewTimer > 0;
     const prog = isPreviewing ? ((2.6 - this.previewTimer) * 1.4) % 1 : 0;
     const atkKind: HeroAttackKind = this.previewMode === "Q" ? "storm" : "cast_ult";
     const starterId = STARTER_WEAPON_BY_CLASS[this.classId] ?? "wpn_starter";
-
-    c.fillStyle = "rgba(0,0,0,0.5)";
-    c.fillRect(cx - 10, cy - 1, 20, 3);
 
     try {
       drawPixelfxHero(c, {
@@ -391,10 +335,10 @@ class MockupTempleStageRenderer {
         },
         x: cx,
         y: cy,
-        rigScale: 1.48,
+        rigScale: 1.55,
         drawScale: 1,
         walkFrame,
-        facing: 1,
+        facing: -1,
         animState: isPreviewing ? "attack" : "idle",
         attackKind: atkKind,
         attackProgress: prog,
@@ -1446,12 +1390,24 @@ export class ClassSelectUI {
     this.validatedName = "";
     this.draftIdempotencyKey = generateIdempotencyKey();
     if (this.createNameInput) {
-      this.createNameInput.value = "";
       this.createNameInput.disabled = isSwitch;
+      if (!isSwitch) {
+        const initialName = pickRandomCharacterName(this.selectedGender);
+        this.createNameInput.value = initialName;
+        this._updateNameCounter();
+        this.createNameRetryBtn?.classList.add("hidden");
+        this.nameCoordinator?.evaluate(initialName, true);
+      } else {
+        this.createNameInput.value = "";
+        this._updateNameCounter();
+        this.createNameRetryBtn?.classList.add("hidden");
+        this._setNameStatus("", "neutral");
+      }
+    } else {
+      this._updateNameCounter();
+      this.createNameRetryBtn?.classList.add("hidden");
+      this._setNameStatus("", "neutral");
     }
-    this._updateNameCounter();
-    this.createNameRetryBtn?.classList.add("hidden");
-    this._setNameStatus("", "neutral");
     this._syncConfirmButtonState();
 
     this.createScene?.triggerSkillPreview("idle");

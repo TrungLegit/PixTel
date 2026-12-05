@@ -26,6 +26,99 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
   <link rel="stylesheet" href="./style.css" />
+  <style id="ui-asset-vars">
+    :root {
+      /* Authentic sampled hex palette from docs/ui-reference/ */
+      --mk-frame-outer: #2f1d0f;
+      --mk-frame-hi: #8c6b3f;
+      --mk-bg-navy: #0f1015;
+      --mk-bg-walnut: #322419;
+      --mk-bg-bronze: #31231a;
+      --mk-gold-top: #e7cb4d;
+      --mk-gold-bot: #e1ba55;
+      --mk-gold-text: #f4ce64;
+      --mk-crimson: #672d2b;
+      --mk-parchment: #d9b885;
+      --mk-parchment-hi: #e5c594;
+      --mk-hp-red: #a26b68;
+      --mk-st-blue: #65899f;
+      --mk-xp-green: #95a135;
+      --mk-text-cream: #f6eedb;
+      --mk-text-ink: #23170d;
+
+      /* Sliced 4x nearest-neighbor mockup PNG assets (resolved cleanly under base: "./") */
+      --ui-frame-outer-bronze: url("./ui/frame_outer_bronze.png");
+      --ui-frame-card-filigree: url("./ui/frame_card_filigree.png");
+      --ui-panel-navy: url("./ui/panel_navy_bg.png");
+      --ui-btn-gold: url("./ui/btn_gold.png");
+      --ui-btn-dark: url("./ui/btn_dark.png");
+      --ui-btn-crimson: url("./ui/btn_crimson.png");
+      --ui-input-well: url("./ui/input_well.png");
+      --ui-slot-well: url("./ui/slot_well.png");
+      --ui-slot-well-gold: url("./ui/slot_well_gold.png");
+      --ui-tooltip-frame: url("./ui/tooltip_frame.png");
+      --ui-tab-active: url("./ui/tab_active.png");
+      --ui-tab-inactive: url("./ui/tab_inactive.png");
+      --ui-bar-hp: url("./ui/bar_hp.png");
+      --ui-bar-stamina: url("./ui/bar_stamina.png");
+      --ui-bar-xp: url("./ui/bar_xp.png");
+
+      --ui-login-bg: url("./ui/login_bg.png");
+      --ui-login-logo: url("./ui/login_logo.png");
+      --ui-loading-bg: url("./ui/loading_bg.png");
+      --ui-class-select-bg: url("./ui/class_select_bg.png");
+      --ui-card-prism-knight: url("./ui/card_prism_knight.png");
+      --ui-card-chroma-mage: url("./ui/card_chroma_mage.png");
+      --ui-card-bit-rogue: url("./ui/card_bit_rogue.png");
+      --ui-card-pixel-tinker: url("./ui/card_pixel_tinker.png");
+      --ui-card-chroma-ranger: url("./ui/card_chroma_ranger.png");
+      --ui-skill-pedestal-passive: url("./ui/skill_pedestal_passive.png");
+      --ui-skill-cs-1: url("./ui/skill_cs_1.png");
+      --ui-skill-cs-2: url("./ui/skill_cs_2.png");
+      --ui-skill-cs-3: url("./ui/skill_cs_3.png");
+      --ui-skill-cs-4: url("./ui/skill_cs_4.png");
+
+      --ui-hud-hero-plate: url("./ui/hud_hero_plate.png");
+      --ui-hud-hero-portrait: url("./ui/hud_hero_portrait.png");
+      --ui-hud-ally-1: url("./ui/hud_ally_1.png");
+      --ui-hud-ally-2: url("./ui/hud_ally_2.png");
+      --ui-hud-ally-3: url("./ui/hud_ally_3.png");
+      --ui-hud-zone-ribbon: url("./ui/hud_zone_ribbon.png");
+      --ui-hud-minimap-ring: url("./ui/hud_minimap_ring.png");
+      --ui-hud-quest-box: url("./ui/hud_quest_box.png");
+      --ui-hud-buff-1: url("./ui/hud_buff_1.png");
+      --ui-hud-buff-2: url("./ui/hud_buff_2.png");
+      --ui-hud-buff-3: url("./ui/hud_buff_3.png");
+      --ui-hud-buff-4: url("./ui/hud_buff_4.png");
+      --ui-hud-buff-5: url("./ui/hud_buff_5.png");
+      --ui-hud-skill-1: url("./ui/hud_skill_1.png");
+      --ui-hud-skill-2: url("./ui/hud_skill_2.png");
+      --ui-hud-skill-3: url("./ui/hud_skill_3.png");
+      --ui-hud-skill-4: url("./ui/hud_skill_4.png");
+      --ui-hud-skill-5: url("./ui/hud_skill_5.png");
+      --ui-hud-skill-6: url("./ui/hud_skill_6.png");
+      --ui-hud-auto-btn: url("./ui/hud_auto_btn.png");
+
+      --ui-inventory-panel-bg: url("./ui/inventory_panel_bg.png");
+      --ui-equip-helm: url("./ui/equip_helm.png");
+      --ui-equip-armor: url("./ui/equip_armor.png");
+      --ui-equip-weapon: url("./ui/equip_weapon.png");
+      --ui-equip-boots: url("./ui/equip_boots.png");
+      --ui-equip-earring: url("./ui/equip_earring.png");
+      --ui-equip-neck: url("./ui/equip_neck.png");
+      --ui-equip-ring: url("./ui/equip_ring.png");
+      --ui-equip-offhand: url("./ui/equip_offhand.png");
+
+      --ui-dialogue-panel-bg: url("./ui/dialogue_panel_bg.png");
+      --ui-npc-elian-portrait: url("./ui/npc_elian_portrait.png");
+      --ui-parchment-scroll: url("./ui/parchment_scroll.png");
+      --ui-reward-exp: url("./ui/reward_exp.png");
+      --ui-reward-gold: url("./ui/reward_gold.png");
+      --ui-reward-sword: url("./ui/reward_sword.png");
+
+      --ui-world-map-bg: url("./ui/world_map_bg.png");
+    }
+  </style>
 </head>
 <body>
   <div id="app-shell">
