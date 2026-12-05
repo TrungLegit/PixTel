@@ -375,6 +375,62 @@ function bootstrap() {
   }
   syncPauseFontUi();
 
+  // Pause Modal Camera Zoom / Auto-Resolution Controls (Live Preview)
+  const pauseCamRes = document.getElementById("pause-cam-res");
+  const pauseCamSlider = document.getElementById("pause-cam-slider") as HTMLInputElement | null;
+  const pauseCamTiles = document.getElementById("pause-cam-tiles");
+  const pauseCamAutoBtn = document.getElementById("btn-pause-cam-auto");
+  const pauseCamPresetBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-cam-preset]")
+  );
+  const syncPauseCameraUi = () => {
+    const info = game.getCameraInfo();
+    if (pauseCamRes) {
+      pauseCamRes.textContent = `${info.profile.label} · ${info.zoom.toFixed(2)}x`;
+    }
+    if (pauseCamSlider) {
+      pauseCamSlider.min = String(info.minZoom);
+      pauseCamSlider.max = String(info.maxZoom);
+      pauseCamSlider.value = info.zoom.toFixed(2);
+    }
+    if (pauseCamTiles) {
+      const modeTag =
+        info.mode === "auto"
+          ? "Tự động"
+          : info.mode === "close"
+            ? "Gần"
+            : info.mode === "balanced"
+              ? "Cân bằng"
+              : info.mode === "wide"
+                ? "Xa & Rộng"
+                : "Tùy chỉnh";
+      pauseCamTiles.textContent = `${Math.round(info.tilesX)}×${Math.round(info.tilesY)} ô · ${modeTag}`;
+    }
+    for (const btn of pauseCamPresetBtns) {
+      const preset = btn.dataset.camPreset;
+      btn.classList.toggle("active", preset === info.mode);
+    }
+  };
+  for (const btn of pauseCamPresetBtns) {
+    btn.addEventListener("click", () => {
+      sfx.playUiClick();
+      const preset = btn.dataset.camPreset as "auto" | "close" | "balanced" | "wide" | undefined;
+      if (preset) game.setCameraPreset(preset);
+    });
+  }
+  pauseCamSlider?.addEventListener("input", () => {
+    const z = Number(pauseCamSlider.value);
+    if (Number.isFinite(z)) {
+      game.setCameraZoom(z);
+    }
+  });
+  pauseCamAutoBtn?.addEventListener("click", () => {
+    sfx.playUiClick();
+    game.resetCameraAuto();
+  });
+  game.onCameraChange(syncPauseCameraUi);
+  syncPauseCameraUi();
+
   document.getElementById("btn-pause-resume")!.addEventListener("click", () => {
     sfx.playUiClick();
     game.setModal(null);

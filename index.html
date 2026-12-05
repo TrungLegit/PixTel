@@ -740,6 +740,27 @@
               <button class="px-btn sm pause-font-btn" type="button" data-font-scale-btn="lg">Lớn 130%</button>
             </div>
           </div>
+          <div class="pause-camera-box">
+            <div class="pause-cam-hdr">
+              <span>📷 TẦM NHÌN CAMERA</span>
+              <span id="pause-cam-res" class="pause-cam-res">1920×1080 (FHD) · 1.10x</span>
+            </div>
+            <div class="pause-cam-presets" role="group" aria-label="Chế độ tầm nhìn camera">
+              <button type="button" class="px-btn sm" data-cam-preset="auto">Tự động</button>
+              <button type="button" class="px-btn sm" data-cam-preset="close">Gần</button>
+              <button type="button" class="px-btn sm" data-cam-preset="balanced">Cân bằng</button>
+              <button type="button" class="px-btn sm" data-cam-preset="wide">Xa &amp; Rộng</button>
+            </div>
+            <div class="pause-cam-slider-row">
+              <span class="pause-cam-bound">Xa/Rộng</span>
+              <input id="pause-cam-slider" class="pause-vol-slider" type="range" min="0.75" max="1.35" step="0.05" value="1.00" aria-label="Tinh chỉnh độ thu phóng camera" />
+              <span class="pause-cam-bound">Gần</span>
+            </div>
+            <div class="pause-cam-foot">
+              <span id="pause-cam-tiles" class="pause-cam-tiles">30×17 ô · 1.00x</span>
+              <button id="btn-pause-cam-auto" class="px-btn sm" type="button">↺ Mặc định theo màn hình</button>
+            </div>
+          </div>
           <button id="btn-pause-mailbox" class="px-btn" style="border-color:#5ef2ff;color:#5ef2ff">✉ HÒM THƯ &amp; NHẬN THƯỞNG [L]</button>
           <button id="btn-pause-coop" class="px-btn" style="border-color:#44ee88;color:#44ee88">🤝 TỔ ĐỘI CO-OP ONLINE [P]</button>
           <button id="btn-pause-help" class="px-btn" style="border-color:#ffe066;color:#ffe066">📖 CẨM NANG &amp; COMBO [H]</button>

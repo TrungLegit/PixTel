@@ -122,6 +122,18 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-05 08:57] — Antigravity — Port Sạch Tính Năng Camera Zoom & Auto-Resolution Lên `origin/main` (Nhánh `feat/camera-zoom-auto-res`)
+- **Commit / Branch:** `feat/camera-zoom-auto-res` (tách trực tiếp từ `origin/main` `110ddc7`)
+- **Giai đoạn / Version:** `PIXTEL v4.0+` — Camera Tầm Nhìn Đa Độ Phân Giải & Live Preview (Không đụng Multiplayer/Combat/Server)
+- **Đã làm (Done):**
+  - **Tách World Camera Scale khỏi HUD Scale & Auto-Resolution (`src/systems/cameraSettings.ts`, `src/game.ts`, `src/vfx/vfxManager.ts`):** Tự phát hiện độ phân giải màn hình kết hợp OS DPI scaling (`HD ≤1366×768 → 1.30x`, `FHD 1920×1080 → 1.10x`, `2K/QHD 2560×1440 → 0.90x ~18.75 ô dọc`, `4K/Ultrawide → 0.95x`), áp dụng Min/Max FOV Clamp an toàn (`0.75x..1.35x` / `356×200..640×360`), tự lắng nghe `resize` (debounce 120ms) ở chế độ `auto`, khóa `ctx.imageSmoothingEnabled = false` và đồng bộ `VfxManager.resize()`.
+  - **Điều khiển Cài đặt Camera & Live Preview (`index.html`, `style.css`, `src/main.ts`):** Bổ sung khung **Tầm nhìn Camera** ngay trong Pause Modal (`4` preset `Tự động` / `Gần` / `Cân bằng` / `Xa & Rộng`, thanh trượt slider mượt live-preview qua nền mờ, hiển thị profile độ phân giải + số ô tile + nút reset mặc định theo màn hình, lưu bền vào `localStorage`), giữ font `>= 12px` chuẩn `Be Vietnam Pro`.
+  - **Đồng bộ Coordinate Mapping, Viewport Culling & Minimap FOV (`src/game.ts`, `src/ui/HUD.ts`, `tests/featureTests.ts`):** Cập nhật toàn bộ `_clampCamX`/`_clampCamY`, culling map/entity/overlay/mouse sang `viewW`/`viewH`, bổ sung `screenToWorld`/`worldToScreen`, khung FOV cyan live trên Minimap, và **Suite 38** kiểm tra profile HD/FHD/DPI-125%/2K/Ultrawide/4K, FOV clamps và round-trip chuột.
+- **File chính đã sửa / thêm:** `src/systems/cameraSettings.ts`, `src/game.ts`, `src/vfx/vfxManager.ts`, `src/ui/HUD.ts`, `src/main.ts`, `index.html`, `style.css`, `tests/featureTests.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `public/sitemap.xml`, `public/robots.txt`
+- **Kiểm tra (Verified):** `npm run typecheck`, `npm run build:wiki`, `npm test` (tất cả suite bao gồm Suite 38 Camera Zoom & Auto-Resolution), `npm run build`, `npm run build:server`.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Nhánh tách sạch trên `origin/main` (`110ddc7`), **0 file** thuộc Multiplayer/Co-op/Combat/Balance/Backend bị thay đổi nên merge/PR vào `main` không gây xung đột với code Multiplayer đã hoàn thiện.
+- **Gợi ý bước tiếp theo (Next Steps):** Kiểm tra trực quan nhanh trên màn hình thật hoặc mở PR merge `feat/camera-zoom-auto-res` vào `main`.
+
 ### [2026-12-04 22:55] — Antigravity + Swarm (`m-server-db`, `m-world-systems`, `m-ui-modals`, `m-game-tests`) — Hợp Nhất Toàn Diện Nhánh Redesign 10-Map/Portal/NPC & Phase 3/4/6/7 Vào `main` (`Wave 4 UI/Rigs` + `Cloud Auth/Chat` + `Super Admin`)
 - **Commit / Branch:** `main` (merge `feat/redesign-map-npc-tests-and-data-sync` `db12afc` vào `main` `ea4c28c`)
 - **Giai đoạn / Version:** `PIXTEL v4.0 (Unified Main)` — Hợp Nhất Toàn Bộ Gameplay, UI/UX 16-Bit, Backend & Kiến Trúc Tiến Trình Mới

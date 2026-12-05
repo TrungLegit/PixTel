@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-04",
-  "latestVersion": "PIXTEL v4.0",
-  "totalEntries": 97,
+  "latestDate": "2026-12-05",
+  "latestVersion": "PIXTEL v4.0+",
+  "totalEntries": 98,
   "versions": [
     {
       "versionGroup": "v4.0",
-      "count": 2,
-      "latestDate": "2026-12-04"
+      "count": 3,
+      "latestDate": "2026-12-05"
     },
     {
       "versionGroup": "v3.9",
@@ -97,6 +97,57 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-05-port-sach-tinh-nang-camera-zoom-auto-resolut",
+      "rawTimestamp": "2026-12-05 08:57",
+      "date": "2026-12-05",
+      "time": "08:57",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Port Sạch Tính Năng Camera Zoom & Auto-Resolution Lên `origin/main` (Nhánh `feat/camera-zoom-auto-res`)",
+      "commitOrBranch": "`feat/camera-zoom-auto-res` (tách trực tiếp từ `origin/main` `110ddc7`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.0+` — Camera Tầm Nhìn Đa Độ Phân Giải & Live Preview (Không đụng Multiplayer/Combat/Server)",
+      "version": "PIXTEL v4.0+",
+      "versionGroup": "v4.0",
+      "highlights": [
+        "**Tách World Camera Scale khỏi HUD Scale & Auto-Resolution (`src/systems/cameraSettings.ts`, `src/game.ts`, `src/vfx/vfxManager.ts`):** Tự phát hiện độ phân giải màn hình kết hợp OS DPI scaling (`HD ≤1366×768 → 1.30x`, `FHD 1920×1080 → 1.10x`, `2K/QHD 2560×1440 → 0.90x ~18.75 ô dọc`, `4K/Ultrawide → 0.95x`), áp dụng Min/Max FOV Clamp an toàn (`0.75x..1.35x` / `356×200..640×360`), tự lắng nghe `resize` (debounce 120ms) ở chế độ `auto`, khóa `ctx.imageSmoothingEnabled = false` và đồng bộ `VfxManager.resize()`.",
+        "**Điều khiển Cài đặt Camera & Live Preview (`index.html`, `style.css`, `src/main.ts`):** Bổ sung khung **Tầm nhìn Camera** ngay trong Pause Modal (`4` preset `Tự động` / `Gần` / `Cân bằng` / `Xa & Rộng`, thanh trượt slider mượt live-preview qua nền mờ, hiển thị profile độ phân giải + số ô tile + nút reset mặc định theo màn hình, lưu bền vào `localStorage`), giữ font `>= 12px` chuẩn `Be Vietnam Pro`.",
+        "**Đồng bộ Coordinate Mapping, Viewport Culling & Minimap FOV (`src/game.ts`, `src/ui/HUD.ts`, `tests/featureTests.ts`):** Cập nhật toàn bộ `_clampCamX`/`_clampCamY`, culling map/entity/overlay/mouse sang `viewW`/`viewH`, bổ sung `screenToWorld`/`worldToScreen`, khung FOV cyan live trên Minimap, và **Suite 38** kiểm tra profile HD/FHD/DPI-125%/2K/Ultrawide/4K, FOV clamps và round-trip chuột."
+      ],
+      "bullets": [
+        {
+          "text": "**Tách World Camera Scale khỏi HUD Scale & Auto-Resolution (`src/systems/cameraSettings.ts`, `src/game.ts`, `src/vfx/vfxManager.ts`):** Tự phát hiện độ phân giải màn hình kết hợp OS DPI scaling (`HD ≤1366×768 → 1.30x`, `FHD 1920×1080 → 1.10x`, `2K/QHD 2560×1440 → 0.90x ~18.75 ô dọc`, `4K/Ultrawide → 0.95x`), áp dụng Min/Max FOV Clamp an toàn (`0.75x..1.35x` / `356×200..640×360`), tự lắng nghe `resize` (debounce 120ms) ở chế độ `auto`, khóa `ctx.imageSmoothingEnabled = false` và đồng bộ `VfxManager.resize()`.",
+          "depth": 0
+        },
+        {
+          "text": "**Điều khiển Cài đặt Camera & Live Preview (`index.html`, `style.css`, `src/main.ts`):** Bổ sung khung **Tầm nhìn Camera** ngay trong Pause Modal (`4` preset `Tự động` / `Gần` / `Cân bằng` / `Xa & Rộng`, thanh trượt slider mượt live-preview qua nền mờ, hiển thị profile độ phân giải + số ô tile + nút reset mặc định theo màn hình, lưu bền vào `localStorage`), giữ font `>= 12px` chuẩn `Be Vietnam Pro`.",
+          "depth": 0
+        },
+        {
+          "text": "**Đồng bộ Coordinate Mapping, Viewport Culling & Minimap FOV (`src/game.ts`, `src/ui/HUD.ts`, `tests/featureTests.ts`):** Cập nhật toàn bộ `_clampCamX`/`_clampCamY`, culling map/entity/overlay/mouse sang `viewW`/`viewH`, bổ sung `screenToWorld`/`worldToScreen`, khung FOV cyan live trên Minimap, và **Suite 38** kiểm tra profile HD/FHD/DPI-125%/2K/Ultrawide/4K, FOV clamps và round-trip chuột.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "src/systems/cameraSettings.ts",
+        "src/game.ts",
+        "src/vfx/vfxManager.ts",
+        "src/ui/HUD.ts",
+        "src/main.ts",
+        "index.html",
+        "style.css",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        "public/sitemap.xml",
+        "public/robots.txt"
+      ],
+      "filesText": "`src/systems/cameraSettings.ts`, `src/game.ts`, `src/vfx/vfxManager.ts`, `src/ui/HUD.ts`, `src/main.ts`, `index.html`, `style.css`, `tests/featureTests.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `public/sitemap.xml`, `public/robots.txt`",
+      "verified": "`npm run typecheck`, `npm run build:wiki`, `npm test` (tất cả suite bao gồm Suite 38 Camera Zoom & Auto-Resolution), `npm run build`, `npm run build:server`.",
+      "handoff": "Nhánh tách sạch trên `origin/main` (`110ddc7`), **0 file** thuộc Multiplayer/Co-op/Combat/Balance/Backend bị thay đổi nên merge/PR vào `main` không gây xung đột với code Multiplayer đã hoàn thiện.",
+      "nextSteps": "Kiểm tra trực quan nhanh trên màn hình thật hoặc mở PR merge `feat/camera-zoom-auto-res` vào `main`."
+    },
     {
       "id": "2026-12-04-hop-nhat-toan-dien-nhanh-redesign-10-map-por",
       "rawTimestamp": "2026-12-04 22:55",

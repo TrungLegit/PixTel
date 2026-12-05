@@ -2257,6 +2257,75 @@ body.hud-compact #minimap-canvas {
   cursor: pointer;
 }
 
+#modal-pause.modal-backdrop {
+  background: rgba(6, 5, 13, 0.48);
+}
+
+#modal-pause .modal-sm {
+  width: min(410px, 94vw);
+}
+
+.pause-camera-box {
+  background: #100e1d;
+  border: 2px solid var(--border-mid);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pause-cam-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--accent-cyan);
+  flex-wrap: wrap;
+}
+
+.pause-cam-res {
+  font-size: 12px;
+  color: #ffe066;
+}
+
+.pause-cam-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.pause-cam-presets .px-btn.active {
+  border-color: #ffe066;
+  color: #ffe066;
+  background: #231e3d;
+}
+
+.pause-cam-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pause-cam-bound {
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.pause-cam-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pause-cam-tiles {
+  font-size: 12px;
+  color: #9be8ff;
+}
+
 .pause-font-box {
   background: #100e1d;
   border: 2px solid var(--border-mid);

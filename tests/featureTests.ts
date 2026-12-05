@@ -168,6 +168,12 @@ import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } fro
 import { setRuntimeApiOverride } from "../src/config/api";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
 import { GameGatewayClient } from "../src/net/gameGatewayClient";
+import {
+  MAX_CAMERA_ZOOM,
+  MIN_CAMERA_ZOOM,
+  computeViewportMetrics,
+  detectDisplayProfile,
+} from "../src/systems/cameraSettings";
 import { getChatConnectionLabel, getChatUnavailableMessage } from "../src/ui/ChatPanel";
 import {
   DialogueModalUI,
@@ -8279,6 +8285,79 @@ async function runAsyncSuitesAndPrint() {
   // Suite 37: Wave 4 16-Bit UI/HUD Overhaul, Vietnamese font.js, Hierarchical Rigs & 27-Species Atlas
   {
     runWave4UiAndRigTests(results);
+  }
+
+  // Suite 38: Camera Zoom, Auto-Resolution Profiles, Min/Max FOV Clamps & Screen-World Mapping
+  {
+    const hd = detectDisplayProfile(1366, 768, 1);
+    assert.equal(hd.tier, "hd");
+    assert.equal(hd.autoZoom, 1.3);
+
+    const fhd = detectDisplayProfile(1920, 1080, 1);
+    assert.equal(fhd.tier, "fhd");
+    assert.equal(fhd.autoZoom, 1.1);
+
+    const qhd = detectDisplayProfile(2560, 1440, 1);
+    assert.equal(qhd.tier, "qhd");
+    assert.equal(qhd.autoZoom, 0.9);
+    const qhdMetrics = computeViewportMetrics(qhd.autoZoom);
+    assert.ok(qhdMetrics.tilesY >= 17 && qhdMetrics.tilesY <= 20, "2K default reveals ~17-19 vertical tiles");
+
+    const fhdScaled125 = detectDisplayProfile(1536, 864, 1.25);
+    assert.equal(fhdScaled125.effectiveW, 1920);
+    assert.equal(fhdScaled125.tier, "fhd");
+
+    const uw = detectDisplayProfile(3440, 1440, 1);
+    assert.equal(uw.tier, "uhd");
+    assert.equal(uw.autoZoom, 0.95);
+
+    const uhd4k = detectDisplayProfile(3840, 2160, 1);
+    assert.equal(uhd4k.tier, "uhd");
+    assert.equal(uhd4k.autoZoom, 0.95);
+
+    const clampedMin = computeViewportMetrics(0.1);
+    assert.equal(clampedMin.zoom, MIN_CAMERA_ZOOM);
+    assert.equal(clampedMin.viewW, 640);
+    assert.equal(clampedMin.viewH, 360);
+
+    const clampedMax = computeViewportMetrics(5.0);
+    assert.equal(clampedMax.zoom, MAX_CAMERA_ZOOM);
+    assert.equal(clampedMax.viewW, 356);
+    assert.equal(clampedMax.viewH, 200);
+
+    const camGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+      onHudUpdate: () => {},
+      onModalChange: () => {},
+      onToast: () => {},
+      onBossVictory: () => {},
+    });
+    camGame.startNewGame("prism_knight", false, "CameraTester", false);
+
+    camGame.setCameraPreset("wide");
+    assert.equal(camGame.cameraMode, "wide");
+    assert.equal(camGame.viewW, 600);
+    assert.equal(camGame.viewH, 338);
+    assert.equal(camGame.canvas.width, 600);
+    assert.equal(camGame.vfx.w, 600);
+
+    camGame.setCameraZoom(0.75);
+    assert.equal(camGame.cameraMode, "custom");
+    assert.equal(camGame.viewW, 640);
+    assert.equal(camGame.viewH, 360);
+
+    for (const z of [0.75, 1.0, 1.35]) {
+      camGame.setCameraZoom(z);
+      const wx = camGame.player.x + 73.25;
+      const wy = camGame.player.y - 41.5;
+      const sc = camGame.worldToScreen(wx, wy);
+      const roundTrip = camGame.screenToWorld(sc.x, sc.y);
+      assert.ok(Math.abs(roundTrip.x - wx) < 0.01 && Math.abs(roundTrip.y - wy) < 0.01);
+    }
+
+    camGame.resetCameraAuto();
+    assert.equal(camGame.cameraMode, "auto");
+
+    results.push("PASS · Suite 38: Camera Zoom, Auto-Resolution Profiles, FOV Clamps & Screen-World Mapping");
   }
 
   console.log("\n========================================================");
