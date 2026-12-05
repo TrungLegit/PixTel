@@ -1640,7 +1640,7 @@ export class DialogueModalUI {
             : `<button type="button" class="px-btn mockup-gold-btn dlg-main-cta" disabled>ĐANG THỰC HIỆN</button>`;
 
       html = `
-        <div class="dlg-stage-shell">
+        <div class="dlg-stage-shell" data-npc-id="${escapeHtml(npc.id)}">
           <div class="dlg-stage-left">
             <div class="dlg-stage-scene">
               <div class="dlg-portrait-col">

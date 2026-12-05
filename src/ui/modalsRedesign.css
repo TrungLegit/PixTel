@@ -2863,4 +2863,329 @@ body #modal-world-map .map-catalog-row {
     font-size: 12px;
     line-height: 1.1;
   }
+
+  /* =========================================================================
+     ROUND 2 DESKTOP QUEST / DIALOGUE MOCKUP OVERRIDES (6_nhiem_vu.png 250x156)
+     ========================================================================= */
+  body #modal-dialogue .modal-box.dlg-mockup-box:has(.dlg-stage-shell) {
+    width: min(1000px, 94vw, calc(88vh * 250 / 156));
+    height: auto;
+    aspect-ratio: 250 / 156;
+    max-width: 94vw;
+    max-height: 88vh;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    background: var(--ui-dialogue-panel-bg) 0 0 / 100% 100% no-repeat;
+    image-rendering: pixelated;
+    overflow: hidden;
+    box-sizing: border-box;
+    position: relative;
+  }
+
+  body #modal-dialogue .dlg-mockup-box:has(.dlg-stage-shell) .dlg-mockup-header {
+    display: none !important;
+  }
+
+  body #modal-dialogue .dlg-mockup-box:has(.dlg-stage-shell) #dialogue-body,
+  body #modal-dialogue .dlg-stage-shell,
+  body #modal-dialogue .dlg-stage-left,
+  body #modal-dialogue .dlg-stage-scene,
+  body #modal-dialogue .dlg-side-panel {
+    position: static;
+    display: block;
+    min-height: 0;
+    max-height: none;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+  }
+
+  /* NPC Bust & Nameplate (10..68, 36..94 & 9..69, 97..109 in 250x156) */
+  body #modal-dialogue .dlg-portrait-col {
+    position: static;
+    margin: 0;
+  }
+
+  body #modal-dialogue .dlg-portrait-bust-wrap {
+    position: absolute;
+    left: 4.0%;
+    top: 23.0769%;
+    width: 23.2%;
+    height: 37.1795%;
+  }
+
+  body #modal-dialogue .dlg-portrait-bust-wrap #dialogue-npc-portrait {
+    width: 100%;
+    height: 100%;
+  }
+
+  body #modal-dialogue .dlg-stage-shell[data-npc-id="npc_elder"] #dialogue-npc-portrait {
+    opacity: 0;
+  }
+
+  body #modal-dialogue .dlg-npc-nameplate {
+    position: absolute;
+    left: 3.6%;
+    top: 62.1795%;
+    width: 24.0%;
+    height: 7.6923%;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: #f6eedb !important;
+    font-size: 14px;
+    font-weight: 800;
+    text-shadow: 1px 1px 0 #140e09;
+  }
+
+  /* Bottom-Left Speech Box (10..168, 113..146 in 250x156) */
+  body #modal-dialogue #dialogue-speech-box.npc-speech {
+    position: absolute;
+    left: 4.0%;
+    top: 72.4359%;
+    width: 63.2%;
+    height: 21.1538%;
+    min-height: 0;
+    max-height: none;
+    padding: 6px 24px 6px 8px;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-size: 16px;
+    line-height: 1.35;
+    color: #f4ead6;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  body #modal-dialogue .dlg-advance-tri {
+    display: none;
+  }
+
+  /* Center Parchment Quest Scroll (84..163, 21..118 in 250x156) */
+  body #modal-dialogue .dlg-quest-scroll-wrap {
+    position: absolute;
+    left: 33.6%;
+    top: 13.4615%;
+    width: 31.6%;
+    height: 62.1795%;
+    margin: 0;
+    padding: 0;
+    display: block;
+  }
+
+  body #modal-dialogue .dlg-scroll-roll {
+    display: none;
+  }
+
+  body #modal-dialogue .dlg-scroll-paper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 18px 8px 8px 10px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    box-sizing: border-box;
+  }
+
+  body #modal-dialogue .dlg-scroll-title {
+    position: relative;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    border: none;
+    font-size: 16px;
+    line-height: 1.2;
+    color: #221408;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body #modal-dialogue .dlg-scroll-obj {
+    position: relative;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-size: 14px;
+    line-height: 1.25;
+    color: #2f1d0d;
+  }
+
+  body #modal-dialogue .dlg-scroll-rewards-hdr {
+    position: absolute;
+    left: 10px;
+    top: 41.5%;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: #2b1d0e;
+  }
+
+  body #modal-dialogue .dlg-scroll-rewards-row {
+    position: absolute;
+    left: 2.5316%;
+    top: 51.5464%;
+    width: 78.4810%;
+    height: 18.5567%;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 4%;
+  }
+
+  body #modal-dialogue .dlg-reward-well {
+    position: relative;
+    flex: 1;
+    width: auto;
+    height: 100%;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  body #modal-dialogue .dlg-reward-well:nth-child(2) .px-icon-svg,
+  body #modal-dialogue .dlg-reward-well:nth-child(2) svg {
+    opacity: 0;
+  }
+
+  body #modal-dialogue .dlg-reward-well .px-item-icon {
+    width: 62%;
+    height: 62%;
+    margin-top: -2px;
+  }
+
+  body #modal-dialogue .dlg-rw-exp {
+    font-size: 12px;
+    font-weight: 900;
+    line-height: 1;
+    margin-top: -10px;
+    color: #f6dc85;
+  }
+
+  body #modal-dialogue .dlg-rw-qty {
+    bottom: 4px;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    line-height: 1;
+    padding: 0 2px;
+    background: transparent;
+    color: #f6eedb;
+    text-shadow: 1px 1px 0 #140e09;
+  }
+
+  /* Right Folder Tabs (178..244, 4..20), Ledger (180..234, 23..105) & CTAs (182..238, 114..148) */
+  body #modal-dialogue .dlg-folder-tabs {
+    position: absolute;
+    left: 71.2%;
+    top: 2.5641%;
+    width: 26.4%;
+    height: 10.2564%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2%;
+  }
+
+  body #modal-dialogue .dlg-folder-tab {
+    padding: 0;
+    background: transparent !important;
+    border: none !important;
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #d4c09c;
+  }
+
+  body #modal-dialogue .dlg-folder-tab.active {
+    color: #23170d;
+  }
+
+  body #modal-dialogue .dlg-ledger-box {
+    position: absolute;
+    left: 72.0%;
+    top: 14.7436%;
+    width: 21.6%;
+    height: 52.5641%;
+    min-height: 0;
+    max-height: none;
+    padding: 4px;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    scrollbar-width: none;
+  }
+
+  body #modal-dialogue .dlg-ledger-box::-webkit-scrollbar {
+    display: none;
+  }
+
+  body #modal-dialogue .dlg-ledger-row {
+    background: transparent;
+    border: none;
+    padding: 3px 4px;
+    font-size: 12px;
+  }
+
+  body #modal-dialogue .dlg-ledger-row.is-selected {
+    background: rgba(164, 126, 68, 0.22);
+  }
+
+  body #modal-dialogue .dlg-side-actions {
+    position: absolute;
+    left: 72.8%;
+    top: 73.0769%;
+    width: 22.4%;
+    height: 21.7949%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  body #modal-dialogue .dlg-main-cta,
+  body #modal-dialogue .dlg-decline-btn {
+    width: 100%;
+    height: 47.0588%;
+    min-height: 0;
+    padding: 0;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  body #modal-dialogue .dlg-main-cta {
+    color: #23170d;
+    text-shadow: 0 1px 0 rgba(255, 240, 180, 0.45);
+  }
+
+  body #modal-dialogue .dlg-decline-btn {
+    color: #f6eedb;
+    text-shadow: 1px 1px 0 #260b0a;
+  }
 }
