@@ -58,6 +58,7 @@ import {
   type ClassId,
   type EquipSlot,
   type ExpansionMapId,
+  type HeroGender,
   type ItemInstance,
   type LootSourceKind,
   type LoreTabletDef,
@@ -65,6 +66,7 @@ import {
   type RecipeDef,
   type RolledDrop,
   type SaveDataV2,
+  type SavedCharacterMeta,
   type StatAllocKey,
   type WaypointDef,
 } from "./data/types";
@@ -220,6 +222,7 @@ export interface GameUiCallbacks {
   onTradeGuildStateChange?: () => void;
   onLiveOpsStateChange?: () => void;
   onGuildEvent?: (event: Extract<WsServerToClientMsg, { op: "guild_event" }>["event"]) => void;
+  onRequestRename?: () => void;
 }
 
 // Dynamic world viewport dimensions are managed per-instance via cameraZoom (base 480x270)
@@ -278,6 +281,10 @@ export class PixTelOpenWorldGame {
   selectedAura = "none";
   activeTrial: ActiveTrialRun | null = null;
   pendingPlayerName = DEFAULT_HERO_NAME;
+  pendingGender: HeroGender = "male";
+  characterMeta: SavedCharacterMeta | null = null;
+  activeAccountId: string | null = null;
+  activeAccountLabel: string | null = null;
   compactHud = false;
   currentGuildId: string | null = null;
   currentGuildTag: string | null = null;
@@ -734,12 +741,13 @@ export class PixTelOpenWorldGame {
     }
   }
 
-  private _initBlankPlayer(classId: ClassId, playerName?: string) {
+  private _initBlankPlayer(classId: ClassId, playerName?: string, gender: HeroGender = this.pendingGender) {
     const cdef = getClassDef(classId);
     const spawnWp = WAYPOINTS[0];
     const cleanName = sanitizePlayerName(playerName ?? this.pendingPlayerName, DEFAULT_HERO_NAME);
     this.player = {
       name: cleanName,
+      gender,
       classId,
       x: spawnWp.tx * TILE_SIZE + 8,
       y: (spawnWp.ty - 1) * TILE_SIZE + 8,
@@ -1165,7 +1173,9 @@ export class PixTelOpenWorldGame {
     classId: ClassId,
     enableTutorial = true,
     playerName?: string,
-    playIntroCutscene = false
+    playIntroCutscene = false,
+    gender: HeroGender = this.pendingGender,
+    characterMeta?: SavedCharacterMeta | null
   ) {
     if (this.world.mapId) this.world = new WorldMap();
     this.openedChestsByMap.clear();
@@ -1207,7 +1217,21 @@ export class PixTelOpenWorldGame {
 
     const cleanName = sanitizePlayerName(playerName ?? this.pendingPlayerName, DEFAULT_HERO_NAME);
     this.pendingPlayerName = cleanName;
-    this._initBlankPlayer(classId, cleanName);
+    this.pendingGender = gender;
+    this.characterMeta = characterMeta
+      ? { ...characterMeta, appearance: { ...characterMeta.appearance } }
+      : playerName && cleanName !== DEFAULT_HERO_NAME
+        ? {
+            name: cleanName,
+            nameLocked: true,
+            nameChangeCount: 0,
+            classId,
+            appearance: { gender },
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          }
+        : null;
+    this._initBlankPlayer(classId, cleanName, gender);
     this.coop.playerName = sanitizePlayerName(this.coop.playerName, cleanName);
     if (playerName || !this.coop.playerName || this.coop.playerName === DEFAULT_HERO_NAME) {
       this.coop.playerName = cleanName;
@@ -1347,8 +1371,15 @@ export class PixTelOpenWorldGame {
     this.tutorialReturnModal = null;
 
     const loadedName = sanitizePlayerName(data.player.name ?? this.pendingPlayerName, DEFAULT_HERO_NAME);
+    const loadedGender: HeroGender =
+      data.character?.appearance.gender ?? (data.player.gender === "female" ? "female" : "male");
     this.pendingPlayerName = loadedName;
-    this._initBlankPlayer(data.classId, loadedName);
+    this.pendingGender = loadedGender;
+    this.characterMeta = data.character
+      ? { ...data.character, appearance: { ...data.character.appearance } }
+      : null;
+    if (data.accountId) this.activeAccountId = data.accountId;
+    this._initBlankPlayer(data.classId, loadedName, loadedGender);
     this.coop.playerName = loadedName;
     this.player.x = data.player.x;
     this.player.y = data.player.y;
@@ -1386,12 +1417,55 @@ export class PixTelOpenWorldGame {
     return true;
   }
 
+  isCharacterNameLocked(): boolean {
+    return Boolean(this.characterMeta?.nameLocked);
+  }
+
+  applyCharacterRename(
+    newName: string,
+    metaUpdate?: { nameChangeCount?: number; updatedAt?: number }
+  ): void {
+    const clean = newName.normalize("NFC").trim().slice(0, 12);
+    if (!clean) return;
+    this.pendingPlayerName = clean;
+    this.coop.playerName = clean;
+    if (this.player) {
+      this.player.name = clean;
+    }
+    const now = metaUpdate?.updatedAt ?? Date.now();
+    if (this.characterMeta) {
+      this.characterMeta.name = clean;
+      this.characterMeta.nameLocked = true;
+      this.characterMeta.nameChangeCount =
+        metaUpdate?.nameChangeCount ?? this.characterMeta.nameChangeCount + 1;
+      this.characterMeta.updatedAt = now;
+    } else if (this.player) {
+      this.characterMeta = {
+        name: clean,
+        nameLocked: true,
+        nameChangeCount: metaUpdate?.nameChangeCount ?? 1,
+        classId: this.player.classId,
+        appearance: { gender: this.player.gender ?? this.pendingGender },
+        createdAt: now,
+        updatedAt: now,
+      };
+    }
+    if (this.running) {
+      this.saveGame(false);
+    }
+    this.ui.onHudUpdate();
+  }
+
   switchClassInTown(classId: ClassId) {
     if (this.player.classId === classId) {
       this.setModal(null);
       return;
     }
     this.player.classId = classId;
+    if (this.characterMeta) {
+      this.characterMeta.classId = classId;
+      this.characterMeta.updatedAt = Date.now();
+    }
     const starterIds = new Set<string>(Object.values(STARTER_WEAPON_BY_CLASS));
     const nextStarterId = STARTER_WEAPON_BY_CLASS[classId];
     const stashStarterIdx = this.inv.stash.findIndex(
@@ -1478,11 +1552,23 @@ export class PixTelOpenWorldGame {
     }
     const data: SaveDataV2 = {
       version: 3,
+      schemaVersion: 3,
+      ...(this.activeAccountId ? { accountId: this.activeAccountId } : {}),
       savedAt: Date.now(),
       mapId: this.currentMapId,
       classId: this.player.classId,
+      ...(this.characterMeta
+        ? {
+            character: {
+              ...this.characterMeta,
+              classId: this.player.classId,
+              appearance: { gender: this.player.gender ?? this.pendingGender },
+            },
+          }
+        : {}),
       player: {
         name: sanitizePlayerName(this.player.name || this.pendingPlayerName, DEFAULT_HERO_NAME),
+        gender: this.player.gender ?? this.pendingGender,
         x: Math.round(this.player.x),
         y: Math.round(this.player.y),
         hp: Math.round(this.player.hp),
@@ -2085,6 +2171,7 @@ export class PixTelOpenWorldGame {
       name: this.coop.playerName,
       isHost: this.coop.isHost,
       classId: p.classId,
+      gender: p.gender ?? this.pendingGender,
       level: p.level,
       hp: Math.round(p.hp),
       maxHp: p.maxHp,
@@ -3430,6 +3517,10 @@ export class PixTelOpenWorldGame {
         "🎲 Hãy mang Xúc Xắc Đổi Mệnh tới Lò Rèn (Thợ Rèn Kael) để reroll chỉ số phụ trang bị!",
         "info"
       );
+      return false;
+    }
+    if (def.consumableKind === "rename_ticket") {
+      this.ui.onRequestRename?.();
       return false;
     }
     if (def.consumableKind === "mirage_vial") {
@@ -6325,6 +6416,7 @@ export class PixTelOpenWorldGame {
               ctx.globalAlpha = 0.28;
               drawPaperDollHero(ctx, {
                 classId: p.classId,
+                gender: p.gender ?? this.pendingGender,
                 equipment: this.inv.equipment,
                 x: sx - p.facing * 8,
                 y: sy - 1,
@@ -6349,6 +6441,7 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(cx - 5, cy + 1, 10, 1);
             drawPaperDollHero(ctx, {
               classId: p.classId,
+              gender: p.gender ?? this.pendingGender,
               equipment: this.inv.equipment,
               x: cx,
               y: cy,
@@ -6411,6 +6504,7 @@ export class PixTelOpenWorldGame {
             }
             drawPaperDollHero(ctx, {
               classId: p.classId,
+              gender: p.gender ?? this.pendingGender,
               equipment: this.inv.equipment,
               x: sx,
               y: sy,
@@ -6551,6 +6645,7 @@ export class PixTelOpenWorldGame {
             ctx.globalAlpha = 0.65;
             drawPaperDollHero(ctx, {
               classId: rs.classId,
+              gender: rs.gender ?? "male",
               equipment: rp.cachedEquip,
               x: cx,
               y: cy,
@@ -6580,6 +6675,7 @@ export class PixTelOpenWorldGame {
 
           drawPaperDollHero(ctx, {
             classId: rs.classId,
+            gender: rs.gender ?? "male",
             equipment: rp.cachedEquip,
             x: sx,
             y: sy,
@@ -6741,6 +6837,14 @@ export class PixTelOpenWorldGame {
         if (e.code === "Escape") {
           (document.activeElement as HTMLElement).blur();
         }
+        return;
+      }
+
+      if (
+        typeof document !== "undefined" &&
+        typeof document.querySelector === "function" &&
+        document.querySelector(".ob-modal-backdrop:not(.hidden), .ob-confirm-backdrop:not(.hidden)")
+      ) {
         return;
       }
 

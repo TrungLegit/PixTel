@@ -77,6 +77,7 @@ runStep("5. Build production bundle (dist/)", npmCmd, ["run", "build"], {
   VITE_BASE_PATH: process.env.VITE_BASE_PATH || "./",
   VITE_API_URL: sanitizeProdPublicUrl(process.env.VITE_API_URL),
   VITE_WS_URL: sanitizeProdPublicUrl(process.env.VITE_WS_URL),
+  VITE_SERVER_URL: sanitizeProdPublicUrl(process.env.VITE_SERVER_URL),
 });
 
 const requiredOutputs = [

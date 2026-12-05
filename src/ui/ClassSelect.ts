@@ -1,15 +1,138 @@
 import { CLASSES } from "../data/classes";
+import { STARTER_WEAPON_BY_CLASS } from "../data/equipments";
+import { ELEMENT_META } from "../data/elements";
+import { ITEMS } from "../data/items";
+import { pickRandomCharacterName, type HeroGender } from "../data/nameBank";
 import type { ClassId } from "../data/types";
-import { drawPixelfxHero, getClassShowcaseEquipment, type HeroAttackKind } from "../graphics/pixelfxHeroModels";
+import { isOnboardingEnabled } from "../config/onboarding";
+import { VI, formatI18n } from "../i18n/vi";
+import { AuthError, type AuthApi, type CharacterProfile, type NameCheckResult } from "../net/authApi";
+import type { SessionStore } from "../systems/sessionStore";
+import {
+  normalizeCharacterName,
+  validateCharacterName,
+  type NameErrorCode,
+} from "../systems/validators";
+import { CreateSceneRenderer, type CreatePreviewSkillMode } from "../graphics/createScene";
+import {
+  drawPixelfxHero,
+  getClassShowcaseEquipment,
+  type HeroAttackKind,
+} from "../graphics/pixelfxHeroModels";
 import { sprites } from "../graphics/pixelSprites";
 import { createFrame, clearFrame, createFx, PAL } from "../vfx/pixelfx/core/index.js";
 import { PIXELFX_MODS } from "../vfx/vfxManager";
 import type { PixelfxFrame, PixelfxInstance } from "../vfx/pixelfxTypes";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
+import { bgm } from "../audio/bgmSequencer";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
 import { renderPixtelLogo } from "./pixelLogo";
 import { escapeHtml, renderKeycap, renderPixelIcon } from "./pixelUiKit";
+
+export type ClassSelectMode = "create" | "oneTimeName" | "switchClass";
+
+export interface OnboardingClassSelectDeps {
+  sessionStore: SessionStore;
+  getAuthApi: () => AuthApi;
+  onCharacterCreated: (profile: CharacterProfile, opts: { enableGuide: boolean }) => void | Promise<void>;
+  onOneTimeNameSaved: (profile: CharacterProfile) => void | Promise<void>;
+  onBackToLogin: () => void;
+}
+
+export interface NameCheckCoordinatorCallbacks {
+  checkRemote: (name: string, signal: AbortSignal) => Promise<NameCheckResult>;
+  onChecking: (normalized: string) => void;
+  onValid: (normalized: string) => void;
+  onInvalid: (code: NameErrorCode, normalized: string) => void;
+  debounceMs?: number;
+}
+
+/**
+ * Coordinates 400ms debounced character name validation with AbortController cancellation
+ * and sequence ordering so slower out-of-order responses never override newer keystrokes.
+ */
+export class NameCheckCoordinator {
+  private readonly checkRemote: (name: string, signal: AbortSignal) => Promise<NameCheckResult>;
+  private readonly onChecking: (normalized: string) => void;
+  private readonly onValid: (normalized: string) => void;
+  private readonly onInvalid: (code: NameErrorCode, normalized: string) => void;
+  private readonly debounceMs: number;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private activeAbort: AbortController | null = null;
+  private seq = 0;
+
+  constructor(cb: NameCheckCoordinatorCallbacks) {
+    this.checkRemote = cb.checkRemote;
+    this.onChecking = cb.onChecking;
+    this.onValid = cb.onValid;
+    this.onInvalid = cb.onInvalid;
+    this.debounceMs = cb.debounceMs ?? 400;
+  }
+
+  evaluate(raw: string, immediate = false): void {
+    this.cancel();
+    const local = validateCharacterName(raw);
+    if (!local.ok) {
+      this.onInvalid(local.code ?? "INVALID_CHAR", local.normalized);
+      return;
+    }
+
+    const seq = ++this.seq;
+    const candidate = local.normalized;
+    this.onChecking(candidate);
+
+    if (immediate || this.debounceMs <= 0) {
+      void this.runRemote(seq, candidate);
+      return;
+    }
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.runRemote(seq, candidate);
+    }, this.debounceMs);
+  }
+
+  private async runRemote(seq: number, candidate: string): Promise<void> {
+    const ctrl = new AbortController();
+    this.activeAbort = ctrl;
+    try {
+      const res = await this.checkRemote(candidate, ctrl.signal);
+      if (ctrl.signal.aborted || seq !== this.seq) return;
+      if (res.ok) {
+        this.onValid(candidate);
+      } else {
+        this.onInvalid(res.reason ?? "INVALID_CHAR", candidate);
+      }
+    } catch (err) {
+      if (ctrl.signal.aborted || seq !== this.seq) return;
+      if (err instanceof Error && err.name === "AbortError") return;
+      this.onInvalid("NETWORK", candidate);
+    } finally {
+      if (this.activeAbort === ctrl) {
+        this.activeAbort = null;
+      }
+    }
+  }
+
+  cancel(): void {
+    this.seq += 1;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    if (this.activeAbort) {
+      this.activeAbort.abort();
+      this.activeAbort = null;
+    }
+  }
+}
+
+function generateIdempotencyKey(): string {
+  if (typeof globalThis !== "undefined" && globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+  return `char_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
 
 interface CardPreview {
   classId: ClassId;
@@ -38,6 +161,8 @@ interface CardPreview {
  */
 export class ClassSelectUI {
   private root: HTMLElement;
+  private legacyBox: HTMLElement;
+  private createShell: HTMLElement;
   private gridEl: HTMLElement;
   private continueBtn: HTMLButtonElement;
   private closeBtn: HTMLButtonElement;
@@ -47,7 +172,9 @@ export class ClassSelectUI {
   private logoBuffer: HTMLCanvasElement;
   private logoBufferCtx: CanvasRenderingContext2D;
   private selectedId: ClassId = "prism_knight";
+  private selectedGender: HeroGender = "male";
   private switchingMode = false;
+  private activeMode: ClassSelectMode = "create";
   private pendingRoomCode = "";
   private previews: CardPreview[] = [];
   private rafId = 0;
@@ -55,9 +182,36 @@ export class ClassSelectUI {
   private animT = 0;
   private game: PixTelOpenWorldGame;
 
+  // Upgraded Onboarding Character Creation DOM & State
+  private onboardingDeps: OnboardingClassSelectDeps | null = null;
+  private createScene: CreateSceneRenderer | null = null;
+  private nameCoordinator: NameCheckCoordinator | null = null;
+  private createRailEl: HTMLElement | null = null;
+  private createNameInput: HTMLInputElement | null = null;
+  private createNameCounter: HTMLElement | null = null;
+  private createNameStatus: HTMLElement | null = null;
+  private createNameRetryBtn: HTMLButtonElement | null = null;
+  private createNameNote: HTMLElement | null = null;
+  private createConfirmBtn: HTMLButtonElement | null = null;
+  private createBackBtn: HTMLButtonElement | null = null;
+  private createCloseBtn: HTMLButtonElement | null = null;
+  private genderMaleBtn: HTMLButtonElement | null = null;
+  private genderFemaleBtn: HTMLButtonElement | null = null;
+  private previewBadgeEl: HTMLElement | null = null;
+  private previewIdleBtn: HTMLButtonElement | null = null;
+  private previewEBtn: HTMLButtonElement | null = null;
+  private previewQBtn: HTMLButtonElement | null = null;
+  private confirmModalEl: HTMLElement | null = null;
+  private nameValid = false;
+  private validatedName = "";
+  private draftIdempotencyKey = generateIdempotencyKey();
+  private createSubmitting = false;
+
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
     this.root = document.getElementById("screen-class-select")!;
+    this.legacyBox = document.getElementById("legacy-class-select-box")!;
+    this.createShell = document.getElementById("create-char-shell")!;
     this.gridEl = document.getElementById("class-grid")!;
     this.continueBtn = document.getElementById("btn-continue-save") as HTMLButtonElement;
     this.closeBtn = document.getElementById("btn-close-class-select") as HTMLButtonElement;
@@ -73,6 +227,7 @@ export class ClassSelectUI {
 
     this._buildCards();
     this._drawLogo();
+    this._initCreateShell();
 
     const tutBtn = document.getElementById("btn-open-tutorial");
     if (tutBtn) {
@@ -114,6 +269,428 @@ export class ClassSelectUI {
       sfx.playUiClick();
       this.game.setModal(null);
     });
+  }
+
+  setOnboardingDeps(deps: OnboardingClassSelectDeps): void {
+    this.onboardingDeps = deps;
+  }
+
+  private _initCreateShell(): void {
+    this.createRailEl = document.getElementById("create-class-rail");
+    this.createNameInput = document.getElementById("create-name-input") as HTMLInputElement | null;
+    this.createNameCounter = document.getElementById("create-name-counter");
+    this.createNameStatus = document.getElementById("create-name-status");
+    this.createNameRetryBtn = document.getElementById("btn-create-name-retry") as HTMLButtonElement | null;
+    this.createNameNote = document.getElementById("create-name-note");
+    this.createConfirmBtn = document.getElementById("btn-create-confirm") as HTMLButtonElement | null;
+    this.createBackBtn = document.getElementById("btn-create-back") as HTMLButtonElement | null;
+    this.createCloseBtn = document.getElementById("btn-create-close") as HTMLButtonElement | null;
+    this.genderMaleBtn = document.getElementById("btn-gender-male") as HTMLButtonElement | null;
+    this.genderFemaleBtn = document.getElementById("btn-gender-female") as HTMLButtonElement | null;
+    this.previewBadgeEl = document.getElementById("create-preview-badge");
+    this.previewIdleBtn = document.getElementById("btn-preview-idle") as HTMLButtonElement | null;
+    this.previewEBtn = document.getElementById("btn-preview-e") as HTMLButtonElement | null;
+    this.previewQBtn = document.getElementById("btn-preview-q") as HTMLButtonElement | null;
+    this.confirmModalEl = document.getElementById("modal-confirm-dialog");
+
+    const stageCanvas = document.getElementById("create-stage-canvas") as HTMLCanvasElement | null;
+    if (stageCanvas) {
+      this.createScene = new CreateSceneRenderer(stageCanvas, (mode) => this._syncPreviewButtons(mode));
+    }
+
+    const previewTip = document.getElementById("create-preview-tip");
+    if (previewTip) previewTip.textContent = VI.create.previewTip;
+    if (this.createNameNote) this.createNameNote.textContent = VI.name.fixedNote;
+    if (this.createNameInput) this.createNameInput.placeholder = VI.name.placeholder;
+    const nameLbl = document.getElementById("create-name-lbl");
+    if (nameLbl) nameLbl.textContent = VI.name.label;
+
+    this.nameCoordinator = new NameCheckCoordinator({
+      checkRemote: async (candidate, signal) => {
+        if (!this.onboardingDeps) {
+          return { ok: true };
+        }
+        return await this.onboardingDeps.getAuthApi().checkName(candidate, signal);
+      },
+      onChecking: () => {
+        this.nameValid = false;
+        this.validatedName = "";
+        this.createNameRetryBtn?.classList.add("hidden");
+        this._setNameStatus(VI.name.checking, "neutral");
+        this._syncConfirmButtonState();
+      },
+      onValid: (normalized) => {
+        const wasInvalid = !this.nameValid;
+        this.nameValid = true;
+        this.validatedName = normalized;
+        this.createNameRetryBtn?.classList.add("hidden");
+        this._setNameStatus(VI.name.valid, "valid");
+        if (wasInvalid) sfx.playNameValid();
+        this._syncConfirmButtonState();
+      },
+      onInvalid: (code) => {
+        this.nameValid = false;
+        this.validatedName = "";
+        this._setNameStatus(
+          VI.name.errors[code] ?? VI.errors.INVALID_NAME,
+          this.createNameInput?.value.trim() ? "error" : "neutral"
+        );
+        if (code === "NETWORK") {
+          this.createNameRetryBtn?.classList.remove("hidden");
+        } else {
+          this.createNameRetryBtn?.classList.add("hidden");
+        }
+        if (code !== "TOO_SHORT" || Boolean(this.createNameInput?.value.trim())) {
+          sfx.playUiError();
+        }
+        this._syncConfirmButtonState();
+      },
+      debounceMs: 400,
+    });
+
+    this._buildCreateRail();
+
+    this.genderMaleBtn?.addEventListener("click", () => this._setGender("male"));
+    this.genderFemaleBtn?.addEventListener("click", () => this._setGender("female"));
+
+    this.previewIdleBtn?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.createScene?.triggerSkillPreview("idle");
+    });
+    this.previewEBtn?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.createScene?.triggerSkillPreview("E");
+    });
+    this.previewQBtn?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.createScene?.triggerSkillPreview("Q");
+    });
+
+    this.createNameInput?.addEventListener("input", () => {
+      this._updateNameCounter();
+      this.draftIdempotencyKey = generateIdempotencyKey();
+      this.nameCoordinator?.evaluate(this.createNameInput?.value ?? "");
+    });
+
+    this.createNameRetryBtn?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.nameCoordinator?.evaluate(this.createNameInput?.value ?? "", true);
+    });
+
+    document.getElementById("btn-create-random-name")?.addEventListener("click", () => {
+      if (!this.createNameInput || this.createNameInput.disabled) return;
+      sfx.playUiClick();
+      const picked = pickRandomCharacterName(this.selectedGender, this.createNameInput.value);
+      this.createNameInput.value = picked;
+      this._updateNameCounter();
+      this.draftIdempotencyKey = generateIdempotencyKey();
+      this.nameCoordinator?.evaluate(picked, true);
+    });
+
+    document.getElementById("btn-create-tutorial")?.addEventListener("click", () => {
+      sfx.unlock();
+      sfx.playUiClick();
+      this.game.openTutorialFromTitle("class_select");
+    });
+
+    this.createCloseBtn?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.game.setModal(null);
+    });
+
+    this.createBackBtn?.addEventListener("click", () => {
+      if (this.createSubmitting) return;
+      sfx.playUiClick();
+      if (this.onboardingDeps) {
+        this.onboardingDeps.onBackToLogin();
+      } else {
+        this.game.setModal("home");
+      }
+    });
+
+    this.createConfirmBtn?.addEventListener("click", () => {
+      this._handleCreateConfirmClick();
+    });
+
+    document.getElementById("btn-ob-lock-landscape")?.addEventListener("click", () => {
+      const orient = screen.orientation as (ScreenOrientation & { lock?: (mode: string) => Promise<void> }) | undefined;
+      orient?.lock?.("landscape")?.catch(() => {});
+    });
+
+    for (const el of [
+      this.genderMaleBtn,
+      this.genderFemaleBtn,
+      this.previewIdleBtn,
+      this.previewEBtn,
+      this.previewQBtn,
+      this.createConfirmBtn,
+      this.createBackBtn,
+    ]) {
+      el?.addEventListener("pointerenter", () => sfx.playUiHover());
+    }
+  }
+
+  private _buildCreateRail(): void {
+    if (!this.createRailEl) return;
+    this.createRailEl.innerHTML = "";
+    for (const cls of CLASSES) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ob-hex-btn";
+      btn.dataset.classId = cls.id;
+      btn.style.setProperty("--cls-accent", cls.accent);
+
+      const cv = document.createElement("canvas");
+      cv.className = "ob-hex-icon";
+      cv.width = 28;
+      cv.height = 28;
+      const cctx = cv.getContext("2d");
+      if (cctx) {
+        cctx.imageSmoothingEnabled = false;
+        try {
+          drawPixelfxHero(cctx, {
+            classId: cls.id,
+            gender: this.selectedGender,
+            equipment: {},
+            x: 14,
+            y: 25,
+            rigScale: 0.72,
+            drawScale: 1,
+            walkFrame: 0,
+            facing: 1,
+            animState: "idle",
+          });
+        } catch {
+          // Ignore canvas failure in minimal headless environments
+        }
+      }
+
+      const lbl = document.createElement("span");
+      lbl.className = "ob-hex-lbl";
+      lbl.textContent = cls.vnName;
+
+      btn.appendChild(cv);
+      btn.appendChild(lbl);
+      btn.addEventListener("pointerenter", () => sfx.playUiHover());
+      btn.addEventListener("click", () => {
+        if (this.activeMode === "oneTimeName" || this.createSubmitting) return;
+        sfx.unlock();
+        sfx.playUiClick();
+        this.selectClass(cls.id);
+      });
+      this.createRailEl.appendChild(btn);
+    }
+  }
+
+  private _setGender(gender: HeroGender): void {
+    if (this.activeMode === "oneTimeName" || this.activeMode === "switchClass" || this.createSubmitting) {
+      return;
+    }
+    if (this.selectedGender === gender) return;
+    sfx.unlock();
+    sfx.playUiClick();
+    this.selectedGender = gender;
+    this.genderMaleBtn?.classList.toggle("active", gender === "male");
+    this.genderMaleBtn?.setAttribute("aria-pressed", gender === "male" ? "true" : "false");
+    this.genderFemaleBtn?.classList.toggle("active", gender === "female");
+    this.genderFemaleBtn?.setAttribute("aria-pressed", gender === "female" ? "true" : "false");
+    this.createScene?.setSelection(this.selectedId, this.selectedGender);
+  }
+
+  private _syncPreviewButtons(mode: CreatePreviewSkillMode): void {
+    this.previewBadgeEl?.classList.toggle("hidden", mode === "idle");
+    if (this.previewBadgeEl) {
+      this.previewBadgeEl.textContent = VI.create.previewOnlyBadge;
+    }
+    this.previewIdleBtn?.classList.toggle("active", mode === "idle");
+    this.previewEBtn?.classList.toggle("active", mode === "E");
+    this.previewQBtn?.classList.toggle("active", mode === "Q");
+  }
+
+  private _updateNameCounter(): void {
+    if (!this.createNameCounter || !this.createNameInput) return;
+    const len = normalizeCharacterName(this.createNameInput.value).length;
+    this.createNameCounter.textContent = `${len}/12`;
+  }
+
+  private _setNameStatus(text: string, tone: "neutral" | "valid" | "error"): void {
+    if (!this.createNameStatus) return;
+    this.createNameStatus.textContent = text;
+    this.createNameStatus.classList.remove("valid", "error");
+    if (tone === "valid") this.createNameStatus.classList.add("valid");
+    if (tone === "error") this.createNameStatus.classList.add("error");
+  }
+
+  private _syncConfirmButtonState(): void {
+    if (!this.createConfirmBtn) return;
+    if (this.createSubmitting) {
+      this.createConfirmBtn.disabled = true;
+      this.createConfirmBtn.textContent = VI.create.creatingBtn;
+      return;
+    }
+    if (this.activeMode === "switchClass") {
+      this.createConfirmBtn.disabled = false;
+      this.createConfirmBtn.textContent = VI.create.switchConfirmBtn;
+      return;
+    }
+    this.createConfirmBtn.disabled = !this.nameValid;
+    this.createConfirmBtn.textContent =
+      this.activeMode === "oneTimeName" ? VI.create.confirmSaveBtn : VI.create.createBtn;
+  }
+
+  private _renderCreateClassPanel(): void {
+    const cls = CLASSES.find((c) => c.id === this.selectedId) ?? CLASSES[0];
+    const elemMeta = ELEMENT_META[cls.primaryElement];
+    const starterWpnId = STARTER_WEAPON_BY_CLASS[cls.id];
+    const wpnName = (starterWpnId && ITEMS[starterWpnId]?.name) || cls.weaponType;
+
+    const elName = document.getElementById("create-cls-name");
+    const elVn = document.getElementById("create-cls-vn");
+    const elElem = document.getElementById("create-cls-element");
+    const elBlurb = document.getElementById("create-cls-blurb");
+    const elTraits = document.getElementById("create-cls-traits");
+    const elStars = document.getElementById("create-cls-stars");
+    const elWpn = document.getElementById("create-cls-weapon");
+    const elSkillE = document.getElementById("create-cls-skill-e");
+    const elSkillQ = document.getElementById("create-cls-skill-q");
+
+    if (elName) elName.textContent = cls.name;
+    if (elVn) {
+      elVn.textContent = cls.vnName;
+      elVn.style.color = cls.accent;
+    }
+    if (elElem) {
+      elElem.textContent = elemMeta.name;
+      elElem.style.borderColor = cls.accent;
+      elElem.style.color = cls.accent;
+    }
+    if (elBlurb) elBlurb.textContent = cls.blurb;
+    if (elTraits) elTraits.textContent = cls.traits;
+    if (elStars) {
+      elStars.textContent = "★".repeat(cls.difficulty) + "☆".repeat(5 - cls.difficulty);
+    }
+    if (elWpn) elWpn.textContent = wpnName;
+    if (elSkillE) elSkillE.textContent = `${cls.skills.skill.name} — ${cls.skills.skill.desc}`;
+    if (elSkillQ) elSkillQ.textContent = `${cls.skills.ult.name} — ${cls.skills.ult.desc}`;
+
+    if (this.createRailEl) {
+      for (const btn of Array.from(this.createRailEl.querySelectorAll<HTMLButtonElement>(".ob-hex-btn"))) {
+        const active = btn.dataset.classId === cls.id;
+        btn.classList.toggle("active", active);
+        btn.disabled = this.activeMode === "oneTimeName" && !active;
+      }
+    }
+    this.createScene?.setSelection(cls.id, this.selectedGender);
+  }
+
+  private _handleCreateConfirmClick(): void {
+    if (this.createSubmitting) return;
+    sfx.unlock();
+    if (this.activeMode === "switchClass") {
+      sfx.playUiConfirm();
+      this.game.switchClassInTown(this.selectedId);
+      return;
+    }
+    if (!this.nameValid || !this.validatedName) {
+      sfx.playUiError();
+      return;
+    }
+    this._openCreateConfirmDialog();
+  }
+
+  private _openCreateConfirmDialog(): void {
+    if (!this.confirmModalEl) {
+      void this._executeCharacterCreation();
+      return;
+    }
+    const titleEl = document.getElementById("confirm-dialog-title");
+    const bodyEl = document.getElementById("confirm-dialog-body");
+    const yesBtn = document.getElementById("btn-confirm-yes") as HTMLButtonElement | null;
+    const cancelBtn = document.getElementById("btn-confirm-cancel") as HTMLButtonElement | null;
+    if (!titleEl || !bodyEl || !yesBtn || !cancelBtn) {
+      void this._executeCharacterCreation();
+      return;
+    }
+
+    sfx.playModalOpen();
+    titleEl.textContent = VI.create.confirmTitle;
+    bodyEl.textContent = formatI18n(VI.create.confirmBody, { name: this.validatedName });
+    yesBtn.textContent = VI.create.confirmYes;
+    cancelBtn.textContent = VI.create.confirmBack;
+
+    yesBtn.onclick = () => {
+      sfx.playModalClose();
+      this.confirmModalEl?.classList.add("hidden");
+      void this._executeCharacterCreation();
+    };
+    cancelBtn.onclick = () => {
+      sfx.playModalClose();
+      this.confirmModalEl?.classList.add("hidden");
+    };
+
+    this.confirmModalEl.classList.remove("hidden");
+    cancelBtn.focus();
+  }
+
+  private async _executeCharacterCreation(): Promise<void> {
+    if (this.createSubmitting || !this.nameValid || !this.validatedName) return;
+    this.createSubmitting = true;
+    this._syncConfirmButtonState();
+    const chk = document.getElementById("chk-create-guide") as HTMLInputElement | null;
+    const enableGuide = chk ? chk.checked : true;
+
+    try {
+      if (!this.onboardingDeps) {
+        sfx.playCharacterCreated();
+        this.game.startNewGame(this.selectedId, enableGuide, this.validatedName, true, this.selectedGender);
+        return;
+      }
+
+      const api = this.onboardingDeps.getAuthApi();
+      let profile: CharacterProfile;
+      try {
+        profile = await api.createCharacter({
+          classId: this.selectedId,
+          gender: this.selectedGender,
+          name: this.validatedName,
+          idempotencyKey: this.draftIdempotencyKey,
+        });
+      } catch (err) {
+        if (err instanceof AuthError && err.code === "CHARACTER_EXISTS" && api.getCharacter) {
+          const existing = await api.getCharacter();
+          if (existing) {
+            sfx.playCharacterCreated();
+            if (this.activeMode === "oneTimeName") {
+              await this.onboardingDeps.onOneTimeNameSaved(existing);
+            } else {
+              await this.onboardingDeps.onCharacterCreated(existing, { enableGuide: false });
+            }
+            return;
+          }
+        }
+        throw err;
+      }
+
+      sfx.playCharacterCreated();
+      if (this.activeMode === "oneTimeName") {
+        await this.onboardingDeps.onOneTimeNameSaved(profile);
+      } else {
+        await this.onboardingDeps.onCharacterCreated(profile, { enableGuide });
+      }
+    } catch (err) {
+      sfx.playUiError();
+      if (err instanceof AuthError && err.code === "NAME_TAKEN") {
+        this.nameValid = false;
+        this._setNameStatus(VI.name.errors.TAKEN, "error");
+        this.createNameInput?.focus();
+      } else {
+        const msg = err instanceof AuthError ? err.message : VI.errors.NETWORK_ERROR;
+        this._setNameStatus(msg, "error");
+      }
+    } finally {
+      this.createSubmitting = false;
+      this._syncConfirmButtonState();
+    }
   }
 
   setPendingRoomInvite(code: string) {
@@ -276,11 +853,29 @@ export class ClassSelectUI {
     for (const el of Array.from(this.gridEl.querySelectorAll(".class-card"))) {
       el.classList.toggle("selected", (el as HTMLElement).dataset.classId === id);
     }
+    this._renderCreateClassPanel();
   }
 
-  show(switching: boolean) {
+  show(switching: boolean, modeOverride?: ClassSelectMode) {
     this.switchingMode = switching;
+    this.activeMode = switching ? "switchClass" : (modeOverride ?? "create");
     this.root.classList.remove("hidden");
+
+    const useNewUi = isOnboardingEnabled();
+    this.legacyBox.classList.toggle("hidden", useNewUi);
+    this.createShell.classList.toggle("hidden", !useNewUi);
+
+    if (useNewUi) {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      }
+      this._showCreateShell(switching);
+      return;
+    }
+
+    this.createScene?.stop();
+    this.nameCoordinator?.cancel();
 
     const startBtn = document.getElementById("btn-start-adventure")!;
     const backHomeBtn = document.getElementById("btn-back-home");
@@ -319,7 +914,7 @@ export class ClassSelectUI {
     if (!this.rafId) {
       this.lastT = performance.now();
       const loop = (now: number) => {
-        if (this.root.classList.contains("hidden")) {
+        if (this.root.classList.contains("hidden") || isOnboardingEnabled()) {
           this.rafId = 0;
           return;
         }
@@ -332,8 +927,90 @@ export class ClassSelectUI {
     }
   }
 
+  private _showCreateShell(switching: boolean): void {
+    const mode = this.activeMode;
+    const isSwitch = mode === "switchClass";
+    const isOneTime = mode === "oneTimeName";
+
+    const badge = document.getElementById("create-mode-badge");
+    if (badge) {
+      badge.textContent = isSwitch
+        ? VI.create.badgeSwitchClass
+        : isOneTime
+          ? VI.create.badgeOneTimeName
+          : VI.create.badgeCreate;
+    }
+
+    const acctTag = document.getElementById("create-account-tag");
+    const sess = this.onboardingDeps?.sessionStore.getSession();
+    if (acctTag) {
+      if (sess) {
+        acctTag.textContent = sess.kind === "guest" ? `Khách: ${sess.username}` : `Tài khoản: ${sess.username}`;
+        acctTag.classList.remove("hidden");
+      } else {
+        acctTag.classList.add("hidden");
+      }
+    }
+
+    const inviteBanner = document.getElementById("create-room-invite-banner");
+    if (inviteBanner) {
+      if (this.pendingRoomCode && !isSwitch) {
+        inviteBanner.classList.remove("hidden");
+        inviteBanner.textContent = formatI18n(VI.login.roomInviteBadge, { code: this.pendingRoomCode });
+      } else {
+        inviteBanner.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("create-name-bar")?.classList.toggle("hidden", isSwitch);
+    document.getElementById("create-gender-row")?.classList.toggle("hidden", isSwitch);
+    document.getElementById("create-guide-wrap")?.classList.toggle("hidden", isSwitch || isOneTime);
+    this.createBackBtn?.classList.toggle("hidden", isSwitch);
+    this.createCloseBtn?.classList.toggle("hidden", !isSwitch);
+
+    if (this.createNameNote) {
+      this.createNameNote.textContent = isOneTime ? VI.create.oneTimeNameLead : VI.name.fixedNote;
+    }
+
+    this.selectedGender =
+      isOneTime || isSwitch ? (this.game.player?.gender ?? this.game.pendingGender ?? "male") : this.selectedGender;
+    this.genderMaleBtn?.classList.toggle("active", this.selectedGender === "male");
+    this.genderMaleBtn?.setAttribute("aria-pressed", this.selectedGender === "male" ? "true" : "false");
+    this.genderFemaleBtn?.classList.toggle("active", this.selectedGender === "female");
+    this.genderFemaleBtn?.setAttribute("aria-pressed", this.selectedGender === "female" ? "true" : "false");
+    if (this.genderMaleBtn) this.genderMaleBtn.disabled = isOneTime;
+    if (this.genderFemaleBtn) this.genderFemaleBtn.disabled = isOneTime;
+
+    if (isSwitch || isOneTime) {
+      this.selectClass(this.game.player?.classId || "prism_knight");
+    } else {
+      this.selectClass(this.selectedId);
+    }
+
+    this.nameValid = false;
+    this.validatedName = "";
+    this.draftIdempotencyKey = generateIdempotencyKey();
+    if (this.createNameInput) {
+      this.createNameInput.value = "";
+      this.createNameInput.disabled = isSwitch;
+    }
+    this._updateNameCounter();
+    this.createNameRetryBtn?.classList.add("hidden");
+    this._setNameStatus("", "neutral");
+    this._syncConfirmButtonState();
+
+    this.createScene?.triggerSkillPreview("idle");
+    this.createScene?.start();
+    if (!switching) {
+      bgm.setTrack("create");
+    }
+  }
+
   hide() {
     this.root.classList.add("hidden");
+    this.createScene?.stop();
+    this.nameCoordinator?.cancel();
+    this.confirmModalEl?.classList.add("hidden");
   }
 
   private _spawnStageFx(p: CardPreview, modId: string, opts: Record<string, unknown>) {

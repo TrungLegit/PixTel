@@ -280,7 +280,7 @@
     </div>
 
     <!-- ONBOARDING SCREEN 1: PIXTEL LOGIN (5-LAYER PROCEDURAL PARALLAX) -->
-    <div id="screen-login" class="overlay-screen ob-screen">
+    <div id="screen-login" class="overlay-screen ob-screen hidden">
       <div class="ob-stage-shell">
         <canvas id="login-bg-canvas" class="ob-stage-canvas" width="480" height="270" aria-hidden="true"></canvas>
         <div class="ob-login-ui">
@@ -422,9 +422,9 @@
       </div>
     </div>
 
-    <!-- SCREEN: CLASS SELECT / TITLE / CLASS ALTAR -->
+    <!-- SCREEN: CLASS SELECT / CHARACTER CREATION / CLASS ALTAR -->
     <div id="screen-class-select" class="overlay-screen hidden">
-      <div class="class-select-box pixel-window">
+      <div id="legacy-class-select-box" class="class-select-box pixel-window">
         <div class="title-header">
           <div id="class-step-badge" class="runic-step-badge class-step-badge">✦ BƯỚC 3/3 · BÀN THỜ CHỌN LỚP NHÂN VẬT</div>
           <canvas
@@ -458,6 +458,106 @@
           <button id="btn-start-adventure" class="px-btn primary big cta-start">BẮT ĐẦU PHIÊU LƯU MỚI</button>
           <button id="btn-open-tutorial" class="px-btn big" style="border-color:#ffe066;color:#ffe066">HƯỚNG DẪN TÂN THỦ & COMBO [H]</button>
           <button id="btn-close-class-select" class="px-btn big hidden">ĐÓNG</button>
+        </div>
+      </div>
+
+      <!-- UPGRADED ONBOARDING: 3-REGION LANDSCAPE CHARACTER CREATION -->
+      <div id="create-char-shell" class="ob-create-shell hidden">
+        <div id="ob-portrait-guard" class="ob-portrait-guard" role="dialog" aria-live="polite">
+          <div class="pixel-window ob-portrait-card">
+            <div id="ob-portrait-title" class="ob-portrait-title">Xoay ngang màn hình</div>
+            <p id="ob-portrait-desc" class="ob-portrait-desc">Màn hình tạo nhân vật cần bố cục ngang (Landscape) để hiển thị đầy đủ lớp nhân vật.</p>
+            <button id="btn-ob-lock-landscape" class="px-btn primary" type="button">Thử khóa màn hình ngang</button>
+          </div>
+        </div>
+
+        <header class="ob-create-topbar">
+          <div id="create-mode-badge" class="runic-step-badge">KHỞI TẠO ANH HÙNG · AETHEL-16</div>
+          <div class="ob-create-top-right">
+            <span id="create-account-tag" class="ob-account-pill hidden"></span>
+            <button id="btn-create-tutorial" class="px-btn sm" type="button">CẨM NANG [H]</button>
+            <button id="btn-create-close" class="px-btn sm hidden" type="button">✕ ĐÓNG</button>
+          </div>
+        </header>
+
+        <div id="create-room-invite-banner" class="coop-invite-banner hidden"></div>
+
+        <div class="ob-create-grid">
+          <nav id="create-class-rail" class="ob-create-rail" aria-label="Chọn lớp nhân vật"></nav>
+
+          <section class="ob-create-stage">
+            <div class="ob-stage-canvas-frame pixel-panel">
+              <canvas id="create-stage-canvas" class="ob-create-canvas" width="480" height="270" role="img" aria-label="Xem trước nhân vật"></canvas>
+              <div id="create-preview-badge" class="ob-preview-badge hidden">Chỉ xem trước</div>
+              <div class="ob-stage-preview-bar">
+                <button id="btn-preview-idle" class="px-btn sm active" type="button">Tay không</button>
+                <button id="btn-preview-e" class="px-btn sm" type="button">Xem [E]</button>
+                <button id="btn-preview-q" class="px-btn sm primary" type="button">Xem [Q]</button>
+              </div>
+              <div id="create-preview-tip" class="ob-preview-tip"></div>
+            </div>
+
+            <div id="create-name-bar" class="ob-name-box pixel-panel">
+              <label for="create-name-input" id="create-name-lbl" class="ob-name-lbl">Tên nhân vật</label>
+              <div class="ob-name-input-row">
+                <input id="create-name-input" class="pixel-inset ob-input ob-name-input" type="text" maxlength="12" autocomplete="off" spellcheck="false" />
+                <span id="create-name-counter" class="ob-char-counter">0/12</span>
+                <button id="btn-create-random-name" class="px-btn sm ob-dice-btn" type="button" aria-label="Gợi ý tên ngẫu nhiên">🎲</button>
+              </div>
+              <div class="ob-name-status-row">
+                <span id="create-name-status" class="ob-name-status" aria-live="polite"></span>
+                <button id="btn-create-name-retry" class="px-btn sm hidden" type="button">Thử lại</button>
+              </div>
+              <div id="create-name-note" class="ob-name-note"></div>
+            </div>
+          </section>
+
+          <aside class="ob-create-info pixel-window">
+            <div class="ob-cls-head">
+              <div>
+                <div id="create-cls-name" class="ob-cls-name">PRISM KNIGHT</div>
+                <h2 id="create-cls-vn" class="ob-cls-vn">Chiến Binh Lăng Kính</h2>
+              </div>
+              <span id="create-cls-element" class="ob-cls-element">Lăng Kính</span>
+            </div>
+            <p id="create-cls-blurb" class="ob-cls-blurb"></p>
+            <div class="ob-cls-meta-box pixel-inset">
+              <div class="ob-cls-meta-row">
+                <span id="create-cls-traits-lbl" class="ob-meta-key">Đặc điểm</span>
+                <span id="create-cls-traits" class="ob-meta-val"></span>
+              </div>
+              <div class="ob-cls-meta-row">
+                <span id="create-cls-diff-lbl" class="ob-meta-key">Độ khó thao tác</span>
+                <span id="create-cls-stars" class="ob-meta-stars"></span>
+              </div>
+              <div class="ob-cls-meta-row">
+                <span id="create-cls-wpn-lbl" class="ob-meta-key">Vũ khí độc quyền</span>
+                <span id="create-cls-weapon" class="ob-meta-val"></span>
+              </div>
+            </div>
+            <div class="ob-cls-skills">
+              <div class="ob-cls-skill-card pixel-inset">
+                <div id="create-cls-skill-e-lbl" class="ob-skill-hdr">Kỹ năng [E]</div>
+                <div id="create-cls-skill-e" class="ob-skill-desc"></div>
+              </div>
+              <div class="ob-cls-skill-card pixel-inset">
+                <div id="create-cls-skill-q-lbl" class="ob-skill-hdr">Tuyệt Kỹ [Q]</div>
+                <div id="create-cls-skill-q" class="ob-skill-desc"></div>
+              </div>
+            </div>
+            <div id="create-gender-row" class="ob-gender-row" role="group" aria-label="Chọn giới tính nhân vật">
+              <button id="btn-gender-male" class="px-btn ob-gender-btn active" type="button" aria-pressed="true">♂ Nam</button>
+              <button id="btn-gender-female" class="px-btn ob-gender-btn" type="button" aria-pressed="false">♀ Nữ</button>
+            </div>
+            <label id="create-guide-wrap" class="tutorial-opt-toggle ob-create-guide">
+              <input type="checkbox" id="chk-create-guide" checked />
+              <span>Bật Hướng Dẫn Tân Thủ (+50G)</span>
+            </label>
+            <div class="ob-create-actions">
+              <button id="btn-create-back" class="px-btn" type="button">← Quay lại</button>
+              <button id="btn-create-confirm" class="px-btn cta-start big" type="button" disabled>Tạo nhân vật</button>
+            </div>
+          </aside>
         </div>
       </div>
     </div>

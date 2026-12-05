@@ -712,10 +712,20 @@ function drawExtras(S) {
 
   // Headgear / Bare Hair + Class Face Accent
   const hg = th.headgear || "hair";
+  if (th.gender === "female") {
+    // Sleek tunic hem flare (purely cosmetic silhouette accent, identical hitbox)
+    ellipsoid(add(P, [0.1, -0.5, 0]), B.pelvis.R, [3.3, 1.35, 4.7], PART.pelvis, 1);
+  }
   if (hg === "hair") {
     ellipsoid(atH([-0.7, 1.4, -0.3]), HR, [2.9, 2.2, 2.9], PART.hair, 7);
     sphere(atH([1.6, 2.2, 0.8]), 1.3, PART.hair, 7);
     sphere(atH([-2.2, 0.4, -0.4]), 1.5, PART.hair, 7);
+    if (th.gender === "female") {
+      // Sweeping hero ponytail + side hair locks
+      sweep(atH([-2.2, 0.9, 0]), add(C, [-3.6, 2.2, -0.2]), 1.65, 0.8, PART.hair, 7);
+      sphere(atH([0.7, -0.4, 2.2]), 1.0, PART.hair, 7);
+      sphere(atH([0.7, -0.4, -2.2]), 1.0, PART.hair, 7);
+    }
   } else if (hg === "plume_helm") {
     ellipsoid(atH([-0.2, 0.8, 0]), HR, [3.35, 3.3, 3.1], PART.helmet, 3);
     // Cheek guards & T-crest

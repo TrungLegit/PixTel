@@ -32,6 +32,7 @@ export const FLOW_TRANSITIONS: Readonly<
   },
   createCharacter: {
     CHARACTER_CREATED: "game",
+    RETURN_LOGIN: "login",
     SESSION_EXPIRED: "login",
   },
   game: {

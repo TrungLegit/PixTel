@@ -314,7 +314,8 @@ export interface ItemDef {
     | "chroma_coating"
     | "undying_charm"
     | "mirage_vial"
-    | "fate_die";
+    | "fate_die"
+    | "rename_ticket";
   consumableSpec?: ConsumableSpec;
 }
 
@@ -509,13 +510,31 @@ export interface EnemyDef {
   minRarity: Rarity;
 }
 
+export type HeroGender = "male" | "female";
+
+export interface SavedCharacterMeta {
+  name: string;
+  nameLocked: boolean;
+  nameChangeCount: number;
+  classId: ClassId;
+  appearance: {
+    gender: HeroGender;
+  };
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface SaveDataV2 {
   version: number;
+  schemaVersion?: number;
   savedAt: number;
   mapId?: MapId;
+  accountId?: string;
   classId: ClassId;
+  character?: SavedCharacterMeta;
   player: {
     name?: string;
+    gender?: HeroGender;
     x: number;
     y: number;
     hp: number;

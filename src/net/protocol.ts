@@ -76,6 +76,7 @@ export interface PlayerNetSnapshot {
   name: string;
   isHost: boolean;
   classId: ClassId;
+  gender?: "male" | "female";
   level: number;
   hp: number;
   maxHp: number;

@@ -1,8 +1,9 @@
 import type { ServerInfo } from "../net/authApi";
-import { VI } from "../i18n/vi";
+import { isHttpsPublicPage, isLoopbackEndpointUrl } from "../config/api";
 
 export const LOCAL_OFFLINE_SERVER_ID = "local_offline";
 export const ONLINE_SERVER_ID = "online_primary";
+const DEFAULT_LOCAL_SERVER_NAME = "Máy chủ Cục bộ (Offline)";
 
 const rawEnv =
   typeof import.meta !== "undefined" && typeof import.meta.env === "object"
@@ -11,6 +12,9 @@ const rawEnv =
 
 export function getConfiguredOnlineServerUrl(): string {
   const url = (rawEnv?.VITE_SERVER_URL ?? "").trim().replace(/\/+$/, "");
+  if (url && isHttpsPublicPage() && isLoopbackEndpointUrl(url)) {
+    return "";
+  }
   return url;
 }
 
@@ -18,7 +22,7 @@ export function getDefaultServers(onlineUrl = getConfiguredOnlineServerUrl()): S
   const list: ServerInfo[] = [
     {
       id: LOCAL_OFFLINE_SERVER_ID,
-      name: VI.login.defaultServerName,
+      name: DEFAULT_LOCAL_SERVER_NAME,
       kind: "local",
       status: "available",
     },

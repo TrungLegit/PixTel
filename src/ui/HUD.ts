@@ -379,9 +379,16 @@ export class HudUI {
     const sessionBadge = document.getElementById("hud-session-badge");
     const saveButton = document.getElementById("hud-btn-save") as HTMLButtonElement | null;
     if (sessionBadge) {
-      const username = this.game.saveSys.getAccountScope();
-      sessionBadge.textContent = username ? `TÀI KHOẢN · ${username}` : "GUEST · KHÔNG LƯU VĨNH VIỄN";
-      sessionBadge.classList.toggle("account-session", Boolean(username));
+      const scope = this.game.saveSys.getAccountScope();
+      const isGuestScope = Boolean(scope && (scope.startsWith("guest_") || scope.includes(":guest_")));
+      const accountLabel = this.game.activeAccountLabel?.trim();
+      const acctDisplay = isGuestScope
+        ? `KHÁCH · ${heroName}`
+        : scope
+          ? `TÀI KHOẢN · ${accountLabel || scope}`
+          : "GUEST · KHÔNG LƯU VĨNH VIỄN";
+      sessionBadge.textContent = acctDisplay;
+      sessionBadge.classList.toggle("account-session", Boolean(scope && !isGuestScope));
     }
     const downedBanner = document.getElementById("hud-downed-banner");
     if (downedBanner) {
@@ -389,16 +396,16 @@ export class HudUI {
       downedBanner.classList.toggle("hidden", !p.downed);
     }
     if (saveButton) {
-      const isGuest = this.game.saveSys.isGuestMode;
-      saveButton.disabled = isGuest;
-      const saveSig = isGuest ? "guest" : "acct";
+      const isEphemeralGuest = this.game.saveSys.isGuestMode;
+      saveButton.disabled = isEphemeralGuest;
+      const saveSig = isEphemeralGuest ? "guest" : "acct";
       if (this.lastSaveBtnSig !== saveSig) {
         this.lastSaveBtnSig = saveSig;
-        saveButton.innerHTML = `${renderPixelIcon("save", 12)}<span class="hud-sys-lbl">${isGuest ? "GUEST" : "LƯU"}</span>`;
+        saveButton.innerHTML = `${renderPixelIcon("save", 12)}<span class="hud-sys-lbl">${isEphemeralGuest ? "GUEST" : "LƯU"}</span>`;
       }
-      saveButton.title = isGuest
+      saveButton.title = isEphemeralGuest
         ? "Guest không thể lưu vĩnh viễn; tiến trình chỉ tồn tại trong phiên hiện tại."
-        : "Lưu tiến trình riêng cho tài khoản đang đăng nhập.";
+        : "Lưu tiến trình vào trình duyệt.";
     }
 
     const hpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
@@ -993,7 +1000,7 @@ export class HudUI {
     const eq = this.game.inv.equipment;
     const cdef = getClassDef(p.classId);
 
-    const avatarSig = `${p.classId}|${eq.helmet?.defId ?? ""}:${eq.helmet?.enhanceLevel ?? 0}|${eq.armor?.defId ?? ""}:${eq.armor?.enhanceLevel ?? 0}|${eq.boots?.defId ?? ""}:${eq.boots?.enhanceLevel ?? 0}|${eq.weapon?.defId ?? ""}:${eq.weapon?.enhanceLevel ?? 0}|${eq.accessory?.defId ?? ""}:${eq.accessory?.enhanceLevel ?? 0}|${p.downed ? 1 : 0}`;
+    const avatarSig = `${p.classId}|${p.gender ?? "male"}|${eq.helmet?.defId ?? ""}:${eq.helmet?.enhanceLevel ?? 0}|${eq.armor?.defId ?? ""}:${eq.armor?.enhanceLevel ?? 0}|${eq.boots?.defId ?? ""}:${eq.boots?.enhanceLevel ?? 0}|${eq.weapon?.defId ?? ""}:${eq.weapon?.enhanceLevel ?? 0}|${eq.accessory?.defId ?? ""}:${eq.accessory?.enhanceLevel ?? 0}|${p.downed ? 1 : 0}`;
     if (avatarSig !== this.lastAvatarSig) {
       this.lastAvatarSig = avatarSig;
       const avatarCv = document.getElementById("hud-hero-avatar") as HTMLCanvasElement | null;
@@ -1009,7 +1016,9 @@ export class HudUI {
         ctx.fillStyle = cdef.accent;
         ctx.fillRect(2, 33, 32, 1);
         try {
-          const baked = getOrBakePixelfxHero(p.classId, eq, "idle", 0, 1, "right", 1.04);
+          const baked = getOrBakePixelfxHero(p.classId, eq, "idle", 0, 1, "right", 1.04, {
+            gender: p.gender,
+          });
           const dx = Math.round(18 - baked.anchorX);
           const dy = Math.round(39 - baked.anchorY);
           ctx.drawImage(p.downed ? baked.bleachedCanvas : baked.colorCanvas, dx, dy);

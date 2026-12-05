@@ -6,12 +6,21 @@ import { getNameBankCount, pickRandomCharacterName } from "../src/data/nameBank"
 import { FlowController, InvalidFlowTransitionError } from "../src/ui/flow";
 import { SessionStore, type StorageLike } from "../src/systems/sessionStore";
 import { LocalAuthApi } from "../src/net/localAuthApi";
+import { RemoteAuthApi } from "../src/net/remoteAuthApi";
 import { AuthError } from "../src/net/authApi";
 import { RENAME_TICKET_ITEM_ID } from "../src/config/onboarding";
 import { resolveLoginStateAction } from "../src/ui/LoginScreen";
+import { resolveAuthErrorField } from "../src/ui/AuthModal";
 import { computeReducedParticleCap } from "../src/graphics/loginScene";
 import { GAME_NOTICES } from "../src/data/notices";
 import { BGM_TRACKS } from "../src/audio/bgmSequencer";
+import { CLASSES } from "../src/data/classes";
+import { ITEMS, MERCHANT_STOCK } from "../src/data/items";
+import { SaveSystem, migrateV2toV3, sanitizeSaveData } from "../src/systems/saveSystem";
+import { NameCheckCoordinator } from "../src/ui/ClassSelect";
+import { disambiguateCoopDisplayName } from "../src/ui/CoopModal";
+import { DEFAULT_HERO_NAME } from "../src/utils/playerName";
+import { startCoopServer } from "../server/coopServer";
 
 function makeStorage(opts: { throwOnWrite?: boolean } = {}): StorageLike & { rawMap: Map<string, string> } {
   const map = new Map<string, string>();
@@ -293,5 +302,380 @@ export async function runOnboardingTestSuite(results: string[]): Promise<void> {
     assert.ok(BGM_TRACKS.login && BGM_TRACKS.create, "Login & Create 8-bit BGM tracks exist");
   }
 
-  results.push("PASS · Onboarding Foundation (Palette<=32, Flow FSM, Shared Validators, NameBank & LocalAuthApi Security)");
+  // ── 7. AuthModal Error Field Mapping ──
+  assert.equal(resolveAuthErrorField("EMAIL_TAKEN", "register"), "email");
+  assert.equal(resolveAuthErrorField("USERNAME_TAKEN", "linkEmail"), "username");
+  assert.equal(resolveAuthErrorField("USERNAME_TAKEN", "login"), "identifier");
+  assert.equal(resolveAuthErrorField("WEAK_PASSWORD", "register"), "password");
+  assert.equal(resolveAuthErrorField("ACCOUNT_LOCKED", "login"), "form");
+
+  // ── 8. Live Auth Server + RemoteAuthApi Integration & Security ──
+  {
+    let liveNow = 1_780_000_000_000;
+    const srv = await startCoopServer(0, "127.0.0.1", {
+      onboardingAuthMemoryOnly: true,
+      onboardingClock: () => liveNow,
+      onboardingRateLimit: false,
+      allowedOrigins: ["http://127.0.0.1:4173"],
+      allowPreviewOrigins: false,
+    });
+
+    const baseUrl = `http://127.0.0.1:${srv.port}`;
+    const storeA = new SessionStore({ localStore: makeStorage(), sessionStore: makeStorage(), enableCrossTabSync: false, clock: () => liveNow });
+    const storeB = new SessionStore({ localStore: makeStorage(), sessionStore: makeStorage(), enableCrossTabSync: false, clock: () => liveNow });
+    const storeGuest = new SessionStore({ localStore: makeStorage(), sessionStore: makeStorage(), enableCrossTabSync: false, clock: () => liveNow });
+
+    const remoteA = new RemoteAuthApi({ baseUrl, serverId: "aethel-1", sessionStore: storeA });
+    const remoteB = new RemoteAuthApi({ baseUrl, serverId: "aethel-1", sessionStore: storeB });
+    const remoteGuest = new RemoteAuthApi({ baseUrl, serverId: "aethel-1", sessionStore: storeGuest });
+
+    try {
+      // 8a. Servers list
+      const servers = await remoteA.getServers();
+      assert.ok(servers.some((s) => s.id === "aethel-1" && s.kind === "online"));
+
+      // 8b. Registration & validation
+      await assert.rejects(
+        () => remoteA.register("bad-email", "LiveUser1", "Str0ngPass99"),
+        (e: unknown) => e instanceof AuthError && e.code === "INVALID_EMAIL"
+      );
+      await assert.rejects(
+        () => remoteA.register("livea@gmail.com", "LiveUser1", "password123"),
+        (e: unknown) => e instanceof AuthError && e.code === "WEAK_PASSWORD"
+      );
+      const sessA = await remoteA.register("livea@gmail.com", "LiveUser1", "Str0ngPass99");
+      storeA.setSession(sessA);
+
+      await assert.rejects(
+        () => remoteB.register("LIVEA@gmail.com", "LiveUser2", "Str0ngPass99"),
+        (e: unknown) => e instanceof AuthError && e.code === "EMAIL_TAKEN"
+      );
+      await assert.rejects(
+        () => remoteB.register("liveb@gmail.com", "liveuser1", "Str0ngPass99"),
+        (e: unknown) => e instanceof AuthError && e.code === "USERNAME_TAKEN"
+      );
+      const sessB = await remoteB.register("liveb@gmail.com", "LiveUser2", "Str0ngPass99");
+      storeB.setSession(sessB);
+
+      // 8c. Login by email & username + exponential lockout (30s -> 60s)
+      const byEmail = await remoteA.login("LIVEA@gmail.com", "Str0ngPass99");
+      assert.equal(byEmail.accountId, sessA.accountId);
+      const byUser = await remoteA.login("LiveUser1", "Str0ngPass99");
+      assert.equal(byUser.accountId, sessA.accountId);
+
+      for (let i = 0; i < 4; i++) {
+        await assert.rejects(
+          () => remoteA.login("liveuser1", "WrongPass99"),
+          (e: unknown) => e instanceof AuthError && e.code === "INVALID_CREDENTIALS"
+        );
+      }
+      await assert.rejects(
+        () => remoteA.login("liveuser1", "WrongPass99"),
+        (e: unknown) => e instanceof AuthError && e.code === "ACCOUNT_LOCKED" && (e.retryAfterSec ?? 0) >= 30
+      );
+      // Still locked right away even with correct password
+      await assert.rejects(
+        () => remoteA.login("liveuser1", "Str0ngPass99"),
+        (e: unknown) => e instanceof AuthError && e.code === "ACCOUNT_LOCKED"
+      );
+      // Advance clock past first lockout -> next 5 fails triggers >= 60s lockout
+      liveNow += 31_000;
+      for (let i = 0; i < 4; i++) {
+        await assert.rejects(
+          () => remoteA.login("liveuser1", "WrongPass99"),
+          (e: unknown) => e instanceof AuthError && e.code === "INVALID_CREDENTIALS"
+        );
+      }
+      await assert.rejects(
+        () => remoteA.login("liveuser1", "WrongPass99"),
+        (e: unknown) => e instanceof AuthError && e.code === "ACCOUNT_LOCKED" && (e.retryAfterSec ?? 0) >= 60
+      );
+      liveNow += 61_000;
+      const freshSessA = await remoteA.login("liveuser1", "Str0ngPass99");
+      storeA.setSession(freshSessA);
+
+      // 8d. Rotating refresh token & reuse detection revokes family
+      const oldRefresh = freshSessA.refreshToken;
+      const rotated = await remoteA.refresh();
+      assert.notEqual(rotated.refreshToken, oldRefresh);
+      // Attempting to reuse oldRefresh triggers reuse detection -> SESSION_EXPIRED & revokes rotated token too!
+      storeA.setSession({ ...freshSessA, refreshToken: oldRefresh });
+      await assert.rejects(
+        () => remoteA.refresh(),
+        (e: unknown) => e instanceof AuthError && e.code === "SESSION_EXPIRED"
+      );
+      storeA.setSession({ ...rotated });
+      await assert.rejects(
+        () => remoteA.refresh(),
+        (e: unknown) => e instanceof AuthError && e.code === "SESSION_EXPIRED"
+      );
+      // Re-login A cleanly
+      storeA.setSession(await remoteA.login("liveuser1", "Str0ngPass99"));
+
+      // 8e. Guest login -> create character -> linkEmail preserves accountId & character
+      const guestSess = await remoteGuest.guestLogin("dev-uuid-server-test-1");
+      storeGuest.setSession(guestSess);
+      const guestChar = await remoteGuest.createCharacter({
+        classId: "bit_rogue",
+        gender: "female",
+        name: "Bóng Đêm",
+      });
+      assert.equal(guestChar.name, "Bóng Đêm");
+      const linkedSess = await remoteGuest.linkEmail("upgraded@gmail.com", "UpgradedHero", "Upgraded99!");
+      storeGuest.setSession(linkedSess);
+      assert.equal(linkedSess.accountId, guestSess.accountId);
+      assert.equal(linkedSess.kind, "user");
+      assert.equal((await remoteGuest.getCharacter())?.name, "Bóng Đêm");
+      await assert.rejects(
+        () => remoteGuest.linkEmail("again@gmail.com", "UpgradedHero2", "Upgraded99!"),
+        (e: unknown) => e instanceof AuthError && e.code === "NOT_GUEST"
+      );
+
+      // 8f. CheckName, Idempotency & Concurrent Character Name Race
+      assert.deepEqual(await remoteA.checkName("X"), { ok: false, reason: "TOO_SHORT" });
+      assert.deepEqual(await remoteA.checkName("Elian"), { ok: false, reason: "RESERVED" });
+      assert.deepEqual(await remoteA.checkName("Hỏa Long"), { ok: true });
+
+      const race = await Promise.allSettled([
+        remoteA.createCharacter({
+          classId: "prism_knight",
+          gender: "male",
+          name: "Tranh Tên",
+          idempotencyKey: "race-idem-a",
+        }),
+        remoteB.createCharacter({
+          classId: "chroma_mage",
+          gender: "female",
+          name: "tranh tên",
+          idempotencyKey: "race-idem-b",
+        }),
+      ]);
+      const fulfilledCount = race.filter((r) => r.status === "fulfilled").length;
+      const rejectedReasons = race
+        .filter((r): r is PromiseRejectedResult => r.status === "rejected")
+        .map((r) => (r.reason as AuthError).code);
+      assert.equal(fulfilledCount, 1, "Exactly one racer claims the unique character name");
+      assert.deepEqual(rejectedReasons, ["NAME_TAKEN"]);
+
+      // Replaying same idempotencyKey for whichever succeeded returns cached profile; ensure other creates distinct name
+      if (race[0].status === "fulfilled") {
+        const idemReplay = await remoteA.createCharacter({
+          classId: "prism_knight",
+          gender: "male",
+          name: "Tranh Tên",
+          idempotencyKey: "race-idem-a",
+        });
+        assert.equal(idemReplay.name, "Tranh Tên");
+        await assert.rejects(
+          () => remoteA.createCharacter({ classId: "prism_knight", gender: "male", name: "Tên Mới" }),
+          (e: unknown) => e instanceof AuthError && e.code === "CHARACTER_EXISTS"
+        );
+        await remoteB.createCharacter({ classId: "chroma_mage", gender: "female", name: "Hải Đăng" });
+      } else {
+        await remoteA.createCharacter({ classId: "prism_knight", gender: "male", name: "Minh Quân" });
+      }
+
+      // 8g. Rename Ticket Authority & Save Anti-Tamper Check
+      const charABefore = await remoteA.getCharacter();
+      assert.ok(charABefore);
+      await assert.rejects(
+        () => remoteA.renameCharacter("Đổi Mới", RENAME_TICKET_ITEM_ID),
+        (e: unknown) => e instanceof AuthError && e.code === "MISSING_RENAME_TICKET"
+      );
+
+      await srv.onboardingAuth.grantRenameTicket(storeA.getSession()!.accountId, "aethel-1", 1);
+      // Collide with Bóng Đêm -> NAME_TAKEN and ticket must NOT be consumed!
+      await assert.rejects(
+        () => remoteA.renameCharacter("bóng đêm", RENAME_TICKET_ITEM_ID),
+        (e: unknown) => e instanceof AuthError && e.code === "NAME_TAKEN"
+      );
+      const renamedA = await remoteA.renameCharacter("Thiên Phong", RENAME_TICKET_ITEM_ID);
+      assert.equal(renamedA.name, "Thiên Phong");
+      assert.equal(renamedA.nameChangeCount, 1);
+
+      // Ticket was consumed on success -> 2nd rename denied
+      await assert.rejects(
+        () => remoteA.renameCharacter("Thiên Vũ", RENAME_TICKET_ITEM_ID),
+        (e: unknown) => e instanceof AuthError && e.code === "MISSING_RENAME_TICKET"
+      );
+
+      // Save anti-tamper: forging another name without rename ticket -> 403 SAVE_TAMPERED
+      await assert.rejects(
+        () => remoteA.syncSaveIntegrity({ player: { name: "Tên Giả Mạo", gold: 9999 } }),
+        (e: unknown) => e instanceof AuthError && e.code === "SAVE_TAMPERED"
+      );
+      const cleanSync = await remoteA.syncSaveIntegrity({ player: { name: "Thiên Phong", gold: 600 } });
+      assert.equal(cleanSync.ok, true);
+
+      // 8h. Disallowed CORS Origin blocked with 403
+      const corsRes = await fetch(`${baseUrl}/api/v1/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Origin": "https://evil.example",
+        },
+        body: JSON.stringify({ identifier: "LiveUser1", password: "Str0ngPass99" }),
+      });
+      assert.equal(corsRes.status, 403, "Disallowed Origin must be rejected with HTTP 403");
+    } finally {
+      storeA.dispose();
+      storeB.dispose();
+      storeGuest.dispose();
+      await srv.close();
+    }
+  }
+
+  // ── 9. Step B4: Data Metadata, Save V2->V3 Migration, Corrupt Backup, Quota, Coop & Race Guard ──
+  {
+    // 9a. Classes & rename_ticket item metadata
+    for (const cls of CLASSES) {
+      assert.ok(cls.primaryElement, `${cls.id} has primaryElement`);
+      assert.ok(cls.blurb.length >= 20, `${cls.id} has Vietnamese blurb`);
+      assert.ok(cls.traits.length >= 10, `${cls.id} has traits`);
+      assert.ok(cls.difficulty >= 1 && cls.difficulty <= 5, `${cls.id} has difficulty 1..5`);
+    }
+    const ticket = ITEMS[RENAME_TICKET_ITEM_ID];
+    assert.ok(ticket && ticket.consumableKind === "rename_ticket");
+    assert.equal(ticket.buyPrice, 500);
+    assert.ok(MERCHANT_STOCK.includes(RENAME_TICKET_ITEM_ID));
+
+    // 9b. Save V2->V3 migration (named vs nameless vs not-migrated-twice)
+    const v2Named = {
+      version: 2,
+      savedAt: 1700000000,
+      classId: "chroma_mage",
+      player: {
+        name: "Lâm Vũ",
+        x: 1200,
+        y: 1200,
+        hp: 140,
+        level: 4,
+        xp: 25,
+        xpNext: 150,
+        gold: 250,
+        overdrive: 40,
+        respawnWaypointId: "wp_town",
+      },
+      equipment: {},
+      bag: [],
+      unlockedWaypoints: ["wp_town"],
+      openedChests: [],
+      quests: {},
+      stats: { kills: 5, mined: 1, chestsOpened: 1, bossesDefeated: 0 },
+    };
+    const v3Named = migrateV2toV3(v2Named);
+    assert.ok(v3Named);
+    assert.equal(v3Named.version, 3);
+    assert.equal(v3Named.schemaVersion, 3);
+    assert.equal(v3Named.player.gender, "male");
+    assert.equal(v3Named.character?.name, "Lâm Vũ");
+    assert.equal(v3Named.character?.nameLocked, true);
+    assert.equal(migrateV2toV3(v3Named), null, "V3 save is never migrated twice");
+
+    const v2Nameless = { ...v2Named, player: { ...v2Named.player, name: DEFAULT_HERO_NAME } };
+    const v3Nameless = sanitizeSaveData(v2Nameless);
+    assert.equal(v3Nameless?.character?.nameLocked, false, "Default-named legacy save stays unlocked for 1-time naming");
+
+    const v2BlankName = { ...v2Named, player: { ...v2Named.player, name: "" } };
+    const v3BlankName = sanitizeSaveData(v2BlankName);
+    assert.equal(v3BlankName?.character?.nameLocked, false, "Blank-named legacy save stays unlocked for 1-time naming");
+
+    // 9c. Corrupt JSON backup + QuotaExceeded warning + guest->user scope migration
+    const backing = new Map<string, string>();
+    let failWrites = false;
+    const mockStorage: Storage = {
+      get length() {
+        return backing.size;
+      },
+      key(idx: number) {
+        return Array.from(backing.keys())[idx] ?? null;
+      },
+      getItem(k: string) {
+        return backing.get(k) ?? null;
+      },
+      setItem(k: string, v: string) {
+        if (failWrites) throw new Error("QuotaExceededError");
+        backing.set(k, v);
+      },
+      removeItem(k: string) {
+        backing.delete(k);
+      },
+      clear() {
+        backing.clear();
+      },
+    };
+    const saveSys = new SaveSystem({ localStorage: mockStorage });
+    saveSys.setAccountScope("acc_save_test");
+    const warnings: string[] = [];
+    saveSys.onStorageWarning((msg) => warnings.push(msg));
+
+    backing.set("pixtel_save_acc_save_test", "{broken-json");
+    const loadedCorrupt = saveSys.load();
+    assert.equal(loadedCorrupt, null);
+    assert.ok(saveSys.lastCorruptBackupKey && backing.get(saveSys.lastCorruptBackupKey) === "{broken-json");
+    assert.equal(warnings[0], VI.errors.CORRUPT_SAVE);
+
+    // Write valid save then trigger QuotaExceeded
+    assert.equal(saveSys.save(v3Named), true);
+    failWrites = true;
+    saveSys.save(v3Named);
+    assert.equal(warnings.at(-1), VI.errors.STORAGE_FULL);
+
+    // Guest scope save migration to linked user accountId preserves progress
+    failWrites = false;
+    const guestSaveSys = new SaveSystem({ localStorage: mockStorage });
+    guestSaveSys.setAccountScope("guest_dev_999");
+    assert.equal(guestSaveSys.save(v3Named), true);
+    assert.equal(guestSaveSys.hasUnlockedLegacyName(), false);
+    assert.equal(guestSaveSys.migrateAccountScopeData("guest_dev_999", "loc_usr_linked999"), true);
+    assert.equal(guestSaveSys.getAccountScope(), "loc_usr_linked999");
+    const migratedSave = guestSaveSys.load();
+    assert.equal(migratedSave?.character?.name, "Lâm Vũ");
+    assert.equal(migratedSave?.accountId, "loc_usr_linked999");
+
+    // Unlocked legacy save detection triggers 1-time naming prompt
+    guestSaveSys.setAccountScope("loc_usr_legacy_nameless");
+    assert.equal(guestSaveSys.save(v3Nameless!), true);
+    assert.equal(guestSaveSys.hasUnlockedLegacyName(), true);
+
+    // 9d. Offline Co-op display name disambiguation
+    assert.equal(disambiguateCoopDisplayName("Minh", "acc_A1B2C3", ["Tuấn"]), "Minh");
+    assert.equal(disambiguateCoopDisplayName("Minh", "acc_A1B2C3", ["minh"]), "Minh#B2C3");
+
+    // 9e. NameCheckCoordinator stale response & AbortController cancellation
+    const seenEvents: string[] = [];
+    let reqCount = 0;
+    const coord = new NameCheckCoordinator({
+      debounceMs: 25,
+      checkRemote: (name, signal) =>
+        new Promise((resolve, reject) => {
+          reqCount += 1;
+          const myReq = reqCount;
+          const delay = myReq === 1 ? 80 : 15; // First request is slower than second!
+          const timer = setTimeout(() => {
+            if (signal.aborted) {
+              reject(new DOMException("Aborted", "AbortError"));
+              return;
+            }
+            resolve({ ok: name !== "Đã Dùng", reason: name === "Đã Dùng" ? "TAKEN" : undefined });
+          }, delay);
+          signal.addEventListener("abort", () => {
+            clearTimeout(timer);
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        }),
+      onChecking: (n) => seenEvents.push(`checking:${n}`),
+      onValid: (n) => seenEvents.push(`valid:${n}`),
+      onInvalid: (code, n) => seenEvents.push(`invalid:${code}:${n}`),
+    });
+
+    coord.evaluate("Đã Dùng", true); // starts slow req #1 (80ms)
+    await new Promise((r) => setTimeout(r, 10));
+    coord.evaluate("Ánh Sáng", true); // aborts req #1, runs faster req #2 (15ms)
+    await new Promise((r) => setTimeout(r, 110));
+    assert.ok(seenEvents.includes("valid:Ánh Sáng"));
+    assert.ok(!seenEvents.some((e) => e.includes("Đã Dùng") && e.startsWith("invalid:")), "Stale aborted response ignored");
+  }
+
+  results.push("PASS · Onboarding Foundation, AuthModal, Live Server, Character Creation & Save V3 Migration");
 }

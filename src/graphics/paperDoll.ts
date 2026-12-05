@@ -11,6 +11,7 @@ export type HeroAnimState = "idle" | "run" | "attack" | "charge" | "dash";
 
 export interface PaperDollOptions {
   classId: ClassId;
+  gender?: "male" | "female";
   equipment: Partial<Record<EquipSlot, ItemInstance>>;
   x: number; // bottom-center X on canvas
   y: number; // bottom-center Y on canvas

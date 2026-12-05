@@ -49,6 +49,15 @@
 
 ---
 
+## Giao diện & Luồng Mở Đầu (Onboarding + PIXTEL Open-World)
+
+| Màn hình Login (5 Lớp Parallax 16-bit) | Modal Đăng Nhập (Tài Khoản & Guest) | Tạo Nhân Vật (3 Vùng Ngang + Nam/Nữ) |
+| :---: | :---: | :---: |
+| ![Màn hình Login PIXTEL](docs/media/login-screen.png) | ![Modal Đăng nhập](docs/media/auth-modal.png) | ![Màn hình Tạo nhân vật](docs/media/character-create.png) |
+| **9 Trụ Sắc Màu, Phế Tích & bóng The Eraser, Thông báo, Chọn Server** | **Đăng ký/Đăng nhập, đo độ mạnh mật khẩu & Guest có thể liên kết Email** | **4 Class hình lục giác, Giới tính Nam/Nữ, xem trước `[E]/[Q]` & đặt tên MỘT LẦN** |
+
+> Luồng mở đầu mới chạy mặc định (`ONBOARDING_ENABLED=true`, có thể tắt bằng `VITE_ONBOARDING_ENABLED=false` hoặc `?onboarding=0`), hỗ trợ đặt tên nhân vật duy nhất 1 lần khi khởi tạo (muốn đổi về sau cần **Vé Đổi Tên** giá `500G` tại Thương Nhân Mira hoặc từ nút `[ESC]` Tạm dừng) và giữ nguyên auto-join link mời Co-op `?room=CODE`.
+
 ## Giao diện hiện tại (PIXTEL v2.7)
 
 | Màn hình Chọn Class (`PIXTEL 16-BIT` & `pixelfx`) | Chiến Đấu Thế Giới Mở & HUD v2.7 |
@@ -165,7 +174,11 @@ npm install
 
 # 3. Tạo cấu hình local (Windows PowerShell)
 Copy-Item .env.example .env
-# Điền URL/key Supabase; để trống cấu hình Supabase nếu chỉ chạy Guest/offline.
+# Cấu hình tùy chọn cho Luồng Mở Đầu & Co-op:
+# - Để trống VITE_SERVER_URL để chơi ngay với Máy chủ Cục bộ (Offline)
+# - Hoặc điền VITE_SERVER_URL=http://127.0.0.1:8787 khi chạy server REST + Co-op (`npm run server`)
+# - Đặt VITE_ONBOARDING_ENABLED=false (hoặc truy cập ?onboarding=0) để về luồng Home/ClassSelect cũ
+# - Điền URL/key Supabase nếu bật Cloud Sync; để trống nếu chạy Offline/Dedicated Server.
 
 # 4. Chạy frontend (http://127.0.0.1:5173/)
 npm run dev
@@ -266,8 +279,13 @@ PixTel/
     │   ├── questSystem.ts       # Theo dõi 25 nhiệm vụ & phần thưởng theo Class
     │   └── saveSystem.ts        # Guest/local save, migrate SaveDataV2→V3, rollback & cloud sync
     ├── ui/
+    │   ├── theme/palette.ts     # Bảng màu hoàng hôn Aethel-16 <= 32 màu & dither Bayer 4×4
+    │   ├── flow.ts              # FSM quản lý chuyển trạng thái Boot -> Login -> Auth -> Create -> Game
+    │   ├── LoginScreen.ts       # Màn hình Login, ma trận trạng thái 4 hàng, Thông báo & Chọn Server
+    │   ├── AuthModal.ts         # Modal Tài khoản (Đăng nhập/Đăng ký/Liên kết Email) & Guest
+    │   ├── RenameModal.ts       # Modal Đổi Tên nhân vật tiêu hao Vé Đổi Tên (500G tại Mira)
     │   ├── pixelUiKit.{ts,css}  # Bộ nguyên thủy UI 16-bit, SVG icon 12×12 & dark scrollbar (Wave 4)
-    │   ├── ClassSelect.ts       # Màn hình PIXTEL 16-BIT pixel-grid, 4 Class preview & `?room=CODE`
+    │   ├── ClassSelect.ts       # Màn hình Tạo nhân vật 3 vùng (4 Class, Nam/Nữ, check tên realtime) & Đài Chuyển Chức
     │   ├── CoopModal.ts         # Phòng Co-op Online 2–4 Người [P] (WebRTC P2P / Dedicated WS)
     │   ├── DialogueModal.ts     # Hội thoại NPC, dịch vụ 10 NPC vùng, nhiệm vụ & Cửa hàng Mira
     │   ├── ForgeModal.ts        # Ma Trận Luyện Khí & Tab ✦ Bản Vẽ Ẩn

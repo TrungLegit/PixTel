@@ -1,5 +1,3 @@
-import { validateCharacterName } from "../systems/validators";
-
 export type HeroGender = "male" | "female";
 
 const MALE_PREFIXES: readonly string[] = [
@@ -87,11 +85,11 @@ function buildValidCombinations(
   for (const prefix of prefixes) {
     for (const suffix of suffixes) {
       if (prefix === suffix) continue;
-      const candidate = `${prefix} ${suffix}`;
-      const check = validateCharacterName(candidate);
-      if (check.ok && !seen.has(check.uniqueKey)) {
-        seen.add(check.uniqueKey);
-        list.push(check.normalized);
+      const candidate = `${prefix} ${suffix}`.normalize("NFC").trim();
+      const key = candidate.toLowerCase();
+      if (candidate.length >= 2 && candidate.length <= 12 && !seen.has(key)) {
+        seen.add(key);
+        list.push(candidate);
       }
     }
   }

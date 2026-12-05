@@ -1,4 +1,4 @@
-import type { ClassId } from "./types";
+import type { CanonicalElement, ClassId } from "./types";
 
 export interface ClassDef {
   id: ClassId;
@@ -6,6 +6,10 @@ export interface ClassDef {
   vnName: string;
   role: string;
   weaponType: string;
+  primaryElement: CanonicalElement;
+  difficulty: 1 | 2 | 3 | 4 | 5;
+  traits: string;
+  blurb: string;
   accent: string;
   secondary: string;
   baseStats: {
@@ -68,6 +72,10 @@ export const CLASSES: ClassDef[] = [
         desc: "Xoay kiếm giải phóng bão cầu vồng [Prism + Quake] diện rộng, đẩy lùi & phá giáp cực mạnh.",
       },
     },
+    primaryElement: "prism",
+    difficulty: 2,
+    traits: "Sinh lực cao · Chắn phản đòn · Phá khiên chuẩn",
+    blurb: "Hiệp sĩ hộ vệ Pháo Đài Lăng Kính, cầm Đại Kiếm phản xạ mọi tia Sắc Màu. Khả năng Khiên Chắn và Bão Lăng Kính giữ vững tuyến đầu trước làn sóng Tẩy Trắng.",
     previewFx: "pixtel/prism-storm",
   },
   {
@@ -108,6 +116,10 @@ export const CLASSES: ClassDef[] = [
         desc: "Giáng mưa thiên thạch Hỏa - Sắc Độ - Lăng Kính tạo chuỗi nổ cầu vồng khôi phục màu.",
       },
     },
+    primaryElement: "chroma",
+    difficulty: 3,
+    traits: "Sát thương phép rộng · Đổi 3 Nguyên Tố · Tầm đánh xa",
+    blurb: "Pháp sư cổ tự thành thạo Hỏa, Băng và Độc tố từ Quyển Cổ Ngữ Aethel. Xoay chuyển Khúc Xạ để gieo ấn nguyên tố diện rộng và gọi Mưa Thiên Thạch Thất Sắc.",
     previewFx: "arcane/star-fall",
   },
   {
@@ -148,6 +160,10 @@ export const CLASSES: ClassDef[] = [
         desc: "Triệu hồi phân thân đồng bộ đòn đánh, +100% tốc đánh & +25% Crit trong 6s.",
       },
     },
+    primaryElement: "void",
+    difficulty: 4,
+    traits: "Tốc độ siêu cao · Bạo kích lớn · Phân thân ám sát",
+    blurb: "Sát thủ bóng đêm lướt qua khe nứt dữ liệu với Cặp Dao Găm ánh tím. Tốc biến Ẩn Thân chớp nhoáng và triệu hồi Phân Thân Ảo Ảnh kết liễu mục tiêu trong tích tắc.",
     previewFx: "melee/spin-slash",
   },
   {
@@ -188,6 +204,10 @@ export const CLASSES: ClassDef[] = [
         desc: "Triệu hồi Drone xả tia Sắc Độ [Chroma] & Lôi, hồi HP/Stamina liên tục cho bản thân và trụ.",
       },
     },
+    primaryElement: "volt",
+    difficulty: 3,
+    traits: "Kiểm soát khu vực · Pháo Tháp & Drone · Cơ động",
+    blurb: "Kỹ sư chế tạo của Thị Trấn Khởi Nguyên, sử dụng Súng Lăng Kính bắn tia quá tải. Triển khai Pháo Tháp Tự Động và Drone Sắc Độ để làm chủ mọi giao tranh Co-op.",
     previewFx: "lightning/zap-hit",
   },
 ];

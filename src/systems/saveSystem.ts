@@ -4,16 +4,20 @@ import { getBiomeAtTile, TILE_SIZE, WAYPOINTS } from "../data/worldConfig";
 import type {
   AutoSellMode,
   EquipSlot,
+  HeroGender,
   InfusableElement,
   ItemInstance,
   MapId,
   Rarity,
   SaveDataV2,
   SaveDataV3,
+  SavedCharacterMeta,
   StatBonus,
 } from "../data/types";
 import { MAP_CATALOG } from "../data/maps";
 import type { CloudSaveProvider } from "../net/cloudSaveClient";
+import { VI } from "../i18n/vi";
+import { DEFAULT_HERO_NAME } from "../utils/playerName";
 
 const SAVE_KEY = "pixtel_openworld_save_v3";
 const HIDDEN_UNLOCKS_KEY = "pixtel_hidden_unlocks_v1";
@@ -337,14 +341,55 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
     ? Math.max(1, Math.min(3, Math.floor(value.dungeonChallengeTier as number)))
     : undefined;
   const gachaState = sanitizeGachaState(value.gachaState);
+  const playerGender: HeroGender = player.gender === "female" ? "female" : "male";
+  const rawChar = isRecord(value.character) ? value.character : null;
+  const legacyRawName =
+    typeof player.name === "string" ? player.name.normalize("NFC").trim().slice(0, 64) : "";
+  let character: SavedCharacterMeta;
+  if (rawChar) {
+    const appGender: HeroGender =
+      isRecord(rawChar.appearance) && rawChar.appearance.gender === "female" ? "female" : playerGender;
+    const rawCharName =
+      typeof rawChar.name === "string" ? rawChar.name.normalize("NFC").trim().slice(0, 64) : "";
+    const charNameLocked = rawChar.nameLocked === true && rawCharName.length >= 2;
+    character = {
+      name: rawCharName,
+      nameLocked: charNameLocked,
+      nameChangeCount: finiteInteger(rawChar.nameChangeCount, 0, 0, 100_000),
+      classId: value.classId as SaveDataV2["classId"],
+      appearance: { gender: appGender },
+      createdAt: finiteInteger(rawChar.createdAt, savedAt, 0, MAX_TIMESTAMP_MS),
+      updatedAt: finiteInteger(rawChar.updatedAt, savedAt, 0, MAX_TIMESTAMP_MS),
+    };
+  } else {
+    const isNameless =
+      !legacyRawName || legacyRawName === DEFAULT_HERO_NAME || legacyRawName === "Anh Hùng";
+    character = {
+      name: isNameless ? "" : legacyRawName,
+      nameLocked: !isNameless,
+      nameChangeCount: 0,
+      classId: value.classId as SaveDataV2["classId"],
+      appearance: { gender: playerGender },
+      createdAt: savedAt,
+      updatedAt: savedAt,
+    };
+  }
+  const accountId =
+    typeof value.accountId === "string" && value.accountId.trim()
+      ? value.accountId.trim().slice(0, 128)
+      : undefined;
 
   return {
     version: 3,
+    schemaVersion: 3,
+    ...(accountId ? { accountId } : {}),
     savedAt,
     mapId,
     classId: value.classId as SaveDataV2["classId"],
+    character,
     player: {
       ...(typeof player.name === "string" ? { name: player.name.trim().slice(0, 64) } : {}),
+      gender: character.appearance.gender,
       x: playerX,
       y: playerY,
       hp: finiteNumber(player.hp, 100, 1, 1_000_000),
@@ -412,7 +457,14 @@ export function migrateV2toV3(value: unknown): SaveDataV3 | null {
   return migrateSaveData(value);
 }
 
+export interface SaveSystemOptions {
+  localStorage?: Storage | null;
+  sessionStorage?: Storage | null;
+}
+
 export class SaveSystem {
+  private readonly customLocalStorage?: Storage | null;
+  private readonly customSessionStorage?: Storage | null;
   private accountScope: string | null = null;
   private guestSaveMemory: SaveDataV2 | null = null;
   private guestMemoryOnly = false;
@@ -432,7 +484,25 @@ export class SaveSystem {
   private cloudRetryTimer: ReturnType<typeof setTimeout> | null = null;
   private cloudRetryCount = 0;
   private cloudStatusListeners = new Set<(status: CloudSaveStatus) => void>();
+  private storageWarningListeners = new Set<(message: string) => void>();
   cloudSyncStatus: CloudSaveStatus = "idle";
+  lastCorruptBackupKey: string | null = null;
+
+  constructor(options: SaveSystemOptions = {}) {
+    this.customLocalStorage = options.localStorage;
+    this.customSessionStorage = options.sessionStorage;
+  }
+
+  onStorageWarning(listener: (message: string) => void): () => void {
+    this.storageWarningListeners.add(listener);
+    return () => this.storageWarningListeners.delete(listener);
+  }
+
+  private emitStorageWarning(message: string): void {
+    for (const listener of this.storageWarningListeners) {
+      listener(message);
+    }
+  }
 
   setAccountScope(username: string | null) {
     const nextScope = username?.trim().toLowerCase() || null;
@@ -521,12 +591,32 @@ export class SaveSystem {
     return base === SAVE_KEY ? GUEST_SAVE_KEY : GUEST_HIDDEN_UNLOCKS_KEY;
   }
 
-  private getStorage(): Storage | null {
+  private resolveLocalStorage(): Storage | null {
+    if (this.customLocalStorage !== undefined) return this.customLocalStorage;
     try {
-      return this.accountScope ? localStorage : sessionStorage;
+      if (typeof globalThis !== "undefined" && "localStorage" in globalThis && globalThis.localStorage) {
+        return globalThis.localStorage;
+      }
+      return typeof localStorage !== "undefined" ? localStorage : null;
     } catch {
       return null;
     }
+  }
+
+  private resolveSessionStorage(): Storage | null {
+    if (this.customSessionStorage !== undefined) return this.customSessionStorage;
+    try {
+      if (typeof globalThis !== "undefined" && "sessionStorage" in globalThis && globalThis.sessionStorage) {
+        return globalThis.sessionStorage;
+      }
+      return typeof sessionStorage !== "undefined" ? sessionStorage : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private getStorage(): Storage | null {
+    return this.accountScope ? this.resolveLocalStorage() : this.resolveSessionStorage();
   }
 
   private backupKey(): string {
@@ -676,6 +766,101 @@ export class SaveSystem {
     return this.load() !== null;
   }
 
+  private preserveCorruptSaveRaw(raw: string): void {
+    const store = this.getStorage();
+    const corruptKey = `pixtel_corrupt_save_backup_${Date.now()}`;
+    this.lastCorruptBackupKey = corruptKey;
+    if (this.isGuestMode) {
+      this.guestBackupMemory = raw;
+      this.guestSaveMemory = null;
+      this.guestRawSaveMemory = null;
+    }
+    if (store) {
+      try {
+        store.setItem(corruptKey, raw);
+      } catch {
+        // Best-effort backup; still clear corrupt primary key below
+      }
+      try {
+        store.removeItem(this.scopedKey(SAVE_KEY));
+      } catch {
+        // ignore storage cleanup error
+      }
+    }
+    this.emitStorageWarning(VI.errors.CORRUPT_SAVE);
+  }
+
+  hasUnlockedLegacyName(): boolean {
+    const loaded = this.load();
+    return Boolean(loaded?.character && !loaded.character.nameLocked);
+  }
+
+  migrateLegacyUnscopedSaveToActiveScope(): SaveDataV3 | null {
+    if (!this.accountScope) return null;
+    const existing = this.load();
+    if (existing) return sanitizeSaveData(existing);
+    const store = this.getStorage();
+    if (!store) return null;
+    for (const legacyKey of [SAVE_KEY, "pixtel_openworld_save_v2", "pixtel_save_v2"]) {
+      let raw: string | null = null;
+      try {
+        raw = store.getItem(legacyKey);
+      } catch {
+        raw = null;
+      }
+      if (!raw) continue;
+      try {
+        const cleaned = sanitizeSaveData(JSON.parse(raw));
+        if (!cleaned) continue;
+        this.writeMigrationBackup(raw);
+        this.save(cleaned);
+        return cleaned;
+      } catch {
+        // Ignore broken legacy key
+      }
+    }
+    return null;
+  }
+
+  migrateAccountScopeData(fromScope: string, toScope: string, canonicalAccountId?: string): boolean {
+    const cleanFrom = fromScope.trim().toLowerCase();
+    const cleanTo = toScope.trim().toLowerCase();
+    if (!cleanFrom || !cleanTo || cleanFrom === cleanTo) return false;
+    const store = this.resolveLocalStorage();
+    if (!store) {
+      this.setAccountScope(cleanTo);
+      return false;
+    }
+    try {
+      const fromSaveKey = `${ACCOUNT_SAVE_PREFIX}${cleanFrom}`;
+      const toSaveKey = `${ACCOUNT_SAVE_PREFIX}${cleanTo}`;
+      const fromRaw = store.getItem(fromSaveKey);
+      const toExisting = store.getItem(toSaveKey);
+      let migrated = false;
+      if (fromRaw && !toExisting) {
+        const cleaned = sanitizeSaveData(JSON.parse(fromRaw));
+        if (cleaned) {
+          store.setItem(
+            toSaveKey,
+            JSON.stringify({ ...cleaned, accountId: canonicalAccountId ?? toScope.trim() })
+          );
+          migrated = true;
+        }
+      }
+      const fromHiddenKey = `${HIDDEN_UNLOCKS_KEY}:account:${encodeURIComponent(cleanFrom)}`;
+      const toHiddenKey = `${HIDDEN_UNLOCKS_KEY}:account:${encodeURIComponent(cleanTo)}`;
+      const fromHidden = store.getItem(fromHiddenKey);
+      if (fromHidden && !store.getItem(toHiddenKey)) {
+        store.setItem(toHiddenKey, fromHidden);
+      }
+      this.setAccountScope(cleanTo);
+      return migrated;
+    } catch {
+      this.setAccountScope(cleanTo);
+      return false;
+    }
+  }
+
   load(): SaveDataV2 | null {
     if (this.isGuestMode && this.guestMemoryOnly && this.guestSaveMemory) {
       return this.guestSaveMemory;
@@ -698,10 +883,14 @@ export class SaveSystem {
     try {
       const parsed: unknown = JSON.parse(raw);
       const cleaned = sanitizeSaveData(parsed);
-      if (!cleaned) return null;
+      if (!cleaned) {
+        this.preserveCorruptSaveRaw(raw);
+        return null;
+      }
       const needsMigrationBackup =
         fromLegacyAccountKey ||
         (isRecord(parsed) && parsed.version === 2) ||
+        (isRecord(parsed) && !isRecord(parsed.character)) ||
         (isRecord(parsed) && parsed.version === 3 && parsed.mapId !== undefined && !isMapId(parsed.mapId));
       if (needsMigrationBackup) {
         this.writeMigrationBackup(raw);
@@ -721,6 +910,7 @@ export class SaveSystem {
       }
       return cleaned;
     } catch {
+      this.preserveCorruptSaveRaw(raw);
       return null;
     }
   }
@@ -735,6 +925,7 @@ export class SaveSystem {
     const store = this.getStorage();
     if (!store) {
       if (this.isGuestMode) this.guestMemoryOnly = true;
+      this.emitStorageWarning(VI.errors.STORAGE_FULL);
       if (!this.isGuestMode && this.cloudProvider) this.queueCloudSave(cleaned);
       return this.isGuestMode;
     }
@@ -745,6 +936,7 @@ export class SaveSystem {
       return true;
     } catch {
       if (this.isGuestMode) this.guestMemoryOnly = true;
+      this.emitStorageWarning(VI.errors.STORAGE_FULL);
       if (!this.isGuestMode && this.cloudProvider) this.queueCloudSave(cleaned);
       return this.isGuestMode;
     }

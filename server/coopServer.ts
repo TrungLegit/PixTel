@@ -132,6 +132,7 @@ import {
   type GiftCodeRateLimitOptions,
   type GiftCodeStore,
 } from "./giftCodeService";
+import { OnboardingAuthService, handleOnboardingHttpRequest } from "./authServer";
 
 interface ConnectedPeer {
   id: string;
@@ -183,6 +184,7 @@ export interface RunningCoopServer {
   attendanceService: AttendanceService;
   eventService: EventService;
   giftCodeService: GiftCodeService;
+  onboardingAuth: OnboardingAuthService;
   close: () => Promise<void>;
 }
 
@@ -223,6 +225,11 @@ export interface CoopServerOptions {
   giftCodeService?: GiftCodeService;
   giftCodeClock?: () => number;
   giftCodeRateLimit?: GiftCodeRateLimitOptions;
+  onboardingAuthService?: OnboardingAuthService;
+  onboardingAuthMemoryOnly?: boolean;
+  onboardingAuthStoragePath?: string;
+  onboardingClock?: () => number;
+  onboardingRateLimit?: boolean;
 }
 
 const MAX_SAVE_BYTES = 64 * 1024;
@@ -381,6 +388,7 @@ function sanitizeGatewayPlayer(
     name: username,
     isHost: false,
     classId: value.classId as ClassId,
+    ...(value.gender === "male" || value.gender === "female" ? { gender: value.gender } : {}),
     level: Math.round(boundedNumber(value.level, 1, 1, 100)),
     hp: boundedNumber(value.hp, maxHp, 0, maxHp),
     maxHp,
@@ -573,6 +581,14 @@ export function startCoopServer(
   const sessionClaimLimiter = new SlidingWindowRateLimiter(20, 60_000);
   const mailboxLimiter = new SlidingWindowRateLimiter(40, 60_000);
   const adminLimiter = new SlidingWindowRateLimiter(120, 60_000);
+  const onboardingAuth =
+    options.onboardingAuthService ??
+    new OnboardingAuthService({
+      memoryOnly: options.onboardingAuthMemoryOnly,
+      storagePath: options.onboardingAuthStoragePath,
+      clock: options.onboardingClock,
+      enableRateLimit: options.onboardingRateLimit,
+    });
   const bannedWords = (process.env.CHAT_BANNED_WORDS ?? "")
     .split(",")
     .map((word) => word.trim())
@@ -1661,7 +1677,7 @@ export function startCoopServer(
       });
       return;
     }
-    if (req.method === "GET" && path === "/api/servers") {
+    if (req.method === "GET" && (path === "/api/servers" || path === "/api/v1/servers")) {
       const servers: GameServerSummary[] = GAME_SERVERS.map((server) => {
         const onlinePlayers = Array.from(gatewayPeers).filter((peer) => peer.gateway?.serverId === server.id).length;
         return {
@@ -1704,6 +1720,21 @@ export function startCoopServer(
     }
     if (!secureRequest) {
       respond(res, 426, { error: "Tài khoản chỉ được sử dụng qua HTTPS." });
+      return;
+    }
+    if (
+      await handleOnboardingHttpRequest({
+        req,
+        res,
+        path,
+        searchParams: requestUrl.searchParams,
+        clientIp,
+        bearerToken,
+        readBody: readRequestBody,
+        respond,
+        service: onboardingAuth,
+      })
+    ) {
       return;
     }
     if (!repository || !accountVerifier) {
@@ -5582,6 +5613,7 @@ export function startCoopServer(
               attendanceService,
               eventService,
               giftCodeService,
+              onboardingAuth,
               close: () =>
                 new Promise<void>((resClose) => {
                   clearInterval(heartbeatTimer);

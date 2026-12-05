@@ -1,4 +1,4 @@
-const CACHE_NAME = "pixtel-pwa-v4.1-pages";
+const CACHE_NAME = "pixtel-pwa-v4.2-onboarding";
 
 const CORE_ASSETS = [
   "./",

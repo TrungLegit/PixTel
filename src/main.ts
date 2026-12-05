@@ -9,7 +9,7 @@ import "./ui/modalsRedesign.css";
 import { applyUiFontScale, loadUiFontScale, type UiFontScalePreset } from "./utils/typography";
 import { PixTelOpenWorldGame, type ModalId } from "./game";
 import { HomeScreenUI } from "./ui/HomeScreen";
-import { ClassSelectUI } from "./ui/ClassSelect";
+import { ClassSelectUI, type ClassSelectMode } from "./ui/ClassSelect";
 import { HudUI } from "./ui/HUD";
 import { MobileTouchUI } from "./ui/MobileTouchUI";
 import { ChatPanelUI } from "./ui/ChatPanel";
@@ -19,6 +19,18 @@ import { installRopeFrameAssets } from "./graphics/ropeFrame";
 import { sfx } from "./audio/chiptuneSynth";
 import { bgm } from "./audio/bgmSequencer";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
+import { isOnboardingEnabled, RENAME_TICKET_ITEM_ID } from "./config/onboarding";
+import { LOCAL_OFFLINE_SERVER_ID, fetchAvailableServers, getDefaultServers } from "./data/servers";
+import { VI } from "./i18n/vi";
+import type { AuthApi, AuthSession, CharacterProfile, ServerInfo } from "./net/authApi";
+import { LocalAuthApi } from "./net/localAuthApi";
+import { RemoteAuthApi } from "./net/remoteAuthApi";
+import { SessionStore } from "./systems/sessionStore";
+import { toCharacterNameUniqueKey } from "./systems/validators";
+import { FlowController } from "./ui/flow";
+import { LoginScreenUI } from "./ui/LoginScreen";
+import { AuthModalUI } from "./ui/AuthModal";
+import { RenameModalUI } from "./ui/RenameModal";
 import type { CutsceneModalUI, CutscenePlayPayload } from "./ui/CutsceneModal";
 import type { CoopModalUI } from "./ui/CoopModal";
 import type { DialogueModalUI } from "./ui/DialogueModal";
@@ -46,6 +58,34 @@ function bootstrap() {
 
   let homeScreen: HomeScreenUI;
   let classSelect: ClassSelectUI;
+  let loginScreen: LoginScreenUI | null = null;
+  let authModal: AuthModalUI | null = null;
+  let renameModal: RenameModalUI | null = null;
+  let sessionStore: SessionStore | null = null;
+  let flow: FlowController | null = null;
+  let activeCreateMode: ClassSelectMode = "create";
+  let pendingLinkPrevScope: string | null = null;
+  const authApiCache = new Map<string, AuthApi>();
+  let availableServersCache: ServerInfo[] = getDefaultServers();
+
+  const syncPauseOnboardingBtns = () => {
+    const sess = sessionStore?.getSession() ?? null;
+    document
+      .getElementById("btn-pause-link-email")
+      ?.classList.toggle("hidden", !(onboardingActive && sess?.kind === "guest"));
+    const renameBtn = document.getElementById("btn-pause-rename");
+    if (renameBtn) {
+      renameBtn.classList.toggle("hidden", !(onboardingActive && game.running && Boolean(sess)));
+      if (onboardingActive) {
+        const tickets = game.inv.countItem(RENAME_TICKET_ITEM_ID);
+        renameBtn.textContent = `🏷 ${VI.settings.renameOpenBtn} (${tickets})`;
+      }
+    }
+    document.getElementById("btn-pause-reset")?.classList.toggle("hidden", onboardingActive);
+  };
+  const params = new URLSearchParams(window.location.search);
+  const demoParam = params.get("demo");
+  const onboardingActive = isOnboardingEnabled() && demoParam !== "v31";
   let cutsceneModal: CutsceneModalUI;
   let hud: HudUI;
   let dialogue: DialogueModalUI;
@@ -93,6 +133,7 @@ function bootstrap() {
       const requestId = ++modalRequestId;
       itemTooltip?.hide();
       homeScreen?.hide();
+      loginScreen?.hide();
       classSelect?.hide();
       cutsceneModal?.hide();
       dialogue?.hide();
@@ -117,10 +158,15 @@ function bootstrap() {
 
       try {
         if (modal === "home") {
-          homeScreen.show();
+          if (onboardingActive && loginScreen) {
+            void loginScreen.show();
+          } else {
+            homeScreen.show();
+          }
         } else if (modal === "class_select") {
           const switching = Boolean((payload as { switching?: boolean } | undefined)?.switching);
-          classSelect.show(switching);
+          const modeOverride = (payload as { mode?: ClassSelectMode } | undefined)?.mode;
+          classSelect.show(switching, switching ? "switchClass" : (modeOverride ?? activeCreateMode));
         } else if (modal === "cutscene") {
           const { CutsceneModalUI } = await import("./ui/CutsceneModal");
           if (requestId !== modalRequestId) return;
@@ -203,6 +249,7 @@ function bootstrap() {
           eventController.show();
         } else if (modal === "pause") {
           pauseModal.classList.remove("hidden");
+          syncPauseOnboardingBtns();
         }
       } catch (error) {
         if (requestId === modalRequestId) {
@@ -252,6 +299,12 @@ function bootstrap() {
         void guildController.reloadGuildData();
       }
     },
+    onRequestRename: () => {
+      if (onboardingActive && renameModal) {
+        if (game.activeModal) game.setModal(null);
+        renameModal.open();
+      }
+    },
   });
 
   homeScreen = new HomeScreenUI(game);
@@ -273,7 +326,6 @@ function bootstrap() {
   };
 
   // URL Invite Link (?room=CODE & optional ?ws=ws://...)
-  const params = new URLSearchParams(window.location.search);
   const wsParam = params.get("ws");
   if (wsParam) {
     game.coop.mode = "ws";
@@ -287,6 +339,429 @@ function bootstrap() {
       homeScreen.setPendingRoomInvite(cleanCode);
       classSelect.setPendingRoomInvite(cleanCode);
     }
+  }
+
+  game.saveSys.onStorageWarning((msg) => {
+    hud.toast(msg, "warn");
+  });
+
+  if (onboardingActive) {
+    const store = new SessionStore();
+    const flowCtrl = new FlowController("boot");
+    sessionStore = store;
+    flow = flowCtrl;
+
+    if (pendingRoomInvite) {
+      store.setPendingRoomInvite(pendingRoomInvite);
+    }
+
+    const currentServer = (): ServerInfo =>
+      loginScreen?.getSelectedServer() ?? availableServersCache[0] ?? getDefaultServers()[0];
+
+    const computeSaveScope = (session: AuthSession, server: ServerInfo): string => {
+      const serverPrefix =
+        server.id && server.id !== LOCAL_OFFLINE_SERVER_ID ? `${server.id}_` : "";
+      if (session.kind === "guest") {
+        return `guest_${serverPrefix}${store.getDeviceId()}`;
+      }
+      return `${serverPrefix}${session.accountId}`;
+    };
+
+    const getAuthApiForServer = (server: ServerInfo): AuthApi => {
+      const cacheKey = `${server.kind}:${server.id}:${server.url ?? ""}`;
+      const existing = authApiCache.get(cacheKey);
+      if (existing) return existing;
+      const created: AuthApi =
+        server.kind === "online" && server.url
+          ? new RemoteAuthApi({
+              baseUrl: server.url,
+              serverId: server.id,
+              sessionStore: store,
+              onTicketConsumed: (itemId) => {
+                game.inv.consumeItem(itemId, 1);
+                if (game.running) game.saveGame(false);
+                syncPauseOnboardingBtns();
+              },
+            })
+          : new LocalAuthApi({
+              sessionStore: store,
+              serverId: server.id,
+              serversProvider: async () => availableServersCache,
+              consumeTicket: (itemId) => {
+                const ok = game.inv.consumeItem(itemId, 1);
+                if (ok && game.running) game.saveGame(false);
+                syncPauseOnboardingBtns();
+                return ok;
+              },
+              refundTicket: (itemId) => {
+                game.inv.addItem(itemId, 1, 0);
+                if (game.running) game.saveGame(false);
+                syncPauseOnboardingBtns();
+              },
+            });
+      authApiCache.set(cacheKey, created);
+      return created;
+    };
+
+    const LEGACY_UNSCOPED_CLAIMED_KEY = "pixtel_legacy_save_claimed_v3";
+
+    const syncScopeForSession = (session: AuthSession | null, server: ServerInfo) => {
+      if (!session) {
+        game.activeAccountId = null;
+        game.activeAccountLabel = null;
+        game.saveSys.setAccountScope(null);
+        return;
+      }
+      const scope = computeSaveScope(session, server);
+      game.activeAccountId = session.accountId;
+      game.activeAccountLabel = session.kind === "user" ? session.username : null;
+      game.saveSys.setAccountScope(scope);
+      if (server.id === LOCAL_OFFLINE_SERVER_ID && !game.saveSys.hasSave()) {
+        if (session.kind === "user" && session.username) {
+          game.saveSys.migrateAccountScopeData(session.username.toLowerCase(), scope, session.accountId);
+        }
+        if (!game.saveSys.hasSave()) {
+          let claimed = false;
+          try {
+            claimed = localStorage.getItem(LEGACY_UNSCOPED_CLAIMED_KEY) === "1";
+          } catch {
+            claimed = false;
+          }
+          if (!claimed && game.saveSys.migrateLegacyUnscopedSaveToActiveScope()) {
+            try {
+              localStorage.setItem(LEGACY_UNSCOPED_CLAIMED_KEY, "1");
+            } catch {
+              // Ignore storage quota errors
+            }
+          }
+        }
+      }
+    };
+
+    const joinPendingRoomIfAny = async () => {
+      const code = store.consumePendingRoomInvite() ?? pendingRoomInvite;
+      pendingRoomInvite = null;
+      if (!code) return;
+      try {
+        await game.joinCoopSession(code);
+        hud.toast(`Đã tự động vào tổ đội Co-op [${code}]!`, "good");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Mã phòng sai hoặc phòng đã đầy.";
+        game.setModal("coop", { code });
+        hud.toast(`Không thể vào phòng [${code}]: ${msg}`, "warn");
+      }
+    };
+
+    const enterGameWithProfile = async (
+      profile: CharacterProfile,
+      opts: { enableGuide: boolean; playIntro: boolean }
+    ) => {
+      const server = currentServer();
+      const sess = store.getSession();
+      syncScopeForSession(sess, server);
+
+      game.pendingPlayerName = profile.name;
+      game.pendingGender = profile.appearance.gender;
+      game.coop.playerName = profile.name;
+      game.characterMeta = {
+        name: profile.name,
+        nameLocked: true,
+        nameChangeCount: profile.nameChangeCount,
+        classId: profile.classId,
+        appearance: { ...profile.appearance },
+        createdAt: profile.createdAt,
+        updatedAt: profile.updatedAt,
+      };
+
+      const hasLocalSave = Boolean(game.saveSys.load());
+      if (hasLocalSave && game.loadSavedGame()) {
+        if (game.player.name !== profile.name) {
+          game.applyCharacterRename(profile.name, profile);
+        }
+        game.player.gender = profile.appearance.gender;
+        game.pendingGender = profile.appearance.gender;
+        hud.update();
+      } else {
+        const hasPendingInvite = Boolean(store.peekPendingRoomInvite() || pendingRoomInvite);
+        game.startNewGame(
+          profile.classId,
+          opts.enableGuide,
+          profile.name,
+          opts.playIntro && !hasPendingInvite,
+          profile.appearance.gender,
+          game.characterMeta
+        );
+      }
+
+      await joinPendingRoomIfAny();
+    };
+
+    const resolveLocalLegacyFallbackProfile = async (
+      server: ServerInfo,
+      api: AuthApi,
+      sess: AuthSession
+    ): Promise<{ profile: CharacterProfile | null; needsOneTimeName: boolean }> => {
+      if (server.kind !== "local" || !game.saveSys.hasSave()) {
+        return { profile: null, needsOneTimeName: false };
+      }
+      if (game.saveSys.hasUnlockedLegacyName()) {
+        return { profile: null, needsOneTimeName: true };
+      }
+      const loaded = game.saveSys.load();
+      if (!loaded?.character?.nameLocked || !loaded.character.name) {
+        return { profile: null, needsOneTimeName: false };
+      }
+      const backfilled = await api
+        .createCharacter({
+          classId: loaded.classId,
+          gender: loaded.character.appearance.gender,
+          name: loaded.character.name,
+        })
+        .catch(() => null);
+      if (backfilled) {
+        return { profile: backfilled, needsOneTimeName: false };
+      }
+      return {
+        profile: {
+          accountId: sess.accountId,
+          serverId: server.id,
+          name: loaded.character.name,
+          nameUniqueKey: toCharacterNameUniqueKey(loaded.character.name),
+          nameLocked: true,
+          nameChangeCount: loaded.character.nameChangeCount,
+          classId: loaded.classId,
+          appearance: { ...loaded.character.appearance },
+          createdAt: loaded.character.createdAt,
+          updatedAt: loaded.character.updatedAt,
+        },
+        needsOneTimeName: false,
+      };
+    };
+
+    const openCreateCharacterScreen = (forceMode?: ClassSelectMode) => {
+      const isOneTime = forceMode === "oneTimeName" || game.saveSys.hasUnlockedLegacyName();
+      if (isOneTime) {
+        const loaded = game.saveSys.load();
+        if (loaded) {
+          game.pendingGender = loaded.player.gender ?? "male";
+          if (game.player) {
+            game.player.classId = loaded.classId;
+            game.player.gender = game.pendingGender;
+          }
+        }
+      }
+      activeCreateMode = isOneTime ? "oneTimeName" : "create";
+      game.setModal("class_select", { switching: false, mode: activeCreateMode });
+    };
+
+    const login = new LoginScreenUI({
+      sessionStore: store,
+      getAuthApi: getAuthApiForServer,
+      loadServers: async () => {
+        availableServersCache = await fetchAvailableServers();
+        return availableServersCache;
+      },
+      checkHasCharacterOnServer: async (server, api) => {
+        const sess = store.getSession();
+        if (!sess) return false;
+        syncScopeForSession(sess, server);
+        const charProfile = await api.getCharacter?.();
+        if (charProfile) return true;
+        return server.kind === "local" && game.saveSys.hasSave();
+      },
+      onOpenAuth: () => {
+        if (flowCtrl.canTransition("OPEN_AUTH")) {
+          flowCtrl.transition("OPEN_AUTH");
+        }
+        modal.open({ mode: "login" });
+      },
+      onEnterCreateCharacter: () => {
+        login.hide();
+        if (flowCtrl.canTransition("PLAY_NEED_CHARACTER")) {
+          flowCtrl.transition("PLAY_NEED_CHARACTER");
+        }
+        openCreateCharacterScreen();
+      },
+      onEnterGame: async () => {
+        login.hide();
+        const server = currentServer();
+        const sess = store.getSession();
+        syncScopeForSession(sess, server);
+        const api = getAuthApiForServer(server);
+        let profile = await api.getCharacter?.();
+        if (!profile && sess) {
+          const legacy = await resolveLocalLegacyFallbackProfile(server, api, sess);
+          if (legacy.needsOneTimeName) {
+            if (flowCtrl.canTransition("PLAY_NEED_CHARACTER")) {
+              flowCtrl.transition("PLAY_NEED_CHARACTER");
+            }
+            openCreateCharacterScreen("oneTimeName");
+            return;
+          }
+          profile = legacy.profile;
+        }
+        if (!profile) {
+          if (flowCtrl.canTransition("PLAY_NEED_CHARACTER")) {
+            flowCtrl.transition("PLAY_NEED_CHARACTER");
+          }
+          openCreateCharacterScreen();
+          return;
+        }
+        if (flowCtrl.canTransition("PLAY_ENTER_GAME")) {
+          flowCtrl.transition("PLAY_ENTER_GAME");
+        }
+        await enterGameWithProfile(profile, { enableGuide: false, playIntro: false });
+      },
+      onServerChanged: (server) => {
+        const cur = store.getSession();
+        if (cur) {
+          const isLocalToken = cur.token.startsWith("loc_");
+          const mismatch =
+            (server.kind === "local" && !isLocalToken) ||
+            (server.kind === "online" && (isLocalToken || cur.serverId !== server.id));
+          if (mismatch) {
+            store.clearSession(false);
+          }
+        }
+        if (server.kind === "online" && server.url && !wsParam) {
+          const wsProto = server.url.startsWith("https://") ? "wss://" : "ws://";
+          game.coop.wsServerUrl = `${wsProto}${server.url.replace(/^https?:\/\//i, "").replace(/\/+$/, "")}/ws`;
+        }
+        syncScopeForSession(store.getSession(), server);
+      },
+    });
+    loginScreen = login;
+
+    const modal = new AuthModalUI({
+      sessionStore: store,
+      getAuthApi: () => getAuthApiForServer(currentServer()),
+      onAuthenticated: async (session, ctx) => {
+        const server = currentServer();
+        if (ctx.mode === "linkEmail") {
+          const serverPrefix =
+            server.id && server.id !== LOCAL_OFFLINE_SERVER_ID ? `${server.id}_` : "";
+          const prevScope =
+            pendingLinkPrevScope ||
+            game.saveSys.getAccountScope() ||
+            `guest_${serverPrefix}${store.getDeviceId()}`;
+          pendingLinkPrevScope = null;
+          const nextScope = computeSaveScope(session, server);
+          game.saveSys.migrateAccountScopeData(prevScope, nextScope, session.accountId);
+          game.activeAccountId = session.accountId;
+          game.activeAccountLabel = session.username;
+          if (game.running) game.saveGame(false);
+          syncPauseOnboardingBtns();
+          hud.update();
+          hud.toast("Liên kết Email thành công! Toàn bộ tiến trình được giữ nguyên.", "good");
+          return;
+        }
+        syncScopeForSession(session, server);
+        const api = getAuthApiForServer(server);
+        let profile = await api.getCharacter?.();
+        if (!profile) {
+          const legacy = await resolveLocalLegacyFallbackProfile(server, api, session);
+          if (legacy.needsOneTimeName) {
+            login.hide();
+            if (flowCtrl.canTransition("AUTH_NEED_CHARACTER")) {
+              flowCtrl.transition("AUTH_NEED_CHARACTER");
+            }
+            openCreateCharacterScreen("oneTimeName");
+            return;
+          }
+          profile = legacy.profile;
+        }
+        if (profile) {
+          login.hide();
+          if (flowCtrl.canTransition("AUTH_ENTER_GAME")) {
+            flowCtrl.transition("AUTH_ENTER_GAME");
+          }
+          await enterGameWithProfile(profile, { enableGuide: false, playIntro: false });
+        } else {
+          login.hide();
+          if (flowCtrl.canTransition("AUTH_NEED_CHARACTER")) {
+            flowCtrl.transition("AUTH_NEED_CHARACTER");
+          }
+          openCreateCharacterScreen();
+        }
+      },
+      onCancel: () => {
+        pendingLinkPrevScope = null;
+        if (flowCtrl.state === "auth" && flowCtrl.canTransition("CLOSE_AUTH")) {
+          flowCtrl.transition("CLOSE_AUTH");
+        }
+      },
+    });
+    authModal = modal;
+
+    const rename = new RenameModalUI(game, () => getAuthApiForServer(currentServer()), () => {
+      if (game.activeModal === "inventory") inventory?.render();
+      syncPauseOnboardingBtns();
+    });
+    renameModal = rename;
+
+    classSelect.setOnboardingDeps({
+      sessionStore: store,
+      getAuthApi: () => getAuthApiForServer(currentServer()),
+      onCharacterCreated: async (profile, { enableGuide }) => {
+        classSelect.hide();
+        if (flowCtrl.canTransition("CHARACTER_CREATED")) {
+          flowCtrl.transition("CHARACTER_CREATED");
+        }
+        await enterGameWithProfile(profile, { enableGuide, playIntro: true });
+      },
+      onOneTimeNameSaved: async (profile) => {
+        classSelect.hide();
+        if (flowCtrl.canTransition("CHARACTER_CREATED")) {
+          flowCtrl.transition("CHARACTER_CREATED");
+        }
+        await enterGameWithProfile(profile, { enableGuide: false, playIntro: false });
+        hud.toast(`Đã lưu tên nhân vật ${profile.name}!`, "good");
+      },
+      onBackToLogin: () => {
+        classSelect.hide();
+        if (flowCtrl.canTransition("RETURN_LOGIN")) {
+          flowCtrl.transition("RETURN_LOGIN");
+        }
+        game.setModal("home");
+      },
+    });
+
+    store.setRefreshHandler(async () => {
+      try {
+        return await getAuthApiForServer(currentServer()).refresh();
+      } catch {
+        return null;
+      }
+    });
+
+    store.onExternalLogout(() => {
+      if (game.running) {
+        game.saveGame(false);
+        game.running = false;
+      }
+      bgm.stop();
+      modal.close(false);
+      rename.close();
+      classSelect.hide();
+      syncScopeForSession(null, currentServer());
+      if (flowCtrl.canTransition("RETURN_LOGIN")) {
+        flowCtrl.transition("RETURN_LOGIN");
+      } else if (flowCtrl.canTransition("SESSION_EXPIRED")) {
+        flowCtrl.transition("SESSION_EXPIRED");
+      }
+      game.setModal("home");
+      hud.toast(VI.errors.SESSION_EXPIRED, "warn");
+    });
+
+    window.visualViewport?.addEventListener("resize", () => {
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLInputElement &&
+        active.closest("#modal-auth, #screen-class-select, #modal-rename-char")
+      ) {
+        active.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+    });
   }
 
   // Pause Modal Controls + Persistent 16-bit Audio Settings (SFX + BGM)
@@ -447,11 +922,27 @@ function bootstrap() {
   document.getElementById("btn-pause-save")!.addEventListener("click", () => {
     game.saveGame(true);
   });
+  document.getElementById("btn-pause-link-email")?.addEventListener("click", () => {
+    sfx.playUiClick();
+    if (!onboardingActive || !authModal) return;
+    pendingLinkPrevScope = game.saveSys.getAccountScope();
+    game.setModal(null);
+    authModal.open({ mode: "linkEmail" });
+  });
+  document.getElementById("btn-pause-rename")?.addEventListener("click", () => {
+    sfx.playUiClick();
+    if (!onboardingActive || !renameModal) return;
+    game.setModal(null);
+    renameModal.open();
+  });
   document.getElementById("btn-pause-title")!.addEventListener("click", () => {
     sfx.playUiClick();
     game.saveGame(false);
     game.running = false;
     bgm.stop();
+    if (onboardingActive && flow && flow.canTransition("RETURN_LOGIN")) {
+      flow.transition("RETURN_LOGIN");
+    }
     game.setModal("home");
   });
   document.getElementById("btn-pause-reset")!.addEventListener("click", () => {
@@ -459,6 +950,9 @@ function bootstrap() {
     game.saveSys.clear();
     game.running = false;
     bgm.stop();
+    if (onboardingActive && flow && flow.canTransition("RETURN_LOGIN")) {
+      flow.transition("RETURN_LOGIN");
+    }
     game.setModal("home");
     hud.toast("Đã xóa file Save cũ. Hãy đặt tên & chọn Class để bắt đầu hành trình mới!", "warn");
   });
@@ -477,14 +971,16 @@ function bootstrap() {
   // Expose light debug handle for Playwright/DevTools inspection if needed
   (window as unknown as { __pixtel?: PixTelOpenWorldGame }).__pixtel = game;
 
-  const demoParam = params.get("demo");
   if (demoParam === "v31") {
     const openParam = params.get("open");
     const openModal: "inventory" | "forge" | null =
       openParam === "forge" ? "forge" : openParam === "none" ? null : "inventory";
     game.startV31DemoShowcase(openModal);
+  } else if (onboardingActive && loginScreen && flow) {
+    flow.transition("BOOT_READY");
+    game.setModal("home");
   } else {
-    // Boot into the dedicated Home Screen (Player Name -> Class Select -> Start + Intro Cutscene)
+    // Legacy flow fallback (?onboarding=0 or VITE_ONBOARDING_ENABLED=false)
     game.setModal("home");
   }
   mobileTouch.update();

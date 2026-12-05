@@ -108,6 +108,7 @@ export type HeroAttackKind =
 
 export interface PixelfxHeroDrawOptions {
   classId: ClassId;
+  gender?: "male" | "female";
   equipment: Partial<Record<EquipSlot, ItemInstance>>;
   x: number;
   y: number;
@@ -971,6 +972,7 @@ function buildLoadoutKey(
   facingDir: string | undefined,
   rigScale: number,
   extra?: {
+    gender?: "male" | "female";
     attackKind?: HeroAttackKind;
     attackProgress?: number;
     aimAngle?: number;
@@ -1090,8 +1092,11 @@ function buildLoadoutKey(
 
   const shielded = Boolean(wDef && preset.shieldedByWeapon);
 
+  const gender: "male" | "female" = extra?.gender === "female" ? "female" : "male";
+
   const theme: PixelfxPosedTheme = {
     bareHands: isBareHanded,
+    gender,
     headgear,
     backAccessory,
     armorShape,
@@ -1165,6 +1170,7 @@ function buildLoadoutKey(
 
   const key = [
     classId,
+    gender,
     hDef?.id ?? "nh",
     aDef?.id ?? "na",
     bDef?.id ?? "nb",
@@ -1358,6 +1364,7 @@ export function getOrBakePixelfxHero(
   facingDir: string | undefined,
   rigScale: number,
   extra?: {
+    gender?: "male" | "female";
     attackKind?: HeroAttackKind;
     attackProgress?: number;
     aimAngle?: number;
@@ -1391,6 +1398,7 @@ export function getOrBakePixelfxHero(
 export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHeroDrawOptions) {
   const {
     classId,
+    gender = "male",
     equipment,
     x,
     y,
@@ -1419,6 +1427,7 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
   ctx.imageSmoothingEnabled = false;
   const wf = ((Math.floor(walkFrame) % 4) + 4) % 4;
   const baked = getOrBakePixelfxHero(classId, equipment, animState, wf, facing, facingDir, rigScale, {
+    gender,
     attackKind,
     attackProgress,
     aimAngle,

@@ -1403,6 +1403,30 @@ export const CORE_16_ITEMS: Record<string, ItemDef> = {
 
 Object.assign(ITEMS, CORE_MATERIALS, MAP_EXCLUSIVE_MATERIALS, CORE_16_ITEMS, EVENT_EXCLUSIVE_ITEMS);
 
+ITEMS.rename_ticket = {
+  id: "rename_ticket",
+  name: "Vé Đổi Tên",
+  category: "consumable",
+  rarity: "rare",
+  tier: 2,
+  iconKind: "book",
+  iconColor: "#ffe066",
+  visualColor: "#5ef2ff",
+  accentColor: "#ffe066",
+  passive: {
+    id: "rename_character_contract",
+    name: "Khế Ước Đổi Tên",
+    trigger: "onUse",
+    description: "Tiêu hao 1 Vé Đổi Tên để đặt lại tên nhân vật trong toàn bộ thế giới & Co-op.",
+  },
+  passiveDesc: "Kích hoạt trong Túi hoặc Tạm dừng: Đổi tên nhân vật mới hợp lệ (tiêu hao 1 vé).",
+  desc: "Cuộn giấy niêm phong bằng sắc tố vàng của Thương Nhân Mira, cho phép sửa danh tính Anh Hùng một lần.",
+  lore: "Biên Niên Sử khắc tên bằng mực vĩnh cửu; chỉ sáp niêm của Hội Đồng Lăng Kính mới xóa được dòng mực cũ.",
+  buyPrice: 500,
+  sellPrice: 125,
+  consumableKind: "rename_ticket",
+};
+
 /** Kho hàng của Thương Nhân Mira (gồm tiêu thụ T1-T4, vũ khí T1-T2 các class & 8 loại Bột Sắc Tố) */
 export const MERCHANT_STOCK = [
   "pot_hp_small",
@@ -1417,6 +1441,7 @@ export const MERCHANT_STOCK = [
   "pot_aegis_flask",
   "pot_coating",
   "charm_undying",
+  "rename_ticket",
   "wpn_meadow_edge",
   "wpn_meadow_wand",
   "wpn_leaf_daggers",

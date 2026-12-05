@@ -55,6 +55,7 @@ export interface PixelfxActor {
 
 export interface PixelfxPosedTheme {
   bareHands?: boolean;
+  gender?: "male" | "female";
   headgear?:
     | "hair"
     | "plume_helm"

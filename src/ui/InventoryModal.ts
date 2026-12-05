@@ -869,6 +869,7 @@ export class InventoryModalUI {
       if (spec?.cleanseSlow) effects.push("Giải làm chậm");
       if (def.consumableKind === "fate_die") effects.push("Reroll chỉ số phụ ở Lò Rèn");
       if (def.consumableKind === "undying_charm") effects.push("Tự chặn chết khi giữ trong Túi");
+      if (def.consumableKind === "rename_ticket") effects.push("Mở bảng Đổi Tên nhân vật (tiêu hao 1 vé)");
       const dur = spec?.shieldSec ?? spec?.durationSec;
       if (dur) effects.push(`Hiệu lực ${dur}s`);
 
@@ -877,7 +878,9 @@ export class InventoryModalUI {
           ? "Dùng tại Lò Rèn [F]"
           : def.consumableKind === "undying_charm"
             ? "Nội tại mang theo Túi"
-            : `Phím nhanh [${spec?.group === "hp" ? 1 : spec?.group === "stamina" ? 2 : spec?.group === "power" ? 3 : 4}]${grp ? ` · ${grp.label}` : ""}`;
+            : def.consumableKind === "rename_ticket"
+              ? "Bấm Sử Dụng Ngay"
+              : `Phím nhanh [${spec?.group === "hp" ? 1 : spec?.group === "stamina" ? 2 : spec?.group === "power" ? 3 : 4}]${grp ? ` · ${grp.label}` : ""}`;
 
       consumableBodyHtml = `
         <div class="info-tags-row">

@@ -2,9 +2,33 @@ import { getClassDef } from "../data/classes";
 import { MAX_COOP_PLAYERS, normalizeRoomCode, type CoopTransportMode } from "../net/protocol";
 import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
+import { escapeHtml } from "./pixelUiKit";
 import type { PixTelOpenWorldGame } from "../game";
 
 const NAME_STORAGE_KEY = "pixtel_coop_nickname_v1";
+
+/**
+ * Resolves local/offline name collisions inside a Co-op room by appending a short
+ * deterministic `#<4-char>` account suffix only when another member already uses that name.
+ */
+export function disambiguateCoopDisplayName(
+  baseName: string,
+  accountId: string | undefined,
+  existingNames: Iterable<string>
+): string {
+  const clean = baseName.normalize("NFC").trim().slice(0, 16) || DEFAULT_HERO_NAME;
+  const normalizedTarget = clean.toLowerCase();
+  let hasCollision = false;
+  for (const name of existingNames) {
+    if (name && name.normalize("NFC").trim().toLowerCase() === normalizedTarget) {
+      hasCollision = true;
+      break;
+    }
+  }
+  if (!hasCollision) return clean;
+  const suffixRaw = (accountId ?? "HERO").replace(/[^A-Za-z0-9]/g, "").slice(-4).toUpperCase() || "HERO";
+  return `${clean}#${suffixRaw}`;
+}
 
 /**
  * Phase 2 Co-op Multiplayer Modal (`[P]`):
@@ -69,6 +93,11 @@ export class CoopModalUI {
   }
 
   private _saveNickname(name: string) {
+    if (this.game.isCharacterNameLocked()) {
+      const lockedName = this.game.player?.name || this.game.pendingPlayerName;
+      if (lockedName) this.game.coop.playerName = lockedName;
+      return;
+    }
     const clean = sanitizePlayerName(name, DEFAULT_HERO_NAME);
     this.game.coop.playerName = clean;
     try {
@@ -80,6 +109,12 @@ export class CoopModalUI {
 
   private _renderLobbySetup() {
     const coop = this.game.coop;
+    const isNameLocked = this.game.isCharacterNameLocked();
+    const lockedDisplayName =
+      isNameLocked && this.game.player?.name ? this.game.player.name : coop.playerName;
+    if (isNameLocked && lockedDisplayName) {
+      coop.playerName = lockedDisplayName;
+    }
     const statusHtml =
       coop.status === "connecting"
         ? `<div class="coop-status-banner connecting">⏳ ${coop.statusDetail || "Đang kết nối..."}</div>`
@@ -100,8 +135,8 @@ export class CoopModalUI {
 
       <div class="coop-form-row">
         <div class="coop-field">
-          <label>Biệt danh hiển thị trên đầu nhân vật:</label>
-          <input id="coop-inp-name" class="px-input" type="text" maxlength="16" value="${coop.playerName}" placeholder="Nhập tên của bạn..." />
+          <label>Biệt danh hiển thị trên đầu nhân vật${isNameLocked ? " (Đã khóa — đổi bằng Vé Đổi Tên)" : ""}:</label>
+          <input id="coop-inp-name" class="px-input" type="text" maxlength="16" value="${escapeHtml(lockedDisplayName)}" ${isNameLocked ? "readonly aria-readonly=\"true\" style=\"opacity:0.85\"" : ""} placeholder="Nhập tên của bạn..." />
         </div>
         <div class="coop-field">
           <label>Phương thức kết nối mạng:</label>
@@ -226,13 +261,18 @@ export class CoopModalUI {
     const remotes = Array.from(this.game.remotePlayers.values());
     const totalCount = 1 + remotes.length;
     const inviteUrl = coop.getInviteUrl();
+    const myDisplayName = disambiguateCoopDisplayName(
+      coop.playerName,
+      this.game.activeAccountId ?? coop.localId,
+      remotes.map((rp) => rp.snap.name)
+    );
 
     const memberRows = [
       `
         <div class="coop-member-card me">
           <div class="coop-member-left">
             <span class="coop-role-pill ${coop.isHost ? "host" : "guest"}">${coop.isHost ? "👑 CHỦ PHÒNG" : "★ BẠN"}</span>
-            <b style="color:${myCls.accent}">${coop.playerName}</b>
+            <b style="color:${myCls.accent}">${escapeHtml(myDisplayName)}</b>
             <span style="color:#9ba7c7;font-size:12px">${myCls.vnName} · LV.${p.level}</span>
           </div>
           <div style="font-size:12px;color:#44ee88">HP ${Math.ceil(p.hp)}/${p.maxHp}</div>
@@ -240,11 +280,16 @@ export class CoopModalUI {
       `,
       ...remotes.map((rp) => {
         const rCls = getClassDef(rp.snap.classId);
+        const remoteDisplay = disambiguateCoopDisplayName(
+          rp.snap.name,
+          rp.snap.id,
+          [coop.playerName, ...remotes.filter((other) => other.snap.id !== rp.snap.id).map((o) => o.snap.name)]
+        );
         return `
           <div class="coop-member-card">
             <div class="coop-member-left">
               <span class="coop-role-pill ${rp.snap.isHost ? "host" : "guest"}">${rp.snap.isHost ? "👑 HOST" : "ĐỒNG ĐỘI"}</span>
-              <b style="color:${rCls.accent}">${rp.snap.name}</b>
+              <b style="color:${rCls.accent}">${escapeHtml(remoteDisplay)}</b>
               <span style="color:#9ba7c7;font-size:12px">${rCls.vnName} · LV.${rp.snap.level}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px">
