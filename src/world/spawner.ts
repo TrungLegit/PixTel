@@ -28,6 +28,23 @@ export function nextEntityUid(): number {
   return entityUidSeq++;
 }
 
+export interface CoopEnemyScale {
+  partySize: number;
+  hpMult: number;
+  shieldMult: number;
+  atkMult: number;
+}
+
+export function computeCoopEnemyScale(partySize: number): CoopEnemyScale {
+  const n = Math.max(1, Math.min(4, Math.floor(partySize)));
+  return {
+    partySize: n,
+    hpMult: 1 + 0.65 * (n - 1),
+    shieldMult: 1 + 0.5 * (n - 1),
+    atkMult: 1 + 0.12 * (n - 1),
+  };
+}
+
 /**
  * Manages open-world Enemy Camps (patrol/aggro/leash + 30-90s respawn + locked chests),
  * Waypoint Chroma Chests, Arena Chroma Totems, pixel-bounce Ground Loot, and respawning Ore / Crystal mining nodes.
@@ -39,6 +56,36 @@ export class WorldSpawner {
   readonly enemies: EnemyEntity[] = [];
   readonly groundLoot: GroundLootEntity[] = [];
   readonly arenaTotems: ArenaTotemEntity[] = [];
+  private coopPartySize = 1;
+
+  getCoopPartySize(): number {
+    return this.coopPartySize;
+  }
+
+  setCoopPartySize(partySize: number) {
+    const nextScale = computeCoopEnemyScale(partySize);
+    if (nextScale.partySize === this.coopPartySize) return;
+    const prevScale = computeCoopEnemyScale(this.coopPartySize);
+    this.coopPartySize = nextScale.partySize;
+    const hpRatio = nextScale.hpMult / prevScale.hpMult;
+    const shieldRatio = nextScale.shieldMult / prevScale.shieldMult;
+    const atkRatio = nextScale.atkMult / prevScale.atkMult;
+    for (const e of this.enemies) {
+      const prevMaxHp = Math.max(1, e.maxHp);
+      const nextMaxHp = Math.max(1, Math.round(prevMaxHp * hpRatio));
+      const hpPct = e.hp / prevMaxHp;
+      e.maxHp = nextMaxHp;
+      e.hp = Math.max(1, Math.min(nextMaxHp, Math.round(nextMaxHp * hpPct)));
+      if (e.maxBleachShield > 0) {
+        const prevMaxShield = Math.max(1, e.maxBleachShield);
+        const nextMaxShield = Math.max(1, Math.round(prevMaxShield * shieldRatio));
+        const shieldPct = e.bleachShield / prevMaxShield;
+        e.maxBleachShield = nextMaxShield;
+        e.bleachShield = Math.max(0, Math.min(nextMaxShield, Math.round(nextMaxShield * shieldPct)));
+      }
+      e.atk = Math.max(1, Math.round(e.atk * atkRatio));
+    }
+  }
 
   reset(
     openedChestIds: string[] = [],
@@ -325,8 +372,11 @@ export class WorldSpawner {
         ruins: 1.35,
       }[camp.def.biome];
       const bossScale = edef.isBoss ? 1.15 : 1;
-      const hp = Math.round(edef.maxHp * regionScale * bossScale);
-      const atk = Math.round(edef.atk * (1 + (regionScale - 1) * 0.45) * (edef.isBoss ? 1.1 : 1));
+      const coopScale = computeCoopEnemyScale(this.coopPartySize);
+      const hp = Math.round(edef.maxHp * regionScale * bossScale * coopScale.hpMult);
+      const atk = Math.round(
+        edef.atk * (1 + (regionScale - 1) * 0.45) * (edef.isBoss ? 1.1 : 1) * coopScale.atkMult
+      );
       const enemyDef = Math.round(edef.def * (1 + (regionScale - 1) * 0.35) * (edef.isBoss ? 1.08 : 1));
       for (let i = 0; i < entry.count; i++) {
         const ang = (slot * 2.1) + 0.4;
@@ -336,7 +386,12 @@ export class WorldSpawner {
         slot++;
 
         // Non-boss bruisers get their bleachShield right away; Bosses activate bleachShield on Phase transitions (and start with 40% initial armor)
-        const maxShield = Math.round((edef.bleachShield ?? 0) * (1 + (regionScale - 1) * 0.5) * (edef.isBoss ? 1.1 : 1));
+        const maxShield = Math.round(
+          (edef.bleachShield ?? 0) *
+            (1 + (regionScale - 1) * 0.5) *
+            (edef.isBoss ? 1.1 : 1) *
+            coopScale.shieldMult
+        );
         const initShield = edef.isBoss ? Math.round(maxShield * 0.4) : maxShield;
 
         this.enemies.push({

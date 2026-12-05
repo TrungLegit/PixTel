@@ -37,6 +37,15 @@ import { WS_BASE } from "../config/api";
 const PEER_ROOM_PREFIX = "pixtel-coop-v27-";
 const DEFAULT_WS_SERVER_URL = WS_BASE;
 
+const ROOM_WIDE_PACKET_TYPES = new Set<NetGamePacket["type"]>([
+  "hello",
+  "player_state",
+  "ping_beacon",
+  "hero_fx",
+  "chat_message",
+  "waypoint_unlocked",
+]);
+
 /**
  * Dual-Transport Co-op Network Manager:
  * 1. `webrtc` (Default on HTTPS / GitHub Pages): Serverless P2P DataChannels via PeerJS Cloud using a 6-char Room Code!
@@ -205,9 +214,10 @@ export class CoopClient {
 
     if (this.mode === "ws") {
       if (!this.ws || this.ws.readyState !== 1) return;
+      const roomWide = !targetId && ROOM_WIDE_PACKET_TYPES.has(packet.type);
       const env: WsClientToServerMsg = {
         op: "relay",
-        targetId: targetId ?? (this.isHost ? undefined : this.hostId),
+        targetId: roomWide ? undefined : (targetId ?? (this.isHost ? undefined : this.hostId)),
         packet,
       };
       this.ws.send(JSON.stringify(env));
@@ -369,6 +379,9 @@ export class CoopClient {
           this.hostId = msg.newHostId;
           if (msg.newHostId === this.localId) {
             this.isHost = true;
+            if (this.roomCode) {
+              this.wsIntent = { op: "create_room", code: this.roomCode };
+            }
           }
           this.cb.onPeerLeft(msg.clientId);
         } else if (msg.op === "relay") {

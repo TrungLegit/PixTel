@@ -51,6 +51,19 @@ import type { InventorySystem } from "./inventorySystem";
 import { ItemEffectSystem } from "./ItemEffectSystem";
 import type { QuestSystem } from "./questSystem";
 
+export interface RemoteAttackerOverride {
+  id: string;
+  level: number;
+  atk?: number;
+  elementBonus?: number;
+  weaponTier?: number;
+}
+
+export function computeCoopXpMultiplier(partySize: number): number {
+  const n = Math.max(1, Math.min(4, Math.floor(partySize)));
+  return Math.max(0.65, Number((1 - 0.1 * (n - 1)).toFixed(2)));
+}
+
 export interface CombatContext {
   player: PlayerEntity;
   world: WorldMap;
@@ -88,6 +101,8 @@ export interface CombatContext {
     restoredBiome?: boolean;
   }) => boolean;
   isCoopGuest?: boolean;
+  coopPartySize?: number;
+  suppressOptimisticHitText?: boolean;
   coopTargets?: ReadonlyArray<{
     id: string;
     x: number;
@@ -95,6 +110,15 @@ export interface CombatContext {
     hp: number;
     shieldGuard?: boolean;
   }>;
+  onCoopEnemyDirectStrike?: (strike: {
+    targetId: string;
+    enemyUid: number;
+    damage: number;
+    kind: "cone" | "line" | "counter";
+    x: number;
+    y: number;
+    angle: number;
+  }) => void;
   onCoopClientHitEnemy?: (hit: {
     enemyUid: number;
     rawDamage: number;
@@ -1706,7 +1730,7 @@ export class CombatSystem {
           age: 0,
           maxLife: 0.96,
           tickTimer: 0,
-          damage: Math.round(player.atk * 2.25),
+          damage: Math.round(player.atk * 1.85),
           triggered: false,
         });
         player.dashing = 0.2;
@@ -2814,19 +2838,22 @@ export class CombatSystem {
     kbY = 0,
     poiseMult = 1.0,
     fromPassive = false,
-    hitStyle: PlayerHitStyle = poiseMult >= 1.55 ? "heavy" : poiseMult >= 1.25 ? "skill" : "light"
-  ) {
+    hitStyle: PlayerHitStyle = poiseMult >= 1.55 ? "heavy" : poiseMult >= 1.25 ? "skill" : "light",
+    remoteAttacker?: RemoteAttackerOverride
+  ): number {
     const idx = ctx.spawner.enemies.indexOf(e);
-    if (idx < 0 || e.hp <= 0) return;
+    if (idx < 0 || e.hp <= 0) return 0;
 
     if (ctx.isCoopGuest) {
       e.hitFlash = 0.13;
       sfx.playHit(crit);
       ctx.vfx.spawnPooled(crit ? "crit-gold" : hitPreset, { x: e.x, y: e.y - 6 });
-      ctx.vfx.spawnDamageText(e.x, e.y - 10, crit ? `CRIT!` : `HIT`, {
-        crit,
-        color: crit ? "#ffe25a" : "#ffffff",
-      });
+      if (!ctx.suppressOptimisticHitText) {
+        ctx.vfx.spawnDamageText(e.x, e.y - 10, crit ? `CRIT!` : `HIT`, {
+          crit,
+          color: crit ? "#ffe25a" : "#ffffff",
+        });
+      }
       ctx.player.overdrive = Math.min(100, ctx.player.overdrive + (e.isBoss ? 5.0 : 6.0));
       ctx.onCoopClientHitEnemy?.({
         enemyUid: e.uid,
@@ -2839,7 +2866,7 @@ export class CombatSystem {
         poiseMult,
         hitStyle,
       });
-      return;
+      return 0;
     }
 
     // Trigger Boss Territory Lock-In on first hit against any Boss!
@@ -2850,22 +2877,24 @@ export class CombatSystem {
     const edef = ENEMIES[e.defId];
     const normEl = element ? normalizeElement(element) : undefined;
 
-    // Striking an enemy marked with `chroma` (Dấu Sắc Độ) refunds Stamina, HP & [E] CDR!
-    if (e.element === "chroma") {
+    // Striking an enemy marked with `chroma` (Dấu Sắc Độ) refunds Stamina, HP & [E] CDR for local attacker
+    if (e.element === "chroma" && !remoteAttacker) {
       ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + 3);
       const microHeal = Math.max(1, Math.round(ctx.player.maxHp * 0.015));
       ctx.player.hp = Math.min(ctx.player.maxHp, ctx.player.hp + microHeal);
       ctx.player.skillCd = Math.max(0, ctx.player.skillCd - 0.15);
     }
 
+    const attackerAtk = remoteAttacker?.atk ?? ctx.player.atk;
     // Blight Decay (`void + nature`): consecutive hits deal bonus Void decay chip!
-    const decayChip = e.blightDecayTime > 0 ? Math.max(2, Math.round(ctx.player.atk * 0.22)) : 0;
+    const decayChip = e.blightDecayTime > 0 ? Math.max(2, Math.round(attackerAtk * 0.22)) : 0;
 
-    // Smooth DEF mitigation + Level-Gap toughness penalty if player is >2 levels below enemy
+    // Smooth DEF mitigation + Level-Gap toughness penalty if attacker is >2 levels below enemy
     const effDef = e.vulnTime > 0 ? e.def * 0.45 : e.enrageBuffTime > 0 ? e.def * 1.25 : e.def;
     const defMult = 100 / (100 + effDef * 2.8);
-    const levelGap = e.level - ctx.player.level;
-    const overLevelGap = ctx.player.level - e.level;
+    const attackerLevel = remoteAttacker ? remoteAttacker.level : ctx.player.level;
+    const levelGap = e.level - attackerLevel;
+    const overLevelGap = attackerLevel - e.level;
     const gapMult =
       levelGap > 2
         ? Math.max(0.25, 1 - (levelGap - 2) * 0.13)
@@ -2874,7 +2903,7 @@ export class CombatSystem {
           : 1.0;
     const weaponInst = ctx.inv?.equipment?.weapon;
     const weaponDef = weaponInst ? ITEMS[weaponInst.defId] : undefined;
-    const weaponTier = weaponDef ? getItemTier(weaponDef) : 1;
+    const weaponTier = remoteAttacker?.weaponTier ?? (weaponDef ? getItemTier(weaponDef) : 1);
     const activeMapId: MapId =
       ctx.mapId ??
       ((ctx.world as { mapId?: MapId | null } | undefined)?.mapId ?? undefined) ??
@@ -2893,7 +2922,7 @@ export class CombatSystem {
       mitigated = Math.round(mitigated * 1.38 * (hitStyle === "light" ? 1 : 1.2));
     }
 
-    if (gapMult < 0.7 && Date.now() - this.lastLevelWarnTime > 4500) {
+    if (!remoteAttacker && gapMult < 0.7 && Date.now() - this.lastLevelWarnTime > 4500) {
       this.lastLevelWarnTime = Date.now();
       ctx.notify(`Địch LV.${e.level} vượt cấp bạn (LV.${ctx.player.level})! Hãy lên cấp & luyện trang bị.`, "warn");
     }
@@ -2905,8 +2934,9 @@ export class CombatSystem {
           ? 1.3
           : 1.0;
       const stylePoise = hitStyle === "heavy" ? 1.55 : hitStyle === "skill" ? 1.3 : 0.72;
+      const poiseBonusPct = remoteAttacker ? 0 : (ctx.player.poiseBreakPct || 0);
       const poiseBreak = Math.round(
-        rawDamage * poiseMult * stylePoise * weaknessBonus * (1 + (ctx.player.poiseBreakPct || 0) / 100)
+        rawDamage * poiseMult * stylePoise * weaknessBonus * (1 + poiseBonusPct / 100)
       );
       e.bleachShield = Math.max(0, e.bleachShield - poiseBreak);
       mitigated = Math.max(1, Math.round(mitigated * 0.55));
@@ -2953,7 +2983,7 @@ export class CombatSystem {
       color: e.vulnTime > 0 ? "#ff9944" : crit ? "#ffe25a" : "#ffffff",
     });
 
-    if (crit) {
+    if (crit && !remoteAttacker) {
       ctx.addShake(2.0);
       ctx.addHitstop(0.025);
       // Exotic Nhẫn Mưa Sao Băng: Crits call a falling meteor (ICD 3.0s)
@@ -2982,21 +3012,23 @@ export class CombatSystem {
       }
     }
 
-    const odGain =
-      (e.isBoss ? 5.0 : 6.0) *
-      (e.isWorldBoss && ctx.colorSys.unlockedWaypoints.size >= 8 ? 1.5 : 1.0);
-    ctx.player.overdrive = Math.min(100, ctx.player.overdrive + odGain);
+    if (!remoteAttacker) {
+      const odGain =
+        (e.isBoss ? 5.0 : 6.0) *
+        (e.isWorldBoss && ctx.colorSys.unlockedWaypoints.size >= 8 ? 1.5 : 1.0);
+      ctx.player.overdrive = Math.min(100, ctx.player.overdrive + odGain);
+    }
 
     if (element) {
-      this._applyElement(ctx, e, element);
+      this._applyElement(ctx, e, element, remoteAttacker);
     }
 
     if (!fromPassive && (hitStyle === "heavy" || hitStyle === "skill")) {
       this._interruptCounter(ctx, e, hitStyle === "heavy" ? "PARRY BREAK!" : "SKILL BREAK!");
     }
-    if (!fromPassive) this._registerCounterPressure(ctx, e, hitStyle);
+    if (!fromPassive) this._registerCounterPressure(ctx, e, hitStyle, remoteAttacker);
 
-    if (!fromPassive) {
+    if (!fromPassive && !remoteAttacker) {
       this._fx(ctx).onHit(ctx, e, mitigated, crit, {
         fromPassive,
         dealPassiveDamage: (tgt, dmg, c, preset, el, kx = 0, ky = 0, pm = 0.5) => {
@@ -3008,9 +3040,15 @@ export class CombatSystem {
     if (e.hp <= 0) {
       this._killEnemy(ctx, e);
     }
+    return mitigated;
   }
 
-  private _registerCounterPressure(ctx: CombatContext, e: EnemyEntity, hitStyle: PlayerHitStyle) {
+  private _registerCounterPressure(
+    ctx: CombatContext,
+    e: EnemyEntity,
+    hitStyle: PlayerHitStyle,
+    remoteAttacker?: RemoteAttackerOverride
+  ) {
     const profile = ENEMY_COUNTER_PROFILES[e.defId];
     if (
       !profile ||
@@ -3029,7 +3067,10 @@ export class CombatSystem {
 
     e.counterPressure = 0;
     e.counterWindupTime = profile.windup;
-    e.counterAngle = Math.atan2(ctx.player.y - e.y, ctx.player.x - e.x);
+    const tgt = remoteAttacker
+      ? ctx.coopTargets?.find((ct) => ct.id === remoteAttacker.id) ?? ctx.player
+      : ctx.player;
+    e.counterAngle = Math.atan2(tgt.y - e.y, tgt.x - e.x);
     e.alertTimer = profile.windup;
     e.aiTimer = Math.max(e.aiTimer, profile.windup);
     ctx.vfx.spawnDamageText(e.x, e.y - 18, "!", { crit: true, color: "#ff6655" });
@@ -3138,34 +3179,44 @@ export class CombatSystem {
    * - 22 Expanded Reactions (void, chroma, wind, quake)
    * - Universal Prismatic Refraction (`prism`): triggers peak reaction WITHOUT removing Primer aura + fires 3 homing bolts!
    */
-  private _applyElement(ctx: CombatContext, e: EnemyEntity, rawIncoming: ElementType) {
+  private _applyElement(
+    ctx: CombatContext,
+    e: EnemyEntity,
+    rawIncoming: ElementType,
+    remoteAttacker?: RemoteAttackerOverride
+  ) {
     const incoming = normalizeElement(rawIncoming);
     const existing = e.element ? normalizeElement(e.element) : null;
 
     if (existing && existing !== incoming && e.reactionIcd <= 0) {
       this._interruptCounter(ctx, e, "REACTION!");
       e.reactionIcd = 0.52;
-      const coatingBonus = ctx.player.coatingTime > 0 ? 20 : 0;
-      const bloomBonus = ctx.player.chromaBloomBonusTime > 0 ? 15 : 0;
+      const coatingBonus = !remoteAttacker && ctx.player.coatingTime > 0 ? 20 : 0;
+      const bloomBonus = !remoteAttacker && ctx.player.chromaBloomBonusTime > 0 ? 15 : 0;
+      const baseElemBonus = remoteAttacker
+        ? (remoteAttacker.elementBonus ?? 0)
+        : (ctx.player.elementBonus || 0);
       const elemScale =
-        (1 + ((ctx.player.elementBonus || 0) + coatingBonus + bloomBonus) / 100) *
-        (ctx.player.hasReactionAmp ? 1.25 : 1.0);
+        (1 + (baseElemBonus + coatingBonus + bloomBonus) / 100) *
+        (!remoteAttacker && ctx.player.hasReactionAmp ? 1.25 : 1.0);
 
       // Local Chroma Splash pushes back Bleached fog!
       ctx.colorSys.triggerWave(e.x, e.y, 48, 180);
       ctx.stats.reactionsTriggered = (ctx.stats.reactionsTriggered ?? 0) + 1;
 
-      if (ctx.player.hasReactionAmp) {
-        ctx.player.overdrive = Math.min(100, ctx.player.overdrive + 6);
-      }
-      if (ctx.player.hasChromaBlessing) {
-        const blessHeal = Math.max(2, Math.round(ctx.player.maxHp * 0.04));
-        ctx.player.hp = Math.min(ctx.player.maxHp, ctx.player.hp + blessHeal);
-        ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + 10);
-      }
-      if (ctx.inv.getWeaponEnhanceLevel() >= 10) {
-        const heal = Math.max(2, Math.round(ctx.player.maxHp * 0.04));
-        ctx.player.hp = Math.min(ctx.player.maxHp, ctx.player.hp + heal);
+      if (!remoteAttacker) {
+        if (ctx.player.hasReactionAmp) {
+          ctx.player.overdrive = Math.min(100, ctx.player.overdrive + 6);
+        }
+        if (ctx.player.hasChromaBlessing) {
+          const blessHeal = Math.max(2, Math.round(ctx.player.maxHp * 0.04));
+          ctx.player.hp = Math.min(ctx.player.maxHp, ctx.player.hp + blessHeal);
+          ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + 10);
+        }
+        if (ctx.inv.getWeaponEnhanceLevel() >= 10) {
+          const heal = Math.max(2, Math.round(ctx.player.maxHp * 0.04));
+          ctx.player.hp = Math.min(ctx.player.maxHp, ctx.player.hp + heal);
+        }
       }
 
       const doneReacts = ctx.quests.recordEvent("trigger_reaction", undefined, 1);
@@ -3183,12 +3234,13 @@ export class CombatSystem {
         e.elementTime = 5.0;
 
         // Trigger the strongest reaction of that element + 3 homing refraction bolts!
-        this._executePairReaction(ctx, e, baseElem, partner, elemScale, true);
+        this._executePairReaction(ctx, e, baseElem, partner, elemScale, true, remoteAttacker);
 
         const others = ctx.spawner.enemies
           .filter((o) => o !== e && o.hp > 0)
           .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y));
-        const boltDmg = Math.max(4, Math.round(ctx.player.atk * 0.72 * elemScale));
+        const boltAtk = remoteAttacker?.atk ?? ctx.player.atk;
+        const boltDmg = Math.max(4, Math.round(boltAtk * 0.72 * elemScale));
         for (let bIdx = 0; bIdx < 3; bIdx++) {
           const tgt = others[bIdx % Math.max(1, others.length)];
           const ang = tgt
@@ -3227,7 +3279,8 @@ export class CombatSystem {
         existing as InfusableElement,
         incoming as InfusableElement,
         elemScale,
-        false
+        false,
+        remoteAttacker
       );
       return;
     }
@@ -3245,8 +3298,11 @@ export class CombatSystem {
       else if (incoming === "nature") e.poisonTime = Math.max(e.poisonTime, 3.6);
       else if (incoming === "void") {
         e.enrageBuffTime = 0; // Void strips enemy buff!
-        const dx = ctx.player.x - e.x;
-        const dy = ctx.player.y - e.y;
+        const actor = remoteAttacker
+          ? ctx.coopTargets?.find((ct) => ct.id === remoteAttacker.id) ?? ctx.player
+          : ctx.player;
+        const dx = actor.x - e.x;
+        const dy = actor.y - e.y;
         const d = Math.hypot(dx, dy) || 1;
         if (!e.isBoss && d > 14) {
           ctx.world.moveWithCollision(e, (dx / d) * 6, (dy / d) * 6, e.radius * 0.7);
@@ -3265,12 +3321,17 @@ export class CombatSystem {
     a: InfusableElement,
     b: InfusableElement,
     elemScale: number,
-    fromPrism: boolean
+    fromPrism: boolean,
+    remoteAttacker?: RemoteAttackerOverride
   ) {
     const pair = [a, b].sort().join("+");
     const spec = REACTION_BY_KEY.get(pair);
     const mult = spec?.atkMult ?? 1.5;
-    const dmg = Math.max(4, Math.round(ctx.player.atk * mult * elemScale));
+    const attackerAtk = remoteAttacker?.atk ?? ctx.player.atk;
+    const attackerPos = remoteAttacker
+      ? ctx.coopTargets?.find((ct) => ct.id === remoteAttacker.id) ?? ctx.player
+      : ctx.player;
+    const dmg = Math.max(4, Math.round(attackerAtk * mult * elemScale));
     const appliedDmg = clampBossSingleHitDamage(e, dmg);
     const color = spec?.color ?? "#ffe066";
     const label = spec?.shortTag ?? "PHẢN ỨNG";
@@ -3304,14 +3365,14 @@ export class CombatSystem {
         age: 0,
         maxLife: 3.5,
         tickTimer: 0.5,
-        damage: Math.max(4, Math.round(ctx.player.atk * 0.35)),
+        damage: Math.max(4, Math.round(attackerAtk * 0.35)),
         triggered: true,
       });
     } else if (pair === "ice+nature") {
       // Kết Tinh Bào Tử (Cryo-Root): Root 1.8s (Boss slow 45% 2.5s) + %maxHP corrosion (capped 2.2x ATK)
       const hpCorrosion = clampBossSingleHitDamage(
         e,
-        Math.min(Math.round(ctx.player.atk * 2.2), Math.round(e.maxHp * 0.06))
+        Math.min(Math.round(attackerAtk * 2.2), Math.round(e.maxHp * 0.06))
       );
       e.hp -= hpCorrosion;
       e.rootTime = e.isBoss ? 0 : Math.max(e.rootTime, 1.8);
@@ -3343,7 +3404,7 @@ export class CombatSystem {
     } else if (pair === "fire+volt") {
       // Quá Tải Xung Kích (Overload Blast): 1.6x ATK, Knockback 26px, shreds 40% Bleach Shield!
       this._damageShieldPct(ctx, e, 0.4, 95);
-      const ang = Math.atan2(e.y - ctx.player.y, e.x - ctx.player.x);
+      const ang = Math.atan2(e.y - attackerPos.y, e.x - attackerPos.x);
       const kb = e.isBoss ? 10 : 26;
       ctx.world.moveWithCollision(e, Math.cos(ang) * kb, Math.sin(ang) * kb, e.radius * 0.7);
       ctx.vfx.spawnPooled("explode-fire", { x: e.x, y: e.y - 4 });
@@ -3352,11 +3413,13 @@ export class CombatSystem {
       ctx.addShake(3.6);
     } else if (pair === "nature+volt") {
       // Xúc Tác Mạch Sáng (Catalyze): +16 Stamina & +10 Overdrive [Q] + 2 Chroma Motes
-      ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + 16);
-      ctx.player.exhausted = false;
-      ctx.player.overdrive = Math.min(100, ctx.player.overdrive + 10);
-      ctx.vfx.spawnPooled("heal-burst", { x: ctx.player.x, y: ctx.player.y - 6 });
-      sfx.playOverdrive();
+      if (!remoteAttacker) {
+        ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + 16);
+        ctx.player.exhausted = false;
+        ctx.player.overdrive = Math.min(100, ctx.player.overdrive + 10);
+        ctx.vfx.spawnPooled("heal-burst", { x: ctx.player.x, y: ctx.player.y - 6 });
+        sfx.playOverdrive();
+      }
     } else if (pair === "fire+void") {
       // Phản Vật Chất Hỏa (Void Flare Burst): 52px AoE, pulls nearby enemies inward & strips buffs!
       e.enrageBuffTime = 0;
@@ -3383,7 +3446,7 @@ export class CombatSystem {
         age: 0,
         maxLife: 2.5,
         tickTimer: 0.4,
-        damage: Math.max(3, Math.round(ctx.player.atk * 0.25)),
+        damage: Math.max(3, Math.round(attackerAtk * 0.25)),
         triggered: true,
       });
       sfx.playExplosion();
@@ -3420,8 +3483,11 @@ export class CombatSystem {
       sfx.playExplosion();
     } else if (pair === "chroma+fire") {
       // Nhật Thực Sắc Lửa (Chroma Ignis): 58px burst (1.65x ATK), heals +10% HP & re-applies Chroma mark!
-      const heal = Math.max(4, Math.round(ctx.player.maxHp * 0.1));
-      ctx.player.hp = Math.min(ctx.player.maxHp, ctx.player.hp + heal);
+      if (!remoteAttacker) {
+        const heal = Math.max(4, Math.round(ctx.player.maxHp * 0.1));
+        ctx.player.hp = Math.min(ctx.player.maxHp, ctx.player.hp + heal);
+        ctx.vfx.spawnPooled("heal-burst", { x: ctx.player.x, y: ctx.player.y - 6 });
+      }
       if (!fromPrism) {
         e.element = "chroma";
         e.elementTime = 4.5;
@@ -3429,15 +3495,16 @@ export class CombatSystem {
       this._aoeReactionSplash(ctx, e, 58, Math.round(dmg * 0.72), "chroma");
       ctx.colorSys.triggerWave(e.x, e.y, 72, 210);
       ctx.vfx.spawnPooled("explode-fire", { x: e.x, y: e.y - 4 });
-      ctx.vfx.spawnPooled("heal-burst", { x: ctx.player.x, y: ctx.player.y - 6 });
       sfx.playExplosion();
     } else if (pair === "chroma+volt") {
       // Cực Quang Xung Điện (Chroma Surge): Chain up to 4 targets, +18 Stamina & -0.8s [E] CD!
-      ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + 18);
-      ctx.player.exhausted = false;
-      ctx.player.skillCd = Math.max(0, ctx.player.skillCd - 0.8);
+      if (!remoteAttacker) {
+        ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + 18);
+        ctx.player.exhausted = false;
+        ctx.player.skillCd = Math.max(0, ctx.player.skillCd - 0.8);
+        sfx.playOverdrive();
+      }
       ctx.vfx.spawnPooled("zap-hit", { x: e.x, y: e.y - 4 });
-      sfx.playOverdrive();
       let chains = 1;
       for (const other of [...ctx.spawner.enemies]) {
         if (other === e || chains >= 4) continue;
@@ -3493,7 +3560,9 @@ export class CombatSystem {
       // Lốc Sét Cộng Hưởng (Arc Tempest): bounces shock gale, 0.35s micro-stun & refunds Stamina per target!
       if (!e.isBoss) e.stunTime = Math.max(e.stunTime, 0.35);
       const hits = this._aoeReactionSplash(ctx, e, 68, Math.round(dmg * 0.8), "volt");
-      ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + Math.min(18, hits * 4));
+      if (!remoteAttacker) {
+        ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + Math.min(18, hits * 4));
+      }
       ctx.vfx.spawnPooled("zap-hit", { x: e.x, y: e.y - 4 });
       sfx.playLaser();
     } else if (pair === "nature+wind") {
@@ -3514,8 +3583,11 @@ export class CombatSystem {
       ctx.addShake(3.2);
     } else if (pair === "chroma+wind") {
       // Lốc Sắc Cầu Vồng (Chroma Gust): spreads Chroma mark & grants player +18% SPD / Stamina regen 3.0s!
-      ctx.player.chromaGustTime = Math.max(ctx.player.chromaGustTime, 3.0);
-      ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + 10);
+      if (!remoteAttacker) {
+        ctx.player.chromaGustTime = Math.max(ctx.player.chromaGustTime, 3.0);
+        ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + 10);
+        sfx.playOverdrive();
+      }
       if (!fromPrism) {
         e.element = "chroma";
         e.elementTime = 4.5;
@@ -3523,7 +3595,6 @@ export class CombatSystem {
       this._aoeReactionSplash(ctx, e, 56, Math.round(dmg * 0.75), "chroma");
       ctx.colorSys.triggerWave(e.x, e.y, 70, 200);
       ctx.vfx.spawnPooled("crit-gold", { x: e.x, y: e.y - 4 });
-      sfx.playOverdrive();
     } else if (pair === "fire+quake") {
       // Địa Nhiệt Bùng Nổ (Magma Quake): 60px AoE (1.8x ATK), 24px knockback & 35% Bleach Shield shred!
       this._damageShieldPct(ctx, e, 0.35, 85);
@@ -3545,8 +3616,10 @@ export class CombatSystem {
     } else if (pair === "ice+quake") {
       // Băng Nứt Địa Chấn (Tectonic Shatter): 1.75x ATK, shreds DEF & empowers next Charged Attack +35%!
       e.vulnTime = Math.max(e.vulnTime, 4.5);
-      ctx.player.tectonicChargeBonus = true;
-      ctx.player.quickChargeTimer = Math.max(ctx.player.quickChargeTimer, 2.0);
+      if (!remoteAttacker) {
+        ctx.player.tectonicChargeBonus = true;
+        ctx.player.quickChargeTimer = Math.max(ctx.player.quickChargeTimer, 2.0);
+      }
       this._damageShieldPct(ctx, e, 0.3, 70);
       this._aoeReactionSplash(ctx, e, 54, Math.round(dmg * 0.75));
       ctx.vfx.spawnPooled("ground-slam", { x: e.x, y: e.y });
@@ -3569,14 +3642,16 @@ export class CombatSystem {
       // Chấn Phong Địa Chấn (Quake Gale): 1.75x ATK shockwave gale, strong knockback & heavy Stagger!
       this._damageShieldPct(ctx, e, 0.38, 90);
       this._aoeReactionSplash(ctx, e, 60, Math.round(dmg * 0.8));
-      this._knockbackEnemiesAround(ctx, ctx.player.x, ctx.player.y, 64, 24);
+      this._knockbackEnemiesAround(ctx, attackerPos.x, attackerPos.y, 64, 24);
       ctx.vfx.spawnPooled("ground-slam", { x: e.x, y: e.y });
       sfx.playExplosion();
       ctx.addShake(3.8);
     } else if (pair === "chroma+void") {
       // Nhật Thực Hư Sắc (Chroma Eclipse)
       e.enrageBuffTime = 0;
-      ctx.player.overdrive = Math.min(100, ctx.player.overdrive + 12);
+      if (!remoteAttacker) {
+        ctx.player.overdrive = Math.min(100, ctx.player.overdrive + 12);
+      }
       ctx.colorSys.triggerWave(e.x, e.y, 80, 220);
       this._aoeReactionSplash(ctx, e, 56, Math.round(dmg * 0.78));
       ctx.vfx.spawnPooled("explode-plasma", { x: e.x, y: e.y - 4 });
@@ -3592,7 +3667,9 @@ export class CombatSystem {
       ctx.addShake(3.8);
     } else {
       // Địa Mạch Thất Sắc (chroma+quake)
-      ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + 14);
+      if (!remoteAttacker) {
+        ctx.player.stamina = Math.min(ctx.player.maxStamina, ctx.player.stamina + 14);
+      }
       if (!fromPrism) {
         e.element = "chroma";
         e.elementTime = 4.5;
@@ -3605,7 +3682,7 @@ export class CombatSystem {
     }
 
     // Seasonal Vòng Hoa Xuân Sắc: Elemental reactions heal +4% MaxHP (ICD 4.0s)
-    if (this._consumeExoticMod(ctx.player, "mod_spring_bloom_heal", 4.0)) {
+    if (!remoteAttacker && this._consumeExoticMod(ctx.player, "mod_spring_bloom_heal", 4.0)) {
       const hAmt = Math.max(4, Math.round(ctx.player.maxHp * 0.04));
       ctx.player.hp = Math.min(ctx.player.maxHp, ctx.player.hp + hAmt);
       ctx.vfx.spawnPooled("heal-burst", { x: ctx.player.x, y: ctx.player.y - 8, scale: 0.72 });
@@ -3681,7 +3758,10 @@ export class CombatSystem {
       : false;
     const restoredBiome = ctx.colorSys.unlockedWaypoints.size > 0;
     if (edef) {
-      ctx.onGainXp(edef.xp);
+      const partySize = Math.max(1, ctx.coopPartySize ?? ctx.spawner.getCoopPartySize());
+      const scaledXp = Math.max(1, Math.round(edef.xp * computeCoopXpMultiplier(partySize)));
+      const goldScale = !e.isBoss && partySize >= 2 ? 0.8 : 1;
+      ctx.onGainXp(scaledXp);
       const sourceKind: LootSourceKind = e.isBoss ? "boss" : "enemy";
       lootHandledByServer = Boolean(
         getMapSourceLootTable(mapId, sourceKind, e.defId) &&
@@ -3719,7 +3799,7 @@ export class CombatSystem {
           });
           ctx.onPityCountersUpdated?.(outcome.pityCounters);
           if (outcome.goldBonus > 0) {
-            ctx.spawner.spawnGoldLoot(e.x, e.y, outcome.goldBonus);
+            ctx.spawner.spawnGoldLoot(e.x, e.y, Math.max(1, Math.round(outcome.goldBonus * goldScale)));
           }
           for (const d of outcome.drops) {
             ctx.spawner.spawnItemLoot(e.x, e.y, d.itemId, d.qty, d.enhanceLevel);
@@ -3746,8 +3826,8 @@ export class CombatSystem {
           }
         } else {
           const [gMin, gMax] = edef.gold;
-          const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
-          ctx.spawner.spawnGoldLoot(e.x, e.y, gold);
+          const rawGold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
+          ctx.spawner.spawnGoldLoot(e.x, e.y, Math.max(1, Math.round(rawGold * goldScale)));
 
           const fallbackMapId = e.biome === "town" ? undefined : mapId === "town" ? undefined : mapId;
           const drops = rollEnemyDropTable(e.defId, fallbackMapId);
@@ -4657,6 +4737,7 @@ export class CombatSystem {
       if (e.enrageBuffTime > 0) e.enrageBuffTime = Math.max(0, e.enrageBuffTime - dt);
       if (e.guardTime > 0) e.guardTime = Math.max(0, e.guardTime - dt);
       if (e.dashTime > 0) e.dashTime = Math.max(0, e.dashTime - dt);
+      if (e.aggroLockTimer && e.aggroLockTimer > 0) e.aggroLockTimer = Math.max(0, e.aggroLockTimer - dt);
       if (e.counterCooldown && e.counterCooldown > 0) {
         e.counterCooldown = Math.max(0, e.counterCooldown - dt);
       }
@@ -4693,7 +4774,8 @@ export class CombatSystem {
                 angle,
                 profile.range,
                 profile.halfCone,
-                profile.damageMult
+                profile.damageMult,
+                "counter"
               );
               if (player.hp < hpBefore) {
                 ctx.addShake(2.4);
@@ -4776,29 +4858,57 @@ export class CombatSystem {
         continue;
       }
 
-      // Multi-player target selection (Host + up to 3 Co-op Guests, with Prism Knight shield threat pull!)
-      let tgtX = player.x;
-      let tgtY = player.y;
-      let tgtInTown = playerInTown;
-      let distToPlayer = Math.hypot(player.x - e.x, player.y - e.y);
-      let bestThreatScore = playerInTown ? 99999 : distToPlayer - (player.shieldTime > 0 ? 40 : 0);
-
+      // Multi-player target selection (Host + up to 3 Co-op Guests, with Prism Knight shield threat pull & 1.2s aggro lock)
+      const candidates: Array<{ id: string; x: number; y: number; d: number; shieldGuard: boolean }> = [];
+      if (!playerInTown) {
+        candidates.push({
+          id: "__host__",
+          x: player.x,
+          y: player.y,
+          d: Math.hypot(player.x - e.x, player.y - e.y),
+          shieldGuard: player.shieldTime > 0,
+        });
+      }
       if (ctx.coopTargets && ctx.coopTargets.length > 0) {
         for (const ct of ctx.coopTargets) {
           if (ct.hp <= 0) continue;
           const inTown = Boolean(ctx.safeZone) || world.isInSafeTown(ct.x, ct.y);
           if (inTown) continue;
-          const d = Math.hypot(ct.x - e.x, ct.y - e.y);
-          const score = d - (ct.shieldGuard ? 40 : 0);
-          if (score < bestThreatScore) {
-            bestThreatScore = score;
-            tgtX = ct.x;
-            tgtY = ct.y;
-            tgtInTown = false;
-            distToPlayer = d;
-          }
+          candidates.push({
+            id: ct.id,
+            x: ct.x,
+            y: ct.y,
+            d: Math.hypot(ct.x - e.x, ct.y - e.y),
+            shieldGuard: Boolean(ct.shieldGuard),
+          });
         }
       }
+
+      const edefCheck = ENEMIES[e.defId];
+      const maxFocusDist = (edefCheck?.leashRadius ?? 220) + 60;
+      let chosen = candidates.find(
+        (c) => c.id === e.aggroTargetId && (e.aggroLockTimer ?? 0) > 0 && c.d <= maxFocusDist
+      );
+      if (!chosen && candidates.length > 0) {
+        let bestScore = Infinity;
+        for (const c of candidates) {
+          const score = c.d - (c.shieldGuard ? 40 : 0) - (c.id === e.aggroTargetId ? 18 : 0);
+          if (score < bestScore) {
+            bestScore = score;
+            chosen = c;
+          }
+        }
+        if (chosen && chosen.id !== e.aggroTargetId) {
+          e.aggroTargetId = chosen.id;
+          e.aggroLockTimer = 1.2;
+        }
+      }
+
+      const tgtX = chosen ? chosen.x : player.x;
+      const tgtY = chosen ? chosen.y : player.y;
+      const tgtInTown = !chosen;
+      const distToPlayer = chosen ? chosen.d : Math.hypot(player.x - e.x, player.y - e.y);
+      const localPlayerDist = Math.hypot(player.x - e.x, player.y - e.y);
 
       const distToHome = Math.hypot(e.homeX - e.x, e.homeY - e.y);
 
@@ -4962,9 +5072,9 @@ export class CombatSystem {
         }
       }
 
-      // Contact damage (with Chroma Dodge grace check!)
+      // Contact damage against Host player (Guests compute local contact damage independently)
       const contactDist = player.perfectDashWindow > 0 ? e.radius + player.radius + 5 : e.radius + player.radius;
-      if (distToPlayer <= contactDist) {
+      if (!playerInTown && localPlayerDist <= contactDist) {
         this.damagePlayer(ctx, e.atk, e.x, e.y, false, e.level);
       }
     }
@@ -5023,18 +5133,40 @@ export class CombatSystem {
     aimAngle: number,
     range: number,
     halfCone: number,
-    mult: number
+    mult: number,
+    strikeKind: "cone" | "line" | "counter" = "cone"
   ) {
-    const { player } = ctx;
-    const dx = player.x - e.x;
-    const dy = player.y - e.y;
-    const d = Math.hypot(dx, dy);
-    if (d > range + player.radius) return;
-    let diff = Math.atan2(dy, dx) - aimAngle;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    if (Math.abs(diff) <= halfCone || d <= 16) {
-      this.damagePlayer(ctx, Math.round(e.atk * mult), e.x, e.y, false, e.level);
+    const { player, world } = ctx;
+    const hitDamage = Math.round(e.atk * mult);
+    const inCone = (px: number, py: number, pr: number) => {
+      const dx = px - e.x;
+      const dy = py - e.y;
+      const d = Math.hypot(dx, dy);
+      if (d > range + pr) return false;
+      let diff = Math.atan2(dy, dx) - aimAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      return Math.abs(diff) <= halfCone || d <= 16;
+    };
+    if (inCone(player.x, player.y, player.radius)) {
+      this.damagePlayer(ctx, hitDamage, e.x, e.y, false, e.level);
+    }
+    if (ctx.coopTargets && ctx.onCoopEnemyDirectStrike) {
+      for (const ct of ctx.coopTargets) {
+        if (ct.hp <= 0) continue;
+        if (Boolean(ctx.safeZone) || world.isInSafeTown(ct.x, ct.y)) continue;
+        if (inCone(ct.x, ct.y, player.radius)) {
+          ctx.onCoopEnemyDirectStrike({
+            targetId: ct.id,
+            enemyUid: e.uid,
+            damage: hitDamage,
+            kind: strikeKind,
+            x: e.x,
+            y: e.y,
+            angle: aimAngle,
+          });
+        }
+      }
     }
   }
 
@@ -5046,15 +5178,36 @@ export class CombatSystem {
     halfWidth: number,
     mult: number
   ) {
-    const { player } = ctx;
-    const rx = player.x - e.x;
-    const ry = player.y - e.y;
+    const { player, world } = ctx;
+    const hitDamage = Math.round(e.atk * mult);
     const dirX = Math.cos(aimAngle);
     const dirY = Math.sin(aimAngle);
-    const along = rx * dirX + ry * dirY;
-    const perp = Math.abs(rx * -dirY + ry * dirX);
-    if (along >= 0 && along <= length && perp <= halfWidth + player.radius) {
-      this.damagePlayer(ctx, Math.round(e.atk * mult), e.x, e.y, false, e.level);
+    const inLine = (px: number, py: number, pr: number) => {
+      const rx = px - e.x;
+      const ry = py - e.y;
+      const along = rx * dirX + ry * dirY;
+      const perp = Math.abs(rx * -dirY + ry * dirX);
+      return along >= 0 && along <= length && perp <= halfWidth + pr;
+    };
+    if (inLine(player.x, player.y, player.radius)) {
+      this.damagePlayer(ctx, hitDamage, e.x, e.y, false, e.level);
+    }
+    if (ctx.coopTargets && ctx.onCoopEnemyDirectStrike) {
+      for (const ct of ctx.coopTargets) {
+        if (ct.hp <= 0) continue;
+        if (Boolean(ctx.safeZone) || world.isInSafeTown(ct.x, ct.y)) continue;
+        if (inLine(ct.x, ct.y, player.radius)) {
+          ctx.onCoopEnemyDirectStrike({
+            targetId: ct.id,
+            enemyUid: e.uid,
+            damage: hitDamage,
+            kind: "line",
+            x: e.x,
+            y: e.y,
+            angle: aimAngle,
+          });
+        }
+      }
     }
   }
 

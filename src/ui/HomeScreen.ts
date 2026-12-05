@@ -602,9 +602,17 @@ export class HomeScreenUI {
       if (servers.some((server) => server.id === previous && server.status !== "full" && server.status !== "maintenance")) {
         this.serverSelect.value = previous;
       }
-      this.serverStatus.textContent = servers.length
-        ? "Chọn máy chủ (tối đa 50 người) rồi tiếp tục tới màn hình chọn Class."
-        : "Chưa có máy chủ công cộng khả dụng.";
+      if (this.currentAccount) {
+        this.serverStatus.textContent = servers.length
+          ? "Chọn máy chủ (tối đa 50 người) rồi tiếp tục tới màn hình chọn Class."
+          : "Chưa có máy chủ công cộng khả dụng.";
+        this.serverStatus.style.color = "#bdc9df";
+      } else {
+        this.serverStatus.textContent = servers.length
+          ? "Đang xem danh sách máy chủ công cộng. Đăng nhập để vào thế giới chung, hoặc dùng CHƠI NGAY → [P] Co-op không cần đăng nhập."
+          : "Chưa có máy chủ công cộng khả dụng. Bạn vẫn có thể chơi Khách & lập phòng Co-op [P].";
+        this.serverStatus.style.color = "#ffcc66";
+      }
     } catch (error) {
       this.serverStatus.textContent = error instanceof Error
         ? `Không tải được danh sách máy chủ: ${error.message}`
@@ -626,15 +634,18 @@ export class HomeScreenUI {
   }
 
   private _focusServerPanel() {
-    if (!this.currentAccount) {
-      this.accountStatusEl.textContent = "Hãy đăng nhập tài khoản trước, sau đó chọn máy chủ để tiếp tục.";
-      this.accountStatusEl.style.color = "#ffcc66";
-      this.accountEmailInput.focus();
-      return;
-    }
     this.serverPanel.classList.remove("hidden");
     this.serverPanel.scrollIntoView({ behavior: "smooth", block: "center" });
     void this._loadServers();
+    if (!this.currentAccount) {
+      this.accountStatusEl.textContent =
+        "Chế độ Khách: bạn có thể xem trạng thái máy chủ hoặc vào game dùng phòng Co-op [P]. Đăng nhập để kết nối máy chủ công cộng.";
+      this.accountStatusEl.style.color = "#ffcc66";
+      this.serverStatus.textContent =
+        "Đăng nhập để kết nối máy chủ công cộng (tối đa 50 người), hoặc nhấn CHƠI NGAY và mở [P] Co-op.";
+      this.serverStatus.style.color = "#ffcc66";
+      return;
+    }
     this.serverSelect.focus();
   }
 

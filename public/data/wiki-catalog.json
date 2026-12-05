@@ -3275,7 +3275,7 @@
       "pigmentElement": null,
       "exclusiveToMaps": [],
       "sellPrice": 36,
-      "buyPrice": 92,
+      "buyPrice": 160,
       "dismantleShards": 2,
       "baseStats": {
         "atk": 11,
@@ -3403,7 +3403,7 @@
         {
           "kind": "shop",
           "label": "Cửa Tiệm Thương Nhân Mira (Thị Trấn)",
-          "goldCost": 92
+          "goldCost": 160
         },
         {
           "kind": "quest",
@@ -3460,7 +3460,7 @@
       "pigmentElement": null,
       "exclusiveToMaps": [],
       "sellPrice": 35,
-      "buyPrice": 90,
+      "buyPrice": 160,
       "dismantleShards": 2,
       "baseStats": {
         "atk": 12,
@@ -3570,7 +3570,7 @@
         {
           "kind": "shop",
           "label": "Cửa Tiệm Thương Nhân Mira (Thị Trấn)",
-          "goldCost": 90
+          "goldCost": 160
         },
         {
           "kind": "quest",
@@ -3627,7 +3627,7 @@
       "pigmentElement": null,
       "exclusiveToMaps": [],
       "sellPrice": 36,
-      "buyPrice": 92,
+      "buyPrice": 160,
       "dismantleShards": 2,
       "baseStats": {
         "atk": 13,
@@ -3773,7 +3773,7 @@
         {
           "kind": "shop",
           "label": "Cửa Tiệm Thương Nhân Mira (Thị Trấn)",
-          "goldCost": 92
+          "goldCost": 160
         },
         {
           "kind": "quest",
@@ -3830,7 +3830,7 @@
       "pigmentElement": null,
       "exclusiveToMaps": [],
       "sellPrice": 36,
-      "buyPrice": 92,
+      "buyPrice": 160,
       "dismantleShards": 2,
       "baseStats": {
         "atk": 12,
@@ -3941,7 +3941,7 @@
         {
           "kind": "shop",
           "label": "Cửa Tiệm Thương Nhân Mira (Thị Trấn)",
-          "goldCost": 92
+          "goldCost": 160
         },
         {
           "kind": "quest",
@@ -91756,8 +91756,8 @@
         "atk": 10,
         "def": 2,
         "spd": 112,
-        "crit": 22,
-        "critMult": 2.1,
+        "crit": 16,
+        "critMult": 1.95,
         "atkCooldown": 0.22,
         "skillCooldown": 4.8,
         "dashCooldown": 1.15
@@ -92032,12 +92032,12 @@
       "secondary": "#ffe066",
       "baseStats": {
         "hp": 98,
-        "atk": 10,
+        "atk": 12,
         "def": 2,
         "spd": 98,
         "crit": 11,
         "critMult": 1.8,
-        "atkCooldown": 0.25,
+        "atkCooldown": 0.22,
         "skillCooldown": 5.5,
         "dashCooldown": 1.45
       },

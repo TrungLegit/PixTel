@@ -162,6 +162,7 @@ import { runPhase6LiveSeoTests } from "./phase6LiveSeoTests";
 import { runPhase6WikiTests } from "./phase6WikiTests";
 import { runRedesignFontTests } from "./redesignFontTests";
 import { runProgressiveMapNpcTests } from "./progressiveMapNpcTests";
+import { runCoopBalancePatchTests } from "./coopBalancePatchTests";
 import { InMemoryPlayerDataRepository } from "../server/inMemoryRepository";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
@@ -2867,8 +2868,8 @@ runTest("Auto-Sell Low-Rarity Gear, 4-Tier Backpack Upgrades (40->80 Slots) & Pe
   // 2. 4-Tier Backpack Upgrades expanding Bag Capacity from 40 -> 80 slots!
   assert.equal(BACKPACK_UPGRADES.length, 4);
   assert.equal(inv.bagCapacity, 40);
-  inv.gold = 100;
-  assert.equal(inv.buyNextBackpackUpgrade().ok, false, "Cannot buy Backpack Tier 1 without 250G");
+  inv.gold = 379;
+  assert.equal(inv.buyNextBackpackUpgrade().ok, false, "Cannot buy Backpack Tier 1 without 380G");
 
   inv.gold = 10000;
   for (let t = 1; t <= 4; t++) {
@@ -8279,6 +8280,11 @@ async function runAsyncSuitesAndPrint() {
   // Suite 37: Wave 4 16-Bit UI/HUD Overhaul, Vietnamese font.js, Hierarchical Rigs & 27-Species Atlas
   {
     runWave4UiAndRigTests(results);
+  }
+
+  // Suite 38: 4-Player Co-op Sync & Balance Patch Regression
+  {
+    await runCoopBalancePatchTests(results);
   }
 
   console.log("\n========================================================");

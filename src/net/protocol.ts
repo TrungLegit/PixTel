@@ -99,7 +99,81 @@ export interface PlayerNetSnapshot {
   buffActive: boolean;
   chargePct: number;
   walkTime: number;
+  atk?: number;
+  elementBonus?: number;
+  weaponTier?: number;
+  droneActive?: boolean;
+  cloneActive?: boolean;
+  turrets?: TurretNetSnapshot[];
   equip: Record<EquipSlot, CompactEquipSlot | null>;
+}
+
+export interface TurretNetSnapshot {
+  uid: number;
+  x: number;
+  y: number;
+  age: number;
+  maxLife: number;
+  kind?: "turret" | "prism_turret";
+}
+
+export interface EnemyProjectileNetSnapshot {
+  uid: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  radius: number;
+  damage: number;
+  life: number;
+  maxLife: number;
+  preset: string;
+  element?: ElementType;
+  spawnHazardOnHit?: "moss_pool" | "volt_snare";
+  hazardDamage?: number;
+}
+
+export interface HazardNetSnapshot {
+  uid: number;
+  owner: "player" | "enemy";
+  kind:
+    | "vortex"
+    | "meteor"
+    | "afterimage"
+    | "acid_pool"
+    | "moss_pool"
+    | "null_frost"
+    | "chroma_bloom"
+    | "flame_trail"
+    | "bleach_zone"
+    | "skyfall_crystal"
+    | "boss_cone"
+    | "boss_slam"
+    | "boss_thorns"
+    | "boss_erase"
+    | "boss_cross"
+    | "boss_rot_cross"
+    | "tempest_sigil"
+    | "quantum_mine"
+    | "pollen_vortex"
+    | "volt_snare"
+    | "parallel_beam"
+    | "chrono_ring"
+    | "stasis_implosion";
+  x: number;
+  y: number;
+  radius: number;
+  delay: number;
+  age: number;
+  maxLife: number;
+  tickTimer: number;
+  damage: number;
+  angle?: number;
+  vfxPreset?: string;
+  liveVfx?: { modId: string; mode?: string; offsetY?: number; startTime?: number };
+  knockback?: number;
+  triggered: boolean;
 }
 
 export interface EnemyNetSnapshot {
@@ -109,8 +183,12 @@ export interface EnemyNetSnapshot {
   biome: BiomeId;
   x: number;
   y: number;
+  homeX?: number;
+  homeY?: number;
   hp: number;
   maxHp: number;
+  atk?: number;
+  def?: number;
   bleachShield: number;
   maxBleachShield: number;
   facing: 1 | -1;
@@ -185,7 +263,28 @@ export type NetGamePacket =
       mapId?: MapId;
       enemies: EnemyNetSnapshot[];
       totems: TotemNetSnapshot[];
+      enemyProjectiles?: EnemyProjectileNetSnapshot[];
+      hazards?: HazardNetSnapshot[];
       bossLock: ActiveBossLock | null;
+    }
+  | {
+      type: "damage_ack";
+      enemyUid: number;
+      dmg: number;
+      crit: boolean;
+      element?: ElementType;
+      x: number;
+      y: number;
+    }
+  | {
+      type: "enemy_direct_strike";
+      targetId: string;
+      enemyUid: number;
+      damage: number;
+      kind: "cone" | "line" | "counter";
+      x: number;
+      y: number;
+      angle: number;
     }
   | {
       type: "hit_enemy";

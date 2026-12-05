@@ -206,6 +206,8 @@ export interface EnemyEntity {
   isSummonedMinion?: boolean;
 
   state: "patrol" | "aggro" | "leash";
+  aggroTargetId?: string;
+  aggroLockTimer?: number;
   patrolTargetX: number;
   patrolTargetY: number;
   patrolWait: number;

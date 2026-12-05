@@ -3,7 +3,7 @@ import { getBossCutsceneId, type StoryCutsceneId } from "./data/cutscenes";
 import { ELEMENT_META, normalizeElement } from "./data/elements";
 import { ENEMIES } from "./data/enemies";
 import { STARTER_WEAPON_BY_CLASS } from "./data/equipments";
-import { CONSUMABLE_GROUP_LABELS, ITEMS, RARITY_INFO, createItemInstance } from "./data/items";
+import { CONSUMABLE_GROUP_LABELS, ITEMS, RARITY_INFO, createItemInstance, getItemTier } from "./data/items";
 import {
   derivePlayerLuckRating,
   getMapSourceLootTable,
@@ -116,7 +116,7 @@ import { QuestSystem } from "./systems/questSystem";
 import { ForgeSystem } from "./systems/forgeSystem";
 import { GachaSystem } from "./systems/gachaSystem";
 import { SaveSystem } from "./systems/saveSystem";
-import { CombatSystem, type CombatContext } from "./systems/combat";
+import { CombatSystem, computeCoopXpMultiplier, type CombatContext } from "./systems/combat";
 import { CoopClient, type WebSocketFactory } from "./net/coopClient";
 import type { AccessTokenProvider } from "./net/cloudSaveClient";
 import { LootClient } from "./net/lootClient";
@@ -134,10 +134,13 @@ import {
 import type {
   CompactEquipSlot,
   EnemyNetSnapshot,
+  EnemyProjectileNetSnapshot,
   GatewayChatMessage,
   GameServerSummary,
+  HazardNetSnapshot,
   NetGamePacket,
   PlayerNetSnapshot,
+  TurretNetSnapshot,
   WsServerToClientMsg,
 } from "./net/protocol";
 import { BEGINNER_PRACTICE_STEPS } from "./data/tutorialSteps";
@@ -309,6 +312,8 @@ export class PixTelOpenWorldGame {
   // Phase 2 Co-op sync timers
   private netPlayerTimer = 0;
   private netWorldTimer = 0;
+  private netWorldSyncTick = 0;
+  private lastCoopMapLockWarn = 0;
   private gatewayPresenceTimer = 0;
   private _coopMapTransitioning = false;
   private readonly reviveCooldowns = new Map<string, number>();
@@ -364,8 +369,31 @@ export class PixTelOpenWorldGame {
         onPeerLeft: (peerId) => {
           const gone = this.remotePlayers.get(peerId);
           this.remotePlayers.delete(peerId);
+          const promotedToHost = this.coop.isHost && Boolean(gone?.snap.isHost);
+          for (const rp of this.remotePlayers.values()) {
+            rp.snap.isHost = rp.snap.id === this.coop.hostId;
+          }
+          if (this.coop.isHost) {
+            for (const camp of this.spawner.camps) {
+              const hasAlive = this.spawner.enemies.some((e) => e.campId === camp.def.id);
+              const hasBoss = camp.def.enemies.some((entry) => ENEMIES[entry.typeId]?.isBoss);
+              if (!hasAlive && !hasBoss && !camp.waitingRespawn) {
+                camp.waitingRespawn = true;
+                camp.respawnTimer = Math.min(
+                  camp.respawnTimer || camp.def.respawnSec,
+                  camp.def.respawnSec
+                );
+              }
+            }
+            this.spawner.setCoopPartySize(this.getSameMapPartySize());
+          }
           if (gone) {
-            this.ui.onToast(`👋 ${gone.snap.name} đã rời tổ đội.`, "warn");
+            this.ui.onToast(
+              promotedToHost
+                ? `👑 Chủ phòng ${gone.snap.name} đã rời đi — bạn đã tiếp quản quyền Chủ Phòng Co-op!`
+                : `👋 ${gone.snap.name} đã rời tổ đội.`,
+              promotedToHost ? "epic" : "warn"
+            );
           }
           this.ui.onHudUpdate();
         },
@@ -1661,11 +1689,78 @@ export class PixTelOpenWorldGame {
     return joined;
   }
 
+  private _isSameWorldInstance(otherMapId?: MapId): boolean {
+    if (!otherMapId) return true;
+    const otherWorldId = isExpansionMapId(otherMapId) ? otherMapId : null;
+    return otherWorldId === this.world.mapId;
+  }
+
+  getSameMapPartySize(): number {
+    if (!this.coop.isConnected) return 1;
+    let count = 1;
+    for (const rp of this.remotePlayers.values()) {
+      if (this._isSameWorldInstance(rp.snap.mapId)) {
+        count++;
+      }
+    }
+    return Math.max(1, Math.min(4, count));
+  }
+
+  private _canCoopFollowOrTeleportToMap(
+    targetMapId: MapId,
+    strictPortalUnlock = false
+  ): { ok: true } | { ok: false; reason: string } {
+    if (!Object.prototype.hasOwnProperty.call(MAP_CATALOG, targetMapId)) {
+      return { ok: false, reason: "Bản đồ không hợp lệ." };
+    }
+    if (!canEnterMap(targetMapId, this.player.level)) {
+      return {
+        ok: false,
+        reason: getMapEntryWarning(targetMapId, this.player.level) ?? "Chưa đủ cấp để vào khu vực này.",
+      };
+    }
+    if (targetMapId === "dungeon_sanctum") {
+      const access = evaluatePortalAccess({
+        portalId: PORTAL_UNLOCK_RULES.town_to_dungeon.portalId,
+        playerLevel: this.player.level,
+        gold: this.inv.gold,
+        stats: {
+          atk: this.player.atk,
+          mag: this.player.mag,
+          def: this.player.def,
+          maxHp: this.player.maxHp,
+        },
+        unlockedPortalIds: this.unlockedPortalIds,
+        defeatedBossIds: this.defeatedBossIds,
+        getItemCount: (id) => this.inv.countItem(id),
+      });
+      if (!access.allowed) {
+        return {
+          ok: false,
+          reason: `Cổng Thánh Điện chưa mở: ${access.missingReasons.slice(0, 3).join(" · ")}`,
+        };
+      }
+    }
+    if (strictPortalUnlock && targetMapId !== this.currentMapId) {
+      const unlockedByPortal = Object.values(PORTAL_UNLOCK_RULES).some(
+        (rule) => rule.toMapId === targetMapId && this.unlockedPortalIds.has(rule.portalId)
+      );
+      if (!this.discoveredMapIds.has(targetMapId) && !unlockedByPortal) {
+        return {
+          ok: false,
+          reason: `Bạn chưa mở phong ấn cổng vào ${MAP_CATALOG[targetMapId].name}!`,
+        };
+      }
+    }
+    return { ok: true };
+  }
+
   leaveCoopSession() {
     if (this.player.downed) this._respawnPlayerAfterDefeat();
     this.coop.disconnect();
     this.remotePlayers.clear();
     this.reviveCooldowns.clear();
+    this.spawner.setCoopPartySize(1);
     this.ui.onToast("Đã rời phòng Co-op và quay về chế độ Đơn.", "info");
     this.ui.onHudUpdate();
   }
@@ -1677,9 +1772,40 @@ export class PixTelOpenWorldGame {
     }
     const target = this.remotePlayers.get(peerId);
     if (!target) return;
-    this.player.x = target.snap.x + 14;
-    this.player.y = target.snap.y + 6;
-    this._syncMapState();
+    const targetMapId = target.snap.mapId ?? this.currentMapId;
+    const gate = this._canCoopFollowOrTeleportToMap(targetMapId, true);
+    if (!gate.ok) {
+      sfx.playForgeFail();
+      this.ui.onToast(`🔒 ${gate.reason}`, "warn");
+      return;
+    }
+    if (targetMapId !== this.currentMapId) {
+      const expMap = isExpansionMapId(targetMapId) ? EXPANSION_MAPS[targetMapId] : null;
+      if (expMap) {
+        this.openedChestsByMap.set(this.currentMapId, new Set(this.spawner.getOpenedChestIds()));
+        this.world = new WorldMap(expMap.id);
+        this.spawner.reset(
+          Array.from(this.openedChestsByMap.get(targetMapId) ?? []),
+          Array.from(this.colorSys.unlockedWaypoints),
+          targetMapId,
+          this.defeatedBossIds,
+          this.dungeonChallengeTier
+        );
+      } else if (this.world.mapId) {
+        this.world = new WorldMap();
+        this.spawner.reset(
+          Array.from(this.openedChestsByMap.get(targetMapId) ?? []),
+          Array.from(this.colorSys.unlockedWaypoints),
+          targetMapId,
+          this.defeatedBossIds,
+          this.dungeonChallengeTier
+        );
+      }
+    }
+    const spot = this._findSafeWalkableSpot(target.snap.x + 14, target.snap.y + 6, target.snap.x, target.snap.y);
+    this.player.x = spot.x;
+    this.player.y = spot.y;
+    this._syncMapState(false);
     this._snapCamera();
     sfx.playWaypoint();
     this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
@@ -1769,6 +1895,17 @@ export class PixTelOpenWorldGame {
       this.activeTrial !== null ||
       this.spawner.enemies.some((e) => e.hp > 0 && e.state === "aggro");
 
+    const wpnInst = this.inv.getValidEquippedWeapon(p.classId);
+    const wpnDef = wpnInst ? ITEMS[wpnInst.defId] : undefined;
+    const weaponTier = wpnDef ? getItemTier(wpnDef) : 1;
+    const turrets: TurretNetSnapshot[] = this.turrets.slice(0, 6).map((t) => ({
+      uid: t.uid,
+      x: Math.round(t.x * 10) / 10,
+      y: Math.round(t.y * 10) / 10,
+      age: Math.round((t.maxLife - t.life) * 100) / 100,
+      maxLife: t.maxLife,
+    }));
+
     return {
       id: this.coop.localId,
       name: this.coop.playerName,
@@ -1800,21 +1937,29 @@ export class PixTelOpenWorldGame {
       buffActive: p.atkBuffTime > 0,
       chargePct: p.charging ? Math.min(1, p.chargeTime / reqCharge) : 0,
       walkTime: Math.round(p.walkTime * 100) / 100,
+      atk: p.atk,
+      elementBonus: p.elementBonus,
+      weaponTier,
+      droneActive: p.droneTime > 0,
+      cloneActive: p.cloneTime > 0,
+      ...(turrets.length > 0 ? { turrets } : {}),
       equip,
     };
   }
 
-  private _buildEnemySnapshots(): EnemyNetSnapshot[] {
+  private _buildEnemySnapshots(fullSync = false): EnemyNetSnapshot[] {
     const out: EnemyNetSnapshot[] = [];
     for (const e of this.spawner.enemies) {
       if (e.hp <= 0) continue;
-      // Always sync Bosses, aggro/leashing mobs, or mobs within 420px of any party member!
-      let relevant = e.isBoss || e.state !== "patrol" || e.hp < e.maxHp || e.element !== null;
+      // On periodic full sync (16th tick), emit every living mob; otherwise cull idle distant patrols >420px
+      let relevant =
+        fullSync || e.isBoss || e.state !== "patrol" || e.hp < e.maxHp || e.element !== null;
       if (!relevant) {
         if (Math.hypot(e.x - this.player.x, e.y - this.player.y) <= 420) {
           relevant = true;
         } else {
           for (const rp of this.remotePlayers.values()) {
+            if (!this._isSameWorldInstance(rp.snap.mapId)) continue;
             if (Math.hypot(e.x - rp.snap.x, e.y - rp.snap.y) <= 420) {
               relevant = true;
               break;
@@ -1831,8 +1976,12 @@ export class PixTelOpenWorldGame {
         biome: e.biome,
         x: Math.round(e.x * 10) / 10,
         y: Math.round(e.y * 10) / 10,
+        homeX: Math.round(e.homeX * 10) / 10,
+        homeY: Math.round(e.homeY * 10) / 10,
         hp: Math.ceil(e.hp),
         maxHp: e.maxHp,
+        atk: e.atk,
+        def: e.def,
         bleachShield: Math.ceil(e.bleachShield),
         maxBleachShield: e.maxBleachShield,
         facing: e.facing < 0 ? -1 : 1,
@@ -1862,6 +2011,58 @@ export class PixTelOpenWorldGame {
     return out;
   }
 
+  private _buildEnemyProjectileSnapshots(): EnemyProjectileNetSnapshot[] {
+    const out: EnemyProjectileNetSnapshot[] = [];
+    for (const pr of this.projectiles) {
+      if (pr.owner !== "enemy") continue;
+      out.push({
+        uid: pr.uid,
+        x: Math.round(pr.x * 10) / 10,
+        y: Math.round(pr.y * 10) / 10,
+        vx: Math.round(pr.vx),
+        vy: Math.round(pr.vy),
+        angle: Math.round(pr.angle * 100) / 100,
+        radius: pr.radius,
+        damage: pr.damage,
+        life: Math.round(pr.life * 100) / 100,
+        maxLife: pr.maxLife,
+        preset: pr.preset,
+        ...(pr.element ? { element: pr.element } : {}),
+        ...(pr.spawnHazardOnHit ? { spawnHazardOnHit: pr.spawnHazardOnHit } : {}),
+        ...(pr.hazardDamage !== undefined ? { hazardDamage: pr.hazardDamage } : {}),
+      });
+      if (out.length >= 48) break;
+    }
+    return out;
+  }
+
+  private _buildHazardSnapshots(): HazardNetSnapshot[] {
+    const out: HazardNetSnapshot[] = [];
+    for (const h of this.hazards) {
+      if (h.owner !== "enemy") continue;
+      out.push({
+        uid: h.uid,
+        owner: h.owner,
+        kind: h.kind,
+        x: Math.round(h.x * 10) / 10,
+        y: Math.round(h.y * 10) / 10,
+        radius: h.radius,
+        delay: h.delay,
+        age: Math.round(h.age * 100) / 100,
+        maxLife: h.maxLife,
+        tickTimer: Math.round(h.tickTimer * 100) / 100,
+        damage: h.damage,
+        ...(h.angle !== undefined ? { angle: Math.round(h.angle * 100) / 100 } : {}),
+        ...(h.vfxPreset ? { vfxPreset: h.vfxPreset } : {}),
+        ...(h.liveVfx ? { liveVfx: h.liveVfx } : {}),
+        ...(h.knockback !== undefined ? { knockback: h.knockback } : {}),
+        triggered: h.triggered,
+      });
+      if (out.length >= 48) break;
+    }
+    return out;
+  }
+
   private _sendWelcomeSnapshot(targetId?: string) {
     if (!this.coop.isHost) return;
     const allPlayers: PlayerNetSnapshot[] = [
@@ -1877,7 +2078,7 @@ export class PixTelOpenWorldGame {
         waypoints: Array.from(this.colorSys.unlockedWaypoints),
         openedChests: this.spawner.getOpenedChestIds(),
         players: allPlayers,
-        enemies: this._buildEnemySnapshots(),
+        enemies: this._buildEnemySnapshots(true),
         totems: this.spawner.arenaTotems.map((t) => ({
           uid: t.uid,
           element: t.element,
@@ -1928,6 +2129,14 @@ export class PixTelOpenWorldGame {
     if (!this.coop.isConnected || this.coop.isHost || this._coopMapTransitioning) return false;
     if (!hostMapId || !Object.prototype.hasOwnProperty.call(MAP_CATALOG, hostMapId)) return false;
     if (hostMapId === this.currentMapId) return false;
+    const gate = this._canCoopFollowOrTeleportToMap(hostMapId, false);
+    if (!gate.ok) {
+      if (this.time - this.lastCoopMapLockWarn > 5.0) {
+        this.lastCoopMapLockWarn = this.time;
+        this.ui.onToast(`🔒 Chưa thể theo Host sang ${MAP_CATALOG[hostMapId].name}: ${gate.reason}`, "warn");
+      }
+      return false;
+    }
     const targetWorldId: ExpansionMapId | null = isExpansionMapId(hostMapId) ? hostMapId : null;
     if (this.world.mapId === targetWorldId) return false;
 
@@ -1963,6 +2172,7 @@ export class PixTelOpenWorldGame {
         this.dungeonChallengeTier
       );
       this.projectiles.length = 0;
+      this.hazards.length = 0;
       this.activeBossLock = null;
       this.player.dashing = 0;
       this.player.respawnWaypointId = respawnWpId;
@@ -1981,8 +2191,7 @@ export class PixTelOpenWorldGame {
       this.player.x = spot.x;
       this.player.y = spot.y;
 
-      this._markMapDiscovered(hostMapId);
-      this._syncMapState();
+      this._syncMapState(false);
       this.colorSys.dirtyMapPixels = true;
       this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
       this._snapCamera();
@@ -2082,7 +2291,9 @@ export class PixTelOpenWorldGame {
   private _applyWorldStateFromHost(
     enemies: EnemyNetSnapshot[],
     totems: { uid: number; element: EnemyNetSnapshot["element"] & string; x: number; y: number; lit: boolean }[],
-    bossLock: ActiveBossLock | null
+    bossLock: ActiveBossLock | null,
+    enemyProjectiles?: EnemyProjectileNetSnapshot[],
+    hazards?: HazardNetSnapshot[]
   ) {
     this.activeBossLock = bossLock;
     const byUid = new Map<number, EnemyEntity>();
@@ -2097,8 +2308,12 @@ export class PixTelOpenWorldGame {
           cur.x = es.x;
           cur.y = es.y;
         }
+        if (es.homeX !== undefined) cur.homeX = es.homeX;
+        if (es.homeY !== undefined) cur.homeY = es.homeY;
         cur.hp = es.hp;
         cur.maxHp = es.maxHp;
+        if (es.atk !== undefined) cur.atk = es.atk;
+        if (es.def !== undefined) cur.def = es.def;
         cur.bleachShield = es.bleachShield;
         cur.maxBleachShield = es.maxBleachShield;
         cur.facing = es.facing;
@@ -2133,8 +2348,8 @@ export class PixTelOpenWorldGame {
           biome: es.biome,
           x: es.x,
           y: es.y,
-          homeX: es.x,
-          homeY: es.y,
+          homeX: es.homeX ?? es.x,
+          homeY: es.homeY ?? es.y,
           vx: 0,
           vy: 0,
           facing: es.facing,
@@ -2142,15 +2357,15 @@ export class PixTelOpenWorldGame {
           radius: edef.radius,
           hp: es.hp,
           maxHp: es.maxHp,
-          atk: edef.atk,
-          def: edef.def,
+          atk: es.atk ?? edef.atk,
+          def: es.def ?? edef.def,
           spd: edef.spd,
           level: edef.level,
           isBoss: !!edef.isBoss,
           isWorldBoss: !!edef.isWorldBoss,
           state: es.state,
-          patrolTargetX: es.x,
-          patrolTargetY: es.y,
+          patrolTargetX: es.homeX ?? es.x,
+          patrolTargetY: es.homeY ?? es.y,
           patrolWait: 1,
           aiTimer: 2,
           specialTimer: 4,
@@ -2204,12 +2419,137 @@ export class PixTelOpenWorldGame {
         hitFlash: 0,
       });
     }
+
+    if (enemyProjectiles !== undefined) {
+      const incomingIds = new Set(enemyProjectiles.map((p) => p.uid));
+      const existingEnemyProj = new Map<number, ProjectileEntity>();
+      for (let i = this.projectiles.length - 1; i >= 0; i--) {
+        const pr = this.projectiles[i];
+        if (pr.owner !== "enemy") continue;
+        if (!incomingIds.has(pr.uid)) {
+          this.projectiles.splice(i, 1);
+        } else {
+          existingEnemyProj.set(pr.uid, pr);
+        }
+      }
+      for (const ps of enemyProjectiles) {
+        const cur = existingEnemyProj.get(ps.uid);
+        if (cur) {
+          if (Math.hypot(ps.x - cur.x, ps.y - cur.y) > 28) {
+            cur.x = ps.x;
+            cur.y = ps.y;
+          } else {
+            cur.x += (ps.x - cur.x) * 0.55;
+            cur.y += (ps.y - cur.y) * 0.55;
+          }
+          cur.vx = ps.vx;
+          cur.vy = ps.vy;
+          cur.angle = ps.angle;
+          cur.life = ps.life;
+          cur.damage = ps.damage;
+        } else {
+          this.projectiles.push({
+            uid: ps.uid,
+            owner: "enemy",
+            x: ps.x,
+            y: ps.y,
+            vx: ps.vx,
+            vy: ps.vy,
+            angle: ps.angle,
+            radius: ps.radius,
+            damage: ps.damage,
+            crit: false,
+            pierce: 0,
+            life: ps.life,
+            maxLife: ps.maxLife,
+            preset: ps.preset,
+            element: ps.element,
+            hitSet: new Set(),
+            spawnHazardOnHit: ps.spawnHazardOnHit,
+            hazardDamage: ps.hazardDamage,
+          });
+        }
+      }
+    }
+
+    if (hazards !== undefined) {
+      const incomingHazardIds = new Set(hazards.map((h) => h.uid));
+      const existingEnemyHazards = new Map<number, HazardEntity>();
+      for (let i = this.hazards.length - 1; i >= 0; i--) {
+        const h = this.hazards[i];
+        if (h.owner !== "enemy") continue;
+        if (!incomingHazardIds.has(h.uid)) {
+          this.hazards.splice(i, 1);
+        } else {
+          existingEnemyHazards.set(h.uid, h);
+        }
+      }
+      for (const hs of hazards) {
+        const cur = existingEnemyHazards.get(hs.uid);
+        if (cur) {
+          cur.x = hs.x;
+          cur.y = hs.y;
+          cur.damage = hs.damage;
+          if (!cur.triggered && hs.age < hs.delay) {
+            cur.age = Math.max(cur.age, hs.age);
+          }
+        } else {
+          const hazard: HazardEntity = {
+            uid: hs.uid,
+            owner: "enemy",
+            kind: hs.kind,
+            x: hs.x,
+            y: hs.y,
+            radius: hs.radius,
+            delay: hs.delay,
+            age: hs.age,
+            maxLife: hs.maxLife,
+            tickTimer: hs.tickTimer,
+            damage: hs.damage,
+            angle: hs.angle,
+            vfxPreset: hs.vfxPreset,
+            liveVfx: hs.liveVfx,
+            knockback: hs.knockback,
+            triggered: hs.triggered,
+          };
+          this.hazards.push(hazard);
+          if (!hs.triggered && hs.delay > 0) {
+            this.vfx.spawnLive("pixtel/boss-telegraph", {
+              x: hs.x,
+              y: hs.y,
+              angle: hs.angle ?? 0,
+              options: {
+                radius: hs.radius,
+                shape:
+                  hs.kind === "boss_cone"
+                    ? "cone"
+                    : hs.kind === "parallel_beam"
+                      ? "line"
+                      : "circle",
+              },
+              priority: 3,
+              maxLife: Math.max(0.15, hs.delay - hs.age),
+            });
+          }
+        }
+      }
+    }
+  }
+
+  private _relayRoomPacketIfWebRtcHost(fromId: string, pkt: NetGamePacket) {
+    if (!this.coop.isHost || this.coop.mode !== "webrtc") return;
+    for (const peerId of this.remotePlayers.keys()) {
+      if (peerId !== fromId) {
+        this.coop.send(pkt, peerId);
+      }
+    }
   }
 
   private _handleNetPacket(fromId: string, pkt: NetGamePacket) {
     if (pkt.type === "hello") {
       this._upsertRemotePlayer(pkt.player);
       if (this.coop.isHost) {
+        this._relayRoomPacketIfWebRtcHost(fromId, pkt);
         this._sendWelcomeSnapshot(fromId);
         this.coop.send({
           type: "party_roster",
@@ -2218,6 +2558,7 @@ export class PixTelOpenWorldGame {
             ...Array.from(this.remotePlayers.values()).map((r) => r.snap),
           ],
         });
+        this.spawner.setCoopPartySize(this.getSameMapPartySize());
         this.ui.onToast(`🤝 ${sanitizePlayerName(pkt.player.name, DEFAULT_HERO_NAME)} đã gia nhập Tổ Đội Co-op!`, "epic");
       }
       this.ui.onHudUpdate();
@@ -2232,25 +2573,32 @@ export class PixTelOpenWorldGame {
       if (!syncedMap) {
         this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
       }
-      // Replace local enemy table cleanly on initial Guest join so UIDs match Host 1:1!
-      this.spawner.enemies.length = 0;
       for (const pl of pkt.players) {
         this._upsertRemotePlayer(pl);
       }
-      this._applyWorldStateFromHost(pkt.enemies, pkt.totems as never, pkt.bossLock);
-      if (!syncedMap && hostSnap && this.world.isInSafeTown(this.player.x, this.player.y)) {
-        this.player.x = hostSnap.x + 16;
-        this.player.y = hostSnap.y + 4;
-        this._syncMapState();
-        this._snapCamera();
+      const sameMapAsHost = this._isSameWorldInstance(welcomeMapId);
+      if (sameMapAsHost) {
+        // Replace local enemy table cleanly on initial Guest join so UIDs match Host 1:1!
+        this.spawner.enemies.length = 0;
+        this.hazards.length = 0;
+        this._applyWorldStateFromHost(pkt.enemies, pkt.totems as never, pkt.bossLock);
+        if (!syncedMap && hostSnap && this.world.isInSafeTown(this.player.x, this.player.y)) {
+          this.player.x = hostSnap.x + 16;
+          this.player.y = hostSnap.y + 4;
+          this._syncMapState(false);
+          this._snapCamera();
+        }
       }
+      this.spawner.setCoopPartySize(this.getSameMapPartySize());
       this.ui.onHudUpdate();
       return;
     }
 
     if (pkt.type === "player_state") {
       this._upsertRemotePlayer(pkt.player);
-      if (!this.coop.isHost && pkt.player.isHost) {
+      if (this.coop.isHost) {
+        this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      } else if (pkt.player.isHost) {
         const syncedMap = this._syncCoopGuestMap(
           pkt.mapId ?? pkt.player.mapId,
           pkt.player.x,
@@ -2293,7 +2641,15 @@ export class PixTelOpenWorldGame {
         if (syncedMap) {
           this.spawner.enemies.length = 0;
         }
-        this._applyWorldStateFromHost(pkt.enemies, pkt.totems as never, pkt.bossLock);
+        if (this._isSameWorldInstance(pkt.mapId)) {
+          this._applyWorldStateFromHost(
+            pkt.enemies,
+            pkt.totems as never,
+            pkt.bossLock,
+            pkt.enemyProjectiles,
+            pkt.hazards
+          );
+        }
         if (syncedMap) {
           this.ui.onHudUpdate();
         }
@@ -2307,28 +2663,68 @@ export class PixTelOpenWorldGame {
       if (!attacker || pkt.attackerId !== fromId) return;
       const target = this.spawner.enemies.find((e) => e.uid === pkt.enemyUid);
       if (!target || target.hp <= 0) return;
-      const savedLv = this.player.level;
-      this.player.level = Math.max(1, attacker.snap.level);
       const hitStyle =
         pkt.hitStyle === "light" || pkt.hitStyle === "heavy" || pkt.hitStyle === "skill"
           ? pkt.hitStyle
           : undefined;
-      try {
-        this.combat.damageEnemy(
-          this._makeCombatContext(),
-          target,
-          pkt.rawDamage,
-          pkt.crit,
-          pkt.hitPreset,
-          pkt.element,
-          pkt.kbX,
-          pkt.kbY,
-          pkt.poiseMult,
-          false,
-          hitStyle
+      const dmgDealt = this.combat.damageEnemy(
+        this._makeCombatContext(),
+        target,
+        pkt.rawDamage,
+        pkt.crit,
+        pkt.hitPreset,
+        pkt.element,
+        pkt.kbX,
+        pkt.kbY,
+        pkt.poiseMult,
+        false,
+        hitStyle,
+        {
+          id: fromId,
+          level: Math.max(1, attacker.snap.level),
+          atk: attacker.snap.atk,
+          elementBonus: attacker.snap.elementBonus,
+          weaponTier: attacker.snap.weaponTier,
+        }
+      );
+      if (dmgDealt > 0) {
+        this.coop.send(
+          {
+            type: "damage_ack",
+            enemyUid: target.uid,
+            dmg: dmgDealt,
+            crit: pkt.crit,
+            element: pkt.element,
+            x: target.x,
+            y: target.y,
+          },
+          fromId
         );
-      } finally {
-        this.player.level = savedLv;
+      }
+      return;
+    }
+
+    if (pkt.type === "damage_ack") {
+      if (!this.coop.isHost) {
+        this.vfx.spawnDamageText(pkt.x, pkt.y - 10, pkt.crit ? `CRIT ${pkt.dmg}!` : `${pkt.dmg}`, {
+          crit: pkt.crit,
+          color: pkt.crit ? "#ffe25a" : "#ffffff",
+        });
+      }
+      return;
+    }
+
+    if (pkt.type === "enemy_direct_strike") {
+      if (!this.coop.isHost && pkt.targetId === this.coop.localId) {
+        const attacker = this.spawner.enemies.find((e) => e.uid === pkt.enemyUid);
+        this.combat.damagePlayer(
+          this._makeCombatContext(),
+          pkt.damage,
+          pkt.x,
+          pkt.y,
+          false,
+          attacker?.level
+        );
       }
       return;
     }
@@ -2345,7 +2741,7 @@ export class PixTelOpenWorldGame {
       if (idx >= 0) this.spawner.enemies.splice(idx, 1);
       if (pkt.defId === "boss_the_eraser") this.spawner.arenaTotems.length = 0;
 
-      // Grant Instanced Kill Loot + 100% XP + Quest credit to Co-op Guest!
+      // Grant Instanced Kill Loot + Co-op scaled XP + Quest credit to Co-op Guest!
       const edef = ENEMIES[pkt.defId];
       this.stats.kills += 1;
       this.vfx.spawnPooled(pkt.isBoss ? "explode-plasma" : "death-poof", { x: pkt.x, y: pkt.y - 6 });
@@ -2353,7 +2749,10 @@ export class PixTelOpenWorldGame {
       this.colorSys.triggerWave(pkt.x, pkt.y, waveR, pkt.isBoss ? 280 : 180);
 
       if (edef) {
-        this.gainXp(edef.xp);
+        const partySize = this.getSameMapPartySize();
+        const scaledXp = Math.max(1, Math.round(edef.xp * computeCoopXpMultiplier(partySize)));
+        const goldScale = !pkt.isBoss && partySize >= 2 ? 0.8 : 1;
+        this.gainXp(scaledXp);
         const sourceKind: LootSourceKind = pkt.isBoss ? "boss" : "enemy";
         const alreadyCleared = pkt.isBoss ? this.defeatedBossIds.has(pkt.defId) : false;
         const restoredBiome = this.colorSys.unlockedWaypoints.size > 0;
@@ -2383,14 +2782,16 @@ export class PixTelOpenWorldGame {
               pityCounters: this.localLootPityCounters,
             });
             this.localLootPityCounters = { ...outcome.pityCounters };
-            if (outcome.goldBonus > 0) this.spawner.spawnGoldLoot(pkt.x, pkt.y, outcome.goldBonus);
+            if (outcome.goldBonus > 0) {
+              this.spawner.spawnGoldLoot(pkt.x, pkt.y, Math.max(1, Math.round(outcome.goldBonus * goldScale)));
+            }
             for (const d of outcome.drops) {
               this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
             }
           } else {
             const [gMin, gMax] = edef.gold;
-            const gold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
-            this.spawner.spawnGoldLoot(pkt.x, pkt.y, gold);
+            const rawGold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
+            this.spawner.spawnGoldLoot(pkt.x, pkt.y, Math.max(1, Math.round(rawGold * goldScale)));
             const drops = rollEnemyDropTable(pkt.defId, this.currentMapId);
             for (const d of drops) {
               this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
@@ -2429,6 +2830,7 @@ export class PixTelOpenWorldGame {
     }
 
     if (pkt.type === "waypoint_unlocked") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
       if (!this.colorSys.unlockedWaypoints.has(pkt.wpId)) {
         this.colorSys.unlockedWaypoints.add(pkt.wpId);
         this._recordChronicle("first_waypoint", false);
@@ -2447,6 +2849,7 @@ export class PixTelOpenWorldGame {
     }
 
     if (pkt.type === "hero_fx") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
       if (pkt.playerId !== this.coop.localId) {
         this.vfx.spawnPooled(pkt.preset, { x: pkt.x, y: pkt.y, angle: pkt.angle });
       }
@@ -2454,6 +2857,7 @@ export class PixTelOpenWorldGame {
     }
 
     if (pkt.type === "ping_beacon") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
       this.vfx.spawnPooled("waypoint-pillar", { x: pkt.x, y: pkt.y });
       this.ui.onToast(`📍 [${sanitizePlayerName(pkt.name, DEFAULT_HERO_NAME)}]: ${pkt.text}`, "epic");
       return;
@@ -2466,6 +2870,7 @@ export class PixTelOpenWorldGame {
     }
 
     if (pkt.type === "chat_message") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
       this.ui.onPartyChat?.(pkt);
     }
   }
@@ -2503,10 +2908,11 @@ export class PixTelOpenWorldGame {
       this.netWorldTimer += dt;
       if (this.netWorldTimer >= 0.062) {
         this.netWorldTimer = 0;
+        this.netWorldSyncTick = (this.netWorldSyncTick + 1) % 16;
         this.coop.send({
           type: "world_state",
           mapId: this.currentMapId,
-          enemies: this._buildEnemySnapshots(),
+          enemies: this._buildEnemySnapshots(this.netWorldSyncTick === 0),
           totems: this.spawner.arenaTotems.map((t) => ({
             uid: t.uid,
             element: t.element,
@@ -2514,6 +2920,8 @@ export class PixTelOpenWorldGame {
             y: t.y,
             lit: t.lit,
           })),
+          enemyProjectiles: this._buildEnemyProjectileSnapshots(),
+          hazards: this._buildHazardSnapshots(),
           bossLock: this.activeBossLock,
         });
       }
@@ -3992,15 +4400,18 @@ export class PixTelOpenWorldGame {
 
   private _makeCombatContext(): CombatContext {
     const isGuest = this.coop.isConnected && !this.coop.isHost;
+    const coopPartySize = this.getSameMapPartySize();
     const coopTargets =
       this.coop.isConnected && this.coop.isHost
-        ? Array.from(this.remotePlayers.values()).map((rp) => ({
-            id: rp.snap.id,
-            x: rp.snap.x,
-            y: rp.snap.y,
-            hp: rp.snap.hp,
-            shieldGuard: rp.snap.shieldGuard,
-          }))
+        ? Array.from(this.remotePlayers.values())
+            .filter((rp) => this._isSameWorldInstance(rp.snap.mapId))
+            .map((rp) => ({
+              id: rp.snap.id,
+              x: rp.snap.x,
+              y: rp.snap.y,
+              hp: rp.snap.hp,
+              shieldGuard: rp.snap.shieldGuard,
+            }))
         : undefined;
 
     return {
@@ -4025,7 +4436,20 @@ export class PixTelOpenWorldGame {
       },
       onRequestAuthoritativeLoot: (req) => this._requestAuthoritativeLoot(req),
       isCoopGuest: isGuest,
+      coopPartySize,
+      suppressOptimisticHitText: isGuest,
       coopTargets,
+      onCoopEnemyDirectStrike: (strike) => {
+        if (this.coop.isConnected && this.coop.isHost) {
+          this.coop.send(
+            {
+              type: "enemy_direct_strike",
+              ...strike,
+            },
+            strike.targetId
+          );
+        }
+      },
       onCoopClientHitEnemy: (hit) => {
         this.coop.send({
           type: "hit_enemy",
@@ -4570,6 +4994,10 @@ export class PixTelOpenWorldGame {
     }
 
     // Combat, Enemies, Spawners, VFX
+    const desiredPartySize = this.coop.isConnected ? this.getSameMapPartySize() : 1;
+    if (this.spawner.getCoopPartySize() !== desiredPartySize) {
+      this.spawner.setCoopPartySize(desiredPartySize);
+    }
     this.combat.update(combatCtx, dt);
     this.spawner.update(dt, p.x, p.y, this.vfx);
     this._updateActiveTrial(dt);
@@ -4653,10 +5081,12 @@ export class PixTelOpenWorldGame {
     this.camY = Math.max(0, Math.min(WORLD_H - VIEW_H, this.player.y - VIEW_H / 2));
   }
 
-  private _syncMapState() {
+  private _syncMapState(markDiscovered = true) {
     this.currentBiome = this.world.getBiomeAtWorld(this.player.x, this.player.y);
     this.currentMapId = this.world.mapId ?? this.currentBiome;
-    this._markMapDiscovered(this.currentMapId);
+    if (markDiscovered) {
+      this._markMapDiscovered(this.currentMapId);
+    }
   }
 
   private _markMapDiscovered(mapId: MapId) {
@@ -5895,9 +6325,29 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Remote Co-op Party Heroes (2-4 Players, Y-sorted with full 5-slot Paper-Doll + Nameplate!)
+    // Remote Co-op Party Heroes (2-4 Players, Y-sorted with full 5-slot Paper-Doll + Summons + Nameplate!)
     for (const rp of [...this.remotePlayers.values(), ...this.publicPlayers.values()]) {
       const rs = rp.snap;
+      if (!this._isSameWorldInstance(rs.mapId)) continue;
+      if (rs.turrets && rs.turrets.length > 0) {
+        for (const rt of rs.turrets) {
+          const tsx = Math.round(rt.x - camX);
+          const tsy = Math.round(rt.y - camY);
+          if (tsx < -24 || tsy < -24 || tsx > VIEW_W + 24 || tsy > VIEW_H + 24) continue;
+          const rtBleached = !this.colorSys.isWorldPosRestored(rt.x, rt.y);
+          drawList.push({
+            y: rt.y,
+            draw: () => {
+              drawPa1Turret(ctx, tsx, tsy + 2, {
+                time: this.time,
+                overclocked: false,
+                hitFlash: false,
+                bleached: rtBleached,
+              });
+            },
+          });
+        }
+      }
       const sx = Math.round(rp.renderX - camX);
       const sy = Math.round(rp.renderY - camY);
       if (sx < -36 || sy < -44 || sx > VIEW_W + 36 || sy > VIEW_H + 44) continue;
@@ -5907,6 +6357,44 @@ export class PixTelOpenWorldGame {
         y: rp.renderY,
         draw: () => {
           const frame = Math.floor(rs.walkTime) % 4;
+          if (rs.cloneActive) {
+            const attackingNow = rs.attackProgress > 0 && rs.animState === "attack";
+            const cloneOffX = attackingNow
+              ? Math.round(Math.cos(rs.aimAngle) * 22)
+              : -rs.facing * 15;
+            const cloneOffY = attackingNow
+              ? Math.round(Math.sin(rs.aimAngle) * 16)
+              : -2 + Math.round(Math.sin(this.time * 10) * 2);
+            const cx = sx + cloneOffX;
+            const cy = sy + cloneOffY;
+            ctx.save();
+            ctx.strokeStyle = "rgba(46, 242, 255, 0.5)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 11);
+            ctx.lineTo(cx, cy - 11);
+            ctx.stroke();
+            ctx.globalAlpha = 0.65;
+            drawPaperDollHero(ctx, {
+              classId: rs.classId,
+              equipment: rp.cachedEquip,
+              x: cx,
+              y: cy,
+              scale: 1,
+              walkFrame: frame,
+              facing: attackingNow ? (cloneOffX >= 0 ? -1 : 1) : rs.facing,
+              facingDir: rs.facingDir,
+              animState: rs.animState,
+              attackKind: rs.attackKind,
+              attackProgress: rs.attackProgress,
+              aimAngle: attackingNow ? rs.aimAngle + Math.PI : rs.aimAngle,
+              aegisActive: true,
+              bleached: rBleached,
+              time: this.time,
+            });
+            ctx.restore();
+          }
+
           ctx.fillStyle = "rgba(0,0,0,0.4)";
           ctx.fillRect(sx - 5, sy - 1, 10, 3);
           const auraColor = COSMETIC_AURAS.find((aura) => aura.id === rs.aura)?.color;
@@ -5936,6 +6424,12 @@ export class PixTelOpenWorldGame {
             aegisActive: rs.aegisActive,
             buffActive: rs.buffActive,
           });
+
+          if (rs.droneActive) {
+            const dx = sx + Math.round(Math.cos(this.time * 5.5) * 16);
+            const dy = sy - 14 + Math.round(Math.sin(this.time * 5.5) * 7);
+            drawPa1Drone(ctx, dx, dy, { time: this.time, bleached: rBleached });
+          }
 
           // Overhead Party HP Bar + Nameplate
           const topY = sy - 24;

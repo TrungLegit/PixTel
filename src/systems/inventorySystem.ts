@@ -65,7 +65,7 @@ export const BACKPACK_UPGRADES: BackpackUpgradeDef[] = [
     name: "Balo Du Mục (+10 Ô)",
     bonusSlots: 10,
     totalSlots: 50,
-    price: 250,
+    price: 380,
     iconKey: "ui_backpack_t1",
     color: "#44ee88",
     desc: "Mở rộng vĩnh viễn kho đồ hành trang từ 40 lên 50 ô.",

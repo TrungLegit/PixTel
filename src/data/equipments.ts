@@ -322,7 +322,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     dismantleShards: 2,
     desc: "Thanh kiếm thấm nhuần sinh khí lục bảo của Đồng Cỏ.",
     sellPrice: 35,
-    buyPrice: 90,
+    buyPrice: 160,
     baseStats: { atk: 12, critRate: 5, elementBonus: 4 },
   },
   wpn_meadow_wand: {
@@ -345,7 +345,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     dismantleShards: 2,
     desc: "Quyền trượng ngọc lục bảo tăng sát thương phép nguyên tố.",
     sellPrice: 36,
-    buyPrice: 92,
+    buyPrice: 160,
     baseStats: { atk: 13, critRate: 5, elementBonus: 10 },
   },
   wpn_leaf_daggers: {
@@ -368,7 +368,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     dismantleShards: 2,
     desc: "Cặp đao tốc độ cao rèn từ ngọc thảo nguyên.",
     sellPrice: 36,
-    buyPrice: 92,
+    buyPrice: 160,
     baseStats: { atk: 11, critRate: 10, moveSpeed: 7 },
   },
   wpn_volt_blaster: {
@@ -391,7 +391,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     dismantleShards: 2,
     desc: "Súng nạp tinh thể lục bảo giúp trụ và đạn bắn chuẩn xác hơn.",
     sellPrice: 36,
-    buyPrice: 92,
+    buyPrice: 160,
     baseStats: { atk: 12, critRate: 5, moveSpeed: 4, elementBonus: 7 },
   },
   hlm_meadow_crest: {

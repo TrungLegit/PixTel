@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-04",
-  "latestVersion": "PIXTEL v4.0",
-  "totalEntries": 97,
+  "latestDate": "2026-12-05",
+  "latestVersion": "PIXTEL v4.0.1",
+  "totalEntries": 98,
   "versions": [
     {
       "versionGroup": "v4.0",
-      "count": 2,
-      "latestDate": "2026-12-04"
+      "count": 3,
+      "latestDate": "2026-12-05"
     },
     {
       "versionGroup": "v3.9",
@@ -97,6 +97,101 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-05-kiem-dinh-stress-test-4-class-co-op-can-bang",
+      "rawTimestamp": "2026-12-05 12:55",
+      "date": "2026-12-05",
+      "time": "12:55",
+      "timezone": "UTC+7",
+      "author": "Antigravity + Swarm (`Bot_Knight`, `Bot_Mage`, `Bot_Rogue`, `Bot_Tinker`)",
+      "title": "Kiểm Định Stress-Test 4 Class Co-op, Cân Bằng Sức Mạnh/Kinh Tế & Vá 9 Lỗi Đồng Bộ Mạng",
+      "commitOrBranch": "`main` (lên từ `110ddc7`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.0.1` — 4-Player Co-op Sync & Balance Patch",
+      "version": "PIXTEL v4.0.1",
+      "versionGroup": "v4.0",
+      "highlights": [
+        "**Chiến dịch Stress-Test `/swarm` 4 Class đồng thời:** Chạy thực chiến 4 bot đại diện 4 hệ phái (`Prism Knight`, `Chroma Mage`, `Bit Rogue`, `Pixel Tinker`) cùng 1 phòng WebSocket Co-op qua 4 bài test (Town/Shop/Quest -> Quái thường Solo vs 4p -> Tinh Anh & Boss + Chaos Reconnect/Host Migration) và gỡ bỏ toàn bộ script tạm `tests/multiplayer-swarm/`.",
+        "**Patch Cân Bằng & Kinh Tế ([src/data/classes.ts](src/data/classes.ts), [src/data/equipments.ts](src/data/equipments.ts), [src/systems/inventorySystem.ts](src/systems/inventorySystem.ts), [src/world/spawner.ts](src/world/spawner.ts), [src/systems/combat.ts](src/systems/combat.ts)):**",
+        "Điều chỉnh `bit_rogue` (`crit: 22 -> 16`, `critMult: 2.1 -> 1.95`, nổ ảo ảnh `ws_frame_skip`: `2.25x -> 1.85x`) và `pixel_tinker` (`atk: 10 -> 12`, `atkCooldown: 0.25 -> 0.22`).",
+        "Thêm `computeCoopEnemyScale(N)` (`HP *= 1 + 0.65*(N-1)`, `BleachShield *= 1 + 0.50*(N-1)`, `ATK *= 1 + 0.12*(N-1)`), `WorldSpawner.setCoopPartySize()`, `computeCoopXpMultiplier(N)` (`max(0.65, 1 - 0.10*(N-1))`) và nhân `0.8x` Vàng quái thường khi `partySize >= 2` (giữ `1.0x` Vàng Boss).",
+        "Nâng giá `bp_upgrade_1` (`250 -> 380`G) và vũ khí Meadow Tier 2 (`90/92 -> 160`G).",
+        "**Vá 9 Lỗi Đồng Bộ Multiplayer ([src/game.ts](src/game.ts), [src/net/protocol.ts](src/net/protocol.ts), [src/net/coopClient.ts](src/net/coopClient.ts), [src/world/entities.ts](src/world/entities.ts), [src/ui/HomeScreen.ts](src/ui/HomeScreen.ts)):**",
+        "**Bug #1 & #5 (`hit_enemy` + `RemoteAttackerOverride` + `damage_ack`):** Gỡ bỏ đoạn ghi đè `this.player.level` trên Host khiến mất cấp khi Guest kết liễu; đánh giá sát thương/nguyên tố theo chỉ số thật của Guest và trả gói `damage_ack` để Guest hiện số sát thương chuẩn mà không kích hoạt hồi máu/Overdrive giùm Host.",
+        "**Bug #2 (`enemyProjectiles` + `hazards` + `enemy_direct_strike`):** Đồng bộ đạn quái, vùng AoE/telegraph và đòn quét hình nón/đường thẳng của Quái/Boss sang Guest kèm khả năng Chroma Dodge / Parry cục bộ; bật sync đủ quái tuần tra mỗi 16 nhịp.",
+        "**Bug #3 & #6 (Broadcast 4 người & Summon Render):** Gửi `ROOM_WIDE_PACKET_TYPES` trực tiếp qua relay WS (và forward cho WebRTC Host) để mọi Guest thấy chuyển động nhau tức thì; đồng bộ + vẽ `turrets`, `droneActive`, `cloneActive` của đồng đội trong phạm vi `_isSameWorldInstance`.",
+        "**Bug #4 (Chống nhảy cóc Portal/Thánh Điện):** Ràng buộc `_canCoopFollowOrTeleportToMap` kiểm tra `minLevel`, chỉ số `dungeon_sanctum` và phong ấn cổng trên `teleportToCoopPeer` / `_syncCoopGuestMap`, truyền `markDiscovered = false` để Co-op follow không mở vĩnh viễn Fast Travel chơi đơn.",
+        "**Bug #7 & #9 (Host Migration, Aggro Lock & Guest Server Viewer):** Bảo toàn `wsIntent`, `homeX/homeY/atk/def` của quái và trạng thái hồi sinh camp sau khi chuyển Host; thêm khóa aggro `1.2s` tránh boss xoay chong chóng; cho phép Khách mở bảng `#home-server-panel` xem sức chứa shard công cộng kèm hướng dẫn Co-op `[P]`."
+      ],
+      "bullets": [
+        {
+          "text": "**Chiến dịch Stress-Test `/swarm` 4 Class đồng thời:** Chạy thực chiến 4 bot đại diện 4 hệ phái (`Prism Knight`, `Chroma Mage`, `Bit Rogue`, `Pixel Tinker`) cùng 1 phòng WebSocket Co-op qua 4 bài test (Town/Shop/Quest -> Quái thường Solo vs 4p -> Tinh Anh & Boss + Chaos Reconnect/Host Migration) và gỡ bỏ toàn bộ script tạm `tests/multiplayer-swarm/`.",
+          "depth": 0
+        },
+        {
+          "text": "**Patch Cân Bằng & Kinh Tế ([src/data/classes.ts](src/data/classes.ts), [src/data/equipments.ts](src/data/equipments.ts), [src/systems/inventorySystem.ts](src/systems/inventorySystem.ts), [src/world/spawner.ts](src/world/spawner.ts), [src/systems/combat.ts](src/systems/combat.ts)):**",
+          "depth": 0
+        },
+        {
+          "text": "Điều chỉnh `bit_rogue` (`crit: 22 -> 16`, `critMult: 2.1 -> 1.95`, nổ ảo ảnh `ws_frame_skip`: `2.25x -> 1.85x`) và `pixel_tinker` (`atk: 10 -> 12`, `atkCooldown: 0.25 -> 0.22`).",
+          "depth": 1
+        },
+        {
+          "text": "Thêm `computeCoopEnemyScale(N)` (`HP *= 1 + 0.65*(N-1)`, `BleachShield *= 1 + 0.50*(N-1)`, `ATK *= 1 + 0.12*(N-1)`), `WorldSpawner.setCoopPartySize()`, `computeCoopXpMultiplier(N)` (`max(0.65, 1 - 0.10*(N-1))`) và nhân `0.8x` Vàng quái thường khi `partySize >= 2` (giữ `1.0x` Vàng Boss).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng giá `bp_upgrade_1` (`250 -> 380`G) và vũ khí Meadow Tier 2 (`90/92 -> 160`G).",
+          "depth": 1
+        },
+        {
+          "text": "**Vá 9 Lỗi Đồng Bộ Multiplayer ([src/game.ts](src/game.ts), [src/net/protocol.ts](src/net/protocol.ts), [src/net/coopClient.ts](src/net/coopClient.ts), [src/world/entities.ts](src/world/entities.ts), [src/ui/HomeScreen.ts](src/ui/HomeScreen.ts)):**",
+          "depth": 0
+        },
+        {
+          "text": "**Bug #1 & #5 (`hit_enemy` + `RemoteAttackerOverride` + `damage_ack`):** Gỡ bỏ đoạn ghi đè `this.player.level` trên Host khiến mất cấp khi Guest kết liễu; đánh giá sát thương/nguyên tố theo chỉ số thật của Guest và trả gói `damage_ack` để Guest hiện số sát thương chuẩn mà không kích hoạt hồi máu/Overdrive giùm Host.",
+          "depth": 1
+        },
+        {
+          "text": "**Bug #2 (`enemyProjectiles` + `hazards` + `enemy_direct_strike`):** Đồng bộ đạn quái, vùng AoE/telegraph và đòn quét hình nón/đường thẳng của Quái/Boss sang Guest kèm khả năng Chroma Dodge / Parry cục bộ; bật sync đủ quái tuần tra mỗi 16 nhịp.",
+          "depth": 1
+        },
+        {
+          "text": "**Bug #3 & #6 (Broadcast 4 người & Summon Render):** Gửi `ROOM_WIDE_PACKET_TYPES` trực tiếp qua relay WS (và forward cho WebRTC Host) để mọi Guest thấy chuyển động nhau tức thì; đồng bộ + vẽ `turrets`, `droneActive`, `cloneActive` của đồng đội trong phạm vi `_isSameWorldInstance`.",
+          "depth": 1
+        },
+        {
+          "text": "**Bug #4 (Chống nhảy cóc Portal/Thánh Điện):** Ràng buộc `_canCoopFollowOrTeleportToMap` kiểm tra `minLevel`, chỉ số `dungeon_sanctum` và phong ấn cổng trên `teleportToCoopPeer` / `_syncCoopGuestMap`, truyền `markDiscovered = false` để Co-op follow không mở vĩnh viễn Fast Travel chơi đơn.",
+          "depth": 1
+        },
+        {
+          "text": "**Bug #7 & #9 (Host Migration, Aggro Lock & Guest Server Viewer):** Bảo toàn `wsIntent`, `homeX/homeY/atk/def` của quái và trạng thái hồi sinh camp sau khi chuyển Host; thêm khóa aggro `1.2s` tránh boss xoay chong chóng; cho phép Khách mở bảng `#home-server-panel` xem sức chứa shard công cộng kèm hướng dẫn Co-op `[P]`.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/classes.ts",
+        "src/data/equipments.ts",
+        "src/systems/inventorySystem.ts",
+        "src/world/entities.ts",
+        "src/net/protocol.ts",
+        "src/net/coopClient.ts",
+        "src/world/spawner.ts",
+        "src/systems/combat.ts",
+        "src/game.ts",
+        "src/ui/HomeScreen.ts",
+        "tests/coopBalancePatchTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-catalog.json",
+        "public/data/wiki-changelog.json",
+        "public/sitemap.xml"
+      ],
+      "filesText": "`src/data/classes.ts`, `src/data/equipments.ts`, `src/systems/inventorySystem.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `src/net/coopClient.ts`, `src/world/spawner.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/HomeScreen.ts`, `tests/coopBalancePatchTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `public/sitemap.xml`",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (`ALL 126/126 FEATURE SUITES PASSED CLEANLY!`), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs`, `brain.py lint` (`0` issues).",
+      "handoff": "Không gây breaking change; test hồi quy Backpack T1 trong `tests/featureTests.ts:2870-2871` đã cập nhật khớp ngưỡng `380G` mới.",
+      "nextSteps": "Tiếp tục triển khai các tính năng mới từ `docs/GAME_DESIGN.md` và test thực chiến trên GitHub Pages / Render nếu deploy."
+    },
     {
       "id": "2026-12-04-hop-nhat-toan-dien-nhanh-redesign-10-map-por",
       "rawTimestamp": "2026-12-04 22:55",
