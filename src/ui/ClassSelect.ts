@@ -28,6 +28,7 @@ import { sfx } from "../audio/chiptuneSynth";
 import { bgm } from "../audio/bgmSequencer";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
 import { renderPixtelLogo } from "./pixelLogo";
+import { playLoadingTransition } from "./LoadingScreen";
 import { escapeHtml, renderKeycap, renderPixelIcon } from "./pixelUiKit";
 
 export type CreatePreviewSkillMode = "idle" | "E" | "Q";
@@ -1084,6 +1085,10 @@ export class ClassSelectUI {
     try {
       if (!this.onboardingDeps) {
         sfx.playCharacterCreated();
+        await playLoadingTransition({
+          zone: "ĐỒNG CỎ XÁM — LV 1–5",
+          durationMs: 380,
+        });
         this.game.startNewGame(this.selectedId, enableGuide, this.validatedName, true, this.selectedGender);
         return;
       }
@@ -1102,6 +1107,10 @@ export class ClassSelectUI {
           const existing = await api.getCharacter();
           if (existing) {
             sfx.playCharacterCreated();
+            await playLoadingTransition({
+              zone: "ĐỒNG CỎ XÁM — LV 1–5",
+              durationMs: 380,
+            });
             if (this.activeMode === "oneTimeName") {
               await this.onboardingDeps.onOneTimeNameSaved(existing);
             } else {
@@ -1114,6 +1123,10 @@ export class ClassSelectUI {
       }
 
       sfx.playCharacterCreated();
+      await playLoadingTransition({
+        zone: "ĐỒNG CỎ XÁM — LV 1–5",
+        durationMs: 380,
+      });
       if (this.activeMode === "oneTimeName") {
         await this.onboardingDeps.onOneTimeNameSaved(profile);
       } else {

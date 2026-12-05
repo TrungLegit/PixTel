@@ -7,6 +7,7 @@ import { sfx } from "../audio/chiptuneSynth";
 import { bgm } from "../audio/bgmSequencer";
 import { LoginSceneRenderer, prefersReducedMotion } from "../graphics/loginScene";
 import { renderLoginPixtelLogo } from "./pixelLogo";
+import { initLoadingScreenHook, playLoadingTransition } from "./LoadingScreen";
 import { escapeHtml, renderPixelIcon } from "./pixelUiKit";
 
 function drawPxLine(
@@ -421,6 +422,7 @@ export class LoginScreenUI {
     this.playBtn.textContent = "ĐĂNG NHẬP";
     this.switchBtn.textContent = VI.login.switchAccount;
 
+    initLoadingScreenHook();
     this.bindEvents();
   }
 
@@ -765,6 +767,10 @@ export class LoginScreenUI {
         this.deps.onEnterCreateCharacter();
       } else {
         sfx.playUiConfirm();
+        await playLoadingTransition({
+          zone: "THỊ TRẤN KHỞI NGUYÊN — LV 1–5",
+          durationMs: 380,
+        });
         this.deps.onEnterGame();
       }
     } finally {

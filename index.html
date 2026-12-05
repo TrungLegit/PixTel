@@ -401,6 +401,23 @@
       </div>
     </div>
 
+    <!-- ONBOARDING SCREEN 1.5: SCENE LOAD MAP (CARVED BRONZE + THE ERASER HORIZON MOCKUP) -->
+    <div id="screen-loading" class="overlay-screen ob-screen screen-loading hidden" role="status" aria-live="polite">
+      <div class="ob-stage-shell loading-stage-shell mockup-bronze-frame">
+        <canvas id="loading-bg-canvas" class="ob-stage-canvas" width="480" height="270" aria-hidden="true"></canvas>
+        <div class="loading-ui-overlay">
+          <div id="loading-zone-badge" class="loading-zone-badge">ĐỒNG CỎ XÁM — LV 1–5</div>
+          <div class="loading-bottom-dock">
+            <div id="loading-status-text" class="loading-status-text">Đang tải bản đồ... 67%</div>
+            <div class="loading-bar-track">
+              <div id="loading-bar-fill" class="loading-bar-fill" style="width: 67%"></div>
+            </div>
+            <div id="loading-tip-text" class="loading-tip-text"><span class="loading-tip-lbl">Mẹo:</span> Nhấn [F] để tương tác với Trụ Sắc Màu...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- SCREEN: HOME / TITLE & HERO NAMING (LEGACY FALLBACK WHEN ONBOARDING_ENABLED=false) -->
     <div id="screen-home" class="overlay-screen home-screen hidden">
       <canvas id="home-bg-canvas" class="home-bg-canvas" width="480" height="270"></canvas>
