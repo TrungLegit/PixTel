@@ -172,15 +172,15 @@ export function hasAdminPermission(role: StaffRole, permission: AdminPermission)
 
 export interface ApprovedSuperAdminSummary {
   name: string;
-  githubLogin: string;
-  githubUserId: number;
+  providerLogin: string;
+  providerUserId: number;
   role: "super_admin";
 }
 
 export interface AdminSessionInfo {
   id: string;
-  githubUserId: number;
-  githubLogin: string;
+  providerUserId: number;
+  providerLogin: string;
   displayName: string;
   role: "super_admin";
   deviceLabel: string;
@@ -192,8 +192,12 @@ export interface AdminSessionInfo {
   current?: boolean;
 }
 
+export type AdminOAuthProviderKind = "gitlab" | "forgejo";
+
 export interface AdminAuthProvidersResponse {
-  githubOAuthEnabled: boolean;
+  adminOAuthEnabled: boolean;
+  oauthProvider: AdminOAuthProviderKind;
+  oauthProviderLabel: string;
   supabaseOAuthEnabled: boolean;
   approvedSuperAdminCount: number;
   backendReachable?: boolean;
@@ -207,7 +211,7 @@ export interface AdminOAuthExchangeResponse {
 
 export interface AdminPendingUsernameConfirm {
   confirmToken: string;
-  githubUserId: number;
+  providerUserId: number;
   expectedLogin: string;
   actualLogin: string;
   displayName: string;
@@ -227,10 +231,10 @@ export interface AdminMeResponse {
   id: string;
   username: string;
   displayName?: string;
-  githubUserId?: number;
-  githubLogin?: string;
+  providerUserId?: number;
+  providerLogin?: string;
   sessionId?: string;
-  authProvider?: "github_oauth" | "supabase_github" | "supabase_role";
+  authProvider?: "admin_oauth" | "supabase_oauth" | "supabase_role";
   role: StaffRole;
   permissions: readonly AdminPermission[];
 }

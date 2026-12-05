@@ -218,8 +218,8 @@ function testDevLogParserAndGeneratedSeoArtifacts(results: string[]): void {
   assert.ok(sitemapXml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
   assert.ok(sitemapXml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'));
   assert.ok(sitemapXml.includes("</urlset>"));
-  assert.ok(sitemapXml.includes("<loc>https://trunglegit.github.io/PixTel/</loc>"));
-  assert.ok(sitemapXml.includes("<loc>https://trunglegit.github.io/PixTel/wiki/</loc>"));
+  assert.ok(sitemapXml.includes("<loc>https://pixtel.pages.dev/</loc>"));
+  assert.ok(sitemapXml.includes("<loc>https://pixtel.pages.dev/wiki/</loc>"));
   for (const section of [
     "items",
     "enemies",
@@ -236,13 +236,13 @@ function testDevLogParserAndGeneratedSeoArtifacts(results: string[]): void {
     "changelog",
   ]) {
     assert.ok(
-      sitemapXml.includes(`<loc>https://trunglegit.github.io/PixTel/wiki/#${section}</loc>`),
+      sitemapXml.includes(`<loc>https://pixtel.pages.dev/wiki/#${section}</loc>`),
       `sitemap.xml must include #${section}`
     );
   }
   for (const mapId of Object.keys(MAP_CATALOG)) {
     assert.ok(
-      sitemapXml.includes(`<loc>https://trunglegit.github.io/PixTel/wiki/#map/${mapId}</loc>`),
+      sitemapXml.includes(`<loc>https://pixtel.pages.dev/wiki/#map/${mapId}</loc>`),
       `sitemap.xml must include map/${mapId}`
     );
   }
@@ -253,7 +253,7 @@ function testDevLogParserAndGeneratedSeoArtifacts(results: string[]): void {
   assert.equal(robotsTxt, buildRobotsTxt(DEFAULT_SITE_BASE_URL));
   assert.ok(robotsTxt.includes("User-agent: *"));
   assert.ok(robotsTxt.includes("Allow: /"));
-  assert.ok(robotsTxt.includes("Sitemap: https://trunglegit.github.io/PixTel/sitemap.xml"));
+  assert.ok(robotsTxt.includes("Sitemap: https://pixtel.pages.dev/sitemap.xml"));
 
   results.push(
     `PASS · Phase 6.5/6.6 SEO Artifacts (${parsedA.totalEntries} changelog entries, sitemap.xml + robots.txt valid)`
@@ -281,28 +281,32 @@ function testWikiLinksAndSeoMeta(results: string[]): void {
     "http://127.0.0.1:5173/wiki/#codes"
   );
 
-  // GitHub Pages subpath (with & without trailing slash / index.html)
+  // Root hosting (Cloudflare Pages) & subpath hosting (GitLab Pages backup)
   assert.equal(
-    buildWikiUrl("map/ice_cave", "https://trunglegit.github.io/PixTel/"),
-    "https://trunglegit.github.io/PixTel/wiki/#map/ice_cave"
+    buildWikiUrl("map/ice_cave", "https://pixtel.pages.dev/"),
+    "https://pixtel.pages.dev/wiki/#map/ice_cave"
   );
   assert.equal(
-    buildWikiUrl("map/ice_cave", "https://trunglegit.github.io/PixTel"),
-    "https://trunglegit.github.io/PixTel/wiki/#map/ice_cave"
+    buildWikiUrl("map/ice_cave", "https://pixtel.gitlab.io/pixtel/"),
+    "https://pixtel.gitlab.io/pixtel/wiki/#map/ice_cave"
   );
   assert.equal(
-    buildWikiUrl("events", "https://trunglegit.github.io/PixTel/index.html?room=XYZ"),
-    "https://trunglegit.github.io/PixTel/wiki/#events"
+    buildWikiUrl("map/ice_cave", "https://pixtel.gitlab.io/pixtel"),
+    "https://pixtel.gitlab.io/pixtel/wiki/#map/ice_cave"
+  );
+  assert.equal(
+    buildWikiUrl("events", "https://pixtel.pages.dev/index.html?room=XYZ"),
+    "https://pixtel.pages.dev/wiki/#events"
   );
 
   // Direct /wiki/ contexts must NOT produce /wiki/wiki/
   assert.equal(buildWikiUrl("leaderboard", "./wiki/"), "./wiki/#leaderboard");
   assert.equal(buildWikiUrl("leaderboard", "./wiki/#codes"), "./wiki/#leaderboard");
   assert.equal(buildWikiUrl("guides", "/wiki/"), "/wiki/#guides");
-  assert.equal(buildWikiUrl("guides", "/PixTel/wiki"), "/PixTel/wiki/#guides");
+  assert.equal(buildWikiUrl("guides", "/pixtel/wiki"), "/pixtel/wiki/#guides");
   assert.equal(
-    buildWikiUrl("item/wpn_starter", "https://trunglegit.github.io/PixTel/wiki/#items"),
-    "https://trunglegit.github.io/PixTel/wiki/#item/wpn_starter"
+    buildWikiUrl("item/wpn_starter", "https://pixtel.pages.dev/wiki/#items"),
+    "https://pixtel.pages.dev/wiki/#item/wpn_starter"
   );
   assert.equal(
     buildWikiUrl("events", "http://127.0.0.1:5173/wiki/index.html#home"),
@@ -317,8 +321,12 @@ function testWikiLinksAndSeoMeta(results: string[]): void {
   assert.equal(buildGameRootUrl("./wiki/"), "../");
   assert.equal(buildGameRootUrl("./"), "./");
   assert.equal(
-    buildGameRootUrl("https://trunglegit.github.io/PixTel/wiki/#codes"),
-    "https://trunglegit.github.io/PixTel/"
+    buildGameRootUrl("https://pixtel.pages.dev/wiki/#codes"),
+    "https://pixtel.pages.dev/"
+  );
+  assert.equal(
+    buildGameRootUrl("https://pixtel.gitlab.io/pixtel/wiki/#codes"),
+    "https://pixtel.gitlab.io/pixtel/"
   );
   assert.equal(
     resolveWikiDataAssetUrl("wiki-changelog.json", "./"),
@@ -329,15 +337,15 @@ function testWikiLinksAndSeoMeta(results: string[]): void {
     "../data/wiki-changelog.json"
   );
   assert.equal(
-    resolveWikiDataAssetUrl("wiki-changelog.json", "/PixTel/wiki/#changelog"),
-    "/PixTel/data/wiki-changelog.json"
+    resolveWikiDataAssetUrl("wiki-changelog.json", "/pixtel/wiki/#changelog"),
+    "/pixtel/data/wiki-changelog.json"
   );
   assert.equal(
     resolveWikiDataAssetUrl(
       "wiki-changelog.json",
-      "https://trunglegit.github.io/PixTel/wiki/#changelog"
+      "https://pixtel.pages.dev/wiki/#changelog"
     ),
-    "https://trunglegit.github.io/PixTel/data/wiki-changelog.json"
+    "https://pixtel.pages.dev/data/wiki-changelog.json"
   );
 
   // applyWikiSeoMeta safely updates mock DOM head & title and handles non-DOM gracefully
@@ -345,9 +353,9 @@ function testWikiLinksAndSeoMeta(results: string[]): void {
     "Test Title",
     "Test Description",
     "codes",
-    "https://trunglegit.github.io/PixTel/wiki/"
+    "https://pixtel.pages.dev/wiki/"
   );
-  assert.equal(noDomMeta.canonicalUrl, "https://trunglegit.github.io/PixTel/wiki/#codes");
+  assert.equal(noDomMeta.canonicalUrl, "https://pixtel.pages.dev/wiki/#codes");
 
   const originalDoc = (globalThis as { document?: unknown }).document;
   const mockDoc = createMockDocument();
@@ -361,7 +369,7 @@ function testWikiLinksAndSeoMeta(results: string[]): void {
     );
     assert.equal(mockDoc.title, "Sự Kiện | PIXTEL Wiki");
     assert.equal(applied.url, "./wiki/#events");
-    assert.equal(applied.canonicalUrl, "https://trunglegit.github.io/PixTel/wiki/#events");
+    assert.equal(applied.canonicalUrl, "https://pixtel.pages.dev/wiki/#events");
     assert.equal(
       mockDoc.querySelector('meta[name="description"]')?.attrs.content,
       "Theo dõi sự kiện trực tuyến PIXTEL."
@@ -372,11 +380,11 @@ function testWikiLinksAndSeoMeta(results: string[]): void {
     );
     assert.equal(
       mockDoc.querySelector('meta[property="og:url"]')?.attrs.content,
-      "https://trunglegit.github.io/PixTel/wiki/#events"
+      "https://pixtel.pages.dev/wiki/#events"
     );
     assert.equal(
       mockDoc.querySelector('link[rel="canonical"]')?.attrs.href,
-      "https://trunglegit.github.io/PixTel/wiki/#events"
+      "https://pixtel.pages.dev/wiki/#events"
     );
 
     // Updating a second time updates existing tags rather than duplicating them
@@ -390,7 +398,7 @@ function testWikiLinksAndSeoMeta(results: string[]): void {
     (globalThis as { document?: unknown }).document = originalDoc;
   }
 
-  results.push("PASS · Phase 6.6 Wiki Deep-Links (Vite / GitHub Pages / /wiki/) & SEO Meta Tags");
+  results.push("PASS · Phase 6.6 Wiki Deep-Links (Vite / Cloudflare Pages / GitLab Pages / /wiki/) & SEO Meta Tags");
 }
 
 async function testLivePagesWithMockedFetchAndOfflineFallback(results: string[]): Promise<void> {
@@ -559,19 +567,19 @@ async function testLivePagesWithMockedFetchAndOfflineFallback(results: string[])
   const liveCodes = await loadLiveWikiPage("codes", {
     apiBase: "https://api.pixtel.test/",
     fetchImpl: mockFetch,
-    wikiBaseHref: "https://trunglegit.github.io/PixTel/wiki/#codes",
+    wikiBaseHref: "https://pixtel.pages.dev/wiki/#codes",
   });
   assert.equal(liveCodes.status, "live");
   assert.ok(!liveCodes.html.includes("<script>"), "XSS tags must be escaped");
   assert.ok(!liveCodes.html.includes("<img src=x"), "XSS attributes must be escaped");
   assert.ok(liveCodes.html.includes("Lễ Hội Sắc Quang"));
   assert.ok(liveCodes.html.includes("18 / 100"));
-  assert.ok(liveCodes.html.includes("https://trunglegit.github.io/PixTel/wiki/#events"));
+  assert.ok(liveCodes.html.includes("https://pixtel.pages.dev/wiki/#events"));
 
   // Changelog live + filtering
   const liveChangelog = await loadLiveWikiPage("changelog", {
     fetchImpl: mockFetch,
-    wikiBaseHref: "https://trunglegit.github.io/PixTel/wiki/#changelog",
+    wikiBaseHref: "https://pixtel.pages.dev/wiki/#changelog",
   });
   assert.equal(liveChangelog.status, "live");
   assert.ok(liveChangelog.html.includes("PIXTEL v3.8"));

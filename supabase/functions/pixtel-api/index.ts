@@ -2,12 +2,15 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const DEFAULT_ORIGINS = [
-  "https://trunglegit.github.io",
+  "https://pixtel.pages.dev",
+  "https://pixtel.gitlab.io",
+  "https://pixtel.codeberg.page",
   "http://127.0.0.1:5173",
   "http://localhost:5173",
   "http://127.0.0.1:4173",
   "http://localhost:4173",
 ];
+const PREVIEW_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.pixtel\.pages\.dev$/i;
 
 const GAME_SERVERS = [
   { id: "aethel-1", name: "Aethel-1 · Khởi Nguyên", capacity: 50, onlinePlayers: 0, status: "available" },
@@ -40,10 +43,15 @@ function allowedOriginsSet(): Set<string> {
   return new Set([...DEFAULT_ORIGINS, ...extra]);
 }
 
+function isOriginAllowed(origin: string | null): boolean {
+  if (!origin) return true;
+  if (allowedOriginsSet().has(origin)) return true;
+  return Deno.env.get("ALLOW_PREVIEW_ORIGINS") !== "false" && PREVIEW_ORIGIN_RE.test(origin);
+}
+
 function corsHeadersFor(req: Request): { headers: Record<string, string>; allowed: boolean } {
   const origin = req.headers.get("origin");
-  const set = allowedOriginsSet();
-  const allowed = !origin || set.has(origin);
+  const allowed = isOriginAllowed(origin);
   const headers: Record<string, string> = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
@@ -224,7 +232,7 @@ async function upsertLease(admin: SupabaseClient, userId: string): Promise<strin
 function isAllowedRedirect(raw: string): boolean {
   try {
     const u = new URL(raw);
-    return allowedOriginsSet().has(u.origin);
+    return isOriginAllowed(u.origin);
   } catch {
     return false;
   }
@@ -398,7 +406,8 @@ Deno.serve(async (req: Request) => {
           ? body.email.trim()
           : "";
       const rawRedirect = typeof body?.redirectTo === "string" ? body.redirectTo.trim() : "";
-      const redirectTo = isAllowedRedirect(rawRedirect) ? rawRedirect : "https://trunglegit.github.io/PixTel/";
+      const defaultSite = (Deno.env.get("PUBLIC_SITE_URL") ?? "https://pixtel.pages.dev/").trim() || "https://pixtel.pages.dev/";
+      const redirectTo = isAllowedRedirect(rawRedirect) ? rawRedirect : defaultSite;
       if (!rawId) {
         return json(400, { error: "Vui lòng nhập email hoặc tên người chơi đã đăng ký." }, cors);
       }

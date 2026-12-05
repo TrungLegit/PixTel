@@ -708,7 +708,7 @@ const GUIDE_CONTENT_BY_SLUG: Record<GuideSlug, string> = {
     "",
     "## 5. Chơi Trên Điện Thoại & Cài Đặt PWA Fullscreen Như Thế Nào?",
     "",
-    "1. **Chơi trực tiếp trên trình duyệt Mobile:** Mở **[https://trunglegit.github.io/PixTel/](https://trunglegit.github.io/PixTel/)**. Game tự nhận màn hình cảm ứng (hoặc bấm nút **`📱`** trên thanh công cụ HUD) để bật **Joystick trái** + cụm phím phải (**Đánh/Tụ**, **Lướt**, **`[E]`**, **`[Q]`**, **`[F]`**).",
+    "1. **Chơi trực tiếp trên trình duyệt Mobile:** Mở **[https://pixtel.pages.dev/](https://pixtel.pages.dev/)**. Game tự nhận màn hình cảm ứng (hoặc bấm nút **`📱`** trên thanh công cụ HUD) để bật **Joystick trái** + cụm phím phải (**Đánh/Tụ**, **Lướt**, **`[E]`**, **`[Q]`**, **`[F]`**).",
     "2. **Smart Auto-Aim vs Ngắm Thủ Công 360°:** Chạm nhẹ nút Đánh sẽ tự ngắm mục tiêu ưu tiên (Trụ Đấu Trường → Boss/Quái → Mỏ quặng); giữ và kéo ngón tay từ nút Đánh để ngắm chính xác 360°.",
     "3. **Cài đặt như App Fullscreen Ngang (`PWA`):**",
     "   - **Android (Chrome):** Bấm menu trình duyệt `⋮` → **Cài đặt ứng dụng / Thêm vào màn hình chính**.",

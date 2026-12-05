@@ -18,7 +18,7 @@ sql_paths = ["./seed.sql"]
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:5173"
-additional_redirect_urls = ["http://localhost:5173", "https://trunglegit.github.io/PixTel/"]
+additional_redirect_urls = ["http://localhost:5173", "http://127.0.0.1:4173", "https://pixtel.pages.dev/", "https://*.pixtel.pages.dev/", "https://pixtel.gitlab.io/"]
 enable_signup = true
 
 [auth.email]

@@ -2,9 +2,14 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-05",
-  "latestVersion": "PIXTEL v4.0.1",
-  "totalEntries": 100,
+  "latestVersion": "PIXTEL v4.1.0",
+  "totalEntries": 101,
   "versions": [
+    {
+      "versionGroup": "v4.1",
+      "count": 1,
+      "latestDate": "2026-12-05"
+    },
     {
       "versionGroup": "v4.0",
       "count": 5,
@@ -97,6 +102,66 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-05-di-cu-pixtel-hoan-toan-khoi-github-sang-clou",
+      "rawTimestamp": "2026-12-05 13:45",
+      "date": "2026-12-05",
+      "time": "13:45",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Di cư PIXTEL hoàn toàn khỏi GitHub sang Cloudflare Pages (`pixtel.pages.dev`) & GitLab CI/CD",
+      "commitOrBranch": "`main` (migration trên nền `ab12168`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.1.0` — Independent Hosting, Zero-GitHub OAuth2 & CLI/CI Deploy",
+      "version": "PIXTEL v4.1.0",
+      "versionGroup": "v4.1",
+      "highlights": [
+        "**Tên miền miễn phí & Static Hosting (`https://pixtel.pages.dev/` + mirror `https://pixtel.gitlab.io/pixtel/`):** Cập nhật `vite.config.ts` (`base: process.env.VITE_BASE_PATH || \"./\"`), `index.html`, `wiki/index.html`, `scripts/buildWikiSeo.ts`, `src/wiki/*`, `public/sw.js` (`pixtel-pwa-v4.1-pages`), `docs/wiki-guides/faq.md`, và bổ sung `public/_headers`, `public/_redirects`, `public/404.html` tự khử prefix `/PixTel` cũ.",
+        "**Di chuyển Save người chơi không mất dữ liệu:** Thêm `exportPortableSaveBundle` / `importPortableSaveBundle` vào `src/systems/saveSystem.ts` kèm trang chuyển hướng + trích xuất JSON 1 chạm `scripts/legacy-gh-pages-redirect.html`.",
+        "**Gỡ bỏ phụ thuộc GitHub tại Backend, Admin OAuth2 & Supabase Live:** Tái cấu trúc `SuperAdminOAuthService` (`ADMIN_OAUTH_PROVIDER=gitlab|forgejo`, `/api/admin/auth/oauth/start|callback`, `ADMIN_SUPER_ADMIN_WHITELIST`), cập nhật `coopServer.ts`, `playerDataRepository.ts`, `inMemoryRepository.ts`, `adminService.ts`, `src/admin/*`, `accountClient.ts`, `render.yaml`, `.env.example`, `supabase/config.toml`; deploy sống Supabase Edge Function `pixtel-api` **v4** và xác nhận CORS preflight (`pixtel.pages.dev` & `*.pixtel.pages.dev` -> `204`, legacy origin -> `403`).",
+        "**CI/CD, CLI Deploy 1 Lệnh & Tài Liệu Cộng Tác:** Xóa toàn bộ `.github/`, thêm `.gitlab-ci.yml`, `.gitlab/*`, `.forgejo/workflows/ci.yml`, `scripts/deploy.mjs` (`npm run deploy` / `deploy:preview` / `deploy:check`), `scripts/migrate-git-remote.mjs`, chế độ `--strict` zero-GitHub cho `scripts/check-secrets.mjs`, cập nhật `tests/*` và viết lại `CONTRIBUTING.md`, `README.md`, `docs/*`, `scripts/restore.md`, `AGENTS.md`, `GEMINI.md`."
+      ],
+      "bullets": [
+        {
+          "text": "**Tên miền miễn phí & Static Hosting (`https://pixtel.pages.dev/` + mirror `https://pixtel.gitlab.io/pixtel/`):** Cập nhật `vite.config.ts` (`base: process.env.VITE_BASE_PATH || \"./\"`), `index.html`, `wiki/index.html`, `scripts/buildWikiSeo.ts`, `src/wiki/*`, `public/sw.js` (`pixtel-pwa-v4.1-pages`), `docs/wiki-guides/faq.md`, và bổ sung `public/_headers`, `public/_redirects`, `public/404.html` tự khử prefix `/PixTel` cũ.",
+          "depth": 0
+        },
+        {
+          "text": "**Di chuyển Save người chơi không mất dữ liệu:** Thêm `exportPortableSaveBundle` / `importPortableSaveBundle` vào `src/systems/saveSystem.ts` kèm trang chuyển hướng + trích xuất JSON 1 chạm `scripts/legacy-gh-pages-redirect.html`.",
+          "depth": 0
+        },
+        {
+          "text": "**Gỡ bỏ phụ thuộc GitHub tại Backend, Admin OAuth2 & Supabase Live:** Tái cấu trúc `SuperAdminOAuthService` (`ADMIN_OAUTH_PROVIDER=gitlab|forgejo`, `/api/admin/auth/oauth/start|callback`, `ADMIN_SUPER_ADMIN_WHITELIST`), cập nhật `coopServer.ts`, `playerDataRepository.ts`, `inMemoryRepository.ts`, `adminService.ts`, `src/admin/*`, `accountClient.ts`, `render.yaml`, `.env.example`, `supabase/config.toml`; deploy sống Supabase Edge Function `pixtel-api` **v4** và xác nhận CORS preflight (`pixtel.pages.dev` & `*.pixtel.pages.dev` -> `204`, legacy origin -> `403`).",
+          "depth": 0
+        },
+        {
+          "text": "**CI/CD, CLI Deploy 1 Lệnh & Tài Liệu Cộng Tác:** Xóa toàn bộ `.github/`, thêm `.gitlab-ci.yml`, `.gitlab/*`, `.forgejo/workflows/ci.yml`, `scripts/deploy.mjs` (`npm run deploy` / `deploy:preview` / `deploy:check`), `scripts/migrate-git-remote.mjs`, chế độ `--strict` zero-GitHub cho `scripts/check-secrets.mjs`, cập nhật `tests/*` và viết lại `CONTRIBUTING.md`, `README.md`, `docs/*`, `scripts/restore.md`, `AGENTS.md`, `GEMINI.md`.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "vite.config.ts",
+        "package.json",
+        "render.yaml",
+        ".env.example",
+        ".gitlab-ci.yml",
+        ".forgejo/workflows/ci.yml",
+        "public/{_headers,_redirects,404.html,sw.js}",
+        "scripts/{deploy.mjs,migrate-git-remote.mjs,check-secrets.mjs,buildWikiSeo.ts,legacy-gh-pages-redirect.html}",
+        "server/{superAdminAuth.ts,coopServer.ts,playerDataRepository.ts,inMemoryRepository.ts,adminService.ts}",
+        "src/{admin/*,net/accountClient.ts,net/mailboxTypes.ts,systems/saveSystem.ts,wiki/*}",
+        "supabase/{config.toml,functions/pixtel-api/index.ts}",
+        "tests/{superAdminOAuthTests.ts,authTests.ts,phase6WikiTests.ts,phase6LiveSeoTests.ts,phase6GuidesTests.ts,batchProductionTests.ts,featureTests.ts}",
+        "CONTRIBUTING.md",
+        "README.md",
+        "docs/*",
+        "DEV_LOG.md"
+      ],
+      "filesText": "`vite.config.ts`, `package.json`, `render.yaml`, `.env.example`, `.gitlab-ci.yml`, `.forgejo/workflows/ci.yml`, `public/{_headers,_redirects,404.html,sw.js}`, `scripts/{deploy.mjs,migrate-git-remote.mjs,check-secrets.mjs,buildWikiSeo.ts,legacy-gh-pages-redirect.html}`, `server/{superAdminAuth.ts,coopServer.ts,playerDataRepository.ts,inMemoryRepository.ts,adminService.ts}`, `src/{admin/*,net/accountClient.ts,net/mailboxTypes.ts,systems/saveSystem.ts,wiki/*}`, `supabase/{config.toml,functions/pixtel-api/index.ts}`, `tests/{superAdminOAuthTests.ts,authTests.ts,phase6WikiTests.ts,phase6LiveSeoTests.ts,phase6GuidesTests.ts,batchProductionTests.ts,featureTests.ts}`, `CONTRIBUTING.md`, `README.md`, `docs/*`, `DEV_LOG.md`",
+      "verified": "`npm run deploy:check` PASS (`check-secrets --strict`, `export:map-drops`, `build:wiki`, `typecheck`, `vite build`), `npm test` PASS (`127/127` feature suites), `npm run build:server` PASS (`dist-server/coopServer.mjs` 1.1mb), smoke-test live `vite preview` (`200 OK` toàn bộ route + 0 broken/external refs) + `dist-server/coopServer.mjs` (`prod=200`, `*.pixtel.pages.dev=200`, legacy origin=`403`, `oauthProvider=gitlab`), và Supabase Edge Function `pixtel-api` v4 `ACTIVE` (`204` CORS preflight cho `pixtel.pages.dev` / `*.pixtel.pages.dev`, `403` cho legacy origin).",
+      "handoff": "Còn các thao tác tài khoản ngoài máy local cần người dùng hoàn tất 1 lần (tạo repo `gitlab.com/pixtel/pixtel`, liên kết Cloudflare Pages `pixtel` & cấu hình GitLab CI/CD / GitLab OAuth App theo hướng dẫn kèm theo) trước khi chạy `npm run git:migrate` và `npm run deploy`.",
+      "nextSteps": "Hoàn tất checklist tạo tài khoản Cloudflare Pages & GitLab ở báo cáo bàn giao, chạy `npm run git:migrate -- https://gitlab.com/pixtel/pixtel.git --keep-legacy` và `npm run deploy`."
+    },
     {
       "id": "2026-12-05-kiem-dinh-stress-test-4-class-co-op-can-bang",
       "rawTimestamp": "2026-12-05 12:55",

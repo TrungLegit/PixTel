@@ -48,7 +48,7 @@ const ROOM_WIDE_PACKET_TYPES = new Set<NetGamePacket["type"]>([
 
 /**
  * Dual-Transport Co-op Network Manager:
- * 1. `webrtc` (Default on HTTPS / GitHub Pages): Serverless P2P DataChannels via PeerJS Cloud using a 6-char Room Code!
+ * 1. `webrtc` (Default on HTTPS / Static Pages): Serverless P2P DataChannels via PeerJS Cloud using a 6-char Room Code!
  * 2. `ws` (Dedicated Node Server `server/coopServer.ts`): Ultra-low-latency WebSocket Room Relay (`ws://` or `wss://`).
  * Includes automatic 2D Spatial Audio attenuation & stereo panning for incoming teammate packets!
  */

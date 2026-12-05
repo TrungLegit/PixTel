@@ -1,0 +1,176 @@
+stages:
+  - verify
+  - deploy
+  - maintenance
+
+variables:
+  NODE_ENV: "production"
+  NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.npm"
+  CF_PAGES_PROJECT: "pixtel"
+
+cache:
+  key:
+    files:
+      - package-lock.json
+  paths:
+    - .npm/
+    - node_modules/
+
+verify:
+  stage: verify
+  image: node:22-bookworm-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH'
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+    - npm ci
+  script:
+    - node scripts/check-secrets.mjs --strict
+    - npm run export:map-drops
+    - npm run build:wiki
+    - npm run typecheck
+    - npm test
+    - npm run build
+    - npm run build:server
+  artifacts:
+    name: "pixtel-dist-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - dist/
+    expire_in: 7 days
+
+deploy_preview:
+  stage: deploy
+  image: node:22-bookworm-slim
+  needs: ["verify"]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH != "main" && $CLOUDFLARE_API_TOKEN && $CLOUDFLARE_ACCOUNT_ID'
+  environment:
+    name: preview/$CI_COMMIT_REF_SLUG
+    url: https://$CI_COMMIT_REF_SLUG.pixtel.pages.dev/
+  script:
+    - npx --yes wrangler@latest pages deploy dist --project-name="$CF_PAGES_PROJECT" --branch="$CI_COMMIT_REF_SLUG"
+
+deploy_pages:
+  stage: deploy
+  image: node:22-bookworm-slim
+  needs: ["verify"]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  environment:
+    name: production
+    url: https://pixtel.pages.dev/
+  script:
+    - |
+      if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+        echo "CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID missing; build verified cleanly in verify job. Set CI/CD variables to enable auto-publish."
+        exit 0
+      fi
+      npx --yes wrangler@latest pages deploy dist --project-name="$CF_PAGES_PROJECT" --branch=main
+
+# Backup static host on GitLab Pages (https://pixtel.gitlab.io/pixtel/)
+pages:
+  stage: deploy
+  image: node:22-bookworm-slim
+  needs: ["verify"]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - rm -rf _gl_public
+    - cp -r dist _gl_public
+    - rm -rf public
+    - mv _gl_public public
+  artifacts:
+    paths:
+      - public
+
+deploy_server:
+  stage: deploy
+  image: curlimages/curl:8.10.1
+  needs: ["verify"]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - server/**
+        - src/net/protocol.ts
+        - src/systems/saveSystem.ts
+        - src/data/**
+        - supabase/**
+        - package.json
+        - package-lock.json
+        - tsconfig.server.json
+        - render.yaml
+  script:
+    - |
+      if [ -z "${RENDER_DEPLOY_HOOK:-}" ]; then
+        echo "RENDER_DEPLOY_HOOK is not set; skipping Render trigger."
+        exit 0
+      fi
+      curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"
+
+# Configured via GitLab CI/CD -> Schedules with variable SCHEDULE_TASK=keepalive | cleanup | backup
+scheduled_keepalive:
+  stage: maintenance
+  image: curlimages/curl:8.10.1
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && ($SCHEDULE_TASK == "keepalive" || $SCHEDULE_TASK == "")'
+  script:
+    - |
+      if [ -n "${GAME_SERVER_URL:-}" ]; then
+        curl --fail --silent --show-error --max-time 30 "${GAME_SERVER_URL%/}/healthz"
+      fi
+      if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_ANON_KEY:-}" ]; then
+        curl --fail --silent --show-error --max-time 30 \
+          "${SUPABASE_URL%/}/rest/v1/app_settings?select=key&limit=1" \
+          -H "apikey: $SUPABASE_ANON_KEY" \
+          -H "Authorization: Bearer $SUPABASE_ANON_KEY"
+      fi
+
+scheduled_cleanup:
+  stage: maintenance
+  image: curlimages/curl:8.10.1
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $SCHEDULE_TASK == "cleanup"'
+  script:
+    - |
+      if [ -z "${GAME_SERVER_URL:-}" ] || [ -z "${MAINTENANCE_TOKEN:-}" ]; then
+        echo "GAME_SERVER_URL or MAINTENANCE_TOKEN missing; skipping cleanup."
+        exit 0
+      fi
+      curl --fail --silent --show-error --max-time 90 \
+        --request POST "${GAME_SERVER_URL%/}/api/internal/maintenance/cleanup" \
+        -H "Authorization: Bearer $MAINTENANCE_TOKEN"
+
+scheduled_backup:
+  stage: maintenance
+  image: debian:bookworm-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $SCHEDULE_TASK == "backup"'
+  script:
+    - |
+      if [ -z "${SUPABASE_DB_URL:-}" ] || [ -z "${BACKUP_AGE_PUBLIC_KEY:-}" ]; then
+        echo "SUPABASE_DB_URL or BACKUP_AGE_PUBLIC_KEY missing; skipping backup."
+        exit 0
+      fi
+      apt-get update && apt-get install -y --no-install-recommends postgresql-client age ca-certificates && rm -rf /var/lib/apt/lists/*
+      stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+      pg_dump --format=custom --no-owner --no-acl "$SUPABASE_DB_URL" --file="pixtel-${stamp}.dump"
+      age --encrypt --recipient "$BACKUP_AGE_PUBLIC_KEY" --output "pixtel-${stamp}.dump.age" "pixtel-${stamp}.dump"
+      rm -f "pixtel-${stamp}.dump"
+  artifacts:
+    name: "supabase-backup-$CI_PIPELINE_ID"
+    paths:
+      - pixtel-*.dump.age
+    expire_in: 30 days
+    when: on_success

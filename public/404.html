@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090712" />
+  <title>PIXTEL — Chuyển Hướng Đường Dẫn</title>
+  <style>
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: #090712;
+      color: #edf2ff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+    .card {
+      max-width: 460px;
+      background: #131829;
+      border: 2px solid #4be8ff;
+      padding: 24px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    h1 { margin: 0 0 10px; font-size: 20px; color: #ffe066; }
+    p { margin: 0 0 18px; line-height: 1.55; color: #c4cde6; }
+    .links { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    a {
+      display: inline-block;
+      padding: 10px 16px;
+      border: 2px solid #4be8ff;
+      background: #1a2440;
+      color: #edf2ff;
+      text-decoration: none;
+      font-weight: 700;
+    }
+    a:hover { background: #26355d; }
+  </style>
+  <script>
+    (function () {
+      var p = window.location.pathname || "/";
+      var q = window.location.search || "";
+      var h = window.location.hash || "";
+      if (/^\/PixTel(\/|$)/i.test(p)) {
+        var stripped = p.replace(/^\/PixTel/i, "") || "/";
+        window.location.replace(stripped + q + h);
+        return;
+      }
+      if (/^\/wiki$/i.test(p)) {
+        window.location.replace("/wiki/" + q + h);
+      }
+    })();
+  </script>
+</head>
+<body>
+  <main class="card">
+    <h1>Không tìm thấy trang (404)</h1>
+    <p>Đường dẫn bạn truy cập không tồn tại hoặc đã chuyển về tên miền chính <strong>pixtel.pages.dev</strong>.</p>
+    <div class="links">
+      <a href="/">🎮 Vào Chơi PIXTEL</a>
+      <a href="/wiki/">📖 Mở PIXTEL Wiki</a>
+    </div>
+  </main>
+</body>
+</html>

@@ -49,10 +49,10 @@ Work order: Phase 4 → Phase 3 → Phase 7 → Phase 6. Existing Phase 1, 2, an
 ## Phase 6 — Wiki
 
 - [x] Audit existing data sources, build/deploy pipeline, API routes, and existing site navigation.
-- [x] Build responsive 16-bit `/wiki` shell with client-side search, sidebar, spoiler controls, and GitHub Pages routing.
+- [x] Build responsive 16-bit `/wiki` shell with client-side search, sidebar, spoiler controls, and static-host hash routing (`pixtel.pages.dev` & `pixtel.gitlab.io`).
 - [x] Generate item, enemy/boss, map/drop, class/skill, element/reaction, forge-matrix, quest, and lore pages from source data.
 - [x] Add authored Markdown guides for the first seven days, tips, class builds, trade/guild/chat, FAQ, and community rules.
 - [x] Add Code, Changelog, live Events, and API-backed Leaderboard pages.
-- [x] Add in-game Wiki deep links, SEO metadata, and GitHub Pages build/deployment support.
+- [x] Add in-game Wiki deep links, SEO metadata, and Cloudflare Pages + GitLab CI/CD build/deployment support (`npm run deploy`).
 - [x] Add Wiki build/content tests and contributing documentation.
 - [x] Run final `npm run typecheck`, `npm test`, `npm run build`, and secret scan; review changed-file scope.

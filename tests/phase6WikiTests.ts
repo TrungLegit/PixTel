@@ -191,8 +191,15 @@ export async function runPhase6WikiTests(results: string[] = []): Promise<void> 
   const wikiHtml = fs.readFileSync(path.join(root, "wiki", "index.html"), "utf8");
   assert.ok(wikiHtml.includes('property="og:title"') && wikiHtml.includes('rel="canonical"'), "wiki/index.html has OpenGraph & canonical SEO tags");
 
-  const workflowYml = fs.readFileSync(path.join(root, ".github", "workflows", "deploy-pages.yml"), "utf8");
-  assert.ok(workflowYml.includes("export:map-drops") && workflowYml.includes("build:wiki"), "Pages workflow builds Wiki data before Vite build");
+  // Independent CI/CD & Cloudflare Pages static hosting artifacts
+  const gitlabCi = fs.readFileSync(path.join(root, ".gitlab-ci.yml"), "utf8");
+  assert.ok(gitlabCi.includes("export:map-drops") && gitlabCi.includes("build:wiki"), "GitLab CI builds Wiki data before Vite build");
+  assert.ok(gitlabCi.includes("wrangler"), "GitLab CI deploys static bundle to Cloudflare Pages");
+  assert.equal(fs.existsSync(path.join(root, ".github")), false, "Legacy .github workflows directory must be removed");
+  assert.ok(fs.existsSync(path.join(root, "public", "_headers")), "Cloudflare Pages _headers must exist");
+  assert.ok(fs.existsSync(path.join(root, "public", "_redirects")), "Cloudflare Pages _redirects must exist");
+  assert.ok(fs.existsSync(path.join(root, "public", "404.html")), "Static fallback 404.html must exist");
+  assert.ok(fs.existsSync(path.join(root, "scripts", "deploy.mjs")), "Single-command CLI deploy script must exist");
 
   assert.equal(fs.existsSync(path.join(root, "public", "sitemap.xml")), true);
   assert.equal(fs.existsSync(path.join(root, "public", "robots.txt")), true);

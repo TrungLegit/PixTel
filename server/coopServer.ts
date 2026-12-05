@@ -57,12 +57,10 @@ import {
 } from "./mailboxService";
 import { isProfanePlayerName } from "../src/utils/playerName";
 import {
-  APPROVED_SUPER_ADMINS,
   ADMIN_SESSION_TOKEN_PREFIX,
-  GitHubSuperAdminOAuthService,
-  getApprovedSuperAdminSummaries,
-  verifyGitHubSuperAdminIdentity,
-  type GitHubOAuthConfig,
+  SuperAdminOAuthService,
+  verifySuperAdminIdentity,
+  type AdminOAuthConfig,
 } from "./superAdminAuth";
 import {
   ROLE_PERMISSIONS,
@@ -192,12 +190,13 @@ export interface CoopServerOptions {
   repository?: PlayerDataRepository;
   accountVerifier?: AccountVerifier;
   allowedOrigins?: string[];
+  allowPreviewOrigins?: boolean;
   trustProxy?: boolean;
   version?: string;
   maintenanceToken?: string;
   bootstrapAdminIds?: string[];
   bootstrapModeratorIds?: string[];
-  githubOAuth?: Partial<GitHubOAuthConfig>;
+  adminOAuth?: Partial<AdminOAuthConfig>;
   tradeStore?: TradeStore;
   tradeService?: TradeService;
   tradeClock?: () => number;
@@ -250,10 +249,15 @@ function deriveUuidFromSeed(seed: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 const DEFAULT_ORIGINS = [
-  "https://trunglegit.github.io",
+  "https://pixtel.pages.dev",
+  "https://pixtel.gitlab.io",
+  "https://pixtel.codeberg.page",
   "http://127.0.0.1:5173",
   "http://localhost:5173",
+  "http://127.0.0.1:4173",
+  "http://localhost:4173",
 ];
+const CLOUDFLARE_PREVIEW_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.pixtel\.pages\.dev$/i;
 const VALID_CLASS_IDS = new Set<ClassId>(["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker"]);
 const VALID_ANIM_STATES = new Set(["idle", "run", "attack", "charge", "dash"]);
 const VALID_ATTACK_KIND_MAP: Record<HeroAttackKind, true> = {
@@ -541,6 +545,13 @@ export function startCoopServer(
         .map((origin) => origin.trim())
         .filter(Boolean)
   );
+  const allowPreviewOrigins =
+    options.allowPreviewOrigins ??
+    (options.allowedOrigins ? false : process.env.ALLOW_PREVIEW_ORIGINS !== "false");
+  const isOriginAllowed = (origin: string | undefined | null): boolean => {
+    if (typeof origin !== "string" || !origin) return true;
+    return allowedOrigins.has(origin) || (allowPreviewOrigins && CLOUDFLARE_PREVIEW_ORIGIN_RE.test(origin));
+  };
   const trustProxy = options.trustProxy ?? process.env.TRUST_PROXY === "1";
   const version = options.version ?? process.env.npm_package_version ?? "0.0.0";
   const startedAt = Date.now();
@@ -1407,8 +1418,8 @@ export function startCoopServer(
         bootstrapModeratorIds: options.bootstrapModeratorIds,
       })
     : undefined;
-  const githubOAuth = repository
-    ? new GitHubSuperAdminOAuthService(repository, options.githubOAuth)
+  const adminOAuth = repository
+    ? new SuperAdminOAuthService(repository, options.adminOAuth)
     : undefined;
 
   const respond = (res: http.ServerResponse, status: number, body: unknown) => {
@@ -1434,7 +1445,7 @@ export function startCoopServer(
     try {
       const parsed = new URL(rawRedirect);
       if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return fallback;
-      if (allowedOrigins.has(parsed.origin) || parsed.origin === serverOrigin) {
+      if (isOriginAllowed(parsed.origin) || parsed.origin === serverOrigin) {
         parsed.hash = "";
         return parsed.toString();
       }
@@ -1457,7 +1468,7 @@ export function startCoopServer(
     | { status: "forbidden"; error: string }
     | {
         status: "username_confirmation_required";
-        githubUserId: number;
+        providerUserId: number;
         expectedLogin: string;
         actualLogin: string;
         displayName: string;
@@ -1467,42 +1478,42 @@ export function startCoopServer(
     if (!token || !repository || !management) return { status: "unauthenticated" };
     const ip = clientIp(req);
 
-    // 1. Primary path: Independent GitHub OAuth Super Admin session token (pxadm_...)
+    // 1. Primary path: Independent OAuth2 Super Admin session token (pxadm_...)
     if (token.startsWith(ADMIN_SESSION_TOKEN_PREFIX)) {
-      if (!githubOAuth) return { status: "unauthenticated" };
-      const verified = await githubOAuth.authenticateSessionToken(token);
+      if (!adminOAuth) return { status: "unauthenticated" };
+      const verified = await adminOAuth.authenticateSessionToken(token);
       if (!verified) return { status: "unauthenticated" };
       return {
         status: "ok",
         admin: verified.admin,
         actor: {
           userId: null,
-          username: `${verified.admin.githubLogin} (${verified.admin.displayName ?? verified.admin.username})`,
+          username: `${verified.admin.providerLogin} (${verified.admin.displayName ?? verified.admin.username})`,
           role: "super_admin",
           ip,
-          githubUserId: verified.admin.githubUserId,
+          providerUserId: verified.admin.providerUserId,
         },
         sessionId: verified.session.id,
       };
     }
 
-    // 2. Secondary path: Supabase GitHub OAuth provider identity (strictly checked against 3-ID whitelist)
-    if (accountVerifier?.getVerifiedGitHubIdentity) {
-      const gh = await accountVerifier.getVerifiedGitHubIdentity(token);
-      if (gh) {
-        const boundLogin = await repository.getConfirmedSuperAdminLogin?.(gh.githubUserId);
-        const check = verifyGitHubSuperAdminIdentity(
-          { id: gh.githubUserId, login: gh.githubLogin },
+    // 2. Secondary path: Supabase OAuth2 provider identity (strictly checked against numeric ID whitelist)
+    if (accountVerifier?.getVerifiedOAuthIdentity) {
+      const oauthId = await accountVerifier.getVerifiedOAuthIdentity(token);
+      if (oauthId) {
+        const boundLogin = await repository.getConfirmedSuperAdminLogin?.(oauthId.providerUserId);
+        const check = verifySuperAdminIdentity(
+          { id: oauthId.providerUserId, login: oauthId.providerLogin },
           boundLogin
         );
         if (check.status === "authorized") {
           const admin: AdminMeResponse = {
-            id: gh.supabaseUserId,
-            username: gh.githubLogin,
+            id: oauthId.supabaseUserId,
+            username: oauthId.providerLogin,
             displayName: check.entry.name,
-            githubUserId: check.entry.githubUserId,
-            githubLogin: gh.githubLogin,
-            authProvider: "supabase_github",
+            providerUserId: check.entry.providerUserId,
+            providerLogin: oauthId.providerLogin,
+            authProvider: "supabase_oauth",
             role: "super_admin",
             permissions: ROLE_PERMISSIONS.super_admin,
           };
@@ -1510,31 +1521,31 @@ export function startCoopServer(
             status: "ok",
             admin,
             actor: {
-              userId: gh.supabaseUserId,
-              username: `${gh.githubLogin} (${check.entry.name})`,
+              userId: oauthId.supabaseUserId,
+              username: `${oauthId.providerLogin} (${check.entry.name})`,
               role: "super_admin",
               ip,
-              githubUserId: check.entry.githubUserId,
+              providerUserId: check.entry.providerUserId,
             },
           };
         }
         if (check.status === "needs_username_confirmation") {
           return {
             status: "username_confirmation_required",
-            githubUserId: check.entry.githubUserId,
+            providerUserId: check.entry.providerUserId,
             expectedLogin: check.entry.expectedLogin,
-            actualLogin: gh.githubLogin,
+            actualLogin: oauthId.providerLogin,
             displayName: check.entry.name,
           };
         }
         await repository.recordAdminAuditLog?.({
-          actorUserId: gh.supabaseUserId,
-          actorUsername: `${gh.githubLogin} (#${gh.githubUserId})`,
+          actorUserId: oauthId.supabaseUserId,
+          actorUsername: `${oauthId.providerLogin} (#${oauthId.providerUserId})`,
           actorRole: "player",
-          action: "admin_github_login_denied",
+          action: "admin_oauth_login_denied",
           targetType: "admin_auth",
-          targetId: String(gh.githubUserId),
-          details: { githubUserId: gh.githubUserId, githubLogin: gh.githubLogin, reason: check.reason },
+          targetId: String(oauthId.providerUserId),
+          details: { providerUserId: oauthId.providerUserId, providerLogin: oauthId.providerLogin, reason: check.reason },
           ipAddress: ip,
         });
         return { status: "forbidden", error: check.reason };
@@ -1597,7 +1608,7 @@ export function startCoopServer(
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "no-referrer");
     const origin = req.headers.origin;
-    const originAllowed = typeof origin !== "string" || allowedOrigins.has(origin);
+    const originAllowed = isOriginAllowed(typeof origin === "string" ? origin : undefined);
     const requestUrl = new URL(req.url ?? "/", "http://localhost");
     const path = requestUrl.pathname;
     const isApiRequest = path.startsWith("/api/");
@@ -1837,10 +1848,10 @@ export function startCoopServer(
               : ""
           : "";
         const rawRedirect = isRecord(body) && typeof body.redirectTo === "string" ? body.redirectTo.trim() : "";
-        let safeRedirect = "https://trunglegit.github.io/PixTel/";
+        let safeRedirect = (process.env.PUBLIC_SITE_URL ?? "https://pixtel.pages.dev/").trim() || "https://pixtel.pages.dev/";
         try {
           const parsed = new URL(rawRedirect);
-          if (allowedOrigins.has(parsed.origin)) safeRedirect = parsed.toString();
+          if (isOriginAllowed(parsed.origin)) safeRedirect = parsed.toString();
         } catch {
           // Keep safe default redirect.
         }
@@ -2071,33 +2082,35 @@ export function startCoopServer(
       }
 
       // ======================================================================
-      // GITHUB OAUTH SUPER ADMIN AUTH & ADMIN DASHBOARD (SERVER-ENFORCED RBAC)
+      // OAUTH2 SUPER ADMIN AUTH & ADMIN DASHBOARD (SERVER-ENFORCED RBAC)
       // ======================================================================
       if (req.method === "GET" && path === "/api/admin/auth/providers") {
         respond(res, 200, {
-          githubOAuthEnabled: Boolean(githubOAuth?.isConfigured),
+          adminOAuthEnabled: Boolean(adminOAuth?.isConfigured),
+          oauthProvider: adminOAuth?.provider ?? "gitlab",
+          oauthProviderLabel: adminOAuth?.providerLabel ?? "GitLab OAuth",
           supabaseOAuthEnabled: Boolean(process.env.SUPABASE_URL),
-          approvedSuperAdminCount: APPROVED_SUPER_ADMINS.length,
+          approvedSuperAdminCount: adminOAuth?.getWhitelistCount() ?? 3,
         });
         return;
       }
-      if (req.method === "GET" && path === "/api/admin/auth/github/start") {
-        if (!githubOAuth || !githubOAuth.isConfigured) {
+      if (req.method === "GET" && path === "/api/admin/auth/oauth/start") {
+        if (!adminOAuth || !adminOAuth.isConfigured) {
           respond(res, 503, {
-            error: "GitHub OAuth chưa được cấu hình trên máy chủ (thiếu GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET).",
+            error: "OAuth2 Super Admin chưa được cấu hình trên máy chủ (thiếu ADMIN_OAUTH_CLIENT_ID / ADMIN_OAUTH_CLIENT_SECRET).",
           });
           return;
         }
         const originNow = serverOriginFrom(req);
         const redirectTo = resolveSafeAdminRedirect(requestUrl.searchParams.get("redirect"), originNow);
-        const { authorizeUrl } = githubOAuth.buildAuthorizeUrl({ redirectTo, serverOrigin: originNow });
+        const { authorizeUrl } = adminOAuth.buildAuthorizeUrl({ redirectTo, serverOrigin: originNow });
         res.writeHead(302, { Location: authorizeUrl });
         res.end();
         return;
       }
-      if (req.method === "GET" && path === "/api/admin/auth/github/callback") {
-        if (!githubOAuth || !githubOAuth.isConfigured) {
-          respond(res, 503, { error: "GitHub OAuth chưa được cấu hình trên máy chủ." });
+      if (req.method === "GET" && path === "/api/admin/auth/oauth/callback") {
+        if (!adminOAuth || !adminOAuth.isConfigured) {
+          respond(res, 503, { error: "OAuth2 Super Admin chưa được cấu hình trên máy chủ." });
           return;
         }
         const code = requestUrl.searchParams.get("code") ?? "";
@@ -2105,7 +2118,7 @@ export function startCoopServer(
         const oauthError = requestUrl.searchParams.get("error_description") ?? requestUrl.searchParams.get("error");
         const originNow = serverOriginFrom(req);
         const deviceLabel = String(req.headers["user-agent"] ?? "Unknown Browser").slice(0, 140);
-        const outcome = await githubOAuth.handleCallback({
+        const outcome = await adminOAuth.handleCallback({
           code: oauthError ? "" : code,
           state,
           serverOrigin: originNow,
@@ -2121,7 +2134,7 @@ export function startCoopServer(
         if (outcome.outcome === "needs_username_confirmation") {
           const hash = new URLSearchParams({
             admin_confirm: outcome.confirmToken,
-            github_id: String(outcome.githubUserId),
+            provider_id: String(outcome.providerUserId),
             expected: outcome.expectedLogin,
             actual: outcome.actualLogin,
             name: outcome.displayName,
@@ -2131,14 +2144,14 @@ export function startCoopServer(
           return;
         }
         const hash = new URLSearchParams({
-          admin_error: oauthError ? `GitHub OAuth từ chối: ${oauthError}` : outcome.reason,
+          admin_error: oauthError ? `${adminOAuth.providerLabel} từ chối: ${oauthError}` : outcome.reason,
         }).toString();
         res.writeHead(302, { Location: `${outcome.redirectUrl}#${hash}` });
         res.end();
         return;
       }
       if (req.method === "POST" && path === "/api/admin/auth/exchange") {
-        if (!githubOAuth) {
+        if (!adminOAuth) {
           respond(res, 503, { error: "Hệ thống xác thực Super Admin chưa sẵn sàng." });
           return;
         }
@@ -2148,12 +2161,12 @@ export function startCoopServer(
           respond(res, 400, { error: "Thiếu mã trao đổi phiên đăng nhập." });
           return;
         }
-        const exchanged = githubOAuth.redeemExchangeCode(code);
+        const exchanged = adminOAuth.redeemExchangeCode(code);
         respond(res, 200, exchanged);
         return;
       }
       if (req.method === "POST" && path === "/api/admin/auth/confirm-username") {
-        if (!githubOAuth) {
+        if (!adminOAuth) {
           respond(res, 503, { error: "Hệ thống xác thực Super Admin chưa sẵn sàng." });
           return;
         }
@@ -2161,10 +2174,10 @@ export function startCoopServer(
         const confirmToken = isRecord(body) && typeof body.confirmToken === "string" ? body.confirmToken.trim() : "";
         const confirmed = isRecord(body) && body.confirmed === true;
         if (!confirmToken) {
-          respond(res, 400, { error: "Thiếu confirmToken xác nhận danh tính GitHub." });
+          respond(res, 400, { error: "Thiếu confirmToken xác nhận danh tính OAuth." });
           return;
         }
-        const result = await githubOAuth.confirmUsernameAndIssueSession(confirmToken, confirmed, clientIp(req));
+        const result = await adminOAuth.confirmUsernameAndIssueSession(confirmToken, confirmed, clientIp(req));
         respond(res, 200, result);
         return;
       }
@@ -2182,8 +2195,8 @@ export function startCoopServer(
         if (auth.status === "username_confirmation_required") {
           respond(res, 409, {
             code: "username_confirmation_required",
-            error: `Tài khoản GitHub #${auth.githubUserId} có tên đăng nhập "${auth.actualLogin}" khác với tên dự kiến "${auth.expectedLogin}". Vui lòng đăng nhập qua nút GitHub OAuth để xác nhận liên kết.`,
-            githubUserId: auth.githubUserId,
+            error: `Tài khoản OAuth #${auth.providerUserId} có tên đăng nhập "${auth.actualLogin}" khác với tên dự kiến "${auth.expectedLogin}". Vui lòng đăng nhập qua nút OAuth để xác nhận liên kết.`,
+            providerUserId: auth.providerUserId,
             expectedLogin: auth.expectedLogin,
             actualLogin: auth.actualLogin,
             displayName: auth.displayName,
@@ -2209,7 +2222,7 @@ export function startCoopServer(
               category: "auth",
               message: `Từ chối truy cập quản trị (${permission}) cho ${auth.actor.username} (role=${auth.actor.role}).`,
               userId: auth.actor.userId,
-              metadata: { permission, role: auth.actor.role, githubUserId: auth.actor.githubUserId ?? null },
+              metadata: { permission, role: auth.actor.role, providerUserId: auth.actor.providerUserId ?? null },
             });
             throw new PlayerDataError("Bạn không có quyền thực hiện thao tác quản trị này.", 403);
           }
@@ -2222,12 +2235,12 @@ export function startCoopServer(
         }
         if (req.method === "POST" && path === "/api/admin/auth/logout") {
           let revoked = false;
-          if (auth.sessionId && githubOAuth) {
-            revoked = await githubOAuth.revokeSession(
+          if (auth.sessionId && adminOAuth) {
+            revoked = await adminOAuth.revokeSession(
               auth.sessionId,
               {
                 username: auth.actor.username,
-                githubUserId: auth.actor.githubUserId,
+                providerUserId: auth.actor.providerUserId,
                 ipAddress: auth.actor.ip,
               },
               "admin_logout"
@@ -2238,9 +2251,9 @@ export function startCoopServer(
         }
         if (req.method === "GET" && path === "/api/admin/sessions") {
           await requirePerm("sessions:manage");
-          const sessions = (await githubOAuth?.listActiveSessions(auth.sessionId)) ?? [];
+          const sessions = (await adminOAuth?.listActiveSessions(auth.sessionId)) ?? [];
           respond(res, 200, {
-            approvedSuperAdmins: getApprovedSuperAdminSummaries(),
+            approvedSuperAdmins: adminOAuth?.getWhitelistSummaries() ?? [],
             sessions,
           });
           return;
@@ -2250,11 +2263,11 @@ export function startCoopServer(
           await requirePerm("sessions:manage");
           const targetSessionId = decodeURIComponent(sessionDeleteMatch[1]);
           const revoked =
-            (await githubOAuth?.revokeSession(
+            (await adminOAuth?.revokeSession(
               targetSessionId,
               {
                 username: auth.actor.username,
-                githubUserId: auth.actor.githubUserId,
+                providerUserId: auth.actor.providerUserId,
                 ipAddress: auth.actor.ip,
               },
               "admin_session_revoke"
@@ -4327,7 +4340,7 @@ export function startCoopServer(
     perMessageDeflate: false,
     verifyClient: ({ origin, req }, callback) => {
       const headerOrigin = origin ?? req.headers.origin;
-      if (typeof headerOrigin === "string" && !allowedOrigins.has(headerOrigin)) {
+      if (typeof headerOrigin === "string" && !isOriginAllowed(headerOrigin)) {
         callback(false, 403, "Origin is not allowed.");
         return;
       }
@@ -4943,7 +4956,7 @@ export function startCoopServer(
       return;
     }
     const origin = req.headers.origin;
-    if (typeof origin === "string" && !allowedOrigins.has(origin)) {
+    if (typeof origin === "string" && !isOriginAllowed(origin)) {
       ws.close(1008, "Origin is not allowed.");
       return;
     }

@@ -1,0 +1,35 @@
+name: PIXTEL Forgejo / Codeberg CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: node scripts/check-secrets.mjs --strict
+      - run: npm run export:map-drops
+      - run: npm run build:wiki
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:server
+      - name: Deploy Cloudflare Pages (main only)
+        if: forgejo.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            npx --yes wrangler@latest pages deploy dist --project-name=pixtel --branch=main
+          else
+            echo "CLOUDFLARE_API_TOKEN not set; build verified cleanly."
+          fi

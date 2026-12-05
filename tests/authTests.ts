@@ -8,7 +8,7 @@ import { HttpCloudSaveProvider } from "../src/net/cloudSaveClient";
 import { GameGatewayClient } from "../src/net/gameGatewayClient";
 import { WS_PROTOCOL_VERSION, type GatewayChatMessage, type WsServerToClientMsg } from "../src/net/protocol";
 import { getChatConnectionLabel, getChatUnavailableMessage } from "../src/ui/ChatPanel";
-import { SaveSystem } from "../src/systems/saveSystem";
+import { exportPortableSaveBundle, importPortableSaveBundle, SaveSystem } from "../src/systems/saveSystem";
 import type { SaveDataV2 } from "../src/data/types";
 import { startCoopServer } from "../server/coopServer";
 import { InMemoryPlayerDataRepository } from "../server/inMemoryRepository";
@@ -187,17 +187,17 @@ export async function runAuthTestSuite(results: string[]): Promise<void> {
       explicitWsUrl: "",
       explicitApiUrl: "",
       pageProtocol: "https:",
-      pageHostname: "trunglegit.github.io",
+      pageHostname: "pixtel.pages.dev",
     }),
     false,
-    "HTTPS GitHub Pages without VITE_WS_URL/VITE_API_URL skips ws://127.0.0.1 mixed content"
+    "HTTPS hosting without VITE_WS_URL/VITE_API_URL skips ws://127.0.0.1 mixed content"
   );
   assert.equal(
     isGatewayWsConfigured({
       explicitWsUrl: "wss://gw.example.com",
       explicitApiUrl: "",
       pageProtocol: "https:",
-      pageHostname: "trunglegit.github.io",
+      pageHostname: "pixtel.pages.dev",
     }),
     true,
     "Explicit VITE_WS_URL enables Gateway WS connection on HTTPS"
@@ -246,7 +246,7 @@ export async function runAuthTestSuite(results: string[]): Promise<void> {
       }
       assert.equal(
         params.options?.emailRedirectTo,
-        "https://trunglegit.github.io/PixTel/",
+        "https://pixtel.pages.dev/",
         "emailRedirectTo strips recovery query/hash params"
       );
       activeMockSession = makeSession("pixtel-signup-token-0001", "user-auth-1");
@@ -346,7 +346,7 @@ export async function runAuthTestSuite(results: string[]): Promise<void> {
     fetchFn: mockFetchFn,
     storage: clientStorage,
     legacySessionStorage: legacyStorage,
-    locationHref: "https://trunglegit.github.io/PixTel/?type=recovery#access_token=abc",
+    locationHref: "https://pixtel.pages.dev/?type=recovery#access_token=abc",
     onSessionChange: (token, leaseId) => sessionChangeEvents.push({ token, leaseId }),
     onPasswordRecovery: () => {
       recoveryEvents += 1;
@@ -527,12 +527,13 @@ export async function runAuthTestSuite(results: string[]): Promise<void> {
         return null;
       },
     },
-    allowedOrigins: ["https://trunglegit.github.io"],
+    allowedOrigins: ["https://pixtel.pages.dev"],
+    allowPreviewOrigins: false,
   });
 
   try {
     const baseUrl = `http://127.0.0.1:${srv.port}`;
-    const origin = "https://trunglegit.github.io";
+    const origin = "https://pixtel.pages.dev";
 
     // Precheck taken vs available
     const takenRes = await fetch(`${baseUrl}/api/auth/precheck`, {
@@ -769,7 +770,60 @@ export async function runAuthTestSuite(results: string[]): Promise<void> {
     await srv.close();
   }
 
+  // 5. Portable save bundle export/import & Cloudflare Pages preview origin CORS checks
+  const sampleSave = makeTestSave("PortHero");
+  const oldOriginStorage = makeMemoryStorage({
+    pixtel_settings_v1: "{\"lang\":\"vi\"}",
+    pixtel_openworld_save_v3: JSON.stringify(sampleSave),
+    unrelated_secret: "should-be-ignored",
+  });
+  const portableBundle = exportPortableSaveBundle(oldOriginStorage);
+  assert.equal(portableBundle.format, "pixtel-portable-save-v1");
+  assert.ok("pixtel_settings_v1" in portableBundle.entries);
+  assert.ok("pixtel_openworld_save_v3" in portableBundle.entries);
+  assert.equal("unrelated_secret" in portableBundle.entries, false);
+
+  const newOriginStorage = makeMemoryStorage();
+  const payloadWithBadKeys = JSON.stringify({
+    format: "pixtel-portable-save-v1",
+    exportedAt: portableBundle.exportedAt,
+    entries: {
+      ...portableBundle.entries,
+      evil_unprefixed: "nope",
+      "pixtel_openworld_save_v3:account:bad": "{broken-json",
+    },
+  });
+  const imported = importPortableSaveBundle(payloadWithBadKeys, newOriginStorage);
+  assert.ok(imported.importedKeys.includes("pixtel_settings_v1"));
+  assert.ok(imported.importedKeys.includes("pixtel_openworld_save_v3"));
+  assert.ok(imported.skippedKeys.includes("evil_unprefixed"));
+  assert.ok(imported.skippedKeys.includes("pixtel_openworld_save_v3:account:bad"));
+  assert.equal(newOriginStorage.getItem("pixtel_settings_v1"), "{\"lang\":\"vi\"}");
+
+  const previewSrv = await startCoopServer(0, "127.0.0.1", {
+    repository: repo,
+    allowedOrigins: ["https://pixtel.pages.dev"],
+    allowPreviewOrigins: true,
+  });
+  try {
+    const previewOrigin = "https://feat-1.pixtel.pages.dev";
+    const okPre = await fetch(`http://127.0.0.1:${previewSrv.port}/api/servers`, {
+      method: "GET",
+      headers: { Origin: previewOrigin },
+    });
+    assert.equal(okPre.status, 200);
+    assert.equal(okPre.headers.get("access-control-allow-origin"), previewOrigin);
+
+    const blockedPre = await fetch(`http://127.0.0.1:${previewSrv.port}/api/servers`, {
+      method: "GET",
+      headers: { Origin: "https://unrelated-app.pages.dev" },
+    });
+    assert.equal(blockedPre.status, 403);
+  } finally {
+    await previewSrv.close();
+  }
+
   results.push(
-    "PASS · Cloud Supabase Auth, Chat & Session Suite (Username/Email Auth, Recovery, Guest Upgrade, Live Cloud Chat & Lease Fencing)"
+    "PASS · Cloud Supabase Auth, Chat & Session Suite (Username/Email Auth, Recovery, Guest Upgrade, Live Cloud Chat, Portable Saves & Preview CORS)"
   );
 }

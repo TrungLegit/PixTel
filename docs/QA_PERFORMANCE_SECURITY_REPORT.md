@@ -76,4 +76,4 @@
 | `npm run build:server` | PASS | `dist-server/coopServer.mjs` (`354.2 kb`) |
 | `node scripts/check-secrets.mjs` | PASS | 408 files checked, 0 findings |
 
-> **Lưu ý vận hành Supabase thật:** Môi trường VM này không chạy Docker/Supabase local daemon nên `supabase db reset && supabase test db` cần được chạy trên Supabase project thật (hoặc GitHub Actions `deploy-server.yml`) để áp dụng migration `20261204010000_mailbox_and_admin_system.sql` và chạy bộ 20 assertions trong `supabase/tests/rls.test.sql`.
+> **Lưu ý vận hành Supabase thật:** Môi trường VM này không chạy Docker/Supabase local daemon nên `supabase db reset && supabase test db` cần được chạy trên Supabase project thật (hoặc qua pipeline CI `.gitlab-ci.yml`) để áp dụng các migration và chạy bộ assertions trong `supabase/tests/rls.test.sql`.

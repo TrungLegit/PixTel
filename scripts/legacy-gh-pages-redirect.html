@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="refresh" content="3; url=https://pixtel.pages.dev/" />
+  <link rel="canonical" href="https://pixtel.pages.dev/" />
+  <title>PIXTEL Đã Chuyển Sang Tên Miền Mới — pixtel.pages.dev</title>
+  <style>
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: #090712;
+      color: #edf2ff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+    .box {
+      max-width: 520px;
+      background: #141a2d;
+      border: 2px solid #4be8ff;
+      padding: 24px;
+    }
+    h1 { margin: 0 0 10px; font-size: 20px; color: #ffe066; }
+    p { line-height: 1.55; color: #cbd5f0; }
+    .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+    .btn {
+      padding: 10px 16px;
+      border: 2px solid #4be8ff;
+      background: #1d2948;
+      color: #fff;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn.warn { border-color: #ffe066; color: #ffe066; }
+  </style>
+</head>
+<body>
+  <main class="box">
+    <h1>PIXTEL Đã Chuyển Sang https://pixtel.pages.dev/</h1>
+    <p id="status">Đang tự động chuyển hướng tới máy chủ mới...</p>
+    <p id="save-note" style="display:none;color:#ffe066;font-size:13px"></p>
+    <div class="actions">
+      <a id="go-now" class="btn" href="https://pixtel.pages.dev/">Mở PIXTEL Ngay</a>
+      <button id="export-btn" class="btn warn" type="button" style="display:none">💾 Xuất Save Cục Bộ (.json)</button>
+    </div>
+  </main>
+  <script>
+    (function () {
+      var targetOrigin = "https://pixtel.pages.dev";
+      var sub = (window.location.pathname || "/").replace(/^\/PixTel/i, "") || "/";
+      if (!sub.startsWith("/")) sub = "/" + sub;
+      var dest = targetOrigin + sub + (window.location.search || "") + (window.location.hash || "");
+      var goLink = document.getElementById("go-now");
+      if (goLink) goLink.setAttribute("href", dest);
+
+      var localKeys = [];
+      try {
+        for (var i = 0; i < window.localStorage.length; i++) {
+          var k = window.localStorage.key(i);
+          if (k && k.indexOf("pixtel_") === 0) localKeys.push(k);
+        }
+      } catch (e) {}
+
+      if (localKeys.length > 0) {
+        var note = document.getElementById("save-note");
+        var btn = document.getElementById("export-btn");
+        if (note) {
+          note.style.display = "block";
+          note.textContent = "Phát hiện " + localKeys.length + " mục dữ liệu PIXTEL cục bộ trên trình duyệt cũ. Tài khoản Cloud tự đồng bộ khi đăng nhập; nếu chơi offline hãy bấm nút bên dưới để sao lưu Save trước khi sang tên miền mới!";
+        }
+        if (btn) {
+          btn.style.display = "inline-block";
+          btn.addEventListener("click", function () {
+            var bundle = { format: "pixtel-portable-save-v1", exportedAt: new Date().toISOString(), entries: {} };
+            for (var j = 0; j < localKeys.length; j++) {
+              bundle.entries[localKeys[j]] = window.localStorage.getItem(localKeys[j]);
+            }
+            var blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "pixtel-save-backup.json";
+            a.click();
+          });
+        }
+        document.getElementById("status").textContent = "Nhấn 'Mở PIXTEL Ngay' sau khi sao lưu Save (nếu cần).";
+        return;
+      }
+
+      setTimeout(function () {
+        window.location.replace(dest);
+      }, 900);
+    })();
+  </script>
+</body>
+</html>

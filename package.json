@@ -2,6 +2,11 @@
   "name": "pixtel",
   "version": "2.0.0",
   "description": "PIXTEL — Open-World 16-Bit Top-Down Pixel Action RPG powered by Vite, TypeScript & pixelfx",
+  "homepage": "https://pixtel.pages.dev/",
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.com/pixtel/pixtel.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +14,10 @@
     "preview": "vite preview",
     "start": "tsx server/coopServer.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json",
+    "deploy": "node scripts/deploy.mjs",
+    "deploy:preview": "node scripts/deploy.mjs --preview",
+    "deploy:check": "node scripts/deploy.mjs --dry-run",
+    "git:migrate": "node scripts/migrate-git-remote.mjs",
     "sfx": "python3 scripts/convert_sfx.py",
     "build:server": "esbuild server/coopServer.ts --bundle --platform=node --format=esm --external:ws --external:dotenv/config --external:@supabase/supabase-js --outfile=dist-server/coopServer.mjs",
     "export:map-drops": "esbuild scripts/exportMapDrops.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/exportMapDrops.mjs && node node_modules/.cache/exportMapDrops.mjs",

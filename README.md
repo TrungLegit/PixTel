@@ -2,9 +2,9 @@
 
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện Khí**, kích nổ **9 Nguyên Tố**, rủ tổ đội thắp **9 Trụ Sắc Màu** và thanh tẩy **World Boss THE ERASER**.
 
-### 🎮 **[CHƠI NGAY TRÊN GITHUB PAGES → `https://trunglegit.github.io/PixTel/`](https://trunglegit.github.io/PixTel/)**
+### 🎮 **[CHƠI NGAY TRÊN CLOUDFLARE PAGES → `https://pixtel.pages.dev/`](https://pixtel.pages.dev/)**
 
-[![Play on GitHub Pages](https://img.shields.io/badge/Play_Online-GitHub_Pages_PC_%26_Mobile_PWA-44ee88?style=for-the-badge&logo=githubpages&logoColor=white)](https://trunglegit.github.io/PixTel/)
+[![Play on Cloudflare Pages](https://img.shields.io/badge/Play_Online-Cloudflare_Pages_PC_%26_Mobile_PWA-44ee88?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://pixtel.pages.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-6.x-646cff?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Canvas 2D](https://img.shields.io/badge/Canvas_2D-480%C3%97270_16--Bit_%2B_pixelfx-ff66d8?style=flat-square)](#kiến-trúc--cấu-trúc-dự-án)
@@ -15,14 +15,14 @@
 
 ## 🌐 Chơi Ngay Trên Điện Thoại & Trình Duyệt (Không Cần Cài Đặt!)
 
-👉 **Link Chơi Online Chính Thức (PC · Android · iPhone/iPad):** **[https://trunglegit.github.io/PixTel/](https://trunglegit.github.io/PixTel/)**
+👉 **Link Chơi Online Chính Thức (PC · Android · iPhone/iPad):** **[https://pixtel.pages.dev/](https://pixtel.pages.dev/)** *(Mirror dự phòng: `https://pixtel.gitlab.io/pixtel/`)*
 
 - **📱 Mobile Twin-Stick + Smart Auto-Aim + PWA Fullscreen**:
   - Tự động nhận diện màn hình cảm ứng (hoặc bấm nút `📱` trên thanh công cụ HUD) để bật **Joystick Analog trái** (đẩy ra viền ngoài tự động **Chạy Nhanh** kèm nút khóa Sprint) + **Cụm phím chiến đấu đa điểm phải** (`⚔ ĐÁNH / TỤ` phát sáng vàng ở khung *Just-Charge*, `💨 LƯỚT`, `✦ [E]`, `🔥 [Q]`, `🖐 [F]`).
   - Hỗ trợ **Tự Ngắm Mục Tiêu Thông Minh (Smart Auto-Aim)** ưu tiên Trụ Đấu Trường → Boss/Quái → Mỏ quặng, hoặc kéo tay trực tiếp từ nút đánh để **ngắm thủ công 360°**; chạm vào vật phẩm để xem chi tiết (*Tap-to-Inspect*).
   - **Cài đặt như App ngang Fullscreen (`PWA`)**: Trên Android bấm **Cài đặt ứng dụng / Thêm vào MH chính**; trên iOS Safari bấm **Chia sẻ ➔ Thêm vào MH chính**.
 - **🤝 Tổ Đội Co-op Online 2–4 Người (`[P]` / Mã Phòng 6 Ký Tự)**:
-  - **Chế độ WebRTC P2P (`PeerJS`)**: Chạy trực tiếp trên link GitHub Pages & mạng 4G/Wi-Fi điện thoại mà không cần mở port hay chạy server riêng. Bấm **`P·COOP`** (`[P]`) ➔ **Tạo Phòng** lấy **Mã 6 Ký Tự** hoặc bấm chia sẻ **Link Mời `?room=CODE`** 1 chạm gửi qua Zalo/Messenger/Discord!
+  - **Chế độ WebRTC P2P (`PeerJS`)**: Chạy trực tiếp trên Cloudflare Pages (`pixtel.pages.dev`) & mạng 4G/Wi-Fi điện thoại mà không cần mở port hay chạy server riêng. Bấm **`P·COOP`** (`[P]`) ➔ **Tạo Phòng** lấy **Mã 6 Ký Tự** hoặc bấm chia sẻ **Link Mời `?room=CODE`** 1 chạm gửi qua Zalo/Messenger/Discord!
   - **Chế độ Dedicated WebSocket Server (`npm run server`)**: Máy chủ phòng Node.js (`ws://0.0.0.0:8787`) hỗ trợ nhiều phòng độ trễ thấp khi tự host hoặc deploy riêng.
   - Phối hợp **Phản Ứng Nguyên Tố Kép 9 Hệ** chéo giữa các thành viên, chia sẻ thắp **Trụ Sắc Màu**, ưu tiên kéo aggro cho khiên **Prism Knight**, **Dịch Chuyển nhanh tới đồng đội** ngay trên khung Tổ Đội HUD và nhận **100% XP + Vật phẩm rơi riêng (Instanced Loot)** cho từng người.
 - **Tài khoản & Cloud Save (Phase 1):** Đăng nhập email bằng Supabase Auth, username duy nhất, save được đồng bộ qua API server; vẫn có thể chơi Guest/offline. Save local cũ được giữ lại để người chơi chủ động nhập vào tài khoản. Cần cấu hình Supabase và server theo [hướng dẫn triển khai](docs/DEPLOYMENT.md); không đưa service-role key vào frontend.
@@ -36,7 +36,7 @@
 - **Phase 6 — PIXTEL Wiki (`/wiki/`) & Chuẩn Chữ Tiếng Việt (Wave 4 + Redesign):**
   - Bách khoa toàn thư tích hợp `/wiki/` (vật phẩm, quái & Boss, bản đồ rơi đồ, 6 cẩm nang tiếng Việt, Gift Code, Sự Kiện, Changelog, BXH công khai & liên kết `? WIKI` trực tiếp từ Home/HUD/Pause).
   - Bộ UI 16-bit (`pixelUiKit`, 9 khu vực UI/HUD, 27 quái/boss `SkeletonRig` + tiếng Việt `font.js`) kết hợp **Be Vietnam Pro + Pixelify Sans + PixTel Digits** (cỡ chữ chẵn `>= 12px`, tương phản WCAG AA) và 3 mức phóng chữ (`Nhỏ 100%` / `Vừa 115%` / `Lớn 130%`) trong `[ESC]` & `/wiki/`.
-- **Admin Dashboard (`/admin.html` — Phase B & GitHub OAuth Super Admin):** Cổng quản trị vận hành tách bundle riêng (`admin-app`), xác thực Super Admin qua **GitHub OAuth** đối chiếu **Numeric GitHub User ID** bất biến phía server (3 Super Admin được phê duyệt: `TrungLegit`, `chu0n6-iot`, `lukhachyaros` với quyền ngang nhau và phiên độc lập đa thiết bị), cùng phân quyền RBAC (`Super Admin` / `Admin` / `Moderator`), quản lý người chơi, vật phẩm (kèm `/api/items/overrides`), phát quà Mailbox, giám sát hệ thống và Audit Log bất biến. Tài liệu chi tiết: [docs/MAILBOX_AND_ADMIN.md](docs/MAILBOX_AND_ADMIN.md) và [docs/QA_PERFORMANCE_SECURITY_REPORT.md](docs/QA_PERFORMANCE_SECURITY_REPORT.md).
+- **Admin Dashboard (`/admin.html` — Phase B & OAuth2 Super Admin):** Cổng quản trị vận hành tách bundle riêng (`admin-app`), xác thực Super Admin qua **GitLab OAuth2 / Forgejo** (`ADMIN_OAUTH_PROVIDER`) đối chiếu **Numeric Provider User ID** bất biến phía server (mặc định 3 Super Admin: `TrungLegit`, `chu0n6-iot`, `lukhachyaros` với quyền ngang nhau và phiên độc lập đa thiết bị), cùng phân quyền RBAC (`Super Admin` / `Admin` / `Moderator`), quản lý người chơi, vật phẩm (kèm `/api/items/overrides`), phát quà Mailbox, giám sát hệ thống và Audit Log bất biến. Tài liệu chi tiết: [docs/MAILBOX_AND_ADMIN.md](docs/MAILBOX_AND_ADMIN.md) và [docs/QA_PERFORMANCE_SECURITY_REPORT.md](docs/QA_PERFORMANCE_SECURITY_REPORT.md).
 - **Nhạc Nền BGM 16-Bit Theo Map & Telemetry `[F3]` (Phase C):** Bản BGM chiptune riêng cho các bản đồ + đấu trường Boss, thanh trượt âm lượng SFX & BGM độc lập trong `[ESC]`, kèm bộ đo hiệu năng `[F3]` (`PerfMonitor`).
 
 ---
@@ -45,7 +45,7 @@
 
 ![PIXTEL v2.7 Gameplay Demo](docs/media/gameplay-demo.gif)
 
-🎬 **[Xem / Tải Video Gameplay HD (MP4 — 17.4s, 960×540)](docs/media/gameplay-demo.mp4)** · 🌐 **[Chơi bản Live Web ngay](https://trunglegit.github.io/PixTel/)**
+🎬 **[Xem / Tải Video Gameplay HD (MP4 — 17.4s, 960×540)](docs/media/gameplay-demo.mp4)** · 🌐 **[Chơi bản Live Web ngay](https://pixtel.pages.dev/)**
 
 ---
 
@@ -144,20 +144,21 @@ Ngoài ra bản đồ còn có **12 Trại Quái** (diệt sạch mở khóa Rư
 
 ---
 
-## Chơi Online (GitHub Pages) & Cài Đặt Local
+## Chơi Online (`pixtel.pages.dev`) & Cài Đặt Local
 
-### 1. Chơi trực tiếp trên GitHub Pages
-- Truy cập: **[https://trunglegit.github.io/PixTel/](https://trunglegit.github.io/PixTel/)**
-- Repo đã tích hợp sẵn workflow tự động chạy test (`npm test`), build Vite + PWA (`npm run build`) và deploy `./dist` lên GitHub Pages tại [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml) mỗi khi push lên `main` *(lần đầu trên GitHub Repo chỉ cần bật `Settings → Pages → Source: GitHub Actions`)*.
+### 1. Chơi trực tiếp trên Cloudflare Pages
+- Truy cập: **[https://pixtel.pages.dev/](https://pixtel.pages.dev/)** (Mirror dự phòng: **[https://pixtel.gitlab.io/pixtel/](https://pixtel.gitlab.io/pixtel/)**).
+- Repo đã tích hợp sẵn pipeline CI/CD tại [.gitlab-ci.yml](.gitlab-ci.yml) (và mirror [.forgejo/workflows/ci.yml](.forgejo/workflows/ci.yml)) tự động chạy `export:map-drops`, `build:wiki`, `npm test`, build Vite + PWA (`npm run build`) và deploy `./dist` lên Cloudflare Pages mỗi khi push/merge lên `main`, cũng như deploy preview (`<branch>.pixtel.pages.dev`) cho mọi Merge Request.
+- Deploy tay từ máy local bằng **1 lệnh duy nhất**: `npm run deploy` (hoặc `npm run deploy:preview` cho bản preview riêng).
 
 ### 2. Chạy & kiểm thử ở máy Local
 
 - Yêu cầu **Node.js v18+** (khuyến nghị v22+) và `npm`.
 
 ```bash
-# 1. Clone repository
-git clone https://github.com/TrungLegit/PixTel.git
-cd PixTel
+# 1. Clone repository từ GitLab (hoặc mirror Codeberg)
+git clone https://gitlab.com/pixtel/pixtel.git
+cd pixtel
 
 # 2. Cài đặt dependencies (Pixelify Sans Offline, PeerJS, ws, Vite, TypeScript...)
 npm install
@@ -185,7 +186,7 @@ npm run export:map-drops # Xuất bảng rơi vật phẩm theo map ra public/da
 npm run preview     # Xem trước bản build production tại local
 ```
 
-Hạ tầng Supabase, Render, GitHub Actions, keepalive, backup mã hóa và restore được hướng dẫn từng bước tại [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Hạ tầng Cloudflare Pages, Supabase, Render, GitLab CI/CD, keepalive, backup mã hóa và restore được hướng dẫn từng bước tại [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
@@ -193,11 +194,9 @@ Hạ tầng Supabase, Render, GitHub Actions, keepalive, backup mã hóa và res
 
 ```text
 PixTel/
-├── .github/workflows/
-│   ├── deploy-pages.yml         # CI/CD test, build & deploy frontend lên GitHub Pages
-│   ├── deploy-server.yml        # Test server/Supabase rồi trigger Render deploy
-│   ├── keepalive.yml            # Ping Render/Supabase và dọn idempotency cũ
-│   └── backup.yml               # pg_dump mã hóa age, artifact 30 ngày
+├── .gitlab-ci.yml               # GitLab CI/CD: verify, preview branch, deploy Cloudflare/GitLab Pages, Render hook, backup/keepalive
+├── .forgejo/workflows/ci.yml    # CI dự phòng cho Codeberg / Forgejo Actions
+├── .gitlab/                     # Mẫu Merge Request & Bug Issue trên GitLab
 ├── index.html                   # Shell HTML, HUD, Co-op/Mobile layers & các modal giao diện 16-bit
 ├── admin.html                   # Giao diện GameMaster Admin Dashboard tách bundle (admin-app)
 ├── wiki/index.html              # Shell Bách Khoa Toàn Thư PIXTEL Wiki (/wiki/)

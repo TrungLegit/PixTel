@@ -39,7 +39,7 @@ export interface AccountAuthClient {
     password: string;
   }): Promise<{ data: { session: Session | null }; error: { message: string } | null }>;
   signInWithOAuth?(params: {
-    provider: "github";
+    provider: "gitlab";
     options?: { redirectTo?: string };
   }): Promise<{ error: { message: string } | null }>;
   signOut(options?: { scope?: "local" | "global" | "others" }): Promise<{ error: { message: string } | null }>;
@@ -270,7 +270,7 @@ export class AccountClient {
     return account;
   }
 
-  async isSupabaseGitHubProviderEnabled(): Promise<boolean> {
+  async isSupabaseOAuthProviderEnabled(): Promise<boolean> {
     if (!this.isConfigured || !SUPABASE_URL || !SUPABASE_ANON_KEY) return false;
     try {
       const res = await fetch(`${SUPABASE_URL.replace(/\/+$/, "")}/auth/v1/settings`, {
@@ -280,29 +280,29 @@ export class AccountClient {
       });
       if (!res.ok) return false;
       const payload = (await res.json().catch(() => null)) as
-        | { external?: { github?: boolean } }
+        | { external?: { gitlab?: boolean } }
         | null;
-      return payload?.external?.github === true;
+      return payload?.external?.gitlab === true;
     } catch {
       return false;
     }
   }
 
-  async loginWithGitHub(redirectTo?: string): Promise<void> {
+  async loginWithGitLab(redirectTo?: string): Promise<void> {
     if (!this.options.authClient) {
-      const enabled = await this.isSupabaseGitHubProviderEnabled();
+      const enabled = await this.isSupabaseOAuthProviderEnabled();
       if (!enabled) {
         throw new Error(
-          "Chưa bật GitHub OAuth Provider trên Supabase (Authentication → Providers → GitHub đang TẮT) và chưa cấu hình máy chủ Backend GitHub OAuth (VITE_API_URL + GITHUB_OAUTH_CLIENT_ID)."
+          "Chưa bật GitLab OAuth Provider trên Supabase (Authentication → Providers → GitLab đang TẮT) và chưa cấu hình máy chủ Backend OAuth2 (VITE_API_URL + ADMIN_OAUTH_CLIENT_ID)."
         );
       }
     }
     const auth = this.getAuth();
     if (!auth.signInWithOAuth) {
-      throw new Error("Đăng nhập GitHub không khả dụng trên cấu hình này.");
+      throw new Error("Đăng nhập GitLab OAuth không khả dụng trên cấu hình này.");
     }
     const { error } = await auth.signInWithOAuth({
-      provider: "github",
+      provider: "gitlab",
       options: {
         redirectTo: redirectTo ?? resolveAuthRedirectUrl(this.options.locationHref),
       },

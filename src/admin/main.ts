@@ -69,7 +69,9 @@ class PixTelAdminApp {
   private authError: string | null = null;
   private authInfo: string | null = null;
   private authProviders: AdminAuthProvidersResponse = {
-    githubOAuthEnabled: false,
+    adminOAuthEnabled: false,
+    oauthProvider: "gitlab",
+    oauthProviderLabel: "GitLab OAuth",
     supabaseOAuthEnabled: this.account.isConfigured,
     approvedSuperAdminCount: 3,
     backendReachable: false,
@@ -192,7 +194,7 @@ class PixTelAdminApp {
         if (adminConfirm) {
           this.pendingConfirm = {
             confirmToken: adminConfirm,
-            githubUserId: Number(params.get("github_id") ?? 0),
+            providerUserId: Number(params.get("provider_id") ?? 0),
             expectedLogin: params.get("expected") ?? "",
             actualLogin: params.get("actual") ?? "",
             displayName: params.get("name") ?? "Super Admin",
@@ -213,7 +215,7 @@ class PixTelAdminApp {
       }
 
       if (this.authProviders.backendReachable) {
-        // 1. Restore existing independent GitHub OAuth Super Admin session
+        // 1. Restore existing independent OAuth2 Super Admin session
         if (this.api.hasAdminSessionToken()) {
           try {
             this.me = await this.api.getMe();
@@ -226,7 +228,7 @@ class PixTelAdminApp {
           }
         }
 
-        // 2. Fallback: Restore Supabase session (Supabase GitHub OAuth or Staff account)
+        // 2. Fallback: Restore Supabase session (Supabase OAuth or Staff/Super Admin account)
         const restored = await this.account.restore().catch(() => null);
         if (restored) {
           this.me = await this.api.getMe();
@@ -254,7 +256,9 @@ class PixTelAdminApp {
     this.authLoading = false;
     if (this.authProviders.backendReachable) {
       this.authInfo = `✓ Đã kết nối máy chủ Backend (${saved || "mặc định"})${
-        this.authProviders.githubOAuthEnabled ? " · GitHub OAuth đã sẵn sàng!" : " · Cần thêm GITHUB_OAUTH_CLIENT_ID trên server hoặc bật GitHub Provider trên Supabase."
+        this.authProviders.adminOAuthEnabled
+          ? ` · ${this.authProviders.oauthProviderLabel} đã sẵn sàng!`
+          : " · Có thể đăng nhập bằng Supabase Super Admin/Staff bên dưới hoặc cấu hình ADMIN_OAUTH_CLIENT_ID trên server."
       }`;
     } else if (saved) {
       this.authError = `Không thể kết nối tới "${saved}/api/admin/auth/providers". Hãy kiểm tra máy chủ đang chạy và ALLOWED_ORIGINS cho phép ${window.location.origin}.`;
@@ -262,7 +266,7 @@ class PixTelAdminApp {
     this.render();
   }
 
-  private async handleGitHubSignIn() {
+  private async handleOAuthSignIn() {
     this.authError = null;
     this.authInfo = null;
     this.authLoading = true;
@@ -271,19 +275,19 @@ class PixTelAdminApp {
     if (!this.authProviders.backendReachable) {
       this.authLoading = false;
       this.authError =
-        "Chưa kết nối được máy chủ Backend (VITE_API_URL). Vì GitHub Pages là trang tĩnh, hãy chạy máy chủ Backend (Render hoặc `npm run server` tại http://127.0.0.1:8787) và nhập URL máy chủ vào ô bên dưới trước khi đăng nhập.";
+        "Chưa kết nối được máy chủ Backend (VITE_API_URL). Hãy chạy máy chủ Backend (Render hoặc `npm run server` tại http://127.0.0.1:8787) và nhập URL máy chủ vào ô bên dưới trước khi đăng nhập.";
       this.render();
       return;
     }
-    if (this.authProviders.githubOAuthEnabled) {
-      window.location.assign(this.api.getGitHubStartUrl());
+    if (this.authProviders.adminOAuthEnabled) {
+      window.location.assign(this.api.getOAuthStartUrl());
       return;
     }
     if (this.account.isConfigured) {
       try {
-        await this.account.loginWithGitHub(`${window.location.origin}${window.location.pathname}`);
+        await this.account.loginWithGitLab(`${window.location.origin}${window.location.pathname}`);
       } catch (error) {
-        this.authError = error instanceof Error ? error.message : "Không thể mở GitHub OAuth.";
+        this.authError = error instanceof Error ? error.message : `Không thể mở ${this.authProviders.oauthProviderLabel}.`;
         this.authLoading = false;
         this.render();
       }
@@ -291,7 +295,7 @@ class PixTelAdminApp {
     }
     this.authLoading = false;
     this.authError =
-      "Máy chủ Backend đã kết nối nhưng chưa cấu hình GITHUB_OAUTH_CLIENT_ID & GITHUB_OAUTH_CLIENT_SECRET (hoặc bật GitHub Provider trong Supabase).";
+      "Máy chủ Backend đã kết nối nhưng chưa cấu hình ADMIN_OAUTH_CLIENT_ID & ADMIN_OAUTH_CLIENT_SECRET (hoặc bật GitLab Provider trong Supabase).";
     this.render();
   }
 
@@ -308,13 +312,13 @@ class PixTelAdminApp {
       this.authLoading = false;
       this.banner = {
         tone: "good",
-        text: `Đã xác nhận và liên kết tên GitHub mới @${exchanged.admin.githubLogin} cho Super Admin #${exchanged.admin.githubUserId}.`,
+        text: `Đã xác nhận và liên kết tài khoản @${exchanged.admin.providerLogin ?? exchanged.admin.username} cho Super Admin #${exchanged.admin.providerUserId}.`,
       };
       this.render();
       await this.loadActiveTab();
     } catch (error) {
       this.pendingConfirm = null;
-      this.authError = error instanceof Error ? error.message : "Xác nhận tên GitHub thất bại.";
+      this.authError = error instanceof Error ? error.message : "Xác nhận tên tài khoản thất bại.";
       this.authLoading = false;
       this.render();
     }
@@ -474,15 +478,15 @@ class PixTelAdminApp {
           </div>
           <div class="sidebar-foot">
             <div class="staff-pill">
-              <div class="staff-name">${esc(this.me.displayName ? `${this.me.displayName} (@${this.me.githubLogin ?? this.me.username})` : this.me.username)}</div>
+              <div class="staff-name">${esc(this.me.displayName ? `${this.me.displayName} (@${this.me.providerLogin ?? this.me.username})` : this.me.username)}</div>
               ${
-                this.me.githubUserId
-                  ? `<div class="mono" style="color:var(--muted);margin-top:2px">GitHub ID #${this.me.githubUserId}</div>`
+                this.me.providerUserId
+                  ? `<div class="mono" style="color:var(--muted);margin-top:2px">OAuth ID #${this.me.providerUserId}</div>`
                   : ""
               }
               <div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:6px">
                 <span class="badge ${roleBadgeClass(this.me.role)}">${roleBadgeLabel(this.me.role)}</span>
-                <span class="mono" style="color:var(--muted)">${this.me.authProvider === "github_oauth" ? "GitHub OAuth" : "Verified"}</span>
+                <span class="mono" style="color:var(--muted)">${this.me.authProvider === "admin_oauth" ? esc(this.authProviders.oauthProviderLabel) : "Verified"}</span>
               </div>
             </div>
             <a class="btn sm" href="./index.html">🎮 Quay về Game</a>
@@ -509,33 +513,33 @@ class PixTelAdminApp {
           <div class="auth-card">
             <div class="brand-row">
               <span class="brand-badge">◈</span>
-              <span>Xác Nhận Danh Tính GitHub</span>
+              <span>Xác Nhận Danh Tính OAuth</span>
             </div>
             <p class="auth-sub">
-              Numeric GitHub User ID của bạn khớp với Super Admin được phê duyệt, nhưng tên tài khoản GitHub hiện tại khác với tên đăng ký ban đầu.
+              Numeric User ID của bạn khớp với Super Admin được phê duyệt, nhưng tên tài khoản hiện tại khác với tên đăng ký ban đầu.
             </p>
             <div class="confirm-box">
               <div><b>Super Admin:</b> ${esc(pc.displayName)}</div>
-              <div class="mono" style="margin-top:4px">GitHub Numeric ID: <b>#${pc.githubUserId}</b></div>
+              <div class="mono" style="margin-top:4px">OAuth Numeric ID: <b>#${pc.providerUserId}</b></div>
               <div class="mono" style="margin-top:4px">Tên dự kiến: <b>@${esc(pc.expectedLogin)}</b></div>
               <div class="mono" style="margin-top:4px;color:var(--warn)">Tên thực tế từ OAuth: <b>@${esc(pc.actualLogin)}</b></div>
             </div>
             <p class="auth-sub" style="margin-top:0">
-              Vui lòng xác nhận bạn đã đổi tên tài khoản GitHub trước khi liên kết và kích hoạt phiên Super Admin.
+              Vui lòng xác nhận bạn đã đổi tên tài khoản trước khi liên kết và kích hoạt phiên Super Admin.
             </p>
             <div style="display:flex;gap:10px">
-              <button id="btn-confirm-gh-yes" class="btn primary" style="flex:1" type="button" ${this.authLoading ? "disabled" : ""}>
+              <button id="btn-confirm-oauth-yes" class="btn primary" style="flex:1" type="button" ${this.authLoading ? "disabled" : ""}>
                 ✓ Xác nhận &amp; Liên kết
               </button>
-              <button id="btn-confirm-gh-no" class="btn danger" type="button" ${this.authLoading ? "disabled" : ""}>
+              <button id="btn-confirm-oauth-no" class="btn danger" type="button" ${this.authLoading ? "disabled" : ""}>
                 Hủy
               </button>
             </div>
           </div>
         </div>
       `;
-      this.root.querySelector("#btn-confirm-gh-yes")?.addEventListener("click", () => void this.handleConfirmUsername(true));
-      this.root.querySelector("#btn-confirm-gh-no")?.addEventListener("click", () => void this.handleConfirmUsername(false));
+      this.root.querySelector("#btn-confirm-oauth-yes")?.addEventListener("click", () => void this.handleConfirmUsername(true));
+      this.root.querySelector("#btn-confirm-oauth-no")?.addEventListener("click", () => void this.handleConfirmUsername(false));
       return;
     }
 
@@ -550,7 +554,7 @@ class PixTelAdminApp {
             <span>PIXTEL GameMaster</span>
           </div>
           <p class="auth-sub">
-            Đăng nhập bằng <b>GitHub OAuth</b>. Hệ thống xác minh <b>Numeric GitHub User ID</b> bất biến phía máy chủ cho đúng <b>${this.authProviders.approvedSuperAdminCount} Super Admin</b> được phê duyệt.
+            Đăng nhập bằng <b>${esc(this.authProviders.oauthProviderLabel)}</b> hoặc tài khoản <b>Supabase Admin/Staff</b>. Hệ thống đối chiếu <b>Numeric User ID</b> bất biến phía máy chủ cho <b>${this.authProviders.approvedSuperAdminCount} Super Admin</b>.
           </p>
           ${this.authError ? `<div class="banner error">${esc(this.authError)}</div>` : ""}
           ${this.authInfo ? `<div class="banner good">${esc(this.authInfo)}</div>` : ""}
@@ -573,17 +577,17 @@ class PixTelAdminApp {
                 </div>`
               : ""
           }
-          <button id="btn-github-oauth" class="btn github" type="button" ${this.authLoading ? "disabled" : ""}>
+          <button id="btn-admin-oauth" class="btn oauth" type="button" ${this.authLoading ? "disabled" : ""}>
             <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+              <path d="M15.66 6.72l-.02-.06L13.5 1.09a.53.53 0 00-1.01.03L11.04 5.5H4.96L3.51 1.12A.53.53 0 002.5 1.09L.36 6.66l-.02.06a3.77 3.77 0 001.25 4.35l.01.01 3.12 2.34 1.54 1.17.94.71a.93.93 0 001.12 0l.94-.71 1.54-1.17 3.13-2.35h.01a3.77 3.77 0 001.72-4.35z"/>
             </svg>
-            <span>${this.authLoading ? "⏳ Đang xác thực..." : "Đăng nhập Super Admin bằng GitHub"}</span>
+            <span>${this.authLoading ? "⏳ Đang xác thực..." : `Đăng nhập Super Admin (${esc(this.authProviders.oauthProviderLabel)})`}</span>
           </button>
           <div style="margin-top:8px;font-size:11px;color:var(--muted);text-align:center">
             Hỗ trợ đăng nhập đa thiết bị với phiên độc lập · Mọi thao tác đều ghi Audit Log
           </div>
 
-          <div class="auth-divider">Hoặc tài khoản Moderator / Staff</div>
+          <div class="auth-divider">Hoặc tài khoản Moderator / Staff / Admin (Supabase)</div>
           <details class="details-staff">
             <summary>Đăng nhập bằng Email / Mật khẩu (Supabase Staff)</summary>
             ${
@@ -594,7 +598,7 @@ class PixTelAdminApp {
             <form id="admin-login-form">
               <div class="field">
                 <label for="adm-email">Email quản trị</label>
-                <input id="adm-email" class="input" type="email" required placeholder="mod@pixtel.game" autocomplete="email" />
+                <input id="adm-email" class="input" type="email" required placeholder="mod@pixtel.pages.dev" autocomplete="email" />
               </div>
               <div class="field">
                 <label for="adm-pass">Mật khẩu</label>
@@ -618,7 +622,7 @@ class PixTelAdminApp {
       const val = (this.root.querySelector("#adm-api-url") as HTMLInputElement).value.trim();
       void this.handleSaveBackendUrl(val);
     });
-    this.root.querySelector("#btn-github-oauth")?.addEventListener("click", () => void this.handleGitHubSignIn());
+    this.root.querySelector("#btn-admin-oauth")?.addEventListener("click", () => void this.handleOAuthSignIn());
     const form = this.root.querySelector<HTMLFormElement>("#admin-login-form");
     form?.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1306,23 +1310,23 @@ class PixTelAdminApp {
       <div class="page-header">
         <div>
           <h1 class="page-title">Super Admins &amp; Cross-Device Sessions</h1>
-          <p class="page-subtitle">Danh sách 3 Super Admin được xác minh qua Numeric GitHub User ID và quản lý phiên độc lập trên nhiều thiết bị</p>
+          <p class="page-subtitle">Danh sách ${this.approvedSuperAdmins.length} Super Admin được xác minh qua Numeric OAuth User ID và quản lý phiên độc lập trên nhiều thiết bị</p>
         </div>
         <button id="btn-reload-tab" class="btn primary" type="button">↻ Làm mới</button>
       </div>
 
       <div class="card" style="margin-bottom:18px">
-        <h2 class="card-title">Approved Super Administrators (Immutable Whitelist · ${this.approvedSuperAdmins.length}/3)</h2>
-        <p class="card-desc">Xác thực bằng GitHub OAuth + đối chiếu Numeric GitHub User ID bất biến phía máy chủ. Cả 3 tài khoản có quyền ngang nhau tuyệt đối.</p>
+        <h2 class="card-title">Approved Super Administrators (Immutable Whitelist · ${this.approvedSuperAdmins.length})</h2>
+        <p class="card-desc">Xác thực bằng ${esc(this.authProviders.oauthProviderLabel)} + đối chiếu Numeric User ID bất biến phía máy chủ. Các tài khoản có quyền ngang nhau tuyệt đối.</p>
         <div class="table-wrap"><table>
-          <thead><tr><th>Tên</th><th>GitHub Username</th><th>Immutable GitHub User ID</th><th>Vai trò</th><th>Phạm vi quyền</th></tr></thead>
+          <thead><tr><th>Tên</th><th>OAuth Username</th><th>Immutable Numeric User ID</th><th>Vai trò</th><th>Phạm vi quyền</th></tr></thead>
           <tbody>
             ${this.approvedSuperAdmins
               .map(
                 (sa) => `<tr>
                   <td><b>${esc(sa.name)}</b></td>
-                  <td class="mono">@${esc(sa.githubLogin)}</td>
-                  <td class="mono">#${sa.githubUserId}</td>
+                  <td class="mono">@${esc(sa.providerLogin)}</td>
+                  <td class="mono">#${sa.providerUserId}</td>
                   <td><span class="badge super_admin">SUPER ADMIN</span></td>
                   <td>Toàn quyền quản trị (Players, Items, Rewards, Audit, Sessions)</td>
                 </tr>`
@@ -1339,7 +1343,7 @@ class PixTelAdminApp {
           this.tabLoading
             ? `<div class="empty-state">⏳ Đang tải danh sách phiên...</div>`
             : this.activeSessions.length === 0
-              ? `<div class="empty-state">Chưa có phiên GitHub OAuth trực tiếp nào đang hoạt động.</div>`
+              ? `<div class="empty-state">Chưa có phiên OAuth trực tiếp nào đang hoạt động.</div>`
               : `<div class="table-wrap"><table>
                   <thead><tr><th>Super Admin</th><th>Thiết bị / Trình duyệt</th><th>IP</th><th>Đăng nhập lúc</th><th>Hoạt động cuối</th><th>Thao tác</th></tr></thead>
                   <tbody>
@@ -1347,8 +1351,8 @@ class PixTelAdminApp {
                       .map(
                         (s) => `<tr>
                           <td>
-                            <b>${esc(s.displayName)}</b> <span class="mono">@${esc(s.githubLogin)}</span>
-                            <div class="mono" style="color:var(--muted)">#${s.githubUserId} ${s.current ? `<span class="badge online">PHIÊN HIỆN TẠI</span>` : ""}</div>
+                            <b>${esc(s.displayName)}</b> <span class="mono">@${esc(s.providerLogin)}</span>
+                            <div class="mono" style="color:var(--muted)">#${s.providerUserId} ${s.current ? `<span class="badge online">PHIÊN HIỆN TẠI</span>` : ""}</div>
                           </td>
                           <td class="mono" style="max-width:280px;word-break:break-word">${esc(s.deviceLabel)}</td>
                           <td class="mono">${esc(s.ipAddress ?? "—")}</td>

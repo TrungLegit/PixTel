@@ -1,4 +1,4 @@
-export const DEFAULT_PRODUCTION_SITE_URL = "https://trunglegit.github.io/PixTel/";
+export const DEFAULT_PRODUCTION_SITE_URL = "https://pixtel.pages.dev/";
 export const DEFAULT_WIKI_TITLE = "PIXTEL Wiki — Từ Điển & Cẩm Nang Aethel-16";
 export const DEFAULT_WIKI_DESCRIPTION =
   "Cẩm nang tra cứu PIXTEL 16-bit: vật phẩm, quái & Boss, tỷ lệ rơi đồ theo bản đồ, 9 nguyên tố, lò rèn, hướng dẫn tân thủ, Gift Code và sự kiện.";
@@ -72,7 +72,7 @@ function resolveBaseWikiPrefix(baseHref?: string): string {
 /**
  * Builds a Wiki deep-link URL cleanly across:
  * - relative local Vite dev (`./wiki/#...`)
- * - GitHub Pages subpath (`https://trunglegit.github.io/PixTel/wiki/#...`)
+ * - root domain or subpath deployments (`https://pixtel.pages.dev/wiki/#...` or `https://pixtel.gitlab.io/pixtel/wiki/#...`)
  * - direct `/wiki/` contexts without duplicating `/wiki/wiki/`
  */
 export function buildWikiUrl(route?: string, baseHref?: string): string {

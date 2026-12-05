@@ -272,9 +272,9 @@ function makeMockCanvas() {
   innerWidth: 960,
   innerHeight: 540,
   location: {
-    href: "https://trunglegit.github.io/PixTel/",
-    origin: "https://trunglegit.github.io",
-    pathname: "/PixTel/",
+    href: "https://pixtel.pages.dev/",
+    origin: "https://pixtel.pages.dev",
+    pathname: "/",
     protocol: "https:",
     search: "",
   },
@@ -7373,11 +7373,11 @@ async function runAsyncSuitesAndPrint() {
     );
   }
 
-  // Suite 34: Final Super Admin GitHub OAuth (3 Verified Numeric IDs, Spoof/DKhoa Denial, Username Confirmation, Cross-Device Sessions & Audit)
+  // Suite 34: Final Super Admin OAuth2 (3 Verified Numeric IDs, Spoof/DKhoa Denial, Username Confirmation, Cross-Device Sessions & Audit)
   {
     await runSuperAdminOAuthTests();
     results.push(
-      "PASS · Final Super Admin GitHub OAuth (TrungLegit/chu0n6-iot/lukhachyaros Numeric IDs, Denial, Mismatch Confirm & Cross-Device Sessions)"
+      "PASS · Final Super Admin OAuth2 (GitLab & Forgejo Numeric IDs, Denial, Mismatch Confirm & Cross-Device Sessions)"
     );
   }
 

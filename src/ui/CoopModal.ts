@@ -9,7 +9,7 @@ const NAME_STORAGE_KEY = "pixtel_coop_nickname_v1";
 /**
  * Phase 2 Co-op Multiplayer Modal (`[P]`):
  * - Supports 2–4 Player Online Co-op via 6-character Room Code!
- * - Mode 1 (`webrtc`): Serverless WebRTC Room Code (works right on GitHub Pages & Mobile phones over 4G/Wi-Fi without running any server!).
+ * - Mode 1 (`webrtc`): Serverless WebRTC Room Code (works right on Static Pages & Mobile phones over 4G/Wi-Fi without running any server!).
  * - Mode 2 (`ws`): Dedicated Node.js WebSocket Room Server (`ws://...` via `npm run server`).
  */
 export class CoopModalUI {

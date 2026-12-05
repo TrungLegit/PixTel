@@ -80,9 +80,9 @@ export class AdminApiClient {
     }
   }
 
-  getGitHubStartUrl(): string {
+  getOAuthStartUrl(): string {
     const redirect = `${window.location.origin}${window.location.pathname}`;
-    const url = new URL(`${getDedicatedServerApiBase()}/api/admin/auth/github/start`, window.location.href);
+    const url = new URL(`${getDedicatedServerApiBase()}/api/admin/auth/oauth/start`, window.location.href);
     url.searchParams.set("redirect", redirect);
     return url.toString();
   }
@@ -90,7 +90,9 @@ export class AdminApiClient {
   async getAuthProviders(): Promise<AdminAuthProvidersResponse> {
     if (!hasDedicatedServerApi()) {
       return {
-        githubOAuthEnabled: false,
+        adminOAuthEnabled: false,
+        oauthProvider: "gitlab",
+        oauthProviderLabel: "GitLab OAuth",
         supabaseOAuthEnabled: this.account.isConfigured,
         approvedSuperAdminCount: 3,
         backendReachable: false,
@@ -104,7 +106,9 @@ export class AdminApiClient {
       const payload = (await res.json().catch(() => null)) as AdminAuthProvidersResponse | null;
       if (!res.ok || !payload || typeof payload.approvedSuperAdminCount !== "number") {
         return {
-          githubOAuthEnabled: false,
+          adminOAuthEnabled: false,
+          oauthProvider: "gitlab",
+          oauthProviderLabel: "GitLab OAuth",
           supabaseOAuthEnabled: this.account.isConfigured,
           approvedSuperAdminCount: 3,
           backendReachable: false,
@@ -113,7 +117,9 @@ export class AdminApiClient {
       return { ...payload, backendReachable: true };
     } catch {
       return {
-        githubOAuthEnabled: false,
+        adminOAuthEnabled: false,
+        oauthProvider: "gitlab",
+        oauthProviderLabel: "GitLab OAuth",
         supabaseOAuthEnabled: this.account.isConfigured,
         approvedSuperAdminCount: 3,
         backendReachable: false,

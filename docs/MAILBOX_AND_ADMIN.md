@@ -41,29 +41,29 @@ Tài liệu kỹ thuật cho **Phase A (Mailbox & Reward System)** và **Phase B
 - `gateway_mail_notify`: Máy chủ tự đẩy số thư chưa đọc/chưa nhận & tóm tắt thư mới tới người chơi đang online để cập nhật badge HUD `[L]` và phát SFX + toast theo thời gian thực.
 - `gateway_kicked`: Ngắt kết nối Gateway ngay lập tức khi tài khoản bị Admin/Mod khóa (Ban).
 
-### 2.3 Admin Dashboard APIs, GitHub OAuth Super Admin & Ma Trận Phân Quyền (RBAC)
+### 2.3 Admin Dashboard APIs, OAuth2 Super Admin & Ma Trận Phân Quyền (RBAC)
 Trang quản trị độc lập tại **`/admin.html`** (bundle tách riêng `admin-app`).
 
-#### Xác Thực Super Admin Bằng GitHub OAuth (3 Danh Tính Cố Định)
-- Hệ thống chỉ phê duyệt **đúng 3 Super Administrator ban đầu** theo **Numeric GitHub User ID bất biến** đã xác minh qua GitHub REST API (`server/superAdminAuth.ts` và `supabase/migrations/20261204020000_github_super_admin_oauth.sql`):
+#### Xác Thực Super Admin Bằng OAuth2 (GitLab / Forgejo — 3 Danh Tính Cố Định)
+- Hệ thống chỉ phê duyệt **đúng 3 Super Administrator ban đầu** theo **Numeric OAuth User ID bất biến** đã xác minh qua API nhà cung cấp (`GitLab` hoặc `Forgejo/Codeberg` trong `server/superAdminAuth.ts`; có thể tùy biến danh sách qua biến `ADMIN_SUPER_ADMIN_WHITELIST=Ten:login:id,...` trên server):
 
-| Tên | GitHub Username | Immutable Numeric GitHub User ID | Vai trò |
+| Tên | Provider Username (Mặc định) | Immutable Numeric User ID | Vai trò |
 | --- | --- | :---: | :---: |
 | **Trung** | `TrungLegit` | `152249507` | `super_admin` |
 | **Chương** | `chu0n6-iot` | `353653686` | `super_admin` |
 | **BKhoa** | `lukhachyaros` | `78089650` | `super_admin` |
 
 - **Bảo vệ nghiêm ngặt phía máy chủ:**
-  - Đối chiếu bằng **Numeric GitHub User ID**, tuyệt đối không dựa vào username đơn thuần hay lịch sử commit; mọi tài khoản GitHub khác (bao gồm contributor khác hoặc `DKhoa`) đều bị từ chối và ghi vào `admin_audit_logs` (`admin_github_login_denied`).
-  - Nếu một trong 3 Numeric ID đổi GitHub username, máy chủ phát hiện sai lệch và yêu cầu xác nhận tường minh (`POST /api/admin/auth/confirm-username`) trước khi liên kết phiên.
+  - Đối chiếu bằng **Numeric OAuth User ID** (`providerUserId`), tuyệt đối không dựa vào username đơn thuần hay lịch sử commit; mọi tài khoản khác đều bị từ chối và ghi vào `admin_audit_logs` (`admin_oauth_login_denied`).
+  - Nếu một trong 3 Numeric ID đổi username trên GitLab/Forgejo, máy chủ phát hiện sai lệch và yêu cầu xác nhận tường minh (`POST /api/admin/auth/confirm-username`) trước khi liên kết phiên.
   - Mỗi lần đăng nhập tạo **phiên độc lập đa thiết bị** (`public.admin_sessions`, chỉ lưu SHA-256 hash của token `pxadm_*`), hỗ trợ 3 Super Admin truy cập đồng thời từ nhiều thiết bị và thu hồi riêng từng thiết bị qua tab **Super Admins & Sessions**.
   - Không thể nâng cấp người chơi thành `super_admin` qua `POST /api/admin/players/:userId/role`.
 - **Auth & Session Endpoints:**
-  - `GET /api/admin/auth/providers` — Kiểm tra nhà cung cấp OAuth khả dụng.
-  - `GET /api/admin/auth/github/start` — Khởi tạo luồng GitHub OAuth kèm CSRF `state` và kiểm tra `redirect` an toàn.
-  - `GET /api/admin/auth/github/callback` — Trao đổi code, xác minh `api.github.com/user` & whitelist numeric ID, cấp mã đổi phiên một lần (`#admin_code`) hoặc yêu cầu xác nhận đổi tên (`#admin_confirm`).
+  - `GET /api/admin/auth/providers` — Kiểm tra nhà cung cấp OAuth2 (`gitlab` | `forgejo`) khả dụng.
+  - `GET /api/admin/auth/oauth/start` — Khởi tạo luồng OAuth2 kèm CSRF `state` và kiểm tra `redirect` an toàn.
+  - `GET /api/admin/auth/oauth/callback` — Trao đổi code, xác minh `/api/v4/user` (GitLab) hoặc `/api/v1/user` (Forgejo) & whitelist numeric ID, cấp mã đổi phiên một lần (`#admin_code`) hoặc yêu cầu xác nhận đổi tên (`#admin_confirm`).
   - `POST /api/admin/auth/exchange` — Đổi mã một lần lấy token phiên `pxadm_*`.
-  - `POST /api/admin/auth/confirm-username` — Xác nhận / hủy khi username GitHub thay đổi.
+  - `POST /api/admin/auth/confirm-username` — Xác nhận / hủy khi username OAuth2 thay đổi.
   - `POST /api/admin/auth/logout` — Đăng xuất và thu hồi phiên hiện tại.
   - `GET /api/admin/sessions` & `DELETE /api/admin/sessions/:sessionId` — Liệt kê và thu hồi phiên đa thiết bị.
 

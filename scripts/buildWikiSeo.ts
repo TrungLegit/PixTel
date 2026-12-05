@@ -15,7 +15,7 @@ export type {
   WikiChangelogVersionSummary,
 };
 
-export const DEFAULT_SITE_BASE_URL = "https://trunglegit.github.io/PixTel";
+export const DEFAULT_SITE_BASE_URL = "https://pixtel.pages.dev";
 
 export interface SitemapUrlEntry {
   loc: string;
@@ -108,7 +108,7 @@ function extractVersionMeta(stage: string, title: string): {
       versionGroup: `v${majorMinor}`,
     };
   }
-  if (/\bCI\b|GitHub Pages|Hạ tầng/i.test(combined)) {
+  if (/\bCI\b|Cloudflare Pages|GitLab|GitHub Pages|Hạ tầng/i.test(combined)) {
     return { version: "CI / Hạ tầng", versionGroup: "CI" };
   }
   return { version: "Khác", versionGroup: "Khác" };
@@ -429,7 +429,7 @@ export function buildSitemapXml(options: {
 }
 
 /**
- * Builds `public/robots.txt` pointing crawlers to the GitHub Pages sitemap.
+ * Builds `public/robots.txt` pointing crawlers to the production sitemap.
  */
 export function buildRobotsTxt(siteBaseUrl = DEFAULT_SITE_BASE_URL): string {
   const siteBase = siteBaseUrl.replace(/\/+$/, "");

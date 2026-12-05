@@ -13,8 +13,8 @@
 | --- | --- | --- |
 | `SUPABASE_URL` | Endpoint project Supabase | Chỉ cấu hình URL project chính thức. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Khóa quyền cao nhất để server chạy RPC `SECURITY DEFINER` | **Tuyệt đối không** đưa vào `VITE_*`, mã nguồn frontend, log hoặc commit lên Git. |
-| `MAINTENANCE_TOKEN` | Bearer token xác thực toàn bộ API `/api/internal/*` | Chuỗi ngẫu nhiên tối thiểu `32 bytes`. So sánh constant-time (`timingSafeEqual` trong `server/coopServer.ts`). Phải khớp giữa Render và GitHub Actions Secret. |
-| `ALLOWED_ORIGINS` | Danh sách origin được phép gọi API (`https://trunglegit.github.io`, local dev) | Không đặt `*` trên production. |
+| `MAINTENANCE_TOKEN` | Bearer token xác thực toàn bộ API `/api/internal/*` | Chuỗi ngẫu nhiên tối thiểu `32 bytes`. So sánh constant-time (`timingSafeEqual` trong `server/coopServer.ts`). Phải khớp giữa Render và biến CI/CD (`MAINTENANCE_TOKEN` trên GitLab CI/CD). |
+| `ALLOWED_ORIGINS` | Danh sách origin được phép gọi API (`https://pixtel.pages.dev`, `https://pixtel.gitlab.io`, local dev) | Không đặt `*` trên production. Bật `ALLOW_PREVIEW_ORIGINS=1` để nhận `https://*.pixtel.pages.dev`. |
 | `TRUST_PROXY` | Đặt `1` khi chạy sau reverse proxy (Render) | Bảo đảm kiểm tra `x-forwarded-proto === "https"` chính xác. |
 
 ### 1.2. Quy Tắc Gọi Endpoint Nội Bộ (`/api/internal/*`)
@@ -27,7 +27,7 @@
    ```
 3. **Xoay vòng token (`Token Rotation`) khi nghi ngờ lộ:**
    - Sinh token mới: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`
-   - Cập nhật `MAINTENANCE_TOKEN` trên **Render → Environment** (chờ redeploy) và **GitHub → Settings → Secrets → Actions → `MAINTENANCE_TOKEN`**.
+   - Cập nhật `MAINTENANCE_TOKEN` trên **Render → Environment** (chờ redeploy) và **GitLab → Settings → CI/CD → Variables → `MAINTENANCE_TOKEN`**.
    - Kiểm tra lại bằng `POST /api/internal/maintenance/cleanup` (kỳ vọng `200 OK`, token cũ trả `401 Unauthorized`).
 
 ---
@@ -366,7 +366,7 @@ limit 100;
 
 ### 6.1. Dọn Dẹp Idempotency Keys & Backup / Rollback Playbook
 
-- Workflow `.github/workflows/keepalive.yml` tự động gọi `POST /api/internal/maintenance/cleanup` mỗi ngày lúc `03:17 UTC` (`10:17 UTC+7`) với `MAINTENANCE_TOKEN`.
+- Job `scheduled_keepalive` trong [.gitlab-ci.yml](../.gitlab-ci.yml) (hoặc Pipeline Schedule hàng ngày lúc `03:17 UTC` / `10:17 UTC+7`) tự động gọi `/healthz` và `POST /api/internal/maintenance/cleanup` với `MAINTENANCE_TOKEN`.
 - Khi cần chạy tay sau một đợt sự kiện lớn (dọn các khóa `> 30 ngày` của Save, Loot, Trade, Guild Vault, Mailbox, Attendance và Events):
   ```bash
   curl --fail-with-body -X POST "${GAME_SERVER_URL%/}/api/internal/maintenance/cleanup" \
@@ -380,7 +380,7 @@ limit 100;
      - `supabase/migrations/20261204113000_phase7_giftcodes.sql`
   2. Chạy `supabase test db` (`supabase/tests/rls.test.sql` hiện có `plan(86)` kiểm tra cách ly RLS + chặn client gọi RPC trực tiếp).
 - **Backup & Rollback khẩn cấp:**
-  1. Trước khi mở sự kiện/chiến dịch lớn, chạy tay workflow `.github/workflows/backup.yml` (hoặc `pg_dump` mã hóa `age`) để có snapshot mới nhất.
+  1. Trước khi mở sự kiện/chiến dịch lớn, chạy tay job `scheduled_backup` trong GitLab CI/CD (hoặc chạy `pg_dump` mã hóa `age`) để có snapshot mới nhất.
   2. **Rollback sự kiện lỗi:** gọi `POST /api/internal/events/:id/toggle` với `{"enabled": false}` — ẩn ngay khỏi người chơi mà vẫn giữ nguyên `player_event_progress` và `event_logs`.
   3. **Rollback Gift Code bị lộ:** gọi `POST /api/internal/giftcodes/:code/disable` với `{"disabled": true}`, sau đó tra `gift_code_redemptions` + `player_mailbox` để thu hồi thủ công thư chưa nhận (`claimed_at is null`) nếu cần.
   4. **Rollback DB mức schema:** phục hồi từ bản backup mã hóa theo quy trình `scripts/verify-restore.ps1` trong [docs/DEPLOYMENT.md](DEPLOYMENT.md).

@@ -83,9 +83,9 @@ function makeMockCanvas() {
   innerWidth: 960,
   innerHeight: 540,
   location: {
-    href: "https://trunglegit.github.io/PixTel/",
-    origin: "https://trunglegit.github.io",
-    pathname: "/PixTel/",
+    href: "https://pixtel.pages.dev/",
+    origin: "https://pixtel.pages.dev",
+    pathname: "/",
     protocol: "https:",
     search: "",
   },

@@ -147,7 +147,7 @@ function testMarkdownRendererXssAndSyntax(): void {
     [
       "## 1. Chiến Đấu & `prism_knight`",
       "",
-      "Xem [Mục 1](#1-chien-dau-prism-knight) hoặc [Trang Chủ](https://trunglegit.github.io/PixTel/).",
+      "Xem [Mục 1](#1-chien-dau-prism-knight) hoặc [Trang Chủ](https://pixtel.pages.dev/).",
       "",
       "ID mẫu: `boss_the_eraser` và prism_knight và mat_iron_ore.",
       "",
@@ -163,7 +163,7 @@ function testMarkdownRendererXssAndSyntax(): void {
   assert.ok(safeHtml.includes(`id="1-chien-dau-prism-knight"`), "Heading id normalizes Vietnamese cleanly");
   assert.ok(safeHtml.includes(`href="#1-chien-dau-prism-knight"`), "Safe #anchor link renders");
   assert.ok(
-    safeHtml.includes(`href="https://trunglegit.github.io/PixTel/" target="_blank" rel="noopener noreferrer"`),
+    safeHtml.includes(`href="https://pixtel.pages.dev/" target="_blank" rel="noopener noreferrer"`),
     "Safe https:// link renders with noopener noreferrer"
   );
   assert.equal(safeHtml.includes("<em>knight</em>"), false, "Underscores inside snake_case must not italicize");

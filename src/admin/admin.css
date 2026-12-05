@@ -428,18 +428,18 @@ tbody tr:hover {
 .badge.mod { background: rgba(56, 232, 255, 0.14); color: var(--cyan); border-color: rgba(56, 232, 255, 0.4); }
 .badge.warn { background: rgba(245, 185, 66, 0.16); color: var(--warn); border-color: rgba(245, 185, 66, 0.45); }
 
-.btn.github {
-  background: #24292f;
-  border-color: #444c56;
+.btn.oauth {
+  background: #1f2436;
+  border-color: #fc6d26;
   color: #ffffff;
   width: 100%;
   padding: 11px 16px;
   font-size: 14px;
 }
 
-.btn.github:hover:not(:disabled) {
-  background: #2f363d;
-  border-color: #6e7681;
+.btn.oauth:hover:not(:disabled) {
+  background: #2b3248;
+  border-color: #fca326;
 }
 
 .auth-divider {

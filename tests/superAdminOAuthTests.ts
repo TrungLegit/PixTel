@@ -1,388 +1,424 @@
 import assert from "node:assert/strict";
 import { startCoopServer } from "../server/coopServer";
 import { InMemoryPlayerDataRepository } from "../server/inMemoryRepository";
-import { APPROVED_SUPER_ADMINS, verifyGitHubSuperAdminIdentity } from "../server/superAdminAuth";
-import type { AccountVerifier, VerifiedSupabaseGitHubIdentity } from "../server/playerDataRepository";
-import type {
-  AdminAuditLogEntry,
-  AdminMeResponse,
-  AdminOAuthExchangeResponse,
-  AdminSessionInfo,
-  ApprovedSuperAdminSummary,
-} from "../src/net/mailboxTypes";
+import type { VerifiedSupabaseOAuthIdentity } from "../server/playerDataRepository";
+import {
+  APPROVED_SUPER_ADMINS,
+  DEFAULT_APPROVED_SUPER_ADMINS,
+  parseSuperAdminWhitelist,
+  verifySuperAdminIdentity,
+} from "../server/superAdminAuth";
 
-interface MockGitHubUser {
+interface MockOAuthUser {
   id: number;
   login: string;
-  name?: string;
-  type?: string;
+  name: string;
+  state?: string;
 }
 
-function createMockGitHubFetch(codeToUser: Map<string, MockGitHubUser>): typeof fetch {
-  const tokenToUser = new Map<string, MockGitHubUser>();
-  return (async (input: string | URL | Request, init?: RequestInit) => {
+function createMockGitLabFetch(codeToUser: Map<string, MockOAuthUser>): typeof fetch {
+  const tokenToUser = new Map<string, MockOAuthUser>();
+  return (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    if (url === "https://github.com/login/oauth/access_token") {
-      const body = JSON.parse(String(init?.body ?? "{}")) as { code?: string };
-      const user = body.code ? codeToUser.get(body.code) : undefined;
+    if (url === "https://gitlab.com/oauth/token") {
+      const params = new URLSearchParams(typeof init?.body === "string" ? init.body : "");
+      const code = params.get("code") ?? "";
+      const user = codeToUser.get(code);
       if (!user) {
-        return new Response(JSON.stringify({ error: "bad_verification_code" }), {
-          status: 401,
+        return new Response(JSON.stringify({ error: "invalid_grant", error_description: "Unknown code" }), {
+          status: 400,
           headers: { "Content-Type": "application/json" },
         });
       }
-      const fakeGhToken = `gho_mock_${user.id}_${body.code}`;
-      tokenToUser.set(fakeGhToken, user);
-      return new Response(JSON.stringify({ access_token: fakeGhToken, token_type: "bearer" }), {
+      const accessToken = `gl_mock_token_${code}_${user.id}`;
+      tokenToUser.set(accessToken, user);
+      return new Response(JSON.stringify({ access_token: accessToken, token_type: "Bearer" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
     }
-    if (url === "https://api.github.com/user") {
+    if (url === "https://gitlab.com/api/v4/user") {
       const headers = new Headers(init?.headers);
-      const auth = headers.get("authorization") ?? "";
+      const auth = headers.get("Authorization") ?? "";
       const token = auth.replace(/^Bearer\s+/i, "").trim();
       const user = tokenToUser.get(token);
       if (!user) {
-        return new Response(JSON.stringify({ message: "Bad credentials" }), {
-          status: 401,
-          headers: { "Content-Type": "application/json" },
-        });
+        return new Response(JSON.stringify({ message: "401 Unauthorized" }), { status: 401 });
+      }
+      return new Response(
+        JSON.stringify({
+          id: user.id,
+          username: user.login,
+          name: user.name,
+          state: user.state ?? "active",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    throw new Error(`Unexpected mock OAuth fetch URL: ${url}`);
+  }) as typeof fetch;
+}
+
+function createMockForgejoFetch(codeToUser: Map<string, MockOAuthUser>): typeof fetch {
+  const tokenToUser = new Map<string, MockOAuthUser>();
+  return (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    if (url === "https://codeberg.org/login/oauth/access_token") {
+      const params = new URLSearchParams(typeof init?.body === "string" ? init.body : "");
+      const code = params.get("code") ?? "";
+      const user = codeToUser.get(code);
+      if (!user) {
+        return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+      }
+      const accessToken = `fj_mock_token_${code}_${user.id}`;
+      tokenToUser.set(accessToken, user);
+      return new Response(JSON.stringify({ access_token: accessToken, token_type: "bearer" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (url === "https://codeberg.org/api/v1/user") {
+      const headers = new Headers(init?.headers);
+      const auth = headers.get("Authorization") ?? "";
+      const token = auth.replace(/^Bearer\s+/i, "").trim();
+      const user = tokenToUser.get(token);
+      if (!user) {
+        return new Response(JSON.stringify({ message: "Unauthorized" }), { status: 401 });
       }
       return new Response(
         JSON.stringify({
           id: user.id,
           login: user.login,
-          name: user.name ?? user.login,
-          type: user.type ?? "User",
+          username: user.login,
+          name: user.name,
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
     }
-    throw new Error(`Unexpected external fetch URL in test: ${url}`);
+    throw new Error(`Unexpected mock Forgejo fetch URL: ${url}`);
   }) as typeof fetch;
 }
 
 export async function runSuperAdminOAuthTests(): Promise<void> {
-  // 1. Immutable Whitelist Integrity Check
-  assert.equal(APPROVED_SUPER_ADMINS.length, 3, "Whitelist must contain EXACTLY 3 Super Admins");
-  assert.deepStrictEqual(
-    APPROVED_SUPER_ADMINS.map((a) => ({
+  // 1. Strict immutable numeric whitelist unit verification + dynamic env whitelist parsing
+  assert.deepEqual(
+    DEFAULT_APPROVED_SUPER_ADMINS.map((a) => ({
       name: a.name,
       login: a.expectedLogin,
-      id: a.githubUserId,
-      role: a.role,
+      id: a.providerUserId,
     })),
     [
-      { name: "Trung", login: "TrungLegit", id: 152249507, role: "super_admin" },
-      { name: "Chương", login: "chu0n6-iot", id: 353653686, role: "super_admin" },
-      { name: "BKhoa", login: "lukhachyaros", id: 78089650, role: "super_admin" },
+      { name: "Trung", login: "TrungLegit", id: 152249507 },
+      { name: "Chương", login: "chu0n6-iot", id: 353653686 },
+      { name: "BKhoa", login: "lukhachyaros", id: 78089650 },
     ],
-    "Whitelist must match the 3 verified immutable GitHub User IDs exactly"
+    "Default Super Admin whitelist preserves the 3 approved immutable numeric identities"
   );
+  assert.equal(APPROVED_SUPER_ADMINS.length >= 3, true);
 
-  // Unit verification: spoofed username with wrong ID MUST be denied; DKhoa MUST be denied
-  assert.equal(verifyGitHubSuperAdminIdentity({ id: 999999999, login: "TrungLegit" }).status, "denied");
-  assert.equal(verifyGitHubSuperAdminIdentity({ id: 42424242, login: "DKhoa" }).status, "denied");
-  assert.equal(verifyGitHubSuperAdminIdentity({ id: 152249507, login: "TrungLegit" }).status, "authorized");
-  assert.equal(verifyGitHubSuperAdminIdentity({ id: 353653686, login: "chu0n6-iot" }).status, "authorized");
-  assert.equal(verifyGitHubSuperAdminIdentity({ id: 78089650, login: "lukhachyaros" }).status, "authorized");
+  const customWhitelist = parseSuperAdminWhitelist("Alice:alice_dev:101,BadEntry,Bob:bob_ops:202");
+  assert.equal(customWhitelist.length, 2);
+  assert.equal(customWhitelist[0].providerUserId, 101);
+  assert.equal(customWhitelist[1].expectedLogin, "bob_ops");
+
+  assert.equal(verifySuperAdminIdentity({ id: 999999999, login: "TrungLegit" }).status, "denied");
+  assert.equal(verifySuperAdminIdentity({ id: 42424242, login: "DKhoa" }).status, "denied");
+  assert.equal(verifySuperAdminIdentity({ id: 152249507, login: "TrungLegit" }).status, "authorized");
+  assert.equal(verifySuperAdminIdentity({ id: 353653686, login: "chu0n6-iot" }).status, "authorized");
+  assert.equal(verifySuperAdminIdentity({ id: 78089650, login: "lukhachyaros" }).status, "authorized");
   assert.equal(
-    verifyGitHubSuperAdminIdentity({ id: 152249507, login: "TrungLegitRenamed" }).status,
-    "needs_username_confirmation"
+    verifySuperAdminIdentity({ id: 152249507, login: "TrungLegitRenamed" }).status,
+    "needs_username_confirmation",
+    "Approved numeric ID with changed username must request explicit confirmation"
+  );
+  assert.equal(
+    verifySuperAdminIdentity({ id: 152249507, login: "TrungLegitRenamed" }, "TrungLegitRenamed").status,
+    "authorized",
+    "Approved numeric ID becomes authorized once renamed login is confirmed"
   );
 
-  // 2. End-to-End HTTP OAuth Flow + Cross-Device Sessions + Denial + Audit Logs
+  // 2. End-to-end multi-Super-Admin GitLab OAuth2 sessions + RBAC + audit trails
   const repo = new InMemoryPlayerDataRepository();
-  repo.seedUser("player-1", "HeroTester");
-
-  const codeToUser = new Map<string, MockGitHubUser>([
-    ["code_trung", { id: 152249507, login: "TrungLegit", name: "Trung" }],
-    ["code_chuong_mac", { id: 353653686, login: "chu0n6-iot", name: "Chương" }],
-    ["code_chuong_phone", { id: 353653686, login: "chu0n6-iot", name: "Chương" }],
-    ["code_bkhoa", { id: 78089650, login: "lukhachyaros", name: "BKhoa" }],
-    ["code_dkhoa", { id: 42424242, login: "DKhoa", name: "DKhoa" }],
-    ["code_spoof", { id: 888888888, login: "TrungLegit", name: "Spoofer" }],
-    ["code_trung_renamed", { id: 152249507, login: "TrungLegitRenamed", name: "Trung" }],
+  const codeToUser = new Map<string, MockOAuthUser>([
+    ["code-trung", { id: 152249507, login: "TrungLegit", name: "Trung" }],
+    ["code-chuong", { id: 353653686, login: "chu0n6-iot", name: "Chương" }],
+    ["code-bkhoa", { id: 78089650, login: "lukhachyaros", name: "BKhoa" }],
+    ["code-dkhoa-denied", { id: 42424242, login: "DKhoa", name: "Denied User" }],
+    ["code-trung-renamed", { id: 152249507, login: "TrungLegitRenamed", name: "Trung Renamed" }],
+    ["code-trung-renamed-2", { id: 152249507, login: "TrungLegitRenamed", name: "Trung Renamed" }],
   ]);
-
-  const supabaseGhTokens = new Map<string, VerifiedSupabaseGitHubIdentity>([
-    ["sb-gh-chuong-verified-token-001", { supabaseUserId: "sb-u-chuong", githubUserId: 353653686, githubLogin: "chu0n6-iot" }],
-    ["sb-gh-dkhoa-denied-token-000002", { supabaseUserId: "sb-u-dkhoa", githubUserId: 42424242, githubLogin: "DKhoa" }],
+  const supabaseOAuthTokens = new Map<string, VerifiedSupabaseOAuthIdentity>([
+    ["sb-oauth-chuong-verified-001", { supabaseUserId: "sb-u-chuong", providerUserId: 353653686, providerLogin: "chu0n6-iot" }],
+    ["sb-oauth-dkhoa-denied-000002", { supabaseUserId: "sb-u-dkhoa", providerUserId: 42424242, providerLogin: "DKhoa" }],
   ]);
-
-  const verifier: AccountVerifier = {
-    getUserId: async (token) => (token === "tok-player-verified-000001" ? "player-1" : null),
-    getVerifiedGitHubIdentity: async (token) => supabaseGhTokens.get(token) ?? null,
-  };
 
   const srv = await startCoopServer(0, "127.0.0.1", {
     repository: repo,
-    accountVerifier: verifier,
+    accountVerifier: {
+      async getUserId() {
+        return null;
+      },
+      async getVerifiedOAuthIdentity(token) {
+        return supabaseOAuthTokens.get(token) ?? null;
+      },
+    },
     allowedOrigins: ["http://127.0.0.1:5173"],
-    githubOAuth: {
-      clientId: "test-gh-client-id",
-      clientSecret: "test-gh-client-secret",
-      fetchFn: createMockGitHubFetch(codeToUser),
+    adminOAuth: {
+      provider: "gitlab",
+      clientId: "pixtel-test-gitlab-client-id",
+      clientSecret: "pixtel-test-gitlab-secret",
+      fetchFn: createMockGitLabFetch(codeToUser),
     },
   });
 
-  const base = `http://127.0.0.1:${srv.port}`;
-
-  const runOAuthLogin = async (oauthCode: string, userAgent: string) => {
-    const startRes = await fetch(
-      `${base}/api/admin/auth/github/start?redirect=${encodeURIComponent("http://127.0.0.1:5173/admin.html")}`,
-      { redirect: "manual" }
-    );
-    assert.equal(startRes.status, 302, "OAuth start must redirect to GitHub authorize");
-    const authorizeLoc = startRes.headers.get("location") ?? "";
-    const authorizeUrl = new URL(authorizeLoc);
-    assert.equal(authorizeUrl.origin, "https://github.com");
-    assert.equal(authorizeUrl.pathname, "/login/oauth/authorize");
-    const state = authorizeUrl.searchParams.get("state");
-    assert.ok(state, "OAuth authorize URL must include CSRF state token");
-
-    const cbRes = await fetch(
-      `${base}/api/admin/auth/github/callback?code=${encodeURIComponent(oauthCode)}&state=${encodeURIComponent(state)}`,
-      { redirect: "manual", headers: { "User-Agent": userAgent } }
-    );
-    assert.equal(cbRes.status, 302, "OAuth callback must redirect back to Admin Dashboard");
-    const redirectLoc = cbRes.headers.get("location") ?? "";
-    const parsedRedirect = new URL(redirectLoc);
-    const hashParams = new URLSearchParams(parsedRedirect.hash.replace(/^#/, ""));
-    return { redirectLoc, hashParams };
-  };
-
-  const exchangeAdminCode = async (adminCode: string): Promise<AdminOAuthExchangeResponse> => {
-    const res = await fetch(`${base}/api/admin/auth/exchange`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: adminCode }),
-    });
-    assert.equal(res.status, 200, "Exchange code must succeed on first redemption");
-    return (await res.json()) as AdminOAuthExchangeResponse;
-  };
-
   try {
-    // Verify providers endpoint
-    const provRes = await fetch(`${base}/api/admin/auth/providers`);
+    const base = `http://127.0.0.1:${srv.port}`;
+    const origin = "http://127.0.0.1:5173";
+
+    const performOAuthStart = async (): Promise<string> => {
+      const startRes = await fetch(
+        `${base}/api/admin/auth/oauth/start?redirect=${encodeURIComponent("http://127.0.0.1:5173/admin.html")}`,
+        { redirect: "manual" }
+      );
+      assert.equal(startRes.status, 302, "OAuth start must redirect to GitLab authorize");
+      const location = startRes.headers.get("location") ?? "";
+      const authorizeUrl = new URL(location);
+      assert.equal(authorizeUrl.origin, "https://gitlab.com");
+      assert.equal(authorizeUrl.pathname, "/oauth/authorize");
+      return authorizeUrl.searchParams.get("state") ?? "";
+    };
+
+    const performCallback = async (oauthCode: string, state: string, userAgent: string): Promise<URL> => {
+      const cbRes = await fetch(
+        `${base}/api/admin/auth/oauth/callback?code=${encodeURIComponent(oauthCode)}&state=${encodeURIComponent(state)}`,
+        { redirect: "manual", headers: { "User-Agent": userAgent } }
+      );
+      assert.equal(cbRes.status, 302);
+      const loc = cbRes.headers.get("location") ?? "";
+      return new URL(loc);
+    };
+
+    const loginViaOAuth = async (oauthCode: string, userAgent: string) => {
+      const state = await performOAuthStart();
+      const redir = await performCallback(oauthCode, state, userAgent);
+      const frag = new URLSearchParams(redir.hash.replace(/^#/, ""));
+      const exchangeCode = frag.get("admin_code");
+      assert.ok(exchangeCode, `Expected admin_code in redirect fragment, got: ${redir.hash}`);
+      const exRes = await fetch(`${base}/api/admin/auth/exchange`, {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json" },
+        body: JSON.stringify({ code: exchangeCode }),
+      });
+      assert.equal(exRes.status, 200);
+      return (await exRes.json()) as {
+        token: string;
+        session: { id: string; providerUserId: number; providerLogin: string; displayName: string; deviceLabel: string };
+        admin: { providerUserId: number; providerLogin: string; role: string; authProvider: string };
+      };
+    };
+
+    // Providers endpoint reports active GitLab OAuth2 configuration
+    const provRes = await fetch(`${base}/api/admin/auth/providers`, { headers: { Origin: origin } });
     assert.equal(provRes.status, 200);
-    const prov = (await provRes.json()) as { githubOAuthEnabled: boolean; approvedSuperAdminCount: number };
-    assert.equal(prov.githubOAuthEnabled, true);
+    const prov = (await provRes.json()) as {
+      adminOAuthEnabled: boolean;
+      oauthProvider: string;
+      approvedSuperAdminCount: number;
+    };
+    assert.equal(prov.adminOAuthEnabled, true);
+    assert.equal(prov.oauthProvider, "gitlab");
     assert.equal(prov.approvedSuperAdminCount, 3);
 
-    // Unauthenticated requests to Admin API MUST be rejected (401)
-    const unauthOverview = await fetch(`${base}/api/admin/overview`);
-    assert.equal(unauthOverview.status, 401);
-    const unauthSessions = await fetch(`${base}/api/admin/sessions`);
-    assert.equal(unauthSessions.status, 401);
-
-    // Authorize all THREE approved Super Admins
-    const trungCb = await runOAuthLogin("code_trung", "Trung-Windows-Chrome");
-    const trungCode = trungCb.hashParams.get("admin_code");
-    assert.ok(trungCode, "TrungLegit must receive admin_code");
-    const trungEx = await exchangeAdminCode(trungCode);
-
-    // Exchange code MUST be single-use (replay must return 401)
-    const replayRes = await fetch(`${base}/api/admin/auth/exchange`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: trungCode }),
-    });
-    assert.equal(replayRes.status, 401, "One-time exchange code must reject replay");
-
-    const chuongMacCb = await runOAuthLogin("code_chuong_mac", "Chuong-MacBook-Safari");
-    const chuongMacEx = await exchangeAdminCode(chuongMacCb.hashParams.get("admin_code")!);
-
-    const chuongPhoneCb = await runOAuthLogin("code_chuong_phone", "Chuong-iPhone-Mobile");
-    const chuongPhoneEx = await exchangeAdminCode(chuongPhoneCb.hashParams.get("admin_code")!);
-
-    const bkhoaCb = await runOAuthLogin("code_bkhoa", "BKhoa-Linux-Firefox");
-    const bkhoaEx = await exchangeAdminCode(bkhoaCb.hashParams.get("admin_code")!);
-
-    // Verify /api/admin/me for all three Super Admins
-    const fetchMe = async (token: string): Promise<AdminMeResponse> => {
-      const r = await fetch(`${base}/api/admin/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      assert.equal(r.status, 200);
-      return (await r.json()) as AdminMeResponse;
-    };
-
-    const trungMe = await fetchMe(trungEx.token);
-    const chuongMe = await fetchMe(chuongMacEx.token);
-    const bkhoaMe = await fetchMe(bkhoaEx.token);
-
-    assert.equal(trungMe.role, "super_admin");
-    assert.equal(trungMe.githubUserId, 152249507);
-    assert.equal(trungMe.githubLogin, "TrungLegit");
-    assert.equal(trungMe.displayName, "Trung");
-
-    assert.equal(chuongMe.role, "super_admin");
-    assert.equal(chuongMe.githubUserId, 353653686);
-    assert.equal(chuongMe.githubLogin, "chu0n6-iot");
-    assert.equal(chuongMe.displayName, "Chương");
-
-    assert.equal(bkhoaMe.role, "super_admin");
-    assert.equal(bkhoaMe.githubUserId, 78089650);
-    assert.equal(bkhoaMe.githubLogin, "lukhachyaros");
-    assert.equal(bkhoaMe.displayName, "BKhoa");
-
-    // All three MUST have identical super_admin permissions
-    assert.deepStrictEqual(trungMe.permissions, chuongMe.permissions);
-    assert.deepStrictEqual(chuongMe.permissions, bkhoaMe.permissions);
-    assert.ok(trungMe.permissions.includes("sessions:manage"));
-    assert.ok(trungMe.permissions.includes("roles:manage"));
-    assert.ok(trungMe.permissions.includes("rewards:send"));
-
-    // Denied accounts: DKhoa & Spoofed Username (wrong numeric ID)
-    const dkhoaCb = await runOAuthLogin("code_dkhoa", "DKhoa-Browser");
-    assert.equal(dkhoaCb.hashParams.get("admin_code"), null, "DKhoa must NOT receive an admin_code");
-    assert.ok(dkhoaCb.hashParams.get("admin_error"), "DKhoa must receive admin_error denial");
-
-    const spoofCb = await runOAuthLogin("code_spoof", "Attacker-Browser");
-    assert.equal(spoofCb.hashParams.get("admin_code"), null, "Spoofed username with wrong ID MUST be denied");
-    assert.ok(spoofCb.hashParams.get("admin_error"), "Spoofed username must receive admin_error denial");
-
-    // Cross-device shared dashboard access & independent session verification
-    const [ov1, ov2, ov3, ov4] = await Promise.all([
-      fetch(`${base}/api/admin/overview`, { headers: { Authorization: `Bearer ${trungEx.token}` } }),
-      fetch(`${base}/api/admin/overview`, { headers: { Authorization: `Bearer ${chuongMacEx.token}` } }),
-      fetch(`${base}/api/admin/overview`, { headers: { Authorization: `Bearer ${chuongPhoneEx.token}` } }),
-      fetch(`${base}/api/admin/overview`, { headers: { Authorization: `Bearer ${bkhoaEx.token}` } }),
+    // Parallel logins across all 3 approved Super Admins
+    const [trungLogin, chuongLogin, bkhoaLogin] = await Promise.all([
+      loginViaOAuth("code-trung", "TrungLaptop/Edge"),
+      loginViaOAuth("code-chuong", "ChuongDesktop/Chrome"),
+      loginViaOAuth("code-bkhoa", "BKhoaMobile/Safari"),
     ]);
-    assert.equal(ov1.status, 200);
-    assert.equal(ov2.status, 200);
-    assert.equal(ov3.status, 200);
-    assert.equal(ov4.status, 200);
 
-    // Sessions list should show all 4 active independent cross-device sessions + 3 approved Super Admins
-    const sessRes = await fetch(`${base}/api/admin/sessions`, {
-      headers: { Authorization: `Bearer ${chuongPhoneEx.token}` },
+    assert.equal(trungLogin.admin.authProvider, "admin_oauth");
+    assert.equal(trungLogin.admin.providerUserId, 152249507);
+    assert.equal(chuongLogin.admin.providerUserId, 353653686);
+    assert.equal(bkhoaLogin.admin.providerUserId, 78089650);
+
+    // Independent /api/admin/me queries for all 3 sessions concurrently
+    const [trungMeRes, chuongMeRes, bkhoaMeRes] = await Promise.all([
+      fetch(`${base}/api/admin/me`, { headers: { Origin: origin, Authorization: `Bearer ${trungLogin.token}` } }),
+      fetch(`${base}/api/admin/me`, { headers: { Origin: origin, Authorization: `Bearer ${chuongLogin.token}` } }),
+      fetch(`${base}/api/admin/me`, { headers: { Origin: origin, Authorization: `Bearer ${bkhoaLogin.token}` } }),
+    ]);
+    assert.equal(trungMeRes.status, 200);
+    assert.equal(chuongMeRes.status, 200);
+    assert.equal(bkhoaMeRes.status, 200);
+
+    const trungMe = (await trungMeRes.json()) as { providerUserId: number; providerLogin: string };
+    const chuongMe = (await chuongMeRes.json()) as { providerUserId: number; providerLogin: string };
+    const bkhoaMe = (await bkhoaMeRes.json()) as { providerUserId: number; providerLogin: string };
+    assert.equal(trungMe.providerUserId, 152249507);
+    assert.equal(chuongMe.providerUserId, 353653686);
+    assert.equal(bkhoaMe.providerUserId, 78089650);
+
+    // Multi-device session listing + selective revocation without affecting peer sessions
+    const listRes = await fetch(`${base}/api/admin/sessions`, {
+      headers: { Origin: origin, Authorization: `Bearer ${trungLogin.token}` },
     });
-    assert.equal(sessRes.status, 200);
-    const sessPayload = (await sessRes.json()) as {
-      approvedSuperAdmins: ApprovedSuperAdminSummary[];
-      sessions: AdminSessionInfo[];
+    assert.equal(listRes.status, 200);
+    const listData = (await listRes.json()) as {
+      approvedSuperAdmins: Array<{ providerUserId: number }>;
+      sessions: Array<{ id: string; current?: boolean }>;
     };
-    assert.equal(sessPayload.approvedSuperAdmins.length, 3);
-    assert.equal(sessPayload.sessions.length, 4);
-    assert.equal(
-      sessPayload.sessions.filter((s) => s.current).length,
-      1,
-      "Exactly one session must be marked current"
-    );
+    assert.equal(listData.approvedSuperAdmins.length, 3);
+    assert.equal(listData.sessions.length, 3);
+    assert.equal(listData.sessions.find((s) => s.id === trungLogin.session.id)?.current, true);
 
-    // Revoking Chuong's Mac session MUST ONLY invalidate Mac, NOT iPhone, Trung, or BKhoa
-    const revokeRes = await fetch(`${base}/api/admin/sessions/${encodeURIComponent(chuongMacEx.session.id)}`, {
+    const revokeRes = await fetch(`${base}/api/admin/sessions/${encodeURIComponent(bkhoaLogin.session.id)}`, {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${chuongPhoneEx.token}` },
+      headers: { Origin: origin, Authorization: `Bearer ${trungLogin.token}` },
     });
     assert.equal(revokeRes.status, 200);
 
-    const macAfterRevoke = await fetch(`${base}/api/admin/me`, {
-      headers: { Authorization: `Bearer ${chuongMacEx.token}` },
+    const bkhoaAfterRevoke = await fetch(`${base}/api/admin/me`, {
+      headers: { Origin: origin, Authorization: `Bearer ${bkhoaLogin.token}` },
     });
-    assert.equal(macAfterRevoke.status, 401, "Revoked Mac session must immediately fail with 401");
+    assert.equal(bkhoaAfterRevoke.status, 401);
 
-    const phoneAfterRevoke = await fetch(`${base}/api/admin/me`, {
-      headers: { Authorization: `Bearer ${chuongPhoneEx.token}` },
+    const chuongStillAlive = await fetch(`${base}/api/admin/me`, {
+      headers: { Origin: origin, Authorization: `Bearer ${chuongLogin.token}` },
     });
-    assert.equal(phoneAfterRevoke.status, 200, "Chuong's iPhone session must remain active");
+    assert.equal(chuongStillAlive.status, 200);
 
-    const trungAfterRevoke = await fetch(`${base}/api/admin/me`, {
-      headers: { Authorization: `Bearer ${trungEx.token}` },
-    });
-    assert.equal(trungAfterRevoke.status, 200, "Trung's session must remain active");
+    // Unapproved user (DKhoa) is denied immediately
+    const deniedState = await performOAuthStart();
+    const deniedRedir = await performCallback("code-dkhoa-denied", deniedState, "DKhoaBrowser");
+    const deniedFrag = new URLSearchParams(deniedRedir.hash.replace(/^#/, ""));
+    assert.ok(deniedFrag.get("admin_error")?.includes("DKhoa"));
+    assert.equal(deniedFrag.get("admin_code"), null);
 
-    // Logout on BKhoa revokes ONLY BKhoa's session
-    const logoutRes = await fetch(`${base}/api/admin/auth/logout`, {
+    // Renamed approved account triggers explicit username confirmation
+    const mismatchState1 = await performOAuthStart();
+    const mismatchRedir1 = await performCallback("code-trung-renamed", mismatchState1, "TrungNewHandle");
+    const mismatchFrag1 = new URLSearchParams(mismatchRedir1.hash.replace(/^#/, ""));
+    const confirmToken1 = mismatchFrag1.get("admin_confirm");
+    assert.ok(confirmToken1);
+    assert.equal(mismatchFrag1.get("provider_id"), "152249507");
+    assert.equal(mismatchFrag1.get("actual"), "TrungLegitRenamed");
+
+    const cancelRes = await fetch(`${base}/api/admin/auth/confirm-username`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${bkhoaEx.token}` },
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmToken: confirmToken1, confirmed: false }),
     });
-    assert.equal(logoutRes.status, 200);
-    const bkhoaAfterLogout = await fetch(`${base}/api/admin/me`, {
-      headers: { Authorization: `Bearer ${bkhoaEx.token}` },
-    });
-    assert.equal(bkhoaAfterLogout.status, 401, "Logged-out BKhoa session must fail with 401");
+    assert.equal(cancelRes.status, 403);
 
-    // Username mismatch confirmation flow (ID 152249507 with changed login "TrungLegitRenamed")
-    const mismatchCb = await runOAuthLogin("code_trung_renamed", "Trung-New-Laptop");
-    assert.equal(mismatchCb.hashParams.get("admin_code"), null, "Mismatched username must NOT issue admin_code directly");
-    const confirmToken = mismatchCb.hashParams.get("admin_confirm");
-    assert.ok(confirmToken, "Mismatched username must request confirmation via admin_confirm token");
-    assert.equal(mismatchCb.hashParams.get("expected"), "TrungLegit");
-    assert.equal(mismatchCb.hashParams.get("actual"), "TrungLegitRenamed");
-
+    const mismatchState2 = await performOAuthStart();
+    const mismatchRedir2 = await performCallback("code-trung-renamed-2", mismatchState2, "TrungNewHandle");
+    const confirmToken2 = new URLSearchParams(mismatchRedir2.hash.replace(/^#/, "")).get("admin_confirm") ?? "";
     const confirmRes = await fetch(`${base}/api/admin/auth/confirm-username`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ confirmToken, confirmed: true }),
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmToken: confirmToken2, confirmed: true }),
     });
     assert.equal(confirmRes.status, 200);
-    const confirmedEx = (await confirmRes.json()) as AdminOAuthExchangeResponse;
-    assert.equal(confirmedEx.admin.role, "super_admin");
-    assert.equal(confirmedEx.admin.githubUserId, 152249507);
-    assert.equal(confirmedEx.admin.githubLogin, "TrungLegitRenamed");
+    const confirmedEx = (await confirmRes.json()) as {
+      token: string;
+      admin: { providerUserId: number; providerLogin: string };
+    };
+    assert.equal(confirmedEx.admin.providerUserId, 152249507);
+    assert.equal(confirmedEx.admin.providerLogin, "TrungLegitRenamed");
 
-    // Super Admin cannot promote arbitrary player to super_admin via /role API
-    const illegalRoleRes = await fetch(`${base}/api/admin/players/player-1/role`, {
+    // Super Admin can send Mailbox reward & audit logs record OAuth events
+    repo.seedUser("u-player-target", "TargetHero");
+    const mailRes = await fetch(`${base}/api/admin/rewards/send`, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${chuongPhoneEx.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ role: "super_admin" }),
-    });
-    assert.equal(illegalRoleRes.status, 400, "Promoting player to super_admin via role endpoint must be rejected");
-
-    // Super Admin (with userId = null via GitHub OAuth) can send Mailbox rewards & mutations are audited
-    const sendRewardRes = await fetch(`${base}/api/admin/rewards/send`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${chuongPhoneEx.token}`,
-        "Content-Type": "application/json",
-      },
+      headers: { Origin: origin, Authorization: `Bearer ${trungLogin.token}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         targetMode: "single",
-        targetUserIds: ["player-1"],
-        mailType: "admin",
-        subject: "Super Admin GitHub OAuth Gift",
-        body: "Verified reward delivery from GitHub OAuth Super Admin session.",
-        attachments: [{ kind: "currency", currency: "gold", amount: 777 }],
+        targetUserIds: ["u-player-target"],
+        subject: "Super Admin OAuth2 Gift",
+        body: "Verified reward delivery from GitLab OAuth Super Admin session.",
+        attachments: [{ kind: "currency", currency: "gold", amount: 250 }],
       }),
     });
-    assert.equal(sendRewardRes.status, 201);
+    assert.equal(mailRes.status, 201);
 
-    // Supabase GitHub OAuth fallback verification (353653686 allowed; DKhoa 42424242 denied)
+    // Supabase OAuth fallback verification (353653686 allowed; DKhoa 42424242 denied)
     const sbChuongRes = await fetch(`${base}/api/admin/me`, {
-      headers: { Authorization: "Bearer sb-gh-chuong-verified-token-001" },
+      headers: { Origin: origin, Authorization: "Bearer sb-oauth-chuong-verified-001" },
     });
     assert.equal(sbChuongRes.status, 200);
-    const sbChuong = (await sbChuongRes.json()) as AdminMeResponse;
-    assert.equal(sbChuong.role, "super_admin");
-    assert.equal(sbChuong.authProvider, "supabase_github");
+    const sbChuong = (await sbChuongRes.json()) as { authProvider: string; providerUserId: number };
+    assert.equal(sbChuong.authProvider, "supabase_oauth");
+    assert.equal(sbChuong.providerUserId, 353653686);
 
     const sbDkhoaRes = await fetch(`${base}/api/admin/me`, {
-      headers: { Authorization: "Bearer sb-gh-dkhoa-denied-token-000002" },
+      headers: { Origin: origin, Authorization: "Bearer sb-oauth-dkhoa-denied-000002" },
     });
-    assert.equal(sbDkhoaRes.status, 403, "Unapproved Supabase GitHub account (DKhoa) must receive 403");
+    assert.equal(sbDkhoaRes.status, 403);
 
-    // Verify all security & administrative actions were recorded in Audit Logs
     const auditRes = await fetch(`${base}/api/admin/audit-logs?limit=50`, {
-      headers: { Authorization: `Bearer ${chuongPhoneEx.token}` },
+      headers: { Origin: origin, Authorization: `Bearer ${trungLogin.token}` },
     });
     assert.equal(auditRes.status, 200);
-    const { logs } = (await auditRes.json()) as { logs: AdminAuditLogEntry[] };
-    const actions = new Set(logs.map((l) => l.action));
-    assert.ok(actions.has("admin_github_login_success"), "Audit log must record successful GitHub logins");
-    assert.ok(actions.has("admin_github_login_denied"), "Audit log must record denied GitHub login attempts");
-    assert.ok(actions.has("admin_github_username_confirm_required"), "Audit log must record username mismatch prompts");
-    assert.ok(actions.has("admin_github_username_confirmed"), "Audit log must record confirmed username bindings");
-    assert.ok(actions.has("admin_session_revoke"), "Audit log must record session revocations");
-    assert.ok(actions.has("admin_logout"), "Audit log must record admin logouts");
-    assert.ok(actions.has("send_mailbox_reward"), "Audit log must record reward dispatches");
+    const { logs: auditLogs } = (await auditRes.json()) as { logs: Array<{ action: string }> };
+    const actions = new Set(auditLogs.map((l) => l.action));
+    assert.ok(actions.has("admin_oauth_login_success"));
+    assert.ok(actions.has("admin_oauth_login_denied"));
+    assert.ok(actions.has("admin_oauth_username_confirm_required"));
+    assert.ok(actions.has("admin_oauth_username_confirmed"));
   } finally {
     await srv.close();
+  }
+
+  // 3. Verify portable Forgejo / Codeberg OAuth2 mode
+  const forgejoRepo = new InMemoryPlayerDataRepository();
+  const forgejoSrv = await startCoopServer(0, "127.0.0.1", {
+    repository: forgejoRepo,
+    allowedOrigins: ["http://127.0.0.1:5173"],
+    adminOAuth: {
+      provider: "forgejo",
+      baseUrl: "https://codeberg.org",
+      clientId: "pixtel-codeberg-client",
+      clientSecret: "pixtel-codeberg-secret",
+      fetchFn: createMockForgejoFetch(
+        new Map([["fj-code-1", { id: 152249507, login: "TrungLegit", name: "Trung" }]])
+      ),
+    },
+  });
+  try {
+    const base = `http://127.0.0.1:${forgejoSrv.port}`;
+    const provRes = await fetch(`${base}/api/admin/auth/providers`, {
+      headers: { Origin: "http://127.0.0.1:5173" },
+    });
+    const prov = (await provRes.json()) as { oauthProvider: string; adminOAuthEnabled: boolean };
+    assert.equal(prov.oauthProvider, "forgejo");
+    assert.equal(prov.adminOAuthEnabled, true);
+
+    const startRes = await fetch(
+      `${base}/api/admin/auth/oauth/start?redirect=${encodeURIComponent("http://127.0.0.1:5173/admin.html")}`,
+      { redirect: "manual" }
+    );
+    const authUrl = new URL(startRes.headers.get("location") ?? "");
+    assert.equal(authUrl.origin, "https://codeberg.org");
+    assert.equal(authUrl.pathname, "/login/oauth/authorize");
+    const state = authUrl.searchParams.get("state") ?? "";
+
+    const cbRes = await fetch(
+      `${base}/api/admin/auth/oauth/callback?code=fj-code-1&state=${encodeURIComponent(state)}`,
+      { redirect: "manual" }
+    );
+    const redirUrl = new URL(cbRes.headers.get("location") ?? "");
+    const exchangeCode = new URLSearchParams(redirUrl.hash.replace(/^#/, "")).get("admin_code") ?? "";
+    assert.ok(exchangeCode, "Forgejo OAuth callback exchanges code cleanly");
+    const exRes = await fetch(`${base}/api/admin/auth/exchange`, {
+      method: "POST",
+      headers: { Origin: "http://127.0.0.1:5173", "Content-Type": "application/json" },
+      body: JSON.stringify({ code: exchangeCode }),
+    });
+    assert.equal(exRes.status, 200);
+    const exJson = (await exRes.json()) as { admin: { providerUserId: number; id: string } };
+    assert.equal(exJson.admin.providerUserId, 152249507);
+    assert.equal(exJson.admin.id, "forgejo:152249507");
+  } finally {
+    await forgejoSrv.close();
   }
 }

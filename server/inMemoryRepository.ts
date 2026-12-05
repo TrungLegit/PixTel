@@ -664,23 +664,23 @@ export class InMemoryPlayerDataRepository implements PlayerDataRepository {
     return { ok: true, latencyMs: 1 };
   }
 
-  // GitHub OAuth Super Admin Identities & Independent Cross-Device Sessions
+  // OAuth2 Super Admin Identities & Independent Cross-Device Sessions
   private readonly confirmedSuperAdminLogins = new Map<number, string>();
   private readonly adminSessions = new Map<string, AdminSessionInfo & { tokenHash: string }>();
 
-  async getConfirmedSuperAdminLogin(githubUserId: number): Promise<string | null> {
-    return this.confirmedSuperAdminLogins.get(githubUserId) ?? null;
+  async getConfirmedSuperAdminLogin(providerUserId: number): Promise<string | null> {
+    return this.confirmedSuperAdminLogins.get(providerUserId) ?? null;
   }
 
-  async confirmSuperAdminIdentity(githubUserId: number, githubLogin: string): Promise<void> {
-    this.confirmedSuperAdminLogins.set(githubUserId, githubLogin);
+  async confirmSuperAdminIdentity(providerUserId: number, providerLogin: string): Promise<void> {
+    this.confirmedSuperAdminLogins.set(providerUserId, providerLogin);
   }
 
   async createAdminSession(input: {
     id: string;
     tokenHash: string;
-    githubUserId: number;
-    githubLogin: string;
+    providerUserId: number;
+    providerLogin: string;
     displayName: string;
     role: "super_admin";
     deviceLabel: string;
@@ -691,8 +691,8 @@ export class InMemoryPlayerDataRepository implements PlayerDataRepository {
     const record: AdminSessionInfo & { tokenHash: string } = {
       id: input.id,
       tokenHash: input.tokenHash,
-      githubUserId: input.githubUserId,
-      githubLogin: input.githubLogin,
+      providerUserId: input.providerUserId,
+      providerLogin: input.providerLogin,
       displayName: input.displayName,
       role: "super_admin",
       deviceLabel: input.deviceLabel,

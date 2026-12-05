@@ -1,6 +1,6 @@
 # Kiến Trúc Hệ Thống PIXTEL Wiki (`/wiki`)
 
-Tài liệu kiểm toán kỹ thuật (Phase 6 — Item 1) cho **PIXTEL Wiki**, bao gồm kiểm toán nguồn dữ liệu game, cấu hình Vite multi-entry build, các điểm cuối API máy chủ, chiến lược điều hướng không lỗi 404 trên GitHub Pages, và kiến trúc module mở rộng của ứng dụng `/wiki`.
+Tài liệu kiểm toán kỹ thuật (Phase 6 — Item 1) cho **PIXTEL Wiki**, bao gồm kiểm toán nguồn dữ liệu game, cấu hình Vite multi-entry build, các điểm cuối API máy chủ, chiến lược điều hướng không lỗi 404 trên Cloudflare Pages / GitLab Pages, và kiến trúc module mở rộng của ứng dụng `/wiki`.
 
 ---
 
@@ -33,35 +33,33 @@ Mọi thông số vật phẩm, quái, tỷ lệ rơi đồ, kỹ năng và côn
    - Tổng hợp 8 miền dữ liệu (`items`, `enemies`, `maps`, `classes`/`weaponSkills`, `elements`/`reactions`, `forge`, `quests`, `lore`) kèm liên kết chéo hai chiều (vật phẩm ↔ nơi rơi từ `map-drops.json` ↔ công thức rèn; quái ↔ bản đồ ↔ drop).
    - Xác thực toàn vẹn khóa ngoại (`itemId`, `enemyId`, `mapId`, `weaponSkillId`) trước khi ghi file.
 2. **`scripts/buildWikiSeo.ts` → `public/data/wiki-changelog.json`, `public/sitemap.xml`, `public/robots.txt`**:
-   - Trích xuất lịch sử phiên bản từ `DEV_LOG.md` cho trang `#changelog`, đồng thời phát sinh `sitemap.xml` và `robots.txt` cho GitHub Pages.
+   - Trích xuất lịch sử phiên bản từ `DEV_LOG.md` cho trang `#changelog`, đồng thời phát sinh `sitemap.xml` và `robots.txt` cho domain `https://pixtel.pages.dev/`.
 
 ---
 
 ## 2. Kiểm Toán Vite Multi-Entry Build (`vite.config.ts` & `wiki/index.html`)
 
-### Hiện trạng `vite.config.ts` & `.github/workflows/deploy-pages.yml` (`4409f1f`)
-- `base: "./"`: dùng đường dẫn tương đối cho toàn bộ asset được Vite đóng gói.
+### Hiện trạng `vite.config.ts`, `scripts/deploy.mjs` & `.gitlab-ci.yml`
+- `base: "./"`: dùng đường dẫn tương đối (`process.env.VITE_BASE_PATH || "./"`) cho toàn bộ asset được Vite đóng gói, tương thích cả root domain (`https://pixtel.pages.dev/`) lẫn subpath mirror (`https://pixtel.gitlab.io/pixtel/`).
 - `build.target: "es2022"`, `sourcemap: false`.
 - `manualChunks` tách rõ: `vendor`, `game-data`, `game-graphics`, `game-systems`, `game-vfx`, `game-world`, `game-audio`.
-- `build.rollupOptions.input` trên nền `4409f1f` chỉ mới dùng entry mặc định `index.html` (chưa khai báo multi-entry).
-- Workflow `.github/workflows/deploy-pages.yml` chạy `node scripts/check-secrets.mjs`, `npm run typecheck`, `npm test`, `npm run build` (kèm `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) và upload toàn bộ `./dist` lên GitHub Pages.
+- Multi-entry `build.rollupOptions.input`: `main` (`index.html`), `wiki` (`wiki/index.html`), `admin` (`admin.html`).
+- Pipeline [.gitlab-ci.yml](../.gitlab-ci.yml) và script CLI [scripts/deploy.mjs](../scripts/deploy.mjs) chạy `node scripts/check-secrets.mjs --strict`, `npm run export:map-drops`, `npm run build:wiki`, `npm run typecheck`, `npm run build` (kèm `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) và deploy toàn bộ `./dist` lên Cloudflare Pages (`pixtel.pages.dev`) + mirror GitLab Pages.
 
 ### Yêu cầu khi tích hợp Multi-Entry (`6.2` & `6.6`)
-- Cấu hình rõ `build.rollupOptions.input` trong `vite.config.ts` thành 2 entry tương thích với `4409f1f`:
-  - `main: resolve(__dirname, "index.html")`
-  - `wiki: resolve(__dirname, "wiki/index.html")`
+- Cấu hình rõ `build.rollupOptions.input` trong `vite.config.ts` gồm `main` (`index.html`), `wiki` (`wiki/index.html`), và `admin` (`admin.html`).
 - Khi Vite đóng gói, `wiki/index.html` được xuất ra `dist/wiki/index.html`, còn tài nguyên JS/CSS chung được đặt ở `dist/assets/`.
-- Đảm bảo `tsconfig.json` kiểm tra toàn bộ `src/**/*` (gồm `src/wiki/**/*`), và workflow `.github/workflows/deploy-pages.yml` giữ nguyên bước check secrets/typecheck/test/build để xuất đủ `dist/wiki/index.html`, `dist/data/wiki-catalog.json`, `dist/data/wiki-changelog.json`, `dist/sitemap.xml`, `dist/robots.txt`.
+- Đảm bảo `tsconfig.json` kiểm tra toàn bộ `src/**/*` (gồm `src/wiki/**/*`), và pipeline CI / CLI deploy giữ nguyên bước check secrets/export/build để xuất đủ `dist/wiki/index.html`, `dist/data/wiki-catalog.json`, `dist/data/wiki-changelog.json`, `dist/sitemap.xml`, `dist/robots.txt`, `dist/_headers`, `dist/_redirects`, `dist/404.html`.
 
 ### Quy tắc đường dẫn tương đối tương thích `base: "./"`
 Vì `dist/wiki/index.html` nằm sâu hơn `dist/index.html` **1 cấp thư mục** (`/wiki/`):
 
-| Tài nguyên | Đường dẫn đúng từ `wiki/index.html` | Lý do tránh 404 trên GitHub Pages (`/PixTel/wiki/`) |
+| Tài nguyên | Đường dẫn đúng từ `wiki/index.html` | Lý do tránh 404 trên Cloudflare Pages (`/wiki/`) & Mirror (`/pixtel/wiki/`) |
 | :--- | :--- | :--- |
 | Script entry | `../src/wiki/wikiApp.ts` | Vite dev (`/wiki/`) và Vite multi-entry build đều resolve về `<root>/src/wiki/wikiApp.ts` → `../assets/wiki-*.js` |
-| Icon / Favicon | `../icon.svg` | Copy từ `public/icon.svg` sang `dist/icon.svg`; dùng `/icon.svg` sẽ trỏ nhầm ra root domain thay vì `/PixTel/icon.svg` |
-| Quay lại Game | `../` | Trỏ đúng về `dist/index.html` ở cả localhost (`http://127.0.0.1:5173/`) lẫn GitHub Pages (`https://trunglegit.github.io/PixTel/`) |
-| Dữ liệu JSON tĩnh | `../data/wiki-catalog.json`, `../data/wiki-changelog.json` | Fetch tương đối từ `/wiki/` về `/data/*.json` mà không phụ thuộc prefix `/PixTel/` |
+| Icon / Favicon | `../icon.svg` | Copy từ `public/icon.svg` sang `dist/icon.svg`; dùng đường dẫn tương đối hoạt động ở cả root `/` lẫn subpath `/pixtel/` |
+| Quay lại Game | `../` | Trỏ đúng về `dist/index.html` ở cả localhost (`http://127.0.0.1:5173/`), Cloudflare Pages (`https://pixtel.pages.dev/`), và GitLab Pages (`https://pixtel.gitlab.io/pixtel/`) |
+| Dữ liệu JSON tĩnh | `../data/wiki-catalog.json`, `../data/wiki-changelog.json` | Fetch tương đối từ `/wiki/` về `/data/*.json` mà không phụ thuộc prefix subpath |
 | Font Pixelify Sans | Import `@fontsource-variable/pixelify-sans` có guard trình duyệt | Tương thích Vite CSS/WOFF2 bundling mà không gây lỗi `.css` extension khi chạy test bằng `npx tsx` trên Node.js |
 
 ### Lưu ý PWA Service Worker (`public/sw.js`)
@@ -92,18 +90,17 @@ Vì `dist/wiki/index.html` nằm sâu hơn `dist/index.html` **1 cấp thư mụ
 
 ---
 
-## 4. Kiểm Toán GitHub Pages Routing (`/PixTel/wiki/`)
+## 4. Kiểm Toán Static Pages Routing (`/wiki/`)
 
-- Workflow `.github/workflows/deploy-pages.yml` deploy thư mục `./dist` lên `https://trunglegit.github.io/PixTel/`.
-- GitHub Pages chỉ phục vụ tệp tĩnh và không hỗ trợ cấu hình rewrite SPA (trừ thủ thuật `404.html` dễ làm sai HTTP status code với SEO và subpath `/PixTel/wiki/`).
-- **Quyết định kiến trúc: Hash Routing `#section` & `#section/<id>`**
+- Pipeline CI (`deploy_pages`) và CLI `npm run deploy` phát hành thư mục `./dist` lên `https://pixtel.pages.dev/` (kèm mirror `https://pixtel.gitlab.io/pixtel/`).
+- Hệ thống dùng `public/_redirects` (`/PixTel/* -> /:splat 301`, `/wiki -> /wiki/ 301`) + `public/404.html` tự khử prefix `/PixTel` cũ, kết hợp Hash Routing `#section` & `#section/<id>`:
   - Mọi đường dẫn Wiki đều có dạng `.../wiki/#<route>`, ví dụ:
-    - `https://trunglegit.github.io/PixTel/wiki/#home`
-    - `https://trunglegit.github.io/PixTel/wiki/#item/wpn_starter`
-    - `https://trunglegit.github.io/PixTel/wiki/#enemy/boss_the_eraser`
-    - `https://trunglegit.github.io/PixTel/wiki/#map/beach`
-    - `https://trunglegit.github.io/PixTel/wiki/#guide/first-7-days`
-  - **Lợi ích:** Khi reload trang, bấm Back/Forward của trình duyệt, hoặc nhấn deep-link từ trong game (`ItemReviewTooltip`, `HomeScreen`, `HUD`, `TutorialModal`), trình duyệt luôn request `dist/wiki/index.html` với HTTP `200 OK` — **đảm bảo 0 HTTP 404** trên GitHub Pages.
+    - `https://pixtel.pages.dev/wiki/#home`
+    - `https://pixtel.pages.dev/wiki/#item/wpn_starter`
+    - `https://pixtel.pages.dev/wiki/#enemy/boss_the_eraser`
+    - `https://pixtel.pages.dev/wiki/#map/beach`
+    - `https://pixtel.pages.dev/wiki/#guide/first-7-days`
+  - **Lợi ích:** Khi reload trang, bấm Back/Forward của trình duyệt, hoặc nhấn deep-link từ trong game (`ItemReviewTooltip`, `HomeScreen`, `HUD`, `TutorialModal`), trình duyệt luôn request `dist/wiki/index.html` với HTTP `200 OK` — **đảm bảo 0 HTTP 404** trên mọi static host độc lập.
 
 ### Bảng Route Chuẩn (`WikiRoute`)
 - **Trang tổng quan & danh mục chính (14 mục Sidebar):**

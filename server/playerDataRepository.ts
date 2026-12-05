@@ -254,14 +254,14 @@ export interface PlayerDataRepository {
   countOpenReports?(): Promise<number>;
   pingDatabase?(): Promise<{ ok: boolean; latencyMs: number }>;
 
-  // GitHub OAuth Super Admin Identities & Independent Cross-Device Sessions
-  getConfirmedSuperAdminLogin?(githubUserId: number): Promise<string | null>;
-  confirmSuperAdminIdentity?(githubUserId: number, githubLogin: string): Promise<void>;
+  // OAuth2 Super Admin Identities & Independent Cross-Device Sessions
+  getConfirmedSuperAdminLogin?(providerUserId: number): Promise<string | null>;
+  confirmSuperAdminIdentity?(providerUserId: number, providerLogin: string): Promise<void>;
   createAdminSession?(input: {
     id: string;
     tokenHash: string;
-    githubUserId: number;
-    githubLogin: string;
+    providerUserId: number;
+    providerLogin: string;
     displayName: string;
     role: "super_admin";
     deviceLabel: string;
@@ -275,15 +275,15 @@ export interface PlayerDataRepository {
   cleanupExpiredAdminSessions?(): Promise<number>;
 }
 
-export interface VerifiedSupabaseGitHubIdentity {
+export interface VerifiedSupabaseOAuthIdentity {
   supabaseUserId: string;
-  githubUserId: number;
-  githubLogin: string;
+  providerUserId: number;
+  providerLogin: string;
 }
 
 export interface AccountVerifier {
   getUserId(accessToken: string): Promise<string | null>;
-  getVerifiedGitHubIdentity?(accessToken: string): Promise<VerifiedSupabaseGitHubIdentity | null>;
+  getVerifiedOAuthIdentity?(accessToken: string): Promise<VerifiedSupabaseOAuthIdentity | null>;
 }
 
 export interface SupabasePlayerData extends PlayerDataRepository, AccountVerifier {}
@@ -428,20 +428,22 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return data.user.id;
   }
 
-  async getVerifiedGitHubIdentity(accessToken: string): Promise<VerifiedSupabaseGitHubIdentity | null> {
+  async getVerifiedOAuthIdentity(accessToken: string): Promise<VerifiedSupabaseOAuthIdentity | null> {
     const { data, error } = await this.client.auth.getUser(accessToken);
     if (error) {
       if (error.status === 401 || error.status === 403) return null;
-      throw new PlayerDataError("Không thể xác thực GitHub OAuth với Supabase Auth.", 503, { cause: error });
+      throw new PlayerDataError("Không thể xác thực OAuth với Supabase Auth.", 503, { cause: error });
     }
     const user = data.user;
     if (!user || !Array.isArray(user.identities)) return null;
-    const ghIdentity = user.identities.find((ident) => ident.provider === "github");
-    if (!ghIdentity) return null;
+    const oauthIdentity = user.identities.find(
+      (ident) => ident.provider === "gitlab" || ident.provider === "keycloak"
+    );
+    if (!oauthIdentity) return null;
 
-    const identityData = isRecord(ghIdentity.identity_data) ? ghIdentity.identity_data : {};
+    const identityData = isRecord(oauthIdentity.identity_data) ? oauthIdentity.identity_data : {};
     const rawNumericId =
-      ghIdentity.id ??
+      oauthIdentity.id ??
       identityData.provider_id ??
       identityData.sub;
     const parsedId =
@@ -455,14 +457,15 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     const rawLogin =
       identityData.user_name ??
       identityData.preferred_username ??
+      identityData.username ??
       identityData.login;
-    const githubLogin = typeof rawLogin === "string" ? rawLogin.trim() : "";
-    if (!githubLogin) return null;
+    const providerLogin = typeof rawLogin === "string" ? rawLogin.trim() : "";
+    if (!providerLogin) return null;
 
     return {
       supabaseUserId: user.id,
-      githubUserId: parsedId,
-      githubLogin,
+      providerUserId: parsedId,
+      providerLogin,
     };
   }
 
@@ -1537,14 +1540,14 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
   }
 
   // ==========================================================================
-  // GitHub OAuth Super Admin Identities & Independent Cross-Device Sessions
+  // OAuth2 Super Admin Identities & Independent Cross-Device Sessions
   // ==========================================================================
 
   private adminSessionFromRow(row: Record<string, unknown>): AdminSessionInfo {
     return {
       id: String(row.id ?? ""),
-      githubUserId: Number(row.github_user_id ?? 0),
-      githubLogin: String(row.github_login ?? ""),
+      providerUserId: Number(row.provider_user_id ?? row.github_user_id ?? 0),
+      providerLogin: String(row.provider_login ?? row.github_login ?? ""),
       displayName: String(row.display_name ?? ""),
       role: "super_admin",
       deviceLabel: String(row.device_label ?? "Unknown Device"),
@@ -1556,11 +1559,11 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     };
   }
 
-  async getConfirmedSuperAdminLogin(githubUserId: number): Promise<string | null> {
+  async getConfirmedSuperAdminLogin(providerUserId: number): Promise<string | null> {
     const { data, error } = await this.client
       .from("super_admin_identities")
       .select("confirmed_github_login")
-      .eq("github_user_id", githubUserId)
+      .eq("github_user_id", providerUserId)
       .maybeSingle();
     if (error) {
       throw new PlayerDataError("Không thể kiểm tra danh tính Super Admin.", 503, { cause: error });
@@ -1568,26 +1571,26 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     return typeof data?.confirmed_github_login === "string" ? data.confirmed_github_login : null;
   }
 
-  async confirmSuperAdminIdentity(githubUserId: number, githubLogin: string): Promise<void> {
+  async confirmSuperAdminIdentity(providerUserId: number, providerLogin: string): Promise<void> {
     const nowIso = new Date().toISOString();
     const { error } = await this.client
       .from("super_admin_identities")
       .update({
-        confirmed_github_login: githubLogin,
+        confirmed_github_login: providerLogin,
         confirmed_at: nowIso,
         updated_at: nowIso,
       })
-      .eq("github_user_id", githubUserId);
+      .eq("github_user_id", providerUserId);
     if (error) {
-      throw new PlayerDataError("Không thể xác nhận liên kết tên GitHub cho Super Admin.", 503, { cause: error });
+      throw new PlayerDataError("Không thể xác nhận liên kết tài khoản cho Super Admin.", 503, { cause: error });
     }
   }
 
   async createAdminSession(input: {
     id: string;
     tokenHash: string;
-    githubUserId: number;
-    githubLogin: string;
+    providerUserId: number;
+    providerLogin: string;
     displayName: string;
     role: "super_admin";
     deviceLabel: string;
@@ -1600,8 +1603,8 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
       .insert({
         id: input.id,
         token_hash: input.tokenHash,
-        github_user_id: input.githubUserId,
-        github_login: input.githubLogin,
+        github_user_id: input.providerUserId,
+        github_login: input.providerLogin,
         display_name: input.displayName,
         role: input.role,
         device_label: input.deviceLabel,
@@ -1618,7 +1621,7 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     await this.client
       .from("super_admin_identities")
       .update({ last_login_at: nowIso, updated_at: nowIso })
-      .eq("github_user_id", input.githubUserId);
+      .eq("github_user_id", input.providerUserId);
     return this.adminSessionFromRow(data as Record<string, unknown>);
   }
 

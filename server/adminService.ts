@@ -65,7 +65,7 @@ export interface AdminActor {
   username: string;
   role: StaffRole;
   ip: string | null;
-  githubUserId?: number;
+  providerUserId?: number;
 }
 
 /**
@@ -731,7 +731,7 @@ export class GameManagementService {
         durationHours,
         expiresAt,
         kickedSessions: kicked,
-        ...(actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {}),
+        ...(actor.providerUserId ? { actorProviderUserId: actor.providerUserId } : {}),
       },
       ipAddress: actor.ip,
     });
@@ -750,7 +750,7 @@ export class GameManagementService {
       action: "unban_player",
       targetType: "player",
       targetId: targetUserId,
-      details: actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {},
+      details: actor.providerUserId ? { actorProviderUserId: actor.providerUserId } : {},
       ipAddress: actor.ip,
     });
     return { unbanned: true, userId: targetUserId };
@@ -788,7 +788,7 @@ export class GameManagementService {
         durationSeconds,
         expiresAt,
         reason: cleanReason,
-        ...(actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {}),
+        ...(actor.providerUserId ? { actorProviderUserId: actor.providerUserId } : {}),
       },
       ipAddress: actor.ip,
     });
@@ -802,7 +802,7 @@ export class GameManagementService {
   ) {
     if (nextRole === "super_admin") {
       throw new PlayerDataError(
-        "Quyền super_admin chỉ được cấp qua danh sách whitelist GitHub User ID đã xác minh.",
+        "Quyền super_admin chỉ được cấp qua danh sách whitelist OAuth User ID đã xác minh.",
         400
       );
     }
@@ -827,7 +827,7 @@ export class GameManagementService {
       details: {
         previousRole,
         nextRole: updated,
-        ...(actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {}),
+        ...(actor.providerUserId ? { actorProviderUserId: actor.providerUserId } : {}),
       },
       ipAddress: actor.ip,
     });
@@ -986,7 +986,7 @@ export class GameManagementService {
       targetId: itemId,
       details: {
         ...cleanedPatch,
-        ...(actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {}),
+        ...(actor.providerUserId ? { actorProviderUserId: actor.providerUserId } : {}),
       },
       ipAddress: actor.ip,
     });
@@ -1077,7 +1077,7 @@ export class GameManagementService {
         mailType,
         subject,
         attachments: validated.attachments,
-        ...(actor.githubUserId ? { actorGithubUserId: actor.githubUserId } : {}),
+        ...(actor.providerUserId ? { actorProviderUserId: actor.providerUserId } : {}),
       },
       ipAddress: actor.ip,
     });

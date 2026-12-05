@@ -1140,3 +1140,91 @@ export type CloudSaveStatus =
   | "session_expired";
 export type CloudSyncStatus = CloudSaveStatus;
 export type CloudRestoreResult = "cloud" | "local-needs-import" | "empty";
+
+export interface PortableSaveBundleV1 {
+  format: "pixtel-portable-save-v1";
+  exportedAt: string;
+  entries: Record<string, string>;
+}
+
+const PORTABLE_SAVE_KEY_PREFIX = "pixtel_";
+
+function isPortableSaveValueValid(key: string, raw: string): boolean {
+  if (!key.startsWith(PORTABLE_SAVE_KEY_PREFIX) || UNSAFE_RECORD_KEYS.has(key) || key.length > 160) {
+    return false;
+  }
+  if (raw.length > 128 * 1024) return false;
+  if (key === SAVE_KEY || key.startsWith(`${SAVE_KEY}:account:`) || key.startsWith(ACCOUNT_SAVE_PREFIX)) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return sanitizeSaveData(parsed) !== null;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Exports all valid `pixtel_*` browser storage entries into a JSON-serializable bundle
+ * so players migrating between origins (e.g. legacy Pages -> pixtel.pages.dev) keep local saves.
+ */
+export function exportPortableSaveBundle(
+  storage: Storage | null | undefined = typeof globalThis !== "undefined" && "localStorage" in globalThis
+    ? (globalThis.localStorage as Storage)
+    : null
+): PortableSaveBundleV1 {
+  const entries: Record<string, string> = {};
+  if (storage) {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key || !key.startsWith(PORTABLE_SAVE_KEY_PREFIX) || UNSAFE_RECORD_KEYS.has(key)) continue;
+      const val = storage.getItem(key);
+      if (typeof val === "string" && isPortableSaveValueValid(key, val)) {
+        entries[key] = val;
+      }
+    }
+  }
+  return {
+    format: "pixtel-portable-save-v1",
+    exportedAt: new Date().toISOString(),
+    entries,
+  };
+}
+
+/**
+ * Validates and imports a portable save bundle into the target origin's Storage without allowing
+ * arbitrary keys or malformed SaveDataV2/V3 payloads.
+ */
+export function importPortableSaveBundle(
+  rawBundle: string | PortableSaveBundleV1,
+  storage: Storage | null | undefined = typeof globalThis !== "undefined" && "localStorage" in globalThis
+    ? (globalThis.localStorage as Storage)
+    : null
+): { importedKeys: string[]; skippedKeys: string[] } {
+  const importedKeys: string[] = [];
+  const skippedKeys: string[] = [];
+  if (!storage) return { importedKeys, skippedKeys };
+  const parsed: unknown = typeof rawBundle === "string" ? JSON.parse(rawBundle) : rawBundle;
+  if (!isRecord(parsed) || parsed.format !== "pixtel-portable-save-v1" || !isRecord(parsed.entries)) {
+    throw new Error("Định dạng gói sao lưu PIXTEL không hợp lệ.");
+  }
+  for (const [key, rawVal] of Object.entries(parsed.entries)) {
+    if (typeof rawVal !== "string" || !isPortableSaveValueValid(key, rawVal)) {
+      skippedKeys.push(key);
+      continue;
+    }
+    let toWrite = rawVal;
+    if (key === SAVE_KEY || key.startsWith(`${SAVE_KEY}:account:`) || key.startsWith(ACCOUNT_SAVE_PREFIX)) {
+      const sanitized = sanitizeSaveData(JSON.parse(rawVal));
+      if (!sanitized) {
+        skippedKeys.push(key);
+        continue;
+      }
+      toWrite = JSON.stringify(sanitized);
+    }
+    storage.setItem(key, toWrite);
+    importedKeys.push(key);
+  }
+  return { importedKeys, skippedKeys };
+}

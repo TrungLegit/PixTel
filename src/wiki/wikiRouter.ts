@@ -243,7 +243,7 @@ function serializeQueryString(query?: Record<string, string>): string {
 
 /**
  * Parses a location hash (e.g. `#item/wpn_starter`, `#guide/first-7-days`, `#maps?tier=2`)
- * into a normalized `WikiRoute`. Never throws and always works statically on GitHub Pages (`/PixTel/wiki/`).
+ * into a normalized `WikiRoute`. Never throws and always works statically on Cloudflare/GitLab Pages (`/wiki/`).
  */
 export function parseWikiHash(rawHash = ""): WikiRoute {
   const cleaned = rawHash.trim().replace(/^#/, "").replace(/^\/+/, "");
@@ -321,7 +321,7 @@ export function parseWikiHash(rawHash = ""): WikiRoute {
 }
 
 /**
- * Builds a canonical `#section` or `#section/<id>` hash string for GitHub Pages static routing.
+ * Builds a canonical `#section` or `#section/<id>` hash string for static Wiki routing.
  */
 export function buildWikiHash(
   target: WikiRouteSection | Partial<WikiRoute>,

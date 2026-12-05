@@ -1,11 +1,11 @@
 # Khôi phục backup Supabase
 
-Backup từ `.github/workflows/backup.yml` là PostgreSQL custom dump đã mã hóa age, có retention 30 ngày.
+Backup từ job `scheduled_backup` trong [.gitlab-ci.yml](../.gitlab-ci.yml) là PostgreSQL custom dump đã mã hóa age, có retention 30 ngày.
 
 ## Bảo vệ khóa
 
-- Private age identity chỉ lưu offline/password manager; không đưa vào GitHub, repository hoặc artifact.
-- GitHub Secret `BACKUP_AGE_PUBLIC_KEY` chỉ chứa public recipient `age1...`.
+- Private age identity chỉ lưu offline/password manager; không đưa vào GitLab/Forgejo, repository hoặc artifact.
+- GitLab CI/CD Variable (Masked) `BACKUP_AGE_PUBLIC_KEY` chỉ chứa public recipient `age1...`.
 - `SUPABASE_DB_URL` có password database; không chia sẻ hoặc in ra log.
 - Chỉ thử restore trên một database rỗng, tạm thời và không chứa dữ liệu quan trọng.
 

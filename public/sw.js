@@ -1,8 +1,9 @@
-const CACHE_NAME = "pixtel-pwa-v3.3-sfx";
+const CACHE_NAME = "pixtel-pwa-v4.1-pages";
 
 const CORE_ASSETS = [
   "./",
   "./index.html",
+  "./wiki/index.html",
   "./manifest.webmanifest",
   "./icon.svg",
   "./sfx/manifest.json",

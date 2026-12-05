@@ -14,7 +14,11 @@ services:
       - key: TRUST_PROXY
         value: "1"
       - key: ALLOWED_ORIGINS
-        value: https://trunglegit.github.io
+        value: https://pixtel.pages.dev,https://pixtel.gitlab.io
+      - key: PUBLIC_SITE_URL
+        value: https://pixtel.pages.dev/
+      - key: ALLOW_PREVIEW_ORIGINS
+        value: "true"
       - key: MAX_CHARACTERS_PER_ACCOUNT
         value: "1"
       - key: SUPABASE_URL
@@ -25,9 +29,15 @@ services:
         sync: false
       - key: CHAT_BANNED_WORDS
         sync: false
-      - key: GITHUB_OAUTH_CLIENT_ID
+      - key: ADMIN_OAUTH_PROVIDER
+        value: gitlab
+      - key: ADMIN_OAUTH_BASE_URL
+        value: https://gitlab.com
+      - key: ADMIN_OAUTH_CLIENT_ID
         sync: false
-      - key: GITHUB_OAUTH_CLIENT_SECRET
+      - key: ADMIN_OAUTH_CLIENT_SECRET
         sync: false
-      - key: GITHUB_OAUTH_CALLBACK_URL
+      - key: ADMIN_OAUTH_CALLBACK_URL
+        sync: false
+      - key: ADMIN_SUPER_ADMIN_WHITELIST
         sync: false
