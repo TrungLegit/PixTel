@@ -14,6 +14,7 @@ import type {
 } from "../data/types";
 import { MAP_CATALOG } from "../data/maps";
 import type { CloudSaveProvider } from "../net/cloudSaveClient";
+import { MAX_PLAYER_NAME_LENGTH } from "../utils/playerName";
 
 const SAVE_KEY = "pixtel_openworld_save_v3";
 const HIDDEN_UNLOCKS_KEY = "pixtel_hidden_unlocks_v1";
@@ -816,7 +817,7 @@ export class SaveSystem {
     if (guestSave && !this.load()) {
       const upgraded = sanitizeSaveData({
         ...guestSave,
-        player: { ...guestSave.player, name: username.trim().slice(0, 16) },
+        player: { ...guestSave.player, name: username.trim().slice(0, MAX_PLAYER_NAME_LENGTH) },
       });
       if (upgraded) {
         this.writeLocalSave(upgraded);

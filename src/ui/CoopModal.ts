@@ -1,7 +1,9 @@
 import { getClassDef } from "../data/classes";
 import { MAX_COOP_PLAYERS, normalizeRoomCode, type CoopTransportMode } from "../net/protocol";
 import { sfx } from "../audio/chiptuneSynth";
-import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
+import { DEFAULT_HERO_NAME, MAX_PLAYER_NAME_LENGTH, sanitizePlayerName } from "../utils/playerName";
+import { rollRandomHeroName } from "../utils/randomHeroNames";
+import { escapeHtml } from "./pixelUiKit";
 import type { PixTelOpenWorldGame } from "../game";
 
 const NAME_STORAGE_KEY = "pixtel_coop_nickname_v1";
@@ -101,7 +103,10 @@ export class CoopModalUI {
       <div class="coop-form-row">
         <div class="coop-field">
           <label>Biệt danh hiển thị trên đầu nhân vật:</label>
-          <input id="coop-inp-name" class="px-input" type="text" maxlength="16" value="${coop.playerName}" placeholder="Nhập tên của bạn..." />
+          <div class="coop-join-row">
+            <input id="coop-inp-name" class="px-input" type="text" maxlength="${MAX_PLAYER_NAME_LENGTH}" value="${escapeHtml(coop.playerName)}" placeholder="Nhập tên của bạn..." />
+            <button id="btn-coop-random-name" class="px-btn sm" type="button" title="Đặt tên ngẫu nhiên">🎲 NGẪU NHIÊN</button>
+          </div>
         </div>
         <div class="coop-field">
           <label>Phương thức kết nối mạng:</label>
@@ -156,6 +161,18 @@ export class CoopModalUI {
     const nameInp = this.bodyEl.querySelector("#coop-inp-name") as HTMLInputElement | null;
     const wsInp = this.bodyEl.querySelector("#coop-inp-ws") as HTMLInputElement | null;
     const codeInp = this.bodyEl.querySelector("#coop-inp-code") as HTMLInputElement | null;
+
+    this.bodyEl.querySelector("#btn-coop-random-name")?.addEventListener("click", () => {
+      sfx.unlock();
+      sfx.playUiClick();
+      const roll = rollRandomHeroName(nameInp?.value ?? coop.playerName);
+      if (nameInp) nameInp.value = roll.name;
+      this._saveNickname(roll.name);
+      this.game.pendingPlayerName = roll.name;
+      if (this.game.running) {
+        this.game.player.name = roll.name;
+      }
+    });
 
     this.bodyEl.querySelectorAll("[data-coop-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {

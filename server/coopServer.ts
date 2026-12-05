@@ -55,7 +55,7 @@ import {
   detectSaveAnomalies,
   type MailboxStore,
 } from "./mailboxService";
-import { isProfanePlayerName } from "../src/utils/playerName";
+import { isProfanePlayerName, MAX_PLAYER_NAME_LENGTH } from "../src/utils/playerName";
 import {
   APPROVED_SUPER_ADMINS,
   ADMIN_SESSION_TOKEN_PREFIX,
@@ -5380,7 +5380,7 @@ export function startCoopServer(
 
       if (msg.op === "create_room") {
         removePeerFromRoom(peer);
-        peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, 16) || "Chủ Phòng" : "Chủ Phòng";
+        peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH) || "Chủ Phòng" : "Chủ Phòng";
         if (rooms.size >= MAX_COOP_ROOMS) {
           sendTo(ws, { op: "error", message: "Máy chủ đã đủ số phòng. Vui lòng thử lại sau." });
           return;
@@ -5410,7 +5410,7 @@ export function startCoopServer(
 
       if (msg.op === "join_room") {
         removePeerFromRoom(peer);
-        peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, 16) || "Đồng Đội" : "Đồng Đội";
+        peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH) || "Đồng Đội" : "Đồng Đội";
         const code = normalizeRoomCode(typeof msg.roomCode === "string" ? msg.roomCode : "");
         const room = rooms.get(code);
         if (!room) {

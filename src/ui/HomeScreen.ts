@@ -5,7 +5,8 @@ import { PIXELFX_MODS } from "../vfx/vfxManager";
 import type { PixelfxFrame, PixelfxInstance } from "../vfx/pixelfxTypes";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
-import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../utils/playerName";
+import { DEFAULT_HERO_NAME, isProfanePlayerName, MAX_PLAYER_NAME_LENGTH, sanitizePlayerName } from "../utils/playerName";
+import { RandomHeroNameRoller } from "../utils/randomHeroNames";
 import {
   hasBackendApi,
   isGatewayWsConfigured,
@@ -21,21 +22,6 @@ import { applyUiFontScale, loadUiFontScale } from "../utils/typography";
 import { buildWikiUrl } from "../wiki/wikiLinks";
 
 const LAST_NAME_KEY = "pixtel_last_player_name";
-
-const RANDOM_HERO_NAMES = [
-  "Aetherion",
-  "Kaelen",
-  "Quang Khải",
-  "Tinh Vân",
-  "Lăng Kính Sư",
-  "Hỏa Long",
-  "Sắc Ảnh",
-  "Bạch Vũ",
-  "Cầu Vồng",
-  "Thiên Phong",
-  "Lục Bảo",
-  "Vệ Binh Lam",
-];
 
 /**
  * Dedicated Home / Title Screen shown on first launch:
@@ -69,7 +55,7 @@ export class HomeScreenUI {
   private fxBurstTimer = 1.1;
 
   private pendingRoomCode = "";
-  private randomIdx = 0;
+  private readonly nameRoller = new RandomHeroNameRoller();
   private rafId = 0;
   private lastT = 0;
   private animT = 0;
@@ -168,18 +154,18 @@ export class HomeScreenUI {
     document.getElementById("btn-home-random-name")?.addEventListener("click", () => {
       sfx.unlock();
       sfx.playUiClick();
-      this.randomIdx = (this.randomIdx + 1) % RANDOM_HERO_NAMES.length;
-      const pick = RANDOM_HERO_NAMES[this.randomIdx];
-      this.nameInput.value = pick;
-      this.game.pendingPlayerName = pick;
-      this._persistLastName(pick);
-      this._setHint(`Đã chọn danh hiệu: ★ ${pick}`, "#5ef2ff");
+      const roll = this.nameRoller.roll(this.nameInput.value);
+      this.nameInput.value = roll.name;
+      this.game.pendingPlayerName = roll.name;
+      this.game.coop.playerName = roll.name;
+      this._persistLastName(roll.name);
+      this._setHint(`Đã chọn danh hiệu: ★ ${roll.name}`, "#5ef2ff");
     });
 
     this.nameInput.addEventListener("input", () => {
-      const val = this.nameInput.value.replace(/\s+/g, " ").trim().slice(0, 16);
+      const val = this.nameInput.value.replace(/\s+/g, " ").trim().slice(0, MAX_PLAYER_NAME_LENGTH);
       if (!val) {
-        this._setHint("Nhập tên nhân vật (1–16 ký tự) hoặc nhấn 🎲 Ngẫu Nhiên!", "#ffe066");
+        this._setHint(`Nhập tên nhân vật (1–${MAX_PLAYER_NAME_LENGTH} ký tự) hoặc nhấn 🎲 Ngẫu Nhiên!`, "#ffe066");
       } else if (isProfanePlayerName(val)) {
         this._setHint("⚠ Tên nhân vật chứa từ ngữ không phù hợp. Hãy chọn tên lịch sự hơn nhé!", "#ff6677");
       } else {
@@ -759,7 +745,7 @@ export class HomeScreenUI {
   }
 
   private _resolveValidName(strict: boolean): string {
-    const raw = this.nameInput.value.replace(/\s+/g, " ").trim().slice(0, 16);
+    const raw = this.nameInput.value.replace(/\s+/g, " ").trim().slice(0, MAX_PLAYER_NAME_LENGTH);
     if (!raw && strict) {
       this._triggerInputError("⚠ Vui lòng nhập tên nhân vật trước khi chọn Class!");
       return "";
@@ -850,7 +836,7 @@ export class HomeScreenUI {
     if (curVal) {
       this._setHint(`Tên nhân vật sẵn sàng: ★ ${curVal} — Nhấn Enter hoặc Chọn Class!`, "#70f0b4");
     } else {
-      this._setHint("Nhập tên anh hùng của bạn (1–16 ký tự), rồi chọn Class để bắt đầu!", "#a8d8ff");
+      this._setHint(`Nhập tên anh hùng của bạn (1–${MAX_PLAYER_NAME_LENGTH} ký tự), rồi chọn Class để bắt đầu!`, "#a8d8ff");
     }
 
     if (!this.rafId) {

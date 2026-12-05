@@ -130,6 +130,18 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-05 08:30 UTC] — `chu0n6-iot` — Mở Rộng Kho Tên Ngẫu Nhiên Tự Nhiên (`220` Biệt Danh Đời Thường/Lobby Lầy Lội, Xáo Bài Không Lặp & Tối Đa `24` Ký Tự)
+- **Commit / Branch:** `main`
+- **Giai đoạn / Version:** `PIXTEL v4.0.2+` — Character Naming UX & Natural Random IGN Pool
+- **Đã làm (Done):**
+  - **Kho `220` tên ngẫu nhiên tự nhiên & xáo bài Fisher-Yates (`src/utils/randomHeroNames.ts`):** Thay thế 12 tên xoay vòng tuần tự cũ bằng `RandomHeroNameRoller` xáo bài không lặp qua `220` tên mang văn phong game thủ đời thực (thoại tỉnh bơ kiểu *`Ơ Kìa Đừng Đánh`*, *`Đang Họp Tắt Mic`*, *`Tay Đang Bưng Bát`*, tâm trạng *`Tên Này Đã Tồn Tại`*, *`Còn Thở Còn Gỡ`*, nhân vật đời thường *`Chú Bảo Vệ Ca Đêm`*, *`Ông Chú Viettel`*, quán xá *`Cho Xin Ít Hành`*, kiếm hiệp tỉnh rụi *`Tại Hạ Xin Kiếu`*, *`Giang Hồ Mõm`*, nick lobby quốc tế *`my cat stepped on q`*, *`who pulled the boss`* và nhóm tên RPG cổ điển).
+  - **Nâng giới hạn độ dài tên lên `24` ký tự & Tinh chỉnh lọc dấu tiếng Việt (`src/utils/playerName.ts`, `index.html`, `src/ui/HomeScreen.ts`, `src/ui/CoopModal.ts`, `src/systems/saveSystem.ts`, `server/coopServer.ts`):** Nâng `MAX_PLAYER_NAME_LENGTH` từ `16 -> 24`, cho phép các từ tiếng Việt có dấu hợp lệ (*`ngủ`*, *`lớn`*, *`lợn`*, *`lộn`*, *`buổi`*, *`bưởi`*, *`đeo`*, *`các`*) không bị nhận nhầm thành từ cấm không dấu trong khi vẫn chặn chặt từ tục/leetspeak, và thêm nút `🎲 NGẪU NHIÊN` trong sảnh Co-op `[P]`.
+  - **Kiểm thử hồi quy (`tests/featureTests.ts`):** Kiểm tra toàn bộ `220` tên ngẫu nhiên (`<= 24` ký tự, không trùng, sạch bộ lọc), kiểm chứng từ tiếng Việt có dấu hợp lệ và cơ chế xáo bài không lặp `200` lượt liên tiếp.
+- **File chính đã sửa / thêm:** `src/utils/randomHeroNames.ts`, `src/utils/playerName.ts`, `src/ui/HomeScreen.ts`, `src/ui/CoopModal.ts`, `index.html`, `src/systems/saveSystem.ts`, `server/coopServer.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/*`
+- **Kiểm tra (Verified):** `npm run build:wiki`, `npm run typecheck`, `npm test` (`ALL 127/127 FEATURE SUITES PASSED CLEANLY!`), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs`, `brain.py lint` (`0` issues).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Không gây breaking change; bảo toàn trọn vẹn 12 tên cổ điển ban đầu và tương thích ngược 100% với SaveData cũ.
+- **Gợi ý bước tiếp theo (Next Steps):** Có thể bổ sung thêm biệt danh theo sự kiện mùa hoặc hội thoại phản ứng nhẹ từ NPC khi gặp một số tên đặc biệt.
+
 ### [2026-12-05 07:30 UTC] — `chu0n6-iot` + Antigravity (`/swarm`) — Kiểm Thử Trực Tiếp PC / iOS / Android Co-op `[P]` Trên 4 Expansion Maps & Vá Toàn Diện Auth / Spawner / Mobile Wave-4 HUD
 - **Commit / Branch:** `main` (port & tích hợp trực tiếp trên `ab12168`)
 - **Giai đoạn / Version:** `PIXTEL v4.0.2` — Multi-Device PC (`1280×720`, `1920×1080`) + iOS Safari (`844×390`) + Android Chrome (`667×375`, `390×844`) Co-op & Mobile Expansion Stabilization

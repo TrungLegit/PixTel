@@ -118,6 +118,14 @@
 {"created": "2026-12-05T07:31:14.143452+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "decision:20261205073114-pixtel-v402-multidevice-coop", "type": "implements", "weight": 1.0}
 {"created": "2026-12-05T07:31:14.143452+00:00", "dst": "file:src/ui/hudPreGameRedesign.css", "note": "", "schema_version": 1, "src": "decision:20261205073114-pixtel-v402-multidevice-coop", "type": "implements", "weight": 1.0}
 {"created": "2026-12-05T07:31:14.143452+00:00", "dst": "file:src/world/spawner.ts", "note": "", "schema_version": 1, "src": "decision:20261205073114-pixtel-v402-multidevice-coop", "type": "implements", "weight": 1.0}
+{"created": "2026-12-05T08:15:23.999050+00:00", "dst": "file:src/ui/CoopModal.ts", "note": "", "schema_version": 1, "src": "decision:20261205081523-unhinged-random-hero-name", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:15:23.999050+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "decision:20261205081523-unhinged-random-hero-name", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:15:23.999050+00:00", "dst": "file:src/utils/playerName.ts", "note": "", "schema_version": 1, "src": "decision:20261205081523-unhinged-random-hero-name", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:15:23.999050+00:00", "dst": "file:src/utils/randomHeroNames.ts", "note": "", "schema_version": 1, "src": "decision:20261205081523-unhinged-random-hero-name", "type": "implements", "weight": 1.0}
+{"created": "2026-12-05T08:34:23.381251+00:00", "dst": "decision:20261205081523-unhinged-random-hero-name", "note": "", "schema_version": 1, "src": "decision:20261205083423-natural-220name-gamer-ign", "type": "supersedes", "weight": 1.0}
+{"created": "2026-12-05T08:34:23.381251+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "decision:20261205083423-natural-220name-gamer-ign", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:34:23.381251+00:00", "dst": "file:src/utils/playerName.ts", "note": "", "schema_version": 1, "src": "decision:20261205083423-natural-220name-gamer-ign", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:34:23.381251+00:00", "dst": "file:src/utils/randomHeroNames.ts", "note": "", "schema_version": 1, "src": "decision:20261205083423-natural-220name-gamer-ign", "type": "implements", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -161,6 +169,8 @@
 {"created": "2026-12-01T07:32:38.989312+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T09:10:25.879226+00:00", "dst": "decision:20261201085502-add-telegraphed-elite-counters", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:43.392471+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:19:22.719994+00:00", "dst": "decision:20261205081523-unhinged-random-hero-name", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:34:42.137335+00:00", "dst": "decision:20261205083423-natural-220name-gamer-ign", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:07:10.739244+00:00", "dst": "file:AGENTS.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:56:15.244089+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T02:36:29.181605+00:00", "dst": "file:docs/BALANCE.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -251,6 +261,8 @@
 {"created": "2026-12-01T01:02:44.995765+00:00", "dst": "decision:20261201010033-add-additive-solo-trials", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:05.435932+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:41.495689+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:15:45.104250+00:00", "dst": "decision:20261205081523-unhinged-random-hero-name", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:34:41.080660+00:00", "dst": "decision:20261205083423-natural-220name-gamer-ign", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:44:01.170637+00:00", "dst": "file:index.html", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/main.js", "note": "", "schema_version": 1, "src": "file:index.html", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T07:18:58.887261+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:index.html", "type": "depends_on", "weight": 1.0}
@@ -295,6 +307,8 @@
 {"created": "2026-12-01T08:27:18.308371+00:00", "dst": "file:scripts/exportMapDrops.ts", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.json", "type": "derived_from", "weight": 1.0}
 {"created": "2026-12-01T07:55:16.004134+00:00", "dst": "file:scripts/exportMapDrops.ts", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:13:53.578777+00:00", "dst": "file:src/wiki/renderCatalogPages.ts", "note": "", "schema_version": 1, "src": "file:public/data/wiki-catalog.json", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:19:23.643841+00:00", "dst": "decision:20261205081523-unhinged-random-hero-name", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:36:03.111793+00:00", "dst": "decision:20261205083423-natural-220name-gamer-ign", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:13:54.063397+00:00", "dst": "file:src/wiki/livePages.ts", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:20.981679+00:00", "dst": "file:index.html", "note": "", "schema_version": 1, "src": "file:public/icon.svg", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:47:12.489449+00:00", "dst": "decision:20261125144603-selfhosted-vietnamese-pixel-ui", "note": "", "schema_version": 1, "src": "file:public/licenses/Pixelify-Sans-OFL.txt", "type": "relates_to", "weight": 1.0}
@@ -370,6 +384,7 @@
 {"created": "2026-12-01T06:23:18.148645+00:00", "dst": "decision:20261201062118-build-phase-4-mapregistry", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:27.101447+00:00", "dst": "decision:20261201085010-allocate-gateway-map-instances", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:36.659694+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:15:46.202216+00:00", "dst": "decision:20261205081523-unhinged-random-hero-name", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:03.022889+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:36.659694+00:00", "dst": "file:server/guildService.ts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:55:52.389867+00:00", "dst": "file:server/mailboxService.ts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "depends_on", "weight": 1.0}
@@ -816,6 +831,7 @@
 {"created": "2026-12-01T05:57:13.544006+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:26:38.256158+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:37.456876+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:15:45.673838+00:00", "dst": "decision:20261205081523-unhinged-random-hero-name", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:05:46.597584+00:00", "dst": "file:docs/DECISIONS.md", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:27:16.432538+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "imports", "weight": 1.0}
@@ -846,12 +862,15 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfxTypes.ts", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T08:15:44.545547+00:00", "dst": "decision:20261205081523-unhinged-random-hero-name", "note": "", "schema_version": 1, "src": "file:src/ui/CoopModal.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:34:40.550090+00:00", "dst": "decision:20261205083423-natural-220name-gamer-ign", "note": "", "schema_version": 1, "src": "file:src/ui/CoopModal.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/ui/CoopModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/classes.ts", "note": "", "schema_version": 1, "src": "file:src/ui/CoopModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/CoopModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T00:51:25.905979+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/CoopModal.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/net/protocol.ts", "note": "", "schema_version": 1, "src": "file:src/ui/CoopModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T15:26:10.836777+00:00", "dst": "file:src/utils/playerName.ts", "note": "", "schema_version": 1, "src": "file:src/ui/CoopModal.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T08:34:40.550090+00:00", "dst": "file:src/utils/randomHeroNames.ts", "note": "", "schema_version": 1, "src": "file:src/ui/CoopModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T16:09:31.362651+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:src/ui/CutsceneModal.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/ui/CutsceneModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/classes.ts", "note": "", "schema_version": 1, "src": "file:src/ui/CutsceneModal.ts", "type": "imports", "weight": 1.0}
@@ -950,6 +969,8 @@
 {"created": "2026-11-29T14:16:29.531820+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:13.968108+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:39.652945+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:15:43.947427+00:00", "dst": "decision:20261205081523-unhinged-random-hero-name", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:34:40.027236+00:00", "dst": "decision:20261205083423-natural-220name-gamer-ign", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:34:47.363046+00:00", "dst": "file:server/serverConfig.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/classes.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
@@ -962,6 +983,7 @@
 {"created": "2026-12-01T08:50:04.800383+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/ui/pixelLogo.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T15:26:08.940978+00:00", "dst": "file:src/utils/playerName.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T08:34:40.027236+00:00", "dst": "file:src/utils/randomHeroNames.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfxTypes.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
@@ -1060,7 +1082,12 @@
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/sprites/spriteGen.js", "note": "", "schema_version": 1, "src": "file:src/ui/uiManager.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/ui/uiManager.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/vfxManager.js", "note": "", "schema_version": 1, "src": "file:src/ui/uiManager.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T08:15:43.339145+00:00", "dst": "decision:20261205081523-unhinged-random-hero-name", "note": "", "schema_version": 1, "src": "file:src/utils/playerName.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:34:39.437668+00:00", "dst": "decision:20261205083423-natural-220name-gamer-ign", "note": "", "schema_version": 1, "src": "file:src/utils/playerName.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T15:26:07.047288+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:src/utils/playerName.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:15:42.692623+00:00", "dst": "decision:20261205081523-unhinged-random-hero-name", "note": "", "schema_version": 1, "src": "file:src/utils/randomHeroNames.ts", "type": "implements", "weight": 1.0}
+{"created": "2026-12-05T08:34:38.859842+00:00", "dst": "decision:20261205083423-natural-220name-gamer-ign", "note": "", "schema_version": 1, "src": "file:src/utils/randomHeroNames.ts", "type": "implements", "weight": 1.0}
+{"created": "2026-12-05T08:34:38.859842+00:00", "dst": "file:src/utils/playerName.ts", "note": "", "schema_version": 1, "src": "file:src/utils/randomHeroNames.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T11:30:58.232051+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:src/utils/typography.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/fxAtlas.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/fxAtlas.ts", "type": "imports", "weight": 1.0}
@@ -1511,6 +1538,8 @@
 {"created": "2026-12-01T07:38:00.251019+00:00", "dst": "decision:20261201062118-build-phase-4-mapregistry", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:32:34.842681+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:42.634689+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:20:07.966971+00:00", "dst": "decision:20261205081523-unhinged-random-hero-name", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:34:41.620557+00:00", "dst": "decision:20261205083423-natural-220name-gamer-ign", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T06:10:30.862009+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:34:49.158309+00:00", "dst": "file:server/serverConfig.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
@@ -1559,6 +1588,7 @@
 {"created": "2026-12-01T00:51:43.257509+00:00", "dst": "file:src/systems/saveSystem.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:05:48.447221+00:00", "dst": "file:src/systems/saveSystem.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/ui/TutorialModal.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T08:34:41.620557+00:00", "dst": "file:src/utils/randomHeroNames.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/entities.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}

@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-05",
-  "latestVersion": "PIXTEL v4.0.1",
-  "totalEntries": 100,
+  "latestVersion": "PIXTEL v4.0.2+",
+  "totalEntries": 102,
   "versions": [
     {
       "versionGroup": "v4.0",
-      "count": 5,
+      "count": 7,
       "latestDate": "2026-12-05"
     },
     {
@@ -97,6 +97,142 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-05-mo-rong-kho-ten-ngau-nhien-tu-nhien-220-biet",
+      "rawTimestamp": "2026-12-05 08:30 UTC",
+      "date": "2026-12-05",
+      "time": "08:30",
+      "timezone": "UTC",
+      "author": "`chu0n6-iot`",
+      "title": "Mở Rộng Kho Tên Ngẫu Nhiên Tự Nhiên (`220` Biệt Danh Đời Thường/Lobby Lầy Lội, Xáo Bài Không Lặp & Tối Đa `24` Ký Tự)",
+      "commitOrBranch": "`main`",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.0.2+` — Character Naming UX & Natural Random IGN Pool",
+      "version": "PIXTEL v4.0.2+",
+      "versionGroup": "v4.0",
+      "highlights": [
+        "**Kho `220` tên ngẫu nhiên tự nhiên & xáo bài Fisher-Yates (`src/utils/randomHeroNames.ts`):** Thay thế 12 tên xoay vòng tuần tự cũ bằng `RandomHeroNameRoller` xáo bài không lặp qua `220` tên mang văn phong game thủ đời thực (thoại tỉnh bơ kiểu *`Ơ Kìa Đừng Đánh`*, *`Đang Họp Tắt Mic`*, *`Tay Đang Bưng Bát`*, tâm trạng *`Tên Này Đã Tồn Tại`*, *`Còn Thở Còn Gỡ`*, nhân vật đời thường *`Chú Bảo Vệ Ca Đêm`*, *`Ông Chú Viettel`*, quán xá *`Cho Xin Ít Hành`*, kiếm hiệp tỉnh rụi *`Tại Hạ Xin Kiếu`*, *`Giang Hồ Mõm`*, nick lobby quốc tế *`my cat stepped on q`*, *`who pulled the boss`* và nhóm tên RPG cổ điển).",
+        "**Nâng giới hạn độ dài tên lên `24` ký tự & Tinh chỉnh lọc dấu tiếng Việt (`src/utils/playerName.ts`, `index.html`, `src/ui/HomeScreen.ts`, `src/ui/CoopModal.ts`, `src/systems/saveSystem.ts`, `server/coopServer.ts`):** Nâng `MAX_PLAYER_NAME_LENGTH` từ `16 -> 24`, cho phép các từ tiếng Việt có dấu hợp lệ (*`ngủ`*, *`lớn`*, *`lợn`*, *`lộn`*, *`buổi`*, *`bưởi`*, *`đeo`*, *`các`*) không bị nhận nhầm thành từ cấm không dấu trong khi vẫn chặn chặt từ tục/leetspeak, và thêm nút `🎲 NGẪU NHIÊN` trong sảnh Co-op `[P]`.",
+        "**Kiểm thử hồi quy (`tests/featureTests.ts`):** Kiểm tra toàn bộ `220` tên ngẫu nhiên (`<= 24` ký tự, không trùng, sạch bộ lọc), kiểm chứng từ tiếng Việt có dấu hợp lệ và cơ chế xáo bài không lặp `200` lượt liên tiếp."
+      ],
+      "bullets": [
+        {
+          "text": "**Kho `220` tên ngẫu nhiên tự nhiên & xáo bài Fisher-Yates (`src/utils/randomHeroNames.ts`):** Thay thế 12 tên xoay vòng tuần tự cũ bằng `RandomHeroNameRoller` xáo bài không lặp qua `220` tên mang văn phong game thủ đời thực (thoại tỉnh bơ kiểu *`Ơ Kìa Đừng Đánh`*, *`Đang Họp Tắt Mic`*, *`Tay Đang Bưng Bát`*, tâm trạng *`Tên Này Đã Tồn Tại`*, *`Còn Thở Còn Gỡ`*, nhân vật đời thường *`Chú Bảo Vệ Ca Đêm`*, *`Ông Chú Viettel`*, quán xá *`Cho Xin Ít Hành`*, kiếm hiệp tỉnh rụi *`Tại Hạ Xin Kiếu`*, *`Giang Hồ Mõm`*, nick lobby quốc tế *`my cat stepped on q`*, *`who pulled the boss`* và nhóm tên RPG cổ điển).",
+          "depth": 0
+        },
+        {
+          "text": "**Nâng giới hạn độ dài tên lên `24` ký tự & Tinh chỉnh lọc dấu tiếng Việt (`src/utils/playerName.ts`, `index.html`, `src/ui/HomeScreen.ts`, `src/ui/CoopModal.ts`, `src/systems/saveSystem.ts`, `server/coopServer.ts`):** Nâng `MAX_PLAYER_NAME_LENGTH` từ `16 -> 24`, cho phép các từ tiếng Việt có dấu hợp lệ (*`ngủ`*, *`lớn`*, *`lợn`*, *`lộn`*, *`buổi`*, *`bưởi`*, *`đeo`*, *`các`*) không bị nhận nhầm thành từ cấm không dấu trong khi vẫn chặn chặt từ tục/leetspeak, và thêm nút `🎲 NGẪU NHIÊN` trong sảnh Co-op `[P]`.",
+          "depth": 0
+        },
+        {
+          "text": "**Kiểm thử hồi quy (`tests/featureTests.ts`):** Kiểm tra toàn bộ `220` tên ngẫu nhiên (`<= 24` ký tự, không trùng, sạch bộ lọc), kiểm chứng từ tiếng Việt có dấu hợp lệ và cơ chế xáo bài không lặp `200` lượt liên tiếp.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "src/utils/randomHeroNames.ts",
+        "src/utils/playerName.ts",
+        "src/ui/HomeScreen.ts",
+        "src/ui/CoopModal.ts",
+        "index.html",
+        "src/systems/saveSystem.ts",
+        "server/coopServer.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        ".brain/*"
+      ],
+      "filesText": "`src/utils/randomHeroNames.ts`, `src/utils/playerName.ts`, `src/ui/HomeScreen.ts`, `src/ui/CoopModal.ts`, `index.html`, `src/systems/saveSystem.ts`, `server/coopServer.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/*`",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (`ALL 127/127 FEATURE SUITES PASSED CLEANLY!`), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs`, `brain.py lint` (`0` issues).",
+      "handoff": "Không gây breaking change; bảo toàn trọn vẹn 12 tên cổ điển ban đầu và tương thích ngược 100% với SaveData cũ.",
+      "nextSteps": "Có thể bổ sung thêm biệt danh theo sự kiện mùa hoặc hội thoại phản ứng nhẹ từ NPC khi gặp một số tên đặc biệt."
+    },
+    {
+      "id": "2026-12-05-kiem-thu-truc-tiep-pc-ios-android-co-op-p-tr",
+      "rawTimestamp": "2026-12-05 07:30 UTC",
+      "date": "2026-12-05",
+      "time": "07:30",
+      "timezone": "UTC",
+      "author": "`chu0n6-iot` + Antigravity (`/swarm`)",
+      "title": "Kiểm Thử Trực Tiếp PC / iOS / Android Co-op `[P]` Trên 4 Expansion Maps & Vá Toàn Diện Auth / Spawner / Mobile Wave-4 HUD",
+      "commitOrBranch": "`main` (port & tích hợp trực tiếp trên `ab12168`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.0.2` — Multi-Device PC (`1280×720`, `1920×1080`) + iOS Safari (`844×390`) + Android Chrome (`667×375`, `390×844`) Co-op & Mobile Expansion Stabilization",
+      "version": "PIXTEL v4.0.2",
+      "versionGroup": "v4.0",
+      "highlights": [
+        "**Chiến dịch Playwright Live Multi-Device Co-op `[P]` (`/swarm`):** Chạy trình duyệt thật ghép **PC Host (`1280×720`, `1920×1080`) ↔ Mobile Guest (`iOS Safari 844×390`, `Android Chrome 667×375` & `390×844`)** trên cả **4 Expansion Maps** (`beach`, `marsh`, `volcano`, `ice_cave`), kiểm tra đăng nhập tài khoản trên `dist/`, đồng bộ `mapId`/tọa độ/túi đồ, Joystick & 4-hướng đánh tay, Boss Lock từng map (`boss_beach_warden` `(1896,1928)`, `boss_marsh_blight` `(2024,2024)`, `boss_volcano_null` `(1960,1960)`, `boss_ice_cave_null` `(1992,1992)`), hạ Boss kích hoạt Host lên cấp + độc lập tiến trình giữa `volcano` & `ice_cave`, hồi sinh `[F]`, Teleport-to-Ally `⚡`, Chat Tổ Đội `16px`, Forge Mobile & `[F3]` Perf Overlay.",
+        "**Backend Auth Standalone Fallback (`src/config/api.ts`, `src/net/accountClient.ts`, `src/ui/HomeScreen.ts`):**",
+        "Cho phép `AccountClient` (`login`, `restore`, `accessToken`, `requestPasswordReset`, `logout`, `claimAccountSession`) và `HomeScreen._restoreAccount()` dùng Backend API (`/api/auth/login`, `/api/session/claim`, `/api/me`) khi thiếu biến Supabase (`!isConfigured && hasBackendApi()`).",
+        "Nâng cấp `API_BASE = readRuntimeApiOverride() || EXPLICIT_API_BASE || SUPABASE_FUNCTIONS_API_BASE` trong `src/config/api.ts` để toàn bộ client Phase 3/4/7 (`GuildClient`, `AttendanceClient`, `EventClient`, `LootClient`, `TradeClient`, `GiftCodeClient`) tôn trọng `pixtel_api_url_override_v1` khi tải trang — xóa sạch 26 lỗi HTTP `500` trên Vite Preview.",
+        "**Cô lập Bãi Quái Khỏi Đấu Trường Boss & Đồng Bộ BGM (`src/world/spawner.ts`, `src/audio/bgmSequencer.ts`):**",
+        "Trong `_resetExpansionMap()`, lọc `candidatePoints` cho 4 Expansion Maps (`!isSanctum`) cách tâm `bossArenas` tối thiểu `>= 12 * TILE_SIZE` (`192px`) kèm tọa độ dự phòng, giữ nguyên 5 phòng `dungeon_sanctum`; đồng bộ nhãn `BGM_TRACKS` (`Đầm Lầy Mù Sương`, `Bãi Biển San Hô`, `Hang Băng Lam`, `Núi Lửa Tro Đỏ`).",
+        "**Ổn Định HUD Tổ Đội & Giao Diện Mobile + Desktop Wave 4 (`src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `style.css`, `src/ui/hudPreGameRedesign.css`):**",
+        "Gắn 1 listener ủy quyền trên `this.partyBoxEl` và dùng `structSig` cập nhật tại chỗ `.hud-party-lv` / `.hud-party-hp > div` / `.hud-party-direction` để không hủy nút `⚡` (`[data-hud-tp]`) giữa nhịp chạm.",
+        "Ẩn `#mobile-rotate-banner` khi chưa vào trận hoặc đang mở modal (`z-index: 18`), căn chỉnh `#hud-layer` trên `src/ui/hudPreGameRedesign.css` cho Desktop `1280×720` (`.hud-boss-bar` lệch trái `-115px` nhường `.hud-toolbar`, `.toast-stack.boss-up { top: 144px; }`), Landscape `667×375`/`844×390` (cột trái `170px`, cột giữa `left: 179px; width: 154px`), và Portrait `390×844` (`#hud-party-box` `306px`, `#hud-boss-bar` `400px`, `.toast-stack` `475px`, `#hud-perf-overlay` `526px`).",
+        "**Kiểm Thử Hồi Quy (`tests/featureTests.ts`):** Bổ sung kiểm tra `RemoteAttackerOverride` unit scaling + bảo toàn `gainXp()`, cô lập bãi quái ngoài Boss Arena, khớp tên `BGM_TRACKS`, và vòng đời đăng nhập/khôi phục/đăng xuất `AccountClient` khi `!isConfigured`."
+      ],
+      "bullets": [
+        {
+          "text": "**Chiến dịch Playwright Live Multi-Device Co-op `[P]` (`/swarm`):** Chạy trình duyệt thật ghép **PC Host (`1280×720`, `1920×1080`) ↔ Mobile Guest (`iOS Safari 844×390`, `Android Chrome 667×375` & `390×844`)** trên cả **4 Expansion Maps** (`beach`, `marsh`, `volcano`, `ice_cave`), kiểm tra đăng nhập tài khoản trên `dist/`, đồng bộ `mapId`/tọa độ/túi đồ, Joystick & 4-hướng đánh tay, Boss Lock từng map (`boss_beach_warden` `(1896,1928)`, `boss_marsh_blight` `(2024,2024)`, `boss_volcano_null` `(1960,1960)`, `boss_ice_cave_null` `(1992,1992)`), hạ Boss kích hoạt Host lên cấp + độc lập tiến trình giữa `volcano` & `ice_cave`, hồi sinh `[F]`, Teleport-to-Ally `⚡`, Chat Tổ Đội `16px`, Forge Mobile & `[F3]` Perf Overlay.",
+          "depth": 0
+        },
+        {
+          "text": "**Backend Auth Standalone Fallback (`src/config/api.ts`, `src/net/accountClient.ts`, `src/ui/HomeScreen.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Cho phép `AccountClient` (`login`, `restore`, `accessToken`, `requestPasswordReset`, `logout`, `claimAccountSession`) và `HomeScreen._restoreAccount()` dùng Backend API (`/api/auth/login`, `/api/session/claim`, `/api/me`) khi thiếu biến Supabase (`!isConfigured && hasBackendApi()`).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp `API_BASE = readRuntimeApiOverride() || EXPLICIT_API_BASE || SUPABASE_FUNCTIONS_API_BASE` trong `src/config/api.ts` để toàn bộ client Phase 3/4/7 (`GuildClient`, `AttendanceClient`, `EventClient`, `LootClient`, `TradeClient`, `GiftCodeClient`) tôn trọng `pixtel_api_url_override_v1` khi tải trang — xóa sạch 26 lỗi HTTP `500` trên Vite Preview.",
+          "depth": 1
+        },
+        {
+          "text": "**Cô lập Bãi Quái Khỏi Đấu Trường Boss & Đồng Bộ BGM (`src/world/spawner.ts`, `src/audio/bgmSequencer.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Trong `_resetExpansionMap()`, lọc `candidatePoints` cho 4 Expansion Maps (`!isSanctum`) cách tâm `bossArenas` tối thiểu `>= 12 * TILE_SIZE` (`192px`) kèm tọa độ dự phòng, giữ nguyên 5 phòng `dungeon_sanctum`; đồng bộ nhãn `BGM_TRACKS` (`Đầm Lầy Mù Sương`, `Bãi Biển San Hô`, `Hang Băng Lam`, `Núi Lửa Tro Đỏ`).",
+          "depth": 1
+        },
+        {
+          "text": "**Ổn Định HUD Tổ Đội & Giao Diện Mobile + Desktop Wave 4 (`src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `style.css`, `src/ui/hudPreGameRedesign.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Gắn 1 listener ủy quyền trên `this.partyBoxEl` và dùng `structSig` cập nhật tại chỗ `.hud-party-lv` / `.hud-party-hp > div` / `.hud-party-direction` để không hủy nút `⚡` (`[data-hud-tp]`) giữa nhịp chạm.",
+          "depth": 1
+        },
+        {
+          "text": "Ẩn `#mobile-rotate-banner` khi chưa vào trận hoặc đang mở modal (`z-index: 18`), căn chỉnh `#hud-layer` trên `src/ui/hudPreGameRedesign.css` cho Desktop `1280×720` (`.hud-boss-bar` lệch trái `-115px` nhường `.hud-toolbar`, `.toast-stack.boss-up { top: 144px; }`), Landscape `667×375`/`844×390` (cột trái `170px`, cột giữa `left: 179px; width: 154px`), và Portrait `390×844` (`#hud-party-box` `306px`, `#hud-boss-bar` `400px`, `.toast-stack` `475px`, `#hud-perf-overlay` `526px`).",
+          "depth": 1
+        },
+        {
+          "text": "**Kiểm Thử Hồi Quy (`tests/featureTests.ts`):** Bổ sung kiểm tra `RemoteAttackerOverride` unit scaling + bảo toàn `gainXp()`, cô lập bãi quái ngoài Boss Arena, khớp tên `BGM_TRACKS`, và vòng đời đăng nhập/khôi phục/đăng xuất `AccountClient` khi `!isConfigured`.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "src/config/api.ts",
+        "src/net/accountClient.ts",
+        "src/ui/HomeScreen.ts",
+        "src/world/spawner.ts",
+        "src/audio/bgmSequencer.ts",
+        "src/ui/HUD.ts",
+        "src/ui/MobileTouchUI.ts",
+        "style.css",
+        "src/ui/hudPreGameRedesign.css",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        ".brain/*"
+      ],
+      "filesText": "`src/config/api.ts`, `src/net/accountClient.ts`, `src/ui/HomeScreen.ts`, `src/world/spawner.ts`, `src/audio/bgmSequencer.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `style.css`, `src/ui/hudPreGameRedesign.css`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/*`",
+      "verified": "`npm run typecheck`, `npm test` (**ALL 127/127 FEATURE SUITES PASSED CLEANLY!**), `npm run build` (`320` modules + `/admin` + `/wiki`), `npm run build:server`, `node scripts/check-secrets.mjs` (`564` files), và Playwright `run_reverify.py` trên `dist/` (`status: \"PASS\"`, `consoleErrors: []`, `pageErrors: []`, `bossHudOverlaps` = `[]` trên cả `1280×720`, `844×390`, `667×375`, `390×844`, `rotateOverlaps: []`, Host lên cấp `10 -> 11` trên `#hud-level-pill`, `boss_ice_cave_null` còn sống `38614 HP` sau khi hạ `boss_volcano_null`), `brain.py lint` (`0` issues).",
+      "handoff": "Không gây breaking change; bảo toàn nguyên vẹn `v4.0.1` (`RemoteAttackerOverride`, `PR #5/#6`, `dungeon_sanctum`, Phase 3/4/6/7).",
+      "nextSteps": "Chạy kiểm tra tương tự trên Safari iPhone thật / Chrome Android thật khi cấu hình `VITE_API_URL` production."
+    },
     {
       "id": "2026-12-05-kiem-dinh-stress-test-4-class-co-op-can-bang",
       "rawTimestamp": "2026-12-05 12:55",
