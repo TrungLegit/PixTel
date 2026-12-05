@@ -153,55 +153,87 @@ export function renderLoginPixtelLogo(
   };
 
   const letters = "PIXTEL";
-  const unit = Math.max(2, Math.floor(height / 14));
+  const unit = Math.max(3, Math.floor(height / 14));
   const glyphW = 7 * unit;
-  const gap = Math.max(2, Math.floor(unit * 1.4));
+  const gap = Math.max(3, Math.floor(unit * 1.1));
   const totalW = letters.length * glyphW + (letters.length - 1) * gap;
   const startX = Math.floor((width - totalW) / 2);
-  const startY = Math.floor((height - 7 * unit) / 2);
+  const startY = Math.max(4, Math.floor((height * 0.66 - 7 * unit) / 2));
 
-  // Cracked rainbow spectrum bands (warm crimson -> amber -> jade -> cyan -> violet -> magenta)
-  const spectrum = [
-    ["#ff6b6b", "#ff4d6d", "#c72c51", "#781736"],
-    ["#ffe066", "#ffb74d", "#d9822b", "#8a4814"],
-    ["#6bffb8", "#44ee88", "#1ca866", "#106040"],
-    ["#8cf4ff", "#38e8ff", "#2196d6", "#144d8a"],
-    ["#d1a6ff", "#b266ff", "#7b3fe0", "#481f8f"],
-    ["#ff99dc", "#ff66c4", "#cf3690", "#7a1a58"],
+  const warmGradient = [
+    "#fff685",
+    "#ffdf40",
+    "#ffad24",
+    "#f2741f",
+    "#df4a1d",
+    "#b8251e",
+    "#8f1617",
   ];
 
   letters.split("").forEach((letter, idx) => {
     const glyph = LOGO_GLYPHS[letter];
     const gx = startX + idx * (glyphW + gap);
-    const wave = reducedMotion ? 0 : Math.round(Math.sin(animT * 2.4 + idx * 0.75) * (unit * 0.45));
+    const wave = reducedMotion ? 0 : Math.round(Math.sin(animT * 1.8 + idx * 0.55) * 1);
     const gy = startY + wave;
-    const band = spectrum[idx % spectrum.length];
 
     for (let r = 0; r < glyph.length; r++) {
       for (let c = 0; c < glyph[r].length; c++) {
         if (glyph[r][c] !== "1") continue;
-        // Cracked diagonal seam inside tall glyph middle
-        const crackedGap = r === 3 && (c + idx) % 4 === 1;
         const x = gx + c * unit;
         const y = gy + r * unit;
-
-        // Hard 2px drop shadow
-        px(x + unit, y + unit, unit, unit, "#05040c");
-        // Crisp 1px dark outline box
-        px(x - 1, y, unit + 2, unit, "#05040c");
-        px(x, y - 1, unit, unit + 2, "#05040c");
-        // Multi-layer vertical pixel shading + subtle crack slit
-        if (crackedGap) {
-          px(x, y, unit, unit, band[3]);
-          px(x, y, unit, Math.max(1, Math.floor(unit / 2)), "#0b0917");
-        } else {
-          const tone = r <= 1 ? band[0] : r <= 3 ? band[1] : r <= 5 ? band[2] : band[3];
-          px(x, y, unit, unit, tone);
-          if (r === 0) {
-            px(x, y, unit, 1, "#f4f7ff");
-          }
+        px(x + 2, y + unit, unit, unit, "#140906");
+        px(x + 3, y + unit + 1, unit, unit, "#0c0504");
+        px(x - 2, y - 1, unit + 4, unit + 2, "#1c0b07");
+      }
+    }
+    for (let r = 0; r < glyph.length; r++) {
+      for (let c = 0; c < glyph[r].length; c++) {
+        if (glyph[r][c] !== "1") continue;
+        const x = gx + c * unit;
+        const y = gy + r * unit;
+        const tone = warmGradient[Math.min(warmGradient.length - 1, r)];
+        px(x, y, unit, unit, tone);
+        if (r === 0) {
+          px(x, y, unit, Math.max(1, Math.floor(unit * 0.35)), "#fffbe0");
         }
       }
     }
   });
+
+  // Crisp silver "16-BIT" subtitle directly underneath
+  const subText = "16-BIT";
+  const subUnit = Math.max(2, Math.floor(unit * 0.45));
+  const subGap = Math.max(2, Math.floor(subUnit * 1.1));
+  const subTotalW = subText.split("").reduce((acc, ch, i) => {
+    const g = LOGO_GLYPHS[ch];
+    const cols = g?.[0]?.length ?? 5;
+    return acc + cols * subUnit + (i > 0 ? subGap : 0);
+  }, 0);
+  let sx = Math.floor((width - subTotalW) / 2);
+  const sy = startY + 7 * unit + Math.max(7, Math.floor(unit * 1.3));
+  const silverRamp = ["#ffffff", "#edf1f7", "#d3dae6", "#b2bccb", "#8f99aa", "#707a8c", "#545d6e"];
+
+  for (const ch of subText) {
+    const g = LOGO_GLYPHS[ch];
+    if (!g) continue;
+    const cols = g[0].length;
+    for (let r = 0; r < g.length; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (g[r][c] !== "1") continue;
+        const x = sx + c * subUnit;
+        const y = sy + r * subUnit;
+        px(x + 1, y + 2, subUnit + 1, subUnit + 1, "#120c09");
+        px(x - 1, y - 1, subUnit + 2, subUnit + 2, "#19110d");
+      }
+    }
+    for (let r = 0; r < g.length; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (g[r][c] !== "1") continue;
+        const x = sx + c * subUnit;
+        const y = sy + r * subUnit;
+        px(x, y, subUnit, subUnit, silverRamp[Math.min(silverRamp.length - 1, r)]);
+      }
+    }
+    sx += cols * subUnit + subGap;
+  }
 }

@@ -318,49 +318,83 @@
       <button id="btn-rotate-fullscreen" class="px-btn sm primary" type="button">⛶ TOÀN MÀN HÌNH NGANG</button>
     </div>
 
-    <!-- ONBOARDING SCREEN 1: PIXTEL LOGIN (5-LAYER PROCEDURAL PARALLAX) -->
+    <!-- ONBOARDING SCREEN 1: PIXTEL LOGIN (CARVED BRONZE + RAINBOW PILLAR MOCKUP) -->
     <div id="screen-login" class="overlay-screen ob-screen hidden">
-      <div class="ob-stage-shell">
+      <div class="ob-stage-shell mockup-bronze-frame">
         <canvas id="login-bg-canvas" class="ob-stage-canvas" width="480" height="270" aria-hidden="true"></canvas>
         <div class="ob-login-ui">
-          <header class="ob-login-top">
-            <div class="ob-brand-col">
-              <canvas
-                id="login-pixtel-logo"
-                class="ob-logo-canvas"
-                width="192"
-                height="48"
-                role="img"
-                aria-label="PIXTEL"
-              >PIXTEL</canvas>
-              <div id="login-subtitle" class="ob-subtitle">where player becomes hero</div>
-              <div class="ob-brand-meta">
-                <span id="login-version" class="ob-version-tag">Phiên bản v2.0.0</span>
-                <span id="login-account-pill" class="ob-account-pill hidden"></span>
-              </div>
-            </div>
+          <div class="ob-login-top-bar">
+            <div id="login-account-pill" class="ob-account-pill hidden"></div>
             <div class="ob-login-top-right">
-              <button id="btn-login-audio" class="px-btn ob-top-btn" type="button" aria-label="Bật hoặc tắt âm thanh">Âm thanh: BẬT</button>
-              <button id="btn-login-notices" class="px-btn ob-top-btn" type="button">Thông báo</button>
+              <button id="btn-login-coop-code" class="px-btn mockup-dark-btn ob-top-btn" type="button" title="Nhập mã phòng Co-op">Phòng Co-op</button>
+              <button id="btn-login-audio" class="px-btn mockup-dark-btn ob-top-btn" type="button" aria-label="Bật hoặc tắt âm thanh">Âm thanh: BẬT</button>
+              <button id="btn-login-notices" class="px-btn mockup-dark-btn ob-top-btn" type="button">Thông báo</button>
             </div>
-          </header>
+          </div>
 
-          <div id="login-room-invite" class="ob-invite-pill hidden" role="status"></div>
-          <div id="login-storage-warning" class="ob-warning-pill hidden" role="alert"></div>
+          <div class="ob-login-center-stack">
+            <canvas
+              id="login-pixtel-logo"
+              class="ob-logo-canvas"
+              width="280"
+              height="88"
+              role="img"
+              aria-label="PIXTEL 16-BIT"
+            >PIXTEL</canvas>
+            <div id="login-subtitle" class="ob-subtitle sr-keep-hidden">where player becomes hero</div>
+            <div id="login-room-invite" class="ob-invite-pill hidden" role="status"></div>
+            <div id="login-storage-warning" class="ob-warning-pill hidden" role="alert"></div>
 
-          <div class="ob-login-center">
-            <button id="btn-login-server" class="ob-server-ribbon" type="button">
-              <span class="ob-server-dot" aria-hidden="true"></span>
-              <span id="login-server-name" class="ob-server-name">Máy chủ Cục bộ (Offline)</span>
-              <span id="login-server-hint" class="ob-server-hint">(Nhấp đổi)</span>
-            </button>
+            <div class="ob-login-card mockup-bronze-panel">
+              <input
+                id="login-inp-account"
+                class="pixel-inset ob-login-input"
+                type="text"
+                maxlength="254"
+                placeholder="Tài khoản"
+                autocomplete="username"
+                spellcheck="false"
+              />
+              <input
+                id="login-inp-password"
+                class="pixel-inset ob-login-input"
+                type="password"
+                maxlength="128"
+                placeholder="Mật khẩu"
+                autocomplete="current-password"
+              />
+              <div id="login-room-code-wrap" class="ob-room-code-wrap hidden">
+                <input
+                  id="login-inp-room-code"
+                  class="pixel-inset ob-login-input ob-room-code-input"
+                  type="text"
+                  maxlength="8"
+                  placeholder="Mã phòng Co-op (VD: AB12CD)"
+                  spellcheck="false"
+                />
+              </div>
+              <div id="login-inline-error" class="ob-login-inline-err hidden" role="alert"></div>
+              <button id="btn-login-play" class="px-btn cta-start mockup-gold-btn ob-play-btn ob-shine" type="button">ĐĂNG NHẬP</button>
+            </div>
+
+            <div class="ob-login-sub-row">
+              <button id="btn-login-register" class="px-btn mockup-dark-btn ob-aux-pill-btn" type="button">ĐĂNG KÝ</button>
+              <button id="btn-login-forgot" class="px-btn mockup-dark-btn ob-aux-pill-btn" type="button">QUÊN MẬT KHẨU</button>
+              <button id="btn-login-switch-account" class="px-btn mockup-dark-btn ob-switch-btn hidden" type="button">Đổi tài khoản</button>
+            </div>
           </div>
 
           <footer class="ob-login-bottom">
-            <div class="ob-bottom-spacer" aria-hidden="true"></div>
-            <button id="btn-login-play" class="px-btn cta-start ob-play-btn ob-shine" type="button">Chơi ngay</button>
+            <div class="ob-bottom-left-meta">
+              <button id="btn-login-server" class="ob-server-ribbon" type="button">
+                <span class="ob-server-lbl">Máy chủ:</span>
+                <span id="login-server-name" class="ob-server-name">Aethel-16</span>
+                <span id="login-server-hint" class="ob-server-hint">(Đổi)</span>
+              </button>
+              <div id="login-version" class="ob-version-tag">Phiên bản v2.0.0</div>
+            </div>
             <div class="ob-bottom-right">
-              <button id="btn-login-switch-account" class="px-btn ob-switch-btn hidden" type="button">Đổi tài khoản</button>
+              <div id="login-version-mirror" class="ob-version-tag">Phiên bản v2.0.0</div>
             </div>
           </footer>
         </div>
