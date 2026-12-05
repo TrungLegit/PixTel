@@ -1,4 +1,5 @@
 export const DEFAULT_HERO_NAME = "Lữ Khách";
+export const MAX_PLAYER_NAME_LENGTH = 24;
 
 /**
  * Severe slurs & offensive roots matched anywhere in leetspeak/collapsed strings
@@ -69,6 +70,27 @@ const PHRASE_PROFANITY_PATTERNS: readonly RegExp[] = [
   /\bcho\s*de\b/,
 ];
 
+/**
+ * Legitimate everyday Vietnamese words with explicit tone/vowel marks
+ * whose NFD-stripped forms would otherwise collide with short toneless profanity tokens.
+ */
+const SAFE_VIETNAMESE_NFC_TOKENS = new Set<string>([
+  "ngủ",
+  "ngũ",
+  "ngự",
+  "ngụ",
+  "lớn",
+  "lợn",
+  "lộn",
+  "lọn",
+  "buổi",
+  "bưởi",
+  "đeo",
+  "dẻo",
+  "đèo",
+  "các",
+]);
+
 function foldAsciiAndLeet(input: string): string {
   return input
     .toLowerCase()
@@ -89,6 +111,14 @@ export function isProfanePlayerName(raw: string): boolean {
   if (!raw) return false;
   const trimmed = raw.trim();
   if (!trimmed) return false;
+
+  const nfcSanitized = trimmed
+    .normalize("NFC")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .filter((tok) => !SAFE_VIETNAMESE_NFC_TOKENS.has(tok))
+    .join(" ");
 
   // Check both NFD-folded plain text and leetspeak-folded text
   const plainFolded = trimmed
@@ -114,11 +144,20 @@ export function isProfanePlayerName(raw: string): boolean {
         return true;
       }
     }
+  }
 
-    const tokens = spaced ? spaced.split(/\s+/) : [];
-    for (const tok of tokens) {
-      if (TOKEN_PROFANITY_WORDS.has(tok)) {
-        return true;
+  if (nfcSanitized) {
+    const tokenPlain = nfcSanitized
+      .replace(/đ/g, "d")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    const tokenLeet = foldAsciiAndLeet(nfcSanitized);
+    for (const tokenVariant of [tokenPlain, tokenLeet]) {
+      const tokens = tokenVariant.replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).filter(Boolean);
+      for (const tok of tokens) {
+        if (TOKEN_PROFANITY_WORDS.has(tok)) {
+          return true;
+        }
       }
     }
   }
@@ -127,7 +166,7 @@ export function isProfanePlayerName(raw: string): boolean {
 }
 
 /**
- * Trims whitespace, strips control characters, caps at 16 characters, and replaces empty or profane names with `fallback`.
+ * Trims whitespace, strips control characters, caps at MAX_PLAYER_NAME_LENGTH characters, and replaces empty or profane names with `fallback`.
  */
 export function sanitizePlayerName(
   raw: string | null | undefined,
@@ -138,7 +177,7 @@ export function sanitizePlayerName(
     .replace(/[\u0000-\u001f\u007f]/g, "")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 16)
+    .slice(0, MAX_PLAYER_NAME_LENGTH)
     .trim();
   if (!clean || isProfanePlayerName(clean)) {
     return fallback;

@@ -7074,3 +7074,564 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
     font-size: 12px;
   }
 }
+
+/* =========================================================================
+   PIXTEL v4.1 — Total Chat + Emotes/Pings, Voice Chat, Party Activities
+   & Compact High-Density [I] Inventory Redesign
+   ========================================================================= */
+
+/* --- 1. Total Chat + Channel Badges + Emote/Ping Quickbar --- */
+.game-chat {
+  width: min(410px, 40vw);
+  height: 220px;
+}
+
+.game-chat.collapsed .game-chat-quickbar {
+  display: none !important;
+}
+
+.chat-ch-badge {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid #4d5a84;
+  background: rgba(16, 22, 46, 0.9);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0.3px;
+  vertical-align: baseline;
+}
+
+.chat-quick-toggle {
+  flex: 0 0 auto;
+  padding: 3px 6px;
+  border: 1px solid #4d5b88;
+  background: #141a34;
+  color: #e2e8f0;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.chat-quick-toggle:hover,
+.chat-quick-toggle.active {
+  border-color: #5ef2ff;
+  background: #21305c;
+}
+
+.game-chat-quickbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 6px;
+  border-top: 1px solid #354064;
+  background: rgba(12, 16, 34, 0.96);
+  max-height: 82px;
+  overflow-y: auto;
+}
+
+.chat-quick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px;
+  border: 1px solid #44527e;
+  background: #171f3d;
+  color: #f1f5f9;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chat-quick-chip:hover {
+  border-color: #ffe066;
+  background: #25315e;
+}
+
+/* --- 2. Co-op Voice Chat & Party-Scaled Activities --- */
+.coop-voice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 2px solid #47588c;
+  background: #11162c;
+}
+
+.coop-voice-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.coop-voice-info b {
+  color: #5ef2ff;
+}
+
+.coop-voice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.coop-ptt-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #ffe066;
+  cursor: pointer;
+}
+
+.coop-voice-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.coop-voice-pill.off {
+  color: #94a3b8;
+  background: #0f172a;
+}
+
+.coop-voice-pill.on {
+  color: #70f0b4;
+  border-color: #34d399;
+  background: rgba(16, 56, 44, 0.65);
+}
+
+.coop-voice-pill.muted {
+  color: #fbbf24;
+  border-color: #f59e0b;
+  background: rgba(58, 38, 12, 0.65);
+}
+
+.coop-voice-pill.speaking {
+  color: #ffffff;
+  border-color: #44ee88;
+  background: #15803d;
+  box-shadow: 0 0 8px rgba(68, 238, 136, 0.55);
+}
+
+.coop-comm-strips {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border: 1px solid #334168;
+  background: #0d1124;
+}
+
+.coop-comm-strips > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.coop-strip-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: #98a8cc;
+  margin-right: 4px;
+}
+
+.coop-activity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 7px;
+}
+
+.coop-activity-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 2px solid #41507e;
+  background: linear-gradient(180deg, #161d3a 0%, #0e1328 100%);
+  color: #f1f5f9;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.coop-activity-card:hover {
+  border-color: #ffe066;
+  background: linear-gradient(180deg, #1f2952 0%, #131a36 100%);
+}
+
+.coop-act-hdr {
+  font-size: 12px;
+  color: #5ef2ff;
+}
+
+.coop-act-desc {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.3;
+}
+
+.coop-act-scale {
+  font-size: 12px;
+  color: #ffe066;
+}
+
+.coop-active-challenge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 2px solid #ffe066;
+  background: rgba(34, 28, 12, 0.85);
+  color: #fef08a;
+  font-size: 12px;
+}
+
+.hud-party-row.is-speaking {
+  outline: 1px solid #44ee88;
+  background: rgba(22, 68, 46, 0.35);
+}
+
+.hud-voice-btn.speaking {
+  border-color: #44ee88 !important;
+  color: #44ee88 !important;
+}
+
+.hud-coop-act-box {
+  margin-top: 4px;
+  padding: 4px 6px;
+  border-top: 1px solid #3f4f7c;
+  background: rgba(16, 22, 44, 0.88);
+  font-size: 12px;
+}
+
+.hud-coop-act-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.hud-coop-act-title {
+  color: #ffe066;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-coop-act-meta {
+  color: #70f0b4;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.hud-coop-act-desc {
+  color: #cbd5e1;
+  line-height: 1.25;
+  margin-top: 2px;
+}
+
+/* --- 3. Compact High-Density [I] Inventory & Equipment Redesign --- */
+#modal-inventory .inv-modal-box {
+  width: min(1140px, 96vw);
+  max-height: min(92dvh, 760px);
+  padding: 10px 12px;
+}
+
+#modal-inventory .inv-layout {
+  grid-template-columns: 256px minmax(380px, 1fr) 300px;
+  gap: 9px;
+  align-items: stretch;
+}
+
+#modal-inventory .inv-col-equip,
+#modal-inventory .inv-col-bag,
+#modal-inventory .inv-col-info {
+  padding: 7px 8px;
+  gap: 6px;
+}
+
+#modal-inventory .inv-ribbon span {
+  padding: 2px 18px;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+#modal-inventory .inv-paperdoll-frame {
+  grid-template-columns: 50px 1fr 50px;
+  gap: 5px;
+}
+
+#modal-inventory .pd-slot {
+  width: 48px;
+  height: 48px;
+}
+
+#modal-inventory .pd-slot .px-item-icon {
+  width: 36px;
+  height: 36px;
+}
+
+#modal-inventory .pd-slot-tag {
+  font-size: 12px;
+}
+
+#modal-inventory #inv-hero-canvas {
+  width: 112px;
+  height: 130px;
+}
+
+#modal-inventory .pd-slot.quick-cons {
+  width: 64px;
+  height: 46px;
+}
+
+#modal-inventory .inv-hero-stats {
+  gap: 4px;
+}
+
+#modal-inventory .stat-pill {
+  padding: 3px 4px;
+  font-size: 12px;
+}
+
+.stat-alloc-grid-2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.stat-alloc-row.compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 5px;
+  background: #141126;
+  border: 1px solid #353059;
+  font-size: 12px;
+}
+
+.inv-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px 6px;
+  background: #141126;
+  border: 1px solid #3c3663;
+}
+
+.inv-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.inv-ftab {
+  flex: 1 1 auto;
+  padding: 3px 6px;
+  border: 1px solid #433d6e;
+  background: #0d0b1a;
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inv-ftab:hover {
+  border-color: #7c73b8;
+}
+
+.inv-ftab.active {
+  border-color: #5ef2ff;
+  background: #1f2a4d;
+  color: #ffffff;
+}
+
+.inv-filter-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.inv-search-inp {
+  flex: 1 1 140px;
+  min-width: 120px;
+  padding: 4px 7px !important;
+  font-size: 12px !important;
+}
+
+.inv-sort-sel {
+  flex: 0 1 auto;
+  padding: 4px 6px !important;
+  font-size: 12px !important;
+  background: #0b0918;
+  color: #e2e8f0;
+}
+
+.inv-mini-toggle {
+  padding: 3px 6px;
+  border: 1px solid #474172;
+  background: #0f0d1f;
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.inv-mini-toggle.active {
+  border-color: #ffe066;
+  background: #2b2412;
+  color: #ffe066;
+  font-weight: 700;
+}
+
+.inv-as-summary-btn {
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+  text-align: left;
+}
+
+.inv-as-summary-btn b {
+  color: #5ef2ff;
+}
+
+#modal-inventory .inv-autosell-bar {
+  padding: 3px 6px;
+}
+
+#modal-inventory .as-row.compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+#modal-inventory .inv-bag-scroll {
+  flex: 1 1 auto;
+  max-height: 390px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+#modal-inventory .bag-grid {
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 5px;
+}
+
+#modal-inventory .bag-cell {
+  height: 50px;
+  border-width: 2px;
+}
+
+#modal-inventory .bag-cell .px-item-icon {
+  width: 36px;
+  height: 36px;
+}
+
+.bag-up-badge {
+  position: absolute;
+  bottom: 1px;
+  left: 2px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #4ade80;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+
+.inv-empty-filter {
+  grid-column: 1 / -1;
+  padding: 18px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+#modal-inventory .item-detail-box {
+  min-height: 320px;
+  max-height: 510px;
+  padding: 8px;
+  gap: 6px;
+}
+
+.info-hero-card.compact {
+  flex-direction: row;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+}
+
+.info-icon-frame.compact {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+}
+
+.info-icon-frame.compact .px-item-icon {
+  width: 46px;
+  height: 46px;
+}
+
+.info-hero-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.info-hero-card.compact .info-title {
+  font-size: 14px;
+}
+
+.info-hero-card.compact .info-sub {
+  justify-content: flex-start;
+  font-size: 12px;
+}
+
+.detail-actions.pinned-top {
+  position: sticky;
+  top: -8px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 0;
+  background: #141023;
+  border-bottom: 1px solid #352f59;
+}
+
+.info-lore.compact {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+@media (max-width: 980px) {
+  #modal-inventory .inv-layout {
+    grid-template-columns: 1fr;
+  }
+  #modal-inventory .bag-grid {
+    grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  }
+  #modal-inventory .inv-bag-scroll {
+    max-height: 230px;
+  }
+}

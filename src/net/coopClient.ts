@@ -41,6 +41,8 @@ const ROOM_WIDE_PACKET_TYPES = new Set<NetGamePacket["type"]>([
   "hello",
   "player_state",
   "ping_beacon",
+  "emote",
+  "voice_state",
   "hero_fx",
   "chat_message",
   "waypoint_unlocked",
@@ -114,7 +116,7 @@ export class CoopClient {
           classId: pkt.classId,
           element: pkt.element,
         });
-      } else if (pkt.type === "ping_beacon" && pkt.playerId !== this.localId) {
+      } else if ((pkt.type === "ping_beacon" || pkt.type === "emote") && pkt.playerId !== this.localId) {
         sfx.playSpatialSfx("ping", listener.x, listener.y, pkt.x, pkt.y, { maxDist: 900 });
       } else if (pkt.type === "waypoint_unlocked") {
         sfx.playSpatialSfx("waypoint", listener.x, listener.y, pkt.wx, pkt.wy, { maxDist: 720 });
@@ -483,6 +485,13 @@ export class CoopClient {
         conn.on("data", (raw) => {
           const pkt = raw as NetGamePacket;
           if (!pkt || typeof pkt !== "object" || !("type" in pkt)) return;
+          if (pkt.type === "voice_signal" && pkt.targetId && pkt.targetId !== this.localId) {
+            const targetConn = this.guestConns.get(pkt.targetId);
+            if (targetConn?.open) {
+              targetConn.send({ ...pkt, fromId: conn.peer });
+            }
+            return;
+          }
           this._emitPeerPacket(conn.peer, pkt);
           // Relay common broadcast events from one Guest to other Guests!
           if (
@@ -490,6 +499,8 @@ export class CoopClient {
             pkt.type === "hero_fx" ||
             pkt.type === "waypoint_unlocked" ||
             pkt.type === "ping_beacon" ||
+            pkt.type === "emote" ||
+            pkt.type === "voice_state" ||
             pkt.type === "chat_message"
           ) {
             for (const [otherId, otherConn] of this.guestConns) {

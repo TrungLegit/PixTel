@@ -741,6 +741,7 @@
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "file:server/tradeService.ts", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T09:40:39.273820+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/net/voiceChatManager.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/pixelfx/core/math.js", "note": "", "schema_version": 1, "src": "file:src/sprites/mapGen.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/pixelfx/core/color.js", "note": "", "schema_version": 1, "src": "file:src/sprites/spriteGen.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/systems/ItemEffectSystem.ts", "type": "imports", "weight": 1.0}
@@ -788,6 +789,7 @@
 {"created": "2026-11-25T04:21:25.045400+00:00", "dst": "file:src/world/spawner.ts", "note": "", "schema_version": 1, "src": "file:src/systems/combat.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/spawner.ts", "note": "", "schema_version": 1, "src": "file:src/systems/combat.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/worldMap.ts", "note": "", "schema_version": 1, "src": "file:src/systems/combat.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T09:40:39.762960+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/systems/coopActivities.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-29T14:16:30.302176+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:src/systems/forgeSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T10:15:51.638829+00:00", "dst": "file:src/data/elements.ts", "note": "", "schema_version": 1, "src": "file:src/systems/forgeSystem.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/systems/forgeSystem.ts", "type": "imports", "weight": 1.0}
@@ -1070,6 +1072,7 @@
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/ui/uiManager.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/vfxManager.js", "note": "", "schema_version": 1, "src": "file:src/ui/uiManager.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T15:26:07.047288+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:src/utils/playerName.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T09:40:40.248446+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:src/utils/randomHeroNames.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:30:58.232051+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:src/utils/typography.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/fxAtlas.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/fxAtlas.ts", "type": "imports", "weight": 1.0}
@@ -1497,6 +1500,7 @@
 {"created": "2026-12-04T10:26:15.832895+00:00", "dst": "decision:20261204102522-complete-phase-7-liveops", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204111000_phase7_attendance.sql", "type": "implements", "weight": 1.0}
 {"created": "2026-12-04T10:26:16.257408+00:00", "dst": "decision:20261204102522-complete-phase-7-liveops", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204112000_phase7_events.sql", "type": "implements", "weight": 1.0}
 {"created": "2026-12-04T10:26:16.700316+00:00", "dst": "decision:20261204102522-complete-phase-7-liveops", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261204113000_phase7_giftcodes.sql", "type": "implements", "weight": 1.0}
+{"created": "2026-12-05T09:40:49.949637+00:00", "dst": "file:src/net/accountClient.ts", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261205080000_cloud_auth_direct_fallback.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:16.132070+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/seed.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:16.670272+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:20.967128+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:supabase/tests/rls.test.sql", "type": "relates_to", "weight": 1.0}
@@ -1617,6 +1621,7 @@
 {"created": "2026-12-05T08:49:22.415449+00:00", "dst": "decision:20261205083134-ranger-class-fpsindependent", "note": "", "schema_version": 1, "src": "file:tests/rangerClassTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:30:59.421179+00:00", "dst": "file:src/utils/typography.ts", "note": "", "schema_version": 1, "src": "file:tests/redesignFontTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-04T15:56:07.717190+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/superAdminOAuthTests.ts", "type": "tests", "weight": 1.0}
+{"created": "2026-12-05T09:40:40.723805+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/v41CoopAndAuthTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:08.099109+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/wave4UiAndRigTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-11-25T04:21:44.600576+00:00", "dst": "file:package.json", "note": "", "schema_version": 1, "src": "file:tsconfig.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:17.126254+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:tsconfig.server.json", "type": "relates_to", "weight": 1.0}

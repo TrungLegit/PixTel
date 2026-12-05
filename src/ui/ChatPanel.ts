@@ -1,13 +1,25 @@
 import type { GatewayChatChannel, GatewayChatMessage } from "../net/protocol";
+import { COOP_EMOTES, COOP_PING_DEFS } from "../systems/coopActivities";
 import type { PixTelOpenWorldGame } from "../game";
 
+export type ChatViewTab = "all" | GatewayChatChannel;
+
 const CHANNELS: readonly GatewayChatChannel[] = ["world", "area", "party", "guild", "whisper"];
-const CHANNEL_LABELS: Record<GatewayChatChannel, string> = {
+const VIEW_TABS: readonly ChatViewTab[] = ["all", ...CHANNELS];
+const CHANNEL_LABELS: Record<ChatViewTab, string> = {
+  all: "Tổng",
   world: "Thế Giới",
   area: "Khu Vực",
   party: "Tổ Đội",
   guild: "Bang Hội",
   whisper: "Thì Thầm",
+};
+const CHANNEL_SHORT_TAGS: Record<GatewayChatChannel, { tag: string; color: string }> = {
+  world: { tag: "TG", color: "#5ef2ff" },
+  area: { tag: "KV", color: "#a5f3fc" },
+  party: { tag: "TĐ", color: "#70f0b4" },
+  guild: { tag: "BANG", color: "#ffe066" },
+  whisper: { tag: "MẬT", color: "#f472b6" },
 };
 
 export interface ChatAvailabilityContext {
@@ -55,10 +67,13 @@ export function getChatConnectionLabel(
   detail: string,
   accountLoggedIn = false
 ): string {
+  if (gatewayConnected && partyConnected) {
+    return `${detail || "Máy chủ công cộng"} · Phòng Co-op`;
+  }
   if (gatewayConnected) return detail || "Đã kết nối máy chủ công cộng.";
   if (partyConnected) return "Phòng Co-op đang hoạt động · chat Tổ Đội";
   if (accountLoggedIn) return detail || "Đã đăng nhập · đang kết nối kênh chat máy chủ...";
-  return detail || "Chat công cộng cần đăng nhập và kết nối máy chủ.";
+  return detail || "Chat công cộng cần đăng nhập · Co-op [P] chat Tổ Đội miễn phí.";
 }
 
 export class ChatPanelUI {
@@ -67,15 +82,18 @@ export class ChatPanelUI {
   private readonly header: HTMLElement;
   private readonly statusEl: HTMLElement;
   private readonly messagesEl: HTMLElement;
+  private readonly quickBarEl: HTMLElement | null;
   private readonly input: HTMLInputElement;
   private readonly recipient: HTMLInputElement;
   private readonly form: HTMLFormElement;
   private readonly collapseBtn: HTMLButtonElement | null;
-  private activeChannel: GatewayChatChannel = "world";
+  private activeChannel: ChatViewTab = "all";
+  private quickDrawerMode: "none" | "emotes" | "pings" = "none";
   private collapsed = true;
   private keyboardAdjusted = false;
   private readonly messages = new Map<GatewayChatChannel, GatewayChatMessage[]>();
-  private readonly unread = new Set<GatewayChatChannel>();
+  private readonly allFeed: GatewayChatMessage[] = [];
+  private readonly unreadCounts = new Map<GatewayChatChannel, number>();
 
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
@@ -83,6 +101,7 @@ export class ChatPanelUI {
     this.header = document.getElementById("game-chat-header")!;
     this.statusEl = document.getElementById("game-chat-status")!;
     this.messagesEl = document.getElementById("game-chat-messages")!;
+    this.quickBarEl = document.getElementById("game-chat-quickbar");
     this.input = document.getElementById("game-chat-input") as HTMLInputElement;
     this.recipient = document.getElementById("game-chat-recipient") as HTMLInputElement;
     this.form = document.getElementById("game-chat-form") as HTMLFormElement;
@@ -90,24 +109,51 @@ export class ChatPanelUI {
 
     this.root.querySelectorAll<HTMLButtonElement>("[data-chat-tab]").forEach((button) => {
       button.addEventListener("click", () => {
-        const channel = button.dataset.chatTab as GatewayChatChannel;
-        if (!CHANNELS.includes(channel)) return;
-        this.activeChannel = channel;
-        this.unread.delete(channel);
+        const tab = button.dataset.chatTab as ChatViewTab;
+        if (!VIEW_TABS.includes(tab)) return;
+        this.activeChannel = tab;
+        if (tab === "all") {
+          this.unreadCounts.clear();
+        } else {
+          this.unreadCounts.delete(tab);
+        }
         this.render();
       });
     });
+
+    document.getElementById("btn-chat-emotes")?.addEventListener("click", () => {
+      this.quickDrawerMode = this.quickDrawerMode === "emotes" ? "none" : "emotes";
+      this.renderQuickDrawer();
+    });
+
+    document.getElementById("btn-chat-pings")?.addEventListener("click", () => {
+      this.quickDrawerMode = this.quickDrawerMode === "pings" ? "none" : "pings";
+      this.renderQuickDrawer();
+    });
+
     this.collapseBtn?.addEventListener("click", (event) => {
       event.stopPropagation();
       this.collapsed = !this.collapsed;
+      if (this.collapsed) {
+        this.quickDrawerMode = "none";
+        this.renderQuickDrawer();
+      } else if (this.activeChannel === "all") {
+        this.unreadCounts.clear();
+      } else {
+        this.unreadCounts.delete(this.activeChannel);
+      }
       this.syncCollapsedUi();
+      this.render();
       this.updateViewportOffset();
     });
     this.header.addEventListener("click", (event) => {
       if ((event.target as HTMLElement).closest("button")) return;
       if (this.collapsed) {
         this.collapsed = false;
+        if (this.activeChannel === "all") this.unreadCounts.clear();
+        else this.unreadCounts.delete(this.activeChannel);
         this.syncCollapsedUi();
+        this.render();
         this.updateViewportOffset();
       }
     });
@@ -153,7 +199,10 @@ export class ChatPanelUI {
       }
       event.preventDefault();
       this.collapsed = false;
+      if (this.activeChannel === "all") this.unreadCounts.clear();
+      else this.unreadCounts.delete(this.activeChannel);
       this.syncCollapsedUi();
+      this.render();
       this.input.focus();
       this.updateViewportOffset();
     });
@@ -181,6 +230,7 @@ export class ChatPanelUI {
     );
     this.bindDrag();
     this.syncCollapsedUi();
+    this.renderQuickDrawer();
     this.render();
   }
 
@@ -211,12 +261,61 @@ export class ChatPanelUI {
   private syncCollapsedUi() {
     this.root.classList.toggle("collapsed", this.collapsed);
     if (this.collapseBtn) {
-      this.collapseBtn.textContent = this.collapsed ? "+" : "−";
+      const totalUnread = Array.from(this.unreadCounts.values()).reduce((s, n) => s + n, 0);
+      this.collapseBtn.textContent = this.collapsed
+        ? totalUnread > 0
+          ? `+${Math.min(99, totalUnread)}`
+          : "+"
+        : "−";
       this.collapseBtn.setAttribute("aria-label", this.collapsed ? "Mở rộng chat" : "Thu gọn chat");
       this.collapseBtn.setAttribute("aria-expanded", String(!this.collapsed));
     }
     if (this.isCompactViewport() && !this.keyboardAdjusted) {
       this.clearInlinePosition();
+    }
+  }
+
+  private renderQuickDrawer() {
+    if (!this.quickBarEl) return;
+    document
+      .getElementById("btn-chat-emotes")
+      ?.classList.toggle("active", this.quickDrawerMode === "emotes");
+    document
+      .getElementById("btn-chat-pings")
+      ?.classList.toggle("active", this.quickDrawerMode === "pings");
+
+    if (this.quickDrawerMode === "none" || this.collapsed) {
+      this.quickBarEl.classList.add("hidden");
+      this.quickBarEl.replaceChildren();
+      return;
+    }
+    this.quickBarEl.classList.remove("hidden");
+    if (this.quickDrawerMode === "emotes") {
+      this.quickBarEl.innerHTML = COOP_EMOTES.map(
+        (em) =>
+          `<button type="button" class="chat-quick-chip" data-emote-id="${em.id}" title="${em.bubbleText}">${em.icon} <span>${em.label}</span></button>`
+      ).join("");
+      this.quickBarEl.querySelectorAll<HTMLButtonElement>("[data-emote-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.emoteId as (typeof COOP_EMOTES)[number]["id"];
+          this.game.sendCoopEmote(id);
+          this.quickDrawerMode = "none";
+          this.renderQuickDrawer();
+        });
+      });
+    } else {
+      this.quickBarEl.innerHTML = COOP_PING_DEFS.map(
+        (pg) =>
+          `<button type="button" class="chat-quick-chip" data-ping-kind="${pg.kind}" style="border-color:${pg.color}66" title="Phát tín hiệu ${pg.beaconText}">${pg.icon} <span>${pg.shortLabel}</span></button>`
+      ).join("");
+      this.quickBarEl.querySelectorAll<HTMLButtonElement>("[data-ping-kind]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const kind = btn.dataset.pingKind as (typeof COOP_PING_DEFS)[number]["kind"];
+          this.game.sendCoopPing(undefined, kind);
+          this.quickDrawerMode = "none";
+          this.renderQuickDrawer();
+        });
+      });
     }
   }
 
@@ -275,20 +374,34 @@ export class ChatPanelUI {
   }
 
   receiveHistory(messages: GatewayChatMessage[]) {
-    this.messages.clear();
+    for (const ch of CHANNELS) {
+      if (ch !== "party") this.messages.delete(ch);
+    }
+    const keptParty = this.messages.get("party") ?? [];
+    this.allFeed.length = 0;
+    for (const pm of keptParty) this.allFeed.push(pm);
     for (const message of messages) this.storeMessage(message);
+    this.allFeed.sort((a, b) => a.sentAt - b.sentAt);
+    if (this.allFeed.length > 160) {
+      this.allFeed.splice(0, this.allFeed.length - 160);
+    }
     this.render();
   }
 
   receiveMessage(message: GatewayChatMessage) {
     this.storeMessage(message);
-    if (message.channel !== this.activeChannel) this.unread.add(message.channel);
+    const visibleNow =
+      !this.collapsed && (this.activeChannel === "all" || this.activeChannel === message.channel);
+    if (!visibleNow && message.senderId !== "system") {
+      this.unreadCounts.set(message.channel, (this.unreadCounts.get(message.channel) ?? 0) + 1);
+    }
+    this.syncCollapsedUi();
     this.render();
   }
 
   receivePartyMessage(senderName: string, text: string, sentAt: number) {
     this.receiveMessage({
-      id: `party-${sentAt}-${senderName}`,
+      id: `party-${sentAt}-${senderName}-${Math.random().toString(36).slice(2, 6)}`,
       channel: "party",
       serverId: this.game.gateway.serverId,
       mapId: this.game.gateway.mapId,
@@ -308,17 +421,57 @@ export class ChatPanelUI {
     channelMessages.push(message);
     if (channelMessages.length > 100) channelMessages.splice(0, channelMessages.length - 100);
     this.messages.set(message.channel, channelMessages);
+
+    this.allFeed.push(message);
+    if (this.allFeed.length > 160) this.allFeed.splice(0, this.allFeed.length - 160);
+  }
+
+  private resolveTargetSendChannel(rawText: string): {
+    channel: GatewayChatChannel;
+    body: string;
+    recipientOverride?: string;
+  } {
+    const partyPrefix = /^\/(p|party)\s+([\s\S]+)$/i.exec(rawText);
+    if (partyPrefix) return { channel: "party", body: partyPrefix[2]!.trim() };
+    const areaPrefix = /^\/(a|area)\s+([\s\S]+)$/i.exec(rawText);
+    if (areaPrefix) return { channel: "area", body: areaPrefix[2]!.trim() };
+    const guildPrefix = /^\/(g|guild)\s+([\s\S]+)$/i.exec(rawText);
+    if (guildPrefix) return { channel: "guild", body: guildPrefix[2]!.trim() };
+    const whisperPrefix = /^\/w\s+([A-Za-z0-9_]{3,20})\s+([\s\S]+)$/i.exec(rawText);
+    if (whisperPrefix) {
+      return {
+        channel: "whisper",
+        body: whisperPrefix[2]!.trim(),
+        recipientOverride: whisperPrefix[1]!.trim(),
+      };
+    }
+
+    if (this.activeChannel !== "all") {
+      return { channel: this.activeChannel, body: rawText };
+    }
+    if (this.game.coop.isConnected && this.game.gateway.status !== "connected") {
+      return { channel: "party", body: rawText };
+    }
+    return { channel: "world", body: rawText };
   }
 
   private sendMessage() {
-    const text = this.input.value.trim();
-    if (!text) return;
-    if (/^\/trade\s+[A-Za-z0-9_]{3,20}$/i.test(text) && this.handleSocialCommand(text)) {
+    const rawText = this.input.value.trim();
+    if (!rawText) return;
+    if (/^\/trade\s+[A-Za-z0-9_]{3,20}$/i.test(rawText) && this.handleSocialCommand(rawText)) {
       this.input.value = "";
       return;
     }
+    if (this.handleSocialCommand(rawText)) {
+      this.input.value = "";
+      return;
+    }
+
+    const { channel, body, recipientOverride } = this.resolveTargetSendChannel(rawText);
+    if (!body) return;
+
     const unavailable = getChatUnavailableMessage(
-      this.activeChannel,
+      channel,
       this.game.gateway.status === "connected",
       this.game.coop.isConnected,
       {
@@ -334,26 +487,24 @@ export class ChatPanelUI {
       this.addSystemMessage(unavailable);
       return;
     }
-    if (this.handleSocialCommand(text)) {
-      this.input.value = "";
-      return;
-    }
-    if (this.activeChannel === "party") {
+    if (channel === "party") {
       if (!this.game.coop.isConnected) {
         this.addSystemMessage("Chưa tham gia phòng Tổ Đội Co-op.");
       } else {
+        const now = Date.now();
         this.game.coop.send({
           type: "chat_message",
           channel: "party",
           senderName: this.game.coop.playerName,
-          text: text.slice(0, 240),
-          sentAt: Date.now(),
+          text: body.slice(0, 240),
+          sentAt: now,
         });
-        this.receivePartyMessage(this.game.coop.playerName, text.slice(0, 240), Date.now());
+        this.receivePartyMessage(this.game.coop.playerName, body.slice(0, 240), now);
       }
     } else {
-      const recipientName = this.activeChannel === "whisper" ? this.recipient.value.trim() : undefined;
-      if (!this.game.gateway.sendChat(this.activeChannel, text, recipientName)) {
+      const recipientName =
+        recipientOverride ?? (channel === "whisper" ? this.recipient.value.trim() : undefined);
+      if (!this.game.gateway.sendChat(channel, body, recipientName)) {
         this.addSystemMessage("Kết nối máy chủ bị gián đoạn; tin nhắn chưa được gửi. Vui lòng thử lại.");
         return;
       }
@@ -384,7 +535,7 @@ export class ChatPanelUI {
         block: "block",
         unblock: "unblock",
       } as const;
-      const action = actions[relationMatch[1].toLowerCase() as keyof typeof actions];
+      const action = actions[relationMatch[1]!.toLowerCase() as keyof typeof actions];
       void this.game.gateway.updateSocial(action, relationMatch[2]!)
         .then(() => this.addSystemMessage(`Đã cập nhật danh sách: ${relationMatch[1]} ${relationMatch[2]}.`))
         .catch((error: unknown) => this.addSystemMessage(error instanceof Error ? error.message : "Không cập nhật được danh sách."));
@@ -406,9 +557,15 @@ export class ChatPanelUI {
   }
 
   private addSystemMessage(text: string) {
+    const targetCh: GatewayChatChannel =
+      this.activeChannel === "all"
+        ? this.game.coop.isConnected && this.game.gateway.status !== "connected"
+          ? "party"
+          : "world"
+        : this.activeChannel;
     this.receiveMessage({
-      id: `system-${Date.now()}`,
-      channel: this.activeChannel,
+      id: `system-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      channel: targetCh,
       serverId: this.game.gateway.serverId,
       mapId: this.game.gateway.mapId,
       senderId: "system",
@@ -419,23 +576,53 @@ export class ChatPanelUI {
   }
 
   private render() {
+    const totalUnread = Array.from(this.unreadCounts.values()).reduce((s, n) => s + n, 0);
     this.root.querySelectorAll<HTMLButtonElement>("[data-chat-tab]").forEach((button) => {
-      const channel = button.dataset.chatTab as GatewayChatChannel;
-      button.classList.toggle("active", channel === this.activeChannel);
-      button.classList.toggle("has-unread", this.unread.has(channel));
-      button.setAttribute("aria-selected", String(channel === this.activeChannel));
+      const tab = button.dataset.chatTab as ChatViewTab;
+      const unread = tab === "all" ? totalUnread : (this.unreadCounts.get(tab) ?? 0);
+      button.classList.toggle("active", tab === this.activeChannel);
+      button.classList.toggle("has-unread", unread > 0 && tab !== this.activeChannel);
+      const baseLbl = CHANNEL_LABELS[tab] ?? tab;
+      button.textContent = unread > 0 && tab !== this.activeChannel ? `${baseLbl} (${unread > 9 ? "9+" : unread})` : baseLbl;
+      button.setAttribute("aria-selected", String(tab === this.activeChannel));
     });
     this.recipient.classList.toggle("hidden", this.activeChannel !== "whisper");
-    this.input.placeholder = this.activeChannel === "whisper"
-      ? "Nội dung, /w tên nội dung · /r trả lời · /trade tên"
-      : `Nhắn ${CHANNEL_LABELS[this.activeChannel]} · /trade /friends /friend /block`;
+    if (this.activeChannel === "whisper") {
+      this.input.placeholder = "Nội dung, /w tên nội dung · /r trả lời · /trade tên";
+    } else if (this.activeChannel === "all") {
+      const defTarget =
+        this.game.coop.isConnected && this.game.gateway.status !== "connected" ? "Tổ Đội" : "Thế Giới";
+      this.input.placeholder = `Chat Tổng (gửi ${defTarget}) · /p đội · /a khu · /g bang · /w tên`;
+    } else {
+      this.input.placeholder = `Nhắn ${CHANNEL_LABELS[this.activeChannel]} · /trade /friends /block`;
+    }
+
     this.messagesEl.replaceChildren();
-    for (const message of this.messages.get(this.activeChannel) ?? []) {
+    const list =
+      this.activeChannel === "all" ? this.allFeed : (this.messages.get(this.activeChannel) ?? []);
+    if (list.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "game-chat-line system";
+      empty.textContent =
+        "💡 Chưa có tin nhắn. Bấm 😊 gửi Emote [Y], 📍 Ping chiến thuật [T], hoặc gõ /p để nhắn Tổ Đội!";
+      this.messagesEl.append(empty);
+      return;
+    }
+
+    for (const message of list) {
       const line = document.createElement("p");
       line.className = `game-chat-line${message.senderId === "system" ? " system" : ""}`;
       const time = document.createElement("span");
       time.className = "chat-time";
       time.textContent = new Date(message.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      const chMeta = CHANNEL_SHORT_TAGS[message.channel];
+      const badge = document.createElement("span");
+      badge.className = "chat-ch-badge";
+      badge.style.color = chMeta.color;
+      badge.style.borderColor = `${chMeta.color}66`;
+      badge.textContent = chMeta.tag;
+
       const sender = document.createElement("button");
       sender.type = "button";
       sender.className = "chat-sender chat-sender-action";
@@ -443,7 +630,7 @@ export class ChatPanelUI {
       sender.addEventListener("click", () => {
         this.activeChannel = "whisper";
         this.recipient.value = message.senderName;
-        this.unread.delete("whisper");
+        this.unreadCounts.delete("whisper");
         this.collapsed = false;
         this.syncCollapsedUi();
         this.render();
@@ -464,9 +651,18 @@ export class ChatPanelUI {
         tradeBtn.addEventListener("click", () => {
           void this.game.requestTradeByUsername(message.senderName);
         });
-        line.append(time, document.createTextNode(" "), sender, tradeBtn, document.createTextNode(" "), body);
+        line.append(
+          time,
+          document.createTextNode(" "),
+          badge,
+          document.createTextNode(" "),
+          sender,
+          tradeBtn,
+          document.createTextNode(" "),
+          body
+        );
       } else {
-        line.append(time, document.createTextNode(" "), sender, body);
+        line.append(time, document.createTextNode(" "), badge, document.createTextNode(" "), sender, body);
       }
       this.messagesEl.append(line);
     }

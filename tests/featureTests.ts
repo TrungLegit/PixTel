@@ -123,7 +123,12 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
 import { PixTelOpenWorldGame } from "../src/game";
-import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../src/utils/playerName";
+import { DEFAULT_HERO_NAME, isProfanePlayerName, MAX_PLAYER_NAME_LENGTH, sanitizePlayerName } from "../src/utils/playerName";
+import {
+  countPossibleRandomHeroNames,
+  CURATED_RANDOM_HERO_NAMES,
+  RandomHeroNameRoller,
+} from "../src/utils/randomHeroNames";
 import { startCoopServer } from "../server/coopServer";
 import { runPhase4Suite } from "./phase4Tests";
 import { isItemTradable, validateTradeTransfer } from "../src/systems/tradeRules";
@@ -201,6 +206,7 @@ import { runMailboxAdminAndQaTests } from "./mailboxAdminQaTests";
 import { runSuperAdminOAuthTests } from "./superAdminOAuthTests";
 import { runAuthTestSuite } from "./authTests";
 import { runWave4UiAndRigTests } from "./wave4UiAndRigTests";
+import { runV41CoopAndAuthTests } from "./v41CoopAndAuthTests";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -4377,6 +4383,52 @@ async function runAsyncSuitesAndPrint() {
       assert.equal(isProfanePlayerName(goodName), false, `Preserves clean Vietnamese/fantasy name: ${goodName}`);
       assert.equal(sanitizePlayerName(goodName), goodName, `sanitizePlayerName keeps '${goodName}' intact`);
     }
+
+    // 1b. Natural Random Hero Name Pool: 220 gamer IGNs, safe Vietnamese diacritics & Fisher-Yates deck
+    assert.equal(MAX_PLAYER_NAME_LENGTH, 24, "MAX_PLAYER_NAME_LENGTH supports 24-character Vietnamese names");
+    assert.equal(isProfanePlayerName("ngu"), true, "Still blocks toneless 'ngu'");
+    assert.equal(isProfanePlayerName("cái lồn"), true, "Still blocks Vietnamese slur with diacritics");
+    for (const naturalVn of ["Mất Ngủ Kinh Niên", "Vịt Lộn Xào Me", "Người Lớn Hay Khóc", "Cháo Lòng Buổi Sáng"]) {
+      assert.equal(isProfanePlayerName(naturalVn), false, `Allows legitimate diacritic Vietnamese phrase: ${naturalVn}`);
+      assert.equal(sanitizePlayerName(naturalVn, ""), naturalVn, `Preserves '${naturalVn}' intact`);
+    }
+    assert.ok(CURATED_RANDOM_HERO_NAMES.length >= 210, `Curated pool has >= 210 entries (${CURATED_RANDOM_HERO_NAMES.length})`);
+    const curatedSeen = new Set<string>();
+    for (const entry of CURATED_RANDOM_HERO_NAMES) {
+      assert.ok(!curatedSeen.has(entry.name), `Duplicate curated random name: ${entry.name}`);
+      curatedSeen.add(entry.name);
+      assert.ok(
+        entry.name.length >= 2 && entry.name.length <= MAX_PLAYER_NAME_LENGTH,
+        `Curated name '${entry.name}' fits 2..${MAX_PLAYER_NAME_LENGTH} chars`
+      );
+      assert.equal(isProfanePlayerName(entry.name), false, `Curated name '${entry.name}' is profanity-free`);
+      assert.equal(sanitizePlayerName(entry.name, ""), entry.name, `Curated name '${entry.name}' round-trips cleanly`);
+    }
+    assert.equal(
+      countPossibleRandomHeroNames(),
+      CURATED_RANDOM_HERO_NAMES.length,
+      "100% of curated random hero names are valid"
+    );
+
+    let seed = 0x51a7e1;
+    const seededRng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+    const roller = new RandomHeroNameRoller({ rng: seededRng });
+    const rolledSet = new Set<string>();
+    const rolledCategories = new Set<string>();
+    let prevName = "Thiên Phong";
+    for (let i = 0; i < 180; i++) {
+      const roll = roller.roll(prevName);
+      assert.notEqual(roll.name, prevName, "Roller never immediately repeats current input name");
+      assert.ok(!rolledSet.has(roll.name), `Fisher-Yates deck avoids repeating '${roll.name}' across 180 rolls`);
+      assert.equal(sanitizePlayerName(roll.name, ""), roll.name, `Rolled name '${roll.name}' is sanitized-clean`);
+      rolledSet.add(roll.name);
+      rolledCategories.add(roll.category);
+      prevName = roll.name;
+    }
+    assert.ok(rolledCategories.size >= 6, `Roller spans diverse natural categories (got ${rolledCategories.size})`);
 
     // 2. FTUE Starter Weapon in Personal Stash on startNewGame + Class Altar Stash Swap + resetStarterKit contract
     const rawInvCheck = new InventorySystem();
@@ -8587,7 +8639,12 @@ async function runAsyncSuitesAndPrint() {
     await runCoopBalancePatchTests(results);
   }
 
-  // Suite 40: Chroma Ranger Class, Bow/Crossbow Subtypes & FPS-Independent Attack Speed
+  // Suite 40: PIXTEL v4.1 Resilient Auth, Anti-Dupe Shared Loot, 6 Party-Scaled Co-op Mechanics, Emotes/Pings & Voice Chat
+  {
+    await runV41CoopAndAuthTests(results);
+  }
+
+  // Suite 41: Chroma Ranger Class, Bow/Crossbow Subtypes & FPS-Independent Attack Speed
   {
     await runRangerClassTests(results, makeMockCanvas);
   }

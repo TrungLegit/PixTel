@@ -5,6 +5,7 @@ import type {
   ElementType,
   EquipSlot,
   InfusableElement,
+  ItemInstance,
   LootSourceKind,
   MapId,
   RolledDrop,
@@ -21,6 +22,16 @@ import type { EnemyAnimKind, PlayerHitStyle } from "../world/entities";
 export type FacingDir = "down" | "up" | "left" | "right";
 
 export type CoopTransportMode = "webrtc" | "ws";
+
+export type CoopPingKind = "gather" | "attack" | "defend" | "help" | "loot" | "puzzle";
+export type CoopEmoteId = "gg" | "wave" | "laugh" | "love" | "cheer" | "help" | "loot" | "puzzle";
+export type CoopActivityKind =
+  | "elemental_pads"
+  | "logic_circuit"
+  | "pattern_puzzle"
+  | "obby_gauntlet"
+  | "hold_base"
+  | "capture_flag";
 
 export const MAX_COOP_PLAYERS = 4;
 export const WS_PROTOCOL_VERSION = 3;
@@ -225,6 +236,70 @@ export interface TotemNetSnapshot {
   lit: boolean;
 }
 
+export interface SharedCoopParcelSnapshot {
+  parcelId: string;
+  senderId: string;
+  senderName: string;
+  mapId: MapId;
+  x: number;
+  y: number;
+  item: ItemInstance;
+  createdAt: number;
+}
+
+export interface CoopActivityPadNode {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  element: InfusableElement;
+  active: boolean;
+  occupantName?: string;
+  glyph?: number;
+}
+
+export interface CoopActivityHazardBar {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  phaseOffset: number;
+  period: number;
+  suppressed: boolean;
+}
+
+export interface CoopActivityStateSnapshot {
+  activityId: string;
+  kind: CoopActivityKind;
+  mapId: MapId;
+  originX: number;
+  originY: number;
+  partySize: number;
+  requiredPlayers: number;
+  status: "active" | "completed" | "failed";
+  title: string;
+  objectiveText: string;
+  progress: number;
+  targetProgress: number;
+  timeLeft: number;
+  maxTime: number;
+  wave?: number;
+  maxWaves?: number;
+  baseHp?: number;
+  baseMaxHp?: number;
+  flagX?: number;
+  flagY?: number;
+  flagCarrierId?: string | null;
+  flagCarrierName?: string | null;
+  goalX?: number;
+  goalY?: number;
+  nodes: CoopActivityPadNode[];
+  targetPattern?: number[];
+  lasers?: CoopActivityHazardBar[];
+  checkpointsReached?: string[];
+}
+
 export type NetGamePacket =
   | {
       type: "hello";
@@ -349,6 +424,92 @@ export type NetGamePacket =
       x: number;
       y: number;
       text: string;
+      pingKind?: CoopPingKind;
+      color?: string;
+    }
+  | {
+      type: "emote";
+      playerId: string;
+      name: string;
+      emoteId: CoopEmoteId;
+      x: number;
+      y: number;
+    }
+  | {
+      type: "voice_signal";
+      fromId: string;
+      targetId: string;
+      signal: {
+        kind: "offer" | "answer" | "ice";
+        sdp?: { type: "offer" | "answer"; sdp?: string };
+        candidate?: {
+          candidate?: string;
+          sdpMid?: string | null;
+          sdpMLineIndex?: number | null;
+          usernameFragment?: string | null;
+        };
+      };
+    }
+  | {
+      type: "voice_state";
+      playerId: string;
+      joined: boolean;
+      muted: boolean;
+      deafened: boolean;
+      speaking: boolean;
+    }
+  | {
+      type: "coop_share_drop";
+      parcel: SharedCoopParcelSnapshot;
+    }
+  | {
+      type: "coop_share_claim_req";
+      parcelId: string;
+      claimerId: string;
+      claimerName: string;
+    }
+  | {
+      type: "coop_share_award";
+      parcelId: string;
+      winnerId: string;
+      winnerName: string;
+      senderName: string;
+      item: ItemInstance;
+    }
+  | {
+      type: "coop_share_sync";
+      parcels: SharedCoopParcelSnapshot[];
+      lastClaimNotice?: {
+        parcelId: string;
+        winnerName: string;
+        senderName: string;
+        itemName: string;
+      };
+    }
+  | {
+      type: "coop_activity_state";
+      state: CoopActivityStateSnapshot | null;
+    }
+  | {
+      type: "coop_activity_action";
+      playerId: string;
+      playerName: string;
+      action:
+        | { kind: "start"; activityKind: CoopActivityKind }
+        | { kind: "cancel" }
+        | { kind: "interact_node"; nodeId: number }
+        | { kind: "pass_flag"; x: number; y: number }
+        | { kind: "obby_hit"; resetX: number; resetY: number };
+    }
+  | {
+      type: "coop_activity_reward";
+      activityId: string;
+      activityKind: CoopActivityKind;
+      title: string;
+      partySize: number;
+      gold: number;
+      xp: number;
+      bonusItemDefIds: string[];
     }
   | {
       type: "chat_message";

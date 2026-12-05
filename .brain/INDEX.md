@@ -1,27 +1,27 @@
 # Project Brain Index
-*Generated: 2026-12-05T09:38:09.512591+00:00*
+*Generated: 2026-12-05T09:40:51.492332+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
 
 ## Main Modules
-- **src/** (266 files)
+- **src/** (269 files)
 - **public/** (43 files)
 - **.agents/** (38 files)
+- **tests/** (33 files)
 - **docs/** (32 files)
-- **tests/** (32 files)
 
 ## Central Nodes
 - `file:src/data/types.ts` (file, 73 links): Added chroma_ranger ClassId, 8 Ranger shapes, bow/crossbow icons, RangerWeaponSpec, 10 Ranger WeaponSkillIds, and projDmgPct/projSpeedPct/rangePct/armorPenPct stats
 - `file:src/systems/combat.ts` (file, 60 links): Implemented Ranger bow/crossbow attacks, Precision Combo, Boss Weak Point evaluation, Chromatic Hunt Q, Quickstep/Piercing/Volley skills, Armor Penetration, and FPS-independent nextAttackTime scheduling.
-- `file:DEV_LOG.md` (file, 48 links): Prepended PIXTEL v4.1.0 changelog entry documenting Chroma Ranger class, 8 bow/crossbow subtypes, FPS-independent cadence, and verification
-- `file:server/coopServer.ts` (file, 42 links): Added chroma_ranger and all 41 HeroAttackKinds to Co-op WebSocket state validation
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
-- `file:src/ui/HUD.ts` (file, 40 links): Added Ranger skill icons, ammo/combo/Chromatic Hunt badges, and live effective attack cadence display
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
 - `file:src/graphics/pixelfxHeroModels.ts` (file, 27 links): Added chroma_ranger hero rig pose frames for 10 bow and crossbow attack animations
-- `file:src/world/spawner.ts` (file, 23 links): Filtered non-sanctum expansion regular camps >= 12 tiles outside bossArenas with fallbacks.
 - `decision:20261126160929-pixtel-v33-hybrid-retro` (decision, 23 links): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
+- `file:src/ui/ClassSelect.ts` (file, 21 links): Updated Class Select UI to 5 hero cards featuring Chroma Ranger showcase
+- `file:src/data/classes.ts` (file, 19 links): Registered 5th playable class chroma_ranger (Chroma Ranger / Xạ Thủ Tinh Linh) with high mobility and crit base profile
+- `decision:20261129140926-add-secure-player-accounts` (decision, 18 links): Implement account registration and login through the existing server using unique normalized usernames, salted scrypt password hashes, expiring bearer sessions, and account-scoped local saves; never persist passwords in the browser. Reduce footstep level and cadence at its source
+- `decision:20261201010033-add-additive-solo-trials` (decision, 13 links): Keep solo challenge and cosmetic progress in an optional sanitized progression save namespace; define trial and chronicle catalogs separately, use existing world interactions and statistics, and leave item/enemy schemas unchanged.
 
 ## Recent Decisions
 - **Split RANGER_WEAPON_SUBTYPE_PRESETS into src/data/rangerPresets.ts and use Token Bucket Co-op hit rate validation** (`decision:20261205093737-split-rangerweaponsubtypepresets-into-srcdatarangerpresetsts`): Moving static weapon subtype presets out of src/systems/attackSpeed.ts into src/data/rangerPresets.ts eliminated the game-data<->game-systems circular chunk TDZ in Vite production builds; Co-op Host hit validation uses a 6-burst token bucket per peer/enemy so multi-projectile bur
@@ -31,14 +31,37 @@
 - **Port Camera Zoom & Auto-Resolution cleanly onto origin/main** (`decision:20261205015832-port-camera-zoom`): Branched feat/camera-zoom-auto-res from origin/main (110ddc7) and ported only Camera Zoom, Auto-Resolution profiles, Pause Live Preview UI, minimap FOV box, and Suite 38 tests with zero multiplayer/combat/server edits.
 
 ## Stale Files (Need Re-reading)
+- `file:.brain/INDEX.md` (.brain/INDEX.md)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)
 - `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
-- `file:docs/wiki-guides/class-builds.md` (docs/wiki-guides/class-builds.md)
+- `file:DEV_LOG.md` (DEV_LOG.md)
 - `file:index.html` (index.html)
+- `file:public/data/wiki-changelog.json` (public/data/wiki-changelog.json)
+- `file:server/coopServer.ts` (server/coopServer.ts)
+- `file:server/inMemoryRepository.ts` (server/inMemoryRepository.ts)
+- `file:server/playerDataRepository.ts` (server/playerDataRepository.ts)
+- `file:src/game.ts` (src/game.ts)
+- `file:src/net/accountClient.ts` (src/net/accountClient.ts)
+- `file:src/net/cloudSaveClient.ts` (src/net/cloudSaveClient.ts)
+- `file:src/net/coopClient.ts` (src/net/coopClient.ts)
+- `file:src/net/gameGatewayClient.ts` (src/net/gameGatewayClient.ts)
+- `file:src/net/protocol.ts` (src/net/protocol.ts)
+- `file:src/systems/saveSystem.ts` (src/systems/saveSystem.ts)
+- `file:src/ui/ChatPanel.ts` (src/ui/ChatPanel.ts)
+- `file:src/ui/CoopModal.ts` (src/ui/CoopModal.ts)
+- `file:src/ui/HUD.ts` (src/ui/HUD.ts)
+- `file:src/ui/HomeScreen.ts` (src/ui/HomeScreen.ts)
+- `file:src/ui/InventoryModal.ts` (src/ui/InventoryModal.ts)
+- `file:src/ui/hudPreGameRedesign.css` (src/ui/hudPreGameRedesign.css)
+- `file:src/utils/playerName.ts` (src/utils/playerName.ts)
+- `file:src/world/spawner.ts` (src/world/spawner.ts)
+- `file:style.css` (style.css)
+- `file:supabase/functions/pixtel-api/index.ts` (supabase/functions/pixtel-api/index.ts)
+- `file:tests/featureTests.ts` (tests/featureTests.ts)
+- `file:docs/wiki-guides/class-builds.md` (docs/wiki-guides/class-builds.md)
 - `file:public/data/map-drops.csv` (public/data/map-drops.csv)
 - `file:public/data/map-drops.json` (public/data/map-drops.json)
 - `file:public/data/wiki-catalog.json` (public/data/wiki-catalog.json)
-- `file:public/data/wiki-changelog.json` (public/data/wiki-changelog.json)
 - `file:src/assets/codixel-icons.json` (src/assets/codixel-icons.json)
 - `file:src/assets/codixel-icons.png` (src/assets/codixel-icons.png)
 - `file:src/audio/chiptuneSynth.ts` (src/audio/chiptuneSynth.ts)
@@ -49,34 +72,11 @@
 - `file:src/data/items.ts` (src/data/items.ts)
 - `file:src/data/rangerItems.ts` (src/data/rangerItems.ts)
 - `file:src/data/recipes.ts` (src/data/recipes.ts)
-- `file:src/game.ts` (src/game.ts)
 - `file:src/graphics/heroSprites.ts` (src/graphics/heroSprites.ts)
 - `file:src/graphics/itemIcons.ts` (src/graphics/itemIcons.ts)
 - `file:src/graphics/pixelSprites.ts` (src/graphics/pixelSprites.ts)
-- `file:src/net/protocol.ts` (src/net/protocol.ts)
 - `file:src/systems/attackSpeed.ts` (src/systems/attackSpeed.ts)
 - `file:src/systems/inventorySystem.ts` (src/systems/inventorySystem.ts)
-- `file:src/systems/saveSystem.ts` (src/systems/saveSystem.ts)
 - `file:src/ui/CutsceneModal.ts` (src/ui/CutsceneModal.ts)
-- `file:src/ui/HomeScreen.ts` (src/ui/HomeScreen.ts)
 - `file:src/ui/TutorialModal.ts` (src/ui/TutorialModal.ts)
 - `file:src/vfx/pixelfx/core/rig.js` (src/vfx/pixelfx/core/rig.js)
-- `file:src/wiki/renderCatalogPages.ts` (src/wiki/renderCatalogPages.ts)
-- `file:src/world/entities.ts` (src/world/entities.ts)
-- `file:style.css` (style.css)
-- `file:tests/coopBalancePatchTests.ts` (tests/coopBalancePatchTests.ts)
-- `file:tests/featureTests.ts` (tests/featureTests.ts)
-- `file:tests/phase6WikiTests.ts` (tests/phase6WikiTests.ts)
-- `file:tests/phase7AttendanceTests.ts` (tests/phase7AttendanceTests.ts)
-- `file:tests/rangerClassTests.ts` (tests/rangerClassTests.ts)
-- `file:.brain/INDEX.md` (.brain/INDEX.md)
-- `file:.agents/skills/codixel/LICENSE` (.agents/skills/codixel/LICENSE)
-- `file:.agents/skills/codixel/SKILL.md` (.agents/skills/codixel/SKILL.md)
-- `file:.agents/skills/codixel/core/pixel.js` (.agents/skills/codixel/core/pixel.js)
-- `file:.agents/skills/pixelfx/LICENSE` (.agents/skills/pixelfx/LICENSE)
-- `file:.agents/skills/pixelfx/references/AUTHORING.md` (.agents/skills/pixelfx/references/AUTHORING.md)
-- `file:.agents/skills/pixelfx/references/CATALOG.md` (.agents/skills/pixelfx/references/CATALOG.md)
-- `file:.agents/skills/pixelfx/scripts/act.mjs` (.agents/skills/pixelfx/scripts/act.mjs)
-- `file:.agents/skills/pixelfx/scripts/check.mjs` (.agents/skills/pixelfx/scripts/check.mjs)
-- `file:.agents/skills/pixelfx/scripts/compare.mjs` (.agents/skills/pixelfx/scripts/compare.mjs)
-- `file:.agents/skills/pixelfx/scripts/lib/fxlib.mjs` (.agents/skills/pixelfx/scripts/lib/fxlib.mjs)

@@ -3,16 +3,16 @@
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-05",
   "latestVersion": "PIXTEL v4.1.0",
-  "totalEntries": 102,
+  "totalEntries": 104,
   "versions": [
     {
       "versionGroup": "v4.1",
-      "count": 1,
+      "count": 2,
       "latestDate": "2026-12-05"
     },
     {
       "versionGroup": "v4.0",
-      "count": 6,
+      "count": 7,
       "latestDate": "2026-12-05"
     },
     {
@@ -110,7 +110,7 @@
       "timezone": "UTC",
       "author": "`chu0n6-iot` + Antigravity",
       "title": "Class Xạ Thủ Tinh Linh (`chroma_ranger`), Hệ Thống 8 Nhánh Cung/Nỏ & Tốc Đánh Độc Lập FPS",
-      "commitOrBranch": "`main` (tích hợp trên nền `ce6ca61`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `f6d1403`)",
       "commitNotes": [],
       "stage": "`PIXTEL v4.1.0` — New Ranger / Marksman Class, FPS-Independent Attack Cadence & Full Ecosystem Integration",
       "version": "PIXTEL v4.1.0",
@@ -229,9 +229,178 @@
         ".brain/*"
       ],
       "filesText": "`src/systems/attackSpeed.ts`, `src/data/rangerPresets.ts`, `src/data/rangerItems.ts`, `src/data/types.ts`, `src/data/classes.ts`, `src/data/weaponSkills.ts`, `src/data/items.ts`, `src/data/equipments.ts`, `src/data/attendanceRewards.ts`, `src/data/gacha.ts`, `src/data/hiddenItems.ts`, `src/data/lootTables.ts`, `src/data/recipes.ts`, `src/vfx/pixelfx/core/rig.js`, `src/graphics/itemIcons.ts`, `src/graphics/heroSprites.ts`, `src/graphics/pixelSprites.ts`, `src/graphics/pixelfxHeroModels.ts`, `src/audio/chiptuneSynth.ts`, `src/world/entities.ts`, `src/systems/inventorySystem.ts`, `src/systems/saveSystem.ts`, `src/systems/combat.ts`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/ClassSelect.ts`, `src/ui/HomeScreen.ts`, `src/ui/TutorialModal.ts`, `src/ui/CutsceneModal.ts`, `src/wiki/renderCatalogPages.ts`, `src/wiki/guidesData.ts`, `docs/wiki-guides/class-builds.md`, `index.html`, `style.css`, `scripts/production/generate_ranger_icons.mjs`, `src/assets/codixel-icons.png`, `src/assets/codixel-icons.json`, `tests/rangerClassTests.ts`, `tests/featureTests.ts`, `tests/coopBalancePatchTests.ts`, `tests/phase6WikiTests.ts`, `tests/phase7AttendanceTests.ts`, `DEV_LOG.md`, `.brain/*`",
-      "verified": "`npm run export:map-drops` (`95 tables, 1148 rows, 133 unique items`), `npm run build:wiki` (`184 items`), `npm run typecheck`, `npm test` (**ALL 128/128 FEATURE SUITES PASSED CLEANLY!**, bao gồm `Suite 40 Chroma Ranger` giả lập 30/60/120 FPS), `npm run build` (`323 modules`), `npm run build:server` (`dist-server/coopServer.mjs`), `node scripts/check-secrets.mjs`, và Playwright Chrome thật trên **6 kích thước (`PC 960×540 / 1280×720 / 1920×1080`, `Mobile 844×390 / 667×375 / 390×844`) + Live Co-op WS (`HostRanger ↔ GuestKnight`)** đều PASS `0` lỗi.",
+      "verified": "`npm run export:map-drops` (`95 tables, 1148 rows, 133 unique items`), `npm run build:wiki` (`184 items`), `npm run typecheck`, `npm test` (**ALL 129/129 FEATURE SUITES PASSED CLEANLY!** — hợp nhất cả Suite 40 v4.1 Co-op/Auth lẫn Suite 41 Chroma Ranger 30/60/120 FPS), `npm run build` (`dist/`), `npm run build:server` (`dist-server/coopServer.mjs`), `node scripts/check-secrets.mjs`, và Playwright Chrome thật trên **6 kích thước (`PC 960×540 / 1280×720 / 1920×1080`, `Mobile 844×390 / 667×375 / 390×844`) + Live Co-op WS (`HostRanger ↔ GuestKnight`)** đều PASS `0` lỗi.",
       "handoff": "Không gây breaking change cho save/class cũ; save không chỉ định `smartAutoAim` mặc định `true` trên Mobile và `false` trên PC.",
       "nextSteps": "Tiếp tục bổ sung thêm skin/mùa theo chủ đề Ranger cho các kỳ sự kiện Gacha tiếp theo nếu cần."
+    },
+    {
+      "id": "2026-12-05-va-triet-de-loi-dang-nhap-cloud-standalone-n",
+      "rawTimestamp": "2026-12-05 09:08 UTC",
+      "date": "2026-12-05",
+      "time": "09:08",
+      "timezone": "UTC",
+      "author": "`chu0n6-iot` + Antigravity",
+      "title": "Vá Triệt Để Lỗi Đăng Nhập Cloud/Standalone, Nâng Cấp Chat Tổng + Emotes/Pings/Voice Chat, 6 Cơ Chế Co-op `1..4P`, Chia Sẻ Loot Chống Dupe & Làm Gọn Kho Đồ `[I]`",
+      "commitOrBranch": "`main` (tiếp nối trực tiếp trên `5ef4140`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.1` — Resilient Cloud/Standalone Auth, Total Chat + Emotes/Pings + WebRTC Voice Chat, 6 Party-Scaled Co-op Mechanics, Shared Loot & Compact `[I]` Inventory",
+      "version": "PIXTEL v4.1",
+      "versionGroup": "v4.1",
+      "highlights": [
+        "**Sửa Lỗi Đăng Nhập / Đăng Ký Trên Mọi Môi Trường (`supabase/functions/pixtel-api/index.ts`, `supabase/migrations/20261205080000_cloud_auth_direct_fallback.sql`, `src/net/accountClient.ts`, `src/net/cloudSaveClient.ts`, `src/net/gameGatewayClient.ts`, `server/coopServer.ts`, `server/inMemoryRepository.ts`, `src/ui/HomeScreen.ts`, `src/ui/hudPreGameRedesign.css`):**",
+        "Mở rộng `isTrustedDynamicOrigin()` trong `pixtel-api` cho phép `trunglegit.github.io`, `pixtel.pages.dev`, `*.pixtel.pages.dev` và `localhost`/`127.0.0.1` mọi cổng.",
+        "Bổ sung cơ chế **Direct Supabase Fallback** trong `AccountClient`, `HttpCloudSaveProvider` và `GameGatewayClient`: khi `pixtel-api` bị chặn CORS (`403 Origin is not allowed`) hoặc lỗi mạng tạm thời, tự động chuyển sang Supabase Auth / PostgREST (`profiles`, RPC `resolve_login_email_by_username`, `save_own_player_save`) / Realtime trực tiếp mà vẫn giữ nguyên chặn tài khoản bị khóa thật (`403` ban); lưu nhớ `username -> email` cục bộ để tự điền lại và gợi mở ô Email nếu đăng nhập bằng tên tài khoản trên thiết bị mới.",
+        "Bổ sung `POST /api/auth/register` + `registerAccount()` băm `scrypt` trong `InMemoryPlayerDataRepository` & tự khởi tạo kho dev khi chạy `npm run server` không có `.env`, kèm fallback tài khoản trình duyệt WebCrypto SHA-256 khi chạy `npm run dev` thuần client.",
+        "Sửa lỗi cắt đáy nút `ĐĂNG NHẬP` & `TẠO TÀI KHOẢN` trên `#screen-home .home-card.pixel-window` (`overflow-y: auto; max-height: calc(100dvh - 20px)` + `@media (max-height: 860px)`).",
+        "**Chat Tổng (`Tổng`), 8 Emotes `[Y]`, 6 Tín Hiệu Chiến Thuật `[T]` & WebRTC Voice Chat `[Z]` (`index.html`, `src/ui/ChatPanel.ts`, `src/net/voiceChatManager.ts`, `src/net/coopClient.ts`, `server/coopServer.ts`, `src/ui/CoopModal.ts`, `src/ui/HUD.ts`):**",
+        "Thêm tab mặc định **`Tổng` (`all`)** hợp nhất mọi kênh chat với huy hiệu màu kênh (`[TG]`, `[KV]`, `[ĐỘI]`, `[BANG]`, `[MẬT]`), đếm tin chưa đọc, lệnh gõ nhanh `/p`, `/a`, `/g`, `/w`, khay **8 Biểu cảm Emote (`😊` / `[Y]`)** vẽ bóng thoại trực tiếp trên đầu nhân vật, và **6 Tín Hiệu Chiến Thuật (`📍` Tập hợp, `⚔` Tấn công, `🛡` Giữ trụ, `🆘` Cần cứu, `🎁` Chia đồ, `🧩` Cơ quan)**.",
+        "Xây dựng **`VoiceChatManager`** (`src/net/voiceChatManager.ts`) truyền tín hiệu SDP/ICE (`voice_signal`, `voice_state`) qua cả WebRTC PeerJS (`webrtc`) lẫn Dedicated Server (`ws`), hỗ trợ Tắt Mic, Tắt Loa, **Push-to-Talk giữ phím `[Z]`**, vòng sáng xanh khi đang nói (`AnalyserNode` VAD) trên `#hud-party-box` & `CoopModal`, thanh trượt âm lượng/tắt tiếng riêng từng đồng đội và tự chuyển sang chế độ **Chỉ Nghe** nếu thiếu micro.",
+        "**6 Cơ Chế Phối Hợp Co-op Tự Cân Chỉnh Quân Số (`1..4P`) & Chia Sẻ Loot Chống Nhân Bản (`src/systems/coopActivities.ts`, `src/world/spawner.ts`, `src/game.ts`, `src/net/protocol.ts`):**",
+        "Thiết kế động cơ Host-authoritative **`CoopActivitySystem`** tự động co giãn số ô, số laser, lượng máu trụ và chỉ tiêu theo quân số thực tế `partySize = 1..4`: (1) **🔮 Ô Nguyên Tố Mở Phong Ấn** (`elemental_pads`), (2) **⚡ Giải Đố Mạch Cổ Ngữ XOR** (`logic_circuit`), (3) **🧩 Xếp Hình Ma Trận Lăng Kính `3×3`** (`pattern_puzzle`), (4) **🏃 Vượt Chướng Ngại Vật Tia Laser Pha** (`obby_gauntlet`), (5) **🏰 Giữ Căn Cứ Lăng Kính 3 Đợt** (`hold_base` dùng `WorldSpawner.spawnScriptedEnemy`), và (6) **🚩 Cướp & Chuyền Cờ Tinh Thể `[F]`** (`capture_flag`).",
+        "Bổ sung **`CoopSharedLootSystem`** & nút **`🎁 THẢ CHO ĐỘI` / `🎁 THẢ NỬA`** trong túi `[I]`: trừ vật phẩm khỏi túi người thả trước khi sinh gói quà phát sáng ngoài bản đồ, khóa tự nhặt nhầm `1.4s`, và để Host phân xử nguyên tử **1 người thắng duy nhất** (`0%` nhân bản vật phẩm; tràn túi tự cất an toàn vào Rương Cá Nhân; không can thiệp hệ thống Giao Dịch Escrow của Khoa).",
+        "**Tái Thiết Kế Gọn Gàng Kho Đồ & Trang Bị `[I]` (`src/ui/InventoryModal.ts`, `style.css`):**",
+        "Nâng lưới túi từ `4` cột thưa lên **`7–9` cột gọn (`48px`)**, bổ sung tab lọc danh mục (`Tất cả`, `⚔ Vũ khí`, `🛡 Giáp/PK`, `🧪 Thuốc`, `💎 N.Liệu`), ô tìm kiếm tức thì, bộ sắp xếp (`Phẩm chất`, `Cấp +`, `Giá bán`, `Loại`), 3 nút lọc nhanh (`✔ Đúng Class`, `▲ Mạnh hơn`, `Ẩn ô trống`), nhãn `▲` xanh trên ô đồ mạnh hơn trang bị đang mặc, nháy đúp mặc/dùng nhanh, thu gọn thanh Tự bán thành 1 dòng gập mở, bảng Tiềm Năng `2×2`, và ghim cố định thanh nút thao tác lên đầu khung chi tiết.",
+        "**Kiểm Thử Tự Động (`tests/v41CoopAndAuthTests.ts`, `tests/featureTests.ts`):** Thêm **Suite 40** kiểm chứng đăng ký/đăng nhập Backend + Cloud CORS Fallback + chặn Ban `403`, đua tranh nhặt quà chống dupe, cả 6 cơ chế Co-op `1..4P`, Emotes/Pings và `VoiceChatManager`."
+      ],
+      "bullets": [
+        {
+          "text": "**Sửa Lỗi Đăng Nhập / Đăng Ký Trên Mọi Môi Trường (`supabase/functions/pixtel-api/index.ts`, `supabase/migrations/20261205080000_cloud_auth_direct_fallback.sql`, `src/net/accountClient.ts`, `src/net/cloudSaveClient.ts`, `src/net/gameGatewayClient.ts`, `server/coopServer.ts`, `server/inMemoryRepository.ts`, `src/ui/HomeScreen.ts`, `src/ui/hudPreGameRedesign.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Mở rộng `isTrustedDynamicOrigin()` trong `pixtel-api` cho phép `trunglegit.github.io`, `pixtel.pages.dev`, `*.pixtel.pages.dev` và `localhost`/`127.0.0.1` mọi cổng.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung cơ chế **Direct Supabase Fallback** trong `AccountClient`, `HttpCloudSaveProvider` và `GameGatewayClient`: khi `pixtel-api` bị chặn CORS (`403 Origin is not allowed`) hoặc lỗi mạng tạm thời, tự động chuyển sang Supabase Auth / PostgREST (`profiles`, RPC `resolve_login_email_by_username`, `save_own_player_save`) / Realtime trực tiếp mà vẫn giữ nguyên chặn tài khoản bị khóa thật (`403` ban); lưu nhớ `username -> email` cục bộ để tự điền lại và gợi mở ô Email nếu đăng nhập bằng tên tài khoản trên thiết bị mới.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung `POST /api/auth/register` + `registerAccount()` băm `scrypt` trong `InMemoryPlayerDataRepository` & tự khởi tạo kho dev khi chạy `npm run server` không có `.env`, kèm fallback tài khoản trình duyệt WebCrypto SHA-256 khi chạy `npm run dev` thuần client.",
+          "depth": 1
+        },
+        {
+          "text": "Sửa lỗi cắt đáy nút `ĐĂNG NHẬP` & `TẠO TÀI KHOẢN` trên `#screen-home .home-card.pixel-window` (`overflow-y: auto; max-height: calc(100dvh - 20px)` + `@media (max-height: 860px)`).",
+          "depth": 1
+        },
+        {
+          "text": "**Chat Tổng (`Tổng`), 8 Emotes `[Y]`, 6 Tín Hiệu Chiến Thuật `[T]` & WebRTC Voice Chat `[Z]` (`index.html`, `src/ui/ChatPanel.ts`, `src/net/voiceChatManager.ts`, `src/net/coopClient.ts`, `server/coopServer.ts`, `src/ui/CoopModal.ts`, `src/ui/HUD.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thêm tab mặc định **`Tổng` (`all`)** hợp nhất mọi kênh chat với huy hiệu màu kênh (`[TG]`, `[KV]`, `[ĐỘI]`, `[BANG]`, `[MẬT]`), đếm tin chưa đọc, lệnh gõ nhanh `/p`, `/a`, `/g`, `/w`, khay **8 Biểu cảm Emote (`😊` / `[Y]`)** vẽ bóng thoại trực tiếp trên đầu nhân vật, và **6 Tín Hiệu Chiến Thuật (`📍` Tập hợp, `⚔` Tấn công, `🛡` Giữ trụ, `🆘` Cần cứu, `🎁` Chia đồ, `🧩` Cơ quan)**.",
+          "depth": 1
+        },
+        {
+          "text": "Xây dựng **`VoiceChatManager`** (`src/net/voiceChatManager.ts`) truyền tín hiệu SDP/ICE (`voice_signal`, `voice_state`) qua cả WebRTC PeerJS (`webrtc`) lẫn Dedicated Server (`ws`), hỗ trợ Tắt Mic, Tắt Loa, **Push-to-Talk giữ phím `[Z]`**, vòng sáng xanh khi đang nói (`AnalyserNode` VAD) trên `#hud-party-box` & `CoopModal`, thanh trượt âm lượng/tắt tiếng riêng từng đồng đội và tự chuyển sang chế độ **Chỉ Nghe** nếu thiếu micro.",
+          "depth": 1
+        },
+        {
+          "text": "**6 Cơ Chế Phối Hợp Co-op Tự Cân Chỉnh Quân Số (`1..4P`) & Chia Sẻ Loot Chống Nhân Bản (`src/systems/coopActivities.ts`, `src/world/spawner.ts`, `src/game.ts`, `src/net/protocol.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thiết kế động cơ Host-authoritative **`CoopActivitySystem`** tự động co giãn số ô, số laser, lượng máu trụ và chỉ tiêu theo quân số thực tế `partySize = 1..4`: (1) **🔮 Ô Nguyên Tố Mở Phong Ấn** (`elemental_pads`), (2) **⚡ Giải Đố Mạch Cổ Ngữ XOR** (`logic_circuit`), (3) **🧩 Xếp Hình Ma Trận Lăng Kính `3×3`** (`pattern_puzzle`), (4) **🏃 Vượt Chướng Ngại Vật Tia Laser Pha** (`obby_gauntlet`), (5) **🏰 Giữ Căn Cứ Lăng Kính 3 Đợt** (`hold_base` dùng `WorldSpawner.spawnScriptedEnemy`), và (6) **🚩 Cướp & Chuyền Cờ Tinh Thể `[F]`** (`capture_flag`).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung **`CoopSharedLootSystem`** & nút **`🎁 THẢ CHO ĐỘI` / `🎁 THẢ NỬA`** trong túi `[I]`: trừ vật phẩm khỏi túi người thả trước khi sinh gói quà phát sáng ngoài bản đồ, khóa tự nhặt nhầm `1.4s`, và để Host phân xử nguyên tử **1 người thắng duy nhất** (`0%` nhân bản vật phẩm; tràn túi tự cất an toàn vào Rương Cá Nhân; không can thiệp hệ thống Giao Dịch Escrow của Khoa).",
+          "depth": 1
+        },
+        {
+          "text": "**Tái Thiết Kế Gọn Gàng Kho Đồ & Trang Bị `[I]` (`src/ui/InventoryModal.ts`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Nâng lưới túi từ `4` cột thưa lên **`7–9` cột gọn (`48px`)**, bổ sung tab lọc danh mục (`Tất cả`, `⚔ Vũ khí`, `🛡 Giáp/PK`, `🧪 Thuốc`, `💎 N.Liệu`), ô tìm kiếm tức thì, bộ sắp xếp (`Phẩm chất`, `Cấp +`, `Giá bán`, `Loại`), 3 nút lọc nhanh (`✔ Đúng Class`, `▲ Mạnh hơn`, `Ẩn ô trống`), nhãn `▲` xanh trên ô đồ mạnh hơn trang bị đang mặc, nháy đúp mặc/dùng nhanh, thu gọn thanh Tự bán thành 1 dòng gập mở, bảng Tiềm Năng `2×2`, và ghim cố định thanh nút thao tác lên đầu khung chi tiết.",
+          "depth": 1
+        },
+        {
+          "text": "**Kiểm Thử Tự Động (`tests/v41CoopAndAuthTests.ts`, `tests/featureTests.ts`):** Thêm **Suite 40** kiểm chứng đăng ký/đăng nhập Backend + Cloud CORS Fallback + chặn Ban `403`, đua tranh nhặt quà chống dupe, cả 6 cơ chế Co-op `1..4P`, Emotes/Pings và `VoiceChatManager`.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "supabase/functions/pixtel-api/index.ts",
+        "supabase/migrations/20261205080000_cloud_auth_direct_fallback.sql",
+        "server/playerDataRepository.ts",
+        "server/inMemoryRepository.ts",
+        "server/coopServer.ts",
+        "src/net/accountClient.ts",
+        "src/net/cloudSaveClient.ts",
+        "src/net/gameGatewayClient.ts",
+        "src/net/protocol.ts",
+        "src/net/coopClient.ts",
+        "src/net/voiceChatManager.ts",
+        "src/systems/coopActivities.ts",
+        "src/world/spawner.ts",
+        "src/game.ts",
+        "index.html",
+        "src/ui/HomeScreen.ts",
+        "src/ui/ChatPanel.ts",
+        "src/ui/CoopModal.ts",
+        "src/ui/HUD.ts",
+        "src/ui/InventoryModal.ts",
+        "src/ui/hudPreGameRedesign.css",
+        "style.css",
+        "tests/v41CoopAndAuthTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md"
+      ],
+      "filesText": "`supabase/functions/pixtel-api/index.ts`, `supabase/migrations/20261205080000_cloud_auth_direct_fallback.sql`, `server/playerDataRepository.ts`, `server/inMemoryRepository.ts`, `server/coopServer.ts`, `src/net/accountClient.ts`, `src/net/cloudSaveClient.ts`, `src/net/gameGatewayClient.ts`, `src/net/protocol.ts`, `src/net/coopClient.ts`, `src/net/voiceChatManager.ts`, `src/systems/coopActivities.ts`, `src/world/spawner.ts`, `src/game.ts`, `index.html`, `src/ui/HomeScreen.ts`, `src/ui/ChatPanel.ts`, `src/ui/CoopModal.ts`, `src/ui/HUD.ts`, `src/ui/InventoryModal.ts`, `src/ui/hudPreGameRedesign.css`, `style.css`, `tests/v41CoopAndAuthTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`",
+      "verified": "`npm run typecheck` (`0` lỗi), `npm test` (**ALL 128/128 FEATURE SUITES PASSED CLEANLY!**), `npm run build` (`322` modules + `/admin` + `/wiki`), `npm run build:server`, `node scripts/check-secrets.mjs` (`569` files), `git -c core.whitespace=cr-at-eol diff --check`, và Playwright đa trình duyệt thực tế (`Desktop 1280×720` Host ↔ `Mobile 844×390` Guest: `status: \"PASS\"`, `pageErrors: []`, `consoleErrors: []`, Đăng ký/Đăng xuất/Đăng nhập thành công, Chat Tổng + 8 Emotes + 6 Pings + WebRTC Voice Chat kết nối sống, lưới túi `9` cột + Thả quà đội `0` dupe, hoàn thành 2P Elemental Pads, `0px` chồng lấn HUD).",
+      "handoff": "Không gây breaking change; không sửa đổi các module Khoa phụ trách (`Trade`, `Guild`, `Event`, `Attendance`, `GiftCode`). Để áp dụng bản vá CORS `pixtel-api` và RPC `20261205080000_cloud_auth_direct_fallback.sql` lên Supabase Cloud, chạy `supabase db push` & `supabase functions deploy pixtel-api` (trong lúc chờ deploy, Direct Supabase Fallback trên client đã tự động hoạt động trơn tru).",
+      "nextSteps": "Deploy `pixtel-api` mới lên Supabase project `evdjkyqvohdisonvhfmv` và thử nghiệm thêm các bản đồ giải đố Co-op riêng theo mùa sự kiện."
+    },
+    {
+      "id": "2026-12-05-mo-rong-kho-ten-ngau-nhien-tu-nhien-220-biet",
+      "rawTimestamp": "2026-12-05 08:30 UTC",
+      "date": "2026-12-05",
+      "time": "08:30",
+      "timezone": "UTC",
+      "author": "`chu0n6-iot`",
+      "title": "Mở Rộng Kho Tên Ngẫu Nhiên Tự Nhiên (`220` Biệt Danh Đời Thường/Lobby Lầy Lội, Xáo Bài Không Lặp & Tối Đa `24` Ký Tự)",
+      "commitOrBranch": "`main`",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.0.2+` — Character Naming UX & Natural Random IGN Pool",
+      "version": "PIXTEL v4.0.2+",
+      "versionGroup": "v4.0",
+      "highlights": [
+        "**Kho `220` tên ngẫu nhiên tự nhiên & xáo bài Fisher-Yates (`src/utils/randomHeroNames.ts`):** Thay thế 12 tên xoay vòng tuần tự cũ bằng `RandomHeroNameRoller` xáo bài không lặp qua `220` tên mang văn phong game thủ đời thực (thoại tỉnh bơ kiểu *`Ơ Kìa Đừng Đánh`*, *`Đang Họp Tắt Mic`*, *`Tay Đang Bưng Bát`*, tâm trạng *`Tên Này Đã Tồn Tại`*, *`Còn Thở Còn Gỡ`*, nhân vật đời thường *`Chú Bảo Vệ Ca Đêm`*, *`Ông Chú Viettel`*, quán xá *`Cho Xin Ít Hành`*, kiếm hiệp tỉnh rụi *`Tại Hạ Xin Kiếu`*, *`Giang Hồ Mõm`*, nick lobby quốc tế *`my cat stepped on q`*, *`who pulled the boss`* và nhóm tên RPG cổ điển).",
+        "**Nâng giới hạn độ dài tên lên `24` ký tự & Tinh chỉnh lọc dấu tiếng Việt (`src/utils/playerName.ts`, `index.html`, `src/ui/HomeScreen.ts`, `src/ui/CoopModal.ts`, `src/systems/saveSystem.ts`, `server/coopServer.ts`):** Nâng `MAX_PLAYER_NAME_LENGTH` từ `16 -> 24`, cho phép các từ tiếng Việt có dấu hợp lệ (*`ngủ`*, *`lớn`*, *`lợn`*, *`lộn`*, *`buổi`*, *`bưởi`*, *`đeo`*, *`các`*) không bị nhận nhầm thành từ cấm không dấu trong khi vẫn chặn chặt từ tục/leetspeak, và thêm nút `🎲 NGẪU NHIÊN` trong sảnh Co-op `[P]`.",
+        "**Kiểm thử hồi quy (`tests/featureTests.ts`):** Kiểm tra toàn bộ `220` tên ngẫu nhiên (`<= 24` ký tự, không trùng, sạch bộ lọc), kiểm chứng từ tiếng Việt có dấu hợp lệ và cơ chế xáo bài không lặp `200` lượt liên tiếp."
+      ],
+      "bullets": [
+        {
+          "text": "**Kho `220` tên ngẫu nhiên tự nhiên & xáo bài Fisher-Yates (`src/utils/randomHeroNames.ts`):** Thay thế 12 tên xoay vòng tuần tự cũ bằng `RandomHeroNameRoller` xáo bài không lặp qua `220` tên mang văn phong game thủ đời thực (thoại tỉnh bơ kiểu *`Ơ Kìa Đừng Đánh`*, *`Đang Họp Tắt Mic`*, *`Tay Đang Bưng Bát`*, tâm trạng *`Tên Này Đã Tồn Tại`*, *`Còn Thở Còn Gỡ`*, nhân vật đời thường *`Chú Bảo Vệ Ca Đêm`*, *`Ông Chú Viettel`*, quán xá *`Cho Xin Ít Hành`*, kiếm hiệp tỉnh rụi *`Tại Hạ Xin Kiếu`*, *`Giang Hồ Mõm`*, nick lobby quốc tế *`my cat stepped on q`*, *`who pulled the boss`* và nhóm tên RPG cổ điển).",
+          "depth": 0
+        },
+        {
+          "text": "**Nâng giới hạn độ dài tên lên `24` ký tự & Tinh chỉnh lọc dấu tiếng Việt (`src/utils/playerName.ts`, `index.html`, `src/ui/HomeScreen.ts`, `src/ui/CoopModal.ts`, `src/systems/saveSystem.ts`, `server/coopServer.ts`):** Nâng `MAX_PLAYER_NAME_LENGTH` từ `16 -> 24`, cho phép các từ tiếng Việt có dấu hợp lệ (*`ngủ`*, *`lớn`*, *`lợn`*, *`lộn`*, *`buổi`*, *`bưởi`*, *`đeo`*, *`các`*) không bị nhận nhầm thành từ cấm không dấu trong khi vẫn chặn chặt từ tục/leetspeak, và thêm nút `🎲 NGẪU NHIÊN` trong sảnh Co-op `[P]`.",
+          "depth": 0
+        },
+        {
+          "text": "**Kiểm thử hồi quy (`tests/featureTests.ts`):** Kiểm tra toàn bộ `220` tên ngẫu nhiên (`<= 24` ký tự, không trùng, sạch bộ lọc), kiểm chứng từ tiếng Việt có dấu hợp lệ và cơ chế xáo bài không lặp `200` lượt liên tiếp.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "src/utils/randomHeroNames.ts",
+        "src/utils/playerName.ts",
+        "src/ui/HomeScreen.ts",
+        "src/ui/CoopModal.ts",
+        "index.html",
+        "src/systems/saveSystem.ts",
+        "server/coopServer.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        ".brain/*"
+      ],
+      "filesText": "`src/utils/randomHeroNames.ts`, `src/utils/playerName.ts`, `src/ui/HomeScreen.ts`, `src/ui/CoopModal.ts`, `index.html`, `src/systems/saveSystem.ts`, `server/coopServer.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/*`",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (`ALL 127/127 FEATURE SUITES PASSED CLEANLY!`), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs`, `brain.py lint` (`0` issues).",
+      "handoff": "Không gây breaking change; bảo toàn trọn vẹn 12 tên cổ điển ban đầu và tương thích ngược 100% với SaveData cũ.",
+      "nextSteps": "Có thể bổ sung thêm biệt danh theo sự kiện mùa hoặc hội thoại phản ứng nhẹ từ NPC khi gặp một số tên đặc biệt."
     },
     {
       "id": "2026-12-05-kiem-thu-truc-tiep-pc-ios-android-co-op-p-tr",
