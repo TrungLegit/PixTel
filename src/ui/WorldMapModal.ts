@@ -395,6 +395,11 @@ export class WorldMapModalUI {
     const h = this.canvas.height;
     this.canvasHits = [];
 
+    const wmapBox = this.root.querySelector(".wmap-mockup-box");
+    const regionLabelsEl = document.getElementById("wmap-region-labels");
+    wmapBox?.classList.toggle("is-expansion-map", Boolean(this.game.world.mapId));
+    regionLabelsEl?.classList.toggle("hidden", Boolean(this.game.world.mapId));
+
     if (!this.game.world.mapId) {
       this._drawVintageParchmentOverworld(ctx, w, h);
     } else {

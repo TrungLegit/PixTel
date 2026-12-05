@@ -2472,6 +2472,10 @@ body #modal-world-map #world-map-canvas {
   gap: 6px;
 }
 
+.wmap-region-labels {
+  display: none;
+}
+
 body #modal-world-map .wp-row,
 body #modal-world-map .map-catalog-row {
   background: #221912;
@@ -3187,5 +3191,91 @@ body #modal-world-map .map-catalog-row {
   body #modal-dialogue .dlg-decline-btn {
     color: #f6eedb;
     text-shadow: 1px 1px 0 #260b0a;
+  }
+
+  /* =========================================================================
+     ROUND 2 DESKTOP WORLD MAP MOCKUP OVERRIDES (8_ban_do.png 184x156 -> 4x 736x624)
+     ========================================================================= */
+  body #modal-world-map .modal-box.wmap-mockup-box:not(.is-expansion-map) {
+    width: min(736px, 94vw, calc(88vh * 184 / 156));
+    height: auto;
+    aspect-ratio: 184 / 156;
+    max-width: 94vw;
+    max-height: 88vh;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    background: var(--ui-world-map-bg) 0 0 / 100% 100% no-repeat;
+    image-rendering: pixelated;
+    overflow: hidden;
+    position: relative;
+    box-sizing: border-box;
+  }
+
+  body #modal-world-map .wmap-mockup-box:not(.is-expansion-map) .wmap-top-bar {
+    position: absolute;
+    top: 8px;
+    left: 12px;
+    right: 12px;
+    z-index: 8;
+    opacity: 0;
+    transition: opacity 0.14s ease;
+  }
+
+  body #modal-world-map .wmap-mockup-box:not(.is-expansion-map):hover .wmap-top-bar,
+  body #modal-world-map .wmap-mockup-box:not(.is-expansion-map) .wmap-top-bar:focus-within {
+    opacity: 0.96;
+  }
+
+  body #modal-world-map .wmap-mockup-box:not(.is-expansion-map) .wmap-canvas-stage {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  body #modal-world-map .wmap-mockup-box:not(.is-expansion-map) #world-map-canvas {
+    position: relative;
+    z-index: 4;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    aspect-ratio: auto;
+    opacity: 0;
+  }
+
+  body #modal-world-map .wmap-mockup-box:not(.is-expansion-map) .wmap-region-labels {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  body #modal-world-map .wmap-region-lbl {
+    position: absolute;
+    font-family: var(--font-ui);
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #24160b;
+    text-shadow: 0 1px 0 rgba(235, 206, 155, 0.55);
+    white-space: nowrap;
+  }
+
+  body #modal-world-map .wmap-lbl-town { left: 9.2%; top: 9.0%; }
+  body #modal-world-map .wmap-lbl-forest { left: 62.2%; top: 11.4%; }
+  body #modal-world-map .wmap-lbl-meadow { left: 40.5%; top: 36.2%; color: #201a0c; text-shadow: 0 1px 0 rgba(185, 200, 128, 0.45); }
+  body #modal-world-map .wmap-lbl-mine { left: 8.2%; top: 78.2%; }
+  body #modal-world-map .wmap-lbl-ruins { left: 59.5%; top: 78.4%; color: #efeae0; text-shadow: 1px 1px 0 #14151a; }
+
+  body #modal-world-map .wmap-mockup-box:not(.is-expansion-map) #wmap-drawer:not(.hidden) {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: 44px;
+    z-index: 12;
   }
 }
