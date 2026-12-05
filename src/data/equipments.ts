@@ -1,4 +1,5 @@
 import type { ClassId, ItemDef, ItemTier, Rarity, StatBonus } from "./types";
+import { RANGER_EQUIPMENT_ITEMS } from "./rangerItems";
 
 /**
  * Hệ số nhân tăng trưởng chỉ số khi cường hóa (+0 -> +10) theo phẩm chất (16-bit PIXTEL).
@@ -79,6 +80,7 @@ export const STARTER_WEAPON_BY_CLASS: Record<ClassId, string> = {
   chroma_mage: "wpn_apprentice_staff",
   bit_rogue: "wpn_rust_daggers",
   pixel_tinker: "wpn_scrap_pistol",
+  chroma_ranger: "wpn_oak_shortbow",
 };
 
 /**
@@ -1418,5 +1420,6 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     sellPrice: 320,
     baseStats: { def: 16, maxHp: 145, atk: 16, critRate: 8, critDmgPct: 20 },
   },
+  ...RANGER_EQUIPMENT_ITEMS,
 };
 

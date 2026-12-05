@@ -12,6 +12,19 @@ const DEFAULT_ORIGINS = [
 ];
 const PREVIEW_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.pixtel\.pages\.dev$/i;
 
+function isLoopbackOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      (host === "localhost" || host === "127.0.0.1")
+    );
+  } catch {
+    return false;
+  }
+}
+
 const GAME_SERVERS = [
   { id: "aethel-1", name: "Aethel-1 · Khởi Nguyên", capacity: 50, onlinePlayers: 0, status: "available" },
   { id: "aethel-2", name: "Aethel-2 · Thạch Anh", capacity: 50, onlinePlayers: 0, status: "available" },
@@ -46,6 +59,7 @@ function allowedOriginsSet(): Set<string> {
 function isOriginAllowed(origin: string | null): boolean {
   if (!origin) return true;
   if (allowedOriginsSet().has(origin)) return true;
+  if (isLoopbackOrigin(origin)) return true;
   return Deno.env.get("ALLOW_PREVIEW_ORIGINS") !== "false" && PREVIEW_ORIGIN_RE.test(origin);
 }
 

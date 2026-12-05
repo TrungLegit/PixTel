@@ -91,6 +91,10 @@ export interface PlayerEntity {
   staminaCostPct: number; // negative = cheaper charge/dash
   poiseBreakPct: number; // % bonus vs Bleach Shield
   skillCdPct: number; // negative = faster [E]
+  projDmgPct?: number; // % bonus ranged projectile damage
+  projSpeedPct?: number; // % bonus projectile travel speed
+  rangePct?: number; // % bonus projectile range
+  armorPenPct?: number; // % enemy DEF ignored on hit
   hasOrbitGrimoire: boolean;
   hasReactionAmp: boolean;
   hasVoidSiphon: boolean;
@@ -104,6 +108,22 @@ export interface PlayerEntity {
   exoticMods?: Set<ExoticSkillModId>;
   exoticIcds?: Partial<Record<ExoticSkillModId, number>>;
   potCd?: number;
+
+  // Time-Based FPS-Independent Attack Cadence & Ranger Combat State
+  combatTime?: number;
+  nextAttackTime?: number;
+  effectiveAttackInterval?: number;
+  precisionCombo?: number; // 0..6 stacks for Ranger precision rhythm
+  precisionComboTimer?: number;
+  chromaticHuntTime?: number; // Ranger Q Overdrive state
+  quickstepBuffTime?: number; // Next basic shot empowered by Quickstep / Precision Evade
+  quiverHasteTime?: number; // Ranger ws_prism_quiver +30% ASPD buff timer
+  rangerWeaponDefId?: string;
+  rangerAmmo?: number;
+  rangerMaxAmmo?: number;
+  rangerReloadTimer?: number;
+  rangerReloadDuration?: number;
+  smartAutoAim?: boolean;
 
   // Advanced 60FPS Combat Rhythm & 9-Element Reaction Buffs
   perfectDashWindow: number;
@@ -263,6 +283,9 @@ export interface EnemyEntity {
   counterWindupTime?: number;
   counterCooldown?: number;
   counterAngle?: number;
+  weakPointAngle?: number;
+  weakPointActive?: boolean;
+  weakPointIcd?: number;
 }
 
 export type PlayerHitStyle = "light" | "heavy" | "skill";
@@ -302,6 +325,17 @@ export interface ProjectileEntity {
   boomerangTime?: number;
   spawnHazardOnHit?: "moss_pool" | "volt_snare";
   hazardDamage?: number;
+  armorPenPct?: number;
+  pierceFalloff?: number;
+  weakPointBonusMult?: number;
+  critDmgPct?: number;
+  canMissCombo?: boolean;
+  isBolt?: boolean;
+  aoeRadius?: number;
+  aoeDmgMult?: number;
+  shatterMult?: number;
+  arrowColor?: string;
+  arrowTrailColor?: string;
 }
 
 export interface TurretEntity {

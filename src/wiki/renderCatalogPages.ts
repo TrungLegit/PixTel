@@ -7,7 +7,7 @@
  */
 
 export type WikiRarity = "common" | "uncommon" | "rare" | "epic" | "cursed" | "legendary";
-export type WikiClassId = "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tinker";
+export type WikiClassId = "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tinker" | "chroma_ranger";
 export type WikiLootSourceKind = "enemy" | "boss" | "chest" | "mine";
 
 export interface WikiStatBonus {
@@ -29,6 +29,10 @@ export interface WikiStatBonus {
   staminaCostPct?: number;
   poiseBreakPct?: number;
   skillCdPct?: number;
+  projDmgPct?: number;
+  projSpeedPct?: number;
+  rangePct?: number;
+  armorPenPct?: number;
 }
 
 export interface WikiObtainSource {
@@ -647,6 +651,10 @@ export function formatStatBonusList(stats: WikiStatBonus | null | undefined): st
   add(stats.maxStamina, "Thể Lực");
   add(stats.staminaCostPct, "% Tiêu Hao Lực");
   add(stats.poiseBreakPct, "% Phá Giáp Trắng");
+  add(stats.armorPenPct, "% Xuyên Giáp");
+  add(stats.projDmgPct, "% ST Đạn");
+  add(stats.projSpeedPct, "% Tốc Đạn");
+  add(stats.rangePct, "% Tầm Bắn");
   add(stats.skillCdPct, "% Hồi Chiêu [E]");
   return bits;
 }
@@ -694,6 +702,7 @@ const CLASS_LABEL_VI: Record<WikiClassId, string> = {
   chroma_mage: "Pháp Sư Sắc Độ",
   bit_rogue: "Sát Thủ Điểm Ảnh",
   pixel_tinker: "Kỹ Sư Mạch Sáng",
+  chroma_ranger: "Xạ Thủ Tinh Linh",
 };
 
 const SOURCE_KIND_LABEL_VI: Record<WikiLootSourceKind, string> = {

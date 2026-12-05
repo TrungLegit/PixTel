@@ -4,6 +4,7 @@ import { ITEMS, createItemInstance, pickRandomEquipByRarity } from "../data/item
 import { getMapSourceLootTable, rollMapSourceLoot } from "../data/lootTables";
 import { TILE_SIZE, WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "../data/worldConfig";
 import type {
+  BiomeId,
   CampDef,
   ClassId,
   ExpansionMapId,
@@ -492,6 +493,94 @@ export class WorldSpawner {
         }
       }
     }
+  }
+
+  /** Spawns a party-scaled raider for Co-op world activities (Hold Base / Capture Flag). */
+  spawnScriptedEnemy(
+    typeId: string,
+    x: number,
+    y: number,
+    homeX = x,
+    homeY = y,
+    biome: BiomeId = "meadow",
+    vfx: VfxManager | null = null
+  ): EnemyEntity | null {
+    const edef = ENEMIES[typeId];
+    if (!edef) return null;
+    const coopScale = computeCoopEnemyScale(this.coopPartySize);
+    const hp = Math.round(edef.maxHp * coopScale.hpMult);
+    const atk = Math.round(edef.atk * coopScale.atkMult);
+    const maxShield = Math.round((edef.bleachShield ?? 0) * coopScale.shieldMult);
+    const ent: EnemyEntity = {
+      uid: nextEntityUid(),
+      defId: edef.id,
+      campId: "coop_activity_wave",
+      biome,
+      x,
+      y,
+      homeX,
+      homeY,
+      vx: 0,
+      vy: 0,
+      facing: homeX >= x ? 1 : -1,
+      facingDir: "down",
+      radius: edef.radius,
+      hp,
+      maxHp: hp,
+      atk,
+      def: edef.def,
+      spd: edef.spd,
+      level: edef.level,
+      isBoss: false,
+      isWorldBoss: false,
+      state: "aggro",
+      patrolTargetX: homeX,
+      patrolTargetY: homeY,
+      patrolWait: 0.4,
+      aiTimer: 0.5,
+      specialTimer: 2.4,
+      phase: 1,
+      hitFlash: 0,
+      walkTime: 0,
+      animKind: "idle",
+      animTime: 0,
+      animDuration: 0.4,
+      animAngle: 0,
+      animImpactDone: false,
+      dashVx: 0,
+      dashVy: 0,
+      dashTime: 0,
+      guardTime: 0,
+      skillCycle: 0,
+      spawnAnimTime: vfx ? 0.52 : 0,
+      alertTimer: 0,
+      hurtTilt: 0,
+      element: null,
+      elementTime: 0,
+      reactionIcd: 0,
+      burnTime: 0,
+      burnTick: 0,
+      slowTime: 0,
+      poisonTime: 0,
+      poisonTick: 0,
+      rootTime: 0,
+      stunTime: 0,
+      vulnTime: 0,
+      critVulnTime: 0,
+      normalAmpTime: 0,
+      disruptTime: 0,
+      blightDecayTime: 0,
+      chromaSlowBonusTime: 0,
+      enrageBuffTime: 0,
+      bleachShield: maxShield,
+      maxBleachShield: maxShield,
+      totemChannelTimer: 0,
+    };
+    this.enemies.push(ent);
+    if (vfx) {
+      vfx.spawnPooled("portal-void", { x, y, layer: "back" });
+    }
+    return ent;
   }
 
   /** Called right after an enemy dies so camp chests unlock and respawn timers arm. */

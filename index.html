@@ -156,14 +156,18 @@
           <button id="game-chat-collapse" type="button" aria-label="Thu gọn chat">−</button>
         </div>
         <div class="game-chat-tabs" role="tablist">
-          <button type="button" data-chat-tab="world" class="active">Thế Giới</button>
+          <button type="button" data-chat-tab="all" class="active" title="Xem gộp toàn bộ kênh chat">Tổng</button>
+          <button type="button" data-chat-tab="world">Thế Giới</button>
           <button type="button" data-chat-tab="area">Khu Vực</button>
           <button type="button" data-chat-tab="party">Tổ Đội</button>
           <button type="button" data-chat-tab="guild">Bang Hội</button>
           <button type="button" data-chat-tab="whisper">Thì Thầm</button>
         </div>
         <div id="game-chat-messages" class="game-chat-messages" role="log" aria-live="polite"></div>
+        <div id="game-chat-quickbar" class="game-chat-quickbar hidden"></div>
         <form id="game-chat-form" class="game-chat-form">
+          <button id="btn-chat-emotes" class="chat-quick-toggle" type="button" title="Biểu cảm Emote [Y]">😊</button>
+          <button id="btn-chat-pings" class="chat-quick-toggle" type="button" title="Tín hiệu chiến thuật [T]">📍</button>
           <input id="game-chat-recipient" class="px-input hidden" maxlength="20" placeholder="Tên người nhận" autocomplete="off" />
           <input id="game-chat-input" class="px-input" maxlength="240" placeholder="Nhấn Enter để chat..." autocomplete="off" />
           <button class="px-btn sm primary" type="submit">GỬI</button>
@@ -248,6 +252,8 @@
           <div id="touch-joy-knob" class="touch-joy-knob"></div>
         </div>
         <button id="touch-btn-sprint" class="touch-sprint-pill" type="button">⚡ CHẠY</button>
+        <button id="touch-btn-autoaim" class="touch-autoaim-pill on" type="button">🎯 TỰ NGẮM</button>
+        <button id="touch-btn-reload" class="touch-reload-pill hidden" type="button">⟳ NẠP [R]</button>
       </div>
 
       <div id="touch-action-zone" class="touch-action-zone">
@@ -361,14 +367,14 @@
               id="home-name-input"
               class="home-name-input pixel-inset"
               type="text"
-              maxlength="16"
-              placeholder="Nhập tên chiến binh... (VD: Aetherion)"
+              maxlength="24"
+              placeholder="Nhập tên nhân vật... (VD: Aetherion)"
               autocomplete="off"
               spellcheck="false"
             />
-            <button id="btn-home-random-name" class="px-btn" type="button" title="Gợi ý tên 16-bit ngẫu nhiên">🎲 NGẪU NHIÊN</button>
+            <button id="btn-home-random-name" class="px-btn" type="button" title="Đặt tên ngẫu nhiên">🎲 NGẪU NHIÊN</button>
           </div>
-          <div id="home-name-hint" class="home-name-hint">Nhập tên anh hùng của bạn (1–16 ký tự), rồi chọn Class để bắt đầu!</div>
+          <div id="home-name-hint" class="home-name-hint">Nhập tên anh hùng của bạn (1–24 ký tự), rồi chọn Class để bắt đầu!</div>
         </div>
 
         <div class="home-account-panel pixel-panel">
@@ -652,6 +658,7 @@
                 <button id="btn-toggle-quicksell" class="px-btn sm warn" title="Tự chọn trước đồ khác Class và bấm chọn thêm đồ muốn bán rồi mới Xác Nhận">💰 BÁN</button>
               </div>
             </div>
+            <div id="inv-filter-bar" class="inv-filter-bar"></div>
             <div id="inv-autosell-bar" class="inv-autosell-bar"></div>
             <div id="inv-quicksell-bar" class="inv-quicksell-bar hidden"></div>
             <div class="inv-bag-scroll">

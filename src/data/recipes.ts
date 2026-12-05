@@ -551,6 +551,94 @@ export const FORGE_RECIPES: RecipeDef[] = [
     desc: "Đúc Tinh Bàn Bão Tố (Sử Thi T4) cho Pháp Sư Sắc Độ từ Hổ Phách, Thạch Anh & Bột Phong–Lôi.",
   },
 
+  // === CHẾ TẠO CUNG, NỎ & GIÁP XẠ THỦ TINH LINH ===
+  {
+    id: "rec_ranger_hood",
+    resultDefId: "hlm_ranger_hood",
+    goldCost: 75,
+    materials: [
+      { defId: "mat_glitch_core", qty: 3 },
+      { defId: "mat_iron_ore", qty: 2 },
+    ],
+    desc: "May Mũ Trùm Xạ Thủ Thảo Nguyên (T2) tăng tốc đánh & chí mạng.",
+  },
+  {
+    id: "rec_ranger_mantle",
+    resultDefId: "arm_ranger_mantle",
+    goldCost: 85,
+    materials: [
+      { defId: "mat_glitch_core", qty: 4 },
+      { defId: "mat_iron_ore", qty: 3 },
+    ],
+    desc: "May Áo Choàng Du Kích Tinh Linh (T2) tăng sát thương đạn & giảm hao thể lực.",
+  },
+  {
+    id: "rec_frost_longbow",
+    resultDefId: "wpn_frost_longbow",
+    goldCost: 130,
+    materials: [
+      { defId: "mat_quartz_shard", qty: 4 },
+      { defId: "mat_iron_ore", qty: 4 },
+      { defId: "mat_prism_shard", qty: 3 },
+    ],
+    desc: "Chế tạo Trường Cung Băng Thạch (T3) tầm xa xuyên mục tiêu.",
+  },
+  {
+    id: "rec_volt_repeating_crossbow",
+    resultDefId: "wpn_volt_repeating_crossbow",
+    goldCost: 135,
+    materials: [
+      { defId: "mat_quartz_shard", qty: 4 },
+      { defId: "mat_glitch_core", qty: 4 },
+      { defId: "mat_prism_shard", qty: 3 },
+    ],
+    desc: "Chế tạo Liên Nỏ Lôi Mạch (T3) băng 6 phát tốc độ cao.",
+  },
+  {
+    id: "rec_blaze_elem_bow",
+    resultDefId: "wpn_blaze_elem_bow",
+    goldCost: 245,
+    materials: [
+      { defId: "mat_amber_gem", qty: 5 },
+      { defId: "mat_quartz_shard", qty: 4 },
+      { defId: "mat_prism_shard", qty: 5 },
+    ],
+    desc: "Rèn Cung Nguyên Tố Hỏa Phách (T4) bùng nổ phản ứng 9 hệ.",
+  },
+  {
+    id: "rec_amber_heavy_crossbow",
+    resultDefId: "wpn_amber_heavy_crossbow",
+    goldCost: 255,
+    materials: [
+      { defId: "mat_amber_gem", qty: 5 },
+      { defId: "mat_iron_ore", qty: 8 },
+      { defId: "mat_prism_shard", qty: 5 },
+    ],
+    desc: "Đúc Trọng Nỏ Hổ Phách Phá Giáp (T4) xuyên 32% giáp & phá Giáp Trắng.",
+  },
+  {
+    id: "rec_prism_wind_bow",
+    resultDefId: "wpn_prism_wind_bow",
+    goldCost: 480,
+    materials: [
+      { defId: "mat_void_prism", qty: 4 },
+      { defId: "mat_amber_gem", qty: 6 },
+      { defId: "mat_prism_shard", qty: 12 },
+    ],
+    desc: "Chế tác Cung Phong Khúc Xạ Tối Thượng (T5 Huyền Thoại).",
+  },
+  {
+    id: "rec_deadeye_crossbow",
+    resultDefId: "wpn_deadeye_crossbow",
+    goldCost: 490,
+    materials: [
+      { defId: "mat_void_prism", qty: 4 },
+      { defId: "mat_amber_gem", qty: 6 },
+      { defId: "mat_quartz_shard", qty: 8 },
+    ],
+    desc: "Chế tác Thần Nỏ Tâm Điểm Nhật Thực (T5 Huyền Thoại).",
+  },
+
   // === CHẾ TẠO 4 CHÌA KHÓA RƯƠNG GACHA THEO MÙA (BIOME KEYS) ===
   ...GACHA_KEY_RECIPES,
   // === BẢN VẼ CỔ VẬT ẨN (CRAFT-ONLY) ===

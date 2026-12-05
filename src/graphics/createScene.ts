@@ -301,6 +301,12 @@ export class CreateSceneRenderer {
           this.spawnFx("melee/dagger-flurry", { x: 120, y: 72, palette: PAL.neon, seed: 33 });
         });
         cue(1, 0.85, () => this.spawnFx("impacts/crit-hit", { x: 130, y: 72, palette: PAL.gold, seed: 37 }));
+      } else if (this.classId === "chroma_ranger") {
+        cue(0, 0.0, () => {
+          this.spawnFx("melee/double-slash", { x: 112, y: 72, palette: PAL.heal, radius: 34, seed: 47 });
+          this.spawnFx("impacts/crit-hit", { x: 134, y: 70, palette: PAL.gold, seed: 49 });
+        });
+        cue(1, 0.75, () => this.spawnFx("pixtel/rainbow-burst", { x: 134, y: 70, seed: 53 }));
       } else {
         cue(0, 0.0, () => {
           this.spawnFx("lightning/zap-hit", { x: 130, y: 72, seed: 41 });
@@ -331,6 +337,14 @@ export class CreateSceneRenderer {
       cue(1, 0.85, () => {
         this.spawnFx("melee/double-slash", { x: 100, y: 72, palette: PAL.cyber, radius: 42, flip: true, seed: 61 });
         this.spawnFx("impacts/crit-hit", { x: 100, y: 72, palette: PAL.gold, seed: 63 });
+      });
+    } else if (this.classId === "chroma_ranger") {
+      cue(0, 0.0, () => {
+        this.spawnFx("pixtel/overdrive-aura", { x: 96, y: 80, seed: 89 });
+        this.spawnFx("impacts/crit-hit", { x: 132, y: 70, palette: PAL.gold, seed: 91 });
+      });
+      cue(1, 0.8, () => {
+        this.spawnFx("pixtel/rainbow-burst", { x: 132, y: 72, seed: 97 });
       });
     } else {
       cue(0, 0.0, () => {
@@ -405,14 +419,18 @@ export class CreateSceneRenderer {
             ? "cast_ult"
             : this.classId === "bit_rogue"
               ? "spin"
-              : "recoil_barrage"
+              : this.classId === "chroma_ranger"
+                ? "ranger_chromatic_hunt"
+                : "recoil_barrage"
         : this.classId === "prism_knight"
           ? "cleave"
           : this.classId === "chroma_mage"
             ? "cast_1"
             : this.classId === "bit_rogue"
               ? "dual_cross_slash"
-              : "shoot";
+              : this.classId === "chroma_ranger"
+                ? "bow_recurve_volley"
+                : "shoot";
 
     drawPixelfxHero(ctx, {
       classId: this.classId,

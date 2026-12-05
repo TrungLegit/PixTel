@@ -4,23 +4,23 @@
   "generatedFrom": {
     "mapDropsVersion": 1,
     "mapDropsSchemaVersion": 2,
-    "mapDropsRowCount": 1140,
+    "mapDropsRowCount": 1148,
     "mapDropsTableCount": 95
   },
   "stats": {
-    "itemCount": 164,
+    "itemCount": 185,
     "enemyCount": 27,
     "bossCount": 8,
     "mapCount": 10,
-    "classCount": 4,
-    "weaponSkillCount": 44,
+    "classCount": 5,
+    "weaponSkillCount": 54,
     "elementCount": 9,
     "reactionCount": 29,
-    "recipeCount": 59,
+    "recipeCount": 68,
     "questCount": 25,
     "loreTabletCount": 8,
     "trialShrineCount": 4,
-    "spoilerCount": 35
+    "spoilerCount": 37
   },
   "rarities": {
     "common": {
@@ -116,11 +116,14 @@
       "maxPieces": 4,
       "pieceIds": [
         "arm_meadow_mail",
+        "arm_ranger_mantle",
         "bts_meadow_strider",
         "chp_overclock",
         "hid_boss_warden_mantle",
         "hlm_meadow_crest",
+        "hlm_ranger_hood",
         "rng_breeze",
+        "wpn_emerald_recurve",
         "wpn_leaf_daggers",
         "wpn_meadow_edge",
         "wpn_meadow_wand",
@@ -140,10 +143,12 @@
       "pieceIds": [
         "arm_quartz_plate",
         "bts_quartz_greaves",
+        "bts_ranger_striders",
         "chp_prism_core",
         "hid_boss_prism_visor",
         "hlm_quartz_visor",
         "rng_quartz_eye",
+        "wpn_frost_longbow",
         "wpn_quartz_reaver",
         "hid_craft_aethel_crown"
       ],
@@ -159,12 +164,15 @@
       "maxPieces": 4,
       "pieceIds": [
         "arm_amber_aegis",
+        "arm_galeforce_brigandine",
         "bts_amber_treads",
         "hid_boss_null_treads",
         "hlm_amber_crown",
+        "hlm_deadeye_monocle",
         "rng_amber_heart",
         "wpn_amber_fury",
         "wpn_amber_staff",
+        "wpn_blaze_elem_bow",
         "wpn_magma_fangs",
         "wpn_thermal_repeater",
         "hid_craft_chroma_aegis"
@@ -181,9 +189,12 @@
       "maxPieces": 4,
       "pieceIds": [
         "arm_prism_mantle",
+        "bts_quickstep_greaves",
         "bts_void_walkers",
         "chp_eraser_zero",
+        "chp_piercing_sight",
         "hid_boss_eraser_edge",
+        "hid_craft_eclipse_crossbow",
         "hid_craft_eclipse_fangs",
         "hid_craft_nebula_staff",
         "hid_craft_nova_railgun",
@@ -192,6 +203,7 @@
         "rng_spectrum",
         "wpn_astral_scepter",
         "wpn_chroma_sovereign",
+        "wpn_prism_wind_bow",
         "wpn_quantum_blades",
         "wpn_singularity_cannon"
       ],
@@ -266,7 +278,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "town",
       "setId": "set_starter",
@@ -327,7 +340,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "town",
       "setId": "set_starter",
@@ -389,7 +403,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "town",
       "setId": "set_starter",
@@ -452,7 +467,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "town",
       "setId": "set_starter",
@@ -514,7 +530,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "town",
       "setId": "set_starter",
@@ -702,6 +719,79 @@
       "passiveName": null,
       "passiveDesc": null,
       "desc": "Trượng gỗ gắn tinh thể Lam thô dẫn truyền nguyên tố cơ bản.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "starter",
+          "label": "Rương Khởi Đầu [F] (Thị Trấn) & Nhiệm vụ Khởi Đầu Tay Không"
+        },
+        {
+          "kind": "quest",
+          "label": "Nhiệm vụ: Khởi Đầu Tay Không",
+          "questId": "q_intro_slime"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
+      "id": "wpn_oak_shortbow",
+      "name": "Đoản Cung Tân Binh",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "common",
+      "rarityLabel": "Thường",
+      "rarityColor": "#cbd5e1",
+      "iconColor": "#38e89e",
+      "tier": 1,
+      "tierBadge": "T1",
+      "tierLabel": "Tier I · Sơ Khai",
+      "tierColor": "#cfd8eb",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "town",
+      "setId": null,
+      "setName": null,
+      "weaponSkillId": "ws_quickstep_shot",
+      "weaponSkillSummary": {
+        "id": "ws_quickstep_shot",
+        "name": "Quickstep Phản Kích",
+        "element": "wind",
+        "elementName": "Gió",
+        "cooldown": 3.6,
+        "shortDesc": "Lướt né nhanh (0.22s bất tử) & cường hóa phát bắn kế +45% dmg"
+      },
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 12,
+      "buyPrice": 40,
+      "dismantleShards": 1,
+      "baseStats": {
+        "atk": 6,
+        "aspdPct": 12,
+        "critRate": 5,
+        "spd": 8,
+        "projSpeedPct": 5
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Cung Ngắn · Shortbow] Tốc bắn siêu nhanh, cơ động tối đa khi vừa di chuyển vừa bắn.",
       "lore": null,
       "obtainSources": [
         {
@@ -1533,10 +1623,31 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_ranger_hood",
+          "resultDefId": "hlm_ranger_hood",
+          "resultName": "Mũ Trùm Xạ Thủ Thảo Nguyên",
+          "qty": 3,
+          "isHidden": false
+        },
+        {
+          "recipeId": "rec_ranger_mantle",
+          "resultDefId": "arm_ranger_mantle",
+          "resultName": "Áo Choàng Du Kích Tinh Linh",
+          "qty": 4,
+          "isHidden": false
+        },
+        {
           "recipeId": "rec_void_scythe",
           "resultDefId": "wpn_void_scythe",
           "resultName": "Lưỡi Hái Hư Không",
           "qty": 8,
+          "isHidden": false
+        },
+        {
+          "recipeId": "rec_volt_repeating_crossbow",
+          "resultDefId": "wpn_volt_repeating_crossbow",
+          "resultName": "Liên Nỏ Lôi Mạch",
+          "qty": 4,
           "isHidden": false
         }
       ],
@@ -1936,6 +2047,13 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_amber_heavy_crossbow",
+          "resultDefId": "wpn_amber_heavy_crossbow",
+          "resultName": "Trọng Nỏ Hổ Phách Phá Giáp",
+          "qty": 8,
+          "isHidden": false
+        },
+        {
           "recipeId": "rec_amber_treads",
           "resultDefId": "bts_amber_treads",
           "resultName": "Giày Chiến Hổ Phách",
@@ -1947,6 +2065,13 @@
           "resultDefId": "acc_amulet_wind",
           "resultName": "Dây Chuyền Hơi Thở Gió",
           "qty": 3,
+          "isHidden": false
+        },
+        {
+          "recipeId": "rec_frost_longbow",
+          "resultDefId": "wpn_frost_longbow",
+          "resultName": "Trường Cung Băng Thạch",
+          "qty": 4,
           "isHidden": false
         },
         {
@@ -2013,6 +2138,20 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_ranger_hood",
+          "resultDefId": "hlm_ranger_hood",
+          "resultName": "Mũ Trùm Xạ Thủ Thảo Nguyên",
+          "qty": 2,
+          "isHidden": false
+        },
+        {
+          "recipeId": "rec_ranger_mantle",
+          "resultDefId": "arm_ranger_mantle",
+          "resultName": "Áo Choàng Du Kích Tinh Linh",
+          "qty": 3,
+          "isHidden": false
+        },
+        {
           "recipeId": "rec_thermal_repeater",
           "resultDefId": "wpn_thermal_repeater",
           "resultName": "Pháo Hổ Phách Nóng Chảy",
@@ -2064,7 +2203,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": "set_meadow",
@@ -2204,6 +2344,74 @@
       "spoilerReason": null
     },
     {
+      "id": "arm_ranger_mantle",
+      "name": "Áo Choàng Du Kích Tinh Linh",
+      "category": "equipment",
+      "slot": "armor",
+      "slotLabel": "Áo Giáp",
+      "rarity": "uncommon",
+      "rarityLabel": "Hiếm Nhẹ",
+      "rarityColor": "#4ade80",
+      "iconColor": "#38e89e",
+      "tier": 2,
+      "tierBadge": "T2",
+      "tierLabel": "Tier II · Thảo Nguyên",
+      "tierColor": "#44ee88",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "meadow",
+      "setId": "set_meadow",
+      "setName": "Thảo Nguyên Lục Bảo (T2)",
+      "weaponSkillId": null,
+      "weaponSkillSummary": null,
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 46,
+      "buyPrice": 138,
+      "dismantleShards": 3,
+      "baseStats": {
+        "def": 5,
+        "maxHp": 38,
+        "projDmgPct": 12,
+        "spd": 8,
+        "staminaCostPct": -10
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Xạ Thủ · Cơ Động] Áo choàng da thuộc tinh linh giảm hao thể lực né đòn và tăng sát thương tên.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "recipe",
+          "label": "Lò Rèn Lăng Kính (85G)",
+          "recipeId": "rec_ranger_mantle",
+          "goldCost": 85
+        },
+        {
+          "kind": "shop",
+          "label": "Cửa Tiệm Thương Nhân Mira (Thị Trấn)",
+          "goldCost": 138
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
       "id": "bts_meadow_strider",
       "name": "Giày Lướt Thảo Nguyên",
       "category": "equipment",
@@ -2222,7 +2430,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": "set_meadow",
@@ -2411,7 +2620,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": "set_meadow",
@@ -2677,7 +2887,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": "set_meadow",
@@ -2763,7 +2974,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": "set_meadow",
@@ -2880,6 +3092,74 @@
       "spoilerReason": null
     },
     {
+      "id": "hlm_ranger_hood",
+      "name": "Mũ Trùm Xạ Thủ Thảo Nguyên",
+      "category": "equipment",
+      "slot": "helmet",
+      "slotLabel": "Mũ",
+      "rarity": "uncommon",
+      "rarityLabel": "Hiếm Nhẹ",
+      "rarityColor": "#4ade80",
+      "iconColor": "#38e89e",
+      "tier": 2,
+      "tierBadge": "T2",
+      "tierLabel": "Tier II · Thảo Nguyên",
+      "tierColor": "#44ee88",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "meadow",
+      "setId": "set_meadow",
+      "setName": "Thảo Nguyên Lục Bảo (T2)",
+      "weaponSkillId": null,
+      "weaponSkillSummary": null,
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 42,
+      "buyPrice": 125,
+      "dismantleShards": 3,
+      "baseStats": {
+        "def": 3,
+        "maxHp": 22,
+        "aspdPct": 10,
+        "critRate": 5,
+        "spd": 5
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Xạ Thủ · Tốc Đánh] Mũ trùm vải nhẹ giúp tầm nhìn thoáng và tăng tốc độ kéo dây.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "recipe",
+          "label": "Lò Rèn Lăng Kính (75G)",
+          "recipeId": "rec_ranger_hood",
+          "goldCost": 75
+        },
+        {
+          "kind": "shop",
+          "label": "Cửa Tiệm Thương Nhân Mira (Thị Trấn)",
+          "goldCost": 125
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
       "id": "hm_moss_hood",
       "name": "Mũ Trùm Rêu Phong",
       "category": "equipment",
@@ -2898,7 +3178,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": "set_forest",
@@ -3015,7 +3296,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": "set_meadow",
@@ -3186,7 +3468,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": null,
@@ -3224,6 +3507,85 @@
           "kind": "gacha",
           "label": "RƯƠNG MÙA XUÂN THẢO NGUYÊN (Featured)",
           "bannerId": "banner_spring"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
+      "id": "wpn_emerald_recurve",
+      "name": "Cung Phản Khúc Lục Bảo",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "uncommon",
+      "rarityLabel": "Hiếm Nhẹ",
+      "rarityColor": "#4ade80",
+      "iconColor": "#44ee88",
+      "tier": 2,
+      "tierBadge": "T2",
+      "tierLabel": "Tier II · Thảo Nguyên",
+      "tierColor": "#44ee88",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "meadow",
+      "setId": "set_meadow",
+      "setName": "Thảo Nguyên Lục Bảo (T2)",
+      "weaponSkillId": "ws_volley_rain",
+      "weaponSkillSummary": {
+        "id": "ws_volley_rain",
+        "name": "Mưa Tên Tinh Linh (Volley)",
+        "element": "wind",
+        "elementName": "Gió",
+        "cooldown": 4.8,
+        "shortDesc": "Xả 5 mũi tên hình quạt kiểm soát vùng không cộng dồn quá lố"
+      },
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 48,
+      "buyPrice": 145,
+      "dismantleShards": 3,
+      "baseStats": {
+        "atk": 12,
+        "aspdPct": 10,
+        "critRate": 7,
+        "projDmgPct": 10,
+        "spd": 6
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Cung Phản Khúc · Recurve] Cân bằng tốc đánh & combo; đòn thứ 3 phóng kèm 2 mũi tên liên hoàn.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "gacha",
+          "label": "RƯƠNG MÙA XUÂN THẢO NGUYÊN",
+          "bannerId": "banner_spring"
+        },
+        {
+          "kind": "shop",
+          "label": "Cửa Tiệm Thương Nhân Mira (Thị Trấn)",
+          "goldCost": 145
+        },
+        {
+          "kind": "quest",
+          "label": "Nhiệm vụ: Thử Thách Đồng Cỏ Xám",
+          "questId": "sq_hunt_1"
         }
       ],
       "usedInRecipes": [],
@@ -3779,6 +4141,80 @@
           "kind": "quest",
           "label": "Nhiệm vụ: Thử Thách Đồng Cỏ Xám",
           "questId": "sq_hunt_1"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
+      "id": "wpn_scout_light_crossbow",
+      "name": "Nỏ Nhẹ Trinh Sát",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "uncommon",
+      "rarityLabel": "Hiếm Nhẹ",
+      "rarityColor": "#4ade80",
+      "iconColor": "#ffe066",
+      "tier": 2,
+      "tierBadge": "T2",
+      "tierLabel": "Tier II · Thảo Nguyên",
+      "tierColor": "#44ee88",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "meadow",
+      "setId": null,
+      "setName": null,
+      "weaponSkillId": "ws_rapid_bolts",
+      "weaponSkillSummary": {
+        "id": "ws_rapid_bolts",
+        "name": "Bước Nhảy Nỏ Nhanh",
+        "element": "volt",
+        "elementName": "Lôi",
+        "cooldown": 4.2,
+        "shortDesc": "Lùi bước bắn 2 phát nỏ liên hoàn & nạp đầy băng ngay lập tức"
+      },
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 52,
+      "buyPrice": 155,
+      "dismantleShards": 3,
+      "baseStats": {
+        "atk": 13,
+        "aspdPct": 8,
+        "critRate": 8,
+        "armorPenPct": 12,
+        "projSpeedPct": 12
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Nỏ Nhẹ · Light Crossbow] Băng 4 phát nạp nhanh [R], vận tốc tên cao & xuyên 14% DEF.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "gacha",
+          "label": "RƯƠNG MÙA XUÂN THẢO NGUYÊN",
+          "bannerId": "banner_spring"
+        },
+        {
+          "kind": "shop",
+          "label": "Cửa Tiệm Thương Nhân Mira (Thị Trấn)",
+          "goldCost": 155
         }
       ],
       "usedInRecipes": [],
@@ -6689,6 +7125,13 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_amber_heavy_crossbow",
+          "resultDefId": "wpn_amber_heavy_crossbow",
+          "resultName": "Trọng Nỏ Hổ Phách Phá Giáp",
+          "qty": 5,
+          "isHidden": false
+        },
+        {
           "recipeId": "rec_amber_staff",
           "resultDefId": "wpn_amber_staff",
           "resultName": "Trượng Hỏa Tinh Hổ Phách",
@@ -6738,6 +7181,13 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_blaze_elem_bow",
+          "resultDefId": "wpn_blaze_elem_bow",
+          "resultName": "Cung Nguyên Tố Hỏa Phách",
+          "qty": 5,
+          "isHidden": false
+        },
+        {
           "recipeId": "rec_charm_undying",
           "resultDefId": "charm_undying",
           "resultName": "Bùa Hộ Mệnh Bất Diệt",
@@ -6773,6 +7223,13 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_frost_longbow",
+          "resultDefId": "wpn_frost_longbow",
+          "resultName": "Trường Cung Băng Thạch",
+          "qty": 3,
+          "isHidden": false
+        },
+        {
           "recipeId": "rec_grimoire_arcane",
           "resultDefId": "acc_grimoire_arcane",
           "resultName": "Cổ Thư Tinh Tú Khúc Xạ",
@@ -6790,6 +7247,13 @@
           "recipeId": "rec_hid_craft_chroma_aegis",
           "resultDefId": "hid_craft_chroma_aegis",
           "resultName": "Thánh Giáp Hồi Sắc",
+          "qty": 10,
+          "isHidden": true
+        },
+        {
+          "recipeId": "rec_hid_craft_eclipse_crossbow",
+          "resultDefId": "hid_craft_eclipse_crossbow",
+          "resultName": "Nỏ Nhật Thực Đoạt Mệnh",
           "qty": 10,
           "isHidden": true
         },
@@ -6871,6 +7335,13 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_prism_wind_bow",
+          "resultDefId": "wpn_prism_wind_bow",
+          "resultName": "Cung Phong Khúc Xạ Tối Thượng",
+          "qty": 12,
+          "isHidden": false
+        },
+        {
           "recipeId": "rec_quake_maul",
           "resultDefId": "wpn_quake_maul",
           "resultName": "Cự Chùy Địa Chấn",
@@ -6917,6 +7388,13 @@
           "resultDefId": "bts_void_walkers",
           "resultName": "Hài Đạp Hư Vô",
           "qty": 8,
+          "isHidden": false
+        },
+        {
+          "recipeId": "rec_volt_repeating_crossbow",
+          "resultDefId": "wpn_volt_repeating_crossbow",
+          "resultName": "Liên Nỏ Lôi Mạch",
+          "qty": 3,
           "isHidden": false
         },
         {
@@ -7140,7 +7618,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": "set_forge",
@@ -7311,7 +7790,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": null,
@@ -7422,7 +7902,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": null,
@@ -7492,7 +7973,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": "set_forest",
@@ -7581,7 +8063,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": "set_quartz",
@@ -7847,7 +8330,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": "set_quartz",
@@ -7953,6 +8437,68 @@
       "spoilerReason": null
     },
     {
+      "id": "bts_ranger_striders",
+      "name": "Ủng Săn Đêm Gió Thoảng",
+      "category": "equipment",
+      "slot": "boots",
+      "slotLabel": "Giày",
+      "rarity": "rare",
+      "rarityLabel": "Quý Hiếm",
+      "rarityColor": "#60a5fa",
+      "iconColor": "#5ef2ff",
+      "tier": 3,
+      "tierBadge": "T3",
+      "tierLabel": "Tier III · Thạch Anh",
+      "tierColor": "#38b6ff",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "quartz",
+      "setId": "set_quartz",
+      "setName": "Tinh Thể Thạch Anh (T3)",
+      "weaponSkillId": null,
+      "weaponSkillSummary": null,
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 96,
+      "buyPrice": null,
+      "dismantleShards": 5,
+      "baseStats": {
+        "def": 4,
+        "maxHp": 28,
+        "spd": 18,
+        "aspdPct": 8,
+        "maxStamina": 14,
+        "staminaCostPct": -12
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Xạ Thủ · Kite] Ủng chạy bộ nhẹ giúp Xạ Thủ thả diều mượt mà và giữ Chuỗi Chính Xác.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "drop",
+          "label": "Rơi ngẫu nhiên theo Phẩm Chất từ Quái / Rương / Lò Rèn Vận Mệnh"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
       "id": "chp_prism_core",
       "name": "Pix-Chip Lõi Quang",
       "category": "equipment",
@@ -7971,7 +8517,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": "set_quartz",
@@ -8078,6 +8625,67 @@
       "spoilerReason": null
     },
     {
+      "id": "chp_quiver_feather",
+      "name": "Ống Tên Lông Vũ Sắc Độ",
+      "category": "equipment",
+      "slot": "accessory",
+      "slotLabel": "Phụ Kiện",
+      "rarity": "rare",
+      "rarityLabel": "Quý Hiếm",
+      "rarityColor": "#60a5fa",
+      "iconColor": "#ffe066",
+      "tier": 3,
+      "tierBadge": "T3",
+      "tierLabel": "Tier III · Thạch Anh",
+      "tierColor": "#38b6ff",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "quartz",
+      "setId": null,
+      "setName": null,
+      "weaponSkillId": null,
+      "weaponSkillSummary": null,
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 112,
+      "buyPrice": null,
+      "dismantleShards": 6,
+      "baseStats": {
+        "atk": 7,
+        "aspdPct": 16,
+        "projDmgPct": 14,
+        "projSpeedPct": 20,
+        "rangePct": 14
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Phụ Kiện Xạ Thủ] Tăng tốc độ bay của mũi tên, tầm bắn và tốc độ ra đòn liên hoàn.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "drop",
+          "label": "Rơi ngẫu nhiên theo Phẩm Chất từ Quái / Rương / Lò Rèn Vận Mệnh"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
       "id": "ev_prism_lantern",
       "name": "Đèn Lồng Lăng Kính",
       "category": "equipment",
@@ -8096,7 +8704,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "town",
       "setId": null,
@@ -8160,7 +8769,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": null,
@@ -8363,7 +8973,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": null,
@@ -9025,7 +9636,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": "set_quartz",
@@ -9111,7 +9723,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": "set_quartz",
@@ -9330,7 +9943,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": "set_forge",
@@ -9501,7 +10115,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": "set_quartz",
@@ -9655,7 +10270,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": null,
@@ -10185,6 +10801,87 @@
           "requiresRestoredBiome": false,
           "minPlayerLevel": 6,
           "pityPoolId": "pity_marsh_boss"
+        },
+        {
+          "kind": "gacha",
+          "label": "RƯƠNG MÙA ĐÔNG PHA LÊ",
+          "bannerId": "banner_winter"
+        },
+        {
+          "kind": "quest",
+          "label": "Nhiệm vụ: Thợ Săn Rừng Pha Lê",
+          "questId": "sq_hunt_2"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
+      "id": "wpn_frost_longbow",
+      "name": "Trường Cung Băng Thạch",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "rare",
+      "rarityLabel": "Quý Hiếm",
+      "rarityColor": "#60a5fa",
+      "iconColor": "#5ef2ff",
+      "tier": 3,
+      "tierBadge": "T3",
+      "tierLabel": "Tier III · Thạch Anh",
+      "tierColor": "#38b6ff",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "quartz",
+      "setId": "set_quartz",
+      "setName": "Tinh Thể Thạch Anh (T3)",
+      "weaponSkillId": "ws_piercing_shot",
+      "weaponSkillSummary": {
+        "id": "ws_piercing_shot",
+        "name": "Tên Xuyên Thấu",
+        "element": "prism",
+        "elementName": "Lăng Kính",
+        "cooldown": 4.4,
+        "shortDesc": "Bắn mũi tên năng lượng xuyên nhiều mục tiêu (giảm dần sau mỗi địch)"
+      },
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 115,
+      "buyPrice": 310,
+      "dismantleShards": 6,
+      "baseStats": {
+        "atk": 20,
+        "critRate": 12,
+        "critDmgPct": 26,
+        "rangePct": 18,
+        "armorPenPct": 14,
+        "elementBonus": 10
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Trường Cung · Longbow] Tầm bắn siêu xa 295px, xuyên 1 mục tiêu, +Crit & +Crit DMG.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "recipe",
+          "label": "Lò Rèn Lăng Kính (130G)",
+          "recipeId": "rec_frost_longbow",
+          "goldCost": 130
         },
         {
           "kind": "gacha",
@@ -10770,6 +11467,81 @@
           "label": "Lò Rèn Lăng Kính (110G)",
           "recipeId": "rec_quartz_reaver",
           "goldCost": 110
+        },
+        {
+          "kind": "gacha",
+          "label": "RƯƠNG MÙA ĐÔNG PHA LÊ",
+          "bannerId": "banner_winter"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
+      "id": "wpn_volt_repeating_crossbow",
+      "name": "Liên Nỏ Lôi Mạch",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "rare",
+      "rarityLabel": "Quý Hiếm",
+      "rarityColor": "#60a5fa",
+      "iconColor": "#4be8ff",
+      "tier": 3,
+      "tierBadge": "T3",
+      "tierLabel": "Tier III · Thạch Anh",
+      "tierColor": "#38b6ff",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "quartz",
+      "setId": null,
+      "setName": null,
+      "weaponSkillId": "ws_repeater_salvo",
+      "weaponSkillSummary": {
+        "id": "ws_repeater_salvo",
+        "name": "Liên Hoàn Băng Nỏ",
+        "element": "volt",
+        "elementName": "Lôi",
+        "cooldown": 4.6,
+        "shortDesc": "Xả nhanh 4 phát tên liên thanh theo đường ngắm + nạp băng tức thì"
+      },
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 122,
+      "buyPrice": 325,
+      "dismantleShards": 6,
+      "baseStats": {
+        "atk": 18,
+        "aspdPct": 22,
+        "critRate": 9,
+        "projDmgPct": 14,
+        "elementBonus": 10
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Liên Nỏ · Repeating] Băng 6 phát xả cặp tia Lôi liên hoàn, dễ tích Chuỗi Chính Xác.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "recipe",
+          "label": "Lò Rèn Lăng Kính (135G)",
+          "recipeId": "rec_volt_repeating_crossbow",
+          "goldCost": 135
         },
         {
           "kind": "gacha",
@@ -15006,6 +15778,27 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_blaze_elem_bow",
+          "resultDefId": "wpn_blaze_elem_bow",
+          "resultName": "Cung Nguyên Tố Hỏa Phách",
+          "qty": 4,
+          "isHidden": false
+        },
+        {
+          "recipeId": "rec_deadeye_crossbow",
+          "resultDefId": "wpn_deadeye_crossbow",
+          "resultName": "Thần Nỏ Tâm Điểm Nhật Thực",
+          "qty": 8,
+          "isHidden": false
+        },
+        {
+          "recipeId": "rec_frost_longbow",
+          "resultDefId": "wpn_frost_longbow",
+          "resultName": "Trường Cung Băng Thạch",
+          "qty": 4,
+          "isHidden": false
+        },
+        {
           "recipeId": "rec_grimoire_arcane",
           "resultDefId": "acc_grimoire_arcane",
           "resultName": "Cổ Thư Tinh Tú Khúc Xạ",
@@ -15073,6 +15866,13 @@
           "resultDefId": "wpn_singularity_cannon",
           "resultName": "Pháo Hạt Kỳ Dị",
           "qty": 8,
+          "isHidden": false
+        },
+        {
+          "recipeId": "rec_volt_repeating_crossbow",
+          "resultDefId": "wpn_volt_repeating_crossbow",
+          "resultName": "Liên Nỏ Lôi Mạch",
+          "qty": 4,
           "isHidden": false
         },
         {
@@ -15385,6 +16185,13 @@
       ],
       "usedInRecipes": [
         {
+          "recipeId": "rec_hid_craft_eclipse_crossbow",
+          "resultDefId": "hid_craft_eclipse_crossbow",
+          "resultName": "Nỏ Nhật Thực Đoạt Mệnh",
+          "qty": 1,
+          "isHidden": true
+        },
+        {
           "recipeId": "rec_hid_craft_nova_railgun",
           "resultDefId": "hid_craft_nova_railgun",
           "resultName": "Pháo Từ Trường Tân Tinh",
@@ -15436,7 +16243,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": null,
@@ -15565,7 +16373,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": null,
@@ -15671,7 +16480,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": null,
@@ -15759,7 +16569,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": "set_eclipse",
@@ -15902,7 +16713,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": "set_amber",
@@ -16188,6 +17000,68 @@
       "spoilerReason": null
     },
     {
+      "id": "arm_galeforce_brigandine",
+      "name": "Giáp Vảy Bão Tố Xạ Thủ",
+      "category": "equipment",
+      "slot": "armor",
+      "slotLabel": "Áo Giáp",
+      "rarity": "epic",
+      "rarityLabel": "Sử Thi",
+      "rarityColor": "#c084fc",
+      "iconColor": "#4be8ff",
+      "tier": 4,
+      "tierBadge": "T4",
+      "tierLabel": "Tier IV · Hổ Phách",
+      "tierColor": "#c266ff",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "amber",
+      "setId": "set_amber",
+      "setName": "Dung Nham Hổ Phách (T4)",
+      "weaponSkillId": null,
+      "weaponSkillSummary": null,
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 235,
+      "buyPrice": null,
+      "dismantleShards": 12,
+      "baseStats": {
+        "def": 12,
+        "maxHp": 96,
+        "aspdPct": 16,
+        "armorPenPct": 18,
+        "elementBonus": 14,
+        "spd": 8
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Xạ Thủ · Xuyên Giáp] Giáp nhẹ kết hợp vảy tinh thể cường hóa Tốc Đánh, Xuyên Giáp & Element.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "drop",
+          "label": "Rơi ngẫu nhiên theo Phẩm Chất từ Quái / Rương / Lò Rèn Vận Mệnh"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
       "id": "b1_arm_crimson_ward",
       "name": "Huyết Giáp Cuồng Huyết",
       "category": "equipment",
@@ -16206,7 +17080,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": null,
@@ -16461,7 +17336,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": "set_amber",
@@ -16698,7 +17574,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": null,
@@ -16836,7 +17713,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "town",
       "setId": null,
@@ -16899,7 +17777,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": null,
@@ -17138,7 +18017,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": null,
@@ -17377,7 +18257,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": null,
@@ -17653,7 +18534,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": null,
@@ -17866,6 +18748,243 @@
           "requiresRestoredBiome": false,
           "minPlayerLevel": 12,
           "pityPoolId": "pity_volcano_boss"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
+      "id": "exo_chroma_gale_bow",
+      "name": "Đoản Cung Cuồng Phong Sắc Độ",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "epic",
+      "rarityLabel": "Sử Thi",
+      "rarityColor": "#c084fc",
+      "iconColor": "#38e89e",
+      "tier": 4,
+      "tierBadge": "T4",
+      "tierLabel": "Tier IV · Hổ Phách",
+      "tierColor": "#c266ff",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "quartz",
+      "setId": null,
+      "setName": null,
+      "weaponSkillId": "ws_prism_quiver",
+      "weaponSkillSummary": {
+        "id": "ws_prism_quiver",
+        "name": "Ống Tên Lăng Kính",
+        "element": "prism",
+        "elementName": "Lăng Kính",
+        "cooldown": 5.2,
+        "shortDesc": "Bắn 5 mũi tên Prism truy kích & tăng +30% Tốc Đánh 4.0s"
+      },
+      "exoticModId": null,
+      "isExotic": true,
+      "dropOnly": true,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 310,
+      "buyPrice": null,
+      "dismantleShards": 14,
+      "baseStats": {
+        "atk": 26,
+        "aspdPct": 28,
+        "critRate": 14,
+        "spd": 14,
+        "projDmgPct": 16,
+        "projSpeedPct": 16
+      },
+      "passiveName": null,
+      "passiveDesc": "Kỹ năng [E] Ống Tên Lăng Kính: Xả 5 tên xuyên đích +30% Tốc Đánh 4.0s.",
+      "desc": "[Độc Lạ · Rơi Quái/Boss] Đoản cung gió xoáy cực nhẹ giúp vừa chạy vừa bắn gần như không giảm tốc độ.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "drop",
+          "label": "RỪNG THẠCH ANH — Nhện Tinh Thể Tụ Điện",
+          "mapId": "quartz",
+          "mapName": "RỪNG THẠCH ANH",
+          "sourceKind": "enemy",
+          "enemyId": "prism_arachnid",
+          "enemyName": "Nhện Tinh Thể Tụ Điện",
+          "chance": 0.025,
+          "guaranteed": false,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false,
+          "minPlayerLevel": 5,
+          "pityPoolId": "pity_quartz_enemy"
+        },
+        {
+          "kind": "drop",
+          "label": "PHẾ TÍCH VÔ SẮC — Phán Quan Thời Không (Boss Phụ)",
+          "mapId": "ruins",
+          "mapName": "PHẾ TÍCH VÔ SẮC",
+          "sourceKind": "enemy",
+          "enemyId": "chrono_arbiter",
+          "enemyName": "Phán Quan Thời Không (Boss Phụ)",
+          "chance": 0.09,
+          "guaranteed": false,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false,
+          "minPlayerLevel": 15,
+          "pityPoolId": "pity_ruins_enemy"
+        },
+        {
+          "kind": "drop",
+          "label": "Bí Cảnh Đền Thờ Vô Sắc — Phán Quan Thời Không (Boss Phụ)",
+          "mapId": "dungeon_sanctum",
+          "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+          "sourceKind": "enemy",
+          "enemyId": "chrono_arbiter",
+          "enemyName": "Phán Quan Thời Không (Boss Phụ)",
+          "chance": 0.09,
+          "guaranteed": false,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false,
+          "minPlayerLevel": 10,
+          "pityPoolId": "pity_dungeon_sanctum_enemy"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
+      "id": "exo_piercing_arbalest",
+      "name": "Nỏ Bắn Tỉa Tinh Thạch",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "epic",
+      "rarityLabel": "Sử Thi",
+      "rarityColor": "#c084fc",
+      "iconColor": "#ff66c4",
+      "tier": 4,
+      "tierBadge": "T4",
+      "tierLabel": "Tier IV · Hổ Phách",
+      "tierColor": "#c266ff",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "amber",
+      "setId": null,
+      "setName": null,
+      "weaponSkillId": "ws_deadeye_snipe",
+      "weaponSkillSummary": {
+        "id": "ws_deadeye_snipe",
+        "name": "Phát Bắn Bách Phát Bách Trúng",
+        "element": "prism",
+        "elementName": "Lăng Kính",
+        "cooldown": 5.8,
+        "shortDesc": "Tập trung bắn tỉa (+45% Crit, +60% Crit DMG) tầm siêu xa"
+      },
+      "exoticModId": null,
+      "isExotic": true,
+      "dropOnly": true,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 330,
+      "buyPrice": null,
+      "dismantleShards": 14,
+      "baseStats": {
+        "atk": 34,
+        "critRate": 20,
+        "critDmgPct": 48,
+        "armorPenPct": 26,
+        "rangePct": 18
+      },
+      "passiveName": null,
+      "passiveDesc": "Kỹ năng [E] Bách Phát Bách Trúng: +45% Crit & +60% Crit DMG khi nhắm Điểm Yếu.",
+      "desc": "[Độc Lạ · Rơi Quái/Boss] Nỏ quang học cân chỉnh bằng tinh thể giúp phát bắn chí mạng xuyên thấu mọi phòng ngự.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "drop",
+          "label": "HẦM MỎ HỔ PHÁCH — Lư Hỏa Hổ Phách",
+          "mapId": "amber",
+          "mapName": "HẦM MỎ HỔ PHÁCH",
+          "sourceKind": "enemy",
+          "enemyId": "amber_crucible",
+          "enemyName": "Lư Hỏa Hổ Phách",
+          "chance": 0.025,
+          "guaranteed": false,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false,
+          "minPlayerLevel": 10,
+          "pityPoolId": "pity_amber_enemy"
+        },
+        {
+          "kind": "drop",
+          "label": "PHẾ TÍCH VÔ SẮC — Phán Quan Thời Không (Boss Phụ)",
+          "mapId": "ruins",
+          "mapName": "PHẾ TÍCH VÔ SẮC",
+          "sourceKind": "enemy",
+          "enemyId": "chrono_arbiter",
+          "enemyName": "Phán Quan Thời Không (Boss Phụ)",
+          "chance": 0.09,
+          "guaranteed": false,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false,
+          "minPlayerLevel": 15,
+          "pityPoolId": "pity_ruins_enemy"
+        },
+        {
+          "kind": "drop",
+          "label": "Bí Cảnh Đền Thờ Vô Sắc — Phán Quan Thời Không (Boss Phụ)",
+          "mapId": "dungeon_sanctum",
+          "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+          "sourceKind": "enemy",
+          "enemyId": "chrono_arbiter",
+          "enemyName": "Phán Quan Thời Không (Boss Phụ)",
+          "chance": 0.09,
+          "guaranteed": false,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false,
+          "minPlayerLevel": 10,
+          "pityPoolId": "pity_dungeon_sanctum_enemy"
         }
       ],
       "usedInRecipes": [],
@@ -18548,7 +19667,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": "set_amber",
@@ -18634,7 +19754,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "quartz",
       "setId": "set_quartz",
@@ -18701,7 +19822,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "meadow",
       "setId": "set_meadow",
@@ -18769,7 +19891,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": "set_amber",
@@ -19055,6 +20178,67 @@
       "spoilerReason": null
     },
     {
+      "id": "hlm_deadeye_monocle",
+      "name": "Kính Nhắm Bách Phát Tinh Thể",
+      "category": "equipment",
+      "slot": "helmet",
+      "slotLabel": "Mũ",
+      "rarity": "epic",
+      "rarityLabel": "Sử Thi",
+      "rarityColor": "#c084fc",
+      "iconColor": "#ff66c4",
+      "tier": 4,
+      "tierBadge": "T4",
+      "tierLabel": "Tier IV · Hổ Phách",
+      "tierColor": "#c266ff",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "amber",
+      "setId": "set_amber",
+      "setName": "Dung Nham Hổ Phách (T4)",
+      "weaponSkillId": null,
+      "weaponSkillSummary": null,
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 215,
+      "buyPrice": null,
+      "dismantleShards": 11,
+      "baseStats": {
+        "def": 7,
+        "maxHp": 62,
+        "critRate": 15,
+        "critDmgPct": 36,
+        "rangePct": 12
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Xạ Thủ · Chí Mạng] Thấu kính đo điểm yếu nâng vọt Tỉ Lệ & Sát Thương Chí Mạng.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "drop",
+          "label": "Rơi ngẫu nhiên theo Phẩm Chất từ Quái / Rương / Lò Rèn Vận Mệnh"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
       "id": "rng_amber_heart",
       "name": "Nhẫn Tâm Hổ Phách",
       "category": "equipment",
@@ -19073,7 +20257,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": "set_amber",
@@ -19323,7 +20508,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": null,
@@ -20052,6 +21238,81 @@
       "spoilerReason": null
     },
     {
+      "id": "wpn_amber_heavy_crossbow",
+      "name": "Trọng Nỏ Hổ Phách Phá Giáp",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "epic",
+      "rarityLabel": "Sử Thi",
+      "rarityColor": "#c084fc",
+      "iconColor": "#ff9933",
+      "tier": 4,
+      "tierBadge": "T4",
+      "tierLabel": "Tier IV · Hổ Phách",
+      "tierColor": "#c266ff",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "amber",
+      "setId": null,
+      "setName": null,
+      "weaponSkillId": "ws_siege_bolt",
+      "weaponSkillSummary": {
+        "id": "ws_siege_bolt",
+        "name": "Xuyên Giáp Trọng Nỏ",
+        "element": "quake",
+        "elementName": "Chấn Động",
+        "cooldown": 5.4,
+        "shortDesc": "Bắn nỏ hạng nặng xuyên 60% giáp & phá mạnh Giáp Trắng"
+      },
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 255,
+      "buyPrice": null,
+      "dismantleShards": 12,
+      "baseStats": {
+        "atk": 33,
+        "critRate": 11,
+        "critDmgPct": 24,
+        "armorPenPct": 30,
+        "poiseBreakPct": 24
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Trọng Nỏ · Heavy Crossbow] Bắn chậm nhưng xuyên tới 2 mục tiêu, bỏ qua 32% DEF & phá Giáp Trắng Boss.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "recipe",
+          "label": "Lò Rèn Lăng Kính (255G)",
+          "recipeId": "rec_amber_heavy_crossbow",
+          "goldCost": 255
+        },
+        {
+          "kind": "gacha",
+          "label": "RƯƠNG MÙA HẠ NHAM THẠCH",
+          "bannerId": "banner_summer"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
       "id": "wpn_amber_staff",
       "name": "Trượng Hỏa Tinh Hổ Phách",
       "category": "equipment",
@@ -20274,6 +21535,91 @@
           "label": "Lò Rèn Lăng Kính (240G)",
           "recipeId": "rec_amber_staff",
           "goldCost": 240
+        },
+        {
+          "kind": "gacha",
+          "label": "RƯƠNG MÙA HẠ NHAM THẠCH",
+          "bannerId": "banner_summer"
+        },
+        {
+          "kind": "quest",
+          "label": "Nhiệm vụ: Cơn Thịnh Nộ Của Cùng Kỳ Hổ Phách",
+          "questId": "q_amber_boss"
+        },
+        {
+          "kind": "quest",
+          "label": "Nhiệm vụ: Khảo Nghiệm Dũng Sĩ Hổ Phách",
+          "questId": "sq_hunt_3"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
+      "id": "wpn_blaze_elem_bow",
+      "name": "Cung Nguyên Tố Hỏa Phách",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "epic",
+      "rarityLabel": "Sử Thi",
+      "rarityColor": "#c084fc",
+      "iconColor": "#ff7b54",
+      "tier": 4,
+      "tierBadge": "T4",
+      "tierLabel": "Tier IV · Hổ Phách",
+      "tierColor": "#c266ff",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "amber",
+      "setId": "set_amber",
+      "setName": "Dung Nham Hổ Phách (T4)",
+      "weaponSkillId": "ws_elemental_arrow",
+      "weaponSkillSummary": {
+        "id": "ws_elemental_arrow",
+        "name": "Mũi Tên Nguyên Tố",
+        "element": "fire",
+        "elementName": "Hỏa",
+        "cooldown": 4.5,
+        "shortDesc": "Bắn mũi tên bùng nổ nguyên tố 9 hệ khi va chạm"
+      },
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 245,
+      "buyPrice": null,
+      "dismantleShards": 12,
+      "baseStats": {
+        "atk": 27,
+        "aspdPct": 14,
+        "critRate": 12,
+        "elementBonus": 24,
+        "projDmgPct": 16
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Cung Nguyên Tố · Elemental Bow] Mũi tên mang Hỏa Ấn kích hoạt mạnh mẽ Phản Ứng 9 Hệ.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "recipe",
+          "label": "Lò Rèn Lăng Kính (245G)",
+          "recipeId": "rec_blaze_elem_bow",
+          "goldCost": 245
         },
         {
           "kind": "gacha",
@@ -23504,6 +24850,13 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_amber_heavy_crossbow",
+          "resultDefId": "wpn_amber_heavy_crossbow",
+          "resultName": "Trọng Nỏ Hổ Phách Phá Giáp",
+          "qty": 5,
+          "isHidden": false
+        },
+        {
           "recipeId": "rec_amber_ring",
           "resultDefId": "rng_amber_heart",
           "resultName": "Nhẫn Tâm Hổ Phách",
@@ -23546,9 +24899,23 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_blaze_elem_bow",
+          "resultDefId": "wpn_blaze_elem_bow",
+          "resultName": "Cung Nguyên Tố Hỏa Phách",
+          "qty": 5,
+          "isHidden": false
+        },
+        {
           "recipeId": "rec_chroma_sovereign",
           "resultDefId": "wpn_chroma_sovereign",
           "resultName": "Thần Khí Thất Sắc",
+          "qty": 6,
+          "isHidden": false
+        },
+        {
+          "recipeId": "rec_deadeye_crossbow",
+          "resultDefId": "wpn_deadeye_crossbow",
+          "resultName": "Thần Nỏ Tâm Điểm Nhật Thực",
           "qty": 6,
           "isHidden": false
         },
@@ -23613,6 +24980,13 @@
           "resultDefId": "arm_prism_mantle",
           "resultName": "Thánh Giáp Lăng Kính",
           "qty": 5,
+          "isHidden": false
+        },
+        {
+          "recipeId": "rec_prism_wind_bow",
+          "resultDefId": "wpn_prism_wind_bow",
+          "resultName": "Cung Phong Khúc Xạ Tối Thượng",
+          "qty": 6,
           "isHidden": false
         },
         {
@@ -25379,7 +26753,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": null,
@@ -25558,7 +26933,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": null,
@@ -25622,7 +26998,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": "set_sovereign",
@@ -25908,6 +27285,107 @@
       "spoilerReason": null
     },
     {
+      "id": "b1_wpn_chrono_bow",
+      "name": "Trường Cung Thời Không",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "legendary",
+      "rarityLabel": "Huyền Thoại",
+      "rarityColor": "#facc15",
+      "iconColor": "#66eeff",
+      "tier": 5,
+      "tierBadge": "T5",
+      "tierLabel": "Tier V · Huyền Thoại",
+      "tierColor": "#ff9922",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "ruins",
+      "setId": null,
+      "setName": null,
+      "weaponSkillId": "ws_piercing_shot",
+      "weaponSkillSummary": {
+        "id": "ws_piercing_shot",
+        "name": "Tên Xuyên Thấu",
+        "element": "prism",
+        "elementName": "Lăng Kính",
+        "cooldown": 4.4,
+        "shortDesc": "Bắn mũi tên năng lượng xuyên nhiều mục tiêu (giảm dần sau mỗi địch)"
+      },
+      "exoticModId": null,
+      "isExotic": true,
+      "dropOnly": true,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 495,
+      "buyPrice": null,
+      "dismantleShards": 20,
+      "baseStats": {
+        "atk": 39,
+        "aspdPct": 12,
+        "critRate": 18,
+        "critDmgPct": 40,
+        "armorPenPct": 22,
+        "rangePct": 22
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Huyền Thoại · Rơi Boss Mở Rộng] Trường cung thời gian bắn mũi tên Băng xuyên thấu 2 tầng giáp.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "drop",
+          "label": "PHẾ TÍCH VÔ SẮC — Phán Quan Thời Không (Boss Phụ)",
+          "mapId": "ruins",
+          "mapName": "PHẾ TÍCH VÔ SẮC",
+          "sourceKind": "enemy",
+          "enemyId": "chrono_arbiter",
+          "enemyName": "Phán Quan Thời Không (Boss Phụ)",
+          "chance": 0.12,
+          "guaranteed": false,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 2,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false,
+          "minPlayerLevel": 15,
+          "pityPoolId": "pity_ruins_enemy"
+        },
+        {
+          "kind": "drop",
+          "label": "Bí Cảnh Đền Thờ Vô Sắc — Phán Quan Thời Không (Boss Phụ)",
+          "mapId": "dungeon_sanctum",
+          "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+          "sourceKind": "enemy",
+          "enemyId": "chrono_arbiter",
+          "enemyName": "Phán Quan Thời Không (Boss Phụ)",
+          "chance": 0.12,
+          "guaranteed": false,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 2,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false,
+          "minPlayerLevel": 10,
+          "pityPoolId": "pity_dungeon_sanctum_enemy"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
       "id": "b1_wpn_chrono_disruptor",
       "name": "Pháo Phá Vỡ Thời Không",
       "category": "equipment",
@@ -26062,6 +27540,68 @@
       "spoilerReason": null
     },
     {
+      "id": "bts_quickstep_greaves",
+      "name": "Ủng Quickstep Bạch Quang",
+      "category": "equipment",
+      "slot": "boots",
+      "slotLabel": "Giày",
+      "rarity": "legendary",
+      "rarityLabel": "Huyền Thoại",
+      "rarityColor": "#facc15",
+      "iconColor": "#ffe066",
+      "tier": 5,
+      "tierBadge": "T5",
+      "tierLabel": "Tier V · Huyền Thoại",
+      "tierColor": "#ff9922",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "ruins",
+      "setId": "set_sovereign",
+      "setName": "Quang Phổ Vô Sắc (T5)",
+      "weaponSkillId": null,
+      "weaponSkillSummary": null,
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 410,
+      "buyPrice": null,
+      "dismantleShards": 18,
+      "baseStats": {
+        "def": 9,
+        "maxHp": 74,
+        "spd": 26,
+        "aspdPct": 14,
+        "skillCdPct": -14,
+        "staminaCostPct": -20
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Huyền Thoại · Kite] Giảm sâu hồi chiêu Quickstep/[E] và tăng mạnh tốc chạy + né đòn.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "drop",
+          "label": "Rơi ngẫu nhiên theo Phẩm Chất từ Quái / Rương / Lò Rèn Vận Mệnh"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
       "id": "bts_void_walkers",
       "name": "Hài Đạp Hư Vô",
       "category": "equipment",
@@ -26080,7 +27620,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": "set_sovereign",
@@ -26385,7 +27926,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": "set_sovereign",
@@ -26489,6 +28031,68 @@
       "spoilerReason": null
     },
     {
+      "id": "chp_piercing_sight",
+      "name": "Ấn Tinh Linh Xuyên Tâm",
+      "category": "equipment",
+      "slot": "accessory",
+      "slotLabel": "Phụ Kiện",
+      "rarity": "legendary",
+      "rarityLabel": "Huyền Thoại",
+      "rarityColor": "#facc15",
+      "iconColor": "#ff55aa",
+      "tier": 5,
+      "tierBadge": "T5",
+      "tierLabel": "Tier V · Huyền Thoại",
+      "tierColor": "#ff9922",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "ruins",
+      "setId": "set_sovereign",
+      "setName": "Quang Phổ Vô Sắc (T5)",
+      "weaponSkillId": null,
+      "weaponSkillSummary": null,
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 450,
+      "buyPrice": null,
+      "dismantleShards": 20,
+      "baseStats": {
+        "atk": 12,
+        "critRate": 11,
+        "critDmgPct": 28,
+        "armorPenPct": 20,
+        "projDmgPct": 16,
+        "rangePct": 15
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Huyền Thoại · Săn Boss] Ấn tinh linh khuếch đại toàn diện Sát Thương Đạn, Xuyên Giáp & Chí Mạng.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "drop",
+          "label": "Rơi ngẫu nhiên theo Phẩm Chất từ Quái / Rương / Lò Rèn Vận Mệnh"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
       "id": "exo_acc_twin_prism",
       "name": "Ấn Kính Vạn Hoa",
       "category": "equipment",
@@ -26507,7 +28111,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": null,
@@ -26765,7 +28370,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": null,
@@ -27269,7 +28875,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "amber",
       "setId": "set_amber",
@@ -27316,6 +28923,78 @@
       "spoiler": true,
       "isSpoiler": true,
       "spoilerReason": "Vật phẩm ẩn bí mật"
+    },
+    {
+      "id": "hid_craft_eclipse_crossbow",
+      "name": "Nỏ Nhật Thực Đoạt Mệnh",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "legendary",
+      "rarityLabel": "Huyền Thoại",
+      "rarityColor": "#facc15",
+      "iconColor": "#d56bff",
+      "tier": 5,
+      "tierBadge": "T5",
+      "tierLabel": "Tier V · Huyền Thoại",
+      "tierColor": "#ff9922",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "ruins",
+      "setId": "set_sovereign",
+      "setName": "Quang Phổ Vô Sắc (T5)",
+      "weaponSkillId": "ws_eclipse_ballista",
+      "weaponSkillSummary": {
+        "id": "ws_eclipse_ballista",
+        "name": "Nỏ Nhật Thực Đoạt Mệnh",
+        "element": "void",
+        "elementName": "Hư Không",
+        "cooldown": 5.6,
+        "shortDesc": "Bắn 3 phát đại nỏ Hư Không hút gom & xuyên giáp Boss"
+      },
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": true,
+      "hiddenSource": "craft_only",
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": "Bản vẽ cổ kết tinh từ Ấn Chiến Thần & Ngôi Sao Khởi Nguyên dành riêng cho Xạ Thủ Tinh Linh.",
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 465,
+      "buyPrice": null,
+      "dismantleShards": 18,
+      "baseStats": {
+        "atk": 49,
+        "critRate": 24,
+        "critDmgPct": 48,
+        "armorPenPct": 26,
+        "spd": 16,
+        "elementBonus": 32
+      },
+      "passiveName": null,
+      "passiveDesc": "Cộng Hưởng Cổ Tộc: Tăng +4% ATK/DEF & +6% ELEM cơ bản (+8% ATK/DEF & +10% ELEM khi kích hoạt Bộ Trang Bị).",
+      "desc": "[Cổ Vật Ẩn] Đại nỏ hư không của các Xạ Thủ Vệ Quán cổ đại, bắn tên xuyên 2 mục tiêu & hút gom ấn Void.",
+      "lore": "Lưu trữ Aethel-16 #H12: Dây nỏ làm từ sợi quang phổ không bao giờ đứt, khóa chết mọi điểm yếu của Thực Thể Hư Không.",
+      "obtainSources": [
+        {
+          "kind": "recipe",
+          "label": "Lò Rèn Lăng Kính (620G)",
+          "recipeId": "rec_hid_craft_eclipse_crossbow",
+          "goldCost": 620,
+          "note": "Cần sở hữu Ngôi Sao Khởi Nguyên & đạt LV.12 để giải mã bản vẽ Nỏ Nhật Thực."
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": true,
+      "isSpoiler": true,
+      "spoilerReason": "Cổ vật ẩn hậu kỳ Hồi V"
     },
     {
       "id": "hid_craft_eclipse_fangs",
@@ -27621,7 +29300,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": "set_sovereign",
@@ -27908,7 +29588,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": "set_eclipse",
@@ -27994,7 +29675,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": "set_sovereign",
@@ -28199,7 +29881,8 @@
         "prism_knight",
         "chroma_mage",
         "bit_rogue",
-        "pixel_tinker"
+        "pixel_tinker",
+        "chroma_ranger"
       ],
       "biomeTheme": "ruins",
       "setId": null,
@@ -28757,6 +30440,164 @@
           "label": "Lò Rèn Lăng Kính (520G)",
           "recipeId": "rec_chroma_sovereign",
           "goldCost": 520
+        },
+        {
+          "kind": "gacha",
+          "label": "RƯƠNG MÙA NHẬT THỰC HƯ VÔ",
+          "bannerId": "banner_eclipse"
+        },
+        {
+          "kind": "quest",
+          "label": "Nhiệm vụ: Chấm Dứt Đại Phân Rã Trắng",
+          "questId": "q_final_eraser"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
+      "id": "wpn_deadeye_crossbow",
+      "name": "Thần Nỏ Tâm Điểm Nhật Thực",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "legendary",
+      "rarityLabel": "Huyền Thoại",
+      "rarityColor": "#facc15",
+      "iconColor": "#ff55aa",
+      "tier": 5,
+      "tierBadge": "T5",
+      "tierLabel": "Tier V · Huyền Thoại",
+      "tierColor": "#ff9922",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "ruins",
+      "setId": null,
+      "setName": null,
+      "weaponSkillId": "ws_deadeye_snipe",
+      "weaponSkillSummary": {
+        "id": "ws_deadeye_snipe",
+        "name": "Phát Bắn Bách Phát Bách Trúng",
+        "element": "prism",
+        "elementName": "Lăng Kính",
+        "cooldown": 5.8,
+        "shortDesc": "Tập trung bắn tỉa (+45% Crit, +60% Crit DMG) tầm siêu xa"
+      },
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 540,
+      "buyPrice": null,
+      "dismantleShards": 22,
+      "baseStats": {
+        "atk": 42,
+        "critRate": 22,
+        "critDmgPct": 54,
+        "armorPenPct": 28,
+        "rangePct": 20,
+        "projSpeedPct": 22
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Nỏ Chuẩn Xác · Precision Crossbow] Chuyên săn Điểm Yếu Boss với tỉ lệ Chí Mạng và Sát Thương Chí Mạng khổng lồ.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "recipe",
+          "label": "Lò Rèn Lăng Kính (490G)",
+          "recipeId": "rec_deadeye_crossbow",
+          "goldCost": 490
+        },
+        {
+          "kind": "gacha",
+          "label": "RƯƠNG MÙA NHẬT THỰC HƯ VÔ",
+          "bannerId": "banner_eclipse"
+        }
+      ],
+      "usedInRecipes": [],
+      "spoiler": false,
+      "isSpoiler": false,
+      "spoilerReason": null
+    },
+    {
+      "id": "wpn_prism_wind_bow",
+      "name": "Cung Phong Khúc Xạ Tối Thượng",
+      "category": "equipment",
+      "slot": "weapon",
+      "slotLabel": "Vũ Khí",
+      "rarity": "legendary",
+      "rarityLabel": "Huyền Thoại",
+      "rarityColor": "#facc15",
+      "iconColor": "#ff88f2",
+      "tier": 5,
+      "tierBadge": "T5",
+      "tierLabel": "Tier V · Huyền Thoại",
+      "tierColor": "#ff9922",
+      "requiredClass": "chroma_ranger",
+      "compatibleClasses": [
+        "chroma_ranger"
+      ],
+      "biomeTheme": "ruins",
+      "setId": "set_sovereign",
+      "setName": "Quang Phổ Vô Sắc (T5)",
+      "weaponSkillId": "ws_prism_quiver",
+      "weaponSkillSummary": {
+        "id": "ws_prism_quiver",
+        "name": "Ống Tên Lăng Kính",
+        "element": "prism",
+        "elementName": "Lăng Kính",
+        "cooldown": 5.2,
+        "shortDesc": "Bắn 5 mũi tên Prism truy kích & tăng +30% Tốc Đánh 4.0s"
+      },
+      "exoticModId": null,
+      "isExotic": false,
+      "dropOnly": false,
+      "isHidden": false,
+      "hiddenSource": null,
+      "sourceBossId": null,
+      "hiddenDropChance": null,
+      "hiddenHint": null,
+      "isSeasonal": false,
+      "seasonalBannerId": null,
+      "gachaKeyBiome": null,
+      "pigmentElement": null,
+      "exclusiveToMaps": [],
+      "sellPrice": 520,
+      "buyPrice": null,
+      "dismantleShards": 22,
+      "baseStats": {
+        "atk": 35,
+        "aspdPct": 18,
+        "critRate": 15,
+        "critDmgPct": 26,
+        "armorPenPct": 14,
+        "spd": 10,
+        "elementBonus": 16
+      },
+      "passiveName": null,
+      "passiveDesc": null,
+      "desc": "[Huyền Thoại · Cung Phản Khúc] Kiệt tác của Tinh Linh Xạ Thủ: tốc đánh cao, tên xuyên đích & bùng nổ Quang Phổ.",
+      "lore": null,
+      "obtainSources": [
+        {
+          "kind": "recipe",
+          "label": "Lò Rèn Lăng Kính (480G)",
+          "recipeId": "rec_prism_wind_bow",
+          "goldCost": 480
         },
         {
           "kind": "gacha",
@@ -31244,6 +33085,13 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_hid_craft_eclipse_crossbow",
+          "resultDefId": "hid_craft_eclipse_crossbow",
+          "resultName": "Nỏ Nhật Thực Đoạt Mệnh",
+          "qty": 1,
+          "isHidden": true
+        },
+        {
           "recipeId": "rec_hid_craft_eclipse_fangs",
           "resultDefId": "hid_craft_eclipse_fangs",
           "resultName": "Song Đao Nhật Thực Hư Vô",
@@ -32072,6 +33920,13 @@
           "isHidden": false
         },
         {
+          "recipeId": "rec_deadeye_crossbow",
+          "resultDefId": "wpn_deadeye_crossbow",
+          "resultName": "Thần Nỏ Tâm Điểm Nhật Thực",
+          "qty": 4,
+          "isHidden": false
+        },
+        {
           "recipeId": "rec_elixir_chroma",
           "resultDefId": "pot_elixir_chroma",
           "resultName": "Thánh Dược Quang Phổ",
@@ -32089,6 +33944,13 @@
           "recipeId": "rec_hid_craft_chroma_aegis",
           "resultDefId": "hid_craft_chroma_aegis",
           "resultName": "Thánh Giáp Hồi Sắc",
+          "qty": 4,
+          "isHidden": true
+        },
+        {
+          "recipeId": "rec_hid_craft_eclipse_crossbow",
+          "resultDefId": "hid_craft_eclipse_crossbow",
+          "resultName": "Nỏ Nhật Thực Đoạt Mệnh",
           "qty": 4,
           "isHidden": true
         },
@@ -32139,6 +34001,13 @@
           "resultDefId": "arm_prism_mantle",
           "resultName": "Thánh Giáp Lăng Kính",
           "qty": 5,
+          "isHidden": false
+        },
+        {
+          "recipeId": "rec_prism_wind_bow",
+          "resultDefId": "wpn_prism_wind_bow",
+          "resultName": "Cung Phong Khúc Xạ Tối Thượng",
+          "qty": 4,
           "isHidden": false
         },
         {
@@ -38238,6 +40107,32 @@
           "sourceKind": "enemy",
           "sourceId": "prism_arachnid",
           "sourceName": "Nhện Tinh Thể Tụ Điện",
+          "itemId": "exo_chroma_gale_bow",
+          "itemName": "Đoản Cung Cuồng Phong Sắc Độ",
+          "rarity": "epic",
+          "category": "equipment",
+          "guaranteed": false,
+          "chance": 0.025,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "exclusiveToMaps": [],
+          "pityPoolId": "pity_quartz_enemy",
+          "softPityStart": 8,
+          "hardPity": 15,
+          "minPlayerLevel": 5,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false
+        },
+        {
+          "mapId": "quartz",
+          "mapName": "RỪNG THẠCH ANH",
+          "tierRank": 2,
+          "minLevel": 5,
+          "recommendedLevel": 9,
+          "sourceKind": "enemy",
+          "sourceId": "prism_arachnid",
+          "sourceName": "Nhện Tinh Thể Tụ Điện",
           "itemId": "exo_helm_storm_crown",
           "itemName": "Mũ Lôi Đế",
           "rarity": "rare",
@@ -42617,6 +44512,32 @@
           "category": "equipment",
           "guaranteed": false,
           "chance": 0.03,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "exclusiveToMaps": [],
+          "pityPoolId": "pity_amber_enemy",
+          "softPityStart": 8,
+          "hardPity": 15,
+          "minPlayerLevel": 10,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false
+        },
+        {
+          "mapId": "amber",
+          "mapName": "HẦM MỎ HỔ PHÁCH",
+          "tierRank": 3,
+          "minLevel": 10,
+          "recommendedLevel": 14,
+          "sourceKind": "enemy",
+          "sourceId": "amber_crucible",
+          "sourceName": "Lư Hỏa Hổ Phách",
+          "itemId": "exo_piercing_arbalest",
+          "itemName": "Nỏ Bắn Tỉa Tinh Thạch",
+          "rarity": "epic",
+          "category": "equipment",
+          "guaranteed": false,
+          "chance": 0.025,
           "minQty": 1,
           "maxQty": 1,
           "enhanceLevel": 0,
@@ -52953,6 +54874,32 @@
           "sourceKind": "enemy",
           "sourceId": "chrono_arbiter",
           "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+          "itemId": "b1_wpn_chrono_bow",
+          "itemName": "Trường Cung Thời Không",
+          "rarity": "legendary",
+          "category": "equipment",
+          "guaranteed": false,
+          "chance": 0.12,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 2,
+          "exclusiveToMaps": [],
+          "pityPoolId": "pity_ruins_enemy",
+          "softPityStart": 8,
+          "hardPity": 15,
+          "minPlayerLevel": 15,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false
+        },
+        {
+          "mapId": "ruins",
+          "mapName": "PHẾ TÍCH VÔ SẮC",
+          "tierRank": 4,
+          "minLevel": 15,
+          "recommendedLevel": 20,
+          "sourceKind": "enemy",
+          "sourceId": "chrono_arbiter",
+          "sourceName": "Phán Quan Thời Không (Boss Phụ)",
           "itemId": "b1_wpn_tempest_astrolabe",
           "itemName": "Tinh Bàn Bão Tố",
           "rarity": "epic",
@@ -53007,6 +54954,58 @@
           "sourceName": "Phán Quan Thời Không (Boss Phụ)",
           "itemId": "exo_boots_blink_treads",
           "itemName": "Giày Dịch Chuyển Nhiễu",
+          "rarity": "epic",
+          "category": "equipment",
+          "guaranteed": false,
+          "chance": 0.09,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "exclusiveToMaps": [],
+          "pityPoolId": "pity_ruins_enemy",
+          "softPityStart": 8,
+          "hardPity": 15,
+          "minPlayerLevel": 15,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false
+        },
+        {
+          "mapId": "ruins",
+          "mapName": "PHẾ TÍCH VÔ SẮC",
+          "tierRank": 4,
+          "minLevel": 15,
+          "recommendedLevel": 20,
+          "sourceKind": "enemy",
+          "sourceId": "chrono_arbiter",
+          "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+          "itemId": "exo_chroma_gale_bow",
+          "itemName": "Đoản Cung Cuồng Phong Sắc Độ",
+          "rarity": "epic",
+          "category": "equipment",
+          "guaranteed": false,
+          "chance": 0.09,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "exclusiveToMaps": [],
+          "pityPoolId": "pity_ruins_enemy",
+          "softPityStart": 8,
+          "hardPity": 15,
+          "minPlayerLevel": 15,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false
+        },
+        {
+          "mapId": "ruins",
+          "mapName": "PHẾ TÍCH VÔ SẮC",
+          "tierRank": 4,
+          "minLevel": 15,
+          "recommendedLevel": 20,
+          "sourceKind": "enemy",
+          "sourceId": "chrono_arbiter",
+          "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+          "itemId": "exo_piercing_arbalest",
+          "itemName": "Nỏ Bắn Tỉa Tinh Thạch",
           "rarity": "epic",
           "category": "equipment",
           "guaranteed": false,
@@ -53605,6 +55604,32 @@
           "sourceKind": "enemy",
           "sourceId": "chrono_arbiter",
           "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+          "itemId": "b1_wpn_chrono_bow",
+          "itemName": "Trường Cung Thời Không",
+          "rarity": "legendary",
+          "category": "equipment",
+          "guaranteed": false,
+          "chance": 0.12,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 2,
+          "exclusiveToMaps": [],
+          "pityPoolId": "pity_dungeon_sanctum_enemy",
+          "softPityStart": 8,
+          "hardPity": 15,
+          "minPlayerLevel": 10,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false
+        },
+        {
+          "mapId": "dungeon_sanctum",
+          "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+          "tierRank": 5,
+          "minLevel": 10,
+          "recommendedLevel": 15,
+          "sourceKind": "enemy",
+          "sourceId": "chrono_arbiter",
+          "sourceName": "Phán Quan Thời Không (Boss Phụ)",
           "itemId": "b1_wpn_tempest_astrolabe",
           "itemName": "Tinh Bàn Bão Tố",
           "rarity": "epic",
@@ -53659,6 +55684,58 @@
           "sourceName": "Phán Quan Thời Không (Boss Phụ)",
           "itemId": "exo_boots_blink_treads",
           "itemName": "Giày Dịch Chuyển Nhiễu",
+          "rarity": "epic",
+          "category": "equipment",
+          "guaranteed": false,
+          "chance": 0.09,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "exclusiveToMaps": [],
+          "pityPoolId": "pity_dungeon_sanctum_enemy",
+          "softPityStart": 8,
+          "hardPity": 15,
+          "minPlayerLevel": 10,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false
+        },
+        {
+          "mapId": "dungeon_sanctum",
+          "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+          "tierRank": 5,
+          "minLevel": 10,
+          "recommendedLevel": 15,
+          "sourceKind": "enemy",
+          "sourceId": "chrono_arbiter",
+          "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+          "itemId": "exo_chroma_gale_bow",
+          "itemName": "Đoản Cung Cuồng Phong Sắc Độ",
+          "rarity": "epic",
+          "category": "equipment",
+          "guaranteed": false,
+          "chance": 0.09,
+          "minQty": 1,
+          "maxQty": 1,
+          "enhanceLevel": 0,
+          "exclusiveToMaps": [],
+          "pityPoolId": "pity_dungeon_sanctum_enemy",
+          "softPityStart": 8,
+          "hardPity": 15,
+          "minPlayerLevel": 10,
+          "firstClearOnly": false,
+          "requiresRestoredBiome": false
+        },
+        {
+          "mapId": "dungeon_sanctum",
+          "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+          "tierRank": 5,
+          "minLevel": 10,
+          "recommendedLevel": 15,
+          "sourceKind": "enemy",
+          "sourceId": "chrono_arbiter",
+          "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+          "itemId": "exo_piercing_arbalest",
+          "itemName": "Nỏ Bắn Tỉa Tinh Thạch",
           "rarity": "epic",
           "category": "equipment",
           "guaranteed": false,
@@ -64467,6 +66544,32 @@
             "sourceKind": "enemy",
             "sourceId": "prism_arachnid",
             "sourceName": "Nhện Tinh Thể Tụ Điện",
+            "itemId": "exo_chroma_gale_bow",
+            "itemName": "Đoản Cung Cuồng Phong Sắc Độ",
+            "rarity": "epic",
+            "category": "equipment",
+            "guaranteed": false,
+            "chance": 0.025,
+            "minQty": 1,
+            "maxQty": 1,
+            "enhanceLevel": 0,
+            "exclusiveToMaps": [],
+            "pityPoolId": "pity_quartz_enemy",
+            "softPityStart": 8,
+            "hardPity": 15,
+            "minPlayerLevel": 5,
+            "firstClearOnly": false,
+            "requiresRestoredBiome": false
+          },
+          {
+            "mapId": "quartz",
+            "mapName": "RỪNG THẠCH ANH",
+            "tierRank": 2,
+            "minLevel": 5,
+            "recommendedLevel": 9,
+            "sourceKind": "enemy",
+            "sourceId": "prism_arachnid",
+            "sourceName": "Nhện Tinh Thể Tụ Điện",
             "itemId": "exo_helm_storm_crown",
             "itemName": "Mũ Lôi Đế",
             "rarity": "rare",
@@ -67364,7 +69467,7 @@
           }
         ]
       },
-      "dropRowCount": 137,
+      "dropRowCount": 138,
       "spoiler": false,
       "isSpoiler": false
     },
@@ -70606,6 +72709,32 @@
             "sourceKind": "enemy",
             "sourceId": "amber_crucible",
             "sourceName": "Lư Hỏa Hổ Phách",
+            "itemId": "exo_piercing_arbalest",
+            "itemName": "Nỏ Bắn Tỉa Tinh Thạch",
+            "rarity": "epic",
+            "category": "equipment",
+            "guaranteed": false,
+            "chance": 0.025,
+            "minQty": 1,
+            "maxQty": 1,
+            "enhanceLevel": 0,
+            "exclusiveToMaps": [],
+            "pityPoolId": "pity_amber_enemy",
+            "softPityStart": 8,
+            "hardPity": 15,
+            "minPlayerLevel": 10,
+            "firstClearOnly": false,
+            "requiresRestoredBiome": false
+          },
+          {
+            "mapId": "amber",
+            "mapName": "HẦM MỎ HỔ PHÁCH",
+            "tierRank": 3,
+            "minLevel": 10,
+            "recommendedLevel": 14,
+            "sourceKind": "enemy",
+            "sourceId": "amber_crucible",
+            "sourceName": "Lư Hỏa Hổ Phách",
             "itemId": "mat_amber_fang",
             "itemName": "Nanh Cùng Kỳ Hổ Phách",
             "rarity": "epic",
@@ -73621,7 +75750,7 @@
           }
         ]
       },
-      "dropRowCount": 144,
+      "dropRowCount": 145,
       "spoiler": false,
       "isSpoiler": false
     },
@@ -74335,6 +76464,32 @@
             "sourceKind": "enemy",
             "sourceId": "chrono_arbiter",
             "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+            "itemId": "b1_wpn_chrono_bow",
+            "itemName": "Trường Cung Thời Không",
+            "rarity": "legendary",
+            "category": "equipment",
+            "guaranteed": false,
+            "chance": 0.12,
+            "minQty": 1,
+            "maxQty": 1,
+            "enhanceLevel": 2,
+            "exclusiveToMaps": [],
+            "pityPoolId": "pity_ruins_enemy",
+            "softPityStart": 8,
+            "hardPity": 15,
+            "minPlayerLevel": 15,
+            "firstClearOnly": false,
+            "requiresRestoredBiome": false
+          },
+          {
+            "mapId": "ruins",
+            "mapName": "PHẾ TÍCH VÔ SẮC",
+            "tierRank": 4,
+            "minLevel": 15,
+            "recommendedLevel": 20,
+            "sourceKind": "enemy",
+            "sourceId": "chrono_arbiter",
+            "sourceName": "Phán Quan Thời Không (Boss Phụ)",
             "itemId": "b1_wpn_tempest_astrolabe",
             "itemName": "Tinh Bàn Bão Tố",
             "rarity": "epic",
@@ -74389,6 +76544,58 @@
             "sourceName": "Phán Quan Thời Không (Boss Phụ)",
             "itemId": "exo_boots_blink_treads",
             "itemName": "Giày Dịch Chuyển Nhiễu",
+            "rarity": "epic",
+            "category": "equipment",
+            "guaranteed": false,
+            "chance": 0.09,
+            "minQty": 1,
+            "maxQty": 1,
+            "enhanceLevel": 0,
+            "exclusiveToMaps": [],
+            "pityPoolId": "pity_ruins_enemy",
+            "softPityStart": 8,
+            "hardPity": 15,
+            "minPlayerLevel": 15,
+            "firstClearOnly": false,
+            "requiresRestoredBiome": false
+          },
+          {
+            "mapId": "ruins",
+            "mapName": "PHẾ TÍCH VÔ SẮC",
+            "tierRank": 4,
+            "minLevel": 15,
+            "recommendedLevel": 20,
+            "sourceKind": "enemy",
+            "sourceId": "chrono_arbiter",
+            "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+            "itemId": "exo_chroma_gale_bow",
+            "itemName": "Đoản Cung Cuồng Phong Sắc Độ",
+            "rarity": "epic",
+            "category": "equipment",
+            "guaranteed": false,
+            "chance": 0.09,
+            "minQty": 1,
+            "maxQty": 1,
+            "enhanceLevel": 0,
+            "exclusiveToMaps": [],
+            "pityPoolId": "pity_ruins_enemy",
+            "softPityStart": 8,
+            "hardPity": 15,
+            "minPlayerLevel": 15,
+            "firstClearOnly": false,
+            "requiresRestoredBiome": false
+          },
+          {
+            "mapId": "ruins",
+            "mapName": "PHẾ TÍCH VÔ SẮC",
+            "tierRank": 4,
+            "minLevel": 15,
+            "recommendedLevel": 20,
+            "sourceKind": "enemy",
+            "sourceId": "chrono_arbiter",
+            "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+            "itemId": "exo_piercing_arbalest",
+            "itemName": "Nỏ Bắn Tỉa Tinh Thạch",
             "rarity": "epic",
             "category": "equipment",
             "guaranteed": false,
@@ -78370,7 +80577,7 @@
           }
         ]
       },
-      "dropRowCount": 173,
+      "dropRowCount": 176,
       "spoiler": false,
       "isSpoiler": false
     },
@@ -80151,6 +82358,32 @@
             "sourceKind": "enemy",
             "sourceId": "chrono_arbiter",
             "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+            "itemId": "b1_wpn_chrono_bow",
+            "itemName": "Trường Cung Thời Không",
+            "rarity": "legendary",
+            "category": "equipment",
+            "guaranteed": false,
+            "chance": 0.12,
+            "minQty": 1,
+            "maxQty": 1,
+            "enhanceLevel": 2,
+            "exclusiveToMaps": [],
+            "pityPoolId": "pity_dungeon_sanctum_enemy",
+            "softPityStart": 8,
+            "hardPity": 15,
+            "minPlayerLevel": 10,
+            "firstClearOnly": false,
+            "requiresRestoredBiome": false
+          },
+          {
+            "mapId": "dungeon_sanctum",
+            "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+            "tierRank": 5,
+            "minLevel": 10,
+            "recommendedLevel": 15,
+            "sourceKind": "enemy",
+            "sourceId": "chrono_arbiter",
+            "sourceName": "Phán Quan Thời Không (Boss Phụ)",
             "itemId": "b1_wpn_tempest_astrolabe",
             "itemName": "Tinh Bàn Bão Tố",
             "rarity": "epic",
@@ -80205,6 +82438,58 @@
             "sourceName": "Phán Quan Thời Không (Boss Phụ)",
             "itemId": "exo_boots_blink_treads",
             "itemName": "Giày Dịch Chuyển Nhiễu",
+            "rarity": "epic",
+            "category": "equipment",
+            "guaranteed": false,
+            "chance": 0.09,
+            "minQty": 1,
+            "maxQty": 1,
+            "enhanceLevel": 0,
+            "exclusiveToMaps": [],
+            "pityPoolId": "pity_dungeon_sanctum_enemy",
+            "softPityStart": 8,
+            "hardPity": 15,
+            "minPlayerLevel": 10,
+            "firstClearOnly": false,
+            "requiresRestoredBiome": false
+          },
+          {
+            "mapId": "dungeon_sanctum",
+            "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+            "tierRank": 5,
+            "minLevel": 10,
+            "recommendedLevel": 15,
+            "sourceKind": "enemy",
+            "sourceId": "chrono_arbiter",
+            "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+            "itemId": "exo_chroma_gale_bow",
+            "itemName": "Đoản Cung Cuồng Phong Sắc Độ",
+            "rarity": "epic",
+            "category": "equipment",
+            "guaranteed": false,
+            "chance": 0.09,
+            "minQty": 1,
+            "maxQty": 1,
+            "enhanceLevel": 0,
+            "exclusiveToMaps": [],
+            "pityPoolId": "pity_dungeon_sanctum_enemy",
+            "softPityStart": 8,
+            "hardPity": 15,
+            "minPlayerLevel": 10,
+            "firstClearOnly": false,
+            "requiresRestoredBiome": false
+          },
+          {
+            "mapId": "dungeon_sanctum",
+            "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+            "tierRank": 5,
+            "minLevel": 10,
+            "recommendedLevel": 15,
+            "sourceKind": "enemy",
+            "sourceId": "chrono_arbiter",
+            "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+            "itemId": "exo_piercing_arbalest",
+            "itemName": "Nỏ Bắn Tỉa Tinh Thạch",
             "rarity": "epic",
             "category": "equipment",
             "guaranteed": false,
@@ -83270,7 +85555,7 @@
           }
         ]
       },
-      "dropRowCount": 182,
+      "dropRowCount": 185,
       "spoiler": false,
       "isSpoiler": false
     },
@@ -92320,6 +94605,302 @@
           "spoiler": false
         }
       ]
+    },
+    {
+      "id": "chroma_ranger",
+      "name": "CHROMA RANGER",
+      "vnName": "Xạ Thủ Tinh Linh",
+      "role": "Xạ Thủ Cơ Động / Chí Mạng",
+      "weaponType": "Cung & Nỏ",
+      "accent": "#38e89e",
+      "secondary": "#ffe066",
+      "baseStats": {
+        "hp": 92,
+        "atk": 11,
+        "def": 1,
+        "spd": 108,
+        "crit": 14,
+        "critMult": 1.9,
+        "atkCooldown": 0.42,
+        "skillCooldown": 4.5,
+        "dashCooldown": 1.2
+      },
+      "uiBars": {
+        "hp": 2,
+        "atk": 5,
+        "spd": 5
+      },
+      "skills": {
+        "lmb": {
+          "name": "Mũi Tên Tinh Linh",
+          "desc": "Bắn đạn tầm xa theo hướng con trỏ; đánh trúng liên tiếp tích Chuỗi Chính Xác (+Tốc Đánh & Chí Mạng) và kích Điểm Yếu Boss!"
+        },
+        "charge": {
+          "name": "Tên Xuyên Phá / Tụ Lực (Giữ LMB)",
+          "desc": "Kéo dây Cung hoặc nạp Nỏ phóng mũi tên xuyên giáp tầm xa, phá điểm yếu & gây sát thương chí mạng vượt trội."
+        },
+        "skill": {
+          "name": "Bộ Chiêu Cung Nỏ (E / RMB)",
+          "desc": "Quickstep né phản công, Tên Xuyên Thấu (Piercing Shot) hoặc Mưa Tên (Volley) tùy loại Cung / Nỏ đang cầm; [R] nạp lại băng nỏ."
+        },
+        "ult": {
+          "name": "Chromatic Hunt — Săn Mồi Sắc Độ (Q)",
+          "desc": "Bộc phát Hào Quang Săn Mồi: tăng mạnh tốc đánh, tốc chạy, tỉ lệ chí mạng, xuyên giáp và cường hóa Quickstep!"
+        }
+      },
+      "previewFx": "nature/vine-whip",
+      "starterWeaponId": "wpn_oak_shortbow",
+      "starterWeaponName": "Đoản Cung Tân Binh",
+      "progressionWeapons": {
+        "starter_weapon": {
+          "itemId": "wpn_oak_shortbow",
+          "itemName": "Đoản Cung Tân Binh",
+          "rarity": "common"
+        },
+        "meadow_weapon": {
+          "itemId": "wpn_emerald_recurve",
+          "itemName": "Cung Phản Khúc Lục Bảo",
+          "rarity": "uncommon"
+        },
+        "quartz_weapon": {
+          "itemId": "wpn_frost_longbow",
+          "itemName": "Trường Cung Băng Thạch",
+          "rarity": "rare"
+        },
+        "amber_weapon": {
+          "itemId": "wpn_blaze_elem_bow",
+          "itemName": "Cung Nguyên Tố Hỏa Phách",
+          "rarity": "epic"
+        },
+        "ruins_weapon": {
+          "itemId": "wpn_prism_wind_bow",
+          "itemName": "Cung Phong Khúc Xạ Tối Thượng",
+          "rarity": "legendary"
+        }
+      },
+      "compatibleWeapons": [
+        {
+          "weaponId": "wpn_oak_shortbow",
+          "weaponName": "Đoản Cung Tân Binh",
+          "rarity": "common",
+          "tier": 1,
+          "isExotic": false,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_quickstep_shot",
+          "skillName": "Quickstep Phản Kích",
+          "element": "wind",
+          "elementName": "Gió",
+          "cooldown": 3.6,
+          "shortDesc": "Lướt né nhanh (0.22s bất tử) & cường hóa phát bắn kế +45% dmg",
+          "detailDesc": "Lướt cơ động theo hướng di chuyển (Quickstep), nhận tăng tốc 2.0s; nếu né sát đòn địch (Precision Evade) đòn kế tự động Chí Mạng & xuyên Giáp!",
+          "spoiler": false
+        },
+        {
+          "weaponId": "wpn_emerald_recurve",
+          "weaponName": "Cung Phản Khúc Lục Bảo",
+          "rarity": "uncommon",
+          "tier": 2,
+          "isExotic": false,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_volley_rain",
+          "skillName": "Mưa Tên Tinh Linh (Volley)",
+          "element": "wind",
+          "elementName": "Gió",
+          "cooldown": 4.8,
+          "shortDesc": "Xả 5 mũi tên hình quạt kiểm soát vùng không cộng dồn quá lố",
+          "detailDesc": "Phóng loạt 5 mũi tên hình quạt 42° đẩy lùi nhẹ và gắn ấn nguyên tố lên nhiều mục tiêu (tính va chạm độc lập từng mũi tên).",
+          "spoiler": false
+        },
+        {
+          "weaponId": "wpn_scout_light_crossbow",
+          "weaponName": "Nỏ Nhẹ Trinh Sát",
+          "rarity": "uncommon",
+          "tier": 2,
+          "isExotic": false,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_rapid_bolts",
+          "skillName": "Bước Nhảy Nỏ Nhanh",
+          "element": "volt",
+          "elementName": "Lôi",
+          "cooldown": 4.2,
+          "shortDesc": "Lùi bước bắn 2 phát nỏ liên hoàn & nạp đầy băng ngay lập tức",
+          "detailDesc": "Bật lùi né đòn ngắn (Quickstep), bắn 2 mũi tên nỏ liên tiếp (0.95×/phát) và lập tức nạp đầy băng nỏ.",
+          "spoiler": false
+        },
+        {
+          "weaponId": "wpn_frost_longbow",
+          "weaponName": "Trường Cung Băng Thạch",
+          "rarity": "rare",
+          "tier": 3,
+          "isExotic": false,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_piercing_shot",
+          "skillName": "Tên Xuyên Thấu",
+          "element": "prism",
+          "elementName": "Lăng Kính",
+          "cooldown": 4.4,
+          "shortDesc": "Bắn mũi tên năng lượng xuyên nhiều mục tiêu (giảm dần sau mỗi địch)",
+          "detailDesc": "Tụ khí bắn mũi tên cao tốc xuyên tới 5 mục tiêu (2.15× sát thương đầu, giảm 15% mỗi lần xuyên), ưu tiên kích nổ Điểm Yếu Boss!",
+          "spoiler": false
+        },
+        {
+          "weaponId": "wpn_volt_repeating_crossbow",
+          "weaponName": "Liên Nỏ Lôi Mạch",
+          "rarity": "rare",
+          "tier": 3,
+          "isExotic": false,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_repeater_salvo",
+          "skillName": "Liên Hoàn Băng Nỏ",
+          "element": "volt",
+          "elementName": "Lôi",
+          "cooldown": 4.6,
+          "shortDesc": "Xả nhanh 4 phát tên liên thanh theo đường ngắm + nạp băng tức thì",
+          "detailDesc": "Bắn liên hoàn 4 phát nỏ tốc độ cực cao theo con trỏ (0.68×/phát) giúp tích nhanh Chuỗi Chính Xác & Overdrive [Q].",
+          "spoiler": false
+        },
+        {
+          "weaponId": "exo_chroma_gale_bow",
+          "weaponName": "Đoản Cung Cuồng Phong Sắc Độ",
+          "rarity": "epic",
+          "tier": 4,
+          "isExotic": true,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_prism_quiver",
+          "skillName": "Ống Tên Lăng Kính",
+          "element": "prism",
+          "elementName": "Lăng Kính",
+          "cooldown": 5.2,
+          "shortDesc": "Bắn 5 mũi tên Prism truy kích & tăng +30% Tốc Đánh 4.0s",
+          "detailDesc": "Xả 5 mũi tên ánh sáng truy kích hình quạt (0.88×/mũi) xuyên 2 mục tiêu, tự kích chuỗi chính xác và cường hóa +30% tốc đánh trong 4.0s.",
+          "spoiler": false
+        },
+        {
+          "weaponId": "exo_piercing_arbalest",
+          "weaponName": "Nỏ Bắn Tỉa Tinh Thạch",
+          "rarity": "epic",
+          "tier": 4,
+          "isExotic": true,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_deadeye_snipe",
+          "skillName": "Phát Bắn Bách Phát Bách Trúng",
+          "element": "prism",
+          "elementName": "Lăng Kính",
+          "cooldown": 5.8,
+          "shortDesc": "Tập trung bắn tỉa (+45% Crit, +60% Crit DMG) tầm siêu xa",
+          "detailDesc": "Ngắm chuẩn xác bắn nỏ cao tốc tầm 320px (2.35× sát thương, +45% Tỉ Lệ Chí Mạng, +60% Sát Thương Chí Mạng), cực mạnh vào Điểm Yếu Boss!",
+          "spoiler": false
+        },
+        {
+          "weaponId": "wpn_amber_heavy_crossbow",
+          "weaponName": "Trọng Nỏ Hổ Phách Phá Giáp",
+          "rarity": "epic",
+          "tier": 4,
+          "isExotic": false,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_siege_bolt",
+          "skillName": "Xuyên Giáp Trọng Nỏ",
+          "element": "quake",
+          "elementName": "Chấn Động",
+          "cooldown": 5.4,
+          "shortDesc": "Bắn nỏ hạng nặng xuyên 60% giáp & phá mạnh Giáp Trắng",
+          "detailDesc": "Bắn mũi tên nỏ hạng nặng (2.45× sát thương, bỏ qua 60% DEF, x2.2 Poise Break) gây chấn động mạnh khi trúng Điểm Yếu.",
+          "spoiler": false
+        },
+        {
+          "weaponId": "wpn_blaze_elem_bow",
+          "weaponName": "Cung Nguyên Tố Hỏa Phách",
+          "rarity": "epic",
+          "tier": 4,
+          "isExotic": false,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_elemental_arrow",
+          "skillName": "Mũi Tên Nguyên Tố",
+          "element": "fire",
+          "elementName": "Hỏa",
+          "cooldown": 4.5,
+          "shortDesc": "Bắn mũi tên bùng nổ nguyên tố 9 hệ khi va chạm",
+          "detailDesc": "Phóng mũi tên mang ấn nguyên tố của cây Cung (1.75× sát thương + vùng nổ 34px), dễ dàng kích Phản Ứng 9 Hệ tầm xa.",
+          "spoiler": false
+        },
+        {
+          "weaponId": "b1_wpn_chrono_bow",
+          "weaponName": "Trường Cung Thời Không",
+          "rarity": "legendary",
+          "tier": 5,
+          "isExotic": true,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_piercing_shot",
+          "skillName": "Tên Xuyên Thấu",
+          "element": "prism",
+          "elementName": "Lăng Kính",
+          "cooldown": 4.4,
+          "shortDesc": "Bắn mũi tên năng lượng xuyên nhiều mục tiêu (giảm dần sau mỗi địch)",
+          "detailDesc": "Tụ khí bắn mũi tên cao tốc xuyên tới 5 mục tiêu (2.15× sát thương đầu, giảm 15% mỗi lần xuyên), ưu tiên kích nổ Điểm Yếu Boss!",
+          "spoiler": false
+        },
+        {
+          "weaponId": "hid_craft_eclipse_crossbow",
+          "weaponName": "Nỏ Nhật Thực Đoạt Mệnh",
+          "rarity": "legendary",
+          "tier": 5,
+          "isExotic": false,
+          "isHidden": true,
+          "isSeasonal": false,
+          "skillId": "ws_eclipse_ballista",
+          "skillName": "Nỏ Nhật Thực Đoạt Mệnh",
+          "element": "void",
+          "elementName": "Hư Không",
+          "cooldown": 5.6,
+          "shortDesc": "Bắn 3 phát đại nỏ Hư Không hút gom & xuyên giáp Boss",
+          "detailDesc": "Khai hỏa 3 phát nỏ Hư Không song hành (1.25×/phát, xuyên 55% DEF) kéo nhẹ mục tiêu vào tâm ấn Void.",
+          "spoiler": true
+        },
+        {
+          "weaponId": "wpn_deadeye_crossbow",
+          "weaponName": "Thần Nỏ Tâm Điểm Nhật Thực",
+          "rarity": "legendary",
+          "tier": 5,
+          "isExotic": false,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_deadeye_snipe",
+          "skillName": "Phát Bắn Bách Phát Bách Trúng",
+          "element": "prism",
+          "elementName": "Lăng Kính",
+          "cooldown": 5.8,
+          "shortDesc": "Tập trung bắn tỉa (+45% Crit, +60% Crit DMG) tầm siêu xa",
+          "detailDesc": "Ngắm chuẩn xác bắn nỏ cao tốc tầm 320px (2.35× sát thương, +45% Tỉ Lệ Chí Mạng, +60% Sát Thương Chí Mạng), cực mạnh vào Điểm Yếu Boss!",
+          "spoiler": false
+        },
+        {
+          "weaponId": "wpn_prism_wind_bow",
+          "weaponName": "Cung Phong Khúc Xạ Tối Thượng",
+          "rarity": "legendary",
+          "tier": 5,
+          "isExotic": false,
+          "isHidden": false,
+          "isSeasonal": false,
+          "skillId": "ws_prism_quiver",
+          "skillName": "Ống Tên Lăng Kính",
+          "element": "prism",
+          "elementName": "Lăng Kính",
+          "cooldown": 5.2,
+          "shortDesc": "Bắn 5 mũi tên Prism truy kích & tăng +30% Tốc Đánh 4.0s",
+          "detailDesc": "Xả 5 mũi tên ánh sáng truy kích hình quạt (0.88×/mũi) xuyên 2 mục tiêu, tự kích chuỗi chính xác và cường hóa +30% tốc đánh trong 4.0s.",
+          "spoiler": false
+        }
+      ]
     }
   ],
   "weaponSkills": [
@@ -93337,6 +95918,247 @@
           "itemName": "Pháo Phá Vỡ Thời Không",
           "requiredClass": "pixel_tinker",
           "spoiler": false
+        }
+      ]
+    },
+    {
+      "id": "ws_quickstep_shot",
+      "name": "Quickstep Phản Kích",
+      "shortDesc": "Lướt né nhanh (0.22s bất tử) & cường hóa phát bắn kế +45% dmg",
+      "detailDesc": "Lướt cơ động theo hướng di chuyển (Quickstep), nhận tăng tốc 2.0s; nếu né sát đòn địch (Precision Evade) đòn kế tự động Chí Mạng & xuyên Giáp!",
+      "iconKey": "ws_ranger_quickstep",
+      "cooldown": 3.6,
+      "element": "wind",
+      "elementName": "Gió",
+      "accent": "#38e89e",
+      "weaponIds": [
+        "wpn_oak_shortbow"
+      ],
+      "weapons": [
+        {
+          "itemId": "wpn_oak_shortbow",
+          "itemName": "Đoản Cung Tân Binh",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        }
+      ]
+    },
+    {
+      "id": "ws_piercing_shot",
+      "name": "Tên Xuyên Thấu",
+      "shortDesc": "Bắn mũi tên năng lượng xuyên nhiều mục tiêu (giảm dần sau mỗi địch)",
+      "detailDesc": "Tụ khí bắn mũi tên cao tốc xuyên tới 5 mục tiêu (2.15× sát thương đầu, giảm 15% mỗi lần xuyên), ưu tiên kích nổ Điểm Yếu Boss!",
+      "iconKey": "ws_ranger_pierce",
+      "cooldown": 4.4,
+      "element": "prism",
+      "elementName": "Lăng Kính",
+      "accent": "#5ef2ff",
+      "weaponIds": [
+        "wpn_frost_longbow",
+        "b1_wpn_chrono_bow"
+      ],
+      "weapons": [
+        {
+          "itemId": "wpn_frost_longbow",
+          "itemName": "Trường Cung Băng Thạch",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        },
+        {
+          "itemId": "b1_wpn_chrono_bow",
+          "itemName": "Trường Cung Thời Không",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        }
+      ]
+    },
+    {
+      "id": "ws_volley_rain",
+      "name": "Mưa Tên Tinh Linh (Volley)",
+      "shortDesc": "Xả 5 mũi tên hình quạt kiểm soát vùng không cộng dồn quá lố",
+      "detailDesc": "Phóng loạt 5 mũi tên hình quạt 42° đẩy lùi nhẹ và gắn ấn nguyên tố lên nhiều mục tiêu (tính va chạm độc lập từng mũi tên).",
+      "iconKey": "ws_ranger_volley",
+      "cooldown": 4.8,
+      "element": "wind",
+      "elementName": "Gió",
+      "accent": "#ffe066",
+      "weaponIds": [
+        "wpn_emerald_recurve"
+      ],
+      "weapons": [
+        {
+          "itemId": "wpn_emerald_recurve",
+          "itemName": "Cung Phản Khúc Lục Bảo",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        }
+      ]
+    },
+    {
+      "id": "ws_elemental_arrow",
+      "name": "Mũi Tên Nguyên Tố",
+      "shortDesc": "Bắn mũi tên bùng nổ nguyên tố 9 hệ khi va chạm",
+      "detailDesc": "Phóng mũi tên mang ấn nguyên tố của cây Cung (1.75× sát thương + vùng nổ 34px), dễ dàng kích Phản Ứng 9 Hệ tầm xa.",
+      "iconKey": "ws_ranger_elem",
+      "cooldown": 4.5,
+      "element": "fire",
+      "elementName": "Hỏa",
+      "accent": "#ff7b54",
+      "weaponIds": [
+        "wpn_blaze_elem_bow"
+      ],
+      "weapons": [
+        {
+          "itemId": "wpn_blaze_elem_bow",
+          "itemName": "Cung Nguyên Tố Hỏa Phách",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        }
+      ]
+    },
+    {
+      "id": "ws_rapid_bolts",
+      "name": "Bước Nhảy Nỏ Nhanh",
+      "shortDesc": "Lùi bước bắn 2 phát nỏ liên hoàn & nạp đầy băng ngay lập tức",
+      "detailDesc": "Bật lùi né đòn ngắn (Quickstep), bắn 2 mũi tên nỏ liên tiếp (0.95×/phát) và lập tức nạp đầy băng nỏ.",
+      "iconKey": "ws_ranger_quickstep",
+      "cooldown": 4.2,
+      "element": "volt",
+      "elementName": "Lôi",
+      "accent": "#ffe066",
+      "weaponIds": [
+        "wpn_scout_light_crossbow"
+      ],
+      "weapons": [
+        {
+          "itemId": "wpn_scout_light_crossbow",
+          "itemName": "Nỏ Nhẹ Trinh Sát",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        }
+      ]
+    },
+    {
+      "id": "ws_siege_bolt",
+      "name": "Xuyên Giáp Trọng Nỏ",
+      "shortDesc": "Bắn nỏ hạng nặng xuyên 60% giáp & phá mạnh Giáp Trắng",
+      "detailDesc": "Bắn mũi tên nỏ hạng nặng (2.45× sát thương, bỏ qua 60% DEF, x2.2 Poise Break) gây chấn động mạnh khi trúng Điểm Yếu.",
+      "iconKey": "ws_ranger_pierce",
+      "cooldown": 5.4,
+      "element": "quake",
+      "elementName": "Chấn Động",
+      "accent": "#ff9944",
+      "weaponIds": [
+        "wpn_amber_heavy_crossbow"
+      ],
+      "weapons": [
+        {
+          "itemId": "wpn_amber_heavy_crossbow",
+          "itemName": "Trọng Nỏ Hổ Phách Phá Giáp",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        }
+      ]
+    },
+    {
+      "id": "ws_repeater_salvo",
+      "name": "Liên Hoàn Băng Nỏ",
+      "shortDesc": "Xả nhanh 4 phát tên liên thanh theo đường ngắm + nạp băng tức thì",
+      "detailDesc": "Bắn liên hoàn 4 phát nỏ tốc độ cực cao theo con trỏ (0.68×/phát) giúp tích nhanh Chuỗi Chính Xác & Overdrive [Q].",
+      "iconKey": "ws_ranger_volley",
+      "cooldown": 4.6,
+      "element": "volt",
+      "elementName": "Lôi",
+      "accent": "#4be8ff",
+      "weaponIds": [
+        "wpn_volt_repeating_crossbow"
+      ],
+      "weapons": [
+        {
+          "itemId": "wpn_volt_repeating_crossbow",
+          "itemName": "Liên Nỏ Lôi Mạch",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        }
+      ]
+    },
+    {
+      "id": "ws_deadeye_snipe",
+      "name": "Phát Bắn Bách Phát Bách Trúng",
+      "shortDesc": "Tập trung bắn tỉa (+45% Crit, +60% Crit DMG) tầm siêu xa",
+      "detailDesc": "Ngắm chuẩn xác bắn nỏ cao tốc tầm 320px (2.35× sát thương, +45% Tỉ Lệ Chí Mạng, +60% Sát Thương Chí Mạng), cực mạnh vào Điểm Yếu Boss!",
+      "iconKey": "ws_ranger_snipe",
+      "cooldown": 5.8,
+      "element": "prism",
+      "elementName": "Lăng Kính",
+      "accent": "#ff55aa",
+      "weaponIds": [
+        "exo_piercing_arbalest",
+        "wpn_deadeye_crossbow"
+      ],
+      "weapons": [
+        {
+          "itemId": "exo_piercing_arbalest",
+          "itemName": "Nỏ Bắn Tỉa Tinh Thạch",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        },
+        {
+          "itemId": "wpn_deadeye_crossbow",
+          "itemName": "Thần Nỏ Tâm Điểm Nhật Thực",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        }
+      ]
+    },
+    {
+      "id": "ws_prism_quiver",
+      "name": "Ống Tên Lăng Kính",
+      "shortDesc": "Bắn 5 mũi tên Prism truy kích & tăng +30% Tốc Đánh 4.0s",
+      "detailDesc": "Xả 5 mũi tên ánh sáng truy kích hình quạt (0.88×/mũi) xuyên 2 mục tiêu, tự kích chuỗi chính xác và cường hóa +30% tốc đánh trong 4.0s.",
+      "iconKey": "ws_ranger_volley",
+      "cooldown": 5.2,
+      "element": "prism",
+      "elementName": "Lăng Kính",
+      "accent": "#ff66d8",
+      "weaponIds": [
+        "exo_chroma_gale_bow",
+        "wpn_prism_wind_bow"
+      ],
+      "weapons": [
+        {
+          "itemId": "exo_chroma_gale_bow",
+          "itemName": "Đoản Cung Cuồng Phong Sắc Độ",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        },
+        {
+          "itemId": "wpn_prism_wind_bow",
+          "itemName": "Cung Phong Khúc Xạ Tối Thượng",
+          "requiredClass": "chroma_ranger",
+          "spoiler": false
+        }
+      ]
+    },
+    {
+      "id": "ws_eclipse_ballista",
+      "name": "Nỏ Nhật Thực Đoạt Mệnh",
+      "shortDesc": "Bắn 3 phát đại nỏ Hư Không hút gom & xuyên giáp Boss",
+      "detailDesc": "Khai hỏa 3 phát nỏ Hư Không song hành (1.25×/phát, xuyên 55% DEF) kéo nhẹ mục tiêu vào tâm ấn Void.",
+      "iconKey": "ws_ranger_snipe",
+      "cooldown": 5.6,
+      "element": "void",
+      "elementName": "Hư Không",
+      "accent": "#d56bff",
+      "weaponIds": [
+        "hid_craft_eclipse_crossbow"
+      ],
+      "weapons": [
+        {
+          "itemId": "hid_craft_eclipse_crossbow",
+          "itemName": "Nỏ Nhật Thực Đoạt Mệnh",
+          "requiredClass": "chroma_ranger",
+          "spoiler": true
         }
       ]
     }
@@ -95944,6 +98766,306 @@
         "spoilerReason": null
       },
       {
+        "id": "rec_ranger_hood",
+        "resultDefId": "hlm_ranger_hood",
+        "resultName": "Mũ Trùm Xạ Thủ Thảo Nguyên",
+        "resultRarity": "uncommon",
+        "resultTier": 2,
+        "resultCategory": "equipment",
+        "goldCost": 75,
+        "requiredLevel": null,
+        "materials": [
+          {
+            "defId": "mat_glitch_core",
+            "itemName": "Lõi Glitch",
+            "rarity": "common",
+            "qty": 3
+          },
+          {
+            "defId": "mat_iron_ore",
+            "itemName": "Quặng Sắt Xám",
+            "rarity": "common",
+            "qty": 2
+          }
+        ],
+        "desc": "May Mũ Trùm Xạ Thủ Thảo Nguyên (T2) tăng tốc đánh & chí mạng.",
+        "isHidden": false,
+        "hiddenUnlockRule": null,
+        "revealMaterialId": null,
+        "revealMaterialName": null,
+        "unlockHint": null,
+        "spoiler": false,
+        "isSpoiler": false,
+        "spoilerReason": null
+      },
+      {
+        "id": "rec_ranger_mantle",
+        "resultDefId": "arm_ranger_mantle",
+        "resultName": "Áo Choàng Du Kích Tinh Linh",
+        "resultRarity": "uncommon",
+        "resultTier": 2,
+        "resultCategory": "equipment",
+        "goldCost": 85,
+        "requiredLevel": null,
+        "materials": [
+          {
+            "defId": "mat_glitch_core",
+            "itemName": "Lõi Glitch",
+            "rarity": "common",
+            "qty": 4
+          },
+          {
+            "defId": "mat_iron_ore",
+            "itemName": "Quặng Sắt Xám",
+            "rarity": "common",
+            "qty": 3
+          }
+        ],
+        "desc": "May Áo Choàng Du Kích Tinh Linh (T2) tăng sát thương đạn & giảm hao thể lực.",
+        "isHidden": false,
+        "hiddenUnlockRule": null,
+        "revealMaterialId": null,
+        "revealMaterialName": null,
+        "unlockHint": null,
+        "spoiler": false,
+        "isSpoiler": false,
+        "spoilerReason": null
+      },
+      {
+        "id": "rec_frost_longbow",
+        "resultDefId": "wpn_frost_longbow",
+        "resultName": "Trường Cung Băng Thạch",
+        "resultRarity": "rare",
+        "resultTier": 3,
+        "resultCategory": "equipment",
+        "goldCost": 130,
+        "requiredLevel": null,
+        "materials": [
+          {
+            "defId": "mat_quartz_shard",
+            "itemName": "Mảnh Thạch Anh",
+            "rarity": "rare",
+            "qty": 4
+          },
+          {
+            "defId": "mat_iron_ore",
+            "itemName": "Quặng Sắt Xám",
+            "rarity": "common",
+            "qty": 4
+          },
+          {
+            "defId": "mat_prism_shard",
+            "itemName": "Mảnh Lăng Kính",
+            "rarity": "uncommon",
+            "qty": 3
+          }
+        ],
+        "desc": "Chế tạo Trường Cung Băng Thạch (T3) tầm xa xuyên mục tiêu.",
+        "isHidden": false,
+        "hiddenUnlockRule": null,
+        "revealMaterialId": null,
+        "revealMaterialName": null,
+        "unlockHint": null,
+        "spoiler": false,
+        "isSpoiler": false,
+        "spoilerReason": null
+      },
+      {
+        "id": "rec_volt_repeating_crossbow",
+        "resultDefId": "wpn_volt_repeating_crossbow",
+        "resultName": "Liên Nỏ Lôi Mạch",
+        "resultRarity": "rare",
+        "resultTier": 3,
+        "resultCategory": "equipment",
+        "goldCost": 135,
+        "requiredLevel": null,
+        "materials": [
+          {
+            "defId": "mat_quartz_shard",
+            "itemName": "Mảnh Thạch Anh",
+            "rarity": "rare",
+            "qty": 4
+          },
+          {
+            "defId": "mat_glitch_core",
+            "itemName": "Lõi Glitch",
+            "rarity": "common",
+            "qty": 4
+          },
+          {
+            "defId": "mat_prism_shard",
+            "itemName": "Mảnh Lăng Kính",
+            "rarity": "uncommon",
+            "qty": 3
+          }
+        ],
+        "desc": "Chế tạo Liên Nỏ Lôi Mạch (T3) băng 6 phát tốc độ cao.",
+        "isHidden": false,
+        "hiddenUnlockRule": null,
+        "revealMaterialId": null,
+        "revealMaterialName": null,
+        "unlockHint": null,
+        "spoiler": false,
+        "isSpoiler": false,
+        "spoilerReason": null
+      },
+      {
+        "id": "rec_blaze_elem_bow",
+        "resultDefId": "wpn_blaze_elem_bow",
+        "resultName": "Cung Nguyên Tố Hỏa Phách",
+        "resultRarity": "epic",
+        "resultTier": 4,
+        "resultCategory": "equipment",
+        "goldCost": 245,
+        "requiredLevel": null,
+        "materials": [
+          {
+            "defId": "mat_amber_gem",
+            "itemName": "Mảnh Hổ Phách",
+            "rarity": "epic",
+            "qty": 5
+          },
+          {
+            "defId": "mat_quartz_shard",
+            "itemName": "Mảnh Thạch Anh",
+            "rarity": "rare",
+            "qty": 4
+          },
+          {
+            "defId": "mat_prism_shard",
+            "itemName": "Mảnh Lăng Kính",
+            "rarity": "uncommon",
+            "qty": 5
+          }
+        ],
+        "desc": "Rèn Cung Nguyên Tố Hỏa Phách (T4) bùng nổ phản ứng 9 hệ.",
+        "isHidden": false,
+        "hiddenUnlockRule": null,
+        "revealMaterialId": null,
+        "revealMaterialName": null,
+        "unlockHint": null,
+        "spoiler": false,
+        "isSpoiler": false,
+        "spoilerReason": null
+      },
+      {
+        "id": "rec_amber_heavy_crossbow",
+        "resultDefId": "wpn_amber_heavy_crossbow",
+        "resultName": "Trọng Nỏ Hổ Phách Phá Giáp",
+        "resultRarity": "epic",
+        "resultTier": 4,
+        "resultCategory": "equipment",
+        "goldCost": 255,
+        "requiredLevel": null,
+        "materials": [
+          {
+            "defId": "mat_amber_gem",
+            "itemName": "Mảnh Hổ Phách",
+            "rarity": "epic",
+            "qty": 5
+          },
+          {
+            "defId": "mat_iron_ore",
+            "itemName": "Quặng Sắt Xám",
+            "rarity": "common",
+            "qty": 8
+          },
+          {
+            "defId": "mat_prism_shard",
+            "itemName": "Mảnh Lăng Kính",
+            "rarity": "uncommon",
+            "qty": 5
+          }
+        ],
+        "desc": "Đúc Trọng Nỏ Hổ Phách Phá Giáp (T4) xuyên 32% giáp & phá Giáp Trắng.",
+        "isHidden": false,
+        "hiddenUnlockRule": null,
+        "revealMaterialId": null,
+        "revealMaterialName": null,
+        "unlockHint": null,
+        "spoiler": false,
+        "isSpoiler": false,
+        "spoilerReason": null
+      },
+      {
+        "id": "rec_prism_wind_bow",
+        "resultDefId": "wpn_prism_wind_bow",
+        "resultName": "Cung Phong Khúc Xạ Tối Thượng",
+        "resultRarity": "legendary",
+        "resultTier": 5,
+        "resultCategory": "equipment",
+        "goldCost": 480,
+        "requiredLevel": null,
+        "materials": [
+          {
+            "defId": "mat_void_prism",
+            "itemName": "Lăng Kính Hư Vô",
+            "rarity": "legendary",
+            "qty": 4
+          },
+          {
+            "defId": "mat_amber_gem",
+            "itemName": "Mảnh Hổ Phách",
+            "rarity": "epic",
+            "qty": 6
+          },
+          {
+            "defId": "mat_prism_shard",
+            "itemName": "Mảnh Lăng Kính",
+            "rarity": "uncommon",
+            "qty": 12
+          }
+        ],
+        "desc": "Chế tác Cung Phong Khúc Xạ Tối Thượng (T5 Huyền Thoại).",
+        "isHidden": false,
+        "hiddenUnlockRule": null,
+        "revealMaterialId": null,
+        "revealMaterialName": null,
+        "unlockHint": null,
+        "spoiler": false,
+        "isSpoiler": false,
+        "spoilerReason": null
+      },
+      {
+        "id": "rec_deadeye_crossbow",
+        "resultDefId": "wpn_deadeye_crossbow",
+        "resultName": "Thần Nỏ Tâm Điểm Nhật Thực",
+        "resultRarity": "legendary",
+        "resultTier": 5,
+        "resultCategory": "equipment",
+        "goldCost": 490,
+        "requiredLevel": null,
+        "materials": [
+          {
+            "defId": "mat_void_prism",
+            "itemName": "Lăng Kính Hư Vô",
+            "rarity": "legendary",
+            "qty": 4
+          },
+          {
+            "defId": "mat_amber_gem",
+            "itemName": "Mảnh Hổ Phách",
+            "rarity": "epic",
+            "qty": 6
+          },
+          {
+            "defId": "mat_quartz_shard",
+            "itemName": "Mảnh Thạch Anh",
+            "rarity": "rare",
+            "qty": 8
+          }
+        ],
+        "desc": "Chế tác Thần Nỏ Tâm Điểm Nhật Thực (T5 Huyền Thoại).",
+        "isHidden": false,
+        "hiddenUnlockRule": null,
+        "revealMaterialId": null,
+        "revealMaterialName": null,
+        "unlockHint": null,
+        "spoiler": false,
+        "isSpoiler": false,
+        "spoilerReason": null
+      },
+      {
         "id": "rec_key_spring",
         "resultDefId": "key_season_spring",
         "resultName": "Chìa Rương Mùa Xuân",
@@ -96404,6 +99526,51 @@
         "revealMaterialId": "mat_origin_star",
         "revealMaterialName": "Ngôi Sao Khởi Nguyên",
         "unlockHint": "Cần sở hữu Ngôi Sao Khởi Nguyên & đạt LV.12 để giải mã bản vẽ Pháo Tân Tinh.",
+        "spoiler": true,
+        "isSpoiler": true,
+        "spoilerReason": "Công thức Lò Rèn Ẩn"
+      },
+      {
+        "id": "rec_hid_craft_eclipse_crossbow",
+        "resultDefId": "hid_craft_eclipse_crossbow",
+        "resultName": "Nỏ Nhật Thực Đoạt Mệnh",
+        "resultRarity": "legendary",
+        "resultTier": 5,
+        "resultCategory": "equipment",
+        "goldCost": 620,
+        "requiredLevel": 12,
+        "materials": [
+          {
+            "defId": "mat_origin_star",
+            "itemName": "Ngôi Sao Khởi Nguyên",
+            "rarity": "legendary",
+            "qty": 1
+          },
+          {
+            "defId": "mat_warden_crest",
+            "itemName": "Ấn Chiến Thần Vệ Thạch",
+            "rarity": "rare",
+            "qty": 1
+          },
+          {
+            "defId": "mat_void_prism",
+            "itemName": "Lăng Kính Hư Vô",
+            "rarity": "legendary",
+            "qty": 4
+          },
+          {
+            "defId": "mat_prism_shard",
+            "itemName": "Mảnh Lăng Kính",
+            "rarity": "uncommon",
+            "qty": 10
+          }
+        ],
+        "desc": "[Cổ Vật Ẩn] Đại nỏ hư không của các Xạ Thủ Vệ Quán cổ đại, bắn tên xuyên 2 mục tiêu & hút gom ấn Void.",
+        "isHidden": true,
+        "hiddenUnlockRule": null,
+        "revealMaterialId": "mat_origin_star",
+        "revealMaterialName": "Ngôi Sao Khởi Nguyên",
+        "unlockHint": "Cần sở hữu Ngôi Sao Khởi Nguyên & đạt LV.12 để giải mã bản vẽ Nỏ Nhật Thực.",
         "spoiler": true,
         "isSpoiler": true,
         "spoilerReason": "Công thức Lò Rèn Ẩn"
@@ -96963,6 +100130,11 @@
                 "itemId": "wpn_scrap_pistol",
                 "itemName": "Súng Hạt Sơ Khai",
                 "rarity": "common"
+              },
+              "chroma_ranger": {
+                "itemId": "wpn_oak_shortbow",
+                "itemName": "Đoản Cung Tân Binh",
+                "rarity": "common"
               }
             }
           }
@@ -97363,6 +100535,11 @@
                 "itemId": "wpn_thermal_repeater",
                 "itemName": "Pháo Hổ Phách Nóng Chảy",
                 "rarity": "epic"
+              },
+              "chroma_ranger": {
+                "itemId": "wpn_blaze_elem_bow",
+                "itemName": "Cung Nguyên Tố Hỏa Phách",
+                "rarity": "epic"
               }
             }
           }
@@ -97431,6 +100608,11 @@
               "pixel_tinker": {
                 "itemId": "wpn_singularity_cannon",
                 "itemName": "Pháo Hạt Kỳ Dị",
+                "rarity": "legendary"
+              },
+              "chroma_ranger": {
+                "itemId": "wpn_prism_wind_bow",
+                "itemName": "Cung Phong Khúc Xạ Tối Thượng",
                 "rarity": "legendary"
               }
             }
@@ -97983,6 +101165,11 @@
                 "itemId": "wpn_volt_blaster",
                 "itemName": "Súng Hạt Lục Quang",
                 "rarity": "uncommon"
+              },
+              "chroma_ranger": {
+                "itemId": "wpn_emerald_recurve",
+                "itemName": "Cung Phản Khúc Lục Bảo",
+                "rarity": "uncommon"
               }
             }
           }
@@ -98059,6 +101246,11 @@
               "pixel_tinker": {
                 "itemId": "wpn_pulse_carbine",
                 "itemName": "Súng Trường Xung Mạch",
+                "rarity": "rare"
+              },
+              "chroma_ranger": {
+                "itemId": "wpn_frost_longbow",
+                "itemName": "Trường Cung Băng Thạch",
                 "rarity": "rare"
               }
             }
@@ -98142,6 +101334,11 @@
               "pixel_tinker": {
                 "itemId": "wpn_thermal_repeater",
                 "itemName": "Pháo Hổ Phách Nóng Chảy",
+                "rarity": "epic"
+              },
+              "chroma_ranger": {
+                "itemId": "wpn_blaze_elem_bow",
+                "itemName": "Cung Nguyên Tố Hỏa Phách",
                 "rarity": "epic"
               }
             }

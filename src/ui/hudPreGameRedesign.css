@@ -9,8 +9,11 @@
 #screen-home .home-card.pixel-window {
   position: relative;
   width: min(700px, 95vw);
-  max-height: 95vh;
-  padding: 16px 22px 18px;
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 14px 20px 16px;
   border: 3px solid #5ef2ff;
   background-color: #0b0d1e;
   background-image:
@@ -28,6 +31,46 @@
     inset 0 -3px 0 2px rgba(4, 3, 10, 0.85),
     0 0 0 3px #05040c,
     6px 6px 0 0 #040309;
+}
+
+@media (max-height: 860px) {
+  #screen-home .home-card.pixel-window {
+    padding: 10px 16px 12px;
+    gap: 6px;
+  }
+  #screen-home .home-logo-canvas {
+    max-height: 76px;
+  }
+  #screen-home .home-tagline {
+    margin: 0;
+    font-size: 11px;
+  }
+  #screen-home .home-name-panel.pixel-panel,
+  #screen-home .home-account-panel.pixel-panel {
+    padding: 7px 10px;
+    gap: 5px;
+  }
+  #screen-home .home-actions {
+    gap: 6px;
+  }
+  #screen-home #btn-home-continue.cta-start,
+  #screen-home #btn-home-next-class.cta-start {
+    min-height: 38px;
+    padding: 6px 14px;
+    font-size: 14px;
+  }
+  #screen-home .home-account-input.pixel-inset {
+    padding: 5px 8px;
+  }
+}
+
+@media (min-width: 640px) and (max-height: 860px) {
+  #screen-home #home-account-username {
+    grid-column: 1 / 2;
+  }
+  #screen-home #home-account-email {
+    grid-column: 2 / 3;
+  }
 }
 
 #screen-home .rune-clasp {

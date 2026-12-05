@@ -16,6 +16,7 @@ export const VALID_ATTENDANCE_CLASSES: readonly ClassId[] = [
   "chroma_mage",
   "bit_rogue",
   "pixel_tinker",
+  "chroma_ranger",
 ] as const;
 
 export type AttendanceClaimKind = "daily" | "catchup";
@@ -190,6 +191,7 @@ export const ATTENDANCE_7_DAY_REWARDS: readonly AttendanceDayRewardDef[] = [
       chroma_mage: [{ defId: "wpn_meadow_wand", qty: 1, enhanceLevel: 1 }],
       bit_rogue: [{ defId: "wpn_leaf_daggers", qty: 1, enhanceLevel: 1 }],
       pixel_tinker: [{ defId: "wpn_volt_blaster", qty: 1, enhanceLevel: 1 }],
+      chroma_ranger: [{ defId: "wpn_emerald_recurve", qty: 1, enhanceLevel: 1 }],
     },
   },
   {
@@ -249,6 +251,7 @@ export const ATTENDANCE_7_DAY_REWARDS: readonly AttendanceDayRewardDef[] = [
       chroma_mage: [{ defId: "wpn_amber_staff", qty: 1, enhanceLevel: 0 }],
       bit_rogue: [{ defId: "wpn_magma_fangs", qty: 1, enhanceLevel: 0 }],
       pixel_tinker: [{ defId: "wpn_thermal_repeater", qty: 1, enhanceLevel: 0 }],
+      chroma_ranger: [{ defId: "wpn_blaze_elem_bow", qty: 1, enhanceLevel: 0 }],
     },
   },
 ];

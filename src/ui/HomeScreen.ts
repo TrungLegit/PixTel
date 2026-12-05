@@ -5,12 +5,17 @@ import { PIXELFX_MODS } from "../vfx/vfxManager";
 import type { PixelfxFrame, PixelfxInstance } from "../vfx/pixelfxTypes";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
-import { DEFAULT_HERO_NAME, isProfanePlayerName, sanitizePlayerName } from "../utils/playerName";
+import { DEFAULT_HERO_NAME, isProfanePlayerName, MAX_PLAYER_NAME_LENGTH, sanitizePlayerName } from "../utils/playerName";
+import { RandomHeroNameRoller } from "../utils/randomHeroNames";
 import {
   hasBackendApi,
   isGatewayWsConfigured,
 } from "../config/api";
-import { AccountClient, type PlayerAccount } from "../net/accountClient";
+import {
+  AccountClient,
+  AccountEmailFallbackRequiredError,
+  type PlayerAccount,
+} from "../net/accountClient";
 import { HttpCloudSaveProvider } from "../net/cloudSaveClient";
 import { MailboxClient } from "../net/mailboxClient";
 import { GameGatewayClient } from "../net/gameGatewayClient";
@@ -21,21 +26,6 @@ import { applyUiFontScale, loadUiFontScale } from "../utils/typography";
 import { buildWikiUrl } from "../wiki/wikiLinks";
 
 const LAST_NAME_KEY = "pixtel_last_player_name";
-
-const RANDOM_HERO_NAMES = [
-  "Aetherion",
-  "Kaelen",
-  "Quang Khải",
-  "Tinh Vân",
-  "Lăng Kính Sư",
-  "Hỏa Long",
-  "Sắc Ảnh",
-  "Bạch Vũ",
-  "Cầu Vồng",
-  "Thiên Phong",
-  "Lục Bảo",
-  "Vệ Binh Lam",
-];
 
 /**
  * Dedicated Home / Title Screen shown on first launch:
@@ -69,7 +59,7 @@ export class HomeScreenUI {
   private fxBurstTimer = 1.1;
 
   private pendingRoomCode = "";
-  private randomIdx = 0;
+  private readonly nameRoller = new RandomHeroNameRoller();
   private rafId = 0;
   private lastT = 0;
   private animT = 0;
@@ -168,18 +158,18 @@ export class HomeScreenUI {
     document.getElementById("btn-home-random-name")?.addEventListener("click", () => {
       sfx.unlock();
       sfx.playUiClick();
-      this.randomIdx = (this.randomIdx + 1) % RANDOM_HERO_NAMES.length;
-      const pick = RANDOM_HERO_NAMES[this.randomIdx];
-      this.nameInput.value = pick;
-      this.game.pendingPlayerName = pick;
-      this._persistLastName(pick);
-      this._setHint(`Đã chọn danh hiệu: ★ ${pick}`, "#5ef2ff");
+      const roll = this.nameRoller.roll(this.nameInput.value);
+      this.nameInput.value = roll.name;
+      this.game.pendingPlayerName = roll.name;
+      this.game.coop.playerName = roll.name;
+      this._persistLastName(roll.name);
+      this._setHint(`Đã chọn danh hiệu: ★ ${roll.name}`, "#5ef2ff");
     });
 
     this.nameInput.addEventListener("input", () => {
-      const val = this.nameInput.value.replace(/\s+/g, " ").trim().slice(0, 16);
+      const val = this.nameInput.value.replace(/\s+/g, " ").trim().slice(0, MAX_PLAYER_NAME_LENGTH);
       if (!val) {
-        this._setHint("Nhập tên nhân vật (1–16 ký tự) hoặc nhấn 🎲 Ngẫu Nhiên!", "#ffe066");
+        this._setHint(`Nhập tên nhân vật (1–${MAX_PLAYER_NAME_LENGTH} ký tự) hoặc nhấn 🎲 Ngẫu Nhiên!`, "#ffe066");
       } else if (isProfanePlayerName(val)) {
         this._setHint("⚠ Tên nhân vật chứa từ ngữ không phù hợp. Hãy chọn tên lịch sự hơn nhé!", "#ff6677");
       } else {
@@ -242,6 +232,20 @@ export class HomeScreenUI {
     this.accountResendButton?.addEventListener("click", () => void this._handleResendConfirmation());
     this.recoverySaveButton?.addEventListener("click", () => void this._handleSaveRecoveredPassword());
     this.recoveryCancelButton?.addEventListener("click", () => this._exitPasswordRecoveryMode());
+    this.accountUsernameInput.addEventListener("blur", () => {
+      if (!this.accountEmailInput.value.trim()) {
+        const remembered = this.accountClient.lookupRememberedEmail(this.accountUsernameInput.value);
+        if (remembered) {
+          this.accountEmailInput.value = remembered;
+        }
+      }
+    });
+    this.accountEmailInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !this.accountLoginButton.disabled && this.accountPasswordInput.value) {
+        e.preventDefault();
+        void this._authenticateAccount(false);
+      }
+    });
     this.accountPasswordInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !this.accountLoginButton.disabled) {
         e.preventDefault();
@@ -313,7 +317,8 @@ export class HomeScreenUI {
       if (this.accountClient.isPasswordRecoveryPending) {
         this._enterPasswordRecoveryMode();
       } else if (!account && !this.accountClient.isConfigured && !hasBackendApi()) {
-        this.accountStatusEl.textContent = "Khách — cấu hình Supabase để đăng nhập và lưu cloud.";
+        this.accountStatusEl.textContent =
+          "Khách — có thể Tạo Tài Khoản / Đăng Nhập ngay bên dưới hoặc bấm CHƠI NGAY tạm thời.";
       }
       if (!this.root.classList.contains("hidden")) this.show();
     } catch (error) {
@@ -352,6 +357,7 @@ export class HomeScreenUI {
     const username = this.accountUsernameInput.value.trim();
     const password = this.accountPasswordInput.value;
     this.accountResendButton?.classList.add("hidden");
+    this.accountEmailInput.style.borderColor = "";
     this._setTitleActionsDisabled(true);
     this.accountStatusEl.textContent = register ? "Đang tạo tài khoản..." : "Đang đăng nhập...";
     this.accountStatusEl.style.color = "#bdc9df";
@@ -359,7 +365,7 @@ export class HomeScreenUI {
       const identifier = email || username;
       const account = register
         ? await this.accountClient.register(email, username, password)
-        : await this.accountClient.login(identifier, password);
+        : await this.accountClient.login(identifier, password, email);
       this.accountPasswordInput.value = "";
       if (!account) {
         this.accountStatusEl.textContent = "Đã tạo tài khoản. Hãy mở email xác nhận rồi đăng nhập để lưu cloud.";
@@ -371,9 +377,14 @@ export class HomeScreenUI {
       }
     } catch (error) {
       const msg = error instanceof Error ? error.message : "Không thể xác thực tài khoản.";
+      const needsEmail = error instanceof AccountEmailFallbackRequiredError;
       this.accountStatusEl.textContent = msg;
-      this.accountStatusEl.style.color = "#ff8899";
-      if (!register && msg.toLowerCase().includes("xác nhận email") && email) {
+      this.accountStatusEl.style.color = needsEmail ? "#ffcc66" : "#ff8899";
+      if (needsEmail) {
+        this.accountEmailInput.style.borderColor = "#ffe066";
+        this.accountEmailInput.focus();
+      }
+      if (!register && msg.toLowerCase().includes("xác nhận") && email) {
         this.accountResendButton?.classList.remove("hidden");
       }
     } finally {
@@ -759,7 +770,7 @@ export class HomeScreenUI {
   }
 
   private _resolveValidName(strict: boolean): string {
-    const raw = this.nameInput.value.replace(/\s+/g, " ").trim().slice(0, 16);
+    const raw = this.nameInput.value.replace(/\s+/g, " ").trim().slice(0, MAX_PLAYER_NAME_LENGTH);
     if (!raw && strict) {
       this._triggerInputError("⚠ Vui lòng nhập tên nhân vật trước khi chọn Class!");
       return "";
@@ -850,7 +861,7 @@ export class HomeScreenUI {
     if (curVal) {
       this._setHint(`Tên nhân vật sẵn sàng: ★ ${curVal} — Nhấn Enter hoặc Chọn Class!`, "#70f0b4");
     } else {
-      this._setHint("Nhập tên anh hùng của bạn (1–16 ký tự), rồi chọn Class để bắt đầu!", "#a8d8ff");
+      this._setHint(`Nhập tên anh hùng của bạn (1–${MAX_PLAYER_NAME_LENGTH} ký tự), rồi chọn Class để bắt đầu!`, "#a8d8ff");
     }
 
     if (!this.rafId) {
@@ -999,13 +1010,14 @@ export class HomeScreenUI {
       ctx.fillRect(cx - Math.max(1, Math.floor(halfW * 0.45)), cy + dy, 2, 2);
     }
 
-    // 6. All 4 Hero Classes standing guard along the Origin Town ridge (left & right!)
+    // 6. All 5 Hero Classes standing guard along the Origin Town ridge (left & right!)
     const walkFrame = Math.floor(this.animT * 4) % 4;
-    const heroes: { id: "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tinker"; x: number; facing: 1 | -1 }[] = [
-      { id: "prism_knight", x: 64, facing: 1 },
-      { id: "chroma_mage", x: 118, facing: 1 },
-      { id: "bit_rogue", x: 362, facing: -1 },
-      { id: "pixel_tinker", x: 416, facing: -1 },
+    const heroes: { id: "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tinker" | "chroma_ranger"; x: number; facing: 1 | -1 }[] = [
+      { id: "prism_knight", x: 54, facing: 1 },
+      { id: "chroma_mage", x: 108, facing: 1 },
+      { id: "chroma_ranger", x: 240, facing: 1 },
+      { id: "bit_rogue", x: 372, facing: -1 },
+      { id: "pixel_tinker", x: 426, facing: -1 },
     ];
     for (const hHero of heroes) {
       ctx.fillStyle = "rgba(0,0,0,0.45)";

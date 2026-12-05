@@ -50,6 +50,13 @@ import { sfx } from "../audio/chiptuneSynth";
 import type { InventorySystem } from "./inventorySystem";
 import { ItemEffectSystem } from "./ItemEffectSystem";
 import type { QuestSystem } from "./questSystem";
+import {
+  computeAttackSpeedSnapshot,
+  getRangerWeaponSpec,
+  isAttackReadyAtTime,
+  remainingAttackCooldown,
+  scheduleNextAttackTime,
+} from "./attackSpeed";
 
 export interface RemoteAttackerOverride {
   id: string;
@@ -57,6 +64,8 @@ export interface RemoteAttackerOverride {
   atk?: number;
   elementBonus?: number;
   weaponTier?: number;
+  armorPenPct?: number;
+  poiseBreakPct?: number;
 }
 
 export function computeCoopXpMultiplier(partySize: number): number {
@@ -129,6 +138,9 @@ export interface CombatContext {
     kbY: number;
     poiseMult: number;
     hitStyle: PlayerHitStyle;
+    armorPenPct?: number;
+    poiseBreakPct?: number;
+    hitWeakPoint?: boolean;
   }) => void;
   onCoopClientLightTotem?: (totemIdx: number, element?: ElementType) => void;
   onCoopEnemyKilled?: (kill: {
@@ -291,10 +303,23 @@ export class CombatSystem {
   private fallbackItemEffects = new ItemEffectSystem();
   private _mineLiveFx = new Map<number, LiveFxEntry>();
   private _finisherProjTokens = new Map<number, { refunded: boolean }>();
+  private _comboShotTokens = new Map<number, { hit: boolean; penalized: boolean }>();
+  private _pendingShatterTicks: Array<{
+    delay: number;
+    enemyUid: number;
+    rawDamage: number;
+    crit: boolean;
+    element?: ElementType;
+    armorPenPct: number;
+    poiseMult: number;
+    hitPreset: string;
+  }> = [];
 
   public reset(): void {
     this._mineLiveFx.clear();
     this._finisherProjTokens.clear();
+    this._comboShotTokens.clear();
+    this._pendingShatterTicks.length = 0;
   }
 
   private _getCoopPartySize(ctx: CombatContext): number {
@@ -312,6 +337,15 @@ export class CombatSystem {
     for (const p of ctx.projectiles) activeUids.add(p.uid);
     for (const uid of this._finisherProjTokens.keys()) {
       if (!activeUids.has(uid)) this._finisherProjTokens.delete(uid);
+    }
+  }
+
+  private _pruneComboShotTokens(ctx: CombatContext): void {
+    if (this._comboShotTokens.size === 0) return;
+    const activeUids = new Set<number>();
+    for (const p of ctx.projectiles) activeUids.add(p.uid);
+    for (const uid of this._comboShotTokens.keys()) {
+      if (!activeUids.has(uid)) this._comboShotTokens.delete(uid);
     }
   }
 
@@ -419,10 +453,14 @@ export class CombatSystem {
     const vulnCrit =
       (target && target.vulnTime > 0 ? 15 : 0) +
       (target && target.critVulnTime > 0 ? 15 : 0);
+    const huntCrit = (player.chromaticHuntTime ?? 0) > 0 ? 22 : 0;
+    const precisionCrit = player.classId === "chroma_ranger" ? Math.min(18, (player.precisionCombo ?? 0) * 3) : 0;
     const critChance =
       player.crit +
       extraCrit +
       vulnCrit +
+      huntCrit +
+      precisionCrit +
       (counterUsed ? 25 : 0) +
       (player.cloneTime > 0 ? 25 : 0) +
       (player.atkBuffTime > 0 ? (player.atkBuffCrit || 15) : 0);
@@ -447,6 +485,44 @@ export class CombatSystem {
       crit,
       counterUsed,
     };
+  }
+
+  /** Computes current time-based attack cadence snapshot for the active hero & weapon. */
+  getPlayerAttackSnapshot(ctx: CombatContext) {
+    const { player, inv } = ctx;
+    const wpn = inv.getValidEquippedWeapon(player.classId);
+    const wpnDef = wpn ? ITEMS[wpn.defId] : undefined;
+    const precisionBonus = player.classId === "chroma_ranger" ? Math.min(0.30, (player.precisionCombo ?? 0) * 0.05) : 0;
+    const huntBonus = (player.chromaticHuntTime ?? 0) > 0 ? 0.38 : 0;
+    const buffBonus = player.atkBuffTime > 0 ? 0.12 : 0;
+    const quiverBonus = (player.quiverHasteTime ?? 0) > 0 ? 0.30 : 0;
+    return computeAttackSpeedSnapshot({
+      classId: player.classId,
+      weaponDef: wpnDef,
+      equipmentAttackSpeedBonusPct: player.aspdPct ?? 0,
+      temporaryAttackSpeedBuff: precisionBonus + huntBonus + buffBonus + quiverBonus,
+      cloneActive: player.cloneTime > 0,
+    });
+  }
+
+  /** Manual or auto reload [R] for Ranger crossbows / repeating weapons. */
+  triggerRangerReload(ctx: CombatContext, silent = false): boolean {
+    const { player } = ctx;
+    if (player.classId !== "chroma_ranger") return false;
+    const maxAmmo = player.rangerMaxAmmo ?? 0;
+    if (maxAmmo <= 0) return false;
+    if ((player.rangerReloadTimer ?? 0) > 0) return false;
+    if ((player.rangerAmmo ?? 0) >= maxAmmo) return false;
+    const baseDur = player.rangerReloadDuration ?? 0.8;
+    const aspdPct = Math.max(-25, Math.min(150, player.aspdPct ?? 0));
+    const aspdScale = 1 + (aspdPct / 100) * 0.45;
+    const dur = Math.max(0.28, baseDur / Math.max(0.65, aspdScale));
+    player.rangerReloadTimer = dur;
+    sfx.playRangerReload();
+    if (!silent) {
+      ctx.vfx.spawnDamageText(player.x, player.y - 18, "NẠP NỎ...", { color: "#ffe066" });
+    }
+    return true;
   }
 
   /** Resolves bonus element from Totem Surge, Coating [4], +10 Prism Awakening, +5 8-Element Infusion, or Archetype Passives. */
@@ -520,22 +596,64 @@ export class CombatSystem {
   private _weaponOrigin(
     player: PlayerEntity,
     ang: number,
-    reach = 12
+    reach = 12,
+    ctx?: CombatContext
   ): { x: number; y: number } {
+    let effectiveReach = reach;
+    if (ctx) {
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang);
+      let nearestFrontDist = Infinity;
+      for (const e of ctx.spawner.enemies) {
+        if (e.hp <= 0) continue;
+        const dx = e.x - player.x;
+        const dy = e.y - player.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 18 && dx * cosA + dy * sinA >= -2 && d < nearestFrontDist) {
+          nearestFrontDist = d;
+        }
+      }
+      if (nearestFrontDist < 18) {
+        effectiveReach = Math.min(reach, Math.max(0, nearestFrontDist * 0.45));
+      }
+    }
+    const targetX = player.x + Math.cos(ang) * effectiveReach;
+    const targetY = player.y - 13 + Math.sin(ang) * effectiveReach * 0.72;
+    if (ctx && ctx.world.getTileAtWorld(targetX, targetY) === 2) {
+      for (const t of [0.75, 0.5, 0.25, 0]) {
+        const cx = player.x + (targetX - player.x) * t;
+        const cy = player.y + (targetY - player.y) * t;
+        if (ctx.world.getTileAtWorld(cx, cy) !== 2) {
+          return { x: cx, y: cy };
+        }
+      }
+      return { x: player.x, y: player.y };
+    }
     return {
-      x: player.x + Math.cos(ang) * reach,
-      y: player.y - 13 + Math.sin(ang) * reach * 0.72,
+      x: targetX,
+      y: targetY,
     };
   }
 
-  /** Triggered on normal LMB press: 3-step combo rhythm for all 4 Classes! */
+  /** Triggered on normal LMB press: 3-step combo rhythm for all 5 Classes with FPS-independent cadence! */
   performPrimaryAttack(ctx: CombatContext) {
     const { player, vfx } = ctx;
     if (player.atkCd > 0) return;
+    const nowTime = player.combatTime ?? 0;
+    if (player.classId === "chroma_ranger" && (player.rangerReloadTimer ?? 0) > 0) return;
 
-    const cdef = getClassDef(player.classId);
-    const speedFactor = (player.cloneTime > 0 ? 0.5 : 1.0) / Math.max(0.5, 1 + (player.aspdPct ?? 0) / 100);
-    player.atkCd = cdef.baseStats.atkCooldown * speedFactor;
+    const wpnInst = ctx.inv.getValidEquippedWeapon(player.classId);
+    const wpnDef = wpnInst ? ITEMS[wpnInst.defId] : undefined;
+    const rSpec = player.classId === "chroma_ranger" ? getRangerWeaponSpec(wpnDef) : null;
+    if (player.classId === "chroma_ranger" && rSpec?.magazineSize && (player.rangerAmmo ?? 0) <= 0) {
+      this.triggerRangerReload(ctx, false);
+      return;
+    }
+
+    const aspdSnap = this.getPlayerAttackSnapshot(ctx);
+    player.effectiveAttackInterval = aspdSnap.effectiveAttackInterval;
+    player.nextAttackTime = scheduleNextAttackTime(nowTime, aspdSnap.effectiveAttackInterval);
+    player.atkCd = remainingAttackCooldown(nowTime, player.nextAttackTime);
 
     const step = player.comboStep % 3;
     player.comboStep = (step + 1) % 3;
@@ -558,7 +676,7 @@ export class CombatSystem {
       const punchMults = [0.72, 0.85, 1.1];
       const punchKinds: HeroAttackKind[] = ["punch_1", "punch_2", "punch_3"];
       this._startAttackAnim(player, punchKinds[step], isFinisher ? 0.28 : 0.22, ang);
-      const wpPos = this._weaponOrigin(player, ang, 14);
+      const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       sfx.playPunch();
       vfx.spawnPooled(isFinisher ? "crit-gold" : "hit-cyan", {
         x: wpPos.x,
@@ -668,7 +786,7 @@ export class CombatSystem {
       const castKinds: HeroAttackKind[] = ["cast_1", "cast_2", "cast_3"];
       const animKind = this._pickWeaponComboAnim(player.classId, equippedWpnId, step, castKinds[step]);
       this._startAttackAnim(player, animKind, isFinisher ? 0.32 : 0.25, ang);
-      const wpPos = this._weaponOrigin(player, ang, 14);
+      const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       const elem: ElementType =
         ctx.inv.getWeaponEnhanceLevel() >= 10 && isFinisher
           ? "prism"
@@ -753,7 +871,7 @@ export class CombatSystem {
           priority: 2,
         });
         if (animKind === "chakram_throw") {
-          const wpPos = this._weaponOrigin(player, ang, 14);
+          const wpPos = this._weaponOrigin(player, ang, 14, ctx);
           const { dmg, crit } = this._rollDamage(ctx, isFinisher ? 0.85 : 0.62, 6, true, undefined, true);
           this._spawnPlayerProj(ctx, {
             x: wpPos.x,
@@ -807,7 +925,7 @@ export class CombatSystem {
           options: { palette: PAL.cyber, radius: isFinisher ? 44 : 36 },
           priority: 3,
         });
-        const echoPos = this._weaponOrigin(player, ang, 16);
+        const echoPos = this._weaponOrigin(player, ang, 16, ctx);
         vfx.spawnPooled("crit-gold", { x: echoPos.x, y: echoPos.y, scale: 0.78 });
         for (let k = 0; k < 4; k++) {
           const tFrac = (k + 1) / 5;
@@ -844,7 +962,7 @@ export class CombatSystem {
       const defaultKind: HeroAttackKind = isFinisher ? "shoot_heavy" : "shoot";
       const animKind = this._pickWeaponComboAnim(player.classId, equippedWpnId, step, defaultKind);
       this._startAttackAnim(player, animKind, isFinisher || animKind === "recoil_barrage" ? 0.28 : 0.20, ang);
-      const wpPos = this._weaponOrigin(player, ang, 14);
+      const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       sfx.playClassAttack(player.classId, step, isFinisher);
       vfx.spawnPooled("muzzle-pistol", {
         x: wpPos.x,
@@ -874,6 +992,143 @@ export class CombatSystem {
         hitStyle: isFinisher ? "heavy" : "light",
         isFinisher,
       });
+      player.chromaCounterTimer = 0;
+      return;
+    }
+
+    if (player.classId === "chroma_ranger") {
+      const spec = rSpec ?? {
+        family: "bow" as const,
+        subtype: "shortbow" as const,
+        attackSpeedMult: 1.48,
+        damageMult: 0.78,
+        critBonus: 4,
+        critDmgBonus: 8,
+        armorPenPct: 5,
+        projectileSpeed: 285,
+        range: 195,
+        projectileColor: "#44ee88",
+        trailColor: "#b8ffcf",
+      };
+      const isCrossbow = spec.family === "crossbow";
+      const quickBuff = (player.quickstepBuffTime ?? 0) > 0;
+      if (quickBuff) player.quickstepBuffTime = 0;
+      const huntActive = (player.chromaticHuntTime ?? 0) > 0;
+
+      // Consume bolt if weapon uses magazine
+      if (isCrossbow && spec.magazineSize && spec.magazineSize > 0) {
+        player.rangerAmmo = Math.max(0, (player.rangerAmmo ?? spec.magazineSize) - 1);
+      }
+
+      const defaultKind: HeroAttackKind = isCrossbow ? "crossbow_snap" : "bow_quick_shot";
+      const animKind = this._pickWeaponComboAnim(player.classId, equippedWpnId, step, defaultKind);
+      this._startAttackAnim(player, animKind, aspdSnap.attackAnimDuration, ang);
+
+      const wpPos = this._weaponOrigin(player, ang, 14, ctx);
+      const speedMult = 1 + (player.projSpeedPct ?? 0) / 100;
+      const rangeMult = 1 + (player.rangePct ?? 0) / 100;
+      const projDmgMult = 1 + (player.projDmgPct ?? 0) / 100;
+      const projSpeed = Math.round(spec.projectileSpeed * speedMult);
+      const maxLife = Math.max(0.32, (spec.range * rangeMult) / Math.max(80, projSpeed));
+
+      const elem: ElementType | undefined =
+        spec.element ?? bonusElem ?? (huntActive ? "prism" : undefined);
+      const dmgMult =
+        spec.damageMult *
+        projDmgMult *
+        (isFinisher ? 1.18 : 1.0) *
+        (quickBuff ? 1.45 : 1.0);
+      const extraCrit = (spec.critBonus ?? 0) + (quickBuff ? 100 : 0);
+      const totalArmorPen = Math.min(85, (player.armorPenPct ?? 0) + (spec.armorPenPct ?? 0) + (quickBuff ? 25 : 0));
+
+      const shootCount =
+        spec.subtype === "repeating_crossbow"
+          ? (spec.burstCount ?? 2)
+          : spec.subtype === "recurve_bow" && (isFinisher || quickBuff)
+            ? 2
+            : 1;
+      const spreadAngles = shootCount === 2 ? [-0.055, 0.055] : [0];
+      const comboToken = { hit: false, penalized: false };
+      const shatterMult =
+        spec.subtype === "heavy_crossbow"
+          ? 0.58
+          : spec.subtype === "precision_crossbow"
+            ? 0.36
+            : undefined;
+
+      let anyCrit = false;
+      for (const offsetAng of spreadAngles) {
+        const shotAng = ang + offsetAng;
+        const perMult = shootCount > 1 ? dmgMult * 0.68 : dmgMult;
+        const { dmg, crit } = this._rollDamage(ctx, perMult, extraCrit, !!elem, undefined, true);
+        if (crit) anyCrit = true;
+        this._spawnPlayerProj(ctx, {
+          x: wpPos.x,
+          y: wpPos.y,
+          angle: shotAng,
+          speed: projSpeed,
+          radius: isCrossbow ? 5 : 4,
+          damage: dmg,
+          crit,
+          pierce: (spec.pierceCount ?? 0) + (huntActive ? 1 : 0),
+          maxLife,
+          preset: isCrossbow ? "proj-bolt" : elem === "fire" ? "proj-fire" : elem === "ice" ? "proj-ice" : elem === "volt" ? "proj-laser" : "proj-wind",
+          element: elem,
+          hitPreset: crit ? "crit-gold" : elem ? ELEMENT_HIT_PRESET[elem] : "hit-cyan",
+          poiseMult: isCrossbow ? 1.25 : 0.9,
+          hitStyle: isFinisher || quickBuff ? "heavy" : "light",
+          isFinisher,
+          armorPenPct: totalArmorPen,
+          pierceFalloff: 0.85,
+          weakPointBonusMult: spec.subtype === "precision_crossbow" || spec.subtype === "longbow" ? 1.42 : 1.32,
+          canMissCombo: true,
+          comboToken,
+          shatterMult,
+          isBolt: isCrossbow,
+          arrowColor: spec.projectileColor ?? (isCrossbow ? "#ffe066" : "#38e89e"),
+          arrowTrailColor: spec.trailColor ?? "#ffffff",
+        });
+      }
+
+      // Chromatic Hunt Q extra phantom arrow synergy!
+      if (huntActive) {
+        const echo = this._rollDamage(ctx, spec.damageMult * 0.42 * projDmgMult, 25, true, undefined, true);
+        this._spawnPlayerProj(ctx, {
+          x: wpPos.x,
+          y: wpPos.y,
+          angle: ang + (step % 2 === 0 ? 0.04 : -0.04),
+          speed: projSpeed * 1.12,
+          radius: 4,
+          damage: echo.dmg,
+          crit: echo.crit,
+          pierce: 1,
+          maxLife: maxLife * 1.05,
+          preset: "proj-prism",
+          element: bonusElem ?? "prism",
+          hitPreset: "crit-gold",
+          poiseMult: 0.9,
+          hitStyle: "light",
+          armorPenPct: Math.min(85, totalArmorPen + 15),
+          weakPointBonusMult: 1.35,
+          isBolt: isCrossbow,
+          arrowColor: "#ff66d8",
+          arrowTrailColor: "#5ef2ff",
+        });
+      }
+
+      sfx.playRangerWeaponFire(isCrossbow, spec.subtype, anyCrit);
+      vfx.spawnPixelDot(
+        wpPos.x,
+        wpPos.y,
+        Math.cos(ang) * 70,
+        Math.sin(ang) * 70,
+        spec.projectileColor ?? "#38e89e",
+        0.16,
+        2
+      );
+      if (isCrossbow && spec.magazineSize && (player.rangerAmmo ?? 0) <= 0) {
+        this.triggerRangerReload(ctx, true);
+      }
       player.chromaCounterTimer = 0;
     }
   }
@@ -947,6 +1202,17 @@ export class CombatSystem {
       if (wpnId === "b1_wpn_chrono_disruptor") {
         return step === 2 ? "b1_chrono_recoil" : fallback;
       }
+    } else if (classId === "chroma_ranger") {
+      const def = ITEMS[wpnId];
+      const st = def?.rangerSpec?.subtype;
+      if (st === "longbow") return "bow_long_pierce";
+      if (st === "recurve_bow") return step === 2 ? "bow_recurve_volley" : "bow_quick_shot";
+      if (st === "elemental_bow") return "bow_elem_shot";
+      if (st === "heavy_crossbow") return "crossbow_heavy_bolt";
+      if (st === "precision_crossbow") return "crossbow_deadeye";
+      if (st === "repeating_crossbow") return "crossbow_repeater";
+      if (st === "light_crossbow") return "crossbow_snap";
+      return "bow_quick_shot";
     }
     return fallback;
   }
@@ -958,6 +1224,16 @@ export class CombatSystem {
    */
   performChargedAttack(ctx: CombatContext, justCharge = false) {
     const { player, vfx } = ctx;
+    if (player.classId === "chroma_ranger") {
+      if ((player.rangerReloadTimer ?? 0) > 0) return;
+      const eqWpn = ctx.inv.getValidEquippedWeapon(player.classId);
+      const eqWpnDef = eqWpn ? ITEMS[eqWpn.defId] : undefined;
+      const eqSpec = getRangerWeaponSpec(eqWpnDef);
+      if (eqSpec?.family === "crossbow" && eqSpec.magazineSize && eqSpec.magazineSize > 0 && (player.rangerAmmo ?? 0) <= 0) {
+        this.triggerRangerReload(ctx, false);
+        return;
+      }
+    }
     const costFactor = Math.max(0.55, 1 + (player.staminaCostPct || 0) / 100);
     const stamCost = Math.max(10, Math.round(26 * costFactor));
 
@@ -969,7 +1245,12 @@ export class CombatSystem {
     const netCost = justCharge ? Math.max(4, stamCost - 6) : stamCost;
     player.stamina = Math.max(0, player.stamina - netCost);
     player.staminaRegenDelay = 0.9;
-    player.atkCd = 0.4;
+    const nowTime = player.combatTime ?? 0;
+    const chgSnap = this.getPlayerAttackSnapshot(ctx);
+    const chgInterval = Math.max(0.28, chgSnap.effectiveAttackInterval * 1.15);
+    player.effectiveAttackInterval = chgInterval;
+    player.nextAttackTime = scheduleNextAttackTime(nowTime, chgInterval);
+    player.atkCd = remainingAttackCooldown(nowTime, player.nextAttackTime);
     player.quickChargeTimer = 0;
 
     const tectonicMult = player.tectonicChargeBonus ? 1.35 : 1.0;
@@ -999,7 +1280,7 @@ export class CombatSystem {
     // Unarmed Bare-Handed Charged Uppercut when no valid class Weapon is equipped
     if (!ctx.inv.hasValidEquippedWeapon(player.classId)) {
       this._startAttackAnim(player, "uppercut", 0.34, ang);
-      const wpPos = this._weaponOrigin(player, ang, 14);
+      const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       sfx.playPunch();
       vfx.spawnPooled("crit-gold", {
         x: wpPos.x,
@@ -1097,7 +1378,7 @@ export class CombatSystem {
 
     if (player.classId === "chroma_mage") {
       this._startAttackAnim(player, "cast_heavy", 0.32, ang);
-      const wpPos = this._weaponOrigin(player, ang, 14);
+      const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       vfx.spawnPooled("crit-gold", { x: wpPos.x, y: wpPos.y, scale: 0.72 });
       // Tri/Quad-Elemental Volley (fire + ice + wind + prism) -> instant multi-reactions!
       const count = justCharge ? 4 : 3;
@@ -1149,7 +1430,7 @@ export class CombatSystem {
         options: { palette: PAL.neon },
         priority: 3,
       });
-      const wpPos = this._weaponOrigin(player, ang, 11);
+      const wpPos = this._weaponOrigin(player, ang, 11, ctx);
       for (let i = -2; i <= 2; i++) {
         const { dmg, crit } = this._rollDamage(ctx, 0.96 * justMult, 18, true, undefined, true);
         this._spawnPlayerProj(ctx, {
@@ -1197,7 +1478,7 @@ export class CombatSystem {
     if (player.classId === "pixel_tinker") {
       const railElem: ElementType = bonusElem ?? "quake";
       this._startAttackAnim(player, "beam", 0.36, ang);
-      const wpPos = this._weaponOrigin(player, ang, 13);
+      const wpPos = this._weaponOrigin(player, ang, 13, ctx);
       const offX = wpPos.x - player.x;
       const offY = wpPos.y - player.y;
       vfx.spawnLive("pixtel/prism-beam", {
@@ -1230,6 +1511,63 @@ export class CombatSystem {
         t.hp = t.maxHp;
       }
       player.chromaCounterTimer = 0;
+      return;
+    }
+
+    if (player.classId === "chroma_ranger") {
+      const wpn = ctx.inv.getValidEquippedWeapon(player.classId);
+      const wpnDef = wpn ? ITEMS[wpn.defId] : undefined;
+      const spec = getRangerWeaponSpec(wpnDef);
+      const isCrossbow = spec?.family === "crossbow";
+      if (isCrossbow && spec?.magazineSize && spec.magazineSize > 0) {
+        player.rangerAmmo = Math.max(0, (player.rangerAmmo ?? spec.magazineSize) - 1);
+      }
+      this._startAttackAnim(player, isCrossbow ? "crossbow_heavy_bolt" : "bow_long_pierce", 0.34, ang);
+      const wpPos = this._weaponOrigin(player, ang, 14, ctx);
+      const speedMult = 1 + (player.projSpeedPct ?? 0) / 100;
+      const rangeMult = 1 + (player.rangePct ?? 0) / 100;
+      const projDmgMult = 1 + (player.projDmgPct ?? 0) / 100;
+      const spd = Math.round((spec?.projectileSpeed ?? 330) * 1.28 * speedMult);
+      const maxLife = Math.max(0.55, ((spec?.range ?? 240) * 1.25 * rangeMult) / Math.max(90, spd));
+      const elem: ElementType = bonusElem ?? spec?.element ?? "prism";
+      const isSlowCrossbow =
+        isCrossbow && (spec?.subtype === "heavy_crossbow" || spec?.subtype === "precision_crossbow");
+      const { dmg, crit } = this._rollDamage(
+        ctx,
+        1.92 * justMult * projDmgMult * (spec ? Math.max(0.9, spec.damageMult) : 1),
+        (spec?.critBonus ?? 10) + (justCharge ? 28 : 14),
+        true,
+        undefined,
+        true
+      );
+      this._spawnPlayerProj(ctx, {
+        x: wpPos.x,
+        y: wpPos.y,
+        angle: ang,
+        speed: spd,
+        radius: 6,
+        damage: dmg,
+        crit,
+        pierce: (spec?.pierceCount ?? 1) + 2,
+        maxLife,
+        preset: isCrossbow ? "proj-bolt" : ELEMENT_HIT_PRESET[elem],
+        element: elem,
+        hitPreset: "crit-gold",
+        poiseMult: poiseMult * 1.15,
+        hitStyle: "heavy",
+        isFinisher: true,
+        armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + (spec?.armorPenPct ?? 15) + 22),
+        pierceFalloff: 0.88,
+        weakPointBonusMult: justCharge ? 1.48 : 1.38,
+        shatterMult: isSlowCrossbow ? (justCharge ? 0.92 : 0.72) : undefined,
+        isBolt: isCrossbow,
+        arrowColor: "#ffe066",
+        arrowTrailColor: spec?.trailColor ?? "#5ef2ff",
+      });
+      if (isCrossbow && spec?.magazineSize && (player.rangerAmmo ?? 0) <= 0) {
+        this.triggerRangerReload(ctx, true);
+      }
+      player.chromaCounterTimer = 0;
     }
   }
 
@@ -1251,9 +1589,11 @@ export class CombatSystem {
     player.quickChargeTimer = 1.3; // Link E -> Quick Charge!
     const ang = player.aimAngle;
     const bonusElem = this._resolveWeaponElement(ctx, true);
-    const skillElem: ElementType = bonusElem ?? ws?.element ?? "prism";
+    const wpnDef = ITEMS[wpn.defId];
+    const rangerSpecElem = player.classId === "chroma_ranger" ? getRangerWeaponSpec(wpnDef)?.element : undefined;
+    const skillElem: ElementType = bonusElem ?? rangerSpecElem ?? ws?.element ?? "prism";
     const wsId = ws?.id ?? "ws_shield_bash";
-    const wpPos = this._weaponOrigin(player, ang, 13);
+    const wpPos = this._weaponOrigin(player, ang, 13, ctx);
 
     // Execute Weapon-Specific Skill + Element-tinted 16-bit SFX!
     sfx.playWeaponSkill(wsId, skillElem);
@@ -2115,6 +2455,329 @@ export class CombatSystem {
         }
         return;
       }
+      case "ws_quickstep_shot": {
+        this._startAttackAnim(player, "ranger_quickstep", 0.28, ang);
+        sfx.playDash();
+        const dashAng = (Math.abs(player.vx) > 4 || Math.abs(player.vy) > 4)
+          ? Math.atan2(player.vy, player.vx)
+          : ang + Math.PI;
+        player.dashing = 0.16;
+        player.invuln = Math.max(player.invuln, 0.24);
+        player.perfectDashWindow = 0.24;
+        player.dashVx = Math.cos(dashAng) * 235;
+        player.dashVy = Math.sin(dashAng) * 235;
+        player.speedBuffTime = Math.max(player.speedBuffTime, 2.0);
+        player.speedBuffPct = Math.max(player.speedBuffPct, 0.28);
+        player.quickstepBuffTime = 3.5;
+        if ((player.rangerMaxAmmo ?? 0) > 0) {
+          player.rangerAmmo = player.rangerMaxAmmo!;
+          player.rangerReloadTimer = 0;
+        }
+        const { dmg, crit } = this._rollDamage(ctx, 1.35 * (1 + (player.projDmgPct ?? 0) / 100), 20, true, undefined, true);
+        this._spawnPlayerProj(ctx, {
+          x: wpPos.x,
+          y: wpPos.y,
+          angle: ang,
+          speed: 335,
+          radius: 5,
+          damage: dmg,
+          crit,
+          pierce: 1,
+          maxLife: 0.72,
+          preset: "proj-wind",
+          element: elem,
+          hitPreset: "crit-gold",
+          poiseMult: 1.3,
+          hitStyle: "skill",
+          armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 18),
+          weakPointBonusMult: 1.38,
+          arrowColor: "#38e89e",
+          arrowTrailColor: "#ffe066",
+        });
+        return;
+      }
+      case "ws_piercing_shot": {
+        this._startAttackAnim(player, "bow_long_pierce", 0.34, ang);
+        sfx.playLaser();
+        const projDmgMult = 1 + (player.projDmgPct ?? 0) / 100;
+        const speedMult = 1 + (player.projSpeedPct ?? 0) / 100;
+        const rangeMult = 1 + (player.rangePct ?? 0) / 100;
+        const { dmg, crit } = this._rollDamage(ctx, 2.15 * projDmgMult, 18, true, undefined, true);
+        this._spawnPlayerProj(ctx, {
+          x: wpPos.x,
+          y: wpPos.y,
+          angle: ang,
+          speed: Math.round(410 * speedMult),
+          radius: 6,
+          damage: dmg,
+          crit,
+          pierce: 4,
+          maxLife: 0.85 * rangeMult,
+          preset: "proj-prism",
+          element: elem ?? "prism",
+          hitPreset: "crit-gold",
+          poiseMult: 1.65,
+          hitStyle: "skill",
+          armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 28),
+          pierceFalloff: 0.85,
+          weakPointBonusMult: 1.45,
+          arrowColor: "#5ef2ff",
+          arrowTrailColor: "#ffffff",
+        });
+        return;
+      }
+      case "ws_volley_rain": {
+        this._startAttackAnim(player, "bow_recurve_volley", 0.32, ang);
+        sfx.playRangerWeaponFire(false, "recurve_bow", true);
+        const projDmgMult = 1 + (player.projDmgPct ?? 0) / 100;
+        const spread = [-0.34, -0.17, 0, 0.17, 0.34];
+        for (const off of spread) {
+          const { dmg, crit } = this._rollDamage(ctx, 0.78 * projDmgMult, 10, true, undefined, true);
+          this._spawnPlayerProj(ctx, {
+            x: wpPos.x,
+            y: wpPos.y,
+            angle: ang + off,
+            speed: 310,
+            radius: 4,
+            damage: dmg,
+            crit,
+            pierce: 0,
+            maxLife: 0.78,
+            preset: "proj-wind",
+            element: elem,
+            hitPreset: ELEMENT_HIT_PRESET[elem] ?? "hit-cyan",
+            poiseMult: 0.75,
+            hitStyle: "skill",
+            armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 10),
+            weakPointBonusMult: 1.25,
+            arrowColor: "#ffe066",
+            arrowTrailColor: "#b8ffcf",
+          });
+        }
+        return;
+      }
+      case "ws_elemental_arrow": {
+        this._startAttackAnim(player, "bow_elem_shot", 0.30, ang);
+        sfx.playRangerWeaponFire(false, "elemental_bow", true);
+        const projDmgMult = 1 + (player.projDmgPct ?? 0) / 100;
+        const eArrow: ElementType = elem ?? "fire";
+        const { dmg, crit } = this._rollDamage(ctx, 1.75 * projDmgMult, 14, true, undefined, true);
+        this._spawnPlayerProj(ctx, {
+          x: wpPos.x,
+          y: wpPos.y,
+          angle: ang,
+          speed: 335,
+          radius: 6,
+          damage: dmg,
+          crit,
+          pierce: 1,
+          maxLife: 0.8,
+          preset: ELEMENT_HIT_PRESET[eArrow],
+          element: eArrow,
+          hitPreset: ELEMENT_HIT_PRESET[eArrow],
+          poiseMult: 1.35,
+          hitStyle: "skill",
+          armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 15),
+          weakPointBonusMult: 1.34,
+          aoeRadius: 34,
+          aoeDmgMult: 0.72,
+          arrowColor: ELEMENT_META[normalizeElement(eArrow)]?.color ?? "#ff7b54",
+          arrowTrailColor: "#ffe066",
+        });
+        return;
+      }
+      case "ws_rapid_bolts": {
+        this._startAttackAnim(player, "ranger_quickstep", 0.28, ang);
+        sfx.playRangerWeaponFire(true, "light_crossbow", false);
+        player.dashing = 0.14;
+        player.invuln = Math.max(player.invuln, 0.22);
+        player.dashVx = -Math.cos(ang) * 200;
+        player.dashVy = -Math.sin(ang) * 200;
+        if ((player.rangerMaxAmmo ?? 0) > 0) {
+          player.rangerAmmo = player.rangerMaxAmmo!;
+          player.rangerReloadTimer = 0;
+        }
+        for (const off of [-0.06, 0.06]) {
+          const { dmg, crit } = this._rollDamage(ctx, 0.95 * (1 + (player.projDmgPct ?? 0) / 100), 12, true, undefined, true);
+          this._spawnPlayerProj(ctx, {
+            x: wpPos.x,
+            y: wpPos.y,
+            angle: ang + off,
+            speed: 360,
+            radius: 5,
+            damage: dmg,
+            crit,
+            pierce: 0,
+            maxLife: 0.72,
+            preset: "proj-bolt",
+            element: elem,
+            hitPreset: "zap-hit",
+            poiseMult: 1.15,
+            hitStyle: "skill",
+            armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 18),
+            isBolt: true,
+            arrowColor: "#ffe066",
+            arrowTrailColor: "#ffffff",
+          });
+        }
+        return;
+      }
+      case "ws_siege_bolt": {
+        this._startAttackAnim(player, "crossbow_heavy_bolt", 0.36, ang);
+        sfx.playRangerWeaponFire(true, "heavy_crossbow", true);
+        const { dmg, crit } = this._rollDamage(ctx, 2.45 * (1 + (player.projDmgPct ?? 0) / 100), 16, true, undefined, true);
+        this._spawnPlayerProj(ctx, {
+          x: wpPos.x,
+          y: wpPos.y,
+          angle: ang,
+          speed: 385,
+          radius: 7,
+          damage: dmg,
+          crit,
+          pierce: 3,
+          maxLife: 0.78,
+          preset: "proj-bolt",
+          element: elem ?? "quake",
+          hitPreset: "ground-slam",
+          poiseMult: 2.2,
+          hitStyle: "heavy",
+          armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 60),
+          pierceFalloff: 0.9,
+          weakPointBonusMult: 1.44,
+          shatterMult: 0.92,
+          isBolt: true,
+          arrowColor: "#ff9944",
+          arrowTrailColor: "#ffe066",
+        });
+        return;
+      }
+      case "ws_repeater_salvo": {
+        this._startAttackAnim(player, "crossbow_repeater", 0.30, ang);
+        sfx.playRangerWeaponFire(true, "repeating_crossbow", false);
+        if ((player.rangerMaxAmmo ?? 0) > 0) {
+          player.rangerAmmo = player.rangerMaxAmmo!;
+          player.rangerReloadTimer = 0;
+        }
+        const fan = [-0.12, -0.04, 0.04, 0.12];
+        for (const off of fan) {
+          const { dmg, crit } = this._rollDamage(ctx, 0.68 * (1 + (player.projDmgPct ?? 0) / 100), 10, true, undefined, true);
+          this._spawnPlayerProj(ctx, {
+            x: wpPos.x,
+            y: wpPos.y,
+            angle: ang + off,
+            speed: 350,
+            radius: 4,
+            damage: dmg,
+            crit,
+            pierce: 0,
+            maxLife: 0.68,
+            preset: "proj-bolt",
+            element: elem ?? "volt",
+            hitPreset: "zap-hit",
+            poiseMult: 0.85,
+            hitStyle: "skill",
+            armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 12),
+            isBolt: true,
+            arrowColor: "#4be8ff",
+            arrowTrailColor: "#b8f7ff",
+          });
+        }
+        return;
+      }
+      case "ws_deadeye_snipe": {
+        this._startAttackAnim(player, "crossbow_deadeye", 0.36, ang);
+        sfx.playRangerWeaponFire(true, "precision_crossbow", true);
+        const { dmg, crit } = this._rollDamage(ctx, 2.35 * (1 + (player.projDmgPct ?? 0) / 100), 45, true, undefined, true);
+        this._spawnPlayerProj(ctx, {
+          x: wpPos.x,
+          y: wpPos.y,
+          angle: ang,
+          speed: 440,
+          radius: 6,
+          damage: dmg,
+          crit,
+          pierce: 2,
+          maxLife: 0.8,
+          preset: "proj-bolt",
+          element: elem ?? "prism",
+          hitPreset: "crit-gold",
+          poiseMult: 1.7,
+          hitStyle: "heavy",
+          armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 38),
+          pierceFalloff: 0.9,
+          weakPointBonusMult: 1.5,
+          critDmgPct: 60,
+          shatterMult: 0.92,
+          isBolt: true,
+          arrowColor: "#ff55aa",
+          arrowTrailColor: "#ffffff",
+        });
+        return;
+      }
+      case "ws_prism_quiver": {
+        this._startAttackAnim(player, "bow_recurve_volley", 0.32, ang);
+        sfx.playRangerWeaponFire(false, "recurve_bow", true);
+        player.quiverHasteTime = Math.max(player.quiverHasteTime ?? 0, 4.0);
+        player.precisionCombo = Math.min(6, (player.precisionCombo ?? 0) + 1);
+        player.precisionComboTimer = 4.5;
+        for (const off of [-0.28, -0.14, 0, 0.14, 0.28]) {
+          const { dmg, crit } = this._rollDamage(ctx, 0.88 * (1 + (player.projDmgPct ?? 0) / 100), 15, true, undefined, true);
+          this._spawnPlayerProj(ctx, {
+            x: wpPos.x,
+            y: wpPos.y,
+            angle: ang + off,
+            speed: 350,
+            radius: 5,
+            damage: dmg,
+            crit,
+            pierce: 2,
+            maxLife: 0.8,
+            preset: "proj-prism",
+            element: elem ?? "prism",
+            hitPreset: "crit-gold",
+            homing: true,
+            poiseMult: 1.05,
+            hitStyle: "skill",
+            pierceFalloff: 0.85,
+            armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 20),
+            weakPointBonusMult: 1.35,
+            arrowColor: "#ff77ee",
+            arrowTrailColor: "#5ef2ff",
+          });
+        }
+        return;
+      }
+      case "ws_eclipse_ballista": {
+        this._startAttackAnim(player, "crossbow_deadeye", 0.36, ang);
+        sfx.playRangerWeaponFire(true, "precision_crossbow", true);
+        for (const off of [-0.11, 0, 0.11]) {
+          const { dmg, crit } = this._rollDamage(ctx, 1.25 * (1 + (player.projDmgPct ?? 0) / 100), 22, true, undefined, true);
+          this._spawnPlayerProj(ctx, {
+            x: wpPos.x,
+            y: wpPos.y,
+            angle: ang + off,
+            speed: 395,
+            radius: 6,
+            damage: dmg,
+            crit,
+            pierce: 2,
+            maxLife: 0.82,
+            preset: "proj-void",
+            element: "void",
+            hitPreset: "explode-plasma",
+            poiseMult: 1.45,
+            hitStyle: "heavy",
+            armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 55),
+            pierceFalloff: 0.88,
+            weakPointBonusMult: 1.42,
+            shatterMult: 0.55,
+            isBolt: true,
+            arrowColor: "#d56bff",
+            arrowTrailColor: "#ffe066",
+          });
+        }
+        return;
+      }
       default: {
         this.firePrismBeam(ctx, ang, 1.8, elem);
       }
@@ -2282,6 +2945,41 @@ export class CombatSystem {
       player.droneTick = 0;
       vfx.spawnPooled("heal-aoe", { x: player.x, y: player.y });
       ctx.notify("DRONE QUÁ TẢI! (Xả Laser & Hồi HP)", "epic");
+      return;
+    }
+
+    if (player.classId === "chroma_ranger") {
+      this._startAttackAnim(player, "ranger_chromatic_hunt", 0.40, player.aimAngle);
+      player.chromaticHuntTime = 9.0;
+      player.invuln = Math.max(player.invuln, 0.35);
+      player.skillCd = Math.max(0, player.skillCd * 0.45);
+      player.dashCd = 0;
+      player.quickstepBuffTime = Math.max(player.quickstepBuffTime ?? 0, 4.0);
+      if ((player.rangerMaxAmmo ?? 0) > 0) {
+        player.rangerAmmo = player.rangerMaxAmmo!;
+        player.rangerReloadTimer = 0;
+      }
+      vfx.spawnLive("status/haste", {
+        x: player.x,
+        y: player.y,
+        follow: player,
+        options: { palette: PAL.cyber },
+        priority: 4,
+        maxLife: 2.0,
+      });
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        vfx.spawnPixelDot(
+          player.x,
+          player.y - 8,
+          Math.cos(a) * 65,
+          Math.sin(a) * 65 - 12,
+          i % 2 === 0 ? "#38e89e" : "#ffe066",
+          0.36,
+          2
+        );
+      }
+      ctx.notify("CHROMATIC HUNT! (+38% Tốc Đánh, +22% Crit & Tên Phân Ảnh)", "epic");
     }
   }
 
@@ -2293,7 +2991,8 @@ export class CombatSystem {
 
     if (player.dashCd > 0 || player.stamina < stamCost || player.exhausted) return;
     const cdef = getClassDef(player.classId);
-    player.dashCd = cdef.baseStats.dashCooldown;
+    const huntDashMult = player.classId === "chroma_ranger" && (player.chromaticHuntTime ?? 0) > 0 ? 0.55 : 1.0;
+    player.dashCd = cdef.baseStats.dashCooldown * huntDashMult;
     player.stamina = Math.max(0, player.stamina - stamCost);
     player.staminaRegenDelay = 0.6;
     if (player.stamina <= 0) player.exhausted = true;
@@ -2302,6 +3001,12 @@ export class CombatSystem {
     if (player.comboTimer > 0) {
       player.dashComboPreserveTimer = 0.55;
       player.comboTimer = Math.max(player.comboTimer, 0.8);
+    }
+    if (player.classId === "chroma_ranger" && (player.precisionCombo ?? 0) > 0) {
+      player.precisionComboTimer = Math.max(player.precisionComboTimer ?? 0, 4.5);
+    }
+    if (player.classId === "chroma_ranger" && (player.chromaticHuntTime ?? 0) > 0) {
+      player.quickstepBuffTime = Math.max(player.quickstepBuffTime ?? 0, 2.5);
     }
 
     const ang = moveX !== 0 || moveY !== 0 ? Math.atan2(moveY, moveX) : player.aimAngle;
@@ -2392,6 +3097,12 @@ export class CombatSystem {
     player.skillCd = Math.max(0, player.skillCd - 1.5);
     player.chromaCounterTimer = 2.2;
     player.bleachDebuffTime = 0;
+    if (player.classId === "chroma_ranger") {
+      player.quickstepBuffTime = Math.max(player.quickstepBuffTime ?? 0, 3.8);
+      if ((player.rangerMaxAmmo ?? 0) > 0) {
+        player.rangerAmmo = Math.min(player.rangerMaxAmmo!, (player.rangerAmmo ?? 0) + 1);
+      }
+    }
 
     sfx.playBlock();
     ctx.addHitstop(0.045);
@@ -2407,7 +3118,7 @@ export class CombatSystem {
     const { player, vfx } = ctx;
     sfx.playLaser();
     ctx.addShake(3.6);
-    const wpPos = this._weaponOrigin(player, angle, 12);
+    const wpPos = this._weaponOrigin(player, angle, 12, ctx);
     vfx.spawnLive("pixtel/prism-beam", {
       x: wpPos.x,
       y: wpPos.y,
@@ -2444,6 +3155,18 @@ export class CombatSystem {
       finisherToken?: { refunded: boolean };
       homing?: boolean;
       ignoreUid?: number;
+      armorPenPct?: number;
+      pierceFalloff?: number;
+      weakPointBonusMult?: number;
+      critDmgPct?: number;
+      canMissCombo?: boolean;
+      comboToken?: { hit: boolean; penalized: boolean };
+      isBolt?: boolean;
+      aoeRadius?: number;
+      aoeDmgMult?: number;
+      shatterMult?: number;
+      arrowColor?: string;
+      arrowTrailColor?: string;
     }
   ) {
     const uid = nextEntityUid();
@@ -2451,6 +3174,9 @@ export class CombatSystem {
     if (p.ignoreUid !== undefined) hitSet.add(p.ignoreUid);
     if (p.finisherToken || p.isFinisher) {
       this._finisherProjTokens.set(uid, p.finisherToken ?? { refunded: false });
+    }
+    if (p.comboToken) {
+      this._comboShotTokens.set(uid, p.comboToken);
     }
     ctx.projectiles.push({
       uid,
@@ -2474,6 +3200,17 @@ export class CombatSystem {
       hitPreset: p.hitPreset,
       poiseMult: p.poiseMult,
       hitStyle: p.hitStyle,
+      armorPenPct: p.armorPenPct,
+      pierceFalloff: p.pierceFalloff,
+      weakPointBonusMult: p.weakPointBonusMult,
+      critDmgPct: p.critDmgPct,
+      canMissCombo: p.canMissCombo,
+      isBolt: p.isBolt,
+      aoeRadius: p.aoeRadius,
+      aoeDmgMult: p.aoeDmgMult,
+      shatterMult: p.shatterMult,
+      arrowColor: p.arrowColor,
+      arrowTrailColor: p.arrowTrailColor,
     });
   }
 
@@ -2851,7 +3588,9 @@ export class CombatSystem {
     poiseMult = 1.0,
     fromPassive = false,
     hitStyle: PlayerHitStyle = poiseMult >= 1.55 ? "heavy" : poiseMult >= 1.25 ? "skill" : "light",
-    remoteAttacker?: RemoteAttackerOverride
+    remoteAttacker?: RemoteAttackerOverride,
+    armorPenOverridePct?: number,
+    hitWeakPoint = false
   ): number {
     const idx = ctx.spawner.enemies.indexOf(e);
     if (idx < 0 || e.hp <= 0) return 0;
@@ -2867,6 +3606,8 @@ export class CombatSystem {
         });
       }
       ctx.player.overdrive = Math.min(100, ctx.player.overdrive + (e.isBoss ? 5.0 : 6.0));
+      const resolvedArmorPenPct = Math.min(85, Math.max(0, armorPenOverridePct ?? ctx.player.armorPenPct ?? 0));
+      const resolvedPoiseBreakPct = Math.min(80, Math.max(0, ctx.player.poiseBreakPct ?? 0));
       ctx.onCoopClientHitEnemy?.({
         enemyUid: e.uid,
         rawDamage,
@@ -2877,6 +3618,9 @@ export class CombatSystem {
         kbY,
         poiseMult,
         hitStyle,
+        armorPenPct: resolvedArmorPenPct,
+        poiseBreakPct: resolvedPoiseBreakPct,
+        ...(hitWeakPoint ? { hitWeakPoint: true } : {}),
       });
       return 0;
     }
@@ -2903,10 +3647,14 @@ export class CombatSystem {
     // Blight Decay (`void + nature`): consecutive hits deal bonus Void decay chip!
     const decayChip = e.blightDecayTime > 0 ? Math.max(2, Math.round(attackerAtk * 0.22)) : 0;
 
-    // Smooth DEF mitigation + Phase/Endgame resilience + Level-Gap toughness penalty
+    // Smooth DEF mitigation + Phase/Endgame resilience + Level-Gap toughness penalty + Armor Penetration
     const phaseArmorMult =
       e.vulnTime > 0 ? 0.45 : e.phase >= 3 ? 1.45 : e.phase >= 2 ? 1.25 : e.enrageBuffTime > 0 ? 1.25 : 1.0;
-    const effDef = e.def * phaseArmorMult * (e.level >= 12 && e.vulnTime <= 0 ? 1.15 : 1.0);
+    const armorPen = Math.min(
+      85,
+      Math.max(0, armorPenOverridePct ?? (remoteAttacker ? (remoteAttacker.armorPenPct ?? 0) : ctx.player.armorPenPct ?? 0))
+    );
+    const effDef = e.def * phaseArmorMult * (e.level >= 12 && e.vulnTime <= 0 ? 1.15 : 1.0) * (1 - armorPen / 100);
     const defMult = 100 / (100 + effDef * 2.8);
     const partyMitMult = partySize > 1 ? 1 / (1 + (partySize - 1) * 0.12) : 1.0;
     const attackerLevel = remoteAttacker ? remoteAttacker.level : ctx.player.level;
@@ -2951,7 +3699,9 @@ export class CombatSystem {
           ? 1.3
           : 1.0;
       const stylePoise = hitStyle === "heavy" ? 1.55 : hitStyle === "skill" ? 1.3 : 0.72;
-      const poiseBonusPct = remoteAttacker ? 0 : (ctx.player.poiseBreakPct || 0);
+      const poiseBonusPct = remoteAttacker
+        ? Math.min(80, Math.max(0, remoteAttacker.poiseBreakPct ?? 0))
+        : (ctx.player.poiseBreakPct || 0);
       const poiseBreak = Math.round(
         rawDamage * poiseMult * stylePoise * weaknessBonus * (1 + poiseBonusPct / 100)
       );
@@ -4032,17 +4782,70 @@ export class CombatSystem {
     const { player, spawner, vfx, world } = ctx;
     this._pruneMineLiveFx(ctx);
     this._pruneFinisherProjTokens(ctx);
+    this._pruneComboShotTokens(ctx);
 
     this._fx(ctx).update(ctx, dt, (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.2) => {
       this.damageEnemy(ctx, tgt, pdmg, c, preset, el, kx, ky, pm, true);
     });
 
-    // 1. Active Combat Rhythm & Buff Timers
+    for (let i = this._pendingShatterTicks.length - 1; i >= 0; i--) {
+      const st = this._pendingShatterTicks[i];
+      st.delay -= dt;
+      if (st.delay <= 0) {
+        this._pendingShatterTicks.splice(i, 1);
+        const tgt = spawner.enemies.find((en) => en.uid === st.enemyUid);
+        if (tgt && tgt.hp > 0) {
+          vfx.spawnPooled("crit-gold", { x: tgt.x, y: tgt.y - 6, scale: 0.72 });
+          this.damageEnemy(
+            ctx,
+            tgt,
+            st.rawDamage,
+            st.crit,
+            st.hitPreset,
+            st.element,
+            0,
+            0,
+            st.poiseMult,
+            true,
+            "heavy",
+            undefined,
+            st.armorPenPct
+          );
+        }
+      }
+    }
+
+    // 1. Active Combat Rhythm, Time-Based Attack Clock & Buff Timers
+    player.combatTime = (player.combatTime ?? 0) + dt;
+    if (player.nextAttackTime !== undefined) {
+      player.atkCd = remainingAttackCooldown(player.combatTime, player.nextAttackTime);
+    }
     if (player.perfectDashWindow > 0) player.perfectDashWindow = Math.max(0, player.perfectDashWindow - dt);
     if (player.chromaCounterTimer > 0) player.chromaCounterTimer = Math.max(0, player.chromaCounterTimer - dt);
     if (player.quickChargeTimer > 0) player.quickChargeTimer = Math.max(0, player.quickChargeTimer - dt);
     if (player.bleachDebuffTime > 0) player.bleachDebuffTime = Math.max(0, player.bleachDebuffTime - dt);
     if (player.coatingTime > 0) player.coatingTime = Math.max(0, player.coatingTime - dt);
+    if ((player.chromaticHuntTime ?? 0) > 0) {
+      player.chromaticHuntTime = Math.max(0, (player.chromaticHuntTime ?? 0) - dt);
+    }
+    if ((player.quickstepBuffTime ?? 0) > 0) {
+      player.quickstepBuffTime = Math.max(0, (player.quickstepBuffTime ?? 0) - dt);
+    }
+    if ((player.quiverHasteTime ?? 0) > 0) {
+      player.quiverHasteTime = Math.max(0, (player.quiverHasteTime ?? 0) - dt);
+    }
+    if ((player.precisionComboTimer ?? 0) > 0) {
+      player.precisionComboTimer = Math.max(0, (player.precisionComboTimer ?? 0) - dt);
+      if (player.precisionComboTimer <= 0) player.precisionCombo = 0;
+    }
+    if ((player.rangerReloadTimer ?? 0) > 0) {
+      player.rangerReloadTimer = Math.max(0, (player.rangerReloadTimer ?? 0) - dt);
+      if (player.rangerReloadTimer <= 0 && (player.rangerMaxAmmo ?? 0) > 0) {
+        player.rangerAmmo = player.rangerMaxAmmo!;
+        sfx.playRangerReload();
+        vfx.spawnDamageText(player.x, player.y - 18, "ĐẦY BĂNG!", { color: "#38e89e" });
+      }
+    }
     if (player.chromaGustTime > 0) {
       player.chromaGustTime = Math.max(0, player.chromaGustTime - dt);
       player.stamina = Math.min(player.maxStamina, player.stamina + 12 * dt);
@@ -4300,7 +5103,23 @@ export class CombatSystem {
 
       if (p.life >= p.maxLife || world.getTileAtWorld(p.x, p.y) === 2) {
         if (p.owner === "enemy") this._onEnemyProjectileEnd(ctx, p);
+        const comboToken = this._comboShotTokens.get(p.uid);
+        const anySiblingLeft =
+          comboToken !== undefined &&
+          ctx.projectiles.some((other) => other !== p && this._comboShotTokens.get(other.uid) === comboToken);
+        if (
+          p.owner === "player" &&
+          p.canMissCombo &&
+          p.hitSet.size === 0 &&
+          player.classId === "chroma_ranger" &&
+          (player.precisionCombo ?? 0) > 0 &&
+          (!comboToken || (!comboToken.hit && !comboToken.penalized && !anySiblingLeft))
+        ) {
+          if (comboToken) comboToken.penalized = true;
+          player.precisionCombo = Math.max(0, (player.precisionCombo ?? 0) - 1);
+        }
         this._finisherProjTokens.delete(p.uid);
+        this._comboShotTokens.delete(p.uid);
         ctx.projectiles.splice(i, 1);
         continue;
       }
@@ -4321,6 +5140,7 @@ export class CombatSystem {
           }
           if (overclocked) {
             this._finisherProjTokens.delete(p.uid);
+            this._comboShotTokens.delete(p.uid);
             ctx.projectiles.splice(i, 1);
             continue;
           }
@@ -4338,6 +5158,7 @@ export class CombatSystem {
         }
         if (litTotem && p.pierce <= 0) {
           this._finisherProjTokens.delete(p.uid);
+          this._comboShotTokens.delete(p.uid);
           ctx.projectiles.splice(i, 1);
           continue;
         }
@@ -4348,21 +5169,156 @@ export class CombatSystem {
           if (e.hp <= 0 || !spawner.enemies.includes(e) || p.hitSet.has(e.uid)) continue;
           if (Math.hypot(e.x - p.x, e.y - 4 - p.y) <= e.radius + p.radius) {
             p.hitSet.add(e.uid);
+            const comboToken = this._comboShotTokens.get(p.uid);
+            if (comboToken) comboToken.hit = true;
             const spd = Math.hypot(p.vx, p.vy) || 1;
             const hitStyle: PlayerHitStyle = p.hitStyle ?? "skill";
+            let shotDmg = p.damage;
+            let shotCrit = p.crit;
+            let hitWeakPoint = false;
+
+            // Boss & Elite Weak Point Evaluation (0.28s ICD + 135° crossfire shift + non-crit CritMult)
+            if (
+              e.weakPointActive &&
+              e.weakPointAngle !== undefined &&
+              p.owner === "player" &&
+              (e.weakPointIcd ?? 0) <= 0
+            ) {
+              const incomingSide = Math.atan2(p.y - (e.y - 4), p.x - e.x);
+              let diff = incomingSide - e.weakPointAngle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              if (Math.abs(diff) <= Math.PI * 0.36) {
+                hitWeakPoint = true;
+                e.weakPointIcd = 0.28;
+                e.weakPointAngle = ((e.weakPointAngle ?? 0) + Math.PI * 0.75) % (Math.PI * 2);
+                const wpCap = Math.min(1.5, Math.max(1.2, p.weakPointBonusMult ?? 1.32));
+                if (!shotCrit) {
+                  shotCrit = true;
+                  shotDmg = Math.round(shotDmg * Math.max(1.2, player.critMult || 1.9));
+                }
+                shotDmg = Math.round(shotDmg * wpCap);
+                player.overdrive = Math.min(100, player.overdrive + 2.5);
+                sfx.playWeakPointHit();
+                vfx.spawnDamageText(e.x, e.y - 18, "WEAK POINT!", {
+                  crit: true,
+                  color: "#ff55aa",
+                });
+              }
+            }
+
+            if (shotCrit && (p.critDmgPct ?? 0) > 0) {
+              shotDmg = Math.round(shotDmg * (1 + (p.critDmgPct ?? 0) / 180));
+            }
+
+            // Ranger Precision Combo accumulation on hit
+            if (p.owner === "player" && player.classId === "chroma_ranger") {
+              player.precisionCombo = Math.min(6, (player.precisionCombo ?? 0) + (hitWeakPoint ? 2 : 1));
+              player.precisionComboTimer = 4.5;
+            }
+
             this.damageEnemy(
               ctx,
               e,
-              p.damage,
-              p.crit,
+              shotDmg,
+              shotCrit,
               p.hitPreset ?? "hit-cyan",
               p.element,
               p.vx / spd,
               p.vy / spd,
-              p.poiseMult ?? 1.0,
+              (p.poiseMult ?? 1.0) * (hitWeakPoint ? 1.25 : 1.0),
               false,
-              hitStyle
+              hitStyle,
+              undefined,
+              p.armorPenPct,
+              hitWeakPoint
             );
+
+            // Elemental Arrow 34px AoE splash
+            if (p.aoeRadius && p.aoeRadius > 0 && p.owner === "player") {
+              const aoeR = p.aoeRadius;
+              const aoeMult = p.aoeDmgMult ?? 0.72;
+              p.aoeRadius = 0;
+              vfx.spawnPooled(
+                p.element === "ice" ? "ice-nova" : p.element === "volt" ? "zap-hit" : "explode-fire",
+                { x: e.x, y: e.y - 4, scale: 0.82 }
+              );
+              this._checkHitArenaTotems(ctx, e.x, e.y, aoeR, p.element);
+              for (const other of [...spawner.enemies]) {
+                if (other === e || other.hp <= 0 || !spawner.enemies.includes(other) || p.hitSet.has(other.uid)) {
+                  continue;
+                }
+                const odx = other.x - e.x;
+                const ody = other.y - e.y;
+                const od = Math.hypot(odx, ody);
+                if (od <= aoeR + other.radius) {
+                  p.hitSet.add(other.uid);
+                  const splashDmg = Math.max(2, Math.round(shotDmg * aoeMult));
+                  this.damageEnemy(
+                    ctx,
+                    other,
+                    splashDmg,
+                    shotCrit,
+                    p.hitPreset ?? "hit-fire",
+                    p.element,
+                    odx / (od || 1),
+                    ody / (od || 1),
+                    (p.poiseMult ?? 1.0) * 0.85,
+                    false,
+                    hitStyle,
+                    undefined,
+                    p.armorPenPct
+                  );
+                }
+              }
+            }
+
+            // Slow heavy/precision Crossbow armor-pierce shatter follow-up for Boss-cap parity
+            if (
+              p.owner === "player" &&
+              p.shatterMult &&
+              p.shatterMult > 0 &&
+              (e.isBoss || e.maxBleachShield > 0) &&
+              e.hp > 0
+            ) {
+              const pen = Math.min(85, (p.armorPenPct ?? 0) + 12);
+              if (p.shatterMult >= 0.85) {
+                this._pendingShatterTicks.push(
+                  {
+                    delay: 0.10,
+                    enemyUid: e.uid,
+                    rawDamage: Math.max(2, Math.round(shotDmg * p.shatterMult * 0.55)),
+                    crit: shotCrit,
+                    element: p.element,
+                    armorPenPct: pen,
+                    poiseMult: (p.poiseMult ?? 1.0) * 0.85,
+                    hitPreset: p.hitPreset ?? "crit-gold",
+                  },
+                  {
+                    delay: 0.20,
+                    enemyUid: e.uid,
+                    rawDamage: Math.max(2, Math.round(shotDmg * p.shatterMult * 0.55)),
+                    crit: shotCrit,
+                    element: p.element,
+                    armorPenPct: pen,
+                    poiseMult: (p.poiseMult ?? 1.0) * 0.85,
+                    hitPreset: p.hitPreset ?? "crit-gold",
+                  }
+                );
+              } else {
+                this._pendingShatterTicks.push({
+                  delay: 0.10,
+                  enemyUid: e.uid,
+                  rawDamage: Math.max(2, Math.round(shotDmg * p.shatterMult)),
+                  crit: shotCrit,
+                  element: p.element,
+                  armorPenPct: pen,
+                  poiseMult: (p.poiseMult ?? 1.0) * 0.9,
+                  hitPreset: p.hitPreset ?? "crit-gold",
+                });
+              }
+            }
+
             if (p.owner === "player") {
               const finisherToken = this._finisherProjTokens.get(p.uid);
               if (finisherToken && !finisherToken.refunded) {
@@ -4372,6 +5328,9 @@ export class CombatSystem {
             }
             if (p.pierce > 0) {
               p.pierce--;
+              if (p.pierceFalloff && p.pierceFalloff > 0 && p.pierceFalloff < 1) {
+                p.damage = Math.max(2, Math.round(p.damage * p.pierceFalloff));
+              }
             } else {
               consumed = true;
               break;
@@ -4380,6 +5339,7 @@ export class CombatSystem {
         }
         if (consumed) {
           this._finisherProjTokens.delete(p.uid);
+          this._comboShotTokens.delete(p.uid);
           ctx.projectiles.splice(i, 1);
           continue;
         }
@@ -4390,6 +5350,7 @@ export class CombatSystem {
           if (Math.hypot(res.x - p.x, res.y - 4 - p.y) <= 12 + p.radius) {
             this.damageResource(ctx, res, p.damage);
             this._finisherProjTokens.delete(p.uid);
+            this._comboShotTokens.delete(p.uid);
             ctx.projectiles.splice(i, 1);
             consumed = true;
             break;
@@ -4742,6 +5703,15 @@ export class CombatSystem {
     for (const e of [...spawner.enemies]) {
       if (!e || e.hp <= 0) continue;
       if (!e) continue;
+      if (e.isBoss || e.maxBleachShield > 0) {
+        if (!e.weakPointActive) {
+          e.weakPointActive = true;
+          e.weakPointAngle = ((e.uid % 4) * Math.PI) / 2;
+        } else {
+          e.weakPointAngle = (e.weakPointAngle ?? 0) + (e.isBoss ? 0.55 : 0.35) * dt;
+        }
+      }
+      if (e.weakPointIcd && e.weakPointIcd > 0) e.weakPointIcd = Math.max(0, e.weakPointIcd - dt);
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
       if (e.spawnAnimTime && e.spawnAnimTime > 0) e.spawnAnimTime = Math.max(0, e.spawnAnimTime - dt);
       if (e.alertTimer && e.alertTimer > 0) e.alertTimer = Math.max(0, e.alertTimer - dt);

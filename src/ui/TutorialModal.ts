@@ -48,6 +48,13 @@ const CLASS_BUILD_TIPS: Record<string, { elements: string; comboTip: string; pig
     pigmentTip:
       "Khảm +5 Băng (ụ súng + đạn chính liên tục nổ Siêu Dẫn +15% Crit) hoặc Gió (Lôi Phong Xung lan điện 5 mục tiêu).",
   },
+  chroma_ranger: {
+    elements: "Gió (Wind) · Lăng Kính (Prism) · Hỏa / Băng / Hư Không",
+    comboTip:
+      "Thả diều bằng LMB nhắm Điểm Yếu Boss để tích 6 tầng Chuỗi Chính Xác (+30% Tốc Đánh & +18% Crit), dùng [E]/Quickstep né đòn & bấm [Q] Chromatic Hunt bộc phát Tên Phân Ảnh! Nỏ nạp băng bằng phím [R].",
+    pigmentTip:
+      "Khảm +5 Gió (+Tốc Chạy & Thể Lực) cho Cung Ngắn, hoặc Băng/Hư Không cho Trọng Nỏ & Nỏ Bắn Tỉa Điểm Yếu.",
+  },
 };
 
 /**

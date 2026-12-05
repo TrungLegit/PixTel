@@ -12,6 +12,7 @@ import {
   type PlayerDataRepository,
   type SocialContact,
 } from "./playerDataRepository";
+import { InMemoryPlayerDataRepository } from "./inMemoryRepository";
 import {
   GATEWAY_CHAT_CHANNELS,
   MAX_COOP_PLAYERS,
@@ -55,7 +56,7 @@ import {
   detectSaveAnomalies,
   type MailboxStore,
 } from "./mailboxService";
-import { isProfanePlayerName } from "../src/utils/playerName";
+import { isProfanePlayerName, MAX_PLAYER_NAME_LENGTH } from "../src/utils/playerName";
 import {
   ADMIN_SESSION_TOKEN_PREFIX,
   SuperAdminOAuthService,
@@ -265,7 +266,13 @@ const DEFAULT_ORIGINS = [
   "http://localhost:4173",
 ];
 const CLOUDFLARE_PREVIEW_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.pixtel\.pages\.dev$/i;
-const VALID_CLASS_IDS = new Set<ClassId>(["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker"]);
+const VALID_CLASS_IDS = new Set<ClassId>([
+  "prism_knight",
+  "chroma_mage",
+  "bit_rogue",
+  "pixel_tinker",
+  "chroma_ranger",
+]);
 const VALID_ANIM_STATES = new Set(["idle", "run", "attack", "charge", "dash"]);
 const VALID_ATTACK_KIND_MAP: Record<HeroAttackKind, true> = {
   punch_1: true,
@@ -299,6 +306,16 @@ const VALID_ATTACK_KIND_MAP: Record<HeroAttackKind, true> = {
   b1_lance_refract: true,
   b1_astrolabe_cast: true,
   b1_chrono_recoil: true,
+  bow_quick_shot: true,
+  bow_recurve_volley: true,
+  bow_long_pierce: true,
+  bow_elem_shot: true,
+  crossbow_snap: true,
+  crossbow_heavy_bolt: true,
+  crossbow_repeater: true,
+  crossbow_deadeye: true,
+  ranger_quickstep: true,
+  ranger_chromatic_hunt: true,
 };
 const VALID_ATTACK_KINDS = new Set<string>(Object.keys(VALID_ATTACK_KIND_MAP));
 const VALID_ELEMENTS = new Set([
@@ -347,6 +364,24 @@ function sanitizeRelayedCoopPacket(rawPacket: NetGamePacket): NetGamePacket {
   }
   if (rawPacket.type === "world_state") {
     return sanitizeSnapshotMapField(rawPacket);
+  }
+  if (rawPacket.type === "coop_share_drop" && isRecord(rawPacket.parcel)) {
+    return {
+      ...rawPacket,
+      parcel: sanitizeSnapshotMapField(rawPacket.parcel),
+    };
+  }
+  if (rawPacket.type === "coop_share_sync" && Array.isArray(rawPacket.parcels)) {
+    return {
+      ...rawPacket,
+      parcels: rawPacket.parcels.map((p) => (isRecord(p) ? sanitizeSnapshotMapField(p) : p)),
+    };
+  }
+  if (rawPacket.type === "coop_activity_state" && isRecord(rawPacket.state)) {
+    return {
+      ...rawPacket,
+      state: sanitizeSnapshotMapField(rawPacket.state),
+    };
   }
   return rawPacket;
 }
@@ -1803,6 +1838,55 @@ export function startCoopServer(
           }
         }
         respond(res, 200, { available: true });
+        return;
+      }
+      if (req.method === "POST" && path === "/api/auth/register") {
+        if (!repository.registerAccount) {
+          respond(res, 503, { error: "Đăng ký qua máy chủ chưa được cấu hình." });
+          return;
+        }
+        const preLimit = precheckIpLimiter.consume(reqIp);
+        if (!preLimit.allowed) {
+          res.setHeader("Retry-After", String(preLimit.retryAfterSec));
+          respond(res, 429, {
+            error: `Bạn thao tác đăng ký quá nhanh. Vui lòng thử lại sau ${preLimit.retryAfterSec} giây.`,
+            code: "RATE_LIMITED",
+          });
+          return;
+        }
+        const body: unknown = await readRequestBody(req, 2_048);
+        const email = isRecord(body) && typeof body.email === "string" ? body.email.trim() : "";
+        const username = isRecord(body) && typeof body.username === "string" ? body.username.trim() : "";
+        const password = isRecord(body) && typeof body.password === "string" ? body.password : "";
+        if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
+          respond(res, 400, { error: "Tên tài khoản phải dài 3–20 ký tự, chỉ gồm chữ cái, số hoặc _." });
+          return;
+        }
+        if (isProfanePlayerName(username)) {
+          respond(res, 400, { error: "Tên tài khoản chứa từ ngữ không phù hợp. Hãy chọn tên lịch sự hơn." });
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          respond(res, 400, { error: "Email là bắt buộc (dùng để lấy lại mật khẩu). Vui lòng nhập email hợp lệ." });
+          return;
+        }
+        if (password.length < 10 || password.length > 128) {
+          respond(res, 400, { error: "Mật khẩu phải dài 10–128 ký tự." });
+          return;
+        }
+        const created = await repository.registerAccount(email, username, password);
+        const leaseId = randomUUID();
+        activeAccountSessions.set(created.userId, { leaseId, claimedAt: Date.now(), gatewayPeer: null });
+        const role = (await management?.resolveStaffRole(created.userId)) ?? "player";
+        respond(res, 201, {
+          session: created.session,
+          account: {
+            id: created.userId,
+            username: created.username,
+            ...(role !== "player" ? { role } : {}),
+            sessionLeaseId: leaseId,
+          },
+        });
         return;
       }
       if (req.method === "POST" && path === "/api/auth/login") {
@@ -5424,7 +5508,7 @@ export function startCoopServer(
 
       if (msg.op === "create_room") {
         removePeerFromRoom(peer);
-        peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, 16) || "Chủ Phòng" : "Chủ Phòng";
+        peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH) || "Chủ Phòng" : "Chủ Phòng";
         if (rooms.size >= MAX_COOP_ROOMS) {
           sendTo(ws, { op: "error", message: "Máy chủ đã đủ số phòng. Vui lòng thử lại sau." });
           return;
@@ -5454,7 +5538,7 @@ export function startCoopServer(
 
       if (msg.op === "join_room") {
         removePeerFromRoom(peer);
-        peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, 16) || "Đồng Đội" : "Đồng Đội";
+        peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH) || "Đồng Đội" : "Đồng Đội";
         const code = normalizeRoomCode(typeof msg.roomCode === "string" ? msg.roomCode : "");
         const room = rooms.get(code);
         if (!room) {
@@ -5653,11 +5737,23 @@ const isDirectRun =
     process.argv[1].endsWith("coopServer.mjs"));
 
 if (isDirectRun || process.env.PIXTEL_RUN_SERVER === "1") {
-  startCoopServer().then((srv) => {
+  const hasCloudRepo = Boolean(SupabasePlayerDataRepository.fromEnvironment());
+  const localDevRepo =
+    !hasCloudRepo && process.env.PIXTEL_DISABLE_LOCAL_FALLBACK !== "1"
+      ? new InMemoryPlayerDataRepository()
+      : undefined;
+  startCoopServer(
+    Number(process.env.PORT || 8787),
+    "0.0.0.0",
+    localDevRepo ? { repository: localDevRepo, accountVerifier: localDevRepo } : {}
+  ).then((srv) => {
     console.log(`========================================================`);
     console.log(`  PIXTEL DEDICATED CO-OP SERVER ONLINE`);
     console.log(`  Server:    ${srv.port}`);
     console.log(`  Health:    http://127.0.0.1:${srv.port}/healthz`);
+    if (localDevRepo) {
+      console.log(`  Auth/Save: Local In-Memory Dev Store (set SUPABASE_URL for Cloud)`);
+    }
     console.log(`========================================================`);
     let shuttingDown = false;
     const shutdown = (signal: string) => {

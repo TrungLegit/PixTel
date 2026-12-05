@@ -28,7 +28,7 @@ const ACCESS_TOKEN_TTL_MS = 15 * 60 * 1000;
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const BASE_LOCKOUT_MS = 30_000;
 const MAX_FAILS_PER_WAVE = 5;
-const VALID_CLASSES = new Set<ClassId>(["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker"]);
+const VALID_CLASSES = new Set<ClassId>(["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker", "chroma_ranger"]);
 const VALID_GENDERS = new Set<HeroGender>(["male", "female"]);
 const DEFAULT_SERVER_ID = "online_primary";
 

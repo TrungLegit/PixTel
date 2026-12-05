@@ -87,6 +87,32 @@ export class GatewayCloudError extends Error {
   }
 }
 
+const CLOUD_FALLBACK_SERVERS: GameServerSummary[] = [
+  { id: "aethel-1", name: "Aethel-1 · Khởi Nguyên", capacity: 50, onlinePlayers: 0, status: "available" },
+  { id: "aethel-2", name: "Aethel-2 · Thạch Anh", capacity: 50, onlinePlayers: 0, status: "available" },
+  { id: "aethel-3", name: "Aethel-3 · Hổ Phách", capacity: 50, onlinePlayers: 0, status: "available" },
+  { id: "aethel-4", name: "Aethel-4 · Vô Sắc", capacity: 50, onlinePlayers: 0, status: "available" },
+  { id: "aethel-5", name: "Aethel-5 · Tinh Vân", capacity: 50, onlinePlayers: 0, status: "available" },
+];
+
+function isGatewayEdgeFallbackEligible(err: unknown): boolean {
+  if (err instanceof GatewayCloudError) {
+    return err.status === 403 || err.status === 404 || err.status === 500 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+  if (err instanceof Error) {
+    const lower = err.message.toLowerCase();
+    return (
+      err.name === "TimeoutError" ||
+      err.name === "AbortError" ||
+      lower.includes("failed to fetch") ||
+      lower.includes("fetch failed") ||
+      lower.includes("networkerror") ||
+      lower.includes("timeout")
+    );
+  }
+  return false;
+}
+
 export class GameGatewayClient {
   status: GatewayConnectionStatus = "offline";
   statusDetail = "";
@@ -115,6 +141,7 @@ export class GameGatewayClient {
   private pendingReject: ((error: Error) => void) | null = null;
 
   private cloudMode = false;
+  private cloudDirectRealtimeOnly = false;
   private cloudPollTimer: ReturnType<typeof setInterval> | null = null;
   private cloudSupabase: SupabaseClient | null = null;
   private cloudChannel: RealtimeChannel | null = null;
@@ -145,18 +172,28 @@ export class GameGatewayClient {
   }
 
   static async fetchServers(): Promise<GameServerSummary[]> {
-    const response = await fetchApiWithFallback(
-      "/api/servers",
-      { cache: "no-store", signal: AbortSignal.timeout(15_000) },
-      { featureLabel: "Danh sách máy chủ" }
-    );
-    const payload = (await response.json().catch(() => null)) as
-      | { servers?: GameServerSummary[]; error?: string }
-      | null;
-    if (!response.ok || !Array.isArray(payload?.servers)) {
-      throw new Error(payload?.error || `Không tải được danh sách máy chủ (${response.status}).`);
+    try {
+      const response = await fetchApiWithFallback(
+        "/api/servers",
+        { cache: "no-store", signal: AbortSignal.timeout(15_000) },
+        { featureLabel: "Danh sách máy chủ" }
+      );
+      const payload = (await response.json().catch(() => null)) as
+        | { servers?: GameServerSummary[]; error?: string }
+        | null;
+      if (!response.ok || !Array.isArray(payload?.servers)) {
+        if (SUPABASE_URL && SUPABASE_ANON_KEY && (response.status === 403 || response.status >= 500)) {
+          return CLOUD_FALLBACK_SERVERS.map((s) => ({ ...s }));
+        }
+        throw new Error(payload?.error || `Không tải được danh sách máy chủ (${response.status}).`);
+      }
+      return payload.servers;
+    } catch (err) {
+      if (SUPABASE_URL && SUPABASE_ANON_KEY && isGatewayEdgeFallbackEligible(err)) {
+        return CLOUD_FALLBACK_SERVERS.map((s) => ({ ...s }));
+      }
+      throw err;
     }
-    return payload.servers;
   }
 
   static getLastServerId(): string {
@@ -309,6 +346,7 @@ export class GameGatewayClient {
     this.hasConnectedOnce = false;
     this.hadWsReady = false;
     this.cloudMode = false;
+    this.cloudDirectRealtimeOnly = false;
     this.retryCount = 0;
     this.retryAfterMs = 0;
     this.lastGatewayError = "";
@@ -398,9 +436,95 @@ export class GameGatewayClient {
     return payload;
   }
 
+  private ensureDirectCloudSupabase(): SupabaseClient | null {
+    if (this.options?.cloudFetchFn || !SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
+    if (!this.cloudSupabase) {
+      this.cloudSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+        global: this.token
+          ? { headers: { Authorization: `Bearer ${this.token}` } }
+          : undefined,
+      });
+    }
+    return this.cloudSupabase;
+  }
+
+  private async loadDirectSupabaseCloudHistory(): Promise<CloudChatHistoryResponse | null> {
+    const sb = this.ensureDirectCloudSupabase();
+    if (!sb || !this.token) return null;
+    const { data: userRes, error: userErr } = await sb.auth.getUser(this.token);
+    if (userErr || !userRes?.user) return null;
+    const userId = userRes.user.id;
+    const meta = (userRes.user.user_metadata ?? {}) as Record<string, unknown>;
+    let username =
+      (typeof meta.username === "string" && meta.username.trim()) ||
+      `Hero_${userId.replace(/-/g, "").slice(0, 8)}`;
+    const { data: prof } = await sb
+      .from("profiles")
+      .select("username")
+      .eq("id", userId)
+      .maybeSingle();
+    if (typeof prof?.username === "string" && prof.username.trim()) {
+      username = prof.username.trim();
+    }
+    const server =
+      CLOUD_FALLBACK_SERVERS.find((s) => s.id === this.serverId) ?? CLOUD_FALLBACK_SERVERS[0]!;
+    const { data: rows } = await sb
+      .from("chat_messages")
+      .select("id, server_id, map_id, instance_id, channel, sender_id, sender_name, recipient_name, body, created_at")
+      .eq("server_id", server.id)
+      .order("created_at", { ascending: false })
+      .limit(40);
+    const messages: GatewayChatMessage[] = Array.isArray(rows)
+      ? rows
+          .slice()
+          .reverse()
+          .map((row: Record<string, unknown>) => ({
+            id: String(row.id ?? ""),
+            channel: (row.channel as GatewayChatChannel) || "world",
+            senderId: String(row.sender_id ?? ""),
+            senderName: String(row.sender_name ?? "Lữ Khách"),
+            ...(typeof row.recipient_name === "string" ? { recipientName: row.recipient_name } : {}),
+            text: String(row.body ?? ""),
+            sentAt:
+              typeof row.created_at === "string" ? Date.parse(row.created_at) || Date.now() : Date.now(),
+            serverId: String(row.server_id ?? server.id),
+            mapId: String(row.map_id ?? this.mapId),
+            instanceId: String(row.instance_id ?? "cloud-1"),
+          }))
+      : [];
+    return {
+      server: { ...server },
+      userId,
+      username,
+      messages,
+      blockedUserIds: [],
+    };
+  }
+
   private async connectCloud(): Promise<void> {
     const historyUrl = `/api/chat/history?serverId=${encodeURIComponent(this.serverId)}&mapId=${encodeURIComponent(this.mapId)}`;
-    const data = await this.cloudRequest<CloudChatHistoryResponse>(historyUrl);
+    let data: CloudChatHistoryResponse;
+    try {
+      data = await this.cloudRequest<CloudChatHistoryResponse>(historyUrl);
+      this.cloudDirectRealtimeOnly = false;
+    } catch (err) {
+      if (!this.options?.cloudFetchFn && isGatewayEdgeFallbackEligible(err)) {
+        const direct = await this.loadDirectSupabaseCloudHistory();
+        if (direct) {
+          data = direct;
+          this.cloudDirectRealtimeOnly = true;
+        } else {
+          throw err;
+        }
+      } else {
+        throw err;
+      }
+    }
     if (!this.desired) return;
 
     this.cloudMode = true;
@@ -419,12 +543,14 @@ export class GameGatewayClient {
 
     this.startCloudRealtime();
     if (this.cloudPollTimer !== null) clearInterval(this.cloudPollTimer);
-    this.cloudPollTimer = setInterval(() => {
-      if (this.cloudMode && this.status === "connected") {
-        void this.pollCloudHistory(false).catch(() => {});
-      }
-    }, 6_000);
-    (this.cloudPollTimer as unknown as { unref?: () => void }).unref?.();
+    if (!this.cloudDirectRealtimeOnly) {
+      this.cloudPollTimer = setInterval(() => {
+        if (this.cloudMode && this.status === "connected" && !this.cloudDirectRealtimeOnly) {
+          void this.pollCloudHistory(false).catch(() => {});
+        }
+      }, 6_000);
+      (this.cloudPollTimer as unknown as { unref?: () => void }).unref?.();
+    }
   }
 
   private async fallbackToCloudConnect(): Promise<void> {
@@ -472,6 +598,21 @@ export class GameGatewayClient {
 
   async pollCloudHistory(replaceMapView = false): Promise<void> {
     if (!this.cloudMode || !this.token) return;
+    if (this.cloudDirectRealtimeOnly) {
+      const direct = await this.loadDirectSupabaseCloudHistory();
+      if (!direct || !this.cloudMode) return;
+      if (replaceMapView && this.server) {
+        this.cloudSeenMessageIds.clear();
+        for (const msg of direct.messages) this.rememberCloudMessage(msg);
+        const areaPlayers = Array.from(this.cloudRemotePlayers.values())
+          .filter((p) => p.mapId === this.mapId)
+          .map((p) => p.snap);
+        this.callbacks.onReady(this.server, this.mapId, this.instanceId, areaPlayers, direct.messages);
+        return;
+      }
+      for (const msg of direct.messages) this.handleIncomingCloudMessage(msg);
+      return;
+    }
     const historyUrl = `/api/chat/history?serverId=${encodeURIComponent(this.serverId)}&mapId=${encodeURIComponent(this.mapId)}`;
     const data = await this.cloudRequest<CloudChatHistoryResponse>(historyUrl);
     if (!this.cloudMode) return;
@@ -495,11 +636,44 @@ export class GameGatewayClient {
     text: string,
     recipientName?: string
   ): Promise<void> {
+    let cleanRecipient = recipientName?.trim() || undefined;
+    if (/^\/r\s+/i.test(text.trim()) && !cleanRecipient && this.cloudLastWhisperFrom) {
+      cleanRecipient = this.cloudLastWhisperFrom;
+    }
+    const cleanedText = text.replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/<[^>]*>/g, "").trim().slice(0, 240);
+    if (!cleanedText) return;
+
+    const broadcastRealtimeFallback = () => {
+      if (!this.cloudMode || !this.cloudChannel) return false;
+      const msg: GatewayChatMessage = {
+        id: typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `rt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        channel,
+        senderId: this.cloudUserId,
+        senderName: this.cloudUsername || "Lữ Khách",
+        ...(cleanRecipient ? { recipientName: cleanRecipient } : {}),
+        text: cleanedText.replace(/^\/r\s+/i, ""),
+        sentAt: Date.now(),
+        serverId: this.serverId,
+        mapId: this.mapId,
+        instanceId: this.instanceId || "cloud-1",
+      };
+      this.handleIncomingCloudMessage(msg, null);
+      void this.cloudChannel.send({
+        type: "broadcast",
+        event: "chat",
+        payload: msg,
+      });
+      return true;
+    };
+
+    if (this.cloudDirectRealtimeOnly) {
+      broadcastRealtimeFallback();
+      return;
+    }
+
     try {
-      let cleanRecipient = recipientName?.trim() || undefined;
-      if (/^\/r\s+/i.test(text.trim()) && !cleanRecipient && this.cloudLastWhisperFrom) {
-        cleanRecipient = this.cloudLastWhisperFrom;
-      }
       const res = await this.cloudRequest<{ message: GatewayChatMessage }>("/api/chat/send", {
         method: "POST",
         body: JSON.stringify({
@@ -526,6 +700,10 @@ export class GameGatewayClient {
         this.callbacks.onKicked?.(err.message);
         this.disconnect();
         return;
+      }
+      if (!this.options?.cloudFetchFn && isGatewayEdgeFallbackEligible(err)) {
+        this.cloudDirectRealtimeOnly = true;
+        if (broadcastRealtimeFallback()) return;
       }
       this.callbacks.onError(err instanceof Error ? err.message : "Không thể gửi tin nhắn.");
     }

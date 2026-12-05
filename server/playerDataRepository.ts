@@ -164,6 +164,22 @@ export interface PlayerDataRepository {
   /** Authoritative account creation timestamp (profiles.created_at) for LiveOps eligibility gates. */
   getAccountCreatedAt?(userId: string): Promise<string | null>;
   isUsernameAvailable?(username: string): Promise<boolean>;
+  registerAccount?(
+    email: string,
+    username: string,
+    password: string
+  ): Promise<{
+    session: {
+      access_token: string;
+      refresh_token: string;
+      expires_in: number;
+      expires_at?: number;
+      token_type: string;
+      user: { id: string; email?: string; user_metadata?: Record<string, unknown> };
+    };
+    userId: string;
+    username: string;
+  }>;
   signInWithUsernameOrEmail?(
     identifier: string,
     password: string
@@ -579,6 +595,33 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     }
     if (typeof data?.id !== "string" || typeof data.username !== "string") return null;
     return { userId: data.id, username: data.username };
+  }
+
+  async registerAccount(email: string, username: string, password: string) {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanUsername = username.trim();
+    const available = await this.isUsernameAvailable(cleanUsername);
+    if (!available) {
+      throw new PlayerDataError("Tên người chơi này đã có người sử dụng. Vui lòng chọn tên khác.", 409);
+    }
+    const { data: created, error: createErr } = await this.client.auth.admin.createUser({
+      email: cleanEmail,
+      password,
+      email_confirm: true,
+      user_metadata: { username: cleanUsername },
+    });
+    if (createErr || !created.user) {
+      const lower = (createErr?.message ?? "").toLowerCase();
+      if (lower.includes("already") || lower.includes("registered")) {
+        throw new PlayerDataError("Email này đã được đăng ký. Hãy đăng nhập hoặc bấm 'Quên mật khẩu?'.", 409);
+      }
+      throw new PlayerDataError(createErr?.message || "Không thể tạo tài khoản mới.", 400);
+    }
+    const signed = await this.signInWithUsernameOrEmail(cleanEmail, password);
+    if (!signed) {
+      throw new PlayerDataError("Đã tạo tài khoản nhưng chưa khởi tạo được phiên đăng nhập.", 500);
+    }
+    return signed;
   }
 
   async signInWithUsernameOrEmail(identifier: string, password: string) {

@@ -210,6 +210,50 @@ export const CLASSES: ClassDef[] = [
     blurb: "Kỹ sư chế tạo của Thị Trấn Khởi Nguyên, sử dụng Súng Lăng Kính bắn tia quá tải. Triển khai Pháo Tháp Tự Động và Drone Sắc Độ để làm chủ mọi giao tranh Co-op.",
     previewFx: "lightning/zap-hit",
   },
+  {
+    id: "chroma_ranger",
+    name: "CHROMA RANGER",
+    vnName: "Xạ Thủ Tinh Linh",
+    role: "Xạ Thủ Cơ Động / Chí Mạng",
+    weaponType: "Cung & Nỏ",
+    primaryElement: "wind",
+    difficulty: 3,
+    traits: "Tầm xa cơ động · Chí mạng cao · Chuỗi Chính Xác",
+    blurb: "Bắn mũi tên sắc độ ở cự ly xa, di chuyển linh hoạt và tích chuỗi chí mạng kết liễu kẻ địch.",
+    accent: "#38e89e",
+    secondary: "#ffe066",
+    baseStats: {
+      hp: 92,
+      atk: 11,
+      def: 1,
+      spd: 108,
+      crit: 14,
+      critMult: 1.9,
+      atkCooldown: 0.42,
+      skillCooldown: 4.5,
+      dashCooldown: 1.2,
+    },
+    uiBars: { hp: 2, atk: 5, spd: 5 },
+    skills: {
+      lmb: {
+        name: "Mũi Tên Tinh Linh",
+        desc: "Bắn đạn tầm xa theo hướng con trỏ; đánh trúng liên tiếp tích Chuỗi Chính Xác (+Tốc Đánh & Chí Mạng) và kích Điểm Yếu Boss!",
+      },
+      charge: {
+        name: "Tên Xuyên Phá / Tụ Lực (Giữ LMB)",
+        desc: "Kéo dây Cung hoặc nạp Nỏ phóng mũi tên xuyên giáp tầm xa, phá điểm yếu & gây sát thương chí mạng vượt trội.",
+      },
+      skill: {
+        name: "Bộ Chiêu Cung Nỏ (E / RMB)",
+        desc: "Quickstep né phản công, Tên Xuyên Thấu (Piercing Shot) hoặc Mưa Tên (Volley) tùy loại Cung / Nỏ đang cầm; [R] nạp lại băng nỏ.",
+      },
+      ult: {
+        name: "Chromatic Hunt — Săn Mồi Sắc Độ (Q)",
+        desc: "Bộc phát Hào Quang Săn Mồi: tăng mạnh tốc đánh, tốc chạy, tỉ lệ chí mạng, xuyên giáp và cường hóa Quickstep!",
+      },
+    },
+    previewFx: "nature/vine-whip",
+  },
 ];
 
 export function getClassDef(id: ClassId): ClassDef {

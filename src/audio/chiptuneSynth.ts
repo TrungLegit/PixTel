@@ -44,6 +44,7 @@ export type NpcVoiceId =
   | "chroma_mage"
   | "bit_rogue"
   | "pixel_tinker"
+  | "chroma_ranger"
   | "boss_xing_warden"
   | "boss_blight_root"
   | "boss_gilded_null"
@@ -78,6 +79,7 @@ export const NPC_VOICE_PROFILES: Record<NpcVoiceId, NpcVoiceProfile> = {
   chroma_mage: { id: "chroma_mage", baseFreq: 392, wave: "triangle", dur: 0.046, vol: 0.14, harmonicRatio: 1.5 },
   bit_rogue: { id: "bit_rogue", baseFreq: 342, wave: "square", dur: 0.038, vol: 0.12 },
   pixel_tinker: { id: "pixel_tinker", baseFreq: 468, wave: "square", dur: 0.04, vol: 0.12, harmonicRatio: 1.33 },
+  chroma_ranger: { id: "chroma_ranger", baseFreq: 416, wave: "triangle", dur: 0.041, vol: 0.13, harmonicRatio: 1.5 },
   boss_xing_warden: { id: "boss_xing_warden", baseFreq: 118, wave: "sawtooth", dur: 0.064, vol: 0.17, harmonicRatio: 1.5 },
   boss_blight_root: { id: "boss_blight_root", baseFreq: 252, wave: "sawtooth", dur: 0.056, vol: 0.16, harmonicRatio: 2.5 },
   boss_gilded_null: { id: "boss_gilded_null", baseFreq: 104, wave: "sawtooth", dur: 0.066, vol: 0.18, harmonicRatio: 2.0 },
@@ -738,6 +740,12 @@ export class ChiptuneSynth {
       if (isFinisher || step >= 1) {
         this.tone(f * 1.18, 210, 0.06, "sawtooth", 0.15, 0.045, dest);
       }
+    } else if (classId === "chroma_ranger") {
+      // Crisp bowstring snap / arrow loose twang
+      const base = 610 + step * 70 + (isFinisher ? 110 : 0);
+      this.tone(base, base * 0.42, 0.075, "triangle", 0.21, 0, dest);
+      this.noise(0.042, 0.13, 4200 + step * 300, 0, false, "highpass", dest);
+      if (isFinisher) this.tone(base * 1.35, 310, 0.08, "sawtooth", 0.12, 0.02, dest);
     } else {
       // pixel_tinker
       const pitch = isFinisher ? 920 : 680 + step * 60;
@@ -745,6 +753,37 @@ export class ChiptuneSynth {
       this.noise(0.045, 0.11, 3200, 0, true, "bandpass", dest);
     }
     this._recordEvent({ tag: `class_atk:${classId}`, mode: "procedural", detail: `step=${step}` });
+  }
+
+  playRangerWeaponFire(isCrossbow: boolean, subtype?: string, isCrit = false, dest?: AudioNode) {
+    if (!dest && !this.throttle(`rng_fire_${subtype ?? "bow"}`, 35)) return;
+    if (isCrossbow) {
+      const pitch = subtype === "heavy_crossbow" ? 410 : subtype === "precision_crossbow" ? 540 : 720;
+      this.tone(pitch, 135, subtype === "heavy_crossbow" ? 0.13 : 0.085, "square", 0.22, 0, dest);
+      this.noise(0.06, 0.16, 3100, 0, true, "bandpass", dest);
+    } else {
+      const pitch = subtype === "longbow" ? 540 : subtype === "shortbow" ? 820 : 660;
+      this.tone(pitch, 210, subtype === "longbow" ? 0.11 : 0.07, "triangle", 0.2, 0, dest);
+      this.noise(0.055, 0.14, 4600, 0, false, "highpass", dest);
+    }
+    if (isCrit) {
+      this.tone(1175, 1760, 0.09, "triangle", 0.16, 0.015, dest);
+    }
+    this._recordEvent({ tag: `ranger_fire:${subtype ?? (isCrossbow ? "crossbow" : "bow")}`, mode: "procedural" });
+  }
+
+  playRangerReload(dest?: AudioNode) {
+    if (!dest && !this.throttle("rng_reload", 120)) return;
+    this.tone(360, 540, 0.06, "square", 0.16, 0, dest);
+    this.tone(580, 880, 0.075, "triangle", 0.18, 0.055, dest);
+    this._recordEvent({ tag: "ranger_reload", mode: "procedural" });
+  }
+
+  playWeakPointHit(dest?: AudioNode) {
+    if (!dest && !this.throttle("rng_weakpt", 50)) return;
+    this.tone(880, 1760, 0.08, "triangle", 0.22, 0, dest);
+    this.tone(1320, 2240, 0.11, "square", 0.16, 0.025, dest);
+    this._recordEvent({ tag: "weak_point_hit", mode: "procedural" });
   }
 
   playChargeRelease(dest?: AudioNode) {
@@ -769,6 +808,11 @@ export class ChiptuneSynth {
       this.tone(780, 190, 0.09, "sawtooth", 0.22, 0, dest);
       this.tone(980, 220, 0.1, "square", 0.2, 0.05, dest);
       this.noise(0.09, 0.18, 4400, 0, true, "bandpass", dest);
+    } else if (classId === "chroma_ranger") {
+      // Charged piercing arrow release
+      this.tone(640, 1280, 0.11, "triangle", 0.22, 0, dest);
+      this.tone(960, 260, 0.16, "sawtooth", 0.18, 0.04, dest);
+      this.noise(0.1, 0.18, 4800, 0.02, false, "highpass", dest);
     } else {
       // Pixel Tinker railgun pierce
       this.tone(1180, 180, 0.22, "sawtooth", 0.25, 0, dest);
@@ -789,16 +833,16 @@ export class ChiptuneSynth {
   /** Procedural 16-bit signature cue for any of the 41 Weapon Skills [E], tinted by Element! */
   playWeaponSkill(skillId: string, element?: ElementType, dest?: AudioNode) {
     if (!dest && !this.throttle("wskill", 55)) return;
-    if (/beam|rail|laser|pierce/.test(skillId)) {
+    if (/beam|rail|laser|pierce|snipe|siege/.test(skillId)) {
       this.playLaser(dest);
     } else if (/slam|cleave|quake|hammer|meteor|reap|smash/.test(skillId)) {
       this.tone(190, 52, 0.22, "sawtooth", 0.26, 0, dest);
       this.noise(0.18, 0.22, 1100, 0, true, "bandpass", dest);
-    } else if (/dash|blink|step|flurry|fang|iaido|spin|chakram/.test(skillId)) {
+    } else if (/dash|blink|step|flurry|fang|iaido|spin|chakram|quickstep|rapid/.test(skillId)) {
       this.tone(420, 980, 0.09, "square", 0.2, 0, dest);
       this.tone(740, 260, 0.11, "sawtooth", 0.2, 0.05, dest);
       this.noise(0.08, 0.15, 3600, 0, true, "bandpass", dest);
-    } else if (/shot|turret|barrage|mine|bomb|grenade/.test(skillId)) {
+    } else if (/shot|turret|barrage|mine|bomb|grenade|volley|quiver|salvo|arrow/.test(skillId)) {
       this.tone(760, 240, 0.11, "square", 0.21, 0, dest);
       this.tone(520, 180, 0.12, "sawtooth", 0.18, 0.05, dest);
     } else if (/shield|aegis|guard|ward|sanctuary/.test(skillId)) {
@@ -831,6 +875,11 @@ export class ChiptuneSynth {
       this.tone(330, 990, 0.09, "square", 0.2, 0, dest);
       this.tone(440, 1320, 0.1, "square", 0.2, 0.065, dest);
       this.tone(880, 260, 0.12, "sawtooth", 0.18, 0.12, dest);
+    } else if (classId === "chroma_ranger") {
+      // Chromatic Hunt: wind-chime hunting horn + rapid bow harmonic chord
+      const hunt = [440, 554, 659, 880, 1318];
+      hunt.forEach((n, i) => this.tone(n, n * 1.12, 0.14, "triangle", 0.21, i * 0.038, dest));
+      this.noise(0.16, 0.16, 4800, 0.04, false, "highpass", dest);
     } else {
       // Pixel Tinker Drone Quá Tải: turbine spin-up + dual lock-on chirps
       this.tone(190, 960, 0.24, "sawtooth", 0.22, 0, dest);
@@ -1186,6 +1235,7 @@ export class ChiptuneSynth {
     if (raw.includes("pháp sư") || raw.includes("mage")) return NPC_VOICE_PROFILES.chroma_mage;
     if (raw.includes("sát thủ") || raw.includes("rogue")) return NPC_VOICE_PROFILES.bit_rogue;
     if (raw.includes("kỹ sư") || raw.includes("tinker")) return NPC_VOICE_PROFILES.pixel_tinker;
+    if (raw.includes("xạ thủ") || raw.includes("ranger") || raw.includes("marksman")) return NPC_VOICE_PROFILES.chroma_ranger;
     if (raw.includes("vệ binh") || raw.includes("knight")) return NPC_VOICE_PROFILES.prism_knight;
     return NPC_VOICE_PROFILES[fallbackClassId] ?? NPC_VOICE_PROFILES.narrator;
   }

@@ -1,4 +1,4 @@
-export type ClassId = "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tinker";
+export type ClassId = "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tinker" | "chroma_ranger";
 
 export type BiomeId = "town" | "meadow" | "quartz" | "amber" | "ruins";
 
@@ -77,6 +77,8 @@ export type ItemIconKind =
   | "staff"
   | "dagger"
   | "gun"
+  | "bow"
+  | "crossbow"
   | "helmet"
   | "armor"
   | "boots"
@@ -114,9 +116,50 @@ export type EquipVisualShape =
   | "daggers"
   | "carbine"
   | "sovereign"
+  | "shortbow"
+  | "longbow"
+  | "recurve_bow"
+  | "elemental_bow"
+  | "light_crossbow"
+  | "heavy_crossbow"
+  | "repeating_crossbow"
+  | "precision_crossbow"
   | "ring_orb"
   | "chip_orb"
   | "halo_orb";
+
+export type RangerWeaponFamily = "bow" | "crossbow";
+
+export type RangerWeaponSubtype =
+  | "shortbow"
+  | "longbow"
+  | "recurve_bow"
+  | "elemental_bow"
+  | "light_crossbow"
+  | "heavy_crossbow"
+  | "repeating_crossbow"
+  | "precision_crossbow";
+
+export interface RangerWeaponSpec {
+  family: RangerWeaponFamily;
+  subtype: RangerWeaponSubtype;
+  attackSpeedMult: number;
+  damageMult: number;
+  critBonus?: number;
+  critDmgBonus?: number;
+  armorPenPct?: number;
+  projectileSpeed: number;
+  range: number;
+  moveSpeedWhileAiming?: number;
+  magazineSize?: number;
+  reloadTime?: number;
+  burstCount?: number;
+  pierceCount?: number;
+  chargeMaxSec?: number;
+  element?: CanonicalElement;
+  projectileColor?: string;
+  trailColor?: string;
+}
 
 export interface EquipVisualStyle {
   outline: string;
@@ -201,7 +244,18 @@ export type WeaponSkillId =
   | "ws_tesla_pylon"
   | "ws_homing_rockets"
   | "ws_eclipse_beam"
-  | "ws_chrono_minefield";
+  | "ws_chrono_minefield"
+  // Ranger weapon skills
+  | "ws_quickstep_shot"
+  | "ws_piercing_shot"
+  | "ws_volley_rain"
+  | "ws_elemental_arrow"
+  | "ws_rapid_bolts"
+  | "ws_siege_bolt"
+  | "ws_repeater_salvo"
+  | "ws_deadeye_snipe"
+  | "ws_prism_quiver"
+  | "ws_eclipse_ballista";
 
 export type ExoticSkillModId =
   | "mod_chain_lightning"
@@ -261,6 +315,10 @@ export interface StatBonus {
   staminaCostPct?: number; // negative = reduced stamina cost (e.g. -15)
   poiseBreakPct?: number; // % bonus Bleach Shield break damage
   skillCdPct?: number; // negative = faster [E] cooldown
+  projDmgPct?: number; // % bonus projectile & bow/crossbow damage
+  projSpeedPct?: number; // % bonus projectile travel speed
+  rangePct?: number; // % bonus projectile travel range
+  armorPenPct?: number; // % enemy DEF ignored on hit
 }
 
 export interface ItemDef {
@@ -295,6 +353,7 @@ export interface ItemDef {
   passiveId?: EquipPassiveId;
   passiveDesc?: string;
   weaponSkillId?: WeaponSkillId;
+  rangerSpec?: RangerWeaponSpec;
   exoticModId?: ExoticSkillModId;
   dropOnly?: boolean;
   exclusiveToMaps?: MapId[];

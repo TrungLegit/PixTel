@@ -104,7 +104,17 @@ export type HeroAttackKind =
   | "storm"
   | "b1_lance_refract"
   | "b1_astrolabe_cast"
-  | "b1_chrono_recoil";
+  | "b1_chrono_recoil"
+  | "bow_quick_shot"
+  | "bow_recurve_volley"
+  | "bow_long_pierce"
+  | "bow_elem_shot"
+  | "crossbow_snap"
+  | "crossbow_heavy_bolt"
+  | "crossbow_repeater"
+  | "crossbow_deadeye"
+  | "ranger_quickstep"
+  | "ranger_chromatic_hunt";
 
 export interface PixelfxHeroDrawOptions {
   classId: ClassId;
@@ -188,7 +198,21 @@ const ACCESSORY_PIXELS: Record<"ring_orb" | "chip_orb" | "halo_orb", string[]> =
 type HeroGearShapeBySlot = {
   weapon: Extract<
     EquipVisualShape,
-    "blade" | "greatsword" | "halberd" | "staff" | "daggers" | "carbine" | "sovereign"
+    | "blade"
+    | "greatsword"
+    | "halberd"
+    | "staff"
+    | "daggers"
+    | "carbine"
+    | "sovereign"
+    | "shortbow"
+    | "longbow"
+    | "recurve_bow"
+    | "elemental_bow"
+    | "light_crossbow"
+    | "heavy_crossbow"
+    | "repeating_crossbow"
+    | "precision_crossbow"
   >;
   helmet: Extract<EquipVisualShape, "hood" | "visor" | "crest" | "crown" | "halo">;
   armor: Extract<EquipVisualShape, "tunic" | "mail" | "plate" | "aegis" | "mantle" | "leather">;
@@ -197,7 +221,23 @@ type HeroGearShapeBySlot = {
 };
 
 const HERO_GEAR_SHAPES: { [K in EquipSlot]: readonly HeroGearShapeBySlot[K][] } = {
-  weapon: ["blade", "greatsword", "halberd", "staff", "daggers", "carbine", "sovereign"],
+  weapon: [
+    "blade",
+    "greatsword",
+    "halberd",
+    "staff",
+    "daggers",
+    "carbine",
+    "sovereign",
+    "shortbow",
+    "longbow",
+    "recurve_bow",
+    "elemental_bow",
+    "light_crossbow",
+    "heavy_crossbow",
+    "repeating_crossbow",
+    "precision_crossbow",
+  ],
   helmet: ["hood", "visor", "crest", "crown", "halo"],
   armor: ["tunic", "mail", "plate", "aegis", "mantle", "leather"],
   boots: ["greaves", "treads", "void_step", "strider"],
@@ -325,6 +365,21 @@ const CLASS_VISUAL_PRESETS: Record<ClassId, ClassVisualPreset> = {
     markHex: "#44ee88",
     noviceEyeHex: "#214030",
   },
+  chroma_ranger: {
+    headgear: "assassin_hood",
+    backAccessory: "cape",
+    shieldedByWeapon: false,
+    hairRamp: rampList(["#d8ffbf", "#8de683", "#4ca34b", "#295e2c"]),
+    noviceTunic: rampList(["#b0deb6", "#6da877", "#44734d", "#28472e"]),
+    noviceCore: rampList(["#8a7052", "#5e4a33", "#3d2f20", "#261c12"]),
+    armorRamp: rampList(["#9cffca", "#38e89e", "#1d9462", "#0e5437"]),
+    armorCore: rampList(["#ffe680", "#cfa236", "#87631a", "#4a330a"]),
+    cloakRamp: rampList(["#96ffd6", "#29c484", "#177850", "#0b422c"]),
+    shieldRamp: rampList(["#ffe066", "#38e89e", "#198055", "#0c422b"]),
+    eyeHex: "#ffe066",
+    markHex: "#38e89e",
+    noviceEyeHex: "#1c3826",
+  },
 };
 
 function mapWeaponToRig(
@@ -399,6 +454,16 @@ function mapWeaponToRig(
     weapon = "b1_tempest_astrolabe";
   } else if (def.id === "b1_wpn_chrono_disruptor") {
     weapon = "b1_chrono_disruptor";
+  } else if (shape === "heavy_crossbow" || shape === "precision_crossbow") {
+    weapon = "heavy_crossbow";
+  } else if (shape === "repeating_crossbow") {
+    weapon = "repeating_crossbow";
+  } else if (kind === "crossbow" || shape === "light_crossbow") {
+    weapon = "crossbow";
+  } else if (shape === "recurve_bow" || shape === "elemental_bow") {
+    weapon = "recurve_bow";
+  } else if (kind === "bow" || shape === "shortbow" || shape === "longbow") {
+    weapon = "bow";
   } else if (kind === "dagger" || shape === "daggers") {
     weapon = "dagger";
     offWeapon = "dagger";
@@ -433,7 +498,13 @@ function mapWeaponToRig(
     goldD: mix(eU, hex("#2a1b10") >>> 0, 0.45) >>> 0,
   };
 
-  if (weapon === "staff" || weapon === "astral_staff" || weapon === "b1_tempest_astrolabe") {
+  if (
+    weapon === "staff" ||
+    weapon === "astral_staff" ||
+    weapon === "b1_tempest_astrolabe" ||
+    weapon === "bow" ||
+    weapon === "recurve_bow"
+  ) {
     weaponColors.wood = mix(bU, hex("#5e3c24") >>> 0, 0.4) >>> 0;
     weaponColors.woodD = mix(weaponColors.wood, hex("#180e08") >>> 0, 0.55) >>> 0;
   } else if (weapon === "launcher" || weapon === "rail_cannon" || weapon === "b1_chrono_disruptor") {
@@ -741,6 +812,60 @@ function buildAttackPose(
         [1.0, { ...READY_POSE, two: forceTwo, crouch: 3, y: 0, lean: 1, fx: 13, fy: -22 + pitch * 5, bx: 6, by: -21, sa: pitch, ffx: 8, fbx: -7 }],
       ];
       break;
+    case "bow_quick_shot":
+    case "bow_elem_shot":
+      track = [
+        [0, { ...READY_POSE, crouch: 3, lean: -1, fx: 14, fy: -23 + pitch * 6, bx: 2, by: -23 + pitch * 3, sa: pitch, pull: true, nocked: true, ffx: 8, fbx: -7 }],
+        [0.34, { ...READY_POSE, crouch: 2, lean: 2, fx: 16, fy: -24 + pitch * 6, bx: -1, by: -23 + pitch * 3, sa: pitch, pull: false, nocked: false, ffx: 9, fbx: -7 }],
+        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch - 0.12, ffx: 7, fbx: -6 }],
+      ];
+      break;
+    case "bow_recurve_volley":
+      track = [
+        [0, { ...READY_POSE, crouch: 4, lean: -2, fx: 14, fy: -24 + pitch * 6, bx: 1, by: -24 + pitch * 3, sa: pitch - 0.12, pull: true, nocked: true, ffx: 8, fbx: -8 }],
+        [0.28, { ...READY_POSE, crouch: 2, y: -2, lean: 3, fx: 17, fy: -26 + pitch * 6, bx: -2, by: -24, sa: pitch + 0.08, pull: false, nocked: false, ffx: 10, fbx: -7, toeF: true }],
+        [0.62, { ...READY_POSE, crouch: 3, y: 0, lean: 2, fx: 15, fy: -24 + pitch * 6, bx: 3, by: -22, sa: pitch, pull: true, nocked: true, ffx: 8, fbx: -7 }],
+        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch - 0.1, ffx: 7, fbx: -6 }],
+      ];
+      break;
+    case "bow_long_pierce":
+      track = [
+        [0, { ...READY_POSE, crouch: 4.5, lean: -3, fx: 15, fy: -24 + pitch * 6, bx: -1, by: -24 + pitch * 4, sa: pitch, pull: true, nocked: true, ffx: 10, fbx: -9 }],
+        [0.36, { ...READY_POSE, crouch: 3, lean: 4, fx: 18, fy: -24 + pitch * 6, bx: -3, by: -24 + pitch * 4, sa: pitch, pull: false, nocked: false, ffx: 11, fbx: -9 }],
+        [1.0, { ...READY_POSE, crouch: 2.5, lean: 1, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch - 0.1, ffx: 8, fbx: -7 }],
+      ];
+      break;
+    case "crossbow_snap":
+    case "crossbow_repeater":
+      track = [
+        [0, { ...READY_POSE, crouch: 2.5, lean: 2, fx: 15, fy: -22 + pitch * 6, bx: 8, by: -21, sa: pitch, nocked: true, ffx: 8, fbx: -7 }],
+        [0.24, { ...READY_POSE, crouch: 3.5, lean: -1.5, fx: 11, fy: -24 + pitch * 5, bx: 5, by: -22, sa: pitch - 0.24, nocked: false, ffx: 8, fbx: -8 }],
+        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 14, fy: -21 + pitch * 5, bx: 7, by: -20, sa: pitch, nocked: true, ffx: 7, fbx: -6 }],
+      ];
+      break;
+    case "crossbow_heavy_bolt":
+    case "crossbow_deadeye":
+      forceTwo = weaponName === "heavy_crossbow";
+      track = [
+        [0, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: 2, fx: 16, fy: -23 + pitch * 6, bx: 8, by: -21, sa: pitch, nocked: true, ffx: 10, fbx: -8 }],
+        [0.28, { ...READY_POSE, two: forceTwo, crouch: 6, lean: -3, fx: 9, fy: -25 + pitch * 4, bx: 4, by: -22, sa: pitch - 0.36, nocked: false, ffx: 11, fbx: -10 }],
+        [1.0, { ...READY_POSE, two: forceTwo, crouch: 3, lean: 1, fx: 14, fy: -21 + pitch * 5, bx: 7, by: -20, sa: pitch, nocked: true, ffx: 8, fbx: -7 }],
+      ];
+      break;
+    case "ranger_quickstep":
+      track = [
+        [0, { ...READY_POSE, crouch: 5, lean: 6, fx: 12, fy: -20 + pitch * 5, bx: -4, by: -18, sa: pitch - 0.2, ffx: 12, fbx: -10, toeB: true }],
+        [0.45, { ...READY_POSE, crouch: 3, y: -3, lean: 4, fx: 16, fy: -23 + pitch * 6, bx: 2, by: -22, sa: pitch, pull: true, nocked: true, ffx: 10, fbx: -9 }],
+        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 14, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch, ffx: 8, fbx: -7 }],
+      ];
+      break;
+    case "ranger_chromatic_hunt":
+      track = [
+        [0, { ...READY_POSE, crouch: 4, y: -1, lean: -2, fx: 10, fy: -32, bx: 12, by: -30, sa: -1.1, pull: true, nocked: true, ffx: 8, fbx: -8 }],
+        [0.36, { ...READY_POSE, crouch: 2, y: -4, lean: 3, fx: 17, fy: -25 + pitch * 6, bx: -1, by: -24, sa: pitch, pull: true, nocked: true, ffx: 10, fbx: -8, toeF: true }],
+        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 14, fy: -22 + pitch * 5, bx: 5, by: -21, sa: pitch, ffx: 8, fbx: -7 }],
+      ];
+      break;
   }
 
   const sampled = poseAtFn(track, u);
@@ -798,14 +923,24 @@ function buildPoseForState(
       base.sa = 0.28;
     } else if (weaponName === "staff" || weaponName === "astral_staff" || weaponName === "b1_tempest_astrolabe") {
       base.sa = -1.15;
+    } else if (weaponName === "bow" || weaponName === "recurve_bow") {
+      base.sa = -0.1;
     } else if (
       weaponName === "pistol" ||
       weaponName === "launcher" ||
       weaponName === "rail_cannon" ||
-      weaponName === "b1_chrono_disruptor"
+      weaponName === "b1_chrono_disruptor" ||
+      weaponName === "crossbow" ||
+      weaponName === "heavy_crossbow" ||
+      weaponName === "repeating_crossbow"
     ) {
       base.sa = 0.0;
-      if (weaponName === "launcher" || weaponName === "rail_cannon" || weaponName === "b1_chrono_disruptor") {
+      if (
+        weaponName === "launcher" ||
+        weaponName === "rail_cannon" ||
+        weaponName === "b1_chrono_disruptor" ||
+        weaponName === "heavy_crossbow"
+      ) {
         base.two = true;
       }
     }
@@ -846,6 +981,9 @@ function buildPoseForState(
     if (classId === "pixel_tinker") {
       return { ...base, crouch: breath + gCrouch, fx: 9, fy: -18, bx: bx ?? 4, by: by ?? -17, sa: -0.05 };
     }
+    if (classId === "chroma_ranger") {
+      return { ...base, crouch: 1.2 + breath + gCrouch, lean: 1.5, fx: 11, fy: -19, bx: bx ?? 3, by: by ?? -18, sa: -0.18 };
+    }
     if (classId === "bit_rogue") {
       return { ...base, crouch: 2 + breath + gCrouch, lean: 2, fx: -5, fy: -14, bx: bx ?? 8, by: by ?? -16, sa: -2.4, sb: 0.25 };
     }
@@ -868,11 +1006,11 @@ function buildPoseForState(
       ffy: strides.ffy,
       fbx: strides.fbx,
       fby: strides.fby,
-      fx: (isBare ? 7 : 3) + strides.armShift,
+      fx: (isBare ? 7 : classId === "chroma_ranger" ? 9 : 3) + strides.armShift,
       fy: -16 + (wf & 1),
-      bx: shieldGuard ? 11 : (isBare ? 10 : 7) - strides.armShift,
+      bx: shieldGuard ? 11 : (isBare ? 10 : classId === "chroma_ranger" ? 2 : 7) - strides.armShift,
       by: shieldGuard ? -23 : -16,
-      armsFront: isBare || classId === "pixel_tinker",
+      armsFront: isBare || classId === "pixel_tinker" || classId === "chroma_ranger",
     };
   }
 
@@ -882,8 +1020,30 @@ function buildPoseForState(
 
   if (animState === "charge") {
     const deep = chargeBucket === 1;
+    const isBow = weaponName === "bow" || weaponName === "recurve_bow";
     const aimedRanged =
-      weaponName === "pistol" || weaponName === "launcher" || weaponName === "rail_cannon";
+      weaponName === "pistol" ||
+      weaponName === "launcher" ||
+      weaponName === "rail_cannon" ||
+      weaponName === "crossbow" ||
+      weaponName === "heavy_crossbow" ||
+      weaponName === "repeating_crossbow";
+    if (!isBare && isBow) {
+      return {
+        ...base,
+        crouch: deep ? 4.2 : 3.0,
+        lean: deep ? -2 : -1,
+        fx: 16,
+        fy: -23 + pitch * 6,
+        bx: deep ? 0 : 2,
+        by: -23 + pitch * 4,
+        sa: pitch,
+        pull: true,
+        nocked: true,
+        ffx: 9,
+        fbx: -8,
+      };
+    }
     const isStaff = weaponName === "staff" || weaponName === "astral_staff";
     if (!isBare && classId === "prism_knight") {
       return {
@@ -1125,14 +1285,18 @@ function buildLoadoutKey(
     ? "punch_1"
     : wRig.weapon === "staff" || wRig.weapon === "astral_staff" || wRig.weapon === "b1_tempest_astrolabe"
       ? "cast_1"
-      : wRig.weapon === "pistol" ||
-          wRig.weapon === "launcher" ||
-          wRig.weapon === "rail_cannon" ||
-          wRig.weapon === "b1_chrono_disruptor"
-        ? "shoot"
-        : wRig.weapon === "dagger" || wRig.weapon === "twin_quantum"
-          ? "flurry_1"
-          : "slash_1";
+      : wRig.weapon === "bow" || wRig.weapon === "recurve_bow"
+        ? "bow_quick_shot"
+        : wRig.weapon === "crossbow" || wRig.weapon === "heavy_crossbow" || wRig.weapon === "repeating_crossbow"
+          ? "crossbow_snap"
+          : wRig.weapon === "pistol" ||
+              wRig.weapon === "launcher" ||
+              wRig.weapon === "rail_cannon" ||
+              wRig.weapon === "b1_chrono_disruptor"
+            ? "shoot"
+            : wRig.weapon === "dagger" || wRig.weapon === "twin_quantum"
+              ? "flurry_1"
+              : "slash_1";
   const attackKind = extra?.attackKind ?? defaultAttackKind;
   const clampedProg = Math.min(0.999, Math.max(0, extra?.attackProgress ?? (frameIdx % 4) * 0.25));
   const phase = Math.min(5, Math.max(0, Math.floor(clampedProg * 6)));
@@ -1591,6 +1755,13 @@ const SHOWCASE_EQUIP: Record<ClassId, Partial<Record<EquipSlot, ItemInstance>>> 
     boots: { uid: "sc_t_b", defId: "bts_amber_treads", qty: 1, enhanceLevel: 5 },
     weapon: { uid: "sc_t_w", defId: "wpn_pulse_carbine", qty: 1, enhanceLevel: 6 },
     accessory: { uid: "sc_t_c", defId: "chp_overclock", qty: 1, enhanceLevel: 5 },
+  },
+  chroma_ranger: {
+    helmet: { uid: "sc_rg_h", defId: "hlm_ranger_hood", qty: 1, enhanceLevel: 5 },
+    armor: { uid: "sc_rg_a", defId: "arm_ranger_mantle", qty: 1, enhanceLevel: 5 },
+    boots: { uid: "sc_rg_b", defId: "bts_ranger_striders", qty: 1, enhanceLevel: 5 },
+    weapon: { uid: "sc_rg_w", defId: "wpn_emerald_recurve", qty: 1, enhanceLevel: 6 },
+    accessory: { uid: "sc_rg_c", defId: "chp_quiver_feather", qty: 1, enhanceLevel: 5 },
   },
 };
 

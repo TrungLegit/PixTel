@@ -27,6 +27,8 @@ export class MobileTouchUI {
   private ultSubEl: HTMLElement;
   private interactBtn: HTMLElement;
   private rotateBanner: HTMLElement;
+  private autoAimBtn: HTMLButtonElement | null;
+  private reloadBtn: HTMLButtonElement | null;
 
   private joyTouchId: number | null = null;
   private joyOriginX = 0;
@@ -46,6 +48,8 @@ export class MobileTouchUI {
     this.joyBase = document.getElementById("touch-joy-base")!;
     this.joyKnob = document.getElementById("touch-joy-knob")!;
     this.sprintBtn = document.getElementById("touch-btn-sprint") as HTMLButtonElement;
+    this.autoAimBtn = document.getElementById("touch-btn-autoaim") as HTMLButtonElement | null;
+    this.reloadBtn = document.getElementById("touch-btn-reload") as HTMLButtonElement | null;
     this.atkBtn = document.getElementById("touch-btn-atk")!;
     this.atkSubEl = document.getElementById("touch-atk-sub")!;
     this.dashBtn = document.getElementById("touch-btn-dash")!;
@@ -306,6 +310,19 @@ export class MobileTouchUI {
     bindInstantBtn(this.skillBtn, () => this.game.mobileSkillE());
     bindInstantBtn(this.ultBtn, () => this.game.mobileUltQ());
     bindInstantBtn(this.interactBtn, () => this.game.interactNearest());
+    if (this.autoAimBtn) {
+      bindInstantBtn(this.autoAimBtn, () => {
+        sfx.playUiClick();
+        const on = this.game.toggleSmartAutoAim();
+        this.autoAimBtn?.classList.toggle("on", on);
+        if (this.autoAimBtn) this.autoAimBtn.textContent = on ? "🎯 TỰ NGẮM" : "🎯 NGẮM TAY";
+      });
+    }
+    if (this.reloadBtn) {
+      bindInstantBtn(this.reloadBtn, () => {
+        this.game.mobileReload();
+      });
+    }
   }
 
   private _updateJoystick(clientX: number, clientY: number) {
@@ -356,7 +373,7 @@ export class MobileTouchUI {
     this.wasVisible = true;
 
     const p = this.game.player;
-    const reqCharge = p.quickChargeTimer > 0 ? 0.26 : 0.38;
+    const reqCharge = this.game.getRequiredChargeSec();
     const inJust =
       p.charging && p.chargeTime >= reqCharge + 0.12 && p.chargeTime <= reqCharge + 0.34;
     this.atkBtn.classList.toggle("just-window", inJust);
@@ -364,9 +381,21 @@ export class MobileTouchUI {
       ? "NHẢ NGAY!"
       : p.charging && p.chargeTime >= reqCharge
         ? "ĐẦY LỰC!"
-        : p.quickChargeTimer > 0
-          ? "TỤ NHANH!"
-          : `NHỊP ${p.comboTimer > 0 ? (p.comboStep === 0 ? 3 : p.comboStep) : 1}/3`;
+        : p.classId === "chroma_ranger" && (p.rangerMaxAmmo ?? 0) > 0
+          ? `${p.rangerAmmo ?? 0}/${p.rangerMaxAmmo}`
+          : p.quickChargeTimer > 0
+            ? "TỤ NHANH!"
+            : `NHỊP ${p.comboTimer > 0 ? (p.comboStep === 0 ? 3 : p.comboStep) : 1}/3`;
+
+    if (this.autoAimBtn) {
+      const autoOn = p.smartAutoAim !== false;
+      this.autoAimBtn.classList.toggle("on", autoOn);
+      this.autoAimBtn.textContent = autoOn ? "🎯 TỰ NGẮM" : "🎯 NGẮM TAY";
+    }
+    if (this.reloadBtn) {
+      const showReload = p.classId === "chroma_ranger" && (p.rangerMaxAmmo ?? 0) > 0 && (p.rangerAmmo ?? 0) < (p.rangerMaxAmmo ?? 0);
+      this.reloadBtn.classList.toggle("hidden", !showReload);
+    }
 
     this.dashSubEl.textContent = p.dashCd > 0 ? `${p.dashCd.toFixed(1)}s` : "SẴN SÀNG";
     this.dashBtn.classList.toggle("on-cd", p.dashCd > 0);

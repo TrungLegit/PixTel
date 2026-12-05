@@ -41,6 +41,7 @@ const CLASS_SKILL_ICONS: Record<ClassId, { lmb: string; skill: string; ult: stri
   chroma_mage: { lmb: "skill_mage_lmb", skill: "skill_mage_e", ult: "skill_mage_q" },
   bit_rogue: { lmb: "skill_rogue_lmb", skill: "skill_rogue_e", ult: "skill_rogue_q" },
   pixel_tinker: { lmb: "skill_tinker_lmb", skill: "skill_tinker_e", ult: "skill_tinker_q" },
+  chroma_ranger: { lmb: "skill_ranger_lmb", skill: "skill_ranger_e", ult: "skill_ranger_q" },
 };
 
 type HudTipKind = "bag" | "gacha" | "lmb" | "skill" | "ult" | "dash";
@@ -111,6 +112,23 @@ export class HudUI {
         ev.stopPropagation();
         const peerId = tpBtn.dataset.hudTp;
         if (peerId) this.game.teleportToCoopPeer(peerId);
+        return;
+      }
+      const voiceBtn = target.closest<HTMLElement>("[data-hud-voice-toggle]");
+      if (voiceBtn) {
+        ev.stopPropagation();
+        const vc = this.game.voiceChat;
+        if (!vc.joined) {
+          void vc.joinVoice(Array.from(this.game.remotePlayers.keys()));
+        } else {
+          vc.toggleMute();
+        }
+        return;
+      }
+      const cancelActBtn = target.closest<HTMLElement>("[data-hud-act-cancel]");
+      if (cancelActBtn) {
+        ev.stopPropagation();
+        this.game.cancelCoopActivity();
         return;
       }
       if (target.closest("#hud-party-open")) {
@@ -474,6 +492,21 @@ export class HudUI {
       extraBits.push(`<span style="color:${el.color}">Hệ: ${el.name}</span>`);
     } else if (p.classId === "pixel_tinker") {
       extraBits.push(`<span style="color:#44ee88">Trụ: ${this.game.turrets.length}/2</span>`);
+    } else if (p.classId === "chroma_ranger") {
+      if ((p.rangerReloadTimer ?? 0) > 0) {
+        extraBits.push(`<span style="color:#ffe066">⟳ NẠP NỎ ${p.rangerReloadTimer!.toFixed(1)}s</span>`);
+      } else if ((p.rangerMaxAmmo ?? 0) > 0) {
+        extraBits.push(`<span style="color:#ffe066">Nỏ: ${p.rangerAmmo ?? 0}/${p.rangerMaxAmmo} [R]</span>`);
+      }
+      if ((p.precisionCombo ?? 0) > 0) {
+        extraBits.push(`<span style="color:#38e89e">🎯 Chính Xác: ${p.precisionCombo}/6</span>`);
+      }
+      if ((p.chromaticHuntTime ?? 0) > 0) {
+        extraBits.push(`<span style="color:#ff66d8">★ SĂN MỒI ${Math.ceil(p.chromaticHuntTime!)}s</span>`);
+      }
+      if ((p.quiverHasteTime ?? 0) > 0) {
+        extraBits.push(`<span style="color:#ff88f2">ASPD+30% (${Math.ceil(p.quiverHasteTime!)}s)</span>`);
+      }
     }
 
     if (wpn && wpn.enhanceLevel > 0) {
@@ -790,7 +823,20 @@ export class HudUI {
     const weaponSkill = eqWeapon ? getWeaponSkillForItem(eqWeapon.defId) : null;
     const skillSet = CLASS_SKILL_ICONS[p.classId] ?? CLASS_SKILL_ICONS.prism_knight;
 
-    this._paintCodixelCanvas("skill-lmb-icon", eqWeapon ? skillSet.lmb : "skill_unarmed");
+    if (p.classId === "chroma_ranger" && eqWeapon && ITEMS[eqWeapon.defId]) {
+      const lmbCv = document.getElementById("skill-lmb-icon") as HTMLCanvasElement | null;
+      const wpnSig = `ranger:${eqWeapon.defId}`;
+      if (lmbCv && this.cachedSkillIcons["skill-lmb-icon"] !== wpnSig) {
+        const lctx = lmbCv.getContext("2d");
+        if (lctx) {
+          lctx.clearRect(0, 0, lmbCv.width, lmbCv.height);
+          drawItemIcon(lctx, ITEMS[eqWeapon.defId], 0, 0, lmbCv.width);
+          this.cachedSkillIcons["skill-lmb-icon"] = wpnSig;
+        }
+      }
+    } else {
+      this._paintCodixelCanvas("skill-lmb-icon", eqWeapon ? skillSet.lmb : "skill_unarmed");
+    }
     this._paintCodixelCanvas("skill-e-icon", weaponSkill ? weaponSkill.iconKey : skillSet.skill);
     this._paintCodixelCanvas("skill-q-icon", skillSet.ult);
     this._paintCodixelCanvas("skill-dash-icon", "skill_dash");
@@ -798,7 +844,12 @@ export class HudUI {
     const lmbSub = document.getElementById("skill-lmb-sub");
     if (lmbSub) {
       let badgeTxt = "";
-      if (eqWeapon && p.quickChargeTimer > 0) {
+      if (p.classId === "chroma_ranger") {
+        if ((p.rangerReloadTimer ?? 0) > 0) badgeTxt = "⟳";
+        else if ((p.rangerMaxAmmo ?? 0) > 0) badgeTxt = `${p.rangerAmmo ?? 0}/${p.rangerMaxAmmo}`;
+        else if ((p.precisionCombo ?? 0) > 0) badgeTxt = `🎯${p.precisionCombo}`;
+        else if (eqWeapon && p.quickChargeTimer > 0) badgeTxt = "⚡";
+      } else if (eqWeapon && p.quickChargeTimer > 0) {
         badgeTxt = "⚡";
       } else if (p.comboTimer > 0) {
         badgeTxt = `${p.comboStep === 0 ? 3 : p.comboStep}/3`;
@@ -938,22 +989,35 @@ export class HudUI {
       }
     }
 
-    // Co-op Party Roster Box (Top-Left below Hero Panel)
+    // Co-op Party Roster Box + Active Co-op Activity HUD Banner (Top-Left below Hero Panel)
     if (this.partyBoxEl) {
       const coop = this.game.coop;
-      if (coop.isConnected) {
+      const vc = this.game.voiceChat;
+      const act = this.game.coopActivities.state;
+      if (coop.isConnected || act) {
         this.partyBoxEl.classList.remove("hidden");
         const remotes = Array.from(this.game.remotePlayers.values());
-        const structSig = `${coop.roomCode}|${coop.isHost ? 1 : 0}|${remotes.length}|${remotes
+        const voiceSig = `${vc.joined ? 1 : 0}:${vc.muted ? 1 : 0}:${vc.speaking ? 1 : 0}:${vc.deafened ? 1 : 0}`;
+        const actSig = act ? `${act.activityId}:${act.status}` : "";
+        const structSig = `${coop.isConnected ? coop.roomCode : "SOLO"}|${coop.isHost ? 1 : 0}|${voiceSig}|${actSig}|${remotes.length}|${remotes
           .map((r) => {
             const isDowned = r.snap.downed === true || r.snap.hp <= 0;
-            return `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${isDowned ? 1 : 0}`;
+            const pv = vc.getPeerStatus(r.snap.id);
+            return `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${isDowned ? 1 : 0}:${pv.joined ? 1 : 0}:${pv.speaking ? 1 : 0}:${pv.muted ? 1 : 0}`;
           })
           .join(",")}`;
         if (structSig !== this.lastPartySig) {
           this.lastPartySig = structSig;
-          const rows =
-            remotes.length === 0
+          const voiceIcon = !vc.joined
+            ? "🎙+"
+            : vc.speaking
+              ? "🗣"
+              : !vc.isTransmittingAllowed
+                ? "🔇"
+                : "🎙";
+          const rows = !coop.isConnected
+            ? ""
+            : remotes.length === 0
               ? `<div class="hud-party-empty">Đang chờ bạn bè vào phòng... Bấm [P] để gửi mã!</div>`
               : remotes
                   .map((rp) => {
@@ -964,11 +1028,13 @@ export class HudUI {
                     const dx = rp.renderX - this.game.player.x;
                     const dy = rp.renderY - this.game.player.y;
                     const direction = getOffscreenPartyDirection(dx, dy);
+                    const pv = vc.getPeerStatus(rp.snap.id);
+                    const pvIcon = pv.joined ? (pv.speaking ? " 🗣" : pv.muted ? " 🔇" : " 🎙") : "";
                     return `
-                      <div class="hud-party-row">
+                      <div class="hud-party-row${pv.speaking ? " is-speaking" : ""}">
                         <div class="hud-party-info">
                           <div class="hud-party-name">
-                            <span class="hud-party-peer-label" style="color:${rc.accent}">● ${escapeHtml(safePeerName)}</span>
+                            <span class="hud-party-peer-label" style="color:${rc.accent}">● ${escapeHtml(safePeerName)}${pvIcon}</span>
                             <span class="hud-party-lv">LV.${rp.snap.level}</span>
                           </div>
                           <div class="hud-party-hp"><div style="width:${pct}%"></div></div>
@@ -980,39 +1046,70 @@ export class HudUI {
                     `;
                   })
                   .join("");
+          const actHtml = act
+            ? `
+              <div class="hud-coop-act-box">
+                <div class="hud-coop-act-top">
+                  <b class="hud-coop-act-title">${escapeHtml(act.title)}</b>
+                  <span class="hud-coop-act-meta">${Math.floor(act.progress)}/${act.targetProgress} · ${Math.ceil(act.timeLeft)}s</span>
+                  <button type="button" class="hud-mini-btn" data-hud-act-cancel="1" title="Hủy thử thách">✕</button>
+                </div>
+                <div class="hud-coop-act-desc">${escapeHtml(act.objectiveText)}</div>
+              </div>
+            `
+            : "";
           this.partyBoxEl.innerHTML = `
-            <div class="hud-party-hdr" id="hud-party-open">
-              <span>🤝 PHÒNG <b>${coop.roomCode}</b></span>
-              <span>${1 + remotes.length}/4 · [P]</span>
-            </div>
+            ${
+              coop.isConnected
+                ? `
+                  <div class="hud-party-hdr" id="hud-party-open">
+                    <span>🤝 PHÒNG <b>${coop.roomCode}</b></span>
+                    <span style="display:inline-flex;align-items:center;gap:4px">
+                      <button type="button" class="hud-mini-btn hud-voice-btn${vc.speaking ? " speaking" : ""}" data-hud-voice-toggle="1" title="Voice Chat [Z]">${voiceIcon}</button>
+                      <span>${1 + remotes.length}/4 · [P]</span>
+                    </span>
+                  </div>
+                `
+                : ""
+            }
             ${rows}
+            ${actHtml}
           `;
-        } else if (remotes.length > 0) {
-          const rowEls = this.partyBoxEl.querySelectorAll<HTMLElement>(".hud-party-row");
-          remotes.forEach((rp, idx) => {
-            const rowEl = rowEls[idx];
-            if (!rowEl) return;
-            const lvEl = rowEl.querySelector<HTMLElement>(".hud-party-lv");
-            if (lvEl) {
-              const nextLv = `LV.${rp.snap.level}`;
-              if (lvEl.textContent !== nextLv) lvEl.textContent = nextLv;
+        } else {
+          if (act) {
+            const metaEl = this.partyBoxEl.querySelector<HTMLElement>(".hud-coop-act-meta");
+            if (metaEl) {
+              const nextMeta = `${Math.floor(act.progress)}/${act.targetProgress} · ${Math.ceil(act.timeLeft)}s`;
+              if (metaEl.textContent !== nextMeta) metaEl.textContent = nextMeta;
             }
-            const hpFillEl = rowEl.querySelector<HTMLElement>(".hud-party-hp > div");
-            if (hpFillEl) {
-              const pct = Math.max(0, Math.min(100, (rp.snap.hp / Math.max(1, rp.snap.maxHp)) * 100));
-              const nextWidth = `${pct}%`;
-              if (hpFillEl.style.width !== nextWidth) hpFillEl.style.width = nextWidth;
-            }
-            const dirEl = rowEl.querySelector<HTMLElement>(".hud-party-direction");
-            if (dirEl) {
-              const dx = rp.renderX - this.game.player.x;
-              const dy = rp.renderY - this.game.player.y;
-              const direction = getOffscreenPartyDirection(dx, dy);
-              dirEl.classList.toggle("hidden", !direction);
-              const nextDir = direction ? `ĐỒNG ĐỘI ${direction}` : "";
-              if (dirEl.textContent !== nextDir) dirEl.textContent = nextDir;
-            }
-          });
+          }
+          if (remotes.length > 0) {
+            const rowEls = this.partyBoxEl.querySelectorAll<HTMLElement>(".hud-party-row");
+            remotes.forEach((rp, idx) => {
+              const rowEl = rowEls[idx];
+              if (!rowEl) return;
+              const lvEl = rowEl.querySelector<HTMLElement>(".hud-party-lv");
+              if (lvEl) {
+                const nextLv = `LV.${rp.snap.level}`;
+                if (lvEl.textContent !== nextLv) lvEl.textContent = nextLv;
+              }
+              const hpFillEl = rowEl.querySelector<HTMLElement>(".hud-party-hp > div");
+              if (hpFillEl) {
+                const pct = Math.max(0, Math.min(100, (rp.snap.hp / Math.max(1, rp.snap.maxHp)) * 100));
+                const nextWidth = `${pct}%`;
+                if (hpFillEl.style.width !== nextWidth) hpFillEl.style.width = nextWidth;
+              }
+              const dirEl = rowEl.querySelector<HTMLElement>(".hud-party-direction");
+              if (dirEl) {
+                const dx = rp.renderX - this.game.player.x;
+                const dy = rp.renderY - this.game.player.y;
+                const direction = getOffscreenPartyDirection(dx, dy);
+                dirEl.classList.toggle("hidden", !direction);
+                const nextDir = direction ? `ĐỒNG ĐỘI ${direction}` : "";
+                if (dirEl.textContent !== nextDir) dirEl.textContent = nextDir;
+              }
+            });
+          }
         }
       } else {
         this.partyBoxEl.classList.add("hidden");
@@ -1235,6 +1332,17 @@ export class HudUI {
       plot(rp.renderX / TILE_SIZE, rp.renderY / TILE_SIZE, "#44ee88", 4);
     }
 
+    const coopAct = this.game.coopActivities.state;
+    if (coopAct && coopAct.mapId === this.game.currentMapId) {
+      plot(coopAct.originX / TILE_SIZE, coopAct.originY / TILE_SIZE, "#ffe066", 5);
+    }
+    for (const pcl of this.game.coopSharedLoot.getParcelsForMap(this.game.currentMapId)) {
+      plot(pcl.x / TILE_SIZE, pcl.y / TILE_SIZE, "#c084fc", 3);
+    }
+    for (const ping of this.game.activePingBeacons) {
+      plot(ping.x / TILE_SIZE, ping.y / TILE_SIZE, ping.color, 4);
+    }
+
     // Current camera FOV box on minimap
     const vx0 = Math.round((this.game.camX / TILE_SIZE - sx0) * scale);
     const vy0 = Math.round((this.game.camY / TILE_SIZE - sy0) * scale);
@@ -1328,7 +1436,8 @@ export class HudUI {
         extraBlock = `<b>${cdef.skills.charge.name}:</b> ${cdef.skills.charge.desc}`;
       }
       footLeft = `Class: ${cdef.vnName}`;
-      footRight = `Tốc đánh: ${cdef.baseStats.atkCooldown}s`;
+      const liveInt = p.effectiveAttackInterval ?? cdef.baseStats.atkCooldown;
+      footRight = `Tốc đánh: ${liveInt.toFixed(2)}s (${(1 / Math.max(0.1, liveInt)).toFixed(1)}/s)`;
     } else if (kind === "skill") {
       iconKey = weaponSkill ? weaponSkill.iconKey : skillSet.skill;
       name = weaponSkill ? weaponSkill.name : "Kỹ Năng Vũ Khí";

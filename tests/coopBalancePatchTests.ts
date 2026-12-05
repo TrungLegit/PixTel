@@ -72,7 +72,8 @@ async function waitUntil(pred: () => boolean, timeoutMs = 3000): Promise<void> {
 
 export async function runCoopBalancePatchTests(results: string[]): Promise<void> {
   // 1. Class & Economy Balance Verification
-  assert.equal(CLASSES.length, 4, "Four hero classes loaded cleanly");
+  assert.equal(CLASSES.length, 5, "Five hero classes loaded cleanly (incl. chroma_ranger)");
+  assert.equal(getClassDef("chroma_ranger").id, "chroma_ranger", "Chroma Ranger class loaded cleanly");
   const rogueDef = getClassDef("bit_rogue");
   const tinkerDef = getClassDef("pixel_tinker");
   assert.equal(rogueDef.baseStats.crit, 16, "Bit Rogue base crit tuned from 22 -> 16");
