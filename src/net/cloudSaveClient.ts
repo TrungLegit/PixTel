@@ -22,10 +22,37 @@ export interface AccessTokenProvider {
   accessToken(): Promise<string | null>;
   sessionLeaseId?: string | null;
   notifySessionSuperseded?: (message: string) => void;
+  fetchDirectSupabaseSave?: (
+    slot?: number
+  ) => Promise<{ save: SaveDataV2 | null; version: number; updatedAt: string | null } | null>;
+  putDirectSupabaseSave?: (
+    slot: number,
+    save: SaveDataV2,
+    expectedVersion: number,
+    idempotencyKey: string
+  ) => Promise<{ save: SaveDataV2 | null; version: number; updatedAt: string | null } | null>;
 }
 
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();
+}
+
+function isDirectSaveFallbackEligible(err: unknown): boolean {
+  if (err instanceof AccountApiError) {
+    return err.status === 403 || err.status === 404 || err.status === 500 || err.status === 502 || err.status === 503 || err.status === 504;
+  }
+  if (err instanceof Error) {
+    const lower = err.message.toLowerCase();
+    return (
+      err.name === "TimeoutError" ||
+      err.name === "AbortError" ||
+      lower.includes("failed to fetch") ||
+      lower.includes("fetch failed") ||
+      lower.includes("networkerror") ||
+      lower.includes("timeout")
+    );
+  }
+  return false;
 }
 
 export class HttpCloudSaveProvider implements CloudSaveProvider {
@@ -34,32 +61,56 @@ export class HttpCloudSaveProvider implements CloudSaveProvider {
     private readonly fetchFn?: typeof fetch
   ) {}
 
-  fetchSave(): Promise<CloudSaveRecord> {
-    return this.request("/api/save?slot=1");
+  async fetchSave(): Promise<CloudSaveRecord> {
+    try {
+      return await this.request("/api/save?slot=1");
+    } catch (err) {
+      if (!this.fetchFn && isDirectSaveFallbackEligible(err) && this.account.fetchDirectSupabaseSave) {
+        const direct = await this.account.fetchDirectSupabaseSave(1);
+        if (direct) return direct;
+      }
+      throw err;
+    }
   }
 
-  putSave(
+  async putSave(
     save: SaveDataV2,
     expectedVersion: number,
     idempotencyKey: string
   ): Promise<CloudSaveRecord> {
-    return this.request("/api/save?slot=1", {
-      method: "PUT",
-      body: JSON.stringify({ save, expectedVersion }),
-      idempotencyKey,
-    });
+    try {
+      return await this.request("/api/save?slot=1", {
+        method: "PUT",
+        body: JSON.stringify({ save, expectedVersion }),
+        idempotencyKey,
+      });
+    } catch (err) {
+      if (!this.fetchFn && isDirectSaveFallbackEligible(err) && this.account.putDirectSupabaseSave) {
+        const direct = await this.account.putDirectSupabaseSave(1, save, expectedVersion, idempotencyKey);
+        if (direct) return direct;
+      }
+      throw err;
+    }
   }
 
-  importLocalSave(
+  async importLocalSave(
     save: SaveDataV2,
     expectedVersion: number,
     idempotencyKey: string
   ): Promise<CloudSaveRecord> {
-    return this.request("/api/save/import-local", {
-      method: "POST",
-      body: JSON.stringify({ save, expectedVersion }),
-      idempotencyKey,
-    });
+    try {
+      return await this.request("/api/save/import-local", {
+        method: "POST",
+        body: JSON.stringify({ save, expectedVersion }),
+        idempotencyKey,
+      });
+    } catch (err) {
+      if (!this.fetchFn && isDirectSaveFallbackEligible(err) && this.account.putDirectSupabaseSave) {
+        const direct = await this.account.putDirectSupabaseSave(1, save, expectedVersion, idempotencyKey);
+        if (direct) return direct;
+      }
+      throw err;
+    }
   }
 
   private async request(

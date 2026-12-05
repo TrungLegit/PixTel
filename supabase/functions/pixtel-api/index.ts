@@ -3,11 +3,31 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const DEFAULT_ORIGINS = [
   "https://trunglegit.github.io",
+  "https://pixtel.pages.dev",
   "http://127.0.0.1:5173",
   "http://localhost:5173",
   "http://127.0.0.1:4173",
   "http://localhost:4173",
 ];
+
+function isTrustedDynamicOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      (host === "localhost" || host === "127.0.0.1")
+    ) {
+      return true;
+    }
+    if (parsed.protocol !== "https:") return false;
+    if (host === "trunglegit.github.io" || host === "pixtel.pages.dev") return true;
+    if (host.endsWith(".pixtel.pages.dev")) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 const GAME_SERVERS = [
   { id: "aethel-1", name: "Aethel-1 · Khởi Nguyên", capacity: 50, onlinePlayers: 0, status: "available" },
@@ -43,7 +63,7 @@ function allowedOriginsSet(): Set<string> {
 function corsHeadersFor(req: Request): { headers: Record<string, string>; allowed: boolean } {
   const origin = req.headers.get("origin");
   const set = allowedOriginsSet();
-  const allowed = !origin || set.has(origin);
+  const allowed = !origin || set.has(origin) || isTrustedDynamicOrigin(origin);
   const headers: Record<string, string> = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",

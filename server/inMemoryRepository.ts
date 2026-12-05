@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import type { LootSourceKind, MapId, SaveDataV2 } from "../src/data/types";
 import { sanitizeSaveData } from "../src/systems/saveSystem";
 import {
@@ -38,10 +38,13 @@ interface StoredMail extends MailboxMessage {
 
 /**
  * Transactional in-memory repository implementing all `PlayerDataRepository` capabilities
- * with parity to Supabase PostgreSQL RPC semantics. Intended for automated integration tests.
+ * with parity to Supabase PostgreSQL RPC semantics. Intended for automated integration tests
+ * and standalone local development (`npm run server` without cloud credentials).
  */
 export class InMemoryPlayerDataRepository implements PlayerDataRepository {
   readonly profiles = new Map<string, { username: string; createdAt: string }>();
+  readonly credentials = new Map<string, { email: string; saltHex: string; hashHex: string }>();
+  readonly authTokens = new Map<string, { userId: string; expiresAtMs: number }>();
   readonly saves = new Map<string, PlayerSaveRecord>();
   readonly saveIdempotency = new Map<string, { slot: number; saveJson: string; response: PlayerSaveRecord }>();
   readonly roles = new Map<string, StaffRole>();
@@ -78,6 +81,94 @@ export class InMemoryPlayerDataRepository implements PlayerDataRepository {
         });
       }
     }
+  }
+
+  async getUserId(accessToken: string): Promise<string | null> {
+    const rec = this.authTokens.get(accessToken);
+    if (!rec) return null;
+    if (rec.expiresAtMs <= Date.now()) {
+      this.authTokens.delete(accessToken);
+      return null;
+    }
+    return rec.userId;
+  }
+
+  private issueLocalSession(userId: string, username: string, email: string) {
+    const expiresIn = 12 * 3600;
+    const expiresAt = Math.floor(Date.now() / 1000) + expiresIn;
+    const accessToken = `pxloc_${randomBytes(24).toString("base64url")}`;
+    const refreshToken = `pxref_${randomBytes(24).toString("base64url")}`;
+    this.authTokens.set(accessToken, { userId, expiresAtMs: expiresAt * 1000 });
+    return {
+      session: {
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        expires_in: expiresIn,
+        expires_at: expiresAt,
+        token_type: "bearer",
+        user: {
+          id: userId,
+          email,
+          user_metadata: { username },
+        },
+      },
+      userId,
+      username,
+    };
+  }
+
+  async registerAccount(email: string, username: string, password: string) {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanUsername = username.trim();
+    if (!(await this.isUsernameAvailable(cleanUsername))) {
+      throw new PlayerDataError("Tên người chơi này đã có người sử dụng. Vui lòng chọn tên khác.", 409);
+    }
+    for (const cred of this.credentials.values()) {
+      if (cred.email === cleanEmail) {
+        throw new PlayerDataError("Email này đã được đăng ký. Hãy đăng nhập hoặc đặt lại mật khẩu.", 409);
+      }
+    }
+    const userId = randomUUID();
+    const salt = randomBytes(16);
+    const hash = scryptSync(password, salt, 64);
+    this.seedUser(userId, cleanUsername, "player");
+    this.credentials.set(userId, {
+      email: cleanEmail,
+      saltHex: salt.toString("hex"),
+      hashHex: hash.toString("hex"),
+    });
+    return this.issueLocalSession(userId, cleanUsername, cleanEmail);
+  }
+
+  async signInWithUsernameOrEmail(identifier: string, password: string) {
+    const clean = identifier.trim();
+    const cleanLower = clean.toLowerCase();
+    let matchedUserId: string | null = null;
+    let matchedUsername = "";
+    if (clean.includes("@")) {
+      for (const [uid, cred] of this.credentials.entries()) {
+        if (cred.email === cleanLower) {
+          matchedUserId = uid;
+          matchedUsername = this.profiles.get(uid)?.username ?? "";
+          break;
+        }
+      }
+    } else {
+      const found = await this.findUserIdByUsername(clean);
+      if (found) {
+        matchedUserId = found.userId;
+        matchedUsername = found.username;
+      }
+    }
+    if (!matchedUserId || !matchedUsername) return null;
+    const cred = this.credentials.get(matchedUserId);
+    if (!cred) return null;
+    const expected = Buffer.from(cred.hashHex, "hex");
+    const actual = scryptSync(password, Buffer.from(cred.saltHex, "hex"), expected.length);
+    if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+      return null;
+    }
+    return this.issueLocalSession(matchedUserId, matchedUsername, cred.email);
   }
 
   async getUsername(userId: string): Promise<string | null> {

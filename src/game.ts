@@ -131,8 +131,22 @@ import {
   GameGatewayClient,
   type GatewayConnectionStatus,
 } from "./net/gameGatewayClient";
+import { VoiceChatManager } from "./net/voiceChatManager";
+import {
+  COOP_EMOTES,
+  getCoopEmoteDef,
+  getCoopPingDef,
+  isShareableCoopItem,
+  CoopActivitySystem,
+  CoopSharedLootSystem,
+  type CoopHeroActor,
+} from "./systems/coopActivities";
 import type {
   CompactEquipSlot,
+  CoopActivityKind,
+  CoopActivityStateSnapshot,
+  CoopEmoteId,
+  CoopPingKind,
   EnemyNetSnapshot,
   EnemyProjectileNetSnapshot,
   GatewayChatMessage,
@@ -140,6 +154,7 @@ import type {
   HazardNetSnapshot,
   NetGamePacket,
   PlayerNetSnapshot,
+  SharedCoopParcelSnapshot,
   TurretNetSnapshot,
   WsServerToClientMsg,
 } from "./net/protocol";
@@ -259,6 +274,31 @@ export class PixTelOpenWorldGame {
   readonly attendanceClient: AttendanceClient;
   readonly eventClient: EventClient;
   readonly giftCodeClient = new GiftCodeClient();
+  readonly voiceChat: VoiceChatManager;
+  readonly coopSharedLoot = new CoopSharedLootSystem();
+  readonly coopActivities: CoopActivitySystem;
+  readonly activePingBeacons: Array<{
+    id: string;
+    playerId: string;
+    name: string;
+    x: number;
+    y: number;
+    text: string;
+    pingKind: CoopPingKind;
+    color: string;
+    ttl: number;
+    maxTtl: number;
+  }> = [];
+  readonly activeEmoteBubbles: Array<{
+    playerId: string;
+    name: string;
+    emoteId: CoopEmoteId;
+    ttl: number;
+    maxTtl: number;
+  }> = [];
+  private coopActivitySyncTimer = 0;
+  private lastParcelClaimReqAt = 0;
+  private quickEmoteCycleIdx = 0;
   readonly remotePlayers = new Map<string, RemotePlayerRuntime>();
   readonly publicPlayers = new Map<string, RemotePlayerRuntime>();
 
@@ -373,19 +413,26 @@ export class PixTelOpenWorldGame {
 
     this.coop = new CoopClient(
       {
-        onStatusChange: (_st, detail) => {
+        onStatusChange: (st, detail) => {
+          if (st === "offline") {
+            this.voiceChat?.onRoomDisconnected();
+            this.coopSharedLoot.clear();
+            this.coopActivities?.cancelActivity();
+          }
           if (detail && this.running) {
             this.ui.onHudUpdate();
           }
         },
         onPacket: (fromId, pkt) => this._handleNetPacket(fromId, pkt),
-        onPeerJoined: () => {
+        onPeerJoined: (peerId) => {
+          this.voiceChat?.onPeerJoined(peerId);
           if (this.coop.isHost) {
             this._sendWelcomeSnapshot();
           }
           this.ui.onHudUpdate();
         },
         onPeerLeft: (peerId) => {
+          this.voiceChat?.onPeerLeft(peerId);
           const gone = this.remotePlayers.get(peerId);
           this.remotePlayers.delete(peerId);
           const promotedToHost = this.coop.isHost && Boolean(gone?.snap.isHost);
@@ -422,6 +469,78 @@ export class PixTelOpenWorldGame {
     this.coop.setListenerPositionProvider(() =>
       this.running ? { x: this.player.x, y: this.player.y } : null
     );
+    this.voiceChat = new VoiceChatManager(this.coop, {
+      onStateChange: () => {
+        if (this.running) this.ui.onHudUpdate();
+      },
+      onStatusToast: (msg, kind) => {
+        if (this.running) this.ui.onToast(msg, kind ?? "info");
+      },
+    });
+    this.coopActivities = new CoopActivitySystem({
+      onSpawnWaveEnemies: (_mapId, ox, oy, count) => {
+        const pool = ["null_slime", "static_wisp", "thorn_crawler"];
+        for (let i = 0; i < count; i++) {
+          const ang = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.4;
+          const sx = ox + Math.cos(ang) * 145;
+          const sy = oy + Math.sin(ang) * 145;
+          const spot = this._findSafeWalkableSpot(sx, sy, ox + 90, oy);
+          const typeId = pool[i % pool.length]!;
+          this.spawner.spawnScriptedEnemy(typeId, spot.x, spot.y, ox, oy, this.currentBiome, this.vfx);
+        }
+      },
+      onTeleportPlayer: (playerId, tx, ty) => {
+        if (playerId === this.coop.localId) {
+          this.player.x = tx;
+          this.player.y = ty;
+          this.vfx.spawnPooled("hit-cyan", { x: tx, y: ty });
+          this.ui.onToast("⚡ Trúng tia Laser Pha — quay về vạch xuất phát Obby!", "warn");
+        }
+      },
+      onCompleted: (st, reward) => {
+        this._awardCoopActivityCompletion(st.title, st.partySize, reward.gold, reward.xp, reward.bonusItemDefIds);
+        if (this.coop.isConnected && this.coop.isHost) {
+          this.coop.send({
+            type: "coop_activity_state",
+            state: st,
+          });
+          this.coop.send({
+            type: "coop_activity_reward",
+            activityId: st.activityId,
+            activityKind: st.kind,
+            title: st.title,
+            partySize: st.partySize,
+            gold: reward.gold,
+            xp: reward.xp,
+            bonusItemDefIds: reward.bonusItemDefIds,
+          });
+        }
+        setTimeout(() => {
+          if (this.coopActivities.state?.activityId === st.activityId) {
+            this.coopActivities.cancelActivity();
+            if (this.coop.isConnected && this.coop.isHost) {
+              this.coop.send({ type: "coop_activity_state", state: null });
+            }
+            this.ui.onHudUpdate();
+          }
+        }, 3500);
+      },
+      onFailed: (st, reason) => {
+        this.ui.onToast(`⚠ ${st.title}: ${reason}`, "warn");
+        if (this.coop.isConnected && this.coop.isHost) {
+          this.coop.send({ type: "coop_activity_state", state: st });
+        }
+        setTimeout(() => {
+          if (this.coopActivities.state?.activityId === st.activityId) {
+            this.coopActivities.cancelActivity();
+            if (this.coop.isConnected && this.coop.isHost) {
+              this.coop.send({ type: "coop_activity_state", state: null });
+            }
+            this.ui.onHudUpdate();
+          }
+        }, 2500);
+      },
+    });
     this.gateway = new GameGatewayClient({
       onStatus: (status, detail) => {
         this.ui.onGatewayStatus?.(status, detail);
@@ -1931,6 +2050,9 @@ export class PixTelOpenWorldGame {
 
   leaveCoopSession() {
     if (this.player.downed) this._respawnPlayerAfterDefeat();
+    this.voiceChat.onRoomDisconnected();
+    this.coopSharedLoot.clear();
+    this.coopActivities.cancelActivity();
     this.coop.disconnect();
     this.remotePlayers.clear();
     this.reviveCooldowns.clear();
@@ -1986,19 +2108,362 @@ export class PixTelOpenWorldGame {
     this.ui.onToast(`⚡ Đã dịch chuyển tới cạnh ${sanitizePlayerName(target.snap.name, DEFAULT_HERO_NAME)}!`, "good");
   }
 
-  sendCoopPing(text = "Tập hợp tại đây!") {
-    if (!this.coop.isConnected) return;
-    sfx.playCoopPing();
-    this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
-    this.coop.send({
-      type: "ping_beacon",
-      playerId: this.coop.localId,
-      name: this.coop.playerName,
-      x: Math.round(this.player.x),
-      y: Math.round(this.player.y),
-      text,
+  private _recordPingBeacon(
+    playerId: string,
+    name: string,
+    x: number,
+    y: number,
+    text: string,
+    pingKind: CoopPingKind = "gather",
+    color?: string
+  ) {
+    const def = getCoopPingDef(pingKind);
+    const cleanName = sanitizePlayerName(name, DEFAULT_HERO_NAME);
+    const existingIdx = this.activePingBeacons.findIndex((b) => b.playerId === playerId);
+    if (existingIdx >= 0) this.activePingBeacons.splice(existingIdx, 1);
+    this.activePingBeacons.push({
+      id: `ping_${playerId}_${Date.now()}`,
+      playerId,
+      name: cleanName,
+      x,
+      y,
+      text: text || def.beaconText,
+      pingKind,
+      color: color || def.color,
+      ttl: 6.0,
+      maxTtl: 6.0,
     });
-    this.ui.onToast(`📍 Đã phát tín hiệu tập hợp cho tổ đội!`, "info");
+    if (this.activePingBeacons.length > 8) this.activePingBeacons.shift();
+  }
+
+  sendCoopPing(text?: string, pingKind: CoopPingKind = "gather") {
+    const def = getCoopPingDef(pingKind);
+    const finalText = (text && text.trim()) || def.beaconText;
+    const px = Math.round(this.player.x);
+    const py = Math.round(this.player.y);
+    const senderName = (this.coop.isConnected ? this.coop.playerName : this.player.name) || DEFAULT_HERO_NAME;
+    sfx.playCoopPing();
+    this.vfx.spawnPooled("waypoint-pillar", { x: px, y: py });
+    this._recordPingBeacon(this.coop.localId, senderName, px, py, finalText, pingKind, def.color);
+    if (this.coop.isConnected) {
+      this.coop.send({
+        type: "ping_beacon",
+        playerId: this.coop.localId,
+        name: senderName,
+        x: px,
+        y: py,
+        text: finalText,
+        pingKind,
+        color: def.color,
+      });
+      this.ui.onToast(`${def.icon} Đã phát tín hiệu [${def.shortLabel}] cho tổ đội!`, "info");
+    } else {
+      this.ui.onToast(`${def.icon} Đã đánh dấu vị trí: ${finalText}`, "info");
+    }
+  }
+
+  private _recordEmoteBubble(playerId: string, name: string, emoteId: CoopEmoteId) {
+    const cleanName = sanitizePlayerName(name, DEFAULT_HERO_NAME);
+    const existingIdx = this.activeEmoteBubbles.findIndex((b) => b.playerId === playerId);
+    if (existingIdx >= 0) this.activeEmoteBubbles.splice(existingIdx, 1);
+    this.activeEmoteBubbles.push({
+      playerId,
+      name: cleanName,
+      emoteId,
+      ttl: 3.6,
+      maxTtl: 3.6,
+    });
+  }
+
+  sendCoopEmote(emoteId: CoopEmoteId) {
+    const def = getCoopEmoteDef(emoteId);
+    const senderName = (this.coop.isConnected ? this.coop.playerName : this.player.name) || DEFAULT_HERO_NAME;
+    sfx.playUiClick();
+    this._recordEmoteBubble(this.coop.localId, senderName, def.id);
+    if (this.coop.isConnected) {
+      this.coop.send({
+        type: "emote",
+        playerId: this.coop.localId,
+        name: senderName,
+        emoteId: def.id,
+        x: Math.round(this.player.x),
+        y: Math.round(this.player.y),
+      });
+      this.ui.onPartyChat?.({
+        type: "chat_message",
+        channel: "party",
+        senderName,
+        text: def.bubbleText,
+        sentAt: Date.now(),
+      });
+    }
+  }
+
+  cycleQuickEmote() {
+    const picked = COOP_EMOTES[this.quickEmoteCycleIdx % COOP_EMOTES.length]!;
+    this.quickEmoteCycleIdx = (this.quickEmoteCycleIdx + 1) % COOP_EMOTES.length;
+    this.sendCoopEmote(picked.id);
+  }
+
+  shareBagItemToCoop(
+    uid: string,
+    shareQty = 1
+  ): { ok: boolean; reason?: string; parcel?: SharedCoopParcelSnapshot } {
+    const idx = this.inv.bag.findIndex((b) => b.uid === uid);
+    if (idx < 0) return { ok: false, reason: "Không tìm thấy vật phẩm trong túi đồ." };
+    const bagItem = this.inv.bag[idx]!;
+    const def = ITEMS[bagItem.defId];
+    if (!def || !isShareableCoopItem(def)) {
+      return { ok: false, reason: "Vật phẩm sự kiện/khóa đặc biệt không thể thả chia sẻ." };
+    }
+    const qty =
+      def.category !== "equipment"
+        ? Math.max(1, Math.min(bagItem.qty, Math.floor(shareQty || 1)))
+        : 1;
+    const sharedInstance: ItemInstance = {
+      ...structuredClone(bagItem),
+      uid: `shr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      qty,
+    };
+    if (bagItem.qty > qty) {
+      bagItem.qty -= qty;
+    } else {
+      this.inv.bag.splice(idx, 1);
+    }
+
+    const dropDist = 20;
+    const rawX = this.player.x + Math.cos(this.player.aimAngle || 0) * dropDist;
+    const rawY = this.player.y + Math.sin(this.player.aimAngle || 0) * dropDist;
+    const spot = this._findSafeWalkableSpot(rawX, rawY, this.player.x, this.player.y);
+    const senderName = (this.coop.isConnected ? this.coop.playerName : this.player.name) || DEFAULT_HERO_NAME;
+    const parcel: SharedCoopParcelSnapshot = {
+      parcelId: `pcl_${this.coop.localId}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      senderId: this.coop.localId,
+      senderName,
+      mapId: this.currentMapId,
+      x: Math.round(spot.x),
+      y: Math.round(spot.y),
+      item: sharedInstance,
+      createdAt: Date.now(),
+    };
+
+    if (!this.coop.isConnected || this.coop.isHost) {
+      this.coopSharedLoot.hostAddParcel(parcel);
+      if (this.coop.isConnected) {
+        this.coop.send({
+          type: "coop_share_sync",
+          parcels: this.coopSharedLoot.getAllParcels(),
+        });
+      }
+    } else {
+      this.coop.send({
+        type: "coop_share_drop",
+        parcel,
+      });
+    }
+
+    this.saveGame(false);
+    this.vfx.spawnPooled("collect-burst", { x: parcel.x, y: parcel.y });
+    this.sendCoopPing(`🎁 ${def.name}${qty > 1 ? ` x${qty}` : ""}`, "loot");
+    this.ui.onHudUpdate();
+    return { ok: true, parcel };
+  }
+
+  private _canFitSharedItem(inst: ItemInstance): boolean {
+    const def = ITEMS[inst.defId];
+    if (!def) return false;
+    if (def.category !== "equipment" && this.inv.bag.some((b) => b.defId === inst.defId)) {
+      return true;
+    }
+    return this.inv.bag.length < this.inv.bagCapacity;
+  }
+
+  private _awardSharedParcelLocally(item: ItemInstance, senderName: string) {
+    const def = ITEMS[item.defId];
+    if (!def) return;
+    if (!this.inv.addExistingInstance(item)) {
+      this.inv.stash.push(structuredClone(item));
+      this.ui.onToast(
+        `🎁 Nhận ${def.name} từ ${senderName} (Túi đầy → đã cất an toàn vào Rương Cá Nhân)!`,
+        "epic"
+      );
+    } else {
+      this.ui.onToast(
+        `🎁 Đã nhận ${def.name}${item.qty > 1 ? ` x${item.qty}` : ""}${item.enhanceLevel > 0 ? ` +${item.enhanceLevel}` : ""} từ ${senderName}!`,
+        "good"
+      );
+    }
+    sfx.playChestOpen();
+    this.vfx.spawnPooled("collect-burst-legendary", { x: this.player.x, y: this.player.y - 6 });
+    this.saveGame(false);
+    this.ui.onHudUpdate();
+  }
+
+  tryClaimNearestSharedParcel(manualInteract = false): boolean {
+    const parcels = this.coopSharedLoot.getParcelsForMap(this.currentMapId);
+    if (parcels.length === 0) return false;
+    const maxRange = manualInteract ? 44 : 20;
+    const now = Date.now();
+    let best: SharedCoopParcelSnapshot | null = null;
+    let bestDist = maxRange;
+    for (const p of parcels) {
+      if (!manualInteract && p.senderId === this.coop.localId) continue;
+      if (p.senderId === this.coop.localId && now - p.createdAt < 1_400) continue;
+      const d = Math.hypot(this.player.x - p.x, this.player.y - p.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    if (!best) return false;
+    if (!this._canFitSharedItem(best.item)) {
+      if (manualInteract) {
+        sfx.playForgeFail();
+        this.ui.onToast("🎒 Túi đồ đang đầy — hãy dọn 1 ô trống để nhặt quà đồng đội!", "warn");
+      }
+      return false;
+    }
+
+    const myName = (this.coop.isConnected ? this.coop.playerName : this.player.name) || DEFAULT_HERO_NAME;
+    if (!this.coop.isConnected || this.coop.isHost) {
+      const won = this.coopSharedLoot.hostClaimParcel(best.parcelId, this.coop.localId, now);
+      if (!won) return false;
+      this._awardSharedParcelLocally(won.item, won.senderName);
+      if (this.coop.isConnected) {
+        const itemDef = ITEMS[won.item.defId];
+        this.coop.send({
+          type: "coop_share_sync",
+          parcels: this.coopSharedLoot.getAllParcels(),
+          lastClaimNotice: {
+            parcelId: won.parcelId,
+            winnerName: myName,
+            senderName: won.senderName,
+            itemName: itemDef?.name ?? won.item.defId,
+          },
+        });
+      }
+      return true;
+    }
+
+    if (now - this.lastParcelClaimReqAt < 320) return false;
+    this.lastParcelClaimReqAt = now;
+    this.coop.send({
+      type: "coop_share_claim_req",
+      parcelId: best.parcelId,
+      claimerId: this.coop.localId,
+      claimerName: myName,
+    });
+    return true;
+  }
+
+  private _collectCoopHeroActors(): CoopHeroActor[] {
+    const wpn = this.inv.getValidEquippedWeapon(this.player.classId);
+    const actors: CoopHeroActor[] = [
+      {
+        id: this.coop.localId,
+        name: (this.coop.isConnected ? this.coop.playerName : this.player.name) || DEFAULT_HERO_NAME,
+        x: this.player.x,
+        y: this.player.y,
+        hp: this.player.hp,
+        downed: this.player.downed,
+        mapId: this.currentMapId,
+        element: wpn?.infusedElement ?? null,
+      },
+    ];
+    for (const rp of this.remotePlayers.values()) {
+      actors.push({
+        id: rp.snap.id,
+        name: rp.snap.name,
+        x: rp.snap.x,
+        y: rp.snap.y,
+        hp: rp.snap.hp,
+        downed: rp.snap.downed,
+        mapId: rp.snap.mapId ?? this.currentMapId,
+        element: rp.snap.equip.weapon?.inf ?? null,
+      });
+    }
+    return actors;
+  }
+
+  startCoopActivity(kind: CoopActivityKind): boolean {
+    if (this.activeBossLock) {
+      this.ui.onToast("🔒 Không thể mở Thử Thách Tổ Đội khi đang đánh Boss!", "warn");
+      return false;
+    }
+    if (this.coop.isConnected && !this.coop.isHost) {
+      this.coop.send({
+        type: "coop_activity_action",
+        playerId: this.coop.localId,
+        playerName: this.coop.playerName,
+        action: { kind: "start", activityKind: kind },
+      });
+      this.ui.onToast("📡 Đã gửi yêu cầu mở Thử Thách Co-op tới Chủ Phòng!", "info");
+      return true;
+    }
+    const partySize = Math.max(1, this.getSameMapPartySize());
+    const origin = this._findSafeWalkableSpot(
+      this.player.x + 28,
+      this.player.y,
+      this.player.x,
+      this.player.y
+    );
+    const st = this.coopActivities.startActivity(
+      kind,
+      this.currentMapId,
+      Math.round(origin.x),
+      Math.round(origin.y),
+      partySize
+    );
+    sfx.playWaypoint();
+    this.vfx.spawnPooled("waypoint-pillar", { x: st.originX, y: st.originY });
+    this.ui.onToast(`✦ Đã mở ${st.title} (Độ khó ${partySize} Người)!`, "epic");
+    if (this.coop.isConnected && this.coop.isHost) {
+      this.coop.send({ type: "coop_activity_state", state: st });
+    }
+    this.ui.onHudUpdate();
+    return true;
+  }
+
+  cancelCoopActivity() {
+    if (this.coop.isConnected && !this.coop.isHost) {
+      this.coop.send({
+        type: "coop_activity_action",
+        playerId: this.coop.localId,
+        playerName: this.coop.playerName,
+        action: { kind: "cancel" },
+      });
+      return;
+    }
+    this.coopActivities.cancelActivity();
+    if (this.coop.isConnected && this.coop.isHost) {
+      this.coop.send({ type: "coop_activity_state", state: null });
+    }
+    this.ui.onToast("Đã đóng Thử Thách Tổ Đội.", "info");
+    this.ui.onHudUpdate();
+  }
+
+  private _awardCoopActivityCompletion(
+    title: string,
+    partySize: number,
+    gold: number,
+    xp: number,
+    bonusItemDefIds: string[]
+  ) {
+    this.inv.gold += gold;
+    this.player.xp += xp;
+    for (const defId of bonusItemDefIds) {
+      if (!this.inv.addItem(defId, 1, 0)) {
+        this.inv.stash.push(createItemInstance(defId, 1, 0));
+      }
+    }
+    sfx.playHiddenUnlock();
+    this.vfx.spawnPooled("collect-burst-legendary", { x: this.player.x, y: this.player.y - 8 });
+    this.saveGame(false);
+    this.ui.onToast(
+      `🏆 HOÀN THÀNH ${title} (${partySize}P)! Nhận +${gold}G, +${xp} XP & Quà Tổ Đội!`,
+      "epic"
+    );
+    this.ui.onHudUpdate();
   }
 
   private _broadcastHeroFx(kind: "slash" | "charge" | "skill" | "ult" | "dash") {
@@ -2264,6 +2729,16 @@ export class PixTelOpenWorldGame {
       },
       targetId
     );
+    const parcels = this.coopSharedLoot.getAllParcels();
+    if (parcels.length > 0) {
+      this.coop.send({ type: "coop_share_sync", parcels }, targetId);
+    }
+    if (this.coopActivities.state) {
+      this.coop.send({ type: "coop_activity_state", state: this.coopActivities.state }, targetId);
+    }
+    if (this.voiceChat.joined) {
+      this.voiceChat.broadcastLocalVoiceState();
+    }
   }
 
   private _findSafeWalkableSpot(
@@ -3032,12 +3507,160 @@ export class PixTelOpenWorldGame {
 
     if (pkt.type === "ping_beacon") {
       this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      const def = getCoopPingDef(pkt.pingKind);
       this.vfx.spawnPooled("waypoint-pillar", { x: pkt.x, y: pkt.y });
-      this.ui.onToast(`📍 [${sanitizePlayerName(pkt.name, DEFAULT_HERO_NAME)}]: ${pkt.text}`, "epic");
+      this._recordPingBeacon(
+        pkt.playerId,
+        pkt.name,
+        pkt.x,
+        pkt.y,
+        pkt.text,
+        pkt.pingKind ?? "gather",
+        pkt.color ?? def.color
+      );
+      this.ui.onToast(
+        `${def.icon} [${sanitizePlayerName(pkt.name, DEFAULT_HERO_NAME)}]: ${pkt.text}`,
+        "epic"
+      );
+      return;
+    }
+
+    if (pkt.type === "emote") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      const def = getCoopEmoteDef(pkt.emoteId);
+      this._recordEmoteBubble(pkt.playerId, pkt.name, def.id);
+      this.ui.onPartyChat?.({
+        type: "chat_message",
+        channel: "party",
+        senderName: sanitizePlayerName(pkt.name, DEFAULT_HERO_NAME),
+        text: def.bubbleText,
+        sentAt: Date.now(),
+      });
+      return;
+    }
+
+    if (pkt.type === "voice_state") {
+      this.voiceChat.handleVoiceStatePacket(pkt);
+      return;
+    }
+
+    if (pkt.type === "voice_signal") {
+      void this.voiceChat.handleVoiceSignalPacket(fromId, pkt);
+      return;
+    }
+
+    if (pkt.type === "coop_share_drop") {
+      if (this.coop.isHost) {
+        if (this.coopSharedLoot.hostAddParcel(pkt.parcel)) {
+          this.coop.send({
+            type: "coop_share_sync",
+            parcels: this.coopSharedLoot.getAllParcels(),
+          });
+          this.ui.onHudUpdate();
+        }
+      }
+      return;
+    }
+
+    if (pkt.type === "coop_share_claim_req") {
+      if (this.coop.isHost) {
+        const claimerId = fromId || pkt.claimerId;
+        const won = this.coopSharedLoot.hostClaimParcel(pkt.parcelId, claimerId, Date.now());
+        if (won) {
+          this.coop.send(
+            {
+              type: "coop_share_award",
+              parcelId: won.parcelId,
+              winnerId: claimerId,
+              winnerName: sanitizePlayerName(pkt.claimerName, DEFAULT_HERO_NAME),
+              senderName: won.senderName,
+              item: won.item,
+            },
+            claimerId
+          );
+          const itemDef = ITEMS[won.item.defId];
+          this.coop.send({
+            type: "coop_share_sync",
+            parcels: this.coopSharedLoot.getAllParcels(),
+            lastClaimNotice: {
+              parcelId: won.parcelId,
+              winnerName: sanitizePlayerName(pkt.claimerName, DEFAULT_HERO_NAME),
+              senderName: won.senderName,
+              itemName: itemDef?.name ?? won.item.defId,
+            },
+          });
+          this.ui.onToast(
+            `🎁 ${sanitizePlayerName(pkt.claimerName, DEFAULT_HERO_NAME)} đã nhặt ${itemDef?.name ?? "vật phẩm"}!`,
+            "info"
+          );
+          this.ui.onHudUpdate();
+        }
+      }
+      return;
+    }
+
+    if (pkt.type === "coop_share_award") {
+      if (pkt.winnerId === this.coop.localId) {
+        this._awardSharedParcelLocally(pkt.item, pkt.senderName);
+      }
+      return;
+    }
+
+    if (pkt.type === "coop_share_sync") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      this.coopSharedLoot.applySnapshot(pkt.parcels);
+      if (pkt.lastClaimNotice && pkt.lastClaimNotice.winnerName !== this.coop.playerName) {
+        this.ui.onToast(
+          `🎁 ${pkt.lastClaimNotice.winnerName} đã nhận ${pkt.lastClaimNotice.itemName} từ ${pkt.lastClaimNotice.senderName}!`,
+          "info"
+        );
+      }
+      this.ui.onHudUpdate();
+      return;
+    }
+
+    if (pkt.type === "coop_activity_state") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      if (!this.coop.isHost) {
+        this.coopActivities.state = pkt.state ? structuredClone(pkt.state) : null;
+        this.ui.onHudUpdate();
+      }
+      return;
+    }
+
+    if (pkt.type === "coop_activity_action") {
+      if (this.coop.isHost) {
+        const act = pkt.action;
+        if (act.kind === "start") {
+          this.startCoopActivity(act.activityKind);
+        } else if (act.kind === "cancel") {
+          this.cancelCoopActivity();
+        } else if (act.kind === "interact_node" || act.kind === "pass_flag") {
+          const nodeId = act.kind === "interact_node" ? act.nodeId : undefined;
+          if (this.coopActivities.interactNode(fromId || pkt.playerId, pkt.playerName, this._collectCoopHeroActors(), nodeId)) {
+            this.coop.send({ type: "coop_activity_state", state: this.coopActivities.state });
+          }
+        }
+      }
+      return;
+    }
+
+    if (pkt.type === "coop_activity_reward") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      if (!this.coop.isHost) {
+        this._awardCoopActivityCompletion(
+          pkt.title,
+          pkt.partySize,
+          pkt.gold,
+          pkt.xp,
+          pkt.bonusItemDefIds
+        );
+      }
       return;
     }
 
     if (pkt.type === "peer_left") {
+      this.voiceChat.onPeerLeft(pkt.playerId);
       this.remotePlayers.delete(pkt.playerId);
       this.ui.onHudUpdate();
       return;
@@ -3052,6 +3675,36 @@ export class PixTelOpenWorldGame {
   /** Advances Gateway presence, Co-op state sync and 60FPS remote interpolation. */
   tickNetwork(dt: number) {
     if (!this.running) return;
+
+    for (let i = this.activePingBeacons.length - 1; i >= 0; i--) {
+      this.activePingBeacons[i]!.ttl -= dt;
+      if (this.activePingBeacons[i]!.ttl <= 0) this.activePingBeacons.splice(i, 1);
+    }
+    for (let i = this.activeEmoteBubbles.length - 1; i >= 0; i--) {
+      this.activeEmoteBubbles[i]!.ttl -= dt;
+      if (this.activeEmoteBubbles[i]!.ttl <= 0) this.activeEmoteBubbles.splice(i, 1);
+    }
+
+    if (!this.player.downed && this.coopSharedLoot.getParcelsForMap(this.currentMapId).length > 0) {
+      this.tryClaimNearestSharedParcel(false);
+    }
+
+    if ((!this.coop.isConnected || this.coop.isHost) && this.coopActivities.state?.status === "active") {
+      const hostiles = this.spawner.enemies
+        .filter((e) => e.hp > 0)
+        .map((e) => ({ x: e.x, y: e.y }));
+      this.coopActivities.updateHost(dt, this._collectCoopHeroActors(), hostiles);
+      if (this.coop.isConnected && this.coop.isHost) {
+        this.coopActivitySyncTimer += dt;
+        if (this.coopActivitySyncTimer >= 0.14) {
+          this.coopActivitySyncTimer = 0;
+          this.coop.send({
+            type: "coop_activity_state",
+            state: this.coopActivities.state,
+          });
+        }
+      }
+    }
 
     for (const rp of [...this.remotePlayers.values(), ...this.publicPlayers.values()]) {
       const alpha = Math.min(1, dt * 14);
@@ -3554,6 +4207,55 @@ export class PixTelOpenWorldGame {
     if (!this.running || this.activeModal !== null) return;
     if (this.coop.isConnected && this._tryReviveNearby()) return;
     if (this.player.downed) return;
+    if (this.tryClaimNearestSharedParcel(true)) return;
+    const actSt = this.coopActivities.state;
+    if (actSt && actSt.status === "active" && actSt.mapId === this.currentMapId) {
+      let nearestNodeId: number | undefined;
+      let bestDist = 52;
+      for (const node of actSt.nodes) {
+        const d = Math.hypot(this.player.x - node.x, this.player.y - node.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          nearestNodeId = node.id;
+        }
+      }
+      const canAct =
+        (actSt.kind === "logic_circuit" && nearestNodeId !== undefined) ||
+        (actSt.kind === "pattern_puzzle" && nearestNodeId !== undefined) ||
+        (actSt.kind === "capture_flag" && actSt.flagCarrierId === this.coop.localId);
+      if (canAct) {
+        sfx.playUiClick();
+        if (!this.coop.isConnected || this.coop.isHost) {
+          const myName = (this.coop.isConnected ? this.coop.playerName : this.player.name) || DEFAULT_HERO_NAME;
+          if (
+            this.coopActivities.interactNode(
+              this.coop.localId,
+              myName,
+              this._collectCoopHeroActors(),
+              nearestNodeId
+            )
+          ) {
+            this.vfx.spawnPooled("collect-burst", { x: this.player.x, y: this.player.y - 4 });
+            if (this.coop.isConnected && this.coop.isHost) {
+              this.coop.send({ type: "coop_activity_state", state: this.coopActivities.state });
+            }
+            this.ui.onHudUpdate();
+            return;
+          }
+        } else {
+          this.coop.send({
+            type: "coop_activity_action",
+            playerId: this.coop.localId,
+            playerName: this.coop.playerName,
+            action:
+              actSt.kind === "capture_flag"
+                ? { kind: "pass_flag", x: Math.round(this.player.x), y: Math.round(this.player.y) }
+                : { kind: "interact_node", nodeId: nearestNodeId ?? 0 },
+          });
+          return;
+        }
+      }
+    }
     const t = this.nearestInteractable;
     if (!t) {
       const tradeCandidate = this.findNearestTradeCandidate();
@@ -6643,6 +7345,9 @@ export class PixTelOpenWorldGame {
     // 7. Front pixelfx Layer
     this.vfx.drawLayer(ctx, camX, camY, "front");
 
+    // 7b. Co-op v4.1 World Overlays: Party-Scaled Activity Arenas, Shared Loot Parcels, Tactical Pings & Emote Bubbles
+    this._drawCoopWorldOverlays(ctx, camX, camY);
+
     // 8. Crisp World-Space Pixel Stamina Wheel
     this._drawStaminaWheel(ctx, Math.round(this.player.x - camX) + 14, Math.round(this.player.y - camY) - 10);
 
@@ -6725,6 +7430,234 @@ export class PixTelOpenWorldGame {
       ctx.fillRect(cx + ox - 1, cy + oy - 1, 4, 4);
       ctx.fillStyle = i < filled ? col : "#2d3240";
       ctx.fillRect(cx + ox, cy + oy, 2, 2);
+    }
+  }
+
+  private _drawCoopWorldOverlays(ctx: CanvasRenderingContext2D, camX: number, camY: number) {
+    // 1. Active Party-Scaled Co-op Activity Arena
+    const act = this.coopActivities.state;
+    if (act && act.mapId === this.currentMapId) {
+      ctx.save();
+      if (act.kind === "logic_circuit" && act.nodes.length >= 2) {
+        ctx.strokeStyle = "rgba(94, 242, 255, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i < act.nodes.length; i++) {
+          const cur = act.nodes[i]!;
+          const nx = cur.x - camX;
+          const ny = cur.y - camY;
+          if (i === 0) ctx.moveTo(nx, ny);
+          else ctx.lineTo(nx, ny);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < act.nodes.length; i++) {
+        const node = act.nodes[i]!;
+        const nx = Math.round(node.x - camX);
+        const ny = Math.round(node.y - camY);
+        if (nx < -90 || ny < -90 || nx > this.viewW + 90 || ny > this.viewH + 90) continue;
+        const em = ELEMENT_META[node.element];
+        const pulse = 0.65 + 0.35 * Math.sin(this.time * 6 + i);
+        ctx.beginPath();
+        ctx.arc(nx, ny, node.radius, 0, Math.PI * 2);
+        ctx.fillStyle = node.active ? `${em.color}44` : "rgba(16, 20, 42, 0.55)";
+        ctx.fill();
+        ctx.lineWidth = node.active ? 2.5 : 1.5;
+        ctx.strokeStyle = node.active ? "#ffe066" : em.color;
+        ctx.stroke();
+
+        if (act.kind === "pattern_puzzle" && act.targetPattern?.[i]) {
+          ctx.strokeStyle = `rgba(255, 224, 102, ${0.55 + pulse * 0.4})`;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(nx - node.radius + 2, ny - node.radius + 2, node.radius * 2 - 4, node.radius * 2 - 4);
+        }
+
+        const tag =
+          act.kind === "hold_base"
+            ? `LÕI ${Math.ceil(act.baseHp ?? 0)}/${act.baseMaxHp ?? 1}`
+            : node.active
+              ? "★ BẬT"
+              : em.shortLabel;
+        drawOutlinedCanvasText(ctx, tag, nx, ny - 2, {
+          sizePx: 8,
+          weight: 700,
+          fillStyle: node.active ? "#ffe066" : "#e2e8f0",
+          strokeStyle: "#05040c",
+          lineWidth: 2,
+        });
+      }
+
+      if (act.lasers) {
+        for (const bar of act.lasers) {
+          const x1 = Math.round(bar.x1 - camX);
+          const y1 = Math.round(bar.y1 - camY);
+          const x2 = Math.round(bar.x2 - camX);
+          const y2 = Math.round(bar.y2 - camY);
+          if (bar.suppressed) {
+            ctx.strokeStyle = "rgba(112, 240, 180, 0.25)";
+            ctx.lineWidth = 1;
+          } else {
+            ctx.strokeStyle = "#ff3366";
+            ctx.lineWidth = 3;
+          }
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.fillStyle = "#5ef2ff";
+          ctx.fillRect(x1 - 2, y1 - 2, 5, 5);
+          ctx.fillRect(x2 - 2, y2 - 2, 5, 5);
+        }
+      }
+
+      if (act.goalX !== undefined && act.goalY !== undefined) {
+        const gx = Math.round(act.goalX - camX);
+        const gy = Math.round(act.goalY - camY);
+        ctx.strokeStyle = "#70f0b4";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 20, 0, Math.PI * 2);
+        ctx.stroke();
+        drawOutlinedCanvasText(ctx, act.kind === "capture_flag" ? "🏰 BỆ CỜ ĐỘI" : "🏁 ĐÍCH OBBY", gx, gy - 24, {
+          sizePx: 8,
+          weight: 800,
+          fillStyle: "#70f0b4",
+          strokeStyle: "#05040c",
+          lineWidth: 2,
+        });
+      }
+
+      if (act.kind === "capture_flag" && act.flagX !== undefined && act.flagY !== undefined) {
+        const fx = Math.round(act.flagX - camX);
+        const fy = Math.round(act.flagY - camY) - (act.flagCarrierId ? 24 : 4);
+        ctx.fillStyle = "#ffe066";
+        ctx.fillRect(fx - 1, fy - 12, 2, 14);
+        ctx.fillStyle = "#ff4466";
+        ctx.fillRect(fx + 1, fy - 12, 9, 6);
+        drawOutlinedCanvasText(
+          ctx,
+          act.flagCarrierName ? `🚩 ${act.flagCarrierName} ([F] Chuyền)` : "🚩 CỜ TINH THỂ",
+          fx,
+          fy - 17,
+          {
+            sizePx: 8,
+            weight: 800,
+            fillStyle: "#ffe066",
+            strokeStyle: "#05040c",
+            lineWidth: 2,
+          }
+        );
+      }
+      ctx.restore();
+    }
+
+    // 2. Shared Co-op Loot Parcels (Anti-Dupe Host-Arbitrated Gifts)
+    const parcels = this.coopSharedLoot.getParcelsForMap(this.currentMapId);
+    for (const pcl of parcels) {
+      const sx = Math.round(pcl.x - camX);
+      const sy = Math.round(pcl.y - camY);
+      if (sx < -40 || sy < -40 || sx > this.viewW + 40 || sy > this.viewH + 40) continue;
+      const def = ITEMS[pcl.item.defId];
+      if (!def) continue;
+      const rCol = RARITY_INFO[def.rarity].color;
+      const bob = Math.round(Math.sin(this.time * 5 + pcl.x) * 2);
+
+      ctx.save();
+      ctx.fillStyle = `${rCol}33`;
+      ctx.fillRect(sx - 3, sy - 24, 6, 24);
+      ctx.fillStyle = "#0b0d1e";
+      ctx.fillRect(sx - 9, sy - 9 + bob, 18, 18);
+      ctx.strokeStyle = rCol;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sx - 9, sy - 9 + bob, 18, 18);
+      drawItemIcon(ctx, def, 14, sx - 7, sy - 7 + bob);
+      const label = `🎁 ${def.name}${pcl.item.qty > 1 ? ` x${pcl.item.qty}` : ""}${pcl.item.enhanceLevel > 0 ? ` +${pcl.item.enhanceLevel}` : ""}`;
+      drawOutlinedCanvasText(ctx, label, sx, sy - 14 + bob, {
+        sizePx: 8,
+        weight: 700,
+        fillStyle: rCol,
+        strokeStyle: "#05040c",
+        lineWidth: 2,
+      });
+      if (Math.hypot(this.player.x - pcl.x, this.player.y - pcl.y) <= 44) {
+        drawOutlinedCanvasText(ctx, `[F] Nhặt quà (${pcl.senderName})`, sx, sy + 14, {
+          sizePx: 8,
+          weight: 700,
+          fillStyle: "#ffe066",
+          strokeStyle: "#05040c",
+          lineWidth: 2,
+        });
+      }
+      ctx.restore();
+    }
+
+    // 3. Tactical Ping Beacons (In-view target rings + Offscreen directional edge indicators)
+    for (const ping of this.activePingBeacons) {
+      const def = getCoopPingDef(ping.pingKind);
+      const sx = Math.round(ping.x - camX);
+      const sy = Math.round(ping.y - camY);
+      const alpha = Math.min(1, ping.ttl / 1.2);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (sx >= 10 && sy >= 10 && sx <= this.viewW - 10 && sy <= this.viewH - 10) {
+        const ringR = 10 + ((this.time * 22) % 14);
+        ctx.strokeStyle = ping.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        drawOutlinedCanvasText(ctx, `${def.icon} ${ping.text}`, sx, sy - 16, {
+          sizePx: 8,
+          weight: 800,
+          fillStyle: ping.color,
+          strokeStyle: "#05040c",
+          lineWidth: 2,
+        });
+      } else {
+        const ex = Math.max(24, Math.min(this.viewW - 24, sx));
+        const ey = Math.max(22, Math.min(this.viewH - 22, sy));
+        drawOutlinedCanvasText(ctx, `${def.icon} ${ping.name}`, ex, ey, {
+          sizePx: 8,
+          weight: 800,
+          fillStyle: ping.color,
+          strokeStyle: "#05040c",
+          lineWidth: 2,
+        });
+      }
+      ctx.restore();
+    }
+
+    // 4. In-World Emote Speech Bubbles above Local & Remote Heroes
+    for (const em of this.activeEmoteBubbles) {
+      let wx: number | null = null;
+      let wy: number | null = null;
+      if (em.playerId === this.coop.localId) {
+        wx = this.player.x;
+        wy = this.player.y;
+      } else {
+        const rp = this.remotePlayers.get(em.playerId);
+        if (rp && this._isSameWorldInstance(rp.snap.mapId)) {
+          wx = rp.renderX;
+          wy = rp.renderY;
+        }
+      }
+      if (wx === null || wy === null) continue;
+      const sx = Math.round(wx - camX);
+      const sy = Math.round(wy - camY) - 28 - Math.round((1 - em.ttl / em.maxTtl) * 6);
+      if (sx < -40 || sy < -20 || sx > this.viewW + 40 || sy > this.viewH + 20) continue;
+      const def = getCoopEmoteDef(em.emoteId);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, em.ttl / 0.6);
+      drawOutlinedCanvasText(ctx, def.bubbleText, sx, sy, {
+        sizePx: 9,
+        weight: 800,
+        fillStyle: def.color,
+        strokeStyle: "#05040c",
+        lineWidth: 3,
+      });
+      ctx.restore();
     }
   }
 
@@ -6818,10 +7751,28 @@ export class PixTelOpenWorldGame {
       if (!this.running || this.activeModal !== null) return;
       if (this.player.downed) {
         if (e.code === "KeyF") this.interactNearest();
+        if (e.code === "KeyT") this.sendCoopPing("Cứu mình với!", "help");
         return;
       }
       if (e.code === "KeyT") {
-        this.sendCoopPing("Tập hợp tại đây!");
+        this.sendCoopPing(undefined, "gather");
+        return;
+      }
+      if (e.code === "KeyY" && !e.repeat) {
+        this.cycleQuickEmote();
+        return;
+      }
+      if (e.code === "KeyZ" && !e.repeat) {
+        if (this.voiceChat.joined) {
+          if (this.voiceChat.pushToTalk) {
+            this.voiceChat.setPushToTalkHeld(true);
+          } else {
+            const muted = this.voiceChat.toggleMute();
+            this.ui.onToast(muted ? "🔇 Đã tắt Mic Voice Chat" : "🎙 Đã bật Mic Voice Chat", "info");
+          }
+        } else if (this.coop.isConnected) {
+          void this.voiceChat.joinVoice(Array.from(this.remotePlayers.keys()));
+        }
         return;
       }
       if (e.code === "KeyV") {
@@ -6877,11 +7828,15 @@ export class PixTelOpenWorldGame {
 
     window.addEventListener("keyup", (e) => {
       this.keys.delete(e.code);
+      if (e.code === "KeyZ") {
+        this.voiceChat.setPushToTalkHeld(false);
+      }
     });
 
     window.addEventListener("blur", () => {
       this.keys.clear();
       this.mouseDown = false;
+      this.voiceChat.setPushToTalkHeld(false);
     });
 
     const updateMouse = (ev: MouseEvent) => {

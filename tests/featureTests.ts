@@ -205,6 +205,7 @@ import { runMailboxAdminAndQaTests } from "./mailboxAdminQaTests";
 import { runSuperAdminOAuthTests } from "./superAdminOAuthTests";
 import { runAuthTestSuite } from "./authTests";
 import { runWave4UiAndRigTests } from "./wave4UiAndRigTests";
+import { runV41CoopAndAuthTests } from "./v41CoopAndAuthTests";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -8616,6 +8617,11 @@ async function runAsyncSuitesAndPrint() {
   // Suite 39: 4-Player Co-op Sync & Balance Patch Regression
   {
     await runCoopBalancePatchTests(results);
+  }
+
+  // Suite 40: PIXTEL v4.1 Resilient Auth, Anti-Dupe Shared Loot, 6 Party-Scaled Co-op Mechanics, Emotes/Pings & Voice Chat
+  {
+    await runV41CoopAndAuthTests(results);
   }
 
   console.log("\n========================================================");

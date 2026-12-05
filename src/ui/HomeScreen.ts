@@ -11,7 +11,11 @@ import {
   hasBackendApi,
   isGatewayWsConfigured,
 } from "../config/api";
-import { AccountClient, type PlayerAccount } from "../net/accountClient";
+import {
+  AccountClient,
+  AccountEmailFallbackRequiredError,
+  type PlayerAccount,
+} from "../net/accountClient";
 import { HttpCloudSaveProvider } from "../net/cloudSaveClient";
 import { MailboxClient } from "../net/mailboxClient";
 import { GameGatewayClient } from "../net/gameGatewayClient";
@@ -228,6 +232,20 @@ export class HomeScreenUI {
     this.accountResendButton?.addEventListener("click", () => void this._handleResendConfirmation());
     this.recoverySaveButton?.addEventListener("click", () => void this._handleSaveRecoveredPassword());
     this.recoveryCancelButton?.addEventListener("click", () => this._exitPasswordRecoveryMode());
+    this.accountUsernameInput.addEventListener("blur", () => {
+      if (!this.accountEmailInput.value.trim()) {
+        const remembered = this.accountClient.lookupRememberedEmail(this.accountUsernameInput.value);
+        if (remembered) {
+          this.accountEmailInput.value = remembered;
+        }
+      }
+    });
+    this.accountEmailInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !this.accountLoginButton.disabled && this.accountPasswordInput.value) {
+        e.preventDefault();
+        void this._authenticateAccount(false);
+      }
+    });
     this.accountPasswordInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !this.accountLoginButton.disabled) {
         e.preventDefault();
@@ -299,7 +317,8 @@ export class HomeScreenUI {
       if (this.accountClient.isPasswordRecoveryPending) {
         this._enterPasswordRecoveryMode();
       } else if (!account && !this.accountClient.isConfigured && !hasBackendApi()) {
-        this.accountStatusEl.textContent = "Khách — cấu hình Supabase để đăng nhập và lưu cloud.";
+        this.accountStatusEl.textContent =
+          "Khách — có thể Tạo Tài Khoản / Đăng Nhập ngay bên dưới hoặc bấm CHƠI NGAY tạm thời.";
       }
       if (!this.root.classList.contains("hidden")) this.show();
     } catch (error) {
@@ -338,6 +357,7 @@ export class HomeScreenUI {
     const username = this.accountUsernameInput.value.trim();
     const password = this.accountPasswordInput.value;
     this.accountResendButton?.classList.add("hidden");
+    this.accountEmailInput.style.borderColor = "";
     this._setTitleActionsDisabled(true);
     this.accountStatusEl.textContent = register ? "Đang tạo tài khoản..." : "Đang đăng nhập...";
     this.accountStatusEl.style.color = "#bdc9df";
@@ -345,7 +365,7 @@ export class HomeScreenUI {
       const identifier = email || username;
       const account = register
         ? await this.accountClient.register(email, username, password)
-        : await this.accountClient.login(identifier, password);
+        : await this.accountClient.login(identifier, password, email);
       this.accountPasswordInput.value = "";
       if (!account) {
         this.accountStatusEl.textContent = "Đã tạo tài khoản. Hãy mở email xác nhận rồi đăng nhập để lưu cloud.";
@@ -357,9 +377,14 @@ export class HomeScreenUI {
       }
     } catch (error) {
       const msg = error instanceof Error ? error.message : "Không thể xác thực tài khoản.";
+      const needsEmail = error instanceof AccountEmailFallbackRequiredError;
       this.accountStatusEl.textContent = msg;
-      this.accountStatusEl.style.color = "#ff8899";
-      if (!register && msg.toLowerCase().includes("xác nhận email") && email) {
+      this.accountStatusEl.style.color = needsEmail ? "#ffcc66" : "#ff8899";
+      if (needsEmail) {
+        this.accountEmailInput.style.borderColor = "#ffe066";
+        this.accountEmailInput.focus();
+      }
+      if (!register && msg.toLowerCase().includes("xác nhận") && email) {
         this.accountResendButton?.classList.remove("hidden");
       }
     } finally {
