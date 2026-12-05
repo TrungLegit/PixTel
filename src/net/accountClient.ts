@@ -139,7 +139,27 @@ export class AccountClient {
   }
 
   async restore(): Promise<PlayerAccount | null> {
-    if (!this.isConfigured) return null;
+    if (!this.isConfigured) {
+      if (!hasBackendApi()) {
+        this.clearLocalAuthState();
+        return null;
+      }
+      const stored = this.readStoredBackendSession();
+      if (!stored) {
+        this.clearLocalAuthState();
+        return null;
+      }
+      this.currentSession = stored.session;
+      this._sessionLeaseId = stored.sessionLeaseId;
+      try {
+        return await this.claimAccountSession(this.currentSession, this.restoreTimeoutMs);
+      } catch (err) {
+        if (err instanceof AccountApiError && err.status === 401) {
+          return null;
+        }
+        throw err;
+      }
+    }
     const auth = this.getAuth();
     const { data, error } = await auth.getSession();
     if (error) {
@@ -212,16 +232,16 @@ export class AccountClient {
       if (!EMAIL_PATTERN.test(cleanId)) {
         throw new Error("Vui lòng nhập địa chỉ email hợp lệ.");
       }
-      const { data, error } = await this.getAuth().signInWithPassword({
-        email: cleanId,
-        password,
-      });
-      if (error) throw new Error(this.formatAuthError(error.message));
-      if (!data.session) throw new Error("Không tạo được phiên đăng nhập. Vui lòng thử lại.");
-      return this.claimAccountSession(data.session, this.timeoutMs);
-    }
-
-    if (!USERNAME_PATTERN.test(cleanId)) {
+      if (this.isConfigured || !hasBackendApi()) {
+        const { data, error } = await this.getAuth().signInWithPassword({
+          email: cleanId,
+          password,
+        });
+        if (error) throw new Error(this.formatAuthError(error.message));
+        if (!data.session) throw new Error("Không tạo được phiên đăng nhập. Vui lòng thử lại.");
+        return this.claimAccountSession(data.session, this.timeoutMs);
+      }
+    } else if (!USERNAME_PATTERN.test(cleanId)) {
       throw new Error("Tên tài khoản phải dài 3–20 ký tự (chữ cái, số, _), hoặc nhập đúng Email.");
     }
     const res = await this.fetchEndpoint("/api/auth/login", {
@@ -245,15 +265,17 @@ export class AccountClient {
         payload?.code
       );
     }
-    const auth = this.getAuth();
-    if (auth.setSession && payload.session.access_token && payload.session.refresh_token) {
-      try {
-        await auth.setSession({
-          access_token: payload.session.access_token,
-          refresh_token: payload.session.refresh_token,
-        });
-      } catch {
-        // Keep session in memory if custom test client omits full JWT shape.
+    if (this.isConfigured) {
+      const auth = this.getAuth();
+      if (auth.setSession && payload.session.access_token && payload.session.refresh_token) {
+        try {
+          await auth.setSession({
+            access_token: payload.session.access_token,
+            refresh_token: payload.session.refresh_token,
+          });
+        } catch {
+          // Keep session in memory if custom test client omits full JWT shape.
+        }
       }
     }
     this.currentSession = payload.session;
@@ -266,6 +288,9 @@ export class AccountClient {
     this._sessionLeaseId = typeof payload.account.sessionLeaseId === "string"
       ? payload.account.sessionLeaseId
       : null;
+    if (!this.isConfigured) {
+      this.persistBackendSession(payload.session, this._sessionLeaseId);
+    }
     this.options.onSessionChange?.(payload.session.access_token, this._sessionLeaseId);
     return account;
   }
@@ -320,11 +345,12 @@ export class AccountClient {
       if (!EMAIL_PATTERN.test(cleanId)) {
         throw new Error("Vui lòng nhập email hợp lệ để đặt lại mật khẩu.");
       }
-      const { error } = await this.getAuth().resetPasswordForEmail(cleanId, { redirectTo });
-      if (error) throw new Error(this.formatAuthError(error.message));
-      return;
-    }
-    if (!USERNAME_PATTERN.test(cleanId)) {
+      if (this.isConfigured || !hasBackendApi()) {
+        const { error } = await this.getAuth().resetPasswordForEmail(cleanId, { redirectTo });
+        if (error) throw new Error(this.formatAuthError(error.message));
+        return;
+      }
+    } else if (!USERNAME_PATTERN.test(cleanId)) {
       throw new Error("Tên tài khoản phải dài 3–20 ký tự, hoặc nhập trực tiếp Email của bạn.");
     }
     const res = await this.fetchEndpoint("/api/auth/forgot-password", {
@@ -388,11 +414,13 @@ export class AccountClient {
       }
     }
 
-    if (this.authAdapter || this.supabase) {
+    if (this.isConfigured && (this.authAdapter || this.supabase)) {
       const { error } = await this.getAuth().signOut({ scope: "local" });
       if (error && !serverError) {
         serverError = new Error(`Không thể xóa phiên cục bộ: ${this.formatAuthError(error.message)}`);
       }
+    } else if (!this.isConfigured) {
+      this.clearBackendStorage();
     }
 
     this.clearLocalAuthState();
@@ -407,15 +435,17 @@ export class AccountClient {
 
   notifySessionSuperseded(message: string): void {
     this.clearLocalAuthState();
-    if (this.authAdapter || this.supabase) {
+    if (this.isConfigured && (this.authAdapter || this.supabase)) {
       void this.getAuth().signOut({ scope: "local" }).catch(() => {});
+    } else if (!this.isConfigured) {
+      this.clearBackendStorage();
     }
     this.options.onSessionChange?.(null, null);
     this.options.onSessionSuperseded?.(message);
   }
 
   async accessToken(): Promise<string | null> {
-    if (!this.isConfigured) return null;
+    if (!this.isConfigured) return this.currentSession?.access_token ?? null;
     const auth = this.getAuth();
     let session = this.currentSession;
     if (!session) {
@@ -549,15 +579,64 @@ export class AccountClient {
       };
       this.currentAccount = account;
       this._sessionLeaseId = typeof claimed.sessionLeaseId === "string" ? claimed.sessionLeaseId : null;
+      if (!this.isConfigured) {
+        this.persistBackendSession(session, this._sessionLeaseId);
+      }
       this.options.onSessionChange?.(session.access_token, this._sessionLeaseId);
       return account;
     } catch (error) {
       if (error instanceof AccountApiError && error.status === 401) {
         this.clearLocalAuthState();
-        await this.getAuth().signOut({ scope: "local" }).catch(() => {});
+        if (this.isConfigured) {
+          await this.getAuth().signOut({ scope: "local" }).catch(() => {});
+        } else {
+          this.clearBackendStorage();
+        }
         this.options.onSessionChange?.(null, null);
       }
       throw this.wrapRequestError(error);
+    }
+  }
+
+  private getStorage(): Storage | undefined {
+    return this.options.storage ?? safeBrowserStorage("localStorage");
+  }
+
+  private readStoredBackendSession(): { session: Session; sessionLeaseId: string | null } | null {
+    try {
+      const raw = this.getStorage()?.getItem(AUTH_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as {
+        session?: Session | null;
+        sessionLeaseId?: string | null;
+      } | null;
+      const session = parsed?.session;
+      if (!session || typeof session !== "object" || typeof session.access_token !== "string" || !session.access_token) {
+        return null;
+      }
+      const sessionLeaseId = typeof parsed?.sessionLeaseId === "string" ? parsed.sessionLeaseId : null;
+      return { session, sessionLeaseId };
+    } catch {
+      return null;
+    }
+  }
+
+  private persistBackendSession(session: Session, sessionLeaseId: string | null): void {
+    try {
+      this.getStorage()?.setItem(
+        AUTH_STORAGE_KEY,
+        JSON.stringify({ session, sessionLeaseId })
+      );
+    } catch {
+      // Ignore storage quota/sandbox errors.
+    }
+  }
+
+  private clearBackendStorage(): void {
+    try {
+      this.getStorage()?.removeItem(AUTH_STORAGE_KEY);
+    } catch {
+      // Ignore storage quota/sandbox errors.
     }
   }
 
@@ -592,7 +671,7 @@ export class AccountClient {
     if (!this.isConfigured) {
       throw new Error("Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY.");
     }
-    const storage = this.options.storage ?? safeBrowserStorage("localStorage");
+    const storage = this.getStorage();
     const legacySession = this.options.legacySessionStorage ?? safeBrowserStorage("sessionStorage");
     this.migrateLegacySessionStorage(storage, legacySession);
     if (!this.supabase) {

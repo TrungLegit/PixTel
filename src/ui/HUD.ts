@@ -103,6 +103,20 @@ export class HudUI {
     this.toastContainer = document.getElementById("toast-stack")!;
     this.tutorialBannerEl = document.getElementById("hud-tutorial-banner");
     this.partyBoxEl = document.getElementById("hud-party-box");
+    this.partyBoxEl?.addEventListener("click", (ev) => {
+      const target = ev.target as HTMLElement | null;
+      if (!target) return;
+      const tpBtn = target.closest<HTMLElement>("[data-hud-tp]");
+      if (tpBtn) {
+        ev.stopPropagation();
+        const peerId = tpBtn.dataset.hudTp;
+        if (peerId) this.game.teleportToCoopPeer(peerId);
+        return;
+      }
+      if (target.closest("#hud-party-open")) {
+        this.game.toggleModal("coop");
+      }
+    });
     this.skillTooltipEl = document.getElementById("hud-skill-tooltip");
     document.getElementById("hud-objective-guide")?.addEventListener("click", () => {
       this.game.toggleModal("world_map");
@@ -923,16 +937,14 @@ export class HudUI {
       if (coop.isConnected) {
         this.partyBoxEl.classList.remove("hidden");
         const remotes = Array.from(this.game.remotePlayers.values());
-        const sig = `${coop.roomCode}|${coop.isHost ? 1 : 0}|${remotes
+        const structSig = `${coop.roomCode}|${coop.isHost ? 1 : 0}|${remotes.length}|${remotes
           .map((r) => {
-            const dx = r.renderX - this.game.player.x;
-            const dy = r.renderY - this.game.player.y;
-            const direction = getOffscreenPartyDirection(dx, dy);
-            return `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${r.snap.level}:${Math.ceil(r.snap.hp)}/${r.snap.maxHp}:${r.snap.downed ? 1 : 0}:${direction}`;
+            const isDowned = r.snap.downed === true || r.snap.hp <= 0;
+            return `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${isDowned ? 1 : 0}`;
           })
           .join(",")}`;
-        if (sig !== this.lastPartySig) {
-          this.lastPartySig = sig;
+        if (structSig !== this.lastPartySig) {
+          this.lastPartySig = structSig;
           const rows =
             remotes.length === 0
               ? `<div class="hud-party-empty">Đang chờ bạn bè vào phòng... Bấm [P] để gửi mã!</div>`
@@ -954,7 +966,7 @@ export class HudUI {
                           </div>
                           <div class="hud-party-hp"><div style="width:${pct}%"></div></div>
                           ${isDowned ? `<div class="hud-party-downed">GỤC · ĐẾN GẦN NHẤN [F] CỨU</div>` : ""}
-                          ${direction ? `<div class="hud-party-direction">ĐỒNG ĐỘI ${direction}</div>` : ""}
+                          <div class="hud-party-direction${direction ? "" : " hidden"}">${direction ? `ĐỒNG ĐỘI ${direction}` : ""}</div>
                         </div>
                         <button class="hud-mini-btn hud-tp-btn" data-hud-tp="${rp.snap.id}" title="Dịch chuyển tới đồng đội">⚡</button>
                       </div>
@@ -968,15 +980,31 @@ export class HudUI {
             </div>
             ${rows}
           `;
-          this.partyBoxEl.querySelector("#hud-party-open")?.addEventListener("click", () => {
-            this.game.toggleModal("coop");
-          });
-          this.partyBoxEl.querySelectorAll("[data-hud-tp]").forEach((btn) => {
-            btn.addEventListener("click", (ev) => {
-              ev.stopPropagation();
-              const peerId = (btn as HTMLElement).dataset.hudTp!;
-              this.game.teleportToCoopPeer(peerId);
-            });
+        } else if (remotes.length > 0) {
+          const rowEls = this.partyBoxEl.querySelectorAll<HTMLElement>(".hud-party-row");
+          remotes.forEach((rp, idx) => {
+            const rowEl = rowEls[idx];
+            if (!rowEl) return;
+            const lvEl = rowEl.querySelector<HTMLElement>(".hud-party-lv");
+            if (lvEl) {
+              const nextLv = `LV.${rp.snap.level}`;
+              if (lvEl.textContent !== nextLv) lvEl.textContent = nextLv;
+            }
+            const hpFillEl = rowEl.querySelector<HTMLElement>(".hud-party-hp > div");
+            if (hpFillEl) {
+              const pct = Math.max(0, Math.min(100, (rp.snap.hp / Math.max(1, rp.snap.maxHp)) * 100));
+              const nextWidth = `${pct}%`;
+              if (hpFillEl.style.width !== nextWidth) hpFillEl.style.width = nextWidth;
+            }
+            const dirEl = rowEl.querySelector<HTMLElement>(".hud-party-direction");
+            if (dirEl) {
+              const dx = rp.renderX - this.game.player.x;
+              const dy = rp.renderY - this.game.player.y;
+              const direction = getOffscreenPartyDirection(dx, dy);
+              dirEl.classList.toggle("hidden", !direction);
+              const nextDir = direction ? `ĐỒNG ĐỘI ${direction}` : "";
+              if (dirEl.textContent !== nextDir) dirEl.textContent = nextDir;
+            }
           });
         }
       } else {

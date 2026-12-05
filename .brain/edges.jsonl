@@ -115,6 +115,9 @@
 {"created": "2026-12-04T15:56:08.507844+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "decision:20261204155608-unified-merge-10map-portaldungeonnpc", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T01:58:32.818583+00:00", "dst": "file:src/systems/cameraSettings.ts", "note": "", "schema_version": 1, "src": "decision:20261205015832-port-camera-zoom", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T02:36:29.319567+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "decision:20261205023617-difficulty-overhaul-4class-burst", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T07:31:14.143452+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "decision:20261205073114-pixtel-v402-multidevice-coop", "type": "implements", "weight": 1.0}
+{"created": "2026-12-05T07:31:14.143452+00:00", "dst": "file:src/ui/hudPreGameRedesign.css", "note": "", "schema_version": 1, "src": "decision:20261205073114-pixtel-v402-multidevice-coop", "type": "implements", "weight": 1.0}
+{"created": "2026-12-05T07:31:14.143452+00:00", "dst": "file:src/world/spawner.ts", "note": "", "schema_version": 1, "src": "decision:20261205073114-pixtel-v402-multidevice-coop", "type": "implements", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -409,6 +412,7 @@
 {"created": "2026-11-25T14:30:28.005224+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "file:src/audio/chiptuneSynth.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T05:53:32.316351+00:00", "dst": "file:src/ui/InventoryModal.ts", "note": "", "schema_version": 1, "src": "file:src/audio/chiptuneSynth.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:24.309317+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/config/api.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T07:31:09.063758+00:00", "dst": "file:src/net/accountClient.ts", "note": "", "schema_version": 1, "src": "file:src/config/api.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T10:25:50.498057+00:00", "dst": "file:server/attendanceService.ts", "note": "", "schema_version": 1, "src": "file:src/data/attendanceRewards.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T10:17:25.000886+00:00", "dst": "file:src/data/elements.ts", "note": "", "schema_version": 1, "src": "file:src/data/classes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:13.750121+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/classes.ts", "type": "depends_on", "weight": 1.0}
@@ -688,6 +692,7 @@
 {"created": "2026-11-29T14:16:29.105926+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:24.753232+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:24.753232+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T07:31:09.524864+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T10:25:52.095602+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/net/attendanceClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:25.269165+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/net/cloudSaveClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:25.269165+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:src/net/cloudSaveClient.ts", "type": "relates_to", "weight": 1.0}
@@ -951,6 +956,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T08:34:39.652945+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/graphics/pixelfxHeroModels.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T07:31:09.970635+00:00", "dst": "file:src/net/accountClient.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-01T06:23:24.589165+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T00:51:25.732656+00:00", "dst": "file:src/systems/saveSystem.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:04.800383+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HomeScreen.ts", "type": "relates_to", "weight": 1.0}
@@ -1425,7 +1431,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/enemies.ts", "note": "", "schema_version": 1, "src": "file:src/world/spawner.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/world/spawner.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T09:24:45.424812+00:00", "dst": "file:src/data/lootTables.ts", "note": "", "schema_version": 1, "src": "file:src/world/spawner.ts", "type": "relates_to", "weight": 1.0}
-{"created": "2026-12-01T08:27:13.491370+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:src/world/spawner.ts", "type": "depends_on", "weight": 1.0}
+{"created": "2026-12-05T07:31:10.449727+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:src/world/spawner.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/world/spawner.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/worldConfig.ts", "note": "", "schema_version": 1, "src": "file:src/world/spawner.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T06:05:16.230673+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/world/spawner.ts", "type": "relates_to", "weight": 1.0}
@@ -1459,6 +1465,7 @@
 {"created": "2026-12-01T06:23:26.018394+00:00", "dst": "file:src/ui/ChatPanel.ts", "note": "", "schema_version": 1, "src": "file:style.css", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T00:51:26.172297+00:00", "dst": "file:src/ui/HUD.ts", "note": "", "schema_version": 1, "src": "file:style.css", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T08:04:59.313321+00:00", "dst": "file:src/ui/ItemReviewTooltip.ts", "note": "", "schema_version": 1, "src": "file:style.css", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T07:31:12.263513+00:00", "dst": "file:src/ui/hudPreGameRedesign.css", "note": "", "schema_version": 1, "src": "file:style.css", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:44:02.385272+00:00", "dst": "file:style.css", "note": "", "schema_version": 1, "src": "file:style.css", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:15.264809+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/config.toml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:03.719216+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/index.ts", "type": "relates_to", "weight": 1.0}
