@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-05T10:36:51.199583+00:00*
+*Generated: 2026-12-05T10:50:39.263808+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -8,14 +8,14 @@
 - **src/** (269 files)
 - **public/** (43 files)
 - **.agents/** (38 files)
+- **docs/** (33 files)
 - **tests/** (33 files)
-- **docs/** (32 files)
 
 ## Central Nodes
 - `file:src/game.ts` (file, 137 links): Added getRequiredChargeSec/_canRangerCharge Crossbow gates, player vx/vy movement sync, Mobile Auto-Aim range cap >=280, Co-op hit_enemy pen/poise/weakPoint + maxBurst=16 + buffActive sync, and safe Overworld fast-travel follow in _syncCoopGuestMap.
 - `file:src/data/types.ts` (file, 73 links): Added chroma_ranger ClassId, 8 Ranger shapes, bow/crossbow icons, RangerWeaponSpec, 10 Ranger WeaponSkillIds, and projDmgPct/projSpeedPct/rangePct/armorPenPct stats
 - `file:src/systems/combat.ts` (file, 64 links): Fixed Ranger Crossbow charge/reload gates, Weak Point 0.28s ICD/+135deg shift/critMult/critDmgPct scaling, multi-arrow comboToken, muzzle wall safety, ws_elemental_arrow 34px AoE, ws_prism_quiver +30% ASPD, slow Crossbow shatter ticks, and Co-op armorPen/poiseBreak/weakPoint forw
-- `file:DEV_LOG.md` (file, 50 links): Logged Chroma Ranger combat, Co-op sync, balance, UI, and regression test updates.
+- `file:DEV_LOG.md` (file, 51 links): Updated DEV_LOG with v4.1.0+ 2-Ranger Co-op swarm playtest fixes above v4.1+ QA report
 - `file:src/ui/HUD.ts` (file, 41 links): Added HUD badge for Ranger ws_prism_quiver +30% ASPD (quiverHasteTime) alongside Chromatic Hunt.
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
@@ -31,9 +31,11 @@
 - **Difficulty Overhaul, 4-Class Burst Smoothing & 4P Co-op Scaling** (`decision:20261205023617-difficulty-overhaul-4class-burst`): Boosted mid/late mob and boss stats/cadence, added Host-authoritative Co-op scaling (3.70x HP / 1.60x ATK in 4P) plus Guest local threat attacks, tiered Boss single-hit caps, and smoothed Knight/Mage AoE while preserving Lv1 town fairness.
 
 ## Stale Files (Need Re-reading)
-- `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
 - `file:.brain/INDEX.md` (.brain/INDEX.md)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)
+- `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
+- `file:public/data/wiki-changelog.json` (public/data/wiki-changelog.json)
+- `file:tests/rangerClassTests.ts` (tests/rangerClassTests.ts)
 - `file:index.html` (index.html)
 - `file:server/coopServer.ts` (server/coopServer.ts)
 - `file:server/inMemoryRepository.ts` (server/inMemoryRepository.ts)
@@ -78,5 +80,3 @@
 - `file:.agents/skills/codixel/core/pixel.js` (.agents/skills/codixel/core/pixel.js)
 - `file:.agents/skills/pixelfx/LICENSE` (.agents/skills/pixelfx/LICENSE)
 - `file:.agents/skills/pixelfx/references/AUTHORING.md` (.agents/skills/pixelfx/references/AUTHORING.md)
-- `file:.agents/skills/pixelfx/references/CATALOG.md` (.agents/skills/pixelfx/references/CATALOG.md)
-- `file:.agents/skills/pixelfx/scripts/act.mjs` (.agents/skills/pixelfx/scripts/act.mjs)

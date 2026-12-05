@@ -3,11 +3,11 @@
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-05",
   "latestVersion": "PIXTEL v4.1.0+",
-  "totalEntries": 105,
+  "totalEntries": 106,
   "versions": [
     {
       "versionGroup": "v4.1",
-      "count": 3,
+      "count": 4,
       "latestDate": "2026-12-05"
     },
     {
@@ -103,14 +103,14 @@
   ],
   "entries": [
     {
-      "id": "2026-12-05-va-toan-dien-co-che-chien-dau-dong-bo-co-op-",
+      "id": "2026-12-05-choi-thu-2-bot-co-op-xa-thu-tinh-linh-va-toa",
       "rawTimestamp": "2026-12-05 10:35 UTC",
       "date": "2026-12-05",
       "time": "10:35",
       "timezone": "UTC",
-      "author": "Antigravity (`ranger-fixer` · `/swarm`)",
-      "title": "Vá Toàn Diện Cơ Chế Chiến Đấu, Đồng Bộ Co-op, Cân Bằng & UI Xạ Thủ Tinh Linh (`chroma_ranger`)",
-      "commitOrBranch": "`main` (nối tiếp `PIXTEL v4.1.0`)",
+      "author": "`chu0n6-iot` + Antigravity (`/swarm`: `ranger-bow`, `ranger-crossbow`, `ranger-fixer`)",
+      "title": "Chơi Thử 2-Bot Co-op Xạ Thủ Tinh Linh & Vá Toàn Diện Cơ Chế Chiến Đấu, Đồng Bộ Co-op, Cân Bằng & UI (`chroma_ranger`)",
+      "commitOrBranch": "`main` (nối tiếp `d096551` & `PIXTEL v4.1.0`)",
       "commitNotes": [],
       "stage": "`PIXTEL v4.1.0+` — Chroma Ranger Combat, Co-op Sync, Balance & UI Polish",
       "version": "PIXTEL v4.1.0+",
@@ -192,9 +192,77 @@
         ".brain/*"
       ],
       "filesText": "`src/net/protocol.ts`, `src/world/entities.ts`, `src/data/classes.ts`, `src/data/rangerItems.ts`, `src/data/weaponSkills.ts`, `src/systems/inventorySystem.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/InventoryModal.ts`, `src/ui/ItemReviewTooltip.ts`, `src/ui/tradeGuildStyles.ts`, `src/wiki/renderCatalogPages.ts`, `src/wiki/guidesData.ts`, `docs/wiki-guides/class-builds.md`, `tests/rangerClassTests.ts`, `public/data/wiki-catalog.json`, `DEV_LOG.md`, `.brain/*`",
-      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (tất cả `129/129` bộ test + bộ kiểm thử hồi quy `tests/rangerClassTests.ts` gồm Co-op 2 Ranger qua WebSocket), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs`, `git -c core.whitespace=cr-at-eol diff --check`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (tất cả `129/129` bộ test + bộ kiểm thử hồi quy `tests/rangerClassTests.ts` gồm Co-op 2 Ranger qua WebSocket), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs`, Playwright Chrome thật (`PC 960×540 / 1280×720 / 1920×1080`, `Mobile 844×390 / 667×375 / 390×844` + Live Co-op WS `8ULXZ3`), `git -c core.whitespace=cr-at-eol diff --check`.",
       "handoff": "Không có breaking change với save hoặc class cũ.",
       "nextSteps": "Kiểm thử trực quan ngắn trên trình duyệt nếu cần kiểm tra cảm giác kiting Nỏ/Cung trực tiếp."
+    },
+    {
+      "id": "2026-12-05-kiem-dinh-thuc-chien-da-thiet-bi-pc-1280-720",
+      "rawTimestamp": "2026-12-05 10:06 UTC",
+      "date": "2026-12-05",
+      "time": "10:06",
+      "timezone": "UTC",
+      "author": "`chu0n6-iot` + Antigravity (`/swarm`: `pc_tester`, `mobile_tester`, `ux_analyst`)",
+      "title": "Kiểm Định Thực Chiến Đa Thiết Bị PC (`1280×720`/`1366×768`) ↔ Mobile (`844×390`/`667×375`/`390×844`), Tổng Hợp 17 Lỗi UX/Gameplay & Lộ Trình Giữ Chân Người Chơi",
+      "commitOrBranch": "`main` (đánh giá trực tiếp trên bản dựng `f6d1403`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.1+ QA` — 3-Agent Live Swarm Playtest (Solo PC + Solo Mobile + Live Cross-Device Co-op) & Retention Roadmap",
+      "version": "PIXTEL v4.1+",
+      "versionGroup": "v4.1",
+      "highlights": [
+        "**Chạy chiến dịch `/swarm` 3 agent song song trên trình duyệt Playwright thực tế + WebSocket Server sống (`18788` / `14174`):**",
+        "**`@pc_tester` (`1366×768` & `1280×720`):** Chơi Solo từ Home (`220` tên ngẫu nhiên, Đăng ký/Đăng xuất/Đăng nhập + nhớ email, Starter Stash `[F]`, NPC `Elian`/`Mira`/`Kael`, chiến đấu `null_slime` lên `LV.2`, Túi `[I]` `9` cột + lọc tìm không dấu, `[J]`/`[M]`/`[L]`, Solo `elemental_pads`), sau đó làm **Host phòng Co-op `94H2W9`** thử nghiệm đủ **Chat Tổng + 8 Emotes + 6 Pings + WebRTC Voice Chat `[Z]` + Shared Loot + 6/6 Cơ Chế Co-op `N=2` + Teleport `⚡` + Revive `[F]`** (`0` lỗi JS, `0 px²` chồng lấn HUD Desktop).",
+        "**`@mobile_tester` (`844×390`, `667×375`, `390×844` chạm cảm ứng):** Kiểm thử màn hình dọc/ngang, Twin-Stick (`autoSprint >= 84%`, giữ tụ lực `.just-window`, xoay 360°), tham gia phòng Co-op `94H2W9` với tư cách Khách, kiểm chứng cả **Fake Mic** lẫn **Listen-Only (`listenOnly: true`)** khi chặn micro, nhặt & thả Shared Loot chống Dupe, hoàn thành live **6/6 cơ chế Co-op `N=2`** và đo chi tiết vùng chồng lấn / kích thước nút chạm (`>= 44px`).",
+        "**`@ux_analyst` (`docs/PLAYTEST_REPORT_V41_PC_MOBILE_COOP.md`):** Kiểm toán trực tiếp mã nguồn `src/` đối chiếu 15 ảnh chụp & 5 file số liệu JSON, tổng hợp **17 lỗi/điểm nghẽn (`2 P0 · 8 P1 · 4 P2 · 3 P3`)**:",
+        "**`P0 Critical`:** (1) `src/game.ts:2453` cộng `this.player.xp += xp` không gọi `this.gainXp(xp)` khiến Guest Mobile kẹt **`LV.1 · XP 243/90`** sau Co-op Activity; (2) `src/net/voiceChatManager.ts:125-130,285,298` có thể gây deadlock WebRTC signaling khi peer có ID nhỏ hơn bật Voice trước đối phương.",
+        "**`P1 High`:** (3) `CoopModal.render()` bị `main.ts:76` wipe toàn bộ `#coop-body.innerHTML` `9–10 lần/s` làm đứt slider/scroll; (4) Co-op Activity cho phép kích hoạt đè lên NPC giữa Thị Trấn, không check tường Đích/Cờ & quái `hold_base` luôn Lv 1–3 chưa scale theo map; (5) `#game-chat.collapsed` đè `#hud-objective-guide` (`5,368 px²` trên `844×390`/`667×375`); (6) `#hud-tutorial-banner` đè `#toast-stack` (`5,488 px²` trên `390×844`) + bị cắt `max-height: 82px` trên landscape + chữ `\"SẴN SÀNG\"` tràn nút `LƯỚT`/`[E]`; (7) `#hud-party-box` (`max-height: 84px`) cắt mất nút `⚡` & banner Activity; (8) Chat mở rộng trên landscape đè `#touch-joy-zone` (`5,920 px²`) + Sprint (`1,643 px²`); (9) Home Portrait `390×844` cắt nút `🎲 NGẪU NHIÊN` do `.home-name-input` thiếu `min-width: 0`; (10) Túi `[I]` có khoảng đen ~100px trước `.detail-actions.pinned-top` (`margin-top: auto` + `min-height: 320px`), `.bag-up-badge` (`▲`) đè `.bag-tier` (`T2`), trùng 2 nút `[🎁 THẢ 1]` khi `qty=2..3`, và input Mobile `12px` + cuộn `1285px`.",
+        "**`P2/P3`:** Thiếu nút cảm ứng Push-to-Talk cho `[Z]`, thiếu `#interact-prompt` / sáng nút `#touch-btn-interact` cho Shared Loot & trụ Co-op, Quest 1 mâu thuẫn Rương Tân Thủ, cắt `HP 129/1` trong `[I]`, nút `ESC` rớt hàng 3 ở `1280×720`, nameplate cắt 8 ký tự (`MOBMAGE4 LV.5`).",
+        "**Đề xuất Lộ Trình Nâng Cấp & Giữ Chân (`Giai đoạn A Quick Wins 1–2 ngày` + `Giai đoạn B Feature Upgrades 1 tuần`):** Đưa thử thách Co-op ra Bệ Cộng Hưởng ngoài bản đồ + Ready-Check 10s + Cộng Hưởng Nguyên Tố thật; nút nổi `🎙 GIỮ NÓI` + Radial Ping/Emote Wheel 1 tay trên Mobile; **Party Synergy Buffs** 4 Class, **Co-op Mastery Rank (`progression.ts`)**, **Khóa vật phẩm `🔒` & Preset Loadout `[I]`** (hoàn toàn không chạm module Trade/Guild/Event/Attendance/GiftCode của Khoa)."
+      ],
+      "bullets": [
+        {
+          "text": "**Chạy chiến dịch `/swarm` 3 agent song song trên trình duyệt Playwright thực tế + WebSocket Server sống (`18788` / `14174`):**",
+          "depth": 0
+        },
+        {
+          "text": "**`@pc_tester` (`1366×768` & `1280×720`):** Chơi Solo từ Home (`220` tên ngẫu nhiên, Đăng ký/Đăng xuất/Đăng nhập + nhớ email, Starter Stash `[F]`, NPC `Elian`/`Mira`/`Kael`, chiến đấu `null_slime` lên `LV.2`, Túi `[I]` `9` cột + lọc tìm không dấu, `[J]`/`[M]`/`[L]`, Solo `elemental_pads`), sau đó làm **Host phòng Co-op `94H2W9`** thử nghiệm đủ **Chat Tổng + 8 Emotes + 6 Pings + WebRTC Voice Chat `[Z]` + Shared Loot + 6/6 Cơ Chế Co-op `N=2` + Teleport `⚡` + Revive `[F]`** (`0` lỗi JS, `0 px²` chồng lấn HUD Desktop).",
+          "depth": 1
+        },
+        {
+          "text": "**`@mobile_tester` (`844×390`, `667×375`, `390×844` chạm cảm ứng):** Kiểm thử màn hình dọc/ngang, Twin-Stick (`autoSprint >= 84%`, giữ tụ lực `.just-window`, xoay 360°), tham gia phòng Co-op `94H2W9` với tư cách Khách, kiểm chứng cả **Fake Mic** lẫn **Listen-Only (`listenOnly: true`)** khi chặn micro, nhặt & thả Shared Loot chống Dupe, hoàn thành live **6/6 cơ chế Co-op `N=2`** và đo chi tiết vùng chồng lấn / kích thước nút chạm (`>= 44px`).",
+          "depth": 1
+        },
+        {
+          "text": "**`@ux_analyst` (`docs/PLAYTEST_REPORT_V41_PC_MOBILE_COOP.md`):** Kiểm toán trực tiếp mã nguồn `src/` đối chiếu 15 ảnh chụp & 5 file số liệu JSON, tổng hợp **17 lỗi/điểm nghẽn (`2 P0 · 8 P1 · 4 P2 · 3 P3`)**:",
+          "depth": 1
+        },
+        {
+          "text": "**`P0 Critical`:** (1) `src/game.ts:2453` cộng `this.player.xp += xp` không gọi `this.gainXp(xp)` khiến Guest Mobile kẹt **`LV.1 · XP 243/90`** sau Co-op Activity; (2) `src/net/voiceChatManager.ts:125-130,285,298` có thể gây deadlock WebRTC signaling khi peer có ID nhỏ hơn bật Voice trước đối phương.",
+          "depth": 2
+        },
+        {
+          "text": "**`P1 High`:** (3) `CoopModal.render()` bị `main.ts:76` wipe toàn bộ `#coop-body.innerHTML` `9–10 lần/s` làm đứt slider/scroll; (4) Co-op Activity cho phép kích hoạt đè lên NPC giữa Thị Trấn, không check tường Đích/Cờ & quái `hold_base` luôn Lv 1–3 chưa scale theo map; (5) `#game-chat.collapsed` đè `#hud-objective-guide` (`5,368 px²` trên `844×390`/`667×375`); (6) `#hud-tutorial-banner` đè `#toast-stack` (`5,488 px²` trên `390×844`) + bị cắt `max-height: 82px` trên landscape + chữ `\"SẴN SÀNG\"` tràn nút `LƯỚT`/`[E]`; (7) `#hud-party-box` (`max-height: 84px`) cắt mất nút `⚡` & banner Activity; (8) Chat mở rộng trên landscape đè `#touch-joy-zone` (`5,920 px²`) + Sprint (`1,643 px²`); (9) Home Portrait `390×844` cắt nút `🎲 NGẪU NHIÊN` do `.home-name-input` thiếu `min-width: 0`; (10) Túi `[I]` có khoảng đen ~100px trước `.detail-actions.pinned-top` (`margin-top: auto` + `min-height: 320px`), `.bag-up-badge` (`▲`) đè `.bag-tier` (`T2`), trùng 2 nút `[🎁 THẢ 1]` khi `qty=2..3`, và input Mobile `12px` + cuộn `1285px`.",
+          "depth": 2
+        },
+        {
+          "text": "**`P2/P3`:** Thiếu nút cảm ứng Push-to-Talk cho `[Z]`, thiếu `#interact-prompt` / sáng nút `#touch-btn-interact` cho Shared Loot & trụ Co-op, Quest 1 mâu thuẫn Rương Tân Thủ, cắt `HP 129/1` trong `[I]`, nút `ESC` rớt hàng 3 ở `1280×720`, nameplate cắt 8 ký tự (`MOBMAGE4 LV.5`).",
+          "depth": 2
+        },
+        {
+          "text": "**Đề xuất Lộ Trình Nâng Cấp & Giữ Chân (`Giai đoạn A Quick Wins 1–2 ngày` + `Giai đoạn B Feature Upgrades 1 tuần`):** Đưa thử thách Co-op ra Bệ Cộng Hưởng ngoài bản đồ + Ready-Check 10s + Cộng Hưởng Nguyên Tố thật; nút nổi `🎙 GIỮ NÓI` + Radial Ping/Emote Wheel 1 tay trên Mobile; **Party Synergy Buffs** 4 Class, **Co-op Mastery Rank (`progression.ts`)**, **Khóa vật phẩm `🔒` & Preset Loadout `[I]`** (hoàn toàn không chạm module Trade/Guild/Event/Attendance/GiftCode của Khoa).",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "docs/PLAYTEST_REPORT_V41_PC_MOBILE_COOP.md",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        ".brain/*"
+      ],
+      "filesText": "`docs/PLAYTEST_REPORT_V41_PC_MOBILE_COOP.md`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/*`",
+      "verified": "Playtest live Chromium Playwright PC (`1366×768`, `1280×720`) ↔ Mobile Touch (`844×390`, `667×375`, `390×844`) + dedicated WS Co-op (`0` JS `pageErrors`, `15` screenshots & `5` JSON metrics đã đối chiếu), `npm run build:wiki`, `npm run typecheck`, `npm test` (`ALL 129/129 FEATURE SUITES PASSED CLEANLY!`), `node scripts/check-secrets.mjs`, `git diff --check`, `brain.py lint` (`0` issues).",
+      "handoff": "Báo cáo tài liệu QA thuần túy, chưa chỉnh sửa code gameplay/CSS — sẵn sàng làm backlog chính thức cho Sprint sửa nóng `v4.1.1` (Quick Wins P0/P1) và `v4.2` (Retention Upgrades).",
+      "nextSteps": "Thực hiện ngay Giai đoạn A (`v4.1.1`) theo checklist mục `4.4` trong `docs/PLAYTEST_REPORT_V41_PC_MOBILE_COOP.md` để dọn sạch 2 lỗi `P0` và 8 lỗi `P1`."
     },
     {
       "id": "2026-12-05-class-xa-thu-tinh-linh-chroma-ranger-he-thon",

@@ -221,6 +221,7 @@
 {"created": "2026-11-26T07:32:20.175890+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:docs/ITEM_VISUAL_REPORT.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:55:50.464668+00:00", "dst": "file:server/adminService.ts", "note": "", "schema_version": 1, "src": "file:docs/MAILBOX_AND_ADMIN.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T10:25:02.815438+00:00", "dst": "file:docs/LIVEOPS_DESIGN.md", "note": "", "schema_version": 1, "src": "file:docs/OPERATIONS.md", "type": "implements", "weight": 1.0}
+{"created": "2026-12-05T10:50:36.527299+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:docs/PLAYTEST_REPORT_V41_PC_MOBILE_COOP.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:43.008335+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:docs/PROGRESS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:43.008335+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:docs/PROGRESS.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:06.473794+00:00", "dst": "file:docs/PROGRESS.md", "note": "", "schema_version": 1, "src": "file:docs/PROGRESS.md", "type": "relates_to", "weight": 1.0}
