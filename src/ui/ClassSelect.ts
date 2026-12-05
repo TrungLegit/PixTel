@@ -13,7 +13,7 @@ import {
   validateCharacterName,
   type NameErrorCode,
 } from "../systems/validators";
-import { CreateSceneRenderer, type CreatePreviewSkillMode } from "../graphics/createScene";
+import { drawCodixelIcon, onCodixelReady } from "../graphics/codixelAtlas";
 import {
   drawPixelfxHero,
   getClassShowcaseEquipment,
@@ -29,6 +29,399 @@ import { bgm } from "../audio/bgmSequencer";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
 import { renderPixtelLogo } from "./pixelLogo";
 import { escapeHtml, renderKeycap, renderPixelIcon } from "./pixelUiKit";
+
+export type CreatePreviewSkillMode = "idle" | "E" | "Q";
+
+const CLASS_STAGE_SKILL_ICONS: Record<ClassId, { lmb: string; charge: string; e: string; q: string }> = {
+  prism_knight: { lmb: "skill_knight_lmb", charge: "skill_dash", e: "skill_knight_e", q: "skill_knight_q" },
+  chroma_mage: { lmb: "skill_mage_lmb", charge: "skill_dash", e: "skill_mage_e", q: "skill_mage_q" },
+  bit_rogue: { lmb: "skill_rogue_lmb", charge: "skill_dash", e: "skill_rogue_e", q: "skill_rogue_q" },
+  pixel_tinker: { lmb: "skill_tinker_lmb", charge: "skill_dash", e: "skill_tinker_e", q: "skill_tinker_q" },
+  chroma_ranger: { lmb: "skill_ranger_lmb", charge: "skill_dash", e: "skill_ranger_e", q: "skill_ranger_q" },
+};
+
+function drawClassCardCrest(ctx: CanvasRenderingContext2D, classId: ClassId, size = 60): void {
+  const buf = document.createElement("canvas");
+  buf.width = 24;
+  buf.height = 24;
+  const c = buf.getContext("2d");
+  if (!c) return;
+  c.imageSmoothingEnabled = false;
+  const px = (x: number, y: number, w: number, h: number, col: string) => {
+    c.fillStyle = col;
+    c.fillRect(x, y, w, h);
+  };
+
+  if (classId === "prism_knight") {
+    // Bold Knight Shield + Crossed Silver-Gold Radiant Sword matching mockup
+    px(4, 2, 16, 12, "#1c150c");
+    px(5, 14, 14, 3, "#1c150c");
+    px(7, 17, 10, 3, "#1c150c");
+    px(9, 20, 6, 2, "#1c150c");
+    px(5, 3, 14, 11, "#e8edf7");
+    px(6, 14, 12, 3, "#d5deee");
+    px(8, 17, 8, 2, "#b5c2db");
+    px(10, 19, 4, 2, "#8f9eb8");
+    px(5, 3, 14, 2, "#f2c652");
+    px(5, 3, 2, 11, "#dfaa38");
+    px(17, 3, 2, 11, "#9c6d1c");
+    px(11, 2, 2, 18, "#ffffff");
+    px(10, 5, 4, 11, "#70ecff");
+    px(7, 8, 10, 3, "#a8f7ff");
+    px(9, 7, 6, 5, "#ffffff");
+  } else if (classId === "chroma_mage") {
+    // Bold Purple Pointed Wizard Hat + Dark Hooded Face + Gold Buckle
+    px(11, 1, 3, 2, "#120a1f");
+    px(9, 3, 6, 3, "#6d3ac2");
+    px(7, 6, 10, 4, "#8a4be3");
+    px(8, 5, 4, 4, "#a870ff");
+    px(5, 10, 14, 2, "#d1932a");
+    px(10, 10, 4, 2, "#ffe675");
+    px(2, 12, 20, 3, "#5a2ca3");
+    px(4, 12, 16, 1, "#a66eff");
+    px(6, 15, 12, 5, "#150e21");
+    px(8, 16, 3, 2, "#ffd966");
+    px(13, 16, 3, 2, "#ffd966");
+    px(7, 19, 10, 3, "#4e2585");
+  } else if (classId === "bit_rogue") {
+    // Bold Crimson-Black Hooded Assassin + Glowing Orange Eyes + Dagger Collar
+    px(6, 2, 12, 2, "#12080d");
+    px(4, 4, 16, 12, "#29121d");
+    px(5, 3, 14, 3, "#6b2640");
+    px(6, 6, 12, 10, "#10080c");
+    px(7, 9, 3, 2, "#ff8c26");
+    px(14, 9, 3, 2, "#ff8c26");
+    px(8, 9, 1, 1, "#fff2b3");
+    px(15, 9, 1, 1, "#fff2b3");
+    px(4, 16, 16, 5, "#7d1d34");
+    px(6, 17, 12, 3, "#b02b4b");
+    px(3, 13, 2, 7, "#9bb5d4");
+    px(19, 13, 2, 7, "#9bb5d4");
+  } else if (classId === "pixel_tinker") {
+    // Bold Diagonal Steel Wrench + Glowing Cyan Electric Sparks
+    for (let i = 0; i < 12; i++) {
+      px(5 + i, 17 - i, 4, 4, "#101b21");
+      px(6 + i, 17 - i, 3, 3, "#9bb7c9");
+      px(6 + i, 17 - i, 1, 1, "#edf8ff");
+    }
+    px(3, 15, 6, 6, "#bad2e0");
+    px(4, 17, 3, 3, "#12262b");
+    px(14, 3, 7, 7, "#d6eaf5");
+    px(16, 5, 4, 3, "#12262b");
+    px(4, 5, 2, 2, "#5ef2ff");
+    px(5, 4, 1, 4, "#a8f9ff");
+    px(17, 16, 2, 2, "#5ef2ff");
+    px(18, 15, 1, 4, "#ffffff");
+  } else {
+    // Bold Spirit Emerald-Gold Bow + Glowing Arrow
+    px(6, 2, 3, 2, "#1f4733");
+    px(8, 4, 3, 4, "#4cd98c");
+    px(10, 8, 3, 8, "#ffe066");
+    px(8, 16, 3, 4, "#4cd98c");
+    px(6, 20, 3, 2, "#1f4733");
+    px(6, 3, 1, 18, "#c8ffe3");
+    px(4, 11, 15, 2, "#eef8ff");
+    px(17, 9, 4, 6, "#5ef2ff");
+    px(18, 11, 2, 2, "#ffffff");
+  }
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, size, size);
+  ctx.drawImage(buf, 0, 0, 24, 24, 0, 0, size, size);
+}
+
+class MockupTempleStageRenderer {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly w = 480;
+  private readonly h = 224;
+  private readonly bufCanvas: HTMLCanvasElement;
+  private readonly bufCtx: CanvasRenderingContext2D;
+  private readonly bw = 240;
+  private readonly bh = 112;
+  private readonly fxColorCanvas: HTMLCanvasElement;
+  private readonly fxColorCtx: CanvasRenderingContext2D;
+  private readonly fxColorImg: ImageData;
+  private readonly fxColorU32: Uint32Array;
+  private readonly fxLightCanvas: HTMLCanvasElement;
+  private readonly fxLightCtx: CanvasRenderingContext2D;
+  private readonly fxLightImg: ImageData;
+  private readonly fxLightU32: Uint32Array;
+  private readonly fxFrame: PixelfxFrame;
+  private readonly fxList: PixelfxInstance[] = [];
+  private readonly motes: { x: number; y: number; vy: number; s: number; phase: number }[] = [];
+
+  private classId: ClassId = "prism_knight";
+  private gender: HeroGender = "male";
+  private previewMode: CreatePreviewSkillMode = "idle";
+  private previewTimer = 0;
+  private firedCues = new Set<number>();
+  private animT = 0;
+  private rafId = 0;
+  private lastNow = 0;
+  private running = false;
+  private onPreviewChange?: (mode: CreatePreviewSkillMode) => void;
+
+  constructor(canvas: HTMLCanvasElement, onPreviewChange?: (mode: CreatePreviewSkillMode) => void) {
+    this.canvas = canvas;
+    this.canvas.width = this.w;
+    this.canvas.height = this.h;
+    this.ctx = canvas.getContext("2d")!;
+    this.ctx.imageSmoothingEnabled = false;
+    this.onPreviewChange = onPreviewChange;
+
+    this.bufCanvas = document.createElement("canvas");
+    this.bufCanvas.width = this.bw;
+    this.bufCanvas.height = this.bh;
+    this.bufCtx = this.bufCanvas.getContext("2d")!;
+    this.bufCtx.imageSmoothingEnabled = false;
+
+    this.fxColorCanvas = document.createElement("canvas");
+    this.fxColorCanvas.width = 200;
+    this.fxColorCanvas.height = 112;
+    this.fxColorCtx = this.fxColorCanvas.getContext("2d")!;
+    this.fxColorImg = this.fxColorCtx.createImageData(200, 112);
+    this.fxColorU32 = new Uint32Array(this.fxColorImg.data.buffer);
+
+    this.fxLightCanvas = document.createElement("canvas");
+    this.fxLightCanvas.width = 200;
+    this.fxLightCanvas.height = 112;
+    this.fxLightCtx = this.fxLightCanvas.getContext("2d")!;
+    this.fxLightImg = this.fxLightCtx.createImageData(200, 112);
+    this.fxLightU32 = new Uint32Array(this.fxLightImg.data.buffer);
+    this.fxFrame = createFrame(200, 112, 0, 0);
+
+    for (let i = 0; i < 34; i++) {
+      this.motes.push({
+        x: 78 + ((i * 23) % 84),
+        y: 8 + ((i * 19) % 72),
+        vy: -12 - (i % 5) * 3,
+        s: i % 5 === 0 ? 2 : 1,
+        phase: (i * 0.7) % (Math.PI * 2),
+      });
+    }
+  }
+
+  getPreviewMode(): CreatePreviewSkillMode {
+    return this.previewMode;
+  }
+
+  setSelection(classId: ClassId, gender: HeroGender): void {
+    const changed = this.classId !== classId;
+    this.classId = classId;
+    this.gender = gender;
+    if (changed && this.previewMode !== "idle") {
+      this.triggerSkillPreview(this.previewMode);
+    } else {
+      this.renderFrame();
+    }
+  }
+
+  triggerSkillPreview(mode: CreatePreviewSkillMode): void {
+    this.previewMode = mode;
+    this.previewTimer = mode === "idle" ? 0 : 2.6;
+    this.firedCues.clear();
+    this.fxList.length = 0;
+    clearFrame(this.fxFrame);
+    this.onPreviewChange?.(mode);
+    this.renderFrame();
+  }
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.lastNow = performance.now();
+    const loop = (now: number) => {
+      if (!this.running) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastNow) / 1000));
+      this.lastNow = now;
+      this.step(dt);
+      this.renderFrame();
+      this.rafId = requestAnimationFrame(loop);
+    };
+    this.renderFrame();
+    this.rafId = requestAnimationFrame(loop);
+  }
+
+  stop(): void {
+    this.running = false;
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+
+  private spawnCue(modId: string, opts: Record<string, unknown>): void {
+    const mod = PIXELFX_MODS[modId];
+    if (mod) this.fxList.push(createFx(mod, opts));
+  }
+
+  private step(dt: number): void {
+    this.animT += dt;
+    for (const m of this.motes) {
+      m.y += m.vy * dt;
+      if (m.y < 6) m.y = 78;
+    }
+    if (this.previewTimer > 0) {
+      const elapsed = 2.6 - this.previewTimer;
+      const once = (cue: number, at: number, fn: () => void) => {
+        if (elapsed >= at && !this.firedCues.has(cue)) {
+          this.firedCues.add(cue);
+          fn();
+        }
+      };
+      if (this.previewMode === "E") {
+        once(0, 0.05, () => {
+          this.spawnCue("pixtel/sonic-wave", { x: 100, y: 66, palette: PAL.cyber, radius: 42, seed: 11 });
+        });
+        once(1, 0.45, () => {
+          this.spawnCue("impacts/crit-hit", { x: 118, y: 60, palette: PAL.gold, seed: 23 });
+        });
+      } else if (this.previewMode === "Q") {
+        once(0, 0.05, () => {
+          this.spawnCue("pixtel/overdrive-aura", { x: 100, y: 74, seed: 31 });
+          this.spawnCue("pixtel/prism-storm", { x: 100, y: 64, radius: 46, seed: 37 });
+        });
+        once(1, 0.65, () => {
+          this.spawnCue("pixtel/rainbow-burst", { x: 100, y: 58, seed: 47 });
+        });
+      }
+      this.previewTimer = Math.max(0, this.previewTimer - dt);
+      if (this.previewTimer <= 0 && this.previewMode !== "idle") {
+        this.previewMode = "idle";
+        this.onPreviewChange?.("idle");
+      }
+    }
+    for (let i = this.fxList.length - 1; i >= 0; i--) {
+      this.fxList[i].update(dt);
+      if (this.fxList[i].done()) this.fxList.splice(i, 1);
+    }
+  }
+
+  renderFrame(): void {
+    const c = this.bufCtx;
+    const w = this.bw;
+    const h = this.bh;
+
+    // 1. Dark temple background
+    c.fillStyle = "#0b111c";
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = "#0f1726";
+    c.fillRect(0, 0, w, 74);
+
+    // Temple pillars (dark charcoal-navy pixel architecture matching mockup)
+    for (const pxCol of [10, 44, 182, 216]) {
+      c.fillStyle = "#070b13";
+      c.fillRect(pxCol, 0, 14, 76);
+      c.fillStyle = "#141d2e";
+      c.fillRect(pxCol + 2, 0, 5, 74);
+      c.fillStyle = "#1c283d";
+      c.fillRect(pxCol + 3, 4, 2, 66);
+    }
+
+    // Temple floor
+    c.fillStyle = "#121a28";
+    c.fillRect(0, 74, w, h - 74);
+    c.fillStyle = "#192436";
+    c.fillRect(0, 74, w, 2);
+
+    // 2. Vertical cyan aurora light curtain rising from dais (softly arched & centered)
+    const cx = 120;
+    const cy = 79;
+    const beamBands = [
+      { half: 42, top: 14, a: 0.08 },
+      { half: 34, top: 8, a: 0.12 },
+      { half: 26, top: 4, a: 0.16 },
+      { half: 18, top: 2, a: 0.2 },
+    ];
+    for (const band of beamBands) {
+      c.fillStyle = `rgba(68, 224, 255, ${band.a})`;
+      c.fillRect(cx - band.half, band.top, band.half * 2, cy - band.top);
+    }
+
+    // Floating cyan pixel sparkles in the light column
+    for (const m of this.motes) {
+      const tw = Math.sin(this.animT * 4 + m.phase);
+      if (tw > -0.25) {
+        c.fillStyle = tw > 0.5 ? "#ffffff" : "#6cf3ff";
+        c.fillRect(Math.round(m.x), Math.round(m.y), m.s, m.s);
+      }
+    }
+
+    // 3. Stepped circular stone dais + glowing cyan rune circles
+    const drawEllipseBand = (rx: number, ry: number, yOff: number, col: string) => {
+      c.fillStyle = col;
+      for (let dy = -ry; dy <= ry; dy++) {
+        const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / Math.max(1, ry * ry))));
+        c.fillRect(cx - hw, cy + yOff + dy, hw * 2, 1);
+      }
+    };
+
+    // Outer rune circuit arcs extending to left/right
+    c.fillStyle = "#1dbde8";
+    c.fillRect(cx - 72, cy + 4, 144, 1);
+    c.fillRect(cx - 64, cy + 8, 128, 1);
+    c.fillRect(cx - 8, cy - 8, 16, 22);
+    drawEllipseBand(56, 15, 4, "#1592c4");
+    drawEllipseBand(53, 14, 4, "#0d1624");
+    drawEllipseBand(46, 12, 3, "#49ebff");
+    drawEllipseBand(43, 11, 3, "#1f2a3b");
+    drawEllipseBand(40, 10, 1, "#37465e");
+    drawEllipseBand(34, 8, 0, "#5df4ff");
+    drawEllipseBand(30, 7, 0, "#c8fbff");
+    drawEllipseBand(24, 5, 0, "#243247");
+
+    // 4. Back VFX layer + Hero standing in center (iconic starter silhouette without oversized lance)
+    const walkFrame = Math.floor(this.animT * 4) % 4;
+    const isPreviewing = this.previewMode !== "idle" && this.previewTimer > 0;
+    const prog = isPreviewing ? ((2.6 - this.previewTimer) * 1.4) % 1 : 0;
+    const atkKind: HeroAttackKind = this.previewMode === "Q" ? "storm" : "cast_ult";
+    const starterId = STARTER_WEAPON_BY_CLASS[this.classId] ?? "wpn_starter";
+
+    c.fillStyle = "rgba(0,0,0,0.5)";
+    c.fillRect(cx - 10, cy - 1, 20, 3);
+
+    try {
+      drawPixelfxHero(c, {
+        classId: this.classId,
+        gender: this.gender,
+        equipment: {
+          weapon: { uid: "preview_wpn", defId: starterId, enhanceLevel: 0, qty: 1 },
+        },
+        x: cx,
+        y: cy,
+        rigScale: 1.48,
+        drawScale: 1,
+        walkFrame,
+        facing: 1,
+        animState: isPreviewing ? "attack" : "idle",
+        attackKind: atkKind,
+        attackProgress: prog,
+        time: this.animT,
+        buffActive: this.previewMode === "Q",
+      });
+    } catch {
+      // Safe fallback in minimal headless test environments
+    }
+
+    if (this.fxList.length > 0) {
+      clearFrame(this.fxFrame);
+      for (const fx of this.fxList) fx.draw(this.fxFrame, "front");
+      this.fxColorU32.set(this.fxFrame.color);
+      this.fxColorCtx.putImageData(this.fxColorImg, 0, 0);
+      c.drawImage(this.fxColorCanvas, cx - 100, 0);
+      this.fxLightU32.set(this.fxFrame.light);
+      this.fxLightCtx.putImageData(this.fxLightImg, 0, 0);
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      c.drawImage(this.fxLightCanvas, cx - 100, 0);
+      c.restore();
+    }
+
+    this.ctx.clearRect(0, 0, this.w, this.h);
+    this.ctx.drawImage(this.bufCanvas, 0, 0, this.bw, this.bh, 0, 0, this.w, this.h);
+  }
+}
 
 export type ClassSelectMode = "create" | "oneTimeName" | "switchClass";
 
@@ -184,7 +577,7 @@ export class ClassSelectUI {
 
   // Upgraded Onboarding Character Creation DOM & State
   private onboardingDeps: OnboardingClassSelectDeps | null = null;
-  private createScene: CreateSceneRenderer | null = null;
+  private createScene: MockupTempleStageRenderer | null = null;
   private nameCoordinator: NameCheckCoordinator | null = null;
   private createRailEl: HTMLElement | null = null;
   private createNameInput: HTMLInputElement | null = null;
@@ -295,8 +688,12 @@ export class ClassSelectUI {
 
     const stageCanvas = document.getElementById("create-stage-canvas") as HTMLCanvasElement | null;
     if (stageCanvas) {
-      this.createScene = new CreateSceneRenderer(stageCanvas, (mode) => this._syncPreviewButtons(mode));
+      this.createScene = new MockupTempleStageRenderer(stageCanvas, (mode) => this._syncPreviewButtons(mode));
     }
+
+    onCodixelReady(() => {
+      this._paintSkillIcons();
+    });
 
     const previewTip = document.getElementById("create-preview-tip");
     if (previewTip) previewTip.textContent = VI.create.previewTip;
@@ -304,6 +701,28 @@ export class ClassSelectUI {
     if (this.createNameInput) this.createNameInput.placeholder = VI.name.placeholder;
     const nameLbl = document.getElementById("create-name-lbl");
     if (nameLbl) nameLbl.textContent = VI.name.label;
+
+    document.getElementById("btn-preview-dais-cycle")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      const cur = this.createScene?.getPreviewMode() ?? "idle";
+      const next: CreatePreviewSkillMode = cur === "idle" ? "Q" : cur === "Q" ? "E" : "idle";
+      this.createScene?.triggerSkillPreview(next);
+    });
+
+    document.querySelectorAll<HTMLButtonElement>(".ob-skill-well[data-skill-slot]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfx.playUiClick();
+        const slot = btn.dataset.skillSlot;
+        document.querySelectorAll(".ob-skill-well").forEach((b) => b.classList.toggle("active", b === btn));
+        if (slot === "e") {
+          this.createScene?.triggerSkillPreview("E");
+        } else if (slot === "q" || slot === "charge") {
+          this.createScene?.triggerSkillPreview("Q");
+        } else {
+          this.createScene?.triggerSkillPreview("idle");
+        }
+      });
+    });
 
     this.nameCoordinator = new NameCheckCoordinator({
       checkRemote: async (candidate, signal) => {
@@ -442,24 +861,13 @@ export class ClassSelectUI {
 
       const cv = document.createElement("canvas");
       cv.className = "ob-hex-icon";
-      cv.width = 28;
-      cv.height = 28;
+      cv.width = 60;
+      cv.height = 60;
       const cctx = cv.getContext("2d");
       if (cctx) {
         cctx.imageSmoothingEnabled = false;
         try {
-          drawPixelfxHero(cctx, {
-            classId: cls.id,
-            gender: this.selectedGender,
-            equipment: {},
-            x: 14,
-            y: 25,
-            rigScale: 0.72,
-            drawScale: 1,
-            walkFrame: 0,
-            facing: 1,
-            animState: "idle",
-          });
+          drawClassCardCrest(cctx, cls.id, 60);
         } catch {
           // Ignore canvas failure in minimal headless environments
         }
@@ -467,7 +875,7 @@ export class ClassSelectUI {
 
       const lbl = document.createElement("span");
       lbl.className = "ob-hex-lbl";
-      lbl.textContent = cls.vnName;
+      lbl.textContent = cls.vnName.toUpperCase();
 
       btn.appendChild(cv);
       btn.appendChild(lbl);
@@ -535,7 +943,28 @@ export class ClassSelectUI {
     }
     this.createConfirmBtn.disabled = !this.nameValid;
     this.createConfirmBtn.textContent =
-      this.activeMode === "oneTimeName" ? VI.create.confirmSaveBtn : VI.create.createBtn;
+      this.activeMode === "oneTimeName" ? VI.create.confirmSaveBtn : "VÀO THẾ GIỚI";
+  }
+
+  private _paintSkillIcons(): void {
+    const keys = CLASS_STAGE_SKILL_ICONS[this.selectedId] ?? CLASS_STAGE_SKILL_ICONS.prism_knight;
+    const paint = (id: string, key: string) => {
+      const cv = document.getElementById(id) as HTMLCanvasElement | null;
+      const ctx = cv?.getContext("2d");
+      if (!cv || !ctx) return;
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      const ok = drawCodixelIcon(ctx, key, 0, 0, cv.width);
+      if (!ok) {
+        ctx.fillStyle = "#48d8ff";
+        ctx.fillRect(6, 6, cv.width - 12, cv.height - 12);
+      }
+    };
+    paint("create-sk-lmb", keys.lmb);
+    paint("create-sk-charge", keys.charge);
+    paint("create-sk-e", keys.e);
+    paint("create-sk-q", keys.q);
+    paint("create-dais-skill-cv", keys.q);
   }
 
   private _renderCreateClassPanel(): void {
@@ -544,6 +973,15 @@ export class ClassSelectUI {
     const starterWpnId = STARTER_WEAPON_BY_CLASS[cls.id];
     const wpnName = (starterWpnId && ITEMS[starterWpnId]?.name) || cls.weaponType;
 
+    const elStatHp = document.getElementById("create-stat-hp");
+    const elStatSt = document.getElementById("create-stat-st");
+    const elStatAtk = document.getElementById("create-stat-atk");
+    const elStatSpd = document.getElementById("create-stat-spd");
+    if (elStatHp) elStatHp.textContent = String(cls.baseStats.hp);
+    if (elStatSt) elStatSt.textContent = "100";
+    if (elStatAtk) elStatAtk.textContent = String(cls.baseStats.atk);
+    if (elStatSpd) elStatSpd.textContent = String(cls.baseStats.spd);
+
     const elName = document.getElementById("create-cls-name");
     const elVn = document.getElementById("create-cls-vn");
     const elElem = document.getElementById("create-cls-element");
@@ -551,6 +989,7 @@ export class ClassSelectUI {
     const elTraits = document.getElementById("create-cls-traits");
     const elStars = document.getElementById("create-cls-stars");
     const elWpn = document.getElementById("create-cls-weapon");
+    const elRole = document.getElementById("create-cls-role");
     const elSkillE = document.getElementById("create-cls-skill-e");
     const elSkillQ = document.getElementById("create-cls-skill-q");
 
@@ -570,8 +1009,11 @@ export class ClassSelectUI {
       elStars.textContent = "★".repeat(cls.difficulty) + "☆".repeat(5 - cls.difficulty);
     }
     if (elWpn) elWpn.textContent = wpnName;
-    if (elSkillE) elSkillE.textContent = `${cls.skills.skill.name} — ${cls.skills.skill.desc}`;
-    if (elSkillQ) elSkillQ.textContent = `${cls.skills.ult.name} — ${cls.skills.ult.desc}`;
+    if (elRole) elRole.textContent = cls.role;
+    if (elSkillE) elSkillE.textContent = cls.skills.skill.name;
+    if (elSkillQ) elSkillQ.textContent = cls.skills.ult.name;
+
+    this._paintSkillIcons();
 
     if (this.createRailEl) {
       for (const btn of Array.from(this.createRailEl.querySelectorAll<HTMLButtonElement>(".ob-hex-btn"))) {
