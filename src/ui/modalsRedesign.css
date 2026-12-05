@@ -1537,3 +1537,454 @@
     min-width: 44px;
   }
 }
+
+/* =========================================================================
+   SCREEN 3 OVERHAUL: CARVED BRONZE INVENTORY [I] & FLOATING ITEM TOOLTIP
+   ========================================================================= */
+body #modal-inventory .modal-box.inv-modal-box {
+  position: relative;
+  width: min(870px, 95vw);
+  max-height: min(92dvh, 620px);
+  padding: 12px;
+  outline: none;
+  background: linear-gradient(180deg, #2b1f16 0%, #1c140e 100%);
+  border: 2px solid #b48a46;
+  box-shadow:
+    inset 0 1px 0 #deb973,
+    inset 0 0 0 2px #0f0a06,
+    0 0 0 2px #080910,
+    6px 6px 0 #05060b;
+}
+
+body #modal-inventory .inv-top-close-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 6;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1;
+}
+
+body #modal-inventory .inv-layout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+#modal-inventory .inv-col-equip,
+#modal-inventory .inv-col-bag {
+  background: rgba(25, 18, 12, 0.94);
+  border: 2px solid #7d5c2c;
+  box-shadow: inset 0 0 0 1px #0d0906;
+  padding: 10px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#modal-inventory .inv-paperdoll-frame {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) 50px;
+  gap: 6px;
+  align-items: start;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+#modal-inventory .equip-rail,
+#modal-inventory .equip-rail-sub,
+#modal-inventory .inv-quick-consumables {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+#modal-inventory .pd-slot,
+#modal-inventory .pd-slot.quick-cons {
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  background: #16100c;
+  border: 2px solid #6b502a;
+  box-shadow: inset 1px 1px 0 #090604;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#modal-inventory .pd-slot:not(.empty):hover,
+#modal-inventory .bag-cell:not(.empty):hover {
+  border-color: #f6cf70;
+  background: #231912;
+}
+
+#modal-inventory .pd-slot.selected,
+#modal-inventory .bag-cell.selected {
+  border-color: #f6d57a !important;
+  box-shadow: inset 0 0 0 1px #ffe799;
+}
+
+#modal-inventory .pd-slot .px-item-icon {
+  width: 36px;
+  height: 36px;
+  pointer-events: none;
+}
+
+#modal-inventory .pd-slot:not(.empty) .pd-slot-tag,
+#modal-inventory .pd-slot.empty .pd-slot-empty {
+  display: none;
+}
+
+#modal-inventory .pd-slot.empty .pd-slot-tag {
+  position: static;
+  font-size: 12px;
+  color: #6b583d;
+  text-align: center;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+#modal-inventory .inv-char-preview {
+  background: transparent;
+  border: none;
+  padding: 0;
+  gap: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#modal-inventory #inv-hero-canvas {
+  width: 148px;
+  height: 196px;
+  border: none;
+  background: transparent;
+  image-rendering: pixelated;
+}
+
+#modal-inventory .inv-hero-tag {
+  display: none;
+}
+
+#modal-inventory .inv-rot-bar {
+  margin-top: -22px;
+  gap: 32px;
+  opacity: 0.72;
+}
+
+#modal-inventory .inv-rot-bar .px-btn.sm {
+  padding: 0 6px;
+  min-height: 20px;
+  font-size: 12px;
+  background: #1a120d;
+  border-color: #6b502a;
+  color: #d6b67c;
+}
+
+body #modal-inventory .bag-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+body #modal-inventory .inv-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 16px;
+  padding: 2px 6px;
+}
+
+body #modal-inventory .stat-pill {
+  background: transparent;
+  border: none;
+  padding: 1px 0;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#modal-inventory .stat-pill span {
+  color: #d8c29d;
+}
+
+#modal-inventory .stat-alloc-panel {
+  padding: 4px 6px;
+  background: #17110c;
+  border: 1px solid #594429;
+}
+
+#modal-inventory .stat-alloc-hdr {
+  font-size: 12px;
+  color: #e4cfa3;
+}
+
+#modal-inventory .stat-alloc-row.compact {
+  background: #1f1610;
+  border-color: #6b502a;
+}
+
+#modal-inventory .inv-left-foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+#modal-inventory .inv-best-btn {
+  width: 100%;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+/* Right Bag Panel */
+#modal-inventory .inv-bag-hdr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 22px;
+  border-bottom: 1px solid #594429;
+  padding-bottom: 4px;
+}
+
+#modal-inventory #inv-bag-title {
+  color: #f2dfb3;
+  font-size: 14px;
+}
+
+#modal-inventory .inv-filter-toggle-btn {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+#modal-inventory .inv-filter-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#modal-inventory .inv-filter-bar,
+#modal-inventory .inv-autosell-bar,
+#modal-inventory .inv-quicksell-bar {
+  background: #17110c;
+  border-color: #6b502a;
+}
+
+#modal-inventory .inv-bag-scroll {
+  max-height: 294px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+#modal-inventory .bag-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+#modal-inventory .bag-cell {
+  height: 52px;
+  background: #16100c;
+  border: 2px solid #594429;
+  box-shadow: inset 1px 1px 0 #090604;
+}
+
+#modal-inventory .bag-cell.empty {
+  border-color: #463520;
+  background: #140f0b;
+}
+
+#modal-inventory .bag-cell .px-item-icon {
+  width: 38px;
+  height: 38px;
+  pointer-events: none;
+}
+
+#modal-inventory .bag-cell .bag-tier {
+  display: none;
+}
+
+#modal-inventory .bag-cell .bag-qty,
+#modal-inventory .pd-slot .bag-qty {
+  font-size: 12px;
+  background: rgba(16, 11, 7, 0.92);
+  color: #f6eedb;
+  padding: 0 2px;
+}
+
+/* Compact Selected-Item Action Strip inside Right Panel */
+body #modal-inventory #inv-item-detail.inv-compact-detail {
+  min-height: 0;
+  max-height: none;
+  padding: 5px 7px;
+  background: #17110c;
+  border: 1px solid #6b502a !important;
+  gap: 4px;
+}
+
+#modal-inventory .inv-compact-detail .info-hero-card.compact {
+  gap: 6px;
+}
+
+#modal-inventory .inv-compact-detail .info-icon-frame.compact {
+  width: 38px;
+  height: 38px;
+  background: #110c09;
+}
+
+#modal-inventory .inv-compact-detail .info-icon-frame.compact .px-item-icon {
+  width: 32px;
+  height: 32px;
+}
+
+#modal-inventory .inv-compact-detail .detail-actions.pinned-top {
+  position: static;
+  background: transparent;
+  border-bottom: none;
+  padding: 2px 0 0;
+  gap: 4px;
+}
+
+#modal-inventory .inv-compact-detail .detail-stats,
+#modal-inventory .inv-compact-detail .info-lore,
+#modal-inventory .inv-compact-detail .info-foot-bar,
+#modal-inventory .inv-compact-detail .info-tags-row,
+#modal-inventory .inv-compact-detail .info-effects-box,
+#modal-inventory .inv-compact-detail .info-passive-box,
+#modal-inventory .inv-compact-detail .info-skill-box,
+#modal-inventory .inv-compact-detail .info-set-box,
+#modal-inventory .inv-compact-detail .info-class-req,
+#modal-inventory .inv-compact-detail .info-sub,
+#modal-inventory .inv-compact-detail .info-meta-note {
+  display: none;
+}
+
+#modal-inventory .inv-right-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+#modal-inventory .inv-foot-btn {
+  min-width: 120px;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+
+/* Floating Hover Item Review Tooltip — Carved Dark Bronze Plaque */
+body #item-review-tooltip.rope-review-frame {
+  width: 316px;
+  max-width: calc(100vw - 20px);
+  border-image: none;
+  border: 2px solid #b88e48;
+  background: rgba(24, 17, 12, 0.97);
+  box-shadow:
+    inset 0 1px 0 #deb973,
+    inset 0 0 0 1px #0d0906,
+    0 0 0 2px #080910,
+    4px 4px 0 #05060b;
+  padding: 8px;
+  color: #f4ead6;
+  filter: none;
+}
+
+body #item-review-tooltip .review-head-plaque {
+  background: #17100b;
+  border: 1px solid #6b502a;
+  box-shadow: inset 0 0 0 1px #090604;
+  padding: 5px 6px;
+}
+
+body #item-review-tooltip .review-pedestal {
+  width: 56px;
+  height: 56px;
+  border: 1px solid #9c7a44;
+  background: #110c08;
+}
+
+body #item-review-tooltip .rope-divider {
+  background-image: none;
+  height: 1px;
+  margin: 5px 0;
+  background: linear-gradient(90deg, transparent, #8c6b3a 15%, #c9a45f 50%, #8c6b3a 85%, transparent);
+}
+
+body #item-review-tooltip .review-stats-grid {
+  background: #140f0b;
+  border: 1px solid #594429;
+  color: #e9d9b4;
+}
+
+body #item-review-tooltip .review-stat-row {
+  color: #d4c09c;
+}
+
+body #item-review-tooltip .review-stat-row b {
+  color: #ffffff;
+}
+
+body #item-review-tooltip .review-diff-up {
+  color: #4ade80;
+}
+
+body #item-review-tooltip .review-diff-down {
+  color: #fb7185;
+}
+
+body #item-review-tooltip .review-doll-note,
+body #item-review-tooltip .review-set-box,
+body #item-review-tooltip .review-tag-chip,
+body #item-review-tooltip .review-effect-pill {
+  background: #1a130e;
+  border: 1px solid #6b502a;
+  color: #e6d3ad;
+}
+
+body #item-review-tooltip .review-set-title {
+  color: #f2c96b;
+}
+
+body #item-review-tooltip .review-lore {
+  color: #cbb897;
+  font-size: 12px;
+}
+
+body #item-review-tooltip .review-foot,
+body #item-review-tooltip .review-foot b {
+  color: #e6d3ad;
+}
+
+body #item-review-tooltip .review-wiki-link {
+  color: #7cd4ff !important;
+}
+
+@media (max-width: 820px) {
+  #modal-inventory .inv-layout {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  #modal-inventory .bag-grid {
+    grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  }
+  #modal-inventory .inv-bag-scroll {
+    max-height: 220px;
+  }
+}

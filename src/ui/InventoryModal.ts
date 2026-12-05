@@ -27,6 +27,7 @@ import { isShareableCoopItem } from "../systems/coopActivities";
 import { buildWikiItemUrl } from "../wiki/wikiLinks";
 import { onCodixelReady } from "../graphics/codixelAtlas";
 import { drawEquippedHeroPreview } from "../graphics/itemIcons";
+import { getOrBakePixelfxHero } from "../graphics/pixelfxHeroModels";
 import { uiRarityFx } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
@@ -152,9 +153,21 @@ export class InventoryModalUI {
       }
     });
 
-    document.getElementById("btn-close-inventory")!.addEventListener("click", () => {
+    const closeModal = () => {
       sfx.playUiClick();
       this.game.setModal(null);
+    };
+    document.getElementById("btn-close-inventory")!.addEventListener("click", closeModal);
+    document.getElementById("btn-close-inventory-bottom")?.addEventListener("click", closeModal);
+
+    const filterToggleBtn = document.getElementById("btn-inv-filters-toggle");
+    const filterDrawerEl = document.getElementById("inv-filter-drawer");
+    filterToggleBtn?.addEventListener("click", () => {
+      sfx.playUiClick();
+      if (!filterDrawerEl) return;
+      const isOpen = filterDrawerEl.classList.toggle("hidden") === false;
+      filterToggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      filterToggleBtn.textContent = isOpen ? "⚙ Bộ lọc & Mở túi ▴" : "⚙ Bộ lọc & Mở túi ▾";
     });
 
     document.getElementById("btn-equip-best")?.addEventListener("click", () => {
@@ -262,19 +275,52 @@ export class InventoryModalUI {
         ? 1
         : -1
       : this.previewFacing;
-    drawEquippedHeroPreview(
-      this.heroCtx,
-      p.classId,
-      this.game.inv.equipment,
-      walkFrame,
-      facing,
-      this.animTime,
-      {
-        aegisActive: p.aegisTime > 0 || p.shieldTime > 0 || (p.shieldHp ?? 0) > 0,
-        buffActive: p.atkBuffTime > 0,
-        setAuraColor: p.activeSetAuraColor,
-      }
-    );
+    const ctx = this.heroCtx;
+    const cw = this.heroCanvas.width;
+    const ch = this.heroCanvas.height;
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = "#1c140e";
+    ctx.fillRect(0, 0, cw, ch);
+    // Oval earth/bronze pedestal matching mockup stage
+    const cx = Math.round(cw / 2);
+    const py = ch - 22;
+    ctx.fillStyle = "#2b2114";
+    ctx.fillRect(cx - 48, py - 9, 96, 20);
+    ctx.fillStyle = "#4d4126";
+    ctx.fillRect(cx - 42, py - 7, 84, 15);
+    ctx.fillStyle = "#625331";
+    ctx.fillRect(cx - 34, py - 5, 68, 10);
+    ctx.fillStyle = "#140e09";
+    ctx.fillRect(cx - 48, py + 11, 96, 2);
+    try {
+      const baked = getOrBakePixelfxHero(p.classId, this.game.inv.equipment, "idle", 0, facing, "down", 1.35, {
+        gender: p.gender,
+      });
+      const z = 2;
+      const dw = Math.round(baked.colorCanvas.width * z);
+      const dh = Math.round(baked.colorCanvas.height * z);
+      const dx = Math.round(cx - baked.anchorX * z);
+      const dy = Math.round(py + 6 - baked.anchorY * z);
+      ctx.drawImage(baked.colorCanvas, dx, dy, dw, dh);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(baked.lightCanvas, dx, dy, dw, dh);
+      ctx.restore();
+    } catch {
+      drawEquippedHeroPreview(
+        ctx,
+        p.classId,
+        this.game.inv.equipment,
+        walkFrame,
+        facing,
+        this.animTime,
+        {
+          aegisActive: p.aegisTime > 0 || p.shieldTime > 0 || (p.shieldHp ?? 0) > 0,
+          buffActive: p.atkBuffTime > 0,
+          setAuraColor: p.activeSetAuraColor,
+        }
+      );
+    }
   }
 
   private _startLoop() {
@@ -613,19 +659,20 @@ export class InventoryModalUI {
     this.heroClassEl.textContent = `LV.${p.level} · ${cdef.vnName}`;
     this._drawPreviewFrame();
 
-    // 1. Derived Hero Stats (compact 4-col grid)
+    // 1. Derived Hero Stats (clean 2-col table matching mockup)
+    const allocReadout = p.allocatedStats ?? { str: 0, vit: 0, agi: 0, crt: 0 };
     this.statsEl.innerHTML = `
-      <div class="stat-pill"><span>HP</span><b style="color:#4ade80">${Math.ceil(p.hp)}/${p.maxHp}</b></div>
-      <div class="stat-pill"><span>ATK</span><b style="color:#fb923c">${p.atk}</b></div>
-      <div class="stat-pill"><span>MAG</span><b style="color:#60a5fa">${p.mag ?? 0}</b></div>
-      <div class="stat-pill"><span>DEF</span><b style="color:#5ef2ff">${p.def}</b></div>
-      <div class="stat-pill"><span>CRIT</span><b style="color:#f472b6">${p.crit}%</b></div>
-      <div class="stat-pill"><span>SPD</span><b style="color:#fde047">${p.spd}</b></div>
-      <div class="stat-pill"><span>MẢNH</span><b style="color:#c084fc">${shardsCount}</b></div>
-      <div class="stat-pill"><span>VÀNG</span><b style="color:#facc15">${inv.gold}G</b></div>
+      <div class="stat-pill"><span>ATK</span><b style="color:#f6eedb">${p.atk}</b></div>
+      <div class="stat-pill"><span>HP</span><b style="color:#f6eedb">${Math.ceil(p.hp)}/${p.maxHp}</b></div>
+      <div class="stat-pill"><span>DEF</span><b style="color:#f6eedb">${p.def}</b></div>
+      <div class="stat-pill"><span>CRIT</span><b style="color:#f6eedb">${p.crit}%</b></div>
+      <div class="stat-pill"><span>SPD</span><b style="color:#f6eedb">${p.spd}</b></div>
+      <div class="stat-pill"><span>VÀNG</span><b style="color:#f2c96b">${inv.gold}G</b></div>
+      ${(p.mag ?? 0) > 0 ? `<div class="stat-pill"><span>MAG</span><b style="color:#8ec5fc">${p.mag ?? 0}</b></div>` : `<div class="stat-pill"><span>STR</span><b style="color:#e9d9b4">${allocReadout.str}</b></div>`}
+      ${shardsCount > 0 ? `<div class="stat-pill"><span>MẢNH</span><b style="color:#d4a5ff">${shardsCount}</b></div>` : `<div class="stat-pill"><span>VIT</span><b style="color:#e9d9b4">${allocReadout.vit}</b></div>`}
     `;
 
-    // 1a. Compact 2x2 Stat Allocation Panel (STR / VIT / AGI / CRT)
+    // 1a. Compact Collapsible Stat Allocation Panel (STR / VIT / AGI / CRT)
     if (this.allocEl) {
       const alloc = p.allocatedStats ?? { str: 0, vit: 0, agi: 0, crt: 0 };
       const totalAlloc = alloc.str + alloc.vit + alloc.agi + alloc.crt;
@@ -639,17 +686,22 @@ export class InventoryModalUI {
           </div>
         `;
       }).join("");
+      const showGrid = p.statPoints > 0 || totalAlloc > 0;
       this.allocEl.innerHTML = `
-        <div class="stat-alloc-hdr">
-          <span>TIỀM NĂNG: <b style="color:${p.statPoints > 0 ? "#ffe066" : "#8b94b8"}">${p.statPoints}Đ</b></span>
+        <div class="stat-alloc-hdr" id="inv-alloc-toggle" style="cursor:pointer">
+          <span>✨ TIỀM NĂNG: <b style="color:${p.statPoints > 0 ? "#ffe066" : "#b8a382"}">${p.statPoints}Đ</b></span>
           ${
             totalAlloc > 0
               ? `<button class="px-btn sm warn respec-btn" id="btn-respec-stats" style="padding:1px 6px;font-size:12px">↺ Tẩy (100G)</button>`
-              : ""
+              : `<span style="color:#9e8968;font-size:12px">STR/VIT/AGI/CRT ▾</span>`
           }
         </div>
-        <div class="stat-alloc-grid-2x2">${rowsHtml}</div>
+        <div class="stat-alloc-grid-2x2${showGrid ? "" : " hidden"}">${rowsHtml}</div>
       `;
+      this.allocEl.querySelector("#inv-alloc-toggle")?.addEventListener("click", (ev) => {
+        if ((ev.target as HTMLElement).closest("#btn-respec-stats")) return;
+        this.allocEl?.querySelector(".stat-alloc-grid-2x2")?.classList.toggle("hidden");
+      });
       this.allocEl.querySelectorAll("[data-alloc]").forEach((el) => {
         el.addEventListener("click", () => {
           const key = (el as HTMLElement).dataset.alloc as StatAllocKey;
@@ -712,19 +764,20 @@ export class InventoryModalUI {
     };
 
     if (this.equipLeftEl && this.equipRightEl) {
-      this.equipLeftEl.innerHTML = (["helmet", "armor", "weapon"] as EquipSlot[]).map(renderEquipTile).join("");
-      this.equipRightEl.innerHTML = (["boots", "accessory"] as EquipSlot[]).map(renderEquipTile).join("");
+      this.equipLeftEl.innerHTML = (["helmet", "armor", "weapon", "boots"] as EquipSlot[]).map(renderEquipTile).join("");
+      this.equipRightEl.innerHTML = (["accessory"] as EquipSlot[]).map(renderEquipTile).join("");
     } else {
       this.equipEl.innerHTML = EQUIP_SLOTS.map(renderEquipTile).join("");
     }
 
     if (this.quickConsEl) {
       const quickItems = inv.bag.filter((b) => ITEMS[b.defId]?.category === "consumable").slice(0, 2);
+      const setsCount = inv.getActiveSetBonuses(p.classId).length;
       let qHtml = "";
       for (let i = 0; i < 2; i++) {
         const qIt = quickItems[i];
         if (!qIt) {
-          qHtml += `<div class="pd-slot quick-cons empty" title="Tiêu hao nhanh [${i + 1}]"><span class="pd-slot-tag">Dùng [${i + 1}]</span><span class="pd-slot-empty">—</span></div>`;
+          qHtml += `<div class="pd-slot quick-cons empty" title="Tiêu hao nhanh [${i + 1}]"><span class="pd-slot-tag">[${i + 1}]</span><span class="pd-slot-empty">—</span></div>`;
         } else {
           const qDef = ITEMS[qIt.defId];
           const col = RARITY_INFO[qDef.rarity].color;
@@ -738,6 +791,7 @@ export class InventoryModalUI {
           `;
         }
       }
+      qHtml += `<div class="pd-slot quick-cons empty inv-set-badge-slot" title="Hiệu ứng Bộ Trang Bị: ${setsCount}"><span class="pd-slot-tag">${setsCount > 0 ? `★${setsCount}` : "SET"}</span></div>`;
       this.quickConsEl.innerHTML = qHtml;
     }
 
@@ -761,7 +815,7 @@ export class InventoryModalUI {
     const toggleBtn = document.getElementById("btn-toggle-quicksell");
     if (toggleBtn) {
       toggleBtn.classList.toggle("active", this.quickSellMode);
-      toggleBtn.textContent = this.quickSellMode ? "✕ THOÁT BÁN" : "💰 BÁN NHANH";
+      toggleBtn.textContent = this.quickSellMode ? "Thoát bán" : "Bán nhanh";
     }
 
     const currentBagUids = new Set(inv.bag.map((b) => b.uid));

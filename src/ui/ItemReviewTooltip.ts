@@ -143,10 +143,6 @@ export class ItemReviewTooltip {
       }
 
       if (!target) return;
-      if (target.closest("#modal-inventory")) {
-        if (this.activeTargetEl) this.hide();
-        return;
-      }
       this.lastMouseX = ev.clientX;
       this.lastMouseY = ev.clientY;
       if (target !== this.activeTargetEl) {
@@ -220,7 +216,7 @@ export class ItemReviewTooltip {
           return;
         }
         const target = raw?.closest("[data-review-uid], [data-review-def]") as HTMLElement | null;
-        if (!target || target.dataset.reviewSource === "hud" || target.closest("#modal-inventory")) {
+        if (!target || target.dataset.reviewSource === "hud") {
           if (this.activeTargetEl) this.hide();
           return;
         }
