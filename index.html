@@ -37,43 +37,61 @@
       <!-- Left Vertical Stack: Hero Panel -> Co-op Party -> Guided Beginner Banner (Zero center screen occlusion) -->
       <div class="hud-left-stack">
         <!-- Top-Left Hero RPG Status Plate -->
-        <div class="hud-panel pixel-panel hud-top-left">
+        <div class="hud-panel pixel-panel hud-top-left mockup-bronze-panel">
           <div class="hud-plate-top">
             <div class="hud-avatar-frame">
-              <canvas id="hud-hero-avatar" width="36" height="36" aria-label="Chân dung anh hùng"></canvas>
-              <span id="hud-level-pill" class="hud-level-pill">LV.1</span>
+              <canvas id="hud-hero-avatar" width="52" height="52" aria-label="Chân dung anh hùng"></canvas>
             </div>
             <div class="hud-plate-bars">
               <div class="hud-hero-row">
-                <div id="hud-class-badge" class="hud-class-badge">Vệ Binh Lăng Kính · LV.1</div>
-                <div class="hud-hero-right">
-                  <div id="hud-weapon-mini" class="item-well hud-weapon-mini" title="Vũ khí đang trang bị">
-                    <canvas id="hud-weapon-mini-cv" width="24" height="24"></canvas>
-                  </div>
-                  <div id="hud-gold" class="hud-gold">30 G</div>
+                <div class="hud-hero-identity">
+                  <div id="hud-class-badge" class="hud-class-badge">Vệ Binh Lăng Kính</div>
+                  <span id="hud-level-pill" class="hud-level-pill">[Lv.1]</span>
+                </div>
+                <button id="hud-plate-toggle" class="hud-plate-toggle" type="button" aria-expanded="false" title="Mở rộng / Thu gọn thông tin khu vực & ví vàng">▾</button>
+              </div>
+              <div class="hud-bar-line">
+                <span class="hud-bar-tag">HP</span>
+                <div class="px-bar hp-bar">
+                  <div id="hud-hp-fill" class="px-bar-fill"></div>
+                  <span id="hud-hp-text" class="px-bar-lbl">155/155</span>
                 </div>
               </div>
-              <div class="px-bar hp-bar">
-                <div id="hud-hp-fill" class="px-bar-fill"></div>
-                <span id="hud-hp-text" class="px-bar-lbl">HP 155/155</span>
+              <div class="hud-bar-line">
+                <span class="hud-bar-tag">ST</span>
+                <div class="px-bar st-bar">
+                  <div id="hud-st-fill" class="px-bar-fill"></div>
+                  <span id="hud-st-text" class="px-bar-lbl">100</span>
+                </div>
               </div>
-              <div class="px-bar xp-bar">
-                <div id="hud-xp-fill" class="px-bar-fill"></div>
-                <span id="hud-xp-text" class="px-bar-lbl">XP 0/90</span>
+              <div class="hud-bar-line">
+                <span class="hud-bar-tag">XP</span>
+                <div class="px-bar xp-bar">
+                  <div id="hud-xp-fill" class="px-bar-fill"></div>
+                  <span id="hud-xp-text" class="px-bar-lbl">0/90</span>
+                </div>
               </div>
             </div>
           </div>
-          <div id="hud-session-badge" class="hud-session-badge">GUEST · KHÔNG LƯU VĨNH VIỄN</div>
           <div id="hud-downed-banner" class="hud-downed-banner hidden"></div>
-          <div class="hud-meta-row">
-            <span id="hud-biome">THỊ TRẤN KHỞI NGUYÊN (SAFE)</span>
-          </div>
-          <div class="hud-meta-row">
-            <span id="hud-restore">Màu: 5% · Trụ 1/9 · Bia Ký 0/8</span>
-          </div>
-          <div id="hud-goal-line" class="hud-goal-line">MỤC TIÊU · Đánh thức Trụ Sắc Màu 1/3 · [J]</div>
-          <div id="hud-status-line" class="hud-status-line"></div>
           <button id="hud-stat-pts-btn" class="hud-stat-pts-btn hidden" title="Nhấn [I] để cộng điểm tiềm năng!">✨ +0 ĐIỂM TIỀM NĂNG [I]</button>
+          <div id="hud-plate-extra" class="hud-plate-extra hidden">
+            <div class="hud-hero-extra-row">
+              <div id="hud-weapon-mini" class="item-well hud-weapon-mini" title="Vũ khí đang trang bị">
+                <canvas id="hud-weapon-mini-cv" width="24" height="24"></canvas>
+              </div>
+              <div id="hud-gold" class="hud-gold">30 G</div>
+              <div id="hud-session-badge" class="hud-session-badge">GUEST · KHÔNG LƯU VĨNH VIỄN</div>
+            </div>
+            <div class="hud-meta-row">
+              <span id="hud-biome">THỊ TRẤN KHỞI NGUYÊN (SAFE)</span>
+            </div>
+            <div class="hud-meta-row">
+              <span id="hud-restore">Màu: 5% · Trụ 1/9 · Bia Ký 0/8</span>
+            </div>
+            <div id="hud-goal-line" class="hud-goal-line">MỤC TIÊU · Đánh thức Trụ Sắc Màu 1/3 · [J]</div>
+            <div id="hud-status-line" class="hud-status-line"></div>
+          </div>
         </div>
 
         <!-- Co-op Party Box -->
@@ -98,52 +116,58 @@
         <div id="hud-boss-lock-tag" class="boss-lock-tag hidden">🔒 LÃNH ĐỊA PHONG ẤN — KHÔNG THỂ THOÁT</div>
       </div>
 
-      <!-- Top-Right 2-Row Pixel Action Dock + Minimap + Quest Tracker -->
+      <!-- Top-Right Circular Minimap + Region Banner + Collapsible Menu Drawer + Quest Tracker -->
       <div class="hud-top-right">
-        <div class="hud-toolbar">
-          <div class="hud-toolbar-row hud-toolbar-row-primary">
-            <button id="hud-btn-bag" class="hud-mini-btn hud-dock-btn" data-touch-target title="Túi đồ [I / B]">TÚI [I]</button>
-            <button id="hud-btn-map" class="hud-mini-btn hud-dock-btn" data-touch-target title="Bản đồ thế giới [M]">MAP [M]</button>
-            <button id="hud-btn-quest" class="hud-mini-btn hud-dock-btn" data-touch-target title="Nhiệm vụ & Biên Niên Sử [J]">SỔ [J]</button>
-            <button id="hud-btn-guild" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#5ef2ff;border-color:#5ef2ff" title="Bang Hội & Kho Bang [G]">G·BANG</button>
-            <button id="hud-btn-mail" class="hud-mini-btn hud-dock-btn hud-mail-btn hud-badge-btn" data-touch-target style="color:#ffd166;border-color:#ffd166" title="Hòm Thư & Nhận Thưởng [L]">THƯ [L]<span id="hud-mail-badge" class="hud-mail-badge hidden">0</span></button>
-            <button id="hud-btn-attendance" class="hud-mini-btn hud-dock-btn hud-badge-btn" data-touch-target style="color:#44ee88;border-color:#44ee88" title="Điểm Danh 7 Ngày UTC+7 [O]">Đ.DANH [O]<span id="hud-attendance-badge" class="hud-btn-badge hidden">!</span></button>
-            <button id="hud-btn-events" class="hud-mini-btn hud-dock-btn hud-badge-btn" data-touch-target style="color:#ff66c4;border-color:#ff66c4" title="Sự Kiện, Cửa Hàng &amp; Gift Code [N]">S.KIỆN [N]<span id="hud-events-badge" class="hud-btn-badge hidden">!</span></button>
-            <button id="hud-btn-gacha" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#ffe066;border-color:#ff99cc" title="Rương Gacha Theo Mùa [K]">K·GACHA</button>
-            <button id="hud-btn-coop" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#44ee88;border-color:#44ee88" title="Tổ Đội Co-op Online 2–4 Người [P]">COOP [P]</button>
+        <div class="hud-minimap-cluster">
+          <div class="hud-region-row">
+            <div id="hud-minimap-region" class="hud-minimap-region mockup-bronze-frame" title="Khu vực hiện tại">Thị Trấn Khởi Nguyên</div>
+            <button id="hud-btn-menu-toggle" class="hud-menu-toggle mockup-bronze-frame" type="button" aria-expanded="false" title="Mở thanh tính năng & hệ thống (Túi, Map, Sổ, Bang, Thư, Co-op, Cài đặt)">☰<span id="hud-menu-alert-dot" class="hud-menu-alert-dot hidden">!</span></button>
           </div>
-          <div class="hud-toolbar-row hud-toolbar-row-system">
-            <button id="hud-btn-hud" class="hud-mini-btn hud-sys-btn" data-touch-target title="Thu gọn / Hiện đầy đủ HUD chiến đấu [V]">HUD [V]</button>
-            <button id="hud-btn-fs" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật / Tắt Toàn màn hình [F11]">F11</button>
-            <button id="hud-btn-touch" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật/Tắt nút cảm ứng Mobile">📱</button>
-            <span id="hud-save-sync-state" class="hud-save-sync-state" role="status" aria-label="Chỉ lưu trong phiên" title="Chỉ lưu trong phiên">◇</span>
-            <button id="hud-btn-save" class="hud-mini-btn hud-sys-btn" data-touch-target title="Lưu tạm trong phiên Guest; đăng nhập để lưu vĩnh viễn">LƯU TẠM</button>
-            <button id="hud-btn-mute" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật/Tắt âm thanh">SFX</button>
-            <button id="hud-btn-wiki" class="hud-mini-btn hud-sys-btn" data-touch-target style="color:#5ef2ff;border-color:#5ef2ff" title="Mở Bách Khoa Toàn Thư PIXTEL Wiki trong tab mới">? WIKI</button>
-            <button id="hud-btn-help" class="hud-mini-btn hud-sys-btn" data-touch-target style="color:#ffe066;border-color:#ffe066" title="Cẩm Nang Tân Thủ, Combo & 9 Nguyên Tố [H / F1]">HDẪN [H]</button>
-            <button id="hud-btn-pause" class="hud-mini-btn hud-sys-btn" data-touch-target title="Tạm dừng [ESC]">ESC</button>
+          <div id="hud-toolbar" class="hud-toolbar mockup-bronze-panel is-collapsed">
+            <div class="hud-toolbar-row hud-toolbar-row-primary">
+              <button id="hud-btn-bag" class="hud-mini-btn hud-dock-btn" data-touch-target title="Túi đồ [I / B]">TÚI [I]</button>
+              <button id="hud-btn-map" class="hud-mini-btn hud-dock-btn" data-touch-target title="Bản đồ thế giới [M]">MAP [M]</button>
+              <button id="hud-btn-quest" class="hud-mini-btn hud-dock-btn" data-touch-target title="Nhiệm vụ & Biên Niên Sử [J]">SỔ [J]</button>
+              <button id="hud-btn-guild" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#5ef2ff;border-color:#5ef2ff" title="Bang Hội & Kho Bang [G]">G·BANG</button>
+              <button id="hud-btn-mail" class="hud-mini-btn hud-dock-btn hud-mail-btn hud-badge-btn" data-touch-target style="color:#ffd166;border-color:#ffd166" title="Hòm Thư & Nhận Thưởng [L]">THƯ [L]<span id="hud-mail-badge" class="hud-mail-badge hidden">0</span></button>
+              <button id="hud-btn-attendance" class="hud-mini-btn hud-dock-btn hud-badge-btn" data-touch-target style="color:#44ee88;border-color:#44ee88" title="Điểm Danh 7 Ngày UTC+7 [O]">Đ.DANH [O]<span id="hud-attendance-badge" class="hud-btn-badge hidden">!</span></button>
+              <button id="hud-btn-events" class="hud-mini-btn hud-dock-btn hud-badge-btn" data-touch-target style="color:#ff66c4;border-color:#ff66c4" title="Sự Kiện, Cửa Hàng &amp; Gift Code [N]">S.KIỆN [N]<span id="hud-events-badge" class="hud-btn-badge hidden">!</span></button>
+              <button id="hud-btn-gacha" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#ffe066;border-color:#ff99cc" title="Rương Gacha Theo Mùa [K]">K·GACHA</button>
+              <button id="hud-btn-coop" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#44ee88;border-color:#44ee88" title="Tổ Đội Co-op Online 2–4 Người [P]">COOP [P]</button>
+            </div>
+            <div class="hud-toolbar-row hud-toolbar-row-system">
+              <button id="hud-btn-hud" class="hud-mini-btn hud-sys-btn" data-touch-target title="Thu gọn / Hiện đầy đủ HUD chiến đấu [V]">HUD [V]</button>
+              <button id="hud-btn-fs" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật / Tắt Toàn màn hình [F11]">F11</button>
+              <button id="hud-btn-touch" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật/Tắt nút cảm ứng Mobile">📱</button>
+              <span id="hud-save-sync-state" class="hud-save-sync-state" role="status" aria-label="Chỉ lưu trong phiên" title="Chỉ lưu trong phiên">◇</span>
+              <button id="hud-btn-save" class="hud-mini-btn hud-sys-btn" data-touch-target title="Lưu tạm trong phiên Guest; đăng nhập để lưu vĩnh viễn">LƯU TẠM</button>
+              <button id="hud-btn-mute" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật/Tắt âm thanh">SFX</button>
+              <button id="hud-btn-wiki" class="hud-mini-btn hud-sys-btn" data-touch-target style="color:#5ef2ff;border-color:#5ef2ff" title="Mở Bách Khoa Toàn Thư PIXTEL Wiki trong tab mới">? WIKI</button>
+              <button id="hud-btn-help" class="hud-mini-btn hud-sys-btn" data-touch-target style="color:#ffe066;border-color:#ffe066" title="Cẩm Nang Tân Thủ, Combo & 9 Nguyên Tố [H / F1]">HDẪN [H]</button>
+              <button id="hud-btn-pause" class="hud-mini-btn hud-sys-btn" data-touch-target title="Tạm dừng [ESC]">ESC</button>
+            </div>
+          </div>
+          <div id="hud-perf-overlay" class="hud-panel hud-perf-overlay hidden" aria-live="off"></div>
+          <div id="hud-minimap-wrap" class="minimap-wrap pixel-panel" title="Nhấn để mở Bản Đồ Thế Giới [M]">
+            <div class="minimap-bezel">
+              <span class="minimap-dir mm-n" aria-hidden="true">N</span>
+              <span class="minimap-dir mm-e" aria-hidden="true">E</span>
+              <span class="minimap-dir mm-s" aria-hidden="true">S</span>
+              <span class="minimap-dir mm-w" aria-hidden="true">W</span>
+              <canvas id="minimap-canvas" width="124" height="124"></canvas>
+            </div>
+            <div id="hud-minimap-tag" class="minimap-tag">BẢN ĐỒ [M]</div>
           </div>
         </div>
-        <div id="hud-perf-overlay" class="hud-panel hud-perf-overlay hidden" aria-live="off"></div>
-        <div id="hud-minimap-wrap" class="minimap-wrap pixel-panel" title="Nhấn để mở Bản Đồ Thế Giới [M]">
-          <div class="minimap-bezel">
-            <span class="minimap-dir mm-n" aria-hidden="true">N</span>
-            <span class="minimap-dir mm-e" aria-hidden="true">E</span>
-            <span class="minimap-dir mm-s" aria-hidden="true">S</span>
-            <span class="minimap-dir mm-w" aria-hidden="true">W</span>
-            <canvas id="minimap-canvas" width="108" height="108"></canvas>
-          </div>
-          <div id="hud-minimap-tag" class="minimap-tag">BẢN ĐỒ [M]</div>
+        <div class="hud-panel quest-tracker mockup-bronze-panel">
+          <div class="qt-hdr" title="Nhấn để mở Sổ Nhiệm Vụ & Biên Niên Sử [J]">NHIỆM VỤ [J]</div>
+          <div id="hud-quest-list"></div>
         </div>
         <button id="hud-objective-guide" class="hud-panel objective-guide hidden" title="Nhấn để mở Bản Đồ Thế Giới [M]">
           <span id="hud-guide-arrow" class="guide-arrow" aria-hidden="true">➤</span>
           <span class="guide-copy"><b>ĐÍCH TIẾP THEO</b><span id="hud-guide-label"></span></span>
           <span id="hud-guide-distance" class="guide-distance"></span>
         </button>
-        <div class="hud-panel quest-tracker">
-          <div class="qt-hdr" title="Nhấn để mở Sổ Nhiệm Vụ & Biên Niên Sử [J]">NHIỆM VỤ & HỒI KÝ [J]</div>
-          <div id="hud-quest-list"></div>
-        </div>
       </div>
 
       <!-- Toast Notifications -->
@@ -177,71 +201,80 @@
       <!-- [F] World Interact Prompt -->
       <button id="interact-prompt" class="interact-prompt hidden">[F] Tương tác</button>
 
-      <!-- Bottom Backpack, Pixel Skill Icons & Smart Consumable Hotbar -->
+      <!-- Bottom 2-Row Carved Bronze Buff Strip + Skill & Quick-Slot Hotbar -->
       <div id="hud-skill-tooltip" class="hud-skill-tooltip hidden"></div>
       <div class="hud-bottom-bar">
-        <button id="slot-bag" class="skill-slot icon-skill-slot bag-slot" type="button" data-hud-tip="bag" aria-label="Túi Đồ & Trang Bị [I]">
-          <span class="key-cap">I</span>
-          <span id="bag-slot-pts" class="bag-pts-pill hidden">+0</span>
-          <canvas id="bag-slot-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <span id="bag-slot-count" class="cons-qty">0/40</span>
-        </button>
-        <button id="slot-gacha" class="skill-slot icon-skill-slot gacha-slot" type="button" data-hud-tip="gacha" aria-label="Rương Gacha Mùa [K]">
-          <span class="key-cap">K</span>
-          <canvas id="gacha-slot-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <span id="gacha-slot-count" class="cons-qty">0 CHÌA</span>
-        </button>
-        <div class="hotbar-sep bag-sep"></div>
-        <div id="slot-skill-lmb" class="skill-slot icon-skill-slot" data-hud-tip="lmb" aria-label="Đòn Đánh Thường & Tụ Lực [LMB]">
-          <span class="key-cap">LMB</span>
-          <canvas id="skill-lmb-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <span id="skill-lmb-sub" class="skill-badge hidden"></span>
+        <div class="hud-mini-row">
+          <div id="hud-buff-strip" class="hud-buff-strip" aria-label="Hiệu ứng đang kích hoạt">
+            <div class="hud-buff-sq" data-buff-idx="0"></div>
+            <div class="hud-buff-sq" data-buff-idx="1"></div>
+            <div class="hud-buff-sq" data-buff-idx="2"></div>
+            <div class="hud-buff-sq" data-buff-idx="3"></div>
+          </div>
+          <button id="slot-bag" class="skill-slot icon-skill-slot bag-slot hud-mini-sq" type="button" data-hud-tip="bag" aria-label="Túi Đồ & Trang Bị [I]">
+            <span class="key-cap">I</span>
+            <span id="bag-slot-pts" class="bag-pts-pill hidden">+0</span>
+            <canvas id="bag-slot-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <span id="bag-slot-count" class="cons-qty">0/40</span>
+          </button>
+          <button id="slot-gacha" class="skill-slot icon-skill-slot gacha-slot hud-mini-sq" type="button" data-hud-tip="gacha" aria-label="Rương Gacha Mùa [K]">
+            <span class="key-cap">K</span>
+            <canvas id="gacha-slot-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <span id="gacha-slot-count" class="cons-qty">0 CHÌA</span>
+          </button>
+          <div id="slot-dash" class="skill-slot icon-skill-slot hud-mini-sq" data-hud-tip="dash" aria-label="Chroma Dash [Space]">
+            <span class="key-cap">SPACE</span>
+            <div id="skill-dash-veil" class="skill-cd-veil"></div>
+            <canvas id="skill-dash-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <span id="skill-dash-cd" class="skill-badge hidden"></span>
+          </div>
         </div>
-        <div id="slot-skill-e" class="skill-slot icon-skill-slot" data-hud-tip="skill" aria-label="Kỹ Năng Vũ Khí [E]">
-          <span class="key-cap">E</span>
-          <div id="skill-e-veil" class="skill-cd-veil"></div>
-          <canvas id="skill-e-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <canvas id="skill-e-lock" class="skill-lock-icon hidden" width="16" height="16"></canvas>
-          <span id="skill-e-cd" class="skill-badge hidden"></span>
+        <div class="hud-main-hotbar-row">
+          <button id="slot-c1" class="skill-slot cons-slot">
+            <span class="key-cap">[1]</span>
+            <span id="c1-tier" class="cons-tier">T1</span>
+            <canvas id="c1-icon" class="hotbar-icon" width="32" height="32"></canvas>
+            <span id="c1-qty" class="cons-qty">x5</span>
+          </button>
+          <button id="slot-c2" class="skill-slot cons-slot">
+            <span class="key-cap">[2]</span>
+            <span id="c2-tier" class="cons-tier">T1</span>
+            <canvas id="c2-icon" class="hotbar-icon" width="32" height="32"></canvas>
+            <span id="c2-qty" class="cons-qty">x2</span>
+          </button>
+          <button id="slot-c3" class="skill-slot cons-slot">
+            <span class="key-cap">[3]</span>
+            <span id="c3-tier" class="cons-tier">T2</span>
+            <canvas id="c3-icon" class="hotbar-icon" width="32" height="32"></canvas>
+            <span id="c3-qty" class="cons-qty">x1</span>
+          </button>
+          <button id="slot-c4" class="skill-slot cons-slot">
+            <span class="key-cap">[4]</span>
+            <span id="c4-tier" class="cons-tier">T3</span>
+            <canvas id="c4-icon" class="hotbar-icon" width="32" height="32"></canvas>
+            <span id="c4-qty" class="cons-qty">x1</span>
+          </button>
+          <div id="slot-skill-e" class="skill-slot icon-skill-slot" data-hud-tip="skill" aria-label="Kỹ Năng Vũ Khí [E]">
+            <span class="key-cap">[E]</span>
+            <div id="skill-e-veil" class="skill-cd-veil"></div>
+            <canvas id="skill-e-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <canvas id="skill-e-lock" class="skill-lock-icon hidden" width="16" height="16"></canvas>
+            <span id="skill-e-cd" class="skill-badge hidden"></span>
+          </div>
+          <div id="slot-skill-q" class="skill-slot icon-skill-slot" data-hud-tip="ult" aria-label="Tuyệt Kỹ [Q]">
+            <span class="key-cap">[Q]</span>
+            <div id="skill-q-gauge" class="skill-ult-gauge"></div>
+            <canvas id="skill-q-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <canvas id="skill-q-lock" class="skill-lock-icon hidden" width="16" height="16"></canvas>
+            <span id="skill-q-cd" class="skill-badge">0%</span>
+          </div>
+          <div id="slot-skill-lmb" class="skill-slot icon-skill-slot hud-auto-circle-slot" data-hud-tip="lmb" aria-label="Đòn Đánh Thường & Tụ Lực [LMB]">
+            <span class="hud-auto-label">AUTO</span>
+            <span class="key-cap">LMB</span>
+            <canvas id="skill-lmb-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <span id="skill-lmb-sub" class="skill-badge hidden"></span>
+          </div>
         </div>
-        <div id="slot-skill-q" class="skill-slot icon-skill-slot" data-hud-tip="ult" aria-label="Tuyệt Kỹ [Q]">
-          <span class="key-cap">Q</span>
-          <div id="skill-q-gauge" class="skill-ult-gauge"></div>
-          <canvas id="skill-q-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <canvas id="skill-q-lock" class="skill-lock-icon hidden" width="16" height="16"></canvas>
-          <span id="skill-q-cd" class="skill-badge">0%</span>
-        </div>
-        <div id="slot-dash" class="skill-slot icon-skill-slot" data-hud-tip="dash" aria-label="Chroma Dash [Space]">
-          <span class="key-cap">SPACE</span>
-          <div id="skill-dash-veil" class="skill-cd-veil"></div>
-          <canvas id="skill-dash-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <span id="skill-dash-cd" class="skill-badge hidden"></span>
-        </div>
-        <div class="hotbar-sep"></div>
-        <button id="slot-c1" class="skill-slot cons-slot">
-          <span class="key-cap">1</span>
-          <span id="c1-tier" class="cons-tier">T1</span>
-          <canvas id="c1-icon" class="hotbar-icon" width="32" height="32"></canvas>
-          <span id="c1-qty" class="cons-qty">x5</span>
-        </button>
-        <button id="slot-c2" class="skill-slot cons-slot">
-          <span class="key-cap">2</span>
-          <span id="c2-tier" class="cons-tier">T1</span>
-          <canvas id="c2-icon" class="hotbar-icon" width="32" height="32"></canvas>
-          <span id="c2-qty" class="cons-qty">x2</span>
-        </button>
-        <button id="slot-c3" class="skill-slot cons-slot">
-          <span class="key-cap">3</span>
-          <span id="c3-tier" class="cons-tier">T2</span>
-          <canvas id="c3-icon" class="hotbar-icon" width="32" height="32"></canvas>
-          <span id="c3-qty" class="cons-qty">x1</span>
-        </button>
-        <button id="slot-c4" class="skill-slot cons-slot">
-          <span class="key-cap">4</span>
-          <span id="c4-tier" class="cons-tier">T3</span>
-          <canvas id="c4-icon" class="hotbar-icon" width="32" height="32"></canvas>
-          <span id="c4-qty" class="cons-qty">x1</span>
-        </button>
       </div>
     </div>
 
