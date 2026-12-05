@@ -9129,3 +9129,241 @@ body #screen-loading.overlay-screen {
     font-size: 12px;
   }
 }
+
+/* =========================================================================
+   ROUND 2 DESKTOP LOGIN MOCKUP OVERRIDES (1_login.png 355x165 -> 4x 1420x660)
+   ========================================================================= */
+@media (min-width: 961px) and (min-height: 541px) {
+  body #screen-login {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+    background: #060910;
+    overflow: hidden;
+  }
+
+  body #screen-login .ob-stage-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: calc(100vh * (355 / 165));
+    max-height: calc(100vw * (165 / 355));
+    aspect-ratio: 355 / 165;
+    flex-shrink: 0;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #191a1d var(--ui-login-bg) 0 0 / 100% 100% no-repeat;
+    image-rendering: pixelated;
+    overflow: hidden;
+  }
+
+  #screen-login #login-bg-canvas,
+  #screen-login #login-pixtel-logo {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #screen-login .ob-login-ui,
+  #screen-login .ob-login-center-stack,
+  #screen-login .ob-login-card,
+  #screen-login .ob-login-sub-row,
+  #screen-login .ob-login-bottom {
+    position: static;
+    display: block;
+    width: auto;
+    padding: 0;
+    margin: 0;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  #screen-login .ob-login-top-bar {
+    position: absolute;
+    top: 10px;
+    left: 16px;
+    right: 16px;
+    z-index: 10;
+    display: flex;
+    opacity: 0;
+    transition: opacity 0.14s ease;
+  }
+
+  #screen-login .ob-stage-shell:hover .ob-login-top-bar,
+  #screen-login .ob-login-top-bar:focus-within {
+    opacity: 0.96;
+  }
+
+  #screen-login #login-invite-banner,
+  #screen-login #login-room-invite:not(.hidden) {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 12;
+  }
+
+  #screen-login #login-inp-account,
+  #screen-login #login-inp-account.pixel-inset {
+    position: absolute;
+    left: 33.5211%;
+    top: 52.1212%;
+    width: 32.9577%;
+    height: 7.8788%;
+    min-height: 0;
+    padding: 0 12px;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    font-size: 14px;
+    color: #efe9db !important;
+    z-index: 5;
+  }
+
+  #screen-login #login-inp-password,
+  #screen-login #login-inp-password.pixel-inset {
+    position: absolute;
+    left: 33.5211%;
+    top: 60.6061%;
+    width: 32.9577%;
+    height: 7.8788%;
+    min-height: 0;
+    padding: 0 12px;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    font-size: 14px;
+    color: #efe9db !important;
+    z-index: 5;
+  }
+
+  #screen-login .ob-login-input::placeholder {
+    color: #b7a180;
+  }
+
+  #screen-login .ob-login-input:focus {
+    box-shadow: inset 0 0 0 2px rgba(242, 201, 107, 0.72) !important;
+    background: rgba(52, 36, 22, 0.42) !important;
+  }
+
+  #screen-login #login-room-code-wrap:not(.hidden) {
+    position: absolute;
+    left: 33.5211%;
+    top: 43%;
+    width: 32.9577%;
+    z-index: 12;
+  }
+
+  #screen-login #login-inline-error:not(.hidden) {
+    position: absolute;
+    left: 33.5211%;
+    top: 42%;
+    width: 32.9577%;
+    z-index: 12;
+  }
+
+  #screen-login #btn-login-play,
+  #screen-login #btn-login-play.cta-start.mockup-gold-btn {
+    position: absolute;
+    left: 33.5211%;
+    top: 71.5152%;
+    width: 32.9577%;
+    height: 10.3030%;
+    min-height: 0;
+    padding: 0;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    color: #1f1306 !important;
+    z-index: 5;
+  }
+
+  #screen-login #btn-login-play.cta-start.mockup-gold-btn:hover:not(:disabled) {
+    background: rgba(255, 245, 170, 0.14) !important;
+    box-shadow: inset 0 0 0 2px #fff2a6 !important;
+  }
+
+  #screen-login #btn-login-register {
+    position: absolute;
+    left: 33.5211%;
+    top: 85.4545%;
+    width: 12.1127%;
+    height: 7.2727%;
+    min-height: 0;
+    padding: 0;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    font-size: 12px;
+    color: #efe5d1 !important;
+    z-index: 5;
+  }
+
+  #screen-login #btn-login-forgot {
+    position: absolute;
+    left: 46.7606%;
+    top: 85.4545%;
+    width: 17.4648%;
+    height: 7.2727%;
+    min-height: 0;
+    padding: 0;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    font-size: 12px;
+    color: #efe5d1 !important;
+    z-index: 5;
+  }
+
+  #screen-login #btn-login-register:hover,
+  #screen-login #btn-login-forgot:hover {
+    color: #ffe28a !important;
+  }
+
+  #screen-login #btn-login-switch-account:not(.hidden) {
+    position: absolute;
+    left: 65%;
+    top: 85.4545%;
+    z-index: 8;
+  }
+
+  #screen-login .ob-bottom-left-meta {
+    position: absolute;
+    left: 1.6901%;
+    bottom: 2.4242%;
+    gap: 2px;
+    z-index: 5;
+  }
+
+  #screen-login .ob-server-ribbon {
+    background: transparent !important;
+    border: none !important;
+    padding: 0;
+    min-height: 0;
+    font-size: 14px;
+  }
+
+  #screen-login #login-server-hint {
+    opacity: 0;
+  }
+
+  #screen-login .ob-server-ribbon:hover #login-server-hint {
+    opacity: 1;
+  }
+
+  #screen-login .ob-bottom-right {
+    position: absolute;
+    right: 1.6901%;
+    bottom: 2.4242%;
+    z-index: 5;
+  }
+
+  #screen-login .ob-version-tag {
+    font-size: 14px;
+  }
+}
