@@ -20,8 +20,10 @@ export const SOOT = hex("#110c16"), SOOT2 = hex("#1c1522");
  */
 export function zigzag(R, x0, y0, x1, y1, jag = 0.32, forks = 0.35, w = 1, depth = 0) {
   const out = { paths: [] }, L = Math.hypot(x1 - x0, y1 - y0);
-  let pts = [[x0, y0], [x1, y1]], off = L * jag;
-  while (pts.length < 2 + L / 3) {
+  if (!Number.isFinite(L) || L <= 0) return out;
+  const maxPts = Math.min(256, 2 + L / 3);
+  let pts = [[x0, y0], [x1, y1]], off = L * jag, iter = 0;
+  while (pts.length < maxPts && iter++ < 10) {
     const nxt = [pts[0]];
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, ay] = pts[i], [bx, by] = pts[i + 1], l = Math.hypot(bx - ax, by - ay) || 1, o = R.range(-off, off);

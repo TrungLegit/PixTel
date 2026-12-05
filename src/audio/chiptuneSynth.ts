@@ -352,19 +352,23 @@ export class ChiptuneSynth {
   }
 
   private _bindMobileAutoUnlock() {
-    if (this.domBound || typeof window === "undefined" || typeof document === "undefined") return;
+    if (this.domBound) return;
     this.domBound = true;
     const unlockHandler = () => {
       this.unlock();
     };
-    window.addEventListener("pointerdown", unlockHandler, { passive: true });
-    window.addEventListener("touchstart", unlockHandler, { passive: true });
-    window.addEventListener("keydown", unlockHandler, { passive: true });
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && this.ctx && this.ctx.state === "suspended") {
-        this.ctx.resume().catch(() => {});
-      }
-    });
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("pointerdown", unlockHandler, { passive: true });
+      window.addEventListener("touchstart", unlockHandler, { passive: true });
+      window.addEventListener("keydown", unlockHandler, { passive: true });
+    }
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+      });
+    }
   }
 
   unlock() {
@@ -589,21 +593,31 @@ export class ChiptuneSynth {
     dest?: AudioNode
   ): boolean {
     if (this.muted || !this.ctx || !this.master) return false;
-    const dur = buf.duration / Math.max(0.25, rate);
-    if (!this._acquireVoice(dur + delay)) return false;
+    const safeRate = Number.isFinite(rate) ? Math.max(0.25, Math.min(4.0, rate)) : 1.0;
+    const safeDelay = Number.isFinite(delay) ? Math.max(0, delay) : 0;
+    const safeVol = Number.isFinite(vol) ? Math.max(0.001, Math.min(2.0, vol)) : 0.72;
+    const bufDur = Number.isFinite(buf?.duration) ? Math.max(0.01, buf.duration) : 0.1;
+    const dur = bufDur / safeRate;
+    if (!this._acquireVoice(dur + safeDelay)) return false;
 
-    const t0 = this.ctx.currentTime + delay;
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-    if (src.playbackRate) {
-      src.playbackRate.value = rate;
+    const now = this.ctx.currentTime;
+    if (!Number.isFinite(now)) return false;
+    const t0 = now + safeDelay;
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      if (src.playbackRate) {
+        src.playbackRate.value = safeRate;
+      }
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(safeVol, t0);
+      src.connect(g);
+      g.connect(dest ?? this.master);
+      src.start(t0);
+      return true;
+    } catch {
+      return false;
     }
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, t0);
-    src.connect(g);
-    g.connect(dest ?? this.master);
-    src.start(t0);
-    return true;
   }
 
   /**
@@ -654,23 +668,33 @@ export class ChiptuneSynth {
     dest?: AudioNode
   ) {
     if (this.muted || this.volume <= 0 || !this.ctx || !this.master) return;
-    if (!this._acquireVoice(dur + delay)) return;
-    const t0 = this.ctx.currentTime + delay;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = type;
-    const fStart = Math.max(28, freq);
-    const fEnd = Math.max(28, endFreq);
-    osc.frequency.setValueAtTime(fStart, t0);
-    if (fEnd !== fStart) {
-      osc.frequency.exponentialRampToValueAtTime(fEnd, t0 + dur);
+    if (!Number.isFinite(freq) || !Number.isFinite(dur) || dur <= 0) return;
+    const safeDur = Math.max(0.01, Math.min(10, dur));
+    const safeDelay = Number.isFinite(delay) ? Math.max(0, delay) : 0;
+    const safeVol = Number.isFinite(vol) ? Math.max(0.001, Math.min(2, vol)) : 0.15;
+    const now = this.ctx.currentTime;
+    if (!Number.isFinite(now)) return;
+    if (!this._acquireVoice(safeDur + safeDelay)) return;
+    const t0 = now + safeDelay;
+    const fStart = Math.max(28, Math.min(20000, freq));
+    const fEnd = Number.isFinite(endFreq) ? Math.max(28, Math.min(20000, endFreq)) : fStart;
+    try {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(fStart, t0);
+      if (fEnd !== fStart) {
+        osc.frequency.exponentialRampToValueAtTime(fEnd, t0 + safeDur);
+      }
+      g.gain.setValueAtTime(safeVol, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + safeDur);
+      osc.connect(g);
+      g.connect(dest ?? this.master);
+      osc.start(t0);
+      osc.stop(t0 + safeDur + 0.01);
+    } catch {
+      // Ignore transient WebAudio scheduling errors
     }
-    g.gain.setValueAtTime(vol, t0);
-    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    osc.connect(g);
-    g.connect(dest ?? this.master);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.01);
   }
 
   private noise(
@@ -683,29 +707,40 @@ export class ChiptuneSynth {
     dest?: AudioNode
   ) {
     if (this.muted || this.volume <= 0 || !this.ctx || !this.master) return;
-    if (!this._acquireVoice(dur + delay)) return;
+    if (!Number.isFinite(dur) || dur <= 0) return;
+    const safeDur = Math.max(0.01, Math.min(10, dur));
+    const safeDelay = Number.isFinite(delay) ? Math.max(0, delay) : 0;
+    const safeVol = Number.isFinite(vol) ? Math.max(0.001, Math.min(2, vol)) : 0.15;
+    const safeFilterFreq = Number.isFinite(filterFreq) ? Math.max(60, Math.min(20000, filterFreq)) : 1800;
+    const now = this.ctx.currentTime;
+    if (!Number.isFinite(now)) return;
+    if (!this._acquireVoice(safeDur + safeDelay)) return;
     if (!this.whiteNoiseBuf || !this.lfsrNoiseBuf) {
       this._initSharedNoiseBuffers();
     }
     const buf = metallic ? this.lfsrNoiseBuf : this.whiteNoiseBuf;
     if (!buf) return;
 
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = dur > buf.duration;
-    const flt = this.ctx.createBiquadFilter();
-    flt.type = filterType;
-    flt.frequency.value = Math.max(60, filterFreq);
-    const g = this.ctx.createGain();
-    const t0 = this.ctx.currentTime + delay;
-    g.gain.setValueAtTime(vol, t0);
-    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    src.connect(flt);
-    flt.connect(g);
-    g.connect(dest ?? this.master);
-    const offset = Math.random() * Math.max(0, buf.duration - Math.min(dur, buf.duration));
-    src.start(t0, offset);
-    src.stop(t0 + dur + 0.01);
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = safeDur > buf.duration;
+      const flt = this.ctx.createBiquadFilter();
+      flt.type = filterType;
+      flt.frequency.value = safeFilterFreq;
+      const g = this.ctx.createGain();
+      const t0 = now + safeDelay;
+      g.gain.setValueAtTime(safeVol, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + safeDur);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(dest ?? this.master);
+      const offset = Math.random() * Math.max(0, buf.duration - Math.min(safeDur, buf.duration));
+      src.start(t0, offset);
+      src.stop(t0 + safeDur + 0.01);
+    } catch {
+      // Ignore transient WebAudio scheduling errors
+    }
   }
 
   // ============================================================================

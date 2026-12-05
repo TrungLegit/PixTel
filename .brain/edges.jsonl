@@ -19,6 +19,7 @@
 {"created": "2026-12-04T08:34:26.761936+00:00", "dst": "file:tests/phase3Tests.ts", "note": "", "schema_version": 1, "src": "bug:20261204083426-fifo-queue-for-concurrent", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:26.349200+00:00", "dst": "file:server/tradeService.ts", "note": "", "schema_version": 1, "src": "bug:20261204083426-memorytradestore-external-savebridge-compensating", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:26.349200+00:00", "dst": "file:tests/phase3Tests.ts", "note": "", "schema_version": 1, "src": "bug:20261204083426-memorytradestore-external-savebridge-compensating", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T17:42:03.857613+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "bug:20261205174203-fix-midcombat-rafwebaudiovfxmodal-freeze", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:49.304532+00:00", "dst": "file:src/engine/game.js", "note": "", "schema_version": 1, "src": "decision:20261125032449-hybrid-pixelfx-rendering", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:49.304532+00:00", "dst": "file:src/vfx/vfxManager.js", "note": "", "schema_version": 1, "src": "decision:20261125032449-hybrid-pixelfx-rendering", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:28.826831+00:00", "dst": "decision:20261125032449-hybrid-pixelfx-rendering", "note": "", "schema_version": 1, "src": "decision:20261125042128-pixtel-v2-openworld-vite", "type": "supersedes", "weight": 1.0}
@@ -189,7 +190,7 @@
 {"created": "2026-12-01T06:13:40.586291+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:30:28.472899+00:00", "dst": "file:src/data/hiddenItems.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T12:59:55.807243+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
-{"created": "2026-12-04T15:55:49.358149+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T17:42:03.461786+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:01:05.167417+00:00", "dst": "file:src/graphics/tileRenderer.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T01:58:52.453543+00:00", "dst": "file:src/systems/cameraSettings.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:05:51.749179+00:00", "dst": "file:src/systems/saveSystem.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -446,9 +447,10 @@
 {"created": "2026-11-25T07:19:01.796190+00:00", "dst": "file:src/graphics/codixelAtlas.ts", "note": "", "schema_version": 1, "src": "file:src/assets/codixel-paperdoll.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:19.770068+00:00", "dst": "file:src/assets/codixel-paperdoll.json", "note": "", "schema_version": 1, "src": "file:src/assets/codixel-paperdoll.png", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:19.869970+00:00", "dst": "file:src/assets/core16-items.json", "note": "", "schema_version": 1, "src": "file:src/assets/core16-items.png", "type": "relates_to", "weight": 1.0}
-{"created": "2026-12-04T15:55:54.831654+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/audio/bgmSequencer.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T17:42:02.088167+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/audio/bgmSequencer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:30.070928+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:src/audio/chiptuneSynth.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-11-29T14:18:22.386611+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:src/audio/chiptuneSynth.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T17:42:01.693721+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/audio/chiptuneSynth.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:30:28.005224+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "file:src/audio/chiptuneSynth.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T05:53:32.316351+00:00", "dst": "file:src/ui/InventoryModal.ts", "note": "", "schema_version": 1, "src": "file:src/audio/chiptuneSynth.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:24.309317+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/config/api.ts", "type": "relates_to", "weight": 1.0}
@@ -622,7 +624,7 @@
 {"created": "2026-11-26T15:26:14.101389+00:00", "dst": "file:src/utils/playerName.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/font.js", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
-{"created": "2026-11-25T08:04:55.860516+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T17:41:57.296465+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/entities.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/interactables.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T08:27:14.516373+00:00", "dst": "file:src/world/spawner.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "depends_on", "weight": 1.0}
@@ -742,6 +744,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/ui/WorldMapModal.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T10:25:47.773248+00:00", "dst": "file:src/ui/liveOpsController.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T08:34:40.949249+00:00", "dst": "file:src/ui/tradeGuildController.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T17:41:57.696090+00:00", "dst": "file:src/utils/modalErrorRecovery.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T14:46:03.824453+00:00", "dst": "file:style.css", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-29T14:16:29.105926+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:24.753232+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:src/net/accountClient.ts", "type": "relates_to", "weight": 1.0}
@@ -817,7 +820,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/systems/combat.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/weaponSkills.ts", "note": "", "schema_version": 1, "src": "file:src/systems/combat.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/worldConfig.ts", "note": "", "schema_version": 1, "src": "file:src/systems/combat.ts", "type": "imports", "weight": 1.0}
-{"created": "2026-11-25T06:00:50.867867+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/systems/combat.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T17:41:58.564063+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/systems/combat.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/graphics/colorRestoration.ts", "note": "", "schema_version": 1, "src": "file:src/systems/combat.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T12:15:54.123718+00:00", "dst": "file:src/graphics/enemyAtlas.ts", "note": "", "schema_version": 1, "src": "file:src/systems/combat.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/graphics/paperDoll.ts", "note": "", "schema_version": 1, "src": "file:src/systems/combat.ts", "type": "imports", "weight": 1.0}
@@ -1135,6 +1138,7 @@
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/sprites/spriteGen.js", "note": "", "schema_version": 1, "src": "file:src/ui/uiManager.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/ui/uiManager.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/vfxManager.js", "note": "", "schema_version": 1, "src": "file:src/ui/uiManager.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T17:41:58.062895+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:src/utils/modalErrorRecovery.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T15:26:07.047288+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:src/utils/playerName.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T11:04:15.206448+00:00", "dst": "file:src/utils/playerName.ts", "note": "", "schema_version": 1, "src": "file:src/utils/randomHeroNames.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:30:58.232051+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:src/utils/typography.ts", "type": "relates_to", "weight": 1.0}
@@ -1172,6 +1176,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/color.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/painter.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/font.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/painter.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/math.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/painter.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T17:41:59.339167+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/painter.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/math.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/particles.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T06:54:23.205677+00:00", "dst": "file:src/graphics/pixelfxHeroModels.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/rig.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/actor.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/rig.js", "type": "imports", "weight": 1.0}
@@ -1210,6 +1215,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/ice/ice-shatter.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/ice/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/ice/ice-shatter.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/impacts/_lib.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T17:42:00.891859+00:00", "dst": "file:src/vfx/pixelfx/core/painter.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/impacts/_lib.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/impacts/bullet-impact.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/impacts/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/impacts/bullet-impact.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/impacts/crit-hit.js", "type": "imports", "weight": 1.0}
@@ -1222,9 +1228,11 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/impacts/shield-block.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/impacts/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/impacts/shield-block.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/lightning/_lib.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T17:42:00.115209+00:00", "dst": "file:src/vfx/pixelfx/core/painter.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/lightning/_lib.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/lightning/zap-hit.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/lightning/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/lightning/zap-hit.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/melee/_lib.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T17:42:00.529669+00:00", "dst": "file:src/vfx/pixelfx/core/painter.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/melee/_lib.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/melee/dagger-flurry.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/melee/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/melee/dagger-flurry.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/melee/double-slash.js", "type": "imports", "weight": 1.0}
@@ -1306,6 +1314,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/projectiles/plasma-shot.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/projectiles/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/projectiles/plasma-shot.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/scifi/_lib.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T17:42:01.286961+00:00", "dst": "file:src/vfx/pixelfx/core/painter.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/scifi/_lib.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/scifi/force-field.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/scifi/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/scifi/force-field.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/scifi/glitch.js", "type": "imports", "weight": 1.0}
@@ -1323,6 +1332,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/status/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/status/haste.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/ui/_lib.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/ui/level-up.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T17:41:59.705042+00:00", "dst": "file:src/vfx/pixelfx/core/painter.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/ui/level-up.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/ui/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/ui/level-up.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T06:54:23.003482+00:00", "dst": "file:src/graphics/pixelfxHeroModels.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfxTypes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:33:14.004275+00:00", "dst": "file:src/vfx/pixelfxTypes.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfxTypes.ts", "type": "relates_to", "weight": 1.0}
@@ -1388,7 +1398,7 @@
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/pixelfx/fx/status/haste.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T03:24:13.086846+00:00", "dst": "file:src/vfx/pixelfx/fx/ui/level-up.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T17:16:40.679568+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "relates_to", "weight": 1.0}
-{"created": "2026-12-05T01:58:46.718868+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T17:41:58.959697+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T12:37:40.912825+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:20.045332+00:00", "dst": "file:src/vfx/fxAtlas.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/fxAtlas.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
@@ -1576,6 +1586,7 @@
 {"created": "2026-12-01T01:33:30.403808+00:00", "dst": "file:src/data/enemies.ts", "note": "", "schema_version": 1, "src": "file:tests/batchProductionTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.403808+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:tests/batchProductionTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:17:56.251460+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/coopBalancePatchTests.ts", "type": "depends_on", "weight": 1.0}
+{"created": "2026-12-05T17:42:02.477904+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:tests/crashResilienceTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-05T02:36:29.447454+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "file:tests/difficulty-sim/runPlaytest.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-01T01:32:00.381594+00:00", "dst": "bug:20261201013156-keep-tutorialstep-tests-on", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:12:01.179501+00:00", "dst": "bug:20261201061147-serialize-gateway-account-and", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
@@ -1644,6 +1655,7 @@
 {"created": "2026-12-01T07:57:00.613161+00:00", "dst": "file:src/world/mapInstanceLayout.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/spawner.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/worldMap.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-05T17:42:03.028452+00:00", "dst": "file:tests/crashResilienceTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T08:55:01.293821+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:42.634689+00:00", "dst": "file:tests/phase3Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T06:35:27.695202+00:00", "dst": "file:tests/phase4Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}

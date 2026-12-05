@@ -208,6 +208,7 @@ import { runAuthTestSuite } from "./authTests";
 import { runWave4UiAndRigTests } from "./wave4UiAndRigTests";
 import { runOnboardingTestSuite } from "./onboardingTests";
 import { runV41CoopAndAuthTests } from "./v41CoopAndAuthTests";
+import { runCrashResilienceTests } from "./crashResilienceTests";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -8653,6 +8654,11 @@ async function runAsyncSuitesAndPrint() {
   // Suite 42: Chroma Ranger Class, Bow/Crossbow Subtypes & FPS-Independent Attack Speed
   {
     await runRangerClassTests(results, makeMockCanvas);
+  }
+
+  // Suite 43: Runtime Crash & Freeze Resilience (Painter NaN/Inf, VfxManager, WebAudio, Boss Kill, Modal Recovery)
+  {
+    await runCrashResilienceTests(results, makeMockCanvas);
   }
 
   console.log("\n========================================================");

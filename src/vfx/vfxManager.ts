@@ -464,6 +464,10 @@ export class VfxManager {
     for (const d of this.dotPool) d.active = false;
   }
 
+  clearLive() {
+    this.livePool.length = 0;
+  }
+
   getAtlas(presetKey: string): BakedAtlas | null {
     const p = ATLAS_PRESETS[presetKey];
     if (!p) return null;
@@ -639,10 +643,15 @@ export class VfxManager {
   }
 
   update(dt: number) {
+    if (!Number.isFinite(dt) || dt < 0) dt = 0;
     for (let i = this.livePool.length - 1; i >= 0; i--) {
       const e = this.livePool[i];
       e.age += dt;
       if (e.follow) {
+        if (!Number.isFinite(e.follow.x) || !Number.isFinite(e.follow.y)) {
+          this.livePool.splice(i, 1);
+          continue;
+        }
         e.x = e.follow.x + e.offsetX;
         e.y = e.follow.y + e.offsetY;
         const placed = this._applyPivot(e.x, e.y, e.pivot[0], e.pivot[1], e.flip, e.angle);
@@ -651,8 +660,13 @@ export class VfxManager {
         e.fx.options.flip = e.flip;
         e.fx.options.angle = e.angle;
       }
-      e.fx.update(dt * e.durationScale);
-      if (e.fx.done() || (e.maxLife !== null && e.age >= e.maxLife)) {
+      try {
+        e.fx.update(dt * e.durationScale);
+        if (e.fx.done() || (e.maxLife !== null && e.age >= e.maxLife)) {
+          this.livePool.splice(i, 1);
+        }
+      } catch (err) {
+        console.warn(`[VfxManager] Evicted faulty live FX "${e.modId}" during update:`, err);
         this.livePool.splice(i, 1);
       }
     }
@@ -702,8 +716,13 @@ export class VfxManager {
     // 2. Live pixelfx (only draw those overlapping viewport)
     let anyLive = false;
     const frame = layer === "back" ? this.frameBack : this.frameFront;
-    for (const e of this.livePool) {
+    for (let i = this.livePool.length - 1; i >= 0; i--) {
+      const e = this.livePool[i];
       const sx = e.x - ox, sy = e.y - oy;
+      if (!Number.isFinite(sx) || !Number.isFinite(sy)) {
+        this.livePool.splice(i, 1);
+        continue;
+      }
       if (sx < -200 || sy < -200 || sx > this.w + 200 || sy > this.h + 200) continue;
       if (!anyLive) {
         clearFrame(frame);
@@ -711,7 +730,12 @@ export class VfxManager {
         frame.oy = oy;
         anyLive = true;
       }
-      e.fx.draw(frame, layer);
+      try {
+        e.fx.draw(frame, layer);
+      } catch (err) {
+        console.warn(`[VfxManager] Evicted faulty live FX "${e.modId}" during draw:`, err);
+        this.livePool.splice(i, 1);
+      }
     }
     if (anyLive) this._blitFrame(ctx, frame);
 

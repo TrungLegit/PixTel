@@ -3729,7 +3729,8 @@ export class CombatSystem {
     }
 
     mitigated = clampBossSingleHitDamage(e, mitigated, partySize);
-    e.hp -= mitigated;
+    if (!Number.isFinite(mitigated) || mitigated < 0) mitigated = 0;
+    e.hp = Number.isFinite(e.hp) ? e.hp - mitigated : 0;
     e.hitFlash = 0.13;
     e.hurtTilt = 0.16;
     if (e.state === "patrol") {
@@ -3804,7 +3805,8 @@ export class CombatSystem {
       });
     }
 
-    if (e.hp <= 0) {
+    if (!Number.isFinite(e.hp) || e.hp <= 0) {
+      e.hp = 0;
       this._killEnemy(ctx, e);
     }
     return mitigated;
@@ -4103,11 +4105,12 @@ export class CombatSystem {
       : ctx.player;
     const reactScale = 1 + (elemScale - 1) * 0.65;
     const dmg = Math.max(4, Math.round(attackerAtk * mult * reactScale));
-    const appliedDmg = clampBossSingleHitDamage(e, dmg, this._getCoopPartySize(ctx));
+    let appliedDmg = clampBossSingleHitDamage(e, dmg, this._getCoopPartySize(ctx));
+    if (!Number.isFinite(appliedDmg) || appliedDmg < 0) appliedDmg = 0;
     const color = spec?.color ?? "#ffe066";
     const label = spec?.shortTag ?? "PHẢN ỨNG";
 
-    e.hp -= appliedDmg;
+    e.hp = Number.isFinite(e.hp) ? e.hp - appliedDmg : 0;
     sfx.playReaction(a, b, fromPrism);
     ctx.onCoopReactionVfx?.({ x: e.x, y: e.y, tag: `${label}!`, color });
 

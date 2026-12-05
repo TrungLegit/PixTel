@@ -9,6 +9,7 @@ import "./ui/hudPreGameRedesign.css";
 import "./ui/modalsRedesign.css";
 import { initPixelUiCore } from "./ui/pixelCoreKit";
 import { applyUiFontScale, loadUiFontScale, type UiFontScalePreset } from "./utils/typography";
+import { handleAsyncModalLoadFailure } from "./utils/modalErrorRecovery";
 import { PixTelOpenWorldGame, type ModalId } from "./game";
 import { HomeScreenUI } from "./ui/HomeScreen";
 import { ClassSelectUI, type ClassSelectMode } from "./ui/ClassSelect";
@@ -257,7 +258,10 @@ function bootstrap() {
       } catch (error) {
         if (requestId === modalRequestId) {
           console.error(`Failed to load the ${modal} screen`, error);
-          hud?.toast("Không thể tải giao diện này. Vui lòng thử lại.", "warn");
+          handleAsyncModalLoadFailure(modal, error, {
+            setModal: (nextModal, nextPayload) => game.setModal(nextModal, nextPayload),
+            toast: (msg, tone) => hud?.toast(msg, tone),
+          });
         }
       }
     },

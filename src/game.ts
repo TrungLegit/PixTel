@@ -410,6 +410,8 @@ export class PixTelOpenWorldGame {
   private weaponPixelfxTimer = 0;
   private lastBarrierWarn = 0;
   private lastRaf = 0;
+  private _loopStarted = false;
+  private _lastFrameErrLogAt = 0;
   private ui: GameUiCallbacks;
 
   accountLoggedIn = false;
@@ -5197,26 +5199,106 @@ export class PixTelOpenWorldGame {
   }
 
   startLoop() {
+    if (this._loopStarted) return;
+    this._loopStarted = true;
     this.lastRaf = performance.now();
     const tick = (now: number) => {
-      const frameDeltaMs = Math.max(0.1, now - this.lastRaf);
+      const rawDeltaMs = now - this.lastRaf;
+      const frameDeltaMs = Number.isFinite(rawDeltaMs) ? Math.max(0.1, rawDeltaMs) : 16.67;
       this.perfMonitor.recordFrameMs(frameDeltaMs);
       const dt = Math.min(0.05, Math.max(0.001, frameDeltaMs / 1000));
       this.lastRaf = now;
-      if (this.running) {
-        const mapTrack: BgmTrackId = Object.prototype.hasOwnProperty.call(BGM_TRACKS, this.currentMapId)
-          ? (this.currentMapId as BgmTrackId)
-          : "ruins";
-        const desiredTrack: BgmTrackId = this.activeBossLock ? "boss" : mapTrack;
-        if (bgm.getCurrentTrack() !== desiredTrack) bgm.setTrack(desiredTrack);
-      } else if (bgm.getCurrentTrack() !== null) {
-        bgm.stop();
+
+      try {
+        if (this.running) {
+          const mapTrack: BgmTrackId = Object.prototype.hasOwnProperty.call(BGM_TRACKS, this.currentMapId)
+            ? (this.currentMapId as BgmTrackId)
+            : "ruins";
+          const desiredTrack: BgmTrackId = this.activeBossLock ? "boss" : mapTrack;
+          if (bgm.getCurrentTrack() !== desiredTrack) bgm.setTrack(desiredTrack);
+        } else if (bgm.getCurrentTrack() !== null) {
+          bgm.stop();
+        }
+      } catch (err) {
+        this.recoverFromFrameError("bgm", err);
       }
-      this._update(dt);
-      this._render();
+
+      try {
+        this._update(dt);
+      } catch (err) {
+        this.recoverFromFrameError("update", err);
+      }
+
+      try {
+        this._render();
+      } catch (err) {
+        this.recoverFromFrameError("render", err);
+      }
+
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+  }
+
+  /** Recovers gracefully from a transient frame exception so rAF keeps running instead of freezing. */
+  recoverFromFrameError(phase: "bgm" | "update" | "render", err: unknown): void {
+    const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (nowMs - this._lastFrameErrLogAt > 2000) {
+      this._lastFrameErrLogAt = nowMs;
+      console.error(`[PixTel] Frame error recovered during "${phase}":`, err);
+    }
+
+    if (this.player) {
+      if (!Number.isFinite(this.player.x) || !Number.isFinite(this.player.y)) {
+        let fx = WAYPOINTS[0].tx * TILE_SIZE + 8;
+        let fy = (WAYPOINTS[0].ty + 1) * TILE_SIZE + 8;
+        if (this.world.mapId) {
+          const map = EXPANSION_MAPS[this.world.mapId];
+          const wp =
+            map.waypoints.find((w) => w.id === this.player.respawnWaypointId) ??
+            map.waypoints.find((w) => w.id === map.respawnWaypointId);
+          const pt = wp ?? map.spawnPoint;
+          fx = pt.tx * TILE_SIZE + 8;
+          fy = (pt.ty + 1) * TILE_SIZE + 8;
+        } else {
+          const wp = WAYPOINTS.find((w) => w.id === this.player.respawnWaypointId) ?? WAYPOINTS[0];
+          fx = wp.tx * TILE_SIZE + 8;
+          fy = (wp.ty + 1) * TILE_SIZE + 8;
+        }
+        this.player.x = fx;
+        this.player.y = fy;
+        this.player.vx = 0;
+        this.player.vy = 0;
+        this.player.dashing = 0;
+        this._snapCamera();
+      }
+      if (!Number.isFinite(this.player.maxHp) || this.player.maxHp < 1) this.player.maxHp = 100;
+      if (!Number.isFinite(this.player.hp)) this.player.hp = Math.max(1, this.player.maxHp);
+      if (!Number.isFinite(this.player.maxStamina) || this.player.maxStamina < 1) this.player.maxStamina = 100;
+      if (!Number.isFinite(this.player.stamina)) this.player.stamina = this.player.maxStamina;
+    }
+
+    for (let i = this.spawner.enemies.length - 1; i >= 0; i--) {
+      const en = this.spawner.enemies[i];
+      if (!en || !Number.isFinite(en.x) || !Number.isFinite(en.y) || !Number.isFinite(en.hp)) {
+        this.spawner.enemies.splice(i, 1);
+      }
+    }
+
+    if (this.activeBossLock && !this.spawner.enemies.some((e) => e.uid === this.activeBossLock!.bossUid && e.hp > 0)) {
+      this.activeBossLock = null;
+    }
+
+    if (phase === "render") {
+      try {
+        this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        this.ctx.globalAlpha = 1;
+        this.ctx.globalCompositeOperation = "source-over";
+      } catch {
+        // Ignore headless/mock canvas context quirks
+      }
+      this.vfx.clearLive();
+    }
   }
 
   /** Steps simulation deterministically by `dt` seconds (used by automated headless tests). */

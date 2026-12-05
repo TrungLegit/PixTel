@@ -512,19 +512,34 @@ export class BgmSequencer {
 
   private playVoice(freq: number, wave: OscillatorType, gainAmt: number, dur: number, startTime: number) {
     if (!this.ctx || !this.masterGain) return;
-    const osc = this.ctx.createOscillator();
-    const env = this.ctx.createGain();
-    osc.type = wave;
-    osc.frequency.setValueAtTime(freq, startTime);
+    if (
+      !Number.isFinite(freq) || freq <= 0 ||
+      !Number.isFinite(dur) || dur <= 0 ||
+      !Number.isFinite(startTime) ||
+      !Number.isFinite(gainAmt)
+    ) {
+      return;
+    }
+    const safeFreq = Math.max(20, Math.min(20000, freq));
+    const safeGain = Math.max(0.0002, Math.min(1.0, gainAmt));
+    const safeDur = Math.max(0.05, Math.min(10.0, dur));
+    try {
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(safeFreq, startTime);
 
-    env.gain.setValueAtTime(0.0001, startTime);
-    env.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainAmt), startTime + 0.014);
-    env.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(0.05, dur));
+      env.gain.setValueAtTime(0.0001, startTime);
+      env.gain.exponentialRampToValueAtTime(safeGain, startTime + 0.014);
+      env.gain.exponentialRampToValueAtTime(0.0001, startTime + safeDur);
 
-    osc.connect(env);
-    env.connect(this.masterGain);
-    osc.start(startTime);
-    osc.stop(startTime + Math.max(0.06, dur + 0.02));
+      osc.connect(env);
+      env.connect(this.masterGain);
+      osc.start(startTime);
+      osc.stop(startTime + safeDur + 0.02);
+    } catch {
+      // Ignore transient WebAudio scheduling errors during track switches
+    }
   }
 }
 

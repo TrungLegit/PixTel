@@ -58,8 +58,9 @@ export function smear(p, s, u0, u1, wMax, fn, half = 0, pad = 1) {
     if (r > s.R + pad || r < rIn) return;
     if (half && (Math.sin(a) < 0 ? -1 : 1) !== half) return;
     let u = (s.dir * (a - s.a0)) % TAU;
+    if (!Number.isFinite(u) || !Number.isFinite(u0)) return;
     if (u < 0) u += TAU;
-    while (u < u0) u += TAU;
+    if (u < u0) u += Math.ceil((u0 - u) / TAU) * TAU;
     if (u > u1) return;
     return fn(u, r, out, a);
   });
@@ -153,8 +154,9 @@ export function cracks(R, x0, n, reach, depth = 7, bias = 0.3) {
   const out = [];
   for (let i = 0; i < n; i++) {
     const side = R.chance(0.5 + bias * 0.5) ? 1 : -1, L = reach * R.range(0.45, 1) * (i < 2 ? 1 : 0.7), pts = [[x0 + side * R.range(0, 1.5), 0]];
-    let x = pts[0][0], y = 0;
-    while (Math.abs(x - x0) < L && y < depth) {
+    if (!Number.isFinite(L) || L <= 0) continue;
+    let x = pts[0][0], y = 0, steps = 0;
+    while (Math.abs(x - x0) < L && y < depth && steps++ < 64) {
       x += side * R.range(1.5, 3.5);
       y = Math.min(depth, Math.max(0, y + R.range(-0.6, 1.6) * (Math.abs(x - x0) > 3 ? 1 : 0.3)));
       pts.push([Math.round(x), Math.round(y)]);

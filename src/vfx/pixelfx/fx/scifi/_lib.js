@@ -100,10 +100,12 @@ export class Ghosts {
   }
   /** The state of one particle `age` seconds after its birth, or null if it's gone. */
   state(s, age) {
+    if (!Number.isFinite(age) || age < 0) return null;
+    const safeAge = Math.min(age, 12);
     const q = { k: s.k, x: s.x, y: s.y, vx: s.vx, vy: s.vy, life: s.life, max: s.life, col: s.col, size: s.size, seed: s.seed, delay: 0, flag: s.flag, hops: 0 };
-    let a = 0;
-    while (a < age - 1e-9) {
-      const dt = Math.min(STEP, age - a);
+    let a = 0, steps = 0;
+    while (a < safeAge - 1e-9 && steps++ < 512) {
+      const dt = Math.min(STEP, safeAge - a);
       move(q, dt, a, this.ground);
       a += dt;
       q.life -= dt;

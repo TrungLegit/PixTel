@@ -72,9 +72,10 @@ export function brokenRing(p, x, y, r, th, segs, brk, c, c2 = c, k = 1, sy = 1, 
 // a jagged walk from (x, y) heading a for L px; each point is [x, y, distance along]
 function walk(R, x, y, a, L, { jit = 0.55, steer = 0.45, step = [2, 4], maxY = Infinity, d0 = 0 } = {}) {
   const pts = [[x, y, d0]];
-  let d = 0, cur = a;
-  while (d < L - 0.01) {
-    const s = Math.min(L - d, R.range(step[0], step[1]));
+  if (!Number.isFinite(L) || L <= 0) return pts;
+  let d = 0, cur = a, steps = 0;
+  while (d < L - 0.01 && steps++ < 128) {
+    const s = Math.max(0.05, Math.min(L - d, R.range(step[0], step[1])));
     cur += R.range(-jit, jit) + (a - cur) * steer;
     x += Math.cos(cur) * s;
     y = clamp(y + Math.sin(cur) * s, 0.5, maxY);
