@@ -244,6 +244,9 @@ export class ItemReviewTooltip {
     this.liveFx = null;
     this.pedestalCanvas = null;
     this.pedestalCtx = null;
+    this.root.classList.remove("inv-mockup-tooltip");
+    this.root.style.width = "";
+    this.root.style.height = "";
     this.root.classList.add("hidden");
     this.root.setAttribute("aria-hidden", "true");
     if (this.rafId) {
@@ -685,6 +688,25 @@ export class ItemReviewTooltip {
   }
 
   private _position(mx: number, my: number) {
+    const invBox =
+      window.innerWidth > 960 &&
+      window.innerHeight > 540 &&
+      this.activeTargetEl?.closest("#modal-inventory .inv-modal-box")
+        ? (this.activeTargetEl.closest("#modal-inventory .inv-modal-box") as HTMLElement)
+        : null;
+    if (invBox) {
+      const b = invBox.getBoundingClientRect();
+      this.root.classList.add("inv-mockup-tooltip");
+      this.root.style.left = `${Math.round(b.left + b.width * (171 / 251))}px`;
+      this.root.style.top = `${Math.round(b.top)}px`;
+      this.root.style.width = `${Math.round(b.width * (67 / 251))}px`;
+      this.root.style.height = `${Math.round(b.height * (33 / 156))}px`;
+      return;
+    }
+    this.root.classList.remove("inv-mockup-tooltip");
+    this.root.style.width = "";
+    this.root.style.height = "";
+
     const rect = this.root.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;

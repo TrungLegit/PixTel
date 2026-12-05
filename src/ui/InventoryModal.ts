@@ -279,19 +279,9 @@ export class InventoryModalUI {
     const cw = this.heroCanvas.width;
     const ch = this.heroCanvas.height;
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = "#1c140e";
-    ctx.fillRect(0, 0, cw, ch);
-    // Oval earth/bronze pedestal matching mockup stage
+    ctx.clearRect(0, 0, cw, ch);
     const cx = Math.round(cw / 2);
-    const py = ch - 22;
-    ctx.fillStyle = "#2b2114";
-    ctx.fillRect(cx - 48, py - 9, 96, 20);
-    ctx.fillStyle = "#4d4126";
-    ctx.fillRect(cx - 42, py - 7, 84, 15);
-    ctx.fillStyle = "#625331";
-    ctx.fillRect(cx - 34, py - 5, 68, 10);
-    ctx.fillStyle = "#140e09";
-    ctx.fillRect(cx - 48, py + 11, 96, 2);
+    const py = ch - 20;
     try {
       const baked = getOrBakePixelfxHero(p.classId, this.game.inv.equipment, "idle", 0, facing, "down", 1.35, {
         gender: p.gender,
