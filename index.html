@@ -279,8 +279,57 @@
       <button id="btn-rotate-fullscreen" class="px-btn sm primary" type="button">⛶ TOÀN MÀN HÌNH NGANG</button>
     </div>
 
-    <!-- SCREEN: HOME / TITLE & HERO NAMING (STEP 1 OF NEW GAME) -->
-    <div id="screen-home" class="overlay-screen home-screen">
+    <!-- ONBOARDING SCREEN 1: PIXTEL LOGIN (5-LAYER PROCEDURAL PARALLAX) -->
+    <div id="screen-login" class="overlay-screen ob-screen">
+      <div class="ob-stage-shell">
+        <canvas id="login-bg-canvas" class="ob-stage-canvas" width="480" height="270" aria-hidden="true"></canvas>
+        <div class="ob-login-ui">
+          <header class="ob-login-top">
+            <div class="ob-brand-col">
+              <canvas
+                id="login-pixtel-logo"
+                class="ob-logo-canvas"
+                width="192"
+                height="48"
+                role="img"
+                aria-label="PIXTEL"
+              >PIXTEL</canvas>
+              <div id="login-subtitle" class="ob-subtitle">where player becomes hero</div>
+              <div class="ob-brand-meta">
+                <span id="login-version" class="ob-version-tag">Phiên bản v2.0.0</span>
+                <span id="login-account-pill" class="ob-account-pill hidden"></span>
+              </div>
+            </div>
+            <div class="ob-login-top-right">
+              <button id="btn-login-audio" class="px-btn ob-top-btn" type="button" aria-label="Bật hoặc tắt âm thanh">Âm thanh: BẬT</button>
+              <button id="btn-login-notices" class="px-btn ob-top-btn" type="button">Thông báo</button>
+            </div>
+          </header>
+
+          <div id="login-room-invite" class="ob-invite-pill hidden" role="status"></div>
+          <div id="login-storage-warning" class="ob-warning-pill hidden" role="alert"></div>
+
+          <div class="ob-login-center">
+            <button id="btn-login-server" class="ob-server-ribbon" type="button">
+              <span class="ob-server-dot" aria-hidden="true"></span>
+              <span id="login-server-name" class="ob-server-name">Máy chủ Cục bộ (Offline)</span>
+              <span id="login-server-hint" class="ob-server-hint">(Nhấp đổi)</span>
+            </button>
+          </div>
+
+          <footer class="ob-login-bottom">
+            <div class="ob-bottom-spacer" aria-hidden="true"></div>
+            <button id="btn-login-play" class="px-btn cta-start ob-play-btn ob-shine" type="button">Chơi ngay</button>
+            <div class="ob-bottom-right">
+              <button id="btn-login-switch-account" class="px-btn ob-switch-btn hidden" type="button">Đổi tài khoản</button>
+            </div>
+          </footer>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN: HOME / TITLE & HERO NAMING (LEGACY FALLBACK WHEN ONBOARDING_ENABLED=false) -->
+    <div id="screen-home" class="overlay-screen home-screen hidden">
       <canvas id="home-bg-canvas" class="home-bg-canvas" width="480" height="270"></canvas>
       <div class="home-card pixel-window">
         <span class="rune-clasp rune-tl" aria-hidden="true"></span>
@@ -780,8 +829,10 @@
           <button id="btn-pause-help" class="px-btn" style="border-color:#ffe066;color:#ffe066">📖 CẨM NANG &amp; COMBO [H]</button>
           <a id="btn-pause-wiki" class="px-btn" href="./wiki/#guide/first-7-days" target="_blank" rel="noopener noreferrer" style="border-color:#5ef2ff;color:#8eeeff;text-align:center;text-decoration:none">🌐 MỞ BÁCH KHOA WIKI</a>
           <button id="btn-pause-save" class="px-btn good">💾 LƯU TIẾN TRÌNH</button>
+          <button id="btn-pause-link-email" class="px-btn primary hidden" type="button">📧 Liên kết Email bảo vệ tiến trình</button>
+          <button id="btn-pause-rename" class="px-btn hidden" type="button" style="border-color:#ffe066;color:#ffe066">🏷 Đổi tên (Dùng Vé Đổi Tên)</button>
           <button id="btn-pause-title" class="px-btn">🏠 VỀ MÀN HÌNH CHÍNH</button>
-          <button id="btn-pause-reset" class="px-btn warn">🗑 XÓA SAVE &amp; CHƠI MỚI</button>
+          <button id="btn-pause-reset" class="px-btn warn hidden">🗑 XÓA SAVE &amp; CHƠI MỚI</button>
         </div>
       </div>
     </div>
@@ -802,6 +853,128 @@
 
     <!-- GLOBAL HOVER ITEM REVIEW SCROLL FRAME (16-Bit Braided Hemp Rope) -->
     <div id="item-review-tooltip" class="rope-review-frame hidden" aria-hidden="true"></div>
+
+    <!-- ONBOARDING MODAL: NOTICES -->
+    <div id="modal-notices" class="modal-backdrop ob-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="notices-modal-title">
+      <div class="modal-box modal-md pixel-window ob-modal-box">
+        <div class="modal-header">
+          <div id="notices-modal-title">BẢNG THÔNG BÁO PIXTEL</div>
+          <button id="btn-close-notices" class="px-btn sm" type="button">✕ ĐÓNG</button>
+        </div>
+        <div id="notices-modal-body" class="modal-scroll pixel-scrollbar ob-notices-list"></div>
+      </div>
+    </div>
+
+    <!-- ONBOARDING MODAL: SERVER SELECTOR -->
+    <div id="modal-servers" class="modal-backdrop ob-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="servers-modal-title">
+      <div class="modal-box modal-md pixel-window ob-modal-box">
+        <div class="modal-header">
+          <div id="servers-modal-title">CHỌN MÁY CHỦ</div>
+          <button id="btn-close-servers" class="px-btn sm" type="button">✕ ĐÓNG</button>
+        </div>
+        <div id="servers-modal-body" class="modal-scroll pixel-scrollbar ob-servers-list"></div>
+      </div>
+    </div>
+
+    <!-- ONBOARDING MODAL: AUTH (ACCOUNT LOGIN/REGISTER/LINK + GUEST) -->
+    <div id="modal-auth" class="modal-backdrop ob-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+      <div class="modal-box modal-md pixel-window ob-modal-box ob-auth-box">
+        <div class="modal-header">
+          <div id="auth-modal-title">TÀI KHOẢN AETHEL-16</div>
+          <button id="btn-close-auth" class="px-btn sm" type="button" aria-label="Đóng hộp thoại đăng nhập">✕ ĐÓNG</button>
+        </div>
+        <div id="auth-tabs" class="ob-auth-tabs" role="tablist">
+          <button id="tab-auth-account" class="pixel-book-tab active" type="button" role="tab" aria-selected="true" aria-controls="pane-auth-account">Tài khoản</button>
+          <button id="tab-auth-guest" class="pixel-book-tab" type="button" role="tab" aria-selected="false" aria-controls="pane-auth-guest">Chơi nhanh (Guest)</button>
+        </div>
+        <div id="pane-auth-account" class="ob-auth-pane" role="tabpanel" aria-labelledby="tab-auth-account">
+          <div id="auth-link-note" class="ob-info-banner hidden"></div>
+          <form id="auth-account-form" class="ob-auth-form" novalidate>
+            <div id="auth-field-email" class="ob-field-group hidden">
+              <label for="auth-inp-email">Gmail / Email</label>
+              <input id="auth-inp-email" class="pixel-inset ob-input" type="email" maxlength="254" autocomplete="email" spellcheck="false" />
+              <div id="auth-err-email" class="ob-field-err" aria-live="polite"></div>
+            </div>
+            <div id="auth-field-username" class="ob-field-group hidden">
+              <label for="auth-inp-username">Tên đăng nhập</label>
+              <input id="auth-inp-username" class="pixel-inset ob-input" type="text" maxlength="20" autocomplete="username" spellcheck="false" />
+              <div id="auth-err-username" class="ob-field-err" aria-live="polite"></div>
+            </div>
+            <div id="auth-field-identifier" class="ob-field-group">
+              <label for="auth-inp-identifier">Tên đăng nhập hoặc Gmail</label>
+              <input id="auth-inp-identifier" class="pixel-inset ob-input" type="text" maxlength="254" autocomplete="username" spellcheck="false" />
+              <div id="auth-err-identifier" class="ob-field-err" aria-live="polite"></div>
+            </div>
+            <div class="ob-field-group">
+              <label for="auth-inp-password">Mật khẩu</label>
+              <div class="ob-pass-row">
+                <input id="auth-inp-password" class="pixel-inset ob-input" type="password" maxlength="128" autocomplete="current-password" />
+                <button id="btn-auth-toggle-pass" class="px-btn sm ob-eye-btn" type="button" aria-label="Hiện mật khẩu">👁</button>
+              </div>
+              <div id="auth-strength-wrap" class="ob-strength-wrap hidden">
+                <div class="ob-strength-bars" aria-hidden="true">
+                  <span class="ob-strength-seg"></span>
+                  <span class="ob-strength-seg"></span>
+                  <span class="ob-strength-seg"></span>
+                  <span class="ob-strength-seg"></span>
+                </div>
+                <span id="auth-strength-label" class="ob-strength-label"></span>
+              </div>
+              <div id="auth-err-password" class="ob-field-err" aria-live="polite"></div>
+            </div>
+            <div id="auth-form-status" class="ob-form-status" role="status" aria-live="polite"></div>
+            <div class="ob-auth-actions">
+              <button id="btn-auth-submit" class="px-btn primary big ob-submit-btn" type="submit">Đăng nhập</button>
+              <button id="btn-auth-switch-mode" class="px-btn ob-mode-switch-btn" type="button">Chưa có tài khoản? Đăng ký</button>
+            </div>
+          </form>
+        </div>
+        <div id="pane-auth-guest" class="ob-auth-pane hidden" role="tabpanel" aria-labelledby="tab-auth-guest">
+          <div class="ob-guest-card pixel-panel">
+            <h3 id="auth-guest-heading" class="ob-guest-title">Vào nhanh không cần mật khẩu</h3>
+            <p id="auth-guest-warning" class="ob-guest-warn">Tài khoản khách có thể mất dữ liệu nếu xóa dữ liệu thiết bị. Hãy liên kết email để bảo vệ tiến trình.</p>
+            <div id="auth-guest-status" class="ob-form-status" role="status" aria-live="polite"></div>
+            <button id="btn-auth-guest-submit" class="px-btn good big ob-submit-btn" type="button">Chơi với tư cách khách</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ONBOARDING MODAL: RENAME CHARACTER (REQUIRES RENAME_TICKET) -->
+    <div id="modal-rename-char" class="modal-backdrop ob-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rename-modal-title">
+      <div class="modal-box modal-sm pixel-window ob-modal-box">
+        <div class="modal-header">
+          <div id="rename-modal-title">ĐỔI TÊN NHÂN VẬT</div>
+          <button id="btn-close-rename" class="px-btn sm" type="button">✕ ĐÓNG</button>
+        </div>
+        <p id="rename-modal-desc" class="ob-confirm-copy"></p>
+        <div class="ob-name-box pixel-panel">
+          <div class="ob-name-input-row">
+            <input id="rename-inp-name" class="pixel-inset ob-input ob-name-input" type="text" maxlength="12" autocomplete="off" spellcheck="false" />
+            <span id="rename-char-counter" class="ob-char-counter">0/12</span>
+          </div>
+          <div id="rename-status-line" class="ob-name-status" aria-live="polite"></div>
+        </div>
+        <div class="ob-confirm-actions">
+          <button id="btn-rename-cancel" class="px-btn" type="button">Quay lại</button>
+          <button id="btn-rename-confirm" class="px-btn primary" type="button" disabled>Xác nhận đổi tên</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ONBOARDING MODAL: GENERIC CONFIRM DIALOG (SWITCH ACCOUNT / CREATE CHARACTER) -->
+    <div id="modal-confirm-dialog" class="modal-backdrop ob-confirm-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title">
+      <div class="modal-box modal-sm pixel-window ob-confirm-box">
+        <div class="modal-header">
+          <div id="confirm-dialog-title">XÁC NHẬN</div>
+        </div>
+        <p id="confirm-dialog-body" class="ob-confirm-copy"></p>
+        <div class="ob-confirm-actions">
+          <button id="btn-confirm-cancel" class="px-btn" type="button">Quay lại</button>
+          <button id="btn-confirm-yes" class="px-btn cta-start" type="button">Xác nhận</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="./src/main.ts"></script>

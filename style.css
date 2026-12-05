@@ -37,6 +37,29 @@
   --accent-green: #44ee88;
   --accent-red: #ff3b5c;
   --accent-purple: #c266ff;
+
+  /* Onboarding Design Tokens (multiples of 8px, z-index scale, palette) */
+  --ob-ink: #05040c;
+  --ob-bg-void: #0b0917;
+  --ob-bg-panel: #141328;
+  --ob-bg-panel-hi: #1e1d38;
+  --ob-border-mid: #4e5b8c;
+  --ob-border-hi: #94a8e0;
+  --ob-gold: #ffe066;
+  --ob-cyan: #38e8ff;
+  --ob-good: #44ee88;
+  --ob-bad: #ff4d6d;
+  --ob-space-1: 8px;
+  --ob-space-2: 16px;
+  --ob-space-3: 24px;
+  --ob-space-4: 32px;
+  --ob-border-w: 2px;
+  --ob-shadow-hard: 4px 4px 0 0 #05040c;
+  --ob-z-scene: 100;
+  --ob-z-ui: 110;
+  --ob-z-modal: 130;
+  --ob-z-confirm: 150;
+  --ob-z-portrait: 170;
 }
 
 * {
@@ -7028,5 +7051,521 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   .tut-banner-btns .hud-mini-btn {
     padding: 2px 5px;
     font-size: 12px;
+  }
+}
+
+/* =========================================================================
+   ONBOARDING FLOW: LOGIN SCENE, AUTH MODAL, CHARACTER CREATION & A11Y
+   ========================================================================= */
+.ob-screen {
+  position: absolute;
+  inset: 0;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  z-index: var(--ob-z-ui, 110);
+}
+
+.ob-stage-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: calc(100vh * (16 / 9));
+  max-height: calc(100vw * (9 / 16));
+  aspect-ratio: 16 / 9;
+  background: var(--ob-bg-void, #0b0917);
+  border: 2px solid var(--ob-border-mid, #4e5b8c);
+  box-shadow: 0 0 0 2px var(--ob-ink, #05040c);
+  overflow: hidden;
+}
+
+.ob-stage-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  z-index: 1;
+}
+
+.ob-login-ui {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: var(--ob-space-2, 16px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.ob-login-ui button {
+  pointer-events: auto;
+}
+
+.ob-login-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--ob-space-2, 16px);
+}
+
+.ob-brand-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.ob-logo-canvas {
+  width: clamp(160px, 24vw, 240px);
+  height: auto;
+  aspect-ratio: 4 / 1;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.ob-subtitle {
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ob-gold, #ffe066);
+  letter-spacing: 0.8px;
+  text-shadow: 2px 2px 0 var(--ob-ink, #05040c), -1px -1px 0 var(--ob-ink, #05040c);
+}
+
+.ob-brand-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ob-space-1, 8px);
+}
+
+.ob-version-tag,
+.ob-account-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  background: rgba(11, 9, 23, 0.86);
+  border: 2px solid var(--ob-border-mid, #4e5b8c);
+  color: var(--text-main);
+  box-shadow: 2px 2px 0 var(--ob-ink, #05040c);
+}
+
+.ob-account-pill {
+  border-color: var(--ob-cyan, #38e8ff);
+  color: var(--ob-cyan, #38e8ff);
+}
+
+.ob-login-top-right {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ob-space-1, 8px);
+}
+
+.ob-top-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.ob-invite-pill,
+.ob-warning-pill {
+  align-self: center;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  border: 2px solid var(--ob-cyan, #38e8ff);
+  background: rgba(11, 9, 23, 0.92);
+  color: #edf2ff;
+  box-shadow: var(--ob-shadow-hard, 4px 4px 0 0 #05040c);
+}
+
+.ob-warning-pill {
+  border-color: var(--ob-bad, #ff4d6d);
+  color: #ffd6de;
+}
+
+.ob-login-center {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: auto;
+  margin-bottom: var(--ob-space-2, 16px);
+}
+
+.ob-server-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ob-space-1, 8px);
+  min-height: 44px;
+  min-width: min(360px, 84vw);
+  justify-content: center;
+  padding: 8px 20px;
+  background: rgba(20, 19, 40, 0.82);
+  border: 2px solid var(--ob-border-light, #94a8e0);
+  color: #edf2ff;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: inset 0 2px 0 rgba(148, 168, 224, 0.2), 3px 3px 0 #05040c;
+}
+
+.ob-server-ribbon:hover {
+  border-color: var(--ob-gold, #ffe066);
+  background: rgba(30, 29, 56, 0.92);
+}
+
+.ob-server-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--ob-good, #44ee88);
+  border: 1px solid #05040c;
+}
+
+.ob-server-hint {
+  color: var(--ob-gold, #ffe066);
+  font-size: 14px;
+}
+
+.ob-login-bottom {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: var(--ob-space-1, 8px);
+}
+
+.ob-bottom-right {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ob-play-btn {
+  position: relative;
+  overflow: hidden;
+  min-width: 192px;
+  min-height: 48px;
+  padding: 10px 28px;
+  font-size: 18px;
+}
+
+.ob-play-btn:focus-visible,
+.ob-switch-btn:focus-visible,
+.ob-top-btn:focus-visible,
+.ob-server-ribbon:focus-visible,
+.ob-screen button:focus-visible,
+.ob-modal-backdrop button:focus-visible,
+.ob-modal-backdrop input:focus-visible,
+.ob-screen input:focus-visible {
+  outline: 2px solid var(--ob-gold, #ffe066);
+  outline-offset: 2px;
+}
+
+.ob-shine::after {
+  content: "";
+  position: absolute;
+  top: -10%;
+  left: -45%;
+  width: 28%;
+  height: 120%;
+  background: rgba(255, 255, 255, 0.24);
+  transform: skewX(-20deg);
+  animation: obShineSweep 3.2s steps(12) infinite;
+  pointer-events: none;
+}
+
+@keyframes obShineSweep {
+  0%, 72% {
+    left: -45%;
+  }
+  100% {
+    left: 135%;
+  }
+}
+
+.ob-switch-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+/* Onboarding Modals & Forms */
+.ob-modal-backdrop {
+  z-index: var(--ob-z-modal, 130);
+}
+
+.ob-confirm-backdrop {
+  z-index: var(--ob-z-confirm, 150);
+}
+
+.ob-modal-box,
+.ob-confirm-box {
+  background: var(--ob-bg-panel, #141328);
+  color: var(--text-main);
+}
+
+.ob-notices-list,
+.ob-servers-list {
+  max-height: 58vh;
+}
+
+.ob-empty-state {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--text-dim);
+  border: 2px dashed var(--ob-border-mid, #4e5b8c);
+}
+
+.ob-notice-card {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ob-notice-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.ob-notice-tag {
+  color: var(--ob-gold, #ffe066);
+  font-weight: 800;
+}
+
+.ob-notice-title {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ob-cyan, #38e8ff);
+}
+
+.ob-notice-p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-main);
+}
+
+.ob-server-row {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+}
+
+.ob-server-row-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.ob-status-dot {
+  width: 10px;
+  height: 10px;
+  border: 1px solid #05040c;
+  display: inline-block;
+}
+.ob-status-dot.status-available { background: var(--ob-good, #44ee88); }
+.ob-status-dot.status-busy { background: var(--ob-gold, #ffe066); }
+.ob-status-dot.status-full,
+.ob-status-dot.status-maintenance,
+.ob-status-dot.status-offline { background: var(--ob-bad, #ff4d6d); }
+
+.ob-auth-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 2px solid var(--ob-border-mid, #4e5b8c);
+  padding-bottom: 2px;
+}
+
+.ob-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.ob-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ob-field-group label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.ob-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 16px;
+  color: var(--text-main);
+  user-select: text;
+}
+
+.ob-pass-row {
+  display: flex;
+  gap: 6px;
+}
+
+.ob-eye-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.ob-strength-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.ob-strength-bars {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.ob-strength-seg {
+  height: 6px;
+  background: #24263d;
+  border: 1px solid #05040c;
+}
+
+.ob-strength-seg.on-1 { background: #ff4d6d; }
+.ob-strength-seg.on-2 { background: #ff9933; }
+.ob-strength-seg.on-3 { background: #ffe066; }
+.ob-strength-seg.on-4 { background: #44ee88; }
+
+.ob-strength-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.ob-field-err {
+  min-height: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ob-bad, #ff4d6d);
+}
+
+.ob-form-status {
+  min-height: 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ob-cyan, #38e8ff);
+}
+
+.ob-form-status.error {
+  color: var(--ob-bad, #ff4d6d);
+}
+
+.ob-auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.ob-submit-btn,
+.ob-mode-switch-btn {
+  min-height: 44px;
+  width: 100%;
+}
+
+.ob-guest-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.ob-guest-title {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ob-gold, #ffe066);
+}
+
+.ob-guest-warn {
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px solid #9e6b2b;
+  background: #1d150c;
+  color: #ffe3a8;
+  font-size: 14px;
+}
+
+.ob-info-banner {
+  padding: 8px 12px;
+  border: 2px solid var(--ob-cyan, #38e8ff);
+  background: #0d1d2b;
+  color: #d6f7ff;
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+.ob-confirm-copy {
+  margin: 6px 0;
+  font-size: 14px;
+  color: var(--text-main);
+  line-height: 1.5;
+}
+
+.ob-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.ob-confirm-actions .px-btn {
+  min-height: 44px;
+  min-width: 108px;
+}
+
+@media (max-width: 720px), (max-height: 440px) {
+  .ob-login-ui {
+    padding: 8px;
+  }
+  .ob-subtitle {
+    font-size: 14px;
+  }
+  .ob-server-ribbon {
+    min-width: 240px;
+    font-size: 14px;
+    padding: 6px 12px;
+  }
+  .ob-play-btn {
+    min-width: 156px;
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-shine::after {
+    animation: none !important;
+    display: none;
+  }
+  .px-btn,
+  .pixel-btn {
+    transition: none !important;
   }
 }

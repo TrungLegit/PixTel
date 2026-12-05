@@ -15,5 +15,14 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["server/**/*.ts", "src/data/**/*.ts", "src/net/protocol.ts", "src/systems/saveSystem.ts", "src/graphics/paperDoll.ts", "src/world/entities.ts"]
+  "include": [
+    "server/**/*.ts",
+    "src/data/**/*.ts",
+    "src/net/authApi.ts",
+    "src/net/protocol.ts",
+    "src/systems/saveSystem.ts",
+    "src/systems/validators.ts",
+    "src/graphics/paperDoll.ts",
+    "src/world/entities.ts"
+  ]
 }

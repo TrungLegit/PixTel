@@ -1327,6 +1327,54 @@ export class ChiptuneSynth {
     this._recordEvent({ tag: "ui_click", mode: "procedural", freq: 540 });
   }
 
+  playUiHover() {
+    if (!this.throttle("ui_hover", 70)) return;
+    this.tone(660, 760, 0.024, "triangle", 0.055);
+    this._recordEvent({ tag: "ui_hover", mode: "procedural", freq: 660 });
+  }
+
+  playModalOpen() {
+    if (!this.throttle("modal_open", 80)) return;
+    this.tone(330, 494, 0.055, "triangle", 0.14, 0);
+    this.tone(523, 784, 0.075, "triangle", 0.14, 0.04);
+    this._recordEvent({ tag: "modal_open", mode: "procedural" });
+  }
+
+  playModalClose() {
+    if (!this.throttle("modal_close", 80)) return;
+    this.tone(523, 330, 0.06, "triangle", 0.13, 0);
+    this._recordEvent({ tag: "modal_close", mode: "procedural" });
+  }
+
+  playUiConfirm() {
+    if (!this.throttle("ui_confirm", 70)) return;
+    this.tone(523, 659, 0.06, "square", 0.14, 0);
+    this.tone(784, 1046, 0.1, "triangle", 0.17, 0.05);
+    this._recordEvent({ tag: "ui_confirm", mode: "procedural" });
+  }
+
+  playUiError() {
+    if (!this.throttle("ui_error", 85)) return;
+    this.tone(240, 175, 0.08, "sawtooth", 0.15, 0);
+    this.tone(175, 130, 0.1, "square", 0.14, 0.055);
+    this._recordEvent({ tag: "ui_error", mode: "procedural" });
+  }
+
+  playNameValid() {
+    if (!this.throttle("name_valid", 150)) return;
+    this.tone(659, 880, 0.05, "triangle", 0.12, 0);
+    this.tone(988, 1318, 0.07, "triangle", 0.12, 0.045);
+    this._recordEvent({ tag: "name_valid", mode: "procedural" });
+  }
+
+  playCharacterCreated() {
+    const chord = [523, 659, 784, 1046, 1318];
+    chord.forEach((f, idx) =>
+      this.tone(f, f * 1.02, idx === chord.length - 1 ? 0.24 : 0.12, "triangle", 0.18, idx * 0.055)
+    );
+    this._recordEvent({ tag: "character_created", mode: "procedural" });
+  }
+
   /** Soft 16-bit parchment / slot inspection tick with subtle crystal chime on high rarity. */
   playItemInspect(rarity: Rarity = "common") {
     if (!this.throttle("item_inspect", 55)) return;

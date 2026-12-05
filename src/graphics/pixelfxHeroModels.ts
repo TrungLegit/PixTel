@@ -124,6 +124,8 @@ export interface PixelfxHeroDrawOptions {
   shieldGuard?: boolean;
   hitFlash?: boolean;
   bleached?: boolean;
+  silhouette?: boolean;
+  silhouetteColor?: string;
   time?: number;
   chargePct?: number;
   aegisActive?: boolean;
@@ -1332,6 +1334,20 @@ function bakeFrame(
 
 const FRAME_CACHE = new Map<string, BakedPixelfxHero>();
 const MAX_CACHE_SIZE = 600;
+let SILHOUETTE_SCRATCH: [HTMLCanvasElement, CanvasRenderingContext2D] | null = null;
+
+function getSilhouetteScratch(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  if (!SILHOUETTE_SCRATCH) {
+    SILHOUETTE_SCRATCH = makeCanvas(w, h);
+  }
+  const [cv, cctx] = SILHOUETTE_SCRATCH;
+  if (cv.width !== w || cv.height !== h) {
+    cv.width = w;
+    cv.height = h;
+    cctx.imageSmoothingEnabled = false;
+  }
+  return SILHOUETTE_SCRATCH;
+}
 
 export function getOrBakePixelfxHero(
   classId: ClassId,
@@ -1392,6 +1408,8 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     shieldGuard,
     hitFlash = false,
     bleached = false,
+    silhouette = false,
+    silhouetteColor = "#0a0814",
     time = 0,
     aegisActive = false,
     buffActive = false,
@@ -1424,6 +1442,19 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     : bleached
       ? baked.bleachedCanvas
       : baked.colorCanvas;
+
+  if (silhouette) {
+    const [silCv, silCtx] = getSilhouetteScratch(baked.w, baked.h);
+    silCtx.clearRect(0, 0, baked.w, baked.h);
+    silCtx.globalCompositeOperation = "source-over";
+    silCtx.drawImage(baked.whiteCanvas, 0, 0);
+    silCtx.globalCompositeOperation = "source-in";
+    silCtx.fillStyle = silhouetteColor;
+    silCtx.fillRect(0, 0, baked.w, baked.h);
+    silCtx.globalCompositeOperation = "source-over";
+    ctx.drawImage(silCv, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
+    return;
+  }
 
   if (animState === "dash" && dashAngle !== undefined && !hitFlash) {
     const trailX = Math.round(Math.cos(dashAngle) * 5 * drawScale);

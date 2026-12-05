@@ -126,17 +126,38 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
-### [2026-12-05 13:57] — Antigravity — Chặn Rò Rỉ Biến Môi Trường Local Loopback Khi Build & Deploy Production
-- **Commit / Branch:** `main` (nối tiếp `bd9243a`)
-- **Giai đoạn / Version:** `PIXTEL v4.1.1` — Production Build Loopback Guard
+### [2026-12-05 13:55] — Antigravity — Khảo Sát Codebase, Chốt Convention & Đo Baseline Trước Khi Triển Khai Luồng Mở Đầu (Onboarding)
+- **Commit / Branch:** `main` (trên nền `bd9243a` + `v4.1.1`)
+- **Giai đoạn / Version:** `PIXTEL v4.2-onboarding` (Bước 0 — Survey & Baseline)
+- **Đã làm (Done):**
+  - **Tóm tắt Convention phát hiện qua khảo sát (`AGENTS.md`, `vite.config.ts`, `tsconfig.json`, `index.html`, `style.css`, `src/main.ts`, `src/game.ts`, `src/ui/*`, `src/systems/*`, `src/graphics/*`, `src/audio/*`, `src/net/*`, `server/coopServer.ts`, `tests/featureTests.ts`, `public/sw.js`):**
+    - **Ngôn ngữ & Build:** TypeScript 5 (`strict: true`, `ES2022`, `bundler`), Vite 6 multi-entry (`main`, `admin`, `wiki`), chunking thủ công (`game-data`, `game-graphics`, `game-systems`, `game-vfx`, `game-world`, `game-audio`), zero external CDN, font `@fontsource-variable/pixelify-sans` + `@fontsource/be-vietnam-pro` đóng gói offline, tuân thủ `scripts/check-secrets.mjs --strict` (tuyệt đối không xuất hiện host cũ).
+    - **Canvas & UI 16-bit:** Canvas 2D logic `480×270` (`BASE_VIEW_W/H`), tắt anti-alias (`imageSmoothingEnabled = false`), `image-rendering: pixelated`. Modal dùng DOM `.modal-backdrop` + `.pixel-window`/`.pixel-panel`/`.pixel-inset`/`.px-btn` (`src/ui/pixelUiKit.css`), điều phối qua `PixTelOpenWorldGame.setModal()`, ẩn/hiện bằng `.hidden`.
+    - **Hệ thống Dữ liệu, Âm thanh, Mạng & Save:** `ChiptuneSynth` + `BgmSequencer` (`localStorage`, tự mở khóa sau cử chỉ đầu tiên); `SaveSystem` hỗ trợ `SaveDataV2`/`SaveDataV3` + `sanitizeSaveData()` + backup + scope `pixtel_save_<scope>`; Co-op `CoopClient` dùng `PlayerNetSnapshot` (`WS_PROTOCOL_VERSION = 3`); test tích hợp qua `esbuild` + Node ESM (`tests/featureTests.ts`). Ngoài ra `tests/phase6AutogenTests.ts` kiểm tra parity giữa `Object.keys(ITEMS)`/`CLASSES` với `public/data/wiki-catalog.json` → cần chạy `npm run build:wiki` mỗi khi thêm item/class field.
+  - **Quyết định thiết kế cho các điểm mở (cẩn trọng & tương thích ngược `127/127` suite cũ):**
+    - Đặt cờ cấu hình `ONBOARDING_ENABLED` (mặc định `true`, tắt qua `?onboarding=0` hoặc `VITE_ONBOARDING_ENABLED=false`) trong `src/config/onboarding.ts` để giữ trọn đường fallback về `HomeScreenUI` + `ClassSelectUI` cũ.
+    - Giữ nguyên `/api/auth/*` của Supabase trên `server/coopServer.ts`; gắn API Onboarding mới dưới `/api/v1/auth/*`, `/api/v1/characters/*`, `/api/v1/servers` ủy quyền cho `server/authServer.ts`.
+    - Ở chế độ Offline (`LocalAuthApi`), tài khoản cục bộ chỉ bảo vệ ở mức thiết bị (`WebCrypto PBKDF2-SHA256`, salt 16B, ≥ 210.000 vòng, lưu tách khỏi save tại `pixtel_local_auth_db_v1`) và kiểm tra trùng tên nhân vật theo phạm vi thiết bị; khi vào Co-op sẽ đính kèm hậu tố `#<4 ký tự accountId>` nếu trùng tên hiển thị cục bộ. Tài khoản Guest offline gắn `accountScope = "guest_<deviceId>"` để bảo toàn save bền vững theo `deviceId`, vẫn giữ nguyên `setAccountScope(null)` tạm thời cho tương thích v3.6.
+- **File chính đã sửa / thêm:** `DEV_LOG.md`
+- **Kiểm tra (Verified) — Mốc Baseline:**
+  - `npm run typecheck`: PASS (`0` lỗi client + server).
+  - `npm test`: PASS (**127/127** Feature Suites).
+  - `npm run build`: PASS (`320` modules): `index.html` `12.12 kB` gzip, `main.css` `29.93 kB` gzip, `main.js` `99.19 kB` gzip, `game-data` `91.44 kB` gzip, `game-graphics` `60.18 kB` gzip, `game-systems` `53.31 kB` gzip, `game-audio` `11.77 kB` gzip (tổng nhóm core: **`357.94 kB` gzip**).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Bắt đầu bước B1 triển khai nền tảng Onboarding.
+- **Gợi ý bước tiếp theo (Next Steps):** Thực hiện B1 (`flow.ts`, `palette.ts`, `vi.ts`, `validators.ts`, `sessionStore.ts`, `localAuthApi.ts`, test nền).
+
+### [2026-12-05 14:15] — Antigravity — Khắc phục vòng lặp redirect `/admin` trên Cloudflare Pretty URLs & Phát hành Live `https://pixtel.pages.dev/`
+- **Commit / Branch:** `main` (nối tiếp `6fca689`)
+- **Giai đoạn / Version:** `PIXTEL v4.1.1` — Production Live Cutover & Loopback/Redirect Hardening
 - **Đã làm (Done):**
   - **Bảo vệ runtime trên HTTPS (`src/config/api.ts`):** Bổ sung `isLoopbackEndpointUrl()` & `isHttpsPublicPage()` để `getApiBase()`, `getDedicatedServerApiBase()`, `getWsBase()`, `isGatewayWsConfigured()`, và `resolveApiBase({ prod: true })` tự động bỏ qua các địa chỉ loopback/http/ws thường (`127.0.0.1`/`localhost`) khi trang chạy trên HTTPS công khai, rơi sạch về Supabase Edge Function `pixtel-api`.
   - **Khử biến loopback khi đóng gói (`scripts/deploy.mjs`):** Thêm `sanitizeProdPublicUrl()` ghi đè `VITE_API_URL` & `VITE_WS_URL` thành rỗng nếu đang trỏ loopback/`http://`/`ws://` từ `.env` máy local trước khi gọi `npm run build`.
+  - **Sửa vòng lặp redirect `/admin` trên Cloudflare Pages (`public/_redirects`, `public/_headers`):** Gỡ rule `/admin /admin.html 301` xung đột với Pretty URLs (`308 /admin.html -> /admin`) của Cloudflare Pages và bổ sung `Cache-Control: public, max-age=0, must-revalidate` cho cả `/admin` lẫn `/admin.html`.
   - **Kiểm thử (`tests/authTests.ts`):** Bổ sung assertion kiểm tra `resolveApiBase` & `isGatewayWsConfigured` chống rò rỉ `http://127.0.0.1:8787` / `ws://127.0.0.1:8787` trên `https://pixtel.pages.dev`.
-- **File chính đã sửa / thêm:** `src/config/api.ts`, `scripts/deploy.mjs`, `tests/authTests.ts`, `DEV_LOG.md`
-- **Kiểm tra (Verified):** Chạy `npm run deploy:check`, kiểm tra bundle `dist/assets/` và chạy `npm test` (`127/127`).
-- **Lưu ý / Handoff (Breaking changes / Đang dở):** Chuẩn bị đăng nhập `wrangler` & deploy trực tiếp lên `https://pixtel.pages.dev/`.
-- **Gợi ý bước tiếp theo (Next Steps):** Ủy quyền Cloudflare OAuth cho `wrangler` và chạy `npm run deploy`.
+- **File chính đã sửa / thêm:** `src/config/api.ts`, `scripts/deploy.mjs`, `public/_redirects`, `public/_headers`, `tests/authTests.ts`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** Chạy `npm run deploy:check`, `npm test` (`127/127`), kiểm tra HTTP live `pixtel.pages.dev` (`/`, `/wiki/`, `/admin`, `/PixTel/wiki/`, `/sitemap.xml`, `/robots.txt`).
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** Đã tạo dự án Cloudflare Pages `pixtel` và phát hành live tại `https://pixtel.pages.dev/`.
+- **Gợi ý bước tiếp theo (Next Steps):** Đẩy mã nguồn sang repo GitLab/Forgejo bằng `npm run git:migrate` khi bạn sẵn sàng sử dụng CI/CD tự động.
 
 ### [2026-12-05 13:45] — Antigravity — Di cư PIXTEL hoàn toàn khỏi GitHub sang Cloudflare Pages (`pixtel.pages.dev`) & GitLab CI/CD
 - **Commit / Branch:** `main` (migration trên nền `ab12168`)

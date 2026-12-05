@@ -2,7 +2,7 @@ import type { MapId } from "../data/types";
 
 export const BGM_STORAGE_KEY = "pixtel_bgm_settings_v1";
 
-export type BgmTrackId = MapId | "boss";
+export type BgmTrackId = MapId | "boss" | "login" | "create";
 
 interface BgmTrackSpec {
   id: BgmTrackId;
@@ -146,6 +146,28 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     leadGain: 0.032,
     bassGain: 0.028,
   },
+  login: {
+    id: "login",
+    label: "Cổng Hoàng Hôn Aethel-16",
+    bpm: 92,
+    leadWave: "triangle",
+    bassWave: "sine",
+    leadNotes: [64, 0, 67, 71, 72, 0, 71, 67, 62, 0, 67, 69, 67, 0, 64, 0],
+    bassNotes: [40, 0, 47, 0, 48, 0, 43, 0, 38, 0, 45, 0, 43, 0, 40, 0],
+    leadGain: 0.044,
+    bassGain: 0.048,
+  },
+  create: {
+    id: "create",
+    label: "Khởi Tạo Anh Hùng",
+    bpm: 112,
+    leadWave: "triangle",
+    bassWave: "triangle",
+    leadNotes: [67, 71, 74, 0, 79, 76, 74, 71, 72, 74, 76, 79, 76, 0, 74, 0],
+    bassNotes: [43, 0, 50, 0, 48, 0, 55, 0, 45, 0, 52, 0, 50, 0, 43, 0],
+    leadGain: 0.046,
+    bassGain: 0.046,
+  },
 };
 
 export interface BgmSequencerOptions {
@@ -274,22 +296,34 @@ export class BgmSequencer {
     }
     this.visibilityBound = true;
     document.addEventListener("visibilitychange", () => {
-      if (
-        document.visibilityState === "visible" &&
-        this.ctx &&
-        this.ctx.state !== "running" &&
-        this.ctx.state !== "closed" &&
-        typeof this.ctx.resume === "function"
-      ) {
-        const targetCtx = this.ctx;
-        void targetCtx
-          .resume()
-          .then(() => {
-            if (this.ctx === targetCtx && this.isAudioRunning()) {
-              this.ensurePlaybackStarted();
-            }
-          })
-          .catch(() => {});
+      if (document.hidden) {
+        if (this.ctx && this.masterGain) {
+          try {
+            this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+          } catch {
+            this.masterGain.gain.value = 0;
+          }
+        }
+        return;
+      }
+      if (document.visibilityState === "visible" && this.ctx) {
+        this.applyMasterGain();
+        if (
+          this.ctx.state !== "running" &&
+          this.ctx.state !== "closed" &&
+          typeof this.ctx.resume === "function"
+        ) {
+          const targetCtx = this.ctx;
+          void targetCtx
+            .resume()
+            .then(() => {
+              if (this.ctx === targetCtx && this.isAudioRunning()) {
+                this.applyMasterGain();
+                this.ensurePlaybackStarted();
+              }
+            })
+            .catch(() => {});
+        }
       }
     });
   }
@@ -402,15 +436,27 @@ export class BgmSequencer {
     }
   }
 
-  setTrack(track: BgmTrackId) {
+  setTrack(track: BgmTrackId, crossFadeMs = 240) {
     if (this.currentTrack === track) {
       if (this.timer === null && this.isAudioRunning()) {
         this.restartLoop();
       }
       return;
     }
+    const hadTrack = this.currentTrack !== null && this.isAudioRunning();
     this.currentTrack = track;
     this.stepIdx = 0;
+    if (hadTrack && this.ctx && this.masterGain && !this.muted) {
+      const now = this.ctx.currentTime;
+      const halfSec = Math.max(0.06, crossFadeMs / 2000);
+      try {
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setTargetAtTime(0.0001, now, halfSec * 0.45);
+        this.masterGain.gain.setTargetAtTime(this.volume, now + halfSec, halfSec * 0.65);
+      } catch {
+        this.applyMasterGain();
+      }
+    }
     if (this.isAudioRunning()) {
       this.restartLoop();
     } else if (this.timer !== null) {

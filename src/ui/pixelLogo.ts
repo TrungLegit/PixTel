@@ -131,3 +131,77 @@ export function renderPixtelLogo(
   outCtx.clearRect(0, 0, outCanvas.width, outCanvas.height);
   outCtx.drawImage(buffer, 0, 0, width, height, 0, 0, outCanvas.width, outCanvas.height);
 }
+
+/**
+ * Renders a transparent-background 16-bit layered PIXTEL emblem for the Login screen:
+ * multi-layer stepped pixel bevels, cracked rainbow palette gradient per glyph, and crisp drop shadows.
+ */
+export function renderLoginPixtelLogo(
+  outCanvas: HTMLCanvasElement,
+  outCtx: CanvasRenderingContext2D,
+  animT: number,
+  reducedMotion = false
+): void {
+  const width = outCanvas.width;
+  const height = outCanvas.height;
+  outCtx.clearRect(0, 0, width, height);
+  outCtx.imageSmoothingEnabled = false;
+
+  const px = (x: number, y: number, w: number, h: number, color: string) => {
+    outCtx.fillStyle = color;
+    outCtx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(w), Math.ceil(h));
+  };
+
+  const letters = "PIXTEL";
+  const unit = Math.max(2, Math.floor(height / 14));
+  const glyphW = 7 * unit;
+  const gap = Math.max(2, Math.floor(unit * 1.4));
+  const totalW = letters.length * glyphW + (letters.length - 1) * gap;
+  const startX = Math.floor((width - totalW) / 2);
+  const startY = Math.floor((height - 7 * unit) / 2);
+
+  // Cracked rainbow spectrum bands (warm crimson -> amber -> jade -> cyan -> violet -> magenta)
+  const spectrum = [
+    ["#ff6b6b", "#ff4d6d", "#c72c51", "#781736"],
+    ["#ffe066", "#ffb74d", "#d9822b", "#8a4814"],
+    ["#6bffb8", "#44ee88", "#1ca866", "#106040"],
+    ["#8cf4ff", "#38e8ff", "#2196d6", "#144d8a"],
+    ["#d1a6ff", "#b266ff", "#7b3fe0", "#481f8f"],
+    ["#ff99dc", "#ff66c4", "#cf3690", "#7a1a58"],
+  ];
+
+  letters.split("").forEach((letter, idx) => {
+    const glyph = LOGO_GLYPHS[letter];
+    const gx = startX + idx * (glyphW + gap);
+    const wave = reducedMotion ? 0 : Math.round(Math.sin(animT * 2.4 + idx * 0.75) * (unit * 0.45));
+    const gy = startY + wave;
+    const band = spectrum[idx % spectrum.length];
+
+    for (let r = 0; r < glyph.length; r++) {
+      for (let c = 0; c < glyph[r].length; c++) {
+        if (glyph[r][c] !== "1") continue;
+        // Cracked diagonal seam inside tall glyph middle
+        const crackedGap = r === 3 && (c + idx) % 4 === 1;
+        const x = gx + c * unit;
+        const y = gy + r * unit;
+
+        // Hard 2px drop shadow
+        px(x + unit, y + unit, unit, unit, "#05040c");
+        // Crisp 1px dark outline box
+        px(x - 1, y, unit + 2, unit, "#05040c");
+        px(x, y - 1, unit, unit + 2, "#05040c");
+        // Multi-layer vertical pixel shading + subtle crack slit
+        if (crackedGap) {
+          px(x, y, unit, unit, band[3]);
+          px(x, y, unit, Math.max(1, Math.floor(unit / 2)), "#0b0917");
+        } else {
+          const tone = r <= 1 ? band[0] : r <= 3 ? band[1] : r <= 5 ? band[2] : band[3];
+          px(x, y, unit, unit, tone);
+          if (r === 0) {
+            px(x, y, unit, 1, "#f4f7ff");
+          }
+        }
+      }
+    }
+  });
+}

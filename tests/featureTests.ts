@@ -199,6 +199,7 @@ import { runMailboxAdminAndQaTests } from "./mailboxAdminQaTests";
 import { runSuperAdminOAuthTests } from "./superAdminOAuthTests";
 import { runAuthTestSuite } from "./authTests";
 import { runWave4UiAndRigTests } from "./wave4UiAndRigTests";
+import { runOnboardingTestSuite } from "./onboardingTests";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -8364,6 +8365,11 @@ async function runAsyncSuitesAndPrint() {
   // Suite 39: 4-Player Co-op Sync & Balance Patch Regression
   {
     await runCoopBalancePatchTests(results);
+  }
+
+  // Suite 40: PIXTEL Onboarding (Flow, Security, Validators, UI & Save V3)
+  {
+    await runOnboardingTestSuite(results);
   }
 
   console.log("\n========================================================");
