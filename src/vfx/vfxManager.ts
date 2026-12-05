@@ -327,8 +327,8 @@ const CULL_MARGIN = 96;
  * Viewport-culled, object-pooled pixelfx VFX Manager for Open-World 60 FPS gameplay.
  */
 export class VfxManager {
-  readonly w: number;
-  readonly h: number;
+  w: number;
+  h: number;
   readonly atlas = new FxAtlas();
   private frameBack: PixelfxFrame;
   private frameFront: PixelfxFrame;
@@ -432,6 +432,29 @@ export class VfxManager {
       const p = ATLAS_PRESETS[k];
       if (p) this.atlas.get(k, p.mod, p.opts);
     }
+  }
+
+  /** Resizes internal pixelfx framebuffers when dynamic camera zoom changes viewport dimensions. */
+  resize(width: number, height: number) {
+    const w = Math.max(64, Math.round(width));
+    const h = Math.max(64, Math.round(height));
+    if (this.w === w && this.h === h) return;
+    this.w = w;
+    this.h = h;
+    this.frameBack = createFrame(w, h, 0, 0);
+    this.frameFront = createFrame(w, h, 0, 0);
+
+    this.colorCanvas.width = w;
+    this.colorCanvas.height = h;
+    this.colorCtx.imageSmoothingEnabled = false;
+    this.colorImg = this.colorCtx.createImageData(w, h);
+    this.colorU32 = new Uint32Array(this.colorImg.data.buffer);
+
+    this.lightCanvas.width = w;
+    this.lightCanvas.height = h;
+    this.lightCtx.imageSmoothingEnabled = false;
+    this.lightImg = this.lightCtx.createImageData(w, h);
+    this.lightU32 = new Uint32Array(this.lightImg.data.buffer);
   }
 
   clearAll() {

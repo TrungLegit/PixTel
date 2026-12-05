@@ -1198,6 +1198,15 @@ export class HudUI {
       plot(rp.renderX / TILE_SIZE, rp.renderY / TILE_SIZE, "#44ee88", 4);
     }
 
+    // Current camera FOV box on minimap
+    const vx0 = Math.round((this.game.camX / TILE_SIZE - sx0) * scale);
+    const vy0 = Math.round((this.game.camY / TILE_SIZE - sy0) * scale);
+    const vw = Math.max(4, Math.round((this.game.viewW / TILE_SIZE) * scale));
+    const vh = Math.max(4, Math.round((this.game.viewH / TILE_SIZE) * scale));
+    ctx.strokeStyle = "rgba(94, 242, 255, 0.72)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(vx0 + 0.5, vy0 + 0.5, vw, vh);
+
     const blink = (Math.floor(this.game.time * 4) & 1) === 0;
     plot(ptx, pty, blink ? "#ffffff" : "#5ef2ff", 4);
   }
