@@ -1988,3 +1988,415 @@ body #item-review-tooltip .review-wiki-link {
     max-height: 220px;
   }
 }
+
+/* =========================================================================
+   SCREEN 4 OVERHAUL: CARVED BRONZE QUEST SCROLL DIALOGUE & CHRONICLE [J]
+   ========================================================================= */
+body #modal-dialogue .modal-box.dlg-mockup-box {
+  width: min(860px, 95vw);
+  max-height: min(92dvh, 580px);
+  padding: 10px 12px;
+  gap: 6px;
+  background: linear-gradient(180deg, #2b1f16 0%, #1c140e 100%);
+  border: 2px solid #b48a46;
+  box-shadow:
+    inset 0 1px 0 #deb973,
+    inset 0 0 0 2px #0f0a06,
+    0 0 0 2px #080910,
+    6px 6px 0 #05060b;
+}
+
+body #modal-dialogue .dlg-mockup-header {
+  padding: 0 2px 3px;
+  min-height: 24px;
+  border-bottom: 1px solid #6b502a;
+  box-shadow: none;
+  font-size: 12px;
+}
+
+body #modal-dialogue #dialogue-body {
+  padding: 2px 4px 2px 0;
+}
+
+.dlg-stage-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 236px;
+  gap: 10px;
+  align-items: stretch;
+  min-height: 368px;
+}
+
+.dlg-stage-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dlg-stage-scene {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 266px;
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+  padding: 10px 12px 6px;
+  background:
+    linear-gradient(180deg, rgba(24, 28, 37, 0.96) 0%, rgba(42, 47, 58, 0.94) 55%, rgba(20, 22, 29, 0.98) 100%);
+  border: 2px solid #6b502a;
+  box-shadow: inset 0 0 0 1px #0d0906;
+  overflow: visible;
+}
+
+.dlg-portrait-col {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: -4px;
+}
+
+.dlg-portrait-bust-wrap {
+  width: 106px;
+  height: 106px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+#modal-dialogue .npc-portrait-cv {
+  width: 102px;
+  height: 102px;
+  display: block;
+  image-rendering: pixelated;
+}
+
+body #modal-dialogue .dlg-npc-nameplate {
+  position: relative;
+  left: auto;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  z-index: 5;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  padding: 3px 10px;
+  background: linear-gradient(180deg, #2b2116 0%, #19130d 100%);
+  border: 2px solid #b48a46 !important;
+  color: #f6eedb !important;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 #deb973, 2px 2px 0 #05060b;
+  white-space: nowrap;
+}
+
+.dlg-quest-scroll-wrap {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  justify-self: center;
+  width: min(300px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin: 4px 0;
+}
+
+.dlg-scroll-roll {
+  position: relative;
+  height: 16px;
+  background: linear-gradient(180deg, #f3deae 0%, #d4b074 58%, #966c38 100%);
+  border: 2px solid #4d351c;
+  box-shadow: inset 0 1px 0 #fff1c9, 2px 2px 0 rgba(5, 4, 2, 0.7);
+}
+
+.dlg-scroll-roll::before,
+.dlg-scroll-roll::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  width: 8px;
+  height: 8px;
+  background: #6b4722;
+  border: 1px solid #2b1d0e;
+}
+
+.dlg-scroll-roll::before {
+  left: -6px;
+}
+
+.dlg-scroll-roll::after {
+  right: -6px;
+}
+
+.dlg-scroll-paper {
+  margin: 0 10px;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #ebd3a1 0%, #dec086 100%);
+  border-left: 2px solid #6b4c28;
+  border-right: 2px solid #6b4c28;
+  color: #2b1d0e;
+  box-shadow: 3px 3px 0 rgba(6, 4, 2, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dlg-scroll-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #221408;
+  line-height: 1.2;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(92, 62, 28, 0.35);
+}
+
+.dlg-scroll-obj {
+  font-size: 14px;
+  font-weight: 700;
+  color: #36220f;
+  line-height: 1.3;
+}
+
+.dlg-scroll-quote {
+  font-size: 12px;
+  color: #5c4023;
+  line-height: 1.3;
+  font-style: italic;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dlg-scroll-rewards-hdr {
+  font-size: 14px;
+  font-weight: 800;
+  color: #2b1d0e;
+  margin-top: 2px;
+}
+
+.dlg-scroll-rewards-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dlg-reward-well {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  background: linear-gradient(180deg, #291e14 0%, #19120c 100%);
+  border: 2px solid #96723b;
+  box-shadow: inset 0 0 0 1px #0d0906, 2px 2px 0 rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #f6eedb;
+}
+
+.dlg-rw-exp {
+  font-size: 14px;
+  font-weight: 900;
+  color: #f6dc85;
+  letter-spacing: 0.4px;
+}
+
+.dlg-rw-qty {
+  position: absolute;
+  bottom: 1px;
+  right: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #050402;
+}
+
+body #modal-dialogue #dialogue-speech-box.npc-speech {
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 76px;
+  max-height: 92px;
+  overflow-y: auto;
+  padding: 10px 26px 10px 12px;
+  background: rgba(24, 17, 12, 0.96);
+  border: 2px solid #b48a46;
+  box-shadow: inset 0 1px 0 #deb973, inset 0 0 0 1px #0d0805, 2px 2px 0 #05060b;
+  color: #f4ead6;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.dlg-advance-tri {
+  position: absolute;
+  bottom: 7px;
+  right: 10px;
+  color: #f2c96b;
+  font-size: 12px;
+}
+
+/* Right Ledger Panel */
+.dlg-side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dlg-folder-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.dlg-folder-tab {
+  padding: 5px 6px;
+  background: #231a12;
+  border: 2px solid #7d5c2c;
+  border-bottom: none;
+  color: #c9b58f;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dlg-folder-tab.active {
+  background: #e5c88e;
+  border-color: #b48a46;
+  color: #2b1d0e;
+}
+
+.dlg-ledger-box {
+  flex: 1;
+  min-height: 170px;
+  max-height: 230px;
+  overflow-y: auto;
+  padding: 6px;
+  background: linear-gradient(180deg, #dfc086 0%, #d4b072 100%);
+  border: 2px solid #7d5c2c;
+  box-shadow: inset 0 0 0 1px #9c7a44;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dlg-ledger-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  color: #2b1d0e;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dlg-ledger-row:hover {
+  background: rgba(255, 245, 215, 0.45);
+}
+
+.dlg-ledger-row.is-selected {
+  background: #f3e0b2;
+  border-color: #7d5c2c;
+}
+
+.dlg-ledger-badge {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #b48a46;
+  border: 1px solid #4d351c;
+  color: #fff8df;
+  font-size: 12px;
+  line-height: 14px;
+  text-align: center;
+}
+
+.dlg-ledger-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dlg-hidden-trigger {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.dlg-side-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dlg-main-cta,
+.dlg-decline-btn {
+  width: 100%;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* Merchant / Services & Journal Bronze Theme Unification */
+body #modal-dialogue .shop-status-strip,
+body #modal-dialogue .shop-item,
+body #modal-dialogue .backpack-card,
+body #modal-dialogue .shop-sell-drawer,
+body #modal-journal .modal-box {
+  background: linear-gradient(180deg, #271c14 0%, #19120d 100%);
+  border-color: #9c7a44;
+}
+
+body #modal-dialogue .shop-cat-hdr,
+body #modal-journal .section-hdr {
+  color: #f2c96b;
+}
+
+body #modal-journal .pixel-book-tab {
+  background: #231a12;
+  border-color: #7d5c2c;
+  color: #d4c09c;
+}
+
+body #modal-journal .pixel-book-tab.active {
+  background: #ead3a3;
+  border-color: #b48a46;
+  color: #2b1d0e;
+}
+
+body #modal-journal .j-ledger-page,
+body #modal-journal .quest-card,
+body #modal-journal .pixel-card {
+  background: #201711;
+  border-color: #7d5c2c;
+}
+
+@media (max-width: 780px) {
+  .dlg-stage-shell {
+    grid-template-columns: 1fr;
+  }
+  .dlg-stage-scene {
+    grid-template-columns: 96px minmax(0, 1fr);
+    padding: 8px 8px 0;
+  }
+  .dlg-portrait-bust-wrap,
+  #modal-dialogue .npc-portrait-cv {
+    width: 84px;
+    height: 84px;
+  }
+}

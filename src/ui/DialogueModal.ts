@@ -634,6 +634,88 @@ function drawSpecialistPortrait(
   }
 }
 
+function paintDetailedNpcBust(
+  ctx: CanvasRenderingContext2D,
+  npc: RegionalNpcDef,
+  w: number,
+  h: number,
+  time: number
+) {
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, w, h);
+
+  if (npc.kind === "elder") {
+    // 48x48 pixel-art bust of Elder Elian scaled 2x cleanly matching ref_6_quest_dialogue.png
+    const px = (x: number, y: number, pw: number, ph: number, col: string) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(x * 2, y * 2, pw * 2, ph * 2);
+    };
+    // Back outline silhouette
+    px(14, 4, 20, 4, "#150e0a");
+    px(11, 8, 26, 20, "#150e0a");
+    px(6, 28, 36, 20, "#150e0a");
+
+    // Brown cloak & shoulders
+    px(8, 30, 32, 18, "#6e4c34");
+    px(10, 29, 28, 19, "#825b3e");
+    px(12, 31, 7, 17, "#593b27");
+    px(29, 31, 7, 17, "#593b27");
+    // Cloak inner tunic + brass pin
+    px(18, 32, 12, 16, "#4d3627");
+    px(16, 31, 4, 4, "#9e7748");
+    px(28, 31, 4, 4, "#9e7748");
+
+    // Bald crown + warm skin shading
+    px(15, 6, 18, 18, "#d99b72");
+    px(16, 5, 16, 3, "#eeb48a");
+    px(18, 6, 12, 2, "#f8cba8");
+    px(14, 10, 20, 12, "#e8aa80");
+    // Forehead wrinkle lines
+    px(18, 11, 12, 1, "#b87852");
+    px(19, 13, 10, 1, "#c4845e");
+
+    // Silver-white side hair tufts & ears
+    px(12, 11, 3, 7, "#cfd6e0");
+    px(11, 13, 2, 4, "#eef3fa");
+    px(33, 11, 3, 7, "#cfd6e0");
+    px(35, 13, 2, 4, "#eef3fa");
+    px(12, 17, 2, 4, "#c98b63");
+    px(34, 17, 2, 4, "#c98b63");
+
+    // Bushy eyebrows + expressive eyes + nose
+    px(16, 15, 5, 2, "#e8edf5");
+    px(27, 15, 5, 2, "#e8edf5");
+    px(17, 17, 3, 2, "#ffffff");
+    px(18, 17, 2, 2, "#242e47");
+    px(28, 17, 3, 2, "#ffffff");
+    px(28, 17, 2, 2, "#242e47");
+    px(22, 17, 4, 5, "#c98860");
+    px(23, 18, 2, 3, "#edb38c");
+
+    // Full silver-white beard & moustache
+    px(14, 21, 20, 4, "#dce2ec");
+    px(16, 22, 16, 10, "#eef3fa");
+    px(18, 25, 12, 9, "#cfd6e0");
+    px(20, 32, 8, 4, "#bcc5d4");
+    px(19, 23, 10, 2, "#ffffff");
+    // Subtle mouth shadow inside moustache
+    px(21, 25, 6, 1, "#7c8596");
+    return;
+  }
+
+  // Fallback portrait for Mira / Kael / 10 Specialists
+  try {
+    if (npc.kind === "blacksmith" || npc.kind === "merchant") {
+      drawPa1NpcPortrait(ctx, npc.kind, w, time, npc.accent);
+    } else {
+      drawSpecialistPortrait(ctx, npc, w);
+    }
+  } catch {
+    ctx.fillStyle = "#2b2116";
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
 /**
  * RPG NPC Dialogue Modal:
  * - Origin Town NPCs (Elder Elian, Blacksmith Kael, Merchant Mira) with Admin catalog overrides & retail sell drawer
@@ -648,6 +730,8 @@ export class DialogueModalUI {
   private typeTimer = 0;
   private animateGreetingOnce = false;
   private shopSellView = false;
+  private activeSideTab: "quests" | "services" = "quests";
+  private selectedQuestId: string | null = null;
   private claimedPackKeys = new Set<string>();
   private selectedDungeonTier: 1 | 2 | 3 = 1;
   private activeSanctuaryBlessing: "fury" | "bastion" | "swiftness" | null = null;
@@ -689,6 +773,10 @@ export class DialogueModalUI {
   setNpc(npcId: string) {
     this.currentNpcId = npcId;
     this.shopSellView = false;
+    this.selectedQuestId = null;
+    const npc = findNpcById(npcId);
+    const quests = this.game.quests.getQuestsForNpc(npcId);
+    this.activeSideTab = npc?.kind === "merchant" || quests.length === 0 ? "services" : "quests";
     if (!this.root.classList.contains("hidden")) {
       this.render();
     }
@@ -702,12 +790,15 @@ export class DialogueModalUI {
     this._stopTypewriter();
     this.currentNpcId = npcId;
     this.shopSellView = false;
+    this.selectedQuestId = null;
+    const npc = findNpcById(npcId);
+    const quests = this.game.quests.getQuestsForNpc(npcId);
+    this.activeSideTab = npc?.kind === "merchant" || quests.length === 0 ? "services" : "quests";
     this.animateGreetingOnce = true;
     this.root.classList.remove("hidden");
     sfx.playNpcVoice(npcId, "a", this.game.player.classId);
     this.render();
 
-    const npc = findNpcById(npcId);
     if (npc?.kind === "merchant") {
       void this.syncItemOverrides().then((changed) => {
         if (changed && !this.root.classList.contains("hidden") && this.currentNpcId === npcId) {
@@ -1201,31 +1292,16 @@ export class DialogueModalUI {
     const shouldType = this.animateGreetingOnce;
     this.animateGreetingOnce = false;
 
-    let html = `
-      <div class="npc-dialogue-hero">
-        <div class="pixel-slot dlg-portrait-pedestal" style="--tier-color:${npc.accent};--npc-accent:${npc.accent}">
-          <canvas class="npc-portrait-cv" id="dialogue-npc-portrait" width="84" height="84"></canvas>
-        </div>
-        <div class="dlg-speech-wrap">
-          <div class="pixel-nameplate dlg-npc-nameplate" style="border-color:${npc.accent};color:${npc.accent}">
-            <span>${escapeHtml(npc.name)}</span>
-            <span class="dlg-nameplate-role">— ${escapeHtml(npc.role)}</span>
-          </div>
-          <div class="npc-speech pixel-panel" id="dialogue-speech-box" title="Nhấn để hiện nhanh lời thoại">
-            Chào <b style="color:#ffe066">${escapeHtml(heroName)}</b>! "<span id="dialogue-greeting-text">${shouldType ? "" : escapeHtml(npc.greeting)}</span>"
-            <span class="dlg-advance-tri" aria-hidden="true">▼</span>
-          </div>
-        </div>
-      </div>
-    `;
-
-    if (npc.functionSummary && npc.functionSummary !== npc.role) {
-      html += `<div class="shop-desc" style="padding:4px 6px;color:#b8c4e8;font-size:12px">✦ ${escapeHtml(npc.functionSummary)}</div>`;
+    const quests = this.game.quests.getQuestsForNpc(npc.id);
+    if (this.activeSideTab === "quests" && quests.length === 0) {
+      this.activeSideTab = "services";
     }
+    const secondTabLabel =
+      npc.kind === "merchant" ? "Cửa hàng" : npc.kind === "blacksmith" ? "Lò rèn" : npc.kind === "elder" ? "Hồi ký" : "Dịch vụ";
 
-    // Blacksmith Forge launch button
+    let serviceBodyHtml = "";
     if (npc.kind === "blacksmith") {
-      html += `
+      serviceBodyHtml += `
         <div class="npc-action-row">
           <button type="button" class="px-btn primary dlg-forge-cta" data-action="open-forge">
             ${renderPixelIcon("anvil", 14)}
@@ -1248,7 +1324,7 @@ export class DialogueModalUI {
           ? `<span class="shop-bag-warn-tag" style="background:#8a5612;border-color:#ffe066">SẮP ĐẦY</span>`
           : "";
 
-      html += `
+      serviceBodyHtml += `
         <div class="pixel-panel shop-status-strip">
           <div class="shop-status-metrics">
             <div class="shop-stat-pill gold-pill">
@@ -1276,12 +1352,12 @@ export class DialogueModalUI {
 
       // Retail Sell View right under status strip when toggled ON
       if (this.shopSellView) {
-        html += `<div class="shop-sell-drawer">`;
-        html += `<div class="shop-cat-hdr" style="margin-top:0;color:#ff8ea3">${renderPixelIcon("coin", 14)} Quầy Thu Mua — Bán Vật Phẩm Trong Túi Đồ (${bagLen}/${bagCap} Ô)</div>`;
+        serviceBodyHtml += `<div class="shop-sell-drawer">`;
+        serviceBodyHtml += `<div class="shop-cat-hdr" style="margin-top:0;color:#ff8ea3">${renderPixelIcon("coin", 14)} Quầy Thu Mua — Bán Vật Phẩm Trong Túi Đồ (${bagLen}/${bagCap} Ô)</div>`;
         if (bagLen === 0) {
-          html += `<div class="detail-empty">Túi đồ đang trống, chưa có vật phẩm để bán.</div>`;
+          serviceBodyHtml += `<div class="detail-empty">Túi đồ đang trống, chưa có vật phẩm để bán.</div>`;
         } else {
-          html += `<div class="shop-grid">`;
+          serviceBodyHtml += `<div class="shop-grid">`;
           for (const it of this.game.inv.bag) {
             const def = ITEMS[it.defId];
             if (!def) continue;
@@ -1291,7 +1367,7 @@ export class DialogueModalUI {
             const rColor = RARITY_INFO[def.rarity].color;
             const enhTxt = it.enhanceLevel > 0 ? ` +${it.enhanceLevel}` : "";
             const qtyTxt = it.qty > 1 ? ` · ×${it.qty}` : "";
-            html += `
+            serviceBodyHtml += `
               <div class="pixel-card shop-item tier-${tier} rarity-${def.rarity}" data-review-uid="${it.uid}" style="border-color:${rColor}">
                 <div class="shop-item-top">
                   <div class="item-well tier-${tier} rarity-${def.rarity}">
@@ -1314,13 +1390,13 @@ export class DialogueModalUI {
               </div>
             `;
           }
-          html += `</div>`;
+          serviceBodyHtml += `</div>`;
         }
-        html += `</div>`;
+        serviceBodyHtml += `</div>`;
       }
 
       // Backpack Expansion Upgrades (40 -> 50 -> 60 -> 70 -> 80 slots)
-      html += `<div class="shop-cat-hdr">${renderPixelIcon("bag", 14)} Mở Rộng Balo Hành Trang (Tối đa 80 Ô)</div><div class="backpack-shop-grid">`;
+      serviceBodyHtml += `<div class="shop-cat-hdr">${renderPixelIcon("bag", 14)} Mở Rộng Balo Hành Trang (Tối đa 80 Ô)</div><div class="backpack-shop-grid">`;
       for (const bp of BACKPACK_UPGRADES) {
         const owned = this.game.inv.backpackTier >= bp.tier;
         const isNext = this.game.inv.backpackTier + 1 === bp.tier;
@@ -1331,7 +1407,7 @@ export class DialogueModalUI {
           : isNext
             ? `<button type="button" class="px-btn sm ${canBuy ? "good is-affordable" : "disabled is-unaffordable"} shop-buy-btn" data-buy-backpack="${bp.tier}">${renderPixelIcon("coin", 12)} Mua · ${bp.price}G</button>`
             : `<span class="bp-lock-tag">${renderPixelIcon("lock", 12)} Cần Balo cấp ${bp.tier - 1}</span>`;
-        html += `
+        serviceBodyHtml += `
           <div class="pixel-card backpack-card ${owned ? "owned" : isNext ? "next" : "locked"}" style="border-color:${owned ? "#44ee88" : bp.color}">
             <div class="item-well tier-${bpVisualTier}" style="--tier-color:${owned ? "#44ee88" : bp.color}">
               <canvas class="bp-icon-cv" data-bp-icon="${bp.iconKey}" width="32" height="32"></canvas>
@@ -1347,7 +1423,7 @@ export class DialogueModalUI {
           </div>
         `;
       }
-      html += `</div>`;
+      serviceBodyHtml += `</div>`;
 
       const isEnabledShopItem = (id: string): boolean => {
         const def = ITEMS[id];
@@ -1377,7 +1453,7 @@ export class DialogueModalUI {
 
       for (const g of groups) {
         if (g.ids.length === 0) continue;
-        html += `<div class="shop-cat-hdr">${renderPixelIcon(g.icon, 14)} ${g.title}</div><div class="shop-grid">`;
+        serviceBodyHtml += `<div class="shop-cat-hdr">${renderPixelIcon(g.icon, 14)} ${g.title}</div><div class="shop-grid">`;
         for (const id of g.ids) {
           const def = ITEMS[id];
           if (!def) continue;
@@ -1396,7 +1472,7 @@ export class DialogueModalUI {
             def.category === "equipment" && def.requiredClass && def.requiredClass !== "all"
               ? `<span class="shop-class-tag ${usable ? "class-req-ok" : "class-req-bad"}">${usable ? "✓" : "✕"} Hệ: ${escapeHtml(CLASS_DISPLAY_NAMES[def.requiredClass])}</span>`
               : "";
-          html += `
+          serviceBodyHtml += `
             <div class="pixel-card shop-item tier-${tier} rarity-${def.rarity}" data-review-def="${def.id}" style="border-color:${rColor}">
               <div class="shop-item-top">
                 <div class="item-well tier-${tier} rarity-${def.rarity}">
@@ -1421,18 +1497,84 @@ export class DialogueModalUI {
             </div>
           `;
         }
-        html += `</div>`;
+        serviceBodyHtml += `</div>`;
       }
     }
 
-    // 10 Regional & Dungeon Sanctum Specialist NPC services
-    html += this._renderSpecialistServices(npc);
+    // Build any non-shop regional/specialist service HTML cleanly
+    serviceBodyHtml += this._renderSpecialistServices(npc);
 
-    // Quests offered by this NPC (Guild Commission / Quest Board Cards)
-    const quests = this.game.quests.getQuestsForNpc(npc.id);
-    if (quests.length > 0) {
-      html += `<div class="section-hdr">${renderPixelIcon("quest", 14)} BẢNG ỦY THÁC NHIỆM VỤ — ${escapeHtml(npc.name.toUpperCase())}</div>`;
-      for (const { def, state } of quests) {
+    let html = "";
+    const folderTabsHtml = `
+      <div class="dlg-folder-tabs" role="tablist">
+        <button type="button" class="dlg-folder-tab ${this.activeSideTab === "quests" ? "active" : ""}" data-dlg-tab="quests" ${quests.length === 0 ? "disabled" : ""}>Nhiệm vụ</button>
+        <button type="button" class="dlg-folder-tab ${this.activeSideTab === "services" ? "active" : ""}" data-dlg-tab="services">${secondTabLabel}</button>
+      </div>
+    `;
+
+    if (this.activeSideTab === "services") {
+      const sideQuestTriggers = quests
+        .map(({ def, state }) => {
+          if (state === "completable") {
+            return `<button type="button" class="dlg-hidden-trigger" data-turnin="${def.id}">${escapeHtml(def.title)}</button>`;
+          }
+          if (state === "available") {
+            return `<button type="button" class="dlg-hidden-trigger" data-accept="${def.id}">${escapeHtml(def.title)}</button>`;
+          }
+          return "";
+        })
+        .join("");
+
+      html = `
+        <div class="dlg-services-shell">
+          <div class="npc-dialogue-hero">
+            <div class="pixel-slot dlg-portrait-pedestal" style="--tier-color:${npc.accent};--npc-accent:${npc.accent}">
+              <canvas class="npc-portrait-cv" id="dialogue-npc-portrait" width="96" height="96"></canvas>
+            </div>
+            <div class="dlg-speech-wrap">
+              <div class="pixel-nameplate dlg-npc-nameplate" style="border-color:${npc.accent};color:${npc.accent}">
+                <span>${escapeHtml(npc.name)}</span>
+                <span class="dlg-nameplate-role">— ${escapeHtml(npc.role)}</span>
+              </div>
+              <div class="npc-speech pixel-panel" id="dialogue-speech-box" title="Nhấn để hiện nhanh lời thoại">
+                Chào <b style="color:#f4c653">${escapeHtml(heroName)}</b>! "<span id="dialogue-greeting-text">${shouldType ? "" : escapeHtml(npc.greeting)}</span>"
+                <span class="dlg-advance-tri" aria-hidden="true">▼</span>
+              </div>
+            </div>
+          </div>
+          ${quests.length > 0 ? folderTabsHtml : ""}
+          ${serviceBodyHtml}
+          ${sideQuestTriggers}
+        </div>
+      `;
+    } else {
+      // Mockup Quest Parchment Stage (matches ref_6_quest_dialogue.png)
+      if (!this.selectedQuestId || !quests.some((q) => q.def.id === this.selectedQuestId)) {
+        const pick =
+          quests.find((q) => q.state === "completable") ??
+          quests.find((q) => q.state === "available") ??
+          quests.find((q) => q.state === "active") ??
+          quests[0];
+        this.selectedQuestId = pick?.def.id ?? null;
+      }
+
+      const selected = quests.find((q) => q.def.id === this.selectedQuestId) ?? quests[0];
+      let scrollBodyHtml = `<div class="dlg-scroll-title">Không có ủy thác mới</div><div class="dlg-scroll-obj">Hãy tiếp tục khám phá thế giới PIXTEL!</div>`;
+      if (selected) {
+        const { def, state } = selected;
+        const progressEntry = this.game.quests.progress?.[def.id];
+        const objLines = def.objectives
+          .map((o) => {
+            const cur = progressEntry?.counts?.[o.id] ?? 0;
+            return `<div class="dlg-scroll-obj">${escapeHtml(o.label)} ${cur}/${o.required}</div>`;
+          })
+          .join("");
+        const speech =
+          state === "completable"
+            ? def.dialogueComplete
+            : state === "active"
+              ? def.dialogueActive
+              : def.dialogueStart;
         const allRewards = [
           ...(def.rewards.items ?? []),
           ...(def.rewards.classRewards ?? []).map((key) => ({
@@ -1440,73 +1582,97 @@ export class DialogueModalUI {
             qty: 1,
           })),
         ];
-        const rewardItems = allRewards
-          .map((ri) => {
-            const rDef = ITEMS[ri.defId];
-            const tier = getItemTier(rDef);
-            const tInfo = getTierBadge(rDef);
-            const rColor = rDef ? RARITY_INFO[rDef.rarity].color : "#44ee88";
-            return `<span class="reward-item-pill tier-${tier}" data-review-def="${escapeHtml(ri.defId)}" style="--tier-color:${rColor}"><span class="reward-tier-tag" style="color:${tInfo.color}">${escapeHtml(tInfo.badge)}</span><span>${escapeHtml(rDef?.name ?? ri.defId)}</span><b>×${ri.qty}</b></span>`;
-          })
-          .join("");
+        const primaryItem = allRewards[0];
+        const primaryDef = primaryItem ? ITEMS[primaryItem.defId] : null;
+        const primaryTier = primaryDef ? getItemTier(primaryDef) : 1;
 
-        const speech =
-          state === "completable"
-            ? def.dialogueComplete
-            : state === "active"
-              ? def.dialogueActive
-              : def.dialogueStart;
-
-        const qCat = def.category ?? (def.isMain ? "main" : "bounty");
-        const qTagClass = qCat === "main" ? "main" : qCat === "side" ? "side-chain" : "side";
-        const qTagLabel = qCat === "main" ? "CHÍNH TUYẾN" : qCat === "side" ? "NHIỆM VỤ PHỤ" : "TRUY NÃ";
-        const metaHint = [
-          def.chainName,
-          def.recommendedLevel ? `LV.${def.recommendedLevel}` : "",
-        ]
-          .filter(Boolean)
-          .join(" · ");
-
-        const sealCls =
-          state === "completable"
-            ? "seal-completable"
-            : state === "available"
-              ? "seal-available"
-              : "seal-active";
-        const sealGlyph = state === "completable" ? "★" : state === "available" ? "!" : "⏳";
-
-        const btnHtml =
-          state === "completable"
-            ? `<button type="button" class="px-btn good dlg-quest-btn" data-turnin="${def.id}">★ TRẢ NHIỆM VỤ &amp; NHẬN THƯỞNG</button>`
-            : state === "available"
-              ? `<button type="button" class="px-btn primary dlg-quest-btn" data-accept="${def.id}">! NHẬN NHIỆM VỤ</button>`
-              : `<span class="badge-active">⏳ ĐANG THỰC HIỆN</span>`;
-
-        html += `
-          <div class="pixel-card quest-card dlg-quest-card state-${state} qcat-${qCat}">
-            ${metaHint ? `<div class="quest-chain-hint">${escapeHtml(metaHint)}</div>` : ""}
-            <div class="quest-card-top">
-              <div class="dlg-quest-head">
-                <span class="dlg-quest-seal ${sealCls}" aria-hidden="true">${sealGlyph}</span>
-                <div class="j-quest-title-wrap">
-                  <span class="quest-tag ${qTagClass}">${qTagLabel}</span>
-                  <b class="j-quest-title">${escapeHtml(def.title)}</b>
-                </div>
-              </div>
-              ${btnHtml}
+        scrollBodyHtml = `
+          <div class="dlg-scroll-title">${escapeHtml(def.title)}</div>
+          ${objLines || `<div class="dlg-scroll-obj">${escapeHtml(speech)}</div>`}
+          ${objLines ? "" : ""}
+          <div class="dlg-scroll-rewards-hdr">Quà:</div>
+          <div class="dlg-scroll-rewards-row">
+            <div class="dlg-reward-well" title="${def.rewards.xp} EXP">
+              <span class="dlg-rw-exp">EXP</span>
+              <span class="dlg-rw-qty">${def.rewards.xp}</span>
             </div>
-            <div class="quest-speech">"${escapeHtml(speech)}"</div>
-            <div class="j-rewards-row">
-              <span class="j-rewards-lbl">Thưởng:</span>
-              <span class="j-reward-badge reward-gold">${renderPixelIcon("coin", 12)} <b>${def.rewards.gold} G</b></span>
-              <span class="j-reward-badge reward-xp">${renderPixelIcon("spark", 12)} <b>${def.rewards.xp} XP</b></span>
-              ${rewardItems}
+            <div class="dlg-reward-well" title="${def.rewards.gold} Vàng">
+              ${renderPixelIcon("coin", 20)}
+              <span class="dlg-rw-qty">${def.rewards.gold}G</span>
             </div>
+            ${
+              primaryDef
+                ? `<div class="dlg-reward-well tier-${primaryTier} rarity-${primaryDef.rarity}" data-review-def="${escapeHtml(primaryDef.id)}" title="${escapeHtml(primaryDef.name)} ×${primaryItem.qty}">
+                    <canvas class="px-item-icon" width="28" height="28" data-icon-def="${escapeHtml(primaryDef.id)}" data-icon-enh="0"></canvas>
+                    ${primaryItem.qty > 1 ? `<span class="dlg-rw-qty">×${primaryItem.qty}</span>` : ""}
+                  </div>`
+                : `<div class="dlg-reward-well empty">—</div>`
+            }
           </div>
         `;
       }
-    } else if (npc.kind === "elder") {
-      html += `<div class="pixel-card quest-done-note">${renderPixelIcon("trophy", 14)} Tất cả nhiệm vụ cốt truyện đã hoàn tất! Bạn đã trở thành Huyền Thoại của PIXTEL!</div>`;
+
+      const ledgerRowsHtml = quests
+        .map(({ def, state }) => {
+          const isSel = selected?.def.id === def.id;
+          const badgeIcon = state === "completable" ? "★" : state === "available" ? "!" : "⏳";
+          const srAction =
+            !isSel && state === "completable"
+              ? `<button type="button" class="dlg-hidden-trigger" data-turnin="${def.id}">★</button>`
+              : !isSel && state === "available"
+                ? `<button type="button" class="dlg-hidden-trigger" data-accept="${def.id}">!</button>`
+                : "";
+          return `
+            <div class="dlg-ledger-row ${isSel ? "is-selected" : ""} state-${state}" data-select-quest="${def.id}">
+              <span class="dlg-ledger-badge">${badgeIcon}</span>
+              <span class="dlg-ledger-title">${escapeHtml(def.title)}</span>
+              ${srAction}
+            </div>
+          `;
+        })
+        .join("");
+
+      const mainCtaHtml =
+        selected?.state === "completable"
+          ? `<button type="button" class="px-btn mockup-gold-btn dlg-main-cta" data-turnin="${selected.def.id}">TRẢ NHIỆM VỤ</button>`
+          : selected?.state === "available"
+            ? `<button type="button" class="px-btn mockup-gold-btn dlg-main-cta" data-accept="${selected.def.id}">NHẬN NHIỆM VỤ</button>`
+            : `<button type="button" class="px-btn mockup-gold-btn dlg-main-cta" disabled>ĐANG THỰC HIỆN</button>`;
+
+      html = `
+        <div class="dlg-stage-shell">
+          <div class="dlg-stage-left">
+            <div class="dlg-stage-scene">
+              <div class="dlg-portrait-col">
+                <div class="dlg-portrait-bust-wrap">
+                  <canvas class="npc-portrait-cv" id="dialogue-npc-portrait" width="96" height="96"></canvas>
+                </div>
+                <div class="pixel-nameplate dlg-npc-nameplate">${escapeHtml(npc.name)}</div>
+              </div>
+              <div class="dlg-quest-scroll-wrap">
+                <div class="dlg-scroll-roll top"></div>
+                <div class="dlg-scroll-paper">${scrollBodyHtml}</div>
+                <div class="dlg-scroll-roll bottom"></div>
+              </div>
+            </div>
+            <div class="npc-speech mockup-bronze-panel" id="dialogue-speech-box" title="Nhấn để hiện nhanh lời thoại">
+              <div class="dlg-speech-line">Chào <b style="color:#f4c653">${escapeHtml(heroName)}</b>! "<span id="dialogue-greeting-text">${shouldType ? "" : escapeHtml(npc.greeting)}</span>"</div>
+              <span class="dlg-advance-tri" aria-hidden="true">▼</span>
+            </div>
+          </div>
+
+          <div class="dlg-side-panel">
+            ${folderTabsHtml}
+            <div class="dlg-ledger-box pixel-scrollbar">
+              ${ledgerRowsHtml}
+            </div>
+            <div class="dlg-side-actions">
+              ${mainCtaHtml}
+              <button type="button" class="px-btn mockup-crimson-btn dlg-decline-btn" data-action="close-dialogue">TỪ CHỐI</button>
+            </div>
+          </div>
+        </div>
+      `;
     }
 
     this.bodyEl.innerHTML = html;
@@ -1514,12 +1680,39 @@ export class DialogueModalUI {
     const portraitCv = this.bodyEl.querySelector<HTMLCanvasElement>("#dialogue-npc-portrait");
     const portraitCtx = portraitCv?.getContext("2d");
     if (portraitCv && portraitCtx) {
-      if (npc.kind === "elder" || npc.kind === "blacksmith" || npc.kind === "merchant") {
-        drawPa1NpcPortrait(portraitCtx, npc.kind, portraitCv.width, this.game.time, npc.accent);
-      } else {
-        drawSpecialistPortrait(portraitCtx, npc, portraitCv.width);
-      }
+      paintDetailedNpcBust(portraitCtx, npc, portraitCv.width, portraitCv.height, this.game.time);
     }
+
+    this.bodyEl.querySelectorAll<HTMLElement>("[data-dlg-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextTab = (btn.dataset.dlgTab as "quests" | "services") ?? "quests";
+        if (nextTab === "services" && npc.kind === "elder") {
+          sfx.playUiClick();
+          this.game.setModal("journal");
+          return;
+        }
+        if (nextTab === "quests" && quests.length === 0) return;
+        sfx.playUiClick();
+        this.activeSideTab = nextTab;
+        this.render();
+      });
+    });
+
+    this.bodyEl.querySelectorAll<HTMLElement>("[data-select-quest]").forEach((row) => {
+      row.addEventListener("click", (ev) => {
+        if ((ev.target as HTMLElement).closest("[data-accept], [data-turnin]")) return;
+        sfx.playUiClick();
+        this.selectedQuestId = row.dataset.selectQuest ?? null;
+        this.render();
+      });
+    });
+
+    this.bodyEl.querySelectorAll<HTMLElement>("[data-action='close-dialogue']").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfx.playUiClick();
+        this.game.setModal(null);
+      });
+    });
 
     if (shouldType) {
       const greetEl = this.bodyEl.querySelector<HTMLElement>("#dialogue-greeting-text");
