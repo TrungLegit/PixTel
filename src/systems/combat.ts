@@ -275,10 +275,13 @@ export function computeRegionalWeaponTierMultiplier(
   return gap >= 2 ? 0.82 : 0.92;
 }
 
-function clampBossSingleHitDamage(e: EnemyEntity, dmg: number): number {
+function clampBossSingleHitDamage(e: EnemyEntity, dmg: number, partySize = 1): number {
   const isBossTarget = Boolean(ENEMIES[e.defId]?.isBoss || e.isBoss);
   if (isBossTarget && e.maxHp > 0) {
-    return Math.min(dmg, Math.max(28, Math.round(e.maxHp * 0.18)));
+    const basePct = e.level >= 16 ? 0.045 : e.level >= 10 ? 0.08 : 0.14;
+    const coopMult = partySize > 1 ? Math.max(0.55, 1 - (partySize - 1) * 0.15) : 1.0;
+    const cap = Math.max(28, Math.round(e.maxHp * basePct * coopMult));
+    return Math.min(dmg, e.level >= 16 ? Math.min(cap, partySize > 1 ? 850 : 1250) : cap);
   }
   return dmg;
 }
@@ -292,6 +295,15 @@ export class CombatSystem {
   public reset(): void {
     this._mineLiveFx.clear();
     this._finisherProjTokens.clear();
+  }
+
+  private _getCoopPartySize(ctx: CombatContext): number {
+    return Math.max(
+      1,
+      ctx.coopPartySize ?? 1,
+      ctx.spawner.getCoopPartySize(),
+      1 + (ctx.coopTargets?.length ?? 0)
+    );
   }
 
   private _pruneFinisherProjTokens(ctx: CombatContext): void {
@@ -382,7 +394,7 @@ export class CombatSystem {
     const { player, colorSys } = ctx;
     const buffMult = player.atkBuffTime > 0 ? 1 + (player.atkBuffPct || 0.3) : 1.0;
     const counterUsed = player.chromaCounterTimer > 0;
-    const counterMult = counterUsed ? 1.55 : 1.0;
+    const counterMult = counterUsed ? 1.35 : 1.0;
     const coatingBonus = player.coatingTime > 0 ? 20 : 0;
     const bloomBonus = player.chromaBloomBonusTime > 0 ? 15 : 0;
     const restoredPrismActive =
@@ -586,7 +598,7 @@ export class CombatSystem {
     const equippedWpnId = ctx.inv.equipment.weapon?.defId ?? "";
 
     if (player.classId === "prism_knight") {
-      const mults = [1.0, 1.18, 1.6];
+      const mults = [0.92, 1.05, 1.4];
       const radii = [40, 44, 54];
       const modIds = ["melee/sword-slash", "melee/double-slash", "melee/heavy-cleave"];
       const kinds: HeroAttackKind[] = ["slash_1", "slash_2", "cleave"];
@@ -672,7 +684,7 @@ export class CombatSystem {
               : elem === "void"
                 ? "proj-void"
                 : "proj-poison";
-      const { dmg, crit } = this._rollDamage(ctx, isFinisher ? 1.32 : 1.05, 0, true, undefined, true);
+      const { dmg, crit } = this._rollDamage(ctx, isFinisher ? 1.1 : 0.84, 0, true, undefined, true);
       sfx.playClassAttack(player.classId, step, isFinisher);
       vfx.spawnPooled(ELEMENT_HIT_PRESET[elem], {
         x: wpPos.x,
@@ -1072,7 +1084,7 @@ export class CombatSystem {
         ang,
         68,
         1.85,
-        2.35 * justMult,
+        1.75 * justMult,
         ELEMENT_HIT_PRESET[slamElem],
         slamElem,
         poiseMult * 1.4,
@@ -1096,7 +1108,7 @@ export class CombatSystem {
         const off = (i - (count - 1) / 2) * spread;
         const elem: ElementType =
           ctx.inv.getWeaponEnhanceLevel() >= 10 && i === 1 ? "prism" : volleyElems[i % volleyElems.length];
-        const { dmg, crit } = this._rollDamage(ctx, 1.15 * justMult, justCharge ? 12 : 0, true, undefined, true);
+        const { dmg, crit } = this._rollDamage(ctx, 0.56 * justMult, justCharge ? 12 : 0, true, undefined, true);
         this._spawnPlayerProj(ctx, {
           x: wpPos.x,
           y: wpPos.y,
@@ -1295,7 +1307,7 @@ export class CombatSystem {
     switch (wsId) {
       case "ws_shield_bash":
       case "ws_prism_judgment": {
-        player.shieldTime = wsId === "ws_prism_judgment" ? 0.95 : 1.05;
+        player.shieldTime = wsId === "ws_prism_judgment" ? 0.8 : 0.85;
         this._startAttackAnim(player, "beam", 0.34, ang);
         sfx.playBlock();
         vfx.spawnLive("impacts/shield-block", {
@@ -2155,7 +2167,7 @@ export class CombatSystem {
     });
 
     if (player.classId === "prism_knight") {
-      player.stormTime = 2.8;
+      player.stormTime = 2.6;
       player.stormTick = 0;
       player.invuln = Math.max(player.invuln, 0.75);
       vfx.spawnLive("pixtel/prism-storm", {
@@ -2199,7 +2211,7 @@ export class CombatSystem {
           age: 0,
           maxLife: delay + 0.3,
           tickTimer: 0,
-          damage: Math.round(player.atk * 2.55),
+          damage: Math.round(player.atk * 1.65),
           triggered: false,
         });
       }
@@ -2373,7 +2385,7 @@ export class CombatSystem {
     const { player, vfx } = ctx;
     if (player.perfectDashWindow <= 0) return;
     player.perfectDashWindow = 0;
-    player.invuln = Math.max(player.invuln, 0.42);
+    player.invuln = Math.max(player.invuln, 0.32);
     player.stamina = Math.min(player.maxStamina, player.stamina + 18);
     player.exhausted = false;
     player.overdrive = Math.min(100, player.overdrive + 12);
@@ -2482,8 +2494,8 @@ export class CombatSystem {
   ) {
     const { spawner, player } = ctx;
     let hitAny = false;
-    for (let i = spawner.enemies.length - 1; i >= 0; i--) {
-      const e = spawner.enemies[i];
+    for (const e of [...spawner.enemies]) {
+      if (!e || e.hp <= 0) continue;
       const dx = e.x - ox;
       const dy = e.y - oy;
       const d = Math.hypot(dx, dy);
@@ -2495,7 +2507,7 @@ export class CombatSystem {
         const behind = player.classId === "bit_rogue" && dx * e.facing > 0;
         const { dmg, crit } = this._rollDamage(
           ctx,
-          mult * (behind ? 1.25 : 1.0),
+          mult * (behind ? 1.3 : 1.0),
           behind ? 15 : 0,
           !!element,
           e,
@@ -2551,8 +2563,8 @@ export class CombatSystem {
   ) {
     const dirX = Math.cos(angle);
     const dirY = Math.sin(angle);
-    for (let i = ctx.spawner.enemies.length - 1; i >= 0; i--) {
-      const e = ctx.spawner.enemies[i];
+    for (const e of [...ctx.spawner.enemies]) {
+      if (!e || e.hp <= 0) continue;
       const rx = e.x - ox;
       const ry = e.y - oy;
       const along = rx * dirX + ry * dirY;
@@ -2869,6 +2881,8 @@ export class CombatSystem {
       return 0;
     }
 
+    const partySize = this._getCoopPartySize(ctx);
+
     // Trigger Boss Territory Lock-In on first hit against any Boss!
     if (e.isBoss && ctx.onBossLockTrigger && !ctx.getBossLock?.()) {
       ctx.onBossLockTrigger(e);
@@ -2889,9 +2903,12 @@ export class CombatSystem {
     // Blight Decay (`void + nature`): consecutive hits deal bonus Void decay chip!
     const decayChip = e.blightDecayTime > 0 ? Math.max(2, Math.round(attackerAtk * 0.22)) : 0;
 
-    // Smooth DEF mitigation + Level-Gap toughness penalty if attacker is >2 levels below enemy
-    const effDef = e.vulnTime > 0 ? e.def * 0.45 : e.enrageBuffTime > 0 ? e.def * 1.25 : e.def;
+    // Smooth DEF mitigation + Phase/Endgame resilience + Level-Gap toughness penalty
+    const phaseArmorMult =
+      e.vulnTime > 0 ? 0.45 : e.phase >= 3 ? 1.45 : e.phase >= 2 ? 1.25 : e.enrageBuffTime > 0 ? 1.25 : 1.0;
+    const effDef = e.def * phaseArmorMult * (e.level >= 12 && e.vulnTime <= 0 ? 1.15 : 1.0);
     const defMult = 100 / (100 + effDef * 2.8);
+    const partyMitMult = partySize > 1 ? 1 / (1 + (partySize - 1) * 0.12) : 1.0;
     const attackerLevel = remoteAttacker ? remoteAttacker.level : ctx.player.level;
     const levelGap = e.level - attackerLevel;
     const overLevelGap = attackerLevel - e.level;
@@ -2917,7 +2934,7 @@ export class CombatSystem {
       Boolean(edef?.isBoss || e.isBoss)
     );
     let mitigated =
-      Math.max(2, Math.round(rawDamage * defMult * gapMult * weaponTierMult)) + decayChip;
+      Math.max(2, Math.round(rawDamage * defMult * gapMult * weaponTierMult * partyMitMult)) + decayChip;
     if (e.vulnTime > 0) {
       mitigated = Math.round(mitigated * 1.38 * (hitStyle === "light" ? 1 : 1.2));
     }
@@ -2927,7 +2944,7 @@ export class CombatSystem {
       ctx.notify(`Địch LV.${e.level} vượt cấp bạn (LV.${ctx.player.level})! Hãy lên cấp & luyện trang bị.`, "warn");
     }
 
-    // Bleach Shield (White Armor) absorbs 45% HP damage until shattered by Poise / Quake / Reactions!
+    // Bleach Shield (White Armor) absorbs 55% HP damage until shattered by Poise / Quake / Reactions!
     if (e.bleachShield > 0) {
       const weaknessBonus =
         normEl && (normEl === edef?.elementWeakness || normEl === "quake" || normEl === "prism")
@@ -2939,7 +2956,7 @@ export class CombatSystem {
         rawDamage * poiseMult * stylePoise * weaknessBonus * (1 + poiseBonusPct / 100)
       );
       e.bleachShield = Math.max(0, e.bleachShield - poiseBreak);
-      mitigated = Math.max(1, Math.round(mitigated * 0.55));
+      mitigated = Math.max(1, Math.round(mitigated * 0.45));
 
       if (e.bleachShield <= 0) {
         this._triggerGuardBreak(ctx, e);
@@ -2961,7 +2978,7 @@ export class CombatSystem {
       }
     }
 
-    mitigated = clampBossSingleHitDamage(e, mitigated);
+    mitigated = clampBossSingleHitDamage(e, mitigated, partySize);
     e.hp -= mitigated;
     e.hitFlash = 0.13;
     e.hurtTilt = 0.16;
@@ -3153,12 +3170,15 @@ export class CombatSystem {
     splashDmg: number,
     spreadAura?: InfusableElement
   ): number {
+    const partySize = this._getCoopPartySize(ctx);
+    const tunedSplash = Math.max(2, Math.round(splashDmg * 0.45));
     let hitCount = 1;
     for (const other of [...ctx.spawner.enemies]) {
       if (other === primary) continue;
+      if (hitCount >= 4) break;
       if (Math.hypot(other.x - primary.x, other.y - primary.y) <= radius + other.radius) {
         hitCount++;
-        other.hp -= clampBossSingleHitDamage(other, splashDmg);
+        other.hp -= clampBossSingleHitDamage(other, tunedSplash, partySize);
         other.hitFlash = 0.13;
         if (spreadAura && !other.element) {
           other.element = spreadAura;
@@ -3190,7 +3210,7 @@ export class CombatSystem {
 
     if (existing && existing !== incoming && e.reactionIcd <= 0) {
       this._interruptCounter(ctx, e, "REACTION!");
-      e.reactionIcd = 0.52;
+      e.reactionIcd = 0.85;
       const coatingBonus = !remoteAttacker && ctx.player.coatingTime > 0 ? 20 : 0;
       const bloomBonus = !remoteAttacker && ctx.player.chromaBloomBonusTime > 0 ? 15 : 0;
       const baseElemBonus = remoteAttacker
@@ -3240,7 +3260,7 @@ export class CombatSystem {
           .filter((o) => o !== e && o.hp > 0)
           .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y));
         const boltAtk = remoteAttacker?.atk ?? ctx.player.atk;
-        const boltDmg = Math.max(4, Math.round(boltAtk * 0.72 * elemScale));
+        const boltDmg = Math.max(4, Math.round(boltAtk * 0.35 * (1 + (elemScale - 1) * 0.65)));
         for (let bIdx = 0; bIdx < 3; bIdx++) {
           const tgt = others[bIdx % Math.max(1, others.length)];
           const ang = tgt
@@ -3331,8 +3351,9 @@ export class CombatSystem {
     const attackerPos = remoteAttacker
       ? ctx.coopTargets?.find((ct) => ct.id === remoteAttacker.id) ?? ctx.player
       : ctx.player;
-    const dmg = Math.max(4, Math.round(attackerAtk * mult * elemScale));
-    const appliedDmg = clampBossSingleHitDamage(e, dmg);
+    const reactScale = 1 + (elemScale - 1) * 0.65;
+    const dmg = Math.max(4, Math.round(attackerAtk * mult * reactScale));
+    const appliedDmg = clampBossSingleHitDamage(e, dmg, this._getCoopPartySize(ctx));
     const color = spec?.color ?? "#ffe066";
     const label = spec?.shortTag ?? "PHẢN ỨNG";
 
@@ -3938,8 +3959,8 @@ export class CombatSystem {
         player.skillCd = Math.max(0, player.skillCd * 0.5);
         player.stamina = Math.min(player.maxStamina, player.stamina + 15);
       }
-      this.firePrismBeam(ctx, ang, isJustParry ? 2.85 : 2.35, "prism");
-      player.invuln = 0.38;
+      this.firePrismBeam(ctx, ang, isJustParry ? 2.15 : 1.75, "prism");
+      player.invuln = 0.28;
       return;
     }
 
@@ -3955,7 +3976,7 @@ export class CombatSystem {
     });
     player.hp = Math.max(0, player.hp - dmg);
     player.hitFlash = 0.22;
-    player.invuln = 0.38;
+    player.invuln = 0.28;
 
     // Exotic / Seasonal Defensive Retaliations!
     if (this._consumeExoticMod(player, "mod_flame_retaliate", 2.2)) {
@@ -4119,13 +4140,13 @@ export class CombatSystem {
       }
       player.stormTick -= dt;
       if (player.stormTick <= 0) {
-        player.stormTick = 0.22;
+        player.stormTick = 0.3;
         for (const e of [...spawner.enemies]) {
           const dx = e.x - player.x;
           const dy = e.y - player.y;
           const d = Math.hypot(dx, dy);
           if (d <= 68 + e.radius) {
-            const { dmg, crit } = this._rollDamage(ctx, 0.85, 10, true, e);
+            const { dmg, crit } = this._rollDamage(ctx, 0.56, 10, true, e);
             this.damageEnemy(
               ctx,
               e,
@@ -4718,8 +4739,8 @@ export class CombatSystem {
 
     // 5. Update Enemies & Bosses
     const playerInTown = Boolean(ctx.safeZone) || world.isInSafeTown(player.x, player.y);
-    for (let i = spawner.enemies.length - 1; i >= 0; i--) {
-      const e = spawner.enemies[i];
+    for (const e of [...spawner.enemies]) {
+      if (!e || e.hp <= 0) continue;
       if (!e) continue;
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
       if (e.spawnAnimTime && e.spawnAnimTime > 0) e.spawnAnimTime = Math.max(0, e.spawnAnimTime - dt);
@@ -4848,7 +4869,7 @@ export class CombatSystem {
       if (!edef) continue;
 
       if (ctx.isCoopGuest) {
-        // Authoritative enemy movement & AI runs on Room Host; Guest still checks local contact damage!
+        // Authoritative enemy movement, AI, projectiles, hazards & direct strikes run on Room Host and sync to Guest; Guest still checks local contact damage!
         const localContact = Math.hypot(player.x - e.x, player.y - e.y);
         const contactDist =
           player.perfectDashWindow > 0 ? e.radius + player.radius + 5 : e.radius + player.radius;
@@ -4996,7 +5017,9 @@ export class CombatSystem {
       if (e.animTime <= 0) {
         this._setEnemyDirFromAngle(e, rawAng);
       }
-      const cdRate = e.disruptTime > 0 ? 0.72 : 1.18; // Rebalanced sharper enemy cadence (+18% active pace; Disrupt still cuts speed!)
+      const partySize = this._getCoopPartySize(ctx);
+      const coopCadenceMult = 1 + Math.max(0, partySize - 1) * 0.1;
+      const cdRate = (e.disruptTime > 0 ? 0.78 : 1.3) * coopCadenceMult; // Sharper enemy cadence + Co-op party pressure!
       e.aiTimer -= dt * cdRate;
       e.specialTimer -= dt * cdRate;
       e.walkTime += dt;
@@ -6387,7 +6410,7 @@ export class CombatSystem {
 
     // Radial / Crescent Projectile Volley & Boss Signature Attacks (with Disrupt accuracy jitter)
     if (b.aiTimer <= 0) {
-      b.aiTimer = b.phase === 3 ? 1.9 : enraged ? 2.3 : 3.0;
+      b.aiTimer = b.phase === 3 ? 1.35 : enraged ? 1.65 : 2.15;
       const disruptJitter = b.disruptTime > 0 ? (Math.random() - 0.5) * 0.42 : 0;
 
       if (ai === "boss_warden") {
@@ -6621,7 +6644,7 @@ export class CombatSystem {
 
     // Telegraphed Signature Specials
     if (b.specialTimer <= 0) {
-      b.specialTimer = b.phase === 3 ? 2.8 : enraged ? 3.3 : 4.3;
+      b.specialTimer = b.phase === 3 ? 2.0 : enraged ? 2.45 : 3.1;
 
       if (ai === "boss_warden") {
         // Hộ Vệ Cổ Thụ: Rễ Trồi Mặt Đất / Bão Lá Cổ Thụ!

@@ -420,8 +420,8 @@ export class WorldSpawner {
           patrolTargetX: ex,
           patrolTargetY: ey,
           patrolWait: 0.6 + Math.random() * 1.6,
-          aiTimer: 0.9 + Math.random() * 0.9,
-          specialTimer: 3.0 + Math.random() * 1.5,
+          aiTimer: edef.isBoss ? 0.45 + Math.random() * 0.35 : 0.75 + Math.random() * 0.7,
+          specialTimer: edef.isBoss ? 1.6 + Math.random() * 0.7 : 2.6 + Math.random() * 1.2,
           phase: 1,
           hitFlash: 0,
           walkTime: Math.random() * 5,
@@ -508,7 +508,7 @@ export class WorldSpawner {
       boss.dashTime = 0;
       boss.guardTime = 0;
       boss.skillCycle = 0;
-      boss.bleachShield = edef?.bleachShield ? Math.round(edef.bleachShield * 0.4) : 0;
+      boss.bleachShield = edef?.bleachShield ? Math.round(boss.bleachShield * 0.4) : 0;
       boss.bossSummonedAdds = false;
       boss.element = null;
       boss.elementTime = 0;

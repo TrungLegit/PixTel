@@ -68,10 +68,15 @@ Hệ thống bản đồ mở rộng thành **10 bản đồ** vận hành theo 
       `gapMult = max(0.25, 1 - (levelGap - 2) * 0.13)` *(giảm `-13%` mỗi cấp thiếu thêm, tối đa còn `25%`)*.
     - Nếu **vượt cấp quái > 2 cấp** (`overLevelGap = player.level - enemy.level > 2`):
       `gapMult = max(0.25, 1 - (overLevelGap - 2) * 0.07)` *(giảm `-7%` mỗi cấp vượt thêm để chống kéo cấp/farm quá nhàn, sàn `25%`)*.
-  - **Giáp Trắng (`bleachShield > 0`):** Hấp thụ **`45%`** sát thương HP (HP chỉ nhận `55%`), đồng thời nhận sát thương phá giáp (`×1.30` nếu đánh đúng `elementWeakness`, `quake` hoặc `prism`; `×1.55` với đòn nặng, `×1.30` với kỹ năng, `×0.72` với đánh thường).
+  - **Giáp Trắng (`bleachShield > 0`):** Hấp thụ **`55%`** sát thương HP (HP chỉ nhận `45%`), đồng thời nhận sát thương phá giáp (`×1.30` nếu đánh đúng `elementWeakness`, `quake` hoặc `prism`; `×1.55` với đòn nặng, `×1.30` với kỹ năng, `×0.72` với đánh thường).
 - **Sát thương quái gây lên người chơi (`damagePlayer`):**
   - `threatMult = (enemy.level - player.level > 1) ? 1 + min(1.10, (gap - 1) * 0.14) : 1.0` *(quái hơn ≥ 9 cấp gây tới `2.10×` sát thương)*.
-  - `defMult = 100 / (100 + max(0, player.def) * 2.0)`.
+  - `defMult = 100 / (100 + max(0, player.def) * 2.0)` · `invuln = 0.28s` sau trúng đòn *(Chroma Dodge `0.32s`, `counterMult = 1.35×`)*.
+  - **Phòng thủ Giai đoạn & Trùm cuối (`CombatSystem.damageEnemy`):** Khi Boss bước vào Phase 2 / Phase 3 (chưa bị phá giáp `vulnTime <= 0`), giáp hiệu dụng tăng thêm **`1.25×` / `1.45×`**; quái/Boss `Lv >= 12` nhận thêm **`1.15×`** giáp thực chiến; đòn đơn lên Boss bị khóa trần chặt theo bậc (`<= 14%` ở `< Lv.10`, `<= 8%` ở `Lv.10–15`, `<= 4.5%` và tối đa `1.250` Solo / `850` Co-op ở `>= Lv.16`).
+- **Cân Bằng Nhịp Chiến Đấu & Co-op Scaling (`CombatSystem`):**
+  - **Co-op Multi-Player Scaling (`partySize = 1 + coopTargets.length`, Host-authoritative):** Khi có `N` người chơi (`N = 2..4`), quái/Boss tự động nhân chỉ số theo đội hình: `HP × (1 + (N-1)×0.90)` (`1.90× / 2.80× / 3.70×`), `BleachShield × (1 + (N-1)×0.65)` (`1.65× / 2.30× / 2.95×`), `ATK × (1 + (N-1)×0.20)` (`1.20× / 1.40× / 1.60×`), `DEF × (1 + (N-1)×0.18)` (`1.18× / 1.36× / 1.54×`), giảm sát thương dồn đội hình `partyMitMult = 1 / (1 + (N-1)×0.12)`, nhịp tung chiêu `cdRate × (1 + (N-1)×0.10)`, và mô phỏng đòn tấn công cục bộ trên Guest (`isCoopGuest`) để toàn đội phải né chiêu.
+  - **Tốc độ hành động quái/Boss:** `cdRate` cơ bản `1.30` (`0.78` khi bị Disrupt); Boss `aiTimer` rút gọn còn `2.15s / 1.65s / 1.35s` (Phase 1/2/3) và `specialTimer` còn `3.10s / 2.45s / 2.00s`.
+  - **Cân bằng 4 Class chống dồn sát thương quá nhanh:** Chuẩn hóa hệ số `Prism Knight` (`N1-N3: 0.92/1.05/1.40`, Charged `1.75×`, `[E] Shield 0.80–0.85s`, `[Q] Storm 0.56×/0.30s`) và `Chroma Mage` (`N1-N3: 0.84/0.84/1.10`, Charged `0.56×`/tia, `[Q] Meteor 1.65×`, `reactionIcd = 0.85s`, `reactScale` giảm bão hòa + splash `0.45×` tối đa 3 mục tiêu phụ, tia khúc xạ Prism `0.35×`), giữ `null_slime` Lv.1 nguyên gốc để tân thủ khởi đầu công bằng.
 
 ### 2.3. Đường cong XP & Chi phí Cường Hóa Lò Rèn
 
@@ -124,60 +129,60 @@ Hệ thống bản đồ mở rộng thành **10 bản đồ** vận hành theo 
 | Map | ID Loài | Tên Quái / Vai Trò | Cấp | HP Thực Tế (Gốc) | ATK Thực Tế (Gốc) | DEF Thực Tế (Gốc) | BleachShield | XP | Gold Cơ Bản |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `meadow` | `null_slime` | Slime Rêu *(Thường)* | 1 | **74** *(74)* | **14** *(14)* | **3** *(3)* | 0 | 32 | 12–20 |
-| `meadow` | `ash_hopper` | Bọ Diệp Lục *(Thường)* | 3 | **118** *(118)* | **20** *(20)* | **5** *(5)* | 0 | 45 | 16–26 |
-| `meadow` | `thorn_archer` | Xạ Thủ Gai *(Tầm xa)* | 4 | **128** *(128)* | **23** *(23)* | **4** *(4)* | 0 | 52 | 18–30 |
-| `meadow` | `zephyr_moth` | Bướm Gió Bào Tử *(Áp sát)* | 4 | **136** *(136)* | **24** *(24)* | **5** *(5)* | 0 | 56 | 20–32 |
-| `meadow` | `root_golem` | Golem Rễ Cây *(Boss Phụ)* | 5 | **680** *(680)* | **36** *(36)* | **13** *(13)* | **160** | 155 | 62–95 |
-| `meadow` | `boss_xing_warden` | **XING WARDEN** *(Boss Vùng)* | 6 | **2.703** *(2.350)* | **55** *(50)* | **17** *(16)* | **374** *(150)* | 420 | 190–270 |
-| `beach` | `ash_hopper` | Bọ Diệp Lục *(Trại 1)* | 3 | **118** *(118)* | **20** *(20)* | **5** *(5)* | 0 | 45 | 16–26 |
-| `beach` | `zephyr_moth` | Bướm Gió Bào Tử *(Trại 2)* | 4 | **136** *(136)* | **24** *(24)* | **5** *(5)* | 0 | 56 | 20–32 |
-| `beach` | `static_imp` | Lăng Kính Trôi *(Trại 3, scale Lv.5)* | 5 | **172** *(185)* | **27** *(29)* | **6** *(6)* | 0 | 66 | 24–38 |
-| `beach` | `boss_beach_warden` | **HỘ VỆ SAN HÔ — BEACH WARDEN** *(Boss Mở Rộng)* | 6 | **2.473** *(2.150)* | **51** *(46)* | **16** *(15)* | **341** *(136)* | 400 | 180–255 |
+| `meadow` | `ash_hopper` | Bọ Diệp Lục *(Thường)* | 3 | **225** *(225)* | **32** *(32)* | **8** *(8)* | 0 | 45 | 16–26 |
+| `meadow` | `thorn_archer` | Xạ Thủ Gai *(Tầm xa)* | 4 | **245** *(245)* | **36** *(36)* | **7** *(7)* | 0 | 52 | 18–30 |
+| `meadow` | `zephyr_moth` | Bướm Gió Bào Tử *(Áp sát)* | 4 | **260** *(260)* | **38** *(38)* | **8** *(8)* | 0 | 56 | 20–32 |
+| `meadow` | `root_golem` | Golem Rễ Cây *(Boss Phụ)* | 5 | **1.500** *(1.500)* | **54** *(54)* | **18** *(18)* | **310** | 155 | 62–95 |
+| `meadow` | `boss_xing_warden` | **XING WARDEN** *(Boss Vùng)* | 6 | **5.060** *(4.400)* | **86** *(78)* | **25** *(23)* | **594** *(238)* | 420 | 190–270 |
+| `beach` | `ash_hopper` | Bọ Diệp Lục *(Trại 1)* | 3 | **225** *(225)* | **32** *(32)* | **8** *(8)* | 0 | 45 | 16–26 |
+| `beach` | `zephyr_moth` | Bướm Gió Bào Tử *(Trại 2)* | 4 | **260** *(260)* | **38** *(38)* | **8** *(8)* | 0 | 56 | 20–32 |
+| `beach` | `static_imp` | Lăng Kính Trôi *(Trại 3, scale Lv.5)* | 5 | **484** *(520)* | **60** *(64)* | **12** *(13)* | 0 | 66 | 24–38 |
+| `beach` | `boss_beach_warden` | **HỘ VỆ SAN HÔ — BEACH WARDEN** *(Boss Mở Rộng)* | 6 | **4.485** *(3.900)* | **79** *(72)* | **24** *(22)* | **539** *(216)* | 400 | 180–255 |
 
 ### 3.2. Tier 2 — `quartz` (RỪNG THẠCH ANH, `regionScale = 1.10`) & `marsh` (Đầm Lầy Mù Sương, `regionScale = 1.00`)
 
 | Map | ID Loài | Tên Quái / Vai Trò | Cấp | HP Thực Tế (Gốc) | ATK Thực Tế (Gốc) | DEF Thực Tế (Gốc) | BleachShield | XP | Gold Cơ Bản |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `quartz` | `static_imp` | Lăng Kính Trôi *(Tầm xa)* | 6 | **204** *(185)* | **30** *(29)* | **6** *(6)* | 0 | 66 | 24–38 |
-| `quartz` | `bleach_hound` | Dơi Pha Lê *(Áp sát)* | 8 | **281** *(255)* | **37** *(35)* | **9** *(9)* | 0 | 84 | 30–48 |
-| `quartz` | `prism_arachnid` | Nhện Tinh Thể Tụ Điện *(Tầm xa)* | 8 | **341** *(310)* | **41** *(39)* | **12** *(12)* | **95** *(90)* | 98 | 34–52 |
-| `quartz` | `quartz_stalker` | Cua Thạch Anh *(Giáp Trắng)* | 9 | **380** *(345)* | **44** *(42)* | **14** *(14)* | **100** *(95)* | 105 | 36–56 |
-| `quartz` | `quartz_knight` | Kỵ Sĩ Thạch Anh *(Boss Phụ)* | 9 | **1.188** *(1.080)* | **54** *(52)* | **20** *(19)* | **252** *(240)* | 260 | 105–155 |
-| `quartz` | `boss_blight_root` | **BLIGHT PRISM** *(Boss Vùng)* | 10 | **5.819** *(4.600)* | **90** *(78)* | **27** *(24)* | **624** *(250)* | 720 | 310–430 |
-| `marsh` | `static_imp` | Lăng Kính Trôi *(Trại 1)* | 6 | **185** *(185)* | **29** *(29)* | **6** *(6)* | 0 | 66 | 24–38 |
-| `marsh` | `bleach_hound` | Dơi Pha Lê *(Trại 2, scale Lv.7)* | 7 | **237** *(255)* | **33** *(35)* | **8** *(9)* | 0 | 84 | 30–48 |
-| `marsh` | `quartz_stalker` | Cua Thạch Anh *(Trại 3, scale Lv.8)* | 8 | **321** *(345)* | **39** *(42)* | **13** *(14)* | **95** *(95)* | 105 | 36–56 |
-| `marsh` | `boss_marsh_blight` | **CỔ THỤ ĐẦM LẦY — MARSH BLIGHT** *(Boss Mở Rộng)* | 9 | **4.370** *(3.800)* | **75** *(68)* | **23** *(21)* | **506** *(202)* | 620 | 265–375 |
+| `quartz` | `static_imp` | Lăng Kính Trôi *(Tầm xa)* | 6 | **572** *(520)* | **67** *(64)* | **13** *(13)* | 0 | 66 | 24–38 |
+| `quartz` | `bleach_hound` | Dơi Pha Lê *(Áp sát)* | 8 | **836** *(760)* | **86** *(82)* | **18** *(17)* | 0 | 84 | 30–48 |
+| `quartz` | `prism_arachnid` | Nhện Tinh Thể Tụ Điện *(Tầm xa)* | 8 | **990** *(900)* | **96** *(92)* | **22** *(21)* | **273** *(260)* | 98 | 34–52 |
+| `quartz` | `quartz_stalker` | Cua Thạch Anh *(Giáp Trắng)* | 9 | **1.155** *(1.050)* | **102** *(98)* | **26** *(25)* | **294** *(280)* | 105 | 36–56 |
+| `quartz` | `quartz_knight` | Kỵ Sĩ Thạch Anh *(Boss Phụ)* | 9 | **3.410** *(3.100)* | **127** *(122)* | **32** *(31)* | **651** *(620)* | 260 | 105–155 |
+| `quartz` | `boss_blight_root` | **BLIGHT PRISM** *(Boss Vùng)* | 10 | **11.891** *(9.400)* | **224** *(195)* | **40** *(36)* | **1.213** *(485)* | 720 | 310–430 |
+| `marsh` | `static_imp` | Lăng Kính Trôi *(Trại 1)* | 6 | **520** *(520)* | **64** *(64)* | **13** *(13)* | 0 | 66 | 24–38 |
+| `marsh` | `bleach_hound` | Dơi Pha Lê *(Trại 2, scale Lv.7)* | 7 | **707** *(760)* | **76** *(82)* | **16** *(17)* | 0 | 84 | 30–48 |
+| `marsh` | `quartz_stalker` | Cua Thạch Anh *(Trại 3, scale Lv.8)* | 8 | **976** *(1.050)* | **91** *(98)* | **23** *(25)* | **280** *(280)* | 105 | 36–56 |
+| `marsh` | `boss_marsh_blight` | **CỔ THỤ ĐẦM LẦY — MARSH BLIGHT** *(Boss Mở Rộng)* | 9 | **8.970** *(7.800)* | **182** *(165)* | **35** *(32)* | **1.012** *(405)* | 620 | 265–375 |
 
 ### 3.3. Tier 3 — `amber` (HẦM MỎ HỔ PHÁCH, `regionScale = 1.22`) & Tier 6 — `volcano` (Núi Lửa Tro Đỏ, `regionScale = 1.22`)
 
 | Map | ID Loài | Tên Quái / Vai Trò | Cấp | HP Thực Tế (Gốc) | ATK Thực Tế (Gốc) | DEF Thực Tế (Gốc) | BleachShield | XP | Gold Cơ Bản |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `amber` | `amber_beetle` | Thằn Lằn Dung Nham *(Giáp Trắng)* | 12 | **561** *(460)* | **55** *(50)* | **19** *(18)* | **144** *(130)* | 138 | 48–74 |
-| `amber` | `cinder_imp` | Hỏa Hồn Nhựa Cây *(Tầm xa)* | 13 | **476** *(390)* | **62** *(56)* | **13** *(12)* | 0 | 146 | 52–78 |
-| `amber` | `amber_crucible` | Lư Hỏa Hổ Phách *(Giáp Trắng)* | 13 | **604** *(495)* | **64** *(58)* | **20** *(19)* | **155** *(140)* | 162 | 56–86 |
-| `amber` | `amber_warrior` | Chiến Binh Hổ Phách *(Boss Phụ)* | 14 | **2.050** *(1.680)* | **86** *(78)* | **28** *(26)* | **400** *(360)* | 380 | 140–210 |
-| `amber` | `boss_gilded_null` | **GILDED NULL** *(Boss Vùng)* | 15 | **11.505** *(8.200)* | **135** *(112)* | **37** *(32)* | **928** *(371)* | 1.150 | 500–680 |
-| `volcano` | `amber_beetle` | Thằn Lằn Dung Nham *(Trại 1 & 4)* | 12 | **561** *(460)* | **55** *(50)* | **19** *(18)* | **144** *(130)* | 138 | 48–74 |
-| `volcano` | `cinder_imp` | Hỏa Hồn Nhựa Cây *(Trại 2)* | 13 | **476** *(390)* | **62** *(56)* | **13** *(12)* | 0 | 146 | 52–78 |
-| `volcano` | `amber_warrior` | Chiến Binh Hổ Phách *(Trại 3, 2 con!)* | 14 | **2.050** *(1.680)* | **86** *(78)* | **28** *(26)* | **400** *(360)* | 380 | 140–210 |
-| `volcano` | `boss_volcano_null` | **CHÚA TỂ TRO ĐỎ — VOLCANO NULL** *(Boss Mở Rộng)* | 14 | **10.382** *(7.400)* | **123** *(102)* | **34** *(29)* | **830** *(332)* | 1.020 | 440–600 |
+| `amber` | `amber_beetle` | Thằn Lằn Dung Nham *(Giáp Trắng)* | 12 | **1.830** *(1.500)* | **163** *(148)* | **34** *(32)* | **422** *(380)* | 138 | 48–74 |
+| `amber` | `cinder_imp` | Hỏa Hồn Nhựa Cây *(Tầm xa)* | 13 | **1.586** *(1.300)* | **178** *(162)* | **27** *(25)* | 0 | 146 | 52–78 |
+| `amber` | `amber_crucible` | Lư Hỏa Hổ Phách *(Giáp Trắng)* | 13 | **2.013** *(1.650)* | **189** *(172)* | **34** *(32)* | **466** *(420)* | 162 | 56–86 |
+| `amber` | `amber_warrior` | Chiến Binh Hổ Phách *(Boss Phụ)* | 14 | **5.856** *(4.800)* | **236** *(215)* | **45** *(42)* | **1.021** *(920)* | 380 | 140–210 |
+| `amber` | `boss_gilded_null` | **GILDED NULL** *(Boss Vùng)* | 15 | **22.167** *(15.800)* | **411** *(340)* | **49** *(42)* | **1.893** *(757)* | 1.150 | 500–680 |
+| `volcano` | `amber_beetle` | Thằn Lằn Dung Nham *(Trại 1 & 4)* | 12 | **1.830** *(1.500)* | **163** *(148)* | **34** *(32)* | **422** *(380)* | 138 | 48–74 |
+| `volcano` | `cinder_imp` | Hỏa Hồn Nhựa Cây *(Trại 2)* | 13 | **1.586** *(1.300)* | **178** *(162)* | **27** *(25)* | 0 | 146 | 52–78 |
+| `volcano` | `amber_warrior` | Chiến Binh Hổ Phách *(Trại 3, 2 con!)* | 14 | **5.856** *(4.800)* | **236** *(215)* | **45** *(42)* | **1.021** *(920)* | 380 | 140–210 |
+| `volcano` | `boss_volcano_null` | **CHÚA TỂ TRO ĐỎ — VOLCANO NULL** *(Boss Mở Rộng)* | 14 | **19.642** *(14.000)* | **375** *(310)* | **44** *(38)* | **1.685** *(674)* | 1.020 | 440–600 |
 
 ### 3.4. Tier 4 — `ruins` (PHẾ TÍCH VÔ SẮC, `regionScale = 1.35`) & Tier 5 — `ice_cave` (Hang Băng Lam, `regionScale = 1.10`)
 
 | Map | ID Loài | Tên Quái / Vai Trò | Cấp | HP Thực Tế (Gốc) | ATK Thực Tế (Gốc) | DEF Thực Tế (Gốc) | BleachShield | XP | Gold Cơ Bản |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `ruins` | `prism_golem` | Khối Lỗi Cổ Đại *(Giáp Trắng)* | 16 | **932** *(690)* | **79** *(68)* | **25** *(22)* | **223** *(190)* | 205 | 70–108 |
-| `ruins` | `void_wraith` | Bóng Nhiễu *(Tầm xa)* | 17 | **729** *(540)* | **86** *(74)* | **18** *(16)* | 0 | 215 | 74–112 |
-| `ruins` | `null_knight` | Hiệp Sĩ Vô Sắc *(Áp sát + Giáp)* | 17 | **1.026** *(760)* | **95** *(82)* | **27** *(24)* | **259** *(220)* | 255 | 88–130 |
-| `ruins` | `void_gatekeeper` | Kẻ Gác Cổng Hư Vô *(Boss Phụ)* | 18 | **3.173** *(2.350)* | **113** *(98)* | **34** *(30)* | **541** *(460)* | 540 | 190–280 |
-| `ruins` | `chrono_arbiter` | Phán Quan Thời Không *(Boss Phụ)* | 18 | **3.348** *(2.480)* | **118** *(102)* | **35** *(31)* | **564** *(480)* | 560 | 200–295 |
-| `ruins` | `boss_the_eraser` | **THE ERASER** *(World Boss)* | 19 | **20.959** *(13.500)* | **188** *(148)* | **48** *(40)* | **1.422** *(569)* | 2.400 | 1.100–1.550 |
-| `ice_cave` | `prism_golem` | Khối Lỗi Cổ Đại *(Trại 1)* | 16 | **759** *(690)* | **71** *(68)* | **23** *(22)* | **200** *(190)* | 205 | 70–108 |
-| `ice_cave` | `void_wraith` | Bóng Nhiễu *(Trại 2)* | 17 | **594** *(540)* | **77** *(74)* | **17** *(16)* | 0 | 215 | 74–112 |
-| `ice_cave` | `null_knight` | Hiệp Sĩ Vô Sắc *(Trại 3, scale Lv.18)* | 18 | **895** *(760)* | **92** *(82)* | **27** *(24)* | **231** *(220)* | 255 | 88–130 |
-| `ice_cave` | `boss_ice_cave_null` | **CHÚA TỂ BĂNG LAM — FROST NULL** *(Boss Mở Rộng)* | 18 | **14.168** *(11.200)* | **152** *(132)* | **40** *(36)* | **1.063** *(425)* | 1.650 | 720–980 |
-| `dungeon_sanctum` | `boss_gilded_null` | **GILDED NULL** *(Thánh Điện Tầng 1, scale Lv.18)* | 18 | **15.403** *(8.200)* | **173** *(112)* | **47** *(32)* | **931** *(372)* | 1.150 | 500–680 |
+| `ruins` | `prism_golem` | Khối Lỗi Cổ Đại *(Giáp Trắng)* | 16 | **3.240** *(2.400)* | **249** *(215)* | **38** *(34)* | **611** *(520)* | 205 | 70–108 |
+| `ruins` | `void_wraith` | Bóng Nhiễu *(Tầm xa)* | 17 | **2.633** *(1.950)* | **272** *(235)* | **31** *(28)* | 0 | 215 | 74–112 |
+| `ruins` | `null_knight` | Hiệp Sĩ Vô Sắc *(Áp sát + Giáp)* | 17 | **3.578** *(2.650)* | **301** *(260)* | **40** *(36)* | **682** *(580)* | 255 | 88–130 |
+| `ruins` | `void_gatekeeper` | Kẻ Gác Cổng Hư Vô *(Boss Phụ)* | 18 | **7.560** *(5.600)* | **341** *(295)* | **47** *(42)* | **1.234** *(1.050)* | 540 | 190–280 |
+| `ruins` | `chrono_arbiter` | Phán Quan Thời Không *(Boss Phụ)* | 18 | **7.965** *(5.900)* | **359** *(310)* | **49** *(44)* | **1.293** *(1.100)* | 560 | 200–295 |
+| `ruins` | `boss_the_eraser` | **THE ERASER** *(World Boss)* | 19 | **33.379** *(21.500)* | **611** *(480)* | **56** *(46)* | **2.844** *(1.138)* | 2.400 | 1.100–1.550 |
+| `ice_cave` | `prism_golem` | Khối Lỗi Cổ Đại *(Trại 1)* | 16 | **2.640** *(2.400)* | **225** *(215)* | **35** *(34)* | **546** *(520)* | 205 | 70–108 |
+| `ice_cave` | `void_wraith` | Bóng Nhiễu *(Trại 2)* | 17 | **2.145** *(1.950)* | **246** *(235)* | **29** *(28)* | 0 | 215 | 74–112 |
+| `ice_cave` | `null_knight` | Hiệp Sĩ Vô Sắc *(Trại 3, scale Lv.18)* | 18 | **3.119** *(2.650)* | **291** *(260)* | **40** *(36)* | **609** *(580)* | 255 | 88–130 |
+| `ice_cave` | `boss_ice_cave_null` | **CHÚA TỂ BĂNG LAM — FROST NULL** *(Boss Mở Rộng)* | 18 | **23.403** *(18.500)* | **460** *(400)* | **49** *(44)* | **2.079** *(832)* | 1.650 | 720–980 |
+| `dungeon_sanctum` | `boss_gilded_null` | **GILDED NULL** *(Thánh Điện Tầng 1, scale Lv.18)* | 18 | **29.680** *(15.800)* | **524** *(340)* | **62** *(42)* | **2.003** *(801)* | 1.150 | 500–680 |
 
 ---
 

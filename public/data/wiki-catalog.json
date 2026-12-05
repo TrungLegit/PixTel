@@ -32452,9 +32452,9 @@
       "biome": "meadow",
       "biomeName": "ĐỒNG CỎ XÁM",
       "level": 3,
-      "maxHp": 118,
-      "atk": 20,
-      "def": 5,
+      "maxHp": 225,
+      "atk": 32,
+      "def": 8,
       "spd": 72,
       "isBoss": false,
       "isWorldBoss": false,
@@ -32465,9 +32465,9 @@
       "elementWeakness": null,
       "elementWeaknessName": null,
       "baseStats": {
-        "maxHp": 118,
-        "atk": 20,
-        "def": 5,
+        "maxHp": 225,
+        "atk": 32,
+        "def": 8,
         "spd": 72,
         "radius": 8,
         "aggroRadius": 132,
@@ -32490,9 +32490,9 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 3,
-          "scaledHp": 118,
-          "scaledAtk": 20,
-          "scaledDef": 5,
+          "scaledHp": 225,
+          "scaledAtk": 32,
+          "scaledDef": 8,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         },
@@ -32504,9 +32504,9 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 3,
-          "scaledHp": 118,
-          "scaledAtk": 20,
-          "scaledDef": 5,
+          "scaledHp": 225,
+          "scaledAtk": 32,
+          "scaledDef": 8,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         }
@@ -33194,9 +33194,9 @@
       "biome": "meadow",
       "biomeName": "ĐỒNG CỎ XÁM",
       "level": 4,
-      "maxHp": 128,
-      "atk": 23,
-      "def": 4,
+      "maxHp": 245,
+      "atk": 36,
+      "def": 7,
       "spd": 60,
       "isBoss": false,
       "isWorldBoss": false,
@@ -33207,9 +33207,9 @@
       "elementWeakness": null,
       "elementWeaknessName": null,
       "baseStats": {
-        "maxHp": 128,
-        "atk": 23,
-        "def": 4,
+        "maxHp": 245,
+        "atk": 36,
+        "def": 7,
         "spd": 60,
         "radius": 8,
         "aggroRadius": 142,
@@ -33232,9 +33232,9 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 4,
-          "scaledHp": 128,
-          "scaledAtk": 23,
-          "scaledDef": 4,
+          "scaledHp": 245,
+          "scaledAtk": 36,
+          "scaledDef": 7,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         }
@@ -33580,9 +33580,9 @@
       "biome": "meadow",
       "biomeName": "ĐỒNG CỎ XÁM",
       "level": 4,
-      "maxHp": 136,
-      "atk": 24,
-      "def": 5,
+      "maxHp": 260,
+      "atk": 38,
+      "def": 8,
       "spd": 74,
       "isBoss": false,
       "isWorldBoss": false,
@@ -33593,9 +33593,9 @@
       "elementWeakness": "fire",
       "elementWeaknessName": "Hỏa",
       "baseStats": {
-        "maxHp": 136,
-        "atk": 24,
-        "def": 5,
+        "maxHp": 260,
+        "atk": 38,
+        "def": 8,
         "spd": 74,
         "radius": 9,
         "aggroRadius": 145,
@@ -33618,9 +33618,9 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 4,
-          "scaledHp": 136,
-          "scaledAtk": 24,
-          "scaledDef": 5,
+          "scaledHp": 260,
+          "scaledAtk": 38,
+          "scaledDef": 8,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         },
@@ -33632,9 +33632,9 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 4,
-          "scaledHp": 136,
-          "scaledAtk": 24,
-          "scaledDef": 5,
+          "scaledHp": 260,
+          "scaledAtk": 38,
+          "scaledDef": 8,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         }
@@ -34431,9 +34431,9 @@
       "biome": "meadow",
       "biomeName": "ĐỒNG CỎ XÁM",
       "level": 5,
-      "maxHp": 680,
-      "atk": 36,
-      "def": 13,
+      "maxHp": 1500,
+      "atk": 54,
+      "def": 18,
       "spd": 46,
       "isBoss": false,
       "isWorldBoss": false,
@@ -34444,9 +34444,9 @@
       "elementWeakness": null,
       "elementWeaknessName": null,
       "baseStats": {
-        "maxHp": 680,
-        "atk": 36,
-        "def": 13,
+        "maxHp": 1500,
+        "atk": 54,
+        "def": 18,
         "spd": 46,
         "radius": 13,
         "aggroRadius": 152,
@@ -34456,7 +34456,7 @@
           62,
           95
         ],
-        "bleachShield": 160,
+        "bleachShield": 310,
         "equipDropChance": 0.65,
         "minRarity": "rare"
       },
@@ -34469,11 +34469,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 5,
-          "scaledHp": 680,
-          "scaledAtk": 36,
-          "scaledDef": 13,
-          "maxBleachShield": 160,
-          "initialBleachShield": 160
+          "scaledHp": 1500,
+          "scaledAtk": 54,
+          "scaledDef": 18,
+          "maxBleachShield": 310,
+          "initialBleachShield": 310
         }
       ],
       "lootMaterials": [
@@ -34791,9 +34791,9 @@
       "biome": "quartz",
       "biomeName": "RỪNG THẠCH ANH",
       "level": 6,
-      "maxHp": 185,
-      "atk": 29,
-      "def": 6,
+      "maxHp": 520,
+      "atk": 64,
+      "def": 13,
       "spd": 58,
       "isBoss": false,
       "isWorldBoss": false,
@@ -34804,9 +34804,9 @@
       "elementWeakness": null,
       "elementWeaknessName": null,
       "baseStats": {
-        "maxHp": 185,
-        "atk": 29,
-        "def": 6,
+        "maxHp": 520,
+        "atk": 64,
+        "def": 13,
         "spd": 58,
         "radius": 8,
         "aggroRadius": 152,
@@ -34829,9 +34829,9 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 5,
-          "scaledHp": 172,
-          "scaledAtk": 27,
-          "scaledDef": 6,
+          "scaledHp": 484,
+          "scaledAtk": 60,
+          "scaledDef": 12,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         },
@@ -34843,9 +34843,9 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 6,
-          "scaledHp": 204,
-          "scaledAtk": 30,
-          "scaledDef": 6,
+          "scaledHp": 572,
+          "scaledAtk": 67,
+          "scaledDef": 13,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         },
@@ -34857,9 +34857,9 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 6,
-          "scaledHp": 185,
-          "scaledAtk": 29,
-          "scaledDef": 6,
+          "scaledHp": 520,
+          "scaledAtk": 64,
+          "scaledDef": 13,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         }
@@ -35941,9 +35941,9 @@
       "biome": "meadow",
       "biomeName": "ĐỒNG CỎ XÁM",
       "level": 6,
-      "maxHp": 2150,
-      "atk": 46,
-      "def": 15,
+      "maxHp": 3900,
+      "atk": 72,
+      "def": 22,
       "spd": 56,
       "isBoss": true,
       "isWorldBoss": false,
@@ -35954,9 +35954,9 @@
       "elementWeakness": "quake",
       "elementWeaknessName": "Chấn Động",
       "baseStats": {
-        "maxHp": 2150,
-        "atk": 46,
-        "def": 15,
+        "maxHp": 3900,
+        "atk": 72,
+        "def": 22,
         "spd": 56,
         "radius": 16,
         "aggroRadius": 192,
@@ -35966,7 +35966,7 @@
           180,
           255
         ],
-        "bleachShield": 310,
+        "bleachShield": 490,
         "equipDropChance": 1,
         "minRarity": "rare"
       },
@@ -35979,11 +35979,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 6,
-          "scaledHp": 2473,
-          "scaledAtk": 51,
-          "scaledDef": 16,
-          "maxBleachShield": 341,
-          "initialBleachShield": 136
+          "scaledHp": 4485,
+          "scaledAtk": 79,
+          "scaledDef": 24,
+          "maxBleachShield": 539,
+          "initialBleachShield": 216
         }
       ],
       "lootMaterials": [
@@ -36466,9 +36466,9 @@
       "biome": "meadow",
       "biomeName": "ĐỒNG CỎ XÁM",
       "level": 6,
-      "maxHp": 2350,
-      "atk": 50,
-      "def": 16,
+      "maxHp": 4400,
+      "atk": 78,
+      "def": 23,
       "spd": 56,
       "isBoss": true,
       "isWorldBoss": false,
@@ -36479,9 +36479,9 @@
       "elementWeakness": "quake",
       "elementWeaknessName": "Chấn Động",
       "baseStats": {
-        "maxHp": 2350,
-        "atk": 50,
-        "def": 16,
+        "maxHp": 4400,
+        "atk": 78,
+        "def": 23,
         "spd": 56,
         "radius": 16,
         "aggroRadius": 192,
@@ -36491,7 +36491,7 @@
           190,
           270
         ],
-        "bleachShield": 340,
+        "bleachShield": 540,
         "equipDropChance": 1,
         "minRarity": "rare"
       },
@@ -36504,11 +36504,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 6,
-          "scaledHp": 2703,
-          "scaledAtk": 55,
-          "scaledDef": 17,
-          "maxBleachShield": 374,
-          "initialBleachShield": 150
+          "scaledHp": 5060,
+          "scaledAtk": 86,
+          "scaledDef": 25,
+          "maxBleachShield": 594,
+          "initialBleachShield": 238
         }
       ],
       "lootMaterials": [
@@ -36978,9 +36978,9 @@
       "biome": "quartz",
       "biomeName": "RỪNG THẠCH ANH",
       "level": 8,
-      "maxHp": 255,
-      "atk": 35,
-      "def": 9,
+      "maxHp": 760,
+      "atk": 82,
+      "def": 17,
       "spd": 84,
       "isBoss": false,
       "isWorldBoss": false,
@@ -36991,9 +36991,9 @@
       "elementWeakness": null,
       "elementWeaknessName": null,
       "baseStats": {
-        "maxHp": 255,
-        "atk": 35,
-        "def": 9,
+        "maxHp": 760,
+        "atk": 82,
+        "def": 17,
         "spd": 84,
         "radius": 8,
         "aggroRadius": 148,
@@ -37016,9 +37016,9 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 8,
-          "scaledHp": 281,
-          "scaledAtk": 37,
-          "scaledDef": 9,
+          "scaledHp": 836,
+          "scaledAtk": 86,
+          "scaledDef": 18,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         },
@@ -37030,9 +37030,9 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 7,
-          "scaledHp": 237,
-          "scaledAtk": 33,
-          "scaledDef": 8,
+          "scaledHp": 707,
+          "scaledAtk": 76,
+          "scaledDef": 16,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         }
@@ -37694,9 +37694,9 @@
       "biome": "quartz",
       "biomeName": "RỪNG THẠCH ANH",
       "level": 8,
-      "maxHp": 310,
-      "atk": 39,
-      "def": 12,
+      "maxHp": 900,
+      "atk": 92,
+      "def": 21,
       "spd": 68,
       "isBoss": false,
       "isWorldBoss": false,
@@ -37707,9 +37707,9 @@
       "elementWeakness": "quake",
       "elementWeaknessName": "Chấn Động",
       "baseStats": {
-        "maxHp": 310,
-        "atk": 39,
-        "def": 12,
+        "maxHp": 900,
+        "atk": 92,
+        "def": 21,
         "spd": 68,
         "radius": 10,
         "aggroRadius": 155,
@@ -37719,7 +37719,7 @@
           34,
           52
         ],
-        "bleachShield": 90,
+        "bleachShield": 260,
         "equipDropChance": 0.35,
         "minRarity": "rare"
       },
@@ -37732,11 +37732,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 8,
-          "scaledHp": 341,
-          "scaledAtk": 41,
-          "scaledDef": 12,
-          "maxBleachShield": 95,
-          "initialBleachShield": 95
+          "scaledHp": 990,
+          "scaledAtk": 96,
+          "scaledDef": 22,
+          "maxBleachShield": 273,
+          "initialBleachShield": 273
         }
       ],
       "lootMaterials": [
@@ -38215,9 +38215,9 @@
       "biome": "quartz",
       "biomeName": "RỪNG THẠCH ANH",
       "level": 9,
-      "maxHp": 1080,
-      "atk": 52,
-      "def": 19,
+      "maxHp": 3100,
+      "atk": 122,
+      "def": 31,
       "spd": 58,
       "isBoss": false,
       "isWorldBoss": false,
@@ -38228,9 +38228,9 @@
       "elementWeakness": null,
       "elementWeaknessName": null,
       "baseStats": {
-        "maxHp": 1080,
-        "atk": 52,
-        "def": 19,
+        "maxHp": 3100,
+        "atk": 122,
+        "def": 31,
         "spd": 58,
         "radius": 13,
         "aggroRadius": 162,
@@ -38240,7 +38240,7 @@
           105,
           155
         ],
-        "bleachShield": 240,
+        "bleachShield": 620,
         "equipDropChance": 0.72,
         "minRarity": "rare"
       },
@@ -38253,11 +38253,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 9,
-          "scaledHp": 1188,
-          "scaledAtk": 54,
-          "scaledDef": 20,
-          "maxBleachShield": 252,
-          "initialBleachShield": 252
+          "scaledHp": 3410,
+          "scaledAtk": 127,
+          "scaledDef": 32,
+          "maxBleachShield": 651,
+          "initialBleachShield": 651
         }
       ],
       "lootMaterials": [
@@ -38757,9 +38757,9 @@
       "biome": "quartz",
       "biomeName": "RỪNG THẠCH ANH",
       "level": 9,
-      "maxHp": 345,
-      "atk": 42,
-      "def": 14,
+      "maxHp": 1050,
+      "atk": 98,
+      "def": 25,
       "spd": 50,
       "isBoss": false,
       "isWorldBoss": false,
@@ -38770,9 +38770,9 @@
       "elementWeakness": null,
       "elementWeaknessName": null,
       "baseStats": {
-        "maxHp": 345,
-        "atk": 42,
-        "def": 14,
+        "maxHp": 1050,
+        "atk": 98,
+        "def": 25,
         "spd": 50,
         "radius": 10,
         "aggroRadius": 142,
@@ -38782,7 +38782,7 @@
           36,
           56
         ],
-        "bleachShield": 95,
+        "bleachShield": 280,
         "equipDropChance": 0.36,
         "minRarity": "rare"
       },
@@ -38795,11 +38795,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 9,
-          "scaledHp": 380,
-          "scaledAtk": 44,
-          "scaledDef": 14,
-          "maxBleachShield": 100,
-          "initialBleachShield": 100
+          "scaledHp": 1155,
+          "scaledAtk": 102,
+          "scaledDef": 26,
+          "maxBleachShield": 294,
+          "initialBleachShield": 294
         },
         {
           "mapId": "marsh",
@@ -38809,11 +38809,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 8,
-          "scaledHp": 321,
-          "scaledAtk": 39,
-          "scaledDef": 13,
-          "maxBleachShield": 95,
-          "initialBleachShield": 95
+          "scaledHp": 976,
+          "scaledAtk": 91,
+          "scaledDef": 23,
+          "maxBleachShield": 280,
+          "initialBleachShield": 280
         }
       ],
       "lootMaterials": [
@@ -39572,9 +39572,9 @@
       "biome": "meadow",
       "biomeName": "ĐỒNG CỎ XÁM",
       "level": 9,
-      "maxHp": 3800,
-      "atk": 68,
-      "def": 21,
+      "maxHp": 7800,
+      "atk": 165,
+      "def": 32,
       "spd": 54,
       "isBoss": true,
       "isWorldBoss": false,
@@ -39585,9 +39585,9 @@
       "elementWeakness": "fire",
       "elementWeaknessName": "Hỏa",
       "baseStats": {
-        "maxHp": 3800,
-        "atk": 68,
-        "def": 21,
+        "maxHp": 7800,
+        "atk": 165,
+        "def": 32,
         "spd": 54,
         "radius": 17,
         "aggroRadius": 198,
@@ -39597,7 +39597,7 @@
           265,
           375
         ],
-        "bleachShield": 460,
+        "bleachShield": 920,
         "equipDropChance": 1,
         "minRarity": "rare"
       },
@@ -39610,11 +39610,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 9,
-          "scaledHp": 4370,
-          "scaledAtk": 75,
-          "scaledDef": 23,
-          "maxBleachShield": 506,
-          "initialBleachShield": 202
+          "scaledHp": 8970,
+          "scaledAtk": 182,
+          "scaledDef": 35,
+          "maxBleachShield": 1012,
+          "initialBleachShield": 405
         }
       ],
       "lootMaterials": [
@@ -40253,9 +40253,9 @@
       "biome": "quartz",
       "biomeName": "RỪNG THẠCH ANH",
       "level": 10,
-      "maxHp": 4600,
-      "atk": 78,
-      "def": 24,
+      "maxHp": 9400,
+      "atk": 195,
+      "def": 36,
       "spd": 54,
       "isBoss": true,
       "isWorldBoss": false,
@@ -40266,9 +40266,9 @@
       "elementWeakness": "fire",
       "elementWeaknessName": "Hỏa",
       "baseStats": {
-        "maxHp": 4600,
-        "atk": 78,
-        "def": 24,
+        "maxHp": 9400,
+        "atk": 195,
+        "def": 36,
         "spd": 54,
         "radius": 17,
         "aggroRadius": 198,
@@ -40278,7 +40278,7 @@
           310,
           430
         ],
-        "bleachShield": 540,
+        "bleachShield": 1050,
         "equipDropChance": 1,
         "minRarity": "epic"
       },
@@ -40291,11 +40291,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 10,
-          "scaledHp": 5819,
-          "scaledAtk": 90,
-          "scaledDef": 27,
-          "maxBleachShield": 624,
-          "initialBleachShield": 250
+          "scaledHp": 11891,
+          "scaledAtk": 224,
+          "scaledDef": 40,
+          "maxBleachShield": 1213,
+          "initialBleachShield": 485
         }
       ],
       "lootMaterials": [
@@ -40923,9 +40923,9 @@
       "biome": "amber",
       "biomeName": "HẦM MỎ HỔ PHÁCH",
       "level": 12,
-      "maxHp": 460,
-      "atk": 50,
-      "def": 18,
+      "maxHp": 1500,
+      "atk": 148,
+      "def": 32,
       "spd": 60,
       "isBoss": false,
       "isWorldBoss": false,
@@ -40936,9 +40936,9 @@
       "elementWeakness": null,
       "elementWeaknessName": null,
       "baseStats": {
-        "maxHp": 460,
-        "atk": 50,
-        "def": 18,
+        "maxHp": 1500,
+        "atk": 148,
+        "def": 32,
         "spd": 60,
         "radius": 9,
         "aggroRadius": 144,
@@ -40948,7 +40948,7 @@
           48,
           74
         ],
-        "bleachShield": 130,
+        "bleachShield": 380,
         "equipDropChance": 0.38,
         "minRarity": "rare"
       },
@@ -40961,11 +40961,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 12,
-          "scaledHp": 561,
-          "scaledAtk": 55,
-          "scaledDef": 19,
-          "maxBleachShield": 144,
-          "initialBleachShield": 144
+          "scaledHp": 1830,
+          "scaledAtk": 163,
+          "scaledDef": 34,
+          "maxBleachShield": 422,
+          "initialBleachShield": 422
         },
         {
           "mapId": "dungeon_sanctum",
@@ -40975,11 +40975,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 12,
-          "scaledHp": 621,
-          "scaledAtk": 58,
-          "scaledDef": 20,
-          "maxBleachShield": 153,
-          "initialBleachShield": 153
+          "scaledHp": 2025,
+          "scaledAtk": 171,
+          "scaledDef": 36,
+          "maxBleachShield": 447,
+          "initialBleachShield": 447
         },
         {
           "mapId": "volcano",
@@ -40989,11 +40989,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 12,
-          "scaledHp": 561,
-          "scaledAtk": 55,
-          "scaledDef": 19,
-          "maxBleachShield": 144,
-          "initialBleachShield": 144
+          "scaledHp": 1830,
+          "scaledAtk": 163,
+          "scaledDef": 34,
+          "maxBleachShield": 422,
+          "initialBleachShield": 422
         }
       ],
       "lootMaterials": [
@@ -42069,9 +42069,9 @@
       "biome": "amber",
       "biomeName": "HẦM MỎ HỔ PHÁCH",
       "level": 13,
-      "maxHp": 495,
-      "atk": 58,
-      "def": 19,
+      "maxHp": 1650,
+      "atk": 172,
+      "def": 32,
       "spd": 54,
       "isBoss": false,
       "isWorldBoss": false,
@@ -42082,9 +42082,9 @@
       "elementWeakness": "ice",
       "elementWeaknessName": "Băng",
       "baseStats": {
-        "maxHp": 495,
-        "atk": 58,
-        "def": 19,
+        "maxHp": 1650,
+        "atk": 172,
+        "def": 32,
         "spd": 54,
         "radius": 10,
         "aggroRadius": 158,
@@ -42094,7 +42094,7 @@
           56,
           86
         ],
-        "bleachShield": 140,
+        "bleachShield": 420,
         "equipDropChance": 0.42,
         "minRarity": "rare"
       },
@@ -42107,11 +42107,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 13,
-          "scaledHp": 604,
-          "scaledAtk": 64,
-          "scaledDef": 20,
-          "maxBleachShield": 155,
-          "initialBleachShield": 155
+          "scaledHp": 2013,
+          "scaledAtk": 189,
+          "scaledDef": 34,
+          "maxBleachShield": 466,
+          "initialBleachShield": 466
         }
       ],
       "lootMaterials": [
@@ -42616,9 +42616,9 @@
       "biome": "amber",
       "biomeName": "HẦM MỎ HỔ PHÁCH",
       "level": 13,
-      "maxHp": 390,
-      "atk": 56,
-      "def": 12,
+      "maxHp": 1300,
+      "atk": 162,
+      "def": 25,
       "spd": 66,
       "isBoss": false,
       "isWorldBoss": false,
@@ -42629,9 +42629,9 @@
       "elementWeakness": null,
       "elementWeaknessName": null,
       "baseStats": {
-        "maxHp": 390,
-        "atk": 56,
-        "def": 12,
+        "maxHp": 1300,
+        "atk": 162,
+        "def": 25,
         "spd": 66,
         "radius": 8,
         "aggroRadius": 162,
@@ -42654,9 +42654,9 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 13,
-          "scaledHp": 476,
-          "scaledAtk": 62,
-          "scaledDef": 13,
+          "scaledHp": 1586,
+          "scaledAtk": 178,
+          "scaledDef": 27,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         },
@@ -42668,9 +42668,9 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 13,
-          "scaledHp": 527,
-          "scaledAtk": 65,
-          "scaledDef": 13,
+          "scaledHp": 1755,
+          "scaledAtk": 188,
+          "scaledDef": 28,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         },
@@ -42682,9 +42682,9 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 13,
-          "scaledHp": 476,
-          "scaledAtk": 62,
-          "scaledDef": 13,
+          "scaledHp": 1586,
+          "scaledAtk": 178,
+          "scaledDef": 27,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         }
@@ -43840,9 +43840,9 @@
       "biome": "amber",
       "biomeName": "HẦM MỎ HỔ PHÁCH",
       "level": 14,
-      "maxHp": 1680,
-      "atk": 78,
-      "def": 26,
+      "maxHp": 4800,
+      "atk": 215,
+      "def": 42,
       "spd": 58,
       "isBoss": false,
       "isWorldBoss": false,
@@ -43853,9 +43853,9 @@
       "elementWeakness": "ice",
       "elementWeaknessName": "Băng",
       "baseStats": {
-        "maxHp": 1680,
-        "atk": 78,
-        "def": 26,
+        "maxHp": 4800,
+        "atk": 215,
+        "def": 42,
         "spd": 58,
         "radius": 13,
         "aggroRadius": 172,
@@ -43865,7 +43865,7 @@
           140,
           210
         ],
-        "bleachShield": 360,
+        "bleachShield": 920,
         "equipDropChance": 0.78,
         "minRarity": "epic"
       },
@@ -43878,11 +43878,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 14,
-          "scaledHp": 2050,
-          "scaledAtk": 86,
-          "scaledDef": 28,
-          "maxBleachShield": 400,
-          "initialBleachShield": 400
+          "scaledHp": 5856,
+          "scaledAtk": 236,
+          "scaledDef": 45,
+          "maxBleachShield": 1021,
+          "initialBleachShield": 1021
         },
         {
           "mapId": "dungeon_sanctum",
@@ -43892,11 +43892,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 14,
-          "scaledHp": 2268,
-          "scaledAtk": 90,
-          "scaledDef": 29,
-          "maxBleachShield": 423,
-          "initialBleachShield": 423
+          "scaledHp": 6480,
+          "scaledAtk": 249,
+          "scaledDef": 47,
+          "maxBleachShield": 1081,
+          "initialBleachShield": 1081
         },
         {
           "mapId": "volcano",
@@ -43906,11 +43906,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 14,
-          "scaledHp": 2050,
-          "scaledAtk": 86,
-          "scaledDef": 28,
-          "maxBleachShield": 400,
-          "initialBleachShield": 400
+          "scaledHp": 5856,
+          "scaledAtk": 236,
+          "scaledDef": 45,
+          "maxBleachShield": 1021,
+          "initialBleachShield": 1021
         }
       ],
       "lootMaterials": [
@@ -46182,9 +46182,9 @@
       "biome": "amber",
       "biomeName": "HẦM MỎ HỔ PHÁCH",
       "level": 14,
-      "maxHp": 7400,
-      "atk": 102,
-      "def": 29,
+      "maxHp": 14000,
+      "atk": 310,
+      "def": 38,
       "spd": 60,
       "isBoss": true,
       "isWorldBoss": false,
@@ -46195,9 +46195,9 @@
       "elementWeakness": "ice",
       "elementWeaknessName": "Băng",
       "baseStats": {
-        "maxHp": 7400,
-        "atk": 102,
-        "def": 29,
+        "maxHp": 14000,
+        "atk": 310,
+        "def": 38,
         "spd": 60,
         "radius": 17,
         "aggroRadius": 205,
@@ -46207,7 +46207,7 @@
           440,
           600
         ],
-        "bleachShield": 680,
+        "bleachShield": 1380,
         "equipDropChance": 1,
         "minRarity": "epic"
       },
@@ -46220,11 +46220,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 14,
-          "scaledHp": 10382,
-          "scaledAtk": 123,
-          "scaledDef": 34,
-          "maxBleachShield": 830,
-          "initialBleachShield": 332
+          "scaledHp": 19642,
+          "scaledAtk": 375,
+          "scaledDef": 44,
+          "maxBleachShield": 1685,
+          "initialBleachShield": 674
         }
       ],
       "lootMaterials": [
@@ -46939,9 +46939,9 @@
       "biome": "amber",
       "biomeName": "HẦM MỎ HỔ PHÁCH",
       "level": 15,
-      "maxHp": 8200,
-      "atk": 112,
-      "def": 32,
+      "maxHp": 15800,
+      "atk": 340,
+      "def": 42,
       "spd": 62,
       "isBoss": true,
       "isWorldBoss": false,
@@ -46952,9 +46952,9 @@
       "elementWeakness": "void",
       "elementWeaknessName": "Hư Không",
       "baseStats": {
-        "maxHp": 8200,
-        "atk": 112,
-        "def": 32,
+        "maxHp": 15800,
+        "atk": 340,
+        "def": 42,
         "spd": 62,
         "radius": 17,
         "aggroRadius": 205,
@@ -46964,7 +46964,7 @@
           500,
           680
         ],
-        "bleachShield": 760,
+        "bleachShield": 1550,
         "equipDropChance": 1,
         "minRarity": "epic"
       },
@@ -46977,11 +46977,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 15,
-          "scaledHp": 11505,
-          "scaledAtk": 135,
-          "scaledDef": 37,
-          "maxBleachShield": 928,
-          "initialBleachShield": 371
+          "scaledHp": 22167,
+          "scaledAtk": 411,
+          "scaledDef": 49,
+          "maxBleachShield": 1893,
+          "initialBleachShield": 757
         },
         {
           "mapId": "dungeon_sanctum",
@@ -46991,11 +46991,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 18,
-          "scaledHp": 15403,
-          "scaledAtk": 173,
-          "scaledDef": 47,
-          "maxBleachShield": 982,
-          "initialBleachShield": 393
+          "scaledHp": 29680,
+          "scaledAtk": 524,
+          "scaledDef": 62,
+          "maxBleachShield": 2003,
+          "initialBleachShield": 801
         }
       ],
       "lootMaterials": [
@@ -48505,9 +48505,9 @@
       "biome": "ruins",
       "biomeName": "PHẾ TÍCH VÔ SẮC",
       "level": 16,
-      "maxHp": 690,
-      "atk": 68,
-      "def": 22,
+      "maxHp": 2400,
+      "atk": 215,
+      "def": 34,
       "spd": 48,
       "isBoss": false,
       "isWorldBoss": false,
@@ -48518,9 +48518,9 @@
       "elementWeakness": null,
       "elementWeaknessName": null,
       "baseStats": {
-        "maxHp": 690,
-        "atk": 68,
-        "def": 22,
+        "maxHp": 2400,
+        "atk": 215,
+        "def": 34,
         "spd": 48,
         "radius": 11,
         "aggroRadius": 152,
@@ -48530,7 +48530,7 @@
           70,
           108
         ],
-        "bleachShield": 190,
+        "bleachShield": 520,
         "equipDropChance": 0.45,
         "minRarity": "epic"
       },
@@ -48543,11 +48543,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 16,
-          "scaledHp": 932,
-          "scaledAtk": 79,
-          "scaledDef": 25,
-          "maxBleachShield": 223,
-          "initialBleachShield": 223
+          "scaledHp": 3240,
+          "scaledAtk": 249,
+          "scaledDef": 38,
+          "maxBleachShield": 611,
+          "initialBleachShield": 611
         },
         {
           "mapId": "dungeon_sanctum",
@@ -48557,11 +48557,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 15,
-          "scaledHp": 867,
-          "scaledAtk": 73,
-          "scaledDef": 23,
-          "maxBleachShield": 223,
-          "initialBleachShield": 223
+          "scaledHp": 3013,
+          "scaledAtk": 232,
+          "scaledDef": 35,
+          "maxBleachShield": 611,
+          "initialBleachShield": 611
         },
         {
           "mapId": "ice_cave",
@@ -48571,11 +48571,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 16,
-          "scaledHp": 759,
-          "scaledAtk": 71,
-          "scaledDef": 23,
-          "maxBleachShield": 200,
-          "initialBleachShield": 200
+          "scaledHp": 2640,
+          "scaledAtk": 225,
+          "scaledDef": 35,
+          "maxBleachShield": 546,
+          "initialBleachShield": 546
         }
       ],
       "lootMaterials": [
@@ -49937,9 +49937,9 @@
       "biome": "ruins",
       "biomeName": "PHẾ TÍCH VÔ SẮC",
       "level": 17,
-      "maxHp": 760,
-      "atk": 82,
-      "def": 24,
+      "maxHp": 2650,
+      "atk": 260,
+      "def": 36,
       "spd": 76,
       "isBoss": false,
       "isWorldBoss": false,
@@ -49950,9 +49950,9 @@
       "elementWeakness": "chroma",
       "elementWeaknessName": "Sắc Độ",
       "baseStats": {
-        "maxHp": 760,
-        "atk": 82,
-        "def": 24,
+        "maxHp": 2650,
+        "atk": 260,
+        "def": 36,
         "spd": 76,
         "radius": 10,
         "aggroRadius": 164,
@@ -49962,7 +49962,7 @@
           88,
           130
         ],
-        "bleachShield": 220,
+        "bleachShield": 580,
         "equipDropChance": 0.52,
         "minRarity": "epic"
       },
@@ -49975,11 +49975,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 17,
-          "scaledHp": 1026,
-          "scaledAtk": 95,
-          "scaledDef": 27,
-          "maxBleachShield": 259,
-          "initialBleachShield": 259
+          "scaledHp": 3578,
+          "scaledAtk": 301,
+          "scaledDef": 40,
+          "maxBleachShield": 682,
+          "initialBleachShield": 682
         },
         {
           "mapId": "dungeon_sanctum",
@@ -49989,11 +49989,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 16,
-          "scaledHp": 954,
-          "scaledAtk": 88,
-          "scaledDef": 25,
-          "maxBleachShield": 259,
-          "initialBleachShield": 259
+          "scaledHp": 3328,
+          "scaledAtk": 280,
+          "scaledDef": 37,
+          "maxBleachShield": 682,
+          "initialBleachShield": 682
         },
         {
           "mapId": "ice_cave",
@@ -50003,11 +50003,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 18,
-          "scaledHp": 895,
-          "scaledAtk": 92,
-          "scaledDef": 27,
-          "maxBleachShield": 231,
-          "initialBleachShield": 231
+          "scaledHp": 3119,
+          "scaledAtk": 291,
+          "scaledDef": 40,
+          "maxBleachShield": 609,
+          "initialBleachShield": 609
         }
       ],
       "lootMaterials": [
@@ -51369,9 +51369,9 @@
       "biome": "ruins",
       "biomeName": "PHẾ TÍCH VÔ SẮC",
       "level": 17,
-      "maxHp": 540,
-      "atk": 74,
-      "def": 16,
+      "maxHp": 1950,
+      "atk": 235,
+      "def": 28,
       "spd": 78,
       "isBoss": false,
       "isWorldBoss": false,
@@ -51382,9 +51382,9 @@
       "elementWeakness": null,
       "elementWeaknessName": null,
       "baseStats": {
-        "maxHp": 540,
-        "atk": 74,
-        "def": 16,
+        "maxHp": 1950,
+        "atk": 235,
+        "def": 28,
         "spd": 78,
         "radius": 9,
         "aggroRadius": 168,
@@ -51407,9 +51407,9 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 17,
-          "scaledHp": 729,
-          "scaledAtk": 86,
-          "scaledDef": 18,
+          "scaledHp": 2633,
+          "scaledAtk": 272,
+          "scaledDef": 31,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         },
@@ -51421,9 +51421,9 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 17,
-          "scaledHp": 594,
-          "scaledAtk": 77,
-          "scaledDef": 17,
+          "scaledHp": 2145,
+          "scaledAtk": 246,
+          "scaledDef": 29,
           "maxBleachShield": 0,
           "initialBleachShield": 0
         }
@@ -52319,9 +52319,9 @@
       "biome": "ruins",
       "biomeName": "PHẾ TÍCH VÔ SẮC",
       "level": 18,
-      "maxHp": 2480,
-      "atk": 102,
-      "def": 31,
+      "maxHp": 5900,
+      "atk": 310,
+      "def": 44,
       "spd": 62,
       "isBoss": false,
       "isWorldBoss": false,
@@ -52332,9 +52332,9 @@
       "elementWeakness": "chroma",
       "elementWeaknessName": "Sắc Độ",
       "baseStats": {
-        "maxHp": 2480,
-        "atk": 102,
-        "def": 31,
+        "maxHp": 5900,
+        "atk": 310,
+        "def": 44,
         "spd": 62,
         "radius": 14,
         "aggroRadius": 185,
@@ -52344,7 +52344,7 @@
           200,
           295
         ],
-        "bleachShield": 480,
+        "bleachShield": 1100,
         "equipDropChance": 0.85,
         "minRarity": "epic"
       },
@@ -52357,11 +52357,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 18,
-          "scaledHp": 3348,
-          "scaledAtk": 118,
-          "scaledDef": 35,
-          "maxBleachShield": 564,
-          "initialBleachShield": 564
+          "scaledHp": 7965,
+          "scaledAtk": 359,
+          "scaledDef": 49,
+          "maxBleachShield": 1293,
+          "initialBleachShield": 1293
         },
         {
           "mapId": "dungeon_sanctum",
@@ -52371,11 +52371,11 @@
           "isExpansion": true,
           "spawnedInCamps": false,
           "scaledLevel": 18,
-          "scaledHp": 3348,
-          "scaledAtk": 118,
-          "scaledDef": 35,
-          "maxBleachShield": 564,
-          "initialBleachShield": 564
+          "scaledHp": 7965,
+          "scaledAtk": 359,
+          "scaledDef": 49,
+          "maxBleachShield": 1293,
+          "initialBleachShield": 1293
         }
       ],
       "lootMaterials": [
@@ -53686,9 +53686,9 @@
       "biome": "ruins",
       "biomeName": "PHẾ TÍCH VÔ SẮC",
       "level": 18,
-      "maxHp": 2350,
-      "atk": 98,
-      "def": 30,
+      "maxHp": 5600,
+      "atk": 295,
+      "def": 42,
       "spd": 60,
       "isBoss": false,
       "isWorldBoss": false,
@@ -53699,9 +53699,9 @@
       "elementWeakness": "chroma",
       "elementWeaknessName": "Sắc Độ",
       "baseStats": {
-        "maxHp": 2350,
-        "atk": 98,
-        "def": 30,
+        "maxHp": 5600,
+        "atk": 295,
+        "def": 42,
         "spd": 60,
         "radius": 14,
         "aggroRadius": 182,
@@ -53711,7 +53711,7 @@
           190,
           280
         ],
-        "bleachShield": 460,
+        "bleachShield": 1050,
         "equipDropChance": 0.85,
         "minRarity": "epic"
       },
@@ -53724,11 +53724,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 18,
-          "scaledHp": 3173,
-          "scaledAtk": 113,
-          "scaledDef": 34,
-          "maxBleachShield": 541,
-          "initialBleachShield": 541
+          "scaledHp": 7560,
+          "scaledAtk": 341,
+          "scaledDef": 47,
+          "maxBleachShield": 1234,
+          "initialBleachShield": 1234
         },
         {
           "mapId": "dungeon_sanctum",
@@ -53738,11 +53738,11 @@
           "isExpansion": true,
           "spawnedInCamps": false,
           "scaledLevel": 18,
-          "scaledHp": 3173,
-          "scaledAtk": 113,
-          "scaledDef": 34,
-          "maxBleachShield": 541,
-          "initialBleachShield": 541
+          "scaledHp": 7560,
+          "scaledAtk": 341,
+          "scaledDef": 47,
+          "maxBleachShield": 1234,
+          "initialBleachShield": 1234
         },
         {
           "mapId": "ice_cave",
@@ -53752,11 +53752,11 @@
           "isExpansion": true,
           "spawnedInCamps": false,
           "scaledLevel": 18,
-          "scaledHp": 2585,
-          "scaledAtk": 102,
-          "scaledDef": 31,
-          "maxBleachShield": 483,
-          "initialBleachShield": 483
+          "scaledHp": 6160,
+          "scaledAtk": 308,
+          "scaledDef": 43,
+          "maxBleachShield": 1103,
+          "initialBleachShield": 1103
         }
       ],
       "lootMaterials": [
@@ -56106,9 +56106,9 @@
       "biome": "quartz",
       "biomeName": "RỪNG THẠCH ANH",
       "level": 18,
-      "maxHp": 11200,
-      "atk": 132,
-      "def": 36,
+      "maxHp": 18500,
+      "atk": 400,
+      "def": 44,
       "spd": 64,
       "isBoss": true,
       "isWorldBoss": false,
@@ -56119,9 +56119,9 @@
       "elementWeakness": "fire",
       "elementWeaknessName": "Hỏa",
       "baseStats": {
-        "maxHp": 11200,
-        "atk": 132,
-        "def": 36,
+        "maxHp": 18500,
+        "atk": 400,
+        "def": 44,
         "spd": 64,
         "radius": 17,
         "aggroRadius": 210,
@@ -56131,7 +56131,7 @@
           720,
           980
         ],
-        "bleachShield": 920,
+        "bleachShield": 1800,
         "equipDropChance": 1,
         "minRarity": "epic"
       },
@@ -56144,11 +56144,11 @@
           "isExpansion": true,
           "spawnedInCamps": true,
           "scaledLevel": 18,
-          "scaledHp": 14168,
-          "scaledAtk": 152,
-          "scaledDef": 40,
-          "maxBleachShield": 1063,
-          "initialBleachShield": 425
+          "scaledHp": 23403,
+          "scaledAtk": 460,
+          "scaledDef": 49,
+          "maxBleachShield": 2079,
+          "initialBleachShield": 832
         }
       ],
       "lootMaterials": [
@@ -56889,9 +56889,9 @@
       "biome": "ruins",
       "biomeName": "PHẾ TÍCH VÔ SẮC",
       "level": 19,
-      "maxHp": 13500,
-      "atk": 148,
-      "def": 40,
+      "maxHp": 21500,
+      "atk": 480,
+      "def": 46,
       "spd": 68,
       "isBoss": true,
       "isWorldBoss": true,
@@ -56902,9 +56902,9 @@
       "elementWeakness": "chroma",
       "elementWeaknessName": "Sắc Độ",
       "baseStats": {
-        "maxHp": 13500,
-        "atk": 148,
-        "def": 40,
+        "maxHp": 21500,
+        "atk": 480,
+        "def": 46,
         "spd": 68,
         "radius": 18,
         "aggroRadius": 240,
@@ -56914,7 +56914,7 @@
           1100,
           1550
         ],
-        "bleachShield": 1100,
+        "bleachShield": 2200,
         "equipDropChance": 1,
         "minRarity": "legendary"
       },
@@ -56927,11 +56927,11 @@
           "isExpansion": false,
           "spawnedInCamps": true,
           "scaledLevel": 19,
-          "scaledHp": 20959,
-          "scaledAtk": 188,
-          "scaledDef": 48,
-          "maxBleachShield": 1422,
-          "initialBleachShield": 569
+          "scaledHp": 33379,
+          "scaledAtk": 611,
+          "scaledDef": 56,
+          "maxBleachShield": 2844,
+          "initialBleachShield": 1138
         }
       ],
       "lootMaterials": [

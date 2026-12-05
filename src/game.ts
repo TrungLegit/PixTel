@@ -149,6 +149,21 @@ import { BGM_TRACKS, bgm, type BgmTrackId } from "./audio/bgmSequencer";
 import { PerfMonitor } from "./systems/perfMonitor";
 import type { StaffRole } from "./net/mailboxTypes";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
+import {
+  BASE_VIEW_H,
+  BASE_VIEW_W,
+  CAMERA_PRESET_ZOOMS,
+  MAX_CAMERA_ZOOM,
+  MIN_CAMERA_ZOOM,
+  clampCameraZoom,
+  computeViewportMetrics,
+  detectDisplayProfile,
+  loadCameraSettings,
+  saveCameraSettings,
+  type CameraInfoSnapshot,
+  type CameraZoomMode,
+  type DisplayProfile,
+} from "./systems/cameraSettings";
 
 export type ModalId =
   | null
@@ -207,8 +222,7 @@ export interface GameUiCallbacks {
   onGuildEvent?: (event: Extract<WsServerToClientMsg, { op: "guild_event" }>["event"]) => void;
 }
 
-const VIEW_W = 480;
-const VIEW_H = 270;
+// Dynamic world viewport dimensions are managed per-instance via cameraZoom (base 480x270)
 
 // 12 crisp pixel positions around a 13x13 pixel stamina ring (no anti-aliased arcs!)
 const STAMINA_RING_PTS: readonly [number, number][] = [
@@ -227,7 +241,7 @@ export class PixTelOpenWorldGame {
   world = new WorldMap();
   readonly tileRenderer = new TileRenderer();
   readonly colorSys = new ColorRestorationSystem();
-  readonly vfx = new VfxManager(VIEW_W, VIEW_H);
+  readonly vfx = new VfxManager(BASE_VIEW_W, BASE_VIEW_H);
   readonly spawner = new WorldSpawner();
   readonly inv = new InventorySystem();
   readonly quests = new QuestSystem();
@@ -280,6 +294,13 @@ export class PixTelOpenWorldGame {
 
   camX = 0;
   camY = 0;
+  viewW = BASE_VIEW_W;
+  viewH = BASE_VIEW_H;
+  cameraMode: CameraZoomMode = "auto";
+  cameraZoom = 1.0;
+  displayProfile: DisplayProfile = detectDisplayProfile(1280, 720, 1);
+  private cameraListeners = new Set<(info: CameraInfoSnapshot) => void>();
+  private cameraResizeTimer: number | null = null;
   time = 0;
   running = false;
   demoMode = false;
@@ -328,8 +349,8 @@ export class PixTelOpenWorldGame {
   } = { kills: 0, mined: 0, chestsOpened: 0, bossesDefeated: 0, reactionsTriggered: 0 };
 
   private keys = new Set<string>();
-  private mouseScreenX = VIEW_W / 2;
-  private mouseScreenY = VIEW_H / 2;
+  private mouseScreenX = BASE_VIEW_W / 2;
+  private mouseScreenY = BASE_VIEW_H / 2;
   private mouseDown = false;
   private shake = 0;
   private hitstop = 0;
@@ -346,10 +367,8 @@ export class PixTelOpenWorldGame {
 
   constructor(canvas: HTMLCanvasElement, ui: GameUiCallbacks, customWsFactory?: WebSocketFactory) {
     this.canvas = canvas;
-    this.canvas.width = VIEW_W;
-    this.canvas.height = VIEW_H;
     this.ctx = canvas.getContext("2d")!;
-    this.ctx.imageSmoothingEnabled = false;
+    this._applyCameraState(false);
     this.ui = ui;
 
     this.coop = new CoopClient(
@@ -558,6 +577,161 @@ export class PixTelOpenWorldGame {
     this.colorSys.reset();
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
     this._bindInputs();
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", () => {
+        if (this.cameraResizeTimer !== null) {
+          window.clearTimeout(this.cameraResizeTimer);
+        }
+        this.cameraResizeTimer = window.setTimeout(() => {
+          this.cameraResizeTimer = null;
+          this.refreshCameraForViewport();
+        }, 120);
+      });
+    }
+  }
+
+  onCameraChange(cb: (info: CameraInfoSnapshot) => void): () => void {
+    this.cameraListeners.add(cb);
+    return () => {
+      this.cameraListeners.delete(cb);
+    };
+  }
+
+  getCameraInfo(): CameraInfoSnapshot {
+    const metrics = computeViewportMetrics(this.cameraZoom);
+    return {
+      ...metrics,
+      viewW: this.viewW,
+      viewH: this.viewH,
+      mode: this.cameraMode,
+      profile: this.displayProfile,
+      minZoom: MIN_CAMERA_ZOOM,
+      maxZoom: MAX_CAMERA_ZOOM,
+    };
+  }
+
+  setCameraPreset(mode: Exclude<CameraZoomMode, "custom">): CameraInfoSnapshot {
+    this.cameraMode = mode;
+    if (mode === "auto") {
+      this.displayProfile = this._detectCurrentDisplayProfile();
+      this.cameraZoom = this.displayProfile.autoZoom;
+    } else {
+      this.cameraZoom = CAMERA_PRESET_ZOOMS[mode];
+    }
+    this._syncViewportToZoom(true);
+    return this.getCameraInfo();
+  }
+
+  setCameraZoom(zoom: number): CameraInfoSnapshot {
+    this.cameraMode = "custom";
+    this.cameraZoom = clampCameraZoom(zoom);
+    this._syncViewportToZoom(true);
+    return this.getCameraInfo();
+  }
+
+  resetCameraAuto(): CameraInfoSnapshot {
+    return this.setCameraPreset("auto");
+  }
+
+  refreshCameraForViewport(): void {
+    this.displayProfile = this._detectCurrentDisplayProfile();
+    if (this.cameraMode === "auto") {
+      this.cameraZoom = this.displayProfile.autoZoom;
+      this._syncViewportToZoom(false);
+    } else {
+      this._emitCameraChange();
+    }
+  }
+
+  screenToWorld(screenX: number, screenY: number): { x: number; y: number } {
+    return {
+      x: this.camX + screenX,
+      y: this.camY + screenY,
+    };
+  }
+
+  worldToScreen(worldX: number, worldY: number): { x: number; y: number } {
+    return {
+      x: worldX - this.camX,
+      y: worldY - this.camY,
+    };
+  }
+
+  private _detectCurrentDisplayProfile(): DisplayProfile {
+    if (typeof window === "undefined") {
+      return detectDisplayProfile(1280, 720, 1);
+    }
+    return detectDisplayProfile(
+      window.innerWidth || 1280,
+      window.innerHeight || 720,
+      window.devicePixelRatio || 1
+    );
+  }
+
+  private _clampCamX(raw: number): number {
+    if (WORLD_W <= this.viewW) return Math.round((WORLD_W - this.viewW) / 2);
+    return Math.max(0, Math.min(WORLD_W - this.viewW, raw));
+  }
+
+  private _clampCamY(raw: number): number {
+    if (WORLD_H <= this.viewH) return Math.round((WORLD_H - this.viewH) / 2);
+    return Math.max(0, Math.min(WORLD_H - this.viewH, raw));
+  }
+
+  private _applyCameraState(persist: boolean): void {
+    const saved = loadCameraSettings();
+    this.displayProfile = this._detectCurrentDisplayProfile();
+    this.cameraMode = saved.mode;
+    if (saved.mode === "auto") {
+      this.cameraZoom = this.displayProfile.autoZoom;
+    } else if (saved.mode === "custom") {
+      this.cameraZoom = clampCameraZoom(saved.zoom);
+    } else {
+      this.cameraZoom = CAMERA_PRESET_ZOOMS[saved.mode];
+    }
+    this._syncViewportToZoom(persist);
+  }
+
+  private _syncViewportToZoom(persist: boolean): void {
+    const metrics = computeViewportMetrics(this.cameraZoom);
+    const prevW = this.viewW;
+    const prevH = this.viewH;
+    this.cameraZoom = metrics.zoom;
+    this.viewW = metrics.viewW;
+    this.viewH = metrics.viewH;
+    if (this.canvas.width !== this.viewW) this.canvas.width = this.viewW;
+    if (this.canvas.height !== this.viewH) this.canvas.height = this.viewH;
+    this.ctx.imageSmoothingEnabled = false;
+    this.vfx.resize(this.viewW, this.viewH);
+
+    // Re-center camera cleanly around current player or previous viewport center
+    if (this.player) {
+      this.camX = this._clampCamX(this.player.x - this.viewW / 2);
+      this.camY = this._clampCamY(this.player.y - this.viewH / 2);
+    } else if (prevW > 0 && prevH > 0) {
+      const cx = this.camX + prevW / 2;
+      const cy = this.camY + prevH / 2;
+      this.camX = this._clampCamX(cx - this.viewW / 2);
+      this.camY = this._clampCamY(cy - this.viewH / 2);
+    }
+
+    if (prevW > 0 && prevH > 0) {
+      this.mouseScreenX = Math.max(0, Math.min(this.viewW, (this.mouseScreenX / prevW) * this.viewW));
+      this.mouseScreenY = Math.max(0, Math.min(this.viewH, (this.mouseScreenY / prevH) * this.viewH));
+    }
+
+    if (persist) {
+      saveCameraSettings({ mode: this.cameraMode, zoom: this.cameraZoom });
+    }
+    this._emitCameraChange();
+  }
+
+  private _emitCameraChange(): void {
+    if (this.cameraListeners.size === 0) return;
+    const info = this.getCameraInfo();
+    for (const cb of this.cameraListeners) {
+      cb(info);
+    }
   }
 
   private _initBlankPlayer(classId: ClassId, playerName?: string) {
@@ -4736,9 +4910,8 @@ export class PixTelOpenWorldGame {
 
     // Aim angle: Mouse cursor on PC, Smart Auto-Aim / Twin-Stick on Mobile!
     if (!this.mobileMode) {
-      const worldMouseX = this.camX + this.mouseScreenX;
-      const worldMouseY = this.camY + this.mouseScreenY;
-      p.aimAngle = Math.atan2(worldMouseY - p.y, worldMouseX - p.x);
+      const worldMouse = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
+      p.aimAngle = Math.atan2(worldMouse.y - p.y, worldMouse.x - p.x);
       this.autoAimTargetUid = null;
     } else if (!p.charging) {
       const autoAng = this.computeAutoAimAngle();
@@ -5057,8 +5230,8 @@ export class PixTelOpenWorldGame {
     );
 
     // Smooth camera follow clamped to world bounds
-    const targetCamX = Math.max(0, Math.min(WORLD_W - VIEW_W, p.x - VIEW_W / 2));
-    const targetCamY = Math.max(0, Math.min(WORLD_H - VIEW_H, p.y - VIEW_H / 2));
+    const targetCamX = this._clampCamX(p.x - this.viewW / 2);
+    const targetCamY = this._clampCamY(p.y - this.viewH / 2);
     this.camX += (targetCamX - this.camX) * Math.min(1, dt * 10);
     this.camY += (targetCamY - this.camY) * Math.min(1, dt * 10);
 
@@ -5077,8 +5250,8 @@ export class PixTelOpenWorldGame {
   }
 
   private _snapCamera() {
-    this.camX = Math.max(0, Math.min(WORLD_W - VIEW_W, this.player.x - VIEW_W / 2));
-    this.camY = Math.max(0, Math.min(WORLD_H - VIEW_H, this.player.y - VIEW_H / 2));
+    this.camX = this._clampCamX(this.player.x - this.viewW / 2);
+    this.camY = this._clampCamY(this.player.y - this.viewH / 2);
   }
 
   private _syncMapState(markDiscovered = true) {
@@ -5103,8 +5276,9 @@ export class PixTelOpenWorldGame {
   ): InteractFocusMode {
     if (isActiveNearest) return "active";
     if (!this.mobileMode && this.activeModal === null) {
-      const mwx = this.mouseScreenX + this.camX;
-      const mwy = this.mouseScreenY + this.camY;
+      const worldMouse = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
+      const mwx = worldMouse.x;
+      const mwy = worldMouse.y;
       if (Math.hypot(mwx - wx, mwy - (wy - 8)) <= hoverRadius) return "hover";
     }
     return "none";
@@ -5120,7 +5294,7 @@ export class PixTelOpenWorldGame {
     const camY = Math.round(this.camY) + shakeY;
 
     // 1. Viewport-culled 16-bit Tilemap Ground
-    this.tileRenderer.drawVisibleGround(ctx, this.world, this.colorSys, camX, camY, VIEW_W, VIEW_H, this.time);
+    this.tileRenderer.drawVisibleGround(ctx, this.world, this.colorSys, camX, camY, this.viewW, this.viewH, this.time);
 
     // 1b. Persistent Ground Fields (Acid Pool, Moss Pool, Flame Trail, Bleach Zone, Null Frost, Chroma Bloom!)
     for (const h of this.hazards) {
@@ -5136,7 +5310,7 @@ export class PixTelOpenWorldGame {
       }
       const sx = Math.round(h.x - camX);
       const sy = Math.round(h.y - camY);
-      if (sx < -48 || sy < -48 || sx > VIEW_W + 48 || sy > VIEW_H + 48) continue;
+      if (sx < -48 || sy < -48 || sx > this.viewW + 48 || sy > this.viewH + 48) continue;
       const r = Math.round(h.radius * 0.65);
       ctx.fillStyle =
         h.kind === "acid_pool" || h.kind === "moss_pool"
@@ -5174,7 +5348,7 @@ export class PixTelOpenWorldGame {
       if (!this.colorSys.unlockedWaypoints.has(wp.id)) continue;
       const sx = wp.tx * TILE_SIZE + 8 - camX;
       const sy = wp.ty * TILE_SIZE + 12 - camY;
-      if (sx < -32 || sy < -32 || sx > VIEW_W + 32 || sy > VIEW_H + 32) continue;
+      if (sx < -32 || sy < -32 || sx > this.viewW + 32 || sy > this.viewH + 32) continue;
       this.vfx.drawAtlasInstance(ctx, padAtlas, sx, sy, this.time, 0, false, 0.85, 0.9);
     }
     if (this.world.mapId) {
@@ -5182,7 +5356,7 @@ export class PixTelOpenWorldGame {
         if (!this.unlockedMapWaypointsByMap.get(this.world.mapId)?.has(waypoint.id)) continue;
         const sx = waypoint.tx * TILE_SIZE + 8 - camX;
         const sy = waypoint.ty * TILE_SIZE + 12 - camY;
-        if (sx < -32 || sy < -32 || sx > VIEW_W + 32 || sy > VIEW_H + 32) continue;
+        if (sx < -32 || sy < -32 || sx > this.viewW + 32 || sy > this.viewH + 32) continue;
         this.vfx.drawAtlasInstance(ctx, padAtlas, sx, sy, this.time, 0, false, 0.85, 0.9);
       }
     }
@@ -5193,7 +5367,7 @@ export class PixTelOpenWorldGame {
     for (const l of this.spawner.groundLoot) {
       const sx = Math.round(l.x - camX);
       const sy = Math.round(l.y - camY);
-      if (sx < -32 || sy < -32 || sx > VIEW_W + 32 || sy > VIEW_H + 32) continue;
+      if (sx < -32 || sy < -32 || sx > this.viewW + 32 || sy > this.viewH + 32) continue;
       const bounceY = Math.round(l.z);
       const bob = l.z <= 0.5 ? Math.round(Math.sin(this.time * 5 + l.bobPhase) * 2) : 0;
       const vy = sy - bounceY + bob;
@@ -5276,7 +5450,7 @@ export class PixTelOpenWorldGame {
         const a = (Math.PI * 2 * i) / 16 + this.time * 0.45;
         const px = Math.round(bcx + Math.cos(a) * r);
         const py = Math.round(bcy + Math.sin(a) * r);
-        if (px < -10 || py < -10 || px > VIEW_W + 10 || py > VIEW_H + 10) continue;
+        if (px < -10 || py < -10 || px > this.viewW + 10 || py > this.viewH + 10) continue;
         ctx.fillStyle = "#140814";
         ctx.fillRect(px - 2, py - 3, 4, 5);
         ctx.fillStyle = i % 2 === 0 ? "#ff3355" : "#ffbb44";
@@ -5294,7 +5468,7 @@ export class PixTelOpenWorldGame {
     for (const portal of MAP_CATALOG[this.currentMapId].portals) {
       const sx = Math.round(portal.x - camX);
       const sy = Math.round(portal.y - camY);
-      if (sx < -40 || sy < -42 || sx > VIEW_W + 40 || sy > VIEW_H + 36) continue;
+      if (sx < -40 || sy < -42 || sx > this.viewW + 40 || sy > this.viewH + 36) continue;
       const destMeta = MAP_CATALOG[portal.toMapId];
       const rule = getPortalUnlockRule(portal.id);
       const isDungeonGate = portal.id === "town_to_dungeon";
@@ -5367,7 +5541,7 @@ export class PixTelOpenWorldGame {
     for (const b of this.world.buildings) {
       const sx = Math.round(b.x - camX);
       const sy = Math.round(b.y - camY);
-      if (sx < -72 || sy < -72 || sx > VIEW_W + 72 || sy > VIEW_H + 72) continue;
+      if (sx < -72 || sy < -72 || sx > this.viewW + 72 || sy > this.viewH + 72) continue;
       drawList.push({
         y: b.y,
         draw: () => {
@@ -5401,7 +5575,7 @@ export class PixTelOpenWorldGame {
       const cy = STORAGE_CHEST_POS.ty * TILE_SIZE + 10;
       const sx = Math.round(cx - camX);
       const sy = Math.round(cy - camY);
-      if (!this.world.mapId && sx > -44 && sy > -56 && sx < VIEW_W + 44 && sy < VIEW_H + 44) {
+      if (!this.world.mapId && sx > -44 && sy > -56 && sx < this.viewW + 44 && sy < this.viewH + 44) {
         const focusMode = this._getInteractFocusMode(
           cx,
           cy,
@@ -5443,7 +5617,7 @@ export class PixTelOpenWorldGame {
       const gy = GACHA_ALTAR_POS.ty * TILE_SIZE + 10;
       const sx = Math.round(gx - camX);
       const sy = Math.round(gy - camY);
-      if (!this.world.mapId && sx > -48 && sy > -56 && sx < VIEW_W + 48 && sy < VIEW_H + 48) {
+      if (!this.world.mapId && sx > -48 && sy > -56 && sx < this.viewW + 48 && sy < this.viewH + 48) {
         const focusMode = this._getInteractFocusMode(
           gx,
           gy,
@@ -5472,7 +5646,7 @@ export class PixTelOpenWorldGame {
       const ny = TOWN_NOTICE_BOARD_POS.ty * TILE_SIZE + 10;
       const sx = Math.round(nx - camX);
       const sy = Math.round(ny - camY);
-      if (!this.world.mapId && sx > -44 && sy > -52 && sx < VIEW_W + 44 && sy < VIEW_H + 44) {
+      if (!this.world.mapId && sx > -44 && sy > -52 && sx < this.viewW + 44 && sy < this.viewH + 44) {
         const focusMode = this._getInteractFocusMode(
           nx,
           ny,
@@ -5503,7 +5677,7 @@ export class PixTelOpenWorldGame {
     }
 
     // Viewport-culled Props (Codixel multi-variant trees, rocks & ruins pillars)
-    const visProps = this.world.getVisibleProps(camX, camY, VIEW_W, VIEW_H);
+    const visProps = this.world.getVisibleProps(camX, camY, this.viewW, this.viewH);
     for (const pr of visProps) {
       const sx = Math.round(pr.x - camX);
       const sy = Math.round(pr.y - camY);
@@ -5534,7 +5708,7 @@ export class PixTelOpenWorldGame {
       const wy = wp.ty * TILE_SIZE + 10;
       const sx = Math.round(wx - camX);
       const sy = Math.round(wy - camY);
-      if (sx < -36 || sy < -52 || sx > VIEW_W + 36 || sy > VIEW_H + 52) continue;
+      if (sx < -36 || sy < -52 || sx > this.viewW + 36 || sy > this.viewH + 52) continue;
       const unlocked = this.colorSys.unlockedWaypoints.has(wp.id);
       const focusMode = this._getInteractFocusMode(
         wx,
@@ -5564,7 +5738,7 @@ export class PixTelOpenWorldGame {
         const wy = waypoint.ty * TILE_SIZE + 10;
         const sx = Math.round(wx - camX);
         const sy = Math.round(wy - camY);
-        if (sx < -36 || sy < -52 || sx > VIEW_W + 36 || sy > VIEW_H + 52) continue;
+        if (sx < -36 || sy < -52 || sx > this.viewW + 36 || sy > this.viewH + 52) continue;
         const unlocked = this.unlockedMapWaypointsByMap.get(activeMapId)?.has(waypoint.id) ?? false;
         const focusMode = this._getInteractFocusMode(
           wx,
@@ -5597,7 +5771,7 @@ export class PixTelOpenWorldGame {
       const wy = lore.ty * TILE_SIZE + 10;
       const sx = Math.round(wx - camX);
       const sy = Math.round(wy - camY);
-      if (sx < -28 || sy < -40 || sx > VIEW_W + 28 || sy > VIEW_H + 34) continue;
+      if (sx < -28 || sy < -40 || sx > this.viewW + 28 || sy > this.viewH + 34) continue;
       const isRead = this.discoveredLore.has(lore.id);
       const focusMode = this._getInteractFocusMode(
         wx,
@@ -5627,7 +5801,7 @@ export class PixTelOpenWorldGame {
       const wy = trial.ty * TILE_SIZE + 10;
       const sx = Math.round(wx - camX);
       const sy = Math.round(wy - camY);
-      if (sx < -34 || sy < -44 || sx > VIEW_W + 34 || sy > VIEW_H + 36) continue;
+      if (sx < -34 || sy < -44 || sx > this.viewW + 34 || sy > this.viewH + 36) continue;
       const complete = this.completedTrials.has(trial.id);
       const active = this.activeTrial?.id === trial.id;
       const color = complete ? "#44ee88" : trial.id === "trial_eraser_echo" ? "#c266ff" : "#ffcc55";
@@ -5671,7 +5845,7 @@ export class PixTelOpenWorldGame {
     for (const totem of this.spawner.arenaTotems) {
       const sx = Math.round(totem.x - camX);
       const sy = Math.round(totem.y - camY);
-      if (sx < -28 || sy < -40 || sx > VIEW_W + 28 || sy > VIEW_H + 40) continue;
+      if (sx < -28 || sy < -40 || sx > this.viewW + 28 || sy > this.viewH + 40) continue;
       const inStrikeRange = !totem.lit && Math.hypot(this.player.x - totem.x, this.player.y - totem.y) <= 44;
       const focusMode = totem.lit
         ? "none"
@@ -5697,7 +5871,7 @@ export class PixTelOpenWorldGame {
     for (const ch of this.spawner.chests) {
       const sx = Math.round(ch.x - camX);
       const sy = Math.round(ch.y - camY);
-      if (sx < -28 || sy < -30 || sx > VIEW_W + 28 || sy > VIEW_H + 30) continue;
+      if (sx < -28 || sy < -30 || sx > this.viewW + 28 || sy > this.viewH + 30) continue;
       const focusMode =
         ch.state === "opened"
           ? "none"
@@ -5727,7 +5901,7 @@ export class PixTelOpenWorldGame {
     for (const res of this.spawner.resources) {
       const sx = Math.round(res.x - camX);
       const sy = Math.round(res.y - camY);
-      if (sx < -30 || sy < -32 || sx > VIEW_W + 30 || sy > VIEW_H + 30) continue;
+      if (sx < -30 || sy < -32 || sx > this.viewW + 30 || sy > this.viewH + 30) continue;
       const nearMine = res.alive && Math.hypot(this.player.x - res.x, this.player.y - res.y) <= 36;
       const focusMode = res.alive
         ? this._getInteractFocusMode(res.x, res.y, nearMine, 16)
@@ -5758,7 +5932,7 @@ export class PixTelOpenWorldGame {
       const ny = npc.ty * TILE_SIZE + 8;
       const sx = Math.round(nx - camX);
       const sy = Math.round(ny - camY);
-      if (sx < -32 || sy < -36 || sx > VIEW_W + 32 || sy > VIEW_H + 36) continue;
+      if (sx < -32 || sy < -36 || sx > this.viewW + 32 || sy > this.viewH + 36) continue;
       const marker = this.quests.getNpcMarker(npc.id);
       const isNearest = this.nearestInteractable?.kind === "npc" && this.nearestInteractable.npc.id === npc.id;
       const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18);
@@ -5825,7 +5999,7 @@ export class PixTelOpenWorldGame {
     for (const t of this.turrets) {
       const sx = Math.round(t.x - camX);
       const sy = Math.round(t.y - camY);
-      if (sx < -24 || sy < -24 || sx > VIEW_W + 24 || sy > VIEW_H + 24) continue;
+      if (sx < -24 || sy < -24 || sx > this.viewW + 24 || sy > this.viewH + 24) continue;
       const tBleached = !this.colorSys.isWorldPosRestored(t.x, t.y);
       drawList.push({
         y: t.y,
@@ -5848,7 +6022,7 @@ export class PixTelOpenWorldGame {
     for (const e of this.spawner.enemies) {
       const sx = Math.round(e.x - camX);
       const sy = Math.round(e.y - camY);
-      if (sx < -56 || sy < -56 || sx > VIEW_W + 56 || sy > VIEW_H + 56) continue;
+      if (sx < -56 || sy < -56 || sx > this.viewW + 56 || sy > this.viewH + 56) continue;
       drawList.push({
         y: e.y,
         draw: () => {
@@ -6066,8 +6240,8 @@ export class PixTelOpenWorldGame {
           else if (e.vulnTime > 0) highestY = Math.min(highestY, topY - 16);
           if ((e.counterWindupTime ?? 0) > 0) highestY = Math.min(highestY, topY - 19);
           const barOff = topY - highestY + 8;
-          const lx = Math.max(2, Math.min(VIEW_W - lw - 2, Math.round(sx - lw / 2)));
-          const ly = Math.max(4, Math.min(VIEW_H - 9, Math.round(topY - barOff)));
+          const lx = Math.max(2, Math.min(this.viewW - lw - 2, Math.round(sx - lw / 2)));
+          const ly = Math.max(4, Math.min(this.viewH - 9, Math.round(topY - barOff)));
           ctx.fillStyle = "rgba(10, 8, 18, 0.78)";
           ctx.fillRect(lx - 1, ly - 3, lw + 2, 9);
           ctx.fillStyle = lvDiff >= 5 ? "#ff4466" : lvDiff >= 2 ? "#ffaa33" : "#b8f2a6";
@@ -6263,8 +6437,8 @@ export class PixTelOpenWorldGame {
           if (p.downed) {
             const downedTag = "GỤC";
             const dw = textWidth(downedTag, "mini");
-            const lx = Math.max(2, Math.min(VIEW_W - dw - 2, Math.round(sx - dw / 2)));
-            const ly = Math.max(5, Math.min(VIEW_H - 9, sy - 33));
+            const lx = Math.max(2, Math.min(this.viewW - dw - 2, Math.round(sx - dw / 2)));
+            const ly = Math.max(5, Math.min(this.viewH - 9, sy - 33));
             ctx.fillStyle = "rgba(18, 6, 14, 0.86)";
             ctx.fillRect(lx - 2, ly - 4, dw + 4, 12);
             ctx.fillStyle = "#ff5268";
@@ -6333,7 +6507,7 @@ export class PixTelOpenWorldGame {
         for (const rt of rs.turrets) {
           const tsx = Math.round(rt.x - camX);
           const tsy = Math.round(rt.y - camY);
-          if (tsx < -24 || tsy < -24 || tsx > VIEW_W + 24 || tsy > VIEW_H + 24) continue;
+          if (tsx < -24 || tsy < -24 || tsx > this.viewW + 24 || tsy > this.viewH + 24) continue;
           const rtBleached = !this.colorSys.isWorldPosRestored(rt.x, rt.y);
           drawList.push({
             y: rt.y,
@@ -6350,7 +6524,7 @@ export class PixTelOpenWorldGame {
       }
       const sx = Math.round(rp.renderX - camX);
       const sy = Math.round(rp.renderY - camY);
-      if (sx < -36 || sy < -44 || sx > VIEW_W + 36 || sy > VIEW_H + 44) continue;
+      if (sx < -36 || sy < -44 || sx > this.viewW + 36 || sy > this.viewH + 44) continue;
       const rBleached = !this.colorSys.isWorldPosRestored(rp.renderX, rp.renderY);
 
       drawList.push({
@@ -6444,8 +6618,8 @@ export class PixTelOpenWorldGame {
           const guildPrefix = rs.guildTag ? `[${rs.guildTag.slice(0, 5)}] ` : "";
           const tag = `${isDowned ? "GỤC " : ""}${guildPrefix}${title && rs.title !== "wanderer" ? `${title.slice(0, 6)} ` : ""}${rs.name.toUpperCase().slice(0, 8)} LV.${rs.level}`;
           const tw = textWidth(tag, "mini");
-          const lx = Math.max(2, Math.min(VIEW_W - tw - 2, Math.round(sx - tw / 2)));
-          const ly = Math.max(5, Math.min(VIEW_H - 9, topY - 10));
+          const lx = Math.max(2, Math.min(this.viewW - tw - 2, Math.round(sx - tw / 2)));
+          const ly = Math.max(5, Math.min(this.viewH - 9, topY - 10));
           ctx.fillStyle = "rgba(10, 8, 18, 0.82)";
           ctx.fillRect(lx - 2, ly - 4, tw + 4, 12);
           ctx.fillStyle = getClassDef(rs.classId).accent;
@@ -6461,7 +6635,7 @@ export class PixTelOpenWorldGame {
     for (const pr of this.projectiles) {
       const sx = pr.x - camX;
       const sy = pr.y - camY;
-      if (sx < -24 || sy < -24 || sx > VIEW_W + 24 || sy > VIEW_H + 24) continue;
+      if (sx < -24 || sy < -24 || sx > this.viewW + 24 || sy > this.viewH + 24) continue;
       const atlas = this.vfx.getAtlas(pr.preset);
       this.vfx.drawAtlasInstance(ctx, atlas, sx, sy, pr.life, pr.angle, false, 1, 1);
     }
@@ -6511,11 +6685,11 @@ export class PixTelOpenWorldGame {
     if (this.mapLoadingTimer > 0) {
       ctx.save();
       ctx.fillStyle = "rgba(8, 10, 22, 0.94)";
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
       ctx.fillStyle = "#5ef2ff";
-      ctx.fillRect(0, VIEW_H / 2 - 24, VIEW_W, 2);
-      ctx.fillRect(0, VIEW_H / 2 + 24, VIEW_W, 2);
-      drawOutlinedCanvasText(ctx, this.mapLoadingName, VIEW_W / 2, VIEW_H / 2 - 2, {
+      ctx.fillRect(0, this.viewH / 2 - 24, this.viewW, 2);
+      ctx.fillRect(0, this.viewH / 2 + 24, this.viewW, 2);
+      drawOutlinedCanvasText(ctx, this.mapLoadingName, this.viewW / 2, this.viewH / 2 - 2, {
         sizePx: 14,
         weight: 700,
         family: FONT_STACK_PIXEL,
@@ -6523,7 +6697,7 @@ export class PixTelOpenWorldGame {
         strokeStyle: "#05040a",
         lineWidth: 3,
       });
-      drawOutlinedCanvasText(ctx, "ĐANG MỞ CỔNG...", VIEW_W / 2, VIEW_H / 2 + 16, {
+      drawOutlinedCanvasText(ctx, "ĐANG MỞ CỔNG...", this.viewW / 2, this.viewH / 2 + 16, {
         sizePx: 12,
         weight: 600,
         fillStyle: "#cbd6f2",
@@ -6713,8 +6887,8 @@ export class PixTelOpenWorldGame {
     const updateMouse = (ev: MouseEvent) => {
       const rect = this.canvas.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      this.mouseScreenX = ((ev.clientX - rect.left) / rect.width) * VIEW_W;
-      this.mouseScreenY = ((ev.clientY - rect.top) / rect.height) * VIEW_H;
+      this.mouseScreenX = ((ev.clientX - rect.left) / rect.width) * this.viewW;
+      this.mouseScreenY = ((ev.clientY - rect.top) / rect.height) * this.viewH;
     };
 
     this.canvas.addEventListener("mousemove", updateMouse);
