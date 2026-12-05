@@ -82,7 +82,7 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   },
   marsh: {
     id: "marsh",
-    label: "Đầm Lầy Sương Độc",
+    label: "Đầm Lầy Mù Sương",
     bpm: 100,
     leadWave: "triangle",
     bassWave: "sine",
@@ -93,7 +93,7 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   },
   beach: {
     id: "beach",
-    label: "Bãi Biển Hoàng Hôn",
+    label: "Bãi Biển San Hô",
     bpm: 118,
     leadWave: "triangle",
     bassWave: "sine",
@@ -104,7 +104,7 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   },
   ice_cave: {
     id: "ice_cave",
-    label: "Hang Băng Tinh Thể",
+    label: "Hang Băng Lam",
     bpm: 106,
     leadWave: "sine",
     bassWave: "triangle",
@@ -115,7 +115,7 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   },
   volcano: {
     id: "volcano",
-    label: "Núi Lửa Dung Nham",
+    label: "Núi Lửa Tro Đỏ",
     bpm: 138,
     leadWave: "sawtooth",
     bassWave: "square",

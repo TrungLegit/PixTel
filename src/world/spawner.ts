@@ -175,6 +175,33 @@ export class WorldSpawner {
           ? 1.35
           : 1.0
       : 1.0;
+    const bossArenas = Object.values(map.bossArenas ?? {});
+    const isNearBossArena = (tx: number, ty: number) =>
+      bossArenas.some((arena) => {
+        const arenaTx = Math.floor(arena.cx / TILE_SIZE);
+        const arenaTy = Math.floor(arena.cy / TILE_SIZE);
+        return Math.hypot(tx - arenaTx, ty - arenaTy) <= 12;
+      });
+    const expansionCandidates = [
+      ...map.mines,
+      ...map.chests,
+      ...map.waypoints.slice(1, -1),
+      { id: `${mapId}_mid`, tx: map.spawnPoint.tx, ty: map.spawnPoint.ty },
+    ].filter((pt) => !isNearBossArena(pt.tx, pt.ty));
+    if (!isSanctum && expansionCandidates.length < 2) {
+      const fallbacks = [
+        { id: `${mapId}_fallback_nw`, tx: 40, ty: 40 },
+        { id: `${mapId}_fallback_ne`, tx: 112, ty: 40 },
+        { id: `${mapId}_fallback_sw`, tx: 40, ty: 112 },
+        { id: `${mapId}_fallback_mid`, tx: Math.max(12, map.spawnPoint.tx - 16), ty: Math.max(12, map.spawnPoint.ty - 16) },
+      ];
+      for (const fb of fallbacks) {
+        if (expansionCandidates.length >= 2) break;
+        if (!isNearBossArena(fb.tx, fb.ty) && !expansionCandidates.some((p) => p.tx === fb.tx && p.ty === fb.ty)) {
+          expansionCandidates.push(fb);
+        }
+      }
+    }
     const candidatePoints = isSanctum
       ? [
           { tx: 42, ty: 52 },
@@ -183,7 +210,7 @@ export class WorldSpawner {
           { tx: 72, ty: 124 },
           { tx: 88, ty: 124 },
         ]
-      : [...map.waypoints.slice(1), ...map.mines, ...map.chests];
+      : expansionCandidates;
     const campCount = isSanctum
       ? candidatePoints.length
       : Math.min(candidatePoints.length, Math.max(2, Math.round(map.spawnDensity * 4)));

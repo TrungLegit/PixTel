@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-05T08:13:37.655087+00:00*
+*Generated: 2026-12-05T08:15:39.208170+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -14,14 +14,14 @@
 ## Central Nodes
 - `file:src/game.ts` (file, 132 links): Added activeAccountLabel, onboarding modal hotkey guard, gender paper-doll support, and character rename handlers.
 - `file:src/vfx/vfxManager.ts` (file, 93 links): Mutable viewport w/h with resize() for dynamic camera FOV.
-- `file:DEV_LOG.md` (file, 54 links): Updated PIXTEL v4.2.1 log with onboarding integration hardening, Playwright E2E checks, and live Cloudflare Pages release.
 - `file:src/main.ts` (file, 42 links): Completed v4.2.1 onboarding wiring, save scope sync, cross-server cleanup, pause linkEmail/rename counts & home modal routing.
-- `file:src/ui/HUD.ts` (file, 41 links): Displayed activeAccountLabel or guest hero identity cleanly and supported gender avatar baking.
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
 - `file:src/systems/saveSystem.ts` (file, 31 links): Added SaveSystemOptions storage injection, resolveLocalStorage/resolveSessionStorage, and SaveDataV2->V3 character/backup migration.
 - `file:src/data/enemies.ts` (file, 29 links): Rebalanced mid/late mobs, mini-bosses, and 8 bosses HP/ATK/DEF/BleachShield while keeping null_slime Lv1 fair.
 - `decision:20261205080004-onboarding-16bit-architecture` (decision, 24 links): Implemented Onboarding behind ONBOARDING_ENABLED flag (?onboarding=0 fallback), with shared validators decoupled from src/data chunks (nameBank & servers free of cross-chunk runtime imports), scrypt/PBKDF2 dual Local/Remote AuthApi, Save V2->V3 character locking + corrupt backup 
+- `file:src/ui/ClassSelect.ts` (file, 23 links): 3-region Character Creation stage with realtime name validation, gender toggle, skill preview, and oneTimeName safety.
+- `decision:20261126160929-pixtel-v33-hybrid-retro` (decision, 23 links): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
 
 ## Recent Decisions
 - **PIXTEL v4.2.1 Onboarding Integration Hardening and Live Pages Cutover** (`decision:20261205081236-pixtel-v421-onboarding-integration`): Completed 16-bit Onboarding integration (LoginScene, AuthModal, 3-region Character Creation, RenameModal, Save V3 migration, SaveSystemOptions injection, cross-server session & loopback URL guards) and deployed live to https://pixtel.pages.dev/.
@@ -34,14 +34,24 @@
 - `file:.brain/INDEX.md` (.brain/INDEX.md)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)
 - `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
+- `file:DEV_LOG.md` (DEV_LOG.md)
 - `file:public/data/wiki-changelog.json` (public/data/wiki-changelog.json)
+- `file:src/audio/bgmSequencer.ts` (src/audio/bgmSequencer.ts)
+- `file:src/config/api.ts` (src/config/api.ts)
+- `file:src/net/accountClient.ts` (src/net/accountClient.ts)
+- `file:src/ui/HUD.ts` (src/ui/HUD.ts)
+- `file:src/ui/HomeScreen.ts` (src/ui/HomeScreen.ts)
+- `file:src/ui/MobileTouchUI.ts` (src/ui/MobileTouchUI.ts)
+- `file:src/ui/hudPreGameRedesign.css` (src/ui/hudPreGameRedesign.css)
+- `file:src/world/spawner.ts` (src/world/spawner.ts)
+- `file:style.css` (style.css)
+- `file:tests/featureTests.ts` (tests/featureTests.ts)
 - `file:index.html` (index.html)
 - `file:.env` (.env)
 - `file:.env.example` (.env.example)
 - `file:public/data/map-drops.json` (public/data/map-drops.json)
 - `file:public/data/wiki-catalog.json` (public/data/wiki-catalog.json)
 - `file:server/coopServer.ts` (server/coopServer.ts)
-- `file:src/audio/bgmSequencer.ts` (src/audio/bgmSequencer.ts)
 - `file:src/audio/chiptuneSynth.ts` (src/audio/chiptuneSynth.ts)
 - `file:src/data/classes.ts` (src/data/classes.ts)
 - `file:src/data/items.ts` (src/data/items.ts)
@@ -56,8 +66,6 @@
 - `file:src/vfx/pixelfxTypes.ts` (src/vfx/pixelfxTypes.ts)
 - `file:src/vite-env.d.ts` (src/vite-env.d.ts)
 - `file:src/world/entities.ts` (src/world/entities.ts)
-- `file:style.css` (style.css)
-- `file:tests/featureTests.ts` (tests/featureTests.ts)
 - `file:tests/phase6WikiTests.ts` (tests/phase6WikiTests.ts)
 - `file:tsconfig.server.json` (tsconfig.server.json)
 - `file:vite.config.ts` (vite.config.ts)
@@ -81,16 +89,6 @@
 - `file:src/admin/admin.css` (src/admin/admin.css)
 - `file:src/admin/adminClient.ts` (src/admin/adminClient.ts)
 - `file:src/admin/main.ts` (src/admin/main.ts)
-- `file:src/net/accountClient.ts` (src/net/accountClient.ts)
 - `file:src/net/coopClient.ts` (src/net/coopClient.ts)
 - `file:src/net/mailboxTypes.ts` (src/net/mailboxTypes.ts)
 - `file:src/wiki/guidesData.ts` (src/wiki/guidesData.ts)
-- `file:src/wiki/wikiLinks.ts` (src/wiki/wikiLinks.ts)
-- `file:src/wiki/wikiRouter.ts` (src/wiki/wikiRouter.ts)
-- `file:supabase/config.toml` (supabase/config.toml)
-- `file:tests/batchProductionTests.ts` (tests/batchProductionTests.ts)
-- `file:tests/phase6GuidesTests.ts` (tests/phase6GuidesTests.ts)
-- `file:tests/phase6LiveSeoTests.ts` (tests/phase6LiveSeoTests.ts)
-- `file:wiki/index.html` (wiki/index.html)
-- `file:.agents/skills/codixel/package.json` (.agents/skills/codixel/package.json)
-- `file:.agents/skills/pixelfx/SKILL.md` (.agents/skills/pixelfx/SKILL.md)

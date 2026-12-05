@@ -3492,7 +3492,7 @@ textarea {
   top: max(6px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 26;
+  z-index: 18;
   background: #291a0d;
   border: 2px solid var(--accent-gold);
   box-shadow: 0 0 0 2px #07060d;

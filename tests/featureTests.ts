@@ -167,6 +167,7 @@ import { InMemoryPlayerDataRepository } from "../server/inMemoryRepository";
 import { GAME_SERVERS } from "../server/serverConfig";
 import { PlayerDataError, type PlayerDataRepository, type PlayerSaveRecord } from "../server/playerDataRepository";
 import { setRuntimeApiOverride } from "../src/config/api";
+import { AccountClient } from "../src/net/accountClient";
 import { CoopClient, type WebSocketLike } from "../src/net/coopClient";
 import { GameGatewayClient } from "../src/net/gameGatewayClient";
 import {
@@ -186,7 +187,7 @@ import {
 } from "../src/ui/DialogueModal";
 import { InventoryModalUI } from "../src/ui/InventoryModal";
 import { WS_PROTOCOL_VERSION, type NetGamePacket, type PlayerNetSnapshot, type WsServerToClientMsg } from "../src/net/protocol";
-import { BgmSequencer } from "../src/audio/bgmSequencer";
+import { BGM_TRACKS, BgmSequencer } from "../src/audio/bgmSequencer";
 import {
   AUDIO_STORAGE_KEY,
   ChiptuneSynth,
@@ -7455,6 +7456,45 @@ async function runAsyncSuitesAndPrint() {
         true,
         "Volcano boss remains undefeated when Ice Cave boss is cleared"
       );
+
+      // Expansion regular mob camps spawn outside every Boss Arena (dist >= 12 * TILE_SIZE) & BGM labels match map names
+      for (const expId of ["marsh", "beach", "ice_cave", "volcano"] as const) {
+        const expMap = EXPANSION_MAPS[expId];
+        const expSpawner = new WorldSpawner();
+        expSpawner.reset([], [], expId);
+        const regularCamps = expSpawner.camps.filter((c) => c.def.id !== `${expId}_boss`);
+        assert.ok(
+          regularCamps.length >= 2,
+          `${expId} spawns >= 2 safe regular mob camps (got ${regularCamps.length})`
+        );
+        const arenas = Object.values(expMap.bossArenas);
+        for (const camp of regularCamps) {
+          const campX = camp.def.tx * TILE_SIZE + 8;
+          const campY = camp.def.ty * TILE_SIZE + 8;
+          for (const arena of arenas) {
+            const dist = Math.hypot(campX - arena.cx, campY - arena.cy);
+            assert.ok(
+              dist >= 12 * TILE_SIZE,
+              `${expId} regular camp ${camp.def.id} (${camp.def.tx},${camp.def.ty}) outside boss arena (dist=${dist.toFixed(1)} >= ${12 * TILE_SIZE})`
+            );
+          }
+        }
+        for (const en of expSpawner.enemies) {
+          if (en.isBoss) continue;
+          for (const arena of arenas) {
+            const dist = Math.hypot(en.x - arena.cx, en.y - arena.cy);
+            assert.ok(
+              dist > arena.radius,
+              `${expId} regular mob ${en.defId} spawns outside boss arena radius (dist=${dist.toFixed(1)} > ${arena.radius})`
+            );
+          }
+        }
+        assert.equal(
+          BGM_TRACKS[expId].label,
+          expMap.name,
+          `BGM_TRACKS[${expId}].label matches EXPANSION_MAPS[${expId}].name`
+        );
+      }
     }
 
     // --- BUG 02: All 10 Maps Drop Tables & Expansion Roll Validity ---
@@ -7723,15 +7763,35 @@ async function runAsyncSuitesAndPrint() {
       const ADMIN_TOKEN = "bug-reg-admin-token-0001";
       const ALICE_TOKEN = "bug-reg-alice-token-0002";
       const BOB_TOKEN = "bug-reg-bob-token-000003";
+      const BACKEND_TOKEN = "bug-reg-backend-token-0004";
 
       const repo = new InMemoryPlayerDataRepository();
       repo.seedUser("00000000-0000-4000-9000-000000000001", "RegAdmin", "admin", createStarterSaveForUser("RegAdmin"));
       repo.seedUser("00000000-0000-4000-9000-000000000002", "RegAlice", "player", createStarterSaveForUser("RegAlice"));
       repo.seedUser("00000000-0000-4000-9000-000000000003", "RegBob", "player", createStarterSaveForUser("RegBob"));
+      repo.seedUser("00000000-0000-4000-9000-000000000004", "RegBackend", "player", createStarterSaveForUser("RegBackend"));
+      (repo as PlayerDataRepository).signInWithUsernameOrEmail = async (identifier, password) => {
+        const clean = identifier.trim().toLowerCase();
+        if ((clean === "regbackend" || clean === "regbackend@example.com") && password === "BackendPass123!") {
+          return {
+            session: {
+              access_token: BACKEND_TOKEN,
+              refresh_token: "refresh-regbackend",
+              expires_in: 3600,
+              token_type: "bearer",
+              user: { id: "00000000-0000-4000-9000-000000000004", user_metadata: { username: "RegBackend" } },
+            },
+            userId: "00000000-0000-4000-9000-000000000004",
+            username: "RegBackend",
+          };
+        }
+        return null;
+      };
       const tokenMap = new Map<string, string>([
         [ADMIN_TOKEN, "00000000-0000-4000-9000-000000000001"],
         [ALICE_TOKEN, "00000000-0000-4000-9000-000000000002"],
         [BOB_TOKEN, "00000000-0000-4000-9000-000000000003"],
+        [BACKEND_TOKEN, "00000000-0000-4000-9000-000000000004"],
       ]);
 
       const regSrv = await startCoopServer(0, "127.0.0.1", {
@@ -7744,6 +7804,78 @@ async function runAsyncSuitesAndPrint() {
       const regWs = `ws://127.0.0.1:${regSrv.port}`;
 
       try {
+        // Unit check: CombatSystem.damageEnemy remoteAttacker scales damage & skips Host under-level toast without mutating player.level
+        {
+          const unitH = makeTestHarness("prism_knight");
+          const unitWarnings: string[] = [];
+          unitH.player.level = 10;
+          unitH.ctx.notify = (msg, tone) => {
+            if (tone === "warn") unitWarnings.push(msg);
+          };
+          unitH.ctx.onGainXp = () => {
+            assert.equal(unitH.player.level, 10, "player.level is not overwritten to Guest level during damageEnemy");
+            unitH.player.level += 1;
+          };
+          const unitMob = spawnDummyEnemy(unitH.spawner, unitH.player.x + 30, unitH.player.y, "ash_hopper");
+          unitMob.level = 10;
+          unitMob.bleachShield = 0;
+          unitMob.def = 10;
+          unitMob.maxHp = 5000;
+          unitMob.hp = 5000;
+
+          unitH.combat.damageEnemy(
+            unitH.ctx,
+            unitMob,
+            200,
+            false,
+            "hit-cyan",
+            undefined,
+            0,
+            0,
+            1,
+            false,
+            "light",
+            { id: "guest_u", level: 2, atk: unitH.player.atk, weaponTier: 1 }
+          );
+          const dmgAsLv2 = 5000 - unitMob.hp;
+          assert.equal(unitWarnings.length, 0, "remoteAttacker suppresses Host under-level warning toast");
+          assert.equal(unitH.player.level, 10, "Host player.level remains untouched during Guest hit scaling");
+
+          const hpMid = unitMob.hp;
+          unitH.combat.damageEnemy(
+            unitH.ctx,
+            unitMob,
+            200,
+            false,
+            "hit-cyan",
+            undefined,
+            0,
+            0,
+            1,
+            false,
+            "light",
+            { id: "guest_u", level: 10, atk: unitH.player.atk, weaponTier: 1 }
+          );
+          const dmgAsLv10 = hpMid - unitMob.hp;
+          assert.ok(dmgAsLv10 > dmgAsLv2 * 3, `remoteAttacker scales Lv.10 vs Lv.2 damage (${dmgAsLv10} vs ${dmgAsLv2})`);
+
+          unitMob.hp = 5;
+          unitH.combat.damageEnemy(
+            unitH.ctx,
+            unitMob,
+            200,
+            false,
+            "hit-cyan",
+            undefined,
+            0,
+            0,
+            1,
+            false,
+            "light",
+            { id: "guest_u", level: 2, atk: unitH.player.atk, weaponTier: 1 }
+          );
+          assert.equal(unitH.player.level, 11, "Killing blow with remoteAttacker preserves gainXp() level-up (10 -> 11)");
+        }
         // BUG 04: Co-op Expansion Map Sync via live WS server relay (`welcome` + `player_state` + `world_state`)
         const coopStub = {
           onHudUpdate: () => {},
@@ -8034,6 +8166,75 @@ async function runAsyncSuitesAndPrint() {
         assert.ok(Object.keys(ITEMS).length >= 151, "Catalog defines all 151+ items");
         const adminSrc = fs.readFileSync(path.resolve(process.cwd(), "src/admin/main.ts"), "utf8");
         assert.equal(adminSrc.includes(".slice(0, 250)"), false, "Admin item selector no longer truncates at 250");
+
+        // AccountClient with empty Supabase env (isConfigured === false) + backend API lifecycle (username & email)
+        setRuntimeApiOverride(regBase);
+        for (const identifier of ["RegBackend", "regbackend@example.com"] as const) {
+          const authStore = new Map<string, string>();
+          const authStorage: Storage = {
+            get length() {
+              return authStore.size;
+            },
+            clear() {
+              authStore.clear();
+            },
+            getItem(k: string) {
+              return authStore.get(k) ?? null;
+            },
+            key(i: number) {
+              return Array.from(authStore.keys())[i] ?? null;
+            },
+            removeItem(k: string) {
+              authStore.delete(k);
+            },
+            setItem(k: string, v: string) {
+              authStore.set(k, v);
+            },
+          };
+
+          const ac1 = new AccountClient({ storage: authStorage });
+          assert.equal(ac1.isConfigured, false, "Empty Supabase env keeps isConfigured === false");
+
+          const loggedIn = await ac1.login(identifier, "BackendPass123!");
+          assert.equal(loggedIn.username, "RegBackend", `Backend /api/auth/login succeeds for '${identifier}'`);
+          assert.ok(ac1.sessionLeaseId, `Login via '${identifier}' receives sessionLeaseId`);
+          assert.equal(
+            await ac1.accessToken(),
+            BACKEND_TOKEN,
+            `accessToken() returns backend token for '${identifier}' when !isConfigured`
+          );
+          assert.ok(
+            authStorage.getItem("pixtel_supabase_auth_v1"),
+            `Backend session persisted for '${identifier}'`
+          );
+
+          const ac2 = new AccountClient({ storage: authStorage });
+          assert.equal(ac2.isConfigured, false);
+          const restored = await ac2.restore();
+          assert.equal(
+            restored?.username,
+            "RegBackend",
+            `restore() reclaims session via /api/session/claim for '${identifier}'`
+          );
+          assert.ok(ac2.sessionLeaseId, `restore() updates sessionLeaseId for '${identifier}'`);
+          assert.equal(await ac2.accessToken(), BACKEND_TOKEN);
+
+          await ac2.logout();
+          assert.equal(ac2.account, null, `logout() clears account for '${identifier}'`);
+          assert.equal(await ac2.accessToken(), null, `accessToken() is null after logout for '${identifier}'`);
+          assert.equal(
+            authStorage.getItem("pixtel_supabase_auth_v1"),
+            null,
+            `logout() clears backend session storage for '${identifier}'`
+          );
+          assert.equal(await ac2.restore(), null, `restore() returns null after logout for '${identifier}'`);
+
+          await assert.rejects(
+            ac2.login(identifier, "WrongPassword123!"),
+            /chưa đúng/i,
+            `Invalid password rejected cleanly for '${identifier}'`
+          );
+        }
       } finally {
         setRuntimeApiOverride("");
         await regSrv.close();

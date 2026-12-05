@@ -91,7 +91,12 @@ export class MobileTouchUI {
   private _checkOrientation() {
     if (!this.rotateBanner) return;
     const isPortrait = window.innerHeight > window.innerWidth * 1.05;
-    const showRotate = Boolean(this.game.mobileMode && isPortrait);
+    const showRotate = Boolean(
+      this.game.mobileMode &&
+        this.game.running &&
+        this.game.activeModal === null &&
+        isPortrait
+    );
     this.rotateBanner.classList.toggle("hidden", !showRotate);
     document.body.classList.toggle("has-rotate-banner", showRotate);
   }
@@ -330,6 +335,7 @@ export class MobileTouchUI {
   }
 
   update() {
+    this._checkOrientation();
     const show =
       this.game.mobileMode && this.game.running && this.game.activeModal === null;
     this.root.classList.toggle("hidden", !show);

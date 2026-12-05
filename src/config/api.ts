@@ -43,7 +43,7 @@ export const SUPABASE_FUNCTIONS_API_BASE = SUPABASE_URL_BASE
   ? `${SUPABASE_URL_BASE}/functions/v1/pixtel-api`
   : "";
 
-export const API_BASE = EXPLICIT_API_BASE || SUPABASE_FUNCTIONS_API_BASE;
+export const API_BASE = readRuntimeApiOverride() || EXPLICIT_API_BASE || SUPABASE_FUNCTIONS_API_BASE;
 
 export function isLoopbackEndpointUrl(rawUrl: string): boolean {
   const clean = rawUrl.trim();

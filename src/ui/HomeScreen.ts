@@ -312,7 +312,7 @@ export class HomeScreenUI {
       await this._setAccount(account);
       if (this.accountClient.isPasswordRecoveryPending) {
         this._enterPasswordRecoveryMode();
-      } else if (!account && !this.accountClient.isConfigured) {
+      } else if (!account && !this.accountClient.isConfigured && !hasBackendApi()) {
         this.accountStatusEl.textContent = "Khách — cấu hình Supabase để đăng nhập và lưu cloud.";
       }
       if (!this.root.classList.contains("hidden")) this.show();
