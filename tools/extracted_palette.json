@@ -1,0 +1,19 @@
+{
+  "frameBronzeOuter": "#81604d",
+  "frameBronzeHighlight": "#a78c6f",
+  "bgNavyDark": "#0a0a22",
+  "bgWalnutDark": "#38261c",
+  "bgBronzePanel": "#312519",
+  "goldButtonTop": "#faca10",
+  "goldButtonBot": "#f6bd0b",
+  "goldText": "#f4ce64",
+  "crimsonTop": "#732326",
+  "blueTravelTop": "#325984",
+  "parchmentBase": "#908567",
+  "parchmentScrollEdge": "#cead78",
+  "hpRed": "#b40e0e",
+  "staminaBlue": "#0b73cc",
+  "xpGreen": "#1ec63b",
+  "textCream": "#f6eedb",
+  "textDarkInk": "#23170d"
+}

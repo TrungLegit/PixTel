@@ -8,7 +8,50 @@ import { bgm } from "../audio/bgmSequencer";
 import { LoginSceneRenderer, prefersReducedMotion } from "../graphics/loginScene";
 import { renderLoginPixtelLogo } from "./pixelLogo";
 import { initLoadingScreenHook, playLoadingTransition } from "./LoadingScreen";
+import { spawnGoldBurst } from "./pixelCoreKit";
 import { escapeHtml, renderPixelIcon } from "./pixelUiKit";
+
+const RAINBOW_BANDS = [
+  "#f03c38",
+  "#f78b28",
+  "#fae338",
+  "#5be254",
+  "#3cd0f7",
+  "#5a72fa",
+  "#cc5cf7",
+] as const;
+
+const LOGIN_CANVAS_W = 512;
+const LOGIN_CANVAS_H = 286;
+
+interface PillarDustMote {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  phase: number;
+  alpha: number;
+}
+
+function createPillarDustPool(): PillarDustMote[] {
+  const motes: PillarDustMote[] = [];
+  for (let i = 0; i < 48; i++) {
+    const inCrater = i < 34;
+    motes.push({
+      x: inCrater ? 0.67 + ((i * 19) % 25) * 0.01 : 0.06 + ((i * 37) % 88) * 0.01,
+      y: inCrater ? 0.06 + ((i * 23) % 66) * 0.01 : 0.08 + ((i * 29) % 84) * 0.01,
+      vx: ((i % 5) - 2) * 0.004,
+      vy: inCrater ? -(0.045 + (i % 6) * 0.012) : -(0.02 + (i % 4) * 0.008),
+      size: i % 4 === 0 ? 2 : 1,
+      color: i % 9 === 0 ? "#fff6cf" : RAINBOW_BANDS[i % RAINBOW_BANDS.length],
+      phase: (i * 0.67) % (Math.PI * 2),
+      alpha: inCrater ? 0.65 + (i % 4) * 0.08 : 0.4 + (i % 3) * 0.12,
+    });
+  }
+  return motes;
+}
 
 function drawPxLine(
   ctx: CanvasRenderingContext2D,
@@ -46,20 +89,22 @@ function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reduced
   const w = canvas.width;
   const h = canvas.height;
   ctx.imageSmoothingEnabled = false;
+  ctx.save();
+  ctx.scale(w / 480, h / 270);
 
   // 1. Warm greyscale overcast sky gradients (stepped 16-bit horizontal bands)
   ctx.fillStyle = "#666563";
-  ctx.fillRect(0, 0, w, 34);
+  ctx.fillRect(0, 0, 480, 34);
   ctx.fillStyle = "#706f6d";
-  ctx.fillRect(0, 34, w, 34);
+  ctx.fillRect(0, 34, 480, 34);
   ctx.fillStyle = "#7c7b79";
-  ctx.fillRect(0, 68, w, 38);
+  ctx.fillRect(0, 68, 480, 38);
   ctx.fillStyle = "#686765";
-  ctx.fillRect(0, 106, w, 34);
+  ctx.fillRect(0, 106, 480, 34);
   ctx.fillStyle = "#565554";
-  ctx.fillRect(0, 140, w, 30);
+  ctx.fillRect(0, 140, 480, 30);
 
-  // 2. Stepped pixel cloud silhouettes drifting across upper & mid sky
+  // 2. Stepped pixel cloud silhouettes
   const cloudBanks: ReadonlyArray<{ x: number; y: number; w: number; tiers: number; dir: number }> = [
     { x: 34, y: 16, w: 96, tiers: 5, dir: 1 },
     { x: 158, y: 10, w: 122, tiers: 5, dir: -1 },
@@ -79,9 +124,9 @@ function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reduced
     }
   }
 
-  // 3. Distant jagged mountain ridge horizon across center & right
+  // 3. Distant jagged mountain ridge horizon
   ctx.fillStyle = "#484748";
-  ctx.fillRect(0, 148, w, 46);
+  ctx.fillRect(0, 148, 480, 46);
   const farPeaks: ReadonlyArray<readonly [number, number, number, number]> = [
     [138, 126, 44, 24],
     [152, 118, 22, 12],
@@ -98,16 +143,14 @@ function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reduced
     ctx.fillRect(px + Math.floor(pw * 0.55), py + 2, Math.max(4, Math.floor(pw * 0.35)), Math.max(4, ph - 4));
   }
 
-  // 4. Left crumbled gothic citadel silhouette (tiered battlements, broken arches, stone rubble)
+  // 4. Left crumbled gothic citadel silhouette
   const ruinDark = "#222123";
   const ruinMid = "#313032";
   const ruinHi = "#464547";
-  // Far rear broken battlement behind main keep
   ctx.fillStyle = ruinMid;
   ctx.fillRect(40, 52, 26, 152);
   ctx.fillRect(88, 66, 36, 138);
   ctx.fillRect(122, 92, 42, 112);
-  // Broken toothed roofline on rear walls
   ctx.fillRect(42, 44, 6, 8);
   ctx.fillRect(54, 46, 8, 6);
   ctx.fillRect(92, 58, 8, 8);
@@ -115,21 +158,17 @@ function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reduced
   ctx.fillRect(128, 84, 10, 8);
   ctx.fillRect(144, 88, 8, 4);
 
-  // Main foreground left tower (crumbling upper-left spire + gothic slit windows)
   ctx.fillStyle = ruinDark;
   ctx.fillRect(0, 32, 44, 180);
   ctx.fillRect(44, 84, 38, 128);
   ctx.fillRect(74, 116, 48, 96);
-  // Broken spire & jagged masonry steps at tower top
   ctx.fillRect(12, 18, 10, 14);
   ctx.fillRect(22, 24, 12, 8);
   ctx.fillRect(4, 26, 8, 8);
-  // Stone masonry highlight ridges on right edges
   ctx.fillStyle = ruinHi;
   ctx.fillRect(38, 34, 4, 154);
   ctx.fillRect(76, 86, 4, 100);
   ctx.fillRect(114, 118, 4, 72);
-  // Broken gothic window openings showing pale overcast sky inside
   ctx.fillStyle = "#6e6d6b";
   ctx.fillRect(16, 44, 8, 18);
   ctx.fillRect(18, 40, 4, 4);
@@ -138,43 +177,38 @@ function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reduced
   ctx.fillRect(58, 94, 3, 4);
   ctx.fillRect(96, 126, 7, 14);
 
-  // 5. Midground crater floor & debris mounds
+  // 5. Midground crater floor
   ctx.fillStyle = "#3c3b3c";
-  ctx.fillRect(0, 190, w, 24);
+  ctx.fillRect(0, 190, 480, 24);
   ctx.fillStyle = "#2b2a2c";
-  ctx.fillRect(0, 208, w, 22);
+  ctx.fillRect(0, 208, 480, 22);
   ctx.fillStyle = "#1b1a1c";
-  ctx.fillRect(0, 226, w, h - 226);
-
-  // Scattered ruined rubble silhouettes on left-center plain
+  ctx.fillRect(0, 226, 480, 44);
   ctx.fillStyle = "#2b2a2c";
   ctx.fillRect(142, 178, 24, 20);
   ctx.fillRect(150, 170, 12, 8);
   ctx.fillRect(168, 186, 16, 12);
 
   // 6. Vivid 7-band vertical rainbow pillar & shattered glow crater (right)
-  const bands = ["#f03c38", "#f78b28", "#fae338", "#5be254", "#3cd0f7", "#5a72fa", "#cc5cf7"];
-  const beamX = 346;
-  const bandW = 8;
-  const beamW = bands.length * bandW;
-  const impactY = 208;
-  const pulse = reducedMotion ? 0 : Math.sin(animT * 3.4);
+  const beamX = 338;
+  const bandW = 12;
+  const beamW = RAINBOW_BANDS.length * bandW;
+  const impactY = 188;
+  const pulse = reducedMotion ? 0 : Math.sin(animT * 3.0);
 
-  // Soft outer spectral haze halo around upper/lower beam
   ctx.fillStyle = "rgba(255, 242, 204, 0.14)";
   ctx.fillRect(beamX - 10, 0, beamW + 20, impactY + 8);
   ctx.fillStyle = "rgba(255, 250, 224, 0.18)";
   ctx.fillRect(beamX - 5, 0, beamW + 10, impactY + 4);
 
-  bands.forEach((col, i) => {
+  RAINBOW_BANDS.forEach((col, i) => {
     const bx = beamX + i * bandW;
     ctx.fillStyle = col;
     ctx.fillRect(bx, 0, bandW, impactY);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
-    ctx.fillRect(bx + 2, 0, 2, impactY);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.fillRect(bx + 3, 0, 2, impactY);
   });
 
-  // Radiant golden-white impact bloom at ground contact
   ctx.fillStyle = "rgba(255, 242, 180, 0.42)";
   ctx.fillRect(beamX - 14, impactY - 18, beamW + 28, 30);
   ctx.fillStyle = "#fff6cf";
@@ -182,7 +216,6 @@ function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reduced
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(beamX + 6, impactY - 5, beamW - 12, 11);
 
-  // Rainbow liquid pools & crystal sparks across shattered floor
   const splashes: ReadonlyArray<readonly [number, number, number, number, string]> = [
     [beamX - 30, impactY + 12, 24, 4, "#f04444"],
     [beamX - 14, impactY + 18, 32, 5, "#facc15"],
@@ -197,65 +230,39 @@ function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reduced
     ctx.fillRect(sx, sy, sw, sh);
   }
 
-  // Jagged shattered dark rock shards erupting in front of the beam base (solid pixel silhouettes)
   const rockShards: ReadonlyArray<ReadonlyArray<readonly [number, number, number, number]>> = [
-    [
-      [330, 204, 10, 4],
-      [326, 208, 16, 4],
-      [322, 212, 24, 5],
-      [320, 217, 28, 6],
-    ],
-    [
-      [362, 196, 4, 4],
-      [360, 200, 8, 4],
-      [358, 204, 12, 5],
-      [356, 209, 16, 5],
-      [354, 214, 20, 6],
-    ],
-    [
-      [388, 192, 4, 4],
-      [386, 196, 8, 5],
-      [384, 201, 12, 5],
-      [382, 206, 16, 5],
-      [380, 211, 20, 7],
-    ],
-    [
-      [406, 199, 10, 5],
-      [402, 204, 18, 5],
-      [398, 209, 24, 5],
-      [396, 214, 28, 7],
-    ],
+    [[330, 184, 10, 4], [326, 188, 16, 4], [322, 192, 24, 5], [320, 197, 28, 6]],
+    [[362, 176, 4, 4], [360, 180, 8, 4], [358, 184, 12, 5], [356, 189, 16, 5], [354, 194, 20, 6]],
+    [[388, 172, 4, 4], [386, 176, 8, 5], [384, 181, 12, 5], [382, 186, 16, 5], [380, 191, 20, 7]],
+    [[406, 179, 10, 5], [402, 184, 18, 5], [398, 189, 24, 5], [396, 194, 28, 7]],
   ];
   for (const shard of rockShards) {
     drawSteppedPolygon(ctx, shard, "#1c1b1d");
   }
-  // Bright edge rim sparks along rock shard tips
   ctx.fillStyle = "#fff8d6";
-  ctx.fillRect(362, 194, 3, 3);
-  ctx.fillRect(388, 190, 3, 3);
+  ctx.fillRect(362, 174, 3, 3);
+  ctx.fillRect(388, 170, 3, 3);
 
   if (!reducedMotion) {
     for (let i = 0; i < 10; i++) {
       const sy = ((i * 25 - animT * 26) % 192 + 192) % 192;
       const sx = beamX - 12 + ((i * 19) % (beamW + 24));
-      ctx.fillStyle = i % 2 === 0 ? "#ffffff" : bands[i % bands.length];
+      ctx.fillStyle = i % 2 === 0 ? "#ffffff" : RAINBOW_BANDS[i % RAINBOW_BANDS.length];
       ctx.fillRect(Math.round(sx), Math.round(sy + pulse), 2, 3);
     }
   }
 
-  // 7. Foreground left gnarled dead tree & jagged fore-rocks (matching ref_1_login.png)
+  // 7. Foreground left gnarled dead tree & jagged fore-rocks
   drawPxLine(ctx, 72, 250, 56, 174, 5, "#151417");
   drawPxLine(ctx, 58, 200, 32, 150, 3, "#151417");
   drawPxLine(ctx, 38, 162, 24, 140, 2, "#151417");
   drawPxLine(ctx, 56, 176, 86, 150, 3, "#151417");
   drawPxLine(ctx, 78, 158, 102, 144, 2, "#151417");
   drawPxLine(ctx, 56, 174, 62, 136, 2, "#151417");
-  // Subtle ash rim on dead tree
   ctx.fillStyle = "#313033";
   ctx.fillRect(70, 212, 2, 22);
   ctx.fillRect(82, 150, 6, 2);
 
-  // Foreground bottom-left dark crags & right steep silhouette cliff (contiguous solid slabs)
   drawSteppedPolygon(
     ctx,
     [
@@ -273,6 +280,80 @@ function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reduced
     ],
     "#141316"
   );
+  ctx.restore();
+}
+
+function isMobileLoginViewport(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.innerWidth <= 960 || window.innerHeight <= 540;
+}
+
+function paintLoginResponsiveScene(
+  canvas: HTMLCanvasElement,
+  animT: number,
+  reducedMotion: boolean
+): void {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  if (h <= w * 1.1) {
+    paintLoginMockupScene(canvas, animT, reducedMotion);
+    return;
+  }
+  // Portrait fallback: 1:1 square pixels with ruined skyline left and 7-color pillar right
+  ctx.imageSmoothingEnabled = false;
+  const skyBands = ["#5c5b5a", "#676664", "#737270", "#61605e", "#4e4d4c"];
+  const bandH = Math.ceil((h * 0.68) / skyBands.length);
+  skyBands.forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(0, i * bandH, w, bandH + 1);
+  });
+
+  // Stepped distant grey ruins silhouette
+  const groundY = Math.round(h * 0.66);
+  ctx.fillStyle = "#343336";
+  const blocks = [
+    [0, 62, 26], [24, 90, 22], [44, 48, 28], [72, 72, 20],
+    [138, 42, 18], [160, 70, 24], [204, 54, 30],
+  ];
+  for (const [bx, bh, bw] of blocks) {
+    const x = Math.round((bx / 240) * w);
+    ctx.fillRect(x, groundY - bh, Math.round((bw / 240) * w), bh + 6);
+  }
+  // Ground & fore-terrain
+  ctx.fillStyle = "#2b2a2c";
+  ctx.fillRect(0, groundY, w, Math.round(h * 0.14));
+  ctx.fillStyle = "#1b1a1c";
+  ctx.fillRect(0, groundY + Math.round(h * 0.14), w, h);
+
+  // 7-band rainbow Color Pillar on right side
+  const beamX = Math.round(w * 0.66);
+  const pBandW = Math.max(4, Math.round((w * 0.25) / RAINBOW_BANDS.length));
+  const totalBW = pBandW * RAINBOW_BANDS.length;
+  const impactY = groundY + 12;
+  ctx.fillStyle = "rgba(255, 244, 200, 0.16)";
+  ctx.fillRect(beamX - 6, 0, totalBW + 12, impactY + 6);
+  RAINBOW_BANDS.forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(beamX + i * pBandW, 0, pBandW, impactY);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.fillRect(beamX + i * pBandW + 1, 0, 2, impactY);
+  });
+  ctx.fillStyle = "#fff6cf";
+  ctx.fillRect(beamX - 4, impactY - 6, totalBW + 8, 14);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(beamX + 4, impactY - 3, Math.max(4, totalBW - 8), 8);
+}
+
+function mapLoginNormToCanvas(
+  nx: number,
+  ny: number,
+  canvas: HTMLCanvasElement
+): { x: number; y: number; sx: number; sy: number } {
+  const cw = canvas.width;
+  const ch = canvas.height;
+  return { x: nx * cw, y: ny * ch, sx: 1, sy: 1 };
 }
 
 export type LoginPlayAction = "open_auth" | "create_character" | "enter_game" | "refresh_or_auth";
@@ -358,7 +439,13 @@ export class LoginScreenUI {
   private readonly sceneRenderer: LoginSceneRenderer;
   private readonly deps: LoginScreenDeps;
   private readonly notices: readonly GameNotice[];
+  private readonly dustPool: PillarDustMote[] = createPillarDustPool();
 
+  private loginBgProbe: HTMLImageElement | null = null;
+  private loginBgReady = false;
+  private loginLogoProbe: HTMLImageElement | null = null;
+  private loginLogoReady = false;
+  private loginLogoHasAlpha = false;
   private servers: ServerInfo[] = [];
   private hasCharacter = false;
   private busy = false;
@@ -378,6 +465,10 @@ export class LoginScreenUI {
 
     this.root = document.getElementById("screen-login")!;
     this.sceneCanvas = document.getElementById("login-bg-canvas") as HTMLCanvasElement;
+    if (this.sceneCanvas) {
+      this.sceneCanvas.width = LOGIN_CANVAS_W;
+      this.sceneCanvas.height = LOGIN_CANVAS_H;
+    }
     this.logoCanvas = document.getElementById("login-pixtel-logo") as HTMLCanvasElement;
     this.logoCtx = this.logoCanvas.getContext("2d")!;
     this.subtitleEl = document.getElementById("login-subtitle")!;
@@ -422,8 +513,45 @@ export class LoginScreenUI {
     this.playBtn.textContent = "ĐĂNG NHẬP";
     this.switchBtn.textContent = VI.login.switchAccount;
 
+    this.probeBgAssets();
     initLoadingScreenHook();
     this.bindEvents();
+  }
+
+  private probeBgAssets(): void {
+    if (typeof Image === "undefined") return;
+    if (!this.loginBgProbe) {
+      this.loginBgProbe = new Image();
+      this.loginBgProbe.onload = () => {
+        this.loginBgReady = this.loginBgProbe !== null && this.loginBgProbe.naturalWidth > 0;
+        this.root.classList.toggle("has-hd-bg", this.loginBgReady);
+      };
+      this.loginBgProbe.src = "./ui/login_bg.png";
+    }
+    if (!this.loginLogoProbe) {
+      this.loginLogoProbe = new Image();
+      this.loginLogoProbe.onload = () => {
+        const img = this.loginLogoProbe;
+        if (!img || img.naturalWidth <= 0) return;
+        this.loginLogoReady = true;
+        try {
+          const probe = document.createElement("canvas");
+          probe.width = 16;
+          probe.height = 16;
+          const pctx = probe.getContext("2d");
+          if (pctx) {
+            pctx.drawImage(img, 0, 0, 16, 16);
+            const data = pctx.getImageData(0, 0, 16, 16).data;
+            // Corner pixel transparency indicates cleanly cutout floating logo
+            this.loginLogoHasAlpha = data[3] < 40 || data[(15 * 16 + 15) * 4 + 3] < 40;
+          }
+        } catch {
+          this.loginLogoHasAlpha = false;
+        }
+        this.root.classList.toggle("has-cutout-logo", this.loginLogoHasAlpha);
+      };
+      this.loginLogoProbe.src = "./ui/login_logo.png";
+    }
   }
 
   private bindEvents(): void {
@@ -475,6 +603,9 @@ export class LoginScreenUI {
     });
 
     this.playBtn.addEventListener("click", () => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("pixtel:ui-sfx", { detail: { kind: "confirm" } }));
+      }
       void this.handlePlayClicked();
     });
 
@@ -620,12 +751,126 @@ export class LoginScreenUI {
     this.closeSubModal(this.confirmModal, false);
   }
 
+  private renderLoginOverlayVfx(dt: number, reduced: boolean): void {
+    const ctx = this.sceneCanvas.getContext("2d");
+    if (!ctx) return;
+    const rect = this.sceneCanvas.getBoundingClientRect?.();
+    const mobileBg = isMobileLoginViewport();
+    const targetW =
+      mobileBg && rect && rect.height > rect.width
+        ? 240
+        : LOGIN_CANVAS_W;
+    const targetH =
+      mobileBg && rect && rect.width > 0 && rect.height > 0
+        ? Math.max(160, Math.round((targetW * rect.height) / rect.width))
+        : LOGIN_CANVAS_H;
+
+    if (this.sceneCanvas.width !== targetW || this.sceneCanvas.height !== targetH) {
+      this.sceneCanvas.width = targetW;
+      this.sceneCanvas.height = targetH;
+    }
+    const w = this.sceneCanvas.width;
+    const h = this.sceneCanvas.height;
+    ctx.imageSmoothingEnabled = false;
+
+    if (!this.loginBgReady || mobileBg) {
+      paintLoginResponsiveScene(this.sceneCanvas, this.logoAnimT, reduced);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+    }
+
+    // 1. Chromatic breathing shimmer across the 7-color Color Pillar (x=69.8%..88.2%, y=1%..66.4%)
+    const pStart = mapLoginNormToCanvas(0.698, 0.01, this.sceneCanvas);
+    const pEnd = mapLoginNormToCanvas(0.882, 0.664, this.sceneCanvas);
+    const pillarW = Math.max(24, pEnd.x - pStart.x);
+    const pillarH = Math.max(60, pEnd.y - pStart.y);
+    const bandW = pillarW / RAINBOW_BANDS.length;
+
+    ctx.save();
+    for (let i = 0; i < RAINBOW_BANDS.length; i++) {
+      const wave = reduced ? 0.45 : 0.4 + 0.4 * Math.sin(this.logoAnimT * 2.5 - i * 0.72);
+      const bx = Math.round(pStart.x + i * bandW);
+      const bw = Math.max(2, Math.round(bandW * 0.45));
+      ctx.globalAlpha = 0.07 + wave * 0.14;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(bx + Math.round(bandW * 0.28), Math.round(pStart.y), bw, Math.round(pillarH));
+
+      if (!reduced) {
+        const pulseY =
+          pStart.y + (((pillarH - 28 - ((this.logoAnimT * 36 + i * 24) % Math.max(40, pillarH))) % Math.max(40, pillarH) + Math.max(40, pillarH)) % Math.max(40, pillarH));
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = i % 2 === 0 ? "#ffffff" : RAINBOW_BANDS[i];
+        ctx.fillRect(bx + 1, Math.round(pulseY), Math.max(2, Math.round(bandW - 2)), 14);
+      }
+    }
+
+    // Crater radiant impact flicker
+    const impact = mapLoginNormToCanvas(0.79, 0.65, this.sceneCanvas);
+    const glowBreath = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(this.logoAnimT * 3.2);
+    ctx.globalAlpha = 0.12 + glowBreath * 0.14;
+    ctx.fillStyle = "#fff7c4";
+    ctx.fillRect(
+      Math.round(impact.x - pillarW * 0.45),
+      Math.round(impact.y - 8),
+      Math.round(pillarW * 0.9),
+      14
+    );
+
+    // 2. Slow-rising multicolor pixel dust motes
+    for (let i = 0; i < this.dustPool.length; i++) {
+      const m = this.dustPool[i];
+      if (!reduced) {
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+        if (m.y < 0.02) {
+          m.y = i < 34 ? 0.68 : 0.92;
+          m.x = i < 34 ? 0.67 + ((i * 19 + Math.floor(this.logoAnimT * 10)) % 25) * 0.01 : 0.06 + ((i * 37) % 88) * 0.01;
+        }
+        if (m.x < 0.02) m.x = 0.96;
+        if (m.x > 0.98) m.x = 0.04;
+      }
+      const pos = mapLoginNormToCanvas(m.x, m.y, this.sceneCanvas);
+      const twinkle = reduced ? 0.6 : 0.45 + 0.55 * Math.sin(this.logoAnimT * 3.8 + m.phase);
+      if (twinkle <= 0.12) continue;
+      ctx.globalAlpha = m.alpha * twinkle;
+      ctx.fillStyle = m.color;
+      ctx.fillRect(Math.round(pos.x), Math.round(pos.y), m.size, m.size);
+    }
+
+    // 3. Subtle pixel prism shimmer over baked logo when login_bg.png includes PIXTEL title
+    if (!mobileBg && this.loginBgReady && !this.loginLogoHasAlpha && !reduced) {
+      const sweepPhase = (this.logoAnimT * 0.35) % 1;
+      if (sweepPhase < 0.42) {
+        const t = sweepPhase / 0.42;
+        const lx = mapLoginNormToCanvas(0.30 + t * 0.38, 0.14, this.sceneCanvas);
+        const lyEnd = mapLoginNormToCanvas(0.30 + t * 0.38, 0.30, this.sceneCanvas);
+        ctx.globalAlpha = 0.16;
+        ctx.fillStyle = "#fff7c8";
+        ctx.fillRect(Math.round(lx.x), Math.round(lx.y), 6, Math.max(12, Math.round(lyEnd.y - lx.y)));
+      }
+    }
+    ctx.restore();
+  }
+
+  private renderLoginLogo(reduced: boolean): void {
+    const floatOffset = reduced ? 0 : Math.round(Math.sin(this.logoAnimT * 2.2) * 2);
+    if (this.loginLogoHasAlpha && this.loginLogoReady && this.loginLogoProbe) {
+      this.logoCtx.clearRect(0, 0, this.logoCanvas.width, this.logoCanvas.height);
+      this.logoCtx.imageSmoothingEnabled = false;
+      this.logoCtx.drawImage(this.loginLogoProbe, 0, 0, this.logoCanvas.width, this.logoCanvas.height);
+      this.logoCanvas.style.transform = `translateY(${floatOffset}px)`;
+      return;
+    }
+    renderLoginPixtelLogo(this.logoCanvas, this.logoCtx, this.logoAnimT, reduced);
+    this.logoCanvas.style.transform = `translateY(${floatOffset}px)`;
+  }
+
   private startLogoAnimation(): void {
     if (this.logoAnimRaf) return;
     this.logoLastNow = performance.now();
     const reduced = prefersReducedMotion();
-    paintLoginMockupScene(this.sceneCanvas, this.logoAnimT, reduced);
-    renderLoginPixtelLogo(this.logoCanvas, this.logoCtx, this.logoAnimT, reduced);
+    this.renderLoginOverlayVfx(0.016, reduced);
+    this.renderLoginLogo(reduced);
     const tick = (now: number) => {
       if (!this.visible) {
         this.logoAnimRaf = 0;
@@ -636,8 +881,8 @@ export class LoginScreenUI {
       if (typeof document === "undefined" || !document.hidden) {
         this.logoAnimT += dt;
         const rm = prefersReducedMotion();
-        paintLoginMockupScene(this.sceneCanvas, this.logoAnimT, rm);
-        renderLoginPixtelLogo(this.logoCanvas, this.logoCtx, this.logoAnimT, rm);
+        this.renderLoginOverlayVfx(dt, rm);
+        this.renderLoginLogo(rm);
       }
       this.logoAnimRaf = requestAnimationFrame(tick);
     };
@@ -665,8 +910,15 @@ export class LoginScreenUI {
     if (!this.busy) {
       this.playBtn.textContent = sessionState === "valid" ? VI.login.playNow : "ĐĂNG NHẬP";
     }
+    const statusLabel =
+      server.kind === "local"
+        ? "Cục bộ"
+        : server.status === "offline" || server.status === "maintenance"
+          ? "Bảo trì"
+          : "Trực tuyến";
+    this.versionEl.textContent = `${VI.login.versionPrefix} v${APP_VERSION}`;
     if (this.versionMirrorEl) {
-      this.versionMirrorEl.textContent = this.versionEl.textContent;
+      this.versionMirrorEl.textContent = `${VI.login.versionPrefix} v${APP_VERSION} · ${statusLabel}`;
     }
 
     const session = this.deps.sessionStore.getSession();
@@ -764,9 +1016,11 @@ export class LoginScreenUI {
         this.deps.onOpenAuth();
       } else if (decision.playAction === "create_character") {
         sfx.playUiConfirm();
+        spawnGoldBurst(this.playBtn, 16);
         this.deps.onEnterCreateCharacter();
       } else {
         sfx.playUiConfirm();
+        spawnGoldBurst(this.playBtn, 16);
         await playLoadingTransition({
           zone: "THỊ TRẤN KHỞI NGUYÊN — LV 1–5",
           durationMs: 380,
@@ -782,7 +1036,12 @@ export class LoginScreenUI {
     this.busy = loading;
     this.playBtn.disabled = loading;
     this.playBtn.classList.toggle("is-loading", loading);
-    this.playBtn.textContent = loading ? VI.login.playLoading : VI.login.playNow;
+    if (loading) {
+      this.playBtn.textContent = VI.login.playLoading;
+    } else {
+      const valid = this.deps.sessionStore.getSessionStatus() === "valid";
+      this.playBtn.textContent = valid ? VI.login.playNow : "ĐĂNG NHẬP";
+    }
   }
 
   private syncAudioButton(): void {

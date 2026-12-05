@@ -126,6 +126,9 @@
 {"created": "2026-12-05T12:43:06.776017+00:00", "dst": "file:src/ui/LoadingScreen.ts", "note": "", "schema_version": 1, "src": "decision:20261205124306-ui-overhaul-matching-7", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T12:43:06.776017+00:00", "dst": "file:src/ui/LoginScreen.ts", "note": "", "schema_version": 1, "src": "decision:20261205124306-ui-overhaul-matching-7", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T12:43:06.776017+00:00", "dst": "file:style.css", "note": "", "schema_version": 1, "src": "decision:20261205124306-ui-overhaul-matching-7", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T16:17:28.014355+00:00", "dst": "decision:20261205124306-ui-overhaul-matching-7", "note": "", "schema_version": 1, "src": "decision:20261205161728-pixtel-v430-adaptive-pcmobile", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T16:17:28.014355+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "decision:20261205161728-pixtel-v430-adaptive-pcmobile", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T16:17:28.014355+00:00", "dst": "file:tools/verify-viewports.mjs", "note": "", "schema_version": 1, "src": "decision:20261205161728-pixtel-v430-adaptive-pcmobile", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -182,6 +185,7 @@
 {"created": "2026-12-05T02:36:29.181605+00:00", "dst": "file:docs/BALANCE.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:43.392471+00:00", "dst": "file:docs/PROGRESS.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T17:33:43.127527+00:00", "dst": "file:package-lock.json", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T16:17:43.009466+00:00", "dst": "file:public/data/wiki-changelog.json", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:13:40.586291+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:30:28.472899+00:00", "dst": "file:src/data/hiddenItems.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T12:59:55.807243+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -1114,6 +1118,8 @@
 {"created": "2026-12-04T15:56:01.867404+00:00", "dst": "file:src/ui/HUD.ts", "note": "", "schema_version": 1, "src": "file:src/ui/hudPreGameRedesign.css", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T10:25:54.976158+00:00", "dst": "file:src/ui/MailboxModal.ts", "note": "", "schema_version": 1, "src": "file:src/ui/liveOpsStyles.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:02.273766+00:00", "dst": "file:src/ui/DialogueModal.ts", "note": "", "schema_version": 1, "src": "file:src/ui/modalsRedesign.css", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T16:17:44.986817+00:00", "dst": "file:src/ui/pixelCoreKit.ts", "note": "", "schema_version": 1, "src": "file:src/ui/pixelCoreKit.css", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T16:17:44.627637+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:src/ui/pixelCoreKit.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:02.777630+00:00", "dst": "file:src/ui/pixelUiKit.ts", "note": "", "schema_version": 1, "src": "file:src/ui/pixelUiKit.css", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:03.261117+00:00", "dst": "file:src/ui/HUD.ts", "note": "", "schema_version": 1, "src": "file:src/ui/pixelUiKit.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:00:37.026482+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:src/ui/theme/palette.ts", "type": "relates_to", "weight": 1.0}
@@ -1684,6 +1690,9 @@
 {"created": "2026-12-04T15:56:07.717190+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/superAdminOAuthTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-05T11:04:16.617661+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/v41CoopAndAuthTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:08.099109+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/wave4UiAndRigTests.ts", "type": "tests", "weight": 1.0}
+{"created": "2026-12-05T16:17:43.388188+00:00", "dst": "file:tools/ui-compare.mjs", "note": "", "schema_version": 1, "src": "file:tools/ssim_eval.py", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T16:17:43.812727+00:00", "dst": "file:tools/ssim_eval.py", "note": "", "schema_version": 1, "src": "file:tools/ui-compare.mjs", "type": "depends_on", "weight": 1.0}
+{"created": "2026-12-05T16:17:44.237192+00:00", "dst": "file:src/ui/HUD.ts", "note": "", "schema_version": 1, "src": "file:tools/verify-viewports.mjs", "type": "tests", "weight": 1.0}
 {"created": "2026-11-25T04:21:44.600576+00:00", "dst": "file:package.json", "note": "", "schema_version": 1, "src": "file:tsconfig.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:17.126254+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:tsconfig.server.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:32:49.178256+00:00", "dst": "bug:20261201013244-avoid-a-circular-graphics", "note": "", "schema_version": 1, "src": "file:vite.config.ts", "type": "relates_to", "weight": 1.0}

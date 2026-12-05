@@ -2,12 +2,17 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-05",
-  "latestVersion": "PIXTEL v4.2.1",
-  "totalEntries": 111,
+  "latestVersion": "PIXTEL v4.3.0",
+  "totalEntries": 113,
   "versions": [
     {
+      "versionGroup": "v4.3",
+      "count": 1,
+      "latestDate": "2026-12-05"
+    },
+    {
       "versionGroup": "v4.2",
-      "count": 3,
+      "count": 4,
       "latestDate": "2026-12-05"
     },
     {
@@ -107,6 +112,156 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-05-dai-tu-ui-16-bit-adaptive-pc-mobile-pixel-vf",
+      "rawTimestamp": "2026-12-05 23:02",
+      "date": "2026-12-05",
+      "time": "23:02",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Đại Tu UI 16-Bit Adaptive PC/Mobile & Pixel VFX Khớp 7 Mockup HD (1024×571)",
+      "commitOrBranch": "`main` (nối tiếp `6e96105` trên nền `2d527a5`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.3.0` — 16-Bit Adaptive PC/Mobile UI & Pixel VFX Overhaul (Zero Gameplay/Data/Net/Test Edits)",
+      "version": "PIXTEL v4.3.0",
+      "versionGroup": "v4.3",
+      "highlights": [
+        "**1. Hệ thống Core Pixel UI & Pixel VFX (`src/ui/pixelCoreKit.ts`, `src/ui/pixelCoreKit.css`, `src/main.ts`, `public/ui/`, `style.css`):** Trích xuất `79` texture/icon PNG (`public/ui/*.png`) và bảng màu chuẩn (`tools/extracted_palette.json`) từ `7` mockup HD `1024×571` (`docs/ui-reference/*.png`); triển khai bộ khung đồng chạm khắc 9-slice, rãnh nhập liệu tối, 4 nhóm nút (`btn_gold`, `btn_dark`, `btn_crimson`, `btn_blue_travel`), hiệu ứng Pixel VFX qua `initPixelUiCore()`, khóa font `Pixelify Sans` / `Be Vietnam Pro`, loại bỏ hoàn toàn `backdrop-filter` và bật `image-rendering: pixelated`.",
+        "**2. Pre-Game & Loading (`LoginScreen.ts`, `LoadingScreen.ts`, `ClassSelect.ts`, `hudPreGameRedesign.css`):** Đồng bộ `?room=CODE` trên Login & bỏ fallback canvas xẻ đôi tại `1024×571`, hoàn thiện cảnh đồng cỏ phục hồi + `THE ERASER` + chiến binh tiền cảnh cùng chuỗi `Mẹo:` phân biệt PC/Mobile ở `#screen-loading`, tinh chỉnh hướng dẫn giới tính và tooltip kỹ năng không che nhân vật ở `#screen-class-select`.",
+        "**3. HUD & Mobile Ergonomics (`HUD.ts`, `MobileTouchUI.ts`, `pixelUiKit.css`):** Sửa `MobileTouchUI.ts` yêu cầu `\"ontouchstart\" in window` kèm ngưỡng cạnh ngắn/rộng để giữ thanh kỹ năng PC trên laptop màn hình cảm ứng; bổ sung vùng chạm `>= 44×44px` (`::after`) cho `#hud-plate-toggle` & `#hud-btn-menu-toggle`, cơ chế gập mở `#hud-party-box` & tracker tránh đè lấn trên `844×390` / `390×844` và ẩn huy hiệu phím tắt `[I]`/`[M]`/`[F]` trên Mobile.",
+        "**4. Inventory, Quest & World Map (`InventoryModal.ts`, `ItemReviewTooltip.ts`, `DialogueModal.ts`, `QuestJournalModal.ts`, `WorldMapModal.ts`, `modalsRedesign.css`):** Đóng khung 2 cột kho đồ + chống cắt nút `TRANG BỊ TỐT NHẤT` / footer trên landscape & portrait, bổ sung chuột phải trang bị nhanh, tooltip bám mép thông minh (`ItemReviewTooltip.ts`) và bottom sheet khi chạm Mobile; cuộn giấy nhiệm vụ/cửa hàng 4 tab sổ; và bản đồ thế giới tích hợp sidebar 2 panel bên trái cho 10 bản đồ (`WorldMapModal.ts`) + kéo/thu phóng cảm ứng.",
+        "**5. Bộ Kiểm Định HD & 4 Viewport (`tools/ssim_eval.py`, `tools/ui-compare.mjs`, `tools/verify-viewports.mjs`):** Cập nhật mặt nạ `1024×571` và đánh giá SSIM/diff trực quan qua `ui-compare.mjs` (`1_login` `96.34%`, `2_loading` `98.15%`, `3_class_select` `81.98%` UI-SSIM; kèm diff trực quan 4 màn hình live) và kiểm định Playwright 4 viewport (`1920×1080`, `1280×720`, `844×390`, `390×844`)."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Hệ thống Core Pixel UI & Pixel VFX (`src/ui/pixelCoreKit.ts`, `src/ui/pixelCoreKit.css`, `src/main.ts`, `public/ui/`, `style.css`):** Trích xuất `79` texture/icon PNG (`public/ui/*.png`) và bảng màu chuẩn (`tools/extracted_palette.json`) từ `7` mockup HD `1024×571` (`docs/ui-reference/*.png`); triển khai bộ khung đồng chạm khắc 9-slice, rãnh nhập liệu tối, 4 nhóm nút (`btn_gold`, `btn_dark`, `btn_crimson`, `btn_blue_travel`), hiệu ứng Pixel VFX qua `initPixelUiCore()`, khóa font `Pixelify Sans` / `Be Vietnam Pro`, loại bỏ hoàn toàn `backdrop-filter` và bật `image-rendering: pixelated`.",
+          "depth": 0
+        },
+        {
+          "text": "**2. Pre-Game & Loading (`LoginScreen.ts`, `LoadingScreen.ts`, `ClassSelect.ts`, `hudPreGameRedesign.css`):** Đồng bộ `?room=CODE` trên Login & bỏ fallback canvas xẻ đôi tại `1024×571`, hoàn thiện cảnh đồng cỏ phục hồi + `THE ERASER` + chiến binh tiền cảnh cùng chuỗi `Mẹo:` phân biệt PC/Mobile ở `#screen-loading`, tinh chỉnh hướng dẫn giới tính và tooltip kỹ năng không che nhân vật ở `#screen-class-select`.",
+          "depth": 0
+        },
+        {
+          "text": "**3. HUD & Mobile Ergonomics (`HUD.ts`, `MobileTouchUI.ts`, `pixelUiKit.css`):** Sửa `MobileTouchUI.ts` yêu cầu `\"ontouchstart\" in window` kèm ngưỡng cạnh ngắn/rộng để giữ thanh kỹ năng PC trên laptop màn hình cảm ứng; bổ sung vùng chạm `>= 44×44px` (`::after`) cho `#hud-plate-toggle` & `#hud-btn-menu-toggle`, cơ chế gập mở `#hud-party-box` & tracker tránh đè lấn trên `844×390` / `390×844` và ẩn huy hiệu phím tắt `[I]`/`[M]`/`[F]` trên Mobile.",
+          "depth": 0
+        },
+        {
+          "text": "**4. Inventory, Quest & World Map (`InventoryModal.ts`, `ItemReviewTooltip.ts`, `DialogueModal.ts`, `QuestJournalModal.ts`, `WorldMapModal.ts`, `modalsRedesign.css`):** Đóng khung 2 cột kho đồ + chống cắt nút `TRANG BỊ TỐT NHẤT` / footer trên landscape & portrait, bổ sung chuột phải trang bị nhanh, tooltip bám mép thông minh (`ItemReviewTooltip.ts`) và bottom sheet khi chạm Mobile; cuộn giấy nhiệm vụ/cửa hàng 4 tab sổ; và bản đồ thế giới tích hợp sidebar 2 panel bên trái cho 10 bản đồ (`WorldMapModal.ts`) + kéo/thu phóng cảm ứng.",
+          "depth": 0
+        },
+        {
+          "text": "**5. Bộ Kiểm Định HD & 4 Viewport (`tools/ssim_eval.py`, `tools/ui-compare.mjs`, `tools/verify-viewports.mjs`):** Cập nhật mặt nạ `1024×571` và đánh giá SSIM/diff trực quan qua `ui-compare.mjs` (`1_login` `96.34%`, `2_loading` `98.15%`, `3_class_select` `81.98%` UI-SSIM; kèm diff trực quan 4 màn hình live) và kiểm định Playwright 4 viewport (`1920×1080`, `1280×720`, `844×390`, `390×844`).",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "index.html",
+        "src/main.ts",
+        "style.css",
+        "src/ui/pixelCoreKit.ts",
+        "src/ui/pixelCoreKit.css",
+        "src/ui/pixelUiKit.css",
+        "src/ui/hudPreGameRedesign.css",
+        "src/ui/modalsRedesign.css",
+        "src/ui/LoginScreen.ts",
+        "src/ui/LoadingScreen.ts",
+        "src/ui/ClassSelect.ts",
+        "src/ui/HUD.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/ui/InventoryModal.ts",
+        "src/ui/ItemReviewTooltip.ts",
+        "src/ui/DialogueModal.ts",
+        "src/ui/QuestJournalModal.ts",
+        "src/ui/WorldMapModal.ts",
+        "public/ui/*",
+        "79",
+        "docs/ui-reference/*",
+        "tools/*",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        ".brain/*",
+        "src/systems/*",
+        "src/data/*",
+        "tests/*",
+        "server/*"
+      ],
+      "filesText": "`index.html`, `src/main.ts`, `style.css`, `src/ui/pixelCoreKit.ts`, `src/ui/pixelCoreKit.css`, `src/ui/pixelUiKit.css`, `src/ui/hudPreGameRedesign.css`, `src/ui/modalsRedesign.css`, `src/ui/LoginScreen.ts`, `src/ui/LoadingScreen.ts`, `src/ui/ClassSelect.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/InventoryModal.ts`, `src/ui/ItemReviewTooltip.ts`, `src/ui/DialogueModal.ts`, `src/ui/QuestJournalModal.ts`, `src/ui/WorldMapModal.ts`, `public/ui/*` (`79` PNG), `docs/ui-reference/*`, `tools/*`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/*`. (**0 file** trong `src/systems/*`, `src/data/*`, `tests/*`, `server/*` bị sửa).",
+      "verified": "`npm run typecheck` (exit 0), `npm test` (ALL 130/130 suites PASS), `npm run build` (`347` modules, exit 0), `node scripts/check-secrets.mjs --strict` (`705` files, exit 0), `node tools/ui-compare.mjs` (`1024×571`, 0 page/console errors) và `node tools/verify-viewports.mjs` (`1920×1080`, `1280×720`, `844×390`, `390×844` — PASS, `0` issues).",
+      "handoff": "Chỉ thay đổi lớp trình bày UI, tài nguyên ảnh, công cụ kiểm định và tài liệu; chưa `git push` lên remote.",
+      "nextSteps": "Kiểm tra tổng quan diff & screenshot kiểm định trước khi `git push origin main`."
+    },
+    {
+      "id": "2026-12-05-dai-tu-thuan-lop-trinh-bay-ui-khop-7-anh-moc",
+      "rawTimestamp": "2026-12-05 19:45",
+      "date": "2026-12-05",
+      "time": "19:45",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Đại Tu Thuần Lớp Trình Bày UI Khớp 7 Ảnh Mockup (Carved-Bronze 16-Bit)",
+      "commitOrBranch": "`d20c191`, `c6c424d`, `0d1d8af`, `0f77ac3`, `9392877`, `56f16d5`, `66f8e3f` (`main`, từ nền `2d527a5`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.2.2` — UI Presentation Overhaul (Zero Logic/Data/Net/Test Edits)",
+      "version": "PIXTEL v4.2.2",
+      "versionGroup": "v4.2",
+      "highlights": [
+        "**1. ClassSelect (`d20c191` — `ui: class-select match mockup`):** Sân khấu bệ đá + hào quang cyan, khay chọn nhân vật ngang cuộn được (giữ đủ 5 Class gồm `Chroma Ranger`) kèm thẻ vàng đồng bên phải hiển thị chỉ số thật, 4 ô skill pixel + chi tiết, nút vàng `VÀO THẾ GIỚI`, giữ trọn giới tính Nam/Nữ, xem `[E]/[Q]` và kiểm tra tên realtime.",
+        "**2. HUD (`c6c424d` — `ui: hud match mockup`):** Bảng anh hùng viền vàng đồng góc trên-trái (`52×52` chân dung bán thân `_drawBustPortrait`, `[Lv.X]`, 3 thanh `HP`/`ST`/`XP`, nút gập `#hud-plate-extra`), hộp Co-op tổ đội bên trái (`#hud-party-box`), cụm minimap tròn đồng + `☰` ngăn công cụ gọn `#hud-toolbar` + khung `NHIỆM VỤ [J]` góc phải, và thanh hotbar 2 hàng phía dưới (`[1]..[4]`, `[E]`, `[Q]`, nút tròn `AUTO` + `I`/`K`/`SPACE`).",
+        "**3. Inventory & Tooltip (`0d1d8af` — `ui: inventory match mockup`):** Khố đồ 2 cột viền đồng: nhân vật 2x đứng trên bệ đá giữa 4+4 ô trang bị (`#modal-inventory`), bảng chỉ số + `✨ TIỀM NĂNG` gập gọn + nút vàng `TRANG BỊ TỐT NHẤT`, lưới túi 6 cột, thanh lọc gập `⚙ Bộ lọc & Mở túi`, mở lại hover/tap `ItemReviewTooltip` khung đồng tối trên thẻ túi, và thanh chân `Bán nhanh` / `ĐÓNG [I]`.",
+        "**4. Quest / Dialogue (`0f77ac3` — `ui: quest-dialogue match mockup`):** Chân dung NPC `96×96` chi tiết (`paintDetailedNpcBust`), hộp thoại đồng ở đáy, cuộn giấy **Parchment Scroll** ở giữa (Tiêu đề, mục tiêu thật, `Quà:` + 3 giếng thưởng `EXP`/`Vàng`/`Trang bị`), tab sổ phải (`Nhiệm vụ`/`Cửa hàng`/`Dịch vụ`/`Hồi ký`), nút vàng `NHẬN NHIỆM VỤ`/`TRẢ NHIỆM VỤ` + đỏ `TỪ CHỐI` (giữ nguyên toàn bộ `[data-buy]`, `.is-affordable`), đồng bộ phong cách đồng-giấy cho `#modal-journal`.",
+        "**5. WorldMap (`9392877` — `ui: world-map match mockup`):** Vẽ bản đồ lục địa da cừu cổ `560×360` pixelated (`Thị Trấn Khởi Nguyên`, đảo `Đồng Cỏ Xám`, `Rừng Thạch Anh`, `Hầm Mỏ Hổ Phách`, `Phế Tích Vô Sắc`, đinh ghim Điểm Tham Chiếu thật và vị trí người chơi live) kèm ngăn kéo gập `#wmap-drawer` giữ đủ cả 10 bản đồ.",
+        "**6. Login (`56f16d5` — `ui: login match mockup`):** Cảnh nền bầu trời xám đổ nát + tháp cổ + cây khô bên trái đối lập cột cầu vồng 7 sắc đâm nát mặt đất bên phải, logo `PIXTEL 16-BIT`, thẻ đồng nhập `Tài khoản`/`Mật khẩu` trực tiếp + nút vàng `ĐĂNG NHẬP`, nút `ĐĂNG KÝ`/`QUÊN MẬT KHẨU` (tự rơi về `#modal-auth`/Guest nếu trống), nút `Phòng Co-op` gập gọn đồng bộ `?room=CODE`, nhãn `Máy chủ:` + `Phiên bản`.",
+        "**7. Loading (`66f8e3f` — `ui: loading match mockup`):** Thêm màn hình thuần trình bày `#screen-loading` (`src/ui/LoadingScreen.ts`), vẽ bóng khổng lồ `THE ERASER` giữa đồng cỏ xanh phục hồi + chiến binh quay lưng trong đám cỏ tiền cảnh, huy hiệu vùng trên-trái, thanh tiến độ vàng đồng + `Mẹo:` phía dưới, gắn mượt trước khi vào game (no-op ở Node)."
+      ],
+      "bullets": [
+        {
+          "text": "**1. ClassSelect (`d20c191` — `ui: class-select match mockup`):** Sân khấu bệ đá + hào quang cyan, khay chọn nhân vật ngang cuộn được (giữ đủ 5 Class gồm `Chroma Ranger`) kèm thẻ vàng đồng bên phải hiển thị chỉ số thật, 4 ô skill pixel + chi tiết, nút vàng `VÀO THẾ GIỚI`, giữ trọn giới tính Nam/Nữ, xem `[E]/[Q]` và kiểm tra tên realtime.",
+          "depth": 0
+        },
+        {
+          "text": "**2. HUD (`c6c424d` — `ui: hud match mockup`):** Bảng anh hùng viền vàng đồng góc trên-trái (`52×52` chân dung bán thân `_drawBustPortrait`, `[Lv.X]`, 3 thanh `HP`/`ST`/`XP`, nút gập `#hud-plate-extra`), hộp Co-op tổ đội bên trái (`#hud-party-box`), cụm minimap tròn đồng + `☰` ngăn công cụ gọn `#hud-toolbar` + khung `NHIỆM VỤ [J]` góc phải, và thanh hotbar 2 hàng phía dưới (`[1]..[4]`, `[E]`, `[Q]`, nút tròn `AUTO` + `I`/`K`/`SPACE`).",
+          "depth": 0
+        },
+        {
+          "text": "**3. Inventory & Tooltip (`0d1d8af` — `ui: inventory match mockup`):** Khố đồ 2 cột viền đồng: nhân vật 2x đứng trên bệ đá giữa 4+4 ô trang bị (`#modal-inventory`), bảng chỉ số + `✨ TIỀM NĂNG` gập gọn + nút vàng `TRANG BỊ TỐT NHẤT`, lưới túi 6 cột, thanh lọc gập `⚙ Bộ lọc & Mở túi`, mở lại hover/tap `ItemReviewTooltip` khung đồng tối trên thẻ túi, và thanh chân `Bán nhanh` / `ĐÓNG [I]`.",
+          "depth": 0
+        },
+        {
+          "text": "**4. Quest / Dialogue (`0f77ac3` — `ui: quest-dialogue match mockup`):** Chân dung NPC `96×96` chi tiết (`paintDetailedNpcBust`), hộp thoại đồng ở đáy, cuộn giấy **Parchment Scroll** ở giữa (Tiêu đề, mục tiêu thật, `Quà:` + 3 giếng thưởng `EXP`/`Vàng`/`Trang bị`), tab sổ phải (`Nhiệm vụ`/`Cửa hàng`/`Dịch vụ`/`Hồi ký`), nút vàng `NHẬN NHIỆM VỤ`/`TRẢ NHIỆM VỤ` + đỏ `TỪ CHỐI` (giữ nguyên toàn bộ `[data-buy]`, `.is-affordable`), đồng bộ phong cách đồng-giấy cho `#modal-journal`.",
+          "depth": 0
+        },
+        {
+          "text": "**5. WorldMap (`9392877` — `ui: world-map match mockup`):** Vẽ bản đồ lục địa da cừu cổ `560×360` pixelated (`Thị Trấn Khởi Nguyên`, đảo `Đồng Cỏ Xám`, `Rừng Thạch Anh`, `Hầm Mỏ Hổ Phách`, `Phế Tích Vô Sắc`, đinh ghim Điểm Tham Chiếu thật và vị trí người chơi live) kèm ngăn kéo gập `#wmap-drawer` giữ đủ cả 10 bản đồ.",
+          "depth": 0
+        },
+        {
+          "text": "**6. Login (`56f16d5` — `ui: login match mockup`):** Cảnh nền bầu trời xám đổ nát + tháp cổ + cây khô bên trái đối lập cột cầu vồng 7 sắc đâm nát mặt đất bên phải, logo `PIXTEL 16-BIT`, thẻ đồng nhập `Tài khoản`/`Mật khẩu` trực tiếp + nút vàng `ĐĂNG NHẬP`, nút `ĐĂNG KÝ`/`QUÊN MẬT KHẨU` (tự rơi về `#modal-auth`/Guest nếu trống), nút `Phòng Co-op` gập gọn đồng bộ `?room=CODE`, nhãn `Máy chủ:` + `Phiên bản`.",
+          "depth": 0
+        },
+        {
+          "text": "**7. Loading (`66f8e3f` — `ui: loading match mockup`):** Thêm màn hình thuần trình bày `#screen-loading` (`src/ui/LoadingScreen.ts`), vẽ bóng khổng lồ `THE ERASER` giữa đồng cỏ xanh phục hồi + chiến binh quay lưng trong đám cỏ tiền cảnh, huy hiệu vùng trên-trái, thanh tiến độ vàng đồng + `Mẹo:` phía dưới, gắn mượt trước khi vào game (no-op ở Node).",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "index.html",
+        "style.css",
+        "src/ui/hudPreGameRedesign.css",
+        "src/ui/modalsRedesign.css",
+        "src/ui/ClassSelect.ts",
+        "src/ui/HUD.ts",
+        "src/ui/InventoryModal.ts",
+        "src/ui/ItemReviewTooltip.ts",
+        "src/ui/DialogueModal.ts",
+        "src/ui/WorldMapModal.ts",
+        "src/ui/LoginScreen.ts",
+        "src/ui/pixelLogo.ts",
+        "src/ui/LoadingScreen.ts"
+      ],
+      "filesText": "`index.html`, `style.css`, `src/ui/hudPreGameRedesign.css`, `src/ui/modalsRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/HUD.ts`, `src/ui/InventoryModal.ts`, `src/ui/ItemReviewTooltip.ts`, `src/ui/DialogueModal.ts`, `src/ui/WorldMapModal.ts`, `src/ui/LoginScreen.ts`, `src/ui/pixelLogo.ts`, `src/ui/LoadingScreen.ts` (tổng 13 file chỉ thuộc lớp UI; **0 file** logic/combat/data/net/server/tests bị thay đổi).",
+      "verified": "`npm run typecheck` (0 lỗi), `npm test` (**ALL 130/130 suites PASS**, bao gồm `redesignFontTests` & `wave4UiAndRigTests`), `npm run build` (`344 modules`, exit 0), `node scripts/check-secrets.mjs --strict` (604 files, 0 findings), và Playwright E2E full flow qua cả 7 màn hình + `?room=PX99` + mobile `844×390` & `390×844` (`0` console/page errors).",
+      "handoff": "Giữ nguyên font offline `Pixelify Sans` / `Be Vietnam Pro`, sửa toàn bộ chữ tiếng Việt chuẩn có dấu thay cho chữ AI méo trong ảnh tham chiếu, giữ nguyên canvas `480×270`, tất cả ID/hotkey và tính năng gốc (5 Class, 10 bản đồ, 25 nhiệm vụ, cửa hàng/dịch vụ, mobile Twin-Stick). Chưa push remote theo yêu cầu kiểm tra trước khi push.",
+      "nextSteps": "Rà soát trực quan trong artifact `ui_mockup_comparison.md` hoặc chạy `npm run dev` kiểm tra trực tiếp trước khi push lên remote."
+    },
     {
       "id": "2026-12-05-hoan-thien-tich-hop-onboarding-v4-2-1-va-loi",
       "rawTimestamp": "2026-12-05 15:10",

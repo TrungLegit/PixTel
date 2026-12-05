@@ -4,8 +4,10 @@ import "@fontsource/be-vietnam-pro/500.css";
 import "@fontsource/be-vietnam-pro/600.css";
 import "@fontsource/be-vietnam-pro/700.css";
 import "./ui/pixelUiKit.css";
+import "./ui/pixelCoreKit.css";
 import "./ui/hudPreGameRedesign.css";
 import "./ui/modalsRedesign.css";
+import { initPixelUiCore } from "./ui/pixelCoreKit";
 import { applyUiFontScale, loadUiFontScale, type UiFontScalePreset } from "./utils/typography";
 import { PixTelOpenWorldGame, type ModalId } from "./game";
 import { HomeScreenUI } from "./ui/HomeScreen";
@@ -51,6 +53,7 @@ import type {
 
 function bootstrap() {
   installRopeFrameAssets();
+  initPixelUiCore();
   let activeFontPreset: UiFontScalePreset = applyUiFontScale(loadUiFontScale()).preset;
   const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
   const pauseModal = document.getElementById("modal-pause")!;

@@ -35,6 +35,7 @@ import {
   renderPixelProgressBar,
   type PixelIconName,
 } from "./pixelUiKit";
+import { isMobileTouchMode, spawnGoldBurst, triggerUiSfx } from "./pixelCoreKit";
 
 const CLASS_SKILL_ICONS: Record<ClassId, { lmb: string; skill: string; ult: string }> = {
   prism_knight: { lmb: "skill_knight_lmb", skill: "skill_knight_e", ult: "skill_knight_q" },
@@ -45,6 +46,24 @@ const CLASS_SKILL_ICONS: Record<ClassId, { lmb: string; skill: string; ult: stri
 };
 
 type HudTipKind = "bag" | "gacha" | "lmb" | "skill" | "ult" | "dash";
+
+const PILLAR_PULSE_COLORS = ["#5ef2ff", "#ffe066", "#ff66c4", "#44ee88", "#66ccff"] as const;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
+function stripPcKeybindTags(raw: string): string {
+  return raw
+    .replace(/\s*·?\s*\[(?:F|I|J|M|P|K|E|Q|R|H|V|ESC|SPACE|[1-6])\]/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
 
 function getOffscreenPartyDirection(dx: number, dy: number): string {
   if (Math.abs(dx) <= 220 && Math.abs(dy) <= 125) return "";
@@ -61,11 +80,11 @@ const ELEMENT_LABELS = [
 ];
 
 /**
- * In-game HUD v2.6:
- * - Top-left Hero stats, HP/XP bars, Gold, Biome + Color Restoration & Lore Codex progress
- * - Top-center Boss HP + Phase + Bleach Shield / Totem Ritual / Vulnerable indicator + Guided Beginner Banner
- * - Top-right Live Pixel Minimap (with Waypoints, Bosses, Chests & Lore Tablets) + Quest Tracker
- * - Bottom Skill Hotbar (Combo step, E, Q, Chroma Dodge, 1-4 Smart Codixel Consumables) + [F] Interact Prompt
+ * In-game HUD v4.3:
+ * - Top-left Hero Plate (Name [Lv.X], portrait, 3 icon-prefixed bars + delayed damage trail + <25% HP red alert) & collapsible Co-op Party
+ * - Top-center Boss HP + Phase + Bleach Shield + Guided Beginner Banner
+ * - Top-right Bronze Region Plaque + Circular Minimap (rotating player arrow, enemies, Color Pillar radar ping pulses) + collapsible Numbered Quest Tracker
+ * - Bottom-center 2-Row Hotbar (7 mini buff/utility slots + 6 action/skill slots with cost/hotkey/sweeping CD veil/ready flash + circular Chat/Settings button)
  */
 export class HudUI {
   private game: PixTelOpenWorldGame;
@@ -95,6 +114,31 @@ export class HudUI {
   private cachedHotbarIcons = ["", "", "", ""];
   private cachedSkillIcons: Record<string, string> = {};
   private toastTimers = new WeakMap<HTMLElement, { fade: number; remove?: number }>();
+
+  // 60FPS HUD VFX state (damage trail bar, low-HP alert, cooldown finish flashes, mobile collapses)
+  private hpTrailPct = 100;
+  private lastTargetHpPct = 100;
+  private hpTrailHold = 0;
+  private bossTrailPct = 100;
+  private lastBossTargetPct = 100;
+  private bossTrailHold = 0;
+  private trailRafId = 0;
+  private lastTrailTs = 0;
+  private hpHitTimer = 0;
+  private prevSkillOnCd = false;
+  private prevDashOnCd = false;
+  private prevPotOnCd = false;
+  private prevUltReady = false;
+  private partyCollapsed = false;
+  private partyCollapseUserToggled = false;
+  private questCollapsed = false;
+  private questCollapseUserToggled = false;
+  private hpTrailEl: HTMLElement | null = null;
+  private bossTrailEl: HTMLElement | null = null;
+  private heroPlateEl: HTMLElement | null = null;
+  private questBoxEl: HTMLElement | null = null;
+  private chatGearBtn: HTMLButtonElement | null = null;
+  private chatGearBadge: HTMLElement | null = null;
   onToggleTouch?: () => void;
 
   constructor(game: PixTelOpenWorldGame) {
@@ -106,9 +150,33 @@ export class HudUI {
     this.toastContainer = document.getElementById("toast-stack")!;
     this.tutorialBannerEl = document.getElementById("hud-tutorial-banner");
     this.partyBoxEl = document.getElementById("hud-party-box");
+    this.heroPlateEl = this.hudRoot.querySelector<HTMLElement>(".hud-top-left");
+    if (this.heroPlateEl && !this.heroPlateEl.id) {
+      this.heroPlateEl.id = "hud-hero-plate";
+    }
+    this.questBoxEl = this.hudRoot.querySelector<HTMLElement>(".quest-tracker");
+    if (this.questBoxEl && !this.questBoxEl.id) {
+      this.questBoxEl.id = "hud-quest-box";
+    }
+    const bottomDockEl = this.hudRoot.querySelector<HTMLElement>(".hud-bottom-bar");
+    if (bottomDockEl && !bottomDockEl.id) {
+      bottomDockEl.id = "hud-action-dock";
+    }
+
+    this._initVfxAndChrome();
+
     this.partyBoxEl?.addEventListener("click", (ev) => {
       const target = ev.target as HTMLElement | null;
       if (!target) return;
+      const collapseBtn = target.closest<HTMLElement>("#hud-party-collapse-btn");
+      if (collapseBtn) {
+        ev.stopPropagation();
+        triggerUiSfx("click");
+        this.partyCollapseUserToggled = true;
+        this.partyCollapsed = !this.partyCollapsed;
+        this._syncPartyCollapseState();
+        return;
+      }
       const tpBtn = target.closest<HTMLElement>("[data-hud-tp]");
       if (tpBtn) {
         ev.stopPropagation();
@@ -172,6 +240,16 @@ export class HudUI {
       toolbarEl.classList.toggle("is-collapsed", !open);
       menuToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
     });
+    document.addEventListener("pointerdown", (ev) => {
+      if (!toolbarEl || !toolbarEl.classList.contains("is-open")) return;
+      const t = ev.target as Node | null;
+      if (t && !toolbarEl.contains(t) && !menuToggleBtn?.contains(t)) {
+        toolbarEl.classList.remove("is-open");
+        toolbarEl.classList.add("is-collapsed");
+        menuToggleBtn?.setAttribute("aria-expanded", "false");
+      }
+    });
+    window.addEventListener("resize", () => this._syncResponsiveCollapseDefaults(), { passive: true });
 
     document.getElementById("hud-btn-guild")?.addEventListener("click", () => this.game.toggleModal("guild"));
     document.getElementById("hud-btn-mail")?.addEventListener("click", () => this.game.toggleModal("mailbox"));
@@ -253,6 +331,289 @@ export class HudUI {
     document.getElementById("slot-c4")!.addEventListener("click", () => this.game.useConsumableSlot(4));
 
     document.getElementById("interact-prompt")!.addEventListener("click", () => this.game.interactNearest());
+  }
+
+  private _initVfxAndChrome() {
+    document.getElementById("hud-plate-toggle")?.setAttribute("data-touch-target", "");
+    document.getElementById("hud-btn-menu-toggle")?.setAttribute("data-touch-target", "");
+    document.getElementById("hud-stat-pts-btn")?.setAttribute("data-touch-target", "");
+
+    // 1. Replace text bar tags ("HP", "ST", "XP") with crisp pixel icons from public/ui/
+    const tagEls = this.hudRoot.querySelectorAll<HTMLElement>(".hud-bar-tag");
+    const iconMeta: { cls: string; label: string }[] = [
+      { cls: "hud-ico-heart", label: "Máu (HP)" },
+      { cls: "hud-ico-mana", label: "Thể Lực / Mana (ST)" },
+      { cls: "hud-ico-xp", label: "Kinh Nghiệm (EXP)" },
+    ];
+    tagEls.forEach((tag, idx) => {
+      const m = iconMeta[idx];
+      if (!m) return;
+      tag.textContent = "";
+      tag.setAttribute("aria-label", m.label);
+      tag.title = m.label;
+      tag.classList.add("hud-bar-ico", m.cls);
+    });
+
+    // 2. Inject Delayed Damage Trail elements inside Hero & Boss HP bars
+    const hpBarWrap = document.getElementById("hud-hp-fill")?.parentElement;
+    if (hpBarWrap && !document.getElementById("hud-hp-trail")) {
+      const trail = document.createElement("div");
+      trail.id = "hud-hp-trail";
+      trail.className = "px-bar-trail";
+      trail.setAttribute("aria-hidden", "true");
+      hpBarWrap.insertBefore(trail, hpBarWrap.firstChild);
+      this.hpTrailEl = trail;
+    } else {
+      this.hpTrailEl = document.getElementById("hud-hp-trail");
+    }
+
+    const bossBarWrap = document.getElementById("hud-boss-fill")?.parentElement;
+    if (bossBarWrap && !document.getElementById("hud-boss-trail")) {
+      const bTrail = document.createElement("div");
+      bTrail.id = "hud-boss-trail";
+      bTrail.className = "px-bar-trail";
+      bTrail.setAttribute("aria-hidden", "true");
+      bossBarWrap.insertBefore(bTrail, bossBarWrap.firstChild);
+      this.bossTrailEl = bTrail;
+    } else {
+      this.bossTrailEl = document.getElementById("hud-boss-trail");
+    }
+
+    // 3. Inject Quest Tracker collapse/expand toggle button (compact on mobile!)
+    const qtHdr = this.questBoxEl?.querySelector<HTMLElement>(".qt-hdr");
+    if (qtHdr) {
+      qtHdr.innerHTML =
+        `<span class="qt-hdr-title">NHIỆM VỤ <kbd class="pixel-keycap">J</kbd></span>` +
+        `<button id="hud-quest-collapse-btn" class="hud-collapse-toggle" type="button" data-touch-target aria-expanded="true" title="Thu gọn / Mở rộng bảng nhiệm vụ">▾</button>`;
+      const qBtn = qtHdr.querySelector<HTMLButtonElement>("#hud-quest-collapse-btn");
+      qBtn?.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        triggerUiSfx("click");
+        this.questCollapseUserToggled = true;
+        this.questCollapsed = !this.questCollapsed;
+        this._syncQuestCollapseState();
+      });
+    }
+    this._syncResponsiveCollapseDefaults();
+
+    // 4. Inject cost badges, HP potion veil, and circular bronze Chat/Settings quick button
+    const slotIds = ["slot-c1", "slot-c2", "slot-c3", "slot-c4", "slot-skill-e", "slot-skill-q", "slot-dash"];
+    for (const sid of slotIds) {
+      const slotEl = document.getElementById(sid);
+      if (!slotEl) continue;
+      if (!slotEl.querySelector(".slot-cost")) {
+        const costEl = document.createElement("span");
+        costEl.id = `cost-${sid}`;
+        costEl.className = "slot-cost";
+        slotEl.appendChild(costEl);
+      }
+    }
+    const c1Slot = document.getElementById("slot-c1");
+    if (c1Slot && !document.getElementById("c1-veil")) {
+      const veil = document.createElement("div");
+      veil.id = "c1-veil";
+      veil.className = "skill-cd-veil";
+      c1Slot.insertBefore(veil, c1Slot.firstChild);
+    }
+
+    const hotbarRow = this.hudRoot.querySelector<HTMLElement>(".hud-main-hotbar-row");
+    if (hotbarRow && !document.getElementById("hud-btn-chat-gear")) {
+      const btn = document.createElement("button");
+      btn.id = "hud-btn-chat-gear";
+      btn.type = "button";
+      btn.className = "skill-slot hud-chat-gear-btn";
+      btn.setAttribute("data-touch-target", "");
+      btn.setAttribute("aria-label", "Mở Chat hoặc Cài đặt");
+      btn.title = "Chạm trái/giữa: Mở Chat [Enter] · Chạm góc phải (⚙) hoặc Chuột phải: Cài đặt [ESC]";
+      const badge = document.createElement("span");
+      badge.id = "hud-chat-gear-badge";
+      badge.className = "hud-chat-gear-badge hidden";
+      badge.textContent = "0";
+      btn.appendChild(badge);
+      hotbarRow.appendChild(btn);
+      this.chatGearBtn = btn;
+      this.chatGearBadge = badge;
+
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const rect = btn.getBoundingClientRect();
+        const isGearZone = ev.shiftKey || (rect.width > 0 && ev.clientX - rect.left >= rect.width * 0.62);
+        this._toggleChatOrSettings(isGearZone ? "settings" : "chat");
+      });
+      btn.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this._toggleChatOrSettings("settings");
+      });
+    } else {
+      this.chatGearBtn = document.getElementById("hud-btn-chat-gear") as HTMLButtonElement | null;
+      this.chatGearBadge = document.getElementById("hud-chat-gear-badge");
+    }
+  }
+
+  private _toggleChatOrSettings(mode: "chat" | "settings") {
+    triggerUiSfx("click");
+    if (mode === "settings") {
+      this.game.toggleModal("pause");
+      return;
+    }
+    const chatCollapse = document.getElementById("game-chat-collapse") as HTMLButtonElement | null;
+    const chatEl = document.getElementById("game-chat");
+    if (!chatEl) {
+      this.game.toggleModal("pause");
+      return;
+    }
+    chatEl.classList.remove("hidden");
+    if (chatCollapse) {
+      chatCollapse.click();
+    } else {
+      chatEl.classList.toggle("collapsed");
+    }
+  }
+
+  private _syncResponsiveCollapseDefaults() {
+    const isCompactLandscape =
+      typeof window !== "undefined" && window.innerHeight <= 540 && isMobileTouchMode();
+    if (!this.questCollapseUserToggled) {
+      this.questCollapsed = isCompactLandscape;
+    }
+    if (!this.partyCollapseUserToggled) {
+      this.partyCollapsed = isCompactLandscape;
+    }
+    this._syncQuestCollapseState();
+    this._syncPartyCollapseState();
+  }
+
+  private _syncPartyCollapseState() {
+    if (!this.partyBoxEl) return;
+    this.partyBoxEl.classList.toggle("is-party-collapsed", this.partyCollapsed);
+    const btn = document.getElementById("hud-party-collapse-btn");
+    if (btn) {
+      btn.setAttribute("aria-expanded", this.partyCollapsed ? "false" : "true");
+      btn.textContent = this.partyCollapsed ? "▸" : "▾";
+    }
+  }
+
+  private _syncQuestCollapseState() {
+    if (!this.questBoxEl) return;
+    this.questBoxEl.classList.toggle("is-quest-collapsed", this.questCollapsed);
+    const btn = document.getElementById("hud-quest-collapse-btn");
+    if (btn) {
+      btn.setAttribute("aria-expanded", this.questCollapsed ? "false" : "true");
+      btn.textContent = this.questCollapsed ? "▸" : "▾";
+    }
+  }
+
+  private _triggerSlotFlash(slotEl: HTMLElement | null, withGoldBurst = false) {
+    if (!slotEl || prefersReducedMotion()) return;
+    slotEl.classList.remove("cd-finish-flash");
+    void slotEl.offsetWidth;
+    slotEl.classList.add("cd-finish-flash");
+    window.setTimeout(() => slotEl.classList.remove("cd-finish-flash"), 460);
+    if (withGoldBurst) {
+      spawnGoldBurst(slotEl, 8);
+    }
+  }
+
+  private _updateDamageTrails(hpPct: number, bossPct: number | null) {
+    const reduced = prefersReducedMotion();
+    if (reduced) {
+      this.hpTrailPct = hpPct;
+      this.lastTargetHpPct = hpPct;
+      if (this.hpTrailEl) this.hpTrailEl.style.width = `${hpPct}%`;
+      if (bossPct !== null) {
+        this.bossTrailPct = bossPct;
+        this.lastBossTargetPct = bossPct;
+        if (this.bossTrailEl) this.bossTrailEl.style.width = `${bossPct}%`;
+      }
+      return;
+    }
+
+    if (hpPct < this.lastTargetHpPct - 0.4) {
+      this.hpTrailPct = Math.max(this.hpTrailPct, this.lastTargetHpPct);
+      this.hpTrailHold = 0.12;
+      this.hpHitTimer = 0.18;
+      this.hpTrailEl?.parentElement?.classList.add("is-hit");
+    } else if (hpPct > this.hpTrailPct) {
+      this.hpTrailPct = hpPct;
+    }
+    this.lastTargetHpPct = hpPct;
+
+    if (bossPct !== null) {
+      if (bossPct < this.lastBossTargetPct - 0.3) {
+        this.bossTrailPct = Math.max(this.bossTrailPct, this.lastBossTargetPct);
+        this.bossTrailHold = 0.12;
+      } else if (bossPct > this.bossTrailPct) {
+        this.bossTrailPct = bossPct;
+      }
+      this.lastBossTargetPct = bossPct;
+    } else {
+      this.bossTrailPct = 100;
+      this.lastBossTargetPct = 100;
+    }
+
+    if (this.hpTrailEl) this.hpTrailEl.style.width = `${this.hpTrailPct.toFixed(2)}%`;
+    if (this.bossTrailEl && bossPct !== null) {
+      this.bossTrailEl.style.width = `${this.bossTrailPct.toFixed(2)}%`;
+    }
+
+    const needAnim =
+      this.hpTrailPct > this.lastTargetHpPct + 0.15 ||
+      this.hpHitTimer > 0 ||
+      (bossPct !== null && this.bossTrailPct > this.lastBossTargetPct + 0.15);
+
+    if (needAnim && this.trailRafId === 0 && typeof window !== "undefined") {
+      this.lastTrailTs = performance.now();
+      const tick = (now: number) => {
+        const dt = Math.min(0.05, Math.max(0.008, (now - this.lastTrailTs) / 1000));
+        this.lastTrailTs = now;
+
+        if (this.hpHitTimer > 0) {
+          this.hpHitTimer = Math.max(0, this.hpHitTimer - dt);
+          if (this.hpHitTimer <= 0) {
+            this.hpTrailEl?.parentElement?.classList.remove("is-hit");
+          }
+        }
+
+        if (this.hpTrailPct > this.lastTargetHpPct) {
+          if (this.hpTrailHold > 0) {
+            this.hpTrailHold = Math.max(0, this.hpTrailHold - dt);
+          } else {
+            const diff = this.hpTrailPct - this.lastTargetHpPct;
+            const step = Math.max(22 * dt, (diff / 0.45) * dt * 2.1);
+            this.hpTrailPct = Math.max(this.lastTargetHpPct, this.hpTrailPct - step);
+          }
+          if (this.hpTrailEl) this.hpTrailEl.style.width = `${this.hpTrailPct.toFixed(2)}%`;
+        }
+
+        if (this.bossTrailPct > this.lastBossTargetPct) {
+          if (this.bossTrailHold > 0) {
+            this.bossTrailHold = Math.max(0, this.bossTrailHold - dt);
+          } else {
+            const diff = this.bossTrailPct - this.lastBossTargetPct;
+            const step = Math.max(20 * dt, (diff / 0.45) * dt * 2.1);
+            this.bossTrailPct = Math.max(this.lastBossTargetPct, this.bossTrailPct - step);
+          }
+          if (this.bossTrailEl) this.bossTrailEl.style.width = `${this.bossTrailPct.toFixed(2)}%`;
+        }
+
+        const stillActive =
+          this.hpTrailPct > this.lastTargetHpPct + 0.15 ||
+          this.hpHitTimer > 0 ||
+          this.bossTrailPct > this.lastBossTargetPct + 0.15;
+        if (stillActive) {
+          this.trailRafId = window.requestAnimationFrame(tick);
+        } else {
+          this.trailRafId = 0;
+          this.hpTrailPct = this.lastTargetHpPct;
+          this.bossTrailPct = this.lastBossTargetPct;
+          if (this.hpTrailEl) this.hpTrailEl.style.width = `${this.hpTrailPct.toFixed(2)}%`;
+          if (this.bossTrailEl) this.bossTrailEl.style.width = `${this.bossTrailPct.toFixed(2)}%`;
+          this.hpTrailEl?.parentElement?.classList.remove("is-hit");
+        }
+      };
+      this.trailRafId = window.requestAnimationFrame(tick);
+    }
   }
 
   setVisible(show: boolean) {
@@ -406,6 +767,7 @@ export class HudUI {
     const p = this.game.player;
     const cdef = getClassDef(p.classId);
     const biomeCfg = BIOME_CONFIGS[this.game.currentBiome];
+    const touchMode = isMobileTouchMode() || this.game.mobileMode;
 
     const hudBtn = document.getElementById("hud-btn-hud");
     if (hudBtn) {
@@ -446,7 +808,9 @@ export class HudUI {
     }
     const downedBanner = document.getElementById("hud-downed-banner");
     if (downedBanner) {
-      downedBanner.textContent = `BẠN ĐÃ GỤC · ĐỒNG ĐỘI NHẤN [F] ĐỂ CỨU · ${Math.ceil(this.game.downedTimer)}S`;
+      downedBanner.textContent = touchMode
+        ? `BẠN ĐÃ GỤC · ĐỒNG ĐỘI CHẠM CỨU · ${Math.ceil(this.game.downedTimer)}S`
+        : `BẠN ĐÃ GỤC · ĐỒNG ĐỘI NHẤN [F] ĐỂ CỨU · ${Math.ceil(this.game.downedTimer)}S`;
       downedBanner.classList.toggle("hidden", !p.downed);
     }
     if (saveButton) {
@@ -465,6 +829,9 @@ export class HudUI {
     const hpPct = Math.max(0, Math.min(100, (p.hp / Math.max(1, p.maxHp)) * 100));
     document.getElementById("hud-hp-fill")!.style.width = `${hpPct}%`;
     document.getElementById("hud-hp-text")!.textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+    const isLowHp = (p.hp > 0 && hpPct < 25) || Boolean(p.downed);
+    this.heroPlateEl?.classList.toggle("is-low-hp", isLowHp);
+    this.hpTrailEl?.parentElement?.classList.toggle("is-low-hp", isLowHp);
 
     const maxSt = Math.max(1, Math.round(p.maxStamina ?? 100));
     const stVal = Math.max(0, Math.round(p.stamina ?? maxSt));
@@ -505,7 +872,7 @@ export class HudUI {
     const goalEl = document.getElementById("hud-goal-line");
     if (goalEl) {
       const goal = this.game.getMicroGoal();
-      goalEl.textContent = `MỤC TIÊU · ${goal.text} ${goal.current}/${goal.target} · [J]`;
+      goalEl.innerHTML = `MỤC TIÊU · ${escapeHtml(goal.text)} ${goal.current}/${goal.target}<span class="pc-keybind-hint"> · [J]</span>`;
     }
     const trialEl = document.getElementById("hud-trial-banner");
     if (trialEl) {
@@ -518,7 +885,7 @@ export class HudUI {
     if (statPtsBtn) {
       statPtsBtn.classList.toggle("hidden", p.statPoints <= 0);
       if (p.statPoints > 0) {
-        statPtsBtn.textContent = `✨ +${p.statPoints} ĐIỂM TIỀM NĂNG [I]`;
+        statPtsBtn.innerHTML = `✨ +${p.statPoints} ĐIỂM TIỀM NĂNG <span class="pc-keybind-hint">[I]</span>`;
       }
     }
 
@@ -647,34 +1014,77 @@ export class HudUI {
     // Active buffs/class status squares above the main hotbar (#hud-buff-strip)
     const buffStripEl = document.getElementById("hud-buff-strip");
     if (buffStripEl) {
-      const buffEntries: { icon: string; color: string; title: string }[] = [];
+      const buffEntries: { icon: PixelIconName; countTxt: string; color: string; title: string }[] = [];
       if (p.atkBuffTime > 0) {
-        buffEntries.push({ icon: "⚔", color: "#ff724c", title: `Tăng Công +${Math.round((p.atkBuffPct || 0.3) * 100)}% (${Math.ceil(p.atkBuffTime)}s)` });
+        buffEntries.push({
+          icon: "sword",
+          countTxt: `${Math.ceil(p.atkBuffTime)}`,
+          color: "#ff724c",
+          title: `Tăng Công +${Math.round((p.atkBuffPct || 0.3) * 100)}% (${Math.ceil(p.atkBuffTime)}s)`,
+        });
       }
       if (p.aegisTime > 0) {
-        buffEntries.push({ icon: "🛡", color: "#5ef2ff", title: `Khiên Hộ Thể -${Math.round((p.defBuffPct || 0.35) * 100)}% (${Math.ceil(p.aegisTime)}s)` });
+        buffEntries.push({
+          icon: "shield",
+          countTxt: `${Math.ceil(p.aegisTime)}`,
+          color: "#5ef2ff",
+          title: `Khiên Hộ Thể -${Math.round((p.defBuffPct || 0.35) * 100)}% (${Math.ceil(p.aegisTime)}s)`,
+        });
       }
       if (p.speedBuffTime > 0) {
-        buffEntries.push({ icon: "⚡", color: "#44ee88", title: `Tăng Tốc +${Math.round((p.speedBuffPct || 0.28) * 100)}% (${Math.ceil(p.speedBuffTime)}s)` });
+        buffEntries.push({
+          icon: "boots",
+          countTxt: `${Math.ceil(p.speedBuffTime)}`,
+          color: "#44ee88",
+          title: `Tăng Tốc +${Math.round((p.speedBuffPct || 0.28) * 100)}% (${Math.ceil(p.speedBuffTime)}s)`,
+        });
       }
       if (p.coatingTime > 0) {
         const coatLbl = p.coatingElement ? ELEMENT_META[p.coatingElement].shortLabel : "QUANG PHỔ";
-        buffEntries.push({ icon: "✦", color: "#ff66d8", title: `Phủ ${coatLbl} (${Math.ceil(p.coatingTime)}s)` });
+        buffEntries.push({
+          icon: "spark",
+          countTxt: `${Math.ceil(p.coatingTime)}`,
+          color: "#ff66d8",
+          title: `Phủ ${coatLbl} (${Math.ceil(p.coatingTime)}s)`,
+        });
       }
       if (p.totemSurgeElement && p.totemSurgeTimer > 0) {
         const tm = ELEMENT_META[p.totemSurgeElement];
-        buffEntries.push({ icon: "◈", color: tm.color, title: `Trụ ${tm.shortLabel} (${Math.ceil(p.totemSurgeTimer)}s)` });
+        buffEntries.push({
+          icon: "compass",
+          countTxt: `${Math.ceil(p.totemSurgeTimer)}`,
+          color: tm.color,
+          title: `Trụ ${tm.shortLabel} (${Math.ceil(p.totemSurgeTimer)}s)`,
+        });
       }
       if (p.chromaBloomBonusTime > 0) {
-        buffEntries.push({ icon: "❀", color: "#ff99cc", title: `Nở Rộ +15% Nguyên Tố (${Math.ceil(p.chromaBloomBonusTime)}s)` });
+        buffEntries.push({
+          icon: "heart",
+          countTxt: `${Math.ceil(p.chromaBloomBonusTime)}`,
+          color: "#ff99cc",
+          title: `Nở Rộ +15% Nguyên Tố (${Math.ceil(p.chromaBloomBonusTime)}s)`,
+        });
       }
       if (p.chromaGustTime > 0) {
-        buffEntries.push({ icon: "༄", color: "#5ef2d6", title: `Gió Sắc Độ +18% (${Math.ceil(p.chromaGustTime)}s)` });
+        buffEntries.push({
+          icon: "wiki",
+          countTxt: `${Math.ceil(p.chromaGustTime)}`,
+          color: "#5ef2d6",
+          title: `Gió Sắc Độ +18% (${Math.ceil(p.chromaGustTime)}s)`,
+        });
       }
       if (p.bleachDebuffTime > 0) {
-        buffEntries.push({ icon: "☁", color: "#b8c2d6", title: `Phai Sắc (${Math.ceil(p.bleachDebuffTime)}s)` });
+        buffEntries.push({
+          icon: "skull",
+          countTxt: `${Math.ceil(p.bleachDebuffTime)}`,
+          color: "#b8c2d6",
+          title: `Phai Sắc (${Math.ceil(p.bleachDebuffTime)}s)`,
+        });
       }
-      const buffSig = buffEntries.slice(0, 4).map((b) => `${b.icon}:${b.title}`).join("|");
+      const buffSig = buffEntries
+        .slice(0, 4)
+        .map((b) => `${b.icon}:${b.countTxt}:${b.color}`)
+        .join("|");
       if (this.lastBuffSig !== buffSig) {
         this.lastBuffSig = buffSig;
         const slots = buffStripEl.querySelectorAll<HTMLElement>(".hud-buff-sq");
@@ -684,7 +1094,7 @@ export class HudUI {
             sq.classList.add("has-buff");
             sq.style.setProperty("--buff-color", b.color);
             sq.title = b.title;
-            sq.innerHTML = `<span class="hud-buff-glyph">${b.icon}</span>`;
+            sq.innerHTML = `${renderPixelIcon(b.icon, 20, "hud-buff-svg")}<span class="mini-sq-count">${b.countTxt}</span>`;
           } else {
             sq.classList.remove("has-buff");
             sq.style.removeProperty("--buff-color");
@@ -719,7 +1129,7 @@ export class HudUI {
         this.tutorialBannerEl.classList.remove("hidden");
         const needsWeaponForE = stepDef.id === "skill_e" && !wpn;
         this.tutorialBannerEl.classList.toggle("warn-step", needsWeaponForE);
-        const isTouchUi = this.game.mobileMode;
+        const isTouchUi = touchMode;
         const stepKey = `${this.game.tutorialStep}:${this.game.tutorialComboHits}:${Boolean(wpn)}:${isTouchUi}`;
         if (this.lastTutorialStepKey !== stepKey) {
           this.lastTutorialStepKey = stepKey;
@@ -730,18 +1140,20 @@ export class HudUI {
             stepDef.id === "skill_e" && !wpn
               ? `<span style="color:#ffe066;font-weight:700">📦 ${
                   isTouchUi
-                    ? stepDef.touchInstruction ??
-                      "Mở Rương Tân Thủ bằng nút 🖐 [F] cạnh Quảng Trường để mặc Vũ Khí, rồi chạm ✦ [E]!"
+                    ? stripPcKeybindTags(
+                        stepDef.touchInstruction ??
+                          "Mở Rương Tân Thủ bằng nút Tương tác cạnh Quảng Trường để mặc Vũ Khí, rồi chạm Kỹ Năng!"
+                      )
                     : "Mở Rương Tân Thủ [F] ngay cạnh Quảng Trường để nhận Vũ Khí, sau đó nhấn [E] (hoặc Chuột Phải) tung Kỹ Năng Vũ Khí!"
                 }</span>`
               : stepDef.id === "skill_e" && wpn
                 ? `<span style="color:#6effa8;font-weight:700">⚔ ${
                     isTouchUi
-                      ? "Đã trang bị Vũ Khí! Chạm nút ✦ [E] bên phải ngay bây giờ để tung Kỹ Năng Vũ Khí!"
+                      ? "Đã trang bị Vũ Khí! Chạm nút Kỹ Năng bên phải ngay bây giờ để tung Kỹ Năng Vũ Khí!"
                       : "Đã trang bị Vũ Khí! Nhấn phím [E] (hoặc Chuột Phải) ngay bây giờ để tung Kỹ Năng Vũ Khí!"
                   }</span>`
                 : isTouchUi
-                  ? (stepDef.touchInstruction ?? stepDef.desc)
+                  ? stripPcKeybindTags(stepDef.touchInstruction ?? stepDef.desc)
                   : stepDef.desc;
           const progressBarHtml = renderPixelProgressBar(
             this.game.tutorialStep + 1,
@@ -758,7 +1170,7 @@ export class HudUI {
             </div>
             <div class="tut-banner-progress">${progressBarHtml}</div>
             <div class="tut-banner-main">
-              ${renderKeycap(keyBadgeText, "tut-key-pill")}
+              ${isTouchUi ? "" : renderKeycap(keyBadgeText, "tut-key-pill")}
               <b>${escapeHtml(stepDef.title)}${extraCombo}</b>
             </div>
             <div class="tut-banner-desc">${descHtml}</div>
@@ -784,6 +1196,7 @@ export class HudUI {
     const shieldWrap = document.getElementById("hud-boss-shield-wrap");
     const lockTag = document.getElementById("hud-boss-lock-tag");
     this.toastContainer.classList.toggle("boss-up", Boolean(boss));
+    let bossHpPctForTrail: number | null = null;
     if (boss) {
       bossBox.classList.remove("hidden");
       const bdef = ENEMIES[boss.defId];
@@ -799,6 +1212,7 @@ export class HudUI {
           `<span class="boss-meta-pills"><span class="boss-lv-pill">LV.${boss.level}</span><span class="boss-phase-pill">PHASE ${boss.phase}</span></span>`;
       }
       const bpct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
+      bossHpPctForTrail = bpct;
       document.getElementById("hud-boss-fill")!.style.width = `${bpct}%`;
       document.getElementById("hud-boss-hp")!.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
 
@@ -843,7 +1257,10 @@ export class HudUI {
       lockTag?.classList.add("hidden");
     }
 
-    // Quest Tracker (Right Panel)
+    // Run 60FPS Delayed Damage Trail update for Hero HP & Boss HP
+    this._updateDamageTrails(hpPct, bossHpPctForTrail);
+
+    // Quest Tracker (Right Panel — numbered 1. 2. 3.)
     const guide = document.getElementById("hud-objective-guide");
     const guideTarget = this.game.getQuestGuideTarget();
     if (guide && guideTarget) {
@@ -860,18 +1277,20 @@ export class HudUI {
 
     const tracker = document.getElementById("hud-quest-list")!;
     const tracked = this.game.quests.getTrackedQuests();
-    const questSig = tracked
+    const questSig = `${touchMode ? 1 : 0}|${tracked
       .slice(0, 3)
       .map(({ def, progress }) => `${def.id}:${progress.state}:${def.objectives.map((o) => progress.counts[o.id] ?? 0).join(",")}`)
-      .join("|");
+      .join("|")}`;
     if (this.lastQuestSig !== questSig) {
       this.lastQuestSig = questSig;
       if (tracked.length === 0) {
-        tracker.innerHTML = `<div class="qt-empty">Nhấn <b style="color:#ffd875">[J]</b> để xem Biên Niên Sử.</div>`;
+        tracker.innerHTML = touchMode
+          ? `<div class="qt-empty">Chạm tiêu đề để mở Biên Niên Sử.</div>`
+          : `<div class="qt-empty">Nhấn <b style="color:#ffd875">[J]</b> để xem Biên Niên Sử.</div>`;
       } else {
         tracker.innerHTML = tracked
           .slice(0, 3)
-          .map(({ def, progress }) => {
+          .map(({ def, progress }, idx) => {
             const ready = progress.state === "completable";
             const objs = def.objectives
               .map((o) => {
@@ -881,8 +1300,8 @@ export class HudUI {
               .join("");
             return `
               <div class="qt-item ${ready ? "ready" : ""}">
-                <div class="qt-title"><span class="qt-gem" aria-hidden="true">${ready ? "★" : "▣"}</span><span class="qt-title-txt">${escapeHtml(def.title)}</span></div>
-                ${ready ? `<div class="qt-ready-note">Sẵn sàng trả nhiệm vụ cho NPC!</div>` : objs}
+                <div class="qt-title"><span class="qt-num" aria-hidden="true">${idx + 1}. </span><span class="qt-title-txt">${escapeHtml(def.title)}</span></div>
+                ${ready ? `<div class="qt-ready-note">★ Sẵn sàng trả nhiệm vụ cho NPC!</div>` : objs}
               </div>
             `;
           })
@@ -890,13 +1309,13 @@ export class HudUI {
       }
     }
 
-    // Pixel Backpack & Seasonal Gacha Chest Buttons (front of bottom bar)
+    // Pixel Backpack & Seasonal Gacha Chest Buttons (top mini row)
     const bpTier = this.game.inv.backpackTier;
     const bagIconKey = bpTier > 0 ? `ui_backpack_t${Math.min(4, bpTier)}` : "ui_backpack";
     this._paintCodixelCanvas("bag-slot-icon", bagIconKey);
     const bagCountEl = document.getElementById("bag-slot-count");
     if (bagCountEl) {
-      bagCountEl.textContent = `${this.game.inv.bag.length}/${this.game.inv.bagCapacity}`;
+      bagCountEl.textContent = `${this.game.inv.bag.length}`;
     }
     const bagPtsEl = document.getElementById("bag-slot-pts");
     if (bagPtsEl) {
@@ -908,13 +1327,12 @@ export class HudUI {
     const totalGachaKeys = GACHA_BANNERS.reduce((sum, b) => sum + this.game.inv.countItem(b.keyItemId), 0);
     const gachaCntEl = document.getElementById("gacha-slot-count");
     if (gachaCntEl) {
-      gachaCntEl.textContent = `${totalGachaKeys} CHÌA`;
+      gachaCntEl.textContent = `${totalGachaKeys}`;
     }
     document.getElementById("slot-gacha")?.classList.toggle("has-keys", totalGachaKeys > 0);
     document.getElementById("hud-btn-gacha")?.classList.toggle("has-keys", totalGachaKeys > 0);
 
     // Weapon-Driven Pixel Skill Icon Bar:
-    // LMB (Fixed Class Basic + Charge), [E] (Dynamic Weapon Skill per equipped weapon!), [Q] (Fixed Class Signature Skill!), [SPACE] (Dash)
     const eqWeapon = this.game.inv.getValidEquippedWeapon(p.classId);
     const weaponSkill = eqWeapon ? getWeaponSkillForItem(eqWeapon.defId) : null;
     const skillSet = CLASS_SKILL_ICONS[p.classId] ?? CLASS_SKILL_ICONS.prism_knight;
@@ -954,58 +1372,105 @@ export class HudUI {
       lmbSub.classList.toggle("hidden", badgeTxt.length === 0);
     }
 
+    const costFactor = Math.max(0.55, 1 + (p.staminaCostPct || 0) / 100);
+
+    // [E] Weapon Skill Slot (cost, sweeping CD veil, golden finish flash)
     const slotE = document.getElementById("slot-skill-e")!;
     const eLock = document.getElementById("skill-e-lock");
     const eCdEl = document.getElementById("skill-e-cd")!;
     const eVeil = document.getElementById("skill-e-veil");
+    const eCostEl = document.getElementById("cost-slot-skill-e");
     if (!eqWeapon || !weaponSkill) {
       slotE.classList.add("locked");
       slotE.classList.remove("on-cd");
       slotE.style.removeProperty("--ws-accent");
       eLock?.classList.remove("hidden");
       this._paintCodixelCanvas("skill-e-lock", "ui_lock");
-      eCdEl.textContent = "CẦN VK";
-      eCdEl.style.color = "#ff8899";
-      eCdEl.classList.remove("hidden");
-      if (eVeil) eVeil.style.height = "0%";
+      eCdEl.textContent = "";
+      eCdEl.classList.add("hidden");
+      if (eCostEl) {
+        eCostEl.textContent = "VK";
+        eCostEl.classList.add("is-insufficient");
+      }
+      if (eVeil) {
+        eVeil.style.height = "0%";
+        eVeil.style.setProperty("--cd-deg", "0deg");
+      }
+      this.prevSkillOnCd = false;
     } else {
       slotE.classList.remove("locked");
       slotE.style.setProperty("--ws-accent", weaponSkill.accent);
       eLock?.classList.add("hidden");
       eCdEl.style.removeProperty("color");
       const onCd = p.skillCd > 0;
+      if (this.prevSkillOnCd && !onCd) {
+        this._triggerSlotFlash(slotE);
+      }
+      this.prevSkillOnCd = onCd;
       slotE.classList.toggle("on-cd", onCd);
       eCdEl.textContent = onCd ? `${p.skillCd.toFixed(1)}s` : "";
       eCdEl.classList.toggle("hidden", !onCd);
+      const eStamCost = weaponSkill.staminaCost
+        ? Math.max(1, Math.round(weaponSkill.staminaCost * costFactor))
+        : 0;
+      if (eCostEl) {
+        eCostEl.textContent = `${eStamCost}`;
+        eCostEl.classList.toggle("hidden", eStamCost <= 0);
+        eCostEl.classList.toggle("is-insufficient", eStamCost > 0 && stVal < eStamCost);
+      }
       if (eVeil) {
         const effMaxCd = Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + p.skillCdPct));
-        const pct = onCd ? Math.min(100, (p.skillCd / effMaxCd) * 100) : 0;
-        eVeil.style.height = `${pct}%`;
+        const ratio = onCd ? Math.min(1, p.skillCd / effMaxCd) : 0;
+        eVeil.style.height = `${(ratio * 100).toFixed(1)}%`;
+        eVeil.style.setProperty("--cd-deg", `${(ratio * 360).toFixed(1)}deg`);
       }
     }
 
-    // [Q] Fixed Class Signature Skill (always unlocked, requires 100% Overdrive!)
+    // [Q] Class Signature Ultimate (100 Overdrive cost, sweeping gauge, golden ready flash + burst)
     const ultPct = Math.floor(p.overdrive);
+    const ultReady = ultPct >= 100;
     const slotQ = document.getElementById("slot-skill-q")!;
     const qLock = document.getElementById("skill-q-lock");
     const qCdEl = document.getElementById("skill-q-cd")!;
     const qGauge = document.getElementById("skill-q-gauge");
+    const qCostEl = document.getElementById("cost-slot-skill-q");
+    if (!this.prevUltReady && ultReady) {
+      this._triggerSlotFlash(slotQ, true);
+    }
+    this.prevUltReady = ultReady;
     slotQ.classList.remove("locked");
     qLock?.classList.add("hidden");
-    qCdEl.classList.remove("hidden");
-    qCdEl.textContent = ultPct >= 100 ? "★" : `${ultPct}%`;
-    slotQ.classList.toggle("ult-ready", ultPct >= 100);
+    qCdEl.classList.toggle("hidden", !ultReady);
+    qCdEl.textContent = ultReady ? "★" : "";
+    slotQ.classList.toggle("ult-ready", ultReady);
     if (qGauge) qGauge.style.height = `${Math.min(100, ultPct)}%`;
+    if (qCostEl) {
+      qCostEl.textContent = ultReady ? "100%" : `${ultPct}%`;
+      qCostEl.classList.toggle("is-insufficient", !ultReady);
+    }
 
+    // [Space] Chroma Dash in Top Mini Row (stamina cost, sweeping veil, finish flash)
+    const dashSlot = document.getElementById("slot-dash");
+    const dashCost = Math.max(12, Math.round(24 * costFactor));
     const dashOnCd = p.dashCd > 0;
     const dashCdEl = document.getElementById("skill-dash-cd")!;
     const dashVeil = document.getElementById("skill-dash-veil");
+    const dashCostEl = document.getElementById("cost-slot-dash");
+    if (this.prevDashOnCd && !dashOnCd) {
+      this._triggerSlotFlash(dashSlot);
+    }
+    this.prevDashOnCd = dashOnCd;
     dashCdEl.textContent = dashOnCd ? `${p.dashCd.toFixed(1)}s` : "";
     dashCdEl.classList.toggle("hidden", !dashOnCd);
-    document.getElementById("slot-dash")!.classList.toggle("on-cd", dashOnCd);
+    dashSlot?.classList.toggle("on-cd", dashOnCd);
+    if (dashCostEl) {
+      dashCostEl.textContent = `${dashCost}`;
+      dashCostEl.classList.toggle("is-insufficient", stVal < dashCost || p.exhausted);
+    }
     if (dashVeil) {
-      const pct = dashOnCd ? Math.min(100, (p.dashCd / Math.max(0.4, cdef.baseStats.dashCooldown)) * 100) : 0;
-      dashVeil.style.height = `${pct}%`;
+      const ratio = dashOnCd ? Math.min(1, p.dashCd / Math.max(0.4, cdef.baseStats.dashCooldown)) : 0;
+      dashVeil.style.height = `${(ratio * 100).toFixed(1)}%`;
+      dashVeil.style.setProperty("--cd-deg", `${(ratio * 360).toFixed(1)}deg`);
     }
 
     if (this.game.activeModal !== null) {
@@ -1014,7 +1479,7 @@ export class HudUI {
       this._renderSkillTooltip();
     }
 
-    // Quick Smart Consumables [1] [2] [3] [4] with codixel icons & Tier badges
+    // Quick Smart Consumables [1] [2] [3] [4] with crisp codixel icons, cost/status, count, sweeping veil & finish flash
     const fallbackDefIds = ["pot_hp_small", "pot_stamina_minor", "pot_might_brew", "pot_aegis_flask"];
     for (let i = 0; i < 4; i++) {
       const slotNum = (i + 1) as 1 | 2 | 3 | 4;
@@ -1036,14 +1501,37 @@ export class HudUI {
       if (def) {
         btnEl.removeAttribute("title");
       } else {
-        btnEl.title = `[${slotNum}] ${grpInfo.label}`;
+        btnEl.title = touchMode ? grpInfo.label : `[${slotNum}] ${grpInfo.label}`;
       }
 
       const isHpPotCd = slotNum === 1 && (p.potCd ?? 0) > 0;
+      if (slotNum === 1) {
+        if (this.prevPotOnCd && !isHpPotCd) {
+          this._triggerSlotFlash(btnEl);
+        }
+        this.prevPotOnCd = isHpPotCd;
+        const c1Veil = document.getElementById("c1-veil");
+        if (c1Veil) {
+          const ratio = isHpPotCd ? Math.min(1, (p.potCd ?? 0) / 2.5) : 0;
+          c1Veil.style.height = `${(ratio * 100).toFixed(1)}%`;
+          c1Veil.style.setProperty("--cd-deg", `${(ratio * 360).toFixed(1)}deg`);
+        }
+      }
       btnEl.classList.toggle("on-cd", isHpPotCd);
-      document.getElementById(`c${slotNum}-qty`)!.textContent = isHpPotCd
-        ? `${(p.potCd ?? 0).toFixed(1)}s`
-        : `x${totalCnt}`;
+      const qtyEl = document.getElementById(`c${slotNum}-qty`)!;
+      qtyEl.textContent = `${totalCnt}`;
+      const costEl = document.getElementById(`cost-slot-c${slotNum}`);
+      if (costEl) {
+        if (isHpPotCd) {
+          costEl.textContent = `${(p.potCd ?? 0).toFixed(1)}s`;
+          costEl.classList.remove("hidden");
+          costEl.classList.add("is-insufficient");
+        } else {
+          costEl.textContent = "";
+          costEl.classList.add("hidden");
+          costEl.classList.remove("is-insufficient");
+        }
+      }
       const tierEl = document.getElementById(`c${slotNum}-tier`)!;
       tierEl.textContent = tInfo.badge;
       tierEl.style.color = tInfo.color;
@@ -1060,25 +1548,41 @@ export class HudUI {
       }
     }
 
-    // [F] Interact Prompt
+    // Sync unread badge on circular Chat/Settings quick button
+    if (this.chatGearBadge) {
+      const chatCollapseTxt = document.getElementById("game-chat-collapse")?.textContent?.trim() ?? "";
+      const unreadMatch = /^\+(\d+)$/.exec(chatCollapseTxt);
+      const unread = unreadMatch ? Number(unreadMatch[1]) : 0;
+      this.chatGearBadge.classList.toggle("hidden", unread <= 0);
+      if (unread > 0) this.chatGearBadge.textContent = unread > 9 ? "9+" : String(unread);
+    }
+
+    // [F] Interact Prompt (hide [F] badge when mobile-touch is active)
     const promptEl = document.getElementById("interact-prompt")!;
     const reviveAlly =
       this.game.coop.isConnected && this.game.activeModal === null
         ? this.game.getNearestDownedAlly()
         : null;
     if (p.downed && this.game.coop.isConnected && this.game.activeModal === null) {
-      promptEl.textContent = "ĐANG GỤC · ĐỒNG ĐỘI NHẤN [F] ĐỂ CỨU";
+      promptEl.textContent = touchMode
+        ? "ĐANG GỤC · CHỜ ĐỒNG ĐỘI CỨU"
+        : "ĐANG GỤC · ĐỒNG ĐỘI NHẤN [F] ĐỂ CỨU";
       promptEl.classList.remove("hidden");
     } else if (reviveAlly) {
-      promptEl.textContent = `🤝 [F] CỨU ${sanitizePlayerName(reviveAlly.snap.name, DEFAULT_HERO_NAME)}`;
+      const allyName = sanitizePlayerName(reviveAlly.snap.name, DEFAULT_HERO_NAME);
+      promptEl.textContent = touchMode ? `🤝 CHẠM CỨU ${allyName}` : `🤝 [F] CỨU ${allyName}`;
       promptEl.classList.remove("hidden");
     } else if (this.game.nearestInteractable && this.game.activeModal === null) {
-      promptEl.textContent = this.game.nearestInteractable.prompt;
+      promptEl.textContent = touchMode
+        ? stripPcKeybindTags(this.game.nearestInteractable.prompt)
+        : this.game.nearestInteractable.prompt;
       promptEl.classList.remove("hidden");
     } else {
       const tradeTarget = this.game.activeModal === null ? this.game.findNearestTradeCandidate?.() : null;
       if (tradeTarget) {
-        promptEl.textContent = `[F] 🤝 Mời Giao Dịch: ${tradeTarget.name}`;
+        promptEl.textContent = touchMode
+          ? `🤝 Mời Giao Dịch: ${tradeTarget.name}`
+          : `[F] 🤝 Mời Giao Dịch: ${tradeTarget.name}`;
         promptEl.classList.remove("hidden");
       } else {
         promptEl.classList.add("hidden");
@@ -1095,7 +1599,7 @@ export class HudUI {
         const remotes = Array.from(this.game.remotePlayers.values());
         const voiceSig = `${vc.joined ? 1 : 0}:${vc.muted ? 1 : 0}:${vc.speaking ? 1 : 0}:${vc.deafened ? 1 : 0}`;
         const actSig = act ? `${act.activityId}:${act.status}` : "";
-        const structSig = `${coop.isConnected ? coop.roomCode : "SOLO"}|${coop.isHost ? 1 : 0}|${voiceSig}|${actSig}|${remotes.length}|${remotes
+        const structSig = `${touchMode ? 1 : 0}|${coop.isConnected ? coop.roomCode : "SOLO"}|${coop.isHost ? 1 : 0}|${voiceSig}|${actSig}|${remotes.length}|${remotes
           .map((r) => {
             const isDowned = r.snap.downed === true || r.snap.hp <= 0;
             const pv = vc.getPeerStatus(r.snap.id);
@@ -1114,7 +1618,11 @@ export class HudUI {
           const rows = !coop.isConnected
             ? ""
             : remotes.length === 0
-              ? `<div class="hud-party-empty">Đang chờ bạn bè vào phòng... Bấm [P] để gửi mã!</div>`
+              ? `<div class="hud-party-empty">${
+                  touchMode
+                    ? "Đang chờ bạn bè vào phòng... Chạm ☰ để gửi mã!"
+                    : "Đang chờ bạn bè vào phòng... Bấm [P] để gửi mã!"
+                }</div>`
               : remotes
                   .map((rp) => {
                     const rc = getClassDef(rp.snap.classId);
@@ -1133,17 +1641,22 @@ export class HudUI {
                         </div>
                         <div class="hud-party-info">
                           <div class="hud-party-name">
-                            <span class="hud-party-peer-label">${escapeHtml(safePeerName)}${pvIcon}</span>
-                            <span class="hud-party-lv">LV.${rp.snap.level}</span>
+                            <span class="hud-party-peer-label">${escapeHtml(safePeerName)}${pvIcon}</span>${" "}<span class="hud-party-lv">LV.${rp.snap.level}</span>
                           </div>
                           <div class="hud-party-bars">
                             <div class="hud-party-hp"><div style="width:${pct}%"></div></div>
                             <div class="hud-party-st"><div style="width:${isDowned ? 0 : 100}%"></div></div>
                           </div>
-                          ${isDowned ? `<div class="hud-party-downed">GỤC · ĐẾN GẦN NHẤN [F] CỨU</div>` : ""}
+                          ${
+                            isDowned
+                              ? `<div class="hud-party-downed">${
+                                  touchMode ? "GỤC · ĐẾN GẦN CHẠM CỨU" : "GỤC · ĐẾN GẦN NHẤN [F] CỨU"
+                                }</div>`
+                              : ""
+                          }
                           <div class="hud-party-direction${direction ? "" : " hidden"}">${direction ? `ĐỒNG ĐỘI ${direction}` : ""}</div>
                         </div>
-                        <button class="hud-mini-btn hud-tp-btn" data-hud-tp="${rp.snap.id}" title="Dịch chuyển tới đồng đội">⚡</button>
+                        <button class="hud-mini-btn hud-tp-btn" data-touch-target data-hud-tp="${rp.snap.id}" title="Dịch chuyển tới đồng đội">⚡</button>
                       </div>
                     `;
                   })
@@ -1165,19 +1678,23 @@ export class HudUI {
               coop.isConnected
                 ? `
                   <div class="hud-party-hdr" id="hud-party-open">
-                    <span>🤝 PHÒNG <b>${coop.roomCode}</b></span>
-                    <span style="display:inline-flex;align-items:center;gap:4px">
-                      <button type="button" class="hud-mini-btn hud-voice-btn${vc.speaking ? " speaking" : ""}" data-hud-voice-toggle="1" title="Voice Chat [Z]">${voiceIcon}</button>
-                      <span>${1 + remotes.length}/4 · [P]</span>
+                    <span>🤝 PHÒNG <b>${coop.roomCode}</b> <span class="hud-party-count">(${1 + remotes.length}/4)</span></span>
+                    <span class="hud-party-hdr-actions">
+                      <button type="button" class="hud-mini-btn hud-voice-btn${vc.speaking ? " speaking" : ""}" data-touch-target data-hud-voice-toggle="1" title="Voice Chat">${voiceIcon}</button>
+                      <span class="pc-keybind-hint">[P]</span>
+                      <button type="button" id="hud-party-collapse-btn" class="hud-collapse-toggle" data-touch-target aria-expanded="${this.partyCollapsed ? "false" : "true"}" title="Thu gọn / Mở rộng tổ đội">${this.partyCollapsed ? "▸" : "▾"}</button>
                     </span>
                   </div>
                 `
                 : ""
             }
-            ${rows}
-            ${actHtml}
+            <div class="hud-party-body">
+              ${rows}
+              ${actHtml}
+            </div>
           `;
           this._paintPartyAvatars();
+          this._syncPartyCollapseState();
         } else {
           if (act) {
             const metaEl = this.partyBoxEl.querySelector<HTMLElement>(".hud-coop-act-meta");
@@ -1253,9 +1770,9 @@ export class HudUI {
     const ch = canvas.height;
     const cdef = getClassDef(classId);
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = "#171c29";
+    ctx.fillStyle = "#1a1410";
     ctx.fillRect(0, 0, cw, ch);
-    ctx.fillStyle = "#22293b";
+    ctx.fillStyle = "#261d17";
     ctx.fillRect(2, 2, cw - 4, ch - 6);
     ctx.fillStyle = `${cdef.accent}24`;
     ctx.fillRect(4, 4, cw - 8, ch - 10);
@@ -1359,12 +1876,19 @@ export class HudUI {
     const w = this.miniCanvas.width;
     const h = this.miniCanvas.height;
     ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, w / 2, 0, Math.PI * 2);
+    ctx.clip();
+
     ctx.fillStyle = "#0e0c18";
     ctx.fillRect(0, 0, w, h);
 
+    const p = this.game.player;
     const span = 54;
-    const ptx = this.game.player.x / TILE_SIZE;
-    const pty = this.game.player.y / TILE_SIZE;
+    const ptx = p.x / TILE_SIZE;
+    const pty = p.y / TILE_SIZE;
     const mapCols = this.game.world.cols ?? WORLD_COLS;
     const mapRows = this.game.world.rows ?? WORLD_ROWS;
     const sx0 = Math.max(0, Math.min(mapCols - span, Math.round(ptx - span / 2)));
@@ -1383,6 +1907,47 @@ export class HudUI {
       ctx.fillRect(x, y, size, size);
     };
 
+    const reducedMotion = prefersReducedMotion();
+    const radarClock = this.game.time > 0 ? this.game.time : (typeof performance !== "undefined" ? performance.now() / 1000 : 0);
+    const drawPillarPing = (tx: number, ty: number, unlocked: boolean, idx: number) => {
+      const cx = Math.round((tx - sx0) * scale) + 1.5;
+      const cy = Math.round((ty - sy0) * scale) + 1.5;
+      if (cx < -16 || cy < -16 || cx > w + 16 || cy > h + 16) return;
+      if (reducedMotion) {
+        ctx.save();
+        ctx.strokeStyle = unlocked ? "rgba(94, 242, 255, 0.72)" : "rgba(255, 224, 102, 0.78)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      const phase = (radarClock * 0.65 + idx * 0.21) % 1;
+      const r1 = 3.5 + phase * 9.5;
+      const alpha1 = Math.max(0, (1 - phase) * 0.9);
+      const col = unlocked
+        ? PILLAR_PULSE_COLORS[(Math.floor(radarClock * 2.5) + idx) % PILLAR_PULSE_COLORS.length]
+        : "#5ef2ff";
+      ctx.save();
+      ctx.globalAlpha = alpha1;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r1, 0, Math.PI * 2);
+      ctx.stroke();
+      if (!unlocked) {
+        const phase2 = (phase + 0.5) % 1;
+        ctx.globalAlpha = Math.max(0, (1 - phase2) * 0.65);
+        ctx.strokeStyle = "#ffe066";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3 + phase2 * 8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
     const activeExpId =
       this.game.world.mapId ??
       (Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, this.game.currentMapId)
@@ -1391,10 +1956,11 @@ export class HudUI {
     const expMap = activeExpId ? EXPANSION_MAPS[activeExpId] : null;
 
     if (expMap) {
-      for (const wp of expMap.waypoints) {
+      expMap.waypoints.forEach((wp, idx) => {
         const on = this.game.isMapWaypointUnlocked(expMap.id, wp.id);
-        plot(wp.tx, wp.ty, on ? "#38f2ff" : "#b4bcc9", 4);
-      }
+        drawPillarPing(wp.tx, wp.ty, on, idx);
+        plot(wp.tx, wp.ty, on ? "#38f2ff" : "#e2e8f0", 4);
+      });
       for (const portal of expMap.portals) {
         plot(portal.x / TILE_SIZE, portal.y / TILE_SIZE, "#c266ff", 4);
       }
@@ -1433,10 +1999,11 @@ export class HudUI {
         }
       }
     } else {
-      for (const wp of WAYPOINTS) {
+      WAYPOINTS.forEach((wp, idx) => {
         const on = this.game.colorSys.unlockedWaypoints.has(wp.id);
-        plot(wp.tx, wp.ty, on ? "#38f2ff" : "#b4bcc9", 4);
-      }
+        drawPillarPing(wp.tx, wp.ty, on, idx);
+        plot(wp.tx, wp.ty, on ? "#38f2ff" : "#e2e8f0", 4);
+      });
       for (const lore of LORE_TABLETS) {
         if (!this.game.discoveredLore.has(lore.id)) {
           plot(lore.tx, lore.ty, "#c266ff", 3);
@@ -1453,6 +2020,11 @@ export class HudUI {
           plot(camp.tx, camp.ty, "#ff3355", 5);
         } else {
           plot(camp.tx, camp.ty, "#ff9944", 2);
+        }
+      }
+      for (const e of this.game.spawner.enemies) {
+        if (e.hp > 0) {
+          plot(e.x / TILE_SIZE, e.y / TILE_SIZE, e.isBoss ? "#ff3355" : "#ff9944", e.isBoss ? 5 : 2);
         }
       }
       for (const ch of this.game.spawner.chests) {
@@ -1499,8 +2071,48 @@ export class HudUI {
     ctx.lineWidth = 1;
     ctx.strokeRect(vx0 + 0.5, vy0 + 0.5, vw, vh);
 
-    const blink = (Math.floor(this.game.time * 4) & 1) === 0;
-    plot(ptx, pty, blink ? "#ffffff" : "#5ef2ff", 4);
+    // Live rotating player directional arrow aligned to movement / facing
+    const px = Math.round((ptx - sx0) * scale);
+    const py = Math.round((pty - sy0) * scale);
+    let headingAngle: number;
+    if (Math.hypot(p.vx, p.vy) > 4) {
+      headingAngle = Math.atan2(p.vy, p.vx);
+    } else if (Number.isFinite(p.aimAngle)) {
+      headingAngle = p.aimAngle;
+    } else {
+      headingAngle =
+        p.facingDir === "left"
+          ? Math.PI
+          : p.facingDir === "up"
+            ? -Math.PI / 2
+            : p.facingDir === "down"
+              ? Math.PI / 2
+              : 0;
+    }
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(headingAngle);
+    ctx.fillStyle = "#080910";
+    ctx.beginPath();
+    ctx.moveTo(6.5, 0);
+    ctx.lineTo(-4.5, -4.5);
+    ctx.lineTo(-2.5, 0);
+    ctx.lineTo(-4.5, 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(5, 0);
+    ctx.lineTo(-3.5, -3);
+    ctx.lineTo(-1.8, 0);
+    ctx.lineTo(-3.5, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#5ef2ff";
+    ctx.fillRect(-1, -1, 3, 2);
+    ctx.restore();
+
+    ctx.restore();
   }
 
   private _renderSkillTooltip() {

@@ -122,7 +122,7 @@ export class QuestJournalModalUI {
             ? this._buildCutscenesHtml()
             : this._buildChronicleHtml();
 
-    this.bodyEl.innerHTML = `${navHtml}<div class="j-ledger-page">${contentHtml}</div>`;
+    this.bodyEl.innerHTML = `${navHtml}<div class="j-ledger-page j-scroll-unroll">${contentHtml}</div>`;
 
     this.bodyEl.querySelector("#j-tab-quests")?.addEventListener("click", () => {
       sfx.playUiClick();

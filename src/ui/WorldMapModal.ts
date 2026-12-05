@@ -1,15 +1,20 @@
-import { BIOME_CONFIGS, TILE_SIZE, WAYPOINTS, WORLD_CAMPS, WORLD_COLS, WORLD_ROWS } from "../data/worldConfig";
+import {
+  BIOME_CONFIGS,
+  TILE_SIZE,
+  WAYPOINTS,
+  WORLD_COLS,
+  WORLD_ROWS,
+  getBiomeAtTile,
+} from "../data/worldConfig";
+import { ENEMIES } from "../data/enemies";
 import { canEnterMap, EXPANSION_MAPS, MAP_CATALOG } from "../data/maps";
-import type { MapId } from "../data/types";
+import type { BiomeId, MapId } from "../data/types";
 import type { PixTelOpenWorldGame } from "../game";
 import { drawOutlinedCanvasText, FONT_STACK_SANS } from "../utils/typography";
 import { sfx } from "../audio/chiptuneSynth";
+import { escapeHtml, renderPixelIcon } from "./pixelUiKit";
+import { isMobileTouchMode, spawnGoldBurst } from "./pixelCoreKit";
 
-/**
- * Interactive Open-World Map Modal [M]:
- * - Vintage 16-bit parchment continent artwork + live Waypoint / Boss / Player markers
- * - Clickable Chroma Waypoints on canvas or inside the 10-Map Fast-Travel Drawer!
- */
 interface CanvasWaypointHit {
   mapId: MapId;
   wpId: string;
@@ -18,29 +23,219 @@ interface CanvasWaypointHit {
   unlocked: boolean;
 }
 
+interface ContinentRegionMeta {
+  id: BiomeId;
+  title: string;
+  bullet: string;
+  bossId: string | null;
+  center: [number, number];
+  bloomColor: string;
+  wpCoords: Record<string, [number, number]>;
+}
+
+const CANVAS_W = 744;
+const CANVAS_H = 539;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 2.5;
+
+const CONTINENT_REGIONS: Record<BiomeId, ContinentRegionMeta> = {
+  town: {
+    id: "town",
+    title: "Thị Trấn Khởi Nguyên",
+    bullet: "Thành trì an toàn, nơi hội tụ thợ rèn, thương hội và Bia Ký cổ",
+    bossId: null,
+    center: [194, 152],
+    bloomColor: "rgba(255, 224, 102, 0.34)",
+    wpCoords: {
+      wp_town: [222, 198],
+    },
+  },
+  meadow: {
+    id: "meadow",
+    title: "Đồng Cỏ Xám",
+    bullet: "Thảo nguyên đang phai màu, ẩn chứa bầy Slime Rêu & Cổ Thụ",
+    bossId: "boss_xing_warden",
+    center: [370, 186],
+    bloomColor: "rgba(94, 224, 128, 0.32)",
+    wpCoords: {
+      wp_meadow_east: [305, 268],
+      wp_meadow_west: [412, 118],
+    },
+  },
+  quartz: {
+    id: "quartz",
+    title: "Rừng Thạch Anh",
+    bullet: "Khu rừng tinh thể khúc xạ đầy quái pha lê & Rồng Lăng Kính",
+    bossId: "boss_blight_root",
+    center: [590, 182],
+    bloomColor: "rgba(94, 242, 255, 0.32)",
+    wpCoords: {
+      wp_quartz_south: [552, 236],
+      wp_quartz_north: [664, 160],
+    },
+  },
+  amber: {
+    id: "amber",
+    title: "Hầm Mỏ Hổ Phách",
+    bullet: "Hầm mỏ dung nham rực lửa và tinh thể hổ phách cổ xưa",
+    bossId: "boss_gilded_null",
+    center: [192, 355],
+    bloomColor: "rgba(255, 166, 66, 0.36)",
+    wpCoords: {
+      wp_amber_north: [262, 336],
+      wp_amber_deep: [182, 398],
+    },
+  },
+  ruins: {
+    id: "ruins",
+    title: "Phế Tích Vô Sắc",
+    bullet: "Nơi tối tăm chứa nhiều mối nguy",
+    bossId: "boss_the_eraser",
+    center: [568, 358],
+    bloomColor: "rgba(186, 108, 255, 0.34)",
+    wpCoords: {
+      wp_ruins_gate: [454, 344],
+      wp_ruins_sanctum: [646, 366],
+    },
+  },
+};
+
+const CONTINENT_BIOMES: readonly BiomeId[] = ["town", "meadow", "quartz", "amber", "ruins"];
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function isReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+/**
+ * Interactive Open-World Map Modal [M] — 2-Panel HD Parchment & Region Inspector:
+ * - Left (~73%): HD Parchment continent map + live Waypoints, pulsing Player/Quest pins,
+ *   radial color-bloom glow, and 1-finger pan / 2-finger pinch-zoom on mobile.
+ * - Right (~27%, #wmap-sidebar): Live region title, danger bullet, Color Restoration bar,
+ *   blue 3D CTA "Dịch chuyển nhanh" (with iris/fade flash), and dark "ĐÓNG [M]" button.
+ */
 export class WorldMapModalUI {
   private game: PixTelOpenWorldGame;
   private root: HTMLElement;
+  private wmapBox: HTMLElement | null;
+  private stageEl: HTMLElement | null;
+  private panLayerEl: HTMLElement | null = null;
+  private zoomHudEl: HTMLElement | null = null;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
+  private sidebarEl: HTMLElement | null;
   private listEl: HTMLElement;
   private statsEl: HTMLElement;
   private drawerEl: HTMLElement | null;
   private drawerToggleBtn: HTMLButtonElement | null;
   private canvasHits: CanvasWaypointHit[] = [];
 
+  private selectedMapId: MapId = "ruins";
+  private viewContinent = true;
+  private mobileSidebarOpen = false;
+  private animRafId = 0;
+  private animTime = 0;
+  private lastTickMs = 0;
+
+  // Pan & Pinch-Zoom state
+  private zoom = 1;
+  private panX = 0;
+  private panY = 0;
+  private activePointers = new Map<number, { x: number; y: number }>();
+  private panStartPointer = { x: 0, y: 0 };
+  private panStartOffset = { x: 0, y: 0 };
+  private pinchStartDist = 0;
+  private pinchStartZoom = 1;
+  private dragMovedPx = 0;
+
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
     this.root = document.getElementById("modal-world-map")!;
+    this.wmapBox = this.root.querySelector(".wmap-mockup-box");
+    this.stageEl = document.getElementById("wmap-parchment-stage");
     this.canvas = document.getElementById("world-map-canvas") as HTMLCanvasElement;
+    this.canvas.width = CANVAS_W;
+    this.canvas.height = CANVAS_H;
     this.ctx = this.canvas.getContext("2d")!;
     this.ctx.imageSmoothingEnabled = false;
+    this.sidebarEl = document.getElementById("wmap-sidebar");
+    if (!this.sidebarEl && this.wmapBox) {
+      const aside = document.createElement("aside");
+      aside.id = "wmap-sidebar";
+      aside.className = "wmap-sidebar-panel";
+      aside.setAttribute("aria-label", "Chi tiết khu vực");
+      this.wmapBox.appendChild(aside);
+      this.sidebarEl = aside;
+    }
+
     this.listEl = document.getElementById("waypoint-fast-list")!;
     this.statsEl = document.getElementById("world-map-stats")!;
     this.drawerEl = document.getElementById("wmap-drawer");
     this.drawerToggleBtn = document.getElementById("btn-wmap-drawer-toggle") as HTMLButtonElement | null;
 
-    document.getElementById("btn-close-map")!.addEventListener("click", () => {
+    this._setupPanLayer();
+    this._bindEvents();
+  }
+
+  private _setupPanLayer() {
+    if (!this.stageEl || typeof document === "undefined") return;
+    let panLayer = this.stageEl.querySelector<HTMLElement>(".wmap-pan-layer");
+    if (!panLayer) {
+      panLayer = document.createElement("div");
+      panLayer.className = "wmap-pan-layer";
+      const labelsEl = document.getElementById("wmap-region-labels");
+      panLayer.appendChild(this.canvas);
+      if (labelsEl) panLayer.appendChild(labelsEl);
+      this.stageEl.appendChild(panLayer);
+    }
+    this.panLayerEl = panLayer;
+
+    // Make the 5 region labels clickable buttons inside #wmap-region-labels
+    const labelsEl = document.getElementById("wmap-region-labels");
+    if (labelsEl) {
+      const configs: { id: BiomeId; cls: string; text: string }[] = [
+        { id: "town", cls: "wmap-lbl-town", text: "Thị Trấn Khởi Nguyên" },
+        { id: "quartz", cls: "wmap-lbl-forest", text: "Rừng Thạch Anh" },
+        { id: "meadow", cls: "wmap-lbl-meadow", text: "Đồng Cỏ Xám" },
+        { id: "amber", cls: "wmap-lbl-mine", text: "Hầm Mỏ Hổ Phách" },
+        { id: "ruins", cls: "wmap-lbl-ruins", text: "Phế Tích Vô Sắc" },
+      ];
+      labelsEl.removeAttribute("aria-hidden");
+      labelsEl.innerHTML = configs
+        .map(
+          (c) =>
+            `<button type="button" class="wmap-region-btn wmap-region-lbl ${c.cls}" data-wmap-region="${c.id}">${escapeHtml(c.text)}</button>`
+        )
+        .join("");
+    }
+
+    // Compact zoom controls & continent toggle overlay inside stage
+    let zoomHud = this.stageEl.querySelector<HTMLElement>(".wmap-stage-controls");
+    if (!zoomHud) {
+      zoomHud = document.createElement("div");
+      zoomHud.className = "wmap-stage-controls";
+      zoomHud.innerHTML = `
+        <button type="button" class="px-btn sm mockup-dark-btn wmap-mode-btn hidden" id="btn-wmap-view-toggle">🗺 Lục Địa</button>
+        <div class="wmap-zoom-group">
+          <button type="button" class="px-btn sm mockup-dark-btn wmap-zoom-btn" data-wmap-zoom="out" aria-label="Thu nhỏ bản đồ">−</button>
+          <button type="button" class="px-btn sm mockup-dark-btn wmap-zoom-reset" data-wmap-zoom="reset" title="Đặt lại thu phóng">1.0x</button>
+          <button type="button" class="px-btn sm mockup-dark-btn wmap-zoom-btn" data-wmap-zoom="in" aria-label="Phóng to bản đồ">+</button>
+        </div>
+      `;
+      this.stageEl.appendChild(zoomHud);
+    }
+    this.zoomHudEl = zoomHud;
+  }
+
+  private _bindEvents() {
+    document.getElementById("btn-close-map")?.addEventListener("click", () => {
       sfx.playUiClick();
       this.game.setModal(null);
     });
@@ -51,22 +246,174 @@ export class WorldMapModalUI {
       const open = this.drawerEl.classList.toggle("hidden") === false;
       this.drawerToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
       this.drawerToggleBtn.textContent = open
-        ? "🗺 Danh sách 10 Vùng & Dịch chuyển ▴"
-        : "🗺 Danh sách 10 Vùng & Dịch chuyển ▾";
+        ? "🗺 10 Vùng & Dịch chuyển ▴"
+        : "🗺 10 Vùng & Dịch chuyển ▾";
     });
 
-    // Click directly on a rendered waypoint/pillar icon on the parchment canvas to fast travel.
-    this.canvas.addEventListener("click", (ev) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const cx = ((ev.clientX - rect.left) / rect.width) * this.canvas.width;
-      const cy = ((ev.clientY - rect.top) / rect.height) * this.canvas.height;
-      for (const hit of this.canvasHits) {
-        if (!hit.unlocked) continue;
-        if (Math.hypot(cx - hit.x, cy - hit.y) <= 22) {
-          this.game.fastTravelToMapWaypoint(hit.mapId, hit.wpId);
-          return;
+    document.getElementById("btn-wmap-view-toggle")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      sfx.playUiClick();
+      this.viewContinent = !this.viewContinent;
+      this._resetZoom();
+      this.render();
+    });
+
+    this.zoomHudEl?.querySelectorAll<HTMLButtonElement>("[data-wmap-zoom]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        sfx.playUiClick();
+        const op = btn.dataset.wmapZoom;
+        if (op === "in") this._setZoom(this.zoom + 0.35);
+        else if (op === "out") this._setZoom(this.zoom - 0.35);
+        else this._resetZoom();
+      });
+    });
+
+    // Region label buttons
+    document.getElementById("wmap-region-labels")?.addEventListener("click", (ev) => {
+      if (this.dragMovedPx >= 8) return;
+      const btn = (ev.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-wmap-region]");
+      if (!btn) return;
+      ev.stopPropagation();
+      const regionId = btn.dataset.wmapRegion as BiomeId | undefined;
+      if (regionId) this._selectRegion(regionId, true);
+    });
+
+    // Pointer-based 1-finger pan, 2-finger pinch zoom & tap-to-select/travel inside stage
+    const stage = this.stageEl ?? this.canvas;
+    stage.addEventListener("pointerdown", (ev) => {
+      if ((ev.target as HTMLElement | null)?.closest?.(".wmap-stage-controls")) return;
+      this.activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (this.activePointers.size === 1) {
+        this.dragMovedPx = 0;
+        this.panStartPointer = { x: ev.clientX, y: ev.clientY };
+        this.panStartOffset = { x: this.panX, y: this.panY };
+      } else if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values());
+        this.pinchStartDist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        this.pinchStartZoom = this.zoom;
+        this.dragMovedPx = 12; // Do not treat pinch release as region tap
+      }
+      stage.setPointerCapture?.(ev.pointerId);
+    });
+
+    stage.addEventListener("pointermove", (ev) => {
+      if (!this.activePointers.has(ev.pointerId)) return;
+      this.activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+
+      if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values());
+        const dist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        this._setZoom(this.pinchStartZoom * (dist / this.pinchStartDist));
+        return;
+      }
+
+      if (this.activePointers.size === 1) {
+        const dx = ev.clientX - this.panStartPointer.x;
+        const dy = ev.clientY - this.panStartPointer.y;
+        this.dragMovedPx = Math.max(this.dragMovedPx, Math.hypot(dx, dy));
+        if (this.zoom > 1.02) {
+          this.panX = this.panStartOffset.x + dx;
+          this.panY = this.panStartOffset.y + dy;
+          this._applyPanZoom();
         }
       }
+    });
+
+    const onPointerEnd = (ev: PointerEvent) => {
+      const wasTracked = this.activePointers.has(ev.pointerId);
+      this.activePointers.delete(ev.pointerId);
+      if (!wasTracked) return;
+      if ((ev.target as HTMLElement | null)?.closest?.(".wmap-stage-controls")) return;
+      if ((ev.target as HTMLElement | null)?.closest?.("[data-wmap-region]")) return;
+
+      if (this.activePointers.size === 0 && this.dragMovedPx < 8) {
+        this._handleStageTap(ev.clientX, ev.clientY);
+      }
+    };
+    stage.addEventListener("pointerup", onPointerEnd);
+    stage.addEventListener("pointercancel", onPointerEnd);
+
+    // Wheel zoom on desktop inside map stage
+    stage.addEventListener(
+      "wheel",
+      (ev) => {
+        ev.preventDefault();
+        const delta = ev.deltaY < 0 ? 0.2 : -0.2;
+        this._setZoom(this.zoom + delta);
+      },
+      { passive: false }
+    );
+  }
+
+  private _resetZoom() {
+    this.zoom = 1;
+    this.panX = 0;
+    this.panY = 0;
+    this._applyPanZoom();
+  }
+
+  private _setZoom(nextZoom: number) {
+    this.zoom = clamp(Math.round(nextZoom * 100) / 100, MIN_ZOOM, MAX_ZOOM);
+    if (this.zoom <= 1.01) {
+      this.zoom = 1;
+      this.panX = 0;
+      this.panY = 0;
+    }
+    this._applyPanZoom();
+  }
+
+  private _applyPanZoom() {
+    if (this.stageEl && this.panLayerEl) {
+      const rect = this.stageEl.getBoundingClientRect();
+      const maxX = Math.max(0, (rect.width * (this.zoom - 1)) / 2);
+      const maxY = Math.max(0, (rect.height * (this.zoom - 1)) / 2);
+      this.panX = clamp(this.panX, -maxX, maxX);
+      this.panY = clamp(this.panY, -maxY, maxY);
+      this.panLayerEl.style.transform = `translate3d(${Math.round(this.panX)}px, ${Math.round(this.panY)}px, 0) scale(${this.zoom})`;
+      this.stageEl.classList.toggle("is-zoomed", this.zoom > 1.01);
+    }
+    const resetBtn = this.zoomHudEl?.querySelector<HTMLElement>(".wmap-zoom-reset");
+    if (resetBtn) {
+      resetBtn.textContent = `${this.zoom.toFixed(1)}x`;
+    }
+  }
+
+  private _selectRegion(mapId: MapId, openMobileSidebar = false) {
+    sfx.playUiClick();
+    this.selectedMapId = mapId;
+    if (openMobileSidebar) {
+      this.mobileSidebarOpen = true;
+    }
+    this._syncSelectionUi();
+    this._renderSidebar();
+    this._drawLiveCanvas(this.animTime);
+  }
+
+  private _syncSelectionUi() {
+    this.wmapBox?.classList.toggle("is-sidebar-open", this.mobileSidebarOpen);
+    document.querySelectorAll<HTMLElement>("#wmap-region-labels [data-wmap-region]").forEach((el) => {
+      el.classList.toggle("is-selected", el.dataset.wmapRegion === this.selectedMapId);
+    });
+  }
+
+  private _handleStageTap(clientX: number, clientY: number) {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const cx = ((clientX - rect.left) / rect.width) * this.canvas.width;
+    const cy = ((clientY - rect.top) / rect.height) * this.canvas.height;
+
+    // 1. Check direct waypoint pillar click/tap
+    for (const hit of this.canvasHits) {
+      if (!hit.unlocked) continue;
+      if (Math.hypot(cx - hit.x, cy - hit.y) <= 24) {
+        this._triggerFastTravelWaypoint(hit.mapId, hit.wpId, { x: clientX, y: clientY });
+        return;
+      }
+    }
+
+    // 2. Expansion map tile-space waypoint fallback
+    if (this.game.world.mapId && !this.viewContinent) {
       const scaleX = this.canvas.width / WORLD_COLS;
       const scaleY = this.canvas.height / WORLD_ROWS;
       const tx = cx / scaleX;
@@ -76,33 +423,206 @@ export class WorldMapModalUI {
         for (const waypoint of currentMap.waypoints) {
           if (!this.game.isMapWaypointUnlocked(currentMap.id, waypoint.id)) continue;
           if (Math.hypot(tx - waypoint.tx, ty - waypoint.ty) <= 12) {
-            this.game.fastTravelToMapWaypoint(currentMap.id, waypoint.id);
+            this._triggerFastTravelWaypoint(currentMap.id, waypoint.id, { x: clientX, y: clientY });
             return;
           }
         }
       }
-    });
+      this._selectRegion(this.game.currentMapId, true);
+      return;
+    }
+
+    // 3. Otherwise identify which of the 5 continent regions was tapped
+    const picked = this._hitTestContinentRegion(cx, cy);
+    this._selectRegion(picked, true);
+  }
+
+  private _hitTestContinentRegion(cx: number, cy: number): BiomeId {
+    // Check central Meadow olive island oval first
+    const meadowDist = ((cx - 368) / 145) ** 2 + ((cy - 182) / 138) ** 2;
+    if (meadowDist <= 1.0 && cx < 495 && cy < 326) {
+      return "meadow";
+    }
+    if (cx < 320 && cy < 260) return "town";
+    if (cx >= 400 && cy < 285) return "quartz";
+    if (cx < 400 && cy >= 255) return "amber";
+    return "ruins";
+  }
+
+  private _playFastTravelFlash() {
+    if (typeof document === "undefined" || isReducedMotion()) return;
+    let flash = document.getElementById("wmap-travel-flash");
+    if (!flash) {
+      flash = document.createElement("div");
+      flash.id = "wmap-travel-flash";
+      flash.className = "wmap-travel-flash";
+      flash.setAttribute("aria-hidden", "true");
+      document.body.appendChild(flash);
+    }
+    flash.classList.remove("is-active");
+    void flash.offsetWidth;
+    flash.classList.add("is-active");
+    window.setTimeout(() => {
+      flash?.classList.remove("is-active");
+    }, 360);
+  }
+
+  private _triggerFastTravelWaypoint(
+    mapId: MapId,
+    wpId: string,
+    burstOrigin?: Element | { x: number; y: number }
+  ) {
+    if (this.game.activeBossLock) {
+      sfx.playForgeFail();
+      this.game.uiToast(
+        `🔒 Không thể dịch chuyển khi đang bị phong ấn trong lãnh địa ${this.game.activeBossLock.bossName}!`,
+        "warn"
+      );
+      return;
+    }
+    if (burstOrigin) {
+      try {
+        spawnGoldBurst(burstOrigin, 20);
+      } catch {
+        // Ignore in headless tests
+      }
+    }
+    this._playFastTravelFlash();
+    this.game.fastTravelToMapWaypoint(mapId, wpId);
+  }
+
+  private _triggerFastTravelMap(mapId: MapId, burstOrigin?: Element | { x: number; y: number }) {
+    if (this.game.activeBossLock) {
+      sfx.playForgeFail();
+      this.game.uiToast(
+        `🔒 Không thể dịch chuyển khi đang bị phong ấn trong lãnh địa ${this.game.activeBossLock.bossName}!`,
+        "warn"
+      );
+      return;
+    }
+    if (burstOrigin) {
+      try {
+        spawnGoldBurst(burstOrigin, 20);
+      } catch {
+        // Ignore in headless tests
+      }
+    }
+    this._playFastTravelFlash();
+    this.game.fastTravelToMap(mapId);
   }
 
   show() {
+    this.selectedMapId = this.game.currentMapId;
+    this.viewContinent = !this.game.world.mapId;
+    this.mobileSidebarOpen = !isMobileTouchMode();
+    this._resetZoom();
     this.root.classList.remove("hidden");
     this.render();
+    this._startAnimLoop();
   }
 
   hide() {
+    this._stopAnimLoop();
+    this.activePointers.clear();
     this.root.classList.add("hidden");
   }
 
-  private _drawRainbowPillar(ctx: CanvasRenderingContext2D, x: number, y: number, unlocked: boolean) {
+  private _startAnimLoop() {
+    this._stopAnimLoop();
+    if (
+      isReducedMotion() ||
+      typeof window === "undefined" ||
+      typeof window.requestAnimationFrame !== "function"
+    ) {
+      return;
+    }
+    this.lastTickMs = 0;
+    const step = (ts: number) => {
+      if (this.root.classList.contains("hidden")) {
+        this._stopAnimLoop();
+        return;
+      }
+      const dt = this.lastTickMs > 0 ? Math.min(0.05, Math.max(0.008, (ts - this.lastTickMs) / 1000)) : 0.016;
+      this.lastTickMs = ts;
+      this.animTime += dt;
+      this._drawLiveCanvas(this.animTime);
+      this.animRafId = window.requestAnimationFrame(step);
+    };
+    this.animRafId = window.requestAnimationFrame(step);
+  }
+
+  private _stopAnimLoop() {
+    if (this.animRafId && typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+      window.cancelAnimationFrame(this.animRafId);
+      this.animRafId = 0;
+    }
+  }
+
+  private _computeBiomeRestoration(biomeId: BiomeId): { restored: number; total: number; pct: number } {
+    const grid = this.game.colorSys.restoredGrid;
+    let restored = 0;
+    let total = 0;
+    for (let ty = 0; ty < WORLD_ROWS; ty++) {
+      const rowOffset = ty * WORLD_COLS;
+      for (let tx = 0; tx < WORLD_COLS; tx++) {
+        if (getBiomeAtTile(tx, ty) !== biomeId) continue;
+        total++;
+        if (grid[rowOffset + tx] === 1) restored++;
+      }
+    }
+    const pct = total > 0 ? Math.min(100, Math.round((restored / total) * 100)) : 0;
+    return { restored, total, pct };
+  }
+
+  private _worldTileToContinentPos(tx: number, ty: number): [number, number] {
+    if (Math.hypot(tx - 80, ty - 80) < 22) {
+      return [214, 180];
+    }
+    if (tx < 80 && ty < 80) {
+      // Meadow NW island
+      const nx = clamp(tx / 80, 0, 1);
+      const ny = clamp(ty / 80, 0, 1);
+      return [Math.round(256 + nx * 198), Math.round(78 + ny * 212)];
+    }
+    if (tx >= 80 && ty < 80) {
+      // Quartz NE
+      const nx = clamp((tx - 80) / 80, 0, 1);
+      const ny = clamp(ty / 80, 0, 1);
+      return [Math.round(500 + nx * 210), Math.round(98 + ny * 155)];
+    }
+    if (tx < 80 && ty >= 80) {
+      // Amber SW
+      const nx = clamp(tx / 80, 0, 1);
+      const ny = clamp((ty - 80) / 80, 0, 1);
+      return [Math.round(86 + nx * 224), Math.round(288 + ny * 134)];
+    }
+    // Ruins SE
+    const nx = clamp((tx - 80) / 80, 0, 1);
+    const ny = clamp((ty - 80) / 80, 0, 1);
+    return [Math.round(446 + nx * 240), Math.round(290 + ny * 130)];
+  }
+
+  private _drawRainbowPillar(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    unlocked: boolean,
+    t: number
+  ) {
     const px = Math.round(x);
     const py = Math.round(y);
-    // Pedestal shadow & base
+    if (unlocked) {
+      const pulse = 0.25 + 0.14 * Math.sin(t * 3.4);
+      ctx.save();
+      ctx.fillStyle = `rgba(94, 242, 255, ${pulse.toFixed(2)})`;
+      ctx.fillRect(px - 10, py - 12, 20, 24);
+      ctx.restore();
+    }
     ctx.fillStyle = "#2b1d10";
     ctx.fillRect(px - 7, py - 9, 14, 18);
     ctx.fillStyle = unlocked ? "#e8c468" : "#6c7280";
     ctx.fillRect(px - 6, py - 8, 12, 16);
     if (unlocked) {
-      // Vivid rainbow crystal core
       ctx.fillStyle = "#ef4444";
       ctx.fillRect(px - 4, py - 7, 8, 3);
       ctx.fillStyle = "#facc15";
@@ -119,323 +639,296 @@ export class WorldMapModalUI {
     }
   }
 
-  private _drawPixelSkull(ctx: CanvasRenderingContext2D, x: number, y: number, light = true) {
+  private _drawPulsingPin(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    color: string,
+    inner: string,
+    t: number,
+    ringColor: string
+  ) {
     const px = Math.round(x);
     const py = Math.round(y);
-    ctx.fillStyle = "#140e0a";
-    ctx.fillRect(px - 7, py - 7, 14, 13);
-    ctx.fillStyle = light ? "#f2f4f8" : "#c7cbd4";
-    ctx.fillRect(px - 6, py - 6, 12, 9);
-    ctx.fillRect(px - 4, py + 3, 8, 2);
-    ctx.fillStyle = "#18141a";
-    ctx.fillRect(px - 4, py - 3, 3, 3);
-    ctx.fillRect(px + 1, py - 3, 3, 3);
-    ctx.fillRect(px - 1, py + 1, 2, 2);
+    const phase = (t * 1.4) % 1;
+    const r = Math.round(8 + phase * 12);
+    const alpha = Math.max(0, 0.72 * (1 - phase));
+
+    ctx.save();
+    ctx.strokeStyle = ringColor;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px - r, py - r, r * 2, r * 2);
+    ctx.restore();
+
+    ctx.fillStyle = "#100c08";
+    ctx.fillRect(px - 7, py - 7, 14, 14);
+    ctx.fillStyle = color;
+    ctx.fillRect(px - 5, py - 5, 10, 10);
+    ctx.fillStyle = inner;
+    ctx.fillRect(px - 2, py - 2, 4, 4);
   }
 
-  private _drawVintageParchmentOverworld(ctx: CanvasRenderingContext2D, w: number, h: number) {
-    ctx.imageSmoothingEnabled = false;
-    // Warm aged parchment base + subtle pixel grain speckles (no boxy seams)
-    ctx.fillStyle = "#d4ad73";
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "#c89e62";
-    for (let gx = 16; gx < w - 16; gx += 14) {
-      for (let gy = 18; gy < h - 18; gy += 16) {
-        if ((gx * 7 + gy * 13) % 5 === 0) ctx.fillRect(gx, gy, 4, 2);
-      }
-    }
-
-    // Organic top-right Rừng Thạch Anh faded mineral wash
-    ctx.fillStyle = "#c6b7a0";
-    ctx.beginPath();
-    ctx.moveTo(w - 16, 16);
-    ctx.lineTo(318, 16);
-    ctx.lineTo(334, 64);
-    ctx.lineTo(342, 118);
-    ctx.lineTo(366, 166);
-    ctx.lineTo(426, 174);
-    ctx.lineTo(w - 16, 162);
-    ctx.closePath();
-    ctx.fill();
-
-    // Bottom-right Phế Tích Vô Sắc corrupted dark charcoal territory
-    ctx.fillStyle = "#2b2d33";
-    ctx.beginPath();
-    ctx.moveTo(w - 16, 160);
-    ctx.lineTo(w - 94, 164);
-    ctx.lineTo(w - 152, 188);
-    ctx.lineTo(w - 192, 224);
-    ctx.lineTo(w - 216, 272);
-    ctx.lineTo(w - 242, h - 16);
-    ctx.lineTo(w - 16, h - 16);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#373a42";
-    ctx.fillRect(w - 180, 210, 120, 70);
-    ctx.strokeStyle = "#17181c";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // Central organic olive-sage island plateau: Đồng Cỏ Xám
-    ctx.fillStyle = "#8ea364";
-    ctx.beginPath();
-    ctx.moveTo(278, 44);
-    ctx.lineTo(318, 62);
-    ctx.lineTo(348, 102);
-    ctx.lineTo(360, 146);
-    ctx.lineTo(346, 192);
-    ctx.lineTo(304, 222);
-    ctx.lineTo(246, 228);
-    ctx.lineTo(202, 196);
-    ctx.lineTo(176, 158);
-    ctx.lineTo(198, 112);
-    ctx.lineTo(234, 78);
-    ctx.closePath();
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#5c4a2e";
-    ctx.stroke();
-    // Stepped soft green meadow contour inside island
-    ctx.fillStyle = "#9cb270";
-    ctx.beginPath();
-    ctx.ellipse(272, 134, 52, 40, -0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#778c4e";
-    ctx.fillRect(216, 174, 20, 8);
-    ctx.fillRect(298, 190, 24, 8);
-    ctx.fillRect(284, 72, 16, 6);
-
-    // Hand-drawn sepia pixel mountain peaks with shaded right slopes
-    const drawPeak = (px: number, py: number, pw: number, ph: number, ink = "#7d5932") => {
-      const half = Math.round(pw / 2);
-      for (let row = 0; row < ph; row += 2) {
-        const span = Math.max(2, Math.round((row / ph) * half));
-        ctx.fillStyle = "#bfa06c";
-        ctx.fillRect(px - span, py + row, span, 2);
-        ctx.fillStyle = "#a8814d";
-        ctx.fillRect(px, py + row, span, 2);
-        ctx.fillStyle = ink;
-        ctx.fillRect(px - span, py + row, 2, 2);
-        ctx.fillRect(px + span - 2, py + row, 2, 2);
-      }
-    };
-    drawPeak(54, 154, 56, 28);
-    drawPeak(102, 138, 66, 34);
-    drawPeak(150, 162, 46, 24);
-    drawPeak(214, 276, 68, 34);
-    drawPeak(266, 290, 56, 28);
-    drawPeak(392, 26, 48, 22, "#756a5c");
-    drawPeak(492, 44, 52, 24, "#756a5c");
-
-    // 1. Thị Trấn Khởi Nguyên (Top-Left Pixel Village)
-    const tx0 = 96;
-    const ty0 = 84;
-    const drawHouse = (hx: number, hy: number, hw: number, hh: number, roofCol = "#9c3b32") => {
-      ctx.fillStyle = "#2b1d12";
-      ctx.fillRect(hx - 2, hy - 2, hw + 4, hh + 4);
-      ctx.fillStyle = "#dfc6a0";
-      ctx.fillRect(hx, hy + Math.round(hh * 0.42), hw, Math.round(hh * 0.58));
-      ctx.fillStyle = roofCol;
-      ctx.fillRect(hx - 2, hy + 2, hw + 4, Math.round(hh * 0.4));
-      ctx.fillRect(hx + 2, hy, hw - 4, 4);
-      ctx.fillStyle = "#f2d68a";
-      ctx.fillRect(hx + 4, hy + Math.round(hh * 0.62), 4, 5);
-      ctx.fillStyle = "#5c3b22";
-      ctx.fillRect(hx + hw - 10, hy + Math.round(hh * 0.6), 5, 7);
-    };
-    drawHouse(tx0 + 36, ty0 - 16, 20, 26, "#a83d33");
-    ctx.fillStyle = "#e64a3b";
-    ctx.fillRect(tx0 + 44, ty0 - 24, 8, 6);
-    drawHouse(tx0, ty0 + 4, 38, 28, "#94372f");
-    drawHouse(tx0 + 48, ty0 + 18, 28, 22, "#a84438");
-    drawHouse(tx0 + 22, ty0 + 32, 22, 18, "#8c422e");
-
-    // 2. Rừng Thạch Anh (Top-Right Pixel Rounded Foliage Canopies)
-    const drawTree = (cx: number, cy: number) => {
-      ctx.fillStyle = "#3f3830";
-      ctx.fillRect(cx - 3, cy + 6, 6, 8);
-      ctx.fillStyle = "#484540";
-      ctx.fillRect(cx - 14, cy - 8, 28, 16);
-      ctx.fillRect(cx - 10, cy - 12, 20, 20);
-      ctx.fillStyle = "#7a7670";
-      ctx.fillRect(cx - 12, cy - 8, 24, 12);
-      ctx.fillRect(cx - 8, cy - 12, 16, 14);
-      ctx.fillStyle = "#9c9790";
-      ctx.fillRect(cx - 6, cy - 10, 12, 6);
-    };
-    drawTree(398, 98);
-    drawTree(436, 92);
-    drawTree(474, 108);
-    drawTree(412, 130);
-    drawTree(454, 134);
-    drawTree(494, 130);
-
-    // 3. Hầm Mỏ Hổ Phách (Bottom-Left Jagged Rocky Cavern + Glowing Amber Crystal)
-    const mx = 96;
-    const my = 218;
-    ctx.fillStyle = "#3a2510";
-    ctx.fillRect(mx - 4, my + 8, 108, 46);
-    ctx.fillRect(mx + 12, my - 8, 76, 20);
-    ctx.fillStyle = "#a67638";
-    ctx.fillRect(mx + 2, my + 4, 96, 46);
-    ctx.fillStyle = "#c9964c";
-    ctx.fillRect(mx + 14, my - 8, 72, 28);
-    ctx.fillStyle = "#e0b05e";
-    ctx.fillRect(mx + 28, my - 12, 40, 14);
-    ctx.fillStyle = "#17100a";
-    ctx.fillRect(mx + 32, my + 12, 36, 36);
-    ctx.fillStyle = "#2b1d12";
-    ctx.fillRect(mx + 28, my + 10, 44, 4);
-    // Glowing amber gem in front of cavern
-    ctx.fillStyle = "#3a2409";
-    ctx.fillRect(mx + 39, my + 40, 20, 20);
-    ctx.fillStyle = "#f29d2e";
-    ctx.fillRect(mx + 41, my + 42, 16, 16);
-    ctx.fillStyle = "#ffe066";
-    ctx.fillRect(mx + 45, my + 44, 6, 8);
-
-    // 4. Phế Tích Vô Sắc (Bottom-Right Crenellated Ruined Fortress + Skull)
-    const rx = 382;
-    const ry = 224;
-    ctx.fillStyle = "#101114";
-    ctx.fillRect(rx - 4, ry + 6, 112, 54);
-    ctx.fillStyle = "#52565e";
-    ctx.fillRect(rx, ry + 8, 48, 48);
-    // Broken battlements
-    ctx.fillRect(rx, ry, 12, 8);
-    ctx.fillRect(rx + 18, ry + 2, 12, 6);
-    ctx.fillRect(rx + 36, ry, 12, 8);
-    ctx.fillStyle = "#6c717a";
-    ctx.fillRect(rx + 6, ry + 12, 36, 10);
-    ctx.fillStyle = "#1a1b1f";
-    ctx.fillRect(rx + 14, ry + 28, 20, 26);
-    ctx.fillStyle = "#383b42";
-    ctx.fillRect(rx + 48, ry + 14, 54, 42);
-    ctx.fillRect(rx + 56, ry + 8, 12, 6);
-    ctx.fillRect(rx + 80, ry + 10, 14, 4);
-    ctx.fillStyle = "#16171b";
-    ctx.fillRect(rx + 58, ry + 26, 18, 26);
-    ctx.fillRect(rx + 84, ry + 26, 14, 26);
-    this._drawPixelSkull(ctx, rx + 30, ry + 8, true);
-
-    // Double-ruled vintage ink map border inside parchment edge
-    ctx.strokeStyle = "#4d351c";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(14, 14, w - 28, h - 28);
-    ctx.strokeStyle = "#825d36";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(18, 18, w - 36, h - 36);
-
-    // Crisp region titles (accurate Vietnamese diacritics!)
-    const drawTitle = (txt: string, x: number, y: number, fill = "#2b1d0e", stroke = "#ebd2a2") => {
-      drawOutlinedCanvasText(ctx, txt, x, y, {
-        sizePx: 14,
-        weight: 800,
-        family: FONT_STACK_SANS,
-        fillStyle: fill,
-        strokeStyle: stroke,
-        lineWidth: 3,
-      });
-    };
-    drawTitle("Thị Trấn Khởi Nguyên", 130, 44);
-    drawTitle("Rừng Thạch Anh", 438, 60);
-    drawTitle("Đồng Cỏ Xám", 272, 144, "#1f180b", "#b6cc84");
-    drawTitle("Hầm Mỏ Hổ Phách", 146, 314);
-    drawTitle("Phế Tích Vô Sắc", 438, 314, "#f4f6fa", "#14151a");
-
-    // Plot ALL real WAYPOINTS in clear non-overlapping landmark positions!
-    const wpCoords: [number, number][] = [
-      [162, 114], // Town center
-      [298, 84],  // Meadow north
-      [246, 186], // Meadow west
-      [322, 178], // Meadow south-east
-      [444, 114], // Forest north
-      [496, 152], // Forest east
-      [182, 232], // Amber mine east ridge (clear of text!)
-      [372, 248], // Ruins west gate
-      [458, 264], // Ruins citadel
-    ];
+  private _drawLiveCanvas(t: number) {
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
     this.canvasHits = [];
-    WAYPOINTS.forEach((wp, idx) => {
-      const pos = wpCoords[idx] ?? [272, 160];
-      const on = this.game.colorSys.unlockedWaypoints.has(wp.id);
-      this._drawRainbowPillar(ctx, pos[0], pos[1], on);
-      this.canvasHits.push({ mapId: wp.biome, wpId: wp.id, x: pos[0], y: pos[1], unlocked: on });
-    });
-    this._drawPixelSkull(ctx, 444, 130, true);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, w, h);
 
-    // Live Player marker mapped to current region zone
-    const ptx = this.game.player.x / TILE_SIZE;
-    const pty = this.game.player.y / TILE_SIZE;
-    let pPos: [number, number];
-    if (Math.hypot(ptx - 80, pty - 80) < 22) {
-      pPos = [142, 108];
-    } else if (ptx < 80 && pty < 80) {
-      pPos = [268, 170];
-    } else if (ptx >= 80 && pty < 80) {
-      pPos = [422, 126];
-    } else if (ptx < 80 && pty >= 80) {
-      pPos = [144, 248];
-    } else {
-      pPos = [416, 254];
+    if (!this.game.world.mapId || this.viewContinent) {
+      // 1. Soft radial color-bloom glow on restored continent regions
+      for (const biomeId of CONTINENT_BIOMES) {
+        const meta = CONTINENT_REGIONS[biomeId];
+        const unlockedWps = WAYPOINTS.filter(
+          (wp) => wp.biome === biomeId && this.game.colorSys.unlockedWaypoints.has(wp.id)
+        );
+        if (unlockedWps.length === 0) continue;
+        const [cx, cy] = meta.center;
+        const rad = Math.round(108 + Math.sin(t * 2.1 + cx * 0.02) * 8);
+        try {
+          const grad = ctx.createRadialGradient(cx, cy, 12, cx, cy, rad);
+          grad.addColorStop(0, meta.bloomColor);
+          grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+        } catch {
+          // Graceful fallback in mocked canvas tests
+        }
+      }
+
+      // 2. Selected region focus glow halo
+      if (this.selectedMapId in CONTINENT_REGIONS) {
+        const selMeta = CONTINENT_REGIONS[this.selectedMapId as BiomeId];
+        const [sx, sy] = selMeta.center;
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 224, 102, 0.52)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(sx - 92, sy - 64, 184, 128);
+        ctx.restore();
+      }
+
+      // 3. Plot ALL 9 real WAYPOINTS with clean click targets
+      for (const wp of WAYPOINTS) {
+        const meta = CONTINENT_REGIONS[wp.biome];
+        const pos = meta?.wpCoords[wp.id] ?? [Math.round(w / 2), Math.round(h / 2)];
+        const on = this.game.colorSys.unlockedWaypoints.has(wp.id);
+        this._drawRainbowPillar(ctx, pos[0], pos[1], on, t);
+        this.canvasHits.push({
+          mapId: wp.biome,
+          wpId: wp.id,
+          x: pos[0],
+          y: pos[1],
+          unlocked: on,
+        });
+      }
+
+      // 4. Pulsing Main-Quest objective beacon
+      const guide = this.game.getQuestGuideTarget?.();
+      if (guide) {
+        const [qx, qy] = this._worldTileToContinentPos(guide.x / TILE_SIZE, guide.y / TILE_SIZE);
+        this._drawPulsingPin(ctx, qx, qy - 10, "#38f2ff", "#ffffff", t + 0.35, "#5ef2ff");
+      }
+
+      // 5. Pulsing Live Player beacon (when in base continent world)
+      if (!this.game.world.mapId) {
+        const [px, py] = this._worldTileToContinentPos(
+          this.game.player.x / TILE_SIZE,
+          this.game.player.y / TILE_SIZE
+        );
+        this._drawPulsingPin(ctx, px, py, "#ffe066", "#ffffff", t, "#ffe066");
+      }
+      return;
     }
-    ctx.fillStyle = "#100c08";
-    ctx.fillRect(pPos[0] - 6, pPos[1] - 6, 12, 12);
-    ctx.fillStyle = "#ffe066";
-    ctx.fillRect(pPos[0] - 5, pPos[1] - 5, 10, 10);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(pPos[0] - 2, pPos[1] - 2, 4, 4);
+
+    // Expansion Map Live Overview Canvas
+    const scaleX = w / WORLD_COLS;
+    const scaleY = h / WORLD_ROWS;
+    ctx.fillStyle = "#2b1d12";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(this.game.tileRenderer.overviewCanvas, 12, 12, w - 24, h - 24);
+    ctx.strokeStyle = "#8a683a";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(10, 10, w - 20, h - 20);
+
+    const map = EXPANSION_MAPS[this.game.world.mapId];
+    drawOutlinedCanvasText(ctx, `${map.name} · LV ${map.minLevel}-${map.recommendedLevel}`, w / 2, 32, {
+      sizePx: 14,
+      weight: 800,
+      family: FONT_STACK_SANS,
+      fillStyle: "#ffe999",
+      strokeStyle: "#1f140a",
+      lineWidth: 3,
+    });
+    for (const waypoint of map.waypoints) {
+      const x = Math.round(waypoint.tx * scaleX);
+      const y = Math.round(waypoint.ty * scaleY);
+      const on = this.game.isMapWaypointUnlocked(map.id, waypoint.id);
+      this._drawRainbowPillar(ctx, x, y, on, t);
+      this.canvasHits.push({ mapId: map.id, wpId: waypoint.id, x, y, unlocked: on });
+    }
+    const px = Math.round((this.game.player.x / TILE_SIZE) * scaleX);
+    const py = Math.round((this.game.player.y / TILE_SIZE) * scaleY);
+    this._drawPulsingPin(ctx, px, py, "#ffe066", "#ffffff", t, "#ffe066");
+  }
+
+  private _renderSidebar() {
+    if (!this.sidebarEl) return;
+    const mapId = this.selectedMapId;
+    const mapEntry = MAP_CATALOG[mapId];
+    const isContinent = mapId in CONTINENT_REGIONS;
+    const regionMeta = isContinent ? CONTINENT_REGIONS[mapId as BiomeId] : null;
+
+    const title = regionMeta?.title ?? mapEntry.name;
+    const bullet = regionMeta?.bullet ?? mapEntry.subtitle;
+    const lvRange =
+      mapEntry.safeZone ? "An toàn" : `Lv ${mapEntry.minLevel}–${mapEntry.recommendedLevel}`;
+
+    // Waypoint availability for selected region
+    let unlockedCount = 0;
+    let totalWps = 0;
+    let firstUnlockedWpId: string | null = null;
+    if ("spawnPoint" in mapEntry) {
+      totalWps = mapEntry.waypoints.length;
+      for (const wp of mapEntry.waypoints) {
+        if (this.game.isMapWaypointUnlocked(mapEntry.id, wp.id)) {
+          unlockedCount++;
+          if (!firstUnlockedWpId) firstUnlockedWpId = wp.id;
+        }
+      }
+    } else {
+      const wps = WAYPOINTS.filter((wp) => wp.biome === mapEntry.biome);
+      totalWps = wps.length;
+      for (const wp of wps) {
+        if (this.game.colorSys.unlockedWaypoints.has(wp.id)) {
+          unlockedCount++;
+          if (!firstUnlockedWpId) firstUnlockedWpId = wp.id;
+        }
+      }
+    }
+
+    // Restoration metric
+    let restoreDisplay = `${this.game.colorSys.restoredCount}`;
+    let restorePct = this.game.colorSys.getProgressPct();
+    if (isContinent) {
+      const stats = this._computeBiomeRestoration(mapId as BiomeId);
+      restoreDisplay = `${stats.restored}`;
+      restorePct = stats.pct;
+    }
+
+    // Boss status line
+    const bossId = regionMeta?.bossId ?? (mapEntry.bossIds[0] ?? null);
+    const bossName = bossId ? ENEMIES[bossId]?.name ?? bossId : null;
+    const bossDefeated = bossId ? this.game.defeatedBossIds.has(bossId) : false;
+
+    const lock = this.game.activeBossLock;
+    const discovered = this.game.discoveredMapIds.has(mapId) || mapId === "town";
+    const levelAllowed = canEnterMap(mapId, this.game.player.level);
+    const canTravel =
+      !lock && discovered && levelAllowed && firstUnlockedWpId !== null;
+
+    let travelHint = "";
+    if (lock) {
+      travelHint = `🔒 Phong ấn bởi ${lock.bossName}`;
+    } else if (!discovered) {
+      travelHint = "Chưa khám phá vùng này";
+    } else if (!levelAllowed) {
+      travelHint = `Cần đạt cấp ${mapEntry.minLevel}`;
+    } else if (!firstUnlockedWpId) {
+      travelHint = "Chưa mở Trụ dịch chuyển";
+    } else if (this.game.currentMapId === mapId) {
+      travelHint = "Bạn đang ở khu vực này";
+    }
+
+    this.sidebarEl.innerHTML = `
+      <div class="wmap-sb-inner">
+        <div class="wmap-sb-card">
+          <div class="wmap-sb-hdr-row">
+            <h3 class="wmap-sb-title">${escapeHtml(title)}</h3>
+            <button type="button" class="px-btn sm mockup-dark-btn wmap-sb-mobile-hide" id="btn-wmap-sb-collapse" aria-label="Thu gọn chi tiết">✕</button>
+          </div>
+          <div class="wmap-sb-divider"></div>
+          <div class="wmap-sb-bullet">
+            <span class="wmap-sb-square" aria-hidden="true">▫</span>
+            <span>${escapeHtml(bullet)}</span>
+          </div>
+          <div class="wmap-sb-meta">
+            <div class="wmap-sb-meta-line"><span>Cấp độ:</span> <b>${escapeHtml(lvRange)}</b></div>
+            <div class="wmap-sb-meta-line"><span>Trụ dịch chuyển:</span> <b>${unlockedCount}/${totalWps}</b></div>
+            ${
+              bossName
+                ? `<div class="wmap-sb-meta-line"><span>Thủ lĩnh:</span> <b class="${bossDefeated ? "is-done" : "is-active"}">${escapeHtml(bossName)} ${bossDefeated ? "✓" : "⚔"}</b></div>`
+                : ""
+            }
+          </div>
+        </div>
+
+        <div class="wmap-sb-footer">
+          <div class="wmap-sb-restore-row">
+            <span>Khôi phục màu:</span>
+            <b class="wmap-sb-restore-val">${escapeHtml(restoreDisplay)}</b>
+          </div>
+          <div class="wmap-sb-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${restorePct}" title="Khôi phục ${restorePct}%">
+            <div class="wmap-sb-progress-fill" style="width:${restorePct}%"></div>
+          </div>
+          ${travelHint ? `<div class="wmap-sb-hint">${escapeHtml(travelHint)}</div>` : ""}
+          <button
+            type="button"
+            id="btn-wmap-fast-travel"
+            class="px-btn mockup-blue-btn wmap-travel-btn ${canTravel ? "" : "is-locked"}"
+            ${canTravel ? "" : "disabled"}
+          >${renderPixelIcon("compass", 14)} <span>Dịch chuyển nhanh</span></button>
+          <button type="button" id="btn-wmap-sidebar-close" class="px-btn mockup-dark-btn wmap-close-sidebar-btn">
+            <span>ĐÓNG</span> <span class="pc-keybind-hint">[M]</span>
+          </button>
+        </div>
+      </div>
+    `;
+
+    this.sidebarEl.querySelector("#btn-wmap-sb-collapse")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.mobileSidebarOpen = false;
+      this._syncSelectionUi();
+    });
+
+    this.sidebarEl.querySelector("#btn-wmap-sidebar-close")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.game.setModal(null);
+    });
+
+    this.sidebarEl.querySelector("#btn-wmap-fast-travel")?.addEventListener("click", (ev) => {
+      if (!canTravel) {
+        sfx.playForgeFail();
+        if (travelHint) this.game.uiToast(travelHint, "warn");
+        return;
+      }
+      const btn = ev.currentTarget as Element;
+      if (firstUnlockedWpId) {
+        this._triggerFastTravelWaypoint(mapId, firstUnlockedWpId, btn);
+      } else {
+        this._triggerFastTravelMap(mapId, btn);
+      }
+    });
   }
 
   render() {
     this.game.tileRenderer.syncOverviewMap(this.game.world, this.game.colorSys);
 
-    const ctx = this.ctx;
-    const w = this.canvas.width;
-    const h = this.canvas.height;
-    this.canvasHits = [];
-
-    const wmapBox = this.root.querySelector(".wmap-mockup-box");
+    const showingExpansion = Boolean(this.game.world.mapId) && !this.viewContinent;
     const regionLabelsEl = document.getElementById("wmap-region-labels");
-    wmapBox?.classList.toggle("is-expansion-map", Boolean(this.game.world.mapId));
-    regionLabelsEl?.classList.toggle("hidden", Boolean(this.game.world.mapId));
-
-    if (!this.game.world.mapId) {
-      this._drawVintageParchmentOverworld(ctx, w, h);
-    } else {
-      const scaleX = w / WORLD_COLS;
-      const scaleY = h / WORLD_ROWS;
-      ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = "#d4ad73";
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(this.game.tileRenderer.overviewCanvas, 18, 18, w - 36, h - 36);
-      ctx.strokeStyle = "#4d351c";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(14, 14, w - 28, h - 28);
-
-      const map = EXPANSION_MAPS[this.game.world.mapId];
-      drawOutlinedCanvasText(ctx, `${map.name} · LV ${map.minLevel}-${map.recommendedLevel}`, w / 2, 34, {
-        sizePx: 14,
-        weight: 800,
-        family: FONT_STACK_SANS,
-        fillStyle: "#ffe999",
-        strokeStyle: "#1f140a",
-        lineWidth: 3,
-      });
-      for (const waypoint of map.waypoints) {
-        const x = Math.round(waypoint.tx * scaleX);
-        const y = Math.round(waypoint.ty * scaleY);
-        const on = this.game.isMapWaypointUnlocked(map.id, waypoint.id);
-        this._drawRainbowPillar(ctx, x, y, on);
-        this.canvasHits.push({ mapId: map.id, wpId: waypoint.id, x, y, unlocked: on });
-      }
-      const px = Math.round((this.game.player.x / TILE_SIZE) * scaleX);
-      const py = Math.round((this.game.player.y / TILE_SIZE) * scaleY);
-      ctx.fillStyle = "#100c08";
-      ctx.fillRect(px - 6, py - 6, 12, 12);
-      ctx.fillStyle = "#ffe066";
-      ctx.fillRect(px - 5, py - 5, 10, 10);
+    const viewToggleBtn = document.getElementById("btn-wmap-view-toggle");
+    this.wmapBox?.classList.toggle("is-expansion-map", showingExpansion);
+    regionLabelsEl?.classList.toggle("hidden", showingExpansion);
+    if (viewToggleBtn) {
+      viewToggleBtn.classList.toggle("hidden", !this.game.world.mapId);
+      viewToggleBtn.textContent = showingExpansion ? "🗺 Lục Địa" : "📍 Khu Hiện Tại";
     }
+
+    this._syncSelectionUi();
+    this._drawLiveCanvas(this.animTime);
+    this._renderSidebar();
 
     const mapCatalog = Object.values(MAP_CATALOG);
     const lock = this.game.activeBossLock;
@@ -450,32 +943,34 @@ export class WorldMapModalUI {
         `Cấp ${this.game.player.level}`;
     }
 
-    const mapRows = mapCatalog.map((map) => {
-      const discovered = this.game.discoveredMapIds.has(map.id);
-      const current = this.game.currentMapId === map.id;
-      const levelAllowed = canEnterMap(map.id, this.game.player.level);
-      const canTravel = discovered && !current && levelAllowed && !lock;
-      const status = current
-        ? "ĐANG Ở ĐÂY"
-        : !discovered
-          ? "CHƯA KHÁM PHÁ"
-          : !levelAllowed
-            ? `CẦN CẤP ${map.minLevel}`
-            : lock
-              ? "ĐANG BỊ KHÓA"
-              : "DỊCH CHUYỂN";
-      return `
-        <div class="map-catalog-row ${discovered ? "on" : "off"}">
-          <div>
-            <div class="wp-name" style="color:${map.difficultyTier.color}">${discovered ? "◆ " : "◇ "}${map.name}</div>
-            <div class="wp-biome">${map.difficultyTier.label} · Lv ${map.minLevel} / ${map.recommendedLevel}</div>
+    const mapRows = mapCatalog
+      .map((map) => {
+        const discovered = this.game.discoveredMapIds.has(map.id);
+        const current = this.game.currentMapId === map.id;
+        const levelAllowed = canEnterMap(map.id, this.game.player.level);
+        const canTravel = discovered && !current && levelAllowed && !lock;
+        const status = current
+          ? "ĐANG Ở ĐÂY"
+          : !discovered
+            ? "CHƯA KHÁM PHÁ"
+            : !levelAllowed
+              ? `CẦN CẤP ${map.minLevel}`
+              : lock
+                ? "ĐANG BỊ KHÓA"
+                : "DỊCH CHUYỂN";
+        return `
+          <div class="map-catalog-row ${discovered ? "on" : "off"}">
+            <div>
+              <div class="wp-name" style="color:${map.difficultyTier.color}">${discovered ? "◆ " : "◇ "}${map.name}</div>
+              <div class="wp-biome">${map.difficultyTier.label} · Lv ${map.minLevel} / ${map.recommendedLevel}</div>
+            </div>
+            <button class="px-btn ${canTravel ? "primary" : "disabled"}" data-map-tp="${map.id}" ${canTravel ? "" : "disabled"}>
+              ${status}
+            </button>
           </div>
-          <button class="px-btn ${canTravel ? "primary" : "disabled"}" data-map-tp="${map.id}" ${canTravel ? "" : "disabled"}>
-            ${status}
-          </button>
-        </div>
-      `;
-    }).join("");
+        `;
+      })
+      .join("");
 
     const legacyWaypointRows = WAYPOINTS.map((waypoint) => {
       const on = this.game.isMapWaypointUnlocked(waypoint.biome, waypoint.id);
@@ -492,6 +987,7 @@ export class WorldMapModalUI {
         </div>
       `;
     }).join("");
+
     const expansionWaypointRows = Object.values(EXPANSION_MAPS)
       .filter((map) => this.game.discoveredMapIds.has(map.id))
       .flatMap((map) =>
@@ -513,14 +1009,14 @@ export class WorldMapModalUI {
       .join("");
 
     this.listEl.innerHTML =
-      `<div class="map-list-section"><div class="section-hdr">BẢN ĐỒ · KHÁM PHÁ VÀ DỊ CHUYỂN</div>${mapRows}</div>` +
+      `<div class="map-list-section"><div class="section-hdr">BẢN ĐỒ · KHÁM PHÁ VÀ DỊCH CHUYỂN</div>${mapRows}</div>` +
       `<div class="map-list-section"><div class="section-hdr">ĐIỂM DỊCH CHUYỂN ĐÃ MỞ</div>${legacyWaypointRows}${expansionWaypointRows}</div>`;
 
     this.listEl.querySelectorAll<HTMLButtonElement>("[data-map-tp]").forEach((el) => {
       el.addEventListener("click", () => {
         const mapId = el.dataset.mapTp;
         if (!mapId || !Object.prototype.hasOwnProperty.call(MAP_CATALOG, mapId)) return;
-        this.game.fastTravelToMap(mapId as MapId);
+        this._triggerFastTravelMap(mapId as MapId, el);
       });
     });
 
@@ -530,7 +1026,7 @@ export class WorldMapModalUI {
         const mapId = el.dataset.mapId;
         if (!id || !mapId || !Object.prototype.hasOwnProperty.call(MAP_CATALOG, mapId)) return;
         if (this.game.isMapWaypointUnlocked(mapId as MapId, id)) {
-          this.game.fastTravelToMapWaypoint(mapId as MapId, id);
+          this._triggerFastTravelWaypoint(mapId as MapId, id, el);
         } else {
           sfx.playForgeFail();
         }

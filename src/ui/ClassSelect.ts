@@ -1,8 +1,10 @@
+import { APP_VERSION } from "../config/onboarding";
 import { CLASSES } from "../data/classes";
 import { STARTER_WEAPON_BY_CLASS } from "../data/equipments";
 import { ELEMENT_META } from "../data/elements";
 import { ITEMS } from "../data/items";
 import { pickRandomCharacterName, type HeroGender } from "../data/nameBank";
+import { getDefaultServers } from "../data/servers";
 import type { ClassId } from "../data/types";
 import { isOnboardingEnabled } from "../config/onboarding";
 import { VI, formatI18n } from "../i18n/vi";
@@ -29,9 +31,11 @@ import { bgm } from "../audio/bgmSequencer";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
 import { renderPixtelLogo } from "./pixelLogo";
 import { playLoadingTransition } from "./LoadingScreen";
+import { spawnGoldBurst } from "./pixelCoreKit";
 import { escapeHtml, renderKeycap, renderPixelIcon } from "./pixelUiKit";
 
 export type CreatePreviewSkillMode = "idle" | "E" | "Q";
+type SkillSlotKey = "lmb" | "charge" | "e" | "q";
 
 const CLASS_STAGE_SKILL_ICONS: Record<ClassId, { lmb: string; charge: string; e: string; q: string }> = {
   prism_knight: { lmb: "skill_knight_lmb", charge: "skill_dash", e: "skill_knight_e", q: "skill_knight_q" },
@@ -40,6 +44,49 @@ const CLASS_STAGE_SKILL_ICONS: Record<ClassId, { lmb: string; charge: string; e:
   pixel_tinker: { lmb: "skill_tinker_lmb", charge: "skill_dash", e: "skill_tinker_e", q: "skill_tinker_q" },
   chroma_ranger: { lmb: "skill_ranger_lmb", charge: "skill_dash", e: "skill_ranger_e", q: "skill_ranger_q" },
 };
+
+const CONSTELLATION_LEFT: ReadonlyArray<readonly [number, number]> = [
+  [0.12, 0.13],
+  [0.18, 0.08],
+  [0.24, 0.14],
+  [0.21, 0.22],
+  [0.14, 0.21],
+  [0.29, 0.19],
+];
+
+const CONSTELLATION_RIGHT: ReadonlyArray<readonly [number, number]> = [
+  [0.57, 0.12],
+  [0.62, 0.07],
+  [0.68, 0.12],
+  [0.65, 0.20],
+  [0.72, 0.17],
+];
+
+function isMobileCreateContext(): boolean {
+  if (typeof document !== "undefined") {
+    if (document.body?.classList.contains("is-mobile-touch")) return true;
+    const mode = document.documentElement?.dataset?.inputMode;
+    if (mode === "mobile-touch") return true;
+    if (mode === "desktop-mouse") return false;
+  }
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    try {
+      if (window.matchMedia("(pointer: coarse)").matches) return true;
+    } catch {
+      // Ignore headless DOM matchMedia issues
+    }
+  }
+  return false;
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
 
 function drawClassCardCrest(ctx: CanvasRenderingContext2D, classId: ClassId, size = 60): void {
   const buf = document.createElement("canvas");
@@ -54,7 +101,6 @@ function drawClassCardCrest(ctx: CanvasRenderingContext2D, classId: ClassId, siz
   };
 
   if (classId === "prism_knight") {
-    // Bold Knight Shield + Crossed Silver-Gold Radiant Sword matching mockup
     px(4, 2, 16, 12, "#1c150c");
     px(5, 14, 14, 3, "#1c150c");
     px(7, 17, 10, 3, "#1c150c");
@@ -71,7 +117,6 @@ function drawClassCardCrest(ctx: CanvasRenderingContext2D, classId: ClassId, siz
     px(7, 8, 10, 3, "#a8f7ff");
     px(9, 7, 6, 5, "#ffffff");
   } else if (classId === "chroma_mage") {
-    // Bold Purple Pointed Wizard Hat + Dark Hooded Face + Gold Buckle
     px(11, 1, 3, 2, "#120a1f");
     px(9, 3, 6, 3, "#6d3ac2");
     px(7, 6, 10, 4, "#8a4be3");
@@ -85,7 +130,6 @@ function drawClassCardCrest(ctx: CanvasRenderingContext2D, classId: ClassId, siz
     px(13, 16, 3, 2, "#ffd966");
     px(7, 19, 10, 3, "#4e2585");
   } else if (classId === "bit_rogue") {
-    // Bold Crimson-Black Hooded Assassin + Glowing Orange Eyes + Dagger Collar
     px(6, 2, 12, 2, "#12080d");
     px(4, 4, 16, 12, "#29121d");
     px(5, 3, 14, 3, "#6b2640");
@@ -99,7 +143,6 @@ function drawClassCardCrest(ctx: CanvasRenderingContext2D, classId: ClassId, siz
     px(3, 13, 2, 7, "#9bb5d4");
     px(19, 13, 2, 7, "#9bb5d4");
   } else if (classId === "pixel_tinker") {
-    // Bold Diagonal Steel Wrench + Glowing Cyan Electric Sparks
     for (let i = 0; i < 12; i++) {
       px(5 + i, 17 - i, 4, 4, "#101b21");
       px(6 + i, 17 - i, 3, 3, "#9bb7c9");
@@ -114,7 +157,6 @@ function drawClassCardCrest(ctx: CanvasRenderingContext2D, classId: ClassId, siz
     px(17, 16, 2, 2, "#5ef2ff");
     px(18, 15, 1, 4, "#ffffff");
   } else {
-    // Bold Spirit Emerald-Gold Bow + Glowing Arrow
     px(6, 2, 3, 2, "#1f4733");
     px(8, 4, 3, 4, "#4cd98c");
     px(10, 8, 3, 8, "#ffe066");
@@ -131,15 +173,26 @@ function drawClassCardCrest(ctx: CanvasRenderingContext2D, classId: ClassId, siz
   ctx.drawImage(buf, 0, 0, 24, 24, 0, 0, size, size);
 }
 
+interface BurstSpark {
+  active: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  life: number;
+  color: string;
+}
+
 class MockupTempleStageRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly w = 480;
-  private readonly h = 320;
+  private readonly w = 512;
+  private readonly h = 286;
   private readonly bufCanvas: HTMLCanvasElement;
   private readonly bufCtx: CanvasRenderingContext2D;
-  private readonly bw = 240;
-  private readonly bh = 160;
+  private readonly bw = 256;
+  private readonly bh = 143;
   private readonly fxColorCanvas: HTMLCanvasElement;
   private readonly fxColorCtx: CanvasRenderingContext2D;
   private readonly fxColorImg: ImageData;
@@ -151,11 +204,16 @@ class MockupTempleStageRenderer {
   private readonly fxFrame: PixelfxFrame;
   private readonly fxList: PixelfxInstance[] = [];
   private readonly motes: { x: number; y: number; vy: number; s: number; phase: number }[] = [];
+  private readonly skyStars: { x: number; y: number; s: number; phase: number; gold: boolean }[] = [];
+  private readonly burstSparks: BurstSpark[] = [];
 
+  private bgImgProbe: HTMLImageElement | null = null;
+  private bgReady = false;
   private classId: ClassId = "prism_knight";
   private gender: HeroGender = "male";
   private previewMode: CreatePreviewSkillMode = "idle";
   private previewTimer = 0;
+  private switchBurstTimer = 0;
   private firedCues = new Set<number>();
   private animT = 0;
   private rafId = 0;
@@ -192,14 +250,45 @@ class MockupTempleStageRenderer {
     this.fxLightU32 = new Uint32Array(this.fxLightImg.data.buffer);
     this.fxFrame = createFrame(200, 112, 0, 0);
 
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 36; i++) {
       this.motes.push({
-        x: 78 + ((i * 23) % 84),
-        y: 8 + ((i * 19) % 72),
-        vy: -12 - (i % 5) * 3,
+        x: 112 + ((i * 23) % 72),
+        y: 12 + ((i * 19) % 82),
+        vy: -13 - (i % 5) * 3.5,
         s: i % 5 === 0 ? 2 : 1,
         phase: (i * 0.7) % (Math.PI * 2),
       });
+    }
+
+    for (let i = 0; i < 42; i++) {
+      this.skyStars.push({
+        x: 8 + ((i * 53 + 11) % (this.bw - 24)),
+        y: 4 + ((i * 29 + 7) % 62),
+        s: i % 8 === 0 ? 2 : 1,
+        phase: (i * 0.93) % (Math.PI * 2),
+        gold: i % 5 === 0,
+      });
+    }
+
+    for (let i = 0; i < 18; i++) {
+      this.burstSparks.push({
+        active: false,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        age: 0,
+        life: 0.4,
+        color: "#ffffff",
+      });
+    }
+
+    if (typeof Image !== "undefined") {
+      this.bgImgProbe = new Image();
+      this.bgImgProbe.onload = () => {
+        this.bgReady = this.bgImgProbe !== null && this.bgImgProbe.naturalWidth > 0;
+      };
+      this.bgImgProbe.src = "./ui/class_select_bg.png";
     }
   }
 
@@ -211,10 +300,33 @@ class MockupTempleStageRenderer {
     const changed = this.classId !== classId;
     this.classId = classId;
     this.gender = gender;
+    if (changed) {
+      this.triggerSwitchBurst();
+    }
     if (changed && this.previewMode !== "idle") {
       this.triggerSkillPreview(this.previewMode);
     } else {
       this.renderFrame();
+    }
+  }
+
+  triggerSwitchBurst(): void {
+    if (prefersReducedMotion()) return;
+    this.switchBurstTimer = 0.42;
+    const ped = this.getPedestalCenter();
+    const colors = ["#ffffff", "#8ff7ff", "#38e8ff", "#ffe066"];
+    for (let i = 0; i < this.burstSparks.length; i++) {
+      const sp = this.burstSparks[i];
+      const angle = (i / this.burstSparks.length) * Math.PI * 2 + (i % 3) * 0.14;
+      const speed = 34 + (i % 4) * 14;
+      sp.active = true;
+      sp.x = ped.x;
+      sp.y = ped.y - 12;
+      sp.vx = Math.cos(angle) * speed;
+      sp.vy = Math.sin(angle) * speed * 0.55 - 12;
+      sp.age = 0;
+      sp.life = 0.28 + (i % 3) * 0.07;
+      sp.color = colors[i % colors.length];
     }
   }
 
@@ -236,8 +348,10 @@ class MockupTempleStageRenderer {
       if (!this.running) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastNow) / 1000));
       this.lastNow = now;
-      this.step(dt);
-      this.renderFrame();
+      if (typeof document === "undefined" || !document.hidden) {
+        this.step(dt);
+        this.renderFrame();
+      }
       this.rafId = requestAnimationFrame(loop);
     };
     this.renderFrame();
@@ -252,16 +366,47 @@ class MockupTempleStageRenderer {
     }
   }
 
+  private isCompactOrMobileStage(): boolean {
+    if (typeof window !== "undefined" && (window.innerWidth <= 960 || window.innerHeight <= 540)) {
+      return true;
+    }
+    const rect = this.canvas.getBoundingClientRect?.();
+    return Boolean(rect && rect.width > 0 && rect.height > 0 && rect.height > rect.width * 0.72);
+  }
+
+  private getPedestalCenter(): { x: number; y: number } {
+    // Stage covers left/center arena (left: 0, width: 77.5%) on desktop 16:9,
+    // or full compact mobile box on landscape/portrait viewports.
+    if (this.isCompactOrMobileStage()) {
+      return { x: Math.round(this.bw * 0.5), y: Math.round(this.bh * 0.79) };
+    }
+    return { x: Math.round(this.bw * 0.642), y: Math.round(this.bh * 0.805) };
+  }
+
   private spawnCue(modId: string, opts: Record<string, unknown>): void {
     const mod = PIXELFX_MODS[modId];
     if (mod) this.fxList.push(createFx(mod, opts));
   }
 
   private step(dt: number): void {
+    if (prefersReducedMotion()) return;
     this.animT += dt;
     for (const m of this.motes) {
       m.y += m.vy * dt;
-      if (m.y < 6) m.y = 78;
+      if (m.y < 6) m.y = 92;
+    }
+    if (this.switchBurstTimer > 0) {
+      this.switchBurstTimer = Math.max(0, this.switchBurstTimer - dt);
+      for (const sp of this.burstSparks) {
+        if (!sp.active) continue;
+        sp.age += dt;
+        if (sp.age >= sp.life) {
+          sp.active = false;
+          continue;
+        }
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+      }
     }
     if (this.previewTimer > 0) {
       const elapsed = 2.6 - this.previewTimer;
@@ -299,28 +444,163 @@ class MockupTempleStageRenderer {
     }
   }
 
+  private drawFallbackNightSky(c: CanvasRenderingContext2D, pedX: number, pedY: number): void {
+    c.fillStyle = "#080b1d";
+    c.fillRect(0, 0, this.bw, this.bh);
+    c.fillStyle = "#0e1530";
+    c.fillRect(0, Math.round(this.bh * 0.25), this.bw, Math.round(this.bh * 0.35));
+    c.fillStyle = "#162040";
+    c.fillRect(0, Math.round(this.bh * 0.55), this.bw, Math.round(this.bh * 0.45));
+
+    // Distant jagged mountains
+    c.fillStyle = "#11172f";
+    for (let x = 0; x < this.bw; x += 4) {
+      const mh = Math.round(18 + Math.sin(x * 0.05) * 8 + Math.cos(x * 0.11) * 5);
+      c.fillRect(x, Math.round(this.bh * 0.62) - mh, 4, mh + 18);
+    }
+
+    // Glowing cyan pedestal silhouette
+    c.fillStyle = "#082338";
+    c.fillRect(pedX - 50, pedY - 5, 100, 16);
+    c.fillStyle = "#0e4d6c";
+    c.fillRect(pedX - 42, pedY - 8, 84, 11);
+    c.fillStyle = "#22a8cc";
+    c.fillRect(pedX - 34, pedY - 8, 68, 7);
+    c.fillStyle = "#88faff";
+    c.fillRect(pedX - 24, pedY - 7, 48, 4);
+    c.fillStyle = "rgba(88, 236, 255, 0.14)";
+    c.fillRect(pedX - 34, 8, 68, pedY - 12);
+    c.fillStyle = "rgba(180, 252, 255, 0.10)";
+    c.fillRect(pedX - 20, 4, 40, pedY - 8);
+  }
+
+  private drawConstellationsAndStars(c: CanvasRenderingContext2D, reduced: boolean): void {
+    // Twinkling stars
+    for (const st of this.skyStars) {
+      const tw = reduced ? 0.65 : 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.animT * 3.1 + st.phase));
+      if (tw < 0.28) continue;
+      c.save();
+      c.globalAlpha = tw;
+      c.fillStyle = st.gold ? "#ffe89e" : "#d6f6ff";
+      c.fillRect(st.x, st.y, st.s, st.s);
+      c.restore();
+    }
+
+    // Left & right constellation lines + twinkling anchor nodes
+    const drawChain = (pts: ReadonlyArray<readonly [number, number]>, phaseOffset: number) => {
+      c.save();
+      const pulse = reduced ? 0.38 : 0.24 + 0.22 * Math.sin(this.animT * 1.9 + phaseOffset);
+      c.strokeStyle = `rgba(140, 224, 255, ${pulse.toFixed(2)})`;
+      c.lineWidth = 1;
+      c.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const px = Math.round(pts[i][0] * this.bw) + 0.5;
+        const py = Math.round(pts[i][1] * this.bh) + 0.5;
+        if (i === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      }
+      c.stroke();
+      for (let i = 0; i < pts.length; i++) {
+        const px = Math.round(pts[i][0] * this.bw);
+        const py = Math.round(pts[i][1] * this.bh);
+        const starGlow = reduced ? 0.85 : 0.55 + 0.45 * Math.sin(this.animT * 3.4 + i + phaseOffset);
+        c.globalAlpha = starGlow;
+        c.fillStyle = "#ffffff";
+        c.fillRect(px - 1, py - 1, 2, 2);
+      }
+      c.restore();
+    };
+    drawChain(CONSTELLATION_LEFT, 0);
+    drawChain(CONSTELLATION_RIGHT, 1.7);
+  }
+
+  private drawRotatingPedestalRing(c: CanvasRenderingContext2D, cx: number, cy: number, reduced: boolean): void {
+    const rx = 44;
+    const ry = 13;
+    const runeCount = 10;
+    const rot = reduced ? 0 : this.animT * 0.45;
+    const breath = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(this.animT * 2.6);
+
+    c.save();
+    // Soft cyan pedestal ground pulse
+    c.globalAlpha = 0.14 + breath * 0.12;
+    c.fillStyle = "#48f0ff";
+    c.fillRect(cx - 34, cy - 5, 68, 8);
+
+    // 10 revolving pixel rune markers on the elliptical ring
+    for (let i = 0; i < runeCount; i++) {
+      const a = rot + (i / runeCount) * Math.PI * 2;
+      const gx = Math.round(cx + Math.cos(a) * rx);
+      const gy = Math.round(cy + Math.sin(a) * ry);
+      const depthAlpha = 0.42 + 0.52 * ((Math.sin(a) + 1) * 0.5);
+      c.globalAlpha = depthAlpha;
+      c.fillStyle = i % 2 === 0 ? "#8cf8ff" : "#ffffff";
+      c.fillRect(gx - 1, gy - 1, 3, 2);
+    }
+    c.restore();
+  }
+
   renderFrame(): void {
     const c = this.bufCtx;
     const w = this.bw;
     const h = this.bh;
+    const reduced = prefersReducedMotion();
+    const ped = this.getPedestalCenter();
+    const cx = ped.x;
+    const cy = ped.y;
 
-    // Transparent stage layer: let authentic upscaled class_select_bg.png show through!
-    c.clearRect(0, 0, w, h);
+    if (!this.bgReady || this.isCompactOrMobileStage()) {
+      this.drawFallbackNightSky(c, cx, cy);
+    } else {
+      c.clearRect(0, 0, w, h);
+    }
 
-    const cx = 120;
-    const cy = 152;
+    // 1. Twinkling sky constellations
+    this.drawConstellationsAndStars(c, reduced);
 
-    // Floating cyan pixel sparkles over the glowing rune pedestal
+    // 2. Slow-rotating cyan pedestal rune ring
+    this.drawRotatingPedestalRing(c, cx, cy, reduced);
+
+    // 3. Rising cyan pixel sparkles inside pedestal light cylinder
     for (const m of this.motes) {
-      const tw = Math.sin(this.animT * 4 + m.phase);
+      const tw = reduced ? 0.4 : Math.sin(this.animT * 4 + m.phase);
       if (tw > -0.25) {
         c.fillStyle = tw > 0.5 ? "#ffffff" : "#6cf3ff";
-        c.fillRect(Math.round(m.x), Math.round(m.y + 32), m.s, m.s);
+        const mx = Math.round(cx - 36 + ((m.x - 112) / 72) * 72);
+        const my = Math.round((m.y / 96) * (cy - 10));
+        c.fillRect(mx, my, m.s, m.s);
       }
     }
 
-    // Live animated Hero sprite + VFX standing directly on the pedestal
-    const walkFrame = Math.floor(this.animT * 4) % 4;
+    // 4. Class-switch cyan-white flash burst & shockwave
+    if (this.switchBurstTimer > 0 && !reduced) {
+      const t = 1 - this.switchBurstTimer / 0.42;
+      const alpha = Math.max(0, 1 - t);
+      c.save();
+      c.globalAlpha = alpha * 0.46;
+      c.fillStyle = "#d9ffff";
+      const beamW = Math.round(46 * (1 - t * 0.5));
+      c.fillRect(cx - Math.round(beamW / 2), 6, beamW, cy - 4);
+      // Expanding isometric shockwave ring
+      const waveRx = Math.round(14 + t * 44);
+      const waveRy = Math.round(5 + t * 14);
+      c.globalAlpha = alpha * 0.88;
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.ellipse(cx, cy, waveRx, waveRy, 0, 0, Math.PI * 2);
+      c.stroke();
+      for (const sp of this.burstSparks) {
+        if (!sp.active) continue;
+        c.globalAlpha = Math.max(0, 1 - sp.age / sp.life);
+        c.fillStyle = sp.color;
+        c.fillRect(Math.round(sp.x), Math.round(sp.y), 2, 2);
+      }
+      c.restore();
+    }
+
+    // 5. Live animated Hero sprite standing on the cyan rune pedestal
+    const walkFrame = reduced ? 0 : Math.floor(this.animT * 4) % 4;
     const isPreviewing = this.previewMode !== "idle" && this.previewTimer > 0;
     const prog = isPreviewing ? ((2.6 - this.previewTimer) * 1.4) % 1 : 0;
     const atkKind: HeroAttackKind = this.previewMode === "Q" ? "storm" : "cast_ult";
@@ -335,7 +615,7 @@ class MockupTempleStageRenderer {
         },
         x: cx,
         y: cy,
-        rigScale: 1.55,
+        rigScale: 1.5,
         drawScale: 1,
         walkFrame,
         facing: -1,
@@ -354,12 +634,12 @@ class MockupTempleStageRenderer {
       for (const fx of this.fxList) fx.draw(this.fxFrame, "front");
       this.fxColorU32.set(this.fxFrame.color);
       this.fxColorCtx.putImageData(this.fxColorImg, 0, 0);
-      c.drawImage(this.fxColorCanvas, cx - 100, 0);
+      c.drawImage(this.fxColorCanvas, cx - 100, Math.max(0, cy - 86));
       this.fxLightU32.set(this.fxFrame.light);
       this.fxLightCtx.putImageData(this.fxLightImg, 0, 0);
       c.save();
       c.globalCompositeOperation = "lighter";
-      c.drawImage(this.fxLightCanvas, cx - 100, 0);
+      c.drawImage(this.fxLightCanvas, cx - 100, Math.max(0, cy - 86));
       c.restore();
     }
 
@@ -525,6 +805,14 @@ export class ClassSelectUI {
   private createScene: MockupTempleStageRenderer | null = null;
   private nameCoordinator: NameCheckCoordinator | null = null;
   private createRailEl: HTMLElement | null = null;
+  private railPrevBtn: HTMLButtonElement | null = null;
+  private railNextBtn: HTMLButtonElement | null = null;
+  private skillPopoverEl: HTMLElement | null = null;
+  private activeSkillSlot: SkillSlotKey | null = null;
+  private footerServerEl: HTMLElement | null = null;
+  private footerVersionEl: HTMLElement | null = null;
+  private statAnimRaf = 0;
+  private statCurrent = { hp: 115, st: 100, atk: 11, spd: 92 };
   private createNameInput: HTMLInputElement | null = null;
   private createNameCounter: HTMLElement | null = null;
   private createNameStatus: HTMLElement | null = null;
@@ -613,6 +901,289 @@ export class ClassSelectUI {
     this.onboardingDeps = deps;
   }
 
+  private _ensureAnimatedStatBars(): void {
+    const table = document.getElementById("create-stat-table");
+    if (!table) return;
+    const rows = Array.from(table.querySelectorAll<HTMLElement>(".ob-stat-row"));
+    const specs: ReadonlyArray<{ key: string; id: string; max: number; color: string }> = [
+      { key: "hp", id: "create-stat-bar-hp", max: 130, color: "#e65c6b" },
+      { key: "st", id: "create-stat-bar-st", max: 110, color: "#58bdf8" },
+      { key: "atk", id: "create-stat-bar-atk", max: 15, color: "#f5b038" },
+      { key: "spd", id: "create-stat-bar-spd", max: 120, color: "#44ee88" },
+    ];
+    rows.forEach((row, idx) => {
+      const spec = specs[idx];
+      if (!spec || row.querySelector(`#${spec.id}`)) return;
+      const track = document.createElement("div");
+      track.className = "ob-stat-bar-track";
+      track.setAttribute("aria-hidden", "true");
+      const fill = document.createElement("div");
+      fill.id = spec.id;
+      fill.className = "ob-stat-bar-fill";
+      fill.style.background = spec.color;
+      track.appendChild(fill);
+      row.appendChild(track);
+    });
+  }
+
+  private _ensureRailNavControls(): void {
+    if (!this.createRailEl) return;
+    this.createRailEl.classList.add("ob-card-rail");
+    const mainCol = this.createRailEl.parentElement;
+    if (!mainCol) return;
+
+    if (!document.getElementById("btn-create-rail-prev")) {
+      const prevBtn = document.createElement("button");
+      prevBtn.id = "btn-create-rail-prev";
+      prevBtn.type = "button";
+      prevBtn.className = "px-btn sm mockup-dark-btn ob-rail-arrow ob-rail-prev";
+      prevBtn.setAttribute("aria-label", "Xem lớp nhân vật trước");
+      prevBtn.textContent = "◀";
+      prevBtn.addEventListener("click", () => {
+        sfx.playUiClick();
+        this._scrollRailBy(-1);
+      });
+      mainCol.appendChild(prevBtn);
+      this.railPrevBtn = prevBtn;
+    } else {
+      this.railPrevBtn = document.getElementById("btn-create-rail-prev") as HTMLButtonElement;
+    }
+
+    if (!document.getElementById("btn-create-rail-next")) {
+      const nextBtn = document.createElement("button");
+      nextBtn.id = "btn-create-rail-next";
+      nextBtn.type = "button";
+      nextBtn.className = "px-btn sm mockup-dark-btn ob-rail-arrow ob-rail-next";
+      nextBtn.setAttribute("aria-label", "Xem lớp nhân vật tiếp theo (Xạ Thủ Tinh Linh)");
+      nextBtn.textContent = "▶";
+      nextBtn.addEventListener("click", () => {
+        sfx.playUiClick();
+        this._scrollRailBy(1);
+      });
+      mainCol.appendChild(nextBtn);
+      this.railNextBtn = nextBtn;
+    } else {
+      this.railNextBtn = document.getElementById("btn-create-rail-next") as HTMLButtonElement;
+    }
+
+    this.createRailEl.addEventListener(
+      "wheel",
+      (ev: WheelEvent) => {
+        if (!this.createRailEl) return;
+        if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+          this.createRailEl.scrollLeft += ev.deltaY;
+          ev.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+    this.createRailEl.addEventListener("scroll", () => this._syncRailArrows());
+  }
+
+  private _scrollRailBy(dir: -1 | 1): void {
+    if (!this.createRailEl) return;
+    const step = Math.max(120, Math.round(this.createRailEl.clientWidth * 0.45));
+    this.createRailEl.scrollBy({ left: dir * step, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }
+
+  private _syncRailArrows(): void {
+    if (!this.createRailEl) return;
+    const maxScroll = Math.max(0, this.createRailEl.scrollWidth - this.createRailEl.clientWidth);
+    const sl = this.createRailEl.scrollLeft;
+    if (this.railPrevBtn) {
+      this.railPrevBtn.disabled = sl <= 2;
+      this.railPrevBtn.classList.toggle("is-edge", sl <= 2);
+    }
+    if (this.railNextBtn) {
+      this.railNextBtn.disabled = sl >= maxScroll - 2;
+      this.railNextBtn.classList.toggle("is-edge", sl >= maxScroll - 2);
+    }
+  }
+
+  private _ensureSkillPopover(): void {
+    if (document.getElementById("create-skill-popover")) {
+      this.skillPopoverEl = document.getElementById("create-skill-popover");
+      return;
+    }
+    const pop = document.createElement("div");
+    pop.id = "create-skill-popover";
+    pop.className = "ob-skill-popover hidden";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-live", "polite");
+    pop.innerHTML = `
+      <div class="ob-skill-pop-hdr">
+        <span class="ob-skill-pop-title"></span>
+        <span class="ob-skill-pop-key"></span>
+        <button type="button" class="ob-skill-pop-close" aria-label="Đóng chi tiết kỹ năng">✕</button>
+      </div>
+      <p class="ob-skill-pop-desc"></p>
+    `;
+    pop.querySelector(".ob-skill-pop-close")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._hideSkillPopover();
+    });
+    this.createShell.appendChild(pop);
+    this.skillPopoverEl = pop;
+  }
+
+  private _ensureFooter(): void {
+    if (document.getElementById("create-footer")) {
+      this.footerServerEl = document.getElementById("create-footer-server");
+      this.footerVersionEl = document.getElementById("create-footer-version");
+      return;
+    }
+    const footer = document.createElement("footer");
+    footer.id = "create-footer";
+    footer.className = "ob-create-footer";
+    footer.innerHTML = `
+      <div class="ob-create-footer-left">
+        <span id="create-footer-server" class="ob-create-footer-line">Máy chủ: Aethel-16</span>
+        <span class="ob-create-footer-ver">Phiên bản v${escapeHtml(APP_VERSION)}</span>
+      </div>
+      <div id="create-footer-version" class="ob-create-footer-right">Phiên bản v${escapeHtml(APP_VERSION)}</div>
+    `;
+    this.createShell.appendChild(footer);
+    this.footerServerEl = document.getElementById("create-footer-server");
+    this.footerVersionEl = document.getElementById("create-footer-version");
+  }
+
+  private _syncFooterMeta(): void {
+    const serverId = this.onboardingDeps?.sessionStore.getSelectedServerId();
+    const servers = getDefaultServers();
+    const matched = servers.find((s) => s.id === serverId) ?? servers[0];
+    const serverName = matched?.name ?? VI.login.defaultServerName;
+    if (this.footerServerEl) {
+      this.footerServerEl.textContent = `Máy chủ: ${serverName}`;
+    }
+    if (this.footerVersionEl) {
+      this.footerVersionEl.textContent = `${VI.login.versionPrefix} v${APP_VERSION}`;
+    }
+  }
+
+  private _showSkillPopover(slot: SkillSlotKey, anchorEl: HTMLElement): void {
+    this._ensureSkillPopover();
+    if (!this.skillPopoverEl) return;
+    const cls = CLASSES.find((c) => c.id === this.selectedId) ?? CLASSES[0];
+    const mobile = isMobileCreateContext();
+
+    const skillData: Record<SkillSlotKey, { name: string; desc: string; keyPc: string; keyMob: string }> = {
+      lmb: {
+        name: cls.skills.lmb.name,
+        desc: cls.skills.lmb.desc,
+        keyPc: "LMB",
+        keyMob: "CHẠM ĐÁNH",
+      },
+      charge: {
+        name: cls.skills.charge.name.replace(/\s*\(Giữ LMB\)\s*/i, ""),
+        desc: cls.skills.charge.desc,
+        keyPc: "GIỮ LMB",
+        keyMob: "GIỮ ĐÁNH",
+      },
+      e: {
+        name: cls.skills.skill.name.replace(/\s*\(E \/ RMB\)\s*/i, ""),
+        desc: cls.skills.skill.desc,
+        keyPc: "[E] / RMB",
+        keyMob: "NÚT [E]",
+      },
+      q: {
+        name: cls.skills.ult.name.replace(/\s*\(Q\)\s*/i, ""),
+        desc: cls.skills.ult.desc,
+        keyPc: "[Q]",
+        keyMob: "NÚT [Q]",
+      },
+    };
+    const info = skillData[slot];
+    const titleEl = this.skillPopoverEl.querySelector(".ob-skill-pop-title");
+    const keyEl = this.skillPopoverEl.querySelector(".ob-skill-pop-key");
+    const descEl = this.skillPopoverEl.querySelector(".ob-skill-pop-desc");
+    if (titleEl) titleEl.textContent = info.name;
+    if (keyEl) keyEl.textContent = mobile ? info.keyMob : info.keyPc;
+    if (descEl) descEl.textContent = info.desc;
+
+    this.activeSkillSlot = slot;
+    this.skillPopoverEl.classList.remove("hidden");
+
+    const shellRect = this.createShell.getBoundingClientRect();
+    const anchorRect = anchorEl.getBoundingClientRect();
+    if (shellRect.width > 0 && anchorRect.width > 0) {
+      const popW = Math.min(280, Math.max(210, shellRect.width - 20));
+      this.skillPopoverEl.style.width = `${popW}px`;
+      const popRect = this.skillPopoverEl.getBoundingClientRect();
+      const popH = popRect.height || 96;
+
+      let left = anchorRect.left - shellRect.left - popW - 8;
+      if (left < 10) {
+        left = Math.max(10, Math.min(shellRect.width - popW - 10, anchorRect.left - shellRect.left + anchorRect.width / 2 - popW / 2));
+      }
+      let top = anchorRect.top - shellRect.top - 6;
+      if (mobile && shellRect.width < 600) {
+        top = Math.max(10, anchorRect.top - shellRect.top - popH - 8);
+      }
+      top = Math.max(10, Math.min(shellRect.height - popH - 10, top));
+      this.skillPopoverEl.style.left = `${Math.round(left)}px`;
+      this.skillPopoverEl.style.top = `${Math.round(top)}px`;
+    }
+  }
+
+  private _hideSkillPopover(): void {
+    this.activeSkillSlot = null;
+    this.skillPopoverEl?.classList.add("hidden");
+  }
+
+  private _animateStatsTo(target: { hp: number; st: number; atk: number; spd: number }): void {
+    const elHp = document.getElementById("create-stat-hp");
+    const elSt = document.getElementById("create-stat-st");
+    const elAtk = document.getElementById("create-stat-atk");
+    const elSpd = document.getElementById("create-stat-spd");
+
+    const applyBarWidths = (cur: { hp: number; st: number; atk: number; spd: number }) => {
+      if (elHp) elHp.textContent = String(Math.round(cur.hp));
+      if (elSt) elSt.textContent = String(Math.round(cur.st));
+      if (elAtk) elAtk.textContent = String(Math.round(cur.atk));
+      if (elSpd) elSpd.textContent = String(Math.round(cur.spd));
+      const setBar = (id: string, val: number, max: number) => {
+        const el = document.getElementById(id);
+        if (el) el.style.width = `${Math.max(8, Math.min(100, Math.round((val / max) * 100)))}%`;
+      };
+      setBar("create-stat-bar-hp", cur.hp, 130);
+      setBar("create-stat-bar-st", cur.st, 110);
+      setBar("create-stat-bar-atk", cur.atk, 15);
+      setBar("create-stat-bar-spd", cur.spd, 120);
+    };
+
+    if (this.statAnimRaf) {
+      cancelAnimationFrame(this.statAnimRaf);
+      this.statAnimRaf = 0;
+    }
+
+    if (prefersReducedMotion()) {
+      this.statCurrent = { ...target };
+      applyBarWidths(this.statCurrent);
+      return;
+    }
+
+    const from = { ...this.statCurrent };
+    const startAt = performance.now();
+    const duration = 220;
+    const step = (now: number) => {
+      const p = Math.min(1, (now - startAt) / duration);
+      const ease = 1 - (1 - p) * (1 - p);
+      this.statCurrent = {
+        hp: from.hp + (target.hp - from.hp) * ease,
+        st: from.st + (target.st - from.st) * ease,
+        atk: from.atk + (target.atk - from.atk) * ease,
+        spd: from.spd + (target.spd - from.spd) * ease,
+      };
+      applyBarWidths(this.statCurrent);
+      if (p < 1) {
+        this.statAnimRaf = requestAnimationFrame(step);
+      } else {
+        this.statAnimRaf = 0;
+      }
+    };
+    this.statAnimRaf = requestAnimationFrame(step);
+  }
+
   private _initCreateShell(): void {
     this.createRailEl = document.getElementById("create-class-rail");
     this.createNameInput = document.getElementById("create-name-input") as HTMLInputElement | null;
@@ -636,6 +1207,11 @@ export class ClassSelectUI {
       this.createScene = new MockupTempleStageRenderer(stageCanvas, (mode) => this._syncPreviewButtons(mode));
     }
 
+    this._ensureAnimatedStatBars();
+    this._ensureRailNavControls();
+    this._ensureSkillPopover();
+    this._ensureFooter();
+
     onCodixelReady(() => {
       this._paintSkillIcons();
     });
@@ -655,10 +1231,37 @@ export class ClassSelectUI {
     });
 
     document.querySelectorAll<HTMLButtonElement>(".ob-skill-well[data-skill-slot]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      const slot = (btn.dataset.skillSlot as SkillSlotKey | undefined) ?? "lmb";
+      btn.addEventListener("pointerenter", () => {
+        if (!isMobileCreateContext()) {
+          sfx.playUiHover();
+          this._showSkillPopover(slot, btn);
+        }
+      });
+      btn.addEventListener("focusin", () => {
+        if (!isMobileCreateContext()) {
+          this._showSkillPopover(slot, btn);
+        }
+      });
+      btn.addEventListener("pointerleave", () => {
+        if (!isMobileCreateContext()) {
+          this._hideSkillPopover();
+        }
+      });
+      btn.addEventListener("focusout", () => {
+        if (!isMobileCreateContext()) {
+          this._hideSkillPopover();
+        }
+      });
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
         sfx.playUiClick();
-        const slot = btn.dataset.skillSlot;
         document.querySelectorAll(".ob-skill-well").forEach((b) => b.classList.toggle("active", b === btn));
+        if (isMobileCreateContext() && this.activeSkillSlot === slot && !this.skillPopoverEl?.classList.contains("hidden")) {
+          this._hideSkillPopover();
+        } else {
+          this._showSkillPopover(slot, btn);
+        }
         if (slot === "e") {
           this.createScene?.triggerSkillPreview("E");
         } else if (slot === "q" || slot === "charge") {
@@ -667,6 +1270,31 @@ export class ClassSelectUI {
           this.createScene?.triggerSkillPreview("idle");
         }
       });
+    });
+
+    this.createShell.addEventListener("click", (ev) => {
+      const target = ev.target as HTMLElement | null;
+      if (target && !target.closest(".ob-skill-well") && !target.closest("#create-skill-popover")) {
+        this._hideSkillPopover();
+      }
+    });
+
+    window.addEventListener("keydown", (ev: KeyboardEvent) => {
+      if (this.root.classList.contains("hidden") || !isOnboardingEnabled()) return;
+      if (document.activeElement instanceof HTMLInputElement) return;
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+        if (this.activeMode === "oneTimeName" || this.createSubmitting) return;
+        const idx = CLASSES.findIndex((c) => c.id === this.selectedId);
+        if (idx < 0) return;
+        const nextIdx = ev.key === "ArrowRight" ? Math.min(CLASSES.length - 1, idx + 1) : Math.max(0, idx - 1);
+        if (nextIdx !== idx) {
+          ev.preventDefault();
+          sfx.playUiClick();
+          this.selectClass(CLASSES[nextIdx].id);
+        }
+      } else if (ev.key === "Escape" && this.skillPopoverEl && !this.skillPopoverEl.classList.contains("hidden")) {
+        this._hideSkillPopover();
+      }
     });
 
     this.nameCoordinator = new NameCheckCoordinator({
@@ -797,10 +1425,11 @@ export class ClassSelectUI {
   private _buildCreateRail(): void {
     if (!this.createRailEl) return;
     this.createRailEl.innerHTML = "";
+    this.createRailEl.classList.add("ob-card-rail");
     for (const cls of CLASSES) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "ob-hex-btn";
+      btn.className = "ob-hex-btn ob-class-card";
       btn.dataset.classId = cls.id;
       btn.style.setProperty("--cls-accent", cls.accent);
 
@@ -833,6 +1462,7 @@ export class ClassSelectUI {
       });
       this.createRailEl.appendChild(btn);
     }
+    this._syncRailArrows();
   }
 
   private _setGender(gender: HeroGender): void {
@@ -918,14 +1548,12 @@ export class ClassSelectUI {
     const starterWpnId = STARTER_WEAPON_BY_CLASS[cls.id];
     const wpnName = (starterWpnId && ITEMS[starterWpnId]?.name) || cls.weaponType;
 
-    const elStatHp = document.getElementById("create-stat-hp");
-    const elStatSt = document.getElementById("create-stat-st");
-    const elStatAtk = document.getElementById("create-stat-atk");
-    const elStatSpd = document.getElementById("create-stat-spd");
-    if (elStatHp) elStatHp.textContent = String(cls.baseStats.hp);
-    if (elStatSt) elStatSt.textContent = "100";
-    if (elStatAtk) elStatAtk.textContent = String(cls.baseStats.atk);
-    if (elStatSpd) elStatSpd.textContent = String(cls.baseStats.spd);
+    this._animateStatsTo({
+      hp: cls.baseStats.hp,
+      st: 100,
+      atk: cls.baseStats.atk,
+      spd: cls.baseStats.spd,
+    });
 
     const elName = document.getElementById("create-cls-name");
     const elVn = document.getElementById("create-cls-vn");
@@ -960,12 +1588,29 @@ export class ClassSelectUI {
 
     this._paintSkillIcons();
 
+    if (this.activeSkillSlot && this.skillPopoverEl && !this.skillPopoverEl.classList.contains("hidden")) {
+      const activeBtn = document.querySelector<HTMLElement>(`.ob-skill-well[data-skill-slot="${this.activeSkillSlot}"]`);
+      if (activeBtn) this._showSkillPopover(this.activeSkillSlot, activeBtn);
+    }
+
     if (this.createRailEl) {
       for (const btn of Array.from(this.createRailEl.querySelectorAll<HTMLButtonElement>(".ob-hex-btn"))) {
         const active = btn.dataset.classId === cls.id;
         btn.classList.toggle("active", active);
         btn.disabled = this.activeMode === "oneTimeName" && !active;
+        if (active && typeof btn.scrollIntoView === "function") {
+          try {
+            btn.scrollIntoView({
+              behavior: prefersReducedMotion() ? "auto" : "smooth",
+              inline: "nearest",
+              block: "nearest",
+            });
+          } catch {
+            // Ignore minimal mock DOM scrollIntoView options
+          }
+        }
       }
+      this._syncRailArrows();
     }
     this.createScene?.setSelection(cls.id, this.selectedGender);
   }
@@ -975,6 +1620,7 @@ export class ClassSelectUI {
     sfx.unlock();
     if (this.activeMode === "switchClass") {
       sfx.playUiConfirm();
+      spawnGoldBurst(this.createConfirmBtn, 16);
       this.game.switchClassInTown(this.selectedId);
       return;
     }
@@ -982,6 +1628,7 @@ export class ClassSelectUI {
       sfx.playUiError();
       return;
     }
+    spawnGoldBurst(this.createConfirmBtn, 16);
     this._openCreateConfirmDialog();
   }
 
@@ -1409,6 +2056,9 @@ export class ClassSelectUI {
       this._setNameStatus("", "neutral");
     }
     this._syncConfirmButtonState();
+    this._syncFooterMeta();
+    this._hideSkillPopover();
+    this._syncRailArrows();
 
     this.createScene?.triggerSkillPreview("idle");
     this.createScene?.start();
@@ -1421,6 +2071,11 @@ export class ClassSelectUI {
     this.root.classList.add("hidden");
     this.createScene?.stop();
     this.nameCoordinator?.cancel();
+    this._hideSkillPopover();
+    if (this.statAnimRaf) {
+      cancelAnimationFrame(this.statAnimRaf);
+      this.statAnimRaf = 0;
+    }
     this.confirmModalEl?.classList.add("hidden");
   }
 
@@ -1470,7 +2125,6 @@ export class ClassSelectUI {
     const CYCLE_DUR = 2.4;
 
     for (const p of this.previews) {
-      // 1. Top-left crisp standing/running hero showcase portrait on multi-tier stone/prism pedestal
       const sc = p.spriteCtx;
       const sw = p.spriteCanvas.width;
       const sh = p.spriteCanvas.height;
@@ -1481,7 +2135,6 @@ export class ClassSelectUI {
       sc.fillRect(0, 0, sw, 36);
       sc.fillStyle = `${p.accent}22`;
       sc.fillRect(28, 12, 28, 40);
-      // Multi-tier stepped stone + prism pedestal
       sc.fillStyle = "#060710";
       sc.fillRect(11, 60, 62, 6);
       sc.fillStyle = "#191b33";
@@ -1509,7 +2162,6 @@ export class ClassSelectUI {
         time: this.animT,
       });
 
-      // 2. Live Fixed-Skill [Q] Stage Preview — ACTUAL HERO performing Fixed Class Skill [Q]!
       p.cycleT += dt;
       if (p.cycleT >= CYCLE_DUR) {
         p.cycleT -= CYCLE_DUR;
@@ -1523,9 +2175,7 @@ export class ClassSelectUI {
         }
       };
 
-      // Schedule class-specific Fixed Skill [Q] pixelfx cues continuously
       if (p.classId === "prism_knight") {
-        // Bão Kiếm Ánh Sáng [Q]: Hero channels & spins inside prism-storm cyclone!
         fireStep(0, 0.0, () => {
           this._spawnStageFx(p, "pixtel/overdrive-aura", { x: 84, y: 60, seed: 7 });
           this._spawnStageFx(p, "pixtel/prism-storm", { x: 84, y: 52, radius: 38, seed: 11 });
@@ -1537,7 +2187,6 @@ export class ClassSelectUI {
           this._spawnStageFx(p, "pixtel/prism-storm", { x: 84, y: 52, radius: 38, seed: 29 });
         });
       } else if (p.classId === "chroma_mage") {
-        // Mưa Thiên Thạch Thất Sắc [Q]: Mage levitates & summons cascading rainbow meteors!
         fireStep(0, 0.0, () => {
           this._spawnStageFx(p, "pixtel/overdrive-aura", { x: 42, y: 60, seed: 13 });
           this._spawnStageFx(p, "arcane/star-fall", { x: 108, y: 46, palette: PAL.candy, seed: 17 });
@@ -1554,7 +2203,6 @@ export class ClassSelectUI {
           this._spawnStageFx(p, "explosions/plasma-explosion", { x: 118, y: 58, palette: PAL.holy, seed: 43 });
         });
       } else if (p.classId === "bit_rogue") {
-        // Phân Thân Ảo Ảnh [Q]: Shadow-Split summon -> Blink-Pincer Hyper-Speed Twin Slashes (+100% ASPD & Crit!)
         fireStep(0, 0.0, () => {
           this._spawnStageFx(p, "spawn/poof", { x: 84, y: 58, palette: PAL.neon, stars: PAL.cyber, seed: 51 });
           this._spawnStageFx(p, "pixtel/sonic-wave", { x: 84, y: 52, palette: PAL.cyber, radius: 44, seed: 53 });
@@ -1580,7 +2228,6 @@ export class ClassSelectUI {
           this._spawnStageFx(p, "impacts/crit-hit", { x: 84, y: 50, palette: PAL.gold, seed: 79 });
         });
       } else if (p.classId === "chroma_ranger") {
-        // Chromatic Hunt [Q]: Quickstep + rapid wind/prism arrows striking crystal target!
         fireStep(0, 0.0, () => {
           this._spawnStageFx(p, "pixtel/overdrive-aura", { x: 42, y: 60, seed: 81 });
           this._spawnStageFx(p, "pixtel/sonic-wave", { x: 42, y: 54, palette: PAL.cyber, radius: 28, seed: 82 });
@@ -1596,7 +2243,6 @@ export class ClassSelectUI {
           this._spawnStageFx(p, "impacts/crit-hit", { x: 134, y: 50, palette: PAL.gold, seed: 91 });
         });
       } else {
-        // Drone Sắc Độ Quá Tải [Q]: Tinker commands orbiting Drone firing Chroma-Volt beams!
         fireStep(0, 0.0, () => {
           this._spawnStageFx(p, "pixtel/overdrive-aura", { x: 42, y: 60, seed: 71 });
           this._spawnStageFx(p, "lightning/zap-hit", { x: 134, y: 52, seed: 73 });
@@ -1618,7 +2264,6 @@ export class ClassSelectUI {
         if (p.fxList[i].done()) p.fxList.splice(i, 1);
       }
 
-      // Draw mini arena backdrop
       const ctx = p.fxCtx;
       const w = p.fxCanvas.width;
       const h = p.fxCanvas.height;
@@ -1628,20 +2273,16 @@ export class ClassSelectUI {
       ctx.fillRect(0, 56, w, h - 56);
       ctx.fillStyle = "#2b274c";
       ctx.fillRect(0, 56, w, 2);
-      // Subtle floor tiles
       ctx.fillStyle = "#221e3c";
       for (let gx = 8; gx < w; gx += 20) {
         ctx.fillRect(gx, 62, 10, 2);
         ctx.fillRect(gx - 6, 70, 10, 2);
       }
 
-      // Back VFX layer (behind hero)
       this._blitPreviewLayer(p, "back");
 
-      // Render ACTUAL Hero performing their Fixed Skill [Q]!
       const equip = getClassShowcaseEquipment(p.classId);
       if (p.classId === "prism_knight") {
-        // Glowing storm seal under Knight
         ctx.fillStyle = "rgba(75, 232, 255, 0.25)";
         ctx.fillRect(54, 62, 60, 5);
         ctx.fillStyle = "rgba(0,0,0,0.48)";
@@ -1663,7 +2304,6 @@ export class ClassSelectUI {
           buffActive: true,
         });
       } else if (p.classId === "chroma_mage") {
-        // Target impact rune pad on right
         ctx.fillStyle = "rgba(255, 102, 216, 0.22)";
         ctx.fillRect(92, 61, 56, 6);
         const lev = Math.round(Math.sin(this.animT * 6) * 2) - 2;
@@ -1686,11 +2326,9 @@ export class ClassSelectUI {
           buffActive: true,
         });
       } else if (p.classId === "bit_rogue") {
-        // Phân Thân Ảo Ảnh [Q]: Shadow-Split -> Hyper-speed Blink-Pincer Twin Slashes + Afterimages + Crit!
         const hitPulse = ct > 0.38 && ct < 2.15;
         this._drawCrystalTarget(ctx, 84, 58, this.animT, hitPulse);
 
-        // Determine dynamic blink phase (swaps Real Rogue & Phantom Clone across the crystal at 2x speed!)
         const splitU = Math.min(1, ct / 0.36);
         const swapped = ct >= 0.94 && ct < 1.44;
         const lunge = ct < 0.38 ? 0 : Math.sin(((ct - 0.38) * 3.8) * Math.PI) * 12;
@@ -1702,16 +2340,9 @@ export class ClassSelectUI {
         const cloneFacing: 1 | -1 = swapped ? 1 : -1;
 
         const atkKind: HeroAttackKind =
-          ct < 0.36
-            ? "cast_ult"
-            : ct < 0.94
-              ? "dual_cross_slash"
-              : ct < 1.44
-                ? "flurry_2"
-                : "spin";
-        const atkProg = (ct * 2.5) % 1; // +100% rapid attack rhythm!
+          ct < 0.36 ? "cast_ult" : ct < 0.94 ? "dual_cross_slash" : ct < 1.44 ? "flurry_2" : "spin";
+        const atkProg = (ct * 2.5) % 1;
 
-        // Neon speed-tether & dash streaks linking Real Rogue <-> Phantom Clone across target!
         if (ct >= 0.22) {
           ctx.save();
           ctx.strokeStyle = "#2ef2ff";
@@ -1727,7 +2358,6 @@ export class ClassSelectUI {
           ctx.lineTo(84, 38);
           ctx.lineTo(cloneX, 46);
           ctx.stroke();
-          // Rapid horizontal speed lines (+100% ASPD)
           for (let s = 0; s < 5; s++) {
             const sy = 36 + s * 6;
             const sx = 22 + ((Math.floor(this.animT * 190) + s * 29) % 116);
@@ -1737,7 +2367,6 @@ export class ClassSelectUI {
           ctx.restore();
         }
 
-        // 1. Overhead Shadow Echo Clone (3rd phantom striking from above during rapid flurry!)
         if (ct >= 0.42 && ct < 1.98) {
           ctx.save();
           ctx.globalAlpha = 0.42;
@@ -1759,7 +2388,6 @@ export class ClassSelectUI {
           ctx.restore();
         }
 
-        // 2. Blink Afterimage Trails (behind both Real Rogue and Main Clone)
         if (ct >= 0.42) {
           ctx.save();
           ctx.globalAlpha = 0.3;
@@ -1780,7 +2408,6 @@ export class ClassSelectUI {
           ctx.restore();
         }
 
-        // 3. Main Holographic Neon Phantom Clone (pincering opposite side in exact sync!)
         if (ct >= 0.14) {
           ctx.save();
           ctx.fillStyle = "rgba(46, 242, 255, 0.42)";
@@ -1806,7 +2433,6 @@ export class ClassSelectUI {
           ctx.restore();
         }
 
-        // 4. Real Bit Rogue
         ctx.fillStyle = "rgba(0,0,0,0.48)";
         ctx.fillRect(heroX - 9, 64, 18, 4);
         drawPixelfxHero(ctx, {
@@ -1825,7 +2451,6 @@ export class ClassSelectUI {
           buffActive: true,
         });
 
-        // 5. Crisp floating "+100% SPD · CRIT!" pixel sparks above crystal on impact beats
         if (hitPulse && Math.sin(this.animT * 22) > 0) {
           ctx.fillStyle = "#ffe066";
           ctx.fillRect(79, 26, 10, 2);
@@ -1834,7 +2459,6 @@ export class ClassSelectUI {
           ctx.fillRect(83, 26, 2, 2);
         }
       } else if (p.classId === "chroma_ranger") {
-        // Chroma Ranger firing shimmering emerald/gold arrows onto crystal target!
         const firing = Math.sin(this.animT * 9) > 0.1;
         this._drawCrystalTarget(ctx, 134, 54, this.animT, firing);
         ctx.fillStyle = "rgba(0,0,0,0.48)";
@@ -1855,7 +2479,6 @@ export class ClassSelectUI {
           time: this.animT,
           buffActive: true,
         });
-        // Animated flying arrow pixel sprite
         const arrowProg = (this.animT * 2.6) % 1;
         const ax = Math.round(54 + arrowProg * 76);
         const ay = 46;
@@ -1866,7 +2489,6 @@ export class ClassSelectUI {
         ctx.fillStyle = "#ffe066";
         ctx.fillRect(ax + 2, ay - 1, 2, 3);
       } else {
-        // Pixel Tinker + Orbiting Overload Drone firing live Chroma-Volt laser to target!
         const firing = Math.sin(this.animT * 10) > -0.15;
         this._drawCrystalTarget(ctx, 134, 54, this.animT, firing);
 
@@ -1889,7 +2511,6 @@ export class ClassSelectUI {
           buffActive: true,
         });
 
-        // Orbiting Overload Drone sprite + firing Chroma-Volt laser beam!
         const droneX = Math.round(68 + Math.cos(this.animT * 4.8) * 14);
         const droneY = Math.round(30 + Math.sin(this.animT * 4.8) * 6);
         if (firing) {
@@ -1908,7 +2529,6 @@ export class ClassSelectUI {
           ctx.stroke();
           ctx.restore();
         }
-        // Glow halo + actual compiled Overload Drone sprite
         ctx.fillStyle = "rgba(68, 238, 136, 0.35)";
         ctx.fillRect(droneX - 8, droneY - 8, 16, 16);
         if (sprites.summons?.drone?.right) {
@@ -1916,7 +2536,6 @@ export class ClassSelectUI {
         }
       }
 
-      // Front VFX + Additive Light layer (wraps over hero!)
       this._blitPreviewLayer(p, "front");
     }
   }

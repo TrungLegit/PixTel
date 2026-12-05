@@ -61,11 +61,28 @@ interface ResolvedReviewItem {
   sourceKind: string;
 }
 
+function isMobileTouchActive(): boolean {
+  if (typeof document !== "undefined") {
+    if (document.documentElement?.dataset?.inputMode === "mobile-touch") return true;
+    if (document.body?.classList?.contains?.("is-mobile-touch")) return true;
+    if (document.documentElement?.dataset?.inputMode === "desktop-mouse") return false;
+  }
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    try {
+      return window.matchMedia("(pointer: coarse)").matches && (window.innerWidth <= 960 || window.innerHeight <= 540);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 /**
  * Global Hover Item Review Frame:
- * Renders a 16-bit vintage parchment scroll framed with braided hemp rope
- * whenever hovering any item across Inventory, Equipment, Shop, Forge, Quests, or HUD Hotbar.
- * Features a live 72x72 pixelfx showcase pedestal for Rare/Epic/Legendary/+5 items.
+ * Renders a 16-bit carved bronze / vintage scroll plaque whenever hovering items
+ * across Inventory, Equipment, Shop, Forge, Quests, or HUD Hotbar.
+ * Features a live 72x72 pixelfx showcase pedestal, smart viewport edge-flipping,
+ * and color-coded stat delta comparison against currently equipped gear.
  */
 export class ItemReviewTooltip {
   private game: PixTelOpenWorldGame;
@@ -143,6 +160,10 @@ export class ItemReviewTooltip {
       }
 
       if (!target) return;
+      if (isMobileTouchActive() && target.closest("#modal-inventory")) {
+        this.hide();
+        return;
+      }
       this.lastMouseX = ev.clientX;
       this.lastMouseY = ev.clientY;
       if (target !== this.activeTargetEl) {
@@ -216,7 +237,7 @@ export class ItemReviewTooltip {
           return;
         }
         const target = raw?.closest("[data-review-uid], [data-review-def]") as HTMLElement | null;
-        if (!target || target.dataset.reviewSource === "hud") {
+        if (!target || target.dataset.reviewSource === "hud" || target.closest("#modal-inventory")) {
           if (this.activeTargetEl) this.hide();
           return;
         }
@@ -244,9 +265,12 @@ export class ItemReviewTooltip {
     this.liveFx = null;
     this.pedestalCanvas = null;
     this.pedestalCtx = null;
-    this.root.classList.remove("inv-mockup-tooltip");
+    this.root.classList.remove("inv-mockup-tooltip", "inv-bronze-tooltip");
+    this.root.removeAttribute("data-flip-x");
+    this.root.removeAttribute("data-flip-y");
     this.root.style.width = "";
     this.root.style.height = "";
+    this.root.style.maxHeight = "";
     this.root.classList.add("hidden");
     this.root.setAttribute("aria-hidden", "true");
     if (this.rafId) {
@@ -364,38 +388,49 @@ export class ItemReviewTooltip {
     if (def.category === "equipment") {
       const st = getItemEffectiveStats(inst);
       const diff = !isEquipped ? this.game.inv.compareWithEquipped(inst) : null;
-      const rows: [string, number, number | undefined, string][] = [
-        ["CÔNG (ATK)", st.atk, diff?.atk, ""],
-        ["PHÉP (MAG)", st.mag, diff?.mag, ""],
-        ["THỦ (DEF)", st.def, diff?.def, ""],
-        ["MÁU (HP)", st.maxHp, diff?.maxHp, ""],
-        ["TỐC ĐÁNH", st.aspdPct, diff?.aspdPct, "%"],
-        ["CHÍ MẠNG", st.crit, diff?.crit, "%"],
-        ["ST CHÍ MẠNG", st.critDmgPct, diff?.critDmgPct, "%"],
-        ["HÚT MÁU", st.lifestealPct, diff?.lifestealPct, "%"],
-        ["KHÁNG LỬA", st.fireResPct, diff?.fireResPct, "%"],
-        ["TỐC CHẠY", st.spd, diff?.spd, ""],
-        ["TỐC CHẠY %", st.moveSpeedPct, diff?.moveSpeedPct, "%"],
-        ["NGUYÊN TỐ", st.elementBonus, diff?.elementBonus, "%"],
-        ["THỂ LỰC", st.maxStamina, diff?.maxStamina, ""],
-        ["PHÁ GIÁP", st.poiseBreakPct, diff?.poiseBreakPct, "%"],
-        ["XUYÊN GIÁP", st.armorPenPct, diff?.armorPenPct, "%"],
-        ["ST ĐẠN", st.projDmgPct, diff?.projDmgPct, "%"],
-        ["TỐC ĐẠN", st.projSpeedPct, diff?.projSpeedPct, "%"],
-        ["TẦM BẮN", st.rangePct, diff?.rangePct, "%"],
-        ["GIẢM CD [E]", st.skillCdPct, diff?.skillCdPct, "%"],
+      const curEquipped = !isEquipped && def.slot ? this.game.inv.equipment[def.slot] : undefined;
+      const curEquippedDef = curEquipped ? ITEMS[curEquipped.defId] : undefined;
+      const compareBannerHtml = !isEquipped && def.slot
+        ? `<div class="review-compare-banner">${
+            curEquippedDef
+              ? `So với đang mặc: <b>${curEquippedDef.name}${curEquipped!.enhanceLevel > 0 ? ` +${curEquipped!.enhanceLevel}` : ""}</b>`
+              : `Ô ${SLOT_LABELS[def.slot]} đang trống (+Toàn bộ chỉ số)`
+          }</div>`
+        : "";
+      // [label, val, diffVal, unit, deltaTag, lowerIsBetter]
+      const rows: [string, number, number | undefined, string, string, boolean?][] = [
+        ["ATK (STR)", st.atk, diff?.atk, "", "STR"],
+        ["MAG (INT)", st.mag, diff?.mag, "", "INT"],
+        ["DEF", st.def, diff?.def, "", "DEF"],
+        ["HP (VIT)", st.maxHp, diff?.maxHp, "", "VIT"],
+        ["SPD (AGI)", st.spd, diff?.spd, "", "AGI"],
+        ["TỐC ĐÁNH", st.aspdPct, diff?.aspdPct, "%", "ASPD"],
+        ["CHÍ MẠNG", st.crit, diff?.crit, "%", "CRIT"],
+        ["ST CHÍ MẠNG", st.critDmgPct, diff?.critDmgPct, "%", "CRIT DMG"],
+        ["HÚT MÁU", st.lifestealPct, diff?.lifestealPct, "%", "HÚT MÁU"],
+        ["KHÁNG LỬA", st.fireResPct, diff?.fireResPct, "%", "KHÁNG"],
+        ["TỐC CHẠY %", st.moveSpeedPct, diff?.moveSpeedPct, "%", "MOVE"],
+        ["NGUYÊN TỐ", st.elementBonus, diff?.elementBonus, "%", "ELEM"],
+        ["THỂ LỰC", st.maxStamina, diff?.maxStamina, "", "STAM"],
+        ["PHÁ GIÁP", st.poiseBreakPct, diff?.poiseBreakPct, "%", "PHÁ GIÁP"],
+        ["XUYÊN GIÁP", st.armorPenPct, diff?.armorPenPct, "%", "XUYÊN"],
+        ["ST ĐẠN", st.projDmgPct, diff?.projDmgPct, "%", "ST ĐẠN"],
+        ["TỐC ĐẠN", st.projSpeedPct, diff?.projSpeedPct, "%", "TỐC ĐẠN"],
+        ["TẦM BẮN", st.rangePct, diff?.rangePct, "%", "TẦM"],
+        ["GIẢM CD [E]", st.skillCdPct, diff?.skillCdPct, "%", "CD", true],
       ];
 
       const statLines = rows
         .filter(([, val, d]) => val !== 0 || (d !== undefined && d !== 0))
-        .map(([lbl, val, d, unit]) => {
+        .map(([lbl, val, d, unit, deltaTag, lowerIsBetter]) => {
           const valSign = val >= 0 ? `+${val}` : `${val}`;
           let diffHtml = "";
           if (d !== undefined && d !== 0) {
-            diffHtml =
-              d > 0
-                ? `<span class="review-diff-up">▲ +${d}${unit}</span>`
-                : `<span class="review-diff-down">▼ ${d}${unit}</span>`;
+            const isUpgrade = lowerIsBetter ? d < 0 : d > 0;
+            const dText = `${d > 0 ? "+" : ""}${d}${unit} ${deltaTag}`;
+            diffHtml = isUpgrade
+              ? `<span class="review-diff-up">${dText} ▲</span>`
+              : `<span class="review-diff-down">${dText} ▼</span>`;
           }
           return `<div class="review-stat-row"><span>${lbl}</span><b>${valSign}${unit}</b>${diffHtml}</div>`;
         })
@@ -427,20 +462,20 @@ export class ItemReviewTooltip {
 
       const weaponSkill = def.slot === "weapon" ? getWeaponSkillForItem(def.id) : null;
       const weaponSkillHtml = weaponSkill
-        ? `<div class="review-doll-note" style="border-left-color:${weaponSkill.accent};background:#efe4c6;color:#2e170a">⚔ <b>Kỹ Năng Vũ Khí [E]: ${weaponSkill.name}</b> (${weaponSkill.cooldown}s · ${ELEMENT_META[weaponSkill.element].name})<br/>${weaponSkill.detailDesc}</div>`
+        ? `<div class="review-doll-note review-skill-note" style="border-left-color:${weaponSkill.accent};color:#f6eedb">⚔ <b style="color:${weaponSkill.accent}">Kỹ Năng Vũ Khí [E]: ${weaponSkill.name}</b> (${weaponSkill.cooldown}s · ${ELEMENT_META[weaponSkill.element].name})<br/>${weaponSkill.detailDesc}</div>`
         : "";
       const exoticSourceHtml = def.dropOnly
-        ? `<div class="review-doll-note" style="border-left-color:#e03c68;color:#6b0c27">★ TRANG BỊ ĐỘC LẠ · Chỉ rơi khi hạ Quái & Boss (Không bán/không rèn)</div>`
+        ? `<div class="review-doll-note" style="border-left-color:#e03c68;color:#fda4af">★ TRANG BỊ ĐỘC LẠ · Chỉ rơi khi hạ Quái & Boss (Không bán/không rèn)</div>`
         : def.seasonalBannerId
-          ? `<div class="review-doll-note" style="border-left-color:#9b3fe0;color:#41126b">✦ ĐỘC QUYỀN RƯƠNG GACHA MÙA [G]</div>`
+          ? `<div class="review-doll-note" style="border-left-color:#c084fc;color:#e9d5ff">✦ ĐỘC QUYỀN RƯƠNG GACHA MÙA [K]</div>`
           : "";
       const passiveHtml = def.passive
-        ? `<div class="review-doll-note" style="border-left-color:${def.passive.isCurse ? "#f43f5e" : "#f59e0b"};color:${def.passive.isCurse ? "#881337" : "#4a2308"}">✦ <b>${def.passive.name}</b>${def.passive.cooldownSec ? ` (CD ${def.passive.cooldownSec}s)` : ""}: ${def.passive.description}</div>`
+        ? `<div class="review-doll-note" style="border-left-color:${def.passive.isCurse ? "#f43f5e" : "#f59e0b"};color:${def.passive.isCurse ? "#fda4af" : "#fef08a"}">✦ <b>${def.passive.name}</b>${def.passive.cooldownSec ? ` (CD ${def.passive.cooldownSec}s)` : ""}: ${def.passive.description}</div>`
         : def.passiveDesc
-          ? `<div class="review-doll-note" style="border-left-color:#b85a14;color:#4a2308">✦ ${def.passiveDesc}</div>`
+          ? `<div class="review-doll-note" style="border-left-color:#f59e0b;color:#fde68a">✦ ${def.passiveDesc}</div>`
           : "";
       const hiddenSourceNote = def.isHidden
-        ? `<div class="review-doll-note" style="border-left-color:#ff9922;color:#5c2106">✦ CỔ VẬT ẨN · ${
+        ? `<div class="review-doll-note" style="border-left-color:#ff9922;color:#fed7aa">✦ CỔ VẬT ẨN · ${
             def.hiddenSource === "craft_only"
               ? "Nguồn: Chỉ Chế Tạo tại Lò Rèn Lăng Kính"
               : `Nguồn: Độc quyền Boss ${def.sourceBossId ? ENEMIES[def.sourceBossId]?.name ?? def.sourceBossId : ""}`
@@ -471,6 +506,7 @@ export class ItemReviewTooltip {
       footerLeft = `Phân rã: <b>+${shards} Mảnh LK</b>`;
 
       bodyHtml = `
+        ${compareBannerHtml}
         <div class="review-stats-grid">${statLines}</div>
         ${weaponSkillHtml}
         ${exoticSourceHtml}
@@ -515,7 +551,7 @@ export class ItemReviewTooltip {
           <span class="review-tag-chip">${isGachaKey ? "🗝 Chìa Rương Gacha Mùa [G]" : "Khoáng sản & Chế tác"}</span>
           <span class="review-tag-chip">Trong túi: <b>x${owned}</b></span>
         </div>
-        ${isGachaKey ? `<div class="review-doll-note" style="border-left-color:#d266ff;color:#41126b">★ Nhấn phím [G] hoặc lại Đài Gacha Thị Trấn để mở Rương Mùa!</div>` : ""}
+        ${isGachaKey ? `<div class="review-doll-note" style="border-left-color:#c084fc;color:#e9d5ff">★ Nhấn phím [K] hoặc lại Đài Gacha Thị Trấn để mở Rương Mùa!</div>` : ""}
       `;
       footerLeft = `Trong túi: <b>x${owned}</b>`;
     }
@@ -597,6 +633,8 @@ export class ItemReviewTooltip {
 
     this._renderPedestalFrame();
 
+    this.root.classList.remove("inv-mockup-tooltip");
+    this.root.classList.toggle("inv-bronze-tooltip", Boolean(target.closest("#modal-inventory")));
     this.root.classList.remove("hidden");
     this.root.setAttribute("aria-hidden", "false");
     this._position(mx, my);
@@ -688,42 +726,51 @@ export class ItemReviewTooltip {
   }
 
   private _position(mx: number, my: number) {
-    const invBox =
-      window.innerWidth > 960 &&
-      window.innerHeight > 540 &&
-      this.activeTargetEl?.closest("#modal-inventory .inv-modal-box")
-        ? (this.activeTargetEl.closest("#modal-inventory .inv-modal-box") as HTMLElement)
-        : null;
-    if (invBox) {
-      const b = invBox.getBoundingClientRect();
-      this.root.classList.add("inv-mockup-tooltip");
-      this.root.style.left = `${Math.round(b.left + b.width * (171 / 251))}px`;
-      this.root.style.top = `${Math.round(b.top)}px`;
-      this.root.style.width = `${Math.round(b.width * (67 / 251))}px`;
-      this.root.style.height = `${Math.round(b.height * (33 / 156))}px`;
-      return;
-    }
     this.root.classList.remove("inv-mockup-tooltip");
     this.root.style.width = "";
     this.root.style.height = "";
 
-    const rect = this.root.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const pad = 10;
+    const pad = 12;
+    const offset = 18;
+    this.root.style.maxHeight = `${Math.max(180, vh - pad * 2)}px`;
 
-    let left = mx + 18;
-    let top = my + 14;
-
-    if (left + rect.width > vw - pad) {
-      left = mx - rect.width - 18;
+    const rect = this.root.getBoundingClientRect();
+    let ax = mx;
+    let ay = my;
+    if ((!Number.isFinite(ax) || !Number.isFinite(ay) || (ax === 0 && ay === 0)) && this.activeTargetEl) {
+      const tb = this.activeTargetEl.getBoundingClientRect();
+      ax = tb.right;
+      ay = tb.top;
     }
-    if (top + rect.height > vh - pad) {
-      top = vh - rect.height - pad;
+
+    // Smart horizontal placement & auto-flip so tooltip is never clipped by viewport edges
+    let flipX: "left" | "right" = "right";
+    let left = ax + offset;
+    if (left + rect.width > vw - pad) {
+      const flippedLeft = ax - rect.width - offset;
+      if (flippedLeft >= pad || ax > vw * 0.5) {
+        left = flippedLeft;
+        flipX = "left";
+      }
     }
     left = Math.max(pad, Math.min(vw - rect.width - pad, left));
+
+    // Smart vertical placement & auto-flip so tooltip never overflows bottom/top
+    let flipY: "up" | "down" = "down";
+    let top = ay + 12;
+    if (top + rect.height > vh - pad) {
+      const flippedTop = ay - rect.height - 12;
+      if (flippedTop >= pad || ay > vh * 0.5) {
+        top = flippedTop;
+        flipY = "up";
+      }
+    }
     top = Math.max(pad, Math.min(vh - rect.height - pad, top));
 
+    this.root.dataset.flipX = flipX;
+    this.root.dataset.flipY = flipY;
     this.root.style.left = `${Math.round(left)}px`;
     this.root.style.top = `${Math.round(top)}px`;
   }

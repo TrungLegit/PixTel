@@ -8798,60 +8798,32 @@ body #screen-loading.overlay-screen {
 }
 
 /* =========================================================================
-   SCREEN 6 OVERHAUL: CARVED BRONZE LOGIN SCREEN & 16-BIT RAINBOW PILLAR
+   SCREEN 1, 2, 3 OVERHAUL: HD 1024x571 PIXEL MOCKUPS + ADAPTIVE PC/MOBILE + VFX
+   (Owned exclusively by pregame-screens; lines < 8800 untouched)
    ========================================================================= */
-#screen-login .ob-stage-shell {
-  background: #2b2d33;
-  border: 3px solid #9c7a44;
-  box-shadow: inset 0 0 0 2px #120c08, 0 0 0 3px #080910;
+
+@keyframes loginGoldShine {
+  0%, 70% {
+    left: -48%;
+  }
+  100% {
+    left: 138%;
+  }
 }
 
-#screen-login .ob-login-ui {
-  padding: 14px 18px;
-  justify-content: space-between;
-}
-
-.ob-login-top-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 30px;
-}
-
-.ob-login-top-right {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  opacity: 0.9;
-  pointer-events: auto;
-}
-
-#screen-login .ob-top-btn {
-  min-height: 30px;
-  padding: 4px 10px;
-  font-size: 12px;
-  background: rgba(36, 26, 17, 0.9) !important;
-  border: 2px solid #7a5c32 !important;
-  color: #efe3c8 !important;
-  box-shadow: inset 0 1px 0 #b89152, 2px 2px 0 #070504 !important;
-}
-
-.ob-login-center-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin: auto 0;
-  pointer-events: auto;
-}
-
-#screen-login .ob-logo-canvas {
-  width: clamp(275px, 38vw, 405px);
-  height: auto;
-  aspect-ratio: 280 / 88;
+@keyframes obCardGoldAura {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 2px #fff2a6,
+      0 0 12px rgba(255, 224, 102, 0.72),
+      0 2px 0 #181006;
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 2px #ffffff,
+      0 0 18px rgba(255, 232, 130, 0.94),
+      0 2px 0 #181006;
+  }
 }
 
 .sr-keep-hidden {
@@ -8863,152 +8835,420 @@ body #screen-loading.overlay-screen {
   white-space: nowrap;
 }
 
-.ob-login-card {
-  width: min(326px, 88vw);
-  padding: 14px 14px 12px;
+/* =========================================================================
+   1. LOGIN SCREEN (#screen-login -> docs/ui-reference/1_login.png 1024x571)
+   ========================================================================= */
+body #screen-login.overlay-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: rgba(34, 24, 16, 0.94);
-  border: 2px solid #b48a46;
-  box-shadow:
-    inset 0 1px 0 #deb973,
-    inset 0 0 0 2px #0f0a06,
-    0 0 0 2px #080910,
-    4px 4px 0 #05060b;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
+  margin: 0 !important;
+  background: #060910;
+  overflow: hidden;
 }
 
-#screen-login .ob-login-input,
-#screen-login .ob-login-input.pixel-inset {
+body #screen-login .ob-stage-shell {
+  position: relative;
   width: 100%;
+  height: 100%;
+  max-width: calc(100dvh * (1024 / 571));
+  max-height: calc(100vw * (571 / 1024));
+  aspect-ratio: 1024 / 571;
+  flex-shrink: 0;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: #191a1d var(--ui-login-bg) 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  overflow: hidden;
+}
+
+#screen-login #login-bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block !important;
+  opacity: 1 !important;
+  z-index: 2;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#screen-login #login-pixtel-logo {
+  opacity: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#screen-login.has-cutout-logo #login-pixtel-logo {
+  position: absolute;
+  left: 30%;
+  top: 12%;
+  width: 39%;
+  height: auto;
+  aspect-ratio: 280 / 88;
+  opacity: 1;
+  z-index: 4;
+}
+
+#screen-login .ob-login-ui {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  display: block;
+  pointer-events: none;
+}
+
+#screen-login .ob-login-center-stack,
+#screen-login .ob-login-card,
+#screen-login .ob-login-sub-row,
+#screen-login .ob-login-bottom {
+  position: static;
+  display: block;
+  width: auto;
+  padding: 0;
+  margin: 0;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+#screen-login .ob-login-top-bar {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  right: 16px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+#screen-login .ob-login-top-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  opacity: 0.88;
+  transition: opacity 0.14s steps(4);
+}
+
+#screen-login .ob-login-top-right:hover,
+#screen-login .ob-login-top-right:focus-within {
+  opacity: 1;
+}
+
+#screen-login .ob-top-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(34, 24, 16, 0.92) !important;
+  border: 2px solid #8a6838 !important;
+  color: #f4ead6 !important;
+  box-shadow: inset 0 1px 0 #c69a55, 2px 2px 0 #070504 !important;
+  pointer-events: auto;
+}
+
+#screen-login #login-account-pill:not(.hidden) {
+  pointer-events: auto;
+  font-size: 12px;
+  padding: 4px 10px;
+  background: rgba(24, 18, 13, 0.92);
+  border: 2px solid #d4a654;
+  color: #ffe89e;
+}
+
+#screen-login #login-room-invite:not(.hidden),
+#screen-login #login-storage-warning:not(.hidden) {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, 86vw);
+  z-index: 14;
+  pointer-events: auto;
+  font-size: 12px;
+  text-align: center;
+}
+
+#screen-login #login-room-code-wrap:not(.hidden) {
+  position: absolute;
+  left: 34.96%;
+  top: 37.8%;
+  width: 28.03%;
+  z-index: 12;
+  pointer-events: auto;
+}
+
+#screen-login #login-inline-error:not(.hidden) {
+  position: absolute;
+  left: 34.96%;
+  top: 37.8%;
+  width: 28.03%;
+  z-index: 13;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffd6de;
+  background: #3a121a;
+  border: 2px solid #c9405b;
+  padding: 4px 8px;
+  text-align: center;
   box-sizing: border-box;
-  height: 38px;
-  padding: 6px 10px;
-  background: #24180e !important;
-  border: 2px solid #75562c !important;
-  box-shadow: inset 0 2px 0 #120b06 !important;
+}
+
+#screen-login #login-inp-account,
+#screen-login #login-inp-account.pixel-inset {
+  position: absolute;
+  left: 34.96%;
+  top: 44.83%;
+  width: 28.03%;
+  height: 6.3%;
+  min-height: 0;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
   color: #f6eedb !important;
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
+  z-index: 6;
+  pointer-events: auto;
+}
+
+#screen-login #login-inp-password,
+#screen-login #login-inp-password.pixel-inset {
+  position: absolute;
+  left: 34.96%;
+  top: 52.89%;
+  width: 28.03%;
+  height: 6.65%;
+  min-height: 0;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: #f6eedb !important;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 700;
+  z-index: 6;
+  pointer-events: auto;
 }
 
 #screen-login .ob-login-input::placeholder {
-  color: #bba686;
+  color: #bfa988;
 }
 
 #screen-login .ob-login-input:focus {
   outline: none;
-  border-color: #f2c96b !important;
-  background: #2c1e12 !important;
+  background: rgba(54, 37, 22, 0.45) !important;
+  box-shadow: inset 0 0 0 2px #f2c96b !important;
 }
 
-.ob-room-code-wrap {
+#screen-login .ob-room-code-input {
   width: 100%;
-}
-
-.ob-room-code-input {
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.ob-login-inline-err {
-  font-size: 12px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 4px 10px;
+  background: #24180e !important;
+  border: 2px solid #9c7a44 !important;
+  color: #fff6dc !important;
+  font-size: 14px;
   font-weight: 700;
-  color: #ff94a4;
-  background: #2e1118;
-  border: 1px solid #a83248;
-  padding: 4px 8px;
-  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
 }
 
-#screen-login #btn-login-play.ob-play-btn,
+#screen-login #btn-login-play,
 #screen-login #btn-login-play.cta-start.mockup-gold-btn {
-  width: 100%;
+  position: absolute;
+  left: 35.16%;
+  top: 62%;
+  width: 27.64%;
+  height: 8.76%;
   min-width: 0;
-  min-height: 42px;
-  padding: 8px 16px;
-  font-size: 16px;
-  font-weight: 900;
-  letter-spacing: 0.5px;
-  background: linear-gradient(180deg, #ffe566 0%, #f2b929 62%, #c88712 100%) !important;
-  border: 2px solid #6b4610 !important;
+  min-height: 0;
+  padding: 0 10px;
+  overflow: hidden;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
   color: #1f1306 !important;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) !important;
-  box-shadow:
-    inset 0 2px 0 #fff7b8,
-    inset 0 -2px 0 #8f5c0a,
-    0 0 0 1px #0d0804 !important;
+  font-family: var(--font-ui);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-shadow: 0 1px 0 rgba(255, 245, 195, 0.48) !important;
+  z-index: 6;
+  pointer-events: auto;
+}
+
+#screen-login #btn-login-play.ob-shine::after {
+  content: "";
+  position: absolute;
+  top: -15%;
+  left: -48%;
+  width: 32%;
+  height: 130%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 250, 215, 0.42) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-20deg);
+  animation: loginGoldShine 3.4s steps(16, end) infinite;
+  pointer-events: none;
 }
 
 #screen-login #btn-login-play.cta-start.mockup-gold-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #ffec85 0%, #f7c73d 62%, #d8961c 100%) !important;
+  background: rgba(255, 244, 165, 0.16) !important;
+  box-shadow: inset 0 0 0 2px #fff2a6 !important;
 }
 
-.ob-login-sub-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-#screen-login .ob-aux-pill-btn {
-  min-height: 32px;
-  padding: 5px 14px;
-  font-size: 12px;
+#screen-login #btn-login-register {
+  position: absolute;
+  left: 35.35%;
+  top: 74.96%;
+  width: 10.94%;
+  height: 5.6%;
+  min-height: 0;
+  padding: 0 4px;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  font-size: 14px;
   font-weight: 800;
-  background: #2b1e12 !important;
-  border: 2px solid #8c6a36 !important;
-  color: #f4ead6 !important;
-  box-shadow: inset 0 1px 0 #c69a55, 2px 2px 0 #070504 !important;
+  color: #efe5d1 !important;
+  text-shadow: 1px 1px 0 #090604;
+  z-index: 6;
+  pointer-events: auto;
 }
 
-#screen-login .ob-login-bottom {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
+#screen-login #btn-login-forgot {
+  position: absolute;
+  left: 47.07%;
+  top: 74.96%;
+  width: 15.63%;
+  height: 5.6%;
+  min-height: 0;
+  padding: 0 4px;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  font-size: 14px;
+  font-weight: 800;
+  color: #efe5d1 !important;
+  text-shadow: 1px 1px 0 #090604;
+  z-index: 6;
+  pointer-events: auto;
 }
 
-.ob-bottom-left-meta {
+@media (max-width: 1380px) {
+  #screen-login #btn-login-register,
+  #screen-login #btn-login-forgot {
+    font-size: 12px;
+  }
+}
+
+#screen-login #btn-login-register:hover,
+#screen-login #btn-login-forgot:hover {
+  color: #ffe28a !important;
+}
+
+#screen-login #btn-login-switch-account:not(.hidden) {
+  position: absolute;
+  left: 64.2%;
+  top: 74.96%;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+  background: rgba(34, 24, 16, 0.94) !important;
+  border: 2px solid #9c7a44 !important;
+  color: #f6eedb !important;
+  z-index: 8;
+  pointer-events: auto;
+}
+
+#screen-login .ob-bottom-left-meta {
+  position: absolute;
+  left: 1.8%;
+  bottom: 2.4%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  z-index: 6;
   pointer-events: auto;
 }
 
 #screen-login .ob-server-ribbon {
-  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-width: 0;
+  min-height: 24px;
   padding: 2px 6px;
-  background: rgba(18, 14, 10, 0.72);
-  border: 1px solid #6b502a;
-  box-shadow: none;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   font-size: 14px;
   font-weight: 700;
   color: #f4ead6;
-  gap: 4px;
+  text-shadow: 1px 1px 0 #070609;
+  cursor: pointer;
 }
 
 #screen-login .ob-server-lbl {
-  color: #d6c3a1;
+  color: #d8c7ab;
 }
 
 #screen-login .ob-server-name {
   color: #ffffff;
 }
 
-#screen-login .ob-server-hint {
+#screen-login #login-server-hint {
   font-size: 12px;
-  color: #e8c468;
+  color: #f5cd58;
+  opacity: 0;
+  transition: opacity 0.12s linear;
+}
+
+#screen-login .ob-server-ribbon:hover #login-server-hint,
+#screen-login .ob-server-ribbon:focus-visible #login-server-hint {
+  opacity: 1;
+}
+
+#screen-login .ob-bottom-right {
+  position: absolute;
+  right: 1.8%;
+  bottom: 2.4%;
+  z-index: 6;
+  pointer-events: none;
 }
 
 #screen-login .ob-version-tag {
-  background: transparent;
-  border: none;
-  box-shadow: none;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   padding: 0 2px;
   font-size: 14px;
   font-weight: 700;
@@ -9016,354 +9256,1674 @@ body #screen-loading.overlay-screen {
   text-shadow: 1px 1px 0 #070609;
 }
 
-@media (max-width: 760px), (pointer: coarse) {
-  .ob-login-input {
-    font-size: 16px !important;
-  }
-  #screen-login .ob-login-ui {
-    padding: 8px 10px;
-  }
-}
-
-/* =========================================================================
-   SCREEN 7 OVERHAUL: SCENE LOAD MAP (THE ERASER HORIZON MOCKUP)
-   ========================================================================= */
-#screen-loading {
-  z-index: 46;
-}
-
-.loading-stage-shell {
-  position: relative;
-  background: #9fa1a4;
-  border: 3px solid #9c7a44;
-  box-shadow: inset 0 0 0 2px #120c08, 0 0 0 3px #080910;
-}
-
-.loading-ui-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 12px 16px 16px;
-  pointer-events: none;
-}
-
-.loading-zone-badge {
-  align-self: flex-start;
-  padding: 4px 20px 4px 10px;
-  background: linear-gradient(
-    90deg,
-    rgba(28, 22, 16, 0.9) 0%,
-    rgba(46, 36, 25, 0.72) 78%,
-    rgba(46, 36, 25, 0) 100%
-  );
-  border-left: 3px solid #cfa258;
-  border-top: 1px solid rgba(180, 138, 70, 0.55);
-  border-bottom: 1px solid rgba(180, 138, 70, 0.55);
-  font-size: 16px;
-  font-weight: 900;
-  color: #f4ecda;
-  letter-spacing: 0.6px;
-  text-shadow: 2px 2px 0 #09080b;
-}
-
-.loading-bottom-dock {
-  width: min(62%, 580px);
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.loading-status-text {
-  font-size: 16px;
-  font-weight: 800;
-  color: #f6efe0;
-  text-shadow: 2px 2px 0 #08070a, -1px -1px 0 #08070a;
-}
-
-.loading-bar-track {
-  width: 100%;
-  height: 18px;
-  background: #1e150d;
-  border: 2px solid #946f38;
-  box-shadow: inset 0 2px 0 #0c0805, 0 0 0 2px #0b090c;
-  padding: 2px;
-  box-sizing: border-box;
-}
-
-.loading-bar-fill {
-  height: 100%;
-  background: linear-gradient(180deg, #ffd86b 0%, #eba228 58%, #bd6e14 100%);
-  box-shadow: inset 0 2px 0 #fff2b2;
-  transition: width 80ms steps(8, end);
-}
-
-.loading-tip-text {
-  font-size: 14px;
-  font-weight: 700;
-  color: #efe6d2;
-  text-shadow: 2px 2px 0 #08070a;
-  text-align: center;
-}
-
-.loading-tip-lbl {
-  color: #f6c84c;
-  font-weight: 900;
-}
-
-@media (max-width: 760px), (pointer: coarse) {
-  .loading-bottom-dock {
-    width: min(86%, 540px);
-  }
-  .loading-zone-badge {
-    font-size: 14px;
-  }
-  .loading-status-text {
-    font-size: 14px;
-  }
-  .loading-tip-text {
-    font-size: 12px;
-  }
-}
-
-/* =========================================================================
-   ROUND 2 DESKTOP LOGIN MOCKUP OVERRIDES (1_login.png 355x165 -> 4x 1420x660)
-   ========================================================================= */
-@media (min-width: 961px) and (min-height: 541px) {
-  body #screen-login {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 !important;
-    background: #060910;
-    overflow: hidden;
-  }
-
+/* Mobile Landscape Login (e.g. 844x390) */
+@media (max-width: 960px) and (orientation: landscape), (max-height: 540px) and (orientation: landscape) {
   body #screen-login .ob-stage-shell {
-    position: relative;
     width: 100%;
     height: 100%;
-    max-width: calc(100vh * (355 / 165));
-    max-height: calc(100vw * (165 / 355));
-    aspect-ratio: 355 / 165;
-    flex-shrink: 0;
-    padding: 0 !important;
-    border: none !important;
-    box-shadow: none !important;
-    background: #191a1d var(--ui-login-bg) 0 0 / 100% 100% no-repeat;
-    image-rendering: pixelated;
-    overflow: hidden;
+    max-width: 100vw;
+    max-height: 100dvh;
+    aspect-ratio: auto;
+    border: 3px solid #9c7a44 !important;
+    box-shadow: inset 0 0 0 2px #120c08 !important;
+    background: #16181c;
   }
 
-  #screen-login #login-bg-canvas,
   #screen-login #login-pixtel-logo {
-    opacity: 0;
+    position: static;
+    opacity: 1;
     pointer-events: none;
+    width: clamp(160px, 24vw, 224px);
+    height: auto;
+    flex-shrink: 0;
   }
 
-  #screen-login .ob-login-ui,
-  #screen-login .ob-login-center-stack,
-  #screen-login .ob-login-card,
-  #screen-login .ob-login-sub-row,
-  #screen-login .ob-login-bottom {
-    position: static;
-    display: block;
-    width: auto;
-    padding: 0;
-    margin: 0;
-    border: none !important;
-    box-shadow: none !important;
-    background: transparent !important;
+  #screen-login .ob-login-ui {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    box-sizing: border-box;
   }
 
   #screen-login .ob-login-top-bar {
-    position: absolute;
-    top: 10px;
-    left: 16px;
-    right: 16px;
-    z-index: 10;
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    min-height: 44px;
+  }
+
+  #screen-login .ob-top-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  #screen-login .ob-login-center-stack {
     display: flex;
-    opacity: 0;
-    transition: opacity 0.14s ease;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin: auto 0;
+    pointer-events: auto;
   }
 
-  #screen-login .ob-stage-shell:hover .ob-login-top-bar,
-  #screen-login .ob-login-top-bar:focus-within {
-    opacity: 0.96;
-  }
-
-  #screen-login #login-invite-banner,
-  #screen-login #login-room-invite:not(.hidden) {
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 12;
+  #screen-login .ob-login-card {
+    width: min(326px, 52vw);
+    padding: 8px 10px !important;
+    display: flex !important;
+    flex-direction: column;
+    gap: 6px;
+    background: rgba(34, 24, 16, 0.94) !important;
+    border: 2px solid #b48a46 !important;
+    box-shadow: inset 0 1px 0 #deb973, inset 0 0 0 2px #0f0a06, 3px 3px 0 #05060b !important;
   }
 
   #screen-login #login-inp-account,
-  #screen-login #login-inp-account.pixel-inset {
-    position: absolute;
-    left: 33.5211%;
-    top: 52.1212%;
-    width: 32.9577%;
-    height: 7.8788%;
-    min-height: 0;
-    padding: 0 12px;
-    border: none !important;
-    box-shadow: none !important;
-    background: transparent !important;
-    font-size: 14px;
-    color: #efe9db !important;
-    z-index: 5;
-  }
-
+  #screen-login #login-inp-account.pixel-inset,
   #screen-login #login-inp-password,
   #screen-login #login-inp-password.pixel-inset {
-    position: absolute;
-    left: 33.5211%;
-    top: 60.6061%;
-    width: 32.9577%;
-    height: 7.8788%;
-    min-height: 0;
-    padding: 0 12px;
-    border: none !important;
-    box-shadow: none !important;
-    background: transparent !important;
-    font-size: 14px;
-    color: #efe9db !important;
-    z-index: 5;
-  }
-
-  #screen-login .ob-login-input::placeholder {
-    color: #b7a180;
-  }
-
-  #screen-login .ob-login-input:focus {
-    box-shadow: inset 0 0 0 2px rgba(242, 201, 107, 0.72) !important;
-    background: rgba(52, 36, 22, 0.42) !important;
-  }
-
-  #screen-login #login-room-code-wrap:not(.hidden) {
-    position: absolute;
-    left: 33.5211%;
-    top: 43%;
-    width: 32.9577%;
-    z-index: 12;
-  }
-
-  #screen-login #login-inline-error:not(.hidden) {
-    position: absolute;
-    left: 33.5211%;
-    top: 42%;
-    width: 32.9577%;
-    z-index: 12;
+    position: static;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 6px 10px;
+    background: #24180e !important;
+    border: 2px solid #75562c !important;
+    box-shadow: inset 0 2px 0 #120b06 !important;
+    font-size: 16px !important;
   }
 
   #screen-login #btn-login-play,
   #screen-login #btn-login-play.cta-start.mockup-gold-btn {
-    position: absolute;
-    left: 33.5211%;
-    top: 71.5152%;
-    width: 32.9577%;
-    height: 10.3030%;
-    min-height: 0;
-    padding: 0;
-    border: none !important;
-    box-shadow: none !important;
-    background: transparent !important;
-    font-size: 20px;
-    font-weight: 900;
-    letter-spacing: 0.6px;
-    color: #1f1306 !important;
-    z-index: 5;
+    position: relative;
+    left: auto;
+    top: auto;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    font-size: 16px;
+    background: linear-gradient(180deg, #ffe566 0%, #f2b929 62%, #c88712 100%) !important;
+    border: 2px solid #6b4610 !important;
+    box-shadow: inset 0 2px 0 #fff7b8, inset 0 -2px 0 #8f5c0a !important;
   }
 
-  #screen-login #btn-login-play.cta-start.mockup-gold-btn:hover:not(:disabled) {
-    background: rgba(255, 245, 170, 0.14) !important;
-    box-shadow: inset 0 0 0 2px #fff2a6 !important;
+  #screen-login .ob-login-sub-row {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
   }
 
-  #screen-login #btn-login-register {
-    position: absolute;
-    left: 33.5211%;
-    top: 85.4545%;
-    width: 12.1127%;
-    height: 7.2727%;
-    min-height: 0;
-    padding: 0;
-    border: none !important;
-    box-shadow: none !important;
-    background: transparent !important;
-    font-size: 12px;
-    color: #efe5d1 !important;
-    z-index: 5;
-  }
-
-  #screen-login #btn-login-forgot {
-    position: absolute;
-    left: 46.7606%;
-    top: 85.4545%;
-    width: 17.4648%;
-    height: 7.2727%;
-    min-height: 0;
-    padding: 0;
-    border: none !important;
-    box-shadow: none !important;
-    background: transparent !important;
-    font-size: 12px;
-    color: #efe5d1 !important;
-    z-index: 5;
-  }
-
-  #screen-login #btn-login-register:hover,
-  #screen-login #btn-login-forgot:hover {
-    color: #ffe28a !important;
-  }
-
+  #screen-login #btn-login-register,
+  #screen-login #btn-login-forgot,
   #screen-login #btn-login-switch-account:not(.hidden) {
-    position: absolute;
-    left: 65%;
-    top: 85.4545%;
-    z-index: 8;
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 12px;
+    background: #2b1e12 !important;
+    border: 2px solid #8c6a36 !important;
+    font-size: 12px;
   }
 
-  #screen-login .ob-bottom-left-meta {
-    position: absolute;
-    left: 1.6901%;
-    bottom: 2.4242%;
-    gap: 2px;
-    z-index: 5;
+  #screen-login .ob-login-bottom {
+    display: flex !important;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  #screen-login .ob-bottom-left-meta,
+  #screen-login .ob-bottom-right {
+    position: static;
   }
 
   #screen-login .ob-server-ribbon {
-    background: transparent !important;
-    border: none !important;
-    padding: 0;
-    min-height: 0;
-    font-size: 14px;
-  }
-
-  #screen-login #login-server-hint {
-    opacity: 0;
-  }
-
-  #screen-login .ob-server-ribbon:hover #login-server-hint {
-    opacity: 1;
-  }
-
-  #screen-login .ob-bottom-right {
-    position: absolute;
-    right: 1.6901%;
-    bottom: 2.4242%;
-    z-index: 5;
+    min-height: 44px;
+    font-size: 12px;
+    text-align: left;
+    white-space: nowrap;
   }
 
   #screen-login .ob-version-tag {
+    font-size: 12px;
+  }
+}
+
+/* Mobile Portrait Login (e.g. 390x844) */
+@media (max-width: 720px) and (orientation: portrait) {
+  body #screen-login .ob-stage-shell {
+    width: 100%;
+    height: 100%;
+    max-width: 100vw;
+    max-height: 100dvh;
+    aspect-ratio: auto;
+    border: 3px solid #9c7a44 !important;
+    box-shadow: inset 0 0 0 2px #120c08 !important;
+    background: #16181c;
+  }
+
+  #screen-login #login-pixtel-logo {
+    position: static;
+    opacity: 1;
+    pointer-events: none;
+    width: min(300px, 78vw);
+    height: auto;
+  }
+
+  #screen-login .ob-login-ui {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+
+  #screen-login .ob-login-top-bar {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  #screen-login .ob-login-top-right {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    opacity: 1;
+  }
+
+  #screen-login .ob-top-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  #screen-login .ob-login-center-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: auto 0;
+    pointer-events: auto;
+  }
+
+  #screen-login .ob-login-card {
+    width: min(344px, 92vw);
+    padding: 14px 12px !important;
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+    background: rgba(34, 24, 16, 0.94) !important;
+    border: 2px solid #b48a46 !important;
+    box-shadow: inset 0 1px 0 #deb973, inset 0 0 0 2px #0f0a06, 4px 4px 0 #05060b !important;
+    box-sizing: border-box;
+  }
+
+  #screen-login #login-inp-account,
+  #screen-login #login-inp-account.pixel-inset,
+  #screen-login #login-inp-password,
+  #screen-login #login-inp-password.pixel-inset {
+    position: static;
+    width: 100%;
+    height: 46px;
+    min-height: 46px;
+    padding: 8px 12px;
+    background: #24180e !important;
+    border: 2px solid #75562c !important;
+    box-shadow: inset 0 2px 0 #120b06 !important;
+    font-size: 16px !important;
+  }
+
+  #screen-login #login-room-code-wrap:not(.hidden),
+  #screen-login #login-inline-error:not(.hidden) {
+    position: static;
+    width: 100%;
+    transform: none;
+  }
+
+  #screen-login #btn-login-play,
+  #screen-login #btn-login-play.cta-start.mockup-gold-btn {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+    font-size: 18px;
+    background: linear-gradient(180deg, #ffe566 0%, #f2b929 62%, #c88712 100%) !important;
+    border: 2px solid #6b4610 !important;
+    box-shadow: inset 0 2px 0 #fff7b8, inset 0 -2px 0 #8f5c0a !important;
+  }
+
+  #screen-login .ob-login-sub-row {
+    width: min(344px, 92vw);
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  #screen-login #btn-login-register,
+  #screen-login #btn-login-forgot,
+  #screen-login #btn-login-switch-account:not(.hidden) {
+    position: static;
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding: 8px 10px;
+    background: #2b1e12 !important;
+    border: 2px solid #8c6a36 !important;
+    font-size: 12px;
+  }
+
+  #screen-login #btn-login-switch-account:not(.hidden) {
+    grid-column: 1 / -1;
+  }
+
+  #screen-login .ob-login-bottom {
+    display: flex !important;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  #screen-login .ob-bottom-left-meta,
+  #screen-login .ob-bottom-right {
+    position: static;
+  }
+
+  #screen-login .ob-server-ribbon {
+    min-height: 44px;
+    font-size: 12px;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  #screen-login .ob-version-tag {
+    font-size: 12px;
+  }
+}
+
+/* =========================================================================
+   2. LOAD MAP SCREEN (#screen-loading -> docs/ui-reference/2_load_map.png)
+   ========================================================================= */
+body #screen-loading.overlay-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a090d;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
+  margin: 0 !important;
+  overflow: hidden;
+}
+
+#screen-loading .loading-stage-shell {
+  position: relative;
+  width: min(100vw, calc(100dvh * (1024 / 571)));
+  height: auto;
+  aspect-ratio: 1024 / 571;
+  max-width: 100%;
+  max-height: 100%;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: #1b1c20 var(--ui-loading-bg) 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  overflow: hidden;
+}
+
+#screen-loading #loading-bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block !important;
+  z-index: 2;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#screen-loading .loading-ui-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  padding: 0;
+  display: block;
+  pointer-events: none;
+}
+
+#screen-loading #loading-zone-badge {
+  position: absolute;
+  left: 1.17%;
+  top: 1.05%;
+  width: 25.68%;
+  height: 7.35%;
+  margin: 0;
+  padding: 0 10px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: #f3ede0;
+  font-family: "Pixelify Sans", monospace;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 0 #09080b;
+}
+
+#screen-loading .loading-bottom-dock {
+  position: static;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  display: block;
+}
+
+#screen-loading #loading-status-text {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 76.4%;
+  margin: 0;
+  text-align: center;
+  color: #f6efe0;
+  font-family: "Pixelify Sans", monospace;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-shadow: 0 2px 0 #000000;
+}
+
+#screen-loading .loading-bar-track {
+  position: absolute;
+  left: 22.1%;
+  top: 84.1%;
+  width: 57.6%;
+  height: 4.1%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+#screen-loading #loading-bar-fill {
+  height: 100%;
+  border-radius: 0;
+  background: linear-gradient(
+    to bottom,
+    #885e24 0%,
+    #e5b064 18%,
+    #f7be5e 44%,
+    #eda551 64%,
+    #b16a2a 86%,
+    #9b5d2e 100%
+  );
+  box-shadow:
+    inset 2px 0 0 rgba(88, 56, 22, 0.72),
+    inset -2px 0 0 rgba(255, 240, 178, 0.78);
+  transition: width 120ms steps(24, end);
+}
+
+#screen-loading #loading-tip-text {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 90.4%;
+  margin: 0;
+  text-align: center;
+  color: #ece4d4;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-shadow: 0 2px 0 #000000;
+}
+
+#screen-loading .loading-tip-lbl {
+  color: #f6c84c;
+  font-weight: 900;
+}
+
+@media (max-width: 960px) and (orientation: landscape), (max-height: 540px) and (orientation: landscape) {
+  #screen-loading #loading-zone-badge {
+    font-size: 16px;
+    top: 2.2%;
+  }
+  #screen-loading #loading-status-text {
+    font-size: 16px;
+    top: 75.5%;
+  }
+  #screen-loading #loading-tip-text {
     font-size: 14px;
+    top: 90%;
+  }
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  #screen-loading .loading-stage-shell {
+    width: 100%;
+    height: 100%;
+    max-width: 100vw;
+    max-height: 100dvh;
+    aspect-ratio: auto;
+    border: 3px solid #9c7a44;
+    background: #1b1c20;
+  }
+
+  #screen-loading .loading-ui-overlay {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+      max(22px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    box-sizing: border-box;
+  }
+
+  #screen-loading #loading-zone-badge {
+    position: static;
+    width: auto;
+    height: auto;
+    align-self: flex-start;
+    padding: 8px 14px;
+    background: rgba(28, 22, 16, 0.92);
+    border: 2px solid #cfa258;
+    font-size: 14px;
+    box-shadow: 2px 2px 0 #05040c;
+  }
+
+  #screen-loading .loading-bottom-dock {
+    position: static;
+    width: min(94%, 420px);
+    height: auto;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #screen-loading #loading-status-text,
+  #screen-loading #loading-tip-text {
+    position: static;
+  }
+
+  #screen-loading #loading-status-text {
+    font-size: 16px;
+  }
+
+  #screen-loading .loading-bar-track {
+    position: static;
+    width: 100%;
+    height: 22px;
+    padding: 2px;
+    background: #1e150d;
+    border: 2px solid #946f38;
+    box-shadow: inset 0 2px 0 #0c0805, 0 0 0 2px #0b090c;
+    box-sizing: border-box;
+  }
+
+  #screen-loading #loading-tip-text {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+}
+
+/* =========================================================================
+   3. CLASS SELECT SCREEN (#screen-class-select -> 3_chon_nhan_vat.png 1024x571)
+   ========================================================================= */
+body #screen-class-select.overlay-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #060910;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
+  margin: 0 !important;
+  overflow: hidden;
+}
+
+#screen-class-select .ob-portrait-guard {
+  display: none !important;
+}
+
+#screen-class-select #create-char-shell.ob-create-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: calc(100dvh * (1024 / 571));
+  max-height: calc(100vw * (571 / 1024));
+  aspect-ratio: 1024 / 571;
+  flex-shrink: 0;
+  display: block;
+  padding: 0;
+  background-color: #0b0e1f;
+  background-image: var(--ui-class-select-bg);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+  border: none !important;
+  box-shadow: none !important;
+  color: #efe5d5;
+  overflow: hidden;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#screen-class-select .ob-create-topbar {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  right: 14px;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+#screen-class-select .ob-create-top-left,
+#screen-class-select .ob-create-top-right {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+#screen-class-select .ob-create-topbar .runic-step-badge {
+  display: inline-flex !important;
+  margin: 0;
+  font-size: 12px;
+  padding: 4px 10px;
+  background: rgba(24, 18, 13, 0.88);
+  border: 2px solid #9c7a44;
+  color: #ffe89e;
+}
+
+#screen-class-select .ob-create-topbar .px-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+  background: rgba(34, 24, 16, 0.92) !important;
+  border: 2px solid #8c6a36 !important;
+  color: #f4ead6 !important;
+}
+
+#screen-class-select #create-room-invite-banner:not(.hidden) {
+  pointer-events: auto;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+#screen-class-select .ob-create-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 77.5%;
+  height: 70.2%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+#screen-class-select .ob-stage-canvas-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#screen-class-select #create-stage-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: transparent;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#screen-class-select .ob-stage-preview-bar {
+  position: absolute;
+  left: 64.2%;
+  bottom: 2.8%;
+  transform: translateX(-50%);
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  z-index: 7;
+  pointer-events: auto;
+}
+
+#screen-class-select .ob-stage-preview-bar .px-btn {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 12px;
+  background: rgba(14, 24, 44, 0.88) !important;
+  border: 2px solid #3c7ea6 !important;
+  color: #d8f8ff !important;
+}
+
+#screen-class-select .ob-stage-preview-bar .px-btn.active {
+  border-color: #6bf4ff !important;
+  background: rgba(24, 72, 108, 0.95) !important;
+  color: #ffffff !important;
+}
+
+#screen-class-select .ob-preview-badge:not(.hidden) {
+  display: inline-block !important;
+  position: absolute;
+  left: 64.2%;
+  top: 12%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  background: rgba(11, 18, 34, 0.88);
+  border: 1px solid #5ef2ff;
+  color: #8ef5ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 4 Front Class Cards + Smooth Horizontal Scroll to 5th Class (Xạ Thủ Tinh Linh) */
+#screen-class-select .ob-create-rail.ob-card-rail {
+  position: absolute;
+  left: 23.8%;
+  top: 70.2%;
+  width: 51.4%;
+  height: 26.2%;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  z-index: 6;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+#screen-class-select .ob-create-rail.ob-card-rail::-webkit-scrollbar {
+  display: none;
+}
+
+#screen-class-select .ob-rail-arrow {
+  position: absolute;
+  top: 79.8%;
+  width: 30px;
+  height: 44px;
+  min-width: 30px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 14px;
+  z-index: 8;
+  background: rgba(34, 24, 16, 0.94) !important;
+  border: 2px solid #9c7a44 !important;
+  color: #ffe28a !important;
+  box-shadow: 2px 2px 0 #070504 !important;
+}
+
+#screen-class-select .ob-rail-prev {
+  left: 20.4%;
+}
+
+#screen-class-select .ob-rail-next {
+  left: 75.4%;
+}
+
+#screen-class-select .ob-rail-arrow.is-edge {
+  opacity: 0.42;
+}
+
+#screen-class-select .ob-hex-btn.ob-class-card {
+  position: relative;
+  flex: 0 0 calc((100% - 36px) / 4);
+  height: 100%;
+  min-width: 44px;
+  padding: 0;
+  border: 2px solid #48423a;
+  background-color: #141926;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+  color: #f6eedb;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  scroll-snap-align: start;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  transition: transform 80ms steps(2), filter 100ms linear;
+}
+
+#screen-class-select .ob-hex-btn.ob-class-card:hover:not(.active) {
+  filter: brightness(1.12);
+  transform: translateY(-2px);
+}
+
+#screen-class-select .ob-hex-btn.ob-class-card.active {
+  border-color: #ffe46b;
+  filter: brightness(1.06);
+  animation: obCardGoldAura 1.8s steps(6, end) infinite;
+}
+
+#screen-class-select .ob-hex-icon {
+  display: none;
+}
+
+#screen-class-select .ob-hex-lbl {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 59%;
+  bottom: 6%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 4px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.15;
+  text-align: center;
+  color: #f8f2e2;
+  text-shadow: 1px 1px 0 #090604, -1px -1px 0 #090604;
+}
+
+/* Right Wood/Bronze Panel (matches 3_chon_nhan_vat.png x=77.7%..98.3%, y=28.0%..97.9%) */
+#screen-class-select .ob-create-info {
+  position: absolute;
+  left: 77.73%;
+  top: 28.02%;
+  width: 20.61%;
+  height: 69.88%;
+  padding: 10px 12px !important;
+  box-sizing: border-box;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: block;
+  overflow: hidden;
+  z-index: 6;
+}
+
+#screen-class-select .ob-create-info .mockup-clasp,
+#screen-class-select .ob-create-info .mockup-divider {
+  display: none !important;
+}
+
+#screen-class-select .ob-stat-table {
+  position: absolute;
+  left: 7.5%;
+  right: 7.5%;
+  top: 3.8%;
+  height: 29.8%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+#screen-class-select .ob-stat-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 2px;
+  font-size: 14px;
+  line-height: 1.1;
+  color: #e9dec9;
+  text-shadow: 1px 1px 0 #140d07;
+}
+
+#screen-class-select .ob-stat-row b {
+  color: #ffffff;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+#screen-class-select .ob-stat-bar-track {
+  grid-column: 1 / -1;
+  height: 10px;
+  background: #170f09;
+  border: 2px solid #4d351e;
+  box-shadow: inset 0 2px 0 #090603;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+#screen-class-select .ob-stat-bar-fill {
+  height: 100%;
+  width: 60%;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.34);
+  transition: width 220ms steps(14, end);
+}
+
+#screen-class-select .ob-skill-icons-row {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 37.8%;
+  height: 10.8%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+#screen-class-select .ob-skill-well {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px;
+  box-sizing: border-box;
+  background: #1c130d !important;
+  border: 2px solid #8d6c3c !important;
+  box-shadow: inset 0 0 0 1px #0d0805 !important;
+  cursor: pointer;
+}
+
+#screen-class-select .ob-skill-well.active,
+#screen-class-select .ob-skill-well:hover {
+  border-color: #ffe278 !important;
+  box-shadow: inset 0 0 0 1px #0d0805, 0 0 8px rgba(255, 224, 102, 0.52) !important;
+}
+
+#screen-class-select .ob-skill-well canvas {
+  display: block !important;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#screen-class-select .ob-cls-head {
+  position: absolute;
+  left: 7.5%;
+  right: 7.5%;
+  top: 52.4%;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+#screen-class-select .ob-cls-name {
+  display: none;
+}
+
+#screen-class-select .ob-cls-vn {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#screen-class-select .ob-cls-element {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  background: rgba(18, 12, 8, 0.85);
+  white-space: nowrap;
+}
+
+#screen-class-select .ob-cls-two-col {
+  position: absolute;
+  left: 7.5%;
+  right: 7.5%;
+  top: 58.2%;
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: #dfd3be;
+}
+
+#screen-class-select .ob-cls-two-col .ob-cls-meta,
+#screen-class-select .ob-cls-two-col div {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#screen-class-select .ob-cls-blurb,
+#screen-class-select .ob-cls-traits-line {
+  display: none;
+}
+
+#screen-class-select #create-name-bar.ob-name-box {
+  position: absolute;
+  left: 7.5%;
+  right: 7.5%;
+  top: 66.8%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#screen-class-select .ob-name-head-row,
+#screen-class-select .ob-name-note {
+  display: none;
+}
+
+#screen-class-select .ob-name-input {
+  height: 30px;
+  padding: 2px 6px;
+  background: #241911 !important;
+  border: 1px solid #8a6635 !important;
+  color: #fff6e6 !important;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#screen-class-select .ob-dice-btn {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0 6px;
+  font-size: 14px;
+}
+
+#screen-class-select .ob-gender-guide-row {
+  position: absolute;
+  left: 7.5%;
+  right: 7.5%;
+  top: 77.2%;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+#screen-class-select .ob-gender-row {
+  display: flex;
+  gap: 4px;
+}
+
+#screen-class-select .ob-gender-btn {
+  min-height: 24px;
+  padding: 2px 7px;
+  font-size: 12px;
+  background: #2b1e12 !important;
+  border: 1px solid #8c6a36 !important;
+  color: #e6d8be !important;
+}
+
+#screen-class-select .ob-gender-btn.active {
+  border-color: #ffe278 !important;
+  background: #4d351b !important;
+  color: #ffffff !important;
+}
+
+#screen-class-select .ob-create-guide {
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #e5d8bf;
+  white-space: nowrap;
+}
+
+#screen-class-select .ob-create-actions {
+  position: absolute;
+  left: 8.2%;
+  right: 8.2%;
+  top: 83.8%;
+  height: 11.4%;
+  margin: 0;
+}
+
+#screen-class-select .ob-create-actions #btn-create-confirm {
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  background: linear-gradient(180deg, #ffe566 0%, #f2b929 62%, #c88712 100%) !important;
+  border: 2px solid #6b4610 !important;
+  box-shadow: inset 0 2px 0 #fff7b8, inset 0 -2px 0 #8f5c0a !important;
+  color: #1c1104 !important;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+#screen-class-select .ob-create-actions #btn-create-confirm:disabled {
+  opacity: 0.6;
+  filter: grayscale(0.4);
+}
+
+/* Skill Hover Tooltip / Mobile Tap Popover */
+#screen-class-select .ob-skill-popover {
+  position: absolute;
+  z-index: 25;
+  padding: 10px 12px;
+  background: #241810;
+  border: 2px solid #cfa258;
+  box-shadow: inset 0 1px 0 #f2cc7e, 0 0 0 2px #090604, 4px 4px 0 #040308;
+  color: #f6eedb;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+#screen-class-select .ob-skill-pop-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #6a4d28;
+  padding-bottom: 4px;
+}
+
+#screen-class-select .ob-skill-pop-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffe278;
+}
+
+#screen-class-select .ob-skill-pop-key {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 1px 6px;
+  background: #140d08;
+  border: 1px solid #9c7a44;
+  color: #8ceeff;
+  white-space: nowrap;
+}
+
+#screen-class-select .ob-skill-pop-close {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  background: #381818;
+  border: 1px solid #a84848;
+  color: #ffd6de;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+#screen-class-select .ob-skill-pop-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #efe5d1;
+}
+
+/* Footer Server / Version */
+#screen-class-select .ob-create-footer {
+  position: absolute;
+  left: 1.8%;
+  right: 1.8%;
+  bottom: 1.4%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 4;
+}
+
+#screen-class-select .ob-create-footer-left {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #eae0cc;
+  text-shadow: 1px 1px 0 #070609;
+}
+
+#screen-class-select .ob-create-footer-right {
+  font-size: 12px;
+  font-weight: 700;
+  color: #eae0cc;
+  text-shadow: 1px 1px 0 #070609;
+}
+
+/* Laptop 1280x720 tightening inside right panel */
+@media (max-width: 1380px) and (min-width: 961px) {
+  #screen-class-select .ob-stat-row {
+    font-size: 12px;
+  }
+  #screen-class-select .ob-stat-bar-track {
+    height: 8px;
+    border-width: 1px;
+  }
+  #screen-class-select .ob-cls-vn {
+    font-size: 12px;
+  }
+  #screen-class-select .ob-create-actions #btn-create-confirm {
+    font-size: 16px;
+  }
+}
+
+/* Compact desktop 1024x571: keep skill boxes aligned over baked slots & prevent Tân thủ (+50G) right-edge clip */
+@media (max-width: 1180px) and (min-width: 961px) {
+  #screen-class-select .ob-create-info {
+    padding: 6px !important;
+  }
+  #screen-class-select .ob-cls-head {
+    top: 50.8%;
+    left: 5%;
+    right: 5%;
+  }
+  #screen-class-select .ob-cls-two-col {
+    top: 55.6%;
+    left: 5%;
+    right: 5%;
+    gap: 2px;
+  }
+  #screen-class-select #create-name-bar.ob-name-box {
+    top: 63.8%;
+    left: 5%;
+    right: 5%;
+  }
+  #screen-class-select .ob-name-input {
+    height: 28px;
+  }
+  #screen-class-select .ob-dice-btn {
+    min-height: 28px;
+    min-width: 28px;
+  }
+  #screen-class-select .ob-gender-guide-row {
+    top: 72.4%;
+    left: 5%;
+    right: 5%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 4px;
+  }
+  #screen-class-select .ob-gender-btn {
+    padding: 2px 5px;
+  }
+  #screen-class-select .ob-create-guide {
+    white-space: normal;
+  }
+  #screen-class-select .ob-create-actions {
+    top: 85.4%;
+    left: 6%;
+    right: 6%;
+    height: 11%;
+  }
+}
+
+/* Mobile Touch Checkbox >= 44x44px hit box while preserving sleek visual */
+html[data-input-mode="mobile-touch"] #screen-class-select #chk-create-guide,
+body.is-mobile-touch #screen-class-select #chk-create-guide {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -6px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+html[data-input-mode="mobile-touch"] #screen-class-select #chk-create-guide::before,
+body.is-mobile-touch #screen-class-select #chk-create-guide::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 18px;
+  height: 18px;
+  background: #1c130d;
+  border: 2px solid #cfa258;
+  box-sizing: border-box;
+}
+
+html[data-input-mode="mobile-touch"] #screen-class-select #chk-create-guide:checked::before,
+body.is-mobile-touch #screen-class-select #chk-create-guide:checked::before {
+  background: #2563eb;
+  border-color: #93c5fd;
+}
+
+html[data-input-mode="mobile-touch"] #screen-class-select #chk-create-guide:checked::after,
+body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: 15px;
+  width: 5px;
+  height: 9px;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  transform: rotate(42deg);
+}
+
+/* Mobile Landscape Class Select (e.g. 844x390) */
+@media (max-width: 960px) and (orientation: landscape), (max-height: 540px) and (orientation: landscape) {
+  body #screen-class-select #create-char-shell.ob-create-shell {
+    width: 100%;
+    height: 100%;
+    max-width: 100vw;
+    max-height: 100dvh;
+    aspect-ratio: auto;
+    border: 3px solid #9c7a44 !important;
+    background: #070b1a;
+  }
+
+  #screen-class-select .ob-create-topbar {
+    top: 6px;
+    left: 8px;
+    right: 36.5%;
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  #screen-class-select .ob-create-top-left,
+  #screen-class-select .ob-create-top-right {
+    gap: 4px;
+    min-width: 0;
+  }
+
+  #screen-class-select .ob-create-topbar .runic-step-badge {
+    justify-content: flex-start;
+    text-align: left;
+    max-width: 132px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+
+  #screen-class-select .ob-create-topbar .px-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 8px;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+
+  #screen-class-select .ob-create-stage {
+    width: 63%;
+    height: 60%;
+  }
+
+  #screen-class-select .ob-stage-preview-bar {
+    left: 50%;
+    bottom: 4px;
+  }
+
+  #screen-class-select .ob-stage-preview-bar .px-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  #screen-class-select .ob-preview-badge:not(.hidden) {
+    left: 10px;
+    top: 52px;
+    right: auto;
+    transform: none;
+  }
+
+  #screen-class-select .ob-create-rail.ob-card-rail {
+    left: 56px;
+    width: calc(63% - 112px);
+    top: 63%;
+    height: 33%;
+    gap: 8px;
+  }
+
+  #screen-class-select .ob-rail-prev {
+    left: 8px;
+    top: 73%;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #screen-class-select .ob-rail-next {
+    left: calc(63% - 52px);
+    top: 73%;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #screen-class-select .ob-hex-btn.ob-class-card {
+    flex: 0 0 calc((100% - 16px) / 3);
+  }
+
+  #screen-class-select .ob-create-info {
+    left: auto;
+    right: max(6px, env(safe-area-inset-right));
+    top: max(6px, env(safe-area-inset-top));
+    width: 35.5%;
+    height: calc(100dvh - 12px);
+    padding: 6px 8px !important;
+    background: #2b1f16 !important;
+    border: 2px solid #9c7a44 !important;
+    box-shadow: inset 0 0 0 1px #140d08, 3px 3px 0 #050408 !important;
+    display: flex !important;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 3px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  #screen-class-select .ob-stat-table,
+  #screen-class-select .ob-skill-icons-row,
+  #screen-class-select .ob-cls-head,
+  #screen-class-select .ob-cls-two-col,
+  #screen-class-select #create-name-bar.ob-name-box,
+  #screen-class-select .ob-gender-guide-row,
+  #screen-class-select .ob-create-actions {
+    position: static;
+    width: 100%;
+    height: auto;
+    flex-shrink: 0;
+  }
+
+  #screen-class-select .ob-stat-table {
+    gap: 1px;
+  }
+
+  #screen-class-select .ob-stat-row {
+    font-size: 12px;
+    line-height: 1.05;
+    row-gap: 1px;
+  }
+
+  #screen-class-select .ob-stat-bar-track {
+    height: 6px;
+    border-width: 1px;
+  }
+
+  #screen-class-select .ob-skill-icons-row {
+    gap: 4px;
+  }
+
+  #screen-class-select .ob-skill-well {
+    min-height: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+
+  #screen-class-select .ob-cls-two-col {
+    display: none;
+  }
+
+  #screen-class-select .ob-name-input {
+    height: 44px;
+    min-height: 44px;
+    font-size: 16px !important;
+  }
+
+  #screen-class-select .ob-dice-btn,
+  #screen-class-select .ob-gender-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  #screen-class-select .ob-create-actions {
+    margin-top: auto;
+  }
+
+  #screen-class-select .ob-create-actions #btn-create-confirm {
+    height: 44px;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  #screen-class-select .ob-skill-pop-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #screen-class-select .ob-create-footer {
+    display: none;
+  }
+}
+
+/* Mobile Portrait Class Select (e.g. 390x844) */
+@media (max-width: 720px) and (orientation: portrait) {
+  body #screen-class-select #create-char-shell.ob-create-shell {
+    width: 100%;
+    height: 100%;
+    max-width: 100vw;
+    max-height: 100dvh;
+    aspect-ratio: auto;
+    border: 3px solid #9c7a44 !important;
+    background: #070b1a;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    box-sizing: border-box;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  #screen-class-select .ob-create-topbar {
+    position: static;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  #screen-class-select .ob-create-top-left,
+  #screen-class-select .ob-create-top-right {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  #screen-class-select .ob-create-topbar .runic-step-badge {
+    display: inline-block !important;
+    text-align: left;
+    max-width: calc(100vw - 124px);
+    white-space: normal;
+    line-height: 1.2;
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+
+  #screen-class-select .ob-create-topbar .px-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 8px;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+
+  #screen-class-select .ob-create-grid,
+  #screen-class-select .ob-create-main-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    position: relative;
+  }
+
+  #screen-class-select .ob-create-stage {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: 100%;
+    height: 144px;
+  }
+
+  #screen-class-select .ob-stage-preview-bar {
+    left: 50%;
+    bottom: 2px;
+  }
+
+  #screen-class-select .ob-stage-preview-bar .px-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  #screen-class-select .ob-preview-badge:not(.hidden) {
+    left: auto;
+    right: 8px;
+    top: 6px;
+    transform: none;
+  }
+
+  #screen-class-select .ob-create-rail.ob-card-rail {
+    position: static;
+    width: calc(100% - 96px);
+    margin: 0 auto;
+    height: 92px;
+    gap: 8px;
+  }
+
+  #screen-class-select .ob-rail-prev {
+    left: 0;
+    top: 174px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #screen-class-select .ob-rail-next {
+    left: auto;
+    right: 0;
+    top: 174px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #screen-class-select .ob-hex-btn.ob-class-card {
+    flex: 0 0 calc((100% - 8px) / 2);
+  }
+
+  #screen-class-select .ob-create-info {
+    position: static;
+    width: 100%;
+    height: auto;
+    padding: 8px 10px !important;
+    background: #2b1f16 !important;
+    border: 2px solid #9c7a44 !important;
+    box-shadow: inset 0 0 0 1px #140d08, 3px 3px 0 #050408 !important;
+    display: flex !important;
+    flex-direction: column;
+    gap: 5px;
+    overflow: visible;
+  }
+
+  #screen-class-select .ob-stat-table,
+  #screen-class-select .ob-skill-icons-row,
+  #screen-class-select .ob-cls-head,
+  #screen-class-select .ob-cls-two-col,
+  #screen-class-select #create-name-bar.ob-name-box,
+  #screen-class-select .ob-gender-guide-row,
+  #screen-class-select .ob-create-actions {
+    position: static;
+    width: 100%;
+    height: auto;
+  }
+
+  #screen-class-select .ob-stat-table {
+    gap: 2px;
+  }
+
+  #screen-class-select .ob-stat-row {
+    font-size: 12px;
+    line-height: 1.08;
+    row-gap: 1px;
+  }
+
+  #screen-class-select .ob-stat-bar-track {
+    height: 7px;
+    border-width: 1px;
+  }
+
+  #screen-class-select .ob-skill-well {
+    min-height: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+
+  #screen-class-select .ob-name-input {
+    height: 44px;
+    min-height: 44px;
+    font-size: 16px !important;
+  }
+
+  #screen-class-select .ob-dice-btn,
+  #screen-class-select .ob-gender-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  #screen-class-select .ob-create-actions #btn-create-confirm {
+    height: 46px;
+    min-height: 46px;
+    font-size: 18px;
+  }
+
+  #screen-class-select .ob-skill-pop-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #screen-class-select .ob-create-footer {
+    position: static;
+    padding-top: 2px;
+  }
+}
+
+/* Reduced Motion Respect Across All Pregame Screens */
+@media (prefers-reduced-motion: reduce) {
+  #screen-login #btn-login-play.ob-shine::after {
+    animation: none !important;
+    display: none;
+  }
+  #screen-class-select .ob-hex-btn.ob-class-card.active {
+    animation: none !important;
+  }
+  #screen-class-select .ob-stat-bar-fill,
+  #screen-loading #loading-bar-fill {
+    transition: none !important;
   }
 }

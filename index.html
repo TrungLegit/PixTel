@@ -28,32 +28,36 @@
   <link rel="stylesheet" href="./style.css" />
   <style id="ui-asset-vars">
     :root {
-      /* Authentic sampled hex palette from docs/ui-reference/ */
-      --mk-frame-outer: #2f1d0f;
-      --mk-frame-hi: #8c6b3f;
-      --mk-bg-navy: #0f1015;
-      --mk-bg-walnut: #322419;
-      --mk-bg-bronze: #31231a;
-      --mk-gold-top: #e7cb4d;
-      --mk-gold-bot: #e1ba55;
+      /* Authentic sampled hex palette from docs/ui-reference/ (1024x571 HD mockups) */
+      --mk-frame-outer: #81604d;
+      --mk-frame-hi: #a78c6f;
+      --mk-bg-navy: #0a0a22;
+      --mk-bg-walnut: #38261c;
+      --mk-bg-bronze: #312519;
+      --mk-gold-top: #faca10;
+      --mk-gold-bot: #f6bd0b;
       --mk-gold-text: #f4ce64;
-      --mk-crimson: #672d2b;
-      --mk-parchment: #d9b885;
-      --mk-parchment-hi: #e5c594;
-      --mk-hp-red: #a26b68;
-      --mk-st-blue: #65899f;
-      --mk-xp-green: #95a135;
+      --mk-crimson: #732326;
+      --mk-blue-travel: #325984;
+      --mk-parchment: #908567;
+      --mk-parchment-hi: #cead78;
+      --mk-hp-red: #b40e0e;
+      --mk-st-blue: #0b73cc;
+      --mk-xp-green: #1ec63b;
       --mk-text-cream: #f6eedb;
       --mk-text-ink: #23170d;
 
-      /* Sliced 4x nearest-neighbor mockup PNG assets (resolved cleanly under base: "./") */
+      /* Sliced nearest-neighbor HD mockup PNG assets (resolved cleanly under base: "./") */
       --ui-frame-outer-bronze: url("./ui/frame_outer_bronze.png");
+      --ui-frame-bronze-9slice: url("./ui/frame_bronze_9slice.png");
+      --ui-frame-wood-9slice: url("./ui/frame_wood_9slice.png");
       --ui-frame-hud-outer: url("./ui/frame_hud_outer.png");
       --ui-frame-card-filigree: url("./ui/frame_card_filigree.png");
       --ui-panel-navy: url("./ui/panel_navy_bg.png");
       --ui-btn-gold: url("./ui/btn_gold.png");
       --ui-btn-dark: url("./ui/btn_dark.png");
       --ui-btn-crimson: url("./ui/btn_crimson.png");
+      --ui-btn-blue-travel: url("./ui/btn_blue_travel.png");
       --ui-input-well: url("./ui/input_well.png");
       --ui-slot-well: url("./ui/slot_well.png");
       --ui-slot-well-gold: url("./ui/slot_well_gold.png");
@@ -67,6 +71,7 @@
       --ui-login-bg: url("./ui/login_bg.png");
       --ui-login-logo: url("./ui/login_logo.png");
       --ui-loading-bg: url("./ui/loading_bg.png");
+      --ui-loading-zone-pill: url("./ui/loading_zone_pill.png");
       --ui-class-select-bg: url("./ui/class_select_bg.png");
       --ui-card-prism-knight: url("./ui/card_prism_knight.png");
       --ui-card-chroma-mage: url("./ui/card_chroma_mage.png");
@@ -81,6 +86,9 @@
 
       --ui-hud-hero-plate: url("./ui/hud_hero_plate.png");
       --ui-hud-hero-portrait: url("./ui/hud_hero_portrait.png");
+      --ui-hud-ico-heart: url("./ui/hud_ico_heart.png");
+      --ui-hud-ico-mana: url("./ui/hud_ico_mana.png");
+      --ui-hud-ico-xp: url("./ui/hud_ico_xp.png");
       --ui-hud-ally-1: url("./ui/hud_ally_1.png");
       --ui-hud-ally-2: url("./ui/hud_ally_2.png");
       --ui-hud-ally-3: url("./ui/hud_ally_3.png");
@@ -100,6 +108,7 @@
       --ui-hud-skill-5: url("./ui/hud_skill_5.png");
       --ui-hud-skill-6: url("./ui/hud_skill_6.png");
       --ui-hud-auto-btn: url("./ui/hud_auto_btn.png");
+      --ui-hud-chat-gear-btn: url("./ui/hud_chat_gear_btn.png");
 
       --ui-inventory-panel-bg: url("./ui/inventory_panel_bg.png");
       --ui-equip-helm: url("./ui/equip_helm.png");
@@ -112,6 +121,7 @@
       --ui-equip-offhand: url("./ui/equip_offhand.png");
 
       --ui-dialogue-panel-bg: url("./ui/dialogue_panel_bg.png");
+      --ui-dialogue-elian-halo-bg: url("./ui/dialogue_elian_halo_bg.png");
       --ui-npc-elian-portrait: url("./ui/npc_elian_portrait.png");
       --ui-parchment-scroll: url("./ui/parchment_scroll.png");
       --ui-reward-exp: url("./ui/reward_exp.png");
@@ -119,6 +129,9 @@
       --ui-reward-sword: url("./ui/reward_sword.png");
 
       --ui-world-map-bg: url("./ui/world_map_bg.png");
+      --ui-wmap-full-frame: url("./ui/wmap_full_frame.png");
+      --ui-wmap-parchment-clean: url("./ui/wmap_parchment_clean.png");
+      --ui-wmap-sidebar-panel: url("./ui/wmap_sidebar_panel.png");
     }
   </style>
 </head>
@@ -999,7 +1012,7 @@
           <button id="btn-wmap-drawer-toggle" class="px-btn sm mockup-dark-btn wmap-drawer-btn" type="button" aria-expanded="false">🗺 Danh sách 10 Vùng &amp; Dịch chuyển ▾</button>
           <button id="btn-close-map" class="px-btn sm mockup-dark-btn wmap-close-btn" type="button" title="Đóng Bản Đồ [M / ESC]">✕</button>
         </div>
-        <div class="wmap-canvas-stage">
+        <div id="wmap-parchment-stage" class="wmap-canvas-stage">
           <canvas id="world-map-canvas" width="560" height="360"></canvas>
           <div id="wmap-region-labels" class="wmap-region-labels" aria-hidden="true">
             <span class="wmap-region-lbl wmap-lbl-town">Thị Trấn Khởi Nguyên</span>
@@ -1009,6 +1022,7 @@
             <span class="wmap-region-lbl wmap-lbl-ruins">Phế Tích Vô Sắc</span>
           </div>
         </div>
+        <aside id="wmap-sidebar" class="wmap-sidebar-panel" aria-label="Chi tiết khu vực"></aside>
         <div id="wmap-drawer" class="wmap-drawer hidden">
           <div id="world-map-stats" class="map-stats-bar"></div>
           <div class="map-legend">

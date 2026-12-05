@@ -463,3 +463,1252 @@
   letter-spacing: 0.5px;
   text-shadow: 1px 1px 0 #05040c;
 }
+
+/* =========================================================================
+   5. INVENTORY UX, TOOLTIP, RARITY GLINT & MOBILE BOTTOM SHEET OVERRIDES
+   Scoped strictly under #modal-inventory and #item-review-tooltip.
+   No backdrop-filter, even integer font-sizes >= 12px, pixelated crispness.
+   ========================================================================= */
+
+html body #modal-inventory {
+  background: rgba(5, 4, 12, 0.84);
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+}
+
+html body #modal-inventory .modal-box.inv-modal-box {
+  position: relative;
+  width: min(900px, 95vw, calc(92dvh * 1.48));
+  height: auto;
+  aspect-ratio: auto;
+  max-width: 96vw;
+  max-height: min(94dvh, 740px);
+  padding: 10px 12px;
+  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+  background-color: #261b12;
+  background-image:
+    linear-gradient(90deg, #e5c16c 0, #e5c16c 3px, transparent 3px),
+    linear-gradient(180deg, #e5c16c 0, #e5c16c 3px, transparent 3px),
+    linear-gradient(270deg, #e5c16c 0, #e5c16c 3px, transparent 3px),
+    linear-gradient(0deg, #e5c16c 0, #e5c16c 3px, transparent 3px),
+    linear-gradient(180deg, #322419 0%, #1d140e 100%);
+  background-size: 4px 4px, 4px 4px, 4px 4px, 4px 4px, 100% 100%;
+  background-position: top 4px left 4px, bottom 4px right 4px, top 4px right 4px, bottom 4px left 4px, 0 0;
+  background-repeat: no-repeat;
+  border: 3px solid #9c7a44;
+  box-shadow:
+    inset 0 2px 0 #deb973,
+    inset 0 -2px 0 #4a341b,
+    inset 0 0 0 2px #0f0a06,
+    0 0 0 2px #06050b,
+    6px 6px 0 #040308;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+@keyframes invModalPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+html body #modal-inventory:not(.hidden) > .modal-box.inv-modal-box {
+  animation: invModalPop 160ms steps(4, end);
+  transform: none;
+  z-index: auto;
+}
+
+html body #modal-inventory.has-mobile-sheet > .modal-box.inv-modal-box {
+  animation: none !important;
+  transform: none !important;
+  z-index: auto !important;
+}
+
+html body #modal-inventory .inv-top-close-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 8;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  background: linear-gradient(180deg, #433934 0%, #261f1b 100%);
+  border: 2px solid #8c6b3f;
+  color: #f6eedb;
+}
+
+html body #modal-inventory .inv-layout {
+  position: relative;
+  display: grid !important;
+  grid-template-columns: 316px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+html body #modal-inventory .inv-col-equip,
+html body #modal-inventory .inv-col-bag {
+  position: relative;
+  display: flex !important;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  padding: 9px 10px;
+  background: linear-gradient(180deg, #281d14 0%, #1a120c 100%);
+  border: 2px solid #7d5c2c;
+  box-shadow:
+    inset 0 1px 0 rgba(222, 185, 115, 0.2),
+    inset 0 0 0 1px #0d0906;
+  box-sizing: border-box;
+}
+
+/* Left Column: 4+4 Equipment Slots around 2x Pixel Hero on Oval Stone Base */
+html body #modal-inventory .inv-paperdoll-frame {
+  position: relative;
+  display: grid !important;
+  grid-template-columns: 54px minmax(0, 1fr) 54px;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 0 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+html body #modal-inventory #inv-equip-left,
+html body #modal-inventory .equip-rail-right,
+html body #modal-inventory #inv-equip-right {
+  position: static !important;
+  left: auto;
+  top: auto;
+  width: auto !important;
+  height: auto !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+html body #modal-inventory #inv-quick-consumables {
+  display: none !important;
+}
+
+html body #modal-inventory .pd-slot {
+  position: relative !important;
+  left: auto;
+  top: auto;
+  width: 52px !important;
+  height: 52px !important;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #17100b !important;
+  border: 2px solid #6b502a !important;
+  box-shadow:
+    inset 2px 2px 0 #090604,
+    inset -1px -1px 0 rgba(222, 185, 115, 0.14),
+    0 0 0 1px #0b0704 !important;
+  cursor: pointer;
+  overflow: hidden;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  transition: transform 80ms steps(2), border-color 100ms linear;
+}
+
+html body #modal-inventory .pd-slot.empty {
+  background: #150f0a !important;
+  border-color: #553f23 !important;
+  cursor: default;
+}
+
+html body #modal-inventory .pd-slot .pd-slot-svg {
+  width: 28px;
+  height: 28px;
+  opacity: 0.48;
+  pointer-events: none;
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+html body #modal-inventory .pd-slot .pd-slot-tag {
+  display: block !important;
+  position: absolute;
+  bottom: 1px;
+  left: 1px;
+  right: 1px;
+  font-size: 12px;
+  line-height: 1;
+  text-align: center;
+  color: #b79c73;
+  background: rgba(14, 9, 6, 0.82);
+  padding: 1px 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+html body #modal-inventory .pd-slot:not(.empty) .pd-slot-tag {
+  display: none !important;
+}
+
+html body #modal-inventory .pd-slot .px-item-icon {
+  width: 40px;
+  height: 40px;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+html body #modal-inventory .pd-slot .bag-enh {
+  display: inline-block !important;
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  font-size: 12px;
+  line-height: 1.05;
+  padding: 0 2px;
+  color: #5ef2ff;
+  background: rgba(14, 9, 6, 0.88);
+  pointer-events: none;
+}
+
+html body #modal-inventory .inv-char-preview {
+  position: relative !important;
+  left: auto;
+  top: auto;
+  width: auto !important;
+  height: auto !important;
+  margin: 0;
+  padding: 2px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+html body #modal-inventory #inv-hero-canvas {
+  width: 144px !important;
+  height: 176px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+html body #modal-inventory .inv-hero-tag {
+  display: block !important;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ebd5a7;
+  text-shadow: 1px 1px 0 #0c0805;
+  letter-spacing: 0.3px;
+  text-align: center;
+}
+
+html body #modal-inventory .inv-rot-bar {
+  position: static !important;
+  margin-top: 2px;
+  display: flex;
+  gap: 18px;
+  opacity: 0.85;
+}
+
+html body #modal-inventory .inv-rot-bar .px-btn.sm {
+  min-width: 28px;
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+  background: #1b130d;
+  border-color: #6b502a;
+  color: #e4cfa3;
+}
+
+html body #modal-inventory .inv-left .mockup-divider {
+  display: block !important;
+  height: 2px;
+  margin: 2px 0;
+  background: linear-gradient(90deg, transparent 0%, #6b502a 18%, #b48a46 50%, #6b502a 82%, transparent 100%);
+}
+
+/* Clean Non-Duplicated 4-Stat Grid (STR, VIT, AGI, INT) */
+html body #modal-inventory .inv-hero-stats {
+  position: static !important;
+  left: auto;
+  top: auto;
+  width: auto !important;
+  height: auto !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px;
+  padding: 6px 10px;
+  background: #1a120c;
+  border: 1px solid #5c4527;
+  box-shadow: inset 1px 1px 0 #0c0805;
+  box-sizing: border-box;
+}
+
+html body #modal-inventory .stat-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1px 2px;
+  background: transparent;
+  border: none;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  color: #f6eedb;
+}
+
+html body #modal-inventory .stat-pill span {
+  color: #e6cf9f;
+}
+
+html body #modal-inventory .stat-pill b {
+  color: #ffffff;
+}
+
+html body #modal-inventory .inv-stats-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbb58d;
+  font-variant-numeric: tabular-nums;
+}
+
+html body #modal-inventory .inv-stats-sub b {
+  color: #f6eedb;
+}
+
+html body #modal-inventory #inv-stat-alloc:not(.hidden) {
+  display: block !important;
+  padding: 4px 6px;
+  background: #17110c;
+  border: 1px solid #6b502a;
+}
+
+html body #modal-inventory #inv-set-bonuses:not(:empty) {
+  display: flex !important;
+  flex-direction: column;
+  gap: 3px;
+}
+
+html body #modal-inventory .inv-left-foot {
+  position: static !important;
+  left: auto;
+  top: auto;
+  width: auto !important;
+  height: auto !important;
+  margin-top: auto;
+  padding-top: 2px;
+  display: flex;
+  justify-content: center;
+}
+
+html body #modal-inventory #btn-equip-best,
+html body #modal-inventory .inv-best-btn {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: linear-gradient(180deg, #9d6f2a 0%, #6d4918 100%) !important;
+  border: 2px solid #d4aa59 !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 236, 168, 0.42),
+    inset 0 -3px 0 rgba(34, 19, 5, 0.78),
+    0 0 0 1px #0b0704,
+    2px 2px 0 #050408 !important;
+  color: #fff6d6 !important;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  text-shadow: 1px 1px 0 #1a1006;
+}
+
+html body #modal-inventory #btn-equip-best:hover {
+  border-color: #ffe89e !important;
+  filter: brightness(1.08);
+}
+
+/* Right Column: Header + Filter Drawer + 6x5 Square Bag Grid + Compact Strip / Footer */
+html body #modal-inventory .inv-bag-hdr-row {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 32px 4px 0;
+  border-bottom: 1px solid #594429;
+  flex-shrink: 0;
+}
+
+html body #modal-inventory #inv-bag-title {
+  color: #f2dfb3;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+html body #modal-inventory .inv-filter-toggle-btn {
+  padding: 3px 9px;
+  min-height: 26px;
+  font-size: 12px;
+  background: linear-gradient(180deg, #3a2e25 0%, #241b15 100%);
+  border: 1px solid #8c6b3f;
+  color: #f2dfb3;
+}
+
+html body #modal-inventory #inv-filter-drawer:not(.hidden) {
+  display: flex !important;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+html body #modal-inventory #inv-quicksell-bar:not(.hidden) {
+  display: block !important;
+  flex-shrink: 0;
+}
+
+html body #modal-inventory .inv-bag-scroll {
+  position: static !important;
+  left: auto;
+  top: auto;
+  width: auto !important;
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 2px 4px 2px 0;
+  scrollbar-width: thin !important;
+  scrollbar-color: #7d5c2c #110c08 !important;
+}
+
+html body #modal-inventory .inv-bag-scroll::-webkit-scrollbar {
+  display: block !important;
+  width: 9px !important;
+  height: 9px !important;
+}
+
+html body #modal-inventory .inv-bag-scroll::-webkit-scrollbar-track {
+  background: #110c08 !important;
+  border-left: 1px solid #3c2c19 !important;
+}
+
+html body #modal-inventory .inv-bag-scroll::-webkit-scrollbar-thumb {
+  background: #6b502a !important;
+  border: 2px solid #110c08 !important;
+  box-shadow:
+    inset 1px 1px 0 #c9a25e,
+    inset -1px -1px 0 #2e2011 !important;
+}
+
+html body #modal-inventory .inv-bag-scroll.drop-bag-hover {
+  outline: 2px dashed #4be8ff;
+  outline-offset: -2px;
+}
+
+html body #modal-inventory .bag-grid {
+  width: 100%;
+  height: auto !important;
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  grid-auto-rows: auto !important;
+  gap: 6px !important;
+}
+
+html body #modal-inventory .bag-cell,
+html body #modal-inventory .bag-cell.empty {
+  position: relative !important;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  margin: 0;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #18110c !important;
+  border: 2px solid #594429 !important;
+  box-shadow:
+    inset 2px 2px 0 #090604,
+    inset -1px -1px 0 rgba(212, 172, 102, 0.1) !important;
+  overflow: hidden;
+  box-sizing: border-box;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  transition: transform 80ms steps(2), border-color 100ms linear;
+}
+
+html body #modal-inventory .bag-cell.empty {
+  border-color: #42311d !important;
+  background: #140e0a !important;
+  cursor: default;
+}
+
+html body #modal-inventory .bag-cell .px-item-icon {
+  width: 78%;
+  height: 78%;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+html body #modal-inventory .bag-cell .bag-qty {
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.05;
+  padding: 0 3px;
+  color: #f6eedb;
+  background: rgba(12, 8, 5, 0.88);
+  text-shadow: 1px 1px 0 #050402;
+  pointer-events: none;
+}
+
+html body #modal-inventory .bag-cell .bag-enh {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.05;
+  padding: 0 3px;
+  color: #5ef2ff;
+  background: rgba(12, 8, 5, 0.88);
+  pointer-events: none;
+}
+
+html body #modal-inventory .bag-cell .bag-lock {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  padding: 1px 3px;
+  color: #ff5577;
+  background: rgba(20, 7, 10, 0.9);
+  pointer-events: none;
+}
+
+html body #modal-inventory .bag-cell .bag-up-badge {
+  display: inline-flex !important;
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  color: #4ade80;
+  text-shadow: 1px 1px 0 #050402;
+  pointer-events: none;
+}
+
+/* Rarity Colored Borders (Bag Cells & Equipment Slots) */
+html body #modal-inventory .bag-cell.rarity-common,
+html body #modal-inventory .pd-slot.rarity-common {
+  border-color: #8f9bb3 !important;
+  background: linear-gradient(180deg, #1d1a1a 0%, #141111 100%) !important;
+}
+
+html body #modal-inventory .bag-cell.rarity-uncommon,
+html body #modal-inventory .pd-slot.rarity-uncommon {
+  border-color: #44ee88 !important;
+  background: linear-gradient(180deg, #122117 0%, #0d1610 100%) !important;
+}
+
+html body #modal-inventory .bag-cell.rarity-rare,
+html body #modal-inventory .pd-slot.rarity-rare {
+  border-color: #4be8ff !important;
+  background: linear-gradient(180deg, #102130 0%, #0a141d 100%) !important;
+}
+
+html body #modal-inventory .bag-cell.rarity-epic,
+html body #modal-inventory .pd-slot.rarity-epic {
+  border-color: #c266ff !important;
+  background: linear-gradient(180deg, #211232 0%, #140a1f 100%) !important;
+}
+
+html body #modal-inventory .bag-cell.rarity-cursed,
+html body #modal-inventory .pd-slot.rarity-cursed {
+  border-color: #fb7185 !important;
+  background: linear-gradient(180deg, #2b101b 0%, #190810 100%) !important;
+}
+
+html body #modal-inventory .bag-cell.rarity-legendary,
+html body #modal-inventory .pd-slot.rarity-legendary {
+  border-color: #ffe066 !important;
+  background: linear-gradient(180deg, #2d200a 0%, #1a1205 100%) !important;
+}
+
+html body #modal-inventory .bag-cell:not(.empty):hover,
+html body #modal-inventory .pd-slot:not(.empty):hover {
+  filter: brightness(1.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 240, 178, 0.55) !important;
+}
+
+html body #modal-inventory .bag-cell.selected,
+html body #modal-inventory .pd-slot.selected {
+  box-shadow:
+    inset 0 0 0 2px #fff2b2,
+    0 0 8px rgba(255, 224, 102, 0.45) !important;
+}
+
+/* 60FPS Pixel Glint/Shimmer Sweep on Rare / Epic / Cursed / Legendary Slot Borders */
+@keyframes invRarityGlintSweep {
+  0%, 58% {
+    transform: translate3d(-165%, -20%, 0) rotate(28deg);
+    opacity: 0;
+  }
+  66% {
+    opacity: 0.72;
+  }
+  84% {
+    transform: translate3d(255%, 20%, 0) rotate(28deg);
+    opacity: 0.72;
+  }
+  92%, 100% {
+    transform: translate3d(255%, 20%, 0) rotate(28deg);
+    opacity: 0;
+  }
+}
+
+html body #modal-inventory .bag-cell.rarity-rare::after,
+html body #modal-inventory .bag-cell.rarity-epic::after,
+html body #modal-inventory .bag-cell.rarity-cursed::after,
+html body #modal-inventory .bag-cell.rarity-legendary::after,
+html body #modal-inventory .pd-slot.rarity-rare::after,
+html body #modal-inventory .pd-slot.rarity-epic::after,
+html body #modal-inventory .pd-slot.rarity-cursed::after,
+html body #modal-inventory .pd-slot.rarity-legendary::after {
+  content: "";
+  position: absolute;
+  top: -30%;
+  left: 0;
+  width: 36%;
+  height: 180%;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+  z-index: 3;
+  will-change: transform, opacity;
+  animation: invRarityGlintSweep 3.0s steps(12) infinite;
+}
+
+html body #modal-inventory .bag-cell.rarity-rare::after,
+html body #modal-inventory .pd-slot.rarity-rare::after {
+  background: linear-gradient(90deg, transparent 0%, rgba(125, 244, 255, 0.45) 50%, transparent 100%);
+  animation-duration: 3.4s;
+}
+
+html body #modal-inventory .bag-cell.rarity-epic::after,
+html body #modal-inventory .pd-slot.rarity-epic::after {
+  background: linear-gradient(90deg, transparent 0%, rgba(220, 155, 255, 0.52) 50%, transparent 100%);
+  animation-duration: 2.8s;
+}
+
+html body #modal-inventory .bag-cell.rarity-cursed::after,
+html body #modal-inventory .pd-slot.rarity-cursed::after {
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 138, 162, 0.52) 50%, transparent 100%);
+  animation-duration: 2.7s;
+}
+
+html body #modal-inventory .bag-cell.rarity-legendary::after,
+html body #modal-inventory .pd-slot.rarity-legendary::after {
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 240, 148, 0.65) 50%, transparent 100%);
+  animation-duration: 2.2s;
+}
+
+/* Equip/Unequip Flash Pulse + Error Shake + Drag & Drop States */
+@keyframes invSlotFlashPulse {
+  0% {
+    transform: scale(1);
+    box-shadow: inset 0 0 0 2px #ffffff, 0 0 12px rgba(255, 232, 130, 0.9);
+  }
+  45% {
+    transform: scale(1.06);
+    box-shadow: inset 0 0 0 3px #ffe066, 0 0 16px rgba(94, 242, 255, 0.85);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: inset 0 0 0 1px rgba(255, 232, 130, 0.25);
+  }
+}
+
+@keyframes invErrorShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+html body #modal-inventory .inv-slot-flash {
+  animation: invSlotFlashPulse 380ms steps(4) 1 !important;
+}
+
+html body #modal-inventory .inv-shake-error {
+  animation: invErrorShake 280ms steps(2) 1 !important;
+  border-color: #ff476a !important;
+  box-shadow: inset 0 0 0 2px #ff476a, 0 0 10px rgba(255, 71, 106, 0.65) !important;
+}
+
+html body #modal-inventory .is-dragging {
+  opacity: 0.45;
+}
+
+html body #modal-inventory .pd-slot.drop-valid {
+  border-color: #44ee88 !important;
+  box-shadow: inset 0 0 0 2px #44ee88, 0 0 10px rgba(68, 238, 136, 0.55) !important;
+}
+
+html body #modal-inventory .pd-slot.drop-locked {
+  border-color: #ff476a !important;
+  box-shadow: inset 0 0 0 2px rgba(255, 71, 106, 0.65) !important;
+}
+
+html body #modal-inventory .pd-slot.drag-hover,
+html body #modal-inventory .bag-cell.drag-hover {
+  border-color: #ffffff !important;
+  box-shadow: inset 0 0 0 2px #ffe066 !important;
+}
+
+/* PC Compact Selected-Item Action Strip inside Right Panel */
+html body #modal-inventory #inv-item-detail.hidden {
+  display: none !important;
+}
+
+html body #modal-inventory #inv-item-detail.inv-compact-detail:not(.inv-mobile-sheet):not(.hidden) {
+  position: static !important;
+  left: auto;
+  top: auto;
+  width: auto !important;
+  height: auto !important;
+  min-height: 36px !important;
+  max-height: none !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  padding: 4px 7px !important;
+  background: #17110c !important;
+  border: 1px solid #6b502a !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 6px;
+  flex-shrink: 0;
+  overflow: hidden !important;
+}
+
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-hero-card.compact {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-icon-frame.compact {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-icon-frame.compact .px-item-icon {
+  width: 24px;
+  height: 24px;
+}
+
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-title {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .detail-actions.pinned-top {
+  position: static;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  display: flex;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .detail-actions .px-btn.sm {
+  padding: 3px 7px;
+  min-height: 26px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .detail-stats,
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-lore,
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-foot-bar,
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-tags-row,
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-effects-box,
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-passive-box,
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-skill-box,
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-set-box,
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-class-req,
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-sub,
+html body #modal-inventory #inv-item-detail:not(.inv-mobile-sheet) .info-meta-note {
+  display: none;
+}
+
+/* Right Column Footer (Bán nhanh + ĐÓNG [I]) */
+html body #modal-inventory .inv-right-footer {
+  position: static !important;
+  left: auto;
+  top: auto;
+  width: auto !important;
+  height: auto !important;
+  padding: 2px 0 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+html body #modal-inventory #btn-toggle-quicksell {
+  flex: 1 1 0;
+  max-width: 190px;
+  min-width: 110px;
+  min-height: 36px;
+  padding: 6px 12px;
+  background: linear-gradient(180deg, #4b525c 0%, #31373f 100%) !important;
+  border: 2px solid #77808c !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -2px 0 rgba(10, 12, 16, 0.72),
+    0 0 0 1px #0b0704 !important;
+  color: #f6eedb !important;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+html body #modal-inventory #btn-toggle-quicksell.active {
+  border-color: #ffe066 !important;
+  color: #ffe066 !important;
+}
+
+html body #modal-inventory #btn-close-inventory-bottom {
+  min-width: 120px;
+  min-height: 36px;
+  padding: 6px 14px;
+  background: linear-gradient(180deg, #3c3634 0%, #24201e 100%) !important;
+  border: 2px solid #75685d !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 200, 0.16),
+    inset 0 -2px 0 rgba(10, 7, 5, 0.78),
+    0 0 0 1px #0b0704 !important;
+  color: #f6eedb !important;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* Auto-hide PC keyboard hints when Mobile Touch mode is active */
+html[data-input-mode="mobile-touch"] .pc-keybind-hint,
+body.is-mobile-touch .pc-keybind-hint {
+  display: none !important;
+}
+
+@media (pointer: coarse) {
+  .pc-keybind-hint {
+    display: none !important;
+  }
+}
+
+/* Smart Edge-Aware Floating Hover Tooltip (#item-review-tooltip) */
+html body #item-review-tooltip.rope-review-frame {
+  position: fixed;
+  z-index: 140;
+  width: 326px;
+  max-width: calc(100vw - 24px);
+  border-image: none;
+  border: 2px solid #b88e48 !important;
+  background: rgba(24, 17, 12, 0.97) !important;
+  box-shadow:
+    inset 0 1px 0 #deb973,
+    inset 0 0 0 1px #0d0906,
+    0 0 0 2px #080910,
+    4px 4px 0 #05060b !important;
+  padding: 8px 10px !important;
+  color: #f4ead6;
+  font-size: 12px;
+  filter: none;
+  overflow-y: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+html body #item-review-tooltip .review-compare-banner {
+  margin-bottom: 4px;
+  padding: 3px 6px;
+  font-size: 12px;
+  color: #e6cf9f;
+  background: #1a120c;
+  border: 1px solid #6b502a;
+}
+
+html body #item-review-tooltip .review-compare-banner b {
+  color: #ffe066;
+}
+
+html body #item-review-tooltip .review-stats-grid {
+  background: #140e0a;
+  border: 1px solid #594429;
+  color: #e9d9b4;
+  grid-template-columns: 1fr;
+  gap: 3px;
+}
+
+html body #item-review-tooltip .review-stat-row {
+  color: #d4c09c;
+  font-size: 12px;
+}
+
+html body #item-review-tooltip .review-stat-row b {
+  color: #ffffff;
+}
+
+html body #item-review-tooltip .review-diff-up {
+  color: #4ade80;
+  font-weight: 800;
+}
+
+html body #item-review-tooltip .review-diff-down {
+  color: #fb7185;
+  font-weight: 800;
+}
+
+/* Mobile Adaptive Layout + Sleek Bottom Sheet (>= 44x44px Hit Targets) */
+html body #modal-inventory .inv-sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 115;
+  background: rgba(5, 4, 12, 0.72);
+}
+
+html body #modal-inventory .inv-sheet-scrim.scrim-dbltap-grace,
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet.sheet-dbltap-grace {
+  pointer-events: none !important;
+}
+
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet {
+  position: fixed !important;
+  left: max(8px, env(safe-area-inset-left, 0px)) !important;
+  right: max(8px, env(safe-area-inset-right, 0px)) !important;
+  bottom: max(8px, env(safe-area-inset-bottom, 0px)) !important;
+  top: auto !important;
+  z-index: 125 !important;
+  width: auto !important;
+  max-height: min(72dvh, 460px) !important;
+  overflow-y: auto !important;
+  padding: 10px 12px !important;
+  background: linear-gradient(180deg, #271c14 0%, #17100b 100%) !important;
+  border: 3px solid #c99f54 !important;
+  box-shadow:
+    inset 0 2px 0 #e5c16c,
+    inset 0 0 0 1px #0d0805,
+    0 0 0 2px #050408,
+    0 -4px 0 #040308 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px;
+}
+
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .inv-sheet-close-btn {
+  margin-left: auto;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .detail-actions.pinned-top {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: transparent;
+  border-bottom: 1px solid #594429;
+  padding-bottom: 6px;
+}
+
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .detail-actions .px-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .detail-stats {
+  display: grid !important;
+  background: #140e0a;
+  border: 1px solid #594429;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+  padding: 6px 8px;
+}
+
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-sub,
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-tags-row,
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-effects-box,
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-passive-box,
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-foot-bar {
+  display: flex !important;
+}
+
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-class-req,
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-skill-box,
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-meta-note,
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-lore {
+  display: block !important;
+}
+
+html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-set-box {
+  display: flex !important;
+  flex-direction: column;
+}
+
+@media (max-width: 960px), (max-height: 540px) {
+  html body #modal-inventory .modal-box.inv-modal-box {
+    width: min(960px, 98vw);
+    max-height: 94dvh;
+    padding: 8px 9px;
+  }
+  html body #modal-inventory .inv-top-close-btn {
+    min-width: 44px;
+    min-height: 44px;
+    top: 4px;
+    right: 4px;
+  }
+  html body #modal-inventory .inv-bag-hdr-row {
+    padding-right: 48px;
+  }
+  html body #modal-inventory #btn-equip-best,
+  html body #modal-inventory #btn-toggle-quicksell,
+  html body #modal-inventory #btn-close-inventory-bottom,
+  html body #modal-inventory .inv-filter-toggle-btn {
+    min-height: 44px;
+  }
+}
+
+/* Mobile Landscape (e.g. 844x390): keep tight 2-column grid with >= 44x44px cells */
+@media (max-height: 520px) and (min-width: 601px) {
+  html body #modal-inventory .modal-box.inv-modal-box {
+    max-height: 96dvh;
+    padding: 6px 8px;
+  }
+  html body #modal-inventory #inv-item-detail.inv-mobile-sheet {
+    max-height: min(63dvh, 240px) !important;
+    padding: 7px 10px !important;
+    gap: 5px;
+  }
+  html body #modal-inventory #inv-item-detail.inv-mobile-sheet .detail-actions .px-btn {
+    padding: 6px 10px;
+  }
+  html body #modal-inventory .inv-layout {
+    grid-template-columns: 268px minmax(0, 1fr) !important;
+    gap: 8px;
+  }
+  html body #modal-inventory .inv-col-equip,
+  html body #modal-inventory .inv-col-bag {
+    padding: 4px 7px;
+    gap: 2px;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+  html body #modal-inventory .inv-paperdoll-frame {
+    grid-template-columns: 46px minmax(0, 1fr) 46px;
+    gap: 4px;
+    padding: 0;
+  }
+  html body #modal-inventory #inv-equip-left,
+  html body #modal-inventory .equip-rail-right,
+  html body #modal-inventory #inv-equip-right {
+    gap: 2px;
+  }
+  html body #modal-inventory .pd-slot {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  html body #modal-inventory #inv-hero-canvas {
+    width: 78px !important;
+    height: 94px !important;
+  }
+  html body #modal-inventory .inv-char-preview {
+    padding: 0;
+    gap: 1px;
+  }
+  html body #modal-inventory .inv-rot-bar {
+    margin-top: 0;
+    gap: 10px;
+  }
+  html body #modal-inventory .inv-rot-bar .px-btn.sm {
+    min-width: 24px;
+    min-height: 20px;
+  }
+  html body #modal-inventory .inv-left .mockup-divider {
+    margin: 1px 0;
+    height: 1px;
+  }
+  html body #modal-inventory .inv-hero-stats {
+    padding: 2px 6px;
+    gap: 1px 10px;
+  }
+  html body #modal-inventory .stat-pill {
+    font-size: 12px;
+    line-height: 1.1;
+    padding: 0 2px;
+  }
+  html body #modal-inventory .inv-stats-sub {
+    padding: 0 4px;
+    gap: 4px;
+    line-height: 1.1;
+  }
+  html body #modal-inventory #inv-set-bonuses .set-pill {
+    padding: 2px 5px;
+    font-size: 12px;
+    line-height: 1.1;
+  }
+  html body #modal-inventory #inv-set-bonuses .set-pill > div:last-child:not(:nth-child(2)) {
+    display: none;
+  }
+  html body #modal-inventory #btn-equip-best {
+    min-height: 44px;
+    padding: 3px 10px;
+  }
+  html body #modal-inventory .inv-bag-scroll {
+    flex: 1 1 auto !important;
+    min-height: 110px;
+  }
+  html body #modal-inventory .bag-grid {
+    grid-template-columns: repeat(6, minmax(44px, 1fr)) !important;
+    gap: 4px !important;
+  }
+}
+
+/* Mobile Portrait (e.g. 390x844): 1-col scrollable, zero horizontal overflow, >= 44px cells */
+@media (max-width: 600px) {
+  html body #modal-inventory .modal-box.inv-modal-box {
+    max-height: 96dvh;
+    padding: 48px 8px 8px !important;
+  }
+  html body #modal-inventory .inv-layout {
+    grid-template-columns: 1fr !important;
+    overflow-y: auto !important;
+    gap: 6px;
+  }
+  html body #modal-inventory .inv-col-equip,
+  html body #modal-inventory .inv-col-bag {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  html body #modal-inventory #inv-equip-left,
+  html body #modal-inventory .equip-rail-right,
+  html body #modal-inventory #inv-equip-right {
+    gap: 4px;
+  }
+  html body #modal-inventory .pd-slot {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  html body #modal-inventory #inv-hero-canvas {
+    width: 98px !important;
+    height: 118px !important;
+  }
+  html body #modal-inventory .inv-hero-stats {
+    padding: 4px 8px;
+    gap: 2px 12px;
+  }
+  html body #modal-inventory .stat-pill {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  html body #modal-inventory .inv-bag-scroll {
+    max-height: 196px !important;
+  }
+  html body #modal-inventory .bag-grid {
+    grid-template-columns: repeat(6, minmax(44px, 1fr)) !important;
+    gap: 4px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body #modal-inventory .bag-cell.rarity-rare::after,
+  html body #modal-inventory .bag-cell.rarity-epic::after,
+  html body #modal-inventory .bag-cell.rarity-cursed::after,
+  html body #modal-inventory .bag-cell.rarity-legendary::after,
+  html body #modal-inventory .pd-slot.rarity-rare::after,
+  html body #modal-inventory .pd-slot.rarity-epic::after,
+  html body #modal-inventory .pd-slot.rarity-cursed::after,
+  html body #modal-inventory .pd-slot.rarity-legendary::after,
+  html body #modal-inventory .inv-slot-flash,
+  html body #modal-inventory .inv-shake-error {
+    animation: none !important;
+    transition: none !important;
+  }
+}

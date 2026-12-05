@@ -20,7 +20,7 @@ import {
 import type { EquipSlot, ItemDef, ItemInstance, StatBonus } from "../data/types";
 import { drawCodixelIcon, onCodixelReady } from "../graphics/codixelAtlas";
 import { getNpcSpriteKey } from "../graphics/heroSprites";
-import { drawPa1NpcPortrait } from "../graphics/npcModels";
+import { drawPa1Npc } from "../graphics/npcModels";
 import { sprites } from "../graphics/pixelSprites";
 import { BACKPACK_UPGRADES, MAX_STASH_SLOTS } from "../systems/inventorySystem";
 import { uiRarityFx } from "../vfx/uiRarityFx";
@@ -29,6 +29,7 @@ import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
 import { getApiBase, hasBackendApi } from "../config/api";
 import type { ItemCatalogOverride } from "../net/mailboxTypes";
+import { spawnGoldBurst } from "./pixelCoreKit";
 import { escapeHtml, renderPixelIcon, type PixelIconName } from "./pixelUiKit";
 
 const OVERRIDES_CACHE_TTL_MS = 15_000;
@@ -600,33 +601,16 @@ function drawSpecialistPortrait(
 ): void {
   try {
     ctx.clearRect(0, 0, size, size);
-    const bg = ctx.createLinearGradient(0, 0, 0, size);
-    bg.addColorStop(0, "#100f1e");
-    bg.addColorStop(1, "#1b1e36");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, size, size);
-
-    ctx.strokeStyle = npc.accent;
-    ctx.globalAlpha = 0.35;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(2, 2, size - 4, size - 4);
-    ctx.globalAlpha = 0.18;
-    ctx.fillStyle = npc.accent;
-    ctx.beginPath();
-    ctx.arc(size / 2, size * 0.56, size * 0.34, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
     sprites.init();
     const spriteKey = getNpcSpriteKey(npc.id);
     const compiled = sprites.npcs[spriteKey] ?? sprites.npcs[npc.kind] ?? sprites.npcs.elder;
     const sheet = compiled?.right;
     if (sheet) {
       ctx.imageSmoothingEnabled = false;
-      const drawW = Math.round(size * 0.82);
-      const drawH = Math.round(size * 0.82);
+      const drawW = Math.round(size * 0.84);
+      const drawH = Math.round(size * 0.84);
       const ox = Math.round((size - drawW) / 2);
-      const oy = Math.round((size - drawH) / 2 + 2);
+      const oy = Math.round((size - drawH) / 2 + 4);
       ctx.drawImage(sheet, ox, oy, drawW, drawH);
     }
   } catch {
@@ -645,14 +629,20 @@ function paintDetailedNpcBust(
   ctx.clearRect(0, 0, w, h);
 
   if (npc.kind === "elder") {
-    // 48x48 pixel-art bust of Elder Elian scaled 2x cleanly matching ref_6_quest_dialogue.png
+    // Crisp pixel-art bust of Elder Elian scaled inside the circular golden halo
+    const scale = w / 48;
     const px = (x: number, y: number, pw: number, ph: number, col: string) => {
       ctx.fillStyle = col;
-      ctx.fillRect(x * 2, y * 2, pw * 2, ph * 2);
+      ctx.fillRect(
+        Math.round(x * scale),
+        Math.round(y * scale),
+        Math.max(1, Math.round(pw * scale)),
+        Math.max(1, Math.round(ph * scale))
+      );
     };
     // Back outline silhouette
-    px(14, 4, 20, 4, "#150e0a");
-    px(11, 8, 26, 20, "#150e0a");
+    px(14, 5, 20, 4, "#150e0a");
+    px(11, 9, 26, 19, "#150e0a");
     px(6, 28, 36, 20, "#150e0a");
 
     // Brown cloak & shoulders
@@ -660,59 +650,66 @@ function paintDetailedNpcBust(
     px(10, 29, 28, 19, "#825b3e");
     px(12, 31, 7, 17, "#593b27");
     px(29, 31, 7, 17, "#593b27");
-    // Cloak inner tunic + brass pin
+    // Cloak inner tunic + brass clasps
     px(18, 32, 12, 16, "#4d3627");
-    px(16, 31, 4, 4, "#9e7748");
-    px(28, 31, 4, 4, "#9e7748");
+    px(16, 31, 4, 4, "#a67e49");
+    px(28, 31, 4, 4, "#a67e49");
 
     // Bald crown + warm skin shading
-    px(15, 6, 18, 18, "#d99b72");
-    px(16, 5, 16, 3, "#eeb48a");
-    px(18, 6, 12, 2, "#f8cba8");
-    px(14, 10, 20, 12, "#e8aa80");
+    px(15, 7, 18, 17, "#d99b72");
+    px(16, 6, 16, 3, "#eeb48a");
+    px(18, 7, 12, 2, "#f8cba8");
+    px(14, 11, 20, 11, "#e8aa80");
     // Forehead wrinkle lines
-    px(18, 11, 12, 1, "#b87852");
-    px(19, 13, 10, 1, "#c4845e");
+    px(18, 12, 12, 1, "#b87852");
+    px(19, 14, 10, 1, "#c4845e");
 
     // Silver-white side hair tufts & ears
-    px(12, 11, 3, 7, "#cfd6e0");
-    px(11, 13, 2, 4, "#eef3fa");
-    px(33, 11, 3, 7, "#cfd6e0");
-    px(35, 13, 2, 4, "#eef3fa");
-    px(12, 17, 2, 4, "#c98b63");
-    px(34, 17, 2, 4, "#c98b63");
+    px(12, 12, 3, 7, "#cfd6e0");
+    px(11, 14, 2, 4, "#eef3fa");
+    px(33, 12, 3, 7, "#cfd6e0");
+    px(35, 14, 2, 4, "#eef3fa");
+    px(12, 18, 2, 4, "#c98b63");
+    px(34, 18, 2, 4, "#c98b63");
 
     // Bushy eyebrows + expressive eyes + nose
-    px(16, 15, 5, 2, "#e8edf5");
-    px(27, 15, 5, 2, "#e8edf5");
-    px(17, 17, 3, 2, "#ffffff");
-    px(18, 17, 2, 2, "#242e47");
-    px(28, 17, 3, 2, "#ffffff");
-    px(28, 17, 2, 2, "#242e47");
-    px(22, 17, 4, 5, "#c98860");
-    px(23, 18, 2, 3, "#edb38c");
+    px(16, 16, 5, 2, "#e8edf5");
+    px(27, 16, 5, 2, "#e8edf5");
+    px(17, 18, 3, 2, "#ffffff");
+    px(18, 18, 2, 2, "#242e47");
+    px(28, 18, 3, 2, "#ffffff");
+    px(28, 18, 2, 2, "#242e47");
+    px(22, 18, 4, 5, "#c98860");
+    px(23, 19, 2, 3, "#edb38c");
 
     // Full silver-white beard & moustache
-    px(14, 21, 20, 4, "#dce2ec");
-    px(16, 22, 16, 10, "#eef3fa");
-    px(18, 25, 12, 9, "#cfd6e0");
+    px(14, 22, 20, 4, "#dce2ec");
+    px(16, 23, 16, 9, "#eef3fa");
+    px(18, 26, 12, 8, "#cfd6e0");
     px(20, 32, 8, 4, "#bcc5d4");
-    px(19, 23, 10, 2, "#ffffff");
-    // Subtle mouth shadow inside moustache
-    px(21, 25, 6, 1, "#7c8596");
+    px(19, 24, 10, 2, "#ffffff");
+    px(21, 26, 6, 1, "#7c8596");
     return;
   }
 
-  // Fallback portrait for Mira / Kael / 10 Specialists
+  // Transparent pixel portrait for Mira / Kael / 10 Specialists so circular golden halo shines behind them
   try {
     if (npc.kind === "blacksmith" || npc.kind === "merchant") {
-      drawPa1NpcPortrait(ctx, npc.kind, w, time, npc.accent);
+      const drawScale = w >= 88 ? 2.4 : 2;
+      drawPa1Npc(ctx, npc.kind, {
+        x: Math.round(w / 2),
+        y: h - 4,
+        facing: 1,
+        drawScale,
+        rigScale: 0.72,
+        time,
+        accentHex: npc.accent,
+      });
     } else {
       drawSpecialistPortrait(ctx, npc, w);
     }
   } catch {
-    ctx.fillStyle = "#2b2116";
-    ctx.fillRect(0, 0, w, h);
+    ctx.clearRect(0, 0, w, h);
   }
 }
 
@@ -728,9 +725,12 @@ export class DialogueModalUI {
   private titleEl: HTMLElement;
   private currentNpcId = "npc_elder";
   private typeTimer = 0;
+  private typeRafId = 0;
   private animateGreetingOnce = false;
+  private animateScrollOnce = false;
+  private customSpeechLine: string | null = null;
   private shopSellView = false;
-  private activeSideTab: "quests" | "services" = "quests";
+  private activeSideTab: "quests" | "in_progress" | "services" = "quests";
   private selectedQuestId: string | null = null;
   private claimedPackKeys = new Set<string>();
   private selectedDungeonTier: 1 | 2 | 3 = 1;
@@ -764,6 +764,10 @@ export class DialogueModalUI {
       window.clearInterval(this.typeTimer);
       this.typeTimer = 0;
     }
+    if (this.typeRafId && typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+      window.cancelAnimationFrame(this.typeRafId);
+      this.typeRafId = 0;
+    }
   }
 
   async syncItemOverrides(force = false): Promise<boolean> {
@@ -774,9 +778,11 @@ export class DialogueModalUI {
     this.currentNpcId = npcId;
     this.shopSellView = false;
     this.selectedQuestId = null;
+    this.customSpeechLine = null;
     const npc = findNpcById(npcId);
     const quests = this.game.quests.getQuestsForNpc(npcId);
     this.activeSideTab = npc?.kind === "merchant" || quests.length === 0 ? "services" : "quests";
+    this.animateScrollOnce = true;
     if (!this.root.classList.contains("hidden")) {
       this.render();
     }
@@ -791,10 +797,12 @@ export class DialogueModalUI {
     this.currentNpcId = npcId;
     this.shopSellView = false;
     this.selectedQuestId = null;
+    this.customSpeechLine = null;
     const npc = findNpcById(npcId);
     const quests = this.game.quests.getQuestsForNpc(npcId);
     this.activeSideTab = npc?.kind === "merchant" || quests.length === 0 ? "services" : "quests";
     this.animateGreetingOnce = true;
+    this.animateScrollOnce = true;
     this.root.classList.remove("hidden");
     sfx.playNpcVoice(npcId, "a", this.game.player.classId);
     this.render();
@@ -811,6 +819,7 @@ export class DialogueModalUI {
   hide() {
     this._stopTypewriter();
     this.shopSellView = false;
+    this.customSpeechLine = null;
     this.root.classList.add("hidden");
   }
 
@@ -1291,13 +1300,16 @@ export class DialogueModalUI {
     );
     const shouldType = this.animateGreetingOnce;
     this.animateGreetingOnce = false;
+    const shouldUnroll = this.animateScrollOnce;
+    this.animateScrollOnce = false;
 
-    const quests = this.game.quests.getQuestsForNpc(npc.id);
-    if (this.activeSideTab === "quests" && quests.length === 0) {
+    const npcQuests = this.game.quests.getQuestsForNpc(npc.id);
+    const hasServices = npc.kind !== "elder";
+    if (this.activeSideTab === "quests" && npcQuests.length === 0 && hasServices) {
       this.activeSideTab = "services";
     }
-    const secondTabLabel =
-      npc.kind === "merchant" ? "Cửa hàng" : npc.kind === "blacksmith" ? "Lò rèn" : npc.kind === "elder" ? "Hồi ký" : "Dịch vụ";
+    const serviceTabLabel =
+      npc.kind === "merchant" ? "Cửa hàng" : npc.kind === "blacksmith" ? "Lò rèn" : "Dịch vụ";
 
     let serviceBodyHtml = "";
     if (npc.kind === "blacksmith") {
@@ -1505,15 +1517,25 @@ export class DialogueModalUI {
     serviceBodyHtml += this._renderSpecialistServices(npc);
 
     let html = "";
-    const folderTabsHtml = `
-      <div class="dlg-folder-tabs" role="tablist">
-        <button type="button" class="dlg-folder-tab ${this.activeSideTab === "quests" ? "active" : ""}" data-dlg-tab="quests" ${quests.length === 0 ? "disabled" : ""}>Nhiệm vụ</button>
-        <button type="button" class="dlg-folder-tab ${this.activeSideTab === "services" ? "active" : ""}" data-dlg-tab="services">${secondTabLabel}</button>
-      </div>
-    `;
+    const folderTabsHtml = hasServices
+      ? `
+        <div class="dlg-folder-tabs has-services" role="tablist">
+          <button type="button" class="dlg-folder-tab ${this.activeSideTab === "quests" ? "active" : ""}" data-dlg-tab="quests" ${npcQuests.length === 0 ? "disabled" : ""}>Nhiệm vụ</button>
+          <button type="button" class="dlg-folder-tab ${this.activeSideTab === "in_progress" ? "active" : ""}" data-dlg-tab="in_progress">Đang làm</button>
+          <button type="button" class="dlg-folder-tab ${this.activeSideTab === "services" ? "active" : ""}" data-dlg-tab="services">${serviceTabLabel}</button>
+        </div>
+      `
+      : `
+        <div class="dlg-folder-tabs" role="tablist">
+          <button type="button" class="dlg-folder-tab ${this.activeSideTab === "quests" ? "active" : ""}" data-dlg-tab="quests">Nhiệm vụ</button>
+          <button type="button" class="dlg-folder-tab ${this.activeSideTab === "in_progress" ? "active" : ""}" data-dlg-tab="in_progress">Đang làm</button>
+        </div>
+      `;
+
+    const activeSpeech = this.customSpeechLine ?? npc.greeting;
 
     if (this.activeSideTab === "services") {
-      const sideQuestTriggers = quests
+      const sideQuestTriggers = npcQuests
         .map(({ def, state }) => {
           if (state === "completable") {
             return `<button type="button" class="dlg-hidden-trigger" data-turnin="${def.id}">${escapeHtml(def.title)}</button>`;
@@ -1536,37 +1558,54 @@ export class DialogueModalUI {
                 <span>${escapeHtml(npc.name)}</span>
                 <span class="dlg-nameplate-role">— ${escapeHtml(npc.role)}</span>
               </div>
-              <div class="npc-speech pixel-panel" id="dialogue-speech-box" title="Nhấn để hiện nhanh lời thoại">
-                Chào <b style="color:#f4c653">${escapeHtml(heroName)}</b>! "<span id="dialogue-greeting-text">${shouldType ? "" : escapeHtml(npc.greeting)}</span>"
+              <div class="npc-speech pixel-panel ${shouldType ? "" : "is-revealed"}" id="dialogue-speech-box" title="Nhấn để hiện nhanh lời thoại">
+                <div class="dlg-speech-line">${this.customSpeechLine ? `<span id="dialogue-greeting-text">${shouldType ? "" : escapeHtml(activeSpeech)}</span>` : `Chào <b style="color:#f4c653">${escapeHtml(heroName)}</b>! "<span id="dialogue-greeting-text">${shouldType ? "" : escapeHtml(activeSpeech)}</span>"`}</div>
                 <span class="dlg-advance-tri" aria-hidden="true">▼</span>
               </div>
             </div>
           </div>
-          ${quests.length > 0 ? folderTabsHtml : ""}
+          ${npcQuests.length > 0 ? folderTabsHtml : ""}
           ${serviceBodyHtml}
           ${sideQuestTriggers}
         </div>
       `;
     } else {
-      // Mockup Quest Parchment Stage (matches ref_6_quest_dialogue.png)
-      if (!this.selectedQuestId || !quests.some((q) => q.def.id === this.selectedQuestId)) {
+      // HD Quest Parchment Stage (matches 6_nhiem_vu)
+      const trackedAll = (this.game.quests.getTrackedQuests?.() ?? []).map((t) => ({
+        def: t.def,
+        state: (t.progress.state === "completable" ? "completable" : "active") as "available" | "active" | "completable",
+      }));
+      const npcInProgress = npcQuests.filter((q) => q.state === "active" || q.state === "completable");
+      const npcInProgressIds = new Set(npcInProgress.map((q) => q.def.id));
+      const inProgressList = [
+        ...npcInProgress,
+        ...trackedAll.filter((q) => !npcInProgressIds.has(q.def.id)),
+      ];
+      const displayQuests = this.activeSideTab === "in_progress" ? inProgressList : npcQuests;
+
+      if (!this.selectedQuestId || !displayQuests.some((q) => q.def.id === this.selectedQuestId)) {
         const pick =
-          quests.find((q) => q.state === "completable") ??
-          quests.find((q) => q.state === "available") ??
-          quests.find((q) => q.state === "active") ??
-          quests[0];
+          displayQuests.find((q) => q.state === "completable") ??
+          displayQuests.find((q) => q.state === "available") ??
+          displayQuests.find((q) => q.state === "active") ??
+          displayQuests[0];
         this.selectedQuestId = pick?.def.id ?? null;
       }
 
-      const selected = quests.find((q) => q.def.id === this.selectedQuestId) ?? quests[0];
-      let scrollBodyHtml = `<div class="dlg-scroll-title">Không có ủy thác mới</div><div class="dlg-scroll-obj">Hãy tiếp tục khám phá thế giới PIXTEL!</div>`;
+      const selected = displayQuests.find((q) => q.def.id === this.selectedQuestId) ?? displayQuests[0];
+      let scrollBodyHtml = `
+        <div class="dlg-scroll-title">${this.activeSideTab === "in_progress" ? "Chưa có nhiệm vụ đang làm" : "Chưa có ủy thác mới"}</div>
+        <div class="dlg-scroll-obj">${this.activeSideTab === "in_progress" ? "Hãy nhận nhiệm vụ ở tab Nhiệm vụ bên phải hoặc mở Sổ [J]!" : "Hãy tiếp tục khám phá thế giới PIXTEL!"}</div>
+      `;
       if (selected) {
         const { def, state } = selected;
         const progressEntry = this.game.quests.progress?.[def.id];
         const objLines = def.objectives
           .map((o) => {
-            const cur = progressEntry?.counts?.[o.id] ?? 0;
-            return `<div class="dlg-scroll-obj">${escapeHtml(o.label)} ${cur}/${o.required}</div>`;
+            const rawCur = progressEntry?.counts?.[o.id] ?? 0;
+            const cur = Math.min(o.required, rawCur);
+            const done = state === "completable" || cur >= o.required;
+            return `<div class="dlg-scroll-obj ${done ? "is-done" : ""}">${done ? "✓ " : ""}${escapeHtml(o.label)} <span class="dlg-scroll-count">${cur}/${o.required}</span></div>`;
           })
           .join("");
         const speech =
@@ -1575,62 +1614,71 @@ export class DialogueModalUI {
             : state === "active"
               ? def.dialogueActive
               : def.dialogueStart;
-        const allRewards = [
-          ...(def.rewards.items ?? []),
-          ...(def.rewards.classRewards ?? []).map((key) => ({
-            defId: resolveClassReward(this.game.player.classId, key),
-            qty: 1,
-          })),
-        ];
+        const classItems = (def.rewards.classRewards ?? []).map((key) => ({
+          defId: resolveClassReward(this.game.player.classId, key),
+          qty: 1,
+        }));
+        const allRewards = [...classItems, ...(def.rewards.items ?? [])];
         const primaryItem = allRewards[0];
         const primaryDef = primaryItem ? ITEMS[primaryItem.defId] : null;
         const primaryTier = primaryDef ? getItemTier(primaryDef) : 1;
+        const extraItemsCount = Math.max(0, allRewards.length - 1);
 
         scrollBodyHtml = `
           <div class="dlg-scroll-title">${escapeHtml(def.title)}</div>
-          ${objLines || `<div class="dlg-scroll-obj">${escapeHtml(speech)}</div>`}
-          ${objLines ? "" : ""}
-          <div class="dlg-scroll-rewards-hdr">Quà:</div>
-          <div class="dlg-scroll-rewards-row">
-            <div class="dlg-reward-well" title="${def.rewards.xp} EXP">
-              <span class="dlg-rw-exp">EXP</span>
-              <span class="dlg-rw-qty">${def.rewards.xp}</span>
+          <div class="dlg-scroll-objs">${objLines || `<div class="dlg-scroll-obj">${escapeHtml(speech)}</div>`}</div>
+          <div class="dlg-scroll-rewards-block">
+            <div class="dlg-scroll-rewards-hdr">Quà:</div>
+            <div class="dlg-scroll-rewards-row">
+              <div class="dlg-reward-well reward-exp" title="${def.rewards.xp} EXP">
+                <span class="dlg-rw-exp">EXP</span>
+                <span class="dlg-rw-qty">${def.rewards.xp}</span>
+              </div>
+              <div class="dlg-reward-well reward-gold" title="${def.rewards.gold} Vàng">
+                ${renderPixelIcon("coin", 22)}
+                <span class="dlg-rw-qty">${def.rewards.gold}G</span>
+              </div>
+              ${
+                primaryDef
+                  ? `<div class="dlg-reward-well reward-gear tier-${primaryTier} rarity-${primaryDef.rarity}" data-review-def="${escapeHtml(primaryDef.id)}" title="${escapeHtml(primaryDef.name)} ×${primaryItem.qty}">
+                      <canvas class="px-item-icon" width="30" height="30" data-icon-def="${escapeHtml(primaryDef.id)}" data-icon-enh="0"></canvas>
+                      ${primaryItem.qty > 1 ? `<span class="dlg-rw-qty">×${primaryItem.qty}</span>` : extraItemsCount > 0 ? `<span class="dlg-rw-qty">+${extraItemsCount}</span>` : ""}
+                    </div>`
+                  : `<div class="dlg-reward-well empty" title="Không có trang bị kèm theo">${renderPixelIcon("sword", 20)}<span class="dlg-rw-qty">—</span></div>`
+              }
             </div>
-            <div class="dlg-reward-well" title="${def.rewards.gold} Vàng">
-              ${renderPixelIcon("coin", 20)}
-              <span class="dlg-rw-qty">${def.rewards.gold}G</span>
-            </div>
-            ${
-              primaryDef
-                ? `<div class="dlg-reward-well tier-${primaryTier} rarity-${primaryDef.rarity}" data-review-def="${escapeHtml(primaryDef.id)}" title="${escapeHtml(primaryDef.name)} ×${primaryItem.qty}">
-                    <canvas class="px-item-icon" width="28" height="28" data-icon-def="${escapeHtml(primaryDef.id)}" data-icon-enh="0"></canvas>
-                    ${primaryItem.qty > 1 ? `<span class="dlg-rw-qty">×${primaryItem.qty}</span>` : ""}
-                  </div>`
-                : `<div class="dlg-reward-well empty">—</div>`
-            }
           </div>
         `;
       }
 
-      const ledgerRowsHtml = quests
-        .map(({ def, state }) => {
-          const isSel = selected?.def.id === def.id;
-          const badgeIcon = state === "completable" ? "★" : state === "available" ? "!" : "⏳";
-          const srAction =
-            !isSel && state === "completable"
-              ? `<button type="button" class="dlg-hidden-trigger" data-turnin="${def.id}">★</button>`
-              : !isSel && state === "available"
-                ? `<button type="button" class="dlg-hidden-trigger" data-accept="${def.id}">!</button>`
-                : "";
-          return `
-            <div class="dlg-ledger-row ${isSel ? "is-selected" : ""} state-${state}" data-select-quest="${def.id}">
-              <span class="dlg-ledger-badge">${badgeIcon}</span>
-              <span class="dlg-ledger-title">${escapeHtml(def.title)}</span>
-              ${srAction}
-            </div>
-          `;
-        })
+      const selectedId = selected?.def.id;
+      const hiddenTriggers = npcQuests
+        .filter(({ def, state }) => def.id !== selectedId && (state === "completable" || state === "available"))
+        .map(({ def, state }) =>
+          state === "completable"
+            ? `<button type="button" class="dlg-hidden-trigger" data-turnin="${def.id}">${escapeHtml(def.title)}</button>`
+            : `<button type="button" class="dlg-hidden-trigger" data-accept="${def.id}">${escapeHtml(def.title)}</button>`
+        )
         .join("");
+
+      const ledgerRowsHtml = displayQuests.length
+        ? displayQuests
+            .map(({ def, state }) => {
+              const isSel = selected?.def.id === def.id;
+              const badgeIcon = state === "completable" ? "★" : state === "available" ? "!" : "⏳";
+              const giverTag =
+                this.activeSideTab === "in_progress" && def.giverNpcId !== npc.id
+                  ? ` · ${escapeHtml(findNpcById(def.giverNpcId)?.name ?? "")}`
+                  : "";
+              return `
+                <div class="dlg-ledger-row ${isSel ? "is-selected" : ""} state-${state}" data-select-quest="${def.id}">
+                  <span class="dlg-ledger-badge">${badgeIcon}</span>
+                  <span class="dlg-ledger-title">${escapeHtml(def.title)}${giverTag}</span>
+                </div>
+              `;
+            })
+            .join("")
+        : `<div class="dlg-ledger-empty">${this.activeSideTab === "in_progress" ? "Chưa có nhiệm vụ đang làm." : "Đã hoàn thành tất cả ủy thác tại đây!"}</div>`;
 
       const mainCtaHtml =
         selected?.state === "completable"
@@ -1649,14 +1697,14 @@ export class DialogueModalUI {
                 </div>
                 <div class="pixel-nameplate dlg-npc-nameplate">${escapeHtml(npc.name)}</div>
               </div>
-              <div class="dlg-quest-scroll-wrap">
+              <div class="dlg-quest-scroll-wrap ${shouldUnroll ? "is-unrolling" : ""}">
                 <div class="dlg-scroll-roll top"></div>
                 <div class="dlg-scroll-paper">${scrollBodyHtml}</div>
                 <div class="dlg-scroll-roll bottom"></div>
               </div>
             </div>
-            <div class="npc-speech mockup-bronze-panel" id="dialogue-speech-box" title="Nhấn để hiện nhanh lời thoại">
-              <div class="dlg-speech-line">Chào <b style="color:#f4c653">${escapeHtml(heroName)}</b>! "<span id="dialogue-greeting-text">${shouldType ? "" : escapeHtml(npc.greeting)}</span>"</div>
+            <div class="npc-speech mockup-bronze-panel ${shouldType ? "" : "is-revealed"}" id="dialogue-speech-box" title="Nhấn để hiện nhanh lời thoại">
+              <div class="dlg-speech-line">${this.customSpeechLine ? `<span id="dialogue-greeting-text">${shouldType ? "" : escapeHtml(activeSpeech)}</span>` : `Chào <b style="color:#f4c653">${escapeHtml(heroName)}</b>! "<span id="dialogue-greeting-text">${shouldType ? "" : escapeHtml(activeSpeech)}</span>"`}</div>
               <span class="dlg-advance-tri" aria-hidden="true">▼</span>
             </div>
           </div>
@@ -1665,6 +1713,7 @@ export class DialogueModalUI {
             ${folderTabsHtml}
             <div class="dlg-ledger-box pixel-scrollbar">
               ${ledgerRowsHtml}
+              ${hiddenTriggers}
             </div>
             <div class="dlg-side-actions">
               ${mainCtaHtml}
@@ -1676,6 +1725,8 @@ export class DialogueModalUI {
     }
 
     this.bodyEl.innerHTML = html;
+    this.root.classList?.toggle("dlg-is-quest-stage", this.activeSideTab !== "services");
+    this.root.classList?.toggle("dlg-is-services", this.activeSideTab === "services");
 
     const portraitCv = this.bodyEl.querySelector<HTMLCanvasElement>("#dialogue-npc-portrait");
     const portraitCtx = portraitCv?.getContext("2d");
@@ -1685,24 +1736,35 @@ export class DialogueModalUI {
 
     this.bodyEl.querySelectorAll<HTMLElement>("[data-dlg-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const nextTab = (btn.dataset.dlgTab as "quests" | "services") ?? "quests";
-        if (nextTab === "services" && npc.kind === "elder") {
-          sfx.playUiClick();
-          this.game.setModal("journal");
-          return;
-        }
-        if (nextTab === "quests" && quests.length === 0) return;
+        const nextTab = (btn.dataset.dlgTab as "quests" | "in_progress" | "services") ?? "quests";
+        if (nextTab === "quests" && npcQuests.length === 0) return;
         sfx.playUiClick();
         this.activeSideTab = nextTab;
+        this.animateScrollOnce = nextTab !== "services";
         this.render();
       });
     });
 
     this.bodyEl.querySelectorAll<HTMLElement>("[data-select-quest]").forEach((row) => {
       row.addEventListener("click", (ev) => {
-        if ((ev.target as HTMLElement).closest("[data-accept], [data-turnin]")) return;
+        if ((ev.target as HTMLElement | undefined)?.closest?.("[data-accept], [data-turnin]")) return;
         sfx.playUiClick();
-        this.selectedQuestId = row.dataset.selectQuest ?? null;
+        const nextQid = row.dataset.selectQuest ?? null;
+        this.selectedQuestId = nextQid;
+        if (nextQid) {
+          const qDef = getQuestDef(nextQid);
+          const qState = this.game.quests.getState(nextQid);
+          if (qDef) {
+            this.customSpeechLine =
+              qState === "completable"
+                ? qDef.dialogueComplete
+                : qState === "active"
+                  ? qDef.dialogueActive
+                  : qDef.dialogueStart;
+            this.animateGreetingOnce = true;
+          }
+        }
+        this.animateScrollOnce = true;
         this.render();
       });
     });
@@ -1718,26 +1780,52 @@ export class DialogueModalUI {
       const greetEl = this.bodyEl.querySelector<HTMLElement>("#dialogue-greeting-text");
       const speechBox = this.bodyEl.querySelector<HTMLElement>("#dialogue-speech-box");
       if (greetEl) {
-        const full = npc.greeting;
-        let idx = 0;
-        const finishNow = () => {
-          this._stopTypewriter();
+        const full = activeSpeech;
+        const reducedMotion =
+          typeof window !== "undefined" &&
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reducedMotion || typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
           greetEl.textContent = full;
-        };
-        speechBox?.addEventListener("click", finishNow, { once: true });
-        this.typeTimer = window.setInterval(() => {
-          if (this.root.classList.contains("hidden")) {
+          speechBox?.classList?.add("is-revealed");
+        } else {
+          let charProgress = 0;
+          let lastIdx = 0;
+          let lastVoiceAt = 0;
+          let lastTs = 0;
+          const finishNow = () => {
             this._stopTypewriter();
-            return;
-          }
-          idx = Math.min(full.length, idx + 2);
-          greetEl.textContent = full.slice(0, idx);
-          const ch = full[idx - 1] ?? "a";
-          sfx.playNpcVoice(npc.id, ch, this.game.player.classId);
-          if (idx >= full.length) {
-            this._stopTypewriter();
-          }
-        }, 28);
+            greetEl.textContent = full;
+            speechBox?.classList?.add("is-revealed");
+          };
+          speechBox?.addEventListener("click", finishNow, { once: true });
+          const stepType = (ts: number) => {
+            if (this.root.classList.contains("hidden")) {
+              this._stopTypewriter();
+              return;
+            }
+            const dt = lastTs > 0 ? Math.min(0.05, Math.max(0.008, (ts - lastTs) / 1000)) : 0.016;
+            lastTs = ts;
+            // ~60 chars/sec crisp 60fps reveal
+            charProgress = Math.min(full.length, charProgress + dt * 64);
+            const nextIdx = Math.floor(charProgress);
+            if (nextIdx !== lastIdx) {
+              lastIdx = nextIdx;
+              greetEl.textContent = full.slice(0, nextIdx);
+              if (ts - lastVoiceAt >= 68) {
+                lastVoiceAt = ts;
+                const ch = full[nextIdx - 1] ?? "a";
+                sfx.playNpcVoice(npc.id, ch, this.game.player.classId);
+              }
+            }
+            if (nextIdx >= full.length) {
+              finishNow();
+              return;
+            }
+            this.typeRafId = window.requestAnimationFrame(stepType);
+          };
+          this.typeRafId = window.requestAnimationFrame(stepType);
+        }
       }
     }
 
@@ -1873,7 +1961,15 @@ export class DialogueModalUI {
       el.addEventListener("click", () => {
         const qid = (el as HTMLElement).dataset.accept!;
         if (this.game.quests.acceptQuest(qid)) {
+          try {
+            const burstTarget = (this.bodyEl.querySelector(".dlg-main-cta") ?? el) as Element;
+            spawnGoldBurst(burstTarget, 22);
+          } catch {
+            // Safe fallback in headless DOM tests
+          }
           sfx.playQuestComplete();
+          sfx.playUiConfirm();
+          this.animateScrollOnce = true;
           this.game.uiToast("Đã nhận nhiệm vụ mới! Xem tiến độ ở góc phải hoặc nhấn [J].", "good");
           this.game.saveGame(false);
           this.game.refreshHud();
@@ -1907,6 +2003,12 @@ export class DialogueModalUI {
 
         const reward = this.game.quests.turnInQuest(qid, this.game.player.classId);
         if (!reward) return;
+        try {
+          const burstTarget = (this.bodyEl.querySelector(".dlg-main-cta") ?? el) as Element;
+          spawnGoldBurst(burstTarget, 28);
+        } catch {
+          // Safe fallback in headless DOM tests
+        }
         this.game.inv.gold += reward.gold;
         let movedToStash = false;
         for (const ri of reward.items) {
@@ -1928,6 +2030,8 @@ export class DialogueModalUI {
         }
         this.game.gainXp(reward.xp);
         sfx.playLevelUp();
+        sfx.playQuestComplete();
+        this.animateScrollOnce = true;
         this.game.uiToast(`Hoàn thành "${reward.quest.title}"! +${reward.gold}G, +${reward.xp} XP!`, "epic");
         if (movedToStash) {
           this.game.uiToast("📦 Túi đồ đầy — phần thưởng nhiệm vụ đã được chuyển vào Rương Cá Nhân!", "warn");
