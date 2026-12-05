@@ -3,11 +3,11 @@
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-05",
   "latestVersion": "PIXTEL v4.0+",
-  "totalEntries": 98,
+  "totalEntries": 99,
   "versions": [
     {
       "versionGroup": "v4.0",
-      "count": 3,
+      "count": 4,
       "latestDate": "2026-12-05"
     },
     {
@@ -97,6 +97,54 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-05-dai-tu-do-kho-quai-boss-can-bang-4-class-co-",
+      "rawTimestamp": "2026-12-05 09:36",
+      "date": "2026-12-05",
+      "time": "09:36",
+      "timezone": "UTC+7",
+      "author": "Antigravity + Swarm (`tuner`, `playtester`, `verifier`)",
+      "title": "Đại Tu Độ Khó Quái/Boss, Cân Bằng 4 Class & Co-op Scaling (Nhánh `feat/difficulty-overhaul`)",
+      "commitOrBranch": "`feat/difficulty-overhaul` (tách từ `7982338`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.0+` — Difficulty Overhaul & 4-Player Co-op Combat Balance",
+      "version": "PIXTEL v4.0+",
+      "versionGroup": "v4.0",
+      "highlights": [
+        "**Tái cân bằng chỉ số Quái, Boss Phụ & 8 Boss (`src/data/enemies.ts`, `src/world/spawner.ts`, `docs/BALANCE.md`):** Giữ nguyên `null_slime` Lv.1 (`74 HP / 14 ATK / 3 DEF`) công bằng cho tân thủ thị trấn; nâng mạnh HP/ATK/DEF/BleachShield từ giữa đến cuối game (Xing Warden `4.400→5.060`, Blight Prism `9.400→11.891`, Gilded Null `15.800→22.167`, The Eraser `21.500→33.379 HP` & `611 ATK`) và rút ngắn độ trễ khởi chiến của Boss (`aiTimer` `0.45–0.8s`, `specialTimer` `1.6–2.3s`).",
+        "**Nhịp chiến đấu, Giáp Trắng & Chống sốc sát thương (`src/systems/combat.ts`):** Tăng hấp thụ BleachShield lên `55%`, siết `invuln` trúng đòn còn `0.28s` và Chroma Dodge còn `0.32s` (`1.35×` counter), đẩy tốc độ ra đòn quái/Boss (`cdRate = 1.30`; Boss `aiTimer` `2.15/1.65/1.35s`, `specialTimer` `3.10/2.45/2.00s`), bổ sung giáp Phase 2/3 (`1.25×`/`1.45×`) & Lv>=12 (`1.15×`), khóa trần single-hit Boss theo bậc (`<= 4.5%` / `1.250` Solo ở `Lv >= 16`), và sửa lỗi out-of-bounds trong `_linePierceHit` / `_meleeArcHit` khi splash tiêu diệt nhiều quái cùng lúc.",
+        "**Cân bằng dồn sát thương 4 Class & Co-op Multi-Player Scaling (`src/systems/combat.ts`):** Điều chỉnh AoE/burst của `prism_knight` (`N1-N3: 0.92/1.05/1.40`, Charged `1.75×`, `[E] Shield 0.80–0.85s`, `[Q] Storm 0.56×/0.30s`) và `chroma_mage` (`N1-N3: 0.84/0.84/1.10`, Charged `0.56×`, `[Q] Meteor 1.65×`, `reactionIcd = 0.85s`, splash `0.45×` tối đa 3 mục tiêu phụ, tia Prism `0.35×`); bổ sung Co-op Host scaling (`HP ×3.70`, `Shield ×2.95`, `ATK ×1.60`, `DEF ×1.54`, `partyMitMult 0.735×`, `cdRate ×1.30`, Boss hit cap `850` ở 4P) kèm đòn đe dọa cục bộ trên Guest (`isCoopGuest`)."
+      ],
+      "bullets": [
+        {
+          "text": "**Tái cân bằng chỉ số Quái, Boss Phụ & 8 Boss (`src/data/enemies.ts`, `src/world/spawner.ts`, `docs/BALANCE.md`):** Giữ nguyên `null_slime` Lv.1 (`74 HP / 14 ATK / 3 DEF`) công bằng cho tân thủ thị trấn; nâng mạnh HP/ATK/DEF/BleachShield từ giữa đến cuối game (Xing Warden `4.400→5.060`, Blight Prism `9.400→11.891`, Gilded Null `15.800→22.167`, The Eraser `21.500→33.379 HP` & `611 ATK`) và rút ngắn độ trễ khởi chiến của Boss (`aiTimer` `0.45–0.8s`, `specialTimer` `1.6–2.3s`).",
+          "depth": 0
+        },
+        {
+          "text": "**Nhịp chiến đấu, Giáp Trắng & Chống sốc sát thương (`src/systems/combat.ts`):** Tăng hấp thụ BleachShield lên `55%`, siết `invuln` trúng đòn còn `0.28s` và Chroma Dodge còn `0.32s` (`1.35×` counter), đẩy tốc độ ra đòn quái/Boss (`cdRate = 1.30`; Boss `aiTimer` `2.15/1.65/1.35s`, `specialTimer` `3.10/2.45/2.00s`), bổ sung giáp Phase 2/3 (`1.25×`/`1.45×`) & Lv>=12 (`1.15×`), khóa trần single-hit Boss theo bậc (`<= 4.5%` / `1.250` Solo ở `Lv >= 16`), và sửa lỗi out-of-bounds trong `_linePierceHit` / `_meleeArcHit` khi splash tiêu diệt nhiều quái cùng lúc.",
+          "depth": 0
+        },
+        {
+          "text": "**Cân bằng dồn sát thương 4 Class & Co-op Multi-Player Scaling (`src/systems/combat.ts`):** Điều chỉnh AoE/burst của `prism_knight` (`N1-N3: 0.92/1.05/1.40`, Charged `1.75×`, `[E] Shield 0.80–0.85s`, `[Q] Storm 0.56×/0.30s`) và `chroma_mage` (`N1-N3: 0.84/0.84/1.10`, Charged `0.56×`, `[Q] Meteor 1.65×`, `reactionIcd = 0.85s`, splash `0.45×` tối đa 3 mục tiêu phụ, tia Prism `0.35×`); bổ sung Co-op Host scaling (`HP ×3.70`, `Shield ×2.95`, `ATK ×1.60`, `DEF ×1.54`, `partyMitMult 0.735×`, `cdRate ×1.30`, Boss hit cap `850` ở 4P) kèm đòn đe dọa cục bộ trên Guest (`isCoopGuest`).",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "src/data/enemies.ts",
+        "src/systems/combat.ts",
+        "src/world/spawner.ts",
+        "docs/BALANCE.md",
+        "DEV_LOG.md",
+        "public/data/wiki-catalog.json",
+        "public/data/wiki-changelog.json",
+        "public/sitemap.xml",
+        "public/robots.txt"
+      ],
+      "filesText": "`src/data/enemies.ts`, `src/systems/combat.ts`, `src/world/spawner.ts`, `docs/BALANCE.md`, `DEV_LOG.md`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `public/sitemap.xml`, `public/robots.txt`",
+      "verified": "Headless playtest Before/After trên `tests/difficulty-sim/runPlaytest.ts` (Solo TTK Boss +65%..+102%, Eraser 4P Co-op `1.50s→11.03s` với `123.502 HP`), `npm run typecheck`, `npm run build:wiki`, `npm test` (126/126 feature suites), `npm run build`, `npm run build:server`.",
+      "handoff": "Không đụng các file multiplayer net/server protocol hay camera. Tạm thời có script mô phỏng tại `tests/difficulty-sim/runPlaytest.ts` (tách riêng khỏi `src/`).",
+      "nextSteps": "Kiểm thử thực tế trên trình duyệt Solo & Co-op 4 người và quyết định giữ hoặc dọn `tests/difficulty-sim/runPlaytest.ts` trước khi merge PR."
+    },
     {
       "id": "2026-12-05-port-sach-tinh-nang-camera-zoom-auto-resolut",
       "rawTimestamp": "2026-12-05 08:57",
