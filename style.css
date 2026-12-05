@@ -1163,8 +1163,8 @@ body.hud-compact #minimap-canvas {
 
 .class-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .class-card {
@@ -3339,6 +3339,38 @@ textarea {
   color: #0b0a14;
   background: var(--accent-gold);
   border-color: #ffffff;
+}
+
+.touch-autoaim-pill,
+.touch-reload-pill {
+  position: absolute;
+  bottom: 128px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-dim);
+  background: rgba(16, 15, 30, 0.88);
+  border: 2px solid var(--border-mid);
+  padding: 4px 10px;
+  min-height: 44px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.touch-autoaim-pill {
+  left: 112px;
+}
+
+.touch-autoaim-pill.on {
+  color: #061410;
+  background: #38e89e;
+  border-color: #ffffff;
+}
+
+.touch-reload-pill {
+  left: 206px;
+  color: #ffe066;
+  border-color: #ffe066;
 }
 
 .touch-action-zone {
@@ -6772,6 +6804,18 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
     min-width: 88px;
     min-height: 44px;
     padding: 4px 10px;
+  }
+  .touch-autoaim-pill {
+    left: 108px;
+    bottom: 112px;
+    min-height: 44px;
+    padding: 4px 8px;
+  }
+  .touch-reload-pill {
+    left: 14px;
+    bottom: 162px;
+    min-height: 44px;
+    padding: 4px 8px;
   }
   .touch-action-zone {
     right: max(6px, env(safe-area-inset-right));

@@ -7,7 +7,7 @@
  */
 
 export type WikiRarity = "common" | "uncommon" | "rare" | "epic" | "cursed" | "legendary";
-export type WikiClassId = "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tinker";
+export type WikiClassId = "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tinker" | "chroma_ranger";
 export type WikiLootSourceKind = "enemy" | "boss" | "chest" | "mine";
 
 export interface WikiStatBonus {
@@ -694,6 +694,7 @@ const CLASS_LABEL_VI: Record<WikiClassId, string> = {
   chroma_mage: "Pháp Sư Sắc Độ",
   bit_rogue: "Sát Thủ Điểm Ảnh",
   pixel_tinker: "Kỹ Sư Mạch Sáng",
+  chroma_ranger: "Xạ Thủ Tinh Linh",
 };
 
 const SOURCE_KIND_LABEL_VI: Record<WikiLootSourceKind, string> = {

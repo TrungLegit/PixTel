@@ -41,6 +41,7 @@ const CLASS_SKILL_ICONS: Record<ClassId, { lmb: string; skill: string; ult: stri
   chroma_mage: { lmb: "skill_mage_lmb", skill: "skill_mage_e", ult: "skill_mage_q" },
   bit_rogue: { lmb: "skill_rogue_lmb", skill: "skill_rogue_e", ult: "skill_rogue_q" },
   pixel_tinker: { lmb: "skill_tinker_lmb", skill: "skill_tinker_e", ult: "skill_tinker_q" },
+  chroma_ranger: { lmb: "skill_ranger_lmb", skill: "skill_ranger_e", ult: "skill_ranger_q" },
 };
 
 type HudTipKind = "bag" | "gacha" | "lmb" | "skill" | "ult" | "dash";
@@ -467,6 +468,18 @@ export class HudUI {
       extraBits.push(`<span style="color:${el.color}">Hệ: ${el.name}</span>`);
     } else if (p.classId === "pixel_tinker") {
       extraBits.push(`<span style="color:#44ee88">Trụ: ${this.game.turrets.length}/2</span>`);
+    } else if (p.classId === "chroma_ranger") {
+      if ((p.rangerReloadTimer ?? 0) > 0) {
+        extraBits.push(`<span style="color:#ffe066">⟳ NẠP NỎ ${p.rangerReloadTimer!.toFixed(1)}s</span>`);
+      } else if ((p.rangerMaxAmmo ?? 0) > 0) {
+        extraBits.push(`<span style="color:#ffe066">Nỏ: ${p.rangerAmmo ?? 0}/${p.rangerMaxAmmo} [R]</span>`);
+      }
+      if ((p.precisionCombo ?? 0) > 0) {
+        extraBits.push(`<span style="color:#38e89e">🎯 Chính Xác: ${p.precisionCombo}/6</span>`);
+      }
+      if ((p.chromaticHuntTime ?? 0) > 0) {
+        extraBits.push(`<span style="color:#ff66d8">★ SĂN MỒI ${Math.ceil(p.chromaticHuntTime!)}s</span>`);
+      }
     }
 
     if (wpn && wpn.enhanceLevel > 0) {
@@ -783,7 +796,20 @@ export class HudUI {
     const weaponSkill = eqWeapon ? getWeaponSkillForItem(eqWeapon.defId) : null;
     const skillSet = CLASS_SKILL_ICONS[p.classId] ?? CLASS_SKILL_ICONS.prism_knight;
 
-    this._paintCodixelCanvas("skill-lmb-icon", eqWeapon ? skillSet.lmb : "skill_unarmed");
+    if (p.classId === "chroma_ranger" && eqWeapon && ITEMS[eqWeapon.defId]) {
+      const lmbCv = document.getElementById("skill-lmb-icon") as HTMLCanvasElement | null;
+      const wpnSig = `ranger:${eqWeapon.defId}`;
+      if (lmbCv && this.cachedSkillIcons["skill-lmb-icon"] !== wpnSig) {
+        const lctx = lmbCv.getContext("2d");
+        if (lctx) {
+          lctx.clearRect(0, 0, lmbCv.width, lmbCv.height);
+          drawItemIcon(lctx, ITEMS[eqWeapon.defId], 0, 0, lmbCv.width);
+          this.cachedSkillIcons["skill-lmb-icon"] = wpnSig;
+        }
+      }
+    } else {
+      this._paintCodixelCanvas("skill-lmb-icon", eqWeapon ? skillSet.lmb : "skill_unarmed");
+    }
     this._paintCodixelCanvas("skill-e-icon", weaponSkill ? weaponSkill.iconKey : skillSet.skill);
     this._paintCodixelCanvas("skill-q-icon", skillSet.ult);
     this._paintCodixelCanvas("skill-dash-icon", "skill_dash");
@@ -791,7 +817,12 @@ export class HudUI {
     const lmbSub = document.getElementById("skill-lmb-sub");
     if (lmbSub) {
       let badgeTxt = "";
-      if (eqWeapon && p.quickChargeTimer > 0) {
+      if (p.classId === "chroma_ranger") {
+        if ((p.rangerReloadTimer ?? 0) > 0) badgeTxt = "⟳";
+        else if ((p.rangerMaxAmmo ?? 0) > 0) badgeTxt = `${p.rangerAmmo ?? 0}/${p.rangerMaxAmmo}`;
+        else if ((p.precisionCombo ?? 0) > 0) badgeTxt = `🎯${p.precisionCombo}`;
+        else if (eqWeapon && p.quickChargeTimer > 0) badgeTxt = "⚡";
+      } else if (eqWeapon && p.quickChargeTimer > 0) {
         badgeTxt = "⚡";
       } else if (p.comboTimer > 0) {
         badgeTxt = `${p.comboStep === 0 ? 3 : p.comboStep}/3`;
@@ -1319,7 +1350,8 @@ export class HudUI {
         extraBlock = `<b>${cdef.skills.charge.name}:</b> ${cdef.skills.charge.desc}`;
       }
       footLeft = `Class: ${cdef.vnName}`;
-      footRight = `Tốc đánh: ${cdef.baseStats.atkCooldown}s`;
+      const liveInt = p.effectiveAttackInterval ?? cdef.baseStats.atkCooldown;
+      footRight = `Tốc đánh: ${liveInt.toFixed(2)}s (${(1 / Math.max(0.1, liveInt)).toFixed(1)}/s)`;
     } else if (kind === "skill") {
       iconKey = weaponSkill ? weaponSkill.iconKey : skillSet.skill;
       name = weaponSkill ? weaponSkill.name : "Kỹ Năng Vũ Khí";

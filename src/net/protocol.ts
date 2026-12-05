@@ -213,6 +213,8 @@ export interface EnemyNetSnapshot {
   walkTime: number;
   counterWindupTime?: number;
   counterAngle?: number;
+  weakPointActive?: boolean;
+  weakPointAngle?: number;
 }
 
 export interface TotemNetSnapshot {

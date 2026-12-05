@@ -1075,6 +1075,7 @@ export function buildDynamicHeroFrames(
   if (classId === "prism_knight") return frames.map((f) => buildPrismKnightFrame(f, loadout));
   if (classId === "chroma_mage") return frames.map((f) => buildChromaMageFrame(f, loadout));
   if (classId === "bit_rogue") return frames.map((f) => buildBitRogueFrame(f, loadout));
+  if (classId === "chroma_ranger") return frames.map((f) => buildBitRogueFrame(f, loadout));
   return frames.map((f) => buildPixelTinkerFrame(f, loadout));
 }
 
@@ -1084,6 +1085,7 @@ export function buildAllHeroSprites(): Record<ClassId, CompiledSprite[]> {
     chroma_mage: buildDynamicHeroFrames("chroma_mage", PREVIEW_LOADOUT),
     bit_rogue: buildDynamicHeroFrames("bit_rogue", PREVIEW_LOADOUT),
     pixel_tinker: buildDynamicHeroFrames("pixel_tinker", PREVIEW_LOADOUT),
+    chroma_ranger: buildDynamicHeroFrames("chroma_ranger", PREVIEW_LOADOUT),
   };
 }
 

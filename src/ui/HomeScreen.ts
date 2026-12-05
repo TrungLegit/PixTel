@@ -999,13 +999,14 @@ export class HomeScreenUI {
       ctx.fillRect(cx - Math.max(1, Math.floor(halfW * 0.45)), cy + dy, 2, 2);
     }
 
-    // 6. All 4 Hero Classes standing guard along the Origin Town ridge (left & right!)
+    // 6. All 5 Hero Classes standing guard along the Origin Town ridge (left & right!)
     const walkFrame = Math.floor(this.animT * 4) % 4;
-    const heroes: { id: "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tinker"; x: number; facing: 1 | -1 }[] = [
-      { id: "prism_knight", x: 64, facing: 1 },
-      { id: "chroma_mage", x: 118, facing: 1 },
-      { id: "bit_rogue", x: 362, facing: -1 },
-      { id: "pixel_tinker", x: 416, facing: -1 },
+    const heroes: { id: "prism_knight" | "chroma_mage" | "bit_rogue" | "pixel_tinker" | "chroma_ranger"; x: number; facing: 1 | -1 }[] = [
+      { id: "prism_knight", x: 54, facing: 1 },
+      { id: "chroma_mage", x: 108, facing: 1 },
+      { id: "chroma_ranger", x: 240, facing: 1 },
+      { id: "bit_rogue", x: 372, facing: -1 },
+      { id: "pixel_tinker", x: 426, facing: -1 },
     ];
     for (const hHero of heroes) {
       ctx.fillStyle = "rgba(0,0,0,0.45)";

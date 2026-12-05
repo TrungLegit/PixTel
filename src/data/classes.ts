@@ -190,6 +190,46 @@ export const CLASSES: ClassDef[] = [
     },
     previewFx: "lightning/zap-hit",
   },
+  {
+    id: "chroma_ranger",
+    name: "CHROMA RANGER",
+    vnName: "Xạ Thủ Tinh Linh",
+    role: "Xạ Thủ Cơ Động / Chí Mạng",
+    weaponType: "Cung & Nỏ",
+    accent: "#38e89e",
+    secondary: "#ffe066",
+    baseStats: {
+      hp: 94,
+      atk: 13,
+      def: 2,
+      spd: 108,
+      crit: 14,
+      critMult: 1.9,
+      atkCooldown: 0.42,
+      skillCooldown: 4.5,
+      dashCooldown: 1.2,
+    },
+    uiBars: { hp: 2, atk: 5, spd: 5 },
+    skills: {
+      lmb: {
+        name: "Mũi Tên Tinh Linh",
+        desc: "Bắn đạn tầm xa theo hướng con trỏ; đánh trúng liên tiếp tích Chuỗi Chính Xác (+Tốc Đánh & Chí Mạng) và kích Điểm Yếu Boss!",
+      },
+      charge: {
+        name: "Tên Xuyên Phá / Tụ Lực (Giữ LMB)",
+        desc: "Kéo dây Cung hoặc nạp Nỏ phóng mũi tên xuyên giáp tầm xa, phá điểm yếu & gây sát thương chí mạng vượt trội.",
+      },
+      skill: {
+        name: "Bộ Chiêu Cung Nỏ (E / RMB)",
+        desc: "Quickstep né phản công, Tên Xuyên Thấu (Piercing Shot) hoặc Mưa Tên (Volley) tùy loại Cung / Nỏ đang cầm; [R] nạp lại băng nỏ.",
+      },
+      ult: {
+        name: "Chromatic Hunt — Săn Mồi Sắc Độ (Q)",
+        desc: "Bộc phát Hào Quang Săn Mồi: tăng mạnh tốc đánh, tốc chạy, tỉ lệ chí mạng, xuyên giáp và cường hóa Quickstep!",
+      },
+    },
+    previewFx: "nature/vine-whip",
+  },
 ];
 
 export function getClassDef(id: ClassId): ClassDef {

@@ -2195,6 +2195,10 @@
           {
             "itemId": "b1_wpn_refract_lance",
             "chance": 0.08
+          },
+          {
+            "itemId": "exo_chroma_gale_bow",
+            "chance": 0.025
           }
         ]
       }
@@ -2940,6 +2944,10 @@
             "chance": 0.03
           },
           {
+            "itemId": "exo_piercing_arbalest",
+            "chance": 0.025
+          },
+          {
             "itemId": "b1_wpn_tempest_astrolabe",
             "chance": 0.09
           },
@@ -3564,8 +3572,21 @@
             "chance": 0.09
           },
           {
+            "itemId": "exo_chroma_gale_bow",
+            "chance": 0.09
+          },
+          {
+            "itemId": "exo_piercing_arbalest",
+            "chance": 0.09
+          },
+          {
             "itemId": "b1_wpn_chrono_disruptor",
             "chance": 0.14,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "b1_wpn_chrono_bow",
+            "chance": 0.12,
             "enhanceLevel": 2
           },
           {
@@ -4194,8 +4215,21 @@
             "chance": 0.09
           },
           {
+            "itemId": "exo_chroma_gale_bow",
+            "chance": 0.09
+          },
+          {
+            "itemId": "exo_piercing_arbalest",
+            "chance": 0.09
+          },
+          {
             "itemId": "b1_wpn_chrono_disruptor",
             "chance": 0.14,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "b1_wpn_chrono_bow",
+            "chance": 0.12,
             "enhanceLevel": 2
           },
           {
@@ -7750,6 +7784,10 @@
                   "chance": 0.08
                 },
                 {
+                  "itemId": "exo_chroma_gale_bow",
+                  "chance": 0.025
+                },
+                {
                   "itemId": "mat_elder_core",
                   "chance": 0.03,
                   "exclusiveToMaps": [
@@ -9775,6 +9813,10 @@
                   "chance": 0.03
                 },
                 {
+                  "itemId": "exo_piercing_arbalest",
+                  "chance": 0.025
+                },
+                {
                   "itemId": "b1_wpn_tempest_astrolabe",
                   "chance": 0.09
                 },
@@ -11267,8 +11309,21 @@
                   "chance": 0.09
                 },
                 {
+                  "itemId": "exo_chroma_gale_bow",
+                  "chance": 0.09
+                },
+                {
+                  "itemId": "exo_piercing_arbalest",
+                  "chance": 0.09
+                },
+                {
                   "itemId": "b1_wpn_chrono_disruptor",
                   "chance": 0.14,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "b1_wpn_chrono_bow",
+                  "chance": 0.12,
                   "enhanceLevel": 2
                 },
                 {
@@ -12948,8 +13003,21 @@
                   "chance": 0.09
                 },
                 {
+                  "itemId": "exo_chroma_gale_bow",
+                  "chance": 0.09
+                },
+                {
+                  "itemId": "exo_piercing_arbalest",
+                  "chance": 0.09
+                },
+                {
                   "itemId": "b1_wpn_chrono_disruptor",
                   "chance": 0.14,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "b1_wpn_chrono_bow",
+                  "chance": 0.12,
                   "enhanceLevel": 2
                 },
                 {
@@ -21045,6 +21113,32 @@
       "sourceKind": "enemy",
       "sourceId": "prism_arachnid",
       "sourceName": "Nhện Tinh Thể Tụ Điện",
+      "itemId": "exo_chroma_gale_bow",
+      "itemName": "Đoản Cung Cuồng Phong Sắc Độ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.025,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "prism_arachnid",
+      "sourceName": "Nhện Tinh Thể Tụ Điện",
       "itemId": "exo_helm_storm_crown",
       "itemName": "Mũ Lôi Đế",
       "rarity": "rare",
@@ -26807,6 +26901,32 @@
       "sourceKind": "enemy",
       "sourceId": "amber_crucible",
       "sourceName": "Lư Hỏa Hổ Phách",
+      "itemId": "exo_piercing_arbalest",
+      "itemName": "Nỏ Bắn Tỉa Tinh Thạch",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.025,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_crucible",
+      "sourceName": "Lư Hỏa Hổ Phách",
       "itemId": "mat_amber_fang",
       "itemName": "Nanh Cùng Kỳ Hổ Phách",
       "rarity": "epic",
@@ -30317,6 +30437,32 @@
       "sourceKind": "enemy",
       "sourceId": "chrono_arbiter",
       "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "b1_wpn_chrono_bow",
+      "itemName": "Trường Cung Thời Không",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
       "itemId": "b1_wpn_tempest_astrolabe",
       "itemName": "Tinh Bàn Bão Tố",
       "rarity": "epic",
@@ -30371,6 +30517,58 @@
       "sourceName": "Phán Quan Thời Không (Boss Phụ)",
       "itemId": "exo_boots_blink_treads",
       "itemName": "Giày Dịch Chuyển Nhiễu",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.09,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "exo_chroma_gale_bow",
+      "itemName": "Đoản Cung Cuồng Phong Sắc Độ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.09,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "exo_piercing_arbalest",
+      "itemName": "Nỏ Bắn Tỉa Tinh Thạch",
       "rarity": "epic",
       "category": "equipment",
       "guaranteed": false,
@@ -35965,6 +36163,32 @@
       "sourceKind": "enemy",
       "sourceId": "chrono_arbiter",
       "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "b1_wpn_chrono_bow",
+      "itemName": "Trường Cung Thời Không",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
       "itemId": "b1_wpn_tempest_astrolabe",
       "itemName": "Tinh Bàn Bão Tố",
       "rarity": "epic",
@@ -36019,6 +36243,58 @@
       "sourceName": "Phán Quan Thời Không (Boss Phụ)",
       "itemId": "exo_boots_blink_treads",
       "itemName": "Giày Dịch Chuyển Nhiễu",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.09,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "exo_chroma_gale_bow",
+      "itemName": "Đoản Cung Cuồng Phong Sắc Độ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.09,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "exo_piercing_arbalest",
+      "itemName": "Nỏ Bắn Tỉa Tinh Thạch",
       "rarity": "epic",
       "category": "equipment",
       "guaranteed": false,
@@ -46619,9 +46895,9 @@
   },
   "validation": {
     "gaps": 0,
-    "itemCount": 130,
-    "catalogItemCount": 163,
+    "itemCount": 133,
+    "catalogItemCount": 184,
     "tableCount": 95,
-    "rowCount": 1140
+    "rowCount": 1148
   }
 }

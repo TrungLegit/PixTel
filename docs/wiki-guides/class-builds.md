@@ -1,20 +1,21 @@
-# Gợi Ý Build & Lối Chơi 4 Class
+# Gợi Ý Build & Lối Chơi 5 Class
 
-**PIXTEL** áp dụng cơ chế **khóa vũ khí 100% theo Class**: mọi Kiếm/Kích/Phủ/Chùy thuộc **Prism Knight**, Trượng thuộc **Chroma Mage**, Song Đao/Phi Luân/Vuốt thuộc **Bit Rogue**, và Súng/Pháo thuộc **Pixel Tinker**. Bạn có thể đổi Class bất kỳ lúc nào tại **Đài Chuyển Chức `(80, 74)`** ở Thị Trấn Khởi Nguyên mà vẫn giữ nguyên Cấp độ, Túi đồ và Nhiệm vụ!
+**PIXTEL** áp dụng cơ chế **khóa vũ khí 100% theo Class**: mọi Kiếm/Kích/Phủ/Chùy thuộc **Prism Knight**, Trượng thuộc **Chroma Mage**, Song Đao/Phi Luân/Vuốt thuộc **Bit Rogue**, Súng/Pháo thuộc **Pixel Tinker**, và **Cung Tên / Nỏ** thuộc **Chroma Ranger (Xạ Thủ Tinh Linh)**. Bạn có thể đổi Class bất kỳ lúc nào tại **Đài Chuyển Chức `(80, 74)`** ở Thị Trấn Khởi Nguyên mà vẫn giữ nguyên Cấp độ, Túi đồ và Nhiệm vụ!
 
 ## Mục Lục Nhanh
 
-- [So Sánh Nhanh 4 Class & Chỉ Số Gốc](#so-sanh-nhanh-4-class-chi-so-goc)
+- [So Sánh Nhanh 5 Class & Chỉ Số Gốc](#so-sanh-nhanh-5-class-chi-so-goc)
 - [1. Prism Knight — Vệ Binh Lăng Kính (Tank / Phản Đòn)](#1-prism-knight-ve-binh-lang-kinh-tank-phan-don)
 - [2. Chroma Mage — Pháp Sư Sắc Độ (9 Nguyên Tố)](#2-chroma-mage-phap-su-sac-do-9-nguyen-to)
 - [3. Bit Rogue — Sát Thủ Điểm Ảnh (Cơ Động / Chí Mạng)](#3-bit-rogue-sat-thu-diem-anh-co-dong-chi-mang)
 - [4. Pixel Tinker — Kỹ Sư Mạch Sáng (Triệu Hồi / Tầm Xa)](#4-pixel-tinker-ky-su-mach-sang-trieu-hoi-tam-xa)
+- [5. Chroma Ranger — Xạ Thủ Tinh Linh (Tốc Đánh / Kiting / Điểm Yếu)](#5-chroma-ranger-xa-thu-tinh-linh-toc-danh-kiting-diem-yeu)
 - [Ma Trận Luyện Khí (+0 → +10), Khảm Sắc Tố & Đổi Mệnh](#ma-tran-luyen-khi-0-10-kham-sac-to-doi-menh)
 - [Bộ Trang Bị (Set Bonus) & Trang Bị Độc Lạ (Exotic)](#bo-trang-bi-set-bonus-trang-bi-doc-la-exotic)
 
 ---
 
-## So Sánh Nhanh 4 Class & Chỉ Số Gốc
+## So Sánh Nhanh 5 Class & Chỉ Số Gốc
 
 | Class | Vũ Khí Độc Quyền | HP / ATK / DEF | SPD / Crit | Vai Trò & Điểm Mạnh |
 | :--- | :--- | :---: | :---: | :--- |
@@ -22,6 +23,7 @@
 | **Chroma Mage** | Trượng, Cầu Phép | `90 / 12 / 1` | `96 / 12%` | Xoay vòng 5 nguyên tố trên `LMB`, kích nổ chuỗi 29 Phản Ứng. |
 | **Bit Rogue** | Song Đao, Vuốt, Phi Luân | `88 / 10 / 2` | `112 / 22%` | Tốc đánh & di chuyển nhanh nhất, CritDMG gốc `2.1×`, N3 lốc Gió 360°. |
 | **Pixel Tinker** | Súng Hạt, Pháo, Cuộn Tesla | `98 / 10 / 2` | `98 / 11%` | Giữ khoảng cách, dựng Trụ + Drone hồi HP/Stamina & Overclock bắn liên thanh. |
+| **Chroma Ranger** | Cung Ngắn/Dài/Phản Khúc/Nguyên Tố & 4 Dòng Nỏ | `92 / 11 / 1` | `108 / 14%` | Xạ thủ hit-and-run, nhịp bắn độc lập FPS, tích Chuỗi Chuẩn Xác & bắn Điểm Yếu Boss. |
 
 ---
 
@@ -79,6 +81,22 @@
   - *Cuối game:* `Pháo Nhật Thực Hư Vô` (*Nhật Thực* `sea_wpn_eclipse_cannon` — tia xuyên `150px` + 2 cầu Hư Không).
 - **Gợi ý Khảm Sắc Tố `+5`:** **Băng** *(Trụ bắn Lôi + vũ khí Băng nổ `Siêu Dẫn` liên tục)*, **Hỏa** *(nổ `Quá Tải` phá `40%` Giáp Trắng)* hoặc **Gió** *(`+6 SPD`, `+8 STAM`)*.
 - **Phân bổ Tiềm Năng:** **`STR`** + **`AGI`** (giữ vị trí tầm xa), nâng **`VIT`** vừa đủ chống sát thương lan.
+
+---
+
+## 5. Chroma Ranger — Xạ Thủ Tinh Linh (Tốc Đánh / Kiting / Điểm Yếu)
+
+- **Bộ chiêu thức:**
+  - `LMB` *(Nhắm thủ công / `🎯 TỰ NGẮM` tùy chọn trên Mobile)*: Bắn tên hoặc tên nỏ theo **nhịp thời gian độc lập FPS (`effectiveAttackInterval`)**, tự động giữ khoảng cách & tích **Chuỗi Chuẩn Xác (`0..6`)** nâng Crit và Tốc Đánh.
+  - `Giữ LMB / Tụ Lực`: **Xuyên Giáp Tầm Xa** — mũi tên/chùy nỏ xuyên nhiều mục tiêu và gây thêm sát thương lên **Điểm Yếu Boss**.
+  - `[E]` / `Shift` *(Quickstep + Kỹ Năng Vũ Khí)*: Lướt né giữ khoảng cách và cường hóa đòn bắn kế tiếp, kết hợp **Xuyên Phá / Mưa Tên (Volley)**.
+  - `[R]`: **Thay Đạn Nỏ** tức thì cho các dòng Nỏ Nhẹ, Nỏ Nặng, Nỏ Liên Hoàn và Nỏ Chính Xác.
+  - `[Q]`: **Cuộc Săn Sắc Độ (Chromatic Hunt)** — tăng mạnh Tốc Đánh, Tỉ Lệ Chí Mạng, Tốc Độ Chạy & giảm hồi chiêu lướt né trong `6.5s`.
+- **Vũ khí `[E]` tiêu biểu:**
+  - *Cung Tên (4 dòng):* `Đoản Cung Tân Binh` (`wpn_oak_shortbow`), `Cung Phản Khúc Lục Bảo` (`wpn_emerald_recurve`), `Trường Cung Băng Giá` (`wpn_frost_longbow`), `Cung Lửa Sắc Độ` (`wpn_blaze_elem_bow`), `Cung Cuồng Phong Thất Sắc` (*Độc Lạ* `exo_chroma_gale_bow`).
+  - *Nỏ Chiến (4 dòng):* `Nỏ Nhẹ Trinh Sát` (`wpn_scout_light_crossbow`), `Nỏ Sét Liên Hoàn` (`wpn_volt_repeating_crossbow`), `Nỏ Trọng Hổ Phách` (`wpn_amber_heavy_crossbow`), `Nỏ Bắn Tỉa Thần Nhãn` (`wpn_deadeye_crossbow`), `Nỏ Xuyên Giáp Nguyên Thủy` (*Độc Lạ* `exo_piercing_arbalest`), `Nỏ Nhật Thực Cổ Đại` (*Cổ Vật Ẩn* `hid_craft_eclipse_crossbow`).
+- **Trang bị chuyên biệt:** `Mũ Trùm Xạ Thủ`, `Thị Kính Thần Nhãn`, `Áo Choàng Xạ Thủ`, `Ống Tên Lông Vàng`, `Ống Ngắm Xuyên Thấu` (tăng `ASP%`, `Xuyên Giáp%`, `Tốc Bay Đạn%`, `Tầm Bắn%`).
+- **Phân bổ Tiềm Năng:** **`CRT`** + **`AGI`** + **`STR`** để tối ưu hóa nhịp hit-and-run và sát thương chí mạng lên Điểm Yếu Boss.
 
 ---
 

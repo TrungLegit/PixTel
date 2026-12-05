@@ -380,6 +380,64 @@ export const WEAPONS = {
       for (let i = 9; i <= 13; i += 0.35) for (let k = -(13 - i) * 0.45; k <= (13 - i) * 0.45; k += 0.35) T(i, k, WCOL.hi);
     }
   } },
+  recurve_bow: { across: true, draw(T, q, off) {
+    for (let u = -1; u <= 1.001; u += 0.022) {
+      const au = Math.abs(u);
+      const k = u * 18, i = 6.5 * (1 - u * u) + (au > 0.72 ? (au - 0.72) * 7.5 : 0) - 1;
+      T(i, k, au > 0.78 ? WCOL.gold : WCOL.b);
+      T(i + 0.9, k, WCOL.d);
+    }
+    const tipA = T.at(1.2, -18), tipB = T.at(1.2, 18), mid = q.pull ? off : T.at(-1, 0);
+    const line = (A, B, c) => {
+      const n = Math.max(2, Math.ceil(len(sub(B, A)) / 0.35)), Z = WCOL.hi;
+      for (let k = 0; k <= n; k++) {
+        const P = add(A, mul(sub(B, A), k / n)), wx = Math.round(P[0] * renderScale), wy = Math.round(P[1] * renderScale), idx = (OY - wy) * BW + (OX + wx);
+        curFrameIndex = -1;
+        plot(idx, P[2] * renderScale + 0.05, 2, PART.weapon, 2, wx, wy, c ?? Z);
+      }
+    };
+    line(tipA, mid);
+    line(tipB, mid);
+    if (q.nocked) {
+      const nock = mid, tip = T.at(14, 0);
+      line(nock, tip, WCOL.gold);
+      for (let i = 10; i <= 14; i += 0.35) for (let k = -(14 - i) * 0.45; k <= (14 - i) * 0.45; k += 0.35) T(i, k, WCOL.hi);
+    }
+  } },
+  crossbow: { across: true, draw(T, q) {
+    // Central mechanical stock & grip
+    for (let i = -3; i <= 13; i += 0.35) for (let k = -3.8; k <= -1.8; k += 0.35) T(i, k, k < -3.2 ? WCOL.a : k > -2.3 ? WCOL.d : WCOL.b);
+    for (let i = -1.5; i <= 1.2; i += 0.35) for (let k = -2; k <= 2.2; k += 0.35) T(i, k, WCOL.gripD);
+    // Horizontal bow prod limbs at front
+    for (let u = -1; u <= 1.001; u += 0.04) {
+      const k = -2.8 + u * 8.5, i = 11.5 - Math.abs(u) * 3.5;
+      T(i, k, Math.abs(u) > 0.78 ? WCOL.gold : WCOL.d);
+      T(i + 0.7, k, WCOL.a);
+    }
+    if (q.nocked !== false) {
+      for (let i = 3; i <= 15; i += 0.4) T(i, -2.8, i > 12 ? WCOL.hi : WCOL.gold);
+    }
+  } },
+  heavy_crossbow: { two: -5, across: true, draw(T) {
+    for (let i = -5; i <= 16; i += 0.35) for (let k = -4.8; k <= -1.6; k += 0.35) T(i, k, k < -4.0 ? WCOL.a : k > -2.2 ? WCOL.d : WCOL.b);
+    for (let i = -2; i <= 1.5; i += 0.35) for (let k = -2; k <= 2.5; k += 0.35) T(i, k, WCOL.gripD);
+    for (let u = -1; u <= 1.001; u += 0.035) {
+      const k = -3.2 + u * 11, i = 14 - Math.abs(u) * 4.5;
+      T(i, k, Math.abs(u) > 0.72 ? WCOL.gold : WCOL.d);
+      T(i + 0.9, k, WCOL.b);
+    }
+    for (let i = 4; i <= 18.5; i += 0.4) T(i, -3.2, i > 14 ? WCOL.hi : WCOL.gold);
+  } },
+  repeating_crossbow: { across: true, draw(T) {
+    // Magazine box + sleek prod
+    for (let i = -2; i <= 13; i += 0.35) for (let k = -4.2; k <= -1.8; k += 0.35) T(i, k, k < -3.6 ? WCOL.a : k > -2.3 ? WCOL.d : WCOL.b);
+    for (let i = 2; i <= 8; i += 0.35) for (let k = -6.2; k <= -4.0; k += 0.35) T(i, k, (i < 3 || i > 7) ? WCOL.gold : WCOL.goldD);
+    for (let u = -1; u <= 1.001; u += 0.04) {
+      const k = -2.8 + u * 8, i = 11.5 - Math.abs(u) * 3;
+      T(i, k, Math.abs(u) > 0.78 ? WCOL.hi : WCOL.a);
+    }
+    for (let i = 4; i <= 15.5; i += 0.4) T(i, -2.8, WCOL.hi);
+  } },
   pistol: { across: true, draw(T) {
     for (let i = -1; i <= 10.5; i += 0.35) for (let k = -4.2; k <= -2.1; k += 0.35) T(i, k, k < -3.5 ? WCOL.a : k > -2.7 ? WCOL.d : WCOL.b);
     for (let i = -1.2; i <= 1.4; i += 0.35) for (let k = -2.4; k <= 2.4; k += 0.35) T(i, k, WCOL.gripD);

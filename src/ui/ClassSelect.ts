@@ -491,6 +491,22 @@ export class ClassSelectUI {
           this._spawnStageFx(p, "pixtel/sonic-wave", { x: 84, y: 52, palette: PAL.neon, radius: 42, seed: 77 });
           this._spawnStageFx(p, "impacts/crit-hit", { x: 84, y: 50, palette: PAL.gold, seed: 79 });
         });
+      } else if (p.classId === "chroma_ranger") {
+        // Chromatic Hunt [Q]: Quickstep + rapid wind/prism arrows striking crystal target!
+        fireStep(0, 0.0, () => {
+          this._spawnStageFx(p, "pixtel/overdrive-aura", { x: 42, y: 60, seed: 81 });
+          this._spawnStageFx(p, "pixtel/sonic-wave", { x: 42, y: 54, palette: PAL.cyber, radius: 28, seed: 82 });
+        });
+        fireStep(1, 0.52, () => {
+          this._spawnStageFx(p, "impacts/crit-hit", { x: 134, y: 52, palette: PAL.gold, seed: 83 });
+        });
+        fireStep(2, 1.15, () => {
+          this._spawnStageFx(p, "impacts/crit-hit", { x: 134, y: 52, palette: PAL.cyber, seed: 87 });
+          this._spawnStageFx(p, "pixtel/rainbow-burst", { x: 134, y: 52, seed: 89 });
+        });
+        fireStep(3, 1.75, () => {
+          this._spawnStageFx(p, "impacts/crit-hit", { x: 134, y: 50, palette: PAL.gold, seed: 91 });
+        });
       } else {
         // Drone Sắc Độ Quá Tải [Q]: Tinker commands orbiting Drone firing Chroma-Volt beams!
         fireStep(0, 0.0, () => {
@@ -729,6 +745,38 @@ export class ClassSelectUI {
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(83, 26, 2, 2);
         }
+      } else if (p.classId === "chroma_ranger") {
+        // Chroma Ranger firing shimmering emerald/gold arrows onto crystal target!
+        const firing = Math.sin(this.animT * 9) > 0.1;
+        this._drawCrystalTarget(ctx, 134, 54, this.animT, firing);
+        ctx.fillStyle = "rgba(0,0,0,0.48)";
+        ctx.fillRect(34, 64, 18, 4);
+        const atkKind: HeroAttackKind = ct < 0.35 ? "ranger_chromatic_hunt" : "bow_recurve_volley";
+        drawPixelfxHero(ctx, {
+          classId: "chroma_ranger",
+          equipment: equip,
+          x: 42,
+          y: 66,
+          rigScale: 0.9,
+          drawScale: 1,
+          walkFrame,
+          facing: 1,
+          animState: "attack",
+          attackKind: atkKind,
+          attackProgress: (ct * 1.4) % 1,
+          time: this.animT,
+          buffActive: true,
+        });
+        // Animated flying arrow pixel sprite
+        const arrowProg = (this.animT * 2.6) % 1;
+        const ax = Math.round(54 + arrowProg * 76);
+        const ay = 46;
+        ctx.fillStyle = "#100c18";
+        ctx.fillRect(ax - 5, ay - 1, 10, 3);
+        ctx.fillStyle = "#38e89e";
+        ctx.fillRect(ax - 4, ay, 7, 1);
+        ctx.fillStyle = "#ffe066";
+        ctx.fillRect(ax + 2, ay - 1, 2, 3);
       } else {
         // Pixel Tinker + Orbiting Overload Drone firing live Chroma-Volt laser to target!
         const firing = Math.sin(this.animT * 10) > -0.15;

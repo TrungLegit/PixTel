@@ -1038,6 +1038,180 @@
       "y": 504,
       "w": 24,
       "h": 24
+    },
+    "wpn_oak_shortbow": {
+      "x": 120,
+      "y": 504,
+      "w": 24,
+      "h": 24
+    },
+    "wpn_emerald_recurve": {
+      "x": 144,
+      "y": 504,
+      "w": 24,
+      "h": 24
+    },
+    "wpn_scout_light_crossbow": {
+      "x": 168,
+      "y": 504,
+      "w": 24,
+      "h": 24
+    },
+    "wpn_frost_longbow": {
+      "x": 0,
+      "y": 528,
+      "w": 24,
+      "h": 24
+    },
+    "wpn_volt_repeating_crossbow": {
+      "x": 24,
+      "y": 528,
+      "w": 24,
+      "h": 24
+    },
+    "wpn_blaze_elem_bow": {
+      "x": 48,
+      "y": 528,
+      "w": 24,
+      "h": 24
+    },
+    "wpn_amber_heavy_crossbow": {
+      "x": 72,
+      "y": 528,
+      "w": 24,
+      "h": 24
+    },
+    "wpn_prism_wind_bow": {
+      "x": 96,
+      "y": 528,
+      "w": 24,
+      "h": 24
+    },
+    "wpn_deadeye_crossbow": {
+      "x": 120,
+      "y": 528,
+      "w": 24,
+      "h": 24
+    },
+    "exo_chroma_gale_bow": {
+      "x": 144,
+      "y": 528,
+      "w": 24,
+      "h": 24
+    },
+    "exo_piercing_arbalest": {
+      "x": 168,
+      "y": 528,
+      "w": 24,
+      "h": 24
+    },
+    "b1_wpn_chrono_bow": {
+      "x": 0,
+      "y": 552,
+      "w": 24,
+      "h": 24
+    },
+    "hid_craft_eclipse_crossbow": {
+      "x": 24,
+      "y": 552,
+      "w": 24,
+      "h": 24
+    },
+    "hlm_ranger_hood": {
+      "x": 48,
+      "y": 552,
+      "w": 24,
+      "h": 24
+    },
+    "arm_ranger_mantle": {
+      "x": 72,
+      "y": 552,
+      "w": 24,
+      "h": 24
+    },
+    "bts_ranger_striders": {
+      "x": 96,
+      "y": 552,
+      "w": 24,
+      "h": 24
+    },
+    "chp_quiver_feather": {
+      "x": 120,
+      "y": 552,
+      "w": 24,
+      "h": 24
+    },
+    "hlm_deadeye_monocle": {
+      "x": 144,
+      "y": 552,
+      "w": 24,
+      "h": 24
+    },
+    "arm_galeforce_brigandine": {
+      "x": 168,
+      "y": 552,
+      "w": 24,
+      "h": 24
+    },
+    "bts_quickstep_greaves": {
+      "x": 0,
+      "y": 576,
+      "w": 24,
+      "h": 24
+    },
+    "chp_piercing_sight": {
+      "x": 24,
+      "y": 576,
+      "w": 24,
+      "h": 24
+    },
+    "ws_ranger_quickstep": {
+      "x": 48,
+      "y": 576,
+      "w": 24,
+      "h": 24
+    },
+    "ws_ranger_pierce": {
+      "x": 72,
+      "y": 576,
+      "w": 24,
+      "h": 24
+    },
+    "ws_ranger_volley": {
+      "x": 96,
+      "y": 576,
+      "w": 24,
+      "h": 24
+    },
+    "ws_ranger_elem": {
+      "x": 120,
+      "y": 576,
+      "w": 24,
+      "h": 24
+    },
+    "ws_ranger_snipe": {
+      "x": 144,
+      "y": 576,
+      "w": 24,
+      "h": 24
+    },
+    "skill_ranger_lmb": {
+      "x": 168,
+      "y": 576,
+      "w": 24,
+      "h": 24
+    },
+    "skill_ranger_e": {
+      "x": 0,
+      "y": 600,
+      "w": 24,
+      "h": 24
+    },
+    "skill_ranger_q": {
+      "x": 24,
+      "y": 600,
+      "w": 24,
+      "h": 24
     }
   }
 }

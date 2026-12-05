@@ -117,6 +117,7 @@ import { ForgeSystem } from "./systems/forgeSystem";
 import { GachaSystem } from "./systems/gachaSystem";
 import { SaveSystem } from "./systems/saveSystem";
 import { CombatSystem, computeCoopXpMultiplier, type CombatContext } from "./systems/combat";
+import { getRangerWeaponSpec, getServerMinAttackIntervalMs } from "./systems/attackSpeed";
 import { CoopClient, type WebSocketFactory } from "./net/coopClient";
 import type { AccessTokenProvider } from "./net/cloudSaveClient";
 import { LootClient } from "./net/lootClient";
@@ -261,6 +262,7 @@ export class PixTelOpenWorldGame {
   readonly giftCodeClient = new GiftCodeClient();
   readonly remotePlayers = new Map<string, RemotePlayerRuntime>();
   readonly publicPlayers = new Map<string, RemotePlayerRuntime>();
+  private readonly remoteHitBuckets = new Map<string, { lastMs: number; tokens: number }>();
 
   player!: PlayerEntity;
   readonly projectiles: ProjectileEntity[] = [];
@@ -388,6 +390,9 @@ export class PixTelOpenWorldGame {
         onPeerLeft: (peerId) => {
           const gone = this.remotePlayers.get(peerId);
           this.remotePlayers.delete(peerId);
+          for (const k of this.remoteHitBuckets.keys()) {
+            if (k.startsWith(`${peerId}:`)) this.remoteHitBuckets.delete(k);
+          }
           const promotedToHost = this.coop.isHost && Boolean(gone?.snap.isHost);
           for (const rp of this.remotePlayers.values()) {
             rp.snap.isHost = rp.snap.id === this.coop.hostId;
@@ -793,6 +798,18 @@ export class PixTelOpenWorldGame {
       staminaCostPct: 0,
       poiseBreakPct: 0,
       skillCdPct: 0,
+      combatTime: 0,
+      nextAttackTime: 0,
+      effectiveAttackInterval: cdef.baseStats.atkCooldown,
+      precisionCombo: 0,
+      precisionComboTimer: 0,
+      chromaticHuntTime: 0,
+      quickstepBuffTime: 0,
+      rangerAmmo: 0,
+      rangerMaxAmmo: 0,
+      rangerReloadTimer: 0,
+      rangerReloadDuration: 0,
+      smartAutoAim: true,
       hasOrbitGrimoire: false,
       hasReactionAmp: false,
       hasVoidSiphon: false,
@@ -1678,10 +1695,28 @@ export class PixTelOpenWorldGame {
   // PHASE 1: MOBILE SMART AUTO-AIM, TOUCH ACTIONS & FULLSCREEN LANDSCAPE
   // =========================================================================
 
+  toggleSmartAutoAim(): boolean {
+    this.player.smartAutoAim = !(this.player.smartAutoAim ?? true);
+    this.ui.onHudUpdate();
+    return this.player.smartAutoAim;
+  }
+
+  mobileReload(): boolean {
+    if (!this.running || this.activeModal !== null || this.player.downed) return false;
+    return this.combat.triggerRangerReload(this._makeCombatContext());
+  }
+
   /** Finds best target angle within `maxRange` (Arena Totem -> Boss/Enemy -> Ore Node). */
-  computeAutoAimAngle(maxRange = 172): number | null {
+  computeAutoAimAngle(maxRange?: number): number | null {
     const p = this.player;
     this.autoAimTargetUid = null;
+    if (p.smartAutoAim === false) return null;
+
+    const wpnInst = this.inv.getValidEquippedWeapon(p.classId);
+    const wpnDef = wpnInst ? ITEMS[wpnInst.defId] : undefined;
+    const rSpec = p.classId === "chroma_ranger" ? getRangerWeaponSpec(wpnDef) : null;
+    const effectiveMaxRange =
+      maxRange ?? (rSpec ? Math.min(280, Math.round(rSpec.range * (1 + (p.rangePct ?? 0) / 100))) : 172);
 
     // 1. Unlit Arena Chroma Totems within strike range
     let bestTotemD = 115;
@@ -1696,13 +1731,13 @@ export class PixTelOpenWorldGame {
     }
     if (bestTotemAng !== null) return bestTotemAng;
 
-    // 2. Nearest living Enemy / Boss within maxRange
+    // 2. Nearest living Enemy / Boss within effectiveMaxRange
     let bestEnemy: EnemyEntity | null = null;
-    let bestEnemyScore = maxRange;
+    let bestEnemyScore = effectiveMaxRange;
     for (const e of this.spawner.enemies) {
       if (e.hp <= 0) continue;
       const d = Math.hypot(e.x - p.x, e.y - p.y);
-      if (d > maxRange) continue;
+      if (d > effectiveMaxRange) continue;
       const score = d - (e.isBoss ? 18 : 0);
       if (score < bestEnemyScore) {
         bestEnemyScore = score;
@@ -1732,7 +1767,7 @@ export class PixTelOpenWorldGame {
     const p = this.player;
     const chosen =
       manualAngle ??
-      this.computeAutoAimAngle() ??
+      (p.smartAutoAim === false ? null : this.computeAutoAimAngle()) ??
       (Math.hypot(this.touchMoveX, this.touchMoveY) > 0.15
         ? Math.atan2(this.touchMoveY, this.touchMoveX)
         : p.aimAngle);
@@ -2180,6 +2215,8 @@ export class PixTelOpenWorldGame {
         walkTime: Math.round(e.walkTime * 10) / 10,
         counterWindupTime: Math.round((e.counterWindupTime ?? 0) * 100) / 100,
         counterAngle: Math.round((e.counterAngle ?? 0) * 100) / 100,
+        ...(e.weakPointActive ? { weakPointActive: true } : {}),
+        ...(e.weakPointAngle !== undefined ? { weakPointAngle: Math.round(e.weakPointAngle * 100) / 100 } : {}),
       });
     }
     return out;
@@ -2512,6 +2549,8 @@ export class PixTelOpenWorldGame {
         cur.walkTime = es.walkTime;
         cur.counterWindupTime = es.counterWindupTime ?? 0;
         cur.counterAngle = es.counterAngle ?? 0;
+        cur.weakPointActive = es.weakPointActive === true;
+        cur.weakPointAngle = es.weakPointAngle;
       } else {
         const edef = ENEMIES[es.defId];
         if (!edef) continue;
@@ -2578,6 +2617,8 @@ export class PixTelOpenWorldGame {
           totemChannelTimer: es.totemChannelTimer,
           counterWindupTime: es.counterWindupTime ?? 0,
           counterAngle: es.counterAngle ?? 0,
+          weakPointActive: es.weakPointActive === true,
+          weakPointAngle: es.weakPointAngle,
         });
       }
     }
@@ -2837,6 +2878,15 @@ export class PixTelOpenWorldGame {
       if (!attacker || pkt.attackerId !== fromId) return;
       const target = this.spawner.enemies.find((e) => e.uid === pkt.enemyUid);
       if (!target || target.hp <= 0) return;
+      const hitKey = `${fromId}:${target.uid}`;
+      const nowMs = Date.now();
+      const minHitMs = Math.max(40, getServerMinAttackIntervalMs(attacker.snap.classId));
+      const maxBurst = 6;
+      const prevBucket = this.remoteHitBuckets.get(hitKey) ?? { lastMs: nowMs, tokens: maxBurst };
+      const replenished = Math.min(maxBurst, prevBucket.tokens + Math.max(0, nowMs - prevBucket.lastMs) / minHitMs);
+      if (replenished < 1) return;
+      this.remoteHitBuckets.set(hitKey, { lastMs: nowMs, tokens: replenished - 1 });
+      const safeRawDamage = Math.max(1, Number.isFinite(pkt.rawDamage) ? pkt.rawDamage : 1);
       const hitStyle =
         pkt.hitStyle === "light" || pkt.hitStyle === "heavy" || pkt.hitStyle === "skill"
           ? pkt.hitStyle
@@ -2844,7 +2894,7 @@ export class PixTelOpenWorldGame {
       const dmgDealt = this.combat.damageEnemy(
         this._makeCombatContext(),
         target,
-        pkt.rawDamage,
+        safeRawDamage,
         pkt.crit,
         pkt.hitPreset,
         pkt.element,
@@ -4895,8 +4945,8 @@ export class PixTelOpenWorldGame {
     const p = this.player;
     const combatCtx = this._makeCombatContext();
 
-    // Cooldowns
-    if (p.atkCd > 0) p.atkCd = Math.max(0, p.atkCd - dt);
+    // Cooldowns (atkCd driven by simulation-clock nextAttackTime in CombatSystem.update)
+    if (p.nextAttackTime === undefined && p.atkCd > 0) p.atkCd = Math.max(0, p.atkCd - dt);
     if (p.skillCd > 0) p.skillCd = Math.max(0, p.skillCd - dt);
     if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
@@ -4914,7 +4964,7 @@ export class PixTelOpenWorldGame {
       p.aimAngle = Math.atan2(worldMouse.y - p.y, worldMouse.x - p.x);
       this.autoAimTargetUid = null;
     } else if (!p.charging) {
-      const autoAng = this.computeAutoAimAngle();
+      const autoAng = p.smartAutoAim === false ? null : this.computeAutoAimAngle();
       if (autoAng !== null) {
         p.aimAngle = autoAng;
       }
@@ -4984,9 +5034,26 @@ export class PixTelOpenWorldGame {
       const sprintMult = p.sprinting ? 1.48 : 1.0;
       const buffMult = p.speedBuffTime > 0 ? 1 + (p.speedBuffPct || 0.28) : 1.0;
       const gustMult = p.chromaGustTime > 0 ? 1.18 : 1.0;
+      const huntMult = (p.chromaticHuntTime ?? 0) > 0 ? 1.24 : 1.0;
+      const comboKiteMult =
+        p.classId === "chroma_ranger" ? 1 + Math.min(0.12, (p.precisionCombo ?? 0) * 0.02) : 1.0;
       const exhaustSlow = p.exhausted ? 0.84 : 1.0;
-      const chargeSlow = p.charging && p.chargeTime > 0.18 ? 0.65 : 1.0;
-      const spd = p.spd * moveScale * sprintMult * buffMult * gustMult * exhaustSlow * chargeSlow;
+      let chargeSlow = p.charging && p.chargeTime > 0.18 ? 0.65 : 1.0;
+      if (p.classId === "chroma_ranger" && (p.charging || p.attackAnimTime > 0)) {
+        const eqWpn = this.inv.getValidEquippedWeapon(p.classId);
+        const rSpec = eqWpn ? getRangerWeaponSpec(ITEMS[eqWpn.defId]) : null;
+        chargeSlow = rSpec?.moveSpeedWhileAiming ?? 0.85;
+      }
+      const spd =
+        p.spd *
+        moveScale *
+        sprintMult *
+        buffMult *
+        gustMult *
+        huntMult *
+        comboKiteMult *
+        exhaustSlow *
+        chargeSlow;
       const movedRes = this.world.moveWithCollision(p, mx * spd * dt, my * spd * dt, p.radius);
       p.walkTime += dt * (p.sprinting ? 11 : 7.5);
       if (movedRes.movedX || movedRes.movedY) {
@@ -6246,6 +6313,20 @@ export class PixTelOpenWorldGame {
           ctx.fillRect(lx - 1, ly - 3, lw + 2, 9);
           ctx.fillStyle = lvDiff >= 5 ? "#ff4466" : lvDiff >= 2 ? "#ffaa33" : "#b8f2a6";
           rasterText(lvTag, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
+
+          // Boss & Elite Weak Point Visual Indicator (flank target for Ranger/Precision shots!)
+          if (e.weakPointActive && e.weakPointAngle !== undefined) {
+            const wpR = Math.max(9, Math.round(e.radius + 4));
+            const wx = Math.round(sx + Math.cos(e.weakPointAngle) * wpR);
+            const wy = Math.round(sy - 5 + Math.sin(e.weakPointAngle) * wpR);
+            const blinkWp = (Math.floor(this.time * 12) & 1) === 0;
+            ctx.fillStyle = "#140814";
+            ctx.fillRect(wx - 3, wy - 3, 6, 6);
+            ctx.fillStyle = blinkWp ? "#ff55aa" : "#ffe066";
+            ctx.fillRect(wx - 2, wy - 2, 4, 4);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(wx - 1, wy - 1, 2, 2);
+          }
         },
       });
     }
@@ -6402,6 +6483,18 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx - 8, sy + 1, 16, 1);
             ctx.fillRect(sx - 6, sy + 2, 12, 1);
           }
+          if ((p.chromaticHuntTime ?? 0) > 0) {
+            const huntPulse = (Math.floor(this.time * 14) & 1) === 0;
+            ctx.fillStyle = huntPulse ? "#38e89e" : "#ffe066";
+            ctx.fillRect(sx - 11, sy, 22, 1);
+            ctx.fillRect(sx - 8, sy + 2, 16, 1);
+            ctx.fillStyle = "#5ef2ff";
+            ctx.fillRect(sx - 12, sy - 2, 2, 2);
+            ctx.fillRect(sx + 10, sy - 2, 2, 2);
+          } else if ((p.quickstepBuffTime ?? 0) > 0) {
+            ctx.fillStyle = "#ffe066";
+            ctx.fillRect(sx - 7, sy + 1, 14, 1);
+          }
 
           const blink = p.invuln > 0 && ((Math.floor(this.time * 24) & 1) === 1);
           if (!blink) {
@@ -6429,7 +6522,7 @@ export class PixTelOpenWorldGame {
               time: this.time,
               chargePct,
               aegisActive: p.aegisTime > 0 || p.shieldTime > 0 || (p.shieldHp ?? 0) > 0,
-              buffActive: p.atkBuffTime > 0,
+              buffActive: p.atkBuffTime > 0 || (p.chromaticHuntTime ?? 0) > 0,
               setAuraColor: p.activeSetAuraColor,
             });
             ctx.restore();
@@ -6631,13 +6724,40 @@ export class PixTelOpenWorldGame {
     drawList.sort((a, b) => a.y - b.y);
     for (const item of drawList) item.draw();
 
-    // 6. Projectiles (baked pixelfx atlases, viewport-culled)
+    // 6. Projectiles (baked pixelfx atlases + distinct Ranger arrows/bolts, viewport-culled)
     for (const pr of this.projectiles) {
       const sx = pr.x - camX;
       const sy = pr.y - camY;
       if (sx < -24 || sy < -24 || sx > this.viewW + 24 || sy > this.viewH + 24) continue;
-      const atlas = this.vfx.getAtlas(pr.preset);
-      this.vfx.drawAtlasInstance(ctx, atlas, sx, sy, pr.life, pr.angle, false, 1, 1);
+      if (pr.arrowColor) {
+        ctx.save();
+        ctx.translate(Math.round(sx), Math.round(sy));
+        ctx.rotate(pr.angle);
+        if (pr.isBolt) {
+          ctx.fillStyle = "#100c18";
+          ctx.fillRect(-5, -2, 10, 4);
+          ctx.fillStyle = pr.arrowTrailColor ?? "#ffe066";
+          ctx.fillRect(-4, -1, 6, 2);
+          ctx.fillStyle = pr.arrowColor;
+          ctx.fillRect(1, -1, 4, 2);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(4, 0, 2, 1);
+        } else {
+          ctx.fillStyle = "#100c18";
+          ctx.fillRect(-6, -1, 12, 3);
+          ctx.fillStyle = pr.arrowTrailColor ?? "#b8ffcf";
+          ctx.fillRect(-5, 0, 3, 1);
+          ctx.fillStyle = pr.arrowColor;
+          ctx.fillRect(-3, 0, 7, 1);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(3, -1, 2, 3);
+          ctx.fillRect(5, 0, 2, 1);
+        }
+        ctx.restore();
+      } else {
+        const atlas = this.vfx.getAtlas(pr.preset);
+        this.vfx.drawAtlasInstance(ctx, atlas, sx, sy, pr.life, pr.angle, false, 1, 1);
+      }
     }
 
     // 7. Front pixelfx Layer
@@ -6648,6 +6768,18 @@ export class PixTelOpenWorldGame {
 
     // 9. Crisp Pixel Crosshair (PC) OR Smart Auto-Aim Target Lock Bracket (Mobile!)
     if (this.running && this.activeModal === null) {
+      if (this.player.classId === "chroma_ranger") {
+        const psx = Math.round(this.player.x - camX);
+        const psy = Math.round(this.player.y - 6 - camY);
+        const ang = this.player.aimAngle;
+        const sightColor = (this.player.chromaticHuntTime ?? 0) > 0 ? "#ffe066" : "#38e89e";
+        ctx.fillStyle = sightColor;
+        for (const dist of [20, 34, 48]) {
+          const px = Math.round(psx + Math.cos(ang) * dist);
+          const py = Math.round(psy + Math.sin(ang) * dist);
+          ctx.fillRect(px, py, 2, 2);
+        }
+      }
       if (this.mobileMode) {
         if (this.autoAimTargetUid !== null) {
           const tgt = this.spawner.enemies.find((e) => e.uid === this.autoAimTargetUid && e.hp > 0);
@@ -6672,7 +6804,7 @@ export class PixTelOpenWorldGame {
         ctx.fillStyle = "#100c18";
         ctx.fillRect(mx - 4, my - 1, 9, 3);
         ctx.fillRect(mx - 1, my - 4, 3, 9);
-        ctx.fillStyle = "#5ef2ff";
+        ctx.fillStyle = this.player.classId === "chroma_ranger" ? "#38e89e" : "#5ef2ff";
         ctx.fillRect(mx - 3, my, 2, 1);
         ctx.fillRect(mx + 2, my, 2, 1);
         ctx.fillRect(mx, my - 3, 1, 2);
@@ -6852,6 +6984,8 @@ export class PixTelOpenWorldGame {
         if (this.player.overdrive < prevOd) {
           this._broadcastHeroFx("ult");
         }
+      } else if (e.code === "KeyR") {
+        this.combat.triggerRangerReload(this._makeCombatContext());
       } else if (e.code === "Space") {
         let mx = 0, my = 0;
         if (this.keys.has("KeyW") || this.keys.has("ArrowUp")) my -= 1;

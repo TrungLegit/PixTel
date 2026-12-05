@@ -473,7 +473,9 @@ export class CutsceneModalUI {
               ? "orb_levitate"
               : heroClass === "bit_rogue"
                 ? "dual_cross_slash"
-                : "recoil_barrage");
+                : heroClass === "chroma_ranger"
+                  ? "bow_long_pierce"
+                  : "recoil_barrage");
         const isMovingIn = a.moveFromX !== undefined && moveU < 0.92;
         const animState = isMovingIn ? "run" : a.anim ?? "idle";
         const atkProg = animState === "attack" ? (this.beatT * 1.15) % 1 : 0;

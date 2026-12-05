@@ -71,6 +71,7 @@ import type { EnemyEntity, HazardEntity, PlayerEntity, ProjectileEntity, TurretE
 import { findNearestInteractable } from "../src/world/interactables";
 import { WorldSpawner } from "../src/world/spawner";
 import { TileKind, WorldMap } from "../src/world/worldMap";
+import { runRangerClassTests } from "./rangerClassTests";
 import { generateMapInstanceLayout } from "../src/world/mapInstanceLayout";
 import { TileRenderer } from "../src/graphics/tileRenderer";
 import { sprites } from "../src/graphics/pixelSprites";
@@ -1929,18 +1930,20 @@ runTest("Attack Animation & Pixelfx VFX Synchronization Across All Classes & Mod
   assert.equal(bare.player.attackAnimKind, "uppercut");
   assert.equal(bareRec.pooled.length, 4, "Bare-handed punches emit muzzle sparks at fist height");
 
-  // 2. Equipped 4 Classes: N1/N2/N3, Charged, [E], [Q], plus left-facing melee VFX orientation
+  // 2. Equipped 5 Classes: N1/N2/N3, Charged, [E], [Q], plus left-facing melee VFX orientation
   const expectedN: Record<ClassId, string[]> = {
     prism_knight: ["slash_1", "slash_2", "cleave"],
     chroma_mage: ["cast_1", "cast_2", "cast_3"],
     bit_rogue: ["flurry_1", "flurry_2", "spin"],
     pixel_tinker: ["shoot", "shoot", "shoot_heavy"],
+    chroma_ranger: ["bow_quick_shot", "bow_quick_shot", "bow_quick_shot"],
   };
   const expectedCharge: Record<ClassId, string> = {
     prism_knight: "overhead_slam",
     chroma_mage: "cast_heavy",
     bit_rogue: "spin",
     pixel_tinker: "beam",
+    chroma_ranger: "bow_long_pierce",
   };
 
   for (const cls of CLASSES) {
@@ -2021,6 +2024,9 @@ runTest("Attack Animation & Pixelfx VFX Synchronization Across All Classes & Mod
     h.combat.performUltimateQ(h.ctx);
     if (cls.id === "prism_knight") {
       assert.ok(h.player.stormTime > 2.5, "prism_knight [Q] activates whirlwind storm pose");
+    } else if (cls.id === "chroma_ranger") {
+      assert.equal(h.player.attackAnimKind, "ranger_chromatic_hunt", "chroma_ranger [Q] triggers Chromatic Hunt pose");
+      assert.ok((h.player.chromaticHuntTime ?? 0) > 5, "chroma_ranger [Q] activates Chromatic Hunt state");
     } else {
       assert.equal(h.player.attackAnimKind, "cast_ult", `${cls.id} [Q] triggers synchronized ultimate pose`);
     }
@@ -2585,7 +2591,7 @@ runTest("Phase 1 Mobile Twin-Stick Touch, Outer-Ring Sprint, Smart Auto-Aim & Ho
 runTest("Pixel Backpack & Skill Icons, 29 Farm Spawn Zones & Bespoke 3D Special Gear Models", () => {
   const frames = codixelIconsMeta.frames as Record<string, { x: number; y: number; w: number; h: number }>;
 
-  // 1. Verify all 16 HUD backpack & class skill pixel icons exist in codixel-icons.json
+  // 1. Verify all 19 HUD backpack & class skill pixel icons exist in codixel-icons.json
   const requiredHudIcons = [
     "ui_backpack",
     "ui_lock",
@@ -2603,6 +2609,9 @@ runTest("Pixel Backpack & Skill Icons, 29 Farm Spawn Zones & Bespoke 3D Special 
     "skill_tinker_lmb",
     "skill_tinker_e",
     "skill_tinker_q",
+    "skill_ranger_lmb",
+    "skill_ranger_e",
+    "skill_ranger_q",
   ];
   for (const key of requiredHudIcons) {
     assert.ok(frames[key], `HUD/Skill pixel icon '${key}' must exist in codixel-icons.json`);
@@ -2618,19 +2627,20 @@ runTest("Pixel Backpack & Skill Icons, 29 Farm Spawn Zones & Bespoke 3D Special 
     }
   }
 
-  // 3. Verify all 4 classes now have Legendary Hidden Craft Weapons & strictly class-locked
+  // 3. Verify all 5 classes now have Legendary Hidden Craft Weapons & strictly class-locked
   const mythicByClass: Record<ClassId, string> = {
     prism_knight: "hid_craft_prism_blade",
     chroma_mage: "hid_craft_nebula_staff",
     bit_rogue: "hid_craft_eclipse_fangs",
     pixel_tinker: "hid_craft_nova_railgun",
+    chroma_ranger: "hid_craft_eclipse_crossbow",
   };
   for (const [cid, itemId] of Object.entries(mythicByClass) as [ClassId, string][]) {
     const def = ITEMS[itemId];
     assert.ok(def && def.isHidden && def.rarity === "legendary", `Mythic hidden weapon ${itemId} exists`);
     assert.equal(def.requiredClass, cid, `${itemId} is strictly locked to ${cid}`);
     assert.equal(canClassEquip(def, cid), true, `${cid} can equip ${itemId}`);
-    for (const other of ["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker"] as ClassId[]) {
+    for (const other of ["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker", "chroma_ranger"] as ClassId[]) {
       if (other !== cid) {
         assert.equal(canClassEquip(def, other), false, `${other} cannot equip ${itemId}`);
       }
@@ -8017,7 +8027,7 @@ async function runAsyncSuitesAndPrint() {
         bobTakeover.ws.close();
         gwClient.disconnect();
 
-        // BUG 11: Server VALID_ATTACK_KINDS preserves all 31 HeroAttackKind values over Gateway presence
+        // BUG 11: Server VALID_ATTACK_KINDS preserves all 41 HeroAttackKind values over Gateway presence
         const allAttackKindMap: Record<HeroAttackKind, true> = {
           punch_1: true,
           punch_2: true,
@@ -8050,9 +8060,19 @@ async function runAsyncSuitesAndPrint() {
           b1_lance_refract: true,
           b1_astrolabe_cast: true,
           b1_chrono_recoil: true,
+          bow_quick_shot: true,
+          bow_recurve_volley: true,
+          bow_long_pierce: true,
+          bow_elem_shot: true,
+          crossbow_snap: true,
+          crossbow_heavy_bolt: true,
+          crossbow_repeater: true,
+          crossbow_deadeye: true,
+          ranger_quickstep: true,
+          ranger_chromatic_hunt: true,
         };
-        const all31Kinds = Object.keys(allAttackKindMap) as HeroAttackKind[];
-        assert.equal(all31Kinds.length, 31, "HeroAttackKind defines 31 animation kinds");
+        const all41Kinds = Object.keys(allAttackKindMap) as HeroAttackKind[];
+        assert.equal(all41Kinds.length, 41, "HeroAttackKind defines 41 animation kinds");
 
         const senderWs = await openWs();
         const watcherWs = await openWs();
@@ -8099,7 +8119,7 @@ async function runAsyncSuitesAndPrint() {
           walkTime: 0,
           equip: { helmet: null, armor: null, weapon: null, boots: null, accessory: null },
         };
-        for (const kind of all31Kinds) {
+        for (const kind of all41Kinds) {
           watcherWs.msgs.length = 0;
           senderWs.ws.send(JSON.stringify({
             op: "gateway_presence",
@@ -8565,6 +8585,11 @@ async function runAsyncSuitesAndPrint() {
   // Suite 39: 4-Player Co-op Sync & Balance Patch Regression
   {
     await runCoopBalancePatchTests(results);
+  }
+
+  // Suite 40: Chroma Ranger Class, Bow/Crossbow Subtypes & FPS-Independent Attack Speed
+  {
+    await runRangerClassTests(results, makeMockCanvas);
   }
 
   console.log("\n========================================================");

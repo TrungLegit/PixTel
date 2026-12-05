@@ -239,6 +239,38 @@ const HERO_DEFS: Record<ClassId, { pal: Record<string, string>; frames: string[]
       ],
     ],
   },
+  chroma_ranger: {
+    pal: {
+      k: "#0a1711", c: "#1d6e4a", C: "#38e89e", g: "#ffe066",
+      a: "#264d3b", w: "#b8ffd9", f: "#f2c29b", d: "#5c4028",
+    },
+    frames: [
+      [
+        ".....kkkkkk.....", "....kCCCCCCk....", "...kCccccccCk...", "...kccffffcck...",
+        "...kcfwffwfck...", "....kcccccck....", "..kkkcaaaackkk..", ".kddkcaaagackk..",
+        ".kd.kcaaaackCwk.", ".kddkcaaaackkk..", "..kkk.kddk.kk...", ".....kddddk.....",
+        "....kdd..ddk....", "....kkk..kkk....", "................", "................",
+      ],
+      [
+        "................", ".....kkkkkk.....", "....kCCCCCCk....", "...kCccccccCk...",
+        "...kccffffcck...", "...kcfwffwfck...", "....kcccccck....", "..kkkcaaaackkk..",
+        ".kddkcaaagackk..", ".kd.kcaaaackCwk.", "..kkk.kddk.kk...", "....kdd..ddk....",
+        "...kddk..kddk...", "...kkk....kkk...", "................", "................",
+      ],
+      [
+        ".....kkkkkk.....", "....kCCCCCCk....", "...kCccccccCk...", "...kccffffcck...",
+        "...kcfwffwfck...", "....kcccccck....", "..kkkcaaaackkk..", ".kddkcaaagackk..",
+        ".kd.kcaaaackCwk.", ".kddkcaaaackkk..", "..kkk.kddk.kk...", ".....kddddk.....",
+        "....kdd..ddk....", "....kkk..kkk....", "................", "................",
+      ],
+      [
+        "................", ".....kkkkkk.....", "....kCCCCCCk....", "...kCccccccCk...",
+        "...kccffffcck...", "...kcfwffwfck...", "....kcccccck....", "..kkkcaaaackkk..",
+        ".kddkcaaagackk..", ".kd.kcaaaackCwk.", "..kkk.kddk.kk...", ".....kddddk.....",
+        ".....kddddk.....", ".....kk..kk.....", "................", "................",
+      ],
+    ],
+  },
 };
 
 // =========================================================================
@@ -562,6 +594,7 @@ class PixelSpriteAtlas {
       chroma_mage: HERO_DEFS.chroma_mage.frames.map((f) => compileMatrix(f, HERO_DEFS.chroma_mage.pal)),
       bit_rogue: HERO_DEFS.bit_rogue.frames.map((f) => compileMatrix(f, HERO_DEFS.bit_rogue.pal)),
       pixel_tinker: HERO_DEFS.pixel_tinker.frames.map((f) => compileMatrix(f, HERO_DEFS.pixel_tinker.pal)),
+      chroma_ranger: HERO_DEFS.chroma_ranger.frames.map((f) => compileMatrix(f, HERO_DEFS.chroma_ranger.pal)),
     };
 
     this.npcs = buildAllNpcSprites();

@@ -20,6 +20,7 @@ export const CLASS_DISPLAY_NAMES: Record<ClassId, string> = {
   chroma_mage: "Pháp Sư Sắc Độ",
   bit_rogue: "Sát Thủ Điểm Ảnh",
   pixel_tinker: "Kỹ Sư Mạch Sáng",
+  chroma_ranger: "Xạ Thủ Tinh Linh",
 };
 
 export function resolveClassReward(classId: ClassId, key: ClassRewardKey): string {
@@ -33,7 +34,9 @@ export function resolveClassReward(classId: ClassId, key: ClassRewardKey): strin
           ? "wpn_leaf_daggers"
           : classId === "pixel_tinker"
             ? "wpn_volt_blaster"
-            : "wpn_meadow_edge";
+            : classId === "chroma_ranger"
+              ? "wpn_emerald_recurve"
+              : "wpn_meadow_edge";
     case "quartz_weapon":
       return classId === "chroma_mage"
         ? "wpn_chroma_scepter"
@@ -41,7 +44,9 @@ export function resolveClassReward(classId: ClassId, key: ClassRewardKey): strin
           ? "wpn_glitch_fangs"
           : classId === "pixel_tinker"
             ? "wpn_pulse_carbine"
-            : "wpn_prism_halberd";
+            : classId === "chroma_ranger"
+              ? "wpn_frost_longbow"
+              : "wpn_prism_halberd";
     case "amber_weapon":
       return classId === "chroma_mage"
         ? "wpn_amber_staff"
@@ -49,7 +54,9 @@ export function resolveClassReward(classId: ClassId, key: ClassRewardKey): strin
           ? "wpn_magma_fangs"
           : classId === "pixel_tinker"
             ? "wpn_thermal_repeater"
-            : "wpn_amber_fury";
+            : classId === "chroma_ranger"
+              ? "wpn_blaze_elem_bow"
+              : "wpn_amber_fury";
     case "ruins_weapon":
       return classId === "chroma_mage"
         ? "wpn_astral_scepter"
@@ -57,7 +64,9 @@ export function resolveClassReward(classId: ClassId, key: ClassRewardKey): strin
           ? "wpn_quantum_blades"
           : classId === "pixel_tinker"
             ? "wpn_singularity_cannon"
-            : "wpn_chroma_sovereign";
+            : classId === "chroma_ranger"
+              ? "wpn_prism_wind_bow"
+              : "wpn_chroma_sovereign";
   }
 }
 
@@ -71,6 +80,7 @@ export function canClassEquip(def: ItemDef, classId: ClassId): boolean {
     if (def.iconKind === "staff") return classId === "chroma_mage";
     if (def.iconKind === "dagger") return classId === "bit_rogue";
     if (def.iconKind === "gun") return classId === "pixel_tinker";
+    if (def.iconKind === "bow" || def.iconKind === "crossbow") return classId === "chroma_ranger";
     return classId === "prism_knight";
   }
   if (!def.requiredClass || def.requiredClass === "all") return true;
@@ -1421,6 +1431,10 @@ export const MERCHANT_STOCK = [
   "wpn_meadow_wand",
   "wpn_leaf_daggers",
   "wpn_volt_blaster",
+  "wpn_emerald_recurve",
+  "wpn_scout_light_crossbow",
+  "hlm_ranger_hood",
+  "arm_ranger_mantle",
   "mat_pigment_red",
   "mat_pigment_cyan",
   "mat_pigment_green",
@@ -1464,6 +1478,10 @@ export interface NormalizedEquipStats {
   staminaCostPct: number;
   poiseBreakPct: number;
   skillCdPct: number;
+  projDmgPct: number;
+  projSpeedPct: number;
+  rangePct: number;
+  armorPenPct: number;
 }
 
 /**
@@ -1577,6 +1595,10 @@ export function getItemEffectiveStats(inst: ItemInstance): NormalizedEquipStats 
     staminaCostPct,
     poiseBreakPct,
     skillCdPct,
+    projDmgPct: (b.projDmgPct ?? 0) + (bonus.projDmgPct ?? 0) + (lv >= 5 && (b.projDmgPct ?? 0) > 0 ? Math.floor(lv * 0.8) : 0),
+    projSpeedPct: (b.projSpeedPct ?? 0) + (bonus.projSpeedPct ?? 0),
+    rangePct: (b.rangePct ?? 0) + (bonus.rangePct ?? 0),
+    armorPenPct: (b.armorPenPct ?? 0) + (bonus.armorPenPct ?? 0) + (lv >= 5 && (b.armorPenPct ?? 0) > 0 ? 3 : 0),
   };
 }
 

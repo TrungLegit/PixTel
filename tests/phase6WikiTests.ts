@@ -48,7 +48,7 @@ export async function runPhase6WikiTests(results: string[] = []): Promise<void> 
     entries: unknown[];
   };
   const itemsArray = Array.isArray(catalog.items) ? catalog.items : Object.values(catalog.items);
-  assert.equal(itemsArray.length, 163, "Wiki catalog should include all 163 items including ev_* items");
+  assert.equal(itemsArray.length, 184, "Wiki catalog should include all 184 items including Ranger & ev_* items");
   assert.ok(itemsArray.some((item) => item.id.startsWith("ev_")), "Catalog should contain Phase 7 event items");
   assert.equal(WIKI_GUIDES.length, 6, "Expected all 6 authored Vietnamese guides");
   assert.ok(changelog.totalEntries >= 10, "Expected parsed DEV_LOG changelog entries");
@@ -142,7 +142,7 @@ export async function runPhase6WikiTests(results: string[] = []): Promise<void> 
     await app.render();
 
     const content = env.mockRoot.querySelector("#wiki-content")!;
-    assert.ok(content.innerHTML.includes("163"), "Home stats must show all 163 items");
+    assert.ok(content.innerHTML.includes("184"), "Home stats must show all 184 items");
 
     // Items page keeps spoilers hidden until explicitly revealed
     await app.navigate("#items");
@@ -213,7 +213,7 @@ export async function runPhase6WikiTests(results: string[] = []): Promise<void> 
   }
 
   results.push(
-    "PASS · Phase 6.7 Wiki E2E Suite (Public Routes Privacy, Full 163-Item Catalog Mount, Spoiler Guard & Multi-Entry Build)"
+    "PASS · Phase 6.7 Wiki E2E Suite (Public Routes Privacy, Full 184-Item Catalog Mount, Spoiler Guard & Multi-Entry Build)"
   );
 }
 

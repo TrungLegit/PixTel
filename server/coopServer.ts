@@ -254,7 +254,13 @@ const DEFAULT_ORIGINS = [
   "http://127.0.0.1:5173",
   "http://localhost:5173",
 ];
-const VALID_CLASS_IDS = new Set<ClassId>(["prism_knight", "chroma_mage", "bit_rogue", "pixel_tinker"]);
+const VALID_CLASS_IDS = new Set<ClassId>([
+  "prism_knight",
+  "chroma_mage",
+  "bit_rogue",
+  "pixel_tinker",
+  "chroma_ranger",
+]);
 const VALID_ANIM_STATES = new Set(["idle", "run", "attack", "charge", "dash"]);
 const VALID_ATTACK_KIND_MAP: Record<HeroAttackKind, true> = {
   punch_1: true,
@@ -288,6 +294,16 @@ const VALID_ATTACK_KIND_MAP: Record<HeroAttackKind, true> = {
   b1_lance_refract: true,
   b1_astrolabe_cast: true,
   b1_chrono_recoil: true,
+  bow_quick_shot: true,
+  bow_recurve_volley: true,
+  bow_long_pierce: true,
+  bow_elem_shot: true,
+  crossbow_snap: true,
+  crossbow_heavy_bolt: true,
+  crossbow_repeater: true,
+  crossbow_deadeye: true,
+  ranger_quickstep: true,
+  ranger_chromatic_hunt: true,
 };
 const VALID_ATTACK_KINDS = new Set<string>(Object.keys(VALID_ATTACK_KIND_MAP));
 const VALID_ELEMENTS = new Set([

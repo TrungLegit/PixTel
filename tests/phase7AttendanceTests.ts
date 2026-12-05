@@ -320,9 +320,9 @@ export async function runPhase7AttendanceTests(results: string[]): Promise<void>
     assert.equal(classMails.length, 1);
     assert.equal(classMails[0].req.rewards.items[0].defId, d7Weapon.defId);
   }
-  assert.equal(day3Weapons.size, 4, "All 4 classes receive distinct Day 3 weapons");
-  assert.equal(day7Weapons.size, 4, "All 4 classes receive distinct Day 7 weapons");
-  results.push("PASS · Phase 7 Attendance class-aware Day 3 & Day 7 rewards across all 4 classes");
+  assert.equal(day3Weapons.size, 5, "All 5 classes receive distinct Day 3 weapons");
+  assert.equal(day7Weapons.size, 5, "All 5 classes receive distinct Day 7 weapons");
+  results.push("PASS · Phase 7 Attendance class-aware Day 3 & Day 7 rewards across all 5 classes");
 
   // 4. Catch-Up Rules, Gold Deduction, Rollback & Full-Bag Safe Mailbox Delivery
   let catchupNowMs = Date.parse("2026-12-04T06:00:00Z"); // 13:00 UTC+7 Day 1

@@ -61,6 +61,10 @@ const BONUS_KEYS: readonly (keyof StatBonus)[] = [
   "staminaCostPct",
   "poiseBreakPct",
   "skillCdPct",
+  "projDmgPct",
+  "projSpeedPct",
+  "rangePct",
+  "armorPenPct",
 ];
 
 type JsonRecord = Record<string, unknown>;
