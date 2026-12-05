@@ -119,6 +119,7 @@
 {"created": "2026-12-05T06:43:52.531899+00:00", "dst": "file:scripts/deploy.mjs", "note": "", "schema_version": 1, "src": "decision:20261205064352-pixtel-v410-migration-off", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:43:52.531899+00:00", "dst": "file:server/superAdminAuth.ts", "note": "", "schema_version": 1, "src": "decision:20261205064352-pixtel-v410-migration-off", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:00:27.830404+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "decision:20261205080004-onboarding-16bit-architecture", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:30.563730+00:00", "dst": "decision:20261205064352-pixtel-v410-migration-off", "note": "", "schema_version": 1, "src": "decision:20261205081236-pixtel-v421-onboarding-integration", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -168,6 +169,7 @@
 {"created": "2026-12-01T09:10:25.879226+00:00", "dst": "decision:20261201085502-add-telegraphed-elite-counters", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:43.392471+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:00:30.089568+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:35.889844+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:07:10.739244+00:00", "dst": "file:AGENTS.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:56:15.244089+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T07:15:45.181391+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -350,6 +352,7 @@
 {"created": "2026-11-26T16:09:40.939611+00:00", "dst": "file:public/sfx/manifest.json", "note": "", "schema_version": 1, "src": "file:public/sfx/waypoint_chime.ogg", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:13:54.563381+00:00", "dst": "file:scripts/buildWikiSeo.ts", "note": "", "schema_version": 1, "src": "file:public/sitemap.xml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:29.858248+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:public/sw.js", "type": "implements", "weight": 1.0}
+{"created": "2026-12-05T08:13:36.250700+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:public/sw.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:43:41.264803+00:00", "dst": "file:index.html", "note": "", "schema_version": 1, "src": "file:public/sw.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:21.184849+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:public/sw.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:29.434415+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:raw_sfx/README.md", "type": "implements", "weight": 1.0}
@@ -361,6 +364,7 @@
 {"created": "2026-12-01T05:57:07.869340+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:scripts/check-secrets.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:43:45.747729+00:00", "dst": "file:scripts/deploy.mjs", "note": "", "schema_version": 1, "src": "file:scripts/check-secrets.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:29.219759+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:scripts/convert_sfx.py", "type": "implements", "weight": 1.0}
+{"created": "2026-12-05T08:13:32.229624+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:scripts/deploy.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:43:44.073114+00:00", "dst": "file:package.json", "note": "", "schema_version": 1, "src": "file:scripts/deploy.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:58:58.985172+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:scripts/deploy.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:32:35.676467+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:scripts/exportMapDrops.ts", "type": "relates_to", "weight": 1.0}
@@ -385,6 +389,7 @@
 {"created": "2026-12-04T15:55:52.014049+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/adminService.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T10:25:48.497025+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:server/attendanceService.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:00:32.762743+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:server/authServer.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:34.295075+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:server/authServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:12:00.551409+00:00", "dst": "bug:20261201061147-serialize-gateway-account-and", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-29T14:13:05.935615+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:27.101447+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:server/coopServer.ts", "type": "relates_to", "weight": 1.0}
@@ -515,6 +520,7 @@
 {"created": "2026-11-25T06:05:16.388500+00:00", "dst": "file:src/ui/ForgeModal.ts", "note": "", "schema_version": 1, "src": "file:src/data/recipes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T12:59:52.749455+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/data/regionalNpcs.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T12:59:52.749455+00:00", "dst": "file:src/ui/DialogueModal.ts", "note": "", "schema_version": 1, "src": "file:src/data/regionalNpcs.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:31.844752+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/data/servers.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/data/sets.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/types/item.ts", "note": "", "schema_version": 1, "src": "file:src/data/sets.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T01:31:35.243345+00:00", "dst": "decision:20261201013105-lazyload-optional-ui-screens", "note": "", "schema_version": 1, "src": "file:src/data/tutorialSteps.ts", "type": "relates_to", "weight": 1.0}
@@ -553,6 +559,7 @@
 {"created": "2026-12-01T01:31:35.500941+00:00", "dst": "decision:20261201013105-lazyload-optional-ui-screens", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:19:53.703606+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:40.527552+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:32.630411+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/classes.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/cutscenes.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
@@ -619,6 +626,7 @@
 {"created": "2026-11-25T04:21:17.291473+00:00", "dst": "file:src/data/worldConfig.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/colorRestoration.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/worldConfig.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/colorRestoration.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-05T08:00:28.813832+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:src/graphics/createScene.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:34.665703+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/graphics/createScene.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/assets/codixel-enemies.json", "note": "", "schema_version": 1, "src": "file:src/graphics/enemyAtlas.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/assets/codixel-enemies.png", "note": "", "schema_version": 1, "src": "file:src/graphics/enemyAtlas.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T12:37:41.142143+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/enemyAtlas.ts", "type": "relates_to", "weight": 1.0}
@@ -693,6 +701,7 @@
 {"created": "2026-12-01T07:28:36.756151+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:40.949249+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:00:34.575230+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:31.047083+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T04:21:25.908985+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T15:26:14.582927+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
@@ -764,6 +773,7 @@
 {"created": "2026-12-01T08:54:59.639320+00:00", "dst": "file:src/net/protocol.ts", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/entities.ts", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-05T08:00:31.043427+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:src/net/remoteAuthApi.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:35.092932+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/net/remoteAuthApi.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "file:server/tradeService.ts", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
@@ -850,6 +860,7 @@
 {"created": "2026-12-01T07:26:38.256158+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:37.456876+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:00:35.945273+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:31.503842+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:05:46.597584+00:00", "dst": "file:docs/DECISIONS.md", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:27:16.432538+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "imports", "weight": 1.0}
@@ -871,6 +882,7 @@
 {"created": "2026-11-25T14:37:34.107418+00:00", "dst": "decision:20261125142812-epic-pixelgrid-title-screen", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:38:08.569551+00:00", "dst": "decision:20261125143734-blockpixel-logo-lettering", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:00:34.126610+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:33.528915+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:28:12.682051+00:00", "dst": "file:index.html", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/classes.ts", "note": "", "schema_version": 1, "src": "file:src/ui/ClassSelect.ts", "type": "imports", "weight": 1.0}
@@ -960,6 +972,7 @@
 {"created": "2026-12-01T01:02:44.904304+00:00", "dst": "decision:20261201010033-add-additive-solo-trials", "note": "", "schema_version": 1, "src": "file:src/ui/HUD.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:31:35.411848+00:00", "dst": "decision:20261201013105-lazyload-optional-ui-screens", "note": "", "schema_version": 1, "src": "file:src/ui/HUD.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:39.196755+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/ui/HUD.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:33.095653+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/ui/HUD.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:39.196755+00:00", "dst": "file:index.html", "note": "", "schema_version": 1, "src": "file:src/ui/HUD.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HUD.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/classes.ts", "note": "", "schema_version": 1, "src": "file:src/ui/HUD.ts", "type": "imports", "weight": 1.0}
@@ -1059,6 +1072,7 @@
 {"created": "2026-11-25T04:21:28.447524+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/QuestJournalModal.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/QuestJournalModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-05T08:00:28.376954+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:src/ui/RenameModal.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-05T08:13:33.921983+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/ui/RenameModal.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/ui/StorageChestModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/ui/StorageChestModal.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T15:26:09.909922+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/ui/StorageChestModal.ts", "type": "imports", "weight": 1.0}
@@ -1615,6 +1629,7 @@
 {"created": "2026-12-04T10:25:48.140572+00:00", "dst": "file:tests/phase7Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-04T06:36:17.551758+00:00", "dst": "file:tests/phase4MigrationTests.ts", "note": "", "schema_version": 1, "src": "file:tests/fixtures/legacySaves.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:07.309518+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/mailboxAdminQaTests.ts", "type": "tests", "weight": 1.0}
+{"created": "2026-12-05T08:13:35.523196+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:tests/onboardingTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:34.698189+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:tests/phase3GuildCoreTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:34.698189+00:00", "dst": "file:server/guildService.ts", "note": "", "schema_version": 1, "src": "file:tests/phase3GuildCoreTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:34.698189+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/phase3GuildCoreTests.ts", "type": "relates_to", "weight": 1.0}
