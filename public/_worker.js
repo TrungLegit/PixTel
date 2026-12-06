@@ -16,6 +16,9 @@ function normalizePathname(rawPath) {
   } else if (path.startsWith("/PixTel/")) {
     path = path.slice("/PixTel".length);
   }
+  if (path.startsWith("/assets/ui/")) {
+    path = path.slice("/assets".length);
+  }
   return path;
 }
 

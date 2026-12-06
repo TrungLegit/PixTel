@@ -305,7 +305,8 @@ export class SupabaseCloudAuthApi implements AuthApi {
     if (!local.ok) {
       return { ok: false, reason: local.code };
     }
-    if (!this.serverUrl) {
+    const sess = this.sessionStore.getSession();
+    if (!this.serverUrl || sess?.kind === "guest") {
       return { ok: true };
     }
     try {

@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-06",
-  "latestVersion": "PIXTEL v4.3.2",
-  "totalEntries": 117,
+  "latestVersion": "PIXTEL v4.3.3",
+  "totalEntries": 118,
   "versions": [
     {
       "versionGroup": "v4.3",
-      "count": 3,
+      "count": 4,
       "latestDate": "2026-12-06"
     },
     {
@@ -112,6 +112,53 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-06-sua-loi-live-ui-asset-404-public-item-overri",
+      "rawTimestamp": "2026-12-06 16:05",
+      "date": "2026-12-06",
+      "time": "16:05",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Sửa Lỗi Live `--ui-*` Asset 404, Public Item Overrides & `check-name` Khách/Cloud (`pixtel-api` v6)",
+      "commitOrBranch": "`main` (nối tiếp `ec11866`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.3.3` — Zero-Error Production Parity Hotfix",
+      "version": "PIXTEL v4.3.3",
+      "versionGroup": "v4.3",
+      "highlights": [
+        "**1. Sửa 20× `404` biến CSS `--ui-*` trên production (`index.html`, `src/ui/pixelCoreKit.ts`, `public/_worker.js`):** Loại bỏ 79 khai báo `--ui-*: url(\"./ui/*.png\")` khỏi inline `<style>` trong `index.html` (tránh Vite tách vào `dist/assets/main-*.css` khiến trình duyệt tìm sai đường dẫn `/assets/ui/*.png`); chuyển sang mảng `UI_ASSET_CSS_VARS` phân giải qua `new URL(\"ui/...\", document.baseURI)` trong `initPixelUiCore()`, kèm quy tắc rewrite `/assets/ui/* -> /ui/*` trên Cloudflare Pages Worker `_worker.js`.",
+        "**2. Sửa `401` kiểm tra tên nhân vật khi chơi Khách & chế độ công khai (`src/net/supabaseCloudAuthApi.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`):** Cho `SupabaseCloudAuthApi.checkName()` bỏ qua gọi mạng khi `sess?.kind === \"guest\"` (validate cục bộ) và đưa `POST /api/auth/check-name` vào `handlePublicLiveRoutes` kèm đọc Bearer tùy chọn để kiểm tra trùng tên ngay cả khi người dùng tạo nhân vật trước khi đăng nhập.",
+        "**3. Mở public route `GET /api/items/overrides` và deploy `pixtel-api` v6 (`supabase/functions/pixtel-api/liveRoutes.ts`):** Đưa `GET /api/items/overrides` vào `handlePublicLiveRoutes` đọc `item_catalog_overrides` không cần phiên đăng nhập, loại bỏ lỗi `401` khi khởi động game; đã deploy `pixtel-api` v6 (`ACTIVE`) lên Supabase `evdjkyqvohdisonvhfmv` và xác minh HTTP `200` + CORS `https://pixtel.pages.dev`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Sửa 20× `404` biến CSS `--ui-*` trên production (`index.html`, `src/ui/pixelCoreKit.ts`, `public/_worker.js`):** Loại bỏ 79 khai báo `--ui-*: url(\"./ui/*.png\")` khỏi inline `<style>` trong `index.html` (tránh Vite tách vào `dist/assets/main-*.css` khiến trình duyệt tìm sai đường dẫn `/assets/ui/*.png`); chuyển sang mảng `UI_ASSET_CSS_VARS` phân giải qua `new URL(\"ui/...\", document.baseURI)` trong `initPixelUiCore()`, kèm quy tắc rewrite `/assets/ui/* -> /ui/*` trên Cloudflare Pages Worker `_worker.js`.",
+          "depth": 0
+        },
+        {
+          "text": "**2. Sửa `401` kiểm tra tên nhân vật khi chơi Khách & chế độ công khai (`src/net/supabaseCloudAuthApi.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`):** Cho `SupabaseCloudAuthApi.checkName()` bỏ qua gọi mạng khi `sess?.kind === \"guest\"` (validate cục bộ) và đưa `POST /api/auth/check-name` vào `handlePublicLiveRoutes` kèm đọc Bearer tùy chọn để kiểm tra trùng tên ngay cả khi người dùng tạo nhân vật trước khi đăng nhập.",
+          "depth": 0
+        },
+        {
+          "text": "**3. Mở public route `GET /api/items/overrides` và deploy `pixtel-api` v6 (`supabase/functions/pixtel-api/liveRoutes.ts`):** Đưa `GET /api/items/overrides` vào `handlePublicLiveRoutes` đọc `item_catalog_overrides` không cần phiên đăng nhập, loại bỏ lỗi `401` khi khởi động game; đã deploy `pixtel-api` v6 (`ACTIVE`) lên Supabase `evdjkyqvohdisonvhfmv` và xác minh HTTP `200` + CORS `https://pixtel.pages.dev`.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "index.html",
+        "src/ui/pixelCoreKit.ts",
+        "public/_worker.js",
+        "src/net/supabaseCloudAuthApi.ts",
+        "supabase/functions/pixtel-api/liveRoutes.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        ".brain/*"
+      ],
+      "filesText": "`index.html`, `src/ui/pixelCoreKit.ts`, `public/_worker.js`, `src/net/supabaseCloudAuthApi.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/*`",
+      "verified": "`npm run export:map-drops` (95 tables, 1148 rows, 0 gaps), `npm run build:wiki` (185 items, 117 changelog entries, 32 sitemap URLs), `npm run typecheck`, `npm test` (**ALL 132/132 suites PASS**), `npm run build:server` (`dist-server/coopServer.mjs`), và curl live `pixtel-api` v6 (`GET /api/items/overrides` `200`, `POST /api/auth/check-name` `200`).",
+      "handoff": "5 hàm PL/pgSQL có chứa `DELETE` (`disband_guild_atomic`, `guild_vault_transfer_atomic`, `rollback_event_claim_atomic`, `rollback_event_shop_buy_atomic`, `cleanup_expired_*`) giữ nguyên trong file migration gốc cho `supabase db push`/Dashboard SQL Editor.",
+      "nextSteps": "Đẩy commit lên `origin/main` và triển khai bản `dist/` mới nhất lên `https://pixtel.pages.dev/`, kiểm tra Playwright headless `0` console error / `0` HTTP >= 400."
+    },
     {
       "id": "2026-12-06-dong-bo-github-cloudflare-pages-pixtel-pages",
       "rawTimestamp": "2026-12-06 15:30",

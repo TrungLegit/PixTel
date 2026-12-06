@@ -133,6 +133,7 @@
 {"created": "2026-12-06T08:32:26.651030+00:00", "dst": "decision:20261205064352-pixtel-v410-migration-off", "note": "", "schema_version": 1, "src": "decision:20261206083226-pixtel-v432-github-to", "type": "supersedes", "weight": 1.0}
 {"created": "2026-12-06T08:32:26.651030+00:00", "dst": "file:public/_worker.js", "note": "", "schema_version": 1, "src": "decision:20261206083226-pixtel-v432-github-to", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-06T08:32:26.651030+00:00", "dst": "file:src/net/supabaseCloudAuthApi.ts", "note": "", "schema_version": 1, "src": "decision:20261206083226-pixtel-v432-github-to", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T09:06:08.777259+00:00", "dst": "file:src/ui/pixelCoreKit.ts", "note": "", "schema_version": 1, "src": "decision:20261206090608-resolve-ui-urls-via", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -290,6 +291,7 @@
 {"created": "2026-12-04T08:34:41.495689+00:00", "dst": "file:src/ui/HUD.ts", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:34:48.554805+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T08:04:58.822440+00:00", "dst": "file:src/ui/ItemReviewTooltip.ts", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T09:06:05.199219+00:00", "dst": "file:src/ui/pixelCoreKit.ts", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T15:26:07.520639+00:00", "dst": "file:style.css", "note": "", "schema_version": 1, "src": "file:index.html", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T08:34:41.495689+00:00", "dst": "file:style.css", "note": "", "schema_version": 1, "src": "file:index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:47:12.216299+00:00", "dst": "decision:20261125144603-selfhosted-vietnamese-pixel-ui", "note": "", "schema_version": 1, "src": "file:package-lock.json", "type": "relates_to", "weight": 1.0}
@@ -320,13 +322,14 @@
 {"created": "2026-12-05T06:43:40.724705+00:00", "dst": "file:public/_redirects", "note": "", "schema_version": 1, "src": "file:public/404.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T07:15:44.677932+00:00", "dst": "file:vite.config.ts", "note": "", "schema_version": 1, "src": "file:public/_headers", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T07:15:44.152027+00:00", "dst": "file:public/404.html", "note": "", "schema_version": 1, "src": "file:public/_redirects", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T09:06:06.068510+00:00", "dst": "file:scripts/deploy.mjs", "note": "", "schema_version": 1, "src": "file:public/_worker.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T06:36:15.392522+00:00", "dst": "file:scripts/exportMapDrops.ts", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.csv", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:32:37.300341+00:00", "dst": "decision:20261201071614-add-runtime-portals-over", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:38:02.224310+00:00", "dst": "decision:20261201073239-verify-and-export-current", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:27:18.308371+00:00", "dst": "file:scripts/exportMapDrops.ts", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.json", "type": "derived_from", "weight": 1.0}
 {"created": "2026-12-01T07:55:16.004134+00:00", "dst": "file:scripts/exportMapDrops.ts", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:13:53.578777+00:00", "dst": "file:src/wiki/renderCatalogPages.ts", "note": "", "schema_version": 1, "src": "file:public/data/wiki-catalog.json", "type": "relates_to", "weight": 1.0}
-{"created": "2026-12-05T07:15:45.710265+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T09:06:07.951580+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:13:54.063397+00:00", "dst": "file:src/wiki/livePages.ts", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:20.981679+00:00", "dst": "file:index.html", "note": "", "schema_version": 1, "src": "file:public/icon.svg", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:47:12.489449+00:00", "dst": "decision:20261125144603-selfhosted-vietnamese-pixel-ui", "note": "", "schema_version": 1, "src": "file:public/licenses/Pixelify-Sans-OFL.txt", "type": "relates_to", "weight": 1.0}
@@ -797,6 +800,7 @@
 {"created": "2026-12-05T08:00:31.043427+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:src/net/remoteAuthApi.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:13:35.092932+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/net/remoteAuthApi.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-06T08:32:20.331144+00:00", "dst": "file:src/net/accountClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/supabaseCloudAuthApi.ts", "type": "depends_on", "weight": 1.0}
+{"created": "2026-12-06T09:06:06.494771+00:00", "dst": "file:supabase/functions/pixtel-api/liveRoutes.ts", "note": "", "schema_version": 1, "src": "file:src/net/supabaseCloudAuthApi.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "file:server/tradeService.ts", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
@@ -1129,6 +1133,7 @@
 {"created": "2026-12-04T10:25:54.976158+00:00", "dst": "file:src/ui/MailboxModal.ts", "note": "", "schema_version": 1, "src": "file:src/ui/liveOpsStyles.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:02.273766+00:00", "dst": "file:src/ui/DialogueModal.ts", "note": "", "schema_version": 1, "src": "file:src/ui/modalsRedesign.css", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T16:17:44.986817+00:00", "dst": "file:src/ui/pixelCoreKit.ts", "note": "", "schema_version": 1, "src": "file:src/ui/pixelCoreKit.css", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T09:06:05.620502+00:00", "dst": "file:index.html", "note": "", "schema_version": 1, "src": "file:src/ui/pixelCoreKit.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T16:17:44.627637+00:00", "dst": "file:src/main.ts", "note": "", "schema_version": 1, "src": "file:src/ui/pixelCoreKit.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:02.777630+00:00", "dst": "file:src/ui/pixelUiKit.ts", "note": "", "schema_version": 1, "src": "file:src/ui/pixelUiKit.css", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:03.261117+00:00", "dst": "file:src/ui/HUD.ts", "note": "", "schema_version": 1, "src": "file:src/ui/pixelUiKit.ts", "type": "relates_to", "weight": 1.0}
@@ -1567,6 +1572,7 @@
 {"created": "2026-12-04T15:56:03.719216+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/index.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:43:43.488458+00:00", "dst": "file:supabase/config.toml", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/index.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-06T08:32:58.950194+00:00", "dst": "file:supabase/functions/pixtel-api/liveRoutes.ts", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/index.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-06T09:06:07.074072+00:00", "dst": "file:supabase/functions/pixtel-api/index.ts", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/liveRoutes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:15.713391+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201060000_player_profiles_and_cloud_saves.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:20.319565+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201070000_gateway_social_moderation.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:00:17.723198+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201080000_service_role_player_data_grants.sql", "type": "relates_to", "weight": 1.0}
