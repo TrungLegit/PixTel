@@ -27,18 +27,19 @@ import { isOnboardingEnabled, RENAME_TICKET_ITEM_ID } from "./config/onboarding"
 import { LOCAL_OFFLINE_SERVER_ID, fetchAvailableServers, getDefaultServers } from "./data/servers";
 import { VI } from "./i18n/vi";
 import { AccountClient } from "./net/accountClient";
-import type { AuthApi, AuthSession, CharacterProfile, ServerInfo } from "./net/authApi";
+import { AuthError, type AuthApi, type AuthSession, type CharacterProfile, type ServerInfo } from "./net/authApi";
 import { HttpCloudSaveProvider } from "./net/cloudSaveClient";
 import { LocalAuthApi } from "./net/localAuthApi";
 import { MailboxClient } from "./net/mailboxClient";
 import { RemoteAuthApi } from "./net/remoteAuthApi";
 import { SupabaseCloudAuthApi } from "./net/supabaseCloudAuthApi";
 import { SessionStore } from "./systems/sessionStore";
-import { toCharacterNameUniqueKey } from "./systems/validators";
+import { toCharacterNameUniqueKey, validateCharacterName } from "./systems/validators";
 import { FlowController } from "./ui/flow";
 import { LoginScreenUI } from "./ui/LoginScreen";
 import { AuthModalUI } from "./ui/AuthModal";
 import { RenameModalUI } from "./ui/RenameModal";
+import type { HeroProfileModalUI } from "./ui/HeroProfileModal";
 import type { CutsceneModalUI, CutscenePlayPayload } from "./ui/CutsceneModal";
 import type { CoopModalUI } from "./ui/CoopModal";
 import type { DialogueModalUI } from "./ui/DialogueModal";
@@ -70,6 +71,8 @@ function bootstrap() {
   let loginScreen: LoginScreenUI | null = null;
   let authModal: AuthModalUI | null = null;
   let renameModal: RenameModalUI | null = null;
+  let heroProfileModal: HeroProfileModalUI | null = null;
+  let activeGetAuthApi: (() => AuthApi) | null = null;
   let sessionStore: SessionStore | null = null;
   let flow: FlowController | null = null;
   let activeCreateMode: ClassSelectMode = "create";
@@ -79,18 +82,8 @@ function bootstrap() {
 
   const syncPauseOnboardingBtns = () => {
     const sess = sessionStore?.getSession() ?? null;
-    document
-      .getElementById("btn-pause-link-email")
-      ?.classList.toggle("hidden", !(onboardingActive && sess?.kind === "guest"));
-    const renameBtn = document.getElementById("btn-pause-rename");
-    if (renameBtn) {
-      renameBtn.classList.toggle("hidden", !(onboardingActive && game.running && Boolean(sess)));
-      if (onboardingActive) {
-        const tickets = game.inv.countItem(RENAME_TICKET_ITEM_ID);
-        renameBtn.textContent = `🏷 ${VI.settings.renameOpenBtn} (${tickets})`;
-      }
-    }
-    document.getElementById("btn-pause-reset")?.classList.toggle("hidden", onboardingActive);
+    const isGuest = onboardingActive ? sess?.kind === "guest" : game.saveSys.isGuestMode;
+    document.getElementById("btn-pause-link-email")?.classList.toggle("hidden", !isGuest);
   };
   const params = new URLSearchParams(window.location.search);
   const demoParam = params.get("demo");
@@ -117,6 +110,77 @@ function bootstrap() {
   let pendingRoomInvite: string | null = null;
   let modalRequestId = 0;
 
+  const buildRenameAuthAdapter = (): AuthApi => {
+    const baseApi = activeGetAuthApi?.();
+    const serverFallbackId = baseApi?.serverId ?? LOCAL_OFFLINE_SERVER_ID;
+    return {
+      serverId: serverFallbackId,
+      kind: baseApi?.kind ?? "local",
+      register: (...args) =>
+        baseApi ? baseApi.register(...args) : Promise.reject(new AuthError("UNAUTHORIZED")),
+      login: (...args) =>
+        baseApi ? baseApi.login(...args) : Promise.reject(new AuthError("UNAUTHORIZED")),
+      guestLogin: (...args) =>
+        baseApi ? baseApi.guestLogin(...args) : Promise.reject(new AuthError("UNAUTHORIZED")),
+      linkEmail: (...args) =>
+        baseApi ? baseApi.linkEmail(...args) : Promise.reject(new AuthError("NOT_GUEST")),
+      logout: () => (baseApi ? baseApi.logout() : Promise.resolve()),
+      refresh: () =>
+        baseApi ? baseApi.refresh() : Promise.reject(new AuthError("SESSION_EXPIRED")),
+      getServers: () => (baseApi ? baseApi.getServers() : Promise.resolve(getDefaultServers())),
+      checkName: async (name, signal) => {
+        if (baseApi) return baseApi.checkName(name, signal);
+        const res = validateCharacterName(name);
+        return res.ok ? { ok: true } : { ok: false, reason: res.code };
+      },
+      getCharacter: (signal) => baseApi?.getCharacter?.(signal) ?? Promise.resolve(null),
+      createCharacter: (payload) =>
+        baseApi ? baseApi.createCharacter(payload) : Promise.reject(new AuthError("UNAUTHORIZED")),
+      renameCharacter: async (newName, ticketItemId) => {
+        if (baseApi) {
+          try {
+            return await baseApi.renameCharacter(newName, ticketItemId);
+          } catch (err) {
+            const missingCharProfile =
+              err instanceof AuthError && err.code === "UNAUTHORIZED" && game.running && Boolean(game.player);
+            if (!missingCharProfile) throw err;
+          }
+        }
+        if (ticketItemId !== RENAME_TICKET_ITEM_ID || !game.inv.consumeItem(RENAME_TICKET_ITEM_ID, 1)) {
+          throw new AuthError("MISSING_RENAME_TICKET");
+        }
+        const local = validateCharacterName(newName);
+        if (!local.ok) {
+          game.inv.addItem(RENAME_TICKET_ITEM_ID, 1, 0);
+          throw new AuthError("INVALID_NAME");
+        }
+        const now = Date.now();
+        return {
+          accountId: game.activeAccountId ?? "local",
+          serverId: serverFallbackId,
+          name: local.normalized,
+          nameUniqueKey: local.uniqueKey,
+          nameLocked: true,
+          nameChangeCount: (game.characterMeta?.nameChangeCount ?? 0) + 1,
+          classId: game.player.classId,
+          appearance: { gender: game.player.gender ?? game.pendingGender },
+          createdAt: game.characterMeta?.createdAt ?? now,
+          updatedAt: now,
+        };
+      },
+    };
+  };
+
+  const openCharacterRenameModal = () => {
+    renameModal ??= new RenameModalUI(game, buildRenameAuthAdapter, () => {
+      if (game.activeModal === "inventory") inventory?.render();
+      if (game.activeModal === "hero_profile") heroProfileModal?.render();
+      hud?.update();
+      syncPauseOnboardingBtns();
+    });
+    renameModal.open();
+  };
+
   const game = new PixTelOpenWorldGame(canvas, {
     onHudUpdate: () => {
       hud?.update();
@@ -135,6 +199,8 @@ function bootstrap() {
         attendanceController?.refresh();
       } else if (game.activeModal === "events") {
         eventController?.refresh();
+      } else if (game.activeModal === "hero_profile") {
+        heroProfileModal?.refreshIfChanged();
       }
     },
     onToast: (msg, tone) => hud?.toast(msg, tone),
@@ -159,6 +225,7 @@ function bootstrap() {
       mailboxController?.hide();
       attendanceController?.hide();
       eventController?.hide();
+      heroProfileModal?.hide();
       pauseModal.classList.add("hidden");
 
       const hideHud = modal === "home" || modal === "class_select" || modal === "cutscene";
@@ -256,6 +323,17 @@ function bootstrap() {
           if (requestId !== modalRequestId) return;
           eventController ??= new EventModalController(game);
           eventController.show();
+        } else if (modal === "hero_profile") {
+          const { HeroProfileModalUI } = await import("./ui/HeroProfileModal");
+          if (requestId !== modalRequestId) return;
+          heroProfileModal ??= new HeroProfileModalUI(game, {
+            onOpenRename: () => openCharacterRenameModal(),
+            isGuestAccount: () =>
+              onboardingActive
+                ? (sessionStore?.getSession()?.kind ?? "guest") === "guest"
+                : game.saveSys.isGuestMode,
+          });
+          heroProfileModal.show();
         } else if (modal === "pause") {
           pauseModal.classList.remove("hidden");
           syncPauseOnboardingBtns();
@@ -300,6 +378,9 @@ function bootstrap() {
       if (game.activeModal === "guild") {
         guildController?.refresh();
       }
+      if (game.activeModal === "hero_profile") {
+        void heroProfileModal?.syncGuildMembership();
+      }
     },
     onLiveOpsStateChange: () => {
       mailboxController?.refresh();
@@ -310,12 +391,15 @@ function bootstrap() {
       if (game.activeModal === "guild" && guildController) {
         void guildController.reloadGuildData();
       }
+      if (game.activeModal === "hero_profile") {
+        void heroProfileModal?.syncGuildMembership();
+      }
     },
     onRequestRename: () => {
-      if (onboardingActive && renameModal) {
-        if (game.activeModal) game.setModal(null);
-        renameModal.open();
+      if (game.activeModal && game.activeModal !== "hero_profile") {
+        game.setModal(null);
       }
+      openCharacterRenameModal();
     },
   });
 
@@ -780,12 +864,14 @@ function bootstrap() {
       },
     });
     authModal = modal;
-
-    const rename = new RenameModalUI(game, () => getAuthApiForServer(currentServer()), () => {
+    activeGetAuthApi = () => getAuthApiForServer(currentServer());
+    renameModal ??= new RenameModalUI(game, buildRenameAuthAdapter, () => {
       if (game.activeModal === "inventory") inventory?.render();
+      if (game.activeModal === "hero_profile") heroProfileModal?.render();
+      hud?.update();
       syncPauseOnboardingBtns();
     });
-    renameModal = rename;
+    const rename = renameModal;
 
     classSelect.setOnboardingDeps({
       sessionStore: store,
@@ -998,30 +1084,18 @@ function bootstrap() {
     sfx.playUiClick();
     game.setModal(null);
   });
-  document.getElementById("btn-pause-mailbox")?.addEventListener("click", () => {
-    game.toggleModal("mailbox");
-  });
-  document.getElementById("btn-pause-coop")?.addEventListener("click", () => {
-    game.toggleModal("coop");
-  });
-  document.getElementById("btn-pause-help")?.addEventListener("click", () => {
-    game.toggleModal("tutorial");
-  });
   document.getElementById("btn-pause-save")!.addEventListener("click", () => {
     game.saveGame(true);
   });
   document.getElementById("btn-pause-link-email")?.addEventListener("click", () => {
     sfx.playUiClick();
-    if (!onboardingActive || !authModal) return;
+    if (!onboardingActive || !authModal) {
+      hud.toast("Vui lòng bật chế độ Tài Khoản để liên kết Email bảo vệ tiến trình.", "info");
+      return;
+    }
     pendingLinkPrevScope = game.saveSys.getAccountScope();
     game.setModal(null);
     authModal.open({ mode: "linkEmail" });
-  });
-  document.getElementById("btn-pause-rename")?.addEventListener("click", () => {
-    sfx.playUiClick();
-    if (!onboardingActive || !renameModal) return;
-    game.setModal(null);
-    renameModal.open();
   });
   document.getElementById("btn-pause-title")!.addEventListener("click", () => {
     sfx.playUiClick();
@@ -1032,17 +1106,6 @@ function bootstrap() {
       flow.transition("RETURN_LOGIN");
     }
     game.setModal("home");
-  });
-  document.getElementById("btn-pause-reset")!.addEventListener("click", () => {
-    sfx.playUiClick();
-    game.saveSys.clear();
-    game.running = false;
-    bgm.stop();
-    if (onboardingActive && flow && flow.canTransition("RETURN_LOGIN")) {
-      flow.transition("RETURN_LOGIN");
-    }
-    game.setModal("home");
-    hud.toast("Đã xóa file Save cũ. Hãy đặt tên & chọn Class để bắt đầu hành trình mới!", "warn");
   });
 
   // Victory Modal Continue Exploring Button

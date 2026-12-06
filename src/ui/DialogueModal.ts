@@ -1447,9 +1447,21 @@ export class DialogueModalUI {
 
       const groups: { title: string; icon: PixelIconName; ids: string[] }[] = [
         {
+          title: "Thẻ Dịch Vụ & Đổi Tên Nhân Vật",
+          icon: "pencil",
+          ids: MERCHANT_STOCK.filter(
+            (id) => ITEMS[id]?.consumableKind === "rename_ticket" && isEnabledShopItem(id)
+          ),
+        },
+        {
           title: "Dược Phẩm Tiêu Thụ (Đa Tier)",
           icon: "heart",
-          ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "consumable" && isEnabledShopItem(id)),
+          ids: MERCHANT_STOCK.filter(
+            (id) =>
+              ITEMS[id]?.category === "consumable" &&
+              ITEMS[id]?.consumableKind !== "rename_ticket" &&
+              isEnabledShopItem(id)
+          ),
         },
         {
           title: "Vũ Khí & Trang Bị",

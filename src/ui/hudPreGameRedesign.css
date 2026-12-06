@@ -593,6 +593,7 @@
   align-self: center;
   display: grid;
   place-items: center;
+  cursor: pointer;
   background: radial-gradient(circle at 45% 35%, #2b354a 0%, #141724 72%, #0a090d 100%);
   border: 2px solid #160d07;
   border-radius: 4px;
@@ -602,6 +603,15 @@
     inset 2px 0 0 #a67638,
     inset -2px 0 0 #6b4724;
   padding: 2px;
+  transition: border-color 100ms linear, transform 80ms steps(2);
+}
+
+#hud-layer .hud-avatar-frame:hover,
+#hud-layer .hud-avatar-frame:focus-visible {
+  border-color: #ffe066;
+  outline: 2px solid #ffe066;
+  outline-offset: 1px;
+  transform: translateY(-1px);
 }
 
 #hud-layer #hud-hero-avatar {

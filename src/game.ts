@@ -227,7 +227,8 @@ export type ModalId =
   | "journal"
   | "tutorial"
   | "coop"
-  | "pause";
+  | "pause"
+  | "hero_profile";
 
 export interface RemotePlayerRuntime {
   snap: PlayerNetSnapshot;

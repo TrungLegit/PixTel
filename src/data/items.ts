@@ -1415,7 +1415,7 @@ Object.assign(ITEMS, CORE_MATERIALS, MAP_EXCLUSIVE_MATERIALS, CORE_16_ITEMS, EVE
 
 ITEMS.rename_ticket = {
   id: "rename_ticket",
-  name: "Vé Đổi Tên",
+  name: "Thẻ Đổi Tên",
   category: "consumable",
   rarity: "rare",
   tier: 2,
@@ -1427,10 +1427,10 @@ ITEMS.rename_ticket = {
     id: "rename_character_contract",
     name: "Khế Ước Đổi Tên",
     trigger: "onUse",
-    description: "Tiêu hao 1 Vé Đổi Tên để đặt lại tên nhân vật trong toàn bộ thế giới & Co-op.",
+    description: "Tiêu hao 1 Thẻ Đổi Tên để đặt lại tên nhân vật trong toàn bộ thế giới & Co-op.",
   },
-  passiveDesc: "Kích hoạt trong Túi hoặc Tạm dừng: Đổi tên nhân vật mới hợp lệ (tiêu hao 1 vé).",
-  desc: "Cuộn giấy niêm phong bằng sắc tố vàng của Thương Nhân Mira, cho phép sửa danh tính Anh Hùng một lần.",
+  passiveDesc: "Nhấn vào Avatar góc trái -> biểu tượng cây bút cạnh tên nhân vật (hoặc dùng trong Túi) để đổi tên (tiêu hao 1 thẻ).",
+  desc: "Thẻ niêm phong sắc tố vàng bán tại NPC Thương Nhân Mira, dùng 1 lần để đổi tên nhân vật.",
   lore: "Biên Niên Sử khắc tên bằng mực vĩnh cửu; chỉ sáp niêm của Hội Đồng Lăng Kính mới xóa được dòng mực cũ.",
   buyPrice: 500,
   sellPrice: 125,

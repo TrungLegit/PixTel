@@ -61,7 +61,7 @@
         <!-- Top-Left Hero RPG Status Plate -->
         <div class="hud-panel pixel-panel hud-top-left mockup-bronze-panel">
           <div class="hud-plate-top">
-            <div class="hud-avatar-frame">
+            <div class="hud-avatar-frame" role="button" tabindex="0" aria-label="Xem thông tin nhân vật" title="Xem thông tin nhân vật, Chỉ số, Clan, Trang bị &amp; Đổi tên">
               <canvas id="hud-hero-avatar" width="52" height="52" aria-label="Chân dung anh hùng"></canvas>
             </div>
             <div class="hud-plate-bars">
@@ -1045,25 +1045,27 @@
 
     <!-- MODAL: PAUSE [ESC] -->
     <div id="modal-pause" class="modal-backdrop hidden">
-      <div class="modal-box modal-sm">
+      <div class="modal-box modal-sm pixel-window">
         <div class="modal-header">
           <div>TẠM DỪNG [ESC]</div>
         </div>
-        <div class="pause-actions">
-          <button id="btn-pause-resume" class="px-btn primary">▶ TIẾP TỤC CHƠI</button>
-          <div class="pause-audio-box">
-            <div class="pause-audio-hdr">
-              <span id="pause-vol-label">🔊 ÂM LƯỢNG SFX: <b id="pause-vol-val">80%</b></span>
-              <button id="btn-pause-mute" class="px-btn sm" type="button">TẮT TIẾNG</button>
+        <div class="pause-actions pixel-scrollbar">
+          <button id="btn-pause-resume" class="px-btn primary" type="button">▶ TIẾP TỤC CHƠI</button>
+          <div class="pause-audio-grid">
+            <div class="pause-audio-box">
+              <div class="pause-audio-hdr">
+                <span id="pause-vol-label">🔊 SFX: <b id="pause-vol-val">80%</b></span>
+                <button id="btn-pause-mute" class="px-btn sm" type="button">TẮT TIẾNG</button>
+              </div>
+              <input id="pause-vol-slider" class="pause-vol-slider" type="range" min="0" max="100" step="5" value="80" aria-label="Âm lượng hiệu ứng SFX" />
             </div>
-            <input id="pause-vol-slider" class="pause-vol-slider" type="range" min="0" max="100" step="5" value="80" aria-label="Âm lượng hiệu ứng SFX" />
-          </div>
-          <div class="pause-audio-box">
-            <div class="pause-audio-hdr">
-              <span id="pause-bgm-label">🎵 NHẠC NỀN BGM: <b id="pause-bgm-val">45%</b></span>
-              <button id="btn-pause-bgm-mute" class="px-btn sm" type="button">TẮT BGM</button>
+            <div class="pause-audio-box">
+              <div class="pause-audio-hdr">
+                <span id="pause-bgm-label">🎵 BGM: <b id="pause-bgm-val">45%</b></span>
+                <button id="btn-pause-bgm-mute" class="px-btn sm" type="button">TẮT BGM</button>
+              </div>
+              <input id="pause-bgm-slider" class="pause-vol-slider" type="range" min="0" max="100" step="5" value="45" aria-label="Âm lượng nhạc nền BGM" />
             </div>
-            <input id="pause-bgm-slider" class="pause-vol-slider" type="range" min="0" max="100" step="5" value="45" aria-label="Âm lượng nhạc nền BGM" />
           </div>
           <div class="pause-font-box">
             <div class="pause-font-hdr">
@@ -1094,19 +1096,26 @@
             </div>
             <div class="pause-cam-foot">
               <span id="pause-cam-tiles" class="pause-cam-tiles">44×25 ô · Tự động (Lăn chuột / [-] [=])</span>
-              <button id="btn-pause-cam-auto" class="px-btn sm" type="button">↺ Mặc định theo màn hình</button>
+              <button id="btn-pause-cam-auto" class="px-btn sm" type="button">↺ Mặc định</button>
             </div>
           </div>
-          <button id="btn-pause-mailbox" class="px-btn" style="border-color:#5ef2ff;color:#5ef2ff">✉ HÒM THƯ &amp; NHẬN THƯỞNG [L]</button>
-          <button id="btn-pause-coop" class="px-btn" style="border-color:#44ee88;color:#44ee88">🤝 TỔ ĐỘI CO-OP ONLINE [P]</button>
-          <button id="btn-pause-help" class="px-btn" style="border-color:#ffe066;color:#ffe066">📖 CẨM NANG &amp; COMBO [H]</button>
-          <a id="btn-pause-wiki" class="px-btn" href="./wiki/#guide/first-7-days" target="_blank" rel="noopener noreferrer" style="border-color:#5ef2ff;color:#8eeeff;text-align:center;text-decoration:none">🌐 MỞ BÁCH KHOA WIKI</a>
-          <button id="btn-pause-save" class="px-btn good">💾 LƯU TIẾN TRÌNH</button>
-          <button id="btn-pause-link-email" class="px-btn primary hidden" type="button">📧 Liên kết Email bảo vệ tiến trình</button>
-          <button id="btn-pause-rename" class="px-btn hidden" type="button" style="border-color:#ffe066;color:#ffe066">🏷 Đổi tên (Dùng Vé Đổi Tên)</button>
-          <button id="btn-pause-title" class="px-btn">🏠 VỀ MÀN HÌNH CHÍNH</button>
-          <button id="btn-pause-reset" class="px-btn warn hidden">🗑 XÓA SAVE &amp; CHƠI MỚI</button>
+          <div class="pause-bottom-btns">
+            <button id="btn-pause-save" class="px-btn good" type="button">💾 LƯU TIẾN TRÌNH</button>
+            <button id="btn-pause-link-email" class="px-btn primary hidden" type="button">📧 Liên kết Email bảo vệ tiến trình</button>
+            <button id="btn-pause-title" class="px-btn" type="button">🏠 QUAY LẠI MÀN HÌNH CHÍNH</button>
+          </div>
         </div>
+      </div>
+    </div>
+
+    <!-- MODAL: HERO PROFILE (HUD AVATAR CLICK) -->
+    <div id="modal-hero-profile" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hero-profile-modal-title">
+      <div class="modal-box modal-md pixel-window hero-profile-box">
+        <div class="modal-header">
+          <div id="hero-profile-modal-title">THÔNG TIN NHÂN VẬT</div>
+          <button id="btn-close-hero-profile" class="px-btn sm" type="button">✕ ĐÓNG</button>
+        </div>
+        <div id="hero-profile-body" class="hero-profile-body pixel-scrollbar"></div>
       </div>
     </div>
 

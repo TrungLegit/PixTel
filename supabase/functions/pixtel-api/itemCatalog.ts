@@ -161,7 +161,7 @@ export const EDGE_ITEM_CATALOG: readonly EdgeItemCatalogEntry[] = [
   {"id":"pot_stamina_minor","name":"Nước Khoáng Bạc Hà","category":"consumable","rarity":"common","slot":null,"requiredClass":"all","sellPrice":8,"buyPrice":18,"dropOnly":false,"isHidden":false},
   {"id":"pot_tonic","name":"Dược Phẩm Quang Phổ","category":"consumable","rarity":"rare","slot":null,"requiredClass":"all","sellPrice":25,"buyPrice":55,"dropOnly":false,"isHidden":false},
   {"id":"pot_wind_surge","name":"Linh Dược Thần Tốc","category":"consumable","rarity":"epic","slot":null,"requiredClass":"all","sellPrice":40,"buyPrice":88,"dropOnly":false,"isHidden":false},
-  {"id":"rename_ticket","name":"Vé Đổi Tên","category":"consumable","rarity":"rare","slot":null,"requiredClass":"all","sellPrice":125,"buyPrice":500,"dropOnly":false,"isHidden":false},
+  {"id":"rename_ticket","name":"Thẻ Đổi Tên","category":"consumable","rarity":"rare","slot":null,"requiredClass":"all","sellPrice":125,"buyPrice":500,"dropOnly":false,"isHidden":false},
   {"id":"rng_amber_heart","name":"Nhẫn Tâm Hổ Phách","category":"equipment","rarity":"epic","slot":"accessory","requiredClass":"all","sellPrice":155,"buyPrice":null,"dropOnly":false,"isHidden":false},
   {"id":"rng_breeze","name":"Nhẫn Gió Xanh","category":"equipment","rarity":"uncommon","slot":"accessory","requiredClass":"all","sellPrice":34,"buyPrice":null,"dropOnly":false,"isHidden":false},
   {"id":"rng_copper","name":"Nhẫn Đồng Cổ","category":"equipment","rarity":"common","slot":"accessory","requiredClass":"all","sellPrice":14,"buyPrice":35,"dropOnly":false,"isHidden":false},

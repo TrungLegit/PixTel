@@ -158,6 +158,24 @@ export class HudUI {
     this.toastContainer = document.getElementById("toast-stack")!;
     this.tutorialBannerEl = document.getElementById("hud-tutorial-banner");
     this.partyBoxEl = document.getElementById("hud-party-box");
+    const avatarTriggerEl =
+      this.hudRoot.querySelector<HTMLElement>(".hud-avatar-frame") ??
+      document.getElementById("hud-hero-avatar");
+    avatarTriggerEl?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      sfx.unlock();
+      sfx.playUiClick();
+      this.game.toggleModal("hero_profile");
+    });
+    avatarTriggerEl?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        sfx.unlock();
+        sfx.playUiClick();
+        this.game.toggleModal("hero_profile");
+      }
+    });
     this.dungeonPillEl = document.getElementById("hud-dungeon-pill");
     this.dungeonPillEl?.addEventListener("click", () => {
       sfx.playUiClick();
@@ -348,7 +366,14 @@ export class HudUI {
     topLeftPlate?.addEventListener("click", (ev) => {
       if (!document.body.classList.contains("is-mobile-touch")) return;
       const target = ev.target as HTMLElement | null;
-      if (target?.closest("button") || target?.closest("#hud-weapon-mini")) return;
+      if (
+        target?.closest("button") ||
+        target?.closest("#hud-weapon-mini") ||
+        target?.closest(".hud-avatar-frame") ||
+        target?.closest("#hud-hero-avatar")
+      ) {
+        return;
+      }
       sfx.playUiClick();
       document.body.classList.toggle("mobile-stats-expanded");
     });

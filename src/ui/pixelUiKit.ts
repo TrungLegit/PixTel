@@ -34,7 +34,8 @@ export type PixelIconName =
   | "trophy"
   | "wiki"
   | "attendance"
-  | "event";
+  | "event"
+  | "pencil";
 
 const PIXEL_ICON_RECTS: Record<PixelIconName, string> = {
   coin:
@@ -196,6 +197,12 @@ const PIXEL_ICON_RECTS: Record<PixelIconName, string> = {
     `<rect x="3" y="3" width="6" height="6" fill="#d6389c"/>` +
     `<rect x="1" y="5" width="10" height="2" fill="#ff9ee0"/>` +
     `<rect x="5" y="9" width="2" height="2" fill="#ffe066"/>`,
+  pencil:
+    `<rect x="8" y="1" width="3" height="3" fill="#ff8f9c"/>` +
+    `<rect x="6" y="3" width="3" height="3" fill="#ffe066"/>` +
+    `<rect x="4" y="5" width="3" height="3" fill="#f5b82e"/>` +
+    `<rect x="2" y="7" width="3" height="3" fill="#f7dca1"/>` +
+    `<rect x="1" y="9" width="2" height="2" fill="#2a2433"/>`,
 };
 
 export function renderPixelIcon(

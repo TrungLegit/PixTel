@@ -560,6 +560,40 @@ function testNineRedesignedUiHooksAndKit(): void {
     assert.ok(idSet.has(id), `Preserved DOM ID #${id} exists in index.html`);
   }
 
+  // 1a. Streamlined Pause Menu & Hero Profile Modal DOM contract
+  for (const id of [
+    "btn-pause-resume",
+    "btn-pause-save",
+    "btn-pause-link-email",
+    "btn-pause-title",
+    "modal-hero-profile",
+    "hero-profile-body",
+    "btn-close-hero-profile",
+  ]) {
+    assert.ok(idSet.has(id), `Streamlined pause / hero profile ID #${id} exists in index.html`);
+  }
+  for (const removedId of [
+    "btn-pause-mailbox",
+    "btn-pause-coop",
+    "btn-pause-help",
+    "btn-pause-wiki",
+    "btn-pause-rename",
+    "btn-pause-reset",
+  ]) {
+    assert.ok(!idSet.has(removedId), `Removed clutter button #${removedId} must not exist in #modal-pause`);
+  }
+  const heroProfileTs = fs.readFileSync(path.join(root, "src/ui/HeroProfileModal.ts"), "utf8");
+  assert.ok(
+    heroProfileTs.includes("btn-hero-profile-rename") &&
+      heroProfileTs.includes("hero-profile-name") &&
+      heroProfileTs.includes("hero-profile-guild-card") &&
+      heroProfileTs.includes("hero-profile-stat-grid") &&
+      heroProfileTs.includes("hero-profile-equip-grid"),
+    "HeroProfileModal renders name, rename pencil button, guild card, stats grid, and equipped gear"
+  );
+  assert.ok(hudTs.includes('"hero_profile"'), "HUD opens hero_profile modal on avatar click");
+  assert.ok(renderPixelIcon("pencil", 14).includes('shape-rendering="crispEdges"'), "pixelUiKit renders crisp pencil icon");
+
   // 2. Entry CSS imports
   for (const cssImport of [
     "./ui/pixelUiKit.css",

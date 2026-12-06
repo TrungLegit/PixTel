@@ -3774,3 +3774,369 @@ body #modal-world-map .map-catalog-row {
     box-sizing: border-box;
   }
 }
+
+/* =========================================================================
+   CHARACTER PROFILE MODAL (#modal-hero-profile — Click HUD Avatar)
+   ========================================================================= */
+#modal-hero-profile .modal-box.hero-profile-box {
+  width: min(700px, 95vw);
+  max-width: min(700px, 95vw);
+  max-height: min(90dvh, 720px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px 14px;
+  gap: 8px;
+}
+
+.hero-profile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.hero-profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, #1b1933 0%, #111024 100%);
+}
+
+.hero-profile-portrait-well {
+  flex: 0 0 auto;
+  width: 74px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+  background: #0e0c1a;
+  border: 2px solid #c79a4b;
+  box-shadow:
+    inset 0 0 0 2px #05040c,
+    2px 2px 0 #05040c;
+  padding: 2px;
+}
+
+#hero-profile-avatar-cv {
+  width: 68px;
+  height: 72px;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.hero-profile-id-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hero-profile-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hero-profile-name {
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffe885;
+  text-shadow: 2px 2px 0 #05040c;
+  letter-spacing: 0.4px;
+}
+
+.hero-profile-edit-name-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 2px 6px;
+  border-color: #ffe066;
+  background: #272247;
+}
+
+.hero-profile-edit-name-btn:hover {
+  border-color: #ffffff;
+  background: #362f62;
+}
+
+.hero-profile-ticket-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border: 2px solid #3c4874;
+  background: #0e0f20;
+  color: #c8d3f5;
+  margin-left: auto;
+}
+
+.hero-profile-ticket-pill.has-ticket {
+  border-color: #44ee88;
+  color: #b4ffd4;
+  background: #0d2419;
+}
+
+.hero-profile-ticket-pill.no-ticket {
+  border-color: #7d6233;
+  color: #ffd87a;
+  background: #21180d;
+}
+
+.hero-profile-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hero-profile-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border: 1px solid #444f7c;
+  background: #101224;
+  color: #dbe4ff;
+}
+
+.hero-profile-pill.lv {
+  border-color: #5ef2ff;
+  color: #9beeff;
+}
+
+.hero-profile-pill.gold {
+  border-color: #c99738;
+  color: #ffe066;
+}
+
+.hero-profile-rename-hint {
+  font-size: 12px;
+  color: #b8c2df;
+  line-height: 1.35;
+}
+
+.hero-profile-section {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hero-profile-section-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffe066;
+  border-bottom: 1px solid #303759;
+  padding-bottom: 4px;
+}
+
+.hero-profile-alloc-summary {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: #b8c2df;
+  font-weight: 600;
+}
+
+.hero-profile-guild-active {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hero-profile-guild-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.hero-profile-guild-tag {
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  color: #5ef2ff;
+}
+
+.hero-profile-guild-name {
+  font-weight: 700;
+  color: #ffe885;
+}
+
+.hero-profile-guild-lv {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border: 1px solid #c99738;
+  background: #231b0e;
+  color: #ffe066;
+}
+
+.hero-profile-guild-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: #d0daff;
+}
+
+.hero-profile-guild-buffs {
+  font-size: 12px;
+  color: #6df2a8;
+  font-weight: 600;
+}
+
+.hero-profile-guild-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: #b8c2df;
+}
+
+.hero-profile-guild-empty b {
+  color: #f0f4ff;
+  font-size: 14px;
+}
+
+.hero-profile-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hero-profile-stat-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  background: #0d0e1c;
+  border: 1px solid #31395c;
+  font-size: 12px;
+}
+
+.hero-profile-stat-lbl {
+  color: #a9b5d9;
+}
+
+.hero-profile-stat-val {
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-profile-sets-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hero-profile-set-chip {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border: 1px solid;
+  background: #101222;
+}
+
+.hero-profile-equip-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hero-profile-eq-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.hero-profile-eq-row.is-empty {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.hero-profile-eq-well {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+}
+
+.hero-profile-eq-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hero-profile-eq-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.hero-profile-eq-slot {
+  color: #9fb0d4;
+  font-weight: 700;
+}
+
+.hero-profile-eq-empty-lbl {
+  color: #7c87a6;
+}
+
+.hero-profile-eq-name {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-profile-infuse-pill {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hero-profile-eq-stats {
+  font-size: 12px;
+  color: #b8c4e4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .hero-profile-identity {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .hero-profile-ticket-pill {
+    margin-left: 0;
+  }
+
+  .hero-profile-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-profile-equip-grid {
+    grid-template-columns: 1fr;
+  }
+}

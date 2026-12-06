@@ -368,6 +368,11 @@ export class SupabaseCloudAuthApi implements AuthApi {
     if (cached) return cached;
 
     if (sess.kind !== "user") {
+      const localChar = await this.localFallback?.getCharacter?.();
+      if (localChar) {
+        this.writeCachedCharacter(localChar);
+        return localChar;
+      }
       return null;
     }
 
