@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { ONBOARDING_PALETTE } from "../src/ui/theme/palette";
 import { VI } from "../src/i18n/vi";
 import { COMMON_PASSWORDS, validateCharacterName, validateEmail, validatePassword, validateUsername } from "../src/systems/validators";
@@ -11,7 +13,15 @@ import { AuthError } from "../src/net/authApi";
 import { RENAME_TICKET_ITEM_ID } from "../src/config/onboarding";
 import { resolveLoginStateAction } from "../src/ui/LoginScreen";
 import { resolveAuthErrorField } from "../src/ui/AuthModal";
-import { computeReducedParticleCap } from "../src/graphics/loginScene";
+import {
+  INTRO_CAPTIONS,
+  INTRO_TOTAL_DURATION,
+  computeReducedParticleCap,
+  resolveIntroBeat,
+} from "../src/graphics/loginScene";
+import { createFrame, clearFrameDirty, createFx } from "../src/vfx/pixelfx/core/index.js";
+import * as frameSkipMod from "../src/vfx/pixelfx/fx/pixtel/frame-skip.js";
+import * as setAuraMod from "../src/vfx/pixelfx/fx/pixtel/set-aura.js";
 import { GAME_NOTICES } from "../src/data/notices";
 import { BGM_TRACKS } from "../src/audio/bgmSequencer";
 import { CLASSES } from "../src/data/classes";
@@ -677,5 +687,56 @@ export async function runOnboardingTestSuite(results: string[]): Promise<void> {
     assert.ok(!seenEvents.some((e) => e.includes("Đã Dùng") && e.startsWith("invalid:")), "Stale aborted response ignored");
   }
 
-  results.push("PASS · Onboarding Foundation, AuthModal, Live Server, Character Creation & Save V3 Migration");
+  // ── 10. GBA Cinematic Intro, Mobile HUD/Touch Declutter & [E] VFX Dirty-Rect Optimization ──
+  {
+    assert.equal(resolveIntroBeat(-0.5), 0);
+    assert.equal(resolveIntroBeat(0), 1);
+    assert.equal(resolveIntroBeat(1.2), 1);
+    assert.equal(resolveIntroBeat(2.5), 2);
+    assert.equal(resolveIntroBeat(5.1), 3);
+    assert.equal(resolveIntroBeat(6.9), 4);
+    assert.equal(resolveIntroBeat(INTRO_TOTAL_DURATION), 0);
+    assert.ok(INTRO_CAPTIONS[1].includes("PIXTEL") && INTRO_CAPTIONS[3].includes("ERASER"));
+
+    // Verify [E] skill VFX hasBack flag & sub-rectangle dirty tracking + O(dirty) clearFrameDirty
+    const skipFx = createFx(frameSkipMod, { x: 320, y: 180 });
+    const auraFx = createFx(setAuraMod, { x: 320, y: 180 });
+    assert.equal(skipFx.hasBack, false, "[E] frame-skip skips empty back-layer GPU upload");
+    assert.equal(auraFx.hasBack, true, "Dual-layer set-aura preserves back-layer rendering");
+
+    const bigFrame = createFrame(640, 360, 0, 0);
+    skipFx.update(0.18);
+    skipFx.draw(bigFrame, "front");
+    assert.ok(bigFrame.cx0 <= bigFrame.cx1 && bigFrame.cy0 <= bigFrame.cy1, "Painter records dirty color rect");
+    const dirtyArea = (bigFrame.cx1 - bigFrame.cx0 + 1) * (bigFrame.cy1 - bigFrame.cy0 + 1);
+    assert.ok(dirtyArea < 640 * 360 * 0.25, `Dirty rect (${dirtyArea}px) is tightly bounded vs full 640x360 (${640 * 360}px)`);
+
+    clearFrameDirty(bigFrame);
+    let residual = 0;
+    for (let i = 0; i < bigFrame.color.length; i++) {
+      if (bigFrame.color[i] !== 0 || bigFrame.light[i] !== 0) residual++;
+    }
+    assert.equal(residual, 0, "clearFrameDirty zeroes 100% of previously painted color & light pixels");
+    assert.ok(bigFrame.cx1 < bigFrame.cx0 && bigFrame.lx1 < bigFrame.lx0, "Dirty bounds reset after clearFrameDirty");
+
+    // Verify mobile layout & GBA intro DOM hooks + 100dvh viewport protection
+    const indexHtml = fs.readFileSync(path.resolve(process.cwd(), "index.html"), "utf8");
+    const styleCss = fs.readFileSync(path.resolve(process.cwd(), "style.css"), "utf8");
+    const hudCss = fs.readFileSync(path.resolve(process.cwd(), "src/ui/hudPreGameRedesign.css"), "utf8");
+    for (const id of [
+      "hud-btn-mobile-menu",
+      "hud-mobile-menu-badge",
+      "touch-btn-potion",
+      "touch-potion-sub",
+      "btn-login-intro",
+      "login-intro-bar",
+      "btn-login-skip-intro",
+    ]) {
+      assert.ok(indexHtml.includes(`id="${id}"`), `Mobile/Intro DOM hook #${id} present in index.html`);
+    }
+    assert.ok(styleCss.includes("100dvh"), "style.css uses dynamic viewport height (100dvh) to prevent mobile URL bar clipping");
+    assert.ok(hudCss.includes(".mobile-menu-open"), "hudPreGameRedesign.css styles collapsible mobile ☰ menu drawer");
+  }
+
+  results.push("PASS · Onboarding Foundation, AuthModal, Live Server, Character Creation, GBA Intro & Mobile VFX/HUD");
 }

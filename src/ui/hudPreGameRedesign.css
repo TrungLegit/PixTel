@@ -1363,3 +1363,184 @@
     touch-action: manipulation;
   }
 }
+
+/* =========================================================================
+   MOBILE GAMEPLAY HUD DECLUTTER: 4-ICON QUICK BAR + COLLAPSIBLE ☰ DRAWER
+   ========================================================================= */
+body:not(.is-mobile-touch) #hud-layer #hud-btn-mobile-menu {
+  display: none !important;
+}
+
+body.is-mobile-touch #hud-layer #hud-btn-mobile-menu {
+  position: relative;
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffe066;
+  border-color: #ffe066;
+  background: #1b1936;
+}
+
+body.is-mobile-touch #hud-layer #hud-btn-bag.has-stat-pts {
+  border-color: #ffe066;
+  box-shadow: inset 0 0 0 1px #ffe066;
+}
+
+/* Collapsed Quick Bar: show ONLY Bag, Co-op, Pause & ☰ Menu next to Minimap */
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-map,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-quest,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-guild,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-mail,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-attendance,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-events,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-gacha,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-hud,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-fs,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-touch,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-save,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-mute,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-wiki,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer #hud-btn-help,
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer .quest-tracker {
+  display: none !important;
+}
+
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer .hud-toolbar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 3px;
+  max-width: none;
+}
+
+body.is-mobile-touch:not(.mobile-menu-open) #hud-layer .hud-toolbar-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 3px;
+}
+
+/* Expanded ☰ Drawer: crisp 3-column labeled 16-bit menu panel */
+body.is-mobile-touch.mobile-menu-open #hud-layer .hud-toolbar {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  right: max(6px, env(safe-area-inset-right));
+  z-index: 48;
+  width: min(348px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  max-height: calc(var(--app-dvh, 100dvh) - 16px);
+  overflow-y: auto;
+  padding: 8px;
+  background: #110f24;
+  border: 2px solid #94a8e0;
+  box-shadow: 0 0 0 2px #05040c, 4px 4px 0 #05040c;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  pointer-events: auto;
+}
+
+body.is-mobile-touch.mobile-menu-open #hud-layer .hud-toolbar-row {
+  display: contents;
+}
+
+body.is-mobile-touch.mobile-menu-open #hud-layer .hud-toolbar .hud-dock-lbl,
+body.is-mobile-touch.mobile-menu-open #hud-layer .hud-toolbar .hud-sys-lbl {
+  display: inline !important;
+  font-size: 12px;
+  margin-left: 4px;
+}
+
+body.is-mobile-touch.mobile-menu-open #hud-layer .hud-dock-btn,
+body.is-mobile-touch.mobile-menu-open #hud-layer .hud-sys-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 6px;
+}
+
+/* Landscape Mobile HUD Ergonomics: keep center & thumb zones 100% clear */
+@media (min-width: 521px) {
+  body.is-mobile-touch #hud-layer .hud-left-stack {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(6px, env(safe-area-inset-left));
+    width: 168px;
+  }
+
+  body.is-mobile-touch:not(.mobile-stats-expanded) #hud-layer .hud-top-left .hud-session-badge,
+  body.is-mobile-touch:not(.mobile-stats-expanded) #hud-layer .hud-top-left .hud-meta-row,
+  body.is-mobile-touch:not(.mobile-stats-expanded) #hud-layer .hud-top-left .hud-goal-line,
+  body.is-mobile-touch:not(.mobile-stats-expanded) #hud-layer .hud-top-left .hud-status-line {
+    display: none;
+  }
+
+  body.is-mobile-touch:not(.mobile-stats-expanded) #hud-layer .hud-top-left {
+    max-height: none;
+    padding: 4px 6px;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  body.is-mobile-touch #hud-layer .hud-top-right {
+    top: max(6px, env(safe-area-inset-top));
+    right: max(6px, env(safe-area-inset-right));
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 4px;
+    max-width: none;
+  }
+
+  body.is-mobile-touch #hud-layer #minimap-canvas {
+    width: 46px;
+    height: 46px;
+  }
+
+  body.is-mobile-touch #hud-layer .minimap-tag {
+    display: none;
+  }
+
+  body.is-mobile-touch #hud-layer .game-chat.collapsed,
+  body.is-mobile-touch .game-chat.collapsed {
+    position: fixed;
+    top: max(6px, env(safe-area-inset-top));
+    bottom: auto;
+    left: 180px;
+    width: auto;
+    max-width: 82px;
+    z-index: 23;
+  }
+
+  body.is-mobile-touch #hud-layer #hud-objective-guide {
+    position: fixed;
+    top: max(6px, env(safe-area-inset-top));
+    bottom: auto;
+    left: 266px;
+    right: auto;
+    max-width: min(210px, calc(100vw - 526px));
+    max-height: 40px;
+    padding: 2px 6px;
+    z-index: 23;
+  }
+
+  body.is-mobile-touch #hud-party-box {
+    top: 50px;
+    left: 6px;
+    width: 168px;
+    max-width: 168px;
+    max-height: 68px;
+  }
+
+  body.is-mobile-touch #hud-layer .hud-boss-bar,
+  body.is-mobile-touch #hud-layer #hud-tutorial-banner {
+    top: 50px;
+    left: 180px;
+    transform: none;
+    width: min(286px, calc(100vw - 440px));
+  }
+
+  body.is-mobile-touch #hud-layer .toast-stack,
+  body.is-mobile-touch #hud-layer .toast-stack.boss-up {
+    top: 122px;
+    left: 180px;
+    transform: none;
+    max-width: min(286px, calc(100vw - 440px));
+  }
+}

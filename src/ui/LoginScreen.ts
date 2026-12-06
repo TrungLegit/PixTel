@@ -5,7 +5,12 @@ import type { AuthApi, ServerInfo } from "../net/authApi";
 import { SessionStore } from "../systems/sessionStore";
 import { sfx } from "../audio/chiptuneSynth";
 import { bgm } from "../audio/bgmSequencer";
-import { LoginSceneRenderer, prefersReducedMotion } from "../graphics/loginScene";
+import {
+  INTRO_CAPTIONS,
+  LoginSceneRenderer,
+  prefersReducedMotion,
+  type LoginIntroBeat,
+} from "../graphics/loginScene";
 import { renderLoginPixtelLogo } from "./pixelLogo";
 import { escapeHtml, renderPixelIcon } from "./pixelUiKit";
 
@@ -53,11 +58,16 @@ export interface LoginScreenDeps {
 
 export class LoginScreenUI {
   private readonly root: HTMLElement;
+  private readonly stageShellEl: HTMLElement | null;
   private readonly sceneCanvas: HTMLCanvasElement;
   private readonly logoCanvas: HTMLCanvasElement;
   private readonly logoCtx: CanvasRenderingContext2D;
   private readonly subtitleEl: HTMLElement;
   private readonly versionEl: HTMLElement;
+  private readonly introReplayBtn: HTMLButtonElement | null;
+  private readonly introBarEl: HTMLElement | null;
+  private readonly introCaptionEl: HTMLElement | null;
+  private readonly skipIntroBtn: HTMLButtonElement | null;
   private readonly noticesBtn: HTMLButtonElement;
   private readonly audioBtn: HTMLButtonElement;
   private readonly serverRibbonBtn: HTMLButtonElement;
@@ -88,6 +98,8 @@ export class LoginScreenUI {
   private hasCharacter = false;
   private busy = false;
   private visible = false;
+  private hasPlayedSessionIntro = false;
+  private audioUnlockedForIntro = false;
   private logoAnimRaf = 0;
   private logoLastNow = 0;
   private logoAnimT = 0;
@@ -102,11 +114,18 @@ export class LoginScreenUI {
     this.notices = deps.notices ?? GAME_NOTICES;
 
     this.root = document.getElementById("screen-login")!;
+    this.stageShellEl =
+      document.getElementById("login-stage-shell") ??
+      this.root.querySelector<HTMLElement>(".ob-stage-shell");
     this.sceneCanvas = document.getElementById("login-bg-canvas") as HTMLCanvasElement;
     this.logoCanvas = document.getElementById("login-pixtel-logo") as HTMLCanvasElement;
     this.logoCtx = this.logoCanvas.getContext("2d")!;
     this.subtitleEl = document.getElementById("login-subtitle")!;
     this.versionEl = document.getElementById("login-version")!;
+    this.introReplayBtn = document.getElementById("btn-login-intro") as HTMLButtonElement | null;
+    this.introBarEl = document.getElementById("login-intro-bar");
+    this.introCaptionEl = document.getElementById("login-intro-caption");
+    this.skipIntroBtn = document.getElementById("btn-login-skip-intro") as HTMLButtonElement | null;
     this.noticesBtn = document.getElementById("btn-login-notices") as HTMLButtonElement;
     this.audioBtn = document.getElementById("btn-login-audio") as HTMLButtonElement;
     this.serverRibbonBtn = document.getElementById("btn-login-server") as HTMLButtonElement;
@@ -129,6 +148,7 @@ export class LoginScreenUI {
     this.confirmCancelBtn = document.getElementById("btn-confirm-cancel") as HTMLButtonElement;
 
     this.sceneRenderer = new LoginSceneRenderer(this.sceneCanvas);
+    this.sceneRenderer.onIntroBeatChange = (beat) => this.handleIntroBeatChange(beat);
 
     this.subtitleEl.textContent = VI.login.subtitle;
     this.versionEl.textContent = `${VI.login.versionPrefix} v${APP_VERSION}`;
@@ -140,17 +160,68 @@ export class LoginScreenUI {
     this.bindEvents();
   }
 
+  private handleIntroBeatChange(beat: LoginIntroBeat): void {
+    const hideMainUi = beat === 1 || beat === 2 || beat === 3;
+    this.stageShellEl?.classList.toggle("is-intro-playing", hideMainUi);
+    this.introBarEl?.classList.toggle("hidden", !hideMainUi);
+    if (hideMainUi && this.introCaptionEl) {
+      this.introCaptionEl.textContent = INTRO_CAPTIONS[beat];
+    }
+
+    if (this.audioUnlockedForIntro && !sfx.muted) {
+      try {
+        if (beat === 1) sfx.playWaypoint();
+        else if (beat === 2) sfx.playDash();
+        else if (beat === 3) sfx.playBossRoar();
+        else if (beat === 4) sfx.playOverdrive();
+      } catch {
+        // Ignore WebAudio errors in headless environments
+      }
+    }
+  }
+
   private bindEvents(): void {
     const hoverCue = () => sfx.playUiHover();
     for (const btn of [
+      this.introReplayBtn,
       this.noticesBtn,
       this.audioBtn,
       this.serverRibbonBtn,
       this.playBtn,
       this.switchBtn,
     ]) {
-      btn.addEventListener("pointerenter", hoverCue);
+      btn?.addEventListener("pointerenter", hoverCue);
     }
+
+    this.introReplayBtn?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this.audioUnlockedForIntro = true;
+      sfx.unlock();
+      bgm.unlock();
+      bgm.setTrack("login");
+      this.sceneRenderer.playIntro();
+    });
+
+    this.skipIntroBtn?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this.audioUnlockedForIntro = true;
+      sfx.unlock();
+      bgm.unlock();
+      sfx.playUiConfirm();
+      this.sceneRenderer.skipIntro(true);
+    });
+
+    this.stageShellEl?.addEventListener("pointerdown", (ev) => {
+      this.audioUnlockedForIntro = true;
+      sfx.unlock();
+      bgm.unlock();
+      if (!this.sceneRenderer.isIntroPlaying()) return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest("button")) return;
+      ev.preventDefault();
+      sfx.playUiConfirm();
+      this.sceneRenderer.skipIntro(true);
+    });
 
     this.noticesBtn.addEventListener("click", () => {
       sfx.unlock();
@@ -165,6 +236,7 @@ export class LoginScreenUI {
     });
 
     this.audioBtn.addEventListener("click", () => {
+      this.audioUnlockedForIntro = true;
       sfx.unlock();
       bgm.unlock();
       const nextMuted = sfx.toggleMute();
@@ -189,6 +261,9 @@ export class LoginScreenUI {
     });
 
     this.playBtn.addEventListener("click", () => {
+      if (this.sceneRenderer.isIntroPlaying()) {
+        this.sceneRenderer.skipIntro(false);
+      }
       void this.handlePlayClicked();
     });
 
@@ -214,6 +289,18 @@ export class LoginScreenUI {
 
     this.keydownHandler = (e: KeyboardEvent) => {
       if (!this.visible) return;
+      if (
+        this.sceneRenderer.isIntroPlaying() &&
+        (e.key === "Escape" || e.key === "Enter" || e.key === " ")
+      ) {
+        e.preventDefault();
+        this.audioUnlockedForIntro = true;
+        sfx.unlock();
+        bgm.unlock();
+        sfx.playUiConfirm();
+        this.sceneRenderer.skipIntro(true);
+        return;
+      }
       if (e.key === "Escape") {
         if (!this.confirmModal.classList.contains("hidden")) {
           e.preventDefault();
@@ -255,6 +342,10 @@ export class LoginScreenUI {
     this.visible = true;
     this.root.classList.remove("hidden");
     this.sceneRenderer.start();
+    if (!this.hasPlayedSessionIntro && !prefersReducedMotion()) {
+      this.hasPlayedSessionIntro = true;
+      this.sceneRenderer.playIntro();
+    }
     this.startLogoAnimation();
     this.syncAudioButton();
     bgm.setTrack("login");
@@ -266,6 +357,7 @@ export class LoginScreenUI {
   hide(): void {
     this.visible = false;
     this.root.classList.add("hidden");
+    this.sceneRenderer.skipIntro(false);
     this.sceneRenderer.stop();
     if (this.logoAnimRaf) {
       cancelAnimationFrame(this.logoAnimRaf);

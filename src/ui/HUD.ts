@@ -204,6 +204,43 @@ export class HudUI {
     this._syncMuteBtn();
     document.getElementById("hud-btn-pause")!.addEventListener("click", () => this.game.toggleModal("pause"));
 
+    const mobileMenuBtn = document.getElementById("hud-btn-mobile-menu");
+    mobileMenuBtn?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      sfx.unlock();
+      sfx.playUiClick();
+      const nextOpen = !document.body.classList.contains("mobile-menu-open");
+      this._setMobileMenuOpen(nextOpen);
+    });
+
+    const toolbarEl = this.hudRoot.querySelector<HTMLElement>(".hud-toolbar");
+    toolbarEl?.addEventListener("click", (ev) => {
+      const btn = (ev.target as HTMLElement | null)?.closest("button");
+      if (btn && btn.id !== "hud-btn-mobile-menu" && document.body.classList.contains("mobile-menu-open")) {
+        this._setMobileMenuOpen(false);
+      }
+    });
+
+    window.addEventListener(
+      "pointerdown",
+      (ev) => {
+        if (!document.body.classList.contains("mobile-menu-open")) return;
+        const target = ev.target as HTMLElement | null;
+        if (target?.closest(".hud-toolbar")) return;
+        this._setMobileMenuOpen(false);
+      },
+      { passive: true }
+    );
+
+    const topLeftPlate = this.hudRoot.querySelector<HTMLElement>(".hud-top-left");
+    topLeftPlate?.addEventListener("click", (ev) => {
+      if (!document.body.classList.contains("is-mobile-touch")) return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest("button") || target?.closest("#hud-weapon-mini")) return;
+      sfx.playUiClick();
+      document.body.classList.toggle("mobile-stats-expanded");
+    });
+
     const minimapWrap = document.getElementById("hud-minimap-wrap") ?? this.miniCanvas;
     minimapWrap.addEventListener("click", () => this.game.toggleModal("world_map"));
 
@@ -233,9 +270,23 @@ export class HudUI {
     document.getElementById("interact-prompt")!.addEventListener("click", () => this.game.interactNearest());
   }
 
+  private _setMobileMenuOpen(open: boolean) {
+    document.body.classList.toggle("mobile-menu-open", open);
+    const btn = document.getElementById("hud-btn-mobile-menu");
+    if (!btn) return;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.classList.toggle("active", open);
+    const badge = document.getElementById("hud-mobile-menu-badge");
+    const badgeHidden = badge ? badge.classList.contains("hidden") : true;
+    btn.innerHTML = `${open ? "✕" : "☰"}<span id="hud-mobile-menu-badge" class="hud-btn-badge${badgeHidden || open ? " hidden" : ""}">!</span>`;
+  }
+
   setVisible(show: boolean) {
     this.hudRoot.classList.toggle("hidden", !show);
-    if (!show) this.hideSkillTooltip();
+    if (!show) {
+      this.hideSkillTooltip();
+      this._setMobileMenuOpen(false);
+    }
   }
 
   hideSkillTooltip() {
@@ -816,6 +867,19 @@ export class HudUI {
     }
     document.getElementById("slot-gacha")?.classList.toggle("has-keys", totalGachaKeys > 0);
     document.getElementById("hud-btn-gacha")?.classList.toggle("has-keys", totalGachaKeys > 0);
+    document.getElementById("hud-btn-bag")?.classList.toggle("has-stat-pts", p.statPoints > 0);
+
+    if (this.game.activeModal !== null && document.body.classList.contains("mobile-menu-open")) {
+      this._setMobileMenuOpen(false);
+    }
+    const mobileMenuBadge = document.getElementById("hud-mobile-menu-badge");
+    if (mobileMenuBadge) {
+      const hasMail = !document.getElementById("hud-mail-badge")?.classList.contains("hidden");
+      const hasAtt = !document.getElementById("hud-attendance-badge")?.classList.contains("hidden");
+      const hasEv = !document.getElementById("hud-events-badge")?.classList.contains("hidden");
+      const showDot = (hasMail || hasAtt || hasEv || totalGachaKeys > 0) && !document.body.classList.contains("mobile-menu-open");
+      mobileMenuBadge.classList.toggle("hidden", !showDot);
+    }
 
     // Weapon-Driven Pixel Skill Icon Bar:
     // LMB (Fixed Class Basic + Charge), [E] (Dynamic Weapon Skill per equipped weapon!), [Q] (Fixed Class Signature Skill!), [SPACE] (Dash)
@@ -1215,11 +1279,11 @@ export class HudUI {
     ctx.fillStyle = "#0e0c18";
     ctx.fillRect(0, 0, w, h);
 
-    const span = 54;
-    const ptx = this.game.player.x / TILE_SIZE;
-    const pty = this.game.player.y / TILE_SIZE;
     const mapCols = this.game.world.cols ?? WORLD_COLS;
     const mapRows = this.game.world.rows ?? WORLD_ROWS;
+    const span = Math.min(Math.min(mapCols, mapRows), Math.max(64, Math.ceil(this.game.viewW / TILE_SIZE) + 16));
+    const ptx = this.game.player.x / TILE_SIZE;
+    const pty = this.game.player.y / TILE_SIZE;
     const sx0 = Math.max(0, Math.min(mapCols - span, Math.round(ptx - span / 2)));
     const sy0 = Math.max(0, Math.min(mapRows - span, Math.round(pty - span / 2)));
     const scale = w / span;

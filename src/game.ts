@@ -761,6 +761,10 @@ export class PixTelOpenWorldGame {
     return this.getCameraInfo();
   }
 
+  stepCameraZoom(delta: number): CameraInfoSnapshot {
+    return this.setCameraZoom(this.cameraZoom + delta);
+  }
+
   resetCameraAuto(): CameraInfoSnapshot {
     return this.setCameraPreset("auto");
   }
@@ -2745,16 +2749,16 @@ export class PixTelOpenWorldGame {
     const out: EnemyNetSnapshot[] = [];
     for (const e of this.spawner.enemies) {
       if (e.hp <= 0) continue;
-      // On periodic full sync (16th tick), emit every living mob; otherwise cull idle distant patrols >420px
+      // On periodic full sync (16th tick), emit every living mob; otherwise cull idle distant patrols >560px
       let relevant =
         fullSync || e.isBoss || e.state !== "patrol" || e.hp < e.maxHp || e.element !== null;
       if (!relevant) {
-        if (Math.hypot(e.x - this.player.x, e.y - this.player.y) <= 420) {
+        if (Math.hypot(e.x - this.player.x, e.y - this.player.y) <= 560) {
           relevant = true;
         } else {
           for (const rp of this.remotePlayers.values()) {
             if (!this._isSameWorldInstance(rp.snap.mapId)) continue;
-            if (Math.hypot(e.x - rp.snap.x, e.y - rp.snap.y) <= 420) {
+            if (Math.hypot(e.x - rp.snap.x, e.y - rp.snap.y) <= 560) {
               relevant = true;
               break;
             }
@@ -8140,6 +8144,26 @@ export class PixTelOpenWorldGame {
         );
         return;
       }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.code === "Minus" || e.code === "NumpadSubtract") {
+          e.preventDefault();
+          const info = this.stepCameraZoom(-0.06);
+          this.ui.onToast(`📷 Tầm nhìn xa hơn: ${Math.round(info.tilesX)}×${Math.round(info.tilesY)} ô (${info.zoom.toFixed(2)}x)`, "info");
+          return;
+        }
+        if (e.code === "Equal" || e.code === "NumpadAdd") {
+          e.preventDefault();
+          const info = this.stepCameraZoom(0.06);
+          this.ui.onToast(`📷 Tầm nhìn gần hơn: ${Math.round(info.tilesX)}×${Math.round(info.tilesY)} ô (${info.zoom.toFixed(2)}x)`, "info");
+          return;
+        }
+        if (e.code === "Digit0") {
+          e.preventDefault();
+          const info = this.resetCameraAuto();
+          this.ui.onToast(`📷 Tầm nhìn tự động: ${Math.round(info.tilesX)}×${Math.round(info.tilesY)} ô (${info.zoom.toFixed(2)}x)`, "info");
+          return;
+        }
+      }
       sfx.unlock();
       bgm.unlock();
       this.keys.add(e.code);
@@ -8205,6 +8229,16 @@ export class PixTelOpenWorldGame {
     };
 
     this.canvas.addEventListener("mousemove", updateMouse);
+    this.canvas.addEventListener(
+      "wheel",
+      (ev) => {
+        if (!this.running || this.activeModal !== null || ev.deltaY === 0) return;
+        ev.preventDefault();
+        this.stepCameraZoom(ev.deltaY > 0 ? -0.04 : 0.04);
+        updateMouse(ev);
+      },
+      { passive: false }
+    );
     this.canvas.addEventListener("mousedown", (ev) => {
       if (!this.running || this.activeModal !== null || this.player.downed) return;
       sfx.unlock();

@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-05",
-  "latestVersion": "PIXTEL v4.2.1",
-  "totalEntries": 111,
+  "latestDate": "2026-12-06",
+  "latestVersion": "PIXTEL v4.2.2",
+  "totalEntries": 112,
   "versions": [
     {
       "versionGroup": "v4.2",
-      "count": 3,
-      "latestDate": "2026-12-05"
+      "count": 4,
+      "latestDate": "2026-12-06"
     },
     {
       "versionGroup": "v4.1",
@@ -107,6 +107,114 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-06-toi-uu-toan-dien-bo-cuc-mobile-100dvh-khay-t",
+      "rawTimestamp": "2026-12-06 06:58 UTC",
+      "date": "2026-12-06",
+      "time": "06:58",
+      "timezone": "UTC",
+      "author": "`chu0n6-iot`",
+      "title": "Tối Ưu Toàn Diện Bố Cục Mobile (`100dvh` + Khay `☰`), Triệt Tiêu Lag `~2s` Khi Dùng `[E]`, Thêm Intro Điện Ảnh PIXTEL Phong Cách Pokémon GBA & Mở Rộng Góc Nhìn Camera",
+      "commitOrBranch": "`main` (nối tiếp `2d527a5` · `PIXTEL v4.2.2`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.2.2 (Mobile UX Overhaul, Zero-Lag [E] VFX, GBA Cinematic Intro & Panoramic Camera FOV)`",
+      "version": "PIXTEL v4.2.2",
+      "versionGroup": "v4.2",
+      "highlights": [
+        "**Triệt tiêu hoàn toàn hiện tượng khựng/lag màn hình ~2 giây khi nhấn `[E]` trên điện thoại (`src/vfx/pixelfx/core/{painter,fx,index}.js`, `src/vfx/pixelfxTypes.ts`, `src/vfx/fxAtlas.ts`, `src/vfx/vfxManager.ts`, `src/graphics/pixelfxHeroModels.ts`):**",
+        "Tách riêng 2 cặp bộ đệm canvas/ImageData độc lập (`backSurface` vs `frontSurface`) trong `VfxManager`, loại bỏ hoàn toàn xung đột `putImageData` lên cùng 1 canvas đang chờ `drawImage` khiến GPU Mobile Chrome (Skia) / Safari (Metal) bị pipeline stall suốt `1.5–2.0s` thời gian hiệu ứng `livePool` chạy.",
+        "Bổ sung cờ `hasBack` trên `createFx()` để bỏ qua 100% lượt xóa/upload lớp `\"back\"` với 95% hiệu ứng `[E]` không có `drawBack`; ghi nhận khung bao pixel bẩn chính xác `[cx0..cx1, cy0..cy1]` & `[lx0..lx1, ly0..ly1]` ngay trong `Painter`, xóa vùng bẩn bằng `clearFrameDirty()` và chỉ upload đúng hình chữ nhật con (`putImageData(..., rx, ry, rw, rh)` + `drawImage` cắt vùng, bỏ qua `lightCanvas` khi không có pixel phát sáng — giảm >95% băng thông CPU→GPU).",
+        "Mở rộng `VfxManager.warmup()` cho toàn bộ preset nổ/va chạm của kỹ năng `[E]` kèm cơ chế nướng nền rảnh rỗi (`requestIdleCallback`), tăng tốc `FxAtlas._bake()` nhờ khung bẩn, và đổi `FRAME_CACHE` của `pixelfxHeroModels.ts` sang trục xuất FIFO từng phần tử thay vì xóa trắng cả 600 pose.",
+        "**Tối ưu lại toàn bộ Layout Mobile (`index.html`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `style.css`, `src/ui/hudPreGameRedesign.css`):**",
+        "Chuyển `#app-shell`, `#game-canvas` và `.ob-stage-shell` sang đơn vị khung nhìn động `100dvh` / `--app-dvh` (`visualViewport`) để thanh địa chỉ trình duyệt di động không bao giờ cắt mất nút **Chơi ngay** ở màn hình Login hay cụm nút chiến đấu ở đáy màn hình.",
+        "Gom gọn bức tường 17 nút trên góc phải Mobile thành **4 nút nhanh thiết yếu (`Túi`, `Co-op`, `Tạm dừng`, `☰ Menu` kèm chấm báo thư/điểm danh/sự kiện)** cạnh Minimap gọn `46×46px`; 13 nút phụ mở ra trong **ngăn kéo `☰` 3 cột có nhãn chữ rõ ràng** và tự đóng khi chạm ra ngoài hoặc mở modal.",
+        "Thu gọn bảng trạng thái góc trái (chạm để mở rộng/thu gọn thông tin quần xã), đưa `Chat` thu gọn và la bàn nhiệm vụ `#hud-objective-guide` lên dải sát mép trên, ẩn thanh phím tắt PC ở đáy màn hình ngang Mobile, tự ẩn nút `[F]` khi không có vật thể tương tác, bổ sung nút **Bình Máu nhanh `🧪 MÁU` (`#touch-btn-potion`)** ngay cụm nút phải và căn chỉnh lại Twin-Stick để vừa khít cả màn hình trình duyệt ngang `~780×295px`.",
+        "**Intro Điện Ảnh PIXTEL Mở Đầu Phong Cách Pokémon Game Boy Advance (`src/graphics/loginScene.ts`, `src/ui/LoginScreen.ts`, `index.html`, `style.css`):**",
+        "Xây dựng đoạn phim mở đầu 16-bit 4 nhịp (`7.4s`, khung widescreen letterbox + chuyển cảnh Bayer dither chuẩn GBA): **Nhịp 1** Sao băng lăng kính 9 nguyên tố & Huy hiệu `PIXTEL 16-BIT · AETHEL-16 CHRONICLES` → **Nhịp 2** Camera lướt tốc độ cao qua Thảo Nguyên Khởi Nguyên cùng đội hình **5 Class Anh Hùng** bứt tốc dưới 9 Trụ Sắc Màu → **Nhịp 3** Bão chớp Phế Tích Vô Sắc, **THE ERASER** trỗi dậy đối đầu nhát chém Lăng Kính 9 hệ bùng nổ chớp trắng-vàng → **Nhịp 4** Thu dải letterbox mở ra toàn cảnh Hoàng Hôn 5 lớp & giao diện Title.",
+        "Hỗ trợ chạm bất kỳ / nhấn `Space`/`Enter`/`Esc` hoặc nút `Chạm để bỏ qua ⏩` để vào thẳng menu tức thì, nút **`🎬 Intro`** trên góc phải màn hình Login để xem lại bất cứ lúc nào kèm hiệu ứng âm thanh chiptune, và tự tôn trọng `prefers-reduced-motion`.",
+        "**Mở rộng góc nhìn Camera cao & xa hơn (`src/systems/cameraSettings.ts`, `src/game.ts`, `src/ui/HUD.ts`, `index.html`, `tests/featureTests.ts`):**",
+        "Mở rộng `MIN_CAMERA_ZOOM = 0.56` (`856×482`, `53.5×30.1` ô), nâng tầm nhìn tự động theo thiết bị (Mobile `0.84`, HD `0.74`, FHD `0.68`, 2K `0.62`, 4K/UW `0.64`), hỗ trợ lăn chuột & phím `[-]`/`[=]`/`[0]` thu phóng trực tiếp, nâng bán kính đồng bộ quái Co-op lên `560px` và co giãn khung Minimap động."
+      ],
+      "bullets": [
+        {
+          "text": "**Triệt tiêu hoàn toàn hiện tượng khựng/lag màn hình ~2 giây khi nhấn `[E]` trên điện thoại (`src/vfx/pixelfx/core/{painter,fx,index}.js`, `src/vfx/pixelfxTypes.ts`, `src/vfx/fxAtlas.ts`, `src/vfx/vfxManager.ts`, `src/graphics/pixelfxHeroModels.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tách riêng 2 cặp bộ đệm canvas/ImageData độc lập (`backSurface` vs `frontSurface`) trong `VfxManager`, loại bỏ hoàn toàn xung đột `putImageData` lên cùng 1 canvas đang chờ `drawImage` khiến GPU Mobile Chrome (Skia) / Safari (Metal) bị pipeline stall suốt `1.5–2.0s` thời gian hiệu ứng `livePool` chạy.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung cờ `hasBack` trên `createFx()` để bỏ qua 100% lượt xóa/upload lớp `\"back\"` với 95% hiệu ứng `[E]` không có `drawBack`; ghi nhận khung bao pixel bẩn chính xác `[cx0..cx1, cy0..cy1]` & `[lx0..lx1, ly0..ly1]` ngay trong `Painter`, xóa vùng bẩn bằng `clearFrameDirty()` và chỉ upload đúng hình chữ nhật con (`putImageData(..., rx, ry, rw, rh)` + `drawImage` cắt vùng, bỏ qua `lightCanvas` khi không có pixel phát sáng — giảm >95% băng thông CPU→GPU).",
+          "depth": 1
+        },
+        {
+          "text": "Mở rộng `VfxManager.warmup()` cho toàn bộ preset nổ/va chạm của kỹ năng `[E]` kèm cơ chế nướng nền rảnh rỗi (`requestIdleCallback`), tăng tốc `FxAtlas._bake()` nhờ khung bẩn, và đổi `FRAME_CACHE` của `pixelfxHeroModels.ts` sang trục xuất FIFO từng phần tử thay vì xóa trắng cả 600 pose.",
+          "depth": 1
+        },
+        {
+          "text": "**Tối ưu lại toàn bộ Layout Mobile (`index.html`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `style.css`, `src/ui/hudPreGameRedesign.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Chuyển `#app-shell`, `#game-canvas` và `.ob-stage-shell` sang đơn vị khung nhìn động `100dvh` / `--app-dvh` (`visualViewport`) để thanh địa chỉ trình duyệt di động không bao giờ cắt mất nút **Chơi ngay** ở màn hình Login hay cụm nút chiến đấu ở đáy màn hình.",
+          "depth": 1
+        },
+        {
+          "text": "Gom gọn bức tường 17 nút trên góc phải Mobile thành **4 nút nhanh thiết yếu (`Túi`, `Co-op`, `Tạm dừng`, `☰ Menu` kèm chấm báo thư/điểm danh/sự kiện)** cạnh Minimap gọn `46×46px`; 13 nút phụ mở ra trong **ngăn kéo `☰` 3 cột có nhãn chữ rõ ràng** và tự đóng khi chạm ra ngoài hoặc mở modal.",
+          "depth": 1
+        },
+        {
+          "text": "Thu gọn bảng trạng thái góc trái (chạm để mở rộng/thu gọn thông tin quần xã), đưa `Chat` thu gọn và la bàn nhiệm vụ `#hud-objective-guide` lên dải sát mép trên, ẩn thanh phím tắt PC ở đáy màn hình ngang Mobile, tự ẩn nút `[F]` khi không có vật thể tương tác, bổ sung nút **Bình Máu nhanh `🧪 MÁU` (`#touch-btn-potion`)** ngay cụm nút phải và căn chỉnh lại Twin-Stick để vừa khít cả màn hình trình duyệt ngang `~780×295px`.",
+          "depth": 1
+        },
+        {
+          "text": "**Intro Điện Ảnh PIXTEL Mở Đầu Phong Cách Pokémon Game Boy Advance (`src/graphics/loginScene.ts`, `src/ui/LoginScreen.ts`, `index.html`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Xây dựng đoạn phim mở đầu 16-bit 4 nhịp (`7.4s`, khung widescreen letterbox + chuyển cảnh Bayer dither chuẩn GBA): **Nhịp 1** Sao băng lăng kính 9 nguyên tố & Huy hiệu `PIXTEL 16-BIT · AETHEL-16 CHRONICLES` → **Nhịp 2** Camera lướt tốc độ cao qua Thảo Nguyên Khởi Nguyên cùng đội hình **5 Class Anh Hùng** bứt tốc dưới 9 Trụ Sắc Màu → **Nhịp 3** Bão chớp Phế Tích Vô Sắc, **THE ERASER** trỗi dậy đối đầu nhát chém Lăng Kính 9 hệ bùng nổ chớp trắng-vàng → **Nhịp 4** Thu dải letterbox mở ra toàn cảnh Hoàng Hôn 5 lớp & giao diện Title.",
+          "depth": 1
+        },
+        {
+          "text": "Hỗ trợ chạm bất kỳ / nhấn `Space`/`Enter`/`Esc` hoặc nút `Chạm để bỏ qua ⏩` để vào thẳng menu tức thì, nút **`🎬 Intro`** trên góc phải màn hình Login để xem lại bất cứ lúc nào kèm hiệu ứng âm thanh chiptune, và tự tôn trọng `prefers-reduced-motion`.",
+          "depth": 1
+        },
+        {
+          "text": "**Mở rộng góc nhìn Camera cao & xa hơn (`src/systems/cameraSettings.ts`, `src/game.ts`, `src/ui/HUD.ts`, `index.html`, `tests/featureTests.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Mở rộng `MIN_CAMERA_ZOOM = 0.56` (`856×482`, `53.5×30.1` ô), nâng tầm nhìn tự động theo thiết bị (Mobile `0.84`, HD `0.74`, FHD `0.68`, 2K `0.62`, 4K/UW `0.64`), hỗ trợ lăn chuột & phím `[-]`/`[=]`/`[0]` thu phóng trực tiếp, nâng bán kính đồng bộ quái Co-op lên `560px` và co giãn khung Minimap động.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/vfx/pixelfx/core/painter.js",
+        "src/vfx/pixelfx/core/fx.js",
+        "src/vfx/pixelfx/core/index.js",
+        "src/vfx/pixelfxTypes.ts",
+        "src/vfx/fxAtlas.ts",
+        "src/vfx/vfxManager.ts",
+        "src/graphics/pixelfxHeroModels.ts",
+        "src/graphics/loginScene.ts",
+        "src/ui/LoginScreen.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/ui/HUD.ts",
+        "src/systems/cameraSettings.ts",
+        "src/game.ts",
+        "index.html",
+        "style.css",
+        "src/ui/hudPreGameRedesign.css",
+        "tests/featureTests.ts",
+        "tests/onboardingTests.ts",
+        "DEV_LOG.md"
+      ],
+      "filesText": "`src/vfx/pixelfx/core/painter.js`, `src/vfx/pixelfx/core/fx.js`, `src/vfx/pixelfx/core/index.js`, `src/vfx/pixelfxTypes.ts`, `src/vfx/fxAtlas.ts`, `src/vfx/vfxManager.ts`, `src/graphics/pixelfxHeroModels.ts`, `src/graphics/loginScene.ts`, `src/ui/LoginScreen.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `src/systems/cameraSettings.ts`, `src/game.ts`, `index.html`, `style.css`, `src/ui/hudPreGameRedesign.css`, `tests/featureTests.ts`, `tests/onboardingTests.ts`, `DEV_LOG.md`",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (128/128 suites PASS), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict`, `git diff --check`",
+      "handoff": "Không có — toàn bộ DOM IDs cũ được bảo toàn 100% trong khay `☰` Mobile và nút `Chơi ngay` không bị chặn khi click tự động trong lúc chạy Intro.",
+      "nextSteps": "Trải nghiệm thực tế bố cục Mobile mới & đoạn Intro GBA trên điện thoại (`https://pixtel.pages.dev/`) và thu thập thêm phản hồi cảm giác bấm phím."
+    },
     {
       "id": "2026-12-05-hoan-thien-tich-hop-onboarding-v4-2-1-va-loi",
       "rawTimestamp": "2026-12-05 15:10",

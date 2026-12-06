@@ -1540,7 +1540,8 @@ export function getOrBakePixelfxHero(
   let baked = FRAME_CACHE.get(built.key);
   if (!baked) {
     if (FRAME_CACHE.size >= MAX_CACHE_SIZE) {
-      FRAME_CACHE.clear();
+      const oldest = FRAME_CACHE.keys().next().value;
+      if (oldest !== undefined) FRAME_CACHE.delete(oldest);
     }
     const wInst = equipment.weapon;
     const wDef = wInst ? ITEMS[wInst.defId] : undefined;

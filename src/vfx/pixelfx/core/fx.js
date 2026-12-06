@@ -10,11 +10,69 @@ import { fit, toHex } from "./color.js";
  * `light` additive glow; composite() puts them together. Same shape as Sprite Fusion's VFX frames.
  */
 export function createFrame(w, h, ox = 0, oy = 0) {
-  return { w, h, ox, oy, color: new Uint32Array(w * h), light: new Uint32Array(w * h) };
+  return {
+    w,
+    h,
+    ox,
+    oy,
+    color: new Uint32Array(w * h),
+    light: new Uint32Array(w * h),
+    cx0: w,
+    cy0: h,
+    cx1: -1,
+    cy1: -1,
+    lx0: w,
+    ly0: h,
+    lx1: -1,
+    ly1: -1,
+  };
 }
 export function clearFrame(f) {
   f.color.fill(0);
   f.light.fill(0);
+  f.cx0 = f.w;
+  f.cy0 = f.h;
+  f.cx1 = -1;
+  f.cy1 = -1;
+  f.lx0 = f.w;
+  f.ly0 = f.h;
+  f.lx1 = -1;
+  f.ly1 = -1;
+  return f;
+}
+/** Clears only the previously dirtied sub-rectangles of `color` and `light` in O(dirtyPixels). */
+export function clearFrameDirty(f) {
+  const w = f.w;
+  if (f.cx0 <= f.cx1 && f.cy0 <= f.cy1) {
+    const x0 = Math.max(0, f.cx0) | 0;
+    const x1 = Math.min(w - 1, f.cx1) | 0;
+    const y0 = Math.max(0, f.cy0) | 0;
+    const y1 = Math.min(f.h - 1, f.cy1) | 0;
+    const C = f.color;
+    for (let y = y0; y <= y1; y++) {
+      const row = y * w;
+      C.fill(0, row + x0, row + x1 + 1);
+    }
+  }
+  if (f.lx0 <= f.lx1 && f.ly0 <= f.ly1) {
+    const x0 = Math.max(0, f.lx0) | 0;
+    const x1 = Math.min(w - 1, f.lx1) | 0;
+    const y0 = Math.max(0, f.ly0) | 0;
+    const y1 = Math.min(f.h - 1, f.ly1) | 0;
+    const L = f.light;
+    for (let y = y0; y <= y1; y++) {
+      const row = y * w;
+      L.fill(0, row + x0, row + x1 + 1);
+    }
+  }
+  f.cx0 = w;
+  f.cy0 = f.h;
+  f.cx1 = -1;
+  f.cy1 = -1;
+  f.lx0 = w;
+  f.ly0 = f.h;
+  f.lx1 = -1;
+  f.ly1 = -1;
   return f;
 }
 
@@ -52,11 +110,13 @@ export function createFx(mod, o = {}) {
   const meta = mod.meta ?? {};
   const opts = resolveOptions(meta, o);
   const impl = mod.create ? mod.create(opts) : mod;
+  const hasBack = Boolean(impl.drawBack);
   const D = meta.duration ?? 1;
   let t = 0, stopAt = Infinity;
   return {
     meta,
     options: opts,
+    hasBack,
     get t() {
       return t;
     },

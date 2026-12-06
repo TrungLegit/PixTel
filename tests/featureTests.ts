@@ -8564,19 +8564,25 @@ async function runAsyncSuitesAndPrint() {
 
   // Suite 38: Camera Zoom, Auto-Resolution Profiles, Min/Max FOV Clamps & Screen-World Mapping
   {
+    const mobile = detectDisplayProfile(844, 390, 2);
+    assert.equal(mobile.tier, "hd");
+    assert.equal(mobile.autoZoom, 0.84);
+
     const hd = detectDisplayProfile(1366, 768, 1);
     assert.equal(hd.tier, "hd");
-    assert.equal(hd.autoZoom, 1.3);
+    assert.equal(hd.autoZoom, 0.74);
 
     const fhd = detectDisplayProfile(1920, 1080, 1);
     assert.equal(fhd.tier, "fhd");
-    assert.equal(fhd.autoZoom, 1.1);
+    assert.equal(fhd.autoZoom, 0.68);
+    const fhdMetrics = computeViewportMetrics(fhd.autoZoom);
+    assert.ok(fhdMetrics.tilesX >= 43 && fhdMetrics.tilesY >= 24, "FHD default reveals ~44x25 tiles for clear bullet/mob sightlines");
 
     const qhd = detectDisplayProfile(2560, 1440, 1);
     assert.equal(qhd.tier, "qhd");
-    assert.equal(qhd.autoZoom, 0.9);
+    assert.equal(qhd.autoZoom, 0.62);
     const qhdMetrics = computeViewportMetrics(qhd.autoZoom);
-    assert.ok(qhdMetrics.tilesY >= 17 && qhdMetrics.tilesY <= 20, "2K default reveals ~17-19 vertical tiles");
+    assert.ok(qhdMetrics.tilesY >= 26 && qhdMetrics.tilesY <= 29, "2K default reveals ~27 vertical tiles");
 
     const fhdScaled125 = detectDisplayProfile(1536, 864, 1.25);
     assert.equal(fhdScaled125.effectiveW, 1920);
@@ -8584,21 +8590,21 @@ async function runAsyncSuitesAndPrint() {
 
     const uw = detectDisplayProfile(3440, 1440, 1);
     assert.equal(uw.tier, "uhd");
-    assert.equal(uw.autoZoom, 0.95);
+    assert.equal(uw.autoZoom, 0.64);
 
     const uhd4k = detectDisplayProfile(3840, 2160, 1);
     assert.equal(uhd4k.tier, "uhd");
-    assert.equal(uhd4k.autoZoom, 0.95);
+    assert.equal(uhd4k.autoZoom, 0.64);
 
     const clampedMin = computeViewportMetrics(0.1);
     assert.equal(clampedMin.zoom, MIN_CAMERA_ZOOM);
-    assert.equal(clampedMin.viewW, 640);
-    assert.equal(clampedMin.viewH, 360);
+    assert.equal(clampedMin.viewW, 856);
+    assert.equal(clampedMin.viewH, 482);
 
     const clampedMax = computeViewportMetrics(5.0);
     assert.equal(clampedMax.zoom, MAX_CAMERA_ZOOM);
-    assert.equal(clampedMax.viewW, 356);
-    assert.equal(clampedMax.viewH, 200);
+    assert.equal(clampedMax.viewW, 416);
+    assert.equal(clampedMax.viewH, 234);
 
     const camGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
       onHudUpdate: () => {},
@@ -8610,17 +8616,22 @@ async function runAsyncSuitesAndPrint() {
 
     camGame.setCameraPreset("wide");
     assert.equal(camGame.cameraMode, "wide");
-    assert.equal(camGame.viewW, 600);
-    assert.equal(camGame.viewH, 338);
-    assert.equal(camGame.canvas.width, 600);
-    assert.equal(camGame.vfx.w, 600);
+    assert.equal(camGame.viewW, 800);
+    assert.equal(camGame.viewH, 450);
+    assert.equal(camGame.canvas.width, 800);
+    assert.equal(camGame.vfx.w, 800);
 
     camGame.setCameraZoom(0.75);
     assert.equal(camGame.cameraMode, "custom");
     assert.equal(camGame.viewW, 640);
     assert.equal(camGame.viewH, 360);
 
-    for (const z of [0.75, 1.0, 1.35]) {
+    const steppedOut = camGame.stepCameraZoom(-0.05);
+    assert.equal(steppedOut.zoom, 0.7);
+    assert.equal(camGame.viewW, 686);
+    assert.equal(camGame.viewH, 386);
+
+    for (const z of [0.56, 0.7, 1.15]) {
       camGame.setCameraZoom(z);
       const wx = camGame.player.x + 73.25;
       const wy = camGame.player.y - 41.5;

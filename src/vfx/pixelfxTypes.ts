@@ -5,6 +5,14 @@ export interface PixelfxFrame {
   oy: number;
   color: Uint32Array;
   light: Uint32Array;
+  cx0: number;
+  cy0: number;
+  cx1: number;
+  cy1: number;
+  lx0: number;
+  ly0: number;
+  lx1: number;
+  ly1: number;
 }
 
 export interface PixelfxMeta {
@@ -35,6 +43,7 @@ export interface PixelfxModule {
 export interface PixelfxInstance {
   meta: PixelfxMeta;
   options: Record<string, unknown>;
+  readonly hasBack?: boolean;
   readonly t: number;
   update(dt: number): void;
   draw(frame: PixelfxFrame, layer?: "back" | "front" | null): void;

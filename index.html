@@ -122,6 +122,7 @@
             <button id="hud-btn-wiki" class="hud-mini-btn hud-sys-btn" data-touch-target style="color:#5ef2ff;border-color:#5ef2ff" title="Mở Bách Khoa Toàn Thư PIXTEL Wiki trong tab mới">? WIKI</button>
             <button id="hud-btn-help" class="hud-mini-btn hud-sys-btn" data-touch-target style="color:#ffe066;border-color:#ffe066" title="Cẩm Nang Tân Thủ, Combo & 9 Nguyên Tố [H / F1]">HDẪN [H]</button>
             <button id="hud-btn-pause" class="hud-mini-btn hud-sys-btn" data-touch-target title="Tạm dừng [ESC]">ESC</button>
+            <button id="hud-btn-mobile-menu" class="hud-mini-btn hud-sys-btn hud-mobile-menu-btn hud-badge-btn" data-touch-target type="button" aria-expanded="false" title="Mở / Đóng Menu Chức Năng">☰<span id="hud-mobile-menu-badge" class="hud-btn-badge hidden">!</span></button>
           </div>
         </div>
         <div id="hud-perf-overlay" class="hud-panel hud-perf-overlay hidden" aria-live="off"></div>
@@ -261,6 +262,10 @@
           <span class="touch-btn-ico">🖐</span>
           <span class="touch-btn-sub">[F] MỞ</span>
         </div>
+        <div id="touch-btn-potion" class="touch-arc-btn potion-btn">
+          <span class="touch-btn-ico">🧪 MÁU</span>
+          <span id="touch-potion-sub" class="touch-btn-sub">x0</span>
+        </div>
         <div id="touch-btn-ult" class="touch-arc-btn ult-btn">
           <span class="touch-btn-ico">🔥 [Q]</span>
           <span id="touch-ult-sub" class="touch-btn-sub">0%</span>
@@ -285,10 +290,14 @@
       <button id="btn-rotate-fullscreen" class="px-btn sm primary" type="button">⛶ TOÀN MÀN HÌNH NGANG</button>
     </div>
 
-    <!-- ONBOARDING SCREEN 1: PIXTEL LOGIN (5-LAYER PROCEDURAL PARALLAX) -->
+    <!-- ONBOARDING SCREEN 1: PIXTEL LOGIN (GBA CINEMATIC INTRO + 5-LAYER PARALLAX) -->
     <div id="screen-login" class="overlay-screen ob-screen hidden">
-      <div class="ob-stage-shell">
+      <div id="login-stage-shell" class="ob-stage-shell">
         <canvas id="login-bg-canvas" class="ob-stage-canvas" width="480" height="270" aria-hidden="true"></canvas>
+        <div id="login-intro-bar" class="ob-intro-bar hidden" role="status">
+          <span id="login-intro-caption" class="ob-intro-caption">✦ BIÊN NIÊN SỬ AETHEL-16</span>
+          <button id="btn-login-skip-intro" class="px-btn sm ob-intro-skip-btn" type="button">Chạm để bỏ qua ⏩</button>
+        </div>
         <div class="ob-login-ui">
           <header class="ob-login-top">
             <div class="ob-brand-col">
@@ -307,6 +316,7 @@
               </div>
             </div>
             <div class="ob-login-top-right">
+              <button id="btn-login-intro" class="px-btn ob-top-btn" type="button" title="Xem lại đoạn mở đầu điện ảnh PIXTEL">🎬 Intro</button>
               <button id="btn-login-audio" class="px-btn ob-top-btn" type="button" aria-label="Bật hoặc tắt âm thanh">Âm thanh: BẬT</button>
               <button id="btn-login-notices" class="px-btn ob-top-btn" type="button">Thông báo</button>
             </div>
@@ -913,7 +923,7 @@
           <div class="pause-camera-box">
             <div class="pause-cam-hdr">
               <span>📷 TẦM NHÌN CAMERA</span>
-              <span id="pause-cam-res" class="pause-cam-res">1920×1080 (FHD) · 1.10x</span>
+              <span id="pause-cam-res" class="pause-cam-res">1920×1080 (FHD) · 0.68x</span>
             </div>
             <div class="pause-cam-presets" role="group" aria-label="Chế độ tầm nhìn camera">
               <button type="button" class="px-btn sm" data-cam-preset="auto">Tự động</button>
@@ -923,11 +933,11 @@
             </div>
             <div class="pause-cam-slider-row">
               <span class="pause-cam-bound">Xa/Rộng</span>
-              <input id="pause-cam-slider" class="pause-vol-slider" type="range" min="0.75" max="1.35" step="0.05" value="1.00" aria-label="Tinh chỉnh độ thu phóng camera" />
+              <input id="pause-cam-slider" class="pause-vol-slider" type="range" min="0.56" max="1.15" step="0.02" value="0.68" aria-label="Tinh chỉnh độ thu phóng camera" />
               <span class="pause-cam-bound">Gần</span>
             </div>
             <div class="pause-cam-foot">
-              <span id="pause-cam-tiles" class="pause-cam-tiles">30×17 ô · 1.00x</span>
+              <span id="pause-cam-tiles" class="pause-cam-tiles">44×25 ô · Tự động (Lăn chuột / [-] [=])</span>
               <button id="btn-pause-cam-auto" class="px-btn sm" type="button">↺ Mặc định theo màn hình</button>
             </div>
           </div>
