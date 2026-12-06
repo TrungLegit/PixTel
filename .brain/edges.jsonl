@@ -1445,12 +1445,14 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pickups/crystal-shard.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pickups/loot-beam.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pickups/xp-orb.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-06T08:36:45.215724+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/arcane-burst.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/bleed-slash.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/boss-telegraph.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/chroma-vortex.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/color-wave.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/compile-turret.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/cursed-aura.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-06T08:36:45.613729+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/dash-burst.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/eclipse-reap.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/ember-nova.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/frame-skip.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
@@ -1460,9 +1462,11 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/prism-beam.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/prism-storm.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/rainbow-burst.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-06T08:36:46.103234+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/ranger-shot.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/rarity-aura.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T08:04:55.315531+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/rarity-aura.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/set-aura.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-06T08:36:46.482035+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/shield-slam.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pixtel/sonic-wave.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/projectiles/bullet-tracer.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/projectiles/energy-disc.js", "note": "", "schema_version": 1, "src": "file:src/vfx/vfxManager.ts", "type": "imports", "weight": 1.0}

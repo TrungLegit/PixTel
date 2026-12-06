@@ -1,19 +1,19 @@
 # Project Brain Index
-*Generated: 2026-12-06T08:33:00.271477+00:00*
+*Generated: 2026-12-06T08:36:47.734468+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
 
 ## Main Modules
-- **src/** (292 files)
+- **src/** (296 files)
 - **public/** (47 files)
 - **.agents/** (38 files)
 - **tests/** (35 files)
 - **docs/** (33 files)
 
 ## Central Nodes
-- `file:src/systems/combat.ts` (file, 59 links): Hardened damageEnemy and _executePairReaction against NaN damage or NaN enemy HP so enemies cannot enter an immortal NaN ghost state.
-- `file:DEV_LOG.md` (file, 57 links): Added PIXTEL v4.3.2 entry for GitHub <-> Cloudflare Pages parity, Supabase migrations, pixtel-api v5, and auto-sync.
+- `file:tests/featureTests.ts` (file, 97 links): Registered both Suite 43 Crash Resilience and Suite 44 Dynamic [Space] Dash & [E] Skill VFX tests (132/132 suites).
+- `file:DEV_LOG.md` (file, 57 links): Merged v4.3.2 cloud parity/auto-sync and v4.2.3 dash/skill VFX entries preserving full changelog history.
 - `file:src/main.ts` (file, 46 links): Wired SupabaseCloudAuthApi, HttpCloudSaveProvider, MailboxClient, social clients, loot sync, and Cloud Gateway chat across login, shard switches, and game start.
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
@@ -34,12 +34,20 @@
 - `file:.brain/INDEX.md` (.brain/INDEX.md)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)
 - `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
+- `file:public/data/wiki-changelog.json` (public/data/wiki-changelog.json)
+- `file:src/game.ts` (src/game.ts)
+- `file:src/graphics/createScene.ts` (src/graphics/createScene.ts)
+- `file:src/graphics/paperDoll.ts` (src/graphics/paperDoll.ts)
+- `file:src/graphics/pixelfxHeroModels.ts` (src/graphics/pixelfxHeroModels.ts)
+- `file:src/systems/combat.ts` (src/systems/combat.ts)
+- `file:src/vfx/pixelfx/fx/pixtel/compile-turret.js` (src/vfx/pixelfx/fx/pixtel/compile-turret.js)
+- `file:src/vfx/pixelfx/fx/pixtel/frame-skip.js` (src/vfx/pixelfx/fx/pixtel/frame-skip.js)
+- `file:src/vfx/pixelfx/fx/pixtel/prism-beam.js` (src/vfx/pixelfx/fx/pixtel/prism-beam.js)
+- `file:src/vfx/vfxManager.ts` (src/vfx/vfxManager.ts)
 - `file:index.html` (index.html)
 - `file:public/sitemap.xml` (public/sitemap.xml)
 - `file:server/coopServer.ts` (server/coopServer.ts)
-- `file:src/game.ts` (src/game.ts)
 - `file:src/graphics/loginScene.ts` (src/graphics/loginScene.ts)
-- `file:src/graphics/pixelfxHeroModels.ts` (src/graphics/pixelfxHeroModels.ts)
 - `file:src/systems/cameraSettings.ts` (src/systems/cameraSettings.ts)
 - `file:src/ui/HUD.ts` (src/ui/HUD.ts)
 - `file:src/ui/LoginScreen.ts` (src/ui/LoginScreen.ts)
@@ -50,9 +58,7 @@
 - `file:src/vfx/pixelfx/core/index.js` (src/vfx/pixelfx/core/index.js)
 - `file:src/vfx/pixelfx/core/painter.js` (src/vfx/pixelfx/core/painter.js)
 - `file:src/vfx/pixelfxTypes.ts` (src/vfx/pixelfxTypes.ts)
-- `file:src/vfx/vfxManager.ts` (src/vfx/vfxManager.ts)
 - `file:style.css` (style.css)
-- `file:tests/featureTests.ts` (tests/featureTests.ts)
 - `file:src/ui/ClassSelect.ts` (src/ui/ClassSelect.ts)
 - `file:src/ui/DialogueModal.ts` (src/ui/DialogueModal.ts)
 - `file:src/ui/InventoryModal.ts` (src/ui/InventoryModal.ts)
@@ -65,7 +71,6 @@
 - `file:tools/extract_ui_assets.py` (tools/extract_ui_assets.py)
 - `file:tools/extracted_palette.json` (tools/extracted_palette.json)
 - `file:tools/round1_baseline.json` (tools/round1_baseline.json)
-- `file:src/graphics/createScene.ts` (src/graphics/createScene.ts)
 - `file:docs/wiki-guides/class-builds.md` (docs/wiki-guides/class-builds.md)
 - `file:public/data/map-drops.csv` (public/data/map-drops.csv)
 - `file:public/data/map-drops.json` (public/data/map-drops.json)
@@ -78,10 +83,3 @@
 - `file:src/data/attendanceRewards.ts` (src/data/attendanceRewards.ts)
 - `file:src/data/classes.ts` (src/data/classes.ts)
 - `file:src/data/equipments.ts` (src/data/equipments.ts)
-- `file:src/data/gacha.ts` (src/data/gacha.ts)
-- `file:src/data/hiddenItems.ts` (src/data/hiddenItems.ts)
-- `file:src/data/items.ts` (src/data/items.ts)
-- `file:src/data/lootTables.ts` (src/data/lootTables.ts)
-- `file:src/data/recipes.ts` (src/data/recipes.ts)
-- `file:src/data/types.ts` (src/data/types.ts)
-- `file:src/data/weaponSkills.ts` (src/data/weaponSkills.ts)

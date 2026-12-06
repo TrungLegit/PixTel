@@ -24,6 +24,7 @@ import type {
   ActiveBossLock,
   BiomeId,
   CanonicalElement,
+  ClassId,
   ElementType,
   ExoticSkillModId,
   InfusableElement,
@@ -1634,6 +1635,21 @@ export class CombatSystem {
     }
   }
 
+  private _getDashPresetForClass(classId: ClassId): string {
+    switch (classId) {
+      case "chroma_mage":
+        return "dash-mage";
+      case "bit_rogue":
+        return "dash-rogue";
+      case "pixel_tinker":
+        return "dash-tinker";
+      case "chroma_ranger":
+        return "dash-ranger";
+      default:
+        return "dash-knight";
+    }
+  }
+
   private _executeWeaponSkill(
     ctx: CombatContext,
     wsId: string,
@@ -1648,19 +1664,22 @@ export class CombatSystem {
       case "ws_shield_bash":
       case "ws_prism_judgment": {
         player.shieldTime = wsId === "ws_prism_judgment" ? 0.8 : 0.85;
-        this._startAttackAnim(player, "beam", 0.34, ang);
+        this._startAttackAnim(player, "beam", 0.36, ang);
         sfx.playBlock();
-        vfx.spawnLive("impacts/shield-block", {
+        vfx.spawnLive("pixtel/shield-slam", {
           x: player.x,
           y: player.y,
           follow: player,
           offsetX: 0,
           offsetY: 0,
-          flip: Math.cos(ang) < 0,
-          angle: 0,
-          options: { palette: PAL.cyber },
-          priority: 4,
-          maxLife: 1.0,
+          angle: dir.angle,
+          flip: dir.flip,
+          options: {
+            palette: wsId === "ws_prism_judgment" ? PAL.holy : PAL.gold,
+            accent: wsId === "ws_prism_judgment" ? PAL.candy : PAL.fire,
+          },
+          priority: 5,
+          maxLife: 0.58,
         });
         this.firePrismBeam(ctx, ang, wsId === "ws_prism_judgment" ? 1.95 : 1.75, elem);
         return;
@@ -1670,7 +1689,7 @@ export class CombatSystem {
       case "ws_frost_crescent": {
         this._startAttackAnim(player, "cleave", 0.34, ang);
         sfx.playSlash(2);
-        const pal = wsId === "ws_frost_crescent" ? PAL.ice : wsId === "ws_gale_slash" ? PAL.heal : PAL.neon;
+        const pal = wsId === "ws_frost_crescent" ? PAL.ice : wsId === "ws_gale_slash" ? PAL.heal : PAL.candy;
         vfx.spawnLive("melee/heavy-cleave", {
           x: player.x + Math.cos(ang) * 8,
           y: player.y - 14 + Math.sin(ang) * 4,
@@ -1684,6 +1703,14 @@ export class CombatSystem {
           options: { palette: pal },
           priority: 4,
         });
+        if (wsId === "ws_seven_prism_arc") {
+          vfx.spawnLive("pixtel/rainbow-burst", {
+            x: wpPos.x,
+            y: wpPos.y,
+            priority: 4,
+            maxLife: 0.48,
+          });
+        }
         const count = wsId === "ws_seven_prism_arc" ? 3 : wsId === "ws_frost_crescent" ? 2 : 1;
         const mult = count === 3 ? 0.92 : count === 2 ? 1.15 : 1.75;
         const preset = wsId === "ws_frost_crescent" ? "proj-icelance" : wsId === "ws_gale_slash" ? "proj-emerald" : "proj-laser";
@@ -1714,6 +1741,19 @@ export class CombatSystem {
         sfx.playExplosion();
         ctx.addShake(4.0);
         const isQuake = wsId === "ws_tectonic_slam";
+        vfx.spawnLive("melee/heavy-cleave", {
+          x: wpPos.x,
+          y: wpPos.y,
+          follow: player,
+          offsetX: wpPos.x - player.x,
+          offsetY: wpPos.y - player.y,
+          angle: dir.angle,
+          flip: dir.flip,
+          durationScale: 1.45,
+          maxLife: 0.38,
+          options: { palette: isQuake ? PAL.fire : PAL.poison },
+          priority: 4,
+        });
         vfx.spawnPooled(isQuake ? "ground-slam-fire" : "ground-slam-nature", {
           x: isQuake ? player.x : player.x + Math.cos(ang) * 22,
           y: isQuake ? player.y : player.y + Math.sin(ang) * 22,
@@ -1739,31 +1779,46 @@ export class CombatSystem {
         const dashAnim: HeroAttackKind =
           wsId === "ws_sakura_iaido" ? "iaido_draw" :
           wsId === "ws_halberd_impale" ? "halberd_sweep" :
-          wsId === "ws_quantum_cross" ? "dual_cross_slash" :
+          wsId === "ws_quantum_cross" || wsId === "ws_shadow_step" ? "dual_cross_slash" :
           wsId === "ws_void_sever" ? "iaido_draw" : "thrust";
         this._startAttackAnim(player, dashAnim, 0.36, ang);
         sfx.playDash();
+        vfx.spawnPooled(this._getDashPresetForClass(player.classId), {
+          x: player.x,
+          y: player.y - 9,
+          angle: ang,
+          layer: "back",
+          scale: 0.96,
+        });
+        if (wsId === "ws_shadow_step") {
+          vfx.spawnPooled("bleed-slash", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 0.92 });
+        }
         player.dashing = 0.18;
         player.invuln = Math.max(player.invuln, 0.3);
         player.dashVx = Math.cos(ang) * 320;
         player.dashVy = Math.sin(ang) * 320;
         const pal =
-          wsId === "ws_void_sever" ? PAL.shadow :
+          wsId === "ws_void_sever" || wsId === "ws_shadow_step" ? PAL.shadow :
           wsId === "ws_sakura_iaido" ? PAL.candy :
-          wsId === "ws_quantum_cross" ? PAL.cyber : PAL.ice;
-        vfx.spawnLive("melee/thrust", {
-          x: wpPos.x,
-          y: wpPos.y,
-          follow: player,
-          offsetX: wpPos.x - player.x,
-          offsetY: wpPos.y - player.y,
-          angle: dir.angle,
-          flip: dir.flip,
-          durationScale: 1.45,
-          maxLife: 0.38,
-          options: { palette: pal },
-          priority: 4,
-        });
+          wsId === "ws_quantum_cross" ? PAL.neon : PAL.gold;
+        vfx.spawnLive(
+          wsId === "ws_quantum_cross" || wsId === "ws_shadow_step"
+            ? "melee/double-slash"
+            : "melee/thrust",
+          {
+            x: wpPos.x,
+            y: wpPos.y,
+            follow: player,
+            offsetX: wpPos.x - player.x,
+            offsetY: wpPos.y - player.y,
+            angle: dir.angle,
+            flip: dir.flip,
+            durationScale: 1.45,
+            maxLife: 0.38,
+            options: { palette: pal },
+            priority: 4,
+          }
+        );
         if (wsId === "ws_sakura_iaido") {
           player.stamina = Math.min(player.maxStamina, player.stamina + 12);
         }
@@ -1850,6 +1905,7 @@ export class CombatSystem {
           options: { palette: PAL.blood },
           priority: 4,
         });
+        vfx.spawnPooled("eclipse-reap", { x: wpPos.x, y: wpPos.y, scale: 0.85 });
         let hitAny = false;
         for (const e of [...ctx.spawner.enemies]) {
           const dx = e.x - player.x;
@@ -1882,12 +1938,12 @@ export class CombatSystem {
           const bx = player.x + Math.cos(ang) * (28 * k);
           const by = player.y + Math.sin(ang) * (28 * k);
           vfx.spawnPooled("boss-smite", { x: bx, y: by, scale: 0.82 });
-          vfx.spawnPooled("zap-hit", { x: bx, y: by - 6, scale: 0.9 });
+          vfx.spawnPooled("crit-gold", { x: bx, y: by - 6, scale: 0.9 });
           for (const e of [...ctx.spawner.enemies]) {
             if (Math.hypot(e.x - bx, e.y - by) <= 32 + e.radius) {
               const { dmg, crit } = this._rollDamage(ctx, 1.35, 10, true, e);
               if (!e.isBoss) e.stunTime = Math.max(e.stunTime, 0.45);
-              this.damageEnemy(ctx, e, dmg, crit, "zap-hit", "volt", 0, 0, 1.4);
+              this.damageEnemy(ctx, e, dmg, crit, "crit-gold", "volt", 0, 0, 1.4);
             }
           }
         }
@@ -1900,13 +1956,25 @@ export class CombatSystem {
         const isIce = wsId === "ws_blizzard_spire";
         const cx = isIce ? player.x + Math.cos(ang) * 52 : player.x;
         const cy = isIce ? player.y + Math.sin(ang) * 52 : player.y;
-        vfx.spawnPooled(isIce ? "ice-nova" : "explode-plasma", { x: cx, y: cy - 4, scale: 1.0 });
+        vfx.spawnLive("pixtel/arcane-burst", {
+          x: cx,
+          y: cy,
+          options: {
+            palette: isIce ? PAL.ice : PAL.arcane,
+            accent: isIce ? PAL.arcane : PAL.gold,
+          },
+          priority: 5,
+          maxLife: 0.74,
+        });
+        if (isIce) {
+          vfx.spawnPooled("ice-shatter", { x: cx, y: cy - 4, scale: 0.95 });
+        }
         for (const e of [...ctx.spawner.enemies]) {
           const d = Math.hypot(e.x - cx, e.y - cy);
           if (d <= 58 + e.radius) {
             const { dmg, crit } = this._rollDamage(ctx, 1.7, 8, true, e);
             if (isIce) e.slowTime = Math.max(e.slowTime, 3.2);
-            this.damageEnemy(ctx, e, dmg, crit, isIce ? "hit-ice" : "hit-cyan", elem, (e.x - cx) / (d || 1), (e.y - cy) / (d || 1), 1.4);
+            this.damageEnemy(ctx, e, dmg, crit, isIce ? "hit-ice" : "hit-gold", elem, (e.x - cx) / (d || 1), (e.y - cy) / (d || 1), 1.4);
           }
         }
         if (isIce) {
@@ -1966,7 +2034,7 @@ export class CombatSystem {
       case "ws_nebula_collapse":
       case "ws_blackhole_singularity": {
         this._startAttackAnim(player, "orb_levitate", 0.4, ang);
-        vfx.spawnPooled("crit-gold", { x: wpPos.x, y: wpPos.y, scale: 0.72 });
+        vfx.spawnPooled("arcane-burst", { x: wpPos.x, y: wpPos.y + 6, scale: 0.58 });
         const tx = player.x + Math.cos(ang) * 64;
         const ty = player.y + Math.sin(ang) * 64;
         sfx.playMagic(1);
@@ -2008,7 +2076,7 @@ export class CombatSystem {
               maxLife: 0.9,
               preset: "proj-void",
               element: elem,
-              hitPreset: "explode-plasma",
+              hitPreset: "explode-void",
               homing: true,
               poiseMult: 0.9,
             });
@@ -2063,13 +2131,26 @@ export class CombatSystem {
         const ox = player.x;
         const oy = player.y;
         this._syncFacingFromAngle(player, ang);
+        this._startAttackAnim(
+          player,
+          wsId === "ws_eclipse_ambush" ? "dual_cross_slash" : "iaido_draw",
+          0.32,
+          ang
+        );
         sfx.playDash();
+        vfx.spawnPooled("dash-rogue", {
+          x: ox,
+          y: oy - 9,
+          angle: ang,
+          layer: "back",
+          scale: 0.96,
+        });
         vfx.spawnLive("pixtel/frame-skip", {
           x: ox,
           y: oy,
           options: { actor: sprites.getHero(player.classId, 0).actor },
           priority: 4,
-          maxLife: 1.15,
+          maxLife: 1.16,
         });
         ctx.hazards.push({
           uid: nextEntityUid(),
@@ -2118,6 +2199,12 @@ export class CombatSystem {
         this._startAttackAnim(player, wsId === "ws_arc_shotgun" ? "recoil_barrage" : "chakram_throw", 0.32, ang);
         sfx.playShoot(wsId === "ws_arc_shotgun" ? 780 : 620);
         const isChakram = wsId === "ws_boomerang_chakram";
+        vfx.spawnPooled(wsId === "ws_arc_shotgun" ? "muzzle-fire" : "ranger-volley", {
+          x: wpPos.x,
+          y: wpPos.y,
+          angle: ang,
+          scale: wsId === "ws_arc_shotgun" ? 1.1 : 0.78,
+        });
         const count = isChakram ? 2 : 5;
         const spreadStep = isChakram ? 0.18 : 0.14;
         for (let i = 0; i < count; i++) {
@@ -2220,6 +2307,7 @@ export class CombatSystem {
       case "ws_compile_turret":
       case "ws_tesla_pylon": {
         this._startAttackAnim(player, "cast_1", 0.28, ang);
+        vfx.spawnPooled("forge-sparks", { x: wpPos.x, y: wpPos.y, scale: 0.72 });
         const tx = player.x + Math.cos(ang) * 26;
         const ty = player.y + Math.sin(ang) * 26;
         const safeX = ctx.world.isBlocked(tx, ty, 6) ? player.x : tx;
@@ -2245,7 +2333,7 @@ export class CombatSystem {
           x: safeX,
           y: safeY,
           priority: 4,
-          maxLife: 1.1,
+          maxLife: 0.85,
         });
         if (wsId === "ws_tesla_pylon") {
           this._triggerChainLightning(ctx, safeX, safeY, 0.85, 3);
@@ -2255,16 +2343,18 @@ export class CombatSystem {
       case "ws_pulse_grenade": {
         this._startAttackAnim(player, "recoil_barrage", 0.34, ang);
         sfx.playExplosion();
+        ctx.addShake(2.8);
+        vfx.spawnPooled("muzzle-fire", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 1.05 });
         const tx = player.x + Math.cos(ang) * 58;
         const ty = player.y + Math.sin(ang) * 58;
-        vfx.spawnPooled("explode-plasma", { x: tx, y: ty - 4, scale: 1.0 });
-        vfx.spawnPooled("zap-hit", { x: tx, y: ty - 4, scale: 0.9 });
+        vfx.spawnPooled("emp-blast", { x: tx, y: ty, scale: 0.95 });
+        vfx.spawnPooled("crit-gold", { x: tx, y: ty - 6, scale: 0.95 });
         for (const e of [...ctx.spawner.enemies]) {
           const d = Math.hypot(e.x - tx, e.y - ty);
           if (d <= 50 + e.radius) {
             const { dmg, crit } = this._rollDamage(ctx, 1.9, 10, true, e);
             if (!e.isBoss) e.stunTime = Math.max(e.stunTime, 0.55);
-            this.damageEnemy(ctx, e, dmg, crit, "zap-hit", "volt", (e.x - tx) / (d || 1), (e.y - ty) / (d || 1), 1.6);
+            this.damageEnemy(ctx, e, dmg, crit, "crit-gold", "volt", (e.x - tx) / (d || 1), (e.y - ty) / (d || 1), 1.6);
           }
         }
         return;
@@ -2272,6 +2362,15 @@ export class CombatSystem {
       case "ws_homing_rockets": {
         this._startAttackAnim(player, "recoil_barrage", 0.36, ang);
         sfx.playShoot(480);
+        ctx.addShake(2.2);
+        vfx.spawnPooled("muzzle-fire", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 1.15 });
+        vfx.spawnPooled("dash-tinker", {
+          x: player.x,
+          y: player.y - 9,
+          angle: ang + Math.PI,
+          layer: "back",
+          scale: 0.72,
+        });
         for (let k = 0; k < 5; k++) {
           const sa = ang + (k - 2) * 0.24;
           const { dmg, crit } = this._rollDamage(ctx, 0.68, 8, true);
@@ -2415,6 +2514,14 @@ export class CombatSystem {
       case "ws_chrono_minefield": {
         this._startAttackAnim(player, "b1_chrono_recoil", 0.34, ang);
         sfx.playShoot(680);
+        vfx.spawnPooled("dash-tinker", {
+          x: player.x,
+          y: player.y - 9,
+          angle: ang + Math.PI,
+          layer: "back",
+          scale: 0.85,
+        });
+        vfx.spawnPooled("muzzle-fire", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 0.95 });
         player.dashing = 0.14;
         player.invuln = Math.max(player.invuln, 0.24);
         player.dashVx = -Math.cos(ang) * 210;
@@ -2461,6 +2568,14 @@ export class CombatSystem {
         const dashAng = (Math.abs(player.vx) > 4 || Math.abs(player.vy) > 4)
           ? Math.atan2(player.vy, player.vx)
           : ang + Math.PI;
+        vfx.spawnPooled("dash-ranger", {
+          x: player.x,
+          y: player.y - 9,
+          angle: dashAng,
+          layer: "back",
+          scale: 0.92,
+        });
+        vfx.spawnPooled("ranger-shot", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 0.92 });
         player.dashing = 0.16;
         player.invuln = Math.max(player.invuln, 0.24);
         player.perfectDashWindow = 0.24;
@@ -2499,6 +2614,15 @@ export class CombatSystem {
       case "ws_piercing_shot": {
         this._startAttackAnim(player, "bow_long_pierce", 0.34, ang);
         sfx.playLaser();
+        ctx.addShake(2.4);
+        vfx.spawnLive("pixtel/ranger-shot", {
+          x: wpPos.x,
+          y: wpPos.y,
+          angle: ang,
+          options: { palette: PAL.holy, accent: PAL.candy, rays: 1, heavy: true },
+          priority: 4,
+          maxLife: 0.50,
+        });
         const projDmgMult = 1 + (player.projDmgPct ?? 0) / 100;
         const speedMult = 1 + (player.projSpeedPct ?? 0) / 100;
         const rangeMult = 1 + (player.rangePct ?? 0) / 100;
@@ -2529,6 +2653,7 @@ export class CombatSystem {
       case "ws_volley_rain": {
         this._startAttackAnim(player, "bow_recurve_volley", 0.32, ang);
         sfx.playRangerWeaponFire(false, "recurve_bow", true);
+        vfx.spawnPooled("ranger-volley", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 0.96 });
         const projDmgMult = 1 + (player.projDmgPct ?? 0) / 100;
         const spread = [-0.34, -0.17, 0, 0.17, 0.34];
         for (const off of spread) {
@@ -2545,7 +2670,7 @@ export class CombatSystem {
             maxLife: 0.78,
             preset: "proj-wind",
             element: elem,
-            hitPreset: ELEMENT_HIT_PRESET[elem] ?? "hit-cyan",
+            hitPreset: ELEMENT_HIT_PRESET[elem] ?? "hit-gold",
             poiseMult: 0.75,
             hitStyle: "skill",
             armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 10),
@@ -2561,6 +2686,19 @@ export class CombatSystem {
         sfx.playRangerWeaponFire(false, "elemental_bow", true);
         const projDmgMult = 1 + (player.projDmgPct ?? 0) / 100;
         const eArrow: ElementType = elem ?? "fire";
+        const elemPal =
+          eArrow === "ice" ? PAL.ice :
+          eArrow === "nature" ? PAL.poison :
+          eArrow === "volt" ? PAL.volt :
+          eArrow === "void" ? PAL.shadow : PAL.fire;
+        vfx.spawnLive("pixtel/ranger-shot", {
+          x: wpPos.x,
+          y: wpPos.y,
+          angle: ang,
+          options: { palette: elemPal, accent: PAL.gold, rays: 1, heavy: true },
+          priority: 4,
+          maxLife: 0.50,
+        });
         const { dmg, crit } = this._rollDamage(ctx, 1.75 * projDmgMult, 14, true, undefined, true);
         this._spawnPlayerProj(ctx, {
           x: wpPos.x,
@@ -2589,6 +2727,14 @@ export class CombatSystem {
       case "ws_rapid_bolts": {
         this._startAttackAnim(player, "ranger_quickstep", 0.28, ang);
         sfx.playRangerWeaponFire(true, "light_crossbow", false);
+        vfx.spawnPooled("dash-ranger", {
+          x: player.x,
+          y: player.y - 9,
+          angle: ang + Math.PI,
+          layer: "back",
+          scale: 0.85,
+        });
+        vfx.spawnPooled("ranger-shot", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 0.88 });
         player.dashing = 0.14;
         player.invuln = Math.max(player.invuln, 0.22);
         player.dashVx = -Math.cos(ang) * 200;
@@ -2611,7 +2757,7 @@ export class CombatSystem {
             maxLife: 0.72,
             preset: "proj-bolt",
             element: elem,
-            hitPreset: "zap-hit",
+            hitPreset: "crit-gold",
             poiseMult: 1.15,
             hitStyle: "skill",
             armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 18),
@@ -2625,6 +2771,8 @@ export class CombatSystem {
       case "ws_siege_bolt": {
         this._startAttackAnim(player, "crossbow_heavy_bolt", 0.36, ang);
         sfx.playRangerWeaponFire(true, "heavy_crossbow", true);
+        ctx.addShake(3.0);
+        vfx.spawnPooled("ranger-heavy", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 1.02 });
         const { dmg, crit } = this._rollDamage(ctx, 2.45 * (1 + (player.projDmgPct ?? 0) / 100), 16, true, undefined, true);
         this._spawnPlayerProj(ctx, {
           x: wpPos.x,
@@ -2654,6 +2802,7 @@ export class CombatSystem {
       case "ws_repeater_salvo": {
         this._startAttackAnim(player, "crossbow_repeater", 0.30, ang);
         sfx.playRangerWeaponFire(true, "repeating_crossbow", false);
+        vfx.spawnPooled("ranger-volley", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 0.9 });
         if ((player.rangerMaxAmmo ?? 0) > 0) {
           player.rangerAmmo = player.rangerMaxAmmo!;
           player.rangerReloadTimer = 0;
@@ -2673,13 +2822,13 @@ export class CombatSystem {
             maxLife: 0.68,
             preset: "proj-bolt",
             element: elem ?? "volt",
-            hitPreset: "zap-hit",
+            hitPreset: "crit-gold",
             poiseMult: 0.85,
             hitStyle: "skill",
             armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 12),
             isBolt: true,
-            arrowColor: "#4be8ff",
-            arrowTrailColor: "#b8f7ff",
+            arrowColor: "#ffe066",
+            arrowTrailColor: "#fff6c4",
           });
         }
         return;
@@ -2687,6 +2836,8 @@ export class CombatSystem {
       case "ws_deadeye_snipe": {
         this._startAttackAnim(player, "crossbow_deadeye", 0.36, ang);
         sfx.playRangerWeaponFire(true, "precision_crossbow", true);
+        ctx.addShake(2.8);
+        vfx.spawnPooled("ranger-prism", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 1.0 });
         const { dmg, crit } = this._rollDamage(ctx, 2.35 * (1 + (player.projDmgPct ?? 0) / 100), 45, true, undefined, true);
         this._spawnPlayerProj(ctx, {
           x: wpPos.x,
@@ -2717,6 +2868,14 @@ export class CombatSystem {
       case "ws_prism_quiver": {
         this._startAttackAnim(player, "bow_recurve_volley", 0.32, ang);
         sfx.playRangerWeaponFire(false, "recurve_bow", true);
+        vfx.spawnLive("pixtel/ranger-shot", {
+          x: wpPos.x,
+          y: wpPos.y,
+          angle: ang,
+          options: { palette: PAL.candy, accent: PAL.gold, rays: 5 },
+          priority: 4,
+          maxLife: 0.50,
+        });
         player.quiverHasteTime = Math.max(player.quiverHasteTime ?? 0, 4.0);
         player.precisionCombo = Math.min(6, (player.precisionCombo ?? 0) + 1);
         player.precisionComboTimer = 4.5;
@@ -2742,7 +2901,7 @@ export class CombatSystem {
             armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 20),
             weakPointBonusMult: 1.35,
             arrowColor: "#ff77ee",
-            arrowTrailColor: "#5ef2ff",
+            arrowTrailColor: "#ffe066",
           });
         }
         return;
@@ -2750,6 +2909,8 @@ export class CombatSystem {
       case "ws_eclipse_ballista": {
         this._startAttackAnim(player, "crossbow_deadeye", 0.36, ang);
         sfx.playRangerWeaponFire(true, "precision_crossbow", true);
+        ctx.addShake(3.0);
+        vfx.spawnPooled("ranger-prism", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 1.05 });
         for (const off of [-0.11, 0, 0.11]) {
           const { dmg, crit } = this._rollDamage(ctx, 1.25 * (1 + (player.projDmgPct ?? 0) / 100), 22, true, undefined, true);
           this._spawnPlayerProj(ctx, {
@@ -2764,7 +2925,7 @@ export class CombatSystem {
             maxLife: 0.82,
             preset: "proj-void",
             element: "void",
-            hitPreset: "explode-plasma",
+            hitPreset: "explode-void",
             poiseMult: 1.45,
             hitStyle: "heavy",
             armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 55),
@@ -3010,6 +3171,9 @@ export class CombatSystem {
     }
 
     const ang = moveX !== 0 || moveY !== 0 ? Math.atan2(moveY, moveX) : player.aimAngle;
+    if (player.attackAnimTime <= 0) {
+      this._syncFacingFromAngle(player, ang);
+    }
     this._fx(ctx).onDash(ctx);
     player.dashing = 0.16;
     player.invuln = Math.max(player.invuln, 0.28);
@@ -3018,13 +3182,19 @@ export class CombatSystem {
     player.dashVy = Math.sin(ang) * 295;
     sfx.playDash();
 
-    vfx.spawnPooled("death-poof", { x: player.x, y: player.y, layer: "back", scale: 0.7 });
+    vfx.spawnPooled(this._getDashPresetForClass(player.classId), {
+      x: player.x,
+      y: player.y - 9,
+      angle: ang,
+      layer: "back",
+      scale: 0.94,
+    });
     for (let i = 0; i < 6; i++) {
       vfx.spawnPixelDot(
         player.x + (Math.random() - 0.5) * 8,
-        player.y + (Math.random() - 0.5) * 8,
-        -Math.cos(ang) * (30 + Math.random() * 40),
-        -Math.sin(ang) * (30 + Math.random() * 40),
+        player.y - 6 + (Math.random() - 0.5) * 8,
+        -Math.cos(ang) * (35 + Math.random() * 45),
+        -Math.sin(ang) * (35 + Math.random() * 45),
         CHROMA_RAINBOW[i % CHROMA_RAINBOW.length],
         0.24,
         2
@@ -3033,17 +3203,17 @@ export class CombatSystem {
 
     // Wind Dancer passive (Lông Vũ Phong Lưu): Dash unleashes a 44px Wind gust spreading elements!
     if (player.hasWindDancer) {
-      vfx.spawnPooled("hit-cyan", { x: player.x, y: player.y - 4 });
+      vfx.spawnPooled("ranger-shot", { x: player.x, y: player.y - 8, angle: ang, scale: 0.85 });
       for (const e of [...ctx.spawner.enemies]) {
         if (Math.hypot(e.x - player.x, e.y - player.y) <= 46 + e.radius) {
-          this.damageEnemy(ctx, e, Math.max(4, Math.round(player.atk * 0.45)), false, "hit-cyan", "wind", 0, 0, 0.8);
+          this.damageEnemy(ctx, e, Math.max(4, Math.round(player.atk * 0.45)), false, "hit-poison", "wind", 0, 0, 0.8);
         }
       }
     }
 
     // Exotic Dash Modifiers (balanced with ICDs!)
     if (this._consumeExoticMod(player, "mod_dash_frost_nova", 2.4)) {
-      vfx.spawnPooled("ice-nova", { x: player.x, y: player.y - 4, scale: 0.85 });
+      vfx.spawnPooled("ice-shatter", { x: player.x, y: player.y - 4, scale: 0.95 });
       for (const e of [...ctx.spawner.enemies]) {
         if (Math.hypot(e.x - player.x, e.y - player.y) <= 54 + e.radius) {
           e.slowTime = Math.max(e.slowTime, 2.6);
@@ -3119,6 +3289,13 @@ export class CombatSystem {
     sfx.playLaser();
     ctx.addShake(3.6);
     const wpPos = this._weaponOrigin(player, angle, 12, ctx);
+    const beamPal =
+      elem === "fire" ? PAL.fire :
+      elem === "ice" ? PAL.ice :
+      elem === "nature" ? PAL.poison :
+      elem === "volt" ? PAL.volt :
+      elem === "void" ? PAL.neon :
+      undefined;
     vfx.spawnLive("pixtel/prism-beam", {
       x: wpPos.x,
       y: wpPos.y,
@@ -3127,10 +3304,21 @@ export class CombatSystem {
       offsetY: wpPos.y - player.y,
       angle,
       startTime: 0.04,
-      options: { length: 165, palette: PAL.cyber },
+      options: beamPal ? { length: 165, palette: beamPal } : { length: 165 },
       priority: 5,
     });
-    this._linePierceHit(ctx, player.x, player.y, angle, 168, 20, mult, "hit-cyan", elem, 2.0);
+    this._linePierceHit(
+      ctx,
+      player.x,
+      player.y,
+      angle,
+      168,
+      20,
+      mult,
+      elem ? ELEMENT_HIT_PRESET[elem] : "crit-gold",
+      elem,
+      2.0
+    );
   }
 
   private _spawnPlayerProj(
@@ -5517,14 +5705,15 @@ export class CombatSystem {
             }
           }
         } else if (h.kind === "afterimage") {
-          // Bit Rogue [E] Frame-Skip Afterimage: Void pull + buff-strip explosion!
+          // Bit Rogue [E] Frame-Skip Afterimage: Void pull + crimson-violet cross-slash execution!
           sfx.playExplosion();
           ctx.addShake(3.2);
-          vfx.spawnPooled("explode-plasma", { x: h.x, y: h.y - 4 });
+          vfx.spawnPooled("eclipse-reap", { x: h.x, y: h.y - 4, scale: 1.05 });
+          vfx.spawnPooled("bleed-slash", { x: h.x, y: h.y - 6, scale: 1.0 });
           this._pullEnemiesAround(ctx, h.x, h.y, h.radius + 10, 14);
           for (const e of [...spawner.enemies]) {
             if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
-              this.damageEnemy(ctx, e, h.damage, true, "explode-plasma", "void", 0, 0, 1.6);
+              this.damageEnemy(ctx, e, h.damage, true, "bleed-slash", "void", 0, 0, 1.6);
             }
           }
         } else if (h.owner === "enemy") {

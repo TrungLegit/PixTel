@@ -8672,6 +8672,128 @@ async function runAsyncSuitesAndPrint() {
     await runCrashResilienceTests(results, makeMockCanvas);
   }
 
+
+  // Suite 44: Dynamic [Space] Dash & [E] Skill Animations + Bespoke Directional VFX (Zero Generic Cyan Rings)
+  {
+    const newModIds = [
+      "pixtel/dash-burst",
+      "pixtel/shield-slam",
+      "pixtel/arcane-burst",
+      "pixtel/ranger-shot",
+      "pixtel/frame-skip",
+      "pixtel/compile-turret",
+    ];
+    for (const id of newModIds) {
+      assert.ok(PIXELFX_MODS[id], `PIXELFX_MODS registers '${id}'`);
+    }
+
+    const expectedPresets = [
+      "dash-knight",
+      "dash-mage",
+      "dash-rogue",
+      "dash-tinker",
+      "dash-ranger",
+      "shield-slam",
+      "arcane-burst",
+      "emp-blast",
+      "ranger-shot",
+      "ranger-volley",
+      "ranger-heavy",
+      "ranger-prism",
+    ];
+    for (const preset of expectedPresets) {
+      assert.ok(ATLAS_PRESETS[preset], `ATLAS_PRESETS registers '${preset}'`);
+    }
+
+    const classes: Array<[import("../src/data/types").ClassId, string, string]> = [
+      ["prism_knight", "dash-knight", "pixtel/shield-slam"],
+      ["chroma_mage", "dash-mage", "pixtel/arcane-burst"],
+      ["bit_rogue", "dash-rogue", "bleed-slash"],
+      ["pixel_tinker", "dash-tinker", "emp-blast"],
+      ["chroma_ranger", "dash-ranger", "ranger-shot"],
+    ];
+
+    for (const [cid, expectedDashPreset, expectedSkillFx] of classes) {
+      // Verify 4 distinct dash pose frames bake cleanly per class
+      for (let wf = 0; wf < 4; wf++) {
+        const bakedDash = getOrBakePixelfxHero(cid, {}, "dash", wf, 1, "right", 0.62);
+        assert.ok(bakedDash.w > 0 && bakedDash.h > 0, `${cid} dash pose frame ${wf} bakes cleanly`);
+      }
+
+      const fxGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+        onHudUpdate: () => {},
+        onModalChange: () => {},
+        onToast: () => {},
+        onBossVictory: () => {},
+      });
+      fxGame.startNewGame(cid, false, `Fx_${cid}`, false);
+      fxGame.inv.equipment.weapon = createItemInstance(STARTER_WEAPON_BY_CLASS[cid]);
+
+      const pooledCalls: string[] = [];
+      const liveCalls: string[] = [];
+      const origPooled = fxGame.vfx.spawnPooled.bind(fxGame.vfx);
+      const origLive = fxGame.vfx.spawnLive.bind(fxGame.vfx);
+      fxGame.vfx.spawnPooled = ((key: string, opts?: Record<string, unknown>) => {
+        pooledCalls.push(key);
+        return origPooled(key, opts as never);
+      }) as typeof fxGame.vfx.spawnPooled;
+      fxGame.vfx.spawnLive = ((modId: string, opts?: Record<string, unknown>) => {
+        liveCalls.push(modId);
+        return origLive(modId, opts as never);
+      }) as typeof fxGame.vfx.spawnLive;
+
+      // Test [Space] Dash VFX: spawns directional class dash preset, NEVER generic 'death-poof'!
+      fxGame.player.dashCd = 0;
+      fxGame.player.stamina = fxGame.player.maxStamina;
+      const getCtx = () =>
+        (fxGame as unknown as { _makeCombatContext: () => CombatContext })._makeCombatContext();
+      fxGame.combat.performDash(getCtx(), 1, 0);
+      assert.ok(
+        pooledCalls.includes(expectedDashPreset),
+        `${cid} [Space] Dash spawns '${expectedDashPreset}' (got ${pooledCalls.join(",")})`
+      );
+      assert.ok(!pooledCalls.includes("death-poof"), `${cid} [Space] Dash never spawns generic 'death-poof'`);
+
+      // Step game update + render to exercise world-space dashEchoes silhouette rendering cleanly
+      fxGame.step(0.04);
+      (fxGame as unknown as { _render: () => void })._render();
+
+      // Test [E] Starter Weapon Skill VFX: spawns vivid class VFX, NEVER 'impacts/shield-block' or 'explode-plasma'!
+      pooledCalls.length = 0;
+      liveCalls.length = 0;
+      fxGame.player.skillCd = 0;
+      fxGame.combat.performSkillE(getCtx());
+      const allSkillFx = [...pooledCalls, ...liveCalls];
+      assert.ok(
+        allSkillFx.includes(expectedSkillFx),
+        `${cid} [E] starter skill spawns '${expectedSkillFx}' (got ${allSkillFx.join(",")})`
+      );
+      assert.ok(!allSkillFx.includes("impacts/shield-block"), `${cid} [E] never spawns static cyan 'impacts/shield-block'`);
+      assert.ok(!allSkillFx.includes("explode-plasma"), `${cid} [E] never spawns generic cyan 'explode-plasma'`);
+      assert.ok(!allSkillFx.includes("death-poof"), `${cid} [E] never spawns generic 'death-poof'`);
+
+      if (cid === "bit_rogue") {
+        pooledCalls.length = 0;
+        liveCalls.length = 0;
+        fxGame.player.level = 10;
+        fxGame.inv.equipment.weapon = createItemInstance("wpn_glitch_fangs");
+        fxGame.player.skillCd = 0;
+        fxGame.combat.performSkillE(getCtx());
+        assert.ok(liveCalls.includes("pixtel/frame-skip") && pooledCalls.includes("dash-rogue"));
+      }
+      if (cid === "pixel_tinker") {
+        pooledCalls.length = 0;
+        liveCalls.length = 0;
+        fxGame.player.level = 10;
+        fxGame.inv.equipment.weapon = createItemInstance("wpn_pulse_carbine");
+        fxGame.player.skillCd = 0;
+        fxGame.combat.performSkillE(getCtx());
+        assert.ok(liveCalls.includes("pixtel/compile-turret") && pooledCalls.includes("forge-sparks"));
+      }
+    }
+
+    results.push("PASS · Suite 44: Dynamic [Space] Dash & [E] Skill Animations + Bespoke Directional VFX");
+  }
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
   console.log("========================================================");

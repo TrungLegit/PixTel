@@ -286,31 +286,43 @@ export class CreateSceneRenderer {
     if (this.previewMode === "E") {
       if (this.classId === "prism_knight") {
         cue(0, 0.0, () => {
-          this.spawnFx("melee/double-slash", { x: 112, y: 74, palette: PAL.ice, radius: 42, seed: 11 });
-          this.spawnFx("pixtel/prism-storm", { x: 112, y: 74, radius: 28, seed: 13 });
+          this.spawnFx("pixtel/shield-slam", { x: 102, y: 84, palette: PAL.holy, accent: PAL.fire, seed: 11 });
+          this.spawnFx("pixtel/prism-beam", { x: 112, y: 72, length: 78, seed: 13 });
         });
-        cue(1, 0.9, () => this.spawnFx("impacts/crit-hit", { x: 132, y: 74, palette: PAL.gold, seed: 17 }));
+        cue(1, 0.9, () => {
+          this.spawnFx("melee/heavy-cleave", { x: 114, y: 74, palette: PAL.holy, seed: 15 });
+          this.spawnFx("impacts/crit-hit", { x: 138, y: 74, palette: PAL.gold, seed: 17 });
+        });
       } else if (this.classId === "chroma_mage") {
         cue(0, 0.0, () => {
-          this.spawnFx("arcane/star-fall", { x: 128, y: 68, palette: PAL.candy, seed: 21 });
-          this.spawnFx("pixtel/rainbow-burst", { x: 128, y: 72, seed: 23 });
+          this.spawnFx("pixtel/arcane-burst", { x: 102, y: 86, palette: PAL.arcane, accent: PAL.gold, seed: 21 });
+        });
+        cue(1, 0.72, () => {
+          this.spawnFx("arcane/star-fall", { x: 136, y: 68, palette: PAL.candy, seed: 23 });
+          this.spawnFx("pixtel/rainbow-burst", { x: 136, y: 74, seed: 25 });
         });
       } else if (this.classId === "bit_rogue") {
         cue(0, 0.0, () => {
-          this.spawnFx("spawn/poof", { x: 96, y: 78, palette: PAL.neon, stars: PAL.cyber, seed: 31 });
-          this.spawnFx("melee/dagger-flurry", { x: 120, y: 72, palette: PAL.neon, seed: 33 });
+          this.spawnFx("pixtel/dash-burst", { x: 96, y: 74, palette: PAL.neon, accent: PAL.blood, seed: 31 });
+          this.spawnFx("pixtel/frame-skip", { x: 124, y: 84, seed: 33 });
         });
-        cue(1, 0.85, () => this.spawnFx("impacts/crit-hit", { x: 130, y: 72, palette: PAL.gold, seed: 37 }));
+        cue(1, 0.85, () => this.spawnFx("impacts/crit-hit", { x: 124, y: 72, palette: PAL.gold, seed: 37 }));
       } else if (this.classId === "chroma_ranger") {
         cue(0, 0.0, () => {
-          this.spawnFx("melee/double-slash", { x: 112, y: 72, palette: PAL.heal, radius: 34, seed: 47 });
-          this.spawnFx("impacts/crit-hit", { x: 134, y: 70, palette: PAL.gold, seed: 49 });
+          this.spawnFx("pixtel/dash-burst", { x: 96, y: 74, palette: PAL.heal, accent: PAL.gold, seed: 45 });
+          this.spawnFx("pixtel/ranger-shot", { x: 108, y: 72, palette: PAL.heal, accent: PAL.gold, rays: 5, seed: 47 });
         });
-        cue(1, 0.75, () => this.spawnFx("pixtel/rainbow-burst", { x: 134, y: 70, seed: 53 }));
+        cue(1, 0.75, () => {
+          this.spawnFx("impacts/crit-hit", { x: 146, y: 72, palette: PAL.gold, seed: 49 });
+          this.spawnFx("pixtel/rainbow-burst", { x: 146, y: 72, seed: 53 });
+        });
       } else {
         cue(0, 0.0, () => {
-          this.spawnFx("lightning/zap-hit", { x: 130, y: 72, seed: 41 });
-          this.spawnFx("pixtel/sonic-wave", { x: 116, y: 74, palette: PAL.cyber, radius: 32, seed: 43 });
+          this.spawnFx("pixtel/compile-turret", { x: 132, y: 84, seed: 41 });
+        });
+        cue(1, 0.75, () => {
+          this.spawnFx("pixtel/arcane-burst", { x: 136, y: 84, palette: PAL.volt, accent: PAL.fire, seed: 43 });
+          this.spawnFx("impacts/crit-hit", { x: 136, y: 74, palette: PAL.gold, seed: 45 });
         });
       }
       return;
@@ -423,14 +435,14 @@ export class CreateSceneRenderer {
                 ? "ranger_chromatic_hunt"
                 : "recoil_barrage"
         : this.classId === "prism_knight"
-          ? "cleave"
+          ? "beam"
           : this.classId === "chroma_mage"
-            ? "cast_1"
+            ? "staff_whirl"
             : this.classId === "bit_rogue"
               ? "dual_cross_slash"
               : this.classId === "chroma_ranger"
                 ? "bow_recurve_volley"
-                : "shoot";
+                : "recoil_barrage";
 
     drawPixelfxHero(ctx, {
       classId: this.classId,
