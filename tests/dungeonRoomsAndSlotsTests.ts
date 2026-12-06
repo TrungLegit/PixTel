@@ -553,7 +553,6 @@ export function runDungeonRoomsAndSlotsTests(results?: string[]): void {
   assert.equal(getDungeonQuestCategory(ITEMS.wpn_starter!), "weapons");
   assert.equal(getDungeonQuestCategory(ITEMS.hlm_starter!), "armors");
   assert.equal(getDungeonQuestCategory(ITEMS.arm_cloth!), "armors");
-  assert.equal(getDungeonQuestCategory(ITEMS.bts_starter!), "armors");
   assert.equal(getDungeonQuestCategory(ITEMS.rng_copper!), "rings");
   assert.equal(getDungeonQuestCategory(ITEMS.mat_iron_ore!), null);
 

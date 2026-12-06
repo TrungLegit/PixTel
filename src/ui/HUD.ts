@@ -546,13 +546,15 @@ export class HudUI {
   }
 
   private _syncResponsiveCollapseDefaults() {
-    const isCompactLandscape =
-      typeof window !== "undefined" && window.innerHeight <= 540 && isMobileTouchMode();
+    const isMobileViewport =
+      this.game.mobileMode ||
+      isMobileTouchMode() ||
+      (typeof window !== "undefined" && (window.innerWidth <= 960 || window.innerHeight <= 540));
     if (!this.questCollapseUserToggled) {
-      this.questCollapsed = isCompactLandscape;
+      this.questCollapsed = isMobileViewport;
     }
     if (!this.partyCollapseUserToggled) {
-      this.partyCollapsed = isCompactLandscape;
+      this.partyCollapsed = isMobileViewport;
     }
     this._syncQuestCollapseState();
     this._syncPartyCollapseState();
@@ -880,10 +882,22 @@ export class HudUI {
     badge.textContent = heroName === DEFAULT_HERO_NAME ? cdef.vnName : heroName;
     badge.title = `${heroName} · ${cdef.vnName} · LV.${p.level} · ${titleLabel}`;
     badge.style.color = "#f6eedb";
-    if (this.lastLevelRendered !== p.level) {
-      this.lastLevelRendered = p.level;
+    if (touchMode && !this.partyCollapseUserToggled && !this.partyCollapsed) {
+      this.partyCollapsed = true;
+      this._syncPartyCollapseState();
+    }
+    if (touchMode && !this.questCollapseUserToggled && !this.questCollapsed) {
+      this.questCollapsed = true;
+      this._syncQuestCollapseState();
+    }
+    const levelSig = p.level * 1000 + (touchMode ? Math.min(999, p.statPoints) : 0);
+    if (this.lastLevelRendered !== levelSig) {
+      this.lastLevelRendered = levelSig;
       const lvPill = document.getElementById("hud-level-pill");
-      if (lvPill) lvPill.textContent = `[Lv.${p.level}]`;
+      if (lvPill) {
+        lvPill.textContent =
+          touchMode && p.statPoints > 0 ? `[Lv.${p.level} +${p.statPoints}★]` : `[Lv.${p.level}]`;
+      }
     }
     const sessionBadge = document.getElementById("hud-session-badge");
     const saveButton = document.getElementById("hud-btn-save") as HTMLButtonElement | null;
@@ -1557,9 +1571,8 @@ export class HudUI {
       qCostEl.classList.toggle("is-insufficient", !ultReady);
     }
 
-    // [Space] Chroma Dash in Top Mini Row (stamina cost, sweeping veil, finish flash)
+    // [Space] Chroma Dash in Top Mini Row (cooldown-only, sweeping veil, finish flash)
     const dashSlot = document.getElementById("slot-dash");
-    const dashCost = Math.max(12, Math.round(24 * costFactor));
     const dashOnCd = p.dashCd > 0;
     const dashCdEl = document.getElementById("skill-dash-cd")!;
     const dashVeil = document.getElementById("skill-dash-veil");
@@ -1572,8 +1585,9 @@ export class HudUI {
     dashCdEl.classList.toggle("hidden", !dashOnCd);
     dashSlot?.classList.toggle("on-cd", dashOnCd);
     if (dashCostEl) {
-      dashCostEl.textContent = `${dashCost}`;
-      dashCostEl.classList.toggle("is-insufficient", stVal < dashCost || p.exhausted);
+      dashCostEl.textContent = "";
+      dashCostEl.classList.add("hidden");
+      dashCostEl.classList.remove("is-insufficient");
     }
     if (dashVeil) {
       const ratio = dashOnCd ? Math.min(1, p.dashCd / Math.max(0.4, cdef.baseStats.dashCooldown)) : 0;
@@ -2009,7 +2023,7 @@ export class HudUI {
     const p = this.game.player;
     const eq = this.game.inv.equipment;
 
-    const avatarSig = `${p.classId}|${p.gender ?? "male"}|${eq.helmet?.defId ?? ""}:${eq.helmet?.enhanceLevel ?? 0}|${eq.armor?.defId ?? ""}:${eq.armor?.enhanceLevel ?? 0}|${eq.boots?.defId ?? ""}:${eq.boots?.enhanceLevel ?? 0}|${eq.weapon?.defId ?? ""}:${eq.weapon?.enhanceLevel ?? 0}|${eq.accessory?.defId ?? ""}:${eq.accessory?.enhanceLevel ?? 0}|${p.downed ? 1 : 0}`;
+    const avatarSig = `${p.classId}|${p.gender ?? "male"}|${eq.helmet?.defId ?? ""}:${eq.helmet?.enhanceLevel ?? 0}|${eq.armor?.defId ?? ""}:${eq.armor?.enhanceLevel ?? 0}|${eq.weapon?.defId ?? ""}:${eq.weapon?.enhanceLevel ?? 0}|${eq.accessory?.defId ?? ""}:${eq.accessory?.enhanceLevel ?? 0}|${p.downed ? 1 : 0}`;
     if (avatarSig !== this.lastAvatarSig) {
       this.lastAvatarSig = avatarSig;
       const avatarCv = document.getElementById("hud-hero-avatar") as HTMLCanvasElement | null;

@@ -268,9 +268,9 @@ export const QUESTS: QuestDef[] = [
     giverNpcId: "npc_blacksmith",
     summary: "Khai thác 2 mỏ quặng bất kỳ bên ngoài cổng Thị Trấn giúp Thợ Rèn Kael nhen lửa bệ Ma Trận.",
     dialogueStart:
-      "Này tân binh! Đừng vội ra đấu trường tay trắng. Hãy đập giúp ta 2 mỏ quặng gần cổng Tây, ta sẽ tặng đôi Giày Tân Binh và phôi sắt mở đường!",
+      "Này tân binh! Đừng vội ra đấu trường thiếu trang bị. Hãy đập giúp ta 2 mỏ quặng gần cổng Tây, ta sẽ tặng chiếc Nhẫn Đồng Cổ và phôi sắt mở đường!",
     dialogueActive: "Mỏ quặng sắt lấp lánh ngay ngoài cổng Tây & Bắc Thị Trấn. Đánh vỡ 2 mỏ là đủ.",
-    dialogueComplete: "Tốt lắm! Đôi giày da này giúp ngươi lướt né nhẹ chân hơn hẳn ngoài cánh đồng đấy.",
+    dialogueComplete: "Tốt lắm! Chiếc Nhẫn Đồng Cổ này giúp ngươi gia tăng tốc độ và sát thương ngoài cánh đồng đấy.",
     objectives: [
       { id: "k_ores", kind: "mine_resource", required: 2, label: "Khai thác 2 mỏ khoáng sản" },
     ],
@@ -278,7 +278,7 @@ export const QUESTS: QuestDef[] = [
       gold: 80,
       xp: 90,
       items: [
-        { defId: "bts_starter", qty: 1 },
+        { defId: "rng_copper", qty: 1 },
         { defId: "mat_iron_ore", qty: 3 },
       ],
     },
@@ -405,7 +405,7 @@ export const QUESTS: QuestDef[] = [
     dialogueStart:
       "Đoàn thám hiểm của ta đánh rơi một lô báu vật dưới Hầm Mỏ Hổ Phách. Hãy hạ 5 Bọ Giáp Hổ Phách và mở 1 Rương Kho Báu để thu hồi hàng hóa!",
     dialogueActive: "Xuống Hầm Mỏ Hổ Phách (Tây Nam) hạ 5 Bọ Giáp Hổ Phách & giải phong ấn 1 Rương Kho Báu.",
-    dialogueComplete: "Gia tài thương hội đã được cứu! Đôi Giày Bước Hổ Phách & Bột Thất Sắc này xứng đáng thuộc về ngươi!",
+    dialogueComplete: "Gia tài thương hội đã được cứu! Chiếc Nhẫn Tâm Hổ Phách & Bột Thất Sắc này xứng đáng thuộc về ngươi!",
     objectives: [
       { id: "m_btl", kind: "kill_enemy", targetId: "amber_beetle", required: 5, label: "Hạ Bọ Giáp Hổ Phách" },
       { id: "m_chs", kind: "open_chest", required: 1, label: "Mở 1 Rương Kho Báu" },
@@ -414,7 +414,7 @@ export const QUESTS: QuestDef[] = [
       gold: 340,
       xp: 390,
       items: [
-        { defId: "bts_amber_treads", qty: 1 },
+        { defId: "rng_amber_heart", qty: 1 },
         { defId: "mat_pigment_chroma", qty: 1 },
       ],
     },

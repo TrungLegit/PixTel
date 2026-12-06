@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-06",
-  "latestVersion": "PIXTEL v4.3.5",
-  "totalEntries": 122,
+  "latestVersion": "PIXTEL v4.3.6",
+  "totalEntries": 123,
   "versions": [
     {
       "versionGroup": "v4.3",
-      "count": 8,
+      "count": 9,
       "latestDate": "2026-12-06"
     },
     {
@@ -112,6 +112,131 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-06-pixtel-v4-3-6-gon-hud-mobile-phong-co-op-que",
+      "rawTimestamp": "2026-12-06 18:45",
+      "date": "2026-12-06",
+      "time": "18:45",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot (Antigravity)",
+      "title": "PIXTEL v4.3.6: Gọn HUD Mobile (Phòng Co-op/Quest), Xóa Vòng Thể Lực, 4 Ô Trang Bị + Potions, Tái Cân Bằng 5 Class & Chiêu `[E]` Kiểu LMHT/Tốc Chiến",
+      "commitOrBranch": "`main` (nối tiếp `d22cbd7`, push dưới tên `chu0n6-iot`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.3.6` — Mobile HUD De-Clutter, Cooldown-Only Dash, 4-Slot Streamlined Gear, 5-Class Overhaul & LoL-Style `[E]` Skills",
+      "version": "PIXTEL v4.3.6",
+      "versionGroup": "v4.3",
+      "highlights": [
+        "**Xóa vòng tròn xanh lá thể lực & đi chậm kiệt sức (`src/game.ts`, `src/systems/combat.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`):**",
+        "Gỡ bỏ hoàn toàn `_drawStaminaWheel()` cạnh nhân vật, bỏ trừ thể lực khi chạy, bỏ hệ số chậm rùa `exhaustSlow = 0.84` (`player.exhausted = false` vĩnh viễn) và làm mượt thả diều (`chargeSlow = 0.82`).",
+        "Chuyển Lướt `[Space]` (`performDash`) sang hoàn toàn dựa trên hồi chiêu (`dashCooldown`: `0.95s–1.30s` theo Class), ẩn nút `#touch-btn-sprint` và thanh `.st-bar` trên Mobile, nâng cấp thuốc **Tốc Hành** (`pot_stamina_minor` / `pot_stamina` / `pot_wind_surge`) thành hồi ngay `dashCd = 0` và rút ngắn hồi chiêu `[E]` (`1.0s–2.0s`).",
+        "**Chống che màn hình trên điện thoại khi tạo phòng Co-op & nhận Quest (`src/ui/HUD.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/MobileTouchUI.ts`):**",
+        "Tự động thu gọn `#hud-party-box` và `.quest-tracker` trên mọi màn hình Mobile/Touch (chạm header hoặc nút gọn để mở khi cần), chuyển `#hud-objective-guide` thành dải 1 dòng (`28px`) trên cùng chính giữa, tự ẩn `#hud-tutorial-banner` khi đang trong phòng Co-op, dời báo điểm tiềm năng `+N★` vào `#hud-level-pill` thay cho `#hud-stat-pts-btn`, thu `#touch-btn-ptt` thành nút tròn icon `44×44` và làm gọn `#modal-coop`.",
+        "**Rút gọn trang bị còn đúng 4 ô (`Vũ Khí`, `Mũ`, `Giáp`, `Nhẫn`) + Potions (`src/data/types.ts`, `src/data/equipments.ts`, `src/data/rangerItems.ts`, `src/data/exoticItems.ts`, `src/data/hiddenItems.ts`, `src/data/items.ts`, `src/data/lootTables.ts`, `src/data/gacha.ts`, `src/data/recipes.ts`, `src/data/quests.ts`, `src/ui/InventoryModal.ts`, `src/ui/HeroProfileModal.ts`, `src/systems/saveSystem.ts`, `src/graphics/pixelfxHeroModels.ts`, `supabase/functions/pixtel-api/itemCatalog.ts`):**",
+        "Gỡ bỏ slot `\"boots\"` khỏi `EQUIP_SLOTS` và xóa 7 đôi giày thường khỏi catalog, shop `MERCHANT_STOCK`, loot table, gacha, lò rèn và thưởng nhiệm vụ; chuyển 3 giày Exotic/Boss (`exo_boots_blink_treads`, `exo_boots_quake_stompers`, `hid_boss_null_treads`) sang slot `accessory` (`Nhẫn`) để bảo toàn toàn bộ build endgame; tinh giản Paper-Doll trong `InventoryModal.ts` và `HeroProfileModal.ts` còn 4 ô rõ ràng (`Vũ Khí`, `Mũ`, `Giáp`, `Nhẫn`); migration save cũ tự loại bỏ ô `boots` an toàn không lỗi; đồng bộ đủ **194 vật phẩm** sang Wiki & Supabase Edge `itemCatalog.ts`.",
+        "**Tái cân bằng lớn 5 Class + trang bị sẵn vũ khí khởi đầu đặc trưng (`src/data/classes.ts`, `src/systems/attackSpeed.ts`, `src/systems/inventorySystem.ts`):**",
+        "Cân chỉnh toàn diện HP / ATK / DEF / SPD / CRIT / CritMult / AtkCD / SkillCD / DashCD cho cả 5 Class (`prism_knight`, `chroma_mage`, `bit_rogue`, `pixel_tinker`, `chroma_ranger`) và đồng bộ `HERO_ATTACK_CADENCE_PROFILES`.",
+        "`resetStarterKit(classId)` tự động trang bị ngay vũ khí đặc trưng mới (`Kiếm Khiên Khởi Nguyên`, `Trượng Tinh Thể Khởi Nguyên`, `Song Đao Ảnh Tốc`, `Pháo Hạt Khởi Nguyên`, `Cung Gió Tinh Linh`) cùng `3× Bình Máu Nhỏ`, `2× Thuốc Tốc Hành`, `1× Dược Lực Khởi Nguyên`.",
+        "**Chiêu `[E]` định hướng, chọn vùng & Hit & Run kiểu Liên Minh Huyền Thoại / Tốc Chiến (`src/data/weaponSkills.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/MobileTouchUI.ts`):**",
+        "Phân loại targeting (`line`, `zone`, `cone`, `dash_strike`, `self_dash`) cho toàn bộ 41 kỹ năng vũ khí (`getWeaponSkillTargeting`), thêm `_resolveZoneTarget` cho chiêu chọn vùng chuẩn xác theo con trỏ chuột (PC) hoặc vòng ngắm kéo-thả (Mobile), và vẽ vòng ngắm trực quan dưới chân/mặt đất (`_drawSkillAimIndicator`).",
+        "Nâng cấp bộ `[E]` khởi đầu & đại diện: **Kỵ Sĩ** (`ws_shield_bash`: húc khiên định hướng + tạo khiên + tia lăng kính), **Pháp Sư** (`ws_arcane_nova` & zone: đặt vòng tinh thể theo tọa độ ngắm + hút tâm + trói + tăng tốc thả diều), **Sát Thủ** (`ws_shadow_step`: lướt chém Hit & Run + để lại dấu ấn nổ trễ + tăng tốc `28%`), **Kỹ Sư** (`ws_pulse_grenade` / `ws_compile_turret`: ném bom EMP / thả trụ chuẩn điểm ngắm + nhảy bật kiểu Ziggs khi ném sát chân để thoát thân), **Xạ Thủ** (giữ trọn bộ skillshot & bật nhảy linh hoạt).",
+        "Nút `[E]` trên Mobile (`MobileTouchUI.ts`) hỗ trợ **chạm nhanh Smart-Cast** lẫn **giữ & kéo ngắm hướng/vùng kiểu Tốc Chiến** (kéo lên góc trên-phải `> 110px` để hủy chiêu)."
+      ],
+      "bullets": [
+        {
+          "text": "**Xóa vòng tròn xanh lá thể lực & đi chậm kiệt sức (`src/game.ts`, `src/systems/combat.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Gỡ bỏ hoàn toàn `_drawStaminaWheel()` cạnh nhân vật, bỏ trừ thể lực khi chạy, bỏ hệ số chậm rùa `exhaustSlow = 0.84` (`player.exhausted = false` vĩnh viễn) và làm mượt thả diều (`chargeSlow = 0.82`).",
+          "depth": 1
+        },
+        {
+          "text": "Chuyển Lướt `[Space]` (`performDash`) sang hoàn toàn dựa trên hồi chiêu (`dashCooldown`: `0.95s–1.30s` theo Class), ẩn nút `#touch-btn-sprint` và thanh `.st-bar` trên Mobile, nâng cấp thuốc **Tốc Hành** (`pot_stamina_minor` / `pot_stamina` / `pot_wind_surge`) thành hồi ngay `dashCd = 0` và rút ngắn hồi chiêu `[E]` (`1.0s–2.0s`).",
+          "depth": 1
+        },
+        {
+          "text": "**Chống che màn hình trên điện thoại khi tạo phòng Co-op & nhận Quest (`src/ui/HUD.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/MobileTouchUI.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tự động thu gọn `#hud-party-box` và `.quest-tracker` trên mọi màn hình Mobile/Touch (chạm header hoặc nút gọn để mở khi cần), chuyển `#hud-objective-guide` thành dải 1 dòng (`28px`) trên cùng chính giữa, tự ẩn `#hud-tutorial-banner` khi đang trong phòng Co-op, dời báo điểm tiềm năng `+N★` vào `#hud-level-pill` thay cho `#hud-stat-pts-btn`, thu `#touch-btn-ptt` thành nút tròn icon `44×44` và làm gọn `#modal-coop`.",
+          "depth": 1
+        },
+        {
+          "text": "**Rút gọn trang bị còn đúng 4 ô (`Vũ Khí`, `Mũ`, `Giáp`, `Nhẫn`) + Potions (`src/data/types.ts`, `src/data/equipments.ts`, `src/data/rangerItems.ts`, `src/data/exoticItems.ts`, `src/data/hiddenItems.ts`, `src/data/items.ts`, `src/data/lootTables.ts`, `src/data/gacha.ts`, `src/data/recipes.ts`, `src/data/quests.ts`, `src/ui/InventoryModal.ts`, `src/ui/HeroProfileModal.ts`, `src/systems/saveSystem.ts`, `src/graphics/pixelfxHeroModels.ts`, `supabase/functions/pixtel-api/itemCatalog.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Gỡ bỏ slot `\"boots\"` khỏi `EQUIP_SLOTS` và xóa 7 đôi giày thường khỏi catalog, shop `MERCHANT_STOCK`, loot table, gacha, lò rèn và thưởng nhiệm vụ; chuyển 3 giày Exotic/Boss (`exo_boots_blink_treads`, `exo_boots_quake_stompers`, `hid_boss_null_treads`) sang slot `accessory` (`Nhẫn`) để bảo toàn toàn bộ build endgame; tinh giản Paper-Doll trong `InventoryModal.ts` và `HeroProfileModal.ts` còn 4 ô rõ ràng (`Vũ Khí`, `Mũ`, `Giáp`, `Nhẫn`); migration save cũ tự loại bỏ ô `boots` an toàn không lỗi; đồng bộ đủ **194 vật phẩm** sang Wiki & Supabase Edge `itemCatalog.ts`.",
+          "depth": 1
+        },
+        {
+          "text": "**Tái cân bằng lớn 5 Class + trang bị sẵn vũ khí khởi đầu đặc trưng (`src/data/classes.ts`, `src/systems/attackSpeed.ts`, `src/systems/inventorySystem.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Cân chỉnh toàn diện HP / ATK / DEF / SPD / CRIT / CritMult / AtkCD / SkillCD / DashCD cho cả 5 Class (`prism_knight`, `chroma_mage`, `bit_rogue`, `pixel_tinker`, `chroma_ranger`) và đồng bộ `HERO_ATTACK_CADENCE_PROFILES`.",
+          "depth": 1
+        },
+        {
+          "text": "`resetStarterKit(classId)` tự động trang bị ngay vũ khí đặc trưng mới (`Kiếm Khiên Khởi Nguyên`, `Trượng Tinh Thể Khởi Nguyên`, `Song Đao Ảnh Tốc`, `Pháo Hạt Khởi Nguyên`, `Cung Gió Tinh Linh`) cùng `3× Bình Máu Nhỏ`, `2× Thuốc Tốc Hành`, `1× Dược Lực Khởi Nguyên`.",
+          "depth": 1
+        },
+        {
+          "text": "**Chiêu `[E]` định hướng, chọn vùng & Hit & Run kiểu Liên Minh Huyền Thoại / Tốc Chiến (`src/data/weaponSkills.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/MobileTouchUI.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Phân loại targeting (`line`, `zone`, `cone`, `dash_strike`, `self_dash`) cho toàn bộ 41 kỹ năng vũ khí (`getWeaponSkillTargeting`), thêm `_resolveZoneTarget` cho chiêu chọn vùng chuẩn xác theo con trỏ chuột (PC) hoặc vòng ngắm kéo-thả (Mobile), và vẽ vòng ngắm trực quan dưới chân/mặt đất (`_drawSkillAimIndicator`).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp bộ `[E]` khởi đầu & đại diện: **Kỵ Sĩ** (`ws_shield_bash`: húc khiên định hướng + tạo khiên + tia lăng kính), **Pháp Sư** (`ws_arcane_nova` & zone: đặt vòng tinh thể theo tọa độ ngắm + hút tâm + trói + tăng tốc thả diều), **Sát Thủ** (`ws_shadow_step`: lướt chém Hit & Run + để lại dấu ấn nổ trễ + tăng tốc `28%`), **Kỹ Sư** (`ws_pulse_grenade` / `ws_compile_turret`: ném bom EMP / thả trụ chuẩn điểm ngắm + nhảy bật kiểu Ziggs khi ném sát chân để thoát thân), **Xạ Thủ** (giữ trọn bộ skillshot & bật nhảy linh hoạt).",
+          "depth": 1
+        },
+        {
+          "text": "Nút `[E]` trên Mobile (`MobileTouchUI.ts`) hỗ trợ **chạm nhanh Smart-Cast** lẫn **giữ & kéo ngắm hướng/vùng kiểu Tốc Chiến** (kéo lên góc trên-phải `> 110px` để hủy chiêu).",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/types.ts",
+        "src/data/classes.ts",
+        "src/systems/attackSpeed.ts",
+        "src/data/equipments.ts",
+        "src/data/rangerItems.ts",
+        "src/data/exoticItems.ts",
+        "src/data/hiddenItems.ts",
+        "src/data/items.ts",
+        "src/data/lootTables.ts",
+        "src/data/gacha.ts",
+        "src/data/recipes.ts",
+        "src/data/quests.ts",
+        "src/data/weaponSkills.ts",
+        "src/systems/combat.ts",
+        "src/systems/inventorySystem.ts",
+        "src/systems/saveSystem.ts",
+        "src/graphics/pixelfxHeroModels.ts",
+        "src/graphics/itemIcons.ts",
+        "src/ui/ItemReviewTooltip.ts",
+        "src/ui/InventoryModal.ts",
+        "src/ui/HeroProfileModal.ts",
+        "src/ui/HUD.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/ui/hudPreGameRedesign.css",
+        "src/game.ts",
+        "server/coopServer.ts",
+        "supabase/functions/pixtel-api/itemCatalog.ts",
+        "public/data/*",
+        "tests/*",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/data/types.ts`, `src/data/classes.ts`, `src/systems/attackSpeed.ts`, `src/data/equipments.ts`, `src/data/rangerItems.ts`, `src/data/exoticItems.ts`, `src/data/hiddenItems.ts`, `src/data/items.ts`, `src/data/lootTables.ts`, `src/data/gacha.ts`, `src/data/recipes.ts`, `src/data/quests.ts`, `src/data/weaponSkills.ts`, `src/systems/combat.ts`, `src/systems/inventorySystem.ts`, `src/systems/saveSystem.ts`, `src/graphics/pixelfxHeroModels.ts`, `src/graphics/itemIcons.ts`, `src/ui/ItemReviewTooltip.ts`, `src/ui/InventoryModal.ts`, `src/ui/HeroProfileModal.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/game.ts`, `server/coopServer.ts`, `supabase/functions/pixtel-api/itemCatalog.ts`, `public/data/*`, `tests/*` (+ **Suite 47**), `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run export:map-drops`, `npm run build:wiki` (`194` items, `1244` drop rows, `0` gaps), `npm run typecheck`, `npm test` (**135/135 suites PASS**, bao gồm **Suite 47** mới), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict`, và Project Brain `compact/lint/digest`.",
+      "handoff": "Các bản lưu cũ (V2/V3) có trang bị ô `boots` sẽ tự động được làm sạch an toàn khi nạp game mà không mất vật phẩm trong túi/rương hay lỗi crash. Nếu sau này redeploy Supabase Edge Function `pixtel-api`, `supabase/functions/pixtel-api/itemCatalog.ts` đã được đồng bộ sẵn `194` vật phẩm.",
+      "nextSteps": ""
+    },
     {
       "id": "2026-12-06-toi-uu-menu-tam-dung-esc-mo-bang-thong-tin-n",
       "rawTimestamp": "2026-12-06 18:30",

@@ -1,6 +1,16 @@
 import type { CanonicalElement, WeaponSkillId } from "./types";
 import { ITEMS } from "./items";
 
+export type SkillTargetKind = "line" | "zone" | "dash_strike" | "cone" | "self_dash";
+
+export interface SkillTargetingSpec {
+  kind: SkillTargetKind;
+  range: number;
+  radius?: number;
+  width?: number;
+  coneHalfAngle?: number;
+}
+
 export interface WeaponSkillDef {
   id: WeaponSkillId;
   name: string;
@@ -11,6 +21,7 @@ export interface WeaponSkillDef {
   element: CanonicalElement;
   accent: string;
   staminaCost?: number;
+  targeting?: SkillTargetingSpec;
 }
 
 /**
@@ -22,13 +33,14 @@ export const WEAPON_SKILLS: Record<WeaponSkillId, WeaponSkillDef> = {
   // === PRISM KNIGHT WEAPONS ===
   ws_shield_bash: {
     id: "ws_shield_bash",
-    name: "Khiên Phản Đòn",
-    shortDesc: "Giơ Khiên Lăng Kính 1s & phản tia ánh sáng",
-    detailDesc: "Dựng khiên đỡ đòn 1.0s (Just-Parry 0.25s đầu hồi 50% CD & bắn tia 2.6×) kèm xung kích cận chiến.",
+    name: "Xung Kích Khiên Lăng Kính",
+    shortDesc: "[Định hướng] Lao khiên mở giao tranh & phóng tia Lăng Kính",
+    detailDesc: "Lao khiên định hướng 72px đập choáng & phá Giáp Trắng trên đường đi, dựng hộ thuẫn 1.0s kèm tia Lăng Kính xuyên tuyến!",
     iconKey: "skill_knight_e",
-    cooldown: 5.0,
+    cooldown: 4.5,
     element: "prism",
     accent: "#5ef2ff",
+    targeting: { kind: "dash_strike", range: 115, width: 22 },
   },
   ws_gale_slash: {
     id: "ws_gale_slash",
@@ -154,13 +166,14 @@ export const WEAPON_SKILLS: Record<WeaponSkillId, WeaponSkillDef> = {
   // === CHROMA MAGE WEAPONS ===
   ws_arcane_nova: {
     id: "ws_arcane_nova",
-    name: "Sóng Nguyên Tố",
-    shortDesc: "Nổ vòng sóng ma thuật đẩy lùi quái xung quanh",
-    detailDesc: "Giải phóng vòng xung kích 58px quanh Pháp Sư, đẩy lùi quái áp sát & gắn ấn Nguyên Tố hiện tại.",
+    name: "Tinh Trận Bùng Nổ",
+    shortDesc: "[Chọn vùng] Kéo gom, trói chân & kích nổ tại điểm ngắm",
+    detailDesc: "Chọn vùng tối đa 135px: triệu hồi trận đồ tinh thể kéo gom, trói chân 0.85s, nổ 1.85× sát thương Nguyên Tố & +20% tốc chạy lùi kite!",
     iconKey: "skill_mage_e",
     cooldown: 4.6,
     element: "chroma",
     accent: "#66ccff",
+    targeting: { kind: "zone", range: 135, radius: 56 },
   },
   ws_thorn_bloom: {
     id: "ws_thorn_bloom",
@@ -246,13 +259,14 @@ export const WEAPON_SKILLS: Record<WeaponSkillId, WeaponSkillDef> = {
   // === BIT ROGUE WEAPONS ===
   ws_shadow_step: {
     id: "ws_shadow_step",
-    name: "Bước Bóng Tối",
-    shortDesc: "Lướt nhanh xuyên kẻ địch kèm nhát chém chí mạng",
-    detailDesc: "Lướt tốc biến 0.18s (bất tử thoáng) chém xuyên mục tiêu trên đường đi với +30% tỉ lệ Chí Mạng.",
+    name: "Ảnh Kích Hồi Đao",
+    shortDesc: "[Hit & Run] Lướt chém định hướng, gieo ấn nổ & tăng tốc rút lui",
+    detailDesc: "Lướt tốc biến định hướng 105px (bất tử thoáng) chém xuyên (+30% Crit), gieo Dấu Ấn Bóng Tối nổ trễ 0.65× & +28% tốc chạy 1.6s!",
     iconKey: "skill_rogue_e",
-    cooldown: 4.2,
+    cooldown: 3.8,
     element: "wind",
-    accent: "#66eeff",
+    accent: "#ff4488",
+    targeting: { kind: "dash_strike", range: 105, width: 20 },
   },
   ws_gale_daggers: {
     id: "ws_gale_daggers",
@@ -348,13 +362,14 @@ export const WEAPON_SKILLS: Record<WeaponSkillId, WeaponSkillDef> = {
   // === PIXEL TINKER WEAPONS ===
   ws_pulse_grenade: {
     id: "ws_pulse_grenade",
-    name: "Lựu Đạn Xung Nhịp",
-    shortDesc: "Ném lựu đạn điện từ nổ choáng & phá giáp",
-    detailDesc: "Bắn lựu đạn nổ 48px tại hướng ngắm (1.95× sát thương Lôi, đẩy lùi & làm choáng nhẹ quái thường).",
+    name: "Bom Xung Nhịp EMP",
+    shortDesc: "[Chọn vùng] Ném bom EMP tại điểm ngắm & nhảy lùi nếu nổ gần",
+    detailDesc: "Chọn vùng tối đa 135px: kích nổ bom EMP 52px gây 1.95× Lôi + choáng nhẹ & đẩy lùi; nếu ném gần chân sẽ bật nhảy Hit & Run thoát áp sát!",
     iconKey: "ws_rocket_salvo",
-    cooldown: 4.8,
+    cooldown: 4.4,
     element: "volt",
     accent: "#ffe044",
+    targeting: { kind: "zone", range: 135, radius: 52 },
   },
   ws_arc_shotgun: {
     id: "ws_arc_shotgun",
@@ -634,4 +649,60 @@ export function getWeaponSkillId(defId?: string): WeaponSkillId | null {
 export function getWeaponSkillForItem(defId?: string): WeaponSkillDef | null {
   const id = getWeaponSkillId(defId);
   return id ? WEAPON_SKILLS[id] : null;
+}
+
+const ZONE_SKILL_SPECS: Partial<Record<WeaponSkillId, SkillTargetingSpec>> = {
+  ws_arcane_nova: { kind: "zone", range: 135, radius: 56 },
+  ws_blizzard_spire: { kind: "zone", range: 135, radius: 56 },
+  ws_thorn_bloom: { kind: "zone", range: 130, radius: 48 },
+  ws_chroma_vortex: { kind: "zone", range: 140, radius: 56 },
+  ws_nebula_collapse: { kind: "zone", range: 145, radius: 58 },
+  ws_blackhole_singularity: { kind: "zone", range: 145, radius: 66 },
+  ws_starfall_barrage: { kind: "zone", range: 145, radius: 50 },
+  ws_solar_flare: { kind: "zone", range: 140, radius: 52 },
+  ws_compile_turret: { kind: "zone", range: 125, radius: 36 },
+  ws_tesla_pylon: { kind: "zone", range: 125, radius: 40 },
+  ws_pulse_grenade: { kind: "zone", range: 135, radius: 52 },
+  ws_napalm_mortar: { kind: "zone", range: 145, radius: 52 },
+  ws_orbital_strike: { kind: "zone", range: 150, radius: 58 },
+  ws_tri_prism_cascade: { kind: "zone", range: 135, radius: 56 },
+  ws_chrono_minefield: { kind: "zone", range: 120, radius: 44 },
+  ws_volley_rain: { kind: "zone", range: 145, radius: 52 },
+};
+
+const DASH_SKILL_SPECS: Partial<Record<WeaponSkillId, SkillTargetingSpec>> = {
+  ws_shield_bash: { kind: "dash_strike", range: 115, width: 22 },
+  ws_prism_judgment: { kind: "dash_strike", range: 145, width: 22 },
+  ws_shadow_step: { kind: "dash_strike", range: 105, width: 20 },
+  ws_frame_skip: { kind: "dash_strike", range: 105, width: 20 },
+  ws_halberd_impale: { kind: "dash_strike", range: 115, width: 18 },
+  ws_void_sever: { kind: "dash_strike", range: 105, width: 20 },
+  ws_sakura_iaido: { kind: "dash_strike", range: 105, width: 20 },
+  ws_quantum_cross: { kind: "dash_strike", range: 105, width: 22 },
+  ws_eclipse_ambush: { kind: "dash_strike", range: 105, width: 20 },
+  ws_venom_flurry: { kind: "dash_strike", range: 86, width: 24 },
+  ws_quickstep_shot: { kind: "line", range: 150, width: 14 },
+};
+
+const CONE_SKILL_SPECS: Partial<Record<WeaponSkillId, SkillTargetingSpec>> = {
+  ws_warden_cleave: { kind: "cone", range: 64, coneHalfAngle: 0.95 },
+  ws_tectonic_slam: { kind: "zone", range: 72, radius: 70 },
+  ws_crimson_reap: { kind: "cone", range: 70, coneHalfAngle: 1.15 },
+  ws_reaper_hook: { kind: "cone", range: 66, coneHalfAngle: 1.05 },
+  ws_gale_daggers: { kind: "cone", range: 120, coneHalfAngle: 0.55 },
+  ws_arc_shotgun: { kind: "cone", range: 115, coneHalfAngle: 0.52 },
+  ws_seven_prism_arc: { kind: "cone", range: 135, coneHalfAngle: 0.42 },
+  ws_phoenix_sweep: { kind: "cone", range: 135, coneHalfAngle: 0.4 },
+};
+
+/** Returns LoL-style aiming indicator metadata (zone circle / dash arrow / skillshot lane / cone) for any [E] skill. */
+export function getWeaponSkillTargeting(wsId?: WeaponSkillId | string | null): SkillTargetingSpec {
+  if (!wsId) return { kind: "line", range: 120, width: 16 };
+  const id = wsId as WeaponSkillId;
+  const def = WEAPON_SKILLS[id];
+  if (def?.targeting) return def.targeting;
+  if (ZONE_SKILL_SPECS[id]) return ZONE_SKILL_SPECS[id]!;
+  if (DASH_SKILL_SPECS[id]) return DASH_SKILL_SPECS[id]!;
+  if (CONE_SKILL_SPECS[id]) return CONE_SKILL_SPECS[id]!;
+  return { kind: "line", range: 145, width: 16 };
 }

@@ -113,6 +113,8 @@ export interface CombatContext {
   }) => boolean;
   isCoopGuest?: boolean;
   coopPartySize?: number;
+  skillTargetX?: number;
+  skillTargetY?: number;
   suppressOptimisticHitText?: boolean;
   coopTargets?: ReadonlyArray<{
     id: string;
@@ -1660,6 +1662,53 @@ export class CombatSystem {
     }
   }
 
+  /** Resolves LoL-style ground-targeted (x, y) clamped within cast range (uses cursor/reticle coords when provided). */
+  private _resolveZoneTarget(
+    ctx: CombatContext,
+    ang: number,
+    maxRange: number,
+    fallbackDist: number
+  ): { x: number; y: number } {
+    const { player } = ctx;
+    if (
+      typeof ctx.skillTargetX === "number" &&
+      typeof ctx.skillTargetY === "number" &&
+      Number.isFinite(ctx.skillTargetX) &&
+      Number.isFinite(ctx.skillTargetY)
+    ) {
+      const dx = ctx.skillTargetX - player.x;
+      const dy = ctx.skillTargetY - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= maxRange) {
+        return { x: ctx.skillTargetX, y: ctx.skillTargetY };
+      }
+      const scale = maxRange / (dist || 1);
+      return { x: player.x + dx * scale, y: player.y + dy * scale };
+    }
+    // Smart-cast fallback: lock onto nearest enemy roughly along aim angle within maxRange
+    let bestEnemy: EnemyEntity | null = null;
+    let bestDist = maxRange;
+    for (const e of ctx.spawner.enemies) {
+      if (e.hp <= 0) continue;
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
+      const d = Math.hypot(dx, dy);
+      if (d > bestDist) continue;
+      let diff = Math.atan2(dy, dx) - ang;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) <= 0.65) {
+        bestDist = d;
+        bestEnemy = e;
+      }
+    }
+    if (bestEnemy) return { x: bestEnemy.x, y: bestEnemy.y };
+    return {
+      x: player.x + Math.cos(ang) * Math.min(maxRange, fallbackDist),
+      y: player.y + Math.sin(ang) * Math.min(maxRange, fallbackDist),
+    };
+  }
+
   private _executeWeaponSkill(
     ctx: CombatContext,
     wsId: string,
@@ -1673,9 +1722,21 @@ export class CombatSystem {
     switch (wsId) {
       case "ws_shield_bash":
       case "ws_prism_judgment": {
-        player.shieldTime = wsId === "ws_prism_judgment" ? 0.8 : 0.85;
-        this._startAttackAnim(player, "beam", 0.36, ang);
+        player.shieldTime = wsId === "ws_prism_judgment" ? 1.0 : 1.0;
+        this._startAttackAnim(player, "beam", 0.34, ang);
         sfx.playBlock();
+        // LoL Vanguard Engage: directional shield lunge slamming enemies along path + prism wave!
+        player.dashing = 0.14;
+        player.invuln = Math.max(player.invuln, 0.24);
+        player.dashVx = Math.cos(ang) * 285;
+        player.dashVy = Math.sin(ang) * 285;
+        vfx.spawnPooled("dash-knight", {
+          x: player.x,
+          y: player.y - 9,
+          angle: ang,
+          layer: "back",
+          scale: 0.92,
+        });
         vfx.spawnLive("pixtel/shield-slam", {
           x: player.x,
           y: player.y,
@@ -1691,7 +1752,16 @@ export class CombatSystem {
           priority: 5,
           maxLife: 0.58,
         });
-        this.firePrismBeam(ctx, ang, wsId === "ws_prism_judgment" ? 1.95 : 1.75, elem);
+        // Impact bash along lunge corridor (high poise break + micro-stun on regular mobs)
+        const slamX = player.x + Math.cos(ang) * 44;
+        const slamY = player.y + Math.sin(ang) * 44;
+        for (const e of [...ctx.spawner.enemies]) {
+          const d = Math.hypot(e.x - slamX, e.y - slamY);
+          if (d <= 36 + e.radius) {
+            if (!e.isBoss) e.stunTime = Math.max(e.stunTime, 0.45);
+          }
+        }
+        this.firePrismBeam(ctx, ang, wsId === "ws_prism_judgment" ? 2.0 : 1.75, elem);
         return;
       }
       case "ws_gale_slash":
@@ -1829,6 +1899,26 @@ export class CombatSystem {
             priority: 4,
           }
         );
+        if (wsId === "ws_shadow_step") {
+          player.speedBuffTime = Math.max(player.speedBuffTime, 1.6);
+          player.speedBuffPct = Math.max(player.speedBuffPct, 0.28);
+          const markX = player.x + Math.cos(ang) * 52;
+          const markY = player.y + Math.sin(ang) * 52;
+          ctx.hazards.push({
+            uid: nextEntityUid(),
+            owner: "player",
+            kind: "afterimage",
+            x: markX,
+            y: markY,
+            radius: 40,
+            delay: 0.38,
+            age: 0,
+            maxLife: 0.56,
+            tickTimer: 0,
+            damage: Math.max(6, Math.round(player.atk * 0.65)),
+            triggered: false,
+          });
+        }
         if (wsId === "ws_sakura_iaido") {
           player.stamina = Math.min(player.maxStamina, player.stamina + 12);
         }
@@ -1837,9 +1927,9 @@ export class CombatSystem {
           player.x,
           player.y,
           ang,
-          wsId === "ws_halberd_impale" ? 115 : 96,
-          18,
-          wsId === "ws_void_sever" ? 2.25 : 2.0,
+          wsId === "ws_halberd_impale" ? 115 : 105,
+          20,
+          wsId === "ws_void_sever" ? 2.25 : 1.95,
           ELEMENT_HIT_PRESET[elem],
           elem,
           1.9
@@ -1961,11 +2051,12 @@ export class CombatSystem {
       }
       case "ws_arcane_nova":
       case "ws_blizzard_spire": {
-        this._startAttackAnim(player, wsId === "ws_blizzard_spire" ? "orb_levitate" : "staff_whirl", 0.38, ang);
+        this._startAttackAnim(player, wsId === "ws_blizzard_spire" ? "orb_levitate" : "staff_whirl", 0.36, ang);
         sfx.playMagic(1);
         const isIce = wsId === "ws_blizzard_spire";
-        const cx = isIce ? player.x + Math.cos(ang) * 52 : player.x;
-        const cy = isIce ? player.y + Math.sin(ang) * 52 : player.y;
+        const tgt = this._resolveZoneTarget(ctx, ang, 135, 68);
+        const cx = tgt.x;
+        const cy = tgt.y;
         vfx.spawnLive("pixtel/arcane-burst", {
           x: cx,
           y: cy,
@@ -1978,13 +2069,22 @@ export class CombatSystem {
         });
         if (isIce) {
           vfx.spawnPooled("ice-shatter", { x: cx, y: cy - 4, scale: 0.95 });
+        } else {
+          // LoL Zone Control Mage: gentle inward pull + brief root + kite speed burst!
+          this._pullEnemiesAround(ctx, cx, cy, 60, 14);
+          player.speedBuffTime = Math.max(player.speedBuffTime, 1.2);
+          player.speedBuffPct = Math.max(player.speedBuffPct, 0.2);
         }
         for (const e of [...ctx.spawner.enemies]) {
           const d = Math.hypot(e.x - cx, e.y - cy);
           if (d <= 58 + e.radius) {
-            const { dmg, crit } = this._rollDamage(ctx, 1.7, 8, true, e);
-            if (isIce) e.slowTime = Math.max(e.slowTime, 3.2);
-            this.damageEnemy(ctx, e, dmg, crit, isIce ? "hit-ice" : "hit-gold", elem, (e.x - cx) / (d || 1), (e.y - cy) / (d || 1), 1.4);
+            const { dmg, crit } = this._rollDamage(ctx, isIce ? 1.75 : 1.85, 8, true, e);
+            if (isIce) {
+              e.slowTime = Math.max(e.slowTime, 3.2);
+            } else if (!e.isBoss) {
+              e.rootTime = Math.max(e.rootTime, 0.85);
+            }
+            this.damageEnemy(ctx, e, dmg, crit, isIce ? "hit-ice" : "hit-gold", elem, (e.x - cx) / (d || 1), (e.y - cy) / (d || 1), 1.45);
           }
         }
         if (isIce) {
@@ -2013,8 +2113,9 @@ export class CombatSystem {
       case "ws_thorn_bloom": {
         this._startAttackAnim(player, "cast_heavy", 0.34, ang);
         sfx.playMagic(2);
-        const tx = player.x + Math.cos(ang) * 56;
-        const ty = player.y + Math.sin(ang) * 56;
+        const tgt = this._resolveZoneTarget(ctx, ang, 130, 62);
+        const tx = tgt.x;
+        const ty = tgt.y;
         vfx.spawnPooled("boss-thorns", { x: tx, y: ty, scale: 0.95 });
         vfx.spawnPooled("acid-splash", { x: tx, y: ty - 4, scale: 0.9 });
         for (const e of [...ctx.spawner.enemies]) {
@@ -2045,8 +2146,9 @@ export class CombatSystem {
       case "ws_blackhole_singularity": {
         this._startAttackAnim(player, "orb_levitate", 0.4, ang);
         vfx.spawnPooled("arcane-burst", { x: wpPos.x, y: wpPos.y + 6, scale: 0.58 });
-        const tx = player.x + Math.cos(ang) * 64;
-        const ty = player.y + Math.sin(ang) * 64;
+        const tgt = this._resolveZoneTarget(ctx, ang, 145, 72);
+        const tx = tgt.x;
+        const ty = tgt.y;
         sfx.playMagic(1);
         const rad = wsId === "ws_blackhole_singularity" ? 68 : 56;
         vfx.spawnLive("pixtel/chroma-vortex", {
@@ -2107,11 +2209,12 @@ export class CombatSystem {
         if (wsId === "ws_orbital_strike") {
           this.firePrismBeam(ctx, ang, 1.55, elem);
         }
+        const centerTgt = this._resolveZoneTarget(ctx, ang, 145, 76);
         for (let k = 0; k < count; k++) {
-          const dist = 48 + k * 28;
-          const mx = player.x + Math.cos(ang + (k - (count - 1) / 2) * 0.28) * dist;
-          const my = player.y + Math.sin(ang + (k - (count - 1) / 2) * 0.28) * dist;
-          const delay = 0.34 + k * 0.16;
+          const offsetScale = count === 1 ? 0 : (k - (count - 1) / 2) * 26;
+          const mx = centerTgt.x + Math.cos(ang + Math.PI / 2) * offsetScale;
+          const my = centerTgt.y + Math.sin(ang + Math.PI / 2) * offsetScale;
+          const delay = 0.32 + k * 0.14;
           vfx.spawnLive("pixtel/boss-telegraph", {
             x: mx,
             y: my,
@@ -2318,10 +2421,9 @@ export class CombatSystem {
       case "ws_tesla_pylon": {
         this._startAttackAnim(player, "cast_1", 0.28, ang);
         vfx.spawnPooled("forge-sparks", { x: wpPos.x, y: wpPos.y, scale: 0.72 });
-        const tx = player.x + Math.cos(ang) * 26;
-        const ty = player.y + Math.sin(ang) * 26;
-        const safeX = ctx.world.isBlocked(tx, ty, 6) ? player.x : tx;
-        const safeY = ctx.world.isBlocked(tx, ty, 6) ? player.y : ty;
+        const tgt = this._resolveZoneTarget(ctx, ang, 125, 48);
+        const safeX = ctx.world.isBlocked(tgt.x, tgt.y, 6) ? player.x : tgt.x;
+        const safeY = ctx.world.isBlocked(tgt.x, tgt.y, 6) ? player.y : tgt.y;
         if (ctx.turrets.length >= 2) {
           ctx.turrets.shift();
         }
@@ -2329,12 +2431,12 @@ export class CombatSystem {
           uid: nextEntityUid(),
           x: safeX,
           y: safeY,
-          hp: 85 + player.level * 10,
-          maxHp: 85 + player.level * 10,
+          hp: 90 + player.level * 12,
+          maxHp: 90 + player.level * 12,
           life: 0,
           maxLife: 18,
-          fireCd: 0.38,
-          overclockTime: wsId === "ws_tesla_pylon" ? 3.5 : 0,
+          fireCd: 0.25,
+          overclockTime: wsId === "ws_tesla_pylon" ? 4.0 : 2.5,
           angle: ang,
           hitFlash: 0,
         });
@@ -2345,27 +2447,52 @@ export class CombatSystem {
           priority: 4,
           maxLife: 0.85,
         });
+        // Impact shockwave when turret drops onto targeted zone!
+        for (const e of [...ctx.spawner.enemies]) {
+          const d = Math.hypot(e.x - safeX, e.y - safeY);
+          if (d <= 38 + e.radius) {
+            const { dmg, crit } = this._rollDamage(ctx, 1.15, 8, true, e);
+            this.damageEnemy(ctx, e, dmg, crit, "crit-gold", "volt", (e.x - safeX) / (d || 1), (e.y - safeY) / (d || 1), 1.3);
+          }
+        }
         if (wsId === "ws_tesla_pylon") {
           this._triggerChainLightning(ctx, safeX, safeY, 0.85, 3);
         }
         return;
       }
       case "ws_pulse_grenade": {
-        this._startAttackAnim(player, "recoil_barrage", 0.34, ang);
+        this._startAttackAnim(player, "recoil_barrage", 0.32, ang);
         sfx.playExplosion();
         ctx.addShake(2.8);
         vfx.spawnPooled("muzzle-fire", { x: wpPos.x, y: wpPos.y, angle: ang, scale: 1.05 });
-        const tx = player.x + Math.cos(ang) * 58;
-        const ty = player.y + Math.sin(ang) * 58;
-        vfx.spawnPooled("emp-blast", { x: tx, y: ty, scale: 0.95 });
+        const tgt = this._resolveZoneTarget(ctx, ang, 135, 68);
+        const tx = tgt.x;
+        const ty = tgt.y;
+        vfx.spawnPooled("emp-blast", { x: tx, y: ty, scale: 0.98 });
         vfx.spawnPooled("crit-gold", { x: tx, y: ty - 6, scale: 0.95 });
         for (const e of [...ctx.spawner.enemies]) {
           const d = Math.hypot(e.x - tx, e.y - ty);
-          if (d <= 50 + e.radius) {
-            const { dmg, crit } = this._rollDamage(ctx, 1.9, 10, true, e);
-            if (!e.isBoss) e.stunTime = Math.max(e.stunTime, 0.55);
+          if (d <= 52 + e.radius) {
+            const { dmg, crit } = this._rollDamage(ctx, 1.95, 10, true, e);
+            if (!e.isBoss) e.stunTime = Math.max(e.stunTime, 0.6);
             this.damageEnemy(ctx, e, dmg, crit, "crit-gold", "volt", (e.x - tx) / (d || 1), (e.y - ty) / (d || 1), 1.6);
           }
+        }
+        // LoL Ziggs Satchel Hop: casting near yourself launches Tinker backward for instant Hit & Run escape!
+        const selfDist = Math.hypot(tx - player.x, ty - player.y);
+        if (selfDist <= 56) {
+          const awayAng = selfDist > 4 ? Math.atan2(player.y - ty, player.x - tx) : ang + Math.PI;
+          player.dashing = 0.14;
+          player.invuln = Math.max(player.invuln, 0.22);
+          player.dashVx = Math.cos(awayAng) * 235;
+          player.dashVy = Math.sin(awayAng) * 235;
+          vfx.spawnPooled("dash-tinker", {
+            x: player.x,
+            y: player.y - 9,
+            angle: awayAng,
+            layer: "back",
+            scale: 0.86,
+          });
         }
         return;
       }
@@ -2483,8 +2610,9 @@ export class CombatSystem {
       case "ws_tri_prism_cascade": {
         this._startAttackAnim(player, "b1_astrolabe_cast", 0.4, ang);
         sfx.playMagic(1);
-        const tx = player.x + Math.cos(ang) * 56;
-        const ty = player.y + Math.sin(ang) * 56;
+        const tgt = this._resolveZoneTarget(ctx, ang, 135, 62);
+        const tx = tgt.x;
+        const ty = tgt.y;
         this._pullEnemiesAround(ctx, tx, ty, 62, 20);
         for (const e of [...ctx.spawner.enemies]) {
           if (Math.hypot(e.x - tx, e.y - ty) <= 60 + e.radius) {
@@ -3154,19 +3282,15 @@ export class CombatSystem {
     }
   }
 
-  /** Dash [Space] with Stamina cost, i-frames, Combo-Offset & Chroma Dodge window */
+  /** Dash [Space] — strictly cooldown-gated (no stamina wheel/drain), with i-frames, Combo-Offset & Chroma Dodge window */
   performDash(ctx: CombatContext, moveX: number, moveY: number) {
     const { player, vfx } = ctx;
-    const costFactor = Math.max(0.55, 1 + (player.staminaCostPct || 0) / 100);
-    const stamCost = Math.max(12, Math.round(24 * costFactor));
-
-    if (player.dashCd > 0 || player.stamina < stamCost || player.exhausted) return;
+    if (player.dashCd > 0) return;
     const cdef = getClassDef(player.classId);
     const huntDashMult = player.classId === "chroma_ranger" && (player.chromaticHuntTime ?? 0) > 0 ? 0.55 : 1.0;
-    player.dashCd = cdef.baseStats.dashCooldown * huntDashMult;
-    player.stamina = Math.max(0, player.stamina - stamCost);
-    player.staminaRegenDelay = 0.6;
-    if (player.stamina <= 0) player.exhausted = true;
+    const cdMult = Math.max(0.65, 1 + (player.skillCdPct || 0) / 200);
+    player.dashCd = Math.max(0.45, cdef.baseStats.dashCooldown * huntDashMult * cdMult);
+    player.exhausted = false;
 
     // Dash-Offset: preserve current combo chain across a tactical dodge!
     if (player.comboTimer > 0) {

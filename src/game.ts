@@ -3,6 +3,7 @@ import { getBossCutsceneId, type StoryCutsceneId } from "./data/cutscenes";
 import { ELEMENT_META, normalizeElement } from "./data/elements";
 import { ENEMIES } from "./data/enemies";
 import { STARTER_WEAPON_BY_CLASS } from "./data/equipments";
+import { getWeaponSkillForItem, getWeaponSkillTargeting } from "./data/weaponSkills";
 import { CONSUMABLE_GROUP_LABELS, ITEMS, RARITY_INFO, createItemInstance, getItemTier } from "./data/items";
 import {
   derivePlayerLuckRating,
@@ -347,6 +348,13 @@ export class PixTelOpenWorldGame {
     maxLife: number;
   }> = [];
   private dashEchoSampleTimer = 0;
+  skillAimPreview: { active: boolean; angle: number; targetX: number; targetY: number; canceled: boolean } = {
+    active: false,
+    angle: 0,
+    targetX: 0,
+    targetY: 0,
+    canceled: false,
+  };
   discoveredLore = new Set<string>();
   noticeBoardRead = false;
   unlockedHiddenItems = new Set<string>();
@@ -2234,11 +2242,58 @@ export class PixTelOpenWorldGame {
     }
   }
 
-  mobileSkillE(manualAngle?: number) {
+  getActiveSkillTargeting() {
+    const p = this.player;
+    if (!p) return getWeaponSkillTargeting(null);
+    const wpn = this.inv.getValidEquippedWeapon(p.classId);
+    const ws = this.inv.getActiveWeaponSkillDef(p.classId) ?? (wpn ? getWeaponSkillForItem(wpn.defId) : null);
+    return getWeaponSkillTargeting(ws?.id ?? null);
+  }
+
+  updateMobileSkillAim(dxNorm: number, dyNorm: number, canceled = false) {
+    if (!this.running || this.activeModal !== null || this.player.downed) {
+      this.skillAimPreview.active = false;
+      return;
+    }
+    const spec = this.getActiveSkillTargeting();
+    const mag = Math.min(1, Math.hypot(dxNorm, dyNorm));
+    const ang = mag > 0.08 ? Math.atan2(dyNorm, dxNorm) : this.player.aimAngle;
+    const dist = Math.max(24, spec.range * Math.max(0.28, mag));
+    this.skillAimPreview = {
+      active: true,
+      angle: ang,
+      targetX: this.player.x + Math.cos(ang) * dist,
+      targetY: this.player.y + Math.sin(ang) * dist,
+      canceled,
+    };
+    this.player.aimAngle = ang;
+  }
+
+  cancelMobileSkillAim() {
+    this.skillAimPreview.active = false;
+    this.skillAimPreview.canceled = false;
+  }
+
+  commitMobileSkillAim() {
+    const preview = this.skillAimPreview;
+    this.skillAimPreview = { active: false, angle: preview.angle, targetX: preview.targetX, targetY: preview.targetY, canceled: false };
+    if (preview.canceled) return;
+    if (preview.active) {
+      this.mobileSkillE(preview.angle, preview.targetX, preview.targetY);
+    } else {
+      this.mobileSkillE();
+    }
+  }
+
+  mobileSkillE(manualAngle?: number, targetX?: number, targetY?: number) {
     if (!this.running || this.activeModal !== null || this.player.downed) return;
     this._applySmartAim(manualAngle);
     const prevCd = this.player.skillCd;
-    this.combat.performSkillE(this._makeCombatContext());
+    const tgt =
+      typeof targetX === "number" && typeof targetY === "number"
+        ? { x: targetX, y: targetY }
+        : undefined;
+    this.combat.performSkillE(this._makeCombatContext(tgt));
     if (this.player.skillCd > prevCd) {
       this._broadcastHeroFx("skill");
       this._advanceTutorial("skill_e");
@@ -5239,11 +5294,13 @@ export class PixTelOpenWorldGame {
         });
       }
       if (spec.staminaPct && spec.staminaPct > 0) {
-        this.player.stamina = Math.min(
-          this.player.maxStamina,
-          this.player.stamina + Math.round(this.player.maxStamina * spec.staminaPct)
-        );
+        this.player.stamina = this.player.maxStamina;
         this.player.exhausted = false;
+        this.player.dashCd = 0;
+        if (spec.group === "stamina") {
+          const trim = spec.staminaPct >= 1.0 ? 2.0 : 1.0;
+          this.player.skillCd = Math.max(0, this.player.skillCd - trim);
+        }
       }
       if (spec.speedPct && spec.durationSec) {
         this.player.speedBuffTime = Math.max(this.player.speedBuffTime, spec.durationSec);
@@ -6466,7 +6523,7 @@ export class PixTelOpenWorldGame {
     return true;
   }
 
-  private _makeCombatContext(): CombatContext {
+  private _makeCombatContext(skillTarget?: { x: number; y: number }): CombatContext {
     const isGuest = this.coop.isConnected && !this.coop.isHost;
     const coopPartySize = this.getSameMapPartySize();
     const coopTargets =
@@ -6506,6 +6563,8 @@ export class PixTelOpenWorldGame {
       onRequestAuthoritativeLoot: (req) => this._requestAuthoritativeLoot(req),
       isCoopGuest: isGuest,
       coopPartySize,
+      skillTargetX: skillTarget?.x,
+      skillTargetY: skillTarget?.y,
       suppressOptimisticHitText: isGuest,
       coopTargets,
       onCoopEnemyDirectStrike: (strike) => {
@@ -6856,29 +6915,15 @@ export class PixTelOpenWorldGame {
       }
     }
 
+    // Zero stamina drain & zero turtle-walk exhaustion: sprinting/moving is always crisp; Dash [Space] uses clean cooldown only!
+    p.exhausted = false;
     const wantSprint =
       (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || this.touchSprint) &&
       moving &&
-      !p.exhausted &&
       p.dashing <= 0;
-    p.sprinting = wantSprint && p.stamina > 0;
-
-    if (p.sprinting) {
-      p.stamina = Math.max(0, p.stamina - 28 * dt);
-      p.staminaRegenDelay = 0.55;
-      if (p.stamina <= 0) {
-        p.exhausted = true;
-        p.sprinting = false;
-      }
-    } else if (p.charging) {
-      p.staminaRegenDelay = 0.4;
-    } else {
-      if (p.staminaRegenDelay > 0) {
-        p.staminaRegenDelay -= dt;
-      } else if (p.stamina < p.maxStamina) {
-        p.stamina = Math.min(p.maxStamina, p.stamina + 34 * dt);
-        if (p.exhausted && p.stamina >= 35) p.exhausted = false;
-      }
+    p.sprinting = wantSprint;
+    if (p.stamina < p.maxStamina) {
+      p.stamina = Math.min(p.maxStamina, p.stamina + 48 * dt);
     }
 
     for (let i = this.dashEchoes.length - 1; i >= 0; i--) {
@@ -6918,8 +6963,8 @@ export class PixTelOpenWorldGame {
       const huntMult = (p.chromaticHuntTime ?? 0) > 0 ? 1.24 : 1.0;
       const comboKiteMult =
         p.classId === "chroma_ranger" ? 1 + Math.min(0.12, (p.precisionCombo ?? 0) * 0.02) : 1.0;
-      const exhaustSlow = p.exhausted ? 0.84 : 1.0;
-      let chargeSlow = p.charging && p.chargeTime > 0.18 ? 0.65 : 1.0;
+      const exhaustSlow = 1.0;
+      let chargeSlow = p.charging && p.chargeTime > 0.18 ? 0.82 : 1.0;
       if (p.classId === "chroma_ranger" && (p.charging || p.attackAnimTime > 0)) {
         const eqWpn = this.inv.getValidEquippedWeapon(p.classId);
         const rSpec = eqWpn ? getRangerWeaponSpec(ITEMS[eqWpn.defId]) : null;
@@ -8711,8 +8756,8 @@ export class PixTelOpenWorldGame {
     // 7b. Co-op v4.1 World Overlays: Party-Scaled Activity Arenas, Shared Loot Parcels, Tactical Pings & Emote Bubbles
     this._drawCoopWorldOverlays(ctx, camX, camY);
 
-    // 8. Crisp World-Space Pixel Stamina Wheel
-    this._drawStaminaWheel(ctx, Math.round(this.player.x - camX) + 14, Math.round(this.player.y - camY) - 10);
+    // 8. LoL / Wild Rift World-Space Skill Aim Indicator (Stamina Wheel permanently removed!)
+    this._drawSkillAimIndicator(ctx, camX, camY);
 
     // 9. Crisp Pixel Crosshair (PC) OR Smart Auto-Aim Target Lock Bracket (Mobile!)
     if (this.running && this.activeModal === null) {
@@ -8788,24 +8833,110 @@ export class PixTelOpenWorldGame {
     }
   }
 
-  private _drawStaminaWheel(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  /** Draws crisp LoL-style directional skillshot / ground-zone indicator while aiming [E] on Mobile drag or PC Shift-aim. */
+  private _drawSkillAimIndicator(ctx: CanvasRenderingContext2D, camX: number, camY: number) {
+    if (!this.running || this.activeModal !== null || this.player.downed) return;
     const p = this.player;
-    if (p.stamina >= p.maxStamina - 0.5 && !p.exhausted) return;
+    const pcAimPreview = !this.mobileMode && (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")) && p.skillCd <= 0;
+    const active = this.skillAimPreview.active || pcAimPreview;
+    if (!active) return;
 
-    const filled = Math.ceil((p.stamina / p.maxStamina) * STAMINA_RING_PTS.length);
-    const col = p.exhausted
-      ? (Math.floor(this.time * 12) & 1) ? "#ff3355" : "#ff8866"
-      : p.stamina < 30
-        ? "#ffaa22"
-        : "#44ee88";
+    const spec = this.getActiveSkillTargeting();
+    const wpn = this.inv.getValidEquippedWeapon(p.classId);
+    const ws = this.inv.getActiveWeaponSkillDef(p.classId) ?? (wpn ? getWeaponSkillForItem(wpn.defId) : null);
+    const canceled = this.skillAimPreview.active && this.skillAimPreview.canceled;
+    const accent = canceled ? "#ff4466" : (ws?.accent ?? "#5ef2ff");
 
-    for (let i = 0; i < STAMINA_RING_PTS.length; i++) {
-      const [ox, oy] = STAMINA_RING_PTS[i];
-      ctx.fillStyle = "#0e0c18";
-      ctx.fillRect(cx + ox - 1, cy + oy - 1, 4, 4);
-      ctx.fillStyle = i < filled ? col : "#2d3240";
-      ctx.fillRect(cx + ox, cy + oy, 2, 2);
+    const psx = Math.round(p.x - camX);
+    const psy = Math.round(p.y - camY);
+
+    let ang = p.aimAngle;
+    let tx = p.x + Math.cos(ang) * Math.min(spec.range, 72);
+    let ty = p.y + Math.sin(ang) * Math.min(spec.range, 72);
+    if (this.skillAimPreview.active) {
+      ang = this.skillAimPreview.angle;
+      tx = this.skillAimPreview.targetX;
+      ty = this.skillAimPreview.targetY;
+    } else if (pcAimPreview) {
+      const wm = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
+      const dx = wm.x - p.x;
+      const dy = wm.y - p.y;
+      const d = Math.hypot(dx, dy);
+      ang = d > 1 ? Math.atan2(dy, dx) : p.aimAngle;
+      const clamped = Math.min(spec.range, d);
+      tx = p.x + Math.cos(ang) * clamped;
+      ty = p.y + Math.sin(ang) * clamped;
     }
+
+    ctx.save();
+    if (spec.kind === "zone") {
+      // Max cast range ring around hero
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(psx, psy, spec.range, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Target zone circle at aimed spot
+      const tsx = Math.round(tx - camX);
+      const tsy = Math.round(ty - camY);
+      const rad = spec.radius ?? 48;
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(tsx, tsy, rad, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(tsx, tsy, rad, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Center crosshair pip
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(tsx - 3, tsy, 7, 1);
+      ctx.fillRect(tsx, tsy - 3, 1, 7);
+    } else if (spec.kind === "cone") {
+      const half = spec.coneHalfAngle ?? 0.55;
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(psx, psy);
+      ctx.arc(psx, psy, spec.range, ang - half, ang + half);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else {
+      // Directional skillshot lane / dash-strike arrow
+      const len = spec.range;
+      const halfW = (spec.width ?? 16) * 0.5;
+      ctx.translate(psx, psy);
+      ctx.rotate(ang);
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = accent;
+      ctx.fillRect(6, -halfW, len - 14, halfW * 2);
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(6, -halfW, len - 14, halfW * 2);
+      // Crisp arrowhead
+      ctx.beginPath();
+      ctx.moveTo(len, 0);
+      ctx.lineTo(len - 10, -halfW - 3);
+      ctx.lineTo(len - 10, halfW + 3);
+      ctx.closePath();
+      ctx.fillStyle = accent;
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   private _drawCoopWorldOverlays(ctx: CanvasRenderingContext2D, camX: number, camY: number) {
@@ -9195,7 +9326,8 @@ export class PixTelOpenWorldGame {
         this.interactNearest();
       } else if (e.code === "KeyE") {
         const prevCd = this.player.skillCd;
-        this.combat.performSkillE(this._makeCombatContext());
+        const worldTarget = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
+        this.combat.performSkillE(this._makeCombatContext(worldTarget));
         if (this.player.skillCd > prevCd) {
           this._broadcastHeroFx("skill");
           this._advanceTutorial("skill_e");
@@ -9292,7 +9424,8 @@ export class PixTelOpenWorldGame {
         }
       } else if (ev.button === 2) {
         const prevCd = this.player.skillCd;
-        this.combat.performSkillE(this._makeCombatContext());
+        const worldTarget = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
+        this.combat.performSkillE(this._makeCombatContext(worldTarget));
         if (this.player.skillCd > prevCd) {
           this._broadcastHeroFx("skill");
           this._advanceTutorial("skill_e");

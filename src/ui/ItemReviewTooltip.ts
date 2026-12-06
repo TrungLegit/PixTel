@@ -445,10 +445,8 @@ export class ItemReviewTooltip {
         dollFeatures.push("Thay đổi Mũ nhân vật");
       } else if (def.slot === "armor") {
         dollFeatures.push("Thay đổi Giáp thân");
-      } else if (def.slot === "boots") {
-        dollFeatures.push("Giày bước chạy 2-frame");
       } else if (def.slot === "accessory") {
-        dollFeatures.push("Vật thể quỹ đạo bay quanh");
+        dollFeatures.push("Nhẫn quang phổ bay quanh");
       }
 
       let infuseNote = "";

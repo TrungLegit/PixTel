@@ -142,11 +142,10 @@ export const RARITY_INFO: Record<
 };
 
 export const SLOT_LABELS: Record<EquipSlot, string> = {
-  helmet: "Mũ",
-  armor: "Áo Giáp",
   weapon: "Vũ Khí",
-  boots: "Giày",
-  accessory: "Phụ Kiện",
+  helmet: "Mũ",
+  armor: "Giáp",
+  accessory: "Nhẫn",
 };
 
 /** 4 nhóm bình thuốc thông minh cho phím nhanh [1]..[4] */
@@ -159,7 +158,7 @@ export const CONSUMABLE_HOTKEY_GROUPS: readonly ConsumableGroup[] = [
 
 export const CONSUMABLE_GROUP_LABELS: Record<ConsumableGroup, { label: string; color: string }> = {
   hp: { label: "Máu", color: "#ff5577" },
-  stamina: { label: "Thể Lực", color: "#44ee88" },
+  stamina: { label: "Tốc Hành", color: "#44ee88" },
   power: { label: "Cường Công", color: "#ffee44" },
   aegis: { label: "Hộ Thuẫn", color: "#5ef2ff" },
 };
@@ -271,7 +270,7 @@ export const ITEMS: Record<string, ItemDef> = {
 
   pot_stamina_minor: {
     id: "pot_stamina_minor",
-    name: "Nước Khoáng Bạc Hà",
+    name: "Thuốc Tốc Hành Bạc Hà",
     category: "consumable",
     rarity: "common",
     tier: 1,
@@ -280,15 +279,15 @@ export const ITEMS: Record<string, ItemDef> = {
     spriteKey: "pot_sta_t1",
     visualColor: "#28b866",
     accentColor: "#c8ffdf",
-    desc: "[T1] Hồi 60% Thể lực và +18% Tốc chạy trong 6s. Phím tắt [2].",
+    desc: "[T1] Làm mới hồi Lướt [Space] ngay lập tức và +22% Tốc chạy trong 6s. Phím tắt [2].",
     sellPrice: 8,
     buyPrice: 18,
     consumableKind: "stamina_elixir",
-    consumableSpec: { group: "stamina", staminaPct: 0.6, speedPct: 0.18, durationSec: 6 },
+    consumableSpec: { group: "stamina", staminaPct: 0.6, speedPct: 0.22, durationSec: 6 },
   },
   pot_stamina: {
     id: "pot_stamina",
-    name: "Tinh Chất Thể Lực",
+    name: "Tinh Chất Tốc Hành",
     category: "consumable",
     rarity: "uncommon",
     tier: 2,
@@ -297,11 +296,11 @@ export const ITEMS: Record<string, ItemDef> = {
     spriteKey: "pot_sta_t2",
     visualColor: "#44ee88",
     accentColor: "#c8ffdf",
-    desc: "[T2] Hồi 100% Thể lực và +28% Tốc chạy trong 8s. Phím tắt [2].",
+    desc: "[T2] Làm mới hồi Lướt [Space], giảm 1.5s hồi [E] & +30% Tốc chạy trong 8s. Phím tắt [2].",
     sellPrice: 16,
     buyPrice: 35,
     consumableKind: "stamina_elixir",
-    consumableSpec: { group: "stamina", staminaPct: 1.0, speedPct: 0.28, durationSec: 8 },
+    consumableSpec: { group: "stamina", staminaPct: 1.0, speedPct: 0.3, durationSec: 8 },
   },
   pot_wind_surge: {
     id: "pot_wind_surge",
@@ -314,7 +313,7 @@ export const ITEMS: Record<string, ItemDef> = {
     spriteKey: "pot_sta_t4",
     visualColor: "#28c8d9",
     accentColor: "#ffffff",
-    desc: "[T4] Hồi 100% Thể lực, +42% Tốc chạy 12s & +20% Nộ Tuyệt Kỹ [Q]!",
+    desc: "[T4] Làm mới Lướt + giảm 2.5s hồi [E], +42% Tốc chạy 12s & +20% Nộ [Q]!",
     sellPrice: 40,
     buyPrice: 88,
     consumableKind: "stamina_elixir",
@@ -1437,7 +1436,7 @@ ITEMS.rename_ticket = {
   consumableKind: "rename_ticket",
 };
 
-/** Kho hàng của Thương Nhân Mira (gồm tiêu thụ T1-T4, vũ khí T1-T2 các class & 8 loại Bột Sắc Tố) */
+/** Kho hàng gọn gàng của Thương Nhân Mira (Potions + Vũ khí/Mũ/Giáp/Nhẫn + Bột Sắc Tố) */
 export const MERCHANT_STOCK = [
   "pot_hp_small",
   "pot_hp",
@@ -1458,8 +1457,12 @@ export const MERCHANT_STOCK = [
   "wpn_volt_blaster",
   "wpn_emerald_recurve",
   "wpn_scout_light_crossbow",
+  "hlm_starter",
+  "arm_cloth",
+  "rng_copper",
   "hlm_ranger_hood",
   "arm_ranger_mantle",
+  "rng_breeze",
   "mat_pigment_red",
   "mat_pigment_cyan",
   "mat_pigment_green",
@@ -1468,11 +1471,6 @@ export const MERCHANT_STOCK = [
   "mat_pigment_quake",
   "mat_pigment_void",
   "mat_pigment_chroma",
-  "mat_iron_ore",
-  "mat_glitch_core",
-  "mat_quartz_shard",
-  "wp_vanguard_chipped",
-  "cs_mirage_vial",
 ];
 
 let uidSeq = 1;
@@ -1534,10 +1532,10 @@ export function getItemEffectiveStats(inst: ItemInstance): NormalizedEquipStats 
   let poiseBreakPct = b.poiseBreakPct ?? 0;
   let skillCdPct = b.skillCdPct ?? 0;
 
-  // +3 Breakthrough: Tempered Edge / Stride
+  // +3 Breakthrough: Tempered Edge / Ring Resonance
   if (lv >= 3) {
     if (def?.slot === "weapon") poiseBreakPct += 10;
-    if (def?.slot === "boots") maxStamina += 6;
+    if (def?.slot === "accessory") skillCdPct -= 3;
   }
 
   // +5 Breakthrough: 8-Element Chroma Socket Resonance!
@@ -1564,7 +1562,6 @@ export function getItemEffectiveStats(inst: ItemInstance): NormalizedEquipStats 
   // +7 Breakthrough: Enchanted Aura
   if (lv >= 7) {
     if (def?.slot === "weapon") staminaCostPct -= 15;
-    if (def?.slot === "boots") maxStamina += 15;
     if (def?.slot === "accessory") skillCdPct -= 10;
   }
   // +10 Breakthrough: Prismatic Awakening
@@ -1604,7 +1601,7 @@ export function getItemEffectiveStats(inst: ItemInstance): NormalizedEquipStats 
       (baseSpd > 0 ? Math.round(baseSpd * (1 + lv * 0.06)) : baseSpd) +
       infSpd +
       mSpd +
-      (def?.slot === "boots" && lv >= 5 ? 3 : 0),
+      (def?.slot === "accessory" && lv >= 5 ? 3 : 0),
     aspdPct: (b.aspdPct ?? 0) + mAspd,
     moveSpeedPct: b.moveSpeedPct ?? 0,
     crit: Math.round(baseCrit + infCrit + mCrit + (lv >= 5 ? 3 : 0) + (lv >= 8 ? 4 : 0) + (lv >= 10 ? 3 : 0)),
@@ -1637,8 +1634,8 @@ export function getItemMilestoneSummary(inst: ItemInstance): string[] {
     `${lv >= 3 ? "★" : "○"} [+3 Tôi Luyện]: ${
       def.slot === "weapon"
         ? "+10% Phá Giáp Trắng Boss"
-        : def.slot === "boots"
-          ? "+6 Thể Lực Tối Đa"
+        : def.slot === "accessory"
+          ? "-3% Hồi chiêu Kỹ năng"
           : "+15 HP & +2 DEF"
     }`
   );
@@ -1648,12 +1645,10 @@ export function getItemMilestoneSummary(inst: ItemInstance): string[] {
   notes.push(
     `${lv >= 7 ? "★" : "○"} [+7 Hào Quang]: ${
       def.slot === "weapon"
-        ? "-15% Thể lực Tụ Lực & Hào quang"
-        : def.slot === "boots"
-          ? "+15 Thể Lực Tối Đa"
-          : def.slot === "accessory"
-            ? "-10% Hồi chiêu Kỹ năng [E]"
-            : "Tăng cường kháng chấn"
+        ? "+Hào Quang Vũ Khí & Tụ Lực nhanh"
+        : def.slot === "accessory"
+          ? "-10% Hồi chiêu Kỹ năng [E]"
+          : "Tăng cường kháng chấn"
     }`
   );
   notes.push(

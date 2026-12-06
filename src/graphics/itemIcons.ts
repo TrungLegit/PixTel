@@ -373,7 +373,6 @@ function inferIconKind(def: ItemDef): ItemIconKind {
   if (def.category === "material") return "shard";
   if (def.slot === "helmet") return "helmet";
   if (def.slot === "armor") return "armor";
-  if (def.slot === "boots") return "boots";
   if (def.slot === "accessory") return "accessory";
   return "sword";
 }

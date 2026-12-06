@@ -32,8 +32,6 @@ const SLOT_EMPTY_SVG: Record<EquipSlot, string> = {
     `<rect x="3" y="2" width="3" height="3" fill="#705a40"/><rect x="10" y="2" width="3" height="3" fill="#705a40"/><rect x="4" y="4" width="8" height="9" fill="#8b7355"/><rect x="6" y="4" width="4" height="3" fill="#3a2c1e"/>`,
   weapon:
     `<rect x="10" y="2" width="3" height="3" fill="#9ea7b8"/><rect x="8" y="4" width="3" height="3" fill="#848d9e"/><rect x="6" y="6" width="3" height="3" fill="#70788a"/><rect x="3" y="8" width="5" height="2" fill="#a88c55"/>`,
-  boots:
-    `<rect x="3" y="3" width="4" height="7" fill="#705a40"/><rect x="9" y="3" width="4" height="7" fill="#705a40"/><rect x="3" y="10" width="5" height="3" fill="#8b7355"/><rect x="8" y="10" width="5" height="3" fill="#8b7355"/>`,
   accessory:
     `<rect x="5" y="2" width="6" height="2" fill="#8fa87e"/><rect x="6" y="3" width="4" height="2" fill="#52b870"/><rect x="3" y="5" width="3" height="6" fill="#8b7355"/><rect x="10" y="5" width="3" height="6" fill="#8b7355"/>`,
 };
@@ -66,7 +64,7 @@ export interface HeroProfileModalOptions {
 /**
  * Character Profile Modal opened by clicking the top-left HUD Avatar.
  * Displays hero identity + rename pencil action, stats, active clan/guild,
- * and currently equipped gear across all 5 equipment slots.
+ * and currently equipped gear across all 4 equipment slots.
  */
 export class HeroProfileModalUI {
   private readonly game: PixTelOpenWorldGame;

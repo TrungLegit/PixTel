@@ -2524,12 +2524,168 @@ body.is-mobile-touch.mobile-menu-open #hud-layer .hud-sys-btn {
   }
 }
 
-/* Landscape Mobile HUD Ergonomics: keep center & thumb zones 100% clear */
+/* Landscape & Portrait Mobile HUD Ergonomics: zero overlap for Rooms, Quests, and Touch Controls */
+body.is-mobile-touch #hud-layer .hud-bar-line:has(.st-bar),
+body.is-mobile-touch #hud-layer #hud-stat-pts-btn,
+body.is-mobile-touch #hud-layer .quest-tracker {
+  display: none !important;
+}
+
+#mobile-touch-layer #touch-btn-sprint {
+  display: none !important;
+}
+
+#mobile-touch-layer .touch-arc-btn.skill-btn.aiming {
+  border-color: #5ef2ff;
+  box-shadow:
+    inset 0 0 0 2px rgba(94, 242, 255, 0.7),
+    0 0 12px rgba(94, 242, 255, 0.55);
+}
+
+#mobile-touch-layer .touch-arc-btn.skill-btn.cancel-aim {
+  border-color: #ff4466;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 68, 102, 0.75),
+    0 0 12px rgba(255, 68, 102, 0.6);
+}
+
+@media (max-width: 960px), (max-height: 540px) {
+  #hud-layer .hud-bar-line:has(.st-bar),
+  #hud-layer #hud-stat-pts-btn,
+  #hud-layer .quest-tracker {
+    display: none !important;
+  }
+
+  #hud-layer .hud-top-left {
+    padding: 4px 6px;
+  }
+
+  #hud-layer .hud-avatar-frame {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+  }
+
+  #hud-layer #hud-hero-avatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  #hud-layer #hud-party-box {
+    padding: 3px 6px;
+    max-height: 112px;
+    overflow: hidden;
+  }
+
+  #hud-layer #hud-party-box.is-party-collapsed {
+    padding: 2px 6px;
+    max-height: 30px;
+  }
+
+  #hud-layer #hud-party-box .hud-party-hdr {
+    font-size: 12px;
+    gap: 4px;
+    margin-bottom: 2px;
+  }
+
+  #hud-layer #hud-party-box .hud-party-body {
+    max-height: 74px;
+    overflow-y: auto;
+  }
+
+  /* Hide tutorial banner whenever Co-op room is open so left column never hits joystick */
+  #hud-layer .hud-left-stack:has(#hud-party-box:not(.hidden)) #hud-tutorial-banner {
+    display: none !important;
+  }
+
+  /* Slim 1-line translucent top-center Quest Objective pill: never covers the playfield! */
+  #hud-layer #hud-objective-guide {
+    position: fixed;
+    top: max(6px, env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    right: auto;
+    bottom: auto;
+    width: auto;
+    max-width: min(210px, calc(100vw - 340px));
+    min-height: 28px;
+    height: 28px;
+    padding: 2px 10px;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    background: rgba(25, 15, 10, 0.84);
+    border: 1px solid #9f7036;
+    border-radius: 14px;
+    box-shadow: 0 2px 0 rgba(8, 5, 3, 0.65);
+    z-index: 24;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  #hud-layer #hud-objective-guide .og-kicker {
+    display: none;
+  }
+
+  #hud-layer #hud-objective-guide .og-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    font-size: 12px;
+  }
+
+  #hud-layer #hud-objective-guide #hud-guide-label {
+    max-width: 124px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Compact circular PTT mic pill tucked cleanly away from right-hand combat area */
+  #mobile-touch-layer .touch-ptt-pill {
+    right: 6px;
+    bottom: 140px;
+    min-width: 44px;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 7;
+  }
+
+  /* Compact Mobile Co-op Room Modal (#modal-coop) */
+  #modal-coop .modal-box {
+    width: min(760px, 95vw);
+    max-height: 92dvh;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  #modal-coop .modal-header {
+    padding-bottom: 6px;
+  }
+
+  #modal-coop #coop-body {
+    gap: 6px;
+  }
+
+  #modal-coop .coop-card {
+    padding: 8px 10px;
+  }
+}
+
 @media (min-width: 521px) {
   body.is-mobile-touch #hud-layer .hud-left-stack {
     top: max(6px, env(safe-area-inset-top));
     left: max(6px, env(safe-area-inset-left));
-    width: 168px;
+    width: 164px;
   }
 
   body.is-mobile-touch:not(.mobile-stats-expanded) #hud-layer .hud-top-left .hud-session-badge,
@@ -2549,65 +2705,52 @@ body.is-mobile-touch.mobile-menu-open #hud-layer .hud-sys-btn {
   body.is-mobile-touch #hud-layer .hud-top-right {
     top: max(6px, env(safe-area-inset-top));
     right: max(6px, env(safe-area-inset-right));
+    width: auto;
     flex-direction: row;
     align-items: flex-start;
     gap: 4px;
     max-width: none;
   }
 
-  body.is-mobile-touch #hud-layer #minimap-canvas {
-    width: 46px;
-    height: 46px;
+  body.is-mobile-touch #hud-layer .minimap-bezel {
+    width: 64px;
+    height: 64px;
+    padding: 4px;
   }
 
-  body.is-mobile-touch #hud-layer .minimap-tag {
+  body.is-mobile-touch #hud-layer #minimap-canvas {
+    width: 52px;
+    height: 52px;
+  }
+
+  body.is-mobile-touch #hud-layer .minimap-tag,
+  body.is-mobile-touch #hud-layer .minimap-dir {
     display: none;
   }
 
   body.is-mobile-touch #hud-layer .game-chat.collapsed,
   body.is-mobile-touch .game-chat.collapsed {
-    position: fixed;
-    top: max(6px, env(safe-area-inset-top));
-    bottom: auto;
-    left: 180px;
-    width: auto;
-    max-width: 82px;
-    z-index: 23;
+    display: none;
   }
 
-  body.is-mobile-touch #hud-layer #hud-objective-guide {
-    position: fixed;
-    top: max(6px, env(safe-area-inset-top));
-    bottom: auto;
-    left: 266px;
-    right: auto;
-    max-width: min(210px, calc(100vw - 526px));
-    max-height: 40px;
-    padding: 2px 6px;
-    z-index: 23;
+  body.is-mobile-touch #hud-layer .hud-boss-bar {
+    top: 38px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(276px, calc(100vw - 360px));
   }
 
-  body.is-mobile-touch #hud-party-box {
-    top: 50px;
-    left: 6px;
-    width: 168px;
-    max-width: 168px;
-    max-height: 68px;
-  }
-
-  body.is-mobile-touch #hud-layer .hud-boss-bar,
   body.is-mobile-touch #hud-layer #hud-tutorial-banner {
-    top: 50px;
-    left: 180px;
-    transform: none;
-    width: min(286px, calc(100vw - 440px));
+    max-height: 28px;
+    overflow: hidden;
+    padding: 3px 6px;
   }
 
   body.is-mobile-touch #hud-layer .toast-stack,
   body.is-mobile-touch #hud-layer .toast-stack.boss-up {
-    top: 122px;
-    left: 180px;
-    transform: none;
-    max-width: min(286px, calc(100vw - 440px));
+    top: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: min(260px, calc(100vw - 340px));
   }
 }

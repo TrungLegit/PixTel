@@ -58,13 +58,12 @@ export interface ConsumableSpec {
   cleanseSlow?: boolean;
 }
 
-export type EquipSlot = "weapon" | "helmet" | "armor" | "boots" | "accessory";
+export type EquipSlot = "weapon" | "helmet" | "armor" | "accessory";
 
 export const EQUIP_SLOTS: readonly EquipSlot[] = [
+  "weapon",
   "helmet",
   "armor",
-  "weapon",
-  "boots",
   "accessory",
 ];
 
@@ -97,7 +96,7 @@ export function getDungeonQuestCategory(
   if (def.category !== "equipment") return null;
   if (def.isCosmetic) return "cosmetics";
   if (def.slot === "weapon") return "weapons";
-  if (def.slot === "helmet" || def.slot === "armor" || def.slot === "boots") return "armors";
+  if (def.slot === "helmet" || def.slot === "armor") return "armors";
   if (def.slot === "accessory") return "rings";
   return "cosmetics";
 }

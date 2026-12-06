@@ -341,7 +341,6 @@ function makeBiomeCalibratedHarness(
     if (level >= 2 || isBossTarget) {
       equipDefId(inv, "hlm_meadow_crest", enh, classId);
       equipDefId(inv, "arm_meadow_mail", enh, classId);
-      equipDefId(inv, "bts_meadow_strider", enh, classId);
       equipDefId(inv, "rng_breeze", enh, classId);
     } else {
       equipDefId(inv, "rng_copper", 0, classId);
@@ -350,19 +349,16 @@ function makeBiomeCalibratedHarness(
     equipDefId(inv, resolveClassReward(classId, "quartz_weapon"), 1, classId);
     equipDefId(inv, "hlm_quartz_visor", 1, classId);
     equipDefId(inv, "arm_quartz_plate", 1, classId);
-    equipDefId(inv, "bts_quartz_greaves", 1, classId);
     equipDefId(inv, "rng_quartz_eye", 1, classId);
   } else if (biome === "amber") {
     equipDefId(inv, resolveClassReward(classId, "amber_weapon"), 2, classId);
     equipDefId(inv, "hlm_amber_crown", 2, classId);
     equipDefId(inv, "arm_amber_aegis", 2, classId);
-    equipDefId(inv, "bts_amber_treads", 2, classId);
     equipDefId(inv, "rng_amber_heart", 2, classId);
   } else {
     equipDefId(inv, resolveClassReward(classId, "ruins_weapon"), 2, classId);
     equipDefId(inv, "hlm_prism_halo", 2, classId);
     equipDefId(inv, "arm_prism_mantle", 2, classId);
-    equipDefId(inv, "bts_void_walkers", 2, classId);
     equipDefId(inv, "rng_spectrum", 2, classId);
   }
 

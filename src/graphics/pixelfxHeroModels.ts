@@ -220,7 +220,7 @@ type HeroGearShapeBySlot = {
   accessory: Extract<EquipVisualShape, "ring_orb" | "chip_orb" | "halo_orb">;
 };
 
-const HERO_GEAR_SHAPES: { [K in EquipSlot]: readonly HeroGearShapeBySlot[K][] } = {
+const HERO_GEAR_SHAPES: { [K in keyof HeroGearShapeBySlot]: readonly HeroGearShapeBySlot[K][] } = {
   weapon: [
     "blade",
     "greatsword",
@@ -264,7 +264,7 @@ export function resolveHeroGearShape(
   slot: "weapon",
   shape?: EquipVisualShape
 ): HeroGearShapeBySlot["weapon"] | undefined;
-export function resolveHeroGearShape<K extends EquipSlot>(
+export function resolveHeroGearShape<K extends keyof HeroGearShapeBySlot>(
   slot: K,
   shape?: EquipVisualShape
 ): HeroGearShapeBySlot[K] | undefined {
@@ -1250,13 +1250,12 @@ function buildLoadoutKey(
   const preset = CLASS_VISUAL_PRESETS[classId];
   const hDef = equipment.helmet ? ITEMS[equipment.helmet.defId] : undefined;
   const aDef = equipment.armor ? ITEMS[equipment.armor.defId] : undefined;
-  const bDef = equipment.boots ? ITEMS[equipment.boots.defId] : undefined;
   const accDef = equipment.accessory ? ITEMS[equipment.accessory.defId] : undefined;
   const wInst = equipment.weapon;
   const wDef = wInst ? ITEMS[wInst.defId] : undefined;
   const helmetShape = resolveHeroGearShape("helmet", hDef?.visualStyle?.shape);
   const armorShape = resolveHeroGearShape("armor", aDef?.visualStyle?.shape);
-  const bootsShape = resolveHeroGearShape("boots", bDef?.visualStyle?.shape);
+  const bootsShape = resolveHeroGearShape("boots", aDef?.tier && aDef.tier >= 5 ? "void_step" : aDef?.tier && aDef.tier >= 3 ? "greaves" : "strider");
   const accessoryShape = resolveHeroGearShape("accessory", accDef?.visualStyle?.shape);
 
   const isBareHanded = !wDef;
@@ -1340,8 +1339,8 @@ function buildLoadoutKey(
     ? rampFromHex(aDef.accentColor ?? aDef.visualColor ?? RARITY_INFO[aDef.rarity].color, "#0e0a1a", "#ffffff")
     : preset.cloakRamp;
 
-  const bootsRamp = bDef
-    ? rampFromHex(bDef.visualStyle?.primary ?? bDef.visualColor ?? RARITY_INFO[bDef.rarity].color)
+  const bootsRamp = aDef
+    ? rampFromHex(aDef.visualStyle?.primary ?? aDef.visualColor ?? RARITY_INFO[aDef.rarity].color)
     : NOVICE_BOOTS_RAMP;
   const armorAccent = aDef
     ? hex(aDef.accentColor ?? RARITY_INFO[aDef.rarity].color) >>> 0
@@ -1444,7 +1443,6 @@ function buildLoadoutKey(
     gender,
     hDef?.id ?? "nh",
     aDef?.id ?? "na",
-    bDef?.id ?? "nb",
     wDef?.id ?? "nw",
     elemTag,
     enhTag,
@@ -1866,10 +1864,10 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     }
   }
 
-  const bootsDef = equipment.boots ? ITEMS[equipment.boots.defId] : undefined;
+  const trailAccDef = equipment.accessory ? ITEMS[equipment.accessory.defId] : undefined;
   if (
-    bootsDef &&
-    (bootsDef.id === "hid_boss_null_treads" || bootsDef.id === "bts_void_walkers") &&
+    trailAccDef &&
+    (trailAccDef.id === "hid_boss_null_treads" || trailAccDef.id === "exo_boots_blink_treads") &&
     !hitFlash &&
     !bleached
   ) {
@@ -1877,9 +1875,9 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     const phase = Math.floor(time * 12) % 3;
     const bx = Math.round(x - facing * (4 + phase * 2) * drawScale);
     const by = Math.round(y - 2 * drawScale);
-    ctx.fillStyle = bootsDef.accentColor ?? "#5ef2ff";
+    ctx.fillStyle = trailAccDef.accentColor ?? "#5ef2ff";
     ctx.fillRect(bx, by, unit * 2, unit);
-    ctx.fillStyle = bootsDef.visualColor ?? "#ff9922";
+    ctx.fillStyle = trailAccDef.visualColor ?? "#ff9922";
     ctx.fillRect(bx - facing * unit * 2, by - unit, unit, unit);
   }
 
@@ -1900,35 +1898,30 @@ const SHOWCASE_EQUIP: Record<ClassId, Partial<Record<EquipSlot, ItemInstance>>> 
   prism_knight: {
     helmet: { uid: "sc_k_h", defId: "hlm_quartz_visor", qty: 1, enhanceLevel: 5 },
     armor: { uid: "sc_k_a", defId: "arm_quartz_plate", qty: 1, enhanceLevel: 5 },
-    boots: { uid: "sc_k_b", defId: "bts_quartz_greaves", qty: 1, enhanceLevel: 5 },
     weapon: { uid: "sc_k_w", defId: "wpn_prism_halberd", qty: 1, enhanceLevel: 6 },
     accessory: { uid: "sc_k_c", defId: "rng_quartz_eye", qty: 1, enhanceLevel: 5 },
   },
   chroma_mage: {
     helmet: { uid: "sc_m_h", defId: "hlm_meadow_crest", qty: 1, enhanceLevel: 5 },
     armor: { uid: "sc_m_a", defId: "arm_amber_aegis", qty: 1, enhanceLevel: 5 },
-    boots: { uid: "sc_m_b", defId: "bts_meadow_strider", qty: 1, enhanceLevel: 5 },
     weapon: { uid: "sc_m_w", defId: "wpn_chroma_scepter", qty: 1, enhanceLevel: 6 },
     accessory: { uid: "sc_m_c", defId: "acc_grimoire_arcane", qty: 1, enhanceLevel: 5 },
   },
   bit_rogue: {
     helmet: { uid: "sc_r_h", defId: "hlm_amber_crown", qty: 1, enhanceLevel: 5 },
     armor: { uid: "sc_r_a", defId: "arm_prism_mantle", qty: 1, enhanceLevel: 5 },
-    boots: { uid: "sc_r_b", defId: "bts_void_walkers", qty: 1, enhanceLevel: 5 },
     weapon: { uid: "sc_r_w", defId: "wpn_glitch_fangs", qty: 1, enhanceLevel: 6 },
     accessory: { uid: "sc_r_c", defId: "acc_wind_feather", qty: 1, enhanceLevel: 5 },
   },
   pixel_tinker: {
     helmet: { uid: "sc_t_h", defId: "hlm_meadow_crest", qty: 1, enhanceLevel: 5 },
     armor: { uid: "sc_t_a", defId: "arm_meadow_mail", qty: 1, enhanceLevel: 5 },
-    boots: { uid: "sc_t_b", defId: "bts_amber_treads", qty: 1, enhanceLevel: 5 },
     weapon: { uid: "sc_t_w", defId: "wpn_pulse_carbine", qty: 1, enhanceLevel: 6 },
     accessory: { uid: "sc_t_c", defId: "chp_overclock", qty: 1, enhanceLevel: 5 },
   },
   chroma_ranger: {
     helmet: { uid: "sc_rg_h", defId: "hlm_ranger_hood", qty: 1, enhanceLevel: 5 },
     armor: { uid: "sc_rg_a", defId: "arm_ranger_mantle", qty: 1, enhanceLevel: 5 },
-    boots: { uid: "sc_rg_b", defId: "bts_ranger_striders", qty: 1, enhanceLevel: 5 },
     weapon: { uid: "sc_rg_w", defId: "wpn_emerald_recurve", qty: 1, enhanceLevel: 6 },
     accessory: { uid: "sc_rg_c", defId: "chp_quiver_feather", qty: 1, enhanceLevel: 5 },
   },

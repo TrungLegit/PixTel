@@ -254,7 +254,7 @@ function runConsolidatedMigrationIntegration(results: string[]): void {
     assert.equal(game.inv.bag.length, 80);
     assert.equal(game.inv.bagCapacity, 80);
     assert.equal(game.inv.stash.length, 80);
-    assert.equal(Object.keys(game.inv.equipment).length, 5);
+    assert.equal(Object.keys(game.inv.equipment).length, 4);
 
     // 3. Stranded V3 invalid mapId relocates safely to Town with backup + rollback + re-migration
     const strandedInvalidRaw = JSON.stringify(createDangerousMapStrandedSaves().v3InvalidMap);

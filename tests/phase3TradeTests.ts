@@ -690,10 +690,10 @@ async function testDisconnectRecoveryTimeoutAndCrashRecovery() {
   const aliceId = randomUUID();
   const bobId = randomUUID();
   const sword = createItemInstance("wpn_meadow_edge", 1, 4);
-  const boots = createItemInstance("bts_starter", 1, 1);
+  const helm = createItemInstance("hlm_starter", 1, 1);
 
   store.setSave(aliceId, makeTestSave({ level: 6, gold: 800, bag: [sword] }), 1);
-  store.setSave(bobId, makeTestSave({ level: 6, gold: 300, bag: [boots] }), 1);
+  store.setSave(bobId, makeTestSave({ level: 6, gold: 300, bag: [helm] }), 1);
   presence.upsert(makePlayerContext(aliceId, "Alice", { level: 6 }));
   presence.upsert(makePlayerContext(bobId, "Bob", { level: 6 }));
 
@@ -703,7 +703,7 @@ async function testDisconnectRecoveryTimeoutAndCrashRecovery() {
   const { session: offerRev } = await service.setOffer({
     tradeId: inv.id,
     actorUserId: bobId,
-    items: [{ uid: boots.uid, qty: 1 }],
+    items: [{ uid: helm.uid, qty: 1 }],
     gold: 50,
   });
 
@@ -749,7 +749,7 @@ async function testDisconnectRecoveryTimeoutAndCrashRecovery() {
   assert.equal((await store.getSave(aliceId, 1))?.save.player.gold, 800);
   assert.equal((await store.getSave(aliceId, 1))?.save.bag[0]?.defId, "wpn_meadow_edge");
   assert.equal((await store.getSave(bobId, 1))?.save.player.gold, 300);
-  assert.equal((await store.getSave(bobId, 1))?.save.bag[0]?.defId, "bts_starter");
+  assert.equal((await store.getSave(bobId, 1))?.save.bag[0]?.defId, "hlm_starter");
 
   // Crash recovery simulation: simulate server crashing mid-completing/locked
   presence.upsert(makePlayerContext(bobId, "Bob", { level: 6, connected: true }));

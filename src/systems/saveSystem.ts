@@ -34,7 +34,7 @@ const MAX_TIMESTAMP_MS = 9_999_999_999_999;
 const SAFE_ID_PATTERN = /^[A-Za-z0-9:_-]{1,96}$/;
 const UNSAFE_RECORD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const VALID_CLASSES = new Set(CLASSES.map((entry) => entry.id));
-const VALID_SLOTS: readonly EquipSlot[] = ["weapon", "helmet", "armor", "boots", "accessory"];
+const VALID_SLOTS: readonly EquipSlot[] = ["weapon", "helmet", "armor", "accessory"];
 const VALID_ELEMENTS: readonly InfusableElement[] = [
   "fire",
   "ice",

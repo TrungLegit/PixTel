@@ -421,10 +421,18 @@ export class InventorySystem {
     }
   }
 
-  resetStarterKit(_classId: ClassId = "prism_knight") {
+  resetStarterKit(classId: ClassId = "prism_knight") {
     this.gold = 30;
     this.equipment = {};
-    this.bag = [createItemInstance("pot_hp", 2, 0)];
+    const starterWeaponId = STARTER_WEAPON_BY_CLASS[classId];
+    if (starterWeaponId && ITEMS[starterWeaponId]) {
+      this.equipment.weapon = createItemInstance(starterWeaponId, 1, 0);
+    }
+    this.bag = [
+      createItemInstance("pot_hp_small", 3, 0),
+      createItemInstance("pot_stamina_minor", 2, 0),
+      createItemInstance("pot_might_brew", 1, 0),
+    ];
     this.bagCapacity = BASE_BAG_SLOTS;
     this.backpackTier = 0;
     this.stash = [];

@@ -15,7 +15,7 @@ import { EXOTIC_ITEMS } from "../src/data/exoticItems";
 import { GACHA_BANNERS, GACHA_KEY_ITEMS, GACHA_KEY_RECIPES, SEASONAL_ITEMS } from "../src/data/gacha";
 import { HIDDEN_CRAFT_RECIPES, HIDDEN_ITEMS, rollBossHiddenDrops } from "../src/data/hiddenItems";
 import { ENEMY_DROP_TABLES, MAP_ENEMY_DROP_TABLES, rollEnemyDropTable } from "../src/data/lootTables";
-import { WEAPON_SKILLS, getWeaponSkillForItem } from "../src/data/weaponSkills";
+import { WEAPON_SKILLS, getWeaponSkillForItem, getWeaponSkillTargeting } from "../src/data/weaponSkills";
 import codixelEnemiesMeta from "../src/assets/codixel-enemies.json";
 import codixelIconsMeta from "../src/assets/codixel-icons.json";
 import { PAL, clearFrame, createFrame, createFx, posedStyled } from "../src/vfx/pixelfx/core/index.js";
@@ -50,7 +50,7 @@ import { QUESTS } from "../src/data/quests";
 import { TRIAL_SHRINES } from "../src/data/progression";
 import { FORGE_RECIPES } from "../src/data/recipes";
 import { BOSS_ARENAS, TILE_SIZE, TOWN_NOTICE_BOARD_POS, WAYPOINTS, WORLD_CAMPS, WORLD_RESOURCES } from "../src/data/worldConfig";
-import type { ActiveBossLock, ClassId, MapId, SaveDataV2 } from "../src/data/types";
+import { EQUIP_SLOTS, type ActiveBossLock, type ClassId, type MapId, type SaveDataV2 } from "../src/data/types";
 import { ColorRestorationSystem } from "../src/graphics/colorRestoration";
 import {
   getClassShowcaseEquipment,
@@ -1074,7 +1074,9 @@ runTest("Combat Rhythm: 3-Step Combos, Dash-Offset, Chroma Dodge & Just-Charge",
   assert.ok(h.player.dashComboPreserveTimer > 0, "Dash preserves combo timer");
 
   // Chroma Dodge (Perfect Dash) when enemy attacks during perfectDashWindow!
+  assert.equal(h.player.stamina, h.player.maxStamina, "Cooldown-only Dash does NOT drain stamina");
   h.player.skillCd = 4.0;
+  h.player.stamina = 60;
   const stamBefore = h.player.stamina;
   const odBefore = h.player.overdrive;
   const hpBefore = h.player.hp;
@@ -1628,16 +1630,18 @@ runTest("4-Class Kits, Beginner Tutorial Handbook & SaveDataV2 Persistence", () 
 // 7. HARDCORE RPG PROGRESSION: BARE-HANDS, CLASS LOCKS, MATRIX FORGE & SEALS
 // ============================================================================
 runTest("Hardcore RPG: Bare-Handed Start, Skill Gating, Class Locks, Matrix Forge, Stats & Boss Seals", () => {
-  // 1. Bare-handed starter kit verification
+  // 1. Signature starter weapon auto-equipped + starter potions verification
   const rawInv = new InventorySystem();
-  rawInv.resetStarterKit();
+  rawInv.resetStarterKit("prism_knight");
   assert.equal(rawInv.gold, 30, "Starter gold starts tight at 30G");
-  assert.equal(Object.keys(rawInv.equipment).length, 0, "Starts completely bare-handed with 0 equipped gear");
-  assert.equal(rawInv.countItem("pot_hp"), 2, "Starter bag includes 2 HP potions only");
+  assert.equal(rawInv.equipment.weapon?.defId, STARTER_WEAPON_BY_CLASS.prism_knight, "Class starts with signature starter weapon equipped");
+  assert.equal(rawInv.countItem("pot_hp_small"), 3, "Starter bag includes 3 HP potions");
+  assert.equal(rawInv.countItem("pot_stamina_minor"), 2, "Starter bag includes 2 Haste potions");
 
-  // 2. Unarmed punch combat + [E]/[Q] gating without weapon/accessory
+  // 2. Unarmed punch fallback + [E]/[Q] gating when weapon is explicitly unequipped
   const bare = makeTestHarness("prism_knight");
   bare.inv.resetStarterKit();
+  delete bare.inv.equipment.weapon;
   recalculatePlayerStats(bare.player, bare.inv, false);
   bare.spawner.enemies.length = 0;
   const slime = spawnDummyEnemy(bare.spawner, bare.player.x + 20, bare.player.y, "null_slime");
@@ -1791,9 +1795,9 @@ runTest("Pixelfx Hero Models, Equip Best, Selective Quick Sell, 25 Main+Side Que
     "Helmet silhouette follows its visual shape"
   );
   assert.equal(
-    resolveHeroGearShape("boots", ITEMS.bts_amber_treads.visualStyle?.shape),
-    "treads",
-    "Boot silhouette follows its visual shape"
+    resolveHeroGearShape("armor", ITEMS.arm_amber_aegis.visualStyle?.shape),
+    "aegis",
+    "Armor silhouette follows its visual shape"
   );
   assert.equal(
     resolveHeroGearShape("accessory", ITEMS.acc_wind_feather.visualStyle?.shape),
@@ -1828,10 +1832,9 @@ runTest("Pixelfx Hero Models, Equip Best, Selective Quick Sell, 25 Main+Side Que
   inv.addItem("wpn_prism_halberd", 1, 2); // Knight-compatible strong weapon
   inv.addItem("arm_amber_aegis", 1, 0);
   inv.addItem("hlm_quartz_visor", 1, 0);
-  inv.addItem("bts_amber_treads", 1, 0);
   inv.addItem("acc_wind_feather", 1, 0);
   const optBest = inv.equipBestForClass("prism_knight");
-  assert.equal(optBest.equipped.length, 5, "Equip Best fills all 5 compatible slots");
+  assert.equal(optBest.equipped.length, 4, "Equip Best fills all 4 compatible slots (weapon/helmet/armor/ring)");
   assert.equal(inv.equipment.weapon?.defId, "wpn_prism_halberd", "Equip Best chooses best Knight weapon, never off-class +8 staff");
   assert.equal(inv.equipment.armor?.defId, "arm_amber_aegis");
   assert.equal(inv.equipment.accessory?.defId, "acc_wind_feather");
@@ -1843,7 +1846,7 @@ runTest("Pixelfx Hero Models, Equip Best, Selective Quick Sell, 25 Main+Side Que
     return d && d.category === "equipment" && !canClassEquip(d, "prism_knight");
   });
   assert.equal(spareIdx.length, 2, "Identifies 2 off-class equipment items in bag");
-  const extraPot = inv.bag.find((b) => b.defId === "pot_hp")!;
+  const extraPot = inv.bag.find((b) => b.defId === "pot_hp_small")!;
   const sellUids = [...spareIdx.map((s) => s.uid), extraPot.uid];
   const expectedGold = sellUids.reduce((acc, u) => {
     const it = inv.bag.find((b) => b.uid === u)!;
@@ -2550,7 +2553,8 @@ runTest("Phase 1 Mobile Twin-Stick Touch, Outer-Ring Sprint, Smart Auto-Aim & Ho
   g.step(0.08);
   assert.ok(g.player.x > startX + 3, "Mobile analog joystick moves hero smoothly along X");
   assert.equal(g.player.sprinting, true, "Outer-ring joystick tilt activates Sprint");
-  assert.ok(g.player.stamina < startStam, "Mobile sprint consumes Stamina wheel");
+  assert.equal(g.player.stamina, startStam, "Mobile sprint does NOT drain stamina or trigger exhaustion");
+  assert.equal(g.player.exhausted, false, "Mobile sprint never triggers exhausted slow-walk");
   g.touchMoveX = 0;
   g.touchSprint = false;
 
@@ -4455,8 +4459,8 @@ async function runAsyncSuitesAndPrint() {
     const rawInvCheck = new InventorySystem();
     rawInvCheck.resetStarterKit("chroma_mage");
     assert.equal(rawInvCheck.gold, 30, "resetStarterKit() keeps gold=30");
-    assert.equal(Object.keys(rawInvCheck.equipment).length, 0, "resetStarterKit() keeps equipment={}");
-    assert.equal(rawInvCheck.countItem("pot_hp"), 2, "resetStarterKit() keeps pot_hp=2");
+    assert.equal(rawInvCheck.equipment.weapon?.defId, STARTER_WEAPON_BY_CLASS.chroma_mage, "resetStarterKit() auto-equips class starter weapon");
+    assert.equal(rawInvCheck.countItem("pot_hp_small"), 3, "resetStarterKit() grants starter HP potions");
     assert.equal(rawInvCheck.stash.length, 0, "Direct resetStarterKit() leaves stash=[]");
     assert.equal(BEGINNER_PRACTICE_STEPS.length, 6, "BEGINNER_PRACTICE_STEPS remains 6 steps");
     assert.equal(BEGINNER_PRACTICE_STEPS[4].id, "skill_e");
@@ -4484,9 +4488,10 @@ async function runAsyncSuitesAndPrint() {
     // Switching class at Class Altar before using starter weapon swaps Stash starter weapon to new class!
     ftueGame.switchClassInTown("bit_rogue");
     assert.equal(
-      ftueGame.inv.stash.some((it) => it.defId === STARTER_WEAPON_BY_CLASS["bit_rogue"]),
+      ftueGame.inv.equipment.weapon?.defId === STARTER_WEAPON_BY_CLASS["bit_rogue"] ||
+        ftueGame.inv.stash.some((it) => it.defId === STARTER_WEAPON_BY_CLASS["bit_rogue"]),
       true,
-      "switchClassInTown swaps unused +0 starter weapon in Stash to match new class"
+      "switchClassInTown equips or swaps starter weapon to match new class"
     );
 
     // 3. Respawn & Fast Travel synchronize currentBiome (zero duplicate 'Tiến vào ...' toast on next frame!)
@@ -4499,6 +4504,7 @@ async function runAsyncSuitesAndPrint() {
     assert.notEqual(ftueGame.currentBiome, "town", "Hero entered non-town biome");
 
     // Trigger onPlayerDefeated back to wp_town while unarmed
+    delete ftueGame.inv.equipment.weapon;
     toasts.length = 0;
     const combatCtx = (ftueGame as unknown as { _makeCombatContext: () => CombatContext })._makeCombatContext();
     combatCtx.onPlayerDefeated();
@@ -9223,6 +9229,165 @@ async function runAsyncSuitesAndPrint() {
 
     results.push(
       "PASS · Suite 46: VoiceChat Symmetry (BUG-V41-02), Co-op Walkable/Scaled/XP (BUG-V41-01/04), Level Gate, 1.0x Carry, Chroma Ranger & Server Dungeon Enforcement"
+    );
+  }
+
+  // ========================================================================
+  // SUITE 47: v4.3.5 Mobile HUD De-Clutter, Cooldown-Only Dash (No Stamina Wheel),
+  // 4-Slot Streamlined Gear + Potions, 5-Class Rebalance & LoL-Style [E] Skills
+  // ========================================================================
+  {
+    // 1. Strictly 4 Equipment Slots (weapon, helmet, armor, accessory) & zero boots items
+    assert.deepEqual([...EQUIP_SLOTS], ["weapon", "helmet", "armor", "accessory"], "Equipment reduced strictly to 4 slots");
+    const leftoverBoots = Object.values(ITEMS).filter((it) => (it.slot as string | undefined) === "boots" || it.id.startsWith("bts_"));
+    assert.equal(leftoverBoots.length, 0, "Zero boots items remain in ITEMS catalog");
+    assert.equal(ITEMS.exo_boots_blink_treads.slot, "accessory", "Exotic Blink Ring moved cleanly to accessory slot");
+    assert.equal(ITEMS.exo_boots_quake_stompers.slot, "accessory", "Exotic Quake Ring moved cleanly to accessory slot");
+    assert.equal(ITEMS.hid_boss_null_treads.slot, "accessory", "Hidden Null Ring moved cleanly to accessory slot");
+    assert.equal(
+      MERCHANT_STOCK.some((id) => !ITEMS[id] || id.startsWith("bts_")),
+      false,
+      "MERCHANT_STOCK contains only valid non-boots items"
+    );
+
+    const makeV435Game = (cid: ClassId): PixTelOpenWorldGame => {
+      const g = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+        onHudUpdate: () => {},
+        onModalChange: () => {},
+        onToast: () => {},
+        onBossVictory: () => {},
+      });
+      g.startNewGame(cid, false, `V435_${cid}`, false);
+      return g;
+    };
+    const makeCtx = (g: PixTelOpenWorldGame, skillTarget?: { x: number; y: number }): CombatContext =>
+      (g as unknown as { _makeCombatContext: (t?: { x: number; y: number }) => CombatContext })._makeCombatContext(skillTarget);
+
+    // 2. All 5 classes start with signature starter weapon equipped + starter potions
+    for (const cls of CLASSES) {
+      const h = makeV435Game(cls.id);
+      assert.equal(
+        h.inv.equipment.weapon?.defId,
+        STARTER_WEAPON_BY_CLASS[cls.id],
+        `${cls.id} auto-equips signature starter weapon ${STARTER_WEAPON_BY_CLASS[cls.id]}`
+      );
+      assert.equal(h.inv.countItem("pot_hp_small"), 3, `${cls.id} starts with 3x HP potion`);
+      assert.equal(h.inv.countItem("pot_stamina_minor"), 2, `${cls.id} starts with 2x Haste/Dash potion`);
+      assert.equal(h.inv.countItem("pot_might_brew"), 1, `${cls.id} starts with 1x Might Brew`);
+    }
+
+    // 3. Zero stamina wheel, zero sprint stamina drain, cooldown-only dash, Haste potion resets dashCd
+    assert.equal(
+      "_drawStaminaWheel" in PixTelOpenWorldGame.prototype,
+      false,
+      "Green stamina wheel renderer permanently removed from PixTelOpenWorldGame"
+    );
+    const dashGame = makeV435Game("bit_rogue");
+    dashGame.player.stamina = 0;
+    dashGame.player.dashCd = 0;
+    dashGame.player.exhausted = false;
+    dashGame.player.dashing = 0;
+    dashGame.combat.performDash(makeCtx(dashGame), 1, 0);
+    assert.ok(dashGame.player.dashing > 0, "Cooldown-only Dash activates even at 0 stamina");
+    assert.ok(dashGame.player.dashCd > 0.5, "Dash sets positive cooldown delay");
+    assert.equal(dashGame.player.exhausted, false, "Dash never triggers exhausted turtle-walk");
+    dashGame.player.skillCd = 3.0;
+    assert.equal(dashGame.useConsumableById("pot_stamina_minor"), true, "Tốc Hành potion consumes cleanly");
+    assert.equal(dashGame.player.dashCd, 0, "Tốc Hành potion immediately resets Dash cooldown");
+    assert.ok(dashGame.player.skillCd <= 2.01, "Tốc Hành potion also trims [E] skill cooldown");
+
+    // 4. LoL-style [E] skills: targeting specs, cursor ground-zone, satchel hop, Hit & Run, Mobile drag-aim
+    for (const wsId of Object.keys(WEAPON_SKILLS)) {
+      const spec = getWeaponSkillTargeting(wsId);
+      assert.ok(spec.range > 0, `Skill ${wsId} has valid targeting range`);
+      assert.ok(
+        ["line", "zone", "dash_strike", "cone", "self_dash"].includes(spec.kind),
+        `Skill ${wsId} has valid kind (${spec.kind})`
+      );
+    }
+
+    // Mage ground-targeted zone at exact cursor point
+    const mageGame = makeV435Game("chroma_mage");
+    mageGame.player.skillCd = 0;
+    mageGame.player.speedBuffTime = 0;
+    const mageLiveTargets: Array<{ modId: string; x: number; y: number }> = [];
+    const origMageLive = mageGame.vfx.spawnLive.bind(mageGame.vfx);
+    mageGame.vfx.spawnLive = ((modId: string, opts?: Record<string, unknown>) => {
+      if (opts && typeof opts.x === "number" && typeof opts.y === "number") {
+        mageLiveTargets.push({ modId, x: opts.x, y: opts.y });
+      }
+      return origMageLive(modId, opts as never);
+    }) as typeof mageGame.vfx.spawnLive;
+    const targetX = mageGame.player.x + 110;
+    const targetY = mageGame.player.y - 30;
+    mageGame.combat.performSkillE(makeCtx(mageGame, { x: targetX, y: targetY }));
+    const novaFx = mageLiveTargets.find((c) => c.modId === "pixtel/arcane-burst");
+    assert.ok(novaFx, "Chroma Mage starter [E] spawns ground-targeted Arcane Nova zone");
+    assert.ok(Math.hypot(novaFx!.x - targetX, novaFx!.y - targetY) < 4, "Zone spawns accurately at targeted cursor coordinates");
+    assert.ok(mageGame.player.speedBuffTime >= 1.0, "Chroma Mage [E] grants kiting MS burst");
+
+    // Tinker close-cast EMP satchel hop (Ziggs-style escape!)
+    const tinkerGame = makeV435Game("pixel_tinker");
+    tinkerGame.player.skillCd = 0;
+    tinkerGame.player.dashing = 0;
+    tinkerGame.player.dashVx = 0;
+    const tinkerEmpTargets: Array<{ key: string; x: number; y: number }> = [];
+    const origTinkerPooled = tinkerGame.vfx.spawnPooled.bind(tinkerGame.vfx);
+    tinkerGame.vfx.spawnPooled = ((key: string, opts?: Record<string, unknown>) => {
+      if (opts && typeof opts.x === "number" && typeof opts.y === "number") {
+        tinkerEmpTargets.push({ key, x: opts.x, y: opts.y });
+      }
+      return origTinkerPooled(key, opts as never);
+    }) as typeof tinkerGame.vfx.spawnPooled;
+    tinkerGame.combat.performSkillE(makeCtx(tinkerGame, { x: tinkerGame.player.x + 20, y: tinkerGame.player.y }));
+    const empFx = tinkerEmpTargets.find((c) => c.key === "emp-blast");
+    assert.ok(empFx, "Pixel Tinker [E] throws ground-targeted EMP blast");
+    assert.ok(Math.abs(empFx!.x - (tinkerGame.player.x + 20)) < 4, "EMP blast lands at targeted coordinates");
+    assert.ok(tinkerGame.player.dashing > 0 && tinkerGame.player.dashVx < -150, "Close-cast EMP bomb triggers satchel hop opposite the blast");
+
+    // Rogue Hit & Run dash + delayed mark + MS burst
+    const rogueGame = makeV435Game("bit_rogue");
+    rogueGame.player.skillCd = 0;
+    rogueGame.player.speedBuffTime = 0;
+    rogueGame.hazards.length = 0;
+    rogueGame.combat.performSkillE(makeCtx(rogueGame, { x: rogueGame.player.x + 100, y: rogueGame.player.y }));
+    assert.ok(rogueGame.hazards.some((h) => h.kind === "afterimage"), "Bit Rogue [E] leaves delayed shadow mark");
+    assert.ok(rogueGame.player.speedBuffTime >= 1.5, "Bit Rogue [E] grants Hit & Run MS burst");
+
+    // Knight directional Shield Charge lunge + shield + prism beam
+    const knightGame = makeV435Game("prism_knight");
+    knightGame.player.skillCd = 0;
+    knightGame.player.shieldTime = 0;
+    knightGame.player.dashing = 0;
+    knightGame.player.dashVx = 0;
+    knightGame.combat.performSkillE(makeCtx(knightGame, { x: knightGame.player.x + 120, y: knightGame.player.y }));
+    assert.ok(knightGame.player.shieldTime > 0 && knightGame.player.dashing > 0, "Prism Knight [E] lunges forward with prism shield active");
+    assert.ok(knightGame.player.dashVx > 200 && knightGame.player.skillCd > 0, "Prism Knight [E] lunges along aim angle and fires prism beam");
+
+    // Mobile Wild Rift drag-aim API
+    mageGame.running = true;
+    mageGame.activeModal = null;
+    mageGame.player.skillCd = 0;
+    mageGame.updateMobileSkillAim(0.8, 0, false);
+    assert.equal(mageGame.skillAimPreview.active, true, "updateMobileSkillAim activates world-space aim reticle");
+    mageGame.cancelMobileSkillAim();
+    assert.equal(mageGame.skillAimPreview.active, false, "cancelMobileSkillAim clears reticle without casting");
+    mageGame.updateMobileSkillAim(0, 0.7, false);
+    mageGame.commitMobileSkillAim();
+    assert.equal(mageGame.skillAimPreview.active, false, "commitMobileSkillAim clears preview after casting");
+    assert.ok(mageGame.player.skillCd > 0, "commitMobileSkillAim executes [E] skill at aimed direction");
+
+    // 5. Mobile HUD anti-clutter CSS checks
+    const cssText = fs.readFileSync(path.resolve("src/ui/hudPreGameRedesign.css"), "utf8");
+    assert.ok(cssText.includes("#touch-btn-sprint {") && cssText.includes("display: none !important"), "Mobile sprint button hidden");
+    assert.ok(cssText.includes("#hud-stat-pts-btn"), "Mobile stat-points banner styled/hidden cleanly");
+    assert.ok(
+      cssText.includes(".touch-arc-btn.skill-btn.aiming") && cssText.includes(".touch-arc-btn.skill-btn.cancel-aim"),
+      "Mobile drag-aim skill glow & cancel states styled"
+    );
+
+    results.push(
+      "PASS · Suite 47: v4.3.5 4-Slot Gear + Potions, 5-Class Rebalance & Starter Weapons, Cooldown-Only Dash (No Stamina Wheel), LoL-Style [E] Skills & Mobile HUD De-Clutter"
     );
   }
   console.log("\n========================================================");

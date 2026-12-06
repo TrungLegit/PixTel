@@ -433,7 +433,6 @@ function sanitizeGatewayPlayer(
     helmet: null,
     armor: null,
     weapon: null,
-    boots: null,
     accessory: null,
   };
   for (const slot of EQUIP_SLOTS) {

@@ -76,10 +76,10 @@ export async function runCoopBalancePatchTests(results: string[]): Promise<void>
   assert.equal(getClassDef("chroma_ranger").id, "chroma_ranger", "Chroma Ranger class loaded cleanly");
   const rogueDef = getClassDef("bit_rogue");
   const tinkerDef = getClassDef("pixel_tinker");
-  assert.equal(rogueDef.baseStats.crit, 16, "Bit Rogue base crit tuned from 22 -> 16");
-  assert.equal(rogueDef.baseStats.critMult, 1.95, "Bit Rogue critMult tuned from 2.1 -> 1.95");
-  assert.equal(tinkerDef.baseStats.atk, 12, "Pixel Tinker base ATK tuned from 10 -> 12");
-  assert.equal(tinkerDef.baseStats.atkCooldown, 0.22, "Pixel Tinker atkCooldown tuned from 0.25 -> 0.22");
+  assert.equal(rogueDef.baseStats.crit, 20, "Bit Rogue base crit rebalanced to 20%");
+  assert.equal(rogueDef.baseStats.critMult, 2.05, "Bit Rogue critMult rebalanced to 2.05x");
+  assert.equal(tinkerDef.baseStats.atk, 13, "Pixel Tinker base ATK rebalanced to 13");
+  assert.equal(tinkerDef.baseStats.atkCooldown, 0.24, "Pixel Tinker atkCooldown rebalanced to 0.24s");
 
   assert.equal(BACKPACK_UPGRADES[0].price, 380, "Backpack Tier 1 price raised to 380G");
   for (const wpnId of ["wpn_meadow_edge", "wpn_meadow_wand", "wpn_leaf_daggers", "wpn_volt_blaster"]) {

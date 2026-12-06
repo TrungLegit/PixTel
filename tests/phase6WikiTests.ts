@@ -148,7 +148,7 @@ export async function runPhase6WikiTests(results: string[] = []): Promise<void> 
 
     // Items page keeps spoilers hidden until explicitly revealed
     await app.navigate("#items");
-    assert.ok(content.innerHTML.includes("Kiếm Thép Sơ Khai"));
+    assert.ok(content.innerHTML.includes("Kiếm Khiên Khởi Nguyên"));
     assert.ok(!content.innerHTML.includes("Kiếm Thất Sắc Nguyên Thủy"));
     const revealBtn = env.mockRoot.querySelector('[data-reveal-spoiler="item:hid_craft_prism_blade"]');
     assert.ok(revealBtn, "Expected spoiler reveal button for hid_craft_prism_blade");

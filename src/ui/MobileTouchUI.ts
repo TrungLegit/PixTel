@@ -44,6 +44,10 @@ export class MobileTouchUI {
   private atkTouchId: number | null = null;
   private atkOriginX = 0;
   private atkOriginY = 0;
+  private skillTouchId: number | null = null;
+  private skillOriginX = 0;
+  private skillOriginY = 0;
+  private skillDragging = false;
   private wasVisible = false;
   private prevDashCd = false;
   private prevSkillCd = false;
@@ -128,7 +132,10 @@ export class MobileTouchUI {
   }
 
   private _arrangeErgonomicTouchChrome() {
-    // Group sprint / autoaim / reload pills in a non-overlapping flex container inside #touch-joy-zone
+    // Group autoaim / reload pills cleanly; hide redundant Sprint toggle since joystick auto-runs with zero stamina drain!
+    if (this.sprintBtn) {
+      this.sprintBtn.classList.add("hidden");
+    }
     if (this.joyZone && !document.getElementById("touch-left-pills")) {
       const row = document.createElement("div");
       row.id = "touch-left-pills";
@@ -202,6 +209,10 @@ export class MobileTouchUI {
   private _resetAllTouches() {
     this.joyTouchId = null;
     this.atkTouchId = null;
+    this.skillTouchId = null;
+    this.skillDragging = false;
+    this.skillBtn.classList.remove("aiming", "cancel-aim");
+    this.game.cancelMobileSkillAim();
     this.game.touchMoveX = 0;
     this.game.touchMoveY = 0;
     this.game.touchSprint = false;
@@ -405,7 +416,85 @@ export class MobileTouchUI {
     };
 
     bindInstantBtn(this.dashBtn, () => this.game.mobileDash());
-    bindInstantBtn(this.skillBtn, () => this.game.mobileSkillE());
+
+    // === WILD RIFT / LOL DRAG-TO-AIM FOR SKILL [E] (Quick Tap = Smart-Cast, Drag = Aim Arrow/Zone!) ===
+    let lastSkillTouchAt = 0;
+    this.skillBtn.addEventListener(
+      "touchstart",
+      (ev) => {
+        if (!this.game.running || this.game.activeModal !== null) return;
+        ev.preventDefault();
+        lastSkillTouchAt = Date.now();
+        sfx.unlock();
+        bgm.unlock();
+        if (this.skillTouchId !== null) return;
+        const t = ev.changedTouches[0];
+        if (!t) return;
+        this.skillTouchId = t.identifier;
+        const rect = this.skillBtn.getBoundingClientRect();
+        this.skillOriginX = rect.left + rect.width / 2;
+        this.skillOriginY = rect.top + rect.height / 2;
+        this.skillDragging = false;
+        this.skillBtn.classList.add("aiming");
+      },
+      { passive: false }
+    );
+    this.skillBtn.addEventListener(
+      "touchmove",
+      (ev) => {
+        if (this.skillTouchId === null) return;
+        ev.preventDefault();
+        for (let i = 0; i < ev.changedTouches.length; i++) {
+          const t = ev.changedTouches[i];
+          if (t.identifier === this.skillTouchId) {
+            const dx = t.clientX - this.skillOriginX;
+            const dy = t.clientY - this.skillOriginY;
+            const dist = Math.hypot(dx, dy);
+            if (dist >= 12) {
+              this.skillDragging = true;
+              const isCancel = dist > 110 && dy < -55;
+              this.skillBtn.classList.toggle("cancel-aim", isCancel);
+              this.game.updateMobileSkillAim(dx / 56, dy / 56, isCancel);
+            }
+            break;
+          }
+        }
+      },
+      { passive: false }
+    );
+    const endSkill = (ev: TouchEvent) => {
+      if (this.skillTouchId === null) return;
+      for (let i = 0; i < ev.changedTouches.length; i++) {
+        if (ev.changedTouches[i].identifier === this.skillTouchId) {
+          const wasDrag = this.skillDragging;
+          this.skillTouchId = null;
+          this.skillDragging = false;
+          this.skillBtn.classList.remove("aiming", "cancel-aim");
+          if (wasDrag) {
+            this.game.commitMobileSkillAim();
+          } else {
+            this.game.cancelMobileSkillAim();
+            this.game.mobileSkillE();
+          }
+          break;
+        }
+      }
+    };
+    this.skillBtn.addEventListener("touchend", endSkill);
+    this.skillBtn.addEventListener("touchcancel", () => {
+      this.skillTouchId = null;
+      this.skillDragging = false;
+      this.skillBtn.classList.remove("aiming", "cancel-aim");
+      this.game.cancelMobileSkillAim();
+    });
+    this.skillBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      if (Date.now() - lastSkillTouchAt < 500) return;
+      sfx.unlock();
+      bgm.unlock();
+      this.game.mobileSkillE();
+    });
+
     bindInstantBtn(this.ultBtn, () => this.game.mobileUltQ());
     bindInstantBtn(this.interactBtn, () => this.game.interactNearest());
     if (this.potionBtn) {
@@ -550,12 +639,14 @@ export class MobileTouchUI {
       this.pttBtn.classList.toggle("hidden", !vc.joined);
       if (vc.joined) {
         if (vc.pushToTalk) {
-          this.pttBtn.textContent = vc.pttHeld ? "🗣 ĐANG NÓI" : "🎙 GIỮ NÓI";
+          this.pttBtn.textContent = vc.pttHeld ? "🗣" : "🎙";
+          this.pttBtn.title = vc.pttHeld ? "Đang nói" : "Giữ để nói";
           this.pttBtn.classList.toggle("active", vc.pttHeld);
           this.pttBtn.classList.toggle("speaking", vc.speaking);
           this.pttBtn.classList.remove("muted");
         } else {
-          this.pttBtn.textContent = vc.muted ? "🔇 BẬT MIC" : "🎙 TẮT MIC";
+          this.pttBtn.textContent = vc.muted ? "🔇" : "🎙";
+          this.pttBtn.title = vc.muted ? "Bật Mic" : "Tắt Mic";
           this.pttBtn.classList.toggle("muted", vc.muted);
           this.pttBtn.classList.toggle("speaking", vc.speaking);
           this.pttBtn.classList.remove("active");

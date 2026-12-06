@@ -42,16 +42,6 @@ export const FORGE_RECIPES: RecipeDef[] = [
     desc: "Đúc vũ khí phẩm Lam từ Quặng Sắt và Mảnh Thạch Anh.",
   },
   {
-    id: "rec_quartz_greaves",
-    resultDefId: "bts_quartz_greaves",
-    goldCost: 95,
-    materials: [
-      { defId: "mat_iron_ore", qty: 4 },
-      { defId: "mat_quartz_shard", qty: 3 },
-    ],
-    desc: "Chế tạo Ủng Pha Lê Khúc Xạ (Lam) tăng tốc chạy & chí mạng.",
-  },
-  {
     id: "rec_prism_chip",
     resultDefId: "chp_prism_core",
     goldCost: 120,
@@ -59,7 +49,7 @@ export const FORGE_RECIPES: RecipeDef[] = [
       { defId: "mat_quartz_shard", qty: 4 },
       { defId: "mat_glitch_core", qty: 5 },
     ],
-    desc: "Chế tạo Pix-Chip Lõi Quang phẩm Lam.",
+    desc: "Chế tạo Nhẫn Lõi Quang phẩm Lam.",
   },
 
   // === BỘ DUNG NHAM HỔ PHÁCH (EPIC / TÍM) ===
@@ -94,17 +84,6 @@ export const FORGE_RECIPES: RecipeDef[] = [
       { defId: "mat_glitch_core", qty: 6 },
     ],
     desc: "Đúc vũ khí Sử Thi (Tím) Hỏa Phách Nộ Nha.",
-  },
-  {
-    id: "rec_amber_treads",
-    resultDefId: "bts_amber_treads",
-    goldCost: 210,
-    materials: [
-      { defId: "mat_iron_ore", qty: 6 },
-      { defId: "mat_amber_gem", qty: 4 },
-      { defId: "mat_prism_shard", qty: 4 },
-    ],
-    desc: "Chế tạo Giày Chiến Hổ Phách phẩm Sử Thi (Tím).",
   },
   {
     id: "rec_amber_ring",
@@ -150,17 +129,6 @@ export const FORGE_RECIPES: RecipeDef[] = [
       { defId: "mat_glitch_core", qty: 10 },
     ],
     desc: "Rèn Thần Khí Thất Sắc phẩm Huyền Thoại (Cam) tối thượng!",
-  },
-  {
-    id: "rec_void_walkers",
-    resultDefId: "bts_void_walkers",
-    goldCost: 460,
-    materials: [
-      { defId: "mat_void_prism", qty: 4 },
-      { defId: "mat_amber_gem", qty: 4 },
-      { defId: "mat_prism_shard", qty: 8 },
-    ],
-    desc: "Rèn Hài Đạp Hư Vô phẩm Huyền Thoại (Cam) tăng tối đa tốc độ!",
   },
   {
     id: "rec_eraser_chip",

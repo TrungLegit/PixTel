@@ -119,7 +119,7 @@ export function registerPhase4MigrationTests(runTest: (name: string, fn: () => v
     assert.equal(midMigrated.player.gold, 1450);
     assert.equal(midMigrated.player.statPoints, 4);
     assert.deepEqual(midMigrated.player.allocatedStats, { str: 2, vit: 6, agi: 3, crt: 5 });
-    assert.equal(Object.keys(midMigrated.equipment).length, 5);
+    assert.equal(Object.keys(midMigrated.equipment).length, 4);
     assert.equal(midMigrated.equipment.weapon?.defId, "wpn_chroma_scepter");
     assert.equal(midMigrated.equipment.weapon?.enhanceLevel, 5);
     assert.equal(midMigrated.equipment.weapon?.infusedElement, "fire");
@@ -163,7 +163,7 @@ export function registerPhase4MigrationTests(runTest: (name: string, fn: () => v
     assert.equal(endMigrated.seenCutscenes?.length, 6);
     assert.equal(endMigrated.tutorialCompleted, true);
 
-    // 4. full_bag_hoarder (both 40/40 and 80/80 bag capacity + 80/80 stash + 5 equipped)
+    // 4. full_bag_hoarder (both 40/40 and 80/80 bag capacity + 80/80 stash + 4 equipped after boots removal)
     for (const bagSlots of [40, 80] as const) {
       const hoarderRaw = createFullBagHoarderV2(bagSlots);
       const hoarderMigrated = assertMigratedToTown(
@@ -171,7 +171,7 @@ export function registerPhase4MigrationTests(runTest: (name: string, fn: () => v
         `full_bag_hoarder_${bagSlots}`
       );
       assertValidUniqueInventory(hoarderMigrated, `full_bag_hoarder_${bagSlots}`);
-      assert.equal(Object.keys(hoarderMigrated.equipment).length, 5);
+      assert.equal(Object.keys(hoarderMigrated.equipment).length, 4);
       assert.equal(hoarderMigrated.bag.length, bagSlots, `full_bag_hoarder_${bagSlots}: zero bag items lost`);
       assert.equal(hoarderMigrated.bagCapacity, bagSlots);
       assert.equal(hoarderMigrated.backpackTier, bagSlots === 80 ? 4 : 0);
@@ -198,7 +198,7 @@ export function registerPhase4MigrationTests(runTest: (name: string, fn: () => v
       assert.equal(inv.bag.length, bagSlots);
       assert.equal(inv.bagCapacity, bagSlots);
       assert.equal(inv.stash.length, 80);
-      assert.equal(Object.keys(inv.equipment).length, 5);
+      assert.equal(Object.keys(inv.equipment).length, 4);
     }
 
     // 5. dangerous_map_stranded (V2 deep inside Ruins/The Eraser AND V3 invalid mapId "abyss_deleted")

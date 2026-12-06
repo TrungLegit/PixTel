@@ -111,7 +111,7 @@ function dispatchUiSfx(kind: "equip" | "unequip" | "error" | "click" | "sell"): 
   }
 }
 
-type EquipSlotRole = "helmet" | "armor" | "weapon" | "boots" | "ring" | "offhand" | "gloves" | "amulet";
+type EquipSlotRole = "weapon" | "helmet" | "armor" | "ring";
 
 interface EquipSlotVisualMeta {
   acceptSlot: EquipSlot;
@@ -121,22 +121,16 @@ interface EquipSlotVisualMeta {
 }
 
 const LEFT_EQUIP_SLOTS: readonly EquipSlotVisualMeta[] = [
+  { acceptSlot: "weapon", role: "weapon", label: "Vũ Khí", tag: "Vũ Khí" },
   { acceptSlot: "helmet", role: "helmet", label: "Mũ", tag: "Mũ" },
-  { acceptSlot: "armor", role: "armor", label: "Áo Giáp", tag: "Giáp" },
-  { acceptSlot: "weapon", role: "weapon", label: "Vũ Khí", tag: "V.Khí" },
-  { acceptSlot: "boots", role: "boots", label: "Giày", tag: "Giày" },
 ];
 
 const RIGHT_EQUIP_SLOTS: readonly EquipSlotVisualMeta[] = [
-  { acceptSlot: "accessory", role: "ring", label: "Nhẫn / Phụ Kiện", tag: "Nhẫn" },
-  { acceptSlot: "accessory", role: "offhand", label: "Khiên / Cổ Vật", tag: "Khiên" },
-  { acceptSlot: "accessory", role: "gloves", label: "Găng Tay", tag: "Găng" },
-  { acceptSlot: "accessory", role: "amulet", label: "Dây Chuyền", tag: "Dây Cổ" },
+  { acceptSlot: "armor", role: "armor", label: "Áo Giáp", tag: "Giáp" },
+  { acceptSlot: "accessory", role: "ring", label: "Nhẫn", tag: "Nhẫn" },
 ];
 
-function resolveAccessoryVisualRole(iconKind?: string): EquipSlotRole {
-  if (iconKind === "amulet") return "amulet";
-  if (iconKind === "disc" || iconKind === "book" || iconKind === "totem") return "offhand";
+function resolveAccessoryVisualRole(_iconKind?: string): EquipSlotRole {
   return "ring";
 }
 
@@ -147,16 +141,8 @@ const EQUIP_PLACEHOLDER_SVGS: Record<EquipSlotRole, string> = {
     `<rect x="3" y="2" width="3" height="3" fill="#705a40"/><rect x="10" y="2" width="3" height="3" fill="#705a40"/><rect x="4" y="4" width="8" height="9" fill="#8b7355"/><rect x="6" y="4" width="4" height="3" fill="#3a2c1e"/><rect x="5" y="8" width="6" height="2" fill="#a88c66"/>`,
   weapon:
     `<rect x="10" y="2" width="3" height="3" fill="#9ea7b8"/><rect x="8" y="4" width="3" height="3" fill="#848d9e"/><rect x="6" y="6" width="3" height="3" fill="#70788a"/><rect x="3" y="8" width="5" height="2" fill="#a88c55"/><rect x="2" y="10" width="3" height="3" fill="#6d4c2c"/>`,
-  boots:
-    `<rect x="3" y="3" width="4" height="7" fill="#705a40"/><rect x="9" y="3" width="4" height="7" fill="#705a40"/><rect x="3" y="10" width="5" height="3" fill="#8b7355"/><rect x="8" y="10" width="5" height="3" fill="#8b7355"/>`,
   ring:
     `<rect x="5" y="2" width="6" height="2" fill="#8fa87e"/><rect x="6" y="3" width="4" height="2" fill="#52b870"/><rect x="3" y="5" width="3" height="6" fill="#8b7355"/><rect x="10" y="5" width="3" height="6" fill="#8b7355"/><rect x="5" y="11" width="6" height="2" fill="#8b7355"/>`,
-  offhand:
-    `<rect x="3" y="2" width="10" height="7" fill="#705a40"/><rect x="4" y="3" width="8" height="5" fill="#8b7355"/><rect x="6" y="4" width="4" height="4" fill="#a88c66"/><rect x="4" y="9" width="8" height="2" fill="#705a40"/><rect x="6" y="11" width="4" height="3" fill="#5b462f"/>`,
-  gloves:
-    `<rect x="4" y="3" width="2" height="5" fill="#705a40"/><rect x="7" y="2" width="2" height="6" fill="#8b7355"/><rect x="10" y="3" width="2" height="5" fill="#705a40"/><rect x="4" y="8" width="8" height="4" fill="#8b7355"/><rect x="5" y="12" width="6" height="2" fill="#5b462f"/>`,
-  amulet:
-    `<rect x="3" y="2" width="2" height="4" fill="#705a40"/><rect x="11" y="2" width="2" height="4" fill="#705a40"/><rect x="5" y="5" width="6" height="2" fill="#8b7355"/><rect x="5" y="7" width="6" height="5" fill="#5b8ea8"/><rect x="6" y="8" width="4" height="3" fill="#9bd4f0"/>`,
 };
 
 function renderSlotPlaceholderSvg(role: EquipSlotRole): string {
