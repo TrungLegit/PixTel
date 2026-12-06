@@ -91,6 +91,7 @@ export interface ServerInfo {
   id: string;
   name: string;
   kind: "local" | "online";
+  authMode?: "remote" | "supabase";
   url?: string;
   status: "available" | "busy" | "full" | "maintenance" | "offline";
   onlinePlayers?: number;

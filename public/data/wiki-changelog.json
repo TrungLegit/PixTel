@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-05",
-  "latestVersion": "PIXTEL v4.3.0",
-  "totalEntries": 113,
+  "latestDate": "2026-12-06",
+  "latestVersion": "PIXTEL v4.3.2",
+  "totalEntries": 116,
   "versions": [
     {
       "versionGroup": "v4.3",
-      "count": 1,
-      "latestDate": "2026-12-05"
+      "count": 3,
+      "latestDate": "2026-12-06"
     },
     {
       "versionGroup": "v4.2",
-      "count": 4,
-      "latestDate": "2026-12-05"
+      "count": 5,
+      "latestDate": "2026-12-06"
     },
     {
       "versionGroup": "v4.1",
@@ -112,6 +112,152 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-06-dong-bo-github-cloudflare-pages-pixtel-pages",
+      "rawTimestamp": "2026-12-06 15:30",
+      "date": "2026-12-06",
+      "time": "15:30",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Đồng Bộ GitHub ↔ Cloudflare Pages (`pixtel.pages.dev`), Supabase DB & Edge Function `pixtel-api` v5",
+      "commitOrBranch": "`main` (nối tiếp `54430bc`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.3.2` — Full Production Cloud Parity, Database Sync & GitHub Auto-Sync",
+      "version": "PIXTEL v4.3.2",
+      "versionGroup": "v4.3",
+      "highlights": [
+        "**1. Áp dụng đủ 17 migrations & dữ liệu khởi tạo trên Supabase (`evdjkyqvohdisonvhfmv`):** Áp dụng tuần tự 9 migrations còn thiếu (`20261206075302` → `20261206080943`: loot pity/logs, trade escrow, guild core/vault/missions, mailbox, attendance, events, giftcodes, cloud auth fallback) và seed sẵn sự kiện `ev_chroma_festival_2026` cùng 2 giftcode công khai `AETHEL16`, `PIXTEL2026`.",
+        "**2. Nâng cấp & deploy live Edge Function `pixtel-api` v5 (`supabase/functions/pixtel-api/liveRoutes.ts`, `index.ts`):** Bổ sung origin `https://trunglegit.github.io`, `/api/v1/servers` song song `/api/servers`, các route công khai (`/api/leaderboard`, `/api/guilds/rankings`, `/api/guilds`, `/api/events/active`, `/api/giftcodes/public`) và các route xác thực (check-name, gộp `/api/mailbox*` + `/api/mail*`, điểm danh `/api/attendance*`, nhận nhiệm vụ/mốc/shop sự kiện `/api/events/:id/*`, `/api/giftcodes/redeem`, `/api/loot/*`, `/api/guilds/me`).",
+        "**3. Kết nối Cloud Shards & `SupabaseCloudAuthApi` trong luồng Onboarding (`src/data/servers.ts`, `src/net/supabaseCloudAuthApi.ts`, `src/main.ts`, `src/systems/sessionStore.ts`):** Expose 5 server trực tuyến `aethel-1..aethel-5` dùng Supabase Cloud mặc định khi không chạy Dedicated Server (`VITE_SERVER_URL`), chuyển `SessionStore` mặc định sang shard đầu tiên (`aethel-1`) khi có Cloud URL, nối `HttpCloudSaveProvider`, `MailboxClient`, `configureSocialAccount`, `syncServerLootState` và Cloud Gateway chat khi đăng nhập tài khoản thật, hỗ trợ Guest nâng cấp `linkEmail`, và chuẩn hóa đọc `VITE_SUPABASE_ANON_KEY || VITE_SUPABASE_PUBLISHABLE_KEY`.",
+        "**4. Cấu hình Cloudflare Pages & cơ chế tự đồng bộ mọi commit GitHub sang `pixtel.pages.dev` (`public/_worker.js`, `.github/workflows/deploy-pages.yml`, `scripts/deploy.mjs`, `public/_headers`):**",
+        "Sửa `public/_headers` cho phép `Permissions-Policy: camera=(), microphone=(self), geolocation=()` tương thích Voice Chat Co-op.",
+        "Tạo `public/_worker.js` chuẩn hóa route `/PixTel/` & `/wiki`, kiểm tra `/version.json` của `https://trunglegit.github.io/PixTel/version.json` theo cache edge 60 giây và tự đồng bộ asset mới nhất mỗi khi GitHub đẩy commit mới lên `main`.",
+        "Khôi phục `.github/workflows/{deploy-pages,deploy-server,keepalive,backup}.yml`, cập nhật `scripts/deploy.mjs` xuất `dist/version.json`, cấu hình `build_config` & env Supabase công khai trên Cloudflare Pages project `pixtel`, và cập nhật `tests/onboardingTests.ts` + `tests/phase6WikiTests.ts`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Áp dụng đủ 17 migrations & dữ liệu khởi tạo trên Supabase (`evdjkyqvohdisonvhfmv`):** Áp dụng tuần tự 9 migrations còn thiếu (`20261206075302` → `20261206080943`: loot pity/logs, trade escrow, guild core/vault/missions, mailbox, attendance, events, giftcodes, cloud auth fallback) và seed sẵn sự kiện `ev_chroma_festival_2026` cùng 2 giftcode công khai `AETHEL16`, `PIXTEL2026`.",
+          "depth": 0
+        },
+        {
+          "text": "**2. Nâng cấp & deploy live Edge Function `pixtel-api` v5 (`supabase/functions/pixtel-api/liveRoutes.ts`, `index.ts`):** Bổ sung origin `https://trunglegit.github.io`, `/api/v1/servers` song song `/api/servers`, các route công khai (`/api/leaderboard`, `/api/guilds/rankings`, `/api/guilds`, `/api/events/active`, `/api/giftcodes/public`) và các route xác thực (check-name, gộp `/api/mailbox*` + `/api/mail*`, điểm danh `/api/attendance*`, nhận nhiệm vụ/mốc/shop sự kiện `/api/events/:id/*`, `/api/giftcodes/redeem`, `/api/loot/*`, `/api/guilds/me`).",
+          "depth": 0
+        },
+        {
+          "text": "**3. Kết nối Cloud Shards & `SupabaseCloudAuthApi` trong luồng Onboarding (`src/data/servers.ts`, `src/net/supabaseCloudAuthApi.ts`, `src/main.ts`, `src/systems/sessionStore.ts`):** Expose 5 server trực tuyến `aethel-1..aethel-5` dùng Supabase Cloud mặc định khi không chạy Dedicated Server (`VITE_SERVER_URL`), chuyển `SessionStore` mặc định sang shard đầu tiên (`aethel-1`) khi có Cloud URL, nối `HttpCloudSaveProvider`, `MailboxClient`, `configureSocialAccount`, `syncServerLootState` và Cloud Gateway chat khi đăng nhập tài khoản thật, hỗ trợ Guest nâng cấp `linkEmail`, và chuẩn hóa đọc `VITE_SUPABASE_ANON_KEY || VITE_SUPABASE_PUBLISHABLE_KEY`.",
+          "depth": 0
+        },
+        {
+          "text": "**4. Cấu hình Cloudflare Pages & cơ chế tự đồng bộ mọi commit GitHub sang `pixtel.pages.dev` (`public/_worker.js`, `.github/workflows/deploy-pages.yml`, `scripts/deploy.mjs`, `public/_headers`):**",
+          "depth": 0
+        },
+        {
+          "text": "Sửa `public/_headers` cho phép `Permissions-Policy: camera=(), microphone=(self), geolocation=()` tương thích Voice Chat Co-op.",
+          "depth": 1
+        },
+        {
+          "text": "Tạo `public/_worker.js` chuẩn hóa route `/PixTel/` & `/wiki`, kiểm tra `/version.json` của `https://trunglegit.github.io/PixTel/version.json` theo cache edge 60 giây và tự đồng bộ asset mới nhất mỗi khi GitHub đẩy commit mới lên `main`.",
+          "depth": 1
+        },
+        {
+          "text": "Khôi phục `.github/workflows/{deploy-pages,deploy-server,keepalive,backup}.yml`, cập nhật `scripts/deploy.mjs` xuất `dist/version.json`, cấu hình `build_config` & env Supabase công khai trên Cloudflare Pages project `pixtel`, và cập nhật `tests/onboardingTests.ts` + `tests/phase6WikiTests.ts`.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "supabase/functions/pixtel-api/index.ts",
+        "supabase/functions/pixtel-api/liveRoutes.ts",
+        "src/net/authApi.ts",
+        "src/net/accountClient.ts",
+        "src/data/servers.ts",
+        "src/systems/sessionStore.ts",
+        "src/net/supabaseCloudAuthApi.ts",
+        "src/main.ts",
+        "public/_headers",
+        "public/_worker.js",
+        "package.json",
+        "scripts/check-secrets.mjs",
+        "scripts/deploy.mjs",
+        ".github/workflows/deploy-pages.yml",
+        ".github/workflows/deploy-server.yml",
+        ".github/workflows/keepalive.yml",
+        ".github/workflows/backup.yml",
+        "tests/onboardingTests.ts",
+        "tests/phase6WikiTests.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json"
+      ],
+      "filesText": "`supabase/functions/pixtel-api/index.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`, `src/net/authApi.ts`, `src/net/accountClient.ts`, `src/data/servers.ts`, `src/systems/sessionStore.ts`, `src/net/supabaseCloudAuthApi.ts`, `src/main.ts`, `public/_headers`, `public/_worker.js`, `package.json`, `scripts/check-secrets.mjs`, `scripts/deploy.mjs`, `.github/workflows/deploy-pages.yml`, `.github/workflows/deploy-server.yml`, `.github/workflows/keepalive.yml`, `.github/workflows/backup.yml`, `tests/onboardingTests.ts`, `tests/phase6WikiTests.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`",
+      "verified": "`node scripts/check-secrets.mjs --strict` (714 files clean), `npm run export:map-drops`, `npm run build:wiki`, `npm run typecheck`, `npm test` (`131/131` suites passed cleanly), `npm run build:server` (`dist-server/coopServer.mjs`).",
+      "handoff": "5 hàm PL/pgSQL có chứa `DELETE` (`disband_guild_atomic`, `guild_vault_transfer_atomic`, `rollback_event_claim_atomic`, `rollback_event_shop_buy_atomic`, `cleanup_expired_*`) bị bỏ qua khi áp dụng qua MCP do hạn chế `DELETE` elicitation; file migration gốc trong repo giữ nguyên để chạy qua `supabase db push` hoặc Dashboard SQL Editor khi cần.",
+      "nextSteps": "Thêm `CLOUDFLARE_API_TOKEN` vào GitHub Secrets nếu muốn CI deploy trực tiếp Cloudflare Pages, và kiểm tra runtime trên `https://pixtel.pages.dev/`."
+    },
+    {
+      "id": "2026-12-06-khac-phuc-loi-dung-hinh-crash-giua-tran-raf-",
+      "rawTimestamp": "2026-12-06 00:41",
+      "date": "2026-12-06",
+      "time": "00:41",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Khắc Phục Lỗi Đứng Hình / Crash Giữa Trận (rAF Error Boundary, WebAudio, Pixelfx & Modal Recovery)",
+      "commitOrBranch": "`main` (nối tiếp `2f1ba8d`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.3.1` — Runtime Crash & Mid-Combat Freeze Resilience Hotfix",
+      "version": "PIXTEL v4.3.1",
+      "versionGroup": "v4.3",
+      "highlights": [
+        "**1. Cách ly lỗi vòng lặp game & phục hồi trạng thái (`src/game.ts`, `src/systems/combat.ts`):** Bọc `bgm` sync, `_update(dt)` và `_render()` trong 3 khối `try/catch` độc lập tại `PixTelOpenWorldGame.startLoop()` (kèm `_loopStarted` idempotency guard) để `requestAnimationFrame(tick)` luôn được lên lịch tiếp ngay cả khi có ngoại lệ đột xuất; thêm `recoverFromFrameError()` tự khôi phục tọa độ/HP/Stamina `NaN`, dọn entity lỗi, đồng bộ `activeBossLock`, reset transform/composite của canvas 2D và gọi `vfx.clearLive()`; đồng thời chặn `NaN` sát thương/HP trong `CombatSystem.damageEnemy` và `_executePairReaction` để quái không bao giờ kẹt trạng thái bất tử `NaN`.",
+        "**2. Gia cố WebAudio (`src/audio/chiptuneSynth.ts`, `src/audio/bgmSequencer.ts`):** Thêm kiểm tra `Number.isFinite(...)`, kẹp dải an toàn cho tần số/âm lượng/thời lượng (`tone`, `noise`, `_playBuffer`, `playVoice`) và bọc `try/catch` quanh lệnh lên lịch `AudioContext`/`OscillatorNode` tránh sập vòng lặp khi đổi track `boss -> meadow` hoặc phát dồn hiệu ứng lúc diệt Boss + lên cấp; bổ sung guard `typeof window.addEventListener === \"function\"` / `typeof document.addEventListener === \"function\"` trong `_bindMobileAutoUnlock()`.",
+        "**3. Chặn vòng lặp vô hạn & `NaN` trong `pixelfx` / `VfxManager` (`src/vfx/pixelfx/core/painter.js`, `src/vfx/pixelfx/fx/ui/level-up.js`, `fx/lightning/_lib.js`, `fx/melee/_lib.js`, `fx/impacts/_lib.js`, `fx/scifi/_lib.js`, `src/vfx/vfxManager.ts`):** Chặn tọa độ `NaN`/`±Infinity`, kẹp vùng vẽ & giới hạn `maxSteps` cho `for (;;)` trong `Painter.line()`, `Painter.each()`, `Painter.place()`; chặn chia `0` (`sp > 1e-6`) trong `drawRush` của `ui/level-up.js`; thêm cận lặp an toàn cho `zigzag`, `smear` (chuyển sang công thức modulo `O(1)`), `cracks`, `walk`, `Ghosts.state`; và thêm `clearLive()` + `try/catch` từng effect ở `VfxManager.update()`/`drawLayer()` để loại bỏ effect lỗi mà không giết chết renderer.",
+        "**4. Phục hồi tải dynamic modal (`src/utils/modalErrorRecovery.ts`, `src/main.ts`):** Bổ sung `isChunkLoadError()` và `handleAsyncModalLoadFailure()` trong `onModalChange` để khi lỗi tải chunk (`[I]`, `[M]`, `[J]`...) xảy ra, game tự đặt lại `game.setModal(null)` và hiện toast cảnh báo thay vì kẹt `activeModal !== null` khóa cứng toàn bộ điều khiển.",
+        "**5. Bộ test hồi quy (`tests/crashResilienceTests.ts`, `tests/featureTests.ts`):** Thêm Suite 43 (`runCrashResilienceTests`) kiểm chứng `Painter` `NaN`/`Infinity`, `zigzag`/`smear`/`ui/level-up`, `VfxManager` cô lập lỗi, WebAudio ném ngoại lệ, kịch bản giết Boss + lên cấp `Lv.6 -> Lv.7` + khôi phục `NaN`, và khôi phục lỗi tải chunk modal."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Cách ly lỗi vòng lặp game & phục hồi trạng thái (`src/game.ts`, `src/systems/combat.ts`):** Bọc `bgm` sync, `_update(dt)` và `_render()` trong 3 khối `try/catch` độc lập tại `PixTelOpenWorldGame.startLoop()` (kèm `_loopStarted` idempotency guard) để `requestAnimationFrame(tick)` luôn được lên lịch tiếp ngay cả khi có ngoại lệ đột xuất; thêm `recoverFromFrameError()` tự khôi phục tọa độ/HP/Stamina `NaN`, dọn entity lỗi, đồng bộ `activeBossLock`, reset transform/composite của canvas 2D và gọi `vfx.clearLive()`; đồng thời chặn `NaN` sát thương/HP trong `CombatSystem.damageEnemy` và `_executePairReaction` để quái không bao giờ kẹt trạng thái bất tử `NaN`.",
+          "depth": 0
+        },
+        {
+          "text": "**2. Gia cố WebAudio (`src/audio/chiptuneSynth.ts`, `src/audio/bgmSequencer.ts`):** Thêm kiểm tra `Number.isFinite(...)`, kẹp dải an toàn cho tần số/âm lượng/thời lượng (`tone`, `noise`, `_playBuffer`, `playVoice`) và bọc `try/catch` quanh lệnh lên lịch `AudioContext`/`OscillatorNode` tránh sập vòng lặp khi đổi track `boss -> meadow` hoặc phát dồn hiệu ứng lúc diệt Boss + lên cấp; bổ sung guard `typeof window.addEventListener === \"function\"` / `typeof document.addEventListener === \"function\"` trong `_bindMobileAutoUnlock()`.",
+          "depth": 0
+        },
+        {
+          "text": "**3. Chặn vòng lặp vô hạn & `NaN` trong `pixelfx` / `VfxManager` (`src/vfx/pixelfx/core/painter.js`, `src/vfx/pixelfx/fx/ui/level-up.js`, `fx/lightning/_lib.js`, `fx/melee/_lib.js`, `fx/impacts/_lib.js`, `fx/scifi/_lib.js`, `src/vfx/vfxManager.ts`):** Chặn tọa độ `NaN`/`±Infinity`, kẹp vùng vẽ & giới hạn `maxSteps` cho `for (;;)` trong `Painter.line()`, `Painter.each()`, `Painter.place()`; chặn chia `0` (`sp > 1e-6`) trong `drawRush` của `ui/level-up.js`; thêm cận lặp an toàn cho `zigzag`, `smear` (chuyển sang công thức modulo `O(1)`), `cracks`, `walk`, `Ghosts.state`; và thêm `clearLive()` + `try/catch` từng effect ở `VfxManager.update()`/`drawLayer()` để loại bỏ effect lỗi mà không giết chết renderer.",
+          "depth": 0
+        },
+        {
+          "text": "**4. Phục hồi tải dynamic modal (`src/utils/modalErrorRecovery.ts`, `src/main.ts`):** Bổ sung `isChunkLoadError()` và `handleAsyncModalLoadFailure()` trong `onModalChange` để khi lỗi tải chunk (`[I]`, `[M]`, `[J]`...) xảy ra, game tự đặt lại `game.setModal(null)` và hiện toast cảnh báo thay vì kẹt `activeModal !== null` khóa cứng toàn bộ điều khiển.",
+          "depth": 0
+        },
+        {
+          "text": "**5. Bộ test hồi quy (`tests/crashResilienceTests.ts`, `tests/featureTests.ts`):** Thêm Suite 43 (`runCrashResilienceTests`) kiểm chứng `Painter` `NaN`/`Infinity`, `zigzag`/`smear`/`ui/level-up`, `VfxManager` cô lập lỗi, WebAudio ném ngoại lệ, kịch bản giết Boss + lên cấp `Lv.6 -> Lv.7` + khôi phục `NaN`, và khôi phục lỗi tải chunk modal.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "src/game.ts",
+        "src/main.ts",
+        "src/utils/modalErrorRecovery.ts",
+        "src/systems/combat.ts",
+        "src/vfx/vfxManager.ts",
+        "src/vfx/pixelfx/core/painter.js",
+        "src/vfx/pixelfx/fx/ui/level-up.js",
+        "src/vfx/pixelfx/fx/lightning/_lib.js",
+        "src/vfx/pixelfx/fx/melee/_lib.js",
+        "src/vfx/pixelfx/fx/impacts/_lib.js",
+        "src/vfx/pixelfx/fx/scifi/_lib.js",
+        "src/audio/chiptuneSynth.ts",
+        "src/audio/bgmSequencer.ts",
+        "tests/crashResilienceTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        ".brain/*"
+      ],
+      "filesText": "`src/game.ts`, `src/main.ts`, `src/utils/modalErrorRecovery.ts`, `src/systems/combat.ts`, `src/vfx/vfxManager.ts`, `src/vfx/pixelfx/core/painter.js`, `src/vfx/pixelfx/fx/ui/level-up.js`, `src/vfx/pixelfx/fx/lightning/_lib.js`, `src/vfx/pixelfx/fx/melee/_lib.js`, `src/vfx/pixelfx/fx/impacts/_lib.js`, `src/vfx/pixelfx/fx/scifi/_lib.js`, `src/audio/chiptuneSynth.ts`, `src/audio/bgmSequencer.ts`, `tests/crashResilienceTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/*`.",
+      "verified": "`npm run typecheck` (thoát `0`), `npm test` (**ALL 131/131 suites PASS**, gồm Suite 43 `Crash Resilience`), `npm run build` (`vite build` thành công sau `7.07s`), `node scripts/check-secrets.mjs --strict` (`707` files, thoát `0`), và kiểm thử trình duyệt trực tiếp Playwright trên `http://127.0.0.1:5173/?demo=v31&open=none` (hạ `boss_xing_warden` + `thorn_archer`, lên `Lv.7`, `activeBossLock: null`, mở/đóng `[I]/[M]/[J]/[ESC]`, `45` frame `requestAnimationFrame` tiếp nối, `0` `pageerror` / `0` `consoleErrors`).",
+      "handoff": "Không có breaking change về dữ liệu save, cân bằng chỉ số hay giao diện UI.",
+      "nextSteps": "Theo dõi log console người chơi hoặc chạy `npm run deploy:pages` nếu muốn cập nhật bản vá này lên môi trường production Cloudflare Pages."
+    },
     {
       "id": "2026-12-05-dai-tu-ui-16-bit-adaptive-pc-mobile-pixel-vf",
       "rawTimestamp": "2026-12-05 23:02",
@@ -261,6 +407,114 @@
       "verified": "`npm run typecheck` (0 lỗi), `npm test` (**ALL 130/130 suites PASS**, bao gồm `redesignFontTests` & `wave4UiAndRigTests`), `npm run build` (`344 modules`, exit 0), `node scripts/check-secrets.mjs --strict` (604 files, 0 findings), và Playwright E2E full flow qua cả 7 màn hình + `?room=PX99` + mobile `844×390` & `390×844` (`0` console/page errors).",
       "handoff": "Giữ nguyên font offline `Pixelify Sans` / `Be Vietnam Pro`, sửa toàn bộ chữ tiếng Việt chuẩn có dấu thay cho chữ AI méo trong ảnh tham chiếu, giữ nguyên canvas `480×270`, tất cả ID/hotkey và tính năng gốc (5 Class, 10 bản đồ, 25 nhiệm vụ, cửa hàng/dịch vụ, mobile Twin-Stick). Chưa push remote theo yêu cầu kiểm tra trước khi push.",
       "nextSteps": "Rà soát trực quan trong artifact `ui_mockup_comparison.md` hoặc chạy `npm run dev` kiểm tra trực tiếp trước khi push lên remote."
+    },
+    {
+      "id": "2026-12-06-toi-uu-toan-dien-bo-cuc-mobile-100dvh-khay-t",
+      "rawTimestamp": "2026-12-06 06:58 UTC",
+      "date": "2026-12-06",
+      "time": "06:58",
+      "timezone": "UTC",
+      "author": "`chu0n6-iot`",
+      "title": "Tối Ưu Toàn Diện Bố Cục Mobile (`100dvh` + Khay `☰`), Triệt Tiêu Lag `~2s` Khi Dùng `[E]`, Thêm Intro Điện Ảnh PIXTEL Phong Cách Pokémon GBA & Mở Rộng Góc Nhìn Camera",
+      "commitOrBranch": "`main` (nối tiếp `2d527a5` · `PIXTEL v4.2.2`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.2.2 (Mobile UX Overhaul, Zero-Lag [E] VFX, GBA Cinematic Intro & Panoramic Camera FOV)`",
+      "version": "PIXTEL v4.2.2",
+      "versionGroup": "v4.2",
+      "highlights": [
+        "**Triệt tiêu hoàn toàn hiện tượng khựng/lag màn hình ~2 giây khi nhấn `[E]` trên điện thoại (`src/vfx/pixelfx/core/{painter,fx,index}.js`, `src/vfx/pixelfxTypes.ts`, `src/vfx/fxAtlas.ts`, `src/vfx/vfxManager.ts`, `src/graphics/pixelfxHeroModels.ts`):**",
+        "Tách riêng 2 cặp bộ đệm canvas/ImageData độc lập (`backSurface` vs `frontSurface`) trong `VfxManager`, loại bỏ hoàn toàn xung đột `putImageData` lên cùng 1 canvas đang chờ `drawImage` khiến GPU Mobile Chrome (Skia) / Safari (Metal) bị pipeline stall suốt `1.5–2.0s` thời gian hiệu ứng `livePool` chạy.",
+        "Bổ sung cờ `hasBack` trên `createFx()` để bỏ qua 100% lượt xóa/upload lớp `\"back\"` với 95% hiệu ứng `[E]` không có `drawBack`; ghi nhận khung bao pixel bẩn chính xác `[cx0..cx1, cy0..cy1]` & `[lx0..lx1, ly0..ly1]` ngay trong `Painter`, xóa vùng bẩn bằng `clearFrameDirty()` và chỉ upload đúng hình chữ nhật con (`putImageData(..., rx, ry, rw, rh)` + `drawImage` cắt vùng, bỏ qua `lightCanvas` khi không có pixel phát sáng — giảm >95% băng thông CPU→GPU).",
+        "Mở rộng `VfxManager.warmup()` cho toàn bộ preset nổ/va chạm của kỹ năng `[E]` kèm cơ chế nướng nền rảnh rỗi (`requestIdleCallback`), tăng tốc `FxAtlas._bake()` nhờ khung bẩn, và đổi `FRAME_CACHE` của `pixelfxHeroModels.ts` sang trục xuất FIFO từng phần tử thay vì xóa trắng cả 600 pose.",
+        "**Tối ưu lại toàn bộ Layout Mobile (`index.html`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `style.css`, `src/ui/hudPreGameRedesign.css`):**",
+        "Chuyển `#app-shell`, `#game-canvas` và `.ob-stage-shell` sang đơn vị khung nhìn động `100dvh` / `--app-dvh` (`visualViewport`) để thanh địa chỉ trình duyệt di động không bao giờ cắt mất nút **Chơi ngay** ở màn hình Login hay cụm nút chiến đấu ở đáy màn hình.",
+        "Gom gọn bức tường 17 nút trên góc phải Mobile thành **4 nút nhanh thiết yếu (`Túi`, `Co-op`, `Tạm dừng`, `☰ Menu` kèm chấm báo thư/điểm danh/sự kiện)** cạnh Minimap gọn `46×46px`; 13 nút phụ mở ra trong **ngăn kéo `☰` 3 cột có nhãn chữ rõ ràng** và tự đóng khi chạm ra ngoài hoặc mở modal.",
+        "Thu gọn bảng trạng thái góc trái (chạm để mở rộng/thu gọn thông tin quần xã), đưa `Chat` thu gọn và la bàn nhiệm vụ `#hud-objective-guide` lên dải sát mép trên, ẩn thanh phím tắt PC ở đáy màn hình ngang Mobile, tự ẩn nút `[F]` khi không có vật thể tương tác, bổ sung nút **Bình Máu nhanh `🧪 MÁU` (`#touch-btn-potion`)** ngay cụm nút phải và căn chỉnh lại Twin-Stick để vừa khít cả màn hình trình duyệt ngang `~780×295px`.",
+        "**Intro Điện Ảnh PIXTEL Mở Đầu Phong Cách Pokémon Game Boy Advance (`src/graphics/loginScene.ts`, `src/ui/LoginScreen.ts`, `index.html`, `style.css`):**",
+        "Xây dựng đoạn phim mở đầu 16-bit 4 nhịp (`7.4s`, khung widescreen letterbox + chuyển cảnh Bayer dither chuẩn GBA): **Nhịp 1** Sao băng lăng kính 9 nguyên tố & Huy hiệu `PIXTEL 16-BIT · AETHEL-16 CHRONICLES` → **Nhịp 2** Camera lướt tốc độ cao qua Thảo Nguyên Khởi Nguyên cùng đội hình **5 Class Anh Hùng** bứt tốc dưới 9 Trụ Sắc Màu → **Nhịp 3** Bão chớp Phế Tích Vô Sắc, **THE ERASER** trỗi dậy đối đầu nhát chém Lăng Kính 9 hệ bùng nổ chớp trắng-vàng → **Nhịp 4** Thu dải letterbox mở ra toàn cảnh Hoàng Hôn 5 lớp & giao diện Title.",
+        "Hỗ trợ chạm bất kỳ / nhấn `Space`/`Enter`/`Esc` hoặc nút `Chạm để bỏ qua ⏩` để vào thẳng menu tức thì, nút **`🎬 Intro`** trên góc phải màn hình Login để xem lại bất cứ lúc nào kèm hiệu ứng âm thanh chiptune, và tự tôn trọng `prefers-reduced-motion`.",
+        "**Mở rộng góc nhìn Camera cao & xa hơn (`src/systems/cameraSettings.ts`, `src/game.ts`, `src/ui/HUD.ts`, `index.html`, `tests/featureTests.ts`):**",
+        "Mở rộng `MIN_CAMERA_ZOOM = 0.56` (`856×482`, `53.5×30.1` ô), nâng tầm nhìn tự động theo thiết bị (Mobile `0.84`, HD `0.74`, FHD `0.68`, 2K `0.62`, 4K/UW `0.64`), hỗ trợ lăn chuột & phím `[-]`/`[=]`/`[0]` thu phóng trực tiếp, nâng bán kính đồng bộ quái Co-op lên `560px` và co giãn khung Minimap động."
+      ],
+      "bullets": [
+        {
+          "text": "**Triệt tiêu hoàn toàn hiện tượng khựng/lag màn hình ~2 giây khi nhấn `[E]` trên điện thoại (`src/vfx/pixelfx/core/{painter,fx,index}.js`, `src/vfx/pixelfxTypes.ts`, `src/vfx/fxAtlas.ts`, `src/vfx/vfxManager.ts`, `src/graphics/pixelfxHeroModels.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tách riêng 2 cặp bộ đệm canvas/ImageData độc lập (`backSurface` vs `frontSurface`) trong `VfxManager`, loại bỏ hoàn toàn xung đột `putImageData` lên cùng 1 canvas đang chờ `drawImage` khiến GPU Mobile Chrome (Skia) / Safari (Metal) bị pipeline stall suốt `1.5–2.0s` thời gian hiệu ứng `livePool` chạy.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung cờ `hasBack` trên `createFx()` để bỏ qua 100% lượt xóa/upload lớp `\"back\"` với 95% hiệu ứng `[E]` không có `drawBack`; ghi nhận khung bao pixel bẩn chính xác `[cx0..cx1, cy0..cy1]` & `[lx0..lx1, ly0..ly1]` ngay trong `Painter`, xóa vùng bẩn bằng `clearFrameDirty()` và chỉ upload đúng hình chữ nhật con (`putImageData(..., rx, ry, rw, rh)` + `drawImage` cắt vùng, bỏ qua `lightCanvas` khi không có pixel phát sáng — giảm >95% băng thông CPU→GPU).",
+          "depth": 1
+        },
+        {
+          "text": "Mở rộng `VfxManager.warmup()` cho toàn bộ preset nổ/va chạm của kỹ năng `[E]` kèm cơ chế nướng nền rảnh rỗi (`requestIdleCallback`), tăng tốc `FxAtlas._bake()` nhờ khung bẩn, và đổi `FRAME_CACHE` của `pixelfxHeroModels.ts` sang trục xuất FIFO từng phần tử thay vì xóa trắng cả 600 pose.",
+          "depth": 1
+        },
+        {
+          "text": "**Tối ưu lại toàn bộ Layout Mobile (`index.html`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `style.css`, `src/ui/hudPreGameRedesign.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Chuyển `#app-shell`, `#game-canvas` và `.ob-stage-shell` sang đơn vị khung nhìn động `100dvh` / `--app-dvh` (`visualViewport`) để thanh địa chỉ trình duyệt di động không bao giờ cắt mất nút **Chơi ngay** ở màn hình Login hay cụm nút chiến đấu ở đáy màn hình.",
+          "depth": 1
+        },
+        {
+          "text": "Gom gọn bức tường 17 nút trên góc phải Mobile thành **4 nút nhanh thiết yếu (`Túi`, `Co-op`, `Tạm dừng`, `☰ Menu` kèm chấm báo thư/điểm danh/sự kiện)** cạnh Minimap gọn `46×46px`; 13 nút phụ mở ra trong **ngăn kéo `☰` 3 cột có nhãn chữ rõ ràng** và tự đóng khi chạm ra ngoài hoặc mở modal.",
+          "depth": 1
+        },
+        {
+          "text": "Thu gọn bảng trạng thái góc trái (chạm để mở rộng/thu gọn thông tin quần xã), đưa `Chat` thu gọn và la bàn nhiệm vụ `#hud-objective-guide` lên dải sát mép trên, ẩn thanh phím tắt PC ở đáy màn hình ngang Mobile, tự ẩn nút `[F]` khi không có vật thể tương tác, bổ sung nút **Bình Máu nhanh `🧪 MÁU` (`#touch-btn-potion`)** ngay cụm nút phải và căn chỉnh lại Twin-Stick để vừa khít cả màn hình trình duyệt ngang `~780×295px`.",
+          "depth": 1
+        },
+        {
+          "text": "**Intro Điện Ảnh PIXTEL Mở Đầu Phong Cách Pokémon Game Boy Advance (`src/graphics/loginScene.ts`, `src/ui/LoginScreen.ts`, `index.html`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Xây dựng đoạn phim mở đầu 16-bit 4 nhịp (`7.4s`, khung widescreen letterbox + chuyển cảnh Bayer dither chuẩn GBA): **Nhịp 1** Sao băng lăng kính 9 nguyên tố & Huy hiệu `PIXTEL 16-BIT · AETHEL-16 CHRONICLES` → **Nhịp 2** Camera lướt tốc độ cao qua Thảo Nguyên Khởi Nguyên cùng đội hình **5 Class Anh Hùng** bứt tốc dưới 9 Trụ Sắc Màu → **Nhịp 3** Bão chớp Phế Tích Vô Sắc, **THE ERASER** trỗi dậy đối đầu nhát chém Lăng Kính 9 hệ bùng nổ chớp trắng-vàng → **Nhịp 4** Thu dải letterbox mở ra toàn cảnh Hoàng Hôn 5 lớp & giao diện Title.",
+          "depth": 1
+        },
+        {
+          "text": "Hỗ trợ chạm bất kỳ / nhấn `Space`/`Enter`/`Esc` hoặc nút `Chạm để bỏ qua ⏩` để vào thẳng menu tức thì, nút **`🎬 Intro`** trên góc phải màn hình Login để xem lại bất cứ lúc nào kèm hiệu ứng âm thanh chiptune, và tự tôn trọng `prefers-reduced-motion`.",
+          "depth": 1
+        },
+        {
+          "text": "**Mở rộng góc nhìn Camera cao & xa hơn (`src/systems/cameraSettings.ts`, `src/game.ts`, `src/ui/HUD.ts`, `index.html`, `tests/featureTests.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Mở rộng `MIN_CAMERA_ZOOM = 0.56` (`856×482`, `53.5×30.1` ô), nâng tầm nhìn tự động theo thiết bị (Mobile `0.84`, HD `0.74`, FHD `0.68`, 2K `0.62`, 4K/UW `0.64`), hỗ trợ lăn chuột & phím `[-]`/`[=]`/`[0]` thu phóng trực tiếp, nâng bán kính đồng bộ quái Co-op lên `560px` và co giãn khung Minimap động.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/vfx/pixelfx/core/painter.js",
+        "src/vfx/pixelfx/core/fx.js",
+        "src/vfx/pixelfx/core/index.js",
+        "src/vfx/pixelfxTypes.ts",
+        "src/vfx/fxAtlas.ts",
+        "src/vfx/vfxManager.ts",
+        "src/graphics/pixelfxHeroModels.ts",
+        "src/graphics/loginScene.ts",
+        "src/ui/LoginScreen.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/ui/HUD.ts",
+        "src/systems/cameraSettings.ts",
+        "src/game.ts",
+        "index.html",
+        "style.css",
+        "src/ui/hudPreGameRedesign.css",
+        "tests/featureTests.ts",
+        "tests/onboardingTests.ts",
+        "DEV_LOG.md"
+      ],
+      "filesText": "`src/vfx/pixelfx/core/painter.js`, `src/vfx/pixelfx/core/fx.js`, `src/vfx/pixelfx/core/index.js`, `src/vfx/pixelfxTypes.ts`, `src/vfx/fxAtlas.ts`, `src/vfx/vfxManager.ts`, `src/graphics/pixelfxHeroModels.ts`, `src/graphics/loginScene.ts`, `src/ui/LoginScreen.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `src/systems/cameraSettings.ts`, `src/game.ts`, `index.html`, `style.css`, `src/ui/hudPreGameRedesign.css`, `tests/featureTests.ts`, `tests/onboardingTests.ts`, `DEV_LOG.md`",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (128/128 suites PASS), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict`, `git diff --check`",
+      "handoff": "Không có — toàn bộ DOM IDs cũ được bảo toàn 100% trong khay `☰` Mobile và nút `Chơi ngay` không bị chặn khi click tự động trong lúc chạy Intro.",
+      "nextSteps": "Trải nghiệm thực tế bố cục Mobile mới & đoạn Intro GBA trên điện thoại (`https://pixtel.pages.dev/`) và thu thập thêm phản hồi cảm giác bấm phím."
     },
     {
       "id": "2026-12-05-hoan-thien-tich-hop-onboarding-v4-2-1-va-loi",

@@ -197,7 +197,14 @@ export async function runPhase6WikiTests(results: string[] = []): Promise<void> 
   const gitlabCi = fs.readFileSync(path.join(root, ".gitlab-ci.yml"), "utf8");
   assert.ok(gitlabCi.includes("export:map-drops") && gitlabCi.includes("build:wiki"), "GitLab CI builds Wiki data before Vite build");
   assert.ok(gitlabCi.includes("wrangler"), "GitLab CI deploys static bundle to Cloudflare Pages");
-  assert.equal(fs.existsSync(path.join(root, ".github")), false, "Legacy .github workflows directory must be removed");
+  assert.ok(
+    fs.existsSync(path.join(root, ".github", "workflows", "deploy-pages.yml")),
+    "GitHub Actions deploy-pages.yml workflow must exist"
+  );
+  assert.ok(
+    fs.existsSync(path.join(root, "public", "_worker.js")),
+    "Cloudflare Pages auto-sync _worker.js must exist"
+  );
   assert.ok(fs.existsSync(path.join(root, "public", "_headers")), "Cloudflare Pages _headers must exist");
   assert.ok(fs.existsSync(path.join(root, "public", "_redirects")), "Cloudflare Pages _redirects must exist");
   assert.ok(fs.existsSync(path.join(root, "public", "404.html")), "Static fallback 404.html must exist");

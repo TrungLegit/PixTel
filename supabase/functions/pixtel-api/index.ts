@@ -1,8 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { handleAuthenticatedLiveRoutes, handlePublicLiveRoutes } from "./liveRoutes.ts";
 
 const DEFAULT_ORIGINS = [
   "https://pixtel.pages.dev",
+  "https://trunglegit.github.io",
   "https://pixtel.gitlab.io",
   "https://pixtel.codeberg.page",
   "http://127.0.0.1:5173",
@@ -290,8 +292,11 @@ Deno.serve(async (req: Request) => {
   if (req.method === "GET" && path === "/status") {
     return json(200, { service: "pixtel-cloud-api", status: "ok", database: "supabase", onlinePlayers: 0 }, cors);
   }
-  if (req.method === "GET" && path === "/api/servers") {
-    return json(200, { protocolVersion: 2, servers: GAME_SERVERS }, cors);
+  if (req.method === "GET" && (path === "/api/servers" || path === "/api/v1/servers")) {
+    return json(200, {
+      protocolVersion: 2,
+      servers: GAME_SERVERS.map((s) => ({ ...s, kind: "online", authMode: "supabase" })),
+    }, cors);
   }
 
   let clients: ReturnType<typeof createClients>;
@@ -303,6 +308,9 @@ Deno.serve(async (req: Request) => {
   const { admin, pub } = clients;
 
   try {
+    const publicResp = await handlePublicLiveRoutes({ req, url, path, admin, pub, cors });
+    if (publicResp) return publicResp;
+
     // 1. Pre-auth: check username availability & profanity
     if (req.method === "POST" && path === "/api/auth/precheck") {
       const body = (await req.json().catch(() => null)) as { username?: unknown } | null;
@@ -585,6 +593,17 @@ Deno.serve(async (req: Request) => {
       const result = rpcData as { save_json: unknown; version: number; updated_at: string };
       return json(status, { save: result.save_json, version: result.version, updatedAt: result.updated_at }, cors);
     }
+
+    const liveAuthResp = await handleAuthenticatedLiveRoutes({
+      req,
+      url,
+      path,
+      admin,
+      user,
+      username,
+      cors,
+    });
+    if (liveAuthResp) return liveAuthResp;
 
     // Mailbox read/delete routes (directly backed by Supabase PostgreSQL)
     if (path === "/api/mailbox" && req.method === "GET") {

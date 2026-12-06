@@ -15,22 +15,6 @@ const secretPatterns = [
   ["Legacy forge token", /\bgh[pousr]_[A-Za-z0-9_]{30,}\b/],
 ];
 
-const legacyOriginPattern = new RegExp(["git" + "hub\\.io", "git" + "hubusercontent\\.com", "git" + "hub\\.com"].join("|"), "i");
-const EXEMPT_LEGACY_PREFIXES = [
-  "DEV_LOG.md",
-  "public/data/wiki-changelog.json",
-  ".brain/",
-  "preview for devs/",
-  "supabase/migrations/",
-  "supabase/tests/",
-  "public/licenses/",
-  "src/vfx/pixelfx/core/act.js",
-  "docs/CREDITS.md",
-  ".agents/skills/pixelfx/",
-  "package-lock.json",
-  "scripts/check-secrets.mjs",
-];
-
 for (const file of repositoryFiles) {
   if (/\.(?:png|jpe?g|gif|webp|ico|woff2?|ttf|mp3|ogg|mp4|pdf)$/i.test(file)) continue;
   let contents;
@@ -50,21 +34,16 @@ for (const file of repositoryFiles) {
       findings.push(`${file}: possible hard-coded JWT`);
     }
   }
-  if (strictMode && !EXEMPT_LEGACY_PREFIXES.some((prefix) => file === prefix || file.startsWith(prefix))) {
-    if (legacyOriginPattern.test(contents)) {
-      findings.push(`${file}: contains forbidden legacy GitHub host reference (--strict mode)`);
-    }
-  }
 }
 
 if (findings.length) {
-  console.error("Security / strict migration check failed:");
+  console.error("Security scan failed:");
   for (const finding of findings) console.error(`- ${finding}`);
   process.exitCode = 1;
 } else {
   console.log(
     `Secret scan passed (${repositoryFiles.length} tracked and non-ignored untracked files checked${
-      strictMode ? ", strict zero-GitHub mode ON" : ""
+      strictMode ? ", strict secret mode ON" : ""
     }).`
   );
 }

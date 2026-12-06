@@ -130,6 +130,9 @@
 {"created": "2026-12-05T16:17:28.014355+00:00", "dst": "decision:20261205124306-ui-overhaul-matching-7", "note": "", "schema_version": 1, "src": "decision:20261205161728-pixtel-v430-adaptive-pcmobile", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T16:17:28.014355+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "decision:20261205161728-pixtel-v430-adaptive-pcmobile", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T16:17:28.014355+00:00", "dst": "file:tools/verify-viewports.mjs", "note": "", "schema_version": 1, "src": "decision:20261205161728-pixtel-v430-adaptive-pcmobile", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T08:32:26.651030+00:00", "dst": "decision:20261205064352-pixtel-v410-migration-off", "note": "", "schema_version": 1, "src": "decision:20261206083226-pixtel-v432-github-to", "type": "supersedes", "weight": 1.0}
+{"created": "2026-12-06T08:32:26.651030+00:00", "dst": "file:public/_worker.js", "note": "", "schema_version": 1, "src": "decision:20261206083226-pixtel-v432-github-to", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T08:32:26.651030+00:00", "dst": "file:src/net/supabaseCloudAuthApi.ts", "note": "", "schema_version": 1, "src": "decision:20261206083226-pixtel-v432-github-to", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -537,6 +540,7 @@
 {"created": "2026-12-04T12:59:52.749455+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/data/regionalNpcs.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T12:59:52.749455+00:00", "dst": "file:src/ui/DialogueModal.ts", "note": "", "schema_version": 1, "src": "file:src/data/regionalNpcs.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:13:31.844752+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/data/servers.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T08:32:18.606328+00:00", "dst": "file:src/net/authApi.ts", "note": "", "schema_version": 1, "src": "file:src/data/servers.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/data/sets.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/types/item.ts", "note": "", "schema_version": 1, "src": "file:src/data/sets.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T01:31:35.243345+00:00", "dst": "decision:20261201013105-lazyload-optional-ui-screens", "note": "", "schema_version": 1, "src": "file:src/data/tutorialSteps.ts", "type": "relates_to", "weight": 1.0}
@@ -725,6 +729,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/graphics/ropeFrame.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T08:04:58.313834+00:00", "dst": "file:src/graphics/ropeFrame.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/net/protocol.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-06T08:32:20.870206+00:00", "dst": "file:src/net/supabaseCloudAuthApi.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/ui/ClassSelect.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/ui/CoopModal.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/ui/CutsceneModal.ts", "note": "", "schema_version": 1, "src": "file:src/main.ts", "type": "imports", "weight": 1.0}
@@ -791,6 +796,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/entities.ts", "note": "", "schema_version": 1, "src": "file:src/net/protocol.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-05T08:00:31.043427+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:src/net/remoteAuthApi.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:13:35.092932+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/net/remoteAuthApi.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T08:32:20.331144+00:00", "dst": "file:src/net/accountClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/supabaseCloudAuthApi.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "file:server/tradeService.ts", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.083047+00:00", "dst": "file:src/net/gameGatewayClient.ts", "note": "", "schema_version": 1, "src": "file:src/net/tradeClient.ts", "type": "relates_to", "weight": 1.0}
@@ -888,6 +894,7 @@
 {"created": "2026-12-01T08:43:57.635064+00:00", "dst": "file:src/systems/saveSystem.ts", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:43:41.791120+00:00", "dst": "file:tests/authTests.ts", "note": "", "schema_version": 1, "src": "file:src/systems/saveSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:00:31.888708+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:src/systems/sessionStore.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T08:32:19.911678+00:00", "dst": "file:src/data/servers.ts", "note": "", "schema_version": 1, "src": "file:src/systems/sessionStore.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T08:34:27.721210+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/systems/tradeRules.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:27.721210+00:00", "dst": "file:server/tradeService.ts", "note": "", "schema_version": 1, "src": "file:src/systems/tradeRules.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:00:29.233027+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:src/systems/validators.ts", "type": "relates_to", "weight": 1.0}
@@ -1555,6 +1562,7 @@
 {"created": "2026-12-01T05:57:15.264809+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/config.toml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:03.719216+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/index.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:43:43.488458+00:00", "dst": "file:supabase/config.toml", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/index.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T08:32:58.950194+00:00", "dst": "file:supabase/functions/pixtel-api/liveRoutes.ts", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/index.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T05:57:15.713391+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201060000_player_profiles_and_cloud_saves.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:20.319565+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201070000_gateway_social_moderation.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:00:17.723198+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201080000_service_role_player_data_grants.sql", "type": "relates_to", "weight": 1.0}

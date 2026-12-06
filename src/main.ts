@@ -22,12 +22,17 @@ import { installRopeFrameAssets } from "./graphics/ropeFrame";
 import { sfx } from "./audio/chiptuneSynth";
 import { bgm } from "./audio/bgmSequencer";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
+import { isGatewayWsConfigured } from "./config/api";
 import { isOnboardingEnabled, RENAME_TICKET_ITEM_ID } from "./config/onboarding";
 import { LOCAL_OFFLINE_SERVER_ID, fetchAvailableServers, getDefaultServers } from "./data/servers";
 import { VI } from "./i18n/vi";
+import { AccountClient } from "./net/accountClient";
 import type { AuthApi, AuthSession, CharacterProfile, ServerInfo } from "./net/authApi";
+import { HttpCloudSaveProvider } from "./net/cloudSaveClient";
 import { LocalAuthApi } from "./net/localAuthApi";
+import { MailboxClient } from "./net/mailboxClient";
 import { RemoteAuthApi } from "./net/remoteAuthApi";
+import { SupabaseCloudAuthApi } from "./net/supabaseCloudAuthApi";
 import { SessionStore } from "./systems/sessionStore";
 import { toCharacterNameUniqueKey } from "./systems/validators";
 import { FlowController } from "./ui/flow";
@@ -362,6 +367,11 @@ function bootstrap() {
       store.setPendingRoomInvite(pendingRoomInvite);
     }
 
+    const onboardingAccountClient = new AccountClient({
+      onSessionSuperseded: (msg) => hud.toast(msg, "warn"),
+    });
+    void onboardingAccountClient.restore().catch(() => null);
+
     const currentServer = (): ServerInfo =>
       loginScreen?.getSelectedServer() ?? availableServersCache[0] ?? getDefaultServers()[0];
 
@@ -375,39 +385,95 @@ function bootstrap() {
     };
 
     const getAuthApiForServer = (server: ServerInfo): AuthApi => {
-      const cacheKey = `${server.kind}:${server.id}:${server.url ?? ""}`;
+      const cacheKey = `${server.kind}:${server.authMode ?? "default"}:${server.id}:${server.url ?? ""}`;
       const existing = authApiCache.get(cacheKey);
       if (existing) return existing;
+      const ticketHandlers = {
+        consumeTicket: (itemId: string) => {
+          const ok = game.inv.consumeItem(itemId, 1);
+          if (ok && game.running) game.saveGame(false);
+          syncPauseOnboardingBtns();
+          return ok;
+        },
+        refundTicket: (itemId: string) => {
+          game.inv.addItem(itemId, 1, 0);
+          if (game.running) game.saveGame(false);
+          syncPauseOnboardingBtns();
+        },
+      };
       const created: AuthApi =
-        server.kind === "online" && server.url
-          ? new RemoteAuthApi({
-              baseUrl: server.url,
+        server.kind === "online" && server.authMode === "supabase"
+          ? new SupabaseCloudAuthApi({
               serverId: server.id,
+              serverUrl: server.url ?? "",
+              accountClient: onboardingAccountClient,
               sessionStore: store,
-              onTicketConsumed: (itemId) => {
-                game.inv.consumeItem(itemId, 1);
-                if (game.running) game.saveGame(false);
-                syncPauseOnboardingBtns();
-              },
+              localFallback: new LocalAuthApi({
+                sessionStore: store,
+                serverId: server.id,
+                serversProvider: async () => availableServersCache,
+                ...ticketHandlers,
+              }),
+              ...ticketHandlers,
             })
-          : new LocalAuthApi({
-              sessionStore: store,
-              serverId: server.id,
-              serversProvider: async () => availableServersCache,
-              consumeTicket: (itemId) => {
-                const ok = game.inv.consumeItem(itemId, 1);
-                if (ok && game.running) game.saveGame(false);
-                syncPauseOnboardingBtns();
-                return ok;
-              },
-              refundTicket: (itemId) => {
-                game.inv.addItem(itemId, 1, 0);
-                if (game.running) game.saveGame(false);
-                syncPauseOnboardingBtns();
-              },
-            });
+          : server.kind === "online" && server.url
+            ? new RemoteAuthApi({
+                baseUrl: server.url,
+                serverId: server.id,
+                sessionStore: store,
+                onTicketConsumed: (itemId) => {
+                  game.inv.consumeItem(itemId, 1);
+                  if (game.running) game.saveGame(false);
+                  syncPauseOnboardingBtns();
+                },
+              })
+            : new LocalAuthApi({
+                sessionStore: store,
+                serverId: server.id,
+                serversProvider: async () => availableServersCache,
+                ...ticketHandlers,
+              });
       authApiCache.set(cacheKey, created);
       return created;
+    };
+
+    const syncCloudSubsystemsForSession = (session: AuthSession | null, server: ServerInfo) => {
+      const cloudActive =
+        Boolean(session) &&
+        session?.kind === "user" &&
+        server.kind === "online" &&
+        server.authMode === "supabase" &&
+        onboardingAccountClient.isConfigured;
+
+      if (cloudActive && session) {
+        game.saveSys.setCloudProvider(new HttpCloudSaveProvider(onboardingAccountClient));
+        game.configureSocialAccount(onboardingAccountClient, session.accountId);
+        game.setMailboxClient(
+          new MailboxClient(onboardingAccountClient),
+          onboardingAccountClient.account?.role ?? "player"
+        );
+        void game.syncServerLootState().catch(() => {});
+        if (!isGatewayWsConfigured()) {
+          void onboardingAccountClient
+            .accessToken()
+            .then((tok) => {
+              if (tok) {
+                return game.gateway.connect(
+                  server.id,
+                  game.currentMapId,
+                  tok,
+                  onboardingAccountClient.sessionLeaseId
+                );
+              }
+            })
+            .catch(() => {});
+        }
+      } else {
+        game.saveSys.setCloudProvider(null);
+        game.configureSocialAccount(null, null);
+        game.setMailboxClient(null, "player");
+        game.gateway.disconnect();
+      }
     };
 
     const LEGACY_UNSCOPED_CLAIMED_KEY = "pixtel_legacy_save_claimed_v3";
@@ -417,12 +483,14 @@ function bootstrap() {
         game.activeAccountId = null;
         game.activeAccountLabel = null;
         game.saveSys.setAccountScope(null);
+        syncCloudSubsystemsForSession(null, server);
         return;
       }
       const scope = computeSaveScope(session, server);
       game.activeAccountId = session.accountId;
       game.activeAccountLabel = session.kind === "user" ? session.username : null;
       game.saveSys.setAccountScope(scope);
+      syncCloudSubsystemsForSession(session, server);
       if (server.id === LOCAL_OFFLINE_SERVER_ID && !game.saveSys.hasSave()) {
         if (session.kind === "user" && session.username) {
           game.saveSys.migrateAccountScopeData(session.username.toLowerCase(), scope, session.accountId);
@@ -480,7 +548,11 @@ function bootstrap() {
         updatedAt: profile.updatedAt,
       };
 
-      const hasLocalSave = Boolean(game.saveSys.load());
+      let hasLocalSave = Boolean(game.saveSys.load());
+      if (!hasLocalSave && sess?.kind === "user" && server.authMode === "supabase") {
+        await game.saveSys.restoreCloudSave().catch(() => "empty" as const);
+        hasLocalSave = Boolean(game.saveSys.load());
+      }
       if (hasLocalSave && game.loadSavedGame()) {
         if (game.player.name !== profile.name) {
           game.applyCharacterRename(profile.name, profile);
@@ -498,6 +570,9 @@ function bootstrap() {
           profile.appearance.gender,
           game.characterMeta
         );
+        if (sess?.kind === "user" && server.authMode === "supabase") {
+          game.saveGame(false);
+        }
       }
 
       await joinPendingRoomIfAny();
@@ -623,14 +698,20 @@ function bootstrap() {
         const cur = store.getSession();
         if (cur) {
           const isLocalToken = cur.token.startsWith("loc_");
-          const mismatch =
-            (server.kind === "local" && !isLocalToken) ||
-            (server.kind === "online" && (isLocalToken || cur.serverId !== server.id));
-          if (mismatch) {
-            store.clearSession(false);
+          if (server.kind === "online" && server.authMode === "supabase" && !isLocalToken) {
+            if (cur.serverId !== server.id) {
+              store.setSession({ ...cur, serverId: server.id });
+            }
+          } else {
+            const mismatch =
+              (server.kind === "local" && !isLocalToken) ||
+              (server.kind === "online" && (isLocalToken || cur.serverId !== server.id));
+            if (mismatch) {
+              store.clearSession(false);
+            }
           }
         }
-        if (server.kind === "online" && server.url && !wsParam) {
+        if (server.kind === "online" && server.authMode !== "supabase" && server.url && !wsParam) {
           const wsProto = server.url.startsWith("https://") ? "wss://" : "ws://";
           game.coop.wsServerUrl = `${wsProto}${server.url.replace(/^https?:\/\//i, "").replace(/\/+$/, "")}/ws`;
         }

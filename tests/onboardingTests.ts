@@ -10,6 +10,8 @@ import { SessionStore, type StorageLike } from "../src/systems/sessionStore";
 import { LocalAuthApi } from "../src/net/localAuthApi";
 import { RemoteAuthApi } from "../src/net/remoteAuthApi";
 import { AuthError } from "../src/net/authApi";
+import { SupabaseCloudAuthApi, type CloudAuthAccountClient } from "../src/net/supabaseCloudAuthApi";
+import { LOCAL_OFFLINE_SERVER_ID, getDefaultServers } from "../src/data/servers";
 import { RENAME_TICKET_ITEM_ID } from "../src/config/onboarding";
 import { resolveLoginStateAction } from "../src/ui/LoginScreen";
 import { resolveAuthErrorField } from "../src/ui/AuthModal";
@@ -736,6 +738,140 @@ export async function runOnboardingTestSuite(results: string[]): Promise<void> {
     }
     assert.ok(styleCss.includes("100dvh"), "style.css uses dynamic viewport height (100dvh) to prevent mobile URL bar clipping");
     assert.ok(hudCss.includes(".mobile-menu-open"), "hudPreGameRedesign.css styles collapsible mobile ☰ menu drawer");
+  }
+
+  // ── 11. Supabase Cloud Shards, SupabaseCloudAuthApi Lifecycle & Static Headers ──
+  {
+    const cloudDefaultServers = getDefaultServers("", "https://example.supabase.co/functions/v1/pixtel-api");
+    assert.equal(cloudDefaultServers.length, 6, "5 Supabase Cloud Shards + 1 local offline server returned");
+    assert.equal(cloudDefaultServers[0].id, "aethel-1");
+    assert.equal(cloudDefaultServers[0].kind, "online");
+    assert.equal(cloudDefaultServers[0].authMode, "supabase");
+    assert.equal(cloudDefaultServers[5].id, LOCAL_OFFLINE_SERVER_ID);
+
+    const noBackendServers = getDefaultServers("", "");
+    assert.equal(noBackendServers.length, 1);
+    assert.equal(noBackendServers[0].id, LOCAL_OFFLINE_SERVER_ID);
+
+    const headersText = fs.readFileSync(path.resolve(process.cwd(), "public/_headers"), "utf8");
+    assert.ok(headersText.includes("microphone=(self)"), "public/_headers allows same-origin microphone access");
+
+    const storeStorage = makeStorage();
+    const charStorage = makeStorage();
+    const localDbStorage = makeStorage();
+    const store = new SessionStore({ localStore: storeStorage, sessionStore: makeStorage(), enableCrossTabSync: false });
+    let activeAccount: { id: string; username: string } | null = null;
+    let activeToken: string | null = null;
+    let ticketBag = 1;
+
+    const mockAccountClient: CloudAuthAccountClient = {
+      get account() {
+        return activeAccount;
+      },
+      async register(email, username, password) {
+        if (password.length < 10) {
+          throw new Error("Mật khẩu phải dài 10–128 ký tự.");
+        }
+        activeAccount = { id: `sb_u_${username.toLowerCase()}`, username };
+        activeToken = `jwt_${email}`;
+        return activeAccount;
+      },
+      async login(identifier) {
+        const uname = identifier.includes("@") ? identifier.split("@")[0] : identifier;
+        activeAccount = { id: `sb_u_${uname.toLowerCase()}`, username: uname };
+        activeToken = `jwt_${uname}`;
+        return activeAccount;
+      },
+      async logout() {
+        activeAccount = null;
+        activeToken = null;
+      },
+      async restore() {
+        return activeAccount;
+      },
+      async accessToken() {
+        return activeToken;
+      },
+      async fetchDirectSupabaseSave() {
+        return { save: null, version: 0, updatedAt: null };
+      },
+    };
+
+    const mockFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+
+    const cloudApi = new SupabaseCloudAuthApi({
+      serverId: "aethel-1",
+      serverUrl: "https://example.supabase.co/functions/v1/pixtel-api",
+      accountClient: mockAccountClient,
+      sessionStore: store,
+      localFallback: new LocalAuthApi({ sessionStore: store, serverId: "aethel-1", storage: localDbStorage }),
+      fetchFn: mockFetch,
+      storage: charStorage,
+      consumeTicket: () => {
+        if (ticketBag <= 0) return false;
+        ticketBag--;
+        return true;
+      },
+      refundTicket: () => {
+        ticketBag++;
+      },
+    });
+
+    await assert.rejects(
+      () => cloudApi.register("hero@pixtel.test", "CloudHero1", "short88"),
+      (err: unknown) => err instanceof AuthError && err.code === "WEAK_PASSWORD",
+      "Short password (< 10 chars) maps cleanly to WEAK_PASSWORD AuthError"
+    );
+
+    const registered = await cloudApi.register("hero@pixtel.test", "CloudHero1", "Str0ngPass!123");
+    assert.equal(registered.kind, "user");
+    assert.equal(registered.serverId, "aethel-1");
+    assert.ok(registered.token.startsWith("sbcloud_"));
+    store.setSession(registered);
+
+    assert.equal(await cloudApi.getCharacter(), null, "Brand-new cloud account starts without character");
+    const createdChar = await cloudApi.createCharacter({
+      classId: "prism_knight",
+      gender: "male",
+      name: "KỵSĩSao",
+    });
+    assert.equal(createdChar.name, "KỵSĩSao");
+    assert.equal((await cloudApi.getCharacter())?.name, "KỵSĩSao");
+
+    const renamed = await cloudApi.renameCharacter("ÁnhSáng", RENAME_TICKET_ITEM_ID);
+    assert.equal(renamed.name, "ÁnhSáng");
+    assert.equal(renamed.nameChangeCount, 1);
+    assert.equal(ticketBag, 0);
+
+    await cloudApi.logout();
+    store.clearSession(false);
+
+    // Guest login -> create character -> linkEmail migration
+    const guestStore = new SessionStore({ localStore: makeStorage(), sessionStore: makeStorage(), enableCrossTabSync: false });
+    const guestCharStorage = makeStorage();
+    const guestCloudApi = new SupabaseCloudAuthApi({
+      serverId: "aethel-2",
+      serverUrl: "https://example.supabase.co/functions/v1/pixtel-api",
+      accountClient: mockAccountClient,
+      sessionStore: guestStore,
+      localFallback: new LocalAuthApi({ sessionStore: guestStore, serverId: "aethel-2", storage: makeStorage() }),
+      fetchFn: mockFetch,
+      storage: guestCharStorage,
+    });
+    const guestSession = await guestCloudApi.guestLogin(guestStore.getDeviceId());
+    assert.equal(guestSession.kind, "guest");
+    assert.ok(guestSession.token.startsWith("sbguest_"));
+    guestStore.setSession(guestSession);
+    await guestCloudApi.createCharacter({ classId: "chroma_mage", gender: "female", name: "KháchMây" });
+
+    const upgraded = await guestCloudApi.linkEmail("upgrade@pixtel.test", "UpgradedHero", "Upgr@dePass123");
+    assert.equal(upgraded.kind, "user");
+    guestStore.setSession(upgraded);
+    assert.equal((await guestCloudApi.getCharacter())?.name, "KháchMây", "Guest character migrated on linkEmail");
   }
 
   results.push("PASS · Onboarding Foundation, AuthModal, Live Server, Character Creation, GBA Intro & Mobile VFX/HUD");
