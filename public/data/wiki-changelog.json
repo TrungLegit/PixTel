@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-06",
-  "latestVersion": "PIXTEL v4.2.2",
-  "totalEntries": 112,
+  "latestVersion": "PIXTEL v4.2.3",
+  "totalEntries": 113,
   "versions": [
     {
       "versionGroup": "v4.2",
-      "count": 4,
+      "count": 5,
       "latestDate": "2026-12-06"
     },
     {
@@ -107,6 +107,105 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-06-dai-tu-hoat-anh-luot-space-ky-nang-vu-khi-e-",
+      "rawTimestamp": "2026-12-06 08:15 UTC",
+      "date": "2026-12-06",
+      "time": "08:15",
+      "timezone": "UTC",
+      "author": "`chu0n6-iot`",
+      "title": "Đại Tu Hoạt Ảnh Lướt `[Space]` & Kỹ Năng Vũ Khí `[E]` Trực Quan, Sinh Động (Xóa Bỏ Hoàn Toàn Hiệu Ứng Vòng Xanh Chung Chung)",
+      "commitOrBranch": "`main` (nối tiếp `3d18052` · `PIXTEL v4.2.3`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.2.3 (Visceral [Space] Dash & [E] Skill Animation & VFX Overhaul)`",
+      "version": "PIXTEL v4.2.3",
+      "versionGroup": "v4.2",
+      "highlights": [
+        "**Loại bỏ triệt để mọi hiệu ứng \"vòng xanh\" (`PAL.cyber` ring/dome) lặp lại khi nhấn `[Space]` hoặc `[E]` (`src/systems/combat.ts`, `src/game.ts`, `src/graphics/createScene.ts`, `src/vfx/pixelfx/fx/pixtel/*.js`):**",
+        "Gỡ bỏ `death-poof` (`poofMod` bung vòng khói + sao xanh cyan) khỏi `performDash()` và gói đồng bộ Co-op `_broadcastHeroFx(\"dash\")`; gỡ bỏ vòm xanh tĩnh `impacts/shield-block` trên `ws_shield_bash` / `ws_prism_judgment`; gỡ bỏ vòng nổ xanh `explode-plasma` trên `ws_arcane_nova`, `ws_pulse_grenade` & dư ảnh `afterimage`; gỡ bỏ vòng đếm ngược cyan `p.arc` + `p.ring` trong `pixtel/frame-skip.js` và vòng tụ `p.ring` + ghi đè `PAL.cyber` trên `firePrismBeam()`.",
+        "**Làm lại toàn diện hoạt ảnh Lướt `[Space]` theo cá tính riêng từng Class + Chuỗi Tàn Ảnh Không Gian Thực (`src/graphics/pixelfxHeroModels.ts`, `src/graphics/paperDoll.ts`, `src/game.ts`, `src/vfx/pixelfx/fx/pixtel/dash-burst.js`):**",
+        "Thiết kế **4 nhịp pose xương 3D (`wf = 0..3`) riêng cho cả 5 Class** khi Lướt: **Prism Knight** tỳ khiên huých vai lao tới, **Chroma Mage** bay lơ lửng kiểu sao chổi nhấc chân khỏi đất, **Bit Rogue** cúi rạp sát đất vạt đôi dao găm ra sau như cánh én, **Chroma Ranger** bật nhảy co gối lướt gió cầm cung sẵn sàng, **Pixel Tinker** trượt giày phản lực ghìm súng phía trước.",
+        "Bổ sung bộ đệm **`dashEchoes` không gian thế giới (`src/game.ts`)** kết hợp bóng kép phân sắc trong `drawPixelfxHero()`, vẽ các bóng tàn ảnh pixel đổi màu theo đúng Class lưu lại dọc quỹ đạo di chuyển thực tế.",
+        "Chế tác module `pixelfx` định hướng mới **`pixtel/dash-burst.js`** (lưỡi gió cánh én xé không khí + dải xoắn ốc + 4 vệt xé gió sắc lẹm + bụi đất bắn ngược phía sau, nướng sẵn 5 preset `dash-knight/mage/rogue/tinker/ranger` vào `FxAtlas` không tốn CPU trên Mobile).",
+        "**Đại tu hoạt ảnh & hiệu ứng Kỹ Năng Vũ Khí `[E]` cho cả 5 Class + Màn hình Xem Trước `[E]` (`src/vfx/pixelfx/fx/pixtel/{shield-slam,arcane-burst,ranger-shot,frame-skip,compile-turret,prism-beam}.js`, `src/vfx/vfxManager.ts`, `src/systems/combat.ts`, `src/graphics/createScene.ts`):**",
+        "**Prism Knight:** Tách riêng pose `\"beam\"` cận chiến để Hiệp Sĩ thực sự dậm chân tỳ khiên đâm kiếm thay vì giật lùi như bắn súng; chế tác **`pixtel/shield-slam.js`** phóng huy hiệu khiên hoàng kim + 2 sóng xung kích hình nón vàng-lửa hướng thẳng về phía trước kèm 3 vết nứt đất và tia `prism-beam` 7 sắc cầu vồng thật.",
+        "**Chroma Mage:** Chế tác **`pixtel/arcane-burst.js`** bung trận đồ Lục Giác Tinh xoay trên mặt đất + cột ma lực vút thẳng lên trời thu mảnh mượt mà + 6 trụ pha lê 2.5D trồi lên quanh pháp sư.",
+        "**Bit Rogue:** Thiết kế lại **`pixtel/frame-skip.js`** với phân thân Shinobi cầm song đao bị nhiễu sóng đỏ-tím, 4 phi tiêu khóa mục tiêu chụm vào tâm rồi chém toạc chữ **`X` song kiếm** 2 nhịp vát nhọn hai đầu, kết hợp lướt chém `iaido_draw` / `dual_cross_slash`.",
+        "**Pixel Tinker:** Thiết kế lại **`pixtel/compile-turret.js`** với tia laser thả quỹ đạo vàng-đồng đóng sập xuống 4 ngàm kẹp cơ khí xanh ngọc, quét tia hàn lộ dần bản vẽ tháp pháo 3 chân giữa mưa tia lửa hàn nảy trên sàn; đổi `ws_pulse_grenade` sang nổ xung điện từ vàng-lửa `emp-blast` + lửa đầu nòng & khói phản lực cho tên lửa / mìn.",
+        "**Chroma Ranger:** Chế tác **`pixtel/ranger-shot.js`** (dây cung vàng rung bật, cánh chim ưng xé gió, dải lốc xoáy quanh thân tên, chùm 1/3/5 tia quỹ đạo & tâm ngắm kim cương cho phát bắn hạng nặng) phủ đầy toàn bộ **10 kỹ năng `[E]` Cung & Nỏ** vốn trước đây chưa có hiệu ứng đầu nòng; đồng bộ toàn bộ lên màn hình tạo nhân vật `Xem [E]` (`createScene.ts`)."
+      ],
+      "bullets": [
+        {
+          "text": "**Loại bỏ triệt để mọi hiệu ứng \"vòng xanh\" (`PAL.cyber` ring/dome) lặp lại khi nhấn `[Space]` hoặc `[E]` (`src/systems/combat.ts`, `src/game.ts`, `src/graphics/createScene.ts`, `src/vfx/pixelfx/fx/pixtel/*.js`):**",
+          "depth": 0
+        },
+        {
+          "text": "Gỡ bỏ `death-poof` (`poofMod` bung vòng khói + sao xanh cyan) khỏi `performDash()` và gói đồng bộ Co-op `_broadcastHeroFx(\"dash\")`; gỡ bỏ vòm xanh tĩnh `impacts/shield-block` trên `ws_shield_bash` / `ws_prism_judgment`; gỡ bỏ vòng nổ xanh `explode-plasma` trên `ws_arcane_nova`, `ws_pulse_grenade` & dư ảnh `afterimage`; gỡ bỏ vòng đếm ngược cyan `p.arc` + `p.ring` trong `pixtel/frame-skip.js` và vòng tụ `p.ring` + ghi đè `PAL.cyber` trên `firePrismBeam()`.",
+          "depth": 1
+        },
+        {
+          "text": "**Làm lại toàn diện hoạt ảnh Lướt `[Space]` theo cá tính riêng từng Class + Chuỗi Tàn Ảnh Không Gian Thực (`src/graphics/pixelfxHeroModels.ts`, `src/graphics/paperDoll.ts`, `src/game.ts`, `src/vfx/pixelfx/fx/pixtel/dash-burst.js`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thiết kế **4 nhịp pose xương 3D (`wf = 0..3`) riêng cho cả 5 Class** khi Lướt: **Prism Knight** tỳ khiên huých vai lao tới, **Chroma Mage** bay lơ lửng kiểu sao chổi nhấc chân khỏi đất, **Bit Rogue** cúi rạp sát đất vạt đôi dao găm ra sau như cánh én, **Chroma Ranger** bật nhảy co gối lướt gió cầm cung sẵn sàng, **Pixel Tinker** trượt giày phản lực ghìm súng phía trước.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung bộ đệm **`dashEchoes` không gian thế giới (`src/game.ts`)** kết hợp bóng kép phân sắc trong `drawPixelfxHero()`, vẽ các bóng tàn ảnh pixel đổi màu theo đúng Class lưu lại dọc quỹ đạo di chuyển thực tế.",
+          "depth": 1
+        },
+        {
+          "text": "Chế tác module `pixelfx` định hướng mới **`pixtel/dash-burst.js`** (lưỡi gió cánh én xé không khí + dải xoắn ốc + 4 vệt xé gió sắc lẹm + bụi đất bắn ngược phía sau, nướng sẵn 5 preset `dash-knight/mage/rogue/tinker/ranger` vào `FxAtlas` không tốn CPU trên Mobile).",
+          "depth": 1
+        },
+        {
+          "text": "**Đại tu hoạt ảnh & hiệu ứng Kỹ Năng Vũ Khí `[E]` cho cả 5 Class + Màn hình Xem Trước `[E]` (`src/vfx/pixelfx/fx/pixtel/{shield-slam,arcane-burst,ranger-shot,frame-skip,compile-turret,prism-beam}.js`, `src/vfx/vfxManager.ts`, `src/systems/combat.ts`, `src/graphics/createScene.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**Prism Knight:** Tách riêng pose `\"beam\"` cận chiến để Hiệp Sĩ thực sự dậm chân tỳ khiên đâm kiếm thay vì giật lùi như bắn súng; chế tác **`pixtel/shield-slam.js`** phóng huy hiệu khiên hoàng kim + 2 sóng xung kích hình nón vàng-lửa hướng thẳng về phía trước kèm 3 vết nứt đất và tia `prism-beam` 7 sắc cầu vồng thật.",
+          "depth": 1
+        },
+        {
+          "text": "**Chroma Mage:** Chế tác **`pixtel/arcane-burst.js`** bung trận đồ Lục Giác Tinh xoay trên mặt đất + cột ma lực vút thẳng lên trời thu mảnh mượt mà + 6 trụ pha lê 2.5D trồi lên quanh pháp sư.",
+          "depth": 1
+        },
+        {
+          "text": "**Bit Rogue:** Thiết kế lại **`pixtel/frame-skip.js`** với phân thân Shinobi cầm song đao bị nhiễu sóng đỏ-tím, 4 phi tiêu khóa mục tiêu chụm vào tâm rồi chém toạc chữ **`X` song kiếm** 2 nhịp vát nhọn hai đầu, kết hợp lướt chém `iaido_draw` / `dual_cross_slash`.",
+          "depth": 1
+        },
+        {
+          "text": "**Pixel Tinker:** Thiết kế lại **`pixtel/compile-turret.js`** với tia laser thả quỹ đạo vàng-đồng đóng sập xuống 4 ngàm kẹp cơ khí xanh ngọc, quét tia hàn lộ dần bản vẽ tháp pháo 3 chân giữa mưa tia lửa hàn nảy trên sàn; đổi `ws_pulse_grenade` sang nổ xung điện từ vàng-lửa `emp-blast` + lửa đầu nòng & khói phản lực cho tên lửa / mìn.",
+          "depth": 1
+        },
+        {
+          "text": "**Chroma Ranger:** Chế tác **`pixtel/ranger-shot.js`** (dây cung vàng rung bật, cánh chim ưng xé gió, dải lốc xoáy quanh thân tên, chùm 1/3/5 tia quỹ đạo & tâm ngắm kim cương cho phát bắn hạng nặng) phủ đầy toàn bộ **10 kỹ năng `[E]` Cung & Nỏ** vốn trước đây chưa có hiệu ứng đầu nòng; đồng bộ toàn bộ lên màn hình tạo nhân vật `Xem [E]` (`createScene.ts`).",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/vfx/pixelfx/fx/pixtel/dash-burst.js",
+        "src/vfx/pixelfx/fx/pixtel/shield-slam.js",
+        "src/vfx/pixelfx/fx/pixtel/arcane-burst.js",
+        "src/vfx/pixelfx/fx/pixtel/ranger-shot.js",
+        "src/vfx/pixelfx/fx/pixtel/frame-skip.js",
+        "src/vfx/pixelfx/fx/pixtel/compile-turret.js",
+        "src/vfx/pixelfx/fx/pixtel/prism-beam.js",
+        "src/vfx/vfxManager.ts",
+        "src/graphics/pixelfxHeroModels.ts",
+        "src/graphics/paperDoll.ts",
+        "src/graphics/createScene.ts",
+        "src/systems/combat.ts",
+        "src/game.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md"
+      ],
+      "filesText": "`src/vfx/pixelfx/fx/pixtel/dash-burst.js`, `src/vfx/pixelfx/fx/pixtel/shield-slam.js`, `src/vfx/pixelfx/fx/pixtel/arcane-burst.js`, `src/vfx/pixelfx/fx/pixtel/ranger-shot.js`, `src/vfx/pixelfx/fx/pixtel/frame-skip.js`, `src/vfx/pixelfx/fx/pixtel/compile-turret.js`, `src/vfx/pixelfx/fx/pixtel/prism-beam.js`, `src/vfx/vfxManager.ts`, `src/graphics/pixelfxHeroModels.ts`, `src/graphics/paperDoll.ts`, `src/graphics/createScene.ts`, `src/systems/combat.ts`, `src/game.ts`, `tests/featureTests.ts`, `DEV_LOG.md`",
+      "verified": "`node .agents/skills/pixelfx/scripts/check.mjs` (7/7 PASS, 0 warnings), `npm run build:wiki`, `npm run typecheck`, `npm test` (129/129 suites PASS), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict`, `git diff --check`",
+      "handoff": "Không có — giữ nguyên 41 giá trị `HeroAttackKind` tương thích 100% với `coopServer.ts`, các preset mới được nướng sẵn qua `FxAtlas` + idle warmup đảm bảo `0ms` khựng hình trên điện thoại.",
+      "nextSteps": "Chơi thử cảm giác Lướt `[Space]` & tung chiêu `[E]` của cả 5 Class trên PC và điện thoại (`https://pixtel.pages.dev/`)."
+    },
     {
       "id": "2026-12-06-toi-uu-toan-dien-bo-cuc-mobile-100dvh-khay-t",
       "rawTimestamp": "2026-12-06 06:58 UTC",

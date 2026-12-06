@@ -22,6 +22,10 @@ import * as cursedAuraMod from "./pixelfx/fx/pixtel/cursed-aura.js";
 import * as eclipseReapMod from "./pixelfx/fx/pixtel/eclipse-reap.js";
 import * as emberNovaMod from "./pixelfx/fx/pixtel/ember-nova.js";
 import * as bleedSlashMod from "./pixelfx/fx/pixtel/bleed-slash.js";
+import * as dashBurstMod from "./pixelfx/fx/pixtel/dash-burst.js";
+import * as shieldSlamMod from "./pixelfx/fx/pixtel/shield-slam.js";
+import * as arcaneBurstMod from "./pixelfx/fx/pixtel/arcane-burst.js";
+import * as rangerShotMod from "./pixelfx/fx/pixtel/ranger-shot.js";
 import * as b1ItemRefractLanceMod from "./pixelfx/fx/pixtel/b1_item_refract_lance.js";
 import * as b1ItemTempestAstrolabeMod from "./pixelfx/fx/pixtel/b1_item_tempest_astrolabe.js";
 import * as b1ItemChronoDisruptorMod from "./pixelfx/fx/pixtel/b1_item_chrono_disruptor.js";
@@ -100,6 +104,10 @@ export const PIXELFX_MODS: Record<string, PixelfxModule> = {
   "pixtel/eclipse-reap": eclipseReapMod,
   "pixtel/ember-nova": emberNovaMod,
   "pixtel/bleed-slash": bleedSlashMod,
+  "pixtel/dash-burst": dashBurstMod,
+  "pixtel/shield-slam": shieldSlamMod,
+  "pixtel/arcane-burst": arcaneBurstMod,
+  "pixtel/ranger-shot": rangerShotMod,
   "pixtel/b1_item_refract_lance": b1ItemRefractLanceMod,
   "pixtel/b1_item_tempest_astrolabe": b1ItemTempestAstrolabeMod,
   "pixtel/b1_item_chrono_disruptor": b1ItemChronoDisruptorMod,
@@ -165,6 +173,10 @@ const PIVOT_OFFSETS: Record<string, [number, number]> = {
   "melee/thrust": [0, -22],
   "melee/dagger-flurry": [10, -24],
   "impacts/shield-block": [0, -8],
+  "pixtel/shield-slam": [0, -10],
+  "pixtel/dash-burst": [0, 0],
+  "pixtel/ranger-shot": [0, 0],
+  "pixtel/arcane-burst": [0, 0],
   "melee/spin-slash": [0, -17],
   "ui/level-up": [0, -16],
   "scifi/glitch": [0, -8],
@@ -240,6 +252,20 @@ export const ATLAS_PRESETS: Record<string, { mod: PixelfxModule; opts: BakeOptio
   "blood-shield": { mod: hexShieldMod, opts: { options: { palette: PAL.blood }, fps: 18, maxDuration: 0.9, downscale: 0.64 } },
   "undying-aegis": { mod: holyPillarMod, opts: { options: { palette: PAL.volt }, fps: 18, maxDuration: 1.3, downscale: 0.7 } },
   "mirage-smoke": { mod: poofMod, opts: { options: { palette: PAL.arcane, stars: PAL.cyber }, fps: 20, maxDuration: 0.8, downscale: 0.68 } },
+
+  // Class-specific directional [Space] Dash & [E] Skill Presets (zero generic cyan rings!)
+  "dash-knight": { mod: dashBurstMod, opts: { options: { palette: PAL.holy, accent: PAL.fire }, fps: 24, maxDuration: 0.48, downscale: 0.68 } },
+  "dash-mage": { mod: dashBurstMod, opts: { options: { palette: PAL.arcane, accent: PAL.gold }, fps: 24, maxDuration: 0.48, downscale: 0.68 } },
+  "dash-rogue": { mod: dashBurstMod, opts: { options: { palette: PAL.neon, accent: PAL.blood }, fps: 24, maxDuration: 0.48, downscale: 0.68 } },
+  "dash-tinker": { mod: dashBurstMod, opts: { options: { palette: PAL.volt, accent: PAL.heal }, fps: 24, maxDuration: 0.48, downscale: 0.68 } },
+  "dash-ranger": { mod: dashBurstMod, opts: { options: { palette: PAL.heal, accent: PAL.gold }, fps: 24, maxDuration: 0.48, downscale: 0.68 } },
+  "shield-slam": { mod: shieldSlamMod, opts: { options: { palette: PAL.holy, accent: PAL.fire }, fps: 24, maxDuration: 0.58, downscale: 0.68 } },
+  "arcane-burst": { mod: arcaneBurstMod, opts: { options: { palette: PAL.arcane, accent: PAL.gold }, fps: 22, maxDuration: 0.74, downscale: 0.68 } },
+  "emp-blast": { mod: arcaneBurstMod, opts: { options: { palette: PAL.volt, accent: PAL.fire }, fps: 22, maxDuration: 0.74, downscale: 0.66 } },
+  "ranger-shot": { mod: rangerShotMod, opts: { options: { palette: PAL.heal, accent: PAL.gold, rays: 1 }, fps: 24, maxDuration: 0.50, downscale: 0.68 } },
+  "ranger-volley": { mod: rangerShotMod, opts: { options: { palette: PAL.heal, accent: PAL.gold, rays: 5 }, fps: 24, maxDuration: 0.50, downscale: 0.68 } },
+  "ranger-heavy": { mod: rangerShotMod, opts: { options: { palette: PAL.fire, accent: PAL.volt, rays: 1, heavy: true }, fps: 24, maxDuration: 0.50, downscale: 0.68 } },
+  "ranger-prism": { mod: rangerShotMod, opts: { options: { palette: PAL.neon, accent: PAL.gold, rays: 3, heavy: true }, fps: 24, maxDuration: 0.50, downscale: 0.68 } },
 
   // Looping projectiles & pickups
   "proj-fireball": { mod: fireballMod, opts: { options: { palette: PAL.fire, radius: 5 }, fps: 18, downscale: 0.52 } },
@@ -478,6 +504,9 @@ export class VfxManager {
     if (!isNode && !VfxManager.idleWarmupScheduled && typeof window !== "undefined") {
       VfxManager.idleWarmupScheduled = true;
       const prioritySkillPresets = [
+        "dash-knight", "dash-mage", "dash-rogue", "dash-tinker", "dash-ranger",
+        "shield-slam", "arcane-burst", "emp-blast", "ranger-shot", "ranger-volley", "ranger-heavy", "ranger-prism",
+        "eclipse-reap", "ember-nova", "bleed-slash",
         "explode-plasma", "explode-fire", "explode-void", "ice-nova", "ice-shatter",
         "ground-slam", "ground-slam-fire", "ground-slam-void", "acid-splash", "zap-hit",
         "heal-burst", "boss-smite", "boss-thorns", "proj-void", "proj-amber", "proj-bullet",
