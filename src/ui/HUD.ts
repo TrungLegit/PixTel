@@ -19,6 +19,8 @@ import {
 import { drawCodixelIcon, onCodixelReady } from "../graphics/codixelAtlas";
 import { drawItemIcon } from "../graphics/itemIcons";
 import { getOrBakePixelfxHero } from "../graphics/pixelfxHeroModels";
+import { drawProfileAvatar } from "../graphics/profileCosmeticsRenderer";
+import type { ProfileAvatarId } from "../data/achievements";
 import { ELEMENT_META } from "../data/elements";
 import { ELEMENT_DISPLAY } from "../systems/forgeSystem";
 import {
@@ -215,6 +217,14 @@ export class HudUI {
         if (peerId) this.game.teleportToCoopPeer(peerId);
         return;
       }
+      const profileBtn = target.closest<HTMLElement>("[data-hud-profile]");
+      if (profileBtn) {
+        ev.stopPropagation();
+        sfx.playUiClick();
+        const peerId = profileBtn.dataset.hudProfile;
+        if (peerId) this.game.openPeerProfile(peerId);
+        return;
+      }
       const voiceBtn = target.closest<HTMLElement>("[data-hud-voice-toggle]");
       if (voiceBtn) {
         ev.stopPropagation();
@@ -265,23 +275,29 @@ export class HudUI {
     const toolbarEl = document.getElementById("hud-toolbar");
     menuToggleBtn?.addEventListener("click", (ev) => {
       ev.stopPropagation();
+      sfx.unlock();
       sfx.playUiClick();
       if (!toolbarEl) return;
-      const open = toolbarEl.classList.toggle("is-open");
-      toolbarEl.classList.toggle("is-collapsed", !open);
-      menuToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      const open = !toolbarEl.classList.contains("is-open");
+      this._setMobileMenuOpen(open);
     });
     document.addEventListener("pointerdown", (ev) => {
       if (!toolbarEl || !toolbarEl.classList.contains("is-open")) return;
       const t = ev.target as Node | null;
       if (t && !toolbarEl.contains(t) && !menuToggleBtn?.contains(t)) {
-        toolbarEl.classList.remove("is-open");
-        toolbarEl.classList.add("is-collapsed");
-        menuToggleBtn?.setAttribute("aria-expanded", "false");
+        this._setMobileMenuOpen(false);
       }
     });
     window.addEventListener("resize", () => this._syncResponsiveCollapseDefaults(), { passive: true });
 
+    document.getElementById("hud-plate-profile-btn")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.game.toggleModal("hero_profile");
+    });
+    document.getElementById("hud-btn-profile")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.game.toggleModal("hero_profile");
+    });
     document.getElementById("hud-btn-guild")?.addEventListener("click", () => this.game.toggleModal("guild"));
     document.getElementById("hud-btn-mail")?.addEventListener("click", () => this.game.toggleModal("mailbox"));
     document.getElementById("hud-btn-mailbox")?.addEventListener("click", () => this.game.toggleModal("mailbox"));
@@ -1781,7 +1797,7 @@ export class HudUI {
           .map((r) => {
             const isDowned = r.snap.downed === true || r.snap.hp <= 0;
             const pv = vc.getPeerStatus(r.snap.id);
-            return `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${isDowned ? 1 : 0}:${pv.joined ? 1 : 0}:${pv.speaking ? 1 : 0}:${pv.muted ? 1 : 0}`;
+            return `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${r.snap.avatarId ?? "auto"}:${r.snap.tagname ?? ""}:${isDowned ? 1 : 0}:${pv.joined ? 1 : 0}:${pv.speaking ? 1 : 0}:${pv.muted ? 1 : 0}`;
           })
           .join(",")}`;
         if (structSig !== this.lastPartySig) {
@@ -1812,14 +1828,17 @@ export class HudUI {
                     const direction = getOffscreenPartyDirection(dx, dy);
                     const pv = vc.getPeerStatus(rp.snap.id);
                     const pvIcon = pv.joined ? (pv.speaking ? " 🗣" : pv.muted ? " 🔇" : " 🎙") : "";
+                    const peerTagHtml = rp.snap.tagname
+                      ? ` <span class="hud-party-tagname">#${escapeHtml(rp.snap.tagname)}</span>`
+                      : "";
                     return `
                       <div class="hud-party-row${pv.speaking ? " is-speaking" : ""}">
                         <div class="hud-party-avatar-wrap" style="border-color:${rc.accent}">
-                          <canvas class="hud-party-avatar" width="32" height="32" data-party-class="${rp.snap.classId}"></canvas>
+                          <canvas class="hud-party-avatar" width="32" height="32" data-party-class="${rp.snap.classId}" data-party-avatar="${escapeHtml(rp.snap.avatarId ?? "auto")}"></canvas>
                         </div>
                         <div class="hud-party-info">
                           <div class="hud-party-name">
-                            <span class="hud-party-peer-label">${escapeHtml(safePeerName)}${pvIcon}</span>${" "}<span class="hud-party-lv">LV.${rp.snap.level}</span>
+                            <span class="hud-party-peer-label">${escapeHtml(safePeerName)}${pvIcon}</span>${peerTagHtml}${" "}<span class="hud-party-lv">LV.${rp.snap.level}</span>
                           </div>
                           <div class="hud-party-bars">
                             <div class="hud-party-hp"><div style="width:${pct}%"></div></div>
@@ -1834,7 +1853,10 @@ export class HudUI {
                           }
                           <div class="hud-party-direction${direction ? "" : " hidden"}">${direction ? `ĐỒNG ĐỘI ${direction}` : ""}</div>
                         </div>
-                        <button class="hud-mini-btn hud-tp-btn" data-touch-target data-hud-tp="${rp.snap.id}" title="Dịch chuyển tới đồng đội">⚡</button>
+                        <div class="hud-party-actions">
+                          <button type="button" class="hud-mini-btn hud-tp-btn" data-touch-target data-hud-profile="${escapeHtml(rp.snap.id)}" title="Xem Danh Thiếp &amp; Ấn Ký đồng đội">🪪</button>
+                          <button type="button" class="hud-mini-btn hud-tp-btn" data-touch-target data-hud-tp="${escapeHtml(rp.snap.id)}" title="Dịch chuyển tới đồng đội">⚡</button>
+                        </div>
                       </div>
                     `;
                   })
@@ -2015,22 +2037,28 @@ export class HudUI {
     const canvases = this.partyBoxEl.querySelectorAll<HTMLCanvasElement>(".hud-party-avatar");
     canvases.forEach((cv) => {
       const cid = (cv.dataset.partyClass as ClassId | undefined) ?? "prism_knight";
-      this._drawBustPortrait(cv, cid, {}, 1.24);
+      const avatarId = (cv.dataset.partyAvatar as ProfileAvatarId | undefined) ?? "auto";
+      drawProfileAvatar(cv, avatarId, (targetCv) => {
+        this._drawBustPortrait(targetCv, cid, {}, 1.24);
+      });
     });
   }
 
   private _updateHeroAvatarAndWeapon() {
     const p = this.game.player;
     const eq = this.game.inv.equipment;
+    const customAvatar = this.game.profile.avatarId;
 
-    const avatarSig = `${p.classId}|${p.gender ?? "male"}|${eq.helmet?.defId ?? ""}:${eq.helmet?.enhanceLevel ?? 0}|${eq.armor?.defId ?? ""}:${eq.armor?.enhanceLevel ?? 0}|${eq.weapon?.defId ?? ""}:${eq.weapon?.enhanceLevel ?? 0}|${eq.accessory?.defId ?? ""}:${eq.accessory?.enhanceLevel ?? 0}|${p.downed ? 1 : 0}`;
+    const avatarSig = `${customAvatar}|${p.classId}|${p.gender ?? "male"}|${eq.helmet?.defId ?? ""}:${eq.helmet?.enhanceLevel ?? 0}|${eq.armor?.defId ?? ""}:${eq.armor?.enhanceLevel ?? 0}|${eq.weapon?.defId ?? ""}:${eq.weapon?.enhanceLevel ?? 0}|${eq.accessory?.defId ?? ""}:${eq.accessory?.enhanceLevel ?? 0}|${p.downed ? 1 : 0}`;
     if (avatarSig !== this.lastAvatarSig) {
       this.lastAvatarSig = avatarSig;
       const avatarCv = document.getElementById("hud-hero-avatar") as HTMLCanvasElement | null;
       if (avatarCv) {
-        this._drawBustPortrait(avatarCv, p.classId, eq, 1.75, {
-          gender: p.gender,
-          downed: p.downed,
+        drawProfileAvatar(avatarCv, customAvatar, (targetCv) => {
+          this._drawBustPortrait(targetCv, p.classId, eq, 1.75, {
+            gender: p.gender,
+            downed: p.downed,
+          });
         });
       }
     }

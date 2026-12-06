@@ -669,6 +669,9 @@ export interface SaveDataV2 {
     chronicleEntries: string[];
     selectedTitle: string;
     selectedAura: string;
+    profile?: import("./achievements").PlayerProfileCustomization;
+    unlockedAchievements?: string[];
+    achievementCounters?: Record<string, number>;
   };
   quests: Record<string, QuestProgress>;
   stats: {

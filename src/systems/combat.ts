@@ -157,6 +157,8 @@ export interface CombatContext {
     isWorldBoss: boolean;
   }) => void;
   onCoopReactionVfx?: (rx: { x: number; y: number; tag: string; color: string }) => void;
+  onJustCharge?: () => void;
+  onClutchKill?: () => void;
   inDungeonRoom?: boolean;
   stats: {
     kills: number;
@@ -1280,6 +1282,7 @@ export class CombatSystem {
         crit: true,
         color: "#ffe066",
       });
+      ctx.onJustCharge?.();
     }
 
     // Unarmed Bare-Handed Charged Uppercut when no valid class Weapon is equipped
@@ -4810,6 +4813,9 @@ export class CombatSystem {
 
     const edef = ENEMIES[e.defId];
     ctx.stats.kills += 1;
+    if (ctx.player.maxHp > 0 && ctx.player.hp > 0 && ctx.player.hp <= ctx.player.maxHp * 0.15) {
+      ctx.onClutchKill?.();
+    }
 
     ctx.vfx.spawnPooled(e.isBoss ? "explode-plasma" : "death-poof", { x: e.x, y: e.y - 6 });
     if (e.biome === "meadow") {

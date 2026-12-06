@@ -471,6 +471,37 @@ function sanitizeGatewayPlayer(
     ...(guildTag ? { guildTag: guildTag.slice(0, 5) } : {}),
     title: typeof value.title === "string" ? value.title.slice(0, 64) : undefined,
     aura: typeof value.aura === "string" ? value.aura.slice(0, 64) : undefined,
+    ...(typeof value.avatarId === "string" && value.avatarId.length <= 32
+      ? { avatarId: value.avatarId as PlayerNetSnapshot["avatarId"] }
+      : {}),
+    ...(typeof value.tagname === "string" && value.tagname.trim().length > 0
+      ? { tagname: maskBannedWords(sanitizeChatText(value.tagname).slice(0, 16), []) }
+      : {}),
+    ...(typeof value.aboutMe === "string" && value.aboutMe.trim().length > 0
+      ? { aboutMe: maskBannedWords(sanitizeChatText(value.aboutMe).slice(0, 120), []) }
+      : {}),
+    ...(typeof value.bannerId === "string" && value.bannerId.length <= 32
+      ? { bannerId: value.bannerId as PlayerNetSnapshot["bannerId"] }
+      : {}),
+    ...(typeof value.nameplateFx === "string" && value.nameplateFx.length <= 32
+      ? { nameplateFx: value.nameplateFx as PlayerNetSnapshot["nameplateFx"] }
+      : {}),
+    ...(typeof value.trailFx === "string" && value.trailFx.length <= 32
+      ? { trailFx: value.trailFx as PlayerNetSnapshot["trailFx"] }
+      : {}),
+    ...(typeof value.finisherFx === "string" && value.finisherFx.length <= 32
+      ? { finisherFx: value.finisherFx as PlayerNetSnapshot["finisherFx"] }
+      : {}),
+    ...(Array.isArray(value.pinnedAchievements)
+      ? {
+          pinnedAchievements: value.pinnedAchievements
+            .filter((entry): entry is string => typeof entry === "string" && /^[a-z0-9_]{2,48}$/.test(entry))
+            .slice(0, 3),
+        }
+      : {}),
+    ...(typeof value.honorPoints === "number" && Number.isFinite(value.honorPoints) && value.honorPoints > 0
+      ? { honorPoints: Math.round(boundedNumber(value.honorPoints, 0, 0, 100_000)) }
+      : {}),
     animState: typeof value.animState === "string" && VALID_ANIM_STATES.has(value.animState)
       ? value.animState as PlayerNetSnapshot["animState"]
       : "idle",

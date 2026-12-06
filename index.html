@@ -103,6 +103,7 @@
                 <canvas id="hud-weapon-mini-cv" width="24" height="24"></canvas>
               </div>
               <div id="hud-gold" class="hud-gold">30 G</div>
+              <button id="hud-plate-profile-btn" class="hud-mini-btn" type="button" data-touch-target style="color:#ffd166;border-color:#ffd166" title="Mở Hồ Sơ, Danh Thiếp &amp; Ấn Ký Vinh Danh [C]">🪪 HỒ SƠ [C]</button>
               <div id="hud-session-badge" class="hud-session-badge">GUEST · KHÔNG LƯU VĨNH VIỄN</div>
             </div>
             <div class="hud-meta-row">
@@ -151,6 +152,7 @@
           <div id="hud-toolbar" class="hud-toolbar mockup-bronze-panel is-collapsed">
             <div class="hud-toolbar-row hud-toolbar-row-primary">
               <button id="hud-btn-bag" class="hud-mini-btn hud-dock-btn" data-touch-target title="Túi đồ [I / B]">TÚI [I]</button>
+              <button id="hud-btn-profile" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#ffd166;border-color:#ffd166" title="Hồ Sơ Nhân Vật, Danh Thiếp, Hiệu Ứng Chạy &amp; Ấn Ký Vinh Danh [C]">HỒ SƠ [C]</button>
               <button id="hud-btn-map" class="hud-mini-btn hud-dock-btn" data-touch-target title="Bản đồ thế giới [M]">MAP [M]</button>
               <button id="hud-btn-quest" class="hud-mini-btn hud-dock-btn" data-touch-target title="Nhiệm vụ & Biên Niên Sử [J]">SỔ [J]</button>
               <button id="hud-btn-guild" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#5ef2ff;border-color:#5ef2ff" title="Bang Hội & Kho Bang [G]">G·BANG</button>
@@ -825,6 +827,7 @@
             </div>
             <div id="inv-item-detail" class="item-detail-box inv-compact-detail"></div>
             <div class="inv-right-footer">
+              <button id="btn-inv-open-profile" class="px-btn mockup-dark-btn inv-foot-btn" type="button" data-touch-target title="Mở Hồ Sơ, Danh Thiếp, Hiệu Ứng Tên &amp; Dải Lụa Chạy [C]" style="color:#ffd166;border-color:#ffd166">🪪 Hồ sơ [C]</button>
               <button id="btn-toggle-quicksell" class="px-btn mockup-dark-btn inv-foot-btn" type="button" title="Chọn nhanh đồ muốn bán để thu vàng">Bán nhanh</button>
               <button id="btn-close-inventory-bottom" class="px-btn mockup-dark-btn inv-foot-btn" type="button" title="Đóng Túi đồ [I]">ĐÓNG [I]</button>
             </div>
@@ -1108,14 +1111,14 @@
       </div>
     </div>
 
-    <!-- MODAL: HERO PROFILE (HUD AVATAR CLICK) -->
+    <!-- MODAL: HERO PROFILE, CALLING CARD, FX STUDIO & ACHIEVEMENTS [C] -->
     <div id="modal-hero-profile" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hero-profile-modal-title">
-      <div class="modal-box modal-md pixel-window hero-profile-box">
+      <div class="modal-box modal-xl pixel-window hero-profile-box">
         <div class="modal-header">
-          <div id="hero-profile-modal-title">THÔNG TIN NHÂN VẬT</div>
-          <button id="btn-close-hero-profile" class="px-btn sm" type="button">✕ ĐÓNG</button>
+          <div id="hero-profile-modal-title">🪪 HỒ SƠ ANH HÙNG, DANH THIẾP &amp; ẤN KÝ VINH DANH [C]</div>
+          <button id="btn-close-hero-profile" class="px-btn sm" type="button" data-touch-target>✕ ĐÓNG</button>
         </div>
-        <div id="hero-profile-body" class="hero-profile-body pixel-scrollbar"></div>
+        <div id="hero-profile-body" class="hero-profile-body modal-scroll prf-modal-body pixel-scrollbar"></div>
       </div>
     </div>
 

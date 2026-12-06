@@ -110,6 +110,15 @@ export interface PlayerNetSnapshot {
   guildTag?: string;
   title?: string;
   aura?: string;
+  avatarId?: import("../data/achievements").ProfileAvatarId;
+  tagname?: string;
+  aboutMe?: string;
+  bannerId?: import("../data/achievements").ProfileBannerId;
+  nameplateFx?: import("../data/achievements").NameplateFxId;
+  trailFx?: import("../data/achievements").TrailFxId;
+  finisherFx?: import("../data/achievements").FinisherFxId;
+  pinnedAchievements?: string[];
+  honorPoints?: number;
   animState: HeroAnimState;
   attackKind: HeroAttackKind;
   attackProgress: number;
@@ -599,6 +608,14 @@ export type NetGamePacket =
       reason: string;
       requiredLevel?: number;
       highestUnlocked?: { dungeonId: DungeonId; difficulty: DifficultyId } | null;
+    }
+  | {
+      type: "honor_burst";
+      playerId: string;
+      fxId: import("../data/achievements").FinisherFxId;
+      label?: string;
+      x: number;
+      y: number;
     }
   | {
       type: "peer_left";

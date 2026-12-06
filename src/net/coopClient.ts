@@ -74,6 +74,7 @@ const ROOM_WIDE_PACKET_TYPES = new Set<NetGamePacket["type"]>([
   "dungeon_error",
   "coop_activity_state",
   "coop_share_sync",
+  "honor_burst",
 ]);
 
 const HIGH_FREQ_RELAY_TYPES = new Set<NetGamePacket["type"]>(["player_state", "world_state"]);

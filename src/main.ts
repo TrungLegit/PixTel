@@ -333,7 +333,9 @@ function bootstrap() {
                 ? (sessionStore?.getSession()?.kind ?? "guest") === "guest"
                 : game.saveSys.isGuestMode,
           });
-          heroProfileModal.show();
+          heroProfileModal.show(
+            payload as import("./ui/HeroProfileModal").HeroProfileShowPayload | undefined
+          );
         } else if (modal === "pause") {
           pauseModal.classList.remove("hidden");
           syncPauseOnboardingBtns();

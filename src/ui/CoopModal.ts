@@ -33,6 +33,9 @@ import {
 import { sfx } from "../audio/chiptuneSynth";
 import { DEFAULT_HERO_NAME, MAX_PLAYER_NAME_LENGTH, sanitizePlayerName } from "../utils/playerName";
 import { rollRandomHeroName } from "../utils/randomHeroNames";
+import { NAMEPLATE_FX_CATALOG, type ProfileAvatarId } from "../data/achievements";
+import { getOrBakePixelfxHero } from "../graphics/pixelfxHeroModels";
+import { drawProfileAvatar } from "../graphics/profileCosmeticsRenderer";
 import { escapeHtml } from "./pixelUiKit";
 import type { PixTelOpenWorldGame } from "../game";
 
@@ -178,6 +181,10 @@ export class CoopModalUI {
           rp.snap.classId,
           rp.snap.level,
           rp.snap.isHost ? 1 : 0,
+          rp.snap.avatarId ?? "auto",
+          rp.snap.tagname ?? "",
+          rp.snap.nameplateFx ?? "classic",
+          rp.snap.honorPoints ?? 0,
           pst.joined ? 1 : 0,
           pst.muted ? 1 : 0,
           pst.localMuted ? 1 : 0,
@@ -212,6 +219,10 @@ export class CoopModalUI {
       this.game.isCharacterNameLocked() ? "1" : "0",
       p.classId,
       p.level,
+      this.game.profile.avatarId,
+      this.game.profile.tagname,
+      this.game.profile.nameplateFx,
+      this.game.getHonorPoints(),
       vc.joined ? "1" : "0",
       vc.muted ? "1" : "0",
       vc.deafened ? "1" : "0",
@@ -969,20 +980,33 @@ export class CoopModalUI {
             ? `<span id="coop-my-voice-badge" class="coop-voice-pill speaking">🗣 Đang nói</span>`
             : `<span id="coop-my-voice-badge" class="coop-voice-pill on">🎙 Sẵn sàng</span>`;
 
+    const myNameFx =
+      NAMEPLATE_FX_CATALOG.find((n) => n.id === this.game.profile.nameplateFx) ?? NAMEPLATE_FX_CATALOG[0]!;
+    const myNameColor = myNameFx.id === "classic" ? myCls.accent : myNameFx.previewColor;
+    const myHonor = this.game.getHonorPoints();
+
     const memberRows = [
       `
         <div class="coop-member-card me">
           <div class="coop-member-left">
+            <canvas class="coop-member-avatar" width="36" height="36" data-member-avatar="${escapeHtml(this.game.profile.avatarId)}" data-member-class="${p.classId}"></canvas>
             <span class="coop-role-pill ${coop.isHost ? "host" : "guest"}">${coop.isHost ? "👑 CHỦ PHÒNG" : "★ BẠN"}</span>
-            <b style="color:${myCls.accent}">${escapeHtml(myDisplayName)}</b>
-            <span style="color:#9ba7c7;font-size:12px">${myCls.vnName} · LV.${p.level}</span>
+            <b style="color:${myNameColor}">${escapeHtml(myDisplayName)}</b>
+            ${this.game.profile.tagname ? `<span class="coop-tagname-pill">#${escapeHtml(this.game.profile.tagname)}</span>` : ""}
+            <span style="color:#9ba7c7;font-size:12px">${myCls.vnName} · LV.${p.level} · ★${myHonor}</span>
             ${myVoiceBadge}
           </div>
-          <div data-live-hp="self" style="font-size:12px;color:#44ee88">HP ${Math.ceil(p.hp)}/${p.maxHp}</div>
+          <div class="coop-member-actions">
+            <button id="btn-coop-my-profile" type="button" class="px-btn sm" data-touch-target style="color:#ffd166;border-color:#ffd166" title="Mở Hồ Sơ &amp; Chỉnh Danh Thiếp [C]">🪪 Hồ sơ [C]</button>
+            <div data-live-hp="self" style="font-size:12px;color:#44ee88">HP ${Math.ceil(p.hp)}/${p.maxHp}</div>
+          </div>
         </div>
       `,
       ...remotes.map((rp) => {
         const rCls = getClassDef(rp.snap.classId);
+        const rNameFx =
+          NAMEPLATE_FX_CATALOG.find((n) => n.id === (rp.snap.nameplateFx ?? "classic")) ?? NAMEPLATE_FX_CATALOG[0]!;
+        const rNameColor = rNameFx.id === "classic" ? rCls.accent : rNameFx.previewColor;
         const remoteDisplay = disambiguateCoopDisplayName(
           rp.snap.name,
           rp.snap.id,
@@ -1000,11 +1024,14 @@ export class CoopModalUI {
         return `
           <div class="coop-member-card">
             <div class="coop-member-left">
+              <canvas class="coop-member-avatar" width="36" height="36" data-member-avatar="${escapeHtml(rp.snap.avatarId ?? "auto")}" data-member-class="${rp.snap.classId}"></canvas>
               <span class="coop-role-pill ${rp.snap.isHost ? "host" : "guest"}">${rp.snap.isHost ? "👑 HOST" : "ĐỒNG ĐỘI"}</span>
-              <b style="color:${rCls.accent}">${escapeHtml(remoteDisplay)}</b>
-              <span style="color:#9ba7c7;font-size:12px">${rCls.vnName} · LV.${rp.snap.level}</span>
+              <b style="color:${rNameColor}">${escapeHtml(remoteDisplay)}</b>
+              ${rp.snap.tagname ? `<span class="coop-tagname-pill">#${escapeHtml(rp.snap.tagname)}</span>` : ""}
+              <span style="color:#9ba7c7;font-size:12px">${rCls.vnName} · LV.${rp.snap.level}${rp.snap.honorPoints ? ` · ★${rp.snap.honorPoints}` : ""}</span>
               ${isFriend ? `<span class="coop-friend-badge">⭐ +3% EXP</span>` : ""}
               ${peerVoiceBadge}
+              ${rp.snap.aboutMe ? `<span class="coop-about-snippet">“${escapeHtml(rp.snap.aboutMe.slice(0, 56))}${rp.snap.aboutMe.length > 56 ? "…" : ""}”</span>` : ""}
             </div>
             <div class="coop-member-actions">
               ${
@@ -1015,6 +1042,7 @@ export class CoopModalUI {
                   `
                   : ""
               }
+              <button type="button" class="px-btn sm" data-touch-target data-inspect-peer="${escapeHtml(rp.snap.id)}" style="color:#ffd166;border-color:#ffd166" title="Xem Danh Thiếp &amp; Ấn Ký đồng đội">🪪 Hồ sơ</button>
               <button type="button" class="px-btn sm ${isFriend ? "good" : ""}" data-toggle-friend="${escapeHtml(rp.snap.id)}" title="Kết bạn (+3% EXP cùng phòng)">
                 ${isFriend ? "✓ Bạn" : "⭐ Kết bạn"}
               </button>
@@ -1090,6 +1118,41 @@ export class CoopModalUI {
         </div>
       </details>
     `;
+
+    this.bodyEl.querySelectorAll<HTMLCanvasElement>(".coop-member-avatar").forEach((cv) => {
+      const avId = (cv.dataset.memberAvatar as ProfileAvatarId | undefined) ?? "auto";
+      const clsId = (cv.dataset.memberClass as typeof p.classId | undefined) ?? p.classId;
+      drawProfileAvatar(cv, avId, (targetCv) => {
+        const ctx = targetCv.getContext("2d");
+        if (!ctx) return;
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = "#0e0c1a";
+        ctx.fillRect(0, 0, targetCv.width, targetCv.height);
+        try {
+          const eq = clsId === p.classId ? this.game.inv.equipment : {};
+          const baked = getOrBakePixelfxHero(clsId, eq, "idle", 0, 1, "down", 1.15);
+          const dx = Math.round(targetCv.width / 2 - baked.anchorX);
+          const dy = Math.round(targetCv.height - 4 - baked.anchorY);
+          ctx.drawImage(baked.colorCanvas, dx, dy);
+        } catch {
+          ctx.fillStyle = getClassDef(clsId).accent;
+          ctx.fillRect(10, 8, 16, 20);
+        }
+      });
+    });
+
+    this.bodyEl.querySelector("#btn-coop-my-profile")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.game.setModal("hero_profile");
+    });
+
+    this.bodyEl.querySelectorAll<HTMLElement>("[data-inspect-peer]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfx.playUiClick();
+        const pid = btn.dataset.inspectPeer;
+        if (pid) this.game.openPeerProfile(pid);
+      });
+    });
 
     const commEl = this.bodyEl.querySelector<HTMLDetailsElement>("#coop-sec-comm");
     commEl?.addEventListener("toggle", () => {

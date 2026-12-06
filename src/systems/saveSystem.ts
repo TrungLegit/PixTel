@@ -20,6 +20,12 @@ import { MAP_CATALOG } from "../data/maps";
 import type { CloudSaveProvider } from "../net/cloudSaveClient";
 import { VI } from "../i18n/vi";
 import { DEFAULT_HERO_NAME, MAX_PLAYER_NAME_LENGTH } from "../utils/playerName";
+import {
+  isDefaultPlayerProfile,
+  sanitizeAchievementCounters,
+  sanitizePlayerProfile,
+  sanitizeUnlockedAchievements,
+} from "../data/achievements";
 
 const SAVE_KEY = "pixtel_openworld_save_v3";
 const HIDDEN_UNLOCKS_KEY = "pixtel_hidden_unlocks_v1";
@@ -452,12 +458,20 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
     seenCutscenes: cleanIdList(value.seenCutscenes),
     tutorialCompleted: value.tutorialCompleted === true,
     ...(gachaState ? { gachaState } : {}),
-    progression: {
-      completedTrials: cleanIdList(progressionRaw.completedTrials),
-      chronicleEntries: cleanIdList(progressionRaw.chronicleEntries),
-      selectedTitle: selectedCosmetic(progressionRaw.selectedTitle, "wanderer"),
-      selectedAura: selectedCosmetic(progressionRaw.selectedAura, "none"),
-    },
+    progression: (() => {
+      const sanitizedProfile = sanitizePlayerProfile(progressionRaw.profile);
+      const sanitizedUnlocked = sanitizeUnlockedAchievements(progressionRaw.unlockedAchievements);
+      const sanitizedCounters = sanitizeAchievementCounters(progressionRaw.achievementCounters);
+      return {
+        completedTrials: cleanIdList(progressionRaw.completedTrials),
+        chronicleEntries: cleanIdList(progressionRaw.chronicleEntries),
+        selectedTitle: selectedCosmetic(progressionRaw.selectedTitle, "wanderer"),
+        selectedAura: selectedCosmetic(progressionRaw.selectedAura, "none"),
+        ...(!isDefaultPlayerProfile(sanitizedProfile) ? { profile: sanitizedProfile } : {}),
+        ...(sanitizedUnlocked.length > 0 ? { unlockedAchievements: sanitizedUnlocked } : {}),
+        ...(Object.keys(sanitizedCounters).length > 0 ? { achievementCounters: sanitizedCounters } : {}),
+      };
+    })(),
     quests: sanitizeQuestState(value.quests),
     stats: {
       kills: finiteInteger(rawStats.kills, 0, 0, 1_000_000_000),

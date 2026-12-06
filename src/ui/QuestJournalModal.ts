@@ -145,6 +145,10 @@ export class QuestJournalModalUI {
       this.tab = "chronicle";
       this.render();
     });
+    this.bodyEl.querySelector("#btn-j-open-profile")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.game.setModal("hero_profile", { tab: "fx" });
+    });
     this.bodyEl.querySelectorAll("[data-select-title]").forEach((el) => {
       el.addEventListener("click", () => {
         const id = (el as HTMLElement).dataset.selectTitle;
@@ -572,6 +576,12 @@ export class QuestJournalModalUI {
         ${renderPixelProgressBar(this.game.completedTrials.size, TRIAL_SHRINES.length, "#44ee88")}
       </div>
       <div class="trial-grid">${trials}</div>
+      <div class="pixel-card" style="padding:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-color:#ffd166">
+        <div style="font-size:12px;color:#e6eefc">
+          <b style="color:#ffd166">🪪 HỒ SƠ, DANH THIẾP &amp; VỆT LỤA CHẠY [C]:</b> Chọn Avatar, #Tagname, About Me, Bảng Tên phát sáng, Dải lụa màu khi chạy &amp; 20 Ấn Ký Vinh Danh!
+        </div>
+        <button id="btn-j-open-profile" type="button" class="px-btn sm good" data-touch-target>🪪 MỞ STUDIO HIỆU ỨNG [C]</button>
+      </div>
       <div class="section-hdr">${renderPixelIcon("trophy", 14)} DANH HIỆU</div>
       <div class="pixel-card" style="padding:8px"><div class="j-filter-bar">${titles}</div></div>
       <div class="section-hdr">${renderPixelIcon("event", 14)} HÀO QUANG</div>

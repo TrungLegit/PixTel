@@ -209,6 +209,25 @@ import {
   type DisplayProfile,
 } from "./systems/cameraSettings";
 
+import {
+  ACHIEVEMENTS,
+  DEFAULT_PLAYER_PROFILE,
+  MAX_PINNED_ACHIEVEMENTS,
+  computeTotalHonorPoints,
+  getAchievementById,
+  isDefaultPlayerProfile,
+  sanitizeAchievementCounters,
+  sanitizePlayerProfile,
+  sanitizeUnlockedAchievements,
+  type AchievementEvalContext,
+  type FinisherFxId,
+  type PlayerProfileCustomization,
+} from "./data/achievements";
+import {
+  HeroTrailSystem,
+  drawHeroOverheadNameplate,
+} from "./graphics/profileCosmeticsRenderer";
+
 export type ModalId =
   | null
   | "home"
@@ -365,6 +384,13 @@ export class PixTelOpenWorldGame {
   chronicleEntries = new Set<string>();
   selectedTitle = "wanderer";
   selectedAura = "none";
+  profile: PlayerProfileCustomization = { ...DEFAULT_PLAYER_PROFILE, pinnedAchievements: [] };
+  unlockedAchievements = new Set<string>();
+  achievementCounters: Record<string, number> = {};
+  inspectedPeerProfile: PlayerNetSnapshot | null = null;
+  readonly trailSys = new HeroTrailSystem();
+  private achievementCheckTimer = 0;
+  private pendingReviveTargetId: string | null = null;
   activeTrial: ActiveTrialRun | null = null;
   pendingPlayerName = DEFAULT_HERO_NAME;
   pendingGender: HeroGender = "male";
@@ -1201,6 +1227,181 @@ export class PixTelOpenWorldGame {
     return this._isAuraUnlocked(id);
   }
 
+  getHonorPoints(): number {
+    return computeTotalHonorPoints(this.unlockedAchievements);
+  }
+
+  getAchievementEvalContext(): AchievementEvalContext {
+    let hasForgeMilestone = (this.achievementCounters.forgeMilestones ?? 0) > 0;
+    if (!hasForgeMilestone) {
+      for (const slot of EQUIP_SLOTS) {
+        const eq = this.inv.equipment[slot];
+        if (eq && (eq.enhanceLevel >= 5 || Boolean(eq.infusedElement))) {
+          hasForgeMilestone = true;
+          break;
+        }
+      }
+      if (!hasForgeMilestone) {
+        hasForgeMilestone = this.inv.bag.some(
+          (it) => it.enhanceLevel >= 5 || Boolean(it.infusedElement)
+        );
+      }
+    }
+    const gachaRolls = this.gacha.exportState().totalRolls ?? 0;
+    const counters: Record<string, number> = {
+      ...this.achievementCounters,
+      ...(hasForgeMilestone ? { forgeMilestones: Math.max(1, this.achievementCounters.forgeMilestones ?? 0) } : {}),
+      ...(gachaRolls > 0 ? { gachaOpened: Math.max(gachaRolls, this.achievementCounters.gachaOpened ?? 0) } : {}),
+    };
+    return {
+      level: this.player.level,
+      kills: this.stats.kills,
+      bossesDefeated: this.stats.bossesDefeated,
+      chestsOpened: this.stats.chestsOpened,
+      reactionsTriggered: this.stats.reactionsTriggered ?? 0,
+      colorWaypoints: this.colorSys.unlockedWaypoints.size,
+      discoveredLore: this.discoveredLore.size,
+      chronicleCount: this.chronicleEntries.size,
+      completedTrials: this.completedTrials.size,
+      visitedMapsCount: Math.max(1, this.discoveredMapIds.size),
+      counters,
+      unlockedCountSoFar: this.unlockedAchievements.size,
+      honorPointsSoFar: this.getHonorPoints(),
+    };
+  }
+
+  recordAchievementCounter(key: string, delta = 1, evaluateNow = true): void {
+    if (!key || delta <= 0) return;
+    this.achievementCounters[key] = Math.min(1_000_000, (this.achievementCounters[key] ?? 0) + Math.floor(delta));
+    if (evaluateNow && this.running) {
+      this.evaluateAchievements(false);
+    }
+  }
+
+  evaluateAchievements(silent = false): string[] {
+    const newlyUnlocked: string[] = [];
+    for (let pass = 0; pass < 2; pass++) {
+      const ctx = this.getAchievementEvalContext();
+      let passAdded = false;
+      for (const def of ACHIEVEMENTS) {
+        if (this.unlockedAchievements.has(def.id)) continue;
+        const prog = def.evaluate(ctx);
+        if (prog.current >= prog.target) {
+          this.unlockedAchievements.add(def.id);
+          newlyUnlocked.push(def.id);
+          passAdded = true;
+        }
+      }
+      if (!passAdded) break;
+    }
+
+    if (newlyUnlocked.length > 0 && !silent) {
+      sfx.playHiddenUnlock();
+      const firstDef = getAchievementById(newlyUnlocked[0]!);
+      if (firstDef) {
+        const extra = newlyUnlocked.length > 1 ? ` (+${newlyUnlocked.length - 1} ấn ký khác)` : "";
+        this.ui.onToast(
+          `🏆 VINH DANH ẤN KÝ: «${firstDef.title}» (+${firstDef.honorPoints} ★)${extra}! Mở Hồ Sơ [C] xem thưởng!`,
+          "epic"
+        );
+        this.triggerHonorBurst(`🏆 ${firstDef.title}`, this.profile.finisherFx);
+      }
+      if (this.running) this.saveGame(false);
+      this.ui.onHudUpdate();
+    }
+    return newlyUnlocked;
+  }
+
+  triggerHonorBurst(label = "", overrideFx?: FinisherFxId): void {
+    const fx: FinisherFxId =
+      overrideFx && overrideFx !== "none"
+        ? overrideFx
+        : this.profile.finisherFx !== "none"
+          ? this.profile.finisherFx
+          : "crest_prism_firework";
+    this.trailSys.spawnHonorBurst(this.player.x, this.player.y, fx, label);
+    if (this.coop.isConnected) {
+      this.coop.send({
+        type: "honor_burst",
+        playerId: this.coop.localId,
+        fxId: fx,
+        label: label.slice(0, 28),
+        x: Math.round(this.player.x),
+        y: Math.round(this.player.y),
+      });
+    }
+  }
+
+  updatePlayerProfile(
+    patch: Partial<PlayerProfileCustomization>,
+    showToast = true
+  ): PlayerProfileCustomization {
+    const mergedRaw = {
+      ...this.profile,
+      ...patch,
+      pinnedAchievements: patch.pinnedAchievements ?? this.profile.pinnedAchievements,
+    };
+    const prelim = sanitizePlayerProfile(mergedRaw);
+    if (prelim.tagname || prelim.aboutMe || prelim.avatarId !== "auto") {
+      this.achievementCounters.profileCustomized = Math.max(
+        1,
+        this.achievementCounters.profileCustomized ?? 0
+      );
+      this.evaluateAchievements(false);
+    }
+    this.profile = sanitizePlayerProfile(mergedRaw, this.unlockedAchievements);
+    if (this.running) {
+      this.saveGame(false);
+    }
+    if (this.gateway.status === "connected") {
+      this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+    }
+    if (this.coop.isConnected) {
+      this.coop.send({
+        type: "player_state",
+        mapId: this.currentMapId,
+        player: this._buildLocalPlayerSnapshot(),
+      });
+    }
+    if (showToast) {
+      this.ui.onToast("🪪 Đã lưu Danh Thiếp & Hiệu Ứng Cá Nhân!", "good");
+    }
+    this.ui.onHudUpdate();
+    return this.profile;
+  }
+
+  togglePinAchievement(achId: string): boolean {
+    if (!this.unlockedAchievements.has(achId)) return false;
+    const pinned = [...this.profile.pinnedAchievements];
+    const idx = pinned.indexOf(achId);
+    if (idx >= 0) {
+      pinned.splice(idx, 1);
+    } else {
+      if (pinned.length >= MAX_PINNED_ACHIEVEMENTS) pinned.shift();
+      pinned.push(achId);
+    }
+    this.updatePlayerProfile({ pinnedAchievements: pinned }, false);
+    return pinned.includes(achId);
+  }
+
+  openPeerProfile(peerIdOrSnap: string | PlayerNetSnapshot): void {
+    let snap: PlayerNetSnapshot | null = null;
+    if (typeof peerIdOrSnap === "string") {
+      snap =
+        this.remotePlayers.get(peerIdOrSnap)?.snap ??
+        this.publicPlayers.get(peerIdOrSnap)?.snap ??
+        null;
+    } else {
+      snap = peerIdOrSnap;
+    }
+    if (!snap) {
+      this.ui.onToast("Không tìm thấy thông tin đồng đội này.", "warn");
+      return;
+    }
+    this.inspectedPeerProfile = snap;
+    this.setModal("hero_profile", { peer: snap });
+  }
+
   private _isTitleUnlocked(id: string): boolean {
     const title = COSMETIC_TITLES.find((entry) => entry.id === id);
     if (!title) return false;
@@ -1348,6 +1549,11 @@ export class PixTelOpenWorldGame {
     this.chronicleEntries.clear();
     this.selectedTitle = "wanderer";
     this.selectedAura = "none";
+    this.profile = { ...DEFAULT_PLAYER_PROFILE, pinnedAchievements: [] };
+    this.unlockedAchievements.clear();
+    this.achievementCounters = {};
+    this.inspectedPeerProfile = null;
+    this.trailSys.clear();
     this.activeTrial = null;
     this.unlockedHiddenItems.add("wp_starfall_blade");
     this.unlockedHiddenItems.add("ar_aegis_mantle");
@@ -1455,6 +1661,11 @@ export class PixTelOpenWorldGame {
     this.chronicleEntries.clear();
     this.selectedTitle = "wanderer";
     this.selectedAura = "none";
+    this.profile = { ...DEFAULT_PLAYER_PROFILE, pinnedAchievements: [] };
+    this.unlockedAchievements.clear();
+    this.achievementCounters = {};
+    this.inspectedPeerProfile = null;
+    this.trailSys.clear();
     this.activeTrial = null;
     this.unlockedHiddenRecipes.clear();
     this.defeatedBossIds.clear();
@@ -1597,6 +1808,10 @@ export class PixTelOpenWorldGame {
     this.chronicleEntries = new Set(data.progression?.chronicleEntries ?? []);
     this.selectedTitle = data.progression?.selectedTitle ?? "wanderer";
     this.selectedAura = data.progression?.selectedAura ?? "none";
+    this.unlockedAchievements = new Set(sanitizeUnlockedAchievements(data.progression?.unlockedAchievements));
+    this.achievementCounters = sanitizeAchievementCounters(data.progression?.achievementCounters);
+    this.inspectedPeerProfile = null;
+    this.trailSys.clear();
     this.activeTrial = null;
     this.unlockedHiddenRecipes = new Set(data.unlockedHiddenRecipes ?? []);
     this.defeatedBossIds = new Set(data.defeatedBossIds ?? []);
@@ -1620,6 +1835,8 @@ export class PixTelOpenWorldGame {
       this.dungeonChallengeTier
     );
     this.stats = { reactionsTriggered: 0, ...data.stats };
+    this.evaluateAchievements(true);
+    this.profile = sanitizePlayerProfile(data.progression?.profile, this.unlockedAchievements);
     this.tutorialCompleted = Boolean(data.tutorialCompleted);
     this.tutorialActive = false;
     this.tutorialStep = 0;
@@ -1921,6 +2138,9 @@ export class PixTelOpenWorldGame {
         chronicleEntries: Array.from(this.chronicleEntries),
         selectedTitle: this.selectedTitle,
         selectedAura: this.selectedAura,
+        ...(!isDefaultPlayerProfile(this.profile) ? { profile: { ...this.profile, pinnedAchievements: [...this.profile.pinnedAchievements] } } : {}),
+        ...(this.unlockedAchievements.size > 0 ? { unlockedAchievements: Array.from(this.unlockedAchievements) } : {}),
+        ...(Object.keys(this.achievementCounters).length > 0 ? { achievementCounters: { ...this.achievementCounters } } : {}),
       },
     };
     this.inv.selectedTitle = this.selectedTitle;
@@ -2004,6 +2224,14 @@ export class PixTelOpenWorldGame {
   setModal(modal: ModalId, payload?: unknown) {
     if (modal === "inventory") {
       this._advanceTutorial("world_ui");
+    }
+    if (modal === "dialogue" && this.running && this.inv.gold < 25) {
+      this.recordAchievementCounter("brokeShopVisits", 1);
+    }
+    if (modal !== "hero_profile") {
+      this.inspectedPeerProfile = null;
+    } else if (!payload || !(payload as { peer?: unknown }).peer) {
+      this.inspectedPeerProfile = null;
     }
     this.activeModal = modal;
     if (modal !== null) {
@@ -2239,6 +2467,7 @@ export class PixTelOpenWorldGame {
     if (this.player.dashing > prevDash) {
       this._broadcastHeroFx("dash");
       this._advanceTutorial("dash");
+      this.recordAchievementCounter("dashesUsed", 1);
     }
   }
 
@@ -2342,6 +2571,10 @@ export class PixTelOpenWorldGame {
     this.remotePlayers.clear();
     this.lastCoopHostMapId = null;
     const code = await this.coop.hostRoom(opts);
+    this.recordAchievementCounter("coopSessions", 1);
+    if (this.profile.finisherFx !== "none") {
+      this.triggerHonorBurst(`✨ ${this.coop.playerName}`);
+    }
     this.ui.onToast(`🌟 Đã mở phòng Co-op [${code}]! Gửi mã cho bạn bè vào chung nhé!`, "epic");
     this.ui.onHudUpdate();
     return code;
@@ -2351,10 +2584,14 @@ export class PixTelOpenWorldGame {
     this.remotePlayers.clear();
     this.lastCoopHostMapId = null;
     const joined = await this.coop.joinRoom(code, opts);
+    this.recordAchievementCounter("coopSessions", 1);
     this.coop.send({
       type: "hello",
       player: this._buildLocalPlayerSnapshot(),
     });
+    if (this.profile.finisherFx !== "none") {
+      this.triggerHonorBurst(`✨ ${this.coop.playerName}`);
+    }
     this.ui.onToast(`🚀 Đã kết nối vào phòng Co-op [${joined}]!`, "epic");
     this.ui.onHudUpdate();
     return joined;
@@ -2524,6 +2761,7 @@ export class PixTelOpenWorldGame {
     sfx.playCoopPing();
     this.vfx.spawnPooled("waypoint-pillar", { x: px, y: py });
     this._recordPingBeacon(this.coop.localId, senderName, px, py, finalText, pingKind, def.color);
+    this.recordAchievementCounter("pingsSent", 1);
     if (this.coop.isConnected) {
       this.coop.send({
         type: "ping_beacon",
@@ -2559,6 +2797,7 @@ export class PixTelOpenWorldGame {
     const senderName = (this.coop.isConnected ? this.coop.playerName : this.player.name) || DEFAULT_HERO_NAME;
     sfx.playUiClick();
     this._recordEmoteBubble(this.coop.localId, senderName, def.id);
+    this.recordAchievementCounter("emotesSent", 1);
     if (this.coop.isConnected) {
       this.coop.send({
         type: "emote",
@@ -2641,6 +2880,7 @@ export class PixTelOpenWorldGame {
       });
     }
 
+    this.recordAchievementCounter("sharedLootDrops", 1, false);
     this.saveGame(false);
     this.vfx.spawnPooled("collect-burst", { x: parcel.x, y: parcel.y });
     this.sendCoopPing(`🎁 ${def.name}${qty > 1 ? ` x${qty}` : ""}`, "loot");
@@ -2849,6 +3089,8 @@ export class PixTelOpenWorldGame {
         this.inv.stash.push(createItemInstance(defId, 1, 0));
       }
     }
+    this.recordAchievementCounter("coopActivitiesCleared", 1, false);
+    this.evaluateAchievements(false);
     sfx.playHiddenUnlock();
     this.vfx.spawnPooled("collect-burst-legendary", { x: this.player.x, y: this.player.y - 8 });
     this.saveGame(false);
@@ -2988,6 +3230,15 @@ export class PixTelOpenWorldGame {
       ...(this.currentGuildTag ? { guildTag: this.currentGuildTag } : {}),
       title: this.selectedTitle,
       aura: this.selectedAura,
+      ...(this.profile.avatarId !== "auto" ? { avatarId: this.profile.avatarId } : {}),
+      ...(this.profile.tagname ? { tagname: this.profile.tagname } : {}),
+      ...(this.profile.aboutMe ? { aboutMe: this.profile.aboutMe } : {}),
+      ...(this.profile.bannerId !== "theme_bronze" ? { bannerId: this.profile.bannerId } : {}),
+      ...(this.profile.nameplateFx !== "classic" ? { nameplateFx: this.profile.nameplateFx } : {}),
+      ...(this.profile.trailFx !== "none" ? { trailFx: this.profile.trailFx } : {}),
+      ...(this.profile.finisherFx !== "none" ? { finisherFx: this.profile.finisherFx } : {}),
+      ...(this.profile.pinnedAchievements.length > 0 ? { pinnedAchievements: [...this.profile.pinnedAchievements] } : {}),
+      honorPoints: this.getHonorPoints(),
       animState,
       attackKind: p.stormTime > 0 ? "storm" : p.attackAnimKind,
       attackProgress:
@@ -4175,8 +4426,17 @@ export class PixTelOpenWorldGame {
       return;
     }
 
+    if (pkt.type === "honor_burst") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      if (pkt.playerId !== this.coop.localId) {
+        this.trailSys.spawnHonorBurst(pkt.x, pkt.y, pkt.fxId, pkt.label ?? "");
+      }
+      return;
+    }
+
     if (pkt.type === "peer_left") {
       this.voiceChat.onPeerLeft(pkt.playerId);
+      this.trailSys.removeActor(pkt.playerId);
       this.remotePlayers.delete(pkt.playerId);
       this.remoteFriendMap.delete(pkt.playerId);
       this.ui.onHudUpdate();
@@ -4266,6 +4526,7 @@ export class PixTelOpenWorldGame {
 
     if (pkt.type === "dungeon_clear") {
       this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      this.recordAchievementCounter("dungeonsCleared", 1);
       this.syncedDungeonState = pkt.state;
       if (this.activeDungeonRun && this.activeDungeonRun.runId === pkt.state.runId) {
         this.activeDungeonRun.status = "cleared";
@@ -4609,6 +4870,8 @@ export class PixTelOpenWorldGame {
             }
           }
           const fNote = reward.friendExpBonus > 0 ? ` (+${Math.round(reward.friendExpBonus * 100)}% Bạn Bè)` : "";
+          this.recordAchievementCounter("dungeonsCleared", 1, false);
+          this.evaluateAchievements(false);
           this.ui.onToast(
             `🏆 VƯỢT ẢI ${dDef.name}! +${reward.expPerMember} EXP${fNote}, +${reward.goldPerMember} G${dropInstance ? ` & ${ITEMS[dropInstance.defId]?.name ?? dropInstance.defId}` : ""}!`,
             "epic"
@@ -4639,6 +4902,7 @@ export class PixTelOpenWorldGame {
   claimActiveShisaBonus(): boolean {
     if (!this.activeShisaEntity || this.activeShisaEntity.claimed) return false;
     this.activeShisaEntity.claimed = true;
+    this.recordAchievementCounter("shisaClaimed", 1);
     const bonusGold = 180;
     const bonusXp = 220;
     this.inv.gold += bonusGold;
@@ -5427,6 +5691,7 @@ export class PixTelOpenWorldGame {
         void this.requestTradeWithPlayer(tradeCandidate.id, tradeCandidate.name);
         return;
       }
+      this.recordAchievementCounter("emptyInteracts", 1);
       this._recordChronicle("missed_interaction");
       return;
     }
@@ -6622,6 +6887,8 @@ export class PixTelOpenWorldGame {
       defeatedBossIds: this.defeatedBossIds,
       getBossLock: () => this.activeBossLock,
       onBossLockTrigger: (boss) => this.triggerBossLock(boss),
+      onJustCharge: () => this.recordAchievementCounter("justCharges", 1),
+      onClutchKill: () => this.recordAchievementCounter("clutchLowHpKills", 1),
       onBossDefeated: (enemy) => {
         const name = ENEMIES[enemy.defId]?.name ?? "BOSS";
         if (isExpansionMapId(this.currentMapId)) {
@@ -6654,10 +6921,15 @@ export class PixTelOpenWorldGame {
             this.ui.onToast("✦ BÍ MẬT LÒ RÈN: Kiếm Sứt Mẻ cộng hưởng Lõi Vùng 2 — Mở khóa [Thánh Kiếm Sao Rơi]!", "epic");
           }
         }
+        this.evaluateAchievements(false);
+        if (this.profile.finisherFx !== "none") {
+          this.triggerHonorBurst("👑 PHÁ ẤN BOSS");
+        }
         this.saveGame(false);
         this.ui.onHudUpdate();
       },
       onPlayerDefeated: () => {
+        this.recordAchievementCounter("timesDowned", 1, false);
         this._recordChronicle("first_fall", false);
         if (this.activeDungeonRun?.status === "active") {
           const deathRes = this.recordDungeonDeath(this.coop.localId);
@@ -6761,6 +7033,7 @@ export class PixTelOpenWorldGame {
     if (this.coop.isHost) {
       this._processReviveRequest(this.coop.localId, target.snap.id);
     } else {
+      this.pendingReviveTargetId = target.snap.id;
       this.coop.send({ type: "revive_request", targetId: target.snap.id });
     }
     return true;
@@ -6795,6 +7068,8 @@ export class PixTelOpenWorldGame {
       : sanitizePlayerName(this.remotePlayers.get(reviverId)?.snap.name, DEFAULT_HERO_NAME);
     this.coop.send({ type: "revive_player", targetId, reviverName });
     if (reviverIsLocal) {
+      this.recordAchievementCounter("alliesRevived", 1);
+      this.triggerHonorBurst("🪽 CỨU ĐỒNG ĐỘI");
       this.ui.onToast(`Đã cứu đồng đội! Hồi sinh với 35% HP.`, "good");
       sfx.playWaypoint();
     }
@@ -6811,6 +7086,11 @@ export class PixTelOpenWorldGame {
       if (!target) return;
       target.snap.downed = false;
       target.snap.hp = Math.max(1, Math.round(target.snap.maxHp * 0.35));
+      if (this.pendingReviveTargetId === targetId) {
+        this.pendingReviveTargetId = null;
+        this.recordAchievementCounter("alliesRevived", 1);
+        this.triggerHonorBurst("🪽 CỨU ĐỒNG ĐỘI");
+      }
     }
     this.ui.onHudUpdate();
   }
@@ -7237,6 +7517,32 @@ export class PixTelOpenWorldGame {
     this.camX += (targetCamX - this.camX) * Math.min(1, dt * 10);
     this.camY += (targetCamY - this.camY) * Math.min(1, dt * 10);
 
+    // Update World-Space Running Ribbon / Footstep Trails & Honor Crest Bursts
+    if (!p.downed) {
+      this.trailSys.recordActorPosition("local", p.x, p.y, this.profile.trailFx, {
+        facing: p.facing,
+        dashing: p.dashing > 0,
+        classAccent: getClassDef(p.classId).accent,
+      });
+    }
+    for (const rp of [...this.remotePlayers.values(), ...this.publicPlayers.values()]) {
+      if (!this._isSameWorldInstance(rp.snap.mapId)) continue;
+      if (!rp.snap.downed && rp.snap.hp > 0) {
+        this.trailSys.recordActorPosition(rp.snap.id, rp.renderX, rp.renderY, rp.snap.trailFx, {
+          facing: rp.snap.facing,
+          dashing: rp.snap.animState === "dash",
+          classAccent: getClassDef(rp.snap.classId).accent,
+        });
+      }
+    }
+    this.trailSys.update(dt);
+
+    this.achievementCheckTimer += dt;
+    if (this.achievementCheckTimer >= 1.2) {
+      this.achievementCheckTimer = 0;
+      this.evaluateAchievements(false);
+    }
+
     // Auto-save every 18s & HUD throttled sync (~12 Hz)
     this.autoSaveTimer += dt;
     if (this.autoSaveTimer >= 18) {
@@ -7340,8 +7646,9 @@ export class PixTelOpenWorldGame {
       ctx.fillRect(sx + r - bub * 4 - 2, sy + 2, 2, 2);
     }
 
-    // 2. Back pixelfx Layer (teleporter pads, spawn portals, ground waves)
+    // 2. Back pixelfx Layer (teleporter pads, spawn portals, ground waves) + Running Ribbon Trails
     this.vfx.drawLayer(ctx, camX, camY, "back");
+    this.trailSys.drawWorldTrails(ctx, camX, camY, this.viewW, this.viewH, this.time);
 
     // 3. Active Waypoint pad glow (looping pixelfx atlas!)
     const padAtlas = this.vfx.getAtlas("waypoint-pad");
@@ -8515,7 +8822,38 @@ export class PixTelOpenWorldGame {
             });
             ctx.restore();
           }
-          if (p.downed) {
+          const showLocalOverhead =
+            this.coop.isConnected ||
+            this.remotePlayers.size > 0 ||
+            this.publicPlayers.size > 0 ||
+            this.profile.showOwnOverheadName ||
+            this.profile.nameplateFx !== "classic" ||
+            Boolean(this.profile.tagname);
+          if (showLocalOverhead) {
+            const localDisplayName =
+              (this.coop.isConnected ? this.coop.playerName : p.name) || DEFAULT_HERO_NAME;
+            drawHeroOverheadNameplate(ctx, {
+              sx,
+              sy,
+              viewW: this.viewW,
+              viewH: this.viewH,
+              time: this.time,
+              name: localDisplayName,
+              level: p.level,
+              hp: p.hp,
+              maxHp: p.maxHp,
+              classAccent: getClassDef(p.classId).accent,
+              isSelf: true,
+              isHost: this.coop.isConnected && this.coop.isHost,
+              isDowned: p.downed,
+              isSpeaking: this.voiceChat.joined && this.voiceChat.speaking,
+              guildTag: this.currentGuildTag ?? undefined,
+              tagname: this.profile.tagname || undefined,
+              titleLabel: this.getSelectedTitleLabel(),
+              nameplateFx: this.profile.nameplateFx,
+              showHpBar: this.coop.isConnected || this.remotePlayers.size > 0 || p.downed,
+            });
+          } else if (p.downed) {
             const downedTag = "GỤC";
             const dw = textWidth(downedTag, "mini");
             const lx = Math.max(2, Math.min(this.viewW - dw - 2, Math.round(sx - dw / 2)));
@@ -8688,25 +9026,31 @@ export class PixTelOpenWorldGame {
             drawPa1Drone(ctx, dx, dy, { time: this.time, bleached: rBleached });
           }
 
-          // Overhead Party HP Bar + Nameplate
-          const topY = sy - 24;
+          // Overhead Co-op / Public Hero Nameplate + HP Bar + Nameplate FX
           const isDowned = rs.downed === true || rs.hp <= 0;
-          ctx.fillStyle = "#100c18";
-          ctx.fillRect(sx - 9, topY, 18, 3);
-          ctx.fillStyle = isDowned ? "#ff5268" : "#44ee88";
-          const hpW = Math.max(1, Math.round((Math.max(0, rs.hp) / Math.max(1, rs.maxHp)) * 16));
-          ctx.fillRect(sx - 8, topY + 1, hpW, 1);
-
           const title = COSMETIC_TITLES.find((entry) => entry.id === rs.title)?.label;
-          const guildPrefix = rs.guildTag ? `[${rs.guildTag.slice(0, 5)}] ` : "";
-          const tag = `${isDowned ? "GỤC " : ""}${guildPrefix}${title && rs.title !== "wanderer" ? `${title.slice(0, 6)} ` : ""}${rs.name.toUpperCase().slice(0, 16)} LV.${rs.level}`;
-          const tw = textWidth(tag, "mini");
-          const lx = Math.max(2, Math.min(this.viewW - tw - 2, Math.round(sx - tw / 2)));
-          const ly = Math.max(5, Math.min(this.viewH - 9, topY - 10));
-          ctx.fillStyle = "rgba(10, 8, 18, 0.82)";
-          ctx.fillRect(lx - 2, ly - 4, tw + 4, 12);
-          ctx.fillStyle = getClassDef(rs.classId).accent;
-          rasterText(tag, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
+          const peerSpeaking = this.voiceChat.getPeerStatus(rs.id).speaking;
+          drawHeroOverheadNameplate(ctx, {
+            sx,
+            sy,
+            viewW: this.viewW,
+            viewH: this.viewH,
+            time: this.time,
+            name: rs.name,
+            level: rs.level,
+            hp: rs.hp,
+            maxHp: rs.maxHp,
+            classAccent: getClassDef(rs.classId).accent,
+            isSelf: false,
+            isHost: rs.isHost,
+            isDowned,
+            isSpeaking: peerSpeaking,
+            guildTag: rs.guildTag,
+            tagname: rs.tagname,
+            titleLabel: title,
+            nameplateFx: rs.nameplateFx ?? "classic",
+            showHpBar: true,
+          });
         },
       });
     }
@@ -8753,8 +9097,9 @@ export class PixTelOpenWorldGame {
     // 7. Front pixelfx Layer
     this.vfx.drawLayer(ctx, camX, camY, "front");
 
-    // 7b. Co-op v4.1 World Overlays: Party-Scaled Activity Arenas, Shared Loot Parcels, Tactical Pings & Emote Bubbles
+    // 7b. Co-op v4.1 World Overlays: Party-Scaled Activity Arenas, Shared Loot Parcels, Tactical Pings & Emote Bubbles + Honor Bursts
     this._drawCoopWorldOverlays(ctx, camX, camY);
+    this.trailSys.drawHonorBursts(ctx, camX, camY, this.viewW, this.viewH);
 
     // 8. LoL / Wild Rift World-Space Skill Aim Indicator (Stamina Wheel permanently removed!)
     this._drawSkillAimIndicator(ctx, camX, camY);
@@ -9227,6 +9572,10 @@ export class PixTelOpenWorldGame {
         this.toggleModal("inventory");
         return;
       }
+      if (e.code === "KeyC") {
+        this.toggleModal("hero_profile");
+        return;
+      }
       if (e.code === "KeyJ") {
         this.toggleModal("journal");
         return;
@@ -9351,6 +9700,7 @@ export class PixTelOpenWorldGame {
         if (this.player.dashing > prevDash) {
           this._broadcastHeroFx("dash");
           this._advanceTutorial("dash");
+          this.recordAchievementCounter("dashesUsed", 1);
         }
       } else if (e.code === "Digit1") {
         this.useConsumableSlot(1);

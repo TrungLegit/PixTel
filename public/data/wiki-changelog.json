@@ -2,9 +2,14 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-06",
-  "latestVersion": "PIXTEL v4.3.7",
-  "totalEntries": 124,
+  "latestVersion": "PIXTEL v4.4.0",
+  "totalEntries": 125,
   "versions": [
+    {
+      "versionGroup": "v4.4",
+      "count": 1,
+      "latestDate": "2026-12-06"
+    },
     {
       "versionGroup": "v4.3",
       "count": 10,
@@ -112,6 +117,122 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-06-ho-so-danh-thiep-nhan-vat-c-16-avatar-pixel-",
+      "rawTimestamp": "2026-12-06 19:45",
+      "date": "2026-12-06",
+      "time": "19:45",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Hồ Sơ & Danh Thiếp Nhân Vật `[C]`, 16 Avatar Pixel, Bảng Tên Co-op Trên Đầu, Dải Lụa Chạy & 20 Ấn Ký Vinh Danh Sáng Tạo (`PIXTEL v4.4.0`)",
+      "commitOrBranch": "`main` (nối tiếp `4eccca4`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.0` — Character Profile & Calling Card Studio, Overhead Co-op Nameplates, Running Color Ribbons & Creative Achievements",
+      "version": "PIXTEL v4.4.0",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Hợp nhất & Nâng cấp Hồ Sơ Nhân Vật thành Studio 4 Tab + Soi Danh Thiếp Đồng Đội (`src/ui/HeroProfileModal.ts`, `index.html`, `src/ui/modalsRedesign.css`, `src/main.ts`):**",
+        "Mở nhanh qua phím **`[C]`**, chạm **Avatar HUD**, nút **`🪪 HỒ SƠ [C]`** trên HUD / Túi đồ `[I]` / Sổ tay `[J]`, hoặc bấm **`🪪`** cạnh bất kỳ thành viên nào trong `#hud-party-box` và phòng Co-op `[P]`.",
+        "Bảo toàn 100% tính năng `v4.3.5–v4.3.6` ở **Tab 1 (`⚔ Chỉ Số & Trang Bị`)**: nút cây bút Đổi tên qua Thẻ Đổi Tên `500G` (`#btn-hero-profile-rename`), thẻ Bang Hội (`#hero-profile-guild-card`), lưới chỉ số đầy đủ và **4 ô Trang Bị** (`helmet`, `armor`, `weapon`, `accessory`).",
+        "**Tab 2 (`🪪 Danh Thiếp & Avatar`):** Chọn **16 Avatar Pixel 16-bit** (`\"auto\"` Paper-Doll đang mặc + 15 biểu tượng/linh vật pixel vẽ riêng như *Mèo Lăng Kính*, *Slime Thất Sắc*, *Khô Gà Shisa*, *Thiên Sứ Hộ Mệnh*...), đặt **`#Tagname`** (`<= 16` ký tự + `🎲 Gợi ý`), viết **`About Me`** (`<= 120` ký tự + `🎲 Câu chất`), chọn **6 Phông nền Danh thiếp**, chọn Danh hiệu và tùy chọn hiện Bảng Tên trên đầu cả khi Chơi Đơn.",
+        "**Tab 3 (`✨ Hiệu Ứng Tên & Vệt Chạy`):** Tích hợp **Sân Khấu Xem Trước 60FPS (`#prf-sandbox-cv`)** cho nhân vật chạy vòng số 8 thử trực tiếp mọi **Hiệu ứng Bảng Tên (`8` kiểu)**, **Dải Màu / Vệt Chân khi chạy (`9` kiểu)** và **Ấn Hiệu Nổ Vinh Danh (`4` kiểu)** ngay cả trước khi mở khóa.",
+        "**Tab 4 (`🏆 Thành Tựu`):** Theo dõi tiến độ **20 Ấn Ký Vinh Danh**, bậc `★ Điểm Vinh Danh` (*Tân Tinh Lăng Kính* → *Thần Thoại Thất Sắc*) và **`📌 Ghim` tối đa 3 huy hiệu** lên Danh Thiếp Co-op.",
+        "**2. Bảng Tên 2 Tầng Trên Đầu Nhân Vật Trong Co-op & 8 Hiệu Ứng Khung Tên Động (`src/graphics/profileCosmeticsRenderer.ts`, `src/game.ts`):**",
+        "Tự động hiển thị bảng tên tiếng Việt sắc nét trên đầu **cả nhân vật của bạn lẫn mọi đồng đội** trong Co-op (kèm `[BANG]`, `#Tagname`/`«Danh Hiệu»`, `👑` Chủ phòng, `🔊` đang nói Voice, `🆘` gục và thanh máu tách màu `#5ef2ff` bản thân / `#44ee88` đồng đội).",
+        "Hỗ trợ 8 phong cách khung tên động: *Khung Đồng Cổ Điển*, *Lá Phong Ngọc Lục*, * Dải Sóng Thất Sắc*, *Quang Phổ Hoàng Kim*, *Tia Chớp Cyberpunk*, *Đài Sen Anh Đào*, *Thực Thể Glitch Hư Không* và *Vương Miện Thần Thoại*.",
+        "**3. Dải Lụa Màu & Vệt Bước Chân Khi Chạy/Lướt Đồng Bộ Mạng (`HeroTrailSystem`, `src/net/protocol.ts`, `src/net/coopClient.ts`, `server/coopServer.ts`):**",
+        "Đồng bộ `avatarId`, `tagname`, `aboutMe`, `bannerId`, `nameplateFx`, `trailFx`, `finisherFx`, `pinnedAchievements`, `honorPoints` trong `PlayerNetSnapshot` và gói `honor_burst` trên cả PeerJS WebRTC, Hybrid Cloud Relay và Dedicated WS Server (có lọc sạch ở `sanitizeGatewayPlayer`).",
+        "Vẽ mượt dưới chân nhân vật đang chạy/lướt: *Bụi Sao Lăng Kính*, **Dải Lụa Cầu Vồng 7 Sắc** (`prism_ribbon` — mở ngay khi lưu Danh thiếp lần đầu!), *Tàn Ảnh Ảo Mộng*, *Bản Nhạc Tinh Tú*, *Bước Chân Dung Nham*, *Cánh Hoa Anh Đào*, *Tia Chớp Pixel 8-Bit* và * Đàn Bướm Hư Không*.",
+        "**4. Hệ Thống 20 Ấn Ký Vinh Danh Sáng Tạo & Bí Mật (`src/data/achievements.ts`, `src/systems/combat.ts`, `src/systems/saveSystem.ts`):**",
+        "Thiết kế 20 thành tựu phi lối mòn qua 4 chòm sao (*Chiến Kỹ*, *Giả Kim & Thời Trang*, *Đồng Đội Co-op*, *Dị Nhân Bí Ẩn* — gồm `Just-Charge!`, hạ quái khi `<15% HP`, cứu đồng đội gục, thả quà cho đội, săn Khô Gà Shisa, bấm `[F]` vào không khí 7 lần, ghé shop khi `<25G`, đo độ cứng mặt đất...), tự đánh giá ngầm cho cả save cũ khi nạp game mà không phá vỡ bất kỳ trường `SaveDataV3` hay module Trade/Guild nào."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Hợp nhất & Nâng cấp Hồ Sơ Nhân Vật thành Studio 4 Tab + Soi Danh Thiếp Đồng Đội (`src/ui/HeroProfileModal.ts`, `index.html`, `src/ui/modalsRedesign.css`, `src/main.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Mở nhanh qua phím **`[C]`**, chạm **Avatar HUD**, nút **`🪪 HỒ SƠ [C]`** trên HUD / Túi đồ `[I]` / Sổ tay `[J]`, hoặc bấm **`🪪`** cạnh bất kỳ thành viên nào trong `#hud-party-box` và phòng Co-op `[P]`.",
+          "depth": 1
+        },
+        {
+          "text": "Bảo toàn 100% tính năng `v4.3.5–v4.3.6` ở **Tab 1 (`⚔ Chỉ Số & Trang Bị`)**: nút cây bút Đổi tên qua Thẻ Đổi Tên `500G` (`#btn-hero-profile-rename`), thẻ Bang Hội (`#hero-profile-guild-card`), lưới chỉ số đầy đủ và **4 ô Trang Bị** (`helmet`, `armor`, `weapon`, `accessory`).",
+          "depth": 1
+        },
+        {
+          "text": "**Tab 2 (`🪪 Danh Thiếp & Avatar`):** Chọn **16 Avatar Pixel 16-bit** (`\"auto\"` Paper-Doll đang mặc + 15 biểu tượng/linh vật pixel vẽ riêng như *Mèo Lăng Kính*, *Slime Thất Sắc*, *Khô Gà Shisa*, *Thiên Sứ Hộ Mệnh*...), đặt **`#Tagname`** (`<= 16` ký tự + `🎲 Gợi ý`), viết **`About Me`** (`<= 120` ký tự + `🎲 Câu chất`), chọn **6 Phông nền Danh thiếp**, chọn Danh hiệu và tùy chọn hiện Bảng Tên trên đầu cả khi Chơi Đơn.",
+          "depth": 1
+        },
+        {
+          "text": "**Tab 3 (`✨ Hiệu Ứng Tên & Vệt Chạy`):** Tích hợp **Sân Khấu Xem Trước 60FPS (`#prf-sandbox-cv`)** cho nhân vật chạy vòng số 8 thử trực tiếp mọi **Hiệu ứng Bảng Tên (`8` kiểu)**, **Dải Màu / Vệt Chân khi chạy (`9` kiểu)** và **Ấn Hiệu Nổ Vinh Danh (`4` kiểu)** ngay cả trước khi mở khóa.",
+          "depth": 1
+        },
+        {
+          "text": "**Tab 4 (`🏆 Thành Tựu`):** Theo dõi tiến độ **20 Ấn Ký Vinh Danh**, bậc `★ Điểm Vinh Danh` (*Tân Tinh Lăng Kính* → *Thần Thoại Thất Sắc*) và **`📌 Ghim` tối đa 3 huy hiệu** lên Danh Thiếp Co-op.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Bảng Tên 2 Tầng Trên Đầu Nhân Vật Trong Co-op & 8 Hiệu Ứng Khung Tên Động (`src/graphics/profileCosmeticsRenderer.ts`, `src/game.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tự động hiển thị bảng tên tiếng Việt sắc nét trên đầu **cả nhân vật của bạn lẫn mọi đồng đội** trong Co-op (kèm `[BANG]`, `#Tagname`/`«Danh Hiệu»`, `👑` Chủ phòng, `🔊` đang nói Voice, `🆘` gục và thanh máu tách màu `#5ef2ff` bản thân / `#44ee88` đồng đội).",
+          "depth": 1
+        },
+        {
+          "text": "Hỗ trợ 8 phong cách khung tên động: *Khung Đồng Cổ Điển*, *Lá Phong Ngọc Lục*, * Dải Sóng Thất Sắc*, *Quang Phổ Hoàng Kim*, *Tia Chớp Cyberpunk*, *Đài Sen Anh Đào*, *Thực Thể Glitch Hư Không* và *Vương Miện Thần Thoại*.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Dải Lụa Màu & Vệt Bước Chân Khi Chạy/Lướt Đồng Bộ Mạng (`HeroTrailSystem`, `src/net/protocol.ts`, `src/net/coopClient.ts`, `server/coopServer.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Đồng bộ `avatarId`, `tagname`, `aboutMe`, `bannerId`, `nameplateFx`, `trailFx`, `finisherFx`, `pinnedAchievements`, `honorPoints` trong `PlayerNetSnapshot` và gói `honor_burst` trên cả PeerJS WebRTC, Hybrid Cloud Relay và Dedicated WS Server (có lọc sạch ở `sanitizeGatewayPlayer`).",
+          "depth": 1
+        },
+        {
+          "text": "Vẽ mượt dưới chân nhân vật đang chạy/lướt: *Bụi Sao Lăng Kính*, **Dải Lụa Cầu Vồng 7 Sắc** (`prism_ribbon` — mở ngay khi lưu Danh thiếp lần đầu!), *Tàn Ảnh Ảo Mộng*, *Bản Nhạc Tinh Tú*, *Bước Chân Dung Nham*, *Cánh Hoa Anh Đào*, *Tia Chớp Pixel 8-Bit* và * Đàn Bướm Hư Không*.",
+          "depth": 1
+        },
+        {
+          "text": "**4. Hệ Thống 20 Ấn Ký Vinh Danh Sáng Tạo & Bí Mật (`src/data/achievements.ts`, `src/systems/combat.ts`, `src/systems/saveSystem.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thiết kế 20 thành tựu phi lối mòn qua 4 chòm sao (*Chiến Kỹ*, *Giả Kim & Thời Trang*, *Đồng Đội Co-op*, *Dị Nhân Bí Ẩn* — gồm `Just-Charge!`, hạ quái khi `<15% HP`, cứu đồng đội gục, thả quà cho đội, săn Khô Gà Shisa, bấm `[F]` vào không khí 7 lần, ghé shop khi `<25G`, đo độ cứng mặt đất...), tự đánh giá ngầm cho cả save cũ khi nạp game mà không phá vỡ bất kỳ trường `SaveDataV3` hay module Trade/Guild nào.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/achievements.ts",
+        "src/graphics/profileCosmeticsRenderer.ts",
+        "src/ui/HeroProfileModal.ts",
+        "src/data/types.ts",
+        "src/systems/saveSystem.ts",
+        "src/systems/combat.ts",
+        "src/net/protocol.ts",
+        "src/net/coopClient.ts",
+        "server/coopServer.ts",
+        "src/game.ts",
+        "src/main.ts",
+        "src/ui/HUD.ts",
+        "src/ui/CoopModal.ts",
+        "src/ui/InventoryModal.ts",
+        "src/ui/QuestJournalModal.ts",
+        "src/ui/modalsRedesign.css",
+        "index.html",
+        "tests/profileAchievementsCoopTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        ".brain/"
+      ],
+      "filesText": "`src/data/achievements.ts`, `src/graphics/profileCosmeticsRenderer.ts`, `src/ui/HeroProfileModal.ts`, `src/data/types.ts`, `src/systems/saveSystem.ts`, `src/systems/combat.ts`, `src/net/protocol.ts`, `src/net/coopClient.ts`, `server/coopServer.ts`, `src/game.ts`, `src/main.ts`, `src/ui/HUD.ts`, `src/ui/CoopModal.ts`, `src/ui/InventoryModal.ts`, `src/ui/QuestJournalModal.ts`, `src/ui/modalsRedesign.css`, `index.html`, `tests/profileAchievementsCoopTests.ts` (**Suite 48**), `tests/featureTests.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**136/136 feature suites PASS**, gồm **Suite 48** mới + Redesign Font & Wave 4 UI assertions), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict`, Project Brain `lint` (`0` issues) + `digest`, và Playwright E2E trực tiếp trên Desktop `1280×720` + Mobile `844×390` (`>= 44×44px` toàn bộ 4 tab, `0` `backdrop-filter`) + Co-op 2 người qua WS.",
+      "handoff": "Không có — hoàn toàn tương thích ngược với Save V2/V3 cũ, 4 ô trang bị `v4.3.6` và Hybrid Co-op `v4.3.7`; không chạm vào các module Trade/Guild/Events/Attendance/GiftCode của Khoa.",
+      "nextSteps": "Có thể mở rộng thêm bảng Vinh Danh Top `★ Điểm Vinh Danh` trên `/wiki` hoặc gắn thêm Ấn Ký sự kiện theo mùa ở các bản cập nhật LiveOps tiếp theo."
+    },
     {
       "id": "2026-12-06-sua-loi-tao-vao-phong-co-op-hybrid-peerjs-cl",
       "rawTimestamp": "2026-12-06 18:55",

@@ -379,6 +379,10 @@ export class InventoryModalUI {
     };
     document.getElementById("btn-close-inventory")!.addEventListener("click", closeModal);
     document.getElementById("btn-close-inventory-bottom")?.addEventListener("click", closeModal);
+    document.getElementById("btn-inv-open-profile")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.game.setModal("hero_profile");
+    });
 
     const filterToggleBtn = document.getElementById("btn-inv-filters-toggle");
     const filterDrawerEl = document.getElementById("inv-filter-drawer");

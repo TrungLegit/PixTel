@@ -9390,6 +9390,10 @@ async function runAsyncSuitesAndPrint() {
       "PASS · Suite 47: v4.3.5 4-Slot Gear + Potions, 5-Class Rebalance & Starter Weapons, Cooldown-Only Dash (No Stamina Wheel), LoL-Style [E] Skills & Mobile HUD De-Clutter"
     );
   }
+  {
+    const { runProfileAchievementsCoopTests } = await import("./profileAchievementsCoopTests");
+    results.push(runProfileAchievementsCoopTests());
+  }
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
   console.log("========================================================");
