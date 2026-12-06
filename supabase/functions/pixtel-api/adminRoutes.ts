@@ -74,7 +74,7 @@ const PREVIEW_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.pixtel\.pages\.dev$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const ADMIN_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
-const ONLINE_WINDOW_MS = 10 * 60 * 1000;
+const PRESENCE_TTL_MS = 45_000;
 
 interface AdminActor {
   userId: string | null;
@@ -994,7 +994,7 @@ export async function handleAdminRoutes(ctx: {
       { count: totalPlayers, error: pingErr },
       { count: activeBans },
       { count: openReports },
-      { data: activeLeases },
+      { data: activePresenceRows, error: presenceErr },
       { data: p7Mails },
       { data: legacyMails },
       { data: auditRows },
@@ -1003,7 +1003,10 @@ export async function handleAdminRoutes(ctx: {
       admin.from("profiles").select("id", { count: "exact", head: true }),
       admin.from("player_bans").select("user_id", { count: "exact", head: true }).eq("active", true),
       admin.from("chat_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
-      admin.from("account_session_leases").select("user_id, updated_at").gt("updated_at", new Date(nowMs - ONLINE_WINDOW_MS).toISOString()),
+      admin
+        .from("player_online_presence")
+        .select("user_id, server_id, map_id, coop_room_code, last_seen_at")
+        .gt("last_seen_at", new Date(nowMs - PRESENCE_TTL_MS).toISOString()),
       admin.from("player_mailbox").select("created_at, claimed_at").order("created_at", { ascending: false }).limit(200),
       admin.from("mailbox_messages").select("created_at, claimed_at").order("created_at", { ascending: false }).limit(200),
       admin.from("admin_audit_logs").select("*").order("created_at", { ascending: false }).limit(25),
@@ -1031,14 +1034,28 @@ export async function handleAdminRoutes(ctx: {
       ? (Deno as { memoryUsage: () => { rss: number; heapUsed: number; heapTotal: number } }).memoryUsage()
       : { rss: 0, heapUsed: 0, heapTotal: 0 };
 
-    const activeCount = activeLeases?.length ?? 0;
+    const livePresence = presenceErr ? [] : (activePresenceRows ?? []);
+    const shardOnlineCounts = new Map<string, number>(GAME_SHARDS.map((s) => [s.id, 0]));
+    const activeRooms = new Set<string>();
+    const activeUserIds = new Set<string>();
+    for (const row of livePresence) {
+      const uid = typeof row.user_id === "string" ? row.user_id : "";
+      if (uid) activeUserIds.add(uid);
+      const sid = typeof row.server_id === "string" ? row.server_id.trim() : "";
+      if (sid && shardOnlineCounts.has(sid)) {
+        shardOnlineCounts.set(sid, (shardOnlineCounts.get(sid) ?? 0) + 1);
+      }
+      const room = typeof row.coop_room_code === "string" ? row.coop_room_code.trim() : "";
+      if (room) activeRooms.add(room);
+    }
+    const activeCount = activeUserIds.size;
 
     return jResp(200, {
       timestamp: nowIso,
       kpis: {
         totalPlayers: totalPlayers ?? 0,
         onlinePlayers: activeCount,
-        activeCoopRooms: 0,
+        activeCoopRooms: activeRooms.size,
         activeBans: activeBans ?? 0,
         openReports: openReports ?? 0,
         mailsDelivered24h,
@@ -1048,7 +1065,7 @@ export async function handleAdminRoutes(ctx: {
       },
       serviceHealth: {
         status: pingErr ? "degraded" : "ok",
-        version: "pixtel-api-v7",
+        version: "pixtel-api-v9",
         uptimeSec: Math.max(1, Math.floor(performance.now() / 1000)),
         databaseStatus: pingErr ? "degraded" : "ok",
         databaseLatencyMs: dbLatencyMs,
@@ -1057,10 +1074,10 @@ export async function handleAdminRoutes(ctx: {
         memoryHeapTotalMb: Math.round((denoMem.heapTotal / 1024 / 1024) * 10) / 10,
         wsConnections: activeCount,
       },
-      shards: GAME_SHARDS.map((s, idx) => ({
+      shards: GAME_SHARDS.map((s) => ({
         id: s.id,
         name: s.name,
-        onlinePlayers: idx === 0 ? activeCount : 0,
+        onlinePlayers: shardOnlineCounts.get(s.id) ?? 0,
         capacity: s.capacity,
         status: "available",
       })),
@@ -1071,21 +1088,27 @@ export async function handleAdminRoutes(ctx: {
   }
 
   async function buildAllPlayerSummaries(query?: string) {
-    const [{ data: profiles }, { data: saves }, { data: roles }, { data: bans }, { data: mutes }, { data: leases }] =
+    const [{ data: profiles }, { data: saves }, { data: roles }, { data: bans }, { data: mutes }, presenceRes] =
       await Promise.all([
         admin.from("profiles").select("id, username, created_at").order("created_at", { ascending: false }).limit(500),
         admin.from("player_saves").select("user_id, save_json, version, updated_at").eq("character_slot", 1).limit(500),
         admin.from("user_roles").select("user_id, role"),
         admin.from("player_bans").select("user_id, reason, expires_at, active"),
         admin.from("chat_mutes").select("user_id, expires_at"),
-        admin.from("account_session_leases").select("user_id, updated_at"),
+        admin
+          .from("player_online_presence")
+          .select("user_id, server_id, map_id, coop_room_code, last_seen_at")
+          .gt("last_seen_at", new Date(nowMs - PRESENCE_TTL_MS).toISOString()),
       ]);
 
     const saveMap = new Map((saves ?? []).map((s) => [String(s.user_id), s as Record<string, unknown>]));
     const roleMap = new Map((roles ?? []).map((r) => [String(r.user_id), String(r.role) as StaffRole]));
     const banMap = new Map((bans ?? []).map((b) => [String(b.user_id), b as Record<string, unknown>]));
     const muteMap = new Map((mutes ?? []).map((m) => [String(m.user_id), Date.parse(String(m.expires_at))]));
-    const leaseMap = new Map((leases ?? []).map((l) => [String(l.user_id), Date.parse(String(l.updated_at))]));
+    const presenceRows = presenceRes.error ? [] : (presenceRes.data ?? []);
+    const presenceMap = new Map(
+      presenceRows.map((row) => [String(row.user_id), row as Record<string, unknown>]),
+    );
 
     const qLower = (query ?? "").trim().toLowerCase();
     return (profiles ?? [])
@@ -1100,9 +1123,9 @@ export async function handleAdminRoutes(ctx: {
         const banActive = Boolean(
           ban?.active && (!ban.expires_at || Date.parse(String(ban.expires_at)) > nowMs)
         );
-        const leaseTs = leaseMap.get(uid) ?? 0;
-        const saveTs = saveRow?.updated_at ? Date.parse(String(saveRow.updated_at)) : 0;
-        const isOnline = leaseTs > nowMs - ONLINE_WINDOW_MS || saveTs > nowMs - ONLINE_WINDOW_MS;
+        const pres = presenceMap.get(uid);
+        const presTs = pres?.last_seen_at ? Date.parse(String(pres.last_seen_at)) : 0;
+        const isOnline = presTs > nowMs - PRESENCE_TTL_MS;
         const muteExp = muteMap.get(uid) ?? 0;
         return {
           userId: uid,
@@ -1110,8 +1133,13 @@ export async function handleAdminRoutes(ctx: {
           role: roleMap.get(uid) ?? ("player" as StaffRole),
           createdAt: String(p.created_at ?? nowIso),
           online: isOnline,
-          serverId: isOnline ? "aethel-1" : null,
-          mapId: sv && typeof sv.mapId === "string" ? sv.mapId : null,
+          serverId: isOnline && typeof pres?.server_id === "string" && pres.server_id ? pres.server_id : null,
+          mapId:
+            isOnline && typeof pres?.map_id === "string" && pres.map_id
+              ? pres.map_id
+              : sv && typeof sv.mapId === "string"
+                ? sv.mapId
+                : null,
           classId: sv && typeof sv.classId === "string" ? sv.classId : null,
           level: Math.max(1, Math.floor(Number(pl.level ?? 1) || 1)),
           gold: Math.max(0, Math.floor(Number(pl.gold ?? 0) || 0)),

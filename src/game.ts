@@ -512,6 +512,7 @@ export class PixTelOpenWorldGame {
       {
         onStatusChange: (st, detail) => {
           if (st === "offline") {
+            this.gateway?.setCoopRoomCode(null);
             this.voiceChat?.onRoomDisconnected();
             this.coopSharedLoot.clear();
             this.coopActivities?.cancelActivity();
@@ -691,6 +692,9 @@ export class PixTelOpenWorldGame {
         this.publicPlayers.clear();
         for (const player of players) this._upsertPublicPlayer(player);
         this.ui.onGatewayReady?.(server, mapId, messages);
+        if (this.running) {
+          this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId, true);
+        }
         if (this.lootClient.hasAccount) {
           void this.syncServerLootState().catch(() => {});
         }
@@ -1708,6 +1712,7 @@ export class PixTelOpenWorldGame {
 
     this.running = true;
     this.saveGame(false);
+    this.broadcastGatewayPresenceNow();
     this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
     if (playIntroCutscene) {
       this.playCutscene("scene_intro", null, () => {
@@ -1877,6 +1882,7 @@ export class PixTelOpenWorldGame {
 
     this.running = true;
     this.setModal(null);
+    this.broadcastGatewayPresenceNow();
     this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
     if (unequipped.length > 0) {
       this.ui.onToast(
@@ -2571,6 +2577,7 @@ export class PixTelOpenWorldGame {
     this.remotePlayers.clear();
     this.lastCoopHostMapId = null;
     const code = await this.coop.hostRoom(opts);
+    this.gateway.setCoopRoomCode(code);
     this.recordAchievementCounter("coopSessions", 1);
     if (this.profile.finisherFx !== "none") {
       this.triggerHonorBurst(`✨ ${this.coop.playerName}`);
@@ -2584,6 +2591,7 @@ export class PixTelOpenWorldGame {
     this.remotePlayers.clear();
     this.lastCoopHostMapId = null;
     const joined = await this.coop.joinRoom(code, opts);
+    this.gateway.setCoopRoomCode(joined);
     this.recordAchievementCounter("coopSessions", 1);
     this.coop.send({
       type: "hello",
@@ -2669,12 +2677,18 @@ export class PixTelOpenWorldGame {
     this.coopSharedLoot.clear();
     this.coopActivities.cancelActivity();
     this.coop.disconnect();
+    this.gateway.setCoopRoomCode(null);
     this.remotePlayers.clear();
     this.reviveCooldowns.clear();
     this.lastCoopHostMapId = null;
     this.spawner.setCoopPartySize(1);
     this.ui.onToast("Đã rời phòng Co-op và quay về chế độ Đơn.", "info");
     this.ui.onHudUpdate();
+  }
+
+  broadcastGatewayPresenceNow() {
+    if (!this.running || this.gateway.status !== "connected") return;
+    this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId, true);
   }
 
   teleportToCoopPeer(peerId: string) {
@@ -3211,6 +3225,7 @@ export class PixTelOpenWorldGame {
 
     return {
       id: this.coop.localId,
+      ...(this.activeAccountId ? { accountId: this.activeAccountId } : {}),
       name: this.coop.playerName,
       isHost: this.coop.isHost,
       classId: p.classId,
@@ -3620,8 +3635,33 @@ export class PixTelOpenWorldGame {
     }
   }
 
+  private _iterVisibleOtherPlayers(): RemotePlayerRuntime[] {
+    const visible: RemotePlayerRuntime[] = [];
+    const seenIds = new Set<string>();
+    const seenAccounts = new Set<string>();
+    for (const rp of this.remotePlayers.values()) {
+      visible.push(rp);
+      seenIds.add(rp.snap.id);
+      if (rp.snap.accountId) seenAccounts.add(rp.snap.accountId);
+    }
+    for (const pp of this.publicPlayers.values()) {
+      if (seenIds.has(pp.snap.id) || seenAccounts.has(pp.snap.id)) continue;
+      if (pp.snap.accountId && (seenAccounts.has(pp.snap.accountId) || seenIds.has(pp.snap.accountId))) {
+        continue;
+      }
+      visible.push(pp);
+    }
+    return visible;
+  }
+
   private _upsertPublicPlayer(rawSnap: PlayerNetSnapshot) {
     if (rawSnap.id === this.coop.localId) return;
+    if (
+      this.activeAccountId &&
+      (rawSnap.id === this.activeAccountId || rawSnap.accountId === this.activeAccountId)
+    ) {
+      return;
+    }
     const snap: PlayerNetSnapshot = {
       ...rawSnap,
       name: sanitizePlayerName(rawSnap.name, DEFAULT_HERO_NAME),
@@ -5132,6 +5172,11 @@ export class PixTelOpenWorldGame {
       if (this.gatewayPresenceTimer >= 0.1) {
         this.gatewayPresenceTimer = 0;
         this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
+      }
+    }
+    for (const [pubId, pub] of this.publicPlayers.entries()) {
+      if (this.time - pub.lastSeen > 12) {
+        this.publicPlayers.delete(pubId);
       }
     }
 
@@ -7525,7 +7570,7 @@ export class PixTelOpenWorldGame {
         classAccent: getClassDef(p.classId).accent,
       });
     }
-    for (const rp of [...this.remotePlayers.values(), ...this.publicPlayers.values()]) {
+    for (const rp of this._iterVisibleOtherPlayers()) {
       if (!this._isSameWorldInstance(rp.snap.mapId)) continue;
       if (!rp.snap.downed && rp.snap.hp > 0) {
         this.trailSys.recordActorPosition(rp.snap.id, rp.renderX, rp.renderY, rp.snap.trailFx, {
@@ -8919,7 +8964,7 @@ export class PixTelOpenWorldGame {
     }
 
     // Remote Co-op Party Heroes (2-4 Players, Y-sorted with full 5-slot Paper-Doll + Summons + Nameplate!)
-    for (const rp of [...this.remotePlayers.values(), ...this.publicPlayers.values()]) {
+    for (const rp of this._iterVisibleOtherPlayers()) {
       const rs = rp.snap;
       if (!this._isSameWorldInstance(rs.mapId)) continue;
       if (rs.turrets && rs.turrets.length > 0) {

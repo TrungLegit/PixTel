@@ -5,7 +5,7 @@ import WebSocket from "ws";
 import { isGatewayWsConfigured, resolveApiBase } from "../src/config/api";
 import { AccountClient, AccountApiError, type AccountAuthClient } from "../src/net/accountClient";
 import { HttpCloudSaveProvider } from "../src/net/cloudSaveClient";
-import { GameGatewayClient } from "../src/net/gameGatewayClient";
+import { areSameGatewayWorld, GameGatewayClient, getGatewayWorldInstanceKey } from "../src/net/gameGatewayClient";
 import { WS_PROTOCOL_VERSION, type GatewayChatMessage, type WsServerToClientMsg } from "../src/net/protocol";
 import { getChatConnectionLabel, getChatUnavailableMessage } from "../src/ui/ChatPanel";
 import { exportPortableSaveBundle, importPortableSaveBundle, SaveSystem } from "../src/systems/saveSystem";
@@ -841,6 +841,77 @@ export async function runAuthTestSuite(results: string[]): Promise<void> {
   } finally {
     await previewSrv.close();
   }
+
+  // 6. Cloud Gateway Overworld grouping, overlapping connect epoch guard & active server helper
+  assert.equal(getGatewayWorldInstanceKey("town"), "overworld");
+  assert.equal(getGatewayWorldInstanceKey("meadow"), "overworld");
+  assert.equal(getGatewayWorldInstanceKey("ruins"), "overworld");
+  assert.equal(getGatewayWorldInstanceKey("marsh"), "marsh");
+  assert.equal(getGatewayWorldInstanceKey("dungeon_sanctum"), "dungeon_sanctum");
+  assert.equal(areSameGatewayWorld("town", "meadow"), true);
+  assert.equal(areSameGatewayWorld("town", "ruins"), true);
+  assert.equal(areSameGatewayWorld("town", "marsh"), false);
+  assert.equal(areSameGatewayWorld("marsh", "beach"), false);
+
+  let resolveSlowFetch!: (res: Response) => void;
+  const slowGate = new Promise<Response>((resolve) => {
+    resolveSlowFetch = resolve;
+  });
+  const readyServerIds: string[] = [];
+  const gwEpochClient = new GameGatewayClient(
+    {
+      onStatus: () => {},
+      onReady: (server) => readyServerIds.push(server.id),
+      onPresence: () => {},
+      onChat: () => {},
+      onError: (msg) => {
+        throw new Error(`Unexpected gateway error in epoch test: ${msg}`);
+      },
+    },
+    undefined,
+    {
+      forceCloudMode: true,
+      cloudFetchFn: async (input) => {
+        const u = new URL(String(input));
+        if (u.searchParams.get("serverId") === "aethel-2") {
+          return slowGate;
+        }
+        return new Response(
+          JSON.stringify({
+            server: { id: "aethel-1", name: "Aethel-1 · Khởi Nguyên", capacity: 50, onlinePlayers: 1, status: "available" },
+            userId: "user-epoch-new",
+            username: "EpochHero",
+            messages: [],
+            blockedUserIds: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      },
+    }
+  );
+
+  const staleConnectPromise = gwEpochClient.connect("aethel-2", "town", "tok-old", null, { preferCloud: true });
+  assert.equal(gwEpochClient.isActiveFor("aethel-2"), true);
+  await gwEpochClient.connect("aethel-1", "meadow", "tok-new", null, { preferCloud: true });
+  resolveSlowFetch(
+    new Response(
+      JSON.stringify({
+        server: { id: "aethel-2", name: "Aethel-2 · Thạch Anh", capacity: 50, onlinePlayers: 1, status: "available" },
+        userId: "user-epoch-old",
+        username: "StaleHero",
+        messages: [],
+        blockedUserIds: [],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    )
+  );
+  await staleConnectPromise;
+  assert.deepEqual(readyServerIds, ["aethel-1"], "Older in-flight connect must not overwrite newer Cloud Gateway connection");
+  assert.equal(gwEpochClient.isActiveFor("aethel-1"), true);
+  assert.equal(gwEpochClient.isActiveFor("aethel-2"), false);
+  gwEpochClient.setCoopRoomCode("abc123");
+  gwEpochClient.disconnect();
+  assert.equal(gwEpochClient.isActiveFor("aethel-1"), false);
 
   results.push(
     "PASS · Cloud Supabase Auth, Chat & Session Suite (Username/Email Auth, Recovery, Guest Upgrade, Live Cloud Chat, Portable Saves & Preview CORS)"

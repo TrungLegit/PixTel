@@ -36,6 +36,37 @@ const GAME_SERVERS = [
   { id: "aethel-5", name: "Aethel-5 · Tinh Vân", capacity: 50, onlinePlayers: 0, status: "available" },
 ] as const;
 
+const PRESENCE_TTL_MS = 45_000;
+const COOP_ROOM_CODE_RE = /^[A-Za-z0-9_-]{2,16}$/;
+
+async function loadLiveShardCounts(
+  existingAdmin?: SupabaseClient,
+): Promise<{ counts: Map<string, number>; total: number }> {
+  const counts = new Map<string, number>(GAME_SERVERS.map((s) => [s.id, 0]));
+  try {
+    const admin = existingAdmin ?? createClients().admin;
+    const cutoffIso = new Date(Date.now() - PRESENCE_TTL_MS).toISOString();
+    const { data, error } = await admin
+      .from("player_online_presence")
+      .select("server_id")
+      .gt("last_seen_at", cutoffIso);
+    if (error || !Array.isArray(data)) {
+      return { counts, total: 0 };
+    }
+    let total = 0;
+    for (const row of data) {
+      const sid = typeof row.server_id === "string" ? row.server_id.trim() : "";
+      if (counts.has(sid)) {
+        counts.set(sid, (counts.get(sid) ?? 0) + 1);
+        total += 1;
+      }
+    }
+    return { counts, total };
+  } catch {
+    return { counts, total: 0 };
+  }
+}
+
 const SUBSTRING_PROFANITY = [
   "nigg", "fagg", "fuck", "fuk", "shit", "bitch", "cunt", "dick", "cock",
   "pussy", "porn", "nazi", "hitler", "whore", "slut", "chode", "rape",
@@ -291,12 +322,19 @@ Deno.serve(async (req: Request) => {
     return json(200, { service: "pixtel-cloud-api", status: "ok", database: "supabase" }, cors);
   }
   if (req.method === "GET" && path === "/status") {
-    return json(200, { service: "pixtel-cloud-api", status: "ok", database: "supabase", onlinePlayers: 0 }, cors);
+    const { total } = await loadLiveShardCounts();
+    return json(200, { service: "pixtel-cloud-api", status: "ok", database: "supabase", onlinePlayers: total }, cors);
   }
   if (req.method === "GET" && (path === "/api/servers" || path === "/api/v1/servers")) {
+    const { counts } = await loadLiveShardCounts();
     return json(200, {
       protocolVersion: 2,
-      servers: GAME_SERVERS.map((s) => ({ ...s, kind: "online", authMode: "supabase" })),
+      servers: GAME_SERVERS.map((s) => ({
+        ...s,
+        onlinePlayers: counts.get(s.id) ?? 0,
+        kind: "online",
+        authMode: "supabase",
+      })),
     }, cors);
   }
 
@@ -508,15 +546,94 @@ Deno.serve(async (req: Request) => {
     if (req.method === "POST" && path === "/api/session/logout") {
       const suppliedLease = req.headers.get("x-session-lease")?.trim() ?? "";
       if (suppliedLease) {
+        await Promise.all([
+          admin
+            .from("account_session_leases")
+            .delete()
+            .eq("user_id", user.id)
+            .eq("lease_id", suppliedLease),
+          admin
+            .from("player_online_presence")
+            .delete()
+            .eq("user_id", user.id)
+            .eq("lease_id", suppliedLease),
+        ]);
+      } else {
+        await Promise.all([
+          admin.from("account_session_leases").delete().eq("user_id", user.id),
+          admin.from("player_online_presence").delete().eq("user_id", user.id),
+        ]);
+      }
+      return json(200, { status: "logged_out" }, cors);
+    }
+
+    if (req.method === "POST" && path === "/api/presence/heartbeat") {
+      const suppliedLease = req.headers.get("x-session-lease")?.trim() ?? "";
+      const leaseOk = await checkLeaseOrSupersede(admin, user.id, suppliedLease || null);
+      if (!leaseOk) {
+        return json(409, {
+          error: "Phiên đăng nhập này đã được thay thế bởi cửa sổ hoặc thiết bị mới.",
+          code: "SESSION_SUPERSEDED",
+        }, cors);
+      }
+      const body = (await req.json().catch(() => null)) as {
+        serverId?: unknown;
+        mapId?: unknown;
+        coopRoomCode?: unknown;
+      } | null;
+      const serverId = typeof body?.serverId === "string" && body.serverId.trim()
+        ? body.serverId.trim()
+        : "aethel-1";
+      if (!GAME_SERVERS.some((s) => s.id === serverId)) {
+        return json(404, { error: "Không tìm thấy máy chủ công cộng." }, cors);
+      }
+      const rawMapId = typeof body?.mapId === "string" && body.mapId.trim()
+        ? body.mapId.trim()
+        : "town";
+      if (!MAP_ID_RE.test(rawMapId)) {
+        return json(400, { error: "Mã bản đồ không hợp lệ." }, cors);
+      }
+      const rawRoom = typeof body?.coopRoomCode === "string" ? body.coopRoomCode.trim().toUpperCase() : "";
+      const coopRoomCode = rawRoom && COOP_ROOM_CODE_RE.test(rawRoom) ? rawRoom : null;
+      const nowIso = new Date().toISOString();
+
+      await Promise.all([
+        admin.from("player_online_presence").upsert({
+          user_id: user.id,
+          username,
+          server_id: serverId,
+          map_id: rawMapId,
+          coop_room_code: coopRoomCode,
+          lease_id: suppliedLease,
+          last_seen_at: nowIso,
+        }, { onConflict: "user_id" }),
+        ...(suppliedLease
+          ? [
+              admin
+                .from("account_session_leases")
+                .update({ updated_at: nowIso })
+                .eq("user_id", user.id)
+                .eq("lease_id", suppliedLease),
+            ]
+          : []),
+      ]);
+      return json(200, { ok: true, serverId, mapId: rawMapId, lastSeenAt: nowIso }, cors);
+    }
+
+    if (req.method === "POST" && path === "/api/presence/leave") {
+      const body = (await req.json().catch(() => null)) as { leaseId?: unknown } | null;
+      const bodyLease = typeof body?.leaseId === "string" ? body.leaseId.trim() : "";
+      const suppliedLease = req.headers.get("x-session-lease")?.trim() || bodyLease;
+      if (suppliedLease) {
         await admin
-          .from("account_session_leases")
+          .from("player_online_presence")
           .delete()
           .eq("user_id", user.id)
           .eq("lease_id", suppliedLease);
       } else {
-        await admin.from("account_session_leases").delete().eq("user_id", user.id);
+        await admin.from("player_online_presence").delete().eq("user_id", user.id);
       }
-      return json(200, { status: "logged_out" }, cors);
+      return json(200, { ok: true }, cors);
     }
 
     // Cloud Save GET / PUT / import-local
@@ -775,10 +892,15 @@ Deno.serve(async (req: Request) => {
     if (path === "/api/chat/history" && req.method === "GET") {
       const serverId = (url.searchParams.get("serverId") ?? "aethel-1").trim() || "aethel-1";
       const mapId = (url.searchParams.get("mapId") ?? "town").trim() || "town";
-      const serverSummary = GAME_SERVERS.find((s) => s.id === serverId);
-      if (!serverSummary) {
+      const baseServerSummary = GAME_SERVERS.find((s) => s.id === serverId);
+      if (!baseServerSummary) {
         return json(404, { error: "Không tìm thấy máy chủ công cộng." }, cors);
       }
+      const { counts: liveShardCounts } = await loadLiveShardCounts(admin);
+      const serverSummary = {
+        ...baseServerSummary,
+        onlinePlayers: liveShardCounts.get(baseServerSummary.id) ?? 0,
+      };
       if (!MAP_ID_RE.test(mapId)) {
         return json(400, { error: "Mã bản đồ không hợp lệ." }, cors);
       }

@@ -91,6 +91,7 @@ export interface CompactEquipSlot {
 
 export interface PlayerNetSnapshot {
   id: string;
+  accountId?: string;
   name: string;
   isHost: boolean;
   classId: ClassId;

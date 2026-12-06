@@ -83,6 +83,8 @@ class PixTelAdminApp {
 
   private activeTab: AdminTab = "overview";
   private tabLoading = false;
+  private livePollTimer: number | null = null;
+  private livePollInFlight = false;
   private banner: { tone: "good" | "error" | "info"; text: string } | null = null;
 
   private overview: AdminOverviewResponse | null = null;
@@ -212,6 +214,7 @@ class PixTelAdminApp {
           this.me = exchanged.admin;
           this.authLoading = false;
           this.render();
+          this.startLivePolling();
           await this.loadActiveTab();
           return;
         }
@@ -224,6 +227,7 @@ class PixTelAdminApp {
             this.me = await this.api.getMe();
             this.authLoading = false;
             this.render();
+            this.startLivePolling();
             await this.loadActiveTab();
             return;
           } catch {
@@ -241,6 +245,7 @@ class PixTelAdminApp {
           this.me = await this.api.getMe();
           this.authLoading = false;
           this.render();
+          this.startLivePolling();
           await this.loadActiveTab();
           return;
         }
@@ -329,6 +334,7 @@ class PixTelAdminApp {
         text: `Đã xác nhận và liên kết tài khoản @${exchanged.admin.providerLogin ?? exchanged.admin.username} cho Super Admin #${exchanged.admin.providerUserId}.`,
       };
       this.render();
+      this.startLivePolling();
       await this.loadActiveTab();
     } catch (error) {
       this.pendingConfirm = null;
@@ -350,6 +356,7 @@ class PixTelAdminApp {
       this.me = await this.api.getMe();
       this.authLoading = false;
       this.render();
+      this.startLivePolling();
       await this.loadActiveTab();
     } catch (error) {
       this.me = null;
@@ -397,6 +404,7 @@ class PixTelAdminApp {
       this.me = await this.api.getMe();
       this.authLoading = false;
       this.render();
+      this.startLivePolling();
       await this.loadActiveTab();
     } catch (error) {
       this.me = null;
@@ -406,7 +414,62 @@ class PixTelAdminApp {
     }
   }
 
+  private stopLivePolling() {
+    if (this.livePollTimer !== null) {
+      window.clearInterval(this.livePollTimer);
+      this.livePollTimer = null;
+    }
+  }
+
+  private startLivePolling() {
+    this.stopLivePolling();
+    this.livePollTimer = window.setInterval(() => {
+      void this.refreshLivePresenceQuietly();
+    }, 10_000);
+  }
+
+  private isAdminInteractiveOverlayOpen(): boolean {
+    if (this.inspectedPlayer || this.inspectedItem) return true;
+    const active = document.activeElement as HTMLElement | null;
+    if (
+      active &&
+      this.root.contains(active) &&
+      (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT")
+    ) {
+      return true;
+    }
+    return Boolean(this.root.querySelector(".modal-backdrop, .drawer-backdrop, [role='dialog']"));
+  }
+
+  private async refreshLivePresenceQuietly() {
+    if (!this.me || this.tabLoading || this.livePollInFlight) return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    if (this.activeTab !== "overview" && this.activeTab !== "players") return;
+    if (this.isAdminInteractiveOverlayOpen()) return;
+    this.livePollInFlight = true;
+    try {
+      if (this.activeTab === "overview") {
+        this.overview = await this.api.getOverview();
+      } else {
+        const res = await this.api.listPlayers({
+          q: this.playerSearch || undefined,
+          status: this.playerStatusFilter !== "all" ? this.playerStatusFilter : undefined,
+        });
+        this.players = res.players;
+        this.playersTotal = res.total;
+      }
+      if (!this.tabLoading && !this.isAdminInteractiveOverlayOpen()) {
+        this.render();
+      }
+    } catch {
+      // Giữ nguyên trạng thái hiện tại nếu polling nền gặp lỗi mạng thoáng qua
+    } finally {
+      this.livePollInFlight = false;
+    }
+  }
+
   private async handleLogout() {
+    this.stopLivePolling();
     await this.api.logoutAdminSession().catch(() => {});
     await this.account.logout().catch(() => {});
     this.me = null;

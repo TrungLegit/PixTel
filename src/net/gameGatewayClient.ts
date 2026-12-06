@@ -19,6 +19,19 @@ import {
   isGatewayWsConfigured,
   requireApiBase,
 } from "../config/api";
+import { EXPANSION_MAPS } from "../data/maps";
+
+export function getGatewayWorldInstanceKey(mapId?: string | null): string {
+  const clean = (mapId ?? "").trim();
+  if (clean && Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, clean)) {
+    return clean;
+  }
+  return "overworld";
+}
+
+export function areSameGatewayWorld(a?: string | null, b?: string | null): boolean {
+  return getGatewayWorldInstanceKey(a) === getGatewayWorldInstanceKey(b);
+}
 
 export type GatewayConnectionStatus = "offline" | "connecting" | "connected" | "error";
 export type GatewayPresenceEvent =
@@ -151,12 +164,23 @@ export class GameGatewayClient {
   private cloudBlockedUserIds = new Set<string>();
   private cloudSeenMessageIds = new Set<string>();
   private cloudRemotePlayers = new Map<string, { snap: PlayerNetSnapshot; mapId: string }>();
+  private connectEpoch = 0;
+  private preferCloudMode = false;
+  private cloudChannelSubscribed = false;
+  private cloudRealtimeRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private cloudRealtimeRetryCount = 0;
+  private cloudHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private cloudCoopRoomCode: string | null = null;
+  private cloudLastLocalSnapshot: PlayerNetSnapshot | null = null;
+  private cloudPageHideHandler: (() => void) | null = null;
+  private cloudLastReplyBroadcastAt = 0;
   private cloudLastPresenceBroadcastAt = 0;
   private cloudLastConfig: {
     serverId: string;
     mapId: string;
     accessToken: string;
     sessionLeaseId?: string | null;
+    preferCloud?: boolean;
   } | null = null;
 
   constructor(
@@ -228,23 +252,56 @@ export class GameGatewayClient {
     });
   }
 
+  isActiveFor(serverId: string): boolean {
+    return Boolean(
+      this.desired &&
+        serverId &&
+        this.serverId === serverId &&
+        (this.status === "connected" || this.status === "connecting")
+    );
+  }
+
+  setCoopRoomCode(roomCode: string | null) {
+    const clean = typeof roomCode === "string" ? roomCode.trim().toUpperCase() : "";
+    const normalized = clean && /^[A-Za-z0-9_-]{2,16}$/.test(clean) ? clean : null;
+    if (this.cloudCoopRoomCode === normalized) return;
+    this.cloudCoopRoomCode = normalized;
+    if (
+      this.cloudMode &&
+      this.status === "connected" &&
+      !this.cloudDirectRealtimeOnly &&
+      !this.options?.cloudFetchFn
+    ) {
+      void this.postCloudPresenceHeartbeat();
+    }
+  }
+
   async connect(
     serverId: string,
     mapId: string,
     accessToken: string,
-    sessionLeaseId?: string | null
+    sessionLeaseId?: string | null,
+    options?: { preferCloud?: boolean }
   ): Promise<void> {
     this.disconnect();
     if (!accessToken) throw new Error("Cần đăng nhập trước khi vào máy chủ công cộng.");
+    const epoch = ++this.connectEpoch;
     this.serverId = serverId;
     this.mapId = mapId;
     this.token = accessToken;
     this.sessionLeaseId = sessionLeaseId ?? null;
+    this.preferCloudMode = Boolean(options?.preferCloud);
     this.desired = true;
     this.hasConnectedOnce = false;
     this.retryCount = 0;
     this.retryAfterMs = 0;
-    this.cloudLastConfig = { serverId, mapId, accessToken, sessionLeaseId };
+    this.cloudLastConfig = {
+      serverId,
+      mapId,
+      accessToken,
+      sessionLeaseId,
+      preferCloud: this.preferCloudMode,
+    };
     try {
       localStorage.setItem(LAST_SERVER_KEY, serverId);
     } catch {
@@ -253,7 +310,7 @@ export class GameGatewayClient {
     this.setStatus("connecting", "Đang kết nối máy chủ...");
 
     if (this.shouldUseCloudModeDirectly()) {
-      await this.connectCloud();
+      await this.connectCloud(epoch);
       return;
     }
 
@@ -268,22 +325,32 @@ export class GameGatewayClient {
     if (this.status === "connected" || this.status === "connecting") return;
     const cfg = this.cloudLastConfig;
     if (!cfg || !cfg.accessToken) return;
-    await this.connect(cfg.serverId, this.mapId || cfg.mapId, cfg.accessToken, cfg.sessionLeaseId);
+    await this.connect(cfg.serverId, this.mapId || cfg.mapId, cfg.accessToken, cfg.sessionLeaseId, {
+      preferCloud: cfg.preferCloud,
+    });
   }
 
-  sendPresence(player: PlayerNetSnapshot, mapId = this.mapId) {
+  sendPresence(player: PlayerNetSnapshot, mapId = this.mapId, force = false) {
+    this.cloudLastLocalSnapshot = player;
     if (mapId !== this.mapId) {
       this.selectMap(mapId);
     }
     if (this.cloudMode) {
-      if (this.status !== "connected" || !this.cloudChannel) return;
+      if (this.status !== "connected" || !this.cloudChannel || !this.cloudChannelSubscribed) return;
       const now = Date.now();
-      if (now - this.cloudLastPresenceBroadcastAt < 200) return;
+      if (!force && now - this.cloudLastPresenceBroadcastAt < 120) return;
       this.cloudLastPresenceBroadcastAt = now;
+      const uid = this.cloudUserId || player.id;
+      const normalizedPlayer: PlayerNetSnapshot = {
+        ...player,
+        id: uid,
+        ...(uid ? { accountId: uid } : {}),
+        mapId: this.mapId as PlayerNetSnapshot["mapId"],
+      };
       void this.cloudChannel.send({
         type: "broadcast",
         event: "presence",
-        payload: { userId: this.cloudUserId, mapId: this.mapId, player },
+        payload: { userId: uid, mapId: this.mapId, player: normalizedPlayer },
       });
       return;
     }
@@ -298,6 +365,12 @@ export class GameGatewayClient {
     if (this.cloudMode) {
       if (changed && this.status === "connected") {
         void this.pollCloudHistory(true).catch(() => {});
+        if (!this.cloudDirectRealtimeOnly && !this.options?.cloudFetchFn) {
+          void this.postCloudPresenceHeartbeat();
+        }
+        if (this.cloudLastLocalSnapshot) {
+          this.sendPresence(this.cloudLastLocalSnapshot, mapId, true);
+        }
       }
       return;
     }
@@ -342,11 +415,19 @@ export class GameGatewayClient {
   }
 
   disconnect() {
+    const wasCloud = this.cloudMode;
+    const wasDirectOnly = this.cloudDirectRealtimeOnly;
+    const prevToken = this.token;
+    const prevLease = this.sessionLeaseId;
+    this.connectEpoch += 1;
     this.desired = false;
     this.hasConnectedOnce = false;
     this.hadWsReady = false;
     this.cloudMode = false;
     this.cloudDirectRealtimeOnly = false;
+    this.preferCloudMode = false;
+    this.cloudCoopRoomCode = null;
+    this.cloudLastLocalSnapshot = null;
     this.retryCount = 0;
     this.retryAfterMs = 0;
     this.lastGatewayError = "";
@@ -363,6 +444,9 @@ export class GameGatewayClient {
     if (this.retryTimer !== null) clearTimeout(this.retryTimer);
     this.retryTimer = null;
     this.teardownCloudTransport();
+    if (wasCloud && prevToken && !wasDirectOnly && !this.options?.cloudFetchFn) {
+      void this.postCloudPresenceLeave(prevToken, prevLease, false);
+    }
     const socket = this.socket;
     this.socket = null;
     if (socket) socket.close();
@@ -375,6 +459,7 @@ export class GameGatewayClient {
   private shouldUseCloudModeDirectly(): boolean {
     if (this.options?.forceCloudMode) return true;
     if (this.hasCustomWsFactory) return false;
+    if (this.preferCloudMode) return true;
     return !isGatewayWsConfigured();
   }
 
@@ -383,10 +468,25 @@ export class GameGatewayClient {
       clearInterval(this.cloudPollTimer);
       this.cloudPollTimer = null;
     }
-    if (this.cloudChannel && this.cloudSupabase) {
-      void this.cloudSupabase.removeChannel(this.cloudChannel).catch(() => {});
+    if (this.cloudHeartbeatTimer !== null) {
+      clearInterval(this.cloudHeartbeatTimer);
+      this.cloudHeartbeatTimer = null;
     }
+    if (this.cloudRealtimeRetryTimer !== null) {
+      clearTimeout(this.cloudRealtimeRetryTimer);
+      this.cloudRealtimeRetryTimer = null;
+    }
+    this.cloudRealtimeRetryCount = 0;
+    this.cloudChannelSubscribed = false;
+    if (this.cloudPageHideHandler && typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+      window.removeEventListener("pagehide", this.cloudPageHideHandler);
+    }
+    this.cloudPageHideHandler = null;
+    const ch = this.cloudChannel;
     this.cloudChannel = null;
+    if (ch && this.cloudSupabase) {
+      void this.cloudSupabase.removeChannel(ch).catch(() => {});
+    }
   }
 
   private async cloudRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -506,7 +606,7 @@ export class GameGatewayClient {
     };
   }
 
-  private async connectCloud(): Promise<void> {
+  private async connectCloud(epoch = this.connectEpoch): Promise<void> {
     const historyUrl = `/api/chat/history?serverId=${encodeURIComponent(this.serverId)}&mapId=${encodeURIComponent(this.mapId)}`;
     let data: CloudChatHistoryResponse;
     try {
@@ -525,7 +625,7 @@ export class GameGatewayClient {
         throw err;
       }
     }
-    if (!this.desired) return;
+    if (!this.desired || epoch !== this.connectEpoch) return;
 
     this.cloudMode = true;
     this.cloudUserId = data.userId;
@@ -539,13 +639,17 @@ export class GameGatewayClient {
       this.rememberCloudMessage(msg);
     }
     this.setStatus("connected", `Đã kết nối ${data.server.name}.`);
-    this.callbacks.onReady(data.server, this.mapId, this.instanceId, [], data.messages);
+    const areaPlayers = Array.from(this.cloudRemotePlayers.values())
+      .filter((p) => areSameGatewayWorld(p.mapId, this.mapId))
+      .map((p) => p.snap);
+    this.callbacks.onReady(data.server, this.mapId, this.instanceId, areaPlayers, data.messages);
 
-    this.startCloudRealtime();
+    this.startCloudRealtime(epoch);
+    this.startCloudPresenceHeartbeat(epoch);
     if (this.cloudPollTimer !== null) clearInterval(this.cloudPollTimer);
     if (!this.cloudDirectRealtimeOnly) {
       this.cloudPollTimer = setInterval(() => {
-        if (this.cloudMode && this.status === "connected" && !this.cloudDirectRealtimeOnly) {
+        if (this.cloudMode && this.status === "connected" && !this.cloudDirectRealtimeOnly && epoch === this.connectEpoch) {
           void this.pollCloudHistory(false).catch(() => {});
         }
       }, 6_000);
@@ -605,7 +709,7 @@ export class GameGatewayClient {
         this.cloudSeenMessageIds.clear();
         for (const msg of direct.messages) this.rememberCloudMessage(msg);
         const areaPlayers = Array.from(this.cloudRemotePlayers.values())
-          .filter((p) => p.mapId === this.mapId)
+          .filter((p) => areSameGatewayWorld(p.mapId, this.mapId))
           .map((p) => p.snap);
         this.callbacks.onReady(this.server, this.mapId, this.instanceId, areaPlayers, direct.messages);
         return;
@@ -621,7 +725,7 @@ export class GameGatewayClient {
       this.cloudSeenMessageIds.clear();
       for (const msg of data.messages) this.rememberCloudMessage(msg);
       const areaPlayers = Array.from(this.cloudRemotePlayers.values())
-        .filter((p) => p.mapId === this.mapId)
+        .filter((p) => areSameGatewayWorld(p.mapId, this.mapId))
         .map((p) => p.snap);
       this.callbacks.onReady(this.server, this.mapId, this.instanceId, areaPlayers, data.messages);
       return;
@@ -709,9 +813,15 @@ export class GameGatewayClient {
     }
   }
 
-  private startCloudRealtime() {
+  private startCloudRealtime(epoch = this.connectEpoch) {
     if (this.options?.cloudFetchFn || !SUPABASE_URL || !SUPABASE_ANON_KEY) return;
+    if (!this.desired || !this.cloudMode || epoch !== this.connectEpoch) return;
     try {
+      this.cloudChannelSubscribed = false;
+      if (this.cloudRealtimeRetryTimer !== null) {
+        clearTimeout(this.cloudRealtimeRetryTimer);
+        this.cloudRealtimeRetryTimer = null;
+      }
       if (!this.cloudSupabase) {
         this.cloudSupabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
           auth: {
@@ -723,7 +833,9 @@ export class GameGatewayClient {
       }
       void this.cloudSupabase.realtime.setAuth(this.token);
       if (this.cloudChannel) {
-        void this.cloudSupabase.removeChannel(this.cloudChannel).catch(() => {});
+        const oldCh = this.cloudChannel;
+        this.cloudChannel = null;
+        void this.cloudSupabase.removeChannel(oldCh).catch(() => {});
       }
       const ch = this.cloudSupabase.channel(`pixtel-gw:${this.serverId}`, {
         config: {
@@ -761,20 +873,28 @@ export class GameGatewayClient {
         }
       );
       ch.on("broadcast", { event: "chat" }, ({ payload }) => {
+        if (epoch !== this.connectEpoch || !this.cloudMode) return;
         if (!payload || typeof payload !== "object") return;
         this.handleIncomingCloudMessage(payload as GatewayChatMessage);
       });
       ch.on("broadcast", { event: "presence" }, ({ payload }) => {
+        if (epoch !== this.connectEpoch || !this.cloudMode) return;
         const p = payload as { userId?: string; mapId?: string; player?: PlayerNetSnapshot } | null;
         if (!p?.userId || !p.player || p.userId === this.cloudUserId) return;
         const mapId = p.mapId || "town";
-        this.cloudRemotePlayers.set(p.userId, { snap: p.player, mapId });
-        if (mapId === this.mapId) {
+        const normalizedPlayer: PlayerNetSnapshot = {
+          ...p.player,
+          id: p.userId,
+          accountId: p.userId,
+          mapId: (p.player.mapId ?? mapId) as PlayerNetSnapshot["mapId"],
+        };
+        this.cloudRemotePlayers.set(p.userId, { snap: normalizedPlayer, mapId });
+        if (areSameGatewayWorld(mapId, this.mapId)) {
           this.callbacks.onPresence({
             action: "upsert",
             mapId: this.mapId,
             instanceId: this.instanceId,
-            player: p.player,
+            player: normalizedPlayer,
           });
         } else {
           this.callbacks.onPresence({
@@ -785,7 +905,18 @@ export class GameGatewayClient {
           });
         }
       });
+      ch.on("broadcast", { event: "presence_request" }, ({ payload }) => {
+        if (epoch !== this.connectEpoch || !this.cloudMode) return;
+        const req = payload as { userId?: string } | null;
+        if (!req?.userId || req.userId === this.cloudUserId) return;
+        const now = Date.now();
+        if (now - this.cloudLastReplyBroadcastAt < 250) return;
+        if (!this.cloudChannel || !this.cloudChannelSubscribed || !this.cloudLastLocalSnapshot) return;
+        this.cloudLastReplyBroadcastAt = now;
+        this.sendPresence(this.cloudLastLocalSnapshot, this.mapId, true);
+      });
       ch.on("presence", { event: "leave" }, ({ key }) => {
+        if (epoch !== this.connectEpoch || !this.cloudMode) return;
         if (!key || key === this.cloudUserId) return;
         this.cloudRemotePlayers.delete(key);
         this.callbacks.onPresence({
@@ -795,14 +926,143 @@ export class GameGatewayClient {
           playerId: key,
         });
       });
+      this.cloudChannel = ch;
       ch.subscribe((status) => {
+        if (epoch !== this.connectEpoch || !this.cloudMode || ch !== this.cloudChannel) return;
         if (status === "SUBSCRIBED") {
-          void ch.track({ userId: this.cloudUserId, username: this.cloudUsername });
+          this.cloudChannelSubscribed = true;
+          this.cloudRealtimeRetryCount = 0;
+          void ch.track({ userId: this.cloudUserId, username: this.cloudUsername, mapId: this.mapId });
+          void ch.send({
+            type: "broadcast",
+            event: "presence_request",
+            payload: { userId: this.cloudUserId, mapId: this.mapId },
+          });
+          if (this.cloudLastLocalSnapshot) {
+            this.sendPresence(this.cloudLastLocalSnapshot, this.mapId, true);
+          }
+          return;
+        }
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          this.cloudChannelSubscribed = false;
+          this.scheduleCloudRealtimeReconnect(epoch, ch);
         }
       });
-      this.cloudChannel = ch;
     } catch {
       // Fall back cleanly to HTTP history polling when Realtime WS is unavailable.
+    }
+  }
+
+  private scheduleCloudRealtimeReconnect(epoch: number, failedChannel: RealtimeChannel) {
+    if (
+      this.cloudRealtimeRetryTimer !== null ||
+      !this.desired ||
+      !this.cloudMode ||
+      epoch !== this.connectEpoch ||
+      failedChannel !== this.cloudChannel
+    ) {
+      return;
+    }
+    const attempt = this.cloudRealtimeRetryCount++;
+    const base = Math.min(15_000, 1_000 * 2 ** Math.min(attempt, 4));
+    const delay = Math.round(base + Math.random() * 400);
+    this.cloudRealtimeRetryTimer = setTimeout(() => {
+      this.cloudRealtimeRetryTimer = null;
+      if (this.desired && this.cloudMode && epoch === this.connectEpoch) {
+        this.startCloudRealtime(epoch);
+      }
+    }, delay);
+    (this.cloudRealtimeRetryTimer as unknown as { unref?: () => void }).unref?.();
+  }
+
+  private startCloudPresenceHeartbeat(epoch: number) {
+    if (this.options?.cloudFetchFn || this.cloudDirectRealtimeOnly) return;
+    if (!this.desired || !this.cloudMode || epoch !== this.connectEpoch) return;
+    if (this.cloudHeartbeatTimer !== null) {
+      clearInterval(this.cloudHeartbeatTimer);
+      this.cloudHeartbeatTimer = null;
+    }
+    void this.postCloudPresenceHeartbeat();
+    this.cloudHeartbeatTimer = setInterval(() => {
+      if (
+        this.desired &&
+        this.cloudMode &&
+        this.status === "connected" &&
+        !this.cloudDirectRealtimeOnly &&
+        epoch === this.connectEpoch
+      ) {
+        void this.postCloudPresenceHeartbeat();
+      }
+    }, 15_000);
+    (this.cloudHeartbeatTimer as unknown as { unref?: () => void }).unref?.();
+
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      if (this.cloudPageHideHandler) {
+        window.removeEventListener("pagehide", this.cloudPageHideHandler);
+      }
+      this.cloudPageHideHandler = () => {
+        if (this.cloudMode && this.token && !this.cloudDirectRealtimeOnly && !this.options?.cloudFetchFn) {
+          void this.postCloudPresenceLeave(this.token, this.sessionLeaseId, true);
+        }
+      };
+      window.addEventListener("pagehide", this.cloudPageHideHandler);
+    }
+  }
+
+  private async postCloudPresenceHeartbeat(): Promise<void> {
+    if (!this.token || !this.cloudMode || this.cloudDirectRealtimeOnly || this.options?.cloudFetchFn) return;
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.token}`,
+      "Content-Type": "application/json",
+    };
+    if (this.sessionLeaseId) {
+      headers["X-Session-Lease"] = this.sessionLeaseId;
+    }
+    try {
+      await fetchApiWithFallback(
+        "/api/presence/heartbeat",
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            serverId: this.serverId || "aethel-1",
+            mapId: this.mapId || "town",
+            coopRoomCode: this.cloudCoopRoomCode,
+          }),
+        },
+        { featureLabel: "Đồng bộ trạng thái online" }
+      );
+    } catch {
+      // Silently ignore 404/network errors on heartbeat so older backends or transient drops never kick sessions.
+    }
+  }
+
+  private async postCloudPresenceLeave(
+    accessToken: string,
+    sessionLeaseId: string | null,
+    keepalive: boolean
+  ): Promise<void> {
+    if (!accessToken || this.options?.cloudFetchFn) return;
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    };
+    if (sessionLeaseId) {
+      headers["X-Session-Lease"] = sessionLeaseId;
+    }
+    try {
+      await fetchApiWithFallback(
+        "/api/presence/leave",
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ leaseId: sessionLeaseId ?? "" }),
+          keepalive,
+        },
+        { featureLabel: "Rời máy chủ" }
+      );
+    } catch {
+      // Best-effort presence cleanup on disconnect or tab close.
     }
   }
 

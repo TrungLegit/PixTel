@@ -22,7 +22,14 @@ import { installRopeFrameAssets } from "./graphics/ropeFrame";
 import { sfx } from "./audio/chiptuneSynth";
 import { bgm } from "./audio/bgmSequencer";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
-import { isGatewayWsConfigured, isHttpsPublicPage, isLoopbackEndpointUrl } from "./config/api";
+import {
+  EXPLICIT_API_BASE,
+  EXPLICIT_WS_BASE,
+  SUPABASE_FUNCTIONS_API_BASE,
+  getRuntimeApiOverride,
+  isHttpsPublicPage,
+  isLoopbackEndpointUrl,
+} from "./config/api";
 import { isOnboardingEnabled, RENAME_TICKET_ITEM_ID } from "./config/onboarding";
 import { LOCAL_OFFLINE_SERVER_ID, fetchAvailableServers, getDefaultServers } from "./data/servers";
 import { VI } from "./i18n/vi";
@@ -464,6 +471,20 @@ function bootstrap() {
         }
         modal.open({ mode: "recovery" });
       },
+      onSessionChange: (account) => {
+        if (!account) {
+          game.gateway.disconnect();
+          return;
+        }
+        void onboardingAccountClient
+          .accessToken()
+          .then((tok) => {
+            if (tok) {
+              game.gateway.updateAccessToken(tok, onboardingAccountClient.sessionLeaseId);
+            }
+          })
+          .catch(() => {});
+      },
     });
 
     const currentServer = (): ServerInfo =>
@@ -547,7 +568,24 @@ function bootstrap() {
           onboardingAccountClient.account?.role ?? "player"
         );
         void game.syncServerLootState().catch(() => {});
-        if (!isGatewayWsConfigured()) {
+        const hasExplicitDedicatedGateway = Boolean(
+          getRuntimeApiOverride() ||
+            EXPLICIT_WS_BASE ||
+            (EXPLICIT_API_BASE &&
+              EXPLICIT_API_BASE !== SUPABASE_FUNCTIONS_API_BASE &&
+              (!isHttpsPublicPage() || !isLoopbackEndpointUrl(EXPLICIT_API_BASE)))
+        );
+        if (game.gateway.isActiveFor(server.id)) {
+          void onboardingAccountClient
+            .accessToken()
+            .then((tok) => {
+              if (tok) {
+                game.gateway.updateAccessToken(tok, onboardingAccountClient.sessionLeaseId);
+              }
+              game.gateway.selectMap(game.currentMapId);
+            })
+            .catch(() => {});
+        } else {
           void onboardingAccountClient
             .accessToken()
             .then((tok) => {
@@ -556,7 +594,8 @@ function bootstrap() {
                   server.id,
                   game.currentMapId,
                   tok,
-                  onboardingAccountClient.sessionLeaseId
+                  onboardingAccountClient.sessionLeaseId,
+                  { preferCloud: !hasExplicitDedicatedGateway }
                 );
               }
             })
@@ -669,6 +708,7 @@ function bootstrap() {
         }
       }
 
+      game.broadcastGatewayPresenceNow();
       await joinPendingRoomIfAny();
     };
 

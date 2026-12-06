@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-06",
-  "latestVersion": "PIXTEL v4.4.0",
-  "totalEntries": 125,
+  "latestDate": "2026-12-07",
+  "latestVersion": "PIXTEL v4.4.2",
+  "totalEntries": 127,
   "versions": [
     {
       "versionGroup": "v4.4",
-      "count": 1,
-      "latestDate": "2026-12-06"
+      "count": 3,
+      "latestDate": "2026-12-07"
     },
     {
       "versionGroup": "v4.3",
@@ -117,6 +117,160 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-07-sua-dong-bo-multiplayer-lien-trinh-duyet-tho",
+      "rawTimestamp": "2026-12-07 00:05",
+      "date": "2026-12-07",
+      "time": "00:05",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Sửa Đồng Bộ Multiplayer Liên Trình Duyệt & Thống Kê Online Thực Tế Cho Admin/Shard",
+      "commitOrBranch": "`main` (nối tiếp `0924633`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.2` — Cloud Gateway Presence Sync, Live Shard Player Counts & Admin Auto-Refresh",
+      "version": "PIXTEL v4.4.2",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Chẩn đoán DB thực tế & toàn bộ nguyên nhân khiến 2 cửa sổ Edge không gặp nhau và Admin sai số lượng online (`evdjkyqvohdisonvhfmv`):**",
+        "Truy vấn DB Supabase (`auth.users`, `profiles`, `account_session_leases`) xác nhận trong phiên người dùng test chỉ có tài khoản `lukhachyaros` đăng nhập và từng đổi `lease_id` (`16:35:54Z` → `16:36:55Z`): nếu mở 2 cửa sổ bằng cùng 1 tài khoản sẽ đá lease cũ, còn nếu cửa sổ ẩn danh chơi Guest sẽ tắt `cloudActive` và không kết nối Cloud Gateway.",
+        "Đồng thời tìm ra 4 lỗi kỹ thuật chặn hiển thị người chơi cùng shard trên Cloud: (a) `src/main.ts` khóa `game.gateway.connect` sau `!isGatewayWsConfigured()` (trả về `true` trên `localhost` dù không bật WS server), chồng chéo `connect()` khi đồng bộ session và thiếu `onSessionChange` cập nhật token; (b) `GameGatewayClient` lọc `presence` theo `mapId === this.mapId` thay vì world instance (`town`/`meadow`/`quartz`/`amber`/`ruins` dùng chung Overworld), không chuẩn hóa `snap.id = p.userId`, thiếu gói `presence_request` khi vừa `SUBSCRIBED` để người đứng yên hiện hình ngay, và thiếu tự động kết nối lại channel Realtime khi lỗi; (c) `src/game.ts` chưa gắn `accountId` / khử trùng người chơi giữa Co-op party & Cloud public players hay dọn ghost `> 12s`; (d) `pixtel-api` trả `onlinePlayers: 0` cứng ở `/status` + `/api/servers` còn `adminRoutes.ts` đếm `account_session_leases` TTL 10 phút rồi đổ 100% vào `aethel-1`, đồng thời `/admin.html` không tự polling làm mới.",
+        "**2. Bảng `public.player_online_presence`, Edge Function `pixtel-api` v9 & đồng bộ Admin (`supabase/migrations/20261206170000_cloud_player_presence.sql`, `supabase/functions/pixtel-api/index.ts`, `supabase/functions/pixtel-api/adminRoutes.ts`, `src/admin/main.ts`):**",
+        "Áp dụng live bảng `public.player_online_presence` (RLS chỉ cấp `service_role`, index theo `last_seen_at` & `server_id`) kèm các endpoint `/api/presence/heartbeat` (TTL `45s`, cập nhật đồng thời `account_session_leases.updated_at` theo lease) và `/api/presence/leave` (`keepalive: true`, dọn cùng `/api/session/logout`).",
+        "Nâng cấp & deploy live `pixtel-api` v9: `/status`, `/api/servers`, `/api/v1/servers`, `/api/chat/history`, `GET /api/admin/overview`, `GET /api/admin/players`, `GET /api/admin/players/:id` và gửi quà online đều đọc số người chơi thật theo từng shard `aethel-1..5`, đúng `mapId` và đếm `activeCoopRooms`; thêm `livePollTimer` 10 giây tự làm mới âm thầm cho tab Overview/Players trên `/admin.html`.",
+        "**3. Đồng bộ Cloud Gateway Realtime & chống trùng/ghost trên client (`src/net/protocol.ts`, `src/net/gameGatewayClient.ts`, `src/game.ts`, `src/main.ts`, `tests/authTests.ts`):**",
+        "Hỗ trợ `areSameGatewayWorld()` gom nhóm Overworld (`town`/`meadow`/`quartz`/`amber`/`ruins`), chuẩn hóa `id`/`accountId` về Supabase UUID, thêm `connectEpoch` + `isActiveFor()`, `presence_request` bắt tay tức thì khi `SUBSCRIBED`, exponential backoff reconnect channel Realtime, heartbeat 15s + `pagehide` leave, gắn `accountId` + `_iterVisibleOtherPlayers()` loại trùng Co-op/Cloud & xóa ghost `> 12s`, và phát presence ngay khi `startNewGame`/`loadSavedGame`/`enterGameWithProfile`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Chẩn đoán DB thực tế & toàn bộ nguyên nhân khiến 2 cửa sổ Edge không gặp nhau và Admin sai số lượng online (`evdjkyqvohdisonvhfmv`):**",
+          "depth": 0
+        },
+        {
+          "text": "Truy vấn DB Supabase (`auth.users`, `profiles`, `account_session_leases`) xác nhận trong phiên người dùng test chỉ có tài khoản `lukhachyaros` đăng nhập và từng đổi `lease_id` (`16:35:54Z` → `16:36:55Z`): nếu mở 2 cửa sổ bằng cùng 1 tài khoản sẽ đá lease cũ, còn nếu cửa sổ ẩn danh chơi Guest sẽ tắt `cloudActive` và không kết nối Cloud Gateway.",
+          "depth": 1
+        },
+        {
+          "text": "Đồng thời tìm ra 4 lỗi kỹ thuật chặn hiển thị người chơi cùng shard trên Cloud: (a) `src/main.ts` khóa `game.gateway.connect` sau `!isGatewayWsConfigured()` (trả về `true` trên `localhost` dù không bật WS server), chồng chéo `connect()` khi đồng bộ session và thiếu `onSessionChange` cập nhật token; (b) `GameGatewayClient` lọc `presence` theo `mapId === this.mapId` thay vì world instance (`town`/`meadow`/`quartz`/`amber`/`ruins` dùng chung Overworld), không chuẩn hóa `snap.id = p.userId`, thiếu gói `presence_request` khi vừa `SUBSCRIBED` để người đứng yên hiện hình ngay, và thiếu tự động kết nối lại channel Realtime khi lỗi; (c) `src/game.ts` chưa gắn `accountId` / khử trùng người chơi giữa Co-op party & Cloud public players hay dọn ghost `> 12s`; (d) `pixtel-api` trả `onlinePlayers: 0` cứng ở `/status` + `/api/servers` còn `adminRoutes.ts` đếm `account_session_leases` TTL 10 phút rồi đổ 100% vào `aethel-1`, đồng thời `/admin.html` không tự polling làm mới.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Bảng `public.player_online_presence`, Edge Function `pixtel-api` v9 & đồng bộ Admin (`supabase/migrations/20261206170000_cloud_player_presence.sql`, `supabase/functions/pixtel-api/index.ts`, `supabase/functions/pixtel-api/adminRoutes.ts`, `src/admin/main.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Áp dụng live bảng `public.player_online_presence` (RLS chỉ cấp `service_role`, index theo `last_seen_at` & `server_id`) kèm các endpoint `/api/presence/heartbeat` (TTL `45s`, cập nhật đồng thời `account_session_leases.updated_at` theo lease) và `/api/presence/leave` (`keepalive: true`, dọn cùng `/api/session/logout`).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp & deploy live `pixtel-api` v9: `/status`, `/api/servers`, `/api/v1/servers`, `/api/chat/history`, `GET /api/admin/overview`, `GET /api/admin/players`, `GET /api/admin/players/:id` và gửi quà online đều đọc số người chơi thật theo từng shard `aethel-1..5`, đúng `mapId` và đếm `activeCoopRooms`; thêm `livePollTimer` 10 giây tự làm mới âm thầm cho tab Overview/Players trên `/admin.html`.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Đồng bộ Cloud Gateway Realtime & chống trùng/ghost trên client (`src/net/protocol.ts`, `src/net/gameGatewayClient.ts`, `src/game.ts`, `src/main.ts`, `tests/authTests.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Hỗ trợ `areSameGatewayWorld()` gom nhóm Overworld (`town`/`meadow`/`quartz`/`amber`/`ruins`), chuẩn hóa `id`/`accountId` về Supabase UUID, thêm `connectEpoch` + `isActiveFor()`, `presence_request` bắt tay tức thì khi `SUBSCRIBED`, exponential backoff reconnect channel Realtime, heartbeat 15s + `pagehide` leave, gắn `accountId` + `_iterVisibleOtherPlayers()` loại trùng Co-op/Cloud & xóa ghost `> 12s`, và phát presence ngay khi `startNewGame`/`loadSavedGame`/`enterGameWithProfile`.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "supabase/migrations/20261206170000_cloud_player_presence.sql",
+        "supabase/functions/pixtel-api/index.ts",
+        "supabase/functions/pixtel-api/adminRoutes.ts",
+        "src/net/protocol.ts",
+        "src/net/gameGatewayClient.ts",
+        "src/game.ts",
+        "src/main.ts",
+        "src/admin/main.ts",
+        "tests/authTests.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-catalog.json",
+        "public/data/wiki-changelog.json",
+        ".brain/"
+      ],
+      "filesText": "`supabase/migrations/20261206170000_cloud_player_presence.sql`, `supabase/functions/pixtel-api/index.ts`, `supabase/functions/pixtel-api/adminRoutes.ts`, `src/net/protocol.ts`, `src/net/gameGatewayClient.ts`, `src/game.ts`, `src/main.ts`, `src/admin/main.ts`, `tests/authTests.ts`, `DEV_LOG.md`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `.brain/`.",
+      "verified": "Áp dụng migration live `cloud_player_presence`, deploy live `pixtel-api` v9 + probe `/status`, `/api/v1/servers` (HTTP `200`) & Realtime 2 client (`gotReqOn1: true, gotPresOn2: true`), `npm run build:wiki`, `npm run typecheck`, `npm test`, `npm run build`, `npm run build:server` và `node scripts/check-secrets.mjs --strict`.",
+      "handoff": "Để 2 trình duyệt Edge (thường + InPrivate) nhìn thấy nhau trên cùng máy chủ, bắt buộc đăng nhập **2 tài khoản Cloud khác nhau** trên cùng shard (ví dụ `Aethel-1`) — không dùng chế độ Khách (`Guest`) và không đăng nhập cùng 1 tài khoản ở cả 2 cửa sổ vì cơ chế chống đăng nhập trùng (`X-Session-Lease`) sẽ thay thế phiên cũ.",
+      "nextSteps": "Thử đăng nhập 2 tài khoản Cloud khác nhau trên `https://pixtel.pages.dev/` cùng shard `Aethel-1` và mở `/admin.html` tab Overview/Players để quan sát bộ đếm online & tên người chơi cập nhật theo thời gian thực."
+    },
+    {
+      "id": "2026-12-06-va-loi-dong-bo-tai-khoan-cloud-da-trinh-duye",
+      "rawTimestamp": "2026-12-06 23:32",
+      "date": "2026-12-06",
+      "time": "23:32",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Vá Lỗi Đồng Bộ Tài Khoản Cloud Đa Trình Duyệt & Tái Thiết Kế Màn Hình Chính Khi Đã Đăng Nhập",
+      "commitOrBranch": "`main` (nối tiếp `d02a755`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.1` — Cloud Auth Cross-Browser Consistency & Logged-In Title Screen UX",
+      "version": "PIXTEL v4.4.1",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Chẩn đoán & sửa triệt để nguyên nhân tài khoản tạo trên một trình duyệt (`LocalAuthApi` / `local_offline`) không đăng nhập được trên trình duyệt khác và vẫn cho đăng ký trùng tên (`src/systems/sessionStore.ts`, `src/ui/LoginScreen.ts`, `src/main.ts`, `src/net/supabaseCloudAuthApi.ts`):**",
+        "Khắc phục điều kiện đua lúc khởi động của `LoginScreenUI`: khởi tạo ngay `servers = getDefaultServers()` (các shard Cloud Supabase `aethel-1..5`) thay vì `[]`, và gọi `refreshState()` ngay khi `show()` trước khi `loadServers()` hoàn tất — loại bỏ hoàn toàn cửa sổ rơi âm thầm vào `local_offline` (`localStorage[\"pixtel_local_auth_db_v1\"]`).",
+        "Bổ sung theo dõi lựa chọn tường minh (`pixtel_selected_server_explicit_v1`) trong `SessionStore`: các trình duyệt từng bị kẹt `pixtel_selected_server_v1 = \"local_offline\"` từ bản cũ (khi không có phiên `loc_*` hợp lệ đang hoạt động) tự động nâng cấp lên `aethel-1` Cloud; nếu người chơi chủ động chọn `local_offline`, giữ nguyên lựa chọn và hiển thị cảnh báo rõ trong `#modal-auth` kèm nút chuyển nhanh 1 chạm `☁ Chuyển sang Cloud (Aethel-1)`.",
+        "Đồng bộ phiên Supabase Cloud sẵn có (`onboardingAccountClient.restore()`) ngược lại `SessionStore` kèm email người dùng, và sửa thứ tự phân loại lỗi trong `SupabaseCloudAuthApi.mapAccountError()` để `\"Tên người chơi này đã có người sử dụng...\"` từ `pixtel-api` ánh xạ đúng sang `USERNAME_TAKEN` (không nhầm sang `NETWORK_ERROR` hoặc `WEAK_PASSWORD`).",
+        "**2. Giao diện màn hình chính `#screen-login` gọn gàng khi đã đăng nhập & luồng Quên mật khẩu thật (`index.html`, `src/ui/LoginScreen.ts`, `src/ui/AuthModal.ts`, `src/net/authApi.ts`, `src/net/accountClient.ts`, `src/i18n/vi.ts`, `style.css`):**",
+        "Khi đã đăng nhập hợp lệ (`resolveLoginCardVisibility(\"valid\")`, lớp `.is-authenticated`), ẩn hoàn toàn 2 ô nhập Tài khoản/Mật khẩu (`#login-inp-account`, `#login-inp-password`) và nút `ĐĂNG KÝ` (`#btn-login-register`); dời `#login-account-pill` vào ngay phía trên nút **`CHƠI NGAY`** (`#btn-login-play`) dưới dạng thẻ nhận diện tài khoản nổi bật (hiển thị trạng thái `☁ Cloud` / `⚠ Cục bộ`, tên tài khoản và email), đồng thời chỉ giữ lại 3 thao tác: **`CHƠI NGAY`**, **`QUÊN MẬT KHẨU`** và **`Đổi tài khoản`** cân xứng trên cả Desktop, Mobile Landscape và Mobile Portrait (tuân thủ cỡ chữ chẵn `>= 12px`).",
+        "Mở rộng `AuthModalUI` hỗ trợ đầy đủ chế độ **`forgot`** (gửi email khôi phục mật khẩu qua `SupabaseCloudAuthApi.requestPasswordReset`) và **`recovery`** (`completePasswordReset` khi bấm link `PASSWORD_RECOVERY` từ email), prefill sẵn email/username của phiên đang đăng nhập khi bấm `QUÊN MẬT KHẨU`.",
+        "**3. Kiểm thử tự động bổ sung (`tests/onboardingTests.ts` Suite 12):** Kiểm chứng tự động nâng cấp `local_offline` cũ, giữ nguyên lựa chọn `local_offline` tường minh/phiên đang hoạt động, ánh xạ `USERNAME_TAKEN` & `INVALID_EMAIL` trên `SupabaseCloudAuthApi`, `requestPasswordReset`, `resolveLoginCardVisibility`, và vị trí `#login-account-pill` / `#auth-local-warning` / `#auth-field-password` trong `index.html`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Chẩn đoán & sửa triệt để nguyên nhân tài khoản tạo trên một trình duyệt (`LocalAuthApi` / `local_offline`) không đăng nhập được trên trình duyệt khác và vẫn cho đăng ký trùng tên (`src/systems/sessionStore.ts`, `src/ui/LoginScreen.ts`, `src/main.ts`, `src/net/supabaseCloudAuthApi.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Khắc phục điều kiện đua lúc khởi động của `LoginScreenUI`: khởi tạo ngay `servers = getDefaultServers()` (các shard Cloud Supabase `aethel-1..5`) thay vì `[]`, và gọi `refreshState()` ngay khi `show()` trước khi `loadServers()` hoàn tất — loại bỏ hoàn toàn cửa sổ rơi âm thầm vào `local_offline` (`localStorage[\"pixtel_local_auth_db_v1\"]`).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung theo dõi lựa chọn tường minh (`pixtel_selected_server_explicit_v1`) trong `SessionStore`: các trình duyệt từng bị kẹt `pixtel_selected_server_v1 = \"local_offline\"` từ bản cũ (khi không có phiên `loc_*` hợp lệ đang hoạt động) tự động nâng cấp lên `aethel-1` Cloud; nếu người chơi chủ động chọn `local_offline`, giữ nguyên lựa chọn và hiển thị cảnh báo rõ trong `#modal-auth` kèm nút chuyển nhanh 1 chạm `☁ Chuyển sang Cloud (Aethel-1)`.",
+          "depth": 1
+        },
+        {
+          "text": "Đồng bộ phiên Supabase Cloud sẵn có (`onboardingAccountClient.restore()`) ngược lại `SessionStore` kèm email người dùng, và sửa thứ tự phân loại lỗi trong `SupabaseCloudAuthApi.mapAccountError()` để `\"Tên người chơi này đã có người sử dụng...\"` từ `pixtel-api` ánh xạ đúng sang `USERNAME_TAKEN` (không nhầm sang `NETWORK_ERROR` hoặc `WEAK_PASSWORD`).",
+          "depth": 1
+        },
+        {
+          "text": "**2. Giao diện màn hình chính `#screen-login` gọn gàng khi đã đăng nhập & luồng Quên mật khẩu thật (`index.html`, `src/ui/LoginScreen.ts`, `src/ui/AuthModal.ts`, `src/net/authApi.ts`, `src/net/accountClient.ts`, `src/i18n/vi.ts`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Khi đã đăng nhập hợp lệ (`resolveLoginCardVisibility(\"valid\")`, lớp `.is-authenticated`), ẩn hoàn toàn 2 ô nhập Tài khoản/Mật khẩu (`#login-inp-account`, `#login-inp-password`) và nút `ĐĂNG KÝ` (`#btn-login-register`); dời `#login-account-pill` vào ngay phía trên nút **`CHƠI NGAY`** (`#btn-login-play`) dưới dạng thẻ nhận diện tài khoản nổi bật (hiển thị trạng thái `☁ Cloud` / `⚠ Cục bộ`, tên tài khoản và email), đồng thời chỉ giữ lại 3 thao tác: **`CHƠI NGAY`**, **`QUÊN MẬT KHẨU`** và **`Đổi tài khoản`** cân xứng trên cả Desktop, Mobile Landscape và Mobile Portrait (tuân thủ cỡ chữ chẵn `>= 12px`).",
+          "depth": 1
+        },
+        {
+          "text": "Mở rộng `AuthModalUI` hỗ trợ đầy đủ chế độ **`forgot`** (gửi email khôi phục mật khẩu qua `SupabaseCloudAuthApi.requestPasswordReset`) và **`recovery`** (`completePasswordReset` khi bấm link `PASSWORD_RECOVERY` từ email), prefill sẵn email/username của phiên đang đăng nhập khi bấm `QUÊN MẬT KHẨU`.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Kiểm thử tự động bổ sung (`tests/onboardingTests.ts` Suite 12):** Kiểm chứng tự động nâng cấp `local_offline` cũ, giữ nguyên lựa chọn `local_offline` tường minh/phiên đang hoạt động, ánh xạ `USERNAME_TAKEN` & `INVALID_EMAIL` trên `SupabaseCloudAuthApi`, `requestPasswordReset`, `resolveLoginCardVisibility`, và vị trí `#login-account-pill` / `#auth-local-warning` / `#auth-field-password` trong `index.html`.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "src/systems/sessionStore.ts",
+        "src/net/authApi.ts",
+        "src/net/accountClient.ts",
+        "src/net/supabaseCloudAuthApi.ts",
+        "src/ui/AuthModal.ts",
+        "src/ui/LoginScreen.ts",
+        "src/main.ts",
+        "src/i18n/vi.ts",
+        "index.html",
+        "style.css",
+        "tests/onboardingTests.ts",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/systems/sessionStore.ts`, `src/net/authApi.ts`, `src/net/accountClient.ts`, `src/net/supabaseCloudAuthApi.ts`, `src/ui/AuthModal.ts`, `src/ui/LoginScreen.ts`, `src/main.ts`, `src/i18n/vi.ts`, `index.html`, `style.css`, `tests/onboardingTests.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run typecheck`, `npm test` (toàn bộ suite PASS gồm Onboarding Suite 12 & Redesign Font `>= 12px` even px), `npm run build`, `npm run build:server`, và `node scripts/check-secrets.mjs --strict` (729 files, 0 secrets).",
+      "handoff": "Kiểm tra DB live Supabase (`evdjkyqvohdisonvhfmv`) xác nhận hiện có 4 tài khoản Cloud (`lukhachyaros` với nhân vật tên `Atel`, `lukhachyaros1`, `chu0n6`, `TrungLegit`) và chưa có tài khoản nào tên `atel`. Nếu người chơi đã lỡ tạo tài khoản `atel` ở chế độ Cục bộ trên trình duyệt cũ, cần chuyển sang máy chủ `Aethel-1` và đăng ký/đăng nhập bằng tài khoản Cloud để dùng đồng bộ trên mọi trình duyệt.",
+      "nextSteps": "Kiểm tra trực tiếp trên `https://pixtel.pages.dev/` sau khi GitHub Actions + `_worker.js` đồng bộ bản build mới, thử đăng nhập & `QUÊN MẬT KHẨU` trên cả PC và trình duyệt khác."
+    },
     {
       "id": "2026-12-06-ho-so-danh-thiep-nhan-vat-c-16-avatar-pixel-",
       "rawTimestamp": "2026-12-06 19:45",

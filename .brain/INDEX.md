@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-06T16:32:46.160429+00:00*
+*Generated: 2026-12-06T17:06:50.431755+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -12,9 +12,9 @@
 - **docs/** (33 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 138 links): Integrates profile customization, retroactive & live 20-achievement evaluation, KeyC hotkey, peer profile inspection, local/remote Co-op overhead nameplates, and HeroTrailSystem running ribbons.
-- `file:DEV_LOG.md` (file, 62 links): Record PIXTEL v4.4.1 cross-browser cloud auth fix and logged-in login screen redesign newest-first.
-- `file:src/main.ts` (file, 50 links): Sync restored Supabase Cloud sessions back into SessionStore, handle PASSWORD_RECOVERY mode, and wire AuthModal server switching.
+- `file:src/game.ts` (file, 139 links): Stamped accountId in snapshots, deduplicated public vs co-op players, pruned stale public players (>12s), synced co-op room codes to Gateway, and added broadcastGatewayPresenceNow.
+- `file:DEV_LOG.md` (file, 62 links): Recorded PIXTEL v4.4.2 multiplayer Cloud Gateway presence and live Admin shard sync fixes.
+- `file:src/main.ts` (file, 51 links): Wired onSessionChange token updates, ungated Cloud Gateway on localhost with preferCloud & isActiveFor guard, and broadcast initial presence on entering world.
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
 - `file:index.html` (file, 32 links): Move #login-account-pill directly above #btn-login-play inside .ob-login-card and add #auth-local-warning and #auth-field-password.
@@ -24,13 +24,17 @@
 - `decision:20261126160929-pixtel-v33-hybrid-retro` (decision, 23 links): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
 
 ## Recent Decisions
+- **Cloud player_online_presence and Overworld Gateway Sync (v4.4.2)** (`decision:20261206170648-cloud-playeronlinepresence-and-overworld`): Replaced hardcoded 0 shard counts and 10m lease guesses with 45s TTL public.player_online_presence heartbeats, Overworld biome grouping on Cloud Realtime, UUID identity normalization, presence_request join handshake, and 10s Admin auto-refresh.
 - **PIXTEL v4.4.0 Character Profile Studio, Co-op Nameplate FX, Running Ribbons & 20 Creative Achievements** (`decision:20261206124241-pixtel-v440-character-profile`): Upgraded unified HeroProfileModal (#modal-hero-profile, [C]) into a 4-tab Calling Card & FX Studio + Co-op Teammate Inspector (preserving Rename Pencil, Guild card & 4-slot gear), added 16 pixel avatars, #Tagname, About Me, 8 animated Co-op overhead nameplate FX, 9 running ribbon
 - **Hybrid PeerJS + Supabase Cloud Relay Co-op & Minimal UI** (`decision:20261206115954-hybrid-peerjs-supabase`): Added Supabase Realtime Broadcast/Presence Cloud Relay fallback behind PeerJS WebRTC P2P (7.5s timeout, 95ms high-freq coalescing, NAT traversal, PeerJS reconnect/collision retry, HTTPS ws:// guard) and simplified #modal-coop with accordions and 4-8 char code pre-check.
 - **PIXTEL v4.3.6: 4-Slot Gear, No Stamina Wheel, 5-Class Rebalance, LoL [E] Skills & Mobile HUD De-Clutter** (`decision:20261206115234-pixtel-v436-4slot-gear`): Removed boots slot (194 items across Weapon/Helmet/Armor/Ring + Potions, synced InventoryModal & HeroProfileModal), removed stamina wheel & sprint exhaust (cooldown-only Dash), rebalanced all 5 classes with auto-equipped starter weapons, upgraded [E] skills to LoL/Wild Rift direc
 - **PIXTEL v4.3.5 Streamlined Pause & HUD Avatar Profile Rename** (`decision:20261206113027-pixtel-v435-streamlined-pause`): Removed 6 redundant buttons from #modal-pause leaving auto-saved top settings plus Save/Guest-Link-Email/Title at bottom with 2-column audio grid to eliminate vertical overflow; moved character rename to a pencil icon beside name inside a new HeroProfileModal opened from the top-
-- **PIXTEL v4.3.4 Cloud-First Admin Auth on pixtel-api v8** (`decision:20261206104615-pixtel-v434-cloudfirst-admin`): Replayed Cloud-First Admin Auth onto 6ade84e with 201-item Edge catalog in pixtel-api v8, seeded user_roles super_admin entries, and promoted direct Username/Email + recovery login while keeping OAuth ready.
 
 ## Stale Files (Need Re-reading)
+- `file:.brain/INDEX.md` (.brain/INDEX.md)
+- `file:.brain/edges.jsonl` (.brain/edges.jsonl)
+- `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
+- `file:public/sitemap.xml` (public/sitemap.xml)
 - `file:.agents/skills/codixel/LICENSE` (.agents/skills/codixel/LICENSE)
 - `file:.agents/skills/codixel/SKILL.md` (.agents/skills/codixel/SKILL.md)
 - `file:.agents/skills/codixel/core/pixel.js` (.agents/skills/codixel/core/pixel.js)
@@ -56,5 +60,3 @@
 - `file:.agents/skills/spritecook-generate-sprites/SKILL.md` (.agents/skills/spritecook-generate-sprites/SKILL.md)
 - `file:.agents/skills/spritecook-generate-sprites/references/character-workflows.md` (.agents/skills/spritecook-generate-sprites/references/character-workflows.md)
 - `file:.agents/skills/spritecook-generate-tilesets/SKILL.md` (.agents/skills/spritecook-generate-tilesets/SKILL.md)
-- `file:.agents/skills/spritecook-polish-sprites/.gitignore` (.agents/skills/spritecook-polish-sprites/.gitignore)
-- `file:.agents/skills/spritecook-polish-sprites/SKILL.md` (.agents/skills/spritecook-polish-sprites/SKILL.md)
