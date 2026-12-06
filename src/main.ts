@@ -22,7 +22,7 @@ import { installRopeFrameAssets } from "./graphics/ropeFrame";
 import { sfx } from "./audio/chiptuneSynth";
 import { bgm } from "./audio/bgmSequencer";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
-import { isGatewayWsConfigured } from "./config/api";
+import { isGatewayWsConfigured, isHttpsPublicPage, isLoopbackEndpointUrl } from "./config/api";
 import { isOnboardingEnabled, RENAME_TICKET_ITEM_ID } from "./config/onboarding";
 import { LOCAL_OFFLINE_SERVER_ID, fetchAvailableServers, getDefaultServers } from "./data/servers";
 import { VI } from "./i18n/vi";
@@ -421,9 +421,12 @@ function bootstrap() {
     );
   };
 
-  // URL Invite Link (?room=CODE & optional ?ws=ws://...)
-  const wsParam = params.get("ws");
-  if (wsParam) {
+  // URL Invite Link (?room=CODE & optional ?ws=wss://...)
+  const wsParam = params.get("ws")?.trim() ?? "";
+  if (
+    wsParam &&
+    (!isHttpsPublicPage() || (/^wss:\/\//i.test(wsParam) && !isLoopbackEndpointUrl(wsParam)))
+  ) {
     game.coop.mode = "ws";
     game.coop.wsServerUrl = wsParam;
   }

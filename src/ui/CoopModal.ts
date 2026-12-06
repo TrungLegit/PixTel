@@ -65,24 +65,21 @@ function formatMicErrorVi(errCode: string | null): string {
   if (!errCode) return "";
   switch (errCode) {
     case "permission_denied":
-      return "Trình duyệt chặn quyền Micro — vào Cài đặt trang web để cấp quyền Mic hoặc tiếp tục Nghe (Listen-only).";
+      return "Trình duyệt chưa cấp quyền Micro (đang ở chế độ chỉ nghe).";
     case "not_found":
-      return "Không tìm thấy thiết bị Micro trên máy/điện thoại — đang ở chế độ chỉ nghe.";
+      return "Không tìm thấy Micro (đang ở chế độ chỉ nghe).";
     case "unavailable":
-      return "WebRTC / Micro không khả dụng trên trình duyệt hoặc kết nối hiện tại.";
+      return "Micro / WebRTC không khả dụng trên trình duyệt này.";
     default:
-      return `Lỗi thoại (${errCode}) — bạn vẫn có thể nghe đồng đội bình thường.`;
+      return `Lỗi Mic (${errCode}) — vẫn có thể nghe đồng đội.`;
   }
 }
 
 /**
- * Phase 2 + v4.1 + Wave 2b Co-op & Dungeon Quest Modal (`[P]`):
- * - 2–4 Player Online Co-op via 6-character Room Code (`webrtc` PeerJS & `ws` Dedicated Server)
- * - Integrated WebRTC Voice Chat (`[Z]` Push-to-Talk / Mic / Deafen / Per-Peer Volume + Mic error surface)
- * - Tactical Pings (`[T]`) & Synced Emotes (`[Y]`)
- * - Dungeon Quest Party & Lobby Builder (5 Dungeons incl. Desert Temple 3..7 procedural rooms, Hardcore 1-Life Carry, Level-Lock)
- * - Friend EXP Bonus (+3%/friend, max +30%) & Separate Level-Gated Trading Lobbies (Lv1+, Lv12+, Lv22+)
- * - `lastRenderSig` structural caching so `10Hz` ticks never destroy `<input>` / `<select>` / focus / scroll!
+ * Simplified Co-op & Dungeon Quest Modal (`[P]`):
+ * - Focused 2-card Create / Join flow with Cloud Relay + WebRTC Hybrid fallback
+ * - Collapsible Advanced Network & Secondary Sections to eliminate visual clutter
+ * - `lastRenderSig` structural caching so `10Hz` ticks preserve input focus and open accordions
  */
 export class CoopModalUI {
   private game: PixTelOpenWorldGame;
@@ -96,6 +93,11 @@ export class CoopModalUI {
   private draftDifficulty: DifficultyId;
   private draftHardcore: boolean;
   private lastSyncedGameCfgSig = "";
+  private advNetOpen = false;
+  private lobbyExtrasOpen = false;
+  private commOpen = false;
+  private connTradeOpen = false;
+  private connActOpen = false;
 
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
@@ -105,6 +107,7 @@ export class CoopModalUI {
     this.draftDifficulty = game.dungeonConfig?.difficulty ?? "easy";
     this.draftHardcore = Boolean(game.dungeonConfig?.hardcore);
     this.lastSyncedGameCfgSig = `${this.draftDungeonId}:${this.draftDifficulty}:${this.draftHardcore ? 1 : 0}`;
+    this.advNetOpen = game.coop.mode === "ws";
 
     try {
       const savedName = localStorage.getItem(NAME_STORAGE_KEY);
@@ -131,6 +134,7 @@ export class CoopModalUI {
 
   show(prefillCode?: string) {
     if (prefillCode) this.joinCodeDraft = normalizeRoomCode(prefillCode);
+    if (this.game.coop.mode === "ws") this.advNetOpen = true;
     this._syncDraftFromGame(true);
     this.lastRenderSig = "";
     this.root.classList.remove("hidden");
@@ -337,21 +341,21 @@ export class CoopModalUI {
     return `
       <div class="coop-voice-bar">
         <div class="coop-voice-info">
-          <b>🎙 VOICE CHAT TỔ ĐỘI:</b>
+          <b>🎙 Thoại tổ đội:</b>
           <span id="coop-voice-status-note">${escapeHtml(vc.statusNote)}</span>
         </div>
         <div class="coop-voice-controls">
           ${
             !vc.joined
-              ? `<button id="btn-voice-join" type="button" class="px-btn sm good">🎙 THAM GIA THOẠI [Z]</button>`
+              ? `<button id="btn-voice-join" type="button" class="px-btn sm good">🎙 Vào thoại [Z]</button>`
               : `
-                <button id="btn-voice-mute" type="button" class="px-btn sm ${vc.muted ? "warn" : "good"}">${vc.muted ? "🔇 BẬT MIC" : "🎙 TẮT MIC"}</button>
-                <button id="btn-voice-deafen" type="button" class="px-btn sm ${vc.deafened ? "warn" : ""}">${vc.deafened ? "🔈 BẬT LOA" : "🎧 TẮT LOA"}</button>
-                <label class="coop-ptt-toggle" title="Giữ phím [Z] trong trận hoặc nút GIỮ NÓI trên điện thoại để mở Mic">
+                <button id="btn-voice-mute" type="button" class="px-btn sm ${vc.muted ? "warn" : "good"}">${vc.muted ? "🔇 Bật mic" : "🎙 Tắt mic"}</button>
+                <button id="btn-voice-deafen" type="button" class="px-btn sm ${vc.deafened ? "warn" : ""}">${vc.deafened ? "🔈 Bật loa" : "🎧 Tắt loa"}</button>
+                <label class="coop-ptt-toggle" title="Giữ [Z] hoặc nút nói trên màn hình để mở mic">
                   <input type="checkbox" id="chk-voice-ptt" ${vc.pushToTalk ? "checked" : ""} />
-                  <span>Giữ [Z] nói</span>
+                  <span>Giữ [Z]</span>
                 </label>
-                <button id="btn-voice-leave" type="button" class="px-btn sm warn">✕ RỜI THOẠI</button>
+                <button id="btn-voice-leave" type="button" class="px-btn sm warn">✕ Rời</button>
               `
           }
         </div>
@@ -394,10 +398,10 @@ export class CoopModalUI {
     const curRoomKind = curRoomObj?.kind ?? (curRoomIdx === 0 ? "spawn" : curRoomIdx >= curTotalRooms - 1 ? "boss" : "enemy");
     const curRoomLabel =
       curRoomKind === "spawn"
-        ? "Phòng Khởi Đầu (Spawn)"
+        ? "Khởi đầu"
         : curRoomKind === "boss"
-          ? "Phòng Boss Cuối"
-          : `Phòng Enemy ${curRoomIdx}/${Math.max(1, curTotalRooms - 2)}`;
+          ? "Phòng Boss"
+          : `Phòng ${curRoomIdx}/${Math.max(1, curTotalRooms - 2)}`;
     const shisa = this.game.activeShisaEntity;
     const shisaClaimed = Boolean(shisa?.claimed);
     const shisaPresent = Boolean(shisa);
@@ -405,7 +409,7 @@ export class CoopModalUI {
     const dungeonOptions = DUNGEON_ORDER.map((dId) => {
       const def = DUNGEON_DEFS[dId];
       const minLv = def.minLevelByDifficulty[this.draftDifficulty];
-      const roomLabel = def.proceduralRooms ? "3..7 Phòng Ngẫu Nhiên" : `${def.fixedRoomCount ?? 5} Phòng`;
+      const roomLabel = def.proceduralRooms ? "3–7 phòng" : `${def.fixedRoomCount ?? 5} phòng`;
       return `<option value="${dId}" ${this.draftDungeonId === dId ? "selected" : ""}>${escapeHtml(def.name)} (${roomLabel} · LV.${minLv}+)</option>`;
     }).join("");
 
@@ -413,27 +417,24 @@ export class CoopModalUI {
       const df = DIFFICULTY_DEFS[diffId];
       const reqLv = dDef.minLevelByDifficulty[diffId];
       const rooms = getDungeonEnemyRoomCount(this.draftDungeonId, diffId);
-      const roomSuffix = dDef.proceduralRooms ? ` · ${rooms} Phòng Quái` : "";
+      const roomSuffix = dDef.proceduralRooms ? ` · ${rooms} phòng` : "";
       return `<option value="${diffId}" ${this.draftDifficulty === diffId ? "selected" : ""}>${escapeHtml(df.shortLabel)} (LV.${reqLv}+ · x${df.expMult} EXP${roomSuffix})</option>`;
     }).join("");
 
     const lockBanner = !entryCheck.allowed
       ? `<div id="coop-dungeon-lock-banner" class="coop-dungeon-lock-banner">
-          🔒 <b>Bị khóa — Cần LV.${entryCheck.requiredLevel} (không thể nhảy cóc)</b>
-          <div style="margin-top:4px">${escapeHtml(entryCheck.reason ?? `Cần toàn bộ thành viên đạt LV.${entryCheck.requiredLevel}.`)}</div>
+          🔒 <b>Cần LV.${entryCheck.requiredLevel}</b> — ${escapeHtml(entryCheck.reason ?? `Cả đội cần đạt LV.${entryCheck.requiredLevel}.`)}
         </div>`
       : `<div class="coop-dungeon-ready-strip">
-          ✔ Đội đủ điều kiện LV.${entryCheck.requiredLevel}+ · <b>${escapeHtml(dDef.name)}</b> (${escapeHtml(diffDef.shortLabel)} · ${totalRoomCount} Phòng: 1 Spawn + ${enemyRooms} Enemy + 1 Boss)
-          ${dDef.proceduralRooms ? `· <span>Tầng ngẫu nhiên mỗi lượt!</span>` : ""}
+          ✔ Sẵn sàng · <b>${escapeHtml(dDef.name)}</b> (${escapeHtml(diffDef.shortLabel)} · ${totalRoomCount} phòng)
         </div>`;
 
     const hcWarningBanner = this.draftHardcore
       ? `<div id="coop-hardcore-warning" class="coop-hardcore-banner">
-          ⚠️ <b>Hardcore chỉ có 1 mạng — thành viên cấp thấp hãy đứng lùi lại phía sau!</b>
-          <div>${escapeHtml(hcWarning ?? "")}</div>
+          ⚠️ <b>Hardcore: 1 mạng chung</b> — ${escapeHtml(hcWarning || "Thành viên cấp thấp nên đứng lùi sau.")}
         </div>`
       : carrySuggest
-        ? `<div class="coop-carry-hint">💡 Phát hiện chênh lệch cấp trong đội (có người kéo cấp cao): có thể bật <b>Hardcore (+35% EXP &amp; Drop)</b> để farm nhanh!</div>`
+        ? `<div class="coop-carry-hint">💡 Có người kéo cấp — bật <b>Hardcore (+35% EXP &amp; Drop)</b> để farm nhanh.</div>`
         : "";
 
     const activeRunCard =
@@ -446,21 +447,21 @@ export class CoopModalUI {
                 <div class="coop-active-dungeon-sub">
                   <span>📍 ${escapeHtml(curRoomLabel)} (${curRoomIdx + 1}/${curTotalRooms})</span>
                   <span>· ${curRunHardcore ? "☠ Hardcore" : "🛡 Thường"} ❤️ ${curLives}/${curInitLives}</span>
-                  <span>· 🍗 ${escapeHtml(KHO_GA_SHISA_DEF.name)} (1/3): ${shisaPresent ? (shisaClaimed ? "✔ Đã hạ & nhận thưởng" : "✨ ĐÃ XUẤT HIỆN! Nhấn [F]") : "Chưa xuất hiện"}</span>
+                  <span>· 🍗 ${escapeHtml(KHO_GA_SHISA_DEF.name)}: ${shisaPresent ? (shisaClaimed ? "✔ Đã nhận" : "✨ Nhấn [F]") : "Chưa có"}</span>
                 </div>
               </div>
               <div class="coop-active-dungeon-actions">
                 ${
                   shisaPresent && !shisaClaimed
-                    ? `<button type="button" id="btn-dungeon-claim-shisa" class="px-btn sm good">🍗 NHẬN SHISA [F]</button>`
+                    ? `<button type="button" id="btn-dungeon-claim-shisa" class="px-btn sm good">🍗 Nhận [F]</button>`
                     : ""
                 }
                 ${
                   activeRun?.status === "active" && !isGuestLocked
-                    ? `<button type="button" id="btn-dungeon-advance" class="px-btn sm primary">🚪 QUA PHÒNG TIẾP</button>`
+                    ? `<button type="button" id="btn-dungeon-advance" class="px-btn sm primary">🚪 Phòng tiếp</button>`
                     : ""
                 }
-                <button type="button" id="btn-dungeon-exit" class="px-btn sm warn">↩ RỜI HẦM NGỤC</button>
+                <button type="button" id="btn-dungeon-exit" class="px-btn sm warn">↩ Rời map</button>
               </div>
             </div>
           </div>
@@ -482,15 +483,15 @@ export class CoopModalUI {
       .join("");
 
     return `
-      <div class="section-hdr">🏰 DUNGEON QUEST PARTY &amp; CARRY HELPER</div>
+      <div class="section-hdr">🏰 HẦM NGỤC &amp; KÉO CẤP</div>
       <div class="coop-dungeon-panel">
         <div class="coop-dungeon-grid">
           <div class="coop-field">
-            <label for="coop-dungeon-select">Hầm Ngục (5 Tuyến Chính):</label>
+            <label for="coop-dungeon-select">Hầm ngục</label>
             <select id="coop-dungeon-select" class="px-input" ${isGuestLocked ? "disabled" : ""}>${dungeonOptions}</select>
           </div>
           <div class="coop-field">
-            <label for="coop-difficulty-select">Độ Khó (${dDef.proceduralRooms ? "Desert Temple 3..7 Phòng" : "Bố cục cố định"}):</label>
+            <label for="coop-difficulty-select">Độ khó</label>
             <select id="coop-difficulty-select" class="px-input" ${isGuestLocked ? "disabled" : ""}>${diffOptions}</select>
           </div>
         </div>
@@ -498,12 +499,12 @@ export class CoopModalUI {
         <div class="coop-dungeon-controls-row">
           <label class="coop-hc-toggle">
             <input type="checkbox" id="chk-dungeon-hardcore" ${this.draftHardcore ? "checked" : ""} ${isGuestLocked ? "disabled" : ""} />
-            <span>☠ <b>Hardcore</b> (1 Mạng Duy Nhất · +35% EXP &amp; Drop)</span>
+            <span>☠ <b>Hardcore</b> (1 mạng · +35% EXP &amp; Drop)</span>
           </label>
           <div class="coop-dungeon-btns">
-            <button type="button" id="btn-dungeon-carry-preset" class="px-btn sm" ${isGuestLocked ? "disabled" : ""} style="border-color:#ffe066;color:#ffe066">🎯 Chọn Hầm Ngục Kéo Cấp Tối Ưu</button>
+            <button type="button" id="btn-dungeon-carry-preset" class="px-btn sm" ${isGuestLocked ? "disabled" : ""} style="border-color:#ffe066;color:#ffe066">🎯 Gợi ý map</button>
             <button type="button" id="btn-dungeon-launch" class="px-btn sm good" ${!entryCheck.allowed || isGuestLocked ? "disabled aria-disabled=\"true\"" : ""}>
-              ${!entryCheck.allowed ? `🔒 CẦN LV.${entryCheck.requiredLevel}` : isGuestLocked ? "⏳ CHỜ CHỦ PHÒNG" : "⚔ BẮT ĐẦU HẦM NGỤC"}
+              ${!entryCheck.allowed ? `🔒 Cần LV.${entryCheck.requiredLevel}` : isGuestLocked ? "⏳ Chờ Host" : "⚔ Bắt đầu"}
             </button>
           </div>
         </div>
@@ -514,14 +515,14 @@ export class CoopModalUI {
 
         <div class="coop-friend-bonus-box">
           <div class="coop-friend-bonus-hdr">
-            <span>🤝 <b>Điểm Bạn Bè:</b> +3% × ${friendsInRoom} bạn trong phòng = <b style="color:#44ee88">+${friendBonusPct}% EXP</b> (Tối đa +30% · 10 bạn)</span>
-            <span class="coop-no-split-pill">⚔ EXP &amp; Vàng KHÔNG chia đôi · Carry giữ 100% sát thương</span>
+            <span>🤝 Bạn cùng phòng: <b style="color:#44ee88">+${friendBonusPct}% EXP</b> (${friendsInRoom} bạn · tối đa +30%)</span>
+            <span class="coop-no-split-pill">⚔ EXP &amp; Vàng giữ 100%</span>
           </div>
           <div class="coop-friend-manage-row">
-            <input id="coop-inp-friend-id" class="px-input" type="text" value="${escapeHtml(this.friendIdDraft)}" placeholder="Nhập ID bạn bè để kết bạn..." />
-            <button type="button" id="btn-coop-add-friend" class="px-btn sm primary">+ KẾT BẠN</button>
+            <input id="coop-inp-friend-id" class="px-input" type="text" value="${escapeHtml(this.friendIdDraft)}" placeholder="Nhập ID bạn bè..." />
+            <button type="button" id="btn-coop-add-friend" class="px-btn sm primary">+ Kết bạn</button>
           </div>
-          ${friendChips ? `<div class="coop-friend-chips">${friendChips}</div>` : `<div style="font-size:12px;color:#94a3b8;margin-top:6px">Chưa có bạn bè nào — bấm <b>⭐ Kết bạn</b> ở danh sách thành viên hoặc nhập ID bạn bè.</div>`}
+          ${friendChips ? `<div class="coop-friend-chips">${friendChips}</div>` : ""}
         </div>
       </div>
     `;
@@ -539,17 +540,16 @@ export class CoopModalUI {
             <b>${escapeHtml(tier.name)}</b>
             <span class="coop-trade-lv-pill ${check.allowed ? "ok" : "locked"}">${check.allowed ? `LV.${tier.minLevel}+` : `🔒 LV.${tier.minLevel}+`}</span>
           </div>
-          <div class="coop-trade-meta">Trang bị khuyến nghị: <b>${escapeHtml(tier.recommendedTierLabel)}</b> · Tối đa ${tier.maxCapacity} người</div>
-          <div class="coop-trade-desc">${escapeHtml(tier.desc)}</div>
+          <div class="coop-trade-meta">${escapeHtml(tier.recommendedTierLabel)} · ${tier.maxCapacity} người</div>
           <button type="button" class="px-btn sm ${isCurrent ? "good" : check.allowed ? "primary" : "disabled"}" data-enter-trade-lobby="${tier.id}" ${check.allowed ? "" : "disabled aria-disabled=\"true\""}>
-            ${isCurrent ? "✓ ĐANG Ở SẢNH NÀY" : check.allowed ? "🏛 VÀO SẢNH GIAO DỊCH" : `🔒 CẦN LV.${tier.minLevel}`}
+            ${isCurrent ? "✓ Đang ở đây" : check.allowed ? "Vào sảnh" : `🔒 LV.${tier.minLevel}+`}
           </button>
         </div>
       `;
     }).join("");
 
     return `
-      <div class="section-hdr">🏛 SẢNH GIAO DỊCH PHÂN CẤP (${unlockedCount}/${TRADING_LOBBY_TIER_LIST.length} ĐÃ MỞ KHÓA)</div>
+      <div class="section-hdr">🏛 SẢNH GIAO DỊCH (${unlockedCount}/${TRADING_LOBBY_TIER_LIST.length})</div>
       <div class="coop-trade-grid">${cards}</div>
     `;
   }
@@ -563,7 +563,7 @@ export class CoopModalUI {
             <b>${escapeHtml(act.title)}</b> · <span id="coop-act-progress" style="color:#70f0b4">${act.progress}/${act.targetProgress}</span> · <span id="coop-act-timeleft">⏱ ${Math.ceil(act.timeLeft)}s</span>
             <div style="font-size:12px;color:#cbd5e1;margin-top:2px">${escapeHtml(act.objectiveText)}</div>
           </div>
-          <button id="btn-coop-act-cancel" type="button" class="px-btn sm warn">✕ DỪNG</button>
+          <button id="btn-coop-act-cancel" type="button" class="px-btn sm warn">✕ Dừng</button>
         </div>
       `
       : "";
@@ -573,13 +573,13 @@ export class CoopModalUI {
         <button type="button" class="coop-activity-card" data-start-activity="${item.kind}">
           <div class="coop-act-hdr"><span>${item.icon}</span> <b>${escapeHtml(item.title)}</b></div>
           <div class="coop-act-desc">${escapeHtml(item.shortDesc)}</div>
-          <div class="coop-act-scale">Tự động co giãn: <b>${partySize} Người</b></div>
+          <div class="coop-act-scale">${partySize} người</div>
         </button>
       `
     ).join("");
 
     return `
-      <div class="section-hdr">🧩 CƠ CHẾ PHỐI HỢP TỔ ĐỘI (TỰ CÂN CHỈNH ${partySize} NGƯỜI)</div>
+      <div class="section-hdr">🧩 THỬ THÁCH TỔ ĐỘI (${partySize} NGƯỜI)</div>
       ${activeBanner}
       <div class="coop-activity-grid">${cards}</div>
     `;
@@ -745,83 +745,90 @@ export class CoopModalUI {
     }
     const statusHtml =
       coop.status === "connecting"
-        ? `<div class="coop-status-banner connecting">⏳ ${escapeHtml(coop.statusDetail || "Đang kết nối...")}</div>`
+        ? `<div id="coop-status-banner" class="coop-status-banner connecting">⏳ ${escapeHtml(coop.statusDetail || "Đang kết nối...")}</div>`
         : coop.status === "error"
-          ? `<div class="coop-status-banner error">⚠ ${escapeHtml(coop.statusDetail)}</div>`
+          ? `<div id="coop-status-banner" class="coop-status-banner error">⚠ ${escapeHtml(coop.statusDetail)}</div>`
           : "";
+    const netLabel = coop.mode === "webrtc" ? "🌐 Online" : "🖥 Server riêng";
 
     this.bodyEl.innerHTML = `
       ${statusHtml}
-      <div class="tut-hero-callout">
-        <div>
-          <div class="tut-callout-title">🤝 TỔ ĐỘI CO-OP &amp; HẦM NGỤC (TỐI ĐA ${MAX_COOP_PLAYERS} NGƯỜI CHƠI)</div>
-          <div class="tut-callout-sub">
-            Hỗ trợ <b>Voice Chat thời gian thực [Z]</b>, <b>5 Hầm Ngục (Desert Temple 3..7 Phòng + Hardcore Carry)</b>, <b>Điểm Bạn Bè +3%/bạn</b>, <b>6 Tín hiệu Ping [T]</b>, <b>Biểu cảm [Y]</b> &amp; <b>Sảnh Giao Dịch Phân Cấp</b>!
-          </div>
-        </div>
+
+      <div class="coop-name-bar">
+        <label class="coop-name-lbl" for="coop-inp-name">Tên${isNameLocked ? " 🔒" : ""}:</label>
+        <input id="coop-inp-name" class="px-input" type="text" maxlength="${MAX_PLAYER_NAME_LENGTH}" value="${escapeHtml(lockedDisplayName)}" ${isNameLocked ? 'readonly aria-readonly="true" style="opacity:0.85"' : ""} placeholder="Nhập tên..." />
+        ${isNameLocked ? "" : '<button id="btn-coop-random-name" class="px-btn sm" type="button" title="Đặt tên ngẫu nhiên">🎲</button>'}
       </div>
 
-      <div class="coop-form-row">
-        <div class="coop-field">
-          <label>Biệt danh hiển thị trên đầu nhân vật${isNameLocked ? " (Đã khóa — đổi bằng Vé Đổi Tên)" : ""}:</label>
-          <div class="coop-join-row">
-            <input id="coop-inp-name" class="px-input" type="text" maxlength="${MAX_PLAYER_NAME_LENGTH}" value="${escapeHtml(lockedDisplayName)}" ${isNameLocked ? 'readonly aria-readonly="true" style="opacity:0.85"' : ""} placeholder="Nhập tên của bạn..." />
-            ${isNameLocked ? "" : '<button id="btn-coop-random-name" class="px-btn sm" type="button" title="Đặt tên ngẫu nhiên">🎲 NGẪU NHIÊN</button>'}
-          </div>
-        </div>
-        <div class="coop-field">
-          <label>Phương thức kết nối mạng:</label>
+      <details id="coop-adv-net" class="coop-adv-net" ${this.advNetOpen || coop.mode === "ws" ? "open" : ""}>
+        <summary>
+          <span>⚙ Kết nối: <b>${netLabel}</b></span>
+          <span class="coop-acc-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="coop-adv-net-body">
           <div class="coop-mode-tabs">
             <button type="button" class="px-btn sm ${coop.mode === "webrtc" ? "active primary" : ""}" data-coop-mode="webrtc">
-              🌐 Online Trực Tiếp (Web / Mobile P2P)
+              🌐 Online
             </button>
             <button type="button" class="px-btn sm ${coop.mode === "ws" ? "active primary" : ""}" data-coop-mode="ws">
-              🖥 Dedicated Server (WebSocket)
+              🖥 Server riêng (WS)
             </button>
           </div>
+          ${
+            coop.mode === "ws"
+              ? `
+                <div class="coop-field">
+                  <label for="coop-inp-ws">URL WebSocket:</label>
+                  <input id="coop-inp-ws" class="px-input" type="text" value="${escapeHtml(coop.wsServerUrl)}" placeholder="ws://127.0.0.1:8787 hoặc wss://..." />
+                </div>
+              `
+              : ""
+          }
         </div>
-      </div>
-
-      ${
-        coop.mode === "ws"
-          ? `
-          <div class="coop-field">
-            <label>Địa chỉ WebSocket Server (Chạy <code>npm run server</code> hoặc URL Cloud Server):</label>
-            <input id="coop-inp-ws" class="px-input" type="text" value="${escapeHtml(coop.wsServerUrl)}" placeholder="ws://127.0.0.1:8787 hoặc wss://..." />
-          </div>
-        `
-          : `
-          <div class="tut-note-strip">
-            💡 <b>Chế độ Online Trực Tiếp (WebRTC):</b> Hoạt động ngay trên link web chính thức không cần cài đặt Server! Tạo phòng lấy <b>Mã 6 Ký Tự</b> (hoặc gửi Link Mời) cho bạn bè trên điện thoại/PC vào chung ngay.
-          </div>
-        `
-      }
+      </details>
 
       <div class="coop-split-cards">
-        <div class="coop-action-card" style="border-color:#44ee88">
-          <div class="coop-card-title" style="color:#44ee88">🌟 TẠO PHÒNG CO-OP MỚI (HOST)</div>
-          <p>Mở phòng Co-op trên thế giới hiện tại của bạn (giữ nguyên tiến độ Trụ Sắc Màu &amp; Boss). Bạn bè dùng Mã Phòng để tham gia ngay!</p>
+        <div class="coop-action-card coop-card-host">
+          <div class="coop-card-title" style="color:#44ee88">🌟 TẠO PHÒNG</div>
+          <p>Mở phòng &amp; nhận mã mời (tối đa ${MAX_COOP_PLAYERS} người).</p>
           <button id="btn-coop-host" type="button" class="px-btn good big" ${this.busy ? "disabled" : ""}>
-            ${this.busy ? "⏳ ĐANG KHỞI TẠO..." : "➕ TẠO PHÒNG & LẤY MÃ"}
+            ${this.busy ? "⏳ ĐANG MỞ..." : "➕ TẠO PHÒNG"}
           </button>
         </div>
 
-        <div class="coop-action-card" style="border-color:#5ef2ff">
-          <div class="coop-card-title" style="color:#5ef2ff">🚀 THAM GIA PHÒNG BẠN BÈ (GUEST)</div>
-          <p>Nhập <b>Mã Phòng 6 ký tự</b> do Chủ phòng gửi để đồng bộ vào thế giới của đội:</p>
+        <div class="coop-action-card coop-card-join">
+          <div class="coop-card-title" style="color:#5ef2ff">🚀 VÀO PHÒNG</div>
+          <p>Nhập mã phòng 4–8 ký tự để tham gia.</p>
           <div class="coop-join-row">
             <input id="coop-inp-code" class="px-input code-input" type="text" maxlength="8" value="${escapeHtml(this.joinCodeDraft)}" placeholder="VD: PX84K9" />
             <button id="btn-coop-join" type="button" class="px-btn primary big" ${this.busy ? "disabled" : ""}>
-              VÀO PHÒNG
+              ${this.busy ? "⏳ ĐANG VÀO..." : "VÀO PHÒNG"}
             </button>
           </div>
         </div>
       </div>
 
-      ${this._renderDungeonQuestSection()}
-      ${this._renderTradingLobbiesSection()}
-      ${this.game.running ? this._renderActivitiesSection(1) : ""}
+      <details id="coop-sec-lobby-extras" class="coop-sub-accordion" ${this.lobbyExtrasOpen ? "open" : ""}>
+        <summary>
+          <span>🏰 Hầm ngục, Bạn bè &amp; Sảnh giao dịch</span>
+          <span class="coop-acc-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="coop-acc-body">
+          ${this._renderDungeonQuestSection()}
+          ${this._renderTradingLobbiesSection()}
+          ${this.game.running ? this._renderActivitiesSection(1) : ""}
+        </div>
+      </details>
     `;
+
+    const advNetEl = this.bodyEl.querySelector<HTMLDetailsElement>("#coop-adv-net");
+    advNetEl?.addEventListener("toggle", () => {
+      this.advNetOpen = advNetEl.open;
+    });
+    const extrasEl = this.bodyEl.querySelector<HTMLDetailsElement>("#coop-sec-lobby-extras");
+    extrasEl?.addEventListener("toggle", () => {
+      this.lobbyExtrasOpen = extrasEl.open;
+    });
 
     const nameInp = this.bodyEl.querySelector("#coop-inp-name") as HTMLInputElement | null;
     const wsInp = this.bodyEl.querySelector("#coop-inp-ws") as HTMLInputElement | null;
@@ -829,6 +836,16 @@ export class CoopModalUI {
 
     codeInp?.addEventListener("input", () => {
       this.joinCodeDraft = normalizeRoomCode(codeInp.value);
+      if (this.game.coop.status === "error") {
+        this.game.coop.clearErrorStatus();
+        this.bodyEl.querySelector(".coop-status-banner.error")?.remove();
+      }
+    });
+    codeInp?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        this.bodyEl.querySelector<HTMLButtonElement>("#btn-coop-join")?.click();
+      }
     });
     nameInp?.addEventListener("input", () => {
       if (!this.game.isCharacterNameLocked()) {
@@ -855,9 +872,11 @@ export class CoopModalUI {
     this.bodyEl.querySelectorAll("[data-coop-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         sfx.playUiClick();
-        if (nameInp) this._saveNickname(nameInp.value);
+        if (nameInp && !this.game.isCharacterNameLocked()) this._saveNickname(nameInp.value);
         if (codeInp) this.joinCodeDraft = normalizeRoomCode(codeInp.value);
+        this.game.coop.clearErrorStatus();
         this.game.coop.mode = (btn as HTMLElement).dataset.coopMode as CoopTransportMode;
+        this.advNetOpen = true;
         this.render(true);
       });
     });
@@ -867,6 +886,7 @@ export class CoopModalUI {
       sfx.playUiClick();
       if (nameInp) this._saveNickname(nameInp.value);
       if (wsInp) this.game.coop.wsServerUrl = wsInp.value.trim();
+      this.game.coop.clearErrorStatus();
       const wasAtTitle = !this.game.running;
       this.busy = true;
       this.render(true);
@@ -892,6 +912,13 @@ export class CoopModalUI {
       if (wsInp) this.game.coop.wsServerUrl = wsInp.value.trim();
       const rawCode = codeInp?.value ?? this.joinCodeDraft;
       this.joinCodeDraft = normalizeRoomCode(rawCode);
+      if (this.joinCodeDraft.length < 4) {
+        this.game.coop.setErrorStatus("Mã phòng cần từ 4–8 ký tự.");
+        this.render(true);
+        this.bodyEl.querySelector<HTMLInputElement>("#coop-inp-code")?.focus();
+        return;
+      }
+      this.game.coop.clearErrorStatus();
       const wasAtTitle = !this.game.running;
       this.busy = true;
       this.render(true);
@@ -976,7 +1003,7 @@ export class CoopModalUI {
               <span class="coop-role-pill ${rp.snap.isHost ? "host" : "guest"}">${rp.snap.isHost ? "👑 HOST" : "ĐỒNG ĐỘI"}</span>
               <b style="color:${rCls.accent}">${escapeHtml(remoteDisplay)}</b>
               <span style="color:#9ba7c7;font-size:12px">${rCls.vnName} · LV.${rp.snap.level}</span>
-              ${isFriend ? `<span class="coop-friend-badge">⭐ Bạn (+3% EXP)</span>` : ""}
+              ${isFriend ? `<span class="coop-friend-badge">⭐ +3% EXP</span>` : ""}
               ${peerVoiceBadge}
             </div>
             <div class="coop-member-actions">
@@ -988,11 +1015,11 @@ export class CoopModalUI {
                   `
                   : ""
               }
-              <button type="button" class="px-btn sm ${isFriend ? "good" : ""}" data-toggle-friend="${escapeHtml(rp.snap.id)}" title="Bật/Tắt Bạn Bè (+3% EXP cùng phòng)">
+              <button type="button" class="px-btn sm ${isFriend ? "good" : ""}" data-toggle-friend="${escapeHtml(rp.snap.id)}" title="Kết bạn (+3% EXP cùng phòng)">
                 ${isFriend ? "✓ Bạn" : "⭐ Kết bạn"}
               </button>
               <span data-live-hp="${escapeHtml(rp.snap.id)}" style="font-size:12px;color:#44ee88">HP ${Math.ceil(rp.snap.hp)}/${rp.snap.maxHp}</span>
-              <button type="button" class="px-btn sm primary" data-tp-peer="${escapeHtml(rp.snap.id)}">⚡ DỊCH CHUYỂN TỚI</button>
+              <button type="button" class="px-btn sm primary" data-tp-peer="${escapeHtml(rp.snap.id)}">⚡ Tới ngay</button>
             </div>
           </div>
         `;
@@ -1009,43 +1036,73 @@ export class CoopModalUI {
         `<button type="button" class="px-btn sm" data-coop-emote="${em.id}">${em.icon} ${em.label}</button>`
     ).join("");
 
+    const unlockedTradeCount = this.game.getUnlockedTradingLobbies().length;
+
     this.bodyEl.innerHTML = `
       <div class="coop-room-banner">
         <div>
-          <div style="font-size:12px;color:#98a6cc">MÃ PHÒNG ĐANG HOẠT ĐỘNG (${coop.mode === "webrtc" ? "ONLINE WEBRTC P2P" : "DEDICATED WS"})</div>
+          <div class="coop-room-meta">MÃ PHÒNG · ${coop.mode === "webrtc" ? "ONLINE" : "SERVER RIÊNG"} · ${totalCount}/${MAX_COOP_PLAYERS} NGƯỜI</div>
           <div class="coop-room-code-big">${escapeHtml(coop.roomCode)}</div>
         </div>
         <div class="coop-share-btns">
-          <button id="btn-copy-code" type="button" class="px-btn sm good">📋 COPY MÃ PHÒNG</button>
-          <button id="btn-share-link" type="button" class="px-btn sm primary">🔗 CHIA SẺ LINK MỜI</button>
-          <button id="btn-coop-ping" type="button" class="px-btn sm" style="border-color:#ffe066;color:#ffe066">📍 TẬP HỢP [T]</button>
-          <button id="btn-coop-leave" type="button" class="px-btn sm warn">🚪 RỜI PHÒNG</button>
+          <button id="btn-copy-code" type="button" class="px-btn sm good">📋 Copy mã</button>
+          <button id="btn-share-link" type="button" class="px-btn sm primary">🔗 Link mời</button>
+          <button id="btn-coop-ping" type="button" class="px-btn sm" style="border-color:#ffe066;color:#ffe066">📍 Tập hợp [T]</button>
+          <button id="btn-coop-leave" type="button" class="px-btn sm warn">🚪 Rời phòng</button>
         </div>
-      </div>
-
-      <div class="coop-invite-url-box">
-        <span>Link vào nhanh cho điện thoại/PC:</span>
-        <code>${escapeHtml(inviteUrl)}</code>
       </div>
 
       ${this._renderVoiceBar()}
 
-      <div class="coop-comm-strips">
-        <div><span class="coop-strip-lbl">📍 PING NHANH [T]:</span> ${pingStrip}</div>
-        <div><span class="coop-strip-lbl">😊 BIỂU CẢM [Y]:</span> ${emoteStrip}</div>
-      </div>
-
-      <div class="section-hdr">👥 THÀNH VIÊN TRONG TỔ ĐỘI (${totalCount}/${MAX_COOP_PLAYERS})</div>
+      <div class="section-hdr">👥 THÀNH VIÊN (${totalCount}/${MAX_COOP_PLAYERS})</div>
       <div class="coop-member-list">${memberRows}</div>
 
       ${this._renderDungeonQuestSection()}
-      ${this._renderTradingLobbiesSection()}
-      ${this._renderActivitiesSection(Math.max(1, totalCount))}
 
-      <div class="tut-note-strip">
-        🎁 <b>Chia Sẻ Trang Bị &amp; Thuốc:</b> Mở Túi Đồ <b>[I]</b> → chọn bất kỳ Bình Thuốc, Vũ Khí, Giáp, Nguyên Liệu → bấm <b>🎁 THẢ CHO ĐỘI</b> để quăng túi quà phát sáng xuống đất cho đồng đội nhặt <b>[F]</b>!
-      </div>
+      <details id="coop-sec-comm" class="coop-sub-accordion" ${this.commOpen ? "open" : ""}>
+        <summary>
+          <span>💬 Ping nhanh [T] &amp; Biểu cảm [Y]</span>
+          <span class="coop-acc-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="coop-acc-body coop-comm-strips">
+          <div><span class="coop-strip-lbl">📍 Ping [T]:</span> ${pingStrip}</div>
+          <div><span class="coop-strip-lbl">😊 Biểu cảm [Y]:</span> ${emoteStrip}</div>
+        </div>
+      </details>
+
+      <details id="coop-sec-conn-trade" class="coop-sub-accordion" ${this.connTradeOpen ? "open" : ""}>
+        <summary>
+          <span>🏛 Sảnh giao dịch (${unlockedTradeCount}/${TRADING_LOBBY_TIER_LIST.length})</span>
+          <span class="coop-acc-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="coop-acc-body">
+          ${this._renderTradingLobbiesSection()}
+        </div>
+      </details>
+
+      <details id="coop-sec-conn-act" class="coop-sub-accordion" ${this.connActOpen || Boolean(this.game.coopActivities.state) ? "open" : ""}>
+        <summary>
+          <span>🧩 Thử thách tổ đội (${Math.max(1, totalCount)} người)</span>
+          <span class="coop-acc-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="coop-acc-body">
+          ${this._renderActivitiesSection(Math.max(1, totalCount))}
+        </div>
+      </details>
     `;
+
+    const commEl = this.bodyEl.querySelector<HTMLDetailsElement>("#coop-sec-comm");
+    commEl?.addEventListener("toggle", () => {
+      this.commOpen = commEl.open;
+    });
+    const tradeEl = this.bodyEl.querySelector<HTMLDetailsElement>("#coop-sec-conn-trade");
+    tradeEl?.addEventListener("toggle", () => {
+      this.connTradeOpen = tradeEl.open;
+    });
+    const actEl = this.bodyEl.querySelector<HTMLDetailsElement>("#coop-sec-conn-act");
+    actEl?.addEventListener("toggle", () => {
+      this.connActOpen = actEl.open;
+    });
 
     this.bodyEl.querySelector("#btn-copy-code")?.addEventListener("click", async () => {
       sfx.playUiClick();
@@ -1074,7 +1131,7 @@ export class CoopModalUI {
       }
       try {
         await navigator.clipboard.writeText(inviteUrl);
-        this.game.uiToast("Đã sao chép Link Mời Co-op! Gửi qua Zalo/Messenger/Discord cho bạn bè nhé!", "epic");
+        this.game.uiToast("Đã sao chép Link Mời Co-op!", "epic");
       } catch {
         this.game.uiToast(`Link mời: ${inviteUrl}`, "info");
       }

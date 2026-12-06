@@ -3900,8 +3900,18 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
   font-size: 12px;
   color: var(--text-dim);
+}
+
+.coop-field .px-input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
 }
 
 .coop-mode-tabs {
@@ -3930,8 +3940,83 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   letter-spacing: 2px;
   font-size: 16px;
   text-align: center;
+  flex: 1 1 120px;
+  min-width: 112px;
   width: 148px;
   color: var(--accent-gold);
+}
+
+.coop-name-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.coop-name-bar .coop-name-lbl {
+  font-size: 14px;
+  font-weight: 800;
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.coop-name-bar .px-input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.coop-adv-net,
+.coop-sub-accordion {
+  margin-top: 8px;
+  background: #101325;
+  border: 2px solid #353f69;
+}
+
+.coop-adv-net > summary,
+.coop-sub-accordion > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.coop-adv-net > summary::-webkit-details-marker,
+.coop-sub-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+.coop-adv-net > summary:hover,
+.coop-sub-accordion > summary:hover {
+  background: #171c36;
+  color: #ffffff;
+}
+
+.coop-acc-chevron::after {
+  content: "▾";
+  font-size: 14px;
+  color: #94a3b8;
+}
+
+details[open] > summary .coop-acc-chevron::after {
+  content: "▴";
+  color: #5ef2ff;
+}
+
+.coop-adv-net-body,
+.coop-acc-body {
+  padding: 10px;
+  border-top: 1px solid #2b3356;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .coop-split-cards {
@@ -3949,6 +4034,14 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   flex-direction: column;
   justify-content: space-between;
   gap: 10px;
+}
+
+.coop-card-host {
+  border-color: #44ee88;
+}
+
+.coop-card-join {
+  border-color: #5ef2ff;
 }
 
 .coop-action-card p {
@@ -3978,6 +4071,11 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.coop-room-meta {
+  font-size: 12px;
+  color: #98a6cc;
 }
 
 .coop-room-code-big {
@@ -7277,7 +7375,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 }
 
 /* Prevent iOS Safari input auto-zoom across Chat, Co-op, and Inventory */
-@media (max-width: 960px), (max-height: 540px), (pointer: coarse) {
+@media (max-width: 960px), (max-height: 540px), (pointer: coarse), (any-pointer: coarse) {
   #game-chat-input,
   #game-chat-recipient,
   #inv-search-input,
@@ -7289,7 +7387,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 }
 
 /* BUG 14A / BUG-V41-11: Minimum 44x44px interactive touch targets */
-@media (max-width: 960px), (pointer: coarse) {
+@media (max-width: 960px), (pointer: coarse), screen and (max-width: 1180px) and (any-pointer: coarse) {
   .hud-mini-btn,
   #touch-btn-sprint,
   #touch-btn-ptt,
@@ -7321,12 +7419,22 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   #modal-coop [data-enter-trade-lobby],
   #modal-coop [data-coop-ping],
   #modal-coop [data-coop-emote],
-  #modal-coop [data-start-activity] {
+  #modal-coop [data-start-activity],
+  #modal-coop .coop-friend-del {
     min-width: 44px;
     min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    touch-action: manipulation;
+  }
+  #modal-coop .coop-adv-net > summary,
+  #modal-coop .coop-sub-accordion > summary {
+    min-height: 44px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     touch-action: manipulation;
   }
   #modal-coop .coop-peer-vol-slider {
@@ -9678,7 +9786,7 @@ html body #modal-inventory .inv-bag-scroll:has(.is-list-mode) {
 @media (max-width: 760px) {
   .coop-dungeon-grid,
   .coop-trade-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-06",
-  "latestVersion": "PIXTEL v4.3.6",
-  "totalEntries": 123,
+  "latestVersion": "PIXTEL v4.3.7",
+  "totalEntries": 124,
   "versions": [
     {
       "versionGroup": "v4.3",
-      "count": 9,
+      "count": 10,
       "latestDate": "2026-12-06"
     },
     {
@@ -112,6 +112,79 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-06-sua-loi-tao-vao-phong-co-op-hybrid-peerjs-cl",
+      "rawTimestamp": "2026-12-06 18:55",
+      "date": "2026-12-06",
+      "time": "18:55",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Sửa Lỗi Tạo/Vào Phòng Co-op (`Hybrid PeerJS + Cloud Relay`) & Làm Gọn Giao Diện Co-op `[P]`",
+      "commitOrBranch": "`main` (nối tiếp `454cb77`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.3.7` — Hybrid Co-op Connectivity Fix & Minimal 16-Bit Co-op Room UI",
+      "version": "PIXTEL v4.3.7",
+      "versionGroup": "v4.3",
+      "highlights": [
+        "**Sửa lỗi treo/không tìm thấy phòng Co-op qua Internet/4G CG-NAT (`src/net/coopClient.ts`, `src/net/voiceChatManager.ts`, `src/main.ts`):**",
+        "Triển khai chế độ **Hybrid Online** kết hợp PeerJS WebRTC P2P (`stun:stun.cloudflare.com:3478` + Google STUN) với **Supabase Realtime Cloud Room Relay (`pixtel-coop-room:<code>`)**: Host giữ kết nối mở đồng thời trên PeerJS + Broadcast/Presence Cloud Relay; Guest thử bắt tay P2P nhanh (`2.2s`) và tự động chuyển mượt sang Cloud Relay nếu bị CG-NAT/tường lửa chặn (gộp gói tần suất cao `player_state`/`world_state` theo nhịp `95ms`).",
+        "Bổ sung timeout an toàn (`7.5s` Cloud / `8s` WebRTC-only), tự reconnect PeerJS khi rớt signaling, tự đổi mã ngẫu nhiên khi trùng ID phòng (`unavailable-id`), dọn lỗi `setErrorStatus()` / `clearErrorStatus()`, và chặn sớm URL `?ws=ws://...` loopback/mixed-content trên HTTPS (`src/main.ts`, `getInviteUrl()`).",
+        "**Tái thiết kế giao diện `#modal-coop` đơn giản, ít chữ hơn (`src/ui/CoopModal.ts`, `index.html`, `style.css`):**",
+        "Gỡ bỏ khung chữ dài `.tut-hero-callout`, `.tut-note-strip`, hộp URL `.coop-invite-url-box`; đưa **Tên nhân vật** + 2 thẻ **TẠO PHÒNG** & **VÀO PHÒNG** lên đầu, nhấn `Enter` ở `#coop-inp-code` để vào phòng ngay và kiểm tra mã `4–8` ký tự trước khi gọi `startNewGame()`.",
+        "Gập gọn chọn chế độ mạng (`#coop-adv-net`, tự mở sẵn khi dùng `?ws=`), **Hầm ngục/Bạn bè/Sảnh giao dịch** (`#coop-sec-lobby-extras`), **Ping/Biểu cảm** (`#coop-sec-comm`) và **Thử thách tổ đội** (`#coop-sec-conn-act`) vào `<details>` giữ nguyên mọi ID, `data-*` và lưu trạng thái đóng/mở khi re-render.",
+        "Sửa triệt để lỗi tràn ngang `<select>` trên màn hình `390px` (`min-width: 0; max-width: 100%; grid-template-columns: minmax(0, 1fr)`) và mở rộng vùng chạm `>= 44×44px` + input `>= 16px` cho cả tablet/iPad `1024×768` (`screen and (max-width: 1180px) and (any-pointer: coarse)`).",
+        "**Bổ sung kiểm thử hồi quy (`tests/v41CoopAndAuthTests.ts`):** Thêm test Suite 40 mục 5 cho Hybrid Cloud Relay create/join/relay, giới hạn `MAX_COOP_PLAYERS = 4` (`join_reject`), rời/đóng phòng, `setErrorStatus`/`clearErrorStatus`, và chặn `ws://` mixed-content trên `https://pixtel.pages.dev/`."
+      ],
+      "bullets": [
+        {
+          "text": "**Sửa lỗi treo/không tìm thấy phòng Co-op qua Internet/4G CG-NAT (`src/net/coopClient.ts`, `src/net/voiceChatManager.ts`, `src/main.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Triển khai chế độ **Hybrid Online** kết hợp PeerJS WebRTC P2P (`stun:stun.cloudflare.com:3478` + Google STUN) với **Supabase Realtime Cloud Room Relay (`pixtel-coop-room:<code>`)**: Host giữ kết nối mở đồng thời trên PeerJS + Broadcast/Presence Cloud Relay; Guest thử bắt tay P2P nhanh (`2.2s`) và tự động chuyển mượt sang Cloud Relay nếu bị CG-NAT/tường lửa chặn (gộp gói tần suất cao `player_state`/`world_state` theo nhịp `95ms`).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung timeout an toàn (`7.5s` Cloud / `8s` WebRTC-only), tự reconnect PeerJS khi rớt signaling, tự đổi mã ngẫu nhiên khi trùng ID phòng (`unavailable-id`), dọn lỗi `setErrorStatus()` / `clearErrorStatus()`, và chặn sớm URL `?ws=ws://...` loopback/mixed-content trên HTTPS (`src/main.ts`, `getInviteUrl()`).",
+          "depth": 1
+        },
+        {
+          "text": "**Tái thiết kế giao diện `#modal-coop` đơn giản, ít chữ hơn (`src/ui/CoopModal.ts`, `index.html`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Gỡ bỏ khung chữ dài `.tut-hero-callout`, `.tut-note-strip`, hộp URL `.coop-invite-url-box`; đưa **Tên nhân vật** + 2 thẻ **TẠO PHÒNG** & **VÀO PHÒNG** lên đầu, nhấn `Enter` ở `#coop-inp-code` để vào phòng ngay và kiểm tra mã `4–8` ký tự trước khi gọi `startNewGame()`.",
+          "depth": 1
+        },
+        {
+          "text": "Gập gọn chọn chế độ mạng (`#coop-adv-net`, tự mở sẵn khi dùng `?ws=`), **Hầm ngục/Bạn bè/Sảnh giao dịch** (`#coop-sec-lobby-extras`), **Ping/Biểu cảm** (`#coop-sec-comm`) và **Thử thách tổ đội** (`#coop-sec-conn-act`) vào `<details>` giữ nguyên mọi ID, `data-*` và lưu trạng thái đóng/mở khi re-render.",
+          "depth": 1
+        },
+        {
+          "text": "Sửa triệt để lỗi tràn ngang `<select>` trên màn hình `390px` (`min-width: 0; max-width: 100%; grid-template-columns: minmax(0, 1fr)`) và mở rộng vùng chạm `>= 44×44px` + input `>= 16px` cho cả tablet/iPad `1024×768` (`screen and (max-width: 1180px) and (any-pointer: coarse)`).",
+          "depth": 1
+        },
+        {
+          "text": "**Bổ sung kiểm thử hồi quy (`tests/v41CoopAndAuthTests.ts`):** Thêm test Suite 40 mục 5 cho Hybrid Cloud Relay create/join/relay, giới hạn `MAX_COOP_PLAYERS = 4` (`join_reject`), rời/đóng phòng, `setErrorStatus`/`clearErrorStatus`, và chặn `ws://` mixed-content trên `https://pixtel.pages.dev/`.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "src/net/coopClient.ts",
+        "src/net/voiceChatManager.ts",
+        "src/main.ts",
+        "src/ui/CoopModal.ts",
+        "index.html",
+        "style.css",
+        "tests/v41CoopAndAuthTests.ts",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/net/coopClient.ts`, `src/net/voiceChatManager.ts`, `src/main.ts`, `src/ui/CoopModal.ts`, `index.html`, `style.css`, `tests/v41CoopAndAuthTests.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "Đã kiểm chứng toàn diện trên nền `454cb77`: `npm run export:map-drops`, `npm run build:wiki`, `npm run typecheck`, `npm test`, `npm run build`, `npm run build:server`, `npm run deploy:check` cùng Playwright đa nền tảng (`PC 1280×720`, `Android 390×844 / 667×375`, `iPhone 844×390`, `iPad 1024×768`) kiểm tra tạo/vào phòng Online Hybrid Cloud Relay & WS.",
+      "handoff": "Cloud Relay sử dụng kênh Supabase Realtime ẩn danh (`anon`/`publishable` key công khai); nếu thay đổi project Supabase trên môi trường build cần đồng bộ `VITE_SUPABASE_URL` & `VITE_SUPABASE_ANON_KEY`.",
+      "nextSteps": "Kiểm tra tạo/vào phòng Co-op trực tiếp giữa 2 máy thật (4G điện thoại + PC) trên `https://pixtel.pages.dev/` sau khi Cloudflare Pages deploy commit mới."
+    },
     {
       "id": "2026-12-06-pixtel-v4-3-6-gon-hud-mobile-phong-co-op-que",
       "rawTimestamp": "2026-12-06 18:45",

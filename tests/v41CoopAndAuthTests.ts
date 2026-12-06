@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { Session } from "@supabase/supabase-js";
+import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { startCoopServer } from "../server/coopServer";
 import { InMemoryPlayerDataRepository } from "../server/inMemoryRepository";
 import { createItemInstance, ITEMS } from "../src/data/items";
@@ -514,7 +514,242 @@ export async function runV41CoopAndAuthTests(results: string[]): Promise<void> {
     assert.equal(voice.joined, false);
   }
 
+  // =========================================================================
+  // 5. Hybrid Cloud Relay Co-op Create/Join, 4-Player Cap & HTTPS Mixed-Content Guard
+  // =========================================================================
+  {
+    type HubChannel = {
+      topic: string;
+      presence: Record<string, unknown> | null;
+      broadcastHandlers: Map<string, Array<(msg: { payload: unknown }) => void>>;
+      presenceHandlers: Map<string, Array<(arg: { leftPresences?: unknown[] }) => void>>;
+      on(type: string, filter: { event: string }, fn: (arg: any) => void): HubChannel;
+      subscribe(cb?: (status: string, err?: unknown) => void): HubChannel;
+      track(payload: Record<string, unknown>): Promise<Record<string, unknown>>;
+      presenceState(): Record<string, unknown[]>;
+      send(msg: { type: string; event: string; payload: unknown }): Promise<string>;
+      unsubscribe(): Promise<string>;
+    };
+
+    const topics = new Map<string, Set<HubChannel>>();
+    const createHubSupabase = (): SupabaseClient => {
+      const makeChannel = (topic: string): HubChannel => {
+        const ch: HubChannel = {
+          topic,
+          presence: null,
+          broadcastHandlers: new Map(),
+          presenceHandlers: new Map(),
+          on(type, filter, fn) {
+            const target = type === "broadcast" ? this.broadcastHandlers : this.presenceHandlers;
+            const list = target.get(filter.event) ?? [];
+            list.push(fn);
+            target.set(filter.event, list);
+            return this;
+          },
+          subscribe(cb) {
+            let set = topics.get(topic);
+            if (!set) {
+              set = new Set();
+              topics.set(topic, set);
+            }
+            set.add(this);
+            queueMicrotask(() => cb?.("SUBSCRIBED"));
+            return this;
+          },
+          async track(payload) {
+            this.presence = payload;
+            const set = topics.get(topic);
+            if (set) {
+              for (const peerCh of set) {
+                for (const fn of peerCh.presenceHandlers.get("sync") ?? []) {
+                  fn({});
+                }
+              }
+            }
+            return {};
+          },
+          presenceState() {
+            const state: Record<string, unknown[]> = {};
+            let idx = 0;
+            for (const peerCh of topics.get(topic) ?? []) {
+              if (peerCh.presence) {
+                state[`p_${idx++}`] = [peerCh.presence];
+              }
+            }
+            return state;
+          },
+          async send(msg) {
+            if (msg.type === "broadcast") {
+              const set = topics.get(topic);
+              if (set) {
+                for (const peerCh of set) {
+                  if (peerCh === this) continue;
+                  for (const fn of peerCh.broadcastHandlers.get(msg.event) ?? []) {
+                    fn({ payload: msg.payload });
+                  }
+                }
+              }
+            }
+            return "ok";
+          },
+          async unsubscribe() {
+            const set = topics.get(topic);
+            const left = this.presence;
+            this.presence = null;
+            if (set) {
+              set.delete(this);
+              if (left) {
+                for (const peerCh of set) {
+                  for (const fn of peerCh.presenceHandlers.get("leave") ?? []) {
+                    fn({ leftPresences: [left] });
+                  }
+                  for (const fn of peerCh.presenceHandlers.get("sync") ?? []) {
+                    fn({});
+                  }
+                }
+              }
+            }
+            return "ok";
+          },
+        };
+        return ch;
+      };
+
+      return {
+        channel: (topic: string) => makeChannel(topic),
+        removeChannel: (ch: HubChannel) => ch.unsubscribe(),
+      } as unknown as SupabaseClient;
+    };
+
+    const hostJoined: string[] = [];
+    const hostLeft: string[] = [];
+    const hostPackets: string[] = [];
+    const guest1Packets: string[] = [];
+
+    const hostClient = new CoopClient(
+      {
+        onStatusChange: () => {},
+        onPeerJoined: (pid) => hostJoined.push(pid),
+        onPeerLeft: (pid) => hostLeft.push(pid),
+        onPacket: (_fromId, pkt) => hostPackets.push(pkt.type),
+      },
+      undefined,
+      { supabaseClientFactory: createHubSupabase, disablePeerJs: true }
+    );
+
+    const g1Client = new CoopClient(
+      {
+        onStatusChange: () => {},
+        onPeerJoined: () => {},
+        onPeerLeft: () => {},
+        onPacket: (_fromId, pkt) => guest1Packets.push(pkt.type),
+      },
+      undefined,
+      { supabaseClientFactory: createHubSupabase, disablePeerJs: true }
+    );
+
+    const g2Client = new CoopClient(
+      { onStatusChange: () => {}, onPeerJoined: () => {}, onPeerLeft: () => {}, onPacket: () => {} },
+      undefined,
+      { supabaseClientFactory: createHubSupabase, disablePeerJs: true }
+    );
+    const g3Client = new CoopClient(
+      { onStatusChange: () => {}, onPeerJoined: () => {}, onPeerLeft: () => {}, onPacket: () => {} },
+      undefined,
+      { supabaseClientFactory: createHubSupabase, disablePeerJs: true }
+    );
+    const g4Client = new CoopClient(
+      { onStatusChange: () => {}, onPeerJoined: () => {}, onPeerLeft: () => {}, onPacket: () => {} },
+      undefined,
+      { supabaseClientFactory: createHubSupabase, disablePeerJs: true }
+    );
+
+    const hostedCode = await hostClient.hostRoom({ mode: "webrtc", roomCode: "CLD888", playerName: "HostAlpha" });
+    assert.equal(hostedCode, "CLD888");
+    assert.equal(hostClient.isConnected, true);
+
+    await g1Client.joinRoom("cld888", { mode: "webrtc", playerName: "GuestOne" });
+    assert.equal(g1Client.isConnected, true);
+    assert.ok(hostJoined.length >= 1, "Host acknowledges Cloud Relay guest join");
+
+    g1Client.send({
+      type: "hit_enemy",
+      attackerId: g1Client.localId,
+      enemyUid: 77,
+      rawDamage: 120,
+      crit: true,
+      hitPreset: "crit_bow",
+      kbX: 0,
+      kbY: 0,
+      poiseMult: 1,
+    });
+    hostClient.send({ type: "world_state", enemies: [], totems: [], bossLock: null });
+    assert.ok(hostPackets.includes("hit_enemy"), "Host receives guest packets via Cloud Relay");
+    assert.ok(guest1Packets.includes("world_state"), "Guest receives host world_state via Cloud Relay");
+
+    // Fill room up to MAX_COOP_PLAYERS (4) and assert 5th player is cleanly rejected
+    await g2Client.joinRoom("CLD888", { mode: "webrtc", playerName: "GuestTwo" });
+    await g3Client.joinRoom("CLD888", { mode: "webrtc", playerName: "GuestThree" });
+    assert.equal(hostClient.statusDetail, "Phòng [CLD888] (4/4 người)");
+
+    await assert.rejects(
+      () => g4Client.joinRoom("CLD888", { mode: "webrtc", playerName: "GuestFour" }),
+      /4\/4|đầy/i,
+      "5th player joining full Cloud Relay room must be rejected with clear capacity reason"
+    );
+    assert.equal(g4Client.status, "error");
+
+    // Guest leave cleans up host slot; Host close transitions remaining guests to offline cleanly
+    g3Client.disconnect();
+    assert.equal(hostLeft.length, 1, "Host sees graceful cloud guest departure");
+    assert.equal(hostClient.statusDetail, "Phòng [CLD888] (3/4 người)");
+
+    hostClient.disconnect();
+    assert.equal(g1Client.status, "offline");
+    assert.match(g1Client.statusDetail, /đã đóng phòng/i);
+    g2Client.disconnect();
+
+    // Error status helpers & HTTPS public page ws:// mixed-content safety
+    g4Client.clearErrorStatus();
+    assert.equal(g4Client.status, "offline");
+    g4Client.setErrorStatus("Mã phòng cần từ 4–8 ký tự.");
+    assert.equal(g4Client.status, "error");
+    assert.equal(g4Client.statusDetail, "Mã phòng cần từ 4–8 ký tự.");
+
+    const origWindow = (globalThis as unknown as { window?: unknown }).window;
+    try {
+      (globalThis as unknown as { window: unknown }).window = {
+        location: {
+          protocol: "https:",
+          hostname: "pixtel.pages.dev",
+          href: "https://pixtel.pages.dev/?room=CLD888",
+        },
+      };
+      const httpsClient = new CoopClient(
+        { onStatusChange: () => {}, onPeerJoined: () => {}, onPeerLeft: () => {}, onPacket: () => {} },
+        undefined,
+        { disableCloudRelay: true, disablePeerJs: true }
+      );
+      httpsClient.roomCode = "CLD888";
+      httpsClient.mode = "ws";
+      httpsClient.wsServerUrl = "ws://127.0.0.1:8787";
+      assert.equal(
+        httpsClient.getInviteUrl(),
+        "https://pixtel.pages.dev/?room=CLD888",
+        "HTTPS invite URLs never leak loopback ?ws= parameters"
+      );
+      await assert.rejects(
+        () => httpsClient.hostRoom({ mode: "ws", wsUrl: "ws://127.0.0.1:8787" }),
+        /wss:\/\//i,
+        "HTTPS page rejects insecure ws:// dedicated server immediately instead of retry-looping"
+      );
+      assert.equal(httpsClient.status, "error");
+    } finally {
+      (globalThis as unknown as { window?: unknown }).window = origWindow;
+    }
+  }
+
   results.push(
-    "PASS · Suite 40 (v4.1): Resilient Cloud/Backend Auth, Anti-Dupe Shared Loot, 6 Party-Scaled Co-op Mechanics, Emotes/Pings & Voice Chat"
+    "PASS · Suite 40 (v4.1): Resilient Cloud/Backend Auth, Anti-Dupe Shared Loot, 6 Party-Scaled Co-op Mechanics, Emotes/Pings, Voice Chat & Hybrid Cloud Relay Co-op"
   );
 }
