@@ -696,6 +696,39 @@ export async function handlePublicLiveRoutes(ctx: {
     return jResp(200, { events }, cors);
   }
 
+  if (req.method === "GET" && path === "/api/items/overrides") {
+    const { data, error } = await admin.from("item_catalog_overrides").select("*").limit(500);
+    return jResp(200, { overrides: !error && Array.isArray(data) ? data : [] }, cors);
+  }
+
+  if (req.method === "POST" && path === "/api/auth/check-name") {
+    const body = (await req.json().catch(() => null)) as { name?: unknown } | null;
+    const raw = typeof body?.name === "string" ? body.name.normalize("NFC").trim().replace(/ +/g, " ") : "";
+    const key = foldCharKey(raw);
+    if (raw.length < 2) return jResp(200, { ok: false, reason: "TOO_SHORT" }, cors);
+    if (raw.length > 12) return jResp(200, { ok: false, reason: "TOO_LONG" }, cors);
+    if (RESERVED_NAMES.has(key)) return jResp(200, { ok: false, reason: "RESERVED" }, cors);
+    const authHeader = req.headers.get("authorization") ?? "";
+    const bearer = /^Bearer\s+(.+)$/i.exec(authHeader)?.[1]?.trim() ?? "";
+    let uid: string | null = null;
+    if (bearer) {
+      const { data: uData } = await pub.auth.getUser(bearer).catch(() => ({ data: { user: null } }));
+      if (uData?.user?.id) uid = uData.user.id;
+    }
+    const { data: saves } = await admin.from("player_saves").select("user_id, save_json").limit(500);
+    for (const s of saves ?? []) {
+      if (uid && String(s.user_id) === uid) continue;
+      const sv = isRec(s.save_json) ? s.save_json : {};
+      const ch = isRec(sv.character) ? sv.character : {};
+      const pl = isRec(sv.player) ? sv.player : {};
+      const existingName = String(ch.name ?? pl.name ?? "");
+      if (existingName && foldCharKey(existingName) === key) {
+        return jResp(200, { ok: false, reason: "TAKEN" }, cors);
+      }
+    }
+    return jResp(200, { ok: true }, cors);
+  }
+
   return null;
 }
 
@@ -710,27 +743,6 @@ export async function handleAuthenticatedLiveRoutes(ctx: {
 }): Promise<Response | null> {
   const { req, url, path, admin, user, username, cors } = ctx;
   const nowMs = Date.now();
-
-  if (req.method === "POST" && path === "/api/auth/check-name") {
-    const body = (await req.json().catch(() => null)) as { name?: unknown } | null;
-    const raw = typeof body?.name === "string" ? body.name.normalize("NFC").trim().replace(/ +/g, " ") : "";
-    const key = foldCharKey(raw);
-    if (raw.length < 2) return jResp(200, { ok: false, reason: "TOO_SHORT" }, cors);
-    if (raw.length > 12) return jResp(200, { ok: false, reason: "TOO_LONG" }, cors);
-    if (RESERVED_NAMES.has(key)) return jResp(200, { ok: false, reason: "RESERVED" }, cors);
-    const { data: saves } = await admin.from("player_saves").select("user_id, save_json").limit(500);
-    for (const s of saves ?? []) {
-      if (String(s.user_id) === user.id) continue;
-      const sv = isRec(s.save_json) ? s.save_json : {};
-      const ch = isRec(sv.character) ? sv.character : {};
-      const pl = isRec(sv.player) ? sv.player : {};
-      const existingName = String(ch.name ?? pl.name ?? "");
-      if (existingName && foldCharKey(existingName) === key) {
-        return jResp(200, { ok: false, reason: "TAKEN" }, cors);
-      }
-    }
-    return jResp(200, { ok: true }, cors);
-  }
 
   // Phase 7 Mailbox: /api/mail*
   if (req.method === "GET" && path === "/api/mail") {

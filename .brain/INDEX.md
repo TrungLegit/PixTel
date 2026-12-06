@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-06T09:58:48.086304+00:00*
+*Generated: 2026-12-06T10:06:52.042989+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -14,13 +14,13 @@
 ## Central Nodes
 - `file:src/game.ts` (file, 136 links): Merged v4.3.1 crash resilience with DungeonRunController, Kho Ga Shisa claim, un-split carry rewards, BUG-V41-01/04 fixes, and switchClassInTown auto-reequip.
 - `file:src/data/types.ts` (file, 73 links): Added DungeonQuestCategory mapping helpers, ItemDef.requiredLevel/isCosmetic, ItemInstance.requiredLevel, and SaveDataV2.equippedAbilityId/friendIds.
-- `file:DEV_LOG.md` (file, 57 links): Updated PIXTEL v4.3.3 merge log entry with #inv-quest-catbar, iPad 1024x768 .inv-mobile-sheet fix, 134/134 tests, deploy:check, and 3-platform Playwright QA results.
+- `file:DEV_LOG.md` (file, 57 links): Merged 4079813 parity entry beneath PIXTEL v4.3.3 entry.
 - `file:server/coopServer.ts` (file, 43 links): Merged v4.3.2 server sync with independent OAuth2 /api/admin/* guard and server-enforced Dungeon/Trading level locks.
 - `file:src/ui/HUD.ts` (file, 43 links): Integrated #hud-dungeon-pill room status and Co-op/Shisa/SharedLoot priority [F] prompts atop v4.3.0 Carved-Bronze HUD.
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
 - `file:style.css` (file, 30 links): Integrated Dungeon Quest inventory/coop/pill styles and >=44px touch rules atop v4.3.0 Carved-Bronze stylesheet.
-- `file:index.html` (file, 29 links): Added #inv-quest-catbar above #inv-bag-scroll so 5-category Dungeon Quest tabs stay visible on Carved-Bronze v4.3.0 desktop and mobile layouts.
+- `file:index.html` (file, 29 links): Removed inline --ui-* CSS vars (moved to pixelCoreKit.ts) while retaining #inv-quest-catbar for 5-category Dungeon Quest inventory.
 - `decision:20261205080004-onboarding-16bit-architecture` (decision, 24 links): Implemented Onboarding behind ONBOARDING_ENABLED flag (?onboarding=0 fallback), with shared validators decoupled from src/data chunks (nameBank & servers free of cross-chunk runtime imports), scrypt/PBKDF2 dual Local/Remote AuthApi, Save V2->V3 character locking + corrupt backup 
 
 ## Recent Decisions
@@ -65,3 +65,4 @@
 - `file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py)
 - `file:.agents/skills/spritecook-upload-assets/SKILL.md` (.agents/skills/spritecook-upload-assets/SKILL.md)
 - `file:.agents/skills/spritecook-use-assets-in-godot/SKILL.md` (.agents/skills/spritecook-use-assets-in-godot/SKILL.md)
+- `file:.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml` (.agents/skills/spritecook-use-assets-in-godot/agents/openai.yaml)

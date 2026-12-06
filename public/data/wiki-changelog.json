@@ -3,11 +3,11 @@
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-06",
   "latestVersion": "PIXTEL v4.3.3",
-  "totalEntries": 118,
+  "totalEntries": 119,
   "versions": [
     {
       "versionGroup": "v4.3",
-      "count": 4,
+      "count": 5,
       "latestDate": "2026-12-06"
     },
     {
@@ -113,20 +113,20 @@
   ],
   "entries": [
     {
-      "id": "2026-12-06-pixtel-v4-3-3-hop-nhat-v4-3-2-cloud-mockups-",
-      "rawTimestamp": "2026-12-06 01:55",
+      "id": "2026-12-06-pixtel-v4-3-3-hop-nhat-v4-3-2-v4-3-3-pixtel-",
+      "rawTimestamp": "2026-12-06 02:02",
       "date": "2026-12-06",
-      "time": "01:55",
+      "time": "02:02",
       "timezone": "UTC+7",
       "author": "chu0n6-iot",
-      "title": "PIXTEL v4.3.3: Hợp Nhất `v4.3.2` (Cloud/Mockups/VFX) Với 5 Danh Mục Trang Bị, 16 Vũ Khí Mở Rộng, Hầm Ngục Dungeon Quest & Sửa Lỗi Đa Nền Tảng",
-      "commitOrBranch": "`main` (hợp nhất `eb702e7` + `origin/main` `ec11866`)",
+      "title": "PIXTEL v4.3.3: Hợp Nhất `v4.3.2`–`v4.3.3` (`pixtel-api` v6 / Mockups / VFX) Với 5 Danh Mục Trang Bị, 16 Vũ Khí Mở Rộng, Hầm Ngục Dungeon Quest & Sửa Lỗi Đa Nền Tảng",
+      "commitOrBranch": "`main` (hợp nhất `eb702e7` + `origin/main` `ec11866..4079813`)",
       "commitNotes": [],
-      "stage": "`PIXTEL v4.3.3` — Merged Cloud & Carved-Bronze UI Parity, Expansion Arsenal & Dungeon Quest Rooms",
+      "stage": "`PIXTEL v4.3.3` — Merged Cloud & Carved-Bronze UI Parity (`--ui-*` / `pixtel-api` v6), Expansion Arsenal & Dungeon Quest Rooms",
       "version": "PIXTEL v4.3.3",
       "versionGroup": "v4.3",
       "highlights": [
-        "**Hợp nhất an toàn `v4.3.2` / `v4.3.1` / `v4.3.0` / `v4.2.3` + `v4.2.1` Onboarding (`src/main.ts`, `src/ui/HomeScreen.ts`, `server/coopServer.ts`, `public/_headers`):** Giữ trọn toàn bộ UI Carved-Bronze `v4.3.0`, rAF/WebAudio crash resilience `v4.3.1`, hoạt ảnh Lướt `[Space]` & Kỹ năng `[E]` định hướng 5 Class (`v4.2.3`), `SupabaseCloudAuthApi` & Cloudflare auto-sync `v4.3.2`; chặn xung đột async `_restoreAccount()` của `HomeScreenUI` khi Onboarding bật, mở guard `/api/admin/*` độc lập không cần Supabase `accountVerifier`, và giữ quyền `microphone=(self)` trong `public/_headers`.",
+        "**Hợp nhất an toàn `v4.3.2` / `4079813` / `v4.3.1` / `v4.3.0` / `v4.2.3` + `v4.2.1` Onboarding (`src/main.ts`, `src/ui/{HomeScreen,pixelCoreKit}.ts`, `src/net/supabaseCloudAuthApi.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`, `server/coopServer.ts`, `public/{_headers,_worker.js}`):** Giữ trọn bộ `--ui-*` runtime resolver & worker `/assets/ui/*` rewrite + `pixtel-api` v6 public routes (`4079813`), UI Carved-Bronze `v4.3.0`, rAF/WebAudio crash resilience `v4.3.1`, hoạt ảnh Lướt `[Space]` & Kỹ năng `[E]` định hướng 5 Class (`v4.2.3`), `SupabaseCloudAuthApi` & Cloudflare auto-sync `v4.3.2`; chặn xung đột async `_restoreAccount()` của `HomeScreenUI` khi Onboarding bật, mở guard `/api/admin/*` độc lập không cần Supabase `accountVerifier`, và giữ quyền `microphone=(self)` trong `public/_headers`.",
         "**16 Vũ Khí Mở Rộng Tier 2–5 & Đồng Bộ Atlas/Loot (`src/data/expansionWeapons.ts`, `scripts/production/generate_expansion_weapon_icons.mjs`, `src/assets/codixel-icons.{png,json}`, `src/data/equipments.ts`, `src/data/lootTables.ts`):** Bổ sung 4 vũ khí/Class cho `prism_knight`, `chroma_mage`, `bit_rogue`, `pixel_tinker` (Lv.6/12/18/24, `tradable: true`), giữ `EXOTIC_ITEMS` = 16 món, pack thêm 16 icon 24×24 vào `codixel-icons` (`202 -> 218` frames, 0 pixel lệch ở 202 frame cũ) và nối drop table cho 16 vũ khí mới cùng 6 món Ranger T3–T5.",
         "**5 Danh Mục Trang Bị Dungeon Quest & Khóa Cấp (`src/data/types.ts`, `src/systems/inventorySystem.ts`, `src/systems/saveSystem.ts`, `src/ui/InventoryModal.ts`, `index.html`, `src/ui/modalsRedesign.css`):** Lớp UX 5 danh mục (`Weapons`, `Armors`, `Rings`, `Abilities`, `Cosmetics` kèm `Tiêu hao & N.Liệu` / `Tất cả`) tích hợp trực tiếp qua `#inv-quest-catbar` trên khung Carved-Bronze `v4.3.0` lẫn bố cục mobile, bảo toàn `EQUIP_SLOTS` + PaperDoll 4+4; khóa trang bị bằng `🔒 Cần LV.X` khi chưa đủ cấp (`canEquipItem`) nhưng vẫn cho Giao Dịch tự do; chọn/gắn Kỹ Năng `[E]` và Danh Hiệu/Hào Quang trong tab `Abilities` & `Cosmetics`.",
         "**Phòng Tổ Đội, Phòng Giao Dịch & Phòng Hầm Ngục Dungeon Quest (`src/systems/dungeonRooms.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/net/{protocol,coopClient}.ts`, `server/coopServer.ts`, `src/ui/CoopModal.ts`, `src/ui/HUD.ts`):**",
@@ -137,7 +137,7 @@
       ],
       "bullets": [
         {
-          "text": "**Hợp nhất an toàn `v4.3.2` / `v4.3.1` / `v4.3.0` / `v4.2.3` + `v4.2.1` Onboarding (`src/main.ts`, `src/ui/HomeScreen.ts`, `server/coopServer.ts`, `public/_headers`):** Giữ trọn toàn bộ UI Carved-Bronze `v4.3.0`, rAF/WebAudio crash resilience `v4.3.1`, hoạt ảnh Lướt `[Space]` & Kỹ năng `[E]` định hướng 5 Class (`v4.2.3`), `SupabaseCloudAuthApi` & Cloudflare auto-sync `v4.3.2`; chặn xung đột async `_restoreAccount()` của `HomeScreenUI` khi Onboarding bật, mở guard `/api/admin/*` độc lập không cần Supabase `accountVerifier`, và giữ quyền `microphone=(self)` trong `public/_headers`.",
+          "text": "**Hợp nhất an toàn `v4.3.2` / `4079813` / `v4.3.1` / `v4.3.0` / `v4.2.3` + `v4.2.1` Onboarding (`src/main.ts`, `src/ui/{HomeScreen,pixelCoreKit}.ts`, `src/net/supabaseCloudAuthApi.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`, `server/coopServer.ts`, `public/{_headers,_worker.js}`):** Giữ trọn bộ `--ui-*` runtime resolver & worker `/assets/ui/*` rewrite + `pixtel-api` v6 public routes (`4079813`), UI Carved-Bronze `v4.3.0`, rAF/WebAudio crash resilience `v4.3.1`, hoạt ảnh Lướt `[Space]` & Kỹ năng `[E]` định hướng 5 Class (`v4.2.3`), `SupabaseCloudAuthApi` & Cloudflare auto-sync `v4.3.2`; chặn xung đột async `_restoreAccount()` của `HomeScreenUI` khi Onboarding bật, mở guard `/api/admin/*` độc lập không cần Supabase `accountVerifier`, và giữ quyền `microphone=(self)` trong `public/_headers`.",
           "depth": 0
         },
         {
@@ -174,22 +174,70 @@
         "scripts/production/generate_expansion_weapon_icons.mjs",
         "src/assets/codixel-icons.{png,json}",
         "src/systems/{dungeonRooms,inventorySystem,combat,saveSystem,coopActivities}.ts",
-        "src/net/{protocol,coopClient,voiceChatManager}.ts",
+        "src/net/{protocol,coopClient,voiceChatManager,supabaseCloudAuthApi}.ts",
         "server/coopServer.ts",
+        "supabase/functions/pixtel-api/liveRoutes.ts",
         "src/game.ts",
         "src/main.ts",
-        "src/ui/{InventoryModal,CoopModal,HUD,MobileTouchUI,ChatPanel,HomeScreen}.ts",
+        "src/ui/{InventoryModal,CoopModal,HUD,MobileTouchUI,ChatPanel,HomeScreen,pixelCoreKit}.ts",
         "src/ui/{hudPreGameRedesign,modalsRedesign,pixelUiKit}.css",
         "style.css",
         "index.html",
-        "public/_headers",
+        "public/{_headers,_worker.js}",
         "tests/{dungeonRoomsAndSlotsTests,featureTests}.ts",
         "DEV_LOG.md"
       ],
-      "filesText": "`src/data/{types,expansionWeapons,equipments,lootTables}.ts`, `scripts/production/generate_expansion_weapon_icons.mjs`, `src/assets/codixel-icons.{png,json}`, `src/systems/{dungeonRooms,inventorySystem,combat,saveSystem,coopActivities}.ts`, `src/net/{protocol,coopClient,voiceChatManager}.ts`, `server/coopServer.ts`, `src/game.ts`, `src/main.ts`, `src/ui/{InventoryModal,CoopModal,HUD,MobileTouchUI,ChatPanel,HomeScreen}.ts`, `src/ui/{hudPreGameRedesign,modalsRedesign,pixelUiKit}.css`, `style.css`, `index.html`, `public/_headers`, `tests/{dungeonRoomsAndSlotsTests,featureTests}.ts`, `DEV_LOG.md`.",
-      "verified": "`npm run typecheck` (thoát `0`), `npm run export:map-drops` (`95` bảng, `1293` dòng, `155` item, `0` gaps), `npm run build:wiki` (`201` items, `27` enemies, `10` maps), `npm test` (**ALL 134/134 FEATURE SUITES PASSED CLEANLY!**), `npm run build`, `npm run build:server` (`dist-server/coopServer.mjs`), `npm run deploy:check` (`Verified 15/15 production artifacts inside dist/.`, `Secret scan passed`), và Playwright đa nền tảng (`PC 1280×720 / 1920×1080 + 2P WS Co-op`, `Android 390×844 / 667×375`, `iPhone/iPad 844×390 / 1024×768`) đều thoát `0` với `errors: []`, `overlaps: []`, `oob: []`, `docOverflowX: 0`, `smallTouchTargets: []`, `smallIosInputs: []`.",
+      "filesText": "`src/data/{types,expansionWeapons,equipments,lootTables}.ts`, `scripts/production/generate_expansion_weapon_icons.mjs`, `src/assets/codixel-icons.{png,json}`, `src/systems/{dungeonRooms,inventorySystem,combat,saveSystem,coopActivities}.ts`, `src/net/{protocol,coopClient,voiceChatManager,supabaseCloudAuthApi}.ts`, `server/coopServer.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`, `src/game.ts`, `src/main.ts`, `src/ui/{InventoryModal,CoopModal,HUD,MobileTouchUI,ChatPanel,HomeScreen,pixelCoreKit}.ts`, `src/ui/{hudPreGameRedesign,modalsRedesign,pixelUiKit}.css`, `style.css`, `index.html`, `public/{_headers,_worker.js}`, `tests/{dungeonRoomsAndSlotsTests,featureTests}.ts`, `DEV_LOG.md`.",
+      "verified": "Đã chạy đầy đủ sau hợp nhất `4079813`: `npm run typecheck`, `npm run export:map-drops` (`95` bảng, `1293` dòng, `155` item, `0` gaps), `npm run build:wiki` (`201` items, `27` enemies, `10` maps), `npm test` (**ALL 134/134 FEATURE SUITES PASSED CLEANLY!**), `npm run build`, `npm run build:server` (`dist-server/coopServer.mjs`), `npm run deploy:check` (`Verified 15/15 production artifacts inside dist/.`, `Secret scan passed`), và Playwright 3 nền tảng (`PC 1280×720 / 1920×1080 + 2P WS Co-op`, `Android 390×844 / 667×375`, `iPhone/iPad 844×390 / 1024×768`) đều thoát `0` với `errors: []`, `overlaps: []`, `oob: []`, `docOverflowX: 0`, `smallTouchTargets: []`, `smallIosInputs: []`.",
       "handoff": "Push `main` sẽ kích hoạt đồng bộ tự động GitHub Actions / `_worker.js` sang `https://pixtel.pages.dev/`. Trên VM cục bộ `npm run deploy:check` xác nhận đủ artifacts sẵn sàng; để chạy `wrangler pages deploy` trực tiếp ngoài CI cần có `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID`.",
       "nextSteps": "Kiểm tra runtime trực tiếp trên `https://pixtel.pages.dev/` sau khi pipeline Pages hoàn tất deploy commit `v4.3.3`."
+    },
+    {
+      "id": "2026-12-06-sua-loi-live-ui-asset-404-public-item-overri",
+      "rawTimestamp": "2026-12-06 16:05",
+      "date": "2026-12-06",
+      "time": "16:05",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Sửa Lỗi Live `--ui-*` Asset 404, Public Item Overrides & `check-name` Khách/Cloud (`pixtel-api` v6)",
+      "commitOrBranch": "`main` (`4079813`, nối tiếp `ec11866`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.3.3` — Zero-Error Production Parity Hotfix",
+      "version": "PIXTEL v4.3.3",
+      "versionGroup": "v4.3",
+      "highlights": [
+        "**1. Sửa 20× `404` biến CSS `--ui-*` trên production (`index.html`, `src/ui/pixelCoreKit.ts`, `public/_worker.js`):** Loại bỏ 79 khai báo `--ui-*: url(\"./ui/*.png\")` khỏi inline `<style>` trong `index.html` (tránh Vite tách vào `dist/assets/main-*.css` khiến trình duyệt tìm sai đường dẫn `/assets/ui/*.png`); chuyển sang mảng `UI_ASSET_CSS_VARS` phân giải qua `new URL(\"ui/...\", document.baseURI)` trong `initPixelUiCore()`, kèm quy tắc rewrite `/assets/ui/* -> /ui/*` trên Cloudflare Pages Worker `_worker.js`.",
+        "**2. Sửa `401` kiểm tra tên nhân vật khi chơi Khách & chế độ công khai (`src/net/supabaseCloudAuthApi.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`):** Cho `SupabaseCloudAuthApi.checkName()` bỏ qua gọi mạng khi `sess?.kind === \"guest\"` (validate cục bộ) và đưa `POST /api/auth/check-name` vào `handlePublicLiveRoutes` kèm đọc Bearer tùy chọn để kiểm tra trùng tên ngay cả khi người dùng tạo nhân vật trước khi đăng nhập.",
+        "**3. Mở public route `GET /api/items/overrides` và deploy `pixtel-api` v6 (`supabase/functions/pixtel-api/liveRoutes.ts`):** Đưa `GET /api/items/overrides` vào `handlePublicLiveRoutes` đọc `item_catalog_overrides` không cần phiên đăng nhập, loại bỏ lỗi `401` khi khởi động game; đã deploy `pixtel-api` v6 (`ACTIVE`) lên Supabase `evdjkyqvohdisonvhfmv` và xác minh HTTP `200` + CORS `https://pixtel.pages.dev`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Sửa 20× `404` biến CSS `--ui-*` trên production (`index.html`, `src/ui/pixelCoreKit.ts`, `public/_worker.js`):** Loại bỏ 79 khai báo `--ui-*: url(\"./ui/*.png\")` khỏi inline `<style>` trong `index.html` (tránh Vite tách vào `dist/assets/main-*.css` khiến trình duyệt tìm sai đường dẫn `/assets/ui/*.png`); chuyển sang mảng `UI_ASSET_CSS_VARS` phân giải qua `new URL(\"ui/...\", document.baseURI)` trong `initPixelUiCore()`, kèm quy tắc rewrite `/assets/ui/* -> /ui/*` trên Cloudflare Pages Worker `_worker.js`.",
+          "depth": 0
+        },
+        {
+          "text": "**2. Sửa `401` kiểm tra tên nhân vật khi chơi Khách & chế độ công khai (`src/net/supabaseCloudAuthApi.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`):** Cho `SupabaseCloudAuthApi.checkName()` bỏ qua gọi mạng khi `sess?.kind === \"guest\"` (validate cục bộ) và đưa `POST /api/auth/check-name` vào `handlePublicLiveRoutes` kèm đọc Bearer tùy chọn để kiểm tra trùng tên ngay cả khi người dùng tạo nhân vật trước khi đăng nhập.",
+          "depth": 0
+        },
+        {
+          "text": "**3. Mở public route `GET /api/items/overrides` và deploy `pixtel-api` v6 (`supabase/functions/pixtel-api/liveRoutes.ts`):** Đưa `GET /api/items/overrides` vào `handlePublicLiveRoutes` đọc `item_catalog_overrides` không cần phiên đăng nhập, loại bỏ lỗi `401` khi khởi động game; đã deploy `pixtel-api` v6 (`ACTIVE`) lên Supabase `evdjkyqvohdisonvhfmv` và xác minh HTTP `200` + CORS `https://pixtel.pages.dev`.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "index.html",
+        "src/ui/pixelCoreKit.ts",
+        "public/_worker.js",
+        "src/net/supabaseCloudAuthApi.ts",
+        "supabase/functions/pixtel-api/liveRoutes.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        ".brain/*"
+      ],
+      "filesText": "`index.html`, `src/ui/pixelCoreKit.ts`, `public/_worker.js`, `src/net/supabaseCloudAuthApi.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/*`",
+      "verified": "`npm run export:map-drops` (95 tables, 1148 rows, 0 gaps), `npm run build:wiki` (185 items, 117 changelog entries, 32 sitemap URLs), `npm run typecheck`, `npm test` (**ALL 132/132 suites PASS**), `npm run build:server` (`dist-server/coopServer.mjs`), và curl live `pixtel-api` v6 (`GET /api/items/overrides` `200`, `POST /api/auth/check-name` `200`).",
+      "handoff": "5 hàm PL/pgSQL có chứa `DELETE` (`disband_guild_atomic`, `guild_vault_transfer_atomic`, `rollback_event_claim_atomic`, `rollback_event_shop_buy_atomic`, `cleanup_expired_*`) giữ nguyên trong file migration gốc cho `supabase db push`/Dashboard SQL Editor.",
+      "nextSteps": "Đẩy commit lên `origin/main` và triển khai bản `dist/` mới nhất lên `https://pixtel.pages.dev/`, kiểm tra Playwright headless `0` console error / `0` HTTP >= 400."
     },
     {
       "id": "2026-12-06-dong-bo-github-cloudflare-pages-pixtel-pages",
