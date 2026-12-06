@@ -27,6 +27,8 @@ export class MobileTouchUI {
   private ultSubEl: HTMLElement;
   private interactBtn: HTMLElement;
   private interactSubEl: HTMLElement | null;
+  private potionBtn: HTMLElement | null;
+  private potionSubEl: HTMLElement | null;
   private rotateBanner: HTMLElement;
   private autoAimBtn: HTMLButtonElement | null;
   private reloadBtn: HTMLButtonElement | null;
@@ -34,7 +36,7 @@ export class MobileTouchUI {
   private joyTouchId: number | null = null;
   private joyOriginX = 0;
   private joyOriginY = 0;
-  private readonly joyMaxR = 44;
+  private readonly joyMaxR = 38;
   private sprintLocked = false;
   private rotateBannerDismissed = false;
 
@@ -65,6 +67,8 @@ export class MobileTouchUI {
     this.ultSubEl = document.getElementById("touch-ult-sub")!;
     this.interactBtn = document.getElementById("touch-btn-interact")!;
     this.interactSubEl = this.interactBtn.querySelector(".touch-btn-sub");
+    this.potionBtn = document.getElementById("touch-btn-potion");
+    this.potionSubEl = document.getElementById("touch-potion-sub");
     this.rotateBanner = document.getElementById("mobile-rotate-banner")!;
 
     this._arrangeErgonomicTouchChrome();
@@ -85,9 +89,32 @@ export class MobileTouchUI {
     this._syncInputModeAttrs(isTouchCapable);
 
     this._bindTouchEvents();
+    this._syncDynamicViewportHeight();
     this._checkOrientation();
-    window.addEventListener("resize", () => this._checkOrientation());
-    window.addEventListener("orientationchange", () => this._checkOrientation());
+    window.addEventListener("resize", () => {
+      this._syncDynamicViewportHeight();
+      this._checkOrientation();
+    });
+    window.addEventListener("orientationchange", () => {
+      this._syncDynamicViewportHeight();
+      this._checkOrientation();
+    });
+    window.visualViewport?.addEventListener("resize", () => {
+      this._syncDynamicViewportHeight();
+      this._checkOrientation();
+    });
+  }
+
+  private _syncDynamicViewportHeight() {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const h = Math.round(window.visualViewport?.height || window.innerHeight || 0);
+    const w = Math.round(window.visualViewport?.width || window.innerWidth || 0);
+    if (h > 0) {
+      document.documentElement.style.setProperty("--app-dvh", `${h}px`);
+    }
+    if (w > 0) {
+      document.documentElement.style.setProperty("--app-dvw", `${w}px`);
+    }
   }
 
   private _syncInputModeAttrs(active: boolean) {
@@ -146,6 +173,7 @@ export class MobileTouchUI {
     this.game.mobileMode = !this.game.mobileMode;
     this._syncInputModeAttrs(this.game.mobileMode);
     if (!this.game.mobileMode) {
+      document.body.classList.remove("mobile-menu-open", "mobile-stats-expanded");
       this._resetAllTouches();
     }
     this.update();
@@ -231,11 +259,13 @@ export class MobileTouchUI {
         this.joyTouchId = t.identifier;
 
         const rect = this.joyZone.getBoundingClientRect();
-        this.joyOriginX = Math.max(rect.left + 52, Math.min(rect.right - 52, t.clientX));
-        this.joyOriginY = Math.max(rect.top + 52, Math.min(rect.bottom - 52, t.clientY));
+        const halfBase = Math.max(36, Math.round((this.joyBase.offsetWidth || 78) / 2));
+        const pad = halfBase + 4;
+        this.joyOriginX = Math.max(rect.left + pad, Math.min(Math.max(rect.left + pad, rect.right - pad), t.clientX));
+        this.joyOriginY = Math.max(rect.top + pad, Math.min(Math.max(rect.top + pad, rect.bottom - pad), t.clientY));
 
-        this.joyBase.style.left = `${Math.round(this.joyOriginX - rect.left - 48)}px`;
-        this.joyBase.style.top = `${Math.round(this.joyOriginY - rect.top - 48)}px`;
+        this.joyBase.style.left = `${Math.round(this.joyOriginX - rect.left - halfBase)}px`;
+        this.joyBase.style.top = `${Math.round(this.joyOriginY - rect.top - halfBase)}px`;
         this.joyBase.classList.add("active");
         this._updateJoystick(t.clientX, t.clientY);
       },
@@ -373,6 +403,9 @@ export class MobileTouchUI {
     bindInstantBtn(this.skillBtn, () => this.game.mobileSkillE());
     bindInstantBtn(this.ultBtn, () => this.game.mobileUltQ());
     bindInstantBtn(this.interactBtn, () => this.game.interactNearest());
+    if (this.potionBtn) {
+      bindInstantBtn(this.potionBtn, () => this.game.useConsumableSlot(1));
+    }
     if (this.autoAimBtn) {
       bindInstantBtn(this.autoAimBtn, () => {
         sfx.playUiClick();
@@ -505,6 +538,15 @@ export class MobileTouchUI {
     this.ultBtn.style.setProperty("--ult-deg", `${Math.min(360, ultPct * 3.6).toFixed(1)}deg`);
     this.ultSubEl.textContent = ultReady ? "BÙNG NỔ!" : `${ultPct}%`;
     this.ultBtn.classList.toggle("ult-ready", ultReady);
+
+    if (this.potionBtn && this.potionSubEl) {
+      const potGroup = this.game.inv.getHotkeyGroupForSlot(1);
+      const potCnt = this.game.inv.countConsumableGroup(potGroup);
+      const potCd = p.potCd ?? 0;
+      this.potionSubEl.textContent = potCd > 0 ? `${potCd.toFixed(1)}s` : potCnt > 0 ? `x${potCnt}` : "HẾT";
+      this.potionBtn.classList.toggle("on-cd", potCd > 0 || potCnt <= 0);
+      this.potionBtn.classList.toggle("empty-pot", potCnt <= 0);
+    }
 
     const rescueAlly = Boolean(this.game.coop.isConnected && this.game.getNearestDownedAlly());
     const hasInteract = Boolean(this.game.nearestInteractable) || rescueAlly;

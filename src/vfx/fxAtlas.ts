@@ -61,21 +61,28 @@ export class FxAtlas {
       clearFrame(frame);
       inst.draw(frame, layer ?? undefined);
 
+      const scanX0 = Math.max(0, Math.min(frame.cx0, frame.lx0));
+      const scanY0 = Math.max(0, Math.min(frame.cy0, frame.ly0));
+      const scanX1 = Math.min(rawW - 1, Math.max(frame.cx1, frame.lx1));
+      const scanY1 = Math.min(rawH - 1, Math.max(frame.cy1, frame.ly1));
+
       const C = frame.color, L = frame.light;
       let hasPixels = false;
-      for (let y = 0; y < rawH; y++) {
-        const row = y * rawW;
-        for (let x = 0; x < rawW; x++) {
-          const idx = row + x;
-          const ca = C[idx] >>> 24;
-          const l = L[idx] & 0xffffff;
-          const lMax = Math.max(l & 255, (l >>> 8) & 255, (l >>> 16) & 255);
-          if (ca > 0 || lMax > 10) {
-            hasPixels = true;
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
+      if (scanX0 <= scanX1 && scanY0 <= scanY1) {
+        for (let y = scanY0; y <= scanY1; y++) {
+          const row = y * rawW;
+          for (let x = scanX0; x <= scanX1; x++) {
+            const idx = row + x;
+            const ca = C[idx] >>> 24;
+            const l = L[idx] & 0xffffff;
+            const lMax = Math.max(l & 255, (l >>> 8) & 255, (l >>> 16) & 255);
+            if (ca > 0 || lMax > 10) {
+              hasPixels = true;
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
           }
         }
       }

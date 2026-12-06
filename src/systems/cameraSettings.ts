@@ -36,22 +36,22 @@ export const BASE_VIEW_W = 480;
 export const BASE_VIEW_H = 270;
 export const CAMERA_TILE_SIZE = 16;
 
-// Max FOV clamp: 0.75x => 640x360 (40x22.5 tiles; half-diagonal 367px < 420px Co-op sync radius)
-export const MIN_CAMERA_ZOOM = 0.75;
-// Min FOV clamp: 1.35x => 356x200 (22.25x12.5 tiles)
-export const MAX_CAMERA_ZOOM = 1.35;
-export const MAX_VIEW_W = 640;
-export const MAX_VIEW_H = 360;
-export const MIN_VIEW_W = 356;
-export const MIN_VIEW_H = 200;
+// Max FOV clamp: 0.56x => 856x482 (53.5x30.1 tiles; half-diagonal 491px < 560px Co-op sync radius)
+export const MIN_CAMERA_ZOOM = 0.56;
+// Min FOV clamp: 1.15x => 416x234 (26.0x14.6 tiles)
+export const MAX_CAMERA_ZOOM = 1.15;
+export const MAX_VIEW_W = 856;
+export const MAX_VIEW_H = 482;
+export const MIN_VIEW_W = 416;
+export const MIN_VIEW_H = 234;
 
 export const CAMERA_PRESET_ZOOMS: Record<Exclude<CameraZoomMode, "auto" | "custom">, number> = {
-  close: 1.25,
-  balanced: 1.0,
-  wide: 0.8,
+  close: 0.88,
+  balanced: 0.7,
+  wide: 0.6,
 };
 
-export const CAMERA_STORAGE_KEY = "pixtel_camera_settings_v1";
+export const CAMERA_STORAGE_KEY = "pixtel_camera_settings_v2";
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -64,13 +64,13 @@ function clampEven(v: number, min: number, max: number): number {
 }
 
 export function clampCameraZoom(zoom: number): number {
-  if (!Number.isFinite(zoom)) return 1.0;
+  if (!Number.isFinite(zoom)) return 0.7;
   return Math.round(clamp(zoom, MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM) * 100) / 100;
 }
 
 /**
  * Detects viewport resolution & OS DPI scaling (125%/150% etc.) and selects
- * an optimal default world zoom so pixel sprites & HUD stay well-proportioned.
+ * a wide, elevated default world zoom so projectiles, enemy telegraphs & camps are clearly visible.
  */
 export function detectDisplayProfile(
   innerWidth: number,
@@ -83,27 +83,32 @@ export function detectDisplayProfile(
   const dprScale = Math.min(dpr, 2);
   const effectiveW = Math.round(logicalW * dprScale);
   const effectiveH = Math.round(logicalH * dprScale);
+  const isHandheldViewport = Math.min(logicalW, logicalH) <= 500;
 
   let tier: CameraResolutionTier;
   let tag: string;
   let autoZoom: number;
 
-  if (effectiveW <= 1366 || effectiveH <= 768) {
+  if (isHandheldViewport) {
+    tier = "hd";
+    tag = "Mobile";
+    autoZoom = 0.84; // ~20.1 tiles vertical (572x322) - wide view while keeping touch sprites clear
+  } else if (effectiveW <= 1366 || effectiveH <= 768) {
     tier = "hd";
     tag = "HD";
-    autoZoom = 1.3; // ~13.0 tiles vertical (368x208) - keeps sprites crisp on small screens
+    autoZoom = 0.74; // ~22.75 tiles vertical (648x364) - spacious view for windowed browsers & HD laptops
   } else if (effectiveW <= 1920 && effectiveH <= 1080) {
     tier = "fhd";
     tag = "FHD";
-    autoZoom = 1.1; // ~15.25 tiles vertical (436x244) - balanced standard Full HD
+    autoZoom = 0.68; // ~24.75 tiles vertical (706x396) - elevated Full HD tactical field of view
   } else if (effectiveW < 3440 && effectiveH < 2160) {
     tier = "qhd";
     tag = "2K";
-    autoZoom = 0.9; // ~18.75 tiles vertical (532x300) - reduces overscaled feel on QHD/2K
+    autoZoom = 0.62; // ~27.25 tiles vertical (774x436) - panoramic QHD/2K overview
   } else {
     tier = "uhd";
     tag = effectiveW >= 3440 && effHIsNot4k(effectiveW, effectiveH) ? "Ultrawide" : "4K";
-    autoZoom = 0.95; // ~17.75 tiles vertical (504x284) - keeps sprites legible on 4K/Ultrawide
+    autoZoom = 0.64; // ~26.38 tiles vertical (750x422) - wide 4K/Ultrawide combat overview
   }
 
   return {
@@ -138,7 +143,7 @@ export function computeViewportMetrics(zoom: number): CameraViewportMetrics {
 export function loadCameraSettings(): CameraSettingsData {
   try {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(CAMERA_STORAGE_KEY) : null;
-    if (!raw) return { mode: "auto", zoom: 1.0 };
+    if (!raw) return { mode: "auto", zoom: 0.7 };
     const parsed = JSON.parse(raw) as Partial<CameraSettingsData> | null;
     const mode = parsed?.mode;
     if (
@@ -150,13 +155,13 @@ export function loadCameraSettings(): CameraSettingsData {
     ) {
       return {
         mode,
-        zoom: clampCameraZoom(typeof parsed?.zoom === "number" ? parsed.zoom : 1.0),
+        zoom: clampCameraZoom(typeof parsed?.zoom === "number" ? parsed.zoom : 0.7),
       };
     }
   } catch {
     // Ignore storage failures in restricted/headless contexts
   }
-  return { mode: "auto", zoom: 1.0 };
+  return { mode: "auto", zoom: 0.7 };
 }
 
 export function saveCameraSettings(data: CameraSettingsData): void {

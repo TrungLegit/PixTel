@@ -106,7 +106,9 @@ html, body {
 #app-shell {
   position: relative;
   width: 100vw;
+  width: var(--app-dvw, 100dvw);
   height: 100vh;
+  height: var(--app-dvh, 100dvh);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -118,7 +120,9 @@ html, body {
   width: 100%;
   height: 100%;
   max-width: calc(100vh * (16 / 9));
+  max-width: calc(var(--app-dvh, 100dvh) * (16 / 9));
   max-height: calc(100vw * (9 / 16));
+  max-height: calc(var(--app-dvw, 100dvw) * (9 / 16));
   aspect-ratio: 16 / 9;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -3624,14 +3628,38 @@ textarea {
   bottom: 76px;
   width: 54px;
   height: 48px;
-  opacity: 0.45;
+  opacity: 0;
+  pointer-events: none;
   border-color: var(--border-mid);
+  transition: opacity 0.14s ease;
 }
 
 .touch-arc-btn.interact-btn.active-target {
   opacity: 1;
+  pointer-events: auto;
   background: #1d5c3c;
   border-color: var(--accent-gold);
+  box-shadow: 0 0 0 2px #07060d, inset 0 0 0 1px #ffe066;
+}
+
+.touch-arc-btn.potion-btn {
+  right: 172px;
+  bottom: 10px;
+  width: 54px;
+  height: 48px;
+  border-color: #ff6680;
+  background: rgba(52, 18, 30, 0.88);
+}
+
+.touch-arc-btn.potion-btn .touch-btn-sub {
+  color: #ffd6de;
+  font-weight: 700;
+}
+
+.touch-arc-btn.potion-btn.empty-pot {
+  opacity: 0.42;
+  border-color: #464c6b;
+  background: rgba(21, 20, 38, 0.72);
 }
 
 .touch-arc-btn.on-cd {
@@ -3672,13 +3700,19 @@ body.is-mobile-touch #game-canvas {
   cursor: default;
 }
 
-/* On mobile touch, keep the pixel Backpack + 4 tap-able Consumable Potions centered and hide PC-only skill boxes */
+/* On mobile touch, action buttons + quick potion replace the desktop bottom hotbar completely in landscape */
 body.is-mobile-touch #slot-skill-lmb,
 body.is-mobile-touch #slot-skill-e,
 body.is-mobile-touch #slot-skill-q,
 body.is-mobile-touch #slot-dash,
 body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   display: none;
+}
+
+@media (min-width: 521px) {
+  body.is-mobile-touch .hud-bottom-bar {
+    display: none !important;
+  }
 }
 
 /* =========================================================================
@@ -6923,69 +6957,94 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   .touch-joy-zone {
     left: max(6px, env(safe-area-inset-left));
     bottom: max(6px, env(safe-area-inset-bottom));
-    width: 164px;
-    height: 170px;
+    width: 176px;
+    height: 146px;
   }
   .touch-joy-base {
-    left: 14px;
-    bottom: 12px;
-    width: 88px;
-    height: 88px;
+    left: 12px;
+    bottom: 6px;
+    width: 78px;
+    height: 78px;
+  }
+  .touch-joy-knob {
+    width: 34px;
+    height: 34px;
   }
   .touch-sprint-pill {
-    left: 14px;
-    bottom: 112px;
-    min-width: 88px;
+    left: 8px;
+    bottom: 92px;
+    min-width: 82px;
     min-height: 44px;
-    padding: 4px 10px;
+    font-size: 12px;
+    padding: 3px 8px;
   }
   .touch-autoaim-pill {
-    left: 108px;
-    bottom: 112px;
+    left: 96px;
+    bottom: 92px;
     min-height: 44px;
-    padding: 4px 8px;
+    font-size: 12px;
+    padding: 3px 7px;
   }
   .touch-reload-pill {
-    left: 14px;
-    bottom: 162px;
+    left: 98px;
+    bottom: 42px;
     min-height: 44px;
-    padding: 4px 8px;
+    font-size: 12px;
+    padding: 3px 7px;
   }
   .touch-action-zone {
     right: max(6px, env(safe-area-inset-right));
     bottom: max(6px, env(safe-area-inset-bottom));
-    width: 182px;
-    height: 180px;
+    width: 196px;
+    height: 148px;
   }
   .touch-atk-btn {
     right: 4px;
     bottom: 4px;
-    width: 72px;
-    height: 72px;
+    width: 70px;
+    height: 70px;
+  }
+  .touch-atk-ico {
+    font-size: 14px;
+  }
+  .touch-atk-sub {
+    font-size: 12px;
   }
   .touch-arc-btn.dash-btn {
-    right: 82px;
-    bottom: 6px;
+    right: 80px;
+    bottom: 4px;
     width: 52px;
-    height: 46px;
+    height: 44px;
+  }
+  .touch-arc-btn.potion-btn {
+    right: 138px;
+    bottom: 4px;
+    width: 50px;
+    height: 44px;
   }
   .touch-arc-btn.ult-btn {
-    right: 12px;
-    bottom: 84px;
+    right: 10px;
+    bottom: 80px;
     width: 52px;
-    height: 46px;
+    height: 44px;
   }
   .touch-arc-btn.skill-btn {
-    right: 78px;
-    bottom: 60px;
+    right: 76px;
+    bottom: 54px;
     width: 52px;
-    height: 46px;
+    height: 44px;
   }
   .touch-arc-btn.interact-btn {
     right: 134px;
-    bottom: 60px;
-    width: 46px;
+    bottom: 54px;
+    width: 50px;
     height: 44px;
+  }
+  .touch-btn-ico {
+    font-size: 12px;
+  }
+  .touch-btn-sub {
+    font-size: 12px;
   }
 
   body.is-mobile-touch .hud-bottom-bar {
@@ -7229,7 +7288,9 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   width: 100%;
   height: 100%;
   max-width: calc(100vh * (16 / 9));
+  max-width: calc(var(--app-dvh, 100dvh) * (16 / 9));
   max-height: calc(100vw * (9 / 16));
+  max-height: calc(var(--app-dvw, 100dvw) * (9 / 16));
   aspect-ratio: 16 / 9;
   background: var(--ob-bg-void, #0b0917);
   border: 2px solid var(--ob-border-mid, #4e5b8c);
@@ -7248,6 +7309,42 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   z-index: 1;
 }
 
+.ob-intro-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 8px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 10px;
+  background: rgba(5, 4, 12, 0.88);
+  border: 2px solid var(--ob-border-mid, #4e5b8c);
+  box-shadow: 2px 2px 0 #05040c;
+  pointer-events: auto;
+}
+
+.ob-intro-caption {
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ob-gold, #ffe066);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ob-intro-skip-btn {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-color: var(--ob-cyan, #38e8ff);
+  color: var(--ob-cyan, #38e8ff);
+  flex-shrink: 0;
+}
+
 .ob-login-ui {
   position: relative;
   z-index: 2;
@@ -7258,6 +7355,11 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   flex-direction: column;
   justify-content: space-between;
   pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.ob-stage-shell.is-intro-playing .ob-login-ui {
+  opacity: 0;
 }
 
 .ob-login-ui button {
@@ -7696,21 +7798,85 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   min-width: 108px;
 }
 
-@media (max-width: 720px), (max-height: 440px) {
+@media (max-width: 860px), (max-height: 450px) {
   .ob-login-ui {
-    padding: 8px;
+    padding: 8px 12px;
+  }
+  .ob-logo-canvas {
+    width: clamp(128px, 21vw, 176px);
   }
   .ob-subtitle {
-    font-size: 14px;
+    font-size: 12px;
+  }
+  .ob-version-tag,
+  .ob-account-pill {
+    font-size: 12px;
+    padding: 1px 6px;
+  }
+  .ob-top-btn {
+    min-height: 38px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .ob-login-center {
+    margin-bottom: 6px;
   }
   .ob-server-ribbon {
-    min-width: 240px;
+    min-width: 220px;
+    min-height: 38px;
     font-size: 14px;
-    padding: 6px 12px;
+    padding: 4px 12px;
+  }
+  .ob-server-hint {
+    font-size: 12px;
   }
   .ob-play-btn {
-    min-width: 156px;
+    min-width: 148px;
+    min-height: 42px;
+    padding: 6px 20px;
     font-size: 16px;
+  }
+  .ob-switch-btn {
+    min-height: 38px;
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .ob-intro-bar {
+    left: 8px;
+    right: 8px;
+    bottom: 4px;
+    padding: 3px 8px;
+  }
+  .ob-intro-caption {
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 345px) {
+  .ob-login-ui {
+    padding: 5px 10px;
+  }
+  .ob-logo-canvas {
+    width: 116px;
+  }
+  .ob-brand-col {
+    gap: 2px;
+  }
+  .ob-subtitle {
+    display: none;
+  }
+  .ob-login-center {
+    margin-bottom: 4px;
+  }
+  .ob-server-ribbon {
+    min-height: 34px;
+    padding: 3px 10px;
+    font-size: 12px;
+  }
+  .ob-play-btn {
+    min-height: 38px;
+    padding: 5px 18px;
+    font-size: 14px;
   }
 }
 
