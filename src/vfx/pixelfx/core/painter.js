@@ -29,7 +29,12 @@ export class Painter {
 
   /** Put the effect's origin at (x, y) in frame space, mirrored if flip, rotated by angle (radians). */
   place(x, y, flip = false, angle = 0) {
-    this.tx = x; this.ty = y; this.fx = flip ? -1 : 1; this.cs = Math.cos(angle); this.sn = Math.sin(angle);
+    this.tx = Number.isFinite(x) ? x : 0;
+    this.ty = Number.isFinite(y) ? y : 0;
+    this.fx = flip ? -1 : 1;
+    const safeAngle = Number.isFinite(angle) ? angle : 0;
+    this.cs = Math.cos(safeAngle);
+    this.sn = Math.sin(safeAngle);
     return this;
   }
 
@@ -49,6 +54,11 @@ export class Painter {
     if (a < 1 && a <= BAYER[((sy & 3) << 2) | (sx & 3)]) return;
     const x = sx - this.ox, y = sy - this.oy;
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+    const f = this.frame;
+    if (x < f.cx0) f.cx0 = x;
+    if (x > f.cx1) f.cx1 = x;
+    if (y < f.cy0) f.cy0 = y;
+    if (y > f.cy1) f.cy1 = y;
     this.C[y * this.w + x] = c;
   }
   add(sx, sy, c, k = 1) {
@@ -56,6 +66,11 @@ export class Painter {
     if (k <= 0.004) return;
     const x = sx - this.ox, y = sy - this.oy;
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+    const f = this.frame;
+    if (x < f.lx0) f.lx0 = x;
+    if (x > f.lx1) f.lx1 = x;
+    if (y < f.ly0) f.ly0 = y;
+    if (y > f.ly1) f.ly1 = y;
     const i = y * this.w + x, d = this.L[i];
     const r = Math.min(255, (d & 255) + (c & 255) * k) | 0;
     const g = Math.min(255, ((d >>> 8) & 255) + ((c >>> 8) & 255) * k) | 0;
@@ -71,6 +86,11 @@ export class Painter {
     if (!c || a <= 0.004) return;
     const x = sx - this.ox, y = sy - this.oy;
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+    const f = this.frame;
+    if (x < f.cx0) f.cx0 = x;
+    if (x > f.cx1) f.cx1 = x;
+    if (y < f.cy0) f.cy0 = y;
+    if (y > f.cy1) f.cy1 = y;
     const i = y * this.w + x, d = this.C[i], da = (d >>> 24) / 255, oa = a + da * (1 - a), k = a / oa;
     const ch = (s) => ((((c >>> s) & 255) * k + ((d >>> s) & 255) * (1 - k)) & 255);
     this.C[i] = (((oa * 255) & 255) << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
@@ -106,11 +126,18 @@ export class Painter {
    * local space: fn(lx, ly, sx, sy). The basis of every filled shape, so shapes mirror and rotate exactly.
    */
   each(x0, y0, x1, y1, fn) {
+    if (
+      !Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(x1) || !Number.isFinite(y1) ||
+      !Number.isFinite(this.ox) || !Number.isFinite(this.oy) || !Number.isFinite(this.tx) || !Number.isFinite(this.ty)
+    ) {
+      return;
+    }
     let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
     for (let k = 0; k < 4; k++) {
       const x = k & 1 ? x1 : x0, y = k & 2 ? y1 : y0, sx = this.toX(x, y), sy = this.toY(x, y);
       if (sx < ax) ax = sx; if (sx > bx) bx = sx; if (sy < ay) ay = sy; if (sy > by) by = sy;
     }
+    if (!Number.isFinite(ax) || !Number.isFinite(bx) || !Number.isFinite(ay) || !Number.isFinite(by)) return;
     const sx0 = Math.max(Math.floor(ax), this.ox), sx1 = Math.min(Math.ceil(bx), this.ox + this.w - 1);
     const sy0 = Math.max(Math.floor(ay), this.oy), sy1 = Math.min(Math.ceil(by), this.oy + this.h - 1);
     for (let sy = sy0; sy <= sy1; sy++)
@@ -137,15 +164,22 @@ export class Painter {
   // ---- shapes. Colors (c) and alphas (a) can be numbers or functions of the shape's own coordinates.
   /** 1 px line. c and a may be functions of u (0 at the start, 1 at the end). */
   line(x0, y0, x1, y1, c, a = 1) {
+    if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(x1) || !Number.isFinite(y1)) return;
     let sx = this.cellX(x0, y0), sy = this.cellY(x0, y0);
-    const ex = this.cellX(x1, y1), ey = this.cellY(x1, y1);
+    let ex = this.cellX(x1, y1), ey = this.cellY(x1, y1);
+    if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(ex) || !Number.isFinite(ey)) return;
+    const minX = this.ox - 2048, maxX = this.ox + this.w + 2048;
+    const minY = this.oy - 2048, maxY = this.oy + this.h + 2048;
+    sx = clamp(sx, minX, maxX) | 0; sy = clamp(sy, minY, maxY) | 0;
+    ex = clamp(ex, minX, maxX) | 0; ey = clamp(ey, minY, maxY) | 0;
     const dx = Math.abs(ex - sx), dy = -Math.abs(ey - sy), stepx = sx < ex ? 1 : -1, stepy = sy < ey ? 1 : -1;
     const n = Math.max(dx, -dy) || 1, fc = typeof c === "function", fa = typeof a === "function";
+    const maxSteps = Math.min(4096, dx - dy + 2);
     let err = dx + dy, i = 0;
     for (;;) {
       const u = i++ / n;
       this.put(sx, sy, fc ? c(u) : c, fa ? a(u) : a);
-      if (sx === ex && sy === ey) break;
+      if ((sx === ex && sy === ey) || i > maxSteps) break;
       const e2 = 2 * err;
       if (e2 >= dy) { err += dy; sx += stepx; }
       if (e2 <= dx) { err += dx; sy += stepy; }

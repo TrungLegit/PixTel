@@ -74,7 +74,8 @@ export interface AccountClientOptions {
 
 const rawEnv = typeof import.meta !== "undefined" && typeof import.meta.env === "object" ? import.meta.env : undefined;
 const SUPABASE_URL = rawEnv?.VITE_SUPABASE_URL?.trim() ?? "";
-const SUPABASE_ANON_KEY = rawEnv?.VITE_SUPABASE_ANON_KEY?.trim() ?? "";
+const SUPABASE_ANON_KEY =
+  rawEnv?.VITE_SUPABASE_ANON_KEY?.trim() || rawEnv?.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() || "";
 const AUTH_STORAGE_KEY = "pixtel_supabase_auth_v1";
 const KNOWN_EMAILS_STORAGE_KEY = "pixtel_known_account_emails_v1";
 const LOCAL_DEV_ACCOUNTS_KEY = "pixtel_local_dev_accounts_v1";

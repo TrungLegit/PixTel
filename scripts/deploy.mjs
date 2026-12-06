@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const args = process.argv.slice(2);
@@ -66,7 +66,15 @@ function sanitizeProdPublicUrl(raw) {
   }
 }
 
-runStep("1. Strict secret & zero-GitHub check", process.execPath, ["scripts/check-secrets.mjs", "--strict"]);
+function currentGitCommit() {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim() || "local";
+  } catch {
+    return "local";
+  }
+}
+
+runStep("1. Strict secret scan", process.execPath, ["scripts/check-secrets.mjs", "--strict"]);
 runStep("2. Export verified map drops", npmCmd, ["run", "export:map-drops"]);
 runStep("3. Build Wiki catalog & SEO sitemap/robots", npmCmd, ["run", "build:wiki"]);
 runStep("4. Typecheck client & server", npmCmd, ["run", "typecheck"]);
@@ -78,7 +86,25 @@ runStep("5. Build production bundle (dist/)", npmCmd, ["run", "build"], {
   VITE_API_URL: sanitizeProdPublicUrl(process.env.VITE_API_URL),
   VITE_WS_URL: sanitizeProdPublicUrl(process.env.VITE_WS_URL),
   VITE_SERVER_URL: sanitizeProdPublicUrl(process.env.VITE_SERVER_URL),
+  VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || "https://evdjkyqvohdisonvhfmv.supabase.co",
+  VITE_SUPABASE_ANON_KEY:
+    process.env.VITE_SUPABASE_ANON_KEY || "sb_publishable_3ckvJIkaYP1LQuMCtU7Qnw_gvBjNjsV",
 });
+
+writeFileSync(
+  join(process.cwd(), "dist/version.json"),
+  JSON.stringify(
+    {
+      commit: currentGitCommit(),
+      branch: targetBranch,
+      builtAt: new Date().toISOString(),
+      source: "deploy-script",
+    },
+    null,
+    2
+  ) + "\n",
+  "utf8"
+);
 
 const requiredOutputs = [
   "dist/index.html",
@@ -87,6 +113,8 @@ const requiredOutputs = [
   "dist/404.html",
   "dist/_headers",
   "dist/_redirects",
+  "dist/_worker.js",
+  "dist/version.json",
   "dist/sw.js",
   "dist/manifest.webmanifest",
   "dist/sitemap.xml",

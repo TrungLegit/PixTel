@@ -613,7 +613,11 @@ export function startCoopServer(
 ): Promise<RunningCoopServer> {
   const supabaseRepository = SupabasePlayerDataRepository.fromEnvironment();
   const repository = options.repository ?? supabaseRepository;
-  const accountVerifier = options.accountVerifier ?? supabaseRepository;
+  const accountVerifier =
+    options.accountVerifier ??
+    (repository && typeof (repository as Partial<AccountVerifier>).getUserId === "function"
+      ? (repository as unknown as AccountVerifier)
+      : supabaseRepository);
   const allowedOrigins = new Set(
     options.allowedOrigins ??
       (process.env.ALLOWED_ORIGINS ?? DEFAULT_ORIGINS.join(","))

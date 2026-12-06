@@ -336,6 +336,16 @@ export class PixTelOpenWorldGame {
   readonly projectiles: ProjectileEntity[] = [];
   readonly turrets: TurretEntity[] = [];
   readonly hazards: HazardEntity[] = [];
+  private readonly dashEchoes: Array<{
+    x: number;
+    y: number;
+    facing: number;
+    facingDir: "down" | "up" | "left" | "right";
+    walkFrame: number;
+    life: number;
+    maxLife: number;
+  }> = [];
+  private dashEchoSampleTimer = 0;
   discoveredLore = new Set<string>();
   noticeBoardRead = false;
   unlockedHiddenItems = new Set<string>();
@@ -450,6 +460,8 @@ export class PixTelOpenWorldGame {
   private weaponPixelfxTimer = 0;
   private lastBarrierWarn = 0;
   private lastRaf = 0;
+  private _loopStarted = false;
+  private _lastFrameErrLogAt = 0;
   private ui: GameUiCallbacks;
 
   accountLoggedIn = false;
@@ -838,6 +850,10 @@ export class PixTelOpenWorldGame {
     this.cameraZoom = clampCameraZoom(zoom);
     this._syncViewportToZoom(true);
     return this.getCameraInfo();
+  }
+
+  stepCameraZoom(delta: number): CameraInfoSnapshot {
+    return this.setCameraZoom(this.cameraZoom + delta);
   }
 
   resetCameraAuto(): CameraInfoSnapshot {
@@ -1306,6 +1322,7 @@ export class PixTelOpenWorldGame {
     this.projectiles.length = 0;
     this.turrets.length = 0;
     this.hazards.length = 0;
+    this.dashEchoes.length = 0;
     this.activeBossLock = null;
     this.lastBarrierWarn = 0;
     this.vfx.clearAll();
@@ -1405,6 +1422,7 @@ export class PixTelOpenWorldGame {
     this.projectiles.length = 0;
     this.turrets.length = 0;
     this.hazards.length = 0;
+    this.dashEchoes.length = 0;
     this.activeBossLock = null;
     this.lastBarrierWarn = 0;
     this.vfx.clearAll();
@@ -1511,6 +1529,7 @@ export class PixTelOpenWorldGame {
     this.projectiles.length = 0;
     this.turrets.length = 0;
     this.hazards.length = 0;
+    this.dashEchoes.length = 0;
     this.activeBossLock = null;
     this.lastBarrierWarn = 0;
     this.vfx.clearAll();
@@ -2786,24 +2805,53 @@ export class PixTelOpenWorldGame {
 
   private _broadcastHeroFx(kind: "slash" | "charge" | "skill" | "ult" | "dash") {
     if (!this.coop.isConnected) return;
+    const cid = this.player.classId;
+    const dashPreset =
+      cid === "chroma_mage"
+        ? "dash-mage"
+        : cid === "bit_rogue"
+          ? "dash-rogue"
+          : cid === "pixel_tinker"
+            ? "dash-tinker"
+            : cid === "chroma_ranger"
+              ? "dash-ranger"
+              : "dash-knight";
+    const skillPreset =
+      cid === "chroma_mage"
+        ? "arcane-burst"
+        : cid === "bit_rogue"
+          ? "bleed-slash"
+          : cid === "pixel_tinker"
+            ? "emp-blast"
+            : cid === "chroma_ranger"
+              ? "ranger-shot"
+              : "shield-slam";
     const preset =
       kind === "ult"
         ? "collect-burst-legendary"
         : kind === "charge"
           ? "crit-gold"
           : kind === "skill"
-            ? "zap-hit"
+            ? skillPreset
             : kind === "dash"
-              ? "death-poof"
-              : "hit-cyan";
+              ? dashPreset
+              : "hit-gold";
+    const fxAngle =
+      kind === "dash" && (this.player.dashVx !== 0 || this.player.dashVy !== 0)
+        ? Math.atan2(this.player.dashVy, this.player.dashVx)
+        : this.player.aimAngle;
     const wpn = this.inv.getValidEquippedWeapon(this.player.classId);
     this.coop.send({
       type: "hero_fx",
       playerId: this.coop.localId,
       preset,
-      x: Math.round(this.player.x + Math.cos(this.player.aimAngle) * 14),
-      y: Math.round(this.player.y - 6 + Math.sin(this.player.aimAngle) * 14),
-      angle: this.player.aimAngle,
+      x: Math.round(
+        kind === "dash" ? this.player.x : this.player.x + Math.cos(fxAngle) * 14
+      ),
+      y: Math.round(
+        kind === "dash" ? this.player.y - 9 : this.player.y - 6 + Math.sin(fxAngle) * 14
+      ),
+      angle: fxAngle,
       sfxKind: kind,
       classId: this.player.classId,
       element: wpn?.infusedElement,
@@ -2909,16 +2957,16 @@ export class PixTelOpenWorldGame {
     const out: EnemyNetSnapshot[] = [];
     for (const e of this.spawner.enemies) {
       if (e.hp <= 0) continue;
-      // On periodic full sync (16th tick), emit every living mob; otherwise cull idle distant patrols >420px
+      // On periodic full sync (16th tick), emit every living mob; otherwise cull idle distant patrols >560px
       let relevant =
         fullSync || e.isBoss || e.state !== "patrol" || e.hp < e.maxHp || e.element !== null;
       if (!relevant) {
-        if (Math.hypot(e.x - this.player.x, e.y - this.player.y) <= 420) {
+        if (Math.hypot(e.x - this.player.x, e.y - this.player.y) <= 560) {
           relevant = true;
         } else {
           for (const rp of this.remotePlayers.values()) {
             if (!this._isSameWorldInstance(rp.snap.mapId)) continue;
-            if (Math.hypot(e.x - rp.snap.x, e.y - rp.snap.y) <= 420) {
+            if (Math.hypot(e.x - rp.snap.x, e.y - rp.snap.y) <= 560) {
               relevant = true;
               break;
             }
@@ -3197,6 +3245,7 @@ export class PixTelOpenWorldGame {
       );
       this.projectiles.length = 0;
       this.hazards.length = 0;
+    this.dashEchoes.length = 0;
       this.activeBossLock = null;
       this.player.dashing = 0;
       this.player.respawnWaypointId = respawnWpId;
@@ -3609,6 +3658,7 @@ export class PixTelOpenWorldGame {
         // Replace local enemy table cleanly on initial Guest join so UIDs match Host 1:1!
         this.spawner.enemies.length = 0;
         this.hazards.length = 0;
+    this.dashEchoes.length = 0;
         this._applyWorldStateFromHost(pkt.enemies, pkt.totems as never, pkt.bossLock);
         if (!syncedMap && hostSnap && this.world.isInSafeTown(this.player.x, this.player.y)) {
           this.player.x = hostSnap.x + 16;
@@ -6003,26 +6053,106 @@ export class PixTelOpenWorldGame {
   }
 
   startLoop() {
+    if (this._loopStarted) return;
+    this._loopStarted = true;
     this.lastRaf = performance.now();
     const tick = (now: number) => {
-      const frameDeltaMs = Math.max(0.1, now - this.lastRaf);
+      const rawDeltaMs = now - this.lastRaf;
+      const frameDeltaMs = Number.isFinite(rawDeltaMs) ? Math.max(0.1, rawDeltaMs) : 16.67;
       this.perfMonitor.recordFrameMs(frameDeltaMs);
       const dt = Math.min(0.05, Math.max(0.001, frameDeltaMs / 1000));
       this.lastRaf = now;
-      if (this.running) {
-        const mapTrack: BgmTrackId = Object.prototype.hasOwnProperty.call(BGM_TRACKS, this.currentMapId)
-          ? (this.currentMapId as BgmTrackId)
-          : "ruins";
-        const desiredTrack: BgmTrackId = this.activeBossLock ? "boss" : mapTrack;
-        if (bgm.getCurrentTrack() !== desiredTrack) bgm.setTrack(desiredTrack);
-      } else if (bgm.getCurrentTrack() !== null) {
-        bgm.stop();
+
+      try {
+        if (this.running) {
+          const mapTrack: BgmTrackId = Object.prototype.hasOwnProperty.call(BGM_TRACKS, this.currentMapId)
+            ? (this.currentMapId as BgmTrackId)
+            : "ruins";
+          const desiredTrack: BgmTrackId = this.activeBossLock ? "boss" : mapTrack;
+          if (bgm.getCurrentTrack() !== desiredTrack) bgm.setTrack(desiredTrack);
+        } else if (bgm.getCurrentTrack() !== null) {
+          bgm.stop();
+        }
+      } catch (err) {
+        this.recoverFromFrameError("bgm", err);
       }
-      this._update(dt);
-      this._render();
+
+      try {
+        this._update(dt);
+      } catch (err) {
+        this.recoverFromFrameError("update", err);
+      }
+
+      try {
+        this._render();
+      } catch (err) {
+        this.recoverFromFrameError("render", err);
+      }
+
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+  }
+
+  /** Recovers gracefully from a transient frame exception so rAF keeps running instead of freezing. */
+  recoverFromFrameError(phase: "bgm" | "update" | "render", err: unknown): void {
+    const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (nowMs - this._lastFrameErrLogAt > 2000) {
+      this._lastFrameErrLogAt = nowMs;
+      console.error(`[PixTel] Frame error recovered during "${phase}":`, err);
+    }
+
+    if (this.player) {
+      if (!Number.isFinite(this.player.x) || !Number.isFinite(this.player.y)) {
+        let fx = WAYPOINTS[0].tx * TILE_SIZE + 8;
+        let fy = (WAYPOINTS[0].ty + 1) * TILE_SIZE + 8;
+        if (this.world.mapId) {
+          const map = EXPANSION_MAPS[this.world.mapId];
+          const wp =
+            map.waypoints.find((w) => w.id === this.player.respawnWaypointId) ??
+            map.waypoints.find((w) => w.id === map.respawnWaypointId);
+          const pt = wp ?? map.spawnPoint;
+          fx = pt.tx * TILE_SIZE + 8;
+          fy = (pt.ty + 1) * TILE_SIZE + 8;
+        } else {
+          const wp = WAYPOINTS.find((w) => w.id === this.player.respawnWaypointId) ?? WAYPOINTS[0];
+          fx = wp.tx * TILE_SIZE + 8;
+          fy = (wp.ty + 1) * TILE_SIZE + 8;
+        }
+        this.player.x = fx;
+        this.player.y = fy;
+        this.player.vx = 0;
+        this.player.vy = 0;
+        this.player.dashing = 0;
+        this._snapCamera();
+      }
+      if (!Number.isFinite(this.player.maxHp) || this.player.maxHp < 1) this.player.maxHp = 100;
+      if (!Number.isFinite(this.player.hp)) this.player.hp = Math.max(1, this.player.maxHp);
+      if (!Number.isFinite(this.player.maxStamina) || this.player.maxStamina < 1) this.player.maxStamina = 100;
+      if (!Number.isFinite(this.player.stamina)) this.player.stamina = this.player.maxStamina;
+    }
+
+    for (let i = this.spawner.enemies.length - 1; i >= 0; i--) {
+      const en = this.spawner.enemies[i];
+      if (!en || !Number.isFinite(en.x) || !Number.isFinite(en.y) || !Number.isFinite(en.hp)) {
+        this.spawner.enemies.splice(i, 1);
+      }
+    }
+
+    if (this.activeBossLock && !this.spawner.enemies.some((e) => e.uid === this.activeBossLock!.bossUid && e.hp > 0)) {
+      this.activeBossLock = null;
+    }
+
+    if (phase === "render") {
+      try {
+        this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        this.ctx.globalAlpha = 1;
+        this.ctx.globalCompositeOperation = "source-over";
+      } catch {
+        // Ignore headless/mock canvas context quirks
+      }
+      this.vfx.clearLive();
+    }
   }
 
   /** Steps simulation deterministically by `dt` seconds (used by automated headless tests). */
@@ -6750,12 +6880,37 @@ export class PixTelOpenWorldGame {
       }
     }
 
+    for (let i = this.dashEchoes.length - 1; i >= 0; i--) {
+      this.dashEchoes[i]!.life -= dt;
+      if (this.dashEchoes[i]!.life <= 0) {
+        this.dashEchoes.splice(i, 1);
+      }
+    }
+
     if (p.dashing > 0) {
+      this.dashEchoSampleTimer -= dt;
+      if (this.dashEchoSampleTimer <= 0) {
+        this.dashEchoSampleTimer = 0.032;
+        const dashPhase = Math.min(3, Math.max(0, Math.floor((1 - Math.min(1, p.dashing / 0.16)) * 4)));
+        if (this.dashEchoes.length >= 4) this.dashEchoes.shift();
+        this.dashEchoes.push({
+          x: p.x,
+          y: p.y,
+          facing: p.facing,
+          facingDir: p.facingDir,
+          walkFrame: dashPhase,
+          life: 0.2,
+          maxLife: 0.2,
+        });
+      }
       p.dashing -= dt;
       p.vx = p.dashVx;
       p.vy = p.dashVy;
       this.world.moveWithCollision(p, p.dashVx * dt, p.dashVy * dt, p.radius);
-    } else if (moving) {
+    } else {
+      this.dashEchoSampleTimer = 0;
+    }
+    if (p.dashing <= 0 && moving) {
       const sprintMult = p.sprinting ? 1.48 : 1.0;
       const buffMult = p.speedBuffTime > 0 ? 1 + (p.speedBuffPct || 0.28) : 1.0;
       const gustMult = p.chromaGustTime > 0 ? 1.18 : 1.0;
@@ -8111,7 +8266,57 @@ export class PixTelOpenWorldGame {
       drawList.push({
         y: p.y,
         draw: () => {
-          const frame = Math.floor(p.walkTime) % 4;
+          const frame =
+            heroAnim === "dash"
+              ? Math.min(3, Math.max(0, Math.floor((1 - Math.min(1, p.dashing / 0.16)) * 4)))
+              : Math.floor(p.walkTime) % 4;
+
+          if (this.dashEchoes.length > 0 && !p.downed) {
+            const echoColA =
+              p.classId === "chroma_mage"
+                ? "#c866ff"
+                : p.classId === "bit_rogue"
+                  ? "#ff3b7f"
+                  : p.classId === "chroma_ranger"
+                    ? "#38e89e"
+                    : p.classId === "pixel_tinker"
+                      ? "#ffc233"
+                      : "#ffd24a";
+            const echoColB =
+              p.classId === "chroma_mage"
+                ? "#ff77e9"
+                : p.classId === "bit_rogue"
+                  ? "#b855ff"
+                  : p.classId === "chroma_ranger"
+                    ? "#ffe066"
+                    : p.classId === "pixel_tinker"
+                      ? "#44ee88"
+                      : "#ff8a3d";
+            ctx.save();
+            for (let ei = 0; ei < this.dashEchoes.length; ei++) {
+              const ec = this.dashEchoes[ei]!;
+              const esx = Math.round(ec.x - camX);
+              const esy = Math.round(ec.y - camY);
+              if (Math.hypot(esx - sx, esy - sy) < 3) continue;
+              ctx.globalAlpha = Math.min(0.46, Math.max(0.08, (ec.life / ec.maxLife) * 0.44));
+              drawPaperDollHero(ctx, {
+                classId: p.classId,
+                gender: p.gender ?? this.pendingGender,
+                equipment: this.inv.equipment,
+                x: esx,
+                y: esy,
+                scale: 1,
+                walkFrame: ec.walkFrame,
+                facing: ec.facing,
+                facingDir: ec.facingDir,
+                animState: "dash",
+                silhouette: true,
+                silhouetteColor: ei % 2 === 0 ? echoColA : echoColB,
+                time: this.time,
+              });
+            }
+            ctx.restore();
+          }
 
           if (p.cloneTime > 0) {
             const attackingNow = p.attackAnimTime > 0;
@@ -8961,6 +9166,26 @@ export class PixTelOpenWorldGame {
         );
         return;
       }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.code === "Minus" || e.code === "NumpadSubtract") {
+          e.preventDefault();
+          const info = this.stepCameraZoom(-0.06);
+          this.ui.onToast(`📷 Tầm nhìn xa hơn: ${Math.round(info.tilesX)}×${Math.round(info.tilesY)} ô (${info.zoom.toFixed(2)}x)`, "info");
+          return;
+        }
+        if (e.code === "Equal" || e.code === "NumpadAdd") {
+          e.preventDefault();
+          const info = this.stepCameraZoom(0.06);
+          this.ui.onToast(`📷 Tầm nhìn gần hơn: ${Math.round(info.tilesX)}×${Math.round(info.tilesY)} ô (${info.zoom.toFixed(2)}x)`, "info");
+          return;
+        }
+        if (e.code === "Digit0") {
+          e.preventDefault();
+          const info = this.resetCameraAuto();
+          this.ui.onToast(`📷 Tầm nhìn tự động: ${Math.round(info.tilesX)}×${Math.round(info.tilesY)} ô (${info.zoom.toFixed(2)}x)`, "info");
+          return;
+        }
+      }
       sfx.unlock();
       bgm.unlock();
       this.keys.add(e.code);
@@ -9026,6 +9251,16 @@ export class PixTelOpenWorldGame {
     };
 
     this.canvas.addEventListener("mousemove", updateMouse);
+    this.canvas.addEventListener(
+      "wheel",
+      (ev) => {
+        if (!this.running || this.activeModal !== null || ev.deltaY === 0) return;
+        ev.preventDefault();
+        this.stepCameraZoom(ev.deltaY > 0 ? -0.04 : 0.04);
+        updateMouse(ev);
+      },
+      { passive: false }
+    );
     this.canvas.addEventListener("mousedown", (ev) => {
       if (!this.running || this.activeModal !== null || this.player.downed) return;
       sfx.unlock();

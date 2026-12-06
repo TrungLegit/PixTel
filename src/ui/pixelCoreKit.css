@@ -1,0 +1,284 @@
+/* =========================================================================
+   PIXTEL v4.3 — Core 16-Bit Pixel Design System, Adaptive Device Rules & VFX
+   Strict Rules:
+   - ZERO backdrop-filter anywhere
+   - Crisp pixel rendering (pixelated + crisp-edges)
+   - ALL font-size declarations in px are EVEN integers >= 12px
+   - Safe-area aware & adaptive PC/Mobile touch targets (>= 44x44px)
+   ========================================================================= */
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  --px-pop-duration: 160ms;
+  --px-press-offset: 2px;
+  --px-touch-min: 44px;
+  --px-hud-max-width: 1920px;
+
+  --px-bronze-dark: #281b12;
+  --px-bronze-mid: #745537;
+  --px-bronze-hi: #c89d5c;
+  --px-wood-dark: #291c14;
+  --px-gold-glow: #ffe066;
+}
+
+/* -------------------------------------------------------------------------
+   1. Strict Nearest-Neighbor Pixel Rendering & Zero Backdrop-Filter Guard
+   ------------------------------------------------------------------------- */
+canvas,
+.pixel-window,
+.pixel-panel,
+.hud-panel,
+.modal-box,
+.item-well,
+.px-ico,
+.skill-slot,
+.bag-cell,
+.pd-slot,
+.px9-bronze,
+.px9-wood,
+.ob-stage-shell,
+.ob-create-shell,
+.mockup-bronze-frame,
+.mockup-bronze-panel,
+.mockup-gold-btn,
+.mockup-dark-btn,
+.mockup-crimson-btn,
+.wmap-mockup-box,
+.wmap-parchment-stage,
+.wmap-sidebar-panel,
+.dlg-mockup-box,
+.inv-modal-box,
+[data-pixel-crisp] {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* -------------------------------------------------------------------------
+   2. Reusable 9-Slice Carved Bronze & Dark Wood Frames (.px9-bronze, .px9-wood)
+   ------------------------------------------------------------------------- */
+.px9-bronze {
+  background-color: var(--px-bronze-dark);
+  border-style: solid;
+  border-width: 18px;
+  border-image-source: var(--ui-frame-bronze-9slice);
+  border-image-slice: 18 fill;
+  border-image-repeat: round;
+  box-sizing: border-box;
+  box-shadow: 0 4px 0 0 #080504;
+}
+
+.px9-wood {
+  background-color: var(--px-wood-dark);
+  border-style: solid;
+  border-width: 18px;
+  border-image-source: var(--ui-frame-wood-9slice);
+  border-image-slice: 18 fill;
+  border-image-repeat: round;
+  box-sizing: border-box;
+  box-shadow: 0 4px 0 0 #080504;
+}
+
+.px9-bronze.px9-sm,
+.px9-wood.px9-sm {
+  border-width: 12px;
+}
+
+/* -------------------------------------------------------------------------
+   3. Safe-Area & Ultrawide (>1920px) Viewport Containment
+   ------------------------------------------------------------------------- */
+#app-shell {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+@media (min-width: 1921px) {
+  #hud-layer {
+    left: 50% !important;
+    right: auto !important;
+    width: min(var(--px-hud-max-width), 100vw) !important;
+    max-width: var(--px-hud-max-width);
+    transform: translateX(-50%);
+  }
+
+  #mobile-touch-layer {
+    left: 50% !important;
+    right: auto !important;
+    width: min(var(--px-hud-max-width), 100vw) !important;
+    max-width: var(--px-hud-max-width);
+    transform: translateX(-50%);
+  }
+}
+
+/* -------------------------------------------------------------------------
+   4. Adaptive Device Mode: Hide PC Keybind Badges on Touch Devices
+   ------------------------------------------------------------------------- */
+:root[data-input-mode="mobile-touch"] .pc-keybind-hint,
+:root[data-input-mode="mobile-touch"] .pixel-keycap,
+:root[data-input-mode="mobile-touch"] .key-cap,
+body.is-mobile-touch .pc-keybind-hint,
+body.is-mobile-touch .pixel-keycap,
+body.is-mobile-touch .key-cap {
+  display: none !important;
+}
+
+/* Enforce >= 44x44px hit targets on coarse pointers & mobile touch mode */
+@media (pointer: coarse) {
+  button:not(.bag-cell):not(.pd-slot):not(.hud-buff-sq):not(.skill-slot):not(.hud-plate-toggle),
+  .px-btn,
+  .pixel-btn,
+  .hud-mini-btn,
+  .dlg-folder-tab,
+  .ob-skill-well,
+  .wmap-region-btn,
+  [data-touch-target] {
+    min-width: var(--px-touch-min);
+    min-height: var(--px-touch-min);
+    touch-action: manipulation;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select {
+    min-height: var(--px-touch-min);
+    font-size: 16px;
+  }
+
+  .bag-cell,
+  .pd-slot,
+  .hud-buff-sq,
+  .skill-slot {
+    position: relative;
+    touch-action: manipulation;
+  }
+
+  .bag-cell::after,
+  .pd-slot::after,
+  .hud-buff-sq::after,
+  .skill-slot::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    min-width: var(--px-touch-min);
+    min-height: var(--px-touch-min);
+    width: 100%;
+    height: 100%;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+  }
+}
+
+:root[data-input-mode="mobile-touch"] button:not(.bag-cell):not(.pd-slot):not(.hud-buff-sq):not(.skill-slot):not(.hud-plate-toggle),
+:root[data-input-mode="mobile-touch"] .px-btn,
+:root[data-input-mode="mobile-touch"] .pixel-btn,
+:root[data-input-mode="mobile-touch"] .hud-mini-btn,
+:root[data-input-mode="mobile-touch"] .dlg-folder-tab,
+:root[data-input-mode="mobile-touch"] .ob-skill-well,
+:root[data-input-mode="mobile-touch"] .wmap-region-btn,
+:root[data-input-mode="mobile-touch"] [data-touch-target] {
+  min-width: var(--px-touch-min);
+  min-height: var(--px-touch-min);
+  touch-action: manipulation;
+}
+
+/* -------------------------------------------------------------------------
+   5. Global 16-Bit Micro-Interactions & 160ms Stepped Modal Pop
+   ------------------------------------------------------------------------- */
+.px-btn,
+.pixel-btn,
+.mockup-gold-btn,
+.mockup-dark-btn,
+.mockup-crimson-btn,
+.mockup-blue-btn,
+.hud-mini-btn,
+.dlg-folder-tab {
+  transition:
+    transform 60ms steps(2, end),
+    filter 80ms linear,
+    border-color 80ms linear;
+}
+
+.px-btn:hover:not(:disabled):not(.disabled),
+.pixel-btn:hover:not(:disabled):not(.disabled),
+.mockup-gold-btn:hover:not(:disabled):not(.disabled),
+.mockup-dark-btn:hover:not(:disabled):not(.disabled),
+.mockup-crimson-btn:hover:not(:disabled):not(.disabled),
+.mockup-blue-btn:hover:not(:disabled):not(.disabled),
+.hud-mini-btn:hover:not(:disabled):not(.disabled) {
+  filter: brightness(1.12);
+}
+
+.px-btn:active:not(:disabled):not(.disabled),
+.pixel-btn:active:not(:disabled):not(.disabled),
+.mockup-gold-btn:active:not(:disabled):not(.disabled),
+.mockup-dark-btn:active:not(:disabled):not(.disabled),
+.mockup-crimson-btn:active:not(:disabled):not(.disabled),
+.mockup-blue-btn:active:not(:disabled):not(.disabled),
+.hud-mini-btn:active:not(:disabled):not(.disabled) {
+  transform: translateY(var(--px-press-offset));
+  filter: brightness(0.95);
+}
+
+@keyframes pxModalPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.93);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.modal-backdrop:not(.hidden) > .modal-box,
+.ob-modal-backdrop:not(.hidden) > .modal-box {
+  animation: pxModalPop var(--px-pop-duration) steps(4, end) forwards;
+  transform-origin: center center;
+}
+
+/* Gold burst particle overlay canvas */
+#pixtel-ui-fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9990;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* -------------------------------------------------------------------------
+   6. Accessibility: Reduced Motion Fallbacks
+   ------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .px-btn:active:not(:disabled):not(.disabled),
+  .pixel-btn:active:not(:disabled):not(.disabled),
+  .mockup-gold-btn:active:not(:disabled):not(.disabled),
+  .mockup-dark-btn:active:not(:disabled):not(.disabled),
+  .mockup-crimson-btn:active:not(:disabled):not(.disabled),
+  .mockup-blue-btn:active:not(:disabled):not(.disabled) {
+    transform: none;
+  }
+
+  .modal-backdrop:not(.hidden) > .modal-box,
+  .ob-modal-backdrop:not(.hidden) > .modal-box {
+    animation: none;
+    transform: none;
+  }
+}

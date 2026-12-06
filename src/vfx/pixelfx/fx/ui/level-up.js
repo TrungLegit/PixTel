@@ -135,7 +135,9 @@ export function create(o) {
   const drawRush = (p, back) => {
     for (const m of rush) {
       if (m.back !== back) continue;
-      const sp = Math.hypot(m.vx, m.vy), ux = m.vx / sp, uy = m.vy / sp, L = m.len;
+      const sp = Math.hypot(m.vx, m.vy);
+      if (!(sp > 1e-6)) continue;
+      const ux = m.vx / sp, uy = m.vy / sp, L = m.len;
       p.line(m.x - ux * L, m.y - uy * L, m.x - ux * L * 0.4, m.y - uy * L * 0.4, m.c);
       p.line(m.x - ux * L * 0.35, m.y - uy * L * 0.35, m.x, m.y, WHITE);
       p.glow(m.x, m.y, 4, C[5], 0.25);

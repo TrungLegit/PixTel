@@ -1,5 +1,8 @@
+import type { ClassId } from "../data/types";
+import { rasterText, textWidth } from "../vfx/pixelfx/core/font.js";
 import { drawPixelfxHero } from "./pixelfxHeroModels";
 import {
+  BAYER_4X4,
   ELEMENT_PILLAR_COLORS,
   ONBOARDING_PALETTE,
   drawBayerDitherBand,
@@ -20,6 +23,43 @@ export interface FpsMonitorState {
   lowFpsSeconds: number;
   maxCap: number;
   activeCap: number;
+}
+
+export type LoginIntroBeat = 0 | 1 | 2 | 3 | 4;
+
+export const INTRO_TOTAL_DURATION = 7.4;
+
+export const INTRO_CAPTIONS: Record<Exclude<LoginIntroBeat, 0>, string> = {
+  1: "✦ PIXTEL STUDIO · BIÊN NIÊN SỬ AETHEL-16",
+  2: "✦ NĂM ANH HÙNG · CHÍN TRỤ SẮC MÀU THỨC TỈNH",
+  3: "⚡ ĐỐI ĐẦU THE ERASER — KHÔI PHỤC SẮC MÀU!",
+  4: "✦ CHÀO MỪNG ĐẾN VỚI THẾ GIỚI PIXTEL",
+};
+
+const INTRO_HERO_ROSTER: ReadonlyArray<{ classId: ClassId; gender: "male" | "female"; trail: string }> = [
+  { classId: "prism_knight", gender: "male", trail: ONBOARDING_PALETTE.goldRivets },
+  { classId: "chroma_mage", gender: "female", trail: ONBOARDING_PALETTE.chromaPink },
+  { classId: "bit_rogue", gender: "male", trail: ONBOARDING_PALETTE.iceCyan },
+  { classId: "chroma_ranger", gender: "female", trail: ONBOARDING_PALETTE.natureGreen },
+  { classId: "pixel_tinker", gender: "male", trail: ONBOARDING_PALETTE.quakeAmber },
+];
+
+/**
+ * Pure beat resolver for the 16-bit GBA Pokémon-inspired PIXTEL opening sequence:
+ * - Beat 1 (0.00s..1.90s): Starfield + shooting 9-element prism comet + Studio/Chronicles emblem
+ * - Beat 2 (1.90s..4.60s): High-speed parallax Origin Meadow flyover with 5 sprinting Hero Classes
+ * - Beat 3 (4.60s..6.55s): Colorless Ruins lightning, rising THE ERASER & Prismatic Slash clash + flash
+ * - Beat 4 (6.55s..7.40s): Bayer prism flash dissolve + letterbox retraction into Dusk Title Panorama
+ * - 0 (>= 7.40s): Interactive Title Screen loop
+ */
+export function resolveIntroBeat(introElapsedSec: number): LoginIntroBeat {
+  if (!Number.isFinite(introElapsedSec) || introElapsedSec < 0 || introElapsedSec >= INTRO_TOTAL_DURATION) {
+    return 0;
+  }
+  if (introElapsedSec < 1.9) return 1;
+  if (introElapsedSec < 4.6) return 2;
+  if (introElapsedSec < 6.55) return 3;
+  return 4;
 }
 
 /**
@@ -78,9 +118,15 @@ export class LoginSceneRenderer {
   private targetOffsetX = 0;
   private targetOffsetY = 0;
   private animT = 0;
+  private introT = INTRO_TOTAL_DURATION;
+  private introActive = false;
+  private lastReportedBeat: LoginIntroBeat = 0;
+  private skipFlashT = 0;
   private rafId = 0;
   private lastNow = 0;
   private running = false;
+
+  onIntroBeatChange?: (beat: LoginIntroBeat) => void;
 
   private boundMouseMove: ((e: MouseEvent) => void) | null = null;
   private boundOrientation: ((e: DeviceOrientationEvent) => void) | null = null;
@@ -104,6 +150,47 @@ export class LoginSceneRenderer {
     this.bakeStaticSky();
     this.bakeHorizonRuinsAndPillars();
     this.bakeMidgroundTown();
+  }
+
+  playIntro(): void {
+    if (prefersReducedMotion()) {
+      this.skipIntro(false);
+      return;
+    }
+    this.introT = 0;
+    this.introActive = true;
+    this.skipFlashT = 0;
+    this.emitBeatIfChanged(1);
+    if (this.running) {
+      this.renderFrame(0);
+    }
+  }
+
+  skipIntro(withFlash = true): void {
+    const wasActive = this.introActive;
+    this.introActive = false;
+    this.introT = INTRO_TOTAL_DURATION;
+    if (wasActive && withFlash && !prefersReducedMotion()) {
+      this.skipFlashT = 0.24;
+    }
+    this.emitBeatIfChanged(0);
+    if (this.running) {
+      this.renderFrame(0);
+    }
+  }
+
+  isIntroPlaying(): boolean {
+    return this.introActive && this.introT < INTRO_TOTAL_DURATION;
+  }
+
+  getIntroBeat(): LoginIntroBeat {
+    return this.introActive ? resolveIntroBeat(this.introT) : 0;
+  }
+
+  private emitBeatIfChanged(beat: LoginIntroBeat): void {
+    if (this.lastReportedBeat === beat) return;
+    this.lastReportedBeat = beat;
+    this.onIntroBeatChange?.(beat);
   }
 
   private createLayerCanvas(w: number, h: number): HTMLCanvasElement {
@@ -363,15 +450,67 @@ export class LoginSceneRenderer {
       this.animT += dt;
       this.pointerOffsetX += (this.targetOffsetX - this.pointerOffsetX) * Math.min(1, dt * 6);
       this.pointerOffsetY += (this.targetOffsetY - this.pointerOffsetY) * Math.min(1, dt * 6);
+      if (this.skipFlashT > 0) {
+        this.skipFlashT = Math.max(0, this.skipFlashT - dt);
+      }
     } else {
       this.pointerOffsetX = 0;
       this.pointerOffsetY = 0;
+      this.skipFlashT = 0;
+      if (this.introActive) {
+        this.introActive = false;
+        this.introT = INTRO_TOTAL_DURATION;
+        this.emitBeatIfChanged(0);
+      }
     }
 
-    const ox = this.pointerOffsetX;
-    const oy = this.pointerOffsetY;
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
+
+    if (this.introActive && !reduced) {
+      this.introT += dt;
+      const beat = resolveIntroBeat(this.introT);
+      if (beat === 0) {
+        this.introActive = false;
+        this.emitBeatIfChanged(0);
+      } else {
+        this.emitBeatIfChanged(beat);
+        if (beat === 1) {
+          this.renderIntroBeat1(ctx, this.introT);
+          return;
+        }
+        if (beat === 2) {
+          this.renderIntroBeat2(ctx, this.introT - 1.9);
+          return;
+        }
+        if (beat === 3) {
+          this.renderIntroBeat3(ctx, this.introT - 4.6);
+          return;
+        }
+        // Beat 4 (6.55s..7.40s): Render Dusk Panorama + retracting letterbox + Bayer prism flash dissolve
+        this.renderDuskPanorama(ctx, dt, false);
+        const u4 = Math.min(1, Math.max(0, (this.introT - 6.55) / (INTRO_TOTAL_DURATION - 6.55)));
+        const barH = Math.round(28 * (1 - u4));
+        if (barH > 0) {
+          this.drawCinemaLetterbox(ctx, barH);
+        }
+        const flashK = Math.max(0, 1 - u4 * 1.45);
+        if (flashK > 0.02) {
+          this.drawBayerFlashWipe(ctx, flashK, ONBOARDING_PALETTE.prismWhite);
+        }
+        return;
+      }
+    }
+
+    this.renderDuskPanorama(ctx, dt, reduced);
+    if (this.skipFlashT > 0) {
+      this.drawBayerFlashWipe(ctx, Math.min(1, this.skipFlashT / 0.24), ONBOARDING_PALETTE.prismWhite);
+    }
+  }
+
+  private renderDuskPanorama(ctx: CanvasRenderingContext2D, dt: number, reduced: boolean): void {
+    const ox = this.pointerOffsetX;
+    const oy = this.pointerOffsetY;
 
     // LAYER 1: Dusk Bayer sky + 2 drifting pixel cloud strata (slowest parallax)
     ctx.drawImage(this.skyBake, 0, 0);
@@ -401,6 +540,419 @@ export class LoginSceneRenderer {
       this.drawStaticReducedParticles(ctx);
     }
     this.drawPixelVignette(ctx);
+  }
+
+  /**
+   * Beat 1 (0.00s..1.90s): GBA Boot Homage — Deep cosmos starfield, shooting 9-element prism comet,
+   * diamond starburst & spinning Aethel-16 Prism Crest with crisp 16-bit Studio / Chronicles card.
+   */
+  private renderIntroBeat1(ctx: CanvasRenderingContext2D, t: number): void {
+    ctx.fillStyle = ONBOARDING_PALETTE.voidNight;
+    ctx.fillRect(0, 0, this.w, this.h);
+    drawBayerDitherBand(ctx, 0, 28, this.w, 86, ONBOARDING_PALETTE.voidNight, ONBOARDING_PALETTE.skyDusk1, 1);
+    drawBayerDitherBand(ctx, 0, 114, this.w, 128, ONBOARDING_PALETTE.skyDusk1, ONBOARDING_PALETTE.voidNight, 1);
+
+    // Twinkling GBA cosmos stars
+    for (let i = 0; i < 56; i++) {
+      const sx = (i * 89 + 19) % this.w;
+      const sy = 30 + ((i * 41 + 7) % (this.h - 60));
+      const tw = Math.sin(t * 7.5 + i * 1.3);
+      if (tw < -0.25) continue;
+      ctx.fillStyle = tw > 0.65 ? ONBOARDING_PALETTE.prismWhite : ONBOARDING_PALETTE.borderLight;
+      ctx.fillRect(sx, sy, tw > 0.8 ? 2 : 1, 1);
+    }
+
+    const cx = 240;
+    const cy = 114;
+
+    // 0.08s..0.72s: Shooting rainbow prism star streaking across the screen (Game Freak homage!)
+    if (t < 0.78) {
+      const u = Math.min(1, Math.max(0, (t - 0.06) / 0.66));
+      const headX = Math.round(-24 + u * (cx + 24));
+      const headY = Math.round(154 - u * 40 + Math.sin(u * Math.PI) * -10);
+      for (let seg = 0; seg < 18; seg++) {
+        const tx = headX - seg * 8;
+        const ty = headY + Math.round(seg * 1.4);
+        if (tx < -10 || tx > this.w + 10) continue;
+        const col = ELEMENT_PILLAR_COLORS[seg % ELEMENT_PILLAR_COLORS.length];
+        const h = Math.max(1, 5 - Math.floor(seg / 4));
+        ctx.fillStyle = col;
+        ctx.fillRect(tx, ty - (h >> 1), 7, h);
+      }
+      // Star head cross-flare
+      ctx.fillStyle = ONBOARDING_PALETTE.prismWhite;
+      ctx.fillRect(headX - 3, headY - 3, 7, 7);
+      ctx.fillRect(headX - 8, headY - 1, 17, 2);
+      ctx.fillRect(headX - 1, headY - 7, 2, 15);
+    }
+
+    // 0.68s..1.90s: Prism Crystal Crest & Studio Card materialize
+    if (t >= 0.68) {
+      const bt = t - 0.68;
+      // Expanding pixel shockwave ring on impact
+      if (bt < 0.52) {
+        const r = Math.round(6 + (bt / 0.52) * 68);
+        for (let a = 0; a < 24; a++) {
+          const ang = (a / 24) * Math.PI * 2;
+          const rx = Math.round(cx + Math.cos(ang) * r);
+          const ry = Math.round(cy + Math.sin(ang) * (r * 0.55));
+          ctx.fillStyle = ELEMENT_PILLAR_COLORS[a % ELEMENT_PILLAR_COLORS.length];
+          ctx.fillRect(rx, ry, 2, 2);
+        }
+      }
+
+      // Central 9-Element Prism Diamond Emblem
+      const bob = Math.round(Math.sin(bt * 5) * 1.5);
+      const dy = cy - 10 + bob;
+      const diamondRows = [2, 6, 10, 14, 18, 22, 18, 14, 10, 6, 2];
+      for (let r = 0; r < diamondRows.length; r++) {
+        const rw = diamondRows[r];
+        const ry = dy - 10 + r * 2;
+        ctx.fillStyle = ONBOARDING_PALETTE.inkBlack;
+        ctx.fillRect(cx - (rw >> 1) - 1, ry, rw + 2, 2);
+        ctx.fillStyle =
+          r < 3
+            ? ONBOARDING_PALETTE.prismWhite
+            : r < 6
+              ? ONBOARDING_PALETTE.iceCyan
+              : r < 8
+                ? ONBOARDING_PALETTE.chromaPink
+                : ONBOARDING_PALETTE.voidViolet;
+        ctx.fillRect(cx - (rw >> 1), ry, rw, 2);
+      }
+
+      // Orbiting elemental motes
+      for (let i = 0; i < 9; i++) {
+        const ang = bt * 3.2 + (i * Math.PI * 2) / 9;
+        const ox = Math.round(cx + Math.cos(ang) * 34);
+        const oy = Math.round(dy + Math.sin(ang) * 12);
+        ctx.fillStyle = ONBOARDING_PALETTE.inkBlack;
+        ctx.fillRect(ox - 2, oy - 2, 5, 5);
+        ctx.fillStyle = ELEMENT_PILLAR_COLORS[i];
+        ctx.fillRect(ox - 1, oy - 1, 3, 3);
+      }
+
+      // Studio & Chronicle pixel text
+      this.drawPixelTextCentered(ctx, "PIXTEL  16-BIT", cx, 144, "big", 2, ONBOARDING_PALETTE.goldRivets);
+      this.drawPixelTextCentered(
+        ctx,
+        "AETHEL-16  CHRONICLES",
+        cx,
+        168,
+        "mini",
+        1,
+        ONBOARDING_PALETTE.iceCyan
+      );
+
+      if (bt < 0.14) {
+        this.drawBayerFlashWipe(ctx, 1 - bt / 0.14, ONBOARDING_PALETTE.prismWhite);
+      }
+    }
+
+    if (t > 1.72) {
+      this.drawBayerFlashWipe(ctx, (t - 1.72) / 0.18, ONBOARDING_PALETTE.goldRivets);
+    }
+    this.drawCinemaLetterbox(ctx, 28);
+  }
+
+  /**
+   * Beat 2 (1.90s..4.60s): GBA World Panorama Flyover (Pokémon Ruby/Sapphire bike/flyover homage) —
+   * High-speed multi-plane parallax across Restored Origin Meadow while all 5 PIXTEL Hero Classes sprint!
+   */
+  private renderIntroBeat2(ctx: CanvasRenderingContext2D, bt: number): void {
+    // Vibrant sunrise-to-meadow sky
+    drawBayerDitherBand(ctx, 0, 26, this.w, 42, ONBOARDING_PALETTE.skyDusk2, ONBOARDING_PALETTE.skyDusk4, 1);
+    drawBayerDitherBand(ctx, 0, 68, this.w, 44, ONBOARDING_PALETTE.skyDusk4, ONBOARDING_PALETTE.skyHorizon, 1);
+    drawBayerDitherBand(ctx, 0, 112, this.w, 46, ONBOARDING_PALETTE.skyHorizon, ONBOARDING_PALETTE.skyGlow, 1);
+
+    // Rising Pixel Sun + lens rays
+    const sunX = 366;
+    const sunY = Math.round(108 - bt * 5);
+    ctx.fillStyle = ONBOARDING_PALETTE.goldRivets;
+    ctx.fillRect(sunX - 16, sunY - 12, 32, 24);
+    ctx.fillRect(sunX - 12, sunY - 16, 24, 32);
+    ctx.fillStyle = ONBOARDING_PALETTE.prismWhite;
+    ctx.fillRect(sunX - 10, sunY - 8, 20, 16);
+
+    // Fast scrolling clouds
+    this.drawPixelClouds(ctx, bt * 9.5, 0);
+
+    // Parallax mountain ridge (scrolls left at 42 px/s)
+    const mScroll = bt * 42;
+    for (let x = 0; x < this.w; x += 2) {
+      const wx = x + mScroll;
+      const mh = Math.round(24 + Math.sin(wx * 0.025) * 13 + Math.cos(wx * 0.062) * 6);
+      ctx.fillStyle = ONBOARDING_PALETTE.skyDusk3;
+      ctx.fillRect(x, 158 - mh, 2, mh + 12);
+    }
+
+    // 9 Awakened Elemental Pillars streaming past in midground (88 px/s)
+    const pScroll = bt * 88;
+    for (let i = 0; i < 9; i++) {
+      const rawX = ((i * 64 - pScroll) % 576 + 576) % 576 - 48;
+      const px = Math.round(rawX);
+      const col = ELEMENT_PILLAR_COLORS[i];
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = col;
+      ctx.fillRect(px - 2, 28, 5, 134);
+      ctx.restore();
+      ctx.fillStyle = ONBOARDING_PALETTE.inkBlack;
+      ctx.fillRect(px - 3, 142, 7, 20);
+      ctx.fillStyle = col;
+      ctx.fillRect(px - 1, 138, 3, 5);
+    }
+
+    // High-speed Restored Origin Meadow foreground ridge (180 px/s!)
+    ctx.fillStyle = ONBOARDING_PALETTE.restoredGrassDark;
+    ctx.fillRect(0, 162, this.w, 84);
+    drawBayerDitherBand(
+      ctx,
+      0,
+      162,
+      this.w,
+      24,
+      ONBOARDING_PALETTE.restoredGrassBright,
+      ONBOARDING_PALETTE.restoredGrassDark,
+      1
+    );
+    ctx.fillStyle = ONBOARDING_PALETTE.inkBlack;
+    ctx.fillRect(0, 161, this.w, 2);
+    ctx.fillRect(0, 198, this.w, 46);
+    ctx.fillStyle = ONBOARDING_PALETTE.panelDark;
+    ctx.fillRect(0, 200, this.w, 44);
+
+    // Scrolling grass tufts, wildflowers & GBA speed lines
+    const fgScroll = Math.floor(bt * 190);
+    for (let i = 0; i < 28; i++) {
+      const gx = ((i * 29 - fgScroll) % (this.w + 32) + (this.w + 32)) % (this.w + 32) - 16;
+      const gy = 168 + (i % 4) * 7;
+      ctx.fillStyle = i % 3 === 0 ? ONBOARDING_PALETTE.natureGreen : ONBOARDING_PALETTE.goldRivets;
+      ctx.fillRect(gx, gy, i % 2 === 0 ? 4 : 2, 2);
+    }
+    for (let s = 0; s < 10; s++) {
+      const lx = ((s * 67 - fgScroll * 1.4) % (this.w + 64) + (this.w + 64)) % (this.w + 64) - 32;
+      const ly = 52 + (s % 5) * 26;
+      ctx.fillStyle = ONBOARDING_PALETTE.prismWhite;
+      ctx.fillRect(Math.round(lx), ly, 16 + (s % 3) * 8, 1);
+    }
+
+    // All 5 Hero Classes charging forward in formation across the meadow!
+    const walkFrame = Math.floor(bt * 11) % 4;
+    for (let idx = 0; idx < INTRO_HERO_ROSTER.length; idx++) {
+      const hSpec = INTRO_HERO_ROSTER[idx];
+      const enterDelay = idx * 0.22;
+      const progress = Math.min(1, Math.max(0, (bt - enterDelay) / 0.85));
+      const easeOut = 1 - (1 - progress) * (1 - progress);
+      const targetX = 336 - idx * 54;
+      const hx = Math.round(-44 + easeOut * (targetX + 44) + Math.sin(bt * 4 + idx) * 3);
+      const hy = 190 + (idx % 2 === 0 ? 4 : -4);
+
+      // Elemental sprint aura trail
+      for (let tr = 1; tr <= 4; tr++) {
+        ctx.fillStyle = hSpec.trail;
+        ctx.fillRect(hx - 10 - tr * 6, hy - 14 + ((tr + idx) % 3) * 4, 4, 2);
+      }
+
+      drawPixelfxHero(ctx, {
+        classId: hSpec.classId,
+        gender: hSpec.gender,
+        equipment: {},
+        x: hx,
+        y: hy,
+        rigScale: 0.78,
+        drawScale: 1,
+        walkFrame: (walkFrame + idx) % 4,
+        facing: 1,
+        animState: "run",
+        time: this.animT + idx * 0.4,
+      });
+    }
+
+    if (bt < 0.16) {
+      this.drawBayerFlashWipe(ctx, 1 - bt / 0.16, ONBOARDING_PALETTE.goldRivets);
+    } else if (bt > 2.52) {
+      this.drawBayerFlashWipe(ctx, (bt - 2.52) / 0.18, ONBOARDING_PALETTE.voidViolet);
+    }
+    this.drawCinemaLetterbox(ctx, 26);
+  }
+
+  /**
+   * Beat 3 (4.60s..6.55s): Dramatic Boss Clash (Groudon/Kyogre & Charizard GBA clash homage) —
+   * Colorless Ruins storm, colossal THE ERASER awakening, Hero leaping with a 9-Element Prismatic Slash -> Flash!
+   */
+  private renderIntroBeat3(ctx: CanvasRenderingContext2D, bt: number): void {
+    const shakeX = bt > 0.95 && bt < 1.85 ? Math.round(Math.sin(bt * 58) * 3) : 0;
+    const shakeY = bt > 0.95 && bt < 1.85 ? Math.round(Math.cos(bt * 47) * 2) : 0;
+
+    // Stormy Void-Crimson sky over Colorless Ruins
+    drawBayerDitherBand(ctx, 0, 24, this.w, 64, ONBOARDING_PALETTE.voidNight, ONBOARDING_PALETTE.skyDusk3, 1);
+    drawBayerDitherBand(ctx, 0, 88, this.w, 72, ONBOARDING_PALETTE.skyDusk3, ONBOARDING_PALETTE.bleachDark, 1);
+    ctx.fillStyle = ONBOARDING_PALETTE.voidNight;
+    ctx.fillRect(0, 160, this.w, 86);
+
+    // Jagged pixel lightning bolt flashes
+    if ((bt > 0.18 && bt < 0.34) || (bt > 0.88 && bt < 1.06)) {
+      let lx = 310 + shakeX;
+      let ly = 26;
+      ctx.fillStyle = ONBOARDING_PALETTE.prismWhite;
+      for (let seg = 0; seg < 9; seg++) {
+        const nx = lx + (seg % 2 === 0 ? -9 : 11);
+        const ny = ly + 14;
+        ctx.fillRect(Math.min(lx, nx), ly, Math.abs(nx - lx) + 2, 3);
+        ctx.fillRect(nx, ly, 3, 15);
+        lx = nx;
+        ly = ny;
+      }
+    }
+
+    // Towering Colorless Ruins monoliths on right
+    const ruinSpires = [
+      { x: 272, w: 18, h: 68 },
+      { x: 304, w: 22, h: 92 },
+      { x: 388, w: 24, h: 86 },
+      { x: 424, w: 18, h: 64 },
+    ];
+    for (const sp of ruinSpires) {
+      ctx.fillStyle = ONBOARDING_PALETTE.inkBlack;
+      ctx.fillRect(sp.x + shakeX - 1, 184 - sp.h + shakeY, sp.w + 2, sp.h);
+      ctx.fillStyle = ONBOARDING_PALETTE.bleachDark;
+      ctx.fillRect(sp.x + shakeX, 185 - sp.h + shakeY, sp.w, sp.h);
+      ctx.fillStyle = ONBOARDING_PALETTE.bleachMid;
+      ctx.fillRect(sp.x + shakeX, 185 - sp.h + shakeY, sp.w, 3);
+    }
+
+    // Colossal THE ERASER rising from the Void mist
+    const rise = Math.min(1, bt / 0.7);
+    const ex = 352 + shakeX;
+    const ey = Math.round(132 - rise * 28) + shakeY;
+    ctx.fillStyle = ONBOARDING_PALETTE.inkBlack;
+    ctx.fillRect(ex - 28, ey - 18, 56, 86);
+    ctx.fillRect(ex - 44, ey - 2, 16, 48);
+    ctx.fillRect(ex + 28, ey - 2, 16, 48);
+    // Crown horns
+    ctx.fillRect(ex - 24, ey - 38, 10, 20);
+    ctx.fillRect(ex + 14, ey - 38, 10, 20);
+    ctx.fillRect(ex - 6, ey - 46, 12, 28);
+    // Glowing Crimson/Violet Void Eyes
+    ctx.fillStyle = ONBOARDING_PALETTE.errorCrimson;
+    ctx.fillRect(ex - 15, ey - 6, 9, 4);
+    ctx.fillRect(ex + 6, ey - 6, 9, 4);
+    ctx.fillStyle = ONBOARDING_PALETTE.prismWhite;
+    ctx.fillRect(ex - 12, ey - 5, 4, 2);
+    ctx.fillRect(ex + 9, ey - 5, 4, 2);
+
+    // Foreground cliff on left + Leaping Hero unleashing Prismatic Slash
+    ctx.fillStyle = ONBOARDING_PALETTE.inkBlack;
+    ctx.fillRect(0, 176 + shakeY, 152, 68);
+    ctx.fillStyle = ONBOARDING_PALETTE.panelDark;
+    ctx.fillRect(0, 178 + shakeY, 148, 66);
+
+    const leapU = Math.min(1, Math.max(0, (bt - 0.35) / 0.75));
+    const hx = Math.round(96 + leapU * 58) + shakeX;
+    const hy = Math.round(176 - Math.sin(leapU * Math.PI * 0.75) * 44) + shakeY;
+    drawPixelfxHero(ctx, {
+      classId: "prism_knight",
+      equipment: {},
+      x: hx,
+      y: hy,
+      rigScale: 0.92,
+      drawScale: 1,
+      walkFrame: 1,
+      facing: 1,
+      animState: bt >= 0.75 ? "attack" : "dash",
+      attackKind: "cleave",
+      attackProgress: Math.min(0.95, Math.max(0.15, (bt - 0.75) * 1.1)),
+      dashAngle: -0.35,
+      time: this.animT,
+    });
+
+    // 0.85s..1.95s: Clashing 9-Element Prism Beam vs Void Eraser Wave!
+    if (bt >= 0.82) {
+      const clashT = bt - 0.82;
+      const meetX = 248 + shakeX;
+      const meetY = 122 + shakeY;
+
+      // Hero's 9-Element Prismatic Beam (left -> center)
+      for (let band = 0; band < 9; band++) {
+        ctx.fillStyle = ELEMENT_PILLAR_COLORS[band];
+        const yOff = (band - 4) * 2;
+        ctx.fillRect(hx + 14, meetY + yOff, Math.max(8, meetX - hx - 14), 2);
+      }
+
+      // The Eraser's Bleach/Void Beam (right -> center)
+      ctx.fillStyle = ONBOARDING_PALETTE.voidViolet;
+      ctx.fillRect(meetX, meetY - 9, ex - 22 - meetX, 18);
+      ctx.fillStyle = ONBOARDING_PALETTE.bleachPale;
+      ctx.fillRect(meetX, meetY - 4, ex - 22 - meetX, 8);
+
+      // Expanding collision prism starburst at (meetX, meetY)
+      const burstR = Math.round(12 + clashT * 46);
+      ctx.fillStyle = ONBOARDING_PALETTE.goldRivets;
+      ctx.fillRect(meetX - burstR, meetY - 3, burstR * 2, 6);
+      ctx.fillRect(meetX - 3, meetY - burstR, 6, burstR * 2);
+      ctx.fillStyle = ONBOARDING_PALETTE.prismWhite;
+      const coreR = Math.min(48, Math.round(8 + clashT * 26));
+      ctx.fillRect(meetX - coreR, meetY - coreR, coreR * 2, coreR * 2);
+    }
+
+    this.drawCinemaLetterbox(ctx, 26);
+
+    // Final climax white-gold Bayer flash into Beat 4 Title Reveal!
+    if (bt > 1.55) {
+      const fk = Math.min(1, (bt - 1.55) / 0.38);
+      this.drawBayerFlashWipe(ctx, fk, ONBOARDING_PALETTE.prismWhite);
+    }
+  }
+
+  private drawCinemaLetterbox(ctx: CanvasRenderingContext2D, barH: number): void {
+    ctx.fillStyle = ONBOARDING_PALETTE.inkBlack;
+    ctx.fillRect(0, 0, this.w, barH);
+    ctx.fillRect(0, this.h - barH, this.w, barH);
+    ctx.fillStyle = ONBOARDING_PALETTE.borderMid;
+    ctx.fillRect(0, barH - 1, this.w, 1);
+    ctx.fillRect(0, this.h - barH, this.w, 1);
+  }
+
+  private drawBayerFlashWipe(ctx: CanvasRenderingContext2D, strength: number, color: string): void {
+    const k = Math.max(0, Math.min(1, strength));
+    if (k <= 0.01) return;
+    ctx.fillStyle = color;
+    if (k >= 0.96) {
+      ctx.fillRect(0, 0, this.w, this.h);
+      return;
+    }
+    const step = 2;
+    const thresh = k * 16;
+    for (let y = 0; y < this.h; y += step) {
+      const row = BAYER_4X4[(y >> 1) & 3];
+      for (let x = 0; x < this.w; x += step) {
+        if (thresh > row[(x >> 1) & 3]) {
+          ctx.fillRect(x, y, step, step);
+        }
+      }
+    }
+  }
+
+  private drawPixelTextCentered(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    cx: number,
+    y: number,
+    font: "mini" | "big",
+    scale: number,
+    color: string
+  ): void {
+    const tw = textWidth(text, font) * scale;
+    const x0 = Math.round(cx - tw / 2);
+    ctx.fillStyle = ONBOARDING_PALETTE.inkBlack;
+    rasterText(text, font, (gx: number, gy: number) => {
+      ctx.fillRect(x0 + gx * scale - 1, y + gy * scale - 1, scale + 2, scale + 2);
+    });
+    ctx.fillStyle = color;
+    rasterText(text, font, (gx: number, gy: number) => {
+      ctx.fillRect(x0 + gx * scale, y + gy * scale, scale, scale);
+    });
   }
 
   private drawPixelClouds(ctx: CanvasRenderingContext2D, t: number, shiftX: number): void {

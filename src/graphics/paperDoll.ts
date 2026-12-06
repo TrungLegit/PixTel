@@ -27,6 +27,8 @@ export interface PaperDollOptions {
   shieldGuard?: boolean;
   hitFlash?: boolean;
   bleached?: boolean;
+  silhouette?: boolean;
+  silhouetteColor?: string;
   time?: number;
   chargePct?: number;
   aegisActive?: boolean;

@@ -1,0 +1,72 @@
+{
+  "3_class_select": {
+    "screen": "3_class_select",
+    "refSize": [
+      348,
+      165
+    ],
+    "rawSsim": 0.2235,
+    "uiSsim": 0.2604,
+    "uiSimPct": 26.04
+  },
+  "4_hud": {
+    "screen": "4_hud",
+    "refSize": [
+      299,
+      165
+    ],
+    "rawSsim": 0.1246,
+    "uiSsim": 0.1277,
+    "uiSimPct": 12.77
+  },
+  "5_inventory": {
+    "screen": "5_inventory",
+    "refSize": [
+      251,
+      156
+    ],
+    "rawSsim": 0.1239,
+    "uiSsim": 0.1811,
+    "uiSimPct": 18.11
+  },
+  "6_quest": {
+    "screen": "6_quest",
+    "refSize": [
+      250,
+      156
+    ],
+    "rawSsim": 0.1327,
+    "uiSsim": 0.1746,
+    "uiSimPct": 17.46
+  },
+  "8_world_map": {
+    "screen": "8_world_map",
+    "refSize": [
+      184,
+      156
+    ],
+    "rawSsim": 0.072,
+    "uiSsim": 0.0856,
+    "uiSimPct": 8.56
+  },
+  "1_login": {
+    "screen": "1_login",
+    "refSize": [
+      355,
+      165
+    ],
+    "rawSsim": 0.1842,
+    "uiSsim": 0.1909,
+    "uiSimPct": 19.09
+  },
+  "2_loading": {
+    "screen": "2_loading",
+    "refSize": [
+      348,
+      165
+    ],
+    "rawSsim": 0.164,
+    "uiSsim": 0.1572,
+    "uiSimPct": 15.72
+  }
+}

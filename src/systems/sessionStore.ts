@@ -1,5 +1,5 @@
 import type { AuthSession } from "../net/authApi";
-import { LOCAL_OFFLINE_SERVER_ID } from "../data/servers";
+import { LOCAL_OFFLINE_SERVER_ID, getDefaultServers } from "../data/servers";
 import { VI } from "../i18n/vi";
 
 const SESSION_STORAGE_KEY = "pixtel_onboarding_session_v1";
@@ -209,7 +209,7 @@ export class SessionStore {
 
   private readSelectedServerFromStorage(): string {
     const raw = this.safeGet(this.primaryStore, SERVER_STORAGE_KEY);
-    return raw && raw.trim() ? raw.trim() : LOCAL_OFFLINE_SERVER_ID;
+    return raw && raw.trim() ? raw.trim() : getDefaultServers()[0]?.id ?? LOCAL_OFFLINE_SERVER_ID;
   }
 
   private readOrCreateDeviceId(): string {

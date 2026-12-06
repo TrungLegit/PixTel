@@ -53,8 +53,11 @@ export function create(o) {
       if (t >= meta.duration) return;
       if (t < CHARGE) {
         const k = t / CHARGE;
-        sparkle(p, 0, 0, 3 + 5 * k, WHITE, C[3], 0.6);
-        p.ring(0, 0, 12 * (1 - k) + 2, 1.5, C[3], 0.9);
+        const d = 12 * (1 - k) + 2;
+        for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          p.line(sx * (d + 5), sy * (d + 5), sx * d, sy * d, C[3], 0.9);
+        }
+        sparkle(p, 0, 0, 4 + 6 * k, WHITE, C[3], 0.7);
       } else if (t < END) {
         const u = clamp((t - CHARGE) / (HOLD - CHARGE));
         const cool = smooth(HOLD, END, t);

@@ -208,6 +208,7 @@ import { runAuthTestSuite } from "./authTests";
 import { runWave4UiAndRigTests } from "./wave4UiAndRigTests";
 import { runOnboardingTestSuite } from "./onboardingTests";
 import { runV41CoopAndAuthTests } from "./v41CoopAndAuthTests";
+import { runCrashResilienceTests } from "./crashResilienceTests";
 import { runDungeonRoomsAndSlotsTests } from "./dungeonRoomsAndSlotsTests";
 import { EXPANSION_WEAPONS } from "../src/data/expansionWeapons";
 import { VoiceChatManager, shouldInitiateVoiceOffer } from "../src/net/voiceChatManager";
@@ -221,7 +222,12 @@ import {
   getAvailableAbilityIds,
   getItemRequiredLevel,
 } from "../src/systems/inventorySystem";
-import { TRADING_LOBBY_TIERS, canEnterTradingLobby } from "../src/systems/dungeonRooms";
+import {
+  TRADING_LOBBY_TIERS,
+  canEnterTradingLobby,
+  computeDungeonCarryDamageMultiplier,
+  createDungeonPartyLobby,
+} from "../src/systems/dungeonRooms";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -8578,19 +8584,25 @@ async function runAsyncSuitesAndPrint() {
 
   // Suite 38: Camera Zoom, Auto-Resolution Profiles, Min/Max FOV Clamps & Screen-World Mapping
   {
+    const mobile = detectDisplayProfile(844, 390, 2);
+    assert.equal(mobile.tier, "hd");
+    assert.equal(mobile.autoZoom, 0.84);
+
     const hd = detectDisplayProfile(1366, 768, 1);
     assert.equal(hd.tier, "hd");
-    assert.equal(hd.autoZoom, 1.3);
+    assert.equal(hd.autoZoom, 0.74);
 
     const fhd = detectDisplayProfile(1920, 1080, 1);
     assert.equal(fhd.tier, "fhd");
-    assert.equal(fhd.autoZoom, 1.1);
+    assert.equal(fhd.autoZoom, 0.68);
+    const fhdMetrics = computeViewportMetrics(fhd.autoZoom);
+    assert.ok(fhdMetrics.tilesX >= 43 && fhdMetrics.tilesY >= 24, "FHD default reveals ~44x25 tiles for clear bullet/mob sightlines");
 
     const qhd = detectDisplayProfile(2560, 1440, 1);
     assert.equal(qhd.tier, "qhd");
-    assert.equal(qhd.autoZoom, 0.9);
+    assert.equal(qhd.autoZoom, 0.62);
     const qhdMetrics = computeViewportMetrics(qhd.autoZoom);
-    assert.ok(qhdMetrics.tilesY >= 17 && qhdMetrics.tilesY <= 20, "2K default reveals ~17-19 vertical tiles");
+    assert.ok(qhdMetrics.tilesY >= 26 && qhdMetrics.tilesY <= 29, "2K default reveals ~27 vertical tiles");
 
     const fhdScaled125 = detectDisplayProfile(1536, 864, 1.25);
     assert.equal(fhdScaled125.effectiveW, 1920);
@@ -8598,21 +8610,21 @@ async function runAsyncSuitesAndPrint() {
 
     const uw = detectDisplayProfile(3440, 1440, 1);
     assert.equal(uw.tier, "uhd");
-    assert.equal(uw.autoZoom, 0.95);
+    assert.equal(uw.autoZoom, 0.64);
 
     const uhd4k = detectDisplayProfile(3840, 2160, 1);
     assert.equal(uhd4k.tier, "uhd");
-    assert.equal(uhd4k.autoZoom, 0.95);
+    assert.equal(uhd4k.autoZoom, 0.64);
 
     const clampedMin = computeViewportMetrics(0.1);
     assert.equal(clampedMin.zoom, MIN_CAMERA_ZOOM);
-    assert.equal(clampedMin.viewW, 640);
-    assert.equal(clampedMin.viewH, 360);
+    assert.equal(clampedMin.viewW, 856);
+    assert.equal(clampedMin.viewH, 482);
 
     const clampedMax = computeViewportMetrics(5.0);
     assert.equal(clampedMax.zoom, MAX_CAMERA_ZOOM);
-    assert.equal(clampedMax.viewW, 356);
-    assert.equal(clampedMax.viewH, 200);
+    assert.equal(clampedMax.viewW, 416);
+    assert.equal(clampedMax.viewH, 234);
 
     const camGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
       onHudUpdate: () => {},
@@ -8624,17 +8636,22 @@ async function runAsyncSuitesAndPrint() {
 
     camGame.setCameraPreset("wide");
     assert.equal(camGame.cameraMode, "wide");
-    assert.equal(camGame.viewW, 600);
-    assert.equal(camGame.viewH, 338);
-    assert.equal(camGame.canvas.width, 600);
-    assert.equal(camGame.vfx.w, 600);
+    assert.equal(camGame.viewW, 800);
+    assert.equal(camGame.viewH, 450);
+    assert.equal(camGame.canvas.width, 800);
+    assert.equal(camGame.vfx.w, 800);
 
     camGame.setCameraZoom(0.75);
     assert.equal(camGame.cameraMode, "custom");
     assert.equal(camGame.viewW, 640);
     assert.equal(camGame.viewH, 360);
 
-    for (const z of [0.75, 1.0, 1.35]) {
+    const steppedOut = camGame.stepCameraZoom(-0.05);
+    assert.equal(steppedOut.zoom, 0.7);
+    assert.equal(camGame.viewW, 686);
+    assert.equal(camGame.viewH, 386);
+
+    for (const z of [0.56, 0.7, 1.15]) {
       camGame.setCameraZoom(z);
       const wx = camGame.player.x + 73.25;
       const wy = camGame.player.y - 41.5;
@@ -8669,14 +8686,142 @@ async function runAsyncSuitesAndPrint() {
     await runRangerClassTests(results, makeMockCanvas);
   }
 
-  // Suite 43: Dungeon Rooms, Desert Temple, Hardcore 1-Life, Carry Damage & 5-Category Slots
+  // Suite 43: Runtime Crash & Freeze Resilience (Painter NaN/Inf, VfxManager, WebAudio, Boss Kill, Modal Recovery)
+  {
+    await runCrashResilienceTests(results, makeMockCanvas);
+  }
+
+
+  // Suite 44: Dynamic [Space] Dash & [E] Skill Animations + Bespoke Directional VFX (Zero Generic Cyan Rings)
+  {
+    const newModIds = [
+      "pixtel/dash-burst",
+      "pixtel/shield-slam",
+      "pixtel/arcane-burst",
+      "pixtel/ranger-shot",
+      "pixtel/frame-skip",
+      "pixtel/compile-turret",
+    ];
+    for (const id of newModIds) {
+      assert.ok(PIXELFX_MODS[id], `PIXELFX_MODS registers '${id}'`);
+    }
+
+    const expectedPresets = [
+      "dash-knight",
+      "dash-mage",
+      "dash-rogue",
+      "dash-tinker",
+      "dash-ranger",
+      "shield-slam",
+      "arcane-burst",
+      "emp-blast",
+      "ranger-shot",
+      "ranger-volley",
+      "ranger-heavy",
+      "ranger-prism",
+    ];
+    for (const preset of expectedPresets) {
+      assert.ok(ATLAS_PRESETS[preset], `ATLAS_PRESETS registers '${preset}'`);
+    }
+
+    const classes: Array<[import("../src/data/types").ClassId, string, string]> = [
+      ["prism_knight", "dash-knight", "pixtel/shield-slam"],
+      ["chroma_mage", "dash-mage", "pixtel/arcane-burst"],
+      ["bit_rogue", "dash-rogue", "bleed-slash"],
+      ["pixel_tinker", "dash-tinker", "emp-blast"],
+      ["chroma_ranger", "dash-ranger", "ranger-shot"],
+    ];
+
+    for (const [cid, expectedDashPreset, expectedSkillFx] of classes) {
+      // Verify 4 distinct dash pose frames bake cleanly per class
+      for (let wf = 0; wf < 4; wf++) {
+        const bakedDash = getOrBakePixelfxHero(cid, {}, "dash", wf, 1, "right", 0.62);
+        assert.ok(bakedDash.w > 0 && bakedDash.h > 0, `${cid} dash pose frame ${wf} bakes cleanly`);
+      }
+
+      const fxGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+        onHudUpdate: () => {},
+        onModalChange: () => {},
+        onToast: () => {},
+        onBossVictory: () => {},
+      });
+      fxGame.startNewGame(cid, false, `Fx_${cid}`, false);
+      fxGame.inv.equipment.weapon = createItemInstance(STARTER_WEAPON_BY_CLASS[cid]);
+
+      const pooledCalls: string[] = [];
+      const liveCalls: string[] = [];
+      const origPooled = fxGame.vfx.spawnPooled.bind(fxGame.vfx);
+      const origLive = fxGame.vfx.spawnLive.bind(fxGame.vfx);
+      fxGame.vfx.spawnPooled = ((key: string, opts?: Record<string, unknown>) => {
+        pooledCalls.push(key);
+        return origPooled(key, opts as never);
+      }) as typeof fxGame.vfx.spawnPooled;
+      fxGame.vfx.spawnLive = ((modId: string, opts?: Record<string, unknown>) => {
+        liveCalls.push(modId);
+        return origLive(modId, opts as never);
+      }) as typeof fxGame.vfx.spawnLive;
+
+      // Test [Space] Dash VFX: spawns directional class dash preset, NEVER generic 'death-poof'!
+      fxGame.player.dashCd = 0;
+      fxGame.player.stamina = fxGame.player.maxStamina;
+      const getCtx = () =>
+        (fxGame as unknown as { _makeCombatContext: () => CombatContext })._makeCombatContext();
+      fxGame.combat.performDash(getCtx(), 1, 0);
+      assert.ok(
+        pooledCalls.includes(expectedDashPreset),
+        `${cid} [Space] Dash spawns '${expectedDashPreset}' (got ${pooledCalls.join(",")})`
+      );
+      assert.ok(!pooledCalls.includes("death-poof"), `${cid} [Space] Dash never spawns generic 'death-poof'`);
+
+      // Step game update + render to exercise world-space dashEchoes silhouette rendering cleanly
+      fxGame.step(0.04);
+      (fxGame as unknown as { _render: () => void })._render();
+
+      // Test [E] Starter Weapon Skill VFX: spawns vivid class VFX, NEVER 'impacts/shield-block' or 'explode-plasma'!
+      pooledCalls.length = 0;
+      liveCalls.length = 0;
+      fxGame.player.skillCd = 0;
+      fxGame.combat.performSkillE(getCtx());
+      const allSkillFx = [...pooledCalls, ...liveCalls];
+      assert.ok(
+        allSkillFx.includes(expectedSkillFx),
+        `${cid} [E] starter skill spawns '${expectedSkillFx}' (got ${allSkillFx.join(",")})`
+      );
+      assert.ok(!allSkillFx.includes("impacts/shield-block"), `${cid} [E] never spawns static cyan 'impacts/shield-block'`);
+      assert.ok(!allSkillFx.includes("explode-plasma"), `${cid} [E] never spawns generic cyan 'explode-plasma'`);
+      assert.ok(!allSkillFx.includes("death-poof"), `${cid} [E] never spawns generic 'death-poof'`);
+
+      if (cid === "bit_rogue") {
+        pooledCalls.length = 0;
+        liveCalls.length = 0;
+        fxGame.player.level = 10;
+        fxGame.inv.equipment.weapon = createItemInstance("wpn_glitch_fangs");
+        fxGame.player.skillCd = 0;
+        fxGame.combat.performSkillE(getCtx());
+        assert.ok(liveCalls.includes("pixtel/frame-skip") && pooledCalls.includes("dash-rogue"));
+      }
+      if (cid === "pixel_tinker") {
+        pooledCalls.length = 0;
+        liveCalls.length = 0;
+        fxGame.player.level = 10;
+        fxGame.inv.equipment.weapon = createItemInstance("wpn_pulse_carbine");
+        fxGame.player.skillCd = 0;
+        fxGame.combat.performSkillE(getCtx());
+        assert.ok(liveCalls.includes("pixtel/compile-turret") && pooledCalls.includes("forge-sparks"));
+      }
+    }
+
+    results.push("PASS · Suite 44: Dynamic [Space] Dash & [E] Skill Animations + Bespoke Directional VFX");
+  }
+
+  // Suite 45: Dungeon Rooms, Desert Temple, Hardcore 1-Life, Carry Damage & 5-Category Slots
   {
     runDungeonRoomsAndSlotsTests(results);
   }
 
-  // Suite 44: Wave 2a Regression — VoiceChat Offer Symmetry, Co-op Walkability/XP, Inventory Level Gate, Carry Power & WS Enforcement
+  // Suite 46: Wave 2a Regression — VoiceChat Offer Symmetry, Co-op Walkability/XP, Inventory Level Gate, Carry Power & WS Enforcement
   {
-    // 44a. VoiceChatManager strict offer symmetry, zero-deadlock on either join order, and mic permission denial feedback
+    // 46a. VoiceChatManager strict offer symmetry, zero-deadlock on either join order, and mic permission denial feedback
     assert.notEqual(
       shouldInitiateVoiceOffer("p_aaa", "p_zzz"),
       shouldInitiateVoiceOffer("p_zzz", "p_aaa"),
@@ -8809,7 +8954,7 @@ async function runAsyncSuitesAndPrint() {
       }
     }
 
-    // 44b. BUG-V41-04 & BUG-V41-01: Co-op activity non-town / walkable footprint + zone enemy level scaling + XP level-up
+    // 46b. BUG-V41-04 & BUG-V41-01: Co-op activity non-town / walkable footprint + zone enemy level scaling + XP level-up
     const gCoopAct = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
       onHudUpdate: () => {},
       onModalChange: () => {},
@@ -8872,7 +9017,7 @@ async function runAsyncSuitesAndPrint() {
       "BUG-V41-01: Co-op activity XP overflows through gainXp and levels up the player"
     );
 
-    // 44c. Inventory requiredLevel enforcement + unrestricted bag/stash/Trade + ability override + Save V3
+    // 46c. Inventory requiredLevel enforcement + unrestricted bag/stash/Trade + ability override + Save V3
     const reqInv = new InventorySystem();
     reqInv.addItem("exp_wpn_solaris_lance", 1, 0);
     const t5Inst = reqInv.bag.find((b) => b.defId === "exp_wpn_solaris_lance")!;
@@ -8931,7 +9076,8 @@ async function runAsyncSuitesAndPrint() {
     assert.deepEqual(savedV3?.friendIds, ["friend_a", "friend_b"], "Save V3 persists friendIds");
     assert.equal(savedV3?.bag[0]?.requiredLevel, 15, "Save V3 preserves ItemInstance.requiredLevel");
 
-    // 44d. Combat full-power 1.0x Dungeon Carry vs open-world overLevelGap nerf
+    // 46d. Combat full-power 1.0x Dungeon Carry vs open-world overLevelGap nerf
+    assert.equal(computeDungeonCarryDamageMultiplier(28, 2, true), 1.0, "Carry helper guarantees 1.0x in dungeon");
     const carryH = makeTestHarness("prism_knight");
     carryH.player.level = 28;
     carryH.spawner.enemies.length = 0;
@@ -8953,7 +9099,7 @@ async function runAsyncSuitesAndPrint() {
       `Dungeon Carry keeps 100% power (${dungeonCarryDmg}) vs nerfed open world (${openWorldCarryDmg})`
     );
 
-    // 44e. Chroma Ranger class switching & EXPANSION_WEAPONS skill execution
+    // 46e. Chroma Ranger class switching & EXPANSION_WEAPONS skill execution
     assert.equal(Object.keys(EXPANSION_WEAPONS).length, 16, "EXPANSION_WEAPONS contains all 16 weapons across 4 classes");
     const switchGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
       onHudUpdate: () => {},
@@ -8988,9 +9134,25 @@ async function runAsyncSuitesAndPrint() {
     assert.equal(switchGame.setEquippedAbilityId("ws_shield_bash").ok, true);
     assert.equal(switchGame.inv.getActiveWeaponSkillDef("prism_knight")?.id, "ws_shield_bash");
 
-    // 44f. Server-side WS Dungeon minLevel & Trading Lobby gating + 16-char nameplate policy
+    // 46f. Server-side WS Dungeon minLevel & Trading Lobby gating + 16-char nameplate policy
     assert.equal(canEnterTradingLobby(1, "trade_lobby_high").allowed, false);
     assert.equal(TRADING_LOBBY_TIERS.trade_lobby_high.minLevel, 22);
+    assert.throws(
+      () =>
+        createDungeonPartyLobby({
+          hostId: "host_25",
+          hostLevel: 25,
+          dungeonId: "desert_temple_legacy",
+          difficulty: "nightmare",
+          hardcore: true,
+          members: [
+            { id: "host_25", name: "CarryLeader", level: 25, ready: true, isHost: true },
+            { id: "guest_1", name: "Lowbie", level: 1, ready: true, isHost: false },
+          ],
+        }),
+      /Cấm nhảy cóc/,
+      "Party lobby enforces minLevel across all party members"
+    );
     const srv = await startCoopServer(0, "127.0.0.1");
     try {
       const wsUrl = `ws://127.0.0.1:${srv.port}`;
@@ -9060,10 +9222,9 @@ async function runAsyncSuitesAndPrint() {
     }
 
     results.push(
-      "PASS · Suite 44: VoiceChat Symmetry (BUG-V41-02), Co-op Walkable/Scaled/XP (BUG-V41-01/04), Level Gate, 1.0x Carry, Chroma Ranger & Server Dungeon Enforcement"
+      "PASS · Suite 46: VoiceChat Symmetry (BUG-V41-02), Co-op Walkable/Scaled/XP (BUG-V41-01/04), Level Gate, 1.0x Carry, Chroma Ranger & Server Dungeon Enforcement"
     );
   }
-
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
   console.log("========================================================");

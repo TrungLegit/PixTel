@@ -5,7 +5,7 @@
   "homepage": "https://pixtel.pages.dev/",
   "repository": {
     "type": "git",
-    "url": "https://gitlab.com/pixtel/pixtel.git"
+    "url": "https://github.com/TrungLegit/PixTel.git"
   },
   "type": "module",
   "scripts": {

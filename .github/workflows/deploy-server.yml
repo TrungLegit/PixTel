@@ -1,0 +1,59 @@
+name: Test and deploy PIXTEL server
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "server/**"
+      - "src/net/protocol.ts"
+      - "src/systems/saveSystem.ts"
+      - "src/data/**"
+      - "supabase/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.server.json"
+      - "render.yaml"
+      - ".github/workflows/deploy-server.yml"
+      - "scripts/check-secrets.mjs"
+  pull_request:
+    paths:
+      - "server/**"
+      - "src/net/protocol.ts"
+      - "src/systems/saveSystem.ts"
+      - "src/data/**"
+      - "supabase/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.server.json"
+      - "render.yaml"
+      - ".github/workflows/deploy-server.yml"
+      - "scripts/check-secrets.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build:server
+      - run: node scripts/check-secrets.mjs --strict
+      - name: Trigger Render deploy hook
+        if: github.event_name == 'push'
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK is not configured; Supabase Edge Function pixtel-api serves live endpoints."
+            exit 0
+          fi
+          curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"

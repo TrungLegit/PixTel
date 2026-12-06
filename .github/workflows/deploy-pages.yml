@@ -1,0 +1,126 @@
+name: Deploy PIXTEL to GitHub Pages & Cloudflare Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check tracked files for secrets
+        run: node scripts/check-secrets.mjs --strict
+
+      - name: Export verified map drop & Wiki static catalogs
+        run: npm run export:map-drops && npm run build:wiki
+
+      - name: Typecheck frontend and server
+        run: npm run typecheck
+
+      - name: Run automated feature tests
+        run: npm test
+
+      - name: Build GitHub Pages production bundle
+        run: |
+          npm run build
+          node -e "const fs=require('fs');fs.writeFileSync('dist/version.json',JSON.stringify({commit:process.env.GITHUB_SHA,branch:process.env.GITHUB_REF_NAME||'main',builtAt:new Date().toISOString(),source:'github-actions'},null,2)+'\n');"
+        env:
+          VITE_BASE_PATH: /PixTel/
+          VITE_API_URL: ${{ secrets.VITE_API_URL || vars.VITE_API_URL || '' }}
+          VITE_WS_URL: ${{ secrets.VITE_WS_URL || vars.VITE_WS_URL || '' }}
+          VITE_SERVER_URL: ${{ secrets.VITE_SERVER_URL || vars.VITE_SERVER_URL || '' }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://evdjkyqvohdisonvhfmv.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_3ckvJIkaYP1LQuMCtU7Qnw_gvBjNjsV' }}
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./dist"
+
+      - name: Build Cloudflare Pages bundle (root-relative)
+        run: |
+          rm -rf dist
+          npm run build
+          node -e "const fs=require('fs');fs.writeFileSync('dist/version.json',JSON.stringify({commit:process.env.GITHUB_SHA,branch:process.env.GITHUB_REF_NAME||'main',builtAt:new Date().toISOString(),source:'github-actions'},null,2)+'\n');"
+        env:
+          VITE_BASE_PATH: ./
+          VITE_API_URL: ${{ secrets.VITE_API_URL || vars.VITE_API_URL || '' }}
+          VITE_WS_URL: ${{ secrets.VITE_WS_URL || vars.VITE_WS_URL || '' }}
+          VITE_SERVER_URL: ${{ secrets.VITE_SERVER_URL || vars.VITE_SERVER_URL || '' }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://evdjkyqvohdisonvhfmv.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_3ckvJIkaYP1LQuMCtU7Qnw_gvBjNjsV' }}
+
+      - name: Upload Cloudflare Pages artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudflare-dist
+          path: "./dist"
+          retention-days: 7
+
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  deploy-cloudflare:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare deploy credentials
+        id: cf
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "CLOUDFLARE_API_TOKEN is not set in GitHub Secrets; pixtel.pages.dev auto-syncs live updates via _worker.js from https://trunglegit.github.io/PixTel/version.json."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download Cloudflare Pages artifact
+        if: steps.cf.outputs.enabled == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: cloudflare-dist
+          path: "./dist"
+
+      - name: Deploy dist/ to Cloudflare Pages (pixtel.pages.dev)
+        if: steps.cf.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || '3ab67e824e9cdfd1b6b66bfbbd134dc2' }}
+        run: npx --yes wrangler@latest pages deploy dist --project-name=pixtel --branch=main --commit-dirty=true

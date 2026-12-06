@@ -773,15 +773,34 @@ function buildAttackPose(
       ];
       break;
     case "shoot_heavy":
-    case "beam":
-      forceTwo = weaponName === "launcher" || weaponName === "rail_cannon";
-      track = [
-        [0, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: 2, fx: 16, fy: -23 + pitch * 6, bx: 8, by: -21, sa: pitch, ffx: 10, fbx: -8 }],
-        [0.24, { ...READY_POSE, two: forceTwo, crouch: 5.5, lean: -3, fx: 8, fy: -25 + pitch * 4, bx: 4, by: -22, sa: pitch - 0.42, ffx: 10, fbx: -9 }],
-        [0.70, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: -1, fx: 12, fy: -23 + pitch * 5, bx: 6, by: -21, sa: pitch - 0.14, ffx: 10, fbx: -8 }],
-        [1.0, { ...READY_POSE, two: forceTwo, crouch: 3, lean: 1, fx: 14, fy: -21 + pitch * 5, bx: 7, by: -20, sa: pitch, ffx: 8, fbx: -7 }],
-      ];
+    case "beam": {
+      const isRangedGun =
+        weaponName === "pistol" ||
+        weaponName === "launcher" ||
+        weaponName === "rail_cannon" ||
+        weaponName === "b1_chrono_disruptor" ||
+        weaponName === "crossbow" ||
+        weaponName === "heavy_crossbow" ||
+        weaponName === "repeating_crossbow";
+      if (isRangedGun || attackKind === "shoot_heavy") {
+        forceTwo = weaponName === "launcher" || weaponName === "rail_cannon";
+        track = [
+          [0, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: 2, fx: 16, fy: -23 + pitch * 6, bx: 8, by: -21, sa: pitch, ffx: 10, fbx: -8 }],
+          [0.24, { ...READY_POSE, two: forceTwo, crouch: 5.5, lean: -3, fx: 8, fy: -25 + pitch * 4, bx: 4, by: -22, sa: pitch - 0.42, ffx: 10, fbx: -9 }],
+          [0.70, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: -1, fx: 12, fy: -23 + pitch * 5, bx: 6, by: -21, sa: pitch - 0.14, ffx: 10, fbx: -8 }],
+          [1.0, { ...READY_POSE, two: forceTwo, crouch: 3, lean: 1, fx: 14, fy: -21 + pitch * 5, bx: 7, by: -20, sa: pitch, ffx: 8, fbx: -7 }],
+        ];
+      } else {
+        // Heroic Knight Shield-Slam -> Forward Prism Blade/Crest Channel!
+        track = [
+          [0, { ...READY_POSE, crouch: 5.5, lean: -3, fx: -3, fy: -24, sa: -1.85, bx: 9, by: -22, ffx: 8, fbx: -8 }],
+          [0.20, { ...READY_POSE, crouch: 5, lean: 7, fx: 22, fy: -22 + pitch * 5, sa: pitch, bx: 15, by: -23, ffx: 14, fbx: -11, toeB: true }],
+          [0.68, { ...READY_POSE, crouch: 4.5, lean: 6, fx: 20, fy: -22 + pitch * 5, sa: pitch + 0.08, bx: 13, by: -22, ffx: 13, fbx: -10, toeB: true }],
+          [1.0, { ...READY_POSE, crouch: 2.5, lean: 1, fx: 11, fy: -20, sa: -0.45, bx: 9, by: -19, ffx: 8, fbx: -7 }],
+        ];
+      }
       break;
+    }
     case "b1_lance_refract":
       // Coiled polearm brace -> lunging twin-hand horizontal crystal lance thrust & prism split follow-through
       forceTwo = hasWeapon;
@@ -1106,20 +1125,108 @@ function buildPoseForState(
     };
   }
 
-  // Dash aerodynamic lunge
+  // Class-specific 4-phase Dash choreography (push-off -> peak burst -> full extension -> brake skid)
+  if (classId === "chroma_mage") {
+    // Astral Comet Levitation Glide (feet swept off the ground, staff angled across chest)
+    const mageY = [-2, -5.5, -5.0, -2.5][wf];
+    const mageLean = [4, 7, 6.5, 3.5][wf];
+    return {
+      ...base,
+      crouch: [1, -1.5, -1, 0.5][wf],
+      y: mageY,
+      lean: mageLean,
+      fx: isBare ? 9 : 13,
+      fy: -25,
+      bx: -6,
+      by: -22,
+      sa: -0.52,
+      ffx: -3,
+      ffy: -4.5,
+      fbx: -9,
+      fby: -6,
+      toeF: true,
+      toeB: true,
+    };
+  }
+
+  if (classId === "bit_rogue") {
+    // Shadow Shinobi Sprint (razor-low crouch, twin daggers swept straight back like wings)
+    return {
+      ...base,
+      crouch: [6.5, 8.2, 7.8, 6.0][wf],
+      y: [0.5, -1.5, -1.0, 0.5][wf],
+      lean: [9, 12, 11, 7.5][wf],
+      fx: -11,
+      fy: -15,
+      bx: -8,
+      by: -18,
+      sa: -2.85,
+      sb: -2.65,
+      ffx: [11, 15, 14, 10][wf],
+      ffy: -3.5,
+      fbx: [-10, -13, -12, -8][wf],
+      fby: -4.5,
+      toeB: true,
+    };
+  }
+
+  if (classId === "chroma_ranger") {
+    // Zephyr Acrobatic Vault-Step (airborne wind hop, front knee tucked high, bow ready)
+    return {
+      ...base,
+      crouch: [4.2, 2.2, 2.8, 4.5][wf],
+      y: [-1.5, -5.2, -4.2, -1.0][wf],
+      lean: [5, 8, 7, 4][wf],
+      fx: isBare ? 10 : 15,
+      fy: -24,
+      bx: -4,
+      by: -20,
+      sa: -0.25,
+      ffx: [9, 12, 11, 9][wf],
+      ffy: [-3, -6, -5, -2.5][wf],
+      fbx: [-8, -11, -10, -7][wf],
+      fby: -5,
+      toeB: true,
+      armsFront: true,
+    };
+  }
+
+  if (classId === "pixel_tinker") {
+    // Jet-Thruster Power Slide (low boot skid leaning against rocket recoil, weapon leveled ahead)
+    return {
+      ...base,
+      crouch: [5.5, 7.2, 6.8, 5.0][wf],
+      y: [0, -1.5, -1.0, 0][wf],
+      lean: [-1.5, -4.2, -3.5, -1.0][wf],
+      fx: isBare ? 11 : 14,
+      fy: -22,
+      bx: 6,
+      by: -20,
+      sa: -0.08,
+      ffx: [11, 15, 14, 10][wf],
+      ffy: -1.5,
+      fbx: [-7, -9, -9, -6][wf],
+      fby: -4.5,
+      armsFront: true,
+    };
+  }
+
+  // Prism Knight Vanguard Shield-Shoulder Tackle (shield braced forward, blade swept behind, driving knee)
   return {
     ...base,
-    crouch: 5.5,
-    lean: 9,
-    fx: -8,
-    fy: -14,
-    bx: 9,
-    by: -15,
-    sa: -2.7,
-    ffx: 8,
-    ffy: -4,
-    fbx: -8,
-    fby: -4,
+    crouch: [5.0, 6.2, 5.8, 4.5][wf],
+    y: [0, -2.5, -1.8, 0][wf],
+    lean: [6, 9.5, 8.5, 5][wf],
+    fx: -9,
+    fy: -15,
+    bx: 15,
+    by: -23,
+    sa: -2.65,
+    ffx: [10, 14, 13, 10][wf],
+    ffy: -3.5,
+    fbx: [-9, -12, -11, -8][wf],
+    fby: -4.5,
+    toeB: true,
   };
 }
 
@@ -1540,7 +1647,8 @@ export function getOrBakePixelfxHero(
   let baked = FRAME_CACHE.get(built.key);
   if (!baked) {
     if (FRAME_CACHE.size >= MAX_CACHE_SIZE) {
-      FRAME_CACHE.clear();
+      const oldest = FRAME_CACHE.keys().next().value;
+      if (oldest !== undefined) FRAME_CACHE.delete(oldest);
     }
     const wInst = equipment.weapon;
     const wDef = wInst ? ITEMS[wInst.defId] : undefined;
@@ -1629,12 +1737,73 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     return;
   }
 
-  if (animState === "dash" && dashAngle !== undefined && !hitFlash) {
-    const trailX = Math.round(Math.cos(dashAngle) * 5 * drawScale);
-    const trailY = Math.round(Math.sin(dashAngle) * 5 * drawScale);
+  if (animState === "dash" && !hitFlash) {
+    const dAng = dashAngle ?? (facing < 0 ? Math.PI : 0);
+    const cosA = Math.cos(dAng);
+    const sinA = Math.sin(dAng);
+    const echoPrimary =
+      classId === "chroma_mage"
+        ? "#c866ff"
+        : classId === "bit_rogue"
+          ? "#ff3b7f"
+          : classId === "chroma_ranger"
+            ? "#38e89e"
+            : classId === "pixel_tinker"
+              ? "#ffc233"
+              : "#ffd24a";
+    const echoSecondary =
+      classId === "chroma_mage"
+        ? "#ff77e9"
+        : classId === "bit_rogue"
+          ? "#b855ff"
+          : classId === "chroma_ranger"
+            ? "#ffe066"
+            : classId === "pixel_tinker"
+              ? "#44ee88"
+              : "#ff8a3d";
+    const [silCv, silCtx] = getSilhouetteScratch(baked.w, baked.h);
+
+    // Far silhouette echo (-12px)
+    silCtx.clearRect(0, 0, baked.w, baked.h);
+    silCtx.globalCompositeOperation = "source-over";
+    silCtx.drawImage(baked.whiteCanvas, 0, 0);
+    silCtx.globalCompositeOperation = "source-in";
+    silCtx.fillStyle = echoSecondary;
+    silCtx.fillRect(0, 0, baked.w, baked.h);
+    silCtx.globalCompositeOperation = "source-over";
     ctx.save();
-    ctx.globalAlpha = 0.28;
-    ctx.drawImage(baseImg, 0, 0, baked.w, baked.h, dx - trailX, dy - trailY, dw, dh);
+    ctx.globalAlpha = 0.24;
+    ctx.drawImage(
+      silCv,
+      0,
+      0,
+      baked.w,
+      baked.h,
+      Math.round(dx - cosA * 12 * drawScale),
+      Math.round(dy - sinA * 12 * drawScale),
+      dw,
+      dh
+    );
+
+    // Near silhouette echo (-6px)
+    silCtx.clearRect(0, 0, baked.w, baked.h);
+    silCtx.drawImage(baked.whiteCanvas, 0, 0);
+    silCtx.globalCompositeOperation = "source-in";
+    silCtx.fillStyle = echoPrimary;
+    silCtx.fillRect(0, 0, baked.w, baked.h);
+    silCtx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 0.44;
+    ctx.drawImage(
+      silCv,
+      0,
+      0,
+      baked.w,
+      baked.h,
+      Math.round(dx - cosA * 6 * drawScale),
+      Math.round(dy - sinA * 6 * drawScale),
+      dw,
+      dh
+    );
     ctx.restore();
   }
 

@@ -1,4 +1,4 @@
-import { createFrame, clearFrame, createFx, PAL } from "./pixelfx/core/index.js";
+import { createFrame, clearFrameDirty, createFx, PAL } from "./pixelfx/core/index.js";
 import { rasterText, textWidth } from "./pixelfx/core/font.js";
 import { FxAtlas, type BakedAtlas, type BakeOptions } from "./fxAtlas";
 import type { PixelfxFrame, PixelfxInstance, PixelfxModule } from "./pixelfxTypes";
@@ -22,6 +22,10 @@ import * as cursedAuraMod from "./pixelfx/fx/pixtel/cursed-aura.js";
 import * as eclipseReapMod from "./pixelfx/fx/pixtel/eclipse-reap.js";
 import * as emberNovaMod from "./pixelfx/fx/pixtel/ember-nova.js";
 import * as bleedSlashMod from "./pixelfx/fx/pixtel/bleed-slash.js";
+import * as dashBurstMod from "./pixelfx/fx/pixtel/dash-burst.js";
+import * as shieldSlamMod from "./pixelfx/fx/pixtel/shield-slam.js";
+import * as arcaneBurstMod from "./pixelfx/fx/pixtel/arcane-burst.js";
+import * as rangerShotMod from "./pixelfx/fx/pixtel/ranger-shot.js";
 import * as b1ItemRefractLanceMod from "./pixelfx/fx/pixtel/b1_item_refract_lance.js";
 import * as b1ItemTempestAstrolabeMod from "./pixelfx/fx/pixtel/b1_item_tempest_astrolabe.js";
 import * as b1ItemChronoDisruptorMod from "./pixelfx/fx/pixtel/b1_item_chrono_disruptor.js";
@@ -100,6 +104,10 @@ export const PIXELFX_MODS: Record<string, PixelfxModule> = {
   "pixtel/eclipse-reap": eclipseReapMod,
   "pixtel/ember-nova": emberNovaMod,
   "pixtel/bleed-slash": bleedSlashMod,
+  "pixtel/dash-burst": dashBurstMod,
+  "pixtel/shield-slam": shieldSlamMod,
+  "pixtel/arcane-burst": arcaneBurstMod,
+  "pixtel/ranger-shot": rangerShotMod,
   "pixtel/b1_item_refract_lance": b1ItemRefractLanceMod,
   "pixtel/b1_item_tempest_astrolabe": b1ItemTempestAstrolabeMod,
   "pixtel/b1_item_chrono_disruptor": b1ItemChronoDisruptorMod,
@@ -165,6 +173,10 @@ const PIVOT_OFFSETS: Record<string, [number, number]> = {
   "melee/thrust": [0, -22],
   "melee/dagger-flurry": [10, -24],
   "impacts/shield-block": [0, -8],
+  "pixtel/shield-slam": [0, -10],
+  "pixtel/dash-burst": [0, 0],
+  "pixtel/ranger-shot": [0, 0],
+  "pixtel/arcane-burst": [0, 0],
   "melee/spin-slash": [0, -17],
   "ui/level-up": [0, -16],
   "scifi/glitch": [0, -8],
@@ -240,6 +252,20 @@ export const ATLAS_PRESETS: Record<string, { mod: PixelfxModule; opts: BakeOptio
   "blood-shield": { mod: hexShieldMod, opts: { options: { palette: PAL.blood }, fps: 18, maxDuration: 0.9, downscale: 0.64 } },
   "undying-aegis": { mod: holyPillarMod, opts: { options: { palette: PAL.volt }, fps: 18, maxDuration: 1.3, downscale: 0.7 } },
   "mirage-smoke": { mod: poofMod, opts: { options: { palette: PAL.arcane, stars: PAL.cyber }, fps: 20, maxDuration: 0.8, downscale: 0.68 } },
+
+  // Class-specific directional [Space] Dash & [E] Skill Presets (zero generic cyan rings!)
+  "dash-knight": { mod: dashBurstMod, opts: { options: { palette: PAL.holy, accent: PAL.fire }, fps: 24, maxDuration: 0.48, downscale: 0.68 } },
+  "dash-mage": { mod: dashBurstMod, opts: { options: { palette: PAL.arcane, accent: PAL.gold }, fps: 24, maxDuration: 0.48, downscale: 0.68 } },
+  "dash-rogue": { mod: dashBurstMod, opts: { options: { palette: PAL.neon, accent: PAL.blood }, fps: 24, maxDuration: 0.48, downscale: 0.68 } },
+  "dash-tinker": { mod: dashBurstMod, opts: { options: { palette: PAL.volt, accent: PAL.heal }, fps: 24, maxDuration: 0.48, downscale: 0.68 } },
+  "dash-ranger": { mod: dashBurstMod, opts: { options: { palette: PAL.heal, accent: PAL.gold }, fps: 24, maxDuration: 0.48, downscale: 0.68 } },
+  "shield-slam": { mod: shieldSlamMod, opts: { options: { palette: PAL.holy, accent: PAL.fire }, fps: 24, maxDuration: 0.58, downscale: 0.68 } },
+  "arcane-burst": { mod: arcaneBurstMod, opts: { options: { palette: PAL.arcane, accent: PAL.gold }, fps: 22, maxDuration: 0.74, downscale: 0.68 } },
+  "emp-blast": { mod: arcaneBurstMod, opts: { options: { palette: PAL.volt, accent: PAL.fire }, fps: 22, maxDuration: 0.74, downscale: 0.66 } },
+  "ranger-shot": { mod: rangerShotMod, opts: { options: { palette: PAL.heal, accent: PAL.gold, rays: 1 }, fps: 24, maxDuration: 0.50, downscale: 0.68 } },
+  "ranger-volley": { mod: rangerShotMod, opts: { options: { palette: PAL.heal, accent: PAL.gold, rays: 5 }, fps: 24, maxDuration: 0.50, downscale: 0.68 } },
+  "ranger-heavy": { mod: rangerShotMod, opts: { options: { palette: PAL.fire, accent: PAL.volt, rays: 1, heavy: true }, fps: 24, maxDuration: 0.50, downscale: 0.68 } },
+  "ranger-prism": { mod: rangerShotMod, opts: { options: { palette: PAL.neon, accent: PAL.gold, rays: 3, heavy: true }, fps: 24, maxDuration: 0.50, downscale: 0.68 } },
 
   // Looping projectiles & pickups
   "proj-fireball": { mod: fireballMod, opts: { options: { palette: PAL.fire, radius: 5 }, fps: 18, downscale: 0.52 } },
@@ -323,25 +349,75 @@ const MAX_TEXTS = 64;
 const MAX_DOTS = 180;
 const CULL_MARGIN = 96;
 
+interface LayerBlitSurface {
+  colorCanvas: HTMLCanvasElement;
+  colorCtx: CanvasRenderingContext2D;
+  colorImg: ImageData;
+  colorU32: Uint32Array;
+  lightCanvas: HTMLCanvasElement;
+  lightCtx: CanvasRenderingContext2D;
+  lightImg: ImageData;
+  lightU32: Uint32Array;
+}
+
+function createLayerBlitSurface(width: number, height: number): LayerBlitSurface {
+  const colorCanvas = document.createElement("canvas");
+  colorCanvas.width = width;
+  colorCanvas.height = height;
+  const colorCtx = colorCanvas.getContext("2d")!;
+  colorCtx.imageSmoothingEnabled = false;
+  const colorImg = colorCtx.createImageData(width, height);
+  const colorU32 = new Uint32Array(colorImg.data.buffer);
+
+  const lightCanvas = document.createElement("canvas");
+  lightCanvas.width = width;
+  lightCanvas.height = height;
+  const lightCtx = lightCanvas.getContext("2d")!;
+  lightCtx.imageSmoothingEnabled = false;
+  const lightImg = lightCtx.createImageData(width, height);
+  const lightU32 = new Uint32Array(lightImg.data.buffer);
+
+  return {
+    colorCanvas,
+    colorCtx,
+    colorImg,
+    colorU32,
+    lightCanvas,
+    lightCtx,
+    lightImg,
+    lightU32,
+  };
+}
+
+function resizeLayerBlitSurface(s: LayerBlitSurface, w: number, h: number): void {
+  s.colorCanvas.width = w;
+  s.colorCanvas.height = h;
+  s.colorCtx.imageSmoothingEnabled = false;
+  s.colorImg = s.colorCtx.createImageData(w, h);
+  s.colorU32 = new Uint32Array(s.colorImg.data.buffer);
+
+  s.lightCanvas.width = w;
+  s.lightCanvas.height = h;
+  s.lightCtx.imageSmoothingEnabled = false;
+  s.lightImg = s.lightCtx.createImageData(w, h);
+  s.lightU32 = new Uint32Array(s.lightImg.data.buffer);
+}
+
 /**
  * Viewport-culled, object-pooled pixelfx VFX Manager for Open-World 60 FPS gameplay.
  */
 export class VfxManager {
+  private static readonly sharedAtlas = new FxAtlas();
+  private static idleWarmupScheduled = false;
+
   w: number;
   h: number;
-  readonly atlas = new FxAtlas();
+  readonly atlas = VfxManager.sharedAtlas;
   private frameBack: PixelfxFrame;
   private frameFront: PixelfxFrame;
 
-  private colorCanvas: HTMLCanvasElement;
-  private colorCtx: CanvasRenderingContext2D;
-  private colorImg: ImageData;
-  private colorU32: Uint32Array;
-
-  private lightCanvas: HTMLCanvasElement;
-  private lightCtx: CanvasRenderingContext2D;
-  private lightImg: ImageData;
-  private lightU32: Uint32Array;
+  private backSurface: LayerBlitSurface;
+  private frontSurface: LayerBlitSurface;
 
   private livePool: LiveFxEntry[] = [];
   private pooledFx: PooledFxSlot[];
@@ -358,21 +434,9 @@ export class VfxManager {
     this.frameBack = createFrame(width, height, 0, 0);
     this.frameFront = createFrame(width, height, 0, 0);
 
-    this.colorCanvas = document.createElement("canvas");
-    this.colorCanvas.width = width;
-    this.colorCanvas.height = height;
-    this.colorCtx = this.colorCanvas.getContext("2d")!;
-    this.colorCtx.imageSmoothingEnabled = false;
-    this.colorImg = this.colorCtx.createImageData(width, height);
-    this.colorU32 = new Uint32Array(this.colorImg.data.buffer);
-
-    this.lightCanvas = document.createElement("canvas");
-    this.lightCanvas.width = width;
-    this.lightCanvas.height = height;
-    this.lightCtx = this.lightCanvas.getContext("2d")!;
-    this.lightCtx.imageSmoothingEnabled = false;
-    this.lightImg = this.lightCtx.createImageData(width, height);
-    this.lightU32 = new Uint32Array(this.lightImg.data.buffer);
+    // Separate back/front surfaces avoid mobile GPU pipeline stalls when both layers draw in one frame
+    this.backSurface = createLayerBlitSurface(width, height);
+    this.frontSurface = createLayerBlitSurface(width, height);
 
     this.pooledFx = Array.from({ length: MAX_POOLED_FX }, () => ({
       active: false,
@@ -432,6 +496,43 @@ export class VfxManager {
       const p = ATLAS_PRESETS[k];
       if (p) this.atlas.get(k, p.mod, p.opts);
     }
+
+    // Trickle-bake all remaining [E] & combat presets 1-by-1 during real browser idle slices so first-cast skills never hitch
+    const isNode = Boolean(
+      (globalThis as { process?: { versions?: { node?: string } } }).process?.versions?.node
+    );
+    if (!isNode && !VfxManager.idleWarmupScheduled && typeof window !== "undefined") {
+      VfxManager.idleWarmupScheduled = true;
+      const prioritySkillPresets = [
+        "dash-knight", "dash-mage", "dash-rogue", "dash-tinker", "dash-ranger",
+        "shield-slam", "arcane-burst", "emp-blast", "ranger-shot", "ranger-volley", "ranger-heavy", "ranger-prism",
+        "eclipse-reap", "ember-nova", "bleed-slash",
+        "explode-plasma", "explode-fire", "explode-void", "ice-nova", "ice-shatter",
+        "ground-slam", "ground-slam-fire", "ground-slam-void", "acid-splash", "zap-hit",
+        "heal-burst", "boss-smite", "boss-thorns", "proj-void", "proj-amber", "proj-bullet",
+        "muzzle-fire", "muzzle-void", "muzzle-pistol", "muzzle-smg",
+      ];
+      const eagerSet = new Set(eager);
+      const prioritySet = new Set(prioritySkillPresets);
+      const remaining = [
+        ...prioritySkillPresets.filter((k) => !eagerSet.has(k) && Boolean(ATLAS_PRESETS[k])),
+        ...Object.keys(ATLAS_PRESETS).filter((k) => !eagerSet.has(k) && !prioritySet.has(k)),
+      ];
+      let cursor = 0;
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+      const step = () => {
+        if (cursor >= remaining.length) return;
+        const key = remaining[cursor++];
+        const preset = ATLAS_PRESETS[key];
+        if (preset) this.atlas.get(key, preset.mod, preset.opts);
+        if (cursor < remaining.length) {
+          if (typeof ric === "function") ric(step, { timeout: 250 });
+          else window.setTimeout(step, 20);
+        }
+      };
+      if (typeof ric === "function") ric(step, { timeout: 250 });
+      else window.setTimeout(step, 40);
+    }
   }
 
   /** Resizes internal pixelfx framebuffers when dynamic camera zoom changes viewport dimensions. */
@@ -444,17 +545,8 @@ export class VfxManager {
     this.frameBack = createFrame(w, h, 0, 0);
     this.frameFront = createFrame(w, h, 0, 0);
 
-    this.colorCanvas.width = w;
-    this.colorCanvas.height = h;
-    this.colorCtx.imageSmoothingEnabled = false;
-    this.colorImg = this.colorCtx.createImageData(w, h);
-    this.colorU32 = new Uint32Array(this.colorImg.data.buffer);
-
-    this.lightCanvas.width = w;
-    this.lightCanvas.height = h;
-    this.lightCtx.imageSmoothingEnabled = false;
-    this.lightImg = this.lightCtx.createImageData(w, h);
-    this.lightU32 = new Uint32Array(this.lightImg.data.buffer);
+    resizeLayerBlitSurface(this.backSurface, w, h);
+    resizeLayerBlitSurface(this.frontSurface, w, h);
   }
 
   clearAll() {
@@ -462,6 +554,10 @@ export class VfxManager {
     for (const f of this.pooledFx) f.active = false;
     for (const t of this.textPool) t.active = false;
     for (const d of this.dotPool) d.active = false;
+  }
+
+  clearLive() {
+    this.livePool.length = 0;
   }
 
   getAtlas(presetKey: string): BakedAtlas | null {
@@ -639,10 +735,15 @@ export class VfxManager {
   }
 
   update(dt: number) {
+    if (!Number.isFinite(dt) || dt < 0) dt = 0;
     for (let i = this.livePool.length - 1; i >= 0; i--) {
       const e = this.livePool[i];
       e.age += dt;
       if (e.follow) {
+        if (!Number.isFinite(e.follow.x) || !Number.isFinite(e.follow.y)) {
+          this.livePool.splice(i, 1);
+          continue;
+        }
         e.x = e.follow.x + e.offsetX;
         e.y = e.follow.y + e.offsetY;
         const placed = this._applyPivot(e.x, e.y, e.pivot[0], e.pivot[1], e.flip, e.angle);
@@ -651,8 +752,13 @@ export class VfxManager {
         e.fx.options.flip = e.flip;
         e.fx.options.angle = e.angle;
       }
-      e.fx.update(dt * e.durationScale);
-      if (e.fx.done() || (e.maxLife !== null && e.age >= e.maxLife)) {
+      try {
+        e.fx.update(dt * e.durationScale);
+        if (e.fx.done() || (e.maxLife !== null && e.age >= e.maxLife)) {
+          this.livePool.splice(i, 1);
+        }
+      } catch (err) {
+        console.warn(`[VfxManager] Evicted faulty live FX "${e.modId}" during update:`, err);
         this.livePool.splice(i, 1);
       }
     }
@@ -699,21 +805,34 @@ export class VfxManager {
       this.drawAtlasInstance(ctx, f.atlas, sx, sy, f.t, f.angle, f.flip, f.scale, f.alpha);
     }
 
-    // 2. Live pixelfx (only draw those overlapping viewport)
+    // 2. Live pixelfx (only draw those overlapping viewport & actually implementing this layer)
     let anyLive = false;
-    const frame = layer === "back" ? this.frameBack : this.frameFront;
-    for (const e of this.livePool) {
+    const isBack = layer === "back";
+    const frame = isBack ? this.frameBack : this.frameFront;
+    const surface = isBack ? this.backSurface : this.frontSurface;
+    for (let i = this.livePool.length - 1; i >= 0; i--) {
+      const e = this.livePool[i];
+      if (isBack && e.fx.hasBack === false) continue;
       const sx = e.x - ox, sy = e.y - oy;
-      if (sx < -200 || sy < -200 || sx > this.w + 200 || sy > this.h + 200) continue;
+      if (!Number.isFinite(sx) || !Number.isFinite(sy)) {
+        this.livePool.splice(i, 1);
+        continue;
+      }
+      if (sx < -220 || sy < -220 || sx > this.w + 220 || sy > this.h + 220) continue;
       if (!anyLive) {
-        clearFrame(frame);
+        clearFrameDirty(frame);
         frame.ox = ox;
         frame.oy = oy;
         anyLive = true;
       }
-      e.fx.draw(frame, layer);
+      try {
+        e.fx.draw(frame, layer);
+      } catch (err) {
+        console.warn(`[VfxManager] Evicted faulty live FX "${e.modId}" during draw:`, err);
+        this.livePool.splice(i, 1);
+      }
     }
-    if (anyLive) this._blitFrame(ctx, frame);
+    if (anyLive) this._blitFrame(ctx, frame, surface);
 
     if (layer === "front") {
       this._drawDotsAndTexts(ctx, ox, oy);
@@ -756,16 +875,59 @@ export class VfxManager {
     ctx.restore();
   }
 
-  private _blitFrame(ctx: CanvasRenderingContext2D, frame: PixelfxFrame) {
-    this.colorU32.set(frame.color);
-    this.colorCtx.putImageData(this.colorImg, 0, 0);
+  private _blitFrame(ctx: CanvasRenderingContext2D, frame: PixelfxFrame, surface: LayerBlitSurface) {
+    const fw = frame.w;
+    const fh = frame.h;
+    const hasColor = frame.cx0 <= frame.cx1 && frame.cy0 <= frame.cy1;
+    const hasLight = frame.lx0 <= frame.lx1 && frame.ly0 <= frame.ly1;
+    if (!hasColor && !hasLight) return;
+
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.colorCanvas, 0, 0);
-    this.lightU32.set(frame.light);
-    this.lightCtx.putImageData(this.lightImg, 0, 0);
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(this.lightCanvas, 0, 0);
+
+    if (hasColor) {
+      const rx = Math.max(0, frame.cx0) | 0;
+      const ry = Math.max(0, frame.cy0) | 0;
+      const rw = Math.min(fw, frame.cx1 + 1) - rx;
+      const rh = Math.min(fh, frame.cy1 + 1) - ry;
+      if (rw > 0 && rh > 0) {
+        if (rx === 0 && rw === fw) {
+          const start = ry * fw;
+          const end = (ry + rh) * fw;
+          surface.colorU32.set(frame.color.subarray(start, end), start);
+        } else {
+          for (let y = ry; y < ry + rh; y++) {
+            const rowStart = y * fw + rx;
+            surface.colorU32.set(frame.color.subarray(rowStart, rowStart + rw), rowStart);
+          }
+        }
+        surface.colorCtx.putImageData(surface.colorImg, 0, 0, rx, ry, rw, rh);
+        ctx.drawImage(surface.colorCanvas, rx, ry, rw, rh, rx, ry, rw, rh);
+      }
+    }
+
+    if (hasLight) {
+      const lx = Math.max(0, frame.lx0) | 0;
+      const ly = Math.max(0, frame.ly0) | 0;
+      const lw = Math.min(fw, frame.lx1 + 1) - lx;
+      const lh = Math.min(fh, frame.ly1 + 1) - ly;
+      if (lw > 0 && lh > 0) {
+        if (lx === 0 && lw === fw) {
+          const start = ly * fw;
+          const end = (ly + lh) * fw;
+          surface.lightU32.set(frame.light.subarray(start, end), start);
+        } else {
+          for (let y = ly; y < ly + lh; y++) {
+            const rowStart = y * fw + lx;
+            surface.lightU32.set(frame.light.subarray(rowStart, rowStart + lw), rowStart);
+          }
+        }
+        surface.lightCtx.putImageData(surface.lightImg, 0, 0, lx, ly, lw, lh);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.drawImage(surface.lightCanvas, lx, ly, lw, lh, lx, ly, lw, lh);
+      }
+    }
+
     ctx.restore();
   }
 

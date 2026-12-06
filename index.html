@@ -26,6 +26,114 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
   <link rel="stylesheet" href="./style.css" />
+  <style id="ui-asset-vars">
+    :root {
+      /* Authentic sampled hex palette from docs/ui-reference/ (1024x571 HD mockups) */
+      --mk-frame-outer: #81604d;
+      --mk-frame-hi: #a78c6f;
+      --mk-bg-navy: #0a0a22;
+      --mk-bg-walnut: #38261c;
+      --mk-bg-bronze: #312519;
+      --mk-gold-top: #faca10;
+      --mk-gold-bot: #f6bd0b;
+      --mk-gold-text: #f4ce64;
+      --mk-crimson: #732326;
+      --mk-blue-travel: #325984;
+      --mk-parchment: #908567;
+      --mk-parchment-hi: #cead78;
+      --mk-hp-red: #b40e0e;
+      --mk-st-blue: #0b73cc;
+      --mk-xp-green: #1ec63b;
+      --mk-text-cream: #f6eedb;
+      --mk-text-ink: #23170d;
+
+      /* Sliced nearest-neighbor HD mockup PNG assets (resolved cleanly under base: "./") */
+      --ui-frame-outer-bronze: url("./ui/frame_outer_bronze.png");
+      --ui-frame-bronze-9slice: url("./ui/frame_bronze_9slice.png");
+      --ui-frame-wood-9slice: url("./ui/frame_wood_9slice.png");
+      --ui-frame-hud-outer: url("./ui/frame_hud_outer.png");
+      --ui-frame-card-filigree: url("./ui/frame_card_filigree.png");
+      --ui-panel-navy: url("./ui/panel_navy_bg.png");
+      --ui-btn-gold: url("./ui/btn_gold.png");
+      --ui-btn-dark: url("./ui/btn_dark.png");
+      --ui-btn-crimson: url("./ui/btn_crimson.png");
+      --ui-btn-blue-travel: url("./ui/btn_blue_travel.png");
+      --ui-input-well: url("./ui/input_well.png");
+      --ui-slot-well: url("./ui/slot_well.png");
+      --ui-slot-well-gold: url("./ui/slot_well_gold.png");
+      --ui-tooltip-frame: url("./ui/tooltip_frame.png");
+      --ui-tab-active: url("./ui/tab_active.png");
+      --ui-tab-inactive: url("./ui/tab_inactive.png");
+      --ui-bar-hp: url("./ui/bar_hp.png");
+      --ui-bar-stamina: url("./ui/bar_stamina.png");
+      --ui-bar-xp: url("./ui/bar_xp.png");
+
+      --ui-login-bg: url("./ui/login_bg.png");
+      --ui-login-logo: url("./ui/login_logo.png");
+      --ui-loading-bg: url("./ui/loading_bg.png");
+      --ui-loading-zone-pill: url("./ui/loading_zone_pill.png");
+      --ui-class-select-bg: url("./ui/class_select_bg.png");
+      --ui-card-prism-knight: url("./ui/card_prism_knight.png");
+      --ui-card-chroma-mage: url("./ui/card_chroma_mage.png");
+      --ui-card-bit-rogue: url("./ui/card_bit_rogue.png");
+      --ui-card-pixel-tinker: url("./ui/card_pixel_tinker.png");
+      --ui-card-chroma-ranger: url("./ui/card_chroma_ranger.png");
+      --ui-skill-pedestal-passive: url("./ui/skill_pedestal_passive.png");
+      --ui-skill-cs-1: url("./ui/skill_cs_1.png");
+      --ui-skill-cs-2: url("./ui/skill_cs_2.png");
+      --ui-skill-cs-3: url("./ui/skill_cs_3.png");
+      --ui-skill-cs-4: url("./ui/skill_cs_4.png");
+
+      --ui-hud-hero-plate: url("./ui/hud_hero_plate.png");
+      --ui-hud-hero-portrait: url("./ui/hud_hero_portrait.png");
+      --ui-hud-ico-heart: url("./ui/hud_ico_heart.png");
+      --ui-hud-ico-mana: url("./ui/hud_ico_mana.png");
+      --ui-hud-ico-xp: url("./ui/hud_ico_xp.png");
+      --ui-hud-ally-1: url("./ui/hud_ally_1.png");
+      --ui-hud-ally-2: url("./ui/hud_ally_2.png");
+      --ui-hud-ally-3: url("./ui/hud_ally_3.png");
+      --ui-hud-zone-ribbon: url("./ui/hud_zone_ribbon.png");
+      --ui-hud-minimap-ring: url("./ui/hud_minimap_ring.png");
+      --ui-hud-quest-box: url("./ui/hud_quest_box.png");
+      --ui-hud-buff-1: url("./ui/hud_buff_1.png");
+      --ui-hud-buff-2: url("./ui/hud_buff_2.png");
+      --ui-hud-buff-3: url("./ui/hud_buff_3.png");
+      --ui-hud-buff-4: url("./ui/hud_buff_4.png");
+      --ui-hud-buff-5: url("./ui/hud_buff_5.png");
+      --ui-hud-buff-empty: url("./ui/hud_buff_empty.png");
+      --ui-hud-skill-1: url("./ui/hud_skill_1.png");
+      --ui-hud-skill-2: url("./ui/hud_skill_2.png");
+      --ui-hud-skill-3: url("./ui/hud_skill_3.png");
+      --ui-hud-skill-4: url("./ui/hud_skill_4.png");
+      --ui-hud-skill-5: url("./ui/hud_skill_5.png");
+      --ui-hud-skill-6: url("./ui/hud_skill_6.png");
+      --ui-hud-auto-btn: url("./ui/hud_auto_btn.png");
+      --ui-hud-chat-gear-btn: url("./ui/hud_chat_gear_btn.png");
+
+      --ui-inventory-panel-bg: url("./ui/inventory_panel_bg.png");
+      --ui-equip-helm: url("./ui/equip_helm.png");
+      --ui-equip-armor: url("./ui/equip_armor.png");
+      --ui-equip-weapon: url("./ui/equip_weapon.png");
+      --ui-equip-boots: url("./ui/equip_boots.png");
+      --ui-equip-earring: url("./ui/equip_earring.png");
+      --ui-equip-neck: url("./ui/equip_neck.png");
+      --ui-equip-ring: url("./ui/equip_ring.png");
+      --ui-equip-offhand: url("./ui/equip_offhand.png");
+
+      --ui-dialogue-panel-bg: url("./ui/dialogue_panel_bg.png");
+      --ui-dialogue-elian-halo-bg: url("./ui/dialogue_elian_halo_bg.png");
+      --ui-npc-elian-portrait: url("./ui/npc_elian_portrait.png");
+      --ui-parchment-scroll: url("./ui/parchment_scroll.png");
+      --ui-reward-exp: url("./ui/reward_exp.png");
+      --ui-reward-gold: url("./ui/reward_gold.png");
+      --ui-reward-sword: url("./ui/reward_sword.png");
+
+      --ui-world-map-bg: url("./ui/world_map_bg.png");
+      --ui-wmap-full-frame: url("./ui/wmap_full_frame.png");
+      --ui-wmap-parchment-clean: url("./ui/wmap_parchment_clean.png");
+      --ui-wmap-sidebar-panel: url("./ui/wmap_sidebar_panel.png");
+    }
+  </style>
 </head>
 <body>
   <div id="app-shell">
@@ -37,43 +145,61 @@
       <!-- Left Vertical Stack: Hero Panel -> Co-op Party -> Guided Beginner Banner (Zero center screen occlusion) -->
       <div class="hud-left-stack">
         <!-- Top-Left Hero RPG Status Plate -->
-        <div class="hud-panel pixel-panel hud-top-left">
+        <div class="hud-panel pixel-panel hud-top-left mockup-bronze-panel">
           <div class="hud-plate-top">
             <div class="hud-avatar-frame">
-              <canvas id="hud-hero-avatar" width="36" height="36" aria-label="Chân dung anh hùng"></canvas>
-              <span id="hud-level-pill" class="hud-level-pill">LV.1</span>
+              <canvas id="hud-hero-avatar" width="52" height="52" aria-label="Chân dung anh hùng"></canvas>
             </div>
             <div class="hud-plate-bars">
               <div class="hud-hero-row">
-                <div id="hud-class-badge" class="hud-class-badge">Vệ Binh Lăng Kính · LV.1</div>
-                <div class="hud-hero-right">
-                  <div id="hud-weapon-mini" class="item-well hud-weapon-mini" title="Vũ khí đang trang bị">
-                    <canvas id="hud-weapon-mini-cv" width="24" height="24"></canvas>
-                  </div>
-                  <div id="hud-gold" class="hud-gold">30 G</div>
+                <div class="hud-hero-identity">
+                  <div id="hud-class-badge" class="hud-class-badge">Vệ Binh Lăng Kính</div>
+                  <span id="hud-level-pill" class="hud-level-pill">[Lv.1]</span>
+                </div>
+                <button id="hud-plate-toggle" class="hud-plate-toggle" type="button" aria-expanded="false" title="Mở rộng / Thu gọn thông tin khu vực & ví vàng">▾</button>
+              </div>
+              <div class="hud-bar-line">
+                <span class="hud-bar-tag">HP</span>
+                <div class="px-bar hp-bar">
+                  <div id="hud-hp-fill" class="px-bar-fill"></div>
+                  <span id="hud-hp-text" class="px-bar-lbl">155/155</span>
                 </div>
               </div>
-              <div class="px-bar hp-bar">
-                <div id="hud-hp-fill" class="px-bar-fill"></div>
-                <span id="hud-hp-text" class="px-bar-lbl">HP 155/155</span>
+              <div class="hud-bar-line">
+                <span class="hud-bar-tag">ST</span>
+                <div class="px-bar st-bar">
+                  <div id="hud-st-fill" class="px-bar-fill"></div>
+                  <span id="hud-st-text" class="px-bar-lbl">100</span>
+                </div>
               </div>
-              <div class="px-bar xp-bar">
-                <div id="hud-xp-fill" class="px-bar-fill"></div>
-                <span id="hud-xp-text" class="px-bar-lbl">XP 0/90</span>
+              <div class="hud-bar-line">
+                <span class="hud-bar-tag">XP</span>
+                <div class="px-bar xp-bar">
+                  <div id="hud-xp-fill" class="px-bar-fill"></div>
+                  <span id="hud-xp-text" class="px-bar-lbl">0/90</span>
+                </div>
               </div>
             </div>
           </div>
-          <div id="hud-session-badge" class="hud-session-badge">GUEST · KHÔNG LƯU VĨNH VIỄN</div>
           <div id="hud-downed-banner" class="hud-downed-banner hidden"></div>
-          <div class="hud-meta-row">
-            <span id="hud-biome">THỊ TRẤN KHỞI NGUYÊN (SAFE)</span>
-          </div>
-          <div class="hud-meta-row">
-            <span id="hud-restore">Màu: 5% · Trụ 1/9 · Bia Ký 0/8</span>
-          </div>
-          <div id="hud-goal-line" class="hud-goal-line">MỤC TIÊU · Đánh thức Trụ Sắc Màu 1/3 · [J]</div>
-          <div id="hud-status-line" class="hud-status-line"></div>
           <button id="hud-stat-pts-btn" class="hud-stat-pts-btn hidden" title="Nhấn [I] để cộng điểm tiềm năng!">✨ +0 ĐIỂM TIỀM NĂNG [I]</button>
+          <div id="hud-plate-extra" class="hud-plate-extra hidden">
+            <div class="hud-hero-extra-row">
+              <div id="hud-weapon-mini" class="item-well hud-weapon-mini" title="Vũ khí đang trang bị">
+                <canvas id="hud-weapon-mini-cv" width="24" height="24"></canvas>
+              </div>
+              <div id="hud-gold" class="hud-gold">30 G</div>
+              <div id="hud-session-badge" class="hud-session-badge">GUEST · KHÔNG LƯU VĨNH VIỄN</div>
+            </div>
+            <div class="hud-meta-row">
+              <span id="hud-biome">THỊ TRẤN KHỞI NGUYÊN (SAFE)</span>
+            </div>
+            <div class="hud-meta-row">
+              <span id="hud-restore">Màu: 5% · Trụ 1/9 · Bia Ký 0/8</span>
+            </div>
+            <div id="hud-goal-line" class="hud-goal-line">MỤC TIÊU · Đánh thức Trụ Sắc Màu 1/3 · [J]</div>
+            <div id="hud-status-line" class="hud-status-line"></div>
+          </div>
         </div>
 
         <!-- Active Dungeon Run Strip -->
@@ -101,52 +227,59 @@
         <div id="hud-boss-lock-tag" class="boss-lock-tag hidden">🔒 LÃNH ĐỊA PHONG ẤN — KHÔNG THỂ THOÁT</div>
       </div>
 
-      <!-- Top-Right 2-Row Pixel Action Dock + Minimap + Quest Tracker -->
+      <!-- Top-Right Circular Minimap + Region Banner + Collapsible Menu Drawer + Quest Tracker -->
       <div class="hud-top-right">
-        <div class="hud-toolbar">
-          <div class="hud-toolbar-row hud-toolbar-row-primary">
-            <button id="hud-btn-bag" class="hud-mini-btn hud-dock-btn" data-touch-target title="Túi đồ [I / B]">TÚI [I]</button>
-            <button id="hud-btn-map" class="hud-mini-btn hud-dock-btn" data-touch-target title="Bản đồ thế giới [M]">MAP [M]</button>
-            <button id="hud-btn-quest" class="hud-mini-btn hud-dock-btn" data-touch-target title="Nhiệm vụ & Biên Niên Sử [J]">SỔ [J]</button>
-            <button id="hud-btn-guild" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#5ef2ff;border-color:#5ef2ff" title="Bang Hội & Kho Bang [G]">G·BANG</button>
-            <button id="hud-btn-mail" class="hud-mini-btn hud-dock-btn hud-mail-btn hud-badge-btn" data-touch-target style="color:#ffd166;border-color:#ffd166" title="Hòm Thư & Nhận Thưởng [L]">THƯ [L]<span id="hud-mail-badge" class="hud-mail-badge hidden">0</span></button>
-            <button id="hud-btn-attendance" class="hud-mini-btn hud-dock-btn hud-badge-btn" data-touch-target style="color:#44ee88;border-color:#44ee88" title="Điểm Danh 7 Ngày UTC+7 [O]">Đ.DANH [O]<span id="hud-attendance-badge" class="hud-btn-badge hidden">!</span></button>
-            <button id="hud-btn-events" class="hud-mini-btn hud-dock-btn hud-badge-btn" data-touch-target style="color:#ff66c4;border-color:#ff66c4" title="Sự Kiện, Cửa Hàng &amp; Gift Code [N]">S.KIỆN [N]<span id="hud-events-badge" class="hud-btn-badge hidden">!</span></button>
-            <button id="hud-btn-gacha" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#ffe066;border-color:#ff99cc" title="Rương Gacha Theo Mùa [K]">K·GACHA</button>
-            <button id="hud-btn-coop" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#44ee88;border-color:#44ee88" title="Tổ Đội Co-op Online 2–4 Người [P]">COOP [P]</button>
+        <div class="hud-minimap-cluster">
+          <div class="hud-region-row">
+            <div id="hud-minimap-region" class="hud-minimap-region mockup-bronze-frame" title="Khu vực hiện tại">Thị Trấn Khởi Nguyên</div>
+            <button id="hud-btn-menu-toggle" class="hud-menu-toggle mockup-bronze-frame" type="button" aria-expanded="false" title="Mở thanh tính năng & hệ thống (Túi, Map, Sổ, Bang, Thư, Co-op, Cài đặt)">☰<span id="hud-menu-alert-dot" class="hud-menu-alert-dot hidden">!</span></button>
           </div>
-          <div class="hud-toolbar-row hud-toolbar-row-system">
-            <button id="hud-btn-hud" class="hud-mini-btn hud-sys-btn" data-touch-target title="Thu gọn / Hiện đầy đủ HUD chiến đấu [V]">HUD [V]</button>
-            <button id="hud-btn-fs" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật / Tắt Toàn màn hình [F11]">F11</button>
-            <button id="hud-btn-touch" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật/Tắt nút cảm ứng Mobile">📱</button>
-            <span id="hud-save-sync-state" class="hud-save-sync-state" role="status" aria-label="Chỉ lưu trong phiên" title="Chỉ lưu trong phiên">◇</span>
-            <button id="hud-btn-save" class="hud-mini-btn hud-sys-btn" data-touch-target title="Lưu tạm trong phiên Guest; đăng nhập để lưu vĩnh viễn">LƯU TẠM</button>
-            <button id="hud-btn-mute" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật/Tắt âm thanh">SFX</button>
-            <button id="hud-btn-wiki" class="hud-mini-btn hud-sys-btn" data-touch-target style="color:#5ef2ff;border-color:#5ef2ff" title="Mở Bách Khoa Toàn Thư PIXTEL Wiki trong tab mới">? WIKI</button>
-            <button id="hud-btn-help" class="hud-mini-btn hud-sys-btn" data-touch-target style="color:#ffe066;border-color:#ffe066" title="Cẩm Nang Tân Thủ, Combo & 9 Nguyên Tố [H / F1]">HDẪN [H]</button>
-            <button id="hud-btn-pause" class="hud-mini-btn hud-sys-btn" data-touch-target title="Tạm dừng [ESC]">ESC</button>
+          <div id="hud-toolbar" class="hud-toolbar mockup-bronze-panel is-collapsed">
+            <div class="hud-toolbar-row hud-toolbar-row-primary">
+              <button id="hud-btn-bag" class="hud-mini-btn hud-dock-btn" data-touch-target title="Túi đồ [I / B]">TÚI [I]</button>
+              <button id="hud-btn-map" class="hud-mini-btn hud-dock-btn" data-touch-target title="Bản đồ thế giới [M]">MAP [M]</button>
+              <button id="hud-btn-quest" class="hud-mini-btn hud-dock-btn" data-touch-target title="Nhiệm vụ & Biên Niên Sử [J]">SỔ [J]</button>
+              <button id="hud-btn-guild" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#5ef2ff;border-color:#5ef2ff" title="Bang Hội & Kho Bang [G]">G·BANG</button>
+              <button id="hud-btn-mail" class="hud-mini-btn hud-dock-btn hud-mail-btn hud-badge-btn" data-touch-target style="color:#ffd166;border-color:#ffd166" title="Hòm Thư & Nhận Thưởng [L]">THƯ [L]<span id="hud-mail-badge" class="hud-mail-badge hidden">0</span></button>
+              <button id="hud-btn-attendance" class="hud-mini-btn hud-dock-btn hud-badge-btn" data-touch-target style="color:#44ee88;border-color:#44ee88" title="Điểm Danh 7 Ngày UTC+7 [O]">Đ.DANH [O]<span id="hud-attendance-badge" class="hud-btn-badge hidden">!</span></button>
+              <button id="hud-btn-events" class="hud-mini-btn hud-dock-btn hud-badge-btn" data-touch-target style="color:#ff66c4;border-color:#ff66c4" title="Sự Kiện, Cửa Hàng &amp; Gift Code [N]">S.KIỆN [N]<span id="hud-events-badge" class="hud-btn-badge hidden">!</span></button>
+              <button id="hud-btn-gacha" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#ffe066;border-color:#ff99cc" title="Rương Gacha Theo Mùa [K]">K·GACHA</button>
+              <button id="hud-btn-coop" class="hud-mini-btn hud-dock-btn" data-touch-target style="color:#44ee88;border-color:#44ee88" title="Tổ Đội Co-op Online 2–4 Người [P]">COOP [P]</button>
+            </div>
+            <div class="hud-toolbar-row hud-toolbar-row-system">
+              <button id="hud-btn-hud" class="hud-mini-btn hud-sys-btn" data-touch-target title="Thu gọn / Hiện đầy đủ HUD chiến đấu [V]">HUD [V]</button>
+              <button id="hud-btn-fs" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật / Tắt Toàn màn hình [F11]">F11</button>
+              <button id="hud-btn-touch" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật/Tắt nút cảm ứng Mobile">📱</button>
+              <span id="hud-save-sync-state" class="hud-save-sync-state" role="status" aria-label="Chỉ lưu trong phiên" title="Chỉ lưu trong phiên">◇</span>
+              <button id="hud-btn-save" class="hud-mini-btn hud-sys-btn" data-touch-target title="Lưu tạm trong phiên Guest; đăng nhập để lưu vĩnh viễn">LƯU TẠM</button>
+              <button id="hud-btn-mute" class="hud-mini-btn hud-sys-btn" data-touch-target title="Bật/Tắt âm thanh">SFX</button>
+              <button id="hud-btn-wiki" class="hud-mini-btn hud-sys-btn" data-touch-target style="color:#5ef2ff;border-color:#5ef2ff" title="Mở Bách Khoa Toàn Thư PIXTEL Wiki trong tab mới">? WIKI</button>
+              <button id="hud-btn-help" class="hud-mini-btn hud-sys-btn" data-touch-target style="color:#ffe066;border-color:#ffe066" title="Cẩm Nang Tân Thủ, Combo & 9 Nguyên Tố [H / F1]">HDẪN [H]</button>
+              <button id="hud-btn-pause" class="hud-mini-btn hud-sys-btn" data-touch-target title="Tạm dừng [ESC]">ESC</button>
+              <button id="hud-btn-mobile-menu" class="hud-mini-btn hud-sys-btn hud-mobile-menu-btn hud-badge-btn" data-touch-target type="button" aria-expanded="false" title="Mở / Đóng Menu Chức Năng">☰<span id="hud-mobile-menu-badge" class="hud-btn-badge hidden">!</span></button>
+            </div>
+          </div>
+          <div id="hud-perf-overlay" class="hud-panel hud-perf-overlay hidden" aria-live="off"></div>
+          <div id="hud-minimap-wrap" class="minimap-wrap pixel-panel" title="Nhấn để mở Bản Đồ Thế Giới [M]">
+            <div class="minimap-bezel">
+              <span class="minimap-dir mm-n" aria-hidden="true">N</span>
+              <span class="minimap-dir mm-e" aria-hidden="true">E</span>
+              <span class="minimap-dir mm-s" aria-hidden="true">S</span>
+              <span class="minimap-dir mm-w" aria-hidden="true">W</span>
+              <canvas id="minimap-canvas" width="124" height="124"></canvas>
+            </div>
+            <div id="hud-minimap-tag" class="minimap-tag">BẢN ĐỒ [M]</div>
           </div>
         </div>
-        <div id="hud-perf-overlay" class="hud-panel hud-perf-overlay hidden" aria-live="off"></div>
-        <div id="hud-minimap-wrap" class="minimap-wrap pixel-panel" title="Nhấn để mở Bản Đồ Thế Giới [M]">
-          <div class="minimap-bezel">
-            <span class="minimap-dir mm-n" aria-hidden="true">N</span>
-            <span class="minimap-dir mm-e" aria-hidden="true">E</span>
-            <span class="minimap-dir mm-s" aria-hidden="true">S</span>
-            <span class="minimap-dir mm-w" aria-hidden="true">W</span>
-            <canvas id="minimap-canvas" width="108" height="108"></canvas>
-          </div>
-          <div id="hud-minimap-tag" class="minimap-tag">BẢN ĐỒ [M]</div>
+        <div class="hud-panel quest-tracker mockup-bronze-panel">
+          <div class="qt-hdr" title="Nhấn để mở Sổ Nhiệm Vụ & Biên Niên Sử [J]">NHIỆM VỤ [J]</div>
+          <div id="hud-quest-list"></div>
         </div>
         <button id="hud-objective-guide" class="hud-panel objective-guide hidden" title="Nhấn để mở Bản Đồ Thế Giới [M]">
           <span id="hud-guide-arrow" class="guide-arrow" aria-hidden="true">➤</span>
           <span class="guide-copy"><b>ĐÍCH TIẾP THEO</b><span id="hud-guide-label"></span></span>
           <span id="hud-guide-distance" class="guide-distance"></span>
         </button>
-        <div class="hud-panel quest-tracker">
-          <div class="qt-hdr" title="Nhấn để mở Sổ Nhiệm Vụ & Biên Niên Sử [J]">NHIỆM VỤ & HỒI KÝ [J]</div>
-          <div id="hud-quest-list"></div>
-        </div>
       </div>
 
       <!-- Toast Notifications -->
@@ -180,71 +313,80 @@
       <!-- [F] World Interact Prompt -->
       <button id="interact-prompt" class="interact-prompt hidden">[F] Tương tác</button>
 
-      <!-- Bottom Backpack, Pixel Skill Icons & Smart Consumable Hotbar -->
+      <!-- Bottom 2-Row Carved Bronze Buff Strip + Skill & Quick-Slot Hotbar -->
       <div id="hud-skill-tooltip" class="hud-skill-tooltip hidden"></div>
       <div class="hud-bottom-bar">
-        <button id="slot-bag" class="skill-slot icon-skill-slot bag-slot" type="button" data-hud-tip="bag" aria-label="Túi Đồ & Trang Bị [I]">
-          <span class="key-cap">I</span>
-          <span id="bag-slot-pts" class="bag-pts-pill hidden">+0</span>
-          <canvas id="bag-slot-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <span id="bag-slot-count" class="cons-qty">0/40</span>
-        </button>
-        <button id="slot-gacha" class="skill-slot icon-skill-slot gacha-slot" type="button" data-hud-tip="gacha" aria-label="Rương Gacha Mùa [K]">
-          <span class="key-cap">K</span>
-          <canvas id="gacha-slot-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <span id="gacha-slot-count" class="cons-qty">0 CHÌA</span>
-        </button>
-        <div class="hotbar-sep bag-sep"></div>
-        <div id="slot-skill-lmb" class="skill-slot icon-skill-slot" data-hud-tip="lmb" aria-label="Đòn Đánh Thường & Tụ Lực [LMB]">
-          <span class="key-cap">LMB</span>
-          <canvas id="skill-lmb-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <span id="skill-lmb-sub" class="skill-badge hidden"></span>
+        <div class="hud-mini-row">
+          <div id="hud-buff-strip" class="hud-buff-strip" aria-label="Hiệu ứng đang kích hoạt">
+            <div class="hud-buff-sq" data-buff-idx="0"></div>
+            <div class="hud-buff-sq" data-buff-idx="1"></div>
+            <div class="hud-buff-sq" data-buff-idx="2"></div>
+            <div class="hud-buff-sq" data-buff-idx="3"></div>
+          </div>
+          <button id="slot-bag" class="skill-slot icon-skill-slot bag-slot hud-mini-sq" type="button" data-hud-tip="bag" aria-label="Túi Đồ & Trang Bị [I]">
+            <span class="key-cap">I</span>
+            <span id="bag-slot-pts" class="bag-pts-pill hidden">+0</span>
+            <canvas id="bag-slot-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <span id="bag-slot-count" class="cons-qty">0/40</span>
+          </button>
+          <button id="slot-gacha" class="skill-slot icon-skill-slot gacha-slot hud-mini-sq" type="button" data-hud-tip="gacha" aria-label="Rương Gacha Mùa [K]">
+            <span class="key-cap">K</span>
+            <canvas id="gacha-slot-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <span id="gacha-slot-count" class="cons-qty">0 CHÌA</span>
+          </button>
+          <div id="slot-dash" class="skill-slot icon-skill-slot hud-mini-sq" data-hud-tip="dash" aria-label="Chroma Dash [Space]">
+            <span class="key-cap">SPACE</span>
+            <div id="skill-dash-veil" class="skill-cd-veil"></div>
+            <canvas id="skill-dash-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <span id="skill-dash-cd" class="skill-badge hidden"></span>
+          </div>
         </div>
-        <div id="slot-skill-e" class="skill-slot icon-skill-slot" data-hud-tip="skill" aria-label="Kỹ Năng Vũ Khí [E]">
-          <span class="key-cap">E</span>
-          <div id="skill-e-veil" class="skill-cd-veil"></div>
-          <canvas id="skill-e-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <canvas id="skill-e-lock" class="skill-lock-icon hidden" width="16" height="16"></canvas>
-          <span id="skill-e-cd" class="skill-badge hidden"></span>
+        <div class="hud-main-hotbar-row">
+          <button id="slot-c1" class="skill-slot cons-slot">
+            <span class="key-cap">[1]</span>
+            <span id="c1-tier" class="cons-tier">T1</span>
+            <canvas id="c1-icon" class="hotbar-icon" width="32" height="32"></canvas>
+            <span id="c1-qty" class="cons-qty">x5</span>
+          </button>
+          <button id="slot-c2" class="skill-slot cons-slot">
+            <span class="key-cap">[2]</span>
+            <span id="c2-tier" class="cons-tier">T1</span>
+            <canvas id="c2-icon" class="hotbar-icon" width="32" height="32"></canvas>
+            <span id="c2-qty" class="cons-qty">x2</span>
+          </button>
+          <button id="slot-c3" class="skill-slot cons-slot">
+            <span class="key-cap">[3]</span>
+            <span id="c3-tier" class="cons-tier">T2</span>
+            <canvas id="c3-icon" class="hotbar-icon" width="32" height="32"></canvas>
+            <span id="c3-qty" class="cons-qty">x1</span>
+          </button>
+          <button id="slot-c4" class="skill-slot cons-slot">
+            <span class="key-cap">[4]</span>
+            <span id="c4-tier" class="cons-tier">T3</span>
+            <canvas id="c4-icon" class="hotbar-icon" width="32" height="32"></canvas>
+            <span id="c4-qty" class="cons-qty">x1</span>
+          </button>
+          <div id="slot-skill-e" class="skill-slot icon-skill-slot" data-hud-tip="skill" aria-label="Kỹ Năng Vũ Khí [E]">
+            <span class="key-cap">[E]</span>
+            <div id="skill-e-veil" class="skill-cd-veil"></div>
+            <canvas id="skill-e-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <canvas id="skill-e-lock" class="skill-lock-icon hidden" width="16" height="16"></canvas>
+            <span id="skill-e-cd" class="skill-badge hidden"></span>
+          </div>
+          <div id="slot-skill-q" class="skill-slot icon-skill-slot" data-hud-tip="ult" aria-label="Tuyệt Kỹ [Q]">
+            <span class="key-cap">[Q]</span>
+            <div id="skill-q-gauge" class="skill-ult-gauge"></div>
+            <canvas id="skill-q-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <canvas id="skill-q-lock" class="skill-lock-icon hidden" width="16" height="16"></canvas>
+            <span id="skill-q-cd" class="skill-badge">0%</span>
+          </div>
+          <div id="slot-skill-lmb" class="skill-slot icon-skill-slot hud-auto-circle-slot" data-hud-tip="lmb" aria-label="Đòn Đánh Thường & Tụ Lực [LMB]">
+            <span class="hud-auto-label">AUTO</span>
+            <span class="key-cap">LMB</span>
+            <canvas id="skill-lmb-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
+            <span id="skill-lmb-sub" class="skill-badge hidden"></span>
+          </div>
         </div>
-        <div id="slot-skill-q" class="skill-slot icon-skill-slot" data-hud-tip="ult" aria-label="Tuyệt Kỹ [Q]">
-          <span class="key-cap">Q</span>
-          <div id="skill-q-gauge" class="skill-ult-gauge"></div>
-          <canvas id="skill-q-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <canvas id="skill-q-lock" class="skill-lock-icon hidden" width="16" height="16"></canvas>
-          <span id="skill-q-cd" class="skill-badge">0%</span>
-        </div>
-        <div id="slot-dash" class="skill-slot icon-skill-slot" data-hud-tip="dash" aria-label="Chroma Dash [Space]">
-          <span class="key-cap">SPACE</span>
-          <div id="skill-dash-veil" class="skill-cd-veil"></div>
-          <canvas id="skill-dash-icon" class="skill-icon-canvas" width="32" height="32"></canvas>
-          <span id="skill-dash-cd" class="skill-badge hidden"></span>
-        </div>
-        <div class="hotbar-sep"></div>
-        <button id="slot-c1" class="skill-slot cons-slot">
-          <span class="key-cap">1</span>
-          <span id="c1-tier" class="cons-tier">T1</span>
-          <canvas id="c1-icon" class="hotbar-icon" width="32" height="32"></canvas>
-          <span id="c1-qty" class="cons-qty">x5</span>
-        </button>
-        <button id="slot-c2" class="skill-slot cons-slot">
-          <span class="key-cap">2</span>
-          <span id="c2-tier" class="cons-tier">T1</span>
-          <canvas id="c2-icon" class="hotbar-icon" width="32" height="32"></canvas>
-          <span id="c2-qty" class="cons-qty">x2</span>
-        </button>
-        <button id="slot-c3" class="skill-slot cons-slot">
-          <span class="key-cap">3</span>
-          <span id="c3-tier" class="cons-tier">T2</span>
-          <canvas id="c3-icon" class="hotbar-icon" width="32" height="32"></canvas>
-          <span id="c3-qty" class="cons-qty">x1</span>
-        </button>
-        <button id="slot-c4" class="skill-slot cons-slot">
-          <span class="key-cap">4</span>
-          <span id="c4-tier" class="cons-tier">T3</span>
-          <canvas id="c4-icon" class="hotbar-icon" width="32" height="32"></canvas>
-          <span id="c4-qty" class="cons-qty">x1</span>
-        </button>
       </div>
     </div>
 
@@ -264,6 +406,10 @@
         <div id="touch-btn-interact" class="touch-arc-btn interact-btn">
           <span class="touch-btn-ico">🖐</span>
           <span id="touch-interact-sub" class="touch-btn-sub">[F] MỞ</span>
+        </div>
+        <div id="touch-btn-potion" class="touch-arc-btn potion-btn">
+          <span class="touch-btn-ico">🧪 MÁU</span>
+          <span id="touch-potion-sub" class="touch-btn-sub">x0</span>
         </div>
         <div id="touch-btn-ult" class="touch-arc-btn ult-btn">
           <span class="touch-btn-ico">🔥 [Q]</span>
@@ -289,51 +435,107 @@
       <button id="btn-rotate-fullscreen" class="px-btn sm primary" type="button">⛶ TOÀN MÀN HÌNH NGANG</button>
     </div>
 
-    <!-- ONBOARDING SCREEN 1: PIXTEL LOGIN (5-LAYER PROCEDURAL PARALLAX) -->
+    <!-- ONBOARDING SCREEN 1: PIXTEL LOGIN (CARVED BRONZE + GBA CINEMATIC INTRO + RAINBOW PILLAR) -->
     <div id="screen-login" class="overlay-screen ob-screen hidden">
-      <div class="ob-stage-shell">
+      <div id="login-stage-shell" class="ob-stage-shell mockup-bronze-frame">
         <canvas id="login-bg-canvas" class="ob-stage-canvas" width="480" height="270" aria-hidden="true"></canvas>
+        <div id="login-intro-bar" class="ob-intro-bar hidden" role="status">
+          <span id="login-intro-caption" class="ob-intro-caption">✦ BIÊN NIÊN SỬ AETHEL-16</span>
+          <button id="btn-login-skip-intro" class="px-btn sm ob-intro-skip-btn" type="button">Chạm để bỏ qua ⏩</button>
+        </div>
         <div class="ob-login-ui">
-          <header class="ob-login-top">
-            <div class="ob-brand-col">
-              <canvas
-                id="login-pixtel-logo"
-                class="ob-logo-canvas"
-                width="192"
-                height="48"
-                role="img"
-                aria-label="PIXTEL"
-              >PIXTEL</canvas>
-              <div id="login-subtitle" class="ob-subtitle">where player becomes hero</div>
-              <div class="ob-brand-meta">
-                <span id="login-version" class="ob-version-tag">Phiên bản v2.0.0</span>
-                <span id="login-account-pill" class="ob-account-pill hidden"></span>
-              </div>
-            </div>
+          <div class="ob-login-top-bar">
+            <div id="login-account-pill" class="ob-account-pill hidden"></div>
             <div class="ob-login-top-right">
-              <button id="btn-login-audio" class="px-btn ob-top-btn" type="button" aria-label="Bật hoặc tắt âm thanh">Âm thanh: BẬT</button>
-              <button id="btn-login-notices" class="px-btn ob-top-btn" type="button">Thông báo</button>
+              <button id="btn-login-coop-code" class="px-btn mockup-dark-btn ob-top-btn" type="button" title="Nhập mã phòng Co-op">Phòng Co-op</button>
+              <button id="btn-login-intro" class="px-btn mockup-dark-btn ob-top-btn" type="button" title="Xem lại đoạn mở đầu điện ảnh PIXTEL">🎬 Intro</button>
+              <button id="btn-login-audio" class="px-btn mockup-dark-btn ob-top-btn" type="button" aria-label="Bật hoặc tắt âm thanh">Âm thanh: BẬT</button>
+              <button id="btn-login-notices" class="px-btn mockup-dark-btn ob-top-btn" type="button">Thông báo</button>
             </div>
-          </header>
+          </div>
 
-          <div id="login-room-invite" class="ob-invite-pill hidden" role="status"></div>
-          <div id="login-storage-warning" class="ob-warning-pill hidden" role="alert"></div>
+          <div class="ob-login-center-stack">
+            <canvas
+              id="login-pixtel-logo"
+              class="ob-logo-canvas"
+              width="280"
+              height="88"
+              role="img"
+              aria-label="PIXTEL 16-BIT"
+            >PIXTEL</canvas>
+            <div id="login-subtitle" class="ob-subtitle sr-keep-hidden">where player becomes hero</div>
+            <div id="login-room-invite" class="ob-invite-pill hidden" role="status"></div>
+            <div id="login-storage-warning" class="ob-warning-pill hidden" role="alert"></div>
 
-          <div class="ob-login-center">
-            <button id="btn-login-server" class="ob-server-ribbon" type="button">
-              <span class="ob-server-dot" aria-hidden="true"></span>
-              <span id="login-server-name" class="ob-server-name">Máy chủ Cục bộ (Offline)</span>
-              <span id="login-server-hint" class="ob-server-hint">(Nhấp đổi)</span>
-            </button>
+            <div class="ob-login-card mockup-bronze-panel">
+              <input
+                id="login-inp-account"
+                class="pixel-inset ob-login-input"
+                type="text"
+                maxlength="254"
+                placeholder="Tài khoản"
+                autocomplete="username"
+                spellcheck="false"
+              />
+              <input
+                id="login-inp-password"
+                class="pixel-inset ob-login-input"
+                type="password"
+                maxlength="128"
+                placeholder="Mật khẩu"
+                autocomplete="current-password"
+              />
+              <div id="login-room-code-wrap" class="ob-room-code-wrap hidden">
+                <input
+                  id="login-inp-room-code"
+                  class="pixel-inset ob-login-input ob-room-code-input"
+                  type="text"
+                  maxlength="8"
+                  placeholder="Mã phòng Co-op (VD: AB12CD)"
+                  spellcheck="false"
+                />
+              </div>
+              <div id="login-inline-error" class="ob-login-inline-err hidden" role="alert"></div>
+              <button id="btn-login-play" class="px-btn cta-start mockup-gold-btn ob-play-btn ob-shine" type="button">ĐĂNG NHẬP</button>
+            </div>
+
+            <div class="ob-login-sub-row">
+              <button id="btn-login-register" class="px-btn mockup-dark-btn ob-aux-pill-btn" type="button">ĐĂNG KÝ</button>
+              <button id="btn-login-forgot" class="px-btn mockup-dark-btn ob-aux-pill-btn" type="button">QUÊN MẬT KHẨU</button>
+              <button id="btn-login-switch-account" class="px-btn mockup-dark-btn ob-switch-btn hidden" type="button">Đổi tài khoản</button>
+            </div>
           </div>
 
           <footer class="ob-login-bottom">
-            <div class="ob-bottom-spacer" aria-hidden="true"></div>
-            <button id="btn-login-play" class="px-btn cta-start ob-play-btn ob-shine" type="button">Chơi ngay</button>
+            <div class="ob-bottom-left-meta">
+              <button id="btn-login-server" class="ob-server-ribbon" type="button">
+                <span class="ob-server-lbl">Máy chủ:</span>
+                <span id="login-server-name" class="ob-server-name">Aethel-16</span>
+                <span id="login-server-hint" class="ob-server-hint">(Đổi)</span>
+              </button>
+              <div id="login-version" class="ob-version-tag">Phiên bản v2.0.0</div>
+            </div>
             <div class="ob-bottom-right">
-              <button id="btn-login-switch-account" class="px-btn ob-switch-btn hidden" type="button">Đổi tài khoản</button>
+              <div id="login-version-mirror" class="ob-version-tag">Phiên bản v2.0.0</div>
             </div>
           </footer>
+        </div>
+      </div>
+    </div>
+
+    <!-- ONBOARDING SCREEN 1.5: SCENE LOAD MAP (CARVED BRONZE + THE ERASER HORIZON MOCKUP) -->
+    <div id="screen-loading" class="overlay-screen ob-screen screen-loading hidden" role="status" aria-live="polite">
+      <div class="ob-stage-shell loading-stage-shell mockup-bronze-frame">
+        <canvas id="loading-bg-canvas" class="ob-stage-canvas" width="480" height="270" aria-hidden="true"></canvas>
+        <div class="loading-ui-overlay">
+          <div id="loading-zone-badge" class="loading-zone-badge">ĐỒNG CỎ XÁM — LV 1–5</div>
+          <div class="loading-bottom-dock">
+            <div id="loading-status-text" class="loading-status-text">Đang tải bản đồ... 67%</div>
+            <div class="loading-bar-track">
+              <div id="loading-bar-fill" class="loading-bar-fill" style="width: 67%"></div>
+            </div>
+            <div id="loading-tip-text" class="loading-tip-text"><span class="loading-tip-lbl">Mẹo:</span> Nhấn [F] để tương tác với Trụ Sắc Màu...</div>
+          </div>
         </div>
       </div>
     </div>
@@ -472,7 +674,11 @@
       </div>
 
       <!-- UPGRADED ONBOARDING: 3-REGION LANDSCAPE CHARACTER CREATION -->
-      <div id="create-char-shell" class="ob-create-shell hidden">
+      <div id="create-char-shell" class="ob-create-shell mockup-bronze-frame hidden">
+        <span class="mockup-clasp mc-tl" aria-hidden="true"></span>
+        <span class="mockup-clasp mc-tr" aria-hidden="true"></span>
+        <span class="mockup-clasp mc-bl" aria-hidden="true"></span>
+        <span class="mockup-clasp mc-br" aria-hidden="true"></span>
         <div id="ob-portrait-guard" class="ob-portrait-guard" role="dialog" aria-live="polite">
           <div class="pixel-window ob-portrait-card">
             <div id="ob-portrait-title" class="ob-portrait-title">Xoay ngang màn hình</div>
@@ -482,37 +688,102 @@
         </div>
 
         <header class="ob-create-topbar">
-          <div id="create-mode-badge" class="runic-step-badge">KHỞI TẠO ANH HÙNG · AETHEL-16</div>
+          <div class="ob-create-top-left">
+            <button id="btn-create-back" class="px-btn sm mockup-dark-btn" type="button">← Quay lại</button>
+            <div id="create-mode-badge" class="runic-step-badge">CHỌN ANH HÙNG · AETHEL-16</div>
+          </div>
+          <div id="create-room-invite-banner" class="coop-invite-banner hidden"></div>
           <div class="ob-create-top-right">
             <span id="create-account-tag" class="ob-account-pill hidden"></span>
-            <button id="btn-create-tutorial" class="px-btn sm" type="button">CẨM NANG [H]</button>
-            <button id="btn-create-close" class="px-btn sm hidden" type="button">✕ ĐÓNG</button>
+            <button id="btn-create-tutorial" class="px-btn sm mockup-dark-btn" type="button">CẨM NANG [H]</button>
+            <button id="btn-create-close" class="px-btn sm mockup-crimson-btn hidden" type="button">✕ ĐÓNG</button>
           </div>
         </header>
 
-        <div id="create-room-invite-banner" class="coop-invite-banner hidden"></div>
-
         <div class="ob-create-grid">
-          <nav id="create-class-rail" class="ob-create-rail" aria-label="Chọn lớp nhân vật"></nav>
-
-          <section class="ob-create-stage">
-            <div class="ob-stage-canvas-frame pixel-panel">
-              <canvas id="create-stage-canvas" class="ob-create-canvas" width="480" height="270" role="img" aria-label="Xem trước nhân vật"></canvas>
-              <div id="create-preview-badge" class="ob-preview-badge hidden">Chỉ xem trước</div>
-              <div class="ob-stage-preview-bar">
-                <button id="btn-preview-idle" class="px-btn sm active" type="button">Tay không</button>
-                <button id="btn-preview-e" class="px-btn sm" type="button">Xem [E]</button>
-                <button id="btn-preview-q" class="px-btn sm primary" type="button">Xem [Q]</button>
+          <div class="ob-create-main-col">
+            <section class="ob-create-stage">
+              <div class="ob-stage-canvas-frame">
+                <canvas id="create-stage-canvas" class="ob-create-canvas" width="480" height="224" role="img" aria-label="Xem trước nhân vật"></canvas>
+                <div id="create-preview-badge" class="ob-preview-badge hidden">Chỉ xem trước</div>
+                <button id="btn-preview-dais-cycle" class="ob-dais-skill-btn" type="button" title="Nhấn để xem hiệu ứng kỹ năng [E] / [Q]">
+                  <canvas id="create-dais-skill-cv" width="32" height="32"></canvas>
+                </button>
+                <div class="ob-stage-preview-bar">
+                  <button id="btn-preview-idle" class="px-btn sm active" type="button">Tĩnh</button>
+                  <button id="btn-preview-e" class="px-btn sm" type="button">[E]</button>
+                  <button id="btn-preview-q" class="px-btn sm primary" type="button">[Q]</button>
+                </div>
+                <div id="create-preview-tip" class="ob-preview-tip"></div>
               </div>
-              <div id="create-preview-tip" class="ob-preview-tip"></div>
+            </section>
+            <nav id="create-class-rail" class="ob-create-rail" aria-label="Chọn lớp nhân vật"></nav>
+          </div>
+
+          <aside class="ob-create-info mockup-bronze-panel">
+            <span class="mockup-clasp mc-tl" aria-hidden="true"></span>
+            <span class="mockup-clasp mc-tr" aria-hidden="true"></span>
+            <span class="mockup-clasp mc-bl" aria-hidden="true"></span>
+            <span class="mockup-clasp mc-br" aria-hidden="true"></span>
+
+            <div class="ob-stat-table" id="create-stat-table">
+              <div class="ob-stat-row"><span>Sinh lực (HP)</span><b id="create-stat-hp">115</b></div>
+              <div class="ob-stat-row"><span>Stamina</span><b id="create-stat-st">100</b></div>
+              <div class="ob-stat-row"><span>Tấn công</span><b id="create-stat-atk">11</b></div>
+              <div class="ob-stat-row"><span>Tốc độ</span><b id="create-stat-spd">92</b></div>
             </div>
 
-            <div id="create-name-bar" class="ob-name-box pixel-panel">
-              <label for="create-name-input" id="create-name-lbl" class="ob-name-lbl">Tên nhân vật</label>
+            <div class="mockup-divider"><span class="mockup-divider-gem" aria-hidden="true"></span></div>
+
+            <div class="ob-skill-icons-row" id="create-skill-icons-row">
+              <button type="button" class="ob-skill-well active" data-skill-slot="lmb" title="Đòn đánh thường (LMB)">
+                <canvas id="create-sk-lmb" width="32" height="32"></canvas>
+              </button>
+              <button type="button" class="ob-skill-well" data-skill-slot="charge" title="Tụ lực (Giữ LMB)">
+                <canvas id="create-sk-charge" width="32" height="32"></canvas>
+              </button>
+              <button type="button" class="ob-skill-well" data-skill-slot="e" title="Kỹ năng vũ khí [E]">
+                <canvas id="create-sk-e" width="32" height="32"></canvas>
+              </button>
+              <button type="button" class="ob-skill-well" data-skill-slot="q" title="Tuyệt kỹ Class [Q]">
+                <canvas id="create-sk-q" width="32" height="32"></canvas>
+              </button>
+            </div>
+
+            <div class="mockup-divider"><span class="mockup-divider-gem" aria-hidden="true"></span></div>
+
+            <div class="ob-cls-head">
+              <div>
+                <div id="create-cls-name" class="ob-cls-name">PRISM KNIGHT</div>
+                <h2 id="create-cls-vn" class="ob-cls-vn">Vệ Binh Lăng Kính</h2>
+              </div>
+              <span id="create-cls-element" class="ob-cls-element">Lăng Kính</span>
+            </div>
+
+            <div class="ob-cls-two-col">
+              <div class="ob-cls-meta-col">
+                <div class="ob-cls-kv"><span>Vai trò</span><b id="create-cls-role">Tank / Phản Đòn</b></div>
+                <div class="ob-cls-kv"><span>Vũ khí</span><b id="create-cls-weapon">Kiếm &amp; Khiên</b></div>
+                <div class="ob-cls-kv"><span>Độ khó</span><b id="create-cls-stars" class="ob-meta-stars">★★☆☆☆</b></div>
+              </div>
+              <div class="ob-cls-skill-col">
+                <div class="ob-skill-line-mini"><b id="create-cls-skill-e-lbl">[E]:</b> <span id="create-cls-skill-e"></span></div>
+                <div class="ob-skill-line-mini"><b id="create-cls-skill-q-lbl">[Q]:</b> <span id="create-cls-skill-q"></span></div>
+              </div>
+            </div>
+            <p id="create-cls-blurb" class="ob-cls-blurb"></p>
+            <div class="ob-cls-traits-line"><span id="create-cls-traits-lbl" class="hidden">Đặc điểm</span><span id="create-cls-traits"></span></div>
+
+            <div class="mockup-divider"><span class="mockup-divider-gem" aria-hidden="true"></span></div>
+
+            <div id="create-name-bar" class="ob-name-box">
+              <div class="ob-name-head-row">
+                <label for="create-name-input" id="create-name-lbl" class="ob-name-lbl">Tên nhân vật</label>
+                <span id="create-name-counter" class="ob-char-counter">0/12</span>
+              </div>
               <div class="ob-name-input-row">
                 <input id="create-name-input" class="pixel-inset ob-input ob-name-input" type="text" maxlength="12" autocomplete="off" spellcheck="false" />
-                <span id="create-name-counter" class="ob-char-counter">0/12</span>
-                <button id="btn-create-random-name" class="px-btn sm ob-dice-btn" type="button" aria-label="Gợi ý tên ngẫu nhiên">🎲</button>
+                <button id="btn-create-random-name" class="px-btn sm ob-dice-btn mockup-dark-btn" type="button" aria-label="Gợi ý tên ngẫu nhiên">🎲</button>
               </div>
               <div class="ob-name-status-row">
                 <span id="create-name-status" class="ob-name-status" aria-live="polite"></span>
@@ -520,52 +791,20 @@
               </div>
               <div id="create-name-note" class="ob-name-note"></div>
             </div>
-          </section>
 
-          <aside class="ob-create-info pixel-window">
-            <div class="ob-cls-head">
-              <div>
-                <div id="create-cls-name" class="ob-cls-name">PRISM KNIGHT</div>
-                <h2 id="create-cls-vn" class="ob-cls-vn">Chiến Binh Lăng Kính</h2>
+            <div class="ob-gender-guide-row">
+              <div id="create-gender-row" class="ob-gender-row" role="group" aria-label="Chọn giới tính nhân vật">
+                <button id="btn-gender-male" class="px-btn ob-gender-btn active" type="button" aria-pressed="true">♂ Nam</button>
+                <button id="btn-gender-female" class="px-btn ob-gender-btn" type="button" aria-pressed="false">♀ Nữ</button>
               </div>
-              <span id="create-cls-element" class="ob-cls-element">Lăng Kính</span>
+              <label id="create-guide-wrap" class="tutorial-opt-toggle ob-create-guide">
+                <input type="checkbox" id="chk-create-guide" checked />
+                <span>Tân thủ (+50G)</span>
+              </label>
             </div>
-            <p id="create-cls-blurb" class="ob-cls-blurb"></p>
-            <div class="ob-cls-meta-box pixel-inset">
-              <div class="ob-cls-meta-row">
-                <span id="create-cls-traits-lbl" class="ob-meta-key">Đặc điểm</span>
-                <span id="create-cls-traits" class="ob-meta-val"></span>
-              </div>
-              <div class="ob-cls-meta-row">
-                <span id="create-cls-diff-lbl" class="ob-meta-key">Độ khó thao tác</span>
-                <span id="create-cls-stars" class="ob-meta-stars"></span>
-              </div>
-              <div class="ob-cls-meta-row">
-                <span id="create-cls-wpn-lbl" class="ob-meta-key">Vũ khí độc quyền</span>
-                <span id="create-cls-weapon" class="ob-meta-val"></span>
-              </div>
-            </div>
-            <div class="ob-cls-skills">
-              <div class="ob-cls-skill-card pixel-inset">
-                <div id="create-cls-skill-e-lbl" class="ob-skill-hdr">Kỹ năng [E]</div>
-                <div id="create-cls-skill-e" class="ob-skill-desc"></div>
-              </div>
-              <div class="ob-cls-skill-card pixel-inset">
-                <div id="create-cls-skill-q-lbl" class="ob-skill-hdr">Tuyệt Kỹ [Q]</div>
-                <div id="create-cls-skill-q" class="ob-skill-desc"></div>
-              </div>
-            </div>
-            <div id="create-gender-row" class="ob-gender-row" role="group" aria-label="Chọn giới tính nhân vật">
-              <button id="btn-gender-male" class="px-btn ob-gender-btn active" type="button" aria-pressed="true">♂ Nam</button>
-              <button id="btn-gender-female" class="px-btn ob-gender-btn" type="button" aria-pressed="false">♀ Nữ</button>
-            </div>
-            <label id="create-guide-wrap" class="tutorial-opt-toggle ob-create-guide">
-              <input type="checkbox" id="chk-create-guide" checked />
-              <span>Bật Hướng Dẫn Tân Thủ (+50G)</span>
-            </label>
+
             <div class="ob-create-actions">
-              <button id="btn-create-back" class="px-btn" type="button">← Quay lại</button>
-              <button id="btn-create-confirm" class="px-btn cta-start big" type="button" disabled>Tạo nhân vật</button>
+              <button id="btn-create-confirm" class="px-btn cta-start mockup-gold-btn" type="button" disabled>VÀO THẾ GIỚI</button>
             </div>
           </aside>
         </div>
@@ -612,68 +851,69 @@
 
     <!-- MODAL: NPC DIALOGUE / SHOP / QUESTS -->
     <div id="modal-dialogue" class="modal-backdrop hidden">
-      <div class="modal-box modal-lg">
-        <div class="modal-header">
+      <div class="modal-box modal-lg dlg-mockup-box mockup-bronze-frame">
+        <div class="modal-header dlg-mockup-header">
           <div id="dialogue-npc-title">NPC</div>
-          <button id="btn-close-dialogue" class="px-btn sm">✕ ĐÓNG</button>
+          <button id="btn-close-dialogue" class="px-btn sm mockup-dark-btn">✕ ĐÓNG</button>
         </div>
         <div id="dialogue-body" class="modal-scroll"></div>
       </div>
     </div>
 
-    <!-- MODAL: INVENTORY & EQUIPMENT [I / B] — 3-COLUMN 16-BIT LAYOUT -->
+    <!-- MODAL: INVENTORY & EQUIPMENT [I / B] — CARVED BRONZE 2-PANEL MOCKUP LAYOUT -->
     <div id="modal-inventory" class="modal-backdrop hidden">
-      <div class="modal-box modal-xl inv-modal-box">
-        <div class="modal-header">
-          <div>TÚI ĐỒ & TRANG BỊ [I / B]</div>
-          <button id="btn-close-inventory" class="px-btn sm">✕ ĐÓNG</button>
-        </div>
+      <div class="modal-box modal-xl inv-modal-box mockup-bronze-frame">
+        <button id="btn-close-inventory" class="px-btn sm mockup-dark-btn inv-top-close-btn" type="button" title="Đóng Túi đồ [I / ESC]">✕</button>
         <div class="inv-layout">
-          <!-- CỘT TRÁI: EQUIP (Paper-doll + 4/5 ô trang bị + 2 ô tiêu hao nhanh) -->
-          <div class="inv-left inv-col-equip">
-            <div class="inv-ribbon"><span>EQUIP</span></div>
+          <!-- LEFT PANEL: 4+4 EQUIP WELLS AROUND HERO PEDESTAL + 2-COL STATS + BEST EQUIP CTA -->
+          <div class="inv-left inv-col-equip mockup-bronze-panel">
             <div id="inv-equip-slots" class="inv-paperdoll-frame">
               <div id="inv-equip-left" class="equip-rail"></div>
               <div class="inv-char-preview">
-                <canvas id="inv-hero-canvas" width="144" height="168"></canvas>
+                <canvas id="inv-hero-canvas" width="144" height="176"></canvas>
                 <div id="inv-hero-class" class="inv-hero-tag">CLASS · LV.1</div>
                 <div class="inv-rot-bar">
-                  <button id="inv-rot-left" class="px-btn sm" title="Xoay trái">◀</button>
-                  <button id="inv-rot-right" class="px-btn sm" title="Xoay phải">▶</button>
+                  <button id="inv-rot-left" class="px-btn sm" type="button" title="Xoay trái">◀</button>
+                  <button id="inv-rot-right" class="px-btn sm" type="button" title="Xoay phải">▶</button>
                 </div>
               </div>
-              <div id="inv-equip-right" class="equip-rail"></div>
+              <div class="equip-rail equip-rail-right">
+                <div id="inv-equip-right" class="equip-rail-sub"></div>
+                <div id="inv-quick-consumables" class="inv-quick-consumables"></div>
+              </div>
             </div>
-            <div id="inv-quick-consumables" class="inv-quick-consumables"></div>
-            <div class="section-hdr">CHỈ SỐ & ĐIỂM TIỀM NĂNG</div>
+            <div class="mockup-divider"></div>
             <div id="inv-hero-stats" class="inv-hero-stats"></div>
             <div id="inv-stat-alloc" class="stat-alloc-panel"></div>
             <div id="inv-set-bonuses" class="inv-set-bonuses"></div>
+            <div class="inv-left-foot">
+              <button id="btn-equip-best" class="px-btn mockup-gold-btn inv-best-btn" type="button" title="Tự động mặc trang bị mạnh nhất đúng Class của bạn">Trang bị tốt nhất</button>
+            </div>
           </div>
 
-          <!-- CỘT GIỮA: BAG (Lưới 4x4+ theo độ hiếm) -->
-          <div class="inv-center inv-col-bag">
-            <div class="inv-ribbon"><span>BAG</span></div>
+          <!-- RIGHT PANEL: 6-COL CARVED BRONZE BAG GRID + COLLAPSIBLE FILTERS + BOTTOM ACTIONS -->
+          <div class="inv-center inv-col-bag mockup-bronze-panel">
             <div class="inv-bag-hdr-row">
               <div id="inv-bag-title" class="section-hdr" style="margin:0;border:0;padding:0">TÚI ĐỒ (0/40 Ô)</div>
-              <div class="inv-bag-actions">
-                <button id="btn-buy-backpack" class="px-btn sm good" title="Mua thêm Balo mở rộng vĩnh viễn +10 ô kho đồ (Tối đa 80 ô)">🎒 +10 Ô (250G)</button>
-                <button id="btn-equip-best" class="px-btn sm primary" title="Tự động mặc trang bị mạnh nhất đúng Class của bạn">⚡ TỐT NHẤT</button>
-                <button id="btn-toggle-quicksell" class="px-btn sm warn" title="Tự chọn trước đồ khác Class và bấm chọn thêm đồ muốn bán rồi mới Xác Nhận">💰 BÁN</button>
-              </div>
+              <button id="btn-inv-filters-toggle" class="px-btn sm mockup-dark-btn inv-filter-toggle-btn" type="button" aria-expanded="false">⚙ Bộ lọc &amp; Mở túi ▾</button>
             </div>
-            <div id="inv-filter-bar" class="inv-filter-bar"></div>
-            <div id="inv-autosell-bar" class="inv-autosell-bar"></div>
+            <div id="inv-filter-drawer" class="inv-filter-drawer hidden">
+              <div class="inv-bag-actions">
+                <button id="btn-buy-backpack" class="px-btn sm good" type="button" title="Mua thêm Balo mở rộng vĩnh viễn +10 ô kho đồ (Tối đa 80 ô)">🎒 +10 Ô (250G)</button>
+              </div>
+              <div id="inv-filter-bar" class="inv-filter-bar"></div>
+              <div id="inv-autosell-bar" class="inv-autosell-bar"></div>
+            </div>
+            <div id="inv-quest-catbar" class="inv-quest-catbar" role="tablist" aria-label="Danh mục trang bị Dungeon Quest"></div>
             <div id="inv-quicksell-bar" class="inv-quicksell-bar hidden"></div>
             <div class="inv-bag-scroll">
               <div id="inv-bag-grid" class="bag-grid"></div>
             </div>
-          </div>
-
-          <!-- CỘT PHẢI: INFO (Tooltip cố định chuẩn 16-bit) -->
-          <div class="inv-right inv-col-info">
-            <div class="inv-ribbon"><span>INFO</span></div>
-            <div id="inv-item-detail" class="item-detail-box"></div>
+            <div id="inv-item-detail" class="item-detail-box inv-compact-detail"></div>
+            <div class="inv-right-footer">
+              <button id="btn-toggle-quicksell" class="px-btn mockup-dark-btn inv-foot-btn" type="button" title="Chọn nhanh đồ muốn bán để thu vàng">Bán nhanh</button>
+              <button id="btn-close-inventory-bottom" class="px-btn mockup-dark-btn inv-foot-btn" type="button" title="Đóng Túi đồ [I]">ĐÓNG [I]</button>
+            </div>
           </div>
         </div>
       </div>
@@ -780,28 +1020,36 @@
       </div>
     </div>
 
-    <!-- MODAL: WORLD MAP & FAST TRAVEL [M] -->
+    <!-- MODAL: WORLD MAP & FAST TRAVEL [M] — VINTAGE PARCHMENT MOCKUP -->
     <div id="modal-world-map" class="modal-backdrop hidden">
-      <div class="modal-box modal-xl">
-        <div class="modal-header">
-          <div>BẢN ĐỒ THẾ GIỚI & DỊCH CHUYỂN NHANH [M]</div>
-          <button id="btn-close-map" class="px-btn sm">✕ ĐÓNG</button>
+      <div class="modal-box modal-xl wmap-mockup-box mockup-bronze-frame">
+        <div class="wmap-top-bar">
+          <button id="btn-wmap-drawer-toggle" class="px-btn sm mockup-dark-btn wmap-drawer-btn" type="button" aria-expanded="false">🗺 Danh sách 10 Vùng &amp; Dịch chuyển ▾</button>
+          <button id="btn-close-map" class="px-btn sm mockup-dark-btn wmap-close-btn" type="button" title="Đóng Bản Đồ [M / ESC]">✕</button>
         </div>
-        <div id="world-map-stats" class="map-stats-bar"></div>
-        <div class="map-layout">
-          <div class="map-canvas-col">
-            <canvas id="world-map-canvas" width="320" height="320"></canvas>
-            <div class="map-legend">
-              <span><i style="background:#ffe066"></i> Bạn</span>
-              <span><i style="background:#38f2ff"></i> Điểm dịch chuyển đã mở</span>
-              <span><i style="background:#7c8291"></i> Điểm chưa mở</span>
-              <span><i style="background:#ff9933"></i> Trại / Mỏ</span>
-              <span><i style="background:#ffe066"></i> Rương</span>
-              <span><i style="background:#ff2e55"></i> Boss</span>
-            </div>
+        <div id="wmap-parchment-stage" class="wmap-canvas-stage">
+          <canvas id="world-map-canvas" width="560" height="360"></canvas>
+          <div id="wmap-region-labels" class="wmap-region-labels" aria-hidden="true">
+            <span class="wmap-region-lbl wmap-lbl-town">Thị Trấn Khởi Nguyên</span>
+            <span class="wmap-region-lbl wmap-lbl-forest">Rừng Thạch Anh</span>
+            <span class="wmap-region-lbl wmap-lbl-meadow">Đồng Cỏ Xám</span>
+            <span class="wmap-region-lbl wmap-lbl-mine">Hầm Mỏ Hổ Phách</span>
+            <span class="wmap-region-lbl wmap-lbl-ruins">Phế Tích Vô Sắc</span>
+          </div>
+        </div>
+        <aside id="wmap-sidebar" class="wmap-sidebar-panel" aria-label="Chi tiết khu vực"></aside>
+        <div id="wmap-drawer" class="wmap-drawer hidden">
+          <div id="world-map-stats" class="map-stats-bar"></div>
+          <div class="map-legend">
+            <span><i style="background:#ffe066"></i> Bạn</span>
+            <span><i style="background:#38f2ff"></i> Điểm dịch chuyển đã mở</span>
+            <span><i style="background:#7c8291"></i> Điểm chưa mở</span>
+            <span><i style="background:#ff9933"></i> Trại / Mỏ</span>
+            <span><i style="background:#ffe066"></i> Rương</span>
+            <span><i style="background:#ff2e55"></i> Boss</span>
           </div>
           <div class="map-list-col">
-            <div class="section-hdr">BẢN ĐỒ & ĐIỂM DỊCH CHUYỂN</div>
+            <div class="section-hdr">BẢN ĐỒ &amp; ĐIỂM DỊCH CHUYỂN</div>
             <div id="waypoint-fast-list" class="wp-list"></div>
           </div>
         </div>
@@ -917,7 +1165,7 @@
           <div class="pause-camera-box">
             <div class="pause-cam-hdr">
               <span>📷 TẦM NHÌN CAMERA</span>
-              <span id="pause-cam-res" class="pause-cam-res">1920×1080 (FHD) · 1.10x</span>
+              <span id="pause-cam-res" class="pause-cam-res">1920×1080 (FHD) · 0.68x</span>
             </div>
             <div class="pause-cam-presets" role="group" aria-label="Chế độ tầm nhìn camera">
               <button type="button" class="px-btn sm" data-cam-preset="auto">Tự động</button>
@@ -927,11 +1175,11 @@
             </div>
             <div class="pause-cam-slider-row">
               <span class="pause-cam-bound">Xa/Rộng</span>
-              <input id="pause-cam-slider" class="pause-vol-slider" type="range" min="0.75" max="1.35" step="0.05" value="1.00" aria-label="Tinh chỉnh độ thu phóng camera" />
+              <input id="pause-cam-slider" class="pause-vol-slider" type="range" min="0.56" max="1.15" step="0.02" value="0.68" aria-label="Tinh chỉnh độ thu phóng camera" />
               <span class="pause-cam-bound">Gần</span>
             </div>
             <div class="pause-cam-foot">
-              <span id="pause-cam-tiles" class="pause-cam-tiles">30×17 ô · 1.00x</span>
+              <span id="pause-cam-tiles" class="pause-cam-tiles">44×25 ô · Tự động (Lăn chuột / [-] [=])</span>
               <button id="btn-pause-cam-auto" class="px-btn sm" type="button">↺ Mặc định theo màn hình</button>
             </div>
           </div>

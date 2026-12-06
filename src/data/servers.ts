@@ -1,9 +1,17 @@
 import type { ServerInfo } from "../net/authApi";
-import { isHttpsPublicPage, isLoopbackEndpointUrl } from "../config/api";
+import { SUPABASE_FUNCTIONS_API_BASE, isHttpsPublicPage, isLoopbackEndpointUrl } from "../config/api";
 
 export const LOCAL_OFFLINE_SERVER_ID = "local_offline";
 export const ONLINE_SERVER_ID = "online_primary";
 const DEFAULT_LOCAL_SERVER_NAME = "Máy chủ Cục bộ (Offline)";
+
+const CLOUD_SHARD_DEFS: ReadonlyArray<{ id: string; name: string }> = [
+  { id: "aethel-1", name: "Aethel-1 · Khởi Nguyên" },
+  { id: "aethel-2", name: "Aethel-2 · Lăng Kính" },
+  { id: "aethel-3", name: "Aethel-3 · Rừng Lục Ngọc" },
+  { id: "aethel-4", name: "Aethel-4 · Đầm Lầy Tím" },
+  { id: "aethel-5", name: "Aethel-5 · Thành Lam Tinh" },
+];
 
 const rawEnv =
   typeof import.meta !== "undefined" && typeof import.meta.env === "object"
@@ -18,37 +26,101 @@ export function getConfiguredOnlineServerUrl(): string {
   return url;
 }
 
-export function getDefaultServers(onlineUrl = getConfiguredOnlineServerUrl()): ServerInfo[] {
-  const list: ServerInfo[] = [
-    {
-      id: LOCAL_OFFLINE_SERVER_ID,
-      name: DEFAULT_LOCAL_SERVER_NAME,
-      kind: "local",
-      status: "available",
-    },
-  ];
+export function getDefaultServers(
+  onlineUrl = getConfiguredOnlineServerUrl(),
+  supabaseApiBase = SUPABASE_FUNCTIONS_API_BASE
+): ServerInfo[] {
+  const localServer: ServerInfo = {
+    id: LOCAL_OFFLINE_SERVER_ID,
+    name: DEFAULT_LOCAL_SERVER_NAME,
+    kind: "local",
+    status: "available",
+  };
+
   if (onlineUrl) {
-    list.push({
-      id: ONLINE_SERVER_ID,
-      name: "Aethel-16 Realm (Online)",
-      kind: "online",
-      url: onlineUrl,
-      status: "available",
-    });
+    return [
+      localServer,
+      {
+        id: ONLINE_SERVER_ID,
+        name: "Aethel-16 Realm (Online)",
+        kind: "online",
+        authMode: "remote",
+        url: onlineUrl,
+        status: "available",
+      },
+    ];
   }
-  return list;
+
+  const cleanSupabaseBase = supabaseApiBase.trim().replace(/\/+$/, "");
+  if (cleanSupabaseBase) {
+    const cloudShards: ServerInfo[] = CLOUD_SHARD_DEFS.map((shard) => ({
+      id: shard.id,
+      name: shard.name,
+      kind: "online",
+      authMode: "supabase",
+      url: cleanSupabaseBase,
+      status: "available",
+      capacity: 50,
+    }));
+    return [...cloudShards, localServer];
+  }
+
+  return [localServer];
 }
 
 export async function fetchAvailableServers(
   onlineUrl = getConfiguredOnlineServerUrl(),
   fetchFn: typeof fetch = fetch,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  supabaseApiBase = SUPABASE_FUNCTIONS_API_BASE
 ): Promise<ServerInfo[]> {
-  const defaults = getDefaultServers(onlineUrl);
-  if (!onlineUrl) return defaults;
+  const cleanSupabaseBase = supabaseApiBase.trim().replace(/\/+$/, "");
+  const defaults = getDefaultServers(onlineUrl, cleanSupabaseBase);
+
+  if (onlineUrl) {
+    try {
+      const res = await fetchFn(`${onlineUrl}/api/v1/servers`, {
+        method: "GET",
+        signal,
+      });
+      if (!res.ok) return defaults;
+      const data = (await res.json().catch(() => null)) as
+        | { servers?: Array<Partial<ServerInfo>> }
+        | null;
+      if (!data?.servers || !Array.isArray(data.servers) || data.servers.length === 0) {
+        return defaults;
+      }
+      const remoteServers: ServerInfo[] = data.servers
+        .filter((s) => typeof s.id === "string" && typeof s.name === "string")
+        .map((s) => ({
+          id: s.id as string,
+          name: s.name as string,
+          kind: "online" as const,
+          authMode: "remote" as const,
+          url: onlineUrl,
+          status: s.status ?? "available",
+          ...(typeof s.onlinePlayers === "number" ? { onlinePlayers: s.onlinePlayers } : {}),
+          ...(typeof s.capacity === "number" ? { capacity: s.capacity } : {}),
+        }));
+      return [defaults[0], ...remoteServers];
+    } catch {
+      return defaults.map((s) =>
+        s.kind === "online" ? { ...s, status: "offline" as const } : s
+      );
+    }
+  }
+
+  if (!cleanSupabaseBase) return defaults;
+
+  const localServer = defaults.find((s) => s.kind === "local") ?? {
+    id: LOCAL_OFFLINE_SERVER_ID,
+    name: DEFAULT_LOCAL_SERVER_NAME,
+    kind: "local" as const,
+    status: "available" as const,
+  };
 
   try {
-    const res = await fetchFn(`${onlineUrl}/api/v1/servers`, {
+    const res = await fetchFn(`${cleanSupabaseBase}/api/v1/servers`, {
       method: "GET",
       signal,
     });
@@ -59,21 +131,21 @@ export async function fetchAvailableServers(
     if (!data?.servers || !Array.isArray(data.servers) || data.servers.length === 0) {
       return defaults;
     }
-    const remoteServers: ServerInfo[] = data.servers
+    const cloudShards: ServerInfo[] = data.servers
       .filter((s) => typeof s.id === "string" && typeof s.name === "string")
       .map((s) => ({
         id: s.id as string,
         name: s.name as string,
         kind: "online" as const,
-        url: onlineUrl,
+        authMode: "supabase" as const,
+        url: cleanSupabaseBase,
         status: s.status ?? "available",
         ...(typeof s.onlinePlayers === "number" ? { onlinePlayers: s.onlinePlayers } : {}),
         ...(typeof s.capacity === "number" ? { capacity: s.capacity } : {}),
       }));
-    return [defaults[0], ...remoteServers];
+    return cloudShards.length > 0 ? [...cloudShards, localServer] : defaults;
   } catch {
-    return defaults.map((s) =>
-      s.kind === "online" ? { ...s, status: "offline" as const } : s
-    );
+    // Keep Supabase Cloud Shards available on transient edge probe failure because direct Supabase Auth/PostgREST fallback remains operational.
+    return defaults;
   }
 }
