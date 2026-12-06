@@ -33,7 +33,11 @@ export type CloudAuthAccountClient = Pick<
   | "restore"
   | "accessToken"
   | "fetchDirectSupabaseSave"
->;
+> & {
+  readonly email?: string | null;
+  requestPasswordReset?: AccountClient["requestPasswordReset"];
+  completePasswordReset?: AccountClient["completePasswordReset"];
+};
 
 export interface SupabaseCloudAuthApiOptions {
   serverId: string;
@@ -150,10 +154,15 @@ export class SupabaseCloudAuthApi implements AuthApi {
     email?: string
   ): AuthSession {
     const acct = this.accountClient.account;
+    const resolvedEmail =
+      email?.trim() ||
+      this.accountClient.email?.trim() ||
+      this.sessionStore.getSession()?.email?.trim() ||
+      undefined;
     return {
       accountId: acct?.id ?? this.sessionStore.getSession()?.accountId ?? "cloud_user",
       username: acct?.username ?? fallbackUsername,
-      ...(email ? { email } : {}),
+      ...(resolvedEmail ? { email: resolvedEmail } : {}),
       token: token.startsWith("sbcloud_") ? token : `sbcloud_${token}`,
       refreshToken: "supabase_managed",
       expiresAt: this.clock() + 50 * 60_000,
@@ -170,8 +179,14 @@ export class SupabaseCloudAuthApi implements AuthApi {
     if (err instanceof AccountEmailFallbackRequiredError) {
       return new AuthError("INVALID_CREDENTIALS", msg);
     }
-    if (lower.includes("mật khẩu") || lower.includes("password") || lower.includes("weak")) {
-      return new AuthError("WEAK_PASSWORD", msg, { min: 10 });
+    if (
+      lower.includes("chưa đúng") ||
+      lower.includes("không đúng") ||
+      lower.includes("invalid login") ||
+      lower.includes("credentials") ||
+      lower.includes("khóa")
+    ) {
+      return new AuthError("INVALID_CREDENTIALS", msg);
     }
     if (
       lower.includes("email") &&
@@ -179,9 +194,21 @@ export class SupabaseCloudAuthApi implements AuthApi {
     ) {
       return new AuthError("EMAIL_TAKEN", msg);
     }
+    if (lower.includes("email") && (lower.includes("hợp lệ") || lower.includes("bắt buộc"))) {
+      return new AuthError("INVALID_EMAIL", msg);
+    }
+    if (lower.includes("tên tài khoản phải")) {
+      return new AuthError("INVALID_USERNAME", msg);
+    }
     if (
-      (lower.includes("tên tài khoản") || lower.includes("username")) &&
-      (lower.includes("đã") || lower.includes("taken") || lower.includes("tồn tại"))
+      (lower.includes("tên tài khoản") ||
+        lower.includes("tên người chơi") ||
+        lower.includes("tên đăng nhập") ||
+        lower.includes("username")) &&
+      (lower.includes("đã") ||
+        lower.includes("taken") ||
+        lower.includes("tồn tại") ||
+        lower.includes("có người"))
     ) {
       return new AuthError("USERNAME_TAKEN", msg);
     }
@@ -196,13 +223,8 @@ export class SupabaseCloudAuthApi implements AuthApi {
     ) {
       return new AuthError("RATE_LIMITED", msg, { sec: 60 }, 60);
     }
-    if (
-      lower.includes("không đúng") ||
-      lower.includes("invalid login") ||
-      lower.includes("credentials") ||
-      lower.includes("khóa")
-    ) {
-      return new AuthError("INVALID_CREDENTIALS", msg);
+    if (lower.includes("mật khẩu") || lower.includes("password") || lower.includes("weak")) {
+      return new AuthError("WEAK_PASSWORD", msg, { min: 10 });
     }
     return new AuthError("NETWORK_ERROR", msg);
   }
@@ -298,6 +320,31 @@ export class SupabaseCloudAuthApi implements AuthApi {
       restored?.username ?? current.username,
       current.email
     );
+  }
+
+  async requestPasswordReset(identifier: string): Promise<void> {
+    if (!this.accountClient.requestPasswordReset) {
+      throw new AuthError("NETWORK_ERROR", "Chức năng quên mật khẩu chưa sẵn sàng trên máy chủ này.");
+    }
+    try {
+      await this.accountClient.requestPasswordReset(identifier);
+    } catch (err) {
+      throw this.mapAccountError(err);
+    }
+  }
+
+  async completePasswordReset(newPassword: string): Promise<AuthSession | null> {
+    if (!this.accountClient.completePasswordReset) {
+      throw new AuthError("NETWORK_ERROR", "Chức năng đặt lại mật khẩu chưa sẵn sàng trên máy chủ này.");
+    }
+    try {
+      const account = await this.accountClient.completePasswordReset(newPassword);
+      if (!account) return null;
+      const token = (await this.accountClient.accessToken()) ?? "sb_session";
+      return this.toAuthSession(token, "user", account.username, this.accountClient.email ?? undefined);
+    } catch (err) {
+      throw this.mapAccountError(err);
+    }
   }
 
   async checkName(name: string, signal?: AbortSignal): Promise<NameCheckResult> {

@@ -25,6 +25,10 @@ export const VI = {
     switchConfirmCancel: "Ở lại",
     accountTagUser: "Tài khoản: {name}",
     accountTagGuest: "Khách: {name}",
+    accountBannerLabel: "Đang đăng nhập",
+    accountBannerGuestLabel: "Chế độ Khách (chưa liên kết)",
+    accountCloudTag: "☁ Cloud",
+    accountLocalTag: "⚠ Cục bộ (chỉ trình duyệt này)",
     roomInviteBadge: "Lời mời Co-op [{code}] — sẽ tự vào phòng sau khi vào game",
     storageMemoryWarning: "Cảnh báo bộ nhớ đầy/bị chặn: Tiến trình sẽ không được lưu.",
     audioOn: "Âm thanh: BẬT",
@@ -33,12 +37,15 @@ export const VI = {
   auth: {
     titleAccount: "TÀI KHOẢN AETHEL-16",
     titleLinkEmail: "LIÊN KẾT EMAIL BẢO VỆ TIẾN TRÌNH",
+    titleForgot: "KHÔI PHỤC MẬT KHẨU",
+    titleRecovery: "ĐẶT MẬT KHẨU MỚI",
     tabAccount: "Tài khoản",
     tabGuest: "Chơi nhanh (Guest)",
     modeLogin: "Đăng nhập",
     modeRegister: "Đăng ký mới",
     switchToRegister: "Chưa có tài khoản? Đăng ký",
     switchToLogin: "Đã có tài khoản? Đăng nhập",
+    backToLogin: "Quay lại đăng nhập",
     emailLabel: "Gmail / Email",
     emailPlaceholder: "vi.du@gmail.com",
     usernameLabel: "Tên đăng nhập",
@@ -54,12 +61,26 @@ export const VI = {
     submitRegister: "Tạo tài khoản",
     submitGuest: "Chơi với tư cách khách",
     submitLinkEmail: "Liên kết & Nâng cấp",
+    submitForgot: "Gửi link đặt lại mật khẩu",
+    submitRecovery: "Lưu mật khẩu mới",
     submitting: "Đang xử lý...",
     guestHeading: "Vào nhanh không cần mật khẩu",
     guestWarning:
       "Tài khoản khách có thể mất dữ liệu nếu xóa dữ liệu thiết bị. Hãy liên kết email để bảo vệ tiến trình.",
     linkEmailHint:
       "Nâng cấp tài khoản Khách hiện tại thành tài khoản chính thức. Toàn bộ nhân vật, trang bị và cấp độ sẽ được giữ nguyên.",
+    forgotHint:
+      "Nhập Email hoặc Tên đăng nhập đã đăng ký để nhận link đặt lại mật khẩu qua Email.",
+    forgotSuccess:
+      "Nếu tài khoản tồn tại, email đặt lại mật khẩu đã được gửi! Hãy kiểm tra hộp thư (kể cả mục Spam).",
+    forgotUnsupported:
+      "Quên mật khẩu chỉ hỗ trợ tài khoản Cloud (máy chủ Aethel-1..5). Tài khoản Cục bộ chỉ lưu trên trình duyệt này.",
+    recoveryHint:
+      "Nhập mật khẩu mới (10–128 ký tự) để hoàn tất khôi phục tài khoản.",
+    recoverySuccess: "Đã cập nhật mật khẩu mới thành công!",
+    localServerWarning:
+      "Bạn đang ở Máy chủ Cục bộ (Offline): tài khoản chỉ lưu trên trình duyệt này, không đăng nhập được trên trình duyệt khác.",
+    switchToCloudBtn: "☁ Chuyển sang Cloud (Aethel-1)",
     closeAria: "Đóng hộp thoại đăng nhập",
   },
   create: {

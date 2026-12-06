@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-06T12:43:03.218337+00:00*
+*Generated: 2026-12-06T16:32:46.160429+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -13,15 +13,15 @@
 
 ## Central Nodes
 - `file:src/game.ts` (file, 138 links): Integrates profile customization, retroactive & live 20-achievement evaluation, KeyC hotkey, peer profile inspection, local/remote Co-op overhead nameplates, and HeroTrailSystem running ribbons.
-- `file:tests/featureTests.ts` (file, 98 links): Runs all 136 feature suites including Suite 48 profile, Co-op overhead nameplate FX, running ribbons, and creative achievements.
-- `file:src/data/types.ts` (file, 75 links): Extends SaveDataV2.progression with optional profile customization, unlockedAchievements, and achievementCounters while keeping 4-slot EquipSlot.
-- `file:DEV_LOG.md` (file, 62 links): Team development log updated newest-first with PIXTEL v4.4.0 Character Profile Studio, Co-op Nameplate FX, Running Ribbons & 20 Creative Achievements.
-- `file:src/systems/combat.ts` (file, 61 links): Emits onJustCharge and low-HP (<15%) onClutchKill callbacks on CombatContext for skill-based mastery achievements.
-- `file:src/main.ts` (file, 50 links): Forwards HeroProfileShowPayload (tab or inspected Co-op peer) when opening hero_profile modal.
-- `file:src/ui/HUD.ts` (file, 46 links): Renders custom pixel avatars on HUD hero plate and Co-op party rows, displays peer #Tagname and inspect button, and binds profile toolbar/drawer triggers.
-- `file:server/coopServer.ts` (file, 44 links): Sanitizes optional profile cosmetics, tagname, aboutMe, pinnedAchievements, and honorPoints in sanitizeGatewayPlayer.
+- `file:DEV_LOG.md` (file, 62 links): Record PIXTEL v4.4.1 cross-browser cloud auth fix and logged-in login screen redesign newest-first.
+- `file:src/main.ts` (file, 50 links): Sync restored Supabase Cloud sessions back into SessionStore, handle PASSWORD_RECOVERY mode, and wire AuthModal server switching.
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
+- `file:index.html` (file, 32 links): Move #login-account-pill directly above #btn-login-play inside .ob-login-card and add #auth-local-warning and #auth-field-password.
+- `file:style.css` (file, 31 links): Style logged-in #screen-login state across desktop/mobile landscape/portrait with even >=12px fonts, hiding inputs and aligning Play/Forgot/Switch buttons.
+- `decision:20261206124241-pixtel-v440-character-profile` (decision, 24 links): Upgraded unified HeroProfileModal (#modal-hero-profile, [C]) into a 4-tab Calling Card & FX Studio + Co-op Teammate Inspector (preserving Rename Pencil, Guild card & 4-slot gear), added 16 pixel avatars, #Tagname, About Me, 8 animated Co-op overhead nameplate FX, 9 running ribbon
+- `decision:20261205080004-onboarding-16bit-architecture` (decision, 24 links): Implemented Onboarding behind ONBOARDING_ENABLED flag (?onboarding=0 fallback), with shared validators decoupled from src/data chunks (nameBank & servers free of cross-chunk runtime imports), scrypt/PBKDF2 dual Local/Remote AuthApi, Save V2->V3 character locking + corrupt backup 
+- `decision:20261126160929-pixtel-v33-hybrid-retro` (decision, 23 links): Built scripts/convert_sfx.py (22050Hz Mono -3dBFS dual .ogg/.mp3 64kbps + CC0 seed bank), upgraded ChiptuneSynth with 0ms Web Audio procedural 4-Class/9-Element/Reaction/NPC-voice synths + async AudioBuffer loader with zero-lag fallback + mobile auto-unlock/polyphony cap + localS
 
 ## Recent Decisions
 - **PIXTEL v4.4.0 Character Profile Studio, Co-op Nameplate FX, Running Ribbons & 20 Creative Achievements** (`decision:20261206124241-pixtel-v440-character-profile`): Upgraded unified HeroProfileModal (#modal-hero-profile, [C]) into a 4-tab Calling Card & FX Studio + Co-op Teammate Inspector (preserving Rename Pencil, Guild card & 4-slot gear), added 16 pixel avatars, #Tagname, About Me, 8 animated Co-op overhead nameplate FX, 9 running ribbon
@@ -31,9 +31,6 @@
 - **PIXTEL v4.3.4 Cloud-First Admin Auth on pixtel-api v8** (`decision:20261206104615-pixtel-v434-cloudfirst-admin`): Replayed Cloud-First Admin Auth onto 6ade84e with 201-item Edge catalog in pixtel-api v8, seeded user_roles super_admin entries, and promoted direct Username/Email + recovery login while keeping OAuth ready.
 
 ## Stale Files (Need Re-reading)
-- `file:.brain/edges.jsonl` (.brain/edges.jsonl)
-- `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
-- `file:.brain/INDEX.md` (.brain/INDEX.md)
 - `file:.agents/skills/codixel/LICENSE` (.agents/skills/codixel/LICENSE)
 - `file:.agents/skills/codixel/SKILL.md` (.agents/skills/codixel/SKILL.md)
 - `file:.agents/skills/codixel/core/pixel.js` (.agents/skills/codixel/core/pixel.js)
@@ -61,6 +58,3 @@
 - `file:.agents/skills/spritecook-generate-tilesets/SKILL.md` (.agents/skills/spritecook-generate-tilesets/SKILL.md)
 - `file:.agents/skills/spritecook-polish-sprites/.gitignore` (.agents/skills/spritecook-polish-sprites/.gitignore)
 - `file:.agents/skills/spritecook-polish-sprites/SKILL.md` (.agents/skills/spritecook-polish-sprites/SKILL.md)
-- `file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py)
-- `file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py)
-- `file:.agents/skills/spritecook-upload-assets/SKILL.md` (.agents/skills/spritecook-upload-assets/SKILL.md)

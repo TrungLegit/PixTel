@@ -7918,6 +7918,30 @@ details[open] > summary .coop-acc-chevron::after {
   color: var(--ob-bad, #ff4d6d);
 }
 
+.ob-form-status.success {
+  color: #70f0b4;
+}
+
+.ob-local-warn-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-top: 8px;
+  border: 2px solid #d49635;
+  background: #24190c;
+  color: #ffe3a8;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.ob-switch-cloud-btn {
+  min-height: 36px;
+  font-size: 12px;
+}
+
 .ob-auth-actions {
   display: flex;
   flex-direction: column;
@@ -10277,6 +10301,118 @@ body #screen-login .ob-stage-shell {
   pointer-events: auto;
 }
 
+/* Logged-in Home Screen Layout: hide login form, show account identity above Play Now + Forgot / Switch */
+#screen-login.is-authenticated #login-inp-account,
+#screen-login.is-authenticated #login-inp-password,
+#screen-login.is-authenticated #btn-login-register {
+  display: none !important;
+}
+
+#screen-login.is-authenticated #login-room-code-wrap:not(.hidden) {
+  top: 35.4%;
+}
+
+#screen-login.is-authenticated #login-account-pill:not(.hidden) {
+  position: absolute;
+  left: 33.9%;
+  top: 43.4%;
+  width: 30.1%;
+  height: 17.3%;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 12px;
+  box-sizing: border-box;
+  pointer-events: auto;
+  text-align: center;
+  background: linear-gradient(180deg, #352418 0%, #24170e 100%) !important;
+  border: 2px solid #c99c4a !important;
+  box-shadow: inset 0 1px 0 #f2d388, inset 0 0 0 2px #140c06, 0 2px 0 #140c06 !important;
+}
+
+#screen-login #login-account-pill .ob-acc-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #5ef2ff;
+  line-height: 1.15;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#screen-login #login-account-pill.is-local .ob-acc-kicker {
+  color: #ffcc66;
+}
+
+#screen-login #login-account-pill .ob-acc-name {
+  font-size: clamp(14px, 1.5vw, 18px);
+  font-weight: 900;
+  color: #ffe89e;
+  text-shadow: 1px 1px 0 #090604;
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#screen-login #login-account-pill .ob-acc-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #d8c7ab;
+  line-height: 1.15;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#screen-login.is-authenticated .ob-login-sub-row {
+  position: absolute !important;
+  left: 34.7%;
+  top: 74.6%;
+  width: 28.6%;
+  height: 6.2%;
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  z-index: 8;
+  pointer-events: auto;
+}
+
+#screen-login.is-authenticated #btn-login-forgot,
+#screen-login.is-authenticated #btn-login-switch-account:not(.hidden) {
+  position: static !important;
+  left: auto;
+  top: auto;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0;
+  padding: 2px 6px;
+  font-size: clamp(12px, 1.05vw, 14px);
+  font-weight: 800;
+  background: linear-gradient(180deg, #3a291a 0%, #24180e 100%) !important;
+  border: 2px solid #a78144 !important;
+  color: #f6eedb !important;
+  text-shadow: 1px 1px 0 #090604;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 150, 0.25), 2px 2px 0 #070504 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#screen-login.is-authenticated #btn-login-forgot:hover,
+#screen-login.is-authenticated #btn-login-switch-account:not(.hidden):hover {
+  color: #ffe28a !important;
+  border-color: #f2c96b !important;
+}
+
 #screen-login .ob-bottom-left-meta {
   position: absolute;
   left: 1.8%;
@@ -10483,6 +10619,48 @@ body #screen-login .ob-stage-shell {
   #screen-login .ob-version-tag {
     font-size: 12px;
   }
+
+  #screen-login.is-authenticated #login-account-pill:not(.hidden) {
+    position: static;
+    left: auto;
+    top: auto;
+    width: 100%;
+    height: auto;
+    padding: 6px 10px;
+  }
+
+  #screen-login.is-authenticated #login-account-pill .ob-acc-kicker {
+    font-size: 12px;
+  }
+
+  #screen-login.is-authenticated #login-account-pill .ob-acc-name {
+    font-size: 16px;
+  }
+
+  #screen-login.is-authenticated #login-account-pill .ob-acc-sub {
+    font-size: 12px;
+  }
+
+  #screen-login.is-authenticated .ob-login-sub-row {
+    position: static !important;
+    left: auto;
+    top: auto;
+    width: min(326px, 52vw);
+    height: auto;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  #screen-login.is-authenticated #btn-login-forgot,
+  #screen-login.is-authenticated #btn-login-switch-account:not(.hidden) {
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
 }
 
 /* Mobile Portrait Login (e.g. 390x844) */
@@ -10643,6 +10821,52 @@ body #screen-login .ob-stage-shell {
 
   #screen-login .ob-version-tag {
     font-size: 12px;
+  }
+
+  #screen-login.is-authenticated #login-account-pill:not(.hidden) {
+    position: static;
+    left: auto;
+    top: auto;
+    width: 100%;
+    height: auto;
+    padding: 10px 12px;
+  }
+
+  #screen-login.is-authenticated #login-account-pill .ob-acc-kicker {
+    font-size: 12px;
+  }
+
+  #screen-login.is-authenticated #login-account-pill .ob-acc-name {
+    font-size: 16px;
+  }
+
+  #screen-login.is-authenticated #login-account-pill .ob-acc-sub {
+    font-size: 12px;
+  }
+
+  #screen-login.is-authenticated .ob-login-sub-row {
+    position: static !important;
+    left: auto;
+    top: auto;
+    width: min(344px, 92vw);
+    height: auto;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  #screen-login.is-authenticated #btn-login-forgot,
+  #screen-login.is-authenticated #btn-login-switch-account:not(.hidden) {
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  #screen-login.is-authenticated #btn-login-switch-account:not(.hidden) {
+    grid-column: auto !important;
   }
 }
 

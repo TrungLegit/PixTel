@@ -13,7 +13,7 @@ import { AuthError } from "../src/net/authApi";
 import { SupabaseCloudAuthApi, type CloudAuthAccountClient } from "../src/net/supabaseCloudAuthApi";
 import { LOCAL_OFFLINE_SERVER_ID, getDefaultServers } from "../src/data/servers";
 import { RENAME_TICKET_ITEM_ID } from "../src/config/onboarding";
-import { resolveLoginStateAction } from "../src/ui/LoginScreen";
+import { resolveLoginCardVisibility, resolveLoginStateAction } from "../src/ui/LoginScreen";
 import { resolveAuthErrorField } from "../src/ui/AuthModal";
 import {
   INTRO_CAPTIONS,
@@ -872,6 +872,177 @@ export async function runOnboardingTestSuite(results: string[]): Promise<void> {
     assert.equal(upgraded.kind, "user");
     guestStore.setSession(upgraded);
     assert.equal((await guestCloudApi.getCharacter())?.name, "KháchMây", "Guest character migrated on linkEmail");
+    guestStore.dispose();
+    store.dispose();
+  }
+
+  // ── 12. Sticky local_offline Auto-Upgrade, Cloud Username Error Mapping, Password Reset & Logged-In UI State ──
+  {
+    const cloudDefaultList = getDefaultServers("", "https://example.supabase.co/functions/v1/pixtel-api");
+
+    // 12a. Un-explicit legacy local_offline auto-upgrades to aethel-1 when no active loc_* session
+    const legacyStoreBacking = makeStorage();
+    legacyStoreBacking.setItem("pixtel_selected_server_v1", LOCAL_OFFLINE_SERVER_ID);
+    const upgradedServerStore = new SessionStore({
+      localStore: legacyStoreBacking,
+      sessionStore: makeStorage(),
+      enableCrossTabSync: false,
+      defaultServers: cloudDefaultList,
+    });
+    assert.equal(
+      upgradedServerStore.getSelectedServerId(),
+      "aethel-1",
+      "Legacy local_offline without explicit opt-in auto-upgrades to Cloud shard"
+    );
+    upgradedServerStore.dispose();
+
+    // 12b. Explicit local_offline opt-in is respected on reload
+    const explicitBacking = makeStorage();
+    const sExplicit1 = new SessionStore({
+      localStore: explicitBacking,
+      sessionStore: makeStorage(),
+      enableCrossTabSync: false,
+      defaultServers: cloudDefaultList,
+    });
+    sExplicit1.setSelectedServerId(LOCAL_OFFLINE_SERVER_ID, { explicit: true });
+    sExplicit1.dispose();
+    const sExplicit2 = new SessionStore({
+      localStore: explicitBacking,
+      sessionStore: makeStorage(),
+      enableCrossTabSync: false,
+      defaultServers: cloudDefaultList,
+    });
+    assert.equal(
+      sExplicit2.getSelectedServerId(),
+      LOCAL_OFFLINE_SERVER_ID,
+      "Explicit local_offline choice persists across reloads"
+    );
+    sExplicit2.dispose();
+
+    // 12c. Active local session preserves local_offline even without explicit flag
+    let localClk = 5_000_000;
+    const activeLocalBacking = makeStorage();
+    activeLocalBacking.setItem("pixtel_selected_server_v1", LOCAL_OFFLINE_SERVER_ID);
+    activeLocalBacking.setItem(
+      "pixtel_onboarding_session_v1",
+      JSON.stringify({
+        accountId: "loc_acc_1",
+        username: "atel",
+        token: "loc_tok_1",
+        refreshToken: "loc_ref_1",
+        expiresAt: localClk + 60_000,
+        kind: "user",
+        serverId: LOCAL_OFFLINE_SERVER_ID,
+      })
+    );
+    const sActiveLocal = new SessionStore({
+      localStore: activeLocalBacking,
+      sessionStore: makeStorage(),
+      clock: () => localClk,
+      enableCrossTabSync: false,
+      defaultServers: cloudDefaultList,
+    });
+    assert.equal(
+      sActiveLocal.getSelectedServerId(),
+      LOCAL_OFFLINE_SERVER_ID,
+      "Valid active local session keeps local_offline instead of silently dropping session"
+    );
+    sActiveLocal.dispose();
+
+    // 12d. SupabaseCloudAuthApi USERNAME_TAKEN mapping, email propagation & requestPasswordReset delegation
+    const resetCalls: string[] = [];
+    const cloudStore = new SessionStore({
+      localStore: makeStorage(),
+      sessionStore: makeStorage(),
+      enableCrossTabSync: false,
+      defaultServers: cloudDefaultList,
+    });
+    const mockResetAccountClient: CloudAuthAccountClient = {
+      account: { id: "sb_u_reset", username: "CloudHero" },
+      email: "cloudhero@gmail.com",
+      async register() {
+        throw new Error("Tên người chơi này đã có người sử dụng. Vui lòng chọn tên khác.");
+      },
+      async login() {
+        return { id: "sb_u_reset", username: "CloudHero" };
+      },
+      async logout() {},
+      async restore() {
+        return { id: "sb_u_reset", username: "CloudHero" };
+      },
+      async accessToken() {
+        return "jwt_reset_token";
+      },
+      async fetchDirectSupabaseSave() {
+        return { save: null, version: 0, updatedAt: null };
+      },
+      async requestPasswordReset(identifier: string) {
+        if (!identifier.includes("@") && identifier.length < 3) {
+          throw new Error("Vui lòng nhập email hợp lệ để đặt lại mật khẩu.");
+        }
+        resetCalls.push(identifier);
+      },
+    };
+    const cloudApiReset = new SupabaseCloudAuthApi({
+      serverId: "aethel-1",
+      serverUrl: "https://example.supabase.co/functions/v1/pixtel-api",
+      accountClient: mockResetAccountClient,
+      sessionStore: cloudStore,
+      localFallback: new LocalAuthApi({ sessionStore: cloudStore, serverId: "aethel-1", storage: makeStorage() }),
+      storage: makeStorage(),
+    });
+    await assert.rejects(
+      () => cloudApiReset.register("other@gmail.com", "TakenName", "StrongPass!99"),
+      (err: unknown) => err instanceof AuthError && err.code === "USERNAME_TAKEN",
+      "pixtel-api Vietnamese username taken message maps to USERNAME_TAKEN"
+    );
+    const loggedInWithEmail = await cloudApiReset.login("CloudHero", "StrongPass!99");
+    assert.equal(loggedInWithEmail.email, "cloudhero@gmail.com", "Username login preserves resolved email on session");
+    await cloudApiReset.requestPasswordReset("cloudhero@gmail.com");
+    assert.deepEqual(resetCalls, ["cloudhero@gmail.com"]);
+    await assert.rejects(
+      () => cloudApiReset.requestPasswordReset("ab"),
+      (err: unknown) => err instanceof AuthError && err.code === "INVALID_EMAIL"
+    );
+    cloudStore.dispose();
+
+    // 12e. Logged-in card visibility matrix, forgot/recovery error field mapping & index.html DOM hooks
+    assert.deepEqual(resolveLoginCardVisibility("none"), {
+      isLoggedIn: false,
+      showCredentialInputs: true,
+      showRegisterButton: true,
+      showAccountBanner: false,
+      showForgotButton: true,
+      showSwitchAccountButton: false,
+    });
+    assert.deepEqual(resolveLoginCardVisibility("expired"), {
+      isLoggedIn: false,
+      showCredentialInputs: true,
+      showRegisterButton: true,
+      showAccountBanner: false,
+      showForgotButton: true,
+      showSwitchAccountButton: false,
+    });
+    assert.deepEqual(resolveLoginCardVisibility("valid"), {
+      isLoggedIn: true,
+      showCredentialInputs: false,
+      showRegisterButton: false,
+      showAccountBanner: true,
+      showForgotButton: true,
+      showSwitchAccountButton: true,
+    });
+    assert.equal(resolveAuthErrorField("INVALID_EMAIL", "forgot"), "identifier");
+    assert.equal(resolveAuthErrorField("WEAK_PASSWORD", "recovery"), "password");
+
+    const indexHtml = fs.readFileSync(path.resolve(process.cwd(), "index.html"), "utf8");
+    const loginCardStart = indexHtml.indexOf('class="ob-login-card');
+    const accountBannerIdx = indexHtml.indexOf('id="login-account-pill"');
+    const playBtnIdx = indexHtml.indexOf('id="btn-login-play"');
+    const cardEndIdx = indexHtml.indexOf('class="ob-login-sub-row"');
+    assert.ok(loginCardStart > 0 && accountBannerIdx > loginCardStart, "#login-account-pill placed inside .ob-login-card");
+    assert.ok(accountBannerIdx < playBtnIdx && playBtnIdx < cardEndIdx, "#login-account-pill appears directly above #btn-login-play");
+    assert.ok(indexHtml.includes('id="auth-local-warning"'), "#auth-local-warning hook exists in index.html");
+    assert.ok(indexHtml.includes('id="auth-field-password"'), "#auth-field-password hook exists in index.html");
   }
 
   results.push("PASS · Onboarding Foundation, AuthModal, Live Server, Character Creation, GBA Intro & Mobile VFX/HUD");

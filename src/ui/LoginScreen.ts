@@ -1,7 +1,9 @@
 import { APP_VERSION } from "../config/onboarding";
 import { GAME_NOTICES, type GameNotice } from "../data/notices";
+import { getDefaultServers } from "../data/servers";
 import { VI, formatI18n } from "../i18n/vi";
 import type { AuthApi, ServerInfo } from "../net/authApi";
+import type { AuthAccountMode } from "./AuthModal";
 import { SessionStore } from "../systems/sessionStore";
 import { sfx } from "../audio/chiptuneSynth";
 import { bgm } from "../audio/bgmSequencer";
@@ -368,6 +370,43 @@ export interface LoginStateDecision {
   playAction: LoginPlayAction;
 }
 
+export interface LoginCardVisibility {
+  isLoggedIn: boolean;
+  showCredentialInputs: boolean;
+  showRegisterButton: boolean;
+  showAccountBanner: boolean;
+  showForgotButton: boolean;
+  showSwitchAccountButton: boolean;
+}
+
+/**
+ * Resolves which login card UI elements are visible depending on current session validity.
+ * When already logged in, credential inputs and Register are hidden while the logged-in
+ * account banner, Play Now, Forgot Password, and Switch Account controls remain visible.
+ */
+export function resolveLoginCardVisibility(
+  sessionState: "none" | "valid" | "expired"
+): LoginCardVisibility {
+  if (sessionState === "valid") {
+    return {
+      isLoggedIn: true,
+      showCredentialInputs: false,
+      showRegisterButton: false,
+      showAccountBanner: true,
+      showForgotButton: true,
+      showSwitchAccountButton: true,
+    };
+  }
+  return {
+    isLoggedIn: false,
+    showCredentialInputs: true,
+    showRegisterButton: true,
+    showAccountBanner: false,
+    showForgotButton: true,
+    showSwitchAccountButton: false,
+  };
+}
+
 /**
  * Pure 4-row Login state matrix from Section 2.3:
  * 1) none                  -> Switch HIDDEN, Play opens Auth Modal
@@ -396,7 +435,7 @@ export interface LoginScreenDeps {
   getAuthApi: (server: ServerInfo) => AuthApi;
   loadServers: () => Promise<ServerInfo[]>;
   checkHasCharacterOnServer: (server: ServerInfo, api: AuthApi) => Promise<boolean>;
-  onOpenAuth: () => void;
+  onOpenAuth: (opts?: { mode?: AuthAccountMode; prefillIdentifier?: string }) => void;
   onEnterCreateCharacter: () => void;
   onEnterGame: () => void;
   onServerChanged: (server: ServerInfo) => void;
@@ -456,7 +495,7 @@ export class LoginScreenUI {
   private loginLogoProbe: HTMLImageElement | null = null;
   private loginLogoReady = false;
   private loginLogoHasAlpha = false;
-  private servers: ServerInfo[] = [];
+  private servers: ServerInfo[] = getDefaultServers();
   private hasCharacter = false;
   private busy = false;
   private visible = false;
@@ -728,22 +767,22 @@ export class LoginScreenUI {
     this.registerBtn?.addEventListener("click", () => {
       sfx.unlock();
       sfx.playModalOpen();
-      this.deps.onOpenAuth();
-      if (typeof document !== "undefined") {
-        const accountTab = document.getElementById("tab-auth-account");
-        accountTab?.click();
-        const switchMode = document.getElementById("btn-auth-switch-mode");
-        const emailRow = document.getElementById("auth-field-email");
-        if (switchMode && emailRow?.classList.contains("hidden")) {
-          switchMode.click();
-        }
-      }
+      this.deps.onOpenAuth({ mode: "register" });
     });
 
     this.forgotBtn?.addEventListener("click", () => {
       sfx.unlock();
       sfx.playModalOpen();
-      this.deps.onOpenAuth();
+      const session = this.deps.sessionStore.getSession();
+      const prefillIdentifier =
+        session?.email?.trim() ||
+        (session?.kind === "user" ? session.username.trim() : "") ||
+        this.accountInput?.value.trim() ||
+        "";
+      this.deps.onOpenAuth({
+        mode: "forgot",
+        ...(prefillIdentifier ? { prefillIdentifier } : {}),
+      });
     });
 
     this.switchBtn.addEventListener("click", () => {
@@ -808,13 +847,20 @@ export class LoginScreenUI {
     const found = this.servers.find((s) => s.id === id);
     if (found) return found;
     return (
-      this.servers[0] ?? {
+      this.servers[0] ??
+      getDefaultServers()[0] ?? {
         id: "local_offline",
         name: VI.login.defaultServerName,
         kind: "local",
         status: "available",
       }
     );
+  }
+
+  onExternalServerSwitch(server: ServerInfo): void {
+    if (!this.servers.some((s) => s.id === server.id)) {
+      this.servers = [server, ...this.servers];
+    }
   }
 
   async show(): Promise<void> {
@@ -830,6 +876,7 @@ export class LoginScreenUI {
     this.syncAudioButton();
     bgm.setTrack("login");
 
+    await this.refreshState();
     this.servers = await this.deps.loadServers();
     await this.refreshState();
   }
@@ -1004,9 +1051,20 @@ export class LoginScreenUI {
     }
 
     const decision = resolveLoginStateAction(sessionState, this.hasCharacter);
+    const session = this.deps.sessionStore.getSession();
+    const effectiveState: "none" | "valid" | "expired" =
+      sessionState === "valid" && session ? "valid" : sessionState === "valid" ? "none" : sessionState;
+    const vis = resolveLoginCardVisibility(effectiveState);
+
+    this.root.classList.toggle("is-authenticated", vis.isLoggedIn);
+    this.accountInput?.classList.toggle("hidden", !vis.showCredentialInputs);
+    this.passwordInput?.classList.toggle("hidden", !vis.showCredentialInputs);
+    this.registerBtn?.classList.toggle("hidden", !vis.showRegisterButton);
+    this.forgotBtn?.classList.toggle("hidden", !vis.showForgotButton);
     this.switchBtn.classList.toggle("hidden", !decision.showSwitchAccount);
+
     if (!this.busy) {
-      this.playBtn.textContent = sessionState === "valid" ? VI.login.playNow : "ĐĂNG NHẬP";
+      this.playBtn.textContent = vis.isLoggedIn ? VI.login.playNow.toUpperCase() : "ĐĂNG NHẬP";
     }
     const statusLabel =
       server.kind === "local"
@@ -1019,16 +1077,30 @@ export class LoginScreenUI {
       this.versionMirrorEl.textContent = `${VI.login.versionPrefix} v${APP_VERSION} · ${statusLabel}`;
     }
 
-    const session = this.deps.sessionStore.getSession();
-    if (sessionState === "valid" && session) {
-      this.accountPillEl.classList.remove("hidden");
-      this.accountPillEl.textContent =
+    if (vis.showAccountBanner && session) {
+      this.inlineErrorEl?.classList.add("hidden");
+      const isLocal =
+        session.kind === "guest" || server.kind === "local" || session.token.startsWith("loc_");
+      const kicker =
         session.kind === "guest"
-          ? formatI18n(VI.login.accountTagGuest, { name: session.username })
-          : formatI18n(VI.login.accountTagUser, { name: session.username });
+          ? VI.login.accountBannerGuestLabel
+          : `${VI.login.accountBannerLabel} · ${isLocal ? VI.login.accountLocalTag : VI.login.accountCloudTag}`;
+      const subText =
+        session.email && session.email.toLowerCase() !== session.username.toLowerCase()
+          ? session.email
+          : isLocal && session.kind === "user"
+            ? "Đổi sang Aethel-1 để đồng bộ nhiều trình duyệt"
+            : "";
+      this.accountPillEl.classList.remove("hidden");
+      this.accountPillEl.classList.toggle("is-local", isLocal);
+      this.accountPillEl.innerHTML =
+        `<span class="ob-acc-kicker">${escapeHtml(kicker)}</span>` +
+        `<strong class="ob-acc-name">${escapeHtml(session.username)}</strong>` +
+        (subText ? `<span class="ob-acc-sub">${escapeHtml(subText)}</span>` : "");
     } else {
       this.accountPillEl.classList.add("hidden");
-      this.accountPillEl.textContent = "";
+      this.accountPillEl.classList.remove("is-local");
+      this.accountPillEl.innerHTML = "";
     }
 
     const pendingRoom = this.deps.sessionStore.peekPendingRoomInvite();
@@ -1138,7 +1210,7 @@ export class LoginScreenUI {
       this.playBtn.textContent = VI.login.playLoading;
     } else {
       const valid = this.deps.sessionStore.getSessionStatus() === "valid";
-      this.playBtn.textContent = valid ? VI.login.playNow : "ĐĂNG NHẬP";
+      this.playBtn.textContent = valid ? VI.login.playNow.toUpperCase() : "ĐĂNG NHẬP";
     }
   }
 
@@ -1216,7 +1288,7 @@ export class LoginScreenUI {
       `;
       btn.addEventListener("click", () => {
         sfx.playUiConfirm();
-        this.deps.sessionStore.setSelectedServerId(s.id);
+        this.deps.sessionStore.setSelectedServerId(s.id, { explicit: true });
         this.closeSubModal(this.serversModal);
         this.deps.onServerChanged(s);
         void this.refreshState();
@@ -1247,7 +1319,7 @@ export class LoginScreenUI {
       }
       this.closeSubModal(this.confirmModal);
       await this.refreshState();
-      this.deps.onOpenAuth();
+      this.deps.onOpenAuth({ mode: "login" });
     };
 
     this.confirmModal.classList.remove("hidden");

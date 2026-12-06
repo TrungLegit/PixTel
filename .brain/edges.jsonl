@@ -20,6 +20,8 @@
 {"created": "2026-12-04T08:34:26.349200+00:00", "dst": "file:server/tradeService.ts", "note": "", "schema_version": 1, "src": "bug:20261204083426-memorytradestore-external-savebridge-compensating", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:26.349200+00:00", "dst": "file:tests/phase3Tests.ts", "note": "", "schema_version": 1, "src": "bug:20261204083426-memorytradestore-external-savebridge-compensating", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T17:42:03.857613+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "bug:20261205174203-fix-midcombat-rafwebaudiovfxmodal-freeze", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T16:32:36.489103+00:00", "dst": "file:src/systems/sessionStore.ts", "note": "", "schema_version": 1, "src": "bug:20261206163236-fix-localoffline-trap-and", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-06T16:32:36.489103+00:00", "dst": "file:src/ui/LoginScreen.ts", "note": "", "schema_version": 1, "src": "bug:20261206163236-fix-localoffline-trap-and", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:49.304532+00:00", "dst": "file:src/engine/game.js", "note": "", "schema_version": 1, "src": "decision:20261125032449-hybrid-pixelfx-rendering", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:49.304532+00:00", "dst": "file:src/vfx/vfxManager.js", "note": "", "schema_version": 1, "src": "decision:20261125032449-hybrid-pixelfx-rendering", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:28.826831+00:00", "dst": "decision:20261125032449-hybrid-pixelfx-rendering", "note": "", "schema_version": 1, "src": "decision:20261125042128-pixtel-v2-openworld-vite", "type": "supersedes", "weight": 1.0}

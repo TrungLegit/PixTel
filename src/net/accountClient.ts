@@ -178,6 +178,11 @@ export class AccountClient {
     return this.currentAccount;
   }
 
+  get email(): string | null {
+    const raw = this.currentSession?.user?.email;
+    return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+  }
+
   get sessionLeaseId(): string | null {
     return this._sessionLeaseId;
   }

@@ -458,8 +458,13 @@ function bootstrap() {
 
     const onboardingAccountClient = new AccountClient({
       onSessionSuperseded: (msg) => hud.toast(msg, "warn"),
+      onPasswordRecovery: () => {
+        if (flowCtrl.canTransition("OPEN_AUTH")) {
+          flowCtrl.transition("OPEN_AUTH");
+        }
+        modal.open({ mode: "recovery" });
+      },
     });
-    void onboardingAccountClient.restore().catch(() => null);
 
     const currentServer = (): ServerInfo =>
       loginScreen?.getSelectedServer() ?? availableServersCache[0] ?? getDefaultServers()[0];
@@ -725,6 +730,30 @@ function bootstrap() {
       game.setModal("class_select", { switching: false, mode: activeCreateMode });
     };
 
+    const applyServerChange = (server: ServerInfo) => {
+      const cur = store.getSession();
+      if (cur) {
+        const isLocalToken = cur.token.startsWith("loc_");
+        if (server.kind === "online" && server.authMode === "supabase" && !isLocalToken) {
+          if (cur.serverId !== server.id) {
+            store.setSession({ ...cur, serverId: server.id });
+          }
+        } else {
+          const mismatch =
+            (server.kind === "local" && !isLocalToken) ||
+            (server.kind === "online" && (isLocalToken || cur.serverId !== server.id));
+          if (mismatch) {
+            store.clearSession(false);
+          }
+        }
+      }
+      if (server.kind === "online" && server.authMode !== "supabase" && server.url && !wsParam) {
+        const wsProto = server.url.startsWith("https://") ? "wss://" : "ws://";
+        game.coop.wsServerUrl = `${wsProto}${server.url.replace(/^https?:\/\//i, "").replace(/\/+$/, "")}/ws`;
+      }
+      syncScopeForSession(store.getSession(), server);
+    };
+
     const login = new LoginScreenUI({
       sessionStore: store,
       getAuthApi: getAuthApiForServer,
@@ -740,11 +769,14 @@ function bootstrap() {
         if (charProfile) return true;
         return server.kind === "local" && game.saveSys.hasSave();
       },
-      onOpenAuth: () => {
+      onOpenAuth: (opts) => {
         if (flowCtrl.canTransition("OPEN_AUTH")) {
           flowCtrl.transition("OPEN_AUTH");
         }
-        modal.open({ mode: "login" });
+        modal.open({
+          mode: opts?.mode ?? "login",
+          ...(opts?.prefillIdentifier ? { prefillIdentifier: opts.prefillIdentifier } : {}),
+        });
       },
       onEnterCreateCharacter: () => {
         login.hide();
@@ -784,27 +816,7 @@ function bootstrap() {
         await enterGameWithProfile(profile, { enableGuide: false, playIntro: false });
       },
       onServerChanged: (server) => {
-        const cur = store.getSession();
-        if (cur) {
-          const isLocalToken = cur.token.startsWith("loc_");
-          if (server.kind === "online" && server.authMode === "supabase" && !isLocalToken) {
-            if (cur.serverId !== server.id) {
-              store.setSession({ ...cur, serverId: server.id });
-            }
-          } else {
-            const mismatch =
-              (server.kind === "local" && !isLocalToken) ||
-              (server.kind === "online" && (isLocalToken || cur.serverId !== server.id));
-            if (mismatch) {
-              store.clearSession(false);
-            }
-          }
-        }
-        if (server.kind === "online" && server.authMode !== "supabase" && server.url && !wsParam) {
-          const wsProto = server.url.startsWith("https://") ? "wss://" : "ws://";
-          game.coop.wsServerUrl = `${wsProto}${server.url.replace(/^https?:\/\//i, "").replace(/\/+$/, "")}/ws`;
-        }
-        syncScopeForSession(store.getSession(), server);
+        applyServerChange(server);
       },
     });
     loginScreen = login;
@@ -812,6 +824,19 @@ function bootstrap() {
     const modal = new AuthModalUI({
       sessionStore: store,
       getAuthApi: () => getAuthApiForServer(currentServer()),
+      getServerInfo: () => currentServer(),
+      onSwitchToCloudServer: () => {
+        const cloud =
+          availableServersCache.find((s) => s.kind === "online") ??
+          getDefaultServers().find((s) => s.kind === "online") ??
+          null;
+        if (!cloud) return null;
+        store.setSelectedServerId(cloud.id, { explicit: true });
+        login.onExternalServerSwitch(cloud);
+        applyServerChange(cloud);
+        void login.refreshState();
+        return cloud;
+      },
       onAuthenticated: async (session, ctx) => {
         const server = currentServer();
         if (ctx.mode === "linkEmail") {
@@ -869,6 +894,46 @@ function bootstrap() {
       },
     });
     authModal = modal;
+    void onboardingAccountClient
+      .restore()
+      .then(async (restoredAccount) => {
+        if (onboardingAccountClient.isPasswordRecoveryPending) {
+          if (flowCtrl.canTransition("OPEN_AUTH")) {
+            flowCtrl.transition("OPEN_AUTH");
+          }
+          modal.open({ mode: "recovery" });
+          return;
+        }
+        if (!restoredAccount) return;
+
+        const existing = store.getSession();
+        const existingValid = store.getSessionStatus() === "valid" && Boolean(existing);
+        const restoredEmail = onboardingAccountClient.email ?? undefined;
+        if (existingValid && existing) {
+          if (!existing.email && restoredEmail && existing.accountId === restoredAccount.id) {
+            store.setSession({ ...existing, email: restoredEmail });
+            void login.refreshState();
+          }
+          return;
+        }
+
+        const server = currentServer();
+        if (server.kind === "online" && server.authMode === "supabase") {
+          const token = (await onboardingAccountClient.accessToken().catch(() => null)) ?? "sb_session";
+          store.setSession({
+            accountId: restoredAccount.id,
+            username: restoredAccount.username,
+            ...(restoredEmail ? { email: restoredEmail } : {}),
+            token: token.startsWith("sbcloud_") ? token : `sbcloud_${token}`,
+            refreshToken: "supabase_managed",
+            expiresAt: Date.now() + 50 * 60_000,
+            kind: "user",
+            serverId: server.id,
+          });
+          void login.refreshState();
+        }
+      })
+      .catch(() => null);
     activeGetAuthApi = () => getAuthApiForServer(currentServer());
     renameModal ??= new RenameModalUI(game, buildRenameAuthAdapter, () => {
       if (game.activeModal === "inventory") inventory?.render();

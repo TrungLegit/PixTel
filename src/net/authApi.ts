@@ -112,6 +112,8 @@ export interface AuthApi {
   linkEmail(email: string, username: string, password: string): Promise<AuthSession>;
   logout(): Promise<void>;
   refresh(): Promise<AuthSession>;
+  requestPasswordReset?(identifier: string): Promise<void>;
+  completePasswordReset?(newPassword: string): Promise<AuthSession | null>;
   checkName(name: string, signal?: AbortSignal): Promise<NameCheckResult>;
   createCharacter(payload: CreateCharacterPayload): Promise<CharacterProfile>;
   renameCharacter(newName: string, ticketItemId: string): Promise<CharacterProfile>;

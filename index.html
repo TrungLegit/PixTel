@@ -361,7 +361,6 @@
         </div>
         <div class="ob-login-ui">
           <div class="ob-login-top-bar">
-            <div id="login-account-pill" class="ob-account-pill hidden"></div>
             <div class="ob-login-top-right">
               <button id="btn-login-coop-code" class="px-btn mockup-dark-btn ob-top-btn" type="button" title="Nhập mã phòng Co-op">Phòng Co-op</button>
               <button id="btn-login-intro" class="px-btn mockup-dark-btn ob-top-btn" type="button" title="Xem lại đoạn mở đầu điện ảnh PIXTEL">🎬 Intro</button>
@@ -412,6 +411,7 @@
                 />
               </div>
               <div id="login-inline-error" class="ob-login-inline-err hidden" role="alert"></div>
+              <div id="login-account-pill" class="ob-account-pill ob-account-banner hidden" role="status" aria-live="polite"></div>
               <button id="btn-login-play" class="px-btn cta-start mockup-gold-btn ob-play-btn ob-shine" type="button">ĐĂNG NHẬP</button>
             </div>
 
@@ -1173,6 +1173,7 @@
           <button id="tab-auth-guest" class="pixel-book-tab" type="button" role="tab" aria-selected="false" aria-controls="pane-auth-guest">Chơi nhanh (Guest)</button>
         </div>
         <div id="pane-auth-account" class="ob-auth-pane" role="tabpanel" aria-labelledby="tab-auth-account">
+          <div id="auth-local-warning" class="ob-local-warn-banner hidden" role="alert"></div>
           <div id="auth-link-note" class="ob-info-banner hidden"></div>
           <form id="auth-account-form" class="ob-auth-form" novalidate>
             <div id="auth-field-email" class="ob-field-group hidden">
@@ -1190,7 +1191,7 @@
               <input id="auth-inp-identifier" class="pixel-inset ob-input" type="text" maxlength="254" autocomplete="username" spellcheck="false" />
               <div id="auth-err-identifier" class="ob-field-err" aria-live="polite"></div>
             </div>
-            <div class="ob-field-group">
+            <div id="auth-field-password" class="ob-field-group">
               <label for="auth-inp-password">Mật khẩu</label>
               <div class="ob-pass-row">
                 <input id="auth-inp-password" class="pixel-inset ob-input" type="password" maxlength="128" autocomplete="current-password" />

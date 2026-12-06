@@ -5,6 +5,7 @@ import {
   type AuthApi,
   type AuthErrorCode,
   type AuthSession,
+  type ServerInfo,
   formatAuthErrorMessage,
 } from "../net/authApi";
 import type { SessionStore } from "../systems/sessionStore";
@@ -16,33 +17,37 @@ import {
 } from "../systems/validators";
 
 export type AuthModalTab = "account" | "guest";
-export type AuthAccountMode = "login" | "register" | "linkEmail";
+export type AuthAccountMode = "login" | "register" | "linkEmail" | "forgot" | "recovery";
 
 export interface AuthModalDeps {
   sessionStore: SessionStore;
   getAuthApi: () => AuthApi;
   onAuthenticated: (session: AuthSession, context: { mode: AuthModalTab | AuthAccountMode }) => void | Promise<void>;
   onCancel?: () => void;
+  getServerInfo?: () => ServerInfo;
+  onSwitchToCloudServer?: () => ServerInfo | null;
 }
 
 export interface AuthModalOpenOptions {
   tab?: AuthModalTab;
   mode?: AuthAccountMode;
   prefillStatusError?: string;
+  prefillIdentifier?: string;
 }
 
 export function resolveAuthErrorField(
   code: AuthErrorCode,
   mode: AuthAccountMode
 ): "email" | "username" | "identifier" | "password" | "form" {
+  const usesIdentifier = mode === "login" || mode === "forgot";
   switch (code) {
     case "INVALID_EMAIL":
     case "EMAIL_TAKEN":
-      return mode === "login" ? "identifier" : "email";
+      return usesIdentifier ? "identifier" : "email";
     case "INVALID_USERNAME":
     case "USERNAME_BANNED":
     case "USERNAME_TAKEN":
-      return mode === "login" ? "identifier" : "username";
+      return usesIdentifier ? "identifier" : "username";
     case "WEAK_PASSWORD":
       return "password";
     default:
@@ -60,6 +65,7 @@ export class AuthModalUI {
   private readonly guestTabBtn: HTMLButtonElement;
   private readonly accountPaneEl: HTMLElement;
   private readonly guestPaneEl: HTMLElement;
+  private readonly localWarnEl: HTMLElement | null;
   private readonly linkNoteEl: HTMLElement;
   private readonly formEl: HTMLFormElement;
 
@@ -75,6 +81,7 @@ export class AuthModalUI {
   private readonly identifierInput: HTMLInputElement;
   private readonly identifierErrEl: HTMLElement;
 
+  private readonly passwordGroupEl: HTMLElement | null;
   private readonly passwordInput: HTMLInputElement;
   private readonly togglePassBtn: HTMLButtonElement;
   private readonly strengthWrapEl: HTMLElement;
@@ -116,6 +123,7 @@ export class AuthModalUI {
     this.guestTabBtn = document.getElementById("tab-auth-guest") as HTMLButtonElement;
     this.accountPaneEl = document.getElementById("pane-auth-account")!;
     this.guestPaneEl = document.getElementById("pane-auth-guest")!;
+    this.localWarnEl = document.getElementById("auth-local-warning");
     this.linkNoteEl = document.getElementById("auth-link-note")!;
     this.formEl = document.getElementById("auth-account-form") as HTMLFormElement;
 
@@ -131,6 +139,7 @@ export class AuthModalUI {
     this.identifierInput = document.getElementById("auth-inp-identifier") as HTMLInputElement;
     this.identifierErrEl = document.getElementById("auth-err-identifier")!;
 
+    this.passwordGroupEl = document.getElementById("auth-field-password");
     this.passwordInput = document.getElementById("auth-inp-password") as HTMLInputElement;
     this.togglePassBtn = document.getElementById("btn-auth-toggle-pass") as HTMLButtonElement;
     this.strengthWrapEl = document.getElementById("auth-strength-wrap")!;
@@ -200,13 +209,13 @@ export class AuthModalUI {
     });
 
     this.guestTabBtn.addEventListener("click", () => {
-      if (this.submitting || this.accountMode === "linkEmail") return;
+      if (this.submitting || this.areTabsLockedForMode()) return;
       sfx.playUiClick();
       this.setTab("guest");
     });
 
     const handleTabArrow = (e: KeyboardEvent) => {
-      if (this.accountMode === "linkEmail") return;
+      if (this.areTabsLockedForMode()) return;
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
         sfx.playUiClick();
@@ -219,9 +228,13 @@ export class AuthModalUI {
     this.guestTabBtn.addEventListener("keydown", handleTabArrow);
 
     this.switchModeBtn.addEventListener("click", () => {
-      if (this.submitting || this.accountMode === "linkEmail") return;
+      if (this.submitting || this.accountMode === "linkEmail" || this.accountMode === "recovery") return;
       sfx.playUiClick();
-      this.setAccountMode(this.accountMode === "login" ? "register" : "login");
+      if (this.accountMode === "forgot") {
+        this.setAccountMode("login");
+      } else {
+        this.setAccountMode(this.accountMode === "login" ? "register" : "login");
+      }
       this.focusFirstField();
     });
 
@@ -258,7 +271,7 @@ export class AuthModalUI {
       this.clearStatusBanner();
     });
     this.passwordInput.addEventListener("blur", () => {
-      if (this.passwordInput.value && this.accountMode !== "login") {
+      if (this.passwordInput.value && this.accountMode !== "login" && this.accountMode !== "forgot") {
         this.validatePasswordField(true);
       }
     });
@@ -280,6 +293,42 @@ export class AuthModalUI {
     return this.openState;
   }
 
+  private areTabsLockedForMode(mode: AuthAccountMode = this.accountMode): boolean {
+    return mode === "linkEmail" || mode === "forgot" || mode === "recovery";
+  }
+
+  private refreshServerWarning(): void {
+    if (!this.localWarnEl) return;
+    const server = this.deps.getServerInfo?.();
+    if (!server || server.kind !== "local" || this.accountMode === "recovery") {
+      this.localWarnEl.classList.add("hidden");
+      this.localWarnEl.innerHTML = "";
+      return;
+    }
+
+    this.localWarnEl.innerHTML = "";
+    const msgEl = document.createElement("span");
+    msgEl.textContent = VI.auth.localServerWarning;
+    this.localWarnEl.appendChild(msgEl);
+
+    if (this.deps.onSwitchToCloudServer) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "px-btn sm primary ob-switch-cloud-btn";
+      btn.textContent = VI.auth.switchToCloudBtn;
+      btn.addEventListener("click", () => {
+        if (this.submitting) return;
+        sfx.playUiClick();
+        this.deps.onSwitchToCloudServer?.();
+        this.clearStatusBanner();
+        this.refreshServerWarning();
+      });
+      this.localWarnEl.appendChild(btn);
+    }
+
+    this.localWarnEl.classList.remove("hidden");
+  }
+
   open(opts: AuthModalOpenOptions = {}): void {
     this.returnFocusEl = document.activeElement as HTMLElement | null;
     this.clearAllErrors();
@@ -288,9 +337,13 @@ export class AuthModalUI {
     this.passwordInput.value = "";
     this.updatePasswordStrength();
 
+    if (opts.prefillIdentifier !== undefined) {
+      this.identifierInput.value = opts.prefillIdentifier.trim();
+    }
+
     const mode = opts.mode ?? "login";
     this.setAccountMode(mode);
-    this.setTab(mode === "linkEmail" ? "account" : (opts.tab ?? "account"));
+    this.setTab(this.areTabsLockedForMode(mode) ? "account" : (opts.tab ?? "account"));
 
     if (opts.prefillStatusError) {
       this.setFormStatus(opts.prefillStatusError, true);
@@ -322,7 +375,7 @@ export class AuthModalUI {
   }
 
   private setTab(tab: AuthModalTab): void {
-    const resolvedTab: AuthModalTab = this.accountMode === "linkEmail" ? "account" : tab;
+    const resolvedTab: AuthModalTab = this.areTabsLockedForMode() ? "account" : tab;
     this.activeTab = resolvedTab;
     const isAccount = resolvedTab === "account";
 
@@ -336,36 +389,67 @@ export class AuthModalUI {
     this.clearStatusBanner();
   }
 
+  private resolveSubmitButtonLabel(mode: AuthAccountMode = this.accountMode): string {
+    switch (mode) {
+      case "linkEmail":
+        return VI.auth.submitLinkEmail;
+      case "register":
+        return VI.auth.submitRegister;
+      case "forgot":
+        return VI.auth.submitForgot;
+      case "recovery":
+        return VI.auth.submitRecovery;
+      default:
+        return VI.auth.submitLogin;
+    }
+  }
+
   private setAccountMode(mode: AuthAccountMode): void {
     this.accountMode = mode;
     this.clearAllErrors();
 
     const isLogin = mode === "login";
+    const isRegister = mode === "register";
     const isLink = mode === "linkEmail";
+    const isForgot = mode === "forgot";
+    const isRecovery = mode === "recovery";
+    const tabsLocked = this.areTabsLockedForMode(mode);
 
-    this.tabsEl.classList.toggle("hidden", isLink);
-    this.linkNoteEl.classList.toggle("hidden", !isLink);
+    this.tabsEl.classList.toggle("hidden", tabsLocked);
+    this.linkNoteEl.classList.toggle("hidden", !(isLink || isForgot || isRecovery));
+    if (isLink) {
+      this.linkNoteEl.textContent = VI.auth.linkEmailHint;
+    } else if (isForgot) {
+      this.linkNoteEl.textContent = VI.auth.forgotHint;
+    } else if (isRecovery) {
+      this.linkNoteEl.textContent = VI.auth.recoveryHint;
+    }
 
-    this.emailGroupEl.classList.toggle("hidden", isLogin);
-    this.usernameGroupEl.classList.toggle("hidden", isLogin);
-    this.identifierGroupEl.classList.toggle("hidden", !isLogin);
-    this.strengthWrapEl.classList.toggle("hidden", isLogin);
-    this.switchModeBtn.classList.toggle("hidden", isLink);
+    this.emailGroupEl.classList.toggle("hidden", !(isRegister || isLink));
+    this.usernameGroupEl.classList.toggle("hidden", !(isRegister || isLink));
+    this.identifierGroupEl.classList.toggle("hidden", !(isLogin || isForgot));
+    this.passwordGroupEl?.classList.toggle("hidden", isForgot);
+    this.strengthWrapEl.classList.toggle("hidden", !(isRegister || isLink || isRecovery));
+    this.switchModeBtn.classList.toggle("hidden", isLink || isRecovery);
 
     this.passwordInput.autocomplete = isLogin ? "current-password" : "new-password";
 
     if (isLink) {
       this.titleEl.textContent = VI.auth.titleLinkEmail;
-      this.submitBtn.textContent = VI.auth.submitLinkEmail;
-    } else if (mode === "register") {
+    } else if (isForgot) {
+      this.titleEl.textContent = VI.auth.titleForgot;
+      this.switchModeBtn.textContent = VI.auth.backToLogin;
+    } else if (isRecovery) {
+      this.titleEl.textContent = VI.auth.titleRecovery;
+    } else if (isRegister) {
       this.titleEl.textContent = `${VI.auth.titleAccount} · ${VI.auth.modeRegister}`;
-      this.submitBtn.textContent = VI.auth.submitRegister;
       this.switchModeBtn.textContent = VI.auth.switchToLogin;
     } else {
       this.titleEl.textContent = `${VI.auth.titleAccount} · ${VI.auth.modeLogin}`;
-      this.submitBtn.textContent = VI.auth.submitLogin;
       this.switchModeBtn.textContent = VI.auth.switchToRegister;
     }
+    this.submitBtn.textContent = this.resolveSubmitButtonLabel(mode);
+    this.refreshServerWarning();
     this.updatePasswordStrength();
   }
 
@@ -374,8 +458,12 @@ export class AuthModalUI {
       this.guestSubmitBtn.focus();
       return;
     }
-    if (this.accountMode === "login") {
+    if (this.accountMode === "login" || this.accountMode === "forgot") {
       this.identifierInput.focus();
+      return;
+    }
+    if (this.accountMode === "recovery") {
+      this.passwordInput.focus();
       return;
     }
     this.emailInput.focus();
@@ -390,7 +478,7 @@ export class AuthModalUI {
   }
 
   private updatePasswordStrength(): void {
-    if (this.accountMode === "login") return;
+    if (this.accountMode === "login" || this.accountMode === "forgot") return;
     const val = this.passwordInput.value;
     const strength = val ? getPasswordStrength(val) : 0;
     for (let i = 0; i < this.strengthSegs.length; i++) {
@@ -469,14 +557,15 @@ export class AuthModalUI {
 
   private clearStatusBanner(): void {
     this.formStatusEl.textContent = "";
-    this.formStatusEl.classList.remove("error");
+    this.formStatusEl.classList.remove("error", "success");
     this.guestStatusEl.textContent = "";
     this.guestStatusEl.classList.remove("error");
   }
 
-  private setFormStatus(message: string, isError: boolean): void {
+  private setFormStatus(message: string, isError: boolean, isSuccess = false): void {
     this.formStatusEl.textContent = message;
     this.formStatusEl.classList.toggle("error", isError);
+    this.formStatusEl.classList.toggle("success", !isError && isSuccess);
   }
 
   private setGuestStatus(message: string, isError: boolean): void {
@@ -497,12 +586,7 @@ export class AuthModalUI {
       this.submitBtn.textContent = VI.auth.submitting;
       this.guestSubmitBtn.textContent = VI.auth.submitting;
     } else {
-      this.submitBtn.textContent =
-        this.accountMode === "linkEmail"
-          ? VI.auth.submitLinkEmail
-          : this.accountMode === "register"
-            ? VI.auth.submitRegister
-            : VI.auth.submitLogin;
+      this.submitBtn.textContent = this.resolveSubmitButtonLabel();
       this.guestSubmitBtn.textContent = VI.auth.submitGuest;
     }
   }
@@ -586,6 +670,20 @@ export class AuthModalUI {
         else this.passwordInput.focus();
         return;
       }
+    } else if (this.accountMode === "forgot") {
+      const idOk = this.validateIdentifierField();
+      if (!idOk) {
+        sfx.playUiError();
+        this.identifierInput.focus();
+        return;
+      }
+    } else if (this.accountMode === "recovery") {
+      const passOk = this.validatePasswordField(true);
+      if (!passOk) {
+        sfx.playUiError();
+        this.passwordInput.focus();
+        return;
+      }
     } else {
       const emailOk = this.validateEmailField(true);
       const userOk = this.validateUsernameField(true);
@@ -603,6 +701,39 @@ export class AuthModalUI {
     const mode = this.accountMode;
     try {
       const api = this.deps.getAuthApi();
+
+      if (mode === "forgot") {
+        if (!api.requestPasswordReset) {
+          sfx.playUiError();
+          this.setFormStatus(VI.auth.forgotUnsupported, true);
+          return;
+        }
+        await api.requestPasswordReset(this.identifierInput.value.trim());
+        sfx.playUiConfirm();
+        this.setFormStatus(VI.auth.forgotSuccess, false, true);
+        return;
+      }
+
+      if (mode === "recovery") {
+        if (!api.completePasswordReset) {
+          sfx.playUiError();
+          this.setFormStatus(VI.auth.forgotUnsupported, true);
+          return;
+        }
+        const recovered = await api.completePasswordReset(this.passwordInput.value);
+        this.passwordInput.value = "";
+        sfx.playUiConfirm();
+        if (recovered) {
+          this.deps.sessionStore.setSession(recovered);
+          this.close(false);
+          await this.deps.onAuthenticated(recovered, { mode });
+        } else {
+          this.setAccountMode("login");
+          this.setFormStatus(VI.auth.recoverySuccess, false, true);
+        }
+        return;
+      }
+
       let session: AuthSession;
       if (mode === "register") {
         session = await api.register(

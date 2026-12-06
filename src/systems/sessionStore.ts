@@ -1,10 +1,11 @@
-import type { AuthSession } from "../net/authApi";
+import type { AuthSession, ServerInfo } from "../net/authApi";
 import { LOCAL_OFFLINE_SERVER_ID, getDefaultServers } from "../data/servers";
 import { VI } from "../i18n/vi";
 
 const SESSION_STORAGE_KEY = "pixtel_onboarding_session_v1";
 const DEVICE_ID_STORAGE_KEY = "pixtel_device_uuid_v1";
 const SERVER_STORAGE_KEY = "pixtel_selected_server_v1";
+const SERVER_EXPLICIT_KEY = "pixtel_selected_server_explicit_v1";
 const PENDING_ROOM_KEY = "pixtel_pending_coop_room_v1";
 const AUTH_SYNC_CHANNEL = "pixtel_auth_sync_v1";
 
@@ -54,6 +55,7 @@ export interface SessionStoreOptions {
   clock?: () => number;
   enableCrossTabSync?: boolean;
   refreshHandler?: () => Promise<AuthSession | null>;
+  defaultServers?: readonly ServerInfo[];
 }
 
 export class SessionStore {
@@ -61,6 +63,7 @@ export class SessionStore {
   private readonly tabStore: StorageLike;
   private readonly fallbackStore = new MemoryStorage();
   private readonly clock: () => number;
+  private readonly defaultServers: readonly ServerInfo[];
   private storageFailed = false;
   private cachedSession: AuthSession | null = null;
   private cachedDeviceId = "";
@@ -76,6 +79,7 @@ export class SessionStore {
 
   constructor(opts: SessionStoreOptions = {}) {
     this.clock = opts.clock ?? (() => Date.now());
+    this.defaultServers = opts.defaultServers ?? getDefaultServers();
     this.refreshHandler = opts.refreshHandler;
 
     let ls: StorageLike | null = opts.localStore ?? null;
@@ -208,8 +212,28 @@ export class SessionStore {
   }
 
   private readSelectedServerFromStorage(): string {
-    const raw = this.safeGet(this.primaryStore, SERVER_STORAGE_KEY);
-    return raw && raw.trim() ? raw.trim() : getDefaultServers()[0]?.id ?? LOCAL_OFFLINE_SERVER_ID;
+    const defaultOnline = this.defaultServers.find((s) => s.kind === "online");
+    const fallbackId = this.defaultServers[0]?.id ?? LOCAL_OFFLINE_SERVER_ID;
+    const raw = this.safeGet(this.primaryStore, SERVER_STORAGE_KEY)?.trim() ?? "";
+    const explicit = this.safeGet(this.primaryStore, SERVER_EXPLICIT_KEY) === "1";
+
+    if (!raw) {
+      return fallbackId;
+    }
+
+    if (raw === LOCAL_OFFLINE_SERVER_ID && !explicit && defaultOnline) {
+      const hasActiveLocalSession = Boolean(
+        this.cachedSession &&
+          this.cachedSession.token.startsWith("loc_") &&
+          this.cachedSession.expiresAt > this.clock()
+      );
+      if (!hasActiveLocalSession) {
+        this.safeSet(this.primaryStore, SERVER_STORAGE_KEY, defaultOnline.id);
+        return defaultOnline.id;
+      }
+    }
+
+    return raw;
   }
 
   private readOrCreateDeviceId(): string {
@@ -234,13 +258,16 @@ export class SessionStore {
   }
 
   getSelectedServerId(): string {
-    return this.cachedServerId || LOCAL_OFFLINE_SERVER_ID;
+    return this.cachedServerId || this.defaultServers[0]?.id || LOCAL_OFFLINE_SERVER_ID;
   }
 
-  setSelectedServerId(serverId: string): void {
-    const next = serverId.trim() || LOCAL_OFFLINE_SERVER_ID;
+  setSelectedServerId(serverId: string, opts?: { explicit?: boolean }): void {
+    const next = serverId.trim() || this.defaultServers[0]?.id || LOCAL_OFFLINE_SERVER_ID;
     this.cachedServerId = next;
     this.safeSet(this.primaryStore, SERVER_STORAGE_KEY, next);
+    if (opts?.explicit !== false) {
+      this.safeSet(this.primaryStore, SERVER_EXPLICIT_KEY, "1");
+    }
   }
 
   setPendingRoomInvite(code: string): void {
