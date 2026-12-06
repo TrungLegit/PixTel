@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-06T11:30:48.775458+00:00*
+*Generated: 2026-12-06T11:40:00.318050+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -13,7 +13,7 @@
 
 ## Central Nodes
 - `file:src/game.ts` (file, 136 links): Added 'hero_profile' to ModalId union for HUD avatar Character Profile modal.
-- `file:DEV_LOG.md` (file, 60 links): Added PIXTEL v4.3.5 log entry for streamlined Pause modal, HUD avatar Character Profile modal, and NPC Shop rename flow.
+- `file:DEV_LOG.md` (file, 60 links): Updated PIXTEL v4.3.5 log entry with #modal-rename-char .ob-name-box CSS overlap fix.
 - `file:src/main.ts` (file, 48 links): Removed 6 clutter Pause menu buttons, wired HeroProfileModalUI + universal fallback RenameModalUI, and refreshed profile on rename/guild changes.
 - `file:src/ui/HUD.ts` (file, 45 links): Wired clickable/keyboard-accessible .hud-avatar-frame to toggle hero_profile modal and guarded mobile stats drawer toggle.
 - `file:src/data/items.ts` (file, 43 links): Renamed rename_ticket display name and passive hint to 'The Doi Ten' referencing avatar pencil trigger and Mira shop.

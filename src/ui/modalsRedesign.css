@@ -4140,3 +4140,64 @@ body #modal-world-map .map-catalog-row {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================================
+   RENAME CHARACTER MODAL (#modal-rename-char — Prevent .ob-name-box Overlap)
+   ========================================================================= */
+#modal-rename-char .modal-box.ob-modal-box {
+  width: min(440px, 94vw);
+  max-width: min(440px, 94vw);
+  max-height: min(90dvh, 520px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#modal-rename-char .ob-confirm-copy {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #dbe4ff;
+}
+
+#modal-rename-char .ob-name-box {
+  position: static;
+  left: auto;
+  right: auto;
+  top: auto;
+  padding: 10px 12px;
+  background: #100e1d;
+  border: 2px solid #444f7c;
+  gap: 8px;
+}
+
+#modal-rename-char .ob-name-input {
+  min-height: 40px;
+  height: 40px;
+  padding: 6px 10px;
+  font-size: 16px;
+}
+
+#modal-rename-char .ob-char-counter {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #a9b5d9;
+  white-space: nowrap;
+  padding-left: 6px;
+}
+
+#modal-rename-char .ob-name-status {
+  font-size: 12px;
+  min-height: 18px;
+  color: #b8c2df;
+}
+
+#modal-rename-char .ob-name-status.valid {
+  color: #44ee88;
+}
+
+#modal-rename-char .ob-name-status.error {
+  color: #ff6682;
+}
