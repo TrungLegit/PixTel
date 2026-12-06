@@ -3,11 +3,11 @@
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-06",
   "latestVersion": "PIXTEL v4.3.4",
-  "totalEntries": 120,
+  "totalEntries": 121,
   "versions": [
     {
       "versionGroup": "v4.3",
-      "count": 6,
+      "count": 7,
       "latestDate": "2026-12-06"
     },
     {
@@ -112,6 +112,39 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-06-sua-vong-lap-308-tai-admin-trong-worker-js-t",
+      "rawTimestamp": "2026-12-06 17:58",
+      "date": "2026-12-06",
+      "time": "17:58",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Sửa Vòng Lặp `308` Tại `/admin` Trong `_worker.js` Trên Cloudflare Pages",
+      "commitOrBranch": "`main` (nối tiếp `a1263be`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.3.4` — Hotfix Edge Routing (`/admin`)",
+      "version": "PIXTEL v4.3.4",
+      "versionGroup": "v4.3",
+      "highlights": [
+        "Giữ `mapPathToUpstream()` (`/admin` → `/admin.html`) riêng cho nhánh auto-sync GitHub Pages và khôi phục `localUrl.pathname = normalizedPath` trước `env.ASSETS.fetch(...)` trong `public/_worker.js`, tránh Pretty URLs của Cloudflare Pages chuyển hướng vòng lặp `/admin.html` → `308 /admin`."
+      ],
+      "bullets": [
+        {
+          "text": "Giữ `mapPathToUpstream()` (`/admin` → `/admin.html`) riêng cho nhánh auto-sync GitHub Pages và khôi phục `localUrl.pathname = normalizedPath` trước `env.ASSETS.fetch(...)` trong `public/_worker.js`, tránh Pretty URLs của Cloudflare Pages chuyển hướng vòng lặp `/admin.html` → `308 /admin`.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "public/_worker.js",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        ".brain/"
+      ],
+      "filesText": "`public/_worker.js`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/`.",
+      "verified": "Chạy lại `build:wiki`, `brain lint`, `check-secrets --strict`, `npm test` và kiểm tra HTTP `/admin` → `200`, `/admin.html` → `308 → /admin → 200` trên `pixtel.pages.dev`.",
+      "handoff": "Không có.",
+      "nextSteps": ""
+    },
     {
       "id": "2026-12-06-sua-cong-dang-nhap-gamemaster-admin-admin-tr",
       "rawTimestamp": "2026-12-06 17:42",

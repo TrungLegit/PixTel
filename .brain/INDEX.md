@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-06T10:46:17.358361+00:00*
+*Generated: 2026-12-06T10:55:22.857040+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -13,7 +13,7 @@
 
 ## Central Nodes
 - `file:src/game.ts` (file, 136 links): Merged v4.3.1 crash resilience with DungeonRunController, Kho Ga Shisa claim, un-split carry rewards, BUG-V41-01/04 fixes, and switchClassInTown auto-reequip.
-- `file:DEV_LOG.md` (file, 59 links): Added PIXTEL v4.3.4 entry documenting Cloud Admin Portal Auth Fix on pixtel-api v8 (201 items).
+- `file:DEV_LOG.md` (file, 60 links): Added 17:58 hotfix note for _worker.js /admin Pretty-URL 308 redirect loop fix.
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
 - `decision:20261205080004-onboarding-16bit-architecture` (decision, 24 links): Implemented Onboarding behind ONBOARDING_ENABLED flag (?onboarding=0 fallback), with shared validators decoupled from src/data chunks (nameBank & servers free of cross-chunk runtime imports), scrypt/PBKDF2 dual Local/Remote AuthApi, Save V2->V3 character locking + corrupt backup 
@@ -31,6 +31,9 @@
 - **UI Overhaul Matching 7 Carved-Bronze Reference Mockups** (`decision:20261205124306-ui-overhaul-matching-7`): Restyled all 7 UI screens (ClassSelect, HUD, Inventory/Tooltip, Quest/Dialogue, WorldMap, Login, Loading) in carved-bronze 16-bit aesthetic matching docs/ui-reference/ with zero logic/data/test edits.
 
 ## Stale Files (Need Re-reading)
+- `file:.brain/INDEX.md` (.brain/INDEX.md)
+- `file:.brain/edges.jsonl` (.brain/edges.jsonl)
+- `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
 - `file:.agents/skills/codixel/LICENSE` (.agents/skills/codixel/LICENSE)
 - `file:.agents/skills/codixel/SKILL.md` (.agents/skills/codixel/SKILL.md)
 - `file:.agents/skills/codixel/core/pixel.js` (.agents/skills/codixel/core/pixel.js)
@@ -57,4 +60,3 @@
 - `file:.agents/skills/spritecook-generate-sprites/references/character-workflows.md` (.agents/skills/spritecook-generate-sprites/references/character-workflows.md)
 - `file:.agents/skills/spritecook-generate-tilesets/SKILL.md` (.agents/skills/spritecook-generate-tilesets/SKILL.md)
 - `file:.agents/skills/spritecook-polish-sprites/.gitignore` (.agents/skills/spritecook-polish-sprites/.gitignore)
-- `file:.agents/skills/spritecook-polish-sprites/SKILL.md` (.agents/skills/spritecook-polish-sprites/SKILL.md)

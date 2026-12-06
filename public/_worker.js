@@ -133,7 +133,7 @@ export default {
     }
 
     const localUrl = new URL(request.url);
-    localUrl.pathname = mapPathToUpstream(normalizedPath);
+    localUrl.pathname = normalizedPath;
     let res = await env.ASSETS.fetch(new Request(localUrl.toString(), request));
     if (res.status === 404 && !normalizedPath.includes(".")) {
       res = await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin)));

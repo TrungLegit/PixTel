@@ -138,6 +138,15 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-06 17:58] — Antigravity — Sửa Vòng Lặp `308` Tại `/admin` Trong `_worker.js` Trên Cloudflare Pages
+- **Commit / Branch:** `main` (nối tiếp `a1263be`)
+- **Giai đoạn / Version:** `PIXTEL v4.3.4` — Hotfix Edge Routing (`/admin`)
+- **Đã làm:** Giữ `mapPathToUpstream()` (`/admin` → `/admin.html`) riêng cho nhánh auto-sync GitHub Pages và khôi phục `localUrl.pathname = normalizedPath` trước `env.ASSETS.fetch(...)` trong `public/_worker.js`, tránh Pretty URLs của Cloudflare Pages chuyển hướng vòng lặp `/admin.html` → `308 /admin`.
+- **File chính đã sửa / thêm:** `public/_worker.js`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/`.
+- **Kiểm tra:** Chạy lại `build:wiki`, `brain lint`, `check-secrets --strict`, `npm test` và kiểm tra HTTP `/admin` → `200`, `/admin.html` → `308 → /admin → 200` trên `pixtel.pages.dev`.
+- **Lưu ý / Handoff:** Không có.
+- **Bước tiếp theo:** Nghiệm thu Playwright trực tiếp `/admin` + 6 tab Dashboard trên `https://pixtel.pages.dev/admin`.
+
 ### [2026-12-06 17:42] — Antigravity — Sửa Cổng Đăng Nhập GameMaster Admin (`/admin`) Trực Tiếp Trên Cloud (`pixtel-api` v8 · 201 Vật Phẩm)
 - **Commit / Branch:** `main` (nối tiếp `6ade84e`, đồng bộ GitHub Pages + Cloudflare Pages `pixtel.pages.dev`)
 - **Giai đoạn / Version:** `PIXTEL v4.3.4` — Cloud-Native GameMaster Admin Auth & Operations
