@@ -1,4 +1,6 @@
+import { ENEMIES } from "../data/enemies";
 import { ITEMS } from "../data/items";
+import { MAP_CATALOG } from "../data/maps";
 import type {
   InfusableElement,
   ItemDef,
@@ -247,6 +249,164 @@ function pointToSegmentDist(
   return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
+export interface WalkabilityCheck {
+  isBlocked: (wx: number, wy: number, radius?: number) => boolean;
+  isInSafeTown?: (wx: number, wy: number) => boolean;
+}
+
+/**
+ * Returns every critical relative coordinate + clearance radius occupied by a Co-op activity
+ * so walls, trees, cliffs, lakes, or safe-town overlaps are detected before spawning (BUG-V41-04).
+ */
+export function getCoopActivityFootprintOffsets(
+  kind: CoopActivityKind,
+  partySizeRaw = 1
+): ReadonlyArray<{ dx: number; dy: number; r: number }> {
+  const partySize = Math.max(1, Math.min(4, Math.floor(partySizeRaw || 1)));
+  const pts: { dx: number; dy: number; r: number }[] = [{ dx: 0, dy: 0, r: 14 }];
+
+  if (kind === "elemental_pads") {
+    const padCount = Math.max(2, partySize);
+    const radiusRing = 64 + padCount * 8;
+    for (let i = 0; i < padCount; i++) {
+      const ang = (i / padCount) * Math.PI * 2 - Math.PI / 2;
+      pts.push({
+        dx: Math.round(Math.cos(ang) * radiusRing),
+        dy: Math.round(Math.sin(ang) * radiusRing),
+        r: 20,
+      });
+    }
+    return pts;
+  }
+
+  if (kind === "logic_circuit") {
+    const runeCount = Math.min(6, partySize + 2);
+    const ringR = 76;
+    for (let i = 0; i < runeCount; i++) {
+      const ang = (i / runeCount) * Math.PI * 2 - Math.PI / 2;
+      pts.push({
+        dx: Math.round(Math.cos(ang) * ringR),
+        dy: Math.round(Math.sin(ang) * ringR),
+        r: 18,
+      });
+    }
+    return pts;
+  }
+
+  if (kind === "pattern_puzzle") {
+    const spacing = 42;
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 3; col++) {
+        pts.push({
+          dx: (col - 1) * spacing,
+          dy: 18 + (row - 1) * spacing,
+          r: 15,
+        });
+      }
+    }
+    return pts;
+  }
+
+  if (kind === "obby_gauntlet") {
+    const laserCount = 2 + partySize;
+    for (let i = 0; i < laserCount; i++) {
+      const lx = 52 + i * 44;
+      pts.push({ dx: lx, dy: 0, r: 16 });
+      pts.push({ dx: lx, dy: -46, r: 12 });
+      pts.push({ dx: lx, dy: 46, r: 12 });
+    }
+    const relayCount = Math.max(1, partySize - 1);
+    for (let r = 0; r < relayCount; r++) {
+      pts.push({ dx: 50 + r * 72, dy: -78, r: 18 });
+    }
+    pts.push({ dx: 64 + laserCount * 44, dy: 0, r: 24 });
+    return pts;
+  }
+
+  if (kind === "hold_base") {
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      pts.push({
+        dx: Math.round(Math.cos(ang) * 68),
+        dy: Math.round(Math.sin(ang) * 68),
+        r: 16,
+      });
+    }
+    return pts;
+  }
+
+  // capture_flag
+  pts.push({ dx: -90, dy: 0, r: 24 });
+  pts.push({ dx: 0, dy: 0, r: 18 });
+  pts.push({ dx: 92, dy: 0, r: 16 });
+  pts.push({ dx: 185, dy: 0, r: 24 });
+  return pts;
+}
+
+export function isCoopActivityOriginWalkable(
+  kind: CoopActivityKind,
+  originX: number,
+  originY: number,
+  partySize: number,
+  world: WalkabilityCheck,
+  allowSafeTown = false
+): boolean {
+  const offsets = getCoopActivityFootprintOffsets(kind, partySize);
+  for (const pt of offsets) {
+    const wx = originX + pt.dx;
+    const wy = originY + pt.dy;
+    if (world.isBlocked(wx, wy, pt.r)) return false;
+    if (!allowSafeTown && world.isInSafeTown?.(wx, wy)) return false;
+  }
+  return true;
+}
+
+export function findSafeCoopActivityOrigin(
+  kind: CoopActivityKind,
+  preferredX: number,
+  preferredY: number,
+  partySize: number,
+  world: WalkabilityCheck,
+  allowSafeTown = false
+): { x: number; y: number } | null {
+  const startX = Math.round(preferredX);
+  const startY = Math.round(preferredY);
+  if (isCoopActivityOriginWalkable(kind, startX, startY, partySize, world, allowSafeTown)) {
+    return { x: startX, y: startY };
+  }
+  for (let radius = 24; radius <= 480; radius += 28) {
+    const steps = Math.max(12, Math.floor((radius * Math.PI * 2) / 36));
+    for (let s = 0; s < steps; s++) {
+      const ang = (s / steps) * Math.PI * 2;
+      const cx = Math.round(startX + Math.cos(ang) * radius);
+      const cy = Math.round(startY + Math.sin(ang) * radius);
+      if (isCoopActivityOriginWalkable(kind, cx, cy, partySize, world, allowSafeTown)) {
+        return { x: cx, y: cy };
+      }
+    }
+  }
+  return null;
+}
+
+export function getCoopWaveSpawnConfig(
+  mapId: MapId,
+  overrideMinLevel?: number
+): { pool: string[]; targetLevel: number } {
+  const mapDef = MAP_CATALOG[mapId];
+  const rawIds = mapDef?.enemyIds?.filter((id) => {
+    const edef = ENEMIES[id];
+    return Boolean(edef && !edef.isBoss && !edef.isWorldBoss);
+  });
+  const pool =
+    rawIds && rawIds.length > 0
+      ? rawIds
+      : ["null_slime", "static_wisp", "thorn_crawler"];
+  const minLv = overrideMinLevel ?? mapDef?.enemyLevelRange?.[0] ?? mapDef?.recommendedLevel ?? 1;
+  const maxLv = Math.max(minLv, mapDef?.enemyLevelRange?.[1] ?? minLv);
+  const targetLevel = Math.max(1, Math.round((minLv + maxLv) / 2));
+  return { pool, targetLevel };
+}
+
 /**
  * Host-authoritative Party-Scaled Co-op Mechanics Engine.
  * Dynamically adapts pad counts, puzzle targets, relay switches, core HP, and capture quotas
@@ -269,9 +429,24 @@ export class CoopActivitySystem {
     mapId: MapId,
     originX: number,
     originY: number,
-    partySizeRaw: number
+    partySizeRaw: number,
+    walkability?: WalkabilityCheck
   ): CoopActivityStateSnapshot {
     const partySize = Math.max(1, Math.min(4, Math.floor(partySizeRaw || 1)));
+    if (walkability) {
+      const safe = findSafeCoopActivityOrigin(
+        kind,
+        originX,
+        originY,
+        partySize,
+        walkability,
+        false
+      );
+      if (safe) {
+        originX = safe.x;
+        originY = safe.y;
+      }
+    }
     this.holdAccumSec = 0;
     this.soloPadLocks.clear();
     this.elapsedSec = 0;

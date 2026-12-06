@@ -307,7 +307,7 @@ function bootstrap() {
     },
   });
 
-  homeScreen = new HomeScreenUI(game);
+  homeScreen = new HomeScreenUI(game, { onboardingManaged: onboardingActive });
   chatPanel = new ChatPanelUI(game);
   chatPanel.refreshConnection();
   classSelect = new ClassSelectUI(game);

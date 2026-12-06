@@ -1287,6 +1287,14 @@
             "chance": 0.08
           },
           {
+            "itemId": "exp_wpn_neon_kukri",
+            "chance": 0.065
+          },
+          {
+            "itemId": "exp_wpn_cryo_scattergun",
+            "chance": 0.065
+          },
+          {
             "itemId": "hlm_meadow_crest",
             "chance": 0.1
           },
@@ -1343,6 +1351,22 @@
           {
             "itemId": "wpn_meadow_wand",
             "chance": 0.18
+          },
+          {
+            "itemId": "exp_wpn_glacier_halberd",
+            "chance": 0.14
+          },
+          {
+            "itemId": "exp_wpn_prismatic_scepter",
+            "chance": 0.12
+          },
+          {
+            "itemId": "exp_wpn_neon_kukri",
+            "chance": 0.12
+          },
+          {
+            "itemId": "exp_wpn_cryo_scattergun",
+            "chance": 0.12
           },
           {
             "itemId": "wp_vanguard_chipped",
@@ -1438,6 +1462,16 @@
             "enhanceLevel": 0
           },
           {
+            "itemId": "exp_wpn_glacier_halberd",
+            "chance": 0.3,
+            "enhanceLevel": 0
+          },
+          {
+            "itemId": "exp_wpn_prismatic_scepter",
+            "chance": 0.3,
+            "enhanceLevel": 0
+          },
+          {
             "itemId": "hm_moss_hood",
             "chance": 0.45,
             "enhanceLevel": 0
@@ -1497,6 +1531,10 @@
           {
             "itemId": "bts_meadow_strider",
             "chance": 0.09
+          },
+          {
+            "itemId": "exp_wpn_prismatic_scepter",
+            "chance": 0.065
           },
           {
             "itemId": "key_season_spring",
@@ -1611,6 +1649,10 @@
           {
             "itemId": "bts_meadow_strider",
             "chance": 0.09
+          },
+          {
+            "itemId": "exp_wpn_prismatic_scepter",
+            "chance": 0.065
           },
           {
             "itemId": "key_season_spring",
@@ -1771,6 +1813,16 @@
             "enhanceLevel": 1
           },
           {
+            "itemId": "exp_wpn_neon_kukri",
+            "chance": 0.3,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_cryo_scattergun",
+            "chance": 0.3,
+            "enhanceLevel": 1
+          },
+          {
             "itemId": "cs_mirage_vial",
             "chance": 0.35
           }
@@ -1811,6 +1863,14 @@
           {
             "itemId": "wpn_quartz_reaver",
             "chance": 0.09
+          },
+          {
+            "itemId": "exp_wpn_frostfang_edge",
+            "chance": 0.07
+          },
+          {
+            "itemId": "bts_ranger_striders",
+            "chance": 0.08
           },
           {
             "itemId": "key_season_winter",
@@ -1911,6 +1971,14 @@
             "chance": 0.09
           },
           {
+            "itemId": "exp_wpn_amber_railcarbine",
+            "chance": 0.07
+          },
+          {
+            "itemId": "chp_quiver_feather",
+            "chance": 0.07
+          },
+          {
             "itemId": "acc_amulet_wind",
             "chance": 0.08
           },
@@ -1965,6 +2033,22 @@
           {
             "itemId": "wpn_quartz_reaver",
             "chance": 0.18
+          },
+          {
+            "itemId": "exp_wpn_crimson_claymore",
+            "chance": 0.14
+          },
+          {
+            "itemId": "exp_wpn_frostweaver_rod",
+            "chance": 0.14
+          },
+          {
+            "itemId": "exp_wpn_frostfang_edge",
+            "chance": 0.12
+          },
+          {
+            "itemId": "exp_wpn_amber_railcarbine",
+            "chance": 0.12
           },
           {
             "itemId": "rng_quartz_eye",
@@ -2123,6 +2207,21 @@
             "itemId": "wpn_chroma_scepter",
             "chance": 0.35,
             "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_crimson_claymore",
+            "chance": 0.32,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_frostweaver_rod",
+            "chance": 0.32,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "bts_ranger_striders",
+            "chance": 0.35,
+            "enhanceLevel": 1
           }
         ]
       },
@@ -2199,6 +2298,22 @@
           {
             "itemId": "exo_chroma_gale_bow",
             "chance": 0.025
+          },
+          {
+            "itemId": "exp_wpn_crimson_claymore",
+            "chance": 0.08
+          },
+          {
+            "itemId": "exp_wpn_frostweaver_rod",
+            "chance": 0.08
+          },
+          {
+            "itemId": "bts_ranger_striders",
+            "chance": 0.09
+          },
+          {
+            "itemId": "chp_quiver_feather",
+            "chance": 0.09
           }
         ]
       }
@@ -2291,6 +2406,14 @@
             "chance": 0.09
           },
           {
+            "itemId": "exp_wpn_frostfang_edge",
+            "chance": 0.07
+          },
+          {
+            "itemId": "bts_ranger_striders",
+            "chance": 0.08
+          },
+          {
             "itemId": "key_season_winter",
             "chance": 0.055
           },
@@ -2335,6 +2458,14 @@
           {
             "itemId": "wpn_pulse_carbine",
             "chance": 0.09
+          },
+          {
+            "itemId": "exp_wpn_amber_railcarbine",
+            "chance": 0.07
+          },
+          {
+            "itemId": "chp_quiver_feather",
+            "chance": 0.07
           },
           {
             "itemId": "acc_amulet_wind",
@@ -2486,6 +2617,21 @@
             "itemId": "wpn_pulse_carbine",
             "chance": 0.3,
             "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_frostfang_edge",
+            "chance": 0.28,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_amber_railcarbine",
+            "chance": 0.28,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "chp_quiver_feather",
+            "chance": 0.34,
+            "enhanceLevel": 1
           }
         ]
       }
@@ -2527,6 +2673,14 @@
           },
           {
             "itemId": "wpn_thermal_repeater",
+            "chance": 0.06
+          },
+          {
+            "itemId": "hlm_deadeye_monocle",
+            "chance": 0.06
+          },
+          {
+            "itemId": "arm_galeforce_brigandine",
             "chance": 0.06
           },
           {
@@ -2584,6 +2738,14 @@
           {
             "itemId": "wpn_magma_fangs",
             "chance": 0.07
+          },
+          {
+            "itemId": "exp_wpn_verdant_tome_staff",
+            "chance": 0.06
+          },
+          {
+            "itemId": "exp_wpn_amber_mantis_claws",
+            "chance": 0.06
           },
           {
             "itemId": "key_season_summer",
@@ -2663,6 +2825,36 @@
           {
             "itemId": "wpn_thermal_repeater",
             "chance": 0.14,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_aegis_waraxe",
+            "chance": 0.13,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_verdant_tome_staff",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_amber_mantis_claws",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_voltaic_arc_cannon",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "hlm_deadeye_monocle",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "arm_galeforce_brigandine",
+            "chance": 0.12,
             "enhanceLevel": 1
           },
           {
@@ -2872,6 +3064,36 @@
             "itemId": "wpn_thermal_repeater",
             "chance": 0.4,
             "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_aegis_waraxe",
+            "chance": 0.35,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_verdant_tome_staff",
+            "chance": 0.35,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_amber_mantis_claws",
+            "chance": 0.35,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_voltaic_arc_cannon",
+            "chance": 0.35,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "hlm_deadeye_monocle",
+            "chance": 0.38,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "arm_galeforce_brigandine",
+            "chance": 0.38,
+            "enhanceLevel": 2
           }
         ]
       },
@@ -2954,6 +3176,22 @@
           {
             "itemId": "b1_arm_crimson_ward",
             "chance": 0.035
+          },
+          {
+            "itemId": "exp_wpn_aegis_waraxe",
+            "chance": 0.08
+          },
+          {
+            "itemId": "exp_wpn_voltaic_arc_cannon",
+            "chance": 0.08
+          },
+          {
+            "itemId": "hlm_deadeye_monocle",
+            "chance": 0.08
+          },
+          {
+            "itemId": "arm_galeforce_brigandine",
+            "chance": 0.08
           }
         ]
       }
@@ -3014,6 +3252,18 @@
           {
             "itemId": "wpn_singularity_cannon",
             "chance": 0.04
+          },
+          {
+            "itemId": "exp_wpn_solaris_lance",
+            "chance": 0.038
+          },
+          {
+            "itemId": "exp_wpn_orbital_pulse_launcher",
+            "chance": 0.038
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.045
           },
           {
             "itemId": "key_season_eclipse",
@@ -3080,6 +3330,18 @@
           {
             "itemId": "wpn_quantum_blades",
             "chance": 0.04
+          },
+          {
+            "itemId": "exp_wpn_astral_monolith_staff",
+            "chance": 0.038
+          },
+          {
+            "itemId": "exp_wpn_eclipse_twinblade",
+            "chance": 0.038
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.045
           },
           {
             "itemId": "key_season_eclipse",
@@ -3154,6 +3416,36 @@
           {
             "itemId": "wpn_singularity_cannon",
             "chance": 0.08,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_solaris_lance",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_astral_monolith_staff",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_eclipse_twinblade",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_orbital_pulse_launcher",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.075,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.075,
             "enhanceLevel": 1
           },
           {
@@ -3298,6 +3590,26 @@
           {
             "itemId": "b1_wpn_chrono_disruptor",
             "chance": 0.06,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_solaris_lance",
+            "chance": 0.11,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_orbital_pulse_launcher",
+            "chance": 0.11,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.12,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.12,
             "enhanceLevel": 2
           }
         ]
@@ -3467,6 +3779,36 @@
             "itemId": "wpn_singularity_cannon",
             "chance": 0.45,
             "enhanceLevel": 3
+          },
+          {
+            "itemId": "exp_wpn_solaris_lance",
+            "chance": 0.38,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "exp_wpn_astral_monolith_staff",
+            "chance": 0.38,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "exp_wpn_eclipse_twinblade",
+            "chance": 0.38,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "exp_wpn_orbital_pulse_launcher",
+            "chance": 0.38,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.4,
+            "enhanceLevel": 3
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.4,
+            "enhanceLevel": 3
           }
         ]
       },
@@ -3597,6 +3939,26 @@
           {
             "itemId": "b1_arm_crimson_ward",
             "chance": 0.08
+          },
+          {
+            "itemId": "exp_wpn_astral_monolith_staff",
+            "chance": 0.12,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_eclipse_twinblade",
+            "chance": 0.12,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.12,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.12,
+            "enhanceLevel": 2
           }
         ]
       }
@@ -3638,6 +4000,14 @@
           },
           {
             "itemId": "wpn_thermal_repeater",
+            "chance": 0.06
+          },
+          {
+            "itemId": "hlm_deadeye_monocle",
+            "chance": 0.06
+          },
+          {
+            "itemId": "arm_galeforce_brigandine",
             "chance": 0.06
           },
           {
@@ -3695,6 +4065,14 @@
           {
             "itemId": "wpn_magma_fangs",
             "chance": 0.07
+          },
+          {
+            "itemId": "exp_wpn_verdant_tome_staff",
+            "chance": 0.06
+          },
+          {
+            "itemId": "exp_wpn_amber_mantis_claws",
+            "chance": 0.06
           },
           {
             "itemId": "key_season_summer",
@@ -3774,6 +4152,36 @@
           {
             "itemId": "wpn_thermal_repeater",
             "chance": 0.14,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_aegis_waraxe",
+            "chance": 0.13,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_verdant_tome_staff",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_amber_mantis_claws",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_voltaic_arc_cannon",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "hlm_deadeye_monocle",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "arm_galeforce_brigandine",
+            "chance": 0.12,
             "enhanceLevel": 1
           },
           {
@@ -3893,6 +4301,18 @@
             "chance": 0.04
           },
           {
+            "itemId": "exp_wpn_solaris_lance",
+            "chance": 0.038
+          },
+          {
+            "itemId": "exp_wpn_orbital_pulse_launcher",
+            "chance": 0.038
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.045
+          },
+          {
             "itemId": "key_season_eclipse",
             "chance": 0.06
           },
@@ -3965,6 +4385,36 @@
           {
             "itemId": "wpn_singularity_cannon",
             "chance": 0.08,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_solaris_lance",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_astral_monolith_staff",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_eclipse_twinblade",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_orbital_pulse_launcher",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.075,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.075,
             "enhanceLevel": 1
           },
           {
@@ -4110,6 +4560,26 @@
             "itemId": "b1_wpn_chrono_disruptor",
             "chance": 0.06,
             "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_solaris_lance",
+            "chance": 0.11,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_orbital_pulse_launcher",
+            "chance": 0.11,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.12,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.12,
+            "enhanceLevel": 2
           }
         ]
       },
@@ -4240,6 +4710,26 @@
           {
             "itemId": "b1_arm_crimson_ward",
             "chance": 0.08
+          },
+          {
+            "itemId": "exp_wpn_astral_monolith_staff",
+            "chance": 0.12,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_eclipse_twinblade",
+            "chance": 0.12,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.12,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.12,
+            "enhanceLevel": 2
           }
         ]
       },
@@ -4390,6 +4880,36 @@
             "itemId": "wpn_thermal_repeater",
             "chance": 0.4,
             "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_aegis_waraxe",
+            "chance": 0.35,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_verdant_tome_staff",
+            "chance": 0.35,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_amber_mantis_claws",
+            "chance": 0.35,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_voltaic_arc_cannon",
+            "chance": 0.35,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "hlm_deadeye_monocle",
+            "chance": 0.38,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "arm_galeforce_brigandine",
+            "chance": 0.38,
+            "enhanceLevel": 2
           }
         ]
       }
@@ -4450,6 +4970,18 @@
           {
             "itemId": "wpn_singularity_cannon",
             "chance": 0.04
+          },
+          {
+            "itemId": "exp_wpn_solaris_lance",
+            "chance": 0.038
+          },
+          {
+            "itemId": "exp_wpn_orbital_pulse_launcher",
+            "chance": 0.038
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.045
           },
           {
             "itemId": "key_season_eclipse",
@@ -4516,6 +5048,18 @@
           {
             "itemId": "wpn_quantum_blades",
             "chance": 0.04
+          },
+          {
+            "itemId": "exp_wpn_astral_monolith_staff",
+            "chance": 0.038
+          },
+          {
+            "itemId": "exp_wpn_eclipse_twinblade",
+            "chance": 0.038
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.045
           },
           {
             "itemId": "key_season_eclipse",
@@ -4590,6 +5134,36 @@
           {
             "itemId": "wpn_singularity_cannon",
             "chance": 0.08,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_solaris_lance",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_astral_monolith_staff",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_eclipse_twinblade",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_orbital_pulse_launcher",
+            "chance": 0.065,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.075,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.075,
             "enhanceLevel": 1
           },
           {
@@ -4734,6 +5308,26 @@
           {
             "itemId": "b1_wpn_chrono_disruptor",
             "chance": 0.06,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_solaris_lance",
+            "chance": 0.11,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_orbital_pulse_launcher",
+            "chance": 0.11,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.12,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.12,
             "enhanceLevel": 2
           }
         ]
@@ -4881,6 +5475,36 @@
             "enhanceLevel": 2
           },
           {
+            "itemId": "exp_wpn_solaris_lance",
+            "chance": 0.28,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_astral_monolith_staff",
+            "chance": 0.28,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_eclipse_twinblade",
+            "chance": 0.28,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "exp_wpn_orbital_pulse_launcher",
+            "chance": 0.28,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "bts_quickstep_greaves",
+            "chance": 0.3,
+            "enhanceLevel": 2
+          },
+          {
+            "itemId": "chp_piercing_sight",
+            "chance": 0.3,
+            "enhanceLevel": 2
+          },
+          {
             "itemId": "cs_fate_die",
             "chance": 0.4
           }
@@ -4924,6 +5548,14 @@
           },
           {
             "itemId": "wpn_thermal_repeater",
+            "chance": 0.06
+          },
+          {
+            "itemId": "hlm_deadeye_monocle",
+            "chance": 0.06
+          },
+          {
+            "itemId": "arm_galeforce_brigandine",
             "chance": 0.06
           },
           {
@@ -4981,6 +5613,14 @@
           {
             "itemId": "wpn_magma_fangs",
             "chance": 0.07
+          },
+          {
+            "itemId": "exp_wpn_verdant_tome_staff",
+            "chance": 0.06
+          },
+          {
+            "itemId": "exp_wpn_amber_mantis_claws",
+            "chance": 0.06
           },
           {
             "itemId": "key_season_summer",
@@ -5060,6 +5700,36 @@
           {
             "itemId": "wpn_thermal_repeater",
             "chance": 0.14,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_aegis_waraxe",
+            "chance": 0.13,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_verdant_tome_staff",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_amber_mantis_claws",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "exp_wpn_voltaic_arc_cannon",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "hlm_deadeye_monocle",
+            "chance": 0.12,
+            "enhanceLevel": 1
+          },
+          {
+            "itemId": "arm_galeforce_brigandine",
+            "chance": 0.12,
             "enhanceLevel": 1
           },
           {
@@ -5536,6 +6206,14 @@
                   "chance": 0.08
                 },
                 {
+                  "itemId": "exp_wpn_neon_kukri",
+                  "chance": 0.065
+                },
+                {
+                  "itemId": "exp_wpn_cryo_scattergun",
+                  "chance": 0.065
+                },
+                {
                   "itemId": "hlm_meadow_crest",
                   "chance": 0.1
                 },
@@ -5632,6 +6310,22 @@
                 {
                   "itemId": "wpn_meadow_wand",
                   "chance": 0.18
+                },
+                {
+                  "itemId": "exp_wpn_glacier_halberd",
+                  "chance": 0.14
+                },
+                {
+                  "itemId": "exp_wpn_prismatic_scepter",
+                  "chance": 0.12
+                },
+                {
+                  "itemId": "exp_wpn_neon_kukri",
+                  "chance": 0.12
+                },
+                {
+                  "itemId": "exp_wpn_cryo_scattergun",
+                  "chance": 0.12
                 },
                 {
                   "itemId": "wp_vanguard_chipped",
@@ -5740,6 +6434,10 @@
                 {
                   "itemId": "bts_meadow_strider",
                   "chance": 0.09
+                },
+                {
+                  "itemId": "exp_wpn_prismatic_scepter",
+                  "chance": 0.065
                 },
                 {
                   "itemId": "key_season_spring",
@@ -5872,6 +6570,16 @@
                 {
                   "itemId": "wpn_volt_blaster",
                   "chance": 0.35,
+                  "enhanceLevel": 0
+                },
+                {
+                  "itemId": "exp_wpn_glacier_halberd",
+                  "chance": 0.3,
+                  "enhanceLevel": 0
+                },
+                {
+                  "itemId": "exp_wpn_prismatic_scepter",
+                  "chance": 0.3,
                   "enhanceLevel": 0
                 },
                 {
@@ -6760,6 +7468,10 @@
                   "chance": 0.09
                 },
                 {
+                  "itemId": "exp_wpn_prismatic_scepter",
+                  "chance": 0.065
+                },
+                {
                   "itemId": "key_season_spring",
                   "chance": 0.06
                 },
@@ -7012,6 +7724,16 @@
                 {
                   "itemId": "wpn_volt_blaster",
                   "chance": 0.35,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_neon_kukri",
+                  "chance": 0.3,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_cryo_scattergun",
+                  "chance": 0.3,
                   "enhanceLevel": 1
                 },
                 {
@@ -7342,6 +8064,14 @@
                   "chance": 0.09
                 },
                 {
+                  "itemId": "exp_wpn_frostfang_edge",
+                  "chance": 0.07
+                },
+                {
+                  "itemId": "bts_ranger_striders",
+                  "chance": 0.08
+                },
+                {
                   "itemId": "key_season_winter",
                   "chance": 0.055
                 },
@@ -7528,6 +8258,14 @@
                   "chance": 0.09
                 },
                 {
+                  "itemId": "exp_wpn_amber_railcarbine",
+                  "chance": 0.07
+                },
+                {
+                  "itemId": "chp_quiver_feather",
+                  "chance": 0.07
+                },
+                {
                   "itemId": "acc_amulet_wind",
                   "chance": 0.08
                 },
@@ -7626,6 +8364,22 @@
                 {
                   "itemId": "wpn_quartz_reaver",
                   "chance": 0.18
+                },
+                {
+                  "itemId": "exp_wpn_crimson_claymore",
+                  "chance": 0.14
+                },
+                {
+                  "itemId": "exp_wpn_frostweaver_rod",
+                  "chance": 0.14
+                },
+                {
+                  "itemId": "exp_wpn_frostfang_edge",
+                  "chance": 0.12
+                },
+                {
+                  "itemId": "exp_wpn_amber_railcarbine",
+                  "chance": 0.12
                 },
                 {
                   "itemId": "rng_quartz_eye",
@@ -7786,6 +8540,22 @@
                 {
                   "itemId": "exo_chroma_gale_bow",
                   "chance": 0.025
+                },
+                {
+                  "itemId": "exp_wpn_crimson_claymore",
+                  "chance": 0.08
+                },
+                {
+                  "itemId": "exp_wpn_frostweaver_rod",
+                  "chance": 0.08
+                },
+                {
+                  "itemId": "bts_ranger_striders",
+                  "chance": 0.09
+                },
+                {
+                  "itemId": "chp_quiver_feather",
+                  "chance": 0.09
                 },
                 {
                   "itemId": "mat_elder_core",
@@ -7956,6 +8726,21 @@
                 },
                 {
                   "itemId": "wpn_chroma_scepter",
+                  "chance": 0.35,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_crimson_claymore",
+                  "chance": 0.32,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_frostweaver_rod",
+                  "chance": 0.32,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "bts_ranger_striders",
                   "chance": 0.35,
                   "enhanceLevel": 1
                 },
@@ -8786,6 +9571,14 @@
                   "chance": 0.09
                 },
                 {
+                  "itemId": "exp_wpn_frostfang_edge",
+                  "chance": 0.07
+                },
+                {
+                  "itemId": "bts_ranger_striders",
+                  "chance": 0.08
+                },
+                {
                   "itemId": "key_season_winter",
                   "chance": 0.055
                 },
@@ -8885,6 +9678,14 @@
                 {
                   "itemId": "wpn_pulse_carbine",
                   "chance": 0.09
+                },
+                {
+                  "itemId": "exp_wpn_amber_railcarbine",
+                  "chance": 0.07
+                },
+                {
+                  "itemId": "chp_quiver_feather",
+                  "chance": 0.07
                 },
                 {
                   "itemId": "acc_amulet_wind",
@@ -9088,6 +9889,21 @@
                 {
                   "itemId": "wpn_pulse_carbine",
                   "chance": 0.3,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_frostfang_edge",
+                  "chance": 0.28,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_amber_railcarbine",
+                  "chance": 0.28,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "chp_quiver_feather",
+                  "chance": 0.34,
                   "enhanceLevel": 1
                 },
                 {
@@ -9423,6 +10239,14 @@
                   "chance": 0.06
                 },
                 {
+                  "itemId": "hlm_deadeye_monocle",
+                  "chance": 0.06
+                },
+                {
+                  "itemId": "arm_galeforce_brigandine",
+                  "chance": 0.06
+                },
+                {
                   "itemId": "key_season_summer",
                   "chance": 0.055
                 },
@@ -9519,6 +10343,14 @@
                 {
                   "itemId": "wpn_magma_fangs",
                   "chance": 0.07
+                },
+                {
+                  "itemId": "exp_wpn_verdant_tome_staff",
+                  "chance": 0.06
+                },
+                {
+                  "itemId": "exp_wpn_amber_mantis_claws",
+                  "chance": 0.06
                 },
                 {
                   "itemId": "key_season_summer",
@@ -9640,6 +10472,36 @@
                 {
                   "itemId": "wpn_thermal_repeater",
                   "chance": 0.14,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_aegis_waraxe",
+                  "chance": 0.13,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_verdant_tome_staff",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_amber_mantis_claws",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_voltaic_arc_cannon",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "hlm_deadeye_monocle",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "arm_galeforce_brigandine",
+                  "chance": 0.12,
                   "enhanceLevel": 1
                 },
                 {
@@ -9823,6 +10685,22 @@
                 {
                   "itemId": "b1_arm_crimson_ward",
                   "chance": 0.035
+                },
+                {
+                  "itemId": "exp_wpn_aegis_waraxe",
+                  "chance": 0.08
+                },
+                {
+                  "itemId": "exp_wpn_voltaic_arc_cannon",
+                  "chance": 0.08
+                },
+                {
+                  "itemId": "hlm_deadeye_monocle",
+                  "chance": 0.08
+                },
+                {
+                  "itemId": "arm_galeforce_brigandine",
+                  "chance": 0.08
                 },
                 {
                   "itemId": "mat_amber_fang",
@@ -10020,6 +10898,36 @@
                 {
                   "itemId": "wpn_thermal_repeater",
                   "chance": 0.4,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_aegis_waraxe",
+                  "chance": 0.35,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_verdant_tome_staff",
+                  "chance": 0.35,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_amber_mantis_claws",
+                  "chance": 0.35,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_voltaic_arc_cannon",
+                  "chance": 0.35,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "hlm_deadeye_monocle",
+                  "chance": 0.38,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "arm_galeforce_brigandine",
+                  "chance": 0.38,
                   "enhanceLevel": 2
                 },
                 {
@@ -10745,6 +11653,18 @@
                   "chance": 0.04
                 },
                 {
+                  "itemId": "exp_wpn_solaris_lance",
+                  "chance": 0.038
+                },
+                {
+                  "itemId": "exp_wpn_orbital_pulse_launcher",
+                  "chance": 0.038
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.045
+                },
+                {
                   "itemId": "key_season_eclipse",
                   "chance": 0.06
                 },
@@ -10853,6 +11773,18 @@
                 {
                   "itemId": "wpn_quantum_blades",
                   "chance": 0.04
+                },
+                {
+                  "itemId": "exp_wpn_astral_monolith_staff",
+                  "chance": 0.038
+                },
+                {
+                  "itemId": "exp_wpn_eclipse_twinblade",
+                  "chance": 0.038
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.045
                 },
                 {
                   "itemId": "key_season_eclipse",
@@ -10971,6 +11903,36 @@
                 {
                   "itemId": "wpn_singularity_cannon",
                   "chance": 0.08,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_solaris_lance",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_astral_monolith_staff",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_eclipse_twinblade",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_orbital_pulse_launcher",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.075,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.075,
                   "enhanceLevel": 1
                 },
                 {
@@ -11162,6 +12124,26 @@
                   "enhanceLevel": 2
                 },
                 {
+                  "itemId": "exp_wpn_solaris_lance",
+                  "chance": 0.11,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_orbital_pulse_launcher",
+                  "chance": 0.11,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
+                },
+                {
                   "itemId": "mat_origin_star",
                   "chance": 0.02,
                   "exclusiveToMaps": [
@@ -11334,6 +12316,26 @@
                 {
                   "itemId": "b1_arm_crimson_ward",
                   "chance": 0.08
+                },
+                {
+                  "itemId": "exp_wpn_astral_monolith_staff",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_eclipse_twinblade",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
                 },
                 {
                   "itemId": "mat_origin_star",
@@ -11556,6 +12558,36 @@
                 {
                   "itemId": "wpn_singularity_cannon",
                   "chance": 0.45,
+                  "enhanceLevel": 3
+                },
+                {
+                  "itemId": "exp_wpn_solaris_lance",
+                  "chance": 0.38,
+                  "enhanceLevel": 3
+                },
+                {
+                  "itemId": "exp_wpn_astral_monolith_staff",
+                  "chance": 0.38,
+                  "enhanceLevel": 3
+                },
+                {
+                  "itemId": "exp_wpn_eclipse_twinblade",
+                  "chance": 0.38,
+                  "enhanceLevel": 3
+                },
+                {
+                  "itemId": "exp_wpn_orbital_pulse_launcher",
+                  "chance": 0.38,
+                  "enhanceLevel": 3
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.4,
+                  "enhanceLevel": 3
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.4,
                   "enhanceLevel": 3
                 },
                 {
@@ -12193,6 +13225,14 @@
                   "chance": 0.06
                 },
                 {
+                  "itemId": "hlm_deadeye_monocle",
+                  "chance": 0.06
+                },
+                {
+                  "itemId": "arm_galeforce_brigandine",
+                  "chance": 0.06
+                },
+                {
                   "itemId": "key_season_summer",
                   "chance": 0.055
                 },
@@ -12293,6 +13333,14 @@
                 {
                   "itemId": "wpn_magma_fangs",
                   "chance": 0.07
+                },
+                {
+                  "itemId": "exp_wpn_verdant_tome_staff",
+                  "chance": 0.06
+                },
+                {
+                  "itemId": "exp_wpn_amber_mantis_claws",
+                  "chance": 0.06
                 },
                 {
                   "itemId": "key_season_summer",
@@ -12418,6 +13466,36 @@
                 {
                   "itemId": "wpn_thermal_repeater",
                   "chance": 0.14,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_aegis_waraxe",
+                  "chance": 0.13,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_verdant_tome_staff",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_amber_mantis_claws",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_voltaic_arc_cannon",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "hlm_deadeye_monocle",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "arm_galeforce_brigandine",
+                  "chance": 0.12,
                   "enhanceLevel": 1
                 },
                 {
@@ -12577,6 +13655,18 @@
                   "chance": 0.04
                 },
                 {
+                  "itemId": "exp_wpn_solaris_lance",
+                  "chance": 0.038
+                },
+                {
+                  "itemId": "exp_wpn_orbital_pulse_launcher",
+                  "chance": 0.038
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.045
+                },
+                {
                   "itemId": "key_season_eclipse",
                   "chance": 0.06
                 },
@@ -12685,6 +13775,36 @@
                 {
                   "itemId": "wpn_singularity_cannon",
                   "chance": 0.08,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_solaris_lance",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_astral_monolith_staff",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_eclipse_twinblade",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_orbital_pulse_launcher",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.075,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.075,
                   "enhanceLevel": 1
                 },
                 {
@@ -12866,6 +13986,26 @@
                   "itemId": "b1_wpn_chrono_disruptor",
                   "chance": 0.06,
                   "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_solaris_lance",
+                  "chance": 0.11,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_orbital_pulse_launcher",
+                  "chance": 0.11,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
                 }
               ]
             },
@@ -13028,6 +14168,26 @@
                 {
                   "itemId": "b1_arm_crimson_ward",
                   "chance": 0.08
+                },
+                {
+                  "itemId": "exp_wpn_astral_monolith_staff",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_eclipse_twinblade",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
                 }
               ]
             }
@@ -13196,6 +14356,36 @@
                 {
                   "itemId": "wpn_thermal_repeater",
                   "chance": 0.4,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_aegis_waraxe",
+                  "chance": 0.35,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_verdant_tome_staff",
+                  "chance": 0.35,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_amber_mantis_claws",
+                  "chance": 0.35,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_voltaic_arc_cannon",
+                  "chance": 0.35,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "hlm_deadeye_monocle",
+                  "chance": 0.38,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "arm_galeforce_brigandine",
+                  "chance": 0.38,
                   "enhanceLevel": 2
                 },
                 {
@@ -13523,6 +14713,18 @@
                   "chance": 0.04
                 },
                 {
+                  "itemId": "exp_wpn_solaris_lance",
+                  "chance": 0.038
+                },
+                {
+                  "itemId": "exp_wpn_orbital_pulse_launcher",
+                  "chance": 0.038
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.045
+                },
+                {
                   "itemId": "key_season_eclipse",
                   "chance": 0.06
                 },
@@ -13644,6 +14846,18 @@
                 {
                   "itemId": "wpn_quantum_blades",
                   "chance": 0.04
+                },
+                {
+                  "itemId": "exp_wpn_astral_monolith_staff",
+                  "chance": 0.038
+                },
+                {
+                  "itemId": "exp_wpn_eclipse_twinblade",
+                  "chance": 0.038
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.045
                 },
                 {
                   "itemId": "key_season_eclipse",
@@ -13775,6 +14989,36 @@
                 {
                   "itemId": "wpn_singularity_cannon",
                   "chance": 0.08,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_solaris_lance",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_astral_monolith_staff",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_eclipse_twinblade",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_orbital_pulse_launcher",
+                  "chance": 0.065,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.075,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.075,
                   "enhanceLevel": 1
                 },
                 {
@@ -13979,6 +15223,26 @@
                   "enhanceLevel": 2
                 },
                 {
+                  "itemId": "exp_wpn_solaris_lance",
+                  "chance": 0.11,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_orbital_pulse_launcher",
+                  "chance": 0.11,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.12,
+                  "enhanceLevel": 2
+                },
+                {
                   "itemId": "mat_frost_crystal",
                   "chance": 0.24,
                   "exclusiveToMaps": [
@@ -14179,6 +15443,36 @@
                 {
                   "itemId": "wpn_singularity_cannon",
                   "chance": 0.32,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_solaris_lance",
+                  "chance": 0.28,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_astral_monolith_staff",
+                  "chance": 0.28,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_eclipse_twinblade",
+                  "chance": 0.28,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "exp_wpn_orbital_pulse_launcher",
+                  "chance": 0.28,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "bts_quickstep_greaves",
+                  "chance": 0.3,
+                  "enhanceLevel": 2
+                },
+                {
+                  "itemId": "chp_piercing_sight",
+                  "chance": 0.3,
                   "enhanceLevel": 2
                 },
                 {
@@ -14516,6 +15810,14 @@
                   "chance": 0.06
                 },
                 {
+                  "itemId": "hlm_deadeye_monocle",
+                  "chance": 0.06
+                },
+                {
+                  "itemId": "arm_galeforce_brigandine",
+                  "chance": 0.06
+                },
+                {
                   "itemId": "key_season_summer",
                   "chance": 0.055
                 },
@@ -14623,6 +15925,14 @@
                 {
                   "itemId": "wpn_magma_fangs",
                   "chance": 0.07
+                },
+                {
+                  "itemId": "exp_wpn_verdant_tome_staff",
+                  "chance": 0.06
+                },
+                {
+                  "itemId": "exp_wpn_amber_mantis_claws",
+                  "chance": 0.06
                 },
                 {
                   "itemId": "key_season_summer",
@@ -14755,6 +16065,36 @@
                 {
                   "itemId": "wpn_thermal_repeater",
                   "chance": 0.14,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_aegis_waraxe",
+                  "chance": 0.13,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_verdant_tome_staff",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_amber_mantis_claws",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "exp_wpn_voltaic_arc_cannon",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "hlm_deadeye_monocle",
+                  "chance": 0.12,
+                  "enhanceLevel": 1
+                },
+                {
+                  "itemId": "arm_galeforce_brigandine",
+                  "chance": 0.12,
                   "enhanceLevel": 1
                 },
                 {
@@ -16009,6 +17349,32 @@
       "sourceKind": "enemy",
       "sourceId": "root_golem",
       "sourceName": "Golem Rễ Cây (Boss Phụ)",
+      "itemId": "exp_wpn_glacier_halberd",
+      "itemName": "Kích Băng Sương Phủ",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.14,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_meadow_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 1,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "meadow",
+      "mapName": "ĐỒNG CỎ XÁM",
+      "tierRank": 1,
+      "minLevel": 1,
+      "recommendedLevel": 4,
+      "sourceKind": "enemy",
+      "sourceId": "root_golem",
+      "sourceName": "Golem Rễ Cây (Boss Phụ)",
       "itemId": "key_season_spring",
       "itemName": "Chìa Rương Mùa Xuân",
       "rarity": "rare",
@@ -16037,6 +17403,84 @@
       "sourceName": "Golem Rễ Cây (Boss Phụ)",
       "itemId": "chp_overclock",
       "itemName": "Pix-Chip Ép Xung",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_meadow_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 1,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "meadow",
+      "mapName": "ĐỒNG CỎ XÁM",
+      "tierRank": 1,
+      "minLevel": 1,
+      "recommendedLevel": 4,
+      "sourceKind": "enemy",
+      "sourceId": "root_golem",
+      "sourceName": "Golem Rễ Cây (Boss Phụ)",
+      "itemId": "exp_wpn_cryo_scattergun",
+      "itemName": "Súng Hoa Cải Hàn Băng",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_meadow_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 1,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "meadow",
+      "mapName": "ĐỒNG CỎ XÁM",
+      "tierRank": 1,
+      "minLevel": 1,
+      "recommendedLevel": 4,
+      "sourceKind": "enemy",
+      "sourceId": "root_golem",
+      "sourceName": "Golem Rễ Cây (Boss Phụ)",
+      "itemId": "exp_wpn_neon_kukri",
+      "itemName": "Dao Quắm Neon Bit",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_meadow_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 1,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "meadow",
+      "mapName": "ĐỒNG CỎ XÁM",
+      "tierRank": 1,
+      "minLevel": 1,
+      "recommendedLevel": 4,
+      "sourceKind": "enemy",
+      "sourceId": "root_golem",
+      "sourceName": "Golem Rễ Cây (Boss Phụ)",
+      "itemId": "exp_wpn_prismatic_scepter",
+      "itemName": "Quyền Trượng Lăng Kính",
       "rarity": "uncommon",
       "category": "equipment",
       "guaranteed": false,
@@ -16329,6 +17773,58 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.07,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_meadow_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 1,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "meadow",
+      "mapName": "ĐỒNG CỎ XÁM",
+      "tierRank": 1,
+      "minLevel": 1,
+      "recommendedLevel": 4,
+      "sourceKind": "enemy",
+      "sourceId": "thorn_archer",
+      "sourceName": "Xạ Thủ Gai",
+      "itemId": "exp_wpn_cryo_scattergun",
+      "itemName": "Súng Hoa Cải Hàn Băng",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_meadow_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 1,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "meadow",
+      "mapName": "ĐỒNG CỎ XÁM",
+      "tierRank": 1,
+      "minLevel": 1,
+      "recommendedLevel": 4,
+      "sourceKind": "enemy",
+      "sourceId": "thorn_archer",
+      "sourceName": "Xạ Thủ Gai",
+      "itemId": "exp_wpn_neon_kukri",
+      "itemName": "Dao Quắm Neon Bit",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -16695,6 +18191,32 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.07,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_meadow_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 1,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "meadow",
+      "mapName": "ĐỒNG CỎ XÁM",
+      "tierRank": 1,
+      "minLevel": 1,
+      "recommendedLevel": 4,
+      "sourceKind": "enemy",
+      "sourceId": "zephyr_moth",
+      "sourceName": "Bướm Gió Bào Tử",
+      "itemId": "exp_wpn_prismatic_scepter",
+      "itemName": "Quyền Trượng Lăng Kính",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -17169,6 +18691,58 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_meadow_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 1,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "meadow",
+      "mapName": "ĐỒNG CỎ XÁM",
+      "tierRank": 1,
+      "minLevel": 1,
+      "recommendedLevel": 4,
+      "sourceKind": "boss",
+      "sourceId": "boss_xing_warden",
+      "sourceName": "HỘ VỆ CỔ THỤ — XING WARDEN",
+      "itemId": "exp_wpn_glacier_halberd",
+      "itemName": "Kích Băng Sương Phủ",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.3,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_meadow_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 1,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "meadow",
+      "mapName": "ĐỒNG CỎ XÁM",
+      "tierRank": 1,
+      "minLevel": 1,
+      "recommendedLevel": 4,
+      "sourceKind": "boss",
+      "sourceId": "boss_xing_warden",
+      "sourceName": "HỘ VỆ CỔ THỤ — XING WARDEN",
+      "itemId": "exp_wpn_prismatic_scepter",
+      "itemName": "Quyền Trượng Lăng Kính",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.3,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -19559,6 +21133,32 @@
       "sourceKind": "enemy",
       "sourceId": "zephyr_moth",
       "sourceName": "Bướm Gió Bào Tử",
+      "itemId": "exp_wpn_prismatic_scepter",
+      "itemName": "Quyền Trượng Lăng Kính",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_beach_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 3,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "beach",
+      "mapName": "Bãi Biển San Hô",
+      "tierRank": 1,
+      "minLevel": 3,
+      "recommendedLevel": 6,
+      "sourceKind": "enemy",
+      "sourceId": "zephyr_moth",
+      "sourceName": "Bướm Gió Bào Tử",
       "itemId": "key_season_spring",
       "itemName": "Chìa Rương Mùa Xuân",
       "rarity": "rare",
@@ -19987,6 +21587,58 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_beach_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 3,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "beach",
+      "mapName": "Bãi Biển San Hô",
+      "tierRank": 1,
+      "minLevel": 3,
+      "recommendedLevel": 6,
+      "sourceKind": "boss",
+      "sourceId": "boss_beach_warden",
+      "sourceName": "HỘ VỆ SAN HÔ — BEACH WARDEN",
+      "itemId": "exp_wpn_cryo_scattergun",
+      "itemName": "Súng Hoa Cải Hàn Băng",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.3,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_beach_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 3,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "beach",
+      "mapName": "Bãi Biển San Hô",
+      "tierRank": 1,
+      "minLevel": 3,
+      "recommendedLevel": 6,
+      "sourceKind": "boss",
+      "sourceId": "boss_beach_warden",
+      "sourceName": "HỘ VỆ SAN HÔ — BEACH WARDEN",
+      "itemId": "exp_wpn_neon_kukri",
+      "itemName": "Dao Quắm Neon Bit",
+      "rarity": "uncommon",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.3,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 1,
@@ -20563,12 +22215,64 @@
       "sourceKind": "enemy",
       "sourceId": "bleach_hound",
       "sourceName": "Dơi Pha Lê",
+      "itemId": "bts_ranger_striders",
+      "itemName": "Ủng Săn Đêm Gió Thoảng",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.08,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "bleach_hound",
+      "sourceName": "Dơi Pha Lê",
       "itemId": "wpn_glitch_fangs",
       "itemName": "Song Đao Ảnh Tốc",
       "rarity": "rare",
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.08,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "bleach_hound",
+      "sourceName": "Dơi Pha Lê",
+      "itemId": "exp_wpn_frostfang_edge",
+      "itemName": "Song Đao Nanh Băng",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.07,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -20929,6 +22633,58 @@
       "sourceKind": "enemy",
       "sourceId": "prism_arachnid",
       "sourceName": "Nhện Tinh Thể Tụ Điện",
+      "itemId": "bts_ranger_striders",
+      "itemName": "Ủng Săn Đêm Gió Thoảng",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.09,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "prism_arachnid",
+      "sourceName": "Nhện Tinh Thể Tụ Điện",
+      "itemId": "chp_quiver_feather",
+      "itemName": "Ống Tên Lông Vũ Sắc Độ",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.09,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "prism_arachnid",
+      "sourceName": "Nhện Tinh Thể Tụ Điện",
       "itemId": "rng_quartz_eye",
       "itemName": "Nhẫn Mắt Pha Lê",
       "rarity": "rare",
@@ -20983,6 +22739,58 @@
       "sourceName": "Nhện Tinh Thể Tụ Điện",
       "itemId": "b1_wpn_refract_lance",
       "itemName": "Thương Lăng Kính Khúc Xạ",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.08,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "prism_arachnid",
+      "sourceName": "Nhện Tinh Thể Tụ Điện",
+      "itemId": "exp_wpn_crimson_claymore",
+      "itemName": "Trọng Kiếm Huyết Tinh",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.08,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "prism_arachnid",
+      "sourceName": "Nhện Tinh Thể Tụ Điện",
+      "itemId": "exp_wpn_frostweaver_rod",
+      "itemName": "Pháp Trượng Dệt Băng",
       "rarity": "rare",
       "category": "equipment",
       "guaranteed": false,
@@ -21425,12 +23233,116 @@
       "sourceKind": "enemy",
       "sourceId": "quartz_knight",
       "sourceName": "Kỵ Sĩ Thạch Anh (Boss Phụ)",
+      "itemId": "exp_wpn_crimson_claymore",
+      "itemName": "Trọng Kiếm Huyết Tinh",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.14,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "quartz_knight",
+      "sourceName": "Kỵ Sĩ Thạch Anh (Boss Phụ)",
+      "itemId": "exp_wpn_frostweaver_rod",
+      "itemName": "Pháp Trượng Dệt Băng",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.14,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "quartz_knight",
+      "sourceName": "Kỵ Sĩ Thạch Anh (Boss Phụ)",
       "itemId": "wp_spark_staff",
       "itemName": "Trượng Lôi Đình Tí Hon",
       "rarity": "rare",
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.14,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "quartz_knight",
+      "sourceName": "Kỵ Sĩ Thạch Anh (Boss Phụ)",
+      "itemId": "exp_wpn_amber_railcarbine",
+      "itemName": "Súng Trường Từ Hổ Phách",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "quartz_knight",
+      "sourceName": "Kỵ Sĩ Thạch Anh (Boss Phụ)",
+      "itemId": "exp_wpn_frostfang_edge",
+      "itemName": "Song Đao Nanh Băng",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -21823,6 +23735,58 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.08,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "quartz_stalker",
+      "sourceName": "Cua Thạch Anh",
+      "itemId": "chp_quiver_feather",
+      "itemName": "Ống Tên Lông Vũ Sắc Độ",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.07,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "quartz_stalker",
+      "sourceName": "Cua Thạch Anh",
+      "itemId": "exp_wpn_amber_railcarbine",
+      "itemName": "Súng Trường Từ Hổ Phách",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.07,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -22685,6 +24649,32 @@
       "sourceKind": "boss",
       "sourceId": "boss_blight_root",
       "sourceName": "RỒNG LĂNG KÍNH — BLIGHT PRISM",
+      "itemId": "bts_ranger_striders",
+      "itemName": "Ủng Săn Đêm Gió Thoảng",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "boss",
+      "sourceId": "boss_blight_root",
+      "sourceName": "RỒNG LĂNG KÍNH — BLIGHT PRISM",
       "itemId": "wpn_chroma_scepter",
       "itemName": "Quyền Trượng Tam Nguyên",
       "rarity": "rare",
@@ -22717,6 +24707,58 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "boss",
+      "sourceId": "boss_blight_root",
+      "sourceName": "RỒNG LĂNG KÍNH — BLIGHT PRISM",
+      "itemId": "exp_wpn_crimson_claymore",
+      "itemName": "Trọng Kiếm Huyết Tinh",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.32,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_quartz_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 5,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "quartz",
+      "mapName": "RỪNG THẠCH ANH",
+      "tierRank": 2,
+      "minLevel": 5,
+      "recommendedLevel": 9,
+      "sourceKind": "boss",
+      "sourceId": "boss_blight_root",
+      "sourceName": "RỒNG LĂNG KÍNH — BLIGHT PRISM",
+      "itemId": "exp_wpn_frostweaver_rod",
+      "itemName": "Pháp Trượng Dệt Băng",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.32,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 1,
@@ -24247,6 +26289,32 @@
       "sourceKind": "enemy",
       "sourceId": "bleach_hound",
       "sourceName": "Dơi Pha Lê",
+      "itemId": "bts_ranger_striders",
+      "itemName": "Ủng Săn Đêm Gió Thoảng",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.08,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_marsh_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 6,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "marsh",
+      "mapName": "Đầm Lầy Mù Sương",
+      "tierRank": 2,
+      "minLevel": 6,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "bleach_hound",
+      "sourceName": "Dơi Pha Lê",
       "itemId": "wpn_glitch_fangs",
       "itemName": "Song Đao Ảnh Tốc",
       "rarity": "rare",
@@ -24285,6 +26353,32 @@
       "exclusiveToMaps": [
         "marsh"
       ],
+      "pityPoolId": "pity_marsh_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 6,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "marsh",
+      "mapName": "Đầm Lầy Mù Sương",
+      "tierRank": 2,
+      "minLevel": 6,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "bleach_hound",
+      "sourceName": "Dơi Pha Lê",
+      "itemId": "exp_wpn_frostfang_edge",
+      "itemName": "Song Đao Nanh Băng",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.07,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
       "pityPoolId": "pity_marsh_enemy",
       "softPityStart": 8,
       "hardPity": 15,
@@ -24653,6 +26747,58 @@
       "exclusiveToMaps": [
         "marsh"
       ],
+      "pityPoolId": "pity_marsh_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 6,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "marsh",
+      "mapName": "Đầm Lầy Mù Sương",
+      "tierRank": 2,
+      "minLevel": 6,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "quartz_stalker",
+      "sourceName": "Cua Thạch Anh",
+      "itemId": "chp_quiver_feather",
+      "itemName": "Ống Tên Lông Vũ Sắc Độ",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.07,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_marsh_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 6,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "marsh",
+      "mapName": "Đầm Lầy Mù Sương",
+      "tierRank": 2,
+      "minLevel": 6,
+      "recommendedLevel": 9,
+      "sourceKind": "enemy",
+      "sourceId": "quartz_stalker",
+      "sourceName": "Cua Thạch Anh",
+      "itemId": "exp_wpn_amber_railcarbine",
+      "itemName": "Súng Trường Từ Hổ Phách",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.07,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
       "pityPoolId": "pity_marsh_enemy",
       "softPityStart": 8,
       "hardPity": 15,
@@ -25537,6 +27683,32 @@
       "sourceKind": "boss",
       "sourceId": "boss_marsh_blight",
       "sourceName": "CỔ THỤ ĐẦM LẦY — MARSH BLIGHT",
+      "itemId": "chp_quiver_feather",
+      "itemName": "Ống Tên Lông Vũ Sắc Độ",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.34,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_marsh_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 6,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "marsh",
+      "mapName": "Đầm Lầy Mù Sương",
+      "tierRank": 2,
+      "minLevel": 6,
+      "recommendedLevel": 9,
+      "sourceKind": "boss",
+      "sourceId": "boss_marsh_blight",
+      "sourceName": "CỔ THỤ ĐẦM LẦY — MARSH BLIGHT",
       "itemId": "wp_spark_staff",
       "itemName": "Trượng Lôi Đình Tí Hon",
       "rarity": "rare",
@@ -25647,6 +27819,58 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.3,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_marsh_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 6,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "marsh",
+      "mapName": "Đầm Lầy Mù Sương",
+      "tierRank": 2,
+      "minLevel": 6,
+      "recommendedLevel": 9,
+      "sourceKind": "boss",
+      "sourceId": "boss_marsh_blight",
+      "sourceName": "CỔ THỤ ĐẦM LẦY — MARSH BLIGHT",
+      "itemId": "exp_wpn_amber_railcarbine",
+      "itemName": "Súng Trường Từ Hổ Phách",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.28,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_marsh_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 6,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "marsh",
+      "mapName": "Đầm Lầy Mù Sương",
+      "tierRank": 2,
+      "minLevel": 6,
+      "recommendedLevel": 9,
+      "sourceKind": "boss",
+      "sourceId": "boss_marsh_blight",
+      "sourceName": "CỔ THỤ ĐẦM LẦY — MARSH BLIGHT",
+      "itemId": "exp_wpn_frostfang_edge",
+      "itemName": "Song Đao Nanh Băng",
+      "rarity": "rare",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.28,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 1,
@@ -26327,6 +28551,58 @@
       "sourceKind": "enemy",
       "sourceId": "amber_beetle",
       "sourceName": "Thằn Lằn Dung Nham",
+      "itemId": "arm_galeforce_brigandine",
+      "itemName": "Giáp Vảy Bão Tố Xạ Thủ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_beetle",
+      "sourceName": "Thằn Lằn Dung Nham",
+      "itemId": "hlm_deadeye_monocle",
+      "itemName": "Kính Nhắm Bách Phát Tinh Thể",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_beetle",
+      "sourceName": "Thằn Lằn Dung Nham",
       "itemId": "wpn_thermal_repeater",
       "itemName": "Pháo Hổ Phách Nóng Chảy",
       "rarity": "epic",
@@ -26751,6 +29027,110 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.09,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_crucible",
+      "sourceName": "Lư Hỏa Hổ Phách",
+      "itemId": "arm_galeforce_brigandine",
+      "itemName": "Giáp Vảy Bão Tố Xạ Thủ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.08,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_crucible",
+      "sourceName": "Lư Hỏa Hổ Phách",
+      "itemId": "exp_wpn_aegis_waraxe",
+      "itemName": "Chiến Phủ Hộ Vệ Aegis",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.08,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_crucible",
+      "sourceName": "Lư Hỏa Hổ Phách",
+      "itemId": "exp_wpn_voltaic_arc_cannon",
+      "itemName": "Pháo Điện Hồ Quang Voltaic",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.08,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_crucible",
+      "sourceName": "Lư Hỏa Hổ Phách",
+      "itemId": "hlm_deadeye_monocle",
+      "itemName": "Kính Nhắm Bách Phát Tinh Thể",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.08,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -27449,6 +29829,162 @@
       "sourceKind": "enemy",
       "sourceId": "amber_warrior",
       "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_aegis_waraxe",
+      "itemName": "Chiến Phủ Hộ Vệ Aegis",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.13,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "arm_galeforce_brigandine",
+      "itemName": "Giáp Vảy Bão Tố Xạ Thủ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_amber_mantis_claws",
+      "itemName": "Móng Vuốt Bọ Ngựa Hổ Phách",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_verdant_tome_staff",
+      "itemName": "Cổ Thư Trượng Thúy Ngọc",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_voltaic_arc_cannon",
+      "itemName": "Pháo Điện Hồ Quang Voltaic",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "hlm_deadeye_monocle",
+      "itemName": "Kính Nhắm Bách Phát Tinh Thể",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
       "itemId": "wp_forge_hammer",
       "itemName": "Búa Tạ Lò Nung",
       "rarity": "epic",
@@ -27899,6 +30435,58 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.07,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "cinder_imp",
+      "sourceName": "Hỏa Hồn Nhựa Cây",
+      "itemId": "exp_wpn_amber_mantis_claws",
+      "itemName": "Móng Vuốt Bọ Ngựa Hổ Phách",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "cinder_imp",
+      "sourceName": "Hỏa Hồn Nhựa Cây",
+      "itemId": "exp_wpn_verdant_tome_staff",
+      "itemName": "Cổ Thư Trượng Thúy Ngọc",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -28575,6 +31163,58 @@
       "sourceKind": "boss",
       "sourceId": "boss_gilded_null",
       "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "arm_galeforce_brigandine",
+      "itemName": "Giáp Vảy Bão Tố Xạ Thủ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.38,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "hlm_deadeye_monocle",
+      "itemName": "Kính Nhắm Bách Phát Tinh Thể",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.38,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
       "itemId": "cs_fate_die",
       "itemName": "Xúc Xắc Đổi Mệnh",
       "rarity": "epic",
@@ -28584,6 +31224,110 @@
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "exp_wpn_aegis_waraxe",
+      "itemName": "Chiến Phủ Hộ Vệ Aegis",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "exp_wpn_amber_mantis_claws",
+      "itemName": "Móng Vuốt Bọ Ngựa Hổ Phách",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "exp_wpn_verdant_tome_staff",
+      "itemName": "Cổ Thư Trượng Thúy Ngọc",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_amber_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "amber",
+      "mapName": "HẦM MỎ HỔ PHÁCH",
+      "tierRank": 3,
+      "minLevel": 10,
+      "recommendedLevel": 14,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "exp_wpn_voltaic_arc_cannon",
+      "itemName": "Pháo Điện Hồ Quang Voltaic",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
       "exclusiveToMaps": [],
       "pityPoolId": "pity_amber_boss",
       "softPityStart": 2,
@@ -30489,6 +33233,110 @@
       "sourceKind": "enemy",
       "sourceId": "chrono_arbiter",
       "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "exp_wpn_astral_monolith_staff",
+      "itemName": "Tinh Trụ Trượng Hư Không",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "exp_wpn_eclipse_twinblade",
+      "itemName": "Song Nguyệt Đao Nhật Thực",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
       "itemId": "exo_acc_twin_prism",
       "itemName": "Ấn Kính Vạn Hoa",
       "rarity": "legendary",
@@ -30985,6 +33833,58 @@
       "sourceKind": "enemy",
       "sourceId": "null_knight",
       "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.075,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.075,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
       "itemId": "key_season_eclipse",
       "itemName": "Chìa Rương Nhật Thực",
       "rarity": "legendary",
@@ -30994,6 +33894,110 @@
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_astral_monolith_staff",
+      "itemName": "Tinh Trụ Trượng Hư Không",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_eclipse_twinblade",
+      "itemName": "Song Nguyệt Đao Nhật Thực",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_orbital_pulse_launcher",
+      "itemName": "Bệ Phóng Xung Quỹ Đạo",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_solaris_lance",
+      "itemName": "Thánh Thương Nhật Quang Solaris",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
       "exclusiveToMaps": [],
       "pityPoolId": "pity_ruins_enemy",
       "softPityStart": 8,
@@ -31403,12 +34407,90 @@
       "sourceKind": "enemy",
       "sourceId": "prism_golem",
       "sourceName": "Khối Lỗi Cổ Đại",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.045,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "prism_golem",
+      "sourceName": "Khối Lỗi Cổ Đại",
       "itemId": "wpn_singularity_cannon",
       "itemName": "Pháo Hạt Kỳ Dị",
       "rarity": "legendary",
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.04,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "prism_golem",
+      "sourceName": "Khối Lỗi Cổ Đại",
+      "itemId": "exp_wpn_orbital_pulse_launcher",
+      "itemName": "Bệ Phóng Xung Quỹ Đạo",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.038,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "prism_golem",
+      "sourceName": "Khối Lỗi Cổ Đại",
+      "itemId": "exp_wpn_solaris_lance",
+      "itemName": "Thánh Thương Nhật Quang Solaris",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.038,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -32029,6 +35111,110 @@
       "sourceKind": "enemy",
       "sourceId": "void_gatekeeper",
       "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "exp_wpn_orbital_pulse_launcher",
+      "itemName": "Bệ Phóng Xung Quỹ Đạo",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.11,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "exp_wpn_solaris_lance",
+      "itemName": "Thánh Thương Nhật Quang Solaris",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.11,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
       "itemId": "wp_eclipse_reaver",
       "itemName": "Lưỡi Hái Nhật Thực",
       "rarity": "epic",
@@ -32525,6 +35711,32 @@
       "sourceKind": "enemy",
       "sourceId": "void_wraith",
       "sourceName": "Bóng Nhiễu",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.045,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "void_wraith",
+      "sourceName": "Bóng Nhiễu",
       "itemId": "wpn_astral_scepter",
       "itemName": "Tinh Cầu Vương Trượng",
       "rarity": "legendary",
@@ -32557,6 +35769,58 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.04,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "void_wraith",
+      "sourceName": "Bóng Nhiễu",
+      "itemId": "exp_wpn_astral_monolith_staff",
+      "itemName": "Tinh Trụ Trượng Hư Không",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.038,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "enemy",
+      "sourceId": "void_wraith",
+      "sourceName": "Bóng Nhiễu",
+      "itemId": "exp_wpn_eclipse_twinblade",
+      "itemName": "Song Nguyệt Đao Nhật Thực",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.038,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -33313,6 +36577,58 @@
       "sourceKind": "boss",
       "sourceId": "boss_the_eraser",
       "sourceName": "THE ERASER — THỰC THỂ XÓA SẮC",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.4,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 3,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "boss",
+      "sourceId": "boss_the_eraser",
+      "sourceName": "THE ERASER — THỰC THỂ XÓA SẮC",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.4,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 3,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "boss",
+      "sourceId": "boss_the_eraser",
+      "sourceName": "THE ERASER — THỰC THỂ XÓA SẮC",
       "itemId": "wp_eclipse_reaver",
       "itemName": "Lưỡi Hái Nhật Thực",
       "rarity": "epic",
@@ -33322,6 +36638,110 @@
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "boss",
+      "sourceId": "boss_the_eraser",
+      "sourceName": "THE ERASER — THỰC THỂ XÓA SẮC",
+      "itemId": "exp_wpn_astral_monolith_staff",
+      "itemName": "Tinh Trụ Trượng Hư Không",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.38,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 3,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "boss",
+      "sourceId": "boss_the_eraser",
+      "sourceName": "THE ERASER — THỰC THỂ XÓA SẮC",
+      "itemId": "exp_wpn_eclipse_twinblade",
+      "itemName": "Song Nguyệt Đao Nhật Thực",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.38,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 3,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "boss",
+      "sourceId": "boss_the_eraser",
+      "sourceName": "THE ERASER — THỰC THỂ XÓA SẮC",
+      "itemId": "exp_wpn_orbital_pulse_launcher",
+      "itemName": "Bệ Phóng Xung Quỹ Đạo",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.38,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 3,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ruins_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ruins",
+      "mapName": "PHẾ TÍCH VÔ SẮC",
+      "tierRank": 4,
+      "minLevel": 15,
+      "recommendedLevel": 20,
+      "sourceKind": "boss",
+      "sourceId": "boss_the_eraser",
+      "sourceName": "THE ERASER — THỰC THỂ XÓA SẮC",
+      "itemId": "exp_wpn_solaris_lance",
+      "itemName": "Thánh Thương Nhật Quang Solaris",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.38,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 3,
       "exclusiveToMaps": [],
       "pityPoolId": "pity_ruins_boss",
       "softPityStart": 2,
@@ -34811,6 +38231,58 @@
       "sourceKind": "enemy",
       "sourceId": "amber_beetle",
       "sourceName": "Thằn Lằn Dung Nham",
+      "itemId": "arm_galeforce_brigandine",
+      "itemName": "Giáp Vảy Bão Tố Xạ Thủ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "amber_beetle",
+      "sourceName": "Thằn Lằn Dung Nham",
+      "itemId": "hlm_deadeye_monocle",
+      "itemName": "Kính Nhắm Bách Phát Tinh Thể",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "amber_beetle",
+      "sourceName": "Thằn Lằn Dung Nham",
       "itemId": "wpn_thermal_repeater",
       "itemName": "Pháo Hổ Phách Nóng Chảy",
       "rarity": "epic",
@@ -35441,6 +38913,162 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.14,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_aegis_waraxe",
+      "itemName": "Chiến Phủ Hộ Vệ Aegis",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.13,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "arm_galeforce_brigandine",
+      "itemName": "Giáp Vảy Bão Tố Xạ Thủ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_amber_mantis_claws",
+      "itemName": "Móng Vuốt Bọ Ngựa Hổ Phách",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_verdant_tome_staff",
+      "itemName": "Cổ Thư Trượng Thúy Ngọc",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_voltaic_arc_cannon",
+      "itemName": "Pháo Điện Hồ Quang Voltaic",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "hlm_deadeye_monocle",
+      "itemName": "Kính Nhắm Bách Phát Tinh Thể",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 1,
@@ -36215,6 +39843,110 @@
       "sourceKind": "enemy",
       "sourceId": "chrono_arbiter",
       "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "exp_wpn_astral_monolith_staff",
+      "itemName": "Tinh Trụ Trượng Hư Không",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
+      "itemId": "exp_wpn_eclipse_twinblade",
+      "itemName": "Song Nguyệt Đao Nhật Thực",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "chrono_arbiter",
+      "sourceName": "Phán Quan Thời Không (Boss Phụ)",
       "itemId": "exo_acc_twin_prism",
       "itemName": "Ấn Kính Vạn Hoa",
       "rarity": "legendary",
@@ -36683,6 +40415,58 @@
       "sourceKind": "enemy",
       "sourceId": "cinder_imp",
       "sourceName": "Hỏa Hồn Nhựa Cây",
+      "itemId": "exp_wpn_amber_mantis_claws",
+      "itemName": "Móng Vuốt Bọ Ngựa Hổ Phách",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "cinder_imp",
+      "sourceName": "Hỏa Hồn Nhựa Cây",
+      "itemId": "exp_wpn_verdant_tome_staff",
+      "itemName": "Cổ Thư Trượng Thúy Ngọc",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "cinder_imp",
+      "sourceName": "Hỏa Hồn Nhựa Cây",
       "itemId": "key_season_summer",
       "itemName": "Chìa Rương Mùa Hạ",
       "rarity": "epic",
@@ -37099,6 +40883,58 @@
       "sourceKind": "enemy",
       "sourceId": "null_knight",
       "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.075,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.075,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
       "itemId": "key_season_eclipse",
       "itemName": "Chìa Rương Nhật Thực",
       "rarity": "legendary",
@@ -37108,6 +40944,110 @@
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_astral_monolith_staff",
+      "itemName": "Tinh Trụ Trượng Hư Không",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_eclipse_twinblade",
+      "itemName": "Song Nguyệt Đao Nhật Thực",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_orbital_pulse_launcher",
+      "itemName": "Bệ Phóng Xung Quỹ Đạo",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_solaris_lance",
+      "itemName": "Thánh Thương Nhật Quang Solaris",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
       "exclusiveToMaps": [],
       "pityPoolId": "pity_dungeon_sanctum_enemy",
       "softPityStart": 8,
@@ -37515,12 +41455,90 @@
       "sourceKind": "enemy",
       "sourceId": "prism_golem",
       "sourceName": "Khối Lỗi Cổ Đại",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.045,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "prism_golem",
+      "sourceName": "Khối Lỗi Cổ Đại",
       "itemId": "wpn_singularity_cannon",
       "itemName": "Pháo Hạt Kỳ Dị",
       "rarity": "legendary",
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.04,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "prism_golem",
+      "sourceName": "Khối Lỗi Cổ Đại",
+      "itemId": "exp_wpn_orbital_pulse_launcher",
+      "itemName": "Bệ Phóng Xung Quỹ Đạo",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.038,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "prism_golem",
+      "sourceName": "Khối Lỗi Cổ Đại",
+      "itemId": "exp_wpn_solaris_lance",
+      "itemName": "Thánh Thương Nhật Quang Solaris",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.038,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -38096,6 +42114,110 @@
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "exp_wpn_orbital_pulse_launcher",
+      "itemName": "Bệ Phóng Xung Quỹ Đạo",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.11,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "exp_wpn_solaris_lance",
+      "itemName": "Thánh Thương Nhật Quang Solaris",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.11,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
       "exclusiveToMaps": [],
       "pityPoolId": "pity_dungeon_sanctum_enemy",
       "softPityStart": 8,
@@ -38763,6 +42885,58 @@
       "sourceKind": "boss",
       "sourceId": "boss_gilded_null",
       "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "arm_galeforce_brigandine",
+      "itemName": "Giáp Vảy Bão Tố Xạ Thủ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.38,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "hlm_deadeye_monocle",
+      "itemName": "Kính Nhắm Bách Phát Tinh Thể",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.38,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
       "itemId": "cs_fate_die",
       "itemName": "Xúc Xắc Đổi Mệnh",
       "rarity": "epic",
@@ -38772,6 +42946,110 @@
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "exp_wpn_aegis_waraxe",
+      "itemName": "Chiến Phủ Hộ Vệ Aegis",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "exp_wpn_amber_mantis_claws",
+      "itemName": "Móng Vuốt Bọ Ngựa Hổ Phách",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "exp_wpn_verdant_tome_staff",
+      "itemName": "Cổ Thư Trượng Thúy Ngọc",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_dungeon_sanctum_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 10,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "dungeon_sanctum",
+      "mapName": "Bí Cảnh Đền Thờ Vô Sắc",
+      "tierRank": 5,
+      "minLevel": 10,
+      "recommendedLevel": 15,
+      "sourceKind": "boss",
+      "sourceId": "boss_gilded_null",
+      "sourceName": "CHÚA TỂ HỔ PHÁCH — GILDED NULL",
+      "itemId": "exp_wpn_voltaic_arc_cannon",
+      "itemName": "Pháo Điện Hồ Quang Voltaic",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.35,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
       "exclusiveToMaps": [],
       "pityPoolId": "pity_dungeon_sanctum_boss",
       "softPityStart": 2,
@@ -39753,6 +44031,58 @@
       "sourceKind": "enemy",
       "sourceId": "null_knight",
       "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.075,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.075,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
       "itemId": "key_season_eclipse",
       "itemName": "Chìa Rương Nhật Thực",
       "rarity": "legendary",
@@ -39791,6 +44121,110 @@
       "exclusiveToMaps": [
         "ice_cave"
       ],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_astral_monolith_staff",
+      "itemName": "Tinh Trụ Trượng Hư Không",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_eclipse_twinblade",
+      "itemName": "Song Nguyệt Đao Nhật Thực",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_orbital_pulse_launcher",
+      "itemName": "Bệ Phóng Xung Quỹ Đạo",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "null_knight",
+      "sourceName": "Hiệp Sĩ Vô Sắc",
+      "itemId": "exp_wpn_solaris_lance",
+      "itemName": "Thánh Thương Nhật Quang Solaris",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.065,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
       "pityPoolId": "pity_ice_cave_enemy",
       "softPityStart": 8,
       "hardPity": 15,
@@ -40279,12 +44713,90 @@
       "sourceKind": "enemy",
       "sourceId": "prism_golem",
       "sourceName": "Khối Lỗi Cổ Đại",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.045,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "prism_golem",
+      "sourceName": "Khối Lỗi Cổ Đại",
       "itemId": "wpn_singularity_cannon",
       "itemName": "Pháo Hạt Kỳ Dị",
       "rarity": "legendary",
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.04,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "prism_golem",
+      "sourceName": "Khối Lỗi Cổ Đại",
+      "itemId": "exp_wpn_orbital_pulse_launcher",
+      "itemName": "Bệ Phóng Xung Quỹ Đạo",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.038,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "prism_golem",
+      "sourceName": "Khối Lỗi Cổ Đại",
+      "itemId": "exp_wpn_solaris_lance",
+      "itemName": "Thánh Thương Nhật Quang Solaris",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.038,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -40957,6 +45469,110 @@
       "sourceKind": "enemy",
       "sourceId": "void_gatekeeper",
       "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "exp_wpn_orbital_pulse_launcher",
+      "itemName": "Bệ Phóng Xung Quỹ Đạo",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.11,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
+      "itemId": "exp_wpn_solaris_lance",
+      "itemName": "Thánh Thương Nhật Quang Solaris",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.11,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "void_gatekeeper",
+      "sourceName": "Kẻ Gác Cổng Hư Vô (Boss Phụ)",
       "itemId": "wp_eclipse_reaver",
       "itemName": "Lưỡi Hái Nhật Thực",
       "rarity": "epic",
@@ -41561,6 +46177,32 @@
       "sourceKind": "enemy",
       "sourceId": "void_wraith",
       "sourceName": "Bóng Nhiễu",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.045,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "void_wraith",
+      "sourceName": "Bóng Nhiễu",
       "itemId": "wpn_astral_scepter",
       "itemName": "Tinh Cầu Vương Trượng",
       "rarity": "legendary",
@@ -41593,6 +46235,58 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.04,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "void_wraith",
+      "sourceName": "Bóng Nhiễu",
+      "itemId": "exp_wpn_astral_monolith_staff",
+      "itemName": "Tinh Trụ Trượng Hư Không",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.038,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "enemy",
+      "sourceId": "void_wraith",
+      "sourceName": "Bóng Nhiễu",
+      "itemId": "exp_wpn_eclipse_twinblade",
+      "itemName": "Song Nguyệt Đao Nhật Thực",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.038,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -42195,6 +46889,162 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.32,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "boss",
+      "sourceId": "boss_ice_cave_null",
+      "sourceName": "CHÚA TỂ BĂNG LAM — FROST NULL",
+      "itemId": "bts_quickstep_greaves",
+      "itemName": "Ủng Quickstep Bạch Quang",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.3,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "boss",
+      "sourceId": "boss_ice_cave_null",
+      "sourceName": "CHÚA TỂ BĂNG LAM — FROST NULL",
+      "itemId": "chp_piercing_sight",
+      "itemName": "Ấn Tinh Linh Xuyên Tâm",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.3,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "boss",
+      "sourceId": "boss_ice_cave_null",
+      "sourceName": "CHÚA TỂ BĂNG LAM — FROST NULL",
+      "itemId": "exp_wpn_astral_monolith_staff",
+      "itemName": "Tinh Trụ Trượng Hư Không",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.28,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "boss",
+      "sourceId": "boss_ice_cave_null",
+      "sourceName": "CHÚA TỂ BĂNG LAM — FROST NULL",
+      "itemId": "exp_wpn_eclipse_twinblade",
+      "itemName": "Song Nguyệt Đao Nhật Thực",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.28,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "boss",
+      "sourceId": "boss_ice_cave_null",
+      "sourceName": "CHÚA TỂ BĂNG LAM — FROST NULL",
+      "itemId": "exp_wpn_orbital_pulse_launcher",
+      "itemName": "Bệ Phóng Xung Quỹ Đạo",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.28,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 2,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_ice_cave_boss",
+      "softPityStart": 2,
+      "hardPity": 5,
+      "minPlayerLevel": 15,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "ice_cave",
+      "mapName": "Hang Băng Lam",
+      "tierRank": 5,
+      "minLevel": 15,
+      "recommendedLevel": 18,
+      "sourceKind": "boss",
+      "sourceId": "boss_ice_cave_null",
+      "sourceName": "CHÚA TỂ BĂNG LAM — FROST NULL",
+      "itemId": "exp_wpn_solaris_lance",
+      "itemName": "Thánh Thương Nhật Quang Solaris",
+      "rarity": "legendary",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.28,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 2,
@@ -43037,6 +47887,58 @@
       "sourceKind": "enemy",
       "sourceId": "amber_beetle",
       "sourceName": "Thằn Lằn Dung Nham",
+      "itemId": "arm_galeforce_brigandine",
+      "itemName": "Giáp Vảy Bão Tố Xạ Thủ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_volcano_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 12,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "volcano",
+      "mapName": "Núi Lửa Tro Đỏ",
+      "tierRank": 6,
+      "minLevel": 12,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_beetle",
+      "sourceName": "Thằn Lằn Dung Nham",
+      "itemId": "hlm_deadeye_monocle",
+      "itemName": "Kính Nhắm Bách Phát Tinh Thể",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_volcano_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 12,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "volcano",
+      "mapName": "Núi Lửa Tro Đỏ",
+      "tierRank": 6,
+      "minLevel": 12,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_beetle",
+      "sourceName": "Thằn Lằn Dung Nham",
       "itemId": "wpn_thermal_repeater",
       "itemName": "Pháo Hổ Phách Nóng Chảy",
       "rarity": "epic",
@@ -43663,6 +48565,162 @@
       "sourceKind": "enemy",
       "sourceId": "amber_warrior",
       "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_aegis_waraxe",
+      "itemName": "Chiến Phủ Hộ Vệ Aegis",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.13,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_volcano_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 12,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "volcano",
+      "mapName": "Núi Lửa Tro Đỏ",
+      "tierRank": 6,
+      "minLevel": 12,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "arm_galeforce_brigandine",
+      "itemName": "Giáp Vảy Bão Tố Xạ Thủ",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_volcano_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 12,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "volcano",
+      "mapName": "Núi Lửa Tro Đỏ",
+      "tierRank": 6,
+      "minLevel": 12,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_amber_mantis_claws",
+      "itemName": "Móng Vuốt Bọ Ngựa Hổ Phách",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_volcano_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 12,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "volcano",
+      "mapName": "Núi Lửa Tro Đỏ",
+      "tierRank": 6,
+      "minLevel": 12,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_verdant_tome_staff",
+      "itemName": "Cổ Thư Trượng Thúy Ngọc",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_volcano_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 12,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "volcano",
+      "mapName": "Núi Lửa Tro Đỏ",
+      "tierRank": 6,
+      "minLevel": 12,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "exp_wpn_voltaic_arc_cannon",
+      "itemName": "Pháo Điện Hồ Quang Voltaic",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_volcano_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 12,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "volcano",
+      "mapName": "Núi Lửa Tro Đỏ",
+      "tierRank": 6,
+      "minLevel": 12,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
+      "itemId": "hlm_deadeye_monocle",
+      "itemName": "Kính Nhắm Bách Phát Tinh Thể",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.12,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 1,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_volcano_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 12,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "volcano",
+      "mapName": "Núi Lửa Tro Đỏ",
+      "tierRank": 6,
+      "minLevel": 12,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "amber_warrior",
+      "sourceName": "Chiến Binh Hổ Phách (Boss Phụ)",
       "itemId": "wp_forge_hammer",
       "itemName": "Búa Tạ Lò Nung",
       "rarity": "epic",
@@ -44195,6 +49253,58 @@
       "category": "equipment",
       "guaranteed": false,
       "chance": 0.07,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_volcano_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 12,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "volcano",
+      "mapName": "Núi Lửa Tro Đỏ",
+      "tierRank": 6,
+      "minLevel": 12,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "cinder_imp",
+      "sourceName": "Hỏa Hồn Nhựa Cây",
+      "itemId": "exp_wpn_amber_mantis_claws",
+      "itemName": "Móng Vuốt Bọ Ngựa Hổ Phách",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
+      "minQty": 1,
+      "maxQty": 1,
+      "enhanceLevel": 0,
+      "exclusiveToMaps": [],
+      "pityPoolId": "pity_volcano_enemy",
+      "softPityStart": 8,
+      "hardPity": 15,
+      "minPlayerLevel": 12,
+      "firstClearOnly": false,
+      "requiresRestoredBiome": false
+    },
+    {
+      "mapId": "volcano",
+      "mapName": "Núi Lửa Tro Đỏ",
+      "tierRank": 6,
+      "minLevel": 12,
+      "recommendedLevel": 14,
+      "sourceKind": "enemy",
+      "sourceId": "cinder_imp",
+      "sourceName": "Hỏa Hồn Nhựa Cây",
+      "itemId": "exp_wpn_verdant_tome_staff",
+      "itemName": "Cổ Thư Trượng Thúy Ngọc",
+      "rarity": "epic",
+      "category": "equipment",
+      "guaranteed": false,
+      "chance": 0.06,
       "minQty": 1,
       "maxQty": 1,
       "enhanceLevel": 0,
@@ -46895,9 +52005,9 @@
   },
   "validation": {
     "gaps": 0,
-    "itemCount": 133,
-    "catalogItemCount": 185,
+    "itemCount": 155,
+    "catalogItemCount": 201,
     "tableCount": 95,
-    "rowCount": 1148
+    "rowCount": 1293
   }
 }

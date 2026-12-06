@@ -1,5 +1,6 @@
 import type { ClassId, ItemDef, ItemTier, Rarity, StatBonus } from "./types";
 import { RANGER_EQUIPMENT_ITEMS } from "./rangerItems";
+import { EXPANSION_WEAPONS } from "./expansionWeapons";
 
 /**
  * Hệ số nhân tăng trưởng chỉ số khi cường hóa (+0 -> +10) theo phẩm chất (16-bit PIXTEL).
@@ -1421,5 +1422,6 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     baseStats: { def: 16, maxHp: 145, atk: 16, critRate: 8, critDmgPct: 20 },
   },
   ...RANGER_EQUIPMENT_ITEMS,
+  ...EXPANSION_WEAPONS,
 };
 

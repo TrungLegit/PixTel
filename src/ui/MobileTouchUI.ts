@@ -26,6 +26,8 @@ export class MobileTouchUI {
   private ultBtn: HTMLElement;
   private ultSubEl: HTMLElement;
   private interactBtn: HTMLElement;
+  private interactSubEl: HTMLElement | null;
+  private pttBtn: HTMLButtonElement | null;
   private rotateBanner: HTMLElement;
   private autoAimBtn: HTMLButtonElement | null;
   private reloadBtn: HTMLButtonElement | null;
@@ -59,6 +61,8 @@ export class MobileTouchUI {
     this.ultBtn = document.getElementById("touch-btn-ult")!;
     this.ultSubEl = document.getElementById("touch-ult-sub")!;
     this.interactBtn = document.getElementById("touch-btn-interact")!;
+    this.interactSubEl = document.getElementById("touch-interact-sub");
+    this.pttBtn = document.getElementById("touch-btn-ptt") as HTMLButtonElement | null;
     this.rotateBanner = document.getElementById("mobile-rotate-banner")!;
 
     const isCoarsePointer =
@@ -114,6 +118,8 @@ export class MobileTouchUI {
     this.joyKnob.style.transform = `translate(0px, 0px)`;
     this.joyBase.classList.remove("active", "sprinting");
     this.atkBtn.classList.remove("pressing", "just-window");
+    this.game.voiceChat.setPushToTalkHeld(false);
+    this.pttBtn?.classList.remove("active", "speaking");
     this.game.mobileEndAttack();
   }
 
@@ -323,6 +329,39 @@ export class MobileTouchUI {
         this.game.mobileReload();
       });
     }
+
+    if (this.pttBtn) {
+      const releasePtt = () => {
+        if (this.game.voiceChat.pushToTalk) {
+          this.game.voiceChat.setPushToTalkHeld(false);
+        }
+        this.pttBtn?.classList.remove("active");
+      };
+      this.pttBtn.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        sfx.unlock();
+        bgm.unlock();
+        const vc = this.game.voiceChat;
+        if (!vc.joined) return;
+        if (vc.pushToTalk) {
+          vc.setPushToTalkHeld(true);
+          this.pttBtn?.classList.add("active");
+          try {
+            this.pttBtn?.setPointerCapture(ev.pointerId);
+          } catch {
+            // ignore pointer capture unavailability
+          }
+        } else {
+          vc.toggleMute();
+          sfx.playUiClick();
+          this.update();
+        }
+      });
+      this.pttBtn.addEventListener("pointerup", releasePtt);
+      this.pttBtn.addEventListener("pointercancel", releasePtt);
+      this.pttBtn.addEventListener("lostpointercapture", releasePtt);
+    }
   }
 
   private _updateJoystick(clientX: number, clientY: number) {
@@ -397,19 +436,81 @@ export class MobileTouchUI {
       this.reloadBtn.classList.toggle("hidden", !showReload);
     }
 
-    this.dashSubEl.textContent = p.dashCd > 0 ? `${p.dashCd.toFixed(1)}s` : "SẴN SÀNG";
+    if (this.pttBtn) {
+      const vc = this.game.voiceChat;
+      this.pttBtn.classList.toggle("hidden", !vc.joined);
+      if (vc.joined) {
+        if (vc.pushToTalk) {
+          this.pttBtn.textContent = vc.pttHeld ? "🗣 ĐANG NÓI" : "🎙 GIỮ NÓI";
+          this.pttBtn.classList.toggle("active", vc.pttHeld);
+          this.pttBtn.classList.toggle("speaking", vc.speaking);
+          this.pttBtn.classList.remove("muted");
+        } else {
+          this.pttBtn.textContent = vc.muted ? "🔇 BẬT MIC" : "🎙 TẮT MIC";
+          this.pttBtn.classList.toggle("muted", vc.muted);
+          this.pttBtn.classList.toggle("speaking", vc.speaking);
+          this.pttBtn.classList.remove("active");
+        }
+      }
+    }
+
+    this.dashSubEl.textContent = p.dashCd > 0 ? `${p.dashCd.toFixed(1)}s` : "SẴN";
     this.dashBtn.classList.toggle("on-cd", p.dashCd > 0);
 
-    this.skillSubEl.textContent = p.skillCd > 0 ? `${p.skillCd.toFixed(1)}s` : "SẴN SÀNG";
+    this.skillSubEl.textContent = p.skillCd > 0 ? `${p.skillCd.toFixed(1)}s` : "SẴN";
     this.skillBtn.classList.toggle("on-cd", p.skillCd > 0);
 
     const ultPct = Math.floor(p.overdrive);
-    this.ultSubEl.textContent = ultPct >= 100 ? "BÙNG NỔ!" : `${ultPct}%`;
+    this.ultSubEl.textContent = ultPct >= 100 ? "BÙNG!" : `${ultPct}%`;
     this.ultBtn.classList.toggle("ult-ready", ultPct >= 100);
 
-    const hasInteract =
-      Boolean(this.game.nearestInteractable) ||
-      Boolean(this.game.coop.isConnected && this.game.getNearestDownedAlly());
+    let interactSub = "TƯƠNG TÁC";
+    let hasInteract = false;
+    const reviveAlly = this.game.coop.isConnected ? this.game.getNearestDownedAlly() : null;
+    if (reviveAlly) {
+      hasInteract = true;
+      interactSub = "CỨU ĐỘI";
+    } else if (
+      this.game.activeShisaEntity &&
+      !this.game.activeShisaEntity.claimed &&
+      Math.hypot(p.x - this.game.activeShisaEntity.x, p.y - this.game.activeShisaEntity.y) <= 44
+    ) {
+      hasInteract = true;
+      interactSub = "SHISA";
+    } else {
+      const now = Date.now();
+      const parcelNear = this.game.coopSharedLoot
+        .getParcelsForMap(this.game.currentMapId)
+        .some(
+          (pr) =>
+            !(pr.senderId === this.game.coop.localId && now - pr.createdAt < 1_400) &&
+            Math.hypot(p.x - pr.x, p.y - pr.y) <= 44
+        );
+      if (parcelNear) {
+        hasInteract = true;
+        interactSub = "QUÀ ĐỘI";
+      } else {
+        const actSt = this.game.coopActivities.state;
+        const canActNode =
+          Boolean(actSt && actSt.status === "active" && actSt.mapId === this.game.currentMapId) &&
+          ((actSt!.kind === "capture_flag" && actSt!.flagCarrierId === this.game.coop.localId) ||
+            ((actSt!.kind === "logic_circuit" || actSt!.kind === "pattern_puzzle") &&
+              actSt!.nodes.some((n) => Math.hypot(p.x - n.x, p.y - n.y) <= 52)));
+        if (canActNode) {
+          hasInteract = true;
+          interactSub = actSt!.kind === "capture_flag" ? "CHUYỀN CỜ" : "NÚT ĐỘI";
+        } else if (this.game.nearestInteractable) {
+          hasInteract = true;
+          interactSub = "MỞ [F]";
+        } else if (this.game.findNearestTradeCandidate?.()) {
+          hasInteract = true;
+          interactSub = "G.DỊCH";
+        }
+      }
+    }
     this.interactBtn.classList.toggle("active-target", hasInteract);
+    if (this.interactSubEl) {
+      this.interactSubEl.textContent = interactSub;
+    }
   }
 }

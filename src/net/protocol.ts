@@ -17,6 +17,13 @@ import type {
   TradeOfferItemInput,
   TradeSessionSnapshot,
 } from "../systems/tradeRules";
+import type {
+  DifficultyId,
+  DungeonId,
+  DungeonRunStatus,
+  ShisaSpawnRecord,
+  TradingLobbyTierId,
+} from "../systems/dungeonRooms";
 import type { EnemyAnimKind, PlayerHitStyle } from "../world/entities";
 
 export type FacingDir = "down" | "up" | "left" | "right";
@@ -523,9 +530,103 @@ export type NetGamePacket =
       sentAt: number;
     }
   | {
+      type: "dungeon_config";
+      dungeonId: DungeonId;
+      difficulty: DifficultyId;
+      hardcore: boolean;
+      partyMemberIds?: string[];
+      partyLevels?: Record<string, number>;
+      highestUnlocked?: { dungeonId: DungeonId; difficulty: DifficultyId } | null;
+    }
+  | {
+      type: "dungeon_start";
+      instanceId: string;
+      dungeonId: DungeonId;
+      difficulty: DifficultyId;
+      hardcore: boolean;
+      seed: number;
+      totalRooms: number;
+      state: DungeonNetRunState;
+    }
+  | {
+      type: "dungeon_state";
+      state: DungeonNetRunState;
+      highestUnlockedByMember?: Record<string, { dungeonId: DungeonId; difficulty: DifficultyId }>;
+    }
+  | {
+      type: "dungeon_shisa_spawn";
+      instanceId: string;
+      roomIndex: number;
+      shisa: ShisaSpawnRecord;
+    }
+  | {
+      type: "dungeon_clear";
+      instanceId: string;
+      dungeonId: DungeonId;
+      difficulty: DifficultyId;
+      hardcore: boolean;
+      state: DungeonNetRunState;
+      rewardsByPlayer: Record<
+        string,
+        {
+          exp: number;
+          gold: number;
+          loot?: ItemInstance | null;
+          friendCount: number;
+          friendBonusPct: number;
+        }
+      >;
+      shisaBonusClaimed?: boolean;
+    }
+  | {
+      type: "trading_lobby_tier";
+      playerId: string;
+      tierId: TradingLobbyTierId;
+      minLevel: number;
+      instanceId?: string;
+      ok?: boolean;
+      reason?: string;
+    }
+  | {
+      type: "friend_sync";
+      playerId: string;
+      friendIds: string[];
+    }
+  | {
+      type: "dungeon_error";
+      targetPlayerId?: string;
+      code?: "LEVEL_TOO_LOW" | "INVALID_DUNGEON" | "NOT_HOST" | "HARDCORE_FAILED";
+      reason: string;
+      requiredLevel?: number;
+      highestUnlocked?: { dungeonId: DungeonId; difficulty: DifficultyId } | null;
+    }
+  | {
       type: "peer_left";
       playerId: string;
     };
+
+export interface DungeonNetRunState {
+  runId: string;
+  dungeonId: DungeonId;
+  difficulty: DifficultyId;
+  hardcore: boolean;
+  seed: number;
+  privateInstanceId: string | null;
+  currentRoomIndex: number;
+  totalRooms: number;
+  teamLivesRemaining: number;
+  initialTeamLives: number;
+  status: DungeonRunStatus;
+  shisaSpawnedThisRun: boolean;
+  shisaSpawn: ShisaSpawnRecord | null;
+  partyMemberIds: string[];
+  roomsState?: {
+    roomIndex: number;
+    unlocked: boolean;
+    cleared: boolean;
+    portalUnlocked: boolean;
+  }[];
+}
 
 /** Wire envelope for Dedicated WebSocket Room Server (`server/coopServer.ts`). */
 export type WsClientToServerMsg =
@@ -608,6 +709,34 @@ export type WsClientToServerMsg =
       idempotencyKey?: string;
       tradeId: string;
       reason?: string;
+    }
+  | {
+      op: "dungeon_config";
+      dungeonId: DungeonId;
+      difficulty: DifficultyId;
+      hardcore: boolean;
+      playerLevel?: number;
+    }
+  | {
+      op: "dungeon_start";
+      dungeonId: DungeonId;
+      difficulty: DifficultyId;
+      hardcore: boolean;
+      playerLevel?: number;
+      seed?: number;
+    }
+  | {
+      op: "dungeon_member_death";
+      instanceId: string;
+    }
+  | {
+      op: "trading_lobby_enter";
+      tierId: TradingLobbyTierId;
+      playerLevel: number;
+    }
+  | {
+      op: "friend_sync";
+      friendIds: string[];
     };
 
 export type WsServerToClientMsg =
@@ -725,4 +854,41 @@ export type WsServerToClientMsg =
         at: string;
         data?: Record<string, unknown>;
       };
+    }
+  | {
+      op: "dungeon_config_sync";
+      roomCode: string;
+      dungeonId: DungeonId;
+      difficulty: DifficultyId;
+      hardcore: boolean;
+      highestUnlocked?: { dungeonId: DungeonId; difficulty: DifficultyId } | null;
+    }
+  | {
+      op: "dungeon_start_ack";
+      ok: boolean;
+      instanceId?: string;
+      dungeonId: DungeonId;
+      difficulty: DifficultyId;
+      hardcore: boolean;
+      reason?: string;
+      highestUnlocked?: { dungeonId: DungeonId; difficulty: DifficultyId } | null;
+    }
+  | {
+      op: "dungeon_error";
+      code: "LEVEL_TOO_LOW" | "INVALID_DUNGEON" | "NOT_HOST" | "HARDCORE_FAILED";
+      reason: string;
+      requiredLevel?: number;
+      highestUnlocked?: { dungeonId: DungeonId; difficulty: DifficultyId } | null;
+    }
+  | {
+      op: "trading_lobby_ack";
+      ok: boolean;
+      tierId: TradingLobbyTierId;
+      minLevel: number;
+      instanceId?: string;
+      reason?: string;
+    }
+  | {
+      op: "friend_sync_ack";
+      friendIds: string[];
     };

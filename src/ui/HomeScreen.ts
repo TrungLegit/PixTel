@@ -31,7 +31,12 @@ const LAST_NAME_KEY = "pixtel_last_player_name";
  * Dedicated Home / Title Screen shown on first launch:
  * Account flow: Sign in -> choose a public server -> select class -> start adventure.
  */
+export interface HomeScreenOptions {
+  onboardingManaged?: boolean;
+}
+
 export class HomeScreenUI {
+  private readonly onboardingManaged: boolean;
   private root: HTMLElement;
   private bgCanvas: HTMLCanvasElement;
   private bgCtx: CanvasRenderingContext2D;
@@ -68,9 +73,18 @@ export class HomeScreenUI {
   private cloudOnlySessionReady = false;
   private currentAccount: PlayerAccount | null = null;
   private readonly accountClient = new AccountClient({
-    onSessionChange: (token, leaseId) => this.game.gateway.updateAccessToken(token, leaseId),
-    onPasswordRecovery: () => this._enterPasswordRecoveryMode(),
-    onSessionSuperseded: (message) => void this._handleSessionSuperseded(message),
+    onSessionChange: (token, leaseId) => {
+      if (this.onboardingManaged) return;
+      this.game.gateway.updateAccessToken(token, leaseId);
+    },
+    onPasswordRecovery: () => {
+      if (this.onboardingManaged) return;
+      this._enterPasswordRecoveryMode();
+    },
+    onSessionSuperseded: (message) => {
+      if (this.onboardingManaged) return;
+      void this._handleSessionSuperseded(message);
+    },
   });
   private readonly accountStatusEl: HTMLElement;
   private readonly accountFormEl: HTMLElement;
@@ -93,8 +107,9 @@ export class HomeScreenUI {
   private readonly serverConnectButton: HTMLButtonElement;
   private loadingServers = false;
 
-  constructor(game: PixTelOpenWorldGame) {
+  constructor(game: PixTelOpenWorldGame, options: HomeScreenOptions = {}) {
     this.game = game;
+    this.onboardingManaged = Boolean(options.onboardingManaged);
     this.root = document.getElementById("screen-home")!;
     this.bgCanvas = document.getElementById("home-bg-canvas") as HTMLCanvasElement;
     this.bgCtx = this.bgCanvas.getContext("2d")!;
@@ -257,7 +272,7 @@ export class HomeScreenUI {
     document.getElementById("btn-home-server-refresh")?.addEventListener("click", () => void this._loadServers());
     this.serverConnectButton.addEventListener("click", () => void this._connectGameServer());
     window.setInterval(() => {
-      if (this.currentAccount && hasBackendApi() && !this.root.classList.contains("hidden")) {
+      if (!this.onboardingManaged && this.currentAccount && hasBackendApi() && !this.root.classList.contains("hidden")) {
         void this._loadServers();
       }
     }, 15_000);
@@ -306,11 +321,21 @@ export class HomeScreenUI {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") saveAndFlush();
     });
-    this._setTitleActionsDisabled(true);
-    void this._restoreAccount();
+    if (!this.onboardingManaged) {
+      this._setTitleActionsDisabled(true);
+      void this._restoreAccount();
+    } else {
+      this.accountRestorePending = false;
+      this._setTitleActionsDisabled(false);
+    }
   }
 
   private async _restoreAccount() {
+    if (this.onboardingManaged) {
+      this.accountRestorePending = false;
+      this._setTitleActionsDisabled(false);
+      return;
+    }
     try {
       const account = await this.accountClient.restore();
       await this._setAccount(account);
@@ -471,6 +496,7 @@ export class HomeScreenUI {
   }
 
   private async _handleSessionSuperseded(message: string) {
+    if (this.onboardingManaged) return;
     await this._setAccount(null);
     this.accountStatusEl.textContent = message;
     this.accountStatusEl.style.color = "#ffcc66";
@@ -481,6 +507,7 @@ export class HomeScreenUI {
   }
 
   private async _logoutAccount() {
+    if (this.onboardingManaged) return;
     this.accountLogoutButton.disabled = true;
     try {
       await this.accountClient.logout();
@@ -499,6 +526,7 @@ export class HomeScreenUI {
   }
 
   private async _setAccount(account: PlayerAccount | null) {
+    if (this.onboardingManaged) return;
     this.currentAccount = account;
     this.game.accountLoggedIn = Boolean(account);
     const backendReady = hasBackendApi();

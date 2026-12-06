@@ -91,6 +91,7 @@ export class ChatPanelUI {
   private quickDrawerMode: "none" | "emotes" | "pings" = "none";
   private collapsed = true;
   private keyboardAdjusted = false;
+  private wasCompact = false;
   private readonly messages = new Map<GatewayChatChannel, GatewayChatMessage[]>();
   private readonly allFeed: GatewayChatMessage[] = [];
   private readonly unreadCounts = new Map<GatewayChatChannel, number>();
@@ -213,9 +214,17 @@ export class ChatPanelUI {
       vv.addEventListener("scroll", () => this.updateViewportOffset());
     }
     window.addEventListener("resize", () => {
-      if (this.isCompactViewport() && !this.keyboardAdjusted) {
+      const compact = this.isCompactViewport();
+      if (!this.wasCompact && compact && !this.root.contains(document.activeElement)) {
+        this.collapsed = true;
+        this.quickDrawerMode = "none";
+        this.renderQuickDrawer();
+      }
+      this.wasCompact = compact;
+      if (compact && !this.keyboardAdjusted) {
         this.clearInlinePosition();
       }
+      this.syncCollapsedUi();
       this.updateViewportOffset();
     });
 
@@ -228,6 +237,7 @@ export class ChatPanelUI {
       },
       { passive: true }
     );
+    this.wasCompact = this.isCompactViewport();
     this.bindDrag();
     this.syncCollapsedUi();
     this.renderQuickDrawer();
@@ -259,9 +269,10 @@ export class ChatPanelUI {
   }
 
   private syncCollapsedUi() {
+    const totalUnread = Array.from(this.unreadCounts.values()).reduce((s, n) => s + n, 0);
     this.root.classList.toggle("collapsed", this.collapsed);
+    this.root.classList.toggle("has-unread", this.collapsed && totalUnread > 0);
     if (this.collapseBtn) {
-      const totalUnread = Array.from(this.unreadCounts.values()).reduce((s, n) => s + n, 0);
       this.collapseBtn.textContent = this.collapsed
         ? totalUnread > 0
           ? `+${Math.min(99, totalUnread)}`

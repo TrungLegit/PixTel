@@ -18,6 +18,7 @@ export interface CoopClientCallbacks {
   onPacket: (fromId: string, packet: NetGamePacket) => void;
   onPeerJoined: (peerId: string) => void;
   onPeerLeft: (peerId: string) => void;
+  onWsServerMessage?: (msg: WsServerToClientMsg) => void;
 }
 
 export interface WebSocketLike {
@@ -46,6 +47,14 @@ const ROOM_WIDE_PACKET_TYPES = new Set<NetGamePacket["type"]>([
   "hero_fx",
   "chat_message",
   "waypoint_unlocked",
+  "dungeon_config",
+  "dungeon_start",
+  "dungeon_state",
+  "dungeon_shisa_spawn",
+  "dungeon_clear",
+  "trading_lobby_tier",
+  "friend_sync",
+  "dungeon_error",
 ]);
 
 /**
@@ -241,6 +250,13 @@ export class CoopClient {
     }
   }
 
+  /** Sends a direct WebSocket protocol operation when connected in `ws` mode. */
+  sendWs(msg: WsClientToServerMsg): boolean {
+    if (this.mode !== "ws" || !this.ws || this.ws.readyState !== 1) return false;
+    this.ws.send(JSON.stringify(msg));
+    return true;
+  }
+
   disconnect() {
     this.wsIntent = null;
     if (this.wsRetryTimer !== null) clearTimeout(this.wsRetryTimer);
@@ -388,6 +404,33 @@ export class CoopClient {
           this.cb.onPeerLeft(msg.clientId);
         } else if (msg.op === "relay") {
           this._emitPeerPacket(msg.fromId, msg.packet);
+        } else if (
+          msg.op === "dungeon_config_sync" ||
+          msg.op === "dungeon_start_ack" ||
+          msg.op === "dungeon_error" ||
+          msg.op === "trading_lobby_ack" ||
+          msg.op === "friend_sync_ack"
+        ) {
+          this.cb.onWsServerMessage?.(msg);
+          if (msg.op === "dungeon_error") {
+            this._emitPeerPacket(this.hostId || "server", {
+              type: "dungeon_error",
+              code: msg.code,
+              reason: msg.reason,
+              requiredLevel: msg.requiredLevel,
+              highestUnlocked: msg.highestUnlocked ?? null,
+            });
+          } else if (msg.op === "trading_lobby_ack") {
+            this._emitPeerPacket(this.hostId || "server", {
+              type: "trading_lobby_tier",
+              playerId: this.localId,
+              tierId: msg.tierId,
+              minLevel: msg.minLevel,
+              instanceId: msg.instanceId,
+              ok: msg.ok,
+              reason: msg.reason,
+            });
+          }
         } else if (msg.op === "server_shutdown") {
           this.wsRetryAfterMs = Math.max(0, msg.retryAfterMs);
           this._setStatus("connecting", "Máy chủ đang khởi động lại; đang tự kết nối lại.");
@@ -501,7 +544,9 @@ export class CoopClient {
             pkt.type === "ping_beacon" ||
             pkt.type === "emote" ||
             pkt.type === "voice_state" ||
-            pkt.type === "chat_message"
+            pkt.type === "chat_message" ||
+            pkt.type === "friend_sync" ||
+            pkt.type === "trading_lobby_tier"
           ) {
             for (const [otherId, otherConn] of this.guestConns) {
               if (otherId !== conn.peer && otherConn.open) {

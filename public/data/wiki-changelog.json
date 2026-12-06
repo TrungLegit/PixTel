@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-05",
-  "latestVersion": "PIXTEL v4.2.1",
-  "totalEntries": 111,
+  "latestDate": "2026-12-06",
+  "latestVersion": "PIXTEL v4.2.2",
+  "totalEntries": 112,
   "versions": [
     {
       "versionGroup": "v4.2",
-      "count": 3,
-      "latestDate": "2026-12-05"
+      "count": 4,
+      "latestDate": "2026-12-06"
     },
     {
       "versionGroup": "v4.1",
@@ -107,6 +107,89 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-06-hop-nhat-cloudflare-v4-2-1-chroma-ranger-co-",
+      "rawTimestamp": "2026-12-06 00:55",
+      "date": "2026-12-06",
+      "time": "00:55",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Hợp Nhất Cloudflare `v4.2.1` + `Chroma Ranger` / Co-op, 5 Danh Mục Trang Bị, 16 Vũ Khí Mở Rộng & Hầm Ngục Dungeon Quest + QA Đa Nền Tảng",
+      "commitOrBranch": "`main` (nối tiếp `2d527a5` + `HEAD`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.2.2` — Full Cross-Platform Reconciliation, Expansion Arsenal & Dungeon Quest Rooms",
+      "version": "PIXTEL v4.2.2",
+      "versionGroup": "v4.2",
+      "highlights": [
+        "**Hợp nhất Cloudflare Pages (`https://pixtel.pages.dev/`) & Onboarding `v4.2.1`:** Mở quyền `microphone=(self)` trong `public/_headers` để WebRTC Voice Chat hoạt động trên Pages; chặn xung đột async `_restoreAccount()` của `HomeScreenUI` (`src/main.ts`, `src/ui/HomeScreen.ts`) làm ghi đè `saveSys.accountScope` khi Onboarding bật; sửa guard `/api/admin/*` trong `server/coopServer.ts` để Independent OAuth2 Super Admin (GitLab/Forgejo) chạy được cả khi không cấu hình Supabase `accountVerifier`.",
+        "**16 Vũ Khí Mở Rộng Tier 2–5 & Đồng Bộ Loot/Icon (`src/data/expansionWeapons.ts`, `scripts/production/generate_expansion_weapon_icons.mjs`, `src/assets/codixel-icons.{png,json}`, `src/data/equipments.ts`, `src/data/lootTables.ts`):** Bổ sung 4 vũ khí/Class cho `prism_knight`, `chroma_mage`, `bit_rogue`, `pixel_tinker` (Lv.6/12/18/24, `tradable: true`), giữ nguyên `EXOTIC_ITEMS` = 16 món, pack thêm 16 icon 24×24 vào atlas (`202 -> 218` frames, 0 pixel lệch ở 202 frame cũ) và nối bảng drop cho cả 16 vũ khí mới lẫn 6 món Ranger T3–T5.",
+        "**Rút gọn Hành Trang theo 5 Danh Mục Dungeon Quest & Khóa Cấp Trang Bị (`src/data/types.ts`, `src/systems/inventorySystem.ts`, `src/systems/saveSystem.ts`, `src/ui/InventoryModal.ts`):** Triển khai lớp UI 5 danh mục (`Weapons`, `Armors`, `Rings`, `Abilities`, `Cosmetics` kèm tab phụ `Tiêu hao & N.Liệu` / `Tất cả`), bảo toàn hoàn toàn `EQUIP_SLOTS` & PaperDoll bên dưới; hiển thị huy hiệu `🔒 Cần LV.X` và chặn mặc đồ vượt cấp (`canEquipItem`) nhưng vẫn cho giữ trong túi & Giao Dịch tự do; cho phép đổi/gắn Kỹ Năng Vũ Khí `[E]` và Danh Hiệu/Hào Quang ngay trong tab `Abilities` & `Cosmetics`.",
+        "**Hệ thống Phòng Tổ Đội, Phòng Giao Dịch & Phòng Hầm Ngục Dungeon Quest (`src/systems/dungeonRooms.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/net/protocol.ts`, `src/net/coopClient.ts`, `server/coopServer.ts`, `src/ui/CoopModal.ts`, `src/ui/HUD.ts`):**",
+        "Hỗ trợ 5 độ khó (`Easy`, `Medium`, `Hard`, `Insane`, `Nightmare`), chế độ **Hardcore (1 mạng chung · +35% EXP & Drop)** kèm cảnh báo người cấp thấp đứng sau, khóa cấp cứng theo từng cặp Dungeon/Độ khó cả client lẫn server (chặn nhảy cóc Lv.1 vào map cuối), và nút **`🎯 Chọn Hầm Ngục Kéo Cấp Tối Ưu`** (`getHighestUnlockedRunForLevel`).",
+        "Giữ nguyên **100% sát thương, máu & trang bị (`1.0×` full-power carry)** cho người cấp cao khi kéo phụ bản Dungeon Rooms (vẫn giữ nguyên giảm sát thương `overLevelGap` ở map thường ngoài thế giới mở), chia **EXP & Vàng riêng không chia đôi theo quân số**, cộng **`+3%` EXP mỗi bạn bè trong phòng (tối đa `+30%`)**, rơi trang bị đóng dấu `requiredLevel` theo cấp Dungeon, tách **3 bậc Phòng Giao Dịch (`Trading Lobbies` Lv1/Lv12/Lv22)**.",
+        "Triển khai **`Desert Temple (Legacy)`** sinh ngẫu nhiên **`3/4/5/6/7` phòng quái** (`Easy -> Nightmare`) giữa phòng Spawn & Boss cố định, kèm sự kiện **`Khô Gà Shisa`** tỷ lệ **`1/3` (~33.33%)** tối đa 1 lần mỗi lượt tại vị trí quái cuối cùng khi dọn phòng.",
+        "**Vá Lỗi Thực Chiến Đa Nền Tảng PC · Android · iPhone/iPad (`src/net/voiceChatManager.ts`, `src/systems/coopActivities.ts`, `src/game.ts`, `src/ui/{CoopModal,InventoryModal,MobileTouchUI,ChatPanel,HUD}.ts`, `src/ui/hudPreGameRedesign.css`, `style.css`):**",
+        "Sửa deadlock handshake Voice Chat (`shouldInitiateVoiceOffer`, polite glare rollback, báo lỗi mic rõ ràng), sửa `this.gainXp` khi nhận thưởng Co-op (`BUG-V41-01`), kiểm tra ô đi được cho `elemental_pads`/`obby_gauntlet` & scale quái theo map (`BUG-V41-04`), sửa `switchClassInTown` (`!isFtueUnarmedStashMode`) tự mặc lại vũ khí sở hữu khi chuyển qua Class chưa có đồ, chống reset DOM 10Hz bằng `lastRenderSig` trong `CoopModal` (`BUG-V41-03`), thêm nút Mobile Push-To-Talk `🎙 GIỮ NÓI`, nổi bật `[F]` tương tác Loot/Shisa/Đài, xóa nút `THẢ 1` trùng ở `qty=2`, sửa tràn khung `#hud-dungeon-pill <-> #game-chat` trên Mobile Landscape (`667×375`, `844×390`) và nâng khung Chat trên iPad (`1024×768`) vượt lên trên `#touch-joy-zone`."
+      ],
+      "bullets": [
+        {
+          "text": "**Hợp nhất Cloudflare Pages (`https://pixtel.pages.dev/`) & Onboarding `v4.2.1`:** Mở quyền `microphone=(self)` trong `public/_headers` để WebRTC Voice Chat hoạt động trên Pages; chặn xung đột async `_restoreAccount()` của `HomeScreenUI` (`src/main.ts`, `src/ui/HomeScreen.ts`) làm ghi đè `saveSys.accountScope` khi Onboarding bật; sửa guard `/api/admin/*` trong `server/coopServer.ts` để Independent OAuth2 Super Admin (GitLab/Forgejo) chạy được cả khi không cấu hình Supabase `accountVerifier`.",
+          "depth": 0
+        },
+        {
+          "text": "**16 Vũ Khí Mở Rộng Tier 2–5 & Đồng Bộ Loot/Icon (`src/data/expansionWeapons.ts`, `scripts/production/generate_expansion_weapon_icons.mjs`, `src/assets/codixel-icons.{png,json}`, `src/data/equipments.ts`, `src/data/lootTables.ts`):** Bổ sung 4 vũ khí/Class cho `prism_knight`, `chroma_mage`, `bit_rogue`, `pixel_tinker` (Lv.6/12/18/24, `tradable: true`), giữ nguyên `EXOTIC_ITEMS` = 16 món, pack thêm 16 icon 24×24 vào atlas (`202 -> 218` frames, 0 pixel lệch ở 202 frame cũ) và nối bảng drop cho cả 16 vũ khí mới lẫn 6 món Ranger T3–T5.",
+          "depth": 0
+        },
+        {
+          "text": "**Rút gọn Hành Trang theo 5 Danh Mục Dungeon Quest & Khóa Cấp Trang Bị (`src/data/types.ts`, `src/systems/inventorySystem.ts`, `src/systems/saveSystem.ts`, `src/ui/InventoryModal.ts`):** Triển khai lớp UI 5 danh mục (`Weapons`, `Armors`, `Rings`, `Abilities`, `Cosmetics` kèm tab phụ `Tiêu hao & N.Liệu` / `Tất cả`), bảo toàn hoàn toàn `EQUIP_SLOTS` & PaperDoll bên dưới; hiển thị huy hiệu `🔒 Cần LV.X` và chặn mặc đồ vượt cấp (`canEquipItem`) nhưng vẫn cho giữ trong túi & Giao Dịch tự do; cho phép đổi/gắn Kỹ Năng Vũ Khí `[E]` và Danh Hiệu/Hào Quang ngay trong tab `Abilities` & `Cosmetics`.",
+          "depth": 0
+        },
+        {
+          "text": "**Hệ thống Phòng Tổ Đội, Phòng Giao Dịch & Phòng Hầm Ngục Dungeon Quest (`src/systems/dungeonRooms.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/net/protocol.ts`, `src/net/coopClient.ts`, `server/coopServer.ts`, `src/ui/CoopModal.ts`, `src/ui/HUD.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Hỗ trợ 5 độ khó (`Easy`, `Medium`, `Hard`, `Insane`, `Nightmare`), chế độ **Hardcore (1 mạng chung · +35% EXP & Drop)** kèm cảnh báo người cấp thấp đứng sau, khóa cấp cứng theo từng cặp Dungeon/Độ khó cả client lẫn server (chặn nhảy cóc Lv.1 vào map cuối), và nút **`🎯 Chọn Hầm Ngục Kéo Cấp Tối Ưu`** (`getHighestUnlockedRunForLevel`).",
+          "depth": 1
+        },
+        {
+          "text": "Giữ nguyên **100% sát thương, máu & trang bị (`1.0×` full-power carry)** cho người cấp cao khi kéo phụ bản Dungeon Rooms (vẫn giữ nguyên giảm sát thương `overLevelGap` ở map thường ngoài thế giới mở), chia **EXP & Vàng riêng không chia đôi theo quân số**, cộng **`+3%` EXP mỗi bạn bè trong phòng (tối đa `+30%`)**, rơi trang bị đóng dấu `requiredLevel` theo cấp Dungeon, tách **3 bậc Phòng Giao Dịch (`Trading Lobbies` Lv1/Lv12/Lv22)**.",
+          "depth": 1
+        },
+        {
+          "text": "Triển khai **`Desert Temple (Legacy)`** sinh ngẫu nhiên **`3/4/5/6/7` phòng quái** (`Easy -> Nightmare`) giữa phòng Spawn & Boss cố định, kèm sự kiện **`Khô Gà Shisa`** tỷ lệ **`1/3` (~33.33%)** tối đa 1 lần mỗi lượt tại vị trí quái cuối cùng khi dọn phòng.",
+          "depth": 1
+        },
+        {
+          "text": "**Vá Lỗi Thực Chiến Đa Nền Tảng PC · Android · iPhone/iPad (`src/net/voiceChatManager.ts`, `src/systems/coopActivities.ts`, `src/game.ts`, `src/ui/{CoopModal,InventoryModal,MobileTouchUI,ChatPanel,HUD}.ts`, `src/ui/hudPreGameRedesign.css`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Sửa deadlock handshake Voice Chat (`shouldInitiateVoiceOffer`, polite glare rollback, báo lỗi mic rõ ràng), sửa `this.gainXp` khi nhận thưởng Co-op (`BUG-V41-01`), kiểm tra ô đi được cho `elemental_pads`/`obby_gauntlet` & scale quái theo map (`BUG-V41-04`), sửa `switchClassInTown` (`!isFtueUnarmedStashMode`) tự mặc lại vũ khí sở hữu khi chuyển qua Class chưa có đồ, chống reset DOM 10Hz bằng `lastRenderSig` trong `CoopModal` (`BUG-V41-03`), thêm nút Mobile Push-To-Talk `🎙 GIỮ NÓI`, nổi bật `[F]` tương tác Loot/Shisa/Đài, xóa nút `THẢ 1` trùng ở `qty=2`, sửa tràn khung `#hud-dungeon-pill <-> #game-chat` trên Mobile Landscape (`667×375`, `844×390`) và nâng khung Chat trên iPad (`1024×768`) vượt lên trên `#touch-joy-zone`.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/{types,expansionWeapons,equipments,lootTables}.ts",
+        "scripts/production/generate_expansion_weapon_icons.mjs",
+        "src/assets/codixel-icons.{png,json}",
+        "src/systems/{dungeonRooms,inventorySystem,combat,saveSystem,coopActivities}.ts",
+        "src/net/{protocol,coopClient,voiceChatManager}.ts",
+        "server/coopServer.ts",
+        "src/game.ts",
+        "src/main.ts",
+        "src/ui/{InventoryModal,CoopModal,HUD,MobileTouchUI,ChatPanel,HomeScreen}.ts",
+        "src/ui/hudPreGameRedesign.css",
+        "style.css",
+        "index.html",
+        "public/_headers",
+        "tests/{dungeonRoomsAndSlotsTests,featureTests}.ts"
+      ],
+      "filesText": "`src/data/{types,expansionWeapons,equipments,lootTables}.ts`, `scripts/production/generate_expansion_weapon_icons.mjs`, `src/assets/codixel-icons.{png,json}`, `src/systems/{dungeonRooms,inventorySystem,combat,saveSystem,coopActivities}.ts`, `src/net/{protocol,coopClient,voiceChatManager}.ts`, `server/coopServer.ts`, `src/game.ts`, `src/main.ts`, `src/ui/{InventoryModal,CoopModal,HUD,MobileTouchUI,ChatPanel,HomeScreen}.ts`, `src/ui/hudPreGameRedesign.css`, `style.css`, `index.html`, `public/_headers`, `tests/{dungeonRoomsAndSlotsTests,featureTests}.ts`.",
+      "verified": "`npm run export:map-drops` (95 tables, 1293 rows, 155 unique items, 0 gaps) & `npm run build:wiki` (201 items).; `npm run typecheck`, `npm test` (**132/132 suites PASS** gồm `Suite 43 Dungeon Rooms` — Shisa empirical `32.90%` / 3,000 trials — & `Suite 44`), `npm run build` (`346` modules), `npm run build:server` (`dist-server/coopServer.mjs 1.3mb`), `npm run deploy:check` (`check-secrets.mjs --strict` 0 findings, 13/13 `dist/` artifacts ready cho `https://pixtel.pages.dev/`).; **3 Bot Playwright QA song song trên `vite preview` + live `coopServer.mjs` (`PC 1280×720 & 1920×1080 + 2P WS Co-op`, `Android 390×844 & 667×375`, `iPhone 844×390 & iPad 1024×768`):** PASS toàn bộ onboarding, chuyển đổi đủ 5 Class, 5 danh mục túi đồ & khóa LV.24, phòng Co-op khóa cấp & `Desert Temple (Legacy)`, `elemental_pads`/`obby_gauntlet`, Party Chat 2 chiều, Trading Lobbies, iOS `16px` input & touch target `>= 44px` với **`0` lỗi console/pageerror và `0` chồng lấn HUD**.",
+      "handoff": "`npm run deploy:check` xác nhận sẵn sàng cho `https://pixtel.pages.dev/`, nhưng bản `wrangler pages deploy` thực tế lên Cloudflare cần biến môi trường `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` (chạy trên CI/máy dev có token).",
+      "nextSteps": "Chạy GitLab/Cloudflare Pages deploy pipeline (hoặc `npm run deploy`) với `CLOUDFLARE_API_TOKEN` để đưa bản `v4.2.2` lên `https://pixtel.pages.dev/`."
+    },
     {
       "id": "2026-12-05-hoan-thien-tich-hop-onboarding-v4-2-1-va-loi",
       "rawTimestamp": "2026-12-05 15:10",

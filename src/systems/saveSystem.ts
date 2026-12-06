@@ -13,7 +13,9 @@ import type {
   SaveDataV3,
   SavedCharacterMeta,
   StatBonus,
+  WeaponSkillId,
 } from "../data/types";
+import { WEAPON_SKILLS } from "../data/weaponSkills";
 import { MAP_CATALOG } from "../data/maps";
 import type { CloudSaveProvider } from "../net/cloudSaveClient";
 import { VI } from "../i18n/vi";
@@ -172,6 +174,13 @@ function sanitizeItem(
   }
   if (typeof value.infusedElement === "string" && VALID_ELEMENTS.includes(value.infusedElement as InfusableElement)) {
     instance.infusedElement = value.infusedElement as InfusableElement;
+  }
+  if (
+    def.category === "equipment" &&
+    typeof value.requiredLevel === "number" &&
+    Number.isFinite(value.requiredLevel)
+  ) {
+    instance.requiredLevel = finiteInteger(value.requiredLevel, 1, 1, 100);
   }
   const bonusStats = sanitizeBonusStats(value.bonusStats);
   if (bonusStats) instance.bonusStats = bonusStats;
@@ -382,6 +391,13 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
     typeof value.accountId === "string" && value.accountId.trim()
       ? value.accountId.trim().slice(0, 128)
       : undefined;
+  const equippedAbilityId =
+    typeof value.equippedAbilityId === "string" && value.equippedAbilityId in WEAPON_SKILLS
+      ? (value.equippedAbilityId as WeaponSkillId)
+      : undefined;
+  const friendIds = Array.isArray(value.friendIds)
+    ? cleanIdList(value.friendIds).slice(0, 50)
+    : undefined;
 
   return {
     version: 3,
@@ -427,6 +443,8 @@ export function sanitizeSaveData(value: unknown): SaveDataV3 | null {
     discoveredMapIds,
     ...(unlockedPortalIds !== undefined ? { unlockedPortalIds } : {}),
     ...(dungeonChallengeTier !== undefined ? { dungeonChallengeTier } : {}),
+    ...(equippedAbilityId !== undefined ? { equippedAbilityId } : {}),
+    ...(friendIds !== undefined ? { friendIds } : {}),
     discoveredLore: cleanIdList(value.discoveredLore),
     unlockedHiddenItems: cleanIdList(value.unlockedHiddenItems),
     unlockedHiddenRecipes: cleanIdList(value.unlockedHiddenRecipes),

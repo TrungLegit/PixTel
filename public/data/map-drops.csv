@@ -28,8 +28,12 @@ meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,root_golem,Golem Rễ Cây (Boss Phụ),arm
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,root_golem,Golem Rễ Cây (Boss Phụ),wpn_meadow_edge,Lưỡi Quang Thảo Nguyên,uncommon,equipment,false,0.2,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,root_golem,Golem Rễ Cây (Boss Phụ),wp_vanguard_chipped,Kiếm Sứt Mẻ Vệ Binh,common,equipment,false,0.18,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,root_golem,Golem Rễ Cây (Boss Phụ),wpn_meadow_wand,Trượng Mầm Xanh,uncommon,equipment,false,0.18,1,1,0,,pity_meadow_enemy,8,15,1,false,false
+meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,root_golem,Golem Rễ Cây (Boss Phụ),exp_wpn_glacier_halberd,Kích Băng Sương Phủ,uncommon,equipment,false,0.14,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,root_golem,Golem Rễ Cây (Boss Phụ),key_season_spring,Chìa Rương Mùa Xuân,rare,material,false,0.14,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,root_golem,Golem Rễ Cây (Boss Phụ),chp_overclock,Pix-Chip Ép Xung,uncommon,equipment,false,0.12,1,1,0,,pity_meadow_enemy,8,15,1,false,false
+meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,root_golem,Golem Rễ Cây (Boss Phụ),exp_wpn_cryo_scattergun,Súng Hoa Cải Hàn Băng,uncommon,equipment,false,0.12,1,1,0,,pity_meadow_enemy,8,15,1,false,false
+meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,root_golem,Golem Rễ Cây (Boss Phụ),exp_wpn_neon_kukri,Dao Quắm Neon Bit,uncommon,equipment,false,0.12,1,1,0,,pity_meadow_enemy,8,15,1,false,false
+meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,root_golem,Golem Rễ Cây (Boss Phụ),exp_wpn_prismatic_scepter,Quyền Trượng Lăng Kính,uncommon,equipment,false,0.12,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,root_golem,Golem Rễ Cây (Boss Phụ),mat_warden_crest,Ấn Chiến Thần Vệ Thạch,rare,material,false,0.035,1,1,0,meadow,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,thorn_archer,Xạ Thủ Gai,mat_glitch_core,Lõi Glitch,common,material,false,0.74,1,2,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,thorn_archer,Xạ Thủ Gai,mat_iron_ore,Quặng Sắt Xám,common,material,false,0.46,1,2,0,,pity_meadow_enemy,8,15,1,false,false
@@ -41,6 +45,8 @@ meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,thorn_archer,Xạ Thủ Gai,cs_mirage_vial,
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,thorn_archer,Xạ Thủ Gai,wpn_leaf_daggers,Song Đao Lục Bảo,uncommon,equipment,false,0.08,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,thorn_archer,Xạ Thủ Gai,wpn_volt_blaster,Súng Hạt Lục Quang,uncommon,equipment,false,0.08,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,thorn_archer,Xạ Thủ Gai,hm_moss_hood,Mũ Trùm Rêu Phong,uncommon,equipment,false,0.07,1,1,0,,pity_meadow_enemy,8,15,1,false,false
+meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,thorn_archer,Xạ Thủ Gai,exp_wpn_cryo_scattergun,Súng Hoa Cải Hàn Băng,uncommon,equipment,false,0.065,1,1,0,,pity_meadow_enemy,8,15,1,false,false
+meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,thorn_archer,Xạ Thủ Gai,exp_wpn_neon_kukri,Dao Quắm Neon Bit,uncommon,equipment,false,0.065,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,thorn_archer,Xạ Thủ Gai,key_season_spring,Chìa Rương Mùa Xuân,rare,material,false,0.06,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,thorn_archer,Xạ Thủ Gai,mat_warden_crest,Ấn Chiến Thần Vệ Thạch,rare,material,false,0.035,1,1,0,meadow,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,zephyr_moth,Bướm Gió Bào Tử,mat_glitch_core,Lõi Glitch,common,material,false,0.74,1,2,0,,pity_meadow_enemy,8,15,1,false,false
@@ -55,6 +61,7 @@ meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,zephyr_moth,Bướm Gió Bào Tử,bts_mead
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,zephyr_moth,Bướm Gió Bào Tử,chp_overclock,Pix-Chip Ép Xung,uncommon,equipment,false,0.07,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,zephyr_moth,Bướm Gió Bào Tử,wpn_leaf_daggers,Song Đao Lục Bảo,uncommon,equipment,false,0.07,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,zephyr_moth,Bướm Gió Bào Tử,wpn_meadow_wand,Trượng Mầm Xanh,uncommon,equipment,false,0.07,1,1,0,,pity_meadow_enemy,8,15,1,false,false
+meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,zephyr_moth,Bướm Gió Bào Tử,exp_wpn_prismatic_scepter,Quyền Trượng Lăng Kính,uncommon,equipment,false,0.065,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,zephyr_moth,Bướm Gió Bào Tử,key_season_spring,Chìa Rương Mùa Xuân,rare,material,false,0.06,1,1,0,,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,enemy,zephyr_moth,Bướm Gió Bào Tử,mat_warden_crest,Ấn Chiến Thần Vệ Thạch,rare,material,false,0.035,1,1,0,meadow,pity_meadow_enemy,8,15,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,boss,boss_xing_warden,HỘ VỆ CỔ THỤ — XING WARDEN,mat_ancient_sap,Nhựa Cổ Thụ Ngàn Năm,uncommon,material,true,1,2,3,0,,pity_meadow_boss,2,5,1,false,false
@@ -73,6 +80,8 @@ meadow,ĐỒNG CỎ XÁM,1,1,4,boss,boss_xing_warden,HỘ VỆ CỔ THỤ — XI
 meadow,ĐỒNG CỎ XÁM,1,1,4,boss,boss_xing_warden,HỘ VỆ CỔ THỤ — XING WARDEN,wpn_leaf_daggers,Song Đao Lục Bảo,uncommon,equipment,false,0.35,1,1,0,,pity_meadow_boss,2,5,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,boss,boss_xing_warden,HỘ VỆ CỔ THỤ — XING WARDEN,wpn_meadow_wand,Trượng Mầm Xanh,uncommon,equipment,false,0.35,1,1,0,,pity_meadow_boss,2,5,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,boss,boss_xing_warden,HỘ VỆ CỔ THỤ — XING WARDEN,wpn_volt_blaster,Súng Hạt Lục Quang,uncommon,equipment,false,0.35,1,1,0,,pity_meadow_boss,2,5,1,false,false
+meadow,ĐỒNG CỎ XÁM,1,1,4,boss,boss_xing_warden,HỘ VỆ CỔ THỤ — XING WARDEN,exp_wpn_glacier_halberd,Kích Băng Sương Phủ,uncommon,equipment,false,0.3,1,1,0,,pity_meadow_boss,2,5,1,false,false
+meadow,ĐỒNG CỎ XÁM,1,1,4,boss,boss_xing_warden,HỘ VỆ CỔ THỤ — XING WARDEN,exp_wpn_prismatic_scepter,Quyền Trượng Lăng Kính,uncommon,equipment,false,0.3,1,1,0,,pity_meadow_boss,2,5,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,chest,camp_meadow_boss,Rương Thủ Lĩnh ĐỒNG CỎ XÁM,key_season_spring,Chìa Rương Mùa Xuân,rare,material,true,1,1,1,0,,pity_meadow_chest,2,4,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,chest,camp_meadow_boss,Rương Thủ Lĩnh ĐỒNG CỎ XÁM,mat_prism_shard,Mảnh Lăng Kính,uncommon,material,true,1,2,4,0,,pity_meadow_chest,2,4,1,false,false
 meadow,ĐỒNG CỎ XÁM,1,1,4,chest,camp_meadow_boss,Rương Thủ Lĩnh ĐỒNG CỎ XÁM,pot_hp,Bình Máu Sắc Độ,uncommon,consumable,false,0.75,2,3,0,,pity_meadow_chest,2,4,1,false,false
@@ -163,6 +172,7 @@ beach,Bãi Biển San Hô,1,3,6,enemy,zephyr_moth,Bướm Gió Bào Tử,mat_cor
 beach,Bãi Biển San Hô,1,3,6,enemy,zephyr_moth,Bướm Gió Bào Tử,chp_overclock,Pix-Chip Ép Xung,uncommon,equipment,false,0.07,1,1,0,,pity_beach_enemy,8,15,3,false,false
 beach,Bãi Biển San Hô,1,3,6,enemy,zephyr_moth,Bướm Gió Bào Tử,wpn_leaf_daggers,Song Đao Lục Bảo,uncommon,equipment,false,0.07,1,1,0,,pity_beach_enemy,8,15,3,false,false
 beach,Bãi Biển San Hô,1,3,6,enemy,zephyr_moth,Bướm Gió Bào Tử,wpn_meadow_wand,Trượng Mầm Xanh,uncommon,equipment,false,0.07,1,1,0,,pity_beach_enemy,8,15,3,false,false
+beach,Bãi Biển San Hô,1,3,6,enemy,zephyr_moth,Bướm Gió Bào Tử,exp_wpn_prismatic_scepter,Quyền Trượng Lăng Kính,uncommon,equipment,false,0.065,1,1,0,,pity_beach_enemy,8,15,3,false,false
 beach,Bãi Biển San Hô,1,3,6,enemy,zephyr_moth,Bướm Gió Bào Tử,key_season_spring,Chìa Rương Mùa Xuân,rare,material,false,0.06,1,1,0,,pity_beach_enemy,8,15,3,false,false
 beach,Bãi Biển San Hô,1,3,6,boss,boss_beach_warden,HỘ VỆ SAN HÔ — BEACH WARDEN,mat_coral_pearl,Ngọc Trai San Hô,rare,material,true,1,2,3,0,beach,pity_beach_boss,2,5,3,false,false
 beach,Bãi Biển San Hô,1,3,6,boss,boss_beach_warden,HỘ VỆ SAN HÔ — BEACH WARDEN,mat_pigment_wind,Bột Phong Linh Ngọc,rare,material,true,1,1,2,0,,pity_beach_boss,2,5,3,false,false
@@ -180,6 +190,8 @@ beach,Bãi Biển San Hô,1,3,6,boss,boss_beach_warden,HỘ VỆ SAN HÔ — BEA
 beach,Bãi Biển San Hô,1,3,6,boss,boss_beach_warden,HỘ VỆ SAN HÔ — BEACH WARDEN,wpn_meadow_edge,Lưỡi Quang Thảo Nguyên,uncommon,equipment,false,0.35,1,1,1,,pity_beach_boss,2,5,3,false,false
 beach,Bãi Biển San Hô,1,3,6,boss,boss_beach_warden,HỘ VỆ SAN HÔ — BEACH WARDEN,wpn_meadow_wand,Trượng Mầm Xanh,uncommon,equipment,false,0.35,1,1,1,,pity_beach_boss,2,5,3,false,false
 beach,Bãi Biển San Hô,1,3,6,boss,boss_beach_warden,HỘ VỆ SAN HÔ — BEACH WARDEN,wpn_volt_blaster,Súng Hạt Lục Quang,uncommon,equipment,false,0.35,1,1,1,,pity_beach_boss,2,5,3,false,false
+beach,Bãi Biển San Hô,1,3,6,boss,boss_beach_warden,HỘ VỆ SAN HÔ — BEACH WARDEN,exp_wpn_cryo_scattergun,Súng Hoa Cải Hàn Băng,uncommon,equipment,false,0.3,1,1,1,,pity_beach_boss,2,5,3,false,false
+beach,Bãi Biển San Hô,1,3,6,boss,boss_beach_warden,HỘ VỆ SAN HÔ — BEACH WARDEN,exp_wpn_neon_kukri,Dao Quắm Neon Bit,uncommon,equipment,false,0.3,1,1,1,,pity_beach_boss,2,5,3,false,false
 beach,Bãi Biển San Hô,1,3,6,boss,boss_beach_warden,HỘ VỆ SAN HÔ — BEACH WARDEN,exo_wpn_venom_claws,Móng Vuốt Độc Ảnh,rare,equipment,false,0.16,1,1,1,,pity_beach_boss,2,5,3,false,false
 beach,Bãi Biển San Hô,1,3,6,chest,beach_tide_cache,Kho Báu Bãi Biển San Hô,mat_prism_shard,Mảnh Lăng Kính,uncommon,material,true,1,2,4,0,,pity_beach_chest,2,4,3,false,false
 beach,Bãi Biển San Hô,1,3,6,chest,beach_tide_cache,Kho Báu Bãi Biển San Hô,mat_tide_salt,Muối Triều Tinh Khiết,uncommon,material,false,0.85,2,4,0,beach,pity_beach_chest,2,4,3,false,false
@@ -201,7 +213,9 @@ quartz,RỪNG THẠCH ANH,2,5,9,enemy,bleach_hound,Dơi Pha Lê,mat_pigment_cyan
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,bleach_hound,Dơi Pha Lê,pot_hp_greater,Lọ Máu Tinh Khiết,rare,consumable,false,0.15,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,bleach_hound,Dơi Pha Lê,bts_quartz_greaves,Ủng Pha Lê Khúc Xạ,rare,equipment,false,0.12,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,bleach_hound,Dơi Pha Lê,wpn_quartz_reaver,Hàn Tinh Thạch Anh,rare,equipment,false,0.09,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,bleach_hound,Dơi Pha Lê,bts_ranger_striders,Ủng Săn Đêm Gió Thoảng,rare,equipment,false,0.08,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,bleach_hound,Dơi Pha Lê,wpn_glitch_fangs,Song Đao Ảnh Tốc,rare,equipment,false,0.08,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,bleach_hound,Dơi Pha Lê,exp_wpn_frostfang_edge,Song Đao Nanh Băng,rare,equipment,false,0.07,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,bleach_hound,Dơi Pha Lê,key_season_winter,Chìa Rương Mùa Đông,rare,material,false,0.055,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,bleach_hound,Dơi Pha Lê,mat_elder_core,Lõi Rễ Cổ Vùng 2,rare,material,false,0.03,1,1,0,quartz,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,bleach_hound,Dơi Pha Lê,exo_wpn_phantom_boomerang,Song Luân Bóng Đêm,rare,equipment,false,0.028,1,1,0,,pity_quartz_enemy,8,15,5,false,false
@@ -215,9 +229,13 @@ quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Đi�
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,pot_aegis_flask,Bình Hộ Thuẫn Pha Lê,rare,consumable,false,0.12,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,arm_quartz_plate,Giáp Thạch Anh,rare,equipment,false,0.1,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,chp_prism_core,Pix-Chip Lõi Quang,rare,equipment,false,0.1,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,bts_ranger_striders,Ủng Săn Đêm Gió Thoảng,rare,equipment,false,0.09,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,chp_quiver_feather,Ống Tên Lông Vũ Sắc Độ,rare,equipment,false,0.09,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,rng_quartz_eye,Nhẫn Mắt Pha Lê,rare,equipment,false,0.09,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,wpn_pulse_carbine,Súng Trường Xung Mạch,rare,equipment,false,0.09,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,b1_wpn_refract_lance,Thương Lăng Kính Khúc Xạ,rare,equipment,false,0.08,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,exp_wpn_crimson_claymore,Trọng Kiếm Huyết Tinh,rare,equipment,false,0.08,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,exp_wpn_frostweaver_rod,Pháp Trượng Dệt Băng,rare,equipment,false,0.08,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,wpn_glitch_fangs,Song Đao Ảnh Tốc,rare,equipment,false,0.08,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,key_season_winter,Chìa Rương Mùa Đông,rare,material,false,0.06,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,prism_arachnid,Nhện Tinh Thể Tụ Điện,exo_wpn_tesla_coilgun,Súng Cuộn Tesla,rare,equipment,false,0.03,1,1,0,,pity_quartz_enemy,8,15,5,false,false
@@ -234,7 +252,11 @@ quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss P
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss Phụ),wpn_quartz_reaver,Hàn Tinh Thạch Anh,rare,equipment,false,0.18,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss Phụ),cs_mirage_vial,Lọ Sương Mù Ảo Ảnh,uncommon,consumable,false,0.16,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss Phụ),rng_quartz_eye,Nhẫn Mắt Pha Lê,rare,equipment,false,0.16,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss Phụ),exp_wpn_crimson_claymore,Trọng Kiếm Huyết Tinh,rare,equipment,false,0.14,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss Phụ),exp_wpn_frostweaver_rod,Pháp Trượng Dệt Băng,rare,equipment,false,0.14,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss Phụ),wp_spark_staff,Trượng Lôi Đình Tí Hon,rare,equipment,false,0.14,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss Phụ),exp_wpn_amber_railcarbine,Súng Trường Từ Hổ Phách,rare,equipment,false,0.12,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss Phụ),exp_wpn_frostfang_edge,Song Đao Nanh Băng,rare,equipment,false,0.12,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss Phụ),wp_briar_dagger,Dao Găm Gai Rừng,rare,equipment,false,0.1,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss Phụ),exo_wpn_thunder_halberd,Lôi Kích Thiên Đình,rare,equipment,false,0.09,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_knight,Kỵ Sĩ Thạch Anh (Boss Phụ),exo_helm_frost_gaze,Mũ Nhãn Băng Tộc,rare,equipment,false,0.08,1,1,0,,pity_quartz_enemy,8,15,5,false,false
@@ -250,6 +272,8 @@ quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_stalker,Cua Thạch Anh,hlm_quartz_
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_stalker,Cua Thạch Anh,wpn_prism_halberd,Trường Kích Lăng Kính,rare,equipment,false,0.09,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_stalker,Cua Thạch Anh,wpn_pulse_carbine,Súng Trường Xung Mạch,rare,equipment,false,0.09,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_stalker,Cua Thạch Anh,acc_amulet_wind,Dây Chuyền Hơi Thở Gió,rare,equipment,false,0.08,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_stalker,Cua Thạch Anh,chp_quiver_feather,Ống Tên Lông Vũ Sắc Độ,rare,equipment,false,0.07,1,1,0,,pity_quartz_enemy,8,15,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_stalker,Cua Thạch Anh,exp_wpn_amber_railcarbine,Súng Trường Từ Hổ Phách,rare,equipment,false,0.07,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_stalker,Cua Thạch Anh,key_season_winter,Chìa Rương Mùa Đông,rare,material,false,0.06,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_stalker,Cua Thạch Anh,exo_wpn_venom_claws,Móng Vuốt Độc Ảnh,rare,equipment,false,0.035,1,1,0,,pity_quartz_enemy,8,15,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,enemy,quartz_stalker,Cua Thạch Anh,mat_elder_core,Lõi Rễ Cổ Vùng 2,rare,material,false,0.03,1,1,0,quartz,pity_quartz_enemy,8,15,5,false,false
@@ -282,8 +306,11 @@ quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLI
 quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLIGHT PRISM,cs_mirage_vial,Lọ Sương Mù Ảo Ảnh,uncommon,consumable,false,0.45,1,1,0,,pity_quartz_boss,2,5,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLIGHT PRISM,mat_meteor_shard,Mảnh Đá Sao Rơi,legendary,material,false,0.4,1,1,0,,pity_quartz_boss,2,5,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLIGHT PRISM,wp_spark_staff,Trượng Lôi Đình Tí Hon,rare,equipment,false,0.38,1,1,0,,pity_quartz_boss,2,5,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLIGHT PRISM,bts_ranger_striders,Ủng Săn Đêm Gió Thoảng,rare,equipment,false,0.35,1,1,1,,pity_quartz_boss,2,5,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLIGHT PRISM,wpn_chroma_scepter,Quyền Trượng Tam Nguyên,rare,equipment,false,0.35,1,1,1,,pity_quartz_boss,2,5,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLIGHT PRISM,wpn_prism_halberd,Trường Kích Lăng Kính,rare,equipment,false,0.35,1,1,1,,pity_quartz_boss,2,5,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLIGHT PRISM,exp_wpn_crimson_claymore,Trọng Kiếm Huyết Tinh,rare,equipment,false,0.32,1,1,1,,pity_quartz_boss,2,5,5,false,false
+quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLIGHT PRISM,exp_wpn_frostweaver_rod,Pháp Trượng Dệt Băng,rare,equipment,false,0.32,1,1,1,,pity_quartz_boss,2,5,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLIGHT PRISM,exo_helm_frost_gaze,Mũ Nhãn Băng Tộc,rare,equipment,false,0.2,1,1,1,,pity_quartz_boss,2,5,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLIGHT PRISM,exo_helm_storm_crown,Mũ Lôi Đế,rare,equipment,false,0.2,1,1,1,,pity_quartz_boss,2,5,5,false,false
 quartz,RỪNG THẠCH ANH,2,5,9,boss,boss_blight_root,RỒNG LĂNG KÍNH — BLIGHT PRISM,exo_wpn_thunder_halberd,Lôi Kích Thiên Đình,rare,equipment,false,0.2,1,1,1,,pity_quartz_boss,2,5,5,false,false
@@ -341,8 +368,10 @@ marsh,Đầm Lầy Mù Sương,2,6,9,enemy,bleach_hound,Dơi Pha Lê,mat_pigment
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,bleach_hound,Dơi Pha Lê,pot_hp_greater,Lọ Máu Tinh Khiết,rare,consumable,false,0.15,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,bleach_hound,Dơi Pha Lê,bts_quartz_greaves,Ủng Pha Lê Khúc Xạ,rare,equipment,false,0.12,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,bleach_hound,Dơi Pha Lê,wpn_quartz_reaver,Hàn Tinh Thạch Anh,rare,equipment,false,0.09,1,1,0,,pity_marsh_enemy,8,15,6,false,false
+marsh,Đầm Lầy Mù Sương,2,6,9,enemy,bleach_hound,Dơi Pha Lê,bts_ranger_striders,Ủng Săn Đêm Gió Thoảng,rare,equipment,false,0.08,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,bleach_hound,Dơi Pha Lê,wpn_glitch_fangs,Song Đao Ảnh Tốc,rare,equipment,false,0.08,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,bleach_hound,Dơi Pha Lê,mat_marsh_lotus,Bạch Liên Đầm Lầy,rare,material,false,0.075,1,1,0,marsh,pity_marsh_enemy,8,15,6,false,false
+marsh,Đầm Lầy Mù Sương,2,6,9,enemy,bleach_hound,Dơi Pha Lê,exp_wpn_frostfang_edge,Song Đao Nanh Băng,rare,equipment,false,0.07,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,bleach_hound,Dơi Pha Lê,key_season_winter,Chìa Rương Mùa Đông,rare,material,false,0.055,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,bleach_hound,Dơi Pha Lê,exo_wpn_phantom_boomerang,Song Luân Bóng Đêm,rare,equipment,false,0.028,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,bleach_hound,Dơi Pha Lê,exo_helm_frost_gaze,Mũ Nhãn Băng Tộc,rare,equipment,false,0.022,1,1,0,,pity_marsh_enemy,8,15,6,false,false
@@ -357,6 +386,8 @@ marsh,Đầm Lầy Mù Sương,2,6,9,enemy,quartz_stalker,Cua Thạch Anh,wpn_pr
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,quartz_stalker,Cua Thạch Anh,wpn_pulse_carbine,Súng Trường Xung Mạch,rare,equipment,false,0.09,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,quartz_stalker,Cua Thạch Anh,acc_amulet_wind,Dây Chuyền Hơi Thở Gió,rare,equipment,false,0.08,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,quartz_stalker,Cua Thạch Anh,mat_marsh_lotus,Bạch Liên Đầm Lầy,rare,material,false,0.075,1,1,0,marsh,pity_marsh_enemy,8,15,6,false,false
+marsh,Đầm Lầy Mù Sương,2,6,9,enemy,quartz_stalker,Cua Thạch Anh,chp_quiver_feather,Ống Tên Lông Vũ Sắc Độ,rare,equipment,false,0.07,1,1,0,,pity_marsh_enemy,8,15,6,false,false
+marsh,Đầm Lầy Mù Sương,2,6,9,enemy,quartz_stalker,Cua Thạch Anh,exp_wpn_amber_railcarbine,Súng Trường Từ Hổ Phách,rare,equipment,false,0.07,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,quartz_stalker,Cua Thạch Anh,key_season_winter,Chìa Rương Mùa Đông,rare,material,false,0.06,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,quartz_stalker,Cua Thạch Anh,exo_wpn_venom_claws,Móng Vuốt Độc Ảnh,rare,equipment,false,0.035,1,1,0,,pity_marsh_enemy,8,15,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,enemy,quartz_stalker,Cua Thạch Anh,exo_helm_frost_gaze,Mũ Nhãn Băng Tộc,rare,equipment,false,0.025,1,1,0,,pity_marsh_enemy,8,15,6,false,false
@@ -390,11 +421,14 @@ marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM L�
 marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,cs_mirage_vial,Lọ Sương Mù Ảo Ảnh,uncommon,consumable,false,0.4,1,1,0,,pity_marsh_boss,2,5,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,hm_moss_hood,Mũ Trùm Rêu Phong,uncommon,equipment,false,0.38,1,1,0,,pity_marsh_boss,2,5,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,ar_briar_cloak,Áo Choàng Gai Cổ Thụ,rare,equipment,false,0.35,1,1,0,,pity_marsh_boss,2,5,6,false,false
+marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,chp_quiver_feather,Ống Tên Lông Vũ Sắc Độ,rare,equipment,false,0.34,1,1,1,,pity_marsh_boss,2,5,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,wp_spark_staff,Trượng Lôi Đình Tí Hon,rare,equipment,false,0.32,1,1,0,,pity_marsh_boss,2,5,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,wpn_chroma_scepter,Quyền Trượng Tam Nguyên,rare,equipment,false,0.3,1,1,1,,pity_marsh_boss,2,5,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,wpn_glitch_fangs,Song Đao Ảnh Tốc,rare,equipment,false,0.3,1,1,1,,pity_marsh_boss,2,5,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,wpn_pulse_carbine,Súng Trường Xung Mạch,rare,equipment,false,0.3,1,1,1,,pity_marsh_boss,2,5,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,wpn_quartz_reaver,Hàn Tinh Thạch Anh,rare,equipment,false,0.3,1,1,1,,pity_marsh_boss,2,5,6,false,false
+marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,exp_wpn_amber_railcarbine,Súng Trường Từ Hổ Phách,rare,equipment,false,0.28,1,1,1,,pity_marsh_boss,2,5,6,false,false
+marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,exp_wpn_frostfang_edge,Song Đao Nanh Băng,rare,equipment,false,0.28,1,1,1,,pity_marsh_boss,2,5,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,exo_wpn_venom_claws,Móng Vuốt Độc Ảnh,rare,equipment,false,0.16,1,1,1,,pity_marsh_boss,2,5,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,exo_helm_frost_gaze,Mũ Nhãn Băng Tộc,rare,equipment,false,0.15,1,1,1,,pity_marsh_boss,2,5,6,false,false
 marsh,Đầm Lầy Mù Sương,2,6,9,boss,boss_marsh_blight,CỔ THỤ ĐẦM LẦY — MARSH BLIGHT,exo_helm_storm_crown,Mũ Lôi Đế,rare,equipment,false,0.15,1,1,1,,pity_marsh_boss,2,5,6,false,false
@@ -420,6 +454,8 @@ amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_beetle,Thằn Lằn Dung Nham,p
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_beetle,Thằn Lằn Dung Nham,bts_amber_treads,Giày Chiến Hổ Phách,epic,equipment,false,0.12,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_beetle,Thằn Lằn Dung Nham,arm_amber_aegis,Chiến Giáp Hổ Phách,epic,equipment,false,0.11,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_beetle,Thằn Lằn Dung Nham,hlm_amber_crown,Mũ Sừng Nham Thạch,epic,equipment,false,0.1,1,1,0,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_beetle,Thằn Lằn Dung Nham,arm_galeforce_brigandine,Giáp Vảy Bão Tố Xạ Thủ,epic,equipment,false,0.06,1,1,0,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_beetle,Thằn Lằn Dung Nham,hlm_deadeye_monocle,Kính Nhắm Bách Phát Tinh Thể,epic,equipment,false,0.06,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_beetle,Thằn Lằn Dung Nham,wpn_thermal_repeater,Pháo Hổ Phách Nóng Chảy,epic,equipment,false,0.06,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_beetle,Thằn Lằn Dung Nham,key_season_summer,Chìa Rương Mùa Hạ,epic,material,false,0.055,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_beetle,Thằn Lằn Dung Nham,exo_armor_magma_core,Giáp Lõi Nhựa Sôi,epic,equipment,false,0.025,1,1,0,,pity_amber_enemy,8,15,10,false,false
@@ -437,6 +473,10 @@ amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_crucible,Lư Hỏa Hổ Phách,
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_crucible,Lư Hỏa Hổ Phách,rng_amber_heart,Nhẫn Tâm Hổ Phách,epic,equipment,false,0.1,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_crucible,Lư Hỏa Hổ Phách,b1_wpn_tempest_astrolabe,Tinh Bàn Bão Tố,epic,equipment,false,0.09,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_crucible,Lư Hỏa Hổ Phách,wpn_quake_maul,Cự Chùy Địa Chấn,epic,equipment,false,0.09,1,1,0,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_crucible,Lư Hỏa Hổ Phách,arm_galeforce_brigandine,Giáp Vảy Bão Tố Xạ Thủ,epic,equipment,false,0.08,1,1,0,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_crucible,Lư Hỏa Hổ Phách,exp_wpn_aegis_waraxe,Chiến Phủ Hộ Vệ Aegis,epic,equipment,false,0.08,1,1,0,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_crucible,Lư Hỏa Hổ Phách,exp_wpn_voltaic_arc_cannon,Pháo Điện Hồ Quang Voltaic,epic,equipment,false,0.08,1,1,0,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_crucible,Lư Hỏa Hổ Phách,hlm_deadeye_monocle,Kính Nhắm Bách Phát Tinh Thể,epic,equipment,false,0.08,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_crucible,Lư Hỏa Hổ Phách,wpn_thermal_repeater,Pháo Hổ Phách Nóng Chảy,epic,equipment,false,0.08,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_crucible,Lư Hỏa Hổ Phách,key_season_summer,Chìa Rương Mùa Hạ,epic,material,false,0.065,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_crucible,Lư Hỏa Hổ Phách,b1_arm_crimson_ward,Huyết Giáp Cuồng Huyết,cursed,equipment,false,0.035,1,1,0,,pity_amber_enemy,8,15,10,false,false
@@ -463,6 +503,12 @@ amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phác
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wpn_amber_staff,Trượng Hỏa Tinh Hổ Phách,epic,equipment,false,0.14,1,1,1,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wpn_magma_fangs,Song Nha Nham Thạch,epic,equipment,false,0.14,1,1,1,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wpn_thermal_repeater,Pháo Hổ Phách Nóng Chảy,epic,equipment,false,0.14,1,1,1,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_aegis_waraxe,Chiến Phủ Hộ Vệ Aegis,epic,equipment,false,0.13,1,1,1,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),arm_galeforce_brigandine,Giáp Vảy Bão Tố Xạ Thủ,epic,equipment,false,0.12,1,1,1,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_amber_mantis_claws,Móng Vuốt Bọ Ngựa Hổ Phách,epic,equipment,false,0.12,1,1,1,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_verdant_tome_staff,Cổ Thư Trượng Thúy Ngọc,epic,equipment,false,0.12,1,1,1,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_voltaic_arc_cannon,Pháo Điện Hồ Quang Voltaic,epic,equipment,false,0.12,1,1,1,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),hlm_deadeye_monocle,Kính Nhắm Bách Phát Tinh Thể,epic,equipment,false,0.12,1,1,1,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wp_forge_hammer,Búa Tạ Lò Nung,epic,equipment,false,0.1,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),cs_fate_die,Xúc Xắc Đổi Mệnh,epic,consumable,false,0.09,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exo_wpn_blood_greatsword,Trọng Kiếm Huyết Nộ,epic,equipment,false,0.09,1,1,0,,pity_amber_enemy,8,15,10,false,false
@@ -481,6 +527,8 @@ amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,rn
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,wpn_amber_fury,Hỏa Phách Nộ Nha,epic,equipment,false,0.09,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,wpn_amber_staff,Trượng Hỏa Tinh Hổ Phách,epic,equipment,false,0.07,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,wpn_magma_fangs,Song Nha Nham Thạch,epic,equipment,false,0.07,1,1,0,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exp_wpn_amber_mantis_claws,Móng Vuốt Bọ Ngựa Hổ Phách,epic,equipment,false,0.06,1,1,0,,pity_amber_enemy,8,15,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exp_wpn_verdant_tome_staff,Cổ Thư Trượng Thúy Ngọc,epic,equipment,false,0.06,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,key_season_summer,Chìa Rương Mùa Hạ,epic,material,false,0.055,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exo_wpn_phoenix_rod,Phượng Hoàng Trượng,epic,equipment,false,0.026,1,1,0,,pity_amber_enemy,8,15,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exo_wpn_rocket_barrage,Pháo Chùm Hổ Phách,epic,equipment,false,0.026,1,1,0,,pity_amber_enemy,8,15,10,false,false
@@ -506,7 +554,13 @@ amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁC
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,wpn_magma_fangs,Song Nha Nham Thạch,epic,equipment,false,0.4,1,1,2,,pity_amber_boss,2,5,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,wpn_thermal_repeater,Pháo Hổ Phách Nóng Chảy,epic,equipment,false,0.4,1,1,2,,pity_amber_boss,2,5,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,ac_ember_crest,Huy Hiệu Tro Tàn,rare,equipment,false,0.38,1,1,0,,pity_amber_boss,2,5,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,arm_galeforce_brigandine,Giáp Vảy Bão Tố Xạ Thủ,epic,equipment,false,0.38,1,1,2,,pity_amber_boss,2,5,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,hlm_deadeye_monocle,Kính Nhắm Bách Phát Tinh Thể,epic,equipment,false,0.38,1,1,2,,pity_amber_boss,2,5,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,cs_fate_die,Xúc Xắc Đổi Mệnh,epic,consumable,false,0.35,1,1,0,,pity_amber_boss,2,5,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exp_wpn_aegis_waraxe,Chiến Phủ Hộ Vệ Aegis,epic,equipment,false,0.35,1,1,2,,pity_amber_boss,2,5,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exp_wpn_amber_mantis_claws,Móng Vuốt Bọ Ngựa Hổ Phách,epic,equipment,false,0.35,1,1,2,,pity_amber_boss,2,5,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exp_wpn_verdant_tome_staff,Cổ Thư Trượng Thúy Ngọc,epic,equipment,false,0.35,1,1,2,,pity_amber_boss,2,5,10,false,false
+amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exp_wpn_voltaic_arc_cannon,Pháo Điện Hồ Quang Voltaic,epic,equipment,false,0.35,1,1,2,,pity_amber_boss,2,5,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,wp_forge_hammer,Búa Tạ Lò Nung,epic,equipment,false,0.35,1,1,0,,pity_amber_boss,2,5,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exo_wpn_blood_greatsword,Trọng Kiếm Huyết Nộ,epic,equipment,false,0.22,1,1,2,,pity_amber_boss,2,5,10,false,false
 amber,HẦM MỎ HỔ PHÁCH,3,10,14,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exo_acc_meteor_band,Nhẫn Mưa Sao Băng,epic,equipment,false,0.2,1,1,2,,pity_amber_boss,2,5,10,false,false
@@ -579,6 +633,10 @@ ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,chrono_arbiter,Phán Quan Thời Khôn
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.14,1,1,2,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),b1_wpn_chrono_bow,Trường Cung Thời Không,legendary,equipment,false,0.12,1,1,2,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),b1_wpn_tempest_astrolabe,Tinh Bàn Bão Tố,epic,equipment,false,0.12,1,1,2,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.12,1,1,2,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.12,1,1,2,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),exp_wpn_astral_monolith_staff,Tinh Trụ Trượng Hư Không,legendary,equipment,false,0.12,1,1,2,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),exp_wpn_eclipse_twinblade,Song Nguyệt Đao Nhật Thực,legendary,equipment,false,0.12,1,1,2,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),exo_acc_twin_prism,Ấn Kính Vạn Hoa,legendary,equipment,false,0.09,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),exo_boots_blink_treads,Giày Dịch Chuyển Nhiễu,epic,equipment,false,0.09,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),exo_chroma_gale_bow,Đoản Cung Cuồng Phong Sắc Độ,epic,equipment,false,0.09,1,1,0,,pity_ruins_enemy,8,15,15,false,false
@@ -598,7 +656,13 @@ ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,hlm_p
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,wpn_astral_scepter,Tinh Cầu Vương Trượng,legendary,equipment,false,0.08,1,1,1,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,wpn_quantum_blades,Song Đao Lượng Tử,legendary,equipment,false,0.08,1,1,1,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.08,1,1,1,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.075,1,1,1,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.075,1,1,1,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,key_season_eclipse,Chìa Rương Nhật Thực,legendary,material,false,0.075,1,1,0,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_astral_monolith_staff,Tinh Trụ Trượng Hư Không,legendary,equipment,false,0.065,1,1,1,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_eclipse_twinblade,Song Nguyệt Đao Nhật Thực,legendary,equipment,false,0.065,1,1,1,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_orbital_pulse_launcher,Bệ Phóng Xung Quỹ Đạo,legendary,equipment,false,0.065,1,1,1,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_solaris_lance,Thánh Thương Nhật Quang Solaris,legendary,equipment,false,0.065,1,1,1,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,exo_boots_blink_treads,Giày Dịch Chuyển Nhiễu,epic,equipment,false,0.035,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,exo_wpn_blood_greatsword,Trọng Kiếm Huyết Nộ,epic,equipment,false,0.035,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,null_knight,Hiệp Sĩ Vô Sắc,mat_origin_star,Ngôi Sao Khởi Nguyên,legendary,material,false,0.02,1,1,0,ruins,pity_ruins_enemy,8,15,15,false,false
@@ -614,7 +678,10 @@ ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,prism_golem,Khối Lỗi Cổ Đại,b
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,prism_golem,Khối Lỗi Cổ Đại,key_season_eclipse,Chìa Rương Nhật Thực,legendary,material,false,0.06,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,prism_golem,Khối Lỗi Cổ Đại,pot_elixir_chroma,Thánh Dược Quang Phổ,legendary,consumable,false,0.06,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,prism_golem,Khối Lỗi Cổ Đại,arm_prism_mantle,Thánh Giáp Lăng Kính,legendary,equipment,false,0.05,1,1,0,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,prism_golem,Khối Lỗi Cổ Đại,bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.045,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,prism_golem,Khối Lỗi Cổ Đại,wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.04,1,1,0,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,prism_golem,Khối Lỗi Cổ Đại,exp_wpn_orbital_pulse_launcher,Bệ Phóng Xung Quỹ Đạo,legendary,equipment,false,0.038,1,1,0,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,prism_golem,Khối Lỗi Cổ Đại,exp_wpn_solaris_lance,Thánh Thương Nhật Quang Solaris,legendary,equipment,false,0.038,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,prism_golem,Khối Lỗi Cổ Đại,exo_acc_twin_prism,Ấn Kính Vạn Hoa,legendary,equipment,false,0.022,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,prism_golem,Khối Lỗi Cổ Đại,exo_armor_void_shroud,Áo Choàng Hư Ảnh,legendary,equipment,false,0.02,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,prism_golem,Khối Lỗi Cổ Đại,mat_origin_star,Ngôi Sao Khởi Nguyên,legendary,material,false,0.02,1,1,0,ruins,pity_ruins_enemy,8,15,15,false,false
@@ -638,6 +705,10 @@ ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_gatekeeper,Kẻ Gác Cổng Hư V
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),wpn_quantum_blades,Song Đao Lượng Tử,legendary,equipment,false,0.14,1,1,2,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.14,1,1,2,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),ar_bloodstone_plate,Giáp Huyết Thạch,epic,equipment,false,0.12,1,1,0,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.12,1,1,2,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.12,1,1,2,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exp_wpn_orbital_pulse_launcher,Bệ Phóng Xung Quỹ Đạo,legendary,equipment,false,0.11,1,1,2,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exp_wpn_solaris_lance,Thánh Thương Nhật Quang Solaris,legendary,equipment,false,0.11,1,1,2,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),wp_eclipse_reaver,Lưỡi Hái Nhật Thực,epic,equipment,false,0.1,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exo_acc_twin_prism,Ấn Kính Vạn Hoa,legendary,equipment,false,0.09,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exo_armor_void_shroud,Áo Choàng Hư Ảnh,legendary,equipment,false,0.09,1,1,0,,pity_ruins_enemy,8,15,15,false,false
@@ -657,8 +728,11 @@ ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,pot_overdriv
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,hlm_prism_halo,Vương Miện Quang Phổ,legendary,equipment,false,0.06,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,key_season_eclipse,Chìa Rương Nhật Thực,legendary,material,false,0.06,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,rng_spectrum,Vòng Quang Phổ Vĩnh Hằng,legendary,equipment,false,0.05,1,1,0,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.045,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,wpn_astral_scepter,Tinh Cầu Vương Trượng,legendary,equipment,false,0.04,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,wpn_quantum_blades,Song Đao Lượng Tử,legendary,equipment,false,0.04,1,1,0,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,exp_wpn_astral_monolith_staff,Tinh Trụ Trượng Hư Không,legendary,equipment,false,0.038,1,1,0,,pity_ruins_enemy,8,15,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,exp_wpn_eclipse_twinblade,Song Nguyệt Đao Nhật Thực,legendary,equipment,false,0.038,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,exo_boots_blink_treads,Giày Dịch Chuyển Nhiễu,epic,equipment,false,0.03,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,exo_wpn_blackhole_orb,Cầu Trượng Hố Đen,legendary,equipment,false,0.02,1,1,0,,pity_ruins_enemy,8,15,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,enemy,void_wraith,Bóng Nhiễu,mat_origin_star,Ngôi Sao Khởi Nguyên,legendary,material,false,0.02,1,1,0,ruins,pity_ruins_enemy,8,15,15,false,false
@@ -687,7 +761,13 @@ ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC T
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,wpn_quantum_blades,Song Đao Lượng Tử,legendary,equipment,false,0.45,1,1,3,,pity_ruins_boss,2,5,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.45,1,1,3,,pity_ruins_boss,2,5,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,ar_bloodstone_plate,Giáp Huyết Thạch,epic,equipment,false,0.4,1,1,0,,pity_ruins_boss,2,5,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.4,1,1,3,,pity_ruins_boss,2,5,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.4,1,1,3,,pity_ruins_boss,2,5,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,wp_eclipse_reaver,Lưỡi Hái Nhật Thực,epic,equipment,false,0.4,1,1,0,,pity_ruins_boss,2,5,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,exp_wpn_astral_monolith_staff,Tinh Trụ Trượng Hư Không,legendary,equipment,false,0.38,1,1,3,,pity_ruins_boss,2,5,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,exp_wpn_eclipse_twinblade,Song Nguyệt Đao Nhật Thực,legendary,equipment,false,0.38,1,1,3,,pity_ruins_boss,2,5,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,exp_wpn_orbital_pulse_launcher,Bệ Phóng Xung Quỹ Đạo,legendary,equipment,false,0.38,1,1,3,,pity_ruins_boss,2,5,15,false,false
+ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,exp_wpn_solaris_lance,Thánh Thương Nhật Quang Solaris,legendary,equipment,false,0.38,1,1,3,,pity_ruins_boss,2,5,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,ac_cracked_pact,Nhẫn Giao Ước Rạn Nứt,cursed,equipment,false,0.25,1,1,0,,pity_ruins_boss,2,5,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,exo_acc_twin_prism,Ấn Kính Vạn Hoa,legendary,equipment,false,0.25,1,1,3,,pity_ruins_boss,2,5,15,false,false
 ruins,PHẾ TÍCH VÔ SẮC,4,15,20,boss,boss_the_eraser,THE ERASER — THỰC THỂ XÓA SẮC,exo_armor_void_shroud,Áo Choàng Hư Ảnh,legendary,equipment,false,0.25,1,1,3,,pity_ruins_boss,2,5,15,false,false
@@ -744,6 +824,8 @@ dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_beetle,Th�
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_beetle,Thằn Lằn Dung Nham,bts_amber_treads,Giày Chiến Hổ Phách,epic,equipment,false,0.12,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_beetle,Thằn Lằn Dung Nham,arm_amber_aegis,Chiến Giáp Hổ Phách,epic,equipment,false,0.11,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_beetle,Thằn Lằn Dung Nham,hlm_amber_crown,Mũ Sừng Nham Thạch,epic,equipment,false,0.1,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_beetle,Thằn Lằn Dung Nham,arm_galeforce_brigandine,Giáp Vảy Bão Tố Xạ Thủ,epic,equipment,false,0.06,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_beetle,Thằn Lằn Dung Nham,hlm_deadeye_monocle,Kính Nhắm Bách Phát Tinh Thể,epic,equipment,false,0.06,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_beetle,Thằn Lằn Dung Nham,wpn_thermal_repeater,Pháo Hổ Phách Nóng Chảy,epic,equipment,false,0.06,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_beetle,Thằn Lằn Dung Nham,key_season_summer,Chìa Rương Mùa Hạ,epic,material,false,0.055,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_beetle,Thằn Lằn Dung Nham,exo_armor_magma_core,Giáp Lõi Nhựa Sôi,epic,equipment,false,0.025,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
@@ -769,6 +851,12 @@ dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Ch
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wpn_amber_staff,Trượng Hỏa Tinh Hổ Phách,epic,equipment,false,0.14,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wpn_magma_fangs,Song Nha Nham Thạch,epic,equipment,false,0.14,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wpn_thermal_repeater,Pháo Hổ Phách Nóng Chảy,epic,equipment,false,0.14,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_aegis_waraxe,Chiến Phủ Hộ Vệ Aegis,epic,equipment,false,0.13,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),arm_galeforce_brigandine,Giáp Vảy Bão Tố Xạ Thủ,epic,equipment,false,0.12,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_amber_mantis_claws,Móng Vuốt Bọ Ngựa Hổ Phách,epic,equipment,false,0.12,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_verdant_tome_staff,Cổ Thư Trượng Thúy Ngọc,epic,equipment,false,0.12,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_voltaic_arc_cannon,Pháo Điện Hồ Quang Voltaic,epic,equipment,false,0.12,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),hlm_deadeye_monocle,Kính Nhắm Bách Phát Tinh Thể,epic,equipment,false,0.12,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wp_forge_hammer,Búa Tạ Lò Nung,epic,equipment,false,0.1,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),cs_fate_die,Xúc Xắc Đổi Mệnh,epic,consumable,false,0.09,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exo_wpn_blood_greatsword,Trọng Kiếm Huyết Nộ,epic,equipment,false,0.09,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
@@ -798,6 +886,10 @@ dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,chrono_arbiter,P
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.14,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),b1_wpn_chrono_bow,Trường Cung Thời Không,legendary,equipment,false,0.12,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),b1_wpn_tempest_astrolabe,Tinh Bàn Bão Tố,epic,equipment,false,0.12,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.12,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.12,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),exp_wpn_astral_monolith_staff,Tinh Trụ Trượng Hư Không,legendary,equipment,false,0.12,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),exp_wpn_eclipse_twinblade,Song Nguyệt Đao Nhật Thực,legendary,equipment,false,0.12,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),exo_acc_twin_prism,Ấn Kính Vạn Hoa,legendary,equipment,false,0.09,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),exo_boots_blink_treads,Giày Dịch Chuyển Nhiễu,epic,equipment,false,0.09,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,chrono_arbiter,Phán Quan Thời Không (Boss Phụ),exo_chroma_gale_bow,Đoản Cung Cuồng Phong Sắc Độ,epic,equipment,false,0.09,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
@@ -816,6 +908,8 @@ dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,cinder_imp,Hỏa
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,wpn_amber_fury,Hỏa Phách Nộ Nha,epic,equipment,false,0.09,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,wpn_amber_staff,Trượng Hỏa Tinh Hổ Phách,epic,equipment,false,0.07,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,wpn_magma_fangs,Song Nha Nham Thạch,epic,equipment,false,0.07,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exp_wpn_amber_mantis_claws,Móng Vuốt Bọ Ngựa Hổ Phách,epic,equipment,false,0.06,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exp_wpn_verdant_tome_staff,Cổ Thư Trượng Thúy Ngọc,epic,equipment,false,0.06,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,key_season_summer,Chìa Rương Mùa Hạ,epic,material,false,0.055,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exo_wpn_phoenix_rod,Phượng Hoàng Trượng,epic,equipment,false,0.026,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exo_wpn_rocket_barrage,Pháo Chùm Hổ Phách,epic,equipment,false,0.026,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
@@ -832,7 +926,13 @@ dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hi�
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,wpn_astral_scepter,Tinh Cầu Vương Trượng,legendary,equipment,false,0.08,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,wpn_quantum_blades,Song Đao Lượng Tử,legendary,equipment,false,0.08,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.08,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.075,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.075,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,key_season_eclipse,Chìa Rương Nhật Thực,legendary,material,false,0.075,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_astral_monolith_staff,Tinh Trụ Trượng Hư Không,legendary,equipment,false,0.065,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_eclipse_twinblade,Song Nguyệt Đao Nhật Thực,legendary,equipment,false,0.065,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_orbital_pulse_launcher,Bệ Phóng Xung Quỹ Đạo,legendary,equipment,false,0.065,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_solaris_lance,Thánh Thương Nhật Quang Solaris,legendary,equipment,false,0.065,1,1,1,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,exo_boots_blink_treads,Giày Dịch Chuyển Nhiễu,epic,equipment,false,0.035,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,null_knight,Hiệp Sĩ Vô Sắc,exo_wpn_blood_greatsword,Trọng Kiếm Huyết Nộ,epic,equipment,false,0.035,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,prism_golem,Khối Lỗi Cổ Đại,mat_void_prism,Lăng Kính Hư Vô,legendary,material,false,0.65,1,2,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
@@ -848,7 +948,10 @@ dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,prism_golem,Kh�
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,prism_golem,Khối Lỗi Cổ Đại,key_season_eclipse,Chìa Rương Nhật Thực,legendary,material,false,0.06,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,prism_golem,Khối Lỗi Cổ Đại,pot_elixir_chroma,Thánh Dược Quang Phổ,legendary,consumable,false,0.06,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,prism_golem,Khối Lỗi Cổ Đại,arm_prism_mantle,Thánh Giáp Lăng Kính,legendary,equipment,false,0.05,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,prism_golem,Khối Lỗi Cổ Đại,bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.045,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,prism_golem,Khối Lỗi Cổ Đại,wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.04,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,prism_golem,Khối Lỗi Cổ Đại,exp_wpn_orbital_pulse_launcher,Bệ Phóng Xung Quỹ Đạo,legendary,equipment,false,0.038,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,prism_golem,Khối Lỗi Cổ Đại,exp_wpn_solaris_lance,Thánh Thương Nhật Quang Solaris,legendary,equipment,false,0.038,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,prism_golem,Khối Lỗi Cổ Đại,exo_acc_twin_prism,Ấn Kính Vạn Hoa,legendary,equipment,false,0.022,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,prism_golem,Khối Lỗi Cổ Đại,exo_armor_void_shroud,Áo Choàng Hư Ảnh,legendary,equipment,false,0.02,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),mat_void_prism,Lăng Kính Hư Vô,legendary,material,false,0.95,2,4,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
@@ -871,6 +974,10 @@ dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),wpn_quantum_blades,Song Đao Lượng Tử,legendary,equipment,false,0.14,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.14,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),ar_bloodstone_plate,Giáp Huyết Thạch,epic,equipment,false,0.12,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.12,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.12,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exp_wpn_orbital_pulse_launcher,Bệ Phóng Xung Quỹ Đạo,legendary,equipment,false,0.11,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exp_wpn_solaris_lance,Thánh Thương Nhật Quang Solaris,legendary,equipment,false,0.11,1,1,2,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),wp_eclipse_reaver,Lưỡi Hái Nhật Thực,epic,equipment,false,0.1,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exo_acc_twin_prism,Ấn Kính Vạn Hoa,legendary,equipment,false,0.09,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exo_armor_void_shroud,Áo Choàng Hư Ảnh,legendary,equipment,false,0.09,1,1,0,,pity_dungeon_sanctum_enemy,8,15,10,false,false
@@ -896,7 +1003,13 @@ dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,wpn_magma_fangs,Song Nha Nham Thạch,epic,equipment,false,0.4,1,1,2,,pity_dungeon_sanctum_boss,2,5,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,wpn_thermal_repeater,Pháo Hổ Phách Nóng Chảy,epic,equipment,false,0.4,1,1,2,,pity_dungeon_sanctum_boss,2,5,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,ac_ember_crest,Huy Hiệu Tro Tàn,rare,equipment,false,0.38,1,1,0,,pity_dungeon_sanctum_boss,2,5,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,arm_galeforce_brigandine,Giáp Vảy Bão Tố Xạ Thủ,epic,equipment,false,0.38,1,1,2,,pity_dungeon_sanctum_boss,2,5,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,hlm_deadeye_monocle,Kính Nhắm Bách Phát Tinh Thể,epic,equipment,false,0.38,1,1,2,,pity_dungeon_sanctum_boss,2,5,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,cs_fate_die,Xúc Xắc Đổi Mệnh,epic,consumable,false,0.35,1,1,0,,pity_dungeon_sanctum_boss,2,5,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exp_wpn_aegis_waraxe,Chiến Phủ Hộ Vệ Aegis,epic,equipment,false,0.35,1,1,2,,pity_dungeon_sanctum_boss,2,5,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exp_wpn_amber_mantis_claws,Móng Vuốt Bọ Ngựa Hổ Phách,epic,equipment,false,0.35,1,1,2,,pity_dungeon_sanctum_boss,2,5,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exp_wpn_verdant_tome_staff,Cổ Thư Trượng Thúy Ngọc,epic,equipment,false,0.35,1,1,2,,pity_dungeon_sanctum_boss,2,5,10,false,false
+dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exp_wpn_voltaic_arc_cannon,Pháo Điện Hồ Quang Voltaic,epic,equipment,false,0.35,1,1,2,,pity_dungeon_sanctum_boss,2,5,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,wp_forge_hammer,Búa Tạ Lò Nung,epic,equipment,false,0.35,1,1,0,,pity_dungeon_sanctum_boss,2,5,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exo_acc_twin_prism,Ấn Kính Vạn Hoa,legendary,equipment,false,0.22,1,1,2,,pity_dungeon_sanctum_boss,2,5,10,false,false
 dungeon_sanctum,Bí Cảnh Đền Thờ Vô Sắc,5,10,15,boss,boss_gilded_null,CHÚA TỂ HỔ PHÁCH — GILDED NULL,exo_wpn_blood_greatsword,Trọng Kiếm Huyết Nộ,epic,equipment,false,0.22,1,1,2,,pity_dungeon_sanctum_boss,2,5,10,false,false
@@ -934,8 +1047,14 @@ ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,hlm_prism
 ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,wpn_astral_scepter,Tinh Cầu Vương Trượng,legendary,equipment,false,0.08,1,1,1,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,wpn_quantum_blades,Song Đao Lượng Tử,legendary,equipment,false,0.08,1,1,1,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.08,1,1,1,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.075,1,1,1,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.075,1,1,1,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,key_season_eclipse,Chìa Rương Nhật Thực,legendary,material,false,0.075,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,mat_permafrost_core,Lõi Băng Vĩnh Cửu,legendary,material,false,0.075,1,1,0,ice_cave,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_astral_monolith_staff,Tinh Trụ Trượng Hư Không,legendary,equipment,false,0.065,1,1,1,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_eclipse_twinblade,Song Nguyệt Đao Nhật Thực,legendary,equipment,false,0.065,1,1,1,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_orbital_pulse_launcher,Bệ Phóng Xung Quỹ Đạo,legendary,equipment,false,0.065,1,1,1,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,exp_wpn_solaris_lance,Thánh Thương Nhật Quang Solaris,legendary,equipment,false,0.065,1,1,1,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,exo_boots_blink_treads,Giày Dịch Chuyển Nhiễu,epic,equipment,false,0.035,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,null_knight,Hiệp Sĩ Vô Sắc,exo_wpn_blood_greatsword,Trọng Kiếm Huyết Nộ,epic,equipment,false,0.035,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,prism_golem,Khối Lỗi Cổ Đại,mat_void_prism,Lăng Kính Hư Vô,legendary,material,false,0.65,1,2,0,,pity_ice_cave_enemy,8,15,15,false,false
@@ -954,7 +1073,10 @@ ice_cave,Hang Băng Lam,5,15,18,enemy,prism_golem,Khối Lỗi Cổ Đại,bts_v
 ice_cave,Hang Băng Lam,5,15,18,enemy,prism_golem,Khối Lỗi Cổ Đại,key_season_eclipse,Chìa Rương Nhật Thực,legendary,material,false,0.06,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,prism_golem,Khối Lỗi Cổ Đại,pot_elixir_chroma,Thánh Dược Quang Phổ,legendary,consumable,false,0.06,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,prism_golem,Khối Lỗi Cổ Đại,arm_prism_mantle,Thánh Giáp Lăng Kính,legendary,equipment,false,0.05,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,prism_golem,Khối Lỗi Cổ Đại,bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.045,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,prism_golem,Khối Lỗi Cổ Đại,wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.04,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,prism_golem,Khối Lỗi Cổ Đại,exp_wpn_orbital_pulse_launcher,Bệ Phóng Xung Quỹ Đạo,legendary,equipment,false,0.038,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,prism_golem,Khối Lỗi Cổ Đại,exp_wpn_solaris_lance,Thánh Thương Nhật Quang Solaris,legendary,equipment,false,0.038,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,prism_golem,Khối Lỗi Cổ Đại,exo_acc_twin_prism,Ấn Kính Vạn Hoa,legendary,equipment,false,0.022,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,prism_golem,Khối Lỗi Cổ Đại,exo_armor_void_shroud,Áo Choàng Hư Ảnh,legendary,equipment,false,0.02,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),mat_void_prism,Lăng Kính Hư Vô,legendary,material,false,0.95,2,4,0,,pity_ice_cave_enemy,8,15,15,false,false
@@ -980,6 +1102,10 @@ ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),wpn_quantum_blades,Song Đao Lượng Tử,legendary,equipment,false,0.14,1,1,2,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.14,1,1,2,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),ar_bloodstone_plate,Giáp Huyết Thạch,epic,equipment,false,0.12,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.12,1,1,2,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.12,1,1,2,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exp_wpn_orbital_pulse_launcher,Bệ Phóng Xung Quỹ Đạo,legendary,equipment,false,0.11,1,1,2,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exp_wpn_solaris_lance,Thánh Thương Nhật Quang Solaris,legendary,equipment,false,0.11,1,1,2,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),wp_eclipse_reaver,Lưỡi Hái Nhật Thực,epic,equipment,false,0.1,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exo_acc_twin_prism,Ấn Kính Vạn Hoa,legendary,equipment,false,0.09,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_gatekeeper,Kẻ Gác Cổng Hư Vô (Boss Phụ),exo_armor_void_shroud,Áo Choàng Hư Ảnh,legendary,equipment,false,0.09,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
@@ -1003,8 +1129,11 @@ ice_cave,Hang Băng Lam,5,15,18,enemy,void_wraith,Bóng Nhiễu,pot_overdrive_vi
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_wraith,Bóng Nhiễu,hlm_prism_halo,Vương Miện Quang Phổ,legendary,equipment,false,0.06,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_wraith,Bóng Nhiễu,key_season_eclipse,Chìa Rương Nhật Thực,legendary,material,false,0.06,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_wraith,Bóng Nhiễu,rng_spectrum,Vòng Quang Phổ Vĩnh Hằng,legendary,equipment,false,0.05,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,void_wraith,Bóng Nhiễu,chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.045,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_wraith,Bóng Nhiễu,wpn_astral_scepter,Tinh Cầu Vương Trượng,legendary,equipment,false,0.04,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_wraith,Bóng Nhiễu,wpn_quantum_blades,Song Đao Lượng Tử,legendary,equipment,false,0.04,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,void_wraith,Bóng Nhiễu,exp_wpn_astral_monolith_staff,Tinh Trụ Trượng Hư Không,legendary,equipment,false,0.038,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,enemy,void_wraith,Bóng Nhiễu,exp_wpn_eclipse_twinblade,Song Nguyệt Đao Nhật Thực,legendary,equipment,false,0.038,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_wraith,Bóng Nhiễu,exo_boots_blink_treads,Giày Dịch Chuyển Nhiễu,epic,equipment,false,0.03,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,enemy,void_wraith,Bóng Nhiễu,exo_wpn_blackhole_orb,Cầu Trượng Hố Đen,legendary,equipment,false,0.02,1,1,0,,pity_ice_cave_enemy,8,15,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,mat_frost_crystal,Tinh Thể Băng Lam,epic,material,true,1,2,4,0,ice_cave,pity_ice_cave_boss,2,5,15,false,false
@@ -1028,6 +1157,12 @@ ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM —
 ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,wpn_astral_scepter,Tinh Cầu Vương Trượng,legendary,equipment,false,0.32,1,1,2,,pity_ice_cave_boss,2,5,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,wpn_quantum_blades,Song Đao Lượng Tử,legendary,equipment,false,0.32,1,1,2,,pity_ice_cave_boss,2,5,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,wpn_singularity_cannon,Pháo Hạt Kỳ Dị,legendary,equipment,false,0.32,1,1,2,,pity_ice_cave_boss,2,5,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,bts_quickstep_greaves,Ủng Quickstep Bạch Quang,legendary,equipment,false,0.3,1,1,2,,pity_ice_cave_boss,2,5,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,chp_piercing_sight,Ấn Tinh Linh Xuyên Tâm,legendary,equipment,false,0.3,1,1,2,,pity_ice_cave_boss,2,5,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,exp_wpn_astral_monolith_staff,Tinh Trụ Trượng Hư Không,legendary,equipment,false,0.28,1,1,2,,pity_ice_cave_boss,2,5,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,exp_wpn_eclipse_twinblade,Song Nguyệt Đao Nhật Thực,legendary,equipment,false,0.28,1,1,2,,pity_ice_cave_boss,2,5,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,exp_wpn_orbital_pulse_launcher,Bệ Phóng Xung Quỹ Đạo,legendary,equipment,false,0.28,1,1,2,,pity_ice_cave_boss,2,5,15,false,false
+ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,exp_wpn_solaris_lance,Thánh Thương Nhật Quang Solaris,legendary,equipment,false,0.28,1,1,2,,pity_ice_cave_boss,2,5,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,exo_helm_frost_gaze,Mũ Nhãn Băng Tộc,rare,equipment,false,0.22,1,1,2,,pity_ice_cave_boss,2,5,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,exo_boots_blink_treads,Giày Dịch Chuyển Nhiễu,epic,equipment,false,0.2,1,1,2,,pity_ice_cave_boss,2,5,15,false,false
 ice_cave,Hang Băng Lam,5,15,18,boss,boss_ice_cave_null,CHÚA TỂ BĂNG LAM — FROST NULL,exo_acc_twin_prism,Ấn Kính Vạn Hoa,legendary,equipment,false,0.18,1,1,3,,pity_ice_cave_boss,2,5,15,false,false
@@ -1059,6 +1194,8 @@ volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_beetle,Thằn Lằn Dung Nham,b
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_beetle,Thằn Lằn Dung Nham,arm_amber_aegis,Chiến Giáp Hổ Phách,epic,equipment,false,0.11,1,1,0,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_beetle,Thằn Lằn Dung Nham,hlm_amber_crown,Mũ Sừng Nham Thạch,epic,equipment,false,0.1,1,1,0,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_beetle,Thằn Lằn Dung Nham,mat_obsidian_shard,Mảnh Hắc Diệu Thạch,epic,material,false,0.085,1,1,0,volcano,pity_volcano_enemy,8,15,12,false,false
+volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_beetle,Thằn Lằn Dung Nham,arm_galeforce_brigandine,Giáp Vảy Bão Tố Xạ Thủ,epic,equipment,false,0.06,1,1,0,,pity_volcano_enemy,8,15,12,false,false
+volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_beetle,Thằn Lằn Dung Nham,hlm_deadeye_monocle,Kính Nhắm Bách Phát Tinh Thể,epic,equipment,false,0.06,1,1,0,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_beetle,Thằn Lằn Dung Nham,wpn_thermal_repeater,Pháo Hổ Phách Nóng Chảy,epic,equipment,false,0.06,1,1,0,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_beetle,Thằn Lằn Dung Nham,key_season_summer,Chìa Rương Mùa Hạ,epic,material,false,0.055,1,1,0,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_beetle,Thằn Lằn Dung Nham,exo_armor_magma_core,Giáp Lõi Nhựa Sôi,epic,equipment,false,0.025,1,1,0,,pity_volcano_enemy,8,15,12,false,false
@@ -1083,6 +1220,12 @@ volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phác
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wpn_amber_staff,Trượng Hỏa Tinh Hổ Phách,epic,equipment,false,0.14,1,1,1,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wpn_magma_fangs,Song Nha Nham Thạch,epic,equipment,false,0.14,1,1,1,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wpn_thermal_repeater,Pháo Hổ Phách Nóng Chảy,epic,equipment,false,0.14,1,1,1,,pity_volcano_enemy,8,15,12,false,false
+volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_aegis_waraxe,Chiến Phủ Hộ Vệ Aegis,epic,equipment,false,0.13,1,1,1,,pity_volcano_enemy,8,15,12,false,false
+volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),arm_galeforce_brigandine,Giáp Vảy Bão Tố Xạ Thủ,epic,equipment,false,0.12,1,1,1,,pity_volcano_enemy,8,15,12,false,false
+volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_amber_mantis_claws,Móng Vuốt Bọ Ngựa Hổ Phách,epic,equipment,false,0.12,1,1,1,,pity_volcano_enemy,8,15,12,false,false
+volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_verdant_tome_staff,Cổ Thư Trượng Thúy Ngọc,epic,equipment,false,0.12,1,1,1,,pity_volcano_enemy,8,15,12,false,false
+volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exp_wpn_voltaic_arc_cannon,Pháo Điện Hồ Quang Voltaic,epic,equipment,false,0.12,1,1,1,,pity_volcano_enemy,8,15,12,false,false
+volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),hlm_deadeye_monocle,Kính Nhắm Bách Phát Tinh Thể,epic,equipment,false,0.12,1,1,1,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),wp_forge_hammer,Búa Tạ Lò Nung,epic,equipment,false,0.1,1,1,0,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),cs_fate_die,Xúc Xắc Đổi Mệnh,epic,consumable,false,0.09,1,1,0,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,amber_warrior,Chiến Binh Hổ Phách (Boss Phụ),exo_wpn_blood_greatsword,Trọng Kiếm Huyết Nộ,epic,equipment,false,0.09,1,1,0,,pity_volcano_enemy,8,15,12,false,false
@@ -1104,6 +1247,8 @@ volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,wp
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,mat_obsidian_shard,Mảnh Hắc Diệu Thạch,epic,material,false,0.085,1,1,0,volcano,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,wpn_amber_staff,Trượng Hỏa Tinh Hổ Phách,epic,equipment,false,0.07,1,1,0,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,wpn_magma_fangs,Song Nha Nham Thạch,epic,equipment,false,0.07,1,1,0,,pity_volcano_enemy,8,15,12,false,false
+volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exp_wpn_amber_mantis_claws,Móng Vuốt Bọ Ngựa Hổ Phách,epic,equipment,false,0.06,1,1,0,,pity_volcano_enemy,8,15,12,false,false
+volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exp_wpn_verdant_tome_staff,Cổ Thư Trượng Thúy Ngọc,epic,equipment,false,0.06,1,1,0,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,key_season_summer,Chìa Rương Mùa Hạ,epic,material,false,0.055,1,1,0,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exo_wpn_phoenix_rod,Phượng Hoàng Trượng,epic,equipment,false,0.026,1,1,0,,pity_volcano_enemy,8,15,12,false,false
 volcano,Núi Lửa Tro Đỏ,6,12,14,enemy,cinder_imp,Hỏa Hồn Nhựa Cây,exo_wpn_rocket_barrage,Pháo Chùm Hổ Phách,epic,equipment,false,0.026,1,1,0,,pity_volcano_enemy,8,15,12,false,false

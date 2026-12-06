@@ -3,6 +3,10 @@ import { STARTER_WEAPON_BY_CLASS } from "../data/equipments";
 import { ALL_SET_BONUSES } from "../data/sets";
 import type { SetBonusDefinition } from "../types/item";
 import {
+  COSMETIC_AURAS,
+  COSMETIC_TITLES,
+} from "../data/progression";
+import {
   CONSUMABLE_HOTKEY_GROUPS,
   ITEMS,
   RARITY_INFO,
@@ -14,17 +18,28 @@ import {
   type NormalizedEquipStats,
 } from "../data/items";
 import {
+  DUNGEON_QUEST_CATEGORIES,
   EQUIP_SLOTS,
+  getDungeonQuestCategory,
   type AutoSellMode,
   type AutoSellSettings,
   type ClassId,
   type ConsumableGroup,
+  type DungeonQuestCategory,
   type EquipSlot,
   type ExoticSkillModId,
+  type ItemDef,
   type ItemInstance,
   type ItemTier,
   type Rarity,
+  type WeaponSkillId,
 } from "../data/types";
+import {
+  WEAPON_SKILLS,
+  getWeaponSkillForItem,
+  getWeaponSkillId,
+  type WeaponSkillDef,
+} from "../data/weaponSkills";
 
 export function maxAllowedEquipTierForLevel(playerLevel: number): ItemTier {
   if (playerLevel <= 2) return 1;
@@ -38,6 +53,146 @@ export function computeEquipLevelSyncFactor(equipTier: number, playerLevel: numb
   const maxTier = maxAllowedEquipTierForLevel(playerLevel);
   if (equipTier <= maxTier) return 1;
   return Math.max(0.45, Number((1 - (equipTier - maxTier) * 0.22).toFixed(2)));
+}
+
+export function getItemRequiredLevel(
+  def?: Pick<ItemDef, "requiredLevel"> | null,
+  instance?: Pick<ItemInstance, "requiredLevel"> | null
+): number {
+  return Math.max(1, Math.floor(Math.max(def?.requiredLevel ?? 1, instance?.requiredLevel ?? 1)));
+}
+
+export function canEquipItem(
+  instance: ItemInstance,
+  playerClassId?: ClassId,
+  playerLevel?: number
+): { ok: boolean; reason?: string; requiredLevel: number } {
+  const def = ITEMS[instance.defId];
+  if (!def || def.category !== "equipment" || !def.slot) {
+    return { ok: false, reason: "Vật phẩm này không thể trang bị.", requiredLevel: 1 };
+  }
+  const reqLv = getItemRequiredLevel(def, instance);
+  if (playerClassId && !canClassEquip(def, playerClassId)) {
+    const reqName =
+      def.requiredClass && def.requiredClass !== "all"
+        ? getClassDef(def.requiredClass).vnName
+        : "khác";
+    return { ok: false, reason: `Chỉ dành cho Class ${reqName}!`, requiredLevel: reqLv };
+  }
+  if (playerLevel !== undefined && playerLevel < reqLv) {
+    return {
+      ok: false,
+      reason: `Yêu cầu Cấp ${reqLv} (hiện tại Lv.${playerLevel}) để trang bị.`,
+      requiredLevel: reqLv,
+    };
+  }
+  return { ok: true, requiredLevel: reqLv };
+}
+
+function isWeaponSkillCompatibleWithClass(skillId: WeaponSkillId, classId: ClassId): boolean {
+  const starterId = STARTER_WEAPON_BY_CLASS[classId];
+  if (getWeaponSkillId(starterId) === skillId) return true;
+  for (const def of Object.values(ITEMS)) {
+    if (def.category !== "equipment" || def.slot !== "weapon") continue;
+    if (!canClassEquip(def, classId)) continue;
+    if (getWeaponSkillId(def.id) === skillId) return true;
+  }
+  return false;
+}
+
+export function getAvailableAbilityIds(
+  classId: ClassId,
+  weaponDef?: Pick<ItemDef, "id" | "slot" | "requiredClass" | "weaponSkillId"> | null,
+  bag: readonly Pick<ItemInstance, "defId">[] = [],
+  equippedIds: readonly string[] = []
+): WeaponSkillId[] {
+  const out: WeaponSkillId[] = [];
+  const pushSkill = (skillId: WeaponSkillId | null | undefined) => {
+    if (!skillId || !WEAPON_SKILLS[skillId] || out.includes(skillId)) return;
+    out.push(skillId);
+  };
+
+  if (weaponDef && (!weaponDef.slot || weaponDef.slot === "weapon")) {
+    if (canClassEquip(weaponDef as ItemDef, classId)) {
+      pushSkill(weaponDef.weaponSkillId ?? getWeaponSkillId(weaponDef.id));
+    }
+  }
+
+  for (const id of equippedIds) {
+    const def = ITEMS[id];
+    if (def) {
+      if (def.category === "equipment" && def.slot === "weapon" && canClassEquip(def, classId)) {
+        pushSkill(def.weaponSkillId ?? getWeaponSkillId(def.id));
+      }
+      continue;
+    }
+    const maybeSkill = id as WeaponSkillId;
+    if (WEAPON_SKILLS[maybeSkill] && isWeaponSkillCompatibleWithClass(maybeSkill, classId)) {
+      pushSkill(maybeSkill);
+    }
+  }
+
+  const starterWeaponId = STARTER_WEAPON_BY_CLASS[classId];
+  pushSkill(getWeaponSkillId(starterWeaponId));
+
+  for (const inst of bag) {
+    const def = ITEMS[inst.defId];
+    if (!def || def.category !== "equipment" || def.slot !== "weapon") continue;
+    if (!canClassEquip(def, classId)) continue;
+    pushSkill(def.weaponSkillId ?? getWeaponSkillId(def.id));
+  }
+
+  return out;
+}
+
+export interface CosmeticUnlockState {
+  waypoints?: number;
+  reactions?: number;
+  bosses?: number;
+  trials?: number;
+  postgame?: boolean;
+}
+
+export interface CosmeticOptionEntry {
+  id: string;
+  kind: "title" | "aura";
+  label: string;
+  requirement: string;
+  unlocked: boolean;
+  color?: string | null;
+}
+
+export function getCosmeticCatalogEntries(progress: CosmeticUnlockState = {}): {
+  titles: CosmeticOptionEntry[];
+  auras: CosmeticOptionEntry[];
+} {
+  const waypoints = progress.waypoints ?? 0;
+  const reactions = progress.reactions ?? 0;
+  const bosses = progress.bosses ?? 0;
+  const trials = progress.trials ?? 0;
+  const postgame = Boolean(progress.postgame);
+
+  return {
+    titles: COSMETIC_TITLES.map((t) => ({
+      id: t.id,
+      kind: "title",
+      label: t.label,
+      requirement: t.requirement,
+      unlocked:
+        (t.waypoints === undefined || waypoints >= t.waypoints) &&
+        (t.reactions === undefined || reactions >= t.reactions) &&
+        (t.bosses === undefined || bosses >= t.bosses) &&
+        (t.trials === undefined || trials >= t.trials),
+    })),
+    auras: COSMETIC_AURAS.map((a) => ({
+      id: a.id,
+      kind: "aura",
+      label: a.label,
+      requirement: a.requirement,
+      color: a.color,
+      unlocked: (a.trials === undefined || trials >= a.trials) && (!a.postgame || postgame),
+    })),
+  };
 }
 import type { PlayerEntity } from "../world/entities";
 
@@ -146,6 +301,7 @@ export function recalculatePlayerStats(
   inv: InventorySystem,
   preserveHpRatio = true
 ) {
+  inv.setOwnerLevel(player.level);
   const prevMax = Math.max(1, player.maxHp);
   const ratio = player.hp / prevMax;
   const cdef = getClassDef(player.classId);
@@ -252,6 +408,18 @@ export class InventorySystem {
   backpackTier = 0;
   stash: ItemInstance[] = [];
   autoSell: AutoSellSettings = { maxRarity: "off", includeOffClass: false };
+  ownerLevel?: number;
+  equippedAbilityId: WeaponSkillId | null = null;
+  selectedTitle = "wanderer";
+  selectedAura = "none";
+
+  setOwnerLevel(level?: number) {
+    if (typeof level === "number" && Number.isFinite(level)) {
+      this.ownerLevel = Math.max(1, Math.floor(level));
+    } else {
+      this.ownerLevel = undefined;
+    }
+  }
 
   resetStarterKit(_classId: ClassId = "prism_knight") {
     this.gold = 30;
@@ -261,6 +429,9 @@ export class InventorySystem {
     this.backpackTier = 0;
     this.stash = [];
     this.autoSell = { maxRarity: "off", includeOffClass: false };
+    this.equippedAbilityId = null;
+    this.selectedTitle = "wanderer";
+    this.selectedAura = "none";
   }
 
   /**
@@ -276,10 +447,27 @@ export class InventorySystem {
       backpackTier?: number;
       stash?: ItemInstance[];
       autoSell?: AutoSellSettings;
+      equippedAbilityId?: WeaponSkillId | null;
+      ownerLevel?: number;
+      selectedTitle?: string;
+      selectedAura?: string;
     }
   ) {
     this.gold = Math.max(0, Math.floor(gold));
     this.equipment = {};
+    if (typeof extras?.ownerLevel === "number" && Number.isFinite(extras.ownerLevel)) {
+      this.ownerLevel = Math.max(1, Math.floor(extras.ownerLevel));
+    }
+    this.equippedAbilityId =
+      extras?.equippedAbilityId && WEAPON_SKILLS[extras.equippedAbilityId]
+        ? extras.equippedAbilityId
+        : null;
+    if (typeof extras?.selectedTitle === "string" && extras.selectedTitle) {
+      this.selectedTitle = extras.selectedTitle;
+    }
+    if (typeof extras?.selectedAura === "string" && extras.selectedAura) {
+      this.selectedAura = extras.selectedAura;
+    }
     this.backpackTier = Math.max(0, Math.min(BACKPACK_UPGRADES.length, Math.floor(extras?.backpackTier ?? 0)));
     const expectedCap = BASE_BAG_SLOTS + this.backpackTier * 10;
     this.bagCapacity = Math.max(
@@ -382,22 +570,16 @@ export class InventorySystem {
 
   equipFromBag(
     uid: string,
-    playerClassId?: ClassId
+    playerClassId?: ClassId,
+    playerLevel: number | undefined = this.ownerLevel
   ): { ok: boolean; slot?: EquipSlot; reason?: string } {
     const idx = this.bag.findIndex((b) => b.uid === uid);
     if (idx < 0) return { ok: false, reason: "Không tìm thấy vật phẩm trong túi." };
     const item = this.bag[idx];
     const def = ITEMS[item.defId];
-    if (!def || def.category !== "equipment" || !def.slot) {
-      return { ok: false, reason: "Vật phẩm này không thể trang bị." };
-    }
-
-    if (playerClassId && !canClassEquip(def, playerClassId)) {
-      const reqName =
-        def.requiredClass && def.requiredClass !== "all"
-          ? getClassDef(def.requiredClass).vnName
-          : "khác";
-      return { ok: false, reason: `Chỉ dành cho Class ${reqName}!` };
+    const check = canEquipItem(item, playerClassId, playerLevel);
+    if (!check.ok || !def?.slot) {
+      return { ok: false, reason: check.reason ?? "Vật phẩm này không thể trang bị." };
     }
 
     const prev = this.equipment[def.slot];
@@ -688,7 +870,10 @@ export class InventorySystem {
   }
 
   /** Automatically equips the highest-scoring compatible item from bag for each of the 5 slots. */
-  equipBestForClass(classId: ClassId): { equipped: { slot: EquipSlot; itemName: string }[] } {
+  equipBestForClass(
+    classId: ClassId,
+    playerLevel: number | undefined = this.ownerLevel
+  ): { equipped: { slot: EquipSlot; itemName: string }[] } {
     const equipped: { slot: EquipSlot; itemName: string }[] = [];
     for (const slot of EQUIP_SLOTS) {
       const cur = this.equipment[slot];
@@ -697,7 +882,7 @@ export class InventorySystem {
       for (const bagIt of this.bag) {
         const def = ITEMS[bagIt.defId];
         if (!def || def.category !== "equipment" || def.slot !== slot) continue;
-        if (!canClassEquip(def, classId)) continue;
+        if (!canEquipItem(bagIt, classId, playerLevel).ok) continue;
         const sc = this.computeEquipScore(bagIt);
         if (sc > bestScore) {
           bestScore = sc;
@@ -705,7 +890,7 @@ export class InventorySystem {
         }
       }
       if (bestUid) {
-        const res = this.equipFromBag(bestUid, classId);
+        const res = this.equipFromBag(bestUid, classId, playerLevel);
         if (res.ok && res.slot) {
           const nowEq = this.equipment[res.slot];
           const nm = nowEq ? ITEMS[nowEq.defId]?.name ?? nowEq.defId : bestUid;
@@ -714,6 +899,123 @@ export class InventorySystem {
       }
     }
     return { equipped };
+  }
+
+  // =========================================================================
+  // 5-CATEGORY DUNGEON QUEST LAYER: WEAPONS / ARMORS / RINGS / ABILITIES / COSMETICS
+  // =========================================================================
+
+  getDungeonCategories() {
+    return DUNGEON_QUEST_CATEGORIES;
+  }
+
+  getEquippedAbilityId(): WeaponSkillId | null {
+    return this.equippedAbilityId;
+  }
+
+  setEquippedAbilityId(
+    abilityId: WeaponSkillId | null,
+    classId?: ClassId
+  ): { ok: boolean; abilityId: WeaponSkillId | null; reason?: string } {
+    if (!abilityId) {
+      this.equippedAbilityId = null;
+      return { ok: true, abilityId: null };
+    }
+    if (!WEAPON_SKILLS[abilityId]) {
+      return {
+        ok: false,
+        abilityId: this.equippedAbilityId,
+        reason: "Kỹ năng không tồn tại.",
+      };
+    }
+    if (classId) {
+      const available = this.getAvailableAbilityIds(classId);
+      if (!available.includes(abilityId)) {
+        return {
+          ok: false,
+          abilityId: this.equippedAbilityId,
+          reason: "Chưa mở khóa kỹ năng này hoặc không phù hợp Class hiện tại.",
+        };
+      }
+    }
+    this.equippedAbilityId = abilityId;
+    return { ok: true, abilityId };
+  }
+
+  getAvailableAbilityIds(classId: ClassId, includeStash = true): WeaponSkillId[] {
+    const equippedWeaponDef = this.getValidEquippedWeapon(classId);
+    const weaponDef = equippedWeaponDef ? ITEMS[equippedWeaponDef.defId] ?? null : null;
+    const equippedIds = EQUIP_SLOTS.map((slot) => this.equipment[slot]?.defId).filter(
+      (id): id is string => Boolean(id)
+    );
+    const owned = includeStash ? [...this.bag, ...this.stash] : this.bag;
+    return getAvailableAbilityIds(classId, weaponDef, owned, equippedIds);
+  }
+
+  getActiveWeaponSkillDef(classId: ClassId): WeaponSkillDef | null {
+    if (this.equippedAbilityId && WEAPON_SKILLS[this.equippedAbilityId]) {
+      const available = this.getAvailableAbilityIds(classId);
+      if (available.includes(this.equippedAbilityId)) {
+        return WEAPON_SKILLS[this.equippedAbilityId];
+      }
+    }
+    const wpn = this.getValidEquippedWeapon(classId);
+    return wpn ? getWeaponSkillForItem(wpn.defId) : null;
+  }
+
+  getCosmeticEntries(progress?: CosmeticUnlockState): {
+    titles: CosmeticOptionEntry[];
+    auras: CosmeticOptionEntry[];
+    selectedTitle: string;
+    selectedAura: string;
+  } {
+    const entries = getCosmeticCatalogEntries(progress);
+    return {
+      ...entries,
+      selectedTitle: this.selectedTitle,
+      selectedAura: this.selectedAura,
+    };
+  }
+
+  getItemsByDungeonCategory(category: DungeonQuestCategory): {
+    equipped: boolean;
+    slot?: EquipSlot;
+    item: ItemInstance;
+    def: ItemDef;
+    requiredLevel: number;
+  }[] {
+    const out: {
+      equipped: boolean;
+      slot?: EquipSlot;
+      item: ItemInstance;
+      def: ItemDef;
+      requiredLevel: number;
+    }[] = [];
+    for (const slot of EQUIP_SLOTS) {
+      const eq = this.equipment[slot];
+      if (!eq) continue;
+      const def = ITEMS[eq.defId];
+      if (!def || getDungeonQuestCategory(def) !== category) continue;
+      out.push({
+        equipped: true,
+        slot,
+        item: eq,
+        def,
+        requiredLevel: getItemRequiredLevel(def, eq),
+      });
+    }
+    for (const b of this.bag) {
+      const def = ITEMS[b.defId];
+      if (!def || getDungeonQuestCategory(def) !== category) continue;
+      out.push({
+        equipped: false,
+        slot: def.slot,
+        item: b,
+        def,
+        requiredLevel: getItemRequiredLevel(def, b),
+      });
+    }
+    return out;
   }
 
   getAllEquipmentInstances(): { slotLabel: string; equipped: boolean; item: ItemInstance }[] {

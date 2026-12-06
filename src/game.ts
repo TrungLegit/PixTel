@@ -56,6 +56,7 @@ import {
   type ActiveBossLock,
   type BiomeId,
   type ClassId,
+  type DungeonQuestCategory,
   type EquipSlot,
   type ExpansionMapId,
   type HeroGender,
@@ -69,6 +70,7 @@ import {
   type SavedCharacterMeta,
   type StatAllocKey,
   type WaypointDef,
+  type WeaponSkillId,
 } from "./data/types";
 import { ColorRestorationSystem } from "./graphics/colorRestoration";
 import { drawCodixelEnemy, getCodixelEnemySize } from "./graphics/enemyAtlas";
@@ -112,7 +114,7 @@ import type {
   ProjectileEntity,
   TurretEntity,
 } from "./world/entities";
-import { InventorySystem, recalculatePlayerStats } from "./systems/inventorySystem";
+import { InventorySystem, canEquipItem, recalculatePlayerStats } from "./systems/inventorySystem";
 import { ItemEffectSystem } from "./systems/ItemEffectSystem";
 import { QuestSystem } from "./systems/questSystem";
 import { ForgeSystem } from "./systems/forgeSystem";
@@ -137,19 +139,42 @@ import {
 import { VoiceChatManager } from "./net/voiceChatManager";
 import {
   COOP_EMOTES,
+  findSafeCoopActivityOrigin,
   getCoopEmoteDef,
   getCoopPingDef,
+  getCoopWaveSpawnConfig,
   isShareableCoopItem,
   CoopActivitySystem,
   CoopSharedLootSystem,
   type CoopHeroActor,
 } from "./systems/coopActivities";
+import {
+  DIFFICULTY_DEFS,
+  DUNGEON_DEFS,
+  DungeonRunController,
+  TRADING_LOBBY_TIERS,
+  canEnterTradingLobby,
+  canPartyEnterDungeon,
+  computeDungeonClearRewards,
+  createDungeonPartyLobby,
+  getDungeonMinLevel,
+  getHighestUnlockedRunForLevel,
+  getUnlockedTradingLobbies,
+  reservePrivateDungeonInstance,
+  rollDungeonLootDrop,
+  type DifficultyId,
+  type DungeonId,
+  type PartyMemberLevelInfo,
+  type ShisaSpawnRecord,
+  type TradingLobbyTierId,
+} from "./systems/dungeonRooms";
 import type {
   CompactEquipSlot,
   CoopActivityKind,
   CoopActivityStateSnapshot,
   CoopEmoteId,
   CoopPingKind,
+  DungeonNetRunState,
   EnemyNetSnapshot,
   EnemyProjectileNetSnapshot,
   GatewayChatMessage,
@@ -363,6 +388,21 @@ export class PixTelOpenWorldGame {
   readonly discoveredMapIds = new Set<MapId>(["town"]);
   readonly unlockedPortalIds = new Set<string>();
   dungeonChallengeTier = 1;
+  friendIds = new Set<string>();
+  activeDungeonRun: DungeonRunController | null = null;
+  syncedDungeonState: DungeonNetRunState | null = null;
+  dungeonConfig: {
+    dungeonId: DungeonId;
+    difficulty: DifficultyId;
+    hardcore: boolean;
+  } = {
+    dungeonId: "desert_temple_legacy",
+    difficulty: "easy",
+    hardcore: false,
+  };
+  activeTradingLobbyTierId: TradingLobbyTierId | null = null;
+  activeTradingLobbyInstanceId: string | null = null;
+  activeShisaEntity: (ShisaSpawnRecord & { claimed: boolean }) | null = null;
   nearestInteractable: InteractableTarget | null = null;
   tutorialActive = false;
   tutorialStep = 0;
@@ -428,16 +468,30 @@ export class PixTelOpenWorldGame {
             this.voiceChat?.onRoomDisconnected();
             this.coopSharedLoot.clear();
             this.coopActivities?.cancelActivity();
+            this.activeDungeonRun = null;
+            this.syncedDungeonState = null;
+            this.activeShisaEntity = null;
           }
           if (detail && this.running) {
             this.ui.onHudUpdate();
           }
         },
         onPacket: (fromId, pkt) => this._handleNetPacket(fromId, pkt),
+        onWsServerMessage: (msg) => this._handleCoopWsServerMessage(msg),
         onPeerJoined: (peerId) => {
           this.voiceChat?.onPeerJoined(peerId);
           if (this.coop.isHost) {
             this._sendWelcomeSnapshot();
+            if (this.syncedDungeonState) {
+              this.coop.send({ type: "dungeon_state", state: this.syncedDungeonState }, peerId);
+            }
+          }
+          if (this.friendIds.size > 0) {
+            this.coop.send({
+              type: "friend_sync",
+              playerId: this.coop.localId,
+              friendIds: Array.from(this.friendIds),
+            });
           }
           this.ui.onHudUpdate();
         },
@@ -491,15 +545,40 @@ export class PixTelOpenWorldGame {
       },
     });
     this.coopActivities = new CoopActivitySystem({
-      onSpawnWaveEnemies: (_mapId, ox, oy, count) => {
-        const pool = ["null_slime", "static_wisp", "thorn_crawler"];
+      onSpawnWaveEnemies: (mapId, ox, oy, count) => {
+        const waveCfg = getCoopWaveSpawnConfig(
+          mapId,
+          this.activeDungeonRun
+            ? getDungeonMinLevel(this.activeDungeonRun.dungeonId, this.activeDungeonRun.difficulty)
+            : undefined
+        );
         for (let i = 0; i < count; i++) {
           const ang = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.4;
           const sx = ox + Math.cos(ang) * 145;
           const sy = oy + Math.sin(ang) * 145;
           const spot = this._findSafeWalkableSpot(sx, sy, ox + 90, oy);
-          const typeId = pool[i % pool.length]!;
-          this.spawner.spawnScriptedEnemy(typeId, spot.x, spot.y, ox, oy, this.currentBiome, this.vfx);
+          const typeId = waveCfg.pool[i % waveCfg.pool.length]!;
+          const spawned = this.spawner.spawnScriptedEnemy(
+            typeId,
+            spot.x,
+            spot.y,
+            ox,
+            oy,
+            this.currentBiome,
+            this.vfx
+          );
+          if (spawned) {
+            const baseLv = Math.max(1, ENEMIES[typeId]?.level ?? spawned.level);
+            const scaledLv = Math.max(baseLv, waveCfg.targetLevel);
+            if (scaledLv > spawned.level) {
+              const scale = 1 + (scaledLv - baseLv) * 0.1;
+              spawned.level = scaledLv;
+              spawned.maxHp = Math.round(spawned.maxHp * scale);
+              spawned.hp = spawned.maxHp;
+              spawned.atk = Math.round(spawned.atk * (1 + (scaledLv - baseLv) * 0.08));
+              spawned.def = Math.round(spawned.def + (scaledLv - baseLv) * 0.6);
+            }
+          }
         }
       },
       onTeleportPlayer: (playerId, tx, ty) => {
@@ -1335,6 +1414,10 @@ export class PixTelOpenWorldGame {
     if (starterWeaponId && ITEMS[starterWeaponId]) {
       this.inv.stash.push(createItemInstance(starterWeaponId, 1, 0));
     }
+    this.friendIds.clear();
+    this.activeDungeonRun = null;
+    this.syncedDungeonState = null;
+    this.activeShisaEntity = null;
     this.quests.reset();
     this.quests.acceptFirstAvailableMainQuest();
     this.gacha.reset();
@@ -1467,7 +1550,15 @@ export class PixTelOpenWorldGame {
       backpackTier: data.backpackTier,
       stash: data.stash,
       autoSell: data.autoSell,
+      equippedAbilityId: data.equippedAbilityId ?? null,
+      ownerLevel: data.player.level,
+      selectedTitle: data.progression?.selectedTitle ?? "wanderer",
+      selectedAura: data.progression?.selectedAura ?? "none",
     });
+    this.friendIds = new Set(data.friendIds ?? []);
+    this.activeDungeonRun = null;
+    this.syncedDungeonState = null;
+    this.activeShisaEntity = null;
     const unequipped = this.inv.unequipIncompatibleForClass(data.classId);
     this.quests.loadState(data.quests);
     this.quests.acceptFirstAvailableMainQuest();
@@ -1598,6 +1689,7 @@ export class PixTelOpenWorldGame {
       this.setModal(null);
       return;
     }
+    const hadEquippedWeapon = Boolean(this.inv.equipment.weapon);
     this.player.classId = classId;
     if (this.characterMeta) {
       this.characterMeta.classId = classId;
@@ -1612,11 +1704,65 @@ export class PixTelOpenWorldGame {
       this.inv.stash[stashStarterIdx] = createItemInstance(nextStarterId, 1, 0);
     }
     const unequipped = this.inv.unequipIncompatibleForClass(classId);
+
+    // If switching classes unequipped the previous weapon (or player already claimed starter kit),
+    // automatically equip the strongest compatible weapon owned in bag (or stash starter fallback)
+    // while leaving untouched FTUE starter stash weapons intact when player hadn't claimed them yet.
+    const isFtueUnarmedStashMode = !hadEquippedWeapon && stashStarterIdx >= 0;
+    if (!isFtueUnarmedStashMode && !this.inv.getValidEquippedWeapon(classId)) {
+      let bestWpnUid: string | null = null;
+      let bestScore = -1;
+      for (const item of this.inv.bag) {
+        const def = ITEMS[item.defId];
+        if (!def || def.category !== "equipment" || def.slot !== "weapon") continue;
+        if (!canEquipItem(item, classId, this.player.level).ok) continue;
+        const sc = this.inv.computeEquipScore(item);
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestWpnUid = item.uid;
+        }
+      }
+      if (bestWpnUid) {
+        this.inv.equipFromBag(bestWpnUid, classId, this.player.level);
+      } else if (nextStarterId && ITEMS[nextStarterId]) {
+        const stashIdx = this.inv.stash.findIndex((it) => it.defId === nextStarterId);
+        if (stashIdx >= 0 && this.inv.bag.length < this.inv.bagCapacity) {
+          const [moved] = this.inv.stash.splice(stashIdx, 1);
+          if (moved) {
+            this.inv.bag.push(moved);
+            this.inv.equipFromBag(moved.uid, classId, this.player.level);
+          }
+        }
+      }
+    }
+
+    const availSkills = this.inv.getAvailableAbilityIds(classId);
+    if (this.inv.equippedAbilityId && !availSkills.includes(this.inv.equippedAbilityId)) {
+      this.inv.setEquippedAbilityId(null);
+    }
+
     this.turrets.length = 0;
     this.player.stormTime = 0;
     this.player.cloneTime = 0;
     this.player.droneTime = 0;
+    this.player.atkCd = 0;
+    this.player.skillCd = 0;
+    this.player.nextAttackTime = undefined;
+    this.player.rangerAmmo = undefined;
+    this.player.rangerReloadTimer = 0;
+    this.player.rangerWeaponDefId = undefined;
+    this.player.chromaticHuntTime = 0;
+    this.player.quiverHasteTime = 0;
+    this.player.quickstepBuffTime = 0;
+    this.player.precisionCombo = 0;
+    this.player.precisionComboTimer = 0;
     this.recalcPlayerStats(true);
+    if (this.coop.isConnected) {
+      this.coop.send({
+        type: "player_state",
+        player: this._buildLocalPlayerSnapshot(),
+      });
+    }
     this.setModal(null);
     sfx.playWaypoint();
     this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
@@ -1731,6 +1877,8 @@ export class PixTelOpenWorldGame {
       discoveredMapIds: Array.from(this.discoveredMapIds),
       unlockedPortalIds: Array.from(this.unlockedPortalIds),
       dungeonChallengeTier: this.dungeonChallengeTier,
+      ...(this.inv.getEquippedAbilityId() ? { equippedAbilityId: this.inv.getEquippedAbilityId()! } : {}),
+      ...(this.friendIds.size > 0 ? { friendIds: Array.from(this.friendIds) } : {}),
       discoveredLore: Array.from(this.discoveredLore),
       unlockedHiddenItems: Array.from(this.unlockedHiddenItems),
       unlockedHiddenRecipes: Array.from(this.unlockedHiddenRecipes),
@@ -1747,6 +1895,8 @@ export class PixTelOpenWorldGame {
         selectedAura: this.selectedAura,
       },
     };
+    this.inv.selectedTitle = this.selectedTitle;
+    this.inv.selectedAura = this.selectedAura;
     const ok = this.saveSys.save(data);
     if (ok && showToast) {
       sfx.playUiClick();
@@ -2544,6 +2694,10 @@ export class PixTelOpenWorldGame {
       this.ui.onToast("🔒 Không thể mở Thử Thách Tổ Đội khi đang đánh Boss!", "warn");
       return false;
     }
+    if (this.world.isInSafeTown(this.player.x, this.player.y)) {
+      this.ui.onToast("🛡 Không thể mở Thử Thách Tổ Đội trong Thị Trấn An Toàn — hãy ra ngoài bãi quái!", "warn");
+      return false;
+    }
     if (this.coop.isConnected && !this.coop.isHost) {
       this.coop.send({
         type: "coop_activity_action",
@@ -2555,18 +2709,28 @@ export class PixTelOpenWorldGame {
       return true;
     }
     const partySize = Math.max(1, this.getSameMapPartySize());
-    const origin = this._findSafeWalkableSpot(
+    const safeOrigin = findSafeCoopActivityOrigin(
+      kind,
       this.player.x + 28,
       this.player.y,
-      this.player.x,
-      this.player.y
+      partySize,
+      this.world,
+      false
     );
+    if (!safeOrigin) {
+      this.ui.onToast(
+        "⚠ Khu vực xung quanh vướng tường hoặc vật cản — hãy ra bãi đất thoáng hơn!",
+        "warn"
+      );
+      return false;
+    }
     const st = this.coopActivities.startActivity(
       kind,
       this.currentMapId,
-      Math.round(origin.x),
-      Math.round(origin.y),
-      partySize
+      Math.round(safeOrigin.x),
+      Math.round(safeOrigin.y),
+      partySize,
+      this.world
     );
     sfx.playWaypoint();
     this.vfx.spawnPooled("waypoint-pillar", { x: st.originX, y: st.originY });
@@ -2604,7 +2768,7 @@ export class PixTelOpenWorldGame {
     bonusItemDefIds: string[]
   ) {
     this.inv.gold += gold;
-    this.player.xp += xp;
+    this.gainXp(xp);
     for (const defId of bonusItemDefIds) {
       if (!this.inv.addItem(defId, 1, 0)) {
         this.inv.stash.push(createItemInstance(defId, 1, 0));
@@ -3908,7 +4072,153 @@ export class PixTelOpenWorldGame {
     if (pkt.type === "peer_left") {
       this.voiceChat.onPeerLeft(pkt.playerId);
       this.remotePlayers.delete(pkt.playerId);
+      this.remoteFriendMap.delete(pkt.playerId);
       this.ui.onHudUpdate();
+      return;
+    }
+
+    if (pkt.type === "dungeon_config") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      this.dungeonConfig = {
+        dungeonId: pkt.dungeonId,
+        difficulty: pkt.difficulty,
+        hardcore: pkt.hardcore,
+      };
+      this.ui.onHudUpdate();
+      return;
+    }
+
+    if (pkt.type === "dungeon_start") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      this.dungeonConfig = {
+        dungeonId: pkt.dungeonId,
+        difficulty: pkt.difficulty,
+        hardcore: pkt.hardcore,
+      };
+      this.syncedDungeonState = pkt.state;
+      this.activeShisaEntity = null;
+      try {
+        this.activeDungeonRun = new DungeonRunController({
+          runId: pkt.state.runId,
+          dungeonId: pkt.dungeonId,
+          difficulty: pkt.difficulty,
+          hardcore: pkt.hardcore,
+          seed: pkt.seed,
+          privateInstanceId: pkt.instanceId,
+          partyMembers: this.getDungeonLobbyPartyMembers(),
+          skipLevelCheck: true,
+          autoEnterFirstEnemyRoom: pkt.state.currentRoomIndex > 0,
+        });
+        this.activeDungeonRun.currentRoomIndex = pkt.state.currentRoomIndex;
+      } catch {
+        // Fallback to synced state only
+      }
+      const dDef = DUNGEON_DEFS[pkt.dungeonId];
+      this.ui.onToast(
+        `⚔ Đã vào Hầm Ngục ${dDef?.name ?? pkt.dungeonId} (${DIFFICULTY_DEFS[pkt.difficulty].shortLabel}${pkt.hardcore ? " · HARDCORE 1 MẠNG" : ""})!`,
+        "epic"
+      );
+      this.ui.onHudUpdate();
+      return;
+    }
+
+    if (pkt.type === "dungeon_state") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      this.syncedDungeonState = pkt.state;
+      if (this.activeDungeonRun && this.activeDungeonRun.runId === pkt.state.runId) {
+        this.activeDungeonRun.currentRoomIndex = pkt.state.currentRoomIndex;
+        this.activeDungeonRun.teamLivesRemaining = pkt.state.teamLivesRemaining;
+        this.activeDungeonRun.status = pkt.state.status;
+        this.activeDungeonRun.shisaSpawnedThisRun = pkt.state.shisaSpawnedThisRun;
+        this.activeDungeonRun.shisaSpawn = pkt.state.shisaSpawn;
+        if (pkt.state.roomsState) {
+          for (const rs of pkt.state.roomsState) {
+            const room = this.activeDungeonRun.rooms[rs.roomIndex];
+            if (room) {
+              room.unlocked = rs.unlocked;
+              room.cleared = rs.cleared;
+              room.portalUnlocked = rs.portalUnlocked;
+            }
+          }
+        }
+      }
+      if (pkt.state.status === "failed") {
+        this.ui.onToast("💀 Hầm Ngục thất bại — đội đã hết mạng!", "warn");
+      }
+      this.ui.onHudUpdate();
+      return;
+    }
+
+    if (pkt.type === "dungeon_shisa_spawn") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      this.activeShisaEntity = { ...pkt.shisa, claimed: false };
+      this.vfx.spawnPooled("collect-burst-legendary", { x: pkt.shisa.x, y: pkt.shisa.y - 6 });
+      this.ui.onToast("🍗 KHÔ GÀ SHISA xuất hiện! Nhấn [F] lại gần để nhận thưởng hiếm!", "epic");
+      this.ui.onHudUpdate();
+      return;
+    }
+
+    if (pkt.type === "dungeon_clear") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      this.syncedDungeonState = pkt.state;
+      if (this.activeDungeonRun && this.activeDungeonRun.runId === pkt.state.runId) {
+        this.activeDungeonRun.status = "cleared";
+      }
+      if (!this.coop.isHost) {
+        const myReward = pkt.rewardsByPlayer[this.coop.localId];
+        if (myReward) {
+          this.inv.gold += myReward.gold;
+          this.gainXp(myReward.exp);
+          if (myReward.loot) {
+            const added = this.inv.addItem(myReward.loot.defId, myReward.loot.qty, myReward.loot.enhanceLevel);
+            if (!added) {
+              this.inv.stash.push({ ...myReward.loot });
+            } else {
+              const placed = this.inv.bag[this.inv.bag.length - 1];
+              if (placed && placed.defId === myReward.loot.defId && myReward.loot.requiredLevel) {
+                placed.requiredLevel = myReward.loot.requiredLevel;
+              }
+            }
+          }
+          const fNote = myReward.friendBonusPct > 0 ? ` (+${myReward.friendBonusPct}% Bạn Bè)` : "";
+          this.ui.onToast(
+            `🏆 HOÀN THÀNH HẦM NGỤC! Nhận +${myReward.exp} EXP${fNote}, +${myReward.gold} G${myReward.loot ? ` & ${ITEMS[myReward.loot.defId]?.name ?? myReward.loot.defId}` : ""}!`,
+            "epic"
+          );
+          this.saveGame(false);
+        }
+      }
+      this.ui.onHudUpdate();
+      return;
+    }
+
+    if (pkt.type === "trading_lobby_tier") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      if (pkt.playerId === this.coop.localId) {
+        if (pkt.ok) {
+          this.activeTradingLobbyTierId = pkt.tierId;
+          this.activeTradingLobbyInstanceId = pkt.instanceId ?? null;
+          const tier = TRADING_LOBBY_TIERS[pkt.tierId];
+          this.ui.onToast(`🏛 Đã vào ${tier?.name ?? pkt.tierId} (Cấp ${pkt.minLevel}+)!`, "good");
+        } else if (pkt.reason) {
+          this.ui.onToast(`🔒 ${pkt.reason}`, "warn");
+        }
+        this.ui.onHudUpdate();
+      }
+      return;
+    }
+
+    if (pkt.type === "friend_sync") {
+      this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      this.remoteFriendMap.set(pkt.playerId, new Set(pkt.friendIds));
+      return;
+    }
+
+    if (pkt.type === "dungeon_error") {
+      if (!pkt.targetPlayerId || pkt.targetPlayerId === this.coop.localId) {
+        this.ui.onToast(`🔒 ${pkt.reason}`, "warn");
+        this.ui.onHudUpdate();
+      }
       return;
     }
 
@@ -3916,6 +4226,495 @@ export class PixTelOpenWorldGame {
       this._relayRoomPacketIfWebRtcHost(fromId, pkt);
       this.ui.onPartyChat?.(pkt);
     }
+  }
+
+  private readonly remoteFriendMap = new Map<string, Set<string>>();
+
+  private _handleCoopWsServerMessage(msg: WsServerToClientMsg) {
+    if (msg.op === "dungeon_config_sync") {
+      this.dungeonConfig = {
+        dungeonId: msg.dungeonId,
+        difficulty: msg.difficulty,
+        hardcore: msg.hardcore,
+      };
+      this.ui.onHudUpdate();
+    } else if (msg.op === "dungeon_start_ack") {
+      if (!msg.ok && msg.reason) {
+        this.ui.onToast(`🔒 ${msg.reason}`, "warn");
+      } else if (msg.ok && msg.instanceId && this.activeDungeonRun && !this.activeDungeonRun.privateInstanceId) {
+        this.syncedDungeonState = this._serializeDungeonRunState(this.activeDungeonRun, msg.instanceId);
+      }
+      this.ui.onHudUpdate();
+    } else if (msg.op === "dungeon_error") {
+      this.ui.onToast(`🔒 ${msg.reason}`, "warn");
+      this.ui.onHudUpdate();
+    } else if (msg.op === "trading_lobby_ack") {
+      if (msg.ok) {
+        this.activeTradingLobbyTierId = msg.tierId;
+        this.activeTradingLobbyInstanceId = msg.instanceId ?? null;
+      } else if (msg.reason) {
+        this.ui.onToast(`🔒 ${msg.reason}`, "warn");
+      }
+      this.ui.onHudUpdate();
+    }
+  }
+
+  isInDungeonRoom(): boolean {
+    return Boolean(
+      this.activeDungeonRun?.status === "active" ||
+        this.syncedDungeonState?.status === "active"
+    );
+  }
+
+  getDungeonLobbyPartyMembers(): PartyMemberLevelInfo[] {
+    const members: PartyMemberLevelInfo[] = [
+      {
+        id: this.coop.localId,
+        name: this.player?.name || this.coop.playerName || DEFAULT_HERO_NAME,
+        level: Math.max(1, this.player?.level ?? 1),
+      },
+    ];
+    for (const rp of this.remotePlayers.values()) {
+      members.push({
+        id: rp.snap.id,
+        name: rp.snap.name,
+        level: Math.max(1, rp.snap.level ?? 1),
+      });
+    }
+    return members;
+  }
+
+  getHighestUnlockedDungeonForParty() {
+    const members = this.getDungeonLobbyPartyMembers();
+    const lowest = Math.min(...members.map((m) => m.level));
+    return {
+      ...getHighestUnlockedRunForLevel(lowest),
+      minPartyLevel: lowest,
+    };
+  }
+
+  configureDungeonRun(
+    dungeonId: DungeonId,
+    difficulty: DifficultyId,
+    hardcore: boolean
+  ): { ok: boolean; reason?: string } {
+    if (this.coop.isConnected && !this.coop.isHost) {
+      const reason = "Chỉ Chủ phòng mới được chọn hầm ngục và độ khó.";
+      this.ui.onToast(reason, "warn");
+      return { ok: false, reason };
+    }
+    const party = this.getDungeonLobbyPartyMembers();
+    const check = canPartyEnterDungeon(party, dungeonId, difficulty);
+    if (!check.allowed) {
+      const reason = check.reason ?? `Không thể chọn hầm ngục này (yêu cầu cấp cao hơn).`;
+      this.ui.onToast(`🔒 ${reason}`, "warn");
+      return { ok: false, reason };
+    }
+    this.dungeonConfig = { dungeonId, difficulty, hardcore };
+    const partyLevels: Record<string, number> = {};
+    for (const m of party) partyLevels[m.id] = m.level;
+    if (this.coop.isConnected) {
+      this.coop.send({
+        type: "dungeon_config",
+        dungeonId,
+        difficulty,
+        hardcore,
+        partyMemberIds: party.map((m) => m.id),
+        partyLevels,
+      });
+      this.coop.sendWs({
+        op: "dungeon_config",
+        dungeonId,
+        difficulty,
+        hardcore,
+        playerLevel: this.player.level,
+      });
+    }
+    this.ui.onHudUpdate();
+    return { ok: true };
+  }
+
+  startDungeonRun(opts?: {
+    dungeonId?: DungeonId;
+    difficulty?: DifficultyId;
+    hardcore?: boolean;
+    seed?: number;
+    autoEnterFirstEnemyRoom?: boolean;
+  }): { ok: boolean; run?: DungeonRunController; reason?: string } {
+    if (this.coop.isConnected && !this.coop.isHost) {
+      const reason = "Chỉ Chủ phòng mới được bắt đầu Hầm Ngục.";
+      this.ui.onToast(reason, "warn");
+      return { ok: false, reason };
+    }
+    const dungeonId = opts?.dungeonId ?? this.dungeonConfig.dungeonId;
+    const difficulty = opts?.difficulty ?? this.dungeonConfig.difficulty;
+    const hardcore = opts?.hardcore ?? this.dungeonConfig.hardcore;
+    const party = this.getDungeonLobbyPartyMembers();
+    const check = canPartyEnterDungeon(party, dungeonId, difficulty);
+    if (!check.allowed) {
+      const reason = check.reason ?? `Nhân vật chưa đủ cấp để vào ${dungeonId}.`;
+      this.ui.onToast(`🔒 ${reason}`, "warn");
+      return { ok: false, reason };
+    }
+
+    const lobby = createDungeonPartyLobby({
+      hostId: this.coop.localId,
+      hostName: this.player?.name || this.coop.playerName || DEFAULT_HERO_NAME,
+      hostLevel: Math.max(1, this.player?.level ?? 1),
+      hostClassId: this.player?.classId ?? "prism_knight",
+      dungeonId,
+      difficulty,
+      hardcore,
+      members: party.map((m) => ({
+        id: m.id,
+        name: m.name ?? m.id,
+        level: m.level,
+        classId: m.id === this.coop.localId ? this.player.classId : (this.remotePlayers.get(m.id)?.snap.classId ?? "prism_knight"),
+        ready: true,
+        isHost: m.id === this.coop.localId,
+      })),
+    });
+    const reserved = reservePrivateDungeonInstance(lobby, this.coop.roomCode || this.coop.localId);
+    const run = new DungeonRunController({
+      dungeonId,
+      difficulty,
+      hardcore,
+      seed: opts?.seed,
+      privateInstanceId: reserved.instanceId,
+      partyMembers: party,
+      autoEnterFirstEnemyRoom: opts?.autoEnterFirstEnemyRoom ?? true,
+    });
+    this.dungeonConfig = { dungeonId, difficulty, hardcore };
+    this.activeDungeonRun = run;
+    this.activeShisaEntity = null;
+    this.syncedDungeonState = this._serializeDungeonRunState(run);
+
+    if (this.coop.isConnected) {
+      this.coop.send({
+        type: "dungeon_start",
+        instanceId: reserved.instanceId,
+        dungeonId,
+        difficulty,
+        hardcore,
+        seed: run.seed,
+        totalRooms: run.rooms.length,
+        state: this.syncedDungeonState,
+      });
+      this.coop.sendWs({
+        op: "dungeon_start",
+        dungeonId,
+        difficulty,
+        hardcore,
+        playerLevel: this.player.level,
+        seed: run.seed,
+      });
+    }
+    const dDef = DUNGEON_DEFS[dungeonId];
+    this.ui.onToast(
+      `⚔ Khởi động ${dDef?.name ?? dungeonId} · ${run.rooms.length} Phòng (${DIFFICULTY_DEFS[difficulty].shortLabel}${hardcore ? " · HARDCORE 1 MẠNG" : ""})!`,
+      "epic"
+    );
+    this.ui.onHudUpdate();
+    return { ok: true, run };
+  }
+
+  completeActiveDungeonRoom(
+    lastMobPos: { x: number; y: number } = { x: this.player.x, y: this.player.y },
+    rng: () => number = Math.random
+  ) {
+    const run = this.activeDungeonRun;
+    if (!run) return null;
+    const res = run.completeCurrentRoom(lastMobPos, rng);
+    if (res.shisaSpawn) {
+      this.activeShisaEntity = { ...res.shisaSpawn, claimed: false };
+      this.vfx.spawnPooled("collect-burst-legendary", { x: res.shisaSpawn.x, y: res.shisaSpawn.y - 6 });
+      this.ui.onToast("🍗 KHÔ GÀ SHISA xuất hiện ở cuối phòng! Nhấn [F] để hạ & nhận thưởng!", "epic");
+      if (this.coop.isConnected && this.coop.isHost) {
+        this.coop.send({
+          type: "dungeon_shisa_spawn",
+          instanceId: run.privateInstanceId ?? run.runId,
+          roomIndex: res.roomIndex,
+          shisa: res.shisaSpawn,
+        });
+      }
+    }
+
+    this.syncedDungeonState = this._serializeDungeonRunState(run);
+    if (res.runStatus === "cleared") {
+      const dDef = DUNGEON_DEFS[run.dungeonId];
+      const party = this.getDungeonLobbyPartyMembers();
+      const rewardsByPlayer: Record<
+        string,
+        {
+          exp: number;
+          gold: number;
+          loot?: ItemInstance | null;
+          friendCount: number;
+          friendBonusPct: number;
+        }
+      > = {};
+      const shisaDefeated = Boolean(this.activeShisaEntity?.claimed);
+
+      for (const member of party) {
+        const isLocal = member.id === this.coop.localId;
+        const friendCount = isLocal
+          ? party.filter((m) => m.id !== member.id && this.friendIds.has(m.id)).length
+          : party.filter((m) => m.id !== member.id && this.remoteFriendMap.get(member.id)?.has(m.id)).length;
+        const reward = computeDungeonClearRewards({
+          baseExp: dDef.baseRewardExp,
+          baseGold: dDef.baseRewardGold,
+          friendCountInRoom: friendCount,
+          difficulty: run.difficulty,
+          hardcore: run.hardcore,
+          partySize: party.length,
+          shisaDefeated,
+        });
+        const memberClassId: ClassId = isLocal
+          ? this.player.classId
+          : (this.remotePlayers.get(member.id)?.snap.classId ?? "prism_knight");
+        const dropRes = rollDungeonLootDrop({
+          dungeonId: run.dungeonId,
+          difficulty: run.difficulty,
+          playerLevel: member.level,
+          preferredClassId: memberClassId,
+          hardcore: run.hardcore,
+          rng,
+        });
+        const dropInstance = dropRes?.item ? { ...dropRes.item } : null;
+        rewardsByPlayer[member.id] = {
+          exp: reward.expPerMember,
+          gold: reward.goldPerMember,
+          loot: dropInstance,
+          friendCount,
+          friendBonusPct: Math.round(reward.friendExpBonus * 100),
+        };
+        if (isLocal) {
+          this.inv.gold += reward.goldPerMember;
+          this.gainXp(reward.expPerMember);
+          if (dropInstance) {
+            const added = this.inv.addItem(dropInstance.defId, dropInstance.qty, dropInstance.enhanceLevel);
+            if (!added) {
+              this.inv.stash.push({ ...dropInstance });
+            } else {
+              const placed = this.inv.bag[this.inv.bag.length - 1];
+              if (placed && placed.defId === dropInstance.defId && dropInstance.requiredLevel) {
+                placed.requiredLevel = dropInstance.requiredLevel;
+              }
+            }
+          }
+          const fNote = reward.friendExpBonus > 0 ? ` (+${Math.round(reward.friendExpBonus * 100)}% Bạn Bè)` : "";
+          this.ui.onToast(
+            `🏆 VƯỢT ẢI ${dDef.name}! +${reward.expPerMember} EXP${fNote}, +${reward.goldPerMember} G${dropInstance ? ` & ${ITEMS[dropInstance.defId]?.name ?? dropInstance.defId}` : ""}!`,
+            "epic"
+          );
+        }
+      }
+
+      if (this.coop.isConnected && this.coop.isHost) {
+        this.coop.send({
+          type: "dungeon_clear",
+          instanceId: run.privateInstanceId ?? run.runId,
+          dungeonId: run.dungeonId,
+          difficulty: run.difficulty,
+          hardcore: run.hardcore,
+          state: this.syncedDungeonState,
+          rewardsByPlayer,
+          shisaBonusClaimed: shisaDefeated,
+        });
+      }
+      this.saveGame(false);
+    } else if (this.coop.isConnected && this.coop.isHost) {
+      this.coop.send({ type: "dungeon_state", state: this.syncedDungeonState });
+    }
+    this.ui.onHudUpdate();
+    return res;
+  }
+
+  claimActiveShisaBonus(): boolean {
+    if (!this.activeShisaEntity || this.activeShisaEntity.claimed) return false;
+    this.activeShisaEntity.claimed = true;
+    const bonusGold = 180;
+    const bonusXp = 220;
+    this.inv.gold += bonusGold;
+    this.gainXp(bonusXp);
+    this.player.hp = this.player.maxHp;
+    sfx.playHiddenUnlock();
+    this.vfx.spawnPooled("collect-burst-legendary", { x: this.activeShisaEntity.x, y: this.activeShisaEntity.y - 6 });
+    this.ui.onToast(
+      `🍗 Hạ Khô Gà Shisa! +${bonusGold}G, +${bonusXp} EXP, hồi 100% HP & +50% Drop Hiếm cuối ải!`,
+      "epic"
+    );
+    this.ui.onHudUpdate();
+    return true;
+  }
+
+  advanceActiveDungeonRoom() {
+    if (!this.activeDungeonRun) return { ok: false, reason: "Không có hầm ngục đang chạy." };
+    const res = this.activeDungeonRun.advanceToNextRoom();
+    if (res.ok) {
+      this.syncedDungeonState = this._serializeDungeonRunState(this.activeDungeonRun);
+      if (this.coop.isConnected && this.coop.isHost) {
+        this.coop.send({ type: "dungeon_state", state: this.syncedDungeonState });
+      }
+      this.ui.onHudUpdate();
+    } else if (res.reason) {
+      this.ui.onToast(res.reason, "warn");
+    }
+    return res;
+  }
+
+  recordDungeonDeath(memberId = this.coop.localId) {
+    const run = this.activeDungeonRun;
+    if (!run) return null;
+    const res = run.recordMemberDeath(memberId);
+    this.syncedDungeonState = this._serializeDungeonRunState(run);
+    if (this.coop.isConnected) {
+      if (run.privateInstanceId) {
+        this.coop.sendWs({ op: "dungeon_member_death", instanceId: run.privateInstanceId });
+      }
+      if (this.coop.isHost) {
+        this.coop.send({ type: "dungeon_state", state: this.syncedDungeonState });
+      }
+    }
+    if (res.failed) {
+      this.ui.onToast(
+        run.hardcore
+          ? "💀 HARDCORE THẤT BẠI: Đội chỉ có 1 mạng duy nhất trong chế độ Hardcore!"
+          : "💀 Đội đã hết mạng trong Hầm Ngục!",
+        "warn"
+      );
+      this.exitDungeonRun(true);
+    } else {
+      this.ui.onToast(`⚠ Còn ${res.teamLivesRemaining} mạng đội trong Hầm Ngục!`, "warn");
+    }
+    this.ui.onHudUpdate();
+    return res;
+  }
+
+  exitDungeonRun(failed = false) {
+    this.activeDungeonRun = null;
+    this.syncedDungeonState = null;
+    this.activeShisaEntity = null;
+    if (failed) {
+      this._respawnPlayerAfterDefeat();
+    }
+    this.ui.onHudUpdate();
+  }
+
+  private _serializeDungeonRunState(
+    run: DungeonRunController,
+    overrideInstanceId?: string
+  ): DungeonNetRunState {
+    return {
+      runId: run.runId,
+      dungeonId: run.dungeonId,
+      difficulty: run.difficulty,
+      hardcore: run.hardcore,
+      seed: run.seed,
+      privateInstanceId: overrideInstanceId ?? run.privateInstanceId,
+      currentRoomIndex: run.currentRoomIndex,
+      totalRooms: run.rooms.length,
+      teamLivesRemaining: run.teamLivesRemaining,
+      initialTeamLives: run.initialTeamLives,
+      status: run.status,
+      shisaSpawnedThisRun: run.shisaSpawnedThisRun,
+      shisaSpawn: run.shisaSpawn,
+      partyMemberIds: [...run.partyMemberIds],
+      roomsState: run.rooms.map((r) => ({
+        roomIndex: r.roomIndex,
+        unlocked: r.unlocked,
+        cleared: r.cleared,
+        portalUnlocked: r.portalUnlocked,
+      })),
+    };
+  }
+
+  enterTradingLobby(tierId: TradingLobbyTierId): { ok: boolean; reason?: string; instanceId?: string } {
+    const lv = this.player?.level ?? 1;
+    const check = canEnterTradingLobby(lv, tierId);
+    if (!check.allowed || !check.tier) {
+      const reason = check.reason ?? "Chưa đủ cấp vào Sảnh Giao Dịch này.";
+      this.ui.onToast(`🔒 ${reason}`, "warn");
+      return { ok: false, reason };
+    }
+    const instanceId = `trd_${check.tier.id}_local`;
+    this.activeTradingLobbyTierId = check.tier.id;
+    this.activeTradingLobbyInstanceId = instanceId;
+    if (this.coop.isConnected) {
+      this.coop.send({
+        type: "trading_lobby_tier",
+        playerId: this.coop.localId,
+        tierId: check.tier.id,
+        minLevel: check.tier.minLevel,
+        instanceId,
+        ok: true,
+      });
+      this.coop.sendWs({
+        op: "trading_lobby_enter",
+        tierId: check.tier.id,
+        playerLevel: lv,
+      });
+    }
+    this.ui.onToast(`🏛 Đã vào ${check.tier.name} (Cấp ${check.tier.minLevel}+)!`, "good");
+    this.ui.onHudUpdate();
+    return { ok: true, instanceId };
+  }
+
+  getUnlockedTradingLobbies() {
+    return getUnlockedTradingLobbies(this.player?.level ?? 1);
+  }
+
+  getFriendIds(): string[] {
+    return Array.from(this.friendIds);
+  }
+
+  setFriends(friendIds: string[]) {
+    this.friendIds = new Set(
+      friendIds
+        .map((id) => id.trim())
+        .filter((id) => id.length > 0 && id !== this.coop.localId)
+        .slice(0, 50)
+    );
+    if (this.coop.isConnected) {
+      const list = this.getFriendIds();
+      this.coop.send({ type: "friend_sync", playerId: this.coop.localId, friendIds: list });
+      this.coop.sendWs({ op: "friend_sync", friendIds: list });
+    }
+    this.saveGame(false);
+    this.ui.onHudUpdate();
+  }
+
+  addFriend(friendId: string): boolean {
+    const clean = friendId.trim();
+    if (!clean || clean === this.coop.localId || this.friendIds.has(clean)) return false;
+    this.friendIds.add(clean);
+    this.setFriends(this.getFriendIds());
+    return true;
+  }
+
+  removeFriend(friendId: string): boolean {
+    if (!this.friendIds.delete(friendId)) return false;
+    this.setFriends(this.getFriendIds());
+    return true;
+  }
+
+  getAvailableAbilityIds(): WeaponSkillId[] {
+    return this.inv.getAvailableAbilityIds(this.player.classId);
+  }
+
+  getEquippedAbilityId(): WeaponSkillId | null {
+    return this.inv.getEquippedAbilityId();
+  }
+
+  setEquippedAbilityId(abilityId: WeaponSkillId | null): { ok: boolean; reason?: string } {
+    const res = this.inv.setEquippedAbilityId(abilityId, this.player.classId);
+    if (!res.ok) {
+      if (res.reason) this.ui.onToast(`🔒 ${res.reason}`, "warn");
+      return { ok: false, reason: res.reason };
+    }
+    this.saveGame(false);
+    this.ui.onHudUpdate();
+    return { ok: true };
   }
 
   /** Advances Gateway presence, Co-op state sync and 60FPS remote interpolation. */
@@ -4457,6 +5256,13 @@ export class PixTelOpenWorldGame {
     if (!this.running || this.activeModal !== null) return;
     if (this.coop.isConnected && this._tryReviveNearby()) return;
     if (this.player.downed) return;
+    if (
+      this.activeShisaEntity &&
+      !this.activeShisaEntity.claimed &&
+      Math.hypot(this.player.x - this.activeShisaEntity.x, this.player.y - this.activeShisaEntity.y) <= 44
+    ) {
+      if (this.claimActiveShisaBonus()) return;
+    }
     if (this.tryClaimNearestSharedParcel(true)) return;
     const actSt = this.coopActivities.state;
     if (actSt && actSt.status === "active" && actSt.mapId === this.currentMapId) {
@@ -5343,12 +6149,17 @@ export class PixTelOpenWorldGame {
   applyServerSaveHydration(save: SaveDataV2, version: number) {
     const applied = this.saveSys.applyAuthoritativeSave(save, version);
     if (!applied) return;
+    if (Array.isArray(save.friendIds)) {
+      this.friendIds = new Set(save.friendIds);
+    }
     if (this.running && this.player) {
       this.inv.loadState(save.player.gold, save.equipment, save.bag, {
         bagCapacity: save.bagCapacity,
         backpackTier: save.backpackTier,
         stash: save.stash,
         autoSell: save.autoSell,
+        equippedAbilityId: save.equippedAbilityId ?? null,
+        ownerLevel: save.player.level,
       });
       this.player.level = save.player.level;
       this.recalcPlayerStats(false);
@@ -5555,6 +6366,7 @@ export class PixTelOpenWorldGame {
       safeZone:
         MAP_CATALOG[this.currentMapId].safeZone && this.world.isInSafeTown(this.player.x, this.player.y),
       mapId: this.currentMapId,
+      inDungeonRoom: this.isInDungeonRoom(),
       luckRating: this._currentLootLuck(),
       pityCounters: this.localLootPityCounters,
       onPityCountersUpdated: (counters) => {
@@ -5657,6 +6469,15 @@ export class PixTelOpenWorldGame {
       },
       onPlayerDefeated: () => {
         this._recordChronicle("first_fall", false);
+        if (this.activeDungeonRun?.status === "active") {
+          const deathRes = this.recordDungeonDeath(this.coop.localId);
+          if (deathRes?.failed) return;
+        } else if (this.syncedDungeonState?.status === "active" && this.syncedDungeonState.privateInstanceId) {
+          this.coop.sendWs({
+            op: "dungeon_member_death",
+            instanceId: this.syncedDungeonState.privateInstanceId,
+          });
+        }
         const hasLivingTeammate = Array.from(this.remotePlayers.values()).some(
           (remote) => remote.snap.hp > 0 && !remote.snap.downed
         );
@@ -7627,7 +8448,7 @@ export class PixTelOpenWorldGame {
 
           const title = COSMETIC_TITLES.find((entry) => entry.id === rs.title)?.label;
           const guildPrefix = rs.guildTag ? `[${rs.guildTag.slice(0, 5)}] ` : "";
-          const tag = `${isDowned ? "GỤC " : ""}${guildPrefix}${title && rs.title !== "wanderer" ? `${title.slice(0, 6)} ` : ""}${rs.name.toUpperCase().slice(0, 8)} LV.${rs.level}`;
+          const tag = `${isDowned ? "GỤC " : ""}${guildPrefix}${title && rs.title !== "wanderer" ? `${title.slice(0, 6)} ` : ""}${rs.name.toUpperCase().slice(0, 16)} LV.${rs.level}`;
           const tw = textWidth(tag, "mini");
           const lx = Math.max(2, Math.min(this.viewW - tw - 2, Math.round(sx - tw / 2)));
           const ly = Math.max(5, Math.min(this.viewH - 9, topY - 10));

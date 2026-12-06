@@ -21,6 +21,12 @@ import { drawItemIcon } from "../graphics/itemIcons";
 import { getOrBakePixelfxHero } from "../graphics/pixelfxHeroModels";
 import { ELEMENT_META } from "../data/elements";
 import { ELEMENT_DISPLAY } from "../systems/forgeSystem";
+import {
+  DIFFICULTY_DEFS,
+  DUNGEON_DEFS,
+  computeFriendExpBonus,
+  countFriendsInRoom,
+} from "../systems/dungeonRooms";
 import { BEGINNER_PRACTICE_STEPS } from "../data/tutorialSteps";
 import { uiRarityFx } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
@@ -75,12 +81,14 @@ export class HudUI {
   private toastContainer: HTMLElement;
   private tutorialBannerEl: HTMLElement | null;
   private partyBoxEl: HTMLElement | null;
+  private dungeonPillEl: HTMLElement | null;
   private skillTooltipEl: HTMLElement | null;
   private hoveredTipKind: HudTipKind | null = null;
   private hoveredSlotEl: HTMLElement | null = null;
   private lastTipSig = "";
   private lastTutorialStepKey = "";
   private lastPartySig = "";
+  private lastDungeonSig = "";
   private lastStatusHtml = "";
   private lastQuestSig = "";
   private lastAvatarSig = "";
@@ -104,6 +112,11 @@ export class HudUI {
     this.toastContainer = document.getElementById("toast-stack")!;
     this.tutorialBannerEl = document.getElementById("hud-tutorial-banner");
     this.partyBoxEl = document.getElementById("hud-party-box");
+    this.dungeonPillEl = document.getElementById("hud-dungeon-pill");
+    this.dungeonPillEl?.addEventListener("click", () => {
+      sfx.playUiClick();
+      this.game.toggleModal("coop");
+    });
     this.partyBoxEl?.addEventListener("click", (ev) => {
       const target = ev.target as HTMLElement | null;
       if (!target) return;
@@ -820,7 +833,9 @@ export class HudUI {
     // Weapon-Driven Pixel Skill Icon Bar:
     // LMB (Fixed Class Basic + Charge), [E] (Dynamic Weapon Skill per equipped weapon!), [Q] (Fixed Class Signature Skill!), [SPACE] (Dash)
     const eqWeapon = this.game.inv.getValidEquippedWeapon(p.classId);
-    const weaponSkill = eqWeapon ? getWeaponSkillForItem(eqWeapon.defId) : null;
+    const weaponSkill =
+      this.game.inv.getActiveWeaponSkillDef(p.classId) ??
+      (eqWeapon ? getWeaponSkillForItem(eqWeapon.defId) : null);
     const skillSet = CLASS_SKILL_ICONS[p.classId] ?? CLASS_SKILL_ICONS.prism_knight;
 
     if (p.classId === "chroma_ranger" && eqWeapon && ITEMS[eqWeapon.defId]) {
@@ -966,27 +981,75 @@ export class HudUI {
 
     // [F] Interact Prompt
     const promptEl = document.getElementById("interact-prompt")!;
+    const modalClosed = this.game.activeModal === null;
     const reviveAlly =
-      this.game.coop.isConnected && this.game.activeModal === null
+      this.game.coop.isConnected && modalClosed
         ? this.game.getNearestDownedAlly()
         : null;
-    if (p.downed && this.game.coop.isConnected && this.game.activeModal === null) {
-      promptEl.textContent = "ĐANG GỤC · ĐỒNG ĐỘI NHẤN [F] ĐỂ CỨU";
-      promptEl.classList.remove("hidden");
+    let promptText = "";
+    let promptCoopHighlight = false;
+    if (p.downed && this.game.coop.isConnected && modalClosed) {
+      promptText = "ĐANG GỤC · ĐỒNG ĐỘI NHẤN [F] ĐỂ CỨU";
+      promptCoopHighlight = true;
     } else if (reviveAlly) {
-      promptEl.textContent = `🤝 [F] CỨU ${sanitizePlayerName(reviveAlly.snap.name, DEFAULT_HERO_NAME)}`;
-      promptEl.classList.remove("hidden");
-    } else if (this.game.nearestInteractable && this.game.activeModal === null) {
-      promptEl.textContent = this.game.nearestInteractable.prompt;
-      promptEl.classList.remove("hidden");
+      promptText = `🤝 [F] CỨU ${sanitizePlayerName(reviveAlly.snap.name, DEFAULT_HERO_NAME)}`;
+      promptCoopHighlight = true;
+    } else if (
+      modalClosed &&
+      this.game.activeShisaEntity &&
+      !this.game.activeShisaEntity.claimed &&
+      Math.hypot(p.x - this.game.activeShisaEntity.x, p.y - this.game.activeShisaEntity.y) <= 44
+    ) {
+      promptText = "🍗 [F] HẠ KHÔ GÀ SHISA (+Thưởng Kho Báu!)";
+      promptCoopHighlight = true;
     } else {
-      const tradeTarget = this.game.activeModal === null ? this.game.findNearestTradeCandidate?.() : null;
-      if (tradeTarget) {
-        promptEl.textContent = `[F] 🤝 Mời Giao Dịch: ${tradeTarget.name}`;
-        promptEl.classList.remove("hidden");
+      const now = Date.now();
+      const nearParcel = modalClosed
+        ? this.game.coopSharedLoot
+            .getParcelsForMap(this.game.currentMapId)
+            .find(
+              (pr) =>
+                !(pr.senderId === this.game.coop.localId && now - pr.createdAt < 1_400) &&
+                Math.hypot(p.x - pr.x, p.y - pr.y) <= 44
+            )
+        : undefined;
+      if (nearParcel) {
+        const pDef = ITEMS[nearParcel.item.defId];
+        promptText = `🎁 [F] NHẶT QUÀ ĐỘI: ${pDef?.name ?? nearParcel.item.defId}`;
+        promptCoopHighlight = true;
       } else {
-        promptEl.classList.add("hidden");
+        const actSt = modalClosed ? this.game.coopActivities.state : null;
+        const nearActNode =
+          actSt &&
+          actSt.status === "active" &&
+          actSt.mapId === this.game.currentMapId &&
+          ((actSt.kind === "capture_flag" && actSt.flagCarrierId === this.game.coop.localId) ||
+            ((actSt.kind === "logic_circuit" || actSt.kind === "pattern_puzzle") &&
+              actSt.nodes.some((n) => Math.hypot(p.x - n.x, p.y - n.y) <= 52)));
+        if (nearActNode && actSt) {
+          promptText =
+            actSt.kind === "capture_flag"
+              ? "🚩 [F] CHUYỀN CỜ CHO ĐỒNG ĐỘI"
+              : `🧩 [F] KÍCH HOẠT ${actSt.title.toUpperCase()}`;
+          promptCoopHighlight = true;
+        } else if (this.game.nearestInteractable && modalClosed) {
+          promptText = this.game.nearestInteractable.prompt;
+        } else {
+          const tradeTarget = modalClosed ? this.game.findNearestTradeCandidate?.() : null;
+          if (tradeTarget) {
+            promptText = `[F] 🤝 Mời Giao Dịch: ${tradeTarget.name}`;
+            promptCoopHighlight = true;
+          }
+        }
       }
+    }
+    if (promptText) {
+      promptEl.textContent = promptText;
+      promptEl.classList.remove("hidden");
+      promptEl.classList.toggle("is-coop-highlight", promptCoopHighlight);
+    } else {
+      promptEl.classList.add("hidden");
+      promptEl.classList.remove("is-coop-highlight");
     }
 
     // Co-op Party Roster Box + Active Co-op Activity HUD Banner (Top-Left below Hero Panel)
@@ -1114,6 +1177,40 @@ export class HudUI {
       } else {
         this.partyBoxEl.classList.add("hidden");
         this.lastPartySig = "";
+      }
+    }
+
+    // Compact Non-Overlapping Dungeon Room Indicator Pill (#hud-dungeon-pill)
+    if (this.dungeonPillEl) {
+      if (this.game.isInDungeonRoom()) {
+        const localRun = this.game.activeDungeonRun;
+        const netRun = localRun ? null : this.game.syncedDungeonState;
+        const dId = localRun?.dungeonId ?? netRun?.dungeonId;
+        const diffId = localRun?.difficulty ?? netRun?.difficulty;
+        const roomIdx = (localRun?.currentRoomIndex ?? netRun?.currentRoomIndex ?? 0) + 1;
+        const totalRooms = localRun ? localRun.rooms.length : (netRun?.totalRooms ?? 5);
+        const hardcore = localRun ? localRun.hardcore : Boolean(netRun?.hardcore);
+        const lives = localRun?.teamLivesRemaining ?? netRun?.teamLivesRemaining ?? 1;
+        const initLives = localRun?.initialTeamLives ?? netRun?.initialTeamLives ?? (hardcore ? 1 : 3);
+        const shisaReady = Boolean(this.game.activeShisaEntity && !this.game.activeShisaEntity.claimed);
+        const partyIds = this.game.getDungeonLobbyPartyMembers().map((m) => m.id);
+        const friendsInRoom = countFriendsInRoom(partyIds, this.game.getFriendIds(), this.game.coop.localId);
+        const friendPct = Math.round(computeFriendExpBonus(friendsInRoom) * 100);
+        const dName = dId ? (DUNGEON_DEFS[dId]?.name ?? dId) : "Dungeon";
+        const diffName = diffId ? (DIFFICULTY_DEFS[diffId]?.shortLabel ?? diffId) : "";
+        const dSig = `${dId}|${diffId}|${roomIdx}/${totalRooms}|${hardcore ? 1 : 0}|${lives}/${initLives}|${friendPct}|${shisaReady ? 1 : 0}`;
+        this.dungeonPillEl.classList.remove("hidden");
+        this.dungeonPillEl.classList.toggle("is-hardcore", hardcore);
+        if (dSig !== this.lastDungeonSig) {
+          this.lastDungeonSig = dSig;
+          this.dungeonPillEl.innerHTML = `
+            <span class="dp-main">🏰 <b>${escapeHtml(dName)}</b> · ${escapeHtml(diffName)} · Phòng ${roomIdx}/${totalRooms}</span>
+            <span class="dp-meta">${hardcore ? `Hardcore ❤️` : `❤️ ${lives}/${initLives}`}${friendPct > 0 ? ` · +${friendPct}% Bạn Bè` : ""}${shisaReady ? ` · <b class="dp-shisa">🍗 SHISA!</b>` : ""}</span>
+          `;
+        }
+      } else {
+        this.dungeonPillEl.classList.add("hidden");
+        this.lastDungeonSig = "";
       }
     }
 

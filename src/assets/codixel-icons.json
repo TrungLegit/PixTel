@@ -1212,6 +1212,102 @@
       "y": 600,
       "w": 24,
       "h": 24
+    },
+    "exp_wpn_glacier_halberd": {
+      "x": 48,
+      "y": 600,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_crimson_claymore": {
+      "x": 72,
+      "y": 600,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_aegis_waraxe": {
+      "x": 96,
+      "y": 600,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_solaris_lance": {
+      "x": 120,
+      "y": 600,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_prismatic_scepter": {
+      "x": 144,
+      "y": 600,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_frostweaver_rod": {
+      "x": 168,
+      "y": 600,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_verdant_tome_staff": {
+      "x": 0,
+      "y": 624,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_astral_monolith_staff": {
+      "x": 24,
+      "y": 624,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_neon_kukri": {
+      "x": 48,
+      "y": 624,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_frostfang_edge": {
+      "x": 72,
+      "y": 624,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_amber_mantis_claws": {
+      "x": 96,
+      "y": 624,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_eclipse_twinblade": {
+      "x": 120,
+      "y": 624,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_cryo_scattergun": {
+      "x": 144,
+      "y": 624,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_amber_railcarbine": {
+      "x": 168,
+      "y": 624,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_voltaic_arc_cannon": {
+      "x": 0,
+      "y": 648,
+      "w": 24,
+      "h": 24
+    },
+    "exp_wpn_orbital_pulse_launcher": {
+      "x": 24,
+      "y": 648,
+      "w": 24,
+      "h": 24
     }
   }
 }

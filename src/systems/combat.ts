@@ -10,7 +10,8 @@ import {
   rollMapSourceLoot,
 } from "../data/lootTables";
 import { MAP_CATALOG } from "../data/maps";
-import { getWeaponSkillForItem } from "../data/weaponSkills";
+import { WEAPON_SKILLS, getWeaponSkillForItem } from "../data/weaponSkills";
+import { computeDungeonCarryDamageMultiplier } from "./dungeonRooms";
 import { CHROMA_RAINBOW } from "../data/worldConfig";
 import {
   ELEMENT_META,
@@ -153,6 +154,7 @@ export interface CombatContext {
     isWorldBoss: boolean;
   }) => void;
   onCoopReactionVfx?: (rx: { x: number; y: number; tag: string; color: string }) => void;
+  inDungeonRoom?: boolean;
   stats: {
     kills: number;
     mined: number;
@@ -1582,7 +1584,15 @@ export class CombatSystem {
     }
     if (player.skillCd > 0) return;
 
-    const ws = getWeaponSkillForItem(wpn.defId);
+    const overrideSkillId = ctx.inv.getEquippedAbilityId?.() ?? ctx.inv.equippedAbilityId ?? null;
+    const overrideAvailable =
+      overrideSkillId && WEAPON_SKILLS[overrideSkillId]
+        ? (ctx.inv.getAvailableAbilityIds?.(player.classId)?.includes(overrideSkillId) ?? true)
+        : false;
+    const ws =
+      ctx.inv.getActiveWeaponSkillDef?.(player.classId) ??
+      (overrideAvailable && overrideSkillId ? WEAPON_SKILLS[overrideSkillId] : null) ??
+      getWeaponSkillForItem(wpn.defId);
     const cdef = getClassDef(player.classId);
     const cdMult = Math.max(0.55, 1 + (player.skillCdPct || 0) / 100);
     player.skillCd = (ws?.cooldown ?? cdef.baseStats.skillCooldown) * cdMult;
@@ -3658,14 +3668,11 @@ export class CombatSystem {
     const defMult = 100 / (100 + effDef * 2.8);
     const partyMitMult = partySize > 1 ? 1 / (1 + (partySize - 1) * 0.12) : 1.0;
     const attackerLevel = remoteAttacker ? remoteAttacker.level : ctx.player.level;
-    const levelGap = e.level - attackerLevel;
-    const overLevelGap = attackerLevel - e.level;
-    const gapMult =
-      levelGap > 2
-        ? Math.max(0.25, 1 - (levelGap - 2) * 0.13)
-        : overLevelGap > 2
-          ? Math.max(0.25, 1 - (overLevelGap - 2) * 0.07)
-          : 1.0;
+    const gapMult = computeDungeonCarryDamageMultiplier(
+      attackerLevel,
+      e.level,
+      Boolean(ctx.inDungeonRoom)
+    );
     const weaponInst = ctx.inv?.equipment?.weapon;
     const weaponDef = weaponInst ? ITEMS[weaponInst.defId] : undefined;
     const weaponTier = remoteAttacker?.weaponTier ?? (weaponDef ? getItemTier(weaponDef) : 1);

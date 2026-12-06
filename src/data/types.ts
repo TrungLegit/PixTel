@@ -68,6 +68,40 @@ export const EQUIP_SLOTS: readonly EquipSlot[] = [
   "accessory",
 ];
 
+export type DungeonQuestCategory =
+  | "weapons"
+  | "armors"
+  | "rings"
+  | "abilities"
+  | "cosmetics";
+
+export const DUNGEON_QUEST_CATEGORIES: readonly DungeonQuestCategory[] = [
+  "weapons",
+  "armors",
+  "rings",
+  "abilities",
+  "cosmetics",
+];
+
+export const DUNGEON_QUEST_CATEGORY_LABELS: Record<DungeonQuestCategory, string> = {
+  weapons: "Weapons",
+  armors: "Armors",
+  rings: "Rings",
+  abilities: "Abilities",
+  cosmetics: "Cosmetics",
+};
+
+export function getDungeonQuestCategory(
+  def: Pick<ItemDef, "category" | "slot" | "isCosmetic">,
+): DungeonQuestCategory | null {
+  if (def.category !== "equipment") return null;
+  if (def.isCosmetic) return "cosmetics";
+  if (def.slot === "weapon") return "weapons";
+  if (def.slot === "helmet" || def.slot === "armor" || def.slot === "boots") return "armors";
+  if (def.slot === "accessory") return "rings";
+  return "cosmetics";
+}
+
 export type ItemType = "equipment" | "material" | "consumable";
 export type ItemCategory = ItemType;
 
@@ -338,6 +372,8 @@ export interface ItemDef {
   accentColor?: string;
   visualStyle?: EquipVisualStyle;
   requiredClass?: ClassId | "all";
+  requiredLevel?: number;
+  isCosmetic?: boolean;
   biomeTheme?: BiomeId;
   setId?: string;
   dismantleShards?: number;
@@ -383,6 +419,7 @@ export interface ItemInstance {
   defId: string;
   qty: number;
   enhanceLevel: number; // +0 .. +10 for equipment
+  requiredLevel?: number; // minimum player level required to equip (tradable regardless)
   pityBonus?: number; // accumulated failstack % bonus (+0..+100)
   infusedElement?: InfusableElement; // unlocked at +5 via Chroma Pigments
   bonusStats?: StatBonus; // awakened substats rolled on Matrix Forge +1 success
@@ -619,6 +656,8 @@ export interface SaveDataV2 {
   discoveredMapIds?: MapId[];
   unlockedPortalIds?: string[];
   dungeonChallengeTier?: number;
+  equippedAbilityId?: WeaponSkillId;
+  friendIds?: string[];
   discoveredLore?: string[];
   unlockedHiddenItems?: string[];
   unlockedHiddenRecipes?: string[];

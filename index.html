@@ -76,6 +76,9 @@
           <button id="hud-stat-pts-btn" class="hud-stat-pts-btn hidden" title="Nhấn [I] để cộng điểm tiềm năng!">✨ +0 ĐIỂM TIỀM NĂNG [I]</button>
         </div>
 
+        <!-- Active Dungeon Run Strip -->
+        <div id="hud-dungeon-pill" class="hud-panel hud-dungeon-pill hidden" role="status" aria-live="polite"></div>
+
         <!-- Co-op Party Box -->
         <div id="hud-party-box" class="hud-panel hud-party-box hidden"></div>
 
@@ -257,9 +260,10 @@
       </div>
 
       <div id="touch-action-zone" class="touch-action-zone">
+        <button id="touch-btn-ptt" class="touch-ptt-pill hidden" type="button" data-touch-target>🎙 GIỮ NÓI</button>
         <div id="touch-btn-interact" class="touch-arc-btn interact-btn">
           <span class="touch-btn-ico">🖐</span>
-          <span class="touch-btn-sub">[F] MỞ</span>
+          <span id="touch-interact-sub" class="touch-btn-sub">[F] MỞ</span>
         </div>
         <div id="touch-btn-ult" class="touch-arc-btn ult-btn">
           <span class="touch-btn-ico">🔥 [Q]</span>

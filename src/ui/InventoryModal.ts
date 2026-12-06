@@ -14,18 +14,28 @@ import {
 } from "../data/items";
 import { ALL_SET_BONUSES } from "../data/sets";
 import {
+  DUNGEON_QUEST_CATEGORIES,
+  DUNGEON_QUEST_CATEGORY_LABELS,
   EQUIP_SLOTS,
+  getDungeonQuestCategory,
   type AutoSellMode,
+  type DungeonQuestCategory,
   type EquipSlot,
   type ItemInstance,
   type Rarity,
   type StatAllocKey,
+  type WeaponSkillId,
 } from "../data/types";
-import { getWeaponSkillForItem } from "../data/weaponSkills";
-import { MAX_EXPANDED_BAG_SLOTS } from "../systems/inventorySystem";
+import { WEAPON_SKILLS, getWeaponSkillForItem } from "../data/weaponSkills";
+import {
+  MAX_EXPANDED_BAG_SLOTS,
+  canEquipItem,
+  getItemRequiredLevel,
+  type CosmeticUnlockState,
+} from "../systems/inventorySystem";
 import { isShareableCoopItem } from "../systems/coopActivities";
 import { buildWikiItemUrl } from "../wiki/wikiLinks";
-import { onCodixelReady } from "../graphics/codixelAtlas";
+import { onCodixelReady, drawCodixelIcon } from "../graphics/codixelAtlas";
 import { drawEquippedHeroPreview } from "../graphics/itemIcons";
 import { uiRarityFx } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
@@ -36,6 +46,7 @@ import {
   getItemCatalogOverride,
   syncItemCatalogOverrides,
 } from "./DialogueModal";
+import { escapeHtml } from "./pixelUiKit";
 
 const STAT_ALLOC_ROWS: { key: StatAllocKey; label: string; effect: string }[] = [
   { key: "str", label: "STR", effect: "+3 ATK" },
@@ -44,7 +55,7 @@ const STAT_ALLOC_ROWS: { key: StatAllocKey; label: string; effect: string }[] = 
   { key: "crt", label: "CRT", effect: "+1.5% Crit" },
 ];
 
-export type InvFilterTab = "all" | "weapon" | "armor" | "consumable" | "material";
+export type InvFilterTab = DungeonQuestCategory | "extras" | "all";
 export type InvSortMode = "default" | "rarity" | "tier" | "power" | "price";
 
 const RARITY_ORDER: Record<Rarity, number> = {
@@ -65,10 +76,10 @@ function foldVi(raw: string): string {
 }
 
 /**
- * Compact 16-Bit RPG Inventory & Equipment UI [I / B] (PIXTEL v4.1):
- * - Left: Compact Paper-Doll + 5 Equipment Slots + 2 Quick Consumables + 4-col Hero Stats + 2x2 Potential Allocator
- * - Center: High-density 7–8 col Bag Grid (minimal vertical scrolling), Category Tabs, Class/Upgrade Filters, Sort, Instant Search & Collapsible Auto-Sell
- * - Right: Compact Sticky Inspector with Top-Pinned Action Bar (`TRANG BỊ`, `🎁 THẢ CHO ĐỘI`, `PHÂN RÃ`, `BÁN`)
+ * Compact 16-Bit RPG Inventory & Equipment UI [I / B] (PIXTEL v4.2):
+ * - Left: Compact Paper-Doll + 5 canonical Equipment Slots + 2 Quick Consumables + 2-col Hero Stats + 2x2 Potential Allocator
+ * - Center: 5 Dungeon Quest Categories (Weapons / Armors / Rings / Abilities / Cosmetics) + compact Bag Extras (Potions & Materials) + All Grid
+ * - Right: Compact Sticky Inspector with Top-Pinned Action Bar (`TRANG BỊ`, `🔒 Cần LV.X`, `🎁 THẢ CHO ĐỘI`, `PHÂN RÃ`, `BÁN`)
  */
 export class InventoryModalUI {
   private game: PixTelOpenWorldGame;
@@ -92,6 +103,7 @@ export class InventoryModalUI {
 
   private selectedUid: string | null = null;
   private hoveredUid: string | null = null;
+  private selectedAbilityId: WeaponSkillId | null = null;
   private quickSellMode = false;
   private selectedSellUids = new Set<string>();
   private filterTab: InvFilterTab = "all";
@@ -158,7 +170,7 @@ export class InventoryModalUI {
     });
 
     document.getElementById("btn-equip-best")?.addEventListener("click", () => {
-      const res = this.game.inv.equipBestForClass(this.game.player.classId);
+      const res = this.game.inv.equipBestForClass(this.game.player.classId, this.game.player.level);
       if (res.equipped.length === 0) {
         sfx.playUiClick();
         this.game.uiToast("Bạn đang mặc trang bị tốt nhất trong túi rồi!", "info");
@@ -179,6 +191,9 @@ export class InventoryModalUI {
         this.quickSellMode = false;
         this.selectedSellUids.clear();
       } else {
+        if (this.filterTab === "abilities" || this.filterTab === "cosmetics") {
+          this.filterTab = "all";
+        }
         this._enterQuickSellMode();
       }
       this.render();
@@ -272,7 +287,7 @@ export class InventoryModalUI {
       {
         aegisActive: p.aegisTime > 0 || p.shieldTime > 0 || (p.shieldHp ?? 0) > 0,
         buffActive: p.atkBuffTime > 0,
-        setAuraColor: p.activeSetAuraColor,
+        setAuraColor: p.activeSetAuraColor ?? this.game.getSelectedAuraColor(),
       }
     );
   }
@@ -303,7 +318,7 @@ export class InventoryModalUI {
   private _isUpgradeOverEquipped(item: ItemInstance): boolean {
     const def = ITEMS[item.defId];
     if (!def || def.category !== "equipment" || !def.slot) return false;
-    if (!canClassEquip(def, this.game.player.classId)) return false;
+    if (!canEquipItem(item, this.game.player.classId, this.game.player.level).ok) return false;
     const cur = this.game.inv.equipment[def.slot];
     if (!cur) return true;
     return this.game.inv.computeEquipScore(item) > this.game.inv.computeEquipScore(cur);
@@ -312,15 +327,13 @@ export class InventoryModalUI {
   private _matchesBagFilter(item: ItemInstance): boolean {
     const def = ITEMS[item.defId];
     if (!def) return false;
-    if (this.filterTab === "weapon" && def.slot !== "weapon") return false;
-    if (
-      this.filterTab === "armor" &&
-      !(def.category === "equipment" && def.slot !== "weapon")
-    ) {
-      return false;
+    if (this.filterTab === "weapons" || this.filterTab === "armors" || this.filterTab === "rings") {
+      if (getDungeonQuestCategory(def) !== this.filterTab) return false;
+    } else if (this.filterTab === "extras") {
+      if (def.category !== "consumable" && def.category !== "material") return false;
+    } else if (this.filterTab === "cosmetics") {
+      if (getDungeonQuestCategory(def) !== "cosmetics") return false;
     }
-    if (this.filterTab === "consumable" && def.category !== "consumable") return false;
-    if (this.filterTab === "material" && def.category !== "material") return false;
 
     if (this.onlyClassFit && def.category === "equipment" && !canClassEquip(def, this.game.player.classId)) {
       return false;
@@ -363,37 +376,57 @@ export class InventoryModalUI {
         const sb = db.category === "equipment" ? this.game.inv.computeEquipScore(b) : -1;
         return sb - sa || RARITY_ORDER[db.rarity] - RARITY_ORDER[da.rarity];
       }
-      // price
       return getEffectiveItemSellValue(b, false) - getEffectiveItemSellValue(a, false);
     });
     return copy;
   }
 
+  private _getCosmeticProgressState(): CosmeticUnlockState {
+    return {
+      waypoints: this.game.colorSys.unlockedWaypoints.size,
+      reactions: this.game.stats.reactionsTriggered ?? 0,
+      bosses: this.game.stats.bossesDefeated,
+      trials: this.game.completedTrials.size,
+      postgame: this.game.getPostgameUnlocked(),
+    };
+  }
+
   private _renderFilterBar() {
     if (!this.filterBarEl) return;
-    const bag = this.game.inv.bag;
+    const inv = this.game.inv;
+    const bag = inv.bag;
+    const availAbilities = this.game.getAvailableAbilityIds();
+    const cosmeticEntries = inv.getCosmeticEntries(this._getCosmeticProgressState());
+    const cosmeticTotalCount =
+      cosmeticEntries.titles.filter((t) => t.unlocked).length +
+      cosmeticEntries.auras.filter((a) => a.unlocked).length +
+      inv.getItemsByDungeonCategory("cosmetics").length;
+
     const counts: Record<InvFilterTab, number> = {
-      all: bag.length,
-      weapon: bag.filter((i) => ITEMS[i.defId]?.slot === "weapon").length,
-      armor: bag.filter((i) => {
-        const d = ITEMS[i.defId];
-        return d?.category === "equipment" && d.slot !== "weapon";
+      weapons: inv.getItemsByDungeonCategory("weapons").length,
+      armors: inv.getItemsByDungeonCategory("armors").length,
+      rings: inv.getItemsByDungeonCategory("rings").length,
+      abilities: availAbilities.length,
+      cosmetics: cosmeticTotalCount,
+      extras: bag.filter((i) => {
+        const c = ITEMS[i.defId]?.category;
+        return c === "consumable" || c === "material";
       }).length,
-      consumable: bag.filter((i) => ITEMS[i.defId]?.category === "consumable").length,
-      material: bag.filter((i) => ITEMS[i.defId]?.category === "material").length,
+      all: bag.length,
     };
 
     if (!this.filterBarEl.querySelector("#inv-search-input")) {
+      const catButtonsHtml = DUNGEON_QUEST_CATEGORIES.map(
+        (cat) => `<button type="button" class="inv-ftab inv-ftab-quest" data-ftab="${cat}"></button>`
+      ).join("");
       this.filterBarEl.innerHTML = `
-        <div class="inv-filter-tabs">
-          <button type="button" class="inv-ftab" data-ftab="all"></button>
-          <button type="button" class="inv-ftab" data-ftab="weapon"></button>
-          <button type="button" class="inv-ftab" data-ftab="armor"></button>
-          <button type="button" class="inv-ftab" data-ftab="consumable"></button>
-          <button type="button" class="inv-ftab" data-ftab="material"></button>
+        <div class="inv-filter-tabs" role="tablist" aria-label="Danh mục hành trang">
+          ${catButtonsHtml}
+          <button type="button" class="inv-ftab inv-ftab-extra" data-ftab="extras" title="Bình thuốc, dầu phủ &amp; nguyên liệu chế tác"></button>
+          <button type="button" class="inv-ftab inv-ftab-all" data-ftab="all" title="Xem toàn bộ ô túi đồ"></button>
         </div>
         <div class="inv-filter-tools">
-          <input id="inv-search-input" class="px-input inv-search-inp" type="search" maxlength="32" placeholder="🔍 Tìm tên trang bị/thuốc..." autocomplete="off" />
+          <input id="inv-search-input" class="px-input inv-search-inp" type="search" maxlength="32" placeholder="🔍 Tìm tên trang bị/thuốc/kỹ năng..." autocomplete="off" />
           <select id="inv-sort-select" class="px-input inv-sort-sel" title="Sắp xếp túi đồ">
             <option value="default">Sắp xếp: Mặc định</option>
             <option value="rarity">Phẩm chất cao ↓</option>
@@ -411,6 +444,12 @@ export class InventoryModalUI {
         btn.addEventListener("click", () => {
           sfx.playUiClick();
           this.filterTab = btn.dataset.ftab as InvFilterTab;
+          if (this.filterTab === "abilities") {
+            const avail = this.game.getAvailableAbilityIds();
+            if (!this.selectedAbilityId || !avail.includes(this.selectedAbilityId)) {
+              this.selectedAbilityId = this.game.getEquippedAbilityId() ?? avail[0] ?? null;
+            }
+          }
           this.render();
         });
       });
@@ -449,17 +488,27 @@ export class InventoryModalUI {
       });
     }
 
+    const catIcons: Record<DungeonQuestCategory, string> = {
+      weapons: "⚔",
+      armors: "🛡",
+      rings: "💍",
+      abilities: "✦",
+      cosmetics: "👑",
+    };
     const tabLabels: Record<InvFilterTab, string> = {
-      all: `Tất cả (${counts.all})`,
-      weapon: `⚔ Vũ khí (${counts.weapon})`,
-      armor: `🛡 Giáp/PK (${counts.armor})`,
-      consumable: `🧪 Thuốc (${counts.consumable})`,
-      material: `💎 N.Liệu (${counts.material})`,
+      weapons: `${catIcons.weapons} ${DUNGEON_QUEST_CATEGORY_LABELS.weapons} (${counts.weapons})`,
+      armors: `${catIcons.armors} ${DUNGEON_QUEST_CATEGORY_LABELS.armors} (${counts.armors})`,
+      rings: `${catIcons.rings} ${DUNGEON_QUEST_CATEGORY_LABELS.rings} (${counts.rings})`,
+      abilities: `${catIcons.abilities} ${DUNGEON_QUEST_CATEGORY_LABELS.abilities} (${counts.abilities})`,
+      cosmetics: `${catIcons.cosmetics} ${DUNGEON_QUEST_CATEGORY_LABELS.cosmetics} (${counts.cosmetics})`,
+      extras: `🧪 Tiêu hao & N.Liệu (${counts.extras})`,
+      all: `🎒 Tất cả (${counts.all})`,
     };
     this.filterBarEl.querySelectorAll<HTMLButtonElement>("[data-ftab]").forEach((btn) => {
       const k = btn.dataset.ftab as InvFilterTab;
       btn.textContent = tabLabels[k];
       btn.classList.toggle("active", this.filterTab === k);
+      btn.setAttribute("aria-selected", String(this.filterTab === k));
     });
     const sortSel = this.filterBarEl.querySelector<HTMLSelectElement>("#inv-sort-select");
     if (sortSel && sortSel.value !== this.sortMode) sortSel.value = this.sortMode;
@@ -477,7 +526,337 @@ export class InventoryModalUI {
     );
   }
 
+  private _renderAbilitiesView() {
+    const p = this.game.player;
+    const cdef = getClassDef(p.classId);
+    const availIds = this.game.getAvailableAbilityIds();
+    const overrideId = this.game.getEquippedAbilityId();
+    const activeSkill = this.game.inv.getActiveWeaponSkillDef(p.classId);
+    const needle = this.searchQuery.trim() ? foldVi(this.searchQuery.trim()) : "";
+
+    const filteredIds = availIds.filter((id) => {
+      const ws = WEAPON_SKILLS[id];
+      if (!ws) return false;
+      if (!needle) return true;
+      return foldVi(`${ws.name} ${ws.shortDesc} ${ws.detailDesc} ${ELEMENT_META[ws.element].name}`).includes(needle);
+    });
+
+    const cardsHtml = filteredIds
+      .map((id) => {
+        const ws = WEAPON_SKILLS[id];
+        if (!ws) return "";
+        const elMeta = ELEMENT_META[ws.element];
+        const isActive = activeSkill?.id === ws.id;
+        const isPinned = overrideId === ws.id;
+        const isSelected = this.selectedAbilityId === ws.id;
+        const stamCost = ws.staminaCost ?? 0;
+        const effCd = Math.max(0.5, ws.cooldown * Math.max(0.45, 1 + (p.skillCdPct ?? 0)));
+        return `
+          <div class="inv-ability-card ${isActive ? "is-active" : ""} ${isSelected ? "selected" : ""}" data-ability-id="${ws.id}" style="border-color:${isActive ? "#ffe066" : ws.accent}">
+            <div class="inv-ability-head">
+              <div class="inv-ability-icon-wrap" style="border-color:${ws.accent}">
+                <canvas class="px-skill-icon" width="32" height="32" data-skill-icon="${ws.iconKey}"></canvas>
+              </div>
+              <div class="inv-ability-title-col">
+                <div class="inv-ability-title-row">
+                  <b style="color:${ws.accent}">${escapeHtml(ws.name)}</b>
+                  ${
+                    isPinned
+                      ? `<span class="inv-active-badge pinned">★ ACTIVE [E]</span>`
+                      : isActive
+                        ? `<span class="inv-active-badge">✦ TỪ VŨ KHÍ [E]</span>`
+                        : ""
+                  }
+                </div>
+                <div class="inv-ability-meta">
+                  <span style="color:${elMeta.color}">${elMeta.name}</span>
+                  <span>⏱ CD ${effCd.toFixed(1)}s</span>
+                  <span>⚡ ${stamCost > 0 ? `${stamCost} Thể lực` : "0 Thể lực"}</span>
+                </div>
+              </div>
+            </div>
+            <div class="inv-ability-desc">${escapeHtml(ws.detailDesc)}</div>
+            <div class="inv-ability-foot">
+              <button type="button" class="px-btn sm ${isPinned ? "good" : "primary"} inv-ability-equip-btn" data-equip-ability="${isPinned ? "" : ws.id}">
+                ${isPinned ? "✓ ĐANG TRANG BỊ [E]" : "⚡ TRANG BỊ [E]"}
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const ult = cdef.skills.ult;
+    this.bagEl.classList.add("is-list-mode");
+    this.bagEl.innerHTML = `
+      <div class="inv-ability-panel">
+        <div class="inv-ability-banner">
+          <div>
+            <b>✦ Kỹ năng [E] đang kích hoạt:</b>
+            <span style="color:${activeSkill?.accent ?? "#ffe066"}">${escapeHtml(activeSkill?.name ?? "Chưa cầm vũ khí")}</span>
+            ${overrideId ? `<span class="inv-mode-chip">Đã chọn cố định</span>` : `<span class="inv-mode-chip">Tự động theo vũ khí</span>`}
+          </div>
+          ${overrideId ? `<button type="button" class="px-btn sm" data-equip-ability="">↺ Theo Vũ Khí</button>` : ""}
+        </div>
+        ${filteredIds.length === 0 ? `<div class="inv-empty-filter">Không tìm thấy kỹ năng phù hợp.</div>` : `<div class="inv-ability-grid">${cardsHtml}</div>`}
+        <div class="inv-ult-ref-card">
+          <div><b>🔥 Tuyệt Kỹ Cố Định Class [Q]:</b> <span style="color:${cdef.accent}">${escapeHtml(ult.name)}</span></div>
+          <div class="inv-ability-desc">${escapeHtml(ult.desc)}</div>
+        </div>
+      </div>
+    `;
+
+    this.bagEl.querySelectorAll<HTMLCanvasElement>("[data-skill-icon]").forEach((cv) => {
+      const key = cv.dataset.skillIcon;
+      if (!key) return;
+      const ctx = cv.getContext("2d");
+      if (!ctx) return;
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      drawCodixelIcon(ctx, key, 0, 0, cv.width);
+    });
+
+    this.bagEl.querySelectorAll<HTMLElement>("[data-ability-id]").forEach((card) => {
+      card.addEventListener("click", (ev) => {
+        if ((ev.target as HTMLElement).closest("[data-equip-ability]")) return;
+        sfx.playUiClick();
+        this.selectedAbilityId = card.dataset.abilityId as WeaponSkillId;
+        this.hoveredUid = null;
+        this.selectedUid = null;
+        this.render();
+      });
+    });
+
+    this.bagEl.querySelectorAll<HTMLButtonElement>("[data-equip-ability]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const raw = btn.dataset.equipAbility ?? "";
+        const nextId = raw ? (raw as WeaponSkillId) : null;
+        const res = this.game.setEquippedAbilityId(nextId);
+        if (!res.ok) {
+          sfx.playForgeFail();
+          return;
+        }
+        sfx.playEquipWeapon();
+        if (nextId) {
+          this.selectedAbilityId = nextId;
+          this.game.uiToast(`✦ Đã trang bị kỹ năng [E]: ${WEAPON_SKILLS[nextId]?.name ?? nextId}!`, "good");
+        } else {
+          this.game.uiToast("↺ Đã chuyển kỹ năng [E] về tự động theo vũ khí đang cầm.", "info");
+        }
+        this.game.refreshHud();
+        this.render();
+      });
+    });
+  }
+
+  private _renderCosmeticsView() {
+    const cosmetics = this.game.inv.getCosmeticEntries(this._getCosmeticProgressState());
+    const cosmeticItems = this.game.inv.getItemsByDungeonCategory("cosmetics");
+    const needle = this.searchQuery.trim() ? foldVi(this.searchQuery.trim()) : "";
+
+    const titles = cosmetics.titles.filter(
+      (t) => !needle || foldVi(`${t.label} ${t.requirement}`).includes(needle)
+    );
+    const auras = cosmetics.auras.filter(
+      (a) => !needle || foldVi(`${a.label} ${a.requirement}`).includes(needle)
+    );
+
+    const equipCards = cosmeticItems
+      .map((entry) => {
+        const rCol = RARITY_INFO[entry.def.rarity].color;
+        const sel = this.selectedUid === entry.item.uid ? "selected" : "";
+        return `
+          <div class="inv-cat-card rarity-${entry.def.rarity} ${sel}" data-uid="${entry.item.uid}" data-bag="${entry.equipped ? "0" : "1"}" data-review-uid="${entry.item.uid}" style="border-color:${rCol}">
+            <canvas class="px-item-icon" width="44" height="44" data-icon-def="${entry.def.id}" data-icon-enh="${entry.item.enhanceLevel}"></canvas>
+            <div class="inv-cat-meta">
+              <div class="inv-cat-name" style="color:${rCol}">${escapeHtml(entry.def.name)}</div>
+              <div class="inv-cat-badges">
+                ${entry.equipped ? `<span class="inv-cat-pill eq">★ ĐANG MẶC</span>` : `<span class="inv-cat-pill">Trong túi</span>`}
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const titlesHtml = titles
+      .map((t) => {
+        const selected = this.game.selectedTitle === t.id;
+        return `
+          <div class="inv-cosmetic-card ${selected ? "active" : ""} ${t.unlocked ? "" : "locked"}">
+            <div class="inv-cosmetic-info">
+              <div class="inv-cosmetic-name">
+                <b>${escapeHtml(t.label)}</b>
+                ${selected ? `<span class="inv-active-badge pinned">✓ ĐANG ĐEO</span>` : t.unlocked ? `<span class="inv-cosmetic-ok">✔ Đã mở</span>` : `<span class="inv-req-lv-badge locked">🔒 Khóa</span>`}
+              </div>
+              <div class="inv-cosmetic-req">${escapeHtml(t.requirement)}</div>
+            </div>
+            <button type="button" class="px-btn sm ${selected ? "good" : t.unlocked ? "primary" : "disabled"} inv-cosmetic-btn" data-select-title="${t.id}" ${t.unlocked ? "" : "disabled"}>
+              ${selected ? "Đang đeo" : t.unlocked ? "Trang bị" : "Chưa mở"}
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+
+    const aurasHtml = auras
+      .map((a) => {
+        const selected = this.game.selectedAura === a.id;
+        return `
+          <div class="inv-cosmetic-card ${selected ? "active" : ""} ${a.unlocked ? "" : "locked"}">
+            <div class="inv-cosmetic-info">
+              <div class="inv-cosmetic-name">
+                <span class="aura-swatch" style="background:${a.color ?? "#1f2438"}"></span>
+                <b>${escapeHtml(a.label)}</b>
+                ${selected ? `<span class="inv-active-badge pinned">✓ ĐANG BẬT</span>` : a.unlocked ? `<span class="inv-cosmetic-ok">✔ Đã mở</span>` : `<span class="inv-req-lv-badge locked">🔒 Khóa</span>`}
+              </div>
+              <div class="inv-cosmetic-req">${escapeHtml(a.requirement)}</div>
+            </div>
+            <button type="button" class="px-btn sm ${selected ? "good" : a.unlocked ? "primary" : "disabled"} inv-cosmetic-btn" data-select-aura="${a.id}" ${a.unlocked ? "" : "disabled"}>
+              ${selected ? "Đang bật" : a.unlocked ? "Xem & Bật" : "Chưa mở"}
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+
+    this.bagEl.classList.add("is-list-mode");
+    this.bagEl.innerHTML = `
+      <div class="inv-cosmetics-panel">
+        ${equipCards ? `<div class="inv-cos-sec-hdr">👑 TRANG PHỤC NGOẠI TRANG</div><div class="inv-quest-cat-grid">${equipCards}</div>` : ""}
+        <div class="inv-cos-sec-hdr">🏷 DANH HIỆU ANH HÙNG (${titles.filter((t) => t.unlocked).length}/${titles.length})</div>
+        <div class="inv-cosmetic-grid">${titlesHtml}</div>
+        <div class="inv-cos-sec-hdr">✨ HÀO QUANG NHÂN VẬT (${auras.filter((a) => a.unlocked).length}/${auras.length})</div>
+        <div class="inv-cosmetic-grid">${aurasHtml}</div>
+      </div>
+    `;
+
+    uiRarityFx.syncContainer(this.bagEl);
+    this._bindSlotInteractions(this.bagEl);
+
+    this.bagEl.querySelectorAll<HTMLButtonElement>("[data-select-title]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.selectTitle;
+        if (id && this.game.selectCosmeticTitle(id)) {
+          sfx.playHiddenUnlock();
+          this.render();
+        }
+      });
+    });
+
+    this.bagEl.querySelectorAll<HTMLButtonElement>("[data-select-aura]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.selectAura;
+        if (id && this.game.selectCosmeticAura(id)) {
+          sfx.playHiddenUnlock();
+          this.render();
+        }
+      });
+    });
+  }
+
+  private _renderQuestCategoryCards(category: "weapons" | "armors" | "rings") {
+    const p = this.game.player;
+    const inv = this.game.inv;
+    const entries = inv.getItemsByDungeonCategory(category);
+    const needle = this.searchQuery.trim() ? foldVi(this.searchQuery.trim()) : "";
+
+    const filtered = entries.filter((entry) => {
+      if (this.onlyClassFit && !canClassEquip(entry.def, p.classId)) return false;
+      if (this.onlyUpgrades && (entry.equipped || !this._isUpgradeOverEquipped(entry.item))) return false;
+      if (needle) {
+        const hay = foldVi(`${entry.def.name} ${entry.def.id} ${entry.def.slot ?? ""} ${RARITY_INFO[entry.def.rarity].label}`);
+        if (!hay.includes(needle)) return false;
+      }
+      return true;
+    });
+
+    if (this.sortMode !== "default") {
+      filtered.sort((a, b) => {
+        if (a.equipped !== b.equipped) return a.equipped ? -1 : 1;
+        if (this.sortMode === "rarity") {
+          return RARITY_ORDER[b.def.rarity] - RARITY_ORDER[a.def.rarity] || b.item.enhanceLevel - a.item.enhanceLevel;
+        }
+        if (this.sortMode === "tier") {
+          return getItemTier(b.def) - getItemTier(a.def) || RARITY_ORDER[b.def.rarity] - RARITY_ORDER[a.def.rarity];
+        }
+        if (this.sortMode === "power") {
+          return inv.computeEquipScore(b.item) - inv.computeEquipScore(a.item);
+        }
+        return getEffectiveItemSellValue(b.item, false) - getEffectiveItemSellValue(a.item, false);
+      });
+    }
+
+    this.bagEl.classList.add("is-list-mode");
+    if (filtered.length === 0) {
+      this.bagEl.innerHTML = `<div class="inv-empty-filter">Chưa có vật phẩm nào trong mục ${DUNGEON_QUEST_CATEGORY_LABELS[category]}.</div>`;
+      return;
+    }
+
+    const cardsHtml = filtered
+      .map((entry) => {
+        const { item, def, equipped, requiredLevel } = entry;
+        const col = RARITY_INFO[def.rarity].color;
+        const tInfo = getTierBadge(def);
+        const sel = this.selectedUid === item.uid ? "selected" : "";
+        const pickedForSell = !equipped && this.quickSellMode && this.selectedSellUids.has(item.uid);
+        const sellClass = pickedForSell ? "sell-picked" : "";
+        const levelLocked = p.level < requiredLevel;
+        const classMismatch = !canClassEquip(def, p.classId);
+        const isUpgrade = !equipped && !levelLocked && !classMismatch && this._isUpgradeOverEquipped(item);
+        const slotLbl = def.slot ? SLOT_LABELS[def.slot] : "";
+        const equipStatusBadge = equipped
+          ? `<span class="inv-cat-pill eq">★ ĐANG MẶC</span>`
+          : levelLocked
+            ? `<span class="inv-req-lv-badge locked" title="Yêu cầu Cấp ${requiredLevel} — vẫn có thể Giao Dịch!">🔒 Cần LV.${requiredLevel}</span>`
+            : classMismatch
+              ? `<span class="inv-cat-pill mismatch">✕ Khác Class</span>`
+              : isUpgrade
+                ? `<span class="inv-cat-pill up">▲ Mạnh hơn</span>`
+                : requiredLevel > 1
+                  ? `<span class="inv-cat-pill lv">LV.${requiredLevel}</span>`
+                  : "";
+        return `
+          <div class="inv-cat-card rarity-${def.rarity} ${sel} ${sellClass} ${levelLocked ? "is-lv-locked" : ""}" data-uid="${item.uid}" data-bag="${equipped ? "0" : "1"}" data-review-uid="${item.uid}" style="border-color:${col}">
+            <div class="inv-cat-icon-box">
+              <canvas class="px-item-icon" width="44" height="44" data-icon-def="${def.id}" data-icon-enh="${item.enhanceLevel}"></canvas>
+              ${item.enhanceLevel > 0 ? `<span class="bag-enh">+${item.enhanceLevel}</span>` : ""}
+              <span class="bag-tier" style="color:${tInfo.color}">${tInfo.badge}</span>
+            </div>
+            <div class="inv-cat-meta">
+              <div class="inv-cat-name" style="color:${col}">${escapeHtml(def.name)}${item.enhanceLevel > 0 ? ` +${item.enhanceLevel}` : ""}</div>
+              <div class="inv-cat-badges">
+                ${slotLbl ? `<span class="inv-cat-pill">${escapeHtml(slotLbl)}</span>` : ""}
+                ${equipStatusBadge}
+                ${pickedForSell ? `<span class="inv-cat-pill sell">✓ BÁN</span>` : ""}
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    this.bagEl.innerHTML = `<div class="inv-quest-cat-grid">${cardsHtml}</div>`;
+    uiRarityFx.syncContainer(this.bagEl);
+    this._bindSlotInteractions(this.bagEl);
+  }
+
   private _renderBagCellsOnly() {
+    if (this.filterTab === "abilities") {
+      this._renderAbilitiesView();
+      return;
+    }
+    if (this.filterTab === "cosmetics") {
+      this._renderCosmeticsView();
+      return;
+    }
+    if (this.filterTab === "weapons" || this.filterTab === "armors" || this.filterTab === "rings") {
+      this._renderQuestCategoryCards(this.filterTab);
+      return;
+    }
+
+    this.bagEl.classList.remove("is-list-mode");
     const p = this.game.player;
     const inv = this.game.inv;
     const visibleBag = this._getFilteredSortedBag();
@@ -508,9 +887,12 @@ export class InventoryModalUI {
         def.requiredClass &&
         def.requiredClass !== "all" &&
         def.requiredClass !== p.classId;
-      const isUpgrade = !classMismatch && this._isUpgradeOverEquipped(it);
+      const reqLv = def.category === "equipment" ? getItemRequiredLevel(def, it) : 1;
+      const levelLocked = def.category === "equipment" && p.level < reqLv;
+      const isUpgrade = !classMismatch && !levelLocked && this._isUpgradeOverEquipped(it);
+      const lockTooltip = levelLocked ? ` · 🔒 Cần LV.${reqLv} (vẫn có thể Giao Dịch!)` : "";
       bagHtml += `
-        <div class="bag-cell rarity-${def.rarity} ${sel} ${sellClass}" data-uid="${it.uid}" data-bag="1" data-review-uid="${it.uid}" style="border-color:${col}" title="${def.name}${it.enhanceLevel > 0 ? ` +${it.enhanceLevel}` : ""} (Nhấp đúp để mặc/dùng nhanh)">
+        <div class="bag-cell rarity-${def.rarity} ${sel} ${sellClass} ${levelLocked ? "is-lv-locked" : ""}" data-uid="${it.uid}" data-bag="1" data-review-uid="${it.uid}" style="border-color:${col}" title="${escapeHtml(def.name)}${it.enhanceLevel > 0 ? ` +${it.enhanceLevel}` : ""}${lockTooltip} (Nhấp đúp để mặc/dùng nhanh)">
           <canvas class="px-item-icon" width="44" height="44" data-icon-def="${def.id}" data-icon-enh="${it.enhanceLevel}"></canvas>
           <span class="bag-tier" style="color:${tInfo.color}">${tInfo.badge}</span>
           ${it.qty > 1 ? `<span class="bag-qty">x${it.qty}</span>` : ""}
@@ -518,11 +900,13 @@ export class InventoryModalUI {
           ${
             pickedForSell
               ? `<span class="bag-sell-check">✓</span>`
-              : classMismatch
-                ? `<span class="bag-lock" title="Khác Class">✕</span>`
-                : isUpgrade
-                  ? `<span class="bag-up-badge" title="Mạnh hơn đồ đang mặc">▲</span>`
-                  : ""
+              : levelLocked
+                ? `<span class="bag-lv-lock" title="🔒 Cần LV.${reqLv} — vẫn có thể Giao Dịch!">🔒${reqLv}</span>`
+                : classMismatch
+                  ? `<span class="bag-lock" title="Khác Class">✕</span>`
+                  : isUpgrade
+                    ? `<span class="bag-up-badge" title="Mạnh hơn đồ đang mặc">▲</span>`
+                    : ""
           }
         </div>
       `;
@@ -570,7 +954,7 @@ export class InventoryModalUI {
         const def = ITEMS[found.item.defId];
         if (!def) return;
         if (found.location === "bag" && def.category === "equipment") {
-          const res = inv.equipFromBag(uid, this.game.player.classId);
+          const res = inv.equipFromBag(uid, this.game.player.classId, this.game.player.level);
           if (res.ok) {
             this.game.recalcPlayerStats(true);
             if (res.slot) this._playEquipSfx(res.slot);
@@ -578,6 +962,9 @@ export class InventoryModalUI {
             this.game.refreshHud();
             this.game.uiToast(`Đã trang bị ${def.name}!`, "good");
             this.render();
+          } else if (res.reason) {
+            sfx.playForgeFail();
+            this.game.uiToast(`🔒 ${res.reason}`, "warn");
           }
         } else if (found.location === "bag" && def.category === "consumable") {
           if (this.game.useConsumableById(def.id)) {
@@ -983,6 +1370,76 @@ export class InventoryModalUI {
   private _renderDetail() {
     const activeUid = this.hoveredUid ?? this.selectedUid;
     if (!activeUid) {
+      if (this.filterTab === "abilities" && this.selectedAbilityId && WEAPON_SKILLS[this.selectedAbilityId]) {
+        const ws = WEAPON_SKILLS[this.selectedAbilityId]!;
+        const p = this.game.player;
+        const elMeta = ELEMENT_META[ws.element];
+        const overrideId = this.game.getEquippedAbilityId();
+        const activeSkill = this.game.inv.getActiveWeaponSkillDef(p.classId);
+        const isPinned = overrideId === ws.id;
+        const isActive = activeSkill?.id === ws.id;
+        const effCd = Math.max(0.5, ws.cooldown * Math.max(0.45, 1 + (p.skillCdPct ?? 0)));
+        const stamCost = ws.staminaCost ?? 0;
+        this.detailEl.style.borderColor = isActive ? "#ffe066" : ws.accent;
+        this.detailEl.innerHTML = `
+          <div class="info-hero-card compact">
+            <div class="info-icon-frame compact" style="border-color:${ws.accent}">
+              <canvas class="px-skill-icon" width="48" height="48" data-detail-skill-icon="${ws.iconKey}"></canvas>
+            </div>
+            <div class="info-hero-meta">
+              <div class="info-title" style="color:${ws.accent}">${escapeHtml(ws.name)}</div>
+              <div class="info-sub">
+                <span style="color:${elMeta.color}">${elMeta.name}</span>
+                <span>· CD ${effCd.toFixed(1)}s</span>
+                <span>· ${stamCost > 0 ? `${stamCost} Thể lực` : "0 Thể lực"}</span>
+                ${isPinned ? `<span style="color:#facc15">· ★ ĐÃ CHỌN [E]</span>` : isActive ? `<span style="color:#6ee7b7">· ✦ ĐANG DÙNG [E]</span>` : ""}
+              </div>
+            </div>
+          </div>
+          <div class="detail-actions pinned-top">
+            <button type="button" class="px-btn sm ${isPinned ? "good" : "primary"}" id="inv-act-equip-ability">
+              ${isPinned ? "↺ DÙNG THEO VŨ KHÍ" : "⚡ TRANG BỊ KỸ NĂNG [E]"}
+            </button>
+            ${this._isCompactViewport() ? `<button class="px-btn sm" id="inv-act-back-bag">⬆ DANH SÁCH</button>` : ""}
+          </div>
+          <div class="info-skill-box" style="border-left-color:${ws.accent};color:${ws.accent}">
+            ⚔ <b>[E] ${escapeHtml(ws.name)}</b> — ${escapeHtml(ws.shortDesc)}
+            <div class="info-skill-desc">${escapeHtml(ws.detailDesc)}</div>
+          </div>
+          <div class="info-lore compact">Kỹ năng đã mở khóa có thể gắn cố định cho phím [E] trong Dungeon hoặc chuyển về tự động theo vũ khí đang cầm.</div>
+        `;
+        const skCv = this.detailEl.querySelector<HTMLCanvasElement>("[data-detail-skill-icon]");
+        if (skCv) {
+          const sctx = skCv.getContext("2d");
+          if (sctx) {
+            sctx.imageSmoothingEnabled = false;
+            drawCodixelIcon(sctx, ws.iconKey, 0, 0, skCv.width);
+          }
+        }
+        this.detailEl.querySelector("#inv-act-equip-ability")?.addEventListener("click", () => {
+          const nextId = isPinned ? null : ws.id;
+          const res = this.game.setEquippedAbilityId(nextId);
+          if (!res.ok) {
+            sfx.playForgeFail();
+            return;
+          }
+          sfx.playEquipWeapon();
+          this.game.uiToast(
+            nextId
+              ? `✦ Đã trang bị kỹ năng [E]: ${ws.name}!`
+              : "↺ Đã chuyển kỹ năng [E] về tự động theo vũ khí.",
+            nextId ? "good" : "info"
+          );
+          this.game.refreshHud();
+          this.render();
+        });
+        this.detailEl.querySelector("#inv-act-back-bag")?.addEventListener("click", () => {
+          sfx.playUiClick();
+          (this.bagTitleEl ?? this.bagEl).scrollIntoView?.({ block: "start", behavior: "smooth" });
+        });
+        return;
+      }
+
       this.detailEl.style.borderColor = "#444b70";
       this.detailEl.innerHTML = `<div class="detail-empty">Chọn vật phẩm để xem chỉ số, so sánh ▲/▼, Trang bị nhanh hoặc <b>🎁 Thả Cho Đồng Đội Co-op</b>.</div>`;
       return;
@@ -1007,10 +1464,17 @@ export class InventoryModalUI {
       def.requiredClass && def.requiredClass !== "all"
         ? `Yêu cầu: ${getClassDef(def.requiredClass).vnName}`
         : "Mọi Class";
-    const classMismatch =
+    const classMismatch = Boolean(
       def.requiredClass &&
-      def.requiredClass !== "all" &&
-      def.requiredClass !== this.game.player.classId;
+        def.requiredClass !== "all" &&
+        def.requiredClass !== this.game.player.classId
+    );
+    const reqLevel = def.category === "equipment" ? getItemRequiredLevel(def, item) : 1;
+    const levelLocked = def.category === "equipment" && this.game.player.level < reqLevel;
+    const equipCheck: { ok: boolean; reason?: string; requiredLevel: number } =
+      def.category === "equipment"
+        ? canEquipItem(item, this.game.player.classId, this.game.player.level)
+        : { ok: true, requiredLevel: 1 };
     const slotLabel = def.slot
       ? SLOT_LABELS[def.slot]
       : def.category === "consumable"
@@ -1082,6 +1546,11 @@ export class InventoryModalUI {
         .join("")}</div>`;
 
       const notes: string[] = [];
+      if (levelLocked) {
+        notes.push(
+          `<div class="info-meta-note is-lock" style="border-left-color:#f43f5e;color:#fda4af">🔒 <b>Yêu cầu Cấp ${reqLevel}</b> (hiện LV.${this.game.player.level}) — vẫn có thể Giao Dịch!</div>`
+        );
+      }
       if (item.enhanceLevel >= 5 && item.infusedElement) {
         const em = ELEMENT_META[item.infusedElement];
         notes.push(
@@ -1173,11 +1642,17 @@ export class InventoryModalUI {
     const footerRight = `${buyText}Bán <b>${sellVal}G</b>`;
 
     const canShare = location === "bag" && isShareableCoopItem(def);
+    const equipDisabled = !equipCheck.ok;
+    const equipTitle = levelLocked
+      ? `Yêu cầu Cấp ${reqLevel} — vẫn có thể Giao Dịch!`
+      : classMismatch
+        ? equipCheck.reason ?? classReqText
+        : "Trang bị vật phẩm này";
     let btns = "";
     if (def.category === "equipment") {
       if (location === "bag") {
         const shards = getDismantleShardYield(item);
-        btns += `<button class="px-btn sm ${classMismatch ? "disabled" : "primary"}" id="inv-act-equip">⚔ TRANG BỊ</button>`;
+        btns += `<button class="px-btn sm ${equipDisabled ? "disabled" : "primary"}" id="inv-act-equip" ${equipDisabled ? "disabled aria-disabled=\"true\"" : ""} title="${escapeHtml(equipTitle)}">${levelLocked ? `🔒 CẦN LV.${reqLevel}` : "⚔ TRANG BỊ"}</button>`;
         if (canShare) {
           btns += `<button class="px-btn sm" id="inv-act-share-coop" style="border-color:#c084fc;color:#e9d5ff" title="Thả xuống đất thành gói quà chống dupe cho đồng đội nhặt [F]">🎁 THẢ CHO ĐỘI</button>`;
         }
@@ -1190,8 +1665,8 @@ export class InventoryModalUI {
       btns += `<button class="px-btn sm good" id="inv-act-use">🧪 DÙNG NGAY</button>`;
       if (canShare) {
         btns += `<button class="px-btn sm" id="inv-act-share-coop" style="border-color:#c084fc;color:#e9d5ff" title="Thả 1 bình ra đất cho đồng đội nhặt [F]">🎁 THẢ 1</button>`;
-        if (item.qty >= 2) {
-          const half = Math.max(1, Math.floor(item.qty / 2));
+        const half = Math.floor(item.qty / 2);
+        if (half > 1) {
           btns += `<button class="px-btn sm" id="inv-act-share-half" style="border-color:#c084fc;color:#e9d5ff" title="Chia một nửa số lượng cho đồng đội">🎁 THẢ ${half}</button>`;
         }
       }
@@ -1199,8 +1674,8 @@ export class InventoryModalUI {
     } else {
       if (canShare) {
         btns += `<button class="px-btn sm" id="inv-act-share-coop" style="border-color:#c084fc;color:#e9d5ff">🎁 THẢ 1</button>`;
-        if (item.qty >= 2) {
-          const half = Math.max(1, Math.floor(item.qty / 2));
+        const half = Math.floor(item.qty / 2);
+        if (half > 1) {
           btns += `<button class="px-btn sm" id="inv-act-share-half" style="border-color:#c084fc;color:#e9d5ff">🎁 THẢ ${half}</button>`;
         }
       }
@@ -1269,11 +1744,12 @@ export class InventoryModalUI {
             <span class="tier-pill" style="color:${tInfo.color};background:${tInfo.bg}">${tInfo.badge}</span>
             <span style="color:${rInfo.color}">[${rInfo.label}]</span>
             <span>· ${slotLabel}</span>
+            ${reqLevel > 1 ? `<span class="inv-req-lv-badge ${levelLocked ? "locked" : "ok"}">${levelLocked ? `🔒 Cần LV.${reqLevel}` : `LV.${reqLevel}`}</span>` : ""}
             ${location !== "bag" ? `<span style="color:#facc15">· ★ ĐANG MẶC</span>` : ""}
           </div>
           ${
             def.category === "equipment"
-              ? `<div class="info-class-req" style="color:${classMismatch ? "#f43f5e" : "#94a3b8"}">${classReqText}</div>`
+              ? `<div class="info-class-req" style="color:${classMismatch ? "#f43f5e" : "#94a3b8"}">${classReqText}${levelLocked ? ` · <span style="color:#fda4af">Yêu cầu Cấp ${reqLevel} — vẫn có thể Giao Dịch!</span>` : ""}</div>`
               : ""
           }
         </div>
@@ -1295,7 +1771,7 @@ export class InventoryModalUI {
     this._paintAllIcons(this.detailEl);
 
     this.detailEl.querySelector("#inv-act-equip")?.addEventListener("click", () => {
-      const res = this.game.inv.equipFromBag(item.uid, this.game.player.classId);
+      const res = this.game.inv.equipFromBag(item.uid, this.game.player.classId, this.game.player.level);
       if (!res.ok) {
         sfx.playForgeFail();
         this.game.uiToast(res.reason ?? "Không thể trang bị vật phẩm này.", "warn");

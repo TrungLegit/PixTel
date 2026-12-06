@@ -5325,6 +5325,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 
 .home-name-input {
   flex: 1;
+  min-width: 0;
   background: #080a16;
   border: 2px solid #5ef2ff;
   color: #ffffff;
@@ -6590,7 +6591,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
     margin: 0 auto;
   }
 
-  /* BUG 14A: Inventory stacking & reachable #inv-item-detail on mobile */
+  /* BUG 14A / BUG-V41-10: Inventory stacking & zero empty black gap on mobile */
   #modal-inventory .modal-box {
     max-height: 94vh;
     max-height: 94dvh;
@@ -6606,12 +6607,12 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   }
   #modal-inventory .item-detail-box,
   #inv-item-detail {
-    min-height: 150px;
+    min-height: 0 !important;
     max-height: none;
     overflow-y: visible;
   }
 
-  /* BUG 05: Chat collapsed anchored below compact top-left hero panel; expanded above touch zone */
+  /* BUG 05 / BUG-V41-09: Chat collapsed chip cleanly tucked without blocking touch controls */
   .game-chat.collapsed {
     top: 124px;
     left: max(6px, env(safe-area-inset-left));
@@ -6627,10 +6628,11 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
     display: none;
   }
   .game-chat:not(.collapsed) {
-    top: 46px;
-    left: 10px;
+    top: max(46px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
     bottom: auto;
-    width: min(300px, calc(100vw - 20px));
+    width: min(360px, calc(100vw - 24px));
     min-width: 0;
     height: auto;
     max-height: min(210px, calc(100dvh - 185px));
@@ -6639,7 +6641,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
     opacity: 0.98;
   }
 
-  /* BUG 06: Zero-overlap compact HUD, Tutorial Banner, Party Box, Toast & Bottom Bar */
+  /* BUG 06 / BUG-V41-07..08: Zero-overlap compact HUD, Tutorial Banner, Party Box, Toast & Bottom Bar */
   .hud-left-stack {
     width: 192px;
     max-width: calc(44vw - 12px);
@@ -6669,7 +6671,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
     margin: 0 0 2px;
   }
   .px-bar {
-    height: 13px;
+    height: 14px;
     margin-bottom: 2px;
   }
   .xp-bar {
@@ -6735,12 +6737,12 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   #hud-objective-guide {
     position: fixed;
     top: 102px;
-    right: 84px;
+    right: max(8px, env(safe-area-inset-right));
     bottom: auto;
     width: auto;
     max-width: 165px;
-    min-height: 40px;
-    padding: 4px 7px;
+    min-height: 44px;
+    padding: 4px 8px;
     z-index: 23;
   }
   .hud-boss-bar {
@@ -6813,7 +6815,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
     left: max(6px, env(safe-area-inset-left));
     bottom: max(6px, env(safe-area-inset-bottom));
     width: 164px;
-    height: 170px;
+    height: 156px;
   }
   .touch-joy-base {
     left: 14px;
@@ -6843,8 +6845,8 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   .touch-action-zone {
     right: max(6px, env(safe-area-inset-right));
     bottom: max(6px, env(safe-area-inset-bottom));
-    width: 182px;
-    height: 180px;
+    width: 220px;
+    height: 186px;
   }
   .touch-atk-btn {
     right: 4px;
@@ -6871,17 +6873,23 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
     height: 46px;
   }
   .touch-arc-btn.interact-btn {
-    right: 134px;
+    right: 136px;
     bottom: 60px;
-    width: 46px;
-    height: 44px;
+    width: 52px;
+    height: 46px;
+  }
+  .touch-ptt-pill {
+    right: 12px;
+    bottom: 136px;
+    min-width: 96px;
+    min-height: 44px;
   }
 
   body.is-mobile-touch .hud-bottom-bar {
     bottom: max(4px, env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
-    max-width: calc(100vw - 376px);
+    max-width: calc(100vw - 404px);
     gap: 2px;
     padding: 3px 4px;
   }
@@ -6915,7 +6923,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
     left: 50%;
     transform: translateX(-50%);
     right: auto;
-    max-width: calc(100vw - 380px);
+    max-width: calc(100vw - 400px);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -6966,6 +6974,16 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   .gacha-tabs {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  #modal-inventory .inv-layout {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  #modal-inventory .inv-col-info {
+    grid-column: 1 / -1;
+  }
+  #modal-inventory .inv-bag-scroll {
+    max-height: 155px;
+  }
 }
 
 /* Narrow Portrait Phones (e.g. 390x844) */
@@ -6984,7 +7002,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   }
   .game-chat.collapsed {
     top: 126px;
-    left: 6px;
+    left: max(6px, env(safe-area-inset-left));
     max-width: 172px;
   }
   .toast-stack {
@@ -7054,18 +7072,26 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   }
 }
 
-/* Prevent iOS Safari input auto-zoom */
+/* Prevent iOS Safari input auto-zoom across Chat, Co-op, and Inventory */
 @media (max-width: 960px), (max-height: 540px), (pointer: coarse) {
   #game-chat-input,
-  #game-chat-recipient {
-    font-size: 16px;
+  #game-chat-recipient,
+  #inv-search-input,
+  #inv-sort-select,
+  #modal-coop input[type="text"],
+  #modal-coop select {
+    font-size: 16px !important;
   }
 }
 
-/* BUG 14A: Minimum 44x44px interactive touch targets */
+/* BUG 14A / BUG-V41-11: Minimum 44x44px interactive touch targets */
 @media (max-width: 960px), (pointer: coarse) {
   .hud-mini-btn,
   #touch-btn-sprint,
+  #touch-btn-ptt,
+  #btn-rotate-fullscreen,
+  #btn-account-login,
+  #btn-account-register,
   #game-chat-collapse,
   .game-chat-tab,
   .game-chat-tabs button,
@@ -7079,13 +7105,29 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   .tut-banner-btns button,
   .wmap-node-btn,
   .map-catalog-row .px-btn,
-  .wp-row .px-btn {
+  .wp-row .px-btn,
+  .inv-ftab,
+  .inv-mini-toggle,
+  .inv-ability-equip-btn,
+  .inv-cosmetic-btn,
+  .detail-actions .px-btn,
+  #modal-coop .px-btn,
+  #modal-coop [data-peer-mute],
+  #modal-coop [data-toggle-friend],
+  #modal-coop [data-enter-trade-lobby],
+  #modal-coop [data-coop-ping],
+  #modal-coop [data-coop-emote],
+  #modal-coop [data-start-activity] {
     min-width: 44px;
     min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     touch-action: manipulation;
+  }
+  #modal-coop .coop-peer-vol-slider {
+    min-height: 44px;
+    min-width: 84px;
   }
   .hud-mini-btn {
     padding: 2px 5px;
@@ -8336,12 +8378,14 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 }
 
 #modal-inventory .inv-hero-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
 }
 
 #modal-inventory .stat-pill {
-  padding: 3px 4px;
+  padding: 3px 6px;
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .stat-alloc-grid-2x2 {
@@ -8487,13 +8531,32 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 
 .bag-up-badge {
   position: absolute;
-  bottom: 1px;
-  left: 2px;
+  top: 1px;
+  right: 2px;
   font-size: 12px;
   font-weight: 900;
   color: #4ade80;
   text-shadow: 0 1px 2px #000;
   pointer-events: none;
+}
+
+.bag-lv-lock {
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  padding: 0 3px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.1;
+  background: rgba(18, 12, 28, 0.92);
+  border: 1px solid #f43f5e;
+  color: #fda4af;
+  pointer-events: none;
+}
+
+.bag-cell.is-lv-locked {
+  border-style: dashed;
+  opacity: 0.86;
 }
 
 .inv-empty-filter {
@@ -8505,7 +8568,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 }
 
 #modal-inventory .item-detail-box {
-  min-height: 320px;
+  min-height: 220px;
   max-height: 510px;
   padding: 8px;
   gap: 6px;
@@ -8543,6 +8606,8 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
 
 .info-hero-card.compact .info-sub {
   justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 4px;
   font-size: 12px;
 }
 
@@ -8553,6 +8618,7 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  margin-top: 0;
   padding: 5px 0;
   background: #141023;
   border-bottom: 1px solid #352f59;
@@ -8563,9 +8629,20 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   line-height: 1.35;
 }
 
+@media (max-width: 1120px) {
+  #modal-inventory .inv-layout {
+    grid-template-columns: 236px minmax(280px, 1fr) 268px;
+    gap: 8px;
+  }
+}
+
 @media (max-width: 980px) {
   #modal-inventory .inv-layout {
     grid-template-columns: 1fr;
+  }
+  #modal-inventory .item-detail-box,
+  #inv-item-detail {
+    min-height: 0 !important;
   }
   #modal-inventory .bag-grid {
     grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
@@ -8574,3 +8651,690 @@ body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
     max-height: 230px;
   }
 }
+
+/* =========================================================================
+   WAVE 2B — 5-CATEGORY INVENTORY, DUNGEON LOBBY, MOBILE PTT & HUD PILL
+   ========================================================================= */
+
+#modal-inventory .inv-bag-grid.is-list-mode {
+  display: block;
+}
+
+.inv-quest-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 6px;
+}
+
+.inv-cat-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #141226;
+  border: 2px solid #433d6e;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.inv-cat-card:hover {
+  background: #1d1a36;
+}
+
+.inv-cat-card.selected {
+  box-shadow: 0 0 0 2px #ffe066;
+  background: #211d3c;
+}
+
+.inv-cat-card.sell-picked {
+  outline: 2px solid #ffe066;
+  background: #2a2118;
+}
+
+.inv-cat-card.is-lv-locked {
+  border-style: dashed;
+  opacity: 0.88;
+}
+
+.inv-cat-icon-box {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0d0b1a;
+  border: 1px solid #35305a;
+}
+
+.inv-cat-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.inv-cat-name {
+  font-size: 12px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inv-cat-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.inv-cat-pill,
+.inv-req-lv-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #1c1933;
+  border: 1px solid #484276;
+  color: #cbd5e1;
+  line-height: 1.15;
+}
+
+.inv-cat-pill.eq {
+  border-color: #facc15;
+  color: #fde047;
+  background: #29220e;
+}
+
+.inv-cat-pill.up {
+  border-color: #4ade80;
+  color: #86efac;
+  background: #102619;
+}
+
+.inv-cat-pill.mismatch {
+  border-color: #f43f5e;
+  color: #fda4af;
+  background: #2a121b;
+}
+
+.inv-cat-pill.sell {
+  border-color: #ffe066;
+  color: #ffe066;
+  background: #33270d;
+}
+
+.inv-req-lv-badge.locked {
+  border-color: #f43f5e;
+  color: #fda4af;
+  background: #2e111b;
+}
+
+.inv-req-lv-badge.ok {
+  border-color: #38e89e;
+  color: #86efac;
+  background: #112a22;
+}
+
+.info-meta-note.is-lock {
+  background: rgba(65, 16, 28, 0.65);
+  padding: 4px 6px;
+}
+
+/* Abilities & Cosmetics Tabs */
+.inv-ability-panel,
+.inv-cosmetics-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inv-ability-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  background: #151833;
+  border: 1px solid #4d5b96;
+  font-size: 12px;
+}
+
+.inv-mode-chip {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  font-size: 12px;
+  background: #20254a;
+  border: 1px solid #5969ad;
+  color: #bae6fd;
+}
+
+.inv-ability-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 7px;
+}
+
+.inv-ability-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  background: #131126;
+  border: 2px solid #433d6e;
+  cursor: pointer;
+}
+
+.inv-ability-card.is-active {
+  background: #1d1936;
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 102, 0.35);
+}
+
+.inv-ability-card.selected {
+  outline: 2px solid #5ef2ff;
+}
+
+.inv-ability-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inv-ability-icon-wrap {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0915;
+  border: 2px solid #5ef2ff;
+}
+
+.inv-ability-title-col {
+  min-width: 0;
+  flex: 1;
+}
+
+.inv-ability-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.inv-active-badge {
+  padding: 1px 5px;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1px solid #4ade80;
+  background: #12291c;
+  color: #86efac;
+}
+
+.inv-active-badge.pinned {
+  border-color: #facc15;
+  background: #2b2109;
+  color: #fde047;
+}
+
+.inv-ability-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.inv-ability-desc {
+  font-size: 12px;
+  color: #d6def5;
+  line-height: 1.3;
+}
+
+.inv-ability-foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.inv-ult-ref-card {
+  padding: 6px 8px;
+  background: #181228;
+  border: 1px solid #57437a;
+  font-size: 12px;
+}
+
+.inv-cos-sec-hdr {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe066;
+  padding-top: 2px;
+}
+
+.inv-cosmetic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
+}
+
+.inv-cosmetic-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #121124;
+  border: 2px solid #3c3663;
+}
+
+.inv-cosmetic-card.active {
+  border-color: #44ee88;
+  background: #132127;
+}
+
+.inv-cosmetic-card.locked {
+  opacity: 0.78;
+}
+
+.inv-cosmetic-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.inv-cosmetic-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 12px;
+  color: #f8fafc;
+}
+
+.inv-cosmetic-ok {
+  font-size: 12px;
+  color: #86efac;
+  font-weight: 700;
+}
+
+.inv-cosmetic-req {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.aura-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #ffffff;
+  flex-shrink: 0;
+}
+
+/* Coop Modal Dungeon Quest Builder, Carry Warnings, Friend Bonus & Trading Lobbies */
+.coop-dungeon-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: #12162b;
+  border: 2px solid #424f82;
+}
+
+.coop-dungeon-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.coop-dungeon-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.coop-hc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #fda4af;
+  cursor: pointer;
+}
+
+.coop-dungeon-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.coop-dungeon-lock-banner {
+  padding: 8px 10px;
+  background: #2b111b;
+  border: 2px solid #f43f5e;
+  color: #fecdd3;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.coop-dungeon-ready-strip {
+  padding: 6px 8px;
+  background: #112420;
+  border: 1px solid #38e89e;
+  color: #d1fae5;
+  font-size: 12px;
+}
+
+.coop-hardcore-banner {
+  padding: 7px 10px;
+  background: #2a1811;
+  border: 2px solid #fb923c;
+  color: #ffedd5;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.coop-carry-hint {
+  padding: 6px 8px;
+  background: #1d1a34;
+  border: 1px solid #a78bfa;
+  color: #ede9fe;
+  font-size: 12px;
+}
+
+.coop-active-dungeon-card {
+  padding: 8px 10px;
+  background: #17213c;
+  border: 2px solid #5ef2ff;
+  font-size: 12px;
+}
+
+.coop-active-dungeon-card.cleared {
+  border-color: #44ee88;
+  background: #122620;
+}
+
+.coop-active-dungeon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.coop-active-dungeon-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.coop-active-dungeon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.coop-friend-bonus-box {
+  padding: 8px;
+  background: #0e1121;
+  border: 1px solid #35416e;
+  font-size: 12px;
+}
+
+.coop-friend-bonus-hdr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.coop-no-split-pill {
+  padding: 2px 6px;
+  background: #18233a;
+  border: 1px solid #5ef2ff;
+  color: #a5f3fc;
+  font-size: 12px;
+}
+
+.coop-friend-manage-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.coop-friend-manage-row .px-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.coop-friend-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.coop-friend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  background: #181e38;
+  border: 1px solid #4b5a94;
+  color: #e2e8f0;
+  font-size: 12px;
+}
+
+.coop-friend-chip.in-room {
+  border-color: #44ee88;
+  color: #bbf7d0;
+}
+
+.coop-friend-del {
+  background: transparent;
+  border: 0;
+  color: #fda4af;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 2px;
+}
+
+.coop-friend-badge {
+  padding: 1px 5px;
+  font-size: 12px;
+  background: #142a21;
+  border: 1px solid #44ee88;
+  color: #86efac;
+}
+
+.coop-member-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.coop-peer-vol-slider {
+  width: 66px;
+}
+
+.coop-trade-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.coop-trade-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  background: #111528;
+  border: 2px solid #3c4775;
+  font-size: 12px;
+}
+
+.coop-trade-card.active {
+  border-color: #44ee88;
+  background: #122324;
+}
+
+.coop-trade-card.locked {
+  opacity: 0.78;
+}
+
+.coop-trade-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.coop-trade-lv-pill {
+  padding: 1px 5px;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1px solid #38e89e;
+  color: #86efac;
+  background: #112922;
+}
+
+.coop-trade-lv-pill.locked {
+  border-color: #f43f5e;
+  color: #fda4af;
+  background: #2b121c;
+}
+
+.coop-trade-meta {
+  color: #93c5fd;
+  font-size: 12px;
+}
+
+.coop-trade-desc {
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.3;
+  margin-bottom: auto;
+}
+
+.coop-voice-err {
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px 8px;
+  background: #2b131b;
+  border: 1px solid #f43f5e;
+  color: #fecdd3;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .coop-dungeon-grid,
+  .coop-trade-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* HUD Dungeon Room Pill, [F] Co-op Highlight & Mobile PTT Button */
+.hud-dungeon-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
+  border: 2px solid #5ef2ff;
+  background: rgba(11, 16, 36, 0.92);
+  color: #e0f2fe;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hud-dungeon-pill.is-hardcore {
+  border-color: #fb7185;
+  background: rgba(34, 12, 22, 0.94);
+}
+
+.hud-dungeon-pill .dp-main {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-dungeon-pill .dp-meta {
+  color: #a5f3fc;
+}
+
+.hud-dungeon-pill .dp-shisa {
+  color: #ffe066;
+}
+
+#interact-prompt.is-coop-highlight {
+  border-color: #ffe066;
+  background: rgba(36, 26, 10, 0.94);
+  color: #fef08a;
+  box-shadow: 0 0 0 2px rgba(255, 224, 102, 0.35);
+}
+
+.touch-ptt-pill {
+  position: absolute;
+  right: 12px;
+  bottom: 136px;
+  min-width: 96px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 2px solid #5ef2ff;
+  background: rgba(12, 18, 40, 0.9);
+  color: #e0f2fe;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+.touch-ptt-pill.active,
+.touch-ptt-pill.speaking {
+  border-color: #44ee88;
+  background: rgba(16, 62, 38, 0.94);
+  color: #bbf7d0;
+}
+
+.touch-ptt-pill.muted {
+  border-color: #f43f5e;
+  background: rgba(54, 14, 26, 0.92);
+  color: #fecdd3;
+}
+
+.touch-btn-sub {
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.05;
+}
+
+.game-chat.collapsed.has-unread {
+  border-color: #ffe066;
+  box-shadow: 0 0 0 2px rgba(255, 224, 102, 0.35);
+}
+
+.game-chat.collapsed.has-unread #game-chat-collapse {
+  color: #ffe066;
+}
+

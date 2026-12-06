@@ -208,6 +208,20 @@ import { runAuthTestSuite } from "./authTests";
 import { runWave4UiAndRigTests } from "./wave4UiAndRigTests";
 import { runOnboardingTestSuite } from "./onboardingTests";
 import { runV41CoopAndAuthTests } from "./v41CoopAndAuthTests";
+import { runDungeonRoomsAndSlotsTests } from "./dungeonRoomsAndSlotsTests";
+import { EXPANSION_WEAPONS } from "../src/data/expansionWeapons";
+import { VoiceChatManager, shouldInitiateVoiceOffer } from "../src/net/voiceChatManager";
+import {
+  findSafeCoopActivityOrigin,
+  getCoopWaveSpawnConfig,
+  isCoopActivityOriginWalkable,
+} from "../src/systems/coopActivities";
+import {
+  canEquipItem,
+  getAvailableAbilityIds,
+  getItemRequiredLevel,
+} from "../src/systems/inventorySystem";
+import { TRADING_LOBBY_TIERS, canEnterTradingLobby } from "../src/systems/dungeonRooms";
 
 // Lightweight headless mocks for browser globals so all systems run at pure logic speed in Node
 (globalThis as unknown as { performance?: { now: () => number } }).performance ??= {
@@ -8653,6 +8667,401 @@ async function runAsyncSuitesAndPrint() {
   // Suite 42: Chroma Ranger Class, Bow/Crossbow Subtypes & FPS-Independent Attack Speed
   {
     await runRangerClassTests(results, makeMockCanvas);
+  }
+
+  // Suite 43: Dungeon Rooms, Desert Temple, Hardcore 1-Life, Carry Damage & 5-Category Slots
+  {
+    runDungeonRoomsAndSlotsTests(results);
+  }
+
+  // Suite 44: Wave 2a Regression — VoiceChat Offer Symmetry, Co-op Walkability/XP, Inventory Level Gate, Carry Power & WS Enforcement
+  {
+    // 44a. VoiceChatManager strict offer symmetry, zero-deadlock on either join order, and mic permission denial feedback
+    assert.notEqual(
+      shouldInitiateVoiceOffer("p_aaa", "p_zzz"),
+      shouldInitiateVoiceOffer("p_zzz", "p_aaa"),
+      "Offer symmetry assigns exactly one initiator per peer pair"
+    );
+    assert.equal(shouldInitiateVoiceOffer("p_aaa", "p_aaa"), false, "Never self-initiate voice offer");
+
+    const origRtc = (globalThis as Record<string, unknown>).RTCPeerConnection;
+    const origDesc = (globalThis as Record<string, unknown>).RTCSessionDescription;
+    const origNav = (globalThis as Record<string, unknown>).navigator;
+    try {
+      class MockRtcPeerConnection {
+        signalingState: RTCSignalingState = "stable";
+        connectionState: RTCPeerConnectionState = "new";
+        remoteDescription: RTCSessionDescription | null = null;
+        onicecandidate: ((ev: { candidate: null }) => void) | null = null;
+        ontrack: ((ev: unknown) => void) | null = null;
+        onconnectionstatechange: (() => void) | null = null;
+        closed = false;
+        addTrack() {}
+        addTransceiver() {}
+        close() {
+          this.closed = true;
+          this.connectionState = "closed";
+        }
+        async createOffer() {
+          return { type: "offer" as const, sdp: "mock-offer-sdp" };
+        }
+        async createAnswer() {
+          return { type: "answer" as const, sdp: "mock-answer-sdp" };
+        }
+        async setLocalDescription(desc: RTCSessionDescriptionInit) {
+          this.signalingState = desc.type === "offer" ? "have-local-offer" : "stable";
+        }
+        async setRemoteDescription(desc: RTCSessionDescriptionInit) {
+          this.remoteDescription = desc as RTCSessionDescription;
+          this.signalingState = desc.type === "offer" ? "have-remote-offer" : "stable";
+          if (desc.type === "answer") {
+            this.connectionState = "connected";
+            this.onconnectionstatechange?.();
+          }
+        }
+        async addIceCandidate() {}
+      }
+      (globalThis as Record<string, unknown>).RTCPeerConnection = MockRtcPeerConnection;
+      (globalThis as Record<string, unknown>).RTCSessionDescription = class {
+        type: string;
+        sdp?: string;
+        constructor(init: { type: string; sdp?: string }) {
+          this.type = init.type;
+          this.sdp = init.sdp;
+        }
+      };
+
+      let vcA!: VoiceChatManager;
+      let vcB!: VoiceChatManager;
+      const sentA: NetGamePacket[] = [];
+      const sentB: NetGamePacket[] = [];
+      const fakeCoopA = {
+        isConnected: true,
+        localId: "p_aaa",
+        send: (pkt: NetGamePacket) => {
+          sentA.push(pkt);
+          if (pkt.type === "voice_state") vcB?.handleVoiceStatePacket(pkt);
+          if (pkt.type === "voice_signal") void vcB?.handleVoiceSignalPacket("p_aaa", pkt);
+        },
+      } as unknown as CoopClient;
+      const fakeCoopB = {
+        isConnected: true,
+        localId: "p_zzz",
+        send: (pkt: NetGamePacket) => {
+          sentB.push(pkt);
+          if (pkt.type === "voice_state") vcA?.handleVoiceStatePacket(pkt);
+          if (pkt.type === "voice_signal") void vcA?.handleVoiceSignalPacket("p_zzz", pkt);
+        },
+      } as unknown as CoopClient;
+
+      const toastsA: string[] = [];
+      Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: {
+          mediaDevices: {
+            getUserMedia: async () => {
+              const e = new Error("Permission denied");
+              (e as Error & { name: string }).name = "NotAllowedError";
+              throw e;
+            },
+          },
+        },
+      });
+      vcA = new VoiceChatManager(fakeCoopA, {
+        onStateChange: () => {},
+        onStatusToast: (msg) => toastsA.push(msg),
+      });
+      vcB = new VoiceChatManager(fakeCoopB, {
+        onStateChange: () => {},
+      });
+
+      // Smaller ID joins FIRST before peer B joins voice (previous deadlock!)
+      await vcA.joinVoice(["p_zzz"]);
+      assert.equal(vcA.lastMicError, "permission_denied", "Explicitly flags mic NotAllowedError");
+      assert.ok(
+        toastsA.some((m) => m.includes("Quyền Micro bị từ chối")),
+        "Surfaces explicit mic permission denial notice while keeping Listen-Only"
+      );
+      assert.equal(
+        sentA.some((p) => p.type === "voice_signal" && p.signal.kind === "offer"),
+        false,
+        "Does not send premature deadlocking offer to unjoined peer B"
+      );
+
+      // Now larger ID joins SECOND -> triggers symmetric non-deadlocking offer/answer!
+      await vcB.joinVoice(["p_aaa"]);
+      await sleep(15);
+      assert.ok(
+        sentA.some((p) => p.type === "voice_signal" && p.signal.kind === "offer"),
+        "Initiator A automatically sends WebRTC offer once B joins voice"
+      );
+      assert.ok(
+        sentB.some((p) => p.type === "voice_signal" && p.signal.kind === "answer"),
+        "Responder B replies with WebRTC answer cleanly"
+      );
+    } finally {
+      (globalThis as Record<string, unknown>).RTCPeerConnection = origRtc;
+      (globalThis as Record<string, unknown>).RTCSessionDescription = origDesc;
+      if (origNav === undefined) {
+        delete (globalThis as Record<string, unknown>).navigator;
+      } else {
+        Object.defineProperty(globalThis, "navigator", { configurable: true, value: origNav });
+      }
+    }
+
+    // 44b. BUG-V41-04 & BUG-V41-01: Co-op activity non-town / walkable footprint + zone enemy level scaling + XP level-up
+    const gCoopAct = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+      onHudUpdate: () => {},
+      onModalChange: () => {},
+      onToast: () => {},
+      onBossVictory: () => {},
+    });
+    gCoopAct.startNewGame("prism_knight", false, "ActivityTester", false);
+    assert.equal(
+      gCoopAct.world.isInSafeTown(gCoopAct.player.x, gCoopAct.player.y),
+      true,
+      "New player starts inside Safe Town"
+    );
+    assert.equal(
+      gCoopAct.startCoopActivity("obby_gauntlet"),
+      false,
+      "BUG-V41-04: Disallows opening Co-op activities inside Safe Town"
+    );
+
+    const syntheticWallWorld = {
+      isInSafeTown: (wx: number, wy: number) => wx < 100 && wy < 100,
+      isBlocked: (wx: number, wy: number, r = 10) => {
+        // Wall block along X in [350, 420]
+        return wx + r >= 350 && wx - r <= 420 && wy >= 100 && wy <= 350;
+      },
+    };
+    assert.equal(
+      isCoopActivityOriginWalkable("obby_gauntlet", 220, 220, 4, syntheticWallWorld, false),
+      false,
+      "BUG-V41-04: Rejects obby_gauntlet origin whose right lasers intersect wall at X=[350..420]"
+    );
+    const relocated = findSafeCoopActivityOrigin("obby_gauntlet", 220, 220, 4, syntheticWallWorld, false);
+    assert.ok(relocated, "findSafeCoopActivityOrigin locates unobstructed arena nearby");
+    assert.equal(
+      isCoopActivityOriginWalkable("obby_gauntlet", relocated!.x, relocated!.y, 4, syntheticWallWorld, false),
+      true,
+      "Every node and goal in relocated obby_gauntlet is unobstructed"
+    );
+    const iceWave = getCoopWaveSpawnConfig("ice_cave");
+    assert.ok(iceWave.targetLevel >= 16, "BUG-V41-04: Ice Cave Co-op waves scale to Lv.16+");
+    assert.equal(
+      iceWave.pool.includes("null_slime"),
+      false,
+      "BUG-V41-04: Ice Cave waves do not spawn Meadow Lv.1 slimes"
+    );
+
+    const lvBefore = gCoopAct.player.level;
+    (
+      gCoopAct as unknown as {
+        _awardCoopActivityCompletion: (
+          title: string,
+          partySize: number,
+          gold: number,
+          xp: number,
+          bonusItemDefIds: string[]
+        ) => void;
+      }
+    )._awardCoopActivityCompletion("Test Activity", 2, 100, 600, []);
+    assert.ok(
+      gCoopAct.player.level > lvBefore,
+      "BUG-V41-01: Co-op activity XP overflows through gainXp and levels up the player"
+    );
+
+    // 44c. Inventory requiredLevel enforcement + unrestricted bag/stash/Trade + ability override + Save V3
+    const reqInv = new InventorySystem();
+    reqInv.addItem("exp_wpn_solaris_lance", 1, 0);
+    const t5Inst = reqInv.bag.find((b) => b.defId === "exp_wpn_solaris_lance")!;
+    assert.equal(getItemRequiredLevel(ITEMS.exp_wpn_solaris_lance!, t5Inst), 24);
+    assert.equal(
+      canEquipItem(t5Inst, "prism_knight", 5).ok,
+      false,
+      "Lv.5 cannot equip Lv.24 expansion weapon"
+    );
+    const blockedRes = reqInv.equipFromBag(t5Inst.uid, "prism_knight", 5);
+    assert.equal(blockedRes.ok, false);
+    assert.ok(blockedRes.reason?.includes("Yêu cầu Cấp 24"));
+    const tradableHighLvDrop = createItemInstance("wpn_prism_halberd", 1, 0);
+    tradableHighLvDrop.requiredLevel = 15;
+    reqInv.bag.push(tradableHighLvDrop);
+    assert.equal(
+      reqInv.equipFromBag(tradableHighLvDrop.uid, "prism_knight", 5).ok,
+      false,
+      "Lv.5 cannot equip Lv.15 dungeon drop"
+    );
+    assert.equal(
+      isItemTradable(tradableHighLvDrop).tradable,
+      true,
+      "High-level dungeon gear remains freely tradable at low level"
+    );
+    assert.equal(reqInv.depositToStash(t5Inst.uid).ok, true, "Low-level player can store Lv.24 weapon in stash");
+    assert.equal(reqInv.withdrawFromStash(t5Inst.uid).ok, true);
+    assert.equal(reqInv.equipFromBag(t5Inst.uid, "prism_knight", 24).ok, true, "Lv.24 can equip cleanly");
+
+    const availAbilities = getAvailableAbilityIds(
+      "prism_knight",
+      ITEMS.exp_wpn_solaris_lance,
+      reqInv.bag,
+      ["wpn_starter"]
+    );
+    assert.ok(availAbilities.includes("ws_prism_judgment") && availAbilities.includes("ws_shield_bash"));
+    assert.equal(reqInv.setEquippedAbilityId("ws_shield_bash", "prism_knight").ok, true);
+
+    const dungeonInstanceDrop = createItemInstance("wpn_meadow_edge", 1, 0);
+    dungeonInstanceDrop.requiredLevel = 15;
+    const savedV3 = sanitizeSaveData({
+      version: 2,
+      mapId: "town",
+      classId: "prism_knight",
+      equippedAbilityId: "ws_shield_bash",
+      friendIds: ["friend_a", "friend_b"],
+      player: { x: 100, y: 100, hp: 100, level: 24, xp: 0, xpNext: 100, gold: 50, overdrive: 0 },
+      equipment: {},
+      bag: [dungeonInstanceDrop],
+      unlockedWaypoints: ["wp_town"],
+      openedChests: [],
+      quests: { active: [], completed: [], progress: {} },
+      stats: { kills: 0, mined: 0, chestsOpened: 0, bossesDefeated: 0 },
+    });
+    assert.equal(savedV3?.equippedAbilityId, "ws_shield_bash", "Save V3 persists equippedAbilityId");
+    assert.deepEqual(savedV3?.friendIds, ["friend_a", "friend_b"], "Save V3 persists friendIds");
+    assert.equal(savedV3?.bag[0]?.requiredLevel, 15, "Save V3 preserves ItemInstance.requiredLevel");
+
+    // 44d. Combat full-power 1.0x Dungeon Carry vs open-world overLevelGap nerf
+    const carryH = makeTestHarness("prism_knight");
+    carryH.player.level = 28;
+    carryH.spawner.enemies.length = 0;
+    const owMob = spawnDummyEnemy(carryH.spawner, carryH.player.x + 24, carryH.player.y, "null_slime");
+    owMob.hp = owMob.maxHp = 10000;
+    owMob.level = 2;
+    carryH.ctx.inDungeonRoom = false;
+    carryH.combat.damageEnemy(carryH.ctx, owMob, 200, false);
+    const openWorldCarryDmg = 10000 - owMob.hp;
+
+    const dngMob = spawnDummyEnemy(carryH.spawner, carryH.player.x + 24, carryH.player.y, "null_slime");
+    dngMob.hp = dngMob.maxHp = 10000;
+    dngMob.level = 2;
+    carryH.ctx.inDungeonRoom = true;
+    carryH.combat.damageEnemy(carryH.ctx, dngMob, 200, false);
+    const dungeonCarryDmg = 10000 - dngMob.hp;
+    assert.ok(
+      dungeonCarryDmg >= openWorldCarryDmg * 3,
+      `Dungeon Carry keeps 100% power (${dungeonCarryDmg}) vs nerfed open world (${openWorldCarryDmg})`
+    );
+
+    // 44e. Chroma Ranger class switching & EXPANSION_WEAPONS skill execution
+    assert.equal(Object.keys(EXPANSION_WEAPONS).length, 16, "EXPANSION_WEAPONS contains all 16 weapons across 4 classes");
+    const switchGame = new PixTelOpenWorldGame(makeMockCanvas() as unknown as HTMLCanvasElement, {
+      onHudUpdate: () => {},
+      onModalChange: () => {},
+      onToast: () => {},
+      onBossVictory: () => {},
+    });
+    switchGame.startNewGame("prism_knight", false, "RangerSwitchTester", false);
+    switchGame.player.level = 24;
+    switchGame.recalcPlayerStats(false);
+    switchGame.inv.addItem("wpn_starter", 1, 0);
+    switchGame.inv.addItem("wpn_oak_shortbow", 1, 0);
+    switchGame.inv.addItem("exp_wpn_solaris_lance", 1, 0);
+    const starterKnightUid = switchGame.inv.bag.find((b) => b.defId === "wpn_starter")!.uid;
+    assert.equal(switchGame.inv.equipFromBag(starterKnightUid, "prism_knight", 24).ok, true);
+    switchGame.player.skillCd = 4.5;
+    switchGame.switchClassInTown("chroma_ranger");
+    assert.equal(switchGame.player.classId, "chroma_ranger");
+    assert.equal(switchGame.player.skillCd, 0, "Class switch resets skill cooldown cleanly");
+    assert.equal(
+      switchGame.inv.getValidEquippedWeapon("chroma_ranger")?.defId,
+      "wpn_oak_shortbow",
+      "Switching to chroma_ranger equips compatible bow from bag automatically"
+    );
+    switchGame.switchClassInTown("prism_knight");
+    assert.equal(switchGame.player.classId, "prism_knight");
+    assert.equal(
+      switchGame.inv.getValidEquippedWeapon("prism_knight")?.defId,
+      "exp_wpn_solaris_lance",
+      "Switching back to prism_knight auto-equips best compatible Lv.24 expansion weapon from bag"
+    );
+    assert.equal(switchGame.setEquippedAbilityId("ws_shield_bash").ok, true);
+    assert.equal(switchGame.inv.getActiveWeaponSkillDef("prism_knight")?.id, "ws_shield_bash");
+
+    // 44f. Server-side WS Dungeon minLevel & Trading Lobby gating + 16-char nameplate policy
+    assert.equal(canEnterTradingLobby(1, "trade_lobby_high").allowed, false);
+    assert.equal(TRADING_LOBBY_TIERS.trade_lobby_high.minLevel, 22);
+    const srv = await startCoopServer(0, "127.0.0.1");
+    try {
+      const wsUrl = `ws://127.0.0.1:${srv.port}`;
+      const hostMsgs: WsServerToClientMsg[] = [];
+      const guestMsgs: WsServerToClientMsg[] = [];
+      const hostWs = new WebSocket(wsUrl);
+      const guestWs = new WebSocket(wsUrl);
+      await Promise.all([
+        new Promise<void>((res) => hostWs.once("open", () => res())),
+        new Promise<void>((res) => guestWs.once("open", () => res())),
+      ]);
+      hostWs.on("message", (d) => hostMsgs.push(JSON.parse(String(d)) as WsServerToClientMsg));
+      guestWs.on("message", (d) => guestMsgs.push(JSON.parse(String(d)) as WsServerToClientMsg));
+
+      hostWs.send(JSON.stringify({ op: "create_room", name: "CarryLeader_Max16" }));
+      await waitUntil(() => hostMsgs.some((m) => m.op === "room_ready"));
+      const roomCode = (hostMsgs.find((m) => m.op === "room_ready") as Extract<WsServerToClientMsg, { op: "room_ready" }>).roomCode;
+      guestWs.send(JSON.stringify({ op: "join_room", roomCode, name: "LowbieLv1" }));
+      await waitUntil(() => guestMsgs.some((m) => m.op === "room_ready"));
+
+      // Lv.1 Guest blocked from trade_lobby_high
+      guestWs.send(JSON.stringify({ op: "trading_lobby_enter", tierId: "trade_lobby_high", playerLevel: 1 }));
+      await waitUntil(() => guestMsgs.some((m) => m.op === "trading_lobby_ack"));
+      const tAck = guestMsgs.find((m) => m.op === "trading_lobby_ack") as Extract<
+        WsServerToClientMsg,
+        { op: "trading_lobby_ack" }
+      >;
+      assert.equal(tAck.ok, false, "Server blocks Lv.1 from entering High-Tier Trading Lobby");
+
+      // Host Lv.25 cannot pull Lv.1 Guest into Nightmare (minLevel 8)
+      hostWs.send(
+        JSON.stringify({
+          op: "dungeon_start",
+          dungeonId: "desert_temple_legacy",
+          difficulty: "nightmare",
+          hardcore: true,
+          playerLevel: 25,
+        })
+      );
+      await waitUntil(() => hostMsgs.some((m) => m.op === "dungeon_start_ack" && !m.ok));
+      assert.ok(
+        hostMsgs.some((m) => m.op === "dungeon_error" && m.code === "LEVEL_TOO_LOW"),
+        "Server rejects skipping dungeon tiers when any party member is under-leveled"
+      );
+
+      // LV.1 dungeon (pixel_outskirts_crypt easy, minLevel 1) succeeds and reserves private instance ID!
+      hostWs.send(
+        JSON.stringify({
+          op: "dungeon_start",
+          dungeonId: "pixel_outskirts_crypt",
+          difficulty: "easy",
+          hardcore: true,
+          playerLevel: 25,
+        })
+      );
+      await waitUntil(() => hostMsgs.some((m) => m.op === "dungeon_start_ack" && m.ok));
+      const okAck = hostMsgs.find((m) => m.op === "dungeon_start_ack" && m.ok) as Extract<
+        WsServerToClientMsg,
+        { op: "dungeon_start_ack" }
+      >;
+      assert.ok(okAck.instanceId && okAck.instanceId.length > 4, "Server assigns unique private instance ID");
+
+      hostWs.close();
+      guestWs.close();
+    } finally {
+      await srv.close();
+    }
+
+    results.push(
+      "PASS · Suite 44: VoiceChat Symmetry (BUG-V41-02), Co-op Walkable/Scaled/XP (BUG-V41-01/04), Level Gate, 1.0x Carry, Chroma Ranger & Server Dungeon Enforcement"
+    );
   }
 
   console.log("\n========================================================");

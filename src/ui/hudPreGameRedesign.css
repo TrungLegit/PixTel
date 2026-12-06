@@ -35,32 +35,32 @@
 
 @media (max-height: 860px) {
   #screen-home .home-card.pixel-window {
-    padding: 10px 16px 12px;
-    gap: 6px;
+    padding: 8px 14px 10px;
+    gap: 5px;
   }
   #screen-home .home-logo-canvas {
-    max-height: 76px;
+    max-height: 64px;
   }
   #screen-home .home-tagline {
     margin: 0;
-    font-size: 11px;
+    font-size: 12px;
   }
   #screen-home .home-name-panel.pixel-panel,
   #screen-home .home-account-panel.pixel-panel {
-    padding: 7px 10px;
-    gap: 5px;
+    padding: 6px 10px;
+    gap: 4px;
   }
   #screen-home .home-actions {
     gap: 6px;
   }
   #screen-home #btn-home-continue.cta-start,
   #screen-home #btn-home-next-class.cta-start {
-    min-height: 38px;
-    padding: 6px 14px;
+    min-height: 36px;
+    padding: 5px 14px;
     font-size: 14px;
   }
   #screen-home .home-account-input.pixel-inset {
-    padding: 5px 8px;
+    padding: 4px 8px;
   }
 }
 
@@ -763,7 +763,7 @@
    AREA 5: Pixel Action Dock + System Micro-Cluster (.hud-toolbar)
    ------------------------------------------------------------------------- */
 #hud-layer .hud-top-right {
-  max-width: 500px;
+  max-width: 560px;
 }
 
 #hud-layer .hud-toolbar {
@@ -929,8 +929,23 @@
 }
 
 /* -------------------------------------------------------------------------
-   RESPONSIVE BREAKPOINTS (960x540 Landscape · 390x844 Portrait · Touch)
+   RESPONSIVE BREAKPOINTS (1024x768 iPad · 844x390 / 667x375 Landscape · 390x844 Portrait)
    ------------------------------------------------------------------------- */
+@media (max-width: 1120px) and (min-width: 961px) {
+  #hud-layer .hud-top-right {
+    max-width: 470px;
+  }
+  #hud-layer .hud-boss-bar,
+  #hud-layer #hud-tutorial-banner,
+  #hud-layer .toast-stack,
+  #hud-layer .toast-stack.boss-up {
+    left: 254px;
+    transform: none;
+    width: min(300px, calc(100vw - 734px));
+    max-width: min(300px, calc(100vw - 734px));
+  }
+}
+
 @media (max-width: 960px), (max-height: 540px) {
   #screen-home .home-card.pixel-window {
     padding: 12px 14px;
@@ -1079,11 +1094,11 @@
 
   #hud-party-box {
     position: fixed;
-    top: 6px;
-    left: 179px;
+    top: max(6px, env(safe-area-inset-top));
+    left: 182px;
     bottom: auto;
-    width: 154px;
-    max-width: 154px;
+    width: 150px;
+    max-width: 150px;
     max-height: 84px;
     overflow-y: auto;
     padding: 4px 6px;
@@ -1092,43 +1107,83 @@
 
   #hud-layer #hud-objective-guide {
     position: fixed;
-    top: 130px;
+    top: calc(96px + env(safe-area-inset-top, 0px));
     bottom: auto;
-    right: auto;
-    left: 6px;
-    max-width: 168px;
-    max-height: 44px;
+    right: max(6px, env(safe-area-inset-right));
+    left: auto;
+    max-width: 176px;
+    min-height: 44px;
+    max-height: 52px;
     overflow: hidden;
-    padding: 3px 6px;
+    padding: 4px 7px;
     z-index: 23;
+  }
+
+  #hud-layer #hud-dungeon-pill {
+    padding: 2px 5px;
+    gap: 2px;
+    flex-direction: row;
+    align-items: center;
+    max-height: 24px;
+    overflow: hidden;
+    line-height: 1.1;
+  }
+
+  #hud-layer #hud-dungeon-pill .dp-meta {
+    display: none;
+  }
+
+  #hud-layer .game-chat.collapsed,
+  .game-chat.collapsed {
+    top: calc(156px + env(safe-area-inset-top, 0px));
+    left: max(6px, env(safe-area-inset-left));
+    bottom: auto;
+    max-width: 170px;
+  }
+
+  #hud-layer .game-chat.collapsed .game-chat-header,
+  .game-chat.collapsed .game-chat-header {
+    padding: 0 4px 0 8px;
+    min-height: 44px;
+    height: 44px;
+  }
+
+  #hud-layer .game-chat:not(.collapsed),
+  .game-chat:not(.collapsed) {
+    top: max(46px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: auto;
+    width: min(360px, calc(100vw - 24px));
+    z-index: 60;
   }
 
   #hud-layer #hud-perf-overlay {
     position: fixed;
-    top: 180px;
-    left: 6px;
-    right: auto;
+    top: calc(154px + env(safe-area-inset-top, 0px));
+    right: max(6px, env(safe-area-inset-right));
+    left: auto;
     bottom: auto;
     max-width: 168px;
-    font-size: 9px;
+    font-size: 12px;
     line-height: 1.15;
     padding: 2px 5px;
     white-space: normal;
-    text-align: left;
+    text-align: right;
     z-index: 22;
   }
 
   #hud-layer .hud-boss-bar {
-    top: 94px;
-    left: 179px;
+    top: calc(94px + env(safe-area-inset-top, 0px));
+    left: 182px;
     transform: none;
-    width: min(280px, calc(100vw - 506px));
+    width: min(260px, calc(100vw - 506px));
     padding: 3px 6px;
   }
 
   #hud-layer .hud-boss-bar .boss-lock-tag {
     margin-top: 2px;
-    font-size: 9px;
+    font-size: 12px;
     line-height: 1.15;
     padding: 1px 4px;
     white-space: nowrap;
@@ -1147,57 +1202,57 @@
   }
 
   #hud-layer #hud-boss-name.boss-name {
-    font-size: 11px;
+    font-size: 12px;
     margin-bottom: 2px;
     gap: 4px;
   }
 
   .boss-lv-pill,
   .boss-phase-pill {
-    font-size: 10px;
+    font-size: 12px;
     padding: 0 3px;
   }
 
   #hud-layer .toast-stack,
   #hud-layer .toast-stack.boss-up {
-    top: 180px;
-    left: 179px;
+    top: calc(180px + env(safe-area-inset-top, 0px));
+    left: 182px;
     transform: none;
     align-items: flex-start;
-    max-width: min(280px, calc(100vw - 506px));
+    max-width: min(260px, calc(100vw - 506px));
   }
 
   #hud-layer #hud-tutorial-banner {
-    left: 179px;
+    left: 182px;
     transform: none;
-    top: 94px;
-    width: min(280px, calc(100vw - 506px));
+    top: calc(94px + env(safe-area-inset-top, 0px));
+    width: min(260px, calc(100vw - 506px));
     max-height: 82px;
   }
 }
 
 @media (max-width: 760px) {
   #hud-layer .hud-left-stack {
-    width: 170px;
+    width: 168px;
   }
 
   #hud-layer .hud-top-right {
-    max-width: calc(100vw - 184px);
+    max-width: calc(100vw - 182px);
   }
 
   #hud-party-box {
-    left: 179px;
-    width: 154px;
-    max-width: 154px;
+    left: 176px;
+    width: 150px;
+    max-width: 150px;
   }
 
   #hud-layer .hud-boss-bar,
   #hud-layer #hud-tutorial-banner,
   #hud-layer .toast-stack,
   #hud-layer .toast-stack.boss-up {
-    left: 179px;
-    width: 154px;
-    max-width: 154px;
+    left: 176px;
+    width: min(240px, calc(100vw - 366px));
+    max-width: min(240px, calc(100vw - 366px));
   }
 }
 
@@ -1214,7 +1269,7 @@
 /* Narrow Portrait Phones (390x844) */
 @media (max-width: 520px) and (min-height: 600px) {
   body.has-rotate-banner .mobile-rotate-banner {
-    top: 4px;
+    top: max(4px, env(safe-area-inset-top));
     left: 8px;
     right: 8px;
     transform: none;
@@ -1224,7 +1279,7 @@
   }
 
   #hud-layer .hud-left-stack {
-    width: 180px;
+    width: 178px;
     max-width: none;
   }
 
@@ -1244,39 +1299,54 @@
   }
 
   #hud-layer #hud-objective-guide {
-    top: 136px;
+    top: 172px;
     bottom: auto;
-    left: 6px;
-    right: auto;
+    right: max(6px, env(safe-area-inset-right));
+    left: auto;
     max-width: 180px;
   }
 
   body.has-rotate-banner #hud-layer #hud-objective-guide {
-    top: 192px;
+    top: 228px;
   }
 
   #hud-layer .game-chat.collapsed,
   .game-chat.collapsed {
-    top: 190px;
-    left: 6px;
-    max-width: 180px;
+    top: 176px;
+    left: max(6px, env(safe-area-inset-left));
+    max-width: 178px;
   }
 
   body.has-rotate-banner #hud-layer .game-chat.collapsed,
   body.has-rotate-banner .game-chat.collapsed {
-    top: 246px;
+    top: 232px;
   }
 
   #hud-party-box {
-    top: 250px;
-    left: 6px;
+    top: 226px;
+    left: max(6px, env(safe-area-inset-left));
     width: 180px;
     max-width: 180px;
-    max-height: 86px;
+    max-height: 96px;
   }
 
   body.has-rotate-banner #hud-party-box {
-    top: 306px;
+    top: 282px;
+  }
+
+  #hud-layer .toast-stack,
+  #hud-layer .toast-stack.boss-up {
+    left: 50%;
+    transform: translateX(-50%);
+    align-items: center;
+    max-width: calc(100vw - 24px);
+    width: auto;
+    top: 296px;
+  }
+
+  body.has-rotate-banner #hud-layer .toast-stack,
+  body.has-rotate-banner #hud-layer .toast-stack.boss-up {
+    top: 352px;
   }
 
   #hud-layer .hud-boss-bar {
@@ -1291,21 +1361,6 @@
     top: 400px;
   }
 
-  #hud-layer .toast-stack,
-  #hud-layer .toast-stack.boss-up {
-    left: 50%;
-    transform: translateX(-50%);
-    align-items: center;
-    max-width: calc(100vw - 24px);
-    width: auto;
-    top: 422px;
-  }
-
-  body.has-rotate-banner #hud-layer .toast-stack,
-  body.has-rotate-banner #hud-layer .toast-stack.boss-up {
-    top: 475px;
-  }
-
   #hud-layer .pixel-toast {
     white-space: nowrap;
     overflow: hidden;
@@ -1314,14 +1369,14 @@
   }
 
   #hud-layer #hud-perf-overlay {
-    top: 474px;
-    left: 6px;
-    right: auto;
+    top: 230px;
+    right: max(6px, env(safe-area-inset-right));
+    left: auto;
     max-width: 180px;
   }
 
   body.has-rotate-banner #hud-layer #hud-perf-overlay {
-    top: 526px;
+    top: 286px;
   }
 
   #hud-layer #hud-tutorial-banner {
@@ -1338,14 +1393,16 @@
   }
 }
 
-/* Prevent iOS Safari input auto-zoom on Home/Login inputs */
+/* Prevent iOS Safari input auto-zoom on Home/Login/Co-op/Inventory inputs */
 @media (max-width: 960px), (max-height: 540px), (pointer: coarse) {
   #home-name-input,
   #home-account-username,
   #home-account-email,
   #home-account-password,
   #home-recovery-password,
-  #home-server-select {
+  #home-server-select,
+  #inv-search-input,
+  #inv-sort-select {
     font-size: 16px !important;
   }
 }
@@ -1354,7 +1411,12 @@
 @media (max-width: 960px), (pointer: coarse) {
   [data-touch-target],
   #hud-layer .hud-mini-btn,
-  #hud-layer .tut-banner-btns button {
+  #hud-layer .tut-banner-btns button,
+  #btn-rotate-fullscreen,
+  #btn-account-login,
+  #btn-account-register,
+  #touch-btn-ptt,
+  #game-chat-collapse {
     min-width: 44px;
     min-height: 44px;
     display: inline-flex;
@@ -1363,3 +1425,13 @@
     touch-action: manipulation;
   }
 }
+
+/* Tablet / iPad touch mode clearance so #game-chat sits cleanly above #touch-joy-zone */
+@media (min-width: 961px) and (min-height: 541px) {
+  body.is-mobile-touch #hud-layer .game-chat {
+    bottom: max(258px, calc(258px + env(safe-area-inset-bottom, 0px)));
+    left: max(12px, env(safe-area-inset-left));
+    max-width: min(320px, calc(100vw - 340px));
+  }
+}
+

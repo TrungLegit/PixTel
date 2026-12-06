@@ -134,6 +134,21 @@ import {
   type GiftCodeStore,
 } from "./giftCodeService";
 import { OnboardingAuthService, handleOnboardingHttpRequest } from "./authServer";
+import {
+  DIFFICULTY_DEFS,
+  DUNGEON_DEFS,
+  canEnterTradingLobby,
+  canPartyEnterDungeon,
+  createDungeonPartyLobby,
+  getDungeonMinLevel,
+  getHighestUnlockedRunForLevel,
+  getInitialTeamLives,
+  reservePrivateDungeonInstance,
+  type DifficultyId,
+  type DungeonId,
+  type PartyMemberLevelInfo,
+  type TradingLobbyTierId,
+} from "../src/systems/dungeonRooms";
 
 interface ConnectedPeer {
   id: string;
@@ -144,6 +159,8 @@ interface ConnectedPeer {
   joiningGateway: boolean;
   lastRoomChatAt: number;
   alive: boolean;
+  reportedLevel?: number;
+  friendIds?: string[];
 }
 
 interface GatewaySession {
@@ -170,6 +187,22 @@ interface CoopRoom {
   hostId: string;
   members: Map<string, ConnectedPeer>;
   createdAt: number;
+  memberLevels: Map<string, number>;
+  friendIdsByMember: Map<string, string[]>;
+  dungeonConfig?: {
+    dungeonId: DungeonId;
+    difficulty: DifficultyId;
+    hardcore: boolean;
+  };
+  activeDungeon?: {
+    instanceId: string;
+    dungeonId: DungeonId;
+    difficulty: DifficultyId;
+    hardcore: boolean;
+    teamLivesRemaining: number;
+    status: "active" | "cleared" | "failed";
+  } | null;
+  tradingLobbyTierId?: TradingLobbyTierId;
 }
 
 export interface RunningCoopServer {
@@ -1772,7 +1805,8 @@ export function startCoopServer(
     ) {
       return;
     }
-    if (!repository || !accountVerifier) {
+    const isAdminRoute = path === "/api/admin" || path.startsWith("/api/admin/");
+    if (!repository || (!accountVerifier && !isAdminRoute)) {
       if (req.method === "POST" && path === "/api/internal/maintenance/cleanup") {
         if (!repository || !cleanupToken) {
           respond(res, 503, { error: "Endpoint dọn dữ liệu chưa được cấu hình." });
@@ -5021,6 +5055,8 @@ export function startCoopServer(
     if (!room) return;
 
     room.members.delete(peer.id);
+    room.memberLevels.delete(peer.id);
+    room.friendIdsByMember.delete(peer.id);
     if (room.members.size === 0) {
       rooms.delete(code);
       return;
@@ -5039,6 +5075,100 @@ export function startCoopServer(
         memberCount: room.members.size,
       });
     }
+  };
+
+  let serverDungeonInstanceSeq = 1;
+
+  const resolvePeerLevel = (peer: ConnectedPeer, room?: CoopRoom, explicitLevel?: number): number => {
+    const gatewayLv = peer.gateway?.player?.level;
+    const roomLv = room?.memberLevels.get(peer.id);
+    const knownLv = gatewayLv ?? roomLv ?? peer.reportedLevel;
+    if (typeof explicitLevel === "number" && Number.isFinite(explicitLevel)) {
+      const cleanExplicit = Math.max(1, Math.min(100, Math.floor(explicitLevel)));
+      // Never allow client to inflate level above authoritative gateway/room level once known
+      return typeof knownLv === "number" ? Math.min(knownLv, cleanExplicit) : cleanExplicit;
+    }
+    return typeof knownLv === "number" ? Math.max(1, Math.min(100, Math.floor(knownLv))) : 1;
+  };
+
+  const getRoomPartyMembers = (
+    room: CoopRoom,
+    explicitLevels?: Record<string, number>,
+    requester?: { id: string; level?: number }
+  ): PartyMemberLevelInfo[] => {
+    const list: PartyMemberLevelInfo[] = [];
+    for (const member of room.members.values()) {
+      const explicit =
+        requester && requester.id === member.id && typeof requester.level === "number"
+          ? requester.level
+          : explicitLevels?.[member.id];
+      list.push({
+        id: member.id,
+        name: member.name,
+        level: resolvePeerLevel(member, room, explicit),
+      });
+    }
+    return list;
+  };
+
+  const sendRoomDungeonError = (
+    wsToSend: WebSocket,
+    code: "LEVEL_TOO_LOW" | "INVALID_DUNGEON" | "NOT_HOST" | "HARDCORE_FAILED",
+    reason: string,
+    requiredLevel?: number,
+    highestUnlocked?: { dungeonId: DungeonId; difficulty: DifficultyId } | null
+  ) => {
+    sendTo(wsToSend, {
+      op: "dungeon_error",
+      code,
+      reason,
+      ...(requiredLevel !== undefined ? { requiredLevel } : {}),
+      ...(highestUnlocked !== undefined ? { highestUnlocked } : {}),
+    });
+  };
+
+  const validatePartyDungeonRequest = (
+    party: PartyMemberLevelInfo[],
+    rawDungeonId: unknown,
+    rawDifficulty: unknown
+  ) => {
+    const dungeonId =
+      typeof rawDungeonId === "string" && rawDungeonId in DUNGEON_DEFS
+        ? (rawDungeonId as DungeonId)
+        : null;
+    const difficulty =
+      typeof rawDifficulty === "string" && rawDifficulty in DIFFICULTY_DEFS
+        ? (rawDifficulty as DifficultyId)
+        : null;
+    if (!dungeonId || !difficulty) {
+      return {
+        ok: false as const,
+        code: "INVALID_DUNGEON" as const,
+        reason: "Hầm ngục hoặc độ khó không hợp lệ.",
+        requiredLevel: undefined,
+        highestUnlocked: null,
+      };
+    }
+    const check = canPartyEnterDungeon(party, dungeonId, difficulty);
+    const lowestLv = party.length > 0 ? Math.min(...party.map((m) => m.level)) : 1;
+    const highest = getHighestUnlockedRunForLevel(lowestLv);
+    if (!check.allowed) {
+      return {
+        ok: false as const,
+        code: "LEVEL_TOO_LOW" as const,
+        reason:
+          check.reason ??
+          `Yêu cầu cấp ${getDungeonMinLevel(dungeonId, difficulty)} để vào hầm ngục này (không thể nhảy cóc).`,
+        requiredLevel: getDungeonMinLevel(dungeonId, difficulty),
+        highestUnlocked: highest,
+      };
+    }
+    return {
+      ok: true as const,
+      dungeonId,
+      difficulty,
+      highestUnlocked: highest,
+    };
   };
 
   const connectedPeers = new Set<ConnectedPeer>();
@@ -5522,6 +5652,8 @@ export function startCoopServer(
           hostId: peer.id,
           members: new Map([[peer.id, peer]]),
           createdAt: Date.now(),
+          memberLevels: new Map([[peer.id, resolvePeerLevel(peer)]]),
+          friendIdsByMember: new Map(),
         };
         rooms.set(code, room);
         peer.roomCode = code;
@@ -5555,6 +5687,7 @@ export function startCoopServer(
 
         room.members.set(peer.id, peer);
         peer.roomCode = code;
+        room.memberLevels.set(peer.id, resolvePeerLevel(peer, room));
 
         sendTo(ws, {
           op: "room_ready",
@@ -5583,12 +5716,321 @@ export function startCoopServer(
         return;
       }
 
+      if (msg.op === "friend_sync") {
+        const cleanFriends = Array.isArray(msg.friendIds)
+          ? Array.from(
+              new Set(
+                msg.friendIds
+                  .filter((id): id is string => typeof id === "string" && id.trim().length > 0 && id !== peer.id)
+                  .map((id) => id.trim().slice(0, 96))
+              )
+            ).slice(0, 50)
+          : [];
+        peer.friendIds = cleanFriends;
+        if (peer.roomCode) {
+          rooms.get(peer.roomCode)?.friendIdsByMember.set(peer.id, cleanFriends);
+        }
+        sendTo(ws, { op: "friend_sync_ack", friendIds: cleanFriends });
+        return;
+      }
+
+      if (msg.op === "trading_lobby_enter") {
+        const room = peer.roomCode ? rooms.get(peer.roomCode) : undefined;
+        const lv = resolvePeerLevel(peer, room, msg.playerLevel);
+        const check = canEnterTradingLobby(lv, msg.tierId);
+        if (!check.allowed || !check.tier) {
+          const minLv = check.tier?.minLevel ?? 1;
+          sendTo(ws, {
+            op: "trading_lobby_ack",
+            ok: false,
+            tierId: msg.tierId,
+            minLevel: minLv,
+            reason: check.reason ?? `Sảnh Giao Dịch yêu cầu Cấp ${minLv}.`,
+          });
+          sendRoomDungeonError(
+            ws,
+            "LEVEL_TOO_LOW",
+            check.reason ?? `Sảnh Giao Dịch yêu cầu Cấp ${minLv}.`,
+            minLv,
+            getHighestUnlockedRunForLevel(lv)
+          );
+          return;
+        }
+        const instanceId = `trd_${check.tier.id}_${++serverDungeonInstanceSeq}`;
+        if (room) room.tradingLobbyTierId = check.tier.id;
+        sendTo(ws, {
+          op: "trading_lobby_ack",
+          ok: true,
+          tierId: check.tier.id,
+          minLevel: check.tier.minLevel,
+          instanceId,
+        });
+        return;
+      }
+
+      if (msg.op === "dungeon_config") {
+        if (!peer.roomCode) {
+          const lv = resolvePeerLevel(peer, undefined, msg.playerLevel);
+          const v = validatePartyDungeonRequest(
+            [{ id: peer.id, name: peer.name, level: lv }],
+            msg.dungeonId,
+            msg.difficulty
+          );
+          if (!v.ok) {
+            sendRoomDungeonError(ws, v.code, v.reason, v.requiredLevel, v.highestUnlocked);
+            return;
+          }
+          sendTo(ws, {
+            op: "dungeon_config_sync",
+            roomCode: "SOLO",
+            dungeonId: v.dungeonId,
+            difficulty: v.difficulty,
+            hardcore: Boolean(msg.hardcore),
+            highestUnlocked: v.highestUnlocked,
+          });
+          return;
+        }
+        const room = rooms.get(peer.roomCode);
+        if (!room) return;
+        if (peer.id !== room.hostId) {
+          sendRoomDungeonError(ws, "NOT_HOST", "Chỉ Chủ phòng mới được cấu hình hầm ngục.");
+          return;
+        }
+        const party = getRoomPartyMembers(room, undefined, { id: peer.id, level: msg.playerLevel });
+        const v = validatePartyDungeonRequest(party, msg.dungeonId, msg.difficulty);
+        if (!v.ok) {
+          sendRoomDungeonError(ws, v.code, v.reason, v.requiredLevel, v.highestUnlocked);
+          return;
+        }
+        room.dungeonConfig = {
+          dungeonId: v.dungeonId,
+          difficulty: v.difficulty,
+          hardcore: Boolean(msg.hardcore),
+        };
+        for (const member of room.members.values()) {
+          sendTo(member.ws, {
+            op: "dungeon_config_sync",
+            roomCode: room.code,
+            dungeonId: v.dungeonId,
+            difficulty: v.difficulty,
+            hardcore: room.dungeonConfig.hardcore,
+            highestUnlocked: v.highestUnlocked,
+          });
+        }
+        return;
+      }
+
+      if (msg.op === "dungeon_start") {
+        const room = peer.roomCode ? rooms.get(peer.roomCode) : undefined;
+        if (room && peer.id !== room.hostId) {
+          sendRoomDungeonError(ws, "NOT_HOST", "Chỉ Chủ phòng mới có thể khởi động hầm ngục.");
+          return;
+        }
+        const party = room
+          ? getRoomPartyMembers(room, undefined, { id: peer.id, level: msg.playerLevel })
+          : [{ id: peer.id, name: peer.name, level: resolvePeerLevel(peer, undefined, msg.playerLevel) }];
+        const v = validatePartyDungeonRequest(party, msg.dungeonId, msg.difficulty);
+        if (!v.ok) {
+          sendTo(ws, {
+            op: "dungeon_start_ack",
+            ok: false,
+            dungeonId: msg.dungeonId,
+            difficulty: msg.difficulty,
+            hardcore: Boolean(msg.hardcore),
+            reason: v.reason,
+            highestUnlocked: v.highestUnlocked,
+          });
+          sendRoomDungeonError(ws, v.code, v.reason, v.requiredLevel, v.highestUnlocked);
+          return;
+        }
+        const lobby = createDungeonPartyLobby({
+          hostId: peer.id,
+          hostName: peer.name,
+          hostLevel: resolvePeerLevel(peer, room, msg.playerLevel),
+          hostClassId: peer.gateway?.player?.classId ?? "prism_knight",
+          dungeonId: v.dungeonId,
+          difficulty: v.difficulty,
+          hardcore: Boolean(msg.hardcore),
+          members: party.map((m) => ({
+            id: m.id,
+            name: m.name ?? m.id,
+            level: m.level,
+            classId: "prism_knight",
+            ready: true,
+            isHost: m.id === peer.id,
+          })),
+        });
+        const reserved = reservePrivateDungeonInstance(lobby, room?.code ?? peer.id);
+        const activeInstance = {
+          instanceId: `${reserved.instanceId}_${++serverDungeonInstanceSeq}`,
+          dungeonId: v.dungeonId,
+          difficulty: v.difficulty,
+          hardcore: Boolean(msg.hardcore),
+          teamLivesRemaining: getInitialTeamLives(Boolean(msg.hardcore)),
+          status: "active" as const,
+        };
+        if (room) {
+          room.activeDungeon = activeInstance;
+        }
+        const targets = room ? Array.from(room.members.values()) : [peer];
+        for (const member of targets) {
+          sendTo(member.ws, {
+            op: "dungeon_start_ack",
+            ok: true,
+            instanceId: activeInstance.instanceId,
+            dungeonId: activeInstance.dungeonId,
+            difficulty: activeInstance.difficulty,
+            hardcore: activeInstance.hardcore,
+            highestUnlocked: v.highestUnlocked,
+          });
+        }
+        return;
+      }
+
+      if (msg.op === "dungeon_member_death") {
+        const room = peer.roomCode ? rooms.get(peer.roomCode) : undefined;
+        const active = room?.activeDungeon;
+        if (!room || !active || active.instanceId !== msg.instanceId || active.status !== "active") {
+          return;
+        }
+        active.teamLivesRemaining = Math.max(0, active.teamLivesRemaining - 1);
+        if (active.hardcore || active.teamLivesRemaining <= 0) {
+          active.teamLivesRemaining = 0;
+          active.status = "failed";
+          for (const member of room.members.values()) {
+            sendRoomDungeonError(
+              member.ws,
+              "HARDCORE_FAILED",
+              active.hardcore
+                ? `Hardcore Thất Bại: ${peer.name} đã tử nạn (1 mạng duy nhất cho cả đội)!`
+                : "Đội đã hết mạng trong Hầm Ngục!"
+            );
+          }
+        }
+        return;
+      }
+
       if (msg.op === "relay") {
         if (!peer.roomCode) return;
         const room = rooms.get(peer.roomCode);
         if (!room || !isRecord(msg.packet) || typeof msg.packet.type !== "string") return;
 
         let packet = sanitizeRelayedCoopPacket(msg.packet);
+        if (packet.type === "player_state" && isRecord(packet.player)) {
+          const reported = boundedNumber(packet.player.level, 1, 1, 100);
+          peer.reportedLevel = Math.round(reported);
+          room.memberLevels.set(peer.id, peer.reportedLevel);
+        } else if (packet.type === "hello" && isRecord(packet.player)) {
+          const reported = boundedNumber(packet.player.level, 1, 1, 100);
+          peer.reportedLevel = Math.round(reported);
+          room.memberLevels.set(peer.id, peer.reportedLevel);
+        } else if (packet.type === "friend_sync") {
+          const cleanFriends = Array.isArray(packet.friendIds)
+            ? Array.from(
+                new Set(
+                  packet.friendIds
+                    .filter((id): id is string => typeof id === "string" && id.trim().length > 0 && id !== peer.id)
+                    .map((id) => id.trim().slice(0, 96))
+                )
+              ).slice(0, 50)
+            : [];
+          peer.friendIds = cleanFriends;
+          room.friendIdsByMember.set(peer.id, cleanFriends);
+          packet = { type: "friend_sync", playerId: peer.id, friendIds: cleanFriends };
+        } else if (packet.type === "trading_lobby_tier") {
+          const lv = resolvePeerLevel(peer, room);
+          const check = canEnterTradingLobby(lv, packet.tierId);
+          if (!check.allowed || !check.tier) {
+            const minLv = check.tier?.minLevel ?? 1;
+            sendTo(ws, {
+              op: "trading_lobby_ack",
+              ok: false,
+              tierId: packet.tierId,
+              minLevel: minLv,
+              reason: check.reason ?? `Sảnh Giao Dịch yêu cầu Cấp ${minLv}.`,
+            });
+            sendRoomDungeonError(
+              ws,
+              "LEVEL_TOO_LOW",
+              check.reason ?? `Sảnh Giao Dịch yêu cầu Cấp ${minLv}.`,
+              minLv,
+              getHighestUnlockedRunForLevel(lv)
+            );
+            return;
+          }
+          const instanceId = packet.instanceId || `trd_${check.tier.id}_${++serverDungeonInstanceSeq}`;
+          room.tradingLobbyTierId = check.tier.id;
+          packet = {
+            ...packet,
+            playerId: peer.id,
+            minLevel: check.tier.minLevel,
+            instanceId,
+            ok: true,
+          };
+        } else if (packet.type === "dungeon_config" || packet.type === "dungeon_start") {
+          if (peer.id !== room.hostId) {
+            sendRoomDungeonError(ws, "NOT_HOST", "Chỉ Chủ phòng mới được điều khiển hầm ngục.");
+            return;
+          }
+          const explicitLevels =
+            packet.type === "dungeon_config" && isRecord(packet.partyLevels)
+              ? (packet.partyLevels as Record<string, number>)
+              : undefined;
+          const party = getRoomPartyMembers(room, explicitLevels);
+          const v = validatePartyDungeonRequest(party, packet.dungeonId, packet.difficulty);
+          if (!v.ok) {
+            sendRoomDungeonError(ws, v.code, v.reason, v.requiredLevel, v.highestUnlocked);
+            return;
+          }
+          if (packet.type === "dungeon_config") {
+            room.dungeonConfig = {
+              dungeonId: v.dungeonId,
+              difficulty: v.difficulty,
+              hardcore: Boolean(packet.hardcore),
+            };
+            packet = {
+              ...packet,
+              highestUnlocked: v.highestUnlocked,
+            };
+          } else {
+            const lobby = createDungeonPartyLobby({
+              hostId: peer.id,
+              hostName: peer.name,
+              hostLevel: resolvePeerLevel(peer, room),
+              hostClassId: peer.gateway?.player?.classId ?? "prism_knight",
+              dungeonId: v.dungeonId,
+              difficulty: v.difficulty,
+              hardcore: Boolean(packet.hardcore),
+              members: party.map((m) => ({
+                id: m.id,
+                name: m.name ?? m.id,
+                level: m.level,
+                classId: "prism_knight",
+                ready: true,
+                isHost: m.id === peer.id,
+              })),
+            });
+            const reserved = reservePrivateDungeonInstance(lobby, room.code);
+            const instanceId = `${reserved.instanceId}_${++serverDungeonInstanceSeq}`;
+            room.activeDungeon = {
+              instanceId,
+              dungeonId: v.dungeonId,
+              difficulty: v.difficulty,
+              hardcore: Boolean(packet.hardcore),
+              teamLivesRemaining: getInitialTeamLives(Boolean(packet.hardcore)),
+              status: "active",
+            };
+            packet = {
+              ...packet,
+              instanceId,
+              state: {
+                ...packet.state,
+                privateInstanceId: instanceId,
+              },
+            };
+          }
+        }
+
         if (msg.packet.type === "chat_message") {
           const now = Date.now();
           if (now - peer.lastRoomChatAt < CHAT_RATE_LIMIT_MS) {

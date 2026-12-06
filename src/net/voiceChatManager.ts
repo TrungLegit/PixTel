@@ -22,6 +22,12 @@ const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun1.l.google.com:19302" },
 ];
 
+/** Deterministic strict-order offer tie-breaker so exactly one peer in every pair initiates. */
+export function shouldInitiateVoiceOffer(localId: string, peerId: string): boolean {
+  if (!localId || !peerId || localId === peerId) return false;
+  return localId < peerId;
+}
+
 /**
  * Transport-agnostic WebRTC Voice Chat Manager for 2-4 Player Co-op Rooms.
  * Uses `CoopClient` (`voice_signal` + `voice_state`) for signaling, working identically
@@ -36,6 +42,7 @@ export class VoiceChatManager {
   pttHeld = false;
   speaking = false;
   statusNote = "Chưa vào kênh thoại";
+  lastMicError: "none" | "permission_denied" | "not_found" | "unavailable" = "none";
 
   private readonly coop: CoopClient;
   private readonly cb: VoiceChatCallbacks;
@@ -88,6 +95,7 @@ export class VoiceChatManager {
     }
 
     this.listenOnly = false;
+    this.lastMicError = "none";
     if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
       try {
         this.localStream = await navigator.mediaDevices.getUserMedia({
@@ -98,12 +106,21 @@ export class VoiceChatManager {
           },
           video: false,
         });
-      } catch {
+      } catch (err) {
         this.localStream = null;
         this.listenOnly = true;
+        const errName = err && typeof err === "object" && "name" in err ? String((err as { name: unknown }).name) : "";
+        if (errName === "NotAllowedError" || errName === "PermissionDeniedError" || errName === "SecurityError") {
+          this.lastMicError = "permission_denied";
+        } else if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+          this.lastMicError = "not_found";
+        } else {
+          this.lastMicError = "unavailable";
+        }
       }
     } else {
       this.listenOnly = true;
+      this.lastMicError = "unavailable";
     }
 
     this.joined = true;
@@ -112,18 +129,31 @@ export class VoiceChatManager {
     this._syncLocalTrackEnabled();
     this._startVoiceActivityDetector();
 
-    this.statusNote = this.listenOnly
-      ? "🎧 Đang nghe Voice Chat (không có quyền Mic — chế độ Nghe)"
-      : this.pushToTalk
+    if (this.listenOnly) {
+      this.statusNote =
+        this.lastMicError === "permission_denied"
+          ? "⚠ Quyền Micro bị từ chối — đang ở chế độ Nghe (Listen-Only). Hãy bật quyền Microphone cho trang web."
+          : this.lastMicError === "not_found"
+            ? "🎧 Không tìm thấy Micro — đang ở chế độ Nghe (Listen-Only)"
+            : "🎧 Đang nghe Voice Chat (không có quyền Mic — chế độ Nghe)";
+    } else {
+      this.statusNote = this.pushToTalk
         ? "🎙 Đã vào Voice Chat · Giữ [Z] để nói"
         : "🎙 Đã kết nối Voice Chat Tổ Đội";
-    this.cb.onStatusToast?.(this.statusNote, "info");
+    }
+    this.cb.onStatusToast?.(
+      this.statusNote,
+      this.lastMicError === "permission_denied" ? "warn" : "info"
+    );
     this.broadcastLocalVoiceState();
 
+    // Only initiate WebRTC connections to peers who have ALREADY joined voice!
+    // Unjoined peers will broadcast `voice_state { joined: true }` when they join,
+    // preventing premature stale offers and deadlocks (BUG-V41-02).
     for (const pid of knownPeerIds) {
       if (pid && pid !== this.coop.localId) {
         const ps = this.peerStates.get(pid);
-        if (!ps || ps.joined) {
+        if (ps?.joined) {
           void this._ensurePeerConnection(pid, this._shouldInitiateOffer(pid));
         }
       }
@@ -282,8 +312,19 @@ export class VoiceChatManager {
 
     if (!pkt.joined) {
       this._closePeer(pkt.playerId);
-    } else if (this.joined && !this.pcs.has(pkt.playerId)) {
-      void this._ensurePeerConnection(pkt.playerId, this._shouldInitiateOffer(pkt.playerId));
+    } else if (this.joined) {
+      if (!prev.joined) {
+        // Ensure a late-joining peer or peer who joined room afterward receives our voice_state
+        this.broadcastLocalVoiceState();
+      }
+      const shouldInitiate = this._shouldInitiateOffer(pkt.playerId);
+      const existingPc = this.pcs.get(pkt.playerId);
+      if (!existingPc) {
+        void this._ensurePeerConnection(pkt.playerId, shouldInitiate);
+      } else if (shouldInitiate && (!prev.joined || existingPc.connectionState !== "connected")) {
+        this._closePeer(pkt.playerId);
+        void this._ensurePeerConnection(pkt.playerId, true);
+      }
     }
     this.cb.onStateChange();
   }
@@ -299,6 +340,18 @@ export class VoiceChatManager {
 
     const sig = pkt.signal;
     if (sig.kind === "offer" && sig.sdp) {
+      const existing = this.pcs.get(peerId);
+      if (existing && existing.signalingState !== "stable") {
+        // Perfect negotiation tie-breaker: impolite (smaller ID) ignores glare offer; polite rolls back.
+        if (this._shouldInitiateOffer(peerId)) {
+          return;
+        }
+        try {
+          await existing.setLocalDescription({ type: "rollback" } as RTCSessionDescriptionInit);
+        } catch {
+          this._closePeer(peerId);
+        }
+      }
       const pc = await this._ensurePeerConnection(peerId, false);
       if (!pc) return;
       try {
@@ -360,7 +413,7 @@ export class VoiceChatManager {
   }
 
   private _shouldInitiateOffer(peerId: string): boolean {
-    return this.coop.localId.localeCompare(peerId) < 0;
+    return shouldInitiateVoiceOffer(this.coop.localId, peerId);
   }
 
   private async _ensurePeerConnection(
