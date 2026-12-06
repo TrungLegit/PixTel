@@ -40,7 +40,7 @@ export interface AccountAuthClient {
     password: string;
   }): Promise<{ data: { session: Session | null }; error: { message: string } | null }>;
   signInWithOAuth?(params: {
-    provider: "gitlab";
+    provider: "github" | "gitlab";
     options?: { redirectTo?: string };
   }): Promise<{ error: { message: string } | null }>;
   signOut(options?: { scope?: "local" | "global" | "others" }): Promise<{ error: { message: string } | null }>;
@@ -456,7 +456,7 @@ export class AccountClient {
     throw backendErr ? this.wrapRequestError(backendErr) : new Error("Không thể kết nối máy chủ tài khoản.");
   }
 
-  async isSupabaseOAuthProviderEnabled(): Promise<boolean> {
+  async isSupabaseOAuthProviderEnabled(provider: "github" | "gitlab" = "gitlab"): Promise<boolean> {
     if (!this.isConfigured || !SUPABASE_URL || !SUPABASE_ANON_KEY) return false;
     try {
       const res = await fetch(`${SUPABASE_URL.replace(/\/+$/, "")}/auth/v1/settings`, {
@@ -466,34 +466,39 @@ export class AccountClient {
       });
       if (!res.ok) return false;
       const payload = (await res.json().catch(() => null)) as
-        | { external?: { gitlab?: boolean } }
+        | { external?: { github?: boolean; gitlab?: boolean } }
         | null;
-      return payload?.external?.gitlab === true;
+      return payload?.external?.[provider] === true;
     } catch {
       return false;
     }
   }
 
-  async loginWithGitLab(redirectTo?: string): Promise<void> {
+  async loginWithOAuth(provider: "github" | "gitlab", redirectTo?: string): Promise<void> {
     if (!this.options.authClient) {
-      const enabled = await this.isSupabaseOAuthProviderEnabled();
+      const enabled = await this.isSupabaseOAuthProviderEnabled(provider);
       if (!enabled) {
+        const label = provider === "github" ? "GitHub" : "GitLab";
         throw new Error(
-          "Chưa bật GitLab OAuth Provider trên Supabase (Authentication → Providers → GitLab đang TẮT) và chưa cấu hình máy chủ Backend OAuth2 (VITE_API_URL + ADMIN_OAUTH_CLIENT_ID)."
+          `Chưa bật ${label} OAuth Provider trên Supabase (Authentication → Providers → ${label} đang TẮT) và chưa cấu hình máy chủ Backend OAuth2.`
         );
       }
     }
     const auth = this.getAuth();
     if (!auth.signInWithOAuth) {
-      throw new Error("Đăng nhập GitLab OAuth không khả dụng trên cấu hình này.");
+      throw new Error(`Đăng nhập ${provider === "github" ? "GitHub" : "GitLab"} OAuth không khả dụng trên cấu hình này.`);
     }
     const { error } = await auth.signInWithOAuth({
-      provider: "gitlab",
+      provider,
       options: {
         redirectTo: redirectTo ?? resolveAuthRedirectUrl(this.options.locationHref),
       },
     });
     if (error) throw new Error(this.formatAuthError(error.message));
+  }
+
+  async loginWithGitLab(redirectTo?: string): Promise<void> {
+    return this.loginWithOAuth("gitlab", redirectTo);
   }
 
   async requestPasswordReset(identifier: string): Promise<void> {

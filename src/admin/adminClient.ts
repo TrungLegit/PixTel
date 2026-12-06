@@ -1,7 +1,7 @@
 import {
-  getDedicatedServerApiBase,
+  getApiBase,
   getRuntimeApiOverride,
-  hasDedicatedServerApi,
+  hasBackendApi,
   setRuntimeApiOverride,
 } from "../config/api";
 import { AccountApiError, type AccountClient } from "../net/accountClient";
@@ -33,11 +33,11 @@ export class AdminApiClient {
   constructor(private readonly account: AccountClient) {}
 
   hasBackendServer(): boolean {
-    return hasDedicatedServerApi();
+    return hasBackendApi();
   }
 
   getBackendUrl(): string {
-    return getDedicatedServerApiBase();
+    return getApiBase();
   }
 
   getBackendOverride(): string {
@@ -82,24 +82,24 @@ export class AdminApiClient {
 
   getOAuthStartUrl(): string {
     const redirect = `${window.location.origin}${window.location.pathname}`;
-    const url = new URL(`${getDedicatedServerApiBase()}/api/admin/auth/oauth/start`, window.location.href);
+    const url = new URL(`${getApiBase()}/api/admin/auth/oauth/start`, window.location.href);
     url.searchParams.set("redirect", redirect);
     return url.toString();
   }
 
   async getAuthProviders(): Promise<AdminAuthProvidersResponse> {
-    if (!hasDedicatedServerApi()) {
+    if (!hasBackendApi()) {
       return {
         adminOAuthEnabled: false,
-        oauthProvider: "gitlab",
-        oauthProviderLabel: "GitLab OAuth",
-        supabaseOAuthEnabled: this.account.isConfigured,
+        oauthProvider: "github",
+        oauthProviderLabel: "GitHub OAuth",
+        supabaseOAuthEnabled: false,
         approvedSuperAdminCount: 3,
         backendReachable: false,
       };
     }
     try {
-      const res = await fetch(new URL(`${getDedicatedServerApiBase()}/api/admin/auth/providers`, window.location.href), {
+      const res = await fetch(new URL(`${getApiBase()}/api/admin/auth/providers`, window.location.href), {
         cache: "no-store",
         signal: AbortSignal.timeout(10_000),
       });
@@ -107,9 +107,9 @@ export class AdminApiClient {
       if (!res.ok || !payload || typeof payload.approvedSuperAdminCount !== "number") {
         return {
           adminOAuthEnabled: false,
-          oauthProvider: "gitlab",
-          oauthProviderLabel: "GitLab OAuth",
-          supabaseOAuthEnabled: this.account.isConfigured,
+          oauthProvider: "github",
+          oauthProviderLabel: "GitHub OAuth",
+          supabaseOAuthEnabled: false,
           approvedSuperAdminCount: 3,
           backendReachable: false,
         };
@@ -118,9 +118,9 @@ export class AdminApiClient {
     } catch {
       return {
         adminOAuthEnabled: false,
-        oauthProvider: "gitlab",
-        oauthProviderLabel: "GitLab OAuth",
-        supabaseOAuthEnabled: this.account.isConfigured,
+        oauthProvider: "github",
+        oauthProviderLabel: "GitHub OAuth",
+        supabaseOAuthEnabled: false,
         approvedSuperAdminCount: 3,
         backendReachable: false,
       };
@@ -293,7 +293,7 @@ export class AdminApiClient {
   }
 
   private async publicPost<T>(path: string, body: unknown): Promise<T> {
-    const response = await fetch(new URL(`${getDedicatedServerApiBase()}${path}`, window.location.href), {
+    const response = await fetch(new URL(`${getApiBase()}${path}`, window.location.href), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -316,10 +316,10 @@ export class AdminApiClient {
     path: string,
     options: { method?: string; body?: string; idempotencyKey?: string } = {}
   ): Promise<T> {
-    if (!hasDedicatedServerApi()) {
+    if (!hasBackendApi()) {
       throw new AccountApiError(
         503,
-        "Chưa cấu hình URL máy chủ Backend (VITE_API_URL). Hãy triển khai server lên Render hoặc nhập URL máy chủ Backend ở màn hình đăng nhập Admin."
+        "Chưa kết nối được API quản trị (PixTel Cloud API). Kiểm tra kết nối mạng hoặc cấu hình URL Backend tùy chỉnh."
       );
     }
     const adminToken = this.readAdminSessionToken();
@@ -331,7 +331,7 @@ export class AdminApiClient {
     if (options.body) headers.set("Content-Type", "application/json");
     if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
 
-    const response = await fetch(new URL(`${getDedicatedServerApiBase()}${path}`, window.location.href), {
+    const response = await fetch(new URL(`${getApiBase()}${path}`, window.location.href), {
       method: options.method ?? "GET",
       headers,
       body: options.body,

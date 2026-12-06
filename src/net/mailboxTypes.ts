@@ -192,7 +192,7 @@ export interface AdminSessionInfo {
   current?: boolean;
 }
 
-export type AdminOAuthProviderKind = "gitlab" | "forgejo";
+export type AdminOAuthProviderKind = "github" | "gitlab" | "forgejo";
 
 export interface AdminAuthProvidersResponse {
   adminOAuthEnabled: boolean;

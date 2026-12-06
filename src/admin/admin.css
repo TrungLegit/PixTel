@@ -477,6 +477,67 @@ tbody tr:hover {
   margin-bottom: 10px;
 }
 
+.input-pass-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-pass-wrap .input {
+  width: 100%;
+  padding-right: 40px;
+}
+
+.pass-eye-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.pass-eye-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.auth-row-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: -2px 0 12px;
+}
+
+.link-btn {
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  color: #7ea8ff;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.link-btn:hover {
+  color: #a9c7ff;
+  text-decoration: underline;
+}
+
+.auth-note {
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
+  margin-top: 10px;
+}
+
 /* Drawer */
 .drawer-backdrop {
   position: fixed;

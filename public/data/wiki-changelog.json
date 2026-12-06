@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-06",
-  "latestVersion": "PIXTEL v4.3.3",
-  "totalEntries": 119,
+  "latestVersion": "PIXTEL v4.3.4",
+  "totalEntries": 120,
   "versions": [
     {
       "versionGroup": "v4.3",
-      "count": 5,
+      "count": 6,
       "latestDate": "2026-12-06"
     },
     {
@@ -112,6 +112,62 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-06-sua-cong-dang-nhap-gamemaster-admin-admin-tr",
+      "rawTimestamp": "2026-12-06 17:42",
+      "date": "2026-12-06",
+      "time": "17:42",
+      "timezone": "UTC+7",
+      "author": "Antigravity",
+      "title": "Sửa Cổng Đăng Nhập GameMaster Admin (`/admin`) Trực Tiếp Trên Cloud (`pixtel-api` v8 · 201 Vật Phẩm)",
+      "commitOrBranch": "`main` (nối tiếp `6ade84e`, đồng bộ GitHub Pages + Cloudflare Pages `pixtel.pages.dev`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.3.4` — Cloud-Native GameMaster Admin Auth & Operations",
+      "version": "PIXTEL v4.3.4",
+      "versionGroup": "v4.3",
+      "highlights": [
+        "**Bootstrap quyền Super Admin trên Postgres (`supabase/migrations/20261206101500_bootstrap_super_admin_user_roles.sql`):** Tạo và áp dụng migration gán `super_admin` trong `public.user_roles` cho `trunglegit`, `lukhachyaros`, `chu0n6` và `chu0n6-iot` (đã xác nhận `TrungLegit`, `lukhachyaros`, `chu0n6` đều có `role = 'super_admin'`).",
+        "**Edge Function `/api/admin/*` (`supabase/functions/pixtel-api/adminRoutes.ts`, `itemCatalog.ts`, `index.ts`):** Triển khai `pixtel-api` v8 (`ACTIVE`, `verify_jwt: false`) hỗ trợ đầy đủ `GET /api/admin/auth/providers`, luồng HMAC OAuth2 (`github`/`gitlab`/`forgejo`), xác thực Bearer `pxadm_*` hoặc Supabase JWT kèm đối chiếu `user_roles`/`super_admin_identities`, và toàn bộ dashboard endpoints (`/api/admin/me`, `/sessions`, `/overview`, `/players`, `/players/:id`, `/ban`, `/unban`, `/mute`, `/role`, `/items` đủ **201** vật phẩm gồm 16 vũ khí mở rộng mới từ `6ade84e`, `/items/:id/holders`, `PATCH /items/:id`, `/rewards/send`, `/rewards/history`, `/audit-logs`, `/monitoring/anomalies`).",
+        "**Chuyển `AdminApiClient` sang Cloud API mặc định (`src/admin/adminClient.ts`, `src/net/mailboxTypes.ts`, `src/net/accountClient.ts`):** Thay `hasDedicatedServerApi` / `getDedicatedServerApiBase` (`VITE_API_URL`) bằng `hasBackendApi` / `getApiBase` trỏ `pixtel-api`, bổ sung `\"github\"` vào `AdminOAuthProviderKind`, mở rộng `AccountClient` hỗ trợ OAuth `github | gitlab` nhưng vẫn giữ tương thích `loginWithGitLab()` và test `server/superAdminAuth.ts`.",
+        "**Làm mới màn hình đăng nhập Admin & Routing (`src/admin/main.ts`, `src/admin/admin.css`, `public/_worker.js`):** Hiển thị trạng thái `● CLOUD ONLINE`, gỡ thông báo lỗi đỏ `VITE_API_URL`, đưa form đăng nhập **Tên tài khoản hoặc Email + Mật khẩu** lên làm luồng chính kèm nút hiện/ẩn mật khẩu (`👁`) và đầy đủ luồng **Quên mật khẩu? / Đặt lại mật khẩu mới** (`requestPasswordReset`, `completePasswordReset`), đưa OAuth & URL Backend tùy chỉnh vào mục `Tùy chọn nâng cao`, và bổ sung map `/admin` → `/admin.html` trong `public/_worker.js`."
+      ],
+      "bullets": [
+        {
+          "text": "**Bootstrap quyền Super Admin trên Postgres (`supabase/migrations/20261206101500_bootstrap_super_admin_user_roles.sql`):** Tạo và áp dụng migration gán `super_admin` trong `public.user_roles` cho `trunglegit`, `lukhachyaros`, `chu0n6` và `chu0n6-iot` (đã xác nhận `TrungLegit`, `lukhachyaros`, `chu0n6` đều có `role = 'super_admin'`).",
+          "depth": 0
+        },
+        {
+          "text": "**Edge Function `/api/admin/*` (`supabase/functions/pixtel-api/adminRoutes.ts`, `itemCatalog.ts`, `index.ts`):** Triển khai `pixtel-api` v8 (`ACTIVE`, `verify_jwt: false`) hỗ trợ đầy đủ `GET /api/admin/auth/providers`, luồng HMAC OAuth2 (`github`/`gitlab`/`forgejo`), xác thực Bearer `pxadm_*` hoặc Supabase JWT kèm đối chiếu `user_roles`/`super_admin_identities`, và toàn bộ dashboard endpoints (`/api/admin/me`, `/sessions`, `/overview`, `/players`, `/players/:id`, `/ban`, `/unban`, `/mute`, `/role`, `/items` đủ **201** vật phẩm gồm 16 vũ khí mở rộng mới từ `6ade84e`, `/items/:id/holders`, `PATCH /items/:id`, `/rewards/send`, `/rewards/history`, `/audit-logs`, `/monitoring/anomalies`).",
+          "depth": 0
+        },
+        {
+          "text": "**Chuyển `AdminApiClient` sang Cloud API mặc định (`src/admin/adminClient.ts`, `src/net/mailboxTypes.ts`, `src/net/accountClient.ts`):** Thay `hasDedicatedServerApi` / `getDedicatedServerApiBase` (`VITE_API_URL`) bằng `hasBackendApi` / `getApiBase` trỏ `pixtel-api`, bổ sung `\"github\"` vào `AdminOAuthProviderKind`, mở rộng `AccountClient` hỗ trợ OAuth `github | gitlab` nhưng vẫn giữ tương thích `loginWithGitLab()` và test `server/superAdminAuth.ts`.",
+          "depth": 0
+        },
+        {
+          "text": "**Làm mới màn hình đăng nhập Admin & Routing (`src/admin/main.ts`, `src/admin/admin.css`, `public/_worker.js`):** Hiển thị trạng thái `● CLOUD ONLINE`, gỡ thông báo lỗi đỏ `VITE_API_URL`, đưa form đăng nhập **Tên tài khoản hoặc Email + Mật khẩu** lên làm luồng chính kèm nút hiện/ẩn mật khẩu (`👁`) và đầy đủ luồng **Quên mật khẩu? / Đặt lại mật khẩu mới** (`requestPasswordReset`, `completePasswordReset`), đưa OAuth & URL Backend tùy chỉnh vào mục `Tùy chọn nâng cao`, và bổ sung map `/admin` → `/admin.html` trong `public/_worker.js`.",
+          "depth": 0
+        }
+      ],
+      "files": [
+        "supabase/migrations/20261206101500_bootstrap_super_admin_user_roles.sql",
+        "supabase/functions/pixtel-api/adminRoutes.ts",
+        "supabase/functions/pixtel-api/itemCatalog.ts",
+        "supabase/functions/pixtel-api/index.ts",
+        "src/net/mailboxTypes.ts",
+        "src/net/accountClient.ts",
+        "src/admin/adminClient.ts",
+        "src/admin/main.ts",
+        "src/admin/admin.css",
+        "public/_worker.js",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`supabase/migrations/20261206101500_bootstrap_super_admin_user_roles.sql`, `supabase/functions/pixtel-api/adminRoutes.ts`, `supabase/functions/pixtel-api/itemCatalog.ts`, `supabase/functions/pixtel-api/index.ts`, `src/net/mailboxTypes.ts`, `src/net/accountClient.ts`, `src/admin/adminClient.ts`, `src/admin/main.ts`, `src/admin/admin.css`, `public/_worker.js`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "Kiểm tra `pixtel-api` v8 (`GET /api/admin/auth/providers` → HTTP `200`, `approvedSuperAdminCount: 3`), `build:wiki` (`201` items), `brain sync/compact/lint/digest`, `check-secrets --strict`, `typecheck`, `npm test` (tất cả feature suites trên nền `6ade84e`), `build:server`, deploy Cloudflare Pages và Playwright live `/admin`.",
+      "handoff": "Muốn bật thêm nút `Đăng nhập Super Admin (GitHub/GitLab OAuth)` mà không cần gõ mật khẩu, cần cấu hình cặp secret `ADMIN_OAUTH_CLIENT_ID` & `ADMIN_OAUTH_CLIENT_SECRET` trên Supabase Edge Functions (và/hoặc bật Provider trong Supabase Auth). Hiện tại các Admin (`TrungLegit`, `lukhachyaros`, `chu0n6`) đăng nhập trực tiếp bằng Tên tài khoản hoặc Email + mật khẩu (hoặc `Quên mật khẩu?`).",
+      "nextSteps": ""
+    },
     {
       "id": "2026-12-06-pixtel-v4-3-3-hop-nhat-v4-3-2-v4-3-3-pixtel-",
       "rawTimestamp": "2026-12-06 02:02",

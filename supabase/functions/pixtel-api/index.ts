@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { handleAuthenticatedLiveRoutes, handlePublicLiveRoutes } from "./liveRoutes.ts";
+import { handleAdminRoutes, handlePublicAdminRoutes } from "./adminRoutes.ts";
 
 const DEFAULT_ORIGINS = [
   "https://pixtel.pages.dev",
@@ -311,6 +312,9 @@ Deno.serve(async (req: Request) => {
     const publicResp = await handlePublicLiveRoutes({ req, url, path, admin, pub, cors });
     if (publicResp) return publicResp;
 
+    const publicAdminResp = await handlePublicAdminRoutes({ req, url, path, admin, cors });
+    if (publicAdminResp) return publicAdminResp;
+
     // 1. Pre-auth: check username availability & profanity
     if (req.method === "POST" && path === "/api/auth/precheck") {
       const body = (await req.json().catch(() => null)) as { username?: unknown } | null;
@@ -458,6 +462,9 @@ Deno.serve(async (req: Request) => {
       }
       return json(200, { ok: true }, cors);
     }
+
+    const adminResp = await handleAdminRoutes({ req, url, path, admin, cors });
+    if (adminResp) return adminResp;
 
     // All remaining routes require a verified Supabase Bearer JWT
     const authHeader = req.headers.get("authorization") ?? "";

@@ -1,6 +1,6 @@
 import { ITEMS, RARITY_INFO } from "../data/items";
 import { EQUIP_SLOTS, type EquipSlot } from "../data/types";
-import { AccountClient } from "../net/accountClient";
+import { AccountClient, AccountEmailFallbackRequiredError } from "../net/accountClient";
 import type {
   AdminAuditLogEntry,
   AdminAuthProvidersResponse,
@@ -70,13 +70,16 @@ class PixTelAdminApp {
   private authInfo: string | null = null;
   private authProviders: AdminAuthProvidersResponse = {
     adminOAuthEnabled: false,
-    oauthProvider: "gitlab",
-    oauthProviderLabel: "GitLab OAuth",
-    supabaseOAuthEnabled: this.account.isConfigured,
+    oauthProvider: "github",
+    oauthProviderLabel: "GitHub OAuth",
+    supabaseOAuthEnabled: false,
     approvedSuperAdminCount: 3,
     backendReachable: false,
   };
   private pendingConfirm: AdminPendingUsernameConfirm | null = null;
+  private showPassword = false;
+  private forgotPasswordMode = false;
+  private loginIdentifierDraft = "";
 
   private activeTab: AdminTab = "overview";
   private tabLoading = false;
@@ -214,9 +217,9 @@ class PixTelAdminApp {
         }
       }
 
-      if (this.authProviders.backendReachable) {
+      if (this.authProviders.backendReachable || this.api.hasBackendServer() || this.account.isConfigured) {
         // 1. Restore existing independent OAuth2 Super Admin session
-        if (this.api.hasAdminSessionToken()) {
+        if (this.api.hasAdminSessionToken() && (this.authProviders.backendReachable || this.api.hasBackendServer())) {
           try {
             this.me = await this.api.getMe();
             this.authLoading = false;
@@ -228,9 +231,13 @@ class PixTelAdminApp {
           }
         }
 
-        // 2. Fallback: Restore Supabase session (Supabase OAuth or Staff/Super Admin account)
+        // 2. Fallback: Restore Supabase session (Recovery link or Staff/Super Admin account)
         const restored = await this.account.restore().catch(() => null);
-        if (restored) {
+        if (
+          restored &&
+          !this.account.isPasswordRecoveryPending &&
+          (this.authProviders.backendReachable || this.api.hasBackendServer())
+        ) {
           this.me = await this.api.getMe();
           this.authLoading = false;
           this.render();
@@ -255,13 +262,15 @@ class PixTelAdminApp {
     this.authProviders = await this.api.getAuthProviders();
     this.authLoading = false;
     if (this.authProviders.backendReachable) {
-      this.authInfo = `✓ Đã kết nối máy chủ Backend (${saved || "mặc định"})${
+      this.authInfo = `✓ Đã kết nối máy chủ (${saved || "PixTel Cloud API"})${
         this.authProviders.adminOAuthEnabled
           ? ` · ${this.authProviders.oauthProviderLabel} đã sẵn sàng!`
-          : " · Có thể đăng nhập bằng Supabase Super Admin/Staff bên dưới hoặc cấu hình ADMIN_OAUTH_CLIENT_ID trên server."
+          : " · Sẵn sàng đăng nhập bằng tài khoản Quản Trị."
       }`;
     } else if (saved) {
       this.authError = `Không thể kết nối tới "${saved}/api/admin/auth/providers". Hãy kiểm tra máy chủ đang chạy và ALLOWED_ORIGINS cho phép ${window.location.origin}.`;
+    } else {
+      this.authError = "Không thể kết nối tới PixTel Cloud API mặc định. Vui lòng kiểm tra kết nối mạng.";
     }
     this.render();
   }
@@ -272,10 +281,10 @@ class PixTelAdminApp {
     this.authLoading = true;
     this.render();
     this.authProviders = await this.api.getAuthProviders();
-    if (!this.authProviders.backendReachable) {
+    if (!this.authProviders.backendReachable && !this.api.hasBackendServer()) {
       this.authLoading = false;
       this.authError =
-        "Chưa kết nối được máy chủ Backend (VITE_API_URL). Hãy chạy máy chủ Backend (Render hoặc `npm run server` tại http://127.0.0.1:8787) và nhập URL máy chủ vào ô bên dưới trước khi đăng nhập.";
+        "Chưa kết nối được API quản trị (PixTel Cloud API). Kiểm tra mạng hoặc nhập URL máy chủ Backend tùy chỉnh.";
       this.render();
       return;
     }
@@ -283,19 +292,24 @@ class PixTelAdminApp {
       window.location.assign(this.api.getOAuthStartUrl());
       return;
     }
+    const oauthKind = this.authProviders.oauthProvider === "github" ? "github" : "gitlab";
     if (this.account.isConfigured) {
-      try {
-        await this.account.loginWithGitLab(`${window.location.origin}${window.location.pathname}`);
-      } catch (error) {
-        this.authError = error instanceof Error ? error.message : `Không thể mở ${this.authProviders.oauthProviderLabel}.`;
-        this.authLoading = false;
-        this.render();
+      const supaEnabled =
+        this.authProviders.supabaseOAuthEnabled || (await this.account.isSupabaseOAuthProviderEnabled(oauthKind));
+      if (supaEnabled) {
+        try {
+          await this.account.loginWithOAuth(oauthKind, `${window.location.origin}${window.location.pathname}`);
+        } catch (error) {
+          this.authError = error instanceof Error ? error.message : `Không thể mở ${this.authProviders.oauthProviderLabel}.`;
+          this.authLoading = false;
+          this.render();
+        }
+        return;
       }
-      return;
     }
     this.authLoading = false;
     this.authError =
-      "Máy chủ Backend đã kết nối nhưng chưa cấu hình ADMIN_OAUTH_CLIENT_ID & ADMIN_OAUTH_CLIENT_SECRET (hoặc bật GitLab Provider trong Supabase).";
+      `Máy chủ chưa bật ${this.authProviders.oauthProviderLabel} (ADMIN_OAUTH_CLIENT_ID / SECRET). Vui lòng đăng nhập bằng Tài khoản & Mật khẩu ở form chính.`;
     this.render();
   }
 
@@ -324,13 +338,15 @@ class PixTelAdminApp {
     }
   }
 
-  private async handleLogin(email: string, password: string) {
+  private async handleLogin(identifier: string, password: string) {
     this.authError = null;
+    this.authInfo = null;
+    this.loginIdentifierDraft = identifier;
     this.authLoading = true;
     this.render();
     try {
       this.api.clearAdminSessionToken();
-      await this.account.login(email, password);
+      await this.account.login(identifier, password);
       this.me = await this.api.getMe();
       this.authLoading = false;
       this.render();
@@ -338,6 +354,53 @@ class PixTelAdminApp {
     } catch (error) {
       this.me = null;
       this.authError = error instanceof Error ? error.message : "Đăng nhập thất bại.";
+      this.authLoading = false;
+      this.render();
+    }
+  }
+
+  private async handleForgotPassword(identifier: string) {
+    this.authError = null;
+    this.authInfo = null;
+    this.loginIdentifierDraft = identifier;
+    this.authLoading = true;
+    this.render();
+    try {
+      await this.account.requestPasswordReset(identifier);
+      this.forgotPasswordMode = false;
+      this.authInfo =
+        "✓ Đã gửi email đặt lại mật khẩu! Vui lòng kiểm tra hộp thư đến (hoặc Spam) và mở liên kết để tạo mật khẩu mới.";
+    } catch (error) {
+      if (error instanceof AccountEmailFallbackRequiredError) {
+        this.authError = error.message;
+      } else {
+        this.authError = error instanceof Error ? error.message : "Không thể gửi yêu cầu đặt lại mật khẩu.";
+      }
+    } finally {
+      this.authLoading = false;
+      this.render();
+    }
+  }
+
+  private async handleCompleteRecovery(newPassword: string, confirmPassword: string) {
+    this.authError = null;
+    this.authInfo = null;
+    if (newPassword !== confirmPassword) {
+      this.authError = "Mật khẩu nhập lại không khớp.";
+      this.render();
+      return;
+    }
+    this.authLoading = true;
+    this.render();
+    try {
+      await this.account.completePasswordReset(newPassword);
+      this.me = await this.api.getMe();
+      this.authLoading = false;
+      this.render();
+      await this.loadActiveTab();
+    } catch (error) {
+      this.me = null;
+      this.authError = error instanceof Error ? error.message : "Không thể lưu mật khẩu mới.";
       this.authLoading = false;
       this.render();
     }
@@ -351,6 +414,10 @@ class PixTelAdminApp {
     this.inspectedPlayer = null;
     this.inspectedItem = null;
     this.pendingConfirm = null;
+    this.showPassword = false;
+    this.forgotPasswordMode = false;
+    this.authError = null;
+    this.authInfo = null;
     this.banner = null;
     this.render();
   }
@@ -543,71 +610,196 @@ class PixTelAdminApp {
       return;
     }
 
-    const showBackendConfig = !this.authProviders.backendReachable || Boolean(this.api.getBackendOverride());
+    const backendConnected = this.authProviders.backendReachable;
+    const hasOverride = Boolean(this.api.getBackendOverride());
     const currentApiUrl = this.api.getBackendOverride() || this.api.getBackendUrl();
+    const oauthReady = this.authProviders.adminOAuthEnabled || this.authProviders.supabaseOAuthEnabled;
+    const oauthIconSvg =
+      this.authProviders.oauthProvider === "github"
+        ? `<svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>`
+        : `<svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M15.66 6.72l-.02-.06L13.5 1.09a.53.53 0 00-1.01.03L11.04 5.5H4.96L3.51 1.12A.53.53 0 002.5 1.09L.36 6.66l-.02.06a3.77 3.77 0 001.25 4.35l.01.01 3.12 2.34 1.54 1.17.94.71a.93.93 0 001.12 0l.94-.71 1.54-1.17 3.13-2.35h.01a3.77 3.77 0 001.72-4.35z"/></svg>`;
+    const oauthButtonHtml = `
+      <button id="btn-admin-oauth" class="btn oauth" type="button" ${this.authLoading ? "disabled" : ""}>
+        ${oauthIconSvg}
+        <span>${this.authLoading ? "⏳ Đang xác thực..." : `Đăng nhập Super Admin (${esc(this.authProviders.oauthProviderLabel)})`}</span>
+      </button>
+    `;
+
+    if (this.account.isPasswordRecoveryPending) {
+      this.root.innerHTML = `
+        <div class="auth-shell">
+          <div class="auth-card">
+            <div class="brand-row" style="justify-content:space-between">
+              <div style="display:flex;align-items:center;gap:10px">
+                <span class="brand-badge">◈</span>
+                <span>Đặt Lại Mật Khẩu Admin</span>
+              </div>
+              <span class="badge ${backendConnected ? "online" : "offline"}">
+                ${backendConnected ? "● CLOUD ONLINE" : "● NGOẠI TUYẾN"}
+              </span>
+            </div>
+            <p class="auth-sub">Nhập mật khẩu mới (10–128 ký tự) để hoàn tất khôi phục và vào Bảng Điều Khiển Quản Trị.</p>
+            ${this.authError ? `<div class="banner error">${esc(this.authError)}</div>` : ""}
+            ${this.authInfo ? `<div class="banner good">${esc(this.authInfo)}</div>` : ""}
+            <form id="admin-reset-pass-form">
+              <div class="field">
+                <label for="adm-new-pass">Mật khẩu mới</label>
+                <input id="adm-new-pass" class="input" type="password" required minlength="10" maxlength="128" placeholder="Tối thiểu 10 ký tự" autocomplete="new-password" />
+              </div>
+              <div class="field">
+                <label for="adm-new-pass-confirm">Nhập lại mật khẩu mới</label>
+                <input id="adm-new-pass-confirm" class="input" type="password" required minlength="10" maxlength="128" placeholder="Nhập lại giống ở trên" autocomplete="new-password" />
+              </div>
+              <button class="btn primary" style="width:100%;margin-top:4px" type="submit" ${this.authLoading ? "disabled" : ""}>
+                ${this.authLoading ? "⏳ Đang lưu mật khẩu..." : "✓ Lưu mật khẩu & Đăng nhập"}
+              </button>
+              <button id="btn-adm-cancel-recovery" class="btn" style="width:100%;margin-top:8px" type="button" ${this.authLoading ? "disabled" : ""}>
+                ← Hủy &amp; Quay lại đăng nhập
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+      this.root.querySelector<HTMLFormElement>("#admin-reset-pass-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const p1 = (this.root.querySelector("#adm-new-pass") as HTMLInputElement).value;
+        const p2 = (this.root.querySelector("#adm-new-pass-confirm") as HTMLInputElement).value;
+        void this.handleCompleteRecovery(p1, p2);
+      });
+      this.root.querySelector("#btn-adm-cancel-recovery")?.addEventListener("click", () => void this.handleLogout());
+      return;
+    }
+
+    if (this.forgotPasswordMode) {
+      this.root.innerHTML = `
+        <div class="auth-shell">
+          <div class="auth-card">
+            <div class="brand-row" style="justify-content:space-between">
+              <div style="display:flex;align-items:center;gap:10px">
+                <span class="brand-badge">◈</span>
+                <span>Khôi Phục Mật Khẩu</span>
+              </div>
+              <span class="badge ${backendConnected ? "online" : "offline"}">
+                ${backendConnected ? "● CLOUD ONLINE" : "● NGOẠI TUYẾN"}
+              </span>
+            </div>
+            <p class="auth-sub">Nhập Tên tài khoản hoặc Email đã đăng ký để nhận liên kết đặt lại mật khẩu về hộp thư của bạn.</p>
+            ${this.authError ? `<div class="banner error">${esc(this.authError)}</div>` : ""}
+            ${this.authInfo ? `<div class="banner good">${esc(this.authInfo)}</div>` : ""}
+            <form id="admin-forgot-form">
+              <div class="field">
+                <label for="adm-forgot-id">Tên tài khoản hoặc Email quản trị</label>
+                <input id="adm-forgot-id" class="input" type="text" required placeholder="TrungLegit hoặc email@domain.com" autocomplete="username" value="${esc(this.loginIdentifierDraft)}" />
+              </div>
+              <button class="btn primary" style="width:100%;margin-top:4px" type="submit" ${this.authLoading ? "disabled" : ""}>
+                ${this.authLoading ? "⏳ Đang gửi..." : "📧 Gửi link đặt lại mật khẩu"}
+              </button>
+              <button id="btn-adm-back-login" class="btn" style="width:100%;margin-top:8px" type="button" ${this.authLoading ? "disabled" : ""}>
+                ← Quay lại đăng nhập
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+      this.root.querySelector<HTMLFormElement>("#admin-forgot-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const identifier = (this.root.querySelector("#adm-forgot-id") as HTMLInputElement).value.trim();
+        void this.handleForgotPassword(identifier);
+      });
+      this.root.querySelector("#btn-adm-back-login")?.addEventListener("click", () => {
+        this.forgotPasswordMode = false;
+        this.authError = null;
+        this.authInfo = null;
+        this.render();
+      });
+      return;
+    }
 
     this.root.innerHTML = `
       <div class="auth-shell">
         <div class="auth-card">
-          <div class="brand-row">
-            <span class="brand-badge">◈</span>
-            <span>PIXTEL GameMaster</span>
+          <div class="brand-row" style="justify-content:space-between">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="brand-badge">◈</span>
+              <span>PIXTEL GameMaster</span>
+            </div>
+            <span class="badge ${backendConnected ? "online" : "offline"}">
+              ${backendConnected ? "● CLOUD ONLINE" : "● NGOẠI TUYẾN"}
+            </span>
           </div>
           <p class="auth-sub">
-            Đăng nhập bằng <b>${esc(this.authProviders.oauthProviderLabel)}</b> hoặc tài khoản <b>Supabase Admin/Staff</b>. Hệ thống đối chiếu <b>Numeric User ID</b> bất biến phía máy chủ cho <b>${this.authProviders.approvedSuperAdminCount} Super Admin</b>.
+            Cổng quản trị &amp; vận hành <b>PixTel</b>. Đăng nhập trực tiếp bằng tài khoản <b>Super Admin / Admin / Moderator</b> (${this.authProviders.approvedSuperAdminCount} Super Admin đã kích hoạt).
           </p>
           ${this.authError ? `<div class="banner error">${esc(this.authError)}</div>` : ""}
           ${this.authInfo ? `<div class="banner good">${esc(this.authInfo)}</div>` : ""}
           ${
-            showBackendConfig
-              ? `<div class="confirm-box" style="margin-bottom:14px">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
-                    <b style="font-size:12px">Máy Chủ Backend (VITE_API_URL)</b>
-                    <span class="badge ${this.authProviders.backendReachable ? "online" : "warn"}">
-                      ${this.authProviders.backendReachable ? "ONLINE" : "CHƯA KẾT NỐI"}
-                    </span>
-                  </div>
-                  <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">
-                    Nhập URL Render (<code>https://...onrender.com</code>) hoặc máy chủ local (<code>http://127.0.0.1:8787</code> khi chạy <code>npm run server</code>):
-                  </div>
-                  <form id="admin-api-url-form" style="display:flex;gap:6px">
-                    <input id="adm-api-url" class="input" style="flex:1" type="url" placeholder="https://pixtel-game-server.onrender.com" value="${esc(currentApiUrl)}" />
-                    <button class="btn primary sm" type="submit" ${this.authLoading ? "disabled" : ""}>Kết nối</button>
-                  </form>
-                </div>`
+            oauthReady
+              ? `${oauthButtonHtml}<div class="auth-divider">Hoặc tài khoản Quản Trị PixTel</div>`
               : ""
           }
-          <button id="btn-admin-oauth" class="btn oauth" type="button" ${this.authLoading ? "disabled" : ""}>
-            <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-              <path d="M15.66 6.72l-.02-.06L13.5 1.09a.53.53 0 00-1.01.03L11.04 5.5H4.96L3.51 1.12A.53.53 0 002.5 1.09L.36 6.66l-.02.06a3.77 3.77 0 001.25 4.35l.01.01 3.12 2.34 1.54 1.17.94.71a.93.93 0 001.12 0l.94-.71 1.54-1.17 3.13-2.35h.01a3.77 3.77 0 001.72-4.35z"/>
-            </svg>
-            <span>${this.authLoading ? "⏳ Đang xác thực..." : `Đăng nhập Super Admin (${esc(this.authProviders.oauthProviderLabel)})`}</span>
-          </button>
-          <div style="margin-top:8px;font-size:11px;color:var(--muted);text-align:center">
-            Hỗ trợ đăng nhập đa thiết bị với phiên độc lập · Mọi thao tác đều ghi Audit Log
+          ${
+            !this.account.isConfigured
+              ? `<div class="banner info">Chưa cấu hình <code>VITE_SUPABASE_URL</code> / <code>VITE_SUPABASE_ANON_KEY</code>.</div>`
+              : ""
+          }
+          <form id="admin-login-form">
+            <div class="field">
+              <label for="adm-email">Tên tài khoản hoặc Email quản trị</label>
+              <input id="adm-email" class="input" type="text" required placeholder="TrungLegit hoặc email@domain.com" autocomplete="username" value="${esc(this.loginIdentifierDraft)}" />
+            </div>
+            <div class="field">
+              <label for="adm-pass">Mật khẩu</label>
+              <div class="input-pass-wrap">
+                <input id="adm-pass" class="input" type="${this.showPassword ? "text" : "password"}" required minlength="6" placeholder="••••••••••" autocomplete="current-password" />
+                <button id="btn-adm-toggle-pass" class="pass-eye-btn" type="button" title="Hiện / Ẩn mật khẩu" aria-pressed="${this.showPassword ? "true" : "false"}">
+                  ${this.showPassword ? "🙈" : "👁"}
+                </button>
+              </div>
+            </div>
+            <div class="auth-row-actions">
+              <span style="font-size:11.5px;color:var(--muted)">Dùng chung tài khoản trong game</span>
+              <button id="btn-admin-forgot" class="link-btn" type="button">Quên mật khẩu?</button>
+            </div>
+            <button id="btn-admin-login-submit" class="btn primary" style="width:100%" type="submit" ${this.authLoading ? "disabled" : ""}>
+              ${this.authLoading ? "⏳ Đang xác thực..." : "🔐 Đăng nhập Quản Trị"}
+            </button>
+          </form>
+          <div class="auth-note">
+            Hỗ trợ đăng nhập đa thiết bị · Mọi thao tác đều ghi Audit Log
           </div>
 
-          <div class="auth-divider">Hoặc tài khoản Moderator / Staff / Admin (Supabase)</div>
-          <details class="details-staff">
-            <summary>Đăng nhập bằng Email / Mật khẩu (Supabase Staff)</summary>
+          <details class="details-staff" style="margin-top:16px" ${!backendConnected || hasOverride ? "open" : ""}>
+            <summary>Tùy chọn nâng cao (OAuth / Máy chủ Backend)</summary>
             ${
-              !this.account.isConfigured
-                ? `<div class="banner info">Chưa cấu hình <code>VITE_SUPABASE_URL</code> / <code>VITE_SUPABASE_ANON_KEY</code>.</div>`
+              !oauthReady
+                ? `<div style="margin-bottom:12px">
+                    ${oauthButtonHtml}
+                    <div style="margin-top:6px;font-size:11px;color:var(--muted)">
+                      OAuth (${esc(this.authProviders.oauthProviderLabel)}) chỉ hoạt động khi máy chủ có cấu hình Client ID &amp; Secret.
+                    </div>
+                  </div>`
                 : ""
             }
-            <form id="admin-login-form">
-              <div class="field">
-                <label for="adm-email">Email quản trị</label>
-                <input id="adm-email" class="input" type="email" required placeholder="mod@pixtel.pages.dev" autocomplete="email" />
+            <div class="confirm-box" style="margin-bottom:4px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+                <b style="font-size:12px">Endpoint API Quản Trị</b>
+                <span class="badge ${backendConnected ? "online" : "warn"}">
+                  ${backendConnected ? "ONLINE" : "CHƯA KẾT NỐI"}
+                </span>
               </div>
-              <div class="field">
-                <label for="adm-pass">Mật khẩu</label>
-                <input id="adm-pass" class="input" type="password" required minlength="6" placeholder="••••••••••" autocomplete="current-password" />
+              <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">
+                Mặc định dùng <b>PixTel Cloud API</b> (Supabase Edge). Chỉ đổi khi cần nối máy chủ Node riêng (Render hoặc <code>http://127.0.0.1:8787</code>):
               </div>
-              <button class="btn primary" style="width:100%;margin-top:6px" type="submit" ${this.authLoading ? "disabled" : ""}>
-                ${this.authLoading ? "⏳ Đang xác thực..." : "🔐 Đăng nhập Staff"}
-              </button>
-            </form>
+              <form id="admin-api-url-form" style="display:flex;gap:6px;flex-wrap:wrap">
+                <input id="adm-api-url" class="input" style="flex:1;min-width:170px" type="url" placeholder="https://pixtel-game-server.onrender.com" value="${esc(currentApiUrl)}" />
+                <button class="btn primary sm" type="submit" ${this.authLoading ? "disabled" : ""}>Kết nối</button>
+                ${
+                  hasOverride
+                    ? `<button id="btn-adm-reset-backend" class="btn sm" type="button" ${this.authLoading ? "disabled" : ""}>Dùng Cloud mặc định</button>`
+                    : ""
+                }
+              </form>
+            </div>
           </details>
 
           <div style="margin-top:14px;text-align:center">
@@ -622,13 +814,33 @@ class PixTelAdminApp {
       const val = (this.root.querySelector("#adm-api-url") as HTMLInputElement).value.trim();
       void this.handleSaveBackendUrl(val);
     });
+    this.root.querySelector("#btn-adm-reset-backend")?.addEventListener("click", () => {
+      void this.handleSaveBackendUrl("");
+    });
     this.root.querySelector("#btn-admin-oauth")?.addEventListener("click", () => void this.handleOAuthSignIn());
+    this.root.querySelector("#btn-adm-toggle-pass")?.addEventListener("click", () => {
+      this.showPassword = !this.showPassword;
+      const passInput = this.root.querySelector<HTMLInputElement>("#adm-pass");
+      const eyeBtn = this.root.querySelector<HTMLButtonElement>("#btn-adm-toggle-pass");
+      if (passInput) passInput.type = this.showPassword ? "text" : "password";
+      if (eyeBtn) {
+        eyeBtn.textContent = this.showPassword ? "🙈" : "👁";
+        eyeBtn.setAttribute("aria-pressed", this.showPassword ? "true" : "false");
+      }
+    });
+    this.root.querySelector("#btn-admin-forgot")?.addEventListener("click", () => {
+      this.loginIdentifierDraft = (this.root.querySelector<HTMLInputElement>("#adm-email")?.value ?? "").trim();
+      this.forgotPasswordMode = true;
+      this.authError = null;
+      this.authInfo = null;
+      this.render();
+    });
     const form = this.root.querySelector<HTMLFormElement>("#admin-login-form");
     form?.addEventListener("submit", (e) => {
       e.preventDefault();
-      const email = (this.root.querySelector("#adm-email") as HTMLInputElement).value.trim();
+      const identifier = (this.root.querySelector("#adm-email") as HTMLInputElement).value.trim();
       const pass = (this.root.querySelector("#adm-pass") as HTMLInputElement).value;
-      void this.handleLogin(email, pass);
+      void this.handleLogin(identifier, pass);
     });
   }
 

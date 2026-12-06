@@ -71,6 +71,7 @@ async function fetchUpstreamVersion() {
 
 function mapPathToUpstream(path) {
   if (path === "/") return "/index.html";
+  if (path === "/admin" || path === "/admin/") return "/admin.html";
   if (path === "/wiki" || path === "/wiki/") return "/wiki/index.html";
   return path;
 }
@@ -132,7 +133,7 @@ export default {
     }
 
     const localUrl = new URL(request.url);
-    localUrl.pathname = normalizedPath;
+    localUrl.pathname = mapPathToUpstream(normalizedPath);
     let res = await env.ASSETS.fetch(new Request(localUrl.toString(), request));
     if (res.status === 404 && !normalizedPath.includes(".")) {
       res = await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin)));
