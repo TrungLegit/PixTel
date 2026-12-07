@@ -12973,3 +12973,11 @@ button.hud-gold[aria-expanded="true"] {
   }
 }
 
+#btn-create-audio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+

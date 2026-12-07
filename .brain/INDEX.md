@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-07T13:46:53.411145+00:00*
+*Generated: 2026-12-07T14:03:10.504930+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -7,21 +7,21 @@
 ## Main Modules
 - **src/** (302 files)
 - **public/** (47 files)
-- **tests/** (40 files)
+- **tests/** (41 files)
 - **.agents/** (38 files)
 - **docs/** (33 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 139 links): Stamped accountId in snapshots, deduplicated public vs co-op players, pruned stale public players (>12s), synced co-op room codes to Gateway, and added broadcastGatewayPresenceNow.
-- `file:tests/featureTests.ts` (file, 101 links): Registered Suite 51 (runForgeLayoutTests) in the main feature test runner.
+- `file:src/game.ts` (file, 140 links): Fixed game._loop pre-game silence bug by preserving login/create BGM tracks via isPreGameBgmTrack when !this.running and playing create BGM while Class Switch Altar modal is open.
+- `file:tests/featureTests.ts` (file, 102 links): Registered Suite 52 (runEpicBgmTests) in tests/featureTests.ts.
 - `file:src/data/types.ts` (file, 76 links): Core item/equipment type definitions extended with optional innateElement: CanonicalElement on ItemDef.
-- `file:DEV_LOG.md` (file, 63 links): Logged PIXTEL v4.4.5 update covering streamlined Forge animation, expanded layout, pixel SVG icons, and mobile zero-obstruction audit.
+- `file:DEV_LOG.md` (file, 63 links): Logged PIXTEL v4.4.6 epic 6-layer title & hero-select BGM update and pre-game silence bugfix.
 - `file:src/systems/combat.ts` (file, 62 links): Combat engine updated so _resolveWeaponElement and Chroma Ranger shots apply ItemDef.innateElement at +0 while +5 infusedElement overrides, plus dealPassiveDamage callback passed to onDash.
+- `file:src/main.ts` (file, 51 links): Switched pause-to-title and external-logout transitions to play epic login title BGM instead of stopping music.
 - `file:src/ui/HUD.ts` (file, 46 links): Decorated HUD/Inventory profile buttons and Gold Guide popover with crisp pixel SVG icons and tighter scannable labels.
 - `file:src/data/items.ts` (file, 44 links): v4.4.4: Added 4 core forging materials to Mira's MERCHANT_STOCK alongside v4.4.3 Elemental Arsenal items.
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
-- `file:index.html` (file, 32 links): Streamlined #modal-forge header/tabs/principle strip and removed raw Unicode emojis from mobile touch and profile triggers.
 
 ## Recent Decisions
 - **v4.4.5 Streamlined Pixel-Icon Forge, Expanded Layout & Zero-Obstruction Mobile HUD** (`decision:20261207134638-v445-streamlined-pixelicon-forge`): Replaced Forge text walls with a 0.85s 3-strike pixel hammer/anvil stage drawing real item icons and a live probability/pity meter; expanded desktop .modal-xl to 1160px; removed redundant PC combat slots from mobile bottom bar and lifted Portrait boss bar to top:82px; replaced mo

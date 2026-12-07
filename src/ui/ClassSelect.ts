@@ -1379,8 +1379,29 @@ export class ClassSelectUI {
       this.nameCoordinator?.evaluate(picked, true);
     });
 
+    const createAudioBtn = document.getElementById("btn-create-audio") as HTMLButtonElement | null;
+    const syncCreateAudioBtn = () => {
+      if (!createAudioBtn) return;
+      const muted = bgm.isMuted();
+      createAudioBtn.innerHTML = `${renderPixelIcon(muted ? "mute" : "sfx", 13)}<span>${muted ? "TẮT" : "NHẠC"}</span>`;
+      createAudioBtn.setAttribute("aria-pressed", muted ? "false" : "true");
+    };
+    syncCreateAudioBtn();
+    bgm.onChange(syncCreateAudioBtn);
+    createAudioBtn?.addEventListener("click", () => {
+      sfx.unlock();
+      bgm.unlock();
+      const nextMuted = bgm.toggleMute();
+      if (!nextMuted) {
+        sfx.playUiClick();
+        bgm.setTrack("create");
+      }
+      syncCreateAudioBtn();
+    });
+
     document.getElementById("btn-create-tutorial")?.addEventListener("click", () => {
       sfx.unlock();
+      bgm.unlock();
       sfx.playUiClick();
       this.game.openTutorialFromTitle("class_select");
     });
@@ -1401,6 +1422,8 @@ export class ClassSelectUI {
     });
 
     this.createConfirmBtn?.addEventListener("click", () => {
+      sfx.unlock();
+      bgm.unlock();
       this._handleCreateConfirmClick();
     });
 
@@ -1457,6 +1480,7 @@ export class ClassSelectUI {
       btn.addEventListener("click", () => {
         if (this.activeMode === "oneTimeName" || this.createSubmitting) return;
         sfx.unlock();
+        bgm.unlock();
         sfx.playUiClick();
         this.selectClass(cls.id);
       });
@@ -1838,6 +1862,7 @@ export class ClassSelectUI {
 
       card.addEventListener("click", () => {
         sfx.unlock();
+        bgm.unlock();
         sfx.playUiClick();
         this.selectClass(cls.id);
       });
@@ -1922,6 +1947,8 @@ export class ClassSelectUI {
 
     this.createScene?.stop();
     this.nameCoordinator?.cancel();
+    bgm.setTrack("create");
+    bgm.unlock();
 
     const startBtn = document.getElementById("btn-start-adventure")!;
     const backHomeBtn = document.getElementById("btn-back-home");
@@ -2062,9 +2089,8 @@ export class ClassSelectUI {
 
     this.createScene?.triggerSkillPreview("idle");
     this.createScene?.start();
-    if (!switching) {
-      bgm.setTrack("create");
-    }
+    bgm.setTrack("create");
+    bgm.unlock();
   }
 
   hide() {

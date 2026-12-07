@@ -1023,7 +1023,7 @@ function bootstrap() {
         game.saveGame(false);
         game.running = false;
       }
-      bgm.stop();
+      bgm.setTrack("login");
       modal.close(false);
       rename.close();
       classSelect.hide();
@@ -1211,7 +1211,7 @@ function bootstrap() {
     sfx.playUiClick();
     game.saveGame(false);
     game.running = false;
-    bgm.stop();
+    bgm.setTrack("login");
     if (onboardingActive && flow && flow.canTransition("RETURN_LOGIN")) {
       flow.transition("RETURN_LOGIN");
     }

@@ -22,6 +22,8 @@
 {"created": "2026-12-05T17:42:03.857613+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "bug:20261205174203-fix-midcombat-rafwebaudiovfxmodal-freeze", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-06T16:32:36.489103+00:00", "dst": "file:src/systems/sessionStore.ts", "note": "", "schema_version": 1, "src": "bug:20261206163236-fix-localoffline-trap-and", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-06T16:32:36.489103+00:00", "dst": "file:src/ui/LoginScreen.ts", "note": "", "schema_version": 1, "src": "bug:20261206163236-fix-localoffline-trap-and", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T14:03:08.984844+00:00", "dst": "file:src/audio/bgmSequencer.ts", "note": "", "schema_version": 1, "src": "bug:20261207140308-gameloop-killed-pregame-logincreate", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T14:03:08.984844+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "bug:20261207140308-gameloop-killed-pregame-logincreate", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:49.304532+00:00", "dst": "file:src/engine/game.js", "note": "", "schema_version": 1, "src": "decision:20261125032449-hybrid-pixelfx-rendering", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T03:24:49.304532+00:00", "dst": "file:src/vfx/vfxManager.js", "note": "", "schema_version": 1, "src": "decision:20261125032449-hybrid-pixelfx-rendering", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T04:21:28.826831+00:00", "dst": "decision:20261125032449-hybrid-pixelfx-rendering", "note": "", "schema_version": 1, "src": "decision:20261125042128-pixtel-v2-openworld-vite", "type": "supersedes", "weight": 1.0}
@@ -1703,6 +1705,8 @@
 {"created": "2026-12-06T09:25:52.237074+00:00", "dst": "file:src/systems/dungeonRooms.ts", "note": "", "schema_version": 1, "src": "file:tests/dungeonRoomsAndSlotsTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-07T13:04:03.783920+00:00", "dst": "decision:20261207130254-pixtel-v443-elemental-arsenal", "note": "", "schema_version": 1, "src": "file:tests/elementalArsenalTests.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-12-07T13:04:03.783920+00:00", "dst": "file:src/data/elementalArsenal.ts", "note": "", "schema_version": 1, "src": "file:tests/elementalArsenalTests.ts", "type": "tests", "weight": 1.0}
+{"created": "2026-12-07T14:03:07.565397+00:00", "dst": "file:src/audio/bgmSequencer.ts", "note": "", "schema_version": 1, "src": "file:tests/epicBgmTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T14:03:07.565397+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/epicBgmTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:32:00.381594+00:00", "dst": "bug:20261201013156-keep-tutorialstep-tests-on", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:12:01.179501+00:00", "dst": "bug:20261201061147-serialize-gateway-account-and", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:33.535341+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "implements", "weight": 1.0}

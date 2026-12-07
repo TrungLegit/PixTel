@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.4.5",
-  "totalEntries": 130,
+  "latestVersion": "PIXTEL v4.4.6",
+  "totalEntries": 131,
   "versions": [
     {
       "versionGroup": "v4.4",
-      "count": 6,
+      "count": 7,
       "latestDate": "2026-12-07"
     },
     {
@@ -117,6 +117,93 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-07-them-nhac-nen-giao-huong-16-bit-epic-cho-dau",
+      "rawTimestamp": "2026-12-07 22:02",
+      "date": "2026-12-07",
+      "time": "22:02",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Thêm Nhạc Nền Giao Hưởng 16-Bit Epic Cho Đầu Game & Chọn Nhân Vật + Vá Lỗi Im Lặng Pre-Game (`PIXTEL v4.4.6`)",
+      "commitOrBranch": "`main` (xây dựng trên nền `920c9d0` `v4.4.5`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.6` — Epic 6-Layer Orchestral Title & Hero-Select BGM, Global First-Gesture Unlock & Pre-Game Loop Protection",
+      "version": "PIXTEL v4.4.6",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Vá triệt để lỗi khiến đầu game & màn chọn nhân vật bị im lặng hoàn toàn (`src/game.ts`, `src/main.ts`):**",
+        "Phát hiện `game._loop` (chạy ngay khi mở trang ở trạng thái `this.running === false`) trước đây gọi `bgm.stop()` liên tục 60 lần/giây, dập tắt tức thì `bgm.setTrack(\"login\")` và `bgm.setTrack(\"create\")` chỉ sau 16ms.",
+        "Bổ sung `PRE_GAME_BGM_TRACKS` / `isPreGameBgmTrack()` để vòng lặp chính bảo toàn nhạc `login` & `create` khi chưa vào thế giới, tự phát nhạc `create` khi mở Đài Đổi Class (`activeModal === \"class_select\"`), và chuyển mượt về `login` khi quay ra màn hình chính từ Pause / đăng xuất thay vì cắt im lặng.",
+        "**2. Nâng cấp `BgmSequencer` lên bộ tổng hợp giao hưởng 16-bit 6 lớp & sáng tác 2 bản nhạc Epic 64 bước (`src/audio/bgmSequencer.ts`):**",
+        "Mở rộng kiến trúc phát nhạc lên 6 lớp đồng thời: **Lead song thanh detune** (kiểu kèn đồng/dàn dây SNES), **Harmony bè 3/5**, **Arpeggio đàn hạc tinh thể**, **Pad hợp âm dài**, **Bass quãng 8** và **Bộ gõ Trống trận/Timpani/Snare/Hi-Hat/Cymbal** dùng bộ đệm nhiễu cached `0 GC`, định tuyến qua bộ lọc lowpass ấm + `DynamicsCompressorNode`.",
+        "Sáng tác 2 bản nhạc anh hùng **64 bước** (4 trường đoạn A-A'-B-C): **`login` (*Khúc Khải Hoàn Aethel-16*, 126 BPM, Rê thứ → Fa trưởng)** cho Màn hình Đầu game / Intro / Trang chủ và **`create` (*Triệu Hồi Anh Hùng*, 132 BPM, Mi thứ → Son trưởng)** cho màn Chọn Nhân Vật & Đài Đổi Class (kèm bộ gõ trống trận tăng cường cho `boss`).",
+        "Bổ sung `bindGlobalAutoUnlock()` tự động mở khóa WebAudio ngay ở cú chạm, click chuột hoặc nhấn phím đầu tiên trên trang để vượt rào cản autoplay trình duyệt một cách mượt mà.",
+        "**3. Đồng bộ âm nhạc toàn bộ màn Pre-Game & thêm nút bật/tắt nhạc Chọn Nhân Vật (`src/ui/LoginScreen.ts`, `src/ui/HomeScreen.ts`, `src/ui/ClassSelect.ts`, `index.html`, `style.css`):**",
+        "Tự động khởi chạy & mở khóa nhạc epic ở `LoginScreen.show()`, `HomeScreen.show()` và cả 2 chế độ Chọn Nhân Vật / Đổi Class trong `ClassSelect.show()` + khi bấm chọn từng thẻ Class.",
+        "Thêm nút bật/tắt nhạc nền icon pixel **`#btn-create-audio`** đồng bộ thời gian thực trên thanh tiêu đề màn hình Chọn Nhân Vật."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Vá triệt để lỗi khiến đầu game & màn chọn nhân vật bị im lặng hoàn toàn (`src/game.ts`, `src/main.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Phát hiện `game._loop` (chạy ngay khi mở trang ở trạng thái `this.running === false`) trước đây gọi `bgm.stop()` liên tục 60 lần/giây, dập tắt tức thì `bgm.setTrack(\"login\")` và `bgm.setTrack(\"create\")` chỉ sau 16ms.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung `PRE_GAME_BGM_TRACKS` / `isPreGameBgmTrack()` để vòng lặp chính bảo toàn nhạc `login` & `create` khi chưa vào thế giới, tự phát nhạc `create` khi mở Đài Đổi Class (`activeModal === \"class_select\"`), và chuyển mượt về `login` khi quay ra màn hình chính từ Pause / đăng xuất thay vì cắt im lặng.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Nâng cấp `BgmSequencer` lên bộ tổng hợp giao hưởng 16-bit 6 lớp & sáng tác 2 bản nhạc Epic 64 bước (`src/audio/bgmSequencer.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Mở rộng kiến trúc phát nhạc lên 6 lớp đồng thời: **Lead song thanh detune** (kiểu kèn đồng/dàn dây SNES), **Harmony bè 3/5**, **Arpeggio đàn hạc tinh thể**, **Pad hợp âm dài**, **Bass quãng 8** và **Bộ gõ Trống trận/Timpani/Snare/Hi-Hat/Cymbal** dùng bộ đệm nhiễu cached `0 GC`, định tuyến qua bộ lọc lowpass ấm + `DynamicsCompressorNode`.",
+          "depth": 1
+        },
+        {
+          "text": "Sáng tác 2 bản nhạc anh hùng **64 bước** (4 trường đoạn A-A'-B-C): **`login` (*Khúc Khải Hoàn Aethel-16*, 126 BPM, Rê thứ → Fa trưởng)** cho Màn hình Đầu game / Intro / Trang chủ và **`create` (*Triệu Hồi Anh Hùng*, 132 BPM, Mi thứ → Son trưởng)** cho màn Chọn Nhân Vật & Đài Đổi Class (kèm bộ gõ trống trận tăng cường cho `boss`).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung `bindGlobalAutoUnlock()` tự động mở khóa WebAudio ngay ở cú chạm, click chuột hoặc nhấn phím đầu tiên trên trang để vượt rào cản autoplay trình duyệt một cách mượt mà.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Đồng bộ âm nhạc toàn bộ màn Pre-Game & thêm nút bật/tắt nhạc Chọn Nhân Vật (`src/ui/LoginScreen.ts`, `src/ui/HomeScreen.ts`, `src/ui/ClassSelect.ts`, `index.html`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tự động khởi chạy & mở khóa nhạc epic ở `LoginScreen.show()`, `HomeScreen.show()` và cả 2 chế độ Chọn Nhân Vật / Đổi Class trong `ClassSelect.show()` + khi bấm chọn từng thẻ Class.",
+          "depth": 1
+        },
+        {
+          "text": "Thêm nút bật/tắt nhạc nền icon pixel **`#btn-create-audio`** đồng bộ thời gian thực trên thanh tiêu đề màn hình Chọn Nhân Vật.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/audio/bgmSequencer.ts",
+        "src/game.ts",
+        "src/main.ts",
+        "src/ui/LoginScreen.ts",
+        "src/ui/HomeScreen.ts",
+        "src/ui/ClassSelect.ts",
+        "index.html",
+        "style.css",
+        "tests/epicBgmTests.ts",
+        "tests/featureTests.ts",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/audio/bgmSequencer.ts`, `src/game.ts`, `src/main.ts`, `src/ui/LoginScreen.ts`, `src/ui/HomeScreen.ts`, `src/ui/ClassSelect.ts`, `index.html`, `style.css`, `tests/epicBgmTests.ts` (**Suite 52**), `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run typecheck`, `npm test` (**140/140 feature suites PASS**, bao gồm **Suite 52** kiểm định 64 bước × 6 lớp nhạc epic, tổng hợp đa thanh & bộ gõ, chống `game._loop` tắt nhạc pre-game và đồng bộ các màn Đầu game / Chọn nhân vật), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "handoff": "Không có breaking change; vẫn tương thích 100% với các cài đặt âm lượng `pixtel_bgm_settings_v1` đã lưu của người chơi và chế độ tắt tiếng `[ESC]`.",
+      "nextSteps": "Mở thử `https://pixtel.pages.dev/` sau khi Cloudflare Pages tự deploy từ `main` để thưởng thức trực tiếp bản nhạc mở đầu & chọn nhân vật."
+    },
     {
       "id": "2026-12-07-nang-cap-lo-ren-truc-quan-16-bit-mo-rong-lay",
       "rawTimestamp": "2026-12-07 21:45",

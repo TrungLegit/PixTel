@@ -190,7 +190,7 @@ import type {
 } from "./net/protocol";
 import { BEGINNER_PRACTICE_STEPS } from "./data/tutorialSteps";
 import { sfx, type FootstepSurfaceId } from "./audio/chiptuneSynth";
-import { BGM_TRACKS, bgm, type BgmTrackId } from "./audio/bgmSequencer";
+import { BGM_TRACKS, bgm, isPreGameBgmTrack, type BgmTrackId } from "./audio/bgmSequencer";
 import { PerfMonitor } from "./systems/perfMonitor";
 import type { StaffRole } from "./net/mailboxTypes";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
@@ -6510,13 +6510,20 @@ export class PixTelOpenWorldGame {
 
       try {
         if (this.running) {
-          const mapTrack: BgmTrackId = Object.prototype.hasOwnProperty.call(BGM_TRACKS, this.currentMapId)
-            ? (this.currentMapId as BgmTrackId)
-            : "ruins";
-          const desiredTrack: BgmTrackId = this.activeBossLock ? "boss" : mapTrack;
-          if (bgm.getCurrentTrack() !== desiredTrack) bgm.setTrack(desiredTrack);
-        } else if (bgm.getCurrentTrack() !== null) {
-          bgm.stop();
+          if (this.activeModal === "class_select") {
+            if (bgm.getCurrentTrack() !== "create") bgm.setTrack("create");
+          } else {
+            const mapTrack: BgmTrackId = Object.prototype.hasOwnProperty.call(BGM_TRACKS, this.currentMapId)
+              ? (this.currentMapId as BgmTrackId)
+              : "ruins";
+            const desiredTrack: BgmTrackId = this.activeBossLock ? "boss" : mapTrack;
+            if (bgm.getCurrentTrack() !== desiredTrack) bgm.setTrack(desiredTrack);
+          }
+        } else {
+          const cur = bgm.getCurrentTrack();
+          if (cur !== null && !isPreGameBgmTrack(cur)) {
+            bgm.stop();
+          }
         }
       } catch (err) {
         this.recoverFromFrameError("bgm", err);

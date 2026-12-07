@@ -5,6 +5,7 @@ import { PIXELFX_MODS } from "../vfx/vfxManager";
 import type { PixelfxFrame, PixelfxInstance } from "../vfx/pixelfxTypes";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
+import { bgm } from "../audio/bgmSequencer";
 import { DEFAULT_HERO_NAME, isProfanePlayerName, MAX_PLAYER_NAME_LENGTH, sanitizePlayerName } from "../utils/playerName";
 import { RandomHeroNameRoller } from "../utils/randomHeroNames";
 import {
@@ -850,6 +851,8 @@ export class HomeScreenUI {
 
   show() {
     this.root.classList.remove("hidden");
+    bgm.setTrack("login");
+    bgm.unlock();
     if (this.currentAccount && hasBackendApi()) void this._loadServers();
     try {
       const rawLast = localStorage.getItem(LAST_NAME_KEY);
