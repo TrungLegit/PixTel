@@ -7816,6 +7816,8 @@ async function runAsyncSuitesAndPrint() {
 
       // Mage Charged Attack -> heavy, interrupts counter, no N3 refund
       mh.projectiles.length = 0;
+      mTarget1.element = null;
+      mTarget2.element = null;
       mTarget2.counterWindupTime = 0.6;
       mh.player.stamina = 60;
       mh.combat.performChargedAttack(mh.ctx, false);
@@ -9413,6 +9415,10 @@ async function runAsyncSuitesAndPrint() {
   {
     const { runEpicBgmTests } = await import("./epicBgmTests");
     results.push(runEpicBgmTests());
+  }
+  {
+    const { runHeroAnimationSystemTests } = await import("./heroAnimationSystemTests");
+    results.push(runHeroAnimationSystemTests(makeMockCanvas));
   }
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");

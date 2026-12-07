@@ -3,6 +3,7 @@ import { ITEMS, RARITY_INFO } from "../data/items";
 import { ELEMENT_META, normalizeElement } from "../data/elements";
 import type {
   ClassId,
+  ElementType,
   EquipSlot,
   EquipVisualShape,
   ItemDef,
@@ -71,7 +72,64 @@ function drawSetAuraLayer(
   ctx.restore();
 }
 
-export type PixelfxHeroAnimState = "idle" | "run" | "attack" | "charge" | "dash";
+export type PixelfxHeroAnimState =
+  | "idle"
+  | "run"
+  | "attack"
+  | "charge"
+  | "dash"
+  | "skill_e"
+  | "ult_q";
+
+export interface AnimTimingSpec {
+  anticipationFrames: readonly [number, number];
+  activeFrames: readonly [number, number];
+  recoveryFrames: readonly [number, number];
+  hitstopMs: readonly [number, number];
+  defaultDurationSec: number;
+}
+
+/** 60fps reference timing table for Anticipation / Active / Recovery & Hitstop across all 5 classes. */
+export const ANIM_TIMING_TABLE: Record<
+  "combo_n1_n2" | "combo_n3" | "charge" | "skill_e" | "ult_q",
+  AnimTimingSpec
+> = {
+  combo_n1_n2: {
+    anticipationFrames: [2, 3],
+    activeFrames: [3, 4],
+    recoveryFrames: [3, 5],
+    hitstopMs: [0, 0],
+    defaultDurationSec: 0.22,
+  },
+  combo_n3: {
+    anticipationFrames: [4, 5],
+    activeFrames: [4, 5],
+    recoveryFrames: [6, 8],
+    hitstopMs: [35, 45],
+    defaultDurationSec: 0.34,
+  },
+  charge: {
+    anticipationFrames: [3, 4],
+    activeFrames: [4, 6],
+    recoveryFrames: [6, 8],
+    hitstopMs: [40, 55],
+    defaultDurationSec: 0.36,
+  },
+  skill_e: {
+    anticipationFrames: [2, 4],
+    activeFrames: [5, 8],
+    recoveryFrames: [4, 6],
+    hitstopMs: [0, 35],
+    defaultDurationSec: 0.34,
+  },
+  ult_q: {
+    anticipationFrames: [8, 12],
+    activeFrames: [10, 15],
+    recoveryFrames: [8, 10],
+    hitstopMs: [60, 75],
+    defaultDurationSec: 0.50,
+  },
+};
 
 export type HeroAttackKind =
   | "punch_1"
@@ -130,6 +188,13 @@ export interface PixelfxHeroDrawOptions {
   animState?: PixelfxHeroAnimState;
   attackKind?: HeroAttackKind;
   attackProgress?: number;
+  comboStep?: 1 | 2 | 3;
+  skillRecast?: boolean;
+  sprinting?: boolean;
+  strafeDir?: -1 | 0 | 1;
+  turnFlash?: boolean;
+  huntActive?: boolean;
+  attackElement?: ElementType | null;
   aimAngle?: number;
   dashAngle?: number;
   shieldGuard?: boolean;
@@ -516,22 +581,135 @@ function mapWeaponToRig(
   return { weapon, offWeapon, weaponColors, glowColor: eU };
 }
 
+interface StrideLegSample {
+  ffx: number;
+  ffy: number;
+  fbx: number;
+  fby: number;
+  crouch: number;
+  lean: number;
+  y?: number;
+  armShift: number;
+  toeF?: boolean;
+  toeB?: boolean;
+}
+
+/**
+ * Class-specific 4-phase run/sprint stride tables.
+ * Shared by both normal locomotion ("run" / sprinting) and Upper/Lower Body Split (Strafe & Kite).
+ */
+function getClassStrideSample(classId: ClassId, wf: number, sprinting: boolean): StrideLegSample {
+  const sLean = sprinting ? 3.5 : 0;
+  if (classId === "prism_knight") {
+    // Short heavy grounded steps, lowered center of mass; sprint hugs shield tight with strong lean
+    const base = [
+      { crouch: 2.2, lean: 2.4 + sLean, ffx: sprinting ? 6 : 4, ffy: -3.2, fbx: sprinting ? -6 : -4, fby: -2.8, armShift: 2 },
+      { crouch: 3.1, lean: 2.8 + sLean, ffx: 1, ffy: -4.2, fbx: 1, fby: -2.4, armShift: 0 },
+      { crouch: 2.2, lean: 2.4 + sLean, ffx: sprinting ? -6 : -4, ffy: -2.8, fbx: sprinting ? 6 : 4, fby: -3.2, armShift: -2 },
+      { crouch: 3.1, lean: 2.8 + sLean, ffx: -1, ffy: -2.4, fbx: -1, fby: -4.2, armShift: 0 },
+    ][wf];
+    return { ...base, toeB: sprinting && (wf === 0 || wf === 2) };
+  }
+  if (classId === "chroma_mage") {
+    // Hovers 2.5px above ground, legs tucked sleekly behind; sprint leans forward gliding on air
+    const hoverY = sprinting ? -3.4 : -2.5;
+    const wave = wf % 2 === 1 ? -0.6 : 0;
+    const base = [
+      { crouch: 0.6, lean: 2.6 + sLean, y: hoverY + wave, ffx: -1, ffy: -4.6, fbx: -6, fby: -5.4, armShift: 1, toeF: true, toeB: true },
+      { crouch: 0.2, lean: 3.0 + sLean, y: hoverY - 0.5, ffx: -2, ffy: -5.0, fbx: -7, fby: -5.8, armShift: 0, toeF: true, toeB: true },
+      { crouch: 0.6, lean: 2.6 + sLean, y: hoverY + wave, ffx: -3, ffy: -4.8, fbx: -5, fby: -5.2, armShift: -1, toeF: true, toeB: true },
+      { crouch: 0.2, lean: 3.0 + sLean, y: hoverY - 0.5, ffx: -2, ffy: -5.0, fbx: -7, fby: -5.8, armShift: 0, toeF: true, toeB: true },
+    ][wf];
+    return base;
+  }
+  if (classId === "bit_rogue") {
+    // Deep shinobi forward crouch, longest agile stride & sharpest sprint lean
+    const reach = sprinting ? 10 : 8;
+    const base = [
+      { crouch: sprinting ? 6.0 : 4.6, lean: 5.0 + sLean, ffx: reach, ffy: -3.8, fbx: -reach, fby: -3.0, armShift: 3, toeB: true },
+      { crouch: sprinting ? 6.8 : 5.4, lean: 5.5 + sLean, ffx: 2, ffy: -5.2, fbx: 1, fby: -2.4, armShift: 0 },
+      { crouch: sprinting ? 6.0 : 4.6, lean: 5.0 + sLean, ffx: -reach, ffy: -3.0, fbx: reach, fby: -3.8, armShift: -3, toeB: true },
+      { crouch: sprinting ? 6.8 : 5.4, lean: 5.5 + sLean, ffx: -1, ffy: -2.4, fbx: -2, fby: -5.2, armShift: 0 },
+    ][wf];
+    return base;
+  }
+  if (classId === "chroma_ranger") {
+    // Light bouncy orb-walk stride, agile spring on alternating frames
+    const reach = sprinting ? 8 : 6;
+    const bounce = sprinting ? -2.0 : -1.4;
+    const base = [
+      { crouch: 1.4, lean: 2.6 + sLean, y: 0, ffx: reach, ffy: -3.8, fbx: -reach, fby: -3.2, armShift: 2, toeB: sprinting },
+      { crouch: 0.8, lean: 3.2 + sLean, y: bounce, ffx: 1, ffy: -5.2, fbx: 0, fby: -2.6, armShift: 0, toeF: true },
+      { crouch: 1.4, lean: 2.6 + sLean, y: 0, ffx: -reach, ffy: -3.2, fbx: reach, fby: -3.8, armShift: -2, toeB: sprinting },
+      { crouch: 0.8, lean: 3.2 + sLean, y: bounce, ffx: 0, ffy: -2.6, fbx: -1, fby: -5.2, armShift: 0, toeF: true },
+    ][wf];
+    return base;
+  }
+  // pixel_tinker: steady stride with counter-phase pack bob & locked aim torso
+  const reach = sprinting ? 7 : 5;
+  return [
+    { crouch: 1.8, lean: 2.2 + sLean, ffx: reach, ffy: -3.4, fbx: -reach, fby: -3.0, armShift: 2 },
+    { crouch: 2.8, lean: 2.6 + sLean, ffx: 1, ffy: -4.6, fbx: 1, fby: -2.5, armShift: 0 },
+    { crouch: 1.8, lean: 2.2 + sLean, ffx: -reach, ffy: -3.0, fbx: reach, fby: -3.4, armShift: -2 },
+    { crouch: 2.8, lean: 2.6 + sLean, ffx: -1, ffy: -2.5, fbx: -1, fby: -4.6, armShift: 0 },
+  ][wf];
+}
+
+/**
+ * Upper/Lower Body Split (Strafe & Kite):
+ * Injects animated lower-body leg stride (forward when strafeDir=1, reversed backpedal when strafeDir=-1)
+ * onto an attacking/charging/skill pose while keeping torso, shoulders, and weapon locked onto cursor aim!
+ */
+function applyStrafeLegs(
+  pose: PoseRecord,
+  classId: ClassId,
+  frameIdx: number,
+  strafeDir: -1 | 0 | 1,
+  sprinting: boolean
+): PoseRecord {
+  if (strafeDir === 0) return pose;
+  const wf = ((frameIdx % 4) + 4) % 4;
+  const legIdx = strafeDir < 0 ? ((3 - wf) + 4) % 4 : wf;
+  const stride = getClassStrideSample(classId, legIdx, sprinting);
+  const backScale = strafeDir < 0 ? 0.85 : 1.0;
+  const out: PoseRecord = {
+    ...pose,
+    ffx: Math.round(stride.ffx * backScale * 10) / 10,
+    ffy: stride.ffy,
+    fbx: Math.round(stride.fbx * backScale * 10) / 10,
+    fby: stride.fby,
+  };
+  if (stride.toeF) out.toeF = true;
+  else delete out.toeF;
+  if (stride.toeB || strafeDir < 0) out.toeB = true;
+  else delete out.toeB;
+  if (classId === "chroma_mage") {
+    out.y = Math.min(typeof pose.y === "number" ? pose.y : 0, -2.4);
+  } else if (classId === "chroma_ranger" && typeof stride.y === "number" && typeof pose.y !== "number") {
+    out.y = stride.y * 0.6;
+  }
+  return out;
+}
+
 function buildAttackPose(
   base: PoseRecord,
+  classId: ClassId,
   attackKind: HeroAttackKind,
   phase: number,
   pitch: number,
   hasWeapon: boolean,
-  weaponName: string | undefined
+  weaponName: string | undefined,
+  comboStep: 1 | 2 | 3
 ): PoseRecord {
-  const u = (phase + 0.5) / 6;
+  // 8-phase quantized sampling for crisp Anticipation -> Active -> Recovery beats
+  const u = (phase + 0.5) / 8;
 
   if (attackKind === "storm") {
     return {
       ...base,
       crouch: 5,
       lean: 4,
-      yaw: -(phase / 6) * Math.PI * 2,
+      yaw: -(phase / 8) * Math.PI * 2,
       fx: 21,
       fy: -21,
       sa: 0.05,
@@ -572,9 +750,10 @@ function buildAttackPose(
       break;
     case "punch_3":
       track = [
-        [0, { ...READY_POSE, crouch: 6, lean: -2, fx: -4, fy: -18, bx: 6, by: -19, armsFront: true, ffx: 8, fbx: -8 }],
-        [0.26, { ...READY_POSE, crouch: 5, lean: 8, fx: 23, fy: -24 + pitch * 6, bx: -9, by: -22, twist: 5, armsFront: true, ffx: 13, fbx: -10, toeB: true }],
-        [0.62, { ...READY_POSE, crouch: 5, lean: 7, fx: 22, fy: -24 + pitch * 6, bx: -8, by: -22, twist: 4, armsFront: true, ffx: 13, fbx: -10, toeB: true }],
+        [0, { ...READY_POSE, crouch: 6, lean: -3, fx: -5, fy: -18, bx: 6, by: -19, armsFront: true, ffx: 8, fbx: -8 }],
+        [0.22, { ...READY_POSE, crouch: 6.5, lean: -4, fx: -7, fy: -19, bx: 5, by: -19, armsFront: true, ffx: 8, fbx: -9 }],
+        [0.34, { ...READY_POSE, crouch: 5, lean: 8, fx: 23, fy: -24 + pitch * 6, bx: -9, by: -22, twist: 5, armsFront: true, ffx: 13, fbx: -10, toeB: true }],
+        [0.64, { ...READY_POSE, crouch: 5, lean: 7, fx: 22, fy: -24 + pitch * 6, bx: -8, by: -22, twist: 4, armsFront: true, ffx: 13, fbx: -10, toeB: true }],
         [1.0, { ...READY_POSE, crouch: 2, lean: 2, fx: 8, fy: -18, bx: 10, by: -19, armsFront: true, ffx: 7, fbx: -7 }],
       ];
       break;
@@ -587,31 +766,32 @@ function buildAttackPose(
       ];
       break;
     case "slash_1":
+      // Knight N1: Right-to-left crisp horizontal slash with gold-white smear arc
       track = [
-        [0, { ...READY_POSE, x: 0, crouch: 2, lean: 3, fx: 15, fy: -36, sa: -1.45 + pitch * 0.4, bx: -7, by: -24, ffx: 11, fbx: -10 }],
-        [0.18, { ...READY_POSE, x: 2, crouch: 5, lean: 5, fx: 20, fy: -21, sa: 0.62 + pitch * 0.5, bx: -9, by: -24, ffx: 13, fbx: -10, toeB: true }],
-        [0.58, { ...READY_POSE, x: 2, crouch: 6, lean: 5, fx: 20, fy: -20, sa: 0.66 + pitch * 0.5, bx: -9, by: -24, ffx: 13, fbx: -10, toeB: true }],
-        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 13, fy: -21, sa: -0.35 + pitch * 0.4, bx: -4, by: -20, ffx: 8, fbx: -7 }],
+        [0, { ...READY_POSE, x: -1, crouch: 2.5, lean: 1, twist: -3, fx: 15, fy: -34, sa: -1.45 + pitch * 0.4, bx: 9, by: -22, ffx: 10, fbx: -9 }],
+        [0.22, { ...READY_POSE, x: 2, crouch: 5, lean: 6, twist: 5, fx: 21, fy: -21 + pitch * 4, sa: 0.62 + pitch * 0.5, bx: -6, by: -23, ffx: 13, fbx: -10, toeB: true }],
+        [0.56, { ...READY_POSE, x: 2, crouch: 5.5, lean: 5, twist: 4, fx: 20, fy: -20 + pitch * 4, sa: 0.68 + pitch * 0.5, bx: -5, by: -23, ffx: 13, fbx: -10, toeB: true }],
+        [1.0, { ...READY_POSE, crouch: 2, lean: 1, twist: 0, fx: 12, fy: -20, sa: -0.35 + pitch * 0.4, bx: 8, by: -20, ffx: 8, fbx: -7 }],
       ];
       break;
     case "slash_2":
+      // Knight N2: Reverse upward slash from low-left opening shoulder & twisting hip
       track = [
-        [0, { ...READY_POSE, crouch: 2, lean: 3, fx: 16, fy: -36, sa: -1.45, bx: -7, by: -24, ffx: 11, fbx: -9 }],
-        [0.18, { ...READY_POSE, crouch: 6, lean: 6, fx: 21, fy: -19, sa: 0.72, bx: -8, by: -24, ffx: 13, fbx: -10, toeB: true }],
-        [0.42, { ...READY_POSE, crouch: 3, lean: 5, fx: 22, fy: -29 + pitch * 4, sa: 0.05 + pitch * 0.5, bx: -6, by: -20, ffx: 13, fbx: -10, toeB: true }],
-        [0.64, { ...READY_POSE, crouch: 1, lean: 6, fx: 19, fy: -37 + pitch * 4, sa: -1.05 + pitch * 0.4, bx: -7, by: -19, ffx: 13, fbx: -8 }],
-        [1.0, { ...READY_POSE, crouch: 2, lean: 2, fx: 14, fy: -22, sa: -0.65, bx: 5, by: -20, ffx: 8, fbx: -7 }],
+        [0, { ...READY_POSE, crouch: 5.5, lean: 3, twist: 4, fx: 14, fy: -16, sa: 0.95, bx: -6, by: -22, ffx: 11, fbx: -9 }],
+        [0.24, { ...READY_POSE, crouch: 3, lean: 5, twist: -3, fx: 22, fy: -27 + pitch * 4, sa: 0.05 + pitch * 0.5, bx: 7, by: -22, ffx: 13, fbx: -10, toeB: true }],
+        [0.54, { ...READY_POSE, crouch: 1, lean: 6, twist: -6, fx: 19, fy: -38 + pitch * 4, sa: -1.18 + pitch * 0.4, bx: 11, by: -21, ffx: 13, fbx: -8 }],
+        [1.0, { ...READY_POSE, crouch: 2, lean: 2, twist: 0, fx: 13, fy: -21, sa: -0.6, bx: 9, by: -20, ffx: 8, fbx: -7 }],
       ];
       break;
     case "cleave":
-      forceTwo = hasWeapon;
+      // Knight N3 Finisher: Anticipation coil -> front-foot stomp & heavy shield + blade ground slam!
+      forceTwo = hasWeapon && classId !== "prism_knight";
       track = [
-        [0, { ...READY_POSE, two: forceTwo, crouch: 2, lean: -2, fx: 1, fy: -40, sa: -2.42, ffx: 8, fbx: -7 }],
-        [0.18, { ...READY_POSE, two: forceTwo, crouch: 0, lean: 2, fx: 11, fy: -40, sa: -1.42, ffx: 10, fbx: -8 }],
-        [0.30, { ...READY_POSE, two: forceTwo, crouch: 4, lean: 5, fx: 18, fy: -31, sa: -0.35, ffx: 12, fbx: -9 }],
-        [0.42, { ...READY_POSE, two: forceTwo, crouch: 7, lean: 6, fx: 17, fy: -20, sa: 0.72, ffx: 12, fbx: -10, toeB: true }],
-        [0.74, { ...READY_POSE, two: forceTwo, crouch: 6, lean: 5, fx: 17, fy: -20, sa: 0.74, ffx: 12, fbx: -10, toeB: true }],
-        [1.0, { ...READY_POSE, two: forceTwo, crouch: 3, lean: 1, fx: 12, fy: -22, sa: -0.5, ffx: 8, fbx: -7 }],
+        [0, { ...READY_POSE, two: forceTwo, crouch: 2, lean: -3.5, fx: 0, fy: -40, sa: -2.42, bx: 11, by: -30, ffx: 7, fbx: -8 }],
+        [0.22, { ...READY_POSE, two: forceTwo, crouch: 0.5, y: -2, lean: -2, fx: 6, fy: -42, sa: -1.85, bx: 13, by: -32, ffx: 9, fbx: -7, toeF: true }],
+        [0.36, { ...READY_POSE, two: forceTwo, crouch: 7.5, y: 0, lean: 7.5, fx: 19, fy: -15, sa: 0.88, bx: 15, by: -13, ffx: 15, fbx: -11, toeB: true }],
+        [0.68, { ...READY_POSE, two: forceTwo, crouch: 7.0, y: 0, lean: 6.5, fx: 18, fy: -16, sa: 0.84, bx: 14, by: -14, ffx: 14, fbx: -11, toeB: true }],
+        [1.0, { ...READY_POSE, two: forceTwo, crouch: 3, y: 0, lean: 1, fx: 11, fy: -21, sa: -0.5, bx: 9, by: -19, ffx: 8, fbx: -7 }],
       ];
       break;
     case "thrust":
@@ -623,12 +803,13 @@ function buildAttackPose(
       ];
       break;
     case "overhead_slam":
+      // Knight Charge Release: Leap high with glowing blade -> slam straight down toward aim!
       forceTwo = hasWeapon;
       track = [
         [0, { ...READY_POSE, two: forceTwo, crouch: 1, y: -3, lean: -3, fx: -1, fy: -42, sa: -2.45, ffx: 7, fbx: -7 }],
-        [0.20, { ...READY_POSE, two: forceTwo, crouch: -2, y: -7, lean: 1, fx: 8, fy: -44, sa: -1.65, ffx: 9, fbx: -5, toeF: true }],
-        [0.36, { ...READY_POSE, two: forceTwo, crouch: 7.5, y: 0, lean: 7, fx: 21, fy: -15, sa: 0.92, ffx: 14, fbx: -11, toeB: true }],
-        [0.72, { ...READY_POSE, two: forceTwo, crouch: 8, y: 0, lean: 6, fx: 20, fy: -14, sa: 0.98, ffx: 14, fbx: -11, toeB: true }],
+        [0.22, { ...READY_POSE, two: forceTwo, crouch: -2, y: -7.5, lean: 1, fx: 8, fy: -44, sa: -1.65, ffx: 9, fbx: -5, toeF: true }],
+        [0.38, { ...READY_POSE, two: forceTwo, crouch: 7.8, y: 0, lean: 7.5, fx: 21, fy: -14, sa: 0.94, ffx: 14, fbx: -11, toeB: true }],
+        [0.72, { ...READY_POSE, two: forceTwo, crouch: 8.0, y: 0, lean: 6.5, fx: 20, fy: -14, sa: 0.98, ffx: 14, fbx: -11, toeB: true }],
         [1.0, { ...READY_POSE, two: forceTwo, crouch: 3, y: 0, lean: 1, fx: 11, fy: -22, sa: -0.45, ffx: 8, fbx: -7 }],
       ];
       break;
@@ -668,18 +849,18 @@ function buildAttackPose(
     case "orb_levitate":
       forceTwo = weaponName === "staff" || weaponName === "astral_staff";
       track = [
-        [0, { ...READY_POSE, two: forceTwo, crouch: 3, y: 0, lean: 0, fx: 8, fy: -24, sa: -1.4, ffx: 8, fbx: -7 }],
-        [0.26, { ...READY_POSE, two: forceTwo, crouch: -1, y: -4.5, lean: -2, fx: 11, fy: -38, sa: -1.58, bx: -4, by: -26, ffx: 6, fbx: -6 }],
-        [0.68, { ...READY_POSE, two: forceTwo, crouch: 0, y: -4, lean: 3, fx: 18, fy: -31 + pitch * 5, sa: -0.35 + pitch * 0.6, bx: -5, by: -24, ffx: 8, fbx: -7 }],
-        [1.0, { ...READY_POSE, two: forceTwo, crouch: 2, y: 0, lean: 1, fx: 9, fy: -19, sa: -1.1, ffx: 7, fbx: -7 }],
+        [0, { ...READY_POSE, two: forceTwo, crouch: 3, y: -2, lean: 0, fx: 8, fy: -24, sa: -1.4, ffx: 8, fbx: -7 }],
+        [0.26, { ...READY_POSE, two: forceTwo, crouch: -1, y: -5.0, lean: -2, fx: 11, fy: -38, sa: -1.58, bx: -4, by: -26, ffx: 6, fbx: -6 }],
+        [0.68, { ...READY_POSE, two: forceTwo, crouch: 0, y: -4.2, lean: 3, fx: 18, fy: -31 + pitch * 5, sa: -0.35 + pitch * 0.6, bx: -5, by: -24, ffx: 8, fbx: -7 }],
+        [1.0, { ...READY_POSE, two: forceTwo, crouch: 2, y: -2, lean: 1, fx: 9, fy: -19, sa: -1.1, ffx: 7, fbx: -7 }],
       ];
       break;
     case "staff_whirl":
       track = [
-        [0, { ...READY_POSE, crouch: 3, lean: -2, yaw: 0.5, fx: -5, fy: -26, sa: -2.2, bx: 7, by: -21, ffx: 8, fbx: -8 }],
-        [0.26, { ...READY_POSE, crouch: 2, y: -2, lean: 4, yaw: -0.5, fx: 20, fy: -28 + pitch * 5, sa: -0.25 + pitch * 0.5, bx: -7, by: -23, ffx: 12, fbx: -9 }],
-        [0.58, { ...READY_POSE, crouch: 3, y: 0, lean: 6, yaw: -0.95, fx: 18, fy: -21 + pitch * 5, sa: 0.45 + pitch * 0.5, bx: -8, by: -21, ffx: 12, fbx: -9 }],
-        [1.0, { ...READY_POSE, crouch: 2, y: 0, lean: 1, yaw: 0, fx: 9, fy: -18, sa: -1.1, bx: -3, by: -17, ffx: 7, fbx: -7 }],
+        [0, { ...READY_POSE, crouch: 3, y: -2, lean: -2, yaw: 0.5, fx: -5, fy: -26, sa: -2.2, bx: 7, by: -21, ffx: 8, fbx: -8 }],
+        [0.26, { ...READY_POSE, crouch: 2, y: -3, lean: 4, yaw: -0.5, fx: 20, fy: -28 + pitch * 5, sa: -0.25 + pitch * 0.5, bx: -7, by: -23, ffx: 12, fbx: -9 }],
+        [0.58, { ...READY_POSE, crouch: 3, y: -2, lean: 6, yaw: -0.95, fx: 18, fy: -21 + pitch * 5, sa: 0.45 + pitch * 0.5, bx: -8, by: -21, ffx: 12, fbx: -9 }],
+        [1.0, { ...READY_POSE, crouch: 2, y: -1.5, lean: 1, yaw: 0, fx: 9, fy: -18, sa: -1.1, bx: -3, by: -17, ffx: 7, fbx: -7 }],
       ];
       break;
     case "recoil_barrage":
@@ -693,85 +874,103 @@ function buildAttackPose(
       ];
       break;
     case "flurry_1":
+      // Bit Rogue N1: Hyper-fast right-hand diagonal thrust with thin cyan smear
       track = [
-        [0, { ...READY_POSE, crouch: 5, lean: 3, fx: 21, fy: -29 + pitch * 5, sa: -0.45 + pitch, bx: 4, by: -23, sb: -1.1, ffx: 11, fbx: -9, armsFront: true }],
-        [0.25, { ...READY_POSE, crouch: 4, lean: 4, fx: 2, fy: -23, sa: -1.0, bx: 22, by: -23 + pitch * 5, sb: 0.35 + pitch, ffx: 12, fbx: -9, armsFront: true }],
-        [0.52, { ...READY_POSE, crouch: 5, lean: 5, fx: 20, fy: -21 + pitch * 5, sa: 0.15 + pitch, bx: 3, by: -24, sb: -1.2, ffx: 12, fbx: -10, armsFront: true }],
-        [1.0, { ...READY_POSE, crouch: 3, lean: 2, fx: 10, fy: -19, sa: -0.8, bx: 8, by: -21, sb: -0.4, ffx: 9, fbx: -7 }],
+        [0, { ...READY_POSE, crouch: 5.5, lean: 3, twist: -2, fx: -3, fy: -20, sa: -2.4, bx: 6, by: -21, sb: -0.9, ffx: 10, fbx: -9, armsFront: true }],
+        [0.24, { ...READY_POSE, crouch: 4.5, lean: 7.5, twist: 4, fx: 23, fy: -25 + pitch * 5, sa: -0.18 + pitch, bx: -7, by: -22, sb: -2.4, ffx: 13, fbx: -10, toeB: true, armsFront: true }],
+        [0.54, { ...READY_POSE, crouch: 5.0, lean: 6.5, twist: 3, fx: 21, fy: -22 + pitch * 5, sa: 0.12 + pitch, bx: -6, by: -22, sb: -2.2, ffx: 12, fbx: -10, armsFront: true }],
+        [1.0, { ...READY_POSE, crouch: 3.5, lean: 2.5, twist: 0, fx: 10, fy: -19, sa: -0.8, bx: 8, by: -21, sb: -0.4, ffx: 9, fbx: -7 }],
       ];
       break;
     case "flurry_2":
+      // Bit Rogue N2: Dual-blade X-cross slash opening wide!
       track = [
-        [0, { ...READY_POSE, crouch: 5, lean: 4, fx: 2, fy: -23, sa: -1.0, bx: 22, by: -24 + pitch * 5, sb: 0.35 + pitch, ffx: 11, fbx: -9, armsFront: true }],
-        [0.25, { ...READY_POSE, crouch: 4, lean: 5, fx: 21, fy: -31 + pitch * 5, sa: -0.6 + pitch, bx: -6, by: -23, sb: -2.2, ffx: 12, fbx: -9, armsFront: true }],
-        [0.55, { ...READY_POSE, crouch: 6, lean: 6, fx: 22, fy: -22 + pitch * 5, sa: 0.2 + pitch, bx: -9, by: -24, sb: -2.6, ffx: 13, fbx: -10, toeB: true }],
-        [1.0, { ...READY_POSE, crouch: 3, lean: 2, fx: 10, fy: -19, sa: -0.8, bx: 8, by: -21, sb: -0.4, ffx: 9, fbx: -7 }],
+        [0, { ...READY_POSE, crouch: 5.5, lean: 3, fx: -4, fy: -26, sa: -2.2, bx: -4, by: -17, sb: 1.7, ffx: 11, fbx: -9, armsFront: true }],
+        [0.24, { ...READY_POSE, crouch: 3.5, lean: 7.5, twist: -4, fx: 22, fy: -19 + pitch * 5, sa: 0.48 + pitch, bx: 21, by: -30 + pitch * 5, sb: -0.68 + pitch, ffx: 13, fbx: -10, armsFront: true }],
+        [0.56, { ...READY_POSE, crouch: 5.5, lean: 6.5, twist: -3, fx: 20, fy: -18 + pitch * 5, sa: 0.62 + pitch, bx: 18, by: -28 + pitch * 5, sb: -0.78 + pitch, ffx: 13, fbx: -10, toeB: true, armsFront: true }],
+        [1.0, { ...READY_POSE, crouch: 3.5, lean: 2.5, twist: 0, fx: 10, fy: -19, sa: -0.8, bx: 8, by: -21, sb: -0.4, ffx: 9, fbx: -7 }],
       ];
       break;
     case "spin": {
+      // Bit Rogue N3: Coiled anticipation -> razor-low 360° Wind cyclone spin!
       const wide: PoseRecord = {
         ...READY_POSE,
-        crouch: 5,
-        lean: 3,
+        crouch: 6.2,
+        lean: 4,
         fx: 21,
-        fy: -21,
+        fy: -20,
         sa: 0.05,
         sb: 0.1,
-        bx: -9,
-        by: -23,
+        bx: -10,
+        by: -22,
         ffx: 11,
         fbx: -11,
       };
       track = [
-        [0, { ...wide, yaw: 0 }],
-        [0.18, { ...wide, yaw: -1.57 }],
-        [0.36, { ...wide, yaw: -3.14 }],
-        [0.54, { ...wide, yaw: -4.71 }],
-        [0.72, { ...wide, yaw: -Math.PI * 2 }],
-        [1.0, { ...READY_POSE, yaw: -Math.PI * 2, crouch: 3, lean: 1, fx: 12, fy: -21, sa: -0.5, ffx: 8, fbx: -7 }],
+        [0, { ...READY_POSE, crouch: 7.2, lean: 5, yaw: 0.45, fx: -4, fy: -18, bx: 6, by: -19, ffx: 10, fbx: -10 }],
+        [0.20, { ...wide, yaw: -1.4 }],
+        [0.38, { ...wide, yaw: -3.14 }],
+        [0.56, { ...wide, yaw: -4.85 }],
+        [0.74, { ...wide, yaw: -Math.PI * 2 }],
+        [1.0, { ...READY_POSE, yaw: -Math.PI * 2, crouch: 3.5, lean: 2, fx: 12, fy: -20, sa: -0.5, ffx: 8, fbx: -7 }],
       ];
       break;
     }
     case "cast_1":
+      // Chroma Mage N1 (Fire): Smooth hover + crisp right wrist flick (+15° torso twist)
       track = [
-        [0, { ...READY_POSE, crouch: 2, lean: -1, fx: 4, fy: -24, sa: -1.25, bx: -2, by: -17, ffx: 7, fbx: -7 }],
-        [0.28, { ...READY_POSE, crouch: 2, lean: 4, fx: 17, fy: -24 + pitch * 6, sa: -0.15 + pitch * 0.7, bx: -3, by: -17, ffx: 9, fbx: -7 }],
-        [1.0, { ...READY_POSE, crouch: 1, lean: 1, fx: 9, fy: -18, sa: -1.05, bx: -3, by: -16, ffx: 7, fbx: -7 }],
+        [0, { ...READY_POSE, crouch: 1.5, y: -2.2, lean: 0, twist: -2, fx: 5, fy: -23, sa: -1.25, bx: -3, by: -18, ffx: -1, fbx: -6, toeF: true, toeB: true }],
+        [0.28, { ...READY_POSE, crouch: 1.5, y: -2.6, lean: 4.5, twist: 3.5, fx: 18, fy: -24 + pitch * 6, sa: -0.15 + pitch * 0.7, bx: -4, by: -19, ffx: -2, fbx: -7, toeF: true, toeB: true }],
+        [1.0, { ...READY_POSE, crouch: 1.0, y: -2.2, lean: 1.5, twist: 0, fx: 9, fy: -18, sa: -1.05, bx: -3, by: -17, ffx: -1, fbx: -6, toeF: true, toeB: true }],
       ];
       break;
     case "cast_2":
+      // Chroma Mage N2 (Ice): Smooth hover + left-hand horizontal staff push firing ice lance
       track = [
-        [0, { ...READY_POSE, crouch: 4, lean: 1, fx: 8, fy: -17, sa: 0.45, bx: 4, by: -18, ffx: 8, fbx: -7 }],
-        [0.30, { ...READY_POSE, crouch: 2, lean: 5, fx: 18, fy: -30 + pitch * 5, sa: -0.65 + pitch * 0.6, bx: 12, by: -26, armsFront: true, ffx: 9, fbx: -7 }],
-        [1.0, { ...READY_POSE, crouch: 1, lean: 1, fx: 9, fy: -18, sa: -1.05, bx: -3, by: -16, ffx: 7, fbx: -7 }],
+        [0, { ...READY_POSE, crouch: 2.0, y: -2.2, lean: 0, twist: 3, fx: 8, fy: -18, sa: 0.35, bx: 4, by: -19, ffx: -1, fbx: -6, toeF: true, toeB: true }],
+        [0.30, { ...READY_POSE, crouch: 1.2, y: -2.8, lean: 5.0, twist: -4.5, fx: 16, fy: -24 + pitch * 5, sa: -0.22 + pitch * 0.6, bx: 15, by: -25 + pitch * 4, armsFront: true, ffx: -2, fbx: -7, toeF: true, toeB: true }],
+        [1.0, { ...READY_POSE, crouch: 1.0, y: -2.2, lean: 1.5, twist: 0, fx: 9, fy: -18, sa: -1.05, bx: -3, by: -17, ffx: -1, fbx: -6, toeF: true, toeB: true }],
       ];
       break;
     case "cast_3":
+      // Chroma Mage N3 (Volt): Anticipation rise -> staff tip lifted skyward while 3 back orbs discharge lightning!
+      forceTwo = weaponName === "staff" || weaponName === "astral_staff";
+      track = [
+        [0, { ...READY_POSE, two: forceTwo, crouch: 2.5, y: -2.0, lean: -2, fx: 6, fy: -26, sa: -1.35, ffx: -1, fbx: -6, toeF: true, toeB: true }],
+        [0.24, { ...READY_POSE, two: forceTwo, crouch: 0.5, y: -4.2, lean: -3, fx: 9, fy: -38, sa: -1.55, bx: -5, by: -25, ffx: -2, fbx: -7, toeF: true, toeB: true }],
+        [0.44, { ...READY_POSE, two: forceTwo, crouch: 1.5, y: -3.4, lean: 5.5, fx: 19, fy: -25 + pitch * 6, sa: -0.14 + pitch * 0.7, bx: 10, by: -23, ffx: -1, fbx: -7, toeF: true, toeB: true }],
+        [1.0, { ...READY_POSE, two: forceTwo, crouch: 1.5, y: -2.2, lean: 1, fx: 10, fy: -19, sa: -0.95, ffx: -1, fbx: -6, toeF: true, toeB: true }],
+      ];
+      break;
     case "cast_heavy":
       forceTwo = weaponName === "staff" || weaponName === "astral_staff";
       track = [
-        [0, { ...READY_POSE, two: forceTwo, crouch: 2, lean: -2, fx: 8, fy: -34, sa: -1.4, ffx: 8, fbx: -7 }],
-        [0.28, { ...READY_POSE, two: forceTwo, crouch: 4, lean: 6, fx: 19, fy: -23 + pitch * 6, sa: -0.08 + pitch * 0.7, bx: 10, by: -22, ffx: 11, fbx: -9 }],
-        [0.65, { ...READY_POSE, two: forceTwo, crouch: 3, lean: 5, fx: 18, fy: -23 + pitch * 6, sa: -0.12 + pitch * 0.7, bx: 9, by: -21, ffx: 11, fbx: -9 }],
-        [1.0, { ...READY_POSE, two: forceTwo, crouch: 2, lean: 1, fx: 10, fy: -19, sa: -0.95, ffx: 7, fbx: -7 }],
+        [0, { ...READY_POSE, two: forceTwo, crouch: 2, y: -2.5, lean: -2, fx: 8, fy: -34, sa: -1.4, ffx: 8, fbx: -7 }],
+        [0.28, { ...READY_POSE, two: forceTwo, crouch: 3.5, y: -3.2, lean: 6, fx: 19, fy: -23 + pitch * 6, sa: -0.08 + pitch * 0.7, bx: 10, by: -22, ffx: 11, fbx: -9 }],
+        [0.65, { ...READY_POSE, two: forceTwo, crouch: 3, y: -2.5, lean: 5, fx: 18, fy: -23 + pitch * 6, sa: -0.12 + pitch * 0.7, bx: 9, by: -21, ffx: 11, fbx: -9 }],
+        [1.0, { ...READY_POSE, two: forceTwo, crouch: 2, y: -2.0, lean: 1, fx: 10, fy: -19, sa: -0.95, ffx: 7, fbx: -7 }],
       ];
       break;
     case "cast_ult":
       track = [
         [0, { ...READY_POSE, crouch: 4, lean: 0, fx: 8, fy: -20, bx: 6, by: -20, sa: -0.9, ffx: 8, fbx: -7 }],
-        [0.28, { ...READY_POSE, crouch: 2, lean: -2, fx: 10, fy: -36, bx: 12, by: -34, sa: -1.55, armsFront: true, ffx: 8, fbx: -8 }],
-        [0.70, { ...READY_POSE, crouch: 1, lean: -2, fx: 10, fy: -37, bx: 13, by: -35, sa: -1.58, armsFront: true, ffx: 8, fbx: -8 }],
-        [1.0, { ...READY_POSE, crouch: 3, lean: 1, fx: 10, fy: -21, bx: 8, by: -20, sa: -0.75, ffx: 7, fbx: -7 }],
+        [0.28, { ...READY_POSE, crouch: 2, y: -4, lean: -2, fx: 10, fy: -36, bx: 12, by: -34, sa: -1.55, armsFront: true, ffx: 8, fbx: -8 }],
+        [0.70, { ...READY_POSE, crouch: 1, y: -4, lean: -2, fx: 10, fy: -37, bx: 13, by: -35, sa: -1.58, armsFront: true, ffx: 8, fbx: -8 }],
+        [1.0, { ...READY_POSE, crouch: 3, y: 0, lean: 1, fx: 10, fy: -21, bx: 8, by: -20, sa: -0.75, ffx: 7, fbx: -7 }],
       ];
       break;
-    case "shoot":
+    case "shoot": {
+      // Pixel Tinker N1 / N2: Rhythmic 2px barrel recoil + lively alternating shoulder poise
+      const stepTilt = comboStep === 2 ? -0.06 : 0;
+      const stepTwist = comboStep === 2 ? -2.5 : 2;
       track = [
-        [0, { ...READY_POSE, crouch: 2, lean: 1, fx: 15, fy: -23 + pitch * 6, bx: 7, by: -21, sa: pitch, ffx: 7, fbx: -6 }],
-        [0.22, { ...READY_POSE, crouch: 3, lean: -2, fx: 9, fy: -25 + pitch * 5, bx: 4, by: -22, sa: pitch - 0.34, ffx: 7, fbx: -7 }],
-        [0.65, { ...READY_POSE, crouch: 2, lean: 0, fx: 13, fy: -23 + pitch * 6, bx: 6, by: -21, sa: pitch - 0.08, ffx: 7, fbx: -6 }],
-        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 14, fy: -22 + pitch * 6, bx: 6, by: -20, sa: pitch, ffx: 7, fbx: -6 }],
+        [0, { ...READY_POSE, crouch: 2, lean: 1.5, twist: stepTwist, fx: 15, fy: -23 + pitch * 6, bx: 7, by: -21, sa: pitch + stepTilt, ffx: 7, fbx: -6 }],
+        [0.24, { ...READY_POSE, crouch: 3, lean: -1.5, twist: stepTwist - 1, fx: 12, fy: -24 + pitch * 5, bx: 5, by: -22, sa: pitch - 0.24 + stepTilt, ffx: 7, fbx: -7 }],
+        [0.62, { ...READY_POSE, crouch: 2, lean: 0.5, twist: 0, fx: 14, fy: -23 + pitch * 6, bx: 6, by: -21, sa: pitch - 0.06, ffx: 7, fbx: -6 }],
+        [1.0, { ...READY_POSE, crouch: 2, lean: 1, twist: 0, fx: 14, fy: -22 + pitch * 6, bx: 6, by: -20, sa: pitch, ffx: 7, fbx: -6 }],
       ];
       break;
+    }
     case "shoot_heavy":
     case "beam": {
       const isRangedGun =
@@ -783,11 +982,13 @@ function buildAttackPose(
         weaponName === "heavy_crossbow" ||
         weaponName === "repeating_crossbow";
       if (isRangedGun || attackKind === "shoot_heavy") {
-        forceTwo = weaponName === "launcher" || weaponName === "rail_cannon";
+        // Tinker N3 / Charge Laser: 2-frame anticipation chamber charge -> strong 3px shoulder kickback!
+        forceTwo = weaponName === "launcher" || weaponName === "rail_cannon" || attackKind === "beam";
         track = [
-          [0, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: 2, fx: 16, fy: -23 + pitch * 6, bx: 8, by: -21, sa: pitch, ffx: 10, fbx: -8 }],
-          [0.24, { ...READY_POSE, two: forceTwo, crouch: 5.5, lean: -3, fx: 8, fy: -25 + pitch * 4, bx: 4, by: -22, sa: pitch - 0.42, ffx: 10, fbx: -9 }],
-          [0.70, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: -1, fx: 12, fy: -23 + pitch * 5, bx: 6, by: -21, sa: pitch - 0.14, ffx: 10, fbx: -8 }],
+          [0, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: 2.5, fx: 16, fy: -23 + pitch * 6, bx: 8, by: -21, sa: pitch, ffx: 10, fbx: -8 }],
+          [0.20, { ...READY_POSE, two: forceTwo, crouch: 5.0, lean: 3.0, fx: 17, fy: -23 + pitch * 6, bx: 9, by: -21, sa: pitch, ffx: 10, fbx: -9 }],
+          [0.34, { ...READY_POSE, two: forceTwo, crouch: 6.0, lean: -4.0, fx: 8, fy: -25 + pitch * 4, bx: 3, by: -22, sa: pitch - 0.44, ffx: 10, fbx: -10 }],
+          [0.72, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: -1.5, fx: 12, fy: -23 + pitch * 5, bx: 6, by: -21, sa: pitch - 0.14, ffx: 10, fbx: -8 }],
           [1.0, { ...READY_POSE, two: forceTwo, crouch: 3, lean: 1, fx: 14, fy: -21 + pitch * 5, bx: 7, by: -20, sa: pitch, ffx: 8, fbx: -7 }],
         ];
       } else {
@@ -802,7 +1003,6 @@ function buildAttackPose(
       break;
     }
     case "b1_lance_refract":
-      // Coiled polearm brace -> lunging twin-hand horizontal crystal lance thrust & prism split follow-through
       forceTwo = hasWeapon;
       track = [
         [0, { ...READY_POSE, two: forceTwo, crouch: 5.5, lean: -4, yaw: 0.35, fx: -4, fy: -21, sa: -0.22 + pitch * 0.4, ffx: 9, fbx: -9 }],
@@ -812,17 +1012,15 @@ function buildAttackPose(
       ];
       break;
     case "b1_astrolabe_cast":
-      // Levitating two-stage celestial astrolabe elevation -> snapping forward storm-sigil release
       forceTwo = weaponName === "staff" || weaponName === "astral_staff" || weaponName === "b1_tempest_astrolabe";
       track = [
-        [0, { ...READY_POSE, two: forceTwo, crouch: 4, y: 0, lean: -1, fx: 7, fy: -22, sa: -1.45, ffx: 8, fbx: -7 }],
-        [0.24, { ...READY_POSE, two: forceTwo, crouch: -2, y: -5, lean: -3, fx: 9, fy: -40, sa: -1.62, ffx: 6, fbx: -6, toeF: true }],
+        [0, { ...READY_POSE, two: forceTwo, crouch: 4, y: -2, lean: -1, fx: 7, fy: -22, sa: -1.45, ffx: 8, fbx: -7 }],
+        [0.24, { ...READY_POSE, two: forceTwo, crouch: -2, y: -5.5, lean: -3, fx: 9, fy: -40, sa: -1.62, ffx: 6, fbx: -6, toeF: true }],
         [0.60, { ...READY_POSE, two: forceTwo, crouch: 1, y: -3.5, lean: 5, fx: 20, fy: -29 + pitch * 5, sa: -0.18 + pitch * 0.5, ffx: 10, fbx: -8 }],
-        [1.0, { ...READY_POSE, two: forceTwo, crouch: 2, y: 0, lean: 1, fx: 10, fy: -19, sa: -1.1, ffx: 7, fbx: -7 }],
+        [1.0, { ...READY_POSE, two: forceTwo, crouch: 2, y: -2, lean: 1, fx: 10, fy: -19, sa: -1.1, ffx: 7, fbx: -7 }],
       ];
       break;
     case "b1_chrono_recoil":
-      // Twin-hand heavy quantum cannon blast -> sharp airborne backstep recoil kick & mine eject
       forceTwo = weaponName === "launcher" || weaponName === "rail_cannon" || weaponName === "b1_chrono_disruptor";
       track = [
         [0, { ...READY_POSE, two: forceTwo, crouch: 5, lean: 4, fx: 17, fy: -24 + pitch * 5, bx: 8, by: -22, sa: pitch, ffx: 11, fbx: -9 }],
@@ -833,56 +1031,75 @@ function buildAttackPose(
       break;
     case "bow_quick_shot":
     case "bow_elem_shot":
-      track = [
-        [0, { ...READY_POSE, crouch: 3, lean: -1, fx: 14, fy: -23 + pitch * 6, bx: 2, by: -23 + pitch * 3, sa: pitch, pull: true, nocked: true, ffx: 8, fbx: -7 }],
-        [0.34, { ...READY_POSE, crouch: 2, lean: 2, fx: 16, fy: -24 + pitch * 6, bx: -1, by: -23 + pitch * 3, sa: pitch, pull: false, nocked: false, ffx: 9, fbx: -7 }],
-        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch - 0.12, ffx: 7, fbx: -6 }],
-      ];
+      // Ranger 3-step Weak-Point Combo: N1 quick vertical draw -> N2 canted rapid follow-up -> N3 deep draw + recoil hop!
+      if (comboStep === 2) {
+        track = [
+          [0, { ...READY_POSE, crouch: 3.5, lean: 1, twist: 3, yaw: 0.32, fx: 15, fy: -22 + pitch * 6, bx: 1, by: -22 + pitch * 3, sa: pitch + 0.14, pull: true, nocked: true, ffx: 8, fbx: -7 }],
+          [0.28, { ...READY_POSE, crouch: 2.5, lean: 3, twist: 2, yaw: 0.25, fx: 17, fy: -23 + pitch * 6, bx: -2, by: -22 + pitch * 3, sa: pitch + 0.10, pull: false, nocked: false, ffx: 9, fbx: -7 }],
+          [1.0, { ...READY_POSE, crouch: 2, lean: 1, twist: 0, yaw: 0.2, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch - 0.1, ffx: 7, fbx: -6 }],
+        ];
+      } else if (comboStep === 3) {
+        track = [
+          [0, { ...READY_POSE, crouch: 4.5, lean: -2.5, yaw: 0.38, fx: 15, fy: -24 + pitch * 6, bx: -2, by: -24 + pitch * 4, sa: pitch, pull: true, nocked: true, ffx: 9, fbx: -8 }],
+          [0.24, { ...READY_POSE, crouch: 5.0, lean: -3.2, yaw: 0.42, fx: 16, fy: -24 + pitch * 6, bx: -3, by: -24 + pitch * 4, sa: pitch, pull: true, nocked: true, ffx: 10, fbx: -9 }],
+          [0.38, { ...READY_POSE, crouch: 2.0, y: -2.6, lean: -2.0, yaw: 0.28, fx: 17, fy: -25 + pitch * 6, bx: -4, by: -24 + pitch * 3, sa: pitch - 0.08, pull: false, nocked: false, ffx: 9, fbx: -8, toeF: true }],
+          [1.0, { ...READY_POSE, crouch: 2, y: 0, lean: 1, yaw: 0.2, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch - 0.1, ffx: 7, fbx: -6 }],
+        ];
+      } else {
+        track = [
+          [0, { ...READY_POSE, crouch: 3, lean: -1, yaw: 0.28, fx: 14, fy: -23 + pitch * 6, bx: 2, by: -23 + pitch * 3, sa: pitch, pull: true, nocked: true, ffx: 8, fbx: -7 }],
+          [0.32, { ...READY_POSE, crouch: 2, lean: 2, yaw: 0.24, fx: 16, fy: -24 + pitch * 6, bx: -1, by: -23 + pitch * 3, sa: pitch, pull: false, nocked: false, ffx: 9, fbx: -7 }],
+          [1.0, { ...READY_POSE, crouch: 2, lean: 1, yaw: 0.2, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch - 0.12, ffx: 7, fbx: -6 }],
+        ];
+      }
       break;
     case "bow_recurve_volley":
       track = [
-        [0, { ...READY_POSE, crouch: 4, lean: -2, fx: 14, fy: -24 + pitch * 6, bx: 1, by: -24 + pitch * 3, sa: pitch - 0.12, pull: true, nocked: true, ffx: 8, fbx: -8 }],
-        [0.28, { ...READY_POSE, crouch: 2, y: -2, lean: 3, fx: 17, fy: -26 + pitch * 6, bx: -2, by: -24, sa: pitch + 0.08, pull: false, nocked: false, ffx: 10, fbx: -7, toeF: true }],
-        [0.62, { ...READY_POSE, crouch: 3, y: 0, lean: 2, fx: 15, fy: -24 + pitch * 6, bx: 3, by: -22, sa: pitch, pull: true, nocked: true, ffx: 8, fbx: -7 }],
-        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch - 0.1, ffx: 7, fbx: -6 }],
+        [0, { ...READY_POSE, crouch: 4, lean: -2, yaw: 0.3, fx: 14, fy: -24 + pitch * 6, bx: 1, by: -24 + pitch * 3, sa: pitch - 0.12, pull: true, nocked: true, ffx: 8, fbx: -8 }],
+        [0.28, { ...READY_POSE, crouch: 2, y: -2.4, lean: 3, yaw: 0.25, fx: 17, fy: -26 + pitch * 6, bx: -2, by: -24, sa: pitch + 0.08, pull: false, nocked: false, ffx: 10, fbx: -7, toeF: true }],
+        [0.62, { ...READY_POSE, crouch: 3, y: 0, lean: 2, yaw: 0.28, fx: 15, fy: -24 + pitch * 6, bx: 3, by: -22, sa: pitch, pull: true, nocked: true, ffx: 8, fbx: -7 }],
+        [1.0, { ...READY_POSE, crouch: 2, lean: 1, yaw: 0.2, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch - 0.1, ffx: 7, fbx: -6 }],
       ];
       break;
     case "bow_long_pierce":
       track = [
-        [0, { ...READY_POSE, crouch: 4.5, lean: -3, fx: 15, fy: -24 + pitch * 6, bx: -1, by: -24 + pitch * 4, sa: pitch, pull: true, nocked: true, ffx: 10, fbx: -9 }],
-        [0.36, { ...READY_POSE, crouch: 3, lean: 4, fx: 18, fy: -24 + pitch * 6, bx: -3, by: -24 + pitch * 4, sa: pitch, pull: false, nocked: false, ffx: 11, fbx: -9 }],
-        [1.0, { ...READY_POSE, crouch: 2.5, lean: 1, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch - 0.1, ffx: 8, fbx: -7 }],
+        [0, { ...READY_POSE, crouch: 4.5, lean: -3, yaw: 0.42, fx: 15, fy: -24 + pitch * 6, bx: -2, by: -24 + pitch * 4, sa: pitch, pull: true, nocked: true, ffx: 10, fbx: -9 }],
+        [0.36, { ...READY_POSE, crouch: 3, y: -1.5, lean: 4, yaw: 0.32, fx: 18, fy: -24 + pitch * 6, bx: -4, by: -24 + pitch * 4, sa: pitch, pull: false, nocked: false, ffx: 11, fbx: -9 }],
+        [1.0, { ...READY_POSE, crouch: 2.5, y: 0, lean: 1, yaw: 0.2, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch - 0.1, ffx: 8, fbx: -7 }],
       ];
       break;
     case "crossbow_snap":
-    case "crossbow_repeater":
+    case "crossbow_repeater": {
+      const kick = comboStep === 3 ? -3.0 : comboStep === 2 ? -1.8 : -1.2;
+      const hopY = comboStep === 3 ? -2.2 : 0;
       track = [
-        [0, { ...READY_POSE, crouch: 2.5, lean: 2, fx: 15, fy: -22 + pitch * 6, bx: 8, by: -21, sa: pitch, nocked: true, ffx: 8, fbx: -7 }],
-        [0.24, { ...READY_POSE, crouch: 3.5, lean: -1.5, fx: 11, fy: -24 + pitch * 5, bx: 5, by: -22, sa: pitch - 0.24, nocked: false, ffx: 8, fbx: -8 }],
-        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 14, fy: -21 + pitch * 5, bx: 7, by: -20, sa: pitch, nocked: true, ffx: 7, fbx: -6 }],
+        [0, { ...READY_POSE, crouch: 2.5, lean: 2, yaw: 0.26, fx: 15, fy: -22 + pitch * 6, bx: 8, by: -21, sa: pitch, nocked: true, ffx: 8, fbx: -7 }],
+        [0.24, { ...READY_POSE, crouch: 3.5, y: hopY, lean: kick, yaw: 0.22, fx: 11, fy: -24 + pitch * 5, bx: 5, by: -22, sa: pitch - 0.24, nocked: false, ffx: 8, fbx: -8 }],
+        [1.0, { ...READY_POSE, crouch: 2, y: 0, lean: 1, yaw: 0.2, fx: 14, fy: -21 + pitch * 5, bx: 7, by: -20, sa: pitch, nocked: true, ffx: 7, fbx: -6 }],
       ];
       break;
+    }
     case "crossbow_heavy_bolt":
     case "crossbow_deadeye":
       forceTwo = weaponName === "heavy_crossbow";
       track = [
-        [0, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: 2, fx: 16, fy: -23 + pitch * 6, bx: 8, by: -21, sa: pitch, nocked: true, ffx: 10, fbx: -8 }],
-        [0.28, { ...READY_POSE, two: forceTwo, crouch: 6, lean: -3, fx: 9, fy: -25 + pitch * 4, bx: 4, by: -22, sa: pitch - 0.36, nocked: false, ffx: 11, fbx: -10 }],
-        [1.0, { ...READY_POSE, two: forceTwo, crouch: 3, lean: 1, fx: 14, fy: -21 + pitch * 5, bx: 7, by: -20, sa: pitch, nocked: true, ffx: 8, fbx: -7 }],
+        [0, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: 2, yaw: 0.3, fx: 16, fy: -23 + pitch * 6, bx: 8, by: -21, sa: pitch, nocked: true, ffx: 10, fbx: -8 }],
+        [0.28, { ...READY_POSE, two: forceTwo, crouch: 6, y: -1.5, lean: -3.5, yaw: 0.25, fx: 9, fy: -25 + pitch * 4, bx: 4, by: -22, sa: pitch - 0.36, nocked: false, ffx: 11, fbx: -10 }],
+        [1.0, { ...READY_POSE, two: forceTwo, crouch: 3, y: 0, lean: 1, yaw: 0.2, fx: 14, fy: -21 + pitch * 5, bx: 7, by: -20, sa: pitch, nocked: true, ffx: 8, fbx: -7 }],
       ];
       break;
     case "ranger_quickstep":
       track = [
-        [0, { ...READY_POSE, crouch: 5, lean: 6, fx: 12, fy: -20 + pitch * 5, bx: -4, by: -18, sa: pitch - 0.2, ffx: 12, fbx: -10, toeB: true }],
-        [0.45, { ...READY_POSE, crouch: 3, y: -3, lean: 4, fx: 16, fy: -23 + pitch * 6, bx: 2, by: -22, sa: pitch, pull: true, nocked: true, ffx: 10, fbx: -9 }],
-        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 14, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch, ffx: 8, fbx: -7 }],
+        [0, { ...READY_POSE, crouch: 5.5, lean: 7, yaw: -0.9, fx: 12, fy: -20 + pitch * 5, bx: -4, by: -18, sa: pitch - 0.2, ffx: 12, fbx: -10, toeB: true }],
+        [0.45, { ...READY_POSE, crouch: 3, y: -3, lean: 4, yaw: 0.25, fx: 16, fy: -23 + pitch * 6, bx: 2, by: -22, sa: pitch, pull: true, nocked: true, ffx: 10, fbx: -9 }],
+        [1.0, { ...READY_POSE, crouch: 2, y: 0, lean: 1, yaw: 0.2, fx: 14, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch, ffx: 8, fbx: -7 }],
       ];
       break;
     case "ranger_chromatic_hunt":
       track = [
         [0, { ...READY_POSE, crouch: 4, y: -1, lean: -2, fx: 10, fy: -32, bx: 12, by: -30, sa: -1.1, pull: true, nocked: true, ffx: 8, fbx: -8 }],
-        [0.36, { ...READY_POSE, crouch: 2, y: -4, lean: 3, fx: 17, fy: -25 + pitch * 6, bx: -1, by: -24, sa: pitch, pull: true, nocked: true, ffx: 10, fbx: -8, toeF: true }],
-        [1.0, { ...READY_POSE, crouch: 2, lean: 1, fx: 14, fy: -22 + pitch * 5, bx: 5, by: -21, sa: pitch, ffx: 8, fbx: -7 }],
+        [0.36, { ...READY_POSE, crouch: 2, y: -4.5, lean: 3, fx: 17, fy: -25 + pitch * 6, bx: -1, by: -24, sa: pitch, pull: true, nocked: true, ffx: 10, fbx: -8, toeF: true }],
+        [1.0, { ...READY_POSE, crouch: 2, y: 0, lean: 1, fx: 14, fy: -22 + pitch * 5, bx: 5, by: -21, sa: pitch, ffx: 8, fbx: -7 }],
       ];
       break;
   }
@@ -894,6 +1111,169 @@ function buildAttackPose(
     face: base.face,
   };
   if (weaponName) {
+    out.weapon = weaponName;
+    if (forceTwo || base.two) out.two = true;
+    else delete out.two;
+  } else {
+    delete out.weapon;
+    delete out.two;
+  }
+  if (base.offWeapon) out.offWeapon = base.offWeapon;
+  return out;
+}
+
+/** Dedicated choreography for Active Skill [E] & [E2] Reactivations across all 5 classes. */
+function buildSkillEPose(
+  base: PoseRecord,
+  classId: ClassId,
+  phase: number,
+  pitch: number,
+  hasWeapon: boolean,
+  weaponName: string | undefined,
+  skillRecast: boolean
+): PoseRecord {
+  const u = (phase + 0.5) / 8;
+  let track: PoseKey[];
+  let forceTwo = false;
+
+  if (classId === "prism_knight") {
+    if (skillRecast) {
+      // Knight E2: Snap shield sideways releasing a straight [Prism] beam!
+      track = [
+        [0, { ...READY_POSE, crouch: 5, lean: 4, twist: -4, fx: 8, fy: -22, sa: -0.6, bx: 15, by: -23, ffx: 11, fbx: -9 }],
+        [0.26, { ...READY_POSE, crouch: 4.5, lean: 6, twist: 6, fx: 22, fy: -23 + pitch * 5, sa: pitch, bx: -8, by: -22, ffx: 14, fbx: -10, toeB: true }],
+        [0.68, { ...READY_POSE, crouch: 4.0, lean: 5, twist: 5, fx: 21, fy: -23 + pitch * 5, sa: pitch, bx: -7, by: -22, ffx: 13, fbx: -10 }],
+        [1.0, { ...READY_POSE, crouch: 2.5, lean: 1, twist: 0, fx: 11, fy: -20, sa: -0.45, bx: 9, by: -20, ffx: 8, fbx: -7 }],
+      ];
+    } else {
+      // Knight E1: Tuck behind shield lunging forward with hexagonal light barrier!
+      track = [
+        [0, { ...READY_POSE, crouch: 4.5, lean: 3, fx: -4, fy: -19, sa: -2.2, bx: 13, by: -23, ffx: 9, fbx: -8 }],
+        [0.24, { ...READY_POSE, crouch: 6.0, y: -1.5, lean: 9.0, fx: -9, fy: -17, sa: -2.6, bx: 17, by: -23 + pitch * 4, ffx: 14, fbx: -11, toeB: true }],
+        [0.64, { ...READY_POSE, crouch: 5.5, y: 0, lean: 7.5, fx: -7, fy: -18, sa: -2.4, bx: 16, by: -23 + pitch * 4, ffx: 13, fbx: -10, toeB: true }],
+        [1.0, { ...READY_POSE, crouch: 2.5, y: 0, lean: 1.5, fx: 10, fy: -20, sa: -0.5, bx: 10, by: -20, ffx: 8, fbx: -7 }],
+      ];
+    }
+  } else if (classId === "chroma_mage") {
+    // Mage E: Quick circle flourish with staff tip -> tap butt downward in midair activating rune sigil!
+    track = [
+      [0, { ...READY_POSE, crouch: 1.5, y: -2.5, lean: -1, yaw: 0.45, fx: 12, fy: -34, sa: -1.35, bx: -5, by: -22, ffx: -1, fbx: -6, toeF: true, toeB: true }],
+      [0.30, { ...READY_POSE, crouch: 0.5, y: -4.2, lean: 2.5, yaw: -0.45, fx: 18, fy: -28 + pitch * 4, sa: -0.45, bx: 7, by: -24, ffx: -2, fbx: -7, toeF: true, toeB: true }],
+      [0.56, { ...READY_POSE, crouch: 2.5, y: -3.2, lean: 4.0, yaw: 0, fx: 15, fy: -17, sa: -1.55, bx: -4, by: -23, ffx: -1, fbx: -6, toeF: true, toeB: true }],
+      [1.0, { ...READY_POSE, crouch: 1.2, y: -2.2, lean: 1, yaw: 0, fx: 10, fy: -19, sa: -1.1, bx: -3, by: -18, ffx: -1, fbx: -6, toeF: true, toeB: true }],
+    ];
+  } else if (classId === "bit_rogue") {
+    if (skillRecast) {
+      // Rogue E2: Pixel-reconstruct shadow swap bursting both daggers open!
+      track = [
+        [0, { ...READY_POSE, crouch: 6.5, y: -3.0, lean: 2, fx: 8, fy: -25, bx: 8, by: -24, sa: -0.8, sb: 2.2, armsFront: true, ffx: 6, fbx: -6 }],
+        [0.28, { ...READY_POSE, crouch: 4.5, y: -1.5, lean: 7, twist: -6, fx: 23, fy: -24 + pitch * 5, bx: -14, by: -26, sa: 0.2 + pitch, sb: -2.5, ffx: 14, fbx: -11, toeB: true }],
+        [0.64, { ...READY_POSE, crouch: 5.0, y: 0, lean: 5.5, twist: -4, fx: 21, fy: -22 + pitch * 5, bx: -12, by: -24, sa: 0.35 + pitch, sb: -2.4, ffx: 13, fbx: -10 }],
+        [1.0, { ...READY_POSE, crouch: 3.5, y: 0, lean: 2.5, twist: 0, fx: 10, fy: -19, bx: 8, by: -21, sa: -0.8, sb: -0.4, ffx: 9, fbx: -7 }],
+      ];
+    } else {
+      // Rogue E1: Razor-low purple slash-dash through enemies leaving Shadow Clone
+      track = [
+        [0, { ...READY_POSE, crouch: 6.5, lean: 5, fx: -6, fy: -17, bx: 7, by: -19, sa: -2.6, sb: 0.3, ffx: 10, fbx: -9 }],
+        [0.24, { ...READY_POSE, crouch: 7.8, y: -1.5, lean: 11.5, fx: 23, fy: -21 + pitch * 5, bx: -11, by: -21, sa: 0.12 + pitch, sb: -2.75, ffx: 15, fbx: -12, toeB: true }],
+        [0.62, { ...READY_POSE, crouch: 7.0, y: 0, lean: 9.0, fx: 20, fy: -20 + pitch * 5, bx: -10, by: -21, sa: 0.25 + pitch, sb: -2.65, ffx: 14, fbx: -11, toeB: true }],
+        [1.0, { ...READY_POSE, crouch: 3.5, y: 0, lean: 2.5, fx: 10, fy: -19, bx: 8, by: -21, sa: -0.8, sb: -0.4, ffx: 9, fbx: -7 }],
+      ];
+    }
+  } else if (classId === "pixel_tinker") {
+    // Tinker E: Left hand lobs metal core along arc while right braces cannon; leans into thruster recoil!
+    track = [
+      [0, { ...READY_POSE, crouch: 4.0, lean: 1, fx: 13, fy: -21 + pitch * 5, bx: -6, by: -16, sa: pitch, ffx: 9, fbx: -8 }],
+      [0.28, { ...READY_POSE, crouch: 3.5, y: -1.5, lean: -3.0, fx: 14, fy: -22 + pitch * 5, bx: 18, by: -32 + pitch * 4, sa: pitch - 0.15, armsFront: true, ffx: 11, fbx: -10, toeF: true }],
+      [0.64, { ...READY_POSE, crouch: 5.0, y: 0, lean: -2.5, fx: 13, fy: -22 + pitch * 5, bx: 14, by: -26, sa: pitch - 0.08, ffx: 11, fbx: -9 }],
+      [1.0, { ...READY_POSE, crouch: 2.5, y: 0, lean: 1, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch, ffx: 8, fbx: -7 }],
+    ];
+  } else {
+    // Chroma Ranger E: Low acrobatic tumble -> spring upright mid-landing firing 2 parallel arrows!
+    track = [
+      [0, { ...READY_POSE, crouch: 7.0, y: -1.5, lean: 9.0, yaw: -1.15, fx: 10, fy: -18, bx: -6, by: -17, sa: pitch - 0.35, ffx: 12, fbx: -10, toeB: true }],
+      [0.34, { ...READY_POSE, crouch: 5.5, y: -3.2, lean: 6.5, yaw: -2.35, fx: 13, fy: -21, bx: -3, by: -20, sa: pitch - 0.15, ffx: 10, fbx: -10, toeF: true }],
+      [0.54, { ...READY_POSE, crouch: 3.0, y: -2.5, lean: 3.5, yaw: 0.25, fx: 17, fy: -23 + pitch * 6, bx: 0, by: -23 + pitch * 3, sa: pitch, pull: true, nocked: true, ffx: 11, fbx: -9 }],
+      [0.78, { ...READY_POSE, crouch: 2.5, y: 0, lean: 2.0, yaw: 0.22, fx: 16, fy: -23 + pitch * 6, bx: -2, by: -23, sa: pitch, pull: false, nocked: false, ffx: 10, fbx: -8 }],
+      [1.0, { ...READY_POSE, crouch: 2.0, y: 0, lean: 1.0, yaw: 0.18, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch, ffx: 8, fbx: -7 }],
+    ];
+  }
+
+  const sampled = poseAtFn(track, u);
+  const out: PoseRecord = { ...base, ...sampled, face: base.face };
+  if (weaponName && hasWeapon) {
+    out.weapon = weaponName;
+    if (forceTwo || base.two) out.two = true;
+    else delete out.two;
+  } else {
+    delete out.weapon;
+    delete out.two;
+  }
+  if (base.offWeapon) out.offWeapon = base.offWeapon;
+  return out;
+}
+
+/** Dedicated choreography for Signature Ultimate [Q] with 8-12f anticipation & heroic active apex. */
+function buildUltQPose(
+  base: PoseRecord,
+  classId: ClassId,
+  phase: number,
+  pitch: number,
+  hasWeapon: boolean,
+  weaponName: string | undefined
+): PoseRecord {
+  const u = (phase + 0.5) / 8;
+  let track: PoseKey[];
+  let forceTwo = false;
+
+  if (classId === "prism_knight") {
+    // Knight Q: Low hop raising blade high -> plant sword vertically straight down into ground center!
+    forceTwo = hasWeapon;
+    track = [
+      [0, { ...READY_POSE, two: forceTwo, crouch: 5.0, y: 0, lean: -2, fx: 4, fy: -34, sa: -1.7, ffx: 8, fbx: -8 }],
+      [0.26, { ...READY_POSE, two: forceTwo, crouch: -1.0, y: -5.5, lean: -1, fx: 6, fy: -43, sa: -1.58, ffx: 9, fbx: -6, toeF: true }],
+      [0.42, { ...READY_POSE, two: forceTwo, crouch: 7.8, y: 0, lean: 4.0, fx: 9, fy: -12, sa: 1.56, ffx: 13, fbx: -11, toeB: true }],
+      [0.78, { ...READY_POSE, two: forceTwo, crouch: 7.4, y: 0, lean: 3.5, fx: 9, fy: -13, sa: 1.56, ffx: 13, fbx: -11 }],
+      [1.0, { ...READY_POSE, two: forceTwo, crouch: 2.5, y: 0, lean: 1.0, fx: 10, fy: -21, sa: -0.5, ffx: 8, fbx: -7 }],
+    ];
+  } else if (classId === "chroma_mage") {
+    // Mage Q: Levitate higher (y: -6.5px), arms spread wide beneath 7-color overhead halo, staff pointed skyward!
+    track = [
+      [0, { ...READY_POSE, crouch: 2.5, y: -3.0, lean: -1, fx: 8, fy: -26, bx: 5, by: -24, sa: -1.45, ffx: -1, fbx: -6, toeF: true, toeB: true }],
+      [0.28, { ...READY_POSE, crouch: -1.5, y: -6.5, lean: -2.5, fx: 16, fy: -36, bx: -14, by: -33, sa: -1.58, armsFront: true, ffx: -2, fbx: -7, toeF: true, toeB: true }],
+      [0.74, { ...READY_POSE, crouch: -1.0, y: -6.2, lean: -2.0, fx: 17, fy: -37, bx: -15, by: -34, sa: -1.58, armsFront: true, ffx: -2, fbx: -7, toeF: true, toeB: true }],
+      [1.0, { ...READY_POSE, crouch: 1.5, y: -2.5, lean: 1.0, fx: 10, fy: -21, bx: -3, by: -18, sa: -1.1, ffx: -1, fbx: -6, toeF: true, toeB: true }],
+    ];
+  } else if (classId === "bit_rogue") {
+    // Rogue Q: Clasp twin daggers in X before face -> blink-vanish cross slash -> split out into twin-clone combat stance!
+    track = [
+      [0, { ...READY_POSE, crouch: 5.0, lean: 2.0, fx: 9, fy: -27, bx: 7, by: -26, sa: -0.75, sb: 2.35, armsFront: true, ffx: 9, fbx: -8 }],
+      [0.28, { ...READY_POSE, crouch: 6.2, lean: 4.0, fx: 10, fy: -28, bx: 8, by: -27, sa: -0.68, sb: 2.42, armsFront: true, ffx: 10, fbx: -9 }],
+      [0.52, { ...READY_POSE, crouch: 4.5, y: -3.5, lean: 9.0, fx: 23, fy: -22 + pitch * 4, bx: -12, by: -25, sa: 0.15 + pitch, sb: -2.55, ffx: 13, fbx: -11, toeB: true }],
+      [0.76, { ...READY_POSE, crouch: 4.8, y: 0, lean: 5.5, fx: 20, fy: -20, bx: -10, by: -22, sa: 0.35, sb: -2.45, ffx: 12, fbx: -10 }],
+      [1.0, { ...READY_POSE, crouch: 3.5, y: 0, lean: 2.5, fx: 10, fy: -19, bx: 8, by: -21, sa: -0.8, sb: -0.4, ffx: 9, fbx: -7 }],
+    ];
+  } else if (classId === "pixel_tinker") {
+    // Tinker Q: Slap wrist console / tap backpack -> antenna radiates cyan wave deploying Overload Drone!
+    track = [
+      [0, { ...READY_POSE, crouch: 3.5, lean: 2.0, fx: 8, fy: -23, bx: 11, by: -23, sa: -0.35, armsFront: true, ffx: 8, fbx: -7 }],
+      [0.32, { ...READY_POSE, crouch: 4.2, lean: -1.0, fx: 10, fy: -24, bx: -7, by: -27, sa: -0.22, ffx: 9, fbx: -8 }],
+      [0.68, { ...READY_POSE, crouch: 2.5, y: -1.5, lean: -2.5, fx: 15, fy: -24 + pitch * 5, bx: -6, by: -31, sa: pitch - 0.18, ffx: 10, fbx: -9 }],
+      [1.0, { ...READY_POSE, crouch: 2.0, y: 0, lean: 1.0, fx: 13, fy: -21 + pitch * 5, bx: 6, by: -20, sa: pitch, ffx: 8, fbx: -7 }],
+    ];
+  } else {
+    // Chroma Ranger Q: Quick 1-beat hop drawing bow skyward -> burst emerald wind ring outward!
+    track = [
+      [0, { ...READY_POSE, crouch: 4.8, y: 0, lean: -1.5, fx: 11, fy: -25, bx: 4, by: -24, sa: -0.7, pull: true, nocked: true, ffx: 9, fbx: -8 }],
+      [0.32, { ...READY_POSE, crouch: 1.5, y: -5.0, lean: -2.0, fx: 10, fy: -36, bx: 1, by: -31, sa: -1.28, pull: true, nocked: true, ffx: 10, fbx: -7, toeF: true }],
+      [0.64, { ...READY_POSE, crouch: 2.5, y: -2.2, lean: 3.5, fx: 17, fy: -25 + pitch * 5, bx: -2, by: -24, sa: pitch, pull: false, nocked: false, ffx: 11, fbx: -9 }],
+      [1.0, { ...READY_POSE, crouch: 2.0, y: 0, lean: 1.5, fx: 14, fy: -22 + pitch * 5, bx: 5, by: -21, sa: pitch, ffx: 8, fbx: -7 }],
+    ];
+  }
+
+  const sampled = poseAtFn(track, u);
+  const out: PoseRecord = { ...base, ...sampled, face: base.face };
+  if (weaponName && hasWeapon) {
     out.weapon = weaponName;
     if (forceTwo || base.two) out.two = true;
     else delete out.two;
@@ -917,8 +1297,12 @@ function buildPoseForState(
   attackKind: HeroAttackKind,
   attackPhase: number,
   pitch: number,
-  chargeBucket: number,
-  shieldGuard: boolean
+  chargeTier: number,
+  shieldGuard: boolean,
+  sprinting = false,
+  strafeDir: -1 | 0 | 1 = 0,
+  comboStep: 1 | 2 | 3 = 1,
+  skillRecast = false
 ): PoseRecord {
   const isBare = !hasWeapon;
   const wf = ((frameIdx % 4) + 4) % 4;
@@ -970,7 +1354,7 @@ function buildPoseForState(
   }
 
   // Slight back-angle yaw hint when running strictly North
-  if (facingDir === "up" && animState !== "attack") {
+  if (facingDir === "up" && animState !== "attack" && animState !== "skill_e" && animState !== "ult_q") {
     base.yaw = facing < 0 ? 0.35 : -0.35;
   }
 
@@ -995,141 +1379,247 @@ function buildPoseForState(
       };
     }
     if (classId === "chroma_mage") {
-      return { ...base, crouch: breath + gCrouch, fx: 8, fy: -16, bx: bx ?? -4, by: by ?? -16, sa: -1.35 };
+      return {
+        ...base,
+        crouch: breath * 0.5 + gCrouch,
+        y: -2.0 - breath * 0.4,
+        fx: 8,
+        fy: -16,
+        bx: bx ?? -4,
+        by: by ?? -16,
+        sa: -1.35,
+        toeF: true,
+        toeB: true,
+      };
     }
     if (classId === "pixel_tinker") {
       return { ...base, crouch: breath + gCrouch, fx: 9, fy: -18, bx: bx ?? 4, by: by ?? -17, sa: -0.05 };
     }
     if (classId === "chroma_ranger") {
-      return { ...base, crouch: 1.2 + breath + gCrouch, lean: 1.5, fx: 11, fy: -19, bx: bx ?? 3, by: by ?? -18, sa: -0.18 };
+      return {
+        ...base,
+        crouch: 1.2 + breath + gCrouch,
+        lean: 1.5,
+        yaw: 0.24,
+        fx: 11,
+        fy: -19,
+        bx: bx ?? 3,
+        by: by ?? -18,
+        sa: -0.18,
+      };
     }
     if (classId === "bit_rogue") {
-      return { ...base, crouch: 2 + breath + gCrouch, lean: 2, fx: -5, fy: -14, bx: bx ?? 8, by: by ?? -16, sa: -2.4, sb: 0.25 };
+      return { ...base, crouch: 2.8 + breath + gCrouch, lean: 2.5, fx: -5, fy: -14, bx: bx ?? 8, by: by ?? -16, sa: -2.4, sb: 0.25 };
     }
-    return { ...base, crouch: breath + gCrouch, fx: 2, fy: -15, bx: bx ?? 9, by: by ?? -17, sa: -0.55 };
+    return { ...base, crouch: 0.8 + breath + gCrouch, fx: 2, fy: -15, bx: bx ?? 10, by: by ?? -18, sa: -0.55 };
   }
 
   if (animState === "run") {
-    // 4-phase stride cycle matching 16-bit action cadence
-    const strides = [
-      { crouch: 1.0, lean: 2.5, ffx: 5, ffy: -3.5, fbx: -5, fby: -3, armShift: 3 },
-      { crouch: 2.2, lean: 3.0, ffx: 1, ffy: -4.8, fbx: 1, fby: -2.5, armShift: 0 },
-      { crouch: 1.0, lean: 2.5, ffx: -5, ffy: -3, fbx: 5, fby: -3.5, armShift: -3 },
-      { crouch: 2.2, lean: 3.0, ffx: -1, ffy: -2.5, fbx: -1, fby: -4.8, armShift: 0 },
-    ][wf];
-    return {
+    const stride = getClassStrideSample(classId, wf, sprinting);
+    const out: PoseRecord = {
       ...base,
-      crouch: strides.crouch + (shieldGuard ? 1.5 : 0),
-      lean: strides.lean,
-      ffx: strides.ffx,
-      ffy: strides.ffy,
-      fbx: strides.fbx,
-      fby: strides.fby,
-      fx: (isBare ? 7 : classId === "chroma_ranger" ? 9 : 3) + strides.armShift,
-      fy: -16 + (wf & 1),
-      bx: shieldGuard ? 11 : (isBare ? 10 : classId === "chroma_ranger" ? 2 : 7) - strides.armShift,
-      by: shieldGuard ? -23 : -16,
-      armsFront: isBare || classId === "pixel_tinker" || classId === "chroma_ranger",
+      crouch: stride.crouch + (shieldGuard ? 1.5 : 0),
+      lean: stride.lean,
+      ...(typeof stride.y === "number" ? { y: stride.y } : {}),
+      ffx: stride.ffx,
+      ffy: stride.ffy,
+      fbx: stride.fbx,
+      fby: stride.fby,
+      ...(stride.toeF ? { toeF: true } : {}),
+      ...(stride.toeB ? { toeB: true } : {}),
     };
+
+    if (isBare) {
+      out.fx = 7 + stride.armShift;
+      out.fy = -16 + (wf & 1);
+      out.bx = shieldGuard ? 11 : 10 - stride.armShift;
+      out.by = shieldGuard ? -23 : -16;
+      out.armsFront = true;
+      return out;
+    }
+
+    if (classId === "prism_knight") {
+      // Shield braced forward on run; hugged across chest on sprint with plume/cape swept back
+      out.fx = sprinting ? -5 : 2 + stride.armShift;
+      out.fy = sprinting ? -16 : -15 + (wf & 1);
+      out.bx = sprinting || shieldGuard ? 13 : 10 - Math.round(stride.armShift * 0.5);
+      out.by = sprinting || shieldGuard ? -22 : -20;
+      out.sa = sprinting ? -2.2 : -0.58;
+      return out;
+    }
+    if (classId === "chroma_mage") {
+      // Staff held angled at hip while gliding smoothly above ground
+      out.fx = 8 + stride.armShift;
+      out.fy = -17;
+      out.bx = -5;
+      out.by = -18;
+      out.sa = sprinting ? -0.45 : -0.82;
+      return out;
+    }
+    if (classId === "bit_rogue") {
+      // Shinobi sprint with twin daggers swept cleanly behind
+      out.fx = sprinting ? -10 : -7 + stride.armShift * 0.5;
+      out.fy = -15;
+      out.bx = sprinting ? -8 : -4 - stride.armShift * 0.5;
+      out.by = -17;
+      out.sa = sprinting ? -2.8 : -2.6;
+      out.sb = sprinting ? -2.65 : -2.45;
+      return out;
+    }
+    if (classId === "pixel_tinker") {
+      // Steady stride with upper body locking particle cannon toward cursor!
+      out.fx = 13;
+      out.fy = -21 + pitch * 5 + (wf & 1);
+      out.bx = 6;
+      out.by = -20 + (wf & 1);
+      out.sa = pitch;
+      out.armsFront = true;
+      return out;
+    }
+    // chroma_ranger: 45° angled upper torso keeping bow/crossbow leveled toward cursor for crisp orb-walk!
+    out.yaw = 0.28;
+    out.fx = 14;
+    out.fy = -22 + pitch * 5;
+    out.bx = 4 - Math.round(stride.armShift * 0.5);
+    out.by = -21 + pitch * 3;
+    out.sa = pitch;
+    out.armsFront = true;
+    return out;
   }
 
   if (animState === "attack") {
-    return buildAttackPose(base, attackKind, attackPhase, pitch, hasWeapon, weaponName);
+    const atkPose = buildAttackPose(base, classId, attackKind, attackPhase, pitch, hasWeapon, weaponName, comboStep);
+    return applyStrafeLegs(atkPose, classId, frameIdx, strafeDir, sprinting);
+  }
+
+  if (animState === "skill_e") {
+    const ePose = buildSkillEPose(base, classId, attackPhase, pitch, hasWeapon, weaponName, skillRecast);
+    return applyStrafeLegs(ePose, classId, frameIdx, strafeDir, sprinting);
+  }
+
+  if (animState === "ult_q") {
+    return buildUltQPose(base, classId, attackPhase, pitch, hasWeapon, weaponName);
   }
 
   if (animState === "charge") {
-    const deep = chargeBucket === 1;
+    const mid = chargeTier >= 1;
+    const peak = chargeTier >= 2;
     const isBow = weaponName === "bow" || weaponName === "recurve_bow";
     const aimedRanged =
       weaponName === "pistol" ||
       weaponName === "launcher" ||
       weaponName === "rail_cannon" ||
+      weaponName === "b1_chrono_disruptor" ||
       weaponName === "crossbow" ||
       weaponName === "heavy_crossbow" ||
       weaponName === "repeating_crossbow";
+
+    let chargePose: PoseRecord;
     if (!isBare && isBow) {
-      return {
+      // Ranger Charge: Full side profile, front foot planted firmly, 3 progressive draw tension tiers!
+      chargePose = {
         ...base,
-        crouch: deep ? 4.2 : 3.0,
-        lean: deep ? -2 : -1,
+        crouch: peak ? 4.8 : mid ? 3.8 : 2.8,
+        lean: peak ? -2.8 : mid ? -1.8 : -1.0,
+        yaw: 0.42,
         fx: 16,
         fy: -23 + pitch * 6,
-        bx: deep ? 0 : 2,
+        bx: peak ? -2 : mid ? 1 : 3,
         by: -23 + pitch * 4,
         sa: pitch,
         pull: true,
         nocked: true,
-        ffx: 9,
-        fbx: -8,
+        ffx: 11,
+        fbx: -9,
       };
-    }
-    const isStaff = weaponName === "staff" || weaponName === "astral_staff";
-    if (!isBare && classId === "prism_knight") {
-      return {
+    } else if (!isBare && classId === "prism_knight") {
+      // Knight Charge: Hold blade straight up skyward gathering light (brighter with chargeTier)
+      chargePose = {
         ...base,
         two: true,
-        crouch: deep ? 3.5 : 2.2,
-        y: deep ? -1.5 : 0,
-        lean: deep ? -3.5 : -2,
-        fx: deep ? 1 : 3,
-        fy: deep ? -42 : -37,
-        bx: 5,
-        by: deep ? -38 : -34,
-        sa: deep ? -2.35 : -2.05,
-        ffx: deep ? 9 : 7,
-        fbx: deep ? -8 : -6,
+        crouch: peak ? 3.8 : mid ? 3.0 : 2.2,
+        y: peak ? -1.8 : 0,
+        lean: peak ? -3.0 : -1.8,
+        fx: peak ? 4 : 5,
+        fy: peak ? -42 : mid ? -39 : -36,
+        bx: 6,
+        by: peak ? -38 : -35,
+        sa: -1.58,
+        ffx: peak ? 10 : 8,
+        fbx: peak ? -9 : -7,
       };
-    }
-    if (!isBare && isStaff) {
-      return {
+    } else if (!isBare && (weaponName === "staff" || weaponName === "astral_staff" || weaponName === "b1_tempest_astrolabe")) {
+      // Mage Charge: Both hands raise staff before chest while 3 orbs spin in front of staff tip!
+      chargePose = {
         ...base,
-        crouch: deep ? 1.5 : 2.5,
-        y: deep ? -2.5 : -1,
-        lean: deep ? -2.5 : -1.5,
-        fx: 10,
-        fy: deep ? -35 : -31,
-        bx: -5,
-        by: deep ? -26 : -23,
-        sa: -1.55 + pitch * 0.35,
-        ffx: 6,
+        two: true,
+        crouch: peak ? 1.2 : 2.0,
+        y: peak ? -3.4 : mid ? -2.8 : -2.2,
+        lean: peak ? -2.0 : -1.0,
+        fx: 12,
+        fy: peak ? -32 : -29,
+        bx: 7,
+        by: peak ? -27 : -25,
+        sa: -1.38 + pitch * 0.35,
+        ffx: -1,
         fbx: -6,
+        toeF: true,
+        toeB: true,
       };
-    }
-    if (!isBare && classId === "bit_rogue") {
-      return {
+    } else if (!isBare && classId === "bit_rogue") {
+      // Rogue Charge: Half-step crouch back, crossed arms in front charging 5 shurikens on fingertips!
+      chargePose = {
         ...base,
-        crouch: deep ? 7.2 : 5.8,
-        lean: deep ? 5.5 : 4,
-        fx: deep ? -8 : -6,
-        fy: -15,
-        bx: deep ? 11 : 9,
-        by: -17,
-        sa: -2.65,
-        sb: 0.45,
-        ffx: 10,
-        fbx: -8,
+        crouch: peak ? 7.0 : mid ? 6.2 : 5.4,
+        lean: peak ? 4.5 : 3.5,
+        fx: 9,
+        fy: -22,
+        bx: 8,
+        by: -21,
+        sa: -0.85,
+        sb: 2.25,
+        armsFront: true,
+        ffx: 9,
+        fbx: -10,
+      };
+    } else if (!isBare && classId === "pixel_tinker") {
+      // Tinker Charge: Wide planted stance clamping particle cannon with both hands as volt arcs pull in!
+      chargePose = {
+        ...base,
+        two: true,
+        crouch: peak ? 5.6 : mid ? 4.8 : 4.0,
+        lean: peak ? 2.5 : 1.5,
+        fx: 15,
+        fy: -22 + pitch * 5,
+        bx: 8,
+        by: -21 + pitch * 4,
+        sa: pitch,
+        ffx: 11,
+        fbx: -10,
+        armsFront: true,
+      };
+    } else {
+      chargePose = {
+        ...base,
+        crouch: peak ? 5.5 : 4,
+        lean: aimedRanged ? (peak ? 2 : 1) : peak ? -4.5 : -3.5,
+        fx: isBare ? (peak ? -8 : -7) : aimedRanged ? 14 : peak ? -9 : -8,
+        fy: aimedRanged ? -22 + pitch * 5 : peak ? -21 : -20,
+        bx: peak ? 5 : 6,
+        by: -18,
+        sa: aimedRanged ? pitch : peak ? -2.45 : -2.2,
+        ffx: peak ? 9 : 7,
+        fbx: peak ? -7 : -6,
+        armsFront: isBare || aimedRanged,
       };
     }
-    return {
-      ...base,
-      crouch: deep ? 5.5 : 4,
-      lean: aimedRanged ? (deep ? 2 : 1) : deep ? -4.5 : -3.5,
-      fx: isBare ? (deep ? -8 : -7) : aimedRanged ? 13 : deep ? -9 : -8,
-      fy: aimedRanged ? -22 + pitch * 5 : deep ? -21 : -20,
-      bx: deep ? 5 : 6,
-      by: -18,
-      sa: aimedRanged ? pitch : deep ? -2.45 : -2.2,
-      ffx: deep ? 9 : 7,
-      fbx: deep ? -7 : -6,
-      armsFront: isBare,
-    };
+    return applyStrafeLegs(chargePose, classId, frameIdx, strafeDir, sprinting);
   }
 
   // Class-specific 4-phase Dash choreography (push-off -> peak burst -> full extension -> brake skid)
   if (classId === "chroma_mage") {
-    // Astral Comet Levitation Glide (feet swept off the ground, staff angled across chest)
-    const mageY = [-2, -5.5, -5.0, -2.5][wf];
-    const mageLean = [4, 7, 6.5, 3.5][wf];
+    const mageY = [-2.5, -5.8, -5.2, -2.8][wf];
+    const mageLean = [4, 7.5, 6.8, 3.8][wf];
     return {
       ...base,
       crouch: [1, -1.5, -1, 0.5][wf],
@@ -1150,7 +1640,6 @@ function buildPoseForState(
   }
 
   if (classId === "bit_rogue") {
-    // Shadow Shinobi Sprint (razor-low crouch, twin daggers swept straight back like wings)
     return {
       ...base,
       crouch: [6.5, 8.2, 7.8, 6.0][wf],
@@ -1171,7 +1660,6 @@ function buildPoseForState(
   }
 
   if (classId === "chroma_ranger") {
-    // Zephyr Acrobatic Vault-Step (airborne wind hop, front knee tucked high, bow ready)
     return {
       ...base,
       crouch: [4.2, 2.2, 2.8, 4.5][wf],
@@ -1192,7 +1680,6 @@ function buildPoseForState(
   }
 
   if (classId === "pixel_tinker") {
-    // Jet-Thruster Power Slide (low boot skid leaning against rocket recoil, weapon leveled ahead)
     return {
       ...base,
       crouch: [5.5, 7.2, 6.8, 5.0][wf],
@@ -1211,7 +1698,7 @@ function buildPoseForState(
     };
   }
 
-  // Prism Knight Vanguard Shield-Shoulder Tackle (shield braced forward, blade swept behind, driving knee)
+  // Prism Knight Vanguard Shield-Shoulder Tackle
   return {
     ...base,
     crouch: [5.0, 6.2, 5.8, 4.5][wf],
@@ -1230,6 +1717,19 @@ function buildPoseForState(
   };
 }
 
+interface HeroBakeExtra {
+  gender?: "male" | "female";
+  attackKind?: HeroAttackKind;
+  attackProgress?: number;
+  comboStep?: 1 | 2 | 3;
+  skillRecast?: boolean;
+  sprinting?: boolean;
+  strafeDir?: -1 | 0 | 1;
+  aimAngle?: number;
+  chargePct?: number;
+  shieldGuard?: boolean;
+}
+
 function buildLoadoutKey(
   classId: ClassId,
   equipment: Partial<Record<EquipSlot, ItemInstance>>,
@@ -1238,14 +1738,7 @@ function buildLoadoutKey(
   facing: number,
   facingDir: string | undefined,
   rigScale: number,
-  extra?: {
-    gender?: "male" | "female";
-    attackKind?: HeroAttackKind;
-    attackProgress?: number;
-    aimAngle?: number;
-    chargePct?: number;
-    shieldGuard?: boolean;
-  }
+  extra?: HeroBakeExtra
 ): { key: string; theme: PixelfxPosedTheme; pose: PoseRecord; wGlow: number } {
   const preset = CLASS_VISUAL_PRESETS[classId];
   const hDef = equipment.helmet ? ITEMS[equipment.helmet.defId] : undefined;
@@ -1405,11 +1898,16 @@ function buildLoadoutKey(
               : "slash_1";
   const attackKind = extra?.attackKind ?? defaultAttackKind;
   const clampedProg = Math.min(0.999, Math.max(0, extra?.attackProgress ?? (frameIdx % 4) * 0.25));
-  const phase = Math.min(5, Math.max(0, Math.floor(clampedProg * 6)));
+  const phase = Math.min(7, Math.max(0, Math.floor(clampedProg * 8)));
   const pitch = computeLocalPitch(extra?.aimAngle);
   const pitchBucket = pitch < -0.1 ? -1 : pitch > 0.1 ? 1 : 0;
-  const chargeBucket = (extra?.chargePct ?? 0) >= 0.65 ? 1 : 0;
+  const cPct = extra?.chargePct ?? 0;
+  const chargeTier = cPct >= 0.82 ? 2 : cPct >= 0.42 ? 1 : 0;
   const shieldGuard = Boolean(extra?.shieldGuard);
+  const sprinting = Boolean(extra?.sprinting);
+  const strafeDir: -1 | 0 | 1 = extra?.strafeDir === -1 ? -1 : extra?.strafeDir === 1 ? 1 : 0;
+  const comboStep: 1 | 2 | 3 = extra?.comboStep === 3 ? 3 : extra?.comboStep === 2 ? 2 : 1;
+  const skillRecast = Boolean(extra?.skillRecast);
 
   const pose = buildPoseForState(
     classId,
@@ -1423,20 +1921,32 @@ function buildLoadoutKey(
     attackKind,
     phase,
     pitch,
-    chargeBucket,
-    shieldGuard
+    chargeTier,
+    shieldGuard,
+    sprinting,
+    strafeDir,
+    comboStep,
+    skillRecast
   );
 
   const elemTag = wInst?.infusedElement && (wInst.enhanceLevel ?? 0) >= 5 ? wInst.infusedElement : "";
   const enhTag = (wInst?.enhanceLevel ?? 0) >= 5 ? "glow" : "";
   const dirTag = facingDir === "up" ? "U" : "F";
   const fSign = facing < 0 ? -1 : 1;
+  const legTag = strafeDir !== 0 ? `:s${strafeDir}:${frameIdx & 3}` : "";
+  const sprintTag = sprinting ? "1" : "0";
   const stateTag =
     animState === "attack"
-      ? `${attackKind}:${phase}:${pitchBucket}`
-      : animState === "charge"
-        ? `chg:${chargeBucket}:${pitchBucket}`
-        : `${frameIdx}:${shieldGuard ? 1 : 0}`;
+      ? `${attackKind}:${comboStep}:${phase}:${pitchBucket}${legTag}`
+      : animState === "skill_e"
+        ? `e${skillRecast ? 2 : 1}:${phase}:${pitchBucket}${legTag}`
+        : animState === "ult_q"
+          ? `q:${phase}:${pitchBucket}`
+          : animState === "charge"
+            ? `chg:${chargeTier}:${pitchBucket}${legTag}`
+            : animState === "run"
+              ? `r:${frameIdx}:${sprintTag}:${shieldGuard ? 1 : 0}:${pitchBucket}`
+              : `${frameIdx}:${shieldGuard ? 1 : 0}`;
 
   const key = [
     classId,
@@ -1608,7 +2118,7 @@ function bakeFrame(
 }
 
 const FRAME_CACHE = new Map<string, BakedPixelfxHero>();
-const MAX_CACHE_SIZE = 600;
+const MAX_CACHE_SIZE = 1200;
 let SILHOUETTE_SCRATCH: [HTMLCanvasElement, CanvasRenderingContext2D] | null = null;
 
 function getSilhouetteScratch(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -1632,14 +2142,7 @@ export function getOrBakePixelfxHero(
   facing: number,
   facingDir: string | undefined,
   rigScale: number,
-  extra?: {
-    gender?: "male" | "female";
-    attackKind?: HeroAttackKind;
-    attackProgress?: number;
-    aimAngle?: number;
-    chargePct?: number;
-    shieldGuard?: boolean;
-  }
+  extra?: HeroBakeExtra
 ): BakedPixelfxHero {
   const built = buildLoadoutKey(classId, equipment, animState, frameIdx, facing, facingDir, rigScale, extra);
   let baked = FRAME_CACHE.get(built.key);
@@ -1661,8 +2164,441 @@ export function getOrBakePixelfxHero(
   return baked;
 }
 
+const MAGE_ORB_COLORS = ["#ff6b3d", "#5ef2ff", "#ffe066"] as const;
+const RAINBOW_HALO_COLORS = ["#ff4d6d", "#ff9e3d", "#ffe066", "#38e89e", "#5ef2ff", "#6e8bff", "#d066ff"] as const;
+
+/**
+ * Lightweight 2-frame elemental/weapon Smear Arc overlay drawn during the active peak window
+ * of attack / skill_e / ult_q — creates ultra-crisp speed feel with zero extra baked frames!
+ */
+function drawWeaponSmearArc(
+  ctx: CanvasRenderingContext2D,
+  classId: ClassId,
+  animState: PixelfxHeroAnimState,
+  attackKind: HeroAttackKind | undefined,
+  attackProgress: number,
+  comboStep: 1 | 2 | 3,
+  skillRecast: boolean,
+  attackElement: ElementType | null | undefined,
+  x: number,
+  y: number,
+  facing: number,
+  aimAngle: number | undefined,
+  rigScale: number,
+  drawScale: number
+) {
+  const isAttackPeak = animState === "attack" && attackProgress >= 0.22 && attackProgress <= 0.54;
+  const isSkillPeak = animState === "skill_e" && attackProgress >= 0.24 && attackProgress <= 0.62;
+  const isUltPeak = animState === "ult_q" && attackProgress >= 0.34 && attackProgress <= 0.68;
+  if (!isAttackPeak && !isSkillPeak && !isUltPeak) return;
+
+  const s = (rigScale / 0.62) * drawScale;
+  const unit = Math.max(1, Math.round(drawScale));
+  const f = facing < 0 ? -1 : 1;
+  const ang = aimAngle ?? (f < 0 ? Math.PI : 0);
+  const cx = x;
+  const cy = y - 13 * s;
+  const elemCol = attackElement ? ELEMENT_META[normalizeElement(attackElement)].color : null;
+
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+
+  if (classId === "prism_knight") {
+    if (animState === "skill_e" && skillRecast) {
+      // E2 Shield-Snap horizontal Prism Beam streak!
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillStyle = elemCol ?? "#5ef2ff";
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(Math.round(8 * s), -unit * 2, Math.round(28 * s), unit * 4);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(Math.round(8 * s), -unit, Math.round(26 * s), unit * 2);
+    } else if (comboStep === 3 || attackKind === "cleave" || attackKind === "overhead_slam") {
+      // N3 Finisher / Slam: Bold Quake-Gold cone smear!
+      ctx.translate(cx, cy + 4 * s);
+      ctx.rotate(ang);
+      ctx.strokeStyle = elemCol ?? "#ffbe44";
+      ctx.lineWidth = Math.max(2, Math.round(3.5 * drawScale));
+      ctx.globalAlpha = 0.82;
+      ctx.beginPath();
+      ctx.arc(0, 0, 21 * s, -0.85, 0.85);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = Math.max(1, Math.round(1.5 * drawScale));
+      ctx.beginPath();
+      ctx.arc(0, 0, 17 * s, -0.65, 0.65);
+      ctx.stroke();
+    } else {
+      // N1 / N2: Crisp gold-white crescent sword smear (reverses curvature on N2!)
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      const rev = comboStep === 2 || attackKind === "slash_2";
+      ctx.strokeStyle = elemCol ?? "#ffe885";
+      ctx.lineWidth = Math.max(2, Math.round(3 * drawScale));
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18 * s, rev ? -1.15 : -0.95, rev ? 0.95 : 1.15);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = unit;
+      ctx.beginPath();
+      ctx.arc(0, 0, 16 * s, rev ? -0.9 : -0.75, rev ? 0.75 : 0.9);
+      ctx.stroke();
+    }
+  } else if (classId === "bit_rogue") {
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    if (comboStep === 2 || attackKind === "flurry_2" || attackKind === "dual_cross_slash" || (animState === "skill_e" && skillRecast)) {
+      // Dual-blade X-Cross Smear (Cyan + Purple)
+      ctx.lineWidth = Math.max(1.5, Math.round(2 * drawScale));
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = elemCol ?? "#2ef2ff";
+      ctx.beginPath();
+      ctx.moveTo(4 * s, -12 * s);
+      ctx.lineTo(22 * s, 10 * s);
+      ctx.stroke();
+      ctx.strokeStyle = "#c066ff";
+      ctx.beginPath();
+      ctx.moveTo(4 * s, 10 * s);
+      ctx.lineTo(22 * s, -12 * s);
+      ctx.stroke();
+    } else if (comboStep === 3 || attackKind === "spin") {
+      // Low 360° Wind-Glitch cyclone ring
+      ctx.strokeStyle = elemCol ?? "#5ef2ff";
+      ctx.lineWidth = Math.max(2, Math.round(2.5 * drawScale));
+      ctx.globalAlpha = 0.78;
+      ctx.beginPath();
+      ctx.arc(0, 2 * s, 19 * s, 0, Math.PI * 1.65);
+      ctx.stroke();
+      ctx.strokeStyle = "#b855ff";
+      ctx.lineWidth = unit;
+      ctx.beginPath();
+      ctx.arc(0, 2 * s, 15 * s, Math.PI * 0.5, Math.PI * 2.1);
+      ctx.stroke();
+    } else {
+      // N1: Razor-thin cyan thrust smear
+      ctx.fillStyle = elemCol ?? "#2ef2ff";
+      ctx.globalAlpha = 0.88;
+      ctx.fillRect(Math.round(8 * s), -unit, Math.round(16 * s), unit * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(Math.round(12 * s), 0, Math.round(10 * s), unit);
+    }
+  } else if (classId === "pixel_tinker") {
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    const isHeavy = comboStep === 3 || attackKind === "shoot_heavy" || attackKind === "beam";
+    ctx.globalAlpha = 0.92;
+    if (isHeavy) {
+      // N3 / Heavy: Bright Cyan chamber flash + electric barrel flare
+      ctx.fillStyle = elemCol ?? "#5ef2ff";
+      ctx.fillRect(Math.round(9 * s), -unit * 3, Math.round(10 * s), unit * 6);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(Math.round(12 * s), -unit, Math.round(8 * s), unit * 2);
+    } else {
+      // N1 / N2: Crisp white muzzle flash
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(Math.round(11 * s), -unit * 2, Math.round(5 * s), unit * 4);
+      ctx.fillStyle = elemCol ?? "#ffe066";
+      ctx.fillRect(Math.round(14 * s), -unit, Math.round(4 * s), unit * 2);
+    }
+  } else if (classId === "chroma_ranger") {
+    ctx.translate(cx, cy);
+    if (animState === "skill_e") {
+      // Acrobatic tumble crescent wind smear!
+      ctx.strokeStyle = elemCol ?? "#38e89e";
+      ctx.lineWidth = Math.max(2, Math.round(2.5 * drawScale));
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(0, 2 * s, 16 * s, -Math.PI * 0.85, Math.PI * 0.45);
+      ctx.stroke();
+    } else {
+      ctx.rotate(ang);
+      const isN3 = comboStep === 3 || attackKind === "bow_long_pierce";
+      ctx.strokeStyle = isN3 ? "#ffe066" : elemCol ?? "#38e89e";
+      ctx.lineWidth = Math.max(1.5, Math.round((isN3 ? 2.6 : 1.6) * drawScale));
+      ctx.globalAlpha = 0.86;
+      ctx.beginPath();
+      ctx.arc(4 * s, 0, (isN3 ? 15 : 12) * s, -0.65, 0.65);
+      ctx.stroke();
+      if (isN3) {
+        // Gold-emerald spiral arrow tip flare!
+        ctx.fillStyle = "#ffe066";
+        ctx.fillRect(Math.round(12 * s), -unit * 2, Math.round(6 * s), unit * 4);
+        ctx.fillStyle = "#38e89e";
+        ctx.fillRect(Math.round(16 * s), -unit, Math.round(6 * s), unit * 2);
+      }
+    }
+  } else if (classId === "chroma_mage") {
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    const col =
+      elemCol ?? (comboStep === 1 ? "#ff6b3d" : comboStep === 2 ? "#5ef2ff" : "#ffe066");
+    ctx.strokeStyle = col;
+    ctx.lineWidth = Math.max(1.5, Math.round(2.4 * drawScale));
+    ctx.globalAlpha = 0.82;
+    ctx.beginPath();
+    ctx.arc(4 * s, 0, (comboStep === 3 ? 17 : 13) * s, -0.78, 0.78);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Class-signature lightweight pixel overlays rendered directly around the baked hero sprite
+ * (zero extra baked frames, 60fps fast).
+ */
+function drawClassAnimOverlays(
+  ctx: CanvasRenderingContext2D,
+  opts: {
+    classId: ClassId;
+    animState: PixelfxHeroAnimState;
+    attackProgress: number;
+    comboStep: 1 | 2 | 3;
+    skillRecast: boolean;
+    sprinting: boolean;
+    strafeDir: -1 | 0 | 1;
+    huntActive: boolean;
+    chargePct: number;
+    x: number;
+    y: number;
+    facing: number;
+    aimAngle: number | undefined;
+    rigScale: number;
+    drawScale: number;
+    time: number;
+  },
+  layer: "back" | "front"
+) {
+  const {
+    classId,
+    animState,
+    attackProgress,
+    comboStep,
+    skillRecast,
+    sprinting,
+    strafeDir,
+    huntActive,
+    chargePct,
+    x,
+    y,
+    facing,
+    aimAngle,
+    rigScale,
+    drawScale,
+    time,
+  } = opts;
+  const s = (rigScale / 0.62) * drawScale;
+  const unit = Math.max(1, Math.round(drawScale));
+  const f = facing < 0 ? -1 : 1;
+
+  ctx.save();
+
+  if (classId === "chroma_mage") {
+    if (layer === "back" && animState !== "charge" && animState !== "ult_q") {
+      // 3 floating elemental orbs behind Mage's back (Fire / Ice / Volt), flashing bright on N3!
+      const n3Flash = animState === "attack" && comboStep === 3 && attackProgress >= 0.18 && attackProgress <= 0.62;
+      for (let i = 0; i < 3; i++) {
+        const a = time * 2.8 + (i * Math.PI * 2) / 3;
+        const ox = Math.round(x - f * 7 * s + Math.cos(a) * 4 * s);
+        const oy = Math.round(y - (17 + i * 3) * s + Math.sin(a * 1.4) * 2 * s);
+        const sz = n3Flash ? unit * 3 : unit * 2;
+        ctx.fillStyle = "#100c18";
+        ctx.fillRect(ox - unit, oy - unit, sz + unit * 2, sz + unit * 2);
+        ctx.fillStyle = MAGE_ORB_COLORS[i];
+        ctx.fillRect(ox, oy, sz, sz);
+        if (n3Flash) {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(ox + Math.floor(unit * 0.5), oy + Math.floor(unit * 0.5), unit, unit);
+        }
+      }
+    }
+    if (layer === "front" && animState === "charge") {
+      // Charge: 3 orbs converge spinning in a tight ring in front of staff tip!
+      const ang = aimAngle ?? (f < 0 ? Math.PI : 0);
+      const rcx = x + Math.cos(ang) * 14 * s;
+      const rcy = y - 16 * s + Math.sin(ang) * 6 * s;
+      const ringR = Math.max(3, (7 - chargePct * 3) * s);
+      for (let i = 0; i < 3; i++) {
+        const a = time * 11 + (i * Math.PI * 2) / 3;
+        const ox = Math.round(rcx + Math.cos(a) * ringR);
+        const oy = Math.round(rcy + Math.sin(a) * ringR);
+        ctx.fillStyle = MAGE_ORB_COLORS[i];
+        ctx.fillRect(ox - unit, oy - unit, unit * 2, unit * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(ox, oy, unit, unit);
+      }
+    }
+    if (layer === "front" && animState === "ult_q") {
+      // Ult Q: 7-color overhead celestial halo!
+      const hy = y - 34 * s;
+      for (let i = 0; i < RAINBOW_HALO_COLORS.length; i++) {
+        const a = time * 6 + (i * Math.PI * 2) / RAINBOW_HALO_COLORS.length;
+        const hx = Math.round(x + Math.cos(a) * 11 * s);
+        const hpy = Math.round(hy + Math.sin(a) * 3.5 * s);
+        ctx.fillStyle = RAINBOW_HALO_COLORS[i];
+        ctx.fillRect(hx - unit, hpy - unit, unit * 2, unit * 2);
+      }
+    }
+  } else if (classId === "prism_knight") {
+    if (layer === "front" && animState === "charge") {
+      // Charge: Vertical glowing blade beam scaling with chargePct!
+      const glowH = Math.round((8 + chargePct * 14) * s);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = chargePct >= 0.82 ? "#ffe066" : "#5ef2ff";
+      ctx.globalAlpha = 0.55 + chargePct * 0.4;
+      ctx.fillRect(Math.round(x + f * 2 * s - unit), Math.round(y - 24 * s - glowH), unit * 3, glowH);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(Math.round(x + f * 2 * s), Math.round(y - 24 * s - glowH), unit, glowH);
+    }
+    if (layer === "front" && animState === "skill_e" && !skillRecast) {
+      // E1: Hexagonal light grid barrier ahead of shield!
+      const gx = Math.round(x + f * 12 * s);
+      const gy = Math.round(y - 14 * s);
+      ctx.strokeStyle = "#5ef2ff";
+      ctx.lineWidth = unit;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3 + Math.PI / 6;
+        const px = gx + Math.cos(a) * 7 * s;
+        const py = gy + Math.sin(a) * 9 * s;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255, 224, 102, 0.35)";
+      ctx.fill();
+    }
+    if (layer === "back" && animState === "ult_q" && attackProgress >= 0.34) {
+      // Ult Q: Expanding 16-bit pixel rainbow shockwave ring around planted sword!
+      const expand = Math.min(1, (attackProgress - 0.34) / 0.66);
+      const rx = (10 + expand * 24) * s;
+      const ry = (4 + expand * 9) * s;
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = RAINBOW_HALO_COLORS[(Math.floor(time * 16) + i * 2) % RAINBOW_HALO_COLORS.length];
+        ctx.globalAlpha = Math.max(0.15, (1 - expand) * 0.85);
+        const crx = Math.max(2, rx - i * 3 * s);
+        const cry = Math.max(1, ry - i * 1.2 * s);
+        const segs = 18;
+        for (let k = 0; k < segs; k++) {
+          const a = (k / segs) * Math.PI * 2;
+          ctx.fillRect(Math.round(x + Math.cos(a) * crx), Math.round(y - 2 * s + Math.sin(a) * cry), unit * 2, unit);
+        }
+      }
+    }
+  } else if (classId === "bit_rogue") {
+    if (layer === "front" && animState === "charge") {
+      // Charge: 5 glowing shuriken stars fanned at crossed fingertips!
+      const fx = x + f * 6 * s;
+      const fy = y - 14 * s;
+      for (let i = -2; i <= 2; i++) {
+        const a = i * 0.28;
+        const sx = Math.round(fx + Math.cos(a) * f * (5 + chargePct * 3) * s);
+        const sy = Math.round(fy + Math.sin(a) * 7 * s);
+        ctx.fillStyle = chargePct >= 0.82 ? "#ffe066" : "#2ef2ff";
+        ctx.fillRect(sx - unit, sy - unit, unit * 2, unit * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(sx, sy, unit, unit);
+      }
+    }
+    if (layer === "front" && animState === "ult_q" && attackProgress >= 0.26 && attackProgress <= 0.64) {
+      // Ult Q: 3 crisscrossing neon slash streaks during brief vanish-blink!
+      ctx.globalCompositeOperation = "lighter";
+      ctx.lineWidth = Math.max(1.5, Math.round(2 * drawScale));
+      const streaks: readonly [number, number, number, number, string][] = [
+        [-16, -24, 16, -4, "#2ef2ff"],
+        [16, -24, -16, -6, "#ff2e63"],
+        [-18, -14, 18, -16, "#c066ff"],
+      ];
+      for (const [x1, y1, x2, y2, col] of streaks) {
+        ctx.strokeStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(x + x1 * s, y + y1 * s);
+        ctx.lineTo(x + x2 * s, y + y2 * s);
+        ctx.stroke();
+      }
+    }
+  } else if (classId === "pixel_tinker") {
+    if (layer === "back" && sprinting && animState === "run") {
+      // Sprint: Small cyan exhaust sparks flickering from backpack!
+      const flick = Math.floor(time * 24) % 3;
+      const ex = Math.round(x - f * (8 + flick * 2) * s);
+      const ey = Math.round(y - 13 * s + (flick - 1) * unit);
+      ctx.fillStyle = "#5ef2ff";
+      ctx.fillRect(ex, ey, unit * 2, unit);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(ex + f * unit, ey, unit, unit);
+    }
+    if (layer === "front" && animState === "charge") {
+      // Charge: Inward-pulling [Volt] arcs converging on particle cannon barrel!
+      const ang = aimAngle ?? (f < 0 ? Math.PI : 0);
+      const bx = x + Math.cos(ang) * 13 * s;
+      const by = y - 14 * s + Math.sin(ang) * 5 * s;
+      for (let i = 0; i < 3; i++) {
+        const a = time * 14 + (i * Math.PI * 2) / 3;
+        const dist = (1 - ((time * 4 + i * 0.33) % 1)) * 9 * s;
+        ctx.fillStyle = i === 0 ? "#ffffff" : "#5ef2ff";
+        ctx.fillRect(Math.round(bx + Math.cos(a) * dist), Math.round(by + Math.sin(a) * dist), unit * 2, unit);
+      }
+    }
+    if (layer === "front" && animState === "ult_q") {
+      // Ult Q: Cyan radial pulse rings emitting from backpack antenna!
+      const ax = Math.round(x - f * 5 * s);
+      const ay = Math.round(y - 24 * s);
+      const rad = (4 + ((time * 18) % 12)) * s;
+      ctx.strokeStyle = "#5ef2ff";
+      ctx.lineWidth = unit;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(ax, ay, rad, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (classId === "chroma_ranger") {
+    if (layer === "back" && (animState === "run" || strafeDir !== 0)) {
+      // Hood feather & half-cape pixel tail fluttering opposite movement vector!
+      const trailSign = strafeDir === -1 ? f : -f;
+      const wave = Math.round(Math.sin(time * (sprinting ? 22 : 14)) * unit);
+      const tx = Math.round(x + trailSign * 7 * s);
+      const ty = Math.round(y - 22 * s + wave);
+      ctx.fillStyle = huntActive ? "#ffe066" : "#38e89e";
+      ctx.fillRect(tx, ty, unit * 3, unit);
+      ctx.fillStyle = "#5ef2ff";
+      ctx.fillRect(tx + trailSign * unit * 2, ty + unit, unit * 2, unit);
+    }
+    if (layer === "front" && animState === "charge") {
+      // Charge: 3-tier bowstring charge glow (white -> emerald -> bright gold)!
+      const tierCol = chargePct >= 0.82 ? "#ffe066" : chargePct >= 0.42 ? "#38e89e" : "#ffffff";
+      const ang = aimAngle ?? (f < 0 ? Math.PI : 0);
+      const ax = Math.round(x + Math.cos(ang) * 11 * s);
+      const ay = Math.round(y - 14 * s + Math.sin(ang) * 5 * s);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = tierCol;
+      ctx.fillRect(ax - unit * 2, ay - unit, unit * 4, unit * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(ax - unit, ay, unit * 2, unit);
+    }
+    if (layer === "front" && animState === "ult_q") {
+      // Ult Q: Expanding 16-bit emerald wind ring!
+      const rad = (6 + attackProgress * 20) * s;
+      const ry = rad * 0.45;
+      ctx.fillStyle = "#38e89e";
+      ctx.globalAlpha = Math.max(0.2, 1 - attackProgress * 0.75);
+      const segs = 16;
+      for (let k = 0; k < segs; k++) {
+        const a = (k / segs) * Math.PI * 2;
+        ctx.fillRect(Math.round(x + Math.cos(a) * rad), Math.round(y - 10 * s + Math.sin(a) * ry), unit * 2, unit);
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
 /**
  * Renders the full 3D-rigged & shaded `pixelfx` character model (with dynamic 5-slot gear,
+ * 7-state animations, Strafe & Kite upper/lower split, 2-frame Smear Arcs, class overlays,
  * additive light glow buffer, orbiting accessory rune, and Aegis/ATK buffs) onto any 2D canvas.
  */
 export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHeroDrawOptions) {
@@ -1679,10 +2615,17 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     facingDir = facing < 0 ? "left" : "right",
     animState = "idle",
     attackKind,
-    attackProgress,
+    attackProgress = 0,
+    comboStep = 1,
+    skillRecast = false,
+    sprinting = false,
+    strafeDir = 0,
+    turnFlash = false,
+    huntActive = false,
+    attackElement = null,
     aimAngle,
     dashAngle,
-    chargePct,
+    chargePct = 0,
     shieldGuard,
     hitFlash = false,
     bleached = false,
@@ -1700,6 +2643,10 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     gender,
     attackKind,
     attackProgress,
+    comboStep,
+    skillRecast,
+    sprinting,
+    strafeDir,
     aimAngle,
     chargePct,
     shieldGuard,
@@ -1735,8 +2682,36 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     return;
   }
 
-  if (animState === "dash" && !hitFlash) {
-    const dAng = dashAngle ?? (facing < 0 ? Math.PI : 0);
+  const overlayOpts = {
+    classId,
+    animState,
+    attackProgress,
+    comboStep,
+    skillRecast,
+    sprinting,
+    strafeDir,
+    huntActive,
+    chargePct,
+    x,
+    y,
+    facing,
+    aimAngle,
+    rigScale,
+    drawScale,
+    time,
+  };
+  if (!hitFlash && !bleached) {
+    drawClassAnimOverlays(ctx, overlayOpts, "back");
+  }
+
+  // Dash / Skill-E movement afterimages
+  const showAfterimages =
+    !hitFlash &&
+    (animState === "dash" ||
+      (animState === "skill_e" &&
+        (classId === "prism_knight" || classId === "bit_rogue" || classId === "chroma_ranger")));
+  if (showAfterimages) {
+    const dAng = dashAngle ?? aimAngle ?? (facing < 0 ? Math.PI : 0);
     const cosA = Math.cos(dAng);
     const sinA = Math.sin(dAng);
     const echoPrimary =
@@ -1805,13 +2780,68 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     ctx.restore();
   }
 
-  ctx.drawImage(baseImg, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
+  // Bit Rogue 1-frame Purple/Cyan Glitch Split Silhouette on sharp direction reversal or N3 Spin!
+  const rogueGlitchSplit =
+    classId === "bit_rogue" &&
+    !hitFlash &&
+    !bleached &&
+    (turnFlash || (animState === "attack" && (comboStep === 3 || attackKind === "spin") && attackProgress >= 0.25 && attackProgress <= 0.52));
+  if (rogueGlitchSplit) {
+    const [silCv, silCtx] = getSilhouetteScratch(baked.w, baked.h);
+    silCtx.clearRect(0, 0, baked.w, baked.h);
+    silCtx.globalCompositeOperation = "source-over";
+    silCtx.drawImage(baked.whiteCanvas, 0, 0);
+    silCtx.globalCompositeOperation = "source-in";
+    silCtx.fillStyle = "#b855ff";
+    silCtx.fillRect(0, 0, baked.w, baked.h);
+    silCtx.globalCompositeOperation = "source-over";
+    ctx.save();
+    ctx.globalAlpha = 0.48;
+    ctx.drawImage(silCv, 0, 0, baked.w, baked.h, dx - Math.round(4 * drawScale), dy, dw, dh);
+    silCtx.globalCompositeOperation = "source-in";
+    silCtx.fillStyle = "#2ef2ff";
+    silCtx.fillRect(0, 0, baked.w, baked.h);
+    silCtx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 0.35;
+    ctx.drawImage(silCv, 0, 0, baked.w, baked.h, dx + Math.round(3 * drawScale), dy, dw, dh);
+    ctx.restore();
+  }
+
+  // Bit Rogue Ult Q brief blink-vanish transparency during crisscross slash peak!
+  const rogueUltBlink =
+    classId === "bit_rogue" && animState === "ult_q" && attackProgress >= 0.30 && attackProgress <= 0.54;
+  if (rogueUltBlink) {
+    ctx.save();
+    ctx.globalAlpha = 0.30;
+    ctx.drawImage(baseImg, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
+    ctx.restore();
+  } else {
+    ctx.drawImage(baseImg, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
+  }
 
   if (!hitFlash && !bleached) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.drawImage(baked.lightCanvas, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
     ctx.restore();
+
+    drawWeaponSmearArc(
+      ctx,
+      classId,
+      animState,
+      attackKind,
+      attackProgress,
+      comboStep,
+      skillRecast,
+      attackElement,
+      x,
+      y,
+      facing,
+      aimAngle,
+      rigScale,
+      drawScale
+    );
+    drawClassAnimOverlays(ctx, overlayOpts, "front");
   }
 
   if (setAuraTheme) {

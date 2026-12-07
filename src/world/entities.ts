@@ -86,6 +86,19 @@ export interface PlayerEntity {
   attackAnimDuration: number;
   attackAnimKind: HeroAttackKind;
   attackAnimAngle: number;
+  attackAnimState?: "attack" | "skill_e" | "ult_q";
+  activeComboStep?: 1 | 2 | 3;
+  attackAnimElement?: ElementType | null;
+  skillRecastAnim?: boolean;
+  skillE2Window?: number;
+  skillE2Kind?: "knight_beam" | "rogue_swap" | null;
+  skillE2Anchor?: { x: number; y: number } | null;
+  strafeDir?: -1 | 0 | 1;
+  turnFlashTime?: number;
+  prevMoveX?: number;
+  animFreezeTime?: number;
+  ultFlashTime?: number;
+  ultShakeEchoTime?: number;
 
   // Derived equipment bonuses & passives
   staminaCostPct: number; // negative = cheaper charge/dash

@@ -123,6 +123,13 @@ export interface PlayerNetSnapshot {
   animState: HeroAnimState;
   attackKind: HeroAttackKind;
   attackProgress: number;
+  comboStep?: 1 | 2 | 3;
+  skillRecast?: boolean;
+  sprinting?: boolean;
+  strafeDir?: -1 | 0 | 1;
+  turnFlash?: boolean;
+  huntActive?: boolean;
+  attackElement?: ElementType | null;
   shieldGuard: boolean;
   aegisActive: boolean;
   buffActive: boolean;

@@ -604,6 +604,11 @@ class MockupTempleStageRenderer {
     const isPreviewing = this.previewMode !== "idle" && this.previewTimer > 0;
     const prog = isPreviewing ? ((2.6 - this.previewTimer) * 1.4) % 1 : 0;
     const atkKind: HeroAttackKind = this.previewMode === "Q" ? "storm" : "cast_ult";
+    const previewAnimState = !isPreviewing
+      ? "idle"
+      : this.previewMode === "Q"
+        ? "ult_q"
+        : "skill_e";
     const starterId = STARTER_WEAPON_BY_CLASS[this.classId] ?? "wpn_starter";
 
     try {
@@ -619,11 +624,13 @@ class MockupTempleStageRenderer {
         drawScale: 1,
         walkFrame,
         facing: -1,
-        animState: isPreviewing ? "attack" : "idle",
+        animState: previewAnimState,
         attackKind: atkKind,
         attackProgress: prog,
+        comboStep: 3,
         time: this.animT,
         buffActive: this.previewMode === "Q",
+        huntActive: this.classId === "chroma_ranger" && this.previewMode === "Q",
       });
     } catch {
       // Safe fallback in minimal headless test environments
