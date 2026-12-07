@@ -513,6 +513,7 @@ export class PixTelOpenWorldGame {
   private lastRaf = 0;
   private _loopStarted = false;
   private _lastFrameErrLogAt = 0;
+  private readonly _drawList: { y: number; draw: () => void }[] = [];
   private ui: GameUiCallbacks;
 
   accountLoggedIn = false;
@@ -6927,7 +6928,9 @@ export class PixTelOpenWorldGame {
       }
 
       try {
-        this._render();
+        if (this.running && (typeof document === "undefined" || !document.hidden)) {
+          this._render();
+        }
       } catch (err) {
         this.recoverFromFrameError("render", err);
       }
@@ -8118,13 +8121,14 @@ export class PixTelOpenWorldGame {
     wx: number,
     wy: number,
     isActiveNearest: boolean,
-    hoverRadius = 17
+    hoverRadius = 17,
+    worldMouse?: { x: number; y: number } | null
   ): InteractFocusMode {
     if (isActiveNearest) return "active";
     if (!this.mobileMode && this.activeModal === null) {
-      const worldMouse = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
-      const mwx = worldMouse.x;
-      const mwy = worldMouse.y;
+      const wm = worldMouse ?? this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
+      const mwx = wm.x;
+      const mwy = wm.y;
       if (Math.hypot(mwx - wx, mwy - (wy - 8)) <= hoverRadius) return "hover";
     }
     return "none";
@@ -8316,7 +8320,12 @@ export class PixTelOpenWorldGame {
     }
 
     // 5. Y-Sorted World Drawables
-    const drawList: { y: number; draw: () => void }[] = [];
+    const drawList = this._drawList;
+    drawList.length = 0;
+    const worldMouse =
+      !this.mobileMode && this.activeModal === null
+        ? this.screenToWorld(this.mouseScreenX, this.mouseScreenY)
+        : null;
 
     const drawTownPlaque = (sx: number, ly: number, label: string, accentCol: string) => {
       drawPa1Plaque(ctx, sx, ly, label, accentCol);
@@ -8353,7 +8362,7 @@ export class PixTelOpenWorldGame {
       const isNearest =
         this.nearestInteractable?.kind === "portal" &&
         this.nearestInteractable.portal.id === portal.id;
-      const focusMode = this._getInteractFocusMode(portal.x, portal.y, isNearest, 20);
+      const focusMode = this._getInteractFocusMode(portal.x, portal.y, isNearest, 20, worldMouse);
       drawList.push({
         y: portal.y - 12,
         draw: () => {
@@ -8408,7 +8417,8 @@ export class PixTelOpenWorldGame {
               b.x,
               b.y,
               this.nearestInteractable?.kind === "altar",
-              22
+              22,
+              worldMouse
             );
             drawPa1ClassAltar(ctx, {
               x: sx,
@@ -8437,7 +8447,8 @@ export class PixTelOpenWorldGame {
           cx,
           cy,
           this.nearestInteractable?.kind === "stash_chest",
-          18
+          18,
+          worldMouse
         );
         drawList.push({
           y: cy,
@@ -8479,7 +8490,8 @@ export class PixTelOpenWorldGame {
           gx,
           gy,
           this.nearestInteractable?.kind === "gacha_altar",
-          20
+          20,
+          worldMouse
         );
         drawList.push({
           y: gy,
@@ -8508,7 +8520,8 @@ export class PixTelOpenWorldGame {
           nx,
           ny,
           this.nearestInteractable?.kind === "notice_board",
-          18
+          18,
+          worldMouse
         );
         drawList.push({
           y: ny,
@@ -8571,7 +8584,8 @@ export class PixTelOpenWorldGame {
         wx,
         wy,
         this.nearestInteractable?.kind === "waypoint" && this.nearestInteractable.wp.id === wp.id,
-        18
+        18,
+        worldMouse
       );
       drawList.push({
         y: wy,
@@ -8602,7 +8616,8 @@ export class PixTelOpenWorldGame {
           wy,
           this.nearestInteractable?.kind === "map_waypoint" &&
             this.nearestInteractable.waypoint.id === waypoint.id,
-          18
+          18,
+          worldMouse
         );
         drawList.push({
           y: wy,
@@ -8634,7 +8649,8 @@ export class PixTelOpenWorldGame {
         wx,
         wy,
         this.nearestInteractable?.kind === "lore" && this.nearestInteractable.lore.id === lore.id,
-        16
+        16,
+        worldMouse
       );
       drawList.push({
         y: wy,
@@ -8666,7 +8682,8 @@ export class PixTelOpenWorldGame {
         wx,
         wy,
         this.nearestInteractable?.kind === "trial" && this.nearestInteractable.challengeId === trial.id,
-        18
+        18,
+        worldMouse
       );
       drawList.push({
         y: wy,
@@ -8706,7 +8723,7 @@ export class PixTelOpenWorldGame {
       const inStrikeRange = !totem.lit && Math.hypot(this.player.x - totem.x, this.player.y - totem.y) <= 44;
       const focusMode = totem.lit
         ? "none"
-        : this._getInteractFocusMode(totem.x, totem.y, inStrikeRange, 16);
+        : this._getInteractFocusMode(totem.x, totem.y, inStrikeRange, 16, worldMouse);
       drawList.push({
         y: totem.y,
         draw: () => {
@@ -8736,7 +8753,8 @@ export class PixTelOpenWorldGame {
               ch.x,
               ch.y,
               this.nearestInteractable?.kind === "chest" && this.nearestInteractable.chest === ch,
-              16
+              16,
+              worldMouse
             );
       drawList.push({
         y: ch.y,
@@ -8761,7 +8779,7 @@ export class PixTelOpenWorldGame {
       if (sx < -30 || sy < -32 || sx > this.viewW + 30 || sy > this.viewH + 30) continue;
       const nearMine = res.alive && Math.hypot(this.player.x - res.x, this.player.y - res.y) <= 36;
       const focusMode = res.alive
-        ? this._getInteractFocusMode(res.x, res.y, nearMine, 16)
+        ? this._getInteractFocusMode(res.x, res.y, nearMine, 16, worldMouse)
         : "none";
       drawList.push({
         y: res.y,
@@ -8792,7 +8810,7 @@ export class PixTelOpenWorldGame {
       if (sx < -32 || sy < -36 || sx > this.viewW + 32 || sy > this.viewH + 36) continue;
       const marker = this.quests.getNpcMarker(npc.id);
       const isNearest = this.nearestInteractable?.kind === "npc" && this.nearestInteractable.npc.id === npc.id;
-      const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18);
+      const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18, worldMouse);
       const nearDist = Math.hypot(this.player.x - nx, this.player.y - ny);
       const facing = nearDist <= 64 || focusMode !== "none" ? (this.player.x < nx ? -1 : 1) : 1;
       const npcBleached = !this.colorSys.isWorldPosRestored(nx, ny);
@@ -9656,6 +9674,7 @@ export class PixTelOpenWorldGame {
 
     drawList.sort((a, b) => a.y - b.y);
     for (const item of drawList) item.draw();
+    drawList.length = 0;
 
     // 6. Projectiles (baked pixelfx atlases + distinct Ranger arrows/bolts, viewport-culled)
     for (const pr of this.projectiles) {
