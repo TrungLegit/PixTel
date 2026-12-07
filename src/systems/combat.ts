@@ -4,6 +4,7 @@ import { rollBossHiddenDrops } from "../data/hiddenItems";
 import { ITEMS, RARITY_INFO, getItemTier } from "../data/items";
 import { maxAllowedEquipTierForLevel } from "./inventorySystem";
 import {
+  curateMonsterKillDrops,
   derivePlayerLuckRating,
   getMapSourceLootTable,
   rollEnemyDropTable,
@@ -5542,13 +5543,38 @@ export class CombatSystem {
     }
     const waveR = e.isWorldBoss ? 480 : e.isBoss ? 260 : 62;
     ctx.colorSys.triggerWave(e.x, e.y, waveR, e.isBoss ? 280 : 180);
-    ctx.vfx.spawnLive("pixtel/color-wave", {
-      x: e.x,
-      y: e.y,
-      options: { radius: Math.min(180, waveR) },
-      priority: e.isBoss ? 5 : 2,
-      maxLife: e.isBoss ? 1.4 : 0.7,
-    });
+    if (e.isBoss) {
+      ctx.vfx.spawnLive("pixtel/color-wave", {
+        x: e.x,
+        y: e.y,
+        options: { radius: Math.min(180, waveR) },
+        priority: 5,
+        maxLife: 1.4,
+      });
+    } else {
+      // Crisp lightweight kill sparks (no distracting yellow/rainbow shockwave circle on regular mob kills!)
+      const sparkCols =
+        e.biome === "meadow"
+          ? ["#6effa8", "#38e8ff"]
+          : e.biome === "quartz"
+            ? ["#7ef2ff", "#d4b5ff"]
+            : e.biome === "amber"
+              ? ["#ff8c42", "#ff5566"]
+              : ["#cc66ff", "#7ee8ff"];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + Math.random() * 0.45;
+        const sp = 36 + Math.random() * 44;
+        ctx.vfx.spawnPixelDot(
+          e.x,
+          e.y - 6,
+          Math.cos(a) * sp,
+          Math.sin(a) * sp - 12,
+          sparkCols[i % sparkCols.length],
+          0.26,
+          2
+        );
+      }
+    }
 
     const spawnedHiddenIds = new Set<string>();
     let lootHandledByServer = false;
@@ -5562,6 +5588,9 @@ export class CombatSystem {
       const partySize = Math.max(1, ctx.coopPartySize ?? ctx.spawner.getCoopPartySize());
       const scaledXp = Math.max(1, Math.round(edef.xp * computeCoopXpMultiplier(partySize)));
       const goldScale = !e.isBoss && partySize >= 2 ? 0.8 : 1;
+      const goldBlessingMult =
+        (ctx.player.goldBuffTime ?? 0) > 0 ? 1 + (ctx.player.goldBuffPct ?? 0.25) : 1;
+      const isMiniBoss = !e.isBoss && edef.ai.startsWith("mini_");
       ctx.onGainXp(scaledXp);
       const sourceKind: LootSourceKind = e.isBoss ? "boss" : "enemy";
       lootHandledByServer = Boolean(
@@ -5599,10 +5628,18 @@ export class CombatSystem {
             pityCounters: ctx.pityCounters,
           });
           ctx.onPityCountersUpdated?.(outcome.pityCounters);
-          if (outcome.goldBonus > 0) {
-            ctx.spawner.spawnGoldLoot(e.x, e.y, Math.max(1, Math.round(outcome.goldBonus * goldScale)));
+          const guaranteedIds = new Set((matrixTable.guaranteed ?? []).map((g) => g.itemId));
+          const curated = curateMonsterKillDrops(outcome.drops, {
+            classId: ctx.player.classId,
+            isBoss: e.isBoss,
+            isMiniBoss,
+            guaranteedItemIds: guaranteedIds,
+          });
+          const totalGold = Math.round((outcome.goldBonus + curated.convertedGold) * goldScale * goldBlessingMult);
+          if (totalGold > 0) {
+            ctx.spawner.spawnGoldLoot(e.x, e.y, Math.max(1, totalGold));
           }
-          for (const d of outcome.drops) {
+          for (const d of curated.drops) {
             ctx.spawner.spawnItemLoot(e.x, e.y, d.itemId, d.qty, d.enhanceLevel);
             const dropDef = ITEMS[d.itemId];
             if (dropDef?.isHidden) {
@@ -5628,11 +5665,17 @@ export class CombatSystem {
         } else {
           const [gMin, gMax] = edef.gold;
           const rawGold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
-          ctx.spawner.spawnGoldLoot(e.x, e.y, Math.max(1, Math.round(rawGold * goldScale)));
 
           const fallbackMapId = e.biome === "town" ? undefined : mapId === "town" ? undefined : mapId;
-          const drops = rollEnemyDropTable(e.defId, fallbackMapId);
-          for (const d of drops) {
+          const rawDrops = rollEnemyDropTable(e.defId, fallbackMapId);
+          const curated = curateMonsterKillDrops(rawDrops, {
+            classId: ctx.player.classId,
+            isBoss: e.isBoss,
+            isMiniBoss,
+          });
+          const totalGold = Math.max(1, Math.round((rawGold + curated.convertedGold) * goldScale * goldBlessingMult));
+          ctx.spawner.spawnGoldLoot(e.x, e.y, totalGold);
+          for (const d of curated.drops) {
             ctx.spawner.spawnItemLoot(e.x, e.y, d.itemId, d.qty, d.enhanceLevel);
             const dropDef = ITEMS[d.itemId];
             if (
@@ -5965,6 +6008,10 @@ export class CombatSystem {
     if (player.defBuffTime > 0) {
       player.defBuffTime = Math.max(0, player.defBuffTime - dt);
       if (player.defBuffTime <= 0) player.defBuffPct = 0;
+    }
+    if ((player.goldBuffTime ?? 0) > 0) {
+      player.goldBuffTime = Math.max(0, (player.goldBuffTime ?? 0) - dt);
+      if (player.goldBuffTime <= 0) player.goldBuffPct = 0;
     }
     if (player.aegisTime > 0) player.aegisTime = Math.max(0, player.aegisTime - dt);
     if (player.potCd && player.potCd > 0) player.potCd = Math.max(0, player.potCd - dt);

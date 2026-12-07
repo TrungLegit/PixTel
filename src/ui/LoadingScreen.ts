@@ -386,8 +386,19 @@ let loadingVfxLastNow = 0;
 let loadingVfxTime = 0;
 let loadingTipTimer: ReturnType<typeof setInterval> | null = null;
 let loadingPctCurrent = 67;
+let loadingPctDisplay = 67;
 let sparkSpawnAccum = 0;
 let sparkSeed = 17;
+
+/** 2x crisp backing scale (1024x572 HD pixel buffer on landscape) for razor-sharp edges on Retina/1080p screens. */
+const LOADING_RENDER_SCALE = 2;
+
+let loadingStaticBake: HTMLCanvasElement | null = null;
+let loadingStaticBakeKey = "";
+let eraserAuraBake: HTMLCanvasElement | null = null;
+let cachedCanvasRect: { left: number; top: number; width: number; height: number } | null = null;
+let cachedTrackRect: { left: number; top: number; width: number; height: number } | null = null;
+let loadingResizeBound = false;
 
 const tipSparks: TipSpark[] = Array.from({ length: 20 }, () => ({
   active: false,
@@ -406,6 +417,62 @@ function nextSparkRand(): number {
   return sparkSeed / 4294967296;
 }
 
+function invalidateLoadingLayoutCache(): void {
+  cachedCanvasRect = null;
+  cachedTrackRect = null;
+}
+
+function refreshLoadingLayoutCache(canvas: HTMLCanvasElement): void {
+  const cRect = canvas.getBoundingClientRect?.();
+  if (cRect && cRect.width > 0 && cRect.height > 0) {
+    cachedCanvasRect = { left: cRect.left, top: cRect.top, width: cRect.width, height: cRect.height };
+  }
+  const fillEl = document.getElementById("loading-bar-fill");
+  const trackEl = fillEl?.parentElement;
+  const tRect = trackEl?.getBoundingClientRect?.();
+  if (tRect && tRect.width > 0 && tRect.height > 0) {
+    cachedTrackRect = { left: tRect.left, top: tRect.top, width: tRect.width, height: tRect.height };
+  }
+}
+
+function getEraserAuraCanvas(): HTMLCanvasElement | null {
+  if (eraserAuraBake) return eraserAuraBake;
+  if (typeof document === "undefined") return null;
+  const cv = document.createElement("canvas");
+  cv.width = 128;
+  cv.height = 128;
+  const gctx = cv.getContext("2d");
+  if (!gctx) return null;
+  const grad = gctx.createRadialGradient(64, 64, 6, 64, 64, 58);
+  grad.addColorStop(0, "rgba(18, 19, 28, 0.24)");
+  grad.addColorStop(0.55, "rgba(18, 19, 28, 0.10)");
+  grad.addColorStop(1, "rgba(18, 19, 28, 0)");
+  gctx.fillStyle = grad;
+  gctx.fillRect(0, 0, 128, 128);
+  eraserAuraBake = cv;
+  return eraserAuraBake;
+}
+
+function getStaticSceneBake(logicalW: number, logicalH: number, isPortrait: boolean): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  const key = `${logicalW}x${logicalH}:${isPortrait ? "p" : "l"}`;
+  if (loadingStaticBake && loadingStaticBakeKey === key) return loadingStaticBake;
+  const cv = document.createElement("canvas");
+  cv.width = logicalW;
+  cv.height = logicalH;
+  const bctx = cv.getContext("2d");
+  if (!bctx) return null;
+  bctx.imageSmoothingEnabled = false;
+  if (isPortrait) {
+    paintPortraitLoadingScene(bctx, logicalW, logicalH);
+  } else {
+    paintLoadingMockupScene(cv);
+  }
+  loadingStaticBake = cv;
+  loadingStaticBakeKey = key;
+  return loadingStaticBake;
+}
+
 function ensureLoadingBgProbe(): void {
   if (typeof Image === "undefined" || loadingBgProbe) return;
   loadingBgProbe = new Image();
@@ -418,16 +485,13 @@ function ensureLoadingBgProbe(): void {
   loadingBgProbe.src = "./ui/loading_bg.png";
 }
 
-function mapRefNormToCanvas(nx: number, ny: number, canvas: HTMLCanvasElement): { x: number; y: number } {
-  const cw = canvas.width;
-  const ch = canvas.height;
-  const rect = canvas.getBoundingClientRect?.();
+function mapRefNormToLogical(nx: number, ny: number, lw: number, lh: number): { x: number; y: number } {
+  const rect = cachedCanvasRect;
   if (!rect || rect.width <= 0 || rect.height <= 0) {
-    return { x: nx * cw, y: ny * ch };
+    return { x: nx * lw, y: ny * lh };
   }
   const viewRatio = rect.width / rect.height;
   const refRatio = 1024 / 571;
-  // When portrait/narrow viewport uses CSS cover centered at 52% horizontal
   if (Math.abs(viewRatio - refRatio) > 0.28) {
     const scale = Math.max(rect.width / 1024, rect.height / 571);
     const drawnW = 1024 * scale;
@@ -437,32 +501,26 @@ function mapRefNormToCanvas(nx: number, ny: number, canvas: HTMLCanvasElement): 
     const domX = nx * drawnW + offX;
     const domY = ny * drawnH + offY;
     return {
-      x: (domX / rect.width) * cw,
-      y: (domY / rect.height) * ch,
+      x: (domX / rect.width) * lw,
+      y: (domY / rect.height) * lh,
     };
   }
-  return { x: nx * cw, y: ny * ch };
+  return { x: nx * lw, y: ny * lh };
 }
 
-function resolveProgressTipCanvasCoords(canvas: HTMLCanvasElement): { x: number; y: number } {
-  const fillEl = document.getElementById("loading-bar-fill");
-  const trackEl = fillEl?.parentElement;
-  const cRect = canvas.getBoundingClientRect?.();
-  if (fillEl && trackEl && cRect && cRect.width > 0 && cRect.height > 0) {
-    const tRect = trackEl.getBoundingClientRect();
-    if (tRect.width > 0 && tRect.height > 0) {
-      const fRect = fillEl.getBoundingClientRect();
-      const tipDomX = fRect.width > 1 ? fRect.right : tRect.left + tRect.width * (loadingPctCurrent / 100);
-      const tipDomY = tRect.top + tRect.height * 0.5;
-      return {
-        x: ((tipDomX - cRect.left) / cRect.width) * canvas.width,
-        y: ((tipDomY - cRect.top) / cRect.height) * canvas.height,
-      };
-    }
+function resolveProgressTipLogicalCoords(lw: number, lh: number, pct: number): { x: number; y: number } {
+  const cRect = cachedCanvasRect;
+  const tRect = cachedTrackRect;
+  if (cRect && tRect && cRect.width > 0 && cRect.height > 0 && tRect.width > 0) {
+    const tipDomX = tRect.left + tRect.width * (pct / 100);
+    const tipDomY = tRect.top + tRect.height * 0.5;
+    return {
+      x: ((tipDomX - cRect.left) / cRect.width) * lw,
+      y: ((tipDomY - cRect.top) / cRect.height) * lh,
+    };
   }
-  // Fallback normalized position matching 2_load_map.png bar track (x=21.48%..80.08%, y=86.2%)
-  const normX = 0.2148 + (0.8008 - 0.2148) * (loadingPctCurrent / 100);
-  return { x: normX * canvas.width, y: 0.862 * canvas.height };
+  const normX = 0.2148 + (0.8008 - 0.2148) * (pct / 100);
+  return { x: normX * lw, y: 0.862 * lh };
 }
 
 function paintPortraitLoadingScene(ctx: CanvasRenderingContext2D, w: number, h: number): void {
@@ -499,26 +557,50 @@ function paintPortraitLoadingScene(ctx: CanvasRenderingContext2D, w: number, h: 
 function renderLoadingVfxFrame(canvas: HTMLCanvasElement, dt: number): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const cRect = canvas.getBoundingClientRect?.();
+  if (!cachedCanvasRect) {
+    refreshLoadingLayoutCache(canvas);
+  }
+  const cRect = cachedCanvasRect;
   const isPortrait = Boolean(cRect && cRect.width > 0 && cRect.height > cRect.width * 1.05);
-  const targetW = isPortrait ? 256 : LOADING_CANVAS_W;
-  const targetH = isPortrait && cRect
+  const logicalW = isPortrait ? 256 : LOADING_CANVAS_W;
+  const logicalH = isPortrait && cRect
     ? Math.max(320, Math.round((256 * cRect.height) / cRect.width))
     : LOADING_CANVAS_H;
 
-  if (canvas.width !== targetW || canvas.height !== targetH) {
-    canvas.width = targetW;
-    canvas.height = targetH;
+  const backingW = logicalW * LOADING_RENDER_SCALE;
+  const backingH = logicalH * LOADING_RENDER_SCALE;
+  if (canvas.width !== backingW || canvas.height !== backingH) {
+    canvas.width = backingW;
+    canvas.height = backingH;
   }
-  const w = canvas.width;
-  const h = canvas.height;
+
+  // Smooth 60fps progress bar easing toward loadingPctCurrent
+  const diff = loadingPctCurrent - loadingPctDisplay;
+  if (Math.abs(diff) > 0.05) {
+    loadingPctDisplay += diff * Math.min(1, dt * 14);
+  } else {
+    loadingPctDisplay = loadingPctCurrent;
+  }
+  const fillEl = document.getElementById("loading-bar-fill");
+  if (fillEl) {
+    fillEl.style.width = `${loadingPctDisplay.toFixed(1)}%`;
+  }
+
+  const w = logicalW;
+  const h = logicalH;
   const reduced = prefersReducedMotion();
+  ctx.setTransform(LOADING_RENDER_SCALE, 0, 0, LOADING_RENDER_SCALE, 0, 0);
   ctx.imageSmoothingEnabled = false;
 
-  if (isPortrait) {
-    paintPortraitLoadingScene(ctx, w, h);
-  } else if (!loadingBgLoaded) {
-    paintLoadingMockupScene(canvas);
+  if (isPortrait || !loadingBgLoaded) {
+    const baked = getStaticSceneBake(w, h, isPortrait);
+    if (baked) {
+      ctx.drawImage(baked, 0, 0);
+    } else if (isPortrait) {
+      paintPortraitLoadingScene(ctx, w, h);
+    } else {
+      paintLoadingMockupScene(canvas);
+    }
   } else {
     ctx.clearRect(0, 0, w, h);
   }
@@ -535,37 +617,27 @@ function renderLoadingVfxFrame(canvas: HTMLCanvasElement, dt: number): void {
     ctx.fillRect(fx + 14, fy - 2, Math.max(16, band.w - 28), 2);
   }
 
-  // 2. Menacing breathing pulse & eye glints on THE ERASER (soft gradient halo — zero box edge)
+  // 2. Menacing breathing pulse & eye glints on THE ERASER (cached offscreen aura — zero per-frame gradient alloc!)
   const breathe = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(loadingVfxTime * 2.2);
   const pEx = Math.round(w * 0.58);
   const pEy = Math.round(h * 0.13);
   const eraserBody = isPortrait
     ? { x: pEx, y: pEy + 36 }
-    : mapRefNormToCanvas(0.576, 0.14, canvas);
+    : mapRefNormToLogical(0.576, 0.14, w, h);
   const eraserLeftEye = isPortrait
     ? { x: pEx - 3, y: pEy + 10 }
-    : mapRefNormToCanvas(615 / 1024, 50.5 / 571, canvas);
+    : mapRefNormToLogical(615 / 1024, 50.5 / 571, w, h);
   const eraserRightEye = isPortrait
     ? { x: pEx + 4, y: pEy + 10 }
-    : mapRefNormToCanvas(630.5 / 1024, 50.5 / 571, canvas);
+    : mapRefNormToLogical(630.5 / 1024, 50.5 / 571, w, h);
 
-  // Smooth circular void shimmer around THE ERASER (no rectangular fillRect box)
-  const rad = 46 + breathe * 6;
-  const grad = ctx.createRadialGradient(
-    eraserBody.x,
-    eraserBody.y,
-    6,
-    eraserBody.x,
-    eraserBody.y,
-    rad
-  );
-  grad.addColorStop(0, `rgba(18, 19, 28, ${(0.12 + breathe * 0.12).toFixed(3)})`);
-  grad.addColorStop(0.55, `rgba(18, 19, 28, ${(0.05 + breathe * 0.05).toFixed(3)})`);
-  grad.addColorStop(1, "rgba(18, 19, 28, 0)");
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(eraserBody.x, eraserBody.y, rad, 0, Math.PI * 2);
-  ctx.fill();
+  const auraCv = getEraserAuraCanvas();
+  if (auraCv) {
+    const auraSize = 96 + breathe * 14;
+    ctx.globalAlpha = 0.65 + breathe * 0.35;
+    ctx.drawImage(auraCv, eraserBody.x - auraSize * 0.5, eraserBody.y - auraSize * 0.5, auraSize, auraSize);
+    ctx.globalAlpha = 1;
+  }
 
   // Subtle ash wisps rising from THE ERASER
   if (!reduced) {
@@ -587,9 +659,9 @@ function renderLoadingVfxFrame(canvas: HTMLCanvasElement, dt: number): void {
   ctx.fillRect(Math.round(eraserLeftEye.x - 2), Math.round(eraserLeftEye.y - 2), 5, 4);
   ctx.fillRect(Math.round(eraserRightEye.x - 2), Math.round(eraserRightEye.y - 2), 5, 4);
 
-  // 3. Sparkling pixel motes at the tip of the progress bar fill
-  const tip = resolveProgressTipCanvasCoords(canvas);
-  if (!reduced && loadingPctCurrent > 2 && loadingPctCurrent < 100) {
+  // 3. Sparkling pixel motes at the tip of the progress bar fill (zero per-spark save/restore!)
+  const tip = resolveProgressTipLogicalCoords(w, h, loadingPctDisplay);
+  if (!reduced && loadingPctDisplay > 2 && loadingPctDisplay < 100) {
     sparkSpawnAccum += dt * 28;
     while (sparkSpawnAccum >= 1) {
       sparkSpawnAccum -= 1;
@@ -617,12 +689,11 @@ function renderLoadingVfxFrame(canvas: HTMLCanvasElement, dt: number): void {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       const fade = Math.max(0, 1 - s.age / s.life);
-      ctx.save();
       ctx.globalAlpha = fade;
       ctx.fillStyle = s.color;
       ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
-      ctx.restore();
     }
+    ctx.globalAlpha = 1;
 
     // Crisp leading spark glint at progress bar tip
     const glint = 0.55 + 0.45 * Math.sin(loadingVfxTime * 11);
@@ -646,6 +717,11 @@ function stopLoadingVfxLoop(): void {
 
 function startLoadingVfxLoop(root: HTMLElement, canvas: HTMLCanvasElement): void {
   ensureLoadingBgProbe();
+  if (!loadingResizeBound && typeof window !== "undefined") {
+    loadingResizeBound = true;
+    window.addEventListener("resize", invalidateLoadingLayoutCache, { passive: true });
+  }
+  refreshLoadingLayoutCache(canvas);
   if (loadingVfxRaf) return;
   loadingVfxLastNow = performance.now();
   renderLoadingVfxFrame(canvas, 0.016);
@@ -657,7 +733,7 @@ function startLoadingVfxLoop(root: HTMLElement, canvas: HTMLCanvasElement): void
       stopLoadingVfxLoop();
       return;
     }
-    const dt = Math.min(0.05, Math.max(0.001, (now - loadingVfxLastNow) / 1000));
+    const dt = Math.min(0.033, Math.max(0.001, (now - loadingVfxLastNow) / 1000));
     loadingVfxLastNow = now;
     if (!document.hidden) {
       loadingVfxTime += dt;
@@ -688,7 +764,11 @@ export function setLoadingScreenState(pct: number, zone?: string, tip?: string):
   const tipEl = document.getElementById("loading-tip-text");
 
   const safePct = Math.max(0, Math.min(100, Math.round(pct)));
+  const wasHidden = root ? root.classList.contains("hidden") : false;
   loadingPctCurrent = safePct;
+  if (wasHidden || safePct < loadingPctDisplay) {
+    loadingPctDisplay = safePct;
+  }
 
   if (zoneEl && zone) {
     zoneEl.textContent = zone;
@@ -697,11 +777,13 @@ export function setLoadingScreenState(pct: number, zone?: string, tip?: string):
     statusEl.textContent = `Đang tải bản đồ... ${safePct}%`;
   }
   if (fillEl) {
-    fillEl.style.width = `${safePct}%`;
+    fillEl.style.width = `${loadingPctDisplay.toFixed(1)}%`;
   }
-  if (tipEl) {
+  if (tipEl && tip !== undefined) {
     const resolvedTip = tip && tip.trim() ? tip : getDefaultLoadingTip();
     renderTipLine(tipEl, resolvedTip);
+  } else if (tipEl && !tipEl.textContent?.trim()) {
+    renderTipLine(tipEl, getDefaultLoadingTip());
   }
   if (root) {
     root.classList.remove("hidden");
@@ -740,9 +822,10 @@ export async function playLoadingTransition(
   let tipIndex = Math.floor(Math.random() * tips.length);
   const zone = opts.zone ?? "ĐỒNG CỎ XÁM — LV 1–5";
   const initialTip = opts.tip ?? tips[tipIndex] ?? getDefaultLoadingTip();
-  const durationMs = Math.max(180, opts.durationMs ?? 380);
+  const durationMs = Math.max(240, opts.durationMs ?? 420);
 
-  setLoadingScreenState(12, zone, initialTip);
+  loadingPctDisplay = 8;
+  setLoadingScreenState(8, zone, initialTip);
 
   if (!opts.tip && durationMs >= 1600) {
     if (loadingTipTimer) clearInterval(loadingTipTimer);
@@ -764,14 +847,34 @@ export async function playLoadingTransition(
     document.fonts?.ready?.catch(() => undefined) ?? Promise.resolve();
   await Promise.race([
     fontWait,
-    new Promise<void>((resolve) => setTimeout(resolve, 160)),
+    new Promise<void>((resolve) => setTimeout(resolve, 140)),
   ]);
 
-  const milestones = [38, 67, 89, 100];
-  const stepMs = Math.max(40, Math.round(durationMs / milestones.length));
-  for (const pct of milestones) {
-    setLoadingScreenState(pct, zone, opts.tip ?? tips[tipIndex]);
-    await new Promise<void>((resolve) => setTimeout(resolve, stepMs));
+  // Smooth continuous 60fps progress curve via requestAnimationFrame (zero choppy setTimeout steps!)
+  if (typeof requestAnimationFrame === "function" && !prefersReducedMotion()) {
+    await new Promise<void>((resolve) => {
+      const startNow = performance.now();
+      const step = (now: number) => {
+        const u = Math.min(1, (now - startNow) / durationMs);
+        const eased = 1 - Math.pow(1 - u, 2.2);
+        const pct = Math.round(8 + eased * 92);
+        loadingPctCurrent = pct;
+        loadingPctDisplay = 8 + eased * 92;
+        const statusEl = document.getElementById("loading-status-text");
+        if (statusEl) statusEl.textContent = `Đang tải bản đồ... ${pct}%`;
+        const fillEl = document.getElementById("loading-bar-fill");
+        if (fillEl) fillEl.style.width = `${loadingPctDisplay.toFixed(1)}%`;
+        if (u >= 1) {
+          resolve();
+        } else {
+          requestAnimationFrame(step);
+        }
+      };
+      requestAnimationFrame(step);
+    });
+  } else {
+    setLoadingScreenState(100, zone, opts.tip ?? tips[tipIndex]);
+    await new Promise<void>((resolve) => setTimeout(resolve, Math.min(180, durationMs)));
   }
 
   root.classList.add("hidden");

@@ -71,6 +71,7 @@ export class GachaModalUI {
   private btnRoll1: HTMLButtonElement;
   private btnRoll5: HTMLButtonElement;
   private btnSkip: HTMLButtonElement;
+  private btnBuyKey: HTMLButtonElement | null;
   private btnCraftKey: HTMLButtonElement;
   private btnRates: HTMLButtonElement;
   private btnHistory: HTMLButtonElement;
@@ -113,6 +114,7 @@ export class GachaModalUI {
     this.btnRoll1 = document.getElementById("btn-gacha-roll1") as HTMLButtonElement;
     this.btnRoll5 = document.getElementById("btn-gacha-roll5") as HTMLButtonElement;
     this.btnSkip = document.getElementById("btn-gacha-skip") as HTMLButtonElement;
+    this.btnBuyKey = document.getElementById("btn-gacha-buy-key") as HTMLButtonElement | null;
     this.btnCraftKey = document.getElementById("btn-gacha-craft-key") as HTMLButtonElement;
     this.btnRates = document.getElementById("btn-gacha-rates") as HTMLButtonElement;
     this.btnHistory = document.getElementById("btn-gacha-history") as HTMLButtonElement;
@@ -131,6 +133,21 @@ export class GachaModalUI {
     this.btnRoll1.addEventListener("click", () => this.startRoll(1));
     this.btnRoll5.addEventListener("click", () => this.startRoll(5));
     this.btnSkip.addEventListener("click", () => this.skipAnimation());
+    this.btnBuyKey?.addEventListener("click", () => {
+      if (this.animPhase === "rolling") return;
+      const res = this.game.gacha.buyKeyWithGold(this.selectedBannerId, this.game.inv, 1);
+      if (!res.ok) {
+        sfx.playForgeFail();
+        this.game.uiToast(res.reason ?? "Không đủ Vàng để mua Chìa!", "warn");
+        this._renderAll();
+        return;
+      }
+      sfx.playBuy();
+      this.game.saveGame(false);
+      this.game.refreshHud();
+      this.game.uiToast(`🗝 Đã mua 1 ${res.keyName} (-${res.goldSpent}G)!`, "good");
+      this._renderAll();
+    });
     this.btnCraftKey.addEventListener("click", () => {
       sfx.playUiClick();
       this.game.setModal("forge");
@@ -368,13 +385,22 @@ export class GachaModalUI {
       }
     });
 
-    // 5. Roll Buttons state
+    // 5. Roll Buttons + Buy Key With Gold state
     this.btnRoll1.disabled = rolling || keyCount < 1;
     this.btnRoll5.disabled = rolling || keyCount < 5;
     this.btnRoll1.classList.toggle("ready-glow", !rolling && keyCount >= 1);
     this.btnRoll5.classList.toggle("ready-glow", !rolling && keyCount >= 5);
     this.btnRoll1.innerHTML = `🗝 MỞ ×1 <span class="gacha-btn-cost">(1 Chìa)</span>`;
     this.btnRoll5.innerHTML = `★ MỞ ×5 <span class="gacha-btn-cost">(5 Chìa · Hồi Hộp!)</span>`;
+    if (this.btnBuyKey) {
+      const keyPrice = this.game.gacha.getKeyGoldPrice(banner.id);
+      const canBuyKey = !rolling && this.game.inv.gold >= keyPrice;
+      this.btnBuyKey.disabled = rolling;
+      this.btnBuyKey.classList.toggle("good", canBuyKey);
+      this.btnBuyKey.classList.toggle("warn", !canBuyKey);
+      this.btnBuyKey.innerHTML = `💰 MUA CHÌA · ${keyPrice}G`;
+      this.btnBuyKey.title = `Mua 1 Chìa bằng ${keyPrice}G (Hiện có ${this.game.inv.gold}G)`;
+    }
 
     this._renderSubPanel();
   }

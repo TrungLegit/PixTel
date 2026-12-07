@@ -81,32 +81,24 @@ export function create(o) {
       lights.update(dt);
     },
     draw(p) {
-      // the ring: it swells off the star, then breaks into arcs that fly on and cool
-      const u = clamp((t - 0.03) / 0.37);
-      if (t >= 0.03 && u < 1) {
-        const r = 10 + 30 * ease.outCubic(u), brk = smooth(0.12, 0.6, u), th = Math.max(1, 3.6 * Math.pow(1 - u, 1.2));
-        const i = u < 0.12 ? 7 : u < 0.3 ? 6 : u < 0.5 ? 5 : u < 0.75 ? 4 : 3;
-        brokenRing(p, X, Y, r, th, segs, brk, C[i], C[Math.max(2, i - 2)], u < 0.6 ? 1 : (1 - u) / 0.4, 1, 0);
-        if (u < 0.6) p.glowRing(X, Y, r, 6, C[5], 0.35 * Math.pow(1 - u / 0.6, 2));
-      }
       bits.draw(p);
       ps.draw(p);
-      // the flare blooms as the star collapses
-      const f = (t - 0.04) / 0.28;
+      // Crisp directional lens flare without giant circular yellow ring clutter
+      const f = (t - 0.03) / 0.22;
       if (f > 0 && f < 1) {
-        flare(p, X, Y, 64 * Math.pow(1 - f, 1.3), 1 - f, C);
-        p.glow(X, Y, 56, C[5], 0.4 * (1 - f));
+        flare(p, X, Y, 38 * Math.pow(1 - f, 1.3), 1 - f, C);
+        p.glow(X, Y, 18, C[5], 0.16 * (1 - f));
       }
-      // the starburst slams in: a white frame, an overshoot, a settle, then it breaks up
+      // The starburst slams in: a white frame, an overshoot, a settle, then breaks up
       for (let i = 0; i < KEYS.length - 1; i++)
         if (t >= KEYS[i][0] && t < KEYS[i + 1][0]) {
           const [, sc, th, a, cols] = KEYS[i];
-          star(p, X, Y, sp, sc, th, cols.map((j) => C[j]), a, 2.6);
+          star(p, X, Y, sp, sc * 0.86, th, cols.map((j) => C[j]), a, 2.2);
         }
-      const pop = Math.exp(-t / 0.05);
+      const pop = Math.exp(-t / 0.045);
       if (pop > 0.02) {
-        p.glow(X, Y, 44, C[5], 0.4 * pop);
-        p.glow(X, Y, 12, WHITE, 0.6 * pop);
+        p.glow(X, Y, 18, C[5], 0.2 * pop);
+        p.glow(X, Y, 8, WHITE, 0.45 * pop);
       }
       lights.draw(p);
     },

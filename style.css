@@ -1516,7 +1516,7 @@ body.hud-compact #minimap-canvas {
 .modal-sm { width: 360px; }
 .modal-md { width: 560px; }
 .modal-lg { width: min(860px, 95vw); max-width: 96vw; }
-.modal-xl { width: min(1080px, 96vw); max-width: 96vw; }
+.modal-xl { width: min(1160px, 96vw); max-width: 96vw; max-height: 92dvh; }
 
 .modal-header {
   display: flex;
@@ -11006,7 +11006,8 @@ body #screen-loading.overlay-screen {
   box-shadow:
     inset 2px 0 0 rgba(88, 56, 22, 0.72),
     inset -2px 0 0 rgba(255, 240, 178, 0.78);
-  transition: width 120ms steps(24, end);
+  transition: none;
+  will-change: width;
 }
 
 #screen-loading #loading-tip-text {
@@ -12240,3 +12241,744 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   v4.4.3 — GOLD UTILITY GUIDE, MIRA BLESSINGS & CLEAN LOOT UX (16-BIT)
+   ========================================================================== */
+button.hud-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  appearance: none;
+  transition: border-color 120ms steps(2), background 120ms steps(2);
+}
+
+button.hud-gold:hover,
+button.hud-gold[aria-expanded="true"] {
+  border-color: #ffe066;
+  background: #241b0b;
+}
+
+.hud-gold-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 12px;
+  line-height: 1;
+  color: #100e1c;
+  background: #ffe066;
+  margin-left: 2px;
+  font-weight: 800;
+}
+
+.hud-gold-guide {
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: #141122;
+  border: 2px solid #d4a638;
+  box-shadow: 0 4px 0 #080710;
+  color: #eef2ff;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.4;
+  max-width: 340px;
+}
+
+.hud-gold-guide .hgg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #ffe066;
+  font-size: 12px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #3c3454;
+}
+
+.hud-gold-guide .hgg-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-gold-guide .hgg-close {
+  background: #231e36;
+  border: 1px solid #595078;
+  color: #e2e8f0;
+  font-size: 12px;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+
+.hud-gold-guide .hgg-active-buff {
+  background: #2b220d;
+  border: 1px solid #ffd166;
+  color: #ffe066;
+  padding: 4px 6px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hud-gold-guide .hgg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-gold-guide .hgg-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #d6def5;
+}
+
+.hud-gold-guide .hgg-ok {
+  color: #44ee88;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hud-gold-guide .hgg-need {
+  color: #ffd166;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hud-gold-guide .hgg-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #3c3454;
+}
+
+.shop-gold-guide-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 10px;
+  padding: 7px 10px;
+  background: #1c1628;
+  border: 1px solid #8c6d24;
+  color: #e6dcc2;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.shop-gold-guide-strip b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffe066;
+}
+
+.shop-blessing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.shop-blessing-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px;
+  background: #171326;
+}
+
+.shop-blessing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.shop-cat-hdr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.shop-cat-hdr-row > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shop-class-filter-btn {
+  font-size: 12px;
+  padding: 3px 8px;
+}
+
+@media (pointer: coarse), (max-width: 900px) {
+  button.hud-gold {
+    min-height: 36px;
+    padding: 4px 8px;
+  }
+  .hud-gold-guide .hgg-close,
+  .hud-gold-guide .hgg-foot .px-btn,
+  .shop-class-filter-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* =========================================================================
+   v4.4.5: STREAMLINED PIXEL-ICON FORGE, EXPANDED LAYOUT & MOBILE FIXES
+   ========================================================================= */
+
+.hud-gold-guide .hgg-row-lbl,
+.hud-gold-guide .hgg-foot .px-btn,
+.hud-gold-guide .hgg-active-buff {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 960px), (max-height: 540px) {
+  /* Prevent #hud-gold-guide from clipping inside compact mobile .hud-top-left */
+  #hud-layer .hud-gold-guide,
+  .hud-gold-guide {
+    position: fixed;
+    top: max(50px, calc(46px + env(safe-area-inset-top, 0px)));
+    left: max(8px, env(safe-area-inset-left, 0px));
+    width: min(304px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 66px);
+    overflow-y: auto;
+    z-index: 68;
+    margin-top: 0;
+    pointer-events: auto;
+  }
+}
+
+.forge-modal-box .modal-header {
+  gap: 8px;
+}
+
+.forge-hdr-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.forge-gold-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  background: #241b0a;
+  border: 1px solid #b88b2e;
+  color: #ffe066;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.forge-tabs button,
+.craft-filter-bar button,
+.forge-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.forge-principle-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  background: #171528;
+  border: 1px solid #444d73;
+  color: #dce4ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.fp-chip.gold {
+  border-color: #a68029;
+  color: #ffe066;
+}
+
+.fp-chip.cyan {
+  border-color: #2f899e;
+  color: #6ef2ff;
+}
+
+.fp-arrow {
+  display: inline-flex;
+  align-items: center;
+  color: #8c96b8;
+}
+
+.forge-matrix-legend .fml-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.forge-matrix-legend .fml-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.forge-matrix-legend .fml-state.idle { color: #b6c0de; }
+.forge-matrix-legend .fml-state.active { color: #ffe066; }
+.forge-matrix-legend .fml-state.ok { color: #44ee88; }
+.forge-matrix-legend .fml-state.fail { color: #ff8095; }
+
+.forge-matrix-legend .fml-item {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.forge-matrix-legend .fml-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.forge-matrix-legend .fml-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  background: #18172b;
+  border: 1px solid #3c4466;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.forge-matrix-legend .fml-pill.gold { color: #ffe066; border-color: #8a6c22; }
+.forge-matrix-legend .fml-pill.cyan { color: #5ef2ff; border-color: #2e8499; }
+.forge-matrix-legend .fml-pill.dim { color: #8b94b5; }
+.forge-matrix-legend .fml-delta { color: #ffe066; font-size: 12px; font-weight: 700; }
+.forge-matrix-legend .fml-bonus { display: inline-flex; align-items: center; gap: 4px; color: #5ef2ff; font-size: 12px; font-weight: 700; }
+
+.forge-split {
+  grid-template-columns: 236px 1fr;
+  gap: 10px;
+}
+
+.forge-list {
+  max-height: 390px;
+}
+
+.forge-item-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.forge-el-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #0b0914;
+  flex-shrink: 0;
+}
+
+.forge-flow-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: #161529;
+  border: 1px solid #3a4266;
+  flex-wrap: wrap;
+}
+
+.forge-flow-box {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: #0e0d1a;
+  border: 2px solid #59638c;
+  flex-shrink: 0;
+}
+
+.forge-flow-box.next {
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 102, 0.55);
+}
+
+.ffb-lv {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  padding: 0 3px;
+  background: #0e0d1a;
+  color: #dce4ff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ffb-lv.next {
+  color: #44ee88;
+}
+
+.forge-flow-arrow {
+  display: inline-flex;
+  align-items: center;
+  color: #ffe066;
+}
+
+.forge-flow-meta {
+  flex: 1;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.forge-flow-name {
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.forge-flow-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.ff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  background: #100f1e;
+  border: 1px solid #3e466b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ff-pill.rate { color: #44ee88; border-color: #2f8c56; }
+.ff-pill.pity { color: #ffe066; border-color: #9e7926; }
+.ff-pill.safe { color: #9be8ff; border-color: #2f758f; }
+
+.forge-ms-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.forge-ms-pill {
+  padding: 1px 5px;
+  background: #121121;
+  border: 1px solid #353b59;
+  color: #7c86a8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.forge-ms-pill.done {
+  background: #2b210b;
+  border-color: #d4a638;
+  color: #ffe066;
+}
+
+.forge-stat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fs-chip {
+  padding: 3px 8px;
+  background: #17162a;
+  border: 1px solid #323957;
+  color: #dce4ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.fs-chip b {
+  color: #44ee88;
+}
+
+.forge-bonus-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 8px;
+  background: #131124;
+  border: 1px solid #3b4266;
+  font-size: 12px;
+}
+
+.forge-bonus-txt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #6ef2ff;
+}
+
+.forge-cost-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.forge-mat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  background: #161529;
+  border: 1px solid #3c4366;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e6ecff;
+}
+
+.forge-mat-chip.ok { border-color: #2f8c56; color: #7dffb0; }
+.forge-mat-chip.miss { border-color: #9e3148; color: #ff8da1; }
+
+.forge-mat-ico {
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.forge-boost-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  background: #131b2b;
+  border: 1px solid #356d82;
+  color: #7eeeff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.forge-boost-chip.on {
+  background: #153647;
+  border-color: #5ef2ff;
+  color: #ffffff;
+}
+
+.forge-cta-btn {
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.forge-infuse-box {
+  padding: 7px 8px;
+  background: #100e1c;
+  border: 1px solid #444d73;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.forge-infuse-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #6ef2ff;
+}
+
+.forge-infuse-hdr > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.forge-infuse-cost {
+  color: #ffe066;
+}
+
+.forge-infuse-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.forge-infuse-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: #100e1c;
+  border: 1px dashed #3a4061;
+  color: #8b95b5;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.craft-grid {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+
+.craft-stat-mini {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9be8ff;
+}
+
+.craft-secret-ico {
+  width: 32px;
+  height: 32px;
+  border: 2px dashed #7a65a8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffe066;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.forge-sac-altar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  background: #151326;
+  border: 2px solid #5a4d7d;
+}
+
+.forge-sac-slots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.forge-sac-slot {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  background: #0d0c18;
+  border: 2px dashed #4a5275;
+  color: #7c85ab;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0;
+}
+
+.forge-sac-slot.filled {
+  border-style: solid;
+  cursor: pointer;
+}
+
+.forge-sac-odds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1;
+}
+
+/* Mobile Landscape Forge: side-by-side compact stage + scrollable controls (see hammer & tap CTA!) */
+@media (max-height: 540px) and (min-width: 560px) {
+  #modal-forge .forge-matrix-shell {
+    display: grid;
+    grid-template-columns: 162px 1fr;
+    overflow: hidden;
+    gap: 8px;
+  }
+  #modal-forge .forge-matrix-col {
+    flex-direction: column;
+    gap: 5px;
+    overflow-y: auto;
+  }
+  #modal-forge #forge-vfx-canvas {
+    width: 156px;
+    height: 114px;
+  }
+  #modal-forge #forge-content {
+    overflow-y: auto;
+    min-height: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+  #modal-forge .forge-split {
+    grid-template-columns: 168px 1fr;
+    gap: 6px;
+  }
+  #modal-forge .forge-list {
+    max-height: 220px;
+  }
+  #modal-forge .forge-principle-strip {
+    display: none;
+  }
+}
+
+/* Mobile Portrait Forge: clean stacked scrollable layout with >= 44px controls */
+@media (max-width: 559px) {
+  #modal-forge #forge-vfx-canvas {
+    width: 136px;
+    height: 100px;
+  }
+  #modal-forge .forge-split {
+    grid-template-columns: 1fr;
+  }
+  #modal-forge .craft-grid {
+    grid-template-columns: 1fr;
+  }
+  #modal-forge .forge-tabs button,
+  #modal-forge .forge-cta-btn,
+  #modal-forge #btn-random-forge,
+  #modal-forge .forge-el-btn {
+    min-height: 44px;
+  }
+}
+
+#btn-create-audio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+

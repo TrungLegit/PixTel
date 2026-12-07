@@ -1493,7 +1493,11 @@ export const MERCHANT_STOCK = [
   "chp_quiver_feather",
   "ars_arm_stormscale_coat",
   "ars_rng_cyclone_band",
-  // Pigments
+  // Core Forging Materials & Pigments
+  "mat_iron_ore",
+  "mat_glitch_core",
+  "mat_prism_shard",
+  "mat_quartz_shard",
   "mat_pigment_red",
   "mat_pigment_cyan",
   "mat_pigment_green",

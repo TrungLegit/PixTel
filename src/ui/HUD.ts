@@ -23,6 +23,7 @@ import { drawProfileAvatar } from "../graphics/profileCosmeticsRenderer";
 import type { ProfileAvatarId } from "../data/achievements";
 import { ELEMENT_META } from "../data/elements";
 import { ELEMENT_DISPLAY } from "../systems/forgeSystem";
+import { BACKPACK_UPGRADES } from "../systems/inventorySystem";
 import {
   DIFFICULTY_DEFS,
   DUNGEON_DEFS,
@@ -149,6 +150,8 @@ export class HudUI {
   private questBoxEl: HTMLElement | null = null;
   private chatGearBtn: HTMLButtonElement | null = null;
   private chatGearBadge: HTMLElement | null = null;
+  private goldGuideOpen = false;
+  private goldGuideEl: HTMLElement | null = null;
   onToggleTouch?: () => void;
 
   constructor(game: PixTelOpenWorldGame) {
@@ -160,6 +163,30 @@ export class HudUI {
     this.toastContainer = document.getElementById("toast-stack")!;
     this.tutorialBannerEl = document.getElementById("hud-tutorial-banner");
     this.partyBoxEl = document.getElementById("hud-party-box");
+    this.goldGuideEl = document.getElementById("hud-gold-guide");
+    const hudGoldBtn = document.getElementById("hud-gold");
+    hudGoldBtn?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      sfx.unlock();
+      sfx.playUiClick();
+      this.goldGuideOpen = !this.goldGuideOpen;
+      hudGoldBtn.setAttribute("aria-expanded", String(this.goldGuideOpen));
+      this._renderGoldGuide();
+    });
+    this.goldGuideEl?.addEventListener("click", (ev) => {
+      const target = ev.target as HTMLElement | null;
+      if (!target) return;
+      const act = target.closest<HTMLElement>("[data-gold-act]")?.dataset.goldAct;
+      if (!act) return;
+      ev.stopPropagation();
+      sfx.playUiClick();
+      this.goldGuideOpen = false;
+      hudGoldBtn?.setAttribute("aria-expanded", "false");
+      this.goldGuideEl?.classList.add("hidden");
+      if (act === "gacha") this.game.setModal("gacha");
+      else if (act === "bag") this.game.setModal("inventory");
+      else if (act === "close") return;
+    });
     const avatarTriggerEl =
       this.hudRoot.querySelector<HTMLElement>(".hud-avatar-frame") ??
       document.getElementById("hud-hero-avatar");
@@ -764,11 +791,20 @@ export class HudUI {
       el.innerHTML = `${renderPixelIcon(icon, 13)}<span class="hud-dock-lbl">${label}</span>${renderKeycap(key)}`;
     };
     setPrimary("hud-btn-bag", "bag", "TÚI", "I");
+    setPrimary("hud-btn-profile", "profile", "HỒ SƠ", "C");
     setPrimary("hud-btn-map", "map", "MAP", "M");
     setPrimary("hud-btn-quest", "quest", "SỔ", "J");
     setPrimary("hud-btn-guild", "shield", "BANG", "G");
     setPrimary("hud-btn-gacha", "gacha", "GACHA", "K");
     setPrimary("hud-btn-coop", "coop", "COOP", "P");
+    const plateProf = document.getElementById("hud-plate-profile-btn");
+    if (plateProf) {
+      plateProf.innerHTML = `${renderPixelIcon("profile", 13)}<span class="hud-dock-lbl">HỒ SƠ</span>${renderKeycap("C")}`;
+    }
+    const invProf = document.getElementById("btn-inv-open-profile");
+    if (invProf) {
+      invProf.innerHTML = `${renderPixelIcon("profile", 13)}<span>Hồ sơ</span>${renderKeycap("C")}`;
+    }
 
     const mailBtn = document.getElementById("hud-btn-mail");
     if (mailBtn) {
@@ -972,7 +1008,10 @@ export class HudUI {
       this.lastGoldRendered = this.game.inv.gold;
       const goldEl = document.getElementById("hud-gold");
       if (goldEl) {
-        goldEl.innerHTML = `${renderPixelIcon("coin", 12)}<span>${this.game.inv.gold} G</span>`;
+        goldEl.innerHTML = `${renderPixelIcon("coin", 12)}<span>${this.game.inv.gold} G</span><span class="hud-gold-hint" aria-hidden="true">?</span>`;
+      }
+      if (this.goldGuideOpen) {
+        this._renderGoldGuide();
       }
     }
     const expMap = Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, this.game.currentMapId)
@@ -983,14 +1022,17 @@ export class HudUI {
       : biomeCfg.name
           .toLowerCase()
           .replace(/(^|\s)\S/g, (ch) => ch.toUpperCase());
-    if (this.lastRegionNameRendered !== biomeTitle) {
-      this.lastRegionNameRendered = biomeTitle;
+    const dojoBiomeTitle = this.game.inTutorialDojo ? "SÂN TẬP KHỞI NGUYÊN" : biomeTitle;
+    if (this.lastRegionNameRendered !== dojoBiomeTitle) {
+      this.lastRegionNameRendered = dojoBiomeTitle;
       const regionBannerEl = document.getElementById("hud-minimap-region");
-      if (regionBannerEl) regionBannerEl.textContent = biomeTitle;
+      if (regionBannerEl) regionBannerEl.textContent = dojoBiomeTitle;
     }
-    document.getElementById("hud-biome")!.textContent = expMap
-      ? `${expMap.name.toUpperCase()} (LV ${expMap.enemyLevelRange[0]}–${expMap.enemyLevelRange[1]})`
-      : `${biomeCfg.name} (${biomeCfg.levelRange})`;
+    document.getElementById("hud-biome")!.textContent = this.game.inTutorialDojo
+      ? "⚔ SÂN TẬP KHỞI NGUYÊN (THỰC HÀNH)"
+      : expMap
+        ? `${expMap.name.toUpperCase()} (LV ${expMap.enemyLevelRange[0]}–${expMap.enemyLevelRange[1]})`
+        : `${biomeCfg.name} (${biomeCfg.levelRange})`;
     document.getElementById("hud-restore")!.textContent = `Màu: ${this.game.colorSys.getProgressPct()}% · Trụ ${this.game.colorSys.unlockedWaypoints.size}/${WAYPOINTS.length} · Bia Ký ${this.game.discoveredLore.size}/${LORE_TABLETS.length}`;
     const goalEl = document.getElementById("hud-goal-line");
     if (goalEl) {
@@ -1196,6 +1238,14 @@ export class HudUI {
           title: `Gió Sắc Độ +18% (${Math.ceil(p.chromaGustTime)}s)`,
         });
       }
+      if ((p.goldBuffTime ?? 0) > 0) {
+        buffEntries.push({
+          icon: "coin",
+          countTxt: `${Math.ceil(p.goldBuffTime ?? 0)}`,
+          color: "#ffe066",
+          title: `Chúc Phúc Săn Báu +${Math.round((p.goldBuffPct ?? 0.25) * 100)}% Vàng rơi (${Math.ceil(p.goldBuffTime ?? 0)}s)`,
+        });
+      }
       if (p.bleachDebuffTime > 0) {
         buffEntries.push({
           icon: "skull",
@@ -1244,63 +1294,68 @@ export class HudUI {
       }
     }
 
-    // Live 6-Step Beginner Practice Banner (stacked cleanly in left column, never blocks center view!)
+    // Sync live Tutorial Dojo focus attribute on body so CSS pulses the exact required button & dims locked ones!
+    if (typeof document !== "undefined" && document.body) {
+      const inDojo = Boolean(this.game.inTutorialDojo && this.game.tutorialActive);
+      document.body.classList.toggle("is-tutorial-dojo", inDojo);
+      if (inDojo) {
+        document.body.dataset.tutFocus = this.game.getTutorialFocus();
+      } else if (document.body.dataset.tutFocus) {
+        delete document.body.dataset.tutFocus;
+      }
+    }
+
+    // Sleek Action-Only Beginner Prompt Bar (NO walls of text — giant keycap/button + 3-5 word verb + progress dots!)
     if (this.tutorialBannerEl) {
       const bossActive = Boolean(this.game.getActiveBoss());
       const stepDef = BEGINNER_PRACTICE_STEPS[this.game.tutorialStep];
       if (this.game.tutorialActive && stepDef && !bossActive) {
         this.tutorialBannerEl.classList.remove("hidden");
-        const needsWeaponForE = stepDef.id === "skill_e" && !wpn;
-        this.tutorialBannerEl.classList.toggle("warn-step", needsWeaponForE);
         const isTouchUi = touchMode;
-        const stepKey = `${this.game.tutorialStep}:${this.game.tutorialComboHits}:${Boolean(wpn)}:${isTouchUi}`;
+        const inDojo = this.game.inTutorialDojo;
+        const subPhase = this.game.tutorialDojoSubPhase;
+        const stepKey = `${this.game.tutorialStep}:${subPhase}:${this.game.tutorialComboHits}:${inDojo}:${isTouchUi}`;
         if (this.lastTutorialStepKey !== stepKey) {
           this.lastTutorialStepKey = stepKey;
-          const extraCombo =
-            stepDef.id === "combo3" ? ` (${Math.min(3, this.game.tutorialComboHits)}/3 nhịp)` : "";
-          const keyBadgeText = isTouchUi ? (stepDef.touchGoalText ?? stepDef.keyBadge) : stepDef.keyBadge;
-          const descHtml =
-            stepDef.id === "skill_e" && !wpn
-              ? `<span style="color:#ffe066;font-weight:700">📦 ${
-                  isTouchUi
-                    ? stripPcKeybindTags(
-                        stepDef.touchInstruction ??
-                          "Mở Rương Tân Thủ bằng nút Tương tác cạnh Quảng Trường để mặc Vũ Khí, rồi chạm Kỹ Năng!"
-                      )
-                    : "Mở Rương Tân Thủ [F] ngay cạnh Quảng Trường để nhận Vũ Khí, sau đó nhấn [E] (hoặc Chuột Phải) tung Kỹ Năng Vũ Khí!"
-                }</span>`
-              : stepDef.id === "skill_e" && wpn
-                ? `<span style="color:#6effa8;font-weight:700">⚔ ${
-                    isTouchUi
-                      ? "Đã trang bị Vũ Khí! Chạm nút Kỹ Năng bên phải ngay bây giờ để tung Kỹ Năng Vũ Khí!"
-                      : "Đã trang bị Vũ Khí! Nhấn phím [E] (hoặc Chuột Phải) ngay bây giờ để tung Kỹ Năng Vũ Khí!"
-                  }</span>`
-                : isTouchUi
-                  ? stripPcKeybindTags(stepDef.touchInstruction ?? stepDef.desc)
-                  : stepDef.desc;
-          const progressBarHtml = renderPixelProgressBar(
-            this.game.tutorialStep + 1,
-            BEGINNER_PRACTICE_STEPS.length,
-            needsWeaponForE ? "#ffe066" : "#44ee88"
-          );
+          let badgeText = isTouchUi ? (stepDef.touchGoalText ?? stepDef.keyBadge) : stepDef.keyBadge;
+          let actionVerb = isTouchUi
+            ? stripPcKeybindTags(stepDef.touchInstruction ?? stepDef.desc)
+            : stepDef.desc;
+
+          if (stepDef.id === "combo3") {
+            const hits = Math.min(3, this.game.tutorialComboHits);
+            actionVerb = `Đánh Mộc Nhân (${hits}/3)`;
+          } else if (stepDef.id === "world_ui" && inDojo) {
+            if (subPhase === "potion") {
+              badgeText = isTouchUi ? "🧪 HỒI MÁU" : "1";
+              actionVerb = isTouchUi ? "Chạm 🧪 uống Bình Máu" : "Bấm [1] uống Bình Máu";
+            } else if (subPhase === "sparring") {
+              badgeText = isTouchUi ? "⚔ + ⚡" : "LMB + E";
+              actionVerb = "Hạ Slime Tập Sự!";
+            } else {
+              badgeText = isTouchUi ? "🌀 / 🖐" : "F / ĐI VÀO";
+              actionVerb = "Bước vào Cổng về Thị Trấn!";
+            }
+          }
+
+          const dotsHtml = BEGINNER_PRACTICE_STEPS.map((_, idx) => {
+            const cls =
+              idx < this.game.tutorialStep
+                ? "tut-dot done"
+                : idx === this.game.tutorialStep
+                  ? "tut-dot active"
+                  : "tut-dot";
+            return `<span class="${cls}"></span>`;
+          }).join("");
+
           this.tutorialBannerEl.innerHTML = `
-            <div class="tut-banner-head">
-              <span class="tut-banner-step">🌱 TÂN THỦ · BƯỚC ${this.game.tutorialStep + 1}/${BEGINNER_PRACTICE_STEPS.length}</span>
-              <div class="tut-banner-btns">
-                <button id="hud-tut-open-book" class="hud-mini-btn" data-touch-target title="Mở Cẩm Nang [H]">${renderPixelIcon("book", 12)}<span>CẨM NANG</span>${renderKeycap("H")}</button>
-                <button id="hud-tut-skip" class="hud-mini-btn" data-touch-target title="Bỏ qua hướng dẫn">BỎ QUA ✕</button>
-              </div>
+            <div class="tut-action-bar">
+              <span class="tut-action-badge">${escapeHtml(badgeText)}</span>
+              <span class="tut-action-verb">${escapeHtml(actionVerb)}</span>
+              <span class="tut-dots" aria-label="Bước ${this.game.tutorialStep + 1}/${BEGINNER_PRACTICE_STEPS.length}">${dotsHtml}</span>
+              <button id="hud-tut-skip" class="hud-mini-btn tut-skip-btn" data-touch-target title="Bỏ qua vào Thị Trấn">Bỏ qua ⏭</button>
             </div>
-            <div class="tut-banner-progress">${progressBarHtml}</div>
-            <div class="tut-banner-main">
-              ${isTouchUi ? "" : renderKeycap(keyBadgeText, "tut-key-pill")}
-              <b>${escapeHtml(stepDef.title)}${extraCombo}</b>
-            </div>
-            <div class="tut-banner-desc">${descHtml}</div>
           `;
-          this.tutorialBannerEl.querySelector("#hud-tut-open-book")?.addEventListener("click", () => {
-            this.game.toggleModal("tutorial");
-          });
           this.tutorialBannerEl.querySelector("#hud-tut-skip")?.addEventListener("click", () => {
             sfx.playUiClick();
             this.game.skipGuidedTutorial();
@@ -2564,5 +2619,53 @@ export class HudUI {
     const top = Math.max(10, rect.top - th - 10);
     tipEl.style.left = `${Math.round(left)}px`;
     tipEl.style.top = `${Math.round(top)}px`;
+  }
+
+  private _renderGoldGuide() {
+    const el = this.goldGuideEl;
+    if (!el) return;
+    if (!this.goldGuideOpen) {
+      el.classList.add("hidden");
+      return;
+    }
+
+    const gold = this.game.inv.gold;
+    const nextBp = BACKPACK_UPGRADES.find((u) => u.tier === this.game.inv.backpackTier + 1);
+    const wpn = this.game.inv.getValidEquippedWeapon(this.game.player.classId);
+    const enhInfo = wpn ? this.game.forge.getEnhanceInfo(wpn, this.game.inv, false) : null;
+    const enhancePrice = enhInfo && enhInfo.goldCost > 0 ? enhInfo.goldCost : 58;
+    const biomeBanner =
+      GACHA_BANNERS.find((b) => b.biome === this.game.currentBiome) ?? GACHA_BANNERS[0];
+    const gachaKeyPrice = this.game.gacha.getKeyGoldPrice(biomeBanner.id);
+    const hunterSec = Math.ceil(this.game.player.goldBuffTime ?? 0);
+
+    const statusBadge = (cost: number) =>
+      gold >= cost
+        ? `<span class="hgg-ok">Đủ (${cost}G)</span>`
+        : `<span class="hgg-need">${cost}G</span>`;
+
+    const bpRow = nextBp
+      ? `<li><span class="hgg-row-lbl">${renderPixelIcon("bag", 13)} Balo → ${nextBp.totalSlots} ô</span>${statusBadge(nextBp.price)}</li>`
+      : `<li><span class="hgg-row-lbl">${renderPixelIcon("bag", 13)} Balo</span><span class="hgg-ok">MAX 80</span></li>`;
+
+    el.innerHTML = `
+      <div class="hgg-head">
+        <span>${renderPixelIcon("coin", 14)} <b>${gold} G</b></span>
+        <button type="button" class="hgg-close" data-gold-act="close" aria-label="Đóng">✕</button>
+      </div>
+      ${hunterSec > 0 ? `<div class="hgg-active-buff">${renderPixelIcon("spark", 12)} +25% Vàng (${hunterSec}s)</div>` : ""}
+      <ul class="hgg-list">
+        <li><span class="hgg-row-lbl">${renderPixelIcon("anvil", 13)} Cường hóa &amp; Rèn</span>${statusBadge(enhancePrice)}</li>
+        <li><span class="hgg-row-lbl">${renderPixelIcon("spark", 13)} Chúc Phúc 5p (+ATK/+25% G)</span>${statusBadge(100)}</li>
+        <li><span class="hgg-row-lbl">${renderPixelIcon("potion", 13)} Thuốc &amp; Bùa (Mira)</span>${statusBadge(20)}</li>
+        ${bpRow}
+        <li><span class="hgg-row-lbl">${renderPixelIcon("gacha", 13)} Chìa Gacha (${escapeHtml(biomeBanner.seasonTag.split("·")[0].trim())})</span>${statusBadge(gachaKeyPrice)}</li>
+      </ul>
+      <div class="hgg-foot">
+        <button type="button" class="px-btn sm warn" data-gold-act="gacha">${renderPixelIcon("gacha", 13)} Gacha</button>
+        <button type="button" class="px-btn sm" data-gold-act="bag">${renderPixelIcon("bag", 13)} Balo [I]</button>
+      </div>
+    `;
+    el.classList.remove("hidden");
   }
 }

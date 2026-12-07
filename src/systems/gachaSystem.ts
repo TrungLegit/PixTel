@@ -191,7 +191,7 @@ export class GachaSystem {
       const keyName = ITEMS[banner.keyItemId]?.name ?? "Chìa Khóa";
       return {
         ok: false,
-        reason: `Thiếu ${keyName} (cần ${count}, hiện có ${keyCount}). Đánh quái đúng vùng hoặc rèn tại Kael!`,
+        reason: `Thiếu ${keyName} (cần ${count}, hiện có ${keyCount}). Bạn có thể mua trực tiếp bằng Vàng bên dưới, đánh quái vùng hoặc rèn tại Kael!`,
         outcomes: [],
       };
     }
@@ -202,6 +202,61 @@ export class GachaSystem {
       outcomes.push(this._rollOneInternal(banner, inv));
     }
     return { ok: true, outcomes };
+  }
+
+  getKeyGoldPrice(bannerId: string): number {
+    switch (bannerId) {
+      case "banner_spring":
+        return 180;
+      case "banner_winter":
+        return 320;
+      case "banner_summer":
+        return 520;
+      case "banner_eclipse":
+        return 780;
+      default:
+        return 240;
+    }
+  }
+
+  /** Direct Gold sink: buy a Seasonal Gacha Key right inside the Gacha Chest modal. */
+  buyKeyWithGold(
+    bannerId: string,
+    inv: InventorySystem,
+    qty = 1
+  ): { ok: boolean; reason?: string; goldSpent: number; keyItemId: string; keyName: string } {
+    const banner = getGachaBanner(bannerId);
+    const count = Math.max(1, Math.floor(qty));
+    const unitPrice = this.getKeyGoldPrice(banner.id);
+    const totalCost = unitPrice * count;
+    const keyName = ITEMS[banner.keyItemId]?.name ?? "Chìa Rương Mùa";
+
+    if (inv.gold < totalCost) {
+      return {
+        ok: false,
+        reason: `Cần ${totalCost}G để mua ×${count} ${keyName} (hiện có ${inv.gold}G).`,
+        goldSpent: 0,
+        keyItemId: banner.keyItemId,
+        keyName,
+      };
+    }
+    const added = inv.addItem(banner.keyItemId, count, 0);
+    if (!added) {
+      return {
+        ok: false,
+        reason: `Túi đồ đã đầy (${inv.bag.length}/${inv.bagCapacity} ô) — không thể nhận thêm ${keyName}!`,
+        goldSpent: 0,
+        keyItemId: banner.keyItemId,
+        keyName,
+      };
+    }
+    inv.gold -= totalCost;
+    return {
+      ok: true,
+      goldSpent: totalCost,
+      keyItemId: banner.keyItemId,
+      keyName,
+    };
   }
 
   getAllBanners(): GachaBannerDef[] {

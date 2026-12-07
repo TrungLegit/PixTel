@@ -3,7 +3,7 @@
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
   "latestVersion": "PIXTEL v4.5.0",
-  "totalEntries": 129,
+  "totalEntries": 133,
   "versions": [
     {
       "versionGroup": "v4.5",
@@ -12,7 +12,7 @@
     },
     {
       "versionGroup": "v4.4",
-      "count": 4,
+      "count": 8,
       "latestDate": "2026-12-07"
     },
     {
@@ -124,13 +124,13 @@
   "entries": [
     {
       "id": "2026-12-07-dai-tu-power-budget-mmorpg-tang-truong-theo-",
-      "rawTimestamp": "2026-12-07 21:20",
+      "rawTimestamp": "2026-12-07 22:25",
       "date": "2026-12-07",
-      "time": "21:20",
+      "time": "22:25",
       "timezone": "UTC+7",
       "author": "chu0n6-iot",
       "title": "Đại Tu Power Budget MMORPG, Tăng Trưởng Theo Cấp (`statGrowth`) & Bộ Chiêu Thức MOBA × MMORPG Cho Cả 5 Class (`PIXTEL v4.5.0`)",
-      "commitOrBranch": "`main` (nối tiếp `87da07a`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `dce4683` `v4.4.7`)",
       "commitNotes": [],
       "stage": "`PIXTEL v4.5.0` — MMORPG Power Budget Rebalance, Per-Level `statGrowth` & MOBA × MMORPG 5-Class Skill Rework",
       "version": "PIXTEL v4.5.0",
@@ -235,10 +235,402 @@
         "DEV_LOG.md",
         ".brain/"
       ],
-      "filesText": "`src/data/classes.ts`, `src/data/weaponSkills.ts`, `src/systems/attackSpeed.ts`, `src/systems/inventorySystem.ts`, `src/systems/combat.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `src/net/coopClient.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `tests/classReworkTests.ts`, `tests/coopBalancePatchTests.ts`, `tests/rangerClassTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/`.",
-      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (`138/138` suites PASS gồm **Suite 50 `classReworkTests.ts`** kiểm chứng trọn bộ Power Budget, `statGrowth`, 5 Nội tại & 20 kỹ năng), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict` và `git -c core.whitespace=cr-at-eol diff --check`.",
+      "filesText": "`src/data/classes.ts`, `src/data/weaponSkills.ts`, `src/systems/attackSpeed.ts`, `src/systems/inventorySystem.ts`, `src/systems/combat.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `src/net/coopClient.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `tests/classReworkTests.ts` (**Suite 54**), `tests/coopBalancePatchTests.ts`, `tests/rangerClassTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**142/142 suites PASS** gồm toàn bộ Suite 50–53 của `v4.4.4–v4.4.7` và **Suite 54 `classReworkTests.ts`** kiểm chứng trọn bộ Power Budget, `statGrowth`, 5 Nội tại & 20 kỹ năng), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict` và `git -c core.whitespace=cr-at-eol diff --check`.",
       "handoff": "Không có breaking change với dữ liệu save cũ (save hiện tại tự động áp dụng `statGrowth` khi gọi `recalculatePlayerStats()`), giữ nguyên 100% 41 kỹ năng vũ khí `[E]` (`WEAPON_SKILLS`) và toàn bộ module Giao Dịch / Bang Hội / Sự Kiện / Điểm Danh / Gift Code của Khoa.",
       "nextSteps": "Chơi thử nghiệm thực chiến Co-op 2–4 người (ví dụ Prism Knight + Chroma Mage + Pixel Tinker + Chroma Ranger) đánh Boss Đền Thờ Vô Sắc để cảm nhận combo Khiêu Khích + Pháo Đài Cầu Vồng + Gom Quái + Giảm 20% sát thương Boss + Siêu Pháo Đạn Chùm."
+    },
+    {
+      "id": "2026-12-07-them-nhac-nen-giao-huong-16-bit-epic-cho-dau",
+      "rawTimestamp": "2026-12-07 22:05",
+      "date": "2026-12-07",
+      "time": "22:05",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Thêm Nhạc Nền Giao Hưởng 16-Bit Epic Cho Đầu Game & Chọn Nhân Vật + Vá Lỗi Im Lặng Pre-Game (`PIXTEL v4.4.7`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `bf45fb9` `v4.4.6`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.7` — Epic 6-Layer Orchestral Title & Hero-Select BGM, Global First-Gesture Unlock & Pre-Game Loop Protection",
+      "version": "PIXTEL v4.4.7",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Vá triệt để lỗi khiến đầu game & màn chọn nhân vật bị im lặng hoàn toàn (`src/game.ts`, `src/main.ts`):**",
+        "Phát hiện `game._loop` (chạy ngay khi mở trang ở trạng thái `this.running === false`) trước đây gọi `bgm.stop()` liên tục 60 lần/giây, dập tắt tức thì `bgm.setTrack(\"login\")` và `bgm.setTrack(\"create\")` chỉ sau 16ms.",
+        "Bổ sung `PRE_GAME_BGM_TRACKS` / `isPreGameBgmTrack()` để vòng lặp chính bảo toàn nhạc `login` & `create` khi chưa vào thế giới, tự phát nhạc `create` khi mở Đài Đổi Class (`activeModal === \"class_select\"`), và chuyển mượt về `login` khi quay ra màn hình chính từ Pause / đăng xuất thay vì cắt im lặng.",
+        "**2. Nâng cấp `BgmSequencer` lên bộ tổng hợp giao hưởng 16-bit 6 lớp & sáng tác 2 bản nhạc Epic 64 bước (`src/audio/bgmSequencer.ts`):**",
+        "Mở rộng kiến trúc phát nhạc lên 6 lớp đồng thời: **Lead song thanh detune** (kiểu kèn đồng/dàn dây SNES), **Harmony bè 3/5**, **Arpeggio đàn hạc tinh thể**, **Pad hợp âm dài**, **Bass quãng 8** và **Bộ gõ Trống trận/Timpani/Snare/Hi-Hat/Cymbal** dùng bộ đệm nhiễu cached `0 GC`, định tuyến qua bộ lọc lowpass ấm + `DynamicsCompressorNode`.",
+        "Sáng tác 2 bản nhạc anh hùng **64 bước** (4 trường đoạn A-A'-B-C): **`login` (*Khúc Khải Hoàn Aethel-16*, 126 BPM, Rê thứ → Fa trưởng)** cho Màn hình Đầu game / Intro / Trang chủ và **`create` (*Triệu Hồi Anh Hùng*, 132 BPM, Mi thứ → Son trưởng)** cho màn Chọn Nhân Vật & Đài Đổi Class (kèm bộ gõ trống trận tăng cường cho `boss`).",
+        "Bổ sung `bindGlobalAutoUnlock()` tự động mở khóa WebAudio ngay ở cú chạm, click chuột hoặc nhấn phím đầu tiên trên trang để vượt rào cản autoplay trình duyệt một cách mượt mà.",
+        "**3. Đồng bộ âm nhạc toàn bộ màn Pre-Game & thêm nút bật/tắt nhạc Chọn Nhân Vật (`src/ui/LoginScreen.ts`, `src/ui/HomeScreen.ts`, `src/ui/ClassSelect.ts`, `index.html`, `style.css`):**",
+        "Tự động khởi chạy & mở khóa nhạc epic ở `LoginScreen.show()`, `HomeScreen.show()` và cả 2 chế độ Chọn Nhân Vật / Đổi Class trong `ClassSelect.show()` + khi bấm chọn từng thẻ Class.",
+        "Thêm nút bật/tắt nhạc nền icon pixel **`#btn-create-audio`** đồng bộ thời gian thực trên thanh tiêu đề màn hình Chọn Nhân Vật."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Vá triệt để lỗi khiến đầu game & màn chọn nhân vật bị im lặng hoàn toàn (`src/game.ts`, `src/main.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Phát hiện `game._loop` (chạy ngay khi mở trang ở trạng thái `this.running === false`) trước đây gọi `bgm.stop()` liên tục 60 lần/giây, dập tắt tức thì `bgm.setTrack(\"login\")` và `bgm.setTrack(\"create\")` chỉ sau 16ms.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung `PRE_GAME_BGM_TRACKS` / `isPreGameBgmTrack()` để vòng lặp chính bảo toàn nhạc `login` & `create` khi chưa vào thế giới, tự phát nhạc `create` khi mở Đài Đổi Class (`activeModal === \"class_select\"`), và chuyển mượt về `login` khi quay ra màn hình chính từ Pause / đăng xuất thay vì cắt im lặng.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Nâng cấp `BgmSequencer` lên bộ tổng hợp giao hưởng 16-bit 6 lớp & sáng tác 2 bản nhạc Epic 64 bước (`src/audio/bgmSequencer.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Mở rộng kiến trúc phát nhạc lên 6 lớp đồng thời: **Lead song thanh detune** (kiểu kèn đồng/dàn dây SNES), **Harmony bè 3/5**, **Arpeggio đàn hạc tinh thể**, **Pad hợp âm dài**, **Bass quãng 8** và **Bộ gõ Trống trận/Timpani/Snare/Hi-Hat/Cymbal** dùng bộ đệm nhiễu cached `0 GC`, định tuyến qua bộ lọc lowpass ấm + `DynamicsCompressorNode`.",
+          "depth": 1
+        },
+        {
+          "text": "Sáng tác 2 bản nhạc anh hùng **64 bước** (4 trường đoạn A-A'-B-C): **`login` (*Khúc Khải Hoàn Aethel-16*, 126 BPM, Rê thứ → Fa trưởng)** cho Màn hình Đầu game / Intro / Trang chủ và **`create` (*Triệu Hồi Anh Hùng*, 132 BPM, Mi thứ → Son trưởng)** cho màn Chọn Nhân Vật & Đài Đổi Class (kèm bộ gõ trống trận tăng cường cho `boss`).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung `bindGlobalAutoUnlock()` tự động mở khóa WebAudio ngay ở cú chạm, click chuột hoặc nhấn phím đầu tiên trên trang để vượt rào cản autoplay trình duyệt một cách mượt mà.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Đồng bộ âm nhạc toàn bộ màn Pre-Game & thêm nút bật/tắt nhạc Chọn Nhân Vật (`src/ui/LoginScreen.ts`, `src/ui/HomeScreen.ts`, `src/ui/ClassSelect.ts`, `index.html`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tự động khởi chạy & mở khóa nhạc epic ở `LoginScreen.show()`, `HomeScreen.show()` và cả 2 chế độ Chọn Nhân Vật / Đổi Class trong `ClassSelect.show()` + khi bấm chọn từng thẻ Class.",
+          "depth": 1
+        },
+        {
+          "text": "Thêm nút bật/tắt nhạc nền icon pixel **`#btn-create-audio`** đồng bộ thời gian thực trên thanh tiêu đề màn hình Chọn Nhân Vật.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/audio/bgmSequencer.ts",
+        "src/game.ts",
+        "src/main.ts",
+        "src/ui/LoginScreen.ts",
+        "src/ui/HomeScreen.ts",
+        "src/ui/ClassSelect.ts",
+        "index.html",
+        "style.css",
+        "tests/epicBgmTests.ts",
+        "tests/featureTests.ts",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/audio/bgmSequencer.ts`, `src/game.ts`, `src/main.ts`, `src/ui/LoginScreen.ts`, `src/ui/HomeScreen.ts`, `src/ui/ClassSelect.ts`, `index.html`, `style.css`, `tests/epicBgmTests.ts` (**Suite 53**), `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run typecheck`, `npm test` (**141/141 feature suites PASS**, bao gồm **Suite 52** Tutorial Dojo/60FPS & **Suite 53** Epic BGM), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "handoff": "Không có breaking change; vẫn tương thích 100% với các cài đặt âm lượng `pixtel_bgm_settings_v1` đã lưu của người chơi và chế độ tắt tiếng `[ESC]`.",
+      "nextSteps": "Mở thử `https://pixtel.pages.dev/` sau khi Cloudflare Pages tự deploy từ `main` để thưởng thức trực tiếp bản nhạc mở đầu & chọn nhân vật."
+    },
+    {
+      "id": "2026-12-07-intro-khung-tai-sac-net-60fps-giam-vong-tron",
+      "rawTimestamp": "2026-12-07 21:55",
+      "date": "2026-12-07",
+      "time": "21:55",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot (Antigravity)",
+      "title": "Intro & Khung Tải Sắc Nét 60FPS, Giảm Vòng Tròn Vàng Khi Diệt Quái & Bản Đồ Sân Tập Khởi Nguyên Tương Tác (`PIXTEL v4.4.6`)",
+      "commitOrBranch": "`main` (nối tiếp `920c9d0` `v4.4.5`, push dưới tên `chu0n6-iot`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.6` — Crisp 2× 60FPS Intro & Loading, Clean Kill/Skill VFX & Action-Gated Interactive Tutorial Map",
+      "version": "PIXTEL v4.4.6",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Làm nét 2× & khóa mượt 60FPS cho Intro GBA và Màn Hình Đang Tải (`src/graphics/loginScene.ts`, `src/ui/LoadingScreen.ts`, `style.css`):**",
+        "**`LoginSceneRenderer` (`src/graphics/loginScene.ts`):** Nâng bộ đệm đồ họa lên **2× (`960×540`)** sắc nét; nướng sẵn một lần toàn bộ lớp nền Bayer cho Beat 1–3 (`introBeat1SkyBake`, `introBeat2SkyBake`, `introBeat2GroundBake`, `introBeat3SkyBake`) thay vì chạy ~50.000 `fillRect` mỗi khung hình; thay vòng lặp 32.400 `fillRect` của `drawBayerFlashWipe` bằng **1 lần tô `CanvasPattern` đã cache**; prewarm sẵn sprite của cả 5 Class trước khi chạy Beat 2/3; bỏ `ctx.save()/restore()` lặp lại trên từng hạt để giữ cứng 60FPS không khựng.",
+        "**`LoadingScreen` (`src/ui/LoadingScreen.ts`, `style.css`):** Nâng bộ đệm 2× sắc nét (`1024×572` ngang / 2× dọc); nướng sẵn cảnh tĩnh vào canvas đệm (`getStaticSceneBake`) và hào quang The Eraser (`getEraserAuraCanvas`); cache tọa độ DOM (`refreshLoadingLayoutCache`) loại bỏ toàn bộ 7 lần reflow `getBoundingClientRect()` mỗi khung hình; gỡ bỏ `transition: width 120ms steps(24, end)` gây giật cục và chuyển thanh tải sang nội suy liên tục 60FPS qua `requestAnimationFrame`.",
+        "**2. Hạn chế tối đa vòng tròn vàng phát ra khi dùng chiêu & diệt quái (`src/vfx/pixelfx/fx/impacts/crit-hit.js`, `src/vfx/pixelfx/fx/spawn/poof.js`, `src/vfx/pixelfx/fx/pickups/collect-burst.js`, `src/vfx/vfxManager.ts`, `src/systems/combat.ts`):**",
+        "Gỡ bỏ vòng `brokenRing` + `glowRing` vàng lớn khỏi `crit-hit.js` (giữ trọn starburst sắc nét, tia lửa và mảnh vỡ pixel), bỏ vòng tròn mở rộng `p.ring` ở `poof.js` và `collect-burst.js`, đồng thời giảm scale `crit-gold` (`0.52 -> 0.40`) & `collect-burst-legendary` (`0.72 -> 0.56`).",
+        "Trong `combat.ts`, chỉ phát sóng tròn lớn `pixtel/color-wave` khi hạ **Boss**; quái thường vẫn khôi phục màu ô đất (`colorSys.triggerWave`) nhưng thay vòng tròn bằng chùm hạt pixel sắc gọn theo màu vùng đất.",
+        "**3. Tạo riêng Bản Đồ Hướng Dẫn Tương Tác — Sân Tập Khởi Nguyên (`src/world/tutorialDojoMap.ts`, `src/world/worldMap.ts`, `src/data/tutorialSteps.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/hudPreGameRedesign.css`, `src/main.ts`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`):**",
+        "Xây dựng đấu trường riêng biệt **`Sân Tập Khởi Nguyên`** (`WorldMap.createTutorialDojo()`) không dài dòng chữ nghĩa: người chơi mới tạo nhân vật tự động vào thẳng Sân Tập với **khóa hành động theo từng bước** (`isTutorialActionUnlocked`) ép bấm thực tế từng nút, kèm làm mờ các nút đang khóa và hiệu ứng nhấp nháy sáng đúng nút cần bấm (`data-tut-focus` trên cả PC và Mobile) cùng mũi tên dẫn đường trực tiếp trên mặt đất:",
+        "1. **Di chuyển (`W A S D` / Joystick):** Đi vào vòng sáng xanh phía trước.",
+        "2. **Đánh thường (`LMB ×3` / ⚔):** Đánh trúng Mộc Nhân 3 nhịp.",
+        "3. **Tụ lực (`Giữ LMB` / Giữ ⚔):** Phá lớp Giáp Nhiễu Trắng của Mộc Nhân.",
+        "4. **Lướt né (`SPACE` / 💨):** Né vòng cảnh báo đỏ khóa dưới chân.",
+        "5. **Kỹ năng (`E` / `RMB` / Kéo nút ⚡):** Tung chiêu vào cụm 3 Mộc Nhân trong vòng mục tiêu.",
+        "6. **Hồi máu (`[1]` / 🧪) → Hạ Slime Tập Sự → Bước vào Cổng Cầu Vồng (`[F]`):** Hoàn tất về Thị Trấn Sắc Màu với đầy máu/thuốc + thưởng **`+80 Vàng & +1 Dầu Phủ Quang Phổ`**.",
+        "Hỗ trợ nút **`Bỏ qua ⏭`** gọn ở thanh trên cho người chơi cũ, và nút **`⚔ VÀO SÂN TẬP KHỞI NGUYÊN`** trong Cẩm Nang `[H]` để vào tập lại bất kỳ lúc nào."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Làm nét 2× & khóa mượt 60FPS cho Intro GBA và Màn Hình Đang Tải (`src/graphics/loginScene.ts`, `src/ui/LoadingScreen.ts`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "**`LoginSceneRenderer` (`src/graphics/loginScene.ts`):** Nâng bộ đệm đồ họa lên **2× (`960×540`)** sắc nét; nướng sẵn một lần toàn bộ lớp nền Bayer cho Beat 1–3 (`introBeat1SkyBake`, `introBeat2SkyBake`, `introBeat2GroundBake`, `introBeat3SkyBake`) thay vì chạy ~50.000 `fillRect` mỗi khung hình; thay vòng lặp 32.400 `fillRect` của `drawBayerFlashWipe` bằng **1 lần tô `CanvasPattern` đã cache**; prewarm sẵn sprite của cả 5 Class trước khi chạy Beat 2/3; bỏ `ctx.save()/restore()` lặp lại trên từng hạt để giữ cứng 60FPS không khựng.",
+          "depth": 1
+        },
+        {
+          "text": "**`LoadingScreen` (`src/ui/LoadingScreen.ts`, `style.css`):** Nâng bộ đệm 2× sắc nét (`1024×572` ngang / 2× dọc); nướng sẵn cảnh tĩnh vào canvas đệm (`getStaticSceneBake`) và hào quang The Eraser (`getEraserAuraCanvas`); cache tọa độ DOM (`refreshLoadingLayoutCache`) loại bỏ toàn bộ 7 lần reflow `getBoundingClientRect()` mỗi khung hình; gỡ bỏ `transition: width 120ms steps(24, end)` gây giật cục và chuyển thanh tải sang nội suy liên tục 60FPS qua `requestAnimationFrame`.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Hạn chế tối đa vòng tròn vàng phát ra khi dùng chiêu & diệt quái (`src/vfx/pixelfx/fx/impacts/crit-hit.js`, `src/vfx/pixelfx/fx/spawn/poof.js`, `src/vfx/pixelfx/fx/pickups/collect-burst.js`, `src/vfx/vfxManager.ts`, `src/systems/combat.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Gỡ bỏ vòng `brokenRing` + `glowRing` vàng lớn khỏi `crit-hit.js` (giữ trọn starburst sắc nét, tia lửa và mảnh vỡ pixel), bỏ vòng tròn mở rộng `p.ring` ở `poof.js` và `collect-burst.js`, đồng thời giảm scale `crit-gold` (`0.52 -> 0.40`) & `collect-burst-legendary` (`0.72 -> 0.56`).",
+          "depth": 1
+        },
+        {
+          "text": "Trong `combat.ts`, chỉ phát sóng tròn lớn `pixtel/color-wave` khi hạ **Boss**; quái thường vẫn khôi phục màu ô đất (`colorSys.triggerWave`) nhưng thay vòng tròn bằng chùm hạt pixel sắc gọn theo màu vùng đất.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Tạo riêng Bản Đồ Hướng Dẫn Tương Tác — Sân Tập Khởi Nguyên (`src/world/tutorialDojoMap.ts`, `src/world/worldMap.ts`, `src/data/tutorialSteps.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/hudPreGameRedesign.css`, `src/main.ts`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Xây dựng đấu trường riêng biệt **`Sân Tập Khởi Nguyên`** (`WorldMap.createTutorialDojo()`) không dài dòng chữ nghĩa: người chơi mới tạo nhân vật tự động vào thẳng Sân Tập với **khóa hành động theo từng bước** (`isTutorialActionUnlocked`) ép bấm thực tế từng nút, kèm làm mờ các nút đang khóa và hiệu ứng nhấp nháy sáng đúng nút cần bấm (`data-tut-focus` trên cả PC và Mobile) cùng mũi tên dẫn đường trực tiếp trên mặt đất:",
+          "depth": 1
+        },
+        {
+          "text": "1. **Di chuyển (`W A S D` / Joystick):** Đi vào vòng sáng xanh phía trước.",
+          "depth": 0
+        },
+        {
+          "text": "2. **Đánh thường (`LMB ×3` / ⚔):** Đánh trúng Mộc Nhân 3 nhịp.",
+          "depth": 0
+        },
+        {
+          "text": "3. **Tụ lực (`Giữ LMB` / Giữ ⚔):** Phá lớp Giáp Nhiễu Trắng của Mộc Nhân.",
+          "depth": 0
+        },
+        {
+          "text": "4. **Lướt né (`SPACE` / 💨):** Né vòng cảnh báo đỏ khóa dưới chân.",
+          "depth": 0
+        },
+        {
+          "text": "5. **Kỹ năng (`E` / `RMB` / Kéo nút ⚡):** Tung chiêu vào cụm 3 Mộc Nhân trong vòng mục tiêu.",
+          "depth": 0
+        },
+        {
+          "text": "6. **Hồi máu (`[1]` / 🧪) → Hạ Slime Tập Sự → Bước vào Cổng Cầu Vồng (`[F]`):** Hoàn tất về Thị Trấn Sắc Màu với đầy máu/thuốc + thưởng **`+80 Vàng & +1 Dầu Phủ Quang Phổ`**.",
+          "depth": 0
+        },
+        {
+          "text": "Hỗ trợ nút **`Bỏ qua ⏭`** gọn ở thanh trên cho người chơi cũ, và nút **`⚔ VÀO SÂN TẬP KHỞI NGUYÊN`** trong Cẩm Nang `[H]` để vào tập lại bất kỳ lúc nào.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/graphics/loginScene.ts",
+        "src/ui/LoadingScreen.ts",
+        "style.css",
+        "src/vfx/pixelfx/fx/impacts/crit-hit.js",
+        "src/vfx/pixelfx/fx/spawn/poof.js",
+        "src/vfx/pixelfx/fx/pickups/collect-burst.js",
+        "src/vfx/vfxManager.ts",
+        "src/systems/combat.ts",
+        "src/world/tutorialDojoMap.ts",
+        "src/world/worldMap.ts",
+        "src/data/tutorialSteps.ts",
+        "src/game.ts",
+        "src/ui/HUD.ts",
+        "src/ui/hudPreGameRedesign.css",
+        "src/main.ts",
+        "src/ui/ClassSelect.ts",
+        "src/ui/TutorialModal.ts",
+        "tests/tutorialDojoAndPerfTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        ".brain/"
+      ],
+      "filesText": "`src/graphics/loginScene.ts`, `src/ui/LoadingScreen.ts`, `style.css`, `src/vfx/pixelfx/fx/impacts/crit-hit.js`, `src/vfx/pixelfx/fx/spawn/poof.js`, `src/vfx/pixelfx/fx/pickups/collect-burst.js`, `src/vfx/vfxManager.ts`, `src/systems/combat.ts`, `src/world/tutorialDojoMap.ts`, `src/world/worldMap.ts`, `src/data/tutorialSteps.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/hudPreGameRedesign.css`, `src/main.ts`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `tests/tutorialDojoAndPerfTests.ts` (**Suite 52**), `tests/featureTests.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/`.",
+      "verified": "`npm run typecheck`, `npm run build:wiki`, `npm test` (**140/140 suites PASS** gồm **Suite 51** Forge/Mobile & **Suite 52** Tutorial Dojo/60FPS), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict`, và Project Brain `compact/lint/digest`.",
+      "handoff": "Không có — bảo toàn 100% 10 bản đồ `MAP_CATALOG` / `220` vật phẩm Wiki / Save V2-V3 / Lò Rèn & Mobile HUD `v4.4.5`; người chơi cũ có thể vào tập lại Sân Tập bất cứ lúc nào từ `[H]` → `⚔ VÀO SÂN TẬP KHỞI NGUYÊN`.",
+      "nextSteps": "Trải nghiệm trực tiếp trên điện thoại và PC các cảnh Intro GBA, màn hình Đang Tải và toàn bộ 6 bước trong Sân Tập Khởi Nguyên."
+    },
+    {
+      "id": "2026-12-07-nang-cap-lo-ren-truc-quan-16-bit-mo-rong-lay",
+      "rawTimestamp": "2026-12-07 21:45",
+      "date": "2026-12-07",
+      "time": "21:45",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Nâng Cấp Lò Rèn Trực Quan 16-Bit, Mở Rộng Layout, Icon Pixel SVG & Fix Che Màn Hình Mobile (`PIXTEL v4.4.5`)",
+      "commitOrBranch": "`main` (xây dựng trên nền `b5bec79` `v4.4.4`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.5` — Streamlined Pixel-Icon Forge Animation, Expanded Layout, Pixel SVG Icon Kit & Zero-Obstruction Mobile HUD Audit",
+      "version": "PIXTEL v4.4.5",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Nâng cấp tinh gọn, dễ hiểu hệ thống animation & nguyên lý Lò Rèn (`src/ui/ForgeModal.ts`, `index.html`, `style.css`):**",
+        "Tái thiết kế sân khấu `#forge-vfx-canvas` (`240×176`): vẽ lò rèn 16-bit có lửa bập bùng, đe sắt 16-bit, **sprite pixel thật của vật phẩm đang chọn (`drawItemIcon`)**, 2 nút nguyên liệu hai bên + tinh thể xúc tác phía trên truyền tia năng lượng khi rèn, **búa thợ rèn 16-bit vung gõ 3 nhịp dứt khoát (`CHANNEL_DURATION = 0.85s`)** kèm tia lửa `pixelfx`, chớp sáng & micro-shake.",
+        "Thêm **thanh đo trực quan Tỉ lệ Thành công / Pity / Xúc tác (`_drawRateMeter`)** ngay đáy sân khấu (Xanh lá = tỉ lệ gốc, Vàng = `+Pity`, Xanh lam = `+15% Xúc tác`) và hiệu ứng **khiên vàng `AN TOÀN +5%`** khi rèn hụt để người chơi hiểu tức thì nguyên lý *\"không vỡ đồ · hụt tích +5% Pity\"* mà không cần đọc đoạn giải thích dài.",
+        "Rút gọn 3 tab Lò Rèn (`+1..+10`, `CHẾ TẠO`, `3→1`) theo phong cách **icon pixel trước, tối thiểu hóa chữ**: dải nguyên lý bằng chip icon (`#forge-principle-strip`), dải nâng cấp trực quan `Before → After` (`.forge-flow-strip`), chip chỉ số gọn (`.forge-stat-chips`), chip nguyên liệu có icon pixel `18×18` + `có/cần` (`.forge-mat-chip`), thẻ Chế Tạo gọn (hover vẫn hiện mô tả đầy đủ), và **bệ hiến tế 3 ô trực quan** (`.forge-sac-altar` + 3 sprite món hiến tế bay tụ vào quả cầu `?` trên canvas) cho tab Rèn `3→1`.",
+        "**2. Mở rộng bộ 13 Icon Pixel SVG `12×12` `crispEdges` & giảm chữ thừa toàn HUD/Touch (`src/ui/pixelUiKit.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `index.html`):**",
+        "Bổ sung 13 icon pixel sắc nét (`hammer`, `dice`, `flame`, `potion`, `hand`, `target`, `reload`, `mic`, `mic_off`, `crystal`, `profile`, `arrow_right`, `check`) vào `PIXEL_ICON_RECTS`.",
+        "Thay toàn bộ emoji Unicode (`⚔`, `💨`, `🔥`, `🧪`, `🖐`, `🎯`, `⟳`, `🎙`, `🔇`, `🪪`) trên nút cảm ứng Mobile (`MobileTouchUI.ts`), bảng Công Dụng Của Vàng (`HUD._renderGoldGuide`) và các nút Hồ Sơ (`#hud-btn-profile`, `#hud-plate-profile-btn`, `#btn-inv-open-profile`) bằng icon pixel SVG sắc nét; bỏ dòng chữ `\"SẴN SÀNG\"` thừa trên nút Lướt & Chiêu Mobile (chỉ hiện số giây khi đang hồi chiêu), rút gọn `NHỊP 1/3` → `1/3`, `🎯 TỰ NGẮM` → `[target] AUTO/TAY`.",
+        "**3. Mở rộng không gian layout PC & sửa triệt để 4 lỗi che màn hình trên điện thoại (`style.css`, `src/ui/hudPreGameRedesign.css`):**",
+        "Mở rộng `.modal-xl` trên máy tính lên `min(1160px, 96vw) / 92dvh`, lưới Chế Tạo tự giãn `auto-fill minmax(230px, 1fr)` và làm gọn khung HUD desktop để chừa thêm không gian chiến đấu.",
+        "**Sửa che màn hình Mobile Touch (`body.is-mobile-touch`):** Ẩn 5 ô chiến đấu PC bị trùng lặp với cụm nút ngón cái phải (`#slot-skill-e`, `#slot-skill-q`, `#slot-skill-lmb`, `#slot-dash`, `#slot-c1`) bên trong `#hud-bottom-bar` và ẩn các ô buff rỗng, biến `#hud-bottom-bar` thành **1 hàng tiện ích nhỏ gọn duy nhất** (`flex-direction: row`).",
+        "**Sửa che trung tâm màn hình Dọc (Portrait `390×844`):** Đưa `#hud-boss-bar` từ `top: 288px` (trước đây đè thẳng giữa màn hình nhân vật) lên `top: max(82px, ...)` dưới thanh trạng thái, chuyển `.toast-stack` lên `top: 134px`, hạ `#hud-bottom-bar` xuống `bottom: 152px` và `#interact-prompt`/`#mobile-rotate-banner` xuống `bottom: 206px` — giải phóng hoàn toàn vùng chiến đấu giữa màn hình.",
+        "**Sửa cắt khung `#hud-gold-guide` & Lò Rèn ngang trên điện thoại:** Chuyển `#hud-gold-guide` sang `position: fixed` (`z-index: 68`) trên màn hình `<= 960px` / cao `<= 540px`; và giữ bố cục 2 cột song song (`162px 1fr`) cho `#modal-forge` trên điện thoại xoay ngang để người chơi thấy ngay hoạt ảnh búa gõ lẫn nút `RÈN` mà không cần cuộn, vẫn bảo toàn `0` `backdrop-filter`, chữ chẵn `>= 12px` và mục tiêu chạm `>= 44×44px`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Nâng cấp tinh gọn, dễ hiểu hệ thống animation & nguyên lý Lò Rèn (`src/ui/ForgeModal.ts`, `index.html`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tái thiết kế sân khấu `#forge-vfx-canvas` (`240×176`): vẽ lò rèn 16-bit có lửa bập bùng, đe sắt 16-bit, **sprite pixel thật của vật phẩm đang chọn (`drawItemIcon`)**, 2 nút nguyên liệu hai bên + tinh thể xúc tác phía trên truyền tia năng lượng khi rèn, **búa thợ rèn 16-bit vung gõ 3 nhịp dứt khoát (`CHANNEL_DURATION = 0.85s`)** kèm tia lửa `pixelfx`, chớp sáng & micro-shake.",
+          "depth": 1
+        },
+        {
+          "text": "Thêm **thanh đo trực quan Tỉ lệ Thành công / Pity / Xúc tác (`_drawRateMeter`)** ngay đáy sân khấu (Xanh lá = tỉ lệ gốc, Vàng = `+Pity`, Xanh lam = `+15% Xúc tác`) và hiệu ứng **khiên vàng `AN TOÀN +5%`** khi rèn hụt để người chơi hiểu tức thì nguyên lý *\"không vỡ đồ · hụt tích +5% Pity\"* mà không cần đọc đoạn giải thích dài.",
+          "depth": 1
+        },
+        {
+          "text": "Rút gọn 3 tab Lò Rèn (`+1..+10`, `CHẾ TẠO`, `3→1`) theo phong cách **icon pixel trước, tối thiểu hóa chữ**: dải nguyên lý bằng chip icon (`#forge-principle-strip`), dải nâng cấp trực quan `Before → After` (`.forge-flow-strip`), chip chỉ số gọn (`.forge-stat-chips`), chip nguyên liệu có icon pixel `18×18` + `có/cần` (`.forge-mat-chip`), thẻ Chế Tạo gọn (hover vẫn hiện mô tả đầy đủ), và **bệ hiến tế 3 ô trực quan** (`.forge-sac-altar` + 3 sprite món hiến tế bay tụ vào quả cầu `?` trên canvas) cho tab Rèn `3→1`.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Mở rộng bộ 13 Icon Pixel SVG `12×12` `crispEdges` & giảm chữ thừa toàn HUD/Touch (`src/ui/pixelUiKit.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `index.html`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung 13 icon pixel sắc nét (`hammer`, `dice`, `flame`, `potion`, `hand`, `target`, `reload`, `mic`, `mic_off`, `crystal`, `profile`, `arrow_right`, `check`) vào `PIXEL_ICON_RECTS`.",
+          "depth": 1
+        },
+        {
+          "text": "Thay toàn bộ emoji Unicode (`⚔`, `💨`, `🔥`, `🧪`, `🖐`, `🎯`, `⟳`, `🎙`, `🔇`, `🪪`) trên nút cảm ứng Mobile (`MobileTouchUI.ts`), bảng Công Dụng Của Vàng (`HUD._renderGoldGuide`) và các nút Hồ Sơ (`#hud-btn-profile`, `#hud-plate-profile-btn`, `#btn-inv-open-profile`) bằng icon pixel SVG sắc nét; bỏ dòng chữ `\"SẴN SÀNG\"` thừa trên nút Lướt & Chiêu Mobile (chỉ hiện số giây khi đang hồi chiêu), rút gọn `NHỊP 1/3` → `1/3`, `🎯 TỰ NGẮM` → `[target] AUTO/TAY`.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Mở rộng không gian layout PC & sửa triệt để 4 lỗi che màn hình trên điện thoại (`style.css`, `src/ui/hudPreGameRedesign.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Mở rộng `.modal-xl` trên máy tính lên `min(1160px, 96vw) / 92dvh`, lưới Chế Tạo tự giãn `auto-fill minmax(230px, 1fr)` và làm gọn khung HUD desktop để chừa thêm không gian chiến đấu.",
+          "depth": 1
+        },
+        {
+          "text": "**Sửa che màn hình Mobile Touch (`body.is-mobile-touch`):** Ẩn 5 ô chiến đấu PC bị trùng lặp với cụm nút ngón cái phải (`#slot-skill-e`, `#slot-skill-q`, `#slot-skill-lmb`, `#slot-dash`, `#slot-c1`) bên trong `#hud-bottom-bar` và ẩn các ô buff rỗng, biến `#hud-bottom-bar` thành **1 hàng tiện ích nhỏ gọn duy nhất** (`flex-direction: row`).",
+          "depth": 1
+        },
+        {
+          "text": "**Sửa che trung tâm màn hình Dọc (Portrait `390×844`):** Đưa `#hud-boss-bar` từ `top: 288px` (trước đây đè thẳng giữa màn hình nhân vật) lên `top: max(82px, ...)` dưới thanh trạng thái, chuyển `.toast-stack` lên `top: 134px`, hạ `#hud-bottom-bar` xuống `bottom: 152px` và `#interact-prompt`/`#mobile-rotate-banner` xuống `bottom: 206px` — giải phóng hoàn toàn vùng chiến đấu giữa màn hình.",
+          "depth": 1
+        },
+        {
+          "text": "**Sửa cắt khung `#hud-gold-guide` & Lò Rèn ngang trên điện thoại:** Chuyển `#hud-gold-guide` sang `position: fixed` (`z-index: 68`) trên màn hình `<= 960px` / cao `<= 540px`; và giữ bố cục 2 cột song song (`162px 1fr`) cho `#modal-forge` trên điện thoại xoay ngang để người chơi thấy ngay hoạt ảnh búa gõ lẫn nút `RÈN` mà không cần cuộn, vẫn bảo toàn `0` `backdrop-filter`, chữ chẵn `>= 12px` và mục tiêu chạm `>= 44×44px`.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/ui/pixelUiKit.ts",
+        "src/ui/ForgeModal.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/ui/HUD.ts",
+        "index.html",
+        "style.css",
+        "src/ui/hudPreGameRedesign.css",
+        "tests/forgeLayoutTests.ts",
+        "tests/featureTests.ts",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/ui/pixelUiKit.ts`, `src/ui/ForgeModal.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `index.html`, `style.css`, `src/ui/hudPreGameRedesign.css`, `tests/forgeLayoutTests.ts` (**Suite 51**), `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run typecheck`, `npm test` (**139/139 feature suites PASS**, bao gồm **Suite 51** kiểm định 13 icon pixel SVG mới, animation/nguyên lý Lò Rèn, loại bỏ emoji thừa và các luật CSS chống che màn hình điện thoại + `0` `backdrop-filter` + cỡ chữ chẵn `>= 12px`), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "handoff": "Không có breaking change; toàn bộ DOM ID của Lò Rèn, HUD, Mobile Touch và các hệ thống lưu trữ/Co-op giữ nguyên 100%.",
+      "nextSteps": "Kiểm thử trực quan thêm trên thiết bị iOS Safari / Android Chrome thực tế sau khi Cloudflare Pages tự deploy từ `main`."
+    },
+    {
+      "id": "2026-12-07-tinh-gon-bo-loot-roi-tu-quai-lam-ro-loi-ich-",
+      "rawTimestamp": "2026-12-07 20:10",
+      "date": "2026-12-07",
+      "time": "20:10",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Tinh Gọn Bộ Loot Rơi Từ Quái & Làm Rõ Lợi Ích Của Vàng (`PIXTEL v4.4.4`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `87da07a` `v4.4.3`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.4` — Clean Monster-Kill Loot Curation, Focused Drop Tables, Gold Economy Sinks & Interactive Gold Utility Guide",
+      "version": "PIXTEL v4.4.4",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Tinh gọn bảng rơi đồ quái & Boss trên nền kho `220` vật phẩm — hết nổ rác ngập màn hình (`src/data/lootTables.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`):**",
+        "Rút gọn toàn bộ `ENEMY_DROP_TABLES` cho quái thường xuống còn `4–7` mục trọng tâm (1 nguyên liệu vùng chính + thuốc hồi phục + 1–2 món hiếm, dọn sạch rác bột sắc tố và vũ khí khác hệ trên quái rác); gom gọn toàn bộ `26` Elemental Arsenal (`v4.4.3`), `16` Exotic `dropOnly` và vũ khí T2–T5 lên **8 Boss vùng/mở rộng** ở tỷ lệ hợp lý `12–16%` với chỉ `2–3` món bảo đảm biểu tượng (`0` trang bị T2–T5 bị mồ côi, `0` lỗi ma trận trên `95` bảng).",
+        "Bổ sung bộ lọc chiến lợi phẩm hạ quái **`curateMonsterKillDrops()`** kết nối cho cả chơi đơn (`src/systems/combat.ts`) lẫn Khách Co-op (`src/game.ts`): (a) tự động ánh xạ vũ khí thường khác hệ sang vũ khí cùng bậc của Class đang chơi (hoặc quy đổi thẳng đồ khác hệ thành Vàng), (b) gộp gọn các chồng nguyên liệu/thuốc trùng nhau, và (c) giới hạn trần sạch mỗi lần hạ quái (`<= 2` món quái thường, `<= 3` món Mini-Boss, `<= 5` món Boss — luôn ưu tiên giữ Cổ Vật Ẩn / Exotic / Huy hiệu Boss trước, toàn bộ phần dư tự động quy đổi trực tiếp thành Vàng thưởng).",
+        "Nâng cấp phản hồi nhặt đồ (`src/game.ts`): thay dòng chữ mơ hồ `LOOT!` / `+2 ITEM` bằng **tên vật phẩm thực tế** (`★ Kiếm Cỏ Xám`, `+2 Lõi Glitch`, `🗝 Chìa Mùa Xuân`), kèm cụm đồng xu vàng xếp tầng nổi bật cho các đống Vàng lớn (`>= 50G` / `>= 120G`).",
+        "**2. Làm rõ công dụng & mở rộng nguồn tiêu Vàng (`G`) đáng giá (`src/data/enemies.ts`, `src/data/items.ts`, `src/systems/gachaSystem.ts`, `src/ui/HUD.ts`, `src/ui/DialogueModal.ts`, `src/ui/GachaModal.ts`, `index.html`, `style.css`):**",
+        "Tăng lượng **Vàng (`G`)** rơi từ toàn bộ 27 quái & Boss thêm `+35–45%` để Vàng trở thành phần thưởng chủ lực, dễ hiểu nhất mỗi khi hạ quái.",
+        "**Shop Mira (`DialogueModal.ts`, `MERCHANT_STOCK`):** Bổ sung 4 nguyên liệu rèn cơ bản (`Quặng Sắt Xám` `20G`, `Lõi Glitch` `22G`, `Mảnh Lăng Kính` `38G`, `Mảnh Thạch Anh` `40G`, giữ trọn các món `v4.4.3` & không rò rỉ item bị hạn chế), dải tóm tắt **Lợi ích của Vàng**, nút lọc mặc định **`✓ Đúng hệ`** cho mục Vũ Khí & Trang Bị, và **2 Chúc Phúc Chiến Đấu 5 phút bằng Vàng** (`buyGoldBlessing`): *Chúc Phúc Săn Báu* (`120G`: `+15% ATK, +10% SPD, +10% Crit, +25% Vàng rơi` + hồi 100% HP/Thể lực, hiển thị icon buff đồng xu vàng trên HUD) và *Chúc Phúc Pháo Đài* (`100G`: `+25% DEF, Khiên 12s, Hồi 100% HP/Thể lực`).",
+        "**Đài Rương Gacha `[K]` (`GachaSystem.buyKeyWithGold`, `GachaModal.ts`):** Thêm nút **`💰 MUA CHÌA`** trực tiếp bằng Vàng (`180G` Xuân / `320G` Đông / `520G` Hạ / `780G` Nhật Thực) tạo điểm tiêu Vàng hấp dẫn ở mọi giai đoạn.",
+        "**Hướng dẫn Công Dụng Của Vàng ngay trên HUD (`#hud-gold` → `#hud-gold-guide`):** Biến ô Vàng trên HUD thành nút bấm mở bảng tóm tắt **5 công dụng chính của Vàng** kèm trạng thái `Đủ (XG)` / `XG` cập nhật theo thời gian thực và lối tắt mở nhanh Rương Gacha / Balo `[I]` (chuẩn 16-bit: chữ chẵn `>= 12px`, `0` `backdrop-filter`, nút chạm `>= 44×44px` trên di động)."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Tinh gọn bảng rơi đồ quái & Boss trên nền kho `220` vật phẩm — hết nổ rác ngập màn hình (`src/data/lootTables.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`):**",
+          "depth": 0
+        },
+        {
+          "text": "Rút gọn toàn bộ `ENEMY_DROP_TABLES` cho quái thường xuống còn `4–7` mục trọng tâm (1 nguyên liệu vùng chính + thuốc hồi phục + 1–2 món hiếm, dọn sạch rác bột sắc tố và vũ khí khác hệ trên quái rác); gom gọn toàn bộ `26` Elemental Arsenal (`v4.4.3`), `16` Exotic `dropOnly` và vũ khí T2–T5 lên **8 Boss vùng/mở rộng** ở tỷ lệ hợp lý `12–16%` với chỉ `2–3` món bảo đảm biểu tượng (`0` trang bị T2–T5 bị mồ côi, `0` lỗi ma trận trên `95` bảng).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung bộ lọc chiến lợi phẩm hạ quái **`curateMonsterKillDrops()`** kết nối cho cả chơi đơn (`src/systems/combat.ts`) lẫn Khách Co-op (`src/game.ts`): (a) tự động ánh xạ vũ khí thường khác hệ sang vũ khí cùng bậc của Class đang chơi (hoặc quy đổi thẳng đồ khác hệ thành Vàng), (b) gộp gọn các chồng nguyên liệu/thuốc trùng nhau, và (c) giới hạn trần sạch mỗi lần hạ quái (`<= 2` món quái thường, `<= 3` món Mini-Boss, `<= 5` món Boss — luôn ưu tiên giữ Cổ Vật Ẩn / Exotic / Huy hiệu Boss trước, toàn bộ phần dư tự động quy đổi trực tiếp thành Vàng thưởng).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp phản hồi nhặt đồ (`src/game.ts`): thay dòng chữ mơ hồ `LOOT!` / `+2 ITEM` bằng **tên vật phẩm thực tế** (`★ Kiếm Cỏ Xám`, `+2 Lõi Glitch`, `🗝 Chìa Mùa Xuân`), kèm cụm đồng xu vàng xếp tầng nổi bật cho các đống Vàng lớn (`>= 50G` / `>= 120G`).",
+          "depth": 1
+        },
+        {
+          "text": "**2. Làm rõ công dụng & mở rộng nguồn tiêu Vàng (`G`) đáng giá (`src/data/enemies.ts`, `src/data/items.ts`, `src/systems/gachaSystem.ts`, `src/ui/HUD.ts`, `src/ui/DialogueModal.ts`, `src/ui/GachaModal.ts`, `index.html`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tăng lượng **Vàng (`G`)** rơi từ toàn bộ 27 quái & Boss thêm `+35–45%` để Vàng trở thành phần thưởng chủ lực, dễ hiểu nhất mỗi khi hạ quái.",
+          "depth": 1
+        },
+        {
+          "text": "**Shop Mira (`DialogueModal.ts`, `MERCHANT_STOCK`):** Bổ sung 4 nguyên liệu rèn cơ bản (`Quặng Sắt Xám` `20G`, `Lõi Glitch` `22G`, `Mảnh Lăng Kính` `38G`, `Mảnh Thạch Anh` `40G`, giữ trọn các món `v4.4.3` & không rò rỉ item bị hạn chế), dải tóm tắt **Lợi ích của Vàng**, nút lọc mặc định **`✓ Đúng hệ`** cho mục Vũ Khí & Trang Bị, và **2 Chúc Phúc Chiến Đấu 5 phút bằng Vàng** (`buyGoldBlessing`): *Chúc Phúc Săn Báu* (`120G`: `+15% ATK, +10% SPD, +10% Crit, +25% Vàng rơi` + hồi 100% HP/Thể lực, hiển thị icon buff đồng xu vàng trên HUD) và *Chúc Phúc Pháo Đài* (`100G`: `+25% DEF, Khiên 12s, Hồi 100% HP/Thể lực`).",
+          "depth": 1
+        },
+        {
+          "text": "**Đài Rương Gacha `[K]` (`GachaSystem.buyKeyWithGold`, `GachaModal.ts`):** Thêm nút **`💰 MUA CHÌA`** trực tiếp bằng Vàng (`180G` Xuân / `320G` Đông / `520G` Hạ / `780G` Nhật Thực) tạo điểm tiêu Vàng hấp dẫn ở mọi giai đoạn.",
+          "depth": 1
+        },
+        {
+          "text": "**Hướng dẫn Công Dụng Của Vàng ngay trên HUD (`#hud-gold` → `#hud-gold-guide`):** Biến ô Vàng trên HUD thành nút bấm mở bảng tóm tắt **5 công dụng chính của Vàng** kèm trạng thái `Đủ (XG)` / `XG` cập nhật theo thời gian thực và lối tắt mở nhanh Rương Gacha / Balo `[I]` (chuẩn 16-bit: chữ chẵn `>= 12px`, `0` `backdrop-filter`, nút chạm `>= 44×44px` trên di động).",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/lootTables.ts",
+        "src/data/enemies.ts",
+        "src/data/items.ts",
+        "src/world/entities.ts",
+        "src/systems/combat.ts",
+        "src/systems/gachaSystem.ts",
+        "src/game.ts",
+        "src/ui/HUD.ts",
+        "src/ui/DialogueModal.ts",
+        "src/ui/GachaModal.ts",
+        "index.html",
+        "style.css",
+        "tests/lootEconomyTests.ts",
+        "tests/featureTests.ts",
+        "public/data/map-drops.{json,csv}",
+        "public/data/wiki-catalog.json",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/data/lootTables.ts`, `src/data/enemies.ts`, `src/data/items.ts`, `src/world/entities.ts`, `src/systems/combat.ts`, `src/systems/gachaSystem.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/DialogueModal.ts`, `src/ui/GachaModal.ts`, `index.html`, `style.css`, `tests/lootEconomyTests.ts` (**Suite 50**), `tests/featureTests.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run export:map-drops` (`95` bảng, `0` gaps), `npm run build:wiki` (`220` items, `27` enemies), `npm run typecheck`, `npm test` (**138/138 feature suites PASS** gồm 100k Drop Simulation, Phase 6 Wiki Autogen, Batch Production, Co-op Balance, Elemental Arsenal Suite 49 và **Loot & Gold Economy Suite 50**), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "handoff": "Không có — hoàn toàn tương thích ngược với Save V2/V3 và 100% trang bị `v4.4.3`; `rollEnemyDropTable` / `rollMapSourceLoot` giữ nguyên xác suất chuẩn, chỉ áp dụng `curateMonsterKillDrops()` tại tầng sinh loot chiến đấu.",
+      "nextSteps": "Theo dõi phản hồi người chơi thực tế về tốc độ tích Vàng giai đoạn Lv 1–6 và cân nhắc mở rộng thêm tiện ích tiêu Vàng ở hậu kỳ (như đổi dòng phụ / chọn mục tiêu Rèn Vận Mệnh)."
     },
     {
       "id": "2026-12-07-kho-trang-bi-da-nguyen-to-lo-trinh-cung-no-x",

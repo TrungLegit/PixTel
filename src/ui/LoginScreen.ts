@@ -718,6 +718,8 @@ export class LoginScreenUI {
     });
 
     this.playBtn.addEventListener("click", () => {
+      sfx.unlock();
+      bgm.unlock();
       if (this.sceneRenderer.isIntroPlaying()) {
         this.sceneRenderer.skipIntro(false);
       }
@@ -727,9 +729,15 @@ export class LoginScreenUI {
       void this.handlePlayClicked();
     });
 
+    bgm.onChange(() => {
+      this.syncAudioButton();
+    });
+
     const onInpKeydown = (ev: KeyboardEvent) => {
       if (ev.key === "Enter") {
         ev.preventDefault();
+        sfx.unlock();
+        bgm.unlock();
         void this.handlePlayClicked();
       } else {
         this.inlineErrorEl?.classList.add("hidden");
@@ -740,6 +748,7 @@ export class LoginScreenUI {
 
     this.coopCodeBtn?.addEventListener("click", () => {
       sfx.unlock();
+      bgm.unlock();
       sfx.playUiClick();
       if (!this.roomCodeWrap) return;
       const nowHidden = this.roomCodeWrap.classList.toggle("hidden");
@@ -873,8 +882,9 @@ export class LoginScreenUI {
       this.sceneRenderer.playIntro();
     }
     this.startLogoAnimation();
-    this.syncAudioButton();
     bgm.setTrack("login");
+    bgm.unlock();
+    this.syncAudioButton();
 
     await this.refreshState();
     this.servers = await this.deps.loadServers();

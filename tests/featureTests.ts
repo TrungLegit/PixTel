@@ -9404,6 +9404,22 @@ async function runAsyncSuitesAndPrint() {
     results.push(runElementalArsenalTests(makeMockCanvas));
   }
   {
+    const { runLootEconomyTests } = await import("./lootEconomyTests");
+    results.push(runLootEconomyTests());
+  }
+  {
+    const { runForgeLayoutTests } = await import("./forgeLayoutTests");
+    results.push(runForgeLayoutTests());
+  }
+  {
+    const { runTutorialDojoAndPerfTests } = await import("./tutorialDojoAndPerfTests");
+    results.push(runTutorialDojoAndPerfTests(makeMockCanvas));
+  }
+  {
+    const { runEpicBgmTests } = await import("./epicBgmTests");
+    results.push(runEpicBgmTests());
+  }
+  {
     const { runClassReworkTests } = await import("./classReworkTests");
     results.push(runClassReworkTests(makeMockCanvas));
   }
