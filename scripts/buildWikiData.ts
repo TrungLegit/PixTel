@@ -382,7 +382,14 @@ export interface WikiClassEntry {
     skillCooldown: number;
     dashCooldown: number;
   };
+  statGrowth: {
+    hp: number;
+    atk: number;
+    def: number;
+    crit: number;
+  };
   uiBars: { hp: number; atk: number; spd: number };
+  passive: { name: string; desc: string };
   skills: {
     lmb: { name: string; desc: string };
     charge: { name: string; desc: string };
@@ -1825,7 +1832,9 @@ export function buildWikiCatalogFromMapDrops(mapDrops: MapDropsJson): WikiCatalo
       accent: cls.accent,
       secondary: cls.secondary,
       baseStats: cls.baseStats,
+      statGrowth: cls.statGrowth,
       uiBars: cls.uiBars,
+      passive: cls.passive,
       skills: cls.skills,
       previewFx: cls.previewFx,
       starterWeaponId: starterId,

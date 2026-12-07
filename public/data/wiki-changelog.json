@@ -2,9 +2,14 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.4.3",
-  "totalEntries": 128,
+  "latestVersion": "PIXTEL v4.5.0",
+  "totalEntries": 129,
   "versions": [
+    {
+      "versionGroup": "v4.5",
+      "count": 1,
+      "latestDate": "2026-12-07"
+    },
     {
       "versionGroup": "v4.4",
       "count": 4,
@@ -117,6 +122,124 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-07-dai-tu-power-budget-mmorpg-tang-truong-theo-",
+      "rawTimestamp": "2026-12-07 21:20",
+      "date": "2026-12-07",
+      "time": "21:20",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Đại Tu Power Budget MMORPG, Tăng Trưởng Theo Cấp (`statGrowth`) & Bộ Chiêu Thức MOBA × MMORPG Cho Cả 5 Class (`PIXTEL v4.5.0`)",
+      "commitOrBranch": "`main` (nối tiếp `87da07a`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.5.0` — MMORPG Power Budget Rebalance, Per-Level `statGrowth` & MOBA × MMORPG 5-Class Skill Rework",
+      "version": "PIXTEL v4.5.0",
+      "versionGroup": "v4.5",
+      "highlights": [
+        "**1. Tái phân bổ chuẩn xác Power Budget MMORPG, `uiBars` & Hệ thống Tăng trưởng theo cấp (`statGrowth`) (`src/data/classes.ts`, `src/systems/inventorySystem.ts`, `src/systems/attackSpeed.ts`):**",
+        "Cập nhật đúng bảng chỉ số nền (`baseStats`) và thanh `uiBars` khớp thực tế cho cả 5 Class: **Prism Knight** (`165 HP / 8 DEF / 13 ATK / 8% Crit / 1.75x / 0.36s / 4.2s / 1.30s / 102 SPD`, `38.3 DPS`, `5/3/2`), **Pixel Tinker** (`125 / 5 / 12 / 10% / 1.80x / 0.28s / 4.5s / 1.20s / 108`, `46.3 DPS + Trụ`, `4/3/3`), **Chroma Mage** (`100 / 2 / 16 / 12% / 1.85x / 0.36s / 4.0s / 1.25s / 106`, `49.0 DPS`, `2/5/3`), **Chroma Ranger** (`102 / 2 / 13 / 18% / 1.95x / 0.26s / 4.2s / 1.05s / 116`, `58.6 DPS`, `2/5/4`), **Bit Rogue** (`95 / 2 / 13 / 22% / 2.00x / 0.26s / 3.8s / 0.95s / 122`, `61.0 DPS`, `1/5/5`).",
+        "Bổ sung `statGrowth` riêng cho từng Class (`+HP / +ATK / +DEF / +Crit%` mỗi cấp) vào `ClassDef` và `recalculatePlayerStats()` (Knight `+22/+1.8/+1.4/+0.2%`, Tinker `+16/+2.0/+0.9/+0.3%`, Mage `+12/+2.8/+0.5/+0.4%`, Ranger `+13/+2.3/+0.5/+0.7%`, Rogue `+11/+2.4/+0.5/+0.8%`).",
+        "Khắc phục triệt để sai số lệch DPS giữa 30 FPS (mobile) và 120 FPS (PC) khi đánh nhanh bằng cách bảo toàn phần dư sub-frame trong `scheduleNextAttackTime()`.",
+        "**2. Làm lại toàn bộ 5 Nội Tại & Bộ 4 Kỹ Năng (LMB, Giữ LMB, E + Tái kích hoạt E2, Q) kiểu MOBA × MMORPG (`src/systems/combat.ts`, `src/data/weaponSkills.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `src/net/coopClient.ts`):**",
+        "**Prism Knight:** *Phản Chiếu Lăng Kính* (5 tầng Quang Năng nổ `[Prism]`, phá 20% Giáp Trắng, tạo Khiên 8% MaxHP cho bản thân & đồng đội Co-op), *Tam Liên Trảm* N3 làm chậm 25% + Khiêu Khích, *Thánh Kiếm Phá Địa* nhảy đập hất tung 0.8s, *Xung Kích Khiên Lăng Kính* choáng mục tiêu đầu 1.0s + Tường Khiên chặn đạn 1.2s + **Recast `[E2]`** bắn tia Prism scale DEF, *Pháo Đài Cầu Vồng* 5s (+35% DEF & kháng khống chế nhẹ cho đồng đội, khiêu khích Boss).",
+        "**Chroma Mage:** *Cộng Hưởng Sắc Độ* (phản ứng 2 hệ nổ AoE, -0.5s hồi `[E]`, +10% SPD 1.5s), *Ngũ Sắc Luân Chuyển* (`Hỏa → Băng → Lôi`), *Tam Nguyên Hội Tụ* 3 cầu thẳng hàng (`Hỏa–Băng–Gió`) khuếch tán ấn sang quái lân cận, *Tinh Trận Trọng Lực* hút gom 0.4s + trói 1.2s, *Nhật Thực Thất Sắc* 5 đợt thiên thạch (`Hỏa→Băng→Lôi→Gió→Prism`) + vùng 6s tăng +15% sát thương nguyên tố cho đồng đội.",
+        "**Bit Rogue:** *Đột Kích Điểm Ảnh* (đánh lưng hoặc 1.5s sau Lướt/`[E]` +30% Crit DMG & tích tối đa 3 Dấu Ấn Hư Không), *Song Đao Liên Vũ* N3 kích nổ % máu đã mất, *Phi Tiêu Điểm Ảnh* 5 phi tiêu boomerang bay về sau 0.6s (trúng 2 lượt làm chậm 35% & +2 Ấn), *Ảnh Kích Đột Nhập* lưu Bóng Điểm Ảnh 3s + Tử Ấn nổ trễ + **Recast `[E2]`** dịch chuyển về Bóng (hạ mục tiêu mang ấn giảm 50% hồi `[E]`), *Vũ Điệu Phân Thân* 0.5s không bị chọn mục tiêu + 2 Phân Thân đồng bộ 6s (+40% ASPD, +20% Crit).",
+        "**Pixel Tinker:** *Mạch Quá Tải* (tối đa 2 trụ, đạn bắn qua trụ hồi 15% HP & Quá Tải +35% tốc bắn 3s, đứng gần trụ +10% SPD), *Súng Mạch Hạt* `[Volt]` nảy 1 mục tiêu 50% dmg, *Pháo Xung Chấn Điện Từ* phá giáp + giảm 20% sát thương Boss/quái 3s & đồng loạt lệnh trụ bắn laser, *Triển Khai Pháo Xung Kích* đặt trụ + EMP làm chậm 30% + bật phản lực khi quái áp sát, *Giao Thức Siêu Mạch* 7s (Drone ưu tiên Boss/Tinh Anh + hồi máu cả đội & trụ, nâng trụ thành *Siêu Pháo Đạn Chùm* 3 tia).",
+        "**Chroma Ranger:** *Điểm Yếu Sắc Độ* (3 đòn liên tiếp nổ % Máu tối đa `[Wind]` & +15% ASPD ×3 tầng), *Tiễn Xuyên Phá* kéo tối đa 1.0s xuyên cả hàng (cộng Crit mạnh khi mục tiêu `>= 2` tầng), *Lộn Gió Bắn Xuyên* reset đòn đánh ngay & cường hóa *Song Tiễn* (+2 tầng & đẩy nhẹ quái sát thân), *Săn Mồi Sắc Độ* 7s (+30% ASPD, +20% SPD, +20% Xuyên Giáp, +15% Tầm, -40% hồi `[E]`, +1 tên dẫn đường mỗi đòn thường).",
+        "Bổ sung gói mạng Co-op `party_support` (`shield | fortress | heal | elem_boost`) để buff Khiên Vệ Binh, Pháo Đài Cầu Vồng, hồi máu Drone Kỹ Sư và Vùng Sắc Độ Pháp Sư truyền trực tiếp sang đồng đội lân cận; đồng thời tự xóa trạng thái Recast cũ khi người chơi đổi sang vũ khí khác.",
+        "**3. Hiệu ứng thế giới, HUD Recast `[E2]`, Chọn Class, Sổ Tay & Wiki (`src/game.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`):**",
+        "Render trực tiếp trong thế giới: Pháo Đài Cầu Vồng, Tinh Trận Trọng Lực, Vùng Sắc Độ, Tường Khiên định hướng, 5 hạt Quang Năng, Bóng Điểm Ảnh + dây nối, 2 Phân Thân, hào quang Siêu Pháo, hiệu ứng hất tung (`airborneTime`) và biểu tượng Dấu Ấn Hư Không / Tử Ấn / Điểm Yếu / Suy Yếu trên đầu quái.",
+        "Nút `[E]` trên cả Desktop HUD & Mobile Touch UI phát sáng cyan `E2 X.Xs` trong cửa sổ tái kích hoạt; Tooltip HUD, thẻ Chọn Class, Sổ Tay Tân Thủ và Wiki (`5 Hệ Nhân Vật`) hiển thị đầy đủ Nội Tại và `statGrowth` theo cấp."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Tái phân bổ chuẩn xác Power Budget MMORPG, `uiBars` & Hệ thống Tăng trưởng theo cấp (`statGrowth`) (`src/data/classes.ts`, `src/systems/inventorySystem.ts`, `src/systems/attackSpeed.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Cập nhật đúng bảng chỉ số nền (`baseStats`) và thanh `uiBars` khớp thực tế cho cả 5 Class: **Prism Knight** (`165 HP / 8 DEF / 13 ATK / 8% Crit / 1.75x / 0.36s / 4.2s / 1.30s / 102 SPD`, `38.3 DPS`, `5/3/2`), **Pixel Tinker** (`125 / 5 / 12 / 10% / 1.80x / 0.28s / 4.5s / 1.20s / 108`, `46.3 DPS + Trụ`, `4/3/3`), **Chroma Mage** (`100 / 2 / 16 / 12% / 1.85x / 0.36s / 4.0s / 1.25s / 106`, `49.0 DPS`, `2/5/3`), **Chroma Ranger** (`102 / 2 / 13 / 18% / 1.95x / 0.26s / 4.2s / 1.05s / 116`, `58.6 DPS`, `2/5/4`), **Bit Rogue** (`95 / 2 / 13 / 22% / 2.00x / 0.26s / 3.8s / 0.95s / 122`, `61.0 DPS`, `1/5/5`).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung `statGrowth` riêng cho từng Class (`+HP / +ATK / +DEF / +Crit%` mỗi cấp) vào `ClassDef` và `recalculatePlayerStats()` (Knight `+22/+1.8/+1.4/+0.2%`, Tinker `+16/+2.0/+0.9/+0.3%`, Mage `+12/+2.8/+0.5/+0.4%`, Ranger `+13/+2.3/+0.5/+0.7%`, Rogue `+11/+2.4/+0.5/+0.8%`).",
+          "depth": 1
+        },
+        {
+          "text": "Khắc phục triệt để sai số lệch DPS giữa 30 FPS (mobile) và 120 FPS (PC) khi đánh nhanh bằng cách bảo toàn phần dư sub-frame trong `scheduleNextAttackTime()`.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Làm lại toàn bộ 5 Nội Tại & Bộ 4 Kỹ Năng (LMB, Giữ LMB, E + Tái kích hoạt E2, Q) kiểu MOBA × MMORPG (`src/systems/combat.ts`, `src/data/weaponSkills.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `src/net/coopClient.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**Prism Knight:** *Phản Chiếu Lăng Kính* (5 tầng Quang Năng nổ `[Prism]`, phá 20% Giáp Trắng, tạo Khiên 8% MaxHP cho bản thân & đồng đội Co-op), *Tam Liên Trảm* N3 làm chậm 25% + Khiêu Khích, *Thánh Kiếm Phá Địa* nhảy đập hất tung 0.8s, *Xung Kích Khiên Lăng Kính* choáng mục tiêu đầu 1.0s + Tường Khiên chặn đạn 1.2s + **Recast `[E2]`** bắn tia Prism scale DEF, *Pháo Đài Cầu Vồng* 5s (+35% DEF & kháng khống chế nhẹ cho đồng đội, khiêu khích Boss).",
+          "depth": 1
+        },
+        {
+          "text": "**Chroma Mage:** *Cộng Hưởng Sắc Độ* (phản ứng 2 hệ nổ AoE, -0.5s hồi `[E]`, +10% SPD 1.5s), *Ngũ Sắc Luân Chuyển* (`Hỏa → Băng → Lôi`), *Tam Nguyên Hội Tụ* 3 cầu thẳng hàng (`Hỏa–Băng–Gió`) khuếch tán ấn sang quái lân cận, *Tinh Trận Trọng Lực* hút gom 0.4s + trói 1.2s, *Nhật Thực Thất Sắc* 5 đợt thiên thạch (`Hỏa→Băng→Lôi→Gió→Prism`) + vùng 6s tăng +15% sát thương nguyên tố cho đồng đội.",
+          "depth": 1
+        },
+        {
+          "text": "**Bit Rogue:** *Đột Kích Điểm Ảnh* (đánh lưng hoặc 1.5s sau Lướt/`[E]` +30% Crit DMG & tích tối đa 3 Dấu Ấn Hư Không), *Song Đao Liên Vũ* N3 kích nổ % máu đã mất, *Phi Tiêu Điểm Ảnh* 5 phi tiêu boomerang bay về sau 0.6s (trúng 2 lượt làm chậm 35% & +2 Ấn), *Ảnh Kích Đột Nhập* lưu Bóng Điểm Ảnh 3s + Tử Ấn nổ trễ + **Recast `[E2]`** dịch chuyển về Bóng (hạ mục tiêu mang ấn giảm 50% hồi `[E]`), *Vũ Điệu Phân Thân* 0.5s không bị chọn mục tiêu + 2 Phân Thân đồng bộ 6s (+40% ASPD, +20% Crit).",
+          "depth": 1
+        },
+        {
+          "text": "**Pixel Tinker:** *Mạch Quá Tải* (tối đa 2 trụ, đạn bắn qua trụ hồi 15% HP & Quá Tải +35% tốc bắn 3s, đứng gần trụ +10% SPD), *Súng Mạch Hạt* `[Volt]` nảy 1 mục tiêu 50% dmg, *Pháo Xung Chấn Điện Từ* phá giáp + giảm 20% sát thương Boss/quái 3s & đồng loạt lệnh trụ bắn laser, *Triển Khai Pháo Xung Kích* đặt trụ + EMP làm chậm 30% + bật phản lực khi quái áp sát, *Giao Thức Siêu Mạch* 7s (Drone ưu tiên Boss/Tinh Anh + hồi máu cả đội & trụ, nâng trụ thành *Siêu Pháo Đạn Chùm* 3 tia).",
+          "depth": 1
+        },
+        {
+          "text": "**Chroma Ranger:** *Điểm Yếu Sắc Độ* (3 đòn liên tiếp nổ % Máu tối đa `[Wind]` & +15% ASPD ×3 tầng), *Tiễn Xuyên Phá* kéo tối đa 1.0s xuyên cả hàng (cộng Crit mạnh khi mục tiêu `>= 2` tầng), *Lộn Gió Bắn Xuyên* reset đòn đánh ngay & cường hóa *Song Tiễn* (+2 tầng & đẩy nhẹ quái sát thân), *Săn Mồi Sắc Độ* 7s (+30% ASPD, +20% SPD, +20% Xuyên Giáp, +15% Tầm, -40% hồi `[E]`, +1 tên dẫn đường mỗi đòn thường).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung gói mạng Co-op `party_support` (`shield | fortress | heal | elem_boost`) để buff Khiên Vệ Binh, Pháo Đài Cầu Vồng, hồi máu Drone Kỹ Sư và Vùng Sắc Độ Pháp Sư truyền trực tiếp sang đồng đội lân cận; đồng thời tự xóa trạng thái Recast cũ khi người chơi đổi sang vũ khí khác.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Hiệu ứng thế giới, HUD Recast `[E2]`, Chọn Class, Sổ Tay & Wiki (`src/game.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Render trực tiếp trong thế giới: Pháo Đài Cầu Vồng, Tinh Trận Trọng Lực, Vùng Sắc Độ, Tường Khiên định hướng, 5 hạt Quang Năng, Bóng Điểm Ảnh + dây nối, 2 Phân Thân, hào quang Siêu Pháo, hiệu ứng hất tung (`airborneTime`) và biểu tượng Dấu Ấn Hư Không / Tử Ấn / Điểm Yếu / Suy Yếu trên đầu quái.",
+          "depth": 1
+        },
+        {
+          "text": "Nút `[E]` trên cả Desktop HUD & Mobile Touch UI phát sáng cyan `E2 X.Xs` trong cửa sổ tái kích hoạt; Tooltip HUD, thẻ Chọn Class, Sổ Tay Tân Thủ và Wiki (`5 Hệ Nhân Vật`) hiển thị đầy đủ Nội Tại và `statGrowth` theo cấp.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/classes.ts",
+        "src/data/weaponSkills.ts",
+        "src/systems/attackSpeed.ts",
+        "src/systems/inventorySystem.ts",
+        "src/systems/combat.ts",
+        "src/world/entities.ts",
+        "src/net/protocol.ts",
+        "src/net/coopClient.ts",
+        "src/game.ts",
+        "src/ui/HUD.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/ui/hudPreGameRedesign.css",
+        "src/ui/ClassSelect.ts",
+        "src/ui/TutorialModal.ts",
+        "scripts/buildWikiData.ts",
+        "src/wiki/renderCatalogPages.ts",
+        "public/data/wiki-catalog.json",
+        "public/data/wiki-changelog.json",
+        "tests/classReworkTests.ts",
+        "tests/coopBalancePatchTests.ts",
+        "tests/rangerClassTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/data/classes.ts`, `src/data/weaponSkills.ts`, `src/systems/attackSpeed.ts`, `src/systems/inventorySystem.ts`, `src/systems/combat.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `src/net/coopClient.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `tests/classReworkTests.ts`, `tests/coopBalancePatchTests.ts`, `tests/rangerClassTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (`138/138` suites PASS gồm **Suite 50 `classReworkTests.ts`** kiểm chứng trọn bộ Power Budget, `statGrowth`, 5 Nội tại & 20 kỹ năng), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict` và `git -c core.whitespace=cr-at-eol diff --check`.",
+      "handoff": "Không có breaking change với dữ liệu save cũ (save hiện tại tự động áp dụng `statGrowth` khi gọi `recalculatePlayerStats()`), giữ nguyên 100% 41 kỹ năng vũ khí `[E]` (`WEAPON_SKILLS`) và toàn bộ module Giao Dịch / Bang Hội / Sự Kiện / Điểm Danh / Gift Code của Khoa.",
+      "nextSteps": "Chơi thử nghiệm thực chiến Co-op 2–4 người (ví dụ Prism Knight + Chroma Mage + Pixel Tinker + Chroma Ranger) đánh Boss Đền Thờ Vô Sắc để cảm nhận combo Khiêu Khích + Pháo Đài Cầu Vồng + Gom Quái + Giảm 20% sát thương Boss + Siêu Pháo Đạn Chùm."
+    },
     {
       "id": "2026-12-07-kho-trang-bi-da-nguyen-to-lo-trinh-cung-no-x",
       "rawTimestamp": "2026-12-07 19:50",

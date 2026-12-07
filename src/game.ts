@@ -2524,12 +2524,13 @@ export class PixTelOpenWorldGame {
     if (!this.running || this.activeModal !== null || this.player.downed) return;
     this._applySmartAim(manualAngle);
     const prevCd = this.player.skillCd;
+    const prevRecast = this.player.skillRecastKind;
     const tgt =
       typeof targetX === "number" && typeof targetY === "number"
         ? { x: targetX, y: targetY }
         : undefined;
     this.combat.performSkillE(this._makeCombatContext(tgt));
-    if (this.player.skillCd > prevCd) {
+    if (this.player.skillCd > prevCd || (prevRecast && !this.player.skillRecastKind)) {
       this._broadcastHeroFx("skill");
       this._advanceTutorial("skill_e");
     }
@@ -2539,7 +2540,11 @@ export class PixTelOpenWorldGame {
     if (!this.running || this.activeModal !== null || this.player.downed) return;
     this._applySmartAim(manualAngle);
     const prevOd = this.player.overdrive;
-    this.combat.performUltimateQ(this._makeCombatContext());
+    const tgt = {
+      x: this.player.x + Math.cos(this.player.aimAngle) * 78,
+      y: this.player.y + Math.sin(this.player.aimAngle) * 78,
+    };
+    this.combat.performUltimateQ(this._makeCombatContext(tgt));
     if (this.player.overdrive < prevOd) {
       this._broadcastHeroFx("ult");
     }
@@ -4188,6 +4193,37 @@ export class PixTelOpenWorldGame {
     if (pkt.type === "light_totem") {
       if (!this.coop.isHost) return;
       this.combat.lightArenaTotemByIndex(this._makeCombatContext(), pkt.totemIdx, pkt.element);
+      return;
+    }
+
+    if (pkt.type === "party_support") {
+      if (pkt.senderId === this.coop.localId || this.player.downed || this.player.hp <= 0) return;
+      const d = Math.hypot(this.player.x - pkt.x, this.player.y - pkt.y);
+      if (d > pkt.radius + this.player.radius + 12) return;
+      if (pkt.kind === "shield") {
+        const cap = Math.max(pkt.amount, Math.round(this.player.maxHp * 0.24));
+        this.itemEffects.addShield(pkt.amount, pkt.duration, cap);
+        this.player.shieldHp = this.itemEffects.shieldHp;
+        this.player.shieldMaxHp = this.itemEffects.shieldMaxHp;
+        this.vfx.spawnPooled("hit-cyan", { x: this.player.x, y: this.player.y - 6 });
+        this.vfx.spawnDamageText(this.player.x, this.player.y - 18, `🛡 +${pkt.amount} KHIÊN`, {
+          color: "#5ef2ff",
+        });
+      } else if (pkt.kind === "fortress") {
+        this.player.fortressDefBuffTime = Math.max(this.player.fortressDefBuffTime ?? 0, pkt.duration);
+        this.player.fortressCcResistTime = Math.max(this.player.fortressCcResistTime ?? 0, pkt.duration);
+      } else if (pkt.kind === "heal") {
+        const healed = Math.min(this.player.maxHp - this.player.hp, Math.max(1, pkt.amount));
+        if (healed > 0) {
+          this.player.hp += healed;
+          this.vfx.spawnPooled("heal-burst", { x: this.player.x, y: this.player.y - 6, scale: 0.72 });
+          this.vfx.spawnDamageText(this.player.x, this.player.y - 16, `+${healed} HP`, {
+            color: "#44ee88",
+          });
+        }
+      } else if (pkt.kind === "elem_boost") {
+        this.player.chromaBloomBonusTime = Math.max(this.player.chromaBloomBonusTime, pkt.duration);
+      }
       return;
     }
 
@@ -6919,6 +6955,15 @@ export class PixTelOpenWorldGame {
           });
         }
       },
+      onCoopPartySupport: (sup) => {
+        if (this.coop.isConnected) {
+          this.coop.send({
+            type: "party_support",
+            senderId: this.coop.localId,
+            ...sup,
+          });
+        }
+      },
       addShake: (a) => {
         this.shake = Math.max(this.shake, a);
       },
@@ -7000,6 +7045,10 @@ export class PixTelOpenWorldGame {
           this.player.stormTime = 0;
           this.player.cloneTime = 0;
           this.player.droneTime = 0;
+          this.player.skillRecastKind = undefined;
+          this.player.skillRecastTimer = 0;
+          this.player.shieldWallTime = 0;
+          this.player.untargetableTime = 0;
           this.player.hasOrbitGrimoire = false;
           this.player.grimoireTimer = 0;
           this.mouseDown = false;
@@ -7285,7 +7334,8 @@ export class PixTelOpenWorldGame {
       const sprintMult = p.sprinting ? 1.48 : 1.0;
       const buffMult = p.speedBuffTime > 0 ? 1 + (p.speedBuffPct || 0.28) : 1.0;
       const gustMult = p.chromaGustTime > 0 ? 1.18 : 1.0;
-      const huntMult = (p.chromaticHuntTime ?? 0) > 0 ? 1.24 : 1.0;
+      const huntMult = (p.chromaticHuntTime ?? 0) > 0 ? 1.20 : 1.0;
+      const tinkerTurretMult = p.tinkerTurretHaste ? 1.10 : 1.0;
       const comboKiteMult =
         p.classId === "chroma_ranger" ? 1 + Math.min(0.12, (p.precisionCombo ?? 0) * 0.02) : 1.0;
       const exhaustSlow = 1.0;
@@ -7302,6 +7352,7 @@ export class PixTelOpenWorldGame {
         buffMult *
         gustMult *
         huntMult *
+        tinkerTurretMult *
         comboKiteMult *
         exhaustSlow *
         chargeSlow;
@@ -7649,7 +7700,7 @@ export class PixTelOpenWorldGame {
     // 1. Viewport-culled 16-bit Tilemap Ground
     this.tileRenderer.drawVisibleGround(ctx, this.world, this.colorSys, camX, camY, this.viewW, this.viewH, this.time);
 
-    // 1b. Persistent Ground Fields (Acid Pool, Moss Pool, Flame Trail, Bleach Zone, Null Frost, Chroma Bloom!)
+    // 1b. Persistent Ground Fields (Acid Pool, Moss Pool, Flame Trail, Bleach Zone, Null Frost, Chroma Bloom, Prism Fortress, Gravity Well, Chroma Sanctuary!)
     for (const h of this.hazards) {
       if (
         h.kind !== "acid_pool" &&
@@ -7657,13 +7708,73 @@ export class PixTelOpenWorldGame {
         h.kind !== "flame_trail" &&
         h.kind !== "bleach_zone" &&
         h.kind !== "null_frost" &&
-        h.kind !== "chroma_bloom"
+        h.kind !== "chroma_bloom" &&
+        h.kind !== "prism_fortress" &&
+        h.kind !== "gravity_well" &&
+        h.kind !== "chroma_sanctuary"
       ) {
         continue;
       }
       const sx = Math.round(h.x - camX);
       const sy = Math.round(h.y - camY);
-      if (sx < -48 || sy < -48 || sx > this.viewW + 48 || sy > this.viewH + 48) continue;
+      if (sx < -110 || sy < -110 || sx > this.viewW + 110 || sy > this.viewH + 110) continue;
+
+      if (h.kind === "prism_fortress") {
+        // Pháo Đài Cầu Vồng: glowing octagonal prism dome + planted prism blade at center
+        ctx.save();
+        ctx.fillStyle = "rgba(94, 242, 255, 0.14)";
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, h.radius, h.radius * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ((Math.floor(this.time * 8) & 1) === 0) ? "#5ef2ff" : "#ffe066";
+        ctx.stroke();
+        // Planted prism blade at fortress center
+        ctx.fillStyle = "#5ef2ff";
+        ctx.fillRect(sx - 2, sy - 16, 4, 14);
+        ctx.fillStyle = "#ffe066";
+        ctx.fillRect(sx - 5, sy - 10, 10, 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(sx - 1, sy - 15, 2, 11);
+        ctx.restore();
+        continue;
+      }
+
+      if (h.kind === "gravity_well") {
+        // Tinh Trận Trọng Lực: shrinking violet-cyan gravity pull ring
+        const prog = Math.min(1, h.age / Math.max(0.05, h.delay));
+        const ringR = Math.max(8, h.radius * (1 - prog * 0.45));
+        ctx.save();
+        ctx.fillStyle = "rgba(178, 102, 255, 0.22)";
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, h.radius, h.radius * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#d56bff";
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, ringR, ringR * 0.62, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#5ef2ff";
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+        ctx.restore();
+        continue;
+      }
+
+      if (h.kind === "chroma_sanctuary") {
+        // Nhật Thực Thất Sắc — Vùng Phục Hồi Màu Sắc (+15% Elemental DMG for allies inside)
+        ctx.save();
+        const hue = (Math.floor(this.time * 90) % 360);
+        ctx.fillStyle = `hsla(${hue}, 92%, 64%, 0.14)`;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, h.radius, h.radius * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = `hsla(${(hue + 120) % 360}, 95%, 68%, 0.78)`;
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
       const r = Math.round(h.radius * 0.65);
       ctx.fillStyle =
         h.kind === "acid_pool" || h.kind === "moss_pool"
@@ -8358,21 +8469,33 @@ export class PixTelOpenWorldGame {
       drawList.push({
         y: t.y,
         draw: () => {
+          const isSuper = (t.superModeTime ?? 0) > 0;
+          if (isSuper) {
+            ctx.save();
+            ctx.fillStyle = "rgba(255, 224, 102, 0.25)";
+            ctx.beginPath();
+            ctx.ellipse(sx, sy + 2, 13, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = ((Math.floor(this.time * 12) & 1) === 0) ? "#ffe066" : "#5ef2ff";
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.restore();
+          }
           drawPa1Turret(ctx, sx, sy + 2, {
             time: this.time,
-            overclocked: t.overclockTime > 0,
+            overclocked: t.overclockTime > 0 || isSuper,
             hitFlash: t.hitFlash > 0,
             bleached: tBleached,
           });
           ctx.fillStyle = "#100c18";
           ctx.fillRect(sx - 7, sy - 20, 14, 3);
-          ctx.fillStyle = t.overclockTime > 0 ? "#ffe066" : "#44ee88";
+          ctx.fillStyle = isSuper ? "#5ef2ff" : t.overclockTime > 0 ? "#ffe066" : "#44ee88";
           ctx.fillRect(sx - 6, sy - 19, Math.max(1, Math.round((t.hp / t.maxHp) * 12)), 1);
         },
       });
     }
 
-    // Viewport-culled Enemies & Bosses (with Root vines, Stun stars, Vulnerable sword & Bleach Shield!)
+    // Viewport-culled Enemies & Bosses (with Root vines, Stun stars, Vulnerable sword, Airborne lift & Class Marks!)
     for (const e of this.spawner.enemies) {
       const sx = Math.round(e.x - camX);
       const sy = Math.round(e.y - camY);
@@ -8380,6 +8503,11 @@ export class PixTelOpenWorldGame {
       drawList.push({
         y: e.y,
         draw: () => {
+          const airborneLift =
+            (e.airborneTime ?? 0) > 0
+              ? Math.round(Math.sin(Math.min(1, (e.airborneTime ?? 0) / 0.8) * Math.PI) * 14)
+              : 0;
+          const drawY = sy - airborneLift;
           const frame = Math.floor(e.walkTime * 5) & 1;
           const sp = sprites.getEnemy(e.defId, frame);
           const atlasSz = getCodixelEnemySize(e.defId);
@@ -8387,6 +8515,7 @@ export class PixTelOpenWorldGame {
             e.dashTime > 0 ||
             (e.stunTime <= 0 &&
               e.rootTime <= 0 &&
+              (e.airborneTime ?? 0) <= 0 &&
               (e.state === "leash" ||
                 (e.state === "patrol" && Math.hypot(e.patrolTargetX - e.x, e.patrolTargetY - e.y) >= 6) ||
                 (e.state === "aggro" && Math.hypot(this.player.x - e.x, this.player.y - e.y) > e.radius + this.player.radius + 3)));
@@ -8400,7 +8529,7 @@ export class PixTelOpenWorldGame {
             defId: e.defId,
             uid: e.uid,
             x: sx,
-            y: sy,
+            y: drawY,
             facingDir: e.facingDir,
             animKind,
             animProgress,
@@ -8432,7 +8561,7 @@ export class PixTelOpenWorldGame {
             const isFloater =
               e.defId === "cinder_imp" || e.defId === "void_wraith" || e.defId === "boss_the_eraser";
             let ox = 0;
-            let oy = isFloater ? Math.round(Math.sin(this.time * 4.5 + e.uid) * 2.5) : 0;
+            let oy = (isFloater ? Math.round(Math.sin(this.time * 4.5 + e.uid) * 2.5) : 0) - airborneLift;
             let sX = 1;
             let sY = 1;
             if (!isFloater && !isMoving && animKind === "idle") {
@@ -8522,7 +8651,7 @@ export class PixTelOpenWorldGame {
 
           // Elemental status pip above enemy (supports all 9 elements!)
           const spriteH = drewAtlas && atlasSz ? atlasSz.h : sp.h;
-          const topY = sy - spriteH;
+          const topY = drawY - spriteH;
           if ((e.counterWindupTime ?? 0) > 0) {
             ctx.fillStyle = "#240d18";
             ctx.fillRect(sx - 3, topY - 19, 6, 8);
@@ -8535,6 +8664,39 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx - 3, topY - 11, 6, 5);
             ctx.fillStyle = ELEMENT_META[normalizeElement(e.element)].color;
             ctx.fillRect(sx - 2, topY - 10, 4, 3);
+          }
+          if ((e.voidMarkStacks ?? 0) > 0) {
+            const count = Math.min(3, e.voidMarkStacks ?? 0);
+            const startX = sx - (count * 4) / 2;
+            for (let m = 0; m < count; m++) {
+              ctx.fillStyle = "#14081f";
+              ctx.fillRect(Math.round(startX + m * 4) - 1, topY - 17, 4, 4);
+              ctx.fillStyle = m === 2 ? "#ff55aa" : "#d56bff";
+              ctx.fillRect(Math.round(startX + m * 4), topY - 16, 2, 2);
+            }
+          }
+          if ((e.rogueDeathMarkTime ?? 0) > 0) {
+            ctx.fillStyle = ((Math.floor(this.time * 14) & 1) === 0) ? "#ff3366" : "#ff88cc";
+            ctx.fillRect(sx - 3, topY - 22, 2, 2);
+            ctx.fillRect(sx + 1, topY - 22, 2, 2);
+            ctx.fillRect(sx - 1, topY - 20, 2, 2);
+            ctx.fillRect(sx - 3, topY - 18, 2, 2);
+            ctx.fillRect(sx + 1, topY - 18, 2, 2);
+          }
+          if ((e.rangerMarkStacks ?? 0) > 0) {
+            const rCount = Math.min(2, e.rangerMarkStacks ?? 0);
+            const rStartX = sx - (rCount * 5) / 2;
+            for (let r = 0; r < rCount; r++) {
+              ctx.fillStyle = "#0e1d16";
+              ctx.fillRect(Math.round(rStartX + r * 5) - 1, topY - 17, 4, 4);
+              ctx.fillStyle = r === 1 ? "#ffe066" : "#38e89e";
+              ctx.fillRect(Math.round(rStartX + r * 5), topY - 16, 2, 2);
+            }
+          }
+          if ((e.weakenTime ?? 0) > 0) {
+            ctx.fillStyle = "#ffaa33";
+            ctx.fillRect(sx + 6, topY - 12, 2, 4);
+            ctx.fillRect(sx + 5, topY - 9, 4, 1);
           }
           if (e.disruptTime > 0) {
             const dx = Math.round(Math.sin(this.time * 18 + e.uid) * 4);
@@ -8716,78 +8878,104 @@ export class PixTelOpenWorldGame {
             ctx.restore();
           }
 
+          // Bit Rogue [E] Bóng Điểm Ảnh (Recast E2 Shadow Anchor silhouette + tether!)
+          if (
+            p.skillRecastKind === "rogue_shadow_return" &&
+            (p.skillRecastTimer ?? 0) > 0 &&
+            p.skillRecastAnchorX !== undefined &&
+            p.skillRecastAnchorY !== undefined
+          ) {
+            const ax = Math.round(p.skillRecastAnchorX - camX);
+            const ay = Math.round(p.skillRecastAnchorY - camY);
+            ctx.save();
+            ctx.strokeStyle = "rgba(213, 107, 255, 0.55)";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 10);
+            ctx.lineTo(ax, ay - 10);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.globalAlpha = 0.62;
+            ctx.fillStyle = "#d56bff";
+            ctx.fillRect(ax - 7, ay - 1, 14, 2);
+            drawPaperDollHero(ctx, {
+              classId: p.classId,
+              gender: p.gender ?? this.pendingGender,
+              equipment: this.inv.equipment,
+              x: ax,
+              y: ay,
+              scale: 1,
+              walkFrame: 0,
+              facing: p.facing,
+              facingDir: p.facingDir,
+              animState: "idle",
+              silhouette: true,
+              silhouetteColor: "#d56bff",
+              time: this.time,
+            });
+            ctx.restore();
+          }
+
           if (p.cloneTime > 0) {
             const attackingNow = p.attackAnimTime > 0;
-            // On attack, Phantom Clone blinks to the opposite flank to pincer-slash in sync!
-            const cloneOffX = attackingNow
-              ? Math.round(Math.cos(activeAimAngle) * 24)
-              : -p.facing * 15;
-            const cloneOffY = attackingNow
-              ? Math.round(Math.sin(activeAimAngle) * 18)
-              : -2 + Math.round(Math.sin(this.time * 10) * 2);
-            const cx = sx + cloneOffX;
-            const cy = sy + cloneOffY;
-            const cloneFacing = attackingNow ? (cloneOffX >= 0 ? -1 : 1) : p.facing;
+            // Bit Rogue [Q] Vũ Điệu Phân Thân: 2 Shadow Clones flanking left & right in sync!
+            const cloneOffsets = attackingNow
+              ? [
+                  {
+                    ox: Math.round(Math.cos(activeAimAngle + 0.55) * 22),
+                    oy: Math.round(Math.sin(activeAimAngle + 0.55) * 16),
+                    col: "#2ef2ff",
+                  },
+                  {
+                    ox: Math.round(Math.cos(activeAimAngle - 0.55) * 22),
+                    oy: Math.round(Math.sin(activeAimAngle - 0.55) * 16),
+                    col: "#ff2e63",
+                  },
+                ]
+              : [
+                  { ox: -16, oy: -2 + Math.round(Math.sin(this.time * 10) * 2), col: "#2ef2ff" },
+                  { ox: 16, oy: -2 - Math.round(Math.sin(this.time * 10) * 2), col: "#ff2e63" },
+                ];
 
-            // Glowing Cyan-Magenta Shadow Tether linking Real Rogue & Phantom Clone
             ctx.save();
-            ctx.strokeStyle = attackingNow ? "#2ef2ff" : "rgba(46, 242, 255, 0.55)";
-            ctx.lineWidth = attackingNow ? 1.5 : 1;
-            ctx.beginPath();
-            ctx.moveTo(sx, sy - 11);
-            ctx.lineTo(cx, cy - 11);
-            ctx.stroke();
+            for (const co of cloneOffsets) {
+              const cx = sx + co.ox;
+              const cy = sy + co.oy;
+              const cloneFacing = attackingNow ? (co.ox >= 0 ? -1 : 1) : p.facing;
+              ctx.strokeStyle = attackingNow ? co.col : "rgba(46, 242, 255, 0.48)";
+              ctx.lineWidth = attackingNow ? 1.4 : 1;
+              ctx.beginPath();
+              ctx.moveTo(sx, sy - 11);
+              ctx.lineTo(cx, cy - 11);
+              ctx.stroke();
 
-            // Speed afterimage trail behind Real Rogue (+100% ASPD ghost)
-            if (isMovingNow || attackingNow) {
-              ctx.globalAlpha = 0.28;
+              ctx.globalAlpha = 0.72;
+              ctx.fillStyle = co.col;
+              ctx.fillRect(cx - 6, cy - 1, 12, 2);
               drawPaperDollHero(ctx, {
                 classId: p.classId,
                 gender: p.gender ?? this.pendingGender,
                 equipment: this.inv.equipment,
-                x: sx - p.facing * 8,
-                y: sy - 1,
+                x: cx,
+                y: cy,
                 scale: 1,
-                walkFrame: (frame + 2) % 4,
-                facing: p.facing,
+                walkFrame: frame,
+                facing: cloneFacing,
                 facingDir: p.facingDir,
                 animState: heroAnim,
-                attackKind: activeAttackKind,
-                attackProgress: Math.max(0, activeAttackProgress - 0.15),
+                attackKind: attackingNow ? "dual_cross_slash" : activeAttackKind,
+                attackProgress: activeAttackProgress,
                 aimAngle: activeAimAngle,
+                dashAngle: heroDashAngle,
+                shieldGuard: p.shieldTime > 0,
+                aegisActive: true,
                 bleached: heroBleached,
                 time: this.time,
               });
             }
 
-            // Holographic Cyan/Neon Aura Ring under Phantom Clone + Main Mirror Clone
-            ctx.globalAlpha = 0.72;
-            ctx.fillStyle = "#2ef2ff";
-            ctx.fillRect(cx - 7, cy - 1, 14, 2);
-            ctx.fillStyle = "#ff2e63";
-            ctx.fillRect(cx - 5, cy + 1, 10, 1);
-            drawPaperDollHero(ctx, {
-              classId: p.classId,
-              gender: p.gender ?? this.pendingGender,
-              equipment: this.inv.equipment,
-              x: cx,
-              y: cy,
-              scale: 1,
-              walkFrame: frame,
-              facing: cloneFacing,
-              facingDir: p.facingDir,
-              animState: heroAnim,
-              attackKind: attackingNow ? "dual_cross_slash" : activeAttackKind,
-              attackProgress: activeAttackProgress,
-              aimAngle: attackingNow ? activeAimAngle + Math.PI : activeAimAngle,
-              dashAngle: heroDashAngle,
-              shieldGuard: p.shieldTime > 0,
-              aegisActive: true,
-              bleached: heroBleached,
-              time: this.time,
-            });
-
-            // Orbiting +100% ASPD / +25% CRIT neon sparks around Real Rogue
+            // Orbiting +40% ASPD / +20% CRIT neon sparks around Real Rogue
             ctx.globalAlpha = 0.9;
             for (let k = 0; k < 2; k++) {
               const oa = this.time * 9 + k * Math.PI;
@@ -8838,7 +9026,9 @@ export class PixTelOpenWorldGame {
           const blink = p.invuln > 0 && ((Math.floor(this.time * 24) & 1) === 1);
           if (!blink) {
             ctx.save();
-            if ((p.stealthTime ?? 0) > 0) {
+            if ((p.untargetableTime ?? 0) > 0) {
+              ctx.globalAlpha = 0.35;
+            } else if ((p.stealthTime ?? 0) > 0) {
               ctx.globalAlpha = 0.45;
             }
             drawPaperDollHero(ctx, {
@@ -8856,15 +9046,46 @@ export class PixTelOpenWorldGame {
               attackProgress: activeAttackProgress,
               aimAngle: activeAimAngle,
               dashAngle: heroDashAngle,
-              shieldGuard: p.shieldTime > 0,
+              shieldGuard: p.shieldTime > 0 || (p.shieldWallTime ?? 0) > 0,
               hitFlash: p.hitFlash > 0,
               bleached: heroBleached,
               time: this.time,
               chargePct,
-              aegisActive: p.aegisTime > 0 || p.shieldTime > 0 || (p.shieldHp ?? 0) > 0,
+              aegisActive:
+                p.aegisTime > 0 ||
+                p.shieldTime > 0 ||
+                (p.shieldWallTime ?? 0) > 0 ||
+                (p.fortressDefBuffTime ?? 0) > 0 ||
+                (p.shieldHp ?? 0) > 0,
               buffActive: p.atkBuffTime > 0 || (p.chromaticHuntTime ?? 0) > 0,
               setAuraColor: p.activeSetAuraColor,
             });
+            ctx.restore();
+          }
+
+          // Prism Knight Passive: orbiting Quang Năng prism pips (1..5) + directional Shield Wall barrier!
+          if (p.classId === "prism_knight" && (p.knightPrismStacks ?? 0) > 0) {
+            const stacks = Math.min(5, p.knightPrismStacks ?? 0);
+            for (let s = 0; s < stacks; s++) {
+              const ang = this.time * 3.8 + (s * Math.PI * 2) / stacks;
+              const px = sx + Math.round(Math.cos(ang) * 12);
+              const py = sy - 9 + Math.round(Math.sin(ang) * 5);
+              ctx.fillStyle = stacks >= 5 ? "#ffe066" : "#5ef2ff";
+              ctx.fillRect(px - 1, py - 1, 3, 3);
+            }
+          }
+          if ((p.shieldWallTime ?? 0) > 0 && p.shieldWallAngle !== undefined) {
+            ctx.save();
+            ctx.strokeStyle = "#5ef2ff";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(sx, sy - 8, 17, p.shieldWallAngle - 1.15, p.shieldWallAngle + 1.15);
+            ctx.stroke();
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(sx, sy - 8, 18, p.shieldWallAngle - 1.05, p.shieldWallAngle + 1.05);
+            ctx.stroke();
             ctx.restore();
           }
           const showLocalOverhead =
@@ -9720,15 +9941,17 @@ export class PixTelOpenWorldGame {
         this.interactNearest();
       } else if (e.code === "KeyE") {
         const prevCd = this.player.skillCd;
+        const prevRecast = this.player.skillRecastKind;
         const worldTarget = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
         this.combat.performSkillE(this._makeCombatContext(worldTarget));
-        if (this.player.skillCd > prevCd) {
+        if (this.player.skillCd > prevCd || (prevRecast && !this.player.skillRecastKind)) {
           this._broadcastHeroFx("skill");
           this._advanceTutorial("skill_e");
         }
       } else if (e.code === "KeyQ") {
         const prevOd = this.player.overdrive;
-        this.combat.performUltimateQ(this._makeCombatContext());
+        const worldTarget = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
+        this.combat.performUltimateQ(this._makeCombatContext(worldTarget));
         if (this.player.overdrive < prevOd) {
           this._broadcastHeroFx("ult");
         }
@@ -9819,9 +10042,10 @@ export class PixTelOpenWorldGame {
         }
       } else if (ev.button === 2) {
         const prevCd = this.player.skillCd;
+        const prevRecast = this.player.skillRecastKind;
         const worldTarget = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
         this.combat.performSkillE(this._makeCombatContext(worldTarget));
-        if (this.player.skillCd > prevCd) {
+        if (this.player.skillCd > prevCd || (prevRecast && !this.player.skillRecastKind)) {
           this._broadcastHeroFx("skill");
           this._advanceTutorial("skill_e");
         }

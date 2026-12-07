@@ -584,8 +584,8 @@
         "name": "Xung Kích Khiên Lăng Kính",
         "element": "prism",
         "elementName": "Lăng Kính",
-        "cooldown": 4.5,
-        "shortDesc": "[Định hướng] Lao khiên mở giao tranh & phóng tia Lăng Kính"
+        "cooldown": 4.2,
+        "shortDesc": "[Tái kích hoạt] Lao choáng 1.0s + Tường khiên 1.2s · E2 bắn tia [Prism] theo DEF"
       },
       "exoticModId": null,
       "isExotic": false,
@@ -667,11 +667,11 @@
       "weaponSkillId": "ws_arcane_nova",
       "weaponSkillSummary": {
         "id": "ws_arcane_nova",
-        "name": "Tinh Trận Bùng Nổ",
+        "name": "Tinh Trận Trọng Lực",
         "element": "chroma",
         "elementName": "Sắc Độ",
-        "cooldown": 4.6,
-        "shortDesc": "[Chọn vùng] Kéo gom, trói chân & kích nổ tại điểm ngắm"
+        "cooldown": 4,
+        "shortDesc": "[Chọn vùng] Sau 0.4s kéo gom quái vào tâm, trói chân 1.2s & nổ [Chroma]"
       },
       "exoticModId": null,
       "isExotic": false,
@@ -738,11 +738,11 @@
       "weaponSkillId": "ws_quickstep_shot",
       "weaponSkillSummary": {
         "id": "ws_quickstep_shot",
-        "name": "Quickstep Phản Kích",
+        "name": "Lộn Gió Bắn Xuyên",
         "element": "wind",
         "elementName": "Gió",
-        "cooldown": 3.6,
-        "shortDesc": "Lướt né nhanh (0.22s bất tử) & cường hóa phát bắn kế +45% dmg"
+        "cooldown": 4.2,
+        "shortDesc": "[Hit & Run] Lộn đặt lại nhịp đánh + đòn kế bắn Song Tiễn (+2 Điểm Yếu & đẩy lùi)"
       },
       "exoticModId": null,
       "isExotic": false,
@@ -811,11 +811,11 @@
       "weaponSkillId": "ws_shadow_step",
       "weaponSkillSummary": {
         "id": "ws_shadow_step",
-        "name": "Ảnh Kích Hồi Đao",
-        "element": "wind",
-        "elementName": "Gió",
+        "name": "Ảnh Kích Đột Nhập",
+        "element": "void",
+        "elementName": "Hư Không",
         "cooldown": 3.8,
-        "shortDesc": "[Hit & Run] Lướt chém định hướng, gieo ấn nổ & tăng tốc rút lui"
+        "shortDesc": "[Tái kích hoạt] Lướt [Void], để lại Bóng 3s & Ấn Nổ Trễ · E2 biến về Bóng"
       },
       "exoticModId": null,
       "isExotic": false,
@@ -882,11 +882,11 @@
       "weaponSkillId": "ws_pulse_grenade",
       "weaponSkillSummary": {
         "id": "ws_pulse_grenade",
-        "name": "Bom Xung Nhịp EMP",
+        "name": "Triển Khai Pháo Xung Kích",
         "element": "volt",
         "elementName": "Lôi",
-        "cooldown": 4.4,
-        "shortDesc": "[Chọn vùng] Ném bom EMP tại điểm ngắm & nhảy lùi nếu nổ gần"
+        "cooldown": 4.5,
+        "shortDesc": "[Chọn vùng + Phản lực] Thả Pháo Tháp [Volt] + nổ EMP chậm 30% & bật lùi an toàn"
       },
       "exoticModId": null,
       "isExotic": false,
@@ -956,8 +956,8 @@
         "name": "Xung Kích Khiên Lăng Kính",
         "element": "prism",
         "elementName": "Lăng Kính",
-        "cooldown": 4.5,
-        "shortDesc": "[Định hướng] Lao khiên mở giao tranh & phóng tia Lăng Kính"
+        "cooldown": 4.2,
+        "shortDesc": "[Tái kích hoạt] Lao choáng 1.0s + Tường khiên 1.2s · E2 bắn tia [Prism] theo DEF"
       },
       "exoticModId": null,
       "isExotic": false,
@@ -3041,11 +3041,11 @@
       "weaponSkillId": "ws_arcane_nova",
       "weaponSkillSummary": {
         "id": "ws_arcane_nova",
-        "name": "Tinh Trận Bùng Nổ",
+        "name": "Tinh Trận Trọng Lực",
         "element": "chroma",
         "elementName": "Sắc Độ",
-        "cooldown": 4.6,
-        "shortDesc": "[Chọn vùng] Kéo gom, trói chân & kích nổ tại điểm ngắm"
+        "cooldown": 4,
+        "shortDesc": "[Chọn vùng] Sau 0.4s kéo gom quái vào tâm, trói chân 1.2s & nổ [Chroma]"
       },
       "exoticModId": null,
       "isExotic": false,
@@ -3513,11 +3513,11 @@
       "weaponSkillId": "ws_quickstep_shot",
       "weaponSkillSummary": {
         "id": "ws_quickstep_shot",
-        "name": "Quickstep Phản Kích",
+        "name": "Lộn Gió Bắn Xuyên",
         "element": "wind",
         "elementName": "Gió",
-        "cooldown": 3.6,
-        "shortDesc": "Lướt né nhanh (0.22s bất tử) & cường hóa phát bắn kế +45% dmg"
+        "cooldown": 4.2,
+        "shortDesc": "[Hit & Run] Lộn đặt lại nhịp đánh + đòn kế bắn Song Tiễn (+2 Điểm Yếu & đẩy lùi)"
       },
       "exoticModId": null,
       "isExotic": false,
@@ -122785,42 +122785,52 @@
       "id": "prism_knight",
       "name": "PRISM KNIGHT",
       "vnName": "Vệ Binh Lăng Kính",
-      "role": "Đấu Sĩ Tiên Phong / Mở Giao Tranh",
+      "role": "Đỡ Đòn Mở Giao Tranh & Bảo Kê",
       "weaponType": "Kiếm & Khiên",
       "accent": "#4be8ff",
       "secondary": "#ffffff",
       "baseStats": {
-        "hp": 150,
+        "hp": 165,
         "atk": 13,
-        "def": 6,
-        "spd": 104,
-        "crit": 10,
-        "critMult": 1.8,
-        "atkCooldown": 0.34,
-        "skillCooldown": 4.5,
-        "dashCooldown": 1.25
+        "def": 8,
+        "spd": 102,
+        "crit": 8,
+        "critMult": 1.75,
+        "atkCooldown": 0.36,
+        "skillCooldown": 4.2,
+        "dashCooldown": 1.3
+      },
+      "statGrowth": {
+        "hp": 22,
+        "atk": 1.8,
+        "def": 1.4,
+        "crit": 0.2
       },
       "uiBars": {
         "hp": 5,
-        "atk": 4,
-        "spd": 3
+        "atk": 3,
+        "spd": 2
+      },
+      "passive": {
+        "name": "Phản Chiếu Lăng Kính",
+        "desc": "Đỡ đòn hoặc đánh trúng địch tích 1 tầng Quang Năng (tối đa 5). Đủ 5 tầng, đòn đánh kế kích nổ sóng [Prism] quanh người, phá 20% Giáp Trắng và tạo lá chắn 8% Máu tối đa cho bản thân cùng đồng đội lân cận."
       },
       "skills": {
         "lmb": {
           "name": "Tam Liên Trảm",
-          "desc": "Combo 3 nhịp chém mượt vừa bước vừa đánh; đòn kết N3 bổ Chấn Động [Quake] phá Giáp Trắng diện rộng."
+          "desc": "Chuỗi 3 nhát chém kiếm-khiên; nhát thứ 3 đập khiên tạo chấn động [Quake] hình nón, làm chậm 25% trong 1.5s và tăng mạnh thù hận (giữ Aggro quái/Boss)."
         },
         "charge": {
           "name": "Thánh Kiếm Phá Địa (Giữ LMB)",
-          "desc": "Tụ quang bật nhảy bổ mạnh tạo sóng chấn động Lăng Kính [Prism] phá khiên và hất tung quái."
+          "desc": "Tụ quang rồi nhảy bổ đến vị trí chỉ định, gây sát thương diện rộng [Prism], hất tung 0.8s và phá mạnh khiên Boss."
         },
         "skill": {
-          "name": "Xung Kích Khiên Lăng Kính (E)",
-          "desc": "Chiêu định hướng lao khiên mở giao tranh, dựng hộ thuẫn 1.0s & phóng tia Lăng Kính xuyên tuyến (đổi theo Vũ Khí)."
+          "name": "Xung Kích Khiên Lăng Kính (E · Tái kích hoạt)",
+          "desc": "Lao khiên theo hướng trỏ, làm choáng mục tiêu đầu 1.0s và dựng tường khiên chặn đạn phía trước 1.2s. Nhấn E lần 2: Bắn tia [Prism] xuyên thẳng cộng thêm sát thương theo chỉ số DEF."
         },
         "ult": {
-          "name": "Bão Kiếm Ánh Sáng (Q)",
-          "desc": "Xoay kiếm giải phóng bão cầu vồng [Prism + Quake] diện rộng, đẩy lùi & phá giáp cực mạnh."
+          "name": "Pháo Đài Cầu Vồng (Q)",
+          "desc": "Cắm kiếm mở kết giới Lăng Kính 5s: hất lùi quái nhỏ, khiêu khích Boss, tăng +35% Giáp & kháng khống chế nhẹ cho tổ đội trong vùng, gây sát thương [Prism + Quake] mỗi giây."
         }
       },
       "previewFx": "pixtel/prism-storm",
@@ -122866,9 +122876,9 @@
           "skillName": "Xung Kích Khiên Lăng Kính",
           "element": "prism",
           "elementName": "Lăng Kính",
-          "cooldown": 4.5,
-          "shortDesc": "[Định hướng] Lao khiên mở giao tranh & phóng tia Lăng Kính",
-          "detailDesc": "Lao khiên định hướng 72px đập choáng & phá Giáp Trắng trên đường đi, dựng hộ thuẫn 1.0s kèm tia Lăng Kính xuyên tuyến!",
+          "cooldown": 4.2,
+          "shortDesc": "[Tái kích hoạt] Lao choáng 1.0s + Tường khiên 1.2s · E2 bắn tia [Prism] theo DEF",
+          "detailDesc": "Lao khiên định hướng làm choáng mục tiêu đầu 1.0s và dựng tường khiên chặn đạn phía trước 1.2s. Nhấn [E] lần 2 trong 2.0s: Bắn tia [Prism] xuyên thẳng cộng thêm sát thương theo chỉ số DEF!",
           "spoiler": false
         },
         {
@@ -122883,9 +122893,9 @@
           "skillName": "Xung Kích Khiên Lăng Kính",
           "element": "prism",
           "elementName": "Lăng Kính",
-          "cooldown": 4.5,
-          "shortDesc": "[Định hướng] Lao khiên mở giao tranh & phóng tia Lăng Kính",
-          "detailDesc": "Lao khiên định hướng 72px đập choáng & phá Giáp Trắng trên đường đi, dựng hộ thuẫn 1.0s kèm tia Lăng Kính xuyên tuyến!",
+          "cooldown": 4.2,
+          "shortDesc": "[Tái kích hoạt] Lao choáng 1.0s + Tường khiên 1.2s · E2 bắn tia [Prism] theo DEF",
+          "detailDesc": "Lao khiên định hướng làm choáng mục tiêu đầu 1.0s và dựng tường khiên chặn đạn phía trước 1.2s. Nhấn [E] lần 2 trong 2.0s: Bắn tia [Prism] xuyên thẳng cộng thêm sát thương theo chỉ số DEF!",
           "spoiler": false
         },
         {
@@ -123268,42 +123278,52 @@
       "id": "chroma_mage",
       "name": "CHROMA MAGE",
       "vnName": "Pháp Sư Sắc Độ",
-      "role": "Pháp Sư Chọn Vùng / 9 Nguyên Tố",
+      "role": "Kiểm Soát Diện Rộng & Phản Ứng Nguyên Tố",
       "weaponType": "Trượng Phép",
       "accent": "#ff66d8",
       "secondary": "#ffee55",
       "baseStats": {
-        "hp": 105,
-        "atk": 15,
+        "hp": 100,
+        "atk": 16,
         "def": 2,
-        "spd": 108,
-        "crit": 14,
-        "critMult": 1.9,
-        "atkCooldown": 0.32,
-        "skillCooldown": 4.8,
-        "dashCooldown": 1.3
+        "spd": 106,
+        "crit": 12,
+        "critMult": 1.85,
+        "atkCooldown": 0.36,
+        "skillCooldown": 4,
+        "dashCooldown": 1.25
+      },
+      "statGrowth": {
+        "hp": 12,
+        "atk": 2.8,
+        "def": 0.5,
+        "crit": 0.4
       },
       "uiBars": {
-        "hp": 3,
+        "hp": 2,
         "atk": 5,
         "spd": 3
+      },
+      "passive": {
+        "name": "Cộng Hưởng Sắc Độ",
+        "desc": "Gắn 2 nguyên tố khác nhau lên cùng mục tiêu kích nổ Phản Ứng Sắc Độ gây sát thương phép diện nhỏ, giảm 0.5s hồi chiêu E và tăng +10% Tốc Chạy trong 1.5s để thả diều."
       },
       "skills": {
         "lmb": {
           "name": "Ngũ Sắc Luân Chuyển",
-          "desc": "Xoay vòng Hỏa → Băng → Mộc → Lôi → Sắc Độ [Chroma], bắn mượt khi di chuyển để kích nổ chuỗi Phản Ứng!"
+          "desc": "Bắn cầu phép xoay vòng 3 nguyên tố chính Hỏa (thiêu đốt) → Băng (làm chậm) → Lôi (giật lan), mồi phản ứng liên tục khi di chuyển."
         },
         "charge": {
-          "name": "Tam Nguyên Bộc Phát (Giữ LMB)",
-          "desc": "Tụ lực phóng chùm 3 cầu phép Hỏa - Băng - Gió [Wind] kích hoạt phản ứng kép tức thì."
+          "name": "Tam Nguyên Hội Tụ (Giữ LMB)",
+          "desc": "Tụ lực phóng đồng thời 3 cầu phép Hỏa – Băng – Gió [Wind] theo đường thẳng; nếu trúng địch mang ấn nguyên tố sẽ khuếch tán ấn đó ra toàn bộ quái xung quanh."
         },
         "skill": {
-          "name": "Tinh Trận Bùng Nổ (E)",
-          "desc": "Chiêu chọn vùng tại vị trí con trỏ/kéo ngắm: kéo gom, trói chân & kích nổ trận đồ tinh thể + tăng tốc lùi kite."
+          "name": "Tinh Trận Trọng Lực (E · Chọn vùng)",
+          "desc": "Triệu hồi trận đồ tại vị trí con trỏ; sau 0.4s kéo gom toàn bộ quái vào tâm, trói chân 1.2s rồi phát nổ sát thương [Chroma]."
         },
         "ult": {
-          "name": "Mưa Thiên Thạch Thất Sắc (Q)",
-          "desc": "Giáng mưa thiên thạch Hỏa - Sắc Độ - Lăng Kính tạo chuỗi nổ cầu vồng khôi phục màu."
+          "name": "Nhật Thực Thất Sắc (Q)",
+          "desc": "Chọn vùng giáng 5 đợt thiên thạch luân phiên (Hỏa → Băng → Lôi → Gió → Lăng Kính), kích chuỗi phản ứng nổ liên hoàn và tạo vùng khôi phục màu tăng +15% sát thương nguyên tố cho đồng đội trong 6s."
         }
       },
       "previewFx": "arcane/star-fall",
@@ -123346,12 +123366,12 @@
           "isHidden": false,
           "isSeasonal": false,
           "skillId": "ws_arcane_nova",
-          "skillName": "Tinh Trận Bùng Nổ",
+          "skillName": "Tinh Trận Trọng Lực",
           "element": "chroma",
           "elementName": "Sắc Độ",
-          "cooldown": 4.6,
-          "shortDesc": "[Chọn vùng] Kéo gom, trói chân & kích nổ tại điểm ngắm",
-          "detailDesc": "Chọn vùng tối đa 135px: triệu hồi trận đồ tinh thể kéo gom, trói chân 0.85s, nổ 1.85× sát thương Nguyên Tố & +20% tốc chạy lùi kite!",
+          "cooldown": 4,
+          "shortDesc": "[Chọn vùng] Sau 0.4s kéo gom quái vào tâm, trói chân 1.2s & nổ [Chroma]",
+          "detailDesc": "Chọn vùng tối đa 145px: triệu hồi trận đồ trọng lực tại vị trí con trỏ; sau 0.4s kéo gom toàn bộ quái vào tâm, trói chân 1.2s rồi phát nổ sát thương [Chroma] + tăng tốc thả diều!",
           "spoiler": false
         },
         {
@@ -123363,12 +123383,12 @@
           "isHidden": false,
           "isSeasonal": false,
           "skillId": "ws_arcane_nova",
-          "skillName": "Tinh Trận Bùng Nổ",
+          "skillName": "Tinh Trận Trọng Lực",
           "element": "chroma",
           "elementName": "Sắc Độ",
-          "cooldown": 4.6,
-          "shortDesc": "[Chọn vùng] Kéo gom, trói chân & kích nổ tại điểm ngắm",
-          "detailDesc": "Chọn vùng tối đa 135px: triệu hồi trận đồ tinh thể kéo gom, trói chân 0.85s, nổ 1.85× sát thương Nguyên Tố & +20% tốc chạy lùi kite!",
+          "cooldown": 4,
+          "shortDesc": "[Chọn vùng] Sau 0.4s kéo gom quái vào tâm, trói chân 1.2s & nổ [Chroma]",
+          "detailDesc": "Chọn vùng tối đa 145px: triệu hồi trận đồ trọng lực tại vị trí con trỏ; sau 0.4s kéo gom toàn bộ quái vào tâm, trói chân 1.2s rồi phát nổ sát thương [Chroma] + tăng tốc thả diều!",
           "spoiler": false
         },
         {
@@ -123632,42 +123652,52 @@
       "id": "bit_rogue",
       "name": "BIT ROGUE",
       "vnName": "Sát Thủ Điểm Ảnh",
-      "role": "Sát Thủ Hit & Run / Chí Mạng",
+      "role": "Áp Sát Dồn Sát Thương & Né Đòn",
       "weaponType": "Song Đao",
       "accent": "#ff2e63",
       "secondary": "#2ef2ff",
       "baseStats": {
-        "hp": 102,
-        "atk": 14,
-        "def": 3,
-        "spd": 124,
-        "crit": 20,
-        "critMult": 2.05,
-        "atkCooldown": 0.23,
+        "hp": 95,
+        "atk": 13,
+        "def": 2,
+        "spd": 122,
+        "crit": 22,
+        "critMult": 2,
+        "atkCooldown": 0.26,
         "skillCooldown": 3.8,
         "dashCooldown": 0.95
       },
+      "statGrowth": {
+        "hp": 11,
+        "atk": 2.4,
+        "def": 0.5,
+        "crit": 0.8
+      },
       "uiBars": {
-        "hp": 2,
+        "hp": 1,
         "atk": 5,
         "spd": 5
       },
+      "passive": {
+        "name": "Đột Kích Điểm Ảnh",
+        "desc": "Đánh từ sau lưng hoặc đòn đầu tiên trong 1.5s sau khi Dash / dùng E nhận +30% Sát Thương Chí Mạng và khắc 1 tầng Dấu Ấn Hư Không [Void] (tối đa 3 tầng)."
+      },
       "skills": {
         "lmb": {
-          "name": "Song Đao Phong Ảnh",
-          "desc": "Chém song đao siêu nhanh vừa di chuyển vừa áp sát; đòn kết N3 xoay lốc Gió [Wind] 360° khuếch tán Ấn!"
+          "name": "Song Đao Liên Vũ",
+          "desc": "Chém song đao 3 nhịp tốc độ cao; nhịp 3 xoay 360° [Wind] kích nổ toàn bộ Dấu Ấn Hư Không trên mục tiêu, gây thêm sát thương theo % máu đã mất để kết liễu Boss/tinh anh."
         },
         "charge": {
-          "name": "Quạt Phi Tiêu Gió (Giữ LMB)",
-          "desc": "Phóng 5 phi tiêu điểm ảnh tỏa quạt hệ Gió [Wind], chí mạng cao khi đánh từ sau lưng."
+          "name": "Phi Tiêu Điểm Ảnh (Giữ LMB)",
+          "desc": "Lùi nhẹ và phóng 5 phi tiêu [Wind] tỏa quạt; sau 0.6s phi tiêu giật ngược về tay, trúng cả lượt đi lẫn lượt về làm chậm 35% và gắn 2 tầng Dấu Ấn."
         },
         "skill": {
-          "name": "Ảnh Kích Hồi Đao (E)",
-          "desc": "Hit & Run: lướt chém định hướng xuyên địch, gieo Dấu Ấn Bóng Tối nổ trễ & tăng tốc chạy để thoát giao tranh."
+          "name": "Ảnh Kích Đột Nhập (E · Tái kích hoạt)",
+          "desc": "Lướt xuyên hướng ngắm gây sát thương [Void], để lại Bóng Điểm Ảnh tại điểm xuất phát trong 3s và gắn Ấn Nổ Trễ. Nhấn E lần 2: Biến ngược về vị trí Bóng; hạ mục tiêu mang ấn giảm 50% hồi chiêu E."
         },
         "ult": {
-          "name": "Phân Thân Ảo Ảnh (Q)",
-          "desc": "Triệu hồi phân thân đồng bộ đòn đánh, +100% tốc đánh & +25% Crit trong 6s."
+          "name": "Vũ Điệu Phân Thân (Q)",
+          "desc": "Không thể bị chọn làm mục tiêu trong 0.5s rồi gọi 2 Phân Thân Ảo Ảnh trong 6s: phân thân đồng bộ đòn đánh thường & phi tiêu (40% sát thương) giúp tích Dấu Ấn cực nhanh, kèm +40% Tốc Đánh và +20% Crit."
         }
       },
       "previewFx": "melee/spin-slash",
@@ -123710,12 +123740,12 @@
           "isHidden": false,
           "isSeasonal": false,
           "skillId": "ws_shadow_step",
-          "skillName": "Ảnh Kích Hồi Đao",
-          "element": "wind",
-          "elementName": "Gió",
+          "skillName": "Ảnh Kích Đột Nhập",
+          "element": "void",
+          "elementName": "Hư Không",
           "cooldown": 3.8,
-          "shortDesc": "[Hit & Run] Lướt chém định hướng, gieo ấn nổ & tăng tốc rút lui",
-          "detailDesc": "Lướt tốc biến định hướng 105px (bất tử thoáng) chém xuyên (+30% Crit), gieo Dấu Ấn Bóng Tối nổ trễ 0.65× & +28% tốc chạy 1.6s!",
+          "shortDesc": "[Tái kích hoạt] Lướt [Void], để lại Bóng 3s & Ấn Nổ Trễ · E2 biến về Bóng",
+          "detailDesc": "Lướt xuyên hướng ngắm gây sát thương [Void], để lại Bóng Điểm Ảnh tại điểm xuất phát trong 3.0s và gắn Ấn Nổ Trễ. Nhấn [E] lần 2: Biến ngược về vị trí Bóng để né đòn Boss; hạ mục tiêu mang ấn giảm 50% hồi chiêu [E]!",
           "spoiler": false
         },
         {
@@ -124013,42 +124043,52 @@
       "id": "pixel_tinker",
       "name": "PIXEL TINKER",
       "vnName": "Kỹ Sư Mạch Sáng",
-      "role": "Kiểm Soát Vùng / Pháo Tháp & Xung Kích",
+      "role": "Kiểm Soát Khu Vực & Hỗ Trợ Công Trình",
       "weaponType": "Pháo Hạt",
       "accent": "#44ee88",
       "secondary": "#ffe066",
       "baseStats": {
-        "hp": 118,
-        "atk": 13,
-        "def": 4,
-        "spd": 110,
-        "crit": 12,
-        "critMult": 1.85,
-        "atkCooldown": 0.24,
-        "skillCooldown": 4.6,
+        "hp": 125,
+        "atk": 12,
+        "def": 5,
+        "spd": 108,
+        "crit": 10,
+        "critMult": 1.8,
+        "atkCooldown": 0.28,
+        "skillCooldown": 4.5,
         "dashCooldown": 1.2
+      },
+      "statGrowth": {
+        "hp": 16,
+        "atk": 2,
+        "def": 0.9,
+        "crit": 0.3
       },
       "uiBars": {
         "hp": 4,
-        "atk": 4,
-        "spd": 4
+        "atk": 3,
+        "spd": 3
+      },
+      "passive": {
+        "name": "Mạch Quá Tải",
+        "desc": "Duy trì tối đa 2 Pháo Tháp cùng lúc. Đòn đánh hoặc chiêu trúng Pháo Tháp của mình hồi 15% máu cho trụ và kích Quá Tải (+35% tốc bắn trong 3s); đứng gần trụ nhận +10% Tốc Chạy."
       },
       "skills": {
         "lmb": {
           "name": "Súng Mạch Hạt",
-          "desc": "Bắn đạn Lôi [Volt] tầm xa siêu mượt; bắn trúng Trụ của mình để hồi máu & kích Quá Tải tốc bắn!"
+          "desc": "Bắn đạn [Volt] tầm trung, nảy tia điện sang 1 kẻ địch gần nhất (50% sát thương) và kích hoạt Quá Tải khi bắn vào Pháo Tháp."
         },
         "charge": {
-          "name": "Pháo Địa Chấn Từ Trường (Giữ LMB)",
-          "desc": "Bắn tia xuyên giáp hệ Chấn Động [Quake], phá mạnh Bleach Shield & Overclock mọi trụ."
+          "name": "Pháo Xung Chấn Điện Từ (Giữ LMB)",
+          "desc": "Bắn tia laser xuyên giáp [Quake + Volt] phá mạnh Giáp Trắng, giảm 20% sát thương gây ra của Boss trong 3s, đồng thời khiến mọi Pháo Tháp bắn kèm 1 tia laser cường hóa về cùng mục tiêu."
         },
         "skill": {
-          "name": "Triển Khai Pháo Xung Kích (E)",
-          "desc": "Chọn vùng thả Pháo Tháp tại điểm ngắm, gây nổ EMP đẩy lùi quái & tự bật lùi an toàn nếu bị áp sát."
+          "name": "Triển Khai Pháo Xung Kích (E · Chọn vùng + Phản lực)",
+          "desc": "Thả Pháo Tháp [Volt] tại điểm ngắm, gây nổ EMP đẩy lùi và làm chậm 30%. Nếu đang có quái áp sát quanh Kỹ Sư, kích thêm phản lực đẩy lùi bản thân ra xa an toàn."
         },
         "ult": {
-          "name": "Drone Sắc Độ Quá Tải (Q)",
-          "desc": "Triệu hồi Drone xả tia Sắc Độ [Chroma] & Lôi, hồi máu liên tục cho bản thân và toàn bộ pháo tháp."
+          "name": "Giao Thức Siêu Mạch (Q)",
+          "desc": "Gọi Drone Sắc Độ bay theo trong 7s bắn tia [Chroma + Volt] khóa mục tiêu ưu tiên, phát hào quang hồi máu theo giây cho Kỹ Sư, đồng đội và mọi Pháo Tháp, đồng thời nâng cấp mọi trụ thành Siêu Pháo Đạn Chùm."
         }
       },
       "previewFx": "lightning/zap-hit",
@@ -124091,12 +124131,12 @@
           "isHidden": false,
           "isSeasonal": false,
           "skillId": "ws_pulse_grenade",
-          "skillName": "Bom Xung Nhịp EMP",
+          "skillName": "Triển Khai Pháo Xung Kích",
           "element": "volt",
           "elementName": "Lôi",
-          "cooldown": 4.4,
-          "shortDesc": "[Chọn vùng] Ném bom EMP tại điểm ngắm & nhảy lùi nếu nổ gần",
-          "detailDesc": "Chọn vùng tối đa 135px: kích nổ bom EMP 52px gây 1.95× Lôi + choáng nhẹ & đẩy lùi; nếu ném gần chân sẽ bật nhảy Hit & Run thoát áp sát!",
+          "cooldown": 4.5,
+          "shortDesc": "[Chọn vùng + Phản lực] Thả Pháo Tháp [Volt] + nổ EMP chậm 30% & bật lùi an toàn",
+          "detailDesc": "Chọn vùng tối đa 135px: thả Pháo Tháp [Volt] (tối đa 2 trụ) kèm nổ EMP 52px đẩy lùi & làm chậm 30%. Nếu đang có quái áp sát quanh Kỹ Sư (hoặc thả gần chân), kích phản lực bật lùi thoát nguy hiểm!",
           "spoiler": false
         },
         {
@@ -124360,42 +124400,52 @@
       "id": "chroma_ranger",
       "name": "CHROMA RANGER",
       "vnName": "Xạ Thủ Tinh Linh",
-      "role": "Xạ Thủ Hit & Run / Chí Mạng Tầm Xa",
+      "role": "Thả Diều Tầm Xa & Săn Boss",
       "weaponType": "Cung & Nỏ",
       "accent": "#38e89e",
       "secondary": "#ffe066",
       "baseStats": {
-        "hp": 108,
-        "atk": 14,
+        "hp": 102,
+        "atk": 13,
         "def": 2,
-        "spd": 118,
+        "spd": 116,
         "crit": 18,
         "critMult": 1.95,
-        "atkCooldown": 0.38,
-        "skillCooldown": 4,
+        "atkCooldown": 0.26,
+        "skillCooldown": 4.2,
         "dashCooldown": 1.05
+      },
+      "statGrowth": {
+        "hp": 13,
+        "atk": 2.3,
+        "def": 0.5,
+        "crit": 0.7
       },
       "uiBars": {
         "hp": 2,
         "atk": 5,
-        "spd": 5
+        "spd": 4
+      },
+      "passive": {
+        "name": "Điểm Yếu Sắc Độ",
+        "desc": "Đánh trúng cùng một mục tiêu 3 lần liên tiếp kích nổ Điểm Yếu, gây thêm sát thương [Wind] theo % Máu tối đa của địch và tăng +15% Tốc Đánh trong 3s (cộng dồn tối đa 3 lần)."
       },
       "skills": {
         "lmb": {
           "name": "Mũi Tên Tinh Linh",
-          "desc": "Vừa di chuyển vừa bắn siêu mượt; trúng liên tiếp tích Chuỗi Chính Xác (+Tốc Đánh & Crit) và kích Điểm Yếu Boss!"
+          "desc": "Bắn tên tốc độ bay cao, mượt khi vừa chạy vừa bắn (orb-walk), tích nhanh cộng dồn Điểm Yếu Sắc Độ."
         },
         "charge": {
-          "name": "Tên Xuyên Phá (Giữ LMB)",
-          "desc": "Kéo dây Cung hoặc nạp Nỏ phóng mũi tên xuyên giáp tầm xa, phá điểm yếu & gây chí mạng vượt trội."
+          "name": "Tiễn Xuyên Phá (Giữ LMB)",
+          "desc": "Kéo cung/nạp nỏ (tối đa 1.0s để tăng tầm & sát thương) bắn mũi tên xuyên toàn bộ kẻ địch trên 1 đường thẳng, cộng thêm chí mạng lên mục tiêu đang có >= 2 tầng Điểm Yếu."
         },
         "skill": {
           "name": "Lộn Gió Bắn Xuyên (E)",
-          "desc": "Hit & Run: lộn né theo hướng di chuyển đồng thời bắn mũi tên xuyên định hướng về mục tiêu + cường hóa đòn kế."
+          "desc": "Nhào lộn nhanh theo hướng di chuyển, lập tức đặt lại nhịp đánh thường và cường hóa đòn kế thành Song Tiễn (bắn 2 mũi tên liên tiếp, tích ngay 2 tầng Điểm Yếu & đẩy lùi nhẹ kẻ địch gần)."
         },
         "ult": {
-          "name": "Chromatic Hunt — Săn Mồi Sắc Độ (Q)",
-          "desc": "Bộc phát Hào Quang Săn Mồi: tăng mạnh tốc đánh, tốc chạy, chí mạng, xuyên giáp và giảm hồi chiêu Lướt!"
+          "name": "Săn Mồi Sắc Độ (Q)",
+          "desc": "Hóa trạng thái Thợ Săn trong 7s: +30% Tốc Đánh, +20% Tốc Chạy, +20% Xuyên Giáp, +15% tầm bắn, giảm 40% hồi chiêu E và mỗi phát bắn thường phóng thêm 1 mũi tên phụ tự tìm mục tiêu lân cận."
         }
       },
       "previewFx": "nature/vine-whip",
@@ -124438,12 +124488,12 @@
           "isHidden": false,
           "isSeasonal": false,
           "skillId": "ws_quickstep_shot",
-          "skillName": "Quickstep Phản Kích",
+          "skillName": "Lộn Gió Bắn Xuyên",
           "element": "wind",
           "elementName": "Gió",
-          "cooldown": 3.6,
-          "shortDesc": "Lướt né nhanh (0.22s bất tử) & cường hóa phát bắn kế +45% dmg",
-          "detailDesc": "Lướt cơ động theo hướng di chuyển (Quickstep), nhận tăng tốc 2.0s; nếu né sát đòn địch (Precision Evade) đòn kế tự động Chí Mạng & xuyên Giáp!",
+          "cooldown": 4.2,
+          "shortDesc": "[Hit & Run] Lộn đặt lại nhịp đánh + đòn kế bắn Song Tiễn (+2 Điểm Yếu & đẩy lùi)",
+          "detailDesc": "Nhào lộn nhanh theo hướng di chuyển (0.24s bất tử), lập tức đặt lại nhịp đánh thường và cường hóa đòn kế thành Song Tiễn: bắn 2 mũi tên liên tiếp, tích ngay 2 tầng Điểm Yếu Sắc Độ và đẩy lùi nhẹ kẻ địch ở cự ly gần!",
           "spoiler": false
         },
         {
@@ -124472,12 +124522,12 @@
           "isHidden": false,
           "isSeasonal": false,
           "skillId": "ws_quickstep_shot",
-          "skillName": "Quickstep Phản Kích",
+          "skillName": "Lộn Gió Bắn Xuyên",
           "element": "wind",
           "elementName": "Gió",
-          "cooldown": 3.6,
-          "shortDesc": "Lướt né nhanh (0.22s bất tử) & cường hóa phát bắn kế +45% dmg",
-          "detailDesc": "Lướt cơ động theo hướng di chuyển (Quickstep), nhận tăng tốc 2.0s; nếu né sát đòn địch (Precision Evade) đòn kế tự động Chí Mạng & xuyên Giáp!",
+          "cooldown": 4.2,
+          "shortDesc": "[Hit & Run] Lộn đặt lại nhịp đánh + đòn kế bắn Song Tiễn (+2 Điểm Yếu & đẩy lùi)",
+          "detailDesc": "Nhào lộn nhanh theo hướng di chuyển (0.24s bất tử), lập tức đặt lại nhịp đánh thường và cường hóa đòn kế thành Song Tiễn: bắn 2 mũi tên liên tiếp, tích ngay 2 tầng Điểm Yếu Sắc Độ và đẩy lùi nhẹ kẻ địch ở cự ly gần!",
           "spoiler": false
         },
         {
@@ -124793,10 +124843,10 @@
     {
       "id": "ws_shield_bash",
       "name": "Xung Kích Khiên Lăng Kính",
-      "shortDesc": "[Định hướng] Lao khiên mở giao tranh & phóng tia Lăng Kính",
-      "detailDesc": "Lao khiên định hướng 72px đập choáng & phá Giáp Trắng trên đường đi, dựng hộ thuẫn 1.0s kèm tia Lăng Kính xuyên tuyến!",
+      "shortDesc": "[Tái kích hoạt] Lao choáng 1.0s + Tường khiên 1.2s · E2 bắn tia [Prism] theo DEF",
+      "detailDesc": "Lao khiên định hướng làm choáng mục tiêu đầu 1.0s và dựng tường khiên chặn đạn phía trước 1.2s. Nhấn [E] lần 2 trong 2.0s: Bắn tia [Prism] xuyên thẳng cộng thêm sát thương theo chỉ số DEF!",
       "iconKey": "skill_knight_e",
-      "cooldown": 4.5,
+      "cooldown": 4.2,
       "element": "prism",
       "elementName": "Lăng Kính",
       "accent": "#5ef2ff",
@@ -125155,11 +125205,11 @@
     },
     {
       "id": "ws_arcane_nova",
-      "name": "Tinh Trận Bùng Nổ",
-      "shortDesc": "[Chọn vùng] Kéo gom, trói chân & kích nổ tại điểm ngắm",
-      "detailDesc": "Chọn vùng tối đa 135px: triệu hồi trận đồ tinh thể kéo gom, trói chân 0.85s, nổ 1.85× sát thương Nguyên Tố & +20% tốc chạy lùi kite!",
+      "name": "Tinh Trận Trọng Lực",
+      "shortDesc": "[Chọn vùng] Sau 0.4s kéo gom quái vào tâm, trói chân 1.2s & nổ [Chroma]",
+      "detailDesc": "Chọn vùng tối đa 145px: triệu hồi trận đồ trọng lực tại vị trí con trỏ; sau 0.4s kéo gom toàn bộ quái vào tâm, trói chân 1.2s rồi phát nổ sát thương [Chroma] + tăng tốc thả diều!",
       "iconKey": "skill_mage_e",
-      "cooldown": 4.6,
+      "cooldown": 4,
       "element": "chroma",
       "elementName": "Sắc Độ",
       "accent": "#66ccff",
@@ -125388,13 +125438,13 @@
     },
     {
       "id": "ws_shadow_step",
-      "name": "Ảnh Kích Hồi Đao",
-      "shortDesc": "[Hit & Run] Lướt chém định hướng, gieo ấn nổ & tăng tốc rút lui",
-      "detailDesc": "Lướt tốc biến định hướng 105px (bất tử thoáng) chém xuyên (+30% Crit), gieo Dấu Ấn Bóng Tối nổ trễ 0.65× & +28% tốc chạy 1.6s!",
+      "name": "Ảnh Kích Đột Nhập",
+      "shortDesc": "[Tái kích hoạt] Lướt [Void], để lại Bóng 3s & Ấn Nổ Trễ · E2 biến về Bóng",
+      "detailDesc": "Lướt xuyên hướng ngắm gây sát thương [Void], để lại Bóng Điểm Ảnh tại điểm xuất phát trong 3.0s và gắn Ấn Nổ Trễ. Nhấn [E] lần 2: Biến ngược về vị trí Bóng để né đòn Boss; hạ mục tiêu mang ấn giảm 50% hồi chiêu [E]!",
       "iconKey": "skill_rogue_e",
       "cooldown": 3.8,
-      "element": "wind",
-      "elementName": "Gió",
+      "element": "void",
+      "elementName": "Hư Không",
       "accent": "#ff4488",
       "weaponIds": [
         "wpn_rust_daggers"
@@ -125664,14 +125714,14 @@
     },
     {
       "id": "ws_pulse_grenade",
-      "name": "Bom Xung Nhịp EMP",
-      "shortDesc": "[Chọn vùng] Ném bom EMP tại điểm ngắm & nhảy lùi nếu nổ gần",
-      "detailDesc": "Chọn vùng tối đa 135px: kích nổ bom EMP 52px gây 1.95× Lôi + choáng nhẹ & đẩy lùi; nếu ném gần chân sẽ bật nhảy Hit & Run thoát áp sát!",
-      "iconKey": "ws_rocket_salvo",
-      "cooldown": 4.4,
+      "name": "Triển Khai Pháo Xung Kích",
+      "shortDesc": "[Chọn vùng + Phản lực] Thả Pháo Tháp [Volt] + nổ EMP chậm 30% & bật lùi an toàn",
+      "detailDesc": "Chọn vùng tối đa 135px: thả Pháo Tháp [Volt] (tối đa 2 trụ) kèm nổ EMP 52px đẩy lùi & làm chậm 30%. Nếu đang có quái áp sát quanh Kỹ Sư (hoặc thả gần chân), kích phản lực bật lùi thoát nguy hiểm!",
+      "iconKey": "skill_tinker_e",
+      "cooldown": 4.5,
       "element": "volt",
       "elementName": "Lôi",
-      "accent": "#ffe044",
+      "accent": "#44ee88",
       "weaponIds": [
         "wpn_scrap_pistol"
       ],
@@ -125977,11 +126027,11 @@
     },
     {
       "id": "ws_quickstep_shot",
-      "name": "Quickstep Phản Kích",
-      "shortDesc": "Lướt né nhanh (0.22s bất tử) & cường hóa phát bắn kế +45% dmg",
-      "detailDesc": "Lướt cơ động theo hướng di chuyển (Quickstep), nhận tăng tốc 2.0s; nếu né sát đòn địch (Precision Evade) đòn kế tự động Chí Mạng & xuyên Giáp!",
+      "name": "Lộn Gió Bắn Xuyên",
+      "shortDesc": "[Hit & Run] Lộn đặt lại nhịp đánh + đòn kế bắn Song Tiễn (+2 Điểm Yếu & đẩy lùi)",
+      "detailDesc": "Nhào lộn nhanh theo hướng di chuyển (0.24s bất tử), lập tức đặt lại nhịp đánh thường và cường hóa đòn kế thành Song Tiễn: bắn 2 mũi tên liên tiếp, tích ngay 2 tầng Điểm Yếu Sắc Độ và đẩy lùi nhẹ kẻ địch ở cự ly gần!",
       "iconKey": "ws_ranger_quickstep",
-      "cooldown": 3.6,
+      "cooldown": 4.2,
       "element": "wind",
       "elementName": "Gió",
       "accent": "#38e89e",
