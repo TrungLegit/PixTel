@@ -123,6 +123,7 @@ import { ForgeSystem } from "./systems/forgeSystem";
 import { GachaSystem } from "./systems/gachaSystem";
 import { SaveSystem } from "./systems/saveSystem";
 import { CombatSystem, computeCoopXpMultiplier, type CombatContext } from "./systems/combat";
+import { ELITE_AFFIX_META, TELEGRAPH_COLORS, shouldSkipMobLightPass } from "./systems/mobTactics";
 import { getRangerWeaponSpec, getServerMinAttackIntervalMs } from "./systems/attackSpeed";
 import { CoopClient, type WebSocketFactory } from "./net/coopClient";
 import type { AccessTokenProvider } from "./net/cloudSaveClient";
@@ -7360,6 +7361,7 @@ export class PixTelOpenWorldGame {
               y: rp.snap.y,
               hp: rp.snap.hp,
               shieldGuard: rp.snap.shieldGuard,
+              classId: rp.snap.classId,
             }))
         : undefined;
 
@@ -8299,6 +8301,111 @@ export class PixTelOpenWorldGame {
       ctx.fillRect(sx + r - bub * 4 - 2, sy + 2, 2, 2);
     }
 
+    // 1c. 3-Color Readable Ground Telegraphs (Red Standard = Block/Dodge, Purple/White = Unblockable, Gold = Stagger Check)
+    for (const h of this.hazards) {
+      if (h.owner !== "enemy" || h.delay <= 0 || h.triggered) continue;
+      const sx = Math.round(h.x - camX);
+      const sy = Math.round(h.y - camY);
+      const pad = Math.max(48, Math.round(h.radius + 16));
+      if (sx < -pad || sy < -pad || sx > this.viewW + pad || sy > this.viewH + pad) continue;
+      const progress = Math.min(1, Math.max(0.05, h.age / Math.max(0.05, h.delay)));
+      const tKind =
+        h.telegraphKind ??
+        (h.unblockable ||
+        h.kind === "boss_erase" ||
+        h.kind === "boss_cross" ||
+        h.kind === "boss_rot_cross" ||
+        h.kind === "parallel_beam" ||
+        h.kind === "chrono_ring"
+          ? "unblockable"
+          : "standard");
+      const col = TELEGRAPH_COLORS[tKind];
+      ctx.save();
+      if (h.kind === "boss_cross" || h.kind === "boss_rot_cross") {
+        const baseA = h.kind === "boss_rot_cross" ? Math.PI / 4 : 0;
+        const len = Math.min(100, h.radius);
+        for (const a of [baseA, baseA + Math.PI / 2]) {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(a);
+          ctx.fillStyle = col.fill;
+          ctx.fillRect(-len, -10, len * 2, 20);
+          ctx.fillStyle = col.stroke;
+          ctx.globalAlpha = 0.42 + progress * 0.48;
+          const innerH = Math.max(2, Math.round(20 * progress));
+          ctx.fillRect(-len, -Math.round(innerH / 2), len * 2, innerH);
+          ctx.strokeStyle = col.stroke;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(-len, -10, len * 2, 20);
+          ctx.restore();
+        }
+      } else if (h.kind === "parallel_beam") {
+        const a = h.angle ?? 0;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(a);
+        ctx.fillStyle = col.fill;
+        ctx.fillRect(0, -10, h.radius, 20);
+        ctx.fillStyle = col.stroke;
+        ctx.globalAlpha = 0.45 + progress * 0.45;
+        ctx.fillRect(0, -Math.round(10 * progress), h.radius, Math.max(2, Math.round(20 * progress)));
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(0, -10, h.radius, 20);
+        ctx.restore();
+      } else if (h.kind === "boss_cone") {
+        const a = h.angle ?? 0;
+        const half = 0.85;
+        ctx.fillStyle = col.fill;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.arc(sx, sy, h.radius, a - half, a + half);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = col.stroke;
+        ctx.globalAlpha = 0.38 + progress * 0.44;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.arc(sx, sy, h.radius * progress, a - half, a + half);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 0.92;
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.arc(sx, sy, h.radius, a - half, a + half);
+        ctx.closePath();
+        ctx.stroke();
+      } else {
+        // Circle telegraph with smooth growing fill progress!
+        ctx.fillStyle = col.fill;
+        ctx.beginPath();
+        ctx.arc(sx, sy, h.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = col.stroke;
+        ctx.globalAlpha = 0.28 + progress * 0.42;
+        ctx.beginPath();
+        ctx.arc(sx, sy, Math.max(2, h.radius * progress), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.94;
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = tKind === "unblockable" ? 2 : 1.5;
+        ctx.beginPath();
+        ctx.arc(sx, sy, h.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        if (tKind === "unblockable") {
+          ctx.strokeStyle = "#ffffff";
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(4, h.radius - 3), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      ctx.restore();
+    }
+
     // 2. Back pixelfx Layer (teleporter pads, spawn portals, ground waves) + Running Ribbon Trails
     this.vfx.drawLayer(ctx, camX, camY, "back");
     this.trailSys.drawWorldTrails(ctx, camX, camY, this.viewW, this.viewH, this.time);
@@ -9016,11 +9123,87 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Viewport-culled Enemies & Bosses (with Root vines, Stun stars, Vulnerable sword, Airborne lift & Class Marks!)
+    // Viewport-culled Enemies & Bosses — Batched 1-Pass Ground Shadows, Elite Affix Rings, Boss Stagger Check, Class Marks & >25 Mob Light LOD!
+    const visibleEnemies: Array<{ e: EnemyEntity; sx: number; sy: number }> = [];
     for (const e of this.spawner.enemies) {
       const sx = Math.round(e.x - camX);
       const sy = Math.round(e.y - camY);
       if (sx < -56 || sy < -56 || sx > this.viewW + 56 || sy > this.viewH + 56) continue;
+      visibleEnemies.push({ e, sx, sy });
+    }
+    const visibleEnemyCount = visibleEnemies.length;
+
+    // 4b. Single-Pass Batched Ground Shadow Layer (1 fillStyle for ALL visible mobs -> zero per-mob state thrash!)
+    if (visibleEnemyCount > 0) {
+      ctx.fillStyle = "rgba(0,0,0,0.34)";
+      for (const { e, sx, sy } of visibleEnemies) {
+        const sw = e.isBoss ? 26 : e.radius >= 12 ? 18 : 12;
+        ctx.fillRect(Math.round(sx - sw / 2), sy - 1, sw, 3);
+      }
+
+      // Ground-layer tactical cues: Elite Affix Foot Aura Rings, Soul-Link cyan tethers & Boss Stagger Check Golden Ring!
+      for (const { e, sx, sy } of visibleEnemies) {
+        if (e.eliteAffixes && e.eliteAffixes.length > 0) {
+          ctx.save();
+          for (let aIdx = 0; aIdx < e.eliteAffixes.length; aIdx++) {
+            const affix = e.eliteAffixes[aIdx];
+            const meta = ELITE_AFFIX_META[affix];
+            const rx = Math.round(e.radius + 5 + aIdx * 3);
+            const ry = Math.round(rx * 0.45);
+            ctx.strokeStyle = meta.color;
+            ctx.globalAlpha = 0.72 + Math.sin(this.time * 6 + e.uid + aIdx) * 0.2;
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          // Soul-Link cyan energy tether lines to nearby allies within 92px
+          if (e.eliteAffixes.includes("soul_link")) {
+            ctx.strokeStyle = "rgba(94, 242, 255, 0.55)";
+            ctx.lineWidth = 1;
+            let links = 0;
+            for (const other of visibleEnemies) {
+              if (links >= 3) break;
+              if (other.e.uid === e.uid) continue;
+              if (Math.hypot(other.e.x - e.x, other.e.y - e.y) <= 92) {
+                links++;
+                ctx.beginPath();
+                ctx.moveTo(sx, sy - 6);
+                ctx.lineTo(other.sx, other.sy - 6);
+                ctx.stroke();
+              }
+            }
+          }
+          ctx.restore();
+        }
+
+        // Boss Prism Gold Stagger Check Floor Ring (break shield before golden ring fills!)
+        if (e.isBoss && (e.staggerChannelTimer ?? 0) > 0 && (e.staggerChannelMax ?? 0) > 0) {
+          const pct = Math.min(1, Math.max(0, 1 - (e.staggerChannelTimer ?? 0) / (e.staggerChannelMax ?? 3.5)));
+          const ringR = Math.round(e.radius + 26);
+          const gold = TELEGRAPH_COLORS.stagger_check;
+          ctx.save();
+          ctx.fillStyle = gold.fill;
+          ctx.beginPath();
+          ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = gold.stroke;
+          ctx.globalAlpha = 0.26 + pct * 0.35;
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(4, ringR * pct), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.95;
+          ctx.strokeStyle = gold.stroke;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    for (const { e, sx, sy } of visibleEnemies) {
       drawList.push({
         y: e.y,
         draw: () => {
@@ -9046,6 +9229,13 @@ export class PixTelOpenWorldGame {
               ? Math.min(1, Math.max(0, 1 - e.animTime / Math.max(0.05, e.animDuration)))
               : 0;
           const animKind = e.animTime > 0 ? e.animKind : "idle";
+          const isElite = Boolean(e.eliteAffixes && e.eliteAffixes.length > 0);
+          const skipLightPass = shouldSkipMobLightPass(visibleEnemyCount, e.isBoss, isElite);
+          const bleachShieldPct = e.maxBleachShield > 0 ? e.bleachShield / e.maxBleachShield : 0;
+          const staggerCheckPct =
+            e.staggerChannelMax && (e.staggerChannelTimer ?? 0) > 0
+              ? Math.min(1, Math.max(0, 1 - (e.staggerChannelTimer ?? 0) / e.staggerChannelMax))
+              : 0;
           const drewAtlas = drawCodixelEnemy(ctx, {
             defId: e.defId,
             uid: e.uid,
@@ -9066,6 +9256,11 @@ export class PixTelOpenWorldGame {
             spawnAnimTime: e.spawnAnimTime,
             alertTimer: e.alertTimer,
             hurtTilt: e.hurtTilt,
+            skipShadow: true,
+            skipLightPass,
+            staggered: (e.staggeredTime ?? 0) > 0 || (e.isBoss && e.stunTime > 0),
+            bleachShieldPct,
+            staggerCheckPct,
             time: this.time,
           });
           if (!drewAtlas) {
@@ -9126,15 +9321,20 @@ export class PixTelOpenWorldGame {
               sX = 1.12;
               sY = 0.9;
             }
-            if (e.hitFlash > 0) {
-              sX *= 1.14;
-              sY *= 0.88;
-              ox += ((Math.floor(this.time * 55) + e.uid) & 1) ? 1 : -1;
+            if (e.isBoss && ((e.staggeredTime ?? 0) > 0 || e.stunTime > 0)) {
+              sY *= 0.84;
+              sX *= 1.1;
+              oy += 3;
             }
-            const lift = Math.max(0, -oy) + (isFloater ? 3 : 0);
-            const sw = Math.max(6, Math.round((e.isBoss ? 24 : 12) * Math.max(0.45, 1 - lift * 0.024)));
-            ctx.fillStyle = `rgba(0,0,0,${Math.max(0.16, 0.38 - lift * 0.008).toFixed(2)})`;
-            ctx.fillRect(Math.round(sx + ox * 0.3 - sw / 2), sy - 1, sw, 3);
+            if (e.hitFlash > 0) {
+              if (e.isBoss) {
+                ox += ((Math.floor(this.time * 68) + e.uid) & 1) ? 1.5 : -1.5;
+              } else {
+                sX *= 1.18;
+                sY *= 0.84;
+                ox += ((Math.floor(this.time * 55) + e.uid) & 1) ? 1 : -1;
+              }
+            }
 
             if (e.dashTime > 0 && e.hitFlash <= 0) {
               const baseImg = e.facing < 0 ? sp.left : sp.right;
@@ -9230,6 +9430,15 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx + 4, sy - 2, 2, 2);
           }
 
+          // Boss Prism Gold Stagger Check overhead countdown bar + "PHÁ GIÁP!" cue
+          if (e.isBoss && staggerCheckPct > 0) {
+            const bw = 32;
+            ctx.fillStyle = "#140c18";
+            ctx.fillRect(sx - 17, topY - 14, bw + 2, 5);
+            ctx.fillStyle = "#ffe066";
+            ctx.fillRect(sx - 16, topY - 13, Math.max(2, Math.round((1 - staggerCheckPct) * bw)), 3);
+          }
+
           // Stun orbiting yellow stars (image_3 row 1 col 5)
           if (e.stunTime > 0) {
             const ox = Math.round(Math.cos(this.time * 10) * 6);
@@ -9246,7 +9455,7 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx - 2, topY - 14, 4, 1);
           }
 
-          // Compact pixel HP + Bleach Shield bars (non-bosses) + Level danger tag
+          // Compact pixel HP + Bleach Shield bars (non-bosses) + Level danger tag + Role/Affix pips
           const hasOverheadBar = !e.isBoss && (e.hp < e.maxHp || e.bleachShield > 0);
           if (hasOverheadBar) {
             ctx.fillStyle = "#100c18";
@@ -9266,7 +9475,8 @@ export class PixTelOpenWorldGame {
             }
           }
           const lvDiff = e.level - this.player.level;
-          const lvTag = `LV.${e.level}`;
+          const rolePrefix = !e.isBoss && e.mobRole === "support" ? "+" : "";
+          const lvTag = `${rolePrefix}LV.${e.level}`;
           const lw = textWidth(lvTag, "mini");
           let highestY = topY;
           if (hasOverheadBar) {
@@ -9275,13 +9485,21 @@ export class PixTelOpenWorldGame {
           if (e.element) highestY = Math.min(highestY, topY - 11);
           if (e.stunTime > 0) highestY = Math.min(highestY, topY - 13);
           else if (e.vulnTime > 0) highestY = Math.min(highestY, topY - 16);
+          if (e.isBoss && staggerCheckPct > 0) highestY = Math.min(highestY, topY - 16);
           if ((e.counterWindupTime ?? 0) > 0) highestY = Math.min(highestY, topY - 19);
           const barOff = topY - highestY + 8;
           const lx = Math.max(2, Math.min(this.viewW - lw - 2, Math.round(sx - lw / 2)));
           const ly = Math.max(4, Math.min(this.viewH - 9, Math.round(topY - barOff)));
           ctx.fillStyle = "rgba(10, 8, 18, 0.78)";
           ctx.fillRect(lx - 1, ly - 3, lw + 2, 9);
-          ctx.fillStyle = lvDiff >= 5 ? "#ff4466" : lvDiff >= 2 ? "#ffaa33" : "#b8f2a6";
+          ctx.fillStyle =
+            !e.isBoss && e.mobRole === "support"
+              ? "#78ffae"
+              : lvDiff >= 5
+                ? "#ff4466"
+                : lvDiff >= 2
+                  ? "#ffaa33"
+                  : "#b8f2a6";
           rasterText(lvTag, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
 
           // Boss & Elite Weak Point Visual Indicator (flank target for Ranger/Precision shots!)

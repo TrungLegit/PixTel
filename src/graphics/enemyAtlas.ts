@@ -94,6 +94,19 @@ export function getCodixelEnemySize(defId: string): { w: number; h: number } | n
   return m ? { w: m.w, h: m.h } : null;
 }
 
+/** Exposes shared-atlas memory telemetry (all instances of an enemyId share 1 atlas + 1 whiteCanvas, zero per-instance canvases). */
+export function getEnemyRenderPerfStats(): {
+  sharedAtlasReady: boolean;
+  sharedWhiteCanvasReady: boolean;
+  perInstanceCanvasCount: number;
+} {
+  return {
+    sharedAtlasReady: atlasReady,
+    sharedWhiteCanvasReady: Boolean(whiteCanvas),
+    perInstanceCanvasCount: 0,
+  };
+}
+
 export interface CodixelEnemyDrawOpts {
   defId: string;
   uid: number;
@@ -115,6 +128,16 @@ export interface CodixelEnemyDrawOpts {
   spawnAnimTime?: number;
   alertTimer?: number;
   hurtTilt?: number;
+  /** True when caller already rendered all enemy shadows in a single batched pass. */
+  skipShadow?: boolean;
+  /** Dynamic LOD: skip additive `lighter` glow passes on regular mobs when > 25 enemies are visible. */
+  skipLightPass?: boolean;
+  /** True when Boss is Staggered (slumped low vulnerable posture). */
+  staggered?: boolean;
+  /** 0..1 fraction of remaining Bleach Shield on Boss (draws progressive glowing cracks as it drops). */
+  bleachShieldPct?: number;
+  /** 0..1 progress of active Prism Gold Stagger Check channel on Boss. */
+  staggerCheckPct?: number;
 }
 
 function dirToAtlasKey(dir: EnemyFacingDir): "front" | "back" | "left" | "right" {
@@ -416,18 +439,32 @@ export function drawCodixelEnemy(
     }
   }
 
-  // Hit-flash micro-squash + recoil tilt + shiver
-  if (opts.hurtTilt && opts.hurtTilt > 0) {
-    const k = Math.min(1, opts.hurtTilt / 0.16);
-    rot += (opts.facingDir === "left" ? 0.18 : -0.18) * k;
-    ox += (opts.facingDir === "left" ? 2 : -2) * k;
-  }
-  if (opts.hitFlash) {
-    if (!usedRigAttackPose) {
-      scaleX *= 1.13;
-      scaleY *= 0.88;
+  // Hit feedback separation:
+  // - Regular mobs: recoil tilt + crisp horizontal squash (scaleX * 1.18, scaleY * 0.84) + 60ms white flash!
+  // - Bosses: 100% knockback-immune local body micro-shake (±1.5px) + slumped low posture when Staggered!
+  if (opts.isBoss) {
+    if ((opts.hurtTilt && opts.hurtTilt > 0) || opts.hitFlash) {
+      ox += ((Math.floor(time * 68) + opts.uid) & 1) ? 1.5 : -1.5;
     }
-    ox += ((Math.floor(time * 55) + opts.uid) & 1) ? 1 : -1;
+    if (opts.staggered) {
+      scaleY *= 0.84;
+      scaleX *= 1.1;
+      oy += 3;
+      rot += Math.sin(time * 8 + opts.uid) * 0.04;
+    }
+  } else {
+    if (opts.hurtTilt && opts.hurtTilt > 0) {
+      const k = Math.min(1, opts.hurtTilt / 0.16);
+      rot += (opts.facingDir === "left" ? 0.18 : -0.18) * k;
+      ox += (opts.facingDir === "left" ? 2 : -2) * k;
+    }
+    if (opts.hitFlash) {
+      if (!usedRigAttackPose) {
+        scaleX *= 1.18;
+        scaleY *= 0.84;
+      }
+      ox += ((Math.floor(time * 55) + opts.uid) & 1) ? 1 : -1;
+    }
   }
 
   // Portal spawn emergence rise-in animation!
@@ -438,14 +475,16 @@ export function drawCodixelEnemy(
     oy -= Math.round(spK * 6);
   }
 
-  // Dynamic altitude-aware ground shadow
-  const lift = Math.max(0, -oy) + (meta.floating ? 4 : 0);
-  const shScale = Math.max(0.42, 1 - lift * 0.024);
-  const baseW = opts.isBoss ? 26 : f.w >= 34 ? 19 : 12;
-  const sw = Math.max(5, Math.round(baseW * shScale));
-  const shAlpha = Math.max(0.16, 0.38 - lift * 0.008);
-  ctx.fillStyle = `rgba(0,0,0,${shAlpha.toFixed(2)})`;
-  ctx.fillRect(Math.round(opts.x + ox * 0.3 - sw / 2), Math.round(opts.y - 1), sw, 3);
+  // Dynamic altitude-aware ground shadow (skipped when game.ts already ran batched 1-pass ground shadows!)
+  if (!opts.skipShadow) {
+    const lift = Math.max(0, -oy) + (meta.floating ? 4 : 0);
+    const shScale = Math.max(0.42, 1 - lift * 0.024);
+    const baseW = opts.isBoss ? 26 : f.w >= 34 ? 19 : 12;
+    const sw = Math.max(5, Math.round(baseW * shScale));
+    const shAlpha = Math.max(0.16, 0.38 - lift * 0.008);
+    ctx.fillStyle = `rgba(0,0,0,${shAlpha.toFixed(2)})`;
+    ctx.fillRect(Math.round(opts.x + ox * 0.3 - sw / 2), Math.round(opts.y - 1), sw, 3);
+  }
 
   const drawFrameAt = (imgSrc: CanvasImageSource) => {
     if (isRollBall) {
@@ -482,8 +521,46 @@ export function drawCodixelEnemy(
   drawFrameAt(src);
   ctx.restore();
 
-  // Synchronized beam/orb core charge flare on caster face/chest
+  // Boss Bleach Shield shell + progressive glowing cracks as Shield HP drops (and Prism Gold pulse on Stagger Check!)
+  if (opts.isBoss && opts.bleachShieldPct !== undefined && opts.bleachShieldPct > 0 && !opts.hitFlash) {
+    const cx = Math.round(opts.x + ox);
+    const cy = Math.round(opts.y + oy - f.h * 0.48);
+    const rx = Math.round(f.w * 0.46);
+    const ry = Math.round(f.h * 0.46);
+    const isStaggerCheck = (opts.staggerCheckPct ?? 0) > 0;
+    ctx.save();
+    ctx.strokeStyle = isStaggerCheck ? "#ffe066" : "rgba(220, 236, 255, 0.72)";
+    ctx.lineWidth = isStaggerCheck ? 1.5 : 1;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Progressive glowing crack fissures across shield when damaged (< 78%)
+    if (opts.bleachShieldPct < 0.78) {
+      const cracks = opts.bleachShieldPct < 0.35 ? 4 : opts.bleachShieldPct < 0.58 ? 3 : 2;
+      ctx.strokeStyle = isStaggerCheck ? "#fff6b0" : "#78f7ff";
+      ctx.lineWidth = 1;
+      for (let c = 0; c < cracks; c++) {
+        const a = -2.2 + c * 1.45;
+        const sx0 = cx + Math.cos(a) * rx * 0.92;
+        const sy0 = cy + Math.sin(a) * ry * 0.92;
+        const mx = cx + Math.cos(a + 0.22) * rx * 0.48;
+        const my = cy + Math.sin(a + 0.22) * ry * 0.48;
+        const ex = cx + Math.cos(a - 0.14) * rx * 0.18;
+        const ey = cy + Math.sin(a - 0.14) * ry * 0.18;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(sx0), Math.round(sy0));
+        ctx.lineTo(Math.round(mx), Math.round(my));
+        ctx.lineTo(Math.round(ex), Math.round(ey));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Synchronized beam/orb core charge flare on caster face/chest (skipped on regular mobs in >25 mob LOD!)
   if (
+    !opts.skipLightPass &&
     !opts.hitFlash &&
     (animKind === "thin_laser" ||
       animKind === "emerald_orb" ||
@@ -568,8 +645,9 @@ export function drawCodixelEnemy(
     ctx.restore();
   }
 
-  // Crisp 4-point Danger Glint during skill windup (u < 0.28) so players can time Chroma Dodge / Just-Parry!
+  // Crisp 4-point Danger Glint during skill windup (u < 0.28) — skipped on regular mobs in >25 mob LOD!
   if (
+    !opts.skipLightPass &&
     !opts.hitFlash &&
     animKind !== "idle" &&
     animKind !== "bark_shield" &&

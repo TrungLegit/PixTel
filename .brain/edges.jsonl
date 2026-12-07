@@ -172,6 +172,10 @@
 {"created": "2026-12-07T15:09:38.484776+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "decision:20261207150938-pixtel-v450-performance-optimization", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:09:38.484776+00:00", "dst": "file:src/ui/HUD.ts", "note": "", "schema_version": 1, "src": "decision:20261207150938-pixtel-v450-performance-optimization", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:09:38.484776+00:00", "dst": "file:vite.config.ts", "note": "", "schema_version": 1, "src": "decision:20261207150938-pixtel-v450-performance-optimization", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T15:17:05.829065+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "decision:20261207151705-v451-4role-mobs-3phase", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T15:17:05.829065+00:00", "dst": "file:src/graphics/enemyAtlas.ts", "note": "", "schema_version": 1, "src": "decision:20261207151705-v451-4role-mobs-3phase", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T15:17:05.829065+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "decision:20261207151705-v451-4role-mobs-3phase", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T15:17:05.829065+00:00", "dst": "file:src/systems/mobTactics.ts", "note": "", "schema_version": 1, "src": "decision:20261207151705-v451-4role-mobs-3phase", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -985,6 +989,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/systems/inventorySystem.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/types/item.ts", "note": "", "schema_version": 1, "src": "file:src/systems/inventorySystem.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/entities.ts", "note": "", "schema_version": 1, "src": "file:src/systems/inventorySystem.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-07T15:16:59.653737+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "file:src/systems/mobTactics.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:56:00.655965+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/systems/perfMonitor.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-29T14:36:32.740700+00:00", "dst": "decision:20261129143619-guided-quest-progression-and", "note": "", "schema_version": 1, "src": "file:src/systems/questSystem.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/systems/questSystem.ts", "type": "imports", "weight": 1.0}
@@ -1834,6 +1839,7 @@
 {"created": "2026-12-07T14:29:08.918323+00:00", "dst": "decision:20261207142904-pixtel-v448-hero", "note": "", "schema_version": 1, "src": "file:tests/heroModelPerfAndSilhouetteTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:12:47.807829+00:00", "dst": "file:src/data/lootTables.ts", "note": "", "schema_version": 1, "src": "file:tests/lootEconomyTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-04T15:56:07.309518+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/mailboxAdminQaTests.ts", "type": "tests", "weight": 1.0}
+{"created": "2026-12-07T15:17:03.472666+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/mobRolesAndRaidBossTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:13:35.523196+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:tests/onboardingTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:34.698189+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:tests/phase3GuildCoreTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:34.698189+00:00", "dst": "file:server/guildService.ts", "note": "", "schema_version": 1, "src": "file:tests/phase3GuildCoreTests.ts", "type": "relates_to", "weight": 1.0}
