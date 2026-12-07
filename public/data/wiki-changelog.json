@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.4.4",
-  "totalEntries": 129,
+  "latestVersion": "PIXTEL v4.4.4+",
+  "totalEntries": 130,
   "versions": [
     {
       "versionGroup": "v4.4",
-      "count": 5,
+      "count": 6,
       "latestDate": "2026-12-07"
     },
     {
@@ -117,6 +117,109 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-07-quay-video-promo-thuc-chien-16-9-9-16-nang-c",
+      "rawTimestamp": "2026-12-07 22:10",
+      "date": "2026-12-07",
+      "time": "22:10",
+      "timezone": "UTC+7",
+      "author": "Swarm Team (Antigravity)",
+      "title": "Quay Video Promo Thực Chiến `16:9`/`9:16`, Nâng Cấp Visuals Co-op Puzzles, Đại Tu `README.md` & Bộ Truyền Thông `PIXTEL v4.4.4+`",
+      "commitOrBranch": "`main` (nối tiếp `b5bec79` `v4.4.4`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.4+` — Authentic 4P Co-op + Mobile Promo Suite, Co-op Puzzle Visuals, `?cinema=1` Capture Hook, `README.md` Overhaul & Multi-Platform Launch Kit",
+      "version": "PIXTEL v4.4.4+",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Nâng cấp hiển thị 6 cơ chế Co-op & bổ sung chế độ quay `?cinema=1` + OG metadata (`src/game.ts`, `src/main.ts`, `style.css`, `index.html`, `wiki/index.html`, `public/og-banner.png`):**",
+        "Nâng cấp `_drawCoopWorldOverlays()` trong `src/game.ts`: `elemental_pads` (vòng aura đồng tâm, tia dẫn năng lượng kèm hạt sáng chuyển động, ấn vàng `#ffe066` ở tâm khi đủ ô), `logic_circuit` (dây mạch lam/vàng có hạt xung chạy), `pattern_puzzle` (lưới `3×3` kèm góc vàng phát sáng), `obby_gauntlet` (laser 3 lớp đỏ/trắng + tia lửa chuyển sang vạch đứt xanh lá an toàn khi `bar.suppressed`), `hold_base` (hào quang bảo hộ + lõi tinh thể + thanh máu), `capture_flag` (cờ pixel phấp phới + vòng đoạt cờ), và dải pixel Banner tiêu đề nổi (`🔮 Ô NGUYÊN TỐ · X/Y`, `⚡ MẠCH CỔ NGỮ · X/Y`, `🏃 OBBY LASER · CHẠM ĐÍCH!`) tự kẹp biên cho cả khung `16:9`, `9:16` và `[V]` Compact HUD.",
+        "Bổ sung tham số tùy chọn `?cinema=1` / `?cinema=true` trong `src/main.ts` & `src/game.ts` (`body.cinema-mode` ẩn `#hud-tutorial-banner`, `#hud-session-badge`, `#hud-perf-overlay`; tắt hướng dẫn tân thủ khi quay; expose `window.__pixtelUi = { hud, chatPanel, coopModal, heroProfileModal, guildModal }` kèm pre-warm chunk async — mặc định không `?cinema=1` giữ nguyên 100%).",
+        "Cập nhật mô tả `v4.4.4` (`5` Hệ phái, `220+` trang bị, `10` Bản đồ · `8` Boss, `6` Cơ chế Co-op, Bang Hội, Escrow) và gắn `og:image` / `twitter:card=summary_large_image` trỏ tới `https://pixtel.pages.dev/og-banner.png` (`1200×630`) trên `index.html` & `wiki/index.html`.",
+        "**2. Pipeline quay Co-op 4 người + Mobile Twin-Stick thật & tổng hợp âm thanh chiptune (`scripts/media/`):**",
+        "`scripts/media/synth_pixtel_audio.py`: Tổng hợp trực tiếp giai điệu 16-bit từ `BGM_TRACKS` (`meadow`, `boss`, `quartz`, `town`) kết hợp hòa âm CC0 `public/sfx/*.ogg` (`waypoint_chime`, `boss_roar_warden`, `coop_ping`, `chest_open`, `forge_anvil`).",
+        "`scripts/media/compose_cards.py`: Kết xuất thẻ Key Art `PIXTEL 16-BIT`, lower-third 16:9, end card và khung Carved-Bronze 9:16 dùng Chromium + bộ font `@fontsource` cục bộ (100% screenshot thật, **zero AI art/video**).",
+        "`scripts/media/record_promo_suite.py`: Khởi chạy `dist-server/coopServer.mjs` (`:8787`) + Vite (`:5173`), kết nối 4 người chơi thật (`MinhPrism` Lv.16, `LinhChroma` Lv.15, `KhoaRanger` Lv.15, `AnRogue` Lv.15) vào Bang `[PRISM] Aethel Vanguard` + phòng Co-op WS cùng người chơi thứ 5 `KhoaMobile` (`844×390` Mobile Twin-Stick), ghi hình qua CDP `Page.startScreencast` (`?cinema=1`, hỗ trợ `--repack-only`).",
+        "**Xuất đủ bộ media đạt chuẩn kiểm định:** **4 MP4** (`docs/media/gameplay-demo.mp4` `1280×720` `51.77s` `9.58 MB`, `marketing/videos/pixtel-trailer-youtube-16x9.mp4` `51.77s` `11.24 MB`, `marketing/videos/pixtel-short-coop-puzzles-9x16.mp4` `720×1280` `13.93s` `1.29 MB`, `marketing/videos/pixtel-short-community-vibe-9x16.mp4` `720×1280` `14.33s` `2.26 MB`), **4 GIF `640×360`** (`gameplay-demo.gif` `3.82 MB`, `coop-combat-boss.gif` `2.69 MB`, `coop-puzzles.gif` `1.15 MB`, `community-hub.gif` `2.68 MB`), **14 ảnh chụp `v4.4.4`** (`docs/media/*.png`), và **4 Key Art** (`public/og-banner.png`, `marketing/assets/{og-banner-1200x630,youtube-thumbnail-1280x720,itch-cover-630x500,social-square-1080x1080}.png`).",
+        "**3. Đại tu `README.md`, bộ chiến dịch `marketing/` (6 tài liệu) & báo cáo `preview for devs/`:**",
+        "Đại tu [`README.md`](README.md) từ bản cũ lên `PIXTEL v4.4.4` (Hero badges, Demo GIF/MP4, 3 Trụ cột Gameplay, 14 screenshot mới, 5 Class gồm *Chroma Ranger* + 8 nhánh Cung/Nỏ, 10 Maps · 8 Boss · 8 Cổng Niêm Phong · 10 NPC Vùng, 4 Ô Trang Bị + 220 items + Kinh tế Vàng `v4.4.4`, điều khiển PC/Mobile mới không vòng thể lực, bảng kênh `marketing/` và cây thư mục).",
+        "Xây dựng 6 tài liệu truyền thông chuẩn xác chống cliché (nhấn mạnh **0 MB install · 100% Real Gameplay · Zero AI Art/Video**): `marketing/CAMPAIGN_PLAYBOOK.md` (đã hiệu chỉnh caption tile thứ 4 của `social-square-1080x1080.png` thành `Danh Thiếp [C] & 20 Ấn Ký`), `marketing/PRESS_KIT.md`, và `marketing/platforms/{reddit-and-hn,tiktok-reels-shorts,facebook-zalo-discord-vn,itch-youtube-x-producthunt}.md` khớp chính xác mọi timestamp (`00:00`..`00:48`) & dung lượng file.",
+        "Xuất bản [`preview for devs/2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md`](preview%20for%20devs/2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md) kèm 19 asset `preview for devs/assets/v444-promo-*` và cập nhật bảng mục lục mới nhất lên đầu [`preview for devs/README.md`](preview%20for%20devs/README.md)."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Nâng cấp hiển thị 6 cơ chế Co-op & bổ sung chế độ quay `?cinema=1` + OG metadata (`src/game.ts`, `src/main.ts`, `style.css`, `index.html`, `wiki/index.html`, `public/og-banner.png`):**",
+          "depth": 0
+        },
+        {
+          "text": "Nâng cấp `_drawCoopWorldOverlays()` trong `src/game.ts`: `elemental_pads` (vòng aura đồng tâm, tia dẫn năng lượng kèm hạt sáng chuyển động, ấn vàng `#ffe066` ở tâm khi đủ ô), `logic_circuit` (dây mạch lam/vàng có hạt xung chạy), `pattern_puzzle` (lưới `3×3` kèm góc vàng phát sáng), `obby_gauntlet` (laser 3 lớp đỏ/trắng + tia lửa chuyển sang vạch đứt xanh lá an toàn khi `bar.suppressed`), `hold_base` (hào quang bảo hộ + lõi tinh thể + thanh máu), `capture_flag` (cờ pixel phấp phới + vòng đoạt cờ), và dải pixel Banner tiêu đề nổi (`🔮 Ô NGUYÊN TỐ · X/Y`, `⚡ MẠCH CỔ NGỮ · X/Y`, `🏃 OBBY LASER · CHẠM ĐÍCH!`) tự kẹp biên cho cả khung `16:9`, `9:16` và `[V]` Compact HUD.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung tham số tùy chọn `?cinema=1` / `?cinema=true` trong `src/main.ts` & `src/game.ts` (`body.cinema-mode` ẩn `#hud-tutorial-banner`, `#hud-session-badge`, `#hud-perf-overlay`; tắt hướng dẫn tân thủ khi quay; expose `window.__pixtelUi = { hud, chatPanel, coopModal, heroProfileModal, guildModal }` kèm pre-warm chunk async — mặc định không `?cinema=1` giữ nguyên 100%).",
+          "depth": 1
+        },
+        {
+          "text": "Cập nhật mô tả `v4.4.4` (`5` Hệ phái, `220+` trang bị, `10` Bản đồ · `8` Boss, `6` Cơ chế Co-op, Bang Hội, Escrow) và gắn `og:image` / `twitter:card=summary_large_image` trỏ tới `https://pixtel.pages.dev/og-banner.png` (`1200×630`) trên `index.html` & `wiki/index.html`.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Pipeline quay Co-op 4 người + Mobile Twin-Stick thật & tổng hợp âm thanh chiptune (`scripts/media/`):**",
+          "depth": 0
+        },
+        {
+          "text": "`scripts/media/synth_pixtel_audio.py`: Tổng hợp trực tiếp giai điệu 16-bit từ `BGM_TRACKS` (`meadow`, `boss`, `quartz`, `town`) kết hợp hòa âm CC0 `public/sfx/*.ogg` (`waypoint_chime`, `boss_roar_warden`, `coop_ping`, `chest_open`, `forge_anvil`).",
+          "depth": 1
+        },
+        {
+          "text": "`scripts/media/compose_cards.py`: Kết xuất thẻ Key Art `PIXTEL 16-BIT`, lower-third 16:9, end card và khung Carved-Bronze 9:16 dùng Chromium + bộ font `@fontsource` cục bộ (100% screenshot thật, **zero AI art/video**).",
+          "depth": 1
+        },
+        {
+          "text": "`scripts/media/record_promo_suite.py`: Khởi chạy `dist-server/coopServer.mjs` (`:8787`) + Vite (`:5173`), kết nối 4 người chơi thật (`MinhPrism` Lv.16, `LinhChroma` Lv.15, `KhoaRanger` Lv.15, `AnRogue` Lv.15) vào Bang `[PRISM] Aethel Vanguard` + phòng Co-op WS cùng người chơi thứ 5 `KhoaMobile` (`844×390` Mobile Twin-Stick), ghi hình qua CDP `Page.startScreencast` (`?cinema=1`, hỗ trợ `--repack-only`).",
+          "depth": 1
+        },
+        {
+          "text": "**Xuất đủ bộ media đạt chuẩn kiểm định:** **4 MP4** (`docs/media/gameplay-demo.mp4` `1280×720` `51.77s` `9.58 MB`, `marketing/videos/pixtel-trailer-youtube-16x9.mp4` `51.77s` `11.24 MB`, `marketing/videos/pixtel-short-coop-puzzles-9x16.mp4` `720×1280` `13.93s` `1.29 MB`, `marketing/videos/pixtel-short-community-vibe-9x16.mp4` `720×1280` `14.33s` `2.26 MB`), **4 GIF `640×360`** (`gameplay-demo.gif` `3.82 MB`, `coop-combat-boss.gif` `2.69 MB`, `coop-puzzles.gif` `1.15 MB`, `community-hub.gif` `2.68 MB`), **14 ảnh chụp `v4.4.4`** (`docs/media/*.png`), và **4 Key Art** (`public/og-banner.png`, `marketing/assets/{og-banner-1200x630,youtube-thumbnail-1280x720,itch-cover-630x500,social-square-1080x1080}.png`).",
+          "depth": 1
+        },
+        {
+          "text": "**3. Đại tu `README.md`, bộ chiến dịch `marketing/` (6 tài liệu) & báo cáo `preview for devs/`:**",
+          "depth": 0
+        },
+        {
+          "text": "Đại tu [`README.md`](README.md) từ bản cũ lên `PIXTEL v4.4.4` (Hero badges, Demo GIF/MP4, 3 Trụ cột Gameplay, 14 screenshot mới, 5 Class gồm *Chroma Ranger* + 8 nhánh Cung/Nỏ, 10 Maps · 8 Boss · 8 Cổng Niêm Phong · 10 NPC Vùng, 4 Ô Trang Bị + 220 items + Kinh tế Vàng `v4.4.4`, điều khiển PC/Mobile mới không vòng thể lực, bảng kênh `marketing/` và cây thư mục).",
+          "depth": 1
+        },
+        {
+          "text": "Xây dựng 6 tài liệu truyền thông chuẩn xác chống cliché (nhấn mạnh **0 MB install · 100% Real Gameplay · Zero AI Art/Video**): `marketing/CAMPAIGN_PLAYBOOK.md` (đã hiệu chỉnh caption tile thứ 4 của `social-square-1080x1080.png` thành `Danh Thiếp [C] & 20 Ấn Ký`), `marketing/PRESS_KIT.md`, và `marketing/platforms/{reddit-and-hn,tiktok-reels-shorts,facebook-zalo-discord-vn,itch-youtube-x-producthunt}.md` khớp chính xác mọi timestamp (`00:00`..`00:48`) & dung lượng file.",
+          "depth": 1
+        },
+        {
+          "text": "Xuất bản [`preview for devs/2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md`](preview%20for%20devs/2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md) kèm 19 asset `preview for devs/assets/v444-promo-*` và cập nhật bảng mục lục mới nhất lên đầu [`preview for devs/README.md`](preview%20for%20devs/README.md).",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/game.ts",
+        "src/main.ts",
+        "style.css",
+        "index.html",
+        "wiki/index.html",
+        "README.md",
+        "DEV_LOG.md",
+        "public/og-banner.png",
+        "public/data/wiki-changelog.json",
+        "scripts/media/{synth_pixtel_audio.py,compose_cards.py,record_promo_suite.py}",
+        "docs/media/*.{png,gif,mp4}",
+        "marketing/{CAMPAIGN_PLAYBOOK.md,PRESS_KIT.md,platforms/*.md,videos/*.mp4,assets/*.png}",
+        "preview for devs/{README.md,2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md,assets/v444-promo-*}",
+        ".brain/"
+      ],
+      "filesText": "`src/game.ts`, `src/main.ts`, `style.css`, `index.html`, `wiki/index.html`, `README.md`, `DEV_LOG.md`, `public/og-banner.png`, `public/data/wiki-changelog.json`, `scripts/media/{synth_pixtel_audio.py,compose_cards.py,record_promo_suite.py}`, `docs/media/*.{png,gif,mp4}`, `marketing/{CAMPAIGN_PLAYBOOK.md,PRESS_KIT.md,platforms/*.md,videos/*.mp4,assets/*.png}`, `preview for devs/{README.md,2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md,assets/v444-promo-*}`, `.brain/`.",
+      "verified": "QA toàn diện (`ffprobe` + `ffmpeg volumedetect` + `blackdetect=0` + duyệt ảnh/contact sheet bằng mắt thật cho toàn bộ 4 MP4, 4 GIF, 4 Key Art và 14 screenshot; `0` link markdown hỏng trên `README.md` `47/47`, `preview for devs/` `39/39` + `9/9`, `marketing/` `119/119`; JSON Discord hợp lệ), `npm run export:map-drops` (`95` bảng, `0` gaps), `npm run build:wiki` (`220` items, `27` enemies, `10` maps, `25` quests), `npm run typecheck`, `npm test` (`138/138` suites PASS), `npm run build`, `npm run build:server`, `npm run deploy:check` (`15/15` dist artifacts), `node scripts/check-secrets.mjs --strict` (`0` secrets) và Project Brain `lint` (`0` issues) + `digest`.",
+      "handoff": "Không có — hành vi mặc định khi không truyền `?cinema=1` hoàn toàn không đổi; ghi chú nhỏ pre-existing `#login-version` ở góc màn hình đăng nhập `index.html:443` vẫn giữ nguyên từ shell gốc.",
+      "nextSteps": "Đăng tải video trailer `16:9` lên YouTube, 2 Vertical Shorts `9:16` lên TikTok/Reels/Shorts, và kích hoạt lịch triển khai 14 ngày trong `marketing/CAMPAIGN_PLAYBOOK.md` kèm UTM + `?room=CODE`."
+    },
     {
       "id": "2026-12-07-tinh-gon-bo-loot-roi-tu-quai-lam-ro-loi-ich-",
       "rawTimestamp": "2026-12-07 20:10",

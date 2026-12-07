@@ -94,6 +94,11 @@ function bootstrap() {
   };
   const params = new URLSearchParams(window.location.search);
   const demoParam = params.get("demo");
+  const cinemaParam = (params.get("cinema") ?? "").toLowerCase();
+  const cinemaMode = cinemaParam === "1" || cinemaParam === "true";
+  if (cinemaMode) {
+    document.body.classList.add("cinema-mode");
+  }
   const onboardingActive = isOnboardingEnabled() && demoParam !== "v31";
   let cutsceneModal: CutsceneModalUI;
   let hud: HudUI;
@@ -708,6 +713,11 @@ function bootstrap() {
         }
       }
 
+      if (cinemaMode) {
+        game.tutorialCompleted = true;
+        game.tutorialActive = false;
+        hud.update();
+      }
       game.broadcastGatewayPresenceNow();
       await joinPendingRoomIfAny();
     };
@@ -1230,7 +1240,40 @@ function bootstrap() {
   }
 
   // Expose light debug handle for Playwright/DevTools inspection if needed
+  game.cinemaMode = cinemaMode;
   (window as unknown as { __pixtel?: PixTelOpenWorldGame }).__pixtel = game;
+  if (cinemaMode) {
+    game.tutorialCompleted = true;
+    game.tutorialActive = false;
+    const pixtelUi: Record<string, unknown> = {};
+    Object.defineProperties(pixtelUi, {
+      hud: { enumerable: true, get: () => hud },
+      chatPanel: { enumerable: true, get: () => chatPanel },
+      coopModal: { enumerable: true, get: () => coopModal ?? null },
+      heroProfileModal: { enumerable: true, get: () => heroProfileModal ?? null },
+      guildModal: { enumerable: true, get: () => guildController?.ui ?? null },
+    });
+    (window as unknown as { __pixtelUi?: Record<string, unknown> }).__pixtelUi = pixtelUi;
+
+    void Promise.all([
+      import("./ui/CoopModal").then(({ CoopModalUI }) => {
+        coopModal ??= new CoopModalUI(game);
+        if (pendingRoomInvite) coopModal.setDraftCode(pendingRoomInvite);
+      }),
+      import("./ui/HeroProfileModal").then(({ HeroProfileModalUI }) => {
+        heroProfileModal ??= new HeroProfileModalUI(game, {
+          onOpenRename: () => openCharacterRenameModal(),
+          isGuestAccount: () =>
+            onboardingActive
+              ? (sessionStore?.getSession()?.kind ?? "guest") === "guest"
+              : game.saveSys.isGuestMode,
+        });
+      }),
+      import("./ui/tradeGuildController").then(({ GuildModalController }) => {
+        guildController ??= new GuildModalController(game);
+      }),
+    ]).catch(() => {});
+  }
 
   if (demoParam === "v31") {
     const openParam = params.get("open");

@@ -105,7 +105,7 @@ import { drawItemIcon } from "./graphics/itemIcons";
 import { TileRenderer } from "./graphics/tileRenderer";
 import { VfxManager } from "./vfx/vfxManager";
 import { rasterText, textWidth } from "./vfx/pixelfx/core/font.js";
-import { drawOutlinedCanvasText, FONT_STACK_PIXEL } from "./utils/typography";
+import { drawOutlinedCanvasText, FONT_STACK_PIXEL, FONT_STACK_SANS } from "./utils/typography";
 import { TileKind, WorldMap } from "./world/worldMap";
 import { WorldSpawner } from "./world/spawner";
 import { findNearestInteractable, type InteractableTarget } from "./world/interactables";
@@ -454,6 +454,10 @@ export class PixTelOpenWorldGame {
   tutorialStep = 0;
   tutorialComboHits = 0;
   tutorialCompleted = false;
+  cinemaMode =
+    typeof window !== "undefined" &&
+    typeof window.location?.search === "string" &&
+    ["1", "true"].includes((new URLSearchParams(window.location.search).get("cinema") ?? "").toLowerCase());
   private tutorialMoveDist = 0;
   private tutorialReturnModal: ModalId = null;
   coopReturnModal: ModalId = null;
@@ -1706,11 +1710,12 @@ export class PixTelOpenWorldGame {
     this._snapCamera();
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
 
-    this.tutorialCompleted = false;
+    const showTutorialGuide = enableTutorial && !this.cinemaMode;
+    this.tutorialCompleted = this.cinemaMode;
     this.tutorialStep = 0;
     this.tutorialComboHits = 0;
     this.tutorialMoveDist = 0;
-    this.tutorialActive = enableTutorial;
+    this.tutorialActive = showTutorialGuide;
     this.tutorialReturnModal = null;
 
     this.running = true;
@@ -1720,7 +1725,7 @@ export class PixTelOpenWorldGame {
     if (playIntroCutscene) {
       this.playCutscene("scene_intro", null, () => {
         this.ui.onToast(
-          enableTutorial
+          showTutorialGuide
             ? `HỒI I — Chào mừng ${cleanName}! Mở Rương Tân Thủ [F] nhận Vũ Khí & xem Hướng Dẫn góc trái!`
             : `HỒI I — Chào mừng ${cleanName}! Mở Rương Tân Thủ [F] nhận Vũ Khí hoặc gặp Trưởng Làng Elian!`,
           "epic"
@@ -1729,7 +1734,7 @@ export class PixTelOpenWorldGame {
     } else {
       this.setModal(null);
       this.ui.onToast(
-        enableTutorial
+        showTutorialGuide
           ? `HỒI I — Mở Rương Tân Thủ [F] nhận Vũ Khí & làm theo Hướng Dẫn góc trái!`
           : `HỒI I — Mở Rương Tân Thủ [F] nhận Vũ Khí hoặc gặp Trưởng Làng Elian!`,
         "epic"
@@ -1845,7 +1850,7 @@ export class PixTelOpenWorldGame {
     this.stats = { reactionsTriggered: 0, ...data.stats };
     this.evaluateAchievements(true);
     this.profile = sanitizePlayerProfile(data.progression?.profile, this.unlockedAchievements);
-    this.tutorialCompleted = Boolean(data.tutorialCompleted);
+    this.tutorialCompleted = this.cinemaMode || Boolean(data.tutorialCompleted);
     this.tutorialActive = false;
     this.tutorialStep = 0;
     this.tutorialComboHits = 0;
@@ -9421,117 +9426,693 @@ export class PixTelOpenWorldGame {
     const act = this.coopActivities.state;
     if (act && act.mapId === this.currentMapId) {
       ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const ox = Math.round(act.originX - camX);
+      const oy = Math.round(act.originY - camY);
+
+      if (act.kind === "elemental_pads") {
+        const allLit = act.nodes.length > 0 && act.nodes.every((n) => n.active);
+        for (let i = 0; i < act.nodes.length; i++) {
+          const node = act.nodes[i]!;
+          const nx = Math.round(node.x - camX);
+          const ny = Math.round(node.y - camY);
+          const em = ELEMENT_META[node.element];
+          if (node.active) {
+            const pulse = 0.5 + 0.5 * Math.sin(this.time * 7 + i);
+            ctx.save();
+            ctx.globalAlpha = 0.44 + pulse * 0.26;
+            ctx.strokeStyle = em.color;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(nx, ny);
+            ctx.lineTo(ox, oy);
+            ctx.stroke();
+
+            ctx.globalAlpha = 0.92;
+            ctx.strokeStyle = allLit ? "#ffe066" : "#ffffff";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(nx, ny);
+            ctx.lineTo(ox, oy);
+            ctx.stroke();
+
+            for (let k = 0; k < 2; k++) {
+              const t = (this.time * 1.35 + i * 0.23 + k * 0.5) % 1;
+              const px = Math.round(nx + (ox - nx) * t);
+              const py = Math.round(ny + (oy - ny) * t);
+              ctx.fillStyle = "#05040c";
+              ctx.fillRect(px - 2, py - 2, 4, 4);
+              ctx.fillStyle = allLit ? "#ffe066" : em.accent;
+              ctx.fillRect(px - 1, py - 1, 2, 2);
+            }
+            ctx.restore();
+          } else {
+            ctx.save();
+            ctx.setLineDash([3, 4]);
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.30)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(nx, ny);
+            ctx.lineTo(ox, oy);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        if (ox >= -80 && oy >= -80 && ox <= this.viewW + 80 && oy <= this.viewH + 80) {
+          const sealR = Math.round(17 + Math.sin(this.time * 5) * 1.5);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(ox, oy, sealR, 0, Math.PI * 2);
+          ctx.fillStyle = allLit ? "rgba(255, 224, 102, 0.34)" : "rgba(18, 24, 52, 0.72)";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = allLit ? "#ffe066" : "#5ef2ff";
+          ctx.stroke();
+
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.lineDashOffset = -(this.time * 16);
+          ctx.beginPath();
+          ctx.arc(ox, oy, 11, 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = allLit ? "#ffffff" : "#b8f3ff";
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = "#05040c";
+          ctx.beginPath();
+          ctx.moveTo(ox, oy - 7);
+          ctx.lineTo(ox + 7, oy);
+          ctx.lineTo(ox, oy + 7);
+          ctx.lineTo(ox - 7, oy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = allLit ? "#ffe066" : "#5ef2ff";
+          ctx.beginPath();
+          ctx.moveTo(ox, oy - 5);
+          ctx.lineTo(ox + 5, oy);
+          ctx.lineTo(ox, oy + 5);
+          ctx.lineTo(ox - 5, oy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(ox - 1, oy - 1, 2, 2);
+
+          if (allLit) {
+            for (let s = 0; s < 4; s++) {
+              const ang = this.time * 3.5 + (s * Math.PI) / 2;
+              const sx = Math.round(ox + Math.cos(ang) * 21);
+              const sy = Math.round(oy + Math.sin(ang) * 21);
+              ctx.fillStyle = "#ffe066";
+              ctx.fillRect(sx - 1, sy - 1, 2, 2);
+            }
+          }
+          drawOutlinedCanvasText(ctx, allLit ? "✦ PHONG ẤN MỞ!" : "✦ PHONG ẤN", ox, oy + 28, {
+            sizePx: 10,
+            minPx: 10,
+            weight: 800,
+            fillStyle: allLit ? "#ffe066" : "#b8f3ff",
+            strokeStyle: "#05040c",
+            lineWidth: 3,
+          });
+          ctx.restore();
+        }
+      }
+
       if (act.kind === "logic_circuit" && act.nodes.length >= 2) {
-        ctx.strokeStyle = "rgba(94, 242, 255, 0.35)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
+        const allLit = act.progress >= act.targetProgress;
         for (let i = 0; i < act.nodes.length; i++) {
           const cur = act.nodes[i]!;
-          const nx = cur.x - camX;
-          const ny = cur.y - camY;
-          if (i === 0) ctx.moveTo(nx, ny);
-          else ctx.lineTo(nx, ny);
+          const nxt = act.nodes[(i + 1) % act.nodes.length]!;
+          const x1 = Math.round(cur.x - camX);
+          const y1 = Math.round(cur.y - camY);
+          const x2 = Math.round(nxt.x - camX);
+          const y2 = Math.round(nxt.y - camY);
+          const bothLit = cur.active && nxt.active;
+          const eitherLit = cur.active || nxt.active;
+
+          ctx.save();
+          ctx.strokeStyle = cur.active ? "rgba(255, 224, 102, 0.32)" : "rgba(94, 242, 255, 0.16)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(ox, oy);
+          ctx.stroke();
+
+          ctx.strokeStyle = bothLit
+            ? "rgba(255, 224, 102, 0.42)"
+            : eitherLit
+              ? "rgba(94, 242, 255, 0.30)"
+              : "rgba(56, 232, 255, 0.20)";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          ctx.strokeStyle = bothLit ? "#ffe066" : "#5ef2ff";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          const pulseSteps = bothLit ? 2 : 1;
+          for (let s = 0; s < pulseSteps; s++) {
+            const t = (this.time * (bothLit ? 1.1 : 0.72) + i * 0.23 + s * 0.5) % 1;
+            const px = Math.round(x1 + (x2 - x1) * t);
+            const py = Math.round(y1 + (y2 - y1) * t);
+            ctx.fillStyle = "#05040c";
+            ctx.fillRect(px - 2, py - 2, 4, 4);
+            ctx.fillStyle = bothLit ? "#ffe066" : "#5ef2ff";
+            ctx.fillRect(px - 1, py - 1, 2, 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(px, py, 1, 1);
+          }
+          ctx.restore();
         }
-        ctx.closePath();
-        ctx.stroke();
+        if (ox >= -80 && oy >= -80 && ox <= this.viewW + 80 && oy <= this.viewH + 80) {
+          ctx.save();
+          ctx.fillStyle = "#090d20";
+          ctx.fillRect(ox - 7, oy - 7, 14, 14);
+          ctx.strokeStyle = allLit ? "#ffe066" : "#5ef2ff";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(ox - 7, oy - 7, 14, 14);
+          ctx.fillStyle = allLit ? "#ffe066" : "#5ef2ff";
+          ctx.fillRect(ox - 2, oy - 2, 4, 4);
+          ctx.restore();
+        }
+      }
+
+      if (act.kind === "pattern_puzzle") {
+        const bx = ox - 64;
+        const by = oy + 18 - 64;
+        const bs = 128;
+        ctx.save();
+        ctx.fillStyle = "rgba(8, 10, 26, 0.72)";
+        ctx.fillRect(bx, by, bs, bs);
+        ctx.strokeStyle = "rgba(94, 242, 255, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, bs, bs);
+        ctx.fillStyle = "rgba(148, 163, 184, 0.18)";
+        ctx.fillRect(bx + 43, by + 4, 1, bs - 8);
+        ctx.fillRect(bx + 85, by + 4, 1, bs - 8);
+        ctx.fillRect(bx + 4, by + 43, bs - 8, 1);
+        ctx.fillRect(bx + 4, by + 85, bs - 8, 1);
+        ctx.fillStyle = "#ffe066";
+        ctx.fillRect(bx - 1, by - 1, 3, 3);
+        ctx.fillRect(bx + bs - 2, by - 1, 3, 3);
+        ctx.fillRect(bx - 1, by + bs - 2, 3, 3);
+        ctx.fillRect(bx + bs - 2, by + bs - 2, 3, 3);
+        ctx.restore();
       }
 
       for (let i = 0; i < act.nodes.length; i++) {
         const node = act.nodes[i]!;
         const nx = Math.round(node.x - camX);
         const ny = Math.round(node.y - camY);
-        if (nx < -90 || ny < -90 || nx > this.viewW + 90 || ny > this.viewH + 90) continue;
+        if (nx < -110 || ny < -110 || nx > this.viewW + 110 || ny > this.viewH + 110) continue;
         const em = ELEMENT_META[node.element];
         const pulse = 0.65 + 0.35 * Math.sin(this.time * 6 + i);
+
+        if (act.kind === "hold_base") {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(nx, ny, node.radius, 0, Math.PI * 2);
+          ctx.fillStyle = node.active ? "rgba(68, 238, 136, 0.13)" : "rgba(94, 242, 255, 0.10)";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = node.active ? "#44ee88" : "#5ef2ff";
+          ctx.stroke();
+
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.lineDashOffset = -(this.time * 18);
+          ctx.beginPath();
+          ctx.arc(nx, ny, Math.round(node.radius - 6 + Math.sin(this.time * 4.5) * 2), 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = node.active ? "rgba(255, 224, 102, 0.78)" : "rgba(184, 243, 255, 0.50)";
+          ctx.stroke();
+          ctx.restore();
+
+          for (let k = 0; k < 4; k++) {
+            const ang = this.time * 0.9 + (k * Math.PI) / 2;
+            const px = Math.round(nx + Math.cos(ang) * node.radius);
+            const py = Math.round(ny + Math.sin(ang) * node.radius);
+            ctx.fillStyle = "#05040c";
+            ctx.fillRect(px - 2, py - 2, 4, 4);
+            ctx.fillStyle = node.active ? "#ffe066" : "#5ef2ff";
+            ctx.fillRect(px - 1, py - 1, 2, 2);
+          }
+
+          const bob = Math.round(Math.sin(this.time * 4) * 2);
+          const cy = ny - 3 + bob;
+          ctx.fillStyle = "#05040c";
+          ctx.beginPath();
+          ctx.moveTo(nx, cy - 10);
+          ctx.lineTo(nx + 8, cy);
+          ctx.lineTo(nx, cy + 10);
+          ctx.lineTo(nx - 8, cy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = node.active ? "#44ee88" : "#5ef2ff";
+          ctx.beginPath();
+          ctx.moveTo(nx, cy - 8);
+          ctx.lineTo(nx + 6, cy);
+          ctx.lineTo(nx, cy + 8);
+          ctx.lineTo(nx - 6, cy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(nx - 1, cy - 3, 2, 6);
+
+          const hpMax = Math.max(1, act.baseMaxHp ?? 1);
+          const hpRatio = Math.max(0, Math.min(1, (act.baseHp ?? 0) / hpMax));
+          ctx.fillStyle = "#05040c";
+          ctx.fillRect(nx - 17, ny + 11, 34, 6);
+          ctx.fillStyle = "#182038";
+          ctx.fillRect(nx - 16, ny + 12, 32, 4);
+          ctx.fillStyle = hpRatio > 0.5 ? "#44ee88" : hpRatio > 0.25 ? "#ffe066" : "#ff4466";
+          ctx.fillRect(nx - 16, ny + 12, Math.max(1, Math.round(32 * hpRatio)), 4);
+
+          drawOutlinedCanvasText(
+            ctx,
+            `LÕI ${Math.ceil(act.baseHp ?? 0)}/${act.baseMaxHp ?? 1}`,
+            nx,
+            ny - 15 + bob,
+            {
+              sizePx: 10,
+              minPx: 10,
+              weight: 800,
+              fillStyle: node.active ? "#ffe066" : "#ffffff",
+              strokeStyle: "#05040c",
+              lineWidth: 3,
+            }
+          );
+          ctx.restore();
+          continue;
+        }
+
+        if (act.kind === "pattern_puzzle") {
+          const isTarget = Boolean(act.targetPattern?.[i]);
+          const isLit = Boolean(node.active);
+          ctx.save();
+          if (isLit) {
+            ctx.fillStyle = isTarget ? "rgba(94, 242, 255, 0.30)" : "rgba(255, 92, 119, 0.28)";
+            ctx.fillRect(nx - 17, ny - 17, 34, 34);
+            ctx.fillStyle = isTarget ? "rgba(56, 232, 255, 0.58)" : "rgba(255, 102, 196, 0.48)";
+            ctx.fillRect(nx - 13, ny - 13, 26, 26);
+            ctx.strokeStyle = isTarget ? "#b8fbff" : "#ff7eb6";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(nx - 13, ny - 13, 26, 26);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(nx - 3, ny - 3, 6, 6);
+            ctx.fillStyle = "#c8fbff";
+            ctx.fillRect(nx - 5, ny - 1, 10, 2);
+            ctx.fillRect(nx - 1, ny - 5, 2, 10);
+          } else {
+            ctx.fillStyle = "rgba(18, 22, 46, 0.82)";
+            ctx.fillRect(nx - 13, ny - 13, 26, 26);
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.40)";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(nx - 13, ny - 13, 26, 26);
+          }
+
+          if (isTarget) {
+            const xL = nx - 16;
+            const xR = nx + 16;
+            const yT = ny - 16;
+            const yB = ny + 16;
+            ctx.fillStyle = "#05040c";
+            ctx.fillRect(xL - 1, yT - 1, 8, 4);
+            ctx.fillRect(xL - 1, yT - 1, 4, 8);
+            ctx.fillRect(xR - 7, yT - 1, 8, 4);
+            ctx.fillRect(xR - 3, yT - 1, 4, 8);
+            ctx.fillRect(xL - 1, yB - 3, 8, 4);
+            ctx.fillRect(xL - 1, yB - 7, 4, 8);
+            ctx.fillRect(xR - 7, yB - 3, 8, 4);
+            ctx.fillRect(xR - 3, yB - 7, 4, 8);
+
+            ctx.fillStyle = pulse > 0.82 ? "#fff4a8" : "#ffe066";
+            ctx.fillRect(xL, yT, 6, 2);
+            ctx.fillRect(xL, yT, 2, 6);
+            ctx.fillRect(xR - 6, yT, 6, 2);
+            ctx.fillRect(xR - 2, yT, 2, 6);
+            ctx.fillRect(xL, yB - 2, 6, 2);
+            ctx.fillRect(xL, yB - 6, 2, 6);
+            ctx.fillRect(xR - 6, yB - 2, 6, 2);
+            ctx.fillRect(xR - 2, yB - 6, 2, 6);
+          }
+
+          const nearTile = Math.hypot(this.player.x - node.x, this.player.y - node.y) <= 38;
+          const tileTag = nearTile
+            ? "[F]"
+            : isLit
+              ? isTarget
+                ? "✦"
+                : "✗"
+              : isTarget
+                ? "◎"
+                : "";
+          if (tileTag) {
+            drawOutlinedCanvasText(ctx, tileTag, nx, ny + 4, {
+              sizePx: 10,
+              minPx: 10,
+              weight: 800,
+              fillStyle: nearTile || isTarget ? "#ffe066" : "#ff88aa",
+              strokeStyle: "#05040c",
+              lineWidth: 2,
+            });
+          }
+          ctx.restore();
+          continue;
+        }
+
+        if (act.kind === "capture_flag" && i === 0) {
+          // Goal pedestal is drawn by the goalX/goalY block below
+          continue;
+        }
+
+        if (act.kind === "obby_gauntlet") {
+          const lineEndY = Math.round(act.originY - 54 - camY);
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = node.active ? "rgba(68, 238, 136, 0.72)" : "rgba(94, 242, 255, 0.30)";
+          ctx.lineWidth = node.active ? 1.5 : 1;
+          ctx.beginPath();
+          ctx.moveTo(nx, ny + node.radius);
+          ctx.lineTo(nx, lineEndY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Pulsing concentric elemental aura rings
+        const ringExpand = Math.round(node.radius + 2 + ((this.time * 10 + i * 2.5) % 6));
+        const ringAlpha = Math.max(0.14, 0.65 - ((ringExpand - node.radius) / 7) * 0.5);
+        ctx.save();
+        ctx.globalAlpha = ringAlpha;
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = node.active ? "#ffe066" : em.color;
+        ctx.beginPath();
+        ctx.arc(nx, ny, ringExpand, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = node.active ? 0.90 : 0.45 + pulse * 0.25;
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = node.active ? "#ffffff" : em.accent;
+        ctx.beginPath();
+        ctx.arc(nx, ny, Math.max(6, Math.round(node.radius - 5 + Math.sin(this.time * 5 + i) * 1.2)), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
         ctx.beginPath();
         ctx.arc(nx, ny, node.radius, 0, Math.PI * 2);
-        ctx.fillStyle = node.active ? `${em.color}44` : "rgba(16, 20, 42, 0.55)";
+        ctx.fillStyle = node.active ? `${em.color}58` : "rgba(14, 18, 40, 0.66)";
         ctx.fill();
         ctx.lineWidth = node.active ? 2.5 : 1.5;
         ctx.strokeStyle = node.active ? "#ffe066" : em.color;
         ctx.stroke();
 
-        if (act.kind === "pattern_puzzle" && act.targetPattern?.[i]) {
-          ctx.strokeStyle = `rgba(255, 224, 102, ${0.55 + pulse * 0.4})`;
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(nx - node.radius + 2, ny - node.radius + 2, node.radius * 2 - 4, node.radius * 2 - 4);
-        }
-
+        const nearNode =
+          act.kind === "logic_circuit" &&
+          Math.hypot(this.player.x - node.x, this.player.y - node.y) <= 50;
         const tag =
-          act.kind === "hold_base"
-            ? `LÕI ${Math.ceil(act.baseHp ?? 0)}/${act.baseMaxHp ?? 1}`
-            : node.active
-              ? "★ BẬT"
-              : em.shortLabel;
-        drawOutlinedCanvasText(ctx, tag, nx, ny - 2, {
-          sizePx: 8,
-          weight: 700,
-          fillStyle: node.active ? "#ffe066" : "#e2e8f0",
-          strokeStyle: "#05040c",
-          lineWidth: 2,
-        });
+          act.kind === "obby_gauntlet"
+            ? node.active
+              ? "★ NGẮT"
+              : "NGẮT TIA"
+            : act.kind === "capture_flag"
+              ? act.flagCarrierId
+                ? "ĐÃ LẤY"
+                : "KHO CỜ"
+              : act.kind === "logic_circuit"
+                ? nearNode
+                  ? `[F] ${node.active ? "TẮT" : "BẬT"}`
+                  : node.active
+                    ? "★ SÁNG"
+                    : "⚡ TẮT"
+                : node.active
+                  ? "★ BẬT"
+                  : em.shortLabel;
+        drawOutlinedCanvasText(
+          ctx,
+          tag,
+          nx,
+          act.kind === "capture_flag" ? ny + 13 : ny + 3,
+          {
+            sizePx: 10,
+            minPx: 10,
+            weight: 800,
+            fillStyle: node.active ? "#ffe066" : "#ffffff",
+            strokeStyle: "#05040c",
+            lineWidth: 3,
+          }
+        );
       }
 
       if (act.lasers) {
+        const sparkTick = Math.floor(this.time * 18);
         for (const bar of act.lasers) {
           const x1 = Math.round(bar.x1 - camX);
           const y1 = Math.round(bar.y1 - camY);
           const x2 = Math.round(bar.x2 - camX);
           const y2 = Math.round(bar.y2 - camY);
           if (bar.suppressed) {
-            ctx.strokeStyle = "rgba(112, 240, 180, 0.25)";
-            ctx.lineWidth = 1;
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.lineDashOffset = -(this.time * 16) % 8;
+            ctx.strokeStyle = "rgba(68, 238, 136, 0.52)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.restore();
+
+            for (const [px, py] of [
+              [x1, y1],
+              [x2, y2],
+            ] as const) {
+              ctx.fillStyle = "#081712";
+              ctx.fillRect(px - 3, py - 3, 7, 7);
+              ctx.fillStyle = "#44ee88";
+              ctx.fillRect(px - 1, py - 1, 3, 3);
+            }
           } else {
+            ctx.save();
+            ctx.strokeStyle = "rgba(255, 51, 102, 0.34)";
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
             ctx.strokeStyle = "#ff3366";
             ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            for (let endIdx = 0; endIdx < 2; endIdx++) {
+              const px = endIdx === 0 ? x1 : x2;
+              const py = endIdx === 0 ? y1 : y2;
+              ctx.fillStyle = "#080612";
+              ctx.fillRect(px - 3, py - 3, 7, 7);
+              ctx.fillStyle = "#ff3366";
+              ctx.fillRect(px - 2, py - 2, 5, 5);
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(px - 1, py - 1, 3, 3);
+
+              for (let sp = 0; sp < 3; sp++) {
+                const seed = sparkTick * 31 + bar.id * 17 + endIdx * 11 + sp * 7;
+                const jx = ((seed * 13) % 9) - 4;
+                const jy = ((seed * 29) % 7) - 3;
+                ctx.fillStyle = sp === 0 ? "#ffffff" : sp === 1 ? "#ffe066" : "#ff6688";
+                ctx.fillRect(px + jx, py + jy, sp === 0 ? 2 : 1, sp === 0 ? 2 : 1);
+              }
+            }
+            ctx.restore();
           }
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.stroke();
-          ctx.fillStyle = "#5ef2ff";
-          ctx.fillRect(x1 - 2, y1 - 2, 5, 5);
-          ctx.fillRect(x2 - 2, y2 - 2, 5, 5);
         }
       }
 
       if (act.goalX !== undefined && act.goalY !== undefined) {
         const gx = Math.round(act.goalX - camX);
         const gy = Math.round(act.goalY - camY);
+        const goalPulse = Math.round(14 + Math.sin(this.time * 5) * 2);
+        ctx.save();
+        ctx.fillStyle = "rgba(68, 238, 136, 0.16)";
+        ctx.beginPath();
+        ctx.arc(gx, gy, 21, 0, Math.PI * 2);
+        ctx.fill();
         ctx.strokeStyle = "#70f0b4";
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(gx, gy, 20, 0, Math.PI * 2);
         ctx.stroke();
-        drawOutlinedCanvasText(ctx, act.kind === "capture_flag" ? "🏰 BỆ CỜ ĐỘI" : "🏁 ĐÍCH OBBY", gx, gy - 24, {
-          sizePx: 8,
+        ctx.strokeStyle = "#ffe066";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(gx, gy, goalPulse, 0, Math.PI * 2);
+        ctx.stroke();
+        drawOutlinedCanvasText(ctx, act.kind === "capture_flag" ? "🏰 BỆ CỜ ĐỘI" : "🏁 ĐÍCH OBBY", gx, gy - 25, {
+          sizePx: 10,
+          minPx: 10,
           weight: 800,
           fillStyle: "#70f0b4",
           strokeStyle: "#05040c",
-          lineWidth: 2,
+          lineWidth: 3,
         });
+        ctx.restore();
       }
 
       if (act.kind === "capture_flag" && act.flagX !== undefined && act.flagY !== undefined) {
         const fx = Math.round(act.flagX - camX);
         const fy = Math.round(act.flagY - camY) - (act.flagCarrierId ? 24 : 4);
+        ctx.save();
+        if (!act.flagCarrierId) {
+          ctx.strokeStyle = "rgba(255, 224, 102, 0.75)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(fx, Math.round(act.flagY - camY), Math.round(13 + Math.sin(this.time * 6) * 2), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#05040c";
+        ctx.fillRect(fx - 2, fy - 16, 4, 18);
         ctx.fillStyle = "#ffe066";
-        ctx.fillRect(fx - 1, fy - 12, 2, 14);
-        ctx.fillStyle = "#ff4466";
-        ctx.fillRect(fx + 1, fy - 12, 9, 6);
+        ctx.fillRect(fx - 1, fy - 15, 2, 16);
+        ctx.fillStyle = "#5ef2ff";
+        ctx.fillRect(fx - 1, fy - 17, 3, 2);
+
+        for (let col = 0; col < 10; col++) {
+          const waveY = Math.round(Math.sin(this.time * 11 - col * 0.65) * 1.3);
+          const colH = col < 7 ? 7 : col < 9 ? 5 : 3;
+          const topY = fy - 14 + waveY + Math.floor((7 - colH) / 2);
+          ctx.fillStyle = "#05040c";
+          ctx.fillRect(fx + 1 + col, topY - 1, 1, colH + 2);
+          ctx.fillStyle = "#ff3366";
+          ctx.fillRect(fx + 1 + col, topY, 1, colH);
+          if (colH >= 5) {
+            ctx.fillStyle = col % 2 === 0 ? "#ffe066" : "#ff99cc";
+            ctx.fillRect(fx + 1 + col, topY + Math.floor(colH / 2), 1, 1);
+          }
+        }
         drawOutlinedCanvasText(
           ctx,
           act.flagCarrierName ? `🚩 ${act.flagCarrierName} ([F] Chuyền)` : "🚩 CỜ TINH THỂ",
           fx,
-          fy - 17,
+          fy - 21,
           {
-            sizePx: 8,
+            sizePx: 10,
+            minPx: 10,
             weight: 800,
             fillStyle: "#ffe066",
             strokeStyle: "#05040c",
-            lineWidth: 2,
+            lineWidth: 3,
           }
         );
+        ctx.restore();
+      }
+
+      // Floating Top-of-Arena Pixel Co-op Activity Header Banner
+      let bannerText = "";
+      let bannerAccent = "#5ef2ff";
+      let arenaCenterX = act.originX;
+      let arenaTopY = act.originY - 96;
+      if (act.kind === "elemental_pads") {
+        const ringR = 64 + Math.max(2, act.partySize) * 8;
+        arenaTopY = act.originY - ringR - 44;
+        bannerText =
+          act.progress >= act.targetProgress
+            ? "🔮 Ô NGUYÊN TỐ · MỞ PHONG ẤN!"
+            : `🔮 Ô NGUYÊN TỐ · ${act.progress}/${act.targetProgress}`;
+        bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#ff88f2";
+      } else if (act.kind === "logic_circuit") {
+        arenaTopY = act.originY - 118;
+        bannerText = `⚡ MẠCH CỔ NGỮ · ${act.progress}/${act.targetProgress}`;
+        bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#5ef2ff";
+      } else if (act.kind === "pattern_puzzle") {
+        arenaTopY = act.originY - 62;
+        bannerText = `🧩 MA TRẬN 3×3 · ${act.progress}/${act.targetProgress}`;
+        bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#ff66c4";
+      } else if (act.kind === "obby_gauntlet") {
+        arenaCenterX = act.goalX !== undefined ? (act.originX + act.goalX) * 0.5 : act.originX + 90;
+        arenaTopY = act.originY - 120;
+        bannerText =
+          act.progress > 0
+            ? `🏃 OBBY LASER · ${act.progress}/${act.targetProgress} ĐÍCH`
+            : "🏃 OBBY LASER · CHẠM ĐÍCH!";
+        bannerAccent = "#44ee88";
+      } else if (act.kind === "hold_base") {
+        arenaTopY = act.originY - 94;
+        bannerText = `🏰 GIỮ CĂN CỨ · ĐỢT ${act.wave ?? 1}/${act.maxWaves ?? 3} (${Math.round(act.progress)}%)`;
+        bannerAccent = "#5ef2ff";
+      } else {
+        arenaCenterX = act.goalX !== undefined ? (act.goalX + act.originX + 185) * 0.5 : act.originX + 45;
+        arenaTopY = act.originY - 48;
+        bannerText = `🚩 CƯỚP CỜ · ${act.progress}/${act.targetProgress}`;
+        bannerAccent = "#ffe066";
+      }
+
+      const arenaVisible =
+        Math.abs(arenaCenterX - (camX + this.viewW * 0.5)) <= this.viewW * 0.85 + 160 &&
+        Math.abs(act.originY - (camY + this.viewH * 0.5)) <= this.viewH * 0.9 + 140;
+      if (arenaVisible && bannerText) {
+        ctx.save();
+        ctx.font = `800 12px ${FONT_STACK_SANS}`;
+        const textW = Math.ceil(ctx.measureText(bannerText).width);
+        const boxW = Math.min(
+          Math.max(120, Math.round((textW + 18) / 2) * 2),
+          Math.max(120, this.viewW - 16)
+        );
+        const boxH = 18;
+        const rawX = Math.round(arenaCenterX - camX);
+        const rawY = Math.round(arenaTopY - camY);
+        const minX = Math.round(boxW / 2 + 8);
+        const maxX = Math.max(minX, Math.round(this.viewW - boxW / 2 - 8));
+        let bannerX = Math.max(minX, Math.min(maxX, rawX));
+        if (Math.hypot(this.player.x - arenaCenterX, this.player.y - act.originY) <= 320) {
+          const focusMin = Math.max(minX, Math.round(this.viewW * 0.5 - 48));
+          const focusMax = Math.min(maxX, Math.round(this.viewW * 0.5 + 48));
+          if (focusMin <= focusMax) {
+            bannerX = Math.max(focusMin, Math.min(focusMax, bannerX));
+          }
+        }
+        const bannerY = Math.max(22, Math.min(Math.max(22, this.viewH - 42), rawY));
+        const left = bannerX - Math.floor(boxW / 2);
+        const top = bannerY - Math.floor(boxH / 2);
+
+        ctx.fillStyle = "#05040c";
+        ctx.fillRect(left - 2, top - 2, boxW + 4, boxH + 4);
+        ctx.fillStyle = bannerAccent;
+        ctx.fillRect(left - 1, top - 1, boxW + 2, boxH + 2);
+        ctx.fillStyle = "#101228";
+        ctx.fillRect(left, top, boxW, boxH);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+        ctx.fillRect(left, top, boxW, 1);
+        ctx.fillStyle = "#ffe066";
+        ctx.fillRect(left, top, 2, 2);
+        ctx.fillRect(left + boxW - 2, top, 2, 2);
+        ctx.fillRect(left, top + boxH - 2, 2, 2);
+        ctx.fillRect(left + boxW - 2, top + boxH - 2, 2, 2);
+
+        drawOutlinedCanvasText(ctx, bannerText, bannerX, bannerY + 1, {
+          sizePx: 12,
+          weight: 800,
+          family: FONT_STACK_SANS,
+          fillStyle: "#ffffff",
+          strokeStyle: "#05040c",
+          lineWidth: 3,
+          baseline: "middle",
+        });
+        ctx.restore();
       }
       ctx.restore();
     }
