@@ -2535,8 +2535,7 @@ body.is-mobile-touch.mobile-menu-open #hud-layer .hud-sys-btn {
   }
 }
 
-/* Landscape & Portrait Mobile HUD Ergonomics: zero overlap for Rooms, Quests, and Touch Controls */
-body.is-mobile-touch #hud-layer .hud-bar-line:has(.st-bar),
+/* Landscape & Portrait Mobile HUD Ergonomics: keep Class Resource Bar visible & compact while zeroing overlap */
 body.is-mobile-touch #hud-layer #hud-stat-pts-btn,
 body.is-mobile-touch #hud-layer .quest-tracker {
   display: none !important;
@@ -2561,10 +2560,13 @@ body.is-mobile-touch #hud-layer .quest-tracker {
 }
 
 @media (max-width: 960px), (max-height: 540px) {
-  #hud-layer .hud-bar-line:has(.st-bar),
   #hud-layer #hud-stat-pts-btn,
   #hud-layer .quest-tracker {
     display: none !important;
+  }
+
+  #hud-layer .st-bar {
+    height: 12px;
   }
 
   #hud-layer .hud-top-left {
@@ -2981,4 +2983,27 @@ body.is-tutorial-dojo[data-tut-focus="portal"] #touch-btn-interact {
   border-color: #ffe066 !important;
   opacity: 1 !important;
   filter: none !important;
+}
+
+/* v4.5.1: 5-Class Resource Bar States & Low-Resource Action Slot Feedback */
+#hud-layer .st-bar.is-low-res {
+  border-color: #ff5570;
+  box-shadow: inset 0 0 0 1px #ff8a9b;
+}
+
+#hud-layer .st-bar.is-boosted-regen {
+  border-color: #3ef0ff;
+  box-shadow:
+    inset 0 0 0 1px rgba(141, 248, 255, 0.8),
+    0 0 6px rgba(62, 240, 255, 0.45);
+}
+
+#hud-layer .hud-skill-slot.is-low-res,
+#mobile-touch-layer .touch-arc-btn.is-low-res {
+  opacity: 0.58;
+  border-color: #ff5570;
+}
+
+#hud-layer .hud-slot-cost {
+  color: var(--res-color, #9ad8ff);
 }

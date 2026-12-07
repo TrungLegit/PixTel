@@ -1,4 +1,4 @@
-import { getClassDef } from "../data/classes";
+import { computeEffectiveResourceCost, getClassDef, getClassResource } from "../data/classes";
 import { ENEMIES } from "../data/enemies";
 import { rollBossHiddenDrops } from "../data/hiddenItems";
 import { ITEMS, RARITY_INFO, getItemTier } from "../data/items";
@@ -329,11 +329,33 @@ export class CombatSystem {
     hitPreset: string;
   }> = [];
 
+  private lastLowResourceCueAt = 0;
+  private _skillOverdriveSuppress = 0;
+
+  private _notifyInsufficientResource(ctx: CombatContext, needed: number, actionTag: string): void {
+    const now = Date.now();
+    if (now - this.lastLowResourceCueAt < 650) return;
+    this.lastLowResourceCueAt = now;
+    const res = getClassResource(ctx.player.classId);
+    ctx.vfx.spawnDamageText(
+      ctx.player.x,
+      ctx.player.y - 20,
+      `THIẾU ${res.name.toUpperCase()} (${Math.floor(ctx.player.stamina)}/${needed})`,
+      { color: res.color }
+    );
+    ctx.notify(
+      `Không đủ ${res.name} cho ${actionTag} (${Math.floor(ctx.player.stamina)}/${needed})!`,
+      "warn"
+    );
+  }
+
   public reset(): void {
     this._mineLiveFx.clear();
     this._finisherProjTokens.clear();
     this._comboShotTokens.clear();
     this._pendingShatterTicks.length = 0;
+    this.lastLowResourceCueAt = 0;
+    this._skillOverdriveSuppress = 0;
   }
 
   private _getCoopPartySize(ctx: CombatContext): number {
@@ -436,7 +458,7 @@ export class CombatSystem {
     return Math.max(1, Math.round(e.atk * weaken));
   }
 
-  /** Prism Knight Passive — Phản Chiếu Lăng Kính: +1 Quang Năng (max 5). */
+  /** Prism Knight Passive — Phản Chiếu Lăng Kính: +1 Quang Năng (max 5; hitting 5 refunds +15 Thể Lực). */
   private _gainKnightPrismStack(ctx: CombatContext, amount = 1) {
     const { player, vfx } = ctx;
     if (player.classId !== "prism_knight") return;
@@ -445,9 +467,10 @@ export class CombatSystem {
     player.knightPrismStacks = next;
     player.knightPrismTimer = 10.0;
     if (next === 5 && prev < 5) {
-      vfx.spawnDamageText(player.x, player.y - 20, "✦ QUANG NĂNG 5/5!", {
+      player.stamina = Math.min(player.maxStamina, player.stamina + 15);
+      vfx.spawnDamageText(player.x, player.y - 20, "✦ QUANG NĂNG 5/5! +15 TL", {
         crit: true,
-        color: "#5ef2ff",
+        color: "#f5b942",
       });
     }
   }
@@ -511,17 +534,20 @@ export class CombatSystem {
     }
   }
 
-  /** Chroma Mage Passive — Cộng Hưởng Sắc Độ: 2-element reaction explodes small AoE, -0.5s [E] CD & +10% Move Speed 1.5s. */
+  /** Chroma Mage Passive — Cộng Hưởng Sắc Độ: 2-element reaction explodes AoE, refunds +12 Ma Lực, +8 Overdrive, -0.5s [E] CD & +10% Move Speed 1.5s. */
   private _triggerMageResonancePassive(ctx: CombatContext, target: EnemyEntity) {
     const { player, spawner, vfx } = ctx;
     if (player.classId !== "chroma_mage") return;
+    const mageRes = getClassResource("chroma_mage");
+    player.stamina = Math.min(player.maxStamina, player.stamina + 12);
+    player.overdrive = Math.min(100, player.overdrive + mageRes.overdriveGain.special);
     player.skillCd = Math.max(0, player.skillCd - 0.5);
     player.speedBuffTime = Math.max(player.speedBuffTime, 1.5);
     player.speedBuffPct = Math.max(player.speedBuffPct, 0.1);
     const pulseDmg = Math.max(5, Math.round((player.atk + (player.mag ?? 0)) * 0.45));
     vfx.spawnPooled("arcane-burst", { x: target.x, y: target.y - 6, scale: 0.78 });
-    vfx.spawnDamageText(target.x, target.y - 22, "✦ CỘNG HƯỞNG (-0.5s E)", {
-      color: "#ff66d8",
+    vfx.spawnDamageText(target.x, target.y - 22, "✦ CỘNG HƯỞNG (+12 ML · -0.5s E)", {
+      color: "#3b9eff",
     });
     for (const en of [...spawner.enemies]) {
       if (en.hp <= 0) continue;
@@ -543,23 +569,33 @@ export class CombatSystem {
     }
   }
 
-  /** Bit Rogue N3 Execute: detonate all Dấu Ấn Hư Không stacks for % missing HP [Void] damage. */
+  /** Bit Rogue N3 Execute: detonate all Dấu Ấn Hư Không stacks for % missing HP [Void] damage, refunding +15 Nội Năng (and +10 Overdrive at 3 stacks). */
   private _detonateRogueVoidMarks(ctx: CombatContext, e: EnemyEntity) {
     const { player, vfx } = ctx;
     const stacks = e.voidMarkStacks ?? 0;
     if (stacks <= 0 || e.hp <= 0) return;
     e.voidMarkStacks = 0;
     e.voidMarkTimer = 0;
+    player.stamina = Math.min(player.maxStamina, player.stamina + 15);
+    if (stacks >= 3) {
+      const rogueRes = getClassResource("bit_rogue");
+      player.overdrive = Math.min(100, player.overdrive + rogueRes.overdriveGain.special);
+    }
     const missingHp = Math.max(0, e.maxHp - e.hp);
     const pctMissing = 0.045 * stacks;
     const minDmg = Math.max(6, Math.round(player.atk * 0.45 * stacks));
     const maxDmg = Math.max(minDmg, Math.round(player.atk * 1.45 * stacks));
     const rawExec = Math.max(minDmg, Math.min(maxDmg, Math.round(missingHp * pctMissing + player.atk * 0.35 * stacks)));
     vfx.spawnPooled("explode-void", { x: e.x, y: e.y - 6, scale: 0.96 });
-    vfx.spawnDamageText(e.x, e.y - 22, `✦ KÍCH NỔ x${stacks}!`, {
-      crit: true,
-      color: "#d56bff",
-    });
+    vfx.spawnDamageText(
+      e.x,
+      e.y - 22,
+      stacks >= 3 ? `✦ KÍCH NỔ x3! +15 NN · +10% Q` : `✦ KÍCH NỔ x${stacks}! +15 NN`,
+      {
+        crit: true,
+        color: "#d56bff",
+      }
+    );
     sfx.playExplosion();
     this.damageEnemy(ctx, e, rawExec, true, "explode-void", "void", 0, 0, 1.15, true, "heavy");
   }
@@ -574,7 +610,7 @@ export class CombatSystem {
     sfx.playBlock();
   }
 
-  /** Chroma Ranger Passive — Điểm Yếu Sắc Độ: 3 consecutive hits on same target pop %MaxHP [Wind] dmg & +15% ASPD (max 3 stacks). */
+  /** Chroma Ranger Passive — Điểm Yếu Sắc Độ: 3 consecutive hits pop %MaxHP [Wind] dmg, +12 Tập Trung, +8 Overdrive & +15% ASPD (max 3 stacks). */
   private _onRangerMarkHit(ctx: CombatContext, e: EnemyEntity) {
     const { player, spawner, vfx } = ctx;
     if (player.classId !== "chroma_ranger" || e.hp <= 0) return;
@@ -602,6 +638,9 @@ export class CombatSystem {
     // 3rd consecutive hit -> POP Điểm Yếu Sắc Độ!
     player.rangerMarkStacks = 0;
     e.rangerMarkStacks = 0;
+    const rangerRes = getClassResource("chroma_ranger");
+    player.stamina = Math.min(player.maxStamina, player.stamina + 12);
+    player.overdrive = Math.min(100, player.overdrive + rangerRes.overdriveGain.special);
     player.rangerPassiveAspdStacks = Math.min(3, (player.rangerPassiveAspdStacks ?? 0) + 1);
     player.rangerPassiveAspdTimer = 3.0;
 
@@ -615,7 +654,7 @@ export class CombatSystem {
     vfx.spawnDamageText(
       e.x,
       e.y - 22,
-      `✦ ĐIỂM YẾU! (+${(player.rangerPassiveAspdStacks ?? 1) * 15}% ASPD)`,
+      `✦ ĐIỂM YẾU! +12 TT · +${(player.rangerPassiveAspdStacks ?? 1) * 15}% ASPD`,
       { crit: true, color: "#38e89e" }
     );
     this.damageEnemy(ctx, e, procDmg, true, "crit-gold", "wind", 0, 0, 1.2, true, "heavy", undefined, 85, true);
@@ -1506,17 +1545,18 @@ export class CombatSystem {
         return;
       }
     }
-    const costFactor = Math.max(0.55, 1 + (player.staminaCostPct || 0) / 100);
-    const stamCost = Math.max(10, Math.round(26 * costFactor));
+    const res = getClassResource(player.classId);
+    const stamCost = computeEffectiveResourceCost(res.costs.charge, player.staminaCostPct);
 
-    if (player.stamina < stamCost - 4) {
+    if (player.stamina < stamCost) {
+      this._notifyInsufficientResource(ctx, stamCost, "Tụ Lực");
       this.performPrimaryAttack(ctx);
       return;
     }
 
     const netCost = justCharge ? Math.max(4, stamCost - 6) : stamCost;
     player.stamina = Math.max(0, player.stamina - netCost);
-    player.staminaRegenDelay = 0.9;
+    player.staminaRegenDelay = res.regenDelay;
     const nowTime = player.combatTime ?? 0;
     const chgSnap = this.getPlayerAttackSnapshot(ctx);
     const chgInterval = Math.max(0.28, chgSnap.effectiveAttackInterval * 1.15);
@@ -1932,6 +1972,9 @@ export class CombatSystem {
       getWeaponSkillForItem(wpn.defId);
     const wsId = ws?.id ?? "ws_shield_bash";
 
+    const cdef = getClassDef(player.classId);
+    const res = cdef.resource;
+
     // Active Recast [E2] executes immediately during the recast window while base skillCd ticks,
     // unless the player swapped to a different weapon skill or their cooldown was fully reset!
     if (player.skillRecastKind && (player.skillRecastTimer ?? 0) > 0) {
@@ -1941,7 +1984,21 @@ export class CombatSystem {
         (player.skillRecastKind === "rogue_shadow_return" && wsId === "ws_shadow_step");
       if (recastMatchesWeapon && player.skillCd > 0) {
         if ((player.skillRecastLockout ?? 0) > 0) return;
-        this._executeSkillRecastE(ctx);
+        const e2Cost = computeEffectiveResourceCost(res.costs.skillE2, player.staminaCostPct);
+        if (e2Cost > 0) {
+          if (player.stamina < e2Cost) {
+            this._notifyInsufficientResource(ctx, e2Cost, "[E2]");
+            return;
+          }
+          player.stamina = Math.max(0, player.stamina - e2Cost);
+          player.staminaRegenDelay = res.regenDelay;
+        }
+        this._skillOverdriveSuppress++;
+        try {
+          this._executeSkillRecastE(ctx);
+        } finally {
+          this._skillOverdriveSuppress--;
+        }
         return;
       }
       // Weapon changed or CD fully reset: clear stale recast state and proceed with fresh E1 cast
@@ -1952,7 +2009,17 @@ export class CombatSystem {
 
     if (player.skillCd > 0) return;
 
-    const cdef = getClassDef(player.classId);
+    const eCost = computeEffectiveResourceCost(ws?.staminaCost ?? res.costs.skillE, player.staminaCostPct);
+    if (eCost > 0 && player.stamina < eCost) {
+      this._notifyInsufficientResource(ctx, eCost, ws?.name ?? "[E]");
+      return;
+    }
+    if (eCost > 0) {
+      player.stamina = Math.max(0, player.stamina - eCost);
+      player.staminaRegenDelay = res.regenDelay;
+    }
+    player.overdrive = Math.min(100, player.overdrive + res.overdriveGain.skillE);
+
     const cdMult = Math.max(0.55, 1 + (player.skillCdPct || 0) / 100);
     const huntCdMult =
       player.classId === "chroma_ranger" && (player.chromaticHuntTime ?? 0) > 0 ? 0.6 : 1.0;
@@ -1971,7 +2038,12 @@ export class CombatSystem {
 
     // Execute Weapon-Specific Skill + Element-tinted 16-bit SFX!
     sfx.playWeaponSkill(wsId, skillElem);
-    this._executeWeaponSkill(ctx, wsId, ang, skillElem, wpPos);
+    this._skillOverdriveSuppress++;
+    try {
+      this._executeWeaponSkill(ctx, wsId, ang, skillElem, wpPos);
+    } finally {
+      this._skillOverdriveSuppress--;
+    }
 
     // Apply Exotic / Seasonal Skill-Altering Modifiers on [E]!
     if (this._consumeExoticMod(player, "mod_chain_lightning", 1.6)) {
@@ -3922,11 +3994,21 @@ export class CombatSystem {
     }
   }
 
-  /** Dash [Space] — strictly cooldown-gated (no stamina wheel/drain), with i-frames, Combo-Offset & Chroma Dodge window */
+  /** Dash [Space] — consumes Class Resource & sets regenDelay (no slow-walk exhaustion), with i-frames, Combo-Offset & Chroma Dodge window */
   performDash(ctx: CombatContext, moveX: number, moveY: number) {
     const { player, vfx } = ctx;
     if (player.dashCd > 0) return;
     const cdef = getClassDef(player.classId);
+    const res = cdef.resource;
+    const dashCost = computeEffectiveResourceCost(res.costs.dash, player.staminaCostPct);
+    if (dashCost > 0 && player.stamina < dashCost) {
+      this._notifyInsufficientResource(ctx, dashCost, "Lướt [SPACE]");
+      return;
+    }
+    if (dashCost > 0) {
+      player.stamina = Math.max(0, player.stamina - dashCost);
+      player.staminaRegenDelay = res.regenDelay;
+    }
     const huntDashMult = player.classId === "chroma_ranger" && (player.chromaticHuntTime ?? 0) > 0 ? 0.55 : 1.0;
     const cdMult = Math.max(0.65, 1 + (player.skillCdPct || 0) / 200);
     player.dashCd = Math.max(0.45, cdef.baseStats.dashCooldown * huntDashMult * cdMult);
@@ -4097,7 +4179,8 @@ export class CombatSystem {
       mult,
       elem ? ELEMENT_HIT_PRESET[elem] : "crit-gold",
       elem,
-      2.0
+      2.0,
+      "skill"
     );
   }
 
@@ -4179,7 +4262,7 @@ export class CombatSystem {
       overclockedTurrets: p.canOverclockTurret ? new Set<number>() : undefined,
       hitPreset: p.hitPreset,
       poiseMult: p.poiseMult,
-      hitStyle: p.hitStyle,
+      hitStyle: p.hitStyle ?? (this._skillOverdriveSuppress > 0 ? "skill" : undefined),
       boomerangTime: p.boomerangTime,
       returnToPlayer: p.returnToPlayer,
       isRogueShuriken: p.isRogueShuriken,
@@ -4615,7 +4698,10 @@ export class CombatSystem {
           color: crit ? "#ffe25a" : "#ffffff",
         });
       }
-      ctx.player.overdrive = Math.min(100, ctx.player.overdrive + (e.isBoss ? 5.0 : 6.0));
+      if (this._skillOverdriveSuppress === 0 && !fromPassive && (hitStyle === "light" || hitStyle === "heavy")) {
+        const lmbOd = getClassResource(ctx.player.classId).overdriveGain.lmb;
+        ctx.player.overdrive = Math.min(100, ctx.player.overdrive + lmbOd);
+      }
       const resolvedArmorPenPct = Math.min(85, Math.max(0, armorPenOverridePct ?? ctx.player.armorPenPct ?? 0));
       const resolvedPoiseBreakPct = Math.min(80, Math.max(0, ctx.player.poiseBreakPct ?? 0));
       ctx.onCoopClientHitEnemy?.({
@@ -4787,10 +4873,10 @@ export class CombatSystem {
       }
     }
 
-    if (!remoteAttacker) {
+    if (this._skillOverdriveSuppress === 0 && !remoteAttacker && !fromPassive && (hitStyle === "light" || hitStyle === "heavy")) {
+      const lmbOd = getClassResource(ctx.player.classId).overdriveGain.lmb;
       const odGain =
-        (e.isBoss ? 5.0 : 6.0) *
-        (e.isWorldBoss && ctx.colorSys.unlockedWaypoints.size >= 8 ? 1.5 : 1.0);
+        lmbOd * (e.isWorldBoss && ctx.colorSys.unlockedWaypoints.size >= 8 ? 1.5 : 1.0);
       ctx.player.overdrive = Math.min(100, ctx.player.overdrive + odGain);
     }
 
@@ -5772,11 +5858,15 @@ export class CombatSystem {
       const isJustParry = player.shieldTime >= 0.8;
       sfx.playBlock();
       this._gainKnightPrismStack(ctx, 1);
+      if (player.classId === "prism_knight") {
+        const blockOd = getClassResource("prism_knight").overdriveGain.special;
+        player.overdrive = Math.min(100, player.overdrive + blockOd);
+      }
       const ang = Math.atan2(srcY - player.y, srcX - player.x);
       vfx.spawnDamageText(
         player.x,
         player.y - 16,
-        isJustParry ? "JUST PARRY!" : "PARRY!",
+        isJustParry ? "JUST PARRY! +5% Q" : "PARRY! +5% Q",
         { crit: true, color: isJustParry ? "#ffe066" : "#5ef2ff" }
       );
       if (isJustParry) {
@@ -5798,9 +5888,19 @@ export class CombatSystem {
     const shieldScale = player.defBuffTime > 0 || player.aegisTime > 0 ? 1 - Math.min(0.6, player.defBuffPct || 0.35) : 1;
     const baseDmg = Math.max(1, Math.round(mitigated * shieldScale));
     const isFire = appliesBleach === false && rawAmount > 0 && false; // normal hit; fire hazards pass through burn/fire check
+    const prevShieldHp = player.shieldHp ?? 0;
     const dmg = this._fx(ctx).onTakeDamage(ctx, baseDmg, srcX, srcY, isFire, (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.2) => {
       this.damageEnemy(ctx, tgt, pdmg, c, preset, el, kx, ky, pm, true);
     });
+    if (
+      player.classId === "prism_knight" &&
+      (player.shieldHp ?? 0) < prevShieldHp &&
+      (player.shieldOverdriveIcd ?? 0) <= 0
+    ) {
+      const shieldOd = getClassResource("prism_knight").overdriveGain.special;
+      player.overdrive = Math.min(100, player.overdrive + shieldOd);
+      player.shieldOverdriveIcd = 0.4;
+    }
     player.hp = Math.max(0, player.hp - dmg);
     player.hitFlash = 0.22;
     player.invuln = 0.28;
@@ -5990,9 +6090,15 @@ export class CombatSystem {
         player.skillRecastAnchorY = undefined;
       }
     }
+    if ((player.turretOverdriveIcd ?? 0) > 0) {
+      player.turretOverdriveIcd = Math.max(0, (player.turretOverdriveIcd ?? 0) - dt);
+    }
+    if ((player.shieldOverdriveIcd ?? 0) > 0) {
+      player.shieldOverdriveIcd = Math.max(0, (player.shieldOverdriveIcd ?? 0) - dt);
+    }
     player.tinkerTurretHaste =
       player.classId === "pixel_tinker" &&
-      ctx.turrets.some((t) => t.hp > 0 && Math.hypot(t.x - player.x, t.y - player.y) <= 96);
+      ctx.turrets.some((t) => t.hp > 0 && Math.hypot(t.x - player.x, t.y - player.y) <= 128);
 
     if (player.speedBuffTime > 0) {
       player.speedBuffTime = Math.max(0, player.speedBuffTime - dt);
@@ -6184,6 +6290,12 @@ export class CombatSystem {
         const target = this._findNearestEnemy(spawner.enemies, t.x, t.y, 170);
         if (target) {
           t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+          // Pixel Tinker Overdrive source: Turret shot grants +2 Overdrive (0.5s ICD)
+          if (player.classId === "pixel_tinker" && (player.turretOverdriveIcd ?? 0) <= 0) {
+            const turretOd = getClassResource("pixel_tinker").overdriveGain.special;
+            player.overdrive = Math.min(100, player.overdrive + turretOd);
+            player.turretOverdriveIcd = 0.5;
+          }
           // Overclock grants exact +35% fire rate (0.45 / 1.35 = 0.333s)
           t.fireCd = t.overclockTime > 0 ? 0.45 / 1.35 : 0.45;
           const isSuper = (t.superModeTime ?? 0) > 0;
@@ -6471,7 +6583,7 @@ export class CombatSystem {
               p.vx / spd,
               p.vy / spd,
               (p.poiseMult ?? 1.0) * (hitWeakPoint ? 1.25 : 1.0),
-              false,
+              p.owner === "turret",
               hitStyle,
               undefined,
               p.armorPenPct,
@@ -6641,7 +6753,11 @@ export class CombatSystem {
           if (Math.abs(diff) <= 1.22) {
             sfx.playBlock();
             vfx.spawnPooled("hit-cyan", { x: p.x, y: p.y });
-            vfx.spawnDamageText(player.x, player.y - 18, "🛡 CHẶN ĐẠN!", {
+            if (player.classId === "prism_knight") {
+              const wallOd = getClassResource("prism_knight").overdriveGain.special;
+              player.overdrive = Math.min(100, player.overdrive + wallOd);
+            }
+            vfx.spawnDamageText(player.x, player.y - 18, "🛡 CHẶN ĐẠN! +5% Q", {
               crit: true,
               color: "#5ef2ff",
             });

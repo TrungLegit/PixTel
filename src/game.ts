@@ -1043,8 +1043,8 @@ export class PixTelOpenWorldGame {
       crit: cdef.baseStats.crit,
       critMult: cdef.baseStats.critMult,
       elementBonus: 0,
-      stamina: 100,
-      maxStamina: 100,
+      stamina: cdef.resource.max,
+      maxStamina: cdef.resource.max,
       staminaRegenDelay: 0,
       exhausted: false,
       sprinting: false,
@@ -6084,12 +6084,18 @@ export class PixTelOpenWorldGame {
         }
       }
       if (spec.staminaPct && spec.staminaPct > 0) {
+        const resMeta = getClassDef(this.player.classId).resource;
         this.player.stamina = this.player.maxStamina;
+        this.player.staminaRegenDelay = 0;
         this.player.exhausted = false;
         this.player.dashCd = 0;
         if (spec.group === "stamina") {
           const trim = spec.staminaPct >= 1.0 ? 2.0 : 1.0;
           this.player.skillCd = Math.max(0, this.player.skillCd - trim);
+          this.vfx.spawnDamageText(this.player.x, this.player.y - 16, `+100% ${resMeta.name.toUpperCase()}!`, {
+            color: resMeta.color,
+            crit: true,
+          });
         }
       }
       if (spec.speedPct && spec.durationSec) {
@@ -7007,7 +7013,9 @@ export class PixTelOpenWorldGame {
       }
       if (!Number.isFinite(this.player.maxHp) || this.player.maxHp < 1) this.player.maxHp = 100;
       if (!Number.isFinite(this.player.hp)) this.player.hp = Math.max(1, this.player.maxHp);
-      if (!Number.isFinite(this.player.maxStamina) || this.player.maxStamina < 1) this.player.maxStamina = 100;
+      if (!Number.isFinite(this.player.maxStamina) || this.player.maxStamina < 1) {
+        this.player.maxStamina = getClassDef(this.player.classId).resource.max;
+      }
       if (!Number.isFinite(this.player.stamina)) this.player.stamina = this.player.maxStamina;
     }
 
@@ -7764,15 +7772,35 @@ export class PixTelOpenWorldGame {
       }
     }
 
-    // Zero stamina drain & zero turtle-walk exhaustion: sprinting/moving is always crisp; Dash [Space] uses clean cooldown only!
+    // Class Resource Bar governance: Sprint drains class sprintPerSec; regen respects class regenDelay & regenPerSec (+40% for Pixel Tinker near own turret), never causing sluggish exhaustion!
+    const resCfg = getClassDef(p.classId).resource;
+    const resCostFactor = Math.max(0.55, 1 + (p.staminaCostPct || 0) / 100);
     p.exhausted = false;
     const wantSprint =
       (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || this.touchSprint) &&
       moving &&
       p.dashing <= 0;
-    p.sprinting = wantSprint;
-    if (p.stamina < p.maxStamina) {
-      p.stamina = Math.min(p.maxStamina, p.stamina + 48 * dt);
+    if (wantSprint && p.stamina > 0) {
+      p.sprinting = true;
+      const sprintDrain = resCfg.costs.sprintPerSec * resCostFactor * dt;
+      p.stamina = Math.max(0, p.stamina - sprintDrain);
+      p.staminaRegenDelay = Math.max(p.staminaRegenDelay, resCfg.regenDelay);
+      if (p.stamina <= 0) {
+        p.sprinting = false;
+      }
+    } else {
+      p.sprinting = false;
+      const prevDelay = Math.max(0, p.staminaRegenDelay);
+      p.staminaRegenDelay = Math.max(0, prevDelay - dt);
+      const regenDt = Math.max(0, dt - prevDelay);
+      if (regenDt > 0 && p.stamina < p.maxStamina) {
+        const tinkerNearTurret =
+          p.classId === "pixel_tinker" &&
+          (p.tinkerTurretHaste ||
+            this.turrets.some((t) => t.hp > 0 && Math.hypot(t.x - p.x, t.y - p.y) <= 128));
+        const regenMult = tinkerNearTurret ? 1.4 : 1.0;
+        p.stamina = Math.min(p.maxStamina, p.stamina + resCfg.regenPerSec * regenMult * regenDt);
+      }
     }
 
     for (let i = this.dashEchoes.length - 1; i >= 0; i--) {

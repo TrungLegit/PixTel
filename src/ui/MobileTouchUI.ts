@@ -1,6 +1,6 @@
 import { sfx } from "../audio/chiptuneSynth";
 import { bgm } from "../audio/bgmSequencer";
-import { getClassDef } from "../data/classes";
+import { computeEffectiveResourceCost, getClassDef } from "../data/classes";
 import { getWeaponSkillForItem } from "../data/weaponSkills";
 import type { PixTelOpenWorldGame } from "../game";
 import { renderPixelIcon } from "./pixelUiKit";
@@ -682,7 +682,11 @@ export class MobileTouchUI {
       }
     }
 
+    const res = cdef.resource;
+    const stVal = p.stamina ?? res.max;
+    const dashCost = computeEffectiveResourceCost(res.costs.dash, p.staminaCostPct);
     const dashOnCd = p.dashCd > 0;
+    const dashLowRes = !dashOnCd && dashCost > 0 && stVal < dashCost;
     if (this.prevDashCd && !dashOnCd) {
       this._triggerTouchFlash(this.dashBtn);
     }
@@ -690,11 +694,16 @@ export class MobileTouchUI {
     const dashMax = Math.max(0.4, cdef.baseStats.dashCooldown);
     const dashDeg = dashOnCd ? Math.min(360, (p.dashCd / dashMax) * 360) : 0;
     this.dashBtn.style.setProperty("--cd-deg", `${dashDeg.toFixed(1)}deg`);
-    this.dashSubEl.textContent = dashOnCd ? `${p.dashCd.toFixed(1)}s` : "";
+    this.dashSubEl.textContent = dashOnCd ? `${p.dashCd.toFixed(1)}s` : dashLowRes ? `${dashCost}` : "";
     this.dashBtn.classList.toggle("on-cd", dashOnCd);
+    this.dashBtn.classList.toggle("is-low-res", dashLowRes);
 
     const recastActive = Boolean(p.skillRecastKind && (p.skillRecastTimer ?? 0) > 0);
     const skillOnCd = !recastActive && p.skillCd > 0;
+    const eCost = computeEffectiveResourceCost(weaponSkill?.staminaCost ?? res.costs.skillE, p.staminaCostPct);
+    const e2Cost = computeEffectiveResourceCost(res.costs.skillE2, p.staminaCostPct);
+    const activeECost = recastActive ? e2Cost : eCost;
+    const skillLowRes = !skillOnCd && activeECost > 0 && stVal < activeECost;
     if (this.prevSkillCd && !skillOnCd) {
       this._triggerTouchFlash(this.skillBtn);
     }
@@ -708,9 +717,12 @@ export class MobileTouchUI {
       ? `E2 ${(p.skillRecastTimer ?? 0).toFixed(1)}s`
       : skillOnCd
         ? `${p.skillCd.toFixed(1)}s`
-        : "";
+        : skillLowRes
+          ? `${activeECost}`
+          : "";
     this.skillBtn.classList.toggle("recast-ready", recastActive);
     this.skillBtn.classList.toggle("on-cd", skillOnCd);
+    this.skillBtn.classList.toggle("is-low-res", skillLowRes);
 
     const ultPct = Math.floor(p.overdrive);
     const ultReady = ultPct >= 100;

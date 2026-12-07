@@ -341,6 +341,8 @@ export class TutorialModalUI {
             <span>DEF: <b>${cls.baseStats.def}</b> <small>(+${cls.statGrowth.def}/cấp)</small></span>
             <span>SPD: <b>${cls.baseStats.spd}</b></span>
             <span>CRIT: <b>${cls.baseStats.crit}%</b> <small>(+${cls.statGrowth.crit}%/cấp · ×${cls.baseStats.critMult})</small></span>
+            <span style="color:${cls.resource.color}">${cls.resource.name}: <b>${cls.resource.max}</b> <small>(+${cls.resource.regenPerSec}/s · Dash ${cls.resource.costs.dash} · E ${cls.resource.costs.skillE})</small></span>
+            <span style="color:#ffe066">Nộ [Q]: <b>LMB +${cls.resource.overdriveGain.lmb}% · E +${cls.resource.overdriveGain.skillE}% · ${cls.resource.overdriveGain.specialDesc}%</b></span>
             <span style="color:#ffe066">Hệ tự nhiên: <b>${tip.elements}</b></span>
           </div>
           <div class="tut-skill-grid">

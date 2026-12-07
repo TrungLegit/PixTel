@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-07T14:43:13.031434+00:00*
+*Generated: 2026-12-07T15:51:38.567615+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
@@ -7,28 +7,28 @@
 ## Main Modules
 - **src/** (303 files)
 - **public/** (47 files)
-- **tests/** (44 files)
+- **tests/** (45 files)
 - **.agents/** (38 files)
 - **docs/** (33 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 143 links): Wired targeted Q casting, E2 recast FX, party_support reception, world-space visuals, and v4.4.8 live hero model signature cues directly to real v4.5.0 passive fields.
-- `file:tests/featureTests.ts` (file, 104 links): Registered Suite 55 runClassReworkTests alongside v4.4.4-v4.4.8 suites (143 total suites).
+- `file:src/game.ts` (file, 144 links): Implemented class-specific resource max, sprint drain, regenDelay, Tinker +40% near-turret regen, and localized potion refill text with zero exhaustion.
+- `file:tests/featureTests.ts` (file, 105 links): Updated legacy stamina assertions for v4.5.1 class resources and registered Suite 56 (144 total suites).
 - `file:src/vfx/vfxManager.ts` (file, 99 links): Tightened crit-gold, death-poof, and collect-burst-legendary VFX scales to eliminate visual clutter.
 - `file:src/data/types.ts` (file, 76 links): Core item/equipment type definitions extended with optional innateElement: CanonicalElement on ItemDef.
-- `file:src/systems/combat.ts` (file, 65 links): Implemented all 5 reworked class passives and 20 MOBA x MMORPG skills including E2 recast with weapon-swap guard, Shield Wall, Gravity Well, Shadow Anchor, Super Turrets, Weaken, and party_support.
-- `file:DEV_LOG.md` (file, 64 links): Recorded PIXTEL v4.5.0 snapshot and newest-first changelog entry above v4.4.8..v4.4.4.
+- `file:src/systems/combat.ts` (file, 67 links): Wired per-class resource costs, passive resource refunds, low-resource feedback, per-class Overdrive [Q] sources, firePrismBeam skill hitStyle, and _skillOverdriveSuppress anti-double-grant.
+- `file:DEV_LOG.md` (file, 65 links): Recorded PIXTEL v4.5.1 snapshot and newest-first changelog entry above v4.5.0.
 - `file:src/main.ts` (file, 51 links): Switched pause-to-title and external-logout transitions to play epic login title BGM instead of stopping music.
-- `file:src/ui/HUD.ts` (file, 48 links): Added E2 Recast glowing countdown state on desktop [E] skill slot and updated class/passive/statGrowth tooltips.
+- `file:src/ui/HUD.ts` (file, 49 links): Themed #hud-st-fill per class (gradient/tag/tooltip/low-res/boosted-regen), added [E]/[E2]/[SPACE] resource cost badges, and updated LMB/E/Q/Dash tooltips.
 - `file:src/data/items.ts` (file, 44 links): v4.4.4: Added 4 core forging materials to Mira's MERCHANT_STOCK alongside v4.4.3 Elemental Arsenal items.
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 
 ## Recent Decisions
+- **PIXTEL v4.5.1 5-Class Custom Resource System & Per-Class Overdrive [Q]** (`decision:20261207155127-pixtel-v451-5class-custom`): Implemented distinct per-class resource bars (Thể Lực TL 120, Ma Lực ML 140, Nội Năng NN 100, Điện Năng ĐN 120, Tập Trung TT 110) governing Sprint/Dash/Charge/E/E2 with class regenDelay, passive refunds, Tinker +40% near-turret regen, and zero turtle-walk exhaustion; plus per-cla
 - **PIXTEL v4.5.0 MMORPG Power Budget, Per-Level statGrowth & MOBA x MMORPG 5-Class Rework** (`decision:20261207144259-pixtel-v450-mmorpg-power`): Rebalanced all 5 classes baseStats and uiBars to MMORPG Power Budget, added per-level statGrowth in recalculatePlayerStats, added sub-frame FPS remainder carryover in scheduleNextAttackTime, reworked all 5 class Passives + 20 MOBA x MMORPG skills (Recast E2, Shield Wall, Gravity 
 - **PIXTEL v4.4.8 — Hero Model Perf (Cached Dash Tints, Lazy-Bake LRU, 7x7 Accessory Bake, Merged Lighter) & 5-Class Distinct Silhouettes** (`decision:20261207142904-pixtel-v448-hero`): Eliminated 2x per-frame silCv source-in re-tinting on dash via per-frame cached getTintedCanvas(); converted whiteCanvas/bleachedCanvas (pixelfxHeroModels) and left/white/bleached (heroSprites) to lazy-bake with true LRU caps (420/320); pre-baked 7x7 accessory sprites and merged 
 - **PIXTEL v4.4.6 — Crisp 2x 60FPS Intro & Loading, Clean Kill/Skill VFX & Interactive Action-Gated Sân Tập Khởi Nguyên** (`decision:20261207135815-pixtel-v446-crisp`): Upgraded GBA Intro (960x540, baked Bayer skies, cached CanvasPattern wipe, prewarmed 5 heroes) and Loading Screen (2x backing buffer, offscreen scene/aura bakes, cached DOM rects, 60fps rAF progress bar); removed distracting yellow rings from crit-hit/poof/collect-burst and non-b
 - **v4.4.5 Streamlined Pixel-Icon Forge, Expanded Layout & Zero-Obstruction Mobile HUD** (`decision:20261207134638-v445-streamlined-pixelicon-forge`): Replaced Forge text walls with a 0.85s 3-strike pixel hammer/anvil stage drawing real item icons and a live probability/pity meter; expanded desktop .modal-xl to 1160px; removed redundant PC combat slots from mobile bottom bar and lifted Portrait boss bar to top:82px; replaced mo
-- **v4.4.4 Clean Monster-Kill Loot & Gold Economy Utility** (`decision:20261207131248-v444-clean-monsterkill-loot`): Separated statistically pure roll tables from combat-layer drop curation (curateMonsterKillDrops: max 2/3/5 items, off-class remap or overflow->Gold) while keeping all 220 items obtainable, boosting monster Gold +35-45%, and adding clear Gold sinks (Mira forging mats, 5-min Gold 
 
 ## Stale Files (Need Re-reading)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)

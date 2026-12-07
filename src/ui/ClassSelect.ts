@@ -1145,10 +1145,10 @@ export class ClassSelectUI {
         const el = document.getElementById(id);
         if (el) el.style.width = `${Math.max(8, Math.min(100, Math.round((val / max) * 100)))}%`;
       };
-      setBar("create-stat-bar-hp", cur.hp, 130);
-      setBar("create-stat-bar-st", cur.st, 110);
-      setBar("create-stat-bar-atk", cur.atk, 15);
-      setBar("create-stat-bar-spd", cur.spd, 120);
+      setBar("create-stat-bar-hp", cur.hp, 170);
+      setBar("create-stat-bar-st", cur.st, 140);
+      setBar("create-stat-bar-atk", cur.atk, 16);
+      setBar("create-stat-bar-spd", cur.spd, 125);
     };
 
     if (this.statAnimRaf) {
@@ -1574,10 +1574,20 @@ export class ClassSelectUI {
 
     this._animateStatsTo({
       hp: cls.baseStats.hp,
-      st: 100,
+      st: cls.resource.max,
       atk: cls.baseStats.atk,
       spd: cls.baseStats.spd,
     });
+    const elStVal = document.getElementById("create-stat-st");
+    if (elStVal) {
+      elStVal.style.color = cls.resource.color;
+      const stLbl = elStVal.previousElementSibling;
+      if (stLbl) stLbl.textContent = cls.resource.name;
+    }
+    const elStBar = document.getElementById("create-stat-bar-st");
+    if (elStBar) {
+      elStBar.style.background = cls.resource.barGradient;
+    }
 
     const elName = document.getElementById("create-cls-name");
     const elVn = document.getElementById("create-cls-vn");
@@ -1853,6 +1863,9 @@ export class ClassSelectUI {
           ${bars("SPD", cls.uiBars.spd)}
           <div class="class-growth-note" style="font-size:12px;color:#9aa4c2;margin-top:3px">
             Tăng/cấp: +${cls.statGrowth.hp} HP · +${cls.statGrowth.atk} ATK · +${cls.statGrowth.def} DEF · +${cls.statGrowth.crit}% Crit
+          </div>
+          <div class="class-resource-note" style="font-size:12px;color:${cls.resource.color};margin-top:2px">
+            ${escapeHtml(cls.resource.name)} ${cls.resource.max} (+${cls.resource.regenPerSec}/s) · Nộ Q: ${escapeHtml(cls.resource.overdriveGain.specialDesc)}
           </div>
         </div>
         <div class="class-skills">

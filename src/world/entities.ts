@@ -174,6 +174,8 @@ export interface PlayerEntity {
   skillRecastAngle?: number;
   skillRecastAnchorX?: number;
   skillRecastAnchorY?: number;
+  turretOverdriveIcd?: number; // Pixel Tinker turret shot +2 Overdrive ICD (0.5s)
+  shieldOverdriveIcd?: number; // Prism Knight shield absorption +5 Overdrive ICD (0.4s)
 }
 
 export type EnemyFacingDir = "down" | "up" | "left" | "right";

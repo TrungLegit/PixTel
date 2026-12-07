@@ -272,6 +272,28 @@ export interface WikiClassEntry {
     def: number;
     crit: number;
   };
+  resource?: {
+    name: string;
+    shortTag: string;
+    color: string;
+    max: number;
+    regenPerSec: number;
+    regenDelay: number;
+    costs: {
+      dash: number;
+      sprintPerSec: number;
+      charge: number;
+      skillE: number;
+      skillE2: number;
+    };
+    passiveRefundDesc: string;
+    overdriveGain: {
+      lmb: number;
+      skillE: number;
+      special: number;
+      specialDesc: string;
+    };
+  };
   uiBars: { hp: number; atk: number; spd: number };
   passive?: { name: string; desc: string };
   skills: {
@@ -1524,6 +1546,16 @@ export function renderClassesPageHtml(catalog: WikiCatalogData, opts: CatalogRen
           <span>SPD ${formatNumber(cls.baseStats.spd)}</span>
           <span>CRIT ${formatNumber(cls.baseStats.crit)}%${cls.statGrowth ? ` (+${cls.statGrowth.crit}%/cấp)` : ""} (×${formatNumber(cls.baseStats.critMult)})</span>
           <span>Đánh ${formatNumber(cls.baseStats.atkCooldown)}s · [E] ${formatNumber(cls.baseStats.skillCooldown)}s · Dash ${formatNumber(cls.baseStats.dashCooldown)}s</span>
+          ${
+            cls.resource
+              ? `<span style="border-color:${safeHexColor(cls.resource.color)};color:${safeHexColor(cls.resource.color)}">${escapeHtml(cls.resource.name)} (${escapeHtml(cls.resource.shortTag)}) ${formatNumber(cls.resource.max)} · +${formatNumber(cls.resource.regenPerSec)}/s (trễ ${formatNumber(cls.resource.regenDelay)}s) · Dash ${formatNumber(cls.resource.costs.dash)} · Tụ ${formatNumber(cls.resource.costs.charge)} · [E] ${formatNumber(cls.resource.costs.skillE)}${cls.resource.costs.skillE2 > 0 ? ` · [E2] ${formatNumber(cls.resource.costs.skillE2)}` : ""}</span>`
+              : ""
+          }
+          ${
+            cls.resource
+              ? `<span>Nộ [Q]: LMB +${formatNumber(cls.resource.overdriveGain.lmb)}% · [E] +${formatNumber(cls.resource.overdriveGain.skillE)}% · ${escapeHtml(cls.resource.overdriveGain.specialDesc)}%</span>`
+              : ""
+          }
         </div>
         <p><strong>Vũ khí khởi đầu:</strong> ${renderRouteLink(
           `item/${cls.starterWeaponId}`,

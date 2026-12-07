@@ -7,6 +7,31 @@ export interface ClassStatGrowth {
   crit: number; // +Crit% per level
 }
 
+export interface ClassResourceProfile {
+  name: string;
+  shortTag: string;
+  color: string;
+  barGradient: string;
+  barShadow: string;
+  max: number;
+  regenPerSec: number;
+  regenDelay: number;
+  costs: {
+    dash: number;
+    sprintPerSec: number;
+    charge: number;
+    skillE: number;
+    skillE2: number;
+  };
+  passiveRefundDesc: string;
+  overdriveGain: {
+    lmb: number;
+    skillE: number;
+    special: number;
+    specialDesc: string;
+  };
+}
+
 export interface ClassDef {
   id: ClassId;
   name: string;
@@ -32,6 +57,7 @@ export interface ClassDef {
     dashCooldown: number;
   };
   statGrowth: ClassStatGrowth;
+  resource: ClassResourceProfile;
   uiBars: { hp: number; atk: number; spd: number };
   passive: { name: string; desc: string };
   skills: {
@@ -70,10 +96,34 @@ export const CLASSES: ClassDef[] = [
       def: 1.4,
       crit: 0.2,
     },
+    resource: {
+      name: "Thể Lực",
+      shortTag: "TL",
+      color: "#f5b942",
+      barGradient: "linear-gradient(180deg, #ffe27a 0%, #e59d24 55%, #a86410 100%)",
+      barShadow: "inset 0 1px 0 rgba(255, 245, 200, 0.55)",
+      max: 120,
+      regenPerSec: 18,
+      regenDelay: 0.9,
+      costs: {
+        dash: 20,
+        sprintPerSec: 12,
+        charge: 22,
+        skillE: 18,
+        skillE2: 10,
+      },
+      passiveRefundDesc: "Đủ 5 tầng Quang Năng hồi +15 Thể Lực",
+      overdriveGain: {
+        lmb: 4,
+        skillE: 10,
+        special: 5,
+        specialDesc: "Đỡ đòn/Khiên +5",
+      },
+    },
     uiBars: { hp: 5, atk: 3, spd: 2 },
     passive: {
       name: "Phản Chiếu Lăng Kính",
-      desc: "Đỡ đòn hoặc đánh trúng địch tích 1 tầng Quang Năng (tối đa 5). Đủ 5 tầng, đòn đánh kế kích nổ sóng [Prism] quanh người, phá 20% Giáp Trắng và tạo lá chắn 8% Máu tối đa cho bản thân cùng đồng đội lân cận.",
+      desc: "Đỡ đòn hoặc đánh trúng địch tích 1 tầng Quang Năng (tối đa 5). Đủ 5 tầng hồi ngay +15 Thể Lực, đòn đánh kế kích nổ sóng [Prism] quanh người, phá 20% Giáp Trắng và tạo lá chắn 8% Máu tối đa cho bản thân cùng đồng đội lân cận.",
     },
     skills: {
       lmb: {
@@ -125,10 +175,34 @@ export const CLASSES: ClassDef[] = [
       def: 0.5,
       crit: 0.4,
     },
+    resource: {
+      name: "Ma Lực",
+      shortTag: "ML",
+      color: "#3b9eff",
+      barGradient: "linear-gradient(180deg, #74ccff 0%, #2682f2 55%, #1449a8 100%)",
+      barShadow: "inset 0 1px 0 rgba(215, 244, 255, 0.52)",
+      max: 140,
+      regenPerSec: 14,
+      regenDelay: 1.0,
+      costs: {
+        dash: 22,
+        sprintPerSec: 14,
+        charge: 24,
+        skillE: 30,
+        skillE2: 0,
+      },
+      passiveRefundDesc: "Nổ Phản Ứng Sắc Độ hồi +12 Ma Lực",
+      overdriveGain: {
+        lmb: 3,
+        skillE: 12,
+        special: 8,
+        specialDesc: "Nổ Phản Ứng +8",
+      },
+    },
     uiBars: { hp: 2, atk: 5, spd: 3 },
     passive: {
       name: "Cộng Hưởng Sắc Độ",
-      desc: "Gắn 2 nguyên tố khác nhau lên cùng mục tiêu kích nổ Phản Ứng Sắc Độ gây sát thương phép diện nhỏ, giảm 0.5s hồi chiêu E và tăng +10% Tốc Chạy trong 1.5s để thả diều.",
+      desc: "Gắn 2 nguyên tố khác nhau lên cùng mục tiêu kích nổ Phản Ứng Sắc Độ gây sát thương phép diện nhỏ, hồi +12 Ma Lực, +8% Nộ [Q], giảm 0.5s hồi chiêu E và tăng +10% Tốc Chạy trong 1.5s.",
     },
     skills: {
       lmb: {
@@ -180,10 +254,34 @@ export const CLASSES: ClassDef[] = [
       def: 0.5,
       crit: 0.8,
     },
+    resource: {
+      name: "Nội Năng",
+      shortTag: "NN",
+      color: "#d56bff",
+      barGradient: "linear-gradient(180deg, #ef9bff 0%, #b742f5 55%, #6e1ca8 100%)",
+      barShadow: "inset 0 1px 0 rgba(250, 224, 255, 0.52)",
+      max: 100,
+      regenPerSec: 28,
+      regenDelay: 0.5,
+      costs: {
+        dash: 15,
+        sprintPerSec: 10,
+        charge: 20,
+        skillE: 25,
+        skillE2: 0,
+      },
+      passiveRefundDesc: "Nổ Dấu Ấn Hư Không hồi +15 Nội Năng",
+      overdriveGain: {
+        lmb: 3,
+        skillE: 8,
+        special: 10,
+        specialDesc: "Nổ 3 Ấn +10",
+      },
+    },
     uiBars: { hp: 1, atk: 5, spd: 5 },
     passive: {
       name: "Đột Kích Điểm Ảnh",
-      desc: "Đánh từ sau lưng hoặc đòn đầu tiên trong 1.5s sau khi Dash / dùng E nhận +30% Sát Thương Chí Mạng và khắc 1 tầng Dấu Ấn Hư Không [Void] (tối đa 3 tầng).",
+      desc: "Đánh từ sau lưng hoặc đòn đầu tiên trong 1.5s sau khi Dash / dùng E nhận +30% Sát Thương Chí Mạng và khắc 1 tầng Dấu Ấn Hư Không [Void] (tối đa 3 tầng). Kích nổ Dấu Ấn hồi +15 Nội Năng (đủ 3 ấn cộng thêm +10% Nộ [Q]).",
     },
     skills: {
       lmb: {
@@ -196,7 +294,7 @@ export const CLASSES: ClassDef[] = [
       },
       skill: {
         name: "Ảnh Kích Đột Nhập (E · Tái kích hoạt)",
-        desc: "Lướt xuyên hướng ngắm gây sát thương [Void], để lại Bóng Điểm Ảnh tại điểm xuất phát trong 3s và gắn Ấn Nổ Trễ. Nhấn E lần 2: Biến ngược về vị trí Bóng; hạ mục tiêu mang ấn giảm 50% hồi chiêu E.",
+        desc: "Lướt xuyên hướng ngắm gây sát thương [Void], để lại Bóng Điểm Ảnh tại điểm xuất phát trong 3s và gắn Ấn Nổ Trễ. Nhấn E lần 2 (0 Nội Năng): Biến ngược về vị trí Bóng; hạ mục tiêu mang ấn giảm 50% hồi chiêu E.",
       },
       ult: {
         name: "Vũ Điệu Phân Thân (Q)",
@@ -235,10 +333,34 @@ export const CLASSES: ClassDef[] = [
       def: 0.9,
       crit: 0.3,
     },
+    resource: {
+      name: "Điện Năng",
+      shortTag: "ĐN",
+      color: "#3ef0ff",
+      barGradient: "linear-gradient(180deg, #8df8ff 0%, #1ec9e8 55%, #0c7e9c 100%)",
+      barShadow: "inset 0 1px 0 rgba(224, 253, 255, 0.55)",
+      max: 120,
+      regenPerSec: 16,
+      regenDelay: 0.85,
+      costs: {
+        dash: 20,
+        sprintPerSec: 12,
+        charge: 25,
+        skillE: 32,
+        skillE2: 0,
+      },
+      passiveRefundDesc: "Đứng gần Pháo Tháp tăng +40% tốc hồi Điện Năng",
+      overdriveGain: {
+        lmb: 3,
+        skillE: 10,
+        special: 2,
+        specialDesc: "Trụ bắn +2 (CD 0.5s)",
+      },
+    },
     uiBars: { hp: 4, atk: 3, spd: 3 },
     passive: {
       name: "Mạch Quá Tải",
-      desc: "Duy trì tối đa 2 Pháo Tháp cùng lúc. Đòn đánh hoặc chiêu trúng Pháo Tháp của mình hồi 15% máu cho trụ và kích Quá Tải (+35% tốc bắn trong 3s); đứng gần trụ nhận +10% Tốc Chạy.",
+      desc: "Duy trì tối đa 2 Pháo Tháp cùng lúc. Đòn đánh hoặc chiêu trúng Pháo Tháp của mình hồi 15% máu cho trụ và kích Quá Tải (+35% tốc bắn trong 3s); đứng trong vùng kiểm soát của trụ tăng +10% Tốc Chạy và +40% tốc hồi Điện Năng.",
     },
     skills: {
       lmb: {
@@ -294,10 +416,34 @@ export const CLASSES: ClassDef[] = [
       def: 0.5,
       crit: 0.7,
     },
+    resource: {
+      name: "Tập Trung",
+      shortTag: "TT",
+      color: "#38e89e",
+      barGradient: "linear-gradient(180deg, #7bffc4 0%, #22c780 55%, #0f7e50 100%)",
+      barShadow: "inset 0 1px 0 rgba(215, 255, 236, 0.52)",
+      max: 110,
+      regenPerSec: 20,
+      regenDelay: 0.7,
+      costs: {
+        dash: 16,
+        sprintPerSec: 11,
+        charge: 22,
+        skillE: 20,
+        skillE2: 0,
+      },
+      passiveRefundDesc: "Nổ 3 tầng Điểm Yếu hồi +12 Tập Trung",
+      overdriveGain: {
+        lmb: 3.5,
+        skillE: 10,
+        special: 8,
+        specialDesc: "Nổ Điểm Yếu +8",
+      },
+    },
     uiBars: { hp: 2, atk: 5, spd: 4 },
     passive: {
       name: "Điểm Yếu Sắc Độ",
-      desc: "Đánh trúng cùng một mục tiêu 3 lần liên tiếp kích nổ Điểm Yếu, gây thêm sát thương [Wind] theo % Máu tối đa của địch và tăng +15% Tốc Đánh trong 3s (cộng dồn tối đa 3 lần).",
+      desc: "Đánh trúng cùng một mục tiêu 3 lần liên tiếp kích nổ Điểm Yếu, gây thêm sát thương [Wind] theo % Máu tối đa, hồi +12 Tập Trung, +8% Nộ [Q] và tăng +15% Tốc Đánh trong 3s (tối đa 3 tầng).",
     },
     skills: {
       lmb: {
@@ -323,4 +469,14 @@ export const CLASSES: ClassDef[] = [
 
 export function getClassDef(id: ClassId): ClassDef {
   return CLASSES.find((c) => c.id === id) ?? CLASSES[0];
+}
+
+export function getClassResource(id: ClassId): ClassResourceProfile {
+  return getClassDef(id).resource;
+}
+
+export function computeEffectiveResourceCost(baseCost: number, staminaCostPct = 0): number {
+  if (!Number.isFinite(baseCost) || baseCost <= 0) return 0;
+  const costFactor = Math.max(0.55, 1 + (staminaCostPct || 0) / 100);
+  return Math.max(1, Math.round(baseCost * costFactor));
 }

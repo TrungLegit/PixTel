@@ -1,4 +1,4 @@
-import { getClassDef } from "../data/classes";
+import { computeEffectiveResourceCost, getClassDef } from "../data/classes";
 import { ENEMIES } from "../data/enemies";
 import { GACHA_BANNERS } from "../data/gacha";
 import { CONSUMABLE_GROUP_LABELS, ITEMS, getTierBadge } from "../data/items";
@@ -152,6 +152,9 @@ export class HudUI {
   private chatGearBadge: HTMLElement | null = null;
   private goldGuideOpen = false;
   private goldGuideEl: HTMLElement | null = null;
+  private stTagEl: HTMLElement | null = null;
+  private stBarWrapEl: HTMLElement | null = null;
+  private lastResourceClassRendered: ClassId | "" = "";
   onToggleTouch?: () => void;
 
   constructor(game: PixTelOpenWorldGame) {
@@ -469,7 +472,9 @@ export class HudUI {
       tag.setAttribute("aria-label", m.label);
       tag.title = m.label;
       tag.classList.add("hud-bar-ico", m.cls);
+      if (idx === 1) this.stTagEl = tag;
     });
+    this.stBarWrapEl = document.getElementById("hud-st-fill")?.parentElement ?? null;
 
     // 2. Inject Delayed Damage Trail elements inside Hero & Boss HP bars
     const hpBarWrap = document.getElementById("hud-hp-fill")?.parentElement;
@@ -992,13 +997,45 @@ export class HudUI {
     this.heroPlateEl?.classList.toggle("is-low-hp", isLowHp);
     this.hpTrailEl?.parentElement?.classList.toggle("is-low-hp", isLowHp);
 
-    const maxSt = Math.max(1, Math.round(p.maxStamina ?? 100));
+    const res = cdef.resource;
+    const maxSt = Math.max(1, Math.round(p.maxStamina ?? res.max));
     const stVal = Math.max(0, Math.round(p.stamina ?? maxSt));
     const stPct = Math.max(0, Math.min(100, (stVal / maxSt) * 100));
     const stFillEl = document.getElementById("hud-st-fill");
     const stTextEl = document.getElementById("hud-st-text");
+    if (this.lastResourceClassRendered !== p.classId) {
+      this.lastResourceClassRendered = p.classId;
+      if (stFillEl) {
+        stFillEl.style.background = res.barGradient;
+        stFillEl.style.boxShadow = res.barShadow;
+      }
+      if (this.stTagEl) {
+        this.stTagEl.setAttribute("aria-label", `${res.name} (${res.shortTag})`);
+        this.stTagEl.title = `${res.name} (${res.shortTag}) · Hồi ${res.regenPerSec}/s (trễ ${res.regenDelay}s) · ${res.passiveRefundDesc}`;
+        this.stTagEl.dataset.resTag = res.shortTag;
+        this.stTagEl.style.setProperty("--res-color", res.color);
+      }
+      if (this.stBarWrapEl) {
+        this.stBarWrapEl.dataset.resourceName = res.name;
+        this.stBarWrapEl.dataset.resourceTag = res.shortTag;
+        this.stBarWrapEl.style.setProperty("--res-color", res.color);
+      }
+    }
     if (stFillEl) stFillEl.style.width = `${stPct}%`;
-    if (stTextEl) stTextEl.textContent = `${stVal}`;
+    if (stTextEl) stTextEl.textContent = `${res.shortTag} ${stVal}/${maxSt}`;
+    if (this.stBarWrapEl) {
+      const lowResThresh = Math.min(
+        computeEffectiveResourceCost(res.costs.dash, p.staminaCostPct),
+        computeEffectiveResourceCost(res.costs.skillE, p.staminaCostPct)
+      );
+      const tinkerBoost = p.classId === "pixel_tinker" && Boolean(p.tinkerTurretHaste);
+      this.stBarWrapEl.classList.toggle("is-low-res", stVal < lowResThresh);
+      this.stBarWrapEl.classList.toggle("is-boosted-regen", tinkerBoost);
+      this.stBarWrapEl.title =
+        `${res.name} (${res.shortTag}): ${stVal}/${maxSt} · Hồi ${
+          tinkerBoost ? `${Math.round(res.regenPerSec * 1.4)}/s (+40% gần Trụ)` : `${res.regenPerSec}/s`
+        } · ${res.passiveRefundDesc}`;
+    }
 
     const xpPct = Math.max(0, Math.min(100, (p.xp / Math.max(1, p.xpNext)) * 100));
     document.getElementById("hud-xp-fill")!.style.width = `${xpPct}%`;
@@ -1565,8 +1602,6 @@ export class HudUI {
       lmbSub.classList.toggle("hidden", badgeTxt.length === 0);
     }
 
-    const costFactor = Math.max(0.55, 1 + (p.staminaCostPct || 0) / 100);
-
     // [E] Weapon Skill Slot (cost, sweeping CD veil, golden finish flash)
     const slotE = document.getElementById("slot-skill-e")!;
     const eLock = document.getElementById("skill-e-lock");
@@ -1575,7 +1610,7 @@ export class HudUI {
     const eCostEl = document.getElementById("cost-slot-skill-e");
     if (!eqWeapon || !weaponSkill) {
       slotE.classList.add("locked");
-      slotE.classList.remove("on-cd");
+      slotE.classList.remove("on-cd", "is-low-res");
       slotE.style.removeProperty("--ws-accent");
       eLock?.classList.remove("hidden");
       this._paintCodixelCanvas("skill-e-lock", "ui_lock");
@@ -1611,13 +1646,20 @@ export class HudUI {
         eCdEl.textContent = onCd ? `${p.skillCd.toFixed(1)}s` : "";
         eCdEl.classList.toggle("hidden", !onCd);
       }
-      const eStamCost = weaponSkill.staminaCost
-        ? Math.max(1, Math.round(weaponSkill.staminaCost * costFactor))
-        : 0;
+      const eStamCost = computeEffectiveResourceCost(weaponSkill.staminaCost ?? res.costs.skillE, p.staminaCostPct);
+      const e2StamCost = computeEffectiveResourceCost(res.costs.skillE2, p.staminaCostPct);
+      const activeCost = recastActive ? e2StamCost : eStamCost;
+      const eInsufficient = activeCost > 0 && stVal < activeCost;
+      slotE.classList.toggle("is-low-res", !onCd && eInsufficient);
       if (eCostEl) {
-        eCostEl.textContent = recastActive ? "E2" : `${eStamCost}`;
+        eCostEl.textContent = recastActive
+          ? e2StamCost > 0
+            ? `${e2StamCost}`
+            : "E2"
+          : `${eStamCost}`;
         eCostEl.classList.toggle("hidden", !recastActive && eStamCost <= 0);
-        eCostEl.classList.toggle("is-insufficient", !recastActive && eStamCost > 0 && stVal < eStamCost);
+        eCostEl.classList.toggle("is-insufficient", eInsufficient);
+        eCostEl.style.setProperty("--res-color", res.color);
       }
       if (eVeil) {
         const effMaxCd = Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + p.skillCdPct));
@@ -1650,7 +1692,7 @@ export class HudUI {
       qCostEl.classList.toggle("is-insufficient", !ultReady);
     }
 
-    // [Space] Chroma Dash in Top Mini Row (cooldown-only, sweeping veil, finish flash)
+    // [Space] Chroma Dash in Top Mini Row (class resource cost + sweeping veil, finish flash)
     const dashSlot = document.getElementById("slot-dash");
     const dashOnCd = p.dashCd > 0;
     const dashCdEl = document.getElementById("skill-dash-cd")!;
@@ -1660,13 +1702,17 @@ export class HudUI {
       this._triggerSlotFlash(dashSlot);
     }
     this.prevDashOnCd = dashOnCd;
+    const dashCost = computeEffectiveResourceCost(res.costs.dash, p.staminaCostPct);
+    const dashInsufficient = dashCost > 0 && stVal < dashCost;
     dashCdEl.textContent = dashOnCd ? `${p.dashCd.toFixed(1)}s` : "";
     dashCdEl.classList.toggle("hidden", !dashOnCd);
     dashSlot?.classList.toggle("on-cd", dashOnCd);
+    dashSlot?.classList.toggle("is-low-res", !dashOnCd && dashInsufficient);
     if (dashCostEl) {
-      dashCostEl.textContent = "";
-      dashCostEl.classList.add("hidden");
-      dashCostEl.classList.remove("is-insufficient");
+      dashCostEl.textContent = dashCost > 0 ? `${dashCost}` : "";
+      dashCostEl.classList.toggle("hidden", dashCost <= 0);
+      dashCostEl.classList.toggle("is-insufficient", dashInsufficient);
+      dashCostEl.style.setProperty("--res-color", res.color);
     }
     if (dashVeil) {
       const ratio = dashOnCd ? Math.min(1, p.dashCd / Math.max(0.4, cdef.baseStats.dashCooldown)) : 0;
@@ -2480,6 +2526,8 @@ export class HudUI {
       footLeft = `Tổng lượt mở: ${this.game.gacha.totalRolls}`;
       footRight = "Nhấn [K] để mở";
     } else if (kind === "lmb") {
+      const res = cdef.resource;
+      const chargeCost = computeEffectiveResourceCost(res.costs.charge, p.staminaCostPct);
       iconKey = eqWeapon ? skillSet.lmb : "skill_unarmed";
       keyTag = "LMB / GIỮ";
       if (!eqWeapon) {
@@ -2503,14 +2551,15 @@ export class HudUI {
             : p.classId === "chroma_ranger" && (p.rangerPassiveAspdStacks ?? 0) > 0
               ? ` (+${(p.rangerPassiveAspdStacks ?? 0) * 15}% ASPD)`
               : p.classId === "pixel_tinker" && p.tinkerTurretHaste
-                ? " (+10% SPD gần trụ)"
+                ? " (+10% SPD · +40% hồi ĐN)"
                 : "";
         extraBlock = `<b>${cdef.skills.charge.name}:</b> ${cdef.skills.charge.desc}<br/><b>Nội tại — ${cdef.passive.name}${passiveLive}:</b> ${cdef.passive.desc}`;
       }
-      footLeft = `Class: ${cdef.vnName}`;
+      footLeft = `Tụ Lực: ${chargeCost} ${res.name} · LMB +${res.overdriveGain.lmb}% Q`;
       const liveInt = p.effectiveAttackInterval ?? cdef.baseStats.atkCooldown;
       footRight = `Tốc đánh: ${liveInt.toFixed(2)}s (${(1 / Math.max(0.1, liveInt)).toFixed(1)}/s)`;
     } else if (kind === "skill") {
+      const res = cdef.resource;
       iconKey = weaponSkill ? weaponSkill.iconKey : skillSet.skill;
       name = weaponSkill ? weaponSkill.name : "Kỹ Năng Vũ Khí";
       keyTag = "E / RMB";
@@ -2522,31 +2571,43 @@ export class HudUI {
         footRight = cdef.vnName;
       } else {
         const effCd = Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + p.skillCdPct));
+        const eCost = computeEffectiveResourceCost(weaponSkill.staminaCost ?? res.costs.skillE, p.staminaCostPct);
+        const e2Cost = computeEffectiveResourceCost(res.costs.skillE2, p.staminaCostPct);
         const elMeta = ELEMENT_META[weaponSkill.element];
         const recastActive = Boolean(p.skillRecastKind && (p.skillRecastTimer ?? 0) > 0);
         if (recastActive) {
           statusCls = "gold";
           const recastLabel =
             p.skillRecastKind === "knight_prism_beam"
-              ? "Tia Lăng Kính (scale DEF)"
-              : "Rút về Bóng Điểm Ảnh";
+              ? `Tia Lăng Kính (${e2Cost} ${res.name})`
+              : `Rút về Bóng Điểm Ảnh (${e2Cost} ${res.name})`;
           statusTxt = `✦ TÁI KÍCH HOẠT [E2] (${(p.skillRecastTimer ?? 0).toFixed(1)}s) · ${recastLabel}`;
         } else if (p.skillCd > 0) {
           statusCls = "cd";
           statusTxt = `⏳ Đang hồi chiêu (${p.skillCd.toFixed(1)}s) · ${eqWpnDef?.name ?? ""}`;
+        } else if (p.stamina < eCost) {
+          statusCls = "warn";
+          statusTxt = `⚠ Thiếu ${res.name} (${Math.floor(p.stamina)}/${eCost})`;
         } else {
           statusCls = "gold";
           statusTxt = `✦ SKILL VŨ KHÍ · ${eqWpnDef?.name ?? cdef.weaponType}`;
         }
         desc = weaponSkill.detailDesc;
         const modCnt = p.exoticMods?.size ?? 0;
-        extraBlock = `<b>Hệ nguyên tố:</b> <span style="color:${elMeta.color}">${elMeta.name}</span> · Đổi vũ khí khác để đổi chiêu [E]!${
-          modCnt > 0 ? ` · <span style="color:#ffe066">★ ${modCnt} Biến Thể Độc Lạ đang kích hoạt</span>` : ""
+        const e2Note =
+          p.classId === "prism_knight"
+            ? ` · E2 tốn ${e2Cost} ${res.shortTag}`
+            : p.classId === "bit_rogue"
+              ? ` · E2 miễn phí (0 ${res.shortTag})`
+              : "";
+        extraBlock = `<b>Hệ nguyên tố:</b> <span style="color:${elMeta.color}">${elMeta.name}</span> · +${res.overdriveGain.skillE}% Nộ [Q]${e2Note}${
+          modCnt > 0 ? ` · <span style="color:#ffe066">★ ${modCnt} Biến Thể Độc Lạ</span>` : ""
         }`;
-        footLeft = `Hồi chiêu: ${effCd.toFixed(1)}s`;
+        footLeft = `Tốn: ${eCost} ${res.name} · CD ${effCd.toFixed(1)}s`;
         footRight = `Vũ khí ${cdef.vnName}`;
       }
     } else if (kind === "ult") {
+      const res = cdef.resource;
       iconKey = skillSet.ult;
       name = cdef.skills.ult.name.replace(/\s*\(Q\)/, "");
       keyTag = "Q · CỐ ĐỊNH";
@@ -2559,23 +2620,29 @@ export class HudUI {
         statusTxt = `⚡ Kỹ Năng Cố Định Class · Nộ ${ultPct}% / 100%`;
       }
       desc = cdef.skills.ult.desc;
-      footLeft = "Tích Nộ qua đòn đánh & Phản Ứng";
+      extraBlock = `<b>Nguồn tích Nộ [Q] (${cdef.vnName}):</b> LMB +${res.overdriveGain.lmb}% · [E] +${res.overdriveGain.skillE}% · <span style="color:${res.color}">${res.overdriveGain.specialDesc}%</span>`;
+      footLeft = `Hồi tài nguyên: ${res.passiveRefundDesc}`;
       footRight = cdef.vnName;
     } else {
+      const res = cdef.resource;
+      const dashCost = computeEffectiveResourceCost(res.costs.dash, p.staminaCostPct);
       iconKey = "skill_dash";
       name = "Chroma Dash & Né Hoàn Hảo";
       keyTag = "SPACE";
       if (p.dashCd > 0) {
         statusCls = "cd";
         statusTxt = `⏳ Đang hồi chiêu (${p.dashCd.toFixed(1)}s)`;
+      } else if (p.stamina < dashCost) {
+        statusCls = "warn";
+        statusTxt = `⚠ Thiếu ${res.name} (${Math.floor(p.stamina)}/${dashCost})`;
       } else {
         statusCls = "ok";
-        statusTxt = "💨 SẴN SÀNG LƯỚT NÉ";
+        statusTxt = `💨 SẴN SÀNG LƯỚT NÉ (${dashCost} ${res.shortTag})`;
       }
       desc =
-        "Lướt nhanh bất tử thoáng qua theo hướng di chuyển (tiêu hao Thể Lực). Lướt đúng khoảnh khắc đòn đánh địch chạm tới sẽ kích hoạt CHROMA DODGE — làm chậm thời gian & cường hóa đòn Phản Kích!";
-      footLeft = `Hồi chiêu: ${cdef.baseStats.dashCooldown}s`;
-      footRight = `Thể Lực: ${Math.floor(p.stamina)}/${p.maxStamina}`;
+        `Lướt nhanh bất tử thoáng qua theo hướng di chuyển (tốn ${dashCost} ${res.name}, chạy nhanh tốn ${res.costs.sprintPerSec}/s). Lướt đúng khoảnh khắc đòn đánh địch chạm tới kích hoạt CHROMA DODGE — làm chậm thời gian, hồi +18 ${res.name} & +12% Nộ [Q]!`;
+      footLeft = `Tốn: ${dashCost} ${res.name} · CD ${cdef.baseStats.dashCooldown}s`;
+      footRight = `${res.name}: ${Math.floor(p.stamina)}/${p.maxStamina} (+${res.regenPerSec}/s)`;
     }
 
     const sig = `${kind}|${p.classId}|${iconKey}|${statusTxt}|${footLeft}|${footRight}`;

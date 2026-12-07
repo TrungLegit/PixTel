@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.5.0",
-  "totalEntries": 134,
+  "latestVersion": "PIXTEL v4.5.1",
+  "totalEntries": 135,
   "versions": [
     {
       "versionGroup": "v4.5",
-      "count": 1,
+      "count": 2,
       "latestDate": "2026-12-07"
     },
     {
@@ -122,6 +122,119 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-07-he-thong-thanh-tai-nguyen-rieng-5-class-co-c",
+      "rawTimestamp": "2026-12-07 23:15",
+      "date": "2026-12-07",
+      "time": "23:15",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Hệ Thống Thanh Tài Nguyên Riêng 5 Class & Cơ Chế Tích Nộ `[Q]` Độc Lập (`PIXTEL v4.5.1`)",
+      "commitOrBranch": "`main` (nối tiếp `c15c619` `v4.5.0`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.5.1` — 5-Class Resource System (`TL / ML / NN / ĐN / TT`), Dynamic HUD/Mobile Bars & Per-Class Overdrive `[Q]` Generation",
+      "version": "PIXTEL v4.5.1",
+      "versionGroup": "v4.5",
+      "highlights": [
+        "**1. Hệ thống 5 Thanh Tài Nguyên Riêng Biệt & Chi Phí Kỹ Năng Không Kiệt Sức (`src/data/classes.ts`, `src/systems/inventorySystem.ts`, `src/game.ts`, `src/systems/combat.ts`):**",
+        "Bổ sung `ClassResourceProfile`, `getClassResource()` và `computeEffectiveResourceCost()` cho cả 5 Class:",
+        "**Prism Knight — Thể Lực (`TL`, `#f5b942`):** Max `120`, hồi `18/s` (trễ `0.9s`), Dash `20`, Chạy `12/s`, Tụ lực `22`, `[E]` `18`, `[E2]` `10`; đủ 5 tầng Quang Năng hoàn `+15 TL`.",
+        "**Chroma Mage — Ma Lực (`ML`, `#3b9eff`):** Max `140`, hồi `14/s` (trễ `1.0s`), Dash `22`, Chạy `14/s`, Tụ lực `24`, `[E]` `30`; kích nổ Cộng Hưởng Sắc Độ hoàn `+12 ML`.",
+        "**Bit Rogue — Nội Năng (`NN`, `#d56bff`):** Max `100`, hồi `28/s` (trễ `0.5s`), Dash `15`, Chạy `10/s`, Tụ lực `20`, `[E]` `25`, `[E2]` miễn phí `0`; kích nổ Dấu Ấn Hư Không hoàn `+15 NN`.",
+        "**Pixel Tinker — Điện Năng (`ĐN`, `#3ef0ff`):** Max `120`, hồi `16/s` (trễ `0.85s`), Dash `20`, Chạy `12/s`, Tụ lực `25`, `[E]` `32`; đứng trong tầm Pháo Tháp (`<= 128px`) tăng `+40%` tốc hồi ĐN (`22.4/s`).",
+        "**Chroma Ranger — Tập Trung (`TT`, `#38e89e`):** Max `110`, hồi `20/s` (trễ `0.7s`), Dash `16`, Chạy `11/s`, Tụ lực `22`, `[E]` `20`; nổ 3 tầng Điểm Yếu Sắc Độ hoàn `+12 TT`.",
+        "Áp dụng chiết khấu `staminaCostPct` từ trang bị, bổ sung phản hồi chữ nổi khi thiếu tài nguyên (`_notifyInsufficientResource` có chống spam `650ms`), giữ nguyên `exhausted = false` (tuyệt đối không đi chậm kiểu rùa bò), và cập nhật thuốc Tốc Hành hồi `+100%` đúng tên tài nguyên của Class.",
+        "**2. Tích Nộ `[Q]` Theo Từng Class & Vá Triệt Để Double-Grant Trên 41 Chiêu `[E]` (`src/systems/combat.ts`, `src/world/entities.ts`):**",
+        "Tách rõ 3 nguồn tích Nộ cho từng Class: Đánh thường LMB (`4 / 3 / 3 / 3 / 3.5`), Dùng chiêu `[E]` (`10 / 12 / 8 / 10 / 10`), và nguồn đặc trưng Class (**Knight** Đỡ đòn / Hấp thụ khiên / Chặn đạn Tường Khiên `+5`, ICD hấp thụ khiên `0.4s`; **Mage** Phản ứng `+8`; **Rogue** Nổ 3 Dấu Ấn `+10`; **Tinker** Trụ bắn `+2` ICD `0.5s`; **Ranger** Nổ 3 tầng Điểm Yếu `+8`).",
+        "Bổ sung bộ đếm re-entrant `_skillOverdriveSuppress`, gắn `hitStyle: \"skill\"` trong `firePrismBeam()` và tự gắn `hitStyle: \"skill\"` cho đạn sinh từ `[E]`/`[E2]` để toàn bộ 41 kỹ năng vũ khí không bao giờ cộng trùng Nộ LMB.",
+        "**3. Tự Động Đổi Giao Diện Thanh Tài Nguyên HUD PC/Mobile, Chọn Nhân Vật, Sổ Tay & Wiki (`src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`):**",
+        "Thanh `#hud-st-fill` tự đổi gradient/màu/nhãn (`TL 120/120`, `ML 140/140`, `NN 100/100`, `ĐN 120/120`, `TT 110/110`), mở hiển thị gọn `12px` trên Mobile, thêm viền cảnh báo thiếu tài nguyên (`.is-low-res`) và hào quang xanh cyan (`.is-boosted-regen`) khi Kỹ Sư đứng cạnh trụ.",
+        "Hiển thị chi phí lên nút `[E]`/`[E2]`/`[SPACE]` PC, làm mờ báo thiếu tài nguyên trên nút cảm ứng Mobile, và đồng bộ toàn bộ thông số tài nguyên + nguồn tích Nộ `[Q]` lên Tooltip HUD, màn Chọn Nhân Vật / Tạo Nhân Vật, Sổ Tay Tân Thủ và `/wiki`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Hệ thống 5 Thanh Tài Nguyên Riêng Biệt & Chi Phí Kỹ Năng Không Kiệt Sức (`src/data/classes.ts`, `src/systems/inventorySystem.ts`, `src/game.ts`, `src/systems/combat.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung `ClassResourceProfile`, `getClassResource()` và `computeEffectiveResourceCost()` cho cả 5 Class:",
+          "depth": 1
+        },
+        {
+          "text": "**Prism Knight — Thể Lực (`TL`, `#f5b942`):** Max `120`, hồi `18/s` (trễ `0.9s`), Dash `20`, Chạy `12/s`, Tụ lực `22`, `[E]` `18`, `[E2]` `10`; đủ 5 tầng Quang Năng hoàn `+15 TL`.",
+          "depth": 2
+        },
+        {
+          "text": "**Chroma Mage — Ma Lực (`ML`, `#3b9eff`):** Max `140`, hồi `14/s` (trễ `1.0s`), Dash `22`, Chạy `14/s`, Tụ lực `24`, `[E]` `30`; kích nổ Cộng Hưởng Sắc Độ hoàn `+12 ML`.",
+          "depth": 2
+        },
+        {
+          "text": "**Bit Rogue — Nội Năng (`NN`, `#d56bff`):** Max `100`, hồi `28/s` (trễ `0.5s`), Dash `15`, Chạy `10/s`, Tụ lực `20`, `[E]` `25`, `[E2]` miễn phí `0`; kích nổ Dấu Ấn Hư Không hoàn `+15 NN`.",
+          "depth": 2
+        },
+        {
+          "text": "**Pixel Tinker — Điện Năng (`ĐN`, `#3ef0ff`):** Max `120`, hồi `16/s` (trễ `0.85s`), Dash `20`, Chạy `12/s`, Tụ lực `25`, `[E]` `32`; đứng trong tầm Pháo Tháp (`<= 128px`) tăng `+40%` tốc hồi ĐN (`22.4/s`).",
+          "depth": 2
+        },
+        {
+          "text": "**Chroma Ranger — Tập Trung (`TT`, `#38e89e`):** Max `110`, hồi `20/s` (trễ `0.7s`), Dash `16`, Chạy `11/s`, Tụ lực `22`, `[E]` `20`; nổ 3 tầng Điểm Yếu Sắc Độ hoàn `+12 TT`.",
+          "depth": 2
+        },
+        {
+          "text": "Áp dụng chiết khấu `staminaCostPct` từ trang bị, bổ sung phản hồi chữ nổi khi thiếu tài nguyên (`_notifyInsufficientResource` có chống spam `650ms`), giữ nguyên `exhausted = false` (tuyệt đối không đi chậm kiểu rùa bò), và cập nhật thuốc Tốc Hành hồi `+100%` đúng tên tài nguyên của Class.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Tích Nộ `[Q]` Theo Từng Class & Vá Triệt Để Double-Grant Trên 41 Chiêu `[E]` (`src/systems/combat.ts`, `src/world/entities.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tách rõ 3 nguồn tích Nộ cho từng Class: Đánh thường LMB (`4 / 3 / 3 / 3 / 3.5`), Dùng chiêu `[E]` (`10 / 12 / 8 / 10 / 10`), và nguồn đặc trưng Class (**Knight** Đỡ đòn / Hấp thụ khiên / Chặn đạn Tường Khiên `+5`, ICD hấp thụ khiên `0.4s`; **Mage** Phản ứng `+8`; **Rogue** Nổ 3 Dấu Ấn `+10`; **Tinker** Trụ bắn `+2` ICD `0.5s`; **Ranger** Nổ 3 tầng Điểm Yếu `+8`).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung bộ đếm re-entrant `_skillOverdriveSuppress`, gắn `hitStyle: \"skill\"` trong `firePrismBeam()` và tự gắn `hitStyle: \"skill\"` cho đạn sinh từ `[E]`/`[E2]` để toàn bộ 41 kỹ năng vũ khí không bao giờ cộng trùng Nộ LMB.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Tự Động Đổi Giao Diện Thanh Tài Nguyên HUD PC/Mobile, Chọn Nhân Vật, Sổ Tay & Wiki (`src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thanh `#hud-st-fill` tự đổi gradient/màu/nhãn (`TL 120/120`, `ML 140/140`, `NN 100/100`, `ĐN 120/120`, `TT 110/110`), mở hiển thị gọn `12px` trên Mobile, thêm viền cảnh báo thiếu tài nguyên (`.is-low-res`) và hào quang xanh cyan (`.is-boosted-regen`) khi Kỹ Sư đứng cạnh trụ.",
+          "depth": 1
+        },
+        {
+          "text": "Hiển thị chi phí lên nút `[E]`/`[E2]`/`[SPACE]` PC, làm mờ báo thiếu tài nguyên trên nút cảm ứng Mobile, và đồng bộ toàn bộ thông số tài nguyên + nguồn tích Nộ `[Q]` lên Tooltip HUD, màn Chọn Nhân Vật / Tạo Nhân Vật, Sổ Tay Tân Thủ và `/wiki`.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/classes.ts",
+        "src/world/entities.ts",
+        "src/systems/inventorySystem.ts",
+        "src/systems/combat.ts",
+        "src/game.ts",
+        "src/ui/HUD.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/ui/hudPreGameRedesign.css",
+        "src/ui/ClassSelect.ts",
+        "src/ui/TutorialModal.ts",
+        "scripts/buildWikiData.ts",
+        "src/wiki/renderCatalogPages.ts",
+        "public/data/wiki-catalog.json",
+        "public/data/wiki-changelog.json",
+        "tests/classResourceOverdriveTests.ts",
+        "tests/classReworkTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/data/classes.ts`, `src/world/entities.ts`, `src/systems/inventorySystem.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `tests/classResourceOverdriveTests.ts` (**Suite 56**), `tests/classReworkTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**144/144 suites PASS**, bao gồm **Suite 56** mới kiểm định đủ 5 thanh tài nguyên, hồi trễ/chạy nhanh, hoàn trả nội tại và tích Nộ `[Q]` riêng từng Class + vá 2 lỗi RNG flake ở Suite 55), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict` và `git -c core.whitespace=cr-at-eol diff --check`.",
+      "handoff": "Không có breaking change với dữ liệu Save V2/V3 cũ (vẫn lưu trường `stamina`/`maxStamina`, tự quy đổi theo `cdef.resource.max` khi `recalculatePlayerStats()`).",
+      "nextSteps": "Chơi thử nghiệm thực chiến các Class trên PC & Mobile (đặc biệt cảm giác nhịp hồi Nội Năng cực nhanh `28/s` của Bit Rogue và vùng hồi `+40%` Điện Năng gần Pháo Tháp của Pixel Tinker)."
+    },
     {
       "id": "2026-12-07-dai-tu-power-budget-mmorpg-tang-truong-theo-",
       "rawTimestamp": "2026-12-07 22:35",
