@@ -514,6 +514,7 @@ export class PixTelOpenWorldGame {
   private hudSyncTimer = 0;
   private weaponGlowTimer = 0;
   private weaponPixelfxTimer = 0;
+  private sprintParticleTimer = 0;
   private lastBarrierWarn = 0;
   private lastRaf = 0;
   private _loopStarted = false;
@@ -1079,6 +1080,16 @@ export class PixTelOpenWorldGame {
       attackAnimDuration: 0.24,
       attackAnimKind: "slash_1",
       attackAnimAngle: 0,
+      attackAnimState: "attack",
+      activeComboStep: 1,
+      attackAnimElement: null,
+      skillRecastAnim: false,
+      strafeDir: 0,
+      turnFlashTime: 0,
+      prevMoveX: 0,
+      animFreezeTime: 0,
+      ultFlashTime: 0,
+      ultShakeEchoTime: 0,
       staminaCostPct: 0,
       poiseBreakPct: 0,
       skillCdPct: 0,
@@ -3557,16 +3568,7 @@ export class PixTelOpenWorldGame {
       this.keys.has("ArrowDown") ||
       this.keys.has("ArrowLeft") ||
       this.keys.has("ArrowRight");
-    const animState: HeroAnimState =
-      !p.downed && (p.stormTime > 0 || p.attackAnimTime > 0)
-        ? "attack"
-        : !p.downed && p.dashing > 0
-          ? "dash"
-          : p.charging && p.chargeTime > 0.12
-            ? "charge"
-            : isMoving
-              ? "run"
-              : "idle";
+    const animState = this._resolveHeroAnimState(p, isMoving);
     const reqCharge = this.getRequiredChargeSec();
     const equip = {} as Record<EquipSlot, CompactEquipSlot | null>;
     for (const slot of EQUIP_SLOTS) {
@@ -3630,11 +3632,18 @@ export class PixTelOpenWorldGame {
       ...(this.profile.pinnedAchievements.length > 0 ? { pinnedAchievements: [...this.profile.pinnedAchievements] } : {}),
       honorPoints: this.getHonorPoints(),
       animState,
-      attackKind: p.stormTime > 0 ? "storm" : p.attackAnimKind,
+      attackKind: p.stormTime > 0 && p.attackAnimTime <= 0 ? "storm" : p.attackAnimKind,
       attackProgress:
-        p.stormTime > 0
+        p.stormTime > 0 && p.attackAnimTime <= 0
           ? (this.time * 2.2) % 1
           : Math.min(1, Math.max(0, 1 - p.attackAnimTime / Math.max(0.05, p.attackAnimDuration))),
+      ...(p.activeComboStep ? { comboStep: p.activeComboStep } : {}),
+      ...(p.skillRecastAnim ? { skillRecast: true } : {}),
+      ...(p.sprinting ? { sprinting: true } : {}),
+      ...(p.strafeDir ? { strafeDir: p.strafeDir } : {}),
+      ...((p.turnFlashTime ?? 0) > 0 ? { turnFlash: true } : {}),
+      ...((p.chromaticHuntTime ?? 0) > 0 ? { huntActive: true } : {}),
+      ...(p.attackAnimElement ? { attackElement: p.attackAnimElement } : {}),
       shieldGuard: p.shieldTime > 0,
       aegisActive: p.aegisTime > 0 || p.shieldTime > 0,
       buffActive: p.atkBuffTime > 0 || (p.chromaticHuntTime ?? 0) > 0,
@@ -3648,6 +3657,15 @@ export class PixTelOpenWorldGame {
       ...(turrets.length > 0 ? { turrets } : {}),
       equip,
     };
+  }
+
+  private _resolveHeroAnimState(p: PlayerEntity, isMoving: boolean): HeroAnimState {
+    if (p.downed) return "idle";
+    if (p.attackAnimTime > 0) return p.attackAnimState ?? "attack";
+    if (p.stormTime > 0) return "attack";
+    if (p.dashing > 0) return "dash";
+    if (p.charging && p.chargeTime > 0.12) return "charge";
+    return isMoving ? "run" : "idle";
   }
 
   private _buildEnemySnapshots(fullSync = false): EnemyNetSnapshot[] {
@@ -7455,6 +7473,8 @@ export class PixTelOpenWorldGame {
       addHitstop: (s) => {
         if (!this.coop.isConnected) {
           this.hitstop = Math.max(this.hitstop, s);
+        } else {
+          this.player.animFreezeTime = Math.max(this.player.animFreezeTime ?? 0, s);
         }
       },
       notify: (msg, tone = "info") => this.ui.onToast(msg, tone),
@@ -7723,7 +7743,19 @@ export class PixTelOpenWorldGame {
     if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
     if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
-    if (p.attackAnimTime > 0) p.attackAnimTime = Math.max(0, p.attackAnimTime - dt);
+    if ((p.turnFlashTime ?? 0) > 0) p.turnFlashTime = Math.max(0, (p.turnFlashTime ?? 0) - dt);
+    if ((p.ultFlashTime ?? 0) > 0) p.ultFlashTime = Math.max(0, (p.ultFlashTime ?? 0) - dt);
+    if ((p.ultShakeEchoTime ?? 0) > 0) {
+      p.ultShakeEchoTime = Math.max(0, (p.ultShakeEchoTime ?? 0) - dt);
+      if (p.ultShakeEchoTime <= 0) {
+        this.shake = Math.max(this.shake, 3.0);
+      }
+    }
+    if ((p.animFreezeTime ?? 0) > 0) {
+      p.animFreezeTime = Math.max(0, (p.animFreezeTime ?? 0) - dt);
+    } else if (p.attackAnimTime > 0) {
+      p.attackAnimTime = Math.max(0, p.attackAnimTime - dt);
+    }
 
     // Passive HP regen inside Origin Town Safe Zone
     if (!p.downed && this.world.isInSafeTown(p.x, p.y) && p.hp < p.maxHp) {
@@ -7761,6 +7793,18 @@ export class PixTelOpenWorldGame {
       moveScale = Math.min(1, rawMag);
       mx /= rawMag;
       my /= rawMag;
+      // Bit Rogue sharp direction reversal -> 1-frame purple glitch silhouette flash!
+      if (p.classId === "bit_rogue" && Math.abs(mx) > 0.35 && (p.prevMoveX ?? 0) * mx < -0.15) {
+        p.turnFlashTime = 0.085;
+        this.vfx.spawnPixelDot(p.x, p.y - 10, -mx * 24, -12, "#b855ff", 0.14, 2);
+        this.vfx.spawnPixelDot(p.x, p.y - 7, -mx * 18, -6, "#2ef2ff", 0.12, 1);
+      }
+      p.prevMoveX = mx;
+
+      // Upper/Lower Body Split (Strafe & Kite): dot(moveDir, aimDir) -> 1 forward, -1 backpedal!
+      const aimDot = mx * Math.cos(p.aimAngle) + my * Math.sin(p.aimAngle);
+      p.strafeDir = aimDot < -0.15 ? -1 : 1;
+
       if (this.mobileMode && this.autoAimTargetUid === null && !p.charging) {
         p.aimAngle = Math.atan2(my, mx);
       }
@@ -7772,6 +7816,9 @@ export class PixTelOpenWorldGame {
           p.facingDir = my < 0 ? "up" : "down";
         }
       }
+    } else {
+      p.strafeDir = 0;
+      p.prevMoveX = 0;
     }
 
     // Zero stamina drain & zero turtle-walk exhaustion: sprinting/moving is always crisp; Dash [Space] uses clean cooldown only!
@@ -7844,7 +7891,18 @@ export class PixTelOpenWorldGame {
       p.vx = mx * spd;
       p.vy = my * spd;
       const movedRes = this.world.moveWithCollision(p, p.vx * dt, p.vy * dt, p.radius);
-      p.walkTime += dt * (p.sprinting ? 11 : 7.5);
+      // Class-specific stride cadence + 25% sprint speed boost + 1.3x Ranger Chromatic Hunt cadence!
+      const classWalkRate =
+        p.classId === "bit_rogue"
+          ? 9.6
+          : p.classId === "chroma_ranger"
+            ? 8.6
+            : p.classId === "prism_knight"
+              ? 6.8
+              : 7.6;
+      const sprintWalkMult = p.sprinting ? 1.25 : 1.0;
+      const huntWalkMult = p.classId === "chroma_ranger" && (p.chromaticHuntTime ?? 0) > 0 ? 1.3 : 1.0;
+      p.walkTime += dt * classWalkRate * sprintWalkMult * huntWalkMult;
       if (movedRes.movedX || movedRes.movedY) {
         const curTile = this.world.getTileAtWorld(p.x, p.y);
         const nearWater =
@@ -7859,6 +7917,33 @@ export class PixTelOpenWorldGame {
             ? "town"
             : this.currentBiome;
         sfx.playFootstep(stepSurface, p.sprinting);
+
+        // Sprint heel dust & class-themed elemental trail particles!
+        if (p.sprinting) {
+          this.sprintParticleTimer -= dt;
+          if (this.sprintParticleTimer <= 0) {
+            this.sprintParticleTimer = 0.075;
+            const trailCol =
+              p.classId === "chroma_mage"
+                ? CHROMA_RAINBOW[Math.floor(this.time * 12) % CHROMA_RAINBOW.length]
+                : p.classId === "bit_rogue"
+                  ? "#b855ff"
+                  : p.classId === "pixel_tinker"
+                    ? "#5ef2ff"
+                    : p.classId === "chroma_ranger"
+                      ? "#38e89e"
+                      : "#f2d68a";
+            this.vfx.spawnPixelDot(
+              p.x - mx * 4 + (Math.random() - 0.5) * 4,
+              p.y - (p.classId === "chroma_mage" ? 3 : 1),
+              -mx * 16 + (Math.random() - 0.5) * 8,
+              -8 - Math.random() * 6,
+              trailCol,
+              0.22,
+              p.classId === "chroma_mage" ? 2 : 1
+            );
+          }
+        }
         // Bit Rogue signature: drops crisp square glitch pixels while running!
         if (p.classId === "bit_rogue" && Math.random() < 0.32) {
           const bitCol = Math.random() < 0.5 ? "#ff2e63" : "#2ef2ff";
@@ -7965,16 +8050,7 @@ export class PixTelOpenWorldGame {
       wpnDef?.rarity === "epic" || wpnDef?.rarity === "legendary" || wpnLv >= 7;
     if (isHighTierWeapon || wpnLv >= 5) {
       const bleachedHere = !this.colorSys.isWorldPosRestored(p.x, p.y);
-      const animState: HeroAnimState =
-        p.stormTime > 0 || p.attackAnimTime > 0
-          ? "attack"
-          : p.dashing > 0
-            ? "dash"
-            : p.charging && p.chargeTime > 0.12
-              ? "charge"
-              : moving
-                ? "run"
-                : "idle";
+      const animState = this._resolveHeroAnimState(p, moving);
       const anchor = getWeaponAnchorOffset(p.facing, p.facingDir, animState);
       const wx = p.x + anchor.dx;
       const wy = p.y + anchor.dy;
@@ -9541,20 +9617,11 @@ export class PixTelOpenWorldGame {
           this.keys.has("ArrowDown") ||
           this.keys.has("ArrowLeft") ||
           this.keys.has("ArrowRight"));
-      const heroAnim: HeroAnimState =
-        p.stormTime > 0 || p.attackAnimTime > 0
-          ? "attack"
-          : p.dashing > 0
-            ? "dash"
-            : p.charging && p.chargeTime > 0.12
-              ? "charge"
-              : isMovingNow
-                ? "run"
-                : "idle";
+      const heroAnim = this._resolveHeroAnimState(p, isMovingNow);
       const activeAttackKind: HeroAttackKind =
-        p.stormTime > 0 ? "storm" : p.attackAnimKind;
+        p.stormTime > 0 && p.attackAnimTime <= 0 ? "storm" : p.attackAnimKind;
       const activeAttackProgress =
-        p.stormTime > 0
+        p.stormTime > 0 && p.attackAnimTime <= 0
           ? (this.time * 2.2) % 1
           : Math.min(
               1,
@@ -9566,6 +9633,12 @@ export class PixTelOpenWorldGame {
       const chargePct = p.charging ? Math.min(1, p.chargeTime / reqCharge) : 0;
       const inJustWindow =
         p.charging && p.chargeTime >= reqCharge + 0.12 && p.chargeTime <= reqCharge + 0.34;
+      const activeComboStep: 1 | 2 | 3 = p.activeComboStep ?? 1;
+      const activeSkillRecast = Boolean(p.skillRecastAnim);
+      const activeStrafeDir: -1 | 0 | 1 = p.strafeDir ?? 0;
+      const activeTurnFlash = (p.turnFlashTime ?? 0) > 0;
+      const activeHunt = (p.chromaticHuntTime ?? 0) > 0;
+      const activeElement = p.attackAnimElement ?? null;
 
       drawList.push({
         y: p.y,
@@ -9710,6 +9783,7 @@ export class PixTelOpenWorldGame {
                 animState: heroAnim,
                 attackKind: attackingNow ? "dual_cross_slash" : activeAttackKind,
                 attackProgress: activeAttackProgress,
+                comboStep: activeComboStep,
                 aimAngle: activeAimAngle,
                 dashAngle: heroDashAngle,
                 shieldGuard: p.shieldTime > 0,
@@ -9754,7 +9828,7 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx - 8, sy + 1, 16, 1);
             ctx.fillRect(sx - 6, sy + 2, 12, 1);
           }
-          if ((p.chromaticHuntTime ?? 0) > 0) {
+          if (activeHunt) {
             const huntPulse = (Math.floor(this.time * 14) & 1) === 0;
             ctx.fillStyle = huntPulse ? "#38e89e" : "#ffe066";
             ctx.fillRect(sx - 11, sy, 22, 1);
@@ -9839,6 +9913,13 @@ export class PixTelOpenWorldGame {
               animState: heroAnim,
               attackKind: activeAttackKind,
               attackProgress: activeAttackProgress,
+              comboStep: activeComboStep,
+              skillRecast: activeSkillRecast,
+              sprinting: p.sprinting,
+              strafeDir: activeStrafeDir,
+              turnFlash: activeTurnFlash,
+              huntActive: activeHunt,
+              attackElement: activeElement,
               aimAngle: activeAimAngle,
               dashAngle: heroDashAngle,
               shieldGuard: p.shieldTime > 0 || (p.shieldWallTime ?? 0) > 0,
@@ -9852,7 +9933,7 @@ export class PixTelOpenWorldGame {
                 (p.shieldWallTime ?? 0) > 0 ||
                 (p.fortressDefBuffTime ?? 0) > 0 ||
                 (p.shieldHp ?? 0) > 0,
-              buffActive: p.atkBuffTime > 0 || (p.chromaticHuntTime ?? 0) > 0,
+              buffActive: p.atkBuffTime > 0 || activeHunt,
               setAuraColor: p.activeSetAuraColor,
               prismStacks,
               mageNextElement,
@@ -10079,6 +10160,13 @@ export class PixTelOpenWorldGame {
             animState: rs.animState,
             attackKind: rs.attackKind,
             attackProgress: rs.attackProgress,
+            comboStep: rs.comboStep,
+            skillRecast: rs.skillRecast,
+            sprinting: rs.sprinting,
+            strafeDir: rs.strafeDir,
+            turnFlash: rs.turnFlash,
+            huntActive: rs.huntActive,
+            attackElement: rs.attackElement ?? null,
             aimAngle: rs.aimAngle,
             shieldGuard: rs.shieldGuard,
             bleached: rBleached,
@@ -10169,6 +10257,16 @@ export class PixTelOpenWorldGame {
     // 7b. Co-op v4.1 World Overlays: Party-Scaled Activity Arenas, Shared Loot Parcels, Tactical Pings & Emote Bubbles + Honor Bursts
     this._drawCoopWorldOverlays(ctx, camX, camY);
     this.trailSys.drawHonorBursts(ctx, camX, camY, this.viewW, this.viewH);
+
+    // 7c. Subtle Ultimate [Q] Backdrop Flash (lightweight 2D tint, zero backdrop-filter)
+    if ((this.player.ultFlashTime ?? 0) > 0) {
+      const fAlpha = Math.min(0.14, ((this.player.ultFlashTime ?? 0) / 0.22) * 0.14);
+      ctx.save();
+      ctx.globalAlpha = fAlpha;
+      ctx.fillStyle = getClassDef(this.player.classId).accent;
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+      ctx.restore();
+    }
 
     // 8. LoL / Wild Rift World-Space Skill Aim Indicator (Stamina Wheel permanently removed!)
     if (this.inTutorialDojo) {

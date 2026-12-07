@@ -3,7 +3,7 @@
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
   "latestVersion": "PIXTEL v4.4.4+",
-  "totalEntries": 137,
+  "totalEntries": 138,
   "versions": [
     {
       "versionGroup": "v4.4",
@@ -12,7 +12,7 @@
     },
     {
       "versionGroup": "v4.5",
-      "count": 3,
+      "count": 4,
       "latestDate": "2026-12-07"
     },
     {
@@ -124,15 +124,15 @@
   "entries": [
     {
       "id": "2026-12-07-quay-video-promo-thuc-chien-16-9-9-16-nang-c",
-      "rawTimestamp": "2026-12-07 23:10",
+      "rawTimestamp": "2026-12-07 23:30",
       "date": "2026-12-07",
-      "time": "23:10",
+      "time": "23:30",
       "timezone": "UTC+7",
       "author": "Swarm Team (Antigravity)",
-      "title": "Quay Video Promo Thực Chiến `16:9`/`9:16`, Nâng Cấp Visuals Co-op Puzzles, Đại Tu `README.md` & Bộ Truyền Thông `PIXTEL v4.4.4+` (Hợp Nhất `v4.5.1`)",
-      "commitOrBranch": "`main` (hợp nhất sạch `35bce16` lên nền `64bb896` `PIXTEL v4.5.1`)",
+      "title": "Quay Video Promo Thực Chiến `16:9`/`9:16`, Nâng Cấp Visuals Co-op Puzzles, Đại Tu `README.md` & Bộ Truyền Thông `PIXTEL v4.4.4+` (Hợp Nhất `v4.5.2`)",
+      "commitOrBranch": "`main` (hợp nhất sạch `24058bb` lên nền `e62baa3` `PIXTEL v4.5.2`)",
       "commitNotes": [],
-      "stage": "`PIXTEL v4.4.4+` Media/Docs/Marketing Launch Kit hợp nhất trên `PIXTEL v4.5.1`",
+      "stage": "`PIXTEL v4.4.4+` Media/Docs/Marketing Launch Kit hợp nhất trên `PIXTEL v4.5.2`",
       "version": "PIXTEL v4.4.4+",
       "versionGroup": "v4.4",
       "highlights": [
@@ -227,9 +227,101 @@
         ".brain/"
       ],
       "filesText": "`src/game.ts`, `src/main.ts`, `style.css`, `index.html`, `wiki/index.html`, `README.md`, `DEV_LOG.md`, `tests/classReworkTests.ts`, `public/og-banner.png`, `public/data/wiki-changelog.json`, `scripts/media/{synth_pixtel_audio.py,compose_cards.py,record_promo_suite.py}`, `docs/media/*.{png,gif,mp4}`, `marketing/{CAMPAIGN_PLAYBOOK.md,PRESS_KIT.md,platforms/*.md,videos/*.mp4,assets/*.png}`, `preview for devs/{README.md,2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md,assets/v444-promo-*}`, `.brain/`.",
-      "verified": "QA toàn diện (`ffprobe` + `ffmpeg volumedetect` + `blackdetect=0` + duyệt ảnh/contact sheet bằng mắt thật cho toàn bộ 4 MP4, 4 GIF, 4 Key Art và 14 screenshot; `0` link markdown hỏng trên `README.md` `47/47`, `preview for devs/` `39/39` + `9/9`, `marketing/` `119/119`; JSON Discord hợp lệ), kiểm tra hợp nhất `v4.5.1` (`npm run export:map-drops`, `npm run build:wiki`, `npm run typecheck`, `npm test` `144/144` suites PASS, `npm run build`, `npm run build:server`, `npm run deploy:check`, `node scripts/check-secrets.mjs --strict`, Project Brain `lint`/`digest`).",
-      "handoff": "Không có — bảo toàn 100% tính năng `v4.4.5`–`v4.5.1` (Tutorial Dojo, Epic 6-layer BGM, Hero Silhouettes/Perf, 5-Class Skill Rework, Performance Optimization Swarm, 4-Role Mob AI & 3-Phase Raid Bosses); hành vi mặc định khi không truyền `?cinema=1` hoàn toàn không đổi.",
-      "nextSteps": "Đăng tải video trailer `16:9` lên YouTube, 2 Vertical Shorts `9:16` lên TikTok/Reels/Shorts, kích hoạt lịch triển khai 14 ngày trong `marketing/CAMPAIGN_PLAYBOOK.md`, và cập nhật thêm bản ghi quay `v4.5.1` nếu muốn làm mới trailer với Boss 3-Phase & bộ skill mới."
+      "verified": "QA toàn diện (`ffprobe` + `ffmpeg volumedetect` + `blackdetect=0` + duyệt ảnh/contact sheet bằng mắt thật cho toàn bộ 4 MP4, 4 GIF, 4 Key Art và 14 screenshot; `0` link markdown hỏng trên `README.md` `47/47`, `preview for devs/` `39/39` + `9/9`, `marketing/` `119/119`; JSON Discord hợp lệ), kiểm tra hợp nhất `v4.5.2` (`npm run export:map-drops`, `npm run build:wiki`, `npm run typecheck`, `npm test` `145/145` suites PASS, `npm run build`, `npm run build:server`, `npm run deploy:check`, `node scripts/check-secrets.mjs --strict`, Project Brain `lint`/`digest`).",
+      "handoff": "Không có — bảo toàn 100% tính năng `v4.4.5`–`v4.5.2` (Tutorial Dojo, Epic 6-layer BGM, Hero Silhouettes/Perf, 5-Class Skill Rework, Performance Optimization Swarm, 4-Role Mob AI & 3-Phase Raid Bosses, 7-State Hero Animation & Strafe/Kite); hành vi mặc định khi không truyền `?cinema=1` hoàn toàn không đổi.",
+      "nextSteps": "Đăng tải video trailer `16:9` lên YouTube, 2 Vertical Shorts `9:16` lên TikTok/Reels/Shorts, kích hoạt lịch triển khai 14 ngày trong `marketing/CAMPAIGN_PLAYBOOK.md`, và cập nhật thêm bản ghi quay `v4.5.2` nếu muốn làm mới trailer với 7-State Choreography & Boss 3-Phase."
+    },
+    {
+      "id": "2026-12-07-dai-tu-loi-hoat-anh-7-trang-thai-strafe-kite",
+      "rawTimestamp": "2026-12-07 23:25",
+      "date": "2026-12-07",
+      "time": "23:25",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Đại Tu Lõi Hoạt Ảnh 7 Trạng Thái, Strafe & Kite, Biên Đạo Riêng 5 Class & Cảm Giác Đòn 60FPS (`PIXTEL v4.5.2`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `a6d88ef` `v4.4.8` + `c15c619` `v4.5.0` + `1442a34` Perf Swarm + `64bb896` `v4.5.1`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.5.2` — 7-State Hero Animation Overhaul, Upper/Lower Body Split (Strafe & Kite), Bespoke 5-Class Choreography, Unified `[E2]` Recast Animations, Smear Arcs & 60FPS Hitstop",
+      "version": "PIXTEL v4.5.2",
+      "versionGroup": "v4.5",
+      "highlights": [
+        "**1. Nâng cấp lõi hệ thống Animation áp dụng cho cả 5 Class — tương thích 100% kiến trúc siêu mượt `v4.4.8` & nhánh Perf Swarm `1442a34` (`src/graphics/pixelfxHeroModels.ts`, `src/graphics/paperDoll.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/game.ts`):**",
+        "**Tách thân trên / thân dưới (Strafe & Kite):** Tính `strafeDir: -1 | 0 | 1` theo tích vô hướng giữa hướng di chuyển WASD/Joystick và hướng ngắm `aimAngle`, áp dụng `applyStrafeLegs()` ghép nhịp chân tiến/giật lùi vào mọi pose `\"attack\"`, `\"charge\"`, `\"skill_e\"` trong khi giữ thân trên và vũ khí khóa chặt mục tiêu — triệt tiêu hoàn toàn hiện tượng \"trượt chân\" khi thả diều.",
+        "**Phân biệt `run` vs `sprint`:** Khi `sprinting = true`, tăng độ nghiêng người `+3.5px`, tăng nhịp bước `walkTime` nhanh hơn `+25%`, điều chỉnh tư thế chạy riêng từng Class (Knight ôm khiên ngang ngực, Mage bay lơ lửng nâng cao giữ nguyên Silhouette Hover `v4.4.8`, Rogue cúi sâu nhẫn giả + rụng hạt glitch vuông, Tinker xả tia lửa xanh từ balo, Ranger bật nhảy đàn hồi) và phát hạt bụi/vệt nguyên tố mảnh dưới gót chân.",
+        "**Mở rộng `HeroAnimState` từ 5 → 7 trạng thái & bảng chuẩn `ANIM_TIMING_TABLE` 60FPS:** Thêm `skill_e` (kèm `skillRecast` cho `[E2]`) và `ult_q` vào cả client lẫn `VALID_ANIM_STATES` trên `server/coopServer.ts`, theo dõi `comboStep: 1 | 2 | 3`, nâng lượng tử `poseAt` lên 8 pha (có 1–2 frame lấy đà Anticipation trước N3/Charge/Q), giữ nguyên LRU `MAX_CACHE_SIZE = 420` và đúng 41 `HeroAttackKind`.",
+        "**Game Feel siêu nhẹ 1 Pass `\"lighter\"`:** Dư ảnh dash/`skill_e` và hiệu ứng Bit Rogue glitch split dùng trực tiếp `baked.getTintedCanvas()` (0 `silCv` scratch), **Smear Arc 2 khung hình** (`drawWeaponSmearArc`) và hào quang tụ lực/`[Q]` (`drawClassAnimOverlays(..., \"glow\")`) chạy ngay trong **1 pass `globalCompositeOperation = \"lighter\"` duy nhất** (`lighterSwitchCount === 1`); bổ sung **Hitstop 60FPS** (`40–45ms` đòn kết N3, `68ms` phá Giáp Trắng / `75ms` Stagger Break & `68ms` Tuyệt Kỹ `[Q]`, kèm `animFreezeTime` cục bộ cho Co-op) và hiệu ứng lóe nền nhẹ khi tung `[Q]`.",
+        "**2. Biên đạo Animation 5 Class đồng bộ trọn vẹn với Bộ Kỹ Năng `v4.5.0` & Raid Bosses `v4.5.1` (`src/graphics/pixelfxHeroModels.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/ClassSelect.ts`):**",
+        "**Prism Knight:** Bước chạy nặng hạ trọng tâm, `sprint` ôm khiên; N1 chém ngang vàng-trắng → N2 chém ngược mở vai → N3 dậm chân đập khiên tạo sóng `[Quake]` (+ làm chậm 25%, Khiêu Khích & hitstop `45ms`); Tụ lực dựng thẳng kiếm tụ quang sáng theo `%` (nhảy đập hất tung 0.8s); `[E]` húc khiên dựng lưới lục giác sáng + Tường Khiên chặn đạn 1.2s & hợp nhất **tái kích hoạt `[E2]` (`knight_prism_beam`)** giật ngang khiên bắn tia `[Prism]` tỷ lệ DEF; `[Q]` nhảy thấp cắm kiếm xuống tâm đất dựng *Pháo Đài Cầu Vồng* 5s kèm sóng pixel cầu vồng + 2 nhịp rung nhẹ (`ultShakeEchoTime`).",
+        "**Chroma Mage:** Bay lơ lửng với **3 cầu nguyên tố (Hỏa/Băng/Sét)** sau lưng; combo luân phiên **N1 Hỏa → N2 Băng → N3 Sét** (3 cầu lóe sáng + phóng sét chuỗi); Tụ lực 2 tay nâng trượng gom 3 cầu xoay thành vòng tròn trước đầu trượng; `[E]` vẽ vòng trượng & gõ đuôi trượng gọi *Tinh Trận Trọng Lực*; `[Q]` bay cao hơn (`-6.5px`), dang rộng tay với **hào quang 7 sắc trên đầu** triệu hồi 5 đợt thiên thạch *Nhật Thực Thất Sắc*.",
+        "**Bit Rogue:** Tư thế nhẫn giả cúi sâu, sải chân dài & nhịp nhanh nhất, **lóe tàn ảnh glitch tím/cyan 1 khung hình** (bằng cached tint) khi đổi hướng gắt hoặc xoay N3; N1 đâm chéo cyan → N2 chém chữ X kép cyan+tím → N3 xoay 360° `[Wind]` kích nổ Dấu Ấn Hư Không; Tụ lực khoanh tay tụ **5 phi tiêu boomerang**; `[E]` lướt chém để lại Bóng Điểm Ảnh & hợp nhất **tái kích hoạt `[E2]` (`rogue_shadow_return`)** tan thành pixel biến về Bóng; `[Q]` chập song đao trước mặt, biến mất chớp nhoáng với **3 vệt chém chéo** rồi tách **2 phân thân hai bên**.",
+        "**Pixel Tinker:** Thân trên khóa pháo hạt theo chuột mượt khi chạy ngang, `sprint` phụt tia lửa xanh từ balo; N1/N2 giật nòng `2px` + chớp trắng, N3 buồng đạn lóe cyan bắn tia sét lớn (`radius: 7`) nảy sang mục tiêu kế bên; Tụ lực trụ chân rộng hút tia `[Volt]` vào nòng; `[E]` ném lõi đặt trụ + EMP + tự kích hoạt **động cơ phản lực lướt lùi** khi kẻ địch áp sát; `[Q]` đập cổ tay/balo phát vòng xung cyan triển khai *Giao Thức Siêu Mạch*.",
+        "**Chroma Ranger:** Bước nhảy đàn hồi, thân xoay `45°` orb-walk thả diều kèm lông mũ/áo choàng bay ngược chiều chạy; N1 kéo nhẹ → N2 nghiêng cung bắn bồi nhanh → N3 kéo sâu lóe đầu tên vàng-ngọc + bật nhẹ; Tụ lực xoay nghiêng trụ chân với dây cung sáng **3 nấc (trắng → ngọc → vàng sáng)**; `[E]` lộn nhào sát đất kèm vệt gió trăng khuyết bắn **2 mũi tên song song** đánh dấu & đẩy lùi tầm gần đồng thời reset đánh thường kích **Song Tiễn**; `[Q]` bật nhảy kéo cung lên trời bung vòng gió ngọc, tăng tốc hoạt ảnh chạy & bắn lên **`1.3×`** suốt 7s *Săn Mồi Sắc Độ*."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Nâng cấp lõi hệ thống Animation áp dụng cho cả 5 Class — tương thích 100% kiến trúc siêu mượt `v4.4.8` & nhánh Perf Swarm `1442a34` (`src/graphics/pixelfxHeroModels.ts`, `src/graphics/paperDoll.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/game.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**Tách thân trên / thân dưới (Strafe & Kite):** Tính `strafeDir: -1 | 0 | 1` theo tích vô hướng giữa hướng di chuyển WASD/Joystick và hướng ngắm `aimAngle`, áp dụng `applyStrafeLegs()` ghép nhịp chân tiến/giật lùi vào mọi pose `\"attack\"`, `\"charge\"`, `\"skill_e\"` trong khi giữ thân trên và vũ khí khóa chặt mục tiêu — triệt tiêu hoàn toàn hiện tượng \"trượt chân\" khi thả diều.",
+          "depth": 1
+        },
+        {
+          "text": "**Phân biệt `run` vs `sprint`:** Khi `sprinting = true`, tăng độ nghiêng người `+3.5px`, tăng nhịp bước `walkTime` nhanh hơn `+25%`, điều chỉnh tư thế chạy riêng từng Class (Knight ôm khiên ngang ngực, Mage bay lơ lửng nâng cao giữ nguyên Silhouette Hover `v4.4.8`, Rogue cúi sâu nhẫn giả + rụng hạt glitch vuông, Tinker xả tia lửa xanh từ balo, Ranger bật nhảy đàn hồi) và phát hạt bụi/vệt nguyên tố mảnh dưới gót chân.",
+          "depth": 1
+        },
+        {
+          "text": "**Mở rộng `HeroAnimState` từ 5 → 7 trạng thái & bảng chuẩn `ANIM_TIMING_TABLE` 60FPS:** Thêm `skill_e` (kèm `skillRecast` cho `[E2]`) và `ult_q` vào cả client lẫn `VALID_ANIM_STATES` trên `server/coopServer.ts`, theo dõi `comboStep: 1 | 2 | 3`, nâng lượng tử `poseAt` lên 8 pha (có 1–2 frame lấy đà Anticipation trước N3/Charge/Q), giữ nguyên LRU `MAX_CACHE_SIZE = 420` và đúng 41 `HeroAttackKind`.",
+          "depth": 1
+        },
+        {
+          "text": "**Game Feel siêu nhẹ 1 Pass `\"lighter\"`:** Dư ảnh dash/`skill_e` và hiệu ứng Bit Rogue glitch split dùng trực tiếp `baked.getTintedCanvas()` (0 `silCv` scratch), **Smear Arc 2 khung hình** (`drawWeaponSmearArc`) và hào quang tụ lực/`[Q]` (`drawClassAnimOverlays(..., \"glow\")`) chạy ngay trong **1 pass `globalCompositeOperation = \"lighter\"` duy nhất** (`lighterSwitchCount === 1`); bổ sung **Hitstop 60FPS** (`40–45ms` đòn kết N3, `68ms` phá Giáp Trắng / `75ms` Stagger Break & `68ms` Tuyệt Kỹ `[Q]`, kèm `animFreezeTime` cục bộ cho Co-op) và hiệu ứng lóe nền nhẹ khi tung `[Q]`.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Biên đạo Animation 5 Class đồng bộ trọn vẹn với Bộ Kỹ Năng `v4.5.0` & Raid Bosses `v4.5.1` (`src/graphics/pixelfxHeroModels.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/ClassSelect.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**Prism Knight:** Bước chạy nặng hạ trọng tâm, `sprint` ôm khiên; N1 chém ngang vàng-trắng → N2 chém ngược mở vai → N3 dậm chân đập khiên tạo sóng `[Quake]` (+ làm chậm 25%, Khiêu Khích & hitstop `45ms`); Tụ lực dựng thẳng kiếm tụ quang sáng theo `%` (nhảy đập hất tung 0.8s); `[E]` húc khiên dựng lưới lục giác sáng + Tường Khiên chặn đạn 1.2s & hợp nhất **tái kích hoạt `[E2]` (`knight_prism_beam`)** giật ngang khiên bắn tia `[Prism]` tỷ lệ DEF; `[Q]` nhảy thấp cắm kiếm xuống tâm đất dựng *Pháo Đài Cầu Vồng* 5s kèm sóng pixel cầu vồng + 2 nhịp rung nhẹ (`ultShakeEchoTime`).",
+          "depth": 1
+        },
+        {
+          "text": "**Chroma Mage:** Bay lơ lửng với **3 cầu nguyên tố (Hỏa/Băng/Sét)** sau lưng; combo luân phiên **N1 Hỏa → N2 Băng → N3 Sét** (3 cầu lóe sáng + phóng sét chuỗi); Tụ lực 2 tay nâng trượng gom 3 cầu xoay thành vòng tròn trước đầu trượng; `[E]` vẽ vòng trượng & gõ đuôi trượng gọi *Tinh Trận Trọng Lực*; `[Q]` bay cao hơn (`-6.5px`), dang rộng tay với **hào quang 7 sắc trên đầu** triệu hồi 5 đợt thiên thạch *Nhật Thực Thất Sắc*.",
+          "depth": 1
+        },
+        {
+          "text": "**Bit Rogue:** Tư thế nhẫn giả cúi sâu, sải chân dài & nhịp nhanh nhất, **lóe tàn ảnh glitch tím/cyan 1 khung hình** (bằng cached tint) khi đổi hướng gắt hoặc xoay N3; N1 đâm chéo cyan → N2 chém chữ X kép cyan+tím → N3 xoay 360° `[Wind]` kích nổ Dấu Ấn Hư Không; Tụ lực khoanh tay tụ **5 phi tiêu boomerang**; `[E]` lướt chém để lại Bóng Điểm Ảnh & hợp nhất **tái kích hoạt `[E2]` (`rogue_shadow_return`)** tan thành pixel biến về Bóng; `[Q]` chập song đao trước mặt, biến mất chớp nhoáng với **3 vệt chém chéo** rồi tách **2 phân thân hai bên**.",
+          "depth": 1
+        },
+        {
+          "text": "**Pixel Tinker:** Thân trên khóa pháo hạt theo chuột mượt khi chạy ngang, `sprint` phụt tia lửa xanh từ balo; N1/N2 giật nòng `2px` + chớp trắng, N3 buồng đạn lóe cyan bắn tia sét lớn (`radius: 7`) nảy sang mục tiêu kế bên; Tụ lực trụ chân rộng hút tia `[Volt]` vào nòng; `[E]` ném lõi đặt trụ + EMP + tự kích hoạt **động cơ phản lực lướt lùi** khi kẻ địch áp sát; `[Q]` đập cổ tay/balo phát vòng xung cyan triển khai *Giao Thức Siêu Mạch*.",
+          "depth": 1
+        },
+        {
+          "text": "**Chroma Ranger:** Bước nhảy đàn hồi, thân xoay `45°` orb-walk thả diều kèm lông mũ/áo choàng bay ngược chiều chạy; N1 kéo nhẹ → N2 nghiêng cung bắn bồi nhanh → N3 kéo sâu lóe đầu tên vàng-ngọc + bật nhẹ; Tụ lực xoay nghiêng trụ chân với dây cung sáng **3 nấc (trắng → ngọc → vàng sáng)**; `[E]` lộn nhào sát đất kèm vệt gió trăng khuyết bắn **2 mũi tên song song** đánh dấu & đẩy lùi tầm gần đồng thời reset đánh thường kích **Song Tiễn**; `[Q]` bật nhảy kéo cung lên trời bung vòng gió ngọc, tăng tốc hoạt ảnh chạy & bắn lên **`1.3×`** suốt 7s *Săn Mồi Sắc Độ*.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/graphics/paperDoll.ts",
+        "src/graphics/pixelfxHeroModels.ts",
+        "src/world/entities.ts",
+        "src/net/protocol.ts",
+        "server/coopServer.ts",
+        "src/systems/combat.ts",
+        "src/game.ts",
+        "src/ui/ClassSelect.ts",
+        "tests/heroAnimationSystemTests.ts",
+        "tests/featureTests.ts",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/graphics/paperDoll.ts`, `src/graphics/pixelfxHeroModels.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/ClassSelect.ts`, `tests/heroAnimationSystemTests.ts` (**Suite 57**), `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**145/145 feature suites PASS**, gồm **Suite 54** `v4.4.8` Model Perf/Silhouettes, **Suite 55** `v4.5.0` MMORPG Power Budget & 5-Class Rework, **Suite 56** `v4.5.1` 4-Role Mobs/3-Phase Raid Bosses, và **Suite 57** `v4.5.2` 7-State Hero Animation/Strafe & Kite/Smear Arc/Hitstop), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "handoff": "Không có breaking change; hợp nhất hoàn toàn hệ `[E2]` vào `skillRecastKind` của `v4.5.0`, bảo toàn 100% LRU `420` + Single Lighter Pass của `v4.4.8`, nhánh tối ưu `1442a34`, Stagger Break `75ms` / Guard Break `68ms` của `v4.5.1`, và giữ nguyên đúng 41 `HeroAttackKind`.",
+      "nextSteps": "Vào Sân Tập Khởi Nguyên hoặc bãi quái/Raid Boss thử trải nghiệm thả diều Strafe & Kite với Xạ Thủ / Pháp Sư / Thợ Máy, chuỗi `[E] → [E2]` của Hiệp Sĩ Lăng Kính & Sát Thủ Bit, và đồng bộ Co-op với đồng đội trên `https://pixtel.pages.dev/`."
     },
     {
       "id": "2026-12-07-phan-hoa-4-vai-tro-quai-thuong-elite-affixes",

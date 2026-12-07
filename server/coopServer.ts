@@ -306,7 +306,7 @@ const VALID_CLASS_IDS = new Set<ClassId>([
   "pixel_tinker",
   "chroma_ranger",
 ]);
-const VALID_ANIM_STATES = new Set(["idle", "run", "attack", "charge", "dash"]);
+const VALID_ANIM_STATES = new Set(["idle", "run", "attack", "charge", "dash", "skill_e", "ult_q"]);
 const VALID_ATTACK_KIND_MAP: Record<HeroAttackKind, true> = {
   punch_1: true,
   punch_2: true,
@@ -509,6 +509,19 @@ function sanitizeGatewayPlayer(
       ? value.attackKind as PlayerNetSnapshot["attackKind"]
       : "punch_1",
     attackProgress: boundedNumber(value.attackProgress, 0, 0, 1),
+    ...(value.comboStep === 1 || value.comboStep === 2 || value.comboStep === 3
+      ? { comboStep: value.comboStep }
+      : {}),
+    ...(value.skillRecast === true ? { skillRecast: true } : {}),
+    ...(value.sprinting === true ? { sprinting: true } : {}),
+    ...(value.strafeDir === -1 || value.strafeDir === 0 || value.strafeDir === 1
+      ? { strafeDir: value.strafeDir }
+      : {}),
+    ...(value.turnFlash === true ? { turnFlash: true } : {}),
+    ...(value.huntActive === true ? { huntActive: true } : {}),
+    ...(typeof value.attackElement === "string" && VALID_ELEMENTS.has(value.attackElement)
+      ? { attackElement: value.attackElement as PlayerNetSnapshot["attackElement"] }
+      : {}),
     shieldGuard: value.shieldGuard === true,
     aegisActive: value.aegisActive === true,
     buffActive: value.buffActive === true,
