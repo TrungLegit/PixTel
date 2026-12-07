@@ -118,5 +118,5 @@ export function runEpicBgmTests(): string {
   assert.ok(classSrc.includes('bgm.setTrack("create")') && classSrc.includes("bgm.unlock()"), "ClassSelect starts & unlocks epic create BGM");
   assert.ok(html.includes('id="btn-create-audio"'), "Character Select includes #btn-create-audio toggle button");
 
-  return "PASS · Suite 52: v4.4.6 Epic 6-Layer Orchestral Title & Hero-Select BGM, Global Auto-Unlock & Pre-Game Loop Protection";
+  return "PASS · Suite 53: v4.4.7 Epic 6-Layer Orchestral Title & Hero-Select BGM, Global Auto-Unlock & Pre-Game Loop Protection";
 }

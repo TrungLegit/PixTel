@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.4.6",
-  "totalEntries": 131,
+  "latestVersion": "PIXTEL v4.4.7",
+  "totalEntries": 132,
   "versions": [
     {
       "versionGroup": "v4.4",
-      "count": 7,
+      "count": 8,
       "latestDate": "2026-12-07"
     },
     {
@@ -119,16 +119,16 @@
   "entries": [
     {
       "id": "2026-12-07-them-nhac-nen-giao-huong-16-bit-epic-cho-dau",
-      "rawTimestamp": "2026-12-07 22:02",
+      "rawTimestamp": "2026-12-07 22:05",
       "date": "2026-12-07",
-      "time": "22:02",
+      "time": "22:05",
       "timezone": "UTC+7",
       "author": "chu0n6-iot",
-      "title": "Thêm Nhạc Nền Giao Hưởng 16-Bit Epic Cho Đầu Game & Chọn Nhân Vật + Vá Lỗi Im Lặng Pre-Game (`PIXTEL v4.4.6`)",
-      "commitOrBranch": "`main` (xây dựng trên nền `920c9d0` `v4.4.5`)",
+      "title": "Thêm Nhạc Nền Giao Hưởng 16-Bit Epic Cho Đầu Game & Chọn Nhân Vật + Vá Lỗi Im Lặng Pre-Game (`PIXTEL v4.4.7`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `bf45fb9` `v4.4.6`)",
       "commitNotes": [],
-      "stage": "`PIXTEL v4.4.6` — Epic 6-Layer Orchestral Title & Hero-Select BGM, Global First-Gesture Unlock & Pre-Game Loop Protection",
-      "version": "PIXTEL v4.4.6",
+      "stage": "`PIXTEL v4.4.7` — Epic 6-Layer Orchestral Title & Hero-Select BGM, Global First-Gesture Unlock & Pre-Game Loop Protection",
+      "version": "PIXTEL v4.4.7",
       "versionGroup": "v4.4",
       "highlights": [
         "**1. Vá triệt để lỗi khiến đầu game & màn chọn nhân vật bị im lặng hoàn toàn (`src/game.ts`, `src/main.ts`):**",
@@ -199,10 +199,131 @@
         "DEV_LOG.md",
         ".brain/"
       ],
-      "filesText": "`src/audio/bgmSequencer.ts`, `src/game.ts`, `src/main.ts`, `src/ui/LoginScreen.ts`, `src/ui/HomeScreen.ts`, `src/ui/ClassSelect.ts`, `index.html`, `style.css`, `tests/epicBgmTests.ts` (**Suite 52**), `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
-      "verified": "`npm run typecheck`, `npm test` (**140/140 feature suites PASS**, bao gồm **Suite 52** kiểm định 64 bước × 6 lớp nhạc epic, tổng hợp đa thanh & bộ gõ, chống `game._loop` tắt nhạc pre-game và đồng bộ các màn Đầu game / Chọn nhân vật), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "filesText": "`src/audio/bgmSequencer.ts`, `src/game.ts`, `src/main.ts`, `src/ui/LoginScreen.ts`, `src/ui/HomeScreen.ts`, `src/ui/ClassSelect.ts`, `index.html`, `style.css`, `tests/epicBgmTests.ts` (**Suite 53**), `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run typecheck`, `npm test` (**141/141 feature suites PASS**, bao gồm **Suite 52** Tutorial Dojo/60FPS & **Suite 53** Epic BGM), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
       "handoff": "Không có breaking change; vẫn tương thích 100% với các cài đặt âm lượng `pixtel_bgm_settings_v1` đã lưu của người chơi và chế độ tắt tiếng `[ESC]`.",
       "nextSteps": "Mở thử `https://pixtel.pages.dev/` sau khi Cloudflare Pages tự deploy từ `main` để thưởng thức trực tiếp bản nhạc mở đầu & chọn nhân vật."
+    },
+    {
+      "id": "2026-12-07-intro-khung-tai-sac-net-60fps-giam-vong-tron",
+      "rawTimestamp": "2026-12-07 21:55",
+      "date": "2026-12-07",
+      "time": "21:55",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot (Antigravity)",
+      "title": "Intro & Khung Tải Sắc Nét 60FPS, Giảm Vòng Tròn Vàng Khi Diệt Quái & Bản Đồ Sân Tập Khởi Nguyên Tương Tác (`PIXTEL v4.4.6`)",
+      "commitOrBranch": "`main` (nối tiếp `920c9d0` `v4.4.5`, push dưới tên `chu0n6-iot`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.6` — Crisp 2× 60FPS Intro & Loading, Clean Kill/Skill VFX & Action-Gated Interactive Tutorial Map",
+      "version": "PIXTEL v4.4.6",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Làm nét 2× & khóa mượt 60FPS cho Intro GBA và Màn Hình Đang Tải (`src/graphics/loginScene.ts`, `src/ui/LoadingScreen.ts`, `style.css`):**",
+        "**`LoginSceneRenderer` (`src/graphics/loginScene.ts`):** Nâng bộ đệm đồ họa lên **2× (`960×540`)** sắc nét; nướng sẵn một lần toàn bộ lớp nền Bayer cho Beat 1–3 (`introBeat1SkyBake`, `introBeat2SkyBake`, `introBeat2GroundBake`, `introBeat3SkyBake`) thay vì chạy ~50.000 `fillRect` mỗi khung hình; thay vòng lặp 32.400 `fillRect` của `drawBayerFlashWipe` bằng **1 lần tô `CanvasPattern` đã cache**; prewarm sẵn sprite của cả 5 Class trước khi chạy Beat 2/3; bỏ `ctx.save()/restore()` lặp lại trên từng hạt để giữ cứng 60FPS không khựng.",
+        "**`LoadingScreen` (`src/ui/LoadingScreen.ts`, `style.css`):** Nâng bộ đệm 2× sắc nét (`1024×572` ngang / 2× dọc); nướng sẵn cảnh tĩnh vào canvas đệm (`getStaticSceneBake`) và hào quang The Eraser (`getEraserAuraCanvas`); cache tọa độ DOM (`refreshLoadingLayoutCache`) loại bỏ toàn bộ 7 lần reflow `getBoundingClientRect()` mỗi khung hình; gỡ bỏ `transition: width 120ms steps(24, end)` gây giật cục và chuyển thanh tải sang nội suy liên tục 60FPS qua `requestAnimationFrame`.",
+        "**2. Hạn chế tối đa vòng tròn vàng phát ra khi dùng chiêu & diệt quái (`src/vfx/pixelfx/fx/impacts/crit-hit.js`, `src/vfx/pixelfx/fx/spawn/poof.js`, `src/vfx/pixelfx/fx/pickups/collect-burst.js`, `src/vfx/vfxManager.ts`, `src/systems/combat.ts`):**",
+        "Gỡ bỏ vòng `brokenRing` + `glowRing` vàng lớn khỏi `crit-hit.js` (giữ trọn starburst sắc nét, tia lửa và mảnh vỡ pixel), bỏ vòng tròn mở rộng `p.ring` ở `poof.js` và `collect-burst.js`, đồng thời giảm scale `crit-gold` (`0.52 -> 0.40`) & `collect-burst-legendary` (`0.72 -> 0.56`).",
+        "Trong `combat.ts`, chỉ phát sóng tròn lớn `pixtel/color-wave` khi hạ **Boss**; quái thường vẫn khôi phục màu ô đất (`colorSys.triggerWave`) nhưng thay vòng tròn bằng chùm hạt pixel sắc gọn theo màu vùng đất.",
+        "**3. Tạo riêng Bản Đồ Hướng Dẫn Tương Tác — Sân Tập Khởi Nguyên (`src/world/tutorialDojoMap.ts`, `src/world/worldMap.ts`, `src/data/tutorialSteps.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/hudPreGameRedesign.css`, `src/main.ts`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`):**",
+        "Xây dựng đấu trường riêng biệt **`Sân Tập Khởi Nguyên`** (`WorldMap.createTutorialDojo()`) không dài dòng chữ nghĩa: người chơi mới tạo nhân vật tự động vào thẳng Sân Tập với **khóa hành động theo từng bước** (`isTutorialActionUnlocked`) ép bấm thực tế từng nút, kèm làm mờ các nút đang khóa và hiệu ứng nhấp nháy sáng đúng nút cần bấm (`data-tut-focus` trên cả PC và Mobile) cùng mũi tên dẫn đường trực tiếp trên mặt đất:",
+        "1. **Di chuyển (`W A S D` / Joystick):** Đi vào vòng sáng xanh phía trước.",
+        "2. **Đánh thường (`LMB ×3` / ⚔):** Đánh trúng Mộc Nhân 3 nhịp.",
+        "3. **Tụ lực (`Giữ LMB` / Giữ ⚔):** Phá lớp Giáp Nhiễu Trắng của Mộc Nhân.",
+        "4. **Lướt né (`SPACE` / 💨):** Né vòng cảnh báo đỏ khóa dưới chân.",
+        "5. **Kỹ năng (`E` / `RMB` / Kéo nút ⚡):** Tung chiêu vào cụm 3 Mộc Nhân trong vòng mục tiêu.",
+        "6. **Hồi máu (`[1]` / 🧪) → Hạ Slime Tập Sự → Bước vào Cổng Cầu Vồng (`[F]`):** Hoàn tất về Thị Trấn Sắc Màu với đầy máu/thuốc + thưởng **`+80 Vàng & +1 Dầu Phủ Quang Phổ`**.",
+        "Hỗ trợ nút **`Bỏ qua ⏭`** gọn ở thanh trên cho người chơi cũ, và nút **`⚔ VÀO SÂN TẬP KHỞI NGUYÊN`** trong Cẩm Nang `[H]` để vào tập lại bất kỳ lúc nào."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Làm nét 2× & khóa mượt 60FPS cho Intro GBA và Màn Hình Đang Tải (`src/graphics/loginScene.ts`, `src/ui/LoadingScreen.ts`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "**`LoginSceneRenderer` (`src/graphics/loginScene.ts`):** Nâng bộ đệm đồ họa lên **2× (`960×540`)** sắc nét; nướng sẵn một lần toàn bộ lớp nền Bayer cho Beat 1–3 (`introBeat1SkyBake`, `introBeat2SkyBake`, `introBeat2GroundBake`, `introBeat3SkyBake`) thay vì chạy ~50.000 `fillRect` mỗi khung hình; thay vòng lặp 32.400 `fillRect` của `drawBayerFlashWipe` bằng **1 lần tô `CanvasPattern` đã cache**; prewarm sẵn sprite của cả 5 Class trước khi chạy Beat 2/3; bỏ `ctx.save()/restore()` lặp lại trên từng hạt để giữ cứng 60FPS không khựng.",
+          "depth": 1
+        },
+        {
+          "text": "**`LoadingScreen` (`src/ui/LoadingScreen.ts`, `style.css`):** Nâng bộ đệm 2× sắc nét (`1024×572` ngang / 2× dọc); nướng sẵn cảnh tĩnh vào canvas đệm (`getStaticSceneBake`) và hào quang The Eraser (`getEraserAuraCanvas`); cache tọa độ DOM (`refreshLoadingLayoutCache`) loại bỏ toàn bộ 7 lần reflow `getBoundingClientRect()` mỗi khung hình; gỡ bỏ `transition: width 120ms steps(24, end)` gây giật cục và chuyển thanh tải sang nội suy liên tục 60FPS qua `requestAnimationFrame`.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Hạn chế tối đa vòng tròn vàng phát ra khi dùng chiêu & diệt quái (`src/vfx/pixelfx/fx/impacts/crit-hit.js`, `src/vfx/pixelfx/fx/spawn/poof.js`, `src/vfx/pixelfx/fx/pickups/collect-burst.js`, `src/vfx/vfxManager.ts`, `src/systems/combat.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Gỡ bỏ vòng `brokenRing` + `glowRing` vàng lớn khỏi `crit-hit.js` (giữ trọn starburst sắc nét, tia lửa và mảnh vỡ pixel), bỏ vòng tròn mở rộng `p.ring` ở `poof.js` và `collect-burst.js`, đồng thời giảm scale `crit-gold` (`0.52 -> 0.40`) & `collect-burst-legendary` (`0.72 -> 0.56`).",
+          "depth": 1
+        },
+        {
+          "text": "Trong `combat.ts`, chỉ phát sóng tròn lớn `pixtel/color-wave` khi hạ **Boss**; quái thường vẫn khôi phục màu ô đất (`colorSys.triggerWave`) nhưng thay vòng tròn bằng chùm hạt pixel sắc gọn theo màu vùng đất.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Tạo riêng Bản Đồ Hướng Dẫn Tương Tác — Sân Tập Khởi Nguyên (`src/world/tutorialDojoMap.ts`, `src/world/worldMap.ts`, `src/data/tutorialSteps.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/hudPreGameRedesign.css`, `src/main.ts`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Xây dựng đấu trường riêng biệt **`Sân Tập Khởi Nguyên`** (`WorldMap.createTutorialDojo()`) không dài dòng chữ nghĩa: người chơi mới tạo nhân vật tự động vào thẳng Sân Tập với **khóa hành động theo từng bước** (`isTutorialActionUnlocked`) ép bấm thực tế từng nút, kèm làm mờ các nút đang khóa và hiệu ứng nhấp nháy sáng đúng nút cần bấm (`data-tut-focus` trên cả PC và Mobile) cùng mũi tên dẫn đường trực tiếp trên mặt đất:",
+          "depth": 1
+        },
+        {
+          "text": "1. **Di chuyển (`W A S D` / Joystick):** Đi vào vòng sáng xanh phía trước.",
+          "depth": 0
+        },
+        {
+          "text": "2. **Đánh thường (`LMB ×3` / ⚔):** Đánh trúng Mộc Nhân 3 nhịp.",
+          "depth": 0
+        },
+        {
+          "text": "3. **Tụ lực (`Giữ LMB` / Giữ ⚔):** Phá lớp Giáp Nhiễu Trắng của Mộc Nhân.",
+          "depth": 0
+        },
+        {
+          "text": "4. **Lướt né (`SPACE` / 💨):** Né vòng cảnh báo đỏ khóa dưới chân.",
+          "depth": 0
+        },
+        {
+          "text": "5. **Kỹ năng (`E` / `RMB` / Kéo nút ⚡):** Tung chiêu vào cụm 3 Mộc Nhân trong vòng mục tiêu.",
+          "depth": 0
+        },
+        {
+          "text": "6. **Hồi máu (`[1]` / 🧪) → Hạ Slime Tập Sự → Bước vào Cổng Cầu Vồng (`[F]`):** Hoàn tất về Thị Trấn Sắc Màu với đầy máu/thuốc + thưởng **`+80 Vàng & +1 Dầu Phủ Quang Phổ`**.",
+          "depth": 0
+        },
+        {
+          "text": "Hỗ trợ nút **`Bỏ qua ⏭`** gọn ở thanh trên cho người chơi cũ, và nút **`⚔ VÀO SÂN TẬP KHỞI NGUYÊN`** trong Cẩm Nang `[H]` để vào tập lại bất kỳ lúc nào.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/graphics/loginScene.ts",
+        "src/ui/LoadingScreen.ts",
+        "style.css",
+        "src/vfx/pixelfx/fx/impacts/crit-hit.js",
+        "src/vfx/pixelfx/fx/spawn/poof.js",
+        "src/vfx/pixelfx/fx/pickups/collect-burst.js",
+        "src/vfx/vfxManager.ts",
+        "src/systems/combat.ts",
+        "src/world/tutorialDojoMap.ts",
+        "src/world/worldMap.ts",
+        "src/data/tutorialSteps.ts",
+        "src/game.ts",
+        "src/ui/HUD.ts",
+        "src/ui/hudPreGameRedesign.css",
+        "src/main.ts",
+        "src/ui/ClassSelect.ts",
+        "src/ui/TutorialModal.ts",
+        "tests/tutorialDojoAndPerfTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        ".brain/"
+      ],
+      "filesText": "`src/graphics/loginScene.ts`, `src/ui/LoadingScreen.ts`, `style.css`, `src/vfx/pixelfx/fx/impacts/crit-hit.js`, `src/vfx/pixelfx/fx/spawn/poof.js`, `src/vfx/pixelfx/fx/pickups/collect-burst.js`, `src/vfx/vfxManager.ts`, `src/systems/combat.ts`, `src/world/tutorialDojoMap.ts`, `src/world/worldMap.ts`, `src/data/tutorialSteps.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/hudPreGameRedesign.css`, `src/main.ts`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `tests/tutorialDojoAndPerfTests.ts` (**Suite 52**), `tests/featureTests.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/`.",
+      "verified": "`npm run typecheck`, `npm run build:wiki`, `npm test` (**140/140 suites PASS** gồm **Suite 51** Forge/Mobile & **Suite 52** Tutorial Dojo/60FPS), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict`, và Project Brain `compact/lint/digest`.",
+      "handoff": "Không có — bảo toàn 100% 10 bản đồ `MAP_CATALOG` / `220` vật phẩm Wiki / Save V2-V3 / Lò Rèn & Mobile HUD `v4.4.5`; người chơi cũ có thể vào tập lại Sân Tập bất cứ lúc nào từ `[H]` → `⚔ VÀO SÂN TẬP KHỞI NGUYÊN`.",
+      "nextSteps": "Trải nghiệm trực tiếp trên điện thoại và PC các cảnh Intro GBA, màn hình Đang Tải và toàn bộ 6 bước trong Sân Tập Khởi Nguyên."
     },
     {
       "id": "2026-12-07-nang-cap-lo-ren-truc-quan-16-bit-mo-rong-lay",

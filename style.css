@@ -11006,7 +11006,8 @@ body #screen-loading.overlay-screen {
   box-shadow:
     inset 2px 0 0 rgba(88, 56, 22, 0.72),
     inset -2px 0 0 rgba(255, 240, 178, 0.78);
-  transition: width 120ms steps(24, end);
+  transition: none;
+  will-change: width;
 }
 
 #screen-loading #loading-tip-text {

@@ -701,7 +701,8 @@ function bootstrap() {
           profile.name,
           opts.playIntro && !hasPendingInvite,
           profile.appearance.gender,
-          game.characterMeta
+          game.characterMeta,
+          opts.enableGuide && !hasPendingInvite
         );
         if (sess?.kind === "user" && server.authMode === "supabase") {
           game.saveGame(false);

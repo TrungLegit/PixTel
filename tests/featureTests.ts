@@ -9407,6 +9407,10 @@ async function runAsyncSuitesAndPrint() {
     results.push(runForgeLayoutTests());
   }
   {
+    const { runTutorialDojoAndPerfTests } = await import("./tutorialDojoAndPerfTests");
+    results.push(runTutorialDojoAndPerfTests(makeMockCanvas));
+  }
+  {
     const { runEpicBgmTests } = await import("./epicBgmTests");
     results.push(runEpicBgmTests());
   }

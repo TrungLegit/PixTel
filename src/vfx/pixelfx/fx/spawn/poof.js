@@ -119,14 +119,12 @@ export function create(o) {
       const live = balls.filter((b) => b.delay <= 0);
       for (const layer of ["shade", "body", "cap"]) for (const b of live) drawBall(p, b, layer);
       // the pop: a white ball and an 8-ray flare for a couple of frames, then a ring
-      if (t < 0.07) {
-        const k = t / 0.07;
-        p.circle(0, CY, 9 + 3 * k, C[4]);
-        p.circle(0, CY, 7 + 3 * k, WHITE);
-        flare(p, 0, CY, 20 * (1 - k * 0.5), 1 - k, C);
+      if (t < 0.06) {
+        const k = t / 0.06;
+        p.circle(0, CY, 6 + 2 * k, C[4]);
+        p.circle(0, CY, 4 + 2 * k, WHITE);
+        flare(p, 0, CY, 14 * (1 - k * 0.5), 1 - k, C);
       }
-      const rk = (t - 0.03) / 0.2;
-      if (rk > 0 && rk < 1) p.ring(0, CY, 8 + 18 * ease.outCubic(rk), Math.max(1, 2.5 * (1 - rk)), rk < 0.3 ? WHITE : C[4], 1.1 - rk);
       for (const l of lines) {
         const u = (t - l.d) / 0.2;
         if (u <= 0 || u >= 1) continue;

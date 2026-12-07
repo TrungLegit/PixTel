@@ -1022,14 +1022,17 @@ export class HudUI {
       : biomeCfg.name
           .toLowerCase()
           .replace(/(^|\s)\S/g, (ch) => ch.toUpperCase());
-    if (this.lastRegionNameRendered !== biomeTitle) {
-      this.lastRegionNameRendered = biomeTitle;
+    const dojoBiomeTitle = this.game.inTutorialDojo ? "SÂN TẬP KHỞI NGUYÊN" : biomeTitle;
+    if (this.lastRegionNameRendered !== dojoBiomeTitle) {
+      this.lastRegionNameRendered = dojoBiomeTitle;
       const regionBannerEl = document.getElementById("hud-minimap-region");
-      if (regionBannerEl) regionBannerEl.textContent = biomeTitle;
+      if (regionBannerEl) regionBannerEl.textContent = dojoBiomeTitle;
     }
-    document.getElementById("hud-biome")!.textContent = expMap
-      ? `${expMap.name.toUpperCase()} (LV ${expMap.enemyLevelRange[0]}–${expMap.enemyLevelRange[1]})`
-      : `${biomeCfg.name} (${biomeCfg.levelRange})`;
+    document.getElementById("hud-biome")!.textContent = this.game.inTutorialDojo
+      ? "⚔ SÂN TẬP KHỞI NGUYÊN (THỰC HÀNH)"
+      : expMap
+        ? `${expMap.name.toUpperCase()} (LV ${expMap.enemyLevelRange[0]}–${expMap.enemyLevelRange[1]})`
+        : `${biomeCfg.name} (${biomeCfg.levelRange})`;
     document.getElementById("hud-restore")!.textContent = `Màu: ${this.game.colorSys.getProgressPct()}% · Trụ ${this.game.colorSys.unlockedWaypoints.size}/${WAYPOINTS.length} · Bia Ký ${this.game.discoveredLore.size}/${LORE_TABLETS.length}`;
     const goalEl = document.getElementById("hud-goal-line");
     if (goalEl) {
@@ -1291,63 +1294,68 @@ export class HudUI {
       }
     }
 
-    // Live 6-Step Beginner Practice Banner (stacked cleanly in left column, never blocks center view!)
+    // Sync live Tutorial Dojo focus attribute on body so CSS pulses the exact required button & dims locked ones!
+    if (typeof document !== "undefined" && document.body) {
+      const inDojo = Boolean(this.game.inTutorialDojo && this.game.tutorialActive);
+      document.body.classList.toggle("is-tutorial-dojo", inDojo);
+      if (inDojo) {
+        document.body.dataset.tutFocus = this.game.getTutorialFocus();
+      } else if (document.body.dataset.tutFocus) {
+        delete document.body.dataset.tutFocus;
+      }
+    }
+
+    // Sleek Action-Only Beginner Prompt Bar (NO walls of text — giant keycap/button + 3-5 word verb + progress dots!)
     if (this.tutorialBannerEl) {
       const bossActive = Boolean(this.game.getActiveBoss());
       const stepDef = BEGINNER_PRACTICE_STEPS[this.game.tutorialStep];
       if (this.game.tutorialActive && stepDef && !bossActive) {
         this.tutorialBannerEl.classList.remove("hidden");
-        const needsWeaponForE = stepDef.id === "skill_e" && !wpn;
-        this.tutorialBannerEl.classList.toggle("warn-step", needsWeaponForE);
         const isTouchUi = touchMode;
-        const stepKey = `${this.game.tutorialStep}:${this.game.tutorialComboHits}:${Boolean(wpn)}:${isTouchUi}`;
+        const inDojo = this.game.inTutorialDojo;
+        const subPhase = this.game.tutorialDojoSubPhase;
+        const stepKey = `${this.game.tutorialStep}:${subPhase}:${this.game.tutorialComboHits}:${inDojo}:${isTouchUi}`;
         if (this.lastTutorialStepKey !== stepKey) {
           this.lastTutorialStepKey = stepKey;
-          const extraCombo =
-            stepDef.id === "combo3" ? ` (${Math.min(3, this.game.tutorialComboHits)}/3 nhịp)` : "";
-          const keyBadgeText = isTouchUi ? (stepDef.touchGoalText ?? stepDef.keyBadge) : stepDef.keyBadge;
-          const descHtml =
-            stepDef.id === "skill_e" && !wpn
-              ? `<span style="color:#ffe066;font-weight:700">📦 ${
-                  isTouchUi
-                    ? stripPcKeybindTags(
-                        stepDef.touchInstruction ??
-                          "Mở Rương Tân Thủ bằng nút Tương tác cạnh Quảng Trường để mặc Vũ Khí, rồi chạm Kỹ Năng!"
-                      )
-                    : "Mở Rương Tân Thủ [F] ngay cạnh Quảng Trường để nhận Vũ Khí, sau đó nhấn [E] (hoặc Chuột Phải) tung Kỹ Năng Vũ Khí!"
-                }</span>`
-              : stepDef.id === "skill_e" && wpn
-                ? `<span style="color:#6effa8;font-weight:700">⚔ ${
-                    isTouchUi
-                      ? "Đã trang bị Vũ Khí! Chạm nút Kỹ Năng bên phải ngay bây giờ để tung Kỹ Năng Vũ Khí!"
-                      : "Đã trang bị Vũ Khí! Nhấn phím [E] (hoặc Chuột Phải) ngay bây giờ để tung Kỹ Năng Vũ Khí!"
-                  }</span>`
-                : isTouchUi
-                  ? stripPcKeybindTags(stepDef.touchInstruction ?? stepDef.desc)
-                  : stepDef.desc;
-          const progressBarHtml = renderPixelProgressBar(
-            this.game.tutorialStep + 1,
-            BEGINNER_PRACTICE_STEPS.length,
-            needsWeaponForE ? "#ffe066" : "#44ee88"
-          );
+          let badgeText = isTouchUi ? (stepDef.touchGoalText ?? stepDef.keyBadge) : stepDef.keyBadge;
+          let actionVerb = isTouchUi
+            ? stripPcKeybindTags(stepDef.touchInstruction ?? stepDef.desc)
+            : stepDef.desc;
+
+          if (stepDef.id === "combo3") {
+            const hits = Math.min(3, this.game.tutorialComboHits);
+            actionVerb = `Đánh Mộc Nhân (${hits}/3)`;
+          } else if (stepDef.id === "world_ui" && inDojo) {
+            if (subPhase === "potion") {
+              badgeText = isTouchUi ? "🧪 HỒI MÁU" : "1";
+              actionVerb = isTouchUi ? "Chạm 🧪 uống Bình Máu" : "Bấm [1] uống Bình Máu";
+            } else if (subPhase === "sparring") {
+              badgeText = isTouchUi ? "⚔ + ⚡" : "LMB + E";
+              actionVerb = "Hạ Slime Tập Sự!";
+            } else {
+              badgeText = isTouchUi ? "🌀 / 🖐" : "F / ĐI VÀO";
+              actionVerb = "Bước vào Cổng về Thị Trấn!";
+            }
+          }
+
+          const dotsHtml = BEGINNER_PRACTICE_STEPS.map((_, idx) => {
+            const cls =
+              idx < this.game.tutorialStep
+                ? "tut-dot done"
+                : idx === this.game.tutorialStep
+                  ? "tut-dot active"
+                  : "tut-dot";
+            return `<span class="${cls}"></span>`;
+          }).join("");
+
           this.tutorialBannerEl.innerHTML = `
-            <div class="tut-banner-head">
-              <span class="tut-banner-step">🌱 TÂN THỦ · BƯỚC ${this.game.tutorialStep + 1}/${BEGINNER_PRACTICE_STEPS.length}</span>
-              <div class="tut-banner-btns">
-                <button id="hud-tut-open-book" class="hud-mini-btn" data-touch-target title="Mở Cẩm Nang [H]">${renderPixelIcon("book", 12)}<span>CẨM NANG</span>${renderKeycap("H")}</button>
-                <button id="hud-tut-skip" class="hud-mini-btn" data-touch-target title="Bỏ qua hướng dẫn">BỎ QUA ✕</button>
-              </div>
+            <div class="tut-action-bar">
+              <span class="tut-action-badge">${escapeHtml(badgeText)}</span>
+              <span class="tut-action-verb">${escapeHtml(actionVerb)}</span>
+              <span class="tut-dots" aria-label="Bước ${this.game.tutorialStep + 1}/${BEGINNER_PRACTICE_STEPS.length}">${dotsHtml}</span>
+              <button id="hud-tut-skip" class="hud-mini-btn tut-skip-btn" data-touch-target title="Bỏ qua vào Thị Trấn">Bỏ qua ⏭</button>
             </div>
-            <div class="tut-banner-progress">${progressBarHtml}</div>
-            <div class="tut-banner-main">
-              ${isTouchUi ? "" : renderKeycap(keyBadgeText, "tut-key-pill")}
-              <b>${escapeHtml(stepDef.title)}${extraCombo}</b>
-            </div>
-            <div class="tut-banner-desc">${descHtml}</div>
           `;
-          this.tutorialBannerEl.querySelector("#hud-tut-open-book")?.addEventListener("click", () => {
-            this.game.toggleModal("tutorial");
-          });
           this.tutorialBannerEl.querySelector("#hud-tut-skip")?.addEventListener("click", () => {
             sfx.playUiClick();
             this.game.skipGuidedTutorial();

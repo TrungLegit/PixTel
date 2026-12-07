@@ -47,25 +47,13 @@ export function create(o) {
       lights.update(dt);
     },
     draw(p) {
-      // the flash: a white disc and a cross of light, gone in a few frames
-      if (t < 0.07) p.circle(0, CY, 5.5 * (1 - t / 0.07) + 1, WHITE);
-      if (t < 0.16) {
-        const k = 1 - t / 0.16, L = 26 * ease.outCubic(Math.min(1, t / 0.03 + 0.4)) * k;
+      // the flash: a crisp light cross without distracting circle rings
+      if (t < 0.06) p.circle(0, CY, 4 * (1 - t / 0.06) + 1, WHITE);
+      if (t < 0.14) {
+        const k = 1 - t / 0.14, L = 18 * ease.outCubic(Math.min(1, t / 0.03 + 0.4)) * k;
         for (const [dx, dy, l] of [[1, 0, 1], [-1, 0, 1], [0, 1, 0.6], [0, -1, 0.6]])
           p.line(0, CY, dx * L * l, CY + dy * L * l, (u) => (u < 0.3 ? WHITE : u < 0.65 ? C[6] : C[5]), (u) => (u < 0.5 ? 1 : (1 - u) * 2) * (0.5 + k));
-        p.glow(0, CY, 20 * k + 4, C[5], 0.6 * k);
-      }
-      // a thin ring snapping out fast, a softer ring following
-      const u1 = t / 0.32;
-      if (u1 < 1) {
-        const r = 3 + 23 * ease.outExpo(u1);
-        p.ring(0, CY, r, 1, u1 < 0.3 ? WHITE : C[6], 1.3 - u1 * 1.2);
-        p.glowRing(0, CY, r, 4, C[5], 0.4 * (1 - u1));
-      }
-      const u2 = (t - 0.04) / 0.5;
-      if (u2 > 0 && u2 < 1) {
-        const r = 2 + 16 * ease.outCubic(u2);
-        p.ring(0, CY, r, Math.max(1, 2.6 * (1 - u2)), C[5], 1 - u2);
+        p.glow(0, CY, 12 * k + 3, C[5], 0.35 * k);
       }
       // the twinkles, with short trails, flickering as they hang and wink out
       for (const s of stars) {
