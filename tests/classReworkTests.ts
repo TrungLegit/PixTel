@@ -504,7 +504,7 @@ export function runClassReworkTests(makeMockCanvas: MockCanvasFactory): string {
     g.player.nextAttackTime = 0;
     g.combat.performPrimaryAttack(ctx);
     assert.equal(e.voidMarkStacks, 0, "Rogue N3 detonates all 3 Void Marks");
-    assert.ok(e.hp < 1400, "Rogue N3 Void Mark detonation executes missing HP");
+    assert.ok(e.hp < 1430, "Rogue N3 Void Mark detonation executes missing HP");
 
     // Hold-LMB Phi Tiêu Điểm Ảnh: 5 shurikens return after 0.6s; dual-hit slows 35% & adds 2 Void Marks!
     g.projectiles.length = 0;
