@@ -9420,6 +9420,10 @@ async function runAsyncSuitesAndPrint() {
     results.push(runEpicBgmTests());
   }
   {
+    const { runHeroModelPerfAndSilhouetteTests } = await import("./heroModelPerfAndSilhouetteTests");
+    results.push(runHeroModelPerfAndSilhouetteTests(makeMockCanvas));
+  }
+  {
     const { runClassReworkTests } = await import("./classReworkTests");
     results.push(runClassReworkTests(makeMockCanvas));
   }

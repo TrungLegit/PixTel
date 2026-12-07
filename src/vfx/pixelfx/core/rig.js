@@ -670,27 +670,83 @@ function drawExtras(S) {
     }
   };
 
-  // Back accessory (Cape / Scarf / Volt Pack) behind torso
+  // Back accessory (Cape / Twin Scarf / Volt Pack / Chroma Halo / Quiver Cloak / Exotic Wings) behind torso
+  const phase = th.haloPhase || 0;
   if (th.backAccessory === "cape") {
-    const topL = atC([-2.6, 2.8, -2.5]), topR = atC([-2.4, 2.6, 2.2]);
-    const botL = add(P, [-5.6, -4.8, -3.2]), botR = add(P, [-5.2, -5.0, 2.8]);
+    const topL = atC([-2.6, 3.0, -3.1]), topR = atC([-2.4, 2.8, 2.8]);
+    const botL = add(P, [-6.0, -5.2, -3.7]), botR = add(P, [-5.5, -5.4, 3.3]);
     for (let u = 0; u <= 1.001; u += 0.25) {
       const a = add(mul(topL, 1 - u), mul(topR, u));
       const b = add(mul(botL, 1 - u), mul(botR, u));
-      sweep(a, b, 1.35, 2.0, PART.cloak, 6);
+      sweep(a, b, 1.45, 2.15, PART.cloak, 6);
     }
   } else if (th.backAccessory === "scarf") {
-    const neckBack = add(B.neck.t, mv(HR, [-2.2, 0.2, 0]));
-    const tipA = add(neckBack, [-4.8, 1.2, -1.8]);
-    const tipB = add(tipA, [-4.6, -2.1, -1.0]);
-    sweep(neckBack, tipA, 1.7, 1.3, PART.cloak, 6);
-    sweep(tipA, tipB, 1.3, 0.8, PART.cloak, 6);
+    // Bit Rogue: twin long horizontal streaming ninja scarf tails
+    const wave = (phase & 1) ? 0.9 : -0.6;
+    const neckBack = add(B.neck.t, mv(HR, [-2.0, 0.3, 0]));
+    // Upper long streaming tail
+    const tipA1 = add(neckBack, [-5.8, 1.8 + wave, -1.4]);
+    const tipB1 = add(tipA1, [-5.6, -0.6 - wave * 0.7, -0.8]);
+    sweep(neckBack, tipA1, 1.55, 1.15, PART.cloak, 6);
+    sweep(tipA1, tipB1, 1.1, 0.55, PART.cloak, 6);
+    // Lower parallel streaming tail
+    const tipA2 = add(neckBack, [-4.8, -0.4 - wave * 0.6, 1.5]);
+    const tipB2 = add(tipA2, [-5.2, -2.0 + wave * 0.5, 1.1]);
+    sweep(neckBack, tipA2, 1.35, 0.95, PART.cloak, 6);
+    sweep(tipA2, tipB2, 0.9, 0.45, PART.cloak, 6);
   } else if (th.backAccessory === "volt_pack") {
-    const pkTop = atC([-3.8, 3.0, -0.4]), pkBot = atC([-4.1, -2.2, -0.4]);
-    sweep(pkTop, pkBot, 2.4, 2.5, PART.pack, 5);
-    const coilTop = atC([-4.2, 6.2, -0.8]);
-    sweep(pkTop, coilTop, 0.75, 0.65, PART.pack, 2, 0, th.eye || WCOL.gold);
-    addGlow(coilTop, th.eye || WCOL.gold, 5);
+    // Pixel Tinker: chunky industrial dual-cell battery pack + sweeping beacon antenna
+    const pkTop = atC([-4.2, 3.4, -0.3]), pkBot = atC([-4.5, -2.5, -0.3]);
+    sweep(pkTop, pkBot, 2.8, 2.9, PART.pack, 5);
+    // Side industrial capacitor canisters for unmistakable boxy silhouette
+    sweep(atC([-4.0, 2.8, -2.4]), atC([-4.2, -1.6, -2.4]), 1.3, 1.3, PART.pack, 5);
+    sweep(atC([-4.0, 2.8, 1.8]), atC([-4.2, -1.6, 1.8]), 1.3, 1.3, PART.pack, 5);
+    const antSwing = ((phase % 4) - 1.5) * 0.65;
+    const coilBase = atC([-4.4, 3.6, -1.1]);
+    const coilTip = atC([-4.8 + antSwing * 0.4, 8.2, -1.3 + antSwing]);
+    sweep(coilBase, coilTip, 0.65, 0.45, PART.pack, 2, 0, th.eye || WCOL.gold);
+    sphere(coilTip, 1.05, PART.pack, 2, th.eye || WCOL.gold);
+    addGlow(coilTip, th.eye || WCOL.gold, 5.5);
+  } else if (th.backAccessory === "chroma_halo") {
+    // Chroma Mage: 3 tilted orbiting elemental orbs (Fire / Ice / Volt) behind shoulders — zero cape!
+    const elemCols = [
+      hex("#ff5a36") >>> 0, // Fire
+      hex("#5ef2ff") >>> 0, // Ice
+      hex("#ffe066") >>> 0, // Volt
+    ];
+    const baseAngle = phase * (Math.PI / 2) * 0.35;
+    const haloCenter = atC([-4.4, 3.8, 0]);
+    for (let k = 0; k < 3; k++) {
+      const a = baseAngle + (k * Math.PI * 2) / 3;
+      const orbPt = add(haloCenter, [
+        Math.cos(a) * 1.4 - 0.8,
+        Math.sin(a) * 4.6 + Math.cos(a) * 1.2,
+        Math.cos(a) * 5.2,
+      ]);
+      const col = k === 0 && th.mageOrbElementColor ? th.mageOrbElementColor : elemCols[k];
+      const rad = k === 0 && th.mageOrbElementColor ? 1.85 : 1.45;
+      sphere(orbPt, rad, PART.cloak, 2, col);
+      addGlow(orbPt, col, 4.8);
+    }
+  } else if (th.backAccessory === "quiver_cloak") {
+    // Chroma Ranger: diagonal back quiver with 3 fletched arrows + asymmetric half-shoulder mantle
+    const qTop = atC([-3.2, 5.2, -2.6]);
+    const qBot = atC([-3.4, -2.6, 2.2]);
+    sweep(qTop, qBot, 1.5, 1.25, PART.pack, 5);
+    // 3 protruding fletched arrow shafts above shoulder
+    const fletchCol = th.featherEmpowered ? (hex("#ffe066") >>> 0) : (th.mark || hex("#6effa8") >>> 0);
+    for (const [oz, oy] of [[-0.6, 2.4], [0.2, 3.0], [1.0, 2.1]]) {
+      const aBase = add(qTop, [0, 0.2, oz * 0.7]);
+      const aTip = add(qTop, [-1.4, oy, oz - 1.1]);
+      sweep(aBase, aTip, 0.45, 0.35, PART.cloak, 2, 0, fletchCol);
+    }
+    // Half-shoulder lightweight hunter cloak draping off the back shoulder
+    const cTop = atC([-2.2, 3.0, 1.6]);
+    const cMid = atC([-5.2, 0.4, 2.8]);
+    const cBot = add(P, [-6.4, -3.2, 2.4]);
+    sweep(cTop, cMid, 1.4, 1.65, PART.cloak, 6);
+    sweep(cMid, cBot, 1.55, 0.85, PART.cloak, 6);
+    addGlow(add(qTop, [-1.2, 2.8, -0.6]), fletchCol, 3.8);
   } else if (th.backAccessory === "prism_wings") {
     for (const sgn of [-1, 1]) {
       const root = atC([-2.6, 2.4, sgn * 2.0]);
@@ -752,10 +808,31 @@ function drawExtras(S) {
   }
 
   // Armor silhouettes build on the selected class rig without replacing its pose.
-  if (th.armorShape === "plate" || th.armorShape === "aegis") {
+  // Prism Knight asymmetric vanguard pauldron: shield-side (-1) shoulder is larger & more angular!
+  if (th.asymmetricPauldron || th.armorShape === "plate" || th.armorShape === "aegis") {
     for (const side of [-1, 1]) {
-      const shoulder = atC([0.1, 3.8, side * 3.0]);
-      ellipsoid(shoulder, CR, [2.4, 1.55, 2.0], PART.chest, 0);
+      const bigShieldSide = Boolean(th.asymmetricPauldron && side === -1);
+      const shoulder = atC([bigShieldSide ? 0.6 : 0.1, bigShieldSide ? 4.3 : 3.8, side * (bigShieldSide ? 3.5 : 3.0)]);
+      ellipsoid(
+        shoulder,
+        CR,
+        bigShieldSide ? [3.05, 2.05, 2.55] : [2.25, 1.45, 1.9],
+        PART.chest,
+        0
+      );
+      if (bigShieldSide) {
+        // Angular bevelled vanguard flange on the shield shoulder
+        sweep(
+          atC([2.2, 5.4, -4.2]),
+          atC([-1.2, 3.4, -4.4]),
+          1.1,
+          0.75,
+          PART.chest,
+          2,
+          0,
+          th.mark || WCOL.hi
+        );
+      }
       if (th.armorShape === "aegis") {
         const rivet = atC([2.35, 4.0, side * 3.0]);
         sphere(rivet, 0.65, PART.chest, 2, th.armorAccent || th.mark || WCOL.gold);
@@ -786,12 +863,12 @@ function drawExtras(S) {
     }
   } else if (hg === "plume_helm") {
     ellipsoid(atH([-0.2, 0.8, 0]), HR, [3.35, 3.3, 3.1], PART.helmet, 3);
-    // Cheek guards & T-crest
-    ellipsoid(atH([0.6, 3.1, 0]), HR, [2.2, 1.1, 0.9], PART.helmet, 6);
-    sweep(atH([-0.5, 4.1, 0]), atH([-4.4, 2.8, -0.4]), 1.4, 0.8, PART.helmet, 6);
+    // Tall heroic crest + sweeping plume
+    ellipsoid(atH([0.6, 3.4, 0]), HR, [2.3, 1.25, 0.9], PART.helmet, 6);
+    sweep(atH([-0.4, 4.6, 0]), atH([-4.8, 3.3, -0.4]), 1.5, 0.85, PART.helmet, 6);
   } else if (hg === "wizard_hat") {
-    ellipsoid(atH([-0.1, 2.0, 0]), HR, [5.1, 0.9, 5.1], PART.helmet, 3);
-    sweep(atH([0, 2.2, 0]), atH([-2.6, 8.2, -0.4]), 3.0, 0.6, PART.helmet, 3);
+    ellipsoid(atH([-0.1, 2.0, 0]), HR, [5.3, 0.9, 5.3], PART.helmet, 3);
+    sweep(atH([0, 2.2, 0]), atH([-2.8, 8.6, -0.4]), 3.0, 0.6, PART.helmet, 3);
     ellipsoid(atH([-0.2, 2.8, 0]), HR, [2.7, 0.75, 2.7], PART.helmet, 6);
   } else if (hg === "assassin_hood") {
     ellipsoid(atH([-0.4, 0.7, 0]), HR, [3.4, 3.5, 3.1], PART.helmet, 3);
@@ -806,6 +883,23 @@ function drawExtras(S) {
     sphere(gR, 1.05, PART.helmet, 2, th.eye || WCOL.gold);
     sweep(atH([-1.4, 2.4, -2.0]), atH([-2.2, 5.4, -2.2]), 0.45, 0.45, PART.helmet, 6);
     addGlow(gL, th.eye || WCOL.gold, 4);
+  } else if (hg === "ranger_circlet") {
+    // Chroma Ranger: wind-swept hair + angled ranger beret/circlet + iconic sweeping [Wind] feather!
+    ellipsoid(atH([-0.7, 1.2, -0.2]), HR, [2.95, 2.2, 2.9], PART.hair, 7);
+    // Asymmetric tilted beret / headband crest
+    ellipsoid(atH([0.2, 2.5, 0.5]), HR, [3.5, 1.1, 3.2], PART.helmet, 3);
+    sweep(atH([2.2, 2.1, -2.0]), atH([2.2, 2.1, 2.1]), 0.55, 0.55, PART.helmet, 2, 0, th.helmetAccent || WCOL.gold);
+    // Iconic sweeping wind feather curving opposite facing/run direction
+    const fWave = (phase & 1) ? 0.8 : -0.4;
+    const fBase = atH([-0.8, 3.1, 1.4]);
+    const fMid = atH([-3.6, 5.4 + fWave, 1.8]);
+    const fTip = atH([-6.8, 6.2 + fWave * 1.2, 1.4]);
+    const fCol = th.featherEmpowered
+      ? (hex("#ffe066") >>> 0)
+      : (hex("#6effa8") >>> 0);
+    sweep(fBase, fMid, 1.1, 0.85, PART.helmet, 2, 0, fCol);
+    sweep(fMid, fTip, 0.8, 0.35, PART.helmet, 2, 0, fCol);
+    addGlow(fTip, fCol, th.featherEmpowered ? 6.5 : 4.2);
   } else if (hg === "halo_crown") {
     ellipsoid(atH([-0.5, 1.2, 0]), HR, [3.1, 2.4, 2.9], PART.hair, 7);
     const haloPos = atH([-0.4, 5.2, 0]);

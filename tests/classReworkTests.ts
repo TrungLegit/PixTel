@@ -707,5 +707,5 @@ export function runClassReworkTests(makeMockCanvas: MockCanvasFactory): string {
   }
   assert.equal(getClassDef("prism_knight").passive.name, "Phản Chiếu Lăng Kính");
 
-  return "PASS · Suite 54: v4.5.0 MMORPG Power Budget, Per-Level statGrowth & MOBA x MMORPG 5-Class Rework (Passives, Recast E2, Shield Wall, Gravity Well, Shadow Anchor, Super Turrets & Mark Procs)";
+  return "PASS · Suite 55: v4.5.0 MMORPG Power Budget, Per-Level statGrowth & MOBA x MMORPG 5-Class Rework (Passives, Recast E2, Shield Wall, Gravity Well, Shadow Anchor, Super Turrets & Mark Procs)";
 }
