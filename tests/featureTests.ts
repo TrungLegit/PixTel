@@ -9402,6 +9402,10 @@ async function runAsyncSuitesAndPrint() {
     const { runLootEconomyTests } = await import("./lootEconomyTests");
     results.push(runLootEconomyTests());
   }
+  {
+    const { runForgeLayoutTests } = await import("./forgeLayoutTests");
+    results.push(runForgeLayoutTests());
+  }
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
   console.log("========================================================");

@@ -2314,8 +2314,8 @@ body.is-mobile-touch #hud-layer .hud-mini-sq::after {
   }
 
   #hud-layer .toast-stack {
-    top: auto;
-    bottom: max(368px, calc(360px + env(safe-area-inset-bottom, 0px)));
+    top: max(134px, calc(130px + env(safe-area-inset-top, 0px)));
+    bottom: auto;
     max-width: calc(100vw - 24px);
     z-index: 29;
   }
@@ -2331,14 +2331,14 @@ body.is-mobile-touch #hud-layer .hud-mini-sq::after {
 
   #hud-layer .hud-boss-bar,
   #hud-layer #hud-boss-bar {
-    top: 288px;
-    width: calc(100vw - 24px);
-    max-width: calc(100vw - 24px);
+    top: max(82px, calc(78px + env(safe-area-inset-top, 0px)));
+    width: calc(100vw - 20px);
+    max-width: calc(100vw - 20px);
   }
 
   #mobile-touch-layer .touch-joy-zone {
     width: 172px;
-    height: 194px;
+    height: 178px;
   }
 
   #mobile-touch-layer .touch-joy-base {
@@ -2350,27 +2350,29 @@ body.is-mobile-touch #hud-layer .hud-mini-sq::after {
 
   #mobile-touch-layer .touch-action-zone {
     width: 196px;
-    height: 176px;
+    height: 168px;
   }
 
   body.is-mobile-touch #hud-layer .hud-bottom-bar,
   #hud-layer .hud-bottom-bar {
-    bottom: max(204px, calc(198px + env(safe-area-inset-bottom, 0px)));
+    bottom: max(152px, calc(146px + env(safe-area-inset-bottom, 0px)));
     max-width: calc(100vw - 16px);
   }
 
   body.is-mobile-touch #hud-layer #interact-prompt {
-    bottom: max(316px, calc(308px + env(safe-area-inset-bottom, 0px)));
+    bottom: max(206px, calc(200px + env(safe-area-inset-bottom, 0px)));
     max-width: calc(100vw - 24px);
   }
 
   #mobile-rotate-banner {
     top: auto;
-    bottom: max(326px, calc(318px + env(safe-area-inset-bottom, 0px)));
+    bottom: max(206px, calc(200px + env(safe-area-inset-bottom, 0px)));
     left: 50%;
     transform: translateX(-50%);
-    width: calc(100vw - 24px);
-    max-width: 366px;
+    width: auto;
+    max-width: calc(100vw - 20px);
+    padding: 4px 8px;
+    gap: 6px;
   }
 }
 
@@ -2754,3 +2756,72 @@ body.is-mobile-touch #hud-layer .quest-tracker {
     max-width: min(260px, calc(100vw - 340px));
   }
 }
+
+/* =========================================================================
+   v4.4.5: EXPANDED PLAYFIELD, ICON-FIRST TOUCH BUTTONS & MOBILE ZERO-CLUTTER
+   ========================================================================= */
+
+/* Slimmer desktop HUD chrome so more of the playable arena stays unobstructed */
+body:not(.is-mobile-touch) #hud-layer .hud-left-stack {
+  width: clamp(232px, 20vw, 296px);
+}
+
+body:not(.is-mobile-touch) #hud-layer .hud-bottom-bar {
+  padding: 5px 8px;
+  gap: 4px;
+}
+
+#hud-layer .hud-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* On mobile touch, right thumb arc already handles Attack, Dash, Skill [E], Ult [Q], and Potion [1].
+   Hide redundant PC combat slots inside #hud-bottom-bar so it shrinks to 1 compact utility row! */
+body.is-mobile-touch #hud-layer #slot-skill-e,
+body.is-mobile-touch #hud-layer #slot-skill-q,
+body.is-mobile-touch #hud-layer #slot-skill-lmb,
+body.is-mobile-touch #hud-layer #slot-dash,
+body.is-mobile-touch #hud-layer #slot-c1 {
+  display: none !important;
+}
+
+body.is-mobile-touch #hud-layer .hud-bottom-bar {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  padding: 3px 5px;
+  gap: 4px;
+}
+
+body.is-mobile-touch #hud-layer .hud-mini-row,
+body.is-mobile-touch #hud-layer .hud-main-hotbar-row {
+  gap: 4px;
+}
+
+body.is-mobile-touch #hud-layer #hud-buff-strip {
+  gap: 3px;
+}
+
+body.is-mobile-touch #hud-layer .hud-buff-sq:not(.has-buff) {
+  display: none;
+}
+
+/* Crisp pixel SVG icon alignment on mobile touch controls */
+#mobile-touch-layer .touch-btn-ico,
+#mobile-touch-layer .touch-atk-ico,
+#mobile-touch-layer .touch-autoaim-pill,
+#mobile-touch-layer .touch-reload-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1;
+}
+
+#mobile-touch-layer .touch-btn-sub:empty {
+  display: none;
+}
+

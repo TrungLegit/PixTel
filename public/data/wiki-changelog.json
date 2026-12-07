@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.4.4",
-  "totalEntries": 129,
+  "latestVersion": "PIXTEL v4.4.5",
+  "totalEntries": 130,
   "versions": [
     {
       "versionGroup": "v4.4",
-      "count": 5,
+      "count": 6,
       "latestDate": "2026-12-07"
     },
     {
@@ -117,6 +117,102 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-07-nang-cap-lo-ren-truc-quan-16-bit-mo-rong-lay",
+      "rawTimestamp": "2026-12-07 21:45",
+      "date": "2026-12-07",
+      "time": "21:45",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Nâng Cấp Lò Rèn Trực Quan 16-Bit, Mở Rộng Layout, Icon Pixel SVG & Fix Che Màn Hình Mobile (`PIXTEL v4.4.5`)",
+      "commitOrBranch": "`main` (xây dựng trên nền `b5bec79` `v4.4.4`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.5` — Streamlined Pixel-Icon Forge Animation, Expanded Layout, Pixel SVG Icon Kit & Zero-Obstruction Mobile HUD Audit",
+      "version": "PIXTEL v4.4.5",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Nâng cấp tinh gọn, dễ hiểu hệ thống animation & nguyên lý Lò Rèn (`src/ui/ForgeModal.ts`, `index.html`, `style.css`):**",
+        "Tái thiết kế sân khấu `#forge-vfx-canvas` (`240×176`): vẽ lò rèn 16-bit có lửa bập bùng, đe sắt 16-bit, **sprite pixel thật của vật phẩm đang chọn (`drawItemIcon`)**, 2 nút nguyên liệu hai bên + tinh thể xúc tác phía trên truyền tia năng lượng khi rèn, **búa thợ rèn 16-bit vung gõ 3 nhịp dứt khoát (`CHANNEL_DURATION = 0.85s`)** kèm tia lửa `pixelfx`, chớp sáng & micro-shake.",
+        "Thêm **thanh đo trực quan Tỉ lệ Thành công / Pity / Xúc tác (`_drawRateMeter`)** ngay đáy sân khấu (Xanh lá = tỉ lệ gốc, Vàng = `+Pity`, Xanh lam = `+15% Xúc tác`) và hiệu ứng **khiên vàng `AN TOÀN +5%`** khi rèn hụt để người chơi hiểu tức thì nguyên lý *\"không vỡ đồ · hụt tích +5% Pity\"* mà không cần đọc đoạn giải thích dài.",
+        "Rút gọn 3 tab Lò Rèn (`+1..+10`, `CHẾ TẠO`, `3→1`) theo phong cách **icon pixel trước, tối thiểu hóa chữ**: dải nguyên lý bằng chip icon (`#forge-principle-strip`), dải nâng cấp trực quan `Before → After` (`.forge-flow-strip`), chip chỉ số gọn (`.forge-stat-chips`), chip nguyên liệu có icon pixel `18×18` + `có/cần` (`.forge-mat-chip`), thẻ Chế Tạo gọn (hover vẫn hiện mô tả đầy đủ), và **bệ hiến tế 3 ô trực quan** (`.forge-sac-altar` + 3 sprite món hiến tế bay tụ vào quả cầu `?` trên canvas) cho tab Rèn `3→1`.",
+        "**2. Mở rộng bộ 13 Icon Pixel SVG `12×12` `crispEdges` & giảm chữ thừa toàn HUD/Touch (`src/ui/pixelUiKit.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `index.html`):**",
+        "Bổ sung 13 icon pixel sắc nét (`hammer`, `dice`, `flame`, `potion`, `hand`, `target`, `reload`, `mic`, `mic_off`, `crystal`, `profile`, `arrow_right`, `check`) vào `PIXEL_ICON_RECTS`.",
+        "Thay toàn bộ emoji Unicode (`⚔`, `💨`, `🔥`, `🧪`, `🖐`, `🎯`, `⟳`, `🎙`, `🔇`, `🪪`) trên nút cảm ứng Mobile (`MobileTouchUI.ts`), bảng Công Dụng Của Vàng (`HUD._renderGoldGuide`) và các nút Hồ Sơ (`#hud-btn-profile`, `#hud-plate-profile-btn`, `#btn-inv-open-profile`) bằng icon pixel SVG sắc nét; bỏ dòng chữ `\"SẴN SÀNG\"` thừa trên nút Lướt & Chiêu Mobile (chỉ hiện số giây khi đang hồi chiêu), rút gọn `NHỊP 1/3` → `1/3`, `🎯 TỰ NGẮM` → `[target] AUTO/TAY`.",
+        "**3. Mở rộng không gian layout PC & sửa triệt để 4 lỗi che màn hình trên điện thoại (`style.css`, `src/ui/hudPreGameRedesign.css`):**",
+        "Mở rộng `.modal-xl` trên máy tính lên `min(1160px, 96vw) / 92dvh`, lưới Chế Tạo tự giãn `auto-fill minmax(230px, 1fr)` và làm gọn khung HUD desktop để chừa thêm không gian chiến đấu.",
+        "**Sửa che màn hình Mobile Touch (`body.is-mobile-touch`):** Ẩn 5 ô chiến đấu PC bị trùng lặp với cụm nút ngón cái phải (`#slot-skill-e`, `#slot-skill-q`, `#slot-skill-lmb`, `#slot-dash`, `#slot-c1`) bên trong `#hud-bottom-bar` và ẩn các ô buff rỗng, biến `#hud-bottom-bar` thành **1 hàng tiện ích nhỏ gọn duy nhất** (`flex-direction: row`).",
+        "**Sửa che trung tâm màn hình Dọc (Portrait `390×844`):** Đưa `#hud-boss-bar` từ `top: 288px` (trước đây đè thẳng giữa màn hình nhân vật) lên `top: max(82px, ...)` dưới thanh trạng thái, chuyển `.toast-stack` lên `top: 134px`, hạ `#hud-bottom-bar` xuống `bottom: 152px` và `#interact-prompt`/`#mobile-rotate-banner` xuống `bottom: 206px` — giải phóng hoàn toàn vùng chiến đấu giữa màn hình.",
+        "**Sửa cắt khung `#hud-gold-guide` & Lò Rèn ngang trên điện thoại:** Chuyển `#hud-gold-guide` sang `position: fixed` (`z-index: 68`) trên màn hình `<= 960px` / cao `<= 540px`; và giữ bố cục 2 cột song song (`162px 1fr`) cho `#modal-forge` trên điện thoại xoay ngang để người chơi thấy ngay hoạt ảnh búa gõ lẫn nút `RÈN` mà không cần cuộn, vẫn bảo toàn `0` `backdrop-filter`, chữ chẵn `>= 12px` và mục tiêu chạm `>= 44×44px`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Nâng cấp tinh gọn, dễ hiểu hệ thống animation & nguyên lý Lò Rèn (`src/ui/ForgeModal.ts`, `index.html`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tái thiết kế sân khấu `#forge-vfx-canvas` (`240×176`): vẽ lò rèn 16-bit có lửa bập bùng, đe sắt 16-bit, **sprite pixel thật của vật phẩm đang chọn (`drawItemIcon`)**, 2 nút nguyên liệu hai bên + tinh thể xúc tác phía trên truyền tia năng lượng khi rèn, **búa thợ rèn 16-bit vung gõ 3 nhịp dứt khoát (`CHANNEL_DURATION = 0.85s`)** kèm tia lửa `pixelfx`, chớp sáng & micro-shake.",
+          "depth": 1
+        },
+        {
+          "text": "Thêm **thanh đo trực quan Tỉ lệ Thành công / Pity / Xúc tác (`_drawRateMeter`)** ngay đáy sân khấu (Xanh lá = tỉ lệ gốc, Vàng = `+Pity`, Xanh lam = `+15% Xúc tác`) và hiệu ứng **khiên vàng `AN TOÀN +5%`** khi rèn hụt để người chơi hiểu tức thì nguyên lý *\"không vỡ đồ · hụt tích +5% Pity\"* mà không cần đọc đoạn giải thích dài.",
+          "depth": 1
+        },
+        {
+          "text": "Rút gọn 3 tab Lò Rèn (`+1..+10`, `CHẾ TẠO`, `3→1`) theo phong cách **icon pixel trước, tối thiểu hóa chữ**: dải nguyên lý bằng chip icon (`#forge-principle-strip`), dải nâng cấp trực quan `Before → After` (`.forge-flow-strip`), chip chỉ số gọn (`.forge-stat-chips`), chip nguyên liệu có icon pixel `18×18` + `có/cần` (`.forge-mat-chip`), thẻ Chế Tạo gọn (hover vẫn hiện mô tả đầy đủ), và **bệ hiến tế 3 ô trực quan** (`.forge-sac-altar` + 3 sprite món hiến tế bay tụ vào quả cầu `?` trên canvas) cho tab Rèn `3→1`.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Mở rộng bộ 13 Icon Pixel SVG `12×12` `crispEdges` & giảm chữ thừa toàn HUD/Touch (`src/ui/pixelUiKit.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `index.html`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung 13 icon pixel sắc nét (`hammer`, `dice`, `flame`, `potion`, `hand`, `target`, `reload`, `mic`, `mic_off`, `crystal`, `profile`, `arrow_right`, `check`) vào `PIXEL_ICON_RECTS`.",
+          "depth": 1
+        },
+        {
+          "text": "Thay toàn bộ emoji Unicode (`⚔`, `💨`, `🔥`, `🧪`, `🖐`, `🎯`, `⟳`, `🎙`, `🔇`, `🪪`) trên nút cảm ứng Mobile (`MobileTouchUI.ts`), bảng Công Dụng Của Vàng (`HUD._renderGoldGuide`) và các nút Hồ Sơ (`#hud-btn-profile`, `#hud-plate-profile-btn`, `#btn-inv-open-profile`) bằng icon pixel SVG sắc nét; bỏ dòng chữ `\"SẴN SÀNG\"` thừa trên nút Lướt & Chiêu Mobile (chỉ hiện số giây khi đang hồi chiêu), rút gọn `NHỊP 1/3` → `1/3`, `🎯 TỰ NGẮM` → `[target] AUTO/TAY`.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Mở rộng không gian layout PC & sửa triệt để 4 lỗi che màn hình trên điện thoại (`style.css`, `src/ui/hudPreGameRedesign.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Mở rộng `.modal-xl` trên máy tính lên `min(1160px, 96vw) / 92dvh`, lưới Chế Tạo tự giãn `auto-fill minmax(230px, 1fr)` và làm gọn khung HUD desktop để chừa thêm không gian chiến đấu.",
+          "depth": 1
+        },
+        {
+          "text": "**Sửa che màn hình Mobile Touch (`body.is-mobile-touch`):** Ẩn 5 ô chiến đấu PC bị trùng lặp với cụm nút ngón cái phải (`#slot-skill-e`, `#slot-skill-q`, `#slot-skill-lmb`, `#slot-dash`, `#slot-c1`) bên trong `#hud-bottom-bar` và ẩn các ô buff rỗng, biến `#hud-bottom-bar` thành **1 hàng tiện ích nhỏ gọn duy nhất** (`flex-direction: row`).",
+          "depth": 1
+        },
+        {
+          "text": "**Sửa che trung tâm màn hình Dọc (Portrait `390×844`):** Đưa `#hud-boss-bar` từ `top: 288px` (trước đây đè thẳng giữa màn hình nhân vật) lên `top: max(82px, ...)` dưới thanh trạng thái, chuyển `.toast-stack` lên `top: 134px`, hạ `#hud-bottom-bar` xuống `bottom: 152px` và `#interact-prompt`/`#mobile-rotate-banner` xuống `bottom: 206px` — giải phóng hoàn toàn vùng chiến đấu giữa màn hình.",
+          "depth": 1
+        },
+        {
+          "text": "**Sửa cắt khung `#hud-gold-guide` & Lò Rèn ngang trên điện thoại:** Chuyển `#hud-gold-guide` sang `position: fixed` (`z-index: 68`) trên màn hình `<= 960px` / cao `<= 540px`; và giữ bố cục 2 cột song song (`162px 1fr`) cho `#modal-forge` trên điện thoại xoay ngang để người chơi thấy ngay hoạt ảnh búa gõ lẫn nút `RÈN` mà không cần cuộn, vẫn bảo toàn `0` `backdrop-filter`, chữ chẵn `>= 12px` và mục tiêu chạm `>= 44×44px`.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/ui/pixelUiKit.ts",
+        "src/ui/ForgeModal.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/ui/HUD.ts",
+        "index.html",
+        "style.css",
+        "src/ui/hudPreGameRedesign.css",
+        "tests/forgeLayoutTests.ts",
+        "tests/featureTests.ts",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/ui/pixelUiKit.ts`, `src/ui/ForgeModal.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/HUD.ts`, `index.html`, `style.css`, `src/ui/hudPreGameRedesign.css`, `tests/forgeLayoutTests.ts` (**Suite 51**), `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run typecheck`, `npm test` (**139/139 feature suites PASS**, bao gồm **Suite 51** kiểm định 13 icon pixel SVG mới, animation/nguyên lý Lò Rèn, loại bỏ emoji thừa và các luật CSS chống che màn hình điện thoại + `0` `backdrop-filter` + cỡ chữ chẵn `>= 12px`), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "handoff": "Không có breaking change; toàn bộ DOM ID của Lò Rèn, HUD, Mobile Touch và các hệ thống lưu trữ/Co-op giữ nguyên 100%.",
+      "nextSteps": "Kiểm thử trực quan thêm trên thiết bị iOS Safari / Android Chrome thực tế sau khi Cloudflare Pages tự deploy từ `main`."
+    },
     {
       "id": "2026-12-07-tinh-gon-bo-loot-roi-tu-quai-lam-ro-loi-ich-",
       "rawTimestamp": "2026-12-07 20:10",

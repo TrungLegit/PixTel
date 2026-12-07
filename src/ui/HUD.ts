@@ -791,11 +791,20 @@ export class HudUI {
       el.innerHTML = `${renderPixelIcon(icon, 13)}<span class="hud-dock-lbl">${label}</span>${renderKeycap(key)}`;
     };
     setPrimary("hud-btn-bag", "bag", "TÚI", "I");
+    setPrimary("hud-btn-profile", "profile", "HỒ SƠ", "C");
     setPrimary("hud-btn-map", "map", "MAP", "M");
     setPrimary("hud-btn-quest", "quest", "SỔ", "J");
     setPrimary("hud-btn-guild", "shield", "BANG", "G");
     setPrimary("hud-btn-gacha", "gacha", "GACHA", "K");
     setPrimary("hud-btn-coop", "coop", "COOP", "P");
+    const plateProf = document.getElementById("hud-plate-profile-btn");
+    if (plateProf) {
+      plateProf.innerHTML = `${renderPixelIcon("profile", 13)}<span class="hud-dock-lbl">HỒ SƠ</span>${renderKeycap("C")}`;
+    }
+    const invProf = document.getElementById("btn-inv-open-profile");
+    if (invProf) {
+      invProf.innerHTML = `${renderPixelIcon("profile", 13)}<span>Hồ sơ</span>${renderKeycap("C")}`;
+    }
 
     const mailBtn = document.getElementById("hud-btn-mail");
     if (mailBtn) {
@@ -2604,25 +2613,25 @@ export class HudUI {
         : `<span class="hgg-need">${cost}G</span>`;
 
     const bpRow = nextBp
-      ? `<li><span>🎒 Mở Balo lên ${nextBp.totalSlots} ô (Mira / [I])</span>${statusBadge(nextBp.price)}</li>`
-      : `<li><span>🎒 Balo Hành Trang</span><span class="hgg-ok">MAX 80 ô</span></li>`;
+      ? `<li><span class="hgg-row-lbl">${renderPixelIcon("bag", 13)} Balo → ${nextBp.totalSlots} ô</span>${statusBadge(nextBp.price)}</li>`
+      : `<li><span class="hgg-row-lbl">${renderPixelIcon("bag", 13)} Balo</span><span class="hgg-ok">MAX 80</span></li>`;
 
     el.innerHTML = `
       <div class="hgg-head">
-        <span>${renderPixelIcon("coin", 14)} <b>VÀNG (${gold} G) DÙNG LÀM GÌ?</b></span>
+        <span>${renderPixelIcon("coin", 14)} <b>${gold} G</b></span>
         <button type="button" class="hgg-close" data-gold-act="close" aria-label="Đóng">✕</button>
       </div>
-      ${hunterSec > 0 ? `<div class="hgg-active-buff">✦ Chúc Phúc Săn Báu: +25% Vàng rơi (${hunterSec}s)</div>` : ""}
+      ${hunterSec > 0 ? `<div class="hgg-active-buff">${renderPixelIcon("spark", 12)} +25% Vàng (${hunterSec}s)</div>` : ""}
       <ul class="hgg-list">
-        <li><span>⚒ Cường hóa &amp; Rèn trang bị (Thợ Rèn Kael)</span>${statusBadge(enhancePrice)}</li>
-        <li><span>✨ Chúc Phúc 5 phút (+ATK/+DEF/+25% Vàng · Mira)</span>${statusBadge(100)}</li>
-        <li><span>🧪 Mua Thuốc, Bùa Bất Diệt &amp; Nguyên liệu (Mira)</span>${statusBadge(20)}</li>
+        <li><span class="hgg-row-lbl">${renderPixelIcon("anvil", 13)} Cường hóa &amp; Rèn</span>${statusBadge(enhancePrice)}</li>
+        <li><span class="hgg-row-lbl">${renderPixelIcon("spark", 13)} Chúc Phúc 5p (+ATK/+25% G)</span>${statusBadge(100)}</li>
+        <li><span class="hgg-row-lbl">${renderPixelIcon("potion", 13)} Thuốc &amp; Bùa (Mira)</span>${statusBadge(20)}</li>
         ${bpRow}
-        <li><span>🗝 Mua Chìa Rương Gacha [G] (${escapeHtml(biomeBanner.seasonTag.split("·")[0].trim())})</span>${statusBadge(gachaKeyPrice)}</li>
+        <li><span class="hgg-row-lbl">${renderPixelIcon("gacha", 13)} Chìa Gacha (${escapeHtml(biomeBanner.seasonTag.split("·")[0].trim())})</span>${statusBadge(gachaKeyPrice)}</li>
       </ul>
       <div class="hgg-foot">
-        <button type="button" class="px-btn sm warn" data-gold-act="gacha">🗝 Rương Gacha</button>
-        <button type="button" class="px-btn sm" data-gold-act="bag">🎒 Balo [I]</button>
+        <button type="button" class="px-btn sm warn" data-gold-act="gacha">${renderPixelIcon("gacha", 13)} Gacha</button>
+        <button type="button" class="px-btn sm" data-gold-act="bag">${renderPixelIcon("bag", 13)} Balo [I]</button>
       </div>
     `;
     el.classList.remove("hidden");

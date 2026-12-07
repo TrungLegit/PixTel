@@ -159,6 +159,9 @@
 {"created": "2026-12-06T17:06:48.436905+00:00", "dst": "file:supabase/migrations/20261206170000_cloud_player_presence.sql", "note": "", "schema_version": 1, "src": "decision:20261206170648-cloud-playeronlinepresence-and-overworld", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:02:54.525412+00:00", "dst": "file:src/data/rangerItems.ts", "note": "", "schema_version": 1, "src": "decision:20261207130254-pixtel-v443-elemental-arsenal", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:12:48.299550+00:00", "dst": "file:src/data/lootTables.ts", "note": "", "schema_version": 1, "src": "decision:20261207131248-v444-clean-monsterkill-loot", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T13:46:38.156711+00:00", "dst": "file:src/ui/ForgeModal.ts", "note": "", "schema_version": 1, "src": "decision:20261207134638-v445-streamlined-pixelicon-forge", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T13:46:38.156711+00:00", "dst": "file:src/ui/hudPreGameRedesign.css", "note": "", "schema_version": 1, "src": "decision:20261207134638-v445-streamlined-pixelicon-forge", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T13:46:38.156711+00:00", "dst": "file:src/ui/pixelUiKit.ts", "note": "", "schema_version": 1, "src": "decision:20261207134638-v445-streamlined-pixelicon-forge", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -1776,6 +1779,8 @@
 {"created": "2026-12-04T06:35:27.695202+00:00", "dst": "file:tests/phase4Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T10:25:48.140572+00:00", "dst": "file:tests/phase7Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-04T06:36:17.551758+00:00", "dst": "file:tests/phase4MigrationTests.ts", "note": "", "schema_version": 1, "src": "file:tests/fixtures/legacySaves.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T13:46:51.869475+00:00", "dst": "file:src/ui/ForgeModal.ts", "note": "", "schema_version": 1, "src": "file:tests/forgeLayoutTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T13:46:51.869475+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/forgeLayoutTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:12:47.807829+00:00", "dst": "file:src/data/lootTables.ts", "note": "", "schema_version": 1, "src": "file:tests/lootEconomyTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-04T15:56:07.309518+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/mailboxAdminQaTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-05T08:13:35.523196+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:tests/onboardingTests.ts", "type": "relates_to", "weight": 1.0}

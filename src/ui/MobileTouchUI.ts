@@ -3,12 +3,13 @@ import { bgm } from "../audio/bgmSequencer";
 import { getClassDef } from "../data/classes";
 import { getWeaponSkillForItem } from "../data/weaponSkills";
 import type { PixTelOpenWorldGame } from "../game";
+import { renderPixelIcon } from "./pixelUiKit";
 
 /**
- * Phase 1 + v4.3 Adaptive Mobile Twin-Stick Touch Controls & Ergonomic Landscape/Portrait UX:
+ * Phase 1 + v4.4.5 Adaptive Mobile Twin-Stick Touch Controls & Ergonomic Landscape/Portrait UX:
  * - Auto-activates on smartphones/tablets (`pointer: coarse` or `maxTouchPoints > 0`) and syncs `data-input-mode`.
- * - Multi-touch Left Virtual Analog Joystick + clean non-overlapping pill row (Sprint Lock, Auto-Aim, Chroma Ranger Reload).
- * - Multi-touch Right Thumb Arc/Grid (`⚔ ĐÁNH`, `💨 LƯỚT`, `✦ CHIÊU`, `🔥 TUYỆT`, `🖐 MỞ`) with >=44x44px targets & cooldown sweeps.
+ * - Multi-touch Left Virtual Analog Joystick + clean non-overlapping pill row (Auto-Aim, Chroma Ranger Reload).
+ * - Multi-touch Right Thumb Arc/Grid using crisp 12x12 pixel SVG icons (sword, boots, spark, flame, potion, hand) with >=44x44px targets & cooldown sweeps.
  */
 export class MobileTouchUI {
   private game: PixTelOpenWorldGame;
@@ -52,6 +53,8 @@ export class MobileTouchUI {
   private prevDashCd = false;
   private prevSkillCd = false;
   private prevUltReady = false;
+  private prevAutoAim: boolean | null = null;
+  private prevPttIconKey = "";
 
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
@@ -149,16 +152,32 @@ export class MobileTouchUI {
       this.joyZone.appendChild(row);
     }
 
-    // Strip desktop keycap brackets ([F], [Q], [E], [R]) inside mobile touch buttons
+    // Replace Unicode emojis & verbose labels with crisp 16-bit pixel SVG icons
+    const atkIco = this.atkBtn.querySelector(".touch-atk-ico");
+    if (atkIco) atkIco.innerHTML = renderPixelIcon("sword", 22);
+    const dashIco = this.dashBtn.querySelector(".touch-btn-ico");
+    if (dashIco) dashIco.innerHTML = renderPixelIcon("boots", 18);
     const skillIco = this.skillBtn.querySelector(".touch-btn-ico");
-    if (skillIco) skillIco.textContent = "✦ CHIÊU";
+    if (skillIco) skillIco.innerHTML = renderPixelIcon("spark", 18);
     const ultIco = this.ultBtn.querySelector(".touch-btn-ico");
-    if (ultIco) ultIco.textContent = "🔥 TUYỆT";
+    if (ultIco) ultIco.innerHTML = renderPixelIcon("flame", 18);
+    const potIco = this.potionBtn?.querySelector(".touch-btn-ico");
+    if (potIco) potIco.innerHTML = renderPixelIcon("potion", 16);
+    const intIco = this.interactBtn.querySelector(".touch-btn-ico");
+    if (intIco) intIco.innerHTML = renderPixelIcon("hand", 16);
     if (this.interactSubEl) this.interactSubEl.textContent = "MỞ";
-    if (this.reloadBtn) this.reloadBtn.textContent = "⟳ NẠP ĐẠN";
+    if (this.reloadBtn) {
+      this.reloadBtn.innerHTML = `${renderPixelIcon("reload", 13)}<span>NẠP</span>`;
+    }
+    if (this.autoAimBtn) {
+      this.autoAimBtn.innerHTML = `${renderPixelIcon("target", 13)}<span>AUTO</span>`;
+    }
+    if (this.pttBtn) {
+      this.pttBtn.innerHTML = renderPixelIcon("mic", 16);
+    }
 
-    for (const el of [this.atkBtn, this.dashBtn, this.skillBtn, this.ultBtn, this.interactBtn]) {
-      el.setAttribute("data-touch-target", "");
+    for (const el of [this.atkBtn, this.dashBtn, this.skillBtn, this.ultBtn, this.interactBtn, this.potionBtn]) {
+      el?.setAttribute("data-touch-target", "");
     }
 
     // Add dismiss button to rotate banner so portrait players can play cleanly unobstructed
@@ -505,7 +524,10 @@ export class MobileTouchUI {
         sfx.playUiClick();
         const on = this.game.toggleSmartAutoAim();
         this.autoAimBtn?.classList.toggle("on", on);
-        if (this.autoAimBtn) this.autoAimBtn.textContent = on ? "🎯 TỰ NGẮM" : "🎯 NGẮM TAY";
+        this.prevAutoAim = on;
+        if (this.autoAimBtn) {
+          this.autoAimBtn.innerHTML = `${renderPixelIcon("target", 13)}<span>${on ? "AUTO" : "TAY"}</span>`;
+        }
       });
     }
     if (this.reloadBtn) {
@@ -615,19 +637,22 @@ export class MobileTouchUI {
       p.charging && p.chargeTime >= reqCharge + 0.12 && p.chargeTime <= reqCharge + 0.34;
     this.atkBtn.classList.toggle("just-window", inJust);
     this.atkSubEl.textContent = inJust
-      ? "NHẢ NGAY!"
+      ? "NHẢ!"
       : p.charging && p.chargeTime >= reqCharge
-        ? "ĐẦY LỰC!"
+        ? "ĐẦY!"
         : p.classId === "chroma_ranger" && (p.rangerMaxAmmo ?? 0) > 0
           ? `${p.rangerAmmo ?? 0}/${p.rangerMaxAmmo}`
           : p.quickChargeTimer > 0
-            ? "TỤ NHANH!"
-            : `NHỊP ${p.comboTimer > 0 ? (p.comboStep === 0 ? 3 : p.comboStep) : 1}/3`;
+            ? "NHANH!"
+            : `${p.comboTimer > 0 ? (p.comboStep === 0 ? 3 : p.comboStep) : 1}/3`;
 
     if (this.autoAimBtn) {
       const autoOn = p.smartAutoAim !== false;
       this.autoAimBtn.classList.toggle("on", autoOn);
-      this.autoAimBtn.textContent = autoOn ? "🎯 TỰ NGẮM" : "🎯 NGẮM TAY";
+      if (this.prevAutoAim !== autoOn) {
+        this.prevAutoAim = autoOn;
+        this.autoAimBtn.innerHTML = `${renderPixelIcon("target", 13)}<span>${autoOn ? "AUTO" : "TAY"}</span>`;
+      }
     }
     if (this.reloadBtn) {
       const showReload = p.classId === "chroma_ranger" && (p.rangerMaxAmmo ?? 0) > 0 && (p.rangerAmmo ?? 0) < (p.rangerMaxAmmo ?? 0);
@@ -638,14 +663,17 @@ export class MobileTouchUI {
       const vc = this.game.voiceChat;
       this.pttBtn.classList.toggle("hidden", !vc.joined);
       if (vc.joined) {
+        const iconName = !vc.pushToTalk && vc.muted ? "mic_off" : "mic";
+        if (this.prevPttIconKey !== iconName) {
+          this.prevPttIconKey = iconName;
+          this.pttBtn.innerHTML = renderPixelIcon(iconName, 16);
+        }
         if (vc.pushToTalk) {
-          this.pttBtn.textContent = vc.pttHeld ? "🗣" : "🎙";
           this.pttBtn.title = vc.pttHeld ? "Đang nói" : "Giữ để nói";
           this.pttBtn.classList.toggle("active", vc.pttHeld);
           this.pttBtn.classList.toggle("speaking", vc.speaking);
           this.pttBtn.classList.remove("muted");
         } else {
-          this.pttBtn.textContent = vc.muted ? "🔇" : "🎙";
           this.pttBtn.title = vc.muted ? "Bật Mic" : "Tắt Mic";
           this.pttBtn.classList.toggle("muted", vc.muted);
           this.pttBtn.classList.toggle("speaking", vc.speaking);
@@ -662,7 +690,7 @@ export class MobileTouchUI {
     const dashMax = Math.max(0.4, cdef.baseStats.dashCooldown);
     const dashDeg = dashOnCd ? Math.min(360, (p.dashCd / dashMax) * 360) : 0;
     this.dashBtn.style.setProperty("--cd-deg", `${dashDeg.toFixed(1)}deg`);
-    this.dashSubEl.textContent = dashOnCd ? `${p.dashCd.toFixed(1)}s` : "SẴN SÀNG";
+    this.dashSubEl.textContent = dashOnCd ? `${p.dashCd.toFixed(1)}s` : "";
     this.dashBtn.classList.toggle("on-cd", dashOnCd);
 
     const skillOnCd = p.skillCd > 0;
@@ -675,7 +703,7 @@ export class MobileTouchUI {
       : 4.5;
     const skillDeg = skillOnCd ? Math.min(360, (p.skillCd / skillMax) * 360) : 0;
     this.skillBtn.style.setProperty("--cd-deg", `${skillDeg.toFixed(1)}deg`);
-    this.skillSubEl.textContent = skillOnCd ? `${p.skillCd.toFixed(1)}s` : "SẴN SÀNG";
+    this.skillSubEl.textContent = skillOnCd ? `${p.skillCd.toFixed(1)}s` : "";
     this.skillBtn.classList.toggle("on-cd", skillOnCd);
 
     const ultPct = Math.floor(p.overdrive);
@@ -685,14 +713,14 @@ export class MobileTouchUI {
     }
     this.prevUltReady = ultReady;
     this.ultBtn.style.setProperty("--ult-deg", `${Math.min(360, ultPct * 3.6).toFixed(1)}deg`);
-    this.ultSubEl.textContent = ultReady ? "BÙNG NỔ!" : `${ultPct}%`;
+    this.ultSubEl.textContent = ultReady ? "BÙNG!" : `${ultPct}%`;
     this.ultBtn.classList.toggle("ult-ready", ultReady);
 
     if (this.potionBtn && this.potionSubEl) {
       const potGroup = this.game.inv.getHotkeyGroupForSlot(1);
       const potCnt = this.game.inv.countConsumableGroup(potGroup);
       const potCd = p.potCd ?? 0;
-      this.potionSubEl.textContent = potCd > 0 ? `${potCd.toFixed(1)}s` : potCnt > 0 ? `x${potCnt}` : "HẾT";
+      this.potionSubEl.textContent = potCd > 0 ? `${potCd.toFixed(1)}s` : potCnt > 0 ? `x${potCnt}` : "0";
       this.potionBtn.classList.toggle("on-cd", potCd > 0 || potCnt <= 0);
       this.potionBtn.classList.toggle("empty-pot", potCnt <= 0);
     }
@@ -702,7 +730,7 @@ export class MobileTouchUI {
     const reviveAlly = this.game.coop.isConnected ? this.game.getNearestDownedAlly() : null;
     if (reviveAlly) {
       hasInteract = true;
-      interactSub = "CỨU ĐỘI";
+      interactSub = "CỨU";
     } else if (
       this.game.activeShisaEntity &&
       !this.game.activeShisaEntity.claimed &&
@@ -721,7 +749,7 @@ export class MobileTouchUI {
         );
       if (parcelNear) {
         hasInteract = true;
-        interactSub = "QUÀ ĐỘI";
+        interactSub = "QUÀ";
       } else {
         const actSt = this.game.coopActivities.state;
         const canActNode =
@@ -731,13 +759,13 @@ export class MobileTouchUI {
               actSt!.nodes.some((n) => Math.hypot(p.x - n.x, p.y - n.y) <= 52)));
         if (canActNode) {
           hasInteract = true;
-          interactSub = actSt!.kind === "capture_flag" ? "CHUYỀN CỜ" : "NÚT ĐỘI";
+          interactSub = actSt!.kind === "capture_flag" ? "CỜ" : "NÚT";
         } else if (this.game.nearestInteractable) {
           hasInteract = true;
           interactSub = "MỞ";
         } else if (this.game.findNearestTradeCandidate?.()) {
           hasInteract = true;
-          interactSub = "G.DỊCH";
+          interactSub = "GD";
         }
       }
     }

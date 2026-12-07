@@ -103,7 +103,7 @@
                 <canvas id="hud-weapon-mini-cv" width="24" height="24"></canvas>
               </div>
               <button id="hud-gold" class="hud-gold" type="button" data-touch-target aria-expanded="false" title="Nhấn để xem Vàng (G) dùng làm gì">30 G</button>
-              <button id="hud-plate-profile-btn" class="hud-mini-btn" type="button" data-touch-target style="color:#ffd166;border-color:#ffd166" title="Mở Hồ Sơ, Danh Thiếp &amp; Ấn Ký Vinh Danh [C]">🪪 HỒ SƠ [C]</button>
+              <button id="hud-plate-profile-btn" class="hud-mini-btn" type="button" data-touch-target style="color:#ffd166;border-color:#ffd166" title="Mở Hồ Sơ, Danh Thiếp &amp; Ấn Ký Vinh Danh [C]">HỒ SƠ [C]</button>
               <div id="hud-session-badge" class="hud-session-badge">GUEST · KHÔNG LƯU VĨNH VIỄN</div>
             </div>
             <div id="hud-gold-guide" class="hud-gold-guide hidden" role="dialog" aria-label="Công dụng của Vàng"></div>
@@ -313,43 +313,43 @@
         <div id="touch-joy-base" class="touch-joy-base">
           <div id="touch-joy-knob" class="touch-joy-knob"></div>
         </div>
-        <button id="touch-btn-sprint" class="touch-sprint-pill" type="button">⚡ CHẠY</button>
-        <button id="touch-btn-autoaim" class="touch-autoaim-pill on" type="button">🎯 TỰ NGẮM</button>
-        <button id="touch-btn-reload" class="touch-reload-pill hidden" type="button">⟳ NẠP [R]</button>
+        <button id="touch-btn-sprint" class="touch-sprint-pill" type="button">CHẠY</button>
+        <button id="touch-btn-autoaim" class="touch-autoaim-pill on" type="button" title="Bật/Tắt Tự Ngắm">AUTO</button>
+        <button id="touch-btn-reload" class="touch-reload-pill hidden" type="button" title="Nạp Đạn [R]">NẠP</button>
       </div>
 
       <div id="touch-action-zone" class="touch-action-zone">
-        <button id="touch-btn-ptt" class="touch-ptt-pill hidden" type="button" data-touch-target>🎙 GIỮ NÓI</button>
-        <div id="touch-btn-interact" class="touch-arc-btn interact-btn">
-          <span class="touch-btn-ico">🖐</span>
-          <span id="touch-interact-sub" class="touch-btn-sub">[F] MỞ</span>
+        <button id="touch-btn-ptt" class="touch-ptt-pill hidden" type="button" data-touch-target title="Voice Chat">MIC</button>
+        <div id="touch-btn-interact" class="touch-arc-btn interact-btn" title="Tương tác [F]">
+          <span class="touch-btn-ico"></span>
+          <span id="touch-interact-sub" class="touch-btn-sub">MỞ</span>
         </div>
-        <div id="touch-btn-potion" class="touch-arc-btn potion-btn">
-          <span class="touch-btn-ico">🧪 MÁU</span>
+        <div id="touch-btn-potion" class="touch-arc-btn potion-btn" title="Dùng Thuốc Hồi Máu [1]">
+          <span class="touch-btn-ico"></span>
           <span id="touch-potion-sub" class="touch-btn-sub">x0</span>
         </div>
-        <div id="touch-btn-ult" class="touch-arc-btn ult-btn">
-          <span class="touch-btn-ico">🔥 [Q]</span>
+        <div id="touch-btn-ult" class="touch-arc-btn ult-btn" title="Tuyệt Kỹ [Q]">
+          <span class="touch-btn-ico"></span>
           <span id="touch-ult-sub" class="touch-btn-sub">0%</span>
         </div>
-        <div id="touch-btn-skill" class="touch-arc-btn skill-btn">
-          <span class="touch-btn-ico">✦ [E]</span>
-          <span id="touch-skill-sub" class="touch-btn-sub">SẴN SÀNG</span>
+        <div id="touch-btn-skill" class="touch-arc-btn skill-btn" title="Kỹ Năng [E] · Giữ kéo để ngắm">
+          <span class="touch-btn-ico"></span>
+          <span id="touch-skill-sub" class="touch-btn-sub"></span>
         </div>
-        <div id="touch-btn-dash" class="touch-arc-btn dash-btn">
-          <span class="touch-btn-ico">💨 LƯỚT</span>
-          <span id="touch-dash-sub" class="touch-btn-sub">SẴN SÀNG</span>
+        <div id="touch-btn-dash" class="touch-arc-btn dash-btn" title="Lướt né [Space]">
+          <span class="touch-btn-ico"></span>
+          <span id="touch-dash-sub" class="touch-btn-sub"></span>
         </div>
-        <div id="touch-btn-atk" class="touch-atk-btn">
-          <span class="touch-atk-ico">⚔ ĐÁNH</span>
-          <span id="touch-atk-sub" class="touch-atk-sub">NHỊP 1/3</span>
+        <div id="touch-btn-atk" class="touch-atk-btn" title="Đánh / Giữ tụ lực">
+          <span class="touch-atk-ico"></span>
+          <span id="touch-atk-sub" class="touch-atk-sub">1/3</span>
         </div>
       </div>
     </div>
 
     <div id="mobile-rotate-banner" class="mobile-rotate-banner hidden">
-      <span>📱 Xoay ngang điện thoại để chiến đấu rộng rãi hơn!</span>
-      <button id="btn-rotate-fullscreen" class="px-btn sm primary" type="button">⛶ TOÀN MÀN HÌNH NGANG</button>
+      <span>Xoay ngang rộng hơn</span>
+      <button id="btn-rotate-fullscreen" class="px-btn sm primary" type="button">TOÀN MÀN HÌNH</button>
     </div>
 
     <!-- ONBOARDING SCREEN 1: PIXTEL LOGIN (CARVED BRONZE + GBA CINEMATIC INTRO + RAINBOW PILLAR) -->
@@ -828,7 +828,7 @@
             </div>
             <div id="inv-item-detail" class="item-detail-box inv-compact-detail"></div>
             <div class="inv-right-footer">
-              <button id="btn-inv-open-profile" class="px-btn mockup-dark-btn inv-foot-btn" type="button" data-touch-target title="Mở Hồ Sơ, Danh Thiếp, Hiệu Ứng Tên &amp; Dải Lụa Chạy [C]" style="color:#ffd166;border-color:#ffd166">🪪 Hồ sơ [C]</button>
+              <button id="btn-inv-open-profile" class="px-btn mockup-dark-btn inv-foot-btn" type="button" data-touch-target title="Mở Hồ Sơ, Danh Thiếp, Hiệu Ứng Tên &amp; Dải Lụa Chạy [C]" style="color:#ffd166;border-color:#ffd166">Hồ sơ [C]</button>
               <button id="btn-toggle-quicksell" class="px-btn mockup-dark-btn inv-foot-btn" type="button" title="Chọn nhanh đồ muốn bán để thu vàng">Bán nhanh</button>
               <button id="btn-close-inventory-bottom" class="px-btn mockup-dark-btn inv-foot-btn" type="button" title="Đóng Túi đồ [I]">ĐÓNG [I]</button>
             </div>
@@ -863,26 +863,26 @@
       </div>
     </div>
 
-    <!-- MODAL: BLACKSMITH RUNE MATRIX FORGE -->
+    <!-- MODAL: BLACKSMITH ANVIL & RUNE FORGE -->
     <div id="modal-forge" class="modal-backdrop hidden">
-      <div class="modal-box modal-xl">
+      <div class="modal-box modal-xl forge-modal-box">
         <div class="modal-header">
-          <div>✡ MA TRẬN LUYỆN KHÍ — <span id="forge-gold-val" style="color:#ffe066">0 G</span></div>
-          <button id="btn-close-forge" class="px-btn sm">✕ ĐÓNG</button>
+          <div class="forge-hdr-title"><span id="forge-title-ico"></span><span>LÒ RÈN</span><span id="forge-gold-val" class="forge-gold-pill">0 G</span></div>
+          <button id="btn-close-forge" class="px-btn sm" aria-label="Đóng Lò Rèn">✕</button>
         </div>
         <div class="forge-top-bar">
           <div class="forge-tabs">
-            <button id="forge-tab-enhance" class="px-btn active">✡ LUYỆN MA TRẬN & KHẢM SẮC (+0 → +10)</button>
-            <button id="forge-tab-craft" class="px-btn">⚒ CHẾ TẠO (LAM / TÍM / CAM / CỔ VẬT)</button>
-            <button id="forge-tab-random" class="px-btn">🎲 HIẾN TẾ & RÈN NGẪU NHIÊN</button>
+            <button id="forge-tab-enhance" class="px-btn active" title="Cường hóa +1 đến +10 &amp; Khảm Sắc Tố">CƯỜNG HÓA +1..+10</button>
+            <button id="forge-tab-craft" class="px-btn" title="Chế tạo trang bị từ nguyên liệu">CHẾ TẠO</button>
+            <button id="forge-tab-random" class="px-btn" title="Hiến tế 3 món để rèn 1 món phẩm chất cao hơn">RÈN 3→1</button>
           </div>
-          <div class="forge-banner-hint">Tụ linh trận pháp để +1 & thức tỉnh dòng phụ · +5 mở khe Sắc Tố!</div>
+          <div id="forge-principle-strip" class="forge-principle-strip" aria-label="Nguyên lý lò rèn"></div>
         </div>
         <div class="forge-matrix-shell">
           <div class="forge-matrix-col">
             <div class="forge-canvas-wrap">
               <canvas id="forge-vfx-canvas" width="240" height="176"></canvas>
-              <span class="fx-tag">MA TRẬN LUYỆN KHÍ</span>
+              <span id="forge-stage-tag" class="fx-tag">ĐE RÈN</span>
             </div>
             <div id="forge-matrix-legend" class="forge-matrix-legend"></div>
           </div>
