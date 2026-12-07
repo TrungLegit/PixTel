@@ -8,6 +8,16 @@ const ATT_COST_GOLD = 50;
 const ATT_MAX_CATCHUP = 6;
 const ATT_TOTAL_DAYS = 7;
 const ATT_MAIL_EXPIRY_DAYS = 30;
+const LEADERBOARD_CACHE_TTL_MS = 15_000;
+const GIFTCODES_PUBLIC_CACHE_TTL_MS = 15_000;
+const LIVE_EVENTS_CACHE_TTL_MS = 15_000;
+
+const leaderboardCache = new Map<
+  number,
+  { expiresAt: number; payload: { players: unknown[]; guilds: unknown[]; updatedAt: string } }
+>();
+let publicGiftCodesCache: { expiresAt: number; codes: unknown[] } | null = null;
+let liveEventsCache: { expiresAt: number; rows: Array<Record<string, unknown>> } | null = null;
 
 export const STACKABLE_DEF_IDS: string[] = [
   "pot_hp_small", "pot_hp", "pot_hp_greater", "pot_hp_supreme", "pot_elixir_chroma",
@@ -561,6 +571,11 @@ export async function handlePublicLiveRoutes(ctx: {
   if (req.method === "GET" && path === "/api/leaderboard") {
     const rawLimit = Number(url.searchParams.get("limit") ?? 25);
     const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(50, Math.floor(rawLimit))) : 25;
+    const nowMs = Date.now();
+    const cached = leaderboardCache.get(limit);
+    if (cached && nowMs < cached.expiresAt) {
+      return jResp(200, cached.payload, cors);
+    }
     const [{ data: saves }, guilds] = await Promise.all([
       admin.from("player_saves").select("user_id, save_json").eq("character_slot", 1).limit(200),
       fetchGuildRankingsData(admin, limit),
@@ -606,11 +621,16 @@ export async function handlePublicLiveRoutes(ctx: {
       .slice(0, limit)
       .map((p, idx) => ({ rank: idx + 1, ...p }));
 
-    return jResp(200, { players, guilds, updatedAt: new Date().toISOString() }, cors);
+    const payload = { players, guilds, updatedAt: new Date().toISOString() };
+    leaderboardCache.set(limit, { expiresAt: Date.now() + LEADERBOARD_CACHE_TTL_MS, payload });
+    return jResp(200, payload, cors);
   }
 
   if (req.method === "GET" && path === "/api/giftcodes/public") {
     const nowMs = Date.now();
+    if (publicGiftCodesCache && nowMs < publicGiftCodesCache.expiresAt) {
+      return jResp(200, { codes: publicGiftCodesCache.codes }, cors);
+    }
     const { data: rows, error } = await admin
       .from("gift_codes")
       .select("*")
@@ -651,19 +671,27 @@ export async function handlePublicLiveRoutes(ctx: {
           status: remaining <= Math.max(5, Math.floor(maxUses * 0.2)) ? "limited" : "active",
         };
       });
+    publicGiftCodesCache = { expiresAt: Date.now() + GIFTCODES_PUBLIC_CACHE_TTL_MS, codes };
     return jResp(200, { codes }, cors);
   }
 
   if (req.method === "GET" && path === "/api/events/active") {
     const nowMs = Date.now();
-    const { data: evRows, error } = await admin
-      .from("live_events")
-      .select("*")
-      .eq("enabled", true)
-      .order("starts_at", { ascending: true });
-    if (error) return jResp(503, { error: "Không tải được sự kiện trực tuyến." }, cors);
+    let evRows: Array<Record<string, unknown>>;
+    if (liveEventsCache && nowMs < liveEventsCache.expiresAt) {
+      evRows = liveEventsCache.rows;
+    } else {
+      const { data, error } = await admin
+        .from("live_events")
+        .select("*")
+        .eq("enabled", true)
+        .order("starts_at", { ascending: true });
+      if (error) return jResp(503, { error: "Không tải được sự kiện trực tuyến." }, cors);
+      evRows = (data ?? []) as Array<Record<string, unknown>>;
+      liveEventsCache = { expiresAt: Date.now() + LIVE_EVENTS_CACHE_TTL_MS, rows: evRows };
+    }
 
-    const activeRows = (evRows ?? []).filter((ev) => {
+    const activeRows = evRows.filter((ev) => {
       const s = Date.parse(String(ev.starts_at));
       const e = Date.parse(String(ev.ends_at));
       return Number.isFinite(s) && Number.isFinite(e) && s <= nowMs && nowMs <= e;
@@ -1267,7 +1295,10 @@ export async function handleAuthenticatedLiveRoutes(ctx: {
     if (error || !isRec(data)) {
       return jResp(500, { error: error?.message ?? "Lỗi đổi mã quà tặng.", errorCode: "GIFT_CODE_SERVER_ERROR" }, cors);
     }
-    if (data.ok === true) return jResp(200, data, cors);
+    if (data.ok === true) {
+      publicGiftCodesCache = null;
+      return jResp(200, data, cors);
+    }
     const status = typeof data.statusCode === "number" ? data.statusCode : 400;
     return jResp(status, {
       error: String(data.message ?? "Không thể đổi mã quà tặng."),

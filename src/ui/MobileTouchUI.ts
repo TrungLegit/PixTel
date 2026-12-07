@@ -55,6 +55,28 @@ export class MobileTouchUI {
   private prevUltReady = false;
   private prevAutoAim: boolean | null = null;
   private prevPttIconKey = "";
+  private prevShowRotate: boolean | null = null;
+  private prevRootShown: boolean | null = null;
+  private prevAtkJust: boolean | null = null;
+  private prevAtkSubText: string | null = null;
+  private prevShowReload: boolean | null = null;
+  private prevPttVisible: boolean | null = null;
+  private prevPttStateSig = "";
+  private prevDashDeg: string | null = null;
+  private prevDashSubText: string | null = null;
+  private prevDashOnCdClass: boolean | null = null;
+  private prevSkillDeg: string | null = null;
+  private prevSkillSubText: string | null = null;
+  private prevSkillRecastClass: boolean | null = null;
+  private prevSkillOnCdClass: boolean | null = null;
+  private prevUltDeg: string | null = null;
+  private prevUltSubText: string | null = null;
+  private prevUltReadyClass: boolean | null = null;
+  private prevPotSubText: string | null = null;
+  private prevPotOnCd: boolean | null = null;
+  private prevPotEmpty: boolean | null = null;
+  private prevInteractActive: boolean | null = null;
+  private prevInteractSub: string | null = null;
 
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
@@ -221,8 +243,11 @@ export class MobileTouchUI {
         isPortrait &&
         !this.rotateBannerDismissed
     );
-    this.rotateBanner.classList.toggle("hidden", !showRotate);
-    document.body.classList.toggle("has-rotate-banner", showRotate);
+    if (this.prevShowRotate !== showRotate) {
+      this.prevShowRotate = showRotate;
+      this.rotateBanner.classList.toggle("hidden", !showRotate);
+      document.body.classList.toggle("has-rotate-banner", showRotate);
+    }
   }
 
   private _resetAllTouches() {
@@ -238,8 +263,10 @@ export class MobileTouchUI {
     this.joyKnob.style.transform = `translate(0px, 0px)`;
     this.joyBase.classList.remove("active", "sprinting");
     this.atkBtn.classList.remove("pressing", "just-window");
+    this.prevAtkJust = false;
     this.game.voiceChat.setPushToTalkHeld(false);
     this.pttBtn?.classList.remove("active", "speaking");
+    this.prevPttStateSig = "";
     this.game.mobileEndAttack();
   }
 
@@ -387,6 +414,7 @@ export class MobileTouchUI {
         if (ev.changedTouches[i].identifier === this.atkTouchId) {
           this.atkTouchId = null;
           this.atkBtn.classList.remove("pressing", "just-window");
+          this.prevAtkJust = false;
           this.game.mobileEndAttack();
           break;
         }
@@ -407,6 +435,7 @@ export class MobileTouchUI {
     window.addEventListener("mouseup", () => {
       if (this.atkTouchId === null && this.atkBtn.classList.contains("pressing")) {
         this.atkBtn.classList.remove("pressing", "just-window");
+        this.prevAtkJust = false;
         this.game.mobileEndAttack();
       }
     });
@@ -542,6 +571,7 @@ export class MobileTouchUI {
           this.game.voiceChat.setPushToTalkHeld(false);
         }
         this.pttBtn?.classList.remove("active");
+        this.prevPttStateSig = "";
       };
       this.pttBtn.addEventListener("pointerdown", (ev) => {
         ev.preventDefault();
@@ -553,6 +583,7 @@ export class MobileTouchUI {
         if (vc.pushToTalk) {
           vc.setPushToTalkHeld(true);
           this.pttBtn?.classList.add("active");
+          this.prevPttStateSig = "";
           try {
             this.pttBtn?.setPointerCapture(ev.pointerId);
           } catch {
@@ -609,7 +640,10 @@ export class MobileTouchUI {
     this._checkOrientation();
     const show =
       this.game.mobileMode && this.game.running && this.game.activeModal === null;
-    this.root.classList.toggle("hidden", !show);
+    if (this.prevRootShown !== show) {
+      this.prevRootShown = show;
+      this.root.classList.toggle("hidden", !show);
+    }
     if (!show) {
       if (
         this.wasVisible ||
@@ -635,8 +669,11 @@ export class MobileTouchUI {
     const reqCharge = this.game.getRequiredChargeSec();
     const inJust =
       p.charging && p.chargeTime >= reqCharge + 0.12 && p.chargeTime <= reqCharge + 0.34;
-    this.atkBtn.classList.toggle("just-window", inJust);
-    this.atkSubEl.textContent = inJust
+    if (this.prevAtkJust !== inJust) {
+      this.prevAtkJust = inJust;
+      this.atkBtn.classList.toggle("just-window", inJust);
+    }
+    const atkSubText = inJust
       ? "NHẢ!"
       : p.charging && p.chargeTime >= reqCharge
         ? "ĐẦY!"
@@ -645,39 +682,55 @@ export class MobileTouchUI {
           : p.quickChargeTimer > 0
             ? "NHANH!"
             : `${p.comboTimer > 0 ? (p.comboStep === 0 ? 3 : p.comboStep) : 1}/3`;
+    if (this.prevAtkSubText !== atkSubText) {
+      this.prevAtkSubText = atkSubText;
+      this.atkSubEl.textContent = atkSubText;
+    }
 
     if (this.autoAimBtn) {
       const autoOn = p.smartAutoAim !== false;
-      this.autoAimBtn.classList.toggle("on", autoOn);
       if (this.prevAutoAim !== autoOn) {
         this.prevAutoAim = autoOn;
+        this.autoAimBtn.classList.toggle("on", autoOn);
         this.autoAimBtn.innerHTML = `${renderPixelIcon("target", 13)}<span>${autoOn ? "AUTO" : "TAY"}</span>`;
       }
     }
     if (this.reloadBtn) {
       const showReload = p.classId === "chroma_ranger" && (p.rangerMaxAmmo ?? 0) > 0 && (p.rangerAmmo ?? 0) < (p.rangerMaxAmmo ?? 0);
-      this.reloadBtn.classList.toggle("hidden", !showReload);
+      if (this.prevShowReload !== showReload) {
+        this.prevShowReload = showReload;
+        this.reloadBtn.classList.toggle("hidden", !showReload);
+      }
     }
 
     if (this.pttBtn) {
       const vc = this.game.voiceChat;
-      this.pttBtn.classList.toggle("hidden", !vc.joined);
+      if (this.prevPttVisible !== vc.joined) {
+        this.prevPttVisible = vc.joined;
+        this.pttBtn.classList.toggle("hidden", !vc.joined);
+      }
       if (vc.joined) {
         const iconName = !vc.pushToTalk && vc.muted ? "mic_off" : "mic";
         if (this.prevPttIconKey !== iconName) {
           this.prevPttIconKey = iconName;
           this.pttBtn.innerHTML = renderPixelIcon(iconName, 16);
         }
-        if (vc.pushToTalk) {
-          this.pttBtn.title = vc.pttHeld ? "Đang nói" : "Giữ để nói";
-          this.pttBtn.classList.toggle("active", vc.pttHeld);
-          this.pttBtn.classList.toggle("speaking", vc.speaking);
-          this.pttBtn.classList.remove("muted");
-        } else {
-          this.pttBtn.title = vc.muted ? "Bật Mic" : "Tắt Mic";
-          this.pttBtn.classList.toggle("muted", vc.muted);
-          this.pttBtn.classList.toggle("speaking", vc.speaking);
-          this.pttBtn.classList.remove("active");
+        const pttSig = vc.pushToTalk
+          ? `ptt|${vc.pttHeld ? 1 : 0}|${vc.speaking ? 1 : 0}`
+          : `mic|${vc.muted ? 1 : 0}|${vc.speaking ? 1 : 0}`;
+        if (this.prevPttStateSig !== pttSig) {
+          this.prevPttStateSig = pttSig;
+          if (vc.pushToTalk) {
+            this.pttBtn.title = vc.pttHeld ? "Đang nói" : "Giữ để nói";
+            this.pttBtn.classList.toggle("active", vc.pttHeld);
+            this.pttBtn.classList.toggle("speaking", vc.speaking);
+            this.pttBtn.classList.remove("muted");
+          } else {
+            this.pttBtn.title = vc.muted ? "Bật Mic" : "Tắt Mic";
+            this.pttBtn.classList.toggle("muted", vc.muted);
+            this.pttBtn.classList.toggle("speaking", vc.speaking);
+            this.pttBtn.classList.remove("active");
+          }
         }
       }
     }
@@ -689,9 +742,20 @@ export class MobileTouchUI {
     this.prevDashCd = dashOnCd;
     const dashMax = Math.max(0.4, cdef.baseStats.dashCooldown);
     const dashDeg = dashOnCd ? Math.min(360, (p.dashCd / dashMax) * 360) : 0;
-    this.dashBtn.style.setProperty("--cd-deg", `${dashDeg.toFixed(1)}deg`);
-    this.dashSubEl.textContent = dashOnCd ? `${p.dashCd.toFixed(1)}s` : "";
-    this.dashBtn.classList.toggle("on-cd", dashOnCd);
+    const dashDegStr = `${dashDeg.toFixed(1)}deg`;
+    if (this.prevDashDeg !== dashDegStr) {
+      this.prevDashDeg = dashDegStr;
+      this.dashBtn.style.setProperty("--cd-deg", dashDegStr);
+    }
+    const dashSubText = dashOnCd ? `${p.dashCd.toFixed(1)}s` : "";
+    if (this.prevDashSubText !== dashSubText) {
+      this.prevDashSubText = dashSubText;
+      this.dashSubEl.textContent = dashSubText;
+    }
+    if (this.prevDashOnCdClass !== dashOnCd) {
+      this.prevDashOnCdClass = dashOnCd;
+      this.dashBtn.classList.toggle("on-cd", dashOnCd);
+    }
 
     const recastActive = Boolean(p.skillRecastKind && (p.skillRecastTimer ?? 0) > 0);
     const skillOnCd = !recastActive && p.skillCd > 0;
@@ -703,14 +767,28 @@ export class MobileTouchUI {
       ? Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + p.skillCdPct))
       : 4.5;
     const skillDeg = skillOnCd ? Math.min(360, (p.skillCd / skillMax) * 360) : 0;
-    this.skillBtn.style.setProperty("--cd-deg", `${skillDeg.toFixed(1)}deg`);
-    this.skillSubEl.textContent = recastActive
+    const skillDegStr = `${skillDeg.toFixed(1)}deg`;
+    if (this.prevSkillDeg !== skillDegStr) {
+      this.prevSkillDeg = skillDegStr;
+      this.skillBtn.style.setProperty("--cd-deg", skillDegStr);
+    }
+    const skillSubText = recastActive
       ? `E2 ${(p.skillRecastTimer ?? 0).toFixed(1)}s`
       : skillOnCd
         ? `${p.skillCd.toFixed(1)}s`
         : "";
-    this.skillBtn.classList.toggle("recast-ready", recastActive);
-    this.skillBtn.classList.toggle("on-cd", skillOnCd);
+    if (this.prevSkillSubText !== skillSubText) {
+      this.prevSkillSubText = skillSubText;
+      this.skillSubEl.textContent = skillSubText;
+    }
+    if (this.prevSkillRecastClass !== recastActive) {
+      this.prevSkillRecastClass = recastActive;
+      this.skillBtn.classList.toggle("recast-ready", recastActive);
+    }
+    if (this.prevSkillOnCdClass !== skillOnCd) {
+      this.prevSkillOnCdClass = skillOnCd;
+      this.skillBtn.classList.toggle("on-cd", skillOnCd);
+    }
 
     const ultPct = Math.floor(p.overdrive);
     const ultReady = ultPct >= 100;
@@ -718,17 +796,40 @@ export class MobileTouchUI {
       this._triggerTouchFlash(this.ultBtn);
     }
     this.prevUltReady = ultReady;
-    this.ultBtn.style.setProperty("--ult-deg", `${Math.min(360, ultPct * 3.6).toFixed(1)}deg`);
-    this.ultSubEl.textContent = ultReady ? "BÙNG!" : `${ultPct}%`;
-    this.ultBtn.classList.toggle("ult-ready", ultReady);
+    const ultDegStr = `${Math.min(360, ultPct * 3.6).toFixed(1)}deg`;
+    if (this.prevUltDeg !== ultDegStr) {
+      this.prevUltDeg = ultDegStr;
+      this.ultBtn.style.setProperty("--ult-deg", ultDegStr);
+    }
+    const ultSubText = ultReady ? "BÙNG!" : `${ultPct}%`;
+    if (this.prevUltSubText !== ultSubText) {
+      this.prevUltSubText = ultSubText;
+      this.ultSubEl.textContent = ultSubText;
+    }
+    if (this.prevUltReadyClass !== ultReady) {
+      this.prevUltReadyClass = ultReady;
+      this.ultBtn.classList.toggle("ult-ready", ultReady);
+    }
 
     if (this.potionBtn && this.potionSubEl) {
       const potGroup = this.game.inv.getHotkeyGroupForSlot(1);
       const potCnt = this.game.inv.countConsumableGroup(potGroup);
       const potCd = p.potCd ?? 0;
-      this.potionSubEl.textContent = potCd > 0 ? `${potCd.toFixed(1)}s` : potCnt > 0 ? `x${potCnt}` : "0";
-      this.potionBtn.classList.toggle("on-cd", potCd > 0 || potCnt <= 0);
-      this.potionBtn.classList.toggle("empty-pot", potCnt <= 0);
+      const potSubText = potCd > 0 ? `${potCd.toFixed(1)}s` : potCnt > 0 ? `x${potCnt}` : "0";
+      if (this.prevPotSubText !== potSubText) {
+        this.prevPotSubText = potSubText;
+        this.potionSubEl.textContent = potSubText;
+      }
+      const potOnCd = potCd > 0 || potCnt <= 0;
+      if (this.prevPotOnCd !== potOnCd) {
+        this.prevPotOnCd = potOnCd;
+        this.potionBtn.classList.toggle("on-cd", potOnCd);
+      }
+      const potEmpty = potCnt <= 0;
+      if (this.prevPotEmpty !== potEmpty) {
+        this.prevPotEmpty = potEmpty;
+        this.potionBtn.classList.toggle("empty-pot", potEmpty);
+      }
     }
 
     let interactSub = "MỞ";
@@ -775,8 +876,12 @@ export class MobileTouchUI {
         }
       }
     }
-    this.interactBtn.classList.toggle("active-target", hasInteract);
-    if (this.interactSubEl) {
+    if (this.prevInteractActive !== hasInteract) {
+      this.prevInteractActive = hasInteract;
+      this.interactBtn.classList.toggle("active-target", hasInteract);
+    }
+    if (this.interactSubEl && this.prevInteractSub !== interactSub) {
+      this.prevInteractSub = interactSub;
       this.interactSubEl.textContent = interactSub;
     }
   }

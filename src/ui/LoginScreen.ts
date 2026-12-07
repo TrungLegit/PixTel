@@ -90,11 +90,11 @@ function drawSteppedPolygon(
   }
 }
 
-function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reducedMotion: boolean): void {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const w = canvas.width;
-  const h = canvas.height;
+let cachedLoginBackdropCanvas: HTMLCanvasElement | null = null;
+let cachedLoginBackdropKey = "";
+
+/** Paints the static landscape login backdrop layers once onto a target 2D context. */
+function paintLoginMockupBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.imageSmoothingEnabled = false;
   ctx.save();
   ctx.scale(w / 480, h / 270);
@@ -201,7 +201,6 @@ function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reduced
   const bandW = 12;
   const beamW = RAINBOW_BANDS.length * bandW;
   const impactY = 188;
-  const pulse = reducedMotion ? 0 : Math.sin(animT * 3.0);
 
   ctx.fillStyle = "rgba(255, 242, 204, 0.14)";
   ctx.fillRect(beamX - 10, 0, beamW + 20, impactY + 8);
@@ -250,15 +249,6 @@ function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reduced
   ctx.fillRect(362, 174, 3, 3);
   ctx.fillRect(388, 170, 3, 3);
 
-  if (!reducedMotion) {
-    for (let i = 0; i < 10; i++) {
-      const sy = ((i * 25 - animT * 26) % 192 + 192) % 192;
-      const sx = beamX - 12 + ((i * 19) % (beamW + 24));
-      ctx.fillStyle = i % 2 === 0 ? "#ffffff" : RAINBOW_BANDS[i % RAINBOW_BANDS.length];
-      ctx.fillRect(Math.round(sx), Math.round(sy + pulse), 2, 3);
-    }
-  }
-
   // 7. Foreground left gnarled dead tree & jagged fore-rocks
   drawPxLine(ctx, 72, 250, 56, 174, 5, "#151417");
   drawPxLine(ctx, 58, 200, 32, 150, 3, "#151417");
@@ -290,25 +280,8 @@ function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reduced
   ctx.restore();
 }
 
-function isMobileLoginViewport(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.innerWidth <= 960 || window.innerHeight <= 540;
-}
-
-function paintLoginResponsiveScene(
-  canvas: HTMLCanvasElement,
-  animT: number,
-  reducedMotion: boolean
-): void {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const w = canvas.width;
-  const h = canvas.height;
-  if (h <= w * 1.1) {
-    paintLoginMockupScene(canvas, animT, reducedMotion);
-    return;
-  }
-  // Portrait fallback: 1:1 square pixels with ruined skyline left and 7-color pillar right
+/** Paints the static portrait login backdrop layers once onto a target 2D context. */
+function paintLoginPortraitBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.imageSmoothingEnabled = false;
   const skyBands = ["#5c5b5a", "#676664", "#737270", "#61605e", "#4e4d4c"];
   const bandH = Math.ceil((h * 0.68) / skyBands.length);
@@ -351,6 +324,87 @@ function paintLoginResponsiveScene(
   ctx.fillRect(beamX - 4, impactY - 6, totalBW + 8, 14);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(beamX + 4, impactY - 3, Math.max(4, totalBW - 8), 8);
+}
+
+/** Returns a reusable cached offscreen canvas containing the static login backdrop for `(w, h, portraitMode)`. */
+function getLoginBackdropCanvas(w: number, h: number, portraitMode: boolean): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  const key = `${w}x${h}:${portraitMode ? 1 : 0}`;
+  if (cachedLoginBackdropCanvas && cachedLoginBackdropKey === key) {
+    return cachedLoginBackdropCanvas;
+  }
+  const offscreen = cachedLoginBackdropCanvas ?? document.createElement("canvas");
+  if (offscreen.width !== w) offscreen.width = w;
+  if (offscreen.height !== h) offscreen.height = h;
+  const octx = offscreen.getContext("2d");
+  if (!octx) return null;
+  if (portraitMode) {
+    paintLoginPortraitBackdrop(octx, w, h);
+  } else {
+    paintLoginMockupBackdrop(octx, w, h);
+  }
+  cachedLoginBackdropCanvas = offscreen;
+  cachedLoginBackdropKey = key;
+  return offscreen;
+}
+
+function paintLoginMockupScene(canvas: HTMLCanvasElement, animT: number, reducedMotion: boolean): void {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.imageSmoothingEnabled = false;
+
+  const backdrop = getLoginBackdropCanvas(w, h, false);
+  if (backdrop) {
+    ctx.drawImage(backdrop, 0, 0);
+  } else {
+    paintLoginMockupBackdrop(ctx, w, h);
+  }
+
+  if (!reducedMotion) {
+    const beamX = 338;
+    const bandW = 12;
+    const beamW = RAINBOW_BANDS.length * bandW;
+    const pulse = Math.sin(animT * 3.0);
+    ctx.save();
+    ctx.scale(w / 480, h / 270);
+    for (let i = 0; i < 10; i++) {
+      const sy = ((i * 25 - animT * 26) % 192 + 192) % 192;
+      const sx = beamX - 12 + ((i * 19) % (beamW + 24));
+      ctx.fillStyle = i % 2 === 0 ? "#ffffff" : RAINBOW_BANDS[i % RAINBOW_BANDS.length];
+      ctx.fillRect(Math.round(sx), Math.round(sy + pulse), 2, 3);
+    }
+    ctx.restore();
+  }
+}
+
+function isMobileLoginViewport(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.innerWidth <= 960 || window.innerHeight <= 540;
+}
+
+function paintLoginResponsiveScene(
+  canvas: HTMLCanvasElement,
+  animT: number,
+  reducedMotion: boolean
+): void {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  if (h <= w * 1.1) {
+    paintLoginMockupScene(canvas, animT, reducedMotion);
+    return;
+  }
+  // Portrait fallback: 1:1 square pixels with ruined skyline left and 7-color pillar right
+  ctx.imageSmoothingEnabled = false;
+  const backdrop = getLoginBackdropCanvas(w, h, true);
+  if (backdrop) {
+    ctx.drawImage(backdrop, 0, 0);
+  } else {
+    paintLoginPortraitBackdrop(ctx, w, h);
+  }
 }
 
 function mapLoginNormToCanvas(

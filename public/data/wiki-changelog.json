@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.5.0",
-  "totalEntries": 134,
+  "latestVersion": "PIXTEL v4.5.0+",
+  "totalEntries": 135,
   "versions": [
     {
       "versionGroup": "v4.5",
-      "count": 1,
+      "count": 2,
       "latestDate": "2026-12-07"
     },
     {
@@ -122,6 +122,140 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-07-hop-nhat-toi-uu-toan-dien-bundle-render-pipe",
+      "rawTimestamp": "2026-12-07 22:45",
+      "date": "2026-12-07",
+      "time": "22:45",
+      "timezone": "UTC+7",
+      "author": "Antigravity (Performance Optimization Swarm)",
+      "title": "Hợp Nhất & Tối Ưu Toàn Diện Bundle, Render Pipeline, HUD/Audio & Net/Server Trên Nền `v4.5.0` (`PIXTEL v4.5.0+`)",
+      "commitOrBranch": "`perf/swarm-optimizations` (cherry-pick 4 commits `9fdaf36`, `fc48613`, `550d679`, `8b1d5e3` + hợp nhất `origin/main` `c15c619` `v4.5.0`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.5.0+` — Bundle Splitting, Render Loop/Tile/VFX Perf, Zero-Mutation HUD/Touch (`E2` Recast) & O(1) Server/Gateway Caching",
+      "version": "PIXTEL v4.5.0+",
+      "versionGroup": "v4.5",
+      "highlights": [
+        "**1. Bundle Splitting, Lazy PeerJS & PWA Cache (`vite.config.ts`, `src/net/coopClient.ts`, `src/ui/pixelCoreKit.ts`, `public/sw.js` — `9fdaf36`):**",
+        "Thay import `peerjs` eager trong `CoopClient` bằng `import type` + `loadPeerConstructor()` (`await import(\"peerjs\")`) tại `_hostOnline`, `_hostWebRtcOnly`, `_tryGuestPeerJsRace`, `_joinWebRtcOnly`, giữ nguyên cơ chế `disablePeerJs` & hủy theo `sessionEpoch`.",
+        "Tinh chỉnh `manualChunks` trong `vite.config.ts`: tách `vendor-supabase` (`223.26 kB`, gzip `59.06 kB`), lazy `vendor-peerjs` (`117.15 kB`, gzip `31.65 kB`), `game-account` (`27.54 kB`, gzip `7.79 kB`), và gom `src/config/` + `src/utils/` về `game-data` (`488.56 kB`); giảm `vendor` từ `317.97 kB` xuống **`5.89 kB`**, giảm `admin-app` từ `110.80 kB` xuống **`78.68 kB`**, xóa hoàn toàn cảnh báo **`Circular chunk: game-data -> admin-app -> game-data` (`1 -> 0`)**, và không còn preload `admin-app` hay `vendor-peerjs` trong `dist/index.html`.",
+        "Cắt tỉa **49** biến `--ui-*` chưa sử dụng khỏi `UI_ASSET_CSS_VARS` (`79 -> 30` biến, giữ nguyên file PNG trong `public/ui/`).",
+        "Nâng `CACHE_NAME` lên `\"pixtel-pwa-v4.4-perf\"` trong `public/sw.js`, bỏ pre-fetch 32 file `.ogg`/`.mp3` trong sự kiện `install` (giữ cache-first `/sfx/` theo codec sử dụng) và bổ sung cache-first cho `/assets/*` đã hash.",
+        "**2. Tối ưu Vòng Lặp Render, Login Backdrop, VFX Warmup & TileRenderer (`src/game.ts`, `src/ui/LoginScreen.ts`, `src/vfx/vfxManager.ts`, `src/graphics/tileRenderer.ts` — `fc48613`):**",
+        "`Game`: bỏ qua `_render()` trong `startLoop()` khi `!this.running || document.hidden` (vẫn bảo toàn `_update`/`tickNetwork`); tái sử dụng mảng `this._drawList` và tính `worldMouse` 1 lần/frame trong `_render()` cho `_getInteractFocusMode`.",
+        "`LoginScreen`: cache các lớp nền tĩnh của `paintLoginMockupScene`/`paintLoginResponsiveScene` lên offscreen canvas theo khóa `${w}x${h}:${portraitMode ? 1 : 0}`, mỗi frame chỉ blit nền + vẽ hạt/shimmer động.",
+        "`VfxManager.warmup()`: thu gọn danh sách `eager` đồng bộ còn 8 preset khởi đầu (`hit-cyan`, `hit-gold`, `crit-gold`, `death-poof`, `collect-burst`, `waypoint-pad`, `coin-spin`, `crystal-shard`) và chuyển phần còn lại sang hàng đợi `requestIdleCallback` (`prioritySkillPresets`), giữ nguyên `getAtlas()` on-demand.",
+        "`TileRenderer.drawVisibleGround()`: thay các closure cấp phát mỗi frame bằng method `_isRestoredCell`/`_isFullyRestored`/`_isBridgeOver` truy cập trực tiếp `restoredGrid`/`tiles`, kèm fast-skip Pass 2a/2b/2c/2d khi không có ô đủ điều kiện.",
+        "**3. Cache DOM HUD/MobileTouch & Throttle Hybrid SFX (`src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/audio/chiptuneSynth.ts` — `550d679`):**",
+        "`HudUI`: thêm `_el(id)` cache tham chiếu phần tử DOM (tự re-query khi detached/mock DOM, `0` lần `getElementById` ở steady-state), thêm signature guards chống ghi trùng cho `goalEl`/`statPtsBtn` `innerHTML` và các thanh HP/XP/Stamina/DamageTrail/Biome/Session/LiveOps/Perf/Dojo/Boss/Quest/Bag/Gacha/Cooldown/Hotbar/Chat/Interact/Party, và bỏ qua `_drawMinimap()` khi `!this.game.running || this.game.activeModal !== null`.",
+        "`MobileTouchUI`: lưu cache trạng thái trước đó cho `_checkOrientation()`, `root`, các nút tấn công/auto-aim/reload/PTT, vòng hồi chiêu `--cd-deg`/`--ult-deg`, thuốc và nút tương tác (`0` DOM/style mutation khi idle).",
+        "`ChiptuneSynth.preloadHybridBank()`: sắp xếp ưu tiên `step_*` -> UI/common SFX -> `boss_roar_*` và giới hạn đồng thời tối đa **3** worker, giữ nguyên chữ ký và giá trị trả về `Promise<number>`.",
+        "**4. Mạng Gateway O(1), Pre-Serialize Broadcast, Visibility Polling & Edge TTL Cache (`server/coopServer.ts`, `src/net/gameGatewayClient.ts`, `supabase/functions/pixtel-api/index.ts`, `supabase/functions/pixtel-api/liveRoutes.ts` — `8b1d5e3`):**",
+        "`coopServer.ts`: duy trì `gatewayPeerByUserId` (`Map`) O(1) đồng bộ khi join/leave/takeover; thêm `sendRaw` & `broadcastJson` serialize JSON 1 lần trước vòng lặp gửi trong `broadcastGateway`, world/area chat, `removePeerFromRoom`, `gateway_mail_notify` và Co-op room relay; thêm cache TTL `3s` cho `GET /api/items/overrides` (hủy cache khi `PATCH /api/admin/items/:id`).",
+        "`GameGatewayClient`: bỏ qua `pollCloudHistory(false)` khi `document.hidden`, gắn listener `visibilitychange` (dọn dẹp trong `teardownCloudTransport()`) để poll bù 1 lần khi quay lại tab, và giãn chu kỳ polling dự phòng từ `6_000 ms` lên `25_000 ms` khi `cloudChannelSubscribed` đang hoạt động (`6_000 ms` khi mất Realtime).",
+        "`pixtel-api` (`index.ts`, `liveRoutes.ts`): bổ sung cache TTL trong bộ nhớ cho `loadLiveShardCounts()` (`5_000 ms`), `GET /api/leaderboard` (`15_000 ms` theo `limit`), `GET /api/giftcodes/public` (`15_000 ms`, hủy khi redeem), và truy vấn `live_events` trong `GET /api/events/active` (`15_000 ms`, giữ `player_event_progress` theo từng user luôn tươi)."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Bundle Splitting, Lazy PeerJS & PWA Cache (`vite.config.ts`, `src/net/coopClient.ts`, `src/ui/pixelCoreKit.ts`, `public/sw.js` — `9fdaf36`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thay import `peerjs` eager trong `CoopClient` bằng `import type` + `loadPeerConstructor()` (`await import(\"peerjs\")`) tại `_hostOnline`, `_hostWebRtcOnly`, `_tryGuestPeerJsRace`, `_joinWebRtcOnly`, giữ nguyên cơ chế `disablePeerJs` & hủy theo `sessionEpoch`.",
+          "depth": 1
+        },
+        {
+          "text": "Tinh chỉnh `manualChunks` trong `vite.config.ts`: tách `vendor-supabase` (`223.26 kB`, gzip `59.06 kB`), lazy `vendor-peerjs` (`117.15 kB`, gzip `31.65 kB`), `game-account` (`27.54 kB`, gzip `7.79 kB`), và gom `src/config/` + `src/utils/` về `game-data` (`488.56 kB`); giảm `vendor` từ `317.97 kB` xuống **`5.89 kB`**, giảm `admin-app` từ `110.80 kB` xuống **`78.68 kB`**, xóa hoàn toàn cảnh báo **`Circular chunk: game-data -> admin-app -> game-data` (`1 -> 0`)**, và không còn preload `admin-app` hay `vendor-peerjs` trong `dist/index.html`.",
+          "depth": 1
+        },
+        {
+          "text": "Cắt tỉa **49** biến `--ui-*` chưa sử dụng khỏi `UI_ASSET_CSS_VARS` (`79 -> 30` biến, giữ nguyên file PNG trong `public/ui/`).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng `CACHE_NAME` lên `\"pixtel-pwa-v4.4-perf\"` trong `public/sw.js`, bỏ pre-fetch 32 file `.ogg`/`.mp3` trong sự kiện `install` (giữ cache-first `/sfx/` theo codec sử dụng) và bổ sung cache-first cho `/assets/*` đã hash.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Tối ưu Vòng Lặp Render, Login Backdrop, VFX Warmup & TileRenderer (`src/game.ts`, `src/ui/LoginScreen.ts`, `src/vfx/vfxManager.ts`, `src/graphics/tileRenderer.ts` — `fc48613`):**",
+          "depth": 0
+        },
+        {
+          "text": "`Game`: bỏ qua `_render()` trong `startLoop()` khi `!this.running || document.hidden` (vẫn bảo toàn `_update`/`tickNetwork`); tái sử dụng mảng `this._drawList` và tính `worldMouse` 1 lần/frame trong `_render()` cho `_getInteractFocusMode`.",
+          "depth": 1
+        },
+        {
+          "text": "`LoginScreen`: cache các lớp nền tĩnh của `paintLoginMockupScene`/`paintLoginResponsiveScene` lên offscreen canvas theo khóa `${w}x${h}:${portraitMode ? 1 : 0}`, mỗi frame chỉ blit nền + vẽ hạt/shimmer động.",
+          "depth": 1
+        },
+        {
+          "text": "`VfxManager.warmup()`: thu gọn danh sách `eager` đồng bộ còn 8 preset khởi đầu (`hit-cyan`, `hit-gold`, `crit-gold`, `death-poof`, `collect-burst`, `waypoint-pad`, `coin-spin`, `crystal-shard`) và chuyển phần còn lại sang hàng đợi `requestIdleCallback` (`prioritySkillPresets`), giữ nguyên `getAtlas()` on-demand.",
+          "depth": 1
+        },
+        {
+          "text": "`TileRenderer.drawVisibleGround()`: thay các closure cấp phát mỗi frame bằng method `_isRestoredCell`/`_isFullyRestored`/`_isBridgeOver` truy cập trực tiếp `restoredGrid`/`tiles`, kèm fast-skip Pass 2a/2b/2c/2d khi không có ô đủ điều kiện.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Cache DOM HUD/MobileTouch & Throttle Hybrid SFX (`src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/audio/chiptuneSynth.ts` — `550d679`):**",
+          "depth": 0
+        },
+        {
+          "text": "`HudUI`: thêm `_el(id)` cache tham chiếu phần tử DOM (tự re-query khi detached/mock DOM, `0` lần `getElementById` ở steady-state), thêm signature guards chống ghi trùng cho `goalEl`/`statPtsBtn` `innerHTML` và các thanh HP/XP/Stamina/DamageTrail/Biome/Session/LiveOps/Perf/Dojo/Boss/Quest/Bag/Gacha/Cooldown/Hotbar/Chat/Interact/Party, và bỏ qua `_drawMinimap()` khi `!this.game.running || this.game.activeModal !== null`.",
+          "depth": 1
+        },
+        {
+          "text": "`MobileTouchUI`: lưu cache trạng thái trước đó cho `_checkOrientation()`, `root`, các nút tấn công/auto-aim/reload/PTT, vòng hồi chiêu `--cd-deg`/`--ult-deg`, thuốc và nút tương tác (`0` DOM/style mutation khi idle).",
+          "depth": 1
+        },
+        {
+          "text": "`ChiptuneSynth.preloadHybridBank()`: sắp xếp ưu tiên `step_*` -> UI/common SFX -> `boss_roar_*` và giới hạn đồng thời tối đa **3** worker, giữ nguyên chữ ký và giá trị trả về `Promise<number>`.",
+          "depth": 1
+        },
+        {
+          "text": "**4. Mạng Gateway O(1), Pre-Serialize Broadcast, Visibility Polling & Edge TTL Cache (`server/coopServer.ts`, `src/net/gameGatewayClient.ts`, `supabase/functions/pixtel-api/index.ts`, `supabase/functions/pixtel-api/liveRoutes.ts` — `8b1d5e3`):**",
+          "depth": 0
+        },
+        {
+          "text": "`coopServer.ts`: duy trì `gatewayPeerByUserId` (`Map`) O(1) đồng bộ khi join/leave/takeover; thêm `sendRaw` & `broadcastJson` serialize JSON 1 lần trước vòng lặp gửi trong `broadcastGateway`, world/area chat, `removePeerFromRoom`, `gateway_mail_notify` và Co-op room relay; thêm cache TTL `3s` cho `GET /api/items/overrides` (hủy cache khi `PATCH /api/admin/items/:id`).",
+          "depth": 1
+        },
+        {
+          "text": "`GameGatewayClient`: bỏ qua `pollCloudHistory(false)` khi `document.hidden`, gắn listener `visibilitychange` (dọn dẹp trong `teardownCloudTransport()`) để poll bù 1 lần khi quay lại tab, và giãn chu kỳ polling dự phòng từ `6_000 ms` lên `25_000 ms` khi `cloudChannelSubscribed` đang hoạt động (`6_000 ms` khi mất Realtime).",
+          "depth": 1
+        },
+        {
+          "text": "`pixtel-api` (`index.ts`, `liveRoutes.ts`): bổ sung cache TTL trong bộ nhớ cho `loadLiveShardCounts()` (`5_000 ms`), `GET /api/leaderboard` (`15_000 ms` theo `limit`), `GET /api/giftcodes/public` (`15_000 ms`, hủy khi redeem), và truy vấn `live_events` trong `GET /api/events/active` (`15_000 ms`, giữ `player_event_progress` theo từng user luôn tươi).",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "vite.config.ts",
+        "src/net/coopClient.ts",
+        "src/ui/pixelCoreKit.ts",
+        "public/sw.js",
+        "src/game.ts",
+        "src/ui/LoginScreen.ts",
+        "src/vfx/vfxManager.ts",
+        "src/graphics/tileRenderer.ts",
+        "src/ui/HUD.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/audio/chiptuneSynth.ts",
+        "server/coopServer.ts",
+        "src/net/gameGatewayClient.ts",
+        "supabase/functions/pixtel-api/index.ts",
+        "supabase/functions/pixtel-api/liveRoutes.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        "public/sitemap.xml",
+        "public/robots.txt",
+        ".brain/"
+      ],
+      "filesText": "`vite.config.ts`, `src/net/coopClient.ts`, `src/ui/pixelCoreKit.ts`, `public/sw.js`, `src/game.ts`, `src/ui/LoginScreen.ts`, `src/vfx/vfxManager.ts`, `src/graphics/tileRenderer.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/audio/chiptuneSynth.ts`, `server/coopServer.ts`, `src/net/gameGatewayClient.ts`, `supabase/functions/pixtel-api/index.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `public/sitemap.xml`, `public/robots.txt`, `.brain/`.",
+      "verified": "`npm run typecheck`, `npm run build:wiki`, `npm test`, `npm run build` (`360` modules, **`0` Circular chunk**, `main` `684.74 kB`, `vendor` `5.89 kB`, `vendor-supabase` `223.26 kB`, `vendor-peerjs` `117.15 kB` lazy, `admin-app` `78.68 kB` unpreloaded), `npm run build:server` (`dist-server/coopServer.mjs`), `npx esbuild` cho `pixtel-api`, `node scripts/check-secrets.mjs`, và Project Brain `lint/digest`.",
+      "handoff": "Không có breaking change; toàn bộ API/protocol/DOM ID/save format và cơ chế `v4.5.0` giữ nguyên tương thích 100%.",
+      "nextSteps": "Đẩy nhánh `perf/swarm-optimizations` & hợp nhất vào `main` sau khi xác nhận toàn bộ test/build xanh."
+    },
     {
       "id": "2026-12-07-dai-tu-power-budget-mmorpg-tang-truong-theo-",
       "rawTimestamp": "2026-12-07 22:35",

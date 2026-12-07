@@ -29,15 +29,43 @@ export default defineConfig({
       },
       output: {
         manualChunks(id) {
-          if (id.includes("/node_modules/")) return "vendor";
-          if (id.includes("/src/admin/")) return "admin-app";
-          if (id.includes("/src/data/")) return "game-data";
-          if (id.endsWith("/src/vfx/uiRarityFx.ts")) return "game-graphics";
-          if (id.includes("/src/graphics/")) return "game-graphics";
-          if (id.includes("/src/systems/")) return "game-systems";
-          if (id.includes("/src/vfx/")) return "game-vfx";
-          if (id.includes("/src/world/")) return "game-world";
-          if (id.includes("/src/audio/")) return "game-audio";
+          const normId = id.replace(/\\/g, "/");
+          if (normId.includes("/node_modules/")) {
+            if (
+              normId.includes("/node_modules/@supabase/") ||
+              normId.includes("/node_modules/tslib/")
+            ) {
+              return "vendor-supabase";
+            }
+            if (
+              normId.includes("/node_modules/peerjs") ||
+              normId.includes("/node_modules/webrtc-adapter/") ||
+              normId.includes("/node_modules/sdp/") ||
+              normId.includes("/node_modules/peerjs-js-binarypack/") ||
+              normId.includes("/node_modules/@msgpack/") ||
+              normId.includes("/node_modules/eventemitter3/")
+            ) {
+              return "vendor-peerjs";
+            }
+            return "vendor";
+          }
+          if (normId.includes("/src/admin/")) return "admin-app";
+          if (
+            normId.endsWith("/src/net/accountClient.ts") ||
+            normId.endsWith("/src/net/cloudSaveClient.ts")
+          ) {
+            return "game-account";
+          }
+          if (normId.includes("/src/config/") || normId.includes("/src/utils/")) {
+            return "game-data";
+          }
+          if (normId.includes("/src/data/")) return "game-data";
+          if (normId.endsWith("/src/vfx/uiRarityFx.ts")) return "game-graphics";
+          if (normId.includes("/src/graphics/")) return "game-graphics";
+          if (normId.includes("/src/systems/")) return "game-systems";
+          if (normId.includes("/src/vfx/")) return "game-vfx";
+          if (normId.includes("/src/world/")) return "game-world";
+          if (normId.includes("/src/audio/")) return "game-audio";
         },
       },
     },
