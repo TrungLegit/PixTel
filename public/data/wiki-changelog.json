@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.5.1",
-  "totalEntries": 135,
+  "latestVersion": "PIXTEL v4.5.2",
+  "totalEntries": 137,
   "versions": [
     {
       "versionGroup": "v4.5",
-      "count": 2,
+      "count": 4,
       "latestDate": "2026-12-07"
     },
     {
@@ -124,24 +124,24 @@
   "entries": [
     {
       "id": "2026-12-07-dai-tu-loi-hoat-anh-7-trang-thai-strafe-kite",
-      "rawTimestamp": "2026-12-07 23:15",
+      "rawTimestamp": "2026-12-07 23:25",
       "date": "2026-12-07",
-      "time": "23:15",
+      "time": "23:25",
       "timezone": "UTC+7",
       "author": "chu0n6-iot",
-      "title": "Đại Tu Lõi Hoạt Ảnh 7 Trạng Thái, Strafe & Kite, Biên Đạo Riêng 5 Class & Cảm Giác Đòn 60FPS (`PIXTEL v4.5.1`)",
-      "commitOrBranch": "`main` (hợp nhất sạch trên nền `a6d88ef` `v4.4.8` + `c15c619` `v4.5.0`)",
+      "title": "Đại Tu Lõi Hoạt Ảnh 7 Trạng Thái, Strafe & Kite, Biên Đạo Riêng 5 Class & Cảm Giác Đòn 60FPS (`PIXTEL v4.5.2`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `a6d88ef` `v4.4.8` + `c15c619` `v4.5.0` + `1442a34` Perf Swarm + `64bb896` `v4.5.1`)",
       "commitNotes": [],
-      "stage": "`PIXTEL v4.5.1` — 7-State Hero Animation Overhaul, Upper/Lower Body Split (Strafe & Kite), Bespoke 5-Class Choreography, Unified `[E2]` Recast Animations, Smear Arcs & 60FPS Hitstop",
-      "version": "PIXTEL v4.5.1",
+      "stage": "`PIXTEL v4.5.2` — 7-State Hero Animation Overhaul, Upper/Lower Body Split (Strafe & Kite), Bespoke 5-Class Choreography, Unified `[E2]` Recast Animations, Smear Arcs & 60FPS Hitstop",
+      "version": "PIXTEL v4.5.2",
       "versionGroup": "v4.5",
       "highlights": [
-        "**1. Nâng cấp lõi hệ thống Animation áp dụng cho cả 5 Class — tương thích 100% kiến trúc siêu mượt `v4.4.8` (`src/graphics/pixelfxHeroModels.ts`, `src/graphics/paperDoll.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/game.ts`):**",
+        "**1. Nâng cấp lõi hệ thống Animation áp dụng cho cả 5 Class — tương thích 100% kiến trúc siêu mượt `v4.4.8` & nhánh Perf Swarm `1442a34` (`src/graphics/pixelfxHeroModels.ts`, `src/graphics/paperDoll.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/game.ts`):**",
         "**Tách thân trên / thân dưới (Strafe & Kite):** Tính `strafeDir: -1 | 0 | 1` theo tích vô hướng giữa hướng di chuyển WASD/Joystick và hướng ngắm `aimAngle`, áp dụng `applyStrafeLegs()` ghép nhịp chân tiến/giật lùi vào mọi pose `\"attack\"`, `\"charge\"`, `\"skill_e\"` trong khi giữ thân trên và vũ khí khóa chặt mục tiêu — triệt tiêu hoàn toàn hiện tượng \"trượt chân\" khi thả diều.",
         "**Phân biệt `run` vs `sprint`:** Khi `sprinting = true`, tăng độ nghiêng người `+3.5px`, tăng nhịp bước `walkTime` nhanh hơn `+25%`, điều chỉnh tư thế chạy riêng từng Class (Knight ôm khiên ngang ngực, Mage bay lơ lửng nâng cao giữ nguyên Silhouette Hover `v4.4.8`, Rogue cúi sâu nhẫn giả + rụng hạt glitch vuông, Tinker xả tia lửa xanh từ balo, Ranger bật nhảy đàn hồi) và phát hạt bụi/vệt nguyên tố mảnh dưới gót chân.",
         "**Mở rộng `HeroAnimState` từ 5 → 7 trạng thái & bảng chuẩn `ANIM_TIMING_TABLE` 60FPS:** Thêm `skill_e` (kèm `skillRecast` cho `[E2]`) và `ult_q` vào cả client lẫn `VALID_ANIM_STATES` trên `server/coopServer.ts`, theo dõi `comboStep: 1 | 2 | 3`, nâng lượng tử `poseAt` lên 8 pha (có 1–2 frame lấy đà Anticipation trước N3/Charge/Q), giữ nguyên LRU `MAX_CACHE_SIZE = 420` và đúng 41 `HeroAttackKind`.",
-        "**Game Feel siêu nhẹ 1 Pass `\"lighter\"`:** Dư ảnh dash/`skill_e` và hiệu ứng Bit Rogue glitch split dùng trực tiếp `baked.getTintedCanvas()` (0 `silCv` scratch), **Smear Arc 2 khung hình** (`drawWeaponSmearArc`) và hào quang tụ lực/`[Q]` (`drawClassAnimOverlays(..., \"glow\")`) chạy ngay trong **1 pass `globalCompositeOperation = \"lighter\"` duy nhất** (`lighterSwitchCount === 1`); bổ sung **Hitstop 60FPS** (`40–45ms` đòn kết N3, `68ms` phá Giáp Trắng & Tuyệt Kỹ `[Q]`, kèm `animFreezeTime` cục bộ cho Co-op) và hiệu ứng lóe nền nhẹ khi tung `[Q]`.",
-        "**2. Biên đạo Animation 5 Class đồng bộ trọn vẹn với Bộ Kỹ Năng `v4.5.0` (`src/graphics/pixelfxHeroModels.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/ClassSelect.ts`):**",
+        "**Game Feel siêu nhẹ 1 Pass `\"lighter\"`:** Dư ảnh dash/`skill_e` và hiệu ứng Bit Rogue glitch split dùng trực tiếp `baked.getTintedCanvas()` (0 `silCv` scratch), **Smear Arc 2 khung hình** (`drawWeaponSmearArc`) và hào quang tụ lực/`[Q]` (`drawClassAnimOverlays(..., \"glow\")`) chạy ngay trong **1 pass `globalCompositeOperation = \"lighter\"` duy nhất** (`lighterSwitchCount === 1`); bổ sung **Hitstop 60FPS** (`40–45ms` đòn kết N3, `68ms` phá Giáp Trắng / `75ms` Stagger Break & `68ms` Tuyệt Kỹ `[Q]`, kèm `animFreezeTime` cục bộ cho Co-op) và hiệu ứng lóe nền nhẹ khi tung `[Q]`.",
+        "**2. Biên đạo Animation 5 Class đồng bộ trọn vẹn với Bộ Kỹ Năng `v4.5.0` & Raid Bosses `v4.5.1` (`src/graphics/pixelfxHeroModels.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/ClassSelect.ts`):**",
         "**Prism Knight:** Bước chạy nặng hạ trọng tâm, `sprint` ôm khiên; N1 chém ngang vàng-trắng → N2 chém ngược mở vai → N3 dậm chân đập khiên tạo sóng `[Quake]` (+ làm chậm 25%, Khiêu Khích & hitstop `45ms`); Tụ lực dựng thẳng kiếm tụ quang sáng theo `%` (nhảy đập hất tung 0.8s); `[E]` húc khiên dựng lưới lục giác sáng + Tường Khiên chặn đạn 1.2s & hợp nhất **tái kích hoạt `[E2]` (`knight_prism_beam`)** giật ngang khiên bắn tia `[Prism]` tỷ lệ DEF; `[Q]` nhảy thấp cắm kiếm xuống tâm đất dựng *Pháo Đài Cầu Vồng* 5s kèm sóng pixel cầu vồng + 2 nhịp rung nhẹ (`ultShakeEchoTime`).",
         "**Chroma Mage:** Bay lơ lửng với **3 cầu nguyên tố (Hỏa/Băng/Sét)** sau lưng; combo luân phiên **N1 Hỏa → N2 Băng → N3 Sét** (3 cầu lóe sáng + phóng sét chuỗi); Tụ lực 2 tay nâng trượng gom 3 cầu xoay thành vòng tròn trước đầu trượng; `[E]` vẽ vòng trượng & gõ đuôi trượng gọi *Tinh Trận Trọng Lực*; `[Q]` bay cao hơn (`-6.5px`), dang rộng tay với **hào quang 7 sắc trên đầu** triệu hồi 5 đợt thiên thạch *Nhật Thực Thất Sắc*.",
         "**Bit Rogue:** Tư thế nhẫn giả cúi sâu, sải chân dài & nhịp nhanh nhất, **lóe tàn ảnh glitch tím/cyan 1 khung hình** (bằng cached tint) khi đổi hướng gắt hoặc xoay N3; N1 đâm chéo cyan → N2 chém chữ X kép cyan+tím → N3 xoay 360° `[Wind]` kích nổ Dấu Ấn Hư Không; Tụ lực khoanh tay tụ **5 phi tiêu boomerang**; `[E]` lướt chém để lại Bóng Điểm Ảnh & hợp nhất **tái kích hoạt `[E2]` (`rogue_shadow_return`)** tan thành pixel biến về Bóng; `[Q]` chập song đao trước mặt, biến mất chớp nhoáng với **3 vệt chém chéo** rồi tách **2 phân thân hai bên**.",
@@ -150,7 +150,7 @@
       ],
       "bullets": [
         {
-          "text": "**1. Nâng cấp lõi hệ thống Animation áp dụng cho cả 5 Class — tương thích 100% kiến trúc siêu mượt `v4.4.8` (`src/graphics/pixelfxHeroModels.ts`, `src/graphics/paperDoll.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/game.ts`):**",
+          "text": "**1. Nâng cấp lõi hệ thống Animation áp dụng cho cả 5 Class — tương thích 100% kiến trúc siêu mượt `v4.4.8` & nhánh Perf Swarm `1442a34` (`src/graphics/pixelfxHeroModels.ts`, `src/graphics/paperDoll.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/game.ts`):**",
           "depth": 0
         },
         {
@@ -166,11 +166,11 @@
           "depth": 1
         },
         {
-          "text": "**Game Feel siêu nhẹ 1 Pass `\"lighter\"`:** Dư ảnh dash/`skill_e` và hiệu ứng Bit Rogue glitch split dùng trực tiếp `baked.getTintedCanvas()` (0 `silCv` scratch), **Smear Arc 2 khung hình** (`drawWeaponSmearArc`) và hào quang tụ lực/`[Q]` (`drawClassAnimOverlays(..., \"glow\")`) chạy ngay trong **1 pass `globalCompositeOperation = \"lighter\"` duy nhất** (`lighterSwitchCount === 1`); bổ sung **Hitstop 60FPS** (`40–45ms` đòn kết N3, `68ms` phá Giáp Trắng & Tuyệt Kỹ `[Q]`, kèm `animFreezeTime` cục bộ cho Co-op) và hiệu ứng lóe nền nhẹ khi tung `[Q]`.",
+          "text": "**Game Feel siêu nhẹ 1 Pass `\"lighter\"`:** Dư ảnh dash/`skill_e` và hiệu ứng Bit Rogue glitch split dùng trực tiếp `baked.getTintedCanvas()` (0 `silCv` scratch), **Smear Arc 2 khung hình** (`drawWeaponSmearArc`) và hào quang tụ lực/`[Q]` (`drawClassAnimOverlays(..., \"glow\")`) chạy ngay trong **1 pass `globalCompositeOperation = \"lighter\"` duy nhất** (`lighterSwitchCount === 1`); bổ sung **Hitstop 60FPS** (`40–45ms` đòn kết N3, `68ms` phá Giáp Trắng / `75ms` Stagger Break & `68ms` Tuyệt Kỹ `[Q]`, kèm `animFreezeTime` cục bộ cho Co-op) và hiệu ứng lóe nền nhẹ khi tung `[Q]`.",
           "depth": 1
         },
         {
-          "text": "**2. Biên đạo Animation 5 Class đồng bộ trọn vẹn với Bộ Kỹ Năng `v4.5.0` (`src/graphics/pixelfxHeroModels.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/ClassSelect.ts`):**",
+          "text": "**2. Biên đạo Animation 5 Class đồng bộ trọn vẹn với Bộ Kỹ Năng `v4.5.0` & Raid Bosses `v4.5.1` (`src/graphics/pixelfxHeroModels.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/ClassSelect.ts`):**",
           "depth": 0
         },
         {
@@ -209,10 +209,277 @@
         "DEV_LOG.md",
         ".brain/"
       ],
-      "filesText": "`src/graphics/paperDoll.ts`, `src/graphics/pixelfxHeroModels.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/ClassSelect.ts`, `tests/heroAnimationSystemTests.ts` (**Suite 56**), `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
-      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**144/144 feature suites PASS**, gồm **Suite 54** `v4.4.8` Model Perf/Silhouettes, **Suite 55** `v4.5.0` MMORPG Power Budget & 5-Class Skill Rework, và **Suite 56** `v4.5.1` 7-State Hero Animation/Strafe & Kite/Smear Arc/Hitstop), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
-      "handoff": "Không có breaking change; hợp nhất hoàn toàn hệ `[E2]` vào `skillRecastKind` của `v4.5.0`, bảo toàn 100% LRU `420` + Single Lighter Pass của `v4.4.8` và giữ nguyên đúng 41 `HeroAttackKind`.",
-      "nextSteps": "Vào Sân Tập Khởi Nguyên hoặc bãi quái thử trải nghiệm thả diều Strafe & Kite với Xạ Thủ / Pháp Sư / Thợ Máy, chuỗi `[E] → [E2]` của Hiệp Sĩ Lăng Kính & Sát Thủ Bit, và đồng bộ Co-op với đồng đội trên `https://pixtel.pages.dev/`."
+      "filesText": "`src/graphics/paperDoll.ts`, `src/graphics/pixelfxHeroModels.ts`, `src/world/entities.ts`, `src/net/protocol.ts`, `server/coopServer.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/ClassSelect.ts`, `tests/heroAnimationSystemTests.ts` (**Suite 57**), `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**145/145 feature suites PASS**, gồm **Suite 54** `v4.4.8` Model Perf/Silhouettes, **Suite 55** `v4.5.0` MMORPG Power Budget & 5-Class Rework, **Suite 56** `v4.5.1` 4-Role Mobs/3-Phase Raid Bosses, và **Suite 57** `v4.5.2` 7-State Hero Animation/Strafe & Kite/Smear Arc/Hitstop), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "handoff": "Không có breaking change; hợp nhất hoàn toàn hệ `[E2]` vào `skillRecastKind` của `v4.5.0`, bảo toàn 100% LRU `420` + Single Lighter Pass của `v4.4.8`, nhánh tối ưu `1442a34`, Stagger Break `75ms` / Guard Break `68ms` của `v4.5.1`, và giữ nguyên đúng 41 `HeroAttackKind`.",
+      "nextSteps": "Vào Sân Tập Khởi Nguyên hoặc bãi quái/Raid Boss thử trải nghiệm thả diều Strafe & Kite với Xạ Thủ / Pháp Sư / Thợ Máy, chuỗi `[E] → [E2]` của Hiệp Sĩ Lăng Kính & Sát Thủ Bit, và đồng bộ Co-op với đồng đội trên `https://pixtel.pages.dev/`."
+    },
+    {
+      "id": "2026-12-07-phan-hoa-4-vai-tro-quai-thuong-elite-affixes",
+      "rawTimestamp": "2026-12-07 23:05",
+      "date": "2026-12-07",
+      "time": "23:05",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot (Antigravity)",
+      "title": "Phân Hóa 4 Vai Trò Quái Thường & Elite Affixes, Chuẩn Hóa Raid Boss 3 Phase / Telegraph 3 Màu / Stagger Check / MMO Threat & Tối Ưu Render Sóng Quái Đông (`PIXTEL v4.5.1`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `1442a34` `v4.5.0+`, push dưới tên `chu0n6-iot`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.5.1` — 4-Role Mob AI & Elite Affixes, MOBA×MMORPG 3-Phase Raid Bosses & High-Density Wave Render Perf",
+      "version": "PIXTEL v4.5.1",
+      "versionGroup": "v4.5",
+      "highlights": [
+        "**1. Nâng cấp Quái Thường (4 Vai Trò) & Quái Tinh Anh (3 Elite Affixes) (`src/systems/mobTactics.ts`, `src/world/entities.ts`, `src/world/spawner.ts`, `src/systems/combat.ts`):**",
+        "**4 Vai Trò Quái Thường (`MobRole`):**",
+        "**Tiên Phong (`bruiser` — Bruiser/Shielder):** Giữ tuyến đầu kèm Giáp Trắng mỏng phía trước (`frontShieldActive`); nếu người chơi (đặc biệt Bit Rogue) vòng ra đánh sau lưng sẽ kích **Lén Lưng (`+35%` sát thương xuyên khiên trước)**.",
+        "**Áp Sát (`flanker` — Flanker/Dasher):** Tốc độ cao, chủ động luồn qua Tank đứng thường (`prism_knight` không bật khiêu khích) để lao thẳng vào tuyến sau (Mage/Ranger/Tinker) tạo đất diễn cho EMP của Pixel Tinker & Lộn Gió `[E]` của Chroma Ranger (nhưng vẫn tôn trọng Khiêu Khích cứng `tauntTime` & Tường Khiên `[E]` chủ động của Prism Knight).",
+        "**Pháo Thủ (`artillery`):** Giữ cự ly xa, đan xen bắn đạn định hướng & thả vùng nổ Đỏ trễ dưới chân mục tiêu (mục tiêu ưu tiên của Bit Rogue hoặc để Chroma Mage gom bằng Tinh Trận `[E]`).",
+        "**Hỗ Trợ (`support` — Bleach Weaver):** Tự động phân bổ ít nhất 1 quái Hỗ Trợ trong các bãi 3+ quái; đứng hàng sau hồi `+14% HP` cho đồng minh bị thương hoặc bọc Giáp Trắng `+22%` buộc chọn mục tiêu ưu tiên đúng chất MMORPG.",
+        "**3 Thuộc Tính Tinh Anh (`EliteAffix` — 1–2 thuộc tính/Tinh Anh kèm vòng hào quang dưới chân):**",
+        "**Tẩy Màu (`bleach_trail`):** Để lại vệt `bleach_zone` trắng làm rút thể lực & giảm sát thương khi di chuyển.",
+        "**Liên Kết (`soul_link`):** Chia sẻ `30%` sát thương sang tối đa 3 đồng minh gần trong `92px` kèm tia nối cyan trực quan (bảo vệ chống đệ quy vô hạn).",
+        "**Kháng Nguyên Tố (`elem_resist`):** Giảm `45%` sát thương từ hệ kháng (`resistElement`), buộc người chơi xoay combo phản ứng thay vì spam 1 đòn.",
+        "**2. Chuẩn Hóa Raid Boss 3 Phase, Telegraph 3 Màu, Stagger Check & MMO Threat (`src/systems/combat.ts`, `src/game.ts`):**",
+        "**Hệ Thống Telegraph 3 Màu Có Thanh Fill Đầy Dần (`TELEGRAPH_COLORS` trong `src/game.ts`):**",
+        "**Đỏ (`standard`):** Cảnh báo thường có vòng/nón fill dần — né bằng đi bộ hoặc chặn/Just-Parry bằng Khiên Prism Knight.",
+        "**Tím / Trắng Tẩy Màu (`unblockable`):** Đòn quét/dậm cực mạnh xuyên khiên Prism Knight (`⚡ KHÔNG THỂ ĐỠ!`), buộc né bằng Dash / `[E]` đúng nhịp (Chroma Dodge né hoàn toàn).",
+        "**Vàng Lăng Kính (`stagger_check`):** Boss gồng chiêu `3.5–3.8s` kèm vòng sàn & thanh vàng phá giáp; phá vỡ Giáp Trắng trước khi gồng xong sẽ **ngắt chiêu ngay lập tức, gây Choáng (Staggered) `3.5s`, nhận thêm `+35%` sát thương & lộ Điểm Yếu**.",
+        "**Nhịp Raid 3 Phase Thống Nhất (`100% → 65% → 30% HP`) cho toàn bộ 4 Boss:** Phase 1 ra đòn đơn rõ nhịp; Phase 2 (`<= 65%`) bật Giáp Trắng + Stagger Check `3.5s` + gọi 1 đợt 2 quái hỗ trợ (`spawnBossAdds`) + nối **combo 2 đòn** (`bossComboPending`); Phase 3 (`<= 30%` — *Cuồng Nộ Tẩy Màu*) tạo các **Vùng Tẩy Trắng lan dần** trên sàn có thể **xóa sạch bằng Tuyệt Kỹ `[Q]` Khôi Phục Sắc Màu** (tầm rộng hơn cho Chroma Mage & Prism Knight).",
+        "**Bảng Thù Hận (MMO Threat) & Cân Bằng Co-op:** Thêm `threatTable` (`recordEnemyThreat` cấp hệ số **`×2.5`** cho Prism Knight khi đánh N3/Tụ Lực/Khiên/Tuyệt Kỹ `[Q]`) kết hợp Khiêu Khích cứng `v4.5.0`; giữ nguyên công thức Co-op HP `+65%`/Giáp `+50%` và bổ sung trần chống 1-shot trong `damagePlayer` cho tổ đội Co-op.",
+        "**3. Phản Hồi Trúng Đòn Tách Bạch & Tối Ưu Render Khi Đông Quái (`src/graphics/enemyAtlas.ts`, `src/game.ts`):**",
+        "**Hit Feedback tách bạch:** Quái thường giật lùi (`kb = 7`) + chớp trắng `60–70ms` + bẹp ngang (`scaleX × 1.18, scaleY × 0.84`); **Boss miễn nhiễm 100% knockback (`kb = 0`)**, thay bằng **rung tại chỗ `±1.5px`**, **vết nứt phát sáng dần trên Giáp Trắng** khi giáp giảm, và **tư thế gục thấp khi Staggered**.",
+        "**Tối ưu sóng quái đông (`> 25` quái):** Duy trì 1 atlas + 1 `whiteCanvas` dùng chung cho mọi instance (`getEnemyRenderPerfStats().perInstanceCanvasCount === 0`), **gom toàn bộ bóng đổ mặt đất của quái vào 1 vòng lặp duy nhất với 1 `fillStyle`** (`skipShadow: true`), và bật **Light-Pass LOD (`shouldSkipMobLightPass`)** tự tắt các pass `globalCompositeOperation = \"lighter\"` trên quái thường khi hiển thị `> 25` quái trong khi vẫn giữ đầy đủ cho Boss, Tinh Anh & Người chơi."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Nâng cấp Quái Thường (4 Vai Trò) & Quái Tinh Anh (3 Elite Affixes) (`src/systems/mobTactics.ts`, `src/world/entities.ts`, `src/world/spawner.ts`, `src/systems/combat.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**4 Vai Trò Quái Thường (`MobRole`):**",
+          "depth": 1
+        },
+        {
+          "text": "**Tiên Phong (`bruiser` — Bruiser/Shielder):** Giữ tuyến đầu kèm Giáp Trắng mỏng phía trước (`frontShieldActive`); nếu người chơi (đặc biệt Bit Rogue) vòng ra đánh sau lưng sẽ kích **Lén Lưng (`+35%` sát thương xuyên khiên trước)**.",
+          "depth": 2
+        },
+        {
+          "text": "**Áp Sát (`flanker` — Flanker/Dasher):** Tốc độ cao, chủ động luồn qua Tank đứng thường (`prism_knight` không bật khiêu khích) để lao thẳng vào tuyến sau (Mage/Ranger/Tinker) tạo đất diễn cho EMP của Pixel Tinker & Lộn Gió `[E]` của Chroma Ranger (nhưng vẫn tôn trọng Khiêu Khích cứng `tauntTime` & Tường Khiên `[E]` chủ động của Prism Knight).",
+          "depth": 2
+        },
+        {
+          "text": "**Pháo Thủ (`artillery`):** Giữ cự ly xa, đan xen bắn đạn định hướng & thả vùng nổ Đỏ trễ dưới chân mục tiêu (mục tiêu ưu tiên của Bit Rogue hoặc để Chroma Mage gom bằng Tinh Trận `[E]`).",
+          "depth": 2
+        },
+        {
+          "text": "**Hỗ Trợ (`support` — Bleach Weaver):** Tự động phân bổ ít nhất 1 quái Hỗ Trợ trong các bãi 3+ quái; đứng hàng sau hồi `+14% HP` cho đồng minh bị thương hoặc bọc Giáp Trắng `+22%` buộc chọn mục tiêu ưu tiên đúng chất MMORPG.",
+          "depth": 2
+        },
+        {
+          "text": "**3 Thuộc Tính Tinh Anh (`EliteAffix` — 1–2 thuộc tính/Tinh Anh kèm vòng hào quang dưới chân):**",
+          "depth": 1
+        },
+        {
+          "text": "**Tẩy Màu (`bleach_trail`):** Để lại vệt `bleach_zone` trắng làm rút thể lực & giảm sát thương khi di chuyển.",
+          "depth": 2
+        },
+        {
+          "text": "**Liên Kết (`soul_link`):** Chia sẻ `30%` sát thương sang tối đa 3 đồng minh gần trong `92px` kèm tia nối cyan trực quan (bảo vệ chống đệ quy vô hạn).",
+          "depth": 2
+        },
+        {
+          "text": "**Kháng Nguyên Tố (`elem_resist`):** Giảm `45%` sát thương từ hệ kháng (`resistElement`), buộc người chơi xoay combo phản ứng thay vì spam 1 đòn.",
+          "depth": 2
+        },
+        {
+          "text": "**2. Chuẩn Hóa Raid Boss 3 Phase, Telegraph 3 Màu, Stagger Check & MMO Threat (`src/systems/combat.ts`, `src/game.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**Hệ Thống Telegraph 3 Màu Có Thanh Fill Đầy Dần (`TELEGRAPH_COLORS` trong `src/game.ts`):**",
+          "depth": 1
+        },
+        {
+          "text": "**Đỏ (`standard`):** Cảnh báo thường có vòng/nón fill dần — né bằng đi bộ hoặc chặn/Just-Parry bằng Khiên Prism Knight.",
+          "depth": 2
+        },
+        {
+          "text": "**Tím / Trắng Tẩy Màu (`unblockable`):** Đòn quét/dậm cực mạnh xuyên khiên Prism Knight (`⚡ KHÔNG THỂ ĐỠ!`), buộc né bằng Dash / `[E]` đúng nhịp (Chroma Dodge né hoàn toàn).",
+          "depth": 2
+        },
+        {
+          "text": "**Vàng Lăng Kính (`stagger_check`):** Boss gồng chiêu `3.5–3.8s` kèm vòng sàn & thanh vàng phá giáp; phá vỡ Giáp Trắng trước khi gồng xong sẽ **ngắt chiêu ngay lập tức, gây Choáng (Staggered) `3.5s`, nhận thêm `+35%` sát thương & lộ Điểm Yếu**.",
+          "depth": 2
+        },
+        {
+          "text": "**Nhịp Raid 3 Phase Thống Nhất (`100% → 65% → 30% HP`) cho toàn bộ 4 Boss:** Phase 1 ra đòn đơn rõ nhịp; Phase 2 (`<= 65%`) bật Giáp Trắng + Stagger Check `3.5s` + gọi 1 đợt 2 quái hỗ trợ (`spawnBossAdds`) + nối **combo 2 đòn** (`bossComboPending`); Phase 3 (`<= 30%` — *Cuồng Nộ Tẩy Màu*) tạo các **Vùng Tẩy Trắng lan dần** trên sàn có thể **xóa sạch bằng Tuyệt Kỹ `[Q]` Khôi Phục Sắc Màu** (tầm rộng hơn cho Chroma Mage & Prism Knight).",
+          "depth": 1
+        },
+        {
+          "text": "**Bảng Thù Hận (MMO Threat) & Cân Bằng Co-op:** Thêm `threatTable` (`recordEnemyThreat` cấp hệ số **`×2.5`** cho Prism Knight khi đánh N3/Tụ Lực/Khiên/Tuyệt Kỹ `[Q]`) kết hợp Khiêu Khích cứng `v4.5.0`; giữ nguyên công thức Co-op HP `+65%`/Giáp `+50%` và bổ sung trần chống 1-shot trong `damagePlayer` cho tổ đội Co-op.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Phản Hồi Trúng Đòn Tách Bạch & Tối Ưu Render Khi Đông Quái (`src/graphics/enemyAtlas.ts`, `src/game.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**Hit Feedback tách bạch:** Quái thường giật lùi (`kb = 7`) + chớp trắng `60–70ms` + bẹp ngang (`scaleX × 1.18, scaleY × 0.84`); **Boss miễn nhiễm 100% knockback (`kb = 0`)**, thay bằng **rung tại chỗ `±1.5px`**, **vết nứt phát sáng dần trên Giáp Trắng** khi giáp giảm, và **tư thế gục thấp khi Staggered**.",
+          "depth": 1
+        },
+        {
+          "text": "**Tối ưu sóng quái đông (`> 25` quái):** Duy trì 1 atlas + 1 `whiteCanvas` dùng chung cho mọi instance (`getEnemyRenderPerfStats().perInstanceCanvasCount === 0`), **gom toàn bộ bóng đổ mặt đất của quái vào 1 vòng lặp duy nhất với 1 `fillStyle`** (`skipShadow: true`), và bật **Light-Pass LOD (`shouldSkipMobLightPass`)** tự tắt các pass `globalCompositeOperation = \"lighter\"` trên quái thường khi hiển thị `> 25` quái trong khi vẫn giữ đầy đủ cho Boss, Tinh Anh & Người chơi.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/systems/mobTactics.ts",
+        "src/world/entities.ts",
+        "src/world/spawner.ts",
+        "src/systems/combat.ts",
+        "src/graphics/enemyAtlas.ts",
+        "src/game.ts",
+        "tests/mobRolesAndRaidBossTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md"
+      ],
+      "filesText": "`src/systems/mobTactics.ts` (mới), `src/world/entities.ts`, `src/world/spawner.ts`, `src/systems/combat.ts`, `src/graphics/enemyAtlas.ts`, `src/game.ts`, `tests/mobRolesAndRaidBossTests.ts` (mới — Suite 56), `tests/featureTests.ts`, `DEV_LOG.md`",
+      "verified": "`npm run typecheck` PASS (0 lỗi), `npm test` **144/144 suites PASS** (gồm đầy đủ `v4.5.0` `classReworkTests.ts` & `v4.5.1` `mobRolesAndRaidBossTests.ts`), `npm run build:wiki`, `npm run build`, `npm run build:server` và `node scripts/check-secrets.mjs --strict` đều PASS sạch sẽ.",
+      "handoff": "Không có breaking change — toàn bộ trường mới trên `EnemyEntity`/`HazardEntity` đều optional, tương thích hoàn toàn với 5 Class `v4.5.0`, nhánh tối ưu `1442a34`, `computeCoopEnemyScale()` và 27 `EnemyDef` Wiki.",
+      "nextSteps": "Có thể tinh chỉnh thêm bảng hiển thị tên Affix ngay cạnh thanh máu Boss/Tinh Anh trên HUD hoặc mở rộng thêm Affix theo từng quần xã trong các bản Raid sự kiện."
+    },
+    {
+      "id": "2026-12-07-hop-nhat-toi-uu-toan-dien-bundle-render-pipe",
+      "rawTimestamp": "2026-12-07 22:45",
+      "date": "2026-12-07",
+      "time": "22:45",
+      "timezone": "UTC+7",
+      "author": "Antigravity (Performance Optimization Swarm)",
+      "title": "Hợp Nhất & Tối Ưu Toàn Diện Bundle, Render Pipeline, HUD/Audio & Net/Server Trên Nền `v4.5.0` (`PIXTEL v4.5.0+`)",
+      "commitOrBranch": "`perf/swarm-optimizations` (cherry-pick 4 commits `9fdaf36`, `fc48613`, `550d679`, `8b1d5e3` + hợp nhất `origin/main` `c15c619` `v4.5.0`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.5.0+` — Bundle Splitting, Render Loop/Tile/VFX Perf, Zero-Mutation HUD/Touch (`E2` Recast) & O(1) Server/Gateway Caching",
+      "version": "PIXTEL v4.5.0+",
+      "versionGroup": "v4.5",
+      "highlights": [
+        "**1. Bundle Splitting, Lazy PeerJS & PWA Cache (`vite.config.ts`, `src/net/coopClient.ts`, `src/ui/pixelCoreKit.ts`, `public/sw.js` — `9fdaf36`):**",
+        "Thay import `peerjs` eager trong `CoopClient` bằng `import type` + `loadPeerConstructor()` (`await import(\"peerjs\")`) tại `_hostOnline`, `_hostWebRtcOnly`, `_tryGuestPeerJsRace`, `_joinWebRtcOnly`, giữ nguyên cơ chế `disablePeerJs` & hủy theo `sessionEpoch`.",
+        "Tinh chỉnh `manualChunks` trong `vite.config.ts`: tách `vendor-supabase` (`223.26 kB`, gzip `59.06 kB`), lazy `vendor-peerjs` (`117.15 kB`, gzip `31.65 kB`), `game-account` (`27.54 kB`, gzip `7.79 kB`), và gom `src/config/` + `src/utils/` về `game-data` (`488.56 kB`); giảm `vendor` từ `317.97 kB` xuống **`5.89 kB`**, giảm `admin-app` từ `110.80 kB` xuống **`78.68 kB`**, xóa hoàn toàn cảnh báo **`Circular chunk: game-data -> admin-app -> game-data` (`1 -> 0`)**, và không còn preload `admin-app` hay `vendor-peerjs` trong `dist/index.html`.",
+        "Cắt tỉa **49** biến `--ui-*` chưa sử dụng khỏi `UI_ASSET_CSS_VARS` (`79 -> 30` biến, giữ nguyên file PNG trong `public/ui/`).",
+        "Nâng `CACHE_NAME` lên `\"pixtel-pwa-v4.4-perf\"` trong `public/sw.js`, bỏ pre-fetch 32 file `.ogg`/`.mp3` trong sự kiện `install` (giữ cache-first `/sfx/` theo codec sử dụng) và bổ sung cache-first cho `/assets/*` đã hash.",
+        "**2. Tối ưu Vòng Lặp Render, Login Backdrop, VFX Warmup & TileRenderer (`src/game.ts`, `src/ui/LoginScreen.ts`, `src/vfx/vfxManager.ts`, `src/graphics/tileRenderer.ts` — `fc48613`):**",
+        "`Game`: bỏ qua `_render()` trong `startLoop()` khi `!this.running || document.hidden` (vẫn bảo toàn `_update`/`tickNetwork`); tái sử dụng mảng `this._drawList` và tính `worldMouse` 1 lần/frame trong `_render()` cho `_getInteractFocusMode`.",
+        "`LoginScreen`: cache các lớp nền tĩnh của `paintLoginMockupScene`/`paintLoginResponsiveScene` lên offscreen canvas theo khóa `${w}x${h}:${portraitMode ? 1 : 0}`, mỗi frame chỉ blit nền + vẽ hạt/shimmer động.",
+        "`VfxManager.warmup()`: thu gọn danh sách `eager` đồng bộ còn 8 preset khởi đầu (`hit-cyan`, `hit-gold`, `crit-gold`, `death-poof`, `collect-burst`, `waypoint-pad`, `coin-spin`, `crystal-shard`) và chuyển phần còn lại sang hàng đợi `requestIdleCallback` (`prioritySkillPresets`), giữ nguyên `getAtlas()` on-demand.",
+        "`TileRenderer.drawVisibleGround()`: thay các closure cấp phát mỗi frame bằng method `_isRestoredCell`/`_isFullyRestored`/`_isBridgeOver` truy cập trực tiếp `restoredGrid`/`tiles`, kèm fast-skip Pass 2a/2b/2c/2d khi không có ô đủ điều kiện.",
+        "**3. Cache DOM HUD/MobileTouch & Throttle Hybrid SFX (`src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/audio/chiptuneSynth.ts` — `550d679`):**",
+        "`HudUI`: thêm `_el(id)` cache tham chiếu phần tử DOM (tự re-query khi detached/mock DOM, `0` lần `getElementById` ở steady-state), thêm signature guards chống ghi trùng cho `goalEl`/`statPtsBtn` `innerHTML` và các thanh HP/XP/Stamina/DamageTrail/Biome/Session/LiveOps/Perf/Dojo/Boss/Quest/Bag/Gacha/Cooldown/Hotbar/Chat/Interact/Party, và bỏ qua `_drawMinimap()` khi `!this.game.running || this.game.activeModal !== null`.",
+        "`MobileTouchUI`: lưu cache trạng thái trước đó cho `_checkOrientation()`, `root`, các nút tấn công/auto-aim/reload/PTT, vòng hồi chiêu `--cd-deg`/`--ult-deg`, thuốc và nút tương tác (`0` DOM/style mutation khi idle).",
+        "`ChiptuneSynth.preloadHybridBank()`: sắp xếp ưu tiên `step_*` -> UI/common SFX -> `boss_roar_*` và giới hạn đồng thời tối đa **3** worker, giữ nguyên chữ ký và giá trị trả về `Promise<number>`.",
+        "**4. Mạng Gateway O(1), Pre-Serialize Broadcast, Visibility Polling & Edge TTL Cache (`server/coopServer.ts`, `src/net/gameGatewayClient.ts`, `supabase/functions/pixtel-api/index.ts`, `supabase/functions/pixtel-api/liveRoutes.ts` — `8b1d5e3`):**",
+        "`coopServer.ts`: duy trì `gatewayPeerByUserId` (`Map`) O(1) đồng bộ khi join/leave/takeover; thêm `sendRaw` & `broadcastJson` serialize JSON 1 lần trước vòng lặp gửi trong `broadcastGateway`, world/area chat, `removePeerFromRoom`, `gateway_mail_notify` và Co-op room relay; thêm cache TTL `3s` cho `GET /api/items/overrides` (hủy cache khi `PATCH /api/admin/items/:id`).",
+        "`GameGatewayClient`: bỏ qua `pollCloudHistory(false)` khi `document.hidden`, gắn listener `visibilitychange` (dọn dẹp trong `teardownCloudTransport()`) để poll bù 1 lần khi quay lại tab, và giãn chu kỳ polling dự phòng từ `6_000 ms` lên `25_000 ms` khi `cloudChannelSubscribed` đang hoạt động (`6_000 ms` khi mất Realtime).",
+        "`pixtel-api` (`index.ts`, `liveRoutes.ts`): bổ sung cache TTL trong bộ nhớ cho `loadLiveShardCounts()` (`5_000 ms`), `GET /api/leaderboard` (`15_000 ms` theo `limit`), `GET /api/giftcodes/public` (`15_000 ms`, hủy khi redeem), và truy vấn `live_events` trong `GET /api/events/active` (`15_000 ms`, giữ `player_event_progress` theo từng user luôn tươi)."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Bundle Splitting, Lazy PeerJS & PWA Cache (`vite.config.ts`, `src/net/coopClient.ts`, `src/ui/pixelCoreKit.ts`, `public/sw.js` — `9fdaf36`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thay import `peerjs` eager trong `CoopClient` bằng `import type` + `loadPeerConstructor()` (`await import(\"peerjs\")`) tại `_hostOnline`, `_hostWebRtcOnly`, `_tryGuestPeerJsRace`, `_joinWebRtcOnly`, giữ nguyên cơ chế `disablePeerJs` & hủy theo `sessionEpoch`.",
+          "depth": 1
+        },
+        {
+          "text": "Tinh chỉnh `manualChunks` trong `vite.config.ts`: tách `vendor-supabase` (`223.26 kB`, gzip `59.06 kB`), lazy `vendor-peerjs` (`117.15 kB`, gzip `31.65 kB`), `game-account` (`27.54 kB`, gzip `7.79 kB`), và gom `src/config/` + `src/utils/` về `game-data` (`488.56 kB`); giảm `vendor` từ `317.97 kB` xuống **`5.89 kB`**, giảm `admin-app` từ `110.80 kB` xuống **`78.68 kB`**, xóa hoàn toàn cảnh báo **`Circular chunk: game-data -> admin-app -> game-data` (`1 -> 0`)**, và không còn preload `admin-app` hay `vendor-peerjs` trong `dist/index.html`.",
+          "depth": 1
+        },
+        {
+          "text": "Cắt tỉa **49** biến `--ui-*` chưa sử dụng khỏi `UI_ASSET_CSS_VARS` (`79 -> 30` biến, giữ nguyên file PNG trong `public/ui/`).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng `CACHE_NAME` lên `\"pixtel-pwa-v4.4-perf\"` trong `public/sw.js`, bỏ pre-fetch 32 file `.ogg`/`.mp3` trong sự kiện `install` (giữ cache-first `/sfx/` theo codec sử dụng) và bổ sung cache-first cho `/assets/*` đã hash.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Tối ưu Vòng Lặp Render, Login Backdrop, VFX Warmup & TileRenderer (`src/game.ts`, `src/ui/LoginScreen.ts`, `src/vfx/vfxManager.ts`, `src/graphics/tileRenderer.ts` — `fc48613`):**",
+          "depth": 0
+        },
+        {
+          "text": "`Game`: bỏ qua `_render()` trong `startLoop()` khi `!this.running || document.hidden` (vẫn bảo toàn `_update`/`tickNetwork`); tái sử dụng mảng `this._drawList` và tính `worldMouse` 1 lần/frame trong `_render()` cho `_getInteractFocusMode`.",
+          "depth": 1
+        },
+        {
+          "text": "`LoginScreen`: cache các lớp nền tĩnh của `paintLoginMockupScene`/`paintLoginResponsiveScene` lên offscreen canvas theo khóa `${w}x${h}:${portraitMode ? 1 : 0}`, mỗi frame chỉ blit nền + vẽ hạt/shimmer động.",
+          "depth": 1
+        },
+        {
+          "text": "`VfxManager.warmup()`: thu gọn danh sách `eager` đồng bộ còn 8 preset khởi đầu (`hit-cyan`, `hit-gold`, `crit-gold`, `death-poof`, `collect-burst`, `waypoint-pad`, `coin-spin`, `crystal-shard`) và chuyển phần còn lại sang hàng đợi `requestIdleCallback` (`prioritySkillPresets`), giữ nguyên `getAtlas()` on-demand.",
+          "depth": 1
+        },
+        {
+          "text": "`TileRenderer.drawVisibleGround()`: thay các closure cấp phát mỗi frame bằng method `_isRestoredCell`/`_isFullyRestored`/`_isBridgeOver` truy cập trực tiếp `restoredGrid`/`tiles`, kèm fast-skip Pass 2a/2b/2c/2d khi không có ô đủ điều kiện.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Cache DOM HUD/MobileTouch & Throttle Hybrid SFX (`src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/audio/chiptuneSynth.ts` — `550d679`):**",
+          "depth": 0
+        },
+        {
+          "text": "`HudUI`: thêm `_el(id)` cache tham chiếu phần tử DOM (tự re-query khi detached/mock DOM, `0` lần `getElementById` ở steady-state), thêm signature guards chống ghi trùng cho `goalEl`/`statPtsBtn` `innerHTML` và các thanh HP/XP/Stamina/DamageTrail/Biome/Session/LiveOps/Perf/Dojo/Boss/Quest/Bag/Gacha/Cooldown/Hotbar/Chat/Interact/Party, và bỏ qua `_drawMinimap()` khi `!this.game.running || this.game.activeModal !== null`.",
+          "depth": 1
+        },
+        {
+          "text": "`MobileTouchUI`: lưu cache trạng thái trước đó cho `_checkOrientation()`, `root`, các nút tấn công/auto-aim/reload/PTT, vòng hồi chiêu `--cd-deg`/`--ult-deg`, thuốc và nút tương tác (`0` DOM/style mutation khi idle).",
+          "depth": 1
+        },
+        {
+          "text": "`ChiptuneSynth.preloadHybridBank()`: sắp xếp ưu tiên `step_*` -> UI/common SFX -> `boss_roar_*` và giới hạn đồng thời tối đa **3** worker, giữ nguyên chữ ký và giá trị trả về `Promise<number>`.",
+          "depth": 1
+        },
+        {
+          "text": "**4. Mạng Gateway O(1), Pre-Serialize Broadcast, Visibility Polling & Edge TTL Cache (`server/coopServer.ts`, `src/net/gameGatewayClient.ts`, `supabase/functions/pixtel-api/index.ts`, `supabase/functions/pixtel-api/liveRoutes.ts` — `8b1d5e3`):**",
+          "depth": 0
+        },
+        {
+          "text": "`coopServer.ts`: duy trì `gatewayPeerByUserId` (`Map`) O(1) đồng bộ khi join/leave/takeover; thêm `sendRaw` & `broadcastJson` serialize JSON 1 lần trước vòng lặp gửi trong `broadcastGateway`, world/area chat, `removePeerFromRoom`, `gateway_mail_notify` và Co-op room relay; thêm cache TTL `3s` cho `GET /api/items/overrides` (hủy cache khi `PATCH /api/admin/items/:id`).",
+          "depth": 1
+        },
+        {
+          "text": "`GameGatewayClient`: bỏ qua `pollCloudHistory(false)` khi `document.hidden`, gắn listener `visibilitychange` (dọn dẹp trong `teardownCloudTransport()`) để poll bù 1 lần khi quay lại tab, và giãn chu kỳ polling dự phòng từ `6_000 ms` lên `25_000 ms` khi `cloudChannelSubscribed` đang hoạt động (`6_000 ms` khi mất Realtime).",
+          "depth": 1
+        },
+        {
+          "text": "`pixtel-api` (`index.ts`, `liveRoutes.ts`): bổ sung cache TTL trong bộ nhớ cho `loadLiveShardCounts()` (`5_000 ms`), `GET /api/leaderboard` (`15_000 ms` theo `limit`), `GET /api/giftcodes/public` (`15_000 ms`, hủy khi redeem), và truy vấn `live_events` trong `GET /api/events/active` (`15_000 ms`, giữ `player_event_progress` theo từng user luôn tươi).",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "vite.config.ts",
+        "src/net/coopClient.ts",
+        "src/ui/pixelCoreKit.ts",
+        "public/sw.js",
+        "src/game.ts",
+        "src/ui/LoginScreen.ts",
+        "src/vfx/vfxManager.ts",
+        "src/graphics/tileRenderer.ts",
+        "src/ui/HUD.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/audio/chiptuneSynth.ts",
+        "server/coopServer.ts",
+        "src/net/gameGatewayClient.ts",
+        "supabase/functions/pixtel-api/index.ts",
+        "supabase/functions/pixtel-api/liveRoutes.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        "public/sitemap.xml",
+        "public/robots.txt",
+        ".brain/"
+      ],
+      "filesText": "`vite.config.ts`, `src/net/coopClient.ts`, `src/ui/pixelCoreKit.ts`, `public/sw.js`, `src/game.ts`, `src/ui/LoginScreen.ts`, `src/vfx/vfxManager.ts`, `src/graphics/tileRenderer.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/audio/chiptuneSynth.ts`, `server/coopServer.ts`, `src/net/gameGatewayClient.ts`, `supabase/functions/pixtel-api/index.ts`, `supabase/functions/pixtel-api/liveRoutes.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `public/sitemap.xml`, `public/robots.txt`, `.brain/`.",
+      "verified": "`npm run typecheck`, `npm run build:wiki`, `npm test`, `npm run build` (`360` modules, **`0` Circular chunk**, `main` `684.74 kB`, `vendor` `5.89 kB`, `vendor-supabase` `223.26 kB`, `vendor-peerjs` `117.15 kB` lazy, `admin-app` `78.68 kB` unpreloaded), `npm run build:server` (`dist-server/coopServer.mjs`), `npx esbuild` cho `pixtel-api`, `node scripts/check-secrets.mjs`, và Project Brain `lint/digest`.",
+      "handoff": "Không có breaking change; toàn bộ API/protocol/DOM ID/save format và cơ chế `v4.5.0` giữ nguyên tương thích 100%.",
+      "nextSteps": "Đẩy nhánh `perf/swarm-optimizations` & hợp nhất vào `main` sau khi xác nhận toàn bộ test/build xanh."
     },
     {
       "id": "2026-12-07-dai-tu-power-budget-mmorpg-tang-truong-theo-",

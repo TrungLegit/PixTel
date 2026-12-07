@@ -37,15 +37,25 @@ const GAME_SERVERS = [
 ] as const;
 
 const PRESENCE_TTL_MS = 45_000;
+const LIVE_SHARD_COUNTS_CACHE_TTL_MS = 5_000;
 const COOP_ROOM_CODE_RE = /^[A-Za-z0-9_-]{2,16}$/;
+
+let liveShardCountsCache: {
+  expiresAt: number;
+  value: { counts: Map<string, number>; total: number };
+} | null = null;
 
 async function loadLiveShardCounts(
   existingAdmin?: SupabaseClient,
 ): Promise<{ counts: Map<string, number>; total: number }> {
+  const now = Date.now();
+  if (liveShardCountsCache && now < liveShardCountsCache.expiresAt) {
+    return liveShardCountsCache.value;
+  }
   const counts = new Map<string, number>(GAME_SERVERS.map((s) => [s.id, 0]));
   try {
     const admin = existingAdmin ?? createClients().admin;
-    const cutoffIso = new Date(Date.now() - PRESENCE_TTL_MS).toISOString();
+    const cutoffIso = new Date(now - PRESENCE_TTL_MS).toISOString();
     const { data, error } = await admin
       .from("player_online_presence")
       .select("server_id")
@@ -61,7 +71,9 @@ async function loadLiveShardCounts(
         total += 1;
       }
     }
-    return { counts, total };
+    const value = { counts, total };
+    liveShardCountsCache = { expiresAt: Date.now() + LIVE_SHARD_COUNTS_CACHE_TTL_MS, value };
+    return value;
   } catch {
     return { counts, total: 0 };
   }

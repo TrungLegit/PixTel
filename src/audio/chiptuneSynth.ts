@@ -576,12 +576,30 @@ export class ChiptuneSynth {
   }
 
   async preloadHybridBank(ids: readonly HybridSfxId[] = HYBRID_SFX_IDS): Promise<number> {
-    if (!this.ctx) return 0;
+    if (!this.ctx || ids.length === 0) return 0;
+    const priorityOf = (id: HybridSfxId): number => {
+      if (id.startsWith("step_")) return 0;
+      if (id.startsWith("boss_roar_")) return 2;
+      return 1;
+    };
+    const queue = [...ids].sort((a, b) => priorityOf(a) - priorityOf(b));
+    const concurrency = Math.min(3, queue.length);
+    let nextIdx = 0;
     let loaded = 0;
-    const results = await Promise.allSettled(ids.map((id) => this.loadHybridBuffer(id)));
-    for (const r of results) {
-      if (r.status === "fulfilled" && r.value) loaded++;
-    }
+
+    const runWorker = async () => {
+      while (nextIdx < queue.length) {
+        const id = queue[nextIdx++];
+        try {
+          const buf = await this.loadHybridBuffer(id);
+          if (buf) loaded++;
+        } catch {
+          // Ignore per-clip failures so remaining clips continue preloading
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: concurrency }, () => runWorker()));
     return loaded;
   }
 

@@ -406,5 +406,5 @@ export function runHeroAnimationSystemTests(makeMockCanvas: () => HTMLCanvasElem
     "server/coopServer.ts VALID_ANIM_STATES accepts skill_e and ult_q"
   );
 
-  return "PASS · Suite 56: v4.5.1 7-State Hero Animation Overhaul, Strafe & Kite Upper/Lower Split, 5-Class Choreography, E2 Recasts, Smear Arcs & 60fps Hitstop";
+  return "PASS · Suite 57: v4.5.2 7-State Hero Animation Overhaul, Strafe & Kite Upper/Lower Split, 5-Class Choreography, E2 Recasts, Smear Arcs & 60fps Hitstop";
 }

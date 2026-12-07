@@ -2,6 +2,7 @@ import type {
   AllocatedStats,
   BiomeId,
   CampDef,
+  CanonicalElement,
   ClassId,
   ElementType,
   ExoticSkillModId,
@@ -332,6 +333,20 @@ export interface EnemyEntity {
   weakPointAngle?: number;
   weakPointActive?: boolean;
   weakPointIcd?: number;
+
+  // v4.4.9 Tactical Mob Roles, Elite Affixes, MMO Threat & Boss 3-Phase / Stagger Check
+  mobRole?: "bruiser" | "flanker" | "artillery" | "support";
+  eliteAffixes?: ("bleach_trail" | "soul_link" | "elem_resist")[];
+  resistElement?: CanonicalElement;
+  threatTable?: Record<string, number>;
+  staggerChannelTimer?: number;
+  staggerChannelMax?: number;
+  staggeredTime?: number;
+  bossComboPending?: { kind: "slam" | "sweep" | "erase"; timer: number; ang: number } | null;
+  phase3BleachTimer?: number;
+  bleachTrailTimer?: number;
+  supportCastCd?: number;
+  frontShieldActive?: boolean;
 }
 
 export type PlayerHitStyle = "light" | "heavy" | "skill";
@@ -456,6 +471,12 @@ export interface HazardEntity {
   liveVfx?: { modId: string; mode?: string; offsetY?: number; startTime?: number };
   knockback?: number;
   triggered: boolean;
+  /** 3-color telegraph cue: red standard (blockable), purple/white unblockable, gold stagger_check. */
+  telegraphKind?: "standard" | "unblockable" | "stagger_check";
+  /** True for purple/white unblockable attacks that pierce Prism Knight shield block (must Dash/E!). */
+  unblockable?: boolean;
+  /** Growing Bleach Zone max radius (Phase 3 Boss expanding zones). */
+  expandMaxRadius?: number;
 }
 
 export interface GroundLootEntity {

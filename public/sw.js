@@ -1,4 +1,4 @@
-const CACHE_NAME = "pixtel-pwa-v4.2-onboarding";
+const CACHE_NAME = "pixtel-pwa-v4.4-perf";
 
 const CORE_ASSETS = [
   "./",
@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   "./sfx/manifest.json",
 ];
 
+// Known hybrid SFX clip IDs (cached lazily on first playback for the active codec via `/sfx/` cache-first handler)
 const SFX_CLIPS = [
   "step_town",
   "step_meadow",
@@ -28,23 +29,10 @@ const SFX_CLIPS = [
   "coop_ping",
 ];
 
-const SFX_ASSETS = SFX_CLIPS.flatMap((id) => [`./sfx/${id}.ogg`, `./sfx/${id}.mp3`]);
-
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      await cache.addAll(CORE_ASSETS);
-      // Resiliently pre-cache all .ogg & .mp3 Retro 16-bit SFX for 100% offline mobile PWA play
-      await Promise.allSettled(
-        SFX_ASSETS.map(async (url) => {
-          const res = await fetch(url, { cache: "no-cache" });
-          if (res && res.status === 200) {
-            await cache.put(url, res);
-          }
-        })
-      );
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
   );
 });
 
@@ -63,11 +51,12 @@ self.addEventListener("fetch", (event) => {
 
   const urlObj = new URL(req.url);
   const isSfxAsset = urlObj.pathname.includes("/sfx/");
+  const isHashedAsset = urlObj.pathname.includes("/assets/") && !urlObj.pathname.includes("/assets/ui/");
 
-  // Cache-first fast path for immutable `/sfx/` audio buffers (instant 0ms offline mobile decoding!)
-  if (isSfxAsset) {
+  // Cache-first fast path for immutable `/sfx/` audio buffers and Vite-hashed `/assets/*` bundles
+  if (isSfxAsset || isHashedAsset) {
     event.respondWith(
-      caches.match(req, { ignoreSearch: true }).then((cached) => {
+      caches.match(req, isSfxAsset ? { ignoreSearch: true } : undefined).then((cached) => {
         if (cached) return cached;
         return fetch(req).then((res) => {
           if (res && res.status === 200 && res.type === "basic") {
