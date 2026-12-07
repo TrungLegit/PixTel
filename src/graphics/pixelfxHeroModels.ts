@@ -38,8 +38,7 @@ function resolveSetAuraTheme(color: string): SetAuraTheme {
   return "forge";
 }
 
-function drawSetAuraLayer(
-  ctx: CanvasRenderingContext2D,
+function getSetAuraDrawSpec(
   theme: SetAuraTheme,
   layer: "back" | "front",
   x: number,
@@ -63,13 +62,7 @@ function drawSetAuraLayer(
   const dh = Math.max(1, Math.round(atlas.fh * s));
   const dx = Math.round(x - atlas.pivotX * s);
   const dy = Math.round(y - atlas.pivotY * s);
-
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(atlas.colorCanvas, gx, gy, atlas.fw, atlas.fh, dx, dy, dw, dh);
-  ctx.globalCompositeOperation = "lighter";
-  ctx.drawImage(atlas.lightCanvas, gx, gy, atlas.fw, atlas.fh, dx, dy, dw, dh);
-  ctx.restore();
+  return { atlas, gx, gy, dw, dh, dx, dy };
 }
 
 export type PixelfxHeroAnimState =
@@ -207,6 +200,21 @@ export interface PixelfxHeroDrawOptions {
   aegisActive?: boolean;
   buffActive?: boolean;
   setAuraColor?: string | null;
+  // v4.4.7 Class Signature Live Visual Telemetry (all optional for full showcase/back-compat)
+  /** Prism Knight: 0..5 Quang Năng stacks lighting up crystal pips along the shield rim. */
+  prismStacks?: number;
+  /** Chroma Mage: next cast element coloring staff tip & active orbiting back orb. */
+  mageNextElement?: ElementType;
+  /** Bit Rogue: highlights twin blade edges with [Void] glow when next hit is crit-empowered. */
+  rogueCritEmpowered?: boolean;
+  /** Bit Rogue: brief post-dash 1px micro-glitch pulse. */
+  roguePostDashGlitch?: boolean;
+  /** Pixel Tinker: screen-space offset from hero feet (x,y) to nearby Turret for electric tether arc. */
+  tinkerTurretTether?: { dx: number; dy: number; overclocked?: boolean } | null;
+  /** Chroma Ranger: 0..6 Precision / Weak Point stacks empowering wind swirl & glowing circlet feather. */
+  rangerPrecisionStacks?: number;
+  /** Chroma Ranger: Chromatic Hunt / Quickstep empowered wind glow. */
+  rangerWindEmpowered?: boolean;
 }
 
 export interface BakedPixelfxHero {
@@ -216,8 +224,16 @@ export interface BakedPixelfxHero {
   anchorY: number;
   colorCanvas: HTMLCanvasElement;
   lightCanvas: HTMLCanvasElement;
-  bleachedCanvas: HTMLCanvasElement;
-  whiteCanvas: HTMLCanvasElement;
+  /** Lazily allocated only when bleached state is actually rendered. */
+  readonly bleachedCanvas: HTMLCanvasElement;
+  /** Lazily allocated only when hitFlash / silhouette / dash tint actually needs it. */
+  readonly whiteCanvas: HTMLCanvasElement;
+  /** Non-allocating inspection helpers for cache telemetry & tests. */
+  hasWhiteCanvas(): boolean;
+  hasBleachedCanvas(): boolean;
+  /** Cached per-color tinted canvases (eliminates 2x per-frame silCv source-in re-tinting on dash!). */
+  getTintedCanvas(colorHex: string): HTMLCanvasElement;
+  getTintedCount(): number;
   actor: PixelfxActor;
 }
 
@@ -259,6 +275,41 @@ const ACCESSORY_PIXELS: Record<"ring_orb" | "chip_orb" | "halo_orb", string[]> =
   halo_orb: ["..xxx..", ".xpppx.", "xp...px", "xp.a.px", "xp...px", ".xpppx.", "..xxx.."],
   chip_orb: ["xxxxxxx", "xpppppx", "xppappx", "xpapapx", "xppappx", "xpppppx", "xxxxxxx"],
 };
+
+const ACCESSORY_SPRITE_CACHE = new Map<string, HTMLCanvasElement>();
+const MAX_ACCESSORY_SPRITE_CACHE = 96;
+
+function getOrBakeAccessorySprite(
+  shape: "ring_orb" | "chip_orb" | "halo_orb",
+  primaryHex: string,
+  accentHex: string
+): HTMLCanvasElement {
+  const key = `${shape}|${primaryHex}|${accentHex}`;
+  const cached = ACCESSORY_SPRITE_CACHE.get(key);
+  if (cached) {
+    // True LRU recency bump
+    ACCESSORY_SPRITE_CACHE.delete(key);
+    ACCESSORY_SPRITE_CACHE.set(key, cached);
+    return cached;
+  }
+  if (ACCESSORY_SPRITE_CACHE.size >= MAX_ACCESSORY_SPRITE_CACHE) {
+    const oldest = ACCESSORY_SPRITE_CACHE.keys().next().value;
+    if (oldest !== undefined) ACCESSORY_SPRITE_CACHE.delete(oldest);
+  }
+  const [cv, cctx] = makeCanvas(7, 7);
+  const pattern = ACCESSORY_PIXELS[shape];
+  for (let py = 0; py < 7; py++) {
+    const row = pattern[py];
+    for (let px = 0; px < 7; px++) {
+      const cell = row[px];
+      if (cell === ".") continue;
+      cctx.fillStyle = cell === "x" ? "#100c18" : cell === "a" ? accentHex : primaryHex;
+      cctx.fillRect(px, py, 1, 1);
+    }
+  }
+  ACCESSORY_SPRITE_CACHE.set(key, cv);
+  return cv;
+}
 
 type HeroGearShapeBySlot = {
   weapon: Extract<
@@ -387,7 +438,7 @@ const CLASS_VISUAL_PRESETS: Record<ClassId, ClassVisualPreset> = {
   },
   chroma_mage: {
     headgear: "wizard_hat",
-    backAccessory: "cape",
+    backAccessory: "chroma_halo",
     shieldedByWeapon: false,
     hairRamp: rampList(["#fff2ff", "#e8a8ff", "#ab66cf", "#6b388c"]),
     noviceTunic: rampList(["#e6d0fa", "#a882d4", "#6e4e99", "#462f69"]),
@@ -431,8 +482,8 @@ const CLASS_VISUAL_PRESETS: Record<ClassId, ClassVisualPreset> = {
     noviceEyeHex: "#214030",
   },
   chroma_ranger: {
-    headgear: "assassin_hood",
-    backAccessory: "cape",
+    headgear: "ranger_circlet",
+    backAccessory: "quiver_cloak",
     shieldedByWeapon: false,
     hairRamp: rampList(["#d8ffbf", "#8de683", "#4ca34b", "#295e2c"]),
     noviceTunic: rampList(["#b0deb6", "#6da877", "#44734d", "#28472e"]),
@@ -446,6 +497,14 @@ const CLASS_VISUAL_PRESETS: Record<ClassId, ClassVisualPreset> = {
     noviceEyeHex: "#1c3826",
   },
 };
+
+export function getClassSilhouetteProfile(classId: ClassId): {
+  headgear: PixelfxPosedTheme["headgear"];
+  backAccessory: PixelfxPosedTheme["backAccessory"];
+} {
+  const p = CLASS_VISUAL_PRESETS[classId];
+  return { headgear: p.headgear, backAccessory: p.backAccessory };
+}
 
 function mapWeaponToRig(
   def: ItemDef | undefined,
@@ -611,16 +670,23 @@ function getClassStrideSample(classId: ClassId, wf: number, sprinting: boolean):
     return { ...base, toeB: sprinting && (wf === 0 || wf === 2) };
   }
   if (classId === "chroma_mage") {
-    // Hovers 2.5px above ground, legs tucked sleekly behind; sprint leans forward gliding on air
-    const hoverY = sprinting ? -3.4 : -2.5;
-    const wave = wf % 2 === 1 ? -0.6 : 0;
-    const base = [
-      { crouch: 0.6, lean: 2.6 + sLean, y: hoverY + wave, ffx: -1, ffy: -4.6, fbx: -6, fby: -5.4, armShift: 1, toeF: true, toeB: true },
-      { crouch: 0.2, lean: 3.0 + sLean, y: hoverY - 0.5, ffx: -2, ffy: -5.0, fbx: -7, fby: -5.8, armShift: 0, toeF: true, toeB: true },
-      { crouch: 0.6, lean: 2.6 + sLean, y: hoverY + wave, ffx: -3, ffy: -4.8, fbx: -5, fby: -5.2, armShift: -1, toeF: true, toeB: true },
-      { crouch: 0.2, lean: 3.0 + sLean, y: hoverY - 0.5, ffx: -2, ffy: -5.0, fbx: -7, fby: -5.8, armShift: 0, toeF: true, toeB: true },
-    ][wf];
-    return base;
+    // Levitation Hover Glide (2-3px off ground with swept-back ankles; sprint leans further forward!)
+    const hoverY = sprinting ? -1.4 : -0.4;
+    const mageCrouch = [-3.0, -3.8, -3.3, -2.7][wf];
+    const mageLean = [3.6, 4.4, 4.0, 3.4][wf] + sLean;
+    const armShift = [1, 0, -1, 0][wf];
+    return {
+      crouch: mageCrouch,
+      lean: mageLean,
+      y: hoverY,
+      ffx: -2,
+      ffy: -9.5,
+      fbx: -7,
+      fby: -10.5,
+      armShift,
+      toeF: true,
+      toeB: true,
+    };
   }
   if (classId === "bit_rogue") {
     // Deep shinobi forward crouch, longest agile stride & sharpest sprint lean
@@ -1364,6 +1430,17 @@ function buildPoseForState(
     const bx = shieldGuard ? 11 : undefined;
     const by = shieldGuard ? -23 : undefined;
     if (isBare) {
+      // Preserve class posture identity even when bare-handed at Lv.1
+      if (classId === "chroma_mage") {
+        const hoverCrouch = [-2.2, -3.0, -2.5, -1.9][wf];
+        return { ...base, crouch: hoverCrouch + gCrouch, fx: 8, fy: -20, bx: bx ?? -4, by: by ?? -19, ffx: -2, ffy: -8.2, fbx: -4, fby: -8.8, toeF: true, toeB: true };
+      }
+      if (classId === "bit_rogue") {
+        return { ...base, crouch: 3.4 + breath + gCrouch, lean: 4.0, fx: -4, fy: -14, bx: bx ?? 9, by: by ?? -16, ffx: 7, ffy: -3, fbx: -7, fby: -3, armsFront: true };
+      }
+      if (classId === "chroma_ranger") {
+        return { ...base, crouch: 1.4 + breath + gCrouch, lean: 1.5, yaw: facing < 0 ? 0.36 : -0.36, fx: 9, fy: -18, bx: bx ?? 3, by: by ?? -18, ffx: 6, ffy: -3, fbx: -5, fby: -3, armsFront: true };
+      }
       return {
         ...base,
         crouch: breath + gCrouch,
@@ -1371,47 +1448,99 @@ function buildPoseForState(
         fy: -17 + breath,
         bx: bx ?? 11,
         by: by ?? -18 + breath,
-        ffx: -2,
+        ffx: classId === "prism_knight" ? 6 : -2,
         ffy: -3,
-        fbx: 3,
+        fbx: classId === "prism_knight" ? -6 : 3,
         fby: -3,
         armsFront: true,
       };
     }
     if (classId === "chroma_mage") {
+      // Smooth floating arcane hover idle (2-3px off ground, gentle sinusoidal bob)
+      const hoverCrouch = [-2.4, -3.2, -2.7, -2.0][wf];
       return {
         ...base,
-        crouch: breath * 0.5 + gCrouch,
-        y: -2.0 - breath * 0.4,
-        fx: 8,
-        fy: -16,
-        bx: bx ?? -4,
-        by: by ?? -16,
-        sa: -1.35,
+        crouch: hoverCrouch + gCrouch,
+        lean: 0.6,
+        fx: 9,
+        fy: -20,
+        bx: bx ?? -5,
+        by: by ?? -20,
+        ffx: -2,
+        ffy: -8.5,
+        fbx: -5,
+        fby: -9.2,
         toeF: true,
         toeB: true,
+        sa: -1.35,
       };
     }
     if (classId === "pixel_tinker") {
-      return { ...base, crouch: breath + gCrouch, fx: 9, fy: -18, bx: bx ?? 4, by: by ?? -17, sa: -0.05 };
-    }
-    if (classId === "chroma_ranger") {
+      // Two-handed shoulder-angled carbine stance
       return {
         ...base,
-        crouch: 1.2 + breath + gCrouch,
-        lean: 1.5,
-        yaw: 0.24,
+        crouch: 1.4 + breath + gCrouch,
+        lean: 1.8,
+        yaw: facing < 0 ? -0.18 : 0.18,
         fx: 11,
         fy: -19,
-        bx: bx ?? 3,
+        bx: bx ?? 5,
         by: by ?? -18,
-        sa: -0.18,
+        ffx: 5,
+        fbx: -5,
+        armsFront: true,
+        sa: -0.08,
+      };
+    }
+    if (classId === "chroma_ranger") {
+      // 45° angled hunter stance with bow lightly drawn
+      const isBow = weaponName === "bow" || weaponName === "recurve_bow";
+      return {
+        ...base,
+        crouch: 1.4 + breath + gCrouch,
+        lean: 1.2,
+        yaw: facing < 0 ? 0.42 : -0.42,
+        fx: 13,
+        fy: -20,
+        bx: bx ?? (isBow ? 3 : 6),
+        by: by ?? -19,
+        ffx: 6,
+        fbx: -6,
+        pull: isBow,
+        nocked: isBow,
+        armsFront: true,
+        sa: -0.14,
       };
     }
     if (classId === "bit_rogue") {
-      return { ...base, crouch: 2.8 + breath + gCrouch, lean: 2.5, fx: -5, fy: -14, bx: bx ?? 8, by: by ?? -16, sa: -2.4, sb: 0.25 };
+      // Low shinobi crouch, forward dagger held in reverse grip
+      return {
+        ...base,
+        crouch: 3.6 + breath + gCrouch,
+        lean: 4.4,
+        fx: -6,
+        fy: -14,
+        bx: bx ?? 9,
+        by: by ?? -16,
+        ffx: 8,
+        fbx: -7,
+        sa: -2.55,
+        sb: 0.35,
+      };
     }
-    return { ...base, crouch: 0.8 + breath + gCrouch, fx: 2, fy: -15, bx: bx ?? 10, by: by ?? -18, sa: -0.55 };
+    // Prism Knight: grounded wide-footed heavy vanguard stance
+    return {
+      ...base,
+      crouch: 0.9 + breath + gCrouch,
+      lean: 0.8,
+      fx: 3,
+      fy: -15,
+      bx: bx ?? 10,
+      by: by ?? -18,
+      ffx: 6,
+      fbx: -6,
+      sa: -0.52,
+    };
   }
 
   if (animState === "run") {
@@ -1449,25 +1578,26 @@ function buildPoseForState(
     }
     if (classId === "chroma_mage") {
       // Staff held angled at hip while gliding smoothly above ground
-      out.fx = 8 + stride.armShift;
-      out.fy = -17;
-      out.bx = -5;
-      out.by = -18;
+      out.fx = 11 + stride.armShift;
+      out.fy = -23 + (wf & 1);
+      out.bx = shieldGuard ? 11 : -6;
+      out.by = shieldGuard ? -24 : -21;
       out.sa = sprinting ? -0.45 : -0.82;
       return out;
     }
     if (classId === "bit_rogue") {
       // Shinobi sprint with twin daggers swept cleanly behind
-      out.fx = sprinting ? -10 : -7 + stride.armShift * 0.5;
-      out.fy = -15;
-      out.bx = sprinting ? -8 : -4 - stride.armShift * 0.5;
-      out.by = -17;
-      out.sa = sprinting ? -2.8 : -2.6;
-      out.sb = sprinting ? -2.65 : -2.45;
+      out.fx = sprinting ? -10 : -8 + stride.armShift * 0.5;
+      out.fy = -15 + (wf & 1);
+      out.bx = shieldGuard ? 11 : sprinting ? -8 : 7 - stride.armShift * 0.5;
+      out.by = shieldGuard ? -23 : -16;
+      out.sa = sprinting ? -2.8 : -2.65;
+      out.sb = sprinting ? -2.65 : 0.35;
       return out;
     }
     if (classId === "pixel_tinker") {
       // Steady stride with upper body locking particle cannon toward cursor!
+      out.yaw = facing < 0 ? -0.16 : 0.16;
       out.fx = 13;
       out.fy = -21 + pitch * 5 + (wf & 1);
       out.bx = 6;
@@ -1477,7 +1607,7 @@ function buildPoseForState(
       return out;
     }
     // chroma_ranger: 45° angled upper torso keeping bow/crossbow leveled toward cursor for crisp orb-walk!
-    out.yaw = 0.28;
+    out.yaw = facing < 0 ? 0.28 : -0.28;
     out.fx = 14;
     out.fy = -22 + pitch * 5;
     out.bx = 4 - Math.round(stride.armShift * 0.5);
@@ -1728,6 +1858,8 @@ interface HeroBakeExtra {
   aimAngle?: number;
   chargePct?: number;
   shieldGuard?: boolean;
+  mageNextElement?: ElementType;
+  featherEmpowered?: boolean;
 }
 
 function buildLoadoutKey(
@@ -1762,15 +1894,28 @@ function buildLoadoutKey(
     ? rampFromHex(aDef.accentColor ?? aDef.visualColor ?? RARITY_INFO[aDef.rarity].color)
     : preset.noviceCore;
 
-  let headgear: PixelfxPosedTheme["headgear"] = "hair";
+  // Keep unmistakable class headgear silhouette even on starter/novice sets while still transforming strongly with helmets!
+  let headgear: PixelfxPosedTheme["headgear"] =
+    classId === "chroma_ranger"
+      ? "ranger_circlet"
+      : classId === "pixel_tinker"
+        ? "tinker_goggles"
+        : "hair";
   let headRamp = preset.hairRamp;
   if (hDef) {
     const mappedHeadgear = helmetShape ? HERO_HEADGEAR_BY_SHAPE[helmetShape] : undefined;
     if (hDef.id === "hlm_prism_halo" || hDef.id === "sea_hlm_eclipse_halo") {
       headgear = "halo_crown";
       headRamp = preset.hairRamp;
+    } else if (
+      classId === "chroma_ranger" &&
+      (hDef.id === "hlm_ranger_hood" || hDef.id === "ars_hlm_crystal_hawkeye" || helmetShape === "hood")
+    ) {
+      // Preserve Ranger's iconic wind-feather beret/circlet silhouette (never collapse back into Rogue's hood!)
+      headgear = "ranger_circlet";
+      headRamp = rampFromHex(hDef.visualStyle?.primary ?? hDef.visualColor ?? "#1f7a53");
     } else if (hDef.id === "hm_moss_hood") {
-      headgear = "assassin_hood";
+      headgear = classId === "chroma_ranger" ? "ranger_circlet" : "assassin_hood";
       headRamp = rampFromHex(hDef.visualStyle?.primary ?? "#16a34a");
     } else if (
       hDef.id === "hm_ash_visor" ||
@@ -1805,6 +1950,7 @@ function buildLoadoutKey(
     }
   }
 
+  // Every class keeps a unique silhouette back accessory (only Prism Knight uses full warrior cape!)
   let backAccessory: PixelfxPosedTheme["backAccessory"] = aDef ? preset.backAccessory : "none";
   if (aDef) {
     if (
@@ -1816,16 +1962,16 @@ function buildLoadoutKey(
       backAccessory = "prism_wings";
     } else if (aDef.id === "ar_briar_cloak" || aDef.id === "hid_boss_warden_mantle") {
       backAccessory = "warden_roots";
-    } else if (aDef.id === "ar_bloodstone_plate" || aDef.id === "sea_arm_winter_cloak") {
-      backAccessory = "cape";
     } else if (aDef.id === "arm_amber_aegis" || aDef.id === "exo_armor_magma_core") {
-      backAccessory = "amber_thrusters";
-    } else if (armorShape === "mantle") {
-      backAccessory = "cape";
-    } else if (aDef.rarity === "legendary") {
-      backAccessory = "prism_wings";
+      backAccessory = classId === "chroma_mage" ? "chroma_halo" : "amber_thrusters";
     } else if (aDef.id === "b1_arm_crimson_ward") {
       backAccessory = "b1_crimson_ward";
+    } else if (aDef.id === "ar_bloodstone_plate" || aDef.id === "sea_arm_winter_cloak") {
+      backAccessory = classId === "prism_knight" ? "cape" : preset.backAccessory;
+    } else if (armorShape === "mantle") {
+      backAccessory = preset.backAccessory;
+    } else if (aDef.rarity === "legendary") {
+      backAccessory = "prism_wings";
     }
   }
   const cloakRamp = aDef
@@ -1850,6 +1996,13 @@ function buildLoadoutKey(
       : hex(preset.noviceEyeHex) >>> 0;
 
   const shielded = Boolean(wDef && preset.shieldedByWeapon);
+  const asymmetricPauldron = classId === "prism_knight" && Boolean(aDef || shielded);
+  const featherEmpowered = Boolean(classId === "chroma_ranger" && extra?.featherEmpowered);
+  const mageNextEl =
+    classId === "chroma_mage" && extra?.mageNextElement
+      ? normalizeElement(extra.mageNextElement)
+      : undefined;
+  const mageOrbElementColor = mageNextEl ? (hex(ELEMENT_META[mageNextEl].color) >>> 0) : undefined;
 
   const gender: "male" | "female" = extra?.gender === "female" ? "female" : "male";
 
@@ -1861,6 +2014,10 @@ function buildLoadoutKey(
     armorShape,
     bootsShape,
     shielded,
+    asymmetricPauldron,
+    haloPhase: frameIdx & 3,
+    featherEmpowered,
+    mageOrbElementColor,
     shell: shellRamp,
     core: coreRamp,
     head: headRamp,
@@ -1931,6 +2088,7 @@ function buildLoadoutKey(
 
   const elemTag = wInst?.infusedElement && (wInst.enhanceLevel ?? 0) >= 5 ? wInst.infusedElement : "";
   const enhTag = (wInst?.enhanceLevel ?? 0) >= 5 ? "glow" : "";
+  const sigTag = mageNextEl ? `m:${mageNextEl}` : featherEmpowered ? "fe" : "";
   const dirTag = facingDir === "up" ? "U" : "F";
   const fSign = facing < 0 ? -1 : 1;
   const legTag = strafeDir !== 0 ? `:s${strafeDir}:${frameIdx & 3}` : "";
@@ -1956,6 +2114,7 @@ function buildLoadoutKey(
     wDef?.id ?? "nw",
     elemTag,
     enhTag,
+    sigTag,
     isUnarmored ? "u" : "g",
     animState,
     stateTag,
@@ -2078,22 +2237,58 @@ function bakeFrame(
   new Uint32Array(lImg.data.buffer).set(frame.light);
   lCtx.putImageData(lImg, 0, 0);
 
-  const [whiteCanvas, wCtx] = makeCanvas(w, h);
-  const wImg = wCtx.createImageData(w, h);
-  const wBuf = new Uint32Array(wImg.data.buffer);
-  const [bleachedCanvas, bCtx] = makeCanvas(w, h);
-  const bImg = bCtx.createImageData(w, h);
-  const bBuf = new Uint32Array(bImg.data.buffer);
+  // Lazy-bake whiteCanvas, bleachedCanvas, and per-color tinted dash/silhouette canvases on first demand!
+  let whiteCanvasCache: HTMLCanvasElement | null = null;
+  let bleachedCanvasCache: HTMLCanvasElement | null = null;
+  let tintedCanvasCache: Map<string, HTMLCanvasElement> | null = null;
 
-  for (let i = 0; i < frame.color.length; i++) {
-    const col = frame.color[i];
-    if ((col >>> 24) > 128) {
-      wBuf[i] = 0xffffffff;
-      bBuf[i] = toBleachedColor(col);
+  const ensureWhiteCanvas = (): HTMLCanvasElement => {
+    if (whiteCanvasCache) return whiteCanvasCache;
+    const [wc, wCtx] = makeCanvas(w, h);
+    const wImg = wCtx.createImageData(w, h);
+    const wBuf = new Uint32Array(wImg.data.buffer);
+    for (let i = 0; i < pixels.length; i++) {
+      if ((pixels[i] >>> 24) > 128) wBuf[i] = 0xffffffff;
     }
-  }
-  wCtx.putImageData(wImg, 0, 0);
-  bCtx.putImageData(bImg, 0, 0);
+    wCtx.putImageData(wImg, 0, 0);
+    whiteCanvasCache = wc;
+    return wc;
+  };
+
+  const ensureBleachedCanvas = (): HTMLCanvasElement => {
+    if (bleachedCanvasCache) return bleachedCanvasCache;
+    const [bc, bCtx] = makeCanvas(w, h);
+    const bImg = bCtx.createImageData(w, h);
+    const bBuf = new Uint32Array(bImg.data.buffer);
+    for (let i = 0; i < pixels.length; i++) {
+      const col = pixels[i];
+      if ((col >>> 24) > 128) bBuf[i] = toBleachedColor(col);
+    }
+    bCtx.putImageData(bImg, 0, 0);
+    bleachedCanvasCache = bc;
+    return bc;
+  };
+
+  const getTintedCanvas = (colorHex: string): HTMLCanvasElement => {
+    if (!tintedCanvasCache) tintedCanvasCache = new Map();
+    const existing = tintedCanvasCache.get(colorHex);
+    if (existing) return existing;
+    // Cap per-frame tint variants cleanly (dash needs 2, silhouette 1, rogue glitch 2)
+    if (tintedCanvasCache.size >= 6) {
+      const oldest = tintedCanvasCache.keys().next().value;
+      if (oldest !== undefined) tintedCanvasCache.delete(oldest);
+    }
+    const tintU32 = (hex(colorHex) | 0xff000000) >>> 0;
+    const [tc, tCtx] = makeCanvas(w, h);
+    const tImg = tCtx.createImageData(w, h);
+    const tBuf = new Uint32Array(tImg.data.buffer);
+    for (let i = 0; i < pixels.length; i++) {
+      if ((pixels[i] >>> 24) > 128) tBuf[i] = tintU32;
+    }
+    tCtx.putImageData(tImg, 0, 0);
+    tintedCanvasCache.set(colorHex, tc);
+    return tc;
+  };
 
   return {
     w,
@@ -2102,8 +2297,22 @@ function bakeFrame(
     anchorY,
     colorCanvas,
     lightCanvas,
-    bleachedCanvas,
-    whiteCanvas,
+    get bleachedCanvas() {
+      return ensureBleachedCanvas();
+    },
+    get whiteCanvas() {
+      return ensureWhiteCanvas();
+    },
+    hasWhiteCanvas() {
+      return whiteCanvasCache !== null;
+    },
+    hasBleachedCanvas() {
+      return bleachedCanvasCache !== null;
+    },
+    getTintedCanvas,
+    getTintedCount() {
+      return tintedCanvasCache ? tintedCanvasCache.size : 0;
+    },
     actor: {
       mask: { w, h, data: maskData },
       pixels,
@@ -2118,20 +2327,32 @@ function bakeFrame(
 }
 
 const FRAME_CACHE = new Map<string, BakedPixelfxHero>();
-const MAX_CACHE_SIZE = 1200;
-let SILHOUETTE_SCRATCH: [HTMLCanvasElement, CanvasRenderingContext2D] | null = null;
+const MAX_CACHE_SIZE = 420;
 
-function getSilhouetteScratch(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  if (!SILHOUETTE_SCRATCH) {
-    SILHOUETTE_SCRATCH = makeCanvas(w, h);
+export function getPixelfxHeroCacheStats(): {
+  size: number;
+  maxSize: number;
+  whiteBakedCount: number;
+  bleachedBakedCount: number;
+  tintedCanvasCount: number;
+  accessorySpriteCount: number;
+} {
+  let whiteBakedCount = 0;
+  let bleachedBakedCount = 0;
+  let tintedCanvasCount = 0;
+  for (const baked of FRAME_CACHE.values()) {
+    if (baked.hasWhiteCanvas()) whiteBakedCount++;
+    if (baked.hasBleachedCanvas()) bleachedBakedCount++;
+    tintedCanvasCount += baked.getTintedCount();
   }
-  const [cv, cctx] = SILHOUETTE_SCRATCH;
-  if (cv.width !== w || cv.height !== h) {
-    cv.width = w;
-    cv.height = h;
-    cctx.imageSmoothingEnabled = false;
-  }
-  return SILHOUETTE_SCRATCH;
+  return {
+    size: FRAME_CACHE.size,
+    maxSize: MAX_CACHE_SIZE,
+    whiteBakedCount,
+    bleachedBakedCount,
+    tintedCanvasCount,
+    accessorySpriteCount: ACCESSORY_SPRITE_CACHE.size,
+  };
 }
 
 export function getOrBakePixelfxHero(
@@ -2146,30 +2367,37 @@ export function getOrBakePixelfxHero(
 ): BakedPixelfxHero {
   const built = buildLoadoutKey(classId, equipment, animState, frameIdx, facing, facingDir, rigScale, extra);
   let baked = FRAME_CACHE.get(built.key);
-  if (!baked) {
-    if (FRAME_CACHE.size >= MAX_CACHE_SIZE) {
-      const oldest = FRAME_CACHE.keys().next().value;
-      if (oldest !== undefined) FRAME_CACHE.delete(oldest);
-    }
-    const wInst = equipment.weapon;
-    const wDef = wInst ? ITEMS[wInst.defId] : undefined;
-    const hasGlowBoost = Boolean(
-      (wInst && wInst.enhanceLevel >= 5) ||
-        wDef?.rarity === "epic" ||
-        wDef?.rarity === "legendary"
-    );
-    baked = bakeFrame(built.pose, built.theme, rigScale, built.wGlow, hasGlowBoost);
+  if (baked) {
+    // True LRU recency refresh
+    FRAME_CACHE.delete(built.key);
     FRAME_CACHE.set(built.key, baked);
+    return baked;
   }
+  if (FRAME_CACHE.size >= MAX_CACHE_SIZE) {
+    const oldest = FRAME_CACHE.keys().next().value;
+    if (oldest !== undefined) FRAME_CACHE.delete(oldest);
+  }
+  const wInst = equipment.weapon;
+  const wDef = wInst ? ITEMS[wInst.defId] : undefined;
+  const hasGlowBoost = Boolean(
+    (wInst && wInst.enhanceLevel >= 5) ||
+      wDef?.rarity === "epic" ||
+      wDef?.rarity === "legendary"
+  );
+  baked = bakeFrame(built.pose, built.theme, rigScale, built.wGlow, hasGlowBoost);
+  FRAME_CACHE.set(built.key, baked);
   return baked;
 }
 
 const MAGE_ORB_COLORS = ["#ff6b3d", "#5ef2ff", "#ffe066"] as const;
 const RAINBOW_HALO_COLORS = ["#ff4d6d", "#ff9e3d", "#ffe066", "#38e89e", "#5ef2ff", "#6e8bff", "#d066ff"] as const;
+const RAINBOW_GLINT_COLS = ["#ff5a7e", "#ffe066", "#6effa8", "#5ef2ff", "#c266ff"];
+const MAGE_ORBIT_DEFAULT_COLS = ["#ff5a36", "#5ef2ff", "#ffe066"];
 
 /**
- * Lightweight 2-frame elemental/weapon Smear Arc overlay drawn during the active peak window
- * of attack / skill_e / ult_q — creates ultra-crisp speed feel with zero extra baked frames!
+ * Lightweight 2-frame elemental/weapon Smear Arc overlay drawn INSIDE the single merged
+ * "lighter" pass during the active peak window of attack / skill_e / ult_q — creates
+ * ultra-crisp speed feel with zero extra baked frames or extra composite switches!
  */
 function drawWeaponSmearArc(
   ctx: CanvasRenderingContext2D,
@@ -2201,7 +2429,6 @@ function drawWeaponSmearArc(
   const elemCol = attackElement ? ELEMENT_META[normalizeElement(attackElement)].color : null;
 
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
 
   if (classId === "prism_knight") {
     if (animState === "skill_e" && skillRecast) {
@@ -2346,7 +2573,7 @@ function drawWeaponSmearArc(
 
 /**
  * Class-signature lightweight pixel overlays rendered directly around the baked hero sprite
- * (zero extra baked frames, 60fps fast).
+ * (zero extra baked frames, 60fps fast; additive "glow" layer runs inside the shared lighter pass).
  */
 function drawClassAnimOverlays(
   ctx: CanvasRenderingContext2D,
@@ -2368,7 +2595,7 @@ function drawClassAnimOverlays(
     drawScale: number;
     time: number;
   },
-  layer: "back" | "front"
+  layer: "back" | "front" | "glow"
 ) {
   const {
     classId,
@@ -2441,10 +2668,9 @@ function drawClassAnimOverlays(
       }
     }
   } else if (classId === "prism_knight") {
-    if (layer === "front" && animState === "charge") {
+    if (layer === "glow" && animState === "charge") {
       // Charge: Vertical glowing blade beam scaling with chargePct!
       const glowH = Math.round((8 + chargePct * 14) * s);
-      ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = chargePct >= 0.82 ? "#ffe066" : "#5ef2ff";
       ctx.globalAlpha = 0.55 + chargePct * 0.4;
       ctx.fillRect(Math.round(x + f * 2 * s - unit), Math.round(y - 24 * s - glowH), unit * 3, glowH);
@@ -2503,9 +2729,8 @@ function drawClassAnimOverlays(
         ctx.fillRect(sx, sy, unit, unit);
       }
     }
-    if (layer === "front" && animState === "ult_q" && attackProgress >= 0.26 && attackProgress <= 0.64) {
+    if (layer === "glow" && animState === "ult_q" && attackProgress >= 0.26 && attackProgress <= 0.64) {
       // Ult Q: 3 crisscrossing neon slash streaks during brief vanish-blink!
-      ctx.globalCompositeOperation = "lighter";
       ctx.lineWidth = Math.max(1.5, Math.round(2 * drawScale));
       const streaks: readonly [number, number, number, number, string][] = [
         [-16, -24, 16, -4, "#2ef2ff"],
@@ -2567,13 +2792,12 @@ function drawClassAnimOverlays(
       ctx.fillStyle = "#5ef2ff";
       ctx.fillRect(tx + trailSign * unit * 2, ty + unit, unit * 2, unit);
     }
-    if (layer === "front" && animState === "charge") {
+    if (layer === "glow" && animState === "charge") {
       // Charge: 3-tier bowstring charge glow (white -> emerald -> bright gold)!
       const tierCol = chargePct >= 0.82 ? "#ffe066" : chargePct >= 0.42 ? "#38e89e" : "#ffffff";
       const ang = aimAngle ?? (f < 0 ? Math.PI : 0);
       const ax = Math.round(x + Math.cos(ang) * 11 * s);
       const ay = Math.round(y - 14 * s + Math.sin(ang) * 5 * s);
-      ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = tierCol;
       ctx.fillRect(ax - unit * 2, ay - unit, unit * 4, unit * 2);
       ctx.fillStyle = "#ffffff";
@@ -2598,8 +2822,9 @@ function drawClassAnimOverlays(
 
 /**
  * Renders the full 3D-rigged & shaded `pixelfx` character model (with dynamic 5-slot gear,
- * 7-state animations, Strafe & Kite upper/lower split, 2-frame Smear Arcs, class overlays,
- * additive light glow buffer, orbiting accessory rune, and Aegis/ATK buffs) onto any 2D canvas.
+ * 7-state animations, Strafe & Kite upper/lower split, 2-frame Smear Arcs, cached dash echo
+ * tints, merged single-pass additive light buffer, pre-baked 7x7 orbiting accessory sprite,
+ * and bespoke per-class live signature effects) onto any 2D canvas.
  */
 export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHeroDrawOptions) {
   const {
@@ -2635,10 +2860,22 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     aegisActive = false,
     buffActive = false,
     setAuraColor = null,
+    prismStacks,
+    mageNextElement,
+    rogueCritEmpowered = false,
+    roguePostDashGlitch = false,
+    tinkerTurretTether = null,
+    rangerPrecisionStacks = 0,
+    rangerWindEmpowered = false,
   } = opts;
 
   ctx.imageSmoothingEnabled = false;
   const wf = ((Math.floor(walkFrame) % 4) + 4) % 4;
+  const fSign = facing < 0 ? -1 : 1;
+  const unit = Math.max(1, Math.round(drawScale));
+  const featherBoost = Boolean(
+    classId === "chroma_ranger" && (rangerWindEmpowered || rangerPrecisionStacks >= 4)
+  );
   const baked = getOrBakePixelfxHero(classId, equipment, animState, wf, facing, facingDir, rigScale, {
     gender,
     attackKind,
@@ -2650,35 +2887,26 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     aimAngle,
     chargePct,
     shieldGuard,
+    mageNextElement: classId === "chroma_mage" ? mageNextElement : undefined,
+    featherEmpowered: featherBoost,
   });
 
-  const bobY = animState === "idle" && Math.sin(time * 4.2) > 0.65 ? -0.5 * drawScale : 0;
+  // Chroma Mage has built-in smooth sinusoidal hover bob; other classes get crisp subtle breathing
+  const bobY =
+    classId === "chroma_mage"
+      ? Math.sin(time * 3.8) * 1.1 * drawScale
+      : animState === "idle" && Math.sin(time * 4.2) > 0.65
+        ? -0.5 * drawScale
+        : 0;
   const dx = Math.round(x - baked.anchorX * drawScale);
   const dy = Math.round(y - baked.anchorY * drawScale + bobY);
   const dw = Math.round(baked.w * drawScale);
   const dh = Math.round(baked.h * drawScale);
 
-  const setAuraTheme = setAuraColor && !hitFlash && !bleached ? resolveSetAuraTheme(setAuraColor) : null;
-  if (setAuraTheme) {
-    drawSetAuraLayer(ctx, setAuraTheme, "back", x, y, rigScale, drawScale, time);
-  }
-
-  const baseImg = hitFlash
-    ? baked.whiteCanvas
-    : bleached
-      ? baked.bleachedCanvas
-      : baked.colorCanvas;
-
   if (silhouette) {
-    const [silCv, silCtx] = getSilhouetteScratch(baked.w, baked.h);
-    silCtx.clearRect(0, 0, baked.w, baked.h);
-    silCtx.globalCompositeOperation = "source-over";
-    silCtx.drawImage(baked.whiteCanvas, 0, 0);
-    silCtx.globalCompositeOperation = "source-in";
-    silCtx.fillStyle = silhouetteColor;
-    silCtx.fillRect(0, 0, baked.w, baked.h);
-    silCtx.globalCompositeOperation = "source-over";
-    ctx.drawImage(silCv, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
+    // Cached per-color tinted canvas — zero per-frame silCv scratch or composite switch!
+    const silImg = baked.getTintedCanvas(silhouetteColor);
+    ctx.drawImage(silImg, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
     return;
   }
 
@@ -2704,7 +2932,30 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     drawClassAnimOverlays(ctx, overlayOpts, "back");
   }
 
-  // Dash / Skill-E movement afterimages
+  const setAuraTheme = setAuraColor && !hitFlash && !bleached ? resolveSetAuraTheme(setAuraColor) : null;
+  const auraBack = setAuraTheme
+    ? getSetAuraDrawSpec(setAuraTheme, "back", x, y, rigScale, drawScale, time)
+    : null;
+  const auraFront = setAuraTheme
+    ? getSetAuraDrawSpec(setAuraTheme, "front", x, y, rigScale, drawScale, time)
+    : null;
+
+  // Back set-aura color pass (normal source-over)
+  if (auraBack) {
+    ctx.drawImage(
+      auraBack.atlas.colorCanvas,
+      auraBack.gx,
+      auraBack.gy,
+      auraBack.atlas.fw,
+      auraBack.atlas.fh,
+      auraBack.dx,
+      auraBack.dy,
+      auraBack.dw,
+      auraBack.dh
+    );
+  }
+
+  // Dash / Skill-E echo silhouettes — drawn directly from per-frame cached tint canvases (ZERO silCv/source-in per frame!)
   const showAfterimages =
     !hitFlash &&
     (animState === "dash" ||
@@ -2734,20 +2985,13 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
             : classId === "pixel_tinker"
               ? "#44ee88"
               : "#ff8a3d";
-    const [silCv, silCtx] = getSilhouetteScratch(baked.w, baked.h);
+    const farEcho = baked.getTintedCanvas(echoSecondary);
+    const nearEcho = baked.getTintedCanvas(echoPrimary);
 
-    // Far silhouette echo (-12px)
-    silCtx.clearRect(0, 0, baked.w, baked.h);
-    silCtx.globalCompositeOperation = "source-over";
-    silCtx.drawImage(baked.whiteCanvas, 0, 0);
-    silCtx.globalCompositeOperation = "source-in";
-    silCtx.fillStyle = echoSecondary;
-    silCtx.fillRect(0, 0, baked.w, baked.h);
-    silCtx.globalCompositeOperation = "source-over";
-    ctx.save();
-    ctx.globalAlpha = 0.24;
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * 0.24;
     ctx.drawImage(
-      silCv,
+      farEcho,
       0,
       0,
       baked.w,
@@ -2757,17 +3001,9 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
       dw,
       dh
     );
-
-    // Near silhouette echo (-6px)
-    silCtx.clearRect(0, 0, baked.w, baked.h);
-    silCtx.drawImage(baked.whiteCanvas, 0, 0);
-    silCtx.globalCompositeOperation = "source-in";
-    silCtx.fillStyle = echoPrimary;
-    silCtx.fillRect(0, 0, baked.w, baked.h);
-    silCtx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 0.44;
+    ctx.globalAlpha = prevAlpha * 0.44;
     ctx.drawImage(
-      silCv,
+      nearEcho,
       0,
       0,
       baked.w,
@@ -2777,53 +3013,232 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
       dw,
       dh
     );
-    ctx.restore();
+    ctx.globalAlpha = prevAlpha;
   }
 
-  // Bit Rogue 1-frame Purple/Cyan Glitch Split Silhouette on sharp direction reversal or N3 Spin!
+  // Bit Rogue signature: 1px horizontal micro-glitch + RGB chromatic split on idle/post-dash/sharp turn/N3 spin!
+  const rogueGlitchCycle = time % 2.4;
+  const rogueMicroGlitch =
+    classId === "bit_rogue" &&
+    !hitFlash &&
+    !bleached &&
+    (roguePostDashGlitch || (animState === "idle" && rogueGlitchCycle > 2.31));
   const rogueGlitchSplit =
     classId === "bit_rogue" &&
     !hitFlash &&
     !bleached &&
-    (turnFlash || (animState === "attack" && (comboStep === 3 || attackKind === "spin") && attackProgress >= 0.25 && attackProgress <= 0.52));
+    (turnFlash ||
+      (animState === "attack" && (comboStep === 3 || attackKind === "spin") && attackProgress >= 0.25 && attackProgress <= 0.52));
   if (rogueGlitchSplit) {
-    const [silCv, silCtx] = getSilhouetteScratch(baked.w, baked.h);
-    silCtx.clearRect(0, 0, baked.w, baked.h);
-    silCtx.globalCompositeOperation = "source-over";
-    silCtx.drawImage(baked.whiteCanvas, 0, 0);
-    silCtx.globalCompositeOperation = "source-in";
-    silCtx.fillStyle = "#b855ff";
-    silCtx.fillRect(0, 0, baked.w, baked.h);
-    silCtx.globalCompositeOperation = "source-over";
-    ctx.save();
-    ctx.globalAlpha = 0.48;
-    ctx.drawImage(silCv, 0, 0, baked.w, baked.h, dx - Math.round(4 * drawScale), dy, dw, dh);
-    silCtx.globalCompositeOperation = "source-in";
-    silCtx.fillStyle = "#2ef2ff";
-    silCtx.fillRect(0, 0, baked.w, baked.h);
-    silCtx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 0.35;
-    ctx.drawImage(silCv, 0, 0, baked.w, baked.h, dx + Math.round(3 * drawScale), dy, dw, dh);
-    ctx.restore();
+    const purpleGhost = baked.getTintedCanvas("#b855ff");
+    const cyanGhost = baked.getTintedCanvas("#2ef2ff");
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * 0.48;
+    ctx.drawImage(purpleGhost, 0, 0, baked.w, baked.h, dx - Math.round(4 * drawScale), dy, dw, dh);
+    ctx.globalAlpha = prevAlpha * 0.35;
+    ctx.drawImage(cyanGhost, 0, 0, baked.w, baked.h, dx + Math.round(3 * drawScale), dy, dw, dh);
+    ctx.globalAlpha = prevAlpha;
+  } else if (rogueMicroGlitch) {
+    const cyanGhost = baked.getTintedCanvas("#2ef2ff");
+    const magGhost = baked.getTintedCanvas("#ff2e63");
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * 0.42;
+    ctx.drawImage(cyanGhost, 0, 0, baked.w, baked.h, dx - unit, dy, dw, dh);
+    ctx.drawImage(magGhost, 0, 0, baked.w, baked.h, dx + unit, dy, dw, dh);
+    ctx.globalAlpha = prevAlpha;
   }
 
-  // Bit Rogue Ult Q brief blink-vanish transparency during crisscross slash peak!
+  // Main hero body pass (with Bit Rogue Ult Q brief blink-vanish transparency during crisscross slash peak!)
+  const baseImg = hitFlash
+    ? baked.whiteCanvas
+    : bleached
+      ? baked.bleachedCanvas
+      : baked.colorCanvas;
+  const bodyDx = rogueMicroGlitch && ((Math.floor(time * 30) & 1) === 0) ? dx + unit : dx;
   const rogueUltBlink =
     classId === "bit_rogue" && animState === "ult_q" && attackProgress >= 0.30 && attackProgress <= 0.54;
   if (rogueUltBlink) {
-    ctx.save();
-    ctx.globalAlpha = 0.30;
-    ctx.drawImage(baseImg, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
-    ctx.restore();
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * 0.30;
+    ctx.drawImage(baseImg, 0, 0, baked.w, baked.h, bodyDx, dy, dw, dh);
+    ctx.globalAlpha = prevAlpha;
   } else {
-    ctx.drawImage(baseImg, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
+    ctx.drawImage(baseImg, 0, 0, baked.w, baked.h, bodyDx, dy, dw, dh);
   }
 
+  // Front set-aura color pass (normal source-over)
+  if (auraFront) {
+    ctx.drawImage(
+      auraFront.atlas.colorCanvas,
+      auraFront.gx,
+      auraFront.gy,
+      auraFront.atlas.fw,
+      auraFront.atlas.fh,
+      auraFront.dx,
+      auraFront.dy,
+      auraFront.dw,
+      auraFront.dh
+    );
+  }
+
+  // MERGED SINGLE "lighter" COMPOSITE PASS:
+  // Combines setAura back/front light, baked hero lightCanvas, class additive signature details,
+  // 2-frame weapon Smear Arcs, and additive charge/ult glow overlays in ONE ctx.save()/restore() block!
   if (!hitFlash && !bleached) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(baked.lightCanvas, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
-    ctx.restore();
+
+    if (auraBack) {
+      ctx.drawImage(
+        auraBack.atlas.lightCanvas,
+        auraBack.gx,
+        auraBack.gy,
+        auraBack.atlas.fw,
+        auraBack.atlas.fh,
+        auraBack.dx,
+        auraBack.dy,
+        auraBack.dw,
+        auraBack.dh
+      );
+    }
+
+    ctx.drawImage(baked.lightCanvas, 0, 0, baked.w, baked.h, bodyDx, dy, dw, dh);
+
+    if (auraFront) {
+      ctx.drawImage(
+        auraFront.atlas.lightCanvas,
+        auraFront.gx,
+        auraFront.gy,
+        auraFront.atlas.fw,
+        auraFront.atlas.fh,
+        auraFront.dx,
+        auraFront.dy,
+        auraFront.dw,
+        auraFront.dh
+      );
+    }
+
+    // ---- CLASS SIGNATURE SOUL DETAILS (rendered cleanly inside the shared lighter pass!) ----
+    const s = rigScale * drawScale;
+    if (classId === "prism_knight") {
+      // 1) 5 Quang Năng crystal pips lighting up progressively along the shield rim
+      const stacks = Math.max(0, Math.min(5, Math.round(prismStacks ?? 0)));
+      const shX = Math.round(x + fSign * 6.5 * s);
+      const shY = Math.round(y - 16 * s + bobY);
+      if (stacks > 0) {
+        for (let k = 0; k < stacks; k++) {
+          const px = shX + Math.round((k - 2) * 1.1 * fSign * unit);
+          const py = shY + Math.round((k - 2) * 1.6 * unit);
+          ctx.fillStyle = k === 4 ? "#ffffff" : "#5ef2ff";
+          ctx.fillRect(px, py, unit, unit);
+        }
+      }
+      // 2) Periodic diagonal rainbow prism sheen sweeping across the shield every 2.6s during idle!
+      const sheenCycle = time % 2.6;
+      if (animState === "idle" && sheenCycle < 0.48) {
+        const prog = sheenCycle / 0.48;
+        const sweepY = shY - Math.round(4 * unit) + Math.round(prog * 8 * unit);
+        for (let k = 0; k < RAINBOW_GLINT_COLS.length; k++) {
+          ctx.fillStyle = RAINBOW_GLINT_COLS[k];
+          ctx.fillRect(
+            shX + Math.round((k - 2) * unit),
+            sweepY + Math.round((k - 2) * 0.5 * unit),
+            unit,
+            unit
+          );
+        }
+      }
+    } else if (classId === "chroma_mage") {
+      // Active next-cast element gem resonance at staff tip + 3 smooth tilted orbital halo shimmer
+      const normEl = mageNextElement ? normalizeElement(mageNextElement) : "chroma";
+      const activeCol = ELEMENT_META[normEl]?.color ?? "#ff7ae2";
+      const staffTipX = Math.round(x + fSign * 9.5 * s);
+      const staffTipY = Math.round(y - 25 * s + bobY);
+      ctx.fillStyle = activeCol;
+      ctx.fillRect(staffTipX - unit, staffTipY - unit, unit * 2, unit * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(staffTipX, staffTipY, unit, unit);
+
+      // Smooth tilted 3-orb elemental shimmer around back shoulder (Fire / Ice / Volt, orb 0 = active next element)
+      const cx = x - fSign * 3.5 * s;
+      const cy = y - 19 * s + bobY;
+      for (let k = 0; k < 3; k++) {
+        const a = time * 2.6 + (k * Math.PI * 2) / 3;
+        const ox = Math.round(cx + Math.cos(a) * 8.5 * s);
+        const oy = Math.round(cy + Math.sin(a) * 4.2 * s - Math.cos(a) * 2.2 * s);
+        ctx.fillStyle = k === 0 ? activeCol : MAGE_ORBIT_DEFAULT_COLS[k];
+        const sz = k === 0 ? unit * 2 : unit;
+        ctx.fillRect(ox - Math.floor(sz / 2), oy - Math.floor(sz / 2), sz, sz);
+      }
+    } else if (classId === "bit_rogue") {
+      // Twin blades gleam with vivid [Void] violet-crimson edge when next hit is crit-empowered!
+      if (rogueCritEmpowered) {
+        const pulse = (Math.floor(time * 14) & 1) === 0;
+        ctx.fillStyle = pulse ? "#c266ff" : "#ff3b7f";
+        const bx1 = Math.round(x - fSign * 6.5 * s);
+        const by1 = Math.round(y - 12 * s + bobY);
+        const bx2 = Math.round(x + fSign * 7.5 * s);
+        const by2 = Math.round(y - 14 * s + bobY);
+        ctx.fillRect(bx1, by1, unit * 2, unit);
+        ctx.fillRect(bx1 - fSign * unit, by1 + unit, unit, unit);
+        ctx.fillRect(bx2, by2, unit * 2, unit);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(bx2 + fSign * unit, by2 - unit, unit, unit);
+      }
+    } else if (classId === "pixel_tinker") {
+      // Scanning volt_pack antenna beacon pulse
+      const antX = Math.round(x - fSign * 5.2 * s);
+      const antY = Math.round(y - 26 * s + bobY);
+      const ping = (Math.floor(time * 6) & 1) === 0;
+      ctx.fillStyle = ping ? "#ffe066" : "#44ee88";
+      ctx.fillRect(antX, antY, unit * 2, unit);
+
+      // Live crackling electric tether arc from volt_pack antenna directly to nearby Turret!
+      if (tinkerTurretTether) {
+        const tx = Math.round(x + tinkerTurretTether.dx);
+        const ty = Math.round(y + tinkerTurretTether.dy - 8 * drawScale);
+        const segs = 4;
+        const arcColor = tinkerTurretTether.overclocked ? "#ffe066" : "#44ee88";
+        ctx.strokeStyle = arcColor;
+        ctx.lineWidth = Math.max(1, unit * 0.85);
+        ctx.beginPath();
+        ctx.moveTo(antX, antY);
+        for (let i = 1; i < segs; i++) {
+          const t = i / segs;
+          const jitter = Math.sin(time * 32 + i * 2.7) * 2.6 * drawScale;
+          ctx.lineTo(
+            Math.round(antX + (tx - antX) * t),
+            Math.round(antY + (ty - antY) * t + jitter)
+          );
+        }
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        // Node sparks at antenna & turret cap
+        ctx.fillStyle = "#5ef2ff";
+        ctx.fillRect(tx - unit, ty - unit, unit * 2, unit * 2);
+      }
+    } else if (classId === "chroma_ranger") {
+      // Turquoise [Wind] ribbons swirling around feet while running or stacked on Weak Point Precision!
+      if (animState === "run" || rangerPrecisionStacks > 0 || rangerWindEmpowered) {
+        const swirlCount = rangerWindEmpowered || rangerPrecisionStacks >= 4 ? 3 : 2;
+        for (let k = 0; k < swirlCount; k++) {
+          const a = time * 6.5 + (k * Math.PI * 2) / swirlCount;
+          const wx = Math.round(x + Math.cos(a) * 9.5 * s);
+          const wy = Math.round(y - 2.5 * s + Math.sin(a) * 2.5 * s);
+          ctx.fillStyle = k === 0 && featherBoost ? "#ffe066" : "#38e89e";
+          ctx.fillRect(wx - unit, wy, unit * 3, unit);
+        }
+      }
+      // Blazing golden-emerald wind feather flare on circlet when Precision / Weak Point chain is ready!
+      if (featherBoost) {
+        const fx = Math.round(x - fSign * 4.5 * s);
+        const fy = Math.round(y - 29 * s + bobY);
+        ctx.fillStyle = "#ffe066";
+        ctx.fillRect(fx - unit, fy, unit * 3, unit);
+        ctx.fillStyle = "#6effa8";
+        ctx.fillRect(fx - fSign * unit * 2, fy - unit, unit * 2, unit);
+      }
+    }
 
     drawWeaponSmearArc(
       ctx,
@@ -2841,14 +3256,14 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
       rigScale,
       drawScale
     );
+    drawClassAnimOverlays(ctx, overlayOpts, "glow");
+
+    ctx.restore();
+
     drawClassAnimOverlays(ctx, overlayOpts, "front");
   }
 
-  if (setAuraTheme) {
-    drawSetAuraLayer(ctx, setAuraTheme, "front", x, y, rigScale, drawScale, time);
-  }
-
-  // Orbiting Accessory Pixel Rune (Ring / Amulet / Grimoire / Pix-Chip)
+  // Orbiting Accessory Pixel Rune — pre-baked 7x7 offscreen canvas drawn in 1 drawImage call!
   const accInst = equipment.accessory;
   const accDef = accInst ? ITEMS[accInst.defId] : undefined;
   if (accDef && !hitFlash) {
@@ -2859,7 +3274,6 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
       ? "#b8c0d0"
       : accDef.visualStyle?.primary ?? accDef.accentColor ?? RARITY_INFO[accDef.rarity].color;
     const accent = bleached ? "#e4e9f2" : accDef.visualStyle?.accent ?? "#ffffff";
-    const unit = Math.max(1, Math.round(drawScale));
     const shape = resolveHeroGearShape("accessory", accDef.visualStyle?.shape);
     if (!shape && accDef.iconKind === "book") {
       ctx.fillStyle = "#100c18";
@@ -2882,15 +3296,8 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
       ctx.fillStyle = col;
       ctx.fillRect(ox2, oy2, unit * 2, unit * 2);
     } else {
-      const pattern = ACCESSORY_PIXELS[shape ?? "chip_orb"];
-      for (let py = 0; py < pattern.length; py++) {
-        for (let px = 0; px < pattern[py].length; px++) {
-          const cell = pattern[py][px];
-          if (cell === ".") continue;
-          ctx.fillStyle = cell === "x" ? "#100c18" : cell === "a" ? accent : col;
-          ctx.fillRect(ox + (px - 3) * unit, oy + (py - 3) * unit, unit, unit);
-        }
-      }
+      const sprite = getOrBakeAccessorySprite(shape ?? "chip_orb", col, accent);
+      ctx.drawImage(sprite, 0, 0, 7, 7, ox - 3 * unit, oy - 3 * unit, 7 * unit, 7 * unit);
     }
   }
 
@@ -2901,7 +3308,6 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     !hitFlash &&
     !bleached
   ) {
-    const unit = Math.max(1, Math.round(drawScale));
     const phase = Math.floor(time * 12) % 3;
     const bx = Math.round(x - facing * (4 + phase * 2) * drawScale);
     const by = Math.round(y - 2 * drawScale);
@@ -2915,11 +3321,11 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
   if ((aegisActive || buffActive) && !hitFlash && !bleached) {
     ctx.fillStyle = aegisActive ? "#5ef2ff" : "#ffe066";
     const pulse = (Math.floor(time * 10) & 1) === 0 ? 1 : 0.55;
-    ctx.save();
-    ctx.globalAlpha = pulse;
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * pulse;
     const hw = Math.round(8 * rigScale * drawScale);
     ctx.fillRect(Math.round(x - hw), Math.round(y - 2 * drawScale), hw * 2, Math.max(1, Math.round(drawScale)));
-    ctx.restore();
+    ctx.globalAlpha = prevAlpha;
   }
 }
 
@@ -2972,10 +3378,18 @@ export function getPixelfxHeroCompiled(classId: ClassId, frameIdx: number) {
     h: right.h,
     right: right.colorCanvas,
     left: left.colorCanvas,
-    whiteRight: right.whiteCanvas,
-    whiteLeft: left.whiteCanvas,
-    bleachedRight: right.bleachedCanvas,
-    bleachedLeft: left.bleachedCanvas,
+    get whiteRight() {
+      return right.whiteCanvas;
+    },
+    get whiteLeft() {
+      return left.whiteCanvas;
+    },
+    get bleachedRight() {
+      return right.bleachedCanvas;
+    },
+    get bleachedLeft() {
+      return left.bleachedCanvas;
+    },
     actor: right.actor,
   };
 }

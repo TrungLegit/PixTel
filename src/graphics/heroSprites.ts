@@ -28,17 +28,45 @@ function finalizeCharacter(
   buf.applyRimLight(hexToU32(rimHighlightHex), 0.28, 0.22);
   buf.applySelout(hexToU32(litOutlineHex), hexToU32(shadeOutlineHex), 0.36);
 
-  const flipped = buf.flipH();
+  // Lazy-bake secondary canvases (left/white/bleached) only on first demand to cut upfront VRAM ~6x!
+  const right = buf.toCanvas();
+  const actor = buf.toActor();
+  let flippedBuf: PixelBuf | null = null;
+  let leftCache: HTMLCanvasElement | null = null;
+  let whiteRightCache: HTMLCanvasElement | null = null;
+  let whiteLeftCache: HTMLCanvasElement | null = null;
+  let bleachedRightCache: HTMLCanvasElement | null = null;
+  let bleachedLeftCache: HTMLCanvasElement | null = null;
+  const ensureFlipped = () => {
+    if (!flippedBuf) flippedBuf = buf.flipH();
+    return flippedBuf;
+  };
+
   return {
     w: buf.w,
     h: buf.h,
-    right: buf.toCanvas(),
-    left: flipped.toCanvas(),
-    whiteRight: buf.toWhiteCanvas(),
-    whiteLeft: flipped.toWhiteCanvas(),
-    bleachedRight: buf.toBleachedCanvas(),
-    bleachedLeft: flipped.toBleachedCanvas(),
-    actor: buf.toActor(),
+    right,
+    get left() {
+      if (!leftCache) leftCache = ensureFlipped().toCanvas();
+      return leftCache;
+    },
+    get whiteRight() {
+      if (!whiteRightCache) whiteRightCache = buf.toWhiteCanvas();
+      return whiteRightCache;
+    },
+    get whiteLeft() {
+      if (!whiteLeftCache) whiteLeftCache = ensureFlipped().toWhiteCanvas();
+      return whiteLeftCache;
+    },
+    get bleachedRight() {
+      if (!bleachedRightCache) bleachedRightCache = buf.toBleachedCanvas();
+      return bleachedRightCache;
+    },
+    get bleachedLeft() {
+      if (!bleachedLeftCache) bleachedLeftCache = ensureFlipped().toBleachedCanvas();
+      return bleachedLeftCache;
+    },
+    actor,
   };
 }
 
@@ -115,7 +143,10 @@ function drawBareFists(
   drawRingGlint(b, ringTier, 17, 13 + bob + fOff);
 }
 
-/** Shared humble novice unarmored body so equipping armor creates an instant, dramatic upgrade! */
+/**
+ * Novice unarmored body with unmistakable per-class head & back signature silhouettes
+ * so Level 1 characters remain immediately distinct while still transforming dramatically when geared!
+ */
 function drawUnarmoredNovice(
   b: PixelBuf,
   classId: ClassId,
@@ -133,19 +164,52 @@ function drawUnarmoredNovice(
         ? 280
         : classId === "bit_rogue"
           ? 344
-          : 152;
+          : classId === "chroma_ranger"
+            ? 148
+            : 34;
   const hair = hueRamp(4, { hue: hairHue, sat: 0.62, lightMin: 0.22, lightMax: 0.74, shift: 22 });
   const eyeCol =
     classId === "prism_knight"
       ? hexToU32("#5ef2ff")
       : classId === "chroma_mage"
-        ? hexToU32("#ff77ee")
+        ? hexToU32("#ffee66")
         : classId === "bit_rogue"
           ? hexToU32("#ff4477")
-          : hexToU32("#55ff99");
+          : classId === "chroma_ranger"
+            ? hexToU32("#6effa8")
+            : hexToU32("#ffe066");
 
   const bob = frame === 1 || frame === 3 ? -1 : 0;
   const stride = frame === 1 ? 1 : frame === 3 ? -1 : 0;
+  const wave = frame === 1 ? -1 : frame === 3 ? 1 : 0;
+
+  // 1) Signature Level-1 BACK silhouette accent (drawn behind torso)
+  if (classId === "prism_knight") {
+    // Short novice squire shoulder cape
+    b.rect(5, 10 + bob, 3, 7, hexToU32("#2563eb"));
+    b.rect(4, 14 + bob + Math.max(0, wave), 2, 4, hexToU32("#1d4ed8"));
+  } else if (classId === "chroma_mage") {
+    // 3 tiny orbiting elemental back motes (Fire / Ice / Volt) — zero cape!
+    b.pset(5, 9 + bob + wave, hexToU32("#ff5a36"));
+    b.pset(4, 13 + bob - wave, hexToU32("#5ef2ff"));
+    b.pset(6, 16 + bob + wave, hexToU32("#ffe066"));
+  } else if (classId === "bit_rogue") {
+    // Twin fluttering crimson ninja scarf tails
+    b.line(8, 10 + bob, 3, 9 + bob + wave, hexToU32("#ff2e63"));
+    b.line(8, 11 + bob, 4, 12 + bob - wave, hexToU32("#c81d4e"));
+  } else if (classId === "pixel_tinker") {
+    // Compact novice volt battery pack + antenna rod
+    b.rect(5, 10 + bob, 3, 5, hexToU32("#4b5563"));
+    b.rect(6, 11 + bob, 1, 3, hexToU32("#44ee88"));
+    b.line(6, 10 + bob, 5 + wave, 6 + bob, hexToU32("#d49144"));
+    b.pset(5 + wave, 5 + bob, hexToU32("#ffe066"));
+  } else if (classId === "chroma_ranger") {
+    // Diagonal novice arrow quiver + fletched arrows behind shoulder
+    b.line(6, 9 + bob, 9, 15 + bob, leather[2]);
+    b.line(7, 9 + bob, 10, 15 + bob, leather[1]);
+    b.pset(5, 8 + bob, hexToU32("#6effa8"));
+    b.pset(7, 8 + bob, hexToU32("#ffe066"));
+  }
 
   // Cloth trousers & simple leather boots
   b.rect(8 - stride, 17 + bob, 3, 3, leather[0]);
@@ -162,21 +226,37 @@ function drawUnarmoredNovice(
   b.rect(6, 11 + bob, 2, 3, skin[2]);
   b.rect(15, 11 + bob, 2, 3, skin[1]);
 
-  // Bare Head + Distinct Class Hair Style & Eyes
+  // Bare Head + Distinct Class Hair Style, Eyes & Level-1 Headgear Signature
   b.litEllipse(11.5, 6.8 + bob, 3.6, 3.3, skin);
   b.rect(8, 3 + bob, 7, 3, hair[2]);
   b.rect(8, 3 + bob, 4, 2, hair[3]);
   b.pset(8, 6 + bob, hair[1]);
-  if (classId === "chroma_mage") {
+  if (classId === "prism_knight") {
+    // Apprentice knight brow band + small plume tuft
+    b.rect(8, 4 + bob, 7, 1, hexToU32("#5ef2ff"));
+    b.pset(10, 2 + bob, hexToU32("#a8fbff"));
+    b.pset(9, 2 + bob, hexToU32("#30a6e8"));
+  } else if (classId === "chroma_mage") {
+    // Pointed novice wizard cap tip + long locks
     b.rect(7, 5 + bob, 2, 4, hair[1]);
+    b.rect(7, 3 + bob, 9, 1, hexToU32("#8e248a"));
+    b.rect(9, 1 + bob, 4, 2, hexToU32("#ab66cf"));
+    b.pset(10, 0 + bob, hexToU32("#ffe066"));
   } else if (classId === "bit_rogue") {
-    // Swept spiky bangs
+    // Swept spiky bangs + lower crimson face mask
     b.pset(14, 4 + bob, hair[3]);
     b.pset(15, 5 + bob, hair[2]);
+    b.rect(9, 8 + bob, 6, 2, hexToU32("#e62458"));
   } else if (classId === "pixel_tinker") {
-    // Messy tuft
-    b.pset(11, 2 + bob, hair[3]);
-    b.pset(12, 2 + bob, hair[2]);
+    // Forehead glowing brass tinker goggles
+    b.rect(8, 4 + bob, 7, 2, hexToU32("#b47824"));
+    b.pset(10, 4 + bob, hexToU32("#ffe066"));
+    b.pset(13, 4 + bob, hexToU32("#ffe066"));
+  } else if (classId === "chroma_ranger") {
+    // Emerald ranger circlet + sweeping wind feather!
+    b.rect(8, 4 + bob, 7, 1, hexToU32("#1d9462"));
+    b.line(8, 4 + bob, 4, 2 + bob + wave, hexToU32("#6effa8"));
+    b.pset(4, 2 + bob + wave, hexToU32("#ffe066"));
   }
   b.pset(10, 7 + bob, eyeCol);
   b.pset(13, 7 + bob, eyeCol);
@@ -691,7 +771,118 @@ function buildPixelTinkerFrame(frame: number, loadout: HeroVisualLoadout): Compi
 }
 
 // =========================================================================
-// 5. REGIONAL & SANCTUM SPECIALIST NPCs (24x24 High-Craft)
+// 5. CHROMA RANGER (Dedicated 24x24 Wind-Circlet + Quiver Cloak + Recurve Bow)
+// =========================================================================
+
+function drawRangerBow(
+  b: PixelBuf,
+  loadout: HeroVisualLoadout,
+  bob: number,
+  skin: Uint32Array,
+  stride: number
+) {
+  if (loadout.weaponTier === "none") {
+    drawBareFists(b, skin, bob, stride, loadout.ringTier);
+    return;
+  }
+
+  const limb = tierMetalRamp(loadout.weaponTier, 148, 0.62);
+  const wind = tierAccentRamp(loadout.weaponTier, 152);
+  const gold = hueRamp(4, { hue: 44, sat: 0.9, lightMin: 0.34, lightMax: 0.9, shift: 18 });
+  const white = hexToU32("#ffffff");
+  const extraGleam = loadout.weaponEnhance >= 5 || loadout.weaponTier === "legendary";
+
+  const cy = 12 + bob;
+  // Curved Recurve Bow limbs held forward on right side
+  b.pset(17, cy - 5, extraGleam ? white : wind[3]);
+  b.pset(18, cy - 4, limb[3]);
+  b.pset(19, cy - 3, limb[3]);
+  b.rect(19, cy - 2, 2, 5, limb[2]);
+  b.pset(20, cy, gold[3]);
+  b.pset(19, cy + 3, limb[2]);
+  b.pset(18, cy + 4, limb[1]);
+  b.pset(17, cy + 5, extraGleam ? white : wind[3]);
+  // Taut bowstring + nocked glowing arrow
+  b.line(17, cy - 4, 15, cy, hexToU32("#e6fff5"));
+  b.line(15, cy, 17, cy + 4, hexToU32("#e6fff5"));
+  b.line(15, cy, 22, cy, extraGleam ? white : wind[3]);
+  b.pset(22, cy, white);
+  b.pset(21, cy - 1, wind[2]);
+  b.pset(21, cy + 1, wind[2]);
+  // Bow grip hand & ring glint
+  b.rect(15, cy - 1, 2, 2, skin[2]);
+  drawRingGlint(b, loadout.ringTier, 15, cy - 1);
+}
+
+function buildChromaRangerFrame(frame: number, loadout: HeroVisualLoadout): CompiledSprite {
+  const b = new PixelBuf(24, 24);
+  const skin = hueRamp(4, { hue: 24, sat: 0.56, satDrop: 0.12, lightMin: 0.42, lightMax: 0.86, shift: 16 });
+  const bob = frame === 1 || frame === 3 ? -1 : 0;
+  const stride = frame === 1 ? 2 : frame === 3 ? -1 : 0;
+  const wave = frame === 1 ? -1 : frame === 3 ? 1 : 0;
+
+  if (loadout.armorTier === "none") {
+    drawUnarmoredNovice(b, "chroma_ranger", frame, loadout);
+    drawRangerBow(b, loadout, bob, skin, stride);
+    return finalizeCharacter(b, "#1f6b4b", "#091b13", "#d8fff0");
+  }
+
+  const tunic = tierMetalRamp(loadout.armorTier, 150, 0.62);
+  const leather = hueRamp(4, { hue: 28, sat: 0.58, satDrop: 0.1, lightMin: 0.2, lightMax: 0.6, shift: 16 });
+  const wind = tierAccentRamp(loadout.armorTier, 154);
+  const gold = hueRamp(4, { hue: 44, sat: 0.92, lightMin: 0.34, lightMax: 0.9, shift: 18 });
+  const hair = hueRamp(4, { hue: 142, sat: 0.54, lightMin: 0.24, lightMax: 0.78, shift: 20 });
+  const white = hexToU32("#ffffff");
+
+  // 1) Quiver Cloak: Diagonal leather quiver with 3 protruding fletched arrows + half-shoulder emerald mantle
+  b.line(6, 8 + bob, 9, 15 + bob, leather[2]);
+  b.line(7, 8 + bob, 10, 15 + bob, leather[1]);
+  b.pset(5, 7 + bob, wind[3]);
+  b.pset(6, 6 + bob, white);
+  b.pset(7, 7 + bob, gold[3]);
+  // Lightweight asymmetric half-shoulder hunter cloak
+  b.rect(5, 10 + bob, 4, 5, tunic[1]);
+  b.rect(4, 13 + bob + Math.max(0, wave), 3, 4, tunic[2]);
+  b.pset(4, 16 + bob + Math.max(0, wave), wind[2]);
+
+  // 2) Nimble Spring-Step Boots & Hunter Legs
+  const leftX = 9 - stride;
+  const rightX = 13 + stride;
+  b.litCapsule(10, 16 + bob, leftX, 20, 1.5, 1.2, leather);
+  b.rect(leftX - 1, 20, 3, 2, leather[1]);
+  b.litCapsule(12, 16 + bob, rightX, 20, 1.6, 1.3, leather);
+  b.rect(rightX - 1, 20, 4, 2, leather[2]);
+  b.pset(rightX, 20, wind[3]);
+
+  // 3) Fitted Ranger Jerkin & Cross-Chest Quiver Strap
+  b.rect(8, 10 + bob, 7, 7, tunic[1]);
+  b.rect(8, 10 + bob, 4, 6, tunic[3]);
+  b.line(9, 10 + bob, 14, 15 + bob, leather[2]);
+  b.rect(8, 15 + bob, 7, 1, gold[2]);
+  b.pset(11, 15 + bob, wind[3]);
+
+  // 4) Head + Ranger Circlet Beret + Sweeping [Wind] Feather
+  b.litEllipse(11.5, 6.8 + bob, 3.5, 3.2, skin);
+  b.rect(8, 4 + bob, 6, 2, hair[2]);
+  b.pset(10, 7 + bob, gold[3]);
+  b.pset(13, 7 + bob, gold[3]);
+  // Asymmetric tilted ranger beret + gold circlet band
+  b.rect(7, 3 + bob, 8, 2, tunic[2]);
+  b.rect(8, 2 + bob, 6, 1, tunic[4]);
+  b.rect(8, 4 + bob, 7, 1, gold[2]);
+  // Sweeping luminous Wind Feather arching back opposite run direction
+  b.line(7, 3 + bob, 3, 1 + bob + wave, wind[3]);
+  b.line(7, 4 + bob, 4, 2 + bob + wave, wind[2]);
+  b.pset(3, 1 + bob + wave, white);
+
+  drawFloatingChipMote(b, loadout.chipTier, frame, bob);
+  drawRangerBow(b, loadout, bob, skin, stride);
+
+  return finalizeCharacter(b, "#1f6b4b", "#091b13", "#d8fff0");
+}
+
+// =========================================================================
+// 6. REGIONAL & SANCTUM SPECIALIST NPCs (24x24 High-Craft)
 // =========================================================================
 
 function buildGatekeeperNpc(): CompiledSprite {
@@ -1075,7 +1266,7 @@ export function buildDynamicHeroFrames(
   if (classId === "prism_knight") return frames.map((f) => buildPrismKnightFrame(f, loadout));
   if (classId === "chroma_mage") return frames.map((f) => buildChromaMageFrame(f, loadout));
   if (classId === "bit_rogue") return frames.map((f) => buildBitRogueFrame(f, loadout));
-  if (classId === "chroma_ranger") return frames.map((f) => buildBitRogueFrame(f, loadout));
+  if (classId === "chroma_ranger") return frames.map((f) => buildChromaRangerFrame(f, loadout));
   return frames.map((f) => buildPixelTinkerFrame(f, loadout));
 }
 

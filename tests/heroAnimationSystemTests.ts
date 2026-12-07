@@ -299,18 +299,19 @@ export function runHeroAnimationSystemTests(makeMockCanvas: () => HTMLCanvasElem
     assert.ok(hitstops.some((h) => h >= 0.044 && h <= 0.046), "Prism Knight N3 finisher hit triggers 45ms hitstop");
     assert.ok(hitstops.some((h) => h >= 0.065 && h <= 0.072), "Guard Break triggers 68ms hitstop");
 
-    // E1 -> E2 Shield-Snap Prism Beam
+    // E1 -> E2 Shield-Snap Prism Beam (unified with v4.5.0 skillRecastKind)
     g.player.skillCd = 0;
     g.combat.performSkillE(ctx);
     assert.equal(g.player.attackAnimState, "skill_e", "Prism Knight E1 sets skill_e animState");
-    assert.equal(g.player.skillE2Kind, "knight_beam", "Prism Knight E1 opens knight_beam E2 window");
-    assert.ok((g.player.skillE2Window ?? 0) > 2.0, "Prism Knight E2 window stays open ~2.6s");
+    assert.equal(g.player.skillRecastKind, "knight_prism_beam", "Prism Knight E1 opens knight_prism_beam E2 window");
+    assert.ok((g.player.skillRecastTimer ?? 0) >= 1.9, "Prism Knight E2 window stays open ~2.0s");
     assert.ok(g.player.skillCd > 0, "E1 puts skill on cooldown while allowing E2 recast");
 
+    g.player.skillRecastLockout = 0;
     g.combat.performSkillE(ctx);
     assert.equal(g.player.attackAnimState, "skill_e", "Prism Knight E2 keeps skill_e animState");
     assert.equal(g.player.skillRecastAnim, true, "Prism Knight E2 sets skillRecastAnim=true");
-    assert.equal(g.player.skillE2Kind, null, "Prism Knight E2 consumes recast window");
+    assert.ok(!g.player.skillRecastKind, "Prism Knight E2 consumes recast window");
 
     // Ult Q
     hitstops.length = 0;
@@ -337,7 +338,7 @@ export function runHeroAnimationSystemTests(makeMockCanvas: () => HTMLCanvasElem
     assert.deepEqual(firedElems, ["fire", "ice", "volt"], "Chroma Mage combo cycles N1 Fire -> N2 Ice -> N3 Volt");
   }
 
-  // 6c. Bit Rogue: E1 Shadow Step -> E2 Shadow Swap Teleport!
+  // 6c. Bit Rogue: E1 Shadow Step -> E2 Shadow Return Blink!
   {
     const g = makeGame("bit_rogue");
     const { ctx } = makeTrackedCtx(g);
@@ -345,14 +346,15 @@ export function runHeroAnimationSystemTests(makeMockCanvas: () => HTMLCanvasElem
     g.player.skillCd = 0;
     g.combat.performSkillE(ctx);
     assert.equal(g.player.attackAnimState, "skill_e", "Bit Rogue E1 sets skill_e animState");
-    assert.equal(g.player.skillE2Kind, "rogue_swap", "Bit Rogue E1 opens rogue_swap E2 window");
-    assert.ok(g.player.skillE2Anchor && g.player.skillE2Anchor.x > startX + 35, "Bit Rogue E1 anchors Shadow Clone ahead");
+    assert.equal(g.player.skillRecastKind, "rogue_shadow_return", "Bit Rogue E1 opens rogue_shadow_return E2 window");
+    assert.ok(Math.abs((g.player.skillRecastAnchorX ?? 0) - startX) < 1, "Bit Rogue E1 leaves Shadow Anchor at origin");
 
-    const anchorX = g.player.skillE2Anchor!.x;
+    g.player.x = startX + 64;
+    g.player.skillRecastLockout = 0;
     g.combat.performSkillE(ctx);
     assert.equal(g.player.skillRecastAnim, true, "Bit Rogue E2 sets skillRecastAnim=true");
-    assert.ok(Math.abs(g.player.x - anchorX) < 1, "Bit Rogue E2 teleports to Shadow Clone anchor");
-    assert.equal(g.player.skillE2Kind, null, "Bit Rogue E2 consumes swap window");
+    assert.ok(Math.abs(g.player.x - startX) < 1, "Bit Rogue E2 blinks back to Shadow Anchor");
+    assert.ok(!g.player.skillRecastKind, "Bit Rogue E2 consumes swap window");
   }
 
   // 6d. Pixel Tinker: N3 bigger Volt bolt + Enemy-Proximity Jet-Thruster Escape on E
@@ -394,7 +396,7 @@ export function runHeroAnimationSystemTests(makeMockCanvas: () => HTMLCanvasElem
     g.player.overdrive = 100;
     g.combat.performUltimateQ(ctx);
     assert.equal(g.player.attackAnimState, "ult_q", "Chroma Ranger Q sets ult_q animState");
-    assert.ok((g.player.chromaticHuntTime ?? 0) >= 8, "Chroma Ranger Q activates Chromatic Hunt");
+    assert.ok((g.player.chromaticHuntTime ?? 0) >= 6.9, "Chroma Ranger Q activates 7s Chromatic Hunt");
   }
 
   // 7. Server VALID_ANIM_STATES accepts all 7 animation states
@@ -404,5 +406,5 @@ export function runHeroAnimationSystemTests(makeMockCanvas: () => HTMLCanvasElem
     "server/coopServer.ts VALID_ANIM_STATES accepts skill_e and ult_q"
   );
 
-  return "PASS · Suite 54: v4.4.8 7-State Hero Animation Overhaul, Strafe & Kite Upper/Lower Split, 5-Class Choreography, E2 Recasts, Smear Arcs & 60fps Hitstop";
+  return "PASS · Suite 56: v4.5.1 7-State Hero Animation Overhaul, Strafe & Kite Upper/Lower Split, 5-Class Choreography, E2 Recasts, Smear Arcs & 60fps Hitstop";
 }

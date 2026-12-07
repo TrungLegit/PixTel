@@ -196,7 +196,10 @@ export interface HazardNetSnapshot {
     | "volt_snare"
     | "parallel_beam"
     | "chrono_ring"
-    | "stasis_implosion";
+    | "stasis_implosion"
+    | "prism_fortress"
+    | "gravity_well"
+    | "chroma_sanctuary";
   x: number;
   y: number;
   radius: number;
@@ -206,6 +209,7 @@ export interface HazardNetSnapshot {
   tickTimer: number;
   damage: number;
   angle?: number;
+  element?: ElementType;
   vfxPreset?: string;
   liveVfx?: { modId: string; mode?: string; offsetY?: number; startTime?: number };
   knockback?: number;
@@ -624,6 +628,16 @@ export type NetGamePacket =
       label?: string;
       x: number;
       y: number;
+    }
+  | {
+      type: "party_support";
+      senderId: string;
+      kind: "shield" | "fortress" | "heal" | "elem_boost";
+      x: number;
+      y: number;
+      radius: number;
+      amount: number;
+      duration: number;
     }
   | {
       type: "peer_left";

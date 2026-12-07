@@ -1858,12 +1858,16 @@ export class ClassSelectUI {
           ${bars("HP ", cls.uiBars.hp)}
           ${bars("ATK", cls.uiBars.atk)}
           ${bars("SPD", cls.uiBars.spd)}
+          <div class="class-growth-note" style="font-size:12px;color:#9aa4c2;margin-top:3px">
+            Tăng/cấp: +${cls.statGrowth.hp} HP · +${cls.statGrowth.atk} ATK · +${cls.statGrowth.def} DEF · +${cls.statGrowth.crit}% Crit
+          </div>
         </div>
         <div class="class-skills">
+          <div class="class-skill-line">${renderKeycap("P")}<span class="class-skill-copy"><b style="color:${cls.accent}">Nội tại:</b> ${escapeHtml(cls.passive.name)}</span></div>
           <div class="class-skill-line">${renderKeycap("LMB")}<span class="class-skill-copy"><b>Đánh thường:</b> ${escapeHtml(cls.skills.lmb.name)}</span></div>
           <div class="class-skill-line">${renderKeycap("HOLD")}<span class="class-skill-copy"><b>Tụ lực:</b> ${escapeHtml(chargeName)}</span></div>
+          <div class="class-skill-line">${renderKeycap("E")}<span class="class-skill-copy"><b>[E]:</b> ${escapeHtml(cls.skills.skill.name.replace(/\s*\(E \/ RMB\)\s*/i, ""))}</span></div>
           <div class="class-skill-line">${renderKeycap("Q")}<span class="class-skill-copy"><b>Tuyệt kỹ:</b> ${escapeHtml(ultName)}</span></div>
-          <div class="class-skill-line class-weapon-e-note">${renderKeycap("E")}<span class="class-skill-copy">Kỹ năng riêng theo từng Vũ Khí</span></div>
         </div>
       `;
 

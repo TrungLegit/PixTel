@@ -693,7 +693,8 @@ export class MobileTouchUI {
     this.dashSubEl.textContent = dashOnCd ? `${p.dashCd.toFixed(1)}s` : "";
     this.dashBtn.classList.toggle("on-cd", dashOnCd);
 
-    const skillOnCd = p.skillCd > 0;
+    const recastActive = Boolean(p.skillRecastKind && (p.skillRecastTimer ?? 0) > 0);
+    const skillOnCd = !recastActive && p.skillCd > 0;
     if (this.prevSkillCd && !skillOnCd) {
       this._triggerTouchFlash(this.skillBtn);
     }
@@ -703,7 +704,12 @@ export class MobileTouchUI {
       : 4.5;
     const skillDeg = skillOnCd ? Math.min(360, (p.skillCd / skillMax) * 360) : 0;
     this.skillBtn.style.setProperty("--cd-deg", `${skillDeg.toFixed(1)}deg`);
-    this.skillSubEl.textContent = skillOnCd ? `${p.skillCd.toFixed(1)}s` : "";
+    this.skillSubEl.textContent = recastActive
+      ? `E2 ${(p.skillRecastTimer ?? 0).toFixed(1)}s`
+      : skillOnCd
+        ? `${p.skillCd.toFixed(1)}s`
+        : "";
+    this.skillBtn.classList.toggle("recast-ready", recastActive);
     this.skillBtn.classList.toggle("on-cd", skillOnCd);
 
     const ultPct = Math.floor(p.overdrive);

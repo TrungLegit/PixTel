@@ -266,7 +266,14 @@ export interface WikiClassEntry {
     skillCooldown: number;
     dashCooldown: number;
   };
+  statGrowth?: {
+    hp: number;
+    atk: number;
+    def: number;
+    crit: number;
+  };
   uiBars: { hp: number; atk: number; spd: number };
+  passive?: { name: string; desc: string };
   skills: {
     lmb: { name: string; desc: string };
     charge: { name: string; desc: string };
@@ -1511,18 +1518,23 @@ export function renderClassesPageHtml(catalog: WikiCatalogData, opts: CatalogRen
         </div>
         <h3>${escapeHtml(cls.vnName)}</h3>
         <div class="wiki-stat-chips">
-          <span>HP ${formatNumber(cls.baseStats.hp)}</span>
-          <span>ATK ${formatNumber(cls.baseStats.atk)}</span>
-          <span>DEF ${formatNumber(cls.baseStats.def)}</span>
+          <span>HP ${formatNumber(cls.baseStats.hp)}${cls.statGrowth ? ` (+${cls.statGrowth.hp}/cấp)` : ""}</span>
+          <span>ATK ${formatNumber(cls.baseStats.atk)}${cls.statGrowth ? ` (+${cls.statGrowth.atk}/cấp)` : ""}</span>
+          <span>DEF ${formatNumber(cls.baseStats.def)}${cls.statGrowth ? ` (+${cls.statGrowth.def}/cấp)` : ""}</span>
           <span>SPD ${formatNumber(cls.baseStats.spd)}</span>
-          <span>CRIT ${formatNumber(cls.baseStats.crit)}% (×${formatNumber(cls.baseStats.critMult)})</span>
-          <span>Dash CD ${formatNumber(cls.baseStats.dashCooldown)}s</span>
+          <span>CRIT ${formatNumber(cls.baseStats.crit)}%${cls.statGrowth ? ` (+${cls.statGrowth.crit}%/cấp)` : ""} (×${formatNumber(cls.baseStats.critMult)})</span>
+          <span>Đánh ${formatNumber(cls.baseStats.atkCooldown)}s · [E] ${formatNumber(cls.baseStats.skillCooldown)}s · Dash ${formatNumber(cls.baseStats.dashCooldown)}s</span>
         </div>
         <p><strong>Vũ khí khởi đầu:</strong> ${renderRouteLink(
           `item/${cls.starterWeaponId}`,
           escapeHtml(cls.starterWeaponName)
         )}</p>
         <div class="wiki-skills-grid">
+          ${
+            cls.passive
+              ? `<div><strong>Nội Tại — ${escapeHtml(cls.passive.name)}:</strong> ${escapeHtml(cls.passive.desc)}</div>`
+              : ""
+          }
           <div><strong>LMB — ${escapeHtml(cls.skills.lmb.name)}:</strong> ${escapeHtml(cls.skills.lmb.desc)}</div>
           <div><strong>Tụ Lực — ${escapeHtml(cls.skills.charge.name)}:</strong> ${escapeHtml(
             cls.skills.charge.desc
@@ -1544,8 +1556,8 @@ export function renderClassesPageHtml(catalog: WikiCatalogData, opts: CatalogRen
   return `<section class="wiki-section" data-wiki-section="classes">
     <header class="wiki-section-header">
       <div>
-        <h2>4 Hệ Nhân Vật (Class) &amp; ${formatNumber(catalog.stats.weaponSkillCount)} Kỹ Năng Vũ Khí [E]</h2>
-        <p class="wiki-section-sub">Chỉ số nền tảng, Tuyệt Kỹ [Q] cố định của từng Class và toàn bộ kỹ năng vũ khí [E] tương thích.</p>
+        <h2>${formatNumber(catalog.classes.length)} Hệ Nhân Vật (Class) &amp; ${formatNumber(catalog.stats.weaponSkillCount)} Kỹ Năng Vũ Khí [E]</h2>
+        <p class="wiki-section-sub">Chỉ số nền tảng theo Power Budget MMORPG, tăng trưởng theo cấp, Nội Tại, bộ 4 kỹ năng và toàn bộ kỹ năng vũ khí [E] tương thích.</p>
       </div>
     </header>
     <div class="wiki-stack">${cards}</div>
