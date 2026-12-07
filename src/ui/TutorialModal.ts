@@ -21,39 +21,39 @@ export type TutorialTabId =
 
 const CLASS_BUILD_TIPS: Record<string, { elements: string; comboTip: string; pigmentTip: string }> = {
   prism_knight: {
-    elements: "Chấn Động (Quake) · Lôi (Volt) · Lăng Kính (Prism)",
+    elements: "Lăng Kính (Prism) · Chấn Động (Quake) · Khiêu Khích",
     comboTip:
-      "Đỡ đòn bằng [E] Khiên Phản Quang đúng 0.25s đầu (Just-Parry) làm choáng quái -> Nối ngay Giữ LMB Xung Kích Chấn Động để đập vỡ Giáp Trắng Boss cực nhanh!",
+      "Đỡ đòn / chém Tam Liên Trảm tích 5 Quang Năng kích nổ phá 20% Giáp Trắng + tạo Khiên 8% HP cho cả đội -> Lao [E] bật Tường Khiên 1.2s rồi Tái kích hoạt [E2] bắn tia Prism tỷ lệ theo DEF!",
     pigmentTip:
-      "Khảm +5 Hỏa (nổ Quá Tải + Nham Chấn) hoặc Băng (kích Siêu Dẫn +15% Crit & Địa Chấn Băng +35% sát thương Tụ Lực).",
+      "Khảm +5 Băng (nổ Địa Chấn Băng +35% sát thương Giữ LMB Thánh Kiếm Phá Địa) hoặc Hỏa (Nham Chấn phá Giáp Trắng Boss).",
   },
   chroma_mage: {
-    elements: "Xoay vòng 5 hệ: Hỏa · Băng · Mộc · Lôi · Sắc Độ + Gió / Lăng Kính",
+    elements: "Luân chuyển LMB: Hỏa -> Băng -> Lôi · Gió · Sắc Độ · Lăng Kính",
     comboTip:
-      "Bắn LMB gắn Ấn hệ hiện tại -> bấm [E] Vòng Xoáy Đổi Hệ để kích nổ Phản Ứng ngay lập tức và chuyển sang hệ tiếp theo, hoặc Giữ LMB bắn Tia Khúc Xạ Cầu Vồng (Prism) không xóa Ấn!",
+      "Dùng LMB Ngũ Sắc Luân Chuyển gắn Hỏa/Băng/Lôi -> Giữ LMB Tam Nguyên Hội Tụ khuếch tán Ấn sang quái lân cận -> đặt [E] Tinh Trận Trọng Lực hút gom & trói 1.2s -> nổ Phản Ứng giảm -0.5s hồi [E] liên tục!",
     pigmentTip:
-      "Khảm +5 Hư Không (gom quái & xóa buff) hoặc Sắc Độ (+12% ELEM & hồi năng lượng liên hoàn).",
+      "Khảm +5 Hư Không (kéo quái + xóa buff) hoặc Sắc Độ (+15% sát thương Nguyên Tố cùng vùng Phục Hồi Màu Sắc [Q]).",
   },
   bit_rogue: {
-    elements: "Mộc/Độc (Nature) · Hư Không (Void) · Gió (Wind)",
+    elements: "Gió (Wind) · Hư Không (Void) · Dấu Ấn Kết Liễu",
     comboTip:
-      "Đánh LMB tẩm độc -> [E] Đột Kích Hư Không xuyên lưng kích nổ Thối Rữa Hư Không (Blight Decay), khiến chuỗi chém tốc độ cao rút thêm sát thương mỗi đòn!",
+      "Lướt [Space] hoặc [E] Ảnh Kích Đột Nhập đánh sau lưng (+30% Crit DMG & tích Dấu Ấn Hư Không) -> Ném Giữ LMB Phi Tiêu 2 chiều (+2 Ấn & làm chậm 35%) -> N3 kích nổ % máu đã mất rồi bấm [E2] rút về Bóng Điểm Ảnh!",
     pigmentTip:
-      "Khảm +5 Lôi (kích Xúc Tác hồi +15 Thể lực & +10 Nộ [Q]) hoặc Hỏa (nổ Bùng Độc Viêm AoE).",
+      "Khảm +5 Lôi (Lốc Sét hoàn Thể lực) hoặc Độc (Thối Rữa Hư Không cộng dồn sát thương chuỗi chém tốc độ cao).",
   },
   pixel_tinker: {
-    elements: "Lôi (Volt) · Hỏa (Fire) · Chấn Động (Quake) · Lăng Kính",
+    elements: "Lôi (Volt) · Chấn Động (Quake) · Sắc Độ (Chroma)",
     comboTip:
-      "Đặt tối đa 2 Ụ Súng bằng [E] bắn đạn Lôi tự động -> ném Giữ LMB Lựu Đạn Napalm Hỏa để ụ súng liên tục kích nổ Quá Tải Xung Kích phá 40% Giáp Trắng!",
+      "Đặt tối đa 2 Ụ Súng [E] (tự đẩy lùi phản lực khi quái áp sát) -> bắn LMB xuyên qua ụ súng hồi 15% HP & Quá Tải +35% tốc bắn -> Giữ LMB Pháo Xung Chấn giảm 20% sát thương Boss và ra lệnh tất cả ụ súng đồng loạt bắn laser!",
     pigmentTip:
-      "Khảm +5 Băng (ụ súng + đạn chính liên tục nổ Siêu Dẫn +15% Crit) hoặc Gió (Lôi Phong Xung lan điện 5 mục tiêu).",
+      "Khảm +5 Băng (Ụ Súng Lôi liên tục nổ Siêu Dẫn +15% Crit) hoặc Hỏa (Quá Tải phá 40% Giáp Trắng Boss).",
   },
   chroma_ranger: {
-    elements: "Gió (Wind) · Lăng Kính (Prism) · Hỏa / Băng / Hư Không",
+    elements: "Gió (Wind) · Lăng Kính (Prism) · Xuyên Giáp & Điểm Yếu",
     comboTip:
-      "Thả diều bằng LMB nhắm Điểm Yếu Boss để tích 6 tầng Chuỗi Chính Xác (+30% Tốc Đánh & +18% Crit), dùng [E]/Quickstep né đòn & bấm [Q] Chromatic Hunt bộc phát Tên Phân Ảnh! Nỏ nạp băng bằng phím [R].",
+      "Bắn 3 phát liên tiếp kích nổ Điểm Yếu Sắc Độ (% Máu tối đa + 15% ASPD ×3) -> Lộn [E] reset đòn đánh ngay lập tức bắn Song Tiễn (+2 tầng) -> kéo Giữ LMB Tiễn Xuyên Phá 1.0s xuyên cả hàng nhận thêm Crit cực mạnh!",
     pigmentTip:
-      "Khảm +5 Gió (+Tốc Chạy & Thể Lực) cho Cung Ngắn, hoặc Băng/Hư Không cho Trọng Nỏ & Nỏ Bắn Tỉa Điểm Yếu.",
+      "Khảm +5 Gió (+Tốc Chạy thả diều) cho Cung Ngắn, hoặc Hư Không / Băng cho Nỏ Bắn Tỉa xuyên giáp khi bật [Q] Săn Mồi Sắc Độ.",
   },
 };
 
@@ -167,10 +167,10 @@ export class TutorialModalUI {
         ${
           isInWorld
             ? `<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
-                <button id="btn-tut-start-live" class="px-btn good sm">▶ ${this.game.tutorialActive ? "LÀM LẠI TỪ BƯỚC 1" : "BẬT THỰC HÀNH 6 BƯỚC"}</button>
+                <button id="btn-tut-start-live" class="px-btn good sm">⚔ ${this.game.inTutorialDojo ? "TẬP LẠI TỪ BƯỚC 1" : "VÀO SÂN TẬP KHỞI NGUYÊN"}</button>
                 ${
                   this.game.tutorialActive
-                    ? `<button id="btn-tut-skip-live" class="px-btn sm">✕ TẮT BANNER HƯỚNG DẪN</button>`
+                    ? `<button id="btn-tut-skip-live" class="px-btn sm">✕ ${this.game.inTutorialDojo ? "RỜI SÂN TẬP VỀ THỊ TRẤN" : "TẮT HƯỚNG DẪN"}</button>`
                     : ""
                 }
                 <a class="px-btn sm" href="${buildWikiGuideUrl("first-7-days")}" target="_blank" rel="noopener noreferrer" style="border-color:#5ef2ff;color:#8eeeff;text-align:center;text-decoration:none">🌐 MỞ PIXTEL WIKI</a>
@@ -336,14 +336,18 @@ export class TutorialModalUI {
             ${isCurrent ? `<span class="tut-badge" style="color:#44ee88;border-color:#44ee88">★ CLASS ĐANG DÙNG</span>` : `<span class="tut-badge" style="color:${cls.accent};border-color:${cls.accent}">${cls.weaponType}</span>`}
           </div>
           <div class="tut-class-stats">
-            <span>HP: <b>${cls.baseStats.hp}</b></span>
-            <span>ATK: <b>${cls.baseStats.atk}</b></span>
-            <span>DEF: <b>${cls.baseStats.def}</b></span>
+            <span>HP: <b>${cls.baseStats.hp}</b> <small>(+${cls.statGrowth.hp}/cấp)</small></span>
+            <span>ATK: <b>${cls.baseStats.atk}</b> <small>(+${cls.statGrowth.atk}/cấp)</small></span>
+            <span>DEF: <b>${cls.baseStats.def}</b> <small>(+${cls.statGrowth.def}/cấp)</small></span>
             <span>SPD: <b>${cls.baseStats.spd}</b></span>
-            <span>CRIT: <b>${cls.baseStats.crit}%</b></span>
+            <span>CRIT: <b>${cls.baseStats.crit}%</b> <small>(+${cls.statGrowth.crit}%/cấp · ×${cls.baseStats.critMult})</small></span>
             <span style="color:#ffe066">Hệ tự nhiên: <b>${tip.elements}</b></span>
           </div>
           <div class="tut-skill-grid">
+            <div class="tut-skill-item" style="grid-column: 1 / -1">
+              <span class="tut-skill-key" style="color:${cls.accent};border-color:${cls.accent}">Nội Tại</span>
+              <div><b>${cls.passive.name}</b><p>${cls.passive.desc}</p></div>
+            </div>
             <div class="tut-skill-item">
               <span class="tut-skill-key">LMB</span>
               <div><b>Đánh thường · ${cls.skills.lmb.name}</b><p>${cls.skills.lmb.desc}</p></div>
@@ -353,12 +357,12 @@ export class TutorialModalUI {
               <div><b>Tụ lực · ${cls.skills.charge.name}</b><p>${cls.skills.charge.desc}</p></div>
             </div>
             <div class="tut-skill-item">
-              <span class="tut-skill-key">Skill [Q]</span>
-              <div><b>Kỹ năng cố định · ${cls.skills.ult.name}</b><p>${cls.skills.ult.desc}</p></div>
-            </div>
-            <div class="tut-skill-item">
               <span class="tut-skill-key">[E] Vũ Khí</span>
               <div><b>${cls.skills.skill.name}</b><p>${cls.skills.skill.desc}</p></div>
+            </div>
+            <div class="tut-skill-item">
+              <span class="tut-skill-key">Skill [Q]</span>
+              <div><b>Tuyệt kỹ · ${cls.skills.ult.name}</b><p>${cls.skills.ult.desc}</p></div>
             </div>
           </div>
           <div class="tut-class-tip">
@@ -371,7 +375,7 @@ export class TutorialModalUI {
 
     this.bodyEl.innerHTML = `
       <div class="tut-note-strip">
-        💡 <b>Mẹo linh hoạt:</b> Bạn không bị khóa cứng vào 1 Class! Hãy đến <b>Đài Đổi Class [F]</b> giữa Thị Trấn Khởi Nguyên để đổi qua lại giữa cả 4 Class bất kỳ lúc nào mà vẫn giữ nguyên Level và Trang bị.
+        💡 <b>Mẹo linh hoạt:</b> Bạn không bị khóa cứng vào 1 Class! Hãy đến <b>Đài Đổi Class [F]</b> giữa Thị Trấn Khởi Nguyên để đổi qua lại giữa cả 5 Class bất kỳ lúc nào mà vẫn giữ nguyên Level và Trang bị.
       </div>
       <div class="tut-combo-list">${cardsHtml}</div>
     `;

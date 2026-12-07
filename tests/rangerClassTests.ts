@@ -86,8 +86,8 @@ export async function runRangerClassTests(
     `Shortbow fires faster (${rangerShortSnap.effectiveAttackInterval.toFixed(3)}s) than Heavy Crossbow (${rangerHeavySnap.effectiveAttackInterval.toFixed(3)}s)`
   );
   assert.ok(
-    Math.abs(knightSnap.effectiveAttackInterval - 0.34) < 0.01,
-    "Prism Knight base attack interval preserved (~0.34s)"
+    Math.abs(knightSnap.effectiveAttackInterval - 0.36) < 0.01,
+    "Prism Knight base attack interval matches MMORPG Power Budget (0.36s)"
   );
 
   // Simulate 5.0 seconds of continuous Shortbow primary attack at 30 FPS, 60 FPS, and 120 FPS
@@ -133,7 +133,7 @@ export async function runRangerClassTests(
     shotCounts.push(shots);
   }
   const [shots30, shots60, shots120] = shotCounts;
-  assert.ok(shots30 >= 16 && shots30 <= 24, `30 FPS Shortbow shot count plausible (${shots30})`);
+  assert.ok(shots30 >= 24 && shots30 <= 34, `30 FPS Shortbow shot count plausible (${shots30})`);
   assert.ok(
     Math.abs(shots30 - shots60) <= 1 && Math.abs(shots60 - shots120) <= 1,
     `Attack cadence independent of render FPS (30FPS=${shots30}, 60FPS=${shots60}, 120FPS=${shots120})`
@@ -215,10 +215,10 @@ export async function runRangerClassTests(
   game.combat.performSkillE(ctx);
   assert.equal(game.projectiles.length, 5, "Volley spawns 5 spread projectiles with independent hitSets");
 
-  // Chromatic Hunt [Q] Overdrive test
+  // Chromatic Hunt [Q] Overdrive test (7s duration)
   game.player.overdrive = 100;
   game.combat.performUltimateQ(ctx);
-  assert.ok((game.player.chromaticHuntTime ?? 0) >= 8.5, "Chromatic Hunt [Q] activates hunter aura state");
+  assert.ok((game.player.chromaticHuntTime ?? 0) >= 6.5, "Chromatic Hunt [Q] activates 7s hunter aura state");
   assert.equal(game.player.overdrive, 0, "Chromatic Hunt consumes 100 Overdrive");
 
   // Smart Auto-Aim toggle

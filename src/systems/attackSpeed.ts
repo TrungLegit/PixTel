@@ -18,7 +18,7 @@ export interface HeroAttackCadenceProfile {
 export const HERO_ATTACK_CADENCE_PROFILES: Record<ClassId, HeroAttackCadenceProfile> = {
   prism_knight: {
     classId: "prism_knight",
-    baseAttackInterval: 0.34,
+    baseAttackInterval: 0.36,
     heroAttackSpeedMultiplier: 1.0,
     minInterval: 0.16,
     maxInterval: 1.4,
@@ -26,7 +26,7 @@ export const HERO_ATTACK_CADENCE_PROFILES: Record<ClassId, HeroAttackCadenceProf
   },
   chroma_mage: {
     classId: "chroma_mage",
-    baseAttackInterval: 0.32,
+    baseAttackInterval: 0.36,
     heroAttackSpeedMultiplier: 1.0,
     minInterval: 0.16,
     maxInterval: 1.4,
@@ -34,15 +34,15 @@ export const HERO_ATTACK_CADENCE_PROFILES: Record<ClassId, HeroAttackCadenceProf
   },
   bit_rogue: {
     classId: "bit_rogue",
-    baseAttackInterval: 0.23,
-    heroAttackSpeedMultiplier: 1.04,
+    baseAttackInterval: 0.26,
+    heroAttackSpeedMultiplier: 1.0,
     minInterval: 0.11,
     maxInterval: 1.2,
     releaseNormalizedTime: 0.3,
   },
   pixel_tinker: {
     classId: "pixel_tinker",
-    baseAttackInterval: 0.24,
+    baseAttackInterval: 0.28,
     heroAttackSpeedMultiplier: 1.0,
     minInterval: 0.11,
     maxInterval: 1.15,
@@ -50,9 +50,9 @@ export const HERO_ATTACK_CADENCE_PROFILES: Record<ClassId, HeroAttackCadenceProf
   },
   chroma_ranger: {
     classId: "chroma_ranger",
-    baseAttackInterval: 0.38,
-    heroAttackSpeedMultiplier: 1.04,
-    minInterval: 0.14,
+    baseAttackInterval: 0.26,
+    heroAttackSpeedMultiplier: 1.0,
+    minInterval: 0.12,
     maxInterval: 1.35,
     releaseNormalizedTime: 0.32,
   },
@@ -115,7 +115,7 @@ export function computeAttackSpeedSnapshot(input: AttackSpeedComputationInput): 
     : 1.0;
 
   const equipmentAttackSpeedBonus = clampNumber((input.equipmentAttackSpeedBonusPct ?? 0) / 100, -0.4, 2.5);
-  const cloneBonus = input.cloneActive ? 0.55 : 0;
+  const cloneBonus = input.cloneActive ? 0.4 : 0;
   const temporaryAttackSpeedBuff = clampNumber((input.temporaryAttackSpeedBuff ?? 0) + cloneBonus, -0.35, 2.0);
 
   // Additive gear + temp speed bonus scaled by weapon and hero cadence multipliers
@@ -163,9 +163,22 @@ export function isAttackReadyAtTime(combatTime: number, nextAttackTime: number):
   return combatTime + 1e-6 >= nextAttackTime;
 }
 
-export function scheduleNextAttackTime(combatTime: number, effectiveInterval: number): number {
+export function scheduleNextAttackTime(
+  combatTime: number,
+  effectiveInterval: number,
+  prevNextAttackTime?: number
+): number {
   const safeNow = Number.isFinite(combatTime) ? combatTime : 0;
   const safeInterval = Math.max(0.08, effectiveInterval);
+  if (
+    prevNextAttackTime !== undefined &&
+    Number.isFinite(prevNextAttackTime) &&
+    prevNextAttackTime > 0 &&
+    safeNow >= prevNextAttackTime &&
+    safeNow - prevNextAttackTime <= Math.min(0.05, safeInterval * 0.5)
+  ) {
+    return prevNextAttackTime + safeInterval;
+  }
   return safeNow + safeInterval;
 }
 

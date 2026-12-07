@@ -869,7 +869,7 @@ export class ClassSelectUI {
       } else {
         const chk = document.getElementById("chk-newbie-guide") as HTMLInputElement | null;
         const enableGuide = chk ? chk.checked : true;
-        this.game.startNewGame(this.selectedId, enableGuide, this.game.pendingPlayerName, true);
+        this.game.startNewGame(this.selectedId, enableGuide, this.game.pendingPlayerName, true, this.selectedGender, null, enableGuide);
       }
     });
 
@@ -1379,8 +1379,29 @@ export class ClassSelectUI {
       this.nameCoordinator?.evaluate(picked, true);
     });
 
+    const createAudioBtn = document.getElementById("btn-create-audio") as HTMLButtonElement | null;
+    const syncCreateAudioBtn = () => {
+      if (!createAudioBtn) return;
+      const muted = bgm.isMuted();
+      createAudioBtn.innerHTML = `${renderPixelIcon(muted ? "mute" : "sfx", 13)}<span>${muted ? "TẮT" : "NHẠC"}</span>`;
+      createAudioBtn.setAttribute("aria-pressed", muted ? "false" : "true");
+    };
+    syncCreateAudioBtn();
+    bgm.onChange(syncCreateAudioBtn);
+    createAudioBtn?.addEventListener("click", () => {
+      sfx.unlock();
+      bgm.unlock();
+      const nextMuted = bgm.toggleMute();
+      if (!nextMuted) {
+        sfx.playUiClick();
+        bgm.setTrack("create");
+      }
+      syncCreateAudioBtn();
+    });
+
     document.getElementById("btn-create-tutorial")?.addEventListener("click", () => {
       sfx.unlock();
+      bgm.unlock();
       sfx.playUiClick();
       this.game.openTutorialFromTitle("class_select");
     });
@@ -1401,6 +1422,8 @@ export class ClassSelectUI {
     });
 
     this.createConfirmBtn?.addEventListener("click", () => {
+      sfx.unlock();
+      bgm.unlock();
       this._handleCreateConfirmClick();
     });
 
@@ -1457,6 +1480,7 @@ export class ClassSelectUI {
       btn.addEventListener("click", () => {
         if (this.activeMode === "oneTimeName" || this.createSubmitting) return;
         sfx.unlock();
+        bgm.unlock();
         sfx.playUiClick();
         this.selectClass(cls.id);
       });
@@ -1677,10 +1701,10 @@ export class ClassSelectUI {
       if (!this.onboardingDeps) {
         sfx.playCharacterCreated();
         await playLoadingTransition({
-          zone: "ĐỒNG CỎ XÁM — LV 1–5",
+          zone: enableGuide ? "SÂN TẬP KHỞI NGUYÊN" : "ĐỒNG CỎ XÁM — LV 1–5",
           durationMs: 380,
         });
-        this.game.startNewGame(this.selectedId, enableGuide, this.validatedName, true, this.selectedGender);
+        this.game.startNewGame(this.selectedId, enableGuide, this.validatedName, true, this.selectedGender, null, enableGuide);
         return;
       }
 
@@ -1827,17 +1851,22 @@ export class ClassSelectUI {
           ${bars("HP ", cls.uiBars.hp)}
           ${bars("ATK", cls.uiBars.atk)}
           ${bars("SPD", cls.uiBars.spd)}
+          <div class="class-growth-note" style="font-size:12px;color:#9aa4c2;margin-top:3px">
+            Tăng/cấp: +${cls.statGrowth.hp} HP · +${cls.statGrowth.atk} ATK · +${cls.statGrowth.def} DEF · +${cls.statGrowth.crit}% Crit
+          </div>
         </div>
         <div class="class-skills">
+          <div class="class-skill-line">${renderKeycap("P")}<span class="class-skill-copy"><b style="color:${cls.accent}">Nội tại:</b> ${escapeHtml(cls.passive.name)}</span></div>
           <div class="class-skill-line">${renderKeycap("LMB")}<span class="class-skill-copy"><b>Đánh thường:</b> ${escapeHtml(cls.skills.lmb.name)}</span></div>
           <div class="class-skill-line">${renderKeycap("HOLD")}<span class="class-skill-copy"><b>Tụ lực:</b> ${escapeHtml(chargeName)}</span></div>
+          <div class="class-skill-line">${renderKeycap("E")}<span class="class-skill-copy"><b>[E]:</b> ${escapeHtml(cls.skills.skill.name.replace(/\s*\(E \/ RMB\)\s*/i, ""))}</span></div>
           <div class="class-skill-line">${renderKeycap("Q")}<span class="class-skill-copy"><b>Tuyệt kỹ:</b> ${escapeHtml(ultName)}</span></div>
-          <div class="class-skill-line class-weapon-e-note">${renderKeycap("E")}<span class="class-skill-copy">Kỹ năng riêng theo từng Vũ Khí</span></div>
         </div>
       `;
 
       card.addEventListener("click", () => {
         sfx.unlock();
+        bgm.unlock();
         sfx.playUiClick();
         this.selectClass(cls.id);
       });
@@ -1922,6 +1951,8 @@ export class ClassSelectUI {
 
     this.createScene?.stop();
     this.nameCoordinator?.cancel();
+    bgm.setTrack("create");
+    bgm.unlock();
 
     const startBtn = document.getElementById("btn-start-adventure")!;
     const backHomeBtn = document.getElementById("btn-back-home");
@@ -2062,9 +2093,8 @@ export class ClassSelectUI {
 
     this.createScene?.triggerSkillPreview("idle");
     this.createScene?.start();
-    if (!switching) {
-      bgm.setTrack("create");
-    }
+    bgm.setTrack("create");
+    bgm.unlock();
   }
 
   hide() {

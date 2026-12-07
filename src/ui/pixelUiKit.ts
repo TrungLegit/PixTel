@@ -35,7 +35,20 @@ export type PixelIconName =
   | "wiki"
   | "attendance"
   | "event"
-  | "pencil";
+  | "pencil"
+  | "hammer"
+  | "dice"
+  | "flame"
+  | "potion"
+  | "hand"
+  | "target"
+  | "reload"
+  | "mic"
+  | "mic_off"
+  | "crystal"
+  | "profile"
+  | "arrow_right"
+  | "check";
 
 const PIXEL_ICON_RECTS: Record<PixelIconName, string> = {
   coin:
@@ -203,6 +216,84 @@ const PIXEL_ICON_RECTS: Record<PixelIconName, string> = {
     `<rect x="4" y="5" width="3" height="3" fill="#f5b82e"/>` +
     `<rect x="2" y="7" width="3" height="3" fill="#f7dca1"/>` +
     `<rect x="1" y="9" width="2" height="2" fill="#2a2433"/>`,
+  hammer:
+    `<rect x="2" y="1" width="8" height="4" fill="#b8c9eb"/>` +
+    `<rect x="2" y="1" width="8" height="1" fill="#edf4ff"/>` +
+    `<rect x="5" y="5" width="2" height="6" fill="#a8682c"/>` +
+    `<rect x="4" y="9" width="4" height="2" fill="#6b3e18"/>`,
+  dice:
+    `<rect x="1" y="1" width="10" height="10" fill="#d6e2ff"/>` +
+    `<rect x="2" y="2" width="8" height="8" fill="#ffffff"/>` +
+    `<rect x="3" y="3" width="2" height="2" fill="#7a32d9"/>` +
+    `<rect x="7" y="3" width="2" height="2" fill="#7a32d9"/>` +
+    `<rect x="5" y="5" width="2" height="2" fill="#ff3b82"/>` +
+    `<rect x="3" y="7" width="2" height="2" fill="#7a32d9"/>` +
+    `<rect x="7" y="7" width="2" height="2" fill="#7a32d9"/>`,
+  flame:
+    `<rect x="5" y="1" width="2" height="2" fill="#ff6622"/>` +
+    `<rect x="3" y="3" width="6" height="4" fill="#ff4422"/>` +
+    `<rect x="2" y="6" width="8" height="4" fill="#e6281c"/>` +
+    `<rect x="4" y="5" width="4" height="5" fill="#ffaa22"/>` +
+    `<rect x="5" y="7" width="2" height="3" fill="#fff288"/>`,
+  potion:
+    `<rect x="4" y="1" width="4" height="2" fill="#d9a15b"/>` +
+    `<rect x="5" y="3" width="2" height="2" fill="#9bcbe6"/>` +
+    `<rect x="3" y="5" width="6" height="6" fill="#ff3b5c"/>` +
+    `<rect x="2" y="6" width="8" height="4" fill="#e02248"/>` +
+    `<rect x="4" y="6" width="2" height="2" fill="#ffb8c8"/>`,
+  hand:
+    `<rect x="3" y="2" width="6" height="6" fill="#ffd9a6"/>` +
+    `<rect x="2" y="5" width="2" height="3" fill="#f0b673"/>` +
+    `<rect x="4" y="1" width="1" height="3" fill="#ffe8c4"/>` +
+    `<rect x="6" y="1" width="1" height="3" fill="#ffe8c4"/>` +
+    `<rect x="8" y="2" width="1" height="3" fill="#ffe8c4"/>` +
+    `<rect x="4" y="8" width="4" height="3" fill="#d49553"/>`,
+  target:
+    `<rect x="4" y="1" width="4" height="2" fill="#5ef2ff"/>` +
+    `<rect x="4" y="9" width="4" height="2" fill="#5ef2ff"/>` +
+    `<rect x="1" y="4" width="2" height="4" fill="#5ef2ff"/>` +
+    `<rect x="9" y="4" width="2" height="4" fill="#5ef2ff"/>` +
+    `<rect x="5" y="5" width="2" height="2" fill="#ffe066"/>`,
+  reload:
+    `<rect x="3" y="2" width="6" height="2" fill="#ffe066"/>` +
+    `<rect x="8" y="1" width="2" height="4" fill="#ffe066"/>` +
+    `<rect x="2" y="4" width="2" height="4" fill="#5ef2ff"/>` +
+    `<rect x="3" y="8" width="6" height="2" fill="#5ef2ff"/>` +
+    `<rect x="8" y="6" width="2" height="3" fill="#5ef2ff"/>`,
+  mic:
+    `<rect x="4" y="1" width="4" height="6" fill="#5ef2ff"/>` +
+    `<rect x="5" y="2" width="2" height="3" fill="#ffffff"/>` +
+    `<rect x="3" y="6" width="6" height="2" fill="#8fa0cc"/>` +
+    `<rect x="5" y="8" width="2" height="2" fill="#8fa0cc"/>` +
+    `<rect x="3" y="10" width="6" height="1" fill="#8fa0cc"/>`,
+  mic_off:
+    `<rect x="4" y="1" width="4" height="6" fill="#6f7a99"/>` +
+    `<rect x="3" y="6" width="6" height="2" fill="#58617a"/>` +
+    `<rect x="5" y="8" width="2" height="2" fill="#58617a"/>` +
+    `<rect x="2" y="2" width="2" height="2" fill="#ff3b5c"/>` +
+    `<rect x="5" y="5" width="2" height="2" fill="#ff3b5c"/>` +
+    `<rect x="8" y="8" width="2" height="2" fill="#ff3b5c"/>`,
+  crystal:
+    `<rect x="5" y="1" width="2" height="2" fill="#b8fbff"/>` +
+    `<rect x="3" y="3" width="6" height="6" fill="#5ef2ff"/>` +
+    `<rect x="4" y="4" width="2" height="3" fill="#ffffff"/>` +
+    `<rect x="5" y="9" width="2" height="2" fill="#2894c8"/>`,
+  profile:
+    `<rect x="4" y="1" width="4" height="4" fill="#ffe066"/>` +
+    `<rect x="5" y="2" width="2" height="2" fill="#fff7c4"/>` +
+    `<rect x="2" y="6" width="8" height="5" fill="#d99f26"/>` +
+    `<rect x="3" y="7" width="6" height="3" fill="#ffd166"/>`,
+  arrow_right:
+    `<rect x="1" y="5" width="7" height="2" fill="#44ee88"/>` +
+    `<rect x="6" y="3" width="2" height="6" fill="#44ee88"/>` +
+    `<rect x="8" y="4" width="2" height="4" fill="#b8ffd8"/>` +
+    `<rect x="10" y="5" width="1" height="2" fill="#ffffff"/>`,
+  check:
+    `<rect x="2" y="6" width="2" height="2" fill="#44ee88"/>` +
+    `<rect x="4" y="8" width="2" height="2" fill="#44ee88"/>` +
+    `<rect x="6" y="6" width="2" height="2" fill="#44ee88"/>` +
+    `<rect x="8" y="4" width="2" height="2" fill="#b8ffd8"/>` +
+    `<rect x="9" y="2" width="2" height="2" fill="#ffffff"/>`,
 };
 
 export function renderPixelIcon(

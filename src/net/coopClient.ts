@@ -1,5 +1,6 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
-import Peer, { type DataConnection } from "peerjs";
+import type Peer from "peerjs";
+import type { DataConnection } from "peerjs";
 import {
   MAX_COOP_PLAYERS,
   generateRoomCode,
@@ -75,10 +76,44 @@ const ROOM_WIDE_PACKET_TYPES = new Set<NetGamePacket["type"]>([
   "coop_activity_state",
   "coop_share_sync",
   "honor_burst",
+  "party_support",
 ]);
 
 const HIGH_FREQ_RELAY_TYPES = new Set<NetGamePacket["type"]>(["player_state", "world_state"]);
 const CLOUD_RELAY_MIN_INTERVAL_MS = 95;
+
+type PeerConstructor = typeof Peer;
+let cachedPeerConstructor: PeerConstructor | null = null;
+let peerConstructorPromise: Promise<PeerConstructor> | null = null;
+
+async function loadPeerConstructor(): Promise<PeerConstructor> {
+  if (cachedPeerConstructor) return cachedPeerConstructor;
+  if (!peerConstructorPromise) {
+    peerConstructorPromise = import("peerjs")
+      .then((mod) => {
+        const modRec = mod as unknown as {
+          default?: PeerConstructor | { default?: PeerConstructor; Peer?: PeerConstructor };
+          Peer?: PeerConstructor;
+        };
+        const ctor =
+          (typeof modRec.default === "function" ? modRec.default : undefined) ??
+          (typeof modRec.Peer === "function" ? modRec.Peer : undefined) ??
+          (typeof modRec.default === "object" && modRec.default
+            ? (modRec.default.default ?? modRec.default.Peer)
+            : undefined);
+        if (typeof ctor !== "function") {
+          throw new Error("PeerJS constructor unavailable");
+        }
+        cachedPeerConstructor = ctor;
+        return ctor;
+      })
+      .catch((err) => {
+        peerConstructorPromise = null;
+        throw err;
+      });
+  }
+  return peerConstructorPromise;
+}
 
 type CloudCtrlMessage =
   | { op: "join_req"; fromId: string; name: string }
@@ -952,7 +987,11 @@ export class CoopClient {
     const hasWebRtc = typeof RTCPeerConnection === "function" && !this.options?.disablePeerJs;
     if (hasWebRtc) {
       try {
-        const peer = new Peer(hostPeerId, {
+        const PeerCtor = await loadPeerConstructor();
+        if (epoch !== this.sessionEpoch) {
+          throw new Error("Đã hủy kết nối Co-op.");
+        }
+        const peer = new PeerCtor(hostPeerId, {
           debug: 0,
           config: { iceServers: DEFAULT_ICE_SERVERS },
         });
@@ -977,7 +1016,10 @@ export class CoopClient {
             this.peerOpenReady = false;
           }
         });
-      } catch {
+      } catch (err) {
+        if (epoch !== this.sessionEpoch) {
+          throw err;
+        }
         this.peerOpenReady = false;
       }
     } else {
@@ -987,12 +1029,31 @@ export class CoopClient {
     return code;
   }
 
-  private _hostWebRtcOnly(code: string, hasCustomCode = false, retryAttempt = 0): Promise<string> {
+  private async _hostWebRtcOnly(code: string, hasCustomCode = false, retryAttempt = 0): Promise<string> {
+    if (this.options?.disablePeerJs) {
+      const msg = "Không mở được phòng Online. Hãy kiểm tra mạng hoặc thử lại.";
+      this._setStatus("error", msg);
+      throw new Error(msg);
+    }
+    const epoch = this.sessionEpoch;
+    let PeerCtor: PeerConstructor;
+    try {
+      PeerCtor = await loadPeerConstructor();
+    } catch {
+      if (epoch !== this.sessionEpoch) {
+        throw new Error("Đã hủy kết nối Co-op.");
+      }
+      const msg = "Không mở được phòng Online. Hãy kiểm tra mạng hoặc thử lại.";
+      this._setStatus("error", msg);
+      throw new Error(msg);
+    }
+    if (epoch !== this.sessionEpoch) {
+      throw new Error("Đã hủy kết nối Co-op.");
+    }
     return new Promise((resolve, reject) => {
-      const epoch = this.sessionEpoch;
       let settled = false;
       const hostPeerId = `${PEER_ROOM_PREFIX}${code}`;
-      const peer = new Peer(hostPeerId, {
+      const peer = new PeerCtor(hostPeerId, {
         debug: 0,
         config: { iceServers: DEFAULT_ICE_SERVERS },
       });
@@ -1304,59 +1365,86 @@ export class CoopClient {
 
       const timer = setTimeout(() => finish(false), timeoutMs);
 
-      try {
-        peer = new Peer(guestPeerId, {
-          debug: 0,
-          config: { iceServers: DEFAULT_ICE_SERVERS },
-        });
-        this.peer = peer;
-      } catch {
-        finish(false);
-        return;
-      }
-
-      peer.on("open", () => {
-        if (settled || epoch !== this.sessionEpoch || !peer) return;
-        const conn = peer.connect(hostPeerId, { reliable: true });
-        this.hostConn = conn;
-
-        conn.on("open", () => {
-          if (epoch !== this.sessionEpoch) {
+      void loadPeerConstructor()
+        .then((PeerCtor) => {
+          if (settled || epoch !== this.sessionEpoch || this.roomCode !== code) {
             finish(false);
             return;
           }
-          finish(true);
-        });
-
-        conn.on("data", (raw) => {
-          const pkt = raw as NetGamePacket;
-          if (!pkt || typeof pkt !== "object" || !("type" in pkt)) return;
-          this._emitPeerPacket(hostPeerId, pkt);
-        });
-
-        conn.on("close", () => {
-          if (this.status === "connected" && this.hostConn === conn) {
-            this.disconnect();
-            this._setStatus("offline", "Chủ phòng đã đóng phòng Co-op.");
+          try {
+            peer = new PeerCtor(guestPeerId, {
+              debug: 0,
+              config: { iceServers: DEFAULT_ICE_SERVERS },
+            });
+            this.peer = peer;
+          } catch {
+            finish(false);
+            return;
           }
-        });
 
-        conn.on("error", () => finish(false));
-      });
+          peer.on("open", () => {
+            if (settled || epoch !== this.sessionEpoch || !peer) return;
+            const conn = peer.connect(hostPeerId, { reliable: true });
+            this.hostConn = conn;
 
-      peer.on("error", () => finish(false));
-      if (this.roomCode !== code) finish(false);
+            conn.on("open", () => {
+              if (epoch !== this.sessionEpoch) {
+                finish(false);
+                return;
+              }
+              finish(true);
+            });
+
+            conn.on("data", (raw) => {
+              const pkt = raw as NetGamePacket;
+              if (!pkt || typeof pkt !== "object" || !("type" in pkt)) return;
+              this._emitPeerPacket(hostPeerId, pkt);
+            });
+
+            conn.on("close", () => {
+              if (this.status === "connected" && this.hostConn === conn) {
+                this.disconnect();
+                this._setStatus("offline", "Chủ phòng đã đóng phòng Co-op.");
+              }
+            });
+
+            conn.on("error", () => finish(false));
+          });
+
+          peer.on("error", () => finish(false));
+          if (this.roomCode !== code) finish(false);
+        })
+        .catch(() => finish(false));
     });
   }
 
-  private _joinWebRtcOnly(code: string, timeoutMs = 9000): Promise<string> {
+  private async _joinWebRtcOnly(code: string, timeoutMs = 9000): Promise<string> {
+    if (this.options?.disablePeerJs) {
+      const m = `Không tìm thấy phòng [${code}] hoặc chủ phòng đã thoát!`;
+      this._setStatus("error", m);
+      throw new Error(m);
+    }
+    const epoch = this.sessionEpoch;
+    let PeerCtor: PeerConstructor;
+    try {
+      PeerCtor = await loadPeerConstructor();
+    } catch {
+      if (epoch !== this.sessionEpoch) {
+        throw new Error("Đã hủy kết nối Co-op.");
+      }
+      const m = `Không thể kết nối vào phòng [${code}].`;
+      this._setStatus("error", m);
+      throw new Error(m);
+    }
+    if (epoch !== this.sessionEpoch) {
+      throw new Error("Đã hủy kết nối Co-op.");
+    }
     return new Promise((resolve, reject) => {
-      const epoch = this.sessionEpoch;
       let settled = false;
       const guestPeerId = `${PEER_ROOM_PREFIX}g-${Math.random().toString(36).slice(2, 9)}`;
       const hostPeerId = `${PEER_ROOM_PREFIX}${code}`;
 
-      const peer = new Peer(guestPeerId, {
+      const peer = new PeerCtor(guestPeerId, {
         debug: 0,
         config: { iceServers: DEFAULT_ICE_SERVERS },
       });

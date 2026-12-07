@@ -1,6 +1,6 @@
 import type { ClassId } from "../data/types";
 import { rasterText, textWidth } from "../vfx/pixelfx/core/font.js";
-import { drawPixelfxHero } from "./pixelfxHeroModels";
+import { drawPixelfxHero, getOrBakePixelfxHero } from "./pixelfxHeroModels";
 import {
   BAYER_4X4,
   ELEMENT_PILLAR_COLORS,
@@ -102,11 +102,18 @@ export class LoginSceneRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly w = 480;
   private readonly h = 270;
+  /** 2x crisp backing scale (960x540 native pixel buffer) for ultra-sharp HD rendering & silk-smooth 60fps scroll. */
+  private readonly renderScale = 2;
 
-  // Pre-baked offscreen layers (static dusk gradient, distant ruins, town skyline)
+  // Pre-baked offscreen layers (baked ONCE — zero per-frame Bayer pixel loops!)
   private readonly skyBake: HTMLCanvasElement;
   private readonly horizonBake: HTMLCanvasElement;
   private readonly townBake: HTMLCanvasElement;
+  private readonly introBeat1SkyBake: HTMLCanvasElement;
+  private readonly introBeat2SkyBake: HTMLCanvasElement;
+  private readonly introBeat2GroundBake: HTMLCanvasElement;
+  private readonly introBeat3SkyBake: HTMLCanvasElement;
+  private readonly bayerPatternCache = new Map<string, CanvasPattern | null>();
 
   private readonly particles: SceneParticle[] = [];
   private fpsState: FpsMonitorState;
@@ -134,22 +141,97 @@ export class LoginSceneRenderer {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.canvas.width = this.w;
-    this.canvas.height = this.h;
+    this.canvas.width = this.w * this.renderScale;
+    this.canvas.height = this.h * this.renderScale;
     this.ctx = canvas.getContext("2d")!;
     this.ctx.imageSmoothingEnabled = false;
 
-    const initialCap = isMobileClient() ? 60 : 160;
+    const initialCap = isMobileClient() ? 56 : 128;
     this.fpsState = { lowFpsSeconds: 0, maxCap: initialCap, activeCap: initialCap };
     this.initParticlePool(initialCap);
 
     this.skyBake = this.createLayerCanvas(this.w, this.h);
     this.horizonBake = this.createLayerCanvas(this.w + 24, this.h);
     this.townBake = this.createLayerCanvas(this.w + 36, this.h);
+    this.introBeat1SkyBake = this.createLayerCanvas(this.w, this.h);
+    this.introBeat2SkyBake = this.createLayerCanvas(this.w, this.h);
+    this.introBeat2GroundBake = this.createLayerCanvas(this.w, 86);
+    this.introBeat3SkyBake = this.createLayerCanvas(this.w, this.h);
 
     this.bakeStaticSky();
     this.bakeHorizonRuinsAndPillars();
     this.bakeMidgroundTown();
+    this.bakeIntroLayers();
+    this.prewarmIntroHeroes();
+  }
+
+  private bakeIntroLayers(): void {
+    // Beat 1 deep cosmos Bayer sky
+    const c1 = this.introBeat1SkyBake.getContext("2d");
+    if (c1) {
+      c1.imageSmoothingEnabled = false;
+      c1.fillStyle = ONBOARDING_PALETTE.voidNight;
+      c1.fillRect(0, 0, this.w, this.h);
+      drawBayerDitherBand(c1, 0, 26, this.w, 86, ONBOARDING_PALETTE.voidNight, ONBOARDING_PALETTE.skyDusk1, 1);
+      drawBayerDitherBand(c1, 0, 112, this.w, 130, ONBOARDING_PALETTE.skyDusk1, ONBOARDING_PALETTE.voidNight, 1);
+    }
+
+    // Beat 2 sunrise-to-meadow Bayer sky
+    const c2 = this.introBeat2SkyBake.getContext("2d");
+    if (c2) {
+      c2.imageSmoothingEnabled = false;
+      c2.fillStyle = ONBOARDING_PALETTE.skyDusk2;
+      c2.fillRect(0, 0, this.w, this.h);
+      drawBayerDitherBand(c2, 0, 26, this.w, 42, ONBOARDING_PALETTE.skyDusk2, ONBOARDING_PALETTE.skyDusk4, 1);
+      drawBayerDitherBand(c2, 0, 68, this.w, 44, ONBOARDING_PALETTE.skyDusk4, ONBOARDING_PALETTE.skyHorizon, 1);
+      drawBayerDitherBand(c2, 0, 112, this.w, 50, ONBOARDING_PALETTE.skyHorizon, ONBOARDING_PALETTE.skyGlow, 1);
+    }
+
+    // Beat 2 meadow ground band
+    const c2g = this.introBeat2GroundBake.getContext("2d");
+    if (c2g) {
+      c2g.imageSmoothingEnabled = false;
+      c2g.fillStyle = ONBOARDING_PALETTE.restoredGrassDark;
+      c2g.fillRect(0, 0, this.w, 86);
+      drawBayerDitherBand(
+        c2g,
+        0,
+        0,
+        this.w,
+        24,
+        ONBOARDING_PALETTE.restoredGrassBright,
+        ONBOARDING_PALETTE.restoredGrassDark,
+        1
+      );
+      c2g.fillStyle = ONBOARDING_PALETTE.inkBlack;
+      c2g.fillRect(0, 0, this.w, 2);
+      c2g.fillRect(0, 36, this.w, 50);
+      c2g.fillStyle = ONBOARDING_PALETTE.panelDark;
+      c2g.fillRect(0, 38, this.w, 48);
+    }
+
+    // Beat 3 stormy Void-Crimson sky over Colorless Ruins
+    const c3 = this.introBeat3SkyBake.getContext("2d");
+    if (c3) {
+      c3.imageSmoothingEnabled = false;
+      c3.fillStyle = ONBOARDING_PALETTE.voidNight;
+      c3.fillRect(0, 0, this.w, this.h);
+      drawBayerDitherBand(c3, 0, 24, this.w, 64, ONBOARDING_PALETTE.voidNight, ONBOARDING_PALETTE.skyDusk3, 1);
+      drawBayerDitherBand(c3, 0, 88, this.w, 72, ONBOARDING_PALETTE.skyDusk3, ONBOARDING_PALETTE.bleachDark, 1);
+    }
+  }
+
+  private prewarmIntroHeroes(): void {
+    if (typeof document === "undefined") return;
+    try {
+      for (const h of INTRO_HERO_ROSTER) {
+        getOrBakePixelfxHero(h.classId, {}, "run", 0, 1, "right", 0.78, { gender: h.gender });
+      }
+      getOrBakePixelfxHero("prism_knight", {}, "dash", 1, 1, "right", 0.92, { gender: "male" });
+      getOrBakePixelfxHero("prism_knight", {}, "attack", 1, 1, "right", 0.92, { gender: "male", attackKind: "cleave" });
+    } catch {
+      // Headless/DOM mock safe
+    }
   }
 
   playIntro(): void {
@@ -373,7 +455,7 @@ export class LoginSceneRenderer {
       const rawDt = Math.max(0.001, (now - this.lastNow) / 1000);
       this.lastNow = now;
       if (!hidden) {
-        const dt = Math.min(0.05, rawDt);
+        const dt = Math.min(0.033, rawDt);
         this.monitorFps(rawDt);
         this.renderFrame(dt);
       }
@@ -465,6 +547,7 @@ export class LoginSceneRenderer {
     }
 
     const ctx = this.ctx;
+    ctx.setTransform(this.renderScale, 0, 0, this.renderScale, 0, 0);
     ctx.imageSmoothingEnabled = false;
 
     if (this.introActive && !reduced) {
@@ -547,10 +630,8 @@ export class LoginSceneRenderer {
    * diamond starburst & spinning Aethel-16 Prism Crest with crisp 16-bit Studio / Chronicles card.
    */
   private renderIntroBeat1(ctx: CanvasRenderingContext2D, t: number): void {
-    ctx.fillStyle = ONBOARDING_PALETTE.voidNight;
-    ctx.fillRect(0, 0, this.w, this.h);
-    drawBayerDitherBand(ctx, 0, 28, this.w, 86, ONBOARDING_PALETTE.voidNight, ONBOARDING_PALETTE.skyDusk1, 1);
-    drawBayerDitherBand(ctx, 0, 114, this.w, 128, ONBOARDING_PALETTE.skyDusk1, ONBOARDING_PALETTE.voidNight, 1);
+    // 1 single GPU blit instead of 50,000 per-frame Bayer fillRect calls!
+    ctx.drawImage(this.introBeat1SkyBake, 0, 0);
 
     // Twinkling GBA cosmos stars
     for (let i = 0; i < 56; i++) {
@@ -660,10 +741,8 @@ export class LoginSceneRenderer {
    * High-speed multi-plane parallax across Restored Origin Meadow while all 5 PIXTEL Hero Classes sprint!
    */
   private renderIntroBeat2(ctx: CanvasRenderingContext2D, bt: number): void {
-    // Vibrant sunrise-to-meadow sky
-    drawBayerDitherBand(ctx, 0, 26, this.w, 42, ONBOARDING_PALETTE.skyDusk2, ONBOARDING_PALETTE.skyDusk4, 1);
-    drawBayerDitherBand(ctx, 0, 68, this.w, 44, ONBOARDING_PALETTE.skyDusk4, ONBOARDING_PALETTE.skyHorizon, 1);
-    drawBayerDitherBand(ctx, 0, 112, this.w, 46, ONBOARDING_PALETTE.skyHorizon, ONBOARDING_PALETTE.skyGlow, 1);
+    // 1 single GPU blit for sunrise sky!
+    ctx.drawImage(this.introBeat2SkyBake, 0, 0);
 
     // Rising Pixel Sun + lens rays
     const sunX = 366;
@@ -679,10 +758,10 @@ export class LoginSceneRenderer {
 
     // Parallax mountain ridge (scrolls left at 42 px/s)
     const mScroll = bt * 42;
+    ctx.fillStyle = ONBOARDING_PALETTE.skyDusk3;
     for (let x = 0; x < this.w; x += 2) {
       const wx = x + mScroll;
       const mh = Math.round(24 + Math.sin(wx * 0.025) * 13 + Math.cos(wx * 0.062) * 6);
-      ctx.fillStyle = ONBOARDING_PALETTE.skyDusk3;
       ctx.fillRect(x, 158 - mh, 2, mh + 12);
     }
 
@@ -692,35 +771,18 @@ export class LoginSceneRenderer {
       const rawX = ((i * 64 - pScroll) % 576 + 576) % 576 - 48;
       const px = Math.round(rawX);
       const col = ELEMENT_PILLAR_COLORS[i];
-      ctx.save();
       ctx.globalAlpha = 0.35;
       ctx.fillStyle = col;
       ctx.fillRect(px - 2, 28, 5, 134);
-      ctx.restore();
+      ctx.globalAlpha = 1;
       ctx.fillStyle = ONBOARDING_PALETTE.inkBlack;
       ctx.fillRect(px - 3, 142, 7, 20);
       ctx.fillStyle = col;
       ctx.fillRect(px - 1, 138, 3, 5);
     }
 
-    // High-speed Restored Origin Meadow foreground ridge (180 px/s!)
-    ctx.fillStyle = ONBOARDING_PALETTE.restoredGrassDark;
-    ctx.fillRect(0, 162, this.w, 84);
-    drawBayerDitherBand(
-      ctx,
-      0,
-      162,
-      this.w,
-      24,
-      ONBOARDING_PALETTE.restoredGrassBright,
-      ONBOARDING_PALETTE.restoredGrassDark,
-      1
-    );
-    ctx.fillStyle = ONBOARDING_PALETTE.inkBlack;
-    ctx.fillRect(0, 161, this.w, 2);
-    ctx.fillRect(0, 198, this.w, 46);
-    ctx.fillStyle = ONBOARDING_PALETTE.panelDark;
-    ctx.fillRect(0, 200, this.w, 44);
+    // 1 single GPU blit for Restored Origin Meadow ground band!
+    ctx.drawImage(this.introBeat2GroundBake, 0, 161);
 
     // Scrolling grass tufts, wildflowers & GBA speed lines
     const fgScroll = Math.floor(bt * 190);
@@ -730,10 +792,10 @@ export class LoginSceneRenderer {
       ctx.fillStyle = i % 3 === 0 ? ONBOARDING_PALETTE.natureGreen : ONBOARDING_PALETTE.goldRivets;
       ctx.fillRect(gx, gy, i % 2 === 0 ? 4 : 2, 2);
     }
+    ctx.fillStyle = ONBOARDING_PALETTE.prismWhite;
     for (let s = 0; s < 10; s++) {
       const lx = ((s * 67 - fgScroll * 1.4) % (this.w + 64) + (this.w + 64)) % (this.w + 64) - 32;
       const ly = 52 + (s % 5) * 26;
-      ctx.fillStyle = ONBOARDING_PALETTE.prismWhite;
       ctx.fillRect(Math.round(lx), ly, 16 + (s % 3) * 8, 1);
     }
 
@@ -749,8 +811,8 @@ export class LoginSceneRenderer {
       const hy = 190 + (idx % 2 === 0 ? 4 : -4);
 
       // Elemental sprint aura trail
+      ctx.fillStyle = hSpec.trail;
       for (let tr = 1; tr <= 4; tr++) {
-        ctx.fillStyle = hSpec.trail;
         ctx.fillRect(hx - 10 - tr * 6, hy - 14 + ((tr + idx) % 3) * 4, 4, 2);
       }
 
@@ -785,11 +847,8 @@ export class LoginSceneRenderer {
     const shakeX = bt > 0.95 && bt < 1.85 ? Math.round(Math.sin(bt * 58) * 3) : 0;
     const shakeY = bt > 0.95 && bt < 1.85 ? Math.round(Math.cos(bt * 47) * 2) : 0;
 
-    // Stormy Void-Crimson sky over Colorless Ruins
-    drawBayerDitherBand(ctx, 0, 24, this.w, 64, ONBOARDING_PALETTE.voidNight, ONBOARDING_PALETTE.skyDusk3, 1);
-    drawBayerDitherBand(ctx, 0, 88, this.w, 72, ONBOARDING_PALETTE.skyDusk3, ONBOARDING_PALETTE.bleachDark, 1);
-    ctx.fillStyle = ONBOARDING_PALETTE.voidNight;
-    ctx.fillRect(0, 160, this.w, 86);
+    // 1 single GPU blit for stormy Void-Crimson sky!
+    ctx.drawImage(this.introBeat3SkyBake, 0, 0);
 
     // Jagged pixel lightning bolt flashes
     if ((bt > 0.18 && bt < 0.34) || (bt > 0.88 && bt < 1.06)) {
@@ -914,24 +973,55 @@ export class LoginSceneRenderer {
     ctx.fillRect(0, this.h - barH, this.w, 1);
   }
 
-  private drawBayerFlashWipe(ctx: CanvasRenderingContext2D, strength: number, color: string): void {
-    const k = Math.max(0, Math.min(1, strength));
-    if (k <= 0.01) return;
-    ctx.fillStyle = color;
-    if (k >= 0.96) {
-      ctx.fillRect(0, 0, this.w, this.h);
-      return;
+  private getBayerPattern(ctx: CanvasRenderingContext2D, level: number, color: string): CanvasPattern | null {
+    const key = `${color}:${level}`;
+    if (this.bayerPatternCache.has(key)) {
+      return this.bayerPatternCache.get(key) ?? null;
     }
-    const step = 2;
-    const thresh = k * 16;
-    for (let y = 0; y < this.h; y += step) {
-      const row = BAYER_4X4[(y >> 1) & 3];
-      for (let x = 0; x < this.w; x += step) {
-        if (thresh > row[(x >> 1) & 3]) {
-          ctx.fillRect(x, y, step, step);
+    if (typeof document === "undefined" || typeof ctx.createPattern !== "function") {
+      this.bayerPatternCache.set(key, null);
+      return null;
+    }
+    const tile = document.createElement("canvas");
+    tile.width = 8;
+    tile.height = 8;
+    const tctx = tile.getContext("2d");
+    if (tctx) {
+      tctx.fillStyle = color;
+      for (let py = 0; py < 4; py++) {
+        const row = BAYER_4X4[py];
+        for (let px = 0; px < 4; px++) {
+          if (level > row[px]) {
+            tctx.fillRect(px * 2, py * 2, 2, 2);
+          }
         }
       }
     }
+    const pat = ctx.createPattern(tile, "repeat");
+    this.bayerPatternCache.set(key, pat);
+    return pat;
+  }
+
+  private drawBayerFlashWipe(ctx: CanvasRenderingContext2D, strength: number, color: string): void {
+    const k = Math.max(0, Math.min(1, strength));
+    if (k <= 0.01) return;
+    if (k >= 0.96) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, this.w, this.h);
+      return;
+    }
+    const level = Math.max(1, Math.min(15, Math.round(k * 16)));
+    const pat = this.getBayerPattern(ctx, level, color);
+    if (pat) {
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, 0, this.w, this.h);
+      return;
+    }
+    // Lightweight fallback for Node/headless mocks without createPattern
+    ctx.globalAlpha = k * 0.85;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.globalAlpha = 1;
   }
 
   private drawPixelTextCentered(
@@ -1080,24 +1170,22 @@ export class LoginSceneRenderer {
       if (p.x < -8) p.x += this.w + 16;
       if (p.y < -8) p.y += this.h + 16;
 
-      ctx.save();
       ctx.globalAlpha = p.alpha * (0.65 + 0.35 * Math.sin(this.animT * 3 + p.phase));
       ctx.fillStyle = p.color;
       ctx.fillRect(Math.round(p.x + shiftX * 0.5), Math.round(p.y), p.size, p.size);
-      ctx.restore();
     }
+    ctx.globalAlpha = 1;
   }
 
   private drawStaticReducedParticles(ctx: CanvasRenderingContext2D): void {
     const cap = Math.min(24, this.particles.length);
     for (let i = 0; i < cap; i++) {
       const p = this.particles[i];
-      ctx.save();
       ctx.globalAlpha = p.alpha * 0.5;
       ctx.fillStyle = p.color;
       ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
-      ctx.restore();
     }
+    ctx.globalAlpha = 1;
   }
 
   private drawPixelVignette(ctx: CanvasRenderingContext2D): void {

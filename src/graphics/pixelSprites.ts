@@ -654,17 +654,31 @@ class PixelSpriteAtlas {
     return getPixelfxHeroCompiled(id, frame);
   }
 
+  private static readonly MAX_DYNAMIC_HERO_CACHE = 320;
+
   getHeroDynamic(id: ClassId, loadout: HeroVisualLoadout, frame = 0): CompiledSprite {
     this.init();
     const enhTag = loadout.weaponEnhance >= 5 ? 1 : 0;
     const key = `${id}|${loadout.weaponTier}|${loadout.armorTier}|${loadout.ringTier}|${loadout.chipTier}|${enhTag}`;
     let list = this.dynamicHeroCache.get(key);
-    if (!list) {
+    if (list) {
+      // True LRU recency bump
+      this.dynamicHeroCache.delete(key);
+      this.dynamicHeroCache.set(key, list);
+    } else {
+      if (this.dynamicHeroCache.size >= PixelSpriteAtlas.MAX_DYNAMIC_HERO_CACHE) {
+        const oldest = this.dynamicHeroCache.keys().next().value;
+        if (oldest !== undefined) this.dynamicHeroCache.delete(oldest);
+      }
       list = buildDynamicHeroFrames(id, loadout);
       this.dynamicHeroCache.set(key, list);
     }
     const idx = ((Math.floor(frame) % list.length) + list.length) % list.length;
     return list[idx];
+  }
+
+  getDynamicHeroCacheStats(): { size: number; maxSize: number } {
+    return { size: this.dynamicHeroCache.size, maxSize: PixelSpriteAtlas.MAX_DYNAMIC_HERO_CACHE };
   }
 
   getEnemy(typeId: string, frame = 0): CompiledSprite {

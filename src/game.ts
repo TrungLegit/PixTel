@@ -189,8 +189,18 @@ import type {
   WsServerToClientMsg,
 } from "./net/protocol";
 import { BEGINNER_PRACTICE_STEPS } from "./data/tutorialSteps";
+import {
+  TUTORIAL_DOJO_BOUNDS,
+  TUTORIAL_DOJO_SPOTS,
+  getTutorialFocusTarget,
+  getTutorialGateHint,
+  isTutorialActionUnlocked,
+  type TutorialDojoAction,
+  type TutorialDojoSubPhase,
+  type TutorialFocusTarget,
+} from "./world/tutorialDojoMap";
 import { sfx, type FootstepSurfaceId } from "./audio/chiptuneSynth";
-import { BGM_TRACKS, bgm, type BgmTrackId } from "./audio/bgmSequencer";
+import { BGM_TRACKS, bgm, isPreGameBgmTrack, type BgmTrackId } from "./audio/bgmSequencer";
 import { PerfMonitor } from "./systems/perfMonitor";
 import type { StaffRole } from "./net/mailboxTypes";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "./utils/playerName";
@@ -460,6 +470,11 @@ export class PixTelOpenWorldGame {
     ["1", "true"].includes((new URLSearchParams(window.location.search).get("cinema") ?? "").toLowerCase());
   private tutorialMoveDist = 0;
   private tutorialReturnModal: ModalId = null;
+  inTutorialDojo = false;
+  tutorialDojoSubPhase: TutorialDojoSubPhase = "potion";
+  tutorialDashHazardTimer = 0;
+  tutorialDashHazardPos = { x: 0, y: 0, active: false };
+  private tutorialGateWarnCd = 0;
   coopReturnModal: ModalId = null;
 
   // Phase 1 Mobile Twin-Stick & Smart Auto-Aim state
@@ -502,6 +517,7 @@ export class PixTelOpenWorldGame {
   private lastRaf = 0;
   private _loopStarted = false;
   private _lastFrameErrLogAt = 0;
+  private readonly _drawList: { y: number; draw: () => void }[] = [];
   private ui: GameUiCallbacks;
 
   accountLoggedIn = false;
@@ -1634,9 +1650,13 @@ export class PixTelOpenWorldGame {
     playerName?: string,
     playIntroCutscene = false,
     gender: HeroGender = this.pendingGender,
-    characterMeta?: SavedCharacterMeta | null
+    characterMeta?: SavedCharacterMeta | null,
+    enterDojo = false
   ) {
-    if (this.world.mapId) this.world = new WorldMap();
+    this.inTutorialDojo = false;
+    this.tutorialDojoSubPhase = "potion";
+    this.tutorialDashHazardPos = { x: 0, y: 0, active: false };
+    if (this.world.mapId || this.world.isTutorialDojo) this.world = new WorldMap();
     this.openedChestsByMap.clear();
     this.unlockedMapWaypointsByMap.clear();
     this.discoveredMapIds.clear();
@@ -1721,6 +1741,10 @@ export class PixTelOpenWorldGame {
     this.running = true;
     this.saveGame(false);
     this.broadcastGatewayPresenceNow();
+    if (enterDojo && enableTutorial) {
+      this.enterTutorialDojo();
+      return;
+    }
     this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
     if (playIntroCutscene) {
       this.playCutscene("scene_intro", null, () => {
@@ -2184,7 +2208,324 @@ export class PixTelOpenWorldGame {
     this.setModal(ret);
   }
 
+  getTutorialFocus(): TutorialFocusTarget {
+    if (!this.inTutorialDojo || !this.tutorialActive) return "none";
+    return getTutorialFocusTarget(this.tutorialStep, this.tutorialDojoSubPhase);
+  }
+
+  private _checkTutorialActionGate(action: TutorialDojoAction): boolean {
+    if (!this.inTutorialDojo || !this.tutorialActive) return true;
+    if (isTutorialActionUnlocked(this.tutorialStep, this.tutorialDojoSubPhase, action)) {
+      return true;
+    }
+    if (this.tutorialGateWarnCd <= 0) {
+      this.tutorialGateWarnCd = 0.85;
+      sfx.playUiClick();
+      const hint = getTutorialGateHint(this.tutorialStep, this.tutorialDojoSubPhase, this.mobileMode);
+      if (hint) {
+        this.vfx.spawnDamageText(this.player.x, this.player.y - 20, hint, { color: "#ffe066" });
+      }
+    }
+    return false;
+  }
+
+  enterTutorialDojo() {
+    if (this.coop.isConnected) {
+      this.ui.onToast("Rời phòng Co-op trước khi vào Sân Tập Khởi Nguyên!", "warn");
+      return;
+    }
+    this.inTutorialDojo = true;
+    this.tutorialActive = true;
+    this.tutorialStep = 0;
+    this.tutorialComboHits = 0;
+    this.tutorialMoveDist = 0;
+    this.tutorialDojoSubPhase = "potion";
+    this.tutorialDashHazardTimer = 0;
+    this.tutorialDashHazardPos = { x: 0, y: 0, active: false };
+    this.tutorialGateWarnCd = 0;
+
+    this.world = WorldMap.createTutorialDojo();
+    this.currentMapId = "town";
+    this.currentBiome = "town";
+    this.projectiles.length = 0;
+    this.turrets.length = 0;
+    this.hazards.length = 0;
+    this.dashEchoes.length = 0;
+    this.activeBossLock = null;
+    this.vfx.clearAll();
+    this.spawner.camps.length = 0;
+    this.spawner.chests.length = 0;
+    this.spawner.resources.length = 0;
+    this.spawner.enemies.length = 0;
+    this.spawner.groundLoot.length = 0;
+    this.spawner.arenaTotems.length = 0;
+
+    // Ensure hero has their signature starter weapon equipped & at least 1 HP potion for training
+    if (!this.inv.getValidEquippedWeapon(this.player.classId)) {
+      const wId = STARTER_WEAPON_BY_CLASS[this.player.classId];
+      if (wId && ITEMS[wId]) {
+        this.inv.equipment.weapon = createItemInstance(wId, 1, 0);
+      }
+    }
+    if (this.inv.countItem("pot_hp_small") < 2) {
+      this.inv.addItem("pot_hp_small", 2 - this.inv.countItem("pot_hp_small"), 0);
+    }
+    this.recalcPlayerStats(true);
+
+    // Reveal full vivid color across the entire Training Sanctuary
+    const cx = TUTORIAL_DOJO_BOUNDS.centerTx * TILE_SIZE + 8;
+    const cy = TUTORIAL_DOJO_BOUNDS.centerTy * TILE_SIZE + 8;
+    this.colorSys.revealInstant(cx, cy, 420);
+
+    this.player.x = TUTORIAL_DOJO_SPOTS.spawn.x;
+    this.player.y = TUTORIAL_DOJO_SPOTS.spawn.y;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.player.facing = 1;
+    this.player.facingDir = "right";
+    this.player.aimAngle = 0;
+    this.player.dashCd = 0;
+    this.player.skillCd = 0;
+    this.player.potCd = 0;
+    this.player.downed = false;
+
+    this.running = true;
+    this.setModal(null);
+    this._snapCamera();
+    this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
+    this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
+    this._setupTutorialDojoStage();
+    this.ui.onHudUpdate();
+  }
+
+  exitTutorialDojoToTown(completed: boolean) {
+    if (!this.inTutorialDojo) return;
+    this.inTutorialDojo = false;
+    this.tutorialActive = false;
+    this.tutorialDashHazardPos = { x: 0, y: 0, active: false };
+    this.tutorialDashHazardTimer = 0;
+
+    this.world = new WorldMap();
+    this.currentMapId = "town";
+    this.currentBiome = "town";
+    this.projectiles.length = 0;
+    this.turrets.length = 0;
+    this.hazards.length = 0;
+    this.dashEchoes.length = 0;
+    this.activeBossLock = null;
+    this.vfx.clearAll();
+    this.spawner.reset(
+      Array.from(this.openedChestsByMap.get("town") ?? []),
+      Array.from(this.colorSys.unlockedWaypoints),
+      "town",
+      this.defeatedBossIds,
+      this.dungeonChallengeTier
+    );
+
+    const townWp = WAYPOINTS.find((w) => w.id === "wp_town") ?? WAYPOINTS[0];
+    this.player.x = townWp.tx * TILE_SIZE + 8;
+    this.player.y = townWp.ty * TILE_SIZE + 8;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.player.hp = this.player.maxHp;
+    this.player.stamina = this.player.maxStamina;
+    this.player.dashCd = 0;
+    this.player.skillCd = 0;
+    this.player.potCd = 0;
+    this.player.downed = false;
+
+    // Top up starter HP potions cleanly so hero enters Town fresh
+    const hpCount = this.inv.countItem("pot_hp_small");
+    if (hpCount < 3) {
+      this.inv.addItem("pot_hp_small", 3 - hpCount, 0);
+    }
+
+    if (completed) {
+      const firstReward = !this.tutorialCompleted;
+      this.tutorialCompleted = true;
+      sfx.playQuestComplete();
+      this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
+      if (firstReward) {
+        this.inv.gold += 80;
+        this.inv.addItem("pot_coating", 1, 0);
+        this.vfx.spawnDamageText(this.player.x, this.player.y - 16, `HOÀN TẤT SÂN TẬP! +80G`, {
+          color: "#ffe066",
+          crit: true,
+        });
+        this.ui.onToast("★ Đã hoàn thành Sân Tập Khởi Nguyên! Nhận +80 Vàng & +1 Dầu Phủ Quang Phổ!", "epic");
+      } else {
+        this.ui.onToast("★ Đã hoàn thành Sân Tập và trở về Thị Trấn Sắc Màu!", "good");
+      }
+    } else {
+      this.ui.onToast("Đã rời Sân Tập về Thị Trấn Sắc Màu! Mở [H] bất kỳ lúc nào để tập lại.", "info");
+    }
+
+    this._syncMapState();
+    this._snapCamera();
+    this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
+    this.saveGame(false);
+    this.broadcastGatewayPresenceNow();
+    this.ui.onHudUpdate();
+  }
+
+  private _spawnTutorialDummy(x: number, y: number, opts: { hp?: number; shield?: number; isSparring?: boolean } = {}) {
+    const ent = this.spawner.spawnScriptedEnemy("null_slime", x, y, x, y, "meadow", this.vfx);
+    if (!ent) return null;
+    if (opts.isSparring) {
+      ent.campId = "tutorial_sparring";
+      ent.maxHp = opts.hp ?? 68;
+      ent.hp = ent.maxHp;
+      ent.atk = 4;
+      ent.def = 0;
+      ent.spd = 46;
+      ent.bleachShield = 0;
+      ent.maxBleachShield = 0;
+    } else {
+      ent.campId = "tutorial_dummy";
+      ent.maxHp = opts.hp ?? 260;
+      ent.hp = ent.maxHp;
+      ent.atk = 0;
+      ent.def = 0;
+      ent.spd = 0;
+      ent.state = "patrol";
+      ent.maxBleachShield = opts.shield ?? 0;
+      ent.bleachShield = opts.shield ?? 0;
+    }
+    return ent;
+  }
+
+  private _setupTutorialDojoStage() {
+    if (!this.inTutorialDojo) return;
+    this.spawner.enemies.length = 0;
+    this.spawner.groundLoot.length = 0;
+    this.projectiles.length = 0;
+    this.hazards.length = 0;
+    this.tutorialDashHazardPos = { x: 0, y: 0, active: false };
+    this.tutorialDashHazardTimer = 0;
+
+    if (this.tutorialStep === 0) {
+      // Step 0 (move): clean lane toward movePad
+    } else if (this.tutorialStep === 1) {
+      // Step 1 (combo3): spawn stationary Training Dummy right ahead
+      this._spawnTutorialDummy(TUTORIAL_DOJO_SPOTS.dummy.x, TUTORIAL_DOJO_SPOTS.dummy.y, { hp: 400 });
+    } else if (this.tutorialStep === 2) {
+      // Step 2 (charge): Training Dummy raises White Bleach Shield to shatter with Charged Strike
+      this._spawnTutorialDummy(TUTORIAL_DOJO_SPOTS.dummy.x, TUTORIAL_DOJO_SPOTS.dummy.y, { hp: 220, shield: 30 });
+    } else if (this.tutorialStep === 3) {
+      // Step 3 (dash): lock pulsing red danger zone onto hero — must press [SPACE] / Dash!
+      this.player.dashCd = 0;
+      this.tutorialDashHazardPos = { x: this.player.x, y: this.player.y, active: true };
+      this.tutorialDashHazardTimer = 1.65;
+    } else if (this.tutorialStep === 4) {
+      // Step 4 (skill_e): 3 cluster dummies inside glowing [E] target circle!
+      this.player.skillCd = 0;
+      for (const spot of TUTORIAL_DOJO_SPOTS.skillClusterDummies) {
+        this._spawnTutorialDummy(spot.x, spot.y, { hp: 140 });
+      }
+    } else if (this.tutorialStep === 5) {
+      // Step 5 (world_ui): Sub-phase A -> safe 60% HP chip & pulse [1] Potion -> Sub-phase B -> Sparring Slime -> Portal!
+      this.tutorialDojoSubPhase = "potion";
+      this.player.potCd = 0;
+      this.player.hp = Math.max(18, Math.round(this.player.maxHp * 0.6));
+      if (this.inv.countItem("pot_hp_small") < 1) {
+        this.inv.addItem("pot_hp_small", 1, 0);
+      }
+    }
+  }
+
+  private _updateTutorialDojo(dt: number) {
+    if (!this.inTutorialDojo || !this.tutorialActive) return;
+    if (this.tutorialGateWarnCd > 0) this.tutorialGateWarnCd = Math.max(0, this.tutorialGateWarnCd - dt);
+
+    // Non-lethal safety net inside Sân Tập Khởi Nguyên
+    if (this.player.hp < 12) this.player.hp = 12;
+    this.player.downed = false;
+
+    // Keep stationary Training Dummies anchored & alive during steps 1 & 2
+    for (const e of this.spawner.enemies) {
+      if (e.campId === "tutorial_dummy") {
+        e.vx = 0;
+        e.vy = 0;
+        e.x = e.homeX;
+        e.y = e.homeY;
+        e.atk = 0;
+        if (this.tutorialStep === 1 && e.hp < 80) {
+          e.hp = e.maxHp;
+        }
+        if (this.tutorialStep === 2 && e.hp < 60) {
+          e.hp = e.maxHp;
+        }
+      }
+    }
+
+    // Step 0: Reach the glowing Move Pad
+    if (this.tutorialStep === 0) {
+      const d = Math.hypot(
+        this.player.x - TUTORIAL_DOJO_SPOTS.movePad.x,
+        this.player.y - TUTORIAL_DOJO_SPOTS.movePad.y
+      );
+      if (d <= 28) {
+        this._advanceTutorial("move");
+      }
+    }
+
+    // Step 3: Repeating red danger telegraph until player presses [SPACE] / Dash
+    if (this.tutorialStep === 3 && this.tutorialDashHazardPos.active) {
+      this.tutorialDashHazardTimer -= dt;
+      if (this.tutorialDashHazardTimer <= 0) {
+        const d = Math.hypot(
+          this.player.x - this.tutorialDashHazardPos.x,
+          this.player.y - this.tutorialDashHazardPos.y
+        );
+        this.vfx.spawnPooled("explode-fire", {
+          x: this.tutorialDashHazardPos.x,
+          y: this.tutorialDashHazardPos.y - 4,
+          scale: 0.72,
+        });
+        if (d <= 44 && this.player.invuln <= 0) {
+          this.player.hp = Math.max(15, this.player.hp - 5);
+          this.vfx.spawnDamageText(this.player.x, this.player.y - 18, "BẤM LƯỚT NÉ!", { color: "#ff6677" });
+        }
+        // Re-arm telegraph cleanly onto player until they actually press Dash!
+        this.tutorialDashHazardPos = { x: this.player.x, y: this.player.y, active: true };
+        this.tutorialDashHazardTimer = 1.65;
+      }
+    }
+
+    // Step 5 sub-phases: Sparring Slime defeated -> open Rainbow Exit Portal -> walk in!
+    if (this.tutorialStep === 5) {
+      if (this.tutorialDojoSubPhase === "sparring") {
+        const aliveSparring = this.spawner.enemies.some((e) => e.campId === "tutorial_sparring" && e.hp > 0);
+        if (!aliveSparring) {
+          this.tutorialDojoSubPhase = "portal";
+          sfx.playQuestComplete();
+          this.vfx.spawnPooled("waypoint-pillar", {
+            x: TUTORIAL_DOJO_SPOTS.exitPortal.x,
+            y: TUTORIAL_DOJO_SPOTS.exitPortal.y,
+          });
+          this.vfx.spawnDamageText(this.player.x, this.player.y - 18, "CỔNG VỀ THỊ TRẤN ĐÃ MỞ!", {
+            color: "#6effa8",
+            crit: true,
+          });
+          this.ui.onHudUpdate();
+        }
+      } else if (this.tutorialDojoSubPhase === "portal") {
+        const dPortal = Math.hypot(
+          this.player.x - TUTORIAL_DOJO_SPOTS.exitPortal.x,
+          this.player.y - TUTORIAL_DOJO_SPOTS.exitPortal.y
+        );
+        if (dPortal <= 28) {
+          this._advanceTutorial("world_ui");
+        }
+      }
+    }
+  }
+
   startGuidedTutorial() {
+    if (!this.coop.isConnected) {
+      this.enterTutorialDojo();
+      return;
+    }
     this.tutorialActive = true;
     this.tutorialStep = 0;
     this.tutorialComboHits = 0;
@@ -2194,6 +2535,10 @@ export class PixTelOpenWorldGame {
   }
 
   skipGuidedTutorial() {
+    if (this.inTutorialDojo) {
+      this.exitTutorialDojoToTown(false);
+      return;
+    }
     this.tutorialActive = false;
     this.ui.onToast("Đã ẩn hướng dẫn thực hành. Bạn có thể bấm [H] bất kỳ lúc nào để mở Cẩm Nang!", "info");
     this.ui.onHudUpdate();
@@ -2206,6 +2551,10 @@ export class PixTelOpenWorldGame {
 
     this.tutorialStep += 1;
     if (this.tutorialStep >= BEGINNER_PRACTICE_STEPS.length) {
+      if (this.inTutorialDojo) {
+        this.exitTutorialDojoToTown(true);
+        return;
+      }
       this.tutorialActive = false;
       const firstReward = !this.tutorialCompleted;
       this.tutorialCompleted = true;
@@ -2231,12 +2580,15 @@ export class PixTelOpenWorldGame {
       this.vfx.spawnDamageText(this.player.x, this.player.y - 14, `✓ BƯỚC ${this.tutorialStep}/6`, {
         color: "#44ee88",
       });
+      if (this.inTutorialDojo) {
+        this._setupTutorialDojoStage();
+      }
     }
     this.ui.onHudUpdate();
   }
 
   setModal(modal: ModalId, payload?: unknown) {
-    if (modal === "inventory") {
+    if (modal === "inventory" && !this.inTutorialDojo) {
       this._advanceTutorial("world_ui");
     }
     if (modal === "dialogue" && this.running && this.inv.gold < 25) {
@@ -2433,14 +2785,17 @@ export class PixTelOpenWorldGame {
 
   mobileStartAttack(manualAngle?: number) {
     if (!this.running || this.activeModal !== null || this.player.downed) return;
+    if (!this._checkTutorialActionGate("attack")) return;
     this._applySmartAim(manualAngle);
-    const canCharge = this._canRangerCharge();
+    const canCharge =
+      this._canRangerCharge() &&
+      (!this.inTutorialDojo || isTutorialActionUnlocked(this.tutorialStep, this.tutorialDojoSubPhase, "charge"));
     this.mouseDown = canCharge;
     this.player.chargeTime = 0;
     this.player.charging = canCharge;
     const prevAtkCd = this.player.atkCd;
     this.combat.performPrimaryAttack(this._makeCombatContext());
-    if (!this._canRangerCharge()) {
+    if (!canCharge) {
       this.mouseDown = false;
       this.player.charging = false;
       this.player.chargeTime = 0;
@@ -2474,6 +2829,7 @@ export class PixTelOpenWorldGame {
 
   mobileDash() {
     if (!this.running || this.activeModal !== null || this.player.downed) return;
+    if (!this._checkTutorialActionGate("dash")) return;
     const dx = Math.abs(this.touchMoveX) > 0.1 ? this.touchMoveX : Math.cos(this.player.aimAngle);
     const dy = Math.abs(this.touchMoveY) > 0.1 ? this.touchMoveY : Math.sin(this.player.aimAngle);
     const prevDash = this.player.dashing;
@@ -2495,6 +2851,10 @@ export class PixTelOpenWorldGame {
 
   updateMobileSkillAim(dxNorm: number, dyNorm: number, canceled = false) {
     if (!this.running || this.activeModal !== null || this.player.downed) {
+      this.skillAimPreview.active = false;
+      return;
+    }
+    if (!this._checkTutorialActionGate("skill_e")) {
       this.skillAimPreview.active = false;
       return;
     }
@@ -2530,14 +2890,16 @@ export class PixTelOpenWorldGame {
 
   mobileSkillE(manualAngle?: number, targetX?: number, targetY?: number) {
     if (!this.running || this.activeModal !== null || this.player.downed) return;
+    if (!this._checkTutorialActionGate("skill_e")) return;
     this._applySmartAim(manualAngle);
     const prevCd = this.player.skillCd;
+    const prevRecast = this.player.skillRecastKind;
     const tgt =
       typeof targetX === "number" && typeof targetY === "number"
         ? { x: targetX, y: targetY }
         : undefined;
     this.combat.performSkillE(this._makeCombatContext(tgt));
-    if (this.player.skillCd > prevCd) {
+    if (this.player.skillCd > prevCd || (prevRecast && !this.player.skillRecastKind)) {
       this._broadcastHeroFx("skill");
       this._advanceTutorial("skill_e");
     }
@@ -2547,7 +2909,11 @@ export class PixTelOpenWorldGame {
     if (!this.running || this.activeModal !== null || this.player.downed) return;
     this._applySmartAim(manualAngle);
     const prevOd = this.player.overdrive;
-    this.combat.performUltimateQ(this._makeCombatContext());
+    const tgt = {
+      x: this.player.x + Math.cos(this.player.aimAngle) * 78,
+      y: this.player.y + Math.sin(this.player.aimAngle) * 78,
+    };
+    this.combat.performUltimateQ(this._makeCombatContext(tgt));
     if (this.player.overdrive < prevOd) {
       this._broadcastHeroFx("ult");
     }
@@ -4199,6 +4565,37 @@ export class PixTelOpenWorldGame {
       return;
     }
 
+    if (pkt.type === "party_support") {
+      if (pkt.senderId === this.coop.localId || this.player.downed || this.player.hp <= 0) return;
+      const d = Math.hypot(this.player.x - pkt.x, this.player.y - pkt.y);
+      if (d > pkt.radius + this.player.radius + 12) return;
+      if (pkt.kind === "shield") {
+        const cap = Math.max(pkt.amount, Math.round(this.player.maxHp * 0.24));
+        this.itemEffects.addShield(pkt.amount, pkt.duration, cap);
+        this.player.shieldHp = this.itemEffects.shieldHp;
+        this.player.shieldMaxHp = this.itemEffects.shieldMaxHp;
+        this.vfx.spawnPooled("hit-cyan", { x: this.player.x, y: this.player.y - 6 });
+        this.vfx.spawnDamageText(this.player.x, this.player.y - 18, `🛡 +${pkt.amount} KHIÊN`, {
+          color: "#5ef2ff",
+        });
+      } else if (pkt.kind === "fortress") {
+        this.player.fortressDefBuffTime = Math.max(this.player.fortressDefBuffTime ?? 0, pkt.duration);
+        this.player.fortressCcResistTime = Math.max(this.player.fortressCcResistTime ?? 0, pkt.duration);
+      } else if (pkt.kind === "heal") {
+        const healed = Math.min(this.player.maxHp - this.player.hp, Math.max(1, pkt.amount));
+        if (healed > 0) {
+          this.player.hp += healed;
+          this.vfx.spawnPooled("heal-burst", { x: this.player.x, y: this.player.y - 6, scale: 0.72 });
+          this.vfx.spawnDamageText(this.player.x, this.player.y - 16, `+${healed} HP`, {
+            color: "#44ee88",
+          });
+        }
+      } else if (pkt.kind === "elem_boost") {
+        this.player.chromaBloomBonusTime = Math.max(this.player.chromaBloomBonusTime, pkt.duration);
+      }
+      return;
+    }
+
     if (pkt.type === "enemy_killed") {
       if (this.coop.isHost) return;
       const idx = this.spawner.enemies.findIndex((e) => e.uid === pkt.enemyUid);
@@ -5597,6 +5994,7 @@ export class PixTelOpenWorldGame {
   /** Uses quick consumable hotkey 1, 2, 3, or 4 (automatically picks highest-tier item in that group). */
   useConsumableSlot(slot1Based: 1 | 2 | 3 | 4) {
     if (!this.running || this.activeModal !== null || this.player.downed) return;
+    if (!this._checkTutorialActionGate("potion")) return;
     const group = this.inv.getHotkeyGroupForSlot(slot1Based);
     const bestId = this.inv.findBestConsumableForGroup(group);
     if (!bestId) {
@@ -5674,6 +6072,22 @@ export class PixTelOpenWorldGame {
           color: "#44ee88",
           crit: spec.hpPct >= 0.65,
         });
+        if (this.inTutorialDojo && this.tutorialStep === 5 && this.tutorialDojoSubPhase === "potion") {
+          // Free training potion refund + spawn Sparring Slime!
+          this.inv.addItem(defId, 1, 0);
+          this.player.hp = this.player.maxHp;
+          this.player.potCd = 0;
+          this.tutorialDojoSubPhase = "sparring";
+          this._spawnTutorialDummy(TUTORIAL_DOJO_SPOTS.sparringSlime.x, TUTORIAL_DOJO_SPOTS.sparringSlime.y, {
+            hp: 68,
+            isSparring: true,
+          });
+          this.vfx.spawnDamageText(this.player.x, this.player.y - 24, "✓ HỒI MÁU! HẠ SLIME TẬP SỰ!", {
+            color: "#6effa8",
+            crit: true,
+          });
+          this.ui.onHudUpdate();
+        }
       }
       if (spec.staminaPct && spec.staminaPct > 0) {
         this.player.stamina = this.player.maxStamina;
@@ -5744,6 +6158,20 @@ export class PixTelOpenWorldGame {
   /** Handles pressing [F] to interact with nearest NPC, Class Altar, Waypoint, Lore Tablet, Chest, or Equipment Loot. */
   interactNearest() {
     if (!this.running || this.activeModal !== null) return;
+    if (this.inTutorialDojo) {
+      if (this.tutorialStep === 5 && this.tutorialDojoSubPhase === "portal") {
+        const dPortal = Math.hypot(
+          this.player.x - TUTORIAL_DOJO_SPOTS.exitPortal.x,
+          this.player.y - TUTORIAL_DOJO_SPOTS.exitPortal.y
+        );
+        if (dPortal <= 64) {
+          this._advanceTutorial("world_ui");
+          return;
+        }
+      }
+      this._checkTutorialActionGate("interact");
+      return;
+    }
     if (this.coop.isConnected && this._tryReviveNearby()) return;
     if (this.player.downed) return;
     if (
@@ -6515,13 +6943,20 @@ export class PixTelOpenWorldGame {
 
       try {
         if (this.running) {
-          const mapTrack: BgmTrackId = Object.prototype.hasOwnProperty.call(BGM_TRACKS, this.currentMapId)
-            ? (this.currentMapId as BgmTrackId)
-            : "ruins";
-          const desiredTrack: BgmTrackId = this.activeBossLock ? "boss" : mapTrack;
-          if (bgm.getCurrentTrack() !== desiredTrack) bgm.setTrack(desiredTrack);
-        } else if (bgm.getCurrentTrack() !== null) {
-          bgm.stop();
+          if (this.activeModal === "class_select") {
+            if (bgm.getCurrentTrack() !== "create") bgm.setTrack("create");
+          } else {
+            const mapTrack: BgmTrackId = Object.prototype.hasOwnProperty.call(BGM_TRACKS, this.currentMapId)
+              ? (this.currentMapId as BgmTrackId)
+              : "ruins";
+            const desiredTrack: BgmTrackId = this.activeBossLock ? "boss" : mapTrack;
+            if (bgm.getCurrentTrack() !== desiredTrack) bgm.setTrack(desiredTrack);
+          }
+        } else {
+          const cur = bgm.getCurrentTrack();
+          if (cur !== null && !isPreGameBgmTrack(cur)) {
+            bgm.stop();
+          }
         }
       } catch (err) {
         this.recoverFromFrameError("bgm", err);
@@ -6534,7 +6969,9 @@ export class PixTelOpenWorldGame {
       }
 
       try {
-        this._render();
+        if (this.running && (typeof document === "undefined" || !document.hidden)) {
+          this._render();
+        }
       } catch (err) {
         this.recoverFromFrameError("render", err);
       }
@@ -7001,6 +7438,15 @@ export class PixTelOpenWorldGame {
           });
         }
       },
+      onCoopPartySupport: (sup) => {
+        if (this.coop.isConnected) {
+          this.coop.send({
+            type: "party_support",
+            senderId: this.coop.localId,
+            ...sup,
+          });
+        }
+      },
       addShake: (a) => {
         this.shake = Math.max(this.shake, a);
       },
@@ -7082,6 +7528,10 @@ export class PixTelOpenWorldGame {
           this.player.stormTime = 0;
           this.player.cloneTime = 0;
           this.player.droneTime = 0;
+          this.player.skillRecastKind = undefined;
+          this.player.skillRecastTimer = 0;
+          this.player.shieldWallTime = 0;
+          this.player.untargetableTime = 0;
           this.player.hasOrbitGrimoire = false;
           this.player.grimoireTimer = 0;
           this.mouseDown = false;
@@ -7367,7 +7817,8 @@ export class PixTelOpenWorldGame {
       const sprintMult = p.sprinting ? 1.48 : 1.0;
       const buffMult = p.speedBuffTime > 0 ? 1 + (p.speedBuffPct || 0.28) : 1.0;
       const gustMult = p.chromaGustTime > 0 ? 1.18 : 1.0;
-      const huntMult = (p.chromaticHuntTime ?? 0) > 0 ? 1.24 : 1.0;
+      const huntMult = (p.chromaticHuntTime ?? 0) > 0 ? 1.20 : 1.0;
+      const tinkerTurretMult = p.tinkerTurretHaste ? 1.10 : 1.0;
       const comboKiteMult =
         p.classId === "chroma_ranger" ? 1 + Math.min(0.12, (p.precisionCombo ?? 0) * 0.02) : 1.0;
       const exhaustSlow = 1.0;
@@ -7384,6 +7835,7 @@ export class PixTelOpenWorldGame {
         buffMult *
         gustMult *
         huntMult *
+        tinkerTurretMult *
         comboKiteMult *
         exhaustSlow *
         chargeSlow;
@@ -7405,8 +7857,21 @@ export class PixTelOpenWorldGame {
             ? "town"
             : this.currentBiome;
         sfx.playFootstep(stepSurface, p.sprinting);
+        // Bit Rogue signature: drops crisp square glitch pixels while running!
+        if (p.classId === "bit_rogue" && Math.random() < 0.32) {
+          const bitCol = Math.random() < 0.5 ? "#ff2e63" : "#2ef2ff";
+          this.vfx.spawnPixelDot(
+            p.x - p.facing * (4 + Math.random() * 4),
+            p.y - 2 - Math.random() * 5,
+            -p.vx * 0.08 + (Math.random() - 0.5) * 14,
+            -8 - Math.random() * 10,
+            bitCol,
+            0.26,
+            2
+          );
+        }
       }
-      if (this.tutorialActive && BEGINNER_PRACTICE_STEPS[this.tutorialStep]?.id === "move") {
+      if (this.tutorialActive && !this.inTutorialDojo && BEGINNER_PRACTICE_STEPS[this.tutorialStep]?.id === "move") {
         this.tutorialMoveDist += spd * dt;
         if (this.tutorialMoveDist >= 26) {
           this._advanceTutorial("move");
@@ -7454,7 +7919,9 @@ export class PixTelOpenWorldGame {
 
     // Hold LMB Charge Attack logic (supports Quick-Charge after N3/[E], Ranger chargeMaxSec & Golden Just-Charge Lv2!)
     const reqCharge = this.getRequiredChargeSec();
-    const canHoldCharge = this._canRangerCharge();
+    const canHoldCharge =
+      this._canRangerCharge() &&
+      (!this.inTutorialDojo || isTutorialActionUnlocked(this.tutorialStep, this.tutorialDojoSubPhase, "charge"));
     const isJustWindow =
       p.chargeTime >= reqCharge + 0.12 && p.chargeTime <= reqCharge + 0.34;
     if (this.mouseDown && canHoldCharge) {
@@ -7582,6 +8049,9 @@ export class PixTelOpenWorldGame {
     }
     this.combat.update(combatCtx, dt);
     this.spawner.update(dt, p.x, p.y, this.vfx);
+    if (this.inTutorialDojo) {
+      this._updateTutorialDojo(dt);
+    }
     this._updateActiveTrial(dt);
     this.vfx.update(dt);
 
@@ -7707,13 +8177,14 @@ export class PixTelOpenWorldGame {
     wx: number,
     wy: number,
     isActiveNearest: boolean,
-    hoverRadius = 17
+    hoverRadius = 17,
+    worldMouse?: { x: number; y: number } | null
   ): InteractFocusMode {
     if (isActiveNearest) return "active";
     if (!this.mobileMode && this.activeModal === null) {
-      const worldMouse = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
-      const mwx = worldMouse.x;
-      const mwy = worldMouse.y;
+      const wm = worldMouse ?? this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
+      const mwx = wm.x;
+      const mwy = wm.y;
       if (Math.hypot(mwx - wx, mwy - (wy - 8)) <= hoverRadius) return "hover";
     }
     return "none";
@@ -7731,7 +8202,7 @@ export class PixTelOpenWorldGame {
     // 1. Viewport-culled 16-bit Tilemap Ground
     this.tileRenderer.drawVisibleGround(ctx, this.world, this.colorSys, camX, camY, this.viewW, this.viewH, this.time);
 
-    // 1b. Persistent Ground Fields (Acid Pool, Moss Pool, Flame Trail, Bleach Zone, Null Frost, Chroma Bloom!)
+    // 1b. Persistent Ground Fields (Acid Pool, Moss Pool, Flame Trail, Bleach Zone, Null Frost, Chroma Bloom, Prism Fortress, Gravity Well, Chroma Sanctuary!)
     for (const h of this.hazards) {
       if (
         h.kind !== "acid_pool" &&
@@ -7739,13 +8210,73 @@ export class PixTelOpenWorldGame {
         h.kind !== "flame_trail" &&
         h.kind !== "bleach_zone" &&
         h.kind !== "null_frost" &&
-        h.kind !== "chroma_bloom"
+        h.kind !== "chroma_bloom" &&
+        h.kind !== "prism_fortress" &&
+        h.kind !== "gravity_well" &&
+        h.kind !== "chroma_sanctuary"
       ) {
         continue;
       }
       const sx = Math.round(h.x - camX);
       const sy = Math.round(h.y - camY);
-      if (sx < -48 || sy < -48 || sx > this.viewW + 48 || sy > this.viewH + 48) continue;
+      if (sx < -110 || sy < -110 || sx > this.viewW + 110 || sy > this.viewH + 110) continue;
+
+      if (h.kind === "prism_fortress") {
+        // Pháo Đài Cầu Vồng: glowing octagonal prism dome + planted prism blade at center
+        ctx.save();
+        ctx.fillStyle = "rgba(94, 242, 255, 0.14)";
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, h.radius, h.radius * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ((Math.floor(this.time * 8) & 1) === 0) ? "#5ef2ff" : "#ffe066";
+        ctx.stroke();
+        // Planted prism blade at fortress center
+        ctx.fillStyle = "#5ef2ff";
+        ctx.fillRect(sx - 2, sy - 16, 4, 14);
+        ctx.fillStyle = "#ffe066";
+        ctx.fillRect(sx - 5, sy - 10, 10, 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(sx - 1, sy - 15, 2, 11);
+        ctx.restore();
+        continue;
+      }
+
+      if (h.kind === "gravity_well") {
+        // Tinh Trận Trọng Lực: shrinking violet-cyan gravity pull ring
+        const prog = Math.min(1, h.age / Math.max(0.05, h.delay));
+        const ringR = Math.max(8, h.radius * (1 - prog * 0.45));
+        ctx.save();
+        ctx.fillStyle = "rgba(178, 102, 255, 0.22)";
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, h.radius, h.radius * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#d56bff";
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, ringR, ringR * 0.62, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#5ef2ff";
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+        ctx.restore();
+        continue;
+      }
+
+      if (h.kind === "chroma_sanctuary") {
+        // Nhật Thực Thất Sắc — Vùng Phục Hồi Màu Sắc (+15% Elemental DMG for allies inside)
+        ctx.save();
+        const hue = (Math.floor(this.time * 90) % 360);
+        ctx.fillStyle = `hsla(${hue}, 92%, 64%, 0.14)`;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, h.radius, h.radius * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = `hsla(${(hue + 120) % 360}, 95%, 68%, 0.78)`;
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
       const r = Math.round(h.radius * 0.65);
       ctx.fillStyle =
         h.kind === "acid_pool" || h.kind === "moss_pool"
@@ -7905,7 +8436,12 @@ export class PixTelOpenWorldGame {
     }
 
     // 5. Y-Sorted World Drawables
-    const drawList: { y: number; draw: () => void }[] = [];
+    const drawList = this._drawList;
+    drawList.length = 0;
+    const worldMouse =
+      !this.mobileMode && this.activeModal === null
+        ? this.screenToWorld(this.mouseScreenX, this.mouseScreenY)
+        : null;
 
     const drawTownPlaque = (sx: number, ly: number, label: string, accentCol: string) => {
       drawPa1Plaque(ctx, sx, ly, label, accentCol);
@@ -7942,7 +8478,7 @@ export class PixTelOpenWorldGame {
       const isNearest =
         this.nearestInteractable?.kind === "portal" &&
         this.nearestInteractable.portal.id === portal.id;
-      const focusMode = this._getInteractFocusMode(portal.x, portal.y, isNearest, 20);
+      const focusMode = this._getInteractFocusMode(portal.x, portal.y, isNearest, 20, worldMouse);
       drawList.push({
         y: portal.y - 12,
         draw: () => {
@@ -7997,7 +8533,8 @@ export class PixTelOpenWorldGame {
               b.x,
               b.y,
               this.nearestInteractable?.kind === "altar",
-              22
+              22,
+              worldMouse
             );
             drawPa1ClassAltar(ctx, {
               x: sx,
@@ -8026,7 +8563,8 @@ export class PixTelOpenWorldGame {
           cx,
           cy,
           this.nearestInteractable?.kind === "stash_chest",
-          18
+          18,
+          worldMouse
         );
         drawList.push({
           y: cy,
@@ -8068,7 +8606,8 @@ export class PixTelOpenWorldGame {
           gx,
           gy,
           this.nearestInteractable?.kind === "gacha_altar",
-          20
+          20,
+          worldMouse
         );
         drawList.push({
           y: gy,
@@ -8097,7 +8636,8 @@ export class PixTelOpenWorldGame {
           nx,
           ny,
           this.nearestInteractable?.kind === "notice_board",
-          18
+          18,
+          worldMouse
         );
         drawList.push({
           y: ny,
@@ -8160,7 +8700,8 @@ export class PixTelOpenWorldGame {
         wx,
         wy,
         this.nearestInteractable?.kind === "waypoint" && this.nearestInteractable.wp.id === wp.id,
-        18
+        18,
+        worldMouse
       );
       drawList.push({
         y: wy,
@@ -8191,7 +8732,8 @@ export class PixTelOpenWorldGame {
           wy,
           this.nearestInteractable?.kind === "map_waypoint" &&
             this.nearestInteractable.waypoint.id === waypoint.id,
-          18
+          18,
+          worldMouse
         );
         drawList.push({
           y: wy,
@@ -8223,7 +8765,8 @@ export class PixTelOpenWorldGame {
         wx,
         wy,
         this.nearestInteractable?.kind === "lore" && this.nearestInteractable.lore.id === lore.id,
-        16
+        16,
+        worldMouse
       );
       drawList.push({
         y: wy,
@@ -8255,7 +8798,8 @@ export class PixTelOpenWorldGame {
         wx,
         wy,
         this.nearestInteractable?.kind === "trial" && this.nearestInteractable.challengeId === trial.id,
-        18
+        18,
+        worldMouse
       );
       drawList.push({
         y: wy,
@@ -8295,7 +8839,7 @@ export class PixTelOpenWorldGame {
       const inStrikeRange = !totem.lit && Math.hypot(this.player.x - totem.x, this.player.y - totem.y) <= 44;
       const focusMode = totem.lit
         ? "none"
-        : this._getInteractFocusMode(totem.x, totem.y, inStrikeRange, 16);
+        : this._getInteractFocusMode(totem.x, totem.y, inStrikeRange, 16, worldMouse);
       drawList.push({
         y: totem.y,
         draw: () => {
@@ -8325,7 +8869,8 @@ export class PixTelOpenWorldGame {
               ch.x,
               ch.y,
               this.nearestInteractable?.kind === "chest" && this.nearestInteractable.chest === ch,
-              16
+              16,
+              worldMouse
             );
       drawList.push({
         y: ch.y,
@@ -8350,7 +8895,7 @@ export class PixTelOpenWorldGame {
       if (sx < -30 || sy < -32 || sx > this.viewW + 30 || sy > this.viewH + 30) continue;
       const nearMine = res.alive && Math.hypot(this.player.x - res.x, this.player.y - res.y) <= 36;
       const focusMode = res.alive
-        ? this._getInteractFocusMode(res.x, res.y, nearMine, 16)
+        ? this._getInteractFocusMode(res.x, res.y, nearMine, 16, worldMouse)
         : "none";
       drawList.push({
         y: res.y,
@@ -8381,7 +8926,7 @@ export class PixTelOpenWorldGame {
       if (sx < -32 || sy < -36 || sx > this.viewW + 32 || sy > this.viewH + 36) continue;
       const marker = this.quests.getNpcMarker(npc.id);
       const isNearest = this.nearestInteractable?.kind === "npc" && this.nearestInteractable.npc.id === npc.id;
-      const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18);
+      const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18, worldMouse);
       const nearDist = Math.hypot(this.player.x - nx, this.player.y - ny);
       const facing = nearDist <= 64 || focusMode !== "none" ? (this.player.x < nx ? -1 : 1) : 1;
       const npcBleached = !this.colorSys.isWorldPosRestored(nx, ny);
@@ -8450,21 +8995,33 @@ export class PixTelOpenWorldGame {
       drawList.push({
         y: t.y,
         draw: () => {
+          const isSuper = (t.superModeTime ?? 0) > 0;
+          if (isSuper) {
+            ctx.save();
+            ctx.fillStyle = "rgba(255, 224, 102, 0.25)";
+            ctx.beginPath();
+            ctx.ellipse(sx, sy + 2, 13, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = ((Math.floor(this.time * 12) & 1) === 0) ? "#ffe066" : "#5ef2ff";
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.restore();
+          }
           drawPa1Turret(ctx, sx, sy + 2, {
             time: this.time,
-            overclocked: t.overclockTime > 0,
+            overclocked: t.overclockTime > 0 || isSuper,
             hitFlash: t.hitFlash > 0,
             bleached: tBleached,
           });
           ctx.fillStyle = "#100c18";
           ctx.fillRect(sx - 7, sy - 20, 14, 3);
-          ctx.fillStyle = t.overclockTime > 0 ? "#ffe066" : "#44ee88";
+          ctx.fillStyle = isSuper ? "#5ef2ff" : t.overclockTime > 0 ? "#ffe066" : "#44ee88";
           ctx.fillRect(sx - 6, sy - 19, Math.max(1, Math.round((t.hp / t.maxHp) * 12)), 1);
         },
       });
     }
 
-    // Viewport-culled Enemies & Bosses (with Root vines, Stun stars, Vulnerable sword & Bleach Shield!)
+    // Viewport-culled Enemies & Bosses (with Root vines, Stun stars, Vulnerable sword, Airborne lift & Class Marks!)
     for (const e of this.spawner.enemies) {
       const sx = Math.round(e.x - camX);
       const sy = Math.round(e.y - camY);
@@ -8472,6 +9029,11 @@ export class PixTelOpenWorldGame {
       drawList.push({
         y: e.y,
         draw: () => {
+          const airborneLift =
+            (e.airborneTime ?? 0) > 0
+              ? Math.round(Math.sin(Math.min(1, (e.airborneTime ?? 0) / 0.8) * Math.PI) * 14)
+              : 0;
+          const drawY = sy - airborneLift;
           const frame = Math.floor(e.walkTime * 5) & 1;
           const sp = sprites.getEnemy(e.defId, frame);
           const atlasSz = getCodixelEnemySize(e.defId);
@@ -8479,6 +9041,7 @@ export class PixTelOpenWorldGame {
             e.dashTime > 0 ||
             (e.stunTime <= 0 &&
               e.rootTime <= 0 &&
+              (e.airborneTime ?? 0) <= 0 &&
               (e.state === "leash" ||
                 (e.state === "patrol" && Math.hypot(e.patrolTargetX - e.x, e.patrolTargetY - e.y) >= 6) ||
                 (e.state === "aggro" && Math.hypot(this.player.x - e.x, this.player.y - e.y) > e.radius + this.player.radius + 3)));
@@ -8492,7 +9055,7 @@ export class PixTelOpenWorldGame {
             defId: e.defId,
             uid: e.uid,
             x: sx,
-            y: sy,
+            y: drawY,
             facingDir: e.facingDir,
             animKind,
             animProgress,
@@ -8524,7 +9087,7 @@ export class PixTelOpenWorldGame {
             const isFloater =
               e.defId === "cinder_imp" || e.defId === "void_wraith" || e.defId === "boss_the_eraser";
             let ox = 0;
-            let oy = isFloater ? Math.round(Math.sin(this.time * 4.5 + e.uid) * 2.5) : 0;
+            let oy = (isFloater ? Math.round(Math.sin(this.time * 4.5 + e.uid) * 2.5) : 0) - airborneLift;
             let sX = 1;
             let sY = 1;
             if (!isFloater && !isMoving && animKind === "idle") {
@@ -8614,7 +9177,7 @@ export class PixTelOpenWorldGame {
 
           // Elemental status pip above enemy (supports all 9 elements!)
           const spriteH = drewAtlas && atlasSz ? atlasSz.h : sp.h;
-          const topY = sy - spriteH;
+          const topY = drawY - spriteH;
           if ((e.counterWindupTime ?? 0) > 0) {
             ctx.fillStyle = "#240d18";
             ctx.fillRect(sx - 3, topY - 19, 6, 8);
@@ -8627,6 +9190,39 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx - 3, topY - 11, 6, 5);
             ctx.fillStyle = ELEMENT_META[normalizeElement(e.element)].color;
             ctx.fillRect(sx - 2, topY - 10, 4, 3);
+          }
+          if ((e.voidMarkStacks ?? 0) > 0) {
+            const count = Math.min(3, e.voidMarkStacks ?? 0);
+            const startX = sx - (count * 4) / 2;
+            for (let m = 0; m < count; m++) {
+              ctx.fillStyle = "#14081f";
+              ctx.fillRect(Math.round(startX + m * 4) - 1, topY - 17, 4, 4);
+              ctx.fillStyle = m === 2 ? "#ff55aa" : "#d56bff";
+              ctx.fillRect(Math.round(startX + m * 4), topY - 16, 2, 2);
+            }
+          }
+          if ((e.rogueDeathMarkTime ?? 0) > 0) {
+            ctx.fillStyle = ((Math.floor(this.time * 14) & 1) === 0) ? "#ff3366" : "#ff88cc";
+            ctx.fillRect(sx - 3, topY - 22, 2, 2);
+            ctx.fillRect(sx + 1, topY - 22, 2, 2);
+            ctx.fillRect(sx - 1, topY - 20, 2, 2);
+            ctx.fillRect(sx - 3, topY - 18, 2, 2);
+            ctx.fillRect(sx + 1, topY - 18, 2, 2);
+          }
+          if ((e.rangerMarkStacks ?? 0) > 0) {
+            const rCount = Math.min(2, e.rangerMarkStacks ?? 0);
+            const rStartX = sx - (rCount * 5) / 2;
+            for (let r = 0; r < rCount; r++) {
+              ctx.fillStyle = "#0e1d16";
+              ctx.fillRect(Math.round(rStartX + r * 5) - 1, topY - 17, 4, 4);
+              ctx.fillStyle = r === 1 ? "#ffe066" : "#38e89e";
+              ctx.fillRect(Math.round(rStartX + r * 5), topY - 16, 2, 2);
+            }
+          }
+          if ((e.weakenTime ?? 0) > 0) {
+            ctx.fillStyle = "#ffaa33";
+            ctx.fillRect(sx + 6, topY - 12, 2, 4);
+            ctx.fillRect(sx + 5, topY - 9, 4, 1);
           }
           if (e.disruptTime > 0) {
             const dx = Math.round(Math.sin(this.time * 18 + e.uid) * 4);
@@ -8808,78 +9404,104 @@ export class PixTelOpenWorldGame {
             ctx.restore();
           }
 
+          // Bit Rogue [E] Bóng Điểm Ảnh (Recast E2 Shadow Anchor silhouette + tether!)
+          if (
+            p.skillRecastKind === "rogue_shadow_return" &&
+            (p.skillRecastTimer ?? 0) > 0 &&
+            p.skillRecastAnchorX !== undefined &&
+            p.skillRecastAnchorY !== undefined
+          ) {
+            const ax = Math.round(p.skillRecastAnchorX - camX);
+            const ay = Math.round(p.skillRecastAnchorY - camY);
+            ctx.save();
+            ctx.strokeStyle = "rgba(213, 107, 255, 0.55)";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 10);
+            ctx.lineTo(ax, ay - 10);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.globalAlpha = 0.62;
+            ctx.fillStyle = "#d56bff";
+            ctx.fillRect(ax - 7, ay - 1, 14, 2);
+            drawPaperDollHero(ctx, {
+              classId: p.classId,
+              gender: p.gender ?? this.pendingGender,
+              equipment: this.inv.equipment,
+              x: ax,
+              y: ay,
+              scale: 1,
+              walkFrame: 0,
+              facing: p.facing,
+              facingDir: p.facingDir,
+              animState: "idle",
+              silhouette: true,
+              silhouetteColor: "#d56bff",
+              time: this.time,
+            });
+            ctx.restore();
+          }
+
           if (p.cloneTime > 0) {
             const attackingNow = p.attackAnimTime > 0;
-            // On attack, Phantom Clone blinks to the opposite flank to pincer-slash in sync!
-            const cloneOffX = attackingNow
-              ? Math.round(Math.cos(activeAimAngle) * 24)
-              : -p.facing * 15;
-            const cloneOffY = attackingNow
-              ? Math.round(Math.sin(activeAimAngle) * 18)
-              : -2 + Math.round(Math.sin(this.time * 10) * 2);
-            const cx = sx + cloneOffX;
-            const cy = sy + cloneOffY;
-            const cloneFacing = attackingNow ? (cloneOffX >= 0 ? -1 : 1) : p.facing;
+            // Bit Rogue [Q] Vũ Điệu Phân Thân: 2 Shadow Clones flanking left & right in sync!
+            const cloneOffsets = attackingNow
+              ? [
+                  {
+                    ox: Math.round(Math.cos(activeAimAngle + 0.55) * 22),
+                    oy: Math.round(Math.sin(activeAimAngle + 0.55) * 16),
+                    col: "#2ef2ff",
+                  },
+                  {
+                    ox: Math.round(Math.cos(activeAimAngle - 0.55) * 22),
+                    oy: Math.round(Math.sin(activeAimAngle - 0.55) * 16),
+                    col: "#ff2e63",
+                  },
+                ]
+              : [
+                  { ox: -16, oy: -2 + Math.round(Math.sin(this.time * 10) * 2), col: "#2ef2ff" },
+                  { ox: 16, oy: -2 - Math.round(Math.sin(this.time * 10) * 2), col: "#ff2e63" },
+                ];
 
-            // Glowing Cyan-Magenta Shadow Tether linking Real Rogue & Phantom Clone
             ctx.save();
-            ctx.strokeStyle = attackingNow ? "#2ef2ff" : "rgba(46, 242, 255, 0.55)";
-            ctx.lineWidth = attackingNow ? 1.5 : 1;
-            ctx.beginPath();
-            ctx.moveTo(sx, sy - 11);
-            ctx.lineTo(cx, cy - 11);
-            ctx.stroke();
+            for (const co of cloneOffsets) {
+              const cx = sx + co.ox;
+              const cy = sy + co.oy;
+              const cloneFacing = attackingNow ? (co.ox >= 0 ? -1 : 1) : p.facing;
+              ctx.strokeStyle = attackingNow ? co.col : "rgba(46, 242, 255, 0.48)";
+              ctx.lineWidth = attackingNow ? 1.4 : 1;
+              ctx.beginPath();
+              ctx.moveTo(sx, sy - 11);
+              ctx.lineTo(cx, cy - 11);
+              ctx.stroke();
 
-            // Speed afterimage trail behind Real Rogue (+100% ASPD ghost)
-            if (isMovingNow || attackingNow) {
-              ctx.globalAlpha = 0.28;
+              ctx.globalAlpha = 0.72;
+              ctx.fillStyle = co.col;
+              ctx.fillRect(cx - 6, cy - 1, 12, 2);
               drawPaperDollHero(ctx, {
                 classId: p.classId,
                 gender: p.gender ?? this.pendingGender,
                 equipment: this.inv.equipment,
-                x: sx - p.facing * 8,
-                y: sy - 1,
+                x: cx,
+                y: cy,
                 scale: 1,
-                walkFrame: (frame + 2) % 4,
-                facing: p.facing,
+                walkFrame: frame,
+                facing: cloneFacing,
                 facingDir: p.facingDir,
                 animState: heroAnim,
-                attackKind: activeAttackKind,
-                attackProgress: Math.max(0, activeAttackProgress - 0.15),
+                attackKind: attackingNow ? "dual_cross_slash" : activeAttackKind,
+                attackProgress: activeAttackProgress,
                 aimAngle: activeAimAngle,
+                dashAngle: heroDashAngle,
+                shieldGuard: p.shieldTime > 0,
+                aegisActive: true,
                 bleached: heroBleached,
                 time: this.time,
               });
             }
 
-            // Holographic Cyan/Neon Aura Ring under Phantom Clone + Main Mirror Clone
-            ctx.globalAlpha = 0.72;
-            ctx.fillStyle = "#2ef2ff";
-            ctx.fillRect(cx - 7, cy - 1, 14, 2);
-            ctx.fillStyle = "#ff2e63";
-            ctx.fillRect(cx - 5, cy + 1, 10, 1);
-            drawPaperDollHero(ctx, {
-              classId: p.classId,
-              gender: p.gender ?? this.pendingGender,
-              equipment: this.inv.equipment,
-              x: cx,
-              y: cy,
-              scale: 1,
-              walkFrame: frame,
-              facing: cloneFacing,
-              facingDir: p.facingDir,
-              animState: heroAnim,
-              attackKind: attackingNow ? "dual_cross_slash" : activeAttackKind,
-              attackProgress: activeAttackProgress,
-              aimAngle: attackingNow ? activeAimAngle + Math.PI : activeAimAngle,
-              dashAngle: heroDashAngle,
-              shieldGuard: p.shieldTime > 0,
-              aegisActive: true,
-              bleached: heroBleached,
-              time: this.time,
-            });
-
-            // Orbiting +100% ASPD / +25% CRIT neon sparks around Real Rogue
+            // Orbiting +40% ASPD / +20% CRIT neon sparks around Real Rogue
             ctx.globalAlpha = 0.9;
             for (let k = 0; k < 2; k++) {
               const oa = this.time * 9 + k * Math.PI;
@@ -8929,8 +9551,61 @@ export class PixTelOpenWorldGame {
 
           const blink = p.invuln > 0 && ((Math.floor(this.time * 24) & 1) === 1);
           if (!blink) {
+            // Compute live 5-Class signature cues wired to real v4.5.0 passive states (Shield Quang Năng, Mage Hỏa->Băng->Lôi, Rogue Ambush/Void, Tinker Overclock/Super Tether, Ranger Weakpoint Wind)
+            const prismStacks =
+              p.classId === "prism_knight"
+                ? p.shieldTime > 0
+                  ? 5
+                  : Math.min(5, Math.max(p.knightPrismStacks ?? 0, Math.floor((p.overdrive / 100) * 5)))
+                : undefined;
+            const MAGE_CYCLE = ["fire", "ice", "volt"] as const;
+            const mageNextElement =
+              p.classId === "chroma_mage"
+                ? MAGE_CYCLE[(p.elementIdx ?? 0) % MAGE_CYCLE.length]
+                : undefined;
+            const rogueCritEmpowered =
+              p.classId === "bit_rogue" &&
+              ((p.rogueAmbushTimer ?? 0) > 0 ||
+                (p.stealthTime ?? 0) > 0 ||
+                p.cloneTime > 0 ||
+                p.chromaCounterTimer > 0 ||
+                p.comboStep === 2 ||
+                p.atkBuffCrit > 0);
+            const roguePostDashGlitch =
+              p.classId === "bit_rogue" &&
+              p.dashing <= 0 &&
+              (p.dashComboPreserveTimer > 0.36 || (p.rogueAmbushTimer ?? 0) > 1.0);
+            let tinkerTurretTether: { dx: number; dy: number; overclocked?: boolean } | null = null;
+            if (p.classId === "pixel_tinker" && this.turrets.length > 0) {
+              let bestD = 128;
+              for (const t of this.turrets) {
+                const td = Math.hypot(t.x - p.x, t.y - p.y);
+                if (td <= bestD) {
+                  bestD = td;
+                  tinkerTurretTether = {
+                    dx: Math.round(t.x - p.x),
+                    dy: Math.round(t.y - p.y),
+                    overclocked: t.overclockTime > 0 || (t.superModeTime ?? 0) > 0,
+                  };
+                }
+              }
+            }
+            const rangerPrecisionStacks =
+              p.classId === "chroma_ranger"
+                ? Math.max(p.precisionCombo ?? 0, (p.rangerPassiveAspdStacks ?? 0) * 2)
+                : 0;
+            const rangerWindEmpowered =
+              p.classId === "chroma_ranger" &&
+              ((p.chromaticHuntTime ?? 0) > 0 ||
+                (p.quickstepBuffTime ?? 0) > 0 ||
+                !!p.rangerTwinShotReady ||
+                (p.rangerPassiveAspdStacks ?? 0) >= 3 ||
+                rangerPrecisionStacks >= 4);
+
             ctx.save();
-            if ((p.stealthTime ?? 0) > 0) {
+            if ((p.untargetableTime ?? 0) > 0) {
+              ctx.globalAlpha = 0.35;
+            } else if ((p.stealthTime ?? 0) > 0) {
               ctx.globalAlpha = 0.45;
             }
             drawPaperDollHero(ctx, {
@@ -8948,15 +9623,53 @@ export class PixTelOpenWorldGame {
               attackProgress: activeAttackProgress,
               aimAngle: activeAimAngle,
               dashAngle: heroDashAngle,
-              shieldGuard: p.shieldTime > 0,
+              shieldGuard: p.shieldTime > 0 || (p.shieldWallTime ?? 0) > 0,
               hitFlash: p.hitFlash > 0,
               bleached: heroBleached,
               time: this.time,
               chargePct,
-              aegisActive: p.aegisTime > 0 || p.shieldTime > 0 || (p.shieldHp ?? 0) > 0,
+              aegisActive:
+                p.aegisTime > 0 ||
+                p.shieldTime > 0 ||
+                (p.shieldWallTime ?? 0) > 0 ||
+                (p.fortressDefBuffTime ?? 0) > 0 ||
+                (p.shieldHp ?? 0) > 0,
               buffActive: p.atkBuffTime > 0 || (p.chromaticHuntTime ?? 0) > 0,
               setAuraColor: p.activeSetAuraColor,
+              prismStacks,
+              mageNextElement,
+              rogueCritEmpowered,
+              roguePostDashGlitch,
+              tinkerTurretTether,
+              rangerPrecisionStacks,
+              rangerWindEmpowered,
             });
+            ctx.restore();
+          }
+
+          // Prism Knight Passive: orbiting Quang Năng prism pips (1..5) + directional Shield Wall barrier!
+          if (p.classId === "prism_knight" && (p.knightPrismStacks ?? 0) > 0) {
+            const stacks = Math.min(5, p.knightPrismStacks ?? 0);
+            for (let s = 0; s < stacks; s++) {
+              const ang = this.time * 3.8 + (s * Math.PI * 2) / stacks;
+              const px = sx + Math.round(Math.cos(ang) * 12);
+              const py = sy - 9 + Math.round(Math.sin(ang) * 5);
+              ctx.fillStyle = stacks >= 5 ? "#ffe066" : "#5ef2ff";
+              ctx.fillRect(px - 1, py - 1, 3, 3);
+            }
+          }
+          if ((p.shieldWallTime ?? 0) > 0 && p.shieldWallAngle !== undefined) {
+            ctx.save();
+            ctx.strokeStyle = "#5ef2ff";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(sx, sy - 8, 17, p.shieldWallAngle - 1.15, p.shieldWallAngle + 1.15);
+            ctx.stroke();
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(sx, sy - 8, 18, p.shieldWallAngle - 1.05, p.shieldWallAngle + 1.05);
+            ctx.stroke();
             ctx.restore();
           }
           const showLocalOverhead =
@@ -9194,6 +9907,7 @@ export class PixTelOpenWorldGame {
 
     drawList.sort((a, b) => a.y - b.y);
     for (const item of drawList) item.draw();
+    drawList.length = 0;
 
     // 6. Projectiles (baked pixelfx atlases + distinct Ranger arrows/bolts, viewport-culled)
     for (const pr of this.projectiles) {
@@ -9239,6 +9953,9 @@ export class PixTelOpenWorldGame {
     this.trailSys.drawHonorBursts(ctx, camX, camY, this.viewW, this.viewH);
 
     // 8. LoL / Wild Rift World-Space Skill Aim Indicator (Stamina Wheel permanently removed!)
+    if (this.inTutorialDojo) {
+      this._drawTutorialDojoOverlay(ctx, camX, camY);
+    }
     this._drawSkillAimIndicator(ctx, camX, camY);
 
     // 9. Crisp Pixel Crosshair (PC) OR Smart Auto-Aim Target Lock Bracket (Mobile!)
@@ -9316,6 +10033,151 @@ export class PixTelOpenWorldGame {
   }
 
   /** Draws crisp LoL-style directional skillshot / ground-zone indicator while aiming [E] on Mobile drag or PC Shift-aim. */
+  private _drawTutorialDojoOverlay(ctx: CanvasRenderingContext2D, camX: number, camY: number) {
+    if (!this.inTutorialDojo || !this.tutorialActive) return;
+    const p = this.player;
+    const px = p.x - camX;
+    const py = p.y - camY;
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * 6.5);
+
+    const drawChevronTrail = (tx: number, ty: number, color: string) => {
+      const dx = tx - px;
+      const dy = ty - py;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 26) return;
+      const ang = Math.atan2(dy, dx);
+      const count = Math.min(6, Math.max(2, Math.floor(dist / 24)));
+      const phase = (this.time * 2.4) % 1;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < count; i++) {
+        const u = ((i + phase) / count) * 0.8 + 0.12;
+        const cx = px + dx * u;
+        const cy = py + dy * u;
+        ctx.globalAlpha = 0.35 + 0.55 * Math.sin(u * Math.PI);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang - 2.35) * 6, cy + Math.sin(ang - 2.35) * 6);
+        ctx.lineTo(cx + Math.cos(ang) * 4, cy + Math.sin(ang) * 4);
+        ctx.lineTo(cx + Math.cos(ang + 2.35) * 6, cy + Math.sin(ang + 2.35) * 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    const drawOverheadArrow = (wx: number, wy: number, color: string) => {
+      const sx = Math.round(wx - camX);
+      const sy = Math.round(wy - camY - 28 + Math.sin(this.time * 7) * 3);
+      ctx.save();
+      ctx.fillStyle = "#090814";
+      ctx.fillRect(sx - 5, sy - 6, 10, 7);
+      ctx.fillRect(sx - 3, sy + 1, 6, 3);
+      ctx.fillStyle = color;
+      ctx.fillRect(sx - 4, sy - 5, 8, 5);
+      ctx.fillRect(sx - 2, sy, 4, 2);
+      ctx.restore();
+    };
+
+    // Step 0: Glowing cyan Move Pad + directional chevrons
+    if (this.tutorialStep === 0) {
+      const mx = TUTORIAL_DOJO_SPOTS.movePad.x - camX;
+      const my = TUTORIAL_DOJO_SPOTS.movePad.y - camY;
+      ctx.save();
+      ctx.fillStyle = `rgba(68, 238, 136, ${(0.16 + pulse * 0.14).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#6effa8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(mx, my, 22 + pulse * 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      drawChevronTrail(mx, my, "#6effa8");
+      return;
+    }
+
+    // Step 1 & 2: Target overhead arrow on Training Dummy
+    if (this.tutorialStep === 1 || this.tutorialStep === 2) {
+      const dummy = this.spawner.enemies.find((e) => e.campId === "tutorial_dummy");
+      if (dummy) {
+        drawOverheadArrow(dummy.x, dummy.y, this.tutorialStep === 2 ? "#ffe066" : "#5ef2ff");
+        drawChevronTrail(dummy.x - camX, dummy.y - camY, this.tutorialStep === 2 ? "#ffe066" : "#5ef2ff");
+      }
+      return;
+    }
+
+    // Step 3: Pulsing red danger telegraph circle — press [SPACE] / Dash!
+    if (this.tutorialStep === 3 && this.tutorialDashHazardPos.active) {
+      const hx = this.tutorialDashHazardPos.x - camX;
+      const hy = this.tutorialDashHazardPos.y - camY;
+      const fillProg = Math.min(1, Math.max(0, 1 - this.tutorialDashHazardTimer / 1.65));
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 58, 88, 0.18)";
+      ctx.beginPath();
+      ctx.arc(hx, hy, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 72, 102, 0.28)";
+      ctx.beginPath();
+      ctx.arc(hx, hy, Math.max(4, 44 * fillProg), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ff4466";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // Step 4: Glowing cyan [E] AoE cluster circle around 3 dummies
+    if (this.tutorialStep === 4) {
+      const cx = TUTORIAL_DOJO_SPOTS.skillClusterCenter.x - camX;
+      const cy = TUTORIAL_DOJO_SPOTS.skillClusterCenter.y - camY;
+      ctx.save();
+      ctx.fillStyle = `rgba(94, 242, 255, ${(0.12 + pulse * 0.1).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = "#5ef2ff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 42 + pulse * 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      drawChevronTrail(cx, cy, "#5ef2ff");
+      return;
+    }
+
+    // Step 5: Potion -> Sparring Slime -> Glowing Rainbow Exit Portal to Origin Town!
+    if (this.tutorialStep === 5) {
+      if (this.tutorialDojoSubPhase === "sparring") {
+        const slime = this.spawner.enemies.find((e) => e.campId === "tutorial_sparring" && e.hp > 0);
+        if (slime) drawOverheadArrow(slime.x, slime.y, "#ff88aa");
+      } else if (this.tutorialDojoSubPhase === "portal") {
+        const ex = TUTORIAL_DOJO_SPOTS.exitPortal.x - camX;
+        const ey = TUTORIAL_DOJO_SPOTS.exitPortal.y - camY;
+        const colors = ["#ff5577", "#ffe066", "#6effa8", "#5ef2ff", "#cc77ff"];
+        ctx.save();
+        ctx.fillStyle = `rgba(110, 255, 168, ${(0.22 + pulse * 0.15).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 26, 0, Math.PI * 2);
+        ctx.fill();
+        for (let i = 0; i < 3; i++) {
+          ctx.strokeStyle = colors[(Math.floor(this.time * 4) + i) % colors.length];
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 16 + i * 5 + pulse * 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+        drawOverheadArrow(TUTORIAL_DOJO_SPOTS.exitPortal.x, TUTORIAL_DOJO_SPOTS.exitPortal.y, "#6effa8");
+        drawChevronTrail(ex, ey, "#6effa8");
+      }
+    }
+  }
+
   private _drawSkillAimIndicator(ctx: CanvasRenderingContext2D, camX: number, camY: number) {
     if (!this.running || this.activeModal !== null || this.player.downed) return;
     const p = this.player;
@@ -10387,22 +11249,27 @@ export class PixTelOpenWorldGame {
       if (e.code === "KeyF") {
         this.interactNearest();
       } else if (e.code === "KeyE") {
+        if (!this._checkTutorialActionGate("skill_e")) return;
         const prevCd = this.player.skillCd;
+        const prevRecast = this.player.skillRecastKind;
         const worldTarget = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
         this.combat.performSkillE(this._makeCombatContext(worldTarget));
-        if (this.player.skillCd > prevCd) {
+        if (this.player.skillCd > prevCd || (prevRecast && !this.player.skillRecastKind)) {
           this._broadcastHeroFx("skill");
           this._advanceTutorial("skill_e");
         }
       } else if (e.code === "KeyQ") {
+        if (this.inTutorialDojo && this.tutorialStep < 5) return;
         const prevOd = this.player.overdrive;
-        this.combat.performUltimateQ(this._makeCombatContext());
+        const worldTarget = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
+        this.combat.performUltimateQ(this._makeCombatContext(worldTarget));
         if (this.player.overdrive < prevOd) {
           this._broadcastHeroFx("ult");
         }
       } else if (e.code === "KeyR") {
         this.combat.triggerRangerReload(this._makeCombatContext());
       } else if (e.code === "Space") {
+        if (!this._checkTutorialActionGate("dash")) return;
         let mx = 0, my = 0;
         if (this.keys.has("KeyW") || this.keys.has("ArrowUp")) my -= 1;
         if (this.keys.has("KeyS") || this.keys.has("ArrowDown")) my += 1;
@@ -10462,14 +11329,17 @@ export class PixTelOpenWorldGame {
       sfx.unlock();
       updateMouse(ev);
       if (ev.button === 0) {
-        const canCharge = this._canRangerCharge();
+        if (!this._checkTutorialActionGate("attack")) return;
+        const canCharge =
+          this._canRangerCharge() &&
+          (!this.inTutorialDojo || isTutorialActionUnlocked(this.tutorialStep, this.tutorialDojoSubPhase, "charge"));
         this.mouseDown = canCharge;
         this.player.chargeTime = 0;
         this.player.charging = canCharge;
         const prevAtkCd = this.player.atkCd;
         // Immediate crisp primary attack on click (and holding >= reqCharge releases Charged Attack!)
         this.combat.performPrimaryAttack(this._makeCombatContext());
-        if (!this._canRangerCharge()) {
+        if (!canCharge) {
           this.mouseDown = false;
           this.player.charging = false;
           this.player.chargeTime = 0;
@@ -10486,10 +11356,12 @@ export class PixTelOpenWorldGame {
           }
         }
       } else if (ev.button === 2) {
+        if (!this._checkTutorialActionGate("skill_e")) return;
         const prevCd = this.player.skillCd;
+        const prevRecast = this.player.skillRecastKind;
         const worldTarget = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
         this.combat.performSkillE(this._makeCombatContext(worldTarget));
-        if (this.player.skillCd > prevCd) {
+        if (this.player.skillCd > prevCd || (prevRecast && !this.player.skillRecastKind)) {
           this._broadcastHeroFx("skill");
           this._advanceTutorial("skill_e");
         }

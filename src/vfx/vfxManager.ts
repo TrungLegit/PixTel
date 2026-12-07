@@ -192,7 +192,7 @@ export const ATLAS_PRESETS: Record<string, { mod: PixelfxModule; opts: BakeOptio
   "hit-poison": { mod: hitSparkMod, opts: { options: { palette: PAL.poison, height: 6 }, fps: 22, downscale: 0.65 } },
   "hit-cyan": { mod: hitSparkMod, opts: { options: { palette: PAL.cyber, height: 6 }, fps: 22, downscale: 0.65 } },
   "hit-gold": { mod: hitSparkMod, opts: { options: { palette: PAL.gold, height: 6 }, fps: 22, downscale: 0.65 } },
-  "crit-gold": { mod: critHitMod, opts: { options: { palette: PAL.volt, height: 8 }, fps: 22, downscale: 0.52 } },
+  "crit-gold": { mod: critHitMod, opts: { options: { palette: PAL.volt, height: 8 }, fps: 22, downscale: 0.4 } },
   "mine-hit": { mod: bulletImpactMod, opts: { options: { palette: PAL.gold }, fps: 20, maxDuration: 0.7, downscale: 0.55 } },
   "mine-break": { mod: dirtExplosionMod, opts: { options: { palette: PAL.stone }, fps: 18, maxDuration: 1.0, downscale: 0.45 } },
   "explode-fire": { mod: smallExplosionMod, opts: { options: { palette: PAL.fire, size: 0.55 }, fps: 16, maxDuration: 1.2, downscale: 0.6 } },
@@ -203,11 +203,11 @@ export const ATLAS_PRESETS: Record<string, { mod: PixelfxModule; opts: BakeOptio
   "acid-splash": { mod: acidSplashMod, opts: { options: { palette: PAL.poison }, fps: 18, maxDuration: 1.1, downscale: 0.52 } },
   "poison-cloud": { mod: poisonCloudMod, opts: { options: { palette: PAL.poison, spread: 36 }, fps: 14, maxDuration: 1.4, downscale: 0.5 } },
   "portal-void": { mod: spawnPortalMod, opts: { options: { palette: PAL.arcane, width: 15 }, fps: 16, maxDuration: 1.5, downscale: 0.6 } },
-  "death-poof": { mod: poofMod, opts: { options: { palette: PAL.smoke, stars: PAL.cyber }, fps: 18, maxDuration: 0.85, downscale: 0.5 } },
-  "collect-burst": { mod: collectBurstMod, opts: { options: { palette: PAL.cyber }, fps: 20, maxDuration: 0.65, downscale: 0.48 } },
-  "collect-burst-rare": { mod: collectBurstMod, opts: { options: { palette: PAL.water }, fps: 20, maxDuration: 0.72, downscale: 0.56 } },
-  "collect-burst-epic": { mod: collectBurstMod, opts: { options: { palette: PAL.arcane }, fps: 20, maxDuration: 0.78, downscale: 0.62 } },
-  "collect-burst-legendary": { mod: collectBurstMod, opts: { options: { palette: PAL.volt }, fps: 22, maxDuration: 0.88, downscale: 0.72 } },
+  "death-poof": { mod: poofMod, opts: { options: { palette: PAL.smoke, stars: PAL.cyber }, fps: 18, maxDuration: 0.85, downscale: 0.44 } },
+  "collect-burst": { mod: collectBurstMod, opts: { options: { palette: PAL.cyber }, fps: 20, maxDuration: 0.65, downscale: 0.46 } },
+  "collect-burst-rare": { mod: collectBurstMod, opts: { options: { palette: PAL.water }, fps: 20, maxDuration: 0.72, downscale: 0.52 } },
+  "collect-burst-epic": { mod: collectBurstMod, opts: { options: { palette: PAL.arcane }, fps: 20, maxDuration: 0.78, downscale: 0.56 } },
+  "collect-burst-legendary": { mod: collectBurstMod, opts: { options: { palette: PAL.volt }, fps: 22, maxDuration: 0.88, downscale: 0.56 } },
   "zap-hit": { mod: zapHitMod, opts: { options: { palette: PAL.cyber }, fps: 22, maxDuration: 0.6, downscale: 0.52 } },
   "heal-burst": { mod: healMod, opts: { options: { palette: PAL.heal }, fps: 18, maxDuration: 0.9, downscale: 0.55 } },
   "heal-aoe": { mod: healAoeMod, opts: { options: { palette: PAL.heal, reach: 44 }, fps: 16, maxDuration: 1.2, downscale: 0.52 } },
@@ -484,13 +484,14 @@ export class VfxManager {
 
   warmup() {
     const eager = [
-      "hit-cyan", "hit-fire", "hit-ice", "hit-poison", "hit-gold", "crit-gold",
-      "mine-hit", "death-poof", "collect-burst", "collect-burst-rare", "collect-burst-epic", "collect-burst-legendary",
-      "proj-fireball", "proj-icelance",
-      "proj-poison", "proj-laser", "proj-shuriken", "waypoint-pad",
-      "beam-uncommon", "beam-rare", "beam-epic", "beam-legendary",
-      "item-aura-rare", "item-aura-epic", "item-aura-legendary",
-      "parry-cyan", "parry-poison", "muzzle-poison", "proj-emerald", "ground-slam-nature",
+      "hit-cyan",
+      "hit-gold",
+      "crit-gold",
+      "death-poof",
+      "collect-burst",
+      "waypoint-pad",
+      "coin-spin",
+      "crystal-shard",
     ];
     for (const k of eager) {
       const p = ATLAS_PRESETS[k];
@@ -504,6 +505,12 @@ export class VfxManager {
     if (!isNode && !VfxManager.idleWarmupScheduled && typeof window !== "undefined") {
       VfxManager.idleWarmupScheduled = true;
       const prioritySkillPresets = [
+        "hit-fire", "hit-ice", "hit-poison", "mine-hit",
+        "collect-burst-rare", "collect-burst-epic", "collect-burst-legendary",
+        "proj-fireball", "proj-icelance", "proj-poison", "proj-laser", "proj-shuriken", "proj-emerald",
+        "beam-uncommon", "beam-rare", "beam-epic", "beam-legendary",
+        "item-aura-rare", "item-aura-epic", "item-aura-legendary",
+        "parry-cyan", "parry-poison", "muzzle-poison", "ground-slam-nature",
         "dash-knight", "dash-mage", "dash-rogue", "dash-tinker", "dash-ranger",
         "shield-slam", "arcane-burst", "emp-blast", "ranger-shot", "ranger-volley", "ranger-heavy", "ranger-prism",
         "eclipse-reap", "ember-nova", "bleed-slash",
