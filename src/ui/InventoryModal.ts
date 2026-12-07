@@ -2315,6 +2315,35 @@ export class InventoryModalUI {
         notes.push(
           `<div class="info-meta-note is-lock" style="border-left-color:#f43f5e;color:#fda4af">🔒 <b>Yêu cầu Cấp ${reqLevel}</b> (hiện LV.${this.game.player.level}) — vẫn có thể Giao Dịch!</div>`
         );
+      } else if (reqLevel > 1) {
+        notes.push(
+          `<div class="info-meta-note" style="border-left-color:#4ade80;color:#bbf7d0">✦ Cấp trang bị: <b>LV.${reqLevel}</b> (Đã đủ cấp)</div>`
+        );
+      }
+      if (def.rangerSpec) {
+        const subMap: Record<string, string> = {
+          shortbow: "Đoản Cung",
+          recurve_bow: "Cung Phản Khúc",
+          longbow: "Trường Cung",
+          elemental_bow: "Cung Nguyên Tố",
+          light_crossbow: "Nỏ Nhẹ",
+          repeating_crossbow: "Liên Nỏ",
+          heavy_crossbow: "Trọng Nỏ",
+          precision_crossbow: "Nỏ Bắn Tỉa",
+        };
+        const subLbl = subMap[def.rangerSpec.subtype] ?? def.rangerSpec.family;
+        const magLbl = def.rangerSpec.magazineSize ? ` · Băng ${def.rangerSpec.magazineSize} phát [R]` : "";
+        const penLbl = def.rangerSpec.armorPenPct ? ` · Xuyên ${def.rangerSpec.armorPenPct}% DEF` : "";
+        notes.push(
+          `<div class="info-meta-note" style="border-left-color:#38e89e;color:#d1fae5">🏹 Phân nhánh: <b>${subLbl}</b>${magLbl}${penLbl}</div>`
+        );
+      }
+      const innateEl = def.innateElement ?? def.rangerSpec?.element;
+      if (innateEl && ELEMENT_META[innateEl]) {
+        const iem = ELEMENT_META[innateEl];
+        notes.push(
+          `<div class="info-meta-note" style="border-left-color:${iem.color};color:${iem.color}">◈ Nguyên tố gốc: <b>Hệ ${iem.name}</b> (Kích phản ứng ngay từ +0)</div>`
+        );
       }
       if (item.enhanceLevel >= 5 && item.infusedElement) {
         const em = ELEMENT_META[item.infusedElement];

@@ -9395,6 +9395,10 @@ async function runAsyncSuitesAndPrint() {
     results.push(runProfileAchievementsCoopTests());
   }
   {
+    const { runElementalArsenalTests } = await import("./elementalArsenalTests");
+    results.push(runElementalArsenalTests(makeMockCanvas));
+  }
+  {
     const { runLootEconomyTests } = await import("./lootEconomyTests");
     results.push(runLootEconomyTests());
   }

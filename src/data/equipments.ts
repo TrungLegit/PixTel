@@ -1,6 +1,7 @@
 import type { ClassId, ItemDef, ItemTier, Rarity, StatBonus } from "./types";
 import { RANGER_EQUIPMENT_ITEMS } from "./rangerItems";
 import { EXPANSION_WEAPONS } from "./expansionWeapons";
+import { MULTI_CLASS_ARSENAL_ITEMS } from "./elementalArsenal";
 
 /**
  * Hệ số nhân tăng trưởng chỉ số khi cường hóa (+0 -> +10) theo phẩm chất (16-bit PIXTEL).
@@ -300,6 +301,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     biomeTheme: "meadow",
     setId: "set_meadow",
     dismantleShards: 2,
+    innateElement: "nature",
     desc: "Thanh kiếm thấm nhuần sinh khí lục bảo của Đồng Cỏ.",
     sellPrice: 35,
     buyPrice: 160,
@@ -323,6 +325,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     biomeTheme: "meadow",
     setId: "set_meadow",
     dismantleShards: 2,
+    innateElement: "nature",
     desc: "Quyền trượng ngọc lục bảo tăng sát thương phép nguyên tố.",
     sellPrice: 36,
     buyPrice: 160,
@@ -346,6 +349,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     biomeTheme: "meadow",
     setId: "set_meadow",
     dismantleShards: 2,
+    innateElement: "wind",
     desc: "Cặp đao tốc độ cao rèn từ ngọc thảo nguyên.",
     sellPrice: 36,
     buyPrice: 160,
@@ -369,6 +373,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     biomeTheme: "meadow",
     setId: "set_meadow",
     dismantleShards: 2,
+    innateElement: "volt",
     desc: "Súng nạp tinh thể lục bảo giúp trụ và đạn bắn chuẩn xác hơn.",
     sellPrice: 36,
     buyPrice: 160,
@@ -394,6 +399,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     dismantleShards: 2,
     desc: "Mũ chiến nhẹ gắn lông vũ thảo nguyên đã phục hồi sắc xanh.",
     sellPrice: 32,
+    buyPrice: 130,
     baseStats: { def: 4, maxHp: 35, critRate: 2 },
   },
   arm_meadow_mail: {
@@ -417,6 +423,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     dismantleShards: 2,
     desc: "Giáp nhẹ kèm áo choàng rừng xanh dệt từ sợi thực vật.",
     sellPrice: 36,
+    buyPrice: 140,
     baseStats: { def: 6, maxHp: 45, moveSpeed: 4 },
   },
   rng_breeze: {
@@ -439,6 +446,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     dismantleShards: 2,
     desc: "Giúp bước chân thanh thoát và ra đòn chuẩn xác hơn.",
     sellPrice: 34,
+    buyPrice: 135,
     baseStats: { moveSpeed: 9, critRate: 6, elementBonus: 5 },
   },
   chp_overclock: {
@@ -485,8 +493,10 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     biomeTheme: "quartz",
     setId: "set_quartz",
     dismantleShards: 4,
+    innateElement: "ice",
     desc: "Đại kiếm rèn từ lõi thạch anh sắc bén, tăng tốc độ phản xạ.",
     sellPrice: 75,
+    buyPrice: 300,
     baseStats: { atk: 20, critRate: 8, moveSpeed: 6, elementBonus: 8 },
   },
   hlm_quartz_visor: {
@@ -509,6 +519,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     dismantleShards: 4,
     desc: "Kính chắn pha lê lục lam phát sáng giúp định vị điểm yếu kẻ thù.",
     sellPrice: 72,
+    buyPrice: 265,
     baseStats: { def: 7, maxHp: 65, critRate: 5, elementBonus: 6 },
   },
   arm_quartz_plate: {
@@ -532,6 +543,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     dismantleShards: 4,
     desc: "Chiến giáp pha lê vai rộng kèm áo choàng khúc xạ sát thương.",
     sellPrice: 78,
+    buyPrice: 280,
     baseStats: { def: 11, maxHp: 80, elementBonus: 6 },
   },
   rng_quartz_eye: {
@@ -554,6 +566,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     dismantleShards: 4,
     desc: "Tăng mạnh khả năng đánh chí mạng vào điểm yếu.",
     sellPrice: 74,
+    buyPrice: 270,
     baseStats: { atk: 8, critRate: 11, moveSpeed: 6, elementBonus: 8 },
   },
   chp_prism_core: {
@@ -597,6 +610,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     requiredClass: "prism_knight",
     biomeTheme: "quartz",
     dismantleShards: 4,
+    innateElement: "prism",
     desc: "Kích pha lê chuyên dụng của Vệ Binh Lăng Kính, công thủ song toàn.",
     sellPrice: 82,
     baseStats: { atk: 22, def: 6, maxHp: 45, critRate: 6 },
@@ -618,8 +632,10 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     requiredClass: "chroma_mage",
     biomeTheme: "quartz",
     dismantleShards: 4,
+    innateElement: "chroma",
     desc: "Khuếch đại phản ứng nguyên tố Lửa–Băng–Độc cho Pháp Sư Sắc Độ.",
     sellPrice: 82,
+    buyPrice: 305,
     baseStats: { atk: 24, critRate: 9, elementBonus: 18 },
   },
   wpn_glitch_fangs: {
@@ -639,8 +655,10 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     requiredClass: "bit_rogue",
     biomeTheme: "quartz",
     dismantleShards: 4,
+    innateElement: "volt",
     desc: "Cặp đao siêu nhẹ chuyên cho Sát Thủ Điểm Ảnh chớp thời cơ chí mạng.",
     sellPrice: 82,
+    buyPrice: 300,
     baseStats: { atk: 19, critRate: 16, moveSpeed: 12 },
   },
   wpn_pulse_carbine: {
@@ -660,8 +678,10 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     requiredClass: "pixel_tinker",
     biomeTheme: "quartz",
     dismantleShards: 4,
+    innateElement: "volt",
     desc: "Khẩu súng điện từ giúp Kỹ Sư Mạch Sáng tối ưu sát thương kỹ năng.",
     sellPrice: 82,
+    buyPrice: 300,
     baseStats: { atk: 20, critRate: 8, moveSpeed: 8, elementBonus: 14 },
   },
 
@@ -686,6 +706,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     biomeTheme: "amber",
     setId: "set_amber",
     dismantleShards: 8,
+    innateElement: "fire",
     desc: "Đại kiếm rực cháy năng lượng dung nham Hổ Phách.",
     sellPrice: 160,
     baseStats: { atk: 32, critRate: 12, maxHp: 20, elementBonus: 14 },
@@ -708,6 +729,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     biomeTheme: "amber",
     setId: "set_amber",
     dismantleShards: 8,
+    innateElement: "fire",
     desc: "Pháp trượng lõi dung nham khuếch đại cực mạnh phản ứng nguyên tố.",
     sellPrice: 165,
     baseStats: { atk: 34, critRate: 13, elementBonus: 26 },
@@ -730,6 +752,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     biomeTheme: "amber",
     setId: "set_amber",
     dismantleShards: 8,
+    innateElement: "fire",
     desc: "Cặp đao răng cưa nóng chảy rèn cho Sát Thủ Điểm Ảnh.",
     sellPrice: 165,
     baseStats: { atk: 30, critRate: 20, moveSpeed: 15 },
@@ -752,6 +775,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     biomeTheme: "amber",
     setId: "set_amber",
     dismantleShards: 8,
+    innateElement: "fire",
     desc: "Súng nòng đôi bắn tia nhiệt từ lõi quặng Hổ Phách.",
     sellPrice: 165,
     baseStats: { atk: 31, critRate: 12, moveSpeed: 10, elementBonus: 20 },
@@ -1218,6 +1242,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     requiredClass: "prism_knight",
     biomeTheme: "quartz",
     dismantleShards: 5,
+    innateElement: "ice",
     weaponSkillId: "ws_refract_lance",
     desc: "Trường thương tinh thể Thạch Anh phân tách tia băng ở mũi thương thành chùm lăng kính khúc xạ.",
     lore: "Lưu trữ Aethel-16 #B1-01: Khi mũi băng chạm địch ở cự ly chuẩn, ánh sáng tự tách làm ba hướng xuyên thấu.",
@@ -1242,6 +1267,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     requiredClass: "chroma_mage",
     biomeTheme: "amber",
     dismantleShards: 9,
+    innateElement: "volt",
     weaponSkillId: "ws_tri_prism_cascade",
     desc: "Pháp trượng gắn thiên bàn xoay 2 vòng Gió–Lôi, kéo gom quái rồi kích nổ sét cộng hưởng.",
     lore: "Lưu trữ Aethel-16 #B1-02: Chiếc tinh bàn dẫn gió cuộn mây giông về một điểm rồi giáng sấm tức thì.",
@@ -1268,6 +1294,7 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
     biomeTheme: "ruins",
     dismantleShards: 22,
     dropOnly: true,
+    innateElement: "ice",
     weaponSkillId: "ws_chrono_minefield",
     desc: "[Độc Lạ · Rơi Quái/Boss] Siêu pháo lượng tử phóng bãi mìn Băng–Chấn Động, bật lùi né đòn & quá tải toàn bộ Trụ.",
     lore: "Lưu trữ Aethel-16 #B1-03: Khẩu pháo nén tinh thể thời gian thành 3 quả mìn từ trường phản ứng kép.",
@@ -1312,5 +1339,6 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
   },
   ...RANGER_EQUIPMENT_ITEMS,
   ...EXPANSION_WEAPONS,
+  ...MULTI_CLASS_ARSENAL_ITEMS,
 };
 

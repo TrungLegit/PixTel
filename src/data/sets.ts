@@ -43,6 +43,35 @@ export const CORE_SET_BONUSES: Record<string, SetBonusDefinition> = {
   },
 };
 
+export const ARSENAL_SET_BONUSES: Record<string, SetBonusDefinition> = {
+  set_tempest_tide: {
+    id: "set_tempest_tide",
+    name: "Bộ Hải Triều Phong Lôi",
+    color: "#38e8ff",
+    maxPieces: 3,
+    pieceIds: ["ars_hlm_tidecaller_circlet", "ars_arm_stormscale_coat", "ars_rng_cyclone_band"],
+    twoPieceLabel: "(2/3) +12 SPD · +10% ASPD · +10% Nguyên Tố",
+    threePieceLabel: "(3/3) +10% Crit · -10% Hồi Kỹ Năng [E] · Hào Quang Hải Lôi",
+    twoPiece: { spd: 12, aspdPct: 10, elementBonus: 10 },
+    threePiece: { crit: 10, skillCdPct: -10 },
+    threePieceAuraColor: "#38e8ff",
+    threePieceAuraLabel: "Hào Quang Hải Lôi",
+  },
+  set_frost_void: {
+    id: "set_frost_void",
+    name: "Bộ Cực Hàn Chân Không",
+    color: "#9d6bff",
+    maxPieces: 3,
+    pieceIds: ["ars_hlm_permafrost_crown", "ars_arm_abyssal_carapace", "ars_rng_singularity_loop"],
+    twoPieceLabel: "(2/3) +95 HP · +14 DEF · +16% Nguyên Tố",
+    threePieceLabel: "(3/3) +22 ATK · +24% CritDMG · +16% Xuyên Giáp · Hào Quang Cực Hàn",
+    twoPiece: { maxHp: 95, def: 14, elementBonus: 16 },
+    threePiece: { atk: 22, critDmgPct: 24, armorPenPct: 16 },
+    threePieceAuraColor: "#9d6bff",
+    threePieceAuraLabel: "Hào Quang Cực Hàn",
+  },
+};
+
 export const ALL_SET_BONUSES: Record<string, SetBonusDefinition> = {
   ...Object.fromEntries(
     Object.entries(SET_BONUSES).map(([id, def]) => [
@@ -54,6 +83,7 @@ export const ALL_SET_BONUSES: Record<string, SetBonusDefinition> = {
     ])
   ),
   ...CORE_SET_BONUSES,
+  ...ARSENAL_SET_BONUSES,
 };
 
 export function getSetBonusDef(setId?: string): SetBonusDefinition | undefined {

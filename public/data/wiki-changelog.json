@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.4.3",
-  "totalEntries": 128,
+  "latestVersion": "PIXTEL v4.4.4",
+  "totalEntries": 129,
   "versions": [
     {
       "versionGroup": "v4.4",
-      "count": 4,
+      "count": 5,
       "latestDate": "2026-12-07"
     },
     {
@@ -118,36 +118,36 @@
   ],
   "entries": [
     {
-      "id": "2026-12-07-tinh-gon-bo-loot-roi-tu-quai-nang-cap-ro-ran",
-      "rawTimestamp": "2026-12-07 13:05",
+      "id": "2026-12-07-tinh-gon-bo-loot-roi-tu-quai-lam-ro-loi-ich-",
+      "rawTimestamp": "2026-12-07 20:10",
       "date": "2026-12-07",
-      "time": "13:05",
+      "time": "20:10",
       "timezone": "UTC+7",
       "author": "chu0n6-iot",
-      "title": "Tinh Gọn Bộ Loot Rơi Từ Quái & Nâng Cấp Rõ Ràng Lợi Ích Của Vàng (`PIXTEL v4.4.3`)",
-      "commitOrBranch": "`main` (nối tiếp `f588ae9`)",
+      "title": "Tinh Gọn Bộ Loot Rơi Từ Quái & Làm Rõ Lợi Ích Của Vàng (`PIXTEL v4.4.4`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `87da07a` `v4.4.3`)",
       "commitNotes": [],
-      "stage": "`PIXTEL v4.4.3` — Clean Monster-Kill Loot Curation, Focused Drop Tables, Gold Economy Sinks & Interactive Gold Utility Guide",
-      "version": "PIXTEL v4.4.3",
+      "stage": "`PIXTEL v4.4.4` — Clean Monster-Kill Loot Curation, Focused Drop Tables, Gold Economy Sinks & Interactive Gold Utility Guide",
+      "version": "PIXTEL v4.4.4",
       "versionGroup": "v4.4",
       "highlights": [
-        "**1. Tinh gọn bảng rơi đồ quái & Boss — hết nổ rác ngập màn hình (`src/data/lootTables.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`):**",
-        "Rút gọn mạnh toàn bộ bảng `ENEMY_DROP_TABLES` và `extraByMap`: tổng số dòng drop giảm từ `1,140` xuống còn **`708` dòng** (`95` bảng, **`0` gaps**); quái thường chỉ còn `4–7` mục trọng tâm (1 nguyên liệu vùng chính + thuốc hồi phục + 1–2 món hiếm, gỡ bỏ rác bột sắc tố & hàng loạt vũ khí khác hệ trên quái rác); Boss giảm danh sách bảo đảm từ `6–12` xuống **`2–3` vật phẩm biểu tượng** mà vẫn bảo toàn 100% `16` trang bị Exotic `dropOnly`, đồ độc quyền theo từng map và đủ `194/194` item có nguồn rơi hợp lệ trên `/wiki`.",
+        "**1. Tinh gọn bảng rơi đồ quái & Boss trên nền kho `220` vật phẩm — hết nổ rác ngập màn hình (`src/data/lootTables.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`):**",
+        "Rút gọn toàn bộ `ENEMY_DROP_TABLES` cho quái thường xuống còn `4–7` mục trọng tâm (1 nguyên liệu vùng chính + thuốc hồi phục + 1–2 món hiếm, dọn sạch rác bột sắc tố và vũ khí khác hệ trên quái rác); gom gọn toàn bộ `26` Elemental Arsenal (`v4.4.3`), `16` Exotic `dropOnly` và vũ khí T2–T5 lên **8 Boss vùng/mở rộng** ở tỷ lệ hợp lý `12–16%` với chỉ `2–3` món bảo đảm biểu tượng (`0` trang bị T2–T5 bị mồ côi, `0` lỗi ma trận trên `95` bảng).",
         "Bổ sung bộ lọc chiến lợi phẩm hạ quái **`curateMonsterKillDrops()`** kết nối cho cả chơi đơn (`src/systems/combat.ts`) lẫn Khách Co-op (`src/game.ts`): (a) tự động ánh xạ vũ khí thường khác hệ sang vũ khí cùng bậc của Class đang chơi (hoặc quy đổi thẳng đồ khác hệ thành Vàng), (b) gộp gọn các chồng nguyên liệu/thuốc trùng nhau, và (c) giới hạn trần sạch mỗi lần hạ quái (`<= 2` món quái thường, `<= 3` món Mini-Boss, `<= 5` món Boss — luôn ưu tiên giữ Cổ Vật Ẩn / Exotic / Huy hiệu Boss trước, toàn bộ phần dư tự động quy đổi trực tiếp thành Vàng thưởng).",
         "Nâng cấp phản hồi nhặt đồ (`src/game.ts`): thay dòng chữ mơ hồ `LOOT!` / `+2 ITEM` bằng **tên vật phẩm thực tế** (`★ Kiếm Cỏ Xám`, `+2 Lõi Glitch`, `🗝 Chìa Mùa Xuân`), kèm cụm đồng xu vàng xếp tầng nổi bật cho các đống Vàng lớn (`>= 50G` / `>= 120G`).",
         "**2. Làm rõ công dụng & mở rộng nguồn tiêu Vàng (`G`) đáng giá (`src/data/enemies.ts`, `src/data/items.ts`, `src/systems/gachaSystem.ts`, `src/ui/HUD.ts`, `src/ui/DialogueModal.ts`, `src/ui/GachaModal.ts`, `index.html`, `style.css`):**",
         "Tăng lượng **Vàng (`G`)** rơi từ toàn bộ 27 quái & Boss thêm `+35–45%` để Vàng trở thành phần thưởng chủ lực, dễ hiểu nhất mỗi khi hạ quái.",
-        "**Shop Mira (`DialogueModal.ts`, `MERCHANT_STOCK`):** Bổ sung 4 nguyên liệu rèn cơ bản (`Quặng Sắt Xám` `20G`, `Lõi Glitch` `22G`, `Mảnh Lăng Kính` `38G`, `Mảnh Thạch Anh` `40G`, không chạm item bị hạn chế), dải tóm tắt **Lợi ích của Vàng**, nút lọc mặc định **`✓ Đúng hệ`** cho mục Vũ Khí & Trang Bị, và **2 Chúc Phúc Chiến Đấu 5 phút bằng Vàng** (`buyGoldBlessing`): *Chúc Phúc Săn Báu* (`120G`: `+15% ATK, +10% SPD, +10% Crit, +25% Vàng rơi` + hồi 100% HP/Thể lực, hiển thị icon buff đồng xu vàng trên HUD) và *Chúc Phúc Pháo Đài* (`100G`: `+25% DEF, Khiên 12s, Hồi 100% HP/Thể lực`).",
+        "**Shop Mira (`DialogueModal.ts`, `MERCHANT_STOCK`):** Bổ sung 4 nguyên liệu rèn cơ bản (`Quặng Sắt Xám` `20G`, `Lõi Glitch` `22G`, `Mảnh Lăng Kính` `38G`, `Mảnh Thạch Anh` `40G`, giữ trọn các món `v4.4.3` & không rò rỉ item bị hạn chế), dải tóm tắt **Lợi ích của Vàng**, nút lọc mặc định **`✓ Đúng hệ`** cho mục Vũ Khí & Trang Bị, và **2 Chúc Phúc Chiến Đấu 5 phút bằng Vàng** (`buyGoldBlessing`): *Chúc Phúc Săn Báu* (`120G`: `+15% ATK, +10% SPD, +10% Crit, +25% Vàng rơi` + hồi 100% HP/Thể lực, hiển thị icon buff đồng xu vàng trên HUD) và *Chúc Phúc Pháo Đài* (`100G`: `+25% DEF, Khiên 12s, Hồi 100% HP/Thể lực`).",
         "**Đài Rương Gacha `[K]` (`GachaSystem.buyKeyWithGold`, `GachaModal.ts`):** Thêm nút **`💰 MUA CHÌA`** trực tiếp bằng Vàng (`180G` Xuân / `320G` Đông / `520G` Hạ / `780G` Nhật Thực) tạo điểm tiêu Vàng hấp dẫn ở mọi giai đoạn.",
-        "**Hướng dẫn Công Dụng Của Vàng ngay trên HUD (`#hud-gold` → `#hud-gold-guide`):** Biến ô Vàng trên HUD thành nút bấm mở bảng tóm tắt **5 công dụng chính của Vàng** kèm trạng thái `Đủ (XG)` / `XG` cập nhật theo thời gian thực và lối tắt mở nhanh Rương Gacha / Balo `[I]` (giữ chuẩn 16-bit: chữ chẵn `>= 12px`, `0` `backdrop-filter`, nút chạm `>= 44×44px` trên di động)."
+        "**Hướng dẫn Công Dụng Của Vàng ngay trên HUD (`#hud-gold` → `#hud-gold-guide`):** Biến ô Vàng trên HUD thành nút bấm mở bảng tóm tắt **5 công dụng chính của Vàng** kèm trạng thái `Đủ (XG)` / `XG` cập nhật theo thời gian thực và lối tắt mở nhanh Rương Gacha / Balo `[I]` (chuẩn 16-bit: chữ chẵn `>= 12px`, `0` `backdrop-filter`, nút chạm `>= 44×44px` trên di động)."
       ],
       "bullets": [
         {
-          "text": "**1. Tinh gọn bảng rơi đồ quái & Boss — hết nổ rác ngập màn hình (`src/data/lootTables.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`):**",
+          "text": "**1. Tinh gọn bảng rơi đồ quái & Boss trên nền kho `220` vật phẩm — hết nổ rác ngập màn hình (`src/data/lootTables.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`):**",
           "depth": 0
         },
         {
-          "text": "Rút gọn mạnh toàn bộ bảng `ENEMY_DROP_TABLES` và `extraByMap`: tổng số dòng drop giảm từ `1,140` xuống còn **`708` dòng** (`95` bảng, **`0` gaps**); quái thường chỉ còn `4–7` mục trọng tâm (1 nguyên liệu vùng chính + thuốc hồi phục + 1–2 món hiếm, gỡ bỏ rác bột sắc tố & hàng loạt vũ khí khác hệ trên quái rác); Boss giảm danh sách bảo đảm từ `6–12` xuống **`2–3` vật phẩm biểu tượng** mà vẫn bảo toàn 100% `16` trang bị Exotic `dropOnly`, đồ độc quyền theo từng map và đủ `194/194` item có nguồn rơi hợp lệ trên `/wiki`.",
+          "text": "Rút gọn toàn bộ `ENEMY_DROP_TABLES` cho quái thường xuống còn `4–7` mục trọng tâm (1 nguyên liệu vùng chính + thuốc hồi phục + 1–2 món hiếm, dọn sạch rác bột sắc tố và vũ khí khác hệ trên quái rác); gom gọn toàn bộ `26` Elemental Arsenal (`v4.4.3`), `16` Exotic `dropOnly` và vũ khí T2–T5 lên **8 Boss vùng/mở rộng** ở tỷ lệ hợp lý `12–16%` với chỉ `2–3` món bảo đảm biểu tượng (`0` trang bị T2–T5 bị mồ côi, `0` lỗi ma trận trên `95` bảng).",
           "depth": 1
         },
         {
@@ -167,7 +167,7 @@
           "depth": 1
         },
         {
-          "text": "**Shop Mira (`DialogueModal.ts`, `MERCHANT_STOCK`):** Bổ sung 4 nguyên liệu rèn cơ bản (`Quặng Sắt Xám` `20G`, `Lõi Glitch` `22G`, `Mảnh Lăng Kính` `38G`, `Mảnh Thạch Anh` `40G`, không chạm item bị hạn chế), dải tóm tắt **Lợi ích của Vàng**, nút lọc mặc định **`✓ Đúng hệ`** cho mục Vũ Khí & Trang Bị, và **2 Chúc Phúc Chiến Đấu 5 phút bằng Vàng** (`buyGoldBlessing`): *Chúc Phúc Săn Báu* (`120G`: `+15% ATK, +10% SPD, +10% Crit, +25% Vàng rơi` + hồi 100% HP/Thể lực, hiển thị icon buff đồng xu vàng trên HUD) và *Chúc Phúc Pháo Đài* (`100G`: `+25% DEF, Khiên 12s, Hồi 100% HP/Thể lực`).",
+          "text": "**Shop Mira (`DialogueModal.ts`, `MERCHANT_STOCK`):** Bổ sung 4 nguyên liệu rèn cơ bản (`Quặng Sắt Xám` `20G`, `Lõi Glitch` `22G`, `Mảnh Lăng Kính` `38G`, `Mảnh Thạch Anh` `40G`, giữ trọn các món `v4.4.3` & không rò rỉ item bị hạn chế), dải tóm tắt **Lợi ích của Vàng**, nút lọc mặc định **`✓ Đúng hệ`** cho mục Vũ Khí & Trang Bị, và **2 Chúc Phúc Chiến Đấu 5 phút bằng Vàng** (`buyGoldBlessing`): *Chúc Phúc Săn Báu* (`120G`: `+15% ATK, +10% SPD, +10% Crit, +25% Vàng rơi` + hồi 100% HP/Thể lực, hiển thị icon buff đồng xu vàng trên HUD) và *Chúc Phúc Pháo Đài* (`100G`: `+25% DEF, Khiên 12s, Hồi 100% HP/Thể lực`).",
           "depth": 1
         },
         {
@@ -175,7 +175,7 @@
           "depth": 1
         },
         {
-          "text": "**Hướng dẫn Công Dụng Của Vàng ngay trên HUD (`#hud-gold` → `#hud-gold-guide`):** Biến ô Vàng trên HUD thành nút bấm mở bảng tóm tắt **5 công dụng chính của Vàng** kèm trạng thái `Đủ (XG)` / `XG` cập nhật theo thời gian thực và lối tắt mở nhanh Rương Gacha / Balo `[I]` (giữ chuẩn 16-bit: chữ chẵn `>= 12px`, `0` `backdrop-filter`, nút chạm `>= 44×44px` trên di động).",
+          "text": "**Hướng dẫn Công Dụng Của Vàng ngay trên HUD (`#hud-gold` → `#hud-gold-guide`):** Biến ô Vàng trên HUD thành nút bấm mở bảng tóm tắt **5 công dụng chính của Vàng** kèm trạng thái `Đủ (XG)` / `XG` cập nhật theo thời gian thực và lối tắt mở nhanh Rương Gacha / Balo `[I]` (chuẩn 16-bit: chữ chẵn `>= 12px`, `0` `backdrop-filter`, nút chạm `>= 44×44px` trên di động).",
           "depth": 1
         }
       ],
@@ -200,10 +200,110 @@
         "DEV_LOG.md",
         ".brain/"
       ],
-      "filesText": "`src/data/lootTables.ts`, `src/data/enemies.ts`, `src/data/items.ts`, `src/world/entities.ts`, `src/systems/combat.ts`, `src/systems/gachaSystem.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/DialogueModal.ts`, `src/ui/GachaModal.ts`, `index.html`, `style.css`, `tests/lootEconomyTests.ts` (**Suite 49**), `tests/featureTests.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
-      "verified": "`npm run export:map-drops` (`95` bảng, `708` dòng, `0` gaps), `npm run build:wiki` (`194` items, `27` enemies), `npm run typecheck`, `npm test` (**137/137 feature suites PASS** gồm 100k Drop Simulation, Phase 6 Wiki Autogen, Batch Production, Co-op Balance và **Suite 49** mới), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`731` files secret scan + `15/15` dist artifacts PASS).",
-      "handoff": "Không có — hoàn toàn tương thích ngược với Save V2/V3, `rollEnemyDropTable` / `rollMapSourceLoot` giữ nguyên xác suất chuẩn, chỉ áp dụng `curateMonsterKillDrops()` tại tầng sinh loot chiến đấu.",
-      "nextSteps": "Theo dõi phản hồi người chơi thực tế về tốc độ tích Vàng ở giai đoạn đầu (Lv 1–6) và cân nhắc thêm tính năng dùng Vàng làm mới/chọn mục tiêu Rèn Vận Mệnh nếu người chơi dư nhiều Vàng ở hậu kỳ."
+      "filesText": "`src/data/lootTables.ts`, `src/data/enemies.ts`, `src/data/items.ts`, `src/world/entities.ts`, `src/systems/combat.ts`, `src/systems/gachaSystem.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/DialogueModal.ts`, `src/ui/GachaModal.ts`, `index.html`, `style.css`, `tests/lootEconomyTests.ts` (**Suite 50**), `tests/featureTests.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run export:map-drops` (`95` bảng, `0` gaps), `npm run build:wiki` (`220` items, `27` enemies), `npm run typecheck`, `npm test` (**138/138 feature suites PASS** gồm 100k Drop Simulation, Phase 6 Wiki Autogen, Batch Production, Co-op Balance, Elemental Arsenal Suite 49 và **Loot & Gold Economy Suite 50**), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "handoff": "Không có — hoàn toàn tương thích ngược với Save V2/V3 và 100% trang bị `v4.4.3`; `rollEnemyDropTable` / `rollMapSourceLoot` giữ nguyên xác suất chuẩn, chỉ áp dụng `curateMonsterKillDrops()` tại tầng sinh loot chiến đấu.",
+      "nextSteps": "Theo dõi phản hồi người chơi thực tế về tốc độ tích Vàng giai đoạn Lv 1–6 và cân nhắc mở rộng thêm tiện ích tiêu Vàng ở hậu kỳ (như đổi dòng phụ / chọn mục tiêu Rèn Vận Mệnh)."
+    },
+    {
+      "id": "2026-12-07-kho-trang-bi-da-nguyen-to-lo-trinh-cung-no-x",
+      "rawTimestamp": "2026-12-07 19:50",
+      "date": "2026-12-07",
+      "time": "19:50",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Kho Trang Bị Đa Nguyên Tố, Lộ Trình Cung/Nỏ Xạ Thủ Tier 2–5, Nguyên Tố Gốc `+0` & 15 Nội Tại Chiến Đấu (`PIXTEL v4.4.3`)",
+      "commitOrBranch": "`main` (nối tiếp `f588ae9`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.3` — Elemental Arsenal, Complete Ranger Tier 2–5 Bow/Crossbow/T3 Gear Progression, Zero Orphaned Drops & 15 Live Passives",
+      "version": "PIXTEL v4.4.3",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Chẩn đoán & sửa tận gốc nguyên nhân Xạ Thủ (`chroma_ranger`) thiếu hoàn toàn Cung & Nỏ ở Tier 2, 3, 4 trong thực chiến (`src/data/lootTables.ts`, `src/data/rangerItems.ts`, `src/data/recipes.ts`, `src/data/items.ts`):**",
+        "Kiểm toán toàn bộ `140` trang bị trước đó cho thấy **duy nhất `10` trang bị T2–T5 (không ẩn/không mùa/không sự kiện) bị bỏ sót 100% khỏi `ENEMY_DROP_TABLES` đều là trang bị cốt lõi của Xạ Thủ** (`wpn_emerald_recurve`, `wpn_scout_light_crossbow`, `hlm_ranger_hood`, `arm_ranger_mantle`, `wpn_frost_longbow`, `wpn_volt_repeating_crossbow`, `wpn_blaze_elem_bow`, `wpn_amber_heavy_crossbow`, `wpn_prism_wind_bow`, `wpn_deadeye_crossbow`); đồng thời Xạ Thủ thiếu hẳn **Mũ Tier 3**, **Giáp Tier 3**, không có vũ khí theo cấp độ (`EXPANSION_WEAPONS` chỉ có cho 4 Class cũ), chỉ số ATK T2–T5 cũ bị tụt hậu và không có nội tại chiến đấu ở T1–T4.",
+        "Đưa toàn bộ `10` trang bị Xạ Thủ gốc + `26` trang bị mới vào `ENEMY_DROP_TABLES` trên cả `9` bản đồ chiến đấu & `8` Boss vùng/mở rộng (`0` trang bị T2–T5 bị mồ côi), nâng cấp ATK + nguyên tố gốc + nội tại cho toàn bộ Cung/Nỏ T2–T5, mở bán đủ Cung/Nỏ/Mũ/Giáp/Nhẫn T2–T3 tại Shop Mira (`MERCHANT_STOCK`) và bổ sung đầy đủ bản vẽ Lò Rèn Kael (`FORGE_RECIPES`) + Rương Gacha 4 mùa (`GACHA_BANNERS`).",
+        "**2. Bổ sung `26` Trang Bị Đa Nguyên Tố theo cấp độ `Lv.4 -> Lv.24` & `2` Bộ Trang Bị 3 Món Mới (`src/data/elementalArsenal.ts`, `src/data/sets.ts`, `src/data/equipments.ts`, `src/data/expansionWeapons.ts`):**",
+        "**`10` Trang bị Xạ Thủ mới (`RANGER_ARSENAL_ITEMS`):** Phủ đủ **8 phân nhánh Cung & Nỏ** từ Tier 2 đến Tier 5 (`ars_wpn_verdant_thornbow` T2 Lv.4 Hệ Mộc, `ars_wpn_tidal_bolter` T2 Lv.6 Hệ Phong, `ars_wpn_stormfeather_bow` T3 Lv.10 Hệ Lôi, `ars_wpn_venom_repeater` T3 Lv.12 Hệ Mộc, `ars_wpn_magma_siegebow` T4 Lv.16 Hệ Hỏa, `ars_wpn_void_arbalest` T4 Lv.18 Hệ Hư Không, `ars_wpn_glacial_starbow` T5 Lv.22 Hệ Băng, `ars_wpn_spectrum_ballista` T5 Lv.24 Hệ Prism rơi Boss) kèm cặp **Mũ & Giáp Xạ Thủ Tier 3** (`ars_hlm_crystal_hawkeye` Hệ Băng & `ars_arm_windrunner_jerkin` Hệ Phong).",
+        "**`16` Vũ khí & Bộ Trang bị Đa Nguyên Tố cho cả 5 Hệ Phái (`MULTI_CLASS_ARSENAL_ITEMS`):** 8 vũ khí nguyên tố theo cấp cho `prism_knight`, `chroma_mage`, `bit_rogue`, `pixel_tinker` (`ars_wpn_knight_stormblade`, `ars_wpn_knight_void_bastion`, `ars_wpn_mage_tidal_orb`, `ars_wpn_mage_quake_codex`, `ars_wpn_rogue_volt_fangs`, `ars_wpn_rogue_frost_stiletto`, `ars_wpn_tinker_nature_sprayer`, `ars_wpn_tinker_magma_mortar`) + 2 Bộ 3 món đa hệ có Hào Quang (`set_tempest_tide` — *Bộ Hải Triều Phong Lôi* T2–T3 & `set_frost_void` — *Bộ Cực Hàn Chân Không* T4–T5) + 2 nhẫn hiệu ứng đặc biệt (`ars_rng_tectonic_sigil` Hệ Địa Chấn, `ars_rng_prismatic_resonator` Hệ Sắc Độ).",
+        "**3. Cơ chế Nguyên Tố Vũ Khí Gốc (`innateElement`) ngay từ `+0`, `15` Nội Tại Chiến Đấu & `26` Icon Codixel `24×24` (`src/data/types.ts`, `src/systems/combat.ts`, `src/systems/ItemEffectSystem.ts`, `scripts/production/generate_elemental_arsenal_icons.mjs`, `src/ui/ItemReviewTooltip.ts`, `src/ui/InventoryModal.ts`):**",
+        "Hỗ trợ `innateElement?: CanonicalElement` trên `ItemDef` để vũ khí nguyên tố gắn ấn phản ứng 9 hệ ngay từ `+0` (trên đòn N2/N3/Tụ Lực của Class cận chiến/phép/súng và toàn bộ đạn Cung/Nỏ), trong khi khảm Sắc Tố `+5` (`infusedElement`) cho phép ghi đè hoặc tự phối hợp phản ứng nguyên tố kép ngay trên cùng 1 cây Cung/Nỏ.",
+        "Triển khai 15 hiệu ứng chiến đấu trực tiếp trong `ItemEffectSystem.ts` (`gale_volley`, `venom_corrosion`, `hawkeye_focus`, `gale_stride`, `magma_detonation`, `void_implosion`, `frost_starfall`, `prism_split_shot`, `void_aegis_strike`, `volt_cd_refund`, `shatter_ambush`, `static_retaliation`, `permafrost_aura`, `tectonic_pulse`, `chromatic_resonance`) cùng hào quang tự động của `set_tempest_tide` và `set_frost_void`.",
+        "Vẽ mới 26 icon pixel `24×24` chuẩn Codixel (`P.Buf` + `P.selout`) đóng gói vào `src/assets/codixel-icons.{png,json}` (`218 -> 244` frame, `0` sai lệch pixel ở `0..217`), nâng cấp Tooltip & Khung chi tiết Túi đồ hiển thị **Nguyên tố gốc**, **Phân nhánh Cung/Nỏ + Băng đạn** và **Cấp yêu cầu (`LV.X`)**, đồng bộ `EDGE_ITEM_CATALOG` (`220` item), `map-drops.{json,csv}` (`1525` dòng, `0` gap) và `wiki-catalog.json`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Chẩn đoán & sửa tận gốc nguyên nhân Xạ Thủ (`chroma_ranger`) thiếu hoàn toàn Cung & Nỏ ở Tier 2, 3, 4 trong thực chiến (`src/data/lootTables.ts`, `src/data/rangerItems.ts`, `src/data/recipes.ts`, `src/data/items.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Kiểm toán toàn bộ `140` trang bị trước đó cho thấy **duy nhất `10` trang bị T2–T5 (không ẩn/không mùa/không sự kiện) bị bỏ sót 100% khỏi `ENEMY_DROP_TABLES` đều là trang bị cốt lõi của Xạ Thủ** (`wpn_emerald_recurve`, `wpn_scout_light_crossbow`, `hlm_ranger_hood`, `arm_ranger_mantle`, `wpn_frost_longbow`, `wpn_volt_repeating_crossbow`, `wpn_blaze_elem_bow`, `wpn_amber_heavy_crossbow`, `wpn_prism_wind_bow`, `wpn_deadeye_crossbow`); đồng thời Xạ Thủ thiếu hẳn **Mũ Tier 3**, **Giáp Tier 3**, không có vũ khí theo cấp độ (`EXPANSION_WEAPONS` chỉ có cho 4 Class cũ), chỉ số ATK T2–T5 cũ bị tụt hậu và không có nội tại chiến đấu ở T1–T4.",
+          "depth": 1
+        },
+        {
+          "text": "Đưa toàn bộ `10` trang bị Xạ Thủ gốc + `26` trang bị mới vào `ENEMY_DROP_TABLES` trên cả `9` bản đồ chiến đấu & `8` Boss vùng/mở rộng (`0` trang bị T2–T5 bị mồ côi), nâng cấp ATK + nguyên tố gốc + nội tại cho toàn bộ Cung/Nỏ T2–T5, mở bán đủ Cung/Nỏ/Mũ/Giáp/Nhẫn T2–T3 tại Shop Mira (`MERCHANT_STOCK`) và bổ sung đầy đủ bản vẽ Lò Rèn Kael (`FORGE_RECIPES`) + Rương Gacha 4 mùa (`GACHA_BANNERS`).",
+          "depth": 1
+        },
+        {
+          "text": "**2. Bổ sung `26` Trang Bị Đa Nguyên Tố theo cấp độ `Lv.4 -> Lv.24` & `2` Bộ Trang Bị 3 Món Mới (`src/data/elementalArsenal.ts`, `src/data/sets.ts`, `src/data/equipments.ts`, `src/data/expansionWeapons.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**`10` Trang bị Xạ Thủ mới (`RANGER_ARSENAL_ITEMS`):** Phủ đủ **8 phân nhánh Cung & Nỏ** từ Tier 2 đến Tier 5 (`ars_wpn_verdant_thornbow` T2 Lv.4 Hệ Mộc, `ars_wpn_tidal_bolter` T2 Lv.6 Hệ Phong, `ars_wpn_stormfeather_bow` T3 Lv.10 Hệ Lôi, `ars_wpn_venom_repeater` T3 Lv.12 Hệ Mộc, `ars_wpn_magma_siegebow` T4 Lv.16 Hệ Hỏa, `ars_wpn_void_arbalest` T4 Lv.18 Hệ Hư Không, `ars_wpn_glacial_starbow` T5 Lv.22 Hệ Băng, `ars_wpn_spectrum_ballista` T5 Lv.24 Hệ Prism rơi Boss) kèm cặp **Mũ & Giáp Xạ Thủ Tier 3** (`ars_hlm_crystal_hawkeye` Hệ Băng & `ars_arm_windrunner_jerkin` Hệ Phong).",
+          "depth": 1
+        },
+        {
+          "text": "**`16` Vũ khí & Bộ Trang bị Đa Nguyên Tố cho cả 5 Hệ Phái (`MULTI_CLASS_ARSENAL_ITEMS`):** 8 vũ khí nguyên tố theo cấp cho `prism_knight`, `chroma_mage`, `bit_rogue`, `pixel_tinker` (`ars_wpn_knight_stormblade`, `ars_wpn_knight_void_bastion`, `ars_wpn_mage_tidal_orb`, `ars_wpn_mage_quake_codex`, `ars_wpn_rogue_volt_fangs`, `ars_wpn_rogue_frost_stiletto`, `ars_wpn_tinker_nature_sprayer`, `ars_wpn_tinker_magma_mortar`) + 2 Bộ 3 món đa hệ có Hào Quang (`set_tempest_tide` — *Bộ Hải Triều Phong Lôi* T2–T3 & `set_frost_void` — *Bộ Cực Hàn Chân Không* T4–T5) + 2 nhẫn hiệu ứng đặc biệt (`ars_rng_tectonic_sigil` Hệ Địa Chấn, `ars_rng_prismatic_resonator` Hệ Sắc Độ).",
+          "depth": 1
+        },
+        {
+          "text": "**3. Cơ chế Nguyên Tố Vũ Khí Gốc (`innateElement`) ngay từ `+0`, `15` Nội Tại Chiến Đấu & `26` Icon Codixel `24×24` (`src/data/types.ts`, `src/systems/combat.ts`, `src/systems/ItemEffectSystem.ts`, `scripts/production/generate_elemental_arsenal_icons.mjs`, `src/ui/ItemReviewTooltip.ts`, `src/ui/InventoryModal.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Hỗ trợ `innateElement?: CanonicalElement` trên `ItemDef` để vũ khí nguyên tố gắn ấn phản ứng 9 hệ ngay từ `+0` (trên đòn N2/N3/Tụ Lực của Class cận chiến/phép/súng và toàn bộ đạn Cung/Nỏ), trong khi khảm Sắc Tố `+5` (`infusedElement`) cho phép ghi đè hoặc tự phối hợp phản ứng nguyên tố kép ngay trên cùng 1 cây Cung/Nỏ.",
+          "depth": 1
+        },
+        {
+          "text": "Triển khai 15 hiệu ứng chiến đấu trực tiếp trong `ItemEffectSystem.ts` (`gale_volley`, `venom_corrosion`, `hawkeye_focus`, `gale_stride`, `magma_detonation`, `void_implosion`, `frost_starfall`, `prism_split_shot`, `void_aegis_strike`, `volt_cd_refund`, `shatter_ambush`, `static_retaliation`, `permafrost_aura`, `tectonic_pulse`, `chromatic_resonance`) cùng hào quang tự động của `set_tempest_tide` và `set_frost_void`.",
+          "depth": 1
+        },
+        {
+          "text": "Vẽ mới 26 icon pixel `24×24` chuẩn Codixel (`P.Buf` + `P.selout`) đóng gói vào `src/assets/codixel-icons.{png,json}` (`218 -> 244` frame, `0` sai lệch pixel ở `0..217`), nâng cấp Tooltip & Khung chi tiết Túi đồ hiển thị **Nguyên tố gốc**, **Phân nhánh Cung/Nỏ + Băng đạn** và **Cấp yêu cầu (`LV.X`)**, đồng bộ `EDGE_ITEM_CATALOG` (`220` item), `map-drops.{json,csv}` (`1525` dòng, `0` gap) và `wiki-catalog.json`.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/elementalArsenal.ts",
+        "src/data/types.ts",
+        "src/data/sets.ts",
+        "src/data/rangerItems.ts",
+        "src/data/equipments.ts",
+        "src/data/expansionWeapons.ts",
+        "src/data/lootTables.ts",
+        "src/data/items.ts",
+        "src/data/recipes.ts",
+        "src/data/gacha.ts",
+        "src/systems/ItemEffectSystem.ts",
+        "src/systems/combat.ts",
+        "src/ui/ItemReviewTooltip.ts",
+        "src/ui/InventoryModal.ts",
+        "scripts/production/generate_elemental_arsenal_icons.mjs",
+        "src/assets/codixel-icons.png",
+        "src/assets/codixel-icons.json",
+        "supabase/functions/pixtel-api/itemCatalog.ts",
+        "public/data/map-drops.json",
+        "public/data/map-drops.csv",
+        "public/data/wiki-catalog.json",
+        "public/data/wiki-changelog.json",
+        "tests/elementalArsenalTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/data/elementalArsenal.ts`, `src/data/types.ts`, `src/data/sets.ts`, `src/data/rangerItems.ts`, `src/data/equipments.ts`, `src/data/expansionWeapons.ts`, `src/data/lootTables.ts`, `src/data/items.ts`, `src/data/recipes.ts`, `src/data/gacha.ts`, `src/systems/ItemEffectSystem.ts`, `src/systems/combat.ts`, `src/ui/ItemReviewTooltip.ts`, `src/ui/InventoryModal.ts`, `scripts/production/generate_elemental_arsenal_icons.mjs`, `src/assets/codixel-icons.png`, `src/assets/codixel-icons.json`, `supabase/functions/pixtel-api/itemCatalog.ts`, `public/data/map-drops.json`, `public/data/map-drops.csv`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `tests/elementalArsenalTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run export:map-drops`, `npm run build:wiki`, `npm run typecheck`, `npm test` (`137/137` suites PASS gồm Suite 49 Elemental Arsenal), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict` và `git -c core.whitespace=cr-at-eol diff --check`.",
+      "handoff": "Không có breaking change; giữ nguyên bất biến số lượng `EXOTIC_ITEMS` (`16`), `SEASONAL_ITEMS` (`8`), `EXPANSION_WEAPONS` (`16`), `CORE_16_ITEMS` (`16`), không đụng module Giao Dịch / Bang Hội / Sự Kiện / Điểm Danh / Gift Code của Khoa, và không thêm lại slot `boots` (`4` ô trang bị chuẩn `weapon`, `helmet`, `armor`, `accessory`).",
+      "nextSteps": "Có thể bổ sung thêm Thử Thách Săn Boss Nguyên Tố hoặc bản vẽ nâng cấp tiến hóa Cung/Nỏ T4 -> T5 tại Bí Cảnh Đền Thờ Vô Sắc (`dungeon_sanctum`)."
     },
     {
       "id": "2026-12-07-sua-dong-bo-multiplayer-lien-trinh-duyet-tho",

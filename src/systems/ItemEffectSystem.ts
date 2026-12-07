@@ -28,6 +28,8 @@ export class ItemEffectSystem {
   lastPlayerY = 0;
   regenTick = 0;
   forgeAuraTick = 0;
+  permafrostTick = 0;
+  tempestAuraTick = 0;
 
   shieldHp = 0;
   shieldMaxHp = 0;
@@ -45,6 +47,8 @@ export class ItemEffectSystem {
     this.lastPlayerY = 0;
     this.regenTick = 0;
     this.forgeAuraTick = 0;
+    this.permafrostTick = 0;
+    this.tempestAuraTick = 0;
     this.shieldHp = 0;
     this.shieldMaxHp = 0;
     this.shieldTimer = 0;
@@ -191,6 +195,46 @@ export class ItemEffectSystem {
       }
     }
 
+    // Set Hải Triều Phong Lôi 3/3 aura: zaps nearest enemy within 76px & restores stamina every 1.4s
+    if (auraSet?.def.id === "set_tempest_tide") {
+      this.tempestAuraTick += dt;
+      if (this.tempestAuraTick >= 1.4) {
+        this.tempestAuraTick = 0;
+        player.stamina = Math.min(player.maxStamina, player.stamina + 4);
+        if (dealPassiveDamage) {
+          const near = spawner.enemies
+            .filter((en) => en.hp > 0 && Math.hypot(en.x - player.x, en.y - player.y) <= 76 + en.radius)
+            .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+          if (near) {
+            vfx.spawnPooled("zap-hit", { x: near.x, y: near.y - 6, scale: 0.78 });
+            dealPassiveDamage(near, Math.max(4, Math.round(player.atk * 0.35)), false, "zap-hit", "volt", 0, 0, 0.4);
+          }
+        }
+      }
+    }
+
+    // Vương Miện Băng Vĩnh Cửu (permafrost_aura) + Set Cực Hàn Chân Không 3/3: làm chậm & sát thương Băng/Hư Không mỗi 1.2s
+    if ((passives.has("permafrost_aura") || auraSet?.def.id === "set_frost_void") && dealPassiveDamage) {
+      this.permafrostTick += dt;
+      if (this.permafrostTick >= 1.2) {
+        this.permafrostTick = 0;
+        const rad = auraSet?.def.id === "set_frost_void" ? 66 : 54;
+        const mult = (passives.has("permafrost_aura") ? 0.3 : 0) + (auraSet?.def.id === "set_frost_void" ? 0.22 : 0);
+        const elem: ElementType = auraSet?.def.id === "set_frost_void" && !passives.has("permafrost_aura") ? "void" : "ice";
+        let hitAny = false;
+        for (const en of [...spawner.enemies]) {
+          if (en.hp > 0 && Math.hypot(en.x - player.x, en.y - player.y) <= rad + en.radius) {
+            en.slowTime = Math.max(en.slowTime, 2.2);
+            dealPassiveDamage(en, Math.max(3, Math.round(player.atk * mult)), false, "ice-shatter", elem, 0, 0, 0.35);
+            hitAny = true;
+          }
+        }
+        if (hitAny) {
+          vfx.spawnPooled("ice-nova", { x: player.x, y: player.y, scale: 0.75 });
+        }
+      }
+    }
+
     // Tick Bleed DOT stacks on enemies (4% ATK/s per stack, up to 3 stacks, 3s)
     if (dealPassiveDamage) {
       for (const en of [...spawner.enemies]) {
@@ -290,6 +334,173 @@ export class ItemEffectSystem {
       }
     }
 
+    // Loạt Gió Xoáy (gale_volley): Đòn thứ 3 phóng lưỡi gió cắt 2 mục tiêu lân cận (55% DMG, hệ Phong) & +15% tốc chạy 2s
+    if (passives.has("gale_volley") && opts?.dealPassiveDamage) {
+      this.hitCounters.gale_volley = (this.hitCounters.gale_volley ?? 0) + 1;
+      if (this.hitCounters.gale_volley % 3 === 0) {
+        player.speedBuffTime = Math.max(player.speedBuffTime, 2.0);
+        player.speedBuffPct = Math.max(player.speedBuffPct, 0.15);
+        const galeTargets = spawner.enemies
+          .filter((en) => en.hp > 0 && Math.hypot(en.x - target.x, en.y - target.y) <= 96 + en.radius)
+          .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))
+          .slice(0, 2);
+        const galeDmg = Math.max(3, Math.round(damageDealt * 0.55));
+        vfx.spawnPooled("ranger-volley", { x: target.x, y: target.y - 6, scale: 0.85 });
+        for (const gt of galeTargets) {
+          opts.dealPassiveDamage(gt, galeDmg, false, "ranger-shot", "wind", 0, 0, 0.55);
+        }
+        vfx.spawnDamageText(target.x, target.y - 16, "🌪 GALE!", { color: "#5ef2c8" });
+      }
+    }
+
+    // Nọc Độc Ăn Mòn (venom_corrosion): Đòn thứ 2 tiêm độc Mộc 3.5s + ăn mòn giáp (vulnTime 2.5s) + 35% ATK
+    if (passives.has("venom_corrosion") && this.getCooldown("venom_corrosion") <= 0) {
+      this.hitCounters.venom_corrosion = (this.hitCounters.venom_corrosion ?? 0) + 1;
+      if (this.hitCounters.venom_corrosion % 2 === 0) {
+        this.cooldowns.venom_corrosion = 1.2;
+        target.poisonTime = Math.max(target.poisonTime, 3.5);
+        target.vulnTime = Math.max(target.vulnTime, 2.5);
+        vfx.spawnPooled("acid-splash", { x: target.x, y: target.y - 4, scale: 0.85 });
+        vfx.spawnDamageText(target.x, target.y - 16, "☣ CORRODE!", { color: "#4ade80" });
+        if (opts?.dealPassiveDamage) {
+          opts.dealPassiveDamage(target, Math.max(3, Math.round(player.atk * 0.35)), false, "hit-poison", "nature", 0, 0, 0.45);
+        }
+      }
+    }
+
+    // Mắt Ưng Khóa Tâm (hawkeye_focus): Đòn thứ 3 kích hoạt +14% ATK, +12% Crit 3s (& nạp tên Quickstep cho Xạ Thủ)
+    if (passives.has("hawkeye_focus") && this.getCooldown("hawkeye_focus") <= 0) {
+      this.hitCounters.hawkeye_focus = (this.hitCounters.hawkeye_focus ?? 0) + 1;
+      if (this.hitCounters.hawkeye_focus % 3 === 0) {
+        this.cooldowns.hawkeye_focus = 3.2;
+        player.atkBuffTime = Math.max(player.atkBuffTime, 3.0);
+        player.atkBuffPct = Math.max(player.atkBuffPct, 0.14);
+        player.atkBuffCrit = Math.max(player.atkBuffCrit, 12);
+        if (player.classId === "chroma_ranger") {
+          player.quickstepBuffTime = Math.max(player.quickstepBuffTime ?? 0, 1.8);
+        }
+        vfx.spawnPooled("crit-gold", { x: player.x, y: player.y - 12, scale: 0.8 });
+        vfx.spawnDamageText(player.x, player.y - 20, "🎯 MẮT ƯNG (+12% CRIT)", { color: "#5ef2ff" });
+      }
+    }
+
+    // Dung Nham Bộc Phá (magma_detonation): Đòn thứ 3 kích nổ dung nham 52px gây 85% ATK Hỏa + Thiêu đốt 3s
+    if (passives.has("magma_detonation") && this.getCooldown("magma_detonation") <= 0 && opts?.dealPassiveDamage) {
+      this.hitCounters.magma_detonation = (this.hitCounters.magma_detonation ?? 0) + 1;
+      if (this.hitCounters.magma_detonation % 3 === 0) {
+        this.cooldowns.magma_detonation = 1.8;
+        const mx = target.x;
+        const my = target.y;
+        const magmaDmg = Math.max(6, Math.round(player.atk * 0.85));
+        vfx.spawnPooled("explode-fire", { x: mx, y: my, scale: 0.95 });
+        vfx.spawnDamageText(mx, my - 18, "🔥 MAGMA!", { color: "#ff7b54", crit: true });
+        for (const en of [...spawner.enemies]) {
+          if (en.hp > 0 && Math.hypot(en.x - mx, en.y - my) <= 52 + en.radius) {
+            en.burnTime = Math.max(en.burnTime, 3.0);
+            opts.dealPassiveDamage(en, magmaDmg, false, "hit-fire", "fire", 0, 0, 0.85);
+          }
+        }
+      }
+    }
+
+    // Hố Đen Co Rút (void_implosion): Đòn thứ 3 hút quái bán kính 68px về tâm, gây 90% ATK Hư Không + Nhiễu loạn 2.5s
+    if (passives.has("void_implosion") && this.getCooldown("void_implosion") <= 0 && opts?.dealPassiveDamage) {
+      this.hitCounters.void_implosion = (this.hitCounters.void_implosion ?? 0) + 1;
+      if (this.hitCounters.void_implosion % 3 === 0) {
+        this.cooldowns.void_implosion = 2.2;
+        const vx = target.x;
+        const vy = target.y;
+        const voidDmg = Math.max(7, Math.round(player.atk * 0.9));
+        vfx.spawnPooled("explode-void", { x: vx, y: vy, scale: 1.0 });
+        vfx.spawnDamageText(vx, vy - 18, "✦ HƯ KHÔNG HÚT!", { color: "#c084fc", crit: true });
+        for (const en of [...spawner.enemies]) {
+          if (en.hp <= 0) continue;
+          const dx = vx - en.x;
+          const dy = vy - en.y;
+          const d = Math.hypot(dx, dy);
+          if (d <= 68 + en.radius) {
+            if (d > 6 && !en.isBoss) {
+              ctx.world.moveWithCollision(en, (dx / d) * Math.min(16, d * 0.45), (dy / d) * Math.min(16, d * 0.45), en.radius * 0.7);
+            }
+            en.disruptTime = Math.max(en.disruptTime, 2.5);
+            opts.dealPassiveDamage(en, voidDmg, false, "explode-void", "void", 0, 0, 1.0);
+          }
+        }
+      }
+    }
+
+    // Quang Phổ Phân Tách (prism_split_shot): Đòn thứ 3 tán sắc 3 tia Lăng Kính tới quái trong 150px (65% DMG)
+    if (passives.has("prism_split_shot") && opts?.dealPassiveDamage) {
+      this.hitCounters.prism_split_shot = (this.hitCounters.prism_split_shot ?? 0) + 1;
+      if (this.hitCounters.prism_split_shot % 3 === 0) {
+        const prismTargets = spawner.enemies
+          .filter((en) => en.hp > 0 && Math.hypot(en.x - target.x, en.y - target.y) <= 150)
+          .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))
+          .slice(0, 3);
+        const splitDmg = Math.max(6, Math.round(damageDealt * 0.65));
+        vfx.spawnPooled("ranger-prism", { x: target.x, y: target.y - 6, scale: 1.0 });
+        for (const pt of prismTargets) {
+          opts.dealPassiveDamage(pt, splitDmg, true, "crit-gold", "prism", 0, 0, 1.1);
+        }
+        vfx.spawnDamageText(target.x, target.y - 18, "❖ PRISM SPLIT!", { color: "#ff88f2", crit: true });
+      }
+    }
+
+    // Hư Không Hộ Kích (void_aegis_strike): Đòn thứ 4 nổ xung Hư Không 70% ATK & tạo Khiên 8% MaxHP (tối đa 22% MaxHP)
+    if (passives.has("void_aegis_strike")) {
+      this.hitCounters.void_aegis_strike = (this.hitCounters.void_aegis_strike ?? 0) + 1;
+      if (this.hitCounters.void_aegis_strike % 4 === 0) {
+        const shieldGain = Math.max(6, Math.round(player.maxHp * 0.08));
+        this.addShield(shieldGain, 7.0, Math.max(shieldGain, Math.round(player.maxHp * 0.22)));
+        player.shieldHp = this.shieldHp;
+        player.shieldMaxHp = this.shieldMaxHp;
+        vfx.spawnPooled("portal-void", { x: target.x, y: target.y - 4, scale: 0.88 });
+        vfx.spawnDamageText(player.x, player.y - 18, `🛡 +${shieldGain} VOID AEGIS`, { color: "#a855f7" });
+        if (opts?.dealPassiveDamage) {
+          const vDmg = Math.max(5, Math.round(player.atk * 0.7));
+          for (const en of [...spawner.enemies]) {
+            if (en.hp > 0 && Math.hypot(en.x - target.x, en.y - target.y) <= 54 + en.radius) {
+              opts.dealPassiveDamage(en, vDmg, false, "explode-void", "void", 0, 0, 0.9);
+            }
+          }
+        }
+      }
+    }
+
+    // Phá Băng Đột Kích (shatter_ambush): Đánh mục tiêu đang Băng/Chậm/Choáng/Trói gây nổ Băng 80% ATK (CD 2.0s)
+    if (
+      passives.has("shatter_ambush") &&
+      this.getCooldown("shatter_ambush") <= 0 &&
+      opts?.dealPassiveDamage &&
+      (target.slowTime > 0 || target.stunTime > 0 || target.rootTime > 0 || target.element === "ice")
+    ) {
+      this.cooldowns.shatter_ambush = 2.0;
+      const shDmg = Math.max(6, Math.round(player.atk * 0.8));
+      vfx.spawnPooled("ice-shatter", { x: target.x, y: target.y - 6, scale: 0.95 });
+      vfx.spawnDamageText(target.x, target.y - 18, "❄ SHATTER!", { color: "#67e8f9", crit: true });
+      opts.dealPassiveDamage(target, shDmg, true, "ice-shatter", "ice", 0, 0, 1.3);
+    }
+
+    // Cộng Hưởng Đa Sắc (chromatic_resonance): Đòn thứ 4 bung xung Sắc Độ 80% (ATK+MAG), hồi +6 Thể lực & +15% ATK 3s
+    if (passives.has("chromatic_resonance")) {
+      this.hitCounters.chromatic_resonance = (this.hitCounters.chromatic_resonance ?? 0) + 1;
+      if (this.hitCounters.chromatic_resonance % 4 === 0) {
+        player.stamina = Math.min(player.maxStamina, player.stamina + 6);
+        player.atkBuffTime = Math.max(player.atkBuffTime, 3.0);
+        player.atkBuffPct = Math.max(player.atkBuffPct, 0.15);
+        vfx.spawnPooled("arcane-burst", { x: target.x, y: target.y - 6, scale: 0.95 });
+        vfx.spawnDamageText(target.x, target.y - 18, "✦ CHROMA PULSE!", { color: "#f472b6", crit: true });
+        if (opts?.dealPassiveDamage) {
+          const pulseDmg = Math.max(6, Math.round((player.atk + (player.mag ?? 0) * 0.6) * 0.8));
+          for (const en of [...spawner.enemies]) {
+            if (en.hp > 0 && Math.hypot(en.x - target.x, en.y - target.y) <= 60 + en.radius) {
+              opts.dealPassiveDamage(en, pulseDmg, false, "arcane-burst", "chroma", 0, 0, 0.95);
+            }
+          }
+        }
+      }
+    }
+
     if (isCrit) {
       this.onCrit(ctx, target, damageDealt, opts);
     }
@@ -327,6 +538,33 @@ export class ItemEffectSystem {
           opts.dealPassiveDamage(en, starDmg, true, "crit-gold", "prism", 0, 0, 1.4);
         }
       }
+    }
+
+    // Băng Tinh Vũ (frost_starfall): Chí mạng giáng sao băng 60px gây 125% ATK Băng + Chậm 3.5s (CD 4.5s)
+    if (passives.has("frost_starfall") && this.getCooldown("frost_starfall") <= 0 && opts?.dealPassiveDamage) {
+      this.cooldowns.frost_starfall = 4.5;
+      const fx = target.x;
+      const fy = target.y;
+      const frostDmg = Math.max(8, Math.round(player.atk * 1.25 + (player.mag ?? 0) * 0.4));
+      vfx.spawnPooled("ice-nova", { x: fx, y: fy, scale: 1.05 });
+      vfx.spawnDamageText(fx, fy - 22, "❄ BĂNG TINH VŨ!", { color: "#67e8f9", crit: true });
+      sfx.playExplosion();
+      for (const en of [...spawner.enemies]) {
+        if (en.hp > 0 && Math.hypot(en.x - fx, en.y - fy) <= 60 + en.radius) {
+          en.slowTime = Math.max(en.slowTime, 3.5);
+          en.normalAmpTime = Math.max(en.normalAmpTime, 3.0);
+          opts.dealPassiveDamage(en, frostDmg, true, "ice-shatter", "ice", 0, 0, 1.25);
+        }
+      }
+    }
+
+    // Xung Điện Hồi Kỹ (volt_cd_refund): Chí mạng giảm 0.75s hồi kỹ năng [E] & nạp +4 Overdrive [Q] (CD 1.5s)
+    if (passives.has("volt_cd_refund") && this.getCooldown("volt_cd_refund") <= 0) {
+      this.cooldowns.volt_cd_refund = 1.5;
+      player.skillCd = Math.max(0, player.skillCd - 0.75);
+      player.overdrive = Math.min(100, player.overdrive + 4);
+      vfx.spawnPooled("zap-hit", { x: target.x, y: target.y - 6, scale: 0.75 });
+      vfx.spawnDamageText(player.x, player.y - 18, "⚡ -0.75s [E]", { color: "#38bdf8" });
     }
   }
 
@@ -464,6 +702,25 @@ export class ItemEffectSystem {
         }
       }
     }
+
+    // Phản Phóng Hồ Quang (static_retaliation): Trúng đòn phóng xung Lôi 72px gây 80% ATK, choáng 0.8s & Lộ Điện 3s (CD 3.0s)
+    if (passives.has("static_retaliation") && this.getCooldown("static_retaliation") <= 0) {
+      this.cooldowns.static_retaliation = 3.0;
+      vfx.spawnPooled("emp-blast", { x: player.x, y: player.y, scale: 0.95 });
+      vfx.spawnDamageText(player.x, player.y - 18, "⚡ STATIC NOVA!", { color: "#38bdf8", crit: true });
+      sfx.playShoot(880);
+      for (const en of [...spawner.enemies]) {
+        if (en.hp <= 0) continue;
+        const d = Math.hypot(en.x - player.x, en.y - player.y);
+        if (d <= 72 + en.radius) {
+          en.stunTime = Math.max(en.stunTime, 0.8);
+          en.critVulnTime = Math.max(en.critVulnTime, 3.0);
+          if (dealPassiveDamage) {
+            dealPassiveDamage(en, Math.max(5, Math.round(player.atk * 0.8)), false, "zap-hit", "volt", 0, 0, 0.85);
+          }
+        }
+      }
+    }
   }
 
   /** Chiến Giáp Vệ Binh Bất Diệt: 1 lần/45s, chặn đòn tử vong giữ lại 1 HP và bất tử 2s. */
@@ -514,8 +771,37 @@ export class ItemEffectSystem {
     }
   }
 
-  onDash(_ctx: CombatContext) {
+  onDash(ctx: CombatContext, dealPassiveDamage?: PassiveDamageFn) {
     this.standStillTimer = 0;
+    const { player, inv, spawner, vfx } = ctx;
+    const passives = this.getEquippedPassiveIds(inv, player.classId);
+
+    // Bộ Hành Phong Vũ (gale_stride): Lướt [Space] nhận +28% Tốc Chạy 2.4s, hồi +10 Thể lực (& nạp Quickstep cho Xạ Thủ, CD 2.5s)
+    if (passives.has("gale_stride") && this.getCooldown("gale_stride") <= 0) {
+      this.cooldowns.gale_stride = 2.5;
+      player.speedBuffTime = Math.max(player.speedBuffTime, 2.4);
+      player.speedBuffPct = Math.max(player.speedBuffPct, 0.28);
+      player.stamina = Math.min(player.maxStamina, player.stamina + 10);
+      if (player.classId === "chroma_ranger") {
+        player.quickstepBuffTime = Math.max(player.quickstepBuffTime ?? 0, 1.6);
+      }
+      vfx.spawnDamageText(player.x, player.y - 16, "🌪 PHONG BỘ (+28% SPD)", { color: "#5ef2c8" });
+    }
+
+    // Xung Chấn Địa Tầng (tectonic_pulse): Lướt [Space] chấn động mặt đất 54px gây 75% ATK Địa Chấn + Choáng 0.85s (CD 3.0s)
+    if (passives.has("tectonic_pulse") && this.getCooldown("tectonic_pulse") <= 0) {
+      this.cooldowns.tectonic_pulse = 3.0;
+      vfx.spawnPooled("ground-slam", { x: player.x, y: player.y, scale: 0.92 });
+      vfx.spawnDamageText(player.x, player.y - 16, "⛰ ĐỊA CHẤN!", { color: "#fb923c" });
+      for (const en of [...spawner.enemies]) {
+        if (en.hp > 0 && Math.hypot(en.x - player.x, en.y - player.y) <= 54 + en.radius) {
+          en.stunTime = Math.max(en.stunTime, 0.85);
+          if (dealPassiveDamage) {
+            dealPassiveDamage(en, Math.max(4, Math.round(player.atk * 0.75)), false, "ground-slam", "quake", 0, 0, 0.95);
+          }
+        }
+      }
+    }
   }
 
   onUseConsumable(ctx: CombatContext, def: ItemDef): boolean {

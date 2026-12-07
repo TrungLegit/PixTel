@@ -43,6 +43,17 @@ const CAPE_LABELS: Record<string, string> = {
   cape_t5: "Cánh Quang Phổ",
 };
 
+const RANGER_SUBTYPE_LABELS: Record<string, string> = {
+  shortbow: "Đoản Cung (Tốc Bắn Cao)",
+  recurve_bow: "Cung Phản Khúc (Bắn Đôi N3)",
+  longbow: "Trường Cung (Tầm Xa · Xuyên Đích)",
+  elemental_bow: "Cung Nguyên Tố (Khuếch Đại Phản Ứng)",
+  light_crossbow: "Nỏ Nhẹ (Nạp Nhanh · Cơ Động)",
+  repeating_crossbow: "Liên Nỏ (Xả Tên Đôi Liên Hoàn)",
+  heavy_crossbow: "Trọng Nỏ (Xuyên Giáp · Phá Khiên)",
+  precision_crossbow: "Nỏ Bắn Tỉa (Chí Mạng Điểm Yếu)",
+};
+
 /** High-contrast ink colors for item names inside the dark walnut plaque */
 const PLAQUE_NAME_COLORS: Record<string, string> = {
   common: "#f0ede4",
@@ -450,9 +461,19 @@ export class ItemReviewTooltip {
       }
 
       let infuseNote = "";
+      if (def.rangerSpec) {
+        const subLbl = RANGER_SUBTYPE_LABELS[def.rangerSpec.subtype] ?? def.rangerSpec.subtype;
+        const magLbl = def.rangerSpec.magazineSize ? ` · Băng ${def.rangerSpec.magazineSize} phát [R]` : "";
+        infuseNote += `<div class="review-doll-note" style="border-left-color:#38e89e;color:#d1fae5">🏹 Phân nhánh: <b>${subLbl}</b>${magLbl}</div>`;
+      }
+      const innateEl = def.innateElement ?? def.rangerSpec?.element;
+      if (innateEl && ELEMENT_META[innateEl]) {
+        const iem = ELEMENT_META[innateEl];
+        infuseNote += `<div class="review-doll-note" style="border-left-color:${iem.color};color:${iem.color}">◈ Nguyên tố gốc: <b>Hệ ${iem.name}</b> (Kích phản ứng ngay từ +0)</div>`;
+      }
       if (inst.enhanceLevel >= 5 && inst.infusedElement) {
         const em = ELEMENT_META[inst.infusedElement];
-        infuseNote = `<div class="review-doll-note" style="border-left-color:${em.color}">★ Khảm Sắc Tố [+5]: <b>Hệ ${em.name}</b> (${em.infuseBonusDesc ?? "+8% ELEM"})</div>`;
+        infuseNote += `<div class="review-doll-note" style="border-left-color:${em.color}">★ Khảm Sắc Tố [+5]: <b>Hệ ${em.name}</b> (${em.infuseBonusDesc ?? "+8% ELEM"})</div>`;
       }
       if (inst.enhanceLevel >= 10 && def.slot === "weapon") {
         infuseNote += `<div class="review-doll-note" style="border-left-color:#ff88f2">★ Thức Tỉnh [+10]: <b>Khúc Xạ Lăng Kính (Prism)</b></div>`;
@@ -576,6 +597,9 @@ export class ItemReviewTooltip {
 
     const enhBadge =
       inst.enhanceLevel > 0 ? ` <span class="review-enh-badge">+${inst.enhanceLevel}</span>` : "";
+    const reqLv = Math.max(1, inst.requiredLevel ?? def.requiredLevel ?? 1);
+    const lvLocked = def.category === "equipment" && this.game.player.level < reqLv;
+    const reqLvSuffix = reqLv > 1 ? ` · ${lvLocked ? `🔒 LV.${reqLv}` : `LV.${reqLv}`}` : "";
 
     this.root.innerHTML = `
       <div class="review-head-plaque">
@@ -594,7 +618,7 @@ export class ItemReviewTooltip {
           </div>
           ${
             def.category === "equipment"
-              ? `<div class="review-class-line ${classMismatch ? "mismatch" : ""}">Yêu cầu: ${classReqName}</div>`
+              ? `<div class="review-class-line ${classMismatch || lvLocked ? "mismatch" : ""}">Yêu cầu: ${classReqName}${reqLvSuffix}</div>`
               : ""
           }
         </div>

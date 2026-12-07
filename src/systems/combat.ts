@@ -533,13 +533,16 @@ export class CombatSystem {
     return true;
   }
 
-  /** Resolves bonus element from Totem Surge, Coating [4], +10 Prism Awakening, +5 8-Element Infusion, or Archetype Passives. */
+  /** Resolves bonus element from Totem Surge, Coating [4], +10 Prism Awakening, +5 8-Element Infusion, Innate Weapon Element, or Archetype Passives. */
   private _resolveWeaponElement(
     ctx: CombatContext,
-    isHeavyOrFinisher: boolean
+    isHeavyOrFinisher: boolean,
+    comboStep?: number
   ): ElementType | undefined {
     const { player, inv } = ctx;
     const wpn = inv.getValidEquippedWeapon(player.classId);
+    const wpnDef = wpn ? ITEMS[wpn.defId] : undefined;
+    const infused = wpn && wpn.enhanceLevel >= 5 ? wpn.infusedElement : undefined;
     if (player.totemSurgeTimer > 0 && player.totemSurgeElement) {
       return player.totemSurgeElement;
     }
@@ -553,14 +556,20 @@ export class CombatSystem {
       return next;
     }
     if (player.chromaCounterTimer > 0) {
-      if (wpn && wpn.enhanceLevel >= 5 && wpn.infusedElement) return wpn.infusedElement;
+      if (infused) return infused;
+      if (wpnDef?.innateElement) return wpnDef.innateElement;
       return "volt";
     }
     if (isHeavyOrFinisher) {
-      if (wpn && wpn.enhanceLevel >= 5 && wpn.infusedElement) return wpn.infusedElement;
+      if (infused) return infused;
+      if (wpnDef?.innateElement) return wpnDef.innateElement;
       if (player.hasVoidSiphon) return "void";
       if (player.hasQuakeImpact) return "quake";
       if (player.hasChromaBlessing) return "chroma";
+    }
+    if (comboStep === 1 && player.classId !== "chroma_ranger") {
+      if (infused) return infused;
+      if (wpnDef?.innateElement) return wpnDef.innateElement;
     }
     return undefined;
   }
@@ -671,7 +680,7 @@ export class CombatSystem {
     }
 
     const isFinisher = step === 2;
-    const bonusElem = this._resolveWeaponElement(ctx, isFinisher);
+    const bonusElem = this._resolveWeaponElement(ctx, isFinisher, step);
     const ang = player.aimAngle;
 
     // Exotic Mũ Lôi Đế: N3 finisher chains lightning to 3 targets!
@@ -1040,7 +1049,7 @@ export class CombatSystem {
       const maxLife = Math.max(0.32, (spec.range * rangeMult) / Math.max(80, projSpeed));
 
       const elem: ElementType | undefined =
-        spec.element ?? bonusElem ?? (huntActive ? "prism" : undefined);
+        bonusElem ?? spec.element ?? wpnDef?.innateElement ?? (huntActive ? "prism" : undefined);
       const dmgMult =
         spec.damageMult *
         projDmgMult *
@@ -3312,7 +3321,9 @@ export class CombatSystem {
     if (player.attackAnimTime <= 0) {
       this._syncFacingFromAngle(player, ang);
     }
-    this._fx(ctx).onDash(ctx);
+    this._fx(ctx).onDash(ctx, (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.6) => {
+      this.damageEnemy(ctx, tgt, pdmg, c, preset, el, kx, ky, pm, true);
+    });
     player.dashing = 0.16;
     player.invuln = Math.max(player.invuln, 0.28);
     player.perfectDashWindow = 0.14; // First ~8.5 frames = Chroma Dodge window!

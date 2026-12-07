@@ -521,6 +521,50 @@ export const FORGE_RECIPES: RecipeDef[] = [
 
   // === CHẾ TẠO CUNG, NỎ & GIÁP XẠ THỦ TINH LINH ===
   {
+    id: "rec_emerald_recurve",
+    resultDefId: "wpn_emerald_recurve",
+    goldCost: 80,
+    materials: [
+      { defId: "mat_glitch_core", qty: 3 },
+      { defId: "mat_iron_ore", qty: 3 },
+    ],
+    desc: "Chế tạo Cung Phản Khúc Lục Bảo (T2 · Hệ Mộc) cho Xạ Thủ Tinh Linh.",
+  },
+  {
+    id: "rec_scout_light_crossbow",
+    resultDefId: "wpn_scout_light_crossbow",
+    goldCost: 85,
+    materials: [
+      { defId: "mat_glitch_core", qty: 3 },
+      { defId: "mat_iron_ore", qty: 4 },
+    ],
+    desc: "Chế tạo Nỏ Nhẹ Trinh Sát (T2 · Hệ Phong) băng 4 phát nạp nhanh.",
+  },
+  {
+    id: "rec_ars_verdant_thornbow",
+    resultDefId: "ars_wpn_verdant_thornbow",
+    goldCost: 90,
+    materials: [
+      { defId: "mat_ancient_sap", qty: 2 },
+      { defId: "mat_iron_ore", qty: 3 },
+      { defId: "mat_pigment_green", qty: 1 },
+    ],
+    requiredLevel: 4,
+    desc: "Rèn Đoản Cung Gai Lục Diệp (T2 · Lv.4 · Hệ Mộc) gây Chảy Máu chí mạng.",
+  },
+  {
+    id: "rec_ars_tidal_bolter",
+    resultDefId: "ars_wpn_tidal_bolter",
+    goldCost: 95,
+    materials: [
+      { defId: "mat_glitch_core", qty: 4 },
+      { defId: "mat_iron_ore", qty: 3 },
+      { defId: "mat_pigment_wind", qty: 1 },
+    ],
+    requiredLevel: 6,
+    desc: "Rèn Nỏ Nhẹ Hải Phong (T2 · Lv.6 · Hệ Phong) kích Loạt Gió Xoáy.",
+  },
+  {
     id: "rec_ranger_hood",
     resultDefId: "hlm_ranger_hood",
     goldCost: 75,
@@ -549,7 +593,7 @@ export const FORGE_RECIPES: RecipeDef[] = [
       { defId: "mat_iron_ore", qty: 4 },
       { defId: "mat_prism_shard", qty: 3 },
     ],
-    desc: "Chế tạo Trường Cung Băng Thạch (T3) tầm xa xuyên mục tiêu.",
+    desc: "Chế tạo Trường Cung Băng Thạch (T3 · Hệ Băng) tầm xa xuyên mục tiêu.",
   },
   {
     id: "rec_volt_repeating_crossbow",
@@ -560,7 +604,66 @@ export const FORGE_RECIPES: RecipeDef[] = [
       { defId: "mat_glitch_core", qty: 4 },
       { defId: "mat_prism_shard", qty: 3 },
     ],
-    desc: "Chế tạo Liên Nỏ Lôi Mạch (T3) băng 6 phát tốc độ cao.",
+    desc: "Chế tạo Liên Nỏ Lôi Mạch (T3 · Hệ Lôi) băng 6 phát tốc độ cao.",
+  },
+  {
+    id: "rec_ars_stormfeather_bow",
+    resultDefId: "ars_wpn_stormfeather_bow",
+    goldCost: 145,
+    materials: [
+      { defId: "mat_quartz_shard", qty: 4 },
+      { defId: "mat_prism_shard", qty: 3 },
+      { defId: "mat_pigment_gold", qty: 1 },
+    ],
+    requiredLevel: 10,
+    desc: "Rèn Cung Phản Khúc Lôi Vũ (T3 · Lv.10 · Hệ Lôi) phóng Hồ Quang Nảy Sét.",
+  },
+  {
+    id: "rec_ars_venom_repeater",
+    resultDefId: "ars_wpn_venom_repeater",
+    goldCost: 155,
+    materials: [
+      { defId: "mat_quartz_shard", qty: 4 },
+      { defId: "mat_ancient_sap", qty: 3 },
+      { defId: "mat_pigment_green", qty: 1 },
+    ],
+    requiredLevel: 12,
+    desc: "Rèn Liên Nỏ Độc Mãng Đầm Lầy (T3 · Lv.12 · Hệ Mộc) tiêm Nọc Độc Ăn Mòn.",
+  },
+  {
+    id: "rec_ars_crystal_hawkeye",
+    resultDefId: "ars_hlm_crystal_hawkeye",
+    goldCost: 130,
+    materials: [
+      { defId: "mat_quartz_shard", qty: 4 },
+      { defId: "mat_prism_shard", qty: 2 },
+      { defId: "mat_pigment_cyan", qty: 1 },
+    ],
+    requiredLevel: 10,
+    desc: "Chế tác Mũ Lăng Kính Ưng Nhãn (T3 · Lv.10 · Xạ Thủ) mở nội tại Mắt Ưng Khóa Tâm.",
+  },
+  {
+    id: "rec_ars_windrunner_jerkin",
+    resultDefId: "ars_arm_windrunner_jerkin",
+    goldCost: 135,
+    materials: [
+      { defId: "mat_quartz_shard", qty: 4 },
+      { defId: "mat_prism_shard", qty: 3 },
+      { defId: "mat_pigment_wind", qty: 1 },
+    ],
+    requiredLevel: 10,
+    desc: "Chế tác Giáp Nhẹ Phong Hành Giả (T3 · Lv.10 · Xạ Thủ) mở Bộ Hành Phong Vũ.",
+  },
+  {
+    id: "rec_quiver_feather",
+    resultDefId: "chp_quiver_feather",
+    goldCost: 130,
+    materials: [
+      { defId: "mat_quartz_shard", qty: 3 },
+      { defId: "mat_prism_shard", qty: 3 },
+      { defId: "mat_pigment_wind", qty: 1 },
+    ],
+    desc: "Chế tác Nhẫn Lông Vũ Sắc Độ (T3 · Xạ Thủ) tăng tốc tên & tốc đánh.",
   },
   {
     id: "rec_blaze_elem_bow",
@@ -571,7 +674,7 @@ export const FORGE_RECIPES: RecipeDef[] = [
       { defId: "mat_quartz_shard", qty: 4 },
       { defId: "mat_prism_shard", qty: 5 },
     ],
-    desc: "Rèn Cung Nguyên Tố Hỏa Phách (T4) bùng nổ phản ứng 9 hệ.",
+    desc: "Rèn Cung Nguyên Tố Hỏa Phách (T4 · Hệ Hỏa) bùng nổ phản ứng 9 hệ.",
   },
   {
     id: "rec_amber_heavy_crossbow",
@@ -582,7 +685,53 @@ export const FORGE_RECIPES: RecipeDef[] = [
       { defId: "mat_iron_ore", qty: 8 },
       { defId: "mat_prism_shard", qty: 5 },
     ],
-    desc: "Đúc Trọng Nỏ Hổ Phách Phá Giáp (T4) xuyên 32% giáp & phá Giáp Trắng.",
+    desc: "Đúc Trọng Nỏ Hổ Phách Phá Giáp (T4 · Hệ Địa Chấn) xuyên 32% giáp & phá Giáp Trắng.",
+  },
+  {
+    id: "rec_ars_magma_siegebow",
+    resultDefId: "ars_wpn_magma_siegebow",
+    goldCost: 265,
+    materials: [
+      { defId: "mat_amber_gem", qty: 5 },
+      { defId: "mat_eclipse_coal", qty: 3 },
+      { defId: "mat_pigment_red", qty: 1 },
+    ],
+    requiredLevel: 16,
+    desc: "Đúc Đại Cung Hỏa Pháo Dung Nham (T4 · Lv.16 · Hệ Hỏa) xuyên 2 mục tiêu & nổ dung nham.",
+  },
+  {
+    id: "rec_ars_void_arbalest",
+    resultDefId: "ars_wpn_void_arbalest",
+    goldCost: 275,
+    materials: [
+      { defId: "mat_amber_gem", qty: 5 },
+      { defId: "mat_void_prism", qty: 2 },
+      { defId: "mat_pigment_void", qty: 1 },
+    ],
+    requiredLevel: 18,
+    desc: "Đúc Trọng Nỏ Hắc Không Phá Giới (T4 · Lv.18 · Hệ Hư Không) hút gom quái vào giếng trọng lực.",
+  },
+  {
+    id: "rec_deadeye_monocle",
+    resultDefId: "hlm_deadeye_monocle",
+    goldCost: 230,
+    materials: [
+      { defId: "mat_amber_gem", qty: 4 },
+      { defId: "mat_quartz_shard", qty: 4 },
+      { defId: "mat_prism_shard", qty: 4 },
+    ],
+    desc: "Chế tác Kính Nhắm Bách Phát Tinh Thể (T4 · Xạ Thủ) nâng mạnh Crit & Crit DMG.",
+  },
+  {
+    id: "rec_galeforce_brigandine",
+    resultDefId: "arm_galeforce_brigandine",
+    goldCost: 245,
+    materials: [
+      { defId: "mat_amber_gem", qty: 5 },
+      { defId: "mat_iron_ore", qty: 6 },
+      { defId: "mat_prism_shard", qty: 5 },
+    ],
+    desc: "Rèn Giáp Vảy Bão Tố Xạ Thủ (T4 · Xạ Thủ) tăng tốc đánh & xuyên giáp.",
   },
   {
     id: "rec_prism_wind_bow",
@@ -593,7 +742,7 @@ export const FORGE_RECIPES: RecipeDef[] = [
       { defId: "mat_amber_gem", qty: 6 },
       { defId: "mat_prism_shard", qty: 12 },
     ],
-    desc: "Chế tác Cung Phong Khúc Xạ Tối Thượng (T5 Huyền Thoại).",
+    desc: "Chế tác Cung Phong Khúc Xạ Tối Thượng (T5 Huyền Thoại · Hệ Prism).",
   },
   {
     id: "rec_deadeye_crossbow",
@@ -604,7 +753,95 @@ export const FORGE_RECIPES: RecipeDef[] = [
       { defId: "mat_amber_gem", qty: 6 },
       { defId: "mat_quartz_shard", qty: 8 },
     ],
-    desc: "Chế tác Thần Nỏ Tâm Điểm Nhật Thực (T5 Huyền Thoại).",
+    desc: "Chế tác Thần Nỏ Tâm Điểm Nhật Thực (T5 Huyền Thoại · Hệ Hư Không).",
+  },
+  {
+    id: "rec_ars_glacial_starbow",
+    resultDefId: "ars_wpn_glacial_starbow",
+    goldCost: 510,
+    materials: [
+      { defId: "mat_void_prism", qty: 4 },
+      { defId: "mat_crystal_heart", qty: 2 },
+      { defId: "mat_prism_shard", qty: 10 },
+      { defId: "mat_pigment_cyan", qty: 2 },
+    ],
+    requiredLevel: 22,
+    desc: "Chế tác Thần Cung Băng Tinh Cực Quang (T5 · Lv.22 · Hệ Băng) triệu hồi Băng Tinh Vũ.",
+  },
+
+  // === CHẾ TẠO KHO VŨ KHÍ & BỘ TRANG BỊ ĐA NGUYÊN TỐ (ELEMENTAL ARSENAL) ===
+  {
+    id: "rec_ars_knight_void_bastion",
+    resultDefId: "ars_wpn_knight_void_bastion",
+    goldCost: 265,
+    materials: [
+      { defId: "mat_amber_gem", qty: 5 },
+      { defId: "mat_void_prism", qty: 2 },
+      { defId: "mat_pigment_void", qty: 1 },
+    ],
+    requiredLevel: 16,
+    desc: "Rèn Trọng Kiếm Hư Không Phá Ngục (T4 · Lv.16 · Vệ Binh) tạo Khiên Chân Không khi giao chiến.",
+  },
+  {
+    id: "rec_ars_rogue_frost_stiletto",
+    resultDefId: "ars_wpn_rogue_frost_stiletto",
+    goldCost: 265,
+    materials: [
+      { defId: "mat_amber_gem", qty: 5 },
+      { defId: "mat_quartz_shard", qty: 5 },
+      { defId: "mat_pigment_cyan", qty: 1 },
+    ],
+    requiredLevel: 17,
+    desc: "Rèn Đoản Kiếm Băng Sát Tuyệt Không (T4 · Lv.17 · Sát Thủ) kích nổ Phá Băng Đột Kích.",
+  },
+  {
+    id: "rec_ars_permafrost_crown",
+    resultDefId: "ars_hlm_permafrost_crown",
+    goldCost: 240,
+    materials: [
+      { defId: "mat_amber_gem", qty: 4 },
+      { defId: "mat_quartz_shard", qty: 5 },
+      { defId: "mat_pigment_cyan", qty: 1 },
+    ],
+    requiredLevel: 15,
+    desc: "Đúc Vương Miện Băng Vĩnh Cửu (T4 · Lv.15 · Bộ Cực Hàn Chân Không 1/3).",
+  },
+  {
+    id: "rec_ars_abyssal_carapace",
+    resultDefId: "ars_arm_abyssal_carapace",
+    goldCost: 255,
+    materials: [
+      { defId: "mat_amber_gem", qty: 5 },
+      { defId: "mat_void_prism", qty: 2 },
+      { defId: "mat_pigment_void", qty: 1 },
+    ],
+    requiredLevel: 17,
+    desc: "Đúc Giáp Trụ Vực Thẳm Hư Không (T4 · Lv.17 · Bộ Cực Hàn Chân Không 2/3).",
+  },
+  {
+    id: "rec_ars_singularity_loop",
+    resultDefId: "ars_rng_singularity_loop",
+    goldCost: 460,
+    materials: [
+      { defId: "mat_void_prism", qty: 4 },
+      { defId: "mat_prism_shard", qty: 10 },
+      { defId: "mat_pigment_void", qty: 1 },
+      { defId: "mat_pigment_cyan", qty: 1 },
+    ],
+    requiredLevel: 21,
+    desc: "Chế tác Nhẫn Chân Không Kỳ Dị (T5 · Lv.21 · Bộ Cực Hàn Chân Không 3/3).",
+  },
+  {
+    id: "rec_ars_prismatic_resonator",
+    resultDefId: "ars_rng_prismatic_resonator",
+    goldCost: 250,
+    materials: [
+      { defId: "mat_amber_gem", qty: 4 },
+      { defId: "mat_prism_shard", qty: 6 },
+      { defId: "mat_pigment_chroma", qty: 1 },
+    ],
+    requiredLevel: 18,
+    desc: "Chế tác Nhẫn Cộng Hưởng Đa Sắc Iris (T4 · Lv.18 · Hệ Sắc Độ).",
   },
 
   // === CHẾ TẠO 4 CHÌA KHÓA RƯƠNG GACHA THEO MÙA (BIOME KEYS) ===
