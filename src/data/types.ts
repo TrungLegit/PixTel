@@ -397,6 +397,7 @@ export interface ItemDef {
   eventOnly?: boolean;
   tradable?: boolean;
   eventId?: string;
+  innateElement?: CanonicalElement;
   pigmentElement?: InfusableElement;
   sellPrice: number;
   buyPrice?: number;

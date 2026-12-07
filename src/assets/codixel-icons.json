@@ -1308,6 +1308,162 @@
       "y": 648,
       "w": 24,
       "h": 24
+    },
+    "ars_wpn_verdant_thornbow": {
+      "x": 48,
+      "y": 648,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_tidal_bolter": {
+      "x": 72,
+      "y": 648,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_stormfeather_bow": {
+      "x": 96,
+      "y": 648,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_venom_repeater": {
+      "x": 120,
+      "y": 648,
+      "w": 24,
+      "h": 24
+    },
+    "ars_hlm_crystal_hawkeye": {
+      "x": 144,
+      "y": 648,
+      "w": 24,
+      "h": 24
+    },
+    "ars_arm_windrunner_jerkin": {
+      "x": 168,
+      "y": 648,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_magma_siegebow": {
+      "x": 0,
+      "y": 672,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_void_arbalest": {
+      "x": 24,
+      "y": 672,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_glacial_starbow": {
+      "x": 48,
+      "y": 672,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_spectrum_ballista": {
+      "x": 72,
+      "y": 672,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_knight_stormblade": {
+      "x": 96,
+      "y": 672,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_knight_void_bastion": {
+      "x": 120,
+      "y": 672,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_mage_tidal_orb": {
+      "x": 144,
+      "y": 672,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_mage_quake_codex": {
+      "x": 168,
+      "y": 672,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_rogue_volt_fangs": {
+      "x": 0,
+      "y": 696,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_rogue_frost_stiletto": {
+      "x": 24,
+      "y": 696,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_tinker_nature_sprayer": {
+      "x": 48,
+      "y": 696,
+      "w": 24,
+      "h": 24
+    },
+    "ars_wpn_tinker_magma_mortar": {
+      "x": 72,
+      "y": 696,
+      "w": 24,
+      "h": 24
+    },
+    "ars_hlm_tidecaller_circlet": {
+      "x": 96,
+      "y": 696,
+      "w": 24,
+      "h": 24
+    },
+    "ars_arm_stormscale_coat": {
+      "x": 120,
+      "y": 696,
+      "w": 24,
+      "h": 24
+    },
+    "ars_rng_cyclone_band": {
+      "x": 144,
+      "y": 696,
+      "w": 24,
+      "h": 24
+    },
+    "ars_hlm_permafrost_crown": {
+      "x": 168,
+      "y": 696,
+      "w": 24,
+      "h": 24
+    },
+    "ars_arm_abyssal_carapace": {
+      "x": 0,
+      "y": 720,
+      "w": 24,
+      "h": 24
+    },
+    "ars_rng_singularity_loop": {
+      "x": 24,
+      "y": 720,
+      "w": 24,
+      "h": 24
+    },
+    "ars_rng_tectonic_sigil": {
+      "x": 48,
+      "y": 720,
+      "w": 24,
+      "h": 24
+    },
+    "ars_rng_prismatic_resonator": {
+      "x": 72,
+      "y": 720,
+      "w": 24,
+      "h": 24
     }
   }
 }
