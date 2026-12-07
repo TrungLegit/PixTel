@@ -165,6 +165,7 @@
 {"created": "2026-12-07T13:46:38.156711+00:00", "dst": "file:src/ui/hudPreGameRedesign.css", "note": "", "schema_version": 1, "src": "decision:20261207134638-v445-streamlined-pixelicon-forge", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:46:38.156711+00:00", "dst": "file:src/ui/pixelUiKit.ts", "note": "", "schema_version": 1, "src": "decision:20261207134638-v445-streamlined-pixelicon-forge", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:58:15.780725+00:00", "dst": "file:src/world/tutorialDojoMap.ts", "note": "", "schema_version": 1, "src": "decision:20261207135815-pixtel-v446-crisp", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T14:29:04.254651+00:00", "dst": "file:src/graphics/pixelfxHeroModels.ts", "note": "", "schema_version": 1, "src": "decision:20261207142904-pixtel-v448-hero", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -653,6 +654,7 @@
 {"created": "2026-12-05T08:13:32.630411+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-06T12:42:43.470630+00:00", "dst": "decision:20261206124241-pixtel-v440-character-profile", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-12-07T13:58:18.911835+00:00", "dst": "decision:20261207135815-pixtel-v446-crisp", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T14:29:08.319423+00:00", "dst": "decision:20261207142904-pixtel-v448-hero", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/audio/chiptuneSynth.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/classes.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/cutscenes.ts", "note": "", "schema_version": 1, "src": "file:src/game.ts", "type": "imports", "weight": 1.0}
@@ -725,6 +727,7 @@
 {"created": "2026-11-25T12:37:41.142143+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/enemyAtlas.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/world/entities.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/enemyAtlas.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T15:55:57.432952+00:00", "dst": "file:src/graphics/worldSprites.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/envInteractableModels.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T14:29:07.131790+00:00", "dst": "decision:20261207142904-pixtel-v448-hero", "note": "", "schema_version": 1, "src": "file:src/graphics/heroSprites.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/heroSprites.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/graphics/pixelCraft.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/heroSprites.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/graphics/pixelSprites.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/heroSprites.ts", "type": "imports", "weight": 1.0}
@@ -741,6 +744,7 @@
 {"created": "2026-12-07T13:58:16.369294+00:00", "dst": "decision:20261207135815-pixtel-v446-crisp", "note": "", "schema_version": 1, "src": "file:src/graphics/loginScene.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:55:58.255722+00:00", "dst": "file:src/graphics/skeletalRig.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/mobRigDefs.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-04T15:55:58.633200+00:00", "dst": "file:src/graphics/heroSprites.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/npcModels.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T14:29:06.576821+00:00", "dst": "decision:20261207142904-pixtel-v448-hero", "note": "", "schema_version": 1, "src": "file:src/graphics/paperDoll.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T11:04:57.293840+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/paperDoll.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/paperDoll.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T06:53:03.967052+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/paperDoll.ts", "type": "relates_to", "weight": 1.0}
@@ -751,6 +755,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/graphics/pixelfxHeroModels.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/paperDoll.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T15:55:59.049132+00:00", "dst": "file:src/graphics/worldSprites.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/pillarModels.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfxTypes.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelCraft.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-07T14:29:07.718763+00:00", "dst": "decision:20261207142904-pixtel-v448-hero", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelSprites.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T09:24:44.553499+00:00", "dst": "file:src/data/enemies.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelSprites.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:59:53.798532+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelSprites.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelSprites.ts", "type": "imports", "weight": 1.0}
@@ -764,6 +769,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfxTypes.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelSprites.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T11:56:55.417143+00:00", "dst": "decision:20261125113206-pixelfx-hero-models-selective", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelfxHeroModels.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T06:54:22.807704+00:00", "dst": "decision:20261126065126-render-gear-from-equipment", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelfxHeroModels.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T14:29:06.009598+00:00", "dst": "decision:20261207142904-pixtel-v448-hero", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelfxHeroModels.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/classes.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelfxHeroModels.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/elements.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelfxHeroModels.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/graphics/pixelfxHeroModels.ts", "type": "imports", "weight": 1.0}
@@ -1288,6 +1294,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/math.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/painter.js", "type": "imports", "weight": 1.0}
 {"created": "2026-12-05T17:41:59.339167+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/painter.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/math.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/particles.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-07T14:29:05.446385+00:00", "dst": "decision:20261207142904-pixtel-v448-hero", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/rig.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T06:54:23.205677+00:00", "dst": "file:src/graphics/pixelfxHeroModels.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/rig.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/actor.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/rig.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/color.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/core/rig.js", "type": "imports", "weight": 1.0}
@@ -1444,6 +1451,7 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/ui/level-up.js", "type": "imports", "weight": 1.0}
 {"created": "2026-12-05T17:41:59.705042+00:00", "dst": "file:src/vfx/pixelfx/core/painter.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/ui/level-up.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/ui/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/ui/level-up.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-07T14:29:04.835062+00:00", "dst": "decision:20261207142904-pixtel-v448-hero", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfxTypes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T06:54:23.003482+00:00", "dst": "file:src/graphics/pixelfxHeroModels.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfxTypes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:33:14.004275+00:00", "dst": "file:src/vfx/pixelfxTypes.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfxTypes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/uiRarityFx.ts", "type": "imports", "weight": 1.0}
@@ -1732,6 +1740,7 @@
 {"created": "2026-12-04T08:34:42.634689+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-06T12:42:45.518641+00:00", "dst": "decision:20261206124241-pixtel-v440-character-profile", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-12-07T13:04:04.298650+00:00", "dst": "decision:20261207130254-pixtel-v443-elemental-arsenal", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "implements", "weight": 1.0}
+{"created": "2026-12-07T14:29:09.566789+00:00", "dst": "decision:20261207142904-pixtel-v448-hero", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T06:10:30.862009+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:34:49.158309+00:00", "dst": "file:server/serverConfig.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
@@ -1796,6 +1805,7 @@
 {"created": "2026-12-04T06:36:17.551758+00:00", "dst": "file:tests/phase4MigrationTests.ts", "note": "", "schema_version": 1, "src": "file:tests/fixtures/legacySaves.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:46:51.869475+00:00", "dst": "file:src/ui/ForgeModal.ts", "note": "", "schema_version": 1, "src": "file:tests/forgeLayoutTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:46:51.869475+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/forgeLayoutTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-07T14:29:08.918323+00:00", "dst": "decision:20261207142904-pixtel-v448-hero", "note": "", "schema_version": 1, "src": "file:tests/heroModelPerfAndSilhouetteTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:12:47.807829+00:00", "dst": "file:src/data/lootTables.ts", "note": "", "schema_version": 1, "src": "file:tests/lootEconomyTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-04T15:56:07.309518+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/mailboxAdminQaTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-05T08:13:35.523196+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:tests/onboardingTests.ts", "type": "relates_to", "weight": 1.0}

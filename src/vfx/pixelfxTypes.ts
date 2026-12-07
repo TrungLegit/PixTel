@@ -71,6 +71,7 @@ export interface PixelfxPosedTheme {
     | "wizard_hat"
     | "assassin_hood"
     | "tinker_goggles"
+    | "ranger_circlet"
     | "halo_crown"
     | "gear_hood"
     | "gear_visor"
@@ -85,6 +86,8 @@ export interface PixelfxPosedTheme {
     | "cape"
     | "scarf"
     | "volt_pack"
+    | "chroma_halo"
+    | "quiver_cloak"
     | "prism_wings"
     | "warden_roots"
     | "amber_thrusters"
@@ -92,6 +95,10 @@ export interface PixelfxPosedTheme {
   armorShape?: "tunic" | "mail" | "plate" | "aegis" | "mantle" | "leather";
   bootsShape?: "greaves" | "treads" | "void_step" | "strider";
   shielded?: boolean;
+  asymmetricPauldron?: boolean;
+  haloPhase?: number;
+  featherEmpowered?: boolean;
+  mageOrbElementColor?: number;
   shell?: number[];
   core?: number[];
   head?: number[];

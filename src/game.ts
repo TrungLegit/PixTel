@@ -7798,6 +7798,19 @@ export class PixTelOpenWorldGame {
             ? "town"
             : this.currentBiome;
         sfx.playFootstep(stepSurface, p.sprinting);
+        // Bit Rogue signature: drops crisp square glitch pixels while running!
+        if (p.classId === "bit_rogue" && Math.random() < 0.32) {
+          const bitCol = Math.random() < 0.5 ? "#ff2e63" : "#2ef2ff";
+          this.vfx.spawnPixelDot(
+            p.x - p.facing * (4 + Math.random() * 4),
+            p.y - 2 - Math.random() * 5,
+            -p.vx * 0.08 + (Math.random() - 0.5) * 14,
+            -8 - Math.random() * 10,
+            bitCol,
+            0.26,
+            2
+          );
+        }
       }
       if (this.tutorialActive && !this.inTutorialDojo && BEGINNER_PRACTICE_STEPS[this.tutorialStep]?.id === "move") {
         this.tutorialMoveDist += spd * dt;
@@ -9327,6 +9340,50 @@ export class PixTelOpenWorldGame {
 
           const blink = p.invuln > 0 && ((Math.floor(this.time * 24) & 1) === 1);
           if (!blink) {
+            // Compute live 5-Class signature cues (Shield Quang Năng, Mage next elem, Rogue Void Crit/Glitch, Tinker Turret Tether, Ranger Wind)
+            const prismStacks =
+              p.classId === "prism_knight"
+                ? p.shieldTime > 0
+                  ? 5
+                  : Math.min(5, Math.floor((p.overdrive / 100) * 5) + (p.comboStep > 0 ? 1 : 0))
+                : undefined;
+            const MAGE_CYCLE = ["fire", "ice", "nature", "volt", "chroma"] as const;
+            const mageNextElement =
+              p.classId === "chroma_mage"
+                ? MAGE_CYCLE[(p.elementIdx ?? 0) % MAGE_CYCLE.length]
+                : undefined;
+            const rogueCritEmpowered =
+              p.classId === "bit_rogue" &&
+              ((p.stealthTime ?? 0) > 0 ||
+                p.cloneTime > 0 ||
+                p.chromaCounterTimer > 0 ||
+                p.comboStep === 2 ||
+                p.atkBuffCrit > 0);
+            const roguePostDashGlitch =
+              p.classId === "bit_rogue" && p.dashing <= 0 && p.dashComboPreserveTimer > 0.36;
+            let tinkerTurretTether: { dx: number; dy: number; overclocked?: boolean } | null = null;
+            if (p.classId === "pixel_tinker" && this.turrets.length > 0) {
+              let bestD = 128;
+              for (const t of this.turrets) {
+                const td = Math.hypot(t.x - p.x, t.y - p.y);
+                if (td <= bestD) {
+                  bestD = td;
+                  tinkerTurretTether = {
+                    dx: Math.round(t.x - p.x),
+                    dy: Math.round(t.y - p.y),
+                    overclocked: t.overclockTime > 0,
+                  };
+                }
+              }
+            }
+            const rangerPrecisionStacks =
+              p.classId === "chroma_ranger" ? (p.precisionCombo ?? 0) : 0;
+            const rangerWindEmpowered =
+              p.classId === "chroma_ranger" &&
+              ((p.chromaticHuntTime ?? 0) > 0 ||
+                (p.quickstepBuffTime ?? 0) > 0 ||
+                rangerPrecisionStacks >= 4);
+
             ctx.save();
             if ((p.stealthTime ?? 0) > 0) {
               ctx.globalAlpha = 0.45;
@@ -9354,6 +9411,13 @@ export class PixTelOpenWorldGame {
               aegisActive: p.aegisTime > 0 || p.shieldTime > 0 || (p.shieldHp ?? 0) > 0,
               buffActive: p.atkBuffTime > 0 || (p.chromaticHuntTime ?? 0) > 0,
               setAuraColor: p.activeSetAuraColor,
+              prismStacks,
+              mageNextElement,
+              rogueCritEmpowered,
+              roguePostDashGlitch,
+              tinkerTurretTether,
+              rangerPrecisionStacks,
+              rangerWindEmpowered,
             });
             ctx.restore();
           }

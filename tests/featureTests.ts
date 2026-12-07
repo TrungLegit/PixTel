@@ -9414,6 +9414,10 @@ async function runAsyncSuitesAndPrint() {
     const { runEpicBgmTests } = await import("./epicBgmTests");
     results.push(runEpicBgmTests());
   }
+  {
+    const { runHeroModelPerfAndSilhouetteTests } = await import("./heroModelPerfAndSilhouetteTests");
+    results.push(runHeroModelPerfAndSilhouetteTests(makeMockCanvas));
+  }
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
   console.log("========================================================");

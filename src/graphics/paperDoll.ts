@@ -1,5 +1,6 @@
 import type {
   ClassId,
+  ElementType,
   EquipSlot,
   ItemInstance,
 } from "../data/types";
@@ -34,6 +35,13 @@ export interface PaperDollOptions {
   aegisActive?: boolean;
   buffActive?: boolean;
   setAuraColor?: string | null;
+  prismStacks?: number;
+  mageNextElement?: ElementType;
+  rogueCritEmpowered?: boolean;
+  roguePostDashGlitch?: boolean;
+  tinkerTurretTether?: { dx: number; dy: number; overclocked?: boolean } | null;
+  rangerPrecisionStacks?: number;
+  rangerWindEmpowered?: boolean;
 }
 
 /** Converts a hex color into cool Bleached grayscale for unrestored world areas. */
