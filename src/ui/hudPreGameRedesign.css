@@ -2825,3 +2825,151 @@ body.is-mobile-touch #hud-layer .hud-buff-sq:not(.has-buff) {
   display: none;
 }
 
+/* ==========================================================================
+   v4.4.6 SÂN TẬP KHỞI NGUYÊN — ACTION-ONLY TUTORIAL BAR & BUTTON PULSE GATING
+   ========================================================================== */
+@keyframes tutPulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #090814, 0 0 0 5px rgba(255, 224, 102, 0.92), 0 0 18px rgba(94, 242, 255, 0.72);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 2px #090814, 0 0 0 7px rgba(110, 255, 168, 0.98), 0 0 24px rgba(255, 224, 102, 0.9);
+    transform: scale(1.06);
+  }
+}
+
+#hud-layer #hud-tutorial-banner .tut-action-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+#hud-layer #hud-tutorial-banner .tut-action-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  background: #ffe066;
+  color: #16100a;
+  border: 2px solid #090814;
+  font-family: var(--font-display, "Pixelify Sans", monospace);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#hud-layer #hud-tutorial-banner .tut-action-verb {
+  color: #f4f7ff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#hud-layer #hud-tutorial-banner .tut-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+#hud-layer #hud-tutorial-banner .tut-dot {
+  width: 6px;
+  height: 6px;
+  background: #3d435a;
+  border: 1px solid #090814;
+}
+
+#hud-layer #hud-tutorial-banner .tut-dot.done {
+  background: #6effa8;
+}
+
+#hud-layer #hud-tutorial-banner .tut-dot.active {
+  background: #ffe066;
+  width: 10px;
+}
+
+#hud-layer #hud-tutorial-banner .tut-skip-btn {
+  font-size: 12px;
+  padding: 2px 6px;
+  flex-shrink: 0;
+}
+
+/* Top-center sleek floating Action Prompt Pill inside Sân Tập Khởi Nguyên (zero clutter on PC & Mobile!) */
+body.is-tutorial-dojo #hud-layer #hud-tutorial-banner {
+  position: fixed !important;
+  top: max(8px, env(safe-area-inset-top)) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  right: auto !important;
+  width: auto !important;
+  max-width: min(560px, calc(100vw - 24px)) !important;
+  max-height: none !important;
+  padding: 6px 10px !important;
+  z-index: 36 !important;
+  background: #141226 !important;
+  border: 2px solid #ffe066 !important;
+  box-shadow: 0 0 0 2px #090814, 0 4px 0 rgba(0, 0, 0, 0.72) !important;
+  display: block !important;
+}
+
+/* Hide distracting non-dojo HUD boxes while training inside Sân Tập Khởi Nguyên */
+body.is-tutorial-dojo #hud-layer #hud-objective-guide,
+body.is-tutorial-dojo #hud-layer .quest-tracker,
+body.is-tutorial-dojo #hud-layer #hud-party-box {
+  display: none !important;
+}
+
+/* Dim still-locked action buttons inside Sân Tập Khởi Nguyên so player focuses strictly on the active button! */
+body.is-tutorial-dojo[data-tut-focus="move"] #touch-btn-atk,
+body.is-tutorial-dojo[data-tut-focus="move"] #touch-btn-dash,
+body.is-tutorial-dojo[data-tut-focus="move"] #touch-btn-skill,
+body.is-tutorial-dojo[data-tut-focus="move"] #touch-btn-potion,
+body.is-tutorial-dojo[data-tut-focus="move"] #touch-btn-ult,
+body.is-tutorial-dojo[data-tut-focus="move"] #slot-dash,
+body.is-tutorial-dojo[data-tut-focus="move"] #slot-skill-e,
+body.is-tutorial-dojo[data-tut-focus="move"] #slot-c1,
+body.is-tutorial-dojo[data-tut-focus="attack"] #touch-btn-dash,
+body.is-tutorial-dojo[data-tut-focus="attack"] #touch-btn-skill,
+body.is-tutorial-dojo[data-tut-focus="attack"] #touch-btn-potion,
+body.is-tutorial-dojo[data-tut-focus="attack"] #touch-btn-ult,
+body.is-tutorial-dojo[data-tut-focus="attack"] #slot-dash,
+body.is-tutorial-dojo[data-tut-focus="attack"] #slot-skill-e,
+body.is-tutorial-dojo[data-tut-focus="charge"] #touch-btn-dash,
+body.is-tutorial-dojo[data-tut-focus="charge"] #touch-btn-skill,
+body.is-tutorial-dojo[data-tut-focus="charge"] #touch-btn-potion,
+body.is-tutorial-dojo[data-tut-focus="charge"] #slot-dash,
+body.is-tutorial-dojo[data-tut-focus="charge"] #slot-skill-e,
+body.is-tutorial-dojo[data-tut-focus="dash"] #touch-btn-skill,
+body.is-tutorial-dojo[data-tut-focus="dash"] #touch-btn-potion,
+body.is-tutorial-dojo[data-tut-focus="dash"] #slot-skill-e,
+body.is-tutorial-dojo[data-tut-focus="skill_e"] #touch-btn-potion,
+body.is-tutorial-dojo[data-tut-focus="potion"] #touch-btn-atk,
+body.is-tutorial-dojo[data-tut-focus="potion"] #touch-btn-dash,
+body.is-tutorial-dojo[data-tut-focus="potion"] #touch-btn-skill {
+  opacity: 0.34 !important;
+  filter: grayscale(0.75) !important;
+}
+
+/* Bright pulsing target highlight on the EXACT button the player must press right now! */
+body.is-tutorial-dojo[data-tut-focus="move"] #touch-joy-base,
+body.is-tutorial-dojo[data-tut-focus="attack"] #touch-btn-atk,
+body.is-tutorial-dojo[data-tut-focus="charge"] #touch-btn-atk,
+body.is-tutorial-dojo[data-tut-focus="dash"] #touch-btn-dash,
+body.is-tutorial-dojo[data-tut-focus="dash"] #slot-dash,
+body.is-tutorial-dojo[data-tut-focus="skill_e"] #touch-btn-skill,
+body.is-tutorial-dojo[data-tut-focus="skill_e"] #slot-skill-e,
+body.is-tutorial-dojo[data-tut-focus="potion"] #touch-btn-potion,
+body.is-tutorial-dojo[data-tut-focus="potion"] #slot-c1,
+body.is-tutorial-dojo[data-tut-focus="portal"] #touch-btn-interact {
+  animation: tutPulseGlow 0.95s ease-in-out infinite !important;
+  border-color: #ffe066 !important;
+  opacity: 1 !important;
+  filter: none !important;
+}

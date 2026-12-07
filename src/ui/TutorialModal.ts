@@ -167,10 +167,10 @@ export class TutorialModalUI {
         ${
           isInWorld
             ? `<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
-                <button id="btn-tut-start-live" class="px-btn good sm">▶ ${this.game.tutorialActive ? "LÀM LẠI TỪ BƯỚC 1" : "BẬT THỰC HÀNH 6 BƯỚC"}</button>
+                <button id="btn-tut-start-live" class="px-btn good sm">⚔ ${this.game.inTutorialDojo ? "TẬP LẠI TỪ BƯỚC 1" : "VÀO SÂN TẬP KHỞI NGUYÊN"}</button>
                 ${
                   this.game.tutorialActive
-                    ? `<button id="btn-tut-skip-live" class="px-btn sm">✕ TẮT BANNER HƯỚNG DẪN</button>`
+                    ? `<button id="btn-tut-skip-live" class="px-btn sm">✕ ${this.game.inTutorialDojo ? "RỜI SÂN TẬP VỀ THỊ TRẤN" : "TẮT HƯỚNG DẪN"}</button>`
                     : ""
                 }
                 <a class="px-btn sm" href="${buildWikiGuideUrl("first-7-days")}" target="_blank" rel="noopener noreferrer" style="border-color:#5ef2ff;color:#8eeeff;text-align:center;text-decoration:none">🌐 MỞ PIXTEL WIKI</a>

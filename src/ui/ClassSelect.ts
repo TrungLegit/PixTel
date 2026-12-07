@@ -869,7 +869,7 @@ export class ClassSelectUI {
       } else {
         const chk = document.getElementById("chk-newbie-guide") as HTMLInputElement | null;
         const enableGuide = chk ? chk.checked : true;
-        this.game.startNewGame(this.selectedId, enableGuide, this.game.pendingPlayerName, true);
+        this.game.startNewGame(this.selectedId, enableGuide, this.game.pendingPlayerName, true, this.selectedGender, null, enableGuide);
       }
     });
 
@@ -1677,10 +1677,10 @@ export class ClassSelectUI {
       if (!this.onboardingDeps) {
         sfx.playCharacterCreated();
         await playLoadingTransition({
-          zone: "ĐỒNG CỎ XÁM — LV 1–5",
+          zone: enableGuide ? "SÂN TẬP KHỞI NGUYÊN" : "ĐỒNG CỎ XÁM — LV 1–5",
           durationMs: 380,
         });
-        this.game.startNewGame(this.selectedId, enableGuide, this.validatedName, true, this.selectedGender);
+        this.game.startNewGame(this.selectedId, enableGuide, this.validatedName, true, this.selectedGender, null, enableGuide);
         return;
       }
 

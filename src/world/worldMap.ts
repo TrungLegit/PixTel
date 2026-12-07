@@ -19,6 +19,7 @@ import {
 import { LORE_TABLETS } from "../data/lore";
 import type { BiomeId, ExpansionMapId } from "../data/types";
 import { generateMapInstanceLayout } from "./mapInstanceLayout";
+import { generateTutorialDojoLayout } from "./tutorialDojoMap";
 import { TileKind } from "./tileKind";
 
 export { TileKind } from "./tileKind";
@@ -57,6 +58,7 @@ function hash2(x: number, y: number, seed = 1337): number {
  */
 export class WorldMap {
   readonly mapId: ExpansionMapId | null;
+  readonly isTutorialDojo: boolean;
   readonly cols = WORLD_COLS;
   readonly rows = WORLD_ROWS;
   readonly tiles = new Uint8Array(WORLD_COLS * WORLD_ROWS);
@@ -68,9 +70,19 @@ export class WorldMap {
   private propChunks = new Map<number, WorldProp[]>();
   private readonly chunkTiles = 16;
 
-  constructor(mapId?: ExpansionMapId) {
+  static createTutorialDojo(): WorldMap {
+    return new WorldMap(undefined, true);
+  }
+
+  constructor(mapId?: ExpansionMapId, isTutorialDojo = false) {
     this.mapId = mapId ?? null;
-    if (mapId) {
+    this.isTutorialDojo = isTutorialDojo;
+    if (isTutorialDojo) {
+      const layout = generateTutorialDojoLayout();
+      this.tiles.set(layout.tiles);
+      this.biomes.fill(layout.biome);
+      this.variants.set(layout.variants);
+    } else if (mapId) {
       const layout = generateMapInstanceLayout(mapId);
       this.tiles.set(layout.tiles);
       this.biomes.fill(layout.biome);

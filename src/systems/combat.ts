@@ -4852,13 +4852,38 @@ export class CombatSystem {
     }
     const waveR = e.isWorldBoss ? 480 : e.isBoss ? 260 : 62;
     ctx.colorSys.triggerWave(e.x, e.y, waveR, e.isBoss ? 280 : 180);
-    ctx.vfx.spawnLive("pixtel/color-wave", {
-      x: e.x,
-      y: e.y,
-      options: { radius: Math.min(180, waveR) },
-      priority: e.isBoss ? 5 : 2,
-      maxLife: e.isBoss ? 1.4 : 0.7,
-    });
+    if (e.isBoss) {
+      ctx.vfx.spawnLive("pixtel/color-wave", {
+        x: e.x,
+        y: e.y,
+        options: { radius: Math.min(180, waveR) },
+        priority: 5,
+        maxLife: 1.4,
+      });
+    } else {
+      // Crisp lightweight kill sparks (no distracting yellow/rainbow shockwave circle on regular mob kills!)
+      const sparkCols =
+        e.biome === "meadow"
+          ? ["#6effa8", "#38e8ff"]
+          : e.biome === "quartz"
+            ? ["#7ef2ff", "#d4b5ff"]
+            : e.biome === "amber"
+              ? ["#ff8c42", "#ff5566"]
+              : ["#cc66ff", "#7ee8ff"];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + Math.random() * 0.45;
+        const sp = 36 + Math.random() * 44;
+        ctx.vfx.spawnPixelDot(
+          e.x,
+          e.y - 6,
+          Math.cos(a) * sp,
+          Math.sin(a) * sp - 12,
+          sparkCols[i % sparkCols.length],
+          0.26,
+          2
+        );
+      }
+    }
 
     const spawnedHiddenIds = new Set<string>();
     let lootHandledByServer = false;
