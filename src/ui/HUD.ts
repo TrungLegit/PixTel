@@ -1847,11 +1847,12 @@ export class HudUI {
         this.lastSkillESig = "locked";
         if (slotE) {
           slotE.classList.add("locked");
-          slotE.classList.remove("on-cd");
+          slotE.classList.remove("on-cd", "recast-ready");
           slotE.style.removeProperty("--ws-accent");
         }
         eLock?.classList.remove("hidden");
         if (eCdEl) {
+          eCdEl.style.removeProperty("color");
           eCdEl.textContent = "";
           eCdEl.classList.add("hidden");
         }
@@ -1867,37 +1868,51 @@ export class HudUI {
       }
       this._paintCodixelCanvas("skill-e-lock", "ui_lock");
     } else {
-      const onCd = p.skillCd > 0;
+      const recastActive = Boolean(p.skillRecastKind && (p.skillRecastTimer ?? 0) > 0);
+      const onCd = !recastActive && p.skillCd > 0;
       if (this.prevSkillOnCd && !onCd) {
         this._triggerSlotFlash(slotE);
       }
       this.prevSkillOnCd = onCd;
-      const eCdTxt = onCd ? `${p.skillCd.toFixed(1)}s` : "";
+      const eCdTxt = recastActive
+        ? `E2 ${(p.skillRecastTimer ?? 0).toFixed(1)}s`
+        : onCd
+          ? `${p.skillCd.toFixed(1)}s`
+          : "";
       const eStamCost = weaponSkill.staminaCost
         ? Math.max(1, Math.round(weaponSkill.staminaCost * costFactor))
         : 0;
-      const eInsuff = eStamCost > 0 && stVal < eStamCost;
+      const eCostTxt = recastActive ? "E2" : `${eStamCost}`;
+      const eCostHidden = !recastActive && eStamCost <= 0;
+      const eInsuff = !recastActive && eStamCost > 0 && stVal < eStamCost;
       const effMaxCd = Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + p.skillCdPct));
       const ratio = onCd ? Math.min(1, p.skillCd / effMaxCd) : 0;
       const eVeilHeight = `${(ratio * 100).toFixed(1)}%`;
       const eVeilDeg = `${(ratio * 360).toFixed(1)}deg`;
-      const eSig = `unlocked|${weaponSkill.accent}|${onCd ? 1 : 0}|${eCdTxt}|${eStamCost}|${eInsuff ? 1 : 0}|${eVeilHeight}|${eVeilDeg}`;
+      const eSig = `unlocked|${weaponSkill.accent}|${recastActive ? 1 : 0}|${onCd ? 1 : 0}|${eCdTxt}|${eCostTxt}|${eCostHidden ? 1 : 0}|${eInsuff ? 1 : 0}|${eVeilHeight}|${eVeilDeg}`;
       if (this.lastSkillESig !== eSig) {
         this.lastSkillESig = eSig;
         if (slotE) {
           slotE.classList.remove("locked");
           slotE.style.setProperty("--ws-accent", weaponSkill.accent);
+          slotE.classList.toggle("recast-ready", recastActive);
           slotE.classList.toggle("on-cd", onCd);
         }
         eLock?.classList.add("hidden");
         if (eCdEl) {
-          eCdEl.style.removeProperty("color");
-          eCdEl.textContent = eCdTxt;
-          eCdEl.classList.toggle("hidden", !onCd);
+          if (recastActive) {
+            eCdEl.style.color = "#5ef2ff";
+            eCdEl.textContent = eCdTxt;
+            eCdEl.classList.remove("hidden");
+          } else {
+            eCdEl.style.removeProperty("color");
+            eCdEl.textContent = eCdTxt;
+            eCdEl.classList.toggle("hidden", !onCd);
+          }
         }
         if (eCostEl) {
-          eCostEl.textContent = `${eStamCost}`;
-          eCostEl.classList.toggle("hidden", eStamCost <= 0);
+          eCostEl.textContent = eCostTxt;
+          eCostEl.classList.toggle("hidden", eCostHidden);
           eCostEl.classList.toggle("is-insufficient", eInsuff);
         }
         if (eVeil) {
@@ -2833,7 +2848,15 @@ export class HudUI {
             ? "⚡ TỤ NHANH SẴN SÀNG (Just-Charge)"
             : `⚔ ${eqWpnDef?.name ?? cdef.weaponType}${eqWeapon.enhanceLevel > 0 ? ` +${eqWeapon.enhanceLevel}` : ""}`;
         desc = cdef.skills.lmb.desc;
-        extraBlock = `<b>${cdef.skills.charge.name}:</b> ${cdef.skills.charge.desc}`;
+        const passiveLive =
+          p.classId === "prism_knight"
+            ? ` (${p.knightPrismStacks ?? 0}/5 Quang Năng)`
+            : p.classId === "chroma_ranger" && (p.rangerPassiveAspdStacks ?? 0) > 0
+              ? ` (+${(p.rangerPassiveAspdStacks ?? 0) * 15}% ASPD)`
+              : p.classId === "pixel_tinker" && p.tinkerTurretHaste
+                ? " (+10% SPD gần trụ)"
+                : "";
+        extraBlock = `<b>${cdef.skills.charge.name}:</b> ${cdef.skills.charge.desc}<br/><b>Nội tại — ${cdef.passive.name}${passiveLive}:</b> ${cdef.passive.desc}`;
       }
       footLeft = `Class: ${cdef.vnName}`;
       const liveInt = p.effectiveAttackInterval ?? cdef.baseStats.atkCooldown;
@@ -2851,7 +2874,15 @@ export class HudUI {
       } else {
         const effCd = Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + p.skillCdPct));
         const elMeta = ELEMENT_META[weaponSkill.element];
-        if (p.skillCd > 0) {
+        const recastActive = Boolean(p.skillRecastKind && (p.skillRecastTimer ?? 0) > 0);
+        if (recastActive) {
+          statusCls = "gold";
+          const recastLabel =
+            p.skillRecastKind === "knight_prism_beam"
+              ? "Tia Lăng Kính (scale DEF)"
+              : "Rút về Bóng Điểm Ảnh";
+          statusTxt = `✦ TÁI KÍCH HOẠT [E2] (${(p.skillRecastTimer ?? 0).toFixed(1)}s) · ${recastLabel}`;
+        } else if (p.skillCd > 0) {
           statusCls = "cd";
           statusTxt = `⏳ Đang hồi chiêu (${p.skillCd.toFixed(1)}s) · ${eqWpnDef?.name ?? ""}`;
         } else {

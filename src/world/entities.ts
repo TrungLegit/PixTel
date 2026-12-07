@@ -151,6 +151,29 @@ export interface PlayerEntity {
   coatingTime: number;
   coatingElement: InfusableElement | null;
   respawnWaypointId: string;
+
+  // Class Passive & MOBA Recast Runtime States (v4.5.0)
+  knightPrismStacks?: number; // 0..5 Quang Năng stacks
+  knightPrismTimer?: number;
+  shieldWallTime?: number; // Directional projectile-blocking wall duration (1.2s)
+  shieldWallAngle?: number;
+  fortressDefBuffTime?: number; // +35% DEF from Pháo Đài Cầu Vồng
+  fortressCcResistTime?: number; // Light CC resistance from Pháo Đài Cầu Vồng
+  rogueAmbushTimer?: number; // 1.5s window after Dash/[E] for +30% Crit DMG + Void Mark
+  untargetableTime?: number; // 0.5s untargetable window on Bit Rogue [Q]
+  tinkerTurretHaste?: boolean; // +10% Move Speed when standing near own turret
+  rangerMarkTargetUid?: number | null; // Current target for 3-hit Điểm Yếu Sắc Độ
+  rangerMarkStacks?: number; // 0..2 stacks on current target
+  rangerMarkTimer?: number;
+  rangerPassiveAspdStacks?: number; // 0..3 (+15% ASPD per stack for 3s)
+  rangerPassiveAspdTimer?: number;
+  rangerTwinShotReady?: boolean; // Next basic attack fires Song Tiễn (2 consecutive arrows)
+  skillRecastKind?: "knight_prism_beam" | "rogue_shadow_return" | null;
+  skillRecastTimer?: number;
+  skillRecastLockout?: number;
+  skillRecastAngle?: number;
+  skillRecastAnchorX?: number;
+  skillRecastAnchorY?: number;
 }
 
 export type EnemyFacingDir = "down" | "up" | "left" | "right";
@@ -263,10 +286,21 @@ export interface EnemyEntity {
   burnTime: number;
   burnTick: number;
   slowTime: number;
+  slowPct?: number; // 0..0.55 slow strength (defaults to 0.45 when slowTime > 0)
   poisonTime: number;
   poisonTick: number;
   rootTime: number;
   stunTime: number;
+  airborneTime?: number; // Visual airborne knock-up lift timer
+  tauntTargetId?: string;
+  tauntTime?: number;
+  voidMarkStacks?: number; // 0..3 Bit Rogue Dấu Ấn Hư Không stacks
+  voidMarkTimer?: number;
+  rogueDeathMarkTime?: number; // Bit Rogue [E] delayed detonation mark
+  rogueDeathMarkDamage?: number;
+  weakenTime?: number; // Pixel Tinker Charged Laser -20% enemy/Boss damage
+  weakenPct?: number;
+  rangerMarkStacks?: number; // 0..2 Chroma Ranger Điểm Yếu Sắc Độ pips
   vulnTime: number; // Def-down / Boss shield-break stagger vulnerability
   critVulnTime: number; // +15% Crit taken (Superconduct)
   normalAmpTime: number; // +18% Normal/Charge DMG taken (Null Frost)
@@ -320,11 +354,23 @@ export interface ProjectileEntity {
   hitSet: Set<number>;
   homing?: boolean;
   canOverclockTurret?: boolean;
+  overclockedTurrets?: Set<number>;
   hitPreset?: string;
   poiseMult?: number;
   hitStyle?: PlayerHitStyle;
   turnRate?: number;
   boomerangTime?: number;
+  returnToPlayer?: boolean;
+  outboundHitSet?: Set<number>;
+  isRogueShuriken?: boolean;
+  rogueCloneAppliesMark?: boolean;
+  chainBounceCount?: number;
+  chainBounceMult?: number;
+  chainBounceRadius?: number;
+  spreadExistingElementRadius?: number;
+  isRangerMarkShot?: boolean;
+  isRangerPiercingCharge?: boolean;
+  knockbackCloseRange?: number;
   spawnHazardOnHit?: "moss_pool" | "volt_snare";
   hazardDamage?: number;
   armorPenPct?: number;
@@ -350,6 +396,7 @@ export interface TurretEntity {
   maxLife: number;
   fireCd: number;
   overclockTime: number;
+  superModeTime?: number; // Pixel Tinker [Q] Siêu Pháo Đạn Chùm (3-bolt spread)
   angle: number;
   hitFlash: number;
 }
@@ -380,7 +427,10 @@ export interface HazardEntity {
     | "volt_snare"
     | "parallel_beam"
     | "chrono_ring"
-    | "stasis_implosion";
+    | "stasis_implosion"
+    | "prism_fortress"
+    | "gravity_well"
+    | "chroma_sanctuary";
   x: number;
   y: number;
   radius: number;
@@ -390,6 +440,8 @@ export interface HazardEntity {
   tickTimer: number;
   damage: number;
   angle?: number;
+  element?: ElementType;
+  ignoreReactionIcd?: boolean;
   vfxPreset?: string;
   liveVfx?: { modId: string; mode?: string; offsetY?: number; startTime?: number };
   knockback?: number;

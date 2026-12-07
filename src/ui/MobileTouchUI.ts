@@ -67,6 +67,7 @@ export class MobileTouchUI {
   private prevDashOnCdClass: boolean | null = null;
   private prevSkillDeg: string | null = null;
   private prevSkillSubText: string | null = null;
+  private prevSkillRecastClass: boolean | null = null;
   private prevSkillOnCdClass: boolean | null = null;
   private prevUltDeg: string | null = null;
   private prevUltSubText: string | null = null;
@@ -756,7 +757,8 @@ export class MobileTouchUI {
       this.dashBtn.classList.toggle("on-cd", dashOnCd);
     }
 
-    const skillOnCd = p.skillCd > 0;
+    const recastActive = Boolean(p.skillRecastKind && (p.skillRecastTimer ?? 0) > 0);
+    const skillOnCd = !recastActive && p.skillCd > 0;
     if (this.prevSkillCd && !skillOnCd) {
       this._triggerTouchFlash(this.skillBtn);
     }
@@ -770,10 +772,18 @@ export class MobileTouchUI {
       this.prevSkillDeg = skillDegStr;
       this.skillBtn.style.setProperty("--cd-deg", skillDegStr);
     }
-    const skillSubText = skillOnCd ? `${p.skillCd.toFixed(1)}s` : "";
+    const skillSubText = recastActive
+      ? `E2 ${(p.skillRecastTimer ?? 0).toFixed(1)}s`
+      : skillOnCd
+        ? `${p.skillCd.toFixed(1)}s`
+        : "";
     if (this.prevSkillSubText !== skillSubText) {
       this.prevSkillSubText = skillSubText;
       this.skillSubEl.textContent = skillSubText;
+    }
+    if (this.prevSkillRecastClass !== recastActive) {
+      this.prevSkillRecastClass = recastActive;
+      this.skillBtn.classList.toggle("recast-ready", recastActive);
     }
     if (this.prevSkillOnCdClass !== skillOnCd) {
       this.prevSkillOnCdClass = skillOnCd;

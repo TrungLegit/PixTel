@@ -2053,7 +2053,10 @@ runTest("Attack Animation & Pixelfx VFX Synchronization Across All Classes & Mod
     h.player.overdrive = 100;
     h.combat.performUltimateQ(h.ctx);
     if (cls.id === "prism_knight") {
-      assert.ok(h.player.stormTime > 2.5, "prism_knight [Q] activates whirlwind storm pose");
+      assert.ok(
+        h.ctx.hazards.some((hz) => hz.kind === "prism_fortress") && (h.player.fortressDefBuffTime ?? 0) > 1.0,
+        "prism_knight [Q] deploys Pháo Đài Cầu Vồng sanctuary with DEF buff"
+      );
     } else if (cls.id === "chroma_ranger") {
       assert.equal(h.player.attackAnimKind, "ranger_chromatic_hunt", "chroma_ranger [Q] triggers Chromatic Hunt pose");
       assert.ok((h.player.chromaticHuntTime ?? 0) > 5, "chroma_ranger [Q] activates Chromatic Hunt state");
@@ -7814,8 +7817,10 @@ async function runAsyncSuitesAndPrint() {
       assert.ok(mTarget1.vulnTime >= 2.4, "Counter interrupt exposes weakpoint");
       assert.equal(mh.player.stamina, 46, "Mage N3 piercing 2 enemies refunds +6 stamina exactly once");
 
-      // Mage Charged Attack -> heavy, interrupts counter, no N3 refund
+      // Mage Charged Attack -> heavy, interrupts counter, no N3 refund (clear leftover N3 Volt aura so Volt+Wind reaction doesn't confound refund check)
       mh.projectiles.length = 0;
+      mTarget1.element = null;
+      mTarget2.element = null;
       mTarget2.counterWindupTime = 0.6;
       mh.player.stamina = 60;
       mh.combat.performChargedAttack(mh.ctx, false);
@@ -9417,6 +9422,10 @@ async function runAsyncSuitesAndPrint() {
   {
     const { runHeroModelPerfAndSilhouetteTests } = await import("./heroModelPerfAndSilhouetteTests");
     results.push(runHeroModelPerfAndSilhouetteTests(makeMockCanvas));
+  }
+  {
+    const { runClassReworkTests } = await import("./classReworkTests");
+    results.push(runClassReworkTests(makeMockCanvas));
   }
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");

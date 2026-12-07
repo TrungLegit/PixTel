@@ -307,13 +307,14 @@ export function recalculatePlayerStats(
   const cdef = getClassDef(player.classId);
   const eq = inv.getTotalEquipBonuses(player.classId, player.level);
   const sets = inv.getActiveSetBonusStats(player.classId);
-  const lv = player.level - 1;
+  const lv = Math.max(0, player.level - 1);
+  const g = cdef.statGrowth;
   const alloc = player.allocatedStats ?? { str: 0, vit: 0, agi: 0, crt: 0 };
 
-  player.maxHp = cdef.baseStats.hp + lv * 14 + alloc.vit * 18 + eq.maxHp + sets.maxHp;
-  player.atk = cdef.baseStats.atk + lv * 2 + alloc.str * 3 + eq.atk + sets.atk;
+  player.maxHp = Math.round(cdef.baseStats.hp + lv * g.hp + alloc.vit * 18 + eq.maxHp + sets.maxHp);
+  player.atk = Math.round(cdef.baseStats.atk + lv * g.atk + alloc.str * 3 + eq.atk + sets.atk);
   player.mag = eq.mag + sets.mag;
-  player.def = Math.max(0, cdef.baseStats.def + lv * 1 + alloc.vit * 1 + eq.def + sets.def);
+  player.def = Math.max(0, Math.round(cdef.baseStats.def + lv * g.def + alloc.vit * 1 + eq.def + sets.def));
   const moveSpeedPct = eq.moveSpeedPct + sets.moveSpeedPct;
   const rawSpd = cdef.baseStats.spd + alloc.agi * 2.5 + eq.spd + sets.spd;
   player.spd = Math.max(45, Math.round(rawSpd * (1 + moveSpeedPct / 100)));
@@ -327,7 +328,10 @@ export function recalculatePlayerStats(
   player.critDmgPct = eq.critDmgPct + sets.critDmgPct + wpnCritDmgBonus;
   player.lifestealPct = eq.lifestealPct + sets.lifestealPct;
   player.fireResPct = Math.min(90, eq.fireResPct + sets.fireResPct);
-  player.crit = Math.min(95, Math.round((cdef.baseStats.crit + alloc.crt * 1.5 + eq.crit + sets.crit) * 10) / 10);
+  player.crit = Math.min(
+    95,
+    Math.round((cdef.baseStats.crit + lv * g.crit + alloc.crt * 1.5 + eq.crit + sets.crit) * 10) / 10
+  );
   player.critMult = Number((cdef.baseStats.critMult + alloc.crt * 0.03 + player.critDmgPct / 100).toFixed(2));
   player.elementBonus = eq.elementBonus + sets.elementBonus;
 
