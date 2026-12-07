@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.4.2",
-  "totalEntries": 127,
+  "latestVersion": "PIXTEL v4.4.3",
+  "totalEntries": 128,
   "versions": [
     {
       "versionGroup": "v4.4",
-      "count": 3,
+      "count": 4,
       "latestDate": "2026-12-07"
     },
     {
@@ -117,6 +117,94 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-07-tinh-gon-bo-loot-roi-tu-quai-nang-cap-ro-ran",
+      "rawTimestamp": "2026-12-07 13:05",
+      "date": "2026-12-07",
+      "time": "13:05",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Tinh Gọn Bộ Loot Rơi Từ Quái & Nâng Cấp Rõ Ràng Lợi Ích Của Vàng (`PIXTEL v4.4.3`)",
+      "commitOrBranch": "`main` (nối tiếp `f588ae9`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.3` — Clean Monster-Kill Loot Curation, Focused Drop Tables, Gold Economy Sinks & Interactive Gold Utility Guide",
+      "version": "PIXTEL v4.4.3",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Tinh gọn bảng rơi đồ quái & Boss — hết nổ rác ngập màn hình (`src/data/lootTables.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`):**",
+        "Rút gọn mạnh toàn bộ bảng `ENEMY_DROP_TABLES` và `extraByMap`: tổng số dòng drop giảm từ `1,140` xuống còn **`708` dòng** (`95` bảng, **`0` gaps**); quái thường chỉ còn `4–7` mục trọng tâm (1 nguyên liệu vùng chính + thuốc hồi phục + 1–2 món hiếm, gỡ bỏ rác bột sắc tố & hàng loạt vũ khí khác hệ trên quái rác); Boss giảm danh sách bảo đảm từ `6–12` xuống **`2–3` vật phẩm biểu tượng** mà vẫn bảo toàn 100% `16` trang bị Exotic `dropOnly`, đồ độc quyền theo từng map và đủ `194/194` item có nguồn rơi hợp lệ trên `/wiki`.",
+        "Bổ sung bộ lọc chiến lợi phẩm hạ quái **`curateMonsterKillDrops()`** kết nối cho cả chơi đơn (`src/systems/combat.ts`) lẫn Khách Co-op (`src/game.ts`): (a) tự động ánh xạ vũ khí thường khác hệ sang vũ khí cùng bậc của Class đang chơi (hoặc quy đổi thẳng đồ khác hệ thành Vàng), (b) gộp gọn các chồng nguyên liệu/thuốc trùng nhau, và (c) giới hạn trần sạch mỗi lần hạ quái (`<= 2` món quái thường, `<= 3` món Mini-Boss, `<= 5` món Boss — luôn ưu tiên giữ Cổ Vật Ẩn / Exotic / Huy hiệu Boss trước, toàn bộ phần dư tự động quy đổi trực tiếp thành Vàng thưởng).",
+        "Nâng cấp phản hồi nhặt đồ (`src/game.ts`): thay dòng chữ mơ hồ `LOOT!` / `+2 ITEM` bằng **tên vật phẩm thực tế** (`★ Kiếm Cỏ Xám`, `+2 Lõi Glitch`, `🗝 Chìa Mùa Xuân`), kèm cụm đồng xu vàng xếp tầng nổi bật cho các đống Vàng lớn (`>= 50G` / `>= 120G`).",
+        "**2. Làm rõ công dụng & mở rộng nguồn tiêu Vàng (`G`) đáng giá (`src/data/enemies.ts`, `src/data/items.ts`, `src/systems/gachaSystem.ts`, `src/ui/HUD.ts`, `src/ui/DialogueModal.ts`, `src/ui/GachaModal.ts`, `index.html`, `style.css`):**",
+        "Tăng lượng **Vàng (`G`)** rơi từ toàn bộ 27 quái & Boss thêm `+35–45%` để Vàng trở thành phần thưởng chủ lực, dễ hiểu nhất mỗi khi hạ quái.",
+        "**Shop Mira (`DialogueModal.ts`, `MERCHANT_STOCK`):** Bổ sung 4 nguyên liệu rèn cơ bản (`Quặng Sắt Xám` `20G`, `Lõi Glitch` `22G`, `Mảnh Lăng Kính` `38G`, `Mảnh Thạch Anh` `40G`, không chạm item bị hạn chế), dải tóm tắt **Lợi ích của Vàng**, nút lọc mặc định **`✓ Đúng hệ`** cho mục Vũ Khí & Trang Bị, và **2 Chúc Phúc Chiến Đấu 5 phút bằng Vàng** (`buyGoldBlessing`): *Chúc Phúc Săn Báu* (`120G`: `+15% ATK, +10% SPD, +10% Crit, +25% Vàng rơi` + hồi 100% HP/Thể lực, hiển thị icon buff đồng xu vàng trên HUD) và *Chúc Phúc Pháo Đài* (`100G`: `+25% DEF, Khiên 12s, Hồi 100% HP/Thể lực`).",
+        "**Đài Rương Gacha `[K]` (`GachaSystem.buyKeyWithGold`, `GachaModal.ts`):** Thêm nút **`💰 MUA CHÌA`** trực tiếp bằng Vàng (`180G` Xuân / `320G` Đông / `520G` Hạ / `780G` Nhật Thực) tạo điểm tiêu Vàng hấp dẫn ở mọi giai đoạn.",
+        "**Hướng dẫn Công Dụng Của Vàng ngay trên HUD (`#hud-gold` → `#hud-gold-guide`):** Biến ô Vàng trên HUD thành nút bấm mở bảng tóm tắt **5 công dụng chính của Vàng** kèm trạng thái `Đủ (XG)` / `XG` cập nhật theo thời gian thực và lối tắt mở nhanh Rương Gacha / Balo `[I]` (giữ chuẩn 16-bit: chữ chẵn `>= 12px`, `0` `backdrop-filter`, nút chạm `>= 44×44px` trên di động)."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Tinh gọn bảng rơi đồ quái & Boss — hết nổ rác ngập màn hình (`src/data/lootTables.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`):**",
+          "depth": 0
+        },
+        {
+          "text": "Rút gọn mạnh toàn bộ bảng `ENEMY_DROP_TABLES` và `extraByMap`: tổng số dòng drop giảm từ `1,140` xuống còn **`708` dòng** (`95` bảng, **`0` gaps**); quái thường chỉ còn `4–7` mục trọng tâm (1 nguyên liệu vùng chính + thuốc hồi phục + 1–2 món hiếm, gỡ bỏ rác bột sắc tố & hàng loạt vũ khí khác hệ trên quái rác); Boss giảm danh sách bảo đảm từ `6–12` xuống **`2–3` vật phẩm biểu tượng** mà vẫn bảo toàn 100% `16` trang bị Exotic `dropOnly`, đồ độc quyền theo từng map và đủ `194/194` item có nguồn rơi hợp lệ trên `/wiki`.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung bộ lọc chiến lợi phẩm hạ quái **`curateMonsterKillDrops()`** kết nối cho cả chơi đơn (`src/systems/combat.ts`) lẫn Khách Co-op (`src/game.ts`): (a) tự động ánh xạ vũ khí thường khác hệ sang vũ khí cùng bậc của Class đang chơi (hoặc quy đổi thẳng đồ khác hệ thành Vàng), (b) gộp gọn các chồng nguyên liệu/thuốc trùng nhau, và (c) giới hạn trần sạch mỗi lần hạ quái (`<= 2` món quái thường, `<= 3` món Mini-Boss, `<= 5` món Boss — luôn ưu tiên giữ Cổ Vật Ẩn / Exotic / Huy hiệu Boss trước, toàn bộ phần dư tự động quy đổi trực tiếp thành Vàng thưởng).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp phản hồi nhặt đồ (`src/game.ts`): thay dòng chữ mơ hồ `LOOT!` / `+2 ITEM` bằng **tên vật phẩm thực tế** (`★ Kiếm Cỏ Xám`, `+2 Lõi Glitch`, `🗝 Chìa Mùa Xuân`), kèm cụm đồng xu vàng xếp tầng nổi bật cho các đống Vàng lớn (`>= 50G` / `>= 120G`).",
+          "depth": 1
+        },
+        {
+          "text": "**2. Làm rõ công dụng & mở rộng nguồn tiêu Vàng (`G`) đáng giá (`src/data/enemies.ts`, `src/data/items.ts`, `src/systems/gachaSystem.ts`, `src/ui/HUD.ts`, `src/ui/DialogueModal.ts`, `src/ui/GachaModal.ts`, `index.html`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tăng lượng **Vàng (`G`)** rơi từ toàn bộ 27 quái & Boss thêm `+35–45%` để Vàng trở thành phần thưởng chủ lực, dễ hiểu nhất mỗi khi hạ quái.",
+          "depth": 1
+        },
+        {
+          "text": "**Shop Mira (`DialogueModal.ts`, `MERCHANT_STOCK`):** Bổ sung 4 nguyên liệu rèn cơ bản (`Quặng Sắt Xám` `20G`, `Lõi Glitch` `22G`, `Mảnh Lăng Kính` `38G`, `Mảnh Thạch Anh` `40G`, không chạm item bị hạn chế), dải tóm tắt **Lợi ích của Vàng**, nút lọc mặc định **`✓ Đúng hệ`** cho mục Vũ Khí & Trang Bị, và **2 Chúc Phúc Chiến Đấu 5 phút bằng Vàng** (`buyGoldBlessing`): *Chúc Phúc Săn Báu* (`120G`: `+15% ATK, +10% SPD, +10% Crit, +25% Vàng rơi` + hồi 100% HP/Thể lực, hiển thị icon buff đồng xu vàng trên HUD) và *Chúc Phúc Pháo Đài* (`100G`: `+25% DEF, Khiên 12s, Hồi 100% HP/Thể lực`).",
+          "depth": 1
+        },
+        {
+          "text": "**Đài Rương Gacha `[K]` (`GachaSystem.buyKeyWithGold`, `GachaModal.ts`):** Thêm nút **`💰 MUA CHÌA`** trực tiếp bằng Vàng (`180G` Xuân / `320G` Đông / `520G` Hạ / `780G` Nhật Thực) tạo điểm tiêu Vàng hấp dẫn ở mọi giai đoạn.",
+          "depth": 1
+        },
+        {
+          "text": "**Hướng dẫn Công Dụng Của Vàng ngay trên HUD (`#hud-gold` → `#hud-gold-guide`):** Biến ô Vàng trên HUD thành nút bấm mở bảng tóm tắt **5 công dụng chính của Vàng** kèm trạng thái `Đủ (XG)` / `XG` cập nhật theo thời gian thực và lối tắt mở nhanh Rương Gacha / Balo `[I]` (giữ chuẩn 16-bit: chữ chẵn `>= 12px`, `0` `backdrop-filter`, nút chạm `>= 44×44px` trên di động).",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/lootTables.ts",
+        "src/data/enemies.ts",
+        "src/data/items.ts",
+        "src/world/entities.ts",
+        "src/systems/combat.ts",
+        "src/systems/gachaSystem.ts",
+        "src/game.ts",
+        "src/ui/HUD.ts",
+        "src/ui/DialogueModal.ts",
+        "src/ui/GachaModal.ts",
+        "index.html",
+        "style.css",
+        "tests/lootEconomyTests.ts",
+        "tests/featureTests.ts",
+        "public/data/map-drops.{json,csv}",
+        "public/data/wiki-catalog.json",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/data/lootTables.ts`, `src/data/enemies.ts`, `src/data/items.ts`, `src/world/entities.ts`, `src/systems/combat.ts`, `src/systems/gachaSystem.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/DialogueModal.ts`, `src/ui/GachaModal.ts`, `index.html`, `style.css`, `tests/lootEconomyTests.ts` (**Suite 49**), `tests/featureTests.ts`, `public/data/map-drops.{json,csv}`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run export:map-drops` (`95` bảng, `708` dòng, `0` gaps), `npm run build:wiki` (`194` items, `27` enemies), `npm run typecheck`, `npm test` (**137/137 feature suites PASS** gồm 100k Drop Simulation, Phase 6 Wiki Autogen, Batch Production, Co-op Balance và **Suite 49** mới), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`731` files secret scan + `15/15` dist artifacts PASS).",
+      "handoff": "Không có — hoàn toàn tương thích ngược với Save V2/V3, `rollEnemyDropTable` / `rollMapSourceLoot` giữ nguyên xác suất chuẩn, chỉ áp dụng `curateMonsterKillDrops()` tại tầng sinh loot chiến đấu.",
+      "nextSteps": "Theo dõi phản hồi người chơi thực tế về tốc độ tích Vàng ở giai đoạn đầu (Lv 1–6) và cân nhắc thêm tính năng dùng Vàng làm mới/chọn mục tiêu Rèn Vận Mệnh nếu người chơi dư nhiều Vàng ở hậu kỳ."
+    },
     {
       "id": "2026-12-07-sua-dong-bo-multiplayer-lien-trinh-duyet-tho",
       "rawTimestamp": "2026-12-07 00:05",

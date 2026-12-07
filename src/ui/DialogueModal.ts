@@ -197,6 +197,7 @@ export interface RegionalBuffPayload {
   atkPct?: number;
   critBonus?: number;
   defPct?: number;
+  goldPct?: number;
   shieldSec?: number;
   healPct?: number;
 }
@@ -207,6 +208,7 @@ export interface RegionalBuffPayload {
  */
 export interface DialogueGameBridge {
   applyRegionalBuff?: (buff: RegionalBuffPayload) => void;
+  buyGoldBlessing?: (kind: "hunter" | "bastion") => { ok: boolean; reason?: string; cost: number };
   respawnDefeatedBosses?: () => number | boolean | void;
   setDungeonChallengeTier?: (tier: 1 | 2 | 3) => void;
   applyDungeonBlessing?: (kind: "fury" | "bastion" | "swiftness") => void;
@@ -730,6 +732,7 @@ export class DialogueModalUI {
   private animateScrollOnce = false;
   private customSpeechLine: string | null = null;
   private shopSellView = false;
+  private shopOnlyClassGear = true;
   private activeSideTab: "quests" | "in_progress" | "services" = "quests";
   private selectedQuestId: string | null = null;
   private claimedPackKeys = new Set<string>();
@@ -1360,6 +1363,14 @@ export class DialogueModalUI {
             </button>
           </div>
         </div>
+        <div class="shop-gold-guide-strip">
+          <b>${renderPixelIcon("coin", 12)} Lợi ích của Vàng (G):</b>
+          <span>Mở Balo 80 ô</span> ·
+          <span>Mua Thuốc &amp; Nguyên liệu rèn</span> ·
+          <span>Chúc Phúc 5 phút</span> ·
+          <span>Cường hóa +1..+10 (Kael)</span> ·
+          <span>Mua Chìa Gacha [G]</span>
+        </div>
       `;
 
       // Retail Sell View right under status strip when toggled ON
@@ -1407,6 +1418,39 @@ export class DialogueModalUI {
         serviceBodyHtml += `</div>`;
       }
 
+      // Gold Combat Blessings (5 minutes — high-value repeatable Gold sink!)
+      const hunterActiveSec = Math.ceil(this.game.player.goldBuffTime ?? 0);
+      const bastionActiveSec = Math.ceil(this.game.player.defBuffTime ?? 0);
+      const canBuyHunter = this.game.inv.gold >= 120;
+      const canBuyBastion = this.game.inv.gold >= 100;
+      serviceBodyHtml += `
+        <div class="shop-cat-hdr">${renderPixelIcon("spark", 14)} Chúc Phúc Chiến Đấu Bằng Vàng (Hiệu lực 5 Phút)</div>
+        <div class="shop-blessing-grid">
+          <div class="pixel-card shop-blessing-card" style="border-color:#ffd166">
+            <div class="shop-blessing-head">
+              <b style="color:#ffe066">✦ Chúc Phúc Săn Báu</b>
+              ${hunterActiveSec > 0 ? `<span class="shop-owned-pill" style="color:#44ee88">Đang bật · ${hunterActiveSec}s</span>` : `<span class="shop-owned-pill">5 phút</span>`}
+            </div>
+            <div class="shop-desc">+15% ATK · +10% Tốc chạy · +10% Crit · <b style="color:#ffe066">+25% Vàng rơi</b> &amp; hồi đầy 100% HP/Thể lực.</div>
+            <div class="shop-item-foot">
+              <span class="shop-sell-pill">Lý tưởng khi farm quái &amp; săn Boss</span>
+              <button type="button" class="px-btn sm ${canBuyHunter ? "good is-affordable" : "disabled is-unaffordable"} shop-buy-btn" data-buy-blessing="hunter">${renderPixelIcon("coin", 12)} Nhận · 120G</button>
+            </div>
+          </div>
+          <div class="pixel-card shop-blessing-card" style="border-color:#5ef2ff">
+            <div class="shop-blessing-head">
+              <b style="color:#5ef2ff">🛡 Chúc Phúc Pháo Đài</b>
+              ${bastionActiveSec > 0 ? `<span class="shop-owned-pill" style="color:#44ee88">Đang bật · ${bastionActiveSec}s</span>` : `<span class="shop-owned-pill">5 phút</span>`}
+            </div>
+            <div class="shop-desc">+25% DEF · Khiên Hộ Thể 12s &amp; hồi đầy 100% HP/Thể lực ngay lập tức.</div>
+            <div class="shop-item-foot">
+              <span class="shop-sell-pill">Lý tưởng khi đi Boss &amp; Hầm ngục</span>
+              <button type="button" class="px-btn sm ${canBuyBastion ? "good is-affordable" : "disabled is-unaffordable"} shop-buy-btn" data-buy-blessing="bastion">${renderPixelIcon("coin", 12)} Nhận · 100G</button>
+            </div>
+          </div>
+        </div>
+      `;
+
       // Backpack Expansion Upgrades (40 -> 50 -> 60 -> 70 -> 80 slots)
       serviceBodyHtml += `<div class="shop-cat-hdr">${renderPixelIcon("bag", 14)} Mở Rộng Balo Hành Trang (Tối đa 80 Ô)</div><div class="backpack-shop-grid">`;
       for (const bp of BACKPACK_UPGRADES) {
@@ -1445,16 +1489,19 @@ export class DialogueModalUI {
         return getEffectiveBuyPrice(def, ov) !== null;
       };
 
-      const groups: { title: string; icon: PixelIconName; ids: string[] }[] = [
+      const allShopEquipIds = MERCHANT_STOCK.filter(
+        (id) => ITEMS[id]?.category === "equipment" && isEnabledShopItem(id)
+      );
+      const visibleShopEquipIds = this.shopOnlyClassGear
+        ? allShopEquipIds.filter((id) => {
+            const d = ITEMS[id];
+            return d ? canClassEquip(d, this.game.player.classId) : false;
+          })
+        : allShopEquipIds;
+
+      const groups: { title: string; icon: PixelIconName; ids: string[]; isEquip?: boolean }[] = [
         {
-          title: "Thẻ Dịch Vụ & Đổi Tên Nhân Vật",
-          icon: "pencil",
-          ids: MERCHANT_STOCK.filter(
-            (id) => ITEMS[id]?.consumableKind === "rename_ticket" && isEnabledShopItem(id)
-          ),
-        },
-        {
-          title: "Dược Phẩm Tiêu Thụ (Đa Tier)",
+          title: "Dược Phẩm & Bùa Hộ Mệnh",
           icon: "heart",
           ids: MERCHANT_STOCK.filter(
             (id) =>
@@ -1464,20 +1511,31 @@ export class DialogueModalUI {
           ),
         },
         {
-          title: "Vũ Khí & Trang Bị",
-          icon: "sword",
-          ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "equipment" && isEnabledShopItem(id)),
-        },
-        {
-          title: "Nguyên Liệu Rèn",
+          title: "Nguyên Liệu Rèn & Bột Sắc Tố",
           icon: "anvil",
           ids: MERCHANT_STOCK.filter((id) => ITEMS[id]?.category === "material" && isEnabledShopItem(id)),
+        },
+        {
+          title: "Vũ Khí & Trang Bị",
+          icon: "sword",
+          ids: visibleShopEquipIds,
+          isEquip: true,
+        },
+        {
+          title: "Thẻ Dịch Vụ & Đổi Tên Nhân Vật",
+          icon: "pencil",
+          ids: MERCHANT_STOCK.filter(
+            (id) => ITEMS[id]?.consumableKind === "rename_ticket" && isEnabledShopItem(id)
+          ),
         },
       ];
 
       for (const g of groups) {
         if (g.ids.length === 0) continue;
-        serviceBodyHtml += `<div class="shop-cat-hdr">${renderPixelIcon(g.icon, 14)} ${g.title}</div><div class="shop-grid">`;
+        const filterBtn = g.isEquip
+          ? `<button type="button" class="px-btn sm ${this.shopOnlyClassGear ? "primary" : ""} shop-class-filter-btn" data-action="toggle-shop-class-filter">${this.shopOnlyClassGear ? `✓ Đúng hệ (${visibleShopEquipIds.length})` : `Mọi hệ (${allShopEquipIds.length})`}</button>`
+          : "";
+        serviceBodyHtml += `<div class="shop-cat-hdr shop-cat-hdr-row"><span>${renderPixelIcon(g.icon, 14)} ${g.title}</span>${filterBtn}</div><div class="shop-grid">`;
         for (const id of g.ids) {
           const def = ITEMS[id];
           if (!def) continue;
@@ -1927,6 +1985,30 @@ export class DialogueModalUI {
       el.addEventListener("click", () => {
         sfx.playUiClick();
         this.shopSellView = !this.shopSellView;
+        this.render();
+      });
+    });
+
+    this.bodyEl.querySelectorAll("[data-action='toggle-shop-class-filter']").forEach((el) => {
+      el.addEventListener("click", () => {
+        sfx.playUiClick();
+        this.shopOnlyClassGear = !this.shopOnlyClassGear;
+        this.render();
+      });
+    });
+
+    this.bodyEl.querySelectorAll("[data-buy-blessing]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const kind = (el as HTMLElement).dataset.buyBlessing as "hunter" | "bastion" | undefined;
+        if (!kind) return;
+        const bridge = this.game as unknown as DialogueGameBridge;
+        const res = bridge.buyGoldBlessing?.(kind);
+        if (!res || !res.ok) {
+          sfx.playForgeFail();
+          this.game.uiToast(res?.reason ?? "Không đủ Vàng!", "warn");
+          return;
+        }
+        this.game.refreshHud();
         this.render();
       });
     });

@@ -12240,3 +12240,201 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   v4.4.3 — GOLD UTILITY GUIDE, MIRA BLESSINGS & CLEAN LOOT UX (16-BIT)
+   ========================================================================== */
+button.hud-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  appearance: none;
+  transition: border-color 120ms steps(2), background 120ms steps(2);
+}
+
+button.hud-gold:hover,
+button.hud-gold[aria-expanded="true"] {
+  border-color: #ffe066;
+  background: #241b0b;
+}
+
+.hud-gold-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 12px;
+  line-height: 1;
+  color: #100e1c;
+  background: #ffe066;
+  margin-left: 2px;
+  font-weight: 800;
+}
+
+.hud-gold-guide {
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: #141122;
+  border: 2px solid #d4a638;
+  box-shadow: 0 4px 0 #080710;
+  color: #eef2ff;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.4;
+  max-width: 340px;
+}
+
+.hud-gold-guide .hgg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #ffe066;
+  font-size: 12px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #3c3454;
+}
+
+.hud-gold-guide .hgg-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-gold-guide .hgg-close {
+  background: #231e36;
+  border: 1px solid #595078;
+  color: #e2e8f0;
+  font-size: 12px;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+
+.hud-gold-guide .hgg-active-buff {
+  background: #2b220d;
+  border: 1px solid #ffd166;
+  color: #ffe066;
+  padding: 4px 6px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hud-gold-guide .hgg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-gold-guide .hgg-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #d6def5;
+}
+
+.hud-gold-guide .hgg-ok {
+  color: #44ee88;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hud-gold-guide .hgg-need {
+  color: #ffd166;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hud-gold-guide .hgg-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #3c3454;
+}
+
+.shop-gold-guide-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 10px;
+  padding: 7px 10px;
+  background: #1c1628;
+  border: 1px solid #8c6d24;
+  color: #e6dcc2;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.shop-gold-guide-strip b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffe066;
+}
+
+.shop-blessing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.shop-blessing-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px;
+  background: #171326;
+}
+
+.shop-blessing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.shop-cat-hdr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.shop-cat-hdr-row > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shop-class-filter-btn {
+  font-size: 12px;
+  padding: 3px 8px;
+}
+
+@media (pointer: coarse), (max-width: 900px) {
+  button.hud-gold {
+    min-height: 36px;
+    padding: 4px 8px;
+  }
+  .hud-gold-guide .hgg-close,
+  .hud-gold-guide .hgg-foot .px-btn,
+  .shop-class-filter-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

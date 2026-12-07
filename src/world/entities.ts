@@ -145,6 +145,8 @@ export interface PlayerEntity {
   atkBuffCrit: number;
   defBuffTime: number;
   defBuffPct: number;
+  goldBuffTime?: number;
+  goldBuffPct?: number;
   aegisTime: number;
   coatingTime: number;
   coatingElement: InfusableElement | null;

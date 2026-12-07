@@ -102,10 +102,11 @@
               <div id="hud-weapon-mini" class="item-well hud-weapon-mini" title="Vũ khí đang trang bị">
                 <canvas id="hud-weapon-mini-cv" width="24" height="24"></canvas>
               </div>
-              <div id="hud-gold" class="hud-gold">30 G</div>
+              <button id="hud-gold" class="hud-gold" type="button" data-touch-target aria-expanded="false" title="Nhấn để xem Vàng (G) dùng làm gì">30 G</button>
               <button id="hud-plate-profile-btn" class="hud-mini-btn" type="button" data-touch-target style="color:#ffd166;border-color:#ffd166" title="Mở Hồ Sơ, Danh Thiếp &amp; Ấn Ký Vinh Danh [C]">🪪 HỒ SƠ [C]</button>
               <div id="hud-session-badge" class="hud-session-badge">GUEST · KHÔNG LƯU VĨNH VIỄN</div>
             </div>
+            <div id="hud-gold-guide" class="hud-gold-guide hidden" role="dialog" aria-label="Công dụng của Vàng"></div>
             <div class="hud-meta-row">
               <span id="hud-biome">THỊ TRẤN KHỞI NGUYÊN (SAFE)</span>
             </div>
@@ -917,6 +918,7 @@
               <button id="btn-gacha-roll5" class="px-btn gacha-roll-btn roll-5">★ MỞ ×5</button>
             </div>
             <div class="gacha-util-btns">
+              <button id="btn-gacha-buy-key" class="px-btn sm warn" title="Mua trực tiếp 1 Chìa Rương Mùa bằng Vàng">💰 MUA CHÌA</button>
               <button id="btn-gacha-craft-key" class="px-btn sm primary" title="Mở Lò Rèn Lăng Kính để đúc Chìa Mùa">⚒ RÈN CHÌA</button>
               <button id="btn-gacha-rates" class="px-btn sm">📊 TỈ LỆ</button>
               <button id="btn-gacha-history" class="px-btn sm">📜 LỊCH SỬ</button>

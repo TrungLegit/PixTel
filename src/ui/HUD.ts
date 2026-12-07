@@ -23,6 +23,7 @@ import { drawProfileAvatar } from "../graphics/profileCosmeticsRenderer";
 import type { ProfileAvatarId } from "../data/achievements";
 import { ELEMENT_META } from "../data/elements";
 import { ELEMENT_DISPLAY } from "../systems/forgeSystem";
+import { BACKPACK_UPGRADES } from "../systems/inventorySystem";
 import {
   DIFFICULTY_DEFS,
   DUNGEON_DEFS,
@@ -149,6 +150,8 @@ export class HudUI {
   private questBoxEl: HTMLElement | null = null;
   private chatGearBtn: HTMLButtonElement | null = null;
   private chatGearBadge: HTMLElement | null = null;
+  private goldGuideOpen = false;
+  private goldGuideEl: HTMLElement | null = null;
   onToggleTouch?: () => void;
 
   constructor(game: PixTelOpenWorldGame) {
@@ -160,6 +163,30 @@ export class HudUI {
     this.toastContainer = document.getElementById("toast-stack")!;
     this.tutorialBannerEl = document.getElementById("hud-tutorial-banner");
     this.partyBoxEl = document.getElementById("hud-party-box");
+    this.goldGuideEl = document.getElementById("hud-gold-guide");
+    const hudGoldBtn = document.getElementById("hud-gold");
+    hudGoldBtn?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      sfx.unlock();
+      sfx.playUiClick();
+      this.goldGuideOpen = !this.goldGuideOpen;
+      hudGoldBtn.setAttribute("aria-expanded", String(this.goldGuideOpen));
+      this._renderGoldGuide();
+    });
+    this.goldGuideEl?.addEventListener("click", (ev) => {
+      const target = ev.target as HTMLElement | null;
+      if (!target) return;
+      const act = target.closest<HTMLElement>("[data-gold-act]")?.dataset.goldAct;
+      if (!act) return;
+      ev.stopPropagation();
+      sfx.playUiClick();
+      this.goldGuideOpen = false;
+      hudGoldBtn?.setAttribute("aria-expanded", "false");
+      this.goldGuideEl?.classList.add("hidden");
+      if (act === "gacha") this.game.setModal("gacha");
+      else if (act === "bag") this.game.setModal("inventory");
+      else if (act === "close") return;
+    });
     const avatarTriggerEl =
       this.hudRoot.querySelector<HTMLElement>(".hud-avatar-frame") ??
       document.getElementById("hud-hero-avatar");
@@ -972,7 +999,10 @@ export class HudUI {
       this.lastGoldRendered = this.game.inv.gold;
       const goldEl = document.getElementById("hud-gold");
       if (goldEl) {
-        goldEl.innerHTML = `${renderPixelIcon("coin", 12)}<span>${this.game.inv.gold} G</span>`;
+        goldEl.innerHTML = `${renderPixelIcon("coin", 12)}<span>${this.game.inv.gold} G</span><span class="hud-gold-hint" aria-hidden="true">?</span>`;
+      }
+      if (this.goldGuideOpen) {
+        this._renderGoldGuide();
       }
     }
     const expMap = Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, this.game.currentMapId)
@@ -1194,6 +1224,14 @@ export class HudUI {
           countTxt: `${Math.ceil(p.chromaGustTime)}`,
           color: "#5ef2d6",
           title: `Gió Sắc Độ +18% (${Math.ceil(p.chromaGustTime)}s)`,
+        });
+      }
+      if ((p.goldBuffTime ?? 0) > 0) {
+        buffEntries.push({
+          icon: "coin",
+          countTxt: `${Math.ceil(p.goldBuffTime ?? 0)}`,
+          color: "#ffe066",
+          title: `Chúc Phúc Săn Báu +${Math.round((p.goldBuffPct ?? 0.25) * 100)}% Vàng rơi (${Math.ceil(p.goldBuffTime ?? 0)}s)`,
         });
       }
       if (p.bleachDebuffTime > 0) {
@@ -2540,5 +2578,53 @@ export class HudUI {
     const top = Math.max(10, rect.top - th - 10);
     tipEl.style.left = `${Math.round(left)}px`;
     tipEl.style.top = `${Math.round(top)}px`;
+  }
+
+  private _renderGoldGuide() {
+    const el = this.goldGuideEl;
+    if (!el) return;
+    if (!this.goldGuideOpen) {
+      el.classList.add("hidden");
+      return;
+    }
+
+    const gold = this.game.inv.gold;
+    const nextBp = BACKPACK_UPGRADES.find((u) => u.tier === this.game.inv.backpackTier + 1);
+    const wpn = this.game.inv.getValidEquippedWeapon(this.game.player.classId);
+    const enhInfo = wpn ? this.game.forge.getEnhanceInfo(wpn, this.game.inv, false) : null;
+    const enhancePrice = enhInfo && enhInfo.goldCost > 0 ? enhInfo.goldCost : 58;
+    const biomeBanner =
+      GACHA_BANNERS.find((b) => b.biome === this.game.currentBiome) ?? GACHA_BANNERS[0];
+    const gachaKeyPrice = this.game.gacha.getKeyGoldPrice(biomeBanner.id);
+    const hunterSec = Math.ceil(this.game.player.goldBuffTime ?? 0);
+
+    const statusBadge = (cost: number) =>
+      gold >= cost
+        ? `<span class="hgg-ok">Đủ (${cost}G)</span>`
+        : `<span class="hgg-need">${cost}G</span>`;
+
+    const bpRow = nextBp
+      ? `<li><span>🎒 Mở Balo lên ${nextBp.totalSlots} ô (Mira / [I])</span>${statusBadge(nextBp.price)}</li>`
+      : `<li><span>🎒 Balo Hành Trang</span><span class="hgg-ok">MAX 80 ô</span></li>`;
+
+    el.innerHTML = `
+      <div class="hgg-head">
+        <span>${renderPixelIcon("coin", 14)} <b>VÀNG (${gold} G) DÙNG LÀM GÌ?</b></span>
+        <button type="button" class="hgg-close" data-gold-act="close" aria-label="Đóng">✕</button>
+      </div>
+      ${hunterSec > 0 ? `<div class="hgg-active-buff">✦ Chúc Phúc Săn Báu: +25% Vàng rơi (${hunterSec}s)</div>` : ""}
+      <ul class="hgg-list">
+        <li><span>⚒ Cường hóa &amp; Rèn trang bị (Thợ Rèn Kael)</span>${statusBadge(enhancePrice)}</li>
+        <li><span>✨ Chúc Phúc 5 phút (+ATK/+DEF/+25% Vàng · Mira)</span>${statusBadge(100)}</li>
+        <li><span>🧪 Mua Thuốc, Bùa Bất Diệt &amp; Nguyên liệu (Mira)</span>${statusBadge(20)}</li>
+        ${bpRow}
+        <li><span>🗝 Mua Chìa Rương Gacha [G] (${escapeHtml(biomeBanner.seasonTag.split("·")[0].trim())})</span>${statusBadge(gachaKeyPrice)}</li>
+      </ul>
+      <div class="hgg-foot">
+        <button type="button" class="px-btn sm warn" data-gold-act="gacha">🗝 Rương Gacha</button>
+        <button type="button" class="px-btn sm" data-gold-act="bag">🎒 Balo [I]</button>
+      </div>
+    `;
+    el.classList.remove("hidden");
   }
 }

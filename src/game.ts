@@ -6,6 +6,7 @@ import { STARTER_WEAPON_BY_CLASS } from "./data/equipments";
 import { getWeaponSkillForItem, getWeaponSkillTargeting } from "./data/weaponSkills";
 import { CONSUMABLE_GROUP_LABELS, ITEMS, RARITY_INFO, createItemInstance, getItemTier } from "./data/items";
 import {
+  curateMonsterKillDrops,
   derivePlayerLuckRating,
   getMapSourceLootTable,
   rollEnemyDropTable,
@@ -1102,6 +1103,8 @@ export class PixTelOpenWorldGame {
       atkBuffCrit: 0,
       defBuffTime: 0,
       defBuffPct: 0,
+      goldBuffTime: 0,
+      goldBuffPct: 0,
       aegisTime: 0,
       coatingTime: 0,
       coatingElement: null,
@@ -4224,7 +4227,11 @@ export class PixTelOpenWorldGame {
             restoredBiome,
           });
         if (!handled) {
-          if (getMapSourceLootTable(this.currentMapId, sourceKind, pkt.defId)) {
+          const isMiniBoss = !pkt.isBoss && Boolean(edef.ai?.startsWith("mini_"));
+          const goldBlessingMult =
+            (this.player.goldBuffTime ?? 0) > 0 ? 1 + (this.player.goldBuffPct ?? 0.25) : 1;
+          const matrixTable = getMapSourceLootTable(this.currentMapId, sourceKind, pkt.defId);
+          if (matrixTable) {
             const minMapLevel = MAP_CATALOG[this.currentMapId].minLevel;
             const outcome = rollMapSourceLoot({
               mapId: this.currentMapId,
@@ -4238,18 +4245,32 @@ export class PixTelOpenWorldGame {
               pityCounters: this.localLootPityCounters,
             });
             this.localLootPityCounters = { ...outcome.pityCounters };
-            if (outcome.goldBonus > 0) {
-              this.spawner.spawnGoldLoot(pkt.x, pkt.y, Math.max(1, Math.round(outcome.goldBonus * goldScale)));
+            const guaranteedIds = new Set((matrixTable.guaranteed ?? []).map((g) => g.itemId));
+            const curated = curateMonsterKillDrops(outcome.drops, {
+              classId: this.player.classId,
+              isBoss: pkt.isBoss,
+              isMiniBoss,
+              guaranteedItemIds: guaranteedIds,
+            });
+            const totalGold = Math.round((outcome.goldBonus + curated.convertedGold) * goldScale * goldBlessingMult);
+            if (totalGold > 0) {
+              this.spawner.spawnGoldLoot(pkt.x, pkt.y, Math.max(1, totalGold));
             }
-            for (const d of outcome.drops) {
+            for (const d of curated.drops) {
               this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
             }
           } else {
             const [gMin, gMax] = edef.gold;
             const rawGold = gMin + Math.floor(Math.random() * (gMax - gMin + 1));
-            this.spawner.spawnGoldLoot(pkt.x, pkt.y, Math.max(1, Math.round(rawGold * goldScale)));
-            const drops = rollEnemyDropTable(pkt.defId, this.currentMapId);
-            for (const d of drops) {
+            const rawDrops = rollEnemyDropTable(pkt.defId, this.currentMapId);
+            const curated = curateMonsterKillDrops(rawDrops, {
+              classId: this.player.classId,
+              isBoss: pkt.isBoss,
+              isMiniBoss,
+            });
+            const totalGold = Math.max(1, Math.round((rawGold + curated.convertedGold) * goldScale * goldBlessingMult));
+            this.spawner.spawnGoldLoot(pkt.x, pkt.y, totalGold);
+            for (const d of curated.drops) {
               this.spawner.spawnItemLoot(pkt.x, pkt.y, d.itemId, d.qty, d.enhanceLevel);
             }
           }
@@ -5381,9 +5402,56 @@ export class PixTelOpenWorldGame {
       }
       this.vfx.spawnLive("impacts/shield-block", { x: this.player.x, y: this.player.y, follow: this.player, maxLife: 1.0 });
     }
+    if (buff.goldPct && buff.durationSec > 0) {
+      this.player.goldBuffTime = Math.max(this.player.goldBuffTime ?? 0, buff.durationSec);
+      this.player.goldBuffPct = Math.max(this.player.goldBuffPct ?? 0, buff.goldPct);
+    }
     this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
     this.ui.onToast(`✦ ${buff.label}`, "epic");
     this.ui.onHudUpdate();
+  }
+
+  /** Gold Sink at Mira Merchant Shop: purchase a 5-minute Combat & Treasure Blessing with Gold. */
+  buyGoldBlessing(kind: "hunter" | "bastion"): { ok: boolean; reason?: string; cost: number } {
+    const offers: Record<"hunter" | "bastion", { cost: number; payload: RegionalBuffPayload }> = {
+      hunter: {
+        cost: 120,
+        payload: {
+          id: "gold_blessing_hunter",
+          label: "Chúc Phúc Săn Báu (5 phút: +15% ATK, +10% SPD, +10% Crit, +25% Vàng rơi)",
+          durationSec: 300,
+          atkPct: 0.15,
+          speedPct: 0.1,
+          critBonus: 10,
+          goldPct: 0.25,
+          healPct: 1.0,
+        },
+      },
+      bastion: {
+        cost: 100,
+        payload: {
+          id: "gold_blessing_bastion",
+          label: "Chúc Phúc Pháo Đài (5 phút: +25% DEF, Khiên 12s, Hồi đầy 100% HP)",
+          durationSec: 300,
+          defPct: 0.25,
+          shieldSec: 12,
+          healPct: 1.0,
+        },
+      },
+    };
+    const offer = offers[kind];
+    if (this.inv.gold < offer.cost) {
+      return {
+        ok: false,
+        cost: offer.cost,
+        reason: `Cần ${offer.cost}G để nhận chúc phúc (hiện có ${this.inv.gold}G).`,
+      };
+    }
+    this.inv.gold -= offer.cost;
+    sfx.playBuy();
+    this.applyRegionalBuff(offer.payload);
+    this.saveGame(false);
+    return { ok: true, cost: offer.cost };
   }
 
   respawnDefeatedBosses(): number {
@@ -6179,12 +6247,19 @@ export class PixTelOpenWorldGame {
       if (def.rarity === "legendary") {
         this.vfx.spawnPooled("crit-gold", { x: loot.x, y: loot.y - 6, scale: 0.9 });
       }
-      this.vfx.spawnDamageText(
-        loot.x,
-        loot.y - 8,
-        loot.item.qty > 1 ? `+${loot.item.qty} ITEM` : `LOOT!`,
-        { color: RARITY_INFO[def.rarity].color, crit: isRare }
-      );
+      const shortName = def.name.length > 20 ? `${def.name.slice(0, 19)}…` : def.name;
+      const pickupTag =
+        def.category === "equipment"
+          ? `★ ${shortName}`
+          : def.gachaKeyBiome
+            ? `🗝 ${shortName}`
+            : loot.item.qty > 1
+              ? `+${loot.item.qty} ${shortName}`
+              : `+1 ${shortName}`;
+      this.vfx.spawnDamageText(loot.x, loot.y - 8, pickupTag, {
+        color: RARITY_INFO[def.rarity].color,
+        crit: isRare || def.category === "equipment",
+      });
       if (def.isHidden) {
         this.unlockHiddenItem(def.id);
         this.vfx.spawnLive("pixtel/rainbow-burst", { x: loot.x, y: loot.y - 6, priority: 6, maxLife: 1.1 });
@@ -6202,7 +6277,9 @@ export class PixTelOpenWorldGame {
         this.saveGame(false);
       }
       if (def.category === "equipment") {
-        this.ui.onToast(`Đã nhặt [${RARITY_INFO[def.rarity].label}] ${def.name}! Nhấn [I / B] để xem.`, isRare ? "epic" : "good");
+        this.ui.onToast(`⚔ Nhặt [${RARITY_INFO[def.rarity].label}] ${def.name} — Nhấn [I] để mặc`, isRare ? "epic" : "good");
+      } else if (def.gachaKeyBiome) {
+        this.ui.onToast(`🗝 Nhặt ${def.name} — Dùng mở Rương Mùa [G]!`, "good");
       }
       this.ui.onHudUpdate();
     }
@@ -7730,7 +7807,17 @@ export class PixTelOpenWorldGame {
       ctx.fillRect(sx - 3, sy + 1, 6, 2);
 
       if (l.kind === "gold") {
-        this.vfx.drawAtlasInstance(ctx, coinAtlas, sx, vy, this.time + l.bobPhase);
+        const goldAmt = l.gold ?? 0;
+        if (goldAmt >= 120) {
+          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx - 4, vy + 1, this.time + l.bobPhase + 0.3, 0, false, 0.9, 1);
+          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx + 4, vy + 1, this.time + l.bobPhase + 0.7, 0, false, 0.9, 1);
+          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx, vy - 2, this.time + l.bobPhase, 0, false, 1.15, 1);
+        } else if (goldAmt >= 50) {
+          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx - 3, vy + 1, this.time + l.bobPhase + 0.4, 0, false, 0.85, 1);
+          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx + 2, vy - 1, this.time + l.bobPhase, 0, false, 1.05, 1);
+        } else {
+          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx, vy, this.time + l.bobPhase);
+        }
       } else if (l.item) {
         const def = ITEMS[l.item.defId];
         const isHighRarity =
