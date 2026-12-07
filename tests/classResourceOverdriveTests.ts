@@ -452,5 +452,5 @@ export function runClassResourceOverdriveTests(
   assert.ok(!hudCss.includes(".hud-bar-line:has(.st-bar)"), "Mobile HUD keeps Class Resource Bar visible");
   assert.equal(getClassDef("pixel_tinker").resource.name, "Điện Năng");
 
-  return "PASS · Suite 56: v4.5.1 5-Class Resource System (TL/ML/NN/ĐN/TT), Sprint/Dash/Charge/E/E2 Costs, Passive Refunds & Per-Class Overdrive [Q]";
+  return "PASS · Suite 58: v4.5.3 5-Class Resource System (TL/ML/NN/ĐN/TT), Sprint/Dash/Charge/E/E2 Costs, Passive Refunds & Per-Class Overdrive [Q]";
 }

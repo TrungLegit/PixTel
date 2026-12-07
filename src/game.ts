@@ -105,7 +105,7 @@ import { drawItemIcon } from "./graphics/itemIcons";
 import { TileRenderer } from "./graphics/tileRenderer";
 import { VfxManager } from "./vfx/vfxManager";
 import { rasterText, textWidth } from "./vfx/pixelfx/core/font.js";
-import { drawOutlinedCanvasText, FONT_STACK_PIXEL } from "./utils/typography";
+import { drawOutlinedCanvasText, FONT_STACK_PIXEL, FONT_STACK_SANS } from "./utils/typography";
 import { TileKind, WorldMap } from "./world/worldMap";
 import { WorldSpawner } from "./world/spawner";
 import { findNearestInteractable, type InteractableTarget } from "./world/interactables";
@@ -123,6 +123,7 @@ import { ForgeSystem } from "./systems/forgeSystem";
 import { GachaSystem } from "./systems/gachaSystem";
 import { SaveSystem } from "./systems/saveSystem";
 import { CombatSystem, computeCoopXpMultiplier, type CombatContext } from "./systems/combat";
+import { ELITE_AFFIX_META, TELEGRAPH_COLORS, shouldSkipMobLightPass } from "./systems/mobTactics";
 import { getRangerWeaponSpec, getServerMinAttackIntervalMs } from "./systems/attackSpeed";
 import { CoopClient, type WebSocketFactory } from "./net/coopClient";
 import type { AccessTokenProvider } from "./net/cloudSaveClient";
@@ -464,6 +465,10 @@ export class PixTelOpenWorldGame {
   tutorialStep = 0;
   tutorialComboHits = 0;
   tutorialCompleted = false;
+  cinemaMode =
+    typeof window !== "undefined" &&
+    typeof window.location?.search === "string" &&
+    ["1", "true"].includes((new URLSearchParams(window.location.search).get("cinema") ?? "").toLowerCase());
   private tutorialMoveDist = 0;
   private tutorialReturnModal: ModalId = null;
   inTutorialDojo = false;
@@ -509,10 +514,12 @@ export class PixTelOpenWorldGame {
   private hudSyncTimer = 0;
   private weaponGlowTimer = 0;
   private weaponPixelfxTimer = 0;
+  private sprintParticleTimer = 0;
   private lastBarrierWarn = 0;
   private lastRaf = 0;
   private _loopStarted = false;
   private _lastFrameErrLogAt = 0;
+  private readonly _drawList: { y: number; draw: () => void }[] = [];
   private ui: GameUiCallbacks;
 
   accountLoggedIn = false;
@@ -1073,6 +1080,16 @@ export class PixTelOpenWorldGame {
       attackAnimDuration: 0.24,
       attackAnimKind: "slash_1",
       attackAnimAngle: 0,
+      attackAnimState: "attack",
+      activeComboStep: 1,
+      attackAnimElement: null,
+      skillRecastAnim: false,
+      strafeDir: 0,
+      turnFlashTime: 0,
+      prevMoveX: 0,
+      animFreezeTime: 0,
+      ultFlashTime: 0,
+      ultShakeEchoTime: 0,
       staminaCostPct: 0,
       poiseBreakPct: 0,
       skillCdPct: 0,
@@ -1725,11 +1742,12 @@ export class PixTelOpenWorldGame {
     this._snapCamera();
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
 
-    this.tutorialCompleted = false;
+    const showTutorialGuide = enableTutorial && !this.cinemaMode;
+    this.tutorialCompleted = this.cinemaMode;
     this.tutorialStep = 0;
     this.tutorialComboHits = 0;
     this.tutorialMoveDist = 0;
-    this.tutorialActive = enableTutorial;
+    this.tutorialActive = showTutorialGuide;
     this.tutorialReturnModal = null;
 
     this.running = true;
@@ -1743,7 +1761,7 @@ export class PixTelOpenWorldGame {
     if (playIntroCutscene) {
       this.playCutscene("scene_intro", null, () => {
         this.ui.onToast(
-          enableTutorial
+          showTutorialGuide
             ? `HỒI I — Chào mừng ${cleanName}! Mở Rương Tân Thủ [F] nhận Vũ Khí & xem Hướng Dẫn góc trái!`
             : `HỒI I — Chào mừng ${cleanName}! Mở Rương Tân Thủ [F] nhận Vũ Khí hoặc gặp Trưởng Làng Elian!`,
           "epic"
@@ -1752,7 +1770,7 @@ export class PixTelOpenWorldGame {
     } else {
       this.setModal(null);
       this.ui.onToast(
-        enableTutorial
+        showTutorialGuide
           ? `HỒI I — Mở Rương Tân Thủ [F] nhận Vũ Khí & làm theo Hướng Dẫn góc trái!`
           : `HỒI I — Mở Rương Tân Thủ [F] nhận Vũ Khí hoặc gặp Trưởng Làng Elian!`,
         "epic"
@@ -1868,7 +1886,7 @@ export class PixTelOpenWorldGame {
     this.stats = { reactionsTriggered: 0, ...data.stats };
     this.evaluateAchievements(true);
     this.profile = sanitizePlayerProfile(data.progression?.profile, this.unlockedAchievements);
-    this.tutorialCompleted = Boolean(data.tutorialCompleted);
+    this.tutorialCompleted = this.cinemaMode || Boolean(data.tutorialCompleted);
     this.tutorialActive = false;
     this.tutorialStep = 0;
     this.tutorialComboHits = 0;
@@ -3550,16 +3568,7 @@ export class PixTelOpenWorldGame {
       this.keys.has("ArrowDown") ||
       this.keys.has("ArrowLeft") ||
       this.keys.has("ArrowRight");
-    const animState: HeroAnimState =
-      !p.downed && (p.stormTime > 0 || p.attackAnimTime > 0)
-        ? "attack"
-        : !p.downed && p.dashing > 0
-          ? "dash"
-          : p.charging && p.chargeTime > 0.12
-            ? "charge"
-            : isMoving
-              ? "run"
-              : "idle";
+    const animState = this._resolveHeroAnimState(p, isMoving);
     const reqCharge = this.getRequiredChargeSec();
     const equip = {} as Record<EquipSlot, CompactEquipSlot | null>;
     for (const slot of EQUIP_SLOTS) {
@@ -3623,11 +3632,18 @@ export class PixTelOpenWorldGame {
       ...(this.profile.pinnedAchievements.length > 0 ? { pinnedAchievements: [...this.profile.pinnedAchievements] } : {}),
       honorPoints: this.getHonorPoints(),
       animState,
-      attackKind: p.stormTime > 0 ? "storm" : p.attackAnimKind,
+      attackKind: p.stormTime > 0 && p.attackAnimTime <= 0 ? "storm" : p.attackAnimKind,
       attackProgress:
-        p.stormTime > 0
+        p.stormTime > 0 && p.attackAnimTime <= 0
           ? (this.time * 2.2) % 1
           : Math.min(1, Math.max(0, 1 - p.attackAnimTime / Math.max(0.05, p.attackAnimDuration))),
+      ...(p.activeComboStep ? { comboStep: p.activeComboStep } : {}),
+      ...(p.skillRecastAnim ? { skillRecast: true } : {}),
+      ...(p.sprinting ? { sprinting: true } : {}),
+      ...(p.strafeDir ? { strafeDir: p.strafeDir } : {}),
+      ...((p.turnFlashTime ?? 0) > 0 ? { turnFlash: true } : {}),
+      ...((p.chromaticHuntTime ?? 0) > 0 ? { huntActive: true } : {}),
+      ...(p.attackAnimElement ? { attackElement: p.attackAnimElement } : {}),
       shieldGuard: p.shieldTime > 0,
       aegisActive: p.aegisTime > 0 || p.shieldTime > 0,
       buffActive: p.atkBuffTime > 0 || (p.chromaticHuntTime ?? 0) > 0,
@@ -3641,6 +3657,15 @@ export class PixTelOpenWorldGame {
       ...(turrets.length > 0 ? { turrets } : {}),
       equip,
     };
+  }
+
+  private _resolveHeroAnimState(p: PlayerEntity, isMoving: boolean): HeroAnimState {
+    if (p.downed) return "idle";
+    if (p.attackAnimTime > 0) return p.attackAnimState ?? "attack";
+    if (p.stormTime > 0) return "attack";
+    if (p.dashing > 0) return "dash";
+    if (p.charging && p.chargeTime > 0.12) return "charge";
+    return isMoving ? "run" : "idle";
   }
 
   private _buildEnemySnapshots(fullSync = false): EnemyNetSnapshot[] {
@@ -6969,7 +6994,9 @@ export class PixTelOpenWorldGame {
       }
 
       try {
-        this._render();
+        if (this.running && (typeof document === "undefined" || !document.hidden)) {
+          this._render();
+        }
       } catch (err) {
         this.recoverFromFrameError("render", err);
       }
@@ -7365,6 +7392,7 @@ export class PixTelOpenWorldGame {
               y: rp.snap.y,
               hp: rp.snap.hp,
               shieldGuard: rp.snap.shieldGuard,
+              classId: rp.snap.classId,
             }))
         : undefined;
 
@@ -7453,6 +7481,8 @@ export class PixTelOpenWorldGame {
       addHitstop: (s) => {
         if (!this.coop.isConnected) {
           this.hitstop = Math.max(this.hitstop, s);
+        } else {
+          this.player.animFreezeTime = Math.max(this.player.animFreezeTime ?? 0, s);
         }
       },
       notify: (msg, tone = "info") => this.ui.onToast(msg, tone),
@@ -7721,7 +7751,19 @@ export class PixTelOpenWorldGame {
     if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
     if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
-    if (p.attackAnimTime > 0) p.attackAnimTime = Math.max(0, p.attackAnimTime - dt);
+    if ((p.turnFlashTime ?? 0) > 0) p.turnFlashTime = Math.max(0, (p.turnFlashTime ?? 0) - dt);
+    if ((p.ultFlashTime ?? 0) > 0) p.ultFlashTime = Math.max(0, (p.ultFlashTime ?? 0) - dt);
+    if ((p.ultShakeEchoTime ?? 0) > 0) {
+      p.ultShakeEchoTime = Math.max(0, (p.ultShakeEchoTime ?? 0) - dt);
+      if (p.ultShakeEchoTime <= 0) {
+        this.shake = Math.max(this.shake, 3.0);
+      }
+    }
+    if ((p.animFreezeTime ?? 0) > 0) {
+      p.animFreezeTime = Math.max(0, (p.animFreezeTime ?? 0) - dt);
+    } else if (p.attackAnimTime > 0) {
+      p.attackAnimTime = Math.max(0, p.attackAnimTime - dt);
+    }
 
     // Passive HP regen inside Origin Town Safe Zone
     if (!p.downed && this.world.isInSafeTown(p.x, p.y) && p.hp < p.maxHp) {
@@ -7759,6 +7801,18 @@ export class PixTelOpenWorldGame {
       moveScale = Math.min(1, rawMag);
       mx /= rawMag;
       my /= rawMag;
+      // Bit Rogue sharp direction reversal -> 1-frame purple glitch silhouette flash!
+      if (p.classId === "bit_rogue" && Math.abs(mx) > 0.35 && (p.prevMoveX ?? 0) * mx < -0.15) {
+        p.turnFlashTime = 0.085;
+        this.vfx.spawnPixelDot(p.x, p.y - 10, -mx * 24, -12, "#b855ff", 0.14, 2);
+        this.vfx.spawnPixelDot(p.x, p.y - 7, -mx * 18, -6, "#2ef2ff", 0.12, 1);
+      }
+      p.prevMoveX = mx;
+
+      // Upper/Lower Body Split (Strafe & Kite): dot(moveDir, aimDir) -> 1 forward, -1 backpedal!
+      const aimDot = mx * Math.cos(p.aimAngle) + my * Math.sin(p.aimAngle);
+      p.strafeDir = aimDot < -0.15 ? -1 : 1;
+
       if (this.mobileMode && this.autoAimTargetUid === null && !p.charging) {
         p.aimAngle = Math.atan2(my, mx);
       }
@@ -7770,6 +7824,9 @@ export class PixTelOpenWorldGame {
           p.facingDir = my < 0 ? "up" : "down";
         }
       }
+    } else {
+      p.strafeDir = 0;
+      p.prevMoveX = 0;
     }
 
     // Class Resource Bar governance: Sprint drains class sprintPerSec; regen respects class regenDelay & regenPerSec (+40% for Pixel Tinker near own turret), never causing sluggish exhaustion!
@@ -7862,7 +7919,18 @@ export class PixTelOpenWorldGame {
       p.vx = mx * spd;
       p.vy = my * spd;
       const movedRes = this.world.moveWithCollision(p, p.vx * dt, p.vy * dt, p.radius);
-      p.walkTime += dt * (p.sprinting ? 11 : 7.5);
+      // Class-specific stride cadence + 25% sprint speed boost + 1.3x Ranger Chromatic Hunt cadence!
+      const classWalkRate =
+        p.classId === "bit_rogue"
+          ? 9.6
+          : p.classId === "chroma_ranger"
+            ? 8.6
+            : p.classId === "prism_knight"
+              ? 6.8
+              : 7.6;
+      const sprintWalkMult = p.sprinting ? 1.25 : 1.0;
+      const huntWalkMult = p.classId === "chroma_ranger" && (p.chromaticHuntTime ?? 0) > 0 ? 1.3 : 1.0;
+      p.walkTime += dt * classWalkRate * sprintWalkMult * huntWalkMult;
       if (movedRes.movedX || movedRes.movedY) {
         const curTile = this.world.getTileAtWorld(p.x, p.y);
         const nearWater =
@@ -7877,6 +7945,33 @@ export class PixTelOpenWorldGame {
             ? "town"
             : this.currentBiome;
         sfx.playFootstep(stepSurface, p.sprinting);
+
+        // Sprint heel dust & class-themed elemental trail particles!
+        if (p.sprinting) {
+          this.sprintParticleTimer -= dt;
+          if (this.sprintParticleTimer <= 0) {
+            this.sprintParticleTimer = 0.075;
+            const trailCol =
+              p.classId === "chroma_mage"
+                ? CHROMA_RAINBOW[Math.floor(this.time * 12) % CHROMA_RAINBOW.length]
+                : p.classId === "bit_rogue"
+                  ? "#b855ff"
+                  : p.classId === "pixel_tinker"
+                    ? "#5ef2ff"
+                    : p.classId === "chroma_ranger"
+                      ? "#38e89e"
+                      : "#f2d68a";
+            this.vfx.spawnPixelDot(
+              p.x - mx * 4 + (Math.random() - 0.5) * 4,
+              p.y - (p.classId === "chroma_mage" ? 3 : 1),
+              -mx * 16 + (Math.random() - 0.5) * 8,
+              -8 - Math.random() * 6,
+              trailCol,
+              0.22,
+              p.classId === "chroma_mage" ? 2 : 1
+            );
+          }
+        }
         // Bit Rogue signature: drops crisp square glitch pixels while running!
         if (p.classId === "bit_rogue" && Math.random() < 0.32) {
           const bitCol = Math.random() < 0.5 ? "#ff2e63" : "#2ef2ff";
@@ -7983,16 +8078,7 @@ export class PixTelOpenWorldGame {
       wpnDef?.rarity === "epic" || wpnDef?.rarity === "legendary" || wpnLv >= 7;
     if (isHighTierWeapon || wpnLv >= 5) {
       const bleachedHere = !this.colorSys.isWorldPosRestored(p.x, p.y);
-      const animState: HeroAnimState =
-        p.stormTime > 0 || p.attackAnimTime > 0
-          ? "attack"
-          : p.dashing > 0
-            ? "dash"
-            : p.charging && p.chargeTime > 0.12
-              ? "charge"
-              : moving
-                ? "run"
-                : "idle";
+      const animState = this._resolveHeroAnimState(p, moving);
       const anchor = getWeaponAnchorOffset(p.facing, p.facingDir, animState);
       const wx = p.x + anchor.dx;
       const wy = p.y + anchor.dy;
@@ -8197,13 +8283,14 @@ export class PixTelOpenWorldGame {
     wx: number,
     wy: number,
     isActiveNearest: boolean,
-    hoverRadius = 17
+    hoverRadius = 17,
+    worldMouse?: { x: number; y: number } | null
   ): InteractFocusMode {
     if (isActiveNearest) return "active";
     if (!this.mobileMode && this.activeModal === null) {
-      const worldMouse = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
-      const mwx = worldMouse.x;
-      const mwy = worldMouse.y;
+      const wm = worldMouse ?? this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
+      const mwx = wm.x;
+      const mwy = wm.y;
       if (Math.hypot(mwx - wx, mwy - (wy - 8)) <= hoverRadius) return "hover";
     }
     return "none";
@@ -8321,6 +8408,111 @@ export class PixTelOpenWorldGame {
       const bub = Math.floor(this.time * 6 + h.uid) % 5;
       ctx.fillRect(sx - r + bub * 5, sy - 2, 2, 2);
       ctx.fillRect(sx + r - bub * 4 - 2, sy + 2, 2, 2);
+    }
+
+    // 1c. 3-Color Readable Ground Telegraphs (Red Standard = Block/Dodge, Purple/White = Unblockable, Gold = Stagger Check)
+    for (const h of this.hazards) {
+      if (h.owner !== "enemy" || h.delay <= 0 || h.triggered) continue;
+      const sx = Math.round(h.x - camX);
+      const sy = Math.round(h.y - camY);
+      const pad = Math.max(48, Math.round(h.radius + 16));
+      if (sx < -pad || sy < -pad || sx > this.viewW + pad || sy > this.viewH + pad) continue;
+      const progress = Math.min(1, Math.max(0.05, h.age / Math.max(0.05, h.delay)));
+      const tKind =
+        h.telegraphKind ??
+        (h.unblockable ||
+        h.kind === "boss_erase" ||
+        h.kind === "boss_cross" ||
+        h.kind === "boss_rot_cross" ||
+        h.kind === "parallel_beam" ||
+        h.kind === "chrono_ring"
+          ? "unblockable"
+          : "standard");
+      const col = TELEGRAPH_COLORS[tKind];
+      ctx.save();
+      if (h.kind === "boss_cross" || h.kind === "boss_rot_cross") {
+        const baseA = h.kind === "boss_rot_cross" ? Math.PI / 4 : 0;
+        const len = Math.min(100, h.radius);
+        for (const a of [baseA, baseA + Math.PI / 2]) {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(a);
+          ctx.fillStyle = col.fill;
+          ctx.fillRect(-len, -10, len * 2, 20);
+          ctx.fillStyle = col.stroke;
+          ctx.globalAlpha = 0.42 + progress * 0.48;
+          const innerH = Math.max(2, Math.round(20 * progress));
+          ctx.fillRect(-len, -Math.round(innerH / 2), len * 2, innerH);
+          ctx.strokeStyle = col.stroke;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(-len, -10, len * 2, 20);
+          ctx.restore();
+        }
+      } else if (h.kind === "parallel_beam") {
+        const a = h.angle ?? 0;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(a);
+        ctx.fillStyle = col.fill;
+        ctx.fillRect(0, -10, h.radius, 20);
+        ctx.fillStyle = col.stroke;
+        ctx.globalAlpha = 0.45 + progress * 0.45;
+        ctx.fillRect(0, -Math.round(10 * progress), h.radius, Math.max(2, Math.round(20 * progress)));
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(0, -10, h.radius, 20);
+        ctx.restore();
+      } else if (h.kind === "boss_cone") {
+        const a = h.angle ?? 0;
+        const half = 0.85;
+        ctx.fillStyle = col.fill;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.arc(sx, sy, h.radius, a - half, a + half);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = col.stroke;
+        ctx.globalAlpha = 0.38 + progress * 0.44;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.arc(sx, sy, h.radius * progress, a - half, a + half);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 0.92;
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.arc(sx, sy, h.radius, a - half, a + half);
+        ctx.closePath();
+        ctx.stroke();
+      } else {
+        // Circle telegraph with smooth growing fill progress!
+        ctx.fillStyle = col.fill;
+        ctx.beginPath();
+        ctx.arc(sx, sy, h.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = col.stroke;
+        ctx.globalAlpha = 0.28 + progress * 0.42;
+        ctx.beginPath();
+        ctx.arc(sx, sy, Math.max(2, h.radius * progress), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.94;
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = tKind === "unblockable" ? 2 : 1.5;
+        ctx.beginPath();
+        ctx.arc(sx, sy, h.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        if (tKind === "unblockable") {
+          ctx.strokeStyle = "#ffffff";
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(4, h.radius - 3), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      ctx.restore();
     }
 
     // 2. Back pixelfx Layer (teleporter pads, spawn portals, ground waves) + Running Ribbon Trails
@@ -8455,7 +8647,12 @@ export class PixTelOpenWorldGame {
     }
 
     // 5. Y-Sorted World Drawables
-    const drawList: { y: number; draw: () => void }[] = [];
+    const drawList = this._drawList;
+    drawList.length = 0;
+    const worldMouse =
+      !this.mobileMode && this.activeModal === null
+        ? this.screenToWorld(this.mouseScreenX, this.mouseScreenY)
+        : null;
 
     const drawTownPlaque = (sx: number, ly: number, label: string, accentCol: string) => {
       drawPa1Plaque(ctx, sx, ly, label, accentCol);
@@ -8492,7 +8689,7 @@ export class PixTelOpenWorldGame {
       const isNearest =
         this.nearestInteractable?.kind === "portal" &&
         this.nearestInteractable.portal.id === portal.id;
-      const focusMode = this._getInteractFocusMode(portal.x, portal.y, isNearest, 20);
+      const focusMode = this._getInteractFocusMode(portal.x, portal.y, isNearest, 20, worldMouse);
       drawList.push({
         y: portal.y - 12,
         draw: () => {
@@ -8547,7 +8744,8 @@ export class PixTelOpenWorldGame {
               b.x,
               b.y,
               this.nearestInteractable?.kind === "altar",
-              22
+              22,
+              worldMouse
             );
             drawPa1ClassAltar(ctx, {
               x: sx,
@@ -8576,7 +8774,8 @@ export class PixTelOpenWorldGame {
           cx,
           cy,
           this.nearestInteractable?.kind === "stash_chest",
-          18
+          18,
+          worldMouse
         );
         drawList.push({
           y: cy,
@@ -8618,7 +8817,8 @@ export class PixTelOpenWorldGame {
           gx,
           gy,
           this.nearestInteractable?.kind === "gacha_altar",
-          20
+          20,
+          worldMouse
         );
         drawList.push({
           y: gy,
@@ -8647,7 +8847,8 @@ export class PixTelOpenWorldGame {
           nx,
           ny,
           this.nearestInteractable?.kind === "notice_board",
-          18
+          18,
+          worldMouse
         );
         drawList.push({
           y: ny,
@@ -8710,7 +8911,8 @@ export class PixTelOpenWorldGame {
         wx,
         wy,
         this.nearestInteractable?.kind === "waypoint" && this.nearestInteractable.wp.id === wp.id,
-        18
+        18,
+        worldMouse
       );
       drawList.push({
         y: wy,
@@ -8741,7 +8943,8 @@ export class PixTelOpenWorldGame {
           wy,
           this.nearestInteractable?.kind === "map_waypoint" &&
             this.nearestInteractable.waypoint.id === waypoint.id,
-          18
+          18,
+          worldMouse
         );
         drawList.push({
           y: wy,
@@ -8773,7 +8976,8 @@ export class PixTelOpenWorldGame {
         wx,
         wy,
         this.nearestInteractable?.kind === "lore" && this.nearestInteractable.lore.id === lore.id,
-        16
+        16,
+        worldMouse
       );
       drawList.push({
         y: wy,
@@ -8805,7 +9009,8 @@ export class PixTelOpenWorldGame {
         wx,
         wy,
         this.nearestInteractable?.kind === "trial" && this.nearestInteractable.challengeId === trial.id,
-        18
+        18,
+        worldMouse
       );
       drawList.push({
         y: wy,
@@ -8845,7 +9050,7 @@ export class PixTelOpenWorldGame {
       const inStrikeRange = !totem.lit && Math.hypot(this.player.x - totem.x, this.player.y - totem.y) <= 44;
       const focusMode = totem.lit
         ? "none"
-        : this._getInteractFocusMode(totem.x, totem.y, inStrikeRange, 16);
+        : this._getInteractFocusMode(totem.x, totem.y, inStrikeRange, 16, worldMouse);
       drawList.push({
         y: totem.y,
         draw: () => {
@@ -8875,7 +9080,8 @@ export class PixTelOpenWorldGame {
               ch.x,
               ch.y,
               this.nearestInteractable?.kind === "chest" && this.nearestInteractable.chest === ch,
-              16
+              16,
+              worldMouse
             );
       drawList.push({
         y: ch.y,
@@ -8900,7 +9106,7 @@ export class PixTelOpenWorldGame {
       if (sx < -30 || sy < -32 || sx > this.viewW + 30 || sy > this.viewH + 30) continue;
       const nearMine = res.alive && Math.hypot(this.player.x - res.x, this.player.y - res.y) <= 36;
       const focusMode = res.alive
-        ? this._getInteractFocusMode(res.x, res.y, nearMine, 16)
+        ? this._getInteractFocusMode(res.x, res.y, nearMine, 16, worldMouse)
         : "none";
       drawList.push({
         y: res.y,
@@ -8931,7 +9137,7 @@ export class PixTelOpenWorldGame {
       if (sx < -32 || sy < -36 || sx > this.viewW + 32 || sy > this.viewH + 36) continue;
       const marker = this.quests.getNpcMarker(npc.id);
       const isNearest = this.nearestInteractable?.kind === "npc" && this.nearestInteractable.npc.id === npc.id;
-      const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18);
+      const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18, worldMouse);
       const nearDist = Math.hypot(this.player.x - nx, this.player.y - ny);
       const facing = nearDist <= 64 || focusMode !== "none" ? (this.player.x < nx ? -1 : 1) : 1;
       const npcBleached = !this.colorSys.isWorldPosRestored(nx, ny);
@@ -9026,11 +9232,87 @@ export class PixTelOpenWorldGame {
       });
     }
 
-    // Viewport-culled Enemies & Bosses (with Root vines, Stun stars, Vulnerable sword, Airborne lift & Class Marks!)
+    // Viewport-culled Enemies & Bosses — Batched 1-Pass Ground Shadows, Elite Affix Rings, Boss Stagger Check, Class Marks & >25 Mob Light LOD!
+    const visibleEnemies: Array<{ e: EnemyEntity; sx: number; sy: number }> = [];
     for (const e of this.spawner.enemies) {
       const sx = Math.round(e.x - camX);
       const sy = Math.round(e.y - camY);
       if (sx < -56 || sy < -56 || sx > this.viewW + 56 || sy > this.viewH + 56) continue;
+      visibleEnemies.push({ e, sx, sy });
+    }
+    const visibleEnemyCount = visibleEnemies.length;
+
+    // 4b. Single-Pass Batched Ground Shadow Layer (1 fillStyle for ALL visible mobs -> zero per-mob state thrash!)
+    if (visibleEnemyCount > 0) {
+      ctx.fillStyle = "rgba(0,0,0,0.34)";
+      for (const { e, sx, sy } of visibleEnemies) {
+        const sw = e.isBoss ? 26 : e.radius >= 12 ? 18 : 12;
+        ctx.fillRect(Math.round(sx - sw / 2), sy - 1, sw, 3);
+      }
+
+      // Ground-layer tactical cues: Elite Affix Foot Aura Rings, Soul-Link cyan tethers & Boss Stagger Check Golden Ring!
+      for (const { e, sx, sy } of visibleEnemies) {
+        if (e.eliteAffixes && e.eliteAffixes.length > 0) {
+          ctx.save();
+          for (let aIdx = 0; aIdx < e.eliteAffixes.length; aIdx++) {
+            const affix = e.eliteAffixes[aIdx];
+            const meta = ELITE_AFFIX_META[affix];
+            const rx = Math.round(e.radius + 5 + aIdx * 3);
+            const ry = Math.round(rx * 0.45);
+            ctx.strokeStyle = meta.color;
+            ctx.globalAlpha = 0.72 + Math.sin(this.time * 6 + e.uid + aIdx) * 0.2;
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          // Soul-Link cyan energy tether lines to nearby allies within 92px
+          if (e.eliteAffixes.includes("soul_link")) {
+            ctx.strokeStyle = "rgba(94, 242, 255, 0.55)";
+            ctx.lineWidth = 1;
+            let links = 0;
+            for (const other of visibleEnemies) {
+              if (links >= 3) break;
+              if (other.e.uid === e.uid) continue;
+              if (Math.hypot(other.e.x - e.x, other.e.y - e.y) <= 92) {
+                links++;
+                ctx.beginPath();
+                ctx.moveTo(sx, sy - 6);
+                ctx.lineTo(other.sx, other.sy - 6);
+                ctx.stroke();
+              }
+            }
+          }
+          ctx.restore();
+        }
+
+        // Boss Prism Gold Stagger Check Floor Ring (break shield before golden ring fills!)
+        if (e.isBoss && (e.staggerChannelTimer ?? 0) > 0 && (e.staggerChannelMax ?? 0) > 0) {
+          const pct = Math.min(1, Math.max(0, 1 - (e.staggerChannelTimer ?? 0) / (e.staggerChannelMax ?? 3.5)));
+          const ringR = Math.round(e.radius + 26);
+          const gold = TELEGRAPH_COLORS.stagger_check;
+          ctx.save();
+          ctx.fillStyle = gold.fill;
+          ctx.beginPath();
+          ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = gold.stroke;
+          ctx.globalAlpha = 0.26 + pct * 0.35;
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(4, ringR * pct), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.95;
+          ctx.strokeStyle = gold.stroke;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    for (const { e, sx, sy } of visibleEnemies) {
       drawList.push({
         y: e.y,
         draw: () => {
@@ -9056,6 +9338,13 @@ export class PixTelOpenWorldGame {
               ? Math.min(1, Math.max(0, 1 - e.animTime / Math.max(0.05, e.animDuration)))
               : 0;
           const animKind = e.animTime > 0 ? e.animKind : "idle";
+          const isElite = Boolean(e.eliteAffixes && e.eliteAffixes.length > 0);
+          const skipLightPass = shouldSkipMobLightPass(visibleEnemyCount, e.isBoss, isElite);
+          const bleachShieldPct = e.maxBleachShield > 0 ? e.bleachShield / e.maxBleachShield : 0;
+          const staggerCheckPct =
+            e.staggerChannelMax && (e.staggerChannelTimer ?? 0) > 0
+              ? Math.min(1, Math.max(0, 1 - (e.staggerChannelTimer ?? 0) / e.staggerChannelMax))
+              : 0;
           const drewAtlas = drawCodixelEnemy(ctx, {
             defId: e.defId,
             uid: e.uid,
@@ -9076,6 +9365,11 @@ export class PixTelOpenWorldGame {
             spawnAnimTime: e.spawnAnimTime,
             alertTimer: e.alertTimer,
             hurtTilt: e.hurtTilt,
+            skipShadow: true,
+            skipLightPass,
+            staggered: (e.staggeredTime ?? 0) > 0 || (e.isBoss && e.stunTime > 0),
+            bleachShieldPct,
+            staggerCheckPct,
             time: this.time,
           });
           if (!drewAtlas) {
@@ -9136,15 +9430,20 @@ export class PixTelOpenWorldGame {
               sX = 1.12;
               sY = 0.9;
             }
-            if (e.hitFlash > 0) {
-              sX *= 1.14;
-              sY *= 0.88;
-              ox += ((Math.floor(this.time * 55) + e.uid) & 1) ? 1 : -1;
+            if (e.isBoss && ((e.staggeredTime ?? 0) > 0 || e.stunTime > 0)) {
+              sY *= 0.84;
+              sX *= 1.1;
+              oy += 3;
             }
-            const lift = Math.max(0, -oy) + (isFloater ? 3 : 0);
-            const sw = Math.max(6, Math.round((e.isBoss ? 24 : 12) * Math.max(0.45, 1 - lift * 0.024)));
-            ctx.fillStyle = `rgba(0,0,0,${Math.max(0.16, 0.38 - lift * 0.008).toFixed(2)})`;
-            ctx.fillRect(Math.round(sx + ox * 0.3 - sw / 2), sy - 1, sw, 3);
+            if (e.hitFlash > 0) {
+              if (e.isBoss) {
+                ox += ((Math.floor(this.time * 68) + e.uid) & 1) ? 1.5 : -1.5;
+              } else {
+                sX *= 1.18;
+                sY *= 0.84;
+                ox += ((Math.floor(this.time * 55) + e.uid) & 1) ? 1 : -1;
+              }
+            }
 
             if (e.dashTime > 0 && e.hitFlash <= 0) {
               const baseImg = e.facing < 0 ? sp.left : sp.right;
@@ -9240,6 +9539,15 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx + 4, sy - 2, 2, 2);
           }
 
+          // Boss Prism Gold Stagger Check overhead countdown bar + "PHÁ GIÁP!" cue
+          if (e.isBoss && staggerCheckPct > 0) {
+            const bw = 32;
+            ctx.fillStyle = "#140c18";
+            ctx.fillRect(sx - 17, topY - 14, bw + 2, 5);
+            ctx.fillStyle = "#ffe066";
+            ctx.fillRect(sx - 16, topY - 13, Math.max(2, Math.round((1 - staggerCheckPct) * bw)), 3);
+          }
+
           // Stun orbiting yellow stars (image_3 row 1 col 5)
           if (e.stunTime > 0) {
             const ox = Math.round(Math.cos(this.time * 10) * 6);
@@ -9256,7 +9564,7 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx - 2, topY - 14, 4, 1);
           }
 
-          // Compact pixel HP + Bleach Shield bars (non-bosses) + Level danger tag
+          // Compact pixel HP + Bleach Shield bars (non-bosses) + Level danger tag + Role/Affix pips
           const hasOverheadBar = !e.isBoss && (e.hp < e.maxHp || e.bleachShield > 0);
           if (hasOverheadBar) {
             ctx.fillStyle = "#100c18";
@@ -9276,7 +9584,8 @@ export class PixTelOpenWorldGame {
             }
           }
           const lvDiff = e.level - this.player.level;
-          const lvTag = `LV.${e.level}`;
+          const rolePrefix = !e.isBoss && e.mobRole === "support" ? "+" : "";
+          const lvTag = `${rolePrefix}LV.${e.level}`;
           const lw = textWidth(lvTag, "mini");
           let highestY = topY;
           if (hasOverheadBar) {
@@ -9285,13 +9594,21 @@ export class PixTelOpenWorldGame {
           if (e.element) highestY = Math.min(highestY, topY - 11);
           if (e.stunTime > 0) highestY = Math.min(highestY, topY - 13);
           else if (e.vulnTime > 0) highestY = Math.min(highestY, topY - 16);
+          if (e.isBoss && staggerCheckPct > 0) highestY = Math.min(highestY, topY - 16);
           if ((e.counterWindupTime ?? 0) > 0) highestY = Math.min(highestY, topY - 19);
           const barOff = topY - highestY + 8;
           const lx = Math.max(2, Math.min(this.viewW - lw - 2, Math.round(sx - lw / 2)));
           const ly = Math.max(4, Math.min(this.viewH - 9, Math.round(topY - barOff)));
           ctx.fillStyle = "rgba(10, 8, 18, 0.78)";
           ctx.fillRect(lx - 1, ly - 3, lw + 2, 9);
-          ctx.fillStyle = lvDiff >= 5 ? "#ff4466" : lvDiff >= 2 ? "#ffaa33" : "#b8f2a6";
+          ctx.fillStyle =
+            !e.isBoss && e.mobRole === "support"
+              ? "#78ffae"
+              : lvDiff >= 5
+                ? "#ff4466"
+                : lvDiff >= 2
+                  ? "#ffaa33"
+                  : "#b8f2a6";
           rasterText(lvTag, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
 
           // Boss & Elite Weak Point Visual Indicator (flank target for Ranger/Precision shots!)
@@ -9328,20 +9645,11 @@ export class PixTelOpenWorldGame {
           this.keys.has("ArrowDown") ||
           this.keys.has("ArrowLeft") ||
           this.keys.has("ArrowRight"));
-      const heroAnim: HeroAnimState =
-        p.stormTime > 0 || p.attackAnimTime > 0
-          ? "attack"
-          : p.dashing > 0
-            ? "dash"
-            : p.charging && p.chargeTime > 0.12
-              ? "charge"
-              : isMovingNow
-                ? "run"
-                : "idle";
+      const heroAnim = this._resolveHeroAnimState(p, isMovingNow);
       const activeAttackKind: HeroAttackKind =
-        p.stormTime > 0 ? "storm" : p.attackAnimKind;
+        p.stormTime > 0 && p.attackAnimTime <= 0 ? "storm" : p.attackAnimKind;
       const activeAttackProgress =
-        p.stormTime > 0
+        p.stormTime > 0 && p.attackAnimTime <= 0
           ? (this.time * 2.2) % 1
           : Math.min(
               1,
@@ -9353,6 +9661,12 @@ export class PixTelOpenWorldGame {
       const chargePct = p.charging ? Math.min(1, p.chargeTime / reqCharge) : 0;
       const inJustWindow =
         p.charging && p.chargeTime >= reqCharge + 0.12 && p.chargeTime <= reqCharge + 0.34;
+      const activeComboStep: 1 | 2 | 3 = p.activeComboStep ?? 1;
+      const activeSkillRecast = Boolean(p.skillRecastAnim);
+      const activeStrafeDir: -1 | 0 | 1 = p.strafeDir ?? 0;
+      const activeTurnFlash = (p.turnFlashTime ?? 0) > 0;
+      const activeHunt = (p.chromaticHuntTime ?? 0) > 0;
+      const activeElement = p.attackAnimElement ?? null;
 
       drawList.push({
         y: p.y,
@@ -9497,6 +9811,7 @@ export class PixTelOpenWorldGame {
                 animState: heroAnim,
                 attackKind: attackingNow ? "dual_cross_slash" : activeAttackKind,
                 attackProgress: activeAttackProgress,
+                comboStep: activeComboStep,
                 aimAngle: activeAimAngle,
                 dashAngle: heroDashAngle,
                 shieldGuard: p.shieldTime > 0,
@@ -9541,7 +9856,7 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx - 8, sy + 1, 16, 1);
             ctx.fillRect(sx - 6, sy + 2, 12, 1);
           }
-          if ((p.chromaticHuntTime ?? 0) > 0) {
+          if (activeHunt) {
             const huntPulse = (Math.floor(this.time * 14) & 1) === 0;
             ctx.fillStyle = huntPulse ? "#38e89e" : "#ffe066";
             ctx.fillRect(sx - 11, sy, 22, 1);
@@ -9626,6 +9941,13 @@ export class PixTelOpenWorldGame {
               animState: heroAnim,
               attackKind: activeAttackKind,
               attackProgress: activeAttackProgress,
+              comboStep: activeComboStep,
+              skillRecast: activeSkillRecast,
+              sprinting: p.sprinting,
+              strafeDir: activeStrafeDir,
+              turnFlash: activeTurnFlash,
+              huntActive: activeHunt,
+              attackElement: activeElement,
               aimAngle: activeAimAngle,
               dashAngle: heroDashAngle,
               shieldGuard: p.shieldTime > 0 || (p.shieldWallTime ?? 0) > 0,
@@ -9639,7 +9961,7 @@ export class PixTelOpenWorldGame {
                 (p.shieldWallTime ?? 0) > 0 ||
                 (p.fortressDefBuffTime ?? 0) > 0 ||
                 (p.shieldHp ?? 0) > 0,
-              buffActive: p.atkBuffTime > 0 || (p.chromaticHuntTime ?? 0) > 0,
+              buffActive: p.atkBuffTime > 0 || activeHunt,
               setAuraColor: p.activeSetAuraColor,
               prismStacks,
               mageNextElement,
@@ -9866,6 +10188,13 @@ export class PixTelOpenWorldGame {
             animState: rs.animState,
             attackKind: rs.attackKind,
             attackProgress: rs.attackProgress,
+            comboStep: rs.comboStep,
+            skillRecast: rs.skillRecast,
+            sprinting: rs.sprinting,
+            strafeDir: rs.strafeDir,
+            turnFlash: rs.turnFlash,
+            huntActive: rs.huntActive,
+            attackElement: rs.attackElement ?? null,
             aimAngle: rs.aimAngle,
             shieldGuard: rs.shieldGuard,
             bleached: rBleached,
@@ -9912,6 +10241,7 @@ export class PixTelOpenWorldGame {
 
     drawList.sort((a, b) => a.y - b.y);
     for (const item of drawList) item.draw();
+    drawList.length = 0;
 
     // 6. Projectiles (baked pixelfx atlases + distinct Ranger arrows/bolts, viewport-culled)
     for (const pr of this.projectiles) {
@@ -9955,6 +10285,16 @@ export class PixTelOpenWorldGame {
     // 7b. Co-op v4.1 World Overlays: Party-Scaled Activity Arenas, Shared Loot Parcels, Tactical Pings & Emote Bubbles + Honor Bursts
     this._drawCoopWorldOverlays(ctx, camX, camY);
     this.trailSys.drawHonorBursts(ctx, camX, camY, this.viewW, this.viewH);
+
+    // 7c. Subtle Ultimate [Q] Backdrop Flash (lightweight 2D tint, zero backdrop-filter)
+    if ((this.player.ultFlashTime ?? 0) > 0) {
+      const fAlpha = Math.min(0.14, ((this.player.ultFlashTime ?? 0) / 0.22) * 0.14);
+      ctx.save();
+      ctx.globalAlpha = fAlpha;
+      ctx.fillStyle = getClassDef(this.player.classId).accent;
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+      ctx.restore();
+    }
 
     // 8. LoL / Wild Rift World-Space Skill Aim Indicator (Stamina Wheel permanently removed!)
     if (this.inTutorialDojo) {
@@ -10292,117 +10632,693 @@ export class PixTelOpenWorldGame {
     const act = this.coopActivities.state;
     if (act && act.mapId === this.currentMapId) {
       ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const ox = Math.round(act.originX - camX);
+      const oy = Math.round(act.originY - camY);
+
+      if (act.kind === "elemental_pads") {
+        const allLit = act.nodes.length > 0 && act.nodes.every((n) => n.active);
+        for (let i = 0; i < act.nodes.length; i++) {
+          const node = act.nodes[i]!;
+          const nx = Math.round(node.x - camX);
+          const ny = Math.round(node.y - camY);
+          const em = ELEMENT_META[node.element];
+          if (node.active) {
+            const pulse = 0.5 + 0.5 * Math.sin(this.time * 7 + i);
+            ctx.save();
+            ctx.globalAlpha = 0.44 + pulse * 0.26;
+            ctx.strokeStyle = em.color;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(nx, ny);
+            ctx.lineTo(ox, oy);
+            ctx.stroke();
+
+            ctx.globalAlpha = 0.92;
+            ctx.strokeStyle = allLit ? "#ffe066" : "#ffffff";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(nx, ny);
+            ctx.lineTo(ox, oy);
+            ctx.stroke();
+
+            for (let k = 0; k < 2; k++) {
+              const t = (this.time * 1.35 + i * 0.23 + k * 0.5) % 1;
+              const px = Math.round(nx + (ox - nx) * t);
+              const py = Math.round(ny + (oy - ny) * t);
+              ctx.fillStyle = "#05040c";
+              ctx.fillRect(px - 2, py - 2, 4, 4);
+              ctx.fillStyle = allLit ? "#ffe066" : em.accent;
+              ctx.fillRect(px - 1, py - 1, 2, 2);
+            }
+            ctx.restore();
+          } else {
+            ctx.save();
+            ctx.setLineDash([3, 4]);
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.30)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(nx, ny);
+            ctx.lineTo(ox, oy);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        if (ox >= -80 && oy >= -80 && ox <= this.viewW + 80 && oy <= this.viewH + 80) {
+          const sealR = Math.round(17 + Math.sin(this.time * 5) * 1.5);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(ox, oy, sealR, 0, Math.PI * 2);
+          ctx.fillStyle = allLit ? "rgba(255, 224, 102, 0.34)" : "rgba(18, 24, 52, 0.72)";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = allLit ? "#ffe066" : "#5ef2ff";
+          ctx.stroke();
+
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.lineDashOffset = -(this.time * 16);
+          ctx.beginPath();
+          ctx.arc(ox, oy, 11, 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = allLit ? "#ffffff" : "#b8f3ff";
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = "#05040c";
+          ctx.beginPath();
+          ctx.moveTo(ox, oy - 7);
+          ctx.lineTo(ox + 7, oy);
+          ctx.lineTo(ox, oy + 7);
+          ctx.lineTo(ox - 7, oy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = allLit ? "#ffe066" : "#5ef2ff";
+          ctx.beginPath();
+          ctx.moveTo(ox, oy - 5);
+          ctx.lineTo(ox + 5, oy);
+          ctx.lineTo(ox, oy + 5);
+          ctx.lineTo(ox - 5, oy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(ox - 1, oy - 1, 2, 2);
+
+          if (allLit) {
+            for (let s = 0; s < 4; s++) {
+              const ang = this.time * 3.5 + (s * Math.PI) / 2;
+              const sx = Math.round(ox + Math.cos(ang) * 21);
+              const sy = Math.round(oy + Math.sin(ang) * 21);
+              ctx.fillStyle = "#ffe066";
+              ctx.fillRect(sx - 1, sy - 1, 2, 2);
+            }
+          }
+          drawOutlinedCanvasText(ctx, allLit ? "✦ PHONG ẤN MỞ!" : "✦ PHONG ẤN", ox, oy + 28, {
+            sizePx: 10,
+            minPx: 10,
+            weight: 800,
+            fillStyle: allLit ? "#ffe066" : "#b8f3ff",
+            strokeStyle: "#05040c",
+            lineWidth: 3,
+          });
+          ctx.restore();
+        }
+      }
+
       if (act.kind === "logic_circuit" && act.nodes.length >= 2) {
-        ctx.strokeStyle = "rgba(94, 242, 255, 0.35)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
+        const allLit = act.progress >= act.targetProgress;
         for (let i = 0; i < act.nodes.length; i++) {
           const cur = act.nodes[i]!;
-          const nx = cur.x - camX;
-          const ny = cur.y - camY;
-          if (i === 0) ctx.moveTo(nx, ny);
-          else ctx.lineTo(nx, ny);
+          const nxt = act.nodes[(i + 1) % act.nodes.length]!;
+          const x1 = Math.round(cur.x - camX);
+          const y1 = Math.round(cur.y - camY);
+          const x2 = Math.round(nxt.x - camX);
+          const y2 = Math.round(nxt.y - camY);
+          const bothLit = cur.active && nxt.active;
+          const eitherLit = cur.active || nxt.active;
+
+          ctx.save();
+          ctx.strokeStyle = cur.active ? "rgba(255, 224, 102, 0.32)" : "rgba(94, 242, 255, 0.16)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(ox, oy);
+          ctx.stroke();
+
+          ctx.strokeStyle = bothLit
+            ? "rgba(255, 224, 102, 0.42)"
+            : eitherLit
+              ? "rgba(94, 242, 255, 0.30)"
+              : "rgba(56, 232, 255, 0.20)";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          ctx.strokeStyle = bothLit ? "#ffe066" : "#5ef2ff";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          const pulseSteps = bothLit ? 2 : 1;
+          for (let s = 0; s < pulseSteps; s++) {
+            const t = (this.time * (bothLit ? 1.1 : 0.72) + i * 0.23 + s * 0.5) % 1;
+            const px = Math.round(x1 + (x2 - x1) * t);
+            const py = Math.round(y1 + (y2 - y1) * t);
+            ctx.fillStyle = "#05040c";
+            ctx.fillRect(px - 2, py - 2, 4, 4);
+            ctx.fillStyle = bothLit ? "#ffe066" : "#5ef2ff";
+            ctx.fillRect(px - 1, py - 1, 2, 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(px, py, 1, 1);
+          }
+          ctx.restore();
         }
-        ctx.closePath();
-        ctx.stroke();
+        if (ox >= -80 && oy >= -80 && ox <= this.viewW + 80 && oy <= this.viewH + 80) {
+          ctx.save();
+          ctx.fillStyle = "#090d20";
+          ctx.fillRect(ox - 7, oy - 7, 14, 14);
+          ctx.strokeStyle = allLit ? "#ffe066" : "#5ef2ff";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(ox - 7, oy - 7, 14, 14);
+          ctx.fillStyle = allLit ? "#ffe066" : "#5ef2ff";
+          ctx.fillRect(ox - 2, oy - 2, 4, 4);
+          ctx.restore();
+        }
+      }
+
+      if (act.kind === "pattern_puzzle") {
+        const bx = ox - 64;
+        const by = oy + 18 - 64;
+        const bs = 128;
+        ctx.save();
+        ctx.fillStyle = "rgba(8, 10, 26, 0.72)";
+        ctx.fillRect(bx, by, bs, bs);
+        ctx.strokeStyle = "rgba(94, 242, 255, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, bs, bs);
+        ctx.fillStyle = "rgba(148, 163, 184, 0.18)";
+        ctx.fillRect(bx + 43, by + 4, 1, bs - 8);
+        ctx.fillRect(bx + 85, by + 4, 1, bs - 8);
+        ctx.fillRect(bx + 4, by + 43, bs - 8, 1);
+        ctx.fillRect(bx + 4, by + 85, bs - 8, 1);
+        ctx.fillStyle = "#ffe066";
+        ctx.fillRect(bx - 1, by - 1, 3, 3);
+        ctx.fillRect(bx + bs - 2, by - 1, 3, 3);
+        ctx.fillRect(bx - 1, by + bs - 2, 3, 3);
+        ctx.fillRect(bx + bs - 2, by + bs - 2, 3, 3);
+        ctx.restore();
       }
 
       for (let i = 0; i < act.nodes.length; i++) {
         const node = act.nodes[i]!;
         const nx = Math.round(node.x - camX);
         const ny = Math.round(node.y - camY);
-        if (nx < -90 || ny < -90 || nx > this.viewW + 90 || ny > this.viewH + 90) continue;
+        if (nx < -110 || ny < -110 || nx > this.viewW + 110 || ny > this.viewH + 110) continue;
         const em = ELEMENT_META[node.element];
         const pulse = 0.65 + 0.35 * Math.sin(this.time * 6 + i);
+
+        if (act.kind === "hold_base") {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(nx, ny, node.radius, 0, Math.PI * 2);
+          ctx.fillStyle = node.active ? "rgba(68, 238, 136, 0.13)" : "rgba(94, 242, 255, 0.10)";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = node.active ? "#44ee88" : "#5ef2ff";
+          ctx.stroke();
+
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.lineDashOffset = -(this.time * 18);
+          ctx.beginPath();
+          ctx.arc(nx, ny, Math.round(node.radius - 6 + Math.sin(this.time * 4.5) * 2), 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = node.active ? "rgba(255, 224, 102, 0.78)" : "rgba(184, 243, 255, 0.50)";
+          ctx.stroke();
+          ctx.restore();
+
+          for (let k = 0; k < 4; k++) {
+            const ang = this.time * 0.9 + (k * Math.PI) / 2;
+            const px = Math.round(nx + Math.cos(ang) * node.radius);
+            const py = Math.round(ny + Math.sin(ang) * node.radius);
+            ctx.fillStyle = "#05040c";
+            ctx.fillRect(px - 2, py - 2, 4, 4);
+            ctx.fillStyle = node.active ? "#ffe066" : "#5ef2ff";
+            ctx.fillRect(px - 1, py - 1, 2, 2);
+          }
+
+          const bob = Math.round(Math.sin(this.time * 4) * 2);
+          const cy = ny - 3 + bob;
+          ctx.fillStyle = "#05040c";
+          ctx.beginPath();
+          ctx.moveTo(nx, cy - 10);
+          ctx.lineTo(nx + 8, cy);
+          ctx.lineTo(nx, cy + 10);
+          ctx.lineTo(nx - 8, cy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = node.active ? "#44ee88" : "#5ef2ff";
+          ctx.beginPath();
+          ctx.moveTo(nx, cy - 8);
+          ctx.lineTo(nx + 6, cy);
+          ctx.lineTo(nx, cy + 8);
+          ctx.lineTo(nx - 6, cy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(nx - 1, cy - 3, 2, 6);
+
+          const hpMax = Math.max(1, act.baseMaxHp ?? 1);
+          const hpRatio = Math.max(0, Math.min(1, (act.baseHp ?? 0) / hpMax));
+          ctx.fillStyle = "#05040c";
+          ctx.fillRect(nx - 17, ny + 11, 34, 6);
+          ctx.fillStyle = "#182038";
+          ctx.fillRect(nx - 16, ny + 12, 32, 4);
+          ctx.fillStyle = hpRatio > 0.5 ? "#44ee88" : hpRatio > 0.25 ? "#ffe066" : "#ff4466";
+          ctx.fillRect(nx - 16, ny + 12, Math.max(1, Math.round(32 * hpRatio)), 4);
+
+          drawOutlinedCanvasText(
+            ctx,
+            `LÕI ${Math.ceil(act.baseHp ?? 0)}/${act.baseMaxHp ?? 1}`,
+            nx,
+            ny - 15 + bob,
+            {
+              sizePx: 10,
+              minPx: 10,
+              weight: 800,
+              fillStyle: node.active ? "#ffe066" : "#ffffff",
+              strokeStyle: "#05040c",
+              lineWidth: 3,
+            }
+          );
+          ctx.restore();
+          continue;
+        }
+
+        if (act.kind === "pattern_puzzle") {
+          const isTarget = Boolean(act.targetPattern?.[i]);
+          const isLit = Boolean(node.active);
+          ctx.save();
+          if (isLit) {
+            ctx.fillStyle = isTarget ? "rgba(94, 242, 255, 0.30)" : "rgba(255, 92, 119, 0.28)";
+            ctx.fillRect(nx - 17, ny - 17, 34, 34);
+            ctx.fillStyle = isTarget ? "rgba(56, 232, 255, 0.58)" : "rgba(255, 102, 196, 0.48)";
+            ctx.fillRect(nx - 13, ny - 13, 26, 26);
+            ctx.strokeStyle = isTarget ? "#b8fbff" : "#ff7eb6";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(nx - 13, ny - 13, 26, 26);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(nx - 3, ny - 3, 6, 6);
+            ctx.fillStyle = "#c8fbff";
+            ctx.fillRect(nx - 5, ny - 1, 10, 2);
+            ctx.fillRect(nx - 1, ny - 5, 2, 10);
+          } else {
+            ctx.fillStyle = "rgba(18, 22, 46, 0.82)";
+            ctx.fillRect(nx - 13, ny - 13, 26, 26);
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.40)";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(nx - 13, ny - 13, 26, 26);
+          }
+
+          if (isTarget) {
+            const xL = nx - 16;
+            const xR = nx + 16;
+            const yT = ny - 16;
+            const yB = ny + 16;
+            ctx.fillStyle = "#05040c";
+            ctx.fillRect(xL - 1, yT - 1, 8, 4);
+            ctx.fillRect(xL - 1, yT - 1, 4, 8);
+            ctx.fillRect(xR - 7, yT - 1, 8, 4);
+            ctx.fillRect(xR - 3, yT - 1, 4, 8);
+            ctx.fillRect(xL - 1, yB - 3, 8, 4);
+            ctx.fillRect(xL - 1, yB - 7, 4, 8);
+            ctx.fillRect(xR - 7, yB - 3, 8, 4);
+            ctx.fillRect(xR - 3, yB - 7, 4, 8);
+
+            ctx.fillStyle = pulse > 0.82 ? "#fff4a8" : "#ffe066";
+            ctx.fillRect(xL, yT, 6, 2);
+            ctx.fillRect(xL, yT, 2, 6);
+            ctx.fillRect(xR - 6, yT, 6, 2);
+            ctx.fillRect(xR - 2, yT, 2, 6);
+            ctx.fillRect(xL, yB - 2, 6, 2);
+            ctx.fillRect(xL, yB - 6, 2, 6);
+            ctx.fillRect(xR - 6, yB - 2, 6, 2);
+            ctx.fillRect(xR - 2, yB - 6, 2, 6);
+          }
+
+          const nearTile = Math.hypot(this.player.x - node.x, this.player.y - node.y) <= 38;
+          const tileTag = nearTile
+            ? "[F]"
+            : isLit
+              ? isTarget
+                ? "✦"
+                : "✗"
+              : isTarget
+                ? "◎"
+                : "";
+          if (tileTag) {
+            drawOutlinedCanvasText(ctx, tileTag, nx, ny + 4, {
+              sizePx: 10,
+              minPx: 10,
+              weight: 800,
+              fillStyle: nearTile || isTarget ? "#ffe066" : "#ff88aa",
+              strokeStyle: "#05040c",
+              lineWidth: 2,
+            });
+          }
+          ctx.restore();
+          continue;
+        }
+
+        if (act.kind === "capture_flag" && i === 0) {
+          // Goal pedestal is drawn by the goalX/goalY block below
+          continue;
+        }
+
+        if (act.kind === "obby_gauntlet") {
+          const lineEndY = Math.round(act.originY - 54 - camY);
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = node.active ? "rgba(68, 238, 136, 0.72)" : "rgba(94, 242, 255, 0.30)";
+          ctx.lineWidth = node.active ? 1.5 : 1;
+          ctx.beginPath();
+          ctx.moveTo(nx, ny + node.radius);
+          ctx.lineTo(nx, lineEndY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Pulsing concentric elemental aura rings
+        const ringExpand = Math.round(node.radius + 2 + ((this.time * 10 + i * 2.5) % 6));
+        const ringAlpha = Math.max(0.14, 0.65 - ((ringExpand - node.radius) / 7) * 0.5);
+        ctx.save();
+        ctx.globalAlpha = ringAlpha;
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = node.active ? "#ffe066" : em.color;
+        ctx.beginPath();
+        ctx.arc(nx, ny, ringExpand, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = node.active ? 0.90 : 0.45 + pulse * 0.25;
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = node.active ? "#ffffff" : em.accent;
+        ctx.beginPath();
+        ctx.arc(nx, ny, Math.max(6, Math.round(node.radius - 5 + Math.sin(this.time * 5 + i) * 1.2)), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
         ctx.beginPath();
         ctx.arc(nx, ny, node.radius, 0, Math.PI * 2);
-        ctx.fillStyle = node.active ? `${em.color}44` : "rgba(16, 20, 42, 0.55)";
+        ctx.fillStyle = node.active ? `${em.color}58` : "rgba(14, 18, 40, 0.66)";
         ctx.fill();
         ctx.lineWidth = node.active ? 2.5 : 1.5;
         ctx.strokeStyle = node.active ? "#ffe066" : em.color;
         ctx.stroke();
 
-        if (act.kind === "pattern_puzzle" && act.targetPattern?.[i]) {
-          ctx.strokeStyle = `rgba(255, 224, 102, ${0.55 + pulse * 0.4})`;
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(nx - node.radius + 2, ny - node.radius + 2, node.radius * 2 - 4, node.radius * 2 - 4);
-        }
-
+        const nearNode =
+          act.kind === "logic_circuit" &&
+          Math.hypot(this.player.x - node.x, this.player.y - node.y) <= 50;
         const tag =
-          act.kind === "hold_base"
-            ? `LÕI ${Math.ceil(act.baseHp ?? 0)}/${act.baseMaxHp ?? 1}`
-            : node.active
-              ? "★ BẬT"
-              : em.shortLabel;
-        drawOutlinedCanvasText(ctx, tag, nx, ny - 2, {
-          sizePx: 8,
-          weight: 700,
-          fillStyle: node.active ? "#ffe066" : "#e2e8f0",
-          strokeStyle: "#05040c",
-          lineWidth: 2,
-        });
+          act.kind === "obby_gauntlet"
+            ? node.active
+              ? "★ NGẮT"
+              : "NGẮT TIA"
+            : act.kind === "capture_flag"
+              ? act.flagCarrierId
+                ? "ĐÃ LẤY"
+                : "KHO CỜ"
+              : act.kind === "logic_circuit"
+                ? nearNode
+                  ? `[F] ${node.active ? "TẮT" : "BẬT"}`
+                  : node.active
+                    ? "★ SÁNG"
+                    : "⚡ TẮT"
+                : node.active
+                  ? "★ BẬT"
+                  : em.shortLabel;
+        drawOutlinedCanvasText(
+          ctx,
+          tag,
+          nx,
+          act.kind === "capture_flag" ? ny + 13 : ny + 3,
+          {
+            sizePx: 10,
+            minPx: 10,
+            weight: 800,
+            fillStyle: node.active ? "#ffe066" : "#ffffff",
+            strokeStyle: "#05040c",
+            lineWidth: 3,
+          }
+        );
       }
 
       if (act.lasers) {
+        const sparkTick = Math.floor(this.time * 18);
         for (const bar of act.lasers) {
           const x1 = Math.round(bar.x1 - camX);
           const y1 = Math.round(bar.y1 - camY);
           const x2 = Math.round(bar.x2 - camX);
           const y2 = Math.round(bar.y2 - camY);
           if (bar.suppressed) {
-            ctx.strokeStyle = "rgba(112, 240, 180, 0.25)";
-            ctx.lineWidth = 1;
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.lineDashOffset = -(this.time * 16) % 8;
+            ctx.strokeStyle = "rgba(68, 238, 136, 0.52)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.restore();
+
+            for (const [px, py] of [
+              [x1, y1],
+              [x2, y2],
+            ] as const) {
+              ctx.fillStyle = "#081712";
+              ctx.fillRect(px - 3, py - 3, 7, 7);
+              ctx.fillStyle = "#44ee88";
+              ctx.fillRect(px - 1, py - 1, 3, 3);
+            }
           } else {
+            ctx.save();
+            ctx.strokeStyle = "rgba(255, 51, 102, 0.34)";
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
             ctx.strokeStyle = "#ff3366";
             ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            for (let endIdx = 0; endIdx < 2; endIdx++) {
+              const px = endIdx === 0 ? x1 : x2;
+              const py = endIdx === 0 ? y1 : y2;
+              ctx.fillStyle = "#080612";
+              ctx.fillRect(px - 3, py - 3, 7, 7);
+              ctx.fillStyle = "#ff3366";
+              ctx.fillRect(px - 2, py - 2, 5, 5);
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(px - 1, py - 1, 3, 3);
+
+              for (let sp = 0; sp < 3; sp++) {
+                const seed = sparkTick * 31 + bar.id * 17 + endIdx * 11 + sp * 7;
+                const jx = ((seed * 13) % 9) - 4;
+                const jy = ((seed * 29) % 7) - 3;
+                ctx.fillStyle = sp === 0 ? "#ffffff" : sp === 1 ? "#ffe066" : "#ff6688";
+                ctx.fillRect(px + jx, py + jy, sp === 0 ? 2 : 1, sp === 0 ? 2 : 1);
+              }
+            }
+            ctx.restore();
           }
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.stroke();
-          ctx.fillStyle = "#5ef2ff";
-          ctx.fillRect(x1 - 2, y1 - 2, 5, 5);
-          ctx.fillRect(x2 - 2, y2 - 2, 5, 5);
         }
       }
 
       if (act.goalX !== undefined && act.goalY !== undefined) {
         const gx = Math.round(act.goalX - camX);
         const gy = Math.round(act.goalY - camY);
+        const goalPulse = Math.round(14 + Math.sin(this.time * 5) * 2);
+        ctx.save();
+        ctx.fillStyle = "rgba(68, 238, 136, 0.16)";
+        ctx.beginPath();
+        ctx.arc(gx, gy, 21, 0, Math.PI * 2);
+        ctx.fill();
         ctx.strokeStyle = "#70f0b4";
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(gx, gy, 20, 0, Math.PI * 2);
         ctx.stroke();
-        drawOutlinedCanvasText(ctx, act.kind === "capture_flag" ? "🏰 BỆ CỜ ĐỘI" : "🏁 ĐÍCH OBBY", gx, gy - 24, {
-          sizePx: 8,
+        ctx.strokeStyle = "#ffe066";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(gx, gy, goalPulse, 0, Math.PI * 2);
+        ctx.stroke();
+        drawOutlinedCanvasText(ctx, act.kind === "capture_flag" ? "🏰 BỆ CỜ ĐỘI" : "🏁 ĐÍCH OBBY", gx, gy - 25, {
+          sizePx: 10,
+          minPx: 10,
           weight: 800,
           fillStyle: "#70f0b4",
           strokeStyle: "#05040c",
-          lineWidth: 2,
+          lineWidth: 3,
         });
+        ctx.restore();
       }
 
       if (act.kind === "capture_flag" && act.flagX !== undefined && act.flagY !== undefined) {
         const fx = Math.round(act.flagX - camX);
         const fy = Math.round(act.flagY - camY) - (act.flagCarrierId ? 24 : 4);
+        ctx.save();
+        if (!act.flagCarrierId) {
+          ctx.strokeStyle = "rgba(255, 224, 102, 0.75)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(fx, Math.round(act.flagY - camY), Math.round(13 + Math.sin(this.time * 6) * 2), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#05040c";
+        ctx.fillRect(fx - 2, fy - 16, 4, 18);
         ctx.fillStyle = "#ffe066";
-        ctx.fillRect(fx - 1, fy - 12, 2, 14);
-        ctx.fillStyle = "#ff4466";
-        ctx.fillRect(fx + 1, fy - 12, 9, 6);
+        ctx.fillRect(fx - 1, fy - 15, 2, 16);
+        ctx.fillStyle = "#5ef2ff";
+        ctx.fillRect(fx - 1, fy - 17, 3, 2);
+
+        for (let col = 0; col < 10; col++) {
+          const waveY = Math.round(Math.sin(this.time * 11 - col * 0.65) * 1.3);
+          const colH = col < 7 ? 7 : col < 9 ? 5 : 3;
+          const topY = fy - 14 + waveY + Math.floor((7 - colH) / 2);
+          ctx.fillStyle = "#05040c";
+          ctx.fillRect(fx + 1 + col, topY - 1, 1, colH + 2);
+          ctx.fillStyle = "#ff3366";
+          ctx.fillRect(fx + 1 + col, topY, 1, colH);
+          if (colH >= 5) {
+            ctx.fillStyle = col % 2 === 0 ? "#ffe066" : "#ff99cc";
+            ctx.fillRect(fx + 1 + col, topY + Math.floor(colH / 2), 1, 1);
+          }
+        }
         drawOutlinedCanvasText(
           ctx,
           act.flagCarrierName ? `🚩 ${act.flagCarrierName} ([F] Chuyền)` : "🚩 CỜ TINH THỂ",
           fx,
-          fy - 17,
+          fy - 21,
           {
-            sizePx: 8,
+            sizePx: 10,
+            minPx: 10,
             weight: 800,
             fillStyle: "#ffe066",
             strokeStyle: "#05040c",
-            lineWidth: 2,
+            lineWidth: 3,
           }
         );
+        ctx.restore();
+      }
+
+      // Floating Top-of-Arena Pixel Co-op Activity Header Banner
+      let bannerText = "";
+      let bannerAccent = "#5ef2ff";
+      let arenaCenterX = act.originX;
+      let arenaTopY = act.originY - 96;
+      if (act.kind === "elemental_pads") {
+        const ringR = 64 + Math.max(2, act.partySize) * 8;
+        arenaTopY = act.originY - ringR - 44;
+        bannerText =
+          act.progress >= act.targetProgress
+            ? "🔮 Ô NGUYÊN TỐ · MỞ PHONG ẤN!"
+            : `🔮 Ô NGUYÊN TỐ · ${act.progress}/${act.targetProgress}`;
+        bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#ff88f2";
+      } else if (act.kind === "logic_circuit") {
+        arenaTopY = act.originY - 118;
+        bannerText = `⚡ MẠCH CỔ NGỮ · ${act.progress}/${act.targetProgress}`;
+        bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#5ef2ff";
+      } else if (act.kind === "pattern_puzzle") {
+        arenaTopY = act.originY - 62;
+        bannerText = `🧩 MA TRẬN 3×3 · ${act.progress}/${act.targetProgress}`;
+        bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#ff66c4";
+      } else if (act.kind === "obby_gauntlet") {
+        arenaCenterX = act.goalX !== undefined ? (act.originX + act.goalX) * 0.5 : act.originX + 90;
+        arenaTopY = act.originY - 120;
+        bannerText =
+          act.progress > 0
+            ? `🏃 OBBY LASER · ${act.progress}/${act.targetProgress} ĐÍCH`
+            : "🏃 OBBY LASER · CHẠM ĐÍCH!";
+        bannerAccent = "#44ee88";
+      } else if (act.kind === "hold_base") {
+        arenaTopY = act.originY - 94;
+        bannerText = `🏰 GIỮ CĂN CỨ · ĐỢT ${act.wave ?? 1}/${act.maxWaves ?? 3} (${Math.round(act.progress)}%)`;
+        bannerAccent = "#5ef2ff";
+      } else {
+        arenaCenterX = act.goalX !== undefined ? (act.goalX + act.originX + 185) * 0.5 : act.originX + 45;
+        arenaTopY = act.originY - 48;
+        bannerText = `🚩 CƯỚP CỜ · ${act.progress}/${act.targetProgress}`;
+        bannerAccent = "#ffe066";
+      }
+
+      const arenaVisible =
+        Math.abs(arenaCenterX - (camX + this.viewW * 0.5)) <= this.viewW * 0.85 + 160 &&
+        Math.abs(act.originY - (camY + this.viewH * 0.5)) <= this.viewH * 0.9 + 140;
+      if (arenaVisible && bannerText) {
+        ctx.save();
+        ctx.font = `800 12px ${FONT_STACK_SANS}`;
+        const textW = Math.ceil(ctx.measureText(bannerText).width);
+        const boxW = Math.min(
+          Math.max(120, Math.round((textW + 18) / 2) * 2),
+          Math.max(120, this.viewW - 16)
+        );
+        const boxH = 18;
+        const rawX = Math.round(arenaCenterX - camX);
+        const rawY = Math.round(arenaTopY - camY);
+        const minX = Math.round(boxW / 2 + 8);
+        const maxX = Math.max(minX, Math.round(this.viewW - boxW / 2 - 8));
+        let bannerX = Math.max(minX, Math.min(maxX, rawX));
+        if (Math.hypot(this.player.x - arenaCenterX, this.player.y - act.originY) <= 320) {
+          const focusMin = Math.max(minX, Math.round(this.viewW * 0.5 - 48));
+          const focusMax = Math.min(maxX, Math.round(this.viewW * 0.5 + 48));
+          if (focusMin <= focusMax) {
+            bannerX = Math.max(focusMin, Math.min(focusMax, bannerX));
+          }
+        }
+        const bannerY = Math.max(22, Math.min(Math.max(22, this.viewH - 42), rawY));
+        const left = bannerX - Math.floor(boxW / 2);
+        const top = bannerY - Math.floor(boxH / 2);
+
+        ctx.fillStyle = "#05040c";
+        ctx.fillRect(left - 2, top - 2, boxW + 4, boxH + 4);
+        ctx.fillStyle = bannerAccent;
+        ctx.fillRect(left - 1, top - 1, boxW + 2, boxH + 2);
+        ctx.fillStyle = "#101228";
+        ctx.fillRect(left, top, boxW, boxH);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+        ctx.fillRect(left, top, boxW, 1);
+        ctx.fillStyle = "#ffe066";
+        ctx.fillRect(left, top, 2, 2);
+        ctx.fillRect(left + boxW - 2, top, 2, 2);
+        ctx.fillRect(left, top + boxH - 2, 2, 2);
+        ctx.fillRect(left + boxW - 2, top + boxH - 2, 2, 2);
+
+        drawOutlinedCanvasText(ctx, bannerText, bannerX, bannerY + 1, {
+          sizePx: 12,
+          weight: 800,
+          family: FONT_STACK_SANS,
+          fillStyle: "#ffffff",
+          strokeStyle: "#05040c",
+          lineWidth: 3,
+          baseline: "middle",
+        });
+        ctx.restore();
       }
       ctx.restore();
     }

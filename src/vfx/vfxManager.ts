@@ -484,13 +484,14 @@ export class VfxManager {
 
   warmup() {
     const eager = [
-      "hit-cyan", "hit-fire", "hit-ice", "hit-poison", "hit-gold", "crit-gold",
-      "mine-hit", "death-poof", "collect-burst", "collect-burst-rare", "collect-burst-epic", "collect-burst-legendary",
-      "proj-fireball", "proj-icelance",
-      "proj-poison", "proj-laser", "proj-shuriken", "waypoint-pad",
-      "beam-uncommon", "beam-rare", "beam-epic", "beam-legendary",
-      "item-aura-rare", "item-aura-epic", "item-aura-legendary",
-      "parry-cyan", "parry-poison", "muzzle-poison", "proj-emerald", "ground-slam-nature",
+      "hit-cyan",
+      "hit-gold",
+      "crit-gold",
+      "death-poof",
+      "collect-burst",
+      "waypoint-pad",
+      "coin-spin",
+      "crystal-shard",
     ];
     for (const k of eager) {
       const p = ATLAS_PRESETS[k];
@@ -504,6 +505,12 @@ export class VfxManager {
     if (!isNode && !VfxManager.idleWarmupScheduled && typeof window !== "undefined") {
       VfxManager.idleWarmupScheduled = true;
       const prioritySkillPresets = [
+        "hit-fire", "hit-ice", "hit-poison", "mine-hit",
+        "collect-burst-rare", "collect-burst-epic", "collect-burst-legendary",
+        "proj-fireball", "proj-icelance", "proj-poison", "proj-laser", "proj-shuriken", "proj-emerald",
+        "beam-uncommon", "beam-rare", "beam-epic", "beam-legendary",
+        "item-aura-rare", "item-aura-epic", "item-aura-legendary",
+        "parry-cyan", "parry-poison", "muzzle-poison", "ground-slam-nature",
         "dash-knight", "dash-mage", "dash-rogue", "dash-tinker", "dash-ranger",
         "shield-slam", "arcane-burst", "emp-blast", "ranger-shot", "ranger-volley", "ranger-heavy", "ranger-prism",
         "eclipse-reap", "ember-nova", "bleed-slash",

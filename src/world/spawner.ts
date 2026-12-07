@@ -23,6 +23,7 @@ import type {
   ResourceEntity,
 } from "./entities";
 import type { VfxManager } from "../vfx/vfxManager";
+import { assignEliteAffixes, isEliteDef, resolveMobRole } from "../systems/mobTactics";
 
 let entityUidSeq = 1;
 export function nextEntityUid(): number {
@@ -413,9 +414,18 @@ export class WorldSpawner {
         const ey = cy + Math.sin(ang) * dist;
         slot++;
 
-        // Non-boss bruisers get their bleachShield right away; Bosses activate bleachShield on Phase transitions (and start with 40% initial armor)
+        const uid = nextEntityUid();
+        const role = resolveMobRole(edef);
+        const eliteMeta = isEliteDef(edef) ? assignEliteAffixes(edef, uid + campId.length) : null;
+        // Non-boss bruisers get thin frontal White Armor right away; Bosses activate full armor on Phase transitions (40% initial)
+        const baseDefShield =
+          edef.bleachShield && edef.bleachShield > 0
+            ? edef.bleachShield
+            : !edef.isBoss && role === "bruiser" && edef.level >= 2
+              ? Math.round(edef.maxHp * 0.25)
+              : 0;
         const maxShield = Math.round(
-          (edef.bleachShield ?? 0) *
+          baseDefShield *
             (1 + (regionScale - 1) * 0.5) *
             (edef.isBoss ? 1.1 : 1) *
             coopScale.shieldMult
@@ -423,7 +433,7 @@ export class WorldSpawner {
         const initShield = edef.isBoss ? Math.round(maxShield * 0.4) : maxShield;
 
         this.enemies.push({
-          uid: nextEntityUid(),
+          uid,
           defId: edef.id,
           campId,
           biome: camp.def.biome,
@@ -486,6 +496,12 @@ export class WorldSpawner {
           bleachShield: initShield,
           maxBleachShield: maxShield,
           totemChannelTimer: 0,
+          mobRole: role,
+          frontShieldActive: !edef.isBoss && role === "bruiser" && initShield > 0,
+          eliteAffixes: eliteMeta?.affixes,
+          resistElement: eliteMeta?.resistElement,
+          supportCastCd: role === "support" ? 2.2 : 0,
+          bleachTrailTimer: 0.9,
         });
 
         if (vfx) {
@@ -493,6 +509,49 @@ export class WorldSpawner {
         }
       }
     }
+
+    // Ensure non-boss camps of 3+ mobs contain tactical role diversity (promote 1 backline mob to Support / Bleach Weaver if absent!)
+    const campMobs = this.enemies.filter((m) => m.campId === campId && !m.isBoss);
+    if (campMobs.length >= 3 && !campMobs.some((m) => m.mobRole === "support")) {
+      const candidate =
+        campMobs.find((m) => m.mobRole === "artillery") ?? campMobs[campMobs.length - 1];
+      if (candidate) {
+        candidate.mobRole = "support";
+        candidate.supportCastCd = 2.0;
+      }
+    }
+  }
+
+  /** Spawns 1 tactical minion reinforcement wave (2 biome adds) during Boss Phase 2. */
+  spawnBossAdds(boss: EnemyEntity, vfx: VfxManager | null = null): EnemyEntity[] {
+    if (boss.bossSummonedAdds) return [];
+    boss.bossSummonedAdds = true;
+    const poolByBiome: Record<BiomeId, [string, string]> = {
+      town: ["ash_hopper", "thorn_archer"],
+      meadow: ["ash_hopper", "thorn_archer"],
+      quartz: ["bleach_hound", "static_imp"],
+      amber: ["cinder_imp", "amber_beetle"],
+      ruins: ["void_wraith", "null_knight"],
+    };
+    const pair = poolByBiome[boss.biome] ?? ["ash_hopper", "thorn_archer"];
+    const spawned: EnemyEntity[] = [];
+    for (let i = 0; i < pair.length; i++) {
+      const ang = (i === 0 ? -0.9 : 0.9) + Math.random() * 0.4;
+      const sx = boss.x + Math.cos(ang) * 44;
+      const sy = boss.y + Math.sin(ang) * 34;
+      const add = this.spawnScriptedEnemy(pair[i], sx, sy, boss.homeX, boss.homeY, boss.biome, vfx);
+      if (add) {
+        add.isSummonedMinion = true;
+        add.campId = boss.campId;
+        // 1 flanker/artillery + 1 support Bleach Weaver to force real raid target priority!
+        add.mobRole = i === 0 ? "flanker" : "support";
+        add.supportCastCd = i === 1 ? 1.8 : 0;
+        add.hp = Math.max(25, Math.round(add.hp * 0.65));
+        add.maxHp = add.hp;
+        spawned.push(add);
+      }
+    }
+    return spawned;
   }
 
   /** Spawns a party-scaled raider for Co-op world activities (Hold Base / Capture Flag). */
@@ -507,12 +566,15 @@ export class WorldSpawner {
   ): EnemyEntity | null {
     const edef = ENEMIES[typeId];
     if (!edef) return null;
+    const uid = nextEntityUid();
+    const role = resolveMobRole(edef);
+    const eliteMeta = isEliteDef(edef) ? assignEliteAffixes(edef, uid) : null;
     const coopScale = computeCoopEnemyScale(this.coopPartySize);
     const hp = Math.round(edef.maxHp * coopScale.hpMult);
     const atk = Math.round(edef.atk * coopScale.atkMult);
     const maxShield = Math.round((edef.bleachShield ?? 0) * coopScale.shieldMult);
     const ent: EnemyEntity = {
-      uid: nextEntityUid(),
+      uid,
       defId: edef.id,
       campId: "coop_activity_wave",
       biome,
@@ -575,6 +637,12 @@ export class WorldSpawner {
       bleachShield: maxShield,
       maxBleachShield: maxShield,
       totemChannelTimer: 0,
+      mobRole: role,
+      frontShieldActive: role === "bruiser" && maxShield > 0,
+      eliteAffixes: eliteMeta?.affixes,
+      resistElement: eliteMeta?.resistElement,
+      supportCastCd: role === "support" ? 2.2 : 0,
+      bleachTrailTimer: 0.9,
     };
     this.enemies.push(ent);
     if (vfx) {

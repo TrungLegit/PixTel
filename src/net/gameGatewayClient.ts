@@ -155,7 +155,7 @@ export class GameGatewayClient {
 
   private cloudMode = false;
   private cloudDirectRealtimeOnly = false;
-  private cloudPollTimer: ReturnType<typeof setInterval> | null = null;
+  private cloudPollTimer: ReturnType<typeof setTimeout> | null = null;
   private cloudSupabase: SupabaseClient | null = null;
   private cloudChannel: RealtimeChannel | null = null;
   private cloudUserId = "";
@@ -173,6 +173,7 @@ export class GameGatewayClient {
   private cloudCoopRoomCode: string | null = null;
   private cloudLastLocalSnapshot: PlayerNetSnapshot | null = null;
   private cloudPageHideHandler: (() => void) | null = null;
+  private cloudVisibilityChangeHandler: (() => void) | null = null;
   private cloudLastReplyBroadcastAt = 0;
   private cloudLastPresenceBroadcastAt = 0;
   private cloudLastConfig: {
@@ -465,7 +466,7 @@ export class GameGatewayClient {
 
   private teardownCloudTransport() {
     if (this.cloudPollTimer !== null) {
-      clearInterval(this.cloudPollTimer);
+      clearTimeout(this.cloudPollTimer);
       this.cloudPollTimer = null;
     }
     if (this.cloudHeartbeatTimer !== null) {
@@ -482,6 +483,14 @@ export class GameGatewayClient {
       window.removeEventListener("pagehide", this.cloudPageHideHandler);
     }
     this.cloudPageHideHandler = null;
+    if (
+      this.cloudVisibilityChangeHandler &&
+      typeof document !== "undefined" &&
+      typeof document.removeEventListener === "function"
+    ) {
+      document.removeEventListener("visibilitychange", this.cloudVisibilityChangeHandler);
+    }
+    this.cloudVisibilityChangeHandler = null;
     const ch = this.cloudChannel;
     this.cloudChannel = null;
     if (ch && this.cloudSupabase) {
@@ -646,14 +655,55 @@ export class GameGatewayClient {
 
     this.startCloudRealtime(epoch);
     this.startCloudPresenceHeartbeat(epoch);
-    if (this.cloudPollTimer !== null) clearInterval(this.cloudPollTimer);
-    if (!this.cloudDirectRealtimeOnly) {
-      this.cloudPollTimer = setInterval(() => {
-        if (this.cloudMode && this.status === "connected" && !this.cloudDirectRealtimeOnly && epoch === this.connectEpoch) {
+    this.attachCloudVisibilityListener(epoch);
+    this.scheduleCloudPoll(epoch);
+  }
+
+  private scheduleCloudPoll(epoch: number) {
+    if (this.cloudPollTimer !== null) {
+      clearTimeout(this.cloudPollTimer);
+      this.cloudPollTimer = null;
+    }
+    if (!this.desired || !this.cloudMode || this.cloudDirectRealtimeOnly || epoch !== this.connectEpoch) {
+      return;
+    }
+    const intervalMs = this.cloudChannelSubscribed ? 25_000 : 6_000;
+    this.cloudPollTimer = setTimeout(() => {
+      this.cloudPollTimer = null;
+      if (this.cloudMode && this.status === "connected" && !this.cloudDirectRealtimeOnly && epoch === this.connectEpoch) {
+        void this.pollCloudHistory(false).catch(() => {});
+        this.scheduleCloudPoll(epoch);
+      }
+    }, intervalMs);
+    (this.cloudPollTimer as unknown as { unref?: () => void }).unref?.();
+  }
+
+  private attachCloudVisibilityListener(epoch: number) {
+    if (
+      this.cloudVisibilityChangeHandler &&
+      typeof document !== "undefined" &&
+      typeof document.removeEventListener === "function"
+    ) {
+      document.removeEventListener("visibilitychange", this.cloudVisibilityChangeHandler);
+    }
+    this.cloudVisibilityChangeHandler = null;
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      this.cloudVisibilityChangeHandler = () => {
+        const isVisible =
+          typeof document.visibilityState === "string"
+            ? document.visibilityState === "visible"
+            : !document.hidden;
+        if (
+          isVisible &&
+          this.desired &&
+          this.cloudMode &&
+          this.status === "connected" &&
+          epoch === this.connectEpoch
+        ) {
           void this.pollCloudHistory(false).catch(() => {});
         }
-      }, 6_000);
-      (this.cloudPollTimer as unknown as { unref?: () => void }).unref?.();
+      };
+      document.addEventListener("visibilitychange", this.cloudVisibilityChangeHandler);
     }
   }
 
@@ -702,6 +752,7 @@ export class GameGatewayClient {
 
   async pollCloudHistory(replaceMapView = false): Promise<void> {
     if (!this.cloudMode || !this.token) return;
+    if (!replaceMapView && typeof document !== "undefined" && document.hidden) return;
     if (this.cloudDirectRealtimeOnly) {
       const direct = await this.loadDirectSupabaseCloudHistory();
       if (!direct || !this.cloudMode) return;
@@ -932,6 +983,7 @@ export class GameGatewayClient {
         if (status === "SUBSCRIBED") {
           this.cloudChannelSubscribed = true;
           this.cloudRealtimeRetryCount = 0;
+          this.scheduleCloudPoll(epoch);
           void ch.track({ userId: this.cloudUserId, username: this.cloudUsername, mapId: this.mapId });
           void ch.send({
             type: "broadcast",
@@ -945,6 +997,7 @@ export class GameGatewayClient {
         }
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           this.cloudChannelSubscribed = false;
+          this.scheduleCloudPoll(epoch);
           this.scheduleCloudRealtimeReconnect(epoch, ch);
         }
       });

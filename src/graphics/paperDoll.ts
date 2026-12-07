@@ -8,7 +8,7 @@ import { drawPixelfxHero, type HeroAttackKind } from "./pixelfxHeroModels";
 
 export type { HeroAttackKind };
 export type HeroFacingDir = "down" | "up" | "left" | "right";
-export type HeroAnimState = "idle" | "run" | "attack" | "charge" | "dash";
+export type HeroAnimState = "idle" | "run" | "attack" | "charge" | "dash" | "skill_e" | "ult_q";
 
 export interface PaperDollOptions {
   classId: ClassId;
@@ -23,6 +23,13 @@ export interface PaperDollOptions {
   animState?: HeroAnimState;
   attackKind?: HeroAttackKind;
   attackProgress?: number;
+  comboStep?: 1 | 2 | 3;
+  skillRecast?: boolean;
+  sprinting?: boolean;
+  strafeDir?: -1 | 0 | 1;
+  turnFlash?: boolean;
+  huntActive?: boolean;
+  attackElement?: ElementType | null;
   aimAngle?: number;
   dashAngle?: number;
   shieldGuard?: boolean;
@@ -69,8 +76,13 @@ export function getWeaponAnchorOffset(
 ): { dx: number; dy: number } {
   const f = facing < 0 ? -1 : 1;
   if (facingDir === "up") {
-    return { dx: f * 6, dy: animState === "attack" ? -18 : -14 };
+    return {
+      dx: f * 6,
+      dy: animState === "attack" || animState === "skill_e" || animState === "ult_q" ? -18 : -14,
+    };
   }
+  if (animState === "ult_q") return { dx: f * 4, dy: -22 };
+  if (animState === "skill_e") return { dx: f * 13, dy: -14 };
   if (animState === "attack") return { dx: f * 12, dy: -13 };
   if (animState === "charge") return { dx: -f * 6, dy: -13 };
   if (animState === "dash") return { dx: -f * 7, dy: -10 };

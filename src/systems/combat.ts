@@ -60,10 +60,18 @@ import {
   remainingAttackCooldown,
   scheduleNextAttackTime,
 } from "./attackSpeed";
+import {
+  computeBossPhaseForHp,
+  decayEnemyThreat,
+  pickTacticalTarget,
+  recordEnemyThreat,
+  resolveMobRole,
+} from "./mobTactics";
 
 export interface RemoteAttackerOverride {
   id: string;
   level: number;
+  classId?: ClassId;
   atk?: number;
   elementBonus?: number;
   weaponTier?: number;
@@ -123,6 +131,7 @@ export interface CombatContext {
     y: number;
     hp: number;
     shieldGuard?: boolean;
+    classId?: ClassId;
   }>;
   onCoopEnemyDirectStrike?: (strike: {
     targetId: string;
@@ -826,12 +835,20 @@ export class CombatSystem {
     player: PlayerEntity,
     kind: HeroAttackKind,
     duration: number,
-    ang: number
+    ang: number,
+    animState: "attack" | "skill_e" | "ult_q" = "attack",
+    comboStep: 1 | 2 | 3 = 1,
+    elem: ElementType | null = null,
+    skillRecast = false
   ) {
     player.attackAnimKind = kind;
     player.attackAnimDuration = duration;
     player.attackAnimTime = duration;
     player.attackAnimAngle = ang;
+    player.attackAnimState = animState;
+    player.activeComboStep = comboStep;
+    player.attackAnimElement = elem;
+    player.skillRecastAnim = skillRecast;
     this._syncFacingFromAngle(player, ang);
   }
 
@@ -910,6 +927,7 @@ export class CombatSystem {
     player.atkCd = remainingAttackCooldown(nowTime, player.nextAttackTime);
 
     const step = player.comboStep % 3;
+    const comboStepNum = (step + 1) as 1 | 2 | 3;
     player.comboStep = (step + 1) % 3;
     player.comboTimer = 0.95;
     if (step === 2) {
@@ -929,7 +947,7 @@ export class CombatSystem {
     if (!ctx.inv.hasValidEquippedWeapon(player.classId)) {
       const punchMults = [0.72, 0.85, 1.1];
       const punchKinds: HeroAttackKind[] = ["punch_1", "punch_2", "punch_3"];
-      this._startAttackAnim(player, punchKinds[step], isFinisher ? 0.28 : 0.22, ang);
+      this._startAttackAnim(player, punchKinds[step], isFinisher ? 0.28 : 0.22, ang, "attack", comboStepNum, bonusElem ?? null);
       const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       sfx.playPunch();
       vfx.spawnPooled(isFinisher ? "crit-gold" : "hit-cyan", {
@@ -983,7 +1001,7 @@ export class CombatSystem {
         animKind === "overhead_slam" ? 0.42 :
         animKind === "halberd_sweep" ? 0.36 :
         animKind === "iaido_draw" ? 0.34 : durations[step];
-      this._startAttackAnim(player, animKind, animDur, ang);
+      this._startAttackAnim(player, animKind, animDur, ang, "attack", comboStepNum, knightElem ?? null);
       const dir = this._toDirectionalVfx(ang, isFinisher ? 0.32 : 0.72);
       const offX = Math.cos(ang) * (isFinisher ? 4 : 5);
       const offY = isFinisher ? 0 : -13 + Math.sin(ang) * 4;
@@ -1010,6 +1028,7 @@ export class CombatSystem {
         priority: 3,
       });
       if (isFinisher || animKind === "overhead_slam") {
+        // N3 Shield-Slam [Quake] shockwave cone!
         vfx.spawnPooled("ground-slam", {
           x: player.x + Math.cos(ang) * 28,
           y: player.y + Math.sin(ang) * 28,
@@ -1059,8 +1078,6 @@ export class CombatSystem {
     if (player.classId === "chroma_mage") {
       const castKinds: HeroAttackKind[] = ["cast_1", "cast_2", "cast_3"];
       const animKind = this._pickWeaponComboAnim(player.classId, equippedWpnId, step, castKinds[step]);
-      this._startAttackAnim(player, animKind, isFinisher ? 0.32 : 0.25, ang);
-      const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       // Ngũ Sắc Luân Chuyển: strictly rotates Hỏa -> Băng -> Lôi (totem/coating/+10 finisher can override)
       const overrideElem: ElementType | undefined =
         player.totemSurgeTimer > 0 && player.totemSurgeElement
@@ -1073,6 +1090,8 @@ export class CombatSystem {
       const elem: ElementType =
         overrideElem ?? MAGE_ELEMENT_CYCLE[player.elementIdx % MAGE_ELEMENT_CYCLE.length];
       player.elementIdx = (player.elementIdx + 1) % MAGE_ELEMENT_CYCLE.length;
+      this._startAttackAnim(player, animKind, isFinisher ? 0.32 : 0.25, ang, "attack", comboStepNum, elem);
+      const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       const preset =
         elem === "fire" || elem === "quake"
           ? "proj-fireball"
@@ -1121,7 +1140,7 @@ export class CombatSystem {
       const animKind = this._pickWeaponComboAnim(player.classId, equippedWpnId, step, defaultKind);
       const finisherToken = isFinisher ? { refunded: false } : undefined;
       if (isFinisher && animKind !== "chakram_throw") {
-        this._startAttackAnim(player, animKind, 0.3, ang);
+        this._startAttackAnim(player, animKind, 0.30, ang, "attack", comboStepNum, rogueElem ?? "wind");
         vfx.spawnLive("melee/spin-slash", {
           x: player.x,
           y: player.y - 11,
@@ -1136,7 +1155,7 @@ export class CombatSystem {
           priority: 2,
         });
       } else {
-        this._startAttackAnim(player, animKind, animKind === "dual_cross_slash" ? 0.26 : 0.22, ang);
+        this._startAttackAnim(player, animKind, animKind === "dual_cross_slash" ? 0.26 : 0.22, ang, "attack", comboStepNum, rogueElem ?? null);
         const dir = this._toDirectionalVfx(ang, 0.72);
         const offX = Math.cos(ang) * 5;
         const offY = -13 + Math.sin(ang) * 4;
@@ -1250,7 +1269,17 @@ export class CombatSystem {
     if (player.classId === "pixel_tinker") {
       const defaultKind: HeroAttackKind = isFinisher ? "shoot_heavy" : "shoot";
       const animKind = this._pickWeaponComboAnim(player.classId, equippedWpnId, step, defaultKind);
-      this._startAttackAnim(player, animKind, isFinisher || animKind === "recoil_barrage" ? 0.28 : 0.2, ang);
+      // Súng Mạch Hạt: medium-range [Volt] bolt, bounces to 1 nearest enemy (50% dmg) & overclocks own turrets!
+      const tinkerElem: ElementType = bonusElem ?? "volt";
+      this._startAttackAnim(
+        player,
+        animKind,
+        isFinisher || animKind === "recoil_barrage" ? 0.28 : 0.20,
+        ang,
+        "attack",
+        comboStepNum,
+        tinkerElem
+      );
       const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       sfx.playClassAttack(player.classId, step, isFinisher);
       vfx.spawnPooled("muzzle-pistol", {
@@ -1258,18 +1287,16 @@ export class CombatSystem {
         y: wpPos.y,
         angle: ang,
       });
-      if (animKind === "recoil_barrage") {
-        ctx.addShake(1.6);
+      if (isFinisher || animKind === "recoil_barrage") {
+        ctx.addShake(isFinisher ? 1.8 : 1.6);
       }
-      // Súng Mạch Hạt: medium-range [Volt] bolt, bounces to 1 nearest enemy (50% dmg) & overclocks own turrets!
-      const tinkerElem: ElementType = bonusElem ?? "volt";
       const { dmg, crit } = this._rollDamage(ctx, isFinisher ? 1.18 : 0.94, 0, true, undefined, true);
       this._spawnPlayerProj(ctx, {
         x: wpPos.x,
         y: wpPos.y,
         angle: ang,
         speed: isFinisher ? 295 : 272,
-        radius: isFinisher ? 6 : 5,
+        radius: isFinisher ? 7 : 5,
         damage: dmg,
         crit,
         pierce: isFinisher ? 1 : 0,
@@ -1317,7 +1344,12 @@ export class CombatSystem {
 
       const defaultKind: HeroAttackKind = isCrossbow ? "crossbow_snap" : "bow_quick_shot";
       const animKind = this._pickWeaponComboAnim(player.classId, equippedWpnId, step, defaultKind);
-      this._startAttackAnim(player, animKind, Math.max(0.2, aspdSnap.attackAnimDuration), ang);
+      const elem: ElementType | undefined =
+        bonusElem ?? spec.element ?? wpnDef?.innateElement ?? (huntActive ? "prism" : undefined);
+      const rangerAnimDur = huntActive
+        ? Math.max(0.20, aspdSnap.attackAnimDuration / 1.3)
+        : Math.max(0.20, aspdSnap.attackAnimDuration);
+      this._startAttackAnim(player, animKind, rangerAnimDur, ang, "attack", comboStepNum, elem ?? "wind");
 
       const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       const speedMult = 1 + (player.projSpeedPct ?? 0) / 100;
@@ -1326,8 +1358,6 @@ export class CombatSystem {
       const projSpeed = Math.round(spec.projectileSpeed * speedMult);
       const maxLife = Math.max(0.32, (spec.range * rangeMult) / Math.max(80, projSpeed));
 
-      const elem: ElementType | undefined =
-        bonusElem ?? spec.element ?? wpnDef?.innateElement ?? (huntActive ? "prism" : undefined);
       const dmgMult =
         spec.damageMult *
         projDmgMult *
@@ -1592,7 +1622,7 @@ export class CombatSystem {
 
     // Unarmed Bare-Handed Charged Uppercut when no valid class Weapon is equipped
     if (!ctx.inv.hasValidEquippedWeapon(player.classId)) {
-      this._startAttackAnim(player, "uppercut", 0.34, ang);
+      this._startAttackAnim(player, "uppercut", 0.34, ang, "attack", 3, bonusElem ?? null);
       const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       sfx.playPunch();
       vfx.spawnPooled("crit-gold", {
@@ -1631,7 +1661,7 @@ export class CombatSystem {
 
     if (player.classId === "prism_knight") {
       const slamElem: ElementType = bonusElem ?? "prism";
-      this._startAttackAnim(player, "overhead_slam", 0.44, ang);
+      this._startAttackAnim(player, "overhead_slam", 0.44, ang, "attack", 3, slamElem);
       // Thánh Kiếm Phá Địa: targeted leap slam to cursor/target position!
       const tgt = this._resolveZoneTarget(ctx, ang, 115, 58);
       const ldx = tgt.x - player.x;
@@ -1708,7 +1738,7 @@ export class CombatSystem {
     }
 
     if (player.classId === "chroma_mage") {
-      this._startAttackAnim(player, "cast_heavy", 0.32, ang);
+      this._startAttackAnim(player, "cast_heavy", 0.32, ang, "attack", 3, bonusElem ?? "prism");
       const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       vfx.spawnPooled("crit-gold", { x: wpPos.x, y: wpPos.y, scale: 0.72 });
       // Tam Nguyên Hội Tụ: fires Hỏa – Băng – Gió (+Prism on Just-Charge) along straight line, spreading existing elemental aura!
@@ -1746,7 +1776,7 @@ export class CombatSystem {
 
     if (player.classId === "bit_rogue") {
       const fanElem: ElementType = bonusElem ?? "wind";
-      this._startAttackAnim(player, "spin", 0.28, ang);
+      this._startAttackAnim(player, "spin", 0.28, ang, "attack", 3, fanElem);
       // Slight tactical backstep on Phi Tiêu Điểm Ảnh
       player.dashing = 0.08;
       player.dashVx = -Math.cos(ang) * 145;
@@ -1826,7 +1856,7 @@ export class CombatSystem {
 
     if (player.classId === "pixel_tinker") {
       const railElem: ElementType = bonusElem ?? "quake";
-      this._startAttackAnim(player, "beam", 0.36, ang);
+      this._startAttackAnim(player, "beam", 0.36, ang, "attack", 3, railElem);
       const wpPos = this._weaponOrigin(player, ang, 13, ctx);
       const offX = wpPos.x - player.x;
       const offY = wpPos.y - player.y;
@@ -1897,7 +1927,8 @@ export class CombatSystem {
       if (isCrossbow && spec?.magazineSize && spec.magazineSize > 0) {
         player.rangerAmmo = Math.max(0, (player.rangerAmmo ?? spec.magazineSize) - 1);
       }
-      this._startAttackAnim(player, isCrossbow ? "crossbow_heavy_bolt" : "bow_long_pierce", 0.34, ang);
+      const elem: ElementType = bonusElem ?? spec?.element ?? wpnDef?.innateElement ?? "prism";
+      this._startAttackAnim(player, isCrossbow ? "crossbow_heavy_bolt" : "bow_long_pierce", 0.34, ang, "attack", 3, elem);
       const wpPos = this._weaponOrigin(player, ang, 14, ctx);
       // Draw scaling up to 1.0s: increases both range (+35%) and damage (1.75x -> 2.45x)
       const drawRatio = Math.max(0, Math.min(1, ((player.chargeTime || 0.38) - 0.32) / 0.68));
@@ -1906,7 +1937,6 @@ export class CombatSystem {
       const projDmgMult = 1 + (player.projDmgPct ?? 0) / 100;
       const spd = Math.round((spec?.projectileSpeed ?? 330) * 1.32 * speedMult);
       const maxLife = Math.max(0.62, ((spec?.range ?? 240) * 1.25 * rangeMult) / Math.max(90, spd));
-      const elem: ElementType = bonusElem ?? spec?.element ?? wpnDef?.innateElement ?? "prism";
       const isSlowCrossbow =
         isCrossbow && (spec?.subtype === "heavy_crossbow" || spec?.subtype === "precision_crossbow");
       const chargeScaleMult = 1.75 + drawRatio * 0.7;
@@ -2045,6 +2075,13 @@ export class CombatSystem {
       this._skillOverdriveSuppress--;
     }
 
+    // Ensure every [E] weapon skill runs in the dedicated "skill_e" animation state with element smear color!
+    if (player.attackAnimTime > 0) {
+      player.attackAnimState = "skill_e";
+      player.attackAnimElement = skillElem;
+      player.skillRecastAnim = false;
+    }
+
     // Apply Exotic / Seasonal Skill-Altering Modifiers on [E]!
     if (this._consumeExoticMod(player, "mod_chain_lightning", 1.6)) {
       this._triggerChainLightning(ctx, player.x + Math.cos(ang) * 32, player.y + Math.sin(ang) * 32, 0.55, 3);
@@ -2094,7 +2131,9 @@ export class CombatSystem {
 
     if (kind === "knight_prism_beam") {
       const beamAng = Number.isFinite(player.aimAngle) ? player.aimAngle : savedAng;
-      this._startAttackAnim(player, "beam", 0.34, beamAng);
+      this._startAttackAnim(player, "beam", 0.34, beamAng, "skill_e", 2, "prism", true);
+      ctx.addShake(2.4);
+      ctx.addHitstop(0.032);
       const defScaleBonus = Math.max(4, Math.round(player.def * 1.4));
       const baseAtk = Math.max(1, player.atk);
       const totalMult = 1.85 + defScaleBonus / baseAtk;
@@ -2123,6 +2162,18 @@ export class CombatSystem {
           dstY = lock.cy + (dy / d) * maxR;
         }
       }
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        vfx.spawnPixelDot(
+          oldX,
+          oldY - 10,
+          Math.cos(a) * 48,
+          Math.sin(a) * 38 - 10,
+          k % 2 === 0 ? "#b855ff" : "#2ef2ff",
+          0.26,
+          2
+        );
+      }
       if (!ctx.world.isBlocked(dstX, dstY, player.radius)) {
         player.x = dstX;
         player.y = dstY;
@@ -2130,6 +2181,7 @@ export class CombatSystem {
       player.dashing = 0;
       player.invuln = Math.max(player.invuln, 0.35);
       player.rogueAmbushTimer = 1.5;
+      this._startAttackAnim(player, "dual_cross_slash", 0.32, player.aimAngle, "skill_e", 2, "void", true);
       sfx.playDash();
       vfx.spawnLive("spawn/poof", {
         x: oldX,
@@ -2145,6 +2197,18 @@ export class CombatSystem {
         layer: "back",
         scale: 0.95,
       });
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        vfx.spawnPixelDot(
+          player.x + Math.cos(a) * 14,
+          player.y - 10 + Math.sin(a) * 10,
+          -Math.cos(a) * 40,
+          -Math.sin(a) * 30,
+          k % 2 === 0 ? "#2ef2ff" : "#ff2e63",
+          0.22,
+          2
+        );
+      }
       vfx.spawnDamageText(player.x, player.y - 20, "⚡ BIẾN VỀ BÓNG!", {
         crit: true,
         color: "#2ef2ff",
@@ -2235,7 +2299,7 @@ export class CombatSystem {
         player.skillRecastTimer = 2.0;
         player.skillRecastLockout = 0.14;
         player.skillRecastAngle = ang;
-        this._startAttackAnim(player, "beam", 0.34, ang);
+        this._startAttackAnim(player, "beam", 0.34, ang, "skill_e", 1, elem, false);
         sfx.playBlock();
         player.dashing = 0.16;
         player.invuln = Math.max(player.invuln, 0.24);
@@ -2394,7 +2458,7 @@ export class CombatSystem {
           wsId === "ws_halberd_impale" ? "halberd_sweep" :
           wsId === "ws_quantum_cross" || wsId === "ws_shadow_step" ? "dual_cross_slash" :
           wsId === "ws_void_sever" ? "iaido_draw" : "thrust";
-        this._startAttackAnim(player, dashAnim, 0.36, ang);
+        this._startAttackAnim(player, dashAnim, 0.36, ang, "skill_e", 1, wsId === "ws_shadow_step" ? "void" : elem, false);
         sfx.playDash();
         vfx.spawnPooled(this._getDashPresetForClass(player.classId), {
           x: player.x,
@@ -3034,6 +3098,31 @@ export class CombatSystem {
         if (wsId === "ws_tesla_pylon") {
           this._triggerChainLightning(ctx, safeX, safeY, 0.85, 3);
         }
+        // Jet-Thruster Escape: if an enemy is crowding close (<= 56px), backpack thrusters slide Tinker backward!
+        let closeEnemy: EnemyEntity | null = null;
+        let closeDist = 56;
+        for (const e of ctx.spawner.enemies) {
+          if (e.hp <= 0) continue;
+          const d = Math.hypot(e.x - player.x, e.y - player.y);
+          if (d <= closeDist) {
+            closeDist = d;
+            closeEnemy = e;
+          }
+        }
+        if (closeEnemy) {
+          const awayAng = Math.atan2(player.y - closeEnemy.y, player.x - closeEnemy.x);
+          player.dashing = 0.14;
+          player.invuln = Math.max(player.invuln, 0.22);
+          player.dashVx = Math.cos(awayAng) * 230;
+          player.dashVy = Math.sin(awayAng) * 230;
+          vfx.spawnPooled("dash-tinker", {
+            x: player.x,
+            y: player.y - 9,
+            angle: awayAng,
+            layer: "back",
+            scale: 0.86,
+          });
+        }
         return;
       }
       case "ws_pulse_grenade": {
@@ -3351,29 +3440,40 @@ export class CombatSystem {
           player.rangerReloadTimer = 0;
         }
         vfx.spawnDamageText(player.x, player.y - 20, "✦ SONG TIỄN SẴN SÀNG!", { color: "#38e89e" });
-        const { dmg, crit } = this._rollDamage(ctx, 1.15 * (1 + (player.projDmgPct ?? 0) / 100), 15, true, undefined, true);
-        this._spawnPlayerProj(ctx, {
-          x: wpPos.x,
-          y: wpPos.y,
-          angle: ang,
-          speed: 340,
-          radius: 5,
-          damage: dmg,
-          crit,
-          pierce: 1,
-          maxLife: 0.72,
-          preset: "proj-wind",
-          element: elem,
-          hitPreset: "crit-gold",
-          poiseMult: 1.25,
-          hitStyle: "skill",
-          armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 18),
-          weakPointBonusMult: 1.38,
-          isRangerMarkShot: true,
-          knockbackCloseRange: 68,
-          arrowColor: "#38e89e",
-          arrowTrailColor: "#ffe066",
-        });
+        const perpX = -Math.sin(ang) * 4;
+        const perpY = Math.cos(ang) * 4;
+        for (const side of [-1, 1] as const) {
+          const { dmg, crit } = this._rollDamage(
+            ctx,
+            0.62 * (1 + (player.projDmgPct ?? 0) / 100),
+            18,
+            true,
+            undefined,
+            true
+          );
+          this._spawnPlayerProj(ctx, {
+            x: wpPos.x + perpX * side,
+            y: wpPos.y + perpY * side,
+            angle: ang,
+            speed: 340,
+            radius: 5,
+            damage: dmg,
+            crit,
+            pierce: 1,
+            maxLife: 0.72,
+            preset: "proj-wind",
+            element: elem,
+            hitPreset: "crit-gold",
+            poiseMult: 0.85,
+            hitStyle: "skill",
+            armorPenPct: Math.min(85, (player.armorPenPct ?? 0) + 18),
+            weakPointBonusMult: 1.38,
+            isRangerMarkShot: true,
+            knockbackCloseRange: 68,
+            arrowColor: "#38e89e",
+            arrowTrailColor: "#ffe066",
+          });
+        }
         return;
       }
       case "ws_piercing_shot": {
@@ -3719,12 +3819,39 @@ export class CombatSystem {
     }
     player.overdrive = 0;
     player.bleachDebuffTime = 0;
+    player.ultFlashTime = 0.22;
     sfx.playOverdrive();
     sfx.playClassUltimate(player.classId);
-    ctx.addShake(5);
+    ctx.addShake(4.6);
+    ctx.addHitstop(0.068);
 
-    // Every Ultimate [Q] unleashes a local Chroma Restoration burst!
-    colorSys.triggerWave(player.x, player.y, 110, 240);
+    // Every Ultimate [Q] unleashes a local Chroma Restoration burst & erases Phase-3 Bleach Zones!
+    const isColorAnchor = player.classId === "chroma_mage" || player.classId === "prism_knight";
+    const cleanseRadius = isColorAnchor ? 190 : 145;
+    colorSys.triggerWave(player.x, player.y, isColorAnchor ? 140 : 110, 250);
+    let cleansedZones = 0;
+    for (let i = ctx.hazards.length - 1; i >= 0; i--) {
+      const hz = ctx.hazards[i];
+      if (hz.kind === "bleach_zone" && Math.hypot(hz.x - player.x, hz.y - player.y) <= cleanseRadius + hz.radius) {
+        ctx.hazards.splice(i, 1);
+        cleansedZones++;
+      }
+    }
+    if (cleansedZones > 0) {
+      vfx.spawnDamageText(player.x, player.y - 24, `XÓA ${cleansedZones} VÙNG TẨY!`, {
+        crit: true,
+        color: "#66f7ff",
+      });
+      ctx.notify(`🌈 Tuyệt Kỹ [Q] đã khôi phục sắc màu, xóa ${cleansedZones} Vùng Tẩy Trắng!`, "epic");
+    }
+    // Prism Knight Ultimate generates massive ×2.5 Tank Threat to lock Boss aggro in Co-op raids!
+    if (player.classId === "prism_knight") {
+      for (const en of ctx.spawner.enemies) {
+        if (en.hp > 0 && Math.hypot(en.x - player.x, en.y - player.y) <= 220) {
+          recordEnemyThreat(en, "__host__", Math.max(40, player.atk * 2.2), "prism_knight", true);
+        }
+      }
+    }
 
     // Exotic Áo Choàng Hư Ảnh: Ultimate [Q] also summons a pulling Void Vortex!
     if (player.exoticMods?.has("mod_ult_void_rift")) {
@@ -3757,9 +3884,10 @@ export class CombatSystem {
 
     if (player.classId === "prism_knight") {
       // Pháo Đài Cầu Vồng (5s): plant sword sanctuary -> push small mobs, taunt Boss, +35% DEF & light CC resist for party, [Prism+Quake] pulse every 1s!
-      this._startAttackAnim(player, "overhead_slam", 0.45, player.aimAngle);
+      this._startAttackAnim(player, "overhead_slam", 0.56, player.aimAngle, "ult_q", 3, "prism");
       player.stormTime = 0.55;
       player.stormTick = 0.99;
+      player.ultShakeEchoTime = 0.24;
       player.invuln = Math.max(player.invuln, 0.75);
       player.fortressDefBuffTime = Math.max(player.fortressDefBuffTime ?? 0, 1.5);
       player.fortressCcResistTime = Math.max(player.fortressCcResistTime ?? 0, 1.5);
@@ -3819,7 +3947,7 @@ export class CombatSystem {
 
     if (player.classId === "chroma_mage") {
       // Nhật Thực Thất Sắc: ground-targeted 5-wave meteors (Hỏa -> Băng -> Lôi -> Gió -> Lăng Kính) + 6s +15% Elemental Damage Sanctuary!
-      this._startAttackAnim(player, "cast_ult", 0.46, player.aimAngle);
+      this._startAttackAnim(player, "cast_ult", 0.54, player.aimAngle, "ult_q", 3, "chroma");
       const tgt = this._resolveZoneTarget(ctx, player.aimAngle, 155, 76);
       const tx = tgt.x;
       const ty = tgt.y;
@@ -3885,7 +4013,7 @@ export class CombatSystem {
 
     if (player.classId === "bit_rogue") {
       // Vũ Điệu Phân Thân: 0.5s untargetable -> 2 Shadow Clones for 6.0s (40% dmg LMB & Shurikens), +40% ASPD & +20% Crit!
-      this._startAttackAnim(player, "cast_ult", 0.36, player.aimAngle);
+      this._startAttackAnim(player, "cast_ult", 0.48, player.aimAngle, "ult_q", 3, "void");
       player.untargetableTime = 0.5;
       player.invuln = Math.max(player.invuln, 0.5);
       player.cloneTime = 6.0;
@@ -3944,7 +4072,7 @@ export class CombatSystem {
 
     if (player.classId === "pixel_tinker") {
       // Giao Thức Siêu Mạch (7s): Drone locks priority targets ([Chroma+Volt]), heals self/allies/turrets/sec & upgrades ALL turrets to Super Cluster Mode!
-      this._startAttackAnim(player, "cast_ult", 0.38, player.aimAngle);
+      this._startAttackAnim(player, "cast_ult", 0.48, player.aimAngle, "ult_q", 3, "volt");
       player.droneTime = 7.0;
       player.droneTick = 0;
       for (const t of ctx.turrets) {
@@ -3961,7 +4089,7 @@ export class CombatSystem {
 
     if (player.classId === "chroma_ranger") {
       // Săn Mồi Sắc Độ (7s): +30% ASPD, +20% SPD, +20% Armor Pen, +15% Range, -40% E CD, +1 Homing Arrow every LMB!
-      this._startAttackAnim(player, "ranger_chromatic_hunt", 0.4, player.aimAngle);
+      this._startAttackAnim(player, "ranger_chromatic_hunt", 0.48, player.aimAngle, "ult_q", 3, "wind");
       player.chromaticHuntTime = 7.0;
       player.invuln = Math.max(player.invuln, 0.35);
       player.skillCd = Math.max(0, player.skillCd * 0.6);
@@ -4357,6 +4485,7 @@ export class CombatSystem {
     if (hitEnemies.length > 0 && isFinisher && !fromPassive && (!finisherToken || !finisherToken.refunded)) {
       if (finisherToken) finisherToken.refunded = true;
       player.stamina = Math.min(player.maxStamina, player.stamina + 6);
+      ctx.addHitstop(player.classId === "prism_knight" ? 0.045 : 0.04);
     }
 
     // Light Arena Chroma Totems (The Eraser Boss Phase 2/3)
@@ -4779,14 +4908,35 @@ export class CombatSystem {
     if (e.vulnTime > 0) {
       mitigated = Math.round(mitigated * 1.38 * (hitStyle === "light" ? 1 : 1.2));
     }
+    if ((e.staggeredTime ?? 0) > 0) {
+      mitigated = Math.round(mitigated * 1.35);
+    }
+
+    // Elite Affix: Kháng Nguyên Tố (45% damage reduction against resisted element -> forces reaction rotation!)
+    if (e.eliteAffixes?.includes("elem_resist") && normEl && normEl === e.resistElement) {
+      mitigated = Math.max(1, Math.round(mitigated * 0.55));
+      if (!fromPassive && e.hitFlash <= 0.01) {
+        ctx.vfx.spawnDamageText(e.x, e.y - 22, "KHÁNG HỆ!", { color: "#ffaa33" });
+      }
+    }
 
     if (!remoteAttacker && gapMult < 0.7 && Date.now() - this.lastLevelWarnTime > 4500) {
       this.lastLevelWarnTime = Date.now();
       ctx.notify(`Địch LV.${e.level} vượt cấp bạn (LV.${ctx.player.level})! Hãy lên cấp & luyện trang bị.`, "warn");
     }
 
+    // Bruiser Frontal Bleach Shield: flanking behind a regular Shielder/Bruiser bypasses frontal shield (+35% backstab)!
+    const attackerPos = remoteAttacker
+      ? ctx.coopTargets?.find((ct) => ct.id === remoteAttacker.id) ?? ctx.player
+      : ctx.player;
+    const isBruiserBackstab =
+      !e.isBoss &&
+      Boolean(e.frontShieldActive) &&
+      e.bleachShield > 0 &&
+      ((attackerPos.x - e.x) * e.facing < -3 || (kbX !== 0 && kbX * e.facing > 0.25));
+
     // Bleach Shield (White Armor) absorbs 55% HP damage until shattered by Poise / Quake / Reactions!
-    if (e.bleachShield > 0) {
+    if (e.bleachShield > 0 && !isBruiserBackstab) {
       const weaknessBonus =
         normEl && (normEl === edef?.elementWeakness || normEl === "quake" || normEl === "prism")
           ? 1.3
@@ -4803,6 +4953,11 @@ export class CombatSystem {
 
       if (e.bleachShield <= 0) {
         this._triggerGuardBreak(ctx, e);
+      }
+    } else if (isBruiserBackstab) {
+      mitigated = Math.round(mitigated * 1.35);
+      if (!fromPassive) {
+        ctx.vfx.spawnDamageText(e.x, e.y - 20, "LÉN LƯNG!", { crit: true, color: "#ff77cc" });
       }
     }
 
@@ -4824,16 +4979,52 @@ export class CombatSystem {
     mitigated = clampBossSingleHitDamage(e, mitigated, partySize);
     if (!Number.isFinite(mitigated) || mitigated < 0) mitigated = 0;
     e.hp = Number.isFinite(e.hp) ? e.hp - mitigated : 0;
-    e.hitFlash = 0.13;
+
+    // Hit feedback separation: Regular mobs get crisp 60-70ms white flash + knockback;
+    // Bosses are 100% knockback immune and trigger local ±1.5px micro-shake via hurtTilt!
+    e.hitFlash = e.isBoss ? 0.09 : 0.07;
     e.hurtTilt = 0.16;
+
+    // Record MMO Threat Table (Prism Knight generates ×2.5 Threat on N3 / Charge / Heavy / Skill / Shield / Q!)
+    const attackerId = remoteAttacker ? remoteAttacker.id : "__host__";
+    const attackerClassId: ClassId | undefined = remoteAttacker
+      ? remoteAttacker.classId
+      : ctx.player.classId;
+    const isTankThreatSkill =
+      hitStyle === "heavy" ||
+      hitStyle === "skill" ||
+      (!remoteAttacker &&
+        (ctx.player.comboStep === 2 || ctx.player.stormTime > 0 || ctx.player.shieldTime > 0));
+    recordEnemyThreat(e, attackerId, mitigated, attackerClassId, isTankThreatSkill);
+
+    // Elite Affix: Liên Kết (shares 30% damage to up to 3 nearby allies within 92px cleanly without recursion)
+    if (!fromPassive && e.eliteAffixes?.includes("soul_link") && mitigated > 3) {
+      const shareDmg = Math.max(1, Math.round(mitigated * 0.3));
+      let linkedCount = 0;
+      for (const ally of [...ctx.spawner.enemies]) {
+        if (linkedCount >= 3) break;
+        if (ally.uid === e.uid || ally.hp <= 0) continue;
+        if (Math.hypot(ally.x - e.x, ally.y - e.y) <= 92) {
+          linkedCount++;
+          ally.hp = Math.max(0, ally.hp - shareDmg);
+          ally.hitFlash = 0.07;
+          ctx.vfx.spawnDamageText(ally.x, ally.y - 14, `-${shareDmg}`, { color: "#5ef2ff" });
+          if (ally.hp <= 0) {
+            this._killEnemy(ctx, ally);
+          }
+        }
+      }
+    }
+
     if (e.state === "patrol") {
       e.state = "aggro";
       e.alertTimer = 0.65;
       this._alertCampPack(ctx, e);
     }
 
-    const kb = e.isBoss ? (e.vulnTime > 0 ? 5 : 2) : 7;
-    if (kbX !== 0 || kbY !== 0) {
+    // Bosses are 100% knockback immune (local micro-shake replaces sliding); regular mobs get crisp knockback!
+    const kb = e.isBoss ? 0 : 7;
+    if (kb > 0 && (kbX !== 0 || kbY !== 0)) {
       ctx.world.moveWithCollision(e, kbX * kb, kbY * kb, e.radius * 0.7);
     }
 
@@ -4958,19 +5149,31 @@ export class CombatSystem {
   }
 
   private _triggerGuardBreak(ctx: CombatContext, e: EnemyEntity) {
+    const brokeStaggerCheck = e.isBoss && (e.staggerChannelTimer ?? 0) > 0;
     e.bleachShield = 0;
-    e.stunTime = Math.max(e.stunTime, e.isBoss ? 2.6 : 1.4);
+    e.frontShieldActive = false;
+    e.staggerChannelTimer = 0;
+    e.bossComboPending = undefined;
+    const staggerDur = brokeStaggerCheck ? 3.5 : e.isBoss ? 2.6 : 1.4;
+    e.stunTime = Math.max(e.stunTime, staggerDur);
     e.vulnTime = Math.max(e.vulnTime, 4.5);
-    ctx.addShake(4.0);
-    ctx.addHitstop(0.055);
-    sfx.playExplosion();
-    ctx.vfx.spawnPooled("crit-gold", { x: e.x, y: e.y - 8 });
-    ctx.vfx.spawnDamageText(e.x, e.y - 20, "GUARD BREAK!", {
-      crit: true,
-      color: "#5ef2ff",
-    });
     if (e.isBoss) {
-      ctx.notify("ĐÃ PHÁ VỠ GIÁP NHIỄU TRẮNG! Boss bị choáng & lộ Điểm Yếu (+38% DMG)!", "epic");
+      e.staggeredTime = Math.max(e.staggeredTime ?? 0, staggerDur);
+      e.weakPointActive = true;
+      e.weakPointAngle = Math.atan2(ctx.player.y - e.y, ctx.player.x - e.x);
+    }
+    ctx.addShake(brokeStaggerCheck ? 5.2 : 4.0);
+    ctx.addHitstop(brokeStaggerCheck ? 0.075 : 0.068);
+    sfx.playExplosion();
+    ctx.vfx.spawnPooled("crit-gold", { x: e.x, y: e.y - 8, scale: brokeStaggerCheck ? 1.25 : 1.0 });
+    ctx.vfx.spawnDamageText(e.x, e.y - 22, brokeStaggerCheck ? "STAGGER BREAK!" : "GUARD BREAK!", {
+      crit: true,
+      color: brokeStaggerCheck ? "#ffe066" : "#5ef2ff",
+    });
+    if (brokeStaggerCheck) {
+      ctx.notify("⚡ PHÁ CHIÊU THÀNH CÔNG! Boss CHOÁNG 3.5s (+35% DMG) & lộ Điểm Yếu!", "epic");
+    } else if (e.isBoss) {
+      ctx.notify("ĐÃ PHÁ VỠ GIÁP NHIỄU TRẮNG! Boss bị choáng & lộ Điểm Yếu (+35% DMG)!", "epic");
     }
   }
 
@@ -5839,13 +6042,14 @@ export class CombatSystem {
     srcX: number,
     srcY: number,
     appliesBleach = false,
-    attackerLevel?: number
+    attackerLevel?: number,
+    unblockable = false
   ) {
     const { player, vfx } = ctx;
     if (ctx.safeZone || ctx.world.isInSafeTown(player.x, player.y)) return;
     if ((player.untargetableTime ?? 0) > 0) return;
 
-    // 1. Chroma Dodge (Perfect Dash)!
+    // 1. Chroma Dodge (Perfect Dash) — dodges ALL attacks including Purple/White Unblockables!
     if (player.perfectDashWindow > 0) {
       this.triggerChromaDodge(ctx);
       return;
@@ -5853,8 +6057,8 @@ export class CombatSystem {
 
     if (player.invuln > 0) return;
 
-    // 2. Prism Knight E Shield Block & Just-Parry (first 0.25s = shieldTime >= 0.80)
-    if (player.shieldTime > 0) {
+    // 2. Prism Knight E Shield Block & Just-Parry (Standard red telegraphs only — Unblockable pierces shield!)
+    if (player.shieldTime > 0 && !unblockable) {
       const isJustParry = player.shieldTime >= 0.8;
       sfx.playBlock();
       this._gainKnightPrismStack(ctx, 1);
@@ -5877,6 +6081,11 @@ export class CombatSystem {
       this.firePrismBeam(ctx, ang, isJustParry ? 2.15 : 1.75, "prism");
       player.invuln = 0.28;
       return;
+    } else if (player.shieldTime > 0 && unblockable) {
+      vfx.spawnDamageText(player.x, player.y - 22, "⚡ KHÔNG THỂ ĐỠ!", {
+        crit: true,
+        color: "#e2b8ff",
+      });
     }
 
     const gap = attackerLevel !== undefined ? attackerLevel - player.level : 0;
@@ -5886,7 +6095,12 @@ export class CombatSystem {
     const defMult = 100 / (100 + effectiveDef * 2.0);
     const mitigated = Math.max(2, Math.round(rawAmount * threatMult * defMult));
     const shieldScale = player.defBuffTime > 0 || player.aegisTime > 0 ? 1 - Math.min(0.6, player.defBuffPct || 0.35) : 1;
-    const baseDmg = Math.max(1, Math.round(mitigated * shieldScale));
+    let baseDmg = Math.max(1, Math.round(mitigated * shieldScale));
+    // Co-op anti-one-shot protection: when fighting level-appropriate Bosses in Co-op,
+    // cap single hit so teams aren't wiped in 1 hit (Co-op scales HP/Shield, not unfair one-shots!).
+    if ((ctx.coopPartySize ?? 1) >= 2 && gap <= 2) {
+      baseDmg = Math.min(baseDmg, Math.max(12, Math.round(player.maxHp * 0.58)));
+    }
     const isFire = appliesBleach === false && rawAmount > 0 && false; // normal hit; fire hazards pass through burn/fire check
     const prevShieldHp = player.shieldHp ?? 0;
     const dmg = this._fx(ctx).onTakeDamage(ctx, baseDmg, srcX, srcY, isFire, (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.2) => {
@@ -6706,6 +6920,13 @@ export class CombatSystem {
               if (finisherToken && !finisherToken.refunded) {
                 finisherToken.refunded = true;
                 player.stamina = Math.min(player.maxStamina, player.stamina + 6);
+                ctx.addHitstop(player.classId === "chroma_ranger" ? 0.038 : 0.04);
+                if (
+                  p.element === "volt" &&
+                  (player.classId === "pixel_tinker" || player.classId === "chroma_mage")
+                ) {
+                  this._triggerChainLightning(ctx, e.x, e.y, 0.45, 2);
+                }
               }
             }
             if (p.pierce > 0) {
@@ -6972,6 +7193,9 @@ export class CombatSystem {
           }
         }
       } else if (h.kind === "bleach_zone") {
+        if (h.expandMaxRadius && h.radius < h.expandMaxRadius) {
+          h.radius = Math.min(h.expandMaxRadius, h.radius + 7 * dt);
+        }
         if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
           player.stamina = Math.max(0, player.stamina - 10 * dt);
           if ((player.fortressCcResistTime ?? 0) <= 0) {
@@ -7049,6 +7273,15 @@ export class CombatSystem {
             }
           }
         } else if (h.owner === "enemy") {
+          const isUnblockable = Boolean(
+            h.unblockable ||
+              h.telegraphKind === "unblockable" ||
+              h.kind === "boss_erase" ||
+              h.kind === "boss_cross" ||
+              h.kind === "boss_rot_cross" ||
+              h.kind === "parallel_beam" ||
+              h.kind === "chrono_ring"
+          );
           sfx.playExplosion();
           ctx.addShake(3.2);
           if (h.kind === "boss_thorns") vfx.spawnPooled("boss-thorns", { x: h.x, y: h.y });
@@ -7156,14 +7389,14 @@ export class CombatSystem {
           if (h.kind === "boss_cross") {
             const onH = Math.abs(player.y - h.y) <= 18 && Math.abs(player.x - h.x) <= 95;
             const onV = Math.abs(player.x - h.x) <= 18 && Math.abs(player.y - h.y) <= 95;
-            if (onH || onV) this.damagePlayer(ctx, h.damage, h.x, h.y, true);
+            if (onH || onV) this.damagePlayer(ctx, h.damage, h.x, h.y, true, undefined, isUnblockable);
           } else if (h.kind === "boss_rot_cross") {
             const rx = player.x - h.x;
             const ry = player.y - h.y;
             const d1 = Math.abs(rx * 0.7071 - ry * 0.7071);
             const d2 = Math.abs(rx * 0.7071 + ry * 0.7071);
             if ((d1 <= 18 || d2 <= 18) && Math.hypot(rx, ry) <= 98) {
-              this.damagePlayer(ctx, h.damage, h.x, h.y, true);
+              this.damagePlayer(ctx, h.damage, h.x, h.y, true, undefined, isUnblockable);
             }
           } else if (h.kind === "boss_cone") {
             const dx = player.x - h.x;
@@ -7173,7 +7406,7 @@ export class CombatSystem {
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
             if (d <= h.radius + player.radius && Math.abs(diff) <= 0.85) {
-              this.damagePlayer(ctx, h.damage, h.x, h.y);
+              this.damagePlayer(ctx, h.damage, h.x, h.y, false, undefined, isUnblockable);
             }
           } else if (h.kind === "parallel_beam") {
             const a = h.angle ?? 0;
@@ -7184,7 +7417,7 @@ export class CombatSystem {
             const along = rx * dirX + ry * dirY;
             const perp = Math.abs(rx * -dirY + ry * dirX);
             if (along >= 0 && along <= h.radius && perp <= 11 + player.radius) {
-              this.damagePlayer(ctx, h.damage, h.x, h.y, true);
+              this.damagePlayer(ctx, h.damage, h.x, h.y, true, undefined, isUnblockable);
             }
           } else if (h.kind === "pollen_vortex") {
             const dx = h.x - player.x;
@@ -7195,14 +7428,14 @@ export class CombatSystem {
               world.moveWithCollision(player, (dx / d) * pull, (dy / d) * pull, player.radius);
             }
             if (d <= h.radius + player.radius) {
-              this.damagePlayer(ctx, h.damage, h.x, h.y);
+              this.damagePlayer(ctx, h.damage, h.x, h.y, false, undefined, isUnblockable);
             }
           } else if (h.kind === "volt_snare") {
             if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
               if (player.perfectDashWindow <= 0 && player.invuln <= 0) {
                 player.stamina = Math.max(0, player.stamina - 12);
               }
-              this.damagePlayer(ctx, h.damage, h.x, h.y);
+              this.damagePlayer(ctx, h.damage, h.x, h.y, false, undefined, isUnblockable);
             }
           } else if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
             if (h.knockback && h.knockback > 0 && player.perfectDashWindow <= 0 && player.invuln <= 0) {
@@ -7211,7 +7444,15 @@ export class CombatSystem {
               const d = Math.hypot(dx, dy) || 1;
               world.moveWithCollision(player, (dx / d) * h.knockback, (dy / d) * h.knockback, player.radius);
             }
-            this.damagePlayer(ctx, h.damage, h.x, h.y, h.kind === "boss_erase" || h.kind === "chrono_ring");
+            this.damagePlayer(
+              ctx,
+              h.damage,
+              h.x,
+              h.y,
+              h.kind === "boss_erase" || h.kind === "chrono_ring",
+              undefined,
+              isUnblockable
+            );
           }
         }
       }
@@ -7244,6 +7485,7 @@ export class CombatSystem {
       if (e.rootTime > 0) e.rootTime = Math.max(0, e.rootTime - dt);
       if (e.stunTime > 0) e.stunTime = Math.max(0, e.stunTime - dt);
       if ((e.airborneTime ?? 0) > 0) e.airborneTime = Math.max(0, (e.airborneTime ?? 0) - dt);
+      if ((e.staggeredTime ?? 0) > 0) e.staggeredTime = Math.max(0, (e.staggeredTime ?? 0) - dt);
       if ((e.tauntTime ?? 0) > 0) {
         e.tauntTime = Math.max(0, (e.tauntTime ?? 0) - dt);
         if (e.tauntTime <= 0) e.tauntTargetId = undefined;
@@ -7270,6 +7512,9 @@ export class CombatSystem {
         }
       }
       if (e.vulnTime > 0) e.vulnTime = Math.max(0, e.vulnTime - dt);
+      if ((e.supportCastCd ?? 0) > 0) e.supportCastCd = Math.max(0, (e.supportCastCd ?? 0) - dt);
+      if ((e.bleachTrailTimer ?? 0) > 0) e.bleachTrailTimer = Math.max(0, (e.bleachTrailTimer ?? 0) - dt);
+      decayEnemyThreat(e, dt);
       if (e.critVulnTime > 0) e.critVulnTime = Math.max(0, e.critVulnTime - dt);
       if (e.normalAmpTime > 0) e.normalAmpTime = Math.max(0, e.normalAmpTime - dt);
       if (e.disruptTime > 0) e.disruptTime = Math.max(0, e.disruptTime - dt);
@@ -7402,8 +7647,15 @@ export class CombatSystem {
         continue;
       }
 
-      // Multi-player target selection (Host + up to 3 Co-op Guests, with Prism Knight taunt/shield threat pull & 1.2s aggro lock)
-      const candidates: Array<{ id: string; x: number; y: number; d: number; shieldGuard: boolean }> = [];
+      // Multi-player target selection: Prism Knight hard taunt + MMO Threat Table (Boss/Bruiser) + Flanker backline dive!
+      const candidates: Array<{
+        id: string;
+        x: number;
+        y: number;
+        d: number;
+        shieldGuard: boolean;
+        classId?: ClassId;
+      }> = [];
       if (!playerInTown && (player.untargetableTime ?? 0) <= 0) {
         candidates.push({
           id: "__host__",
@@ -7411,6 +7663,7 @@ export class CombatSystem {
           y: player.y,
           d: Math.hypot(player.x - e.x, player.y - e.y),
           shieldGuard: player.shieldTime > 0 || (player.shieldWallTime ?? 0) > 0,
+          classId: player.classId,
         });
       }
       if (ctx.coopTargets && ctx.coopTargets.length > 0) {
@@ -7424,34 +7677,22 @@ export class CombatSystem {
             y: ct.y,
             d: Math.hypot(ct.x - e.x, ct.y - e.y),
             shieldGuard: Boolean(ct.shieldGuard),
+            classId: ct.classId,
           });
         }
       }
 
       const edefCheck = ENEMIES[e.defId];
-      const maxFocusDist = (edefCheck?.leashRadius ?? 220) + 60;
       let chosen =
         (e.tauntTime ?? 0) > 0 && e.tauntTargetId
           ? candidates.find((c) => c.id === e.tauntTargetId)
           : undefined;
       if (!chosen) {
-        chosen = candidates.find(
-          (c) => c.id === e.aggroTargetId && (e.aggroLockTimer ?? 0) > 0 && c.d <= maxFocusDist
-        );
+        chosen = pickTacticalTarget(e, edefCheck, candidates);
       }
-      if (!chosen && candidates.length > 0) {
-        let bestScore = Infinity;
-        for (const c of candidates) {
-          const score = c.d - (c.shieldGuard ? 40 : 0) - (c.id === e.aggroTargetId ? 18 : 0);
-          if (score < bestScore) {
-            bestScore = score;
-            chosen = c;
-          }
-        }
-        if (chosen && chosen.id !== e.aggroTargetId) {
-          e.aggroTargetId = chosen.id;
-          e.aggroLockTimer = 1.2;
-        }
+      if (chosen && chosen.id !== e.aggroTargetId) {
+        e.aggroTargetId = chosen.id;
+        e.aggroLockTimer = 1.2;
       }
 
       const tgtX = chosen ? chosen.x : player.x;
@@ -7556,6 +7797,61 @@ export class CombatSystem {
       const prevProjLen = ctx.projectiles.length;
       const prevHazLen = ctx.hazards.length;
 
+      // Elite Affix: Tẩy Màu (leaves white slowing bleach_zone patches behind while aggro!)
+      if (e.eliteAffixes?.includes("bleach_trail") && (e.bleachTrailTimer ?? 0) <= 0) {
+        e.bleachTrailTimer = 1.35;
+        ctx.hazards.push({
+          uid: nextEntityUid(),
+          owner: "enemy",
+          kind: "bleach_zone",
+          x: e.x,
+          y: e.y,
+          radius: 18,
+          delay: 0,
+          age: 0,
+          maxLife: 3.4,
+          tickTimer: 0,
+          damage: 0,
+          triggered: true,
+        });
+      }
+
+      const mobRole = e.mobRole ?? resolveMobRole(edef);
+
+      // Role 4 — Hỗ Trợ (Bleach Weaver): stays back & periodically shields or heals injured allies!
+      if (!e.isBoss && mobRole === "support" && (e.supportCastCd ?? 0) <= 0) {
+        let bestAlly: EnemyEntity | null = null;
+        let bestPriority = 0;
+        for (const ally of spawner.enemies) {
+          if (ally.uid === e.uid || ally.hp <= 0) continue;
+          const dAlly = Math.hypot(ally.x - e.x, ally.y - e.y);
+          if (dAlly > 138) continue;
+          const missingPct = 1 - ally.hp / Math.max(1, ally.maxHp);
+          const needsShield = ally.bleachShield <= 0 ? 0.35 : 0;
+          const score = missingPct + needsShield + (ally.isBoss ? 0.25 : 0);
+          if (score > bestPriority) {
+            bestPriority = score;
+            bestAlly = ally;
+          }
+        }
+        if (bestAlly) {
+          e.supportCastCd = 3.6;
+          this._startEnemyAnim(e, "ember_cast", 0.42, Math.atan2(bestAlly.y - e.y, bestAlly.x - e.x));
+          if (bestAlly.hp < bestAlly.maxHp * 0.72) {
+            const healAmt = Math.max(8, Math.round(bestAlly.maxHp * 0.14));
+            bestAlly.hp = Math.min(bestAlly.maxHp, bestAlly.hp + healAmt);
+            vfx.spawnPooled("heal-burst", { x: bestAlly.x, y: bestAlly.y - 6, scale: 0.78 });
+            vfx.spawnDamageText(bestAlly.x, bestAlly.y - 16, `+${healAmt} HP`, { color: "#78ff9a" });
+          } else {
+            const shieldGrant = Math.max(14, Math.round(bestAlly.maxHp * 0.22));
+            bestAlly.maxBleachShield = Math.max(bestAlly.maxBleachShield, shieldGrant);
+            bestAlly.bleachShield = Math.min(bestAlly.maxBleachShield, bestAlly.bleachShield + shieldGrant);
+            vfx.spawnPooled("hit-cyan", { x: bestAlly.x, y: bestAlly.y - 6, scale: 0.85 });
+            vfx.spawnDamageText(bestAlly.x, bestAlly.y - 16, "+GIÁP TRẮNG!", { color: "#e6eef8" });
+          }
+        }
+      }
+
       if (e.dashTime > 0 && e.rootTime <= 0) {
         const dashProgress =
           e.animTime > 0 ? 1 - e.animTime / Math.max(0.05, e.animDuration) : 0.5;
@@ -7585,15 +7881,49 @@ export class CombatSystem {
             );
           }
         }
+      } else if (!e.isBoss && mobRole === "support") {
+        // Bleach Weaver holds backline at ~112px behind frontline mobs
+        const idealDist = 112;
+        if (distToPlayer > idealDist + 16) {
+          world.moveWithCollision(e, Math.cos(rawAng) * moveSpd * dt, Math.sin(rawAng) * moveSpd * dt, e.radius * 0.7);
+        } else if (distToPlayer < idealDist - 24) {
+          world.moveWithCollision(e, -Math.cos(rawAng) * moveSpd * 0.75 * dt, -Math.sin(rawAng) * moveSpd * 0.75 * dt, e.radius * 0.7);
+        }
+        if (e.aiTimer <= 0 && distToPlayer <= 155) {
+          this._triggerEnemySkill(ctx, e, edef.ai, rawAng, distToPlayer);
+        }
       } else if (edef.ai === "ranged") {
-        const idealDist = 92;
+        const idealDist = 96;
         if (distToPlayer > idealDist + 15) {
           world.moveWithCollision(e, Math.cos(rawAng) * moveSpd * dt, Math.sin(rawAng) * moveSpd * dt, e.radius * 0.7);
         } else if (distToPlayer < idealDist - 22) {
           world.moveWithCollision(e, -Math.cos(rawAng) * moveSpd * 0.7 * dt, -Math.sin(rawAng) * moveSpd * 0.7 * dt, e.radius * 0.7);
         }
         if (e.aiTimer <= 0) {
-          this._triggerEnemySkill(ctx, e, edef.ai, rawAng, distToPlayer);
+          // Artillery weaves delayed Red explosion zones into its rotation (every 3rd cast, preserving 2-skill signatures!)
+          if (e.skillCycle >= 2 && e.skillCycle % 3 === 2 && distToPlayer <= 165) {
+            e.skillCycle++;
+            e.aiTimer = 2.0;
+            this._startEnemyAnim(e, "ember_cast", 0.42, rawAng);
+            ctx.hazards.push({
+              uid: nextEntityUid(),
+              owner: "enemy",
+              kind: "boss_slam",
+              x: tgtX,
+              y: tgtY,
+              radius: 24,
+              delay: 0.92,
+              age: 0,
+              maxLife: 1.15,
+              tickTimer: 0,
+              damage: Math.round(e.atk * 1.15),
+              vfxPreset: "ground-slam",
+              telegraphKind: "standard",
+              triggered: false,
+            });
+          } else {
+            this._triggerEnemySkill(ctx, e, edef.ai, rawAng, distToPlayer);
+          }
         }
       } else if (edef.ai === "flanker") {
         const strafe = rawAng + Math.sin(e.walkTime * 3.2) * 0.65;
@@ -8873,74 +9203,189 @@ export class CombatSystem {
       player.stamina = Math.min(player.maxStamina, player.stamina + 9 * dt);
     }
 
-    // Phase Transitions & Bleach Shield Refill!
-    if (ai === "boss_eraser") {
-      // 3-Phase World Boss:
-      // - Phase 2 (65% HP): 4 Classic Elemental Totems (fire, ice, nature, volt)
-      // - Phase 3 (30% HP): 4 Primordial Expanded Totems (void, chroma, wind, quake)
-      if (b.hp <= b.maxHp * 0.65 && b.phase === 1) {
-        b.phase = 2;
-        b.bleachShield = b.maxBleachShield;
-        b.enrageBuffTime = 8.0;
+    // === Standardized 3-Phase Raid Boss Transitions (100% -> 65% -> 30% HP) ===
+    const targetPhase = computeBossPhaseForHp(b.hp, b.maxHp);
+    if (b.phase < 2 && targetPhase >= 2) {
+      b.phase = 2;
+      b.bleachShield = Math.max(1, b.maxBleachShield);
+      b.enrageBuffTime = 9.0;
+      b.staggerChannelTimer = 3.5;
+      b.staggerChannelMax = 3.5;
+      spawner.spawnBossAdds(b, vfx);
+      if (ai === "boss_eraser") {
         b.totemChannelTimer = 12.0;
         spawner.spawnEraserTotems(b.homeX, b.homeY, vfx, 2);
-        sfx.playBossPhaseRoar(b.defId, 2);
-        ctx.notify(
-          "THE ERASER vào PHASE 2! Đánh thắp sáng >= 2/4 Trụ Cơ Bản (Hỏa/Băng/Mộc/Lôi) trong 12s để bắn vỡ Khiên Vô Sắc!",
-          "warn"
-        );
-      } else if (b.hp <= b.maxHp * 0.3 && b.phase === 2) {
-        b.phase = 3;
-        b.bleachShield = Math.round(b.maxBleachShield * 1.15);
-        b.enrageBuffTime = 10.0;
+      }
+      sfx.playBossPhaseRoar(b.defId, 2);
+      ctx.notify(
+        ai === "boss_eraser"
+          ? "THE ERASER vào PHASE 2! Phá Giáp Vàng trong 3.5s hoặc thắp >=2/4 Trụ Cơ Bản để làm Boss CHOÁNG!"
+          : `${ENEMIES[b.defId]?.name ?? "BOSS"} vào PHASE 2 (65% HP)! Dồn chiêu phá Giáp Vàng trong 3.5s để ngắt chiêu & gọi Choáng!`,
+        "warn"
+      );
+    }
+    if (b.phase < 3 && targetPhase >= 3) {
+      b.phase = 3;
+      b.bleachShield = Math.max(1, Math.round(b.maxBleachShield * 1.15));
+      b.enrageBuffTime = 10.0;
+      b.staggerChannelTimer = 3.8;
+      b.staggerChannelMax = 3.8;
+      b.phase3BleachTimer = 4.2;
+      ctx.hazards.push({
+        uid: nextEntityUid(),
+        owner: "enemy",
+        kind: "bleach_zone",
+        x: b.x + Math.cos(toPlayerAng) * 32,
+        y: b.y + Math.sin(toPlayerAng) * 32,
+        radius: 26,
+        expandMaxRadius: 42,
+        delay: 0,
+        age: 0,
+        maxLife: 12.0,
+        tickTimer: 0,
+        damage: 0,
+        triggered: true,
+      });
+      if (ai === "boss_eraser") {
         b.totemChannelTimer = 12.0;
         spawner.spawnEraserTotems(b.homeX, b.homeY, vfx, 3);
-        sfx.playBossPhaseRoar(b.defId, 3);
-        ctx.notify(
-          "THE ERASER vào PHASE 3 NGUYÊN SINH! Thắp sáng >= 2 Trụ Nguyên Sinh (Hư Không/Sắc Độ/Gió/Chấn Động) để kích Đại Cộng Hưởng!",
-          "epic"
-        );
       }
+      sfx.playBossPhaseRoar(b.defId, 3);
+      ctx.notify(
+        `${ENEMIES[b.defId]?.name ?? "BOSS"} vào PHASE 3 CUỒNG NỘ TẨY MÀU! Phá Giáp Vàng & dùng Tuyệt Kỹ [Q] xóa Vùng Tẩy Trắng!`,
+        "epic"
+      );
+    }
 
-      if (b.totemChannelTimer > 0) {
-        b.totemChannelTimer -= dt;
-        if (b.totemChannelTimer <= 0 && spawner.arenaTotems.length > 0) {
-          spawner.arenaTotems.length = 0;
+    if (ai === "boss_eraser" && b.totemChannelTimer > 0) {
+      b.totemChannelTimer -= dt;
+      if (b.totemChannelTimer <= 0 && spawner.arenaTotems.length > 0) {
+        spawner.arenaTotems.length = 0;
+        sfx.playExplosion();
+        ctx.addShake(6.0);
+        ctx.hazards.push({
+          uid: nextEntityUid(),
+          owner: "enemy",
+          kind: "boss_erase",
+          x: player.x,
+          y: player.y,
+          radius: 62,
+          delay: 0.85,
+          age: 0,
+          maxLife: 1.1,
+          tickTimer: 0,
+          damage: Math.round(b.atk * 1.75),
+          telegraphKind: "unblockable",
+          unblockable: true,
+          triggered: false,
+        });
+        ctx.notify("Chu kỳ rút sắc hoàn tất! Lướt Dash né Xung Kích Tím KHÔNG THỂ ĐỠ!", "warn");
+      }
+    }
+
+    // Active Prism Gold Stagger Check Channel (3.5–3.8s break window!)
+    if ((b.staggerChannelTimer ?? 0) > 0) {
+      if (b.bleachShield <= 0) {
+        b.staggerChannelTimer = 0;
+      } else {
+        b.staggerChannelTimer = Math.max(0, (b.staggerChannelTimer ?? 0) - dt);
+        if (b.staggerChannelTimer <= 0) {
           sfx.playExplosion();
-          ctx.addShake(6.0);
-          vfx.spawnLive("pixtel/boss-telegraph", {
-            x: b.x,
-            y: b.y,
-            options: { radius: 85, shape: "circle", palette: PAL.neon },
-            priority: 6,
-            maxLife: 0.9,
-          });
+          ctx.addShake(5.5);
           ctx.hazards.push({
             uid: nextEntityUid(),
             owner: "enemy",
             kind: "boss_erase",
-            x: player.x,
-            y: player.y,
-            radius: 62,
-            delay: 0.85,
+            x: b.x,
+            y: b.y,
+            radius: 68,
+            delay: 0.72,
             age: 0,
-            maxLife: 1.1,
+            maxLife: 0.98,
             tickTimer: 0,
-            damage: Math.round(b.atk * 1.75),
+            damage: Math.round(b.atk * 1.65),
+            telegraphKind: "unblockable",
+            unblockable: true,
             triggered: false,
           });
-          ctx.notify("Chu kỳ rút sắc hoàn tất! Lướt Dash né Xung Kích Tẩy Trắng!", "warn");
+          ctx.notify("⚡ Boss gồng xong! Né Xung Kích Tím KHÔNG THỂ ĐỠ bằng Dash / [E]!", "warn");
+        }
+        return;
+      }
+    }
+
+    // Phase 3 (<30% HP): Periodic expanding Bleach Zones on the arena floor (cleansed by Ultimate [Q]!)
+    if (b.phase >= 3) {
+      b.phase3BleachTimer = (b.phase3BleachTimer ?? 4.2) - dt;
+      if (b.phase3BleachTimer <= 0) {
+        b.phase3BleachTimer = 4.6;
+        const activeBleachZones = ctx.hazards.filter((hz) => hz.kind === "bleach_zone").length;
+        if (activeBleachZones < 5) {
+          const ang = toPlayerAng + (Math.random() - 0.5) * 0.9;
+          const dist = 24 + Math.random() * 44;
+          ctx.hazards.push({
+            uid: nextEntityUid(),
+            owner: "enemy",
+            kind: "bleach_zone",
+            x: b.x + Math.cos(ang) * dist,
+            y: b.y + Math.sin(ang) * dist,
+            radius: 24,
+            expandMaxRadius: 40,
+            delay: 0,
+            age: 0,
+            maxLife: 11.0,
+            tickTimer: 0,
+            damage: 0,
+            triggered: true,
+          });
         }
       }
-    } else if (b.hp <= b.maxHp * 0.55 && b.phase === 1) {
-      b.phase = 2;
-      b.bleachShield = b.maxBleachShield;
-      b.enrageBuffTime = 9.0; // Stripped by Void / Void Flare Burst!
-      sfx.playBossPhaseRoar(b.defId, 2);
-      ctx.notify(
-        `${ENEMIES[b.defId]?.name ?? "BOSS"} vào GIAI ĐOẠN 2 (Cuồng Nộ & Giáp Trắng)! Dùng Chấn Động / Quá Tải phá giáp hoặc Hư Không xóa buff!`,
-        "warn"
-      );
+    }
+
+    // Phase 2+ 2-Hit Combo Chain execution (e.g. lunge -> unblockable circular sweep or red slam!)
+    if (b.bossComboPending) {
+      b.bossComboPending.timer -= dt;
+      if (b.bossComboPending.timer <= 0) {
+        const followKind = b.bossComboPending.kind;
+        b.bossComboPending = undefined;
+        sfx.playBossSkill("telegraph");
+        if (followKind === "sweep") {
+          ctx.hazards.push({
+            uid: nextEntityUid(),
+            owner: "enemy",
+            kind: "boss_slam",
+            x: b.x,
+            y: b.y,
+            radius: 56,
+            delay: 0.72,
+            age: 0,
+            maxLife: 0.96,
+            tickTimer: 0,
+            damage: Math.round(b.atk * 1.42),
+            vfxPreset: "ground-slam",
+            telegraphKind: "unblockable",
+            unblockable: true,
+            triggered: false,
+          });
+        } else {
+          ctx.hazards.push({
+            uid: nextEntityUid(),
+            owner: "enemy",
+            kind: "boss_slam",
+            x: player.x,
+            y: player.y,
+            radius: 34,
+            delay: 0.78,
+            age: 0,
+            maxLife: 1.02,
+            tickTimer: 0,
+            damage: Math.round(b.atk * 1.25),
+            vfxPreset: "ground-slam",
+            telegraphKind: "standard",
+            triggered: false,
+          });
+        }
+      }
     }
 
     const enraged = b.phase >= 2;
@@ -8993,6 +9438,9 @@ export class CombatSystem {
             hitSet: new Set(),
           });
         }
+        if (enraged && !b.bossComboPending) {
+          b.bossComboPending = { timer: 0.55, kind: "slam", ang: toPlayerAng };
+        }
       } else if (ai === "boss_root") {
         // Rồng Lăng Kính: Hơi Thở Lăng Kính (Prism Breath Beam + crackling lightning + crystal spread)!
         sfx.playBossSkill("beam");
@@ -9039,6 +9487,9 @@ export class CombatSystem {
             preset: i === 0 ? "proj-laser" : "proj-icelance",
             hitSet: new Set(),
           });
+        }
+        if (enraged && !b.bossComboPending) {
+          b.bossComboPending = { timer: 0.62, kind: "sweep", ang: toPlayerAng };
         }
       } else if (ai === "boss_amber") {
         // CHÚA TỂ HỔ PHÁCH (boss_gilded_null): Kẹp Càng Dung Nham / Mưa Mảnh Hổ Phách!
@@ -9087,6 +9538,9 @@ export class CombatSystem {
               hitSet: new Set(),
             });
           }
+          if (enraged && !b.bossComboPending) {
+            b.bossComboPending = { timer: 0.48, kind: "sweep", ang: toPlayerAng };
+          }
         } else {
           sfx.playBossSkill("barrage");
           this._startEnemyAnim(b, "ember_volley", 0.54, toPlayerAng, true);
@@ -9117,7 +9571,6 @@ export class CombatSystem {
         // THE ERASER: Quét Xóa Sắc Màu / Tia Tẩy Trắng!
         const alt = (b.skillCycle++) & 1;
         if (alt === 0) {
-          // Quét Xóa Sắc Màu: wide color-erasing crescent wave + void volley!
           sfx.playBossSkill("glitch");
           this._startEnemyAnim(b, "void_barrage", 0.58, toPlayerAng);
           const dir = this._toDirectionalVfx(toPlayerAng, 0.65);
@@ -9158,8 +9611,10 @@ export class CombatSystem {
               hitSet: new Set(),
             });
           }
+          if (enraged && !b.bossComboPending) {
+            b.bossComboPending = { timer: 0.58, kind: "sweep", ang: toPlayerAng };
+          }
         } else {
-          // Tia Tẩy Trắng: blinding white-violet eraser beam!
           sfx.playBossSkill("beam");
           this._startEnemyAnim(b, "thin_laser", 0.78, toPlayerAng);
           const beamAng = toPlayerAng + disruptJitter;
@@ -9189,12 +9644,11 @@ export class CombatSystem {
       }
     }
 
-    // Telegraphed Signature Specials
+    // Telegraphed Signature Specials (Red Standard = Blockable/Dodgeable, Purple/White = Unblockable!)
     if (b.specialTimer <= 0) {
       b.specialTimer = b.phase === 3 ? 2.0 : enraged ? 2.45 : 3.1;
 
       if (ai === "boss_warden") {
-        // Hộ Vệ Cổ Thụ: Rễ Trồi Mặt Đất / Bão Lá Cổ Thụ!
         const alt = (b.skillCycle++) & 1;
         if (alt === 0) {
           sfx.playBossSkill("telegraph");
@@ -9202,13 +9656,6 @@ export class CombatSystem {
           for (let k = 0; k < (enraged ? 4 : 3); k++) {
             const tx = b.x + Math.cos(toPlayerAng) * (32 + k * 28);
             const ty = b.y + Math.sin(toPlayerAng) * (32 + k * 28);
-            vfx.spawnLive("pixtel/boss-telegraph", {
-              x: tx,
-              y: ty,
-              options: { radius: 26, shape: "circle", palette: PAL.poison },
-              priority: 5,
-              maxLife: 0.82,
-            });
             ctx.hazards.push({
               uid: nextEntityUid(),
               owner: "enemy",
@@ -9221,6 +9668,7 @@ export class CombatSystem {
               maxLife: 1.0,
               tickTimer: 0,
               damage: Math.round(b.atk * 1.25),
+              telegraphKind: "standard",
               triggered: false,
             });
           }
@@ -9236,10 +9684,25 @@ export class CombatSystem {
             maxLife: 0.92,
             priority: 5,
           });
-          this._enemyConeHitPlayer(ctx, b, toPlayerAng, 58, Math.PI, 1.32);
+          ctx.hazards.push({
+            uid: nextEntityUid(),
+            owner: "enemy",
+            kind: "boss_slam",
+            x: b.x,
+            y: b.y,
+            radius: 58,
+            delay: 0.72,
+            age: 0,
+            maxLife: 0.98,
+            tickTimer: 0,
+            damage: Math.round(b.atk * 1.35),
+            vfxPreset: "ground-slam-nature",
+            telegraphKind: "unblockable",
+            unblockable: true,
+            triggered: false,
+          });
         }
       } else if (ai === "boss_root") {
-        // Rồng Lăng Kính: Mưa Mảnh Khúc Xạ / Bão Cầu Vồng Tinh Thể!
         const alt = (b.skillCycle++) & 1;
         if (alt === 0) {
           sfx.playBossSkill("telegraph");
@@ -9248,13 +9711,6 @@ export class CombatSystem {
           for (let k = 0; k < (enraged ? 4 : 3); k++) {
             const tx = player.x + (k === 0 ? 0 : (Math.random() - 0.5) * 72);
             const ty = player.y + (k === 0 ? 0 : (Math.random() - 0.5) * 72);
-            vfx.spawnLive("pixtel/boss-telegraph", {
-              x: tx,
-              y: ty,
-              options: { radius: 28, shape: "circle", palette: PAL.ice },
-              priority: 5,
-              maxLife: 0.9,
-            });
             ctx.hazards.push({
               uid: nextEntityUid(),
               owner: "enemy",
@@ -9267,6 +9723,7 @@ export class CombatSystem {
               maxLife: 1.15,
               tickTimer: 0,
               damage: Math.round(b.atk * 1.28),
+              telegraphKind: "standard",
               triggered: false,
             });
           }
@@ -9313,7 +9770,6 @@ export class CombatSystem {
           }
         }
       } else if (ai === "boss_amber") {
-        // CHÚA TỂ HỔ PHÁCH (boss_gilded_null): Mưa Mảnh Hổ Phách / Vùng Trói Nhựa Sôi!
         const alt = (b.skillCycle++) & 1;
         if (alt === 0) {
           sfx.playBossSkill("telegraph");
@@ -9322,13 +9778,6 @@ export class CombatSystem {
           for (let k = 0; k < (enraged ? 4 : 3); k++) {
             const tx = player.x + (k === 0 ? 0 : (Math.random() - 0.5) * 76);
             const ty = player.y + (k === 0 ? 0 : (Math.random() - 0.5) * 76);
-            vfx.spawnLive("pixtel/boss-telegraph", {
-              x: tx,
-              y: ty,
-              options: { radius: 28, shape: "circle", palette: PAL.volt },
-              priority: 5,
-              maxLife: 0.86,
-            });
             ctx.hazards.push({
               uid: nextEntityUid(),
               owner: "enemy",
@@ -9342,20 +9791,13 @@ export class CombatSystem {
               tickTimer: 0,
               damage: Math.round(b.atk * 1.28),
               vfxPreset: "ground-slam-fire",
+              telegraphKind: "standard",
               triggered: false,
             });
           }
         } else {
-          // Vùng Trói Nhựa Sôi: molten slam + boiling amber resin pools!
           sfx.playBossSkill("slam");
           this._startEnemyAnim(b, "molten_slam", 0.82, toPlayerAng);
-          vfx.spawnLive("pixtel/boss-telegraph", {
-            x: b.x,
-            y: b.y,
-            options: { radius: 52, shape: "circle", palette: PAL.fire },
-            priority: 5,
-            maxLife: 0.9,
-          });
           ctx.hazards.push({
             uid: nextEntityUid(),
             owner: "enemy",
@@ -9367,8 +9809,10 @@ export class CombatSystem {
             age: 0,
             maxLife: 1.1,
             tickTimer: 0,
-            damage: Math.round(b.atk * 1.35),
+            damage: Math.round(b.atk * 1.38),
             vfxPreset: "ground-slam-fire",
+            telegraphKind: "unblockable",
+            unblockable: true,
             triggered: false,
           });
           const poolCount = enraged ? 3 : 2;
@@ -9391,7 +9835,6 @@ export class CombatSystem {
           }
         }
       } else {
-        // World Boss THE ERASER: Bão Nhiễu Toàn Sàn (Floor Erase Zones + Glitch Lightning + Cross Lasers!)
         sfx.playBossSkill("glitch");
         this._startEnemyAnim(b, "erase_cast", 0.88, toPlayerAng, true);
         vfx.spawnLive("pixtel/prism-storm", {
@@ -9406,13 +9849,6 @@ export class CombatSystem {
         for (let k = 0; k < (b.phase === 3 ? 4 : 3); k++) {
           const tx = player.x + (k === 0 ? 0 : (Math.random() - 0.5) * 92);
           const ty = player.y + (k === 0 ? 0 : (Math.random() - 0.5) * 92);
-          vfx.spawnLive("pixtel/boss-telegraph", {
-            x: tx,
-            y: ty,
-            options: { radius: 32, shape: "circle", palette: PAL.neon },
-            priority: 5,
-            maxLife: 1.0,
-          });
           vfx.spawnPooled("zap-hit", { x: tx, y: ty - 8, scale: 0.75 });
           ctx.hazards.push({
             uid: nextEntityUid(),
@@ -9426,19 +9862,14 @@ export class CombatSystem {
             maxLife: 1.2,
             tickTimer: 0,
             damage: Math.round(b.atk * 1.45),
+            telegraphKind: "unblockable",
+            unblockable: true,
             triggered: false,
           });
         }
 
         if (enraged) {
           const isDiag = b.phase === 3 && Math.random() < 0.5;
-          vfx.spawnLive("pixtel/boss-telegraph", {
-            x: b.x,
-            y: b.y,
-            options: { radius: 38, shape: "cross", palette: PAL.neon },
-            priority: 5,
-            maxLife: 1.05,
-          });
           ctx.hazards.push({
             uid: nextEntityUid(),
             owner: "enemy",
@@ -9451,6 +9882,8 @@ export class CombatSystem {
             maxLife: 1.25,
             tickTimer: 0,
             damage: Math.round(b.atk * 1.5),
+            telegraphKind: "unblockable",
+            unblockable: true,
             triggered: false,
           });
         }

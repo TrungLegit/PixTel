@@ -663,23 +663,26 @@ export function runClassReworkTests(makeMockCanvas: MockCanvasFactory): string {
     assert.ok(rTgt.x > xBeforeKb + 10, `Song Tiễn knocks back close enemies (${xBeforeKb} -> ${rTgt.x.toFixed(1)})`);
     assert.equal(rTgt.rangerMarkStacks, 2, "Song Tiễn stacks 2 Điểm Yếu marks on target");
 
-    // Hold-LMB Tiễn Xuyên Phá: 1.0s full draw deals higher dmg than 0.3s draw (1.75x -> 2.45x = 1.40x), pierces line!
-    g.projectiles.length = 0;
-    g.player.stamina = 100;
-    g.player.chargeTime = 0.3;
-    g.combat.performChargedAttack(ctx, false);
-    const shortChargeProj = g.projectiles[0]!;
-    const shortBaseDmg = shortChargeProj.crit ? shortChargeProj.damage / g.player.critMult : shortChargeProj.damage;
-    g.projectiles.length = 0;
-    g.player.stamina = 100;
-    g.player.chargeTime = 1.0;
-    g.combat.performChargedAttack(ctx, false);
-    const fullChargeProj = g.projectiles[0]!;
-    const fullBaseDmg = fullChargeProj.crit ? fullChargeProj.damage / g.player.critMult : fullChargeProj.damage;
-    assert.ok(
-      fullBaseDmg > shortBaseDmg * 1.2,
-      `1.0s full draw Tiễn Xuyên Phá scales damage significantly (${shortBaseDmg.toFixed(1)} -> ${fullBaseDmg.toFixed(1)})`
-    );
+    // Hold-LMB Tiễn Xuyên Phá: 1.0s full draw deals higher dmg than 0.3s draw, pierces line, & boosts Crit vs >=2 stacks!
+    const origRandom = Math.random;
+    Math.random = () => 0.99;
+    let shortChargeDmg = 0;
+    let fullChargeProj: (typeof g.projectiles)[number];
+    try {
+      g.projectiles.length = 0;
+      g.player.stamina = 100;
+      g.player.chargeTime = 0.3;
+      g.combat.performChargedAttack(ctx, false);
+      shortChargeDmg = g.projectiles[0]!.damage;
+      g.projectiles.length = 0;
+      g.player.stamina = 100;
+      g.player.chargeTime = 1.0;
+      g.combat.performChargedAttack(ctx, false);
+      fullChargeProj = g.projectiles[0]!;
+    } finally {
+      Math.random = origRandom;
+    }
+    assert.ok(fullChargeProj.damage > shortChargeDmg * 1.3, "1.0s full draw Tiễn Xuyên Phá scales damage significantly");
     assert.ok(fullChargeProj.pierce >= 8 && fullChargeProj.isRangerPiercingCharge, "Tiễn Xuyên Phá pierces entire enemy line");
 
     // [Q] Săn Mồi Sắc Độ: 7s duration, +30% ASPD, -40% E CD, +1 extra homing arrow on normal attack!

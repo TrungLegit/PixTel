@@ -9440,6 +9440,14 @@ async function runAsyncSuitesAndPrint() {
     results.push(runClassReworkTests(makeMockCanvas));
   }
   {
+    const { runMobRolesAndRaidBossTests } = await import("./mobRolesAndRaidBossTests");
+    results.push(runMobRolesAndRaidBossTests(makeTestPlayer));
+  }
+  {
+    const { runHeroAnimationSystemTests } = await import("./heroAnimationSystemTests");
+    results.push(runHeroAnimationSystemTests(makeMockCanvas));
+  }
+  {
     const { runClassResourceOverdriveTests } = await import("./classResourceOverdriveTests");
     results.push(runClassResourceOverdriveTests(makeMockCanvas));
   }

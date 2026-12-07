@@ -306,7 +306,7 @@ const VALID_CLASS_IDS = new Set<ClassId>([
   "pixel_tinker",
   "chroma_ranger",
 ]);
-const VALID_ANIM_STATES = new Set(["idle", "run", "attack", "charge", "dash"]);
+const VALID_ANIM_STATES = new Set(["idle", "run", "attack", "charge", "dash", "skill_e", "ult_q"]);
 const VALID_ATTACK_KIND_MAP: Record<HeroAttackKind, true> = {
   punch_1: true,
   punch_2: true,
@@ -509,6 +509,19 @@ function sanitizeGatewayPlayer(
       ? value.attackKind as PlayerNetSnapshot["attackKind"]
       : "punch_1",
     attackProgress: boundedNumber(value.attackProgress, 0, 0, 1),
+    ...(value.comboStep === 1 || value.comboStep === 2 || value.comboStep === 3
+      ? { comboStep: value.comboStep }
+      : {}),
+    ...(value.skillRecast === true ? { skillRecast: true } : {}),
+    ...(value.sprinting === true ? { sprinting: true } : {}),
+    ...(value.strafeDir === -1 || value.strafeDir === 0 || value.strafeDir === 1
+      ? { strafeDir: value.strafeDir }
+      : {}),
+    ...(value.turnFlash === true ? { turnFlash: true } : {}),
+    ...(value.huntActive === true ? { huntActive: true } : {}),
+    ...(typeof value.attackElement === "string" && VALID_ELEMENTS.has(value.attackElement)
+      ? { attackElement: value.attackElement as PlayerNetSnapshot["attackElement"] }
+      : {}),
     shieldGuard: value.shieldGuard === true,
     aegisActive: value.aegisActive === true,
     buffActive: value.buffActive === true,
@@ -668,6 +681,12 @@ export function startCoopServer(
   const maxCharacters = Math.min(3, Math.max(1, Number(process.env.MAX_CHARACTERS_PER_ACCOUNT) || 1));
   const rooms = new Map<string, CoopRoom>();
   const gatewayPeers = new Set<ConnectedPeer>();
+  const gatewayPeerByUserId = new Map<string, ConnectedPeer>();
+  const PUBLIC_ITEM_OVERRIDES_CACHE_TTL_MS = 3_000;
+  let publicItemOverridesCache: { expiresAt: number; overrides: ItemCatalogOverride[] } | null = null;
+  const invalidatePublicItemOverridesCache = () => {
+    publicItemOverridesCache = null;
+  };
   const pendingGatewayUsers = new Map<string, { serverId: string; peerId: string }>();
   const pendingGatewayTokens = new Map<string, string>();
   const recentGatewayJoinAt = new Map<string, number>();
@@ -707,14 +726,35 @@ export function startCoopServer(
   const disconnectedTradeContexts = new Map<string, { ctx: TradePlayerContext; expiresAt: number }>();
   const pendingWsTradeRequests = new Map<string, Array<{ requestId: string; consumed: boolean }>>();
 
+  const sendRaw = (ws: WebSocket, raw: string) => {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(raw);
+    }
+  };
+
   const sendTo = (ws: WebSocket, msg: WsServerToClientMsg) => {
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(msg));
     }
   };
 
-  const findGatewayPeerByUserId = (userId: string): ConnectedPeer | undefined =>
-    Array.from(gatewayPeers).find((peer) => peer.gateway?.userId === userId);
+  const broadcastJson = (
+    peers: Iterable<ConnectedPeer>,
+    msg: WsServerToClientMsg,
+    exceptPeer?: ConnectedPeer
+  ) => {
+    let raw: string | null = null;
+    for (const target of peers) {
+      if (target === exceptPeer || target.ws.readyState !== WebSocket.OPEN) continue;
+      raw ??= JSON.stringify(msg);
+      sendRaw(target.ws, raw);
+    }
+  };
+
+  const findGatewayPeerByUserId = (userId: string): ConnectedPeer | undefined => {
+    const peer = gatewayPeerByUserId.get(userId);
+    return peer && peer.gateway?.userId === userId ? peer : undefined;
+  };
 
   const pushGatewaySaveSync = (
     userId: string,
@@ -1500,33 +1540,25 @@ export function startCoopServer(
     getActiveCoopRoomCount: () => rooms.size,
     getWsConnectionCount: () => wssRef?.clients.size ?? 0,
     notifyUserMail: (userId, notification) => {
-      let sent = false;
-      for (const peer of gatewayPeers) {
-        if (peer.gateway?.userId === userId && peer.ws.readyState === WebSocket.OPEN) {
-          peer.ws.send(JSON.stringify({ op: "gateway_mail_notify", notification }));
-          sent = true;
-        }
-      }
-      return sent;
+      const peer = findGatewayPeerByUserId(userId);
+      if (!peer || peer.ws.readyState !== WebSocket.OPEN) return false;
+      const raw = JSON.stringify({ op: "gateway_mail_notify", notification } satisfies WsServerToClientMsg);
+      sendRaw(peer.ws, raw);
+      return true;
     },
     kickOnlineUser: (userId, reason) => {
-      let kicked = 0;
-      for (const peer of Array.from(gatewayPeers)) {
-        if (peer.gateway?.userId === userId) {
-          if (peer.ws.readyState === WebSocket.OPEN) {
-            peer.ws.send(JSON.stringify({ op: "gateway_kicked", reason }));
-            peer.ws.close(4003, reason.slice(0, 120));
-          }
-          leaveGatewayRef?.(peer);
-          kicked += 1;
-        }
+      const peer = findGatewayPeerByUserId(userId);
+      if (!peer) return 0;
+      if (peer.ws.readyState === WebSocket.OPEN) {
+        sendTo(peer.ws, { op: "gateway_kicked", reason });
+        peer.ws.close(4003, reason.slice(0, 120));
       }
-      return kicked;
+      leaveGatewayRef?.(peer);
+      return 1;
     },
     applyLiveMute: (userId, expiresAt) => {
-      for (const peer of gatewayPeers) {
-        if (peer.gateway?.userId === userId) peer.gateway.mutedUntil = expiresAt;
-      }
+      const peer = findGatewayPeerByUserId(userId);
+      if (peer?.gateway) peer.gateway.mutedUntil = expiresAt;
     },
   };
 
@@ -1717,7 +1749,7 @@ export function startCoopServer(
   const socialResponse = (contacts: SocialContact[]) =>
     contacts.map((contact) => ({
       ...contact,
-      online: Array.from(gatewayPeers).some((peer) => peer.gateway?.userId === contact.userId),
+      online: Boolean(findGatewayPeerByUserId(contact.userId)),
     }));
 
   const handleHttp = async (req: http.IncomingMessage, res: http.ServerResponse) => {
@@ -1800,10 +1832,19 @@ export function startCoopServer(
       return;
     }
     if (req.method === "GET" && path === "/api/items/overrides") {
+      const nowMs = Date.now();
+      if (publicItemOverridesCache && nowMs < publicItemOverridesCache.expiresAt) {
+        respond(res, 200, { overrides: publicItemOverridesCache.overrides });
+        return;
+      }
       let overrides: ItemCatalogOverride[] = [];
       if (repository?.listItemOverrides) {
         try {
           overrides = await repository.listItemOverrides();
+          publicItemOverridesCache = {
+            expiresAt: Date.now() + PUBLIC_ITEM_OVERRIDES_CACHE_TTL_MS,
+            overrides,
+          };
         } catch (error) {
           console.warn("Could not load public item overrides:", error);
           overrides = [];
@@ -2002,10 +2043,9 @@ export function startCoopServer(
         if (previous?.gatewayPeer) {
           kickGatewayPeerRef?.(previous.gatewayPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
         }
-        for (const existingPeer of Array.from(gatewayPeers)) {
-          if (existingPeer.gateway?.userId === signed.userId) {
-            kickGatewayPeerRef?.(existingPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
-          }
+        const existingPeer = findGatewayPeerByUserId(signed.userId);
+        if (existingPeer) {
+          kickGatewayPeerRef?.(existingPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
         }
         const leaseId = randomUUID();
         activeAccountSessions.set(signed.userId, { leaseId, claimedAt: Date.now(), gatewayPeer: null });
@@ -2257,9 +2297,8 @@ export function startCoopServer(
         }
         const expiresAt = Date.now() + durationSeconds * 1_000;
         const muted = await repository.setChatMute(username, expiresAt, reason);
-        for (const peer of gatewayPeers) {
-          if (peer.gateway?.userId === muted.userId) peer.gateway.mutedUntil = expiresAt;
-        }
+        const mutedPeer = findGatewayPeerByUserId(muted.userId);
+        if (mutedPeer?.gateway) mutedPeer.gateway.mutedUntil = expiresAt;
         respond(res, 200, { user: muted, expiresAt });
         return;
       }
@@ -2562,6 +2601,7 @@ export function startCoopServer(
             decodeURIComponent(itemPatchMatch[1]),
             body as { enabled?: boolean; buyPrice?: number | null; sellPrice?: number | null; tradable?: boolean; notes?: string }
           );
+          invalidatePublicItemOverridesCache();
           respond(res, 200, { override: updated });
           return;
         }
@@ -2856,11 +2896,10 @@ export function startCoopServer(
           kickGatewayPeerRef?.(previous.gatewayPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
           kickedPrevious = true;
         }
-        for (const existingPeer of Array.from(gatewayPeers)) {
-          if (existingPeer.gateway?.userId === context.userId) {
-            kickGatewayPeerRef?.(existingPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
-            kickedPrevious = true;
-          }
+        const existingPeer = findGatewayPeerByUserId(context.userId);
+        if (existingPeer) {
+          kickGatewayPeerRef?.(existingPeer, "Tài khoản vừa đăng nhập ở một cửa sổ hoặc thiết bị khác.");
+          kickedPrevious = true;
         }
         const leaseId = randomUUID();
         activeAccountSessions.set(context.userId, { leaseId, claimedAt: Date.now(), gatewayPeer: null });
@@ -2883,10 +2922,9 @@ export function startCoopServer(
           if (active?.gatewayPeer) {
             kickGatewayPeerRef?.(active.gatewayPeer, "Tài khoản đã đăng xuất.");
           }
-          for (const existingPeer of Array.from(gatewayPeers)) {
-            if (existingPeer.gateway?.userId === context.userId) {
-              kickGatewayPeerRef?.(existingPeer, "Tài khoản đã đăng xuất.");
-            }
+          const existingPeer = findGatewayPeerByUserId(context.userId);
+          if (existingPeer) {
+            kickGatewayPeerRef?.(existingPeer, "Tài khoản đã đăng xuất.");
           }
           activeAccountSessions.delete(context.userId);
         }
@@ -2927,8 +2965,8 @@ export function startCoopServer(
           relation,
           enabled
         );
-        const currentSession = Array.from(gatewayPeers)
-          .find((peer) => peer.gateway?.userId === context.userId)?.gateway;
+        const currentPeer = findGatewayPeerByUserId(context.userId);
+        const currentSession = currentPeer?.gateway;
         if (relation === "blocked" && currentSession) {
           if (enabled) currentSession.blockedUserIds.add(contact.userId);
           else currentSession.blockedUserIds.delete(contact.userId);
@@ -2945,8 +2983,7 @@ export function startCoopServer(
                 reason: "player_blocked",
               }).catch(() => {});
             }
-            const targetPeer = Array.from(gatewayPeers)
-              .find((peer) => peer.gateway?.userId === contact.userId);
+            const targetPeer = findGatewayPeerByUserId(contact.userId);
             if (
               currentSession.player &&
               targetPeer?.gateway?.serverId === currentSession.serverId &&
@@ -2961,15 +2998,14 @@ export function startCoopServer(
                 playerId: context.userId,
               });
             }
-            const currentPeer = Array.from(gatewayPeers)
-              .find((peer) => peer.gateway?.userId === context.userId);
+            const refreshedCurrentPeer = findGatewayPeerByUserId(context.userId);
             if (
               targetPeer?.gateway?.player &&
-              currentPeer?.gateway?.serverId === targetPeer.gateway.serverId &&
-              currentPeer.gateway.mapId === targetPeer.gateway.mapId &&
-              currentPeer.gateway.instanceId === targetPeer.gateway.instanceId
+              refreshedCurrentPeer?.gateway?.serverId === targetPeer.gateway.serverId &&
+              refreshedCurrentPeer.gateway.mapId === targetPeer.gateway.mapId &&
+              refreshedCurrentPeer.gateway.instanceId === targetPeer.gateway.instanceId
             ) {
-              sendTo(currentPeer.ws, {
+              sendTo(refreshedCurrentPeer.ws, {
                 op: "gateway_presence",
                 action: "remove",
                 mapId: targetPeer.gateway.mapId,
@@ -3155,26 +3191,30 @@ export function startCoopServer(
           }
           httpLastWhisperFrom.set(targetContact.userId, { userId: context.userId, username: context.username });
           httpLastWhisperFrom.set(context.userId, { userId: targetContact.userId, username: targetContact.username });
-          for (const peer of gatewayPeers) {
-            if (
-              peer.gateway &&
-              peer.gateway.serverId === serverId &&
-              (peer.gateway.userId === context.userId || peer.gateway.userId === targetContact.userId)
-            ) {
-              sendTo(peer.ws, { op: "gateway_chat", message });
-            }
+          const rawWhisper = JSON.stringify({ op: "gateway_chat", message } satisfies WsServerToClientMsg);
+          const senderPeer = findGatewayPeerByUserId(context.userId);
+          const recipientPeer = findGatewayPeerByUserId(targetContact.userId);
+          if (senderPeer?.gateway?.serverId === serverId) {
+            sendRaw(senderPeer.ws, rawWhisper);
+          }
+          if (recipientPeer && recipientPeer !== senderPeer && recipientPeer.gateway?.serverId === serverId) {
+            sendRaw(recipientPeer.ws, rawWhisper);
           }
           respond(res, 201, { message });
           return;
         }
 
         addChatHistory(message);
+        let serializedChat: string | null = null;
         for (const peer of gatewayPeers) {
           const ts = peer.gateway;
           if (!ts || ts.serverId !== serverId) continue;
           if (channel === "area" && (ts.mapId !== mapId || ts.instanceId !== instanceId)) continue;
           if (ts.blockedUserIds.has(context.userId)) continue;
-          sendTo(peer.ws, { op: "gateway_chat", message });
+          if (peer.ws.readyState === WebSocket.OPEN) {
+            serializedChat ??= JSON.stringify({ op: "gateway_chat", message } satisfies WsServerToClientMsg);
+            sendRaw(peer.ws, serializedChat);
+          }
         }
         respond(res, 201, { message });
         return;
@@ -3381,9 +3421,7 @@ export function startCoopServer(
           }
           classId = body.classId as ClassId;
         }
-        const activeGateway = Array.from(gatewayPeers).find(
-          (peer) => peer.gateway?.userId === context.userId
-        )?.gateway;
+        const activeGateway = findGatewayPeerByUserId(context.userId)?.gateway;
         if (activeGateway && activeGateway.mapId !== mapId) {
           respond(res, 409, { error: "Vị trí Gateway hiện tại không khớp với bản đồ nhận loot." });
           return;
@@ -4619,8 +4657,9 @@ export function startCoopServer(
         : message.playerId
       : null;
     const sourceSession = sourceUserId
-      ? Array.from(gatewayPeers).find((peer) => peer.gateway?.userId === sourceUserId)?.gateway
+      ? findGatewayPeerByUserId(sourceUserId)?.gateway
       : null;
+    let serialized: string | null = null;
     for (const target of gatewayPeers) {
       if (
         target !== exceptPeer &&
@@ -4635,7 +4674,10 @@ export function startCoopServer(
           (target.gateway.blockedUserIds.has(sourceUserId) ||
             sourceSession?.blockedUserIds.has(target.gateway.userId))
         ) continue;
-        sendTo(target.ws, message);
+        if (target.ws.readyState === WebSocket.OPEN) {
+          serialized ??= JSON.stringify(message);
+          sendRaw(target.ws, serialized);
+        }
       }
     }
   };
@@ -4674,6 +4716,9 @@ export function startCoopServer(
     const disconnectSnapshot = buildGatewayTradeContext(session, false);
     peer.gateway = null;
     gatewayPeers.delete(peer);
+    if (gatewayPeerByUserId.get(session.userId) === peer) {
+      gatewayPeerByUserId.delete(session.userId);
+    }
     recentGatewayJoinAt.delete(session.userId);
     const active = activeAccountSessions.get(session.userId);
     if (active && active.gatewayPeer === peer) {
@@ -4766,19 +4811,17 @@ export function startCoopServer(
         }
         return;
       }
-      const existingGatewayPeers = Array.from(gatewayPeers).filter(
-        (other) => other !== peer && other.gateway?.userId === userId
-      );
+      const existingGatewayPeer = findGatewayPeerByUserId(userId);
+      const hasOtherGatewayPeer = Boolean(existingGatewayPeer && existingGatewayPeer !== peer);
       if (
         pendingGatewayUsers.has(userId) ||
-        (racedToken && existingGatewayPeers.length > 0)
+        (racedToken && hasOtherGatewayPeer)
       ) {
         sendGatewayError(peer, "Tài khoản này đang kết nối Gateway ở một cửa sổ khác.");
         return;
       }
-      const existingOnTargetServerForUser = existingGatewayPeers.filter(
-        (other) => other.gateway?.serverId === config.id
-      ).length;
+      const existingOnTargetServerForUser =
+        hasOtherGatewayPeer && existingGatewayPeer?.gateway?.serverId === config.id ? 1 : 0;
       const pendingForServer = Array.from(pendingGatewayUsers.values())
         .filter((entry) => entry.serverId === config.id).length;
       if (onlineCount(config.id) - existingOnTargetServerForUser + pendingForServer >= config.capacity) {
@@ -4811,21 +4854,20 @@ export function startCoopServer(
         if (peer.ws.readyState !== WebSocket.OPEN) return;
 
         // Controlled Session Takeover: cleanly evict any stale/existing session for this userId
-        for (const other of Array.from(gatewayPeers)) {
-          if (other !== peer && other.gateway?.userId === userId) {
-            if (other.ws.readyState === WebSocket.OPEN) {
-              sendTo(other.ws, {
-                op: "gateway_error",
-                message: "Phiên Gateway đã được chuyển sang kết nối mới.",
-              });
-            }
-            leaveGateway(other, { superseded: true });
-            if (
-              other.ws.readyState === WebSocket.OPEN ||
-              other.ws.readyState === WebSocket.CONNECTING
-            ) {
-              other.ws.close(4001, "Superseded by new connection");
-            }
+        const existingPeer = findGatewayPeerByUserId(userId);
+        if (existingPeer && existingPeer !== peer) {
+          if (existingPeer.ws.readyState === WebSocket.OPEN) {
+            sendTo(existingPeer.ws, {
+              op: "gateway_error",
+              message: "Phiên Gateway đã được chuyển sang kết nối mới.",
+            });
+          }
+          leaveGateway(existingPeer, { superseded: true });
+          if (
+            existingPeer.ws.readyState === WebSocket.OPEN ||
+            existingPeer.ws.readyState === WebSocket.CONNECTING
+          ) {
+            existingPeer.ws.close(4001, "Superseded by new connection");
           }
         }
 
@@ -4848,6 +4890,7 @@ export function startCoopServer(
           lastSaveSyncVersion: 0,
         };
         gatewayPeers.add(peer);
+        gatewayPeerByUserId.set(userId, peer);
         disconnectedTradeContexts.delete(userId);
         if (activeLease) activeLease.gatewayPeer = peer;
         const summary = serverSummary(config.id);
@@ -5061,11 +5104,13 @@ export function startCoopServer(
       }
       session.lastWhisperFrom = { userId: target.gateway.userId, username: target.gateway.username };
       target.gateway.lastWhisperFrom = { userId: session.userId, username: session.username };
-      sendTo(peer.ws, { op: "gateway_chat", message });
-      sendTo(target.ws, { op: "gateway_chat", message });
+      const rawWhisper = JSON.stringify({ op: "gateway_chat", message } satisfies WsServerToClientMsg);
+      sendRaw(peer.ws, rawWhisper);
+      sendRaw(target.ws, rawWhisper);
       return;
     }
     addChatHistory(message);
+    let serializedChat: string | null = null;
     for (const target of gatewayPeers) {
       const targetSession = target.gateway;
       if (!targetSession || targetSession.serverId !== session.serverId) continue;
@@ -5077,7 +5122,10 @@ export function startCoopServer(
         targetSession.blockedUserIds.has(session.userId) ||
         session.blockedUserIds.has(targetSession.userId)
       ) continue;
-      sendTo(target.ws, { op: "gateway_chat", message });
+      if (target.ws.readyState === WebSocket.OPEN) {
+        serializedChat ??= JSON.stringify({ op: "gateway_chat", message } satisfies WsServerToClientMsg);
+        sendRaw(target.ws, serializedChat);
+      }
     }
   };
 
@@ -5101,14 +5149,12 @@ export function startCoopServer(
       room.hostId = nextHost;
     }
 
-    for (const member of room.members.values()) {
-      sendTo(member.ws, {
-        op: "peer_left",
-        clientId: peer.id,
-        newHostId: room.hostId,
-        memberCount: room.members.size,
-      });
-    }
+    broadcastJson(room.members.values(), {
+      op: "peer_left",
+      clientId: peer.id,
+      newHostId: room.hostId,
+      memberCount: room.members.size,
+    });
   };
 
   let serverDungeonInstanceSeq = 1;
@@ -5732,16 +5778,16 @@ export function startCoopServer(
           memberCount: room.members.size,
         });
 
-        for (const member of room.members.values()) {
-          if (member.id !== peer.id) {
-            sendTo(member.ws, {
-              op: "peer_joined",
-              clientId: peer.id,
-              name: peer.name,
-              memberCount: room.members.size,
-            });
-          }
-        }
+        broadcastJson(
+          room.members.values(),
+          {
+            op: "peer_joined",
+            clientId: peer.id,
+            name: peer.name,
+            memberCount: room.members.size,
+          },
+          peer
+        );
         return;
       }
 
@@ -5841,16 +5887,14 @@ export function startCoopServer(
           difficulty: v.difficulty,
           hardcore: Boolean(msg.hardcore),
         };
-        for (const member of room.members.values()) {
-          sendTo(member.ws, {
-            op: "dungeon_config_sync",
-            roomCode: room.code,
-            dungeonId: v.dungeonId,
-            difficulty: v.difficulty,
-            hardcore: room.dungeonConfig.hardcore,
-            highestUnlocked: v.highestUnlocked,
-          });
-        }
+        broadcastJson(room.members.values(), {
+          op: "dungeon_config_sync",
+          roomCode: room.code,
+          dungeonId: v.dungeonId,
+          difficulty: v.difficulty,
+          hardcore: room.dungeonConfig.hardcore,
+          highestUnlocked: v.highestUnlocked,
+        });
         return;
       }
 
@@ -5906,18 +5950,16 @@ export function startCoopServer(
         if (room) {
           room.activeDungeon = activeInstance;
         }
-        const targets = room ? Array.from(room.members.values()) : [peer];
-        for (const member of targets) {
-          sendTo(member.ws, {
-            op: "dungeon_start_ack",
-            ok: true,
-            instanceId: activeInstance.instanceId,
-            dungeonId: activeInstance.dungeonId,
-            difficulty: activeInstance.difficulty,
-            hardcore: activeInstance.hardcore,
-            highestUnlocked: v.highestUnlocked,
-          });
-        }
+        const targets = room ? room.members.values() : [peer];
+        broadcastJson(targets, {
+          op: "dungeon_start_ack",
+          ok: true,
+          instanceId: activeInstance.instanceId,
+          dungeonId: activeInstance.dungeonId,
+          difficulty: activeInstance.difficulty,
+          hardcore: activeInstance.hardcore,
+          highestUnlocked: v.highestUnlocked,
+        });
         return;
       }
 
@@ -5931,15 +5973,13 @@ export function startCoopServer(
         if (active.hardcore || active.teamLivesRemaining <= 0) {
           active.teamLivesRemaining = 0;
           active.status = "failed";
-          for (const member of room.members.values()) {
-            sendRoomDungeonError(
-              member.ws,
-              "HARDCORE_FAILED",
-              active.hardcore
-                ? `Hardcore Thất Bại: ${peer.name} đã tử nạn (1 mạng duy nhất cho cả đội)!`
-                : "Đội đã hết mạng trong Hầm Ngục!"
-            );
-          }
+          broadcastJson(room.members.values(), {
+            op: "dungeon_error",
+            code: "HARDCORE_FAILED",
+            reason: active.hardcore
+              ? `Hardcore Thất Bại: ${peer.name} đã tử nạn (1 mạng duy nhất cho cả đội)!`
+              : "Đội đã hết mạng trong Hầm Ngục!",
+          });
         }
         return;
       }
@@ -6111,11 +6151,7 @@ export function startCoopServer(
             sendTo(target.ws, { op: "relay", fromId: peer.id, packet });
           }
         } else {
-          for (const member of room.members.values()) {
-            if (member.id !== peer.id) {
-              sendTo(member.ws, { op: "relay", fromId: peer.id, packet });
-            }
-          }
+          broadcastJson(room.members.values(), { op: "relay", fromId: peer.id, packet }, peer);
         }
       }
     });
