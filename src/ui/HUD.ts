@@ -153,6 +153,7 @@ export class HudUI {
   private lastDojoFocusSig: string | null = null;
   private lastTutorialVisible: boolean | null = null;
   private lastBossVisible: boolean | null = null;
+  private lastHasBossOrActBar: boolean | null = null;
   private lastBossFillWidth = "";
   private lastBossHpText = "";
   private lastBossLockSig: string | null = null;
@@ -891,6 +892,10 @@ export class HudUI {
     if (!show) {
       this.hideSkillTooltip();
       this._setMobileMenuOpen(false);
+      this.lastHasBossOrActBar = null;
+      if (typeof document !== "undefined" && document.body) {
+        document.body.classList.remove("has-boss-bar");
+      }
     }
   }
 
@@ -1180,6 +1185,7 @@ export class HudUI {
         this.stTagEl.setAttribute("aria-label", `${res.name} (${res.shortTag})`);
         this.stTagEl.title = `${res.name} (${res.shortTag}) · Hồi ${res.regenPerSec}/s (trễ ${res.regenDelay}s) · ${res.passiveRefundDesc}`;
         this.stTagEl.dataset.resTag = res.shortTag;
+        this.stTagEl.dataset.classId = p.classId;
         this.stTagEl.style.setProperty("--res-color", res.color);
       }
       if (this.stBarWrapEl) {
@@ -1193,7 +1199,7 @@ export class HudUI {
       this.lastStWidth = stWidth;
       if (stFillEl) stFillEl.style.width = stWidth;
     }
-    const stText = `${res.shortTag} ${stVal}/${maxSt}`;
+    const stText = `${res.shortTag} · ${stVal}/${maxSt}`;
     if (this.lastStText !== stText) {
       this.lastStText = stText;
       const stTextEl = this._el("hud-st-text");
@@ -1663,6 +1669,16 @@ export class HudUI {
     const shieldWrap = this._el("hud-boss-shield-wrap");
     const lockTag = this._el("hud-boss-lock-tag");
     const bossShown = Boolean(boss);
+    const coopActBannerActive = Boolean(
+      this.game.coopActivities.state && this.game.coopActivities.state.status === "active"
+    );
+    const hasBossOrActBar = bossShown || coopActBannerActive;
+    if (this.lastHasBossOrActBar !== hasBossOrActBar) {
+      this.lastHasBossOrActBar = hasBossOrActBar;
+      if (typeof document !== "undefined" && document.body) {
+        document.body.classList.toggle("has-boss-bar", hasBossOrActBar);
+      }
+    }
     if (this.lastBossVisible !== bossShown) {
       this.lastBossVisible = bossShown;
       this.toastContainer.classList.toggle("boss-up", bossShown);
@@ -1686,8 +1702,8 @@ export class HudUI {
           const titleInfo = compactBossTitle(rawBossName, 36);
           bossNameEl.classList.toggle("is-compact", titleInfo.compact);
           bossNameEl.innerHTML =
-            `<span class="boss-title-text" title="${escapeHtml(rawBossName)}">${escapeHtml(titleInfo.text)}</span>` +
-            `<span class="boss-meta-pills"><span class="boss-lv-pill">LV.${boss.level}</span><span class="boss-phase-pill">PHASE ${boss.phase}</span></span>`;
+            `<span class="boss-title-text" title="${escapeHtml(rawBossName)}">${escapeHtml(titleInfo.text)}</span> ` +
+            `<span class="boss-meta-pills"><span class="boss-lv-pill">LV.${boss.level}</span> <span class="boss-phase-pill">PHASE ${boss.phase}</span></span>`;
         }
       }
       const bpct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
@@ -2206,7 +2222,13 @@ export class HudUI {
       promptCoopHighlight = true;
     } else if (reviveAlly) {
       const allyName = sanitizePlayerName(reviveAlly.snap.name, DEFAULT_HERO_NAME);
-      promptText = touchMode ? `🤝 CHẠM CỨU ${allyName}` : `🤝 [F] CỨU ${allyName}`;
+      const revCd = Math.ceil(this.game.getReviveCooldownRemaining?.() ?? 0);
+      promptText =
+        revCd > 0
+          ? `⏳ Hồi cứu (${revCd}s) · ${allyName}`
+          : touchMode
+            ? `🤝 CHẠM CỨU ${allyName}`
+            : `🤝 [F] CỨU ${allyName}`;
       promptCoopHighlight = true;
     } else if (
       modalClosed &&
@@ -2384,7 +2406,7 @@ export class HudUI {
               coop.isConnected
                 ? `
                   <div class="hud-party-hdr" id="hud-party-open">
-                    <span>🤝 PHÒNG <b>${coop.roomCode}</b> <span class="hud-party-count">(${1 + remotes.length}/4)</span></span>
+                    <span class="hud-party-title">🤝 <span class="hud-party-room-lbl">PHÒNG </span><b>${coop.roomCode}</b> <span class="hud-party-count">(${1 + remotes.length}/4)</span></span>
                     <span class="hud-party-hdr-actions">
                       <button type="button" class="hud-mini-btn hud-voice-btn${vc.speaking ? " speaking" : ""}" data-touch-target data-hud-voice-toggle="1" title="Voice Chat">${voiceIcon}</button>
                       <span class="pc-keybind-hint">[P]</span>

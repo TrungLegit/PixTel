@@ -21,13 +21,13 @@ Trước khi bước qua cổng vòm Ngoại Vi, hãy nắm chắc bộ phím m�
 
 | Phím | Chức Năng | Ghi Chú Cho Tân Thủ |
 | :--- | :--- | :--- |
-| `W A S D` / `Shift` | Di chuyển & Chạy nhanh | Giữ `Shift` tiêu hao Vòng Thể Lực (`Stamina`). |
-| `LMB` / `Giữ LMB` | Đánh thường 3 nhịp / **Tụ Lực** | Giữ chuột đủ thanh lực rồi thả để phá Giáp Trắng. |
-| `Space` | Lướt né (**Chroma Dodge**) | Né sát đòn trong `0.14s` đầu hồi Thể Lực & phản kích. |
-| `[E]` / `RMB` | Kỹ năng Vũ Khí | Mỗi vũ khí có 1 chiêu `[E]` riêng (`41` kỹ năng). |
+| `W A S D` / `Giữ Shift` | Di chuyển & Xem tầm ngắm `[E]` | Di chuyển tự do; giữ `Shift` xem trước vùng/hướng chiêu `[E]`. |
+| `LMB` / `Giữ LMB` | Đánh thường 3 nhịp / **Tụ Lực** | Giữ chuột đủ thanh lực rồi thả để phá Giáp Trắng (`Just-Charge` `1.26×`). |
+| `Space` | Lướt né (**Chroma Dodge**) | Né sát đòn trong `0.14s` đầu hồi `+18` tài nguyên, `+12%` `[Q]` & phản kích. |
+| `[E]` / `RMB` · `[R]` | Kỹ năng Vũ Khí · Thay Đạn Nỏ | `54` kỹ năng `[E]` theo vũ khí; `[R]` nạp đạn Nỏ cho **Chroma Ranger**. |
 | `[Q]` | Tuyệt Kỹ Class | Mở sẵn từ đầu; kích hoạt khi đầy `100%` Nộ (`Overdrive`). |
-| `[F]` | Tương tác đa năng | Nói chuyện 13 NPC, mở Rương, thắp Trụ, đọc Bia Ký, mở Cổng Niêm Phong. |
-| `[I]` hoặc `[B]` | Túi Đồ & 5 Ô Trang Bị | So sánh chỉ số, nút **Trang Bị Tốt Nhất**, tăng Tiềm Năng. |
+| `[F]` | Tương tác đa năng | Nói chuyện 13 NPC, mở Rương, thắp Trụ, đọc Bia Ký, cứu đồng đội, mở Cổng. |
+| `[I]` hoặc `[B]` | Túi Đồ & 4 Ô Trang Bị | So sánh chỉ số, nút **Trang Bị Tốt Nhất**, tăng Tiềm Năng. |
 | `[M]` | Bản Đồ & Dịch Chuyển Nhanh | Xem vùng màu đã hồi phục, vị trí Trụ, NPC vùng, Boss & Cổng. |
 | `[J]` / `[H]` | Sổ Nhiệm Vụ / Cẩm Nang | `[J]` xem Quest & Bia Ký; `[H]` / `[F1]` xem 28+1 Phản Ứng. |
 | `[P]` / `[G]` / `[K]` | Co-op / Bang Hội / Rương Gacha | `[P]` Tổ đội 2–4 người · `[G]` Bang Hội · `[K]` Rương Mùa. |
@@ -41,14 +41,15 @@ Trước khi bước qua cổng vòm Ngoại Vi, hãy nắm chắc bộ phím m�
 
 **Thị Trấn Khởi Nguyên (`town`)** nay gồm **Quảng Trường An Toàn** (tự động hồi máu) thông thẳng sang **Ngoại Vi Rừng Khởi Nguyên** qua vòm đá phía Tây `(68, 78..82)`. Toàn bộ khu vực được bao bọc bởi tường đá để tân thủ luyện tập an toàn trước khi phá Cổng Niêm Phong đầu tiên:
 
-1. **Mở Rương Tân Thủ (`Starter Stash`) tại `(77, 82)`:** Ngay cạnh điểm xuất phát Quảng Trường, nhấn **`[F]`** mở Rương Cá Nhân và bấm **`⚡ LẤY & TRANG BỊ NGAY`** để nhận Vũ Khí Khởi Đầu khớp Class:
+1. **Sân Tập Khởi Nguyên & Rương Tân Thủ `(77, 82)`:** Nhân vật vào **Sân Tập Khởi Nguyên** sẽ được trang bị sẵn Vũ Khí Sơ Khai khớp Class; nếu bỏ qua sân tập, hãy nhấn **`[F]`** mở Rương Cá Nhân tại Quảng Trường và bấm **`⚡ LẤY & TRANG BỊ NGAY`** để nhận Vũ Khí Khởi Đầu:
    - **Prism Knight** *(Vệ Binh Lăng Kính)* → `Kiếm Thép Sơ Khai` (`wpn_starter`)
    - **Chroma Mage** *(Pháp Sư Sắc Độ)* → `Trượng Gỗ Tập Sự` (`wpn_apprentice_staff`)
    - **Bit Rogue** *(Sát Thủ Điểm Ảnh)* → `Song Đao Thép Nguội` (`wpn_rust_daggers`)
    - **Pixel Tinker** *(Kỹ Sư Mạch Sáng)* → `Súng Hạt Sơ Khai` (`wpn_scrap_pistol`)
-2. **Hoàn thành 6 bước Thực Hành Tân Thủ:** Tập `WASD` / `Shift`, `LMB ×3`, `Giữ LMB`, `Space`, `[E]` và `[I]`/`[F]` theo bảng hướng dẫn góc trái để nhận **`+50G` & Dầu Phủ Quang Phổ**.
+   - **Chroma Ranger** *(Xạ Thủ Tinh Linh)* → `Đoản Cung Tân Binh` (`wpn_oak_shortbow`)
+2. **Hoàn thành 6 bước Thực Hành Sân Tập:** Tập `WASD`, `LMB ×3`, `Giữ LMB`, `Space`, `[E]` và `[1]`/`[F]` theo hướng dẫn trực quan để nhận **`+80G` & Dầu Phủ Quang Phổ**.
 3. **Nhận Nhiệm Vụ Hồi I & Ghé Dịch Vụ Quảng Trường:**
-   - **Trưởng Làng Elian `(80, 78)`:** Nhận các nhiệm vụ khởi đầu (*Khởi Đầu Tay Không*, *Tiếng Vọng Từ Bia Đá Cổ*, *Khai Thác Tinh Thể Sống*, *Đôi Mắt Của Thợ Rèn Kael*).
+   - **Trưởng Làng Elian `(80, 78)`:** Nhận các nhiệm vụ khởi đầu (*Thanh Tẩy Đồng Cỏ Xám*, *Tiếng Vọng Từ Bia Đá Cổ*, *Khai Thác Tinh Thể Sống*, *Đôi Mắt Của Thợ Rèn Kael*).
    - **Thợ Rèn Kael `(74, 78)`:** Cường hóa vũ khí lên `+1..+3` (`100%` thành công, không bao giờ vỡ đồ).
    - **Thương Nhân Mira `(86, 78)` & Đài Chuyển Chức `(80, 74)`:** Mua `Ống Máu Sơ Khai` (`[1]`), `Dầu Phủ Quang Phổ` (`[4]`) hoặc đổi Class bất kỳ lúc nào mà vẫn giữ nguyên cấp độ & túi đồ.
    - **Thủ Vệ Thánh Cổng Veyra (`npc_gatekeeper`, `(84, 82)`):** Đứng cạnh **Cổng Thánh Điện Quảng Trường (`town_to_dungeon`)** ở phía Đông — ghi nhớ bạn sẽ quay lại gặp Veyra khi đạt `Lv 10`!

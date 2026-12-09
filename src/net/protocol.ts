@@ -361,6 +361,11 @@ export type NetGamePacket =
       reviverName: string;
     }
   | {
+      type: "revive_denied";
+      reviverId: string;
+      remainingSec: number;
+    }
+  | {
       type: "party_roster";
       players: PlayerNetSnapshot[];
     }
@@ -667,11 +672,22 @@ export interface DungeonNetRunState {
   }[];
 }
 
+export interface PublicCoopRoomSummary {
+  roomCode: string;
+  hostName: string;
+  memberCount: number;
+  maxMembers: number;
+  mapId?: MapId;
+  dungeonName?: string;
+  createdAt: number;
+}
+
 /** Wire envelope for Dedicated WebSocket Room Server (`server/coopServer.ts`). */
 export type WsClientToServerMsg =
-  | { op: "create_room"; roomCode?: string; name: string }
-  | { op: "join_room"; roomCode: string; name: string }
+  | { op: "create_room"; roomCode?: string; name: string; rejoinToken?: string; isPublic?: boolean }
+  | { op: "join_room"; roomCode: string; name: string; rejoinToken?: string }
   | { op: "leave_room" }
+  | { op: "list_rooms" }
   | { op: "relay"; targetId?: string; packet: NetGamePacket }
   | {
       op: "gateway_join";
@@ -779,7 +795,19 @@ export type WsClientToServerMsg =
     };
 
 export type WsServerToClientMsg =
-  | { op: "room_ready"; roomCode: string; clientId: string; isHost: boolean; hostId: string; memberCount: number }
+  | {
+      op: "room_ready";
+      roomCode: string;
+      clientId: string;
+      isHost: boolean;
+      hostId: string;
+      memberCount: number;
+      rejoinToken?: string;
+      resumed?: boolean;
+      isPublic?: boolean;
+      memberIds?: string[];
+    }
+  | { op: "rooms_list"; rooms: PublicCoopRoomSummary[] }
   | { op: "peer_joined"; clientId: string; name: string; memberCount: number }
   | { op: "peer_left"; clientId: string; newHostId: string; memberCount: number }
   | { op: "relay"; fromId: string; packet: NetGamePacket }

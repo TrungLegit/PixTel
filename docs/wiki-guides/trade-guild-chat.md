@@ -42,7 +42,7 @@ Trước khi đưa lên bàn Trade hoặc gửi vào Kho Bang, hãy kiểm tra n
 | **8 Trang Bị Gacha Mùa (`seasonalBannerId`)** | **Không** | Độc quyền từ Đài Rương Gacha Mùa `[K]`. |
 | **4 Chìa Khóa Rương Mùa (`gachaKeyBiome`)** | **Không** | Chìa Mùa Xuân/Đông/Hạ/Nhật Thực gắn liền tiến độ cá nhân. |
 | **Vũ Khí Khởi Đầu nguyên bản (`+0`, chưa khảm)** | **Không** | Tránh lỗi khi đổi Class tại Đài Chuyển Chức. |
-| **Trang bị đang mặc trên 5 ô** | **Không** | Bắt buộc tháo về Túi Đồ `[I]` trước khi giao dịch. |
+| **Trang bị đang mặc trên 4 ô** | **Không** | Bắt buộc tháo về Túi Đồ `[I]` trước khi giao dịch. |
 
 ---
 

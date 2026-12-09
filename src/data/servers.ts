@@ -1,5 +1,11 @@
 import type { ServerInfo } from "../net/authApi";
-import { SUPABASE_FUNCTIONS_API_BASE, isHttpsPublicPage, isLoopbackEndpointUrl } from "../config/api";
+import {
+  SUPABASE_FUNCTIONS_API_BASE,
+  getApiBase,
+  getDedicatedServerApiBase,
+  isHttpsPublicPage,
+  isLoopbackEndpointUrl,
+} from "../config/api";
 
 export const LOCAL_OFFLINE_SERVER_ID = "local_offline";
 export const ONLINE_SERVER_ID = "online_primary";
@@ -19,7 +25,13 @@ const rawEnv =
     : undefined;
 
 export function getConfiguredOnlineServerUrl(): string {
-  const url = (rawEnv?.VITE_SERVER_URL ?? "").trim().replace(/\/+$/, "");
+  const explicitServer = (rawEnv?.VITE_SERVER_URL ?? "").trim().replace(/\/+$/, "");
+  const dedicatedApi = getDedicatedServerApiBase();
+  const dynamicApi = (() => {
+    const api = getApiBase();
+    return api && api !== SUPABASE_FUNCTIONS_API_BASE ? api : "";
+  })();
+  const url = explicitServer || dedicatedApi || dynamicApi;
   if (url && isHttpsPublicPage() && isLoopbackEndpointUrl(url)) {
     return "";
   }
@@ -39,7 +51,6 @@ export function getDefaultServers(
 
   if (onlineUrl) {
     return [
-      localServer,
       {
         id: ONLINE_SERVER_ID,
         name: "Aethel-16 Realm (Online)",
@@ -48,6 +59,7 @@ export function getDefaultServers(
         url: onlineUrl,
         status: "available",
       },
+      localServer,
     ];
   }
 
@@ -76,6 +88,12 @@ export async function fetchAvailableServers(
 ): Promise<ServerInfo[]> {
   const cleanSupabaseBase = supabaseApiBase.trim().replace(/\/+$/, "");
   const defaults = getDefaultServers(onlineUrl, cleanSupabaseBase);
+  const localServer = defaults.find((s) => s.kind === "local") ?? {
+    id: LOCAL_OFFLINE_SERVER_ID,
+    name: DEFAULT_LOCAL_SERVER_NAME,
+    kind: "local" as const,
+    status: "available" as const,
+  };
 
   if (onlineUrl) {
     try {
@@ -102,7 +120,7 @@ export async function fetchAvailableServers(
           ...(typeof s.onlinePlayers === "number" ? { onlinePlayers: s.onlinePlayers } : {}),
           ...(typeof s.capacity === "number" ? { capacity: s.capacity } : {}),
         }));
-      return [defaults[0], ...remoteServers];
+      return [...remoteServers, localServer];
     } catch {
       return defaults.map((s) =>
         s.kind === "online" ? { ...s, status: "offline" as const } : s
@@ -111,13 +129,6 @@ export async function fetchAvailableServers(
   }
 
   if (!cleanSupabaseBase) return defaults;
-
-  const localServer = defaults.find((s) => s.kind === "local") ?? {
-    id: LOCAL_OFFLINE_SERVER_ID,
-    name: DEFAULT_LOCAL_SERVER_NAME,
-    kind: "local" as const,
-    status: "available" as const,
-  };
 
   try {
     const res = await fetchFn(`${cleanSupabaseBase}/api/v1/servers`, {

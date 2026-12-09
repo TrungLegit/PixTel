@@ -1,4 +1,4 @@
-import { API_BASE } from "../config/api";
+import { getApiBase } from "../config/api";
 import type {
   AttendanceClaimKind,
   AttendanceDayStatusKind,
@@ -113,13 +113,17 @@ export class AttendanceClient {
   private account: AccessTokenProvider | null;
   private onSaveSync: ((sync: AttendanceSaveSyncPayload) => void) | null;
   private readonly fetchImpl: typeof fetch;
-  private readonly apiBase: string;
+  private readonly explicitApiBase: string | null;
 
   constructor(options: AttendanceClientOptions = {}) {
     this.account = options.account ?? null;
     this.onSaveSync = options.onSaveSync ?? null;
     this.fetchImpl = options.fetchImpl ?? ((...args) => globalThis.fetch(...args));
-    this.apiBase = (options.apiBase ?? API_BASE).replace(/\/+$/, "");
+    this.explicitApiBase = options.apiBase !== undefined ? options.apiBase.replace(/\/+$/, "") : null;
+  }
+
+  private resolveApiBase(): string {
+    return this.explicitApiBase !== null ? this.explicitApiBase : getApiBase().replace(/\/+$/, "");
   }
 
   get hasAccount(): boolean {
@@ -216,7 +220,7 @@ export class AttendanceClient {
     options: { method?: string; body?: string; idempotencyKey?: string } = {}
   ): Promise<T> {
     const baseHref = typeof window !== "undefined" ? window.location.href : "http://127.0.0.1";
-    const url = new URL(`${this.apiBase}${path}`, baseHref);
+    const url = new URL(`${this.resolveApiBase()}${path}`, baseHref);
     const headers = new Headers({ Authorization: `Bearer ${token}` });
     if (options.body) headers.set("Content-Type", "application/json");
     if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);

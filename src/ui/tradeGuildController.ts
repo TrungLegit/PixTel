@@ -1,3 +1,4 @@
+import { hasBackendApi } from "../config/api";
 import { hasGuildPermission } from "../data/guildConfig";
 import { isItemTradable, type TradeSessionSnapshot } from "../systems/tradeRules";
 import { uiRarityFx } from "../vfx/uiRarityFx";
@@ -228,6 +229,10 @@ export class GuildModalController {
         onSearchGuilds: (query) => {
           this.searchQuery = query;
           void this.runAction(async () => {
+            if (!hasBackendApi()) {
+              this.cachedSearch = [];
+              return;
+            }
             const list = await this.game.guildClient.searchGuilds({ query, limit: 25 });
             this.cachedSearch = list.map((g) => ({
               id: g.id,
@@ -355,6 +360,10 @@ export class GuildModalController {
         },
         onRefreshRankings: () => {
           void this.runAction(async () => {
+            if (!hasBackendApi()) {
+              this.cachedRankings = [];
+              return;
+            }
             const ranks = await this.game.guildClient.getRankings(25);
             this.cachedRankings = ranks.map((r) => ({
               rank: r.rank,
@@ -418,6 +427,15 @@ export class GuildModalController {
 
   async reloadGuildData(): Promise<void> {
     const isGuest = this.game.saveSys.isGuestMode || !this.game.guildClient.hasAccount;
+    if (!hasBackendApi()) {
+      this.cachedRankings = [];
+      this.cachedSearch = [];
+      if (isGuest) {
+        this.cachedGuild = null;
+      }
+      this.refresh();
+      return;
+    }
     try {
       const ranksPromise = this.game.guildClient.getRankings(25).catch(() => []);
       if (isGuest) {

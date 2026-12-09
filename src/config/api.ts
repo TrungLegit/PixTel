@@ -7,24 +7,152 @@ export function normalizeApiBase(raw: string | undefined | null): string {
   return trimmed.replace(/\/api$/i, "");
 }
 
-function readRuntimeApiOverride(): string {
+function getLocationContext(opts?: {
+  pageProtocol?: string;
+  pageHostname?: string;
+  pageOrigin?: string;
+  search?: string;
+}): { pageProtocol: string; pageHostname: string; pageOrigin: string; search: string } {
+  const winLoc = typeof window !== "undefined" ? window.location : undefined;
+  const pageProtocol = opts?.pageProtocol ?? (winLoc?.protocol || "http:");
+  const pageHostname = opts?.pageHostname ?? (winLoc?.hostname || "127.0.0.1");
+  const fallbackOrigin = pageHostname ? `${pageProtocol}//${pageHostname}` : "http://127.0.0.1";
+  const pageOrigin =
+    opts?.pageOrigin ??
+    (winLoc?.origin && winLoc.origin !== "null" ? winLoc.origin : fallbackOrigin);
+  const search = opts?.search ?? (winLoc?.search || "");
+  return { pageProtocol, pageHostname, pageOrigin, search };
+}
+
+export function validateApiOverrideUrl(
+  rawUrl: string | undefined | null,
+  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string }
+): string {
+  const clean = (rawUrl ?? "").trim();
+  if (!clean || /[\u0000-\u001f\u007f]/.test(clean) || clean.startsWith("//")) return "";
+  const ctx = getLocationContext(opts);
+  let parsed: URL;
   try {
-    if (typeof localStorage === "undefined") return "";
-    return normalizeApiBase(localStorage.getItem(API_URL_OVERRIDE_KEY));
+    parsed = clean.startsWith("/") ? new URL(clean, ctx.pageOrigin) : new URL(clean);
+  } catch {
+    return "";
+  }
+  if (parsed.username || parsed.password) return "";
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
+
+  const httpsPublic = isHttpsPublicPage(ctx);
+  if (parsed.protocol === "http:") {
+    if (httpsPublic) return "";
+    const sameOrigin = Boolean(ctx.pageOrigin) && parsed.origin === ctx.pageOrigin;
+    if (!isLoopbackHost(parsed.hostname) && !sameOrigin) return "";
+  }
+
+  const pathPart = parsed.pathname === "/" ? "" : parsed.pathname;
+  return normalizeApiBase(`${parsed.origin}${pathPart}`);
+}
+
+export function validateWsOverrideUrl(
+  rawUrl: string | undefined | null,
+  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string }
+): string {
+  const clean = (rawUrl ?? "").trim();
+  if (!clean || /[\u0000-\u001f\u007f]/.test(clean) || clean.startsWith("//")) return "";
+  const ctx = getLocationContext(opts);
+  let parsed: URL;
+  try {
+    if (clean.startsWith("/")) {
+      const wsBaseOrigin = ctx.pageOrigin.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:");
+      parsed = new URL(clean, wsBaseOrigin);
+    } else {
+      parsed = new URL(clean);
+    }
+  } catch {
+    return "";
+  }
+  if (parsed.username || parsed.password) return "";
+  if (parsed.protocol !== "wss:" && parsed.protocol !== "ws:") return "";
+
+  const httpsPublic = isHttpsPublicPage(ctx);
+  if (httpsPublic) {
+    if (parsed.protocol !== "wss:" || isLoopbackHost(parsed.hostname)) return "";
+  } else if (parsed.protocol === "ws:") {
+    const sameHost =
+      Boolean(ctx.pageHostname) &&
+      parsed.hostname.toLowerCase() === ctx.pageHostname.toLowerCase();
+    if (!isLoopbackHost(parsed.hostname) && !sameHost) return "";
+  }
+
+  const cleanPath = parsed.pathname.replace(/\/+$/, "");
+  return `${parsed.origin}${cleanPath}`;
+}
+
+export function getQueryApiOverride(
+  search?: string,
+  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string }
+): string {
+  const rawSearch = search ?? getLocationContext(opts).search;
+  if (!rawSearch) return "";
+  try {
+    const params = new URLSearchParams(rawSearch);
+    return validateApiOverrideUrl(params.get("api"), opts);
   } catch {
     return "";
   }
 }
 
+export function getQueryWsOverride(
+  search?: string,
+  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string }
+): string {
+  const rawSearch = search ?? getLocationContext(opts).search;
+  if (!rawSearch) return "";
+  try {
+    const params = new URLSearchParams(rawSearch);
+    return validateWsOverrideUrl(params.get("ws"), opts);
+  } catch {
+    return "";
+  }
+}
+
+let memoryRuntimeApiOverride = "";
+
+function readStoredApiOverride(): string {
+  try {
+    if (typeof localStorage !== "undefined") {
+      const normalized = normalizeApiBase(localStorage.getItem(API_URL_OVERRIDE_KEY));
+      if (!normalized) return "";
+      if (isHttpsPublicPage() && (isLoopbackEndpointUrl(normalized) || /^http:/i.test(normalized))) {
+        return "";
+      }
+      return normalized;
+    }
+  } catch {
+    // Fall back to in-memory override below
+  }
+  if (!memoryRuntimeApiOverride) return "";
+  if (
+    isHttpsPublicPage() &&
+    (isLoopbackEndpointUrl(memoryRuntimeApiOverride) || /^http:/i.test(memoryRuntimeApiOverride))
+  ) {
+    return "";
+  }
+  return memoryRuntimeApiOverride;
+}
+
+function readRuntimeApiOverride(): string {
+  return getQueryApiOverride() || readStoredApiOverride();
+}
+
 export function setRuntimeApiOverride(rawUrl: string): string {
   const normalized = normalizeApiBase(rawUrl);
+  memoryRuntimeApiOverride = normalized;
   try {
     if (typeof localStorage !== "undefined") {
       if (normalized) localStorage.setItem(API_URL_OVERRIDE_KEY, normalized);
       else localStorage.removeItem(API_URL_OVERRIDE_KEY);
     }
   } catch {
-    // Ignore storage errors
+    // Ignore storage errors; memoryRuntimeApiOverride keeps fallback active
   }
   return normalized;
 }
@@ -69,10 +197,10 @@ export function isHttpsPublicPage(opts?: { pageProtocol?: string; pageHostname?:
 export function getApiBase(): string {
   const override = readRuntimeApiOverride();
   if (override) return override;
-  if (isHttpsPublicPage() && isLoopbackEndpointUrl(EXPLICIT_API_BASE) && SUPABASE_FUNCTIONS_API_BASE) {
-    return SUPABASE_FUNCTIONS_API_BASE;
+  if (isHttpsPublicPage() && (isLoopbackEndpointUrl(EXPLICIT_API_BASE) || /^http:/i.test(EXPLICIT_API_BASE))) {
+    return SUPABASE_FUNCTIONS_API_BASE || "";
   }
-  return API_BASE;
+  return EXPLICIT_API_BASE || SUPABASE_FUNCTIONS_API_BASE;
 }
 
 export function hasBackendApi(): boolean {
@@ -82,8 +210,13 @@ export function hasBackendApi(): boolean {
 
 export function getDedicatedServerApiBase(): string {
   const override = readRuntimeApiOverride();
-  if (override) return override;
-  if (isHttpsPublicPage() && isLoopbackEndpointUrl(EXPLICIT_API_BASE)) {
+  if (override) {
+    if (SUPABASE_FUNCTIONS_API_BASE && override === SUPABASE_FUNCTIONS_API_BASE) {
+      return "";
+    }
+    return override;
+  }
+  if (isHttpsPublicPage() && (isLoopbackEndpointUrl(EXPLICIT_API_BASE) || /^http:/i.test(EXPLICIT_API_BASE))) {
     return "";
   }
   return EXPLICIT_API_BASE;
@@ -95,6 +228,8 @@ export function hasDedicatedServerApi(): boolean {
 }
 
 export function getWsBase(): string {
+  const queryWs = getQueryWsOverride();
+  if (queryWs) return queryWs;
   const override = readRuntimeApiOverride();
   if (override) {
     return override.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:");
@@ -110,6 +245,10 @@ export function getWsBase(): string {
   return "ws://127.0.0.1:8787";
 }
 
+export function getCoopWsUrl(): string {
+  return getQueryWsOverride() || getWsBase();
+}
+
 export const WS_BASE = getWsBase();
 
 export function isGatewayWsConfigured(opts?: {
@@ -118,7 +257,11 @@ export function isGatewayWsConfigured(opts?: {
   pageProtocol?: string;
   pageHostname?: string;
 }): boolean {
-  if (opts?.explicitWsUrl === undefined && opts?.explicitApiUrl === undefined && readRuntimeApiOverride()) {
+  if (
+    opts?.explicitWsUrl === undefined &&
+    opts?.explicitApiUrl === undefined &&
+    (Boolean(getQueryWsOverride()) || Boolean(readRuntimeApiOverride()))
+  ) {
     return true;
   }
   const httpsPublic = isHttpsPublicPage(opts);

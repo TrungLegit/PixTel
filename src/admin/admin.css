@@ -730,12 +730,37 @@ tbody tr:hover {
   }
 }
 
-@media (pointer: coarse) {
+@media (max-width: 960px), (max-height: 540px), (pointer: coarse) {
+  input,
+  select,
+  textarea,
+  .input,
+  .select,
+  .textarea {
+    font-size: 16px !important;
+  }
+}
+
+@media (max-width: 960px), (pointer: coarse) {
   .btn,
   .btn.sm,
   .nav-btn,
+  .pass-eye-btn,
+  .link-btn,
+  #btn-adm-toggle-pass,
+  #btn-admin-forgot,
   #btn-close-drawer {
     min-height: 44px;
     min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+  }
+  .input-pass-wrap .input {
+    padding-right: 48px;
+  }
+  .pass-eye-btn {
+    right: 2px;
   }
 }

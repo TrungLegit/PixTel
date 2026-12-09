@@ -19,7 +19,7 @@ export const GACHA_KEY_ITEMS: Record<string, ItemDef> = {
     accentColor: "#ff99dd",
     biomeTheme: "meadow",
     gachaKeyBiome: "meadow",
-    desc: "Chìa khóa mở Rương Gacha Mùa Xuân Thảo Nguyên [G]. Rơi tỉ lệ thấp từ quái Đồng Cỏ Xám hoặc chế tạo tại Lò Rèn.",
+    desc: "Chìa khóa mở Rương Gacha Mùa Xuân Thảo Nguyên [K]. Rơi tỉ lệ thấp từ quái Đồng Cỏ Xám hoặc chế tạo tại Lò Rèn.",
     sellPrice: 45,
   },
   key_season_winter: {
@@ -35,7 +35,7 @@ export const GACHA_KEY_ITEMS: Record<string, ItemDef> = {
     accentColor: "#ffffff",
     biomeTheme: "quartz",
     gachaKeyBiome: "quartz",
-    desc: "Chìa khóa mở Rương Gacha Mùa Đông Pha Lê [G]. Rơi tỉ lệ thấp từ quái Rừng Thạch Anh hoặc chế tạo tại Lò Rèn.",
+    desc: "Chìa khóa mở Rương Gacha Mùa Đông Pha Lê [K]. Rơi tỉ lệ thấp từ quái Rừng Thạch Anh hoặc chế tạo tại Lò Rèn.",
     sellPrice: 75,
   },
   key_season_summer: {
@@ -51,7 +51,7 @@ export const GACHA_KEY_ITEMS: Record<string, ItemDef> = {
     accentColor: "#ffee66",
     biomeTheme: "amber",
     gachaKeyBiome: "amber",
-    desc: "Chìa khóa mở Rương Gacha Mùa Hạ Nham Thạch [G]. Rơi tỉ lệ thấp từ quái Hầm Mỏ Hổ Phách hoặc chế tạo tại Lò Rèn.",
+    desc: "Chìa khóa mở Rương Gacha Mùa Hạ Nham Thạch [K]. Rơi tỉ lệ thấp từ quái Hầm Mỏ Hổ Phách hoặc chế tạo tại Lò Rèn.",
     sellPrice: 120,
   },
   key_season_eclipse: {
@@ -67,7 +67,7 @@ export const GACHA_KEY_ITEMS: Record<string, ItemDef> = {
     accentColor: "#ffee66",
     biomeTheme: "ruins",
     gachaKeyBiome: "ruins",
-    desc: "Chìa khóa mở Rương Gacha Mùa Nhật Thực Hư Vô [G]. Rơi tỉ lệ thấp từ quái Phế Tích Vô Sắc hoặc chế tạo tại Lò Rèn.",
+    desc: "Chìa khóa mở Rương Gacha Mùa Nhật Thực Hư Vô [K]. Rơi tỉ lệ thấp từ quái Phế Tích Vô Sắc hoặc chế tạo tại Lò Rèn.",
     sellPrice: 185,
   },
 };
@@ -477,7 +477,7 @@ export const GACHA_KEY_RECIPES: RecipeDef[] = [
       { defId: "mat_glitch_core", qty: 3 },
       { defId: "mat_prism_shard", qty: 2 },
     ],
-    desc: "Đúc Chìa Rương Mùa Xuân để quay Rương Gacha Thảo Nguyên [G].",
+    desc: "Đúc Chìa Rương Mùa Xuân để quay Rương Gacha Thảo Nguyên [K].",
   },
   {
     id: "rec_key_winter",
@@ -488,7 +488,7 @@ export const GACHA_KEY_RECIPES: RecipeDef[] = [
       { defId: "mat_glitch_core", qty: 4 },
       { defId: "mat_prism_shard", qty: 3 },
     ],
-    desc: "Đúc Chìa Rương Mùa Đông để quay Rương Gacha Pha Lê [G].",
+    desc: "Đúc Chìa Rương Mùa Đông để quay Rương Gacha Pha Lê [K].",
   },
   {
     id: "rec_key_summer",
@@ -499,7 +499,7 @@ export const GACHA_KEY_RECIPES: RecipeDef[] = [
       { defId: "mat_iron_ore", qty: 5 },
       { defId: "mat_prism_shard", qty: 4 },
     ],
-    desc: "Đúc Chìa Rương Mùa Hạ để quay Rương Gacha Nham Thạch [G].",
+    desc: "Đúc Chìa Rương Mùa Hạ để quay Rương Gacha Nham Thạch [K].",
   },
   {
     id: "rec_key_eclipse",
@@ -510,7 +510,7 @@ export const GACHA_KEY_RECIPES: RecipeDef[] = [
       { defId: "mat_amber_gem", qty: 4 },
       { defId: "mat_prism_shard", qty: 6 },
     ],
-    desc: "Đúc Chìa Rương Nhật Thực để quay Rương Gacha Hư Vô [G].",
+    desc: "Đúc Chìa Rương Nhật Thực để quay Rương Gacha Hư Vô [K].",
   },
 ];
 

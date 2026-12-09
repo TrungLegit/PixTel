@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-09",
-  "latestVersion": "PIXTEL v4.5.4",
-  "totalEntries": 140,
+  "latestVersion": "PIXTEL v4.5.5",
+  "totalEntries": 141,
   "versions": [
     {
       "versionGroup": "v4.5",
-      "count": 6,
+      "count": 7,
       "latestDate": "2026-12-09"
     },
     {
@@ -122,6 +122,123 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-09-pixtel-v4-5-5-dot-sua-loi-nang-cap-tu-playte",
+      "rawTimestamp": "2026-12-09 17:38",
+      "date": "2026-12-09",
+      "time": "17:38",
+      "timezone": "UTC+7",
+      "author": "Antigravity Team (Yaros & Swarm)",
+      "title": "PIXTEL v4.5.5: Đợt Sửa Lỗi & Nâng Cấp Từ Playtest Thực Tế (PC · Mobile · Live 2-Device Co-op)",
+      "commitOrBranch": "`main` (xây dựng trên nền `c8472c6` `PIXTEL v4.5.4`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.5.5` — Player Feedback Wave (Co-op `rejoinToken` + Phòng Công Khai + Cộng Hưởng Tổ Đội, Dojo & Class Altar Fix, Dynamic `?api=`/`?ws=`, Zero-Overlap PC/Mobile HUD & `>=44×44px` Touch Compliance)",
+      "version": "PIXTEL v4.5.5",
+      "versionGroup": "v4.5",
+      "highlights": [
+        "**1. Cô Lập Sân Tập Dojo, Đài Đổi Class 5 Hệ, Chặn Phím Tắt Trình Duyệt & Tiếp Nối Quest (`src/game.ts`, `src/data/{quests,notices,gacha}.ts`, `src/ui/{DialogueModal,ForgeModal,ItemReviewTooltip,HeroProfileModal,TutorialModal}.ts`, `src/wiki/{wikiApp,wikiRouter,guidesData}.ts`, `docs/wiki-guides/*.md`):**",
+        "Ngăn `nearestInteractable`, `getQuestGuideTarget()`, active Waypoints, Town portals, `class_altar`, `!this.world.mapId` props (`stash_chest`, `gacha_altar`, `notice_board`, `WAYPOINTS`, `LORE_TABLETS`, `TRIAL_SHRINES`) và `mapNpcs` hiển thị hay tương tác bên trong `inTutorialDojo`; Việt hóa 4 biển hiệu Thị Trấn/Thử Thách (`ĐÀI ĐỔI CLASS [F]`, `RƯƠNG TÂN THỦ [F]`, `ĐÀI GACHA [F]`, `BẢNG THÔNG BÁO [F]`, `THỬ THÁCH [F]`) mà vẫn bảo toàn 100% CRLF (`0` dòng LF-only) và `0` `Math.hypot(`.",
+        "Cập nhật `switchClassInTown()` chế độ hậu FTUE tự tìm vũ khí hợp Class hoặc trích xuất/chế tạo `STARTER_WEAPON_BY_CLASS[classId]` qua `createItemInstance(...)` để chuyển qua lại cả 5 Class không bao giờ bị `TAY KHÔNG` hoặc khóa `[E]`.",
+        "Bổ sung chặn `SELECT`, `isContentEditable` và `e.ctrlKey || e.metaKey || e.altKey` trong `_bindInputs()` để `Ctrl+G/C/L/P/R` không mở nhầm modal/hành động trong game.",
+        "Cập nhật nhánh hậu Dojo cho `q_intro_slime` trong `DialogueModal.ts` (khi `tutorialCompleted && ownsStarterWeapon` hiển thị/trao `2× Mảnh Lăng Kính + +30G` thay vì trùng vũ khí T1), hiển thị trọn vẹn các ô quà (`flex-wrap: wrap`), hiện nút trung tính `✕ ĐÓNG` khi xem quest đang làm/chờ trả, tăng chiều cao `#prf-sandbox-cv` (`360×128`) trong `HeroProfileModal.ts` tránh cắt chân nhân vật, và đồng bộ copy (`5 Class`, `27 Quái/Boss`, `10 bản đồ`, `54 Kỹ Năng [E]`, `Gacha [K]`, `+80G` Dojo, `4 Ô Trang Bị`, Forge Pity `+20%/+25%`) ở cả UI và 4 tài liệu `docs/wiki-guides/*.md`.",
+        "**2. Co-op `rejoinToken` (`25s` Grace), Phòng Công Khai `[P]`, Cộng Hưởng Tổ Đội & Endpoint Động (`server/coopServer.ts`, `src/net/{protocol,coopClient,guildClient,tradeClient,attendanceClient,eventClient,giftCodeClient,lootClient}.ts`, `src/config/api.ts`, `src/data/servers.ts`, `src/systems/combat.ts`, `src/ui/{CoopModal,ChatPanel,tradeGuildController}.ts`):**",
+        "Triển khai `rejoinToken` + hàng đợi ghế `ReservedCoopSeat` (`COOP_REJOIN_GRACE_MS = 25_000`) trên `coopServer.ts` và theo dõi `onRoomSwitched` / `knownWsMemberIds` trên `CoopClient` — Host hoặc Guest rớt mạng WS tự kết nối lại giữ nguyên phòng, `clientId`, `friendIds` và quyền Host (kể cả half-open TCP takeover), tuyệt đối không tách phòng split-brain hay kẹt ghost peer; thêm fast-fail sau `3` lần thử khi handshake ban đầu bị từ chối.",
+        "Bổ sung checkbox **Phòng Công Khai** (`#chk-coop-public`), giao thức `list_rooms` / `rooms_list`, và danh sách **⚡ Vào nhanh** trong `CoopModal.ts`; khử cảnh báo giả `\"Lỗi Mic (none)\"` qua `formatMicErrorVi(\"none\") === \"\"` và chặn nút giao dịch `🤝` cạnh tin nhắn của chính mình trong Party Chat qua `shouldShowChatTradeButton`.",
+        "Hạ hồi chiêu cứu đồng đội xuống **`25s`**, thêm gói `revive_denied`, `getReviveCooldownRemaining()` và hiển thị `⏳ Hồi cứu (Xs)` trên `#interact-prompt` / nút Touch (đồng thời ẩn gợi ý `[F] Nhặt quà` khi có đồng đội gục cạnh bên); thêm **Cộng Hưởng Tổ Đội (`✦ CỘNG HƯỞNG TỔ ĐỘI`)** trong `CombatSystem` (`+8%` elemental burst dmg & `+5%` `[Q]` Overdrive trên ICD `4s` khi đồng đội đánh nối tiếp trong `2.5s` hoặc kích phản ứng chéo).",
+        "Hỗ trợ đầy đủ `?api=` / `?ws=` động có kiểm tra mixed-content/loopback (`src/config/api.ts`), chuyển 6 net client sang `getApiBase()` động, ưu tiên `getDedicatedServerApiBase()` trong `src/data/servers.ts`, mở loopback `127.0.0.1`/`localhost` trong default CORS của `coopServer.ts` (giữ nguyên whitelist nghiêm ngặt khi đặt `ALLOWED_ORIGINS`), và ngắn mạch `GuildModalController` khi `!hasBackendApi()` để xóa sạch `HTTP 500` ở chế độ tĩnh/offline.",
+        "**3. Sửa Lỗi Bố Cục PC/Mobile `0px²` Chồng Chéo, `>=44×44px` Touch & `/admin.html` (`index.html`, `style.css`, `src/ui/{hudPreGameRedesign,modalsRedesign,pixelUiKit}.css`, `src/ui/{HUD,MobileTouchUI,ClassSelect,HomeScreen}.ts`, `src/admin/admin.css`, `tests/forgeLayoutTests.ts`):**",
+        "**PC (`1280×720` / `1920×1080`):** Căn lại `#create-class-rail` hiển thị trọn vẹn **5/5 Class** (`Chroma Ranger` hiện rõ) & ẩn mũi tên thừa khi không tràn; tách `.ob-cls-two-col` khỏi `#create-name-bar` (`0px²` chồng lấn); bỏ style cũ của `modalsRedesign.css` đè `#inv-quest-catbar` lên `#btn-inv-filters-toggle` và lệch silhouette Paper-Doll, cho phép `.inv-bag-scroll` thu gọn khi mở bộ lọc; căn giữa `#hud-boss-hp`, tách khoảng trắng `#hud-boss-name`, đẩy `.toast-stack.boss-up` (`116px`), nâng `#interact-prompt` (`136px`), khóa `#game-chat` không đè `.hud-bottom-bar`, bọc `#hud-session-badge`, hiện gọn `#hud-gold` trên Hero Plate thu gọn + định dạng `TAG · X/Y`, và cho `#btn-home-next-class` (`?onboarding=0`) tự kết nối server trước khi vào `ClassSelect`.",
+        "**Mobile (`844×390`, `667×375`, `390×844`) & `/admin.html`:** Gỡ rule ẩn `.hud-bottom-bar` ở landscape (`style.css:3757`), tách `#hud-tutorial-banner` ra khỏi `.hud-left-stack` và căn dưới thanh trên (`124px` landscape / `138px` portrait, `0px²` đè `.hud-top-right`), thu gọn Portrait `#touch-joy-zone`/`#touch-action-zone` và sửa `#touch-left-pills button { position: relative; }` để `[data-touch-target]::after` của `#touch-btn-reload` không che `#touch-btn-autoaim`, nâng `☰` drawer lên `z-index: 48` (`top: 54px`, `44×44px`, cuộn 3 cột trong khung màn hình), sửa `#hud-party-box.is-party-collapsed` giữ 1 dòng không cắt nút thu gọn, bật `body.has-boss-bar` ẩn `#hud-objective-guide` khi có Boss Bar + căn `.toast-stack.boss-up` (`130px` landscape / `246px` portrait), chuyển Inventory Portrait `<=420px` sang lưới 5 cột + wrap footer + `>=44×44px` tabs/nút xoay, wrap Mira Shop Portrait (`0px` tràn ngang), và nâng input `/admin.html` di động lên `16px` + nút `>=44×44px`.",
+        "**4. Bộ Kiểm Thử Tự Động Suite 60 & Tái Playtest Playwright Đa Thiết Bị (`tests/playerFeedbackWaveTests.ts`, `tests/featureTests.ts`, `tests/forgeLayoutTests.ts`):**",
+        "Bổ sung **Suite 60 (`tests/playerFeedbackWaveTests.ts`)** kiểm tra toàn diện Dojo isolation, Class Altar 5 hệ, Hotkey `Ctrl/Select` guard, Co-op `rejoinToken`/Public room/`revive_denied`/25s CD/Team Resonance, `?api=`/`?ws=`, Guild offline guard, `q_intro_slime` hậu Dojo, CSS `0px` overlap & `>=44×44px` + `position: relative` containment, CRLF & zero `Math.hypot`/`backdrop-filter`/emoji guards."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Cô Lập Sân Tập Dojo, Đài Đổi Class 5 Hệ, Chặn Phím Tắt Trình Duyệt & Tiếp Nối Quest (`src/game.ts`, `src/data/{quests,notices,gacha}.ts`, `src/ui/{DialogueModal,ForgeModal,ItemReviewTooltip,HeroProfileModal,TutorialModal}.ts`, `src/wiki/{wikiApp,wikiRouter,guidesData}.ts`, `docs/wiki-guides/*.md`):**",
+          "depth": 0
+        },
+        {
+          "text": "Ngăn `nearestInteractable`, `getQuestGuideTarget()`, active Waypoints, Town portals, `class_altar`, `!this.world.mapId` props (`stash_chest`, `gacha_altar`, `notice_board`, `WAYPOINTS`, `LORE_TABLETS`, `TRIAL_SHRINES`) và `mapNpcs` hiển thị hay tương tác bên trong `inTutorialDojo`; Việt hóa 4 biển hiệu Thị Trấn/Thử Thách (`ĐÀI ĐỔI CLASS [F]`, `RƯƠNG TÂN THỦ [F]`, `ĐÀI GACHA [F]`, `BẢNG THÔNG BÁO [F]`, `THỬ THÁCH [F]`) mà vẫn bảo toàn 100% CRLF (`0` dòng LF-only) và `0` `Math.hypot(`.",
+          "depth": 1
+        },
+        {
+          "text": "Cập nhật `switchClassInTown()` chế độ hậu FTUE tự tìm vũ khí hợp Class hoặc trích xuất/chế tạo `STARTER_WEAPON_BY_CLASS[classId]` qua `createItemInstance(...)` để chuyển qua lại cả 5 Class không bao giờ bị `TAY KHÔNG` hoặc khóa `[E]`.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung chặn `SELECT`, `isContentEditable` và `e.ctrlKey || e.metaKey || e.altKey` trong `_bindInputs()` để `Ctrl+G/C/L/P/R` không mở nhầm modal/hành động trong game.",
+          "depth": 1
+        },
+        {
+          "text": "Cập nhật nhánh hậu Dojo cho `q_intro_slime` trong `DialogueModal.ts` (khi `tutorialCompleted && ownsStarterWeapon` hiển thị/trao `2× Mảnh Lăng Kính + +30G` thay vì trùng vũ khí T1), hiển thị trọn vẹn các ô quà (`flex-wrap: wrap`), hiện nút trung tính `✕ ĐÓNG` khi xem quest đang làm/chờ trả, tăng chiều cao `#prf-sandbox-cv` (`360×128`) trong `HeroProfileModal.ts` tránh cắt chân nhân vật, và đồng bộ copy (`5 Class`, `27 Quái/Boss`, `10 bản đồ`, `54 Kỹ Năng [E]`, `Gacha [K]`, `+80G` Dojo, `4 Ô Trang Bị`, Forge Pity `+20%/+25%`) ở cả UI và 4 tài liệu `docs/wiki-guides/*.md`.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Co-op `rejoinToken` (`25s` Grace), Phòng Công Khai `[P]`, Cộng Hưởng Tổ Đội & Endpoint Động (`server/coopServer.ts`, `src/net/{protocol,coopClient,guildClient,tradeClient,attendanceClient,eventClient,giftCodeClient,lootClient}.ts`, `src/config/api.ts`, `src/data/servers.ts`, `src/systems/combat.ts`, `src/ui/{CoopModal,ChatPanel,tradeGuildController}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Triển khai `rejoinToken` + hàng đợi ghế `ReservedCoopSeat` (`COOP_REJOIN_GRACE_MS = 25_000`) trên `coopServer.ts` và theo dõi `onRoomSwitched` / `knownWsMemberIds` trên `CoopClient` — Host hoặc Guest rớt mạng WS tự kết nối lại giữ nguyên phòng, `clientId`, `friendIds` và quyền Host (kể cả half-open TCP takeover), tuyệt đối không tách phòng split-brain hay kẹt ghost peer; thêm fast-fail sau `3` lần thử khi handshake ban đầu bị từ chối.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung checkbox **Phòng Công Khai** (`#chk-coop-public`), giao thức `list_rooms` / `rooms_list`, và danh sách **⚡ Vào nhanh** trong `CoopModal.ts`; khử cảnh báo giả `\"Lỗi Mic (none)\"` qua `formatMicErrorVi(\"none\") === \"\"` và chặn nút giao dịch `🤝` cạnh tin nhắn của chính mình trong Party Chat qua `shouldShowChatTradeButton`.",
+          "depth": 1
+        },
+        {
+          "text": "Hạ hồi chiêu cứu đồng đội xuống **`25s`**, thêm gói `revive_denied`, `getReviveCooldownRemaining()` và hiển thị `⏳ Hồi cứu (Xs)` trên `#interact-prompt` / nút Touch (đồng thời ẩn gợi ý `[F] Nhặt quà` khi có đồng đội gục cạnh bên); thêm **Cộng Hưởng Tổ Đội (`✦ CỘNG HƯỞNG TỔ ĐỘI`)** trong `CombatSystem` (`+8%` elemental burst dmg & `+5%` `[Q]` Overdrive trên ICD `4s` khi đồng đội đánh nối tiếp trong `2.5s` hoặc kích phản ứng chéo).",
+          "depth": 1
+        },
+        {
+          "text": "Hỗ trợ đầy đủ `?api=` / `?ws=` động có kiểm tra mixed-content/loopback (`src/config/api.ts`), chuyển 6 net client sang `getApiBase()` động, ưu tiên `getDedicatedServerApiBase()` trong `src/data/servers.ts`, mở loopback `127.0.0.1`/`localhost` trong default CORS của `coopServer.ts` (giữ nguyên whitelist nghiêm ngặt khi đặt `ALLOWED_ORIGINS`), và ngắn mạch `GuildModalController` khi `!hasBackendApi()` để xóa sạch `HTTP 500` ở chế độ tĩnh/offline.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Sửa Lỗi Bố Cục PC/Mobile `0px²` Chồng Chéo, `>=44×44px` Touch & `/admin.html` (`index.html`, `style.css`, `src/ui/{hudPreGameRedesign,modalsRedesign,pixelUiKit}.css`, `src/ui/{HUD,MobileTouchUI,ClassSelect,HomeScreen}.ts`, `src/admin/admin.css`, `tests/forgeLayoutTests.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**PC (`1280×720` / `1920×1080`):** Căn lại `#create-class-rail` hiển thị trọn vẹn **5/5 Class** (`Chroma Ranger` hiện rõ) & ẩn mũi tên thừa khi không tràn; tách `.ob-cls-two-col` khỏi `#create-name-bar` (`0px²` chồng lấn); bỏ style cũ của `modalsRedesign.css` đè `#inv-quest-catbar` lên `#btn-inv-filters-toggle` và lệch silhouette Paper-Doll, cho phép `.inv-bag-scroll` thu gọn khi mở bộ lọc; căn giữa `#hud-boss-hp`, tách khoảng trắng `#hud-boss-name`, đẩy `.toast-stack.boss-up` (`116px`), nâng `#interact-prompt` (`136px`), khóa `#game-chat` không đè `.hud-bottom-bar`, bọc `#hud-session-badge`, hiện gọn `#hud-gold` trên Hero Plate thu gọn + định dạng `TAG · X/Y`, và cho `#btn-home-next-class` (`?onboarding=0`) tự kết nối server trước khi vào `ClassSelect`.",
+          "depth": 1
+        },
+        {
+          "text": "**Mobile (`844×390`, `667×375`, `390×844`) & `/admin.html`:** Gỡ rule ẩn `.hud-bottom-bar` ở landscape (`style.css:3757`), tách `#hud-tutorial-banner` ra khỏi `.hud-left-stack` và căn dưới thanh trên (`124px` landscape / `138px` portrait, `0px²` đè `.hud-top-right`), thu gọn Portrait `#touch-joy-zone`/`#touch-action-zone` và sửa `#touch-left-pills button { position: relative; }` để `[data-touch-target]::after` của `#touch-btn-reload` không che `#touch-btn-autoaim`, nâng `☰` drawer lên `z-index: 48` (`top: 54px`, `44×44px`, cuộn 3 cột trong khung màn hình), sửa `#hud-party-box.is-party-collapsed` giữ 1 dòng không cắt nút thu gọn, bật `body.has-boss-bar` ẩn `#hud-objective-guide` khi có Boss Bar + căn `.toast-stack.boss-up` (`130px` landscape / `246px` portrait), chuyển Inventory Portrait `<=420px` sang lưới 5 cột + wrap footer + `>=44×44px` tabs/nút xoay, wrap Mira Shop Portrait (`0px` tràn ngang), và nâng input `/admin.html` di động lên `16px` + nút `>=44×44px`.",
+          "depth": 1
+        },
+        {
+          "text": "**4. Bộ Kiểm Thử Tự Động Suite 60 & Tái Playtest Playwright Đa Thiết Bị (`tests/playerFeedbackWaveTests.ts`, `tests/featureTests.ts`, `tests/forgeLayoutTests.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung **Suite 60 (`tests/playerFeedbackWaveTests.ts`)** kiểm tra toàn diện Dojo isolation, Class Altar 5 hệ, Hotkey `Ctrl/Select` guard, Co-op `rejoinToken`/Public room/`revive_denied`/25s CD/Team Resonance, `?api=`/`?ws=`, Guild offline guard, `q_intro_slime` hậu Dojo, CSS `0px` overlap & `>=44×44px` + `position: relative` containment, CRLF & zero `Math.hypot`/`backdrop-filter`/emoji guards.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/game.ts",
+        "src/systems/combat.ts",
+        "server/coopServer.ts",
+        "src/config/api.ts",
+        "src/data/{servers,quests,notices,gacha}.ts",
+        "src/net/{protocol,coopClient,guildClient,tradeClient,attendanceClient,eventClient,giftCodeClient,lootClient}.ts",
+        "src/ui/{HUD,MobileTouchUI,ClassSelect,HomeScreen,CoopModal,ChatPanel,DialogueModal,ForgeModal,HeroProfileModal,ItemReviewTooltip,TutorialModal}.ts",
+        "src/ui/tradeGuildController.ts",
+        "src/ui/{hudPreGameRedesign,modalsRedesign,pixelUiKit}.css",
+        "src/admin/admin.css",
+        "style.css",
+        "index.html",
+        "src/wiki/{wikiApp,wikiRouter,guidesData}.ts",
+        "docs/wiki-guides/*.md",
+        "public/data/{wiki-catalog,wiki-changelog}.json",
+        "tests/{playerFeedbackWaveTests,featureTests,forgeLayoutTests}.ts",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/game.ts`, `src/systems/combat.ts`, `server/coopServer.ts`, `src/config/api.ts`, `src/data/{servers,quests,notices,gacha}.ts`, `src/net/{protocol,coopClient,guildClient,tradeClient,attendanceClient,eventClient,giftCodeClient,lootClient}.ts`, `src/ui/{HUD,MobileTouchUI,ClassSelect,HomeScreen,CoopModal,ChatPanel,DialogueModal,ForgeModal,HeroProfileModal,ItemReviewTooltip,TutorialModal}.ts`, `src/ui/tradeGuildController.ts`, `src/ui/{hudPreGameRedesign,modalsRedesign,pixelUiKit}.css`, `src/admin/admin.css`, `style.css`, `index.html`, `src/wiki/{wikiApp,wikiRouter,guidesData}.ts`, `docs/wiki-guides/*.md`, `public/data/{wiki-catalog,wiki-changelog}.json`, `tests/{playerFeedbackWaveTests,featureTests,forgeLayoutTests}.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**148/148 suites PASS** gồm **Suite 60** mới), `npm run build` (`0` circular chunk warnings), `npm run build:server` (`1.4mb`), `node scripts/check-secrets.mjs --strict`, `git -c core.whitespace=cr-at-eol diff --check -- ':!.brain/'`, và **Live Playwright Re-Playtest** trên `dist/` (`vite preview :4176` + `coopServer.mjs :8791`): PC (`1280×720`, `1920×1080`), Legacy `?onboarding=0` `HomeScreen`, Mobile (`844×390`, `667×375`, `390×844` + `/admin.html` `390×844`/`760×390`), và Live 2-Device Co-op PC Host + Mobile Guest (`0` `pageerror`, `0` `HTTP 403/500`, `0px²` chồng chéo).",
+      "handoff": "Không có breaking change; bảo toàn toàn bộ hệ thống Trade escrow, Guild, Event, Attendance, GiftCode, bản đồ Khoa, tài nguyên `v4.5.3` và tối ưu hiệu năng `v4.5.4`.",
+      "nextSteps": "Kiểm tra trạng thái git sạch, commit & push bản cập nhật `v4.5.5` lên remote khi sẵn sàng triển khai sản phẩm lên Cloudflare Pages / Render."
+    },
     {
       "id": "2026-12-09-toi-uu-toan-dien-5-tang-performance-optimiza",
       "rawTimestamp": "2026-12-09 06:47",

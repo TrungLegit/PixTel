@@ -88,11 +88,20 @@ export function runForgeLayoutTests(): string {
       `Mobile touch hides redundant bottom-bar PC slot ${slotId}`
     );
   }
-  // Portrait mobile boss bar lifted out of center playfield (no longer top: 288px!)
+  // Portrait mobile boss bar lifted out of center playfield and strictly below top plates (top: max(126px))
   assert.ok(!hudCss.includes("top: 288px;"), "Portrait mobile #hud-boss-bar no longer sits in center playfield at top: 288px");
+  assert.ok(!hudCss.includes("top: max(82px"), "Portrait mobile #hud-boss-bar no longer overlaps .hud-top-left/.hud-top-right at 82px");
   assert.ok(!hudCss.includes("bottom: max(204px"), "Portrait mobile #hud-bottom-bar lowered from 204px");
-  assert.ok(hudCss.includes("top: max(82px"), "Portrait mobile #hud-boss-bar cleanly anchored under top plates");
+  assert.ok(hudCss.includes("top: max(126px"), "Portrait mobile #hud-boss-bar cleanly anchored below top plates");
   assert.ok(hudCss.includes("bottom: max(152px"), "Portrait mobile #hud-bottom-bar cleanly anchored above thumb zones");
+  assert.ok(
+    hudCss.includes("body.is-mobile-touch.mobile-menu-open #hud-layer #hud-toolbar"),
+    "Mobile ☰ drawer uses #hud-toolbar ID specificity to override collapsed state"
+  );
+  assert.ok(
+    hudCss.includes("body.has-boss-bar #hud-layer #hud-objective-guide"),
+    "Mobile #hud-objective-guide is suppressed while Boss Bar / Co-op activity banner is visible"
+  );
 
   // Zero backdrop-filter rule preserved in v4.4.5 CSS sections
   const v445StyleSection = styleCss.slice(styleCss.indexOf("v4.4.5:"));

@@ -95,7 +95,7 @@ export class TutorialModalUI {
     const tabs: { id: TutorialTabId; label: string }[] = [
       { id: "tan_thu", label: "🌱 Tân Thủ & Lộ Trình" },
       { id: "combo", label: "⌨ Combo Phím Cần Biết" },
-      { id: "chieu_thuc", label: "⚔ Chiêu Thức 4 Class" },
+      { id: "chieu_thuc", label: "⚔ Chiêu Thức 5 Class" },
       { id: "nguyen_to", label: "✦ 9 Nguyên Tố & Phản Ứng" },
       { id: "trang_bi", label: "🛡 Trang Bị, Lò Rèn & Boss" },
     ];
@@ -181,7 +181,7 @@ export class TutorialModalUI {
         }
       </div>
 
-      <div class="section-hdr">🎯 6 BƯỚC THỰC HÀNH CƠ BẢN CHO TÂN THỦ (HOÀN THÀNH NHẬN +50G & DẦU PHỦ QUANG PHỔ)</div>
+      <div class="section-hdr">🎯 6 BƯỚC THỰC HÀNH CƠ BẢN CHO TÂN THỦ (HOÀN THÀNH SÂN TẬP NHẬN +80G &amp; DẦU PHỦ QUANG PHỔ)</div>
       <div class="tut-grid-2">${stepsHtml}</div>
 
       <div class="section-hdr">🗺 LỘ TRÌNH PHÁT TRIỂN CHUẨN TRONG THẾ GIỚI MỞ</div>
@@ -195,8 +195,8 @@ export class TutorialModalUI {
           <p>Vùng đất xám <b>Nhiễu Trắng</b> làm giảm hiệu ứng nguyên tố. Hãy tìm và thắp sáng <b>Trụ Sắc Màu [F]</b> ở mỗi quần xã để khôi phục màu 16-bit, mở <b>Dịch Chuyển Nhanh [M]</b> và nhận <b>Rương Sắc Màu</b>!</p>
         </div>
         <div class="tut-info-box">
-          <b style="color:#ffe066">3. Vòng Thể Lực (Stamina Wheel)</b>
-          <p>Chạy nhanh <code>Shift</code>, Lướt <code>Space</code> và Tụ Lực tiêu hao Vòng Thể Lực cạnh nhân vật. Đừng để cạn sạch gây <b>Kiệt Sức (Exhausted)</b>! Dùng <b>Chroma Dodge</b> hoặc phản ứng <b>Sắc Độ / Xúc Tác</b> để hồi ngay Thể Lực.</p>
+          <b style="color:#ffe066">3. Tài Nguyên Riêng 5 Class &amp; Nộ [Q]</b>
+          <p>Mỗi Class sở hữu thanh tài nguyên riêng (<b>Thể Lực · Ma Lực · Nhanh Nhẹn · Điện Năng · Tinh Thần</b>) để dùng Lướt <code>Space</code>, Tụ Lực và <code>[E]</code>. Đánh thường và <b>Chroma Dodge</b> giúp tích nhanh <b>100% Nộ [Q]</b>!</p>
         </div>
         <div class="tut-info-box">
           <b style="color:#ff9944">4. Khai Khoáng & Mở Rương Trại Quái</b>
@@ -208,7 +208,7 @@ export class TutorialModalUI {
         </div>
         <div class="tut-info-box">
           <b style="color:#ff5577">6. Đổi Class Tự Do & Săn Boss</b>
-          <p>Muốn thử lối chơi khác? Lại gần <b>Đài Đổi Class [F]</b> ở Thị Trấn để chuyển đổi giữa 4 Class mà vẫn giữ nguyên Cấp độ, Túi đồ và Tiến trình nhiệm vụ!</p>
+          <p>Muốn thử lối chơi khác? Lại gần <b>Đài Đổi Class [F]</b> ở Thị Trấn để chuyển đổi giữa 5 Class mà vẫn giữ nguyên Cấp độ, Túi đồ và Tiến trình nhiệm vụ!</p>
         </div>
       </div>
     `;
@@ -238,9 +238,9 @@ export class TutorialModalUI {
       {
         name: "2. Canh Nhịp Ánh Kim (Golden Just-Charge Lv2)",
         keys: ["Giữ LMB", "Chờ thanh lực nháy Trắng-Vàng", "Thả LMB"],
-        tag: "+35% DMG & HOÀN THỂ LỰC",
+        tag: "+26% DMG & TIẾT KIỆM LỰC",
         tagColor: "#ff9933",
-        desc: "Thả chuột đúng khoảnh khắc thanh tụ lực dưới chân nhân vật lóe sáng Trắng-Vàng (0.12s–0.34s sau khi đầy) để tăng 1.35× sát thương, đập vỡ mạnh Giáp Trắng và hồi lại +8 Thể Lực!",
+        desc: "Thả chuột đúng khoảnh khắc thanh tụ lực dưới chân nhân vật lóe sáng Trắng-Vàng (0.12s–0.34s sau khi đầy) để tăng 1.26× sát thương, phá 2.5× Giáp Trắng và giảm 6 tài nguyên tiêu hao!",
       },
       {
         name: "3. Lướt Giữ Nhịp Không Đứt Chuỗi (Dash-Offset)",
@@ -254,21 +254,21 @@ export class TutorialModalUI {
         keys: ["Đòn địch sắp chạm", "Space (0.14s đầu)", "LMB / Giữ LMB"],
         tag: "KỸ NĂNG CAO THỦ",
         tagColor: "#ff66c4",
-        desc: "Lướt đúng 0.14s đầu khi đòn đánh hoặc đạn quái quét qua người: Hồi tức thì +22 Thể Lực, +12% Nộ [Q], làm chậm địch quanh mình và cường hóa đòn đánh kế tiếp 1.65× ATK nổ sóng màu!",
+        desc: "Lướt đúng 0.14s đầu khi đòn đánh hoặc đạn quái quét qua người: Hồi tức thì +18 tài nguyên, +12% Nộ [Q], giảm 1.5s hồi [E] và cường hóa đòn đánh kế tiếp 1.35× ATK (+25% Crit)!",
       },
       {
         name: "5. Chuỗi Kích Nổ Phản Ứng Kép (Primer → Detonator)",
-        keys: ["[4] Dầu Phủ / VK +5 (Gắn Ấn 1)", "[E] hoặc Giữ LMB (Hệ 2)", "[Q] Tuyệt Kỹ"],
+        keys: ["[3]/[4] Dầu Phủ / VK +5 (Gắn Ấn 1)", "[E] hoặc Giữ LMB (Hệ 2)", "[Q] Tuyệt Kỹ"],
         tag: "PHÁ GIÁP & KHỐNG CHẾ",
         tagColor: "#b266ff",
-        desc: "Gắn Ấn nguyên tố thứ nhất lên mục tiêu (hiện chấm màu trên đầu quái), sau đó đánh bồi nguyên tố thứ hai khác hệ để kích hoạt 1 trong 29 Phản Ứng Nguyên Tố!",
+        desc: "Gắn Ấn nguyên tố thứ nhất lên mục tiêu (hiện chấm màu trên đầu quái), sau đó đánh bồi nguyên tố thứ hai khác hệ để kích hoạt 1 trong 29 Phản Ứng Nguyên Tố (hoặc Cộng Hưởng Tổ Đội Co-op)!",
       },
       {
         name: "6. Phản Đòn Ánh Sáng (Dành riêng Vệ Binh Lăng Kính)",
         keys: ["Canh đòn Boss", "[E] Khiên Phản Quang (0.25s đầu)", "Giữ LMB"],
         tag: "CHOÁNG TỨC THÌ",
         tagColor: "#38e8ff",
-        desc: "Bật [E] đúng khoảnh khắc đòn đánh chạm khiên sẽ kích hoạt JUST-PARRY: Miễn thương, nổ xung kích làm Choáng kẻ địch và nối thẳng sang Tụ Lực Nhanh!",
+        desc: "Bật [E] đúng khoảnh khắc đòn đánh chạm khiên sẽ kích hoạt JUST-PARRY: Miễn thương, nổ xung kích +5% Nộ [Q], hồi +15 Thể lực, giảm 50% CD [E] và phản tia Prism!",
       },
       {
         name: "7. Hóa Giải Nghi Thức 4 Trụ Sắc Màu (World Boss The Eraser)",
@@ -300,17 +300,19 @@ export class TutorialModalUI {
       <div class="section-hdr">🎮 BẢNG PHÍM ĐIỀU KHIỂN NHANH</div>
       <div class="tut-controls-strip">
         <div><kbd>W A S D</kbd> Di chuyển</div>
-        <div><kbd>Shift</kbd> Chạy nhanh</div>
+        <div><kbd>Giữ Shift</kbd> Xem tầm ngắm [E]</div>
         <div><kbd>Space</kbd> Lướt / Chroma Dodge</div>
         <div><kbd>LMB</kbd> Combo 3 nhịp</div>
         <div><kbd>Giữ LMB</kbd> Tụ Lực / Just-Charge</div>
         <div><kbd>E / RMB</kbd> Kỹ Năng Vũ Khí</div>
+        <div><kbd>R</kbd> Nạp đạn Nỏ (Ranger)</div>
         <div><kbd>Q</kbd> Tuyệt kỹ Class (100% Nộ)</div>
         <div><kbd>1 2 3 4</kbd> Dược phẩm thông minh</div>
-        <div><kbd>F</kbd> Tương tác / Nhặt / Mở rương</div>
-        <div><kbd>I / B</kbd> Túi đồ & Trang bị</div>
-        <div><kbd>J</kbd> Nhiệm vụ & Biên Niên Sử</div>
-        <div><kbd>M</kbd> Bản đồ & Dịch chuyển</div>
+        <div><kbd>F</kbd> Tương tác / Nhặt / Cứu đồng đội</div>
+        <div><kbd>I / B</kbd> Túi đồ &amp; 4 Ô Trang bị</div>
+        <div><kbd>J</kbd> Nhiệm vụ &amp; Biên Niên Sử</div>
+        <div><kbd>M</kbd> Bản đồ &amp; Dịch chuyển</div>
+        <div><kbd>P / G / K</kbd> Co-op · Bang · Rương Mùa</div>
         <div><kbd>V</kbd> Thu gọn HUD chiến đấu</div>
         <div><kbd>F11</kbd> Toàn màn hình</div>
         <div><kbd>H / F1</kbd> Cẩm nang Tân thủ</div>
@@ -514,11 +516,11 @@ export class TutorialModalUI {
       .join("");
 
     this.bodyEl.innerHTML = `
-      <div class="section-hdr">🛡 HỆ THỐNG 5 Ô TRANG BỊ PAPER-DOLL & DƯỢC PHẨM THÔNG MINH [1–4]</div>
+      <div class="section-hdr">🛡 HỆ THỐNG 4 Ô TRANG BỊ PAPER-DOLL &amp; DƯỢC PHẨM THÔNG MINH [1–4]</div>
       <div class="tut-grid-3">
         <div class="tut-info-box">
-          <b style="color:#ffe066">5 Ô Trang Bị & 5 Bậc T1–T5</b>
-          <p>Gồm <b>Vũ Khí, Mũ, Giáp, Giày, Phụ Kiện</b> hiển thị trực tiếp lên nhân vật. Rê chuột vào bất kỳ món đồ nào để mở <b>Khung Cuộn Dây Thừng</b> tự động so sánh chỉ số tăng/giảm (▲/▼) so với món đang mặc!</p>
+          <b style="color:#ffe066">4 Ô Trang Bị &amp; 5 Bậc T1–T5</b>
+          <p>Gồm <b>Vũ Khí, Mũ, Giáp, Phụ Kiện (Nhẫn / Bùa / Chip)</b> hiển thị trực tiếp lên nhân vật. Rê chuột vào bất kỳ món đồ nào để mở <b>Khung Cuộn Dây Thừng</b> tự động so sánh chỉ số tăng/giảm (▲/▼) so với món đang mặc!</p>
         </div>
         <div class="tut-info-box">
           <b style="color:#6effa8">Phân Rã Trang Bị Dư Thừa</b>
@@ -526,21 +528,21 @@ export class TutorialModalUI {
         </div>
         <div class="tut-info-box">
           <b style="color:#ff88f2">Phím Tắt Dược Phẩm Thông Minh [1–4]</b>
-          <p><b>[1]</b> Hồi Máu · <b>[2]</b> Thể Lực & Tốc Chạy · <b>[3]</b> Cuồng Nộ & Dầu Phủ Nguyên Tố · <b>[4]</b> Khiên Aegis & Hộ Mệnh. Hệ thống tự động ưu tiên dùng bình phẩm chất cao nhất đang có!</p>
+          <p><b>[1]</b> Hồi Máu · <b>[2]</b> Thể Lực &amp; Tốc Chạy · <b>[3]</b> Cuồng Nộ &amp; Dầu Phủ Nguyên Tố · <b>[4]</b> Khiên Aegis &amp; Hộ Mệnh. Hệ thống tự động ưu tiên dùng bình phẩm chất cao nhất đang có!</p>
         </div>
       </div>
 
-      <div class="section-hdr">⚒ LÒ RÈN LĂNG KÍNH (+0 → +10 AN TOÀN TUYỆT ĐỐI & CỔ VẬT 9 NGUYÊN TỐ)</div>
+      <div class="section-hdr">⚒ LÒ RÈN LĂNG KÍNH (+0 → +10 AN TOÀN TUYỆT ĐỐI &amp; CỔ VẬT 9 NGUYÊN TỐ)</div>
       <div class="tut-grid-2">
         <div class="tut-info-box">
           <b style="color:#44ee88">Cơ Chế Bảo Hiểm Pity — Không Bao Giờ Mất Đồ</b>
-          <p>Cường hóa thất bại ở cấp cao <b>KHÔNG làm vỡ hay tụt cấp trang bị</b>, mà tích lũy ngay <b>+12% Tỉ lệ Bảo Hiểm Pity</b> cho lần đập kế tiếp (cộng dồn tới +60%). Từ +3 trở lên có thể bật thêm <b>Xúc Tác Mảnh Lăng Kính (+15%)</b>.</p>
+          <p>Cường hóa thất bại ở cấp cao <b>KHÔNG làm vỡ hay tụt cấp trang bị</b>, mà tích lũy ngay <b>+20% Tỉ lệ Bảo Hiểm Pity</b> (+25% khi đập lên +10) cho lần rèn kế tiếp (cộng dồn tới 100%). Từ +3 trở lên có thể bật thêm <b>Xúc Tác Mảnh Lăng Kính (+15%)</b>.</p>
         </div>
         <div class="tut-info-box">
-          <b style="color:#ff9944">4 Mốc Đột Phá Sức Mạnh Vũ Khí & Giáp</b>
-          <p>• <b>+3 (Tinh Luyện):</b> Tăng thêm +12% toàn bộ chỉ số cơ bản.<br/>
+          <b style="color:#ff9944">4 Mốc Đột Phá Sức Mạnh Vũ Khí &amp; Giáp</b>
+          <p>• <b>+3 (Tôi Luyện):</b> Mở khóa mốc tăng lực phá giáp / phòng ngự / tài nguyên theo loại trang bị.<br/>
              • <b>+5 (Khe Nhuộm 8 Sắc Tố):</b> Khảm 1 trong 8 Bột Sắc Tố để đòn đánh mang nguyên tố đó + cộng chỉ số phụ đặc trưng!<br/>
-             • <b>+7 (Cộng Hưởng):</b> Bùng phát hạt sáng nguyên tố quanh vũ khí.<br/>
+             • <b>+7 (Hào Quang):</b> Giảm tiêu hao chiến đấu &amp; bùng phát hạt sáng nguyên tố.<br/>
              • <b>+10 (Thức Tỉnh Lăng Kính):</b> Vũ khí tự động thức tỉnh thêm <b>Hệ Lăng Kính (Prism)</b> bắn 3 tia khúc xạ truy kích!</p>
         </div>
       </div>

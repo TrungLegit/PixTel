@@ -705,7 +705,7 @@
         },
         {
           "kind": "quest",
-          "label": "Nhiệm vụ: Khởi Đầu Tay Không",
+          "label": "Nhiệm vụ: Thanh Tẩy Đồng Cỏ Xám",
           "questId": "q_intro_slime"
         }
       ],
@@ -778,7 +778,7 @@
         },
         {
           "kind": "quest",
-          "label": "Nhiệm vụ: Khởi Đầu Tay Không",
+          "label": "Nhiệm vụ: Thanh Tẩy Đồng Cỏ Xám",
           "questId": "q_intro_slime"
         }
       ],
@@ -849,7 +849,7 @@
         },
         {
           "kind": "quest",
-          "label": "Nhiệm vụ: Khởi Đầu Tay Không",
+          "label": "Nhiệm vụ: Thanh Tẩy Đồng Cỏ Xám",
           "questId": "q_intro_slime"
         }
       ],
@@ -920,7 +920,7 @@
         },
         {
           "kind": "quest",
-          "label": "Nhiệm vụ: Khởi Đầu Tay Không",
+          "label": "Nhiệm vụ: Thanh Tẩy Đồng Cỏ Xám",
           "questId": "q_intro_slime"
         }
       ],
@@ -991,7 +991,7 @@
         },
         {
           "kind": "quest",
-          "label": "Nhiệm vụ: Khởi Đầu Tay Không",
+          "label": "Nhiệm vụ: Thanh Tẩy Đồng Cỏ Xám",
           "questId": "q_intro_slime"
         }
       ],
@@ -4776,7 +4776,7 @@
         },
         {
           "kind": "quest",
-          "label": "Nhiệm vụ: Khởi Đầu Tay Không",
+          "label": "Nhiệm vụ: Thanh Tẩy Đồng Cỏ Xám",
           "questId": "q_intro_slime"
         },
         {
@@ -5142,7 +5142,7 @@
       "baseStats": null,
       "passiveName": null,
       "passiveDesc": null,
-      "desc": "Chìa khóa mở Rương Gacha Mùa Xuân Thảo Nguyên [G]. Rơi tỉ lệ thấp từ quái Đồng Cỏ Xám hoặc chế tạo tại Lò Rèn.",
+      "desc": "Chìa khóa mở Rương Gacha Mùa Xuân Thảo Nguyên [K]. Rơi tỉ lệ thấp từ quái Đồng Cỏ Xám hoặc chế tạo tại Lò Rèn.",
       "lore": null,
       "obtainSources": [
         {
@@ -11971,7 +11971,7 @@
       "baseStats": null,
       "passiveName": null,
       "passiveDesc": null,
-      "desc": "Chìa khóa mở Rương Gacha Mùa Đông Pha Lê [G]. Rơi tỉ lệ thấp từ quái Rừng Thạch Anh hoặc chế tạo tại Lò Rèn.",
+      "desc": "Chìa khóa mở Rương Gacha Mùa Đông Pha Lê [K]. Rơi tỉ lệ thấp từ quái Rừng Thạch Anh hoặc chế tạo tại Lò Rèn.",
       "lore": null,
       "obtainSources": [
         {
@@ -21430,7 +21430,7 @@
       "baseStats": null,
       "passiveName": null,
       "passiveDesc": null,
-      "desc": "Chìa khóa mở Rương Gacha Mùa Hạ Nham Thạch [G]. Rơi tỉ lệ thấp từ quái Hầm Mỏ Hổ Phách hoặc chế tạo tại Lò Rèn.",
+      "desc": "Chìa khóa mở Rương Gacha Mùa Hạ Nham Thạch [K]. Rơi tỉ lệ thấp từ quái Hầm Mỏ Hổ Phách hoặc chế tạo tại Lò Rèn.",
       "lore": null,
       "obtainSources": [
         {
@@ -28005,7 +28005,7 @@
       "baseStats": null,
       "passiveName": null,
       "passiveDesc": null,
-      "desc": "Chìa khóa mở Rương Gacha Mùa Nhật Thực Hư Vô [G]. Rơi tỉ lệ thấp từ quái Phế Tích Vô Sắc hoặc chế tạo tại Lò Rèn.",
+      "desc": "Chìa khóa mở Rương Gacha Mùa Nhật Thực Hư Vô [K]. Rơi tỉ lệ thấp từ quái Phế Tích Vô Sắc hoặc chế tạo tại Lò Rèn.",
       "lore": null,
       "obtainSources": [
         {
@@ -76583,7 +76583,7 @@
             "qty": 2
           }
         ],
-        "desc": "Đúc Chìa Rương Mùa Xuân để quay Rương Gacha Thảo Nguyên [G].",
+        "desc": "Đúc Chìa Rương Mùa Xuân để quay Rương Gacha Thảo Nguyên [K].",
         "isHidden": false,
         "hiddenUnlockRule": null,
         "revealMaterialId": null,
@@ -76622,7 +76622,7 @@
             "qty": 3
           }
         ],
-        "desc": "Đúc Chìa Rương Mùa Đông để quay Rương Gacha Pha Lê [G].",
+        "desc": "Đúc Chìa Rương Mùa Đông để quay Rương Gacha Pha Lê [K].",
         "isHidden": false,
         "hiddenUnlockRule": null,
         "revealMaterialId": null,
@@ -76661,7 +76661,7 @@
             "qty": 4
           }
         ],
-        "desc": "Đúc Chìa Rương Mùa Hạ để quay Rương Gacha Nham Thạch [G].",
+        "desc": "Đúc Chìa Rương Mùa Hạ để quay Rương Gacha Nham Thạch [K].",
         "isHidden": false,
         "hiddenUnlockRule": null,
         "revealMaterialId": null,
@@ -76700,7 +76700,7 @@
             "qty": 6
           }
         ],
-        "desc": "Đúc Chìa Rương Nhật Thực để quay Rương Gacha Hư Vô [G].",
+        "desc": "Đúc Chìa Rương Nhật Thực để quay Rương Gacha Hư Vô [K].",
         "isHidden": false,
         "hiddenUnlockRule": null,
         "revealMaterialId": null,
@@ -77561,7 +77561,7 @@
   "quests": [
     {
       "id": "q_intro_slime",
-      "title": "Khởi Đầu Tay Không",
+      "title": "Thanh Tẩy Đồng Cỏ Xám",
       "chapter": "HỒI I · NGỌN ĐÈN CUỐI CÙNG",
       "act": 1,
       "category": "main",
@@ -77573,8 +77573,8 @@
       "giverNpcName": "Trưởng Làng Elian",
       "prereqQuestId": null,
       "prereqQuestTitle": null,
-      "summary": "Dùng nắm đấm ra cổng Tây Thị Trấn tới Đồng Cỏ Xám và thanh tẩy 5 Slime Nhiễu.",
-      "loreNote": "Đám Slime Nhiễu là những giọt sương mai bị giao thức The Eraser rút cạn sắc xanh, tụ lại gần tường thành để hút hơi ấm còn sót lại.",
+      "summary": "Ra cổng Tây Thị Trấn tới Đồng Cỏ Xám và thanh tẩy 5 Slime Rêu.",
+      "loreNote": "Đám Slime Rêu là những giọt sương mai bị giao thức The Eraser rút cạn sắc xanh, tụ lại gần tường thành để hút hơi ấm còn sót lại.",
       "objectives": [
         {
           "id": "slimes",
@@ -77582,7 +77582,7 @@
           "targetId": "null_slime",
           "targetName": "Slime Rêu",
           "required": 5,
-          "label": "Hạ Slime Rêu (tay không)"
+          "label": "Hạ Slime Rêu tại Đồng Cỏ Xám"
         }
       ],
       "rewards": {
@@ -77646,7 +77646,7 @@
       "giverNpcId": "npc_elder",
       "giverNpcName": "Trưởng Làng Elian",
       "prereqQuestId": "q_intro_slime",
-      "prereqQuestTitle": "Khởi Đầu Tay Không",
+      "prereqQuestTitle": "Thanh Tẩy Đồng Cỏ Xám",
       "summary": "Tìm và nhấn [F] giải mã 1 Bia Ký Cổ Xưa ngay trong Thị Trấn Khởi Nguyên hoặc ngoài cánh đồng.",
       "loreNote": "Trước khi bị xóa nhòa, những người sống sót đã khắc lịch sử Đại Phân Rã Trắng và điểm yếu của các Thủ Lĩnh lên 8 Bia Ký Lăng Kính.",
       "objectives": [
@@ -78606,7 +78606,7 @@
       "giverNpcId": "npc_elder",
       "giverNpcName": "Trưởng Làng Elian",
       "prereqQuestId": "q_intro_slime",
-      "prereqQuestTitle": "Khởi Đầu Tay Không",
+      "prereqQuestTitle": "Thanh Tẩy Đồng Cỏ Xám",
       "summary": "Hạ 6 Bọ Diệp Lục & mở 1 Rương Kho Báu để nhận Vũ Khí Thảo Nguyên chuẩn Class.",
       "loreNote": null,
       "objectives": [

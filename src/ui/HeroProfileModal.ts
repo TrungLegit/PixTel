@@ -777,7 +777,7 @@ export class HeroProfileModalUI {
           </div>
           <button type="button" id="btn-prf-test-burst" class="px-btn sm mockup-gold-btn" data-touch-target>🎆 Bắn Thử Ấn Nổ</button>
         </div>
-        <canvas id="prf-sandbox-cv" class="pixel-canvas prf-sandbox-cv" width="360" height="104"></canvas>
+        <canvas id="prf-sandbox-cv" class="pixel-canvas prf-sandbox-cv" width="360" height="128" style="width:min(100%,460px);height:auto;aspect-ratio:360 / 128;margin:0 auto"></canvas>
       </div>
 
       <div class="prf-two-col">
@@ -1218,7 +1218,7 @@ export class HeroProfileModalUI {
       const cv = this.bodyEl?.querySelector<HTMLCanvasElement>("#prf-sandbox-cv");
       this.previewTrailSys.spawnHonorBurst(
         (cv?.width ?? 360) * 0.5,
-        (cv?.height ?? 104) * 0.68,
+        (cv?.height ?? 128) * 0.6,
         this.previewFinisherFx !== "none" ? this.previewFinisherFx : "crest_prism_firework",
         "🏆 VINH DANH!"
       );
@@ -1382,16 +1382,17 @@ export class HeroProfileModalUI {
     ctx.fillStyle = "#0e0c18";
     ctx.fillRect(0, 0, cw, ch);
     ctx.fillStyle = "#171427";
-    ctx.fillRect(0, Math.floor(ch * 0.52), cw, ch);
+    const horizonY = Math.floor(ch * 0.5);
+    ctx.fillRect(0, horizonY, cw, ch);
     ctx.fillStyle = "#292242";
     for (let gx = 0; gx < cw; gx += 24) {
-      ctx.fillRect(gx, Math.floor(ch * 0.52), 1, ch);
+      ctx.fillRect(gx, horizonY, 1, ch);
     }
-    ctx.fillRect(0, Math.floor(ch * 0.52), cw, 1);
+    ctx.fillRect(0, horizonY, cw, 1);
 
     const phase = this.previewTime * 1.65;
     const hx = Math.round(cw * 0.5 + Math.sin(phase) * (cw * 0.33));
-    const hy = Math.round(ch * 0.72 + Math.sin(phase * 2) * 7);
+    const hy = Math.round(ch * 0.64 + Math.sin(phase * 2) * 5);
     const vx = Math.cos(phase);
     const facing: 1 | -1 = vx >= 0 ? 1 : -1;
     const p = this.game.player;

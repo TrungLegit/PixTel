@@ -1,4 +1,4 @@
-import { API_BASE } from "../config/api";
+import { getApiBase } from "../config/api";
 import type { SaveDataV3 } from "../data/types";
 import type {
   TradeAuditLogEntry,
@@ -168,7 +168,7 @@ export class TradeClient {
   private wsTransport: TradeWsTransport | null;
   private preferWs: boolean;
   private readonly fetchImpl: typeof fetch;
-  private readonly apiBase: string;
+  private readonly explicitApiBase: string | null;
   private readonly requestTimeoutMs: number;
   private readonly countdownIntervalMs: number;
   private readonly now: () => number;
@@ -182,11 +182,15 @@ export class TradeClient {
     this.wsTransport = options.wsTransport ?? null;
     this.preferWs = options.preferWs ?? true;
     this.fetchImpl = options.fetchImpl ?? ((...args) => globalThis.fetch(...args));
-    this.apiBase = (options.apiBase ?? API_BASE).replace(/\/+$/, "");
+    this.explicitApiBase = options.apiBase !== undefined ? options.apiBase.replace(/\/+$/, "") : null;
     this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.countdownIntervalMs = options.countdownIntervalMs ?? 500;
     this.now = options.now ?? (() => Date.now());
     this.callbacks = options.callbacks ?? {};
+  }
+
+  private resolveApiBase(): string {
+    return this.explicitApiBase !== null ? this.explicitApiBase : getApiBase().replace(/\/+$/, "");
   }
 
   setAccountProvider(account: AccessTokenProvider | null, userId?: string | null) {
@@ -723,7 +727,7 @@ export class TradeClient {
     }
 
     const baseHref = typeof window !== "undefined" ? window.location.href : "http://127.0.0.1";
-    const url = new URL(`${this.apiBase}${path}`, baseHref);
+    const url = new URL(`${this.resolveApiBase()}${path}`, baseHref);
     const headers = new Headers({ Authorization: `Bearer ${token}` });
     if (options.body) headers.set("Content-Type", "application/json");
     if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);

@@ -31,7 +31,7 @@ export const WIKI_SIDEBAR_ITEMS: readonly WikiSidebarItem[] = [
     icon: "👾",
     hash: "#enemies",
     group: "encyclopedia",
-    description: "23 loài quái vật, tinh anh, Giáp Trắng & 4 Boss vùng đất",
+    description: "27 loài quái vật, tinh anh, Giáp Trắng & 8 Boss vùng đất/Thánh Điện",
   },
   {
     id: "maps",
@@ -40,7 +40,7 @@ export const WIKI_SIDEBAR_ITEMS: readonly WikiSidebarItem[] = [
     icon: "🗺",
     hash: "#maps",
     group: "encyclopedia",
-    description: "9 bản đồ, cổng dịch chuyển, mỏ quặng, rương & bảng tỷ lệ rơi",
+    description: "10 bản đồ, 8 cổng niêm phong, mỏ quặng, rương & bảng tỷ lệ rơi",
   },
   {
     id: "classes",
@@ -49,7 +49,7 @@ export const WIKI_SIDEBAR_ITEMS: readonly WikiSidebarItem[] = [
     icon: "🛡",
     hash: "#classes",
     group: "encyclopedia",
-    description: "4 Class anh hùng, Tuyệt Kỹ [Q] & 44 Kỹ Năng Vũ Khí [E]",
+    description: "5 Class anh hùng, Tuyệt Kỹ [Q] & 54 Kỹ Năng Vũ Khí [E]",
   },
   {
     id: "elements",

@@ -1,4 +1,4 @@
-import { API_BASE } from "../config/api";
+import { getApiBase } from "../config/api";
 import type { ClassId, LootSourceKind, MapId, RolledDrop } from "../data/types";
 import type { AccessTokenProvider } from "./cloudSaveClient";
 
@@ -61,16 +61,20 @@ export class LootClient {
 
   private account: AccessTokenProvider | null;
   private readonly fetchImpl: typeof fetch;
-  private readonly apiBase: string;
+  private readonly explicitApiBase: string | null;
 
   constructor(
     account: AccessTokenProvider | null = null,
     fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args),
-    apiBase = API_BASE
+    apiBase?: string
   ) {
     this.account = account;
     this.fetchImpl = fetchImpl;
-    this.apiBase = apiBase.replace(/\/+$/, "");
+    this.explicitApiBase = apiBase !== undefined ? apiBase.replace(/\/+$/, "") : null;
+  }
+
+  private resolveApiBase(): string {
+    return this.explicitApiBase !== null ? this.explicitApiBase : getApiBase().replace(/\/+$/, "");
   }
 
   get hasAccount(): boolean {
@@ -144,7 +148,7 @@ export class LootClient {
     options: { method?: string; body?: string; idempotencyKey?: string } = {}
   ): Promise<T> {
     const baseHref = typeof window !== "undefined" ? window.location.href : "http://127.0.0.1";
-    const url = new URL(`${this.apiBase}${path}`, baseHref);
+    const url = new URL(`${this.resolveApiBase()}${path}`, baseHref);
     const headers = new Headers({ Authorization: `Bearer ${token}` });
     if (options.body) headers.set("Content-Type", "application/json");
     if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);

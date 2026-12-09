@@ -76,6 +76,52 @@ export function getChatConnectionLabel(
   return detail || "Chat công cộng cần đăng nhập · Co-op [P] chat Tổ Đội miễn phí.";
 }
 
+export interface ChatTradeButtonContext {
+  gatewayConnected: boolean;
+  isGuestMode?: boolean;
+  currentAccountUserId?: string | null;
+  accountScope?: string | null;
+  coopLocalId?: string | null;
+  coopPlayerName?: string | null;
+  playerName?: string | null;
+  activeAccountLabel?: string | null;
+}
+
+function normIdentity(raw: string | null | undefined): string {
+  return (raw ?? "").normalize("NFC").trim().toLowerCase();
+}
+
+export function shouldShowChatTradeButton(
+  message: Pick<GatewayChatMessage, "senderId" | "senderName">,
+  ctx: ChatTradeButtonContext
+): boolean {
+  if (!ctx.gatewayConnected || ctx.isGuestMode || !ctx.currentAccountUserId) {
+    return false;
+  }
+  if (!message.senderId || message.senderId === "system") {
+    return false;
+  }
+  if (message.senderId === ctx.currentAccountUserId) {
+    return false;
+  }
+  if (ctx.coopLocalId && message.senderId === ctx.coopLocalId) {
+    return false;
+  }
+  const senderNorm = normIdentity(message.senderName);
+  if (!senderNorm) return false;
+  for (const selfAlias of [
+    ctx.accountScope,
+    ctx.playerName,
+    ctx.coopPlayerName,
+    ctx.activeAccountLabel,
+  ]) {
+    if (selfAlias && normIdentity(selfAlias) === senderNorm) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export const MAX_CHAT_DOM_MESSAGES = 80;
 
 const CHAT_TIME_FORMATTER =
@@ -503,13 +549,13 @@ export class ChatPanelUI {
     this.render();
   }
 
-  receivePartyMessage(senderName: string, text: string, sentAt: number) {
+  receivePartyMessage(senderName: string, text: string, sentAt: number, senderId?: string) {
     this.receiveMessage({
       id: `party-${sentAt}-${senderName}-${Math.random().toString(36).slice(2, 6)}`,
       channel: "party",
       serverId: this.game.gateway.serverId,
       mapId: this.game.gateway.mapId,
-      senderId: senderName,
+      senderId: senderId || senderName,
       senderName,
       text,
       sentAt,
@@ -607,7 +653,12 @@ export class ChatPanelUI {
           text: body.slice(0, 240),
           sentAt: now,
         });
-        this.receivePartyMessage(this.game.coop.playerName, body.slice(0, 240), now);
+        this.receivePartyMessage(
+          this.game.coop.playerName,
+          body.slice(0, 240),
+          now,
+          this.game.coop.localId
+        );
       }
     } else {
       const recipientName =
@@ -739,9 +790,16 @@ export class ChatPanelUI {
     body.textContent = message.text;
 
     if (
-      message.senderId !== "system" &&
-      message.senderId !== this.game.currentAccountUserId &&
-      message.senderName !== this.game.saveSys.getAccountScope()
+      shouldShowChatTradeButton(message, {
+        gatewayConnected: this.game.gateway.status === "connected",
+        isGuestMode: this.game.saveSys.isGuestMode,
+        currentAccountUserId: this.game.currentAccountUserId,
+        accountScope: this.game.saveSys.getAccountScope(),
+        coopLocalId: this.game.coop.localId,
+        coopPlayerName: this.game.coop.playerName,
+        playerName: this.game.player?.name ?? "",
+        activeAccountLabel: this.game.activeAccountLabel,
+      })
     ) {
       const tradeBtn = document.createElement("button");
       tradeBtn.type = "button";

@@ -107,6 +107,7 @@ export class HomeScreenUI {
   private readonly serverStatus: HTMLElement;
   private readonly serverConnectButton: HTMLButtonElement;
   private loadingServers = false;
+  private serverConnectInFlight = false;
 
   constructor(game: PixTelOpenWorldGame, options: HomeScreenOptions = {}) {
     this.game = game;
@@ -690,6 +691,8 @@ export class HomeScreenUI {
   }
 
   private async _connectGameServer() {
+    if (this.serverConnectInFlight) return;
+    this.serverConnectInFlight = true;
     this.serverConnectButton.disabled = true;
     this.serverStatus.style.color = "#bdc9df";
     this.serverStatus.textContent = "Đang lấy phiên đăng nhập...";
@@ -705,7 +708,7 @@ export class HomeScreenUI {
       this._persistLastName(chosen);
       const token = await this.accountClient.accessToken();
       if (!token) throw new Error("Hãy đăng nhập tài khoản trước khi chọn máy chủ.");
-      const serverId = this.serverSelect.value;
+      const serverId = this.serverSelect.value || GameGatewayClient.getLastServerId();
       if (!serverId) throw new Error("Chưa có máy chủ khả dụng.");
 
       await this.game.gateway.connect(serverId, this.game.currentMapId, token, this.accountClient.sessionLeaseId);
@@ -715,11 +718,13 @@ export class HomeScreenUI {
       this.serverStatus.textContent =
         this.game.gateway.statusDetail || "Đã kết nối máy chủ · Cloud Chat & Save Supabase sẵn sàng!";
       this.serverStatus.style.color = "#70f0b4";
-      this._proceedToClassSelect();
+      await this._proceedToClassSelect({ skipGatewayAutoConnect: true });
     } catch (error) {
       this.serverStatus.textContent = error instanceof Error ? error.message : "Không thể kết nối máy chủ.";
       this.serverStatus.style.color = "#ff8899";
+      this._focusServerPanel();
     } finally {
+      this.serverConnectInFlight = false;
       this.serverConnectButton.disabled = false;
     }
   }
@@ -814,18 +819,30 @@ export class HomeScreenUI {
     return sanitizePlayerName(raw || this.game.pendingPlayerName, DEFAULT_HERO_NAME);
   }
 
-  private _proceedToClassSelect() {
+  private async _proceedToClassSelect(opts: { skipGatewayAutoConnect?: boolean } = {}): Promise<void> {
     if (this.accountRestorePending) return;
-    if (this._requiresGatewayBeforePlay()) {
-      this.serverStatus.textContent = "Đăng nhập xong, hãy chọn một máy chủ còn chỗ trước khi chọn Class.";
-      this.serverStatus.style.color = "#ffcc66";
-      this._focusServerPanel();
-      return;
-    }
+    if (!opts.skipGatewayAutoConnect && this.serverConnectInFlight) return;
     sfx.unlock();
     const chosen = this._resolveValidName(true);
     if (!chosen) {
       sfx.playForgeFail();
+      return;
+    }
+    if (!opts.skipGatewayAutoConnect && this._requiresGatewayBeforePlay()) {
+      if (!this.serverSelect.value) {
+        await this._loadServers();
+      }
+      const targetServerId = this.serverSelect.value || GameGatewayClient.getLastServerId();
+      if (targetServerId) {
+        if (!this.serverSelect.value) {
+          this.serverSelect.value = targetServerId;
+        }
+        await this._connectGameServer();
+        return;
+      }
+      this.serverStatus.textContent = "Đăng nhập xong, hãy chọn một máy chủ còn chỗ trước khi chọn Class.";
+      this.serverStatus.style.color = "#ffcc66";
+      this._focusServerPanel();
       return;
     }
     sfx.playUiClick();

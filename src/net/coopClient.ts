@@ -10,10 +10,11 @@ import {
   type CoopTransportMode,
   type NetGamePacket,
   type PlayerNetSnapshot,
+  type PublicCoopRoomSummary,
   type WsClientToServerMsg,
   type WsServerToClientMsg,
 } from "./protocol";
-import { isHttpsPublicPage, isLoopbackEndpointUrl, WS_BASE } from "../config/api";
+import { getCoopWsUrl, getQueryWsOverride, isHttpsPublicPage, isLoopbackEndpointUrl } from "../config/api";
 import { DEFAULT_HERO_NAME, sanitizePlayerName } from "../utils/playerName";
 import { sfx, type SpatialSfxKind } from "../audio/chiptuneSynth";
 
@@ -24,8 +25,11 @@ export interface CoopClientCallbacks {
   onPacket: (fromId: string, packet: NetGamePacket) => void;
   onPeerJoined: (peerId: string) => void;
   onPeerLeft: (peerId: string) => void;
+  onRoomSwitched?: (prevCode: string, nextCode: string) => void;
   onWsServerMessage?: (msg: WsServerToClientMsg) => void;
 }
+
+export type CoopCallbacks = CoopClientCallbacks;
 
 export interface CoopClientOptions {
   supabaseClientFactory?: () => SupabaseClient | null;
@@ -51,7 +55,6 @@ const SUPABASE_ANON_KEY =
   rawEnv?.VITE_SUPABASE_ANON_KEY?.trim() || rawEnv?.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() || "";
 
 const PEER_ROOM_PREFIX = "pixtel-coop-v27-";
-const DEFAULT_WS_SERVER_URL = WS_BASE;
 
 const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
@@ -62,6 +65,7 @@ const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
 const ROOM_WIDE_PACKET_TYPES = new Set<NetGamePacket["type"]>([
   "hello",
   "player_state",
+  "revive_denied",
   "ping_beacon",
   "emote",
   "voice_state",
@@ -310,8 +314,9 @@ export class CoopClient {
   playerName = DEFAULT_HERO_NAME;
   isHost = false;
   hostId = "";
-  wsServerUrl = DEFAULT_WS_SERVER_URL;
+  publicRoom = false;
 
+  private _customWsServerUrl: string | undefined = undefined;
   private cb: CoopClientCallbacks;
   private wsFactory: WebSocketFactory;
   private options?: CoopClientOptions;
@@ -343,7 +348,20 @@ export class CoopClient {
 
   // WebSocket state
   private ws: WebSocketLike | null = null;
-  private wsIntent: { op: "create_room" | "join_room"; code: string } | null = null;
+  private wsIntent: {
+    op: "create_room" | "join_room";
+    code: string;
+    rejoinToken?: string;
+    isPublic?: boolean;
+  } | null = null;
+  private wsRejoinToken = "";
+  private wsIsPublic = false;
+  private knownWsMemberIds = new Set<string>();
+  private publicRoomWaiters = new Set<{
+    resolve: (rooms: PublicCoopRoomSummary[]) => void;
+    reject: (err: Error) => void;
+    timer: ReturnType<typeof setTimeout>;
+  }>();
   private wsRetryTimer: ReturnType<typeof setTimeout> | null = null;
   private wsRetryAttempt = 0;
   private wsRetryAfterMs = 0;
@@ -357,6 +375,21 @@ export class CoopClient {
     this.wsFactory =
       customWsFactory ??
       ((url: string) => new WebSocket(url) as unknown as WebSocketLike);
+    if (getQueryWsOverride()) {
+      this.mode = "ws";
+    }
+  }
+
+  get callbacks(): CoopClientCallbacks {
+    return this.cb;
+  }
+
+  get wsServerUrl(): string {
+    return this._customWsServerUrl !== undefined ? this._customWsServerUrl : getCoopWsUrl();
+  }
+
+  set wsServerUrl(url: string) {
+    this._customWsServerUrl = url;
   }
 
   private _trackTimeout(fn: () => void, ms: number): ReturnType<typeof setTimeout> {
@@ -499,8 +532,11 @@ export class CoopClient {
     roomCode?: string;
     playerName?: string;
     wsUrl?: string;
+    isPublic?: boolean;
   }): Promise<string> {
+    const desiredPublic = opts?.isPublic ?? this.publicRoom;
     this.disconnect();
+    this.publicRoom = desiredPublic;
     this.mode = opts?.mode ?? this.mode;
     this.playerName = sanitizePlayerName(opts?.playerName ?? this.playerName, DEFAULT_HERO_NAME);
     if (opts?.wsUrl) this.wsServerUrl = opts.wsUrl.trim();
@@ -512,7 +548,7 @@ export class CoopClient {
     this._setStatus("connecting", `Đang tạo phòng ${desiredCode}...`);
 
     if (this.mode === "ws") {
-      return this._connectWs("create_room", desiredCode);
+      return this._connectWs("create_room", desiredCode, desiredPublic);
     }
     return this._hostOnline(desiredCode, hasCustomCode);
   }
@@ -541,9 +577,118 @@ export class CoopClient {
     this._setStatus("connecting", `Đang vào phòng ${code}...`);
 
     if (this.mode === "ws") {
-      return this._connectWs("join_room", code);
+      return this._connectWs("join_room", code, false);
     }
     return this._joinOnline(code);
+  }
+
+  /** Fetches currently open Public Co-op rooms from the Dedicated WebSocket Room Server. */
+  async listPublicRooms(opts?: { wsUrl?: string; timeoutMs?: number }): Promise<PublicCoopRoomSummary[]> {
+    const targetWsUrl = (opts?.wsUrl ?? this.wsServerUrl).trim();
+    if (!targetWsUrl) {
+      throw new Error("Chưa cấu hình địa chỉ WebSocket Server.");
+    }
+    if (isHttpsPublicPage() && !/^wss:\/\//i.test(targetWsUrl)) {
+      throw new Error("Trang HTTPS cần địa chỉ Server dạng wss://.");
+    }
+    const timeoutMs = Math.max(500, opts?.timeoutMs ?? 3_500);
+
+    if (this.mode === "ws" && this.ws && this.ws.readyState === 1 && !opts?.wsUrl) {
+      return new Promise((resolve, reject) => {
+        const waiter = {
+          resolve,
+          reject,
+          timer: setTimeout(() => {
+            this.publicRoomWaiters.delete(waiter);
+            reject(new Error("Quá thời gian tải danh sách phòng."));
+          }, timeoutMs),
+        };
+        this.publicRoomWaiters.add(waiter);
+        try {
+          this.ws!.send(JSON.stringify({ op: "list_rooms" } satisfies WsClientToServerMsg));
+        } catch (err) {
+          clearTimeout(waiter.timer);
+          this.publicRoomWaiters.delete(waiter);
+          reject(err instanceof Error ? err : new Error("Không thể gửi yêu cầu danh sách phòng."));
+        }
+      });
+    }
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let sock: WebSocketLike | null = null;
+      const cleanup = () => {
+        if (sock) {
+          detachWebSocketHandlers(sock);
+          try {
+            sock.close();
+          } catch {
+            // ignore close error
+          }
+          sock = null;
+        }
+      };
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error("Quá thời gian tải danh sách phòng."));
+      }, timeoutMs);
+
+      try {
+        sock = this.wsFactory(targetWsUrl);
+      } catch (err) {
+        clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error("Không thể kết nối Server Co-op."));
+        return;
+      }
+
+      sock.onopen = () => {
+        if (settled || !sock) return;
+        try {
+          sock.send(JSON.stringify({ op: "list_rooms" } satisfies WsClientToServerMsg));
+        } catch (err) {
+          settled = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(err instanceof Error ? err : new Error("Không thể tải danh sách phòng."));
+        }
+      };
+      sock.onmessage = (ev) => {
+        if (settled) return;
+        let msg: WsServerToClientMsg;
+        try {
+          msg = JSON.parse(String(ev.data)) as WsServerToClientMsg;
+        } catch {
+          return;
+        }
+        if (msg.op === "rooms_list") {
+          settled = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve(Array.isArray(msg.rooms) ? msg.rooms : []);
+        } else if (msg.op === "error") {
+          settled = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error(msg.message));
+        }
+      };
+      sock.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cleanup();
+        reject(new Error(`Không thể kết nối Server (${targetWsUrl}).`));
+      };
+      sock.onclose = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cleanup();
+        reject(new Error(`Kết nối tới Server (${targetWsUrl}) đã đóng.`));
+      };
+    });
   }
 
   private _sendCloudPacketImmediate(env: CloudPacketEnvelope) {
@@ -714,7 +859,16 @@ export class CoopClient {
   disconnect() {
     this.sessionEpoch += 1;
     this.wsIntent = null;
+    this.wsRejoinToken = "";
+    this.wsIsPublic = false;
+    this.publicRoom = false;
+    this.knownWsMemberIds.clear();
     this._resetOutgoingPlayerCache();
+    for (const waiter of this.publicRoomWaiters) {
+      clearTimeout(waiter.timer);
+      waiter.reject(new Error("Đã hủy kết nối Co-op."));
+    }
+    this.publicRoomWaiters.clear();
     if (this.wsRetryTimer !== null) clearTimeout(this.wsRetryTimer);
     this.wsRetryTimer = null;
     for (const timer of this.transientTimers) {
@@ -799,14 +953,21 @@ export class CoopClient {
     return u.toString();
   }
 
-  private _connectWs(op: "create_room" | "join_room", code: string): Promise<string> {
+  private _connectWs(op: "create_room" | "join_room", code: string, isPublic = false): Promise<string> {
     if (isHttpsPublicPage() && !/^wss:\/\//i.test(this.wsServerUrl)) {
       const msg = "Trang HTTPS cần địa chỉ Server dạng wss://.";
       this._setStatus("error", msg);
       return Promise.reject(new Error(msg));
     }
     return new Promise((resolve, reject) => {
-      this.wsIntent = { op, code };
+      this.wsRejoinToken = "";
+      this.wsIsPublic = isPublic;
+      this.knownWsMemberIds.clear();
+      this.wsIntent = {
+        op,
+        code,
+        ...(isPublic ? { isPublic: true } : {}),
+      };
       this.wsRetryAttempt = 0;
       this.wsRetryAfterMs = 0;
       this.wsInitialSettled = false;
@@ -836,8 +997,19 @@ export class CoopClient {
       if (this.ws !== sock || epoch !== this.sessionEpoch) return;
       const hello: WsClientToServerMsg =
         intent.op === "create_room"
-          ? { op: "create_room", roomCode: intent.code, name: this.playerName }
-          : { op: "join_room", roomCode: intent.code, name: this.playerName };
+          ? {
+              op: "create_room",
+              roomCode: intent.code,
+              name: this.playerName,
+              ...(intent.rejoinToken ? { rejoinToken: intent.rejoinToken } : {}),
+              ...(intent.isPublic ? { isPublic: true } : {}),
+            }
+          : {
+              op: "join_room",
+              roomCode: intent.code,
+              name: this.playerName,
+              ...(intent.rejoinToken ? { rejoinToken: intent.rejoinToken } : {}),
+            };
       sock.send(JSON.stringify(hello));
     };
 
@@ -851,13 +1023,31 @@ export class CoopClient {
       }
 
       if (msg.op === "room_ready") {
+        const prevCode = this.roomCode;
+        const prevLocalId = this.localId;
+        const wasSettled = this.wsInitialSettled;
+        const switchedRoom = Boolean(prevCode) && prevCode !== msg.roomCode;
+        const nextMembers = Array.isArray(msg.memberIds) ? msg.memberIds : null;
+
         this.roomCode = msg.roomCode;
         this.localId = msg.clientId;
         this.isHost = msg.isHost;
         this.hostId = msg.hostId;
+        if (typeof msg.rejoinToken === "string" && msg.rejoinToken) {
+          this.wsRejoinToken = msg.rejoinToken;
+        }
+        if (typeof msg.isPublic === "boolean") {
+          this.wsIsPublic = msg.isPublic;
+          this.publicRoom = msg.isPublic;
+        }
         this.wsRetryAttempt = 0;
         this.wsRetryAfterMs = 0;
-        this.wsIntent = { op: msg.isHost ? "create_room" : "join_room", code: msg.roomCode };
+        this.wsIntent = {
+          op: msg.isHost ? "create_room" : "join_room",
+          code: msg.roomCode,
+          ...(this.wsRejoinToken ? { rejoinToken: this.wsRejoinToken } : {}),
+          ...(msg.isHost && this.wsIsPublic ? { isPublic: true } : {}),
+        };
         this._resetOutgoingPlayerCache();
         if (this.wsRetryTimer !== null) clearTimeout(this.wsRetryTimer);
         this.wsRetryTimer = null;
@@ -871,16 +1061,50 @@ export class CoopClient {
           "connected",
           `Phòng ${msg.roomCode} (${msg.isHost ? "Chủ phòng" : "Thành viên"} · ${msg.memberCount}/${MAX_COOP_PLAYERS})`
         );
+        if (switchedRoom) {
+          this.knownWsMemberIds = new Set(nextMembers ?? []);
+          this.cb.onRoomSwitched?.(prevCode, msg.roomCode);
+        } else if (wasSettled && nextMembers) {
+          const nextSet = new Set(nextMembers);
+          for (const oldId of this.knownWsMemberIds) {
+            if (oldId !== prevLocalId && oldId !== msg.clientId && !nextSet.has(oldId)) {
+              this.peerStepState.delete(oldId);
+              this.cb.onPeerLeft(oldId);
+            }
+          }
+          for (const newId of nextSet) {
+            if (newId !== prevLocalId && newId !== msg.clientId && !this.knownWsMemberIds.has(newId)) {
+              this.cb.onPeerJoined(newId);
+            }
+          }
+          this.knownWsMemberIds = nextSet;
+        } else if (nextMembers) {
+          this.knownWsMemberIds = new Set(nextMembers);
+        }
+      } else if (msg.op === "rooms_list") {
+        for (const waiter of this.publicRoomWaiters) {
+          clearTimeout(waiter.timer);
+          waiter.resolve(Array.isArray(msg.rooms) ? msg.rooms : []);
+        }
+        this.publicRoomWaiters.clear();
+        this.cb.onWsServerMessage?.(msg);
       } else if (msg.op === "peer_joined") {
+        this.knownWsMemberIds.add(msg.clientId);
         this._resetOutgoingPlayerCache();
         this.cb.onPeerJoined(msg.clientId);
       } else if (msg.op === "peer_left") {
+        this.knownWsMemberIds.delete(msg.clientId);
         this.peerStepState.delete(msg.clientId);
         this.hostId = msg.newHostId;
         if (msg.newHostId === this.localId) {
           this.isHost = true;
           if (this.roomCode) {
-            this.wsIntent = { op: "create_room", code: this.roomCode };
+            this.wsIntent = {
+              op: "create_room",
+              code: this.roomCode,
+              ...(this.wsRejoinToken ? { rejoinToken: this.wsRejoinToken } : {}),
+              ...(this.wsIsPublic ? { isPublic: true } : {}),
+            };
           }
         }
         this.cb.onPeerLeft(msg.clientId);
@@ -948,7 +1172,8 @@ export class CoopClient {
 
   private _scheduleWsReconnect() {
     if (!this.wsIntent || this.wsRetryTimer !== null) return;
-    if (this.wsRetryAttempt >= 12) {
+    const maxRetries = !this.wsInitialSettled ? 2 : 12;
+    if (this.wsRetryAttempt >= maxRetries) {
       const error = new Error(`Không thể kết nối Server (${this.wsServerUrl}).`);
       this._setStatus("error", error.message);
       this.wsIntent = null;
@@ -961,8 +1186,11 @@ export class CoopClient {
       return;
     }
     const epoch = this.sessionEpoch;
-    const baseDelay = Math.min(30_000, 1_000 * 2 ** Math.min(this.wsRetryAttempt, 5));
-    const delay = Math.max(baseDelay, this.wsRetryAfterMs) + Math.floor(Math.random() * 1_000);
+    const baseDelay = !this.wsInitialSettled
+      ? 800 * 2 ** Math.min(this.wsRetryAttempt, 2)
+      : Math.min(30_000, 1_000 * 2 ** Math.min(this.wsRetryAttempt, 5));
+    const jitter = !this.wsInitialSettled ? Math.floor(Math.random() * 250) : Math.floor(Math.random() * 1_000);
+    const delay = Math.max(baseDelay, this.wsRetryAfterMs) + jitter;
     this.wsRetryAttempt += 1;
     this.wsRetryAfterMs = 0;
     this._setStatus("connecting", "Đang đánh thức máy chủ, vui lòng chờ...");

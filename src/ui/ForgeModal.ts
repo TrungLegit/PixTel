@@ -170,7 +170,7 @@ export class ForgeModalUI {
     if (this.tab === "enhance") {
       this.principleEl.innerHTML = `
         <span class="fp-chip" title="Trang bị không bao giờ vỡ hay mất cấp khi thất bại">${renderPixelIcon("shield", 12)}<span>0% Hỏng</span></span>
-        <span class="fp-chip gold" title="Mỗi lần thất bại tích thêm +5% tỉ lệ cho lần kế tiếp">${renderPixelIcon("spark", 12)}<span>Hụt +5% Pity</span></span>
+        <span class="fp-chip gold" title="Mỗi lần thất bại tích thêm +20% tỉ lệ (+25% khi đập +10) cho lần kế tiếp">${renderPixelIcon("spark", 12)}<span>Hụt +20%/+25% Pity</span></span>
         <span class="fp-chip cyan" title="Đạt +5 mở khe Khảm 8 Sắc Tố Nguyên Tố">${renderPixelIcon("crystal", 12)}<span>+5 Khảm Hệ</span></span>
       `;
     } else if (this.tab === "craft") {
@@ -672,22 +672,23 @@ export class ForgeModalUI {
       }
       this._drawPixelHammer(ctx, cx + 42, anvilTopY - 4, hammerAngle);
 
-      // Fail Pity Shield Visual (+5% gold protection pulse!)
+      // Fail Pity Shield Visual (+20% / +25% gold protection pulse!)
       if (this.matrixPhase === "fail") {
         const wave = 1 - Math.max(0, this.matrixTimer / 1.45);
+        const failGain = selItem?.enhanceLevel === 9 ? 25 : 20;
         ctx.strokeStyle = "#ffe066";
         ctx.lineWidth = 2;
         ctx.globalAlpha = Math.max(0.15, 1 - wave * 0.7);
         ctx.strokeRect(cx - 24, hoverY - 8, 48, 48);
         ctx.globalAlpha = 1;
         ctx.fillStyle = "#1d1609";
-        ctx.fillRect(cx - 40, 14, 80, 16);
+        ctx.fillRect(cx - 44, 14, 88, 16);
         ctx.strokeStyle = "#ffe066";
-        ctx.strokeRect(cx - 40, 14, 80, 16);
+        ctx.strokeRect(cx - 44, 14, 88, 16);
         ctx.font = "bold 10px monospace";
         ctx.fillStyle = "#ffe066";
         ctx.textBaseline = "middle";
-        ctx.fillText("AN TOÀN +5%", cx - 34, 22);
+        ctx.fillText(`AN TOÀN +${failGain}%`, cx - 38, 22);
       } else if (this.matrixPhase === "success") {
         ctx.fillStyle = "#0e291b";
         ctx.fillRect(cx - 38, 14, 76, 16);
@@ -833,9 +834,10 @@ export class ForgeModalUI {
       const pct = Math.round(this.matrixProgress * 100);
       stateChip = `<span class="fml-state active">${renderPixelIcon("hammer", 12)} Rèn ${pct}%</span>`;
     } else if (this.lastFlash) {
+      const failGainPct = sel?.enhanceLevel === 9 ? 25 : 20;
       stateChip = this.lastFlash.ok
         ? `<span class="fml-state ok">${renderPixelIcon("check", 12)} ${this.lastFlash.label}</span>`
-        : `<span class="fml-state fail">${renderPixelIcon("shield", 12)} Bảo toàn · +5% Pity</span>`;
+        : `<span class="fml-state fail">${renderPixelIcon("shield", 12)} Bảo toàn · +${failGainPct}% Pity</span>`;
     }
 
     const deltaLine =

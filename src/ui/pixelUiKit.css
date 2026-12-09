@@ -915,13 +915,17 @@ html body #modal-inventory #inv-quicksell-bar:not(.hidden) {
   flex-shrink: 0;
 }
 
+html body #modal-inventory #inv-quest-catbar {
+  flex-shrink: 0;
+}
+
 html body #modal-inventory .inv-bag-scroll {
   position: static !important;
   left: auto;
   top: auto;
   width: auto !important;
-  flex: 0 0 auto;
-  min-height: 0;
+  flex: 0 1 auto;
+  min-height: 96px;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   padding: 2px 4px 2px 0;
@@ -1532,7 +1536,7 @@ html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-set-box {
   flex-direction: column;
 }
 
-@media (max-width: 960px), (max-height: 540px) {
+@media (max-width: 960px), (max-height: 540px), (pointer: coarse) {
   html body #modal-inventory .modal-box.inv-modal-box {
     width: min(960px, 98vw);
     max-height: 94dvh;
@@ -1550,8 +1554,17 @@ html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-set-box {
   html body #modal-inventory #btn-equip-best,
   html body #modal-inventory #btn-toggle-quicksell,
   html body #modal-inventory #btn-close-inventory-bottom,
-  html body #modal-inventory .inv-filter-toggle-btn {
+  html body #modal-inventory .inv-filter-toggle-btn,
+  html body #modal-inventory .inv-quest-catbar .inv-ftab,
+  html body #modal-inventory .inv-rot-bar .px-btn.sm,
+  html body #modal-inventory #inv-rot-left,
+  html body #modal-inventory #inv-rot-right {
+    min-width: 44px;
     min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
   }
 }
 
@@ -1606,11 +1619,11 @@ html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-set-box {
   }
   html body #modal-inventory .inv-rot-bar {
     margin-top: 0;
-    gap: 10px;
+    gap: 8px;
   }
   html body #modal-inventory .inv-rot-bar .px-btn.sm {
-    min-width: 24px;
-    min-height: 20px;
+    min-width: 44px;
+    min-height: 44px;
   }
   html body #modal-inventory .inv-left .mockup-divider {
     margin: 1px 0;
@@ -1665,8 +1678,11 @@ html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-set-box {
   }
   html body #modal-inventory .inv-col-equip,
   html body #modal-inventory .inv-col-bag {
+    min-width: 0;
+    max-width: 100%;
     padding: 6px 8px;
     gap: 4px;
+    overflow-x: hidden !important;
   }
   html body #modal-inventory #inv-equip-left,
   html body #modal-inventory .equip-rail-right,
@@ -1697,6 +1713,31 @@ html body #modal-inventory #inv-item-detail.inv-mobile-sheet .info-set-box {
   html body #modal-inventory .bag-grid {
     grid-template-columns: repeat(6, minmax(44px, 1fr)) !important;
     gap: 4px !important;
+  }
+}
+
+@media (max-width: 420px) {
+  html body #modal-inventory .inv-bag-hdr-row {
+    padding-right: 0;
+    flex-wrap: wrap;
+  }
+  html body #modal-inventory .bag-grid {
+    grid-template-columns: repeat(5, minmax(44px, 1fr)) !important;
+    gap: 4px !important;
+  }
+  html body #modal-inventory .inv-right-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+  }
+  html body #modal-inventory .inv-right-footer .px-btn {
+    flex: 1 1 auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 8px;
+    white-space: nowrap;
   }
 }
 

@@ -1,4 +1,4 @@
-import { API_BASE } from "../config/api";
+import { getApiBase } from "../config/api";
 import type {
   GuildEmblem,
   GuildJoinMode,
@@ -245,19 +245,23 @@ export function newGuildIdempotencyKey(): string {
 export class GuildClient {
   private account: AccessTokenProvider | null;
   private readonly fetchImpl: typeof fetch;
-  private readonly apiBase: string;
+  private readonly explicitApiBase: string | null;
   private onSaveSync?: AuthoritativeSaveSyncHandler;
 
   constructor(
     account: AccessTokenProvider | null = null,
     fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args),
-    apiBase = API_BASE,
+    apiBase?: string,
     onSaveSync?: AuthoritativeSaveSyncHandler
   ) {
     this.account = account;
     this.fetchImpl = fetchImpl;
-    this.apiBase = apiBase.replace(/\/+$/, "");
+    this.explicitApiBase = apiBase !== undefined ? apiBase.replace(/\/+$/, "") : null;
     this.onSaveSync = onSaveSync;
+  }
+
+  private resolveApiBase(): string {
+    return this.explicitApiBase !== null ? this.explicitApiBase : getApiBase().replace(/\/+$/, "");
   }
 
   get hasAccount(): boolean {
@@ -608,7 +612,7 @@ export class GuildClient {
     }
 
     const baseHref = typeof window !== "undefined" ? window.location.href : "http://127.0.0.1";
-    const url = new URL(`${this.apiBase}${path}`, baseHref);
+    const url = new URL(`${this.resolveApiBase()}${path}`, baseHref);
     const headers = new Headers();
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (options.body) headers.set("Content-Type", "application/json");

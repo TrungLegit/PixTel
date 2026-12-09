@@ -1108,6 +1108,9 @@ export class ClassSelectUI {
       { passive: false }
     );
     this.createRailEl.addEventListener("scroll", () => this._syncRailArrows());
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", () => this._syncRailArrows(), { passive: true });
+    }
   }
 
   private _scrollRailBy(dir: -1 | 1): void {
@@ -1119,14 +1122,17 @@ export class ClassSelectUI {
   private _syncRailArrows(): void {
     if (!this.createRailEl) return;
     const maxScroll = Math.max(0, this.createRailEl.scrollWidth - this.createRailEl.clientWidth);
+    const noOverflow = maxScroll <= 4;
     const sl = this.createRailEl.scrollLeft;
     if (this.railPrevBtn) {
-      this.railPrevBtn.disabled = sl <= 2;
+      this.railPrevBtn.disabled = noOverflow || sl <= 2;
       this.railPrevBtn.classList.toggle("is-edge", sl <= 2);
+      this.railPrevBtn.classList.toggle("hidden", noOverflow);
     }
     if (this.railNextBtn) {
-      this.railNextBtn.disabled = sl >= maxScroll - 2;
+      this.railNextBtn.disabled = noOverflow || sl >= maxScroll - 2;
       this.railNextBtn.classList.toggle("is-edge", sl >= maxScroll - 2);
+      this.railNextBtn.classList.toggle("hidden", noOverflow);
     }
   }
 
@@ -1242,16 +1248,26 @@ export class ClassSelectUI {
     if (shellRect.width > 0 && anchorRect.width > 0) {
       const popW = Math.min(280, Math.max(210, shellRect.width - 20));
       const popH = this.lastSkillPopH;
+      const isPortraitMobile = mobile && shellRect.width < 720;
 
       let left = anchorRect.left - shellRect.left - popW - 8;
-      if (left < 10) {
-        left = Math.max(10, Math.min(shellRect.width - popW - 10, anchorRect.left - shellRect.left + anchorRect.width / 2 - popW / 2));
+      if (left < 10 || isPortraitMobile) {
+        left = Math.max(
+          10,
+          Math.min(shellRect.width - popW - 10, anchorRect.left - shellRect.left + anchorRect.width / 2 - popW / 2)
+        );
       }
       let top = anchorRect.top - shellRect.top - 6;
-      if (mobile && shellRect.width < 600) {
-        top = Math.max(10, anchorRect.top - shellRect.top - popH - 8);
+      if (mobile) {
+        const stageEl = this.createShell.querySelector<HTMLElement>(".ob-create-stage");
+        const stageBottom = stageEl ? stageEl.getBoundingClientRect().bottom - shellRect.top + this.createShell.scrollTop : 0;
+        const belowAnchor = anchorRect.bottom - shellRect.top + this.createShell.scrollTop + 8;
+        const baseTop = isPortraitMobile ? belowAnchor : Math.max(stageBottom + 6, anchorRect.top - shellRect.top - 6);
+        const maxBottom = Math.max(stageBottom + 6, this.createShell.scrollHeight - popH - 10);
+        top = Math.min(maxBottom, Math.max(stageBottom + 6, baseTop));
+      } else {
+        top = Math.max(10, Math.min(shellRect.height - popH - 10, top));
       }
-      top = Math.max(10, Math.min(shellRect.height - popH - 10, top));
       if (this.lastSkillPopW !== popW) {
         this.lastSkillPopW = popW;
         this.skillPopoverEl.style.width = `${popW}px`;
@@ -2318,6 +2334,9 @@ export class ClassSelectUI {
     this._syncFooterMeta();
     this._hideSkillPopover();
     this._syncRailArrows();
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => this._syncRailArrows());
+    }
 
     this.createScene?.triggerSkillPreview("idle");
     this.createScene?.start();

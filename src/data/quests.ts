@@ -7,19 +7,19 @@ export const QUESTS: QuestDef[] = [
     category: "main",
     chainName: "Cốt Truyện Chính (1/10)",
     recommendedLevel: 1,
-    title: "Khởi Đầu Tay Không",
+    title: "Thanh Tẩy Đồng Cỏ Xám",
     giverNpcId: "npc_elder",
     isMain: true,
-    summary: "Dùng nắm đấm ra cổng Tây Thị Trấn tới Đồng Cỏ Xám và thanh tẩy 5 Slime Nhiễu.",
-    loreNote: "Đám Slime Nhiễu là những giọt sương mai bị giao thức The Eraser rút cạn sắc xanh, tụ lại gần tường thành để hút hơi ấm còn sót lại.",
+    summary: "Ra cổng Tây Thị Trấn tới Đồng Cỏ Xám và thanh tẩy 5 Slime Rêu.",
+    loreNote: "Đám Slime Rêu là những giọt sương mai bị giao thức The Eraser rút cạn sắc xanh, tụ lại gần tường thành để hút hơi ấm còn sót lại.",
     dialogueStart:
-      "Chroma-Walker! Ngươi mới thức tỉnh nên hoàn toàn tay không. Hãy dùng nắm đấm ra cổng Tây Đồng Cỏ Xám thanh tẩy 5 Slime Rêu — quay về ta sẽ trao vũ khí sơ khai khớp Class cho ngươi!",
+      "Chroma-Walker! Đám Slime Rêu ngoài cổng Tây Đồng Cỏ Xám đang hút cạn sắc xanh quanh Thị Trấn. Hãy cầm chắc vũ khí (mở Rương Tân Thủ [F] nếu bạn chưa lấy), thanh tẩy 5 Slime Rêu rồi quay về gặp ta nhận tiếp sức!",
     dialogueActive:
-      "Đi qua cổng Tây Thị Trấn là tới Đồng Cỏ Xám. Dùng LMB đấm tay không & né bằng Space (Chroma Dodge) nhé!",
+      "Đi qua cổng Tây Thị Trấn là tới Đồng Cỏ Xám. Dùng đòn đánh (LMB), Kỹ năng [E] và né bằng Space (Chroma Dodge) để hạ 5 Slime Rêu nhé!",
     dialogueComplete:
-      "Quả cảm lắm! Cầm lấy vũ khí sơ khai dành riêng cho Class của ngươi — trang bị vào [I] để mở khóa đòn đánh đặc trưng và kỹ năng [E]!",
+      "Quả cảm lắm! Hãy nhận phần thưởng tiếp sức từ Thị Trấn Khởi Nguyên và mở Túi đồ [I] kiểm tra trang bị trước khi tiến sâu hơn!",
     objectives: [
-      { id: "slimes", kind: "kill_enemy", targetId: "null_slime", required: 5, label: "Hạ Slime Rêu (tay không)" },
+      { id: "slimes", kind: "kill_enemy", targetId: "null_slime", required: 5, label: "Hạ Slime Rêu tại Đồng Cỏ Xám" },
     ],
     rewards: {
       gold: 90,

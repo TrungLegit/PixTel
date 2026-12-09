@@ -628,7 +628,7 @@ export class ItemReviewTooltip {
       const isGachaKey = Boolean(def.gachaKeyBiome);
       bodyHtml = `
         <div class="review-tags-row">
-          <span class="review-tag-chip">${isGachaKey ? "🗝 Chìa Rương Gacha Mùa [G]" : "Khoáng sản & Chế tác"}</span>
+          <span class="review-tag-chip">${isGachaKey ? "🗝 Chìa Rương Gacha Mùa [K]" : "Khoáng sản & Chế tác"}</span>
           <span class="review-tag-chip">Trong túi: <b>x${owned}</b></span>
         </div>
         ${isGachaKey ? `<div class="review-doll-note" style="border-left-color:#c084fc;color:#e9d5ff">★ Nhấn phím [K] hoặc lại Đài Gacha Thị Trấn để mở Rương Mùa!</div>` : ""}

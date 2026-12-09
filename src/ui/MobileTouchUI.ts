@@ -856,8 +856,9 @@ export class MobileTouchUI {
     let hasInteract = false;
     const reviveAlly = this.game.coop.isConnected ? this.game.getNearestDownedAlly() : null;
     if (reviveAlly) {
+      const revCd = Math.ceil(this.game.getReviveCooldownRemaining?.() ?? 0);
       hasInteract = true;
-      interactSub = "CỨU";
+      interactSub = revCd > 0 ? `${revCd}s` : "CỨU";
     } else if (
       this.game.activeShisaEntity &&
       !this.game.activeShisaEntity.claimed &&

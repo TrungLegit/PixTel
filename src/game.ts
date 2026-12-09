@@ -779,6 +779,29 @@ export class PixTelOpenWorldGame {
             this.ui.onHudUpdate();
           }
         },
+        onRoomSwitched: (prevCode, nextCode) => {
+          this.remotePlayers.clear();
+          this.remoteHitBuckets.clear();
+          this.remoteFriendMap.clear();
+          this.coopSharedLoot.clear();
+          this.coopActivities?.cancelActivity();
+          this.activeDungeonRun = null;
+          this.syncedDungeonState = null;
+          this.activeShisaEntity = null;
+          this.activePingBeacons.length = 0;
+          this.activeEmoteBubbles.length = 0;
+          this.reviveCooldowns.clear();
+          this.lastCoopHostMapId = null;
+          this.pendingReviveTargetId = null;
+          this.spawner?.setCoopPartySize(1);
+          this.gateway?.setCoopRoomCode(nextCode || null);
+          if (this.running) {
+            if (prevCode && nextCode && prevCode !== nextCode) {
+              this.ui.onToast(`🔄 Đã chuyển sang phòng Co-op mới [${nextCode}].`, "info");
+            }
+            this.ui.onHudUpdate();
+          }
+        },
         onPacket: (fromId, pkt) => this._handleNetPacket(fromId, pkt),
         onWsServerMessage: (msg) => this._handleCoopWsServerMessage(msg),
         onPeerJoined: (peerId) => {
@@ -2255,11 +2278,21 @@ export class PixTelOpenWorldGame {
         this.inv.equipFromBag(bestWpnUid, classId, this.player.level);
       } else if (nextStarterId && ITEMS[nextStarterId]) {
         const stashIdx = this.inv.stash.findIndex((it) => it.defId === nextStarterId);
-        if (stashIdx >= 0 && this.inv.bag.length < this.inv.bagCapacity) {
+        let nextStarter: ItemInstance | undefined;
+        if (stashIdx >= 0) {
           const [moved] = this.inv.stash.splice(stashIdx, 1);
-          if (moved) {
-            this.inv.bag.push(moved);
-            this.inv.equipFromBag(moved.uid, classId, this.player.level);
+          nextStarter = moved;
+        } else {
+          nextStarter = createItemInstance(nextStarterId, 1, 0);
+        }
+        if (nextStarter) {
+          if (!this.inv.equipment.weapon) {
+            this.inv.equipment.weapon = nextStarter;
+          } else if (this.inv.bag.length < this.inv.bagCapacity) {
+            this.inv.bag.push(nextStarter);
+            this.inv.equipFromBag(nextStarter.uid, classId, this.player.level);
+          } else {
+            this.inv.equipment.weapon = nextStarter;
           }
         }
       }
@@ -2498,6 +2531,7 @@ export class PixTelOpenWorldGame {
     this.hazards.length = 0;
     this.dashEchoes.length = 0;
     this.activeBossLock = null;
+    this.nearestInteractable = null;
     this.vfx.clearAll();
     this.spawner.camps.length = 0;
     this.spawner.chests.length = 0;
@@ -4789,6 +4823,17 @@ export class PixTelOpenWorldGame {
       return;
     }
 
+    if (pkt.type === "revive_denied") {
+      if (pkt.reviverId === this.coop.localId) {
+        this.pendingReviveTargetId = null;
+        const rem = Math.max(1, Math.ceil(pkt.remainingSec));
+        this.reviveCooldowns.set(this.coop.localId, this.time - Math.max(0, 25 - rem));
+        this.ui.onToast(`⏳ Hồi cứu còn ${rem}s`, "warn");
+        this.ui.onHudUpdate();
+      }
+      return;
+    }
+
     if (pkt.type === "party_roster") {
       for (const pl of pkt.players) {
         this._upsertRemotePlayer(pl);
@@ -5088,6 +5133,18 @@ export class PixTelOpenWorldGame {
 
     if (pkt.type === "reaction_vfx") {
       if (!this.coop.isHost) {
+        if (pkt.tag.includes("CỘNG HƯỞNG TỔ ĐỘI")) {
+          if (!this.player.downed && this.player.hp > 0) {
+            const dx = this.player.x - pkt.x;
+            const dy = this.player.y - pkt.y;
+            if (Math.abs(dx) <= 420 && Math.abs(dy) <= 420 && dx * dx + dy * dy <= 176400) {
+              this.player.overdrive = Math.min(100, this.player.overdrive + 5);
+            }
+          }
+          this.vfx.spawnPooled("explode-plasma", { x: pkt.x, y: pkt.y - 6 });
+          this.vfx.spawnDamageText(pkt.x, pkt.y - 26, pkt.tag, { crit: true, color: pkt.color });
+          return;
+        }
         this.stats.reactionsTriggered = (this.stats.reactionsTriggered ?? 0) + 1;
         this.quests.recordEvent("trigger_reaction", undefined, 1);
         this.vfx.spawnPooled("explode-plasma", { x: pkt.x, y: pkt.y - 6 });
@@ -7276,6 +7333,7 @@ export class PixTelOpenWorldGame {
   }
 
   getQuestGuideTarget(): { x: number; y: number; label: string } | null {
+    if (this.inTutorialDojo) return null;
     const tracked = this.quests.getTrackedQuests()[0];
     if (!tracked) return null;
     const { def, progress } = tracked;
@@ -8198,6 +8256,12 @@ export class PixTelOpenWorldGame {
     return best;
   }
 
+  public getReviveCooldownRemaining(): number {
+    const lastRevive = this.reviveCooldowns.get(this.coop.localId) ?? -Infinity;
+    const remaining = 25 - (this.time - lastRevive);
+    return remaining > 0 ? Math.ceil(remaining) : 0;
+  }
+
   private _tryReviveNearby(): boolean {
     const target = this.getNearestDownedAlly(48);
     if (!target) return false;
@@ -8224,8 +8288,14 @@ export class PixTelOpenWorldGame {
     if (dx * dx + dy * dy > 2304) return;
 
     const lastRevive = this.reviveCooldowns.get(reviverId) ?? -Infinity;
-    if (this.time - lastRevive < 60) {
-      if (reviverIsLocal) this.ui.onToast("Cứu đồng đội đang hồi chiêu. Hãy chờ thêm!", "warn");
+    const elapsed = this.time - lastRevive;
+    if (elapsed < 25) {
+      const remainingSec = Math.max(1, Math.ceil(25 - elapsed));
+      if (reviverIsLocal) {
+        this.ui.onToast(`⏳ Hồi cứu còn ${remainingSec}s`, "warn");
+      } else {
+        this.coop.send({ type: "revive_denied", reviverId, remainingSec }, reviverId);
+      }
       return;
     }
     this.reviveCooldowns.set(reviverId, this.time);
@@ -8261,6 +8331,7 @@ export class PixTelOpenWorldGame {
       target.snap.hp = Math.max(1, Math.round(target.snap.maxHp * 0.35));
       if (this.pendingReviveTargetId === targetId) {
         this.pendingReviveTargetId = null;
+        this.reviveCooldowns.set(this.coop.localId, this.time);
         this.recordAchievementCounter("alliesRevived", 1);
         this.triggerHonorBurst("🪽 CỨU ĐỒNG ĐỘI");
       }
@@ -8808,21 +8879,23 @@ export class PixTelOpenWorldGame {
     // Nearest [F] Interactable (includes Ancient Lore Tablets & Starter Stash!)
     const needsStarterStash =
       !this.inv.getValidEquippedWeapon(p.classId) && this.inv.stash.length > 0;
-    this.nearestInteractable = findNearestInteractable(
-      p.x,
-      p.y,
-      this.colorSys,
-      this.spawner.chests,
-      this.spawner.groundLoot,
-      this.discoveredLore,
-      needsStarterStash,
-      this.completedTrials,
-      this.getPostgameUnlocked(),
-      this.currentMapId,
-      this.unlockedMapWaypointsByMap.get(this.currentMapId),
-      this.unlockedPortalIds,
-      this.noticeBoardRead
-    );
+    this.nearestInteractable = this.inTutorialDojo
+      ? null
+      : findNearestInteractable(
+          p.x,
+          p.y,
+          this.colorSys,
+          this.spawner.chests,
+          this.spawner.groundLoot,
+          this.discoveredLore,
+          needsStarterStash,
+          this.completedTrials,
+          this.getPostgameUnlocked(),
+          this.currentMapId,
+          this.unlockedMapWaypointsByMap.get(this.currentMapId),
+          this.unlockedPortalIds,
+          this.noticeBoardRead
+        );
 
     // Smooth camera follow clamped to world bounds
     const targetCamX = this._clampCamX(p.x - this.viewW / 2);
@@ -9016,7 +9089,7 @@ export class PixTelOpenWorldGame {
           time: this.time,
           lightBatch,
         });
-        drawPa1Plaque(ctx, sx, Math.round(sy - 44), "CLASS ALTAR [F]", "#5ef2ff");
+        drawPa1Plaque(ctx, sx, Math.round(sy - 44), "ĐÀI ĐỔI CLASS [F]", "#5ef2ff");
         return;
       }
       case "stash_chest": {
@@ -9031,7 +9104,7 @@ export class PixTelOpenWorldGame {
           focusMode: slot.focusMode,
           lightBatch,
         });
-        const label = needsStarterStash ? "STARTER STASH [F]" : "STASH CHEST [F]";
+        const label = needsStarterStash ? "RƯƠNG TÂN THỦ [F]" : "RƯƠNG ĐỒ [F]";
         drawPa1Plaque(ctx, sx, Math.round(sy - 32), label, needsStarterStash ? "#ffe066" : "#5ef2ff");
         if (needsStarterStash) {
           const by = Math.round(sy - 44 + Math.sin(this.time * 7) * 2);
@@ -9054,7 +9127,7 @@ export class PixTelOpenWorldGame {
           focusMode: slot.focusMode,
           lightBatch,
         });
-        drawPa1Plaque(ctx, sx, Math.round(sy - 42), "GACHA ALTAR [F]", "#ff99cc");
+        drawPa1Plaque(ctx, sx, Math.round(sy - 42), "ĐÀI GACHA [F]", "#ff99cc");
         return;
       }
       case "notice_board": {
@@ -9071,7 +9144,7 @@ export class PixTelOpenWorldGame {
             ctx,
             sx,
             Math.round(this.noticeBoardRead ? sy - 31 : sy - 43),
-            "NOTICE BOARD [F]",
+            "BẢNG THÔNG BÁO [F]",
             "#ffe066"
           );
         }
@@ -9159,7 +9232,7 @@ export class PixTelOpenWorldGame {
           }
         }
         if (slot.showPlaque) {
-          drawPa1Plaque(ctx, sx, sy - 36, slot.active ? "TRIAL ACTIVE" : "TRIAL [F]", slot.color);
+          drawPa1Plaque(ctx, sx, sy - 36, slot.active ? "ĐANG THỬ THÁCH" : "THỬ THÁCH [F]", slot.color);
         }
         return;
       }
@@ -10402,26 +10475,28 @@ export class PixTelOpenWorldGame {
 
     // 3. Active Waypoint pad glow (color batched + flushed with Ground Loot!)
     const padAtlas = this.vfx.getAtlas("waypoint-pad");
-    if (!this.world.mapId) {
-      for (let i = 0; i < WAYPOINTS.length; i++) {
-        const wp = WAYPOINTS[i]!;
-        if (!this.colorSys.unlockedWaypoints.has(wp.id)) continue;
-        const sx = wp.tx * TILE_SIZE + 8 - camX;
-        const sy = wp.ty * TILE_SIZE + 12 - camY;
-        if (sx < -32 || sy < -32 || sx > this.viewW + 32 || sy > this.viewH + 32) continue;
-        this.vfx.drawAtlasColorOnly(ctx, padAtlas, sx, sy, this.time, 0, false, 0.85, 0.9);
-      }
-    } else {
-      const unlockedSet = this.unlockedMapWaypointsByMap.get(this.world.mapId);
-      if (unlockedSet && unlockedSet.size > 0) {
-        const expWps = EXPANSION_MAPS[this.world.mapId].waypoints;
-        for (let i = 0; i < expWps.length; i++) {
-          const waypoint = expWps[i]!;
-          if (!unlockedSet.has(waypoint.id)) continue;
-          const sx = waypoint.tx * TILE_SIZE + 8 - camX;
-          const sy = waypoint.ty * TILE_SIZE + 12 - camY;
+    if (!this.inTutorialDojo) {
+      if (!this.world.mapId) {
+        for (let i = 0; i < WAYPOINTS.length; i++) {
+          const wp = WAYPOINTS[i]!;
+          if (!this.colorSys.unlockedWaypoints.has(wp.id)) continue;
+          const sx = wp.tx * TILE_SIZE + 8 - camX;
+          const sy = wp.ty * TILE_SIZE + 12 - camY;
           if (sx < -32 || sy < -32 || sx > this.viewW + 32 || sy > this.viewH + 32) continue;
           this.vfx.drawAtlasColorOnly(ctx, padAtlas, sx, sy, this.time, 0, false, 0.85, 0.9);
+        }
+      } else {
+        const unlockedSet = this.unlockedMapWaypointsByMap.get(this.world.mapId);
+        if (unlockedSet && unlockedSet.size > 0) {
+          const expWps = EXPANSION_MAPS[this.world.mapId].waypoints;
+          for (let i = 0; i < expWps.length; i++) {
+            const waypoint = expWps[i]!;
+            if (!unlockedSet.has(waypoint.id)) continue;
+            const sx = waypoint.tx * TILE_SIZE + 8 - camX;
+            const sy = waypoint.ty * TILE_SIZE + 12 - camY;
+            if (sx < -32 || sy < -32 || sx > this.viewW + 32 || sy > this.viewH + 32) continue;
+            this.vfx.drawAtlasColorOnly(ctx, padAtlas, sx, sy, this.time, 0, false, 0.85, 0.9);
+          }
         }
       }
     }
@@ -10543,144 +10618,146 @@ export class PixTelOpenWorldGame {
         ? this.screenToWorld(this.mouseScreenX, this.mouseScreenY)
         : null;
 
-    const portals = MAP_CATALOG[this.currentMapId].portals;
-    const pStats = this._portalStatsScratch;
-    pStats.atk = this.player.atk;
-    pStats.mag = this.player.mag ?? 0;
-    pStats.def = this.player.def;
-    pStats.maxHp = this.player.maxHp;
-    const pOpts = this._portalAccessOptsScratch;
-    pOpts.playerLevel = this.player.level;
-    pOpts.gold = this.inv.gold;
-    pOpts.unlockedPortalIds = this.unlockedPortalIds;
-    pOpts.defeatedBossIds = this.defeatedBossIds;
+    if (!this.inTutorialDojo) {
+      const portals = MAP_CATALOG[this.currentMapId].portals;
+      const pStats = this._portalStatsScratch;
+      pStats.atk = this.player.atk;
+      pStats.mag = this.player.mag ?? 0;
+      pStats.def = this.player.def;
+      pStats.maxHp = this.player.maxHp;
+      const pOpts = this._portalAccessOptsScratch;
+      pOpts.playerLevel = this.player.level;
+      pOpts.gold = this.inv.gold;
+      pOpts.unlockedPortalIds = this.unlockedPortalIds;
+      pOpts.defeatedBossIds = this.defeatedBossIds;
 
-    for (let i = 0; i < portals.length; i++) {
-      const portal = portals[i]!;
-      const sx = Math.round(portal.x - camX);
-      const sy = Math.round(portal.y - camY);
-      if (sx < -40 || sy < -42 || sx > this.viewW + 40 || sy > this.viewH + 36) continue;
-      const destMeta = MAP_CATALOG[portal.toMapId];
-      const rule = getPortalUnlockRule(portal.id);
-      const isDungeonGate = portal.id === "town_to_dungeon";
-      const isSealed = Boolean(rule && !rule.alwaysCheckRequirements && !this.unlockedPortalIds.has(portal.id));
-      pOpts.portalId = portal.id;
-      const access = evaluatePortalAccess(pOpts);
-      const locked = !canEnterMap(portal.toMapId, this.player.level) || !access.allowed;
-      const tierColor = isDungeonGate
-        ? "#c084fc"
-        : isSealed
-          ? "#ff9b26"
-          : destMeta.difficultyTier.color;
-      const isNearest =
-        this.nearestInteractable?.kind === "portal" &&
-        this.nearestInteractable.portal.id === portal.id;
-      const focusMode = this._getInteractFocusMode(portal.x, portal.y, isNearest, 20, worldMouse);
+      for (let i = 0; i < portals.length; i++) {
+        const portal = portals[i]!;
+        const sx = Math.round(portal.x - camX);
+        const sy = Math.round(portal.y - camY);
+        if (sx < -40 || sy < -42 || sx > this.viewW + 40 || sy > this.viewH + 36) continue;
+        const destMeta = MAP_CATALOG[portal.toMapId];
+        const rule = getPortalUnlockRule(portal.id);
+        const isDungeonGate = portal.id === "town_to_dungeon";
+        const isSealed = Boolean(rule && !rule.alwaysCheckRequirements && !this.unlockedPortalIds.has(portal.id));
+        pOpts.portalId = portal.id;
+        const access = evaluatePortalAccess(pOpts);
+        const locked = !canEnterMap(portal.toMapId, this.player.level) || !access.allowed;
+        const tierColor = isDungeonGate
+          ? "#c084fc"
+          : isSealed
+            ? "#ff9b26"
+            : destMeta.difficultyTier.color;
+        const isNearest =
+          this.nearestInteractable?.kind === "portal" &&
+          this.nearestInteractable.portal.id === portal.id;
+        const focusMode = this._getInteractFocusMode(portal.x, portal.y, isNearest, 20, worldMouse);
 
-      const pSlot = this._allocDrawSlot(portal.y - 12, "portal");
-      pSlot.sx = sx;
-      pSlot.sy = sy;
-      pSlot.portal = portal;
-      pSlot.locked = locked;
-      pSlot.tierColor = tierColor;
-      pSlot.isSealed = isSealed;
-      pSlot.focusMode = focusMode;
+        const pSlot = this._allocDrawSlot(portal.y - 12, "portal");
+        pSlot.sx = sx;
+        pSlot.sy = sy;
+        pSlot.portal = portal;
+        pSlot.locked = locked;
+        pSlot.tierColor = tierColor;
+        pSlot.isSealed = isSealed;
+        pSlot.focusMode = focusMode;
 
-      if (focusMode !== "none") {
-        const plaqueSlot = this._allocDrawSlot(portal.y + 28, "portal_plaque");
-        plaqueSlot.sx = sx;
-        plaqueSlot.sy = sy;
-        plaqueSlot.portal = portal;
-        plaqueSlot.locked = locked;
-        plaqueSlot.minLevel = destMeta.minLevel;
-        plaqueSlot.tierColor = tierColor;
-      }
-    }
-
-    // Town Buildings
-    for (let i = 0; i < this.world.buildings.length; i++) {
-      const b = this.world.buildings[i]!;
-      const sx = Math.round(b.x - camX);
-      const sy = Math.round(b.y - camY);
-      if (sx < -72 || sy < -72 || sx > this.viewW + 72 || sy > this.viewH + 72) continue;
-      if (b.kind === "classAltar") {
-        const focusMode = this._getInteractFocusMode(
-          b.x,
-          b.y,
-          this.nearestInteractable?.kind === "altar",
-          22,
-          worldMouse
-        );
-        const slot = this._allocDrawSlot(b.y, "class_altar");
-        slot.sx = sx;
-        slot.sy = sy;
-        slot.focusMode = focusMode;
-      } else {
-        const slot = this._allocDrawSlot(b.y, "building");
-        slot.sx = sx;
-        slot.sy = sy;
-        slot.img = sprites.buildings[b.kind];
-      }
-    }
-
-    if (!this.world.mapId) {
-      // Personal Storage Chest right beside Spawn
-      {
-        const cx = STORAGE_CHEST_POS.tx * TILE_SIZE + 8;
-        const cy = STORAGE_CHEST_POS.ty * TILE_SIZE + 10;
-        const sx = Math.round(cx - camX);
-        const sy = Math.round(cy - camY);
-        if (sx > -44 && sy > -56 && sx < this.viewW + 44 && sy < this.viewH + 44) {
-          const slot = this._allocDrawSlot(cy, "stash_chest");
-          slot.sx = sx;
-          slot.sy = sy;
-          slot.focusMode = this._getInteractFocusMode(
-            cx,
-            cy,
-            this.nearestInteractable?.kind === "stash_chest",
-            18,
-            worldMouse
-          );
+        if (focusMode !== "none") {
+          const plaqueSlot = this._allocDrawSlot(portal.y + 28, "portal_plaque");
+          plaqueSlot.sx = sx;
+          plaqueSlot.sy = sy;
+          plaqueSlot.portal = portal;
+          plaqueSlot.locked = locked;
+          plaqueSlot.minLevel = destMeta.minLevel;
+          plaqueSlot.tierColor = tierColor;
         }
       }
 
-      // Seasonal Gacha Altar
-      {
-        const gx = GACHA_ALTAR_POS.tx * TILE_SIZE + 8;
-        const gy = GACHA_ALTAR_POS.ty * TILE_SIZE + 10;
-        const sx = Math.round(gx - camX);
-        const sy = Math.round(gy - camY);
-        if (sx > -48 && sy > -56 && sx < this.viewW + 48 && sy < this.viewH + 48) {
-          const slot = this._allocDrawSlot(gy, "gacha_altar");
-          slot.sx = sx;
-          slot.sy = sy;
-          slot.focusMode = this._getInteractFocusMode(
-            gx,
-            gy,
-            this.nearestInteractable?.kind === "gacha_altar",
-            20,
+      // Town Buildings
+      for (let i = 0; i < this.world.buildings.length; i++) {
+        const b = this.world.buildings[i]!;
+        const sx = Math.round(b.x - camX);
+        const sy = Math.round(b.y - camY);
+        if (sx < -72 || sy < -72 || sx > this.viewW + 72 || sy > this.viewH + 72) continue;
+        if (b.kind === "classAltar") {
+          const focusMode = this._getInteractFocusMode(
+            b.x,
+            b.y,
+            this.nearestInteractable?.kind === "altar",
+            22,
             worldMouse
           );
+          const slot = this._allocDrawSlot(b.y, "class_altar");
+          slot.sx = sx;
+          slot.sy = sy;
+          slot.focusMode = focusMode;
+        } else {
+          const slot = this._allocDrawSlot(b.y, "building");
+          slot.sx = sx;
+          slot.sy = sy;
+          slot.img = sprites.buildings[b.kind];
         }
       }
 
-      // Town Notice Board
-      {
-        const nx = TOWN_NOTICE_BOARD_POS.tx * TILE_SIZE + 8;
-        const ny = TOWN_NOTICE_BOARD_POS.ty * TILE_SIZE + 10;
-        const sx = Math.round(nx - camX);
-        const sy = Math.round(ny - camY);
-        if (sx > -44 && sy > -52 && sx < this.viewW + 44 && sy < this.viewH + 44) {
-          const slot = this._allocDrawSlot(ny, "notice_board");
-          slot.sx = sx;
-          slot.sy = sy;
-          slot.focusMode = this._getInteractFocusMode(
-            nx,
-            ny,
-            this.nearestInteractable?.kind === "notice_board",
-            18,
-            worldMouse
-          );
+      if (!this.world.mapId) {
+        // Personal Storage Chest right beside Spawn
+        {
+          const cx = STORAGE_CHEST_POS.tx * TILE_SIZE + 8;
+          const cy = STORAGE_CHEST_POS.ty * TILE_SIZE + 10;
+          const sx = Math.round(cx - camX);
+          const sy = Math.round(cy - camY);
+          if (sx > -44 && sy > -56 && sx < this.viewW + 44 && sy < this.viewH + 44) {
+            const slot = this._allocDrawSlot(cy, "stash_chest");
+            slot.sx = sx;
+            slot.sy = sy;
+            slot.focusMode = this._getInteractFocusMode(
+              cx,
+              cy,
+              this.nearestInteractable?.kind === "stash_chest",
+              18,
+              worldMouse
+            );
+          }
+        }
+
+        // Seasonal Gacha Altar
+        {
+          const gx = GACHA_ALTAR_POS.tx * TILE_SIZE + 8;
+          const gy = GACHA_ALTAR_POS.ty * TILE_SIZE + 10;
+          const sx = Math.round(gx - camX);
+          const sy = Math.round(gy - camY);
+          if (sx > -48 && sy > -56 && sx < this.viewW + 48 && sy < this.viewH + 48) {
+            const slot = this._allocDrawSlot(gy, "gacha_altar");
+            slot.sx = sx;
+            slot.sy = sy;
+            slot.focusMode = this._getInteractFocusMode(
+              gx,
+              gy,
+              this.nearestInteractable?.kind === "gacha_altar",
+              20,
+              worldMouse
+            );
+          }
+        }
+
+        // Town Notice Board
+        {
+          const nx = TOWN_NOTICE_BOARD_POS.tx * TILE_SIZE + 8;
+          const ny = TOWN_NOTICE_BOARD_POS.ty * TILE_SIZE + 10;
+          const sx = Math.round(nx - camX);
+          const sy = Math.round(ny - camY);
+          if (sx > -44 && sy > -52 && sx < this.viewW + 44 && sy < this.viewH + 44) {
+            const slot = this._allocDrawSlot(ny, "notice_board");
+            slot.sx = sx;
+            slot.sy = sy;
+            slot.focusMode = this._getInteractFocusMode(
+              nx,
+              ny,
+              this.nearestInteractable?.kind === "notice_board",
+              18,
+              worldMouse
+            );
+          }
         }
       }
     }
@@ -10707,103 +10784,105 @@ export class PixTelOpenWorldGame {
     }
 
     // Chroma Waypoints, Ancient Lore Tablets, Trial Shrines
-    if (!this.world.mapId) {
-      for (let i = 0; i < WAYPOINTS.length; i++) {
-        const wp = WAYPOINTS[i]!;
-        const wx = wp.tx * TILE_SIZE + 8;
-        const wy = wp.ty * TILE_SIZE + 10;
-        const sx = Math.round(wx - camX);
-        const sy = Math.round(wy - camY);
-        if (sx < -36 || sy < -52 || sx > this.viewW + 36 || sy > this.viewH + 52) continue;
-        const slot = this._allocDrawSlot(wy, "waypoint");
-        slot.sx = sx;
-        slot.sy = sy;
-        slot.theme = wp.biome;
-        slot.unlocked = this.colorSys.unlockedWaypoints.has(wp.id);
-        slot.isRespawnPoint = this.player.respawnWaypointId === wp.id;
-        slot.focusMode = this._getInteractFocusMode(
-          wx,
-          wy,
-          this.nearestInteractable?.kind === "waypoint" && this.nearestInteractable.wp.id === wp.id,
-          18,
-          worldMouse
-        );
-      }
+    if (!this.inTutorialDojo) {
+      if (!this.world.mapId) {
+        for (let i = 0; i < WAYPOINTS.length; i++) {
+          const wp = WAYPOINTS[i]!;
+          const wx = wp.tx * TILE_SIZE + 8;
+          const wy = wp.ty * TILE_SIZE + 10;
+          const sx = Math.round(wx - camX);
+          const sy = Math.round(wy - camY);
+          if (sx < -36 || sy < -52 || sx > this.viewW + 36 || sy > this.viewH + 52) continue;
+          const slot = this._allocDrawSlot(wy, "waypoint");
+          slot.sx = sx;
+          slot.sy = sy;
+          slot.theme = wp.biome;
+          slot.unlocked = this.colorSys.unlockedWaypoints.has(wp.id);
+          slot.isRespawnPoint = this.player.respawnWaypointId === wp.id;
+          slot.focusMode = this._getInteractFocusMode(
+            wx,
+            wy,
+            this.nearestInteractable?.kind === "waypoint" && this.nearestInteractable.wp.id === wp.id,
+            18,
+            worldMouse
+          );
+        }
 
-      for (let i = 0; i < LORE_TABLETS.length; i++) {
-        const lore = LORE_TABLETS[i]!;
-        const wx = lore.tx * TILE_SIZE + 8;
-        const wy = lore.ty * TILE_SIZE + 10;
-        const sx = Math.round(wx - camX);
-        const sy = Math.round(wy - camY);
-        if (sx < -28 || sy < -40 || sx > this.viewW + 28 || sy > this.viewH + 34) continue;
-        const slot = this._allocDrawSlot(wy, "lore");
-        slot.sx = sx;
-        slot.sy = sy;
-        slot.isRead = this.discoveredLore.has(lore.id);
-        slot.focusMode = this._getInteractFocusMode(
-          wx,
-          wy,
-          this.nearestInteractable?.kind === "lore" && this.nearestInteractable.lore.id === lore.id,
-          16,
-          worldMouse
-        );
-      }
+        for (let i = 0; i < LORE_TABLETS.length; i++) {
+          const lore = LORE_TABLETS[i]!;
+          const wx = lore.tx * TILE_SIZE + 8;
+          const wy = lore.ty * TILE_SIZE + 10;
+          const sx = Math.round(wx - camX);
+          const sy = Math.round(wy - camY);
+          if (sx < -28 || sy < -40 || sx > this.viewW + 28 || sy > this.viewH + 34) continue;
+          const slot = this._allocDrawSlot(wy, "lore");
+          slot.sx = sx;
+          slot.sy = sy;
+          slot.isRead = this.discoveredLore.has(lore.id);
+          slot.focusMode = this._getInteractFocusMode(
+            wx,
+            wy,
+            this.nearestInteractable?.kind === "lore" && this.nearestInteractable.lore.id === lore.id,
+            16,
+            worldMouse
+          );
+        }
 
-      const postgameUnlocked = this.getPostgameUnlocked();
-      for (let i = 0; i < TRIAL_SHRINES.length; i++) {
-        const trial = TRIAL_SHRINES[i]!;
-        if (trial.id === "trial_eraser_echo" && !postgameUnlocked) continue;
-        const wx = trial.tx * TILE_SIZE + 8;
-        const wy = trial.ty * TILE_SIZE + 10;
-        const sx = Math.round(wx - camX);
-        const sy = Math.round(wy - camY);
-        if (sx < -34 || sy < -44 || sx > this.viewW + 34 || sy > this.viewH + 36) continue;
-        const complete = this.completedTrials.has(trial.id);
-        const active = this.activeTrial?.id === trial.id;
-        const pdx = this.player.x - wx;
-        const pdy = this.player.y - wy;
-        const slot = this._allocDrawSlot(wy, "trial");
-        slot.sx = sx;
-        slot.sy = sy;
-        slot.complete = complete;
-        slot.active = active;
-        slot.isEcho = trial.id === "trial_eraser_echo";
-        slot.color = complete ? "#44ee88" : slot.isEcho ? "#c266ff" : "#ffcc55";
-        slot.showPlaque = Math.abs(pdx) < 112 && Math.abs(pdy) < 112 && pdx * pdx + pdy * pdy < 12544;
-        slot.focusMode = this._getInteractFocusMode(
-          wx,
-          wy,
-          this.nearestInteractable?.kind === "trial" && this.nearestInteractable.challengeId === trial.id,
-          18,
-          worldMouse
-        );
-      }
-    } else {
-      const activeMapId = this.world.mapId;
-      const expWps = EXPANSION_MAPS[activeMapId].waypoints;
-      const unlockedSet = this.unlockedMapWaypointsByMap.get(activeMapId);
-      for (let i = 0; i < expWps.length; i++) {
-        const waypoint = expWps[i]!;
-        const wx = waypoint.tx * TILE_SIZE + 8;
-        const wy = waypoint.ty * TILE_SIZE + 10;
-        const sx = Math.round(wx - camX);
-        const sy = Math.round(wy - camY);
-        if (sx < -36 || sy < -52 || sx > this.viewW + 36 || sy > this.viewH + 52) continue;
-        const slot = this._allocDrawSlot(wy, "waypoint");
-        slot.sx = sx;
-        slot.sy = sy;
-        slot.theme = activeMapId;
-        slot.unlocked = unlockedSet ? unlockedSet.has(waypoint.id) : false;
-        slot.isRespawnPoint = this.player.respawnWaypointId === waypoint.id;
-        slot.focusMode = this._getInteractFocusMode(
-          wx,
-          wy,
-          this.nearestInteractable?.kind === "map_waypoint" &&
-            this.nearestInteractable.waypoint.id === waypoint.id,
-          18,
-          worldMouse
-        );
+        const postgameUnlocked = this.getPostgameUnlocked();
+        for (let i = 0; i < TRIAL_SHRINES.length; i++) {
+          const trial = TRIAL_SHRINES[i]!;
+          if (trial.id === "trial_eraser_echo" && !postgameUnlocked) continue;
+          const wx = trial.tx * TILE_SIZE + 8;
+          const wy = trial.ty * TILE_SIZE + 10;
+          const sx = Math.round(wx - camX);
+          const sy = Math.round(wy - camY);
+          if (sx < -34 || sy < -44 || sx > this.viewW + 34 || sy > this.viewH + 36) continue;
+          const complete = this.completedTrials.has(trial.id);
+          const active = this.activeTrial?.id === trial.id;
+          const pdx = this.player.x - wx;
+          const pdy = this.player.y - wy;
+          const slot = this._allocDrawSlot(wy, "trial");
+          slot.sx = sx;
+          slot.sy = sy;
+          slot.complete = complete;
+          slot.active = active;
+          slot.isEcho = trial.id === "trial_eraser_echo";
+          slot.color = complete ? "#44ee88" : slot.isEcho ? "#c266ff" : "#ffcc55";
+          slot.showPlaque = Math.abs(pdx) < 112 && Math.abs(pdy) < 112 && pdx * pdx + pdy * pdy < 12544;
+          slot.focusMode = this._getInteractFocusMode(
+            wx,
+            wy,
+            this.nearestInteractable?.kind === "trial" && this.nearestInteractable.challengeId === trial.id,
+            18,
+            worldMouse
+          );
+        }
+      } else {
+        const activeMapId = this.world.mapId;
+        const expWps = EXPANSION_MAPS[activeMapId].waypoints;
+        const unlockedSet = this.unlockedMapWaypointsByMap.get(activeMapId);
+        for (let i = 0; i < expWps.length; i++) {
+          const waypoint = expWps[i]!;
+          const wx = waypoint.tx * TILE_SIZE + 8;
+          const wy = waypoint.ty * TILE_SIZE + 10;
+          const sx = Math.round(wx - camX);
+          const sy = Math.round(wy - camY);
+          if (sx < -36 || sy < -52 || sx > this.viewW + 36 || sy > this.viewH + 52) continue;
+          const slot = this._allocDrawSlot(wy, "waypoint");
+          slot.sx = sx;
+          slot.sy = sy;
+          slot.theme = activeMapId;
+          slot.unlocked = unlockedSet ? unlockedSet.has(waypoint.id) : false;
+          slot.isRespawnPoint = this.player.respawnWaypointId === waypoint.id;
+          slot.focusMode = this._getInteractFocusMode(
+            wx,
+            wy,
+            this.nearestInteractable?.kind === "map_waypoint" &&
+              this.nearestInteractable.waypoint.id === waypoint.id,
+            18,
+            worldMouse
+          );
+        }
       }
     }
 
@@ -10872,28 +10951,30 @@ export class PixTelOpenWorldGame {
     }
 
     // Active Map NPCs
-    const mapNpcs = getCachedNpcsForMap(this.currentMapId);
-    for (let i = 0; i < mapNpcs.length; i++) {
-      const npc = mapNpcs[i]!;
-      const nx = npc.tx * TILE_SIZE + 8;
-      const ny = npc.ty * TILE_SIZE + 8;
-      const sx = Math.round(nx - camX);
-      const sy = Math.round(ny - camY);
-      if (sx < -32 || sy < -36 || sx > this.viewW + 32 || sy > this.viewH + 36) continue;
-      const isNearest = this.nearestInteractable?.kind === "npc" && this.nearestInteractable.npc.id === npc.id;
-      const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18, worldMouse);
-      const ndx = this.player.x - nx;
-      const ndy = this.player.y - ny;
-      const near64 = Math.abs(ndx) <= 64 && Math.abs(ndy) <= 64 && ndx * ndx + ndy * ndy <= 4096;
-      const slot = this._allocDrawSlot(ny, "npc");
-      slot.sx = sx;
-      slot.sy = sy;
-      slot.npc = npc;
-      slot.isTownPa1Npc = TOWN_PA1_NPC_IDS.has(npc.id);
-      slot.facing = near64 || focusMode !== "none" ? (this.player.x < nx ? -1 : 1) : 1;
-      slot.bleached = !this.colorSys.isWorldPosRestored(nx, ny);
-      slot.focusMode = focusMode;
-      slot.marker = this.quests.getNpcMarker(npc.id);
+    if (!this.inTutorialDojo) {
+      const mapNpcs = getCachedNpcsForMap(this.currentMapId);
+      for (let i = 0; i < mapNpcs.length; i++) {
+        const npc = mapNpcs[i]!;
+        const nx = npc.tx * TILE_SIZE + 8;
+        const ny = npc.ty * TILE_SIZE + 8;
+        const sx = Math.round(nx - camX);
+        const sy = Math.round(ny - camY);
+        if (sx < -32 || sy < -36 || sx > this.viewW + 32 || sy > this.viewH + 36) continue;
+        const isNearest = this.nearestInteractable?.kind === "npc" && this.nearestInteractable.npc.id === npc.id;
+        const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18, worldMouse);
+        const ndx = this.player.x - nx;
+        const ndy = this.player.y - ny;
+        const near64 = Math.abs(ndx) <= 64 && Math.abs(ndy) <= 64 && ndx * ndx + ndy * ndy <= 4096;
+        const slot = this._allocDrawSlot(ny, "npc");
+        slot.sx = sx;
+        slot.sy = sy;
+        slot.npc = npc;
+        slot.isTownPa1Npc = TOWN_PA1_NPC_IDS.has(npc.id);
+        slot.facing = near64 || focusMode !== "none" ? (this.player.x < nx ? -1 : 1) : 1;
+        slot.bleached = !this.colorSys.isWorldPosRestored(nx, ny);
+        slot.focusMode = focusMode;
+        slot.marker = this.quests.getNpcMarker(npc.id);
+      }
     }
 
     // Compile Turrets
@@ -12151,6 +12232,8 @@ export class PixTelOpenWorldGame {
 
     // 2. Shared Co-op Loot Parcels
     const parcels = this.coopSharedLoot.getParcelsForMap(this.currentMapId);
+    const hasDownedAllyInRange =
+      parcels.length > 0 && this.coop.isConnected && Boolean(this.getNearestDownedAlly(48));
     for (let i = 0; i < parcels.length; i++) {
       const pcl = parcels[i]!;
       const sx = Math.round(pcl.x - camX);
@@ -12179,7 +12262,7 @@ export class PixTelOpenWorldGame {
       });
       const pdx = this.player.x - pcl.x;
       const pdy = this.player.y - pcl.y;
-      if (Math.abs(pdx) <= 44 && Math.abs(pdy) <= 44 && pdx * pdx + pdy * pdy <= 1936) {
+      if (!hasDownedAllyInRange && Math.abs(pdx) <= 44 && Math.abs(pdy) <= 44 && pdx * pdx + pdy * pdy <= 1936) {
         drawOutlinedCanvasText(ctx, `[F] Nhặt quà (${pcl.senderName})`, sx, sy + 14, {
           sizePx: 8,
           weight: 700,
@@ -12263,17 +12346,25 @@ export class PixTelOpenWorldGame {
 
   private _bindInputs() {
     window.addEventListener("keydown", (e) => {
-      if (e.code === "F11") {
-        e.preventDefault();
-        this.toggleFullscreen();
+      const activeEl = document.activeElement as HTMLElement | null;
+      const activeTag = activeEl?.tagName;
+      if (
+        activeTag === "INPUT" ||
+        activeTag === "TEXTAREA" ||
+        activeTag === "SELECT" ||
+        activeEl?.isContentEditable
+      ) {
+        if (e.code === "Escape") {
+          activeEl?.blur();
+        }
         return;
       }
 
-      const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
-      if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
-        if (e.code === "Escape") {
-          (document.activeElement as HTMLElement).blur();
-        }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.code === "F11") {
+        e.preventDefault();
+        this.toggleFullscreen();
         return;
       }
 

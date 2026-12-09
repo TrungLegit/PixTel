@@ -71,8 +71,11 @@
         <!-- Top-Left Hero RPG Status Plate -->
         <div class="hud-panel pixel-panel hud-top-left mockup-bronze-panel">
           <div class="hud-plate-top">
-            <div class="hud-avatar-frame" role="button" tabindex="0" aria-label="Xem thông tin nhân vật" title="Xem thông tin nhân vật, Chỉ số, Clan, Trang bị &amp; Đổi tên">
-              <canvas id="hud-hero-avatar" width="52" height="52" aria-label="Chân dung anh hùng"></canvas>
+            <div class="hud-plate-left-col">
+              <div class="hud-avatar-frame" role="button" tabindex="0" data-touch-target aria-label="Xem thông tin nhân vật" title="Xem thông tin nhân vật, Chỉ số, Clan, Trang bị &amp; Đổi tên">
+                <canvas id="hud-hero-avatar" width="52" height="52" aria-label="Chân dung anh hùng"></canvas>
+              </div>
+              <button id="hud-gold" class="hud-gold" type="button" data-touch-target aria-expanded="false" title="Nhấn để xem Vàng (G) dùng làm gì">30 G</button>
             </div>
             <div class="hud-plate-bars">
               <div class="hud-hero-row">
@@ -105,6 +108,7 @@
               </div>
             </div>
           </div>
+          <div id="hud-gold-guide" class="hud-gold-guide hidden" role="dialog" aria-label="Công dụng của Vàng"></div>
           <div id="hud-downed-banner" class="hud-downed-banner hidden"></div>
           <button id="hud-stat-pts-btn" class="hud-stat-pts-btn hidden" title="Nhấn [I] để cộng điểm tiềm năng!">✨ +0 ĐIỂM TIỀM NĂNG [I]</button>
           <div id="hud-plate-extra" class="hud-plate-extra hidden">
@@ -112,11 +116,9 @@
               <div id="hud-weapon-mini" class="item-well hud-weapon-mini" title="Vũ khí đang trang bị">
                 <canvas id="hud-weapon-mini-cv" width="24" height="24"></canvas>
               </div>
-              <button id="hud-gold" class="hud-gold" type="button" data-touch-target aria-expanded="false" title="Nhấn để xem Vàng (G) dùng làm gì">30 G</button>
               <button id="hud-plate-profile-btn" class="hud-mini-btn" type="button" data-touch-target style="color:#ffd166;border-color:#ffd166" title="Mở Hồ Sơ, Danh Thiếp &amp; Ấn Ký Vinh Danh [C]">HỒ SƠ [C]</button>
               <div id="hud-session-badge" class="hud-session-badge">GUEST · KHÔNG LƯU VĨNH VIỄN</div>
             </div>
-            <div id="hud-gold-guide" class="hud-gold-guide hidden" role="dialog" aria-label="Công dụng của Vàng"></div>
             <div class="hud-meta-row">
               <span id="hud-biome">THỊ TRẤN KHỞI NGUYÊN (SAFE)</span>
             </div>
@@ -134,10 +136,11 @@
         <!-- Co-op Party Box -->
         <div id="hud-party-box" class="hud-panel hud-party-box hidden"></div>
 
-        <!-- Guided Beginner Practice Banner (stacked cleanly on left, never blocks center world!) -->
-        <div id="hud-tutorial-banner" class="hud-panel tutorial-banner hidden"></div>
         <div id="hud-trial-banner" class="hud-panel hud-trial-banner hidden"></div>
       </div>
+
+      <!-- Guided Beginner Practice Banner (top-level #hud-layer sibling so it never gets trapped in .hud-left-stack z-index) -->
+      <div id="hud-tutorial-banner" class="hud-panel tutorial-banner hidden"></div>
 
       <!-- Top-Center Boss HP & Bleach Shield Bar -->
       <div id="hud-boss-bar" class="hud-panel hud-boss-bar hidden">
@@ -588,7 +591,7 @@
         <div id="newbie-guide-wrap" class="tutorial-opt-row">
           <label class="tutorial-opt-toggle">
             <input type="checkbox" id="chk-newbie-guide" checked />
-            <span>🌱 Bật <b>Hướng Dẫn Thực Hành Từng Bước Cho Tân Thủ</b> khi vào game (Thưởng +50G & Dầu Phủ Quang Phổ)</span>
+            <span>🌱 Bật <b>Hướng Dẫn Thực Hành Từng Bước Cho Tân Thủ</b> khi vào game (Thưởng +80G & Dầu Phủ Quang Phổ)</span>
           </label>
         </div>
         <div class="title-actions">
@@ -727,7 +730,7 @@
               </div>
               <label id="create-guide-wrap" class="tutorial-opt-toggle ob-create-guide">
                 <input type="checkbox" id="chk-create-guide" checked />
-                <span>Tân thủ (+50G)</span>
+                <span>Tân thủ (+80G)</span>
               </label>
             </div>
 

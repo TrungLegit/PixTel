@@ -215,7 +215,7 @@ function renderFallbackHome(ctx: WikiRenderContext): string {
       <div class="wiki-hero-eyebrow">BIÊN NIÊN SỬ AETHEL-16 · BÁCH KHOA 16-BIT</div>
       <h1 class="wiki-hero-title">PIXTEL WIKI — TRA CỨU TOÀN DIỆN</h1>
       <p class="wiki-hero-sub">
-        Tra cứu trang bị 5 Tier, Độc Lạ, 23 Quái &amp; Boss, bảng Drop theo bản đồ, 9 Nguyên Tố &amp; 28+1 Phản Ứng,
+        Tra cứu trang bị 5 Tier, Độc Lạ, 5 Class &amp; 54 Kỹ Năng Vũ Khí [E], 27 Quái &amp; Boss trên 10 bản đồ, 9 Nguyên Tố &amp; 28+1 Phản Ứng,
         Lò Rèn Lăng Kính, Bia Ký và cẩm nang thực chiến. Nhấn <strong>/</strong> hoặc <strong>Ctrl+K</strong> để tìm nhanh bất cứ đâu.
       </p>
     </section>

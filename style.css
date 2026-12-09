@@ -791,7 +791,7 @@ body.hud-compact #minimap-canvas {
 }
 
 .toast-stack.boss-up {
-  top: 76px;
+  top: 116px;
 }
 
 .pixel-toast {
@@ -3745,19 +3745,12 @@ body.is-mobile-touch #game-canvas {
   cursor: default;
 }
 
-/* On mobile touch, action buttons + quick potion replace the desktop bottom hotbar completely in landscape */
 body.is-mobile-touch #slot-skill-lmb,
 body.is-mobile-touch #slot-skill-e,
 body.is-mobile-touch #slot-skill-q,
 body.is-mobile-touch #slot-dash,
 body.is-mobile-touch .hotbar-sep:not(.bag-sep) {
   display: none;
-}
-
-@media (min-width: 521px) {
-  body.is-mobile-touch .hud-bottom-bar {
-    display: none !important;
-  }
 }
 
 /* =========================================================================
@@ -11270,16 +11263,16 @@ body #screen-class-select.overlay-screen {
   font-weight: 700;
 }
 
-/* 4 Front Class Cards + Smooth Horizontal Scroll to 5th Class (Xạ Thủ Tinh Linh) */
+/* Fit all 5 Class Cards cleanly on Desktop without hiding Xạ Thủ Tinh Linh off-screen */
 #screen-class-select .ob-create-rail.ob-card-rail {
   position: absolute;
-  left: 23.8%;
+  left: 20.8%;
   top: 70.2%;
-  width: 51.4%;
+  width: 56.4%;
   height: 26.2%;
   display: flex;
   align-items: stretch;
-  gap: 12px;
+  gap: 8px;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x proximity;
@@ -11311,11 +11304,11 @@ body #screen-class-select.overlay-screen {
 }
 
 #screen-class-select .ob-rail-prev {
-  left: 20.4%;
+  left: 17.6%;
 }
 
 #screen-class-select .ob-rail-next {
-  left: 75.4%;
+  left: 74.6%;
 }
 
 #screen-class-select .ob-rail-arrow.is-edge {
@@ -11324,7 +11317,7 @@ body #screen-class-select.overlay-screen {
 
 #screen-class-select .ob-hex-btn.ob-class-card {
   position: relative;
-  flex: 0 0 calc((100% - 36px) / 4);
+  flex: 1 1 0;
   height: 100%;
   min-width: 44px;
   padding: 0;
@@ -11493,7 +11486,7 @@ body #screen-class-select.overlay-screen {
   position: absolute;
   left: 7.5%;
   right: 7.5%;
-  top: 52.4%;
+  top: 50.2%;
   display: flex !important;
   align-items: center;
   justify-content: space-between;
@@ -11527,7 +11520,8 @@ body #screen-class-select.overlay-screen {
   position: absolute;
   left: 7.5%;
   right: 7.5%;
-  top: 58.2%;
+  top: 55.2%;
+  height: auto;
   display: grid;
   grid-template-columns: 1fr 1.15fr;
   gap: 4px;
@@ -11553,7 +11547,7 @@ body #screen-class-select.overlay-screen {
   position: absolute;
   left: 7.5%;
   right: 7.5%;
-  top: 66.8%;
+  top: 66.2%;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -11585,7 +11579,7 @@ body #screen-class-select.overlay-screen {
   position: absolute;
   left: 7.5%;
   right: 7.5%;
-  top: 77.2%;
+  top: 77.0%;
   display: flex !important;
   align-items: center;
   justify-content: space-between;
@@ -11754,24 +11748,25 @@ body #screen-class-select.overlay-screen {
   }
 }
 
-/* Compact desktop 1024x571: keep skill boxes aligned over baked slots & prevent Tân thủ (+50G) right-edge clip */
+/* Compact desktop 1024x571: keep skill boxes aligned over baked slots & prevent Tân thủ (+80G) right-edge clip */
 @media (max-width: 1180px) and (min-width: 961px) {
   #screen-class-select .ob-create-info {
     padding: 6px !important;
   }
   #screen-class-select .ob-cls-head {
-    top: 50.8%;
+    top: 49.8%;
     left: 5%;
     right: 5%;
   }
   #screen-class-select .ob-cls-two-col {
-    top: 55.6%;
+    top: 54.8%;
     left: 5%;
     right: 5%;
+    height: auto;
     gap: 2px;
   }
   #screen-class-select #create-name-bar.ob-name-box {
-    top: 63.8%;
+    top: 64.6%;
     left: 5%;
     right: 5%;
   }
@@ -11783,7 +11778,7 @@ body #screen-class-select.overlay-screen {
     min-width: 28px;
   }
   #screen-class-select .ob-gender-guide-row {
-    top: 72.4%;
+    top: 74.0%;
     left: 5%;
     right: 5%;
     flex-wrap: wrap;
@@ -11853,7 +11848,7 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   transform: rotate(42deg);
 }
 
-/* Mobile Landscape Class Select (e.g. 844x390) */
+/* Mobile Landscape Class Select (e.g. 844x390 & 667x375) */
 @media (max-width: 960px) and (orientation: landscape), (max-height: 540px) and (orientation: landscape) {
   body #screen-class-select #create-char-shell.ob-create-shell {
     width: 100%;
@@ -11868,26 +11863,37 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   #screen-class-select .ob-create-topbar {
     top: 6px;
     left: 8px;
-    right: 36.5%;
+    right: 37%;
+    max-width: calc(63.5% - 14px);
     gap: 4px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    align-items: center;
   }
 
   #screen-class-select .ob-create-top-left,
   #screen-class-select .ob-create-top-right {
     gap: 4px;
     min-width: 0;
+    flex-wrap: wrap;
   }
 
   #screen-class-select .ob-create-topbar .runic-step-badge {
     justify-content: flex-start;
     text-align: left;
-    max-width: 132px;
+    flex: 0 1 auto;
+    max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    padding: 4px 6px;
+    padding: 4px 8px;
     font-size: 12px;
+  }
+
+  #screen-class-select #create-account-tag {
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   #screen-class-select .ob-create-topbar .px-btn {
@@ -11921,11 +11927,11 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   }
 
   #screen-class-select .ob-create-rail.ob-card-rail {
-    left: 56px;
-    width: calc(63% - 112px);
+    left: 8px;
+    width: calc(63% - 16px);
     top: 63%;
     height: 33%;
-    gap: 8px;
+    gap: 5px;
   }
 
   #screen-class-select .ob-rail-prev {
@@ -11943,7 +11949,17 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   }
 
   #screen-class-select .ob-hex-btn.ob-class-card {
-    flex: 0 0 calc((100% - 16px) / 3);
+    flex: 1 1 0;
+    min-width: 44px;
+  }
+
+  #screen-class-select .ob-hex-lbl {
+    top: 48%;
+    bottom: 4%;
+    padding: 1px 2px;
+    font-size: 12px;
+    line-height: 1.05;
+    overflow: hidden;
   }
 
   #screen-class-select .ob-create-info {
@@ -11958,8 +11974,8 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
     box-shadow: inset 0 0 0 1px #140d08, 3px 3px 0 #050408 !important;
     display: flex !important;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 3px;
+    justify-content: flex-start;
+    gap: 4px;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -11972,18 +11988,23 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   #screen-class-select .ob-gender-guide-row,
   #screen-class-select .ob-create-actions {
     position: static;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
     width: 100%;
     height: auto;
+    margin: 0;
     flex-shrink: 0;
   }
 
   #screen-class-select .ob-stat-table {
-    gap: 1px;
+    gap: 2px;
   }
 
   #screen-class-select .ob-stat-row {
     font-size: 12px;
-    line-height: 1.05;
+    line-height: 1.2;
     row-gap: 1px;
   }
 
@@ -12000,6 +12021,11 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
     min-height: 44px;
     height: 44px;
     min-width: 44px;
+  }
+
+  #screen-class-select .ob-cls-head {
+    min-height: 20px;
+    line-height: 1.2;
   }
 
   #screen-class-select .ob-cls-two-col {
@@ -12126,10 +12152,10 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
 
   #screen-class-select .ob-create-rail.ob-card-rail {
     position: static;
-    width: calc(100% - 96px);
-    margin: 0 auto;
+    width: 100%;
+    margin: 0;
     height: 92px;
-    gap: 8px;
+    gap: 4px;
   }
 
   #screen-class-select .ob-rail-prev {
@@ -12148,7 +12174,17 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   }
 
   #screen-class-select .ob-hex-btn.ob-class-card {
-    flex: 0 0 calc((100% - 8px) / 2);
+    flex: 1 1 0;
+    min-width: 44px;
+  }
+
+  #screen-class-select .ob-hex-lbl {
+    top: 46%;
+    bottom: 4%;
+    padding: 1px 2px;
+    font-size: 12px;
+    line-height: 1.05;
+    overflow: hidden;
   }
 
   #screen-class-select .ob-create-info {
@@ -12173,8 +12209,13 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   #screen-class-select .ob-gender-guide-row,
   #screen-class-select .ob-create-actions {
     position: static;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
     width: 100%;
     height: auto;
+    margin: 0;
   }
 
   #screen-class-select .ob-stat-table {

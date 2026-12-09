@@ -1,7 +1,7 @@
 import "dotenv/config";
 import http from "node:http";
 import { isIP } from "node:net";
-import { createHash, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { sanitizeSaveData } from "../src/systems/saveSystem";
 import {
@@ -24,6 +24,7 @@ import {
   type GatewayChatMessage,
   type NetGamePacket,
   type PlayerNetSnapshot,
+  type PublicCoopRoomSummary,
   type WsClientToServerMsg,
   type WsServerToClientMsg,
 } from "../src/net/protocol";
@@ -155,12 +156,24 @@ interface ConnectedPeer {
   name: string;
   ws: WebSocket;
   roomCode: string | null;
+  rejoinToken?: string;
   gateway: GatewaySession | null;
   joiningGateway: boolean;
   lastRoomChatAt: number;
   alive: boolean;
   reportedLevel?: number;
   friendIds?: string[];
+}
+
+interface ReservedCoopSeat {
+  clientId: string;
+  rejoinToken: string;
+  name: string;
+  wasHost: boolean;
+  reportedLevel?: number;
+  friendIds?: string[];
+  expiresAt: number;
+  graceTimer: ReturnType<typeof setTimeout>;
 }
 
 interface GatewaySession {
@@ -191,10 +204,13 @@ interface GatewaySession {
 interface CoopRoom {
   code: string;
   hostId: string;
+  isPublic: boolean;
   members: Map<string, ConnectedPeer>;
+  reservedSeats: Map<string, ReservedCoopSeat>;
   createdAt: number;
   memberLevels: Map<string, number>;
   friendIdsByMember: Map<string, string[]>;
+  lastHostMapId?: MapId;
   dungeonConfig?: {
     dungeonId: DungeonId;
     difficulty: DifficultyId;
@@ -233,6 +249,7 @@ export interface CoopServerOptions {
   accountVerifier?: AccountVerifier;
   allowedOrigins?: string[];
   allowPreviewOrigins?: boolean;
+  coopRejoinGraceMs?: number;
   trustProxy?: boolean;
   version?: string;
   maintenanceToken?: string;
@@ -274,6 +291,8 @@ export interface CoopServerOptions {
 
 const MAX_SAVE_BYTES = 64 * 1024;
 const MAX_COOP_ROOMS = 25;
+const COOP_REJOIN_GRACE_MS = 25_000;
+const MAX_PUBLIC_ROOMS_LIST = 20;
 const MAX_CHAT_LENGTH = 240;
 const CHAT_HISTORY_LIMIT = 100;
 const CHAT_RATE_LIMIT_MS = 1_000;
@@ -286,6 +305,10 @@ const VALID_LOOT_SOURCE_KINDS = new Set<LootSourceKind>(["enemy", "boss", "chest
 
 function cryptoRandomFloat(): number {
   return randomInt(0, 0x1_0000_0000) / 0x1_0000_0000;
+}
+
+function generateRejoinToken(): string {
+  return randomBytes(18).toString("base64url");
 }
 
 function deriveUuidFromSeed(seed: string): string {
@@ -304,6 +327,7 @@ const DEFAULT_ORIGINS = [
   "http://127.0.0.1:4173",
   "http://localhost:4173",
 ];
+const LOOPBACK_ORIGIN_RE = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/i;
 const CLOUDFLARE_PREVIEW_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.pixtel\.pages\.dev$/i;
 const VALID_CLASS_IDS = new Set<ClassId>([
   "prism_knight",
@@ -468,6 +492,13 @@ function sanitizeRelayedCoopPacket(rawPacket: NetGamePacket): NetGamePacket {
     return {
       ...rawPacket,
       state: cleanState,
+    };
+  }
+  if (rawPacket.type === "revive_denied") {
+    return {
+      type: "revive_denied",
+      reviverId: typeof rawPacket.reviverId === "string" ? rawPacket.reviverId.slice(0, 96) : "",
+      remainingSec: Math.round(boundedNumber(rawPacket.remainingSec, 0, 0, 3_600)),
     };
   }
   return rawPacket;
@@ -764,6 +795,8 @@ export function startCoopServer(
     (repository && typeof (repository as Partial<AccountVerifier>).getUserId === "function"
       ? (repository as unknown as AccountVerifier)
       : supabaseRepository);
+  const usingDefaultOrigins =
+    options.allowedOrigins === undefined && process.env.ALLOWED_ORIGINS === undefined;
   const allowedOrigins = new Set(
     options.allowedOrigins ??
       (process.env.ALLOWED_ORIGINS ?? DEFAULT_ORIGINS.join(","))
@@ -776,8 +809,13 @@ export function startCoopServer(
     (options.allowedOrigins ? false : process.env.ALLOW_PREVIEW_ORIGINS !== "false");
   const isOriginAllowed = (origin: string | undefined | null): boolean => {
     if (typeof origin !== "string" || !origin) return true;
-    return allowedOrigins.has(origin) || (allowPreviewOrigins && CLOUDFLARE_PREVIEW_ORIGIN_RE.test(origin));
+    return (
+      allowedOrigins.has(origin) ||
+      (usingDefaultOrigins && LOOPBACK_ORIGIN_RE.test(origin)) ||
+      (allowPreviewOrigins && CLOUDFLARE_PREVIEW_ORIGIN_RE.test(origin))
+    );
   };
+  const coopRejoinGraceMs = Math.max(0, options.coopRejoinGraceMs ?? COOP_REJOIN_GRACE_MS);
   const trustProxy = options.trustProxy ?? process.env.TRUST_PROXY === "1";
   const version = options.version ?? process.env.npm_package_version ?? "0.0.0";
   const startedAt = Date.now();
@@ -5380,33 +5418,215 @@ export function startCoopServer(
     }
   };
 
-  const removePeerFromRoom = (peer: ConnectedPeer) => {
-    if (!peer.roomCode) return;
-    const code = peer.roomCode;
-    peer.roomCode = null;
-    const room = rooms.get(code);
-    if (!room) return;
-
-    room.members.delete(peer.id);
-    room.memberLevels.delete(peer.id);
-    room.friendIdsByMember.delete(peer.id);
-    if (room.members.size === 0) {
-      rooms.delete(code);
-      roomReactionEventAt.delete(code);
+  const finalizeRoomSeatDeparture = (room: CoopRoom, departedId: string) => {
+    room.memberLevels.delete(departedId);
+    room.friendIdsByMember.delete(departedId);
+    if (room.members.size === 0 && room.reservedSeats.size === 0) {
+      rooms.delete(room.code);
+      roomReactionEventAt.delete(room.code);
       return;
     }
 
-    if (room.hostId === peer.id) {
-      const nextHost = room.members.keys().next().value as string;
-      room.hostId = nextHost;
+    if (room.hostId === departedId) {
+      if (room.members.size > 0) {
+        room.hostId = room.members.keys().next().value as string;
+      } else {
+        const nextReserved = room.reservedSeats.values().next().value as ReservedCoopSeat | undefined;
+        if (nextReserved) {
+          nextReserved.wasHost = true;
+          room.hostId = nextReserved.clientId;
+        }
+      }
     }
 
-    broadcastJson(room.members.values(), {
-      op: "peer_left",
+    if (room.members.size > 0) {
+      broadcastJson(room.members.values(), {
+        op: "peer_left",
+        clientId: departedId,
+        newHostId: room.hostId,
+        memberCount: room.members.size,
+      });
+    }
+  };
+
+  const removePeerFromRoom = (peer: ConnectedPeer, opts: { immediate?: boolean } = {}) => {
+    if (!peer.roomCode) return;
+    const code = peer.roomCode;
+    peer.roomCode = null;
+    const prevToken = peer.rejoinToken;
+    peer.rejoinToken = undefined;
+    const room = rooms.get(code);
+    if (!room) return;
+
+    const wasMember = room.members.delete(peer.id);
+    if (!wasMember) return;
+
+    const immediate = Boolean(opts.immediate) || coopRejoinGraceMs <= 0;
+    if (immediate) {
+      if (prevToken) {
+        const prevSeat = room.reservedSeats.get(prevToken);
+        if (prevSeat) {
+          clearTimeout(prevSeat.graceTimer);
+          room.reservedSeats.delete(prevToken);
+        }
+      }
+      finalizeRoomSeatDeparture(room, peer.id);
+      return;
+    }
+
+    const token = prevToken || generateRejoinToken();
+    for (const [k, existing] of room.reservedSeats) {
+      if (existing.clientId === peer.id) {
+        clearTimeout(existing.graceTimer);
+        room.reservedSeats.delete(k);
+      }
+    }
+    const graceTimer = setTimeout(() => {
+      const activeRoom = rooms.get(code);
+      if (!activeRoom) return;
+      const expiredSeat = activeRoom.reservedSeats.get(token);
+      if (!expiredSeat) return;
+      activeRoom.reservedSeats.delete(token);
+      finalizeRoomSeatDeparture(activeRoom, expiredSeat.clientId);
+    }, coopRejoinGraceMs);
+    graceTimer.unref();
+
+    room.reservedSeats.set(token, {
       clientId: peer.id,
-      newHostId: room.hostId,
-      memberCount: room.members.size,
+      rejoinToken: token,
+      name: peer.name,
+      wasHost: room.hostId === peer.id,
+      reportedLevel: peer.reportedLevel,
+      friendIds: peer.friendIds,
+      expiresAt: Date.now() + coopRejoinGraceMs,
+      graceTimer,
     });
+  };
+
+  const tryResumeCoopSeat = (
+    peer: ConnectedPeer,
+    requestedCode: string,
+    rawRejoinToken: unknown,
+    cleanName: string,
+    nextIsPublic?: boolean
+  ): boolean => {
+    if (typeof rawRejoinToken !== "string" || !rawRejoinToken.trim()) return false;
+    const rejoinToken = rawRejoinToken.trim();
+    const room = rooms.get(requestedCode);
+    if (!room) return false;
+
+    const seat = room.reservedSeats.get(rejoinToken);
+    if (seat) {
+      if (peer.roomCode && peer.roomCode !== requestedCode) {
+        removePeerFromRoom(peer, { immediate: true });
+      }
+      clearTimeout(seat.graceTimer);
+      room.reservedSeats.delete(rejoinToken);
+
+      peer.id = seat.clientId;
+      peer.roomCode = room.code;
+      peer.rejoinToken = seat.rejoinToken;
+      peer.name = cleanName || seat.name;
+      peer.reportedLevel = seat.reportedLevel;
+      peer.friendIds = seat.friendIds;
+      if (seat.wasHost) {
+        room.hostId = peer.id;
+      }
+      room.members.set(peer.id, peer);
+      if (peer.reportedLevel !== undefined) {
+        room.memberLevels.set(peer.id, peer.reportedLevel);
+      }
+      if (peer.friendIds) {
+        room.friendIdsByMember.set(peer.id, peer.friendIds);
+      }
+      if (typeof nextIsPublic === "boolean" && peer.id === room.hostId) {
+        room.isPublic = nextIsPublic;
+      }
+
+      sendTo(peer.ws, {
+        op: "room_ready",
+        roomCode: room.code,
+        clientId: peer.id,
+        isHost: room.hostId === peer.id,
+        hostId: room.hostId,
+        memberCount: room.members.size,
+        rejoinToken: peer.rejoinToken,
+        resumed: true,
+        isPublic: room.isPublic,
+        memberIds: Array.from(room.members.keys()),
+      });
+
+      broadcastJson(
+        room.members.values(),
+        {
+          op: "peer_joined",
+          clientId: peer.id,
+          name: peer.name,
+          memberCount: room.members.size,
+        },
+        peer
+      );
+      return true;
+    }
+
+    // Half-open TCP race takeover: existing socket still listed with matching rejoinToken
+    for (const existing of room.members.values()) {
+      if (existing !== peer && existing.rejoinToken === rejoinToken) {
+        if (peer.roomCode && peer.roomCode !== requestedCode) {
+          removePeerFromRoom(peer, { immediate: true });
+        }
+        const savedId = existing.id;
+        const savedLevel = existing.reportedLevel;
+        const savedFriends = existing.friendIds;
+        const wasHost = room.hostId === savedId;
+        existing.roomCode = null;
+        existing.rejoinToken = undefined;
+        room.members.delete(savedId);
+        try {
+          existing.ws.close(4001, "Co-op session resumed on a new socket.");
+        } catch {
+          // ignore close errors
+        }
+
+        peer.id = savedId;
+        peer.roomCode = room.code;
+        peer.rejoinToken = rejoinToken;
+        peer.name = cleanName || existing.name;
+        peer.reportedLevel = savedLevel;
+        peer.friendIds = savedFriends;
+        if (wasHost) room.hostId = peer.id;
+        room.members.set(peer.id, peer);
+        if (typeof nextIsPublic === "boolean" && peer.id === room.hostId) {
+          room.isPublic = nextIsPublic;
+        }
+
+        sendTo(peer.ws, {
+          op: "room_ready",
+          roomCode: room.code,
+          clientId: peer.id,
+          isHost: room.hostId === peer.id,
+          hostId: room.hostId,
+          memberCount: room.members.size,
+          rejoinToken,
+          resumed: true,
+          isPublic: room.isPublic,
+          memberIds: Array.from(room.members.keys()),
+        });
+
+        broadcastJson(
+          room.members.values(),
+          {
+            op: "peer_joined",
+            clientId: peer.id,
+            name: peer.name,
+            memberCount: room.members.size,
+          },
+          peer
+        );
+        return true;
+      }
+    }
+    return false;
   };
 
   let serverDungeonInstanceSeq = 1;
@@ -6018,26 +6238,48 @@ export function startCoopServer(
       }
 
       if (msg.op === "create_room") {
-        removePeerFromRoom(peer);
-        peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH) || "Chủ Phòng" : "Chủ Phòng";
+        const cleanName =
+          typeof msg.name === "string"
+            ? msg.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH) || "Chủ Phòng"
+            : "Chủ Phòng";
+        const requestedCode = normalizeRoomCode(typeof msg.roomCode === "string" ? msg.roomCode : "");
+        if (
+          requestedCode.length >= 4 &&
+          tryResumeCoopSeat(
+            peer,
+            requestedCode,
+            msg.rejoinToken,
+            cleanName,
+            typeof msg.isPublic === "boolean" ? msg.isPublic : undefined
+          )
+        ) {
+          return;
+        }
+        removePeerFromRoom(peer, { immediate: true });
+        peer.name = cleanName;
         if (rooms.size >= MAX_COOP_ROOMS) {
           sendTo(ws, { op: "error", message: "Máy chủ đã đủ số phòng. Vui lòng thử lại sau." });
           return;
         }
-        let code = normalizeRoomCode(typeof msg.roomCode === "string" ? msg.roomCode : generateRoomCode(6));
+        let code = requestedCode;
         if (code.length < 4 || rooms.has(code)) {
           code = generateRoomCode(6);
         }
+        const rejoinToken = generateRejoinToken();
+        const isPublic = msg.isPublic === true;
         const room: CoopRoom = {
           code,
           hostId: peer.id,
+          isPublic,
           members: new Map([[peer.id, peer]]),
+          reservedSeats: new Map(),
           createdAt: Date.now(),
           memberLevels: new Map([[peer.id, resolvePeerLevel(peer)]]),
           friendIdsByMember: new Map(),
         };
         rooms.set(code, room);
         peer.roomCode = code;
+        peer.rejoinToken = rejoinToken;
         sendTo(ws, {
           op: "room_ready",
           roomCode: code,
@@ -6045,20 +6287,31 @@ export function startCoopServer(
           isHost: true,
           hostId: peer.id,
           memberCount: 1,
+          rejoinToken,
+          resumed: false,
+          isPublic,
+          memberIds: [peer.id],
         });
         return;
       }
 
       if (msg.op === "join_room") {
-        removePeerFromRoom(peer);
-        peer.name = typeof msg.name === "string" ? msg.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH) || "Đồng Đội" : "Đồng Đội";
+        const cleanName =
+          typeof msg.name === "string"
+            ? msg.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH) || "Đồng Đội"
+            : "Đồng Đội";
         const code = normalizeRoomCode(typeof msg.roomCode === "string" ? msg.roomCode : "");
+        if (code.length >= 4 && tryResumeCoopSeat(peer, code, msg.rejoinToken, cleanName)) {
+          return;
+        }
+        removePeerFromRoom(peer, { immediate: true });
+        peer.name = cleanName;
         const room = rooms.get(code);
         if (!room) {
           sendTo(ws, { op: "error", message: `Phòng [${code}] không tồn tại!` });
           return;
         }
-        if (room.members.size >= MAX_COOP_PLAYERS) {
+        if (room.members.size + room.reservedSeats.size >= MAX_COOP_PLAYERS) {
           sendTo(ws, {
             op: "error",
             message: `Phòng [${code}] đã đầy (${MAX_COOP_PLAYERS}/${MAX_COOP_PLAYERS})!`,
@@ -6066,8 +6319,10 @@ export function startCoopServer(
           return;
         }
 
+        const rejoinToken = generateRejoinToken();
         room.members.set(peer.id, peer);
         peer.roomCode = code;
+        peer.rejoinToken = rejoinToken;
         room.memberLevels.set(peer.id, resolvePeerLevel(peer, room));
 
         sendTo(ws, {
@@ -6077,6 +6332,10 @@ export function startCoopServer(
           isHost: false,
           hostId: room.hostId,
           memberCount: room.members.size,
+          rejoinToken,
+          resumed: false,
+          isPublic: room.isPublic,
+          memberIds: Array.from(room.members.keys()),
         });
 
         broadcastJson(
@@ -6093,7 +6352,31 @@ export function startCoopServer(
       }
 
       if (msg.op === "leave_room") {
-        removePeerFromRoom(peer);
+        removePeerFromRoom(peer, { immediate: true });
+        return;
+      }
+
+      if (msg.op === "list_rooms") {
+        const list: PublicCoopRoomSummary[] = [];
+        for (const room of rooms.values()) {
+          if (!room.isPublic) continue;
+          const occupied = room.members.size + room.reservedSeats.size;
+          if (room.members.size === 0 || occupied >= MAX_COOP_PLAYERS) continue;
+          const hostMember = room.members.get(room.hostId);
+          const hostName = hostMember?.name ?? "Chủ Phòng";
+          const dungeonId = room.activeDungeon?.dungeonId ?? room.dungeonConfig?.dungeonId;
+          list.push({
+            roomCode: room.code,
+            hostName,
+            memberCount: occupied,
+            maxMembers: MAX_COOP_PLAYERS,
+            ...(room.lastHostMapId ? { mapId: room.lastHostMapId } : {}),
+            ...(dungeonId ? { dungeonName: DUNGEON_DEFS[dungeonId]?.name } : {}),
+            createdAt: room.createdAt,
+          });
+        }
+        list.sort((a, b) => b.createdAt - a.createdAt);
+        sendTo(ws, { op: "rooms_list", rooms: list.slice(0, MAX_PUBLIC_ROOMS_LIST) });
         return;
       }
 
@@ -6295,10 +6578,16 @@ export function startCoopServer(
           const reported = boundedNumber(packet.player.level, 1, 1, 100);
           peer.reportedLevel = Math.round(reported);
           room.memberLevels.set(peer.id, peer.reportedLevel);
+          if (peer.id === room.hostId && isValidMapId(packet.mapId ?? packet.player.mapId)) {
+            room.lastHostMapId = (packet.mapId ?? packet.player.mapId) as MapId;
+          }
         } else if (packet.type === "hello" && isRecord(packet.player)) {
           const reported = boundedNumber(packet.player.level, 1, 1, 100);
           peer.reportedLevel = Math.round(reported);
           room.memberLevels.set(peer.id, peer.reportedLevel);
+          if (peer.id === room.hostId && isValidMapId(packet.player.mapId)) {
+            room.lastHostMapId = packet.player.mapId;
+          }
         } else if (packet.type === "friend_sync") {
           const cleanFriends = Array.isArray(packet.friendIds)
             ? Array.from(
@@ -6521,6 +6810,12 @@ export function startCoopServer(
                   clearInterval(heartbeatTimer);
                   clearInterval(tradeSweepTimer);
                   unsubscribeGuildNotifications();
+                  for (const room of rooms.values()) {
+                    for (const seat of room.reservedSeats.values()) {
+                      clearTimeout(seat.graceTimer);
+                    }
+                    room.reservedSeats.clear();
+                  }
                   const forceClose = setTimeout(() => {
                     for (const client of wss.clients) client.terminate();
                   }, 2_000);

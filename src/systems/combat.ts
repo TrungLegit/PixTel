@@ -356,6 +356,12 @@ export class CombatSystem {
 
   private lastLowResourceCueAt = 0;
   private _skillOverdriveSuppress = 0;
+  private _teamResonanceSuppress = 0;
+  private _simTime = 0;
+  private _teamResonanceTrackers = new Map<
+    number,
+    { lastAttackerId: string; lastHitTime: number; auraOwnerId: string | null; icdUntil: number }
+  >();
 
   // Reusable scratch buffers & pools to avoid per-frame GC allocations in hot loops
   private _numSetPool: Set<number>[] = [];
@@ -538,6 +544,9 @@ export class CombatSystem {
     this._pendingShatterTicks.length = 0;
     this.lastLowResourceCueAt = 0;
     this._skillOverdriveSuppress = 0;
+    this._teamResonanceSuppress = 0;
+    this._simTime = 0;
+    this._teamResonanceTrackers.clear();
     this._activeProjUidScratch.clear();
     this._activeMineUidScratch.clear();
     this._killedHiddenIdsScratch.clear();
@@ -5567,8 +5576,19 @@ export class CombatSystem {
       ctx.player.overdrive = Math.min(100, ctx.player.overdrive + odGain);
     }
 
+    let crossPlayerReaction = false;
     if (element) {
-      this._applyElement(ctx, e, element, remoteAttacker);
+      crossPlayerReaction = this._applyElement(ctx, e, element, remoteAttacker);
+    }
+
+    if (!fromPassive && this._teamResonanceSuppress === 0) {
+      mitigated += this._resolveTeamElementalResonance(
+        ctx,
+        e,
+        attackerId,
+        mitigated,
+        crossPlayerReaction
+      );
     }
 
     if (!fromPassive && (hitStyle === "heavy" || hitStyle === "skill")) {
@@ -5756,6 +5776,68 @@ export class CombatSystem {
     return hitCount;
   }
 
+  private _resolveTeamElementalResonance(
+    ctx: CombatContext,
+    e: EnemyEntity,
+    attackerId: string,
+    mitigated: number,
+    crossPlayerReaction: boolean
+  ): number {
+    let tracker = this._teamResonanceTrackers.get(e.uid);
+    if (!tracker) {
+      if (this._teamResonanceTrackers.size >= 256) {
+        this._teamResonanceTrackers.clear();
+      }
+      tracker = {
+        lastAttackerId: attackerId,
+        lastHitTime: this._simTime,
+        auraOwnerId: null,
+        icdUntil: -Infinity,
+      };
+      this._teamResonanceTrackers.set(e.uid, tracker);
+    }
+
+    const prevAttackerId = tracker.lastAttackerId;
+    const hasRecentPartnerHit =
+      prevAttackerId !== attackerId && this._simTime - tracker.lastHitTime <= 2.5;
+    let bonusDmg = 0;
+
+    if ((hasRecentPartnerHit || crossPlayerReaction) && this._simTime >= tracker.icdUntil) {
+      tracker.icdUntil = this._simTime + 4.0;
+      bonusDmg = Math.max(1, Math.round(mitigated * 0.08));
+      if (e.hp > 0) {
+        e.hp = Math.max(0, e.hp - bonusDmg);
+      }
+      if (!ctx.player.downed && ctx.player.hp > 0) {
+        const dx = ctx.player.x - e.x;
+        const dy = ctx.player.y - e.y;
+        if (
+          attackerId === "__host__" ||
+          prevAttackerId === "__host__" ||
+          (Math.abs(dx) <= 420 && Math.abs(dy) <= 420 && dx * dx + dy * dy <= 176400)
+        ) {
+          ctx.player.overdrive = Math.min(100, ctx.player.overdrive + 5);
+        }
+      }
+      ctx.colorSys.triggerWave(e.x, e.y, 44, 150);
+      ctx.vfx.spawnPooled("explode-plasma", { x: e.x, y: e.y - 6, scale: 0.78 });
+      ctx.vfx.spawnDamageText(e.x, e.y - 26, `✦ CỘNG HƯỞNG TỔ ĐỘI! +${bonusDmg}`, {
+        crit: true,
+        color: "#ff88f2",
+      });
+      ctx.onCoopReactionVfx?.({
+        x: e.x,
+        y: e.y,
+        tag: "✦ CỘNG HƯỞNG TỔ ĐỘI!",
+        color: "#ff88f2",
+      });
+    }
+
+    tracker.lastAttackerId = attackerId;
+    tracker.lastHitTime = this._simTime;
+    return bonusDmg;
+  }
+
   /**
    * 9-Element Reaction Matrix:
    * - 6 Original Reactions (fire, ice, nature, volt)
@@ -5767,13 +5849,29 @@ export class CombatSystem {
     e: EnemyEntity,
     rawIncoming: ElementType,
     remoteAttacker?: RemoteAttackerOverride
-  ) {
+  ): boolean {
     const incoming = normalizeElement(rawIncoming);
     const existing = e.element ? normalizeElement(e.element) : null;
+    const attackerId = remoteAttacker ? remoteAttacker.id : "__host__";
+    let tracker = this._teamResonanceTrackers.get(e.uid);
+    if (!tracker) {
+      if (this._teamResonanceTrackers.size >= 256) {
+        this._teamResonanceTrackers.clear();
+      }
+      tracker = {
+        lastAttackerId: attackerId,
+        lastHitTime: this._simTime,
+        auraOwnerId: null,
+        icdUntil: -Infinity,
+      };
+      this._teamResonanceTrackers.set(e.uid, tracker);
+    }
 
     if (existing && existing !== incoming && e.reactionIcd <= 0) {
       this._interruptCounter(ctx, e, "REACTION!");
       e.reactionIcd = 0.85;
+      const prevAuraOwner = tracker.auraOwnerId;
+      const crossPlayerReaction = Boolean(prevAuraOwner && prevAuraOwner !== attackerId);
       const coatingBonus = !remoteAttacker && ctx.player.coatingTime > 0 ? 20 : 0;
       const bloomBonus = !remoteAttacker && ctx.player.chromaBloomBonusTime > 0 ? 15 : 0;
       const baseElemBonus = remoteAttacker
@@ -5815,6 +5913,7 @@ export class CombatSystem {
         // Preserve underlying aura!
         e.element = baseElem;
         e.elementTime = 5.0;
+        tracker.auraOwnerId = prevAuraOwner ?? attackerId;
 
         // Trigger the strongest reaction of that element + 3 homing refraction bolts!
         this._executePairReaction(ctx, e, baseElem, partner, elemScale, true, remoteAttacker);
@@ -5861,7 +5960,7 @@ export class CombatSystem {
           crit: true,
           color: "#ff88f2",
         });
-        return;
+        return crossPlayerReaction;
       }
 
       // Consume primer aura for standard 2-element reactions (some chroma reactions re-apply chroma below!)
@@ -5876,10 +5975,11 @@ export class CombatSystem {
         false,
         remoteAttacker
       );
+      tracker.auraOwnerId = e.element ? attackerId : null;
       if (!remoteAttacker && ctx.player.classId === "chroma_mage") {
         this._triggerMageResonancePassive(ctx, e);
       }
-      return;
+      return crossPlayerReaction;
     }
 
     // Apply base aura when no reaction triggered
@@ -5887,6 +5987,7 @@ export class CombatSystem {
       const wasSameAura = e.element === incoming && e.elementTime > 2.5;
       e.element = incoming;
       e.elementTime = 5.0;
+      tracker.auraOwnerId = attackerId;
       if (!wasSameAura) {
         sfx.playElementAura(incoming);
       }
@@ -5911,6 +6012,7 @@ export class CombatSystem {
         this._damageShieldPct(ctx, e, 0.08, 14);
       }
     }
+    return false;
   }
 
   private _executePairReaction(
@@ -6330,6 +6432,7 @@ export class CombatSystem {
   }
 
   private _killEnemy(ctx: CombatContext, e: EnemyEntity) {
+    this._teamResonanceTrackers.delete(e.uid);
     const enemies = ctx.spawner.enemies;
     const idx = enemies.indexOf(e);
     if (idx < 0) return;
@@ -6760,6 +6863,7 @@ export class CombatSystem {
 
   /** Updates projectiles, turrets, hazards, passives, status DOTs, active Ultimates, and enemy/boss AI. */
   update(ctx: CombatContext, dt: number) {
+    this._simTime += dt;
     const { player, spawner, vfx, world } = ctx;
     this._pruneMineLiveFx(ctx);
     this._pruneProjTokens(ctx);
@@ -8519,7 +8623,11 @@ export class CombatSystem {
 
         if (e.elementTime > 0) {
           e.elementTime -= dt;
-          if (e.elementTime <= 0) e.element = null;
+          if (e.elementTime <= 0) {
+            e.element = null;
+            const tr = this._teamResonanceTrackers.get(e.uid);
+            if (tr) tr.auraOwnerId = null;
+          }
         }
         if (e.slowTime > 0) {
           e.slowTime = Math.max(0, e.slowTime - dt);
@@ -8530,7 +8638,12 @@ export class CombatSystem {
           e.burnTick -= dt;
           if (e.burnTick <= 0) {
             e.burnTick = 0.6;
-            this.damageEnemy(ctx, e, Math.max(4, Math.round(player.atk * 0.3)), false, "hit-fire", undefined, 0, 0, 0.25);
+            this._teamResonanceSuppress++;
+            try {
+              this.damageEnemy(ctx, e, Math.max(4, Math.round(player.atk * 0.3)), false, "hit-fire", undefined, 0, 0, 0.25);
+            } finally {
+              this._teamResonanceSuppress--;
+            }
             if (e.hp <= 0) continue;
           }
         }
@@ -8539,7 +8652,12 @@ export class CombatSystem {
           e.poisonTick -= dt;
           if (e.poisonTick <= 0) {
             e.poisonTick = 0.7;
-            this.damageEnemy(ctx, e, Math.max(4, Math.round(player.atk * 0.28)), false, "hit-poison", undefined, 0, 0, 0.25);
+            this._teamResonanceSuppress++;
+            try {
+              this.damageEnemy(ctx, e, Math.max(4, Math.round(player.atk * 0.28)), false, "hit-poison", undefined, 0, 0, 0.25);
+            } finally {
+              this._teamResonanceSuppress--;
+            }
             if (e.hp <= 0) continue;
           }
         }

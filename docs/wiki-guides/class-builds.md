@@ -106,10 +106,10 @@ Gặp **Thợ Rèn Lăng Kính Kael** `(74, 78)` tại Thị Trấn để cườ
 
 | Mốc | Tỉ Lệ Gốc | Vàng | Mốc Đột Phá Quan Trọng |
 | :---: | :---: | :---: | :--- |
-| `+1 → +3` | `100%` | `58G → 114G` | **`+3 Tôi Luyện`**: Vũ khí `+10%` Phá Giáp · Giày `+6 Stamina` · Mũ/Giáp `+15 HP, +2 DEF`. |
+| `+1 → +3` | `100%` | `58G → 114G` | **`+3 Tôi Luyện`**: Vũ khí `+10%` Phá Giáp · Phụ kiện `+6 tài nguyên` · Mũ/Giáp `+15 HP, +2 DEF`. |
 | `+4` | `90%` | `142G` | Có thể thêm `2 Mảnh Lăng Kính` làm Xúc Tác **`+15%` tỉ lệ**; trượt sẽ cộng **Pity**. |
 | `+5` | `80%` | `170G` | **`+5 Khe Khảm Sắc Tố`**: Nhuộm `1` trong `8` Bột Sắc Tố (`40G`), cộng `+3% Crit`. |
-| `+6 → +7` | `70% → 60%` | `198G → 226G` | **`+7 Hào Quang`**: Vũ khí `-15% Stamina Tụ Lực`, Giày `+15 Stamina`, Phụ kiện `-10% CD [E]`. |
+| `+6 → +7` | `70% → 60%` | `198G → 226G` | **`+7 Hào Quang`**: Vũ khí `-15% tài nguyên Tụ Lực`, Phụ kiện `+15 tài nguyên, -10% CD [E]`. |
 | `+8 → +10` | `50% → 35%` | `254G → 310G` | **`+10 Thức Tỉnh Lăng Kính`**: `+10% ELEM`, `+3% Crit`, Vũ khí kích `Khúc Xạ Cầu Vồng`! |
 
 - **Lò Rèn Vận Mệnh (Hiến Tế RNG):** Hiến tế đúng `3` trang bị thường trong túi + `150G` để đúc 1 trang bị ngẫu nhiên phẩm chất cao hơn. *Không thể hiến tế đồ đang mặc, Độc Lạ (`dropOnly`), Cổ Vật Ẩn (`isHidden`) hoặc đồ Mùa.*
@@ -133,7 +133,7 @@ Gặp **Thợ Rèn Lăng Kính Kael** `(74, 78)` tại Thị Trấn để cườ
 
 ### 2. Trang Bị Độc Lạ (`16` món `dropOnly`) & Cổ Vật Ẩn (`isHidden`)
 
-- **16 Trang Bị Độc Lạ (`dropOnly: true`):** Chỉ rơi trực tiếp từ **Quái & Boss** (không bán ở Shop Mira, không rèn được, không giao dịch). Ngoài 8 Vũ khí kể trên còn có 8 Mũ/Giáp/Giày/Phụ kiện biến đổi cơ chế chiêu thức có ICD cân bằng:
+- **16 Trang Bị Độc Lạ (`dropOnly: true`):** Chỉ rơi trực tiếp từ **Quái & Boss** (không bán ở Shop Mira, không rèn được, không giao dịch). Ngoài 8 Vũ khí kể trên còn có 8 Mũ/Giáp/Phụ kiện biến đổi cơ chế chiêu thức có ICD cân bằng:
   - `Mũ Lôi Đế` (`N3`/`[E]` phóng sét nhảy 3 mục tiêu), `Mũ Nhãn Băng Tộc` (Lướt `Space` nổ Vòng Băng), `Giáp Lõi Nhựa Sôi` (dùng `[E]` hoặc chịu đòn nổ Vòng Lửa), `Áo Choàng Hư Ảnh` (dùng `[Q]` gọi Xoáy Hư Không), `Giày Dịch Chuyển Nhiễu` (`Space` để lại bom phân thân), `Ủng Địa Chấn Hổ Phách` (`Space` dậm chấn động), cùng các phụ kiện gọi thiên thạch khi Crit.
 - **Cổ Vật Ẩn (`isHidden`):** Gồm đồ **chỉ chế tạo (`craft_only`)** khi đủ nguyên liệu Boss (như `Kiếm Thất Sắc Nguyên Thủy`, `Vương Miện Aethel-16`, `Thánh Giáp Hồi Sắc`, `Chiến Giáp Vệ Binh Bất Diệt`) và đồ **chỉ rơi từ Boss (`boss_only`)** đảm bảo rơi `100%` ở lần hạ Boss đầu tiên.
 

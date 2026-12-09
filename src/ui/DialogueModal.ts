@@ -1369,7 +1369,7 @@ export class DialogueModalUI {
           <span>Mua Thuốc &amp; Nguyên liệu rèn</span> ·
           <span>Chúc Phúc 5 phút</span> ·
           <span>Cường hóa +1..+10 (Kael)</span> ·
-          <span>Mua Chìa Gacha [G]</span>
+          <span>Mua Chìa Gacha [K]</span>
         </div>
       `;
 
@@ -1684,37 +1684,50 @@ export class DialogueModalUI {
             : state === "active"
               ? def.dialogueActive
               : def.dialogueStart;
-        const classItems = (def.rewards.classRewards ?? []).map((key) => ({
-          defId: resolveClassReward(this.game.player.classId, key),
-          qty: 1,
-        }));
+        const starterWpnId = resolveClassReward(this.game.player.classId, "starter_weapon");
+        const ownsStarterWeapon =
+          this.game.inv.equipment.weapon?.defId === starterWpnId ||
+          this.game.inv.bag.some((b) => b.defId === starterWpnId) ||
+          this.game.inv.stash.some((s) => s.defId === starterWpnId);
+        const branchPostDojoIntro =
+          def.id === "q_intro_slime" && this.game.tutorialCompleted && ownsStarterWeapon;
+        const classItems = branchPostDojoIntro
+          ? [{ defId: "mat_prism_shard", qty: 2 }]
+          : (def.rewards.classRewards ?? []).map((key) => ({
+              defId: resolveClassReward(this.game.player.classId, key),
+              qty: 1,
+            }));
+        const displayGold = def.rewards.gold + (branchPostDojoIntro ? 30 : 0);
         const allRewards = [...classItems, ...(def.rewards.items ?? [])];
-        const primaryItem = allRewards[0];
-        const primaryDef = primaryItem ? ITEMS[primaryItem.defId] : null;
-        const primaryTier = primaryDef ? getItemTier(primaryDef) : 1;
-        const extraItemsCount = Math.max(0, allRewards.length - 1);
+        const rewardItemWellsHtml = allRewards
+          .map((ri) => {
+            const itemDef = ITEMS[ri.defId];
+            if (!itemDef) return "";
+            const tier = getItemTier(itemDef);
+            return `<div class="dlg-reward-well reward-gear tier-${tier} rarity-${itemDef.rarity}" data-review-def="${escapeHtml(itemDef.id)}" title="${escapeHtml(itemDef.name)} ×${ri.qty}">
+                <canvas class="px-item-icon" width="30" height="30" data-icon-def="${escapeHtml(itemDef.id)}" data-icon-enh="0"></canvas>
+                ${ri.qty > 1 ? `<span class="dlg-rw-qty">×${ri.qty}</span>` : ""}
+              </div>`;
+          })
+          .join("");
 
         scrollBodyHtml = `
           <div class="dlg-scroll-title">${escapeHtml(def.title)}</div>
           <div class="dlg-scroll-objs">${objLines || `<div class="dlg-scroll-obj">${escapeHtml(speech)}</div>`}</div>
           <div class="dlg-scroll-rewards-block">
             <div class="dlg-scroll-rewards-hdr">Quà:</div>
-            <div class="dlg-scroll-rewards-row">
+            <div class="dlg-scroll-rewards-row" style="flex-wrap:wrap">
               <div class="dlg-reward-well reward-exp" title="${def.rewards.xp} EXP">
                 <span class="dlg-rw-exp">EXP</span>
                 <span class="dlg-rw-qty">${def.rewards.xp}</span>
               </div>
-              <div class="dlg-reward-well reward-gold" title="${def.rewards.gold} Vàng">
+              <div class="dlg-reward-well reward-gold" title="${displayGold} Vàng">
                 ${renderPixelIcon("coin", 22)}
-                <span class="dlg-rw-qty">${def.rewards.gold}G</span>
+                <span class="dlg-rw-qty">${displayGold}G</span>
               </div>
               ${
-                primaryDef
-                  ? `<div class="dlg-reward-well reward-gear tier-${primaryTier} rarity-${primaryDef.rarity}" data-review-def="${escapeHtml(primaryDef.id)}" title="${escapeHtml(primaryDef.name)} ×${primaryItem.qty}">
-                      <canvas class="px-item-icon" width="30" height="30" data-icon-def="${escapeHtml(primaryDef.id)}" data-icon-enh="0"></canvas>
-                      ${primaryItem.qty > 1 ? `<span class="dlg-rw-qty">×${primaryItem.qty}</span>` : extraItemsCount > 0 ? `<span class="dlg-rw-qty">+${extraItemsCount}</span>` : ""}
-                    </div>`
-                  : `<div class="dlg-reward-well empty" title="Không có trang bị kèm theo">${renderPixelIcon("sword", 20)}<span class="dlg-rw-qty">—</span></div>`
+                rewardItemWellsHtml ||
+                `<div class="dlg-reward-well empty" title="Không có trang bị kèm theo">${renderPixelIcon("sword", 20)}<span class="dlg-rw-qty">—</span></div>`
               }
             </div>
           </div>
@@ -1757,6 +1770,11 @@ export class DialogueModalUI {
             ? `<button type="button" class="px-btn mockup-gold-btn dlg-main-cta" data-accept="${selected.def.id}">NHẬN NHIỆM VỤ</button>`
             : `<button type="button" class="px-btn mockup-gold-btn dlg-main-cta" disabled>ĐANG THỰC HIỆN</button>`;
 
+      const isQuestOffer = selected?.state === "available";
+      const closeStageBtnHtml = isQuestOffer
+        ? `<button type="button" class="px-btn mockup-crimson-btn dlg-decline-btn" data-action="close-dialogue">TỪ CHỐI</button>`
+        : `<button type="button" class="px-btn mockup-dark-btn dlg-decline-btn" data-action="close-dialogue" style="background:linear-gradient(180deg,#2a3146 0%,#181c2b 100%);border-color:#68779c;color:#f4f7ff">✕ ĐÓNG</button>`;
+
       html = `
         <div class="dlg-stage-shell" data-npc-id="${escapeHtml(npc.id)}">
           <div class="dlg-stage-left">
@@ -1787,7 +1805,7 @@ export class DialogueModalUI {
             </div>
             <div class="dlg-side-actions">
               ${mainCtaHtml}
-              <button type="button" class="px-btn mockup-crimson-btn dlg-decline-btn" data-action="close-dialogue">TỪ CHỐI</button>
+              ${closeStageBtnHtml}
             </div>
           </div>
         </div>
@@ -2078,12 +2096,22 @@ export class DialogueModalUI {
         const qDef = getQuestDef(qid);
         if (!qDef || this.game.quests.getState(qid) !== "completable") return;
 
+        const starterWpnId = resolveClassReward(this.game.player.classId, "starter_weapon");
+        const ownsStarterWeapon =
+          this.game.inv.equipment.weapon?.defId === starterWpnId ||
+          this.game.inv.bag.some((b) => b.defId === starterWpnId) ||
+          this.game.inv.stash.some((s) => s.defId === starterWpnId);
+        const branchPostDojoIntro =
+          qid === "q_intro_slime" && this.game.tutorialCompleted && ownsStarterWeapon;
+
         const plannedRewardItems: { defId: string; qty: number }[] = [
           ...(qDef.rewards.items ?? []).map((ri) => ({ ...ri })),
-          ...(qDef.rewards.classRewards ?? []).map((key) => ({
-            defId: resolveClassReward(this.game.player.classId, key),
-            qty: 1,
-          })),
+          ...(branchPostDojoIntro
+            ? [{ defId: "mat_prism_shard", qty: 2 }]
+            : (qDef.rewards.classRewards ?? []).map((key) => ({
+                defId: resolveClassReward(this.game.player.classId, key),
+                qty: 1,
+              }))),
         ];
 
         if (!this._canFitQuestRewards(plannedRewardItems)) {
@@ -2097,15 +2125,21 @@ export class DialogueModalUI {
 
         const reward = this.game.quests.turnInQuest(qid, this.game.player.classId);
         if (!reward) return;
+        const finalGold = reward.gold + (branchPostDojoIntro ? 30 : 0);
+        const finalItems = branchPostDojoIntro
+          ? reward.items.map((it) =>
+              it.defId === starterWpnId ? { defId: "mat_prism_shard", qty: 2 } : it
+            )
+          : reward.items;
         try {
           const burstTarget = (this.bodyEl.querySelector(".dlg-main-cta") ?? el) as Element;
           spawnGoldBurst(burstTarget, 28);
         } catch {
           // Safe fallback in headless DOM tests
         }
-        this.game.inv.gold += reward.gold;
+        this.game.inv.gold += finalGold;
         let movedToStash = false;
-        for (const ri of reward.items) {
+        for (const ri of finalItems) {
           const def = ITEMS[ri.defId];
           if (!def || ri.qty <= 0) continue;
           if (def.category === "equipment") {
@@ -2126,7 +2160,7 @@ export class DialogueModalUI {
         sfx.playLevelUp();
         sfx.playQuestComplete();
         this.animateScrollOnce = true;
-        this.game.uiToast(`Hoàn thành "${reward.quest.title}"! +${reward.gold}G, +${reward.xp} XP!`, "epic");
+        this.game.uiToast(`Hoàn thành "${reward.quest.title}"! +${finalGold}G, +${reward.xp} XP!`, "epic");
         if (movedToStash) {
           this.game.uiToast("📦 Túi đồ đầy — phần thưởng nhiệm vụ đã được chuyển vào Rương Cá Nhân!", "warn");
         }

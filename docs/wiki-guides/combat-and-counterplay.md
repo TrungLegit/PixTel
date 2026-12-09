@@ -1,10 +1,10 @@
-# Chiến Đấu, Thể Lực & Kỹ Thuật Phản Đòn (PIXTEL v3.8)
+# Chiến Đấu, Tài Nguyên Class & Kỹ Thuật Phản Đòn
 
-Từ phiên bản **PIXTEL v3.8 — Combat Rhythm & Counterplay**, chiến đấu không còn là spam chuột trái (`LMB`) liên tục. Để sống sót trước tinh anh, Boss khu vực và World Boss **The Eraser**, bạn cần làm chủ **Vòng Thể Lực**, **Just-Charge**, **Chroma Dodge**, **Ngắt Phản Đòn** và **28+1 Phản Ứng Nguyên Tố**.
+Trong **PIXTEL** *(kế thừa nền tảng nhịp chiến đấu từ **PIXTEL v3.8**, thay thanh **Stamina** chung trước đây bằng tài nguyên riêng cho từng Class)*, chiến đấu đòi hỏi đọc nhịp và phối hợp chuẩn xác chứ không chỉ spam chuột trái (`LMB`). Để sống sót trước tinh anh, Boss khu vực và World Boss **The Eraser**, bạn cần làm chủ **Tài Nguyên Riêng 5 Class**, **Just-Charge**, **Chroma Dodge**, **Ngắt Phản Đòn** và **28+1 Phản Ứng Nguyên Tố**.
 
 ## Mục Lục Nhanh
 
-- [Quản Lý Vòng Thể Lực (Stamina Wheel)](#quan-ly-vong-the-luc-stamina-wheel)
+- [Quản Lý Tài Nguyên Riêng 5 Class](#quan-ly-tai-nguyen-rieng-5-class)
 - [Quick-Charge, Golden Just-Charge & Dash-Offset](#quick-charge-golden-just-charge-dash-offset)
 - [Chroma Dodge (0.14s) & Just-Parry (0.25s)](#chroma-dodge-0-14s-just-parry-0-25s)
 - [Ngắt Phản Đòn Tinh Anh, Giáp Trắng & Boss Cuối](#ngat-phan-don-tinh-anh-giap-trang-boss-cuoi)
@@ -13,24 +13,23 @@ Từ phiên bản **PIXTEL v3.8 — Combat Rhythm & Counterplay**, chiến đấ
 
 ---
 
-## Quản Lý Vòng Thể Lực (Stamina Wheel)
+## Quản Lý Tài Nguyên Riêng 5 Class
 
-Vòng Thể Lực hiển thị ngay cạnh nhân vật và quyết định nhịp công-thủ của bạn:
+Mỗi Class sở hữu thanh tài nguyên riêng (**Thể Lực**, **Ma Lực**, **Nhanh Nhẹn**, **Điện Năng**, **Tinh Thần**) thay cho vòng thể lực cũ, quyết định nhịp Lướt (`Space`), Tụ Lực (`Giữ LMB`) và Kỹ năng (`[E]`):
 
-- **Đánh thường (`LMB`):** Đòn đánh thường **không tự hồi Stamina** trên từng nhát chém spam (`PIXTEL v3.8`), nhưng đòn kết thúc chuỗi (`N3`) và các kỹ thuật chuẩn nhịp vẫn mang lại lợi thế lớn.
-- **Chi phí Thể Lực cơ bản:**
-  - Chạy nhanh (`Shift` / đẩy Joystick Mobile ra viền `>= 82%`): tiêu hao liên tục theo thời gian.
-  - Lướt (`Space` / nút `💨 LƯỚT`): tiêu hao **`24` Stamina** cơ bản (tối thiểu `12` sau khi giảm tiêu hao từ trang bị).
-  - Tụ Lực (`Giữ LMB`): tiêu hao **`26` Stamina** cơ bản (tối thiểu `10`); nếu không đủ Thể Lực, nhân vật sẽ tự đánh thường thay vì Tụ Lực.
-- **Trạng thái Kiệt Sức (`Exhausted`):** Khi Thể Lực tụt về `0`, bạn tạm thời **không thể Lướt `Space`** cho đến khi Vòng Thể Lực hồi lại.
+- **Đánh thường (`LMB`):** Tích **Nộ `[Q]`** ổn định trên từng đòn đánh; đòn kết thúc chuỗi (`N3`) mở cửa sổ **Quick-Charge** rút ngắn thời gian giữ lực.
+- **Chi phí & điều khiển:**
+  - Xem tầm ngắm `[E]` (PC): giữ phím `Shift` (hoặc kéo nút `[E]` trên Mobile) để hiện vùng/hướng chiêu trước khi tung.
+  - Lướt (`Space` / nút `💨 LƯỚT`): tiêu hao theo định mức từng Class (tối đa giảm trừ nhờ trang bị `+7`).
+  - Tụ Lực (`Giữ LMB`): tiêu hao tài nguyên khi thả đòn; nếu chưa đủ tài nguyên, nhân vật sẽ tung đòn thường thay thế.
 
 > [!TIP]
-> **5 cách hồi Stamina cực nhanh giữa giao tranh:**
-> 1. **Chroma Dodge** (`Space` né trúng `0.14s` đầu) → hồi ngay **`+18` Stamina**.
-> 2. **Just-Charge** (thả `LMB` đúng khung vàng) → giảm trực tiếp `6` Stamina tiêu hao (tiết kiệm lực đáng kể).
-> 3. **Just-Parry** (`Prism Knight` dùng `[E]` đúng `0.25s` đầu) → hồi **`+15` Stamina**.
+> **5 cách hồi tài nguyên cực nhanh giữa giao tranh:**
+> 1. **Chroma Dodge** (`Space` né trúng `0.14s` đầu) → hồi ngay **`+18` tài nguyên** & `+12%` `[Q]`.
+> 2. **Just-Charge** (thả `LMB` đúng khung vàng) → giảm trực tiếp `6` tài nguyên tiêu hao.
+> 3. **Just-Parry** (`Prism Knight` dùng `[E]` đúng `0.25s` đầu) → hồi **`+15` Thể lực** & `+5%` `[Q]`.
 > 4. **Kích Phản Ứng hồi lực:** `Xúc Tác` (`Mộc + Lôi`: `+15`), `Cực Quang Xung Điện` (`Sắc Độ + Lôi`: `+18`), `Địa Mạch Thất Sắc` (`Sắc Độ + Chấn Động`: `+14`).
-> 5. Đeo **Giày `+3` / `+7`**, khảm Sắc Tố **Gió** / **Sắc Độ** hoặc uống bình Thể Lực phím **`[2]`**.
+> 5. Đeo **Phụ Kiện `+3` / `+7`**, khảm Sắc Tố **Gió** / **Sắc Độ** hoặc uống bình phím **`[2]`**.
 
 ---
 
@@ -165,5 +164,5 @@ Nguyên lý cốt lõi: **Gắn Ấn 1 (`Primer`)** bằng vũ khí khảm `+5`,
   - Nếu bạn **thấp hơn quái `> 2` cấp**, sát thương gây ra giảm `-13%` mỗi cấp thiếu (tối thiểu còn `25%`), đồng thời quái đánh đau hơn tới `2.10×`.
   - Nếu bạn **cao hơn quái `> 2` cấp**, sát thương cũng giảm dần `-7%`/cấp vượt (sàn `25%`) để giữ nhịp giao tranh thú vị.
 - **Mẹo Co-op 2–4 Người (`[P]`):**
-  - Một thành viên chuyên gắn Ấn (`Primer`, ví dụ `Chroma Mage` hoặc `Pixel Tinker` đặt 2 Ụ Súng) phối hợp cùng `Bit Rogue` / `Prism Knight` kích nổ **Phản Ứng Chéo** liên tục.
-  - Nếu đồng đội gục (`20s` cửa sổ cứu), lại gần nhấn **`[F]`** để hồi sinh với `35% HP` (hồi chiêu cứu `60s` mỗi người cứu); dùng **`[T]`** để phát ping tập hợp!
+  - **Cộng Hưởng Tổ Đội (`✦ CỘNG HƯỞNG TỔ ĐỘI`):** Khi 2+ thành viên cùng đánh 1 kẻ địch trong `2.5s` hoặc kích Phản Ứng chéo sẽ nổ `+8%` sát thương nguyên tố & nạp `+5%` Nộ `[Q]` cho tổ đội (ICD `4s` mỗi mục tiêu).
+  - Nếu đồng đội gục (`20s` cửa sổ cứu), lại gần nhấn **`[F]`** để hồi sinh với `35% HP` (hồi chiêu cứu `25s` mỗi người cứu); dùng **`[T]`** để phát ping tập hợp!

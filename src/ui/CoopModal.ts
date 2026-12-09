@@ -1,3 +1,4 @@
+import { getDedicatedServerApiBase, getQueryWsOverride, isHttpsPublicPage } from "../config/api";
 import { getClassDef } from "../data/classes";
 import {
   MAX_COOP_PLAYERS,
@@ -6,6 +7,7 @@ import {
   type CoopEmoteId,
   type CoopPingKind,
   type CoopTransportMode,
+  type PublicCoopRoomSummary,
 } from "../net/protocol";
 import {
   COOP_ACTIVITY_CATALOG,
@@ -64,8 +66,8 @@ export function disambiguateCoopDisplayName(
   return `${clean}#${suffixRaw}`;
 }
 
-function formatMicErrorVi(errCode: string | null): string {
-  if (!errCode) return "";
+export function formatMicErrorVi(errCode: string | null): string {
+  if (!errCode || errCode === "none") return "";
   switch (errCode) {
     case "permission_denied":
       return "Trình duyệt chưa cấp quyền Micro (đang ở chế độ chỉ nghe).";
@@ -95,6 +97,10 @@ export class CoopModalUI {
   private draftDungeonId: DungeonId;
   private draftDifficulty: DifficultyId;
   private draftHardcore: boolean;
+  private draftIsPublic = false;
+  private publicRooms: PublicCoopRoomSummary[] = [];
+  private publicRoomsLoading = false;
+  private publicRoomsError = "";
   private lastSyncedGameCfgSig = "";
   private advNetOpen = false;
   private lobbyExtrasOpen = false;
@@ -142,6 +148,12 @@ export class CoopModalUI {
     this.lastRenderSig = "";
     this.root.classList.remove("hidden");
     this.render(true);
+    if (
+      !this.game.coop.isConnected &&
+      (this.game.coop.mode === "ws" || Boolean(getDedicatedServerApiBase()) || Boolean(getQueryWsOverride()))
+    ) {
+      void this._refreshPublicRooms(false);
+    }
   }
 
   hide() {
@@ -233,6 +245,10 @@ export class CoopModalUI {
       this.draftDungeonId,
       this.draftDifficulty,
       this.draftHardcore ? "1" : "0",
+      this.draftIsPublic ? "1" : "0",
+      this.publicRoomsLoading ? "1" : "0",
+      this.publicRoomsError,
+      this.publicRooms.map((r) => `${r.roomCode}:${r.memberCount}:${r.hostName}`).join(","),
       runSig,
       shisaSig,
       friendSig,
@@ -746,6 +762,134 @@ export class CoopModalUI {
     });
   }
 
+  private _renderPublicRoomsSection(): string {
+    const itemsHtml = this.publicRoomsLoading
+      ? `<div class="coop-public-empty" style="font-size:12px;color:#9ba7c7;padding:8px 0">⏳ Đang tìm phòng công khai...</div>`
+      : this.publicRoomsError
+        ? `<div class="coop-public-empty" style="font-size:12px;color:#fda4af;padding:8px 0">⚠ ${escapeHtml(this.publicRoomsError)}</div>`
+        : this.publicRooms.length === 0
+          ? `<div class="coop-public-empty" style="font-size:12px;color:#9ba7c7;padding:8px 0">Hiện chưa có phòng công khai nào đang mở. Tick <b>Phòng Công Khai</b> khi tạo phòng để bạn bè vào nhanh!</div>`
+          : `<div class="coop-public-list" style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+              ${this.publicRooms
+                .map(
+                  (r) => `
+                  <div class="coop-member-card" style="padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    <div class="coop-member-left" style="gap:6px;flex-wrap:wrap">
+                      <b style="color:#5ef2ff">${escapeHtml(r.roomCode)}</b>
+                      <span style="color:#e2e8f0">👑 ${escapeHtml(r.hostName)}</span>
+                      <span class="coop-role-pill guest">${r.memberCount}/${r.maxMembers}</span>
+                      ${r.dungeonName ? `<span style="color:#fde047;font-size:12px">🏰 ${escapeHtml(r.dungeonName)}</span>` : ""}
+                    </div>
+                    <button type="button" class="px-btn sm primary" data-quick-join-room="${escapeHtml(r.roomCode)}" ${this.busy ? "disabled" : ""}>⚡ Vào nhanh</button>
+                  </div>
+                `
+                )
+                .join("")}
+            </div>`;
+
+    return `
+      <div id="coop-public-rooms-section" class="coop-dungeon-panel" style="margin-top:10px;margin-bottom:10px">
+        <div class="coop-friend-bonus-hdr" style="margin-bottom:4px">
+          <span>🌐 <b>PHÒNG CÔNG KHAI ĐANG MỞ</b> (${this.publicRooms.length})</span>
+          <button id="btn-coop-refresh-rooms" type="button" class="px-btn sm" ${this.publicRoomsLoading ? "disabled" : ""}>🔄 Tìm phòng</button>
+        </div>
+        <div id="coop-public-rooms-list">${itemsHtml}</div>
+      </div>
+    `;
+  }
+
+  private async _joinRoomByCode(code: string) {
+    const clean = normalizeRoomCode(code);
+    this.joinCodeDraft = clean;
+    if (clean.length < 4) {
+      this.game.coop.setErrorStatus("Mã phòng cần từ 4–8 ký tự.");
+      this.render(true);
+      this.bodyEl.querySelector<HTMLInputElement>("#coop-inp-code")?.focus();
+      return;
+    }
+    this.game.coop.clearErrorStatus();
+    const wasAtTitle = !this.game.running;
+    this.busy = true;
+    this.render(true);
+    try {
+      if (wasAtTitle) {
+        this.game.startNewGame(this.game.player.classId, false);
+        this.game.coopReturnModal = null;
+        this.game.setModal("coop");
+      }
+      await this.game.joinCoopSession(clean);
+      if (wasAtTitle) {
+        this.game.setModal(null);
+      }
+    } catch {
+      if (wasAtTitle) this.game.setModal("coop");
+    } finally {
+      this.busy = false;
+      this.render(true);
+    }
+  }
+
+  private _bindQuickJoinButtons() {
+    this.bodyEl.querySelectorAll<HTMLElement>("[data-quick-join-room]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (this.busy) return;
+        sfx.playUiClick();
+        const code = normalizeRoomCode(btn.dataset.quickJoinRoom ?? "");
+        if (!code) return;
+        const nameInp = this.bodyEl.querySelector("#coop-inp-name") as HTMLInputElement | null;
+        const wsInp = this.bodyEl.querySelector("#coop-inp-ws") as HTMLInputElement | null;
+        if (nameInp) this._saveNickname(nameInp.value);
+        if (wsInp) this.game.coop.wsServerUrl = wsInp.value.trim();
+        this.game.coop.mode = "ws";
+        await this._joinRoomByCode(code);
+      });
+    });
+  }
+
+  private async _refreshPublicRooms(explicitClick = true): Promise<void> {
+    if (this.publicRoomsLoading) return;
+    const coop = this.game.coop;
+    if (isHttpsPublicPage() && !/^wss:\/\//i.test(coop.wsServerUrl)) {
+      if (explicitClick) {
+        this.publicRoomsError = "Trang HTTPS cần địa chỉ WebSocket dạng wss://.";
+        this.render(true);
+      }
+      return;
+    }
+    this.publicRoomsLoading = true;
+    this.publicRoomsError = "";
+    if (!this._hasFocusedControl()) {
+      this.render(true);
+    }
+    try {
+      const rooms = await coop.listPublicRooms({ wsUrl: coop.wsServerUrl, timeoutMs: 3_000 });
+      this.publicRooms = rooms;
+    } catch (err) {
+      this.publicRooms = [];
+      if (explicitClick) {
+        this.publicRoomsError =
+          err instanceof Error ? err.message : "Không thể tải danh sách phòng công khai.";
+      }
+    } finally {
+      this.publicRoomsLoading = false;
+      if (!this.root.classList.contains("hidden") && !this.game.coop.isConnected) {
+        if (this._hasFocusedControl()) {
+          const listEl = this.bodyEl.querySelector<HTMLElement>("#coop-public-rooms-list");
+          if (listEl) {
+            const tmp = document.createElement("div");
+            tmp.innerHTML = this._renderPublicRoomsSection();
+            const nextList = tmp.querySelector("#coop-public-rooms-list");
+            if (nextList) listEl.innerHTML = nextList.innerHTML;
+            this._bindQuickJoinButtons();
+            this.lastRenderSig = this._computeRenderSignature();
+          }
+        } else {
+          this.render(true);
+        }
+      }
+    }
+  }
+
   private _renderLobbySetup() {
     const coop = this.game.coop;
     const isNameLocked = this.game.isCharacterNameLocked();
@@ -802,6 +946,10 @@ export class CoopModalUI {
         <div class="coop-action-card coop-card-host">
           <div class="coop-card-title" style="color:#44ee88">🌟 TẠO PHÒNG</div>
           <p>Mở phòng &amp; nhận mã mời (tối đa ${MAX_COOP_PLAYERS} người).</p>
+          <label class="coop-ptt-toggle" style="margin:4px 0 8px;display:flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1">
+            <input type="checkbox" id="chk-coop-public" ${this.draftIsPublic ? "checked" : ""} />
+            <span>🌐 Phòng Công Khai (hiện để vào nhanh)</span>
+          </label>
           <button id="btn-coop-host" type="button" class="px-btn good big" ${this.busy ? "disabled" : ""}>
             ${this.busy ? "⏳ ĐANG MỞ..." : "➕ TẠO PHÒNG"}
           </button>
@@ -818,6 +966,8 @@ export class CoopModalUI {
           </div>
         </div>
       </div>
+
+      ${this._renderPublicRoomsSection()}
 
       <details id="coop-sec-lobby-extras" class="coop-sub-accordion" ${this.lobbyExtrasOpen ? "open" : ""}>
         <summary>
@@ -844,6 +994,22 @@ export class CoopModalUI {
     const nameInp = this.bodyEl.querySelector("#coop-inp-name") as HTMLInputElement | null;
     const wsInp = this.bodyEl.querySelector("#coop-inp-ws") as HTMLInputElement | null;
     const codeInp = this.bodyEl.querySelector("#coop-inp-code") as HTMLInputElement | null;
+    const publicChk = this.bodyEl.querySelector("#chk-coop-public") as HTMLInputElement | null;
+
+    publicChk?.addEventListener("change", () => {
+      sfx.playUiClick();
+      this.draftIsPublic = publicChk.checked;
+      this.game.coop.publicRoom = this.draftIsPublic;
+      if (
+        this.draftIsPublic &&
+        this.game.coop.mode === "webrtc" &&
+        (getDedicatedServerApiBase() || getQueryWsOverride())
+      ) {
+        this.game.coop.mode = "ws";
+        this.advNetOpen = true;
+        this.render(true);
+      }
+    });
 
     codeInp?.addEventListener("input", () => {
       this.joinCodeDraft = normalizeRoomCode(codeInp.value);
@@ -889,14 +1055,26 @@ export class CoopModalUI {
         this.game.coop.mode = (btn as HTMLElement).dataset.coopMode as CoopTransportMode;
         this.advNetOpen = true;
         this.render(true);
+        if (this.game.coop.mode === "ws") {
+          void this._refreshPublicRooms(false);
+        }
       });
     });
+
+    this.bodyEl.querySelector("#btn-coop-refresh-rooms")?.addEventListener("click", () => {
+      sfx.playUiClick();
+      if (wsInp) this.game.coop.wsServerUrl = wsInp.value.trim();
+      void this._refreshPublicRooms(true);
+    });
+
+    this._bindQuickJoinButtons();
 
     this.bodyEl.querySelector("#btn-coop-host")?.addEventListener("click", async () => {
       if (this.busy) return;
       sfx.playUiClick();
       if (nameInp) this._saveNickname(nameInp.value);
       if (wsInp) this.game.coop.wsServerUrl = wsInp.value.trim();
+      this.game.coop.publicRoom = Boolean(publicChk?.checked ?? this.draftIsPublic);
       this.game.coop.clearErrorStatus();
       const wasAtTitle = !this.game.running;
       this.busy = true;
@@ -922,33 +1100,7 @@ export class CoopModalUI {
       if (nameInp) this._saveNickname(nameInp.value);
       if (wsInp) this.game.coop.wsServerUrl = wsInp.value.trim();
       const rawCode = codeInp?.value ?? this.joinCodeDraft;
-      this.joinCodeDraft = normalizeRoomCode(rawCode);
-      if (this.joinCodeDraft.length < 4) {
-        this.game.coop.setErrorStatus("Mã phòng cần từ 4–8 ký tự.");
-        this.render(true);
-        this.bodyEl.querySelector<HTMLInputElement>("#coop-inp-code")?.focus();
-        return;
-      }
-      this.game.coop.clearErrorStatus();
-      const wasAtTitle = !this.game.running;
-      this.busy = true;
-      this.render(true);
-      try {
-        if (wasAtTitle) {
-          this.game.startNewGame(this.game.player.classId, false);
-          this.game.coopReturnModal = null;
-          this.game.setModal("coop");
-        }
-        await this.game.joinCoopSession(this.joinCodeDraft);
-        if (wasAtTitle) {
-          this.game.setModal(null);
-        }
-      } catch {
-        if (wasAtTitle) this.game.setModal("coop");
-      } finally {
-        this.busy = false;
-        this.render(true);
-      }
+      await this._joinRoomByCode(rawCode);
     });
 
     this._bindDungeonAndTradingHandlers();
@@ -1069,7 +1221,7 @@ export class CoopModalUI {
     this.bodyEl.innerHTML = `
       <div class="coop-room-banner">
         <div>
-          <div class="coop-room-meta">MÃ PHÒNG · ${coop.mode === "webrtc" ? "ONLINE" : "SERVER RIÊNG"} · ${totalCount}/${MAX_COOP_PLAYERS} NGƯỜI</div>
+          <div class="coop-room-meta">MÃ PHÒNG · ${coop.mode === "webrtc" ? "ONLINE" : "SERVER RIÊNG"}${coop.publicRoom ? " · 🌐 CÔNG KHAI" : ""} · ${totalCount}/${MAX_COOP_PLAYERS} NGƯỜI</div>
           <div class="coop-room-code-big">${escapeHtml(coop.roomCode)}</div>
         </div>
         <div class="coop-share-btns">
