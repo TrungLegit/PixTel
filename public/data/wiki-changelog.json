@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.5.2",
-  "totalEntries": 137,
+  "latestDate": "2026-12-09",
+  "latestVersion": "PIXTEL v4.5.3",
+  "totalEntries": 138,
   "versions": [
     {
       "versionGroup": "v4.5",
-      "count": 4,
-      "latestDate": "2026-12-07"
+      "count": 5,
+      "latestDate": "2026-12-09"
     },
     {
       "versionGroup": "v4.4",
@@ -122,6 +122,130 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-09-dai-tu-12-hieu-ung-pixelfx-phi-tron-zero-con",
+      "rawTimestamp": "2026-12-09 00:10",
+      "date": "2026-12-09",
+      "time": "00:10",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Đại Tu 12+ Hiệu Ứng `pixelfx` Phi-Tròn (Zero Concentric Rings) & Bảng Preview Trực Quan (`PIXTEL v4.5.3`)",
+      "commitOrBranch": "`main` (trên nền `e62baa3` `v4.5.2`, push dưới tên `chu0n6-iot`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.5.3` — Non-Circular PixelFX VFX Overhaul (12 Sculptural Pixel-Art Silhouettes, Zero `p.ring`/`p.glowRing`, Refreshed Batch 1 Contact Sheet & GIFs)",
+      "version": "PIXTEL v4.5.3",
+      "versionGroup": "v4.5",
+      "highlights": [
+        "**1. Loại bỏ toàn bộ hình khối vòng tròn lặp lại trên 3 hiệu ứng Trang Bị Batch 1 (`src/vfx/pixelfx/fx/pixtel/b1_item_*.js`):**",
+        "**`b1_item_tempest_astrolabe.js`:** Thay vòng chấm + vòng xung kích bằng **khung la bàn chữ thập kim cương nén vào kèm 3 dải gió chữ S**, kích nổ thành **cột lốc xoáy đứng + sét 3 nhánh chẻ trời** (`bolt`/`forks`) và 2 vệt gió cuốn nền.",
+        "**`b1_item_chrono_disruptor.js`:** Thay mìn tròn + vòng cảnh báo chấm + vòng bát giác bằng **lõi đồng hồ cát pha lê + 4 ngoặc góc `[ ]` khóa mục tiêu & mũi tên hướng thở nhịp**, kích nổ thành **vết nứt kính chữ X + khung kim cương vỡ + 4 tinh thể băng thời gian + thanh glitch RGB ngang**.",
+        "**`b1_item_crimson_ward.js`:** Thay vòng máu đôi bằng **vương miện 7 nanh huyết ngọc Gothic mọc từ khe đất nứt** kèm **cặp nhát chém chéo chữ X đỏ-tím** tối ưu bằng polyline đa lớp (`20.3ms → < 2ms/frame`).",
+        "**2. Đại tu 9 hiệu ứng Quái Batch 1 & Chiến Đấu Cốt Lõi thành hình khối điêu khắc phi-tròn (`src/vfx/pixelfx/fx/pixtel/`):**",
+        "**`b1_mob_chrono_arbiter.js`:** Xóa toàn bộ 6 lệnh vòng tròn; dựng **khe nứt dọc thời-không** khép chặt dần, **cặp lưỡi hái kim đồng hồ chém chéo** & khung kim cương (`guillotine` bổ sung răng cưa tam giác, `implosion` chuyển thành 4 kìm chevron ép tâm → sao 8 cánh).",
+        "**`b1_mob_amber_crucible.js`:** Xóa 4 lệnh vòng tròn; dựng **cột phun nham thạch đứng + 5 măng pha lê hổ phách + khe nứt dung nham + mảnh đá cháy nảy** (`slag_cone` thành 3 sóng V-chevron + cặp măng hổ phách 2 cánh).",
+        "**`b1_mob_zephyr_moth.js`:** Xóa 3 lệnh vòng tròn; dựng **đôi cánh bướm 4 cánh đuôi én** kèm đốm mắt cánh khép tụ rồi bung mở thành bão gió phát quang và vảy bướm sáng.",
+        "**`b1_mob_prism_arachnid.js`:** Thay lệnh `p.glowRing` cuối cùng ở chế độ `pulse` bằng 6 `p.glowLine` cạnh lục giác + tia sáng góc.",
+        "**`ember-nova.js`:** Thay vòng lửa lan tỏa bằng **vương miện 5 lưỡi lửa lò rèn** + dấu lục giác vàng isometric + 5 khe nứt dung nham + đá cháy nảy vật lý.",
+        "**`chroma-vortex.js`:** Giữ loop liền mạch 100%, thay vòng đứt nét & lõi tròn bằng **lõi bát diện pha lê xoay + 4 ngoặc góc kim cương xoay ngược + 4 nhánh chong chóng gấp khúc**.",
+        "**`sonic-wave.js`:** Thay 4 vòng elip đứng bằng **4 lưỡi sóng V-chevron pha lê (`>>>>`)** kèm vệt kim tốc độ Mach.",
+        "**`prism-storm.js`:** Thay vòng quay & `band` tròn bằng **4 phi tiêu shuriken cầu vồng xoay quanh 4 tháp pha lê lệch trục → vỡ bung thành lưới sao 6 cánh lăng kính**.",
+        "**`leaf-storm.js`:** Thay `p.glowRing` bằng 4 vệt gió tiếp tuyến ngọc bích & lá dao tam giác sắc cạnh.",
+        "**3. Preview trực quan, kiểm duyệt hình ảnh & tự động hóa (`preview for devs/`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts`):**",
+        "Bổ sung fallback font Linux (`DejaVuSans`/`LiberationSans`) vào `scripts/production/export_batch1_previews.py` và xuất mới toàn bộ `batch1_items_vfx_sheet.png` + 4 ảnh động GIF (`batch1_item_*_fx.gif`).",
+        "Xuất và kiểm duyệt trực quan **Bảng 12 Hình Khối Phi-Tròn (`v453_non_circular_vfx_gallery.png`)** và **Contact Sheet 8 Hiệu Ứng Quái & Chiến Đấu (`v453_mob_combat_non_circular_vfx_sheet.png`)**, ghi báo cáo `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md` và cập nhật `preview for devs/README.md`.",
+        "Bổ sung **Suite 58** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Loại bỏ toàn bộ hình khối vòng tròn lặp lại trên 3 hiệu ứng Trang Bị Batch 1 (`src/vfx/pixelfx/fx/pixtel/b1_item_*.js`):**",
+          "depth": 0
+        },
+        {
+          "text": "**`b1_item_tempest_astrolabe.js`:** Thay vòng chấm + vòng xung kích bằng **khung la bàn chữ thập kim cương nén vào kèm 3 dải gió chữ S**, kích nổ thành **cột lốc xoáy đứng + sét 3 nhánh chẻ trời** (`bolt`/`forks`) và 2 vệt gió cuốn nền.",
+          "depth": 1
+        },
+        {
+          "text": "**`b1_item_chrono_disruptor.js`:** Thay mìn tròn + vòng cảnh báo chấm + vòng bát giác bằng **lõi đồng hồ cát pha lê + 4 ngoặc góc `[ ]` khóa mục tiêu & mũi tên hướng thở nhịp**, kích nổ thành **vết nứt kính chữ X + khung kim cương vỡ + 4 tinh thể băng thời gian + thanh glitch RGB ngang**.",
+          "depth": 1
+        },
+        {
+          "text": "**`b1_item_crimson_ward.js`:** Thay vòng máu đôi bằng **vương miện 7 nanh huyết ngọc Gothic mọc từ khe đất nứt** kèm **cặp nhát chém chéo chữ X đỏ-tím** tối ưu bằng polyline đa lớp (`20.3ms → < 2ms/frame`).",
+          "depth": 1
+        },
+        {
+          "text": "**2. Đại tu 9 hiệu ứng Quái Batch 1 & Chiến Đấu Cốt Lõi thành hình khối điêu khắc phi-tròn (`src/vfx/pixelfx/fx/pixtel/`):**",
+          "depth": 0
+        },
+        {
+          "text": "**`b1_mob_chrono_arbiter.js`:** Xóa toàn bộ 6 lệnh vòng tròn; dựng **khe nứt dọc thời-không** khép chặt dần, **cặp lưỡi hái kim đồng hồ chém chéo** & khung kim cương (`guillotine` bổ sung răng cưa tam giác, `implosion` chuyển thành 4 kìm chevron ép tâm → sao 8 cánh).",
+          "depth": 1
+        },
+        {
+          "text": "**`b1_mob_amber_crucible.js`:** Xóa 4 lệnh vòng tròn; dựng **cột phun nham thạch đứng + 5 măng pha lê hổ phách + khe nứt dung nham + mảnh đá cháy nảy** (`slag_cone` thành 3 sóng V-chevron + cặp măng hổ phách 2 cánh).",
+          "depth": 1
+        },
+        {
+          "text": "**`b1_mob_zephyr_moth.js`:** Xóa 3 lệnh vòng tròn; dựng **đôi cánh bướm 4 cánh đuôi én** kèm đốm mắt cánh khép tụ rồi bung mở thành bão gió phát quang và vảy bướm sáng.",
+          "depth": 1
+        },
+        {
+          "text": "**`b1_mob_prism_arachnid.js`:** Thay lệnh `p.glowRing` cuối cùng ở chế độ `pulse` bằng 6 `p.glowLine` cạnh lục giác + tia sáng góc.",
+          "depth": 1
+        },
+        {
+          "text": "**`ember-nova.js`:** Thay vòng lửa lan tỏa bằng **vương miện 5 lưỡi lửa lò rèn** + dấu lục giác vàng isometric + 5 khe nứt dung nham + đá cháy nảy vật lý.",
+          "depth": 1
+        },
+        {
+          "text": "**`chroma-vortex.js`:** Giữ loop liền mạch 100%, thay vòng đứt nét & lõi tròn bằng **lõi bát diện pha lê xoay + 4 ngoặc góc kim cương xoay ngược + 4 nhánh chong chóng gấp khúc**.",
+          "depth": 1
+        },
+        {
+          "text": "**`sonic-wave.js`:** Thay 4 vòng elip đứng bằng **4 lưỡi sóng V-chevron pha lê (`>>>>`)** kèm vệt kim tốc độ Mach.",
+          "depth": 1
+        },
+        {
+          "text": "**`prism-storm.js`:** Thay vòng quay & `band` tròn bằng **4 phi tiêu shuriken cầu vồng xoay quanh 4 tháp pha lê lệch trục → vỡ bung thành lưới sao 6 cánh lăng kính**.",
+          "depth": 1
+        },
+        {
+          "text": "**`leaf-storm.js`:** Thay `p.glowRing` bằng 4 vệt gió tiếp tuyến ngọc bích & lá dao tam giác sắc cạnh.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Preview trực quan, kiểm duyệt hình ảnh & tự động hóa (`preview for devs/`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung fallback font Linux (`DejaVuSans`/`LiberationSans`) vào `scripts/production/export_batch1_previews.py` và xuất mới toàn bộ `batch1_items_vfx_sheet.png` + 4 ảnh động GIF (`batch1_item_*_fx.gif`).",
+          "depth": 1
+        },
+        {
+          "text": "Xuất và kiểm duyệt trực quan **Bảng 12 Hình Khối Phi-Tròn (`v453_non_circular_vfx_gallery.png`)** và **Contact Sheet 8 Hiệu Ứng Quái & Chiến Đấu (`v453_mob_combat_non_circular_vfx_sheet.png`)**, ghi báo cáo `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md` và cập nhật `preview for devs/README.md`.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung **Suite 58** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/vfx/pixelfx/fx/pixtel/{b1_item_tempest_astrolabe,b1_item_chrono_disruptor,b1_item_crimson_ward,b1_mob_chrono_arbiter,b1_mob_amber_crucible,b1_mob_zephyr_moth,b1_mob_prism_arachnid,ember-nova,chroma-vortex,sonic-wave,prism-storm,leaf-storm}.js",
+        "scripts/production/export_batch1_previews.py",
+        "tests/nonCircularVfxTests.ts",
+        "tests/featureTests.ts",
+        "preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md",
+        "preview for devs/README.md",
+        "preview for devs/assets/{v453_non_circular_vfx_gallery.png,v453_mob_combat_non_circular_vfx_sheet.png,batch1_items_vfx_sheet.png,batch1_item_*_fx.gif}",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/vfx/pixelfx/fx/pixtel/{b1_item_tempest_astrolabe,b1_item_chrono_disruptor,b1_item_crimson_ward,b1_mob_chrono_arbiter,b1_mob_amber_crucible,b1_mob_zephyr_moth,b1_mob_prism_arachnid,ember-nova,chroma-vortex,sonic-wave,prism-storm,leaf-storm}.js`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts` (**Suite 58**), `tests/featureTests.ts`, `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md`, `preview for devs/README.md`, `preview for devs/assets/{v453_non_circular_vfx_gallery.png,v453_mob_combat_non_circular_vfx_sheet.png,batch1_items_vfx_sheet.png,batch1_item_*_fx.gif}`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`node .agents/skills/pixelfx/scripts/check.mjs` (**12/12 PASS · 0 warning · `< 2ms/frame`**), kiểm duyệt trực quan 100% contact sheet phóng 2×, `npm run build:wiki`, `npm run typecheck`, `npm test` (**146/146 feature suites PASS**, gồm **Suite 58**), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "handoff": "Không có breaking change; giữ nguyên `meta.size`, `meta.origin`, `meta.options`, mọi `mode` phụ, và 41 `HeroAttackKind`. Các hiệu ứng có chủ đích hình tròn chức năng như `boss-telegraph` (vùng nguy hiểm đỏ), `color-wave` (sóng khôi phục màu bản đồ khi hạ Boss) và hào quang sàn chân (`rarity-aura`, `set-aura`, `cursed-aura`) được giữ nguyên để đảm bảo khả năng đọc chiến thuật.",
+      "nextSteps": "Tiếp tục sáng tạo thêm các hiệu ứng phi-tròn đặc thù nguyên tố (ví dụ cột băng lục giác, sóng sấm chữ Z, vết cắt hư không) cho các trang bị Expansion/Batch 2 sắp tới."
+    },
     {
       "id": "2026-12-07-dai-tu-loi-hoat-anh-7-trang-thai-strafe-kite",
       "rawTimestamp": "2026-12-07 23:25",

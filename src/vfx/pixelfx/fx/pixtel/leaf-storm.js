@@ -65,7 +65,7 @@ export function create(o) {
       const rCur = RMAX * (0.48 + 0.52 * ease.outCubic(clamp(t / 0.36)));
       const rot = t * 10.5;
 
-      // Twin swirling emerald gale ribbons
+      // Twin swirling emerald gale ribbons (zero round ring glows!)
       if (env > 0.02) {
         const ry = rCur * 0.78;
         p.shade(-rCur - 2, -ry - 2, rCur + 2, ry + 2, (x, y, out) => {
@@ -85,7 +85,14 @@ export function create(o) {
           out.l = C[3];
           out.k = 0.16 * env * (1 - edge);
         });
-        p.glowRing(0, 0, rCur * 0.78, 8, C[3], 0.24 * env);
+        // 4 tangential sweeping gale glow-streaks & emerald chevron blades hugging the outer spiral tips
+        for (let k = 0; k < 4; k++) {
+          const a = rot + (k * Math.PI) / 2;
+          const x0 = Math.cos(a - 0.35) * rCur * 0.82, y0 = Math.sin(a - 0.35) * ry * 0.82;
+          const x1 = Math.cos(a + 0.35) * rCur * 0.94, y1 = Math.sin(a + 0.35) * ry * 0.94;
+          p.glowLine(x0, y0, x1, y1, 5, C[3], 0.26 * env);
+          p.line(x0, y0, x1, y1, k % 2 === 0 ? C[4] : WHITE, env * 0.85);
+        }
       }
 
       // Orbiting pixel razor leaves tilted tangentially along rotation
@@ -94,10 +101,12 @@ export function create(o) {
         const r = lf.r0 * (0.55 + 0.45 * ease.outCubic(u));
         const lx = Math.cos(a) * r;
         const ly = Math.sin(a) * r * lf.yScale;
-        const tx = -Math.sin(a) * 2.6;
-        const ty = Math.cos(a) * 2.1;
-        p.line(lx - tx, ly - ty, lx + tx, ly + ty, lf.tone, env);
-        p.dot(lx + tx * 0.7, ly + ty * 0.7, WHITE, env * 0.75);
+        const tx = -Math.sin(a) * 3.2;
+        const ty = Math.cos(a) * 2.5;
+        const nx = Math.cos(a) * 1.4;
+        const ny = Math.sin(a) * 1.1;
+        p.tri(lx - tx, ly - ty, lx + tx, ly + ty, lx + nx, ly + ny, lf.tone, env);
+        p.dot(lx + tx * 0.75, ly + ty * 0.75, WHITE, env * 0.8);
       }
 
       if (t < 0.2) {

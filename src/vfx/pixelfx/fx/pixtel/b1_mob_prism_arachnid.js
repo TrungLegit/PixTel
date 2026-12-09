@@ -117,9 +117,13 @@ export function create(o) {
         }
         const hr = 6 + (RAD * 1.05 - 6) * ease.outCubic(u);
         const hexPts = ngon(0, 0, hr, 6, Math.PI / 6);
-        hexPts.push(hexPts[0]);
-        p.glowRing(0, 0, hr, 4, V[5], 0.34 * fade);
-        p.polyline(hexPts, (s) => (s > 0.5 ? WHITE : C[6]), fade);
+        for (let k = 0; k < 6; k++) {
+          const p0 = hexPts[k];
+          const p1 = hexPts[(k + 1) % 6];
+          p.glowLine(p0[0], p0[1], p1[0], p1[1], 4, V[5], 0.34 * fade);
+          p.line(p0[0], p0[1], p1[0], p1[1], (s) => (s > 0.5 ? WHITE : C[6]), fade);
+          p.dot(p0[0], p0[1], WHITE, fade);
+        }
         if (t < 0.28) {
           const bf = 1 - t / 0.28;
           for (const pts of pulseBolts) {

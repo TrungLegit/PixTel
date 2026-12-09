@@ -13,9 +13,28 @@ with open(os.path.join(ROOT, "src", "assets", "codixel-icons.json"), "r", encodi
     ICON_META = json.load(f)["frames"]
 
 
+LINUX_FONT_FALLBACKS = {
+    "arialbd.ttf": [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    ],
+    "arial.ttf": [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    ],
+    "consolab.ttf": [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeMonoBold.ttf",
+    ],
+}
+
+
 def load_font(name, size):
-    path = os.path.join("C:/Windows/Fonts", name)
-    return ImageFont.truetype(path, size)
+    candidates = [os.path.join("C:/Windows/Fonts", name)] + LINUX_FONT_FALLBACKS.get(name, [])
+    for path in candidates:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
 
 
 F_TITLE = load_font("arialbd.ttf", 24)

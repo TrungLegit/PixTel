@@ -9435,6 +9435,10 @@ async function runAsyncSuitesAndPrint() {
     const { runHeroAnimationSystemTests } = await import("./heroAnimationSystemTests");
     results.push(runHeroAnimationSystemTests(makeMockCanvas));
   }
+  {
+    const { runNonCircularVfxTests } = await import("./nonCircularVfxTests");
+    results.push(runNonCircularVfxTests());
+  }
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
   console.log("========================================================");

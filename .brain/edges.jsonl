@@ -178,6 +178,8 @@
 {"created": "2026-12-07T15:17:05.829065+00:00", "dst": "file:src/systems/mobTactics.ts", "note": "", "schema_version": 1, "src": "decision:20261207151705-v451-4role-mobs-3phase", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:33:34.299585+00:00", "dst": "file:src/graphics/pixelfxHeroModels.ts", "note": "", "schema_version": 1, "src": "decision:20261207153334-v452-7state-animation-overhaul", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:33:34.299585+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "decision:20261207153334-v452-7state-animation-overhaul", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:09:58.499042+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "decision:20261209080958-pixtel-v453-noncircular", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:13:02.780878+00:00", "dst": "file:tests/nonCircularVfxTests.ts", "note": "", "schema_version": 1, "src": "decision:20261209080958-pixtel-v453-noncircular", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -249,6 +251,7 @@
 {"created": "2026-12-05T01:58:52.453543+00:00", "dst": "file:src/systems/cameraSettings.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:05:51.749179+00:00", "dst": "file:src/systems/saveSystem.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:34:50.394917+00:00", "dst": "file:src/ui/HomeScreen.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:12:04.311196+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:57:55.956328+00:00", "dst": "file:src/world/mapInstanceLayout.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:00:19.353687+00:00", "dst": "file:supabase/migrations/20261201080000_service_role_player_data_grants.sql", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:33:33.328195+00:00", "dst": "file:tests/heroAnimationSystemTests.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -368,9 +371,11 @@
 {"created": "2026-11-26T17:16:43.442661+00:00", "dst": "file:preview for devs/README.md", "note": "", "schema_version": 1, "src": "file:preview for devs/2026-11-27-batch1-production-items-preview.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:57.650256+00:00", "dst": "file:preview for devs/README.md", "note": "", "schema_version": 1, "src": "file:preview for devs/2026-11-27-teamwork-wave1-items-mobs-preview.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:55:51.238351+00:00", "dst": "file:src/ui/pixelUiKit.ts", "note": "", "schema_version": 1, "src": "file:preview for devs/2026-12-04-ui-hud-overhaul-and-wave4-mobs-bosses-preview.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:10:06.318583+00:00", "dst": "file:preview for devs/README.md", "note": "", "schema_version": 1, "src": "file:preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T15:26:15.996007+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:preview for devs/README.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:20.275501+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:preview for devs/README.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T17:16:44.496214+00:00", "dst": "file:preview for devs/2026-11-27-batch1-production-items-preview.md", "note": "", "schema_version": 1, "src": "file:preview for devs/README.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:10:06.850476+00:00", "dst": "file:preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md", "note": "", "schema_version": 1, "src": "file:preview for devs/README.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:43:40.724705+00:00", "dst": "file:public/_redirects", "note": "", "schema_version": 1, "src": "file:public/404.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T07:15:44.677932+00:00", "dst": "file:vite.config.ts", "note": "", "schema_version": 1, "src": "file:public/_headers", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T07:15:44.152027+00:00", "dst": "file:public/404.html", "note": "", "schema_version": 1, "src": "file:public/_redirects", "type": "relates_to", "weight": 1.0}
@@ -388,7 +393,7 @@
 {"created": "2026-12-07T13:04:03.285216+00:00", "dst": "decision:20261207130254-pixtel-v443-elemental-arsenal", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "implements", "weight": 1.0}
 {"created": "2026-12-07T15:33:33.814581+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-06T10:55:21.080601+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "derived_from", "weight": 1.0}
-{"created": "2026-12-05T07:15:45.710265+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:13:03.205918+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:13:54.063397+00:00", "dst": "file:src/wiki/livePages.ts", "note": "", "schema_version": 1, "src": "file:public/data/wiki-changelog.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:20.981679+00:00", "dst": "file:index.html", "note": "", "schema_version": 1, "src": "file:public/icon.svg", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:47:12.489449+00:00", "dst": "decision:20261125144603-selfhosted-vietnamese-pixel-ui", "note": "", "schema_version": 1, "src": "file:public/licenses/Pixelify-Sans-OFL.txt", "type": "relates_to", "weight": 1.0}
@@ -456,6 +461,7 @@
 {"created": "2026-12-05T06:43:44.627945+00:00", "dst": "file:CONTRIBUTING.md", "note": "", "schema_version": 1, "src": "file:scripts/migrate-git-remote.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:29.873519+00:00", "dst": "file:preview for devs/2026-11-27-batch1-production-items-preview.md", "note": "", "schema_version": 1, "src": "file:scripts/production/export_batch1_previews.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.055494+00:00", "dst": "file:preview for devs/2026-11-27-batch1-production-items-preview.md", "note": "", "schema_version": 1, "src": "file:scripts/production/export_batch1_previews.py", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:10:04.706780+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:scripts/production/export_batch1_previews.py", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.149632+00:00", "dst": "file:src/assets/codixel-icons.json", "note": "", "schema_version": 1, "src": "file:scripts/production/generate_batch1_icons.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.234622+00:00", "dst": "file:src/assets/codixel-enemies.json", "note": "", "schema_version": 1, "src": "file:scripts/production/generate_batch1_mobs.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:03:59.712427+00:00", "dst": "decision:20261207130254-pixtel-v443-elemental-arsenal", "note": "", "schema_version": 1, "src": "file:scripts/production/generate_elemental_arsenal_icons.mjs", "type": "implements", "weight": 1.0}
@@ -1421,29 +1427,39 @@
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pickups/xp-orb.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/pickups/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pickups/xp-orb.js", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.489634+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_item_chrono_disruptor.js", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:09:59.475379+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_item_chrono_disruptor.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.574336+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_item_crimson_ward.js", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:09:59.957096+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_item_crimson_ward.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.662439+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_item_refract_lance.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.748326+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_item_tempest_astrolabe.js", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:09:58.994376+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_item_tempest_astrolabe.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.833630+00:00", "dst": "file:src/data/enemies.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_mob_amber_crucible.js", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:10:00.909343+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_mob_amber_crucible.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:30.919002+00:00", "dst": "file:src/data/enemies.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_mob_chrono_arbiter.js", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:10:00.428898+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_mob_chrono_arbiter.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:31.003968+00:00", "dst": "file:src/data/enemies.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_mob_prism_arachnid.js", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:10:01.848939+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_mob_prism_arachnid.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:33:31.090222+00:00", "dst": "file:src/data/enemies.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_mob_zephyr_moth.js", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:10:01.386846+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/b1_mob_zephyr_moth.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/bleed-slash.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/boss-telegraph.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/chroma-vortex.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-09T08:10:02.780669+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/chroma-vortex.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/color-wave.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/compile-turret.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/cursed-aura.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/eclipse-reap.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/ember-nova.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-09T08:10:02.317399+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/ember-nova.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/frame-skip.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/hex-shield.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T12:37:40.681894+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/hex-shield.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/leaf-storm.js", "type": "imports", "weight": 1.0}
-{"created": "2026-11-25T12:37:40.229477+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/leaf-storm.js", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:10:04.208497+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/leaf-storm.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/overdrive-aura.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/prism-beam.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/prism-storm.js", "type": "imports", "weight": 1.0}
+{"created": "2026-12-09T08:10:03.714933+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/prism-storm.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/rainbow-burst.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T12:37:40.448683+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/rainbow-burst.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/rarity-aura.js", "type": "imports", "weight": 1.0}
@@ -1451,7 +1467,7 @@
 {"created": "2026-11-25T08:04:52.916744+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/rarity-aura.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/set-aura.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/sonic-wave.js", "type": "imports", "weight": 1.0}
-{"created": "2026-11-25T12:37:39.902332+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/sonic-wave.js", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:10:03.246895+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/pixtel/sonic-wave.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/projectiles/_lib.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/core/index.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/projectiles/bullet-tracer.js", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/vfx/pixelfx/fx/projectiles/_lib.js", "note": "", "schema_version": 1, "src": "file:src/vfx/pixelfx/fx/projectiles/bullet-tracer.js", "type": "imports", "weight": 1.0}
@@ -1840,6 +1856,7 @@
 {"created": "2026-12-07T13:05:05.083955+00:00", "dst": "file:tests/elementalArsenalTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T08:55:01.293821+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:33:32.814893+00:00", "dst": "file:tests/heroAnimationSystemTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "depends_on", "weight": 1.0}
+{"created": "2026-12-09T08:10:05.773370+00:00", "dst": "file:tests/nonCircularVfxTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:42.634689+00:00", "dst": "file:tests/phase3Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T06:35:27.695202+00:00", "dst": "file:tests/phase4Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-04T10:25:48.140572+00:00", "dst": "file:tests/phase7Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "tests", "weight": 1.0}
@@ -1851,6 +1868,7 @@
 {"created": "2026-12-07T13:12:47.807829+00:00", "dst": "file:src/data/lootTables.ts", "note": "", "schema_version": 1, "src": "file:tests/lootEconomyTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-04T15:56:07.309518+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/mailboxAdminQaTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-07T15:17:03.472666+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/mobRolesAndRaidBossTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:10:05.212047+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/nonCircularVfxTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:13:35.523196+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:tests/onboardingTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:34.698189+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:tests/phase3GuildCoreTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:34.698189+00:00", "dst": "file:server/guildService.ts", "note": "", "schema_version": 1, "src": "file:tests/phase3GuildCoreTests.ts", "type": "relates_to", "weight": 1.0}
