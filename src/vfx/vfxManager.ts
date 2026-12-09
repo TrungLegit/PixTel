@@ -348,6 +348,135 @@ const MAX_POOLED_FX = 200;
 const MAX_TEXTS = 64;
 const MAX_DOTS = 180;
 const CULL_MARGIN = 96;
+const MAX_TEXT_STAMPS = 192;
+
+export interface LightDrawCollector {
+  push(img: HTMLCanvasElement, dx: number, dy: number, alpha: number, dw?: number, dh?: number): void;
+}
+
+interface TextStamp {
+  canvas: HTMLCanvasElement;
+  tw: number;
+}
+
+const TEXT_STAMP_CACHE = new Map<string, TextStamp>();
+
+function getDamageTextStamp(text: string, font: "mini" | "big", color: string, outline: string): TextStamp {
+  const key = `${font}|${outline}|${color}|${text}`;
+  let entry = TEXT_STAMP_CACHE.get(key);
+  if (entry) return entry;
+  if (TEXT_STAMP_CACHE.size >= MAX_TEXT_STAMPS) {
+    const oldest = TEXT_STAMP_CACHE.keys().next().value;
+    if (oldest !== undefined) TEXT_STAMP_CACHE.delete(oldest);
+  }
+  const tw = textWidth(text, font);
+  const fh = font === "big" ? 7 : 5;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(4, tw + 5);
+  canvas.height = fh + 9;
+  const g = canvas.getContext("2d")!;
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = outline;
+  rasterText(text, font, (gx: number, gy: number) => {
+    g.fillRect(2 + gx - 1, 5 + gy - 1, 3, 3);
+  });
+  g.fillStyle = color;
+  rasterText(text, font, (gx: number, gy: number) => {
+    g.fillRect(2 + gx, 5 + gy, 1, 1);
+  });
+  entry = { canvas, tw };
+  TEXT_STAMP_CACHE.set(key, entry);
+  return entry;
+}
+
+interface BatchedLightSlot {
+  canvas: HTMLCanvasElement | null;
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  dx: number;
+  dy: number;
+  dw: number;
+  dh: number;
+  tx: number;
+  ty: number;
+  angle: number;
+  flip: boolean;
+  alpha: number;
+}
+
+function createBatchedLightSlot(): BatchedLightSlot {
+  return {
+    canvas: null,
+    sx: 0,
+    sy: 0,
+    sw: 0,
+    sh: 0,
+    dx: 0,
+    dy: 0,
+    dw: 0,
+    dh: 0,
+    tx: 0,
+    ty: 0,
+    angle: 0,
+    flip: false,
+    alpha: 1,
+  };
+}
+
+function drawBatchedLightList(ctx: CanvasRenderingContext2D, list: BatchedLightSlot[], count: number): void {
+  if (count === 0) return;
+  const prevSmooth = ctx.imageSmoothingEnabled;
+  const prevComp = ctx.globalCompositeOperation;
+  const prevAlpha = ctx.globalAlpha;
+  if (prevSmooth) ctx.imageSmoothingEnabled = false;
+  if (prevComp !== "lighter") ctx.globalCompositeOperation = "lighter";
+  let curAlpha = prevAlpha;
+
+  for (let i = 0; i < count; i++) {
+    const item = list[i]!;
+    const canvas = item.canvas;
+    if (!canvas) continue;
+    if (item.angle !== 0 || item.flip) {
+      const savedAlpha = curAlpha;
+      ctx.save();
+      ctx.translate(item.tx, item.ty);
+      if (item.angle !== 0) ctx.rotate(item.angle);
+      if (item.flip) ctx.scale(-1, 1);
+      if (item.alpha !== curAlpha) {
+        ctx.globalAlpha = item.alpha;
+        curAlpha = item.alpha;
+      }
+      if (item.sw > 0) {
+        ctx.drawImage(canvas, item.sx, item.sy, item.sw, item.sh, item.dx, item.dy, item.dw, item.dh);
+      } else if (item.dw > 0) {
+        ctx.drawImage(canvas, item.dx, item.dy, item.dw, item.dh);
+      } else {
+        ctx.drawImage(canvas, item.dx, item.dy);
+      }
+      ctx.restore();
+      curAlpha = savedAlpha;
+    } else {
+      if (item.alpha !== curAlpha) {
+        ctx.globalAlpha = item.alpha;
+        curAlpha = item.alpha;
+      }
+      if (item.sw > 0) {
+        ctx.drawImage(canvas, item.sx, item.sy, item.sw, item.sh, item.dx, item.dy, item.dw, item.dh);
+      } else if (item.dw > 0) {
+        ctx.drawImage(canvas, item.dx, item.dy, item.dw, item.dh);
+      } else {
+        ctx.drawImage(canvas, item.dx, item.dy);
+      }
+    }
+    item.canvas = null;
+  }
+
+  if (ctx.globalAlpha !== prevAlpha) ctx.globalAlpha = prevAlpha;
+  if (ctx.globalCompositeOperation !== prevComp) ctx.globalCompositeOperation = prevComp;
+  if (ctx.imageSmoothingEnabled !== prevSmooth) ctx.imageSmoothingEnabled = prevSmooth;
+}
 
 interface LayerBlitSurface {
   colorCanvas: HTMLCanvasElement;
@@ -421,12 +550,40 @@ export class VfxManager {
 
   private livePool: LiveFxEntry[] = [];
   private pooledFx: PooledFxSlot[];
+  private pooledCount = 0;
 
   get liveCount(): number {
     return this.livePool.length;
   }
   private textPool: FloatingTextSlot[];
+  private textCount = 0;
+  private textCursor = 0;
   private dotPool: PixelDotSlot[];
+  private dotCount = 0;
+
+  private layerLights: BatchedLightSlot[];
+  private externalLights: BatchedLightSlot[];
+  private externalLightCount = 0;
+
+  readonly lightCollector: LightDrawCollector = {
+    push: (img, dx, dy, alpha, dw = 0, dh = 0) => {
+      const slot = this._allocExternalLightSlot();
+      slot.canvas = img;
+      slot.sx = 0;
+      slot.sy = 0;
+      slot.sw = 0;
+      slot.sh = 0;
+      slot.dx = dx;
+      slot.dy = dy;
+      slot.dw = dw;
+      slot.dh = dh;
+      slot.tx = 0;
+      slot.ty = 0;
+      slot.angle = 0;
+      slot.flip = false;
+      slot.alpha = alpha;
+    },
+  };
 
   constructor(width = 480, height = 270) {
     this.w = width;
@@ -480,6 +637,61 @@ export class VfxManager {
       life: 0,
       maxLife: 0.3,
     }));
+
+    this.layerLights = Array.from({ length: MAX_POOLED_FX }, createBatchedLightSlot);
+    this.externalLights = Array.from({ length: 256 }, createBatchedLightSlot);
+  }
+
+  private _allocExternalLightSlot(): BatchedLightSlot {
+    if (this.externalLightCount < this.externalLights.length) {
+      return this.externalLights[this.externalLightCount++]!;
+    }
+    const slot = createBatchedLightSlot();
+    this.externalLights.push(slot);
+    this.externalLightCount++;
+    return slot;
+  }
+
+  private _removeLiveAt(idx: number): void {
+    const last = this.livePool.length - 1;
+    if (idx !== last) {
+      this.livePool[idx] = this.livePool[last]!;
+    }
+    this.livePool.pop();
+  }
+
+  private _deactivatePooledAt(idx: number): void {
+    const last = this.pooledCount - 1;
+    const slot = this.pooledFx[idx]!;
+    slot.active = false;
+    slot.follow = null;
+    if (idx !== last) {
+      this.pooledFx[idx] = this.pooledFx[last]!;
+      this.pooledFx[last] = slot;
+    }
+    this.pooledCount = last;
+  }
+
+  private _deactivateTextAt(idx: number): void {
+    const last = this.textCount - 1;
+    const slot = this.textPool[idx]!;
+    slot.active = false;
+    if (idx !== last) {
+      this.textPool[idx] = this.textPool[last]!;
+      this.textPool[last] = slot;
+    }
+    this.textCount = last;
+  }
+
+  private _deactivateDotAt(idx: number): void {
+    const last = this.dotCount - 1;
+    const slot = this.dotPool[idx]!;
+    slot.active = false;
+    if (idx !== last) {
+      this.dotPool[idx] = this.dotPool[last]!;
+      this.dotPool[last] = slot;
+    }
+    this.dotCount = last;
   }
 
   warmup() {
@@ -558,9 +770,19 @@ export class VfxManager {
 
   clearAll() {
     this.livePool.length = 0;
-    for (const f of this.pooledFx) f.active = false;
-    for (const t of this.textPool) t.active = false;
-    for (const d of this.dotPool) d.active = false;
+    for (let i = 0; i < this.pooledCount; i++) {
+      const f = this.pooledFx[i]!;
+      f.active = false;
+      f.follow = null;
+    }
+    this.pooledCount = 0;
+    for (let i = 0; i < this.textCount; i++) this.textPool[i]!.active = false;
+    this.textCount = 0;
+    this.textCursor = 0;
+    for (let i = 0; i < this.dotCount; i++) this.dotPool[i]!.active = false;
+    this.dotCount = 0;
+    for (let i = 0; i < this.externalLightCount; i++) this.externalLights[i]!.canvas = null;
+    this.externalLightCount = 0;
   }
 
   clearLive() {
@@ -599,7 +821,7 @@ export class VfxManager {
       for (let i = 1; i < this.livePool.length; i++) {
         if (this.livePool[i].priority < this.livePool[victim].priority) victim = i;
       }
-      this.livePool.splice(victim, 1);
+      this._removeLiveAt(victim);
     }
 
     const x = opts.x ?? 0;
@@ -646,7 +868,7 @@ export class VfxManager {
     entry.maxLife = entry.age;
     const idx = this.livePool.indexOf(entry);
     if (idx !== -1) {
-      this.livePool.splice(idx, 1);
+      this._removeLiveAt(idx);
     }
   }
 
@@ -679,15 +901,16 @@ export class VfxManager {
     const atlas = this.getAtlas(presetKey);
     if (!atlas) return null;
 
-    let slot: PooledFxSlot | null = null;
-    for (const s of this.pooledFx) {
-      if (!s.active) {
-        slot = s;
-        break;
+    let slot: PooledFxSlot;
+    if (this.pooledCount < MAX_POOLED_FX) {
+      slot = this.pooledFx[this.pooledCount++]!;
+    } else {
+      let oldest = this.pooledFx[0]!;
+      for (let i = 1; i < MAX_POOLED_FX; i++) {
+        const cand = this.pooledFx[i]!;
+        if (cand.t > oldest.t) oldest = cand;
       }
-    }
-    if (!slot) {
-      slot = this.pooledFx.reduce((a, b) => (b.t > a.t ? b : a), this.pooledFx[0]);
+      slot = oldest;
     }
 
     slot.active = true;
@@ -713,7 +936,10 @@ export class VfxManager {
     text: string,
     opts: { crit?: boolean; color?: string; outline?: string } = {}
   ) {
-    let slot = this.textPool.find((s) => !s.active) ?? this.textPool[0];
+    const slot =
+      this.textCount < MAX_TEXTS
+        ? this.textPool[this.textCount++]!
+        : this.textPool[(this.textCursor++) % MAX_TEXTS]!;
     slot.active = true;
     slot.x = x + (Math.random() - 0.5) * 6;
     slot.y = y - 8;
@@ -728,8 +954,8 @@ export class VfxManager {
   }
 
   spawnPixelDot(x: number, y: number, vx: number, vy: number, color: string, life = 0.25, size = 1) {
-    const slot = this.dotPool.find((d) => !d.active);
-    if (!slot) return;
+    if (this.dotCount >= MAX_DOTS) return;
+    const slot = this.dotPool[this.dotCount++]!;
     slot.active = true;
     slot.x = x;
     slot.y = y;
@@ -748,7 +974,7 @@ export class VfxManager {
       e.age += dt;
       if (e.follow) {
         if (!Number.isFinite(e.follow.x) || !Number.isFinite(e.follow.y)) {
-          this.livePool.splice(i, 1);
+          this._removeLiveAt(i);
           continue;
         }
         e.x = e.follow.x + e.offsetX;
@@ -762,41 +988,60 @@ export class VfxManager {
       try {
         e.fx.update(dt * e.durationScale);
         if (e.fx.done() || (e.maxLife !== null && e.age >= e.maxLife)) {
-          this.livePool.splice(i, 1);
+          this._removeLiveAt(i);
         }
       } catch (err) {
         console.warn(`[VfxManager] Evicted faulty live FX "${e.modId}" during update:`, err);
-        this.livePool.splice(i, 1);
+        this._removeLiveAt(i);
       }
     }
 
-    for (const f of this.pooledFx) {
-      if (!f.active || !f.atlas) continue;
+    for (let i = this.pooledCount - 1; i >= 0; i--) {
+      const f = this.pooledFx[i]!;
+      if (!f.active || !f.atlas) {
+        this._deactivatePooledAt(i);
+        continue;
+      }
       f.t += dt * f.speed;
       if (f.follow) {
         f.x = f.follow.x + f.offsetX;
         f.y = f.follow.y + f.offsetY;
       }
-      if (!f.atlas.loop && f.t >= f.atlas.duration) f.active = false;
+      if (!f.atlas.loop && f.t >= f.atlas.duration) {
+        this._deactivatePooledAt(i);
+      }
     }
 
-    for (const t of this.textPool) {
-      if (!t.active) continue;
+    for (let i = this.textCount - 1; i >= 0; i--) {
+      const t = this.textPool[i]!;
+      if (!t.active) {
+        this._deactivateTextAt(i);
+        continue;
+      }
       t.life += dt;
       t.x += t.vx * dt;
       t.y += t.vy * dt;
       t.vy += 65 * dt;
-      if (t.life >= t.maxLife) t.active = false;
+      if (t.life >= t.maxLife) {
+        this._deactivateTextAt(i);
+      }
     }
 
-    for (const d of this.dotPool) {
-      if (!d.active) continue;
+    const drag = 1 - Math.min(1, 4 * dt);
+    for (let i = this.dotCount - 1; i >= 0; i--) {
+      const d = this.dotPool[i]!;
+      if (!d.active) {
+        this._deactivateDotAt(i);
+        continue;
+      }
       d.life += dt;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
-      d.vx *= 1 - Math.min(1, 4 * dt);
-      d.vy *= 1 - Math.min(1, 4 * dt);
-      if (d.life >= d.maxLife) d.active = false;
+      d.vx *= drag;
+      d.vy *= drag;
+      if (d.life >= d.maxLife) {
+        this._deactivateDotAt(i);
+      }
     }
   }
 
@@ -804,12 +1049,80 @@ export class VfxManager {
     const ox = Math.round(camX);
     const oy = Math.round(camY);
 
-    // 1. Pooled baked pixelfx (strictly viewport-culled)
-    for (const f of this.pooledFx) {
-      if (!f.active || !f.atlas || f.layer !== layer) continue;
-      const sx = f.x - ox, sy = f.y - oy;
-      if (sx < -CULL_MARGIN || sy < -CULL_MARGIN || sx > this.w + CULL_MARGIN || sy > this.h + CULL_MARGIN) continue;
-      this.drawAtlasInstance(ctx, f.atlas, sx, sy, f.t, f.angle, f.flip, f.scale, f.alpha);
+    // 1. Pooled baked pixelfx (strictly viewport-culled, batched into 1 color pass + 1 lighter pass!)
+    let lightCount = 0;
+    if (this.pooledCount > 0) {
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      const prevAlpha = ctx.globalAlpha;
+      let curAlpha = prevAlpha;
+      if (prevSmooth) ctx.imageSmoothingEnabled = false;
+
+      for (let i = 0; i < this.pooledCount; i++) {
+        const f = this.pooledFx[i]!;
+        if (!f.active || !f.atlas || f.layer !== layer) continue;
+        const sx = f.x - ox;
+        const sy = f.y - oy;
+        if (sx < -CULL_MARGIN || sy < -CULL_MARGIN || sx > this.w + CULL_MARGIN || sy > this.h + CULL_MARGIN) continue;
+
+        const atlas = f.atlas;
+        const rawIdx = Math.floor(f.t * atlas.fps);
+        const idx = atlas.loop
+          ? ((rawIdx % atlas.count) + atlas.count) % atlas.count
+          : Math.min(atlas.count - 1, Math.max(0, rawIdx));
+        const gx = (idx % atlas.cols) * atlas.fw;
+        const gy = Math.floor(idx / atlas.cols) * atlas.fh;
+        const scale = f.scale;
+        const dw = scale === 1 ? atlas.fw : Math.round(atlas.fw * scale);
+        const dh = scale === 1 ? atlas.fh : Math.round(atlas.fh * scale);
+        const px = scale === 1 ? atlas.pivotX : Math.round(atlas.pivotX * scale);
+        const py = scale === 1 ? atlas.pivotY : Math.round(atlas.pivotY * scale);
+        const rsx = Math.round(sx);
+        const rsy = Math.round(sy);
+
+        if (f.angle !== 0 || f.flip) {
+          const savedAlpha = curAlpha;
+          ctx.save();
+          ctx.translate(rsx, rsy);
+          if (f.angle !== 0) ctx.rotate(f.angle);
+          if (f.flip) ctx.scale(-1, 1);
+          if (f.alpha !== curAlpha) {
+            ctx.globalAlpha = f.alpha;
+            curAlpha = f.alpha;
+          }
+          ctx.drawImage(atlas.colorCanvas, gx, gy, atlas.fw, atlas.fh, -px, -py, dw, dh);
+          ctx.restore();
+          curAlpha = savedAlpha;
+        } else {
+          if (f.alpha !== curAlpha) {
+            ctx.globalAlpha = f.alpha;
+            curAlpha = f.alpha;
+          }
+          ctx.drawImage(atlas.colorCanvas, gx, gy, atlas.fw, atlas.fh, rsx - px, rsy - py, dw, dh);
+        }
+
+        const lSlot = this.layerLights[lightCount++]!;
+        lSlot.canvas = atlas.lightCanvas;
+        lSlot.sx = gx;
+        lSlot.sy = gy;
+        lSlot.sw = atlas.fw;
+        lSlot.sh = atlas.fh;
+        lSlot.dx = f.angle !== 0 || f.flip ? -px : rsx - px;
+        lSlot.dy = f.angle !== 0 || f.flip ? -py : rsy - py;
+        lSlot.dw = dw;
+        lSlot.dh = dh;
+        lSlot.tx = rsx;
+        lSlot.ty = rsy;
+        lSlot.angle = f.angle;
+        lSlot.flip = f.flip;
+        lSlot.alpha = f.alpha;
+      }
+
+      if (ctx.globalAlpha !== prevAlpha) ctx.globalAlpha = prevAlpha;
+      if (ctx.imageSmoothingEnabled !== prevSmooth) ctx.imageSmoothingEnabled = prevSmooth;
+
+      if (lightCount > 0) {
+        drawBatchedLightList(ctx, this.layerLights, lightCount);
+      }
     }
 
     // 2. Live pixelfx (only draw those overlapping viewport & actually implementing this layer)
@@ -822,7 +1135,7 @@ export class VfxManager {
       if (isBack && e.fx.hasBack === false) continue;
       const sx = e.x - ox, sy = e.y - oy;
       if (!Number.isFinite(sx) || !Number.isFinite(sy)) {
-        this.livePool.splice(i, 1);
+        this._removeLiveAt(i);
         continue;
       }
       if (sx < -220 || sy < -220 || sx > this.w + 220 || sy > this.h + 220) continue;
@@ -836,7 +1149,7 @@ export class VfxManager {
         e.fx.draw(frame, layer);
       } catch (err) {
         console.warn(`[VfxManager] Evicted faulty live FX "${e.modId}" during draw:`, err);
-        this.livePool.splice(i, 1);
+        this._removeLiveAt(i);
       }
     }
     if (anyLive) this._blitFrame(ctx, frame, surface);
@@ -844,6 +1157,80 @@ export class VfxManager {
     if (layer === "front") {
       this._drawDotsAndTexts(ctx, ox, oy);
     }
+  }
+
+  /**
+   * Draws only the color pass of an atlas sprite and queues its additive light pass
+   * for a single batched `flushBatchedLights(ctx)` flush.
+   */
+  drawAtlasColorOnly(
+    ctx: CanvasRenderingContext2D,
+    atlas: BakedAtlas | null,
+    sx: number,
+    sy: number,
+    t: number,
+    angle = 0,
+    flip = false,
+    scale = 1,
+    alpha = 1
+  ) {
+    if (!atlas) return;
+    if (sx < -CULL_MARGIN || sy < -CULL_MARGIN || sx > this.w + CULL_MARGIN || sy > this.h + CULL_MARGIN) return;
+    const rawIdx = Math.floor(t * atlas.fps);
+    const idx = atlas.loop
+      ? ((rawIdx % atlas.count) + atlas.count) % atlas.count
+      : Math.min(atlas.count - 1, Math.max(0, rawIdx));
+    const gx = (idx % atlas.cols) * atlas.fw;
+    const gy = Math.floor(idx / atlas.cols) * atlas.fh;
+    const dw = scale === 1 ? atlas.fw : Math.round(atlas.fw * scale);
+    const dh = scale === 1 ? atlas.fh : Math.round(atlas.fh * scale);
+    const px = scale === 1 ? atlas.pivotX : Math.round(atlas.pivotX * scale);
+    const py = scale === 1 ? atlas.pivotY : Math.round(atlas.pivotY * scale);
+    const rsx = Math.round(sx);
+    const rsy = Math.round(sy);
+
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    if (prevSmooth) ctx.imageSmoothingEnabled = false;
+
+    if (angle !== 0 || flip) {
+      ctx.save();
+      ctx.translate(rsx, rsy);
+      if (angle !== 0) ctx.rotate(angle);
+      if (flip) ctx.scale(-1, 1);
+      if (alpha < 1) ctx.globalAlpha = alpha;
+      ctx.drawImage(atlas.colorCanvas, gx, gy, atlas.fw, atlas.fh, -px, -py, dw, dh);
+      ctx.restore();
+    } else {
+      const prevAlpha = ctx.globalAlpha;
+      if (prevAlpha !== alpha) ctx.globalAlpha = alpha;
+      ctx.drawImage(atlas.colorCanvas, gx, gy, atlas.fw, atlas.fh, rsx - px, rsy - py, dw, dh);
+      if (ctx.globalAlpha !== prevAlpha) ctx.globalAlpha = prevAlpha;
+    }
+
+    if (ctx.imageSmoothingEnabled !== prevSmooth) ctx.imageSmoothingEnabled = prevSmooth;
+
+    const lSlot = this._allocExternalLightSlot();
+    lSlot.canvas = atlas.lightCanvas;
+    lSlot.sx = gx;
+    lSlot.sy = gy;
+    lSlot.sw = atlas.fw;
+    lSlot.sh = atlas.fh;
+    lSlot.dx = angle !== 0 || flip ? -px : rsx - px;
+    lSlot.dy = angle !== 0 || flip ? -py : rsy - py;
+    lSlot.dw = dw;
+    lSlot.dh = dh;
+    lSlot.tx = rsx;
+    lSlot.ty = rsy;
+    lSlot.angle = angle;
+    lSlot.flip = flip;
+    lSlot.alpha = alpha;
+  }
+
+  flushBatchedLights(ctx: CanvasRenderingContext2D): void {
+    const count = this.externalLightCount;
+    if (count === 0) return;
+    drawBatchedLightList(ctx, this.externalLights, count);
+    this.externalLightCount = 0;
   }
 
   drawAtlasInstance(
@@ -865,21 +1252,39 @@ export class VfxManager {
       : Math.min(atlas.count - 1, Math.max(0, rawIdx));
     const gx = (idx % atlas.cols) * atlas.fw;
     const gy = Math.floor(idx / atlas.cols) * atlas.fh;
-    const dw = Math.round(atlas.fw * scale);
-    const dh = Math.round(atlas.fh * scale);
-    const px = Math.round(atlas.pivotX * scale);
-    const py = Math.round(atlas.pivotY * scale);
+    const dw = scale === 1 ? atlas.fw : Math.round(atlas.fw * scale);
+    const dh = scale === 1 ? atlas.fh : Math.round(atlas.fh * scale);
+    const px = scale === 1 ? atlas.pivotX : Math.round(atlas.pivotX * scale);
+    const py = scale === 1 ? atlas.pivotY : Math.round(atlas.pivotY * scale);
+    const rsx = Math.round(sx);
+    const rsy = Math.round(sy);
 
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.translate(Math.round(sx), Math.round(sy));
-    if (angle !== 0) ctx.rotate(angle);
-    if (flip) ctx.scale(-1, 1);
-    if (alpha < 1) ctx.globalAlpha = alpha;
-    ctx.drawImage(atlas.colorCanvas, gx, gy, atlas.fw, atlas.fh, -px, -py, dw, dh);
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(atlas.lightCanvas, gx, gy, atlas.fw, atlas.fh, -px, -py, dw, dh);
-    ctx.restore();
+    if (angle !== 0 || flip) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(rsx, rsy);
+      if (angle !== 0) ctx.rotate(angle);
+      if (flip) ctx.scale(-1, 1);
+      if (alpha < 1) ctx.globalAlpha = alpha;
+      ctx.drawImage(atlas.colorCanvas, gx, gy, atlas.fw, atlas.fh, -px, -py, dw, dh);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(atlas.lightCanvas, gx, gy, atlas.fw, atlas.fh, -px, -py, dw, dh);
+      ctx.restore();
+    } else {
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      const prevComp = ctx.globalCompositeOperation;
+      const prevAlpha = ctx.globalAlpha;
+      const dx = rsx - px;
+      const dy = rsy - py;
+      if (prevSmooth) ctx.imageSmoothingEnabled = false;
+      if (prevAlpha !== alpha) ctx.globalAlpha = alpha;
+      ctx.drawImage(atlas.colorCanvas, gx, gy, atlas.fw, atlas.fh, dx, dy, dw, dh);
+      if (prevComp !== "lighter") ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(atlas.lightCanvas, gx, gy, atlas.fw, atlas.fh, dx, dy, dw, dh);
+      if (ctx.globalCompositeOperation !== prevComp) ctx.globalCompositeOperation = prevComp;
+      if (ctx.globalAlpha !== prevAlpha) ctx.globalAlpha = prevAlpha;
+      if (ctx.imageSmoothingEnabled !== prevSmooth) ctx.imageSmoothingEnabled = prevSmooth;
+    }
   }
 
   private _blitFrame(ctx: CanvasRenderingContext2D, frame: PixelfxFrame, surface: LayerBlitSurface) {
@@ -889,8 +1294,8 @@ export class VfxManager {
     const hasLight = frame.lx0 <= frame.lx1 && frame.ly0 <= frame.ly1;
     if (!hasColor && !hasLight) return;
 
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    if (prevSmooth) ctx.imageSmoothingEnabled = false;
 
     if (hasColor) {
       const rx = Math.max(0, frame.cx0) | 0;
@@ -930,44 +1335,47 @@ export class VfxManager {
           }
         }
         surface.lightCtx.putImageData(surface.lightImg, 0, 0, lx, ly, lw, lh);
-        ctx.globalCompositeOperation = "lighter";
+        const prevComp = ctx.globalCompositeOperation;
+        if (prevComp !== "lighter") ctx.globalCompositeOperation = "lighter";
         ctx.drawImage(surface.lightCanvas, lx, ly, lw, lh, lx, ly, lw, lh);
+        if (ctx.globalCompositeOperation !== prevComp) ctx.globalCompositeOperation = prevComp;
       }
     }
 
-    ctx.restore();
+    if (ctx.imageSmoothingEnabled !== prevSmooth) ctx.imageSmoothingEnabled = prevSmooth;
   }
 
   private _drawDotsAndTexts(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
-    for (let i = 0; i < this.dotPool.length; i++) {
-      const d = this.dotPool[i];
+    let lastDotColor = "";
+    for (let i = 0; i < this.dotCount; i++) {
+      const d = this.dotPool[i]!;
       if (!d.active) continue;
       const sx = Math.round(d.x - ox), sy = Math.round(d.y - oy);
       if (sx < -4 || sy < -4 || sx > this.w + 4 || sy > this.h + 4) continue;
       if (1 - d.life / d.maxLife < 0.25 && ((Math.floor(d.life * 30) + i) & 1)) continue;
-      ctx.fillStyle = d.color;
+      if (d.color !== lastDotColor) {
+        lastDotColor = d.color;
+        ctx.fillStyle = d.color;
+      }
       ctx.fillRect(sx, sy, d.size, d.size);
     }
 
-    for (let i = 0; i < this.textPool.length; i++) {
-      const t = this.textPool[i];
+    for (let i = 0; i < this.textCount; i++) {
+      const t = this.textPool[i]!;
       if (!t.active) continue;
-      const font = t.crit ? "big" : "mini";
-      const tw = textWidth(t.text, font);
-      const jitterX = t.crit && t.life < 0.2 ? Math.round((Math.random() - 0.5) * 2) : 0;
-      const px = Math.round(t.x - ox - tw * 0.5) + jitterX;
-      const py = Math.round(t.y - oy);
-      if (px + tw < -8 || py < -12 || px > this.w + 8 || py > this.h + 12) continue;
+      const sy = Math.round(t.y - oy);
+      if (sy < -12 || sy > this.h + 12) continue;
+      const approxCx = Math.round(t.x - ox);
+      if (approxCx < -120 || approxCx > this.w + 120) continue;
       if (1 - t.life / t.maxLife < 0.2 && ((Math.floor(t.life * 24) + i) & 1)) continue;
 
-      ctx.fillStyle = t.outline;
-      rasterText(t.text, font, (gx: number, gy: number) => {
-        ctx.fillRect(px + gx - 1, py + gy - 1, 3, 3);
-      });
-      ctx.fillStyle = t.life < 0.06 ? "#ffffff" : t.color;
-      rasterText(t.text, font, (gx: number, gy: number) => {
-        ctx.fillRect(px + gx, py + gy, 1, 1);
-      });
+      const font = t.crit ? "big" : "mini";
+      const fg = t.life < 0.06 ? "#ffffff" : t.color;
+      const stamp = getDamageTextStamp(t.text, font, fg, t.outline);
+      const jitterX = t.crit && t.life < 0.2 ? Math.round((Math.random() - 0.5) * 2) : 0;
+      const px = Math.round(t.x - ox - stamp.tw * 0.5) + jitterX;
+      if (px + stamp.tw < -8 || px > this.w + 8) continue;
+      ctx.drawImage(stamp.canvas, px - 2, sy - 5);
     }
   }
 }

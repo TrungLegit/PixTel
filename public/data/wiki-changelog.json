@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-07",
-  "latestVersion": "PIXTEL v4.5.3",
-  "totalEntries": 139,
+  "latestDate": "2026-12-09",
+  "latestVersion": "PIXTEL v4.5.4",
+  "totalEntries": 140,
   "versions": [
     {
       "versionGroup": "v4.5",
-      "count": 5,
-      "latestDate": "2026-12-07"
+      "count": 6,
+      "latestDate": "2026-12-09"
     },
     {
       "versionGroup": "v4.4",
@@ -122,6 +122,126 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-09-toi-uu-toan-dien-5-tang-performance-optimiza",
+      "rawTimestamp": "2026-12-09 06:47",
+      "date": "2026-12-09",
+      "time": "06:47",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Tối Ưu Toàn Diện 5 Tầng Performance Optimization Swarm Wave 2 (`PIXTEL v4.5.4`)",
+      "commitOrBranch": "`main` (tối ưu sạch trên nền `850b69f` `PIXTEL v4.5.3`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.5.4` — Performance Optimization Swarm Wave 2 (Zero Circular Chunks, `-91.8%` Main Entry, Pooled Combat/Render/VFX, WebAudio Cleanup, Zero-Reflow UI & O(1) Server/Net)",
+      "version": "PIXTEL v4.5.4",
+      "versionGroup": "v4.5",
+      "highlights": [
+        "**1. Bundle Chunking DAG, Entry Lazy-Loading & PWA Service Worker (`vite.config.ts`, `src/main.ts`, `public/sw.js`):**",
+        "Đưa `src/systems/mobTactics.ts` vào `game-world` và `src/ui/theme/palette.ts` + `src/vfx/uiRarityFx.ts` vào `game-graphics`, triệt tiêu hoàn toàn **`2 -> 0` cảnh báo circular chunk**.",
+        "Tách riêng `game-engine` (`src/game.ts`), `game-hud` (`HUD`, `MobileTouchUI`, `ChatPanel`, `ItemReviewTooltip`), `game-net`, `game-ui-kit` và `wiki-links`; chuyển `HomeScreenUI`, `ClassSelectUI`, `AuthModalUI`, `RenameModalUI` sang dynamic `import(...)` có race-guard giúp **`main` giảm từ `716.10 kB` (`198.17 kB` gzip) xuống `58.98 kB` (`18.49 kB` gzip, `-91.8%`)**, `game-data` đạt `481.62 kB`, và `admin-app`/`vendor-peerjs` không còn bị modulepreload trong `dist/index.html`.",
+        "Nâng cấp `public/sw.js` (`pixtel-pwa-v4.5-perf`): bypass `/api/*`, `/version.json`, `Range` requests; giữ Cache-First `/sfx/*` + `/assets/*`; bổ sung Stale-While-Revalidate cho `/ui/*`, `/assets/ui/*`, `/sfx/manifest.json` và giới hạn fallback offline HTML chỉ cho navigation requests.",
+        "**2. Combat Hotloop, Spatial & GC Elimination (`src/systems/combat.ts`, `src/systems/ItemEffectSystem.ts`, `src/systems/mobTactics.ts`):**",
+        "Thay toàn bộ `Math.hypot` (`139 -> 0`) bằng AABB quick-reject + squared-distance; bổ sung `_numSetPool`, `_enemySnapPool` tái nhập, mảng nháp `_nearestBuf`/`_bounceScratch`/`_chainScratch`/`_alongEnemiesScratch`/`_targetCandidatesScratch`/`_validCoopTargetsScratch`, swap-and-pop O(1) khi hạ quái / xóa đạn / hazard / shatter tick, và `_syncEquipCache` + single-pass `pickTacticalTarget` / `decayEnemyThreat`.",
+        "Benchmark 40 quái × 600 tick: thời gian combat giảm **`194.83 ms -> 162.57 ms` (`-16.6%`, peak `-24.5%`)**, heap delta giảm **`-33.0%`**, bảo toàn 100% cơ chế Overdrive `[Q]` & tài nguyên `v4.5.3`.",
+        "**3. Render Pipeline, VFX Batching & Incremental Color Restoration (`src/game.ts`, `src/vfx/vfxManager.ts`, `src/graphics/colorRestoration.ts`, `src/graphics/{npcModels,chestModels,envInteractableModels}.ts`):**",
+        "Thay closure cấp phát mỗi frame trong `game._render()` bằng `DrawQueueSlot` pool (`_drawSlotPool`/`_activeDrawSlots`), cache `ENEMY_LV_TAG_CACHE` + `NPCS_BY_MAP_CACHE`, gom lượt vẽ sáng `\"lighter\"` qua `vfx.lightCollector` + `flushBatchedLights`, và xóa `50 -> 0` `Math.hypot` trong `src/game.ts` (giữ nguyên CRLF `12,553` dòng); giảm `save/restore` trong `_render()` **`43,800 -> 12,600` (`-71.2%`)** và composite flips **`4,500 -> 2,700` (`-40.0%`)**, thời gian render 300 frame giảm **`351.06 ms -> 316.63 ms` (`-9.8%`)**.",
+        "Nâng cấp `VfxManager` với active-count swap-and-pop, `TEXT_STAMP_CACHE` và sửa lệch `savedAlpha` qua `ctx.save/restore` (`vfxSaveRestores` **`3,456 -> 0`**, `-100%`); nâng cấp `ColorRestorationSystem` quét vành đai `_revealRing()` + `wavePool`.",
+        "**4. UI Zero-Reflow & WebAudio Buffer/Node Cleanup (`src/audio/{bgmSequencer,chiptuneSynth}.ts`, `src/ui/{HUD,InventoryModal,ItemReviewTooltip,ChatPanel,ClassSelect}.ts`):**",
+        "Pre-bake `SHARED_WHITE_NOISE_LUT`, `SHARED_LFSR_NOISE_LUT`, `MIDI_HZ_LUT`, cache bộ lọc trống `S/H/C` theo `AudioContext`, thêm `visibilitychange`/`pagehide` pause/resume BGM và gắn `onended` ngắt kết nối toàn bộ node tạm thời (`disconnectCount` **`0 -> 14,640`**, `0` node rò rỉ).",
+        "Cache lớp nền tĩnh minimap (`minimapStaticCanvas`, giảm `fillRect` **`251,560 -> 162,000` `-35.6%`** và `save/restore` **`28,000 -> 8,000` `-71.4%`** trên 2,000 frame), tái sử dụng ô túi `bagCellPool` + event delegation, cache rect tooltip (`0` reflow khi rê chuột), giới hạn DOM chat `80` dòng và tự hủy rAF/ResizeObserver khi ẩn `InventoryModal`/`ItemReviewTooltip`/`ClassSelect`.",
+        "**5. Co-op Wire Compaction & O(1) Server Scalability (`src/net/{coopClient,gameGatewayClient}.ts`, `server/{coopServer,guildService,tradeService,playerDataRepository}.ts`):**",
+        "Bổ sung `compactPlayerSnapshot`, `isIdleDirtyCheckEligible` (khóa skip khi `downed`, giao chiến, kỹ năng, turret hoặc cast) và khử `player_state` nhàn rỗi trùng lặp trong heartbeat 2s (`1,000 -> 401` gói **`-59.9%`**, `538.0 KB -> 217.7 KB` **`-59.5%`**), reset cache ngay khi `revive_player` và dọn sạch timer/listener khi ngắt kết nối.",
+        "Bổ sung 6 chỉ mục Gateway O(1), chỉ mục phụ `MemoryGuildStore` & `MemoryTradeStore` (bảo toàn rollback giao dịch), truy vấn `.in(\"item_def_id\", [...])` cho `item_overrides`, dọn định kỳ map/session giới hạn kích thước, và chặn backpressure WS `> 128 KB` cho gói tần suất cao (`world_state`/`player_state`/`gateway_presence` upsert) trong khi bảo đảm 100% gói quan trọng (`chat_message`, `save_sync`, `trade_*`, `guild_event`)."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Bundle Chunking DAG, Entry Lazy-Loading & PWA Service Worker (`vite.config.ts`, `src/main.ts`, `public/sw.js`):**",
+          "depth": 0
+        },
+        {
+          "text": "Đưa `src/systems/mobTactics.ts` vào `game-world` và `src/ui/theme/palette.ts` + `src/vfx/uiRarityFx.ts` vào `game-graphics`, triệt tiêu hoàn toàn **`2 -> 0` cảnh báo circular chunk**.",
+          "depth": 1
+        },
+        {
+          "text": "Tách riêng `game-engine` (`src/game.ts`), `game-hud` (`HUD`, `MobileTouchUI`, `ChatPanel`, `ItemReviewTooltip`), `game-net`, `game-ui-kit` và `wiki-links`; chuyển `HomeScreenUI`, `ClassSelectUI`, `AuthModalUI`, `RenameModalUI` sang dynamic `import(...)` có race-guard giúp **`main` giảm từ `716.10 kB` (`198.17 kB` gzip) xuống `58.98 kB` (`18.49 kB` gzip, `-91.8%`)**, `game-data` đạt `481.62 kB`, và `admin-app`/`vendor-peerjs` không còn bị modulepreload trong `dist/index.html`.",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp `public/sw.js` (`pixtel-pwa-v4.5-perf`): bypass `/api/*`, `/version.json`, `Range` requests; giữ Cache-First `/sfx/*` + `/assets/*`; bổ sung Stale-While-Revalidate cho `/ui/*`, `/assets/ui/*`, `/sfx/manifest.json` và giới hạn fallback offline HTML chỉ cho navigation requests.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Combat Hotloop, Spatial & GC Elimination (`src/systems/combat.ts`, `src/systems/ItemEffectSystem.ts`, `src/systems/mobTactics.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thay toàn bộ `Math.hypot` (`139 -> 0`) bằng AABB quick-reject + squared-distance; bổ sung `_numSetPool`, `_enemySnapPool` tái nhập, mảng nháp `_nearestBuf`/`_bounceScratch`/`_chainScratch`/`_alongEnemiesScratch`/`_targetCandidatesScratch`/`_validCoopTargetsScratch`, swap-and-pop O(1) khi hạ quái / xóa đạn / hazard / shatter tick, và `_syncEquipCache` + single-pass `pickTacticalTarget` / `decayEnemyThreat`.",
+          "depth": 1
+        },
+        {
+          "text": "Benchmark 40 quái × 600 tick: thời gian combat giảm **`194.83 ms -> 162.57 ms` (`-16.6%`, peak `-24.5%`)**, heap delta giảm **`-33.0%`**, bảo toàn 100% cơ chế Overdrive `[Q]` & tài nguyên `v4.5.3`.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Render Pipeline, VFX Batching & Incremental Color Restoration (`src/game.ts`, `src/vfx/vfxManager.ts`, `src/graphics/colorRestoration.ts`, `src/graphics/{npcModels,chestModels,envInteractableModels}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thay closure cấp phát mỗi frame trong `game._render()` bằng `DrawQueueSlot` pool (`_drawSlotPool`/`_activeDrawSlots`), cache `ENEMY_LV_TAG_CACHE` + `NPCS_BY_MAP_CACHE`, gom lượt vẽ sáng `\"lighter\"` qua `vfx.lightCollector` + `flushBatchedLights`, và xóa `50 -> 0` `Math.hypot` trong `src/game.ts` (giữ nguyên CRLF `12,553` dòng); giảm `save/restore` trong `_render()` **`43,800 -> 12,600` (`-71.2%`)** và composite flips **`4,500 -> 2,700` (`-40.0%`)**, thời gian render 300 frame giảm **`351.06 ms -> 316.63 ms` (`-9.8%`)**.",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp `VfxManager` với active-count swap-and-pop, `TEXT_STAMP_CACHE` và sửa lệch `savedAlpha` qua `ctx.save/restore` (`vfxSaveRestores` **`3,456 -> 0`**, `-100%`); nâng cấp `ColorRestorationSystem` quét vành đai `_revealRing()` + `wavePool`.",
+          "depth": 1
+        },
+        {
+          "text": "**4. UI Zero-Reflow & WebAudio Buffer/Node Cleanup (`src/audio/{bgmSequencer,chiptuneSynth}.ts`, `src/ui/{HUD,InventoryModal,ItemReviewTooltip,ChatPanel,ClassSelect}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Pre-bake `SHARED_WHITE_NOISE_LUT`, `SHARED_LFSR_NOISE_LUT`, `MIDI_HZ_LUT`, cache bộ lọc trống `S/H/C` theo `AudioContext`, thêm `visibilitychange`/`pagehide` pause/resume BGM và gắn `onended` ngắt kết nối toàn bộ node tạm thời (`disconnectCount` **`0 -> 14,640`**, `0` node rò rỉ).",
+          "depth": 1
+        },
+        {
+          "text": "Cache lớp nền tĩnh minimap (`minimapStaticCanvas`, giảm `fillRect` **`251,560 -> 162,000` `-35.6%`** và `save/restore` **`28,000 -> 8,000` `-71.4%`** trên 2,000 frame), tái sử dụng ô túi `bagCellPool` + event delegation, cache rect tooltip (`0` reflow khi rê chuột), giới hạn DOM chat `80` dòng và tự hủy rAF/ResizeObserver khi ẩn `InventoryModal`/`ItemReviewTooltip`/`ClassSelect`.",
+          "depth": 1
+        },
+        {
+          "text": "**5. Co-op Wire Compaction & O(1) Server Scalability (`src/net/{coopClient,gameGatewayClient}.ts`, `server/{coopServer,guildService,tradeService,playerDataRepository}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung `compactPlayerSnapshot`, `isIdleDirtyCheckEligible` (khóa skip khi `downed`, giao chiến, kỹ năng, turret hoặc cast) và khử `player_state` nhàn rỗi trùng lặp trong heartbeat 2s (`1,000 -> 401` gói **`-59.9%`**, `538.0 KB -> 217.7 KB` **`-59.5%`**), reset cache ngay khi `revive_player` và dọn sạch timer/listener khi ngắt kết nối.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung 6 chỉ mục Gateway O(1), chỉ mục phụ `MemoryGuildStore` & `MemoryTradeStore` (bảo toàn rollback giao dịch), truy vấn `.in(\"item_def_id\", [...])` cho `item_overrides`, dọn định kỳ map/session giới hạn kích thước, và chặn backpressure WS `> 128 KB` cho gói tần suất cao (`world_state`/`player_state`/`gateway_presence` upsert) trong khi bảo đảm 100% gói quan trọng (`chat_message`, `save_sync`, `trade_*`, `guild_event`).",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "vite.config.ts",
+        "src/main.ts",
+        "public/sw.js",
+        "src/systems/{combat,ItemEffectSystem,mobTactics}.ts",
+        "src/game.ts",
+        "src/vfx/vfxManager.ts",
+        "src/graphics/{colorRestoration,npcModels,chestModels,envInteractableModels}.ts",
+        "src/audio/{bgmSequencer,chiptuneSynth}.ts",
+        "src/ui/{HUD,InventoryModal,ItemReviewTooltip,ChatPanel,ClassSelect}.ts",
+        "src/net/{coopClient,gameGatewayClient}.ts",
+        "server/{coopServer,guildService,tradeService,playerDataRepository}.ts",
+        "tests/perfWave2Tests.ts",
+        "tests/featureTests.ts",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`vite.config.ts`, `src/main.ts`, `public/sw.js`, `src/systems/{combat,ItemEffectSystem,mobTactics}.ts`, `src/game.ts`, `src/vfx/vfxManager.ts`, `src/graphics/{colorRestoration,npcModels,chestModels,envInteractableModels}.ts`, `src/audio/{bgmSequencer,chiptuneSynth}.ts`, `src/ui/{HUD,InventoryModal,ItemReviewTooltip,ChatPanel,ClassSelect}.ts`, `src/net/{coopClient,gameGatewayClient}.ts`, `server/{coopServer,guildService,tradeService,playerDataRepository}.ts`, `tests/perfWave2Tests.ts` (**Suite 59**), `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**147/147 suites PASS** gồm **Suite 59** mới), `npm run build` (`0` circular chunk warnings, `main` `58.98 kB`), `npm run build:server` (`1.4mb`), `node scripts/check-secrets.mjs --strict`, `git -c core.whitespace=cr-at-eol diff --check` và benchmark đối chứng BEFORE (`850b69f`) vs AFTER.",
+      "handoff": "Không có breaking change; giữ nguyên `100%` cơ chế tài nguyên & Overdrive `v4.5.3`, hoạt ảnh 7 trạng thái `v4.5.2`, 4-role Mob/Raid Boss `v4.5.1` và quy tắc tương thích dữ liệu Save V2/V3.",
+      "nextSteps": "Đẩy commit `v4.5.4` lên remote khi sẵn sàng deploy Cloudflare Pages / Render server và tiếp tục theo dõi telemetry khung hình thực tế trên thiết bị di động tầm trung."
+    },
     {
       "id": "2026-12-07-he-thong-thanh-tai-nguyen-rieng-5-class-co-c",
       "rawTimestamp": "2026-12-07 23:55",

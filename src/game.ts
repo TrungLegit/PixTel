@@ -27,7 +27,7 @@ import {
   inferUnlockedPortalsFromDiscoveredMaps,
   PORTAL_UNLOCK_RULES,
 } from "./data/portalRules";
-import { findNpcById, getNpcsForMap } from "./data/regionalNpcs";
+import { findNpcById, getNpcsForMap, type RegionalNpcDef } from "./data/regionalNpcs";
 import { getNpcSpriteKey } from "./graphics/heroSprites";
 import type { RegionalBuffPayload } from "./ui/DialogueModal";
 import { LORE_TABLETS } from "./data/lore";
@@ -110,10 +110,13 @@ import { TileKind, WorldMap } from "./world/worldMap";
 import { WorldSpawner } from "./world/spawner";
 import { findNearestInteractable, type InteractableTarget } from "./world/interactables";
 import type {
+  ArenaTotemEntity,
+  ChestEntity,
   EnemyEntity,
   HazardEntity,
   PlayerEntity,
   ProjectileEntity,
+  ResourceEntity,
   TurretEntity,
 } from "./world/entities";
 import { InventorySystem, canEquipItem, recalculatePlayerStats } from "./systems/inventorySystem";
@@ -310,6 +313,138 @@ const STAMINA_RING_PTS: readonly [number, number][] = [
 
 function isExpansionMapId(mapId: MapId): mapId is ExpansionMapId {
   return Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, mapId);
+}
+
+const MAGE_CYCLE = ["fire", "ice", "volt"] as const;
+
+const TOWN_PA1_NPC_IDS = new Set(
+  TOWN_NPCS.filter(
+    (t) => t.kind === "elder" || t.kind === "blacksmith" || t.kind === "merchant"
+  ).map((t) => t.id)
+);
+const COSMETIC_TITLE_BY_ID = new Map(COSMETIC_TITLES.map((entry) => [entry.id, entry]));
+const COSMETIC_AURA_BY_ID = new Map(COSMETIC_AURAS.map((entry) => [entry.id, entry]));
+const TRIAL_SHRINE_BY_ID = new Map(TRIAL_SHRINES.map((entry) => [entry.id, entry]));
+const WAYPOINT_BY_ID = new Map(WAYPOINTS.map((wp) => [wp.id, wp]));
+const CHRONICLE_ID_SET = new Set<string>(CHRONICLE_ENTRIES.map((entry) => entry.id));
+const NPCS_BY_MAP_CACHE = new Map<MapId, RegionalNpcDef[]>();
+
+function getCachedNpcsForMap(mapId: MapId): RegionalNpcDef[] {
+  let list = NPCS_BY_MAP_CACHE.get(mapId);
+  if (!list) {
+    list = getNpcsForMap(mapId);
+    NPCS_BY_MAP_CACHE.set(mapId, list);
+  }
+  return list;
+}
+
+const ENEMY_LV_TAG_CACHE = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number }>();
+const MAX_LV_TAG_CACHE = 256;
+
+function getEnemyLvTagStamp(tag: string, color: string): { canvas: HTMLCanvasElement; w: number; h: number } {
+  const key = `${tag}|${color}`;
+  let entry = ENEMY_LV_TAG_CACHE.get(key);
+  if (entry) return entry;
+  if (ENEMY_LV_TAG_CACHE.size >= MAX_LV_TAG_CACHE) {
+    const oldest = ENEMY_LV_TAG_CACHE.keys().next().value;
+    if (oldest !== undefined) ENEMY_LV_TAG_CACHE.delete(oldest);
+  }
+  const lw = textWidth(tag, "mini");
+  const w = lw + 2;
+  const h = 9;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext("2d")!;
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = "rgba(10, 8, 18, 0.78)";
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = color;
+  rasterText(tag, "mini", (gx: number, gy: number) => g.fillRect(1 + gx, 3 + gy, 1, 1));
+  entry = { canvas, w, h };
+  ENEMY_LV_TAG_CACHE.set(key, entry);
+  return entry;
+}
+
+function setLineDashSafe(ctx: CanvasRenderingContext2D, segments: number[]): void {
+  if (typeof ctx.setLineDash === "function") {
+    ctx.setLineDash(segments);
+  }
+}
+
+function buildCompactEquipSig(equip: Record<EquipSlot, CompactEquipSlot | null>): string {
+  const w = equip.weapon;
+  const h = equip.helmet;
+  const a = equip.armor;
+  const x = equip.accessory;
+  return `${w ? `${w.defId}:${w.enh}:${w.inf ?? ""}` : "-"}|${h ? `${h.defId}:${h.enh}:${h.inf ?? ""}` : "-"}|${a ? `${a.defId}:${a.enh}:${a.inf ?? ""}` : "-"}|${x ? `${x.defId}:${x.enh}:${x.inf ?? ""}` : "-"}`;
+}
+
+type PortalDef = (typeof MAP_CATALOG)[MapId]["portals"][number];
+
+type DrawQueueKind =
+  | "prop"
+  | "building"
+  | "class_altar"
+  | "stash_chest"
+  | "gacha_altar"
+  | "notice_board"
+  | "portal"
+  | "portal_plaque"
+  | "waypoint"
+  | "lore"
+  | "trial"
+  | "totem"
+  | "chest"
+  | "mine"
+  | "npc"
+  | "turret"
+  | "remote_turret"
+  | "enemy"
+  | "player"
+  | "remote_player";
+
+interface DrawQueueSlot {
+  y: number;
+  kind: DrawQueueKind;
+  sx: number;
+  sy: number;
+  shW: number;
+  img?: HTMLCanvasElement;
+  focusMode: InteractFocusMode;
+  portal?: PortalDef;
+  locked: boolean;
+  isSealed: boolean;
+  minLevel: number;
+  tierColor: string;
+  theme?: Parameters<typeof drawPa1Waypoint>[1]["theme"];
+  unlocked: boolean;
+  isRespawnPoint: boolean;
+  isRead: boolean;
+  complete: boolean;
+  active: boolean;
+  isEcho: boolean;
+  color: string;
+  showPlaque: boolean;
+  totem?: ArenaTotemEntity;
+  chest?: ChestEntity;
+  res?: ResourceEntity;
+  npc?: RegionalNpcDef;
+  isTownPa1Npc: boolean;
+  facing: number;
+  bleached: boolean;
+  marker: string | null;
+  turret?: TurretEntity;
+  overclocked: boolean;
+  isSuper: boolean;
+  enemy?: EnemyEntity;
+  visibleEnemyCount: number;
+  moving: boolean;
+  rp?: RemotePlayerRuntime;
+}
+
+function compareDrawSlotsY(a: DrawQueueSlot, b: DrawQueueSlot): number {
+  return a.y - b.y;
 }
 
 export class PixTelOpenWorldGame {
@@ -519,7 +654,104 @@ export class PixTelOpenWorldGame {
   private lastRaf = 0;
   private _loopStarted = false;
   private _lastFrameErrLogAt = 0;
-  private readonly _drawList: { y: number; draw: () => void }[] = [];
+  private readonly _drawSlotPool: DrawQueueSlot[] = [];
+  private readonly _activeDrawSlots: DrawQueueSlot[] = [];
+  private _drawSlotCount = 0;
+  private readonly _visibleEnemiesScratch: Array<{ e: EnemyEntity; sx: number; sy: number }> = [];
+  private readonly _visibleEnemyPool: Array<{ e: EnemyEntity; sx: number; sy: number }> = [];
+  private readonly _visibleOtherPlayersScratch: RemotePlayerRuntime[] = [];
+  private readonly _seenIdsScratch = new Set<string>();
+  private readonly _seenAccountsScratch = new Set<string>();
+  private readonly _hostilesScratch: Array<{ x: number; y: number }> = [];
+  private readonly _hostilesPool: Array<{ x: number; y: number }> = [];
+  private readonly _coopActorsScratch: CoopHeroActor[] = [];
+  private readonly _coopActorsPool: CoopHeroActor[] = [];
+  private readonly _totemsNetScratch: Array<{ uid: number; element: ArenaTotemEntity["element"]; x: number; y: number; lit: boolean }> = [];
+  private readonly _totemsNetPool: Array<{ uid: number; element: ArenaTotemEntity["element"]; x: number; y: number; lit: boolean }> = [];
+  private readonly _coopTargetsScratch: Array<{ id: string; x: number; y: number; hp: number; shieldGuard?: boolean; classId?: ClassId }> = [];
+  private readonly _coopTargetPool: Array<{ id: string; x: number; y: number; hp: number; shieldGuard?: boolean; classId?: ClassId }> = [];
+  private readonly _guestEnemyByUid = new Map<number, EnemyEntity>();
+  private readonly _guestIncomingProjIds = new Set<number>();
+  private readonly _guestProjByUid = new Map<number, ProjectileEntity>();
+  private readonly _guestIncomingHazardIds = new Set<number>();
+  private readonly _guestHazardByUid = new Map<number, HazardEntity>();
+  private _sharedCombatCtx: CombatContext | null = null;
+  private readonly _boundCountItem = (id: string) => this.inv.countItem(id);
+  private readonly _portalStatsScratch = { atk: 0, mag: 0, def: 0, maxHp: 0 };
+  private readonly _portalAccessOptsScratch = {
+    portalId: "",
+    playerLevel: 1,
+    gold: 0,
+    stats: this._portalStatsScratch,
+    unlockedPortalIds: this.unlockedPortalIds,
+    defeatedBossIds: this.defeatedBossIds,
+    getItemCount: this._boundCountItem,
+  };
+  private readonly _tinkerTetherScratch: { dx: number; dy: number; overclocked?: boolean } = {
+    dx: 0,
+    dy: 0,
+    overclocked: false,
+  };
+  private readonly _dashEchoPool: Array<{
+    x: number;
+    y: number;
+    facing: number;
+    facingDir: "down" | "up" | "left" | "right";
+    walkFrame: number;
+    life: number;
+    maxLife: number;
+  }> = [];
+  private readonly _enemyDrawOpts: Parameters<typeof drawCodixelEnemy>[1] = {
+    defId: "",
+    uid: 0,
+    x: 0,
+    y: 0,
+    facingDir: "down",
+    animKind: "idle",
+    animProgress: 0,
+    animAngle: 0,
+    walkTime: 0,
+    isMoving: false,
+    isBoss: false,
+    hitFlash: false,
+    guardTime: 0,
+    dashTime: 0,
+    dashVx: 0,
+    dashVy: 0,
+    time: 0,
+    skipShadow: true,
+  };
+  private readonly _heroDrawOpts: Parameters<typeof drawPaperDollHero>[1] = {
+    classId: "prism_knight",
+    gender: "male",
+    equipment: {},
+    x: 0,
+    y: 0,
+    scale: 1,
+    walkFrame: 0,
+    facing: 1,
+    facingDir: "right",
+    animState: "idle",
+    time: 0,
+  };
+  private readonly _nameplateOpts: Parameters<typeof drawHeroOverheadNameplate>[1] = {
+    sx: 0,
+    sy: 0,
+    viewW: BASE_VIEW_W,
+    viewH: BASE_VIEW_H,
+    time: 0,
+    name: "",
+    level: 1,
+    hp: 1,
+    maxHp: 1,
+    classAccent: "#5ef2ff",
+    isSelf: false,
+    isHost: false,
+    isDowned: false,
+    isSpeaking: false,
+    nameplateFx: "classic",
+    showHpBar: false,
+  };
   private ui: GameUiCallbacks;
 
   accountLoggedIn = false;
@@ -1211,7 +1443,7 @@ export class PixTelOpenWorldGame {
 
   getActiveTrialHudText(): string {
     if (!this.activeTrial) return "";
-    const trial = TRIAL_SHRINES.find((entry) => entry.id === this.activeTrial?.id);
+    const trial = TRIAL_SHRINE_BY_ID.get(this.activeTrial.id);
     if (!trial) return "";
     const elapsed = this.activeTrial.elapsed;
     const seconds = Math.max(0, Math.ceil(trial.durationSec - elapsed));
@@ -1231,12 +1463,12 @@ export class PixTelOpenWorldGame {
   }
 
   getSelectedTitleLabel(): string {
-    const title = COSMETIC_TITLES.find((entry) => entry.id === this.selectedTitle);
+    const title = COSMETIC_TITLE_BY_ID.get(this.selectedTitle);
     return title && this._isTitleUnlocked(this.selectedTitle) ? title.label : "Lữ Khách";
   }
 
   getSelectedAuraColor(): string | null {
-    const aura = COSMETIC_AURAS.find((entry) => entry.id === this.selectedAura);
+    const aura = COSMETIC_AURA_BY_ID.get(this.selectedAura);
     return aura && this._isAuraUnlocked(this.selectedAura) ? aura.color : null;
   }
 
@@ -1442,7 +1674,7 @@ export class PixTelOpenWorldGame {
   }
 
   private _isTitleUnlocked(id: string): boolean {
-    const title = COSMETIC_TITLES.find((entry) => entry.id === id);
+    const title = COSMETIC_TITLE_BY_ID.get(id);
     if (!title) return false;
     return (
       (title.waypoints === undefined || this.colorSys.unlockedWaypoints.size >= title.waypoints) &&
@@ -1453,7 +1685,7 @@ export class PixTelOpenWorldGame {
   }
 
   private _isAuraUnlocked(id: string): boolean {
-    const aura = COSMETIC_AURAS.find((entry) => entry.id === id);
+    const aura = COSMETIC_AURA_BY_ID.get(id);
     if (!aura) return false;
     return (
       (aura.trials === undefined || this.completedTrials.size >= aura.trials) &&
@@ -1462,14 +1694,14 @@ export class PixTelOpenWorldGame {
   }
 
   private _recordChronicle(id: string, save = true) {
-    if (!CHRONICLE_ENTRIES.some((entry) => entry.id === id) || this.chronicleEntries.has(id)) return;
+    if (this.chronicleEntries.has(id) || !CHRONICLE_ID_SET.has(id)) return;
     this.chronicleEntries.add(id);
     if (save) this.saveGame(false);
     this.ui.onHudUpdate();
   }
 
   private _startTrial(id: string) {
-    const trial = TRIAL_SHRINES.find((entry) => entry.id === id);
+    const trial = TRIAL_SHRINE_BY_ID.get(id);
     if (!trial || (id === "trial_eraser_echo" && !this.getPostgameUnlocked())) return;
     if (this.coop.isConnected) {
       this.ui.onToast("Các Bệ Thử Thách hiện chỉ hoạt động trong Chơi Đơn.", "warn");
@@ -1502,7 +1734,7 @@ export class PixTelOpenWorldGame {
   private _updateActiveTrial(dt: number) {
     const active = this.activeTrial;
     if (!active) return;
-    const trial = TRIAL_SHRINES.find((entry) => entry.id === active.id);
+    const trial = TRIAL_SHRINE_BY_ID.get(active.id);
     if (!trial) {
       this.activeTrial = null;
       return;
@@ -1518,10 +1750,12 @@ export class PixTelOpenWorldGame {
     let failure = false;
     if (trial.mode === "survive") {
       const radius = Math.max(28, 78 - active.elapsed * 1.35);
+      const dx = this.player.x - active.x;
+      const dy = this.player.y - active.y;
       failure =
         this.player.hitFlash > 0 ||
         this.player.hp < active.startHp ||
-        Math.hypot(this.player.x - active.x, this.player.y - active.y) > radius;
+        dx * dx + dy * dy > radius * radius;
       success = active.elapsed >= trial.durationSec && !failure;
     }
     if (!success && active.elapsed >= trial.durationSec) failure = true;
@@ -2472,11 +2706,9 @@ export class PixTelOpenWorldGame {
 
     // Step 0: Reach the glowing Move Pad
     if (this.tutorialStep === 0) {
-      const d = Math.hypot(
-        this.player.x - TUTORIAL_DOJO_SPOTS.movePad.x,
-        this.player.y - TUTORIAL_DOJO_SPOTS.movePad.y
-      );
-      if (d <= 28) {
+      const dx = this.player.x - TUTORIAL_DOJO_SPOTS.movePad.x;
+      const dy = this.player.y - TUTORIAL_DOJO_SPOTS.movePad.y;
+      if (dx * dx + dy * dy <= 784) {
         this._advanceTutorial("move");
       }
     }
@@ -2485,16 +2717,14 @@ export class PixTelOpenWorldGame {
     if (this.tutorialStep === 3 && this.tutorialDashHazardPos.active) {
       this.tutorialDashHazardTimer -= dt;
       if (this.tutorialDashHazardTimer <= 0) {
-        const d = Math.hypot(
-          this.player.x - this.tutorialDashHazardPos.x,
-          this.player.y - this.tutorialDashHazardPos.y
-        );
+        const dx = this.player.x - this.tutorialDashHazardPos.x;
+        const dy = this.player.y - this.tutorialDashHazardPos.y;
         this.vfx.spawnPooled("explode-fire", {
           x: this.tutorialDashHazardPos.x,
           y: this.tutorialDashHazardPos.y - 4,
           scale: 0.72,
         });
-        if (d <= 44 && this.player.invuln <= 0) {
+        if (dx * dx + dy * dy <= 1936 && this.player.invuln <= 0) {
           this.player.hp = Math.max(15, this.player.hp - 5);
           this.vfx.spawnDamageText(this.player.x, this.player.y - 18, "BẤM LƯỚT NÉ!", { color: "#ff6677" });
         }
@@ -2507,7 +2737,14 @@ export class PixTelOpenWorldGame {
     // Step 5 sub-phases: Sparring Slime defeated -> open Rainbow Exit Portal -> walk in!
     if (this.tutorialStep === 5) {
       if (this.tutorialDojoSubPhase === "sparring") {
-        const aliveSparring = this.spawner.enemies.some((e) => e.campId === "tutorial_sparring" && e.hp > 0);
+        let aliveSparring = false;
+        for (let i = 0; i < this.spawner.enemies.length; i++) {
+          const e = this.spawner.enemies[i]!;
+          if (e.campId === "tutorial_sparring" && e.hp > 0) {
+            aliveSparring = true;
+            break;
+          }
+        }
         if (!aliveSparring) {
           this.tutorialDojoSubPhase = "portal";
           sfx.playQuestComplete();
@@ -2522,11 +2759,9 @@ export class PixTelOpenWorldGame {
           this.ui.onHudUpdate();
         }
       } else if (this.tutorialDojoSubPhase === "portal") {
-        const dPortal = Math.hypot(
-          this.player.x - TUTORIAL_DOJO_SPOTS.exitPortal.x,
-          this.player.y - TUTORIAL_DOJO_SPOTS.exitPortal.y
-        );
-        if (dPortal <= 28) {
+        const dx = this.player.x - TUTORIAL_DOJO_SPOTS.exitPortal.x;
+        const dy = this.player.y - TUTORIAL_DOJO_SPOTS.exitPortal.y;
+        if (dx * dx + dy * dy <= 784) {
           this._advanceTutorial("world_ui");
         }
       }
@@ -2707,27 +2942,37 @@ export class PixTelOpenWorldGame {
     const rSpec = p.classId === "chroma_ranger" ? getRangerWeaponSpec(wpnDef) : null;
     const effectiveMaxRange =
       maxRange ?? (rSpec ? Math.min(460, Math.round(rSpec.range * (1 + (p.rangePct ?? 0) / 100))) : 172);
+    const effectiveMaxRangeSq = effectiveMaxRange * effectiveMaxRange;
 
     // 1. Unlit Arena Chroma Totems within strike range
-    let bestTotemD = 115;
-    let bestTotemAng: number | null = null;
-    for (const t of this.spawner.arenaTotems) {
+    let bestTotemD2 = 115 * 115;
+    let bestTotem: { x: number; y: number } | null = null;
+    for (let i = 0; i < this.spawner.arenaTotems.length; i++) {
+      const t = this.spawner.arenaTotems[i]!;
       if (t.lit) continue;
-      const d = Math.hypot(t.x - p.x, t.y - p.y);
-      if (d < bestTotemD) {
-        bestTotemD = d;
-        bestTotemAng = Math.atan2(t.y - p.y, t.x - p.x);
+      const dx = t.x - p.x;
+      const dy = t.y - p.y;
+      if (Math.abs(dx) >= 115 || Math.abs(dy) >= 115) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestTotemD2) {
+        bestTotemD2 = d2;
+        bestTotem = t;
       }
     }
-    if (bestTotemAng !== null) return bestTotemAng;
+    if (bestTotem) return Math.atan2(bestTotem.y - p.y, bestTotem.x - p.x);
 
     // 2. Nearest living Enemy / Boss within effectiveMaxRange
     let bestEnemy: EnemyEntity | null = null;
     let bestEnemyScore = effectiveMaxRange;
-    for (const e of this.spawner.enemies) {
+    for (let i = 0; i < this.spawner.enemies.length; i++) {
+      const e = this.spawner.enemies[i]!;
       if (e.hp <= 0) continue;
-      const d = Math.hypot(e.x - p.x, e.y - p.y);
-      if (d > effectiveMaxRange) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      if (Math.abs(dx) > effectiveMaxRange || Math.abs(dy) > effectiveMaxRange) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > effectiveMaxRangeSq) continue;
+      const d = Math.sqrt(d2);
       const score = d - (e.isBoss ? 18 : 0);
       if (score < bestEnemyScore) {
         bestEnemyScore = score;
@@ -2740,17 +2985,21 @@ export class PixTelOpenWorldGame {
     }
 
     // 3. Nearby Ore / Crystal node for effortless mobile mining
-    let bestResD = 56;
-    let bestResAng: number | null = null;
-    for (const res of this.spawner.resources) {
+    let bestResD2 = 56 * 56;
+    let bestRes: { x: number; y: number } | null = null;
+    for (let i = 0; i < this.spawner.resources.length; i++) {
+      const res = this.spawner.resources[i]!;
       if (!res.alive) continue;
-      const d = Math.hypot(res.x - p.x, res.y - p.y);
-      if (d < bestResD) {
-        bestResD = d;
-        bestResAng = Math.atan2(res.y - p.y, res.x - p.x);
+      const dx = res.x - p.x;
+      const dy = res.y - p.y;
+      if (Math.abs(dx) >= 56 || Math.abs(dy) >= 56) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestResD2) {
+        bestResD2 = d2;
+        bestRes = res;
       }
     }
-    return bestResAng;
+    return bestRes ? Math.atan2(bestRes.y - p.y, bestRes.x - p.x) : null;
   }
 
   getRequiredChargeSec(): number {
@@ -2781,7 +3030,7 @@ export class PixTelOpenWorldGame {
     const chosen =
       manualAngle ??
       (p.smartAutoAim === false ? null : this.computeAutoAimAngle()) ??
-      (Math.hypot(this.touchMoveX, this.touchMoveY) > 0.15
+      (this.touchMoveX * this.touchMoveX + this.touchMoveY * this.touchMoveY > 0.0225
         ? Math.atan2(this.touchMoveY, this.touchMoveX)
         : p.aimAngle);
     p.aimAngle = chosen;
@@ -2871,7 +3120,8 @@ export class PixTelOpenWorldGame {
       return;
     }
     const spec = this.getActiveSkillTargeting();
-    const mag = Math.min(1, Math.hypot(dxNorm, dyNorm));
+    const magSq = dxNorm * dxNorm + dyNorm * dyNorm;
+    const mag = magSq >= 1 ? 1 : Math.sqrt(magSq);
     const ang = mag > 0.08 ? Math.atan2(dyNorm, dxNorm) : this.player.aimAngle;
     const dist = Math.max(24, spec.range * Math.max(0.28, mag));
     this.skillAimPreview = {
@@ -3324,13 +3574,19 @@ export class PixTelOpenWorldGame {
     const maxRange = manualInteract ? 44 : 20;
     const now = Date.now();
     let best: SharedCoopParcelSnapshot | null = null;
-    let bestDist = maxRange;
-    for (const p of parcels) {
+    let bestD2 = maxRange * maxRange;
+    const px = this.player.x;
+    const py = this.player.y;
+    for (let i = 0; i < parcels.length; i++) {
+      const p = parcels[i]!;
       if (!manualInteract && p.senderId === this.coop.localId) continue;
       if (p.senderId === this.coop.localId && now - p.createdAt < 1_400) continue;
-      const d = Math.hypot(this.player.x - p.x, this.player.y - p.y);
-      if (d <= bestDist) {
-        bestDist = d;
+      const dx = px - p.x;
+      const dy = py - p.y;
+      if (Math.abs(dx) > maxRange || Math.abs(dy) > maxRange) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= bestD2) {
+        bestD2 = d2;
         best = p;
       }
     }
@@ -3377,29 +3633,62 @@ export class PixTelOpenWorldGame {
 
   private _collectCoopHeroActors(): CoopHeroActor[] {
     const wpn = this.inv.getValidEquippedWeapon(this.player.classId);
-    const actors: CoopHeroActor[] = [
-      {
+    const actors = this._coopActorsScratch;
+    actors.length = 0;
+
+    let localSlot = this._coopActorsPool[0];
+    const localName = (this.coop.isConnected ? this.coop.playerName : this.player.name) || DEFAULT_HERO_NAME;
+    if (!localSlot) {
+      localSlot = {
         id: this.coop.localId,
-        name: (this.coop.isConnected ? this.coop.playerName : this.player.name) || DEFAULT_HERO_NAME,
+        name: localName,
         x: this.player.x,
         y: this.player.y,
         hp: this.player.hp,
         downed: this.player.downed,
         mapId: this.currentMapId,
         element: wpn?.infusedElement ?? null,
-      },
-    ];
+      };
+      this._coopActorsPool.push(localSlot);
+    } else {
+      localSlot.id = this.coop.localId;
+      localSlot.name = localName;
+      localSlot.x = this.player.x;
+      localSlot.y = this.player.y;
+      localSlot.hp = this.player.hp;
+      localSlot.downed = this.player.downed;
+      localSlot.mapId = this.currentMapId;
+      localSlot.element = wpn?.infusedElement ?? null;
+    }
+    actors.push(localSlot);
+
+    let idx = 1;
     for (const rp of this.remotePlayers.values()) {
-      actors.push({
-        id: rp.snap.id,
-        name: rp.snap.name,
-        x: rp.snap.x,
-        y: rp.snap.y,
-        hp: rp.snap.hp,
-        downed: rp.snap.downed,
-        mapId: rp.snap.mapId ?? this.currentMapId,
-        element: rp.snap.equip.weapon?.inf ?? null,
-      });
+      let slot = this._coopActorsPool[idx];
+      if (!slot) {
+        slot = {
+          id: rp.snap.id,
+          name: rp.snap.name,
+          x: rp.snap.x,
+          y: rp.snap.y,
+          hp: rp.snap.hp,
+          downed: rp.snap.downed,
+          mapId: rp.snap.mapId ?? this.currentMapId,
+          element: rp.snap.equip.weapon?.inf ?? null,
+        };
+        this._coopActorsPool.push(slot);
+      } else {
+        slot.id = rp.snap.id;
+        slot.name = rp.snap.name;
+        slot.x = rp.snap.x;
+        slot.y = rp.snap.y;
+        slot.hp = rp.snap.hp;
+        slot.downed = rp.snap.downed;
+        slot.mapId = rp.snap.mapId ?? this.currentMapId;
+        slot.element = rp.snap.equip.weapon?.inf ?? null;
+      }
+      actors.push(slot);
+      idx++;
     }
     return actors;
   }
@@ -3559,7 +3848,7 @@ export class PixTelOpenWorldGame {
   private _buildLocalPlayerSnapshot(): PlayerNetSnapshot {
     const p = this.player;
     const isMoving =
-      Math.hypot(this.touchMoveX, this.touchMoveY) > 0.1 ||
+      this.touchMoveX * this.touchMoveX + this.touchMoveY * this.touchMoveY > 0.01 ||
       this.keys.has("KeyW") ||
       this.keys.has("KeyS") ||
       this.keys.has("KeyA") ||
@@ -3571,7 +3860,8 @@ export class PixTelOpenWorldGame {
     const animState = this._resolveHeroAnimState(p, isMoving);
     const reqCharge = this.getRequiredChargeSec();
     const equip = {} as Record<EquipSlot, CompactEquipSlot | null>;
-    for (const slot of EQUIP_SLOTS) {
+    for (let i = 0; i < EQUIP_SLOTS.length; i++) {
+      const slot = EQUIP_SLOTS[i]!;
       const it =
         slot === "weapon"
           ? this.inv.getValidEquippedWeapon(p.classId)
@@ -3581,24 +3871,37 @@ export class PixTelOpenWorldGame {
         : null;
     }
 
-    const bossActive =
-      this.activeBossLock !== null ||
-      this.spawner.enemies.some((e) => e.hp > 0 && e.isBoss && e.state === "aggro");
-    const inCombat =
-      bossActive ||
-      this.activeTrial !== null ||
-      this.spawner.enemies.some((e) => e.hp > 0 && e.state === "aggro");
+    let bossActive = this.activeBossLock !== null;
+    let inCombat = bossActive || this.activeTrial !== null;
+    const enemies = this.spawner.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i]!;
+      if (e.hp <= 0 || e.state !== "aggro") continue;
+      inCombat = true;
+      if (e.isBoss) {
+        bossActive = true;
+        break;
+      }
+    }
 
     const wpnInst = this.inv.getValidEquippedWeapon(p.classId);
     const wpnDef = wpnInst ? ITEMS[wpnInst.defId] : undefined;
     const weaponTier = wpnDef ? getItemTier(wpnDef) : 1;
-    const turrets: TurretNetSnapshot[] = this.turrets.slice(0, 6).map((t) => ({
-      uid: t.uid,
-      x: Math.round(t.x * 10) / 10,
-      y: Math.round(t.y * 10) / 10,
-      age: Math.round((t.maxLife - t.life) * 100) / 100,
-      maxLife: t.maxLife,
-    }));
+    let turrets: TurretNetSnapshot[] | undefined;
+    if (this.turrets.length > 0) {
+      const n = Math.min(6, this.turrets.length);
+      turrets = new Array<TurretNetSnapshot>(n);
+      for (let i = 0; i < n; i++) {
+        const t = this.turrets[i]!;
+        turrets[i] = {
+          uid: t.uid,
+          x: Math.round(t.x * 10) / 10,
+          y: Math.round(t.y * 10) / 10,
+          age: Math.round((t.maxLife - t.life) * 100) / 100,
+          maxLife: t.maxLife,
+        };
+      }
+    }
 
     return {
       id: this.coop.localId,
@@ -3654,7 +3957,7 @@ export class PixTelOpenWorldGame {
       weaponTier,
       droneActive: p.droneTime > 0,
       cloneActive: p.cloneTime > 0,
-      ...(turrets.length > 0 ? { turrets } : {}),
+      ...(turrets ? { turrets } : {}),
       equip,
     };
   }
@@ -3670,18 +3973,25 @@ export class PixTelOpenWorldGame {
 
   private _buildEnemySnapshots(fullSync = false): EnemyNetSnapshot[] {
     const out: EnemyNetSnapshot[] = [];
-    for (const e of this.spawner.enemies) {
+    const px = this.player.x;
+    const py = this.player.y;
+    const enemies = this.spawner.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i]!;
       if (e.hp <= 0) continue;
-      // On periodic full sync (16th tick), emit every living mob; otherwise cull idle distant patrols >560px
       let relevant =
         fullSync || e.isBoss || e.state !== "patrol" || e.hp < e.maxHp || e.element !== null;
       if (!relevant) {
-        if (Math.hypot(e.x - this.player.x, e.y - this.player.y) <= 560) {
+        const dx = e.x - px;
+        const dy = e.y - py;
+        if (Math.abs(dx) <= 560 && Math.abs(dy) <= 560 && dx * dx + dy * dy <= 313600) {
           relevant = true;
         } else {
           for (const rp of this.remotePlayers.values()) {
             if (!this._isSameWorldInstance(rp.snap.mapId)) continue;
-            if (Math.hypot(e.x - rp.snap.x, e.y - rp.snap.y) <= 560) {
+            const rdx = e.x - rp.snap.x;
+            const rdy = e.y - rp.snap.y;
+            if (Math.abs(rdx) <= 560 && Math.abs(rdy) <= 560 && rdx * rdx + rdy * rdy <= 313600) {
               relevant = true;
               break;
             }
@@ -3697,8 +4007,8 @@ export class PixTelOpenWorldGame {
         biome: e.biome,
         x: Math.round(e.x * 10) / 10,
         y: Math.round(e.y * 10) / 10,
-        homeX: Math.round(e.homeX * 10) / 10,
-        homeY: Math.round(e.homeY * 10) / 10,
+        homeX: Math.round(e.homeX),
+        homeY: Math.round(e.homeY),
         hp: Math.ceil(e.hp),
         maxHp: e.maxHp,
         atk: e.atk,
@@ -3881,10 +4191,11 @@ export class PixTelOpenWorldGame {
         Number.isFinite(targetX) &&
         Number.isFinite(targetY);
       if (!fromWelcome && !hasCoords) return false;
-      const distToHost = hasCoords
-        ? Math.hypot(targetX! - this.player.x, targetY! - this.player.y)
-        : Infinity;
-      if (!fromWelcome && distToHost <= 220) return false;
+      if (!fromWelcome && hasCoords) {
+        const dx = targetX! - this.player.x;
+        const dy = targetY! - this.player.y;
+        if (dx * dx + dy * dy <= 48400) return false;
+      }
 
       const gate = this._canCoopFollowOrTeleportToMap(hostMapId, false);
       if (!gate.ok) {
@@ -3998,14 +4309,13 @@ export class PixTelOpenWorldGame {
       ...rawSnap,
       name: sanitizePlayerName(rawSnap.name, DEFAULT_HERO_NAME),
     };
-    const sig = EQUIP_SLOTS.map((s) => {
-      const it = snap.equip[s];
-      return it ? `${it.defId}:${it.enh}:${it.inf ?? ""}` : "-";
-    }).join("|");
+    const sig = buildCompactEquipSig(snap.equip);
 
     const existing = this.remotePlayers.get(snap.id);
     if (existing) {
-      const jumped = Math.hypot(snap.x - existing.renderX, snap.y - existing.renderY) > 96;
+      const dx = snap.x - existing.renderX;
+      const dy = snap.y - existing.renderY;
+      const jumped = dx * dx + dy * dy > 9216;
       existing.snap = snap;
       if (jumped) {
         existing.renderX = snap.x;
@@ -4029,9 +4339,21 @@ export class PixTelOpenWorldGame {
   }
 
   private _iterVisibleOtherPlayers(): RemotePlayerRuntime[] {
-    const visible: RemotePlayerRuntime[] = [];
-    const seenIds = new Set<string>();
-    const seenAccounts = new Set<string>();
+    const visible = this._visibleOtherPlayersScratch;
+    visible.length = 0;
+    if (this.remotePlayers.size === 0 && this.publicPlayers.size === 0) {
+      return visible;
+    }
+    if (this.publicPlayers.size === 0) {
+      for (const rp of this.remotePlayers.values()) {
+        visible.push(rp);
+      }
+      return visible;
+    }
+    const seenIds = this._seenIdsScratch;
+    const seenAccounts = this._seenAccountsScratch;
+    seenIds.clear();
+    seenAccounts.clear();
     for (const rp of this.remotePlayers.values()) {
       visible.push(rp);
       seenIds.add(rp.snap.id);
@@ -4059,13 +4381,12 @@ export class PixTelOpenWorldGame {
       ...rawSnap,
       name: sanitizePlayerName(rawSnap.name, DEFAULT_HERO_NAME),
     };
-    const sig = EQUIP_SLOTS.map((s) => {
-      const it = snap.equip[s];
-      return it ? `${it.defId}:${it.enh}:${it.inf ?? ""}` : "-";
-    }).join("|");
+    const sig = buildCompactEquipSig(snap.equip);
     const existing = this.publicPlayers.get(snap.id);
     if (existing) {
-      const jumped = Math.hypot(snap.x - existing.renderX, snap.y - existing.renderY) > 96;
+      const dx = snap.x - existing.renderX;
+      const dy = snap.y - existing.renderY;
+      const jumped = dx * dx + dy * dy > 9216;
       existing.snap = snap;
       if (jumped) {
         existing.renderX = snap.x;
@@ -4090,7 +4411,8 @@ export class PixTelOpenWorldGame {
 
   private _reconstructEquipMap(compact: Record<EquipSlot, CompactEquipSlot | null>): EquipmentMap {
     const map: EquipmentMap = {};
-    for (const s of EQUIP_SLOTS) {
+    for (let i = 0; i < EQUIP_SLOTS.length; i++) {
+      const s = EQUIP_SLOTS[i]!;
       const c = compact[s];
       if (c && ITEMS[c.defId]) {
         const inst = createItemInstance(c.defId, 1, c.enh);
@@ -4109,15 +4431,22 @@ export class PixTelOpenWorldGame {
     hazards?: HazardNetSnapshot[]
   ) {
     this.activeBossLock = bossLock;
-    const byUid = new Map<number, EnemyEntity>();
-    for (const e of this.spawner.enemies) byUid.set(e.uid, e);
+    const byUid = this._guestEnemyByUid;
+    byUid.clear();
+    for (let i = 0; i < this.spawner.enemies.length; i++) {
+      const e = this.spawner.enemies[i]!;
+      byUid.set(e.uid, e);
+    }
 
-    for (const es of enemies) {
+    for (let i = 0; i < enemies.length; i++) {
+      const es = enemies[i]!;
       const cur = byUid.get(es.uid);
       if (cur) {
         cur.x += (es.x - cur.x) * 0.55;
         cur.y += (es.y - cur.y) * 0.55;
-        if (Math.hypot(es.x - cur.x, es.y - cur.y) > 48) {
+        const edx = es.x - cur.x;
+        const edy = es.y - cur.y;
+        if (edx * edx + edy * edy > 2304) {
           cur.x = es.x;
           cur.y = es.y;
         }
@@ -4226,7 +4555,8 @@ export class PixTelOpenWorldGame {
     }
 
     this.spawner.arenaTotems.length = 0;
-    for (const t of totems) {
+    for (let i = 0; i < totems.length; i++) {
+      const t = totems[i]!;
       this.spawner.arenaTotems.push({
         uid: t.uid,
         element: t.element as never,
@@ -4238,26 +4568,36 @@ export class PixTelOpenWorldGame {
     }
 
     if (enemyProjectiles !== undefined) {
-      const incomingIds = new Set(enemyProjectiles.map((p) => p.uid));
-      const existingEnemyProj = new Map<number, ProjectileEntity>();
+      const incomingIds = this._guestIncomingProjIds;
+      incomingIds.clear();
+      for (let i = 0; i < enemyProjectiles.length; i++) {
+        incomingIds.add(enemyProjectiles[i]!.uid);
+      }
+      const existingEnemyProj = this._guestProjByUid;
+      existingEnemyProj.clear();
       for (let i = this.projectiles.length - 1; i >= 0; i--) {
-        const pr = this.projectiles[i];
+        const pr = this.projectiles[i]!;
         if (pr.owner !== "enemy") continue;
         if (!incomingIds.has(pr.uid)) {
-          this.projectiles.splice(i, 1);
+          const last = this.projectiles.length - 1;
+          if (i !== last) this.projectiles[i] = this.projectiles[last]!;
+          this.projectiles.pop();
         } else {
           existingEnemyProj.set(pr.uid, pr);
         }
       }
-      for (const ps of enemyProjectiles) {
+      for (let i = 0; i < enemyProjectiles.length; i++) {
+        const ps = enemyProjectiles[i]!;
         const cur = existingEnemyProj.get(ps.uid);
         if (cur) {
-          if (Math.hypot(ps.x - cur.x, ps.y - cur.y) > 28) {
+          const pdx = ps.x - cur.x;
+          const pdy = ps.y - cur.y;
+          if (pdx * pdx + pdy * pdy > 784) {
             cur.x = ps.x;
             cur.y = ps.y;
           } else {
-            cur.x += (ps.x - cur.x) * 0.55;
-            cur.y += (ps.y - cur.y) * 0.55;
+            cur.x += pdx * 0.55;
+            cur.y += pdy * 0.55;
           }
           cur.vx = ps.vx;
           cur.vy = ps.vy;
@@ -4290,13 +4630,20 @@ export class PixTelOpenWorldGame {
     }
 
     if (hazards !== undefined) {
-      const incomingHazardIds = new Set(hazards.map((h) => h.uid));
-      const existingEnemyHazards = new Map<number, HazardEntity>();
+      const incomingHazardIds = this._guestIncomingHazardIds;
+      incomingHazardIds.clear();
+      for (let i = 0; i < hazards.length; i++) {
+        incomingHazardIds.add(hazards[i]!.uid);
+      }
+      const existingEnemyHazards = this._guestHazardByUid;
+      existingEnemyHazards.clear();
       for (let i = this.hazards.length - 1; i >= 0; i--) {
-        const h = this.hazards[i];
+        const h = this.hazards[i]!;
         if (h.owner !== "enemy") continue;
         if (!incomingHazardIds.has(h.uid)) {
-          this.hazards.splice(i, 1);
+          const last = this.hazards.length - 1;
+          if (i !== last) this.hazards[i] = this.hazards[last]!;
+          this.hazards.pop();
         } else {
           existingEnemyHazards.set(h.uid, h);
         }
@@ -4452,7 +4799,13 @@ export class PixTelOpenWorldGame {
 
     if (pkt.type === "world_state") {
       if (!this.coop.isHost) {
-        const hostRemote = Array.from(this.remotePlayers.values()).find((r) => r.snap.isHost);
+        let hostRemote: RemotePlayerRuntime | undefined;
+        for (const r of this.remotePlayers.values()) {
+          if (r.snap.isHost) {
+            hostRemote = r;
+            break;
+          }
+        }
         const targetX = hostRemote && pkt.mapId && hostRemote.snap.mapId === pkt.mapId ? hostRemote.snap.x : undefined;
         const targetY = hostRemote && pkt.mapId && hostRemote.snap.mapId === pkt.mapId ? hostRemote.snap.y : undefined;
         const syncedMap = this._syncCoopGuestMap(pkt.mapId, targetX, targetY);
@@ -4479,7 +4832,14 @@ export class PixTelOpenWorldGame {
       if (!this.coop.isHost) return;
       const attacker = this.remotePlayers.get(fromId);
       if (!attacker || pkt.attackerId !== fromId) return;
-      const target = this.spawner.enemies.find((e) => e.uid === pkt.enemyUid);
+      let target: EnemyEntity | undefined;
+      for (let i = 0; i < this.spawner.enemies.length; i++) {
+        const cand = this.spawner.enemies[i]!;
+        if (cand.uid === pkt.enemyUid) {
+          target = cand;
+          break;
+        }
+      }
       if (!target || target.hp <= 0) return;
       const hitKey = `${fromId}:${target.uid}`;
       const nowMs = Date.now();
@@ -4586,8 +4946,10 @@ export class PixTelOpenWorldGame {
 
     if (pkt.type === "party_support") {
       if (pkt.senderId === this.coop.localId || this.player.downed || this.player.hp <= 0) return;
-      const d = Math.hypot(this.player.x - pkt.x, this.player.y - pkt.y);
-      if (d > pkt.radius + this.player.radius + 12) return;
+      const dx = this.player.x - pkt.x;
+      const dy = this.player.y - pkt.y;
+      const maxR = pkt.radius + this.player.radius + 12;
+      if (dx * dx + dy * dy > maxR * maxR) return;
       if (pkt.kind === "shield") {
         const cap = Math.max(pkt.amount, Math.round(this.player.maxHp * 0.24));
         this.itemEffects.addShield(pkt.amount, pkt.duration, cap);
@@ -4617,8 +4979,15 @@ export class PixTelOpenWorldGame {
 
     if (pkt.type === "enemy_killed") {
       if (this.coop.isHost) return;
-      const idx = this.spawner.enemies.findIndex((e) => e.uid === pkt.enemyUid);
-      if (idx >= 0) this.spawner.enemies.splice(idx, 1);
+      const enemies = this.spawner.enemies;
+      for (let idx = 0; idx < enemies.length; idx++) {
+        if (enemies[idx]!.uid === pkt.enemyUid) {
+          const last = enemies.length - 1;
+          if (idx !== last) enemies[idx] = enemies[last]!;
+          enemies.pop();
+          break;
+        }
+      }
       if (pkt.defId === "boss_the_eraser") this.spawner.arenaTotems.length = 0;
 
       // Grant Instanced Kill Loot + Co-op scaled XP + Quest credit to Co-op Guest!
@@ -5574,12 +5943,22 @@ export class PixTelOpenWorldGame {
     if (!this.running) return;
 
     for (let i = this.activePingBeacons.length - 1; i >= 0; i--) {
-      this.activePingBeacons[i]!.ttl -= dt;
-      if (this.activePingBeacons[i]!.ttl <= 0) this.activePingBeacons.splice(i, 1);
+      const beacon = this.activePingBeacons[i]!;
+      beacon.ttl -= dt;
+      if (beacon.ttl <= 0) {
+        const last = this.activePingBeacons.length - 1;
+        if (i !== last) this.activePingBeacons[i] = this.activePingBeacons[last]!;
+        this.activePingBeacons.pop();
+      }
     }
     for (let i = this.activeEmoteBubbles.length - 1; i >= 0; i--) {
-      this.activeEmoteBubbles[i]!.ttl -= dt;
-      if (this.activeEmoteBubbles[i]!.ttl <= 0) this.activeEmoteBubbles.splice(i, 1);
+      const bubble = this.activeEmoteBubbles[i]!;
+      bubble.ttl -= dt;
+      if (bubble.ttl <= 0) {
+        const last = this.activeEmoteBubbles.length - 1;
+        if (i !== last) this.activeEmoteBubbles[i] = this.activeEmoteBubbles[last]!;
+        this.activeEmoteBubbles.pop();
+      }
     }
 
     if (!this.player.downed && this.coopSharedLoot.getParcelsForMap(this.currentMapId).length > 0) {
@@ -5587,9 +5966,22 @@ export class PixTelOpenWorldGame {
     }
 
     if ((!this.coop.isConnected || this.coop.isHost) && this.coopActivities.state?.status === "active") {
-      const hostiles = this.spawner.enemies
-        .filter((e) => e.hp > 0)
-        .map((e) => ({ x: e.x, y: e.y }));
+      const hostiles = this._hostilesScratch;
+      hostiles.length = 0;
+      const enemies = this.spawner.enemies;
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i]!;
+        if (e.hp <= 0) continue;
+        let slot = this._hostilesPool[hostiles.length];
+        if (!slot) {
+          slot = { x: e.x, y: e.y };
+          this._hostilesPool.push(slot);
+        } else {
+          slot.x = e.x;
+          slot.y = e.y;
+        }
+        hostiles.push(slot);
+      }
       this.coopActivities.updateHost(dt, this._collectCoopHeroActors(), hostiles);
       if (this.coop.isConnected && this.coop.isHost) {
         this.coopActivitySyncTimer += dt;
@@ -5603,10 +5995,16 @@ export class PixTelOpenWorldGame {
       }
     }
 
-    for (const rp of [...this.remotePlayers.values(), ...this.publicPlayers.values()]) {
+    if (this.remotePlayers.size > 0 || this.publicPlayers.size > 0) {
       const alpha = Math.min(1, dt * 14);
-      rp.renderX += (rp.snap.x - rp.renderX) * alpha;
-      rp.renderY += (rp.snap.y - rp.renderY) * alpha;
+      for (const rp of this.remotePlayers.values()) {
+        rp.renderX += (rp.snap.x - rp.renderX) * alpha;
+        rp.renderY += (rp.snap.y - rp.renderY) * alpha;
+      }
+      for (const pp of this.publicPlayers.values()) {
+        pp.renderX += (pp.snap.x - pp.renderX) * alpha;
+        pp.renderY += (pp.snap.y - pp.renderY) * alpha;
+      }
     }
 
     if (this.gateway.status === "connected") {
@@ -5616,9 +6014,11 @@ export class PixTelOpenWorldGame {
         this.gateway.sendPresence(this._buildLocalPlayerSnapshot(), this.currentMapId);
       }
     }
-    for (const [pubId, pub] of this.publicPlayers.entries()) {
-      if (this.time - pub.lastSeen > 12) {
-        this.publicPlayers.delete(pubId);
+    if (this.publicPlayers.size > 0) {
+      for (const [pubId, pub] of this.publicPlayers) {
+        if (this.time - pub.lastSeen > 12) {
+          this.publicPlayers.delete(pubId);
+        }
       }
     }
 
@@ -5638,17 +6038,28 @@ export class PixTelOpenWorldGame {
       if (this.netWorldTimer >= 0.062) {
         this.netWorldTimer = 0;
         this.netWorldSyncTick = (this.netWorldSyncTick + 1) % 16;
+        const totemsOut = this._totemsNetScratch;
+        totemsOut.length = 0;
+        for (let i = 0; i < this.spawner.arenaTotems.length; i++) {
+          const t = this.spawner.arenaTotems[i]!;
+          let slot = this._totemsNetPool[i];
+          if (!slot) {
+            slot = { uid: t.uid, element: t.element, x: t.x, y: t.y, lit: t.lit };
+            this._totemsNetPool.push(slot);
+          } else {
+            slot.uid = t.uid;
+            slot.element = t.element;
+            slot.x = t.x;
+            slot.y = t.y;
+            slot.lit = t.lit;
+          }
+          totemsOut.push(slot);
+        }
         this.coop.send({
           type: "world_state",
           mapId: this.currentMapId,
           enemies: this._buildEnemySnapshots(this.netWorldSyncTick === 0),
-          totems: this.spawner.arenaTotems.map((t) => ({
-            uid: t.uid,
-            element: t.element,
-            x: t.x,
-            y: t.y,
-            lit: t.lit,
-          })),
+          totems: totemsOut,
           enemyProjectiles: this._buildEnemyProjectileSnapshots(),
           hazards: this._buildHazardSnapshots(),
           bossLock: this.activeBossLock,
@@ -6185,11 +6596,9 @@ export class PixTelOpenWorldGame {
     if (!this.running || this.activeModal !== null) return;
     if (this.inTutorialDojo) {
       if (this.tutorialStep === 5 && this.tutorialDojoSubPhase === "portal") {
-        const dPortal = Math.hypot(
-          this.player.x - TUTORIAL_DOJO_SPOTS.exitPortal.x,
-          this.player.y - TUTORIAL_DOJO_SPOTS.exitPortal.y
-        );
-        if (dPortal <= 64) {
+        const dx = this.player.x - TUTORIAL_DOJO_SPOTS.exitPortal.x;
+        const dy = this.player.y - TUTORIAL_DOJO_SPOTS.exitPortal.y;
+        if (dx * dx + dy * dy <= 4096) {
           this._advanceTutorial("world_ui");
           return;
         }
@@ -6199,22 +6608,26 @@ export class PixTelOpenWorldGame {
     }
     if (this.coop.isConnected && this._tryReviveNearby()) return;
     if (this.player.downed) return;
-    if (
-      this.activeShisaEntity &&
-      !this.activeShisaEntity.claimed &&
-      Math.hypot(this.player.x - this.activeShisaEntity.x, this.player.y - this.activeShisaEntity.y) <= 44
-    ) {
-      if (this.claimActiveShisaBonus()) return;
+    if (this.activeShisaEntity && !this.activeShisaEntity.claimed) {
+      const sdx = this.player.x - this.activeShisaEntity.x;
+      const sdy = this.player.y - this.activeShisaEntity.y;
+      if (sdx * sdx + sdy * sdy <= 1936 && this.claimActiveShisaBonus()) return;
     }
     if (this.tryClaimNearestSharedParcel(true)) return;
     const actSt = this.coopActivities.state;
     if (actSt && actSt.status === "active" && actSt.mapId === this.currentMapId) {
       let nearestNodeId: number | undefined;
-      let bestDist = 52;
-      for (const node of actSt.nodes) {
-        const d = Math.hypot(this.player.x - node.x, this.player.y - node.y);
-        if (d <= bestDist) {
-          bestDist = d;
+      let bestD2 = 52 * 52;
+      const px = this.player.x;
+      const py = this.player.y;
+      for (let i = 0; i < actSt.nodes.length; i++) {
+        const node = actSt.nodes[i]!;
+        const dx = px - node.x;
+        const dy = py - node.y;
+        if (Math.abs(dx) > 52 || Math.abs(dy) > 52) continue;
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= bestD2) {
+          bestD2 = d2;
           nearestNodeId = node.id;
         }
       }
@@ -6652,13 +7065,20 @@ export class PixTelOpenWorldGame {
     return isFirst;
   }
 
+  private _removeGroundLootAt(idx: number) {
+    const arr = this.spawner.groundLoot;
+    const last = arr.length - 1;
+    if (idx !== last) arr[idx] = arr[last]!;
+    arr.pop();
+  }
+
   private _pickupGroundLoot(loot: (typeof this.spawner.groundLoot)[number]) {
     const idx = this.spawner.groundLoot.indexOf(loot);
     if (idx < 0) return;
 
     if (loot.kind === "gold" && loot.gold) {
       this.inv.gold += loot.gold;
-      this.spawner.groundLoot.splice(idx, 1);
+      this._removeGroundLootAt(idx);
       sfx.playLootPickup(false);
       this.vfx.spawnPooled("collect-burst", { x: loot.x, y: loot.y });
       this.vfx.spawnDamageText(loot.x, loot.y - 6, `+${loot.gold}G`, { color: "#ffe066" });
@@ -6668,13 +7088,13 @@ export class PixTelOpenWorldGame {
     if (loot.kind === "item" && loot.item) {
       const def = ITEMS[loot.item.defId];
       if (!def) {
-        this.spawner.groundLoot.splice(idx, 1);
+        this._removeGroundLootAt(idx);
         return;
       }
       // Auto-Sell Low-Rarity Equipment on pickup (never sells Exotic / Hidden / Seasonal / +N!)
       const autoRes = this.inv.tryAutoSellInstance(loot.item, this.player.classId);
       if (autoRes.sold) {
-        this.spawner.groundLoot.splice(idx, 1);
+        this._removeGroundLootAt(idx);
         sfx.playBuy();
         this.vfx.spawnPooled("collect-burst", { x: loot.x, y: loot.y });
         this.vfx.spawnDamageText(loot.x, loot.y - 8, `AUTO +${autoRes.gold}G`, { color: "#ffe066" });
@@ -6690,7 +7110,7 @@ export class PixTelOpenWorldGame {
         );
         return;
       }
-      this.spawner.groundLoot.splice(idx, 1);
+      this._removeGroundLootAt(idx);
       const isRare = def.rarity === "rare" || def.rarity === "epic" || def.rarity === "legendary";
       sfx.playLootPickup(isRare);
       const burstPreset =
@@ -6791,9 +7211,10 @@ export class PixTelOpenWorldGame {
     const p = this.player;
     const dx = p.x - arena.cx;
     const dy = p.y - arena.cy;
-    const dist = Math.hypot(dx, dy);
+    const distSq = dx * dx + dy * dy;
     const safeR = arena.radius - p.radius - 10;
-    if (dist > safeR && dist > 0.01) {
+    if (safeR > 0 && distSq > safeR * safeR && distSq > 0.0001) {
+      const dist = Math.sqrt(distSq);
       p.x = arena.cx + (dx / dist) * safeR;
       p.y = arena.cy + (dy / dist) * safeR;
       this.vfx.spawnPooled("waypoint-pillar", { x: p.x, y: p.y });
@@ -6829,16 +7250,25 @@ export class PixTelOpenWorldGame {
   /** Gets nearest aggro Boss (or locked Arena Boss) for Boss HP Bar display. */
   getActiveBoss(): EnemyEntity | null {
     if (this.activeBossLock) {
-      const locked = this.spawner.enemies.find((e) => e.uid === this.activeBossLock!.bossUid && e.hp > 0);
-      if (locked) return locked;
+      const bossUid = this.activeBossLock.bossUid;
+      for (let i = 0; i < this.spawner.enemies.length; i++) {
+        const cand = this.spawner.enemies[i]!;
+        if (cand.uid === bossUid && cand.hp > 0) return cand;
+      }
     }
     let best: EnemyEntity | null = null;
-    let bestD = 260;
-    for (const e of this.spawner.enemies) {
+    let bestD2 = 260 * 260;
+    const px = this.player.x;
+    const py = this.player.y;
+    for (let i = 0; i < this.spawner.enemies.length; i++) {
+      const e = this.spawner.enemies[i]!;
       if (!e.isBoss || e.state !== "aggro") continue;
-      const d = Math.hypot(e.x - this.player.x, e.y - this.player.y);
-      if (d < bestD) {
-        bestD = d;
+      const dx = e.x - px;
+      const dy = e.y - py;
+      if (Math.abs(dx) >= 260 || Math.abs(dy) >= 260) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) {
+        bestD2 = d2;
         best = e;
       }
     }
@@ -6860,14 +7290,17 @@ export class PixTelOpenWorldGame {
         : null;
     }
 
-    const objective = def.objectives.find(
-      (item) => (progress.counts[item.id] ?? 0) < item.required
-    );
+    let objective: (typeof def.objectives)[number] | undefined;
+    for (let i = 0; i < def.objectives.length; i++) {
+      const item = def.objectives[i]!;
+      if ((progress.counts[item.id] ?? 0) < item.required) {
+        objective = item;
+        break;
+      }
+    }
     if (!objective) return null;
-    const nearest = <T extends { x: number; y: number }>(items: T[]) =>
-      items
-        .map((item) => ({ item, distance: Math.hypot(item.x - this.player.x, item.y - this.player.y) }))
-        .sort((a, b) => a.distance - b.distance)[0]?.item;
+    const px = this.player.x;
+    const py = this.player.y;
 
     let target: { x: number; y: number; label: string } | undefined;
     if (objective.kind === "enhance_item" || objective.kind === "infuse_item") {
@@ -6880,67 +7313,135 @@ export class PixTelOpenWorldGame {
         };
       }
     } else if (objective.kind === "activate_waypoint") {
-      const wp = nearest(
-        WAYPOINTS.filter((waypoint) => !this.colorSys.unlockedWaypoints.has(waypoint.id)).map((waypoint) => ({
-          x: waypoint.tx * TILE_SIZE + 8,
-          y: waypoint.ty * TILE_SIZE + 8,
-          name: waypoint.name,
-        }))
-      );
-      if (wp) target = { x: wp.x, y: wp.y, label: wp.name };
+      let bestD2 = Infinity;
+      let bestWp: (typeof WAYPOINTS)[number] | null = null;
+      for (let i = 0; i < WAYPOINTS.length; i++) {
+        const wp = WAYPOINTS[i]!;
+        if (this.colorSys.unlockedWaypoints.has(wp.id)) continue;
+        const wx = wp.tx * TILE_SIZE + 8;
+        const wy = wp.ty * TILE_SIZE + 8;
+        const d2 = (wx - px) * (wx - px) + (wy - py) * (wy - py);
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          bestWp = wp;
+        }
+      }
+      if (bestWp) {
+        target = { x: bestWp.tx * TILE_SIZE + 8, y: bestWp.ty * TILE_SIZE + 8, label: bestWp.name };
+      }
     } else if (objective.kind === "read_lore") {
-      const lore = nearest(
-        LORE_TABLETS.filter((tablet) => !this.discoveredLore.has(tablet.id) &&
-          (!objective.targetId || tablet.id === objective.targetId)).map((tablet) => ({
-          x: tablet.tx * TILE_SIZE + 8,
-          y: tablet.ty * TILE_SIZE + 8,
-          name: tablet.title,
-        }))
-      );
-      if (lore) target = { x: lore.x, y: lore.y, label: lore.name };
+      let bestD2 = Infinity;
+      let bestLore: LoreTabletDef | null = null;
+      for (let i = 0; i < LORE_TABLETS.length; i++) {
+        const tablet = LORE_TABLETS[i]!;
+        if (this.discoveredLore.has(tablet.id)) continue;
+        if (objective.targetId && tablet.id !== objective.targetId) continue;
+        const lx = tablet.tx * TILE_SIZE + 8;
+        const ly = tablet.ty * TILE_SIZE + 8;
+        const d2 = (lx - px) * (lx - px) + (ly - py) * (ly - py);
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          bestLore = tablet;
+        }
+      }
+      if (bestLore) {
+        target = { x: bestLore.tx * TILE_SIZE + 8, y: bestLore.ty * TILE_SIZE + 8, label: bestLore.title };
+      }
     } else if (objective.kind === "mine_resource") {
-      const resource = nearest(this.spawner.resources.filter((node) => node.alive));
-      if (resource) {
-        target = {
-          x: resource.x,
-          y: resource.y,
-          label: objective.label,
-        };
+      let bestD2 = Infinity;
+      let bestRes: { x: number; y: number } | null = null;
+      for (let i = 0; i < this.spawner.resources.length; i++) {
+        const node = this.spawner.resources[i]!;
+        if (!node.alive) continue;
+        const d2 = (node.x - px) * (node.x - px) + (node.y - py) * (node.y - py);
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          bestRes = node;
+        }
+      }
+      if (bestRes) {
+        target = { x: bestRes.x, y: bestRes.y, label: objective.label };
       } else {
-        const node = nearest(
-          WORLD_RESOURCES.map((item) => ({
-            x: item.tx * TILE_SIZE + 8,
-            y: item.ty * TILE_SIZE + 8,
-          }))
-        );
-        if (node) target = { ...node, label: objective.label };
+        let bestStaticD2 = Infinity;
+        let bestStaticX = 0;
+        let bestStaticY = 0;
+        for (let i = 0; i < WORLD_RESOURCES.length; i++) {
+          const item = WORLD_RESOURCES[i]!;
+          const rx = item.tx * TILE_SIZE + 8;
+          const ry = item.ty * TILE_SIZE + 8;
+          const d2 = (rx - px) * (rx - px) + (ry - py) * (ry - py);
+          if (d2 < bestStaticD2) {
+            bestStaticD2 = d2;
+            bestStaticX = rx;
+            bestStaticY = ry;
+          }
+        }
+        if (bestStaticD2 < Infinity) {
+          target = { x: bestStaticX, y: bestStaticY, label: objective.label };
+        }
       }
     } else if (objective.kind === "open_chest") {
-      const chest = nearest(this.spawner.chests.filter((item) => item.state !== "opened"));
-      if (chest) target = { x: chest.x, y: chest.y, label: objective.label };
+      let bestD2 = Infinity;
+      let bestChest: { x: number; y: number } | null = null;
+      for (let i = 0; i < this.spawner.chests.length; i++) {
+        const item = this.spawner.chests[i]!;
+        if (item.state === "opened") continue;
+        const d2 = (item.x - px) * (item.x - px) + (item.y - py) * (item.y - py);
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          bestChest = item;
+        }
+      }
+      if (bestChest) target = { x: bestChest.x, y: bestChest.y, label: objective.label };
     } else if (objective.kind === "kill_enemy" || objective.kind === "kill_any" || objective.kind === "trigger_reaction") {
-      const enemies = this.spawner.enemies.filter(
-        (enemy) => enemy.hp > 0 && (!objective.targetId || enemy.defId === objective.targetId)
-      );
-      const enemy = nearest(enemies);
-      if (enemy) {
+      let bestD2 = Infinity;
+      let bestEnemy: EnemyEntity | null = null;
+      for (let i = 0; i < this.spawner.enemies.length; i++) {
+        const enemy = this.spawner.enemies[i]!;
+        if (enemy.hp <= 0) continue;
+        if (objective.targetId && enemy.defId !== objective.targetId) continue;
+        const d2 = (enemy.x - px) * (enemy.x - px) + (enemy.y - py) * (enemy.y - py);
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          bestEnemy = enemy;
+        }
+      }
+      if (bestEnemy) {
         target = {
-          x: enemy.x,
-          y: enemy.y,
-          label: ENEMIES[enemy.defId]?.name ?? objective.label,
+          x: bestEnemy.x,
+          y: bestEnemy.y,
+          label: ENEMIES[bestEnemy.defId]?.name ?? objective.label,
         };
       } else if (objective.targetId) {
         const arena = getBossArenaForMap(this.currentMapId, objective.targetId);
         if (arena) {
           target = { x: arena.cx, y: arena.cy, label: ENEMIES[objective.targetId]?.name ?? objective.label };
         } else if (!isExpansionMapId(this.currentMapId)) {
-          const camp = nearest(
-            WORLD_CAMPS.filter((item) => item.enemies.some((spawn) => spawn.typeId === objective.targetId)).map((item) => ({
-              x: item.tx * TILE_SIZE + 8,
-              y: item.ty * TILE_SIZE + 8,
-            }))
-          );
-          if (camp) target = { ...camp, label: objective.label };
+          let bestCampD2 = Infinity;
+          let bestCampX = 0;
+          let bestCampY = 0;
+          for (let i = 0; i < WORLD_CAMPS.length; i++) {
+            const item = WORLD_CAMPS[i]!;
+            let hasSpawn = false;
+            for (let j = 0; j < item.enemies.length; j++) {
+              if (item.enemies[j]!.typeId === objective.targetId) {
+                hasSpawn = true;
+                break;
+              }
+            }
+            if (!hasSpawn) continue;
+            const cx = item.tx * TILE_SIZE + 8;
+            const cy = item.ty * TILE_SIZE + 8;
+            const d2 = (cx - px) * (cx - px) + (cy - py) * (cy - py);
+            if (d2 < bestCampD2) {
+              bestCampD2 = d2;
+              bestCampX = cx;
+              bestCampY = cy;
+            }
+          }
+          if (bestCampD2 < Infinity) {
+            target = { x: bestCampX, y: bestCampY, label: objective.label };
+          }
         }
       }
     }
@@ -7049,7 +7550,9 @@ export class PixTelOpenWorldGame {
     for (let i = this.spawner.enemies.length - 1; i >= 0; i--) {
       const en = this.spawner.enemies[i];
       if (!en || !Number.isFinite(en.x) || !Number.isFinite(en.y) || !Number.isFinite(en.hp)) {
-        this.spawner.enemies.splice(i, 1);
+        const last = this.spawner.enemies.length - 1;
+        if (i !== last) this.spawner.enemies[i] = this.spawner.enemies[last]!;
+        this.spawner.enemies.pop();
       }
     }
 
@@ -7218,12 +7721,17 @@ export class PixTelOpenWorldGame {
       return null;
     }
     let best: PlayerNetSnapshot | null = null;
-    let bestDist = TRADE_MAX_DISTANCE_PX;
+    let bestD2 = TRADE_MAX_DISTANCE_PX * TRADE_MAX_DISTANCE_PX;
+    const px = this.player.x;
+    const py = this.player.y;
     for (const rp of this.publicPlayers.values()) {
       if (rp.snap.downed) continue;
-      const d = Math.hypot(rp.renderX - this.player.x, rp.renderY - this.player.y);
-      if (d <= bestDist) {
-        bestDist = d;
+      const dx = rp.renderX - px;
+      const dy = rp.renderY - py;
+      if (Math.abs(dx) > TRADE_MAX_DISTANCE_PX || Math.abs(dy) > TRADE_MAX_DISTANCE_PX) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= bestD2) {
+        bestD2 = d2;
         best = rp.snap;
       }
     }
@@ -7382,197 +7890,248 @@ export class PixTelOpenWorldGame {
   private _makeCombatContext(skillTarget?: { x: number; y: number }): CombatContext {
     const isGuest = this.coop.isConnected && !this.coop.isHost;
     const coopPartySize = this.getSameMapPartySize();
-    const coopTargets =
-      this.coop.isConnected && this.coop.isHost
-        ? Array.from(this.remotePlayers.values())
-            .filter((rp) => this._isSameWorldInstance(rp.snap.mapId))
-            .map((rp) => ({
-              id: rp.snap.id,
-              x: rp.snap.x,
-              y: rp.snap.y,
-              hp: rp.snap.hp,
-              shieldGuard: rp.snap.shieldGuard,
-              classId: rp.snap.classId,
-            }))
-        : undefined;
+    let coopTargets: CombatContext["coopTargets"];
+    if (this.coop.isConnected && this.coop.isHost) {
+      const scratch = this._coopTargetsScratch;
+      scratch.length = 0;
+      for (const rp of this.remotePlayers.values()) {
+        if (!this._isSameWorldInstance(rp.snap.mapId)) continue;
+        let slot = this._coopTargetPool[scratch.length];
+        if (!slot) {
+          slot = {
+            id: rp.snap.id,
+            x: rp.snap.x,
+            y: rp.snap.y,
+            hp: rp.snap.hp,
+            shieldGuard: rp.snap.shieldGuard,
+            classId: rp.snap.classId,
+          };
+          this._coopTargetPool.push(slot);
+        } else {
+          slot.id = rp.snap.id;
+          slot.x = rp.snap.x;
+          slot.y = rp.snap.y;
+          slot.hp = rp.snap.hp;
+          slot.shieldGuard = rp.snap.shieldGuard;
+          slot.classId = rp.snap.classId;
+        }
+        scratch.push(slot);
+      }
+      coopTargets = scratch;
+    }
 
-    return {
-      player: this.player,
-      world: this.world,
-      spawner: this.spawner,
-      vfx: this.vfx,
-      colorSys: this.colorSys,
-      inv: this.inv,
-      quests: this.quests,
-      itemEffects: this.itemEffects,
-      projectiles: this.projectiles,
-      turrets: this.turrets,
-      hazards: this.hazards,
-      safeZone:
-        MAP_CATALOG[this.currentMapId].safeZone && this.world.isInSafeTown(this.player.x, this.player.y),
-      mapId: this.currentMapId,
-      inDungeonRoom: this.isInDungeonRoom(),
-      luckRating: this._currentLootLuck(),
-      pityCounters: this.localLootPityCounters,
-      onPityCountersUpdated: (counters) => {
-        this.localLootPityCounters = { ...counters };
-      },
-      onRequestAuthoritativeLoot: (req) => this._requestAuthoritativeLoot(req),
-      isCoopGuest: isGuest,
-      coopPartySize,
-      skillTargetX: skillTarget?.x,
-      skillTargetY: skillTarget?.y,
-      suppressOptimisticHitText: isGuest,
-      coopTargets,
-      onCoopEnemyDirectStrike: (strike) => {
-        if (this.coop.isConnected && this.coop.isHost) {
-          this.coop.send(
-            {
-              type: "enemy_direct_strike",
-              ...strike,
-            },
-            strike.targetId
-          );
-        }
-      },
-      onCoopClientHitEnemy: (hit) => {
-        this.coop.send({
-          type: "hit_enemy",
-          attackerId: this.coop.localId,
-          ...hit,
-        });
-      },
-      onCoopClientLightTotem: (totemIdx, element) => {
-        this.coop.send({
-          type: "light_totem",
-          attackerId: this.coop.localId,
-          totemIdx,
-          element,
-        });
-      },
-      onCoopEnemyKilled: (kill) => {
-        if (this.coop.isConnected && this.coop.isHost) {
+    const safeZone =
+      MAP_CATALOG[this.currentMapId].safeZone && this.world.isInSafeTown(this.player.x, this.player.y);
+
+    if (!this._sharedCombatCtx) {
+      this._sharedCombatCtx = {
+        player: this.player,
+        world: this.world,
+        spawner: this.spawner,
+        vfx: this.vfx,
+        colorSys: this.colorSys,
+        inv: this.inv,
+        quests: this.quests,
+        itemEffects: this.itemEffects,
+        projectiles: this.projectiles,
+        turrets: this.turrets,
+        hazards: this.hazards,
+        safeZone,
+        mapId: this.currentMapId,
+        inDungeonRoom: this.isInDungeonRoom(),
+        luckRating: this._currentLootLuck(),
+        pityCounters: this.localLootPityCounters,
+        onPityCountersUpdated: (counters) => {
+          this.localLootPityCounters = { ...counters };
+        },
+        onRequestAuthoritativeLoot: (req) => this._requestAuthoritativeLoot(req),
+        isCoopGuest: isGuest,
+        coopPartySize,
+        skillTargetX: skillTarget?.x,
+        skillTargetY: skillTarget?.y,
+        suppressOptimisticHitText: isGuest,
+        coopTargets,
+        onCoopEnemyDirectStrike: (strike) => {
+          if (this.coop.isConnected && this.coop.isHost) {
+            this.coop.send(
+              {
+                type: "enemy_direct_strike",
+                ...strike,
+              },
+              strike.targetId
+            );
+          }
+        },
+        onCoopClientHitEnemy: (hit) => {
           this.coop.send({
-            type: "enemy_killed",
-            ...kill,
+            type: "hit_enemy",
+            attackerId: this.coop.localId,
+            ...hit,
           });
-        }
-      },
-      onCoopReactionVfx: (rx) => {
-        if (this.coop.isConnected && this.coop.isHost) {
+        },
+        onCoopClientLightTotem: (totemIdx, element) => {
           this.coop.send({
-            type: "reaction_vfx",
-            ...rx,
+            type: "light_totem",
+            attackerId: this.coop.localId,
+            totemIdx,
+            element,
           });
-        }
-      },
-      onCoopPartySupport: (sup) => {
-        if (this.coop.isConnected) {
-          this.coop.send({
-            type: "party_support",
-            senderId: this.coop.localId,
-            ...sup,
-          });
-        }
-      },
-      addShake: (a) => {
-        this.shake = Math.max(this.shake, a);
-      },
-      addHitstop: (s) => {
-        if (!this.coop.isConnected) {
-          this.hitstop = Math.max(this.hitstop, s);
-        } else {
-          this.player.animFreezeTime = Math.max(this.player.animFreezeTime ?? 0, s);
-        }
-      },
-      notify: (msg, tone = "info") => this.ui.onToast(msg, tone),
-      onGainXp: (amt) => this.gainXp(amt),
-      defeatedBossIds: this.defeatedBossIds,
-      getBossLock: () => this.activeBossLock,
-      onBossLockTrigger: (boss) => this.triggerBossLock(boss),
-      onJustCharge: () => this.recordAchievementCounter("justCharges", 1),
-      onClutchKill: () => this.recordAchievementCounter("clutchLowHpKills", 1),
-      onBossDefeated: (enemy) => {
-        const name = ENEMIES[enemy.defId]?.name ?? "BOSS";
-        if (isExpansionMapId(this.currentMapId)) {
-          this.defeatedBossIds.add(`${this.currentMapId}:${enemy.defId}`);
-        }
-        if (this.activeBossLock?.bossUid === enemy.uid) {
-          this.activeBossLock = null;
-          this.ui.onToast(`🔓 Phong ấn Lãnh Địa [${name}] đã được giải trừ!`, "good");
-        }
-        sfx.playWaypoint();
-        this.shake = 7;
-        if (enemy.isWorldBoss) {
-          // Restore the entire world color in celebration!
-          this.colorSys.triggerWave(enemy.x, enemy.y, 1800, 480);
-          if (!this.seenCutscenes.has("scene_ending") && typeof document !== "undefined") {
-            this.playCutscene("scene_ending", null, () => {
-              this.ui.onBossVictory(true, name);
+        },
+        onCoopEnemyKilled: (kill) => {
+          if (this.coop.isConnected && this.coop.isHost) {
+            this.coop.send({
+              type: "enemy_killed",
+              ...kill,
             });
+          }
+        },
+        onCoopReactionVfx: (rx) => {
+          if (this.coop.isConnected && this.coop.isHost) {
+            this.coop.send({
+              type: "reaction_vfx",
+              ...rx,
+            });
+          }
+        },
+        onCoopPartySupport: (sup) => {
+          if (this.coop.isConnected) {
+            this.coop.send({
+              type: "party_support",
+              senderId: this.coop.localId,
+              ...sup,
+            });
+          }
+        },
+        addShake: (a) => {
+          this.shake = Math.max(this.shake, a);
+        },
+        addHitstop: (s) => {
+          if (!this.coop.isConnected) {
+            this.hitstop = Math.max(this.hitstop, s);
           } else {
-            this.ui.onBossVictory(true, name);
+            this.player.animFreezeTime = Math.max(this.player.animFreezeTime ?? 0, s);
           }
-        } else {
-          this.ui.onBossVictory(false, name);
-        }
-        const newlyUnlocked = this.itemEffects.checkBossKillHiddenUnlocks(enemy.defId, this.inv);
-        for (const recId of newlyUnlocked) {
-          if (!this.unlockedHiddenRecipes.has(recId)) {
-            this.unlockedHiddenRecipes.add(recId);
-            sfx.playHiddenUnlock();
-            this.ui.onToast("✦ BÍ MẬT LÒ RÈN: Kiếm Sứt Mẻ cộng hưởng Lõi Vùng 2 — Mở khóa [Thánh Kiếm Sao Rơi]!", "epic");
+        },
+        notify: (msg, tone = "info") => this.ui.onToast(msg, tone),
+        onGainXp: (amt) => this.gainXp(amt),
+        defeatedBossIds: this.defeatedBossIds,
+        getBossLock: () => this.activeBossLock,
+        onBossLockTrigger: (boss) => this.triggerBossLock(boss),
+        onJustCharge: () => this.recordAchievementCounter("justCharges", 1),
+        onClutchKill: () => this.recordAchievementCounter("clutchLowHpKills", 1),
+        onBossDefeated: (enemy) => {
+          const name = ENEMIES[enemy.defId]?.name ?? "BOSS";
+          if (isExpansionMapId(this.currentMapId)) {
+            this.defeatedBossIds.add(`${this.currentMapId}:${enemy.defId}`);
           }
-        }
-        this.evaluateAchievements(false);
-        if (this.profile.finisherFx !== "none") {
-          this.triggerHonorBurst("👑 PHÁ ẤN BOSS");
-        }
-        this.saveGame(false);
-        this.ui.onHudUpdate();
-      },
-      onPlayerDefeated: () => {
-        this.recordAchievementCounter("timesDowned", 1, false);
-        this._recordChronicle("first_fall", false);
-        if (this.activeDungeonRun?.status === "active") {
-          const deathRes = this.recordDungeonDeath(this.coop.localId);
-          if (deathRes?.failed) return;
-        } else if (this.syncedDungeonState?.status === "active" && this.syncedDungeonState.privateInstanceId) {
-          this.coop.sendWs({
-            op: "dungeon_member_death",
-            instanceId: this.syncedDungeonState.privateInstanceId,
-          });
-        }
-        const hasLivingTeammate = Array.from(this.remotePlayers.values()).some(
-          (remote) => remote.snap.hp > 0 && !remote.snap.downed
-        );
-        if (this.coop.isConnected && hasLivingTeammate) {
-          this.player.downed = true;
-          this.downedTimer = 20;
-          this.player.hp = 0;
-          this.player.invuln = 999;
-          this.player.dashing = 0;
-          this.player.charging = false;
-          this.player.chargeTime = 0;
-          this.player.attackAnimTime = 0;
-          this.player.stormTime = 0;
-          this.player.cloneTime = 0;
-          this.player.droneTime = 0;
-          this.player.skillRecastKind = undefined;
-          this.player.skillRecastTimer = 0;
-          this.player.shieldWallTime = 0;
-          this.player.untargetableTime = 0;
-          this.player.hasOrbitGrimoire = false;
-          this.player.grimoireTimer = 0;
-          this.mouseDown = false;
-          this.ui.onToast("Bạn đã gục! Đồng đội có 20 giây để đến gần và nhấn [F] cứu.", "warn");
+          if (this.activeBossLock?.bossUid === enemy.uid) {
+            this.activeBossLock = null;
+            this.ui.onToast(`🔓 Phong ấn Lãnh Địa [${name}] đã được giải trừ!`, "good");
+          }
+          sfx.playWaypoint();
+          this.shake = 7;
+          if (enemy.isWorldBoss) {
+            this.colorSys.triggerWave(enemy.x, enemy.y, 1800, 480);
+            if (!this.seenCutscenes.has("scene_ending") && typeof document !== "undefined") {
+              this.playCutscene("scene_ending", null, () => {
+                this.ui.onBossVictory(true, name);
+              });
+            } else {
+              this.ui.onBossVictory(true, name);
+            }
+          } else {
+            this.ui.onBossVictory(false, name);
+          }
+          const newlyUnlocked = this.itemEffects.checkBossKillHiddenUnlocks(enemy.defId, this.inv);
+          for (const recId of newlyUnlocked) {
+            if (!this.unlockedHiddenRecipes.has(recId)) {
+              this.unlockedHiddenRecipes.add(recId);
+              sfx.playHiddenUnlock();
+              this.ui.onToast("✦ BÍ MẬT LÒ RÈN: Kiếm Sứt Mẻ cộng hưởng Lõi Vùng 2 — Mở khóa [Thánh Kiếm Sao Rơi]!", "epic");
+            }
+          }
+          this.evaluateAchievements(false);
+          if (this.profile.finisherFx !== "none") {
+            this.triggerHonorBurst("👑 PHÁ ẤN BOSS");
+          }
+          this.saveGame(false);
           this.ui.onHudUpdate();
-          return;
-        }
-        this._respawnPlayerAfterDefeat();
-      },
-      stats: this.stats,
-    };
+        },
+        onPlayerDefeated: () => {
+          this.recordAchievementCounter("timesDowned", 1, false);
+          this._recordChronicle("first_fall", false);
+          if (this.activeDungeonRun?.status === "active") {
+            const deathRes = this.recordDungeonDeath(this.coop.localId);
+            if (deathRes?.failed) return;
+          } else if (this.syncedDungeonState?.status === "active" && this.syncedDungeonState.privateInstanceId) {
+            this.coop.sendWs({
+              op: "dungeon_member_death",
+              instanceId: this.syncedDungeonState.privateInstanceId,
+            });
+          }
+          let hasLivingTeammate = false;
+          for (const remote of this.remotePlayers.values()) {
+            if (remote.snap.hp > 0 && !remote.snap.downed) {
+              hasLivingTeammate = true;
+              break;
+            }
+          }
+          if (this.coop.isConnected && hasLivingTeammate) {
+            this.player.downed = true;
+            this.downedTimer = 20;
+            this.player.hp = 0;
+            this.player.invuln = 999;
+            this.player.dashing = 0;
+            this.player.charging = false;
+            this.player.chargeTime = 0;
+            this.player.attackAnimTime = 0;
+            this.player.stormTime = 0;
+            this.player.cloneTime = 0;
+            this.player.droneTime = 0;
+            this.player.skillRecastKind = undefined;
+            this.player.skillRecastTimer = 0;
+            this.player.shieldWallTime = 0;
+            this.player.untargetableTime = 0;
+            this.player.hasOrbitGrimoire = false;
+            this.player.grimoireTimer = 0;
+            this.mouseDown = false;
+            this.ui.onToast("Bạn đã gục! Đồng đội có 20 giây để đến gần và nhấn [F] cứu.", "warn");
+            this.ui.onHudUpdate();
+            return;
+          }
+          this._respawnPlayerAfterDefeat();
+        },
+        stats: this.stats,
+      };
+      return this._sharedCombatCtx;
+    }
+
+    const ctxObj = this._sharedCombatCtx;
+    ctxObj.player = this.player;
+    ctxObj.world = this.world;
+    ctxObj.spawner = this.spawner;
+    ctxObj.vfx = this.vfx;
+    ctxObj.colorSys = this.colorSys;
+    ctxObj.inv = this.inv;
+    ctxObj.quests = this.quests;
+    ctxObj.itemEffects = this.itemEffects;
+    ctxObj.projectiles = this.projectiles;
+    ctxObj.turrets = this.turrets;
+    ctxObj.hazards = this.hazards;
+    ctxObj.safeZone = safeZone;
+    ctxObj.mapId = this.currentMapId;
+    ctxObj.inDungeonRoom = this.isInDungeonRoom();
+    ctxObj.luckRating = this._currentLootLuck();
+    ctxObj.pityCounters = this.localLootPityCounters;
+    ctxObj.isCoopGuest = isGuest;
+    ctxObj.coopPartySize = coopPartySize;
+    ctxObj.skillTargetX = skillTarget?.x;
+    ctxObj.skillTargetY = skillTarget?.y;
+    ctxObj.suppressOptimisticHitText = isGuest;
+    ctxObj.coopTargets = coopTargets;
+    ctxObj.defeatedBossIds = this.defeatedBossIds;
+    ctxObj.stats = this.stats;
+    return ctxObj;
   }
 
   private _respawnPlayerAfterDefeat() {
@@ -7593,7 +8152,7 @@ export class PixTelOpenWorldGame {
       this.player.y = (point.ty + 1) * TILE_SIZE + 8;
       respawnName = map.name;
     } else {
-      const waypoint = WAYPOINTS.find((w) => w.id === this.player.respawnWaypointId) ?? WAYPOINTS[0];
+      const waypoint = WAYPOINT_BY_ID.get(this.player.respawnWaypointId) ?? WAYPOINTS[0];
       this.player.x = waypoint.tx * TILE_SIZE + 8;
       this.player.y = (waypoint.ty + 1) * TILE_SIZE + 8;
       respawnName = waypoint.name;
@@ -7619,15 +8178,20 @@ export class PixTelOpenWorldGame {
   getNearestDownedAlly(maxDist = 48): RemotePlayerRuntime | null {
     if (!this.coop.isConnected || this.player.downed) return null;
     let best: RemotePlayerRuntime | null = null;
-    let bestDist = maxDist;
+    let bestD2 = maxDist * maxDist;
+    const px = this.player.x;
+    const py = this.player.y;
     for (const remote of this.remotePlayers.values()) {
       if (!remote.snap.downed && remote.snap.hp > 0) continue;
       const remoteWorldId =
         remote.snap.mapId && isExpansionMapId(remote.snap.mapId) ? remote.snap.mapId : null;
       if (remoteWorldId !== this.world.mapId) continue;
-      const dist = Math.hypot(remote.snap.x - this.player.x, remote.snap.y - this.player.y);
-      if (dist <= bestDist) {
-        bestDist = dist;
+      const dx = remote.snap.x - px;
+      const dy = remote.snap.y - py;
+      if (Math.abs(dx) > maxDist || Math.abs(dy) > maxDist) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= bestD2) {
+        bestD2 = d2;
         best = remote;
       }
     }
@@ -7655,7 +8219,9 @@ export class PixTelOpenWorldGame {
     const targetRemote = targetIsLocal ? null : this.remotePlayers.get(targetId);
     const target = targetIsLocal ? this.player : targetRemote?.snap;
     if (!target || (!target.downed && target.hp > 0)) return;
-    if (Math.hypot(target.x - reviver.x, target.y - reviver.y) > 48) return;
+    const dx = target.x - reviver.x;
+    const dy = target.y - reviver.y;
+    if (dx * dx + dy * dy > 2304) return;
 
     const lastRevive = this.reviveCooldowns.get(reviverId) ?? -Infinity;
     if (this.time - lastRevive < 60) {
@@ -7718,7 +8284,9 @@ export class PixTelOpenWorldGame {
     this.colorSys.update(dt);
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
     this.tickNetwork(dt);
-    if ((this.stats.reactionsTriggered ?? 0) > 0) this._recordChronicle("first_reaction");
+    if ((this.stats.reactionsTriggered ?? 0) > 0 && !this.chronicleEntries.has("first_reaction")) {
+      this._recordChronicle("first_reaction");
+    }
 
     if (this.running && this.player.downed) {
       this.downedTimer = Math.max(0, this.downedTimer - dt);
@@ -7782,7 +8350,7 @@ export class PixTelOpenWorldGame {
       }
     }
 
-    // WASD + Mobile Analog Virtual Joystick Movement + Sprint + Stamina wheel
+    // WASD + Mobile Analog Virtual Joystick Movement + Sprint + Class Resource
     let mx = this.touchMoveX;
     let my = this.touchMoveY;
     if (this.keys.has("KeyW") || this.keys.has("ArrowUp")) my -= 1;
@@ -7794,14 +8362,14 @@ export class PixTelOpenWorldGame {
       my = 0;
     }
 
-    const rawMag = Math.hypot(mx, my);
-    const moving = rawMag > 0.08;
+    const rawMagSq = mx * mx + my * my;
+    const moving = rawMagSq > 0.0064;
     let moveScale = 1.0;
     if (moving) {
-      moveScale = Math.min(1, rawMag);
+      const rawMag = Math.sqrt(rawMagSq);
+      moveScale = rawMag > 1 ? 1 : rawMag;
       mx /= rawMag;
       my /= rawMag;
-      // Bit Rogue sharp direction reversal -> 1-frame purple glitch silhouette flash!
       if (p.classId === "bit_rogue" && Math.abs(mx) > 0.35 && (p.prevMoveX ?? 0) * mx < -0.15) {
         p.turnFlashTime = 0.085;
         this.vfx.spawnPixelDot(p.x, p.y - 10, -mx * 24, -12, "#b855ff", 0.14, 2);
@@ -7809,7 +8377,6 @@ export class PixTelOpenWorldGame {
       }
       p.prevMoveX = mx;
 
-      // Upper/Lower Body Split (Strafe & Kite): dot(moveDir, aimDir) -> 1 forward, -1 backpedal!
       const aimDot = mx * Math.cos(p.aimAngle) + my * Math.sin(p.aimAngle);
       p.strafeDir = aimDot < -0.15 ? -1 : 1;
 
@@ -7829,7 +8396,7 @@ export class PixTelOpenWorldGame {
       p.prevMoveX = 0;
     }
 
-    // Class Resource Bar governance: Sprint drains class sprintPerSec; regen respects class regenDelay & regenPerSec (+40% for Pixel Tinker near own turret), never causing sluggish exhaustion!
+    // Class Resource Bar governance: Sprint drains class sprintPerSec; regen respects class regenDelay & regenPerSec (+40% for Pixel Tinker near own turret)
     const resCfg = getClassDef(p.classId).resource;
     const resCostFactor = Math.max(0.55, 1 + (p.staminaCostPct || 0) / 100);
     p.exhausted = false;
@@ -7851,20 +8418,40 @@ export class PixTelOpenWorldGame {
       p.staminaRegenDelay = Math.max(0, prevDelay - dt);
       const regenDt = Math.max(0, dt - prevDelay);
       if (regenDt > 0 && p.stamina < p.maxStamina) {
-        const tinkerNearTurret =
-          p.classId === "pixel_tinker" &&
-          (p.tinkerTurretHaste ||
-            this.turrets.some((t) => t.hp > 0 && Math.hypot(t.x - p.x, t.y - p.y) <= 128));
+        let tinkerNearTurret = false;
+        if (p.classId === "pixel_tinker") {
+          if (p.tinkerTurretHaste) {
+            tinkerNearTurret = true;
+          } else {
+            for (let ti = 0; ti < this.turrets.length; ti++) {
+              const t = this.turrets[ti]!;
+              if (t.hp <= 0) continue;
+              const tdx = t.x - p.x;
+              const tdy = t.y - p.y;
+              if (Math.abs(tdx) <= 128 && Math.abs(tdy) <= 128 && tdx * tdx + tdy * tdy <= 16384) {
+                tinkerNearTurret = true;
+                break;
+              }
+            }
+          }
+        }
         const regenMult = tinkerNearTurret ? 1.4 : 1.0;
         p.stamina = Math.min(p.maxStamina, p.stamina + resCfg.regenPerSec * regenMult * regenDt);
       }
     }
 
-    for (let i = this.dashEchoes.length - 1; i >= 0; i--) {
-      this.dashEchoes[i]!.life -= dt;
-      if (this.dashEchoes[i]!.life <= 0) {
-        this.dashEchoes.splice(i, 1);
+    if (this.dashEchoes.length > 0) {
+      let write = 0;
+      for (let i = 0; i < this.dashEchoes.length; i++) {
+        const ec = this.dashEchoes[i]!;
+        ec.life -= dt;
+        if (ec.life > 0) {
+          this.dashEchoes[write++] = ec;
+        } else if (this._dashEchoPool.length < 8) {
+          this._dashEchoPool.push(ec);
+        }
       }
+      this.dashEchoes.length = write;
     }
 
     if (p.dashing > 0) {
@@ -7872,16 +8459,27 @@ export class PixTelOpenWorldGame {
       if (this.dashEchoSampleTimer <= 0) {
         this.dashEchoSampleTimer = 0.032;
         const dashPhase = Math.min(3, Math.max(0, Math.floor((1 - Math.min(1, p.dashing / 0.16)) * 4)));
-        if (this.dashEchoes.length >= 4) this.dashEchoes.shift();
-        this.dashEchoes.push({
-          x: p.x,
-          y: p.y,
-          facing: p.facing,
-          facingDir: p.facingDir,
-          walkFrame: dashPhase,
-          life: 0.2,
-          maxLife: 0.2,
-        });
+        let slot = this.dashEchoes.length >= 4 ? this.dashEchoes.shift() : this._dashEchoPool.pop();
+        if (!slot) {
+          slot = {
+            x: p.x,
+            y: p.y,
+            facing: p.facing,
+            facingDir: p.facingDir,
+            walkFrame: dashPhase,
+            life: 0.2,
+            maxLife: 0.2,
+          };
+        } else {
+          slot.x = p.x;
+          slot.y = p.y;
+          slot.facing = p.facing;
+          slot.facingDir = p.facingDir;
+          slot.walkFrame = dashPhase;
+          slot.life = 0.2;
+          slot.maxLife = 0.2;
+        }
+        this.dashEchoes.push(slot);
       }
       p.dashing -= dt;
       p.vx = p.dashVx;
@@ -8000,25 +8598,34 @@ export class PixTelOpenWorldGame {
     // Enforce Boss Arena Territory Lock perimeter barrier
     if (this.activeBossLock) {
       const lock = this.activeBossLock;
-      const bossAlive = this.spawner.enemies.some((e) => e.uid === lock.bossUid && e.hp > 0);
+      let bossAlive = false;
+      for (let i = 0; i < this.spawner.enemies.length; i++) {
+        const e = this.spawner.enemies[i]!;
+        if (e.uid === lock.bossUid && e.hp > 0) {
+          bossAlive = true;
+          break;
+        }
+      }
       if (!bossAlive) {
         this.activeBossLock = null;
         this.ui.onHudUpdate();
       } else {
         const dx = p.x - lock.cx;
         const dy = p.y - lock.cy;
-        const d = Math.hypot(dx, dy);
         const maxR = lock.radius - p.radius - 2;
-        if (d > maxR && d > 0.01) {
+        const d2 = dx * dx + dy * dy;
+        if (maxR > 0 && d2 > maxR * maxR && d2 > 0.0001) {
+          const d = Math.sqrt(d2);
           p.x = lock.cx + (dx / d) * maxR;
           p.y = lock.cy + (dy / d) * maxR;
           p.dashing = 0;
-          const bAng = Math.atan2(dy, dx);
+          const nx = dx / d;
+          const ny = dy / d;
           this.vfx.spawnPixelDot(
-            lock.cx + Math.cos(bAng) * lock.radius,
-            lock.cy + Math.sin(bAng) * lock.radius,
-            -Math.cos(bAng) * 24,
-            -Math.sin(bAng) * 24 - 10,
+            lock.cx + nx * lock.radius,
+            lock.cy + ny * lock.radius,
+            -nx * 24,
+            -ny * 24 - 10,
             "#ff3355",
             0.24,
             2
@@ -8163,16 +8770,19 @@ export class PixTelOpenWorldGame {
 
     // Magnetic Pull + Auto-pickup when walking near Ground Loot (boosted +60px by Energy Siphon!)
     const magnetBonus = p.hasEnergySiphon ? 60 : 0;
+    const maxPullRange = 58 + magnetBonus;
     for (let i = this.spawner.groundLoot.length - 1; i >= 0; i--) {
       if (p.downed) break;
-      const l = this.spawner.groundLoot[i];
+      const l = this.spawner.groundLoot[i]!;
       if (l.age < 0.28) continue;
       const dx = p.x - l.x;
       const dy = p.y - l.y;
-      const d = Math.hypot(dx, dy);
+      if (Math.abs(dx) > maxPullRange || Math.abs(dy) > maxPullRange) continue;
+      const d2 = dx * dx + dy * dy;
       const isEquip = l.kind === "item" && l.item && ITEMS[l.item.defId]?.category === "equipment";
       const magnetRadius = (isEquip ? 44 : 58) + magnetBonus;
-      if (d < magnetRadius && d > 1) {
+      if (d2 < magnetRadius * magnetRadius && d2 > 1) {
+        const d = Math.sqrt(d2);
         const willAutoSell = Boolean(l.item && this.inv.shouldAutoSell(l.item, this.player.classId));
         if (!isEquip || willAutoSell || this.inv.bag.length < this.inv.bagCapacity) {
           const pull = (isEquip ? 145 + magnetBonus * 0.6 : 190 + magnetBonus * 0.8) * dt;
@@ -8180,7 +8790,7 @@ export class PixTelOpenWorldGame {
           l.y += (dy / d) * Math.min(d, pull);
         }
       }
-      if (d < 17) {
+      if (d2 < 289) {
         this._pickupGroundLoot(l);
       }
     }
@@ -8228,14 +8838,18 @@ export class PixTelOpenWorldGame {
         classAccent: getClassDef(p.classId).accent,
       });
     }
-    for (const rp of this._iterVisibleOtherPlayers()) {
-      if (!this._isSameWorldInstance(rp.snap.mapId)) continue;
-      if (!rp.snap.downed && rp.snap.hp > 0) {
-        this.trailSys.recordActorPosition(rp.snap.id, rp.renderX, rp.renderY, rp.snap.trailFx, {
-          facing: rp.snap.facing,
-          dashing: rp.snap.animState === "dash",
-          classAccent: getClassDef(rp.snap.classId).accent,
-        });
+    if (this.remotePlayers.size > 0 || this.publicPlayers.size > 0) {
+      const others = this._iterVisibleOtherPlayers();
+      for (let i = 0; i < others.length; i++) {
+        const rp = others[i]!;
+        if (!this._isSameWorldInstance(rp.snap.mapId)) continue;
+        if (!rp.snap.downed && rp.snap.hp > 0) {
+          this.trailSys.recordActorPosition(rp.snap.id, rp.renderX, rp.renderY, rp.snap.trailFx, {
+            facing: rp.snap.facing,
+            dashing: rp.snap.animState === "dash",
+            classAccent: getClassDef(rp.snap.classId).accent,
+          });
+        }
       }
     }
     this.trailSys.update(dt);
@@ -8289,11 +8903,1280 @@ export class PixTelOpenWorldGame {
     if (isActiveNearest) return "active";
     if (!this.mobileMode && this.activeModal === null) {
       const wm = worldMouse ?? this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
-      const mwx = wm.x;
-      const mwy = wm.y;
-      if (Math.hypot(mwx - wx, mwy - (wy - 8)) <= hoverRadius) return "hover";
+      const dx = wm.x - wx;
+      const dy = wm.y - (wy - 8);
+      if (dx * dx + dy * dy <= hoverRadius * hoverRadius) return "hover";
     }
     return "none";
+  }
+
+  private _allocDrawSlot(y: number, kind: DrawQueueKind): DrawQueueSlot {
+    let slot: DrawQueueSlot;
+    if (this._drawSlotCount < this._drawSlotPool.length) {
+      slot = this._drawSlotPool[this._drawSlotCount++]!;
+    } else {
+      slot = {
+        y: 0,
+        kind: "prop",
+        sx: 0,
+        sy: 0,
+        shW: 0,
+        focusMode: "none",
+        locked: false,
+        isSealed: false,
+        minLevel: 1,
+        tierColor: "",
+        unlocked: false,
+        isRespawnPoint: false,
+        isRead: false,
+        complete: false,
+        active: false,
+        isEcho: false,
+        color: "",
+        showPlaque: false,
+        isTownPa1Npc: false,
+        facing: 1,
+        bleached: false,
+        marker: null,
+        overclocked: false,
+        isSuper: false,
+        visibleEnemyCount: 0,
+        moving: false,
+      };
+      this._drawSlotPool.push(slot);
+      this._drawSlotCount++;
+    }
+    slot.y = y;
+    slot.kind = kind;
+    this._activeDrawSlots.push(slot);
+    return slot;
+  }
+
+  private _resetHeroDrawOpts() {
+    const o = this._heroDrawOpts;
+    o.gender = "male";
+    o.scale = 1;
+    o.animState = "idle";
+    o.attackKind = undefined;
+    o.attackProgress = undefined;
+    o.comboStep = undefined;
+    o.skillRecast = undefined;
+    o.sprinting = undefined;
+    o.strafeDir = undefined;
+    o.turnFlash = undefined;
+    o.huntActive = undefined;
+    o.attackElement = undefined;
+    o.aimAngle = undefined;
+    o.dashAngle = undefined;
+    o.shieldGuard = undefined;
+    o.hitFlash = undefined;
+    o.bleached = undefined;
+    o.silhouette = undefined;
+    o.silhouetteColor = undefined;
+    o.chargePct = undefined;
+    o.aegisActive = undefined;
+    o.buffActive = undefined;
+    o.setAuraColor = undefined;
+    o.prismStacks = undefined;
+    o.mageNextElement = undefined;
+    o.rogueCritEmpowered = undefined;
+    o.roguePostDashGlitch = undefined;
+    o.tinkerTurretTether = undefined;
+    o.rangerPrecisionStacks = undefined;
+    o.rangerWindEmpowered = undefined;
+  }
+
+  private _renderDrawSlot(ctx: CanvasRenderingContext2D, slot: DrawQueueSlot) {
+    const sx = slot.sx;
+    const sy = slot.sy;
+    const lightBatch = this.vfx.lightCollector;
+
+    switch (slot.kind) {
+      case "prop": {
+        const img = slot.img!;
+        ctx.fillStyle = "rgba(8, 10, 20, 0.32)";
+        ctx.fillRect(Math.round(sx - slot.shW / 2), sy - 2, slot.shW, 4);
+        ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 4));
+        slot.img = undefined;
+        return;
+      }
+      case "building": {
+        const img = slot.img!;
+        ctx.fillStyle = "rgba(8, 10, 20, 0.3)";
+        ctx.fillRect(sx - 27, sy - 1, 54, 7);
+        ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 6));
+        slot.img = undefined;
+        return;
+      }
+      case "class_altar": {
+        drawPa1ClassAltar(ctx, {
+          x: sx,
+          y: sy + 5,
+          focusMode: slot.focusMode,
+          time: this.time,
+          lightBatch,
+        });
+        drawPa1Plaque(ctx, sx, Math.round(sy - 44), "CLASS ALTAR [F]", "#5ef2ff");
+        return;
+      }
+      case "stash_chest": {
+        const needsStarterStash =
+          !this.inv.getValidEquippedWeapon(this.player.classId) && this.inv.stash.length > 0;
+        drawPa1StashChest(ctx, {
+          x: sx,
+          y: sy + 2,
+          needsStarterStash,
+          modalOpen: this.activeModal === "stash",
+          time: this.time,
+          focusMode: slot.focusMode,
+          lightBatch,
+        });
+        const label = needsStarterStash ? "STARTER STASH [F]" : "STASH CHEST [F]";
+        drawPa1Plaque(ctx, sx, Math.round(sy - 32), label, needsStarterStash ? "#ffe066" : "#5ef2ff");
+        if (needsStarterStash) {
+          const by = Math.round(sy - 44 + Math.sin(this.time * 7) * 2);
+          ctx.fillStyle = "#080710";
+          ctx.fillRect(sx - 5, by - 1, 10, 10);
+          ctx.fillStyle = (Math.floor(this.time * 6) & 1) === 0 ? "#ffe066" : "#ffffff";
+          ctx.fillRect(sx - 4, by, 8, 8);
+          ctx.fillStyle = "#080710";
+          ctx.fillRect(sx - 2, by + 1, 1, 3);
+          ctx.fillRect(sx - 2, by + 5, 1, 1);
+        }
+        return;
+      }
+      case "gacha_altar": {
+        drawPa1GachaAltar(ctx, {
+          x: sx,
+          y: sy + 2,
+          modalOpen: this.activeModal === "gacha",
+          time: this.time,
+          focusMode: slot.focusMode,
+          lightBatch,
+        });
+        drawPa1Plaque(ctx, sx, Math.round(sy - 42), "GACHA ALTAR [F]", "#ff99cc");
+        return;
+      }
+      case "notice_board": {
+        drawPa1NoticeBoard(ctx, {
+          x: sx,
+          y: sy + 2,
+          read: this.noticeBoardRead,
+          focusMode: slot.focusMode,
+          time: this.time,
+          lightBatch,
+        });
+        if (slot.focusMode !== "none" || !this.noticeBoardRead) {
+          drawPa1Plaque(
+            ctx,
+            sx,
+            Math.round(this.noticeBoardRead ? sy - 31 : sy - 43),
+            "NOTICE BOARD [F]",
+            "#ffe066"
+          );
+        }
+        return;
+      }
+      case "portal": {
+        const portal = slot.portal!;
+        drawPa1Portal(ctx, {
+          x: sx,
+          y: sy,
+          toMapId: portal.toMapId,
+          locked: slot.locked,
+          tierColor: slot.tierColor,
+          time: this.time,
+          focusMode: slot.focusMode,
+        });
+        if (slot.isSealed) {
+          ctx.fillStyle = "#100c18";
+          ctx.fillRect(sx - 4, sy - 11, 8, 5);
+          ctx.fillStyle = "#ff4466";
+          ctx.fillRect(sx - 3, sy - 9, 6, 2);
+          ctx.fillStyle = "#ffe066";
+          ctx.fillRect(sx - 1, sy - 10, 2, 4);
+        }
+        slot.portal = undefined;
+        return;
+      }
+      case "portal_plaque": {
+        const portal = slot.portal!;
+        drawPa1PortalPlaque(
+          ctx,
+          sx,
+          sy,
+          portal.toMapId,
+          slot.locked,
+          slot.minLevel,
+          slot.tierColor
+        );
+        slot.portal = undefined;
+        return;
+      }
+      case "waypoint": {
+        drawPa1Waypoint(ctx, {
+          x: sx,
+          y: sy + 2,
+          theme: slot.theme!,
+          unlocked: slot.unlocked,
+          isRespawnPoint: slot.isRespawnPoint,
+          time: this.time,
+          focusMode: slot.focusMode,
+        });
+        return;
+      }
+      case "lore": {
+        drawPa1LoreTablet(ctx, {
+          x: sx,
+          y: sy + 2,
+          read: slot.isRead,
+          focusMode: slot.focusMode,
+          time: this.time,
+          lightBatch,
+        });
+        return;
+      }
+      case "trial": {
+        drawPa1TrialShrine(ctx, {
+          x: sx,
+          y: sy + 2,
+          completed: slot.complete,
+          active: slot.active,
+          isEcho: slot.isEcho,
+          focusMode: slot.focusMode,
+          time: this.time,
+          lightBatch,
+        });
+        if (slot.active) {
+          const radius = Math.max(28, Math.round(78 - (this.activeTrial?.elapsed ?? 0) * 1.35));
+          ctx.fillStyle = "#ffe066";
+          for (let offset = -radius; offset <= radius; offset += 4) {
+            const edge = Math.round(Math.sqrt(radius * radius - offset * offset));
+            ctx.fillRect(sx + offset, sy - edge, 2, 2);
+            ctx.fillRect(sx + offset, sy + edge, 2, 2);
+            ctx.fillRect(sx - edge, sy + offset, 2, 2);
+            ctx.fillRect(sx + edge, sy + offset, 2, 2);
+          }
+        }
+        if (slot.showPlaque) {
+          drawPa1Plaque(ctx, sx, sy - 36, slot.active ? "TRIAL ACTIVE" : "TRIAL [F]", slot.color);
+        }
+        return;
+      }
+      case "totem": {
+        const totem = slot.totem!;
+        drawPa1ArenaTotem(ctx, {
+          x: sx,
+          y: sy + 2,
+          element: totem.element,
+          lit: totem.lit,
+          hitFlash: totem.hitFlash > 0,
+          focusMode: slot.focusMode,
+          showHitBadge: !totem.lit,
+          time: this.time,
+        });
+        slot.totem = undefined;
+        return;
+      }
+      case "chest": {
+        const ch = slot.chest!;
+        drawPa1CampChest(ctx, {
+          x: sx,
+          y: sy + 1,
+          rarity: ch.rarity,
+          state: ch.state,
+          openedAt: ch.openedAt,
+          time: this.time,
+          focusMode: slot.focusMode,
+          lightBatch,
+        });
+        slot.chest = undefined;
+        return;
+      }
+      case "mine": {
+        const res = slot.res!;
+        drawPa1MineNode(ctx, {
+          x: sx,
+          y: sy + 2,
+          kind: res.def.kind,
+          alive: res.alive,
+          hp: res.hp,
+          maxHp: res.maxHp,
+          hitFlash: res.hitFlash,
+          respawnTimer: res.respawnTimer,
+          respawnSec: res.def.respawnSec,
+          focusMode: slot.focusMode,
+          time: this.time,
+          lightBatch,
+        });
+        slot.res = undefined;
+        return;
+      }
+      case "npc": {
+        const npc = slot.npc!;
+        let badgeTopY = sy - 33;
+        if (slot.isTownPa1Npc) {
+          drawPa1Npc(ctx, npc.kind as "elder" | "blacksmith" | "merchant", {
+            x: sx,
+            y: sy + 2,
+            facing: slot.facing,
+            drawScale: 1,
+            time: this.time,
+            bleached: slot.bleached,
+            focusMode: slot.focusMode,
+            accentHex: npc.accent,
+            lightBatch,
+          });
+        } else {
+          ctx.fillStyle = "rgba(0,0,0,0.35)";
+          ctx.fillRect(sx - 6, sy - 1, 12, 3);
+          const spriteKey = getNpcSpriteKey(npc.id) as keyof typeof sprites.npcs;
+          const sp = sprites.npcs[spriteKey] ?? sprites.npcs.elder;
+          const bob = Math.floor(this.time * 2) & 1;
+          const img = slot.facing < 0 ? sp.left : sp.right;
+          if (slot.focusMode !== "none") {
+            ctx.fillStyle = slot.focusMode === "active" ? "#ffe066" : npc.accent;
+            ctx.fillRect(sx - 8, sy - sp.h + bob, 3, 1);
+            ctx.fillRect(sx + 5, sy - sp.h + bob, 3, 1);
+            ctx.fillRect(sx - 8, sy + 1, 3, 1);
+            ctx.fillRect(sx + 5, sy + 1, 3, 1);
+          }
+          ctx.drawImage(img, Math.round(sx - sp.w / 2), Math.round(sy - sp.h + 2 + bob));
+          badgeTopY = sy - sp.h - 3 + bob;
+        }
+
+        const marker = slot.marker;
+        if (marker) {
+          const by = badgeTopY + Math.round(Math.sin(this.time * 6) * 2);
+          ctx.fillStyle = "#100c18";
+          ctx.fillRect(sx - 5, by - 1, 10, 10);
+          ctx.fillStyle = marker === "?" ? "#44ee88" : "#ffe066";
+          ctx.fillRect(sx - 4, by, 8, 8);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(sx - 4, by, 8, 1);
+          ctx.fillStyle = "#100c18";
+          rasterText(marker, "mini", (gx: number, gy: number) => ctx.fillRect(sx - 2 + gx, by + 1 + gy, 1, 1));
+        } else if (!slot.isTownPa1Npc) {
+          ctx.fillStyle = "#100c18";
+          ctx.fillRect(sx - 2, badgeTopY - 1, 4, 4);
+          ctx.fillStyle = npc.accent;
+          ctx.fillRect(sx - 1, badgeTopY, 2, 2);
+        }
+        slot.npc = undefined;
+        return;
+      }
+      case "turret": {
+        const t = slot.turret!;
+        const isSuper = (t.superModeTime ?? 0) > 0;
+        if (isSuper) {
+          ctx.fillStyle = "rgba(255, 224, 102, 0.25)";
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + 2, 13, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = ((Math.floor(this.time * 12) & 1) === 0) ? "#ffe066" : "#5ef2ff";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+        drawPa1Turret(ctx, sx, sy + 2, {
+          time: this.time,
+          overclocked: t.overclockTime > 0 || isSuper,
+          hitFlash: t.hitFlash > 0,
+          bleached: slot.bleached,
+          lightBatch,
+        });
+        ctx.fillStyle = "#100c18";
+        ctx.fillRect(sx - 7, sy - 20, 14, 3);
+        ctx.fillStyle = isSuper ? "#5ef2ff" : t.overclockTime > 0 ? "#ffe066" : "#44ee88";
+        ctx.fillRect(sx - 6, sy - 19, Math.max(1, Math.round((t.hp / t.maxHp) * 12)), 1);
+        slot.turret = undefined;
+        return;
+      }
+      case "remote_turret": {
+        drawPa1Turret(ctx, sx, sy + 2, {
+          time: this.time,
+          overclocked: false,
+          hitFlash: false,
+          bleached: slot.bleached,
+          lightBatch,
+        });
+        return;
+      }
+      case "enemy": {
+        const e = slot.enemy!;
+        const airborneLift =
+          (e.airborneTime ?? 0) > 0
+            ? Math.round(Math.sin(Math.min(1, (e.airborneTime ?? 0) / 0.8) * Math.PI) * 14)
+            : 0;
+        const drawY = sy - airborneLift;
+        const frame = Math.floor(e.walkTime * 5) & 1;
+        const atlasSz = getCodixelEnemySize(e.defId);
+        let isMoving = e.dashTime > 0;
+        if (
+          !isMoving &&
+          e.stunTime <= 0 &&
+          e.rootTime <= 0 &&
+          (e.airborneTime ?? 0) <= 0
+        ) {
+          if (e.state === "leash") {
+            isMoving = true;
+          } else if (e.state === "patrol") {
+            const pdx = e.patrolTargetX - e.x;
+            const pdy = e.patrolTargetY - e.y;
+            isMoving = pdx * pdx + pdy * pdy >= 36;
+          } else if (e.state === "aggro") {
+            const adx = this.player.x - e.x;
+            const ady = this.player.y - e.y;
+            const stopD = e.radius + this.player.radius + 3;
+            isMoving = adx * adx + ady * ady > stopD * stopD;
+          }
+        }
+
+        const animProgress =
+          e.animTime > 0
+            ? Math.min(1, Math.max(0, 1 - e.animTime / Math.max(0.05, e.animDuration)))
+            : 0;
+        const animKind = e.animTime > 0 ? e.animKind : "idle";
+        const isElite = Boolean(e.eliteAffixes && e.eliteAffixes.length > 0);
+        const skipLightPass = shouldSkipMobLightPass(slot.visibleEnemyCount, e.isBoss, isElite);
+        const bleachShieldPct = e.maxBleachShield > 0 ? e.bleachShield / e.maxBleachShield : 0;
+        const staggerCheckPct =
+          e.staggerChannelMax && (e.staggerChannelTimer ?? 0) > 0
+            ? Math.min(1, Math.max(0, 1 - (e.staggerChannelTimer ?? 0) / e.staggerChannelMax))
+            : 0;
+
+        const eo = this._enemyDrawOpts;
+        eo.defId = e.defId;
+        eo.uid = e.uid;
+        eo.x = sx;
+        eo.y = drawY;
+        eo.facingDir = e.facingDir;
+        eo.animKind = animKind;
+        eo.animProgress = animProgress;
+        eo.animAngle = e.animAngle;
+        eo.walkTime = e.walkTime;
+        eo.isMoving = isMoving;
+        eo.isBoss = e.isBoss;
+        eo.hitFlash = e.hitFlash > 0;
+        eo.guardTime = e.guardTime;
+        eo.dashTime = e.dashTime;
+        eo.dashVx = e.dashVx;
+        eo.dashVy = e.dashVy;
+        eo.spawnAnimTime = e.spawnAnimTime;
+        eo.alertTimer = e.alertTimer;
+        eo.hurtTilt = e.hurtTilt;
+        eo.skipShadow = true;
+        eo.skipLightPass = skipLightPass;
+        eo.staggered = (e.staggeredTime ?? 0) > 0 || (e.isBoss && e.stunTime > 0);
+        eo.bleachShieldPct = bleachShieldPct;
+        eo.staggerCheckPct = staggerCheckPct;
+        eo.time = this.time;
+        const drewAtlas = drawCodixelEnemy(ctx, eo);
+
+        let sp: ReturnType<typeof sprites.getEnemy> | null = null;
+        if (!drewAtlas) {
+          sp = sprites.getEnemy(e.defId, frame);
+          const img =
+            e.hitFlash > 0
+              ? e.facing < 0
+                ? sp.whiteLeft
+                : sp.whiteRight
+              : e.facing < 0
+                ? sp.left
+                : sp.right;
+          const cs = Math.cos(e.animAngle);
+          const sn = Math.sin(e.animAngle);
+          const isFloater =
+            e.defId === "cinder_imp" || e.defId === "void_wraith" || e.defId === "boss_the_eraser";
+          let ox = 0;
+          let oy = (isFloater ? Math.round(Math.sin(this.time * 4.5 + e.uid) * 2.5) : 0) - airborneLift;
+          let sX = 1;
+          let sY = 1;
+          if (!isFloater && !isMoving && animKind === "idle") {
+            const b = Math.sin(this.time * 3.5 + e.uid);
+            sX = 1 - b * 0.03;
+            sY = 1 + b * 0.035;
+          }
+          if (animKind === "molten_slam" || animKind === "void_slam") {
+            if (animProgress < 0.32) {
+              const k = animProgress / 0.32;
+              sX = 1 + 0.16 * k;
+              sY = 1 - 0.14 * k;
+            } else if (animProgress < 0.72) {
+              const arc = Math.sin(((animProgress - 0.32) / 0.4) * Math.PI);
+              oy -= Math.round(arc * 14);
+              sX = 0.92;
+              sY = 1.12;
+            } else {
+              const k = 1 - (animProgress - 0.72) / 0.28;
+              sX = 1 + 0.25 * k;
+              sY = 1 - 0.22 * k;
+            }
+          } else if (
+            animKind === "ember_cast" ||
+            animKind === "ember_volley" ||
+            animKind === "void_barrage" ||
+            animKind === "erase_cast"
+          ) {
+            if (animProgress < 0.34) {
+              ox += ((Math.floor(this.time * 45) & 1) ? 1 : -1);
+              sX = 0.94;
+              sY = 1.08;
+            } else {
+              const k = 1 - (animProgress - 0.34) / 0.66;
+              ox += Math.round(cs * 3 * k);
+              oy += Math.round(sn * 2 * k);
+              sX = 1 + 0.1 * k;
+              sY = 0.94;
+            }
+          } else if (animKind === "amber_roll" || animKind === "void_blink") {
+            sX = 1.12;
+            sY = 0.9;
+          }
+          if (e.isBoss && ((e.staggeredTime ?? 0) > 0 || e.stunTime > 0)) {
+            sY *= 0.84;
+            sX *= 1.1;
+            oy += 3;
+          }
+          if (e.hitFlash > 0) {
+            if (e.isBoss) {
+              ox += ((Math.floor(this.time * 68) + e.uid) & 1) ? 1.5 : -1.5;
+            } else {
+              sX *= 1.18;
+              sY *= 0.84;
+              ox += ((Math.floor(this.time * 55) + e.uid) & 1) ? 1 : -1;
+            }
+          }
+
+          if (e.dashTime > 0 && e.hitFlash <= 0) {
+            const baseImg = e.facing < 0 ? sp.left : sp.right;
+            const dLen = Math.sqrt(e.dashVx * e.dashVx + e.dashVy * e.dashVy) || 1;
+            for (let g = 2; g >= 1; g--) {
+              ctx.save();
+              ctx.globalAlpha = g === 1 ? 0.35 : 0.18;
+              ctx.translate(
+                Math.round(sx + ox - (e.dashVx / dLen) * g * 5),
+                Math.round(sy + oy - (e.dashVy / dLen) * g * 4)
+              );
+              ctx.scale(sX, sY);
+              ctx.drawImage(baseImg, -sp.w / 2, -sp.h);
+              ctx.restore();
+            }
+          }
+
+          if (sX === 1 && sY === 1) {
+            ctx.drawImage(img, Math.round(sx + ox - sp.w / 2), Math.round(sy + oy - sp.h));
+          } else {
+            ctx.save();
+            ctx.translate(Math.round(sx + ox), Math.round(sy + oy));
+            ctx.scale(sX, sY);
+            ctx.drawImage(img, -sp.w / 2, -sp.h);
+            ctx.restore();
+          }
+        }
+
+        // Cryo-Root vines at enemy feet
+        if (e.rootTime > 0) {
+          ctx.fillStyle = "#22a855";
+          ctx.fillRect(sx - 6, sy - 3, 12, 2);
+          ctx.fillStyle = "#78ffae";
+          ctx.fillRect(sx - 4, sy - 5, 2, 3);
+          ctx.fillRect(sx + 2, sy - 5, 2, 3);
+        }
+
+        const spriteH = drewAtlas && atlasSz ? atlasSz.h : (sp ?? sprites.getEnemy(e.defId, frame)).h;
+        const topY = drawY - spriteH;
+        if ((e.counterWindupTime ?? 0) > 0) {
+          ctx.fillStyle = "#240d18";
+          ctx.fillRect(sx - 3, topY - 19, 6, 8);
+          ctx.fillStyle = "#ff6655";
+          ctx.fillRect(sx - 1, topY - 17, 2, 4);
+          ctx.fillRect(sx - 1, topY - 12, 2, 1);
+        }
+        if (e.element) {
+          ctx.fillStyle = "#100c18";
+          ctx.fillRect(sx - 3, topY - 11, 6, 5);
+          ctx.fillStyle = ELEMENT_META[normalizeElement(e.element)].color;
+          ctx.fillRect(sx - 2, topY - 10, 4, 3);
+        }
+        if ((e.voidMarkStacks ?? 0) > 0) {
+          const count = Math.min(3, e.voidMarkStacks ?? 0);
+          const startX = sx - (count * 4) / 2;
+          for (let m = 0; m < count; m++) {
+            ctx.fillStyle = "#14081f";
+            ctx.fillRect(Math.round(startX + m * 4) - 1, topY - 17, 4, 4);
+            ctx.fillStyle = m === 2 ? "#ff55aa" : "#d56bff";
+            ctx.fillRect(Math.round(startX + m * 4), topY - 16, 2, 2);
+          }
+        }
+        if ((e.rogueDeathMarkTime ?? 0) > 0) {
+          ctx.fillStyle = ((Math.floor(this.time * 14) & 1) === 0) ? "#ff3366" : "#ff88cc";
+          ctx.fillRect(sx - 3, topY - 22, 2, 2);
+          ctx.fillRect(sx + 1, topY - 22, 2, 2);
+          ctx.fillRect(sx - 1, topY - 20, 2, 2);
+          ctx.fillRect(sx - 3, topY - 18, 2, 2);
+          ctx.fillRect(sx + 1, topY - 18, 2, 2);
+        }
+        if ((e.rangerMarkStacks ?? 0) > 0) {
+          const rCount = Math.min(2, e.rangerMarkStacks ?? 0);
+          const rStartX = sx - (rCount * 5) / 2;
+          for (let r = 0; r < rCount; r++) {
+            ctx.fillStyle = "#0e1d16";
+            ctx.fillRect(Math.round(rStartX + r * 5) - 1, topY - 17, 4, 4);
+            ctx.fillStyle = r === 1 ? "#ffe066" : "#38e89e";
+            ctx.fillRect(Math.round(rStartX + r * 5), topY - 16, 2, 2);
+          }
+        }
+        if ((e.weakenTime ?? 0) > 0) {
+          ctx.fillStyle = "#ffaa33";
+          ctx.fillRect(sx + 6, topY - 12, 2, 4);
+          ctx.fillRect(sx + 5, topY - 9, 4, 1);
+        }
+        if (e.disruptTime > 0) {
+          const dx = Math.round(Math.sin(this.time * 18 + e.uid) * 4);
+          ctx.fillStyle = "#b266ff";
+          ctx.fillRect(sx + dx, topY - 8, 2, 2);
+        }
+        if (e.enrageBuffTime > 0) {
+          ctx.fillStyle = "#ff5533";
+          ctx.fillRect(sx - 6, sy - 2, 2, 2);
+          ctx.fillRect(sx + 4, sy - 2, 2, 2);
+        }
+
+        if (e.isBoss && staggerCheckPct > 0) {
+          const bw = 32;
+          ctx.fillStyle = "#140c18";
+          ctx.fillRect(sx - 17, topY - 14, bw + 2, 5);
+          ctx.fillStyle = "#ffe066";
+          ctx.fillRect(sx - 16, topY - 13, Math.max(2, Math.round((1 - staggerCheckPct) * bw)), 3);
+        }
+
+        if (e.stunTime > 0) {
+          const ox = Math.round(Math.cos(this.time * 10) * 6);
+          ctx.fillStyle = "#ffe066";
+          ctx.fillRect(sx + ox - 1, topY - 13, 3, 2);
+          ctx.fillRect(sx - ox - 1, topY - 11, 2, 2);
+        } else if (e.vulnTime > 0) {
+          ctx.fillStyle = "#100c18";
+          ctx.fillRect(sx - 2, topY - 16, 4, 7);
+          ctx.fillStyle = "#5ef2ff";
+          ctx.fillRect(sx - 1, topY - 15, 2, 5);
+          ctx.fillStyle = "#ffe066";
+          ctx.fillRect(sx - 2, topY - 14, 4, 1);
+        }
+
+        const hasOverheadBar = !e.isBoss && (e.hp < e.maxHp || e.bleachShield > 0);
+        if (hasOverheadBar) {
+          ctx.fillStyle = "#100c18";
+          ctx.fillRect(sx - 8, topY - 4, 16, 3);
+          ctx.fillStyle = "#ff3355";
+          ctx.fillRect(sx - 7, topY - 3, Math.max(1, Math.round((e.hp / e.maxHp) * 14)), 1);
+          if (e.bleachShield > 0 && e.maxBleachShield > 0) {
+            ctx.fillStyle = "#100c18";
+            ctx.fillRect(sx - 8, topY - 7, 16, 2);
+            ctx.fillStyle = "#b8d0eb";
+            ctx.fillRect(
+              sx - 7,
+              topY - 7,
+              Math.max(1, Math.round((e.bleachShield / e.maxBleachShield) * 14)),
+              1
+            );
+          }
+        }
+        const lvDiff = e.level - this.player.level;
+        const rolePrefix = !e.isBoss && e.mobRole === "support" ? "+" : "";
+        const lvTag = `${rolePrefix}LV.${e.level}`;
+        let highestY = topY;
+        if (hasOverheadBar) {
+          highestY = e.bleachShield > 0 && e.maxBleachShield > 0 ? topY - 7 : topY - 4;
+        }
+        if (e.element) highestY = Math.min(highestY, topY - 11);
+        if (e.stunTime > 0) highestY = Math.min(highestY, topY - 13);
+        else if (e.vulnTime > 0) highestY = Math.min(highestY, topY - 16);
+        if (e.isBoss && staggerCheckPct > 0) highestY = Math.min(highestY, topY - 16);
+        if ((e.counterWindupTime ?? 0) > 0) highestY = Math.min(highestY, topY - 19);
+        const barOff = topY - highestY + 8;
+        const lvColor =
+          !e.isBoss && e.mobRole === "support"
+            ? "#78ffae"
+            : lvDiff >= 5
+              ? "#ff4466"
+              : lvDiff >= 2
+                ? "#ffaa33"
+                : "#b8f2a6";
+        const lvStamp = getEnemyLvTagStamp(lvTag, lvColor);
+        const lw = lvStamp.w - 2;
+        const lx = Math.max(2, Math.min(this.viewW - lw - 2, Math.round(sx - lw / 2)));
+        const ly = Math.max(4, Math.min(this.viewH - 9, Math.round(topY - barOff)));
+        ctx.drawImage(lvStamp.canvas, lx - 1, ly - 3);
+
+        if (e.weakPointActive && e.weakPointAngle !== undefined) {
+          const wpR = Math.max(9, Math.round(e.radius + 4));
+          const wx = Math.round(sx + Math.cos(e.weakPointAngle) * wpR);
+          const wy = Math.round(sy - 5 + Math.sin(e.weakPointAngle) * wpR);
+          const blinkWp = (Math.floor(this.time * 12) & 1) === 0;
+          ctx.fillStyle = "#140814";
+          ctx.fillRect(wx - 3, wy - 3, 6, 6);
+          ctx.fillStyle = blinkWp ? "#ff55aa" : "#ffe066";
+          ctx.fillRect(wx - 2, wy - 2, 4, 4);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(wx - 1, wy - 1, 2, 2);
+        }
+        slot.enemy = undefined;
+        return;
+      }
+      case "player": {
+        const p = this.player;
+        const camX = sx - Math.round(p.x);
+        const camY = sy - Math.round(p.y);
+        const heroBleached = slot.bleached;
+        const heroAnim = this._resolveHeroAnimState(p, slot.moving);
+        const activeAttackKind: HeroAttackKind =
+          p.stormTime > 0 && p.attackAnimTime <= 0 ? "storm" : p.attackAnimKind;
+        const activeAttackProgress =
+          p.stormTime > 0 && p.attackAnimTime <= 0
+            ? (this.time * 2.2) % 1
+            : Math.min(
+                1,
+                Math.max(0, 1 - p.attackAnimTime / Math.max(0.05, p.attackAnimDuration))
+              );
+        const activeAimAngle = p.attackAnimTime > 0 ? p.attackAnimAngle : p.aimAngle;
+        const heroDashAngle = p.dashing > 0 ? Math.atan2(p.dashVy, p.dashVx) : undefined;
+        const reqCharge = this.getRequiredChargeSec();
+        const chargePct = p.charging ? Math.min(1, p.chargeTime / reqCharge) : 0;
+        const inJustWindow =
+          p.charging && p.chargeTime >= reqCharge + 0.12 && p.chargeTime <= reqCharge + 0.34;
+        const activeComboStep: 1 | 2 | 3 = p.activeComboStep ?? 1;
+        const activeSkillRecast = Boolean(p.skillRecastAnim);
+        const activeStrafeDir: -1 | 0 | 1 = p.strafeDir ?? 0;
+        const activeTurnFlash = (p.turnFlashTime ?? 0) > 0;
+        const activeHunt = (p.chromaticHuntTime ?? 0) > 0;
+        const activeElement = p.attackAnimElement ?? null;
+
+        const frame =
+          heroAnim === "dash"
+            ? Math.min(3, Math.max(0, Math.floor((1 - Math.min(1, p.dashing / 0.16)) * 4)))
+            : Math.floor(p.walkTime) % 4;
+
+        if (this.dashEchoes.length > 0 && !p.downed) {
+          const echoColA =
+            p.classId === "chroma_mage"
+              ? "#c866ff"
+              : p.classId === "bit_rogue"
+                ? "#ff3b7f"
+                : p.classId === "chroma_ranger"
+                  ? "#38e89e"
+                  : p.classId === "pixel_tinker"
+                    ? "#ffc233"
+                    : "#ffd24a";
+          const echoColB =
+            p.classId === "chroma_mage"
+              ? "#ff77e9"
+              : p.classId === "bit_rogue"
+                ? "#b855ff"
+                : p.classId === "chroma_ranger"
+                  ? "#ffe066"
+                  : p.classId === "pixel_tinker"
+                    ? "#44ee88"
+                    : "#ff8a3d";
+          for (let ei = 0; ei < this.dashEchoes.length; ei++) {
+            const ec = this.dashEchoes[ei]!;
+            const esx = Math.round(ec.x - camX);
+            const esy = Math.round(ec.y - camY);
+            const edx = esx - sx;
+            const edy = esy - sy;
+            if (edx * edx + edy * edy < 9) continue;
+            ctx.globalAlpha = Math.min(0.46, Math.max(0.08, (ec.life / ec.maxLife) * 0.44));
+            this._resetHeroDrawOpts();
+            const ho = this._heroDrawOpts;
+            ho.classId = p.classId;
+            ho.gender = p.gender ?? this.pendingGender;
+            ho.equipment = this.inv.equipment;
+            ho.x = esx;
+            ho.y = esy;
+            ho.walkFrame = ec.walkFrame;
+            ho.facing = ec.facing;
+            ho.facingDir = ec.facingDir;
+            ho.animState = "dash";
+            ho.silhouette = true;
+            ho.silhouetteColor = ei % 2 === 0 ? echoColA : echoColB;
+            ho.time = this.time;
+            drawPaperDollHero(ctx, ho);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // Bit Rogue [E] Bóng Điểm Ảnh
+        if (
+          p.skillRecastKind === "rogue_shadow_return" &&
+          (p.skillRecastTimer ?? 0) > 0 &&
+          p.skillRecastAnchorX !== undefined &&
+          p.skillRecastAnchorY !== undefined
+        ) {
+          const ax = Math.round(p.skillRecastAnchorX - camX);
+          const ay = Math.round(p.skillRecastAnchorY - camY);
+          ctx.strokeStyle = "rgba(213, 107, 255, 0.55)";
+          ctx.lineWidth = 1;
+          setLineDashSafe(ctx, [3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - 10);
+          ctx.lineTo(ax, ay - 10);
+          ctx.stroke();
+          setLineDashSafe(ctx, []);
+          ctx.globalAlpha = 0.62;
+          ctx.fillStyle = "#d56bff";
+          ctx.fillRect(ax - 7, ay - 1, 14, 2);
+          this._resetHeroDrawOpts();
+          const ho = this._heroDrawOpts;
+          ho.classId = p.classId;
+          ho.gender = p.gender ?? this.pendingGender;
+          ho.equipment = this.inv.equipment;
+          ho.x = ax;
+          ho.y = ay;
+          ho.walkFrame = 0;
+          ho.facing = p.facing;
+          ho.facingDir = p.facingDir;
+          ho.animState = "idle";
+          ho.silhouette = true;
+          ho.silhouetteColor = "#d56bff";
+          ho.time = this.time;
+          drawPaperDollHero(ctx, ho);
+          ctx.globalAlpha = 1;
+        }
+
+        if (p.cloneTime > 0) {
+          const attackingNow = p.attackAnimTime > 0;
+          const cloneOx0 = attackingNow
+            ? Math.round(Math.cos(activeAimAngle + 0.55) * 22)
+            : -16;
+          const cloneOy0 = attackingNow
+            ? Math.round(Math.sin(activeAimAngle + 0.55) * 16)
+            : -2 + Math.round(Math.sin(this.time * 10) * 2);
+          const cloneOx1 = attackingNow
+            ? Math.round(Math.cos(activeAimAngle - 0.55) * 22)
+            : 16;
+          const cloneOy1 = attackingNow
+            ? Math.round(Math.sin(activeAimAngle - 0.55) * 16)
+            : -2 - Math.round(Math.sin(this.time * 10) * 2);
+
+          for (let ci = 0; ci < 2; ci++) {
+            const ox = ci === 0 ? cloneOx0 : cloneOx1;
+            const oy = ci === 0 ? cloneOy0 : cloneOy1;
+            const col = ci === 0 ? "#2ef2ff" : "#ff2e63";
+            const cx = sx + ox;
+            const cy = sy + oy;
+            const cloneFacing = attackingNow ? (ox >= 0 ? -1 : 1) : p.facing;
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = attackingNow ? col : "rgba(46, 242, 255, 0.48)";
+            ctx.lineWidth = attackingNow ? 1.4 : 1;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 11);
+            ctx.lineTo(cx, cy - 11);
+            ctx.stroke();
+
+            ctx.globalAlpha = 0.72;
+            ctx.fillStyle = col;
+            ctx.fillRect(cx - 6, cy - 1, 12, 2);
+            this._resetHeroDrawOpts();
+            const ho = this._heroDrawOpts;
+            ho.classId = p.classId;
+            ho.gender = p.gender ?? this.pendingGender;
+            ho.equipment = this.inv.equipment;
+            ho.x = cx;
+            ho.y = cy;
+            ho.walkFrame = frame;
+            ho.facing = cloneFacing;
+            ho.facingDir = p.facingDir;
+            ho.animState = heroAnim;
+            ho.attackKind = attackingNow ? "dual_cross_slash" : activeAttackKind;
+            ho.attackProgress = activeAttackProgress;
+            ho.comboStep = activeComboStep;
+            ho.aimAngle = activeAimAngle;
+            ho.dashAngle = heroDashAngle;
+            ho.shieldGuard = p.shieldTime > 0;
+            ho.aegisActive = true;
+            ho.bleached = heroBleached;
+            ho.time = this.time;
+            drawPaperDollHero(ctx, ho);
+          }
+
+          ctx.globalAlpha = 0.9;
+          const oa0 = this.time * 9;
+          const dx0 = Math.round(Math.cos(oa0) * 10);
+          const dy0 = Math.round(Math.sin(oa0) * 4);
+          ctx.fillStyle = "#2ef2ff";
+          ctx.fillRect(sx + dx0 - 1, sy - 8 + dy0 - 1, 2, 2);
+          ctx.fillStyle = "#ff2e63";
+          ctx.fillRect(sx - dx0 - 1, sy - 8 - dy0 - 1, 2, 2);
+          ctx.globalAlpha = 1;
+        }
+
+        const wpnInst = this.inv.getValidEquippedWeapon(p.classId);
+        const wpnDef = wpnInst ? ITEMS[wpnInst.defId] : undefined;
+        const wpnLv = wpnInst?.enhanceLevel ?? 0;
+        if (wpnLv >= 5 || wpnDef?.rarity === "epic" || wpnDef?.rarity === "legendary") {
+          ctx.fillStyle = heroBleached
+            ? "#adb4c2"
+            : wpnDef?.rarity === "legendary" || wpnLv >= 8
+              ? "#ff9922"
+              : wpnDef?.rarity === "epic"
+                ? "#c266ff"
+                : "#ffe066";
+          ctx.fillRect(sx - 6, sy, 12, 1);
+          ctx.fillRect(sx - 4, sy + 1, 8, 1);
+        }
+
+        ctx.fillStyle = "rgba(0,0,0,0.4)";
+        ctx.fillRect(sx - 5, sy - 1, 10, 3);
+        const personalAura = this.getSelectedAuraColor();
+        if (personalAura) {
+          ctx.fillStyle = personalAura;
+          ctx.fillRect(sx - 8, sy + 1, 16, 1);
+          ctx.fillRect(sx - 6, sy + 2, 12, 1);
+        }
+        if (activeHunt) {
+          const huntPulse = (Math.floor(this.time * 14) & 1) === 0;
+          ctx.fillStyle = huntPulse ? "#38e89e" : "#ffe066";
+          ctx.fillRect(sx - 11, sy, 22, 1);
+          ctx.fillRect(sx - 8, sy + 2, 16, 1);
+          ctx.fillStyle = "#5ef2ff";
+          ctx.fillRect(sx - 12, sy - 2, 2, 2);
+          ctx.fillRect(sx + 10, sy - 2, 2, 2);
+        } else if ((p.quickstepBuffTime ?? 0) > 0) {
+          ctx.fillStyle = "#ffe066";
+          ctx.fillRect(sx - 7, sy + 1, 14, 1);
+        }
+
+        const blink = p.invuln > 0 && ((Math.floor(this.time * 24) & 1) === 1);
+        if (!blink) {
+          const prismStacks =
+            p.classId === "prism_knight"
+              ? p.shieldTime > 0
+                ? 5
+                : Math.min(5, Math.max(p.knightPrismStacks ?? 0, Math.floor((p.overdrive / 100) * 5)))
+              : undefined;
+          const mageNextElement =
+            p.classId === "chroma_mage"
+              ? MAGE_CYCLE[(p.elementIdx ?? 0) % MAGE_CYCLE.length]
+              : undefined;
+          const rogueCritEmpowered =
+            p.classId === "bit_rogue" &&
+            ((p.rogueAmbushTimer ?? 0) > 0 ||
+              (p.stealthTime ?? 0) > 0 ||
+              p.cloneTime > 0 ||
+              p.chromaCounterTimer > 0 ||
+              p.comboStep === 2 ||
+              p.atkBuffCrit > 0);
+          const roguePostDashGlitch =
+            p.classId === "bit_rogue" &&
+            p.dashing <= 0 &&
+            (p.dashComboPreserveTimer > 0.36 || (p.rogueAmbushTimer ?? 0) > 1.0);
+          let tinkerTurretTether: { dx: number; dy: number; overclocked?: boolean } | null = null;
+          if (p.classId === "pixel_tinker" && this.turrets.length > 0) {
+            let bestD2 = 128 * 128;
+            for (let ti = 0; ti < this.turrets.length; ti++) {
+              const t = this.turrets[ti]!;
+              const tdx = t.x - p.x;
+              const tdy = t.y - p.y;
+              if (Math.abs(tdx) > 128 || Math.abs(tdy) > 128) continue;
+              const td2 = tdx * tdx + tdy * tdy;
+              if (td2 <= bestD2) {
+                bestD2 = td2;
+                const ts = this._tinkerTetherScratch;
+                ts.dx = Math.round(tdx);
+                ts.dy = Math.round(tdy);
+                ts.overclocked = t.overclockTime > 0 || (t.superModeTime ?? 0) > 0;
+                tinkerTurretTether = ts;
+              }
+            }
+          }
+          const rangerPrecisionStacks =
+            p.classId === "chroma_ranger"
+              ? Math.max(p.precisionCombo ?? 0, (p.rangerPassiveAspdStacks ?? 0) * 2)
+              : 0;
+          const rangerWindEmpowered =
+            p.classId === "chroma_ranger" &&
+            ((p.chromaticHuntTime ?? 0) > 0 ||
+              (p.quickstepBuffTime ?? 0) > 0 ||
+              !!p.rangerTwinShotReady ||
+              (p.rangerPassiveAspdStacks ?? 0) >= 3 ||
+              rangerPrecisionStacks >= 4);
+
+          const heroAlpha = (p.untargetableTime ?? 0) > 0 ? 0.35 : (p.stealthTime ?? 0) > 0 ? 0.45 : 1;
+          if (heroAlpha !== 1) ctx.globalAlpha = heroAlpha;
+          this._resetHeroDrawOpts();
+          const ho = this._heroDrawOpts;
+          ho.classId = p.classId;
+          ho.gender = p.gender ?? this.pendingGender;
+          ho.equipment = this.inv.equipment;
+          ho.x = sx;
+          ho.y = sy;
+          ho.walkFrame = frame;
+          ho.facing = p.facing;
+          ho.facingDir = p.facingDir;
+          ho.animState = heroAnim;
+          ho.attackKind = activeAttackKind;
+          ho.attackProgress = activeAttackProgress;
+          ho.comboStep = activeComboStep;
+          ho.skillRecast = activeSkillRecast;
+          ho.sprinting = p.sprinting;
+          ho.strafeDir = activeStrafeDir;
+          ho.turnFlash = activeTurnFlash;
+          ho.huntActive = activeHunt;
+          ho.attackElement = activeElement;
+          ho.aimAngle = activeAimAngle;
+          ho.dashAngle = heroDashAngle;
+          ho.shieldGuard = p.shieldTime > 0 || (p.shieldWallTime ?? 0) > 0;
+          ho.hitFlash = p.hitFlash > 0;
+          ho.bleached = heroBleached;
+          ho.time = this.time;
+          ho.chargePct = chargePct;
+          ho.aegisActive =
+            p.aegisTime > 0 ||
+            p.shieldTime > 0 ||
+            (p.shieldWallTime ?? 0) > 0 ||
+            (p.fortressDefBuffTime ?? 0) > 0 ||
+            (p.shieldHp ?? 0) > 0;
+          ho.buffActive = p.atkBuffTime > 0 || activeHunt;
+          ho.setAuraColor = p.activeSetAuraColor;
+          ho.prismStacks = prismStacks;
+          ho.mageNextElement = mageNextElement;
+          ho.rogueCritEmpowered = rogueCritEmpowered;
+          ho.roguePostDashGlitch = roguePostDashGlitch;
+          ho.tinkerTurretTether = tinkerTurretTether;
+          ho.rangerPrecisionStacks = rangerPrecisionStacks;
+          ho.rangerWindEmpowered = rangerWindEmpowered;
+          drawPaperDollHero(ctx, ho);
+          if (heroAlpha !== 1) ctx.globalAlpha = 1;
+        }
+
+        if (p.classId === "prism_knight" && (p.knightPrismStacks ?? 0) > 0) {
+          const stacks = Math.min(5, p.knightPrismStacks ?? 0);
+          ctx.fillStyle = stacks >= 5 ? "#ffe066" : "#5ef2ff";
+          for (let s = 0; s < stacks; s++) {
+            const ang = this.time * 3.8 + (s * Math.PI * 2) / stacks;
+            const px = sx + Math.round(Math.cos(ang) * 12);
+            const py = sy - 9 + Math.round(Math.sin(ang) * 5);
+            ctx.fillRect(px - 1, py - 1, 3, 3);
+          }
+        }
+        if ((p.shieldWallTime ?? 0) > 0 && p.shieldWallAngle !== undefined) {
+          ctx.strokeStyle = "#5ef2ff";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(sx, sy - 8, 17, p.shieldWallAngle - 1.15, p.shieldWallAngle + 1.15);
+          ctx.stroke();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(sx, sy - 8, 18, p.shieldWallAngle - 1.05, p.shieldWallAngle + 1.05);
+          ctx.stroke();
+        }
+        const showLocalOverhead =
+          this.coop.isConnected ||
+          this.remotePlayers.size > 0 ||
+          this.publicPlayers.size > 0 ||
+          this.profile.showOwnOverheadName ||
+          this.profile.nameplateFx !== "classic" ||
+          Boolean(this.profile.tagname);
+        if (showLocalOverhead) {
+          const localDisplayName =
+            (this.coop.isConnected ? this.coop.playerName : p.name) || DEFAULT_HERO_NAME;
+          const np = this._nameplateOpts;
+          np.sx = sx;
+          np.sy = sy;
+          np.viewW = this.viewW;
+          np.viewH = this.viewH;
+          np.time = this.time;
+          np.name = localDisplayName;
+          np.level = p.level;
+          np.hp = p.hp;
+          np.maxHp = p.maxHp;
+          np.classAccent = getClassDef(p.classId).accent;
+          np.isSelf = true;
+          np.isHost = this.coop.isConnected && this.coop.isHost;
+          np.isDowned = p.downed;
+          np.isSpeaking = this.voiceChat.joined && this.voiceChat.speaking;
+          np.guildTag = this.currentGuildTag ?? undefined;
+          np.tagname = this.profile.tagname || undefined;
+          np.titleLabel = this.getSelectedTitleLabel();
+          np.nameplateFx = this.profile.nameplateFx;
+          np.showHpBar = this.coop.isConnected || this.remotePlayers.size > 0 || p.downed;
+          drawHeroOverheadNameplate(ctx, np);
+        } else if (p.downed) {
+          const downedTag = "GỤC";
+          const dw = textWidth(downedTag, "mini");
+          const lx = Math.max(2, Math.min(this.viewW - dw - 2, Math.round(sx - dw / 2)));
+          const ly = Math.max(5, Math.min(this.viewH - 9, sy - 33));
+          ctx.fillStyle = "rgba(18, 6, 14, 0.86)";
+          ctx.fillRect(lx - 2, ly - 4, dw + 4, 12);
+          ctx.fillStyle = "#ff5268";
+          rasterText(downedTag, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
+        }
+
+        if (p.exhausted) {
+          const ox = Math.round(Math.sin(this.time * 9) * 4);
+          ctx.fillStyle = "rgba(190, 198, 214, 0.78)";
+          ctx.fillRect(sx - 4 + ox, sy - 9, 5, 4);
+          ctx.fillRect(sx - ox, sy - 12, 4, 3);
+        }
+
+        if (p.hasOrbitGrimoire) {
+          const gx = sx + Math.round(Math.cos(this.time * 3.4) * 13);
+          const gy = sy - 11 + Math.round(Math.sin(this.time * 3.4) * 5);
+          ctx.fillStyle = "#100c18";
+          ctx.fillRect(gx - 3, gy - 3, 6, 5);
+          ctx.fillStyle = "#a855ff";
+          ctx.fillRect(gx - 2, gy - 2, 4, 3);
+          ctx.fillStyle = "#ffee66";
+          ctx.fillRect(gx, gy - 2, 2, 2);
+        }
+
+        if (p.charging && p.chargeTime > 0.1) {
+          if (p.classId === "prism_knight") {
+            const crownY = sy - 27 - Math.round(chargePct * 5);
+            ctx.fillStyle = inJustWindow ? "#ffffff" : "#ffe066";
+            ctx.fillRect(sx - 5, crownY, 10, 1);
+            ctx.fillRect(sx - 1, crownY - 3, 2, 7);
+            const spOff = Math.round(Math.sin(this.time * 18) * 5);
+            ctx.fillStyle = "#fff4a8";
+            ctx.fillRect(sx - 6 + spOff, crownY + 2, 2, 2);
+            ctx.fillRect(sx + 5 - spOff, crownY - 1, 2, 2);
+          }
+          ctx.fillStyle = "#100c18";
+          ctx.fillRect(sx - 8, sy + 3, 16, 3);
+          ctx.fillStyle = inJustWindow
+            ? "#ffffff"
+            : chargePct >= 1
+              ? "#ffe066"
+              : p.classId === "prism_knight"
+                ? "#ffd24a"
+                : "#4be8ff";
+          ctx.fillRect(sx - 7, sy + 4, Math.round(chargePct * 14), 1);
+        }
+
+        if (p.droneTime > 0) {
+          const dx = sx + Math.round(Math.cos(this.time * 5.5) * 16);
+          const dy = sy - 14 + Math.round(Math.sin(this.time * 5.5) * 7);
+          drawPa1Drone(ctx, dx, dy, { time: this.time, bleached: heroBleached, lightBatch });
+        }
+        return;
+      }
+      case "remote_player": {
+        const rp = slot.rp!;
+        const rs = rp.snap;
+        const rBleached = slot.bleached;
+        const frame = Math.floor(rs.walkTime) % 4;
+
+        if (rs.cloneActive) {
+          const attackingNow = rs.attackProgress > 0 && rs.animState === "attack";
+          const cloneOffX = attackingNow
+            ? Math.round(Math.cos(rs.aimAngle) * 22)
+            : -rs.facing * 15;
+          const cloneOffY = attackingNow
+            ? Math.round(Math.sin(rs.aimAngle) * 16)
+            : -2 + Math.round(Math.sin(this.time * 10) * 2);
+          const cx = sx + cloneOffX;
+          const cy = sy + cloneOffY;
+          ctx.strokeStyle = "rgba(46, 242, 255, 0.5)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - 11);
+          ctx.lineTo(cx, cy - 11);
+          ctx.stroke();
+          ctx.globalAlpha = 0.65;
+          this._resetHeroDrawOpts();
+          const ho = this._heroDrawOpts;
+          ho.classId = rs.classId;
+          ho.gender = rs.gender ?? "male";
+          ho.equipment = rp.cachedEquip;
+          ho.x = cx;
+          ho.y = cy;
+          ho.walkFrame = frame;
+          ho.facing = attackingNow ? (cloneOffX >= 0 ? -1 : 1) : rs.facing;
+          ho.facingDir = rs.facingDir;
+          ho.animState = rs.animState;
+          ho.attackKind = rs.attackKind;
+          ho.attackProgress = rs.attackProgress;
+          ho.aimAngle = attackingNow ? rs.aimAngle + Math.PI : rs.aimAngle;
+          ho.aegisActive = true;
+          ho.bleached = rBleached;
+          ho.time = this.time;
+          drawPaperDollHero(ctx, ho);
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.fillStyle = "rgba(0,0,0,0.4)";
+        ctx.fillRect(sx - 5, sy - 1, 10, 3);
+        const auraColor = rs.aura ? COSMETIC_AURA_BY_ID.get(rs.aura)?.color : undefined;
+        if (auraColor) {
+          ctx.fillStyle = auraColor;
+          ctx.fillRect(sx - 8, sy + 1, 16, 1);
+          ctx.fillRect(sx - 6, sy + 2, 12, 1);
+        }
+
+        this._resetHeroDrawOpts();
+        const ho = this._heroDrawOpts;
+        ho.classId = rs.classId;
+        ho.gender = rs.gender ?? "male";
+        ho.equipment = rp.cachedEquip;
+        ho.x = sx;
+        ho.y = sy;
+        ho.walkFrame = frame;
+        ho.facing = rs.facing;
+        ho.facingDir = rs.facingDir;
+        ho.animState = rs.animState;
+        ho.attackKind = rs.attackKind;
+        ho.attackProgress = rs.attackProgress;
+        ho.comboStep = rs.comboStep;
+        ho.skillRecast = rs.skillRecast;
+        ho.sprinting = rs.sprinting;
+        ho.strafeDir = rs.strafeDir;
+        ho.turnFlash = rs.turnFlash;
+        ho.huntActive = rs.huntActive;
+        ho.attackElement = rs.attackElement ?? null;
+        ho.aimAngle = rs.aimAngle;
+        ho.shieldGuard = rs.shieldGuard;
+        ho.bleached = rBleached;
+        ho.time = this.time;
+        ho.chargePct = rs.chargePct;
+        ho.aegisActive = rs.aegisActive;
+        ho.buffActive = rs.buffActive;
+        drawPaperDollHero(ctx, ho);
+
+        if (rs.droneActive) {
+          const dx = sx + Math.round(Math.cos(this.time * 5.5) * 16);
+          const dy = sy - 14 + Math.round(Math.sin(this.time * 5.5) * 7);
+          drawPa1Drone(ctx, dx, dy, { time: this.time, bleached: rBleached, lightBatch });
+        }
+
+        const isDowned = rs.downed === true || rs.hp <= 0;
+        const title = rs.title ? COSMETIC_TITLE_BY_ID.get(rs.title)?.label : undefined;
+        const peerSpeaking = this.voiceChat.getPeerStatus(rs.id).speaking;
+        const np = this._nameplateOpts;
+        np.sx = sx;
+        np.sy = sy;
+        np.viewW = this.viewW;
+        np.viewH = this.viewH;
+        np.time = this.time;
+        np.name = rs.name;
+        np.level = rs.level;
+        np.hp = rs.hp;
+        np.maxHp = rs.maxHp;
+        np.classAccent = getClassDef(rs.classId).accent;
+        np.isSelf = false;
+        np.isHost = rs.isHost;
+        np.isDowned = isDowned;
+        np.isSpeaking = peerSpeaking;
+        np.guildTag = rs.guildTag;
+        np.tagname = rs.tagname;
+        np.titleLabel = title;
+        np.nameplateFx = rs.nameplateFx ?? "classic";
+        np.showHpBar = true;
+        drawHeroOverheadNameplate(ctx, np);
+        slot.rp = undefined;
+        return;
+      }
+    }
   }
 
   private _render() {
@@ -8308,28 +10191,29 @@ export class PixTelOpenWorldGame {
     // 1. Viewport-culled 16-bit Tilemap Ground
     this.tileRenderer.drawVisibleGround(ctx, this.world, this.colorSys, camX, camY, this.viewW, this.viewH, this.time);
 
-    // 1b. Persistent Ground Fields (Acid Pool, Moss Pool, Flame Trail, Bleach Zone, Null Frost, Chroma Bloom, Prism Fortress, Gravity Well, Chroma Sanctuary!)
-    for (const h of this.hazards) {
+    // 1b. Persistent Ground Fields
+    for (let i = 0; i < this.hazards.length; i++) {
+      const h = this.hazards[i]!;
+      const hk = h.kind;
       if (
-        h.kind !== "acid_pool" &&
-        h.kind !== "moss_pool" &&
-        h.kind !== "flame_trail" &&
-        h.kind !== "bleach_zone" &&
-        h.kind !== "null_frost" &&
-        h.kind !== "chroma_bloom" &&
-        h.kind !== "prism_fortress" &&
-        h.kind !== "gravity_well" &&
-        h.kind !== "chroma_sanctuary"
+        hk !== "acid_pool" &&
+        hk !== "moss_pool" &&
+        hk !== "flame_trail" &&
+        hk !== "bleach_zone" &&
+        hk !== "null_frost" &&
+        hk !== "chroma_bloom" &&
+        hk !== "prism_fortress" &&
+        hk !== "gravity_well" &&
+        hk !== "chroma_sanctuary"
       ) {
         continue;
       }
       const sx = Math.round(h.x - camX);
       const sy = Math.round(h.y - camY);
-      if (sx < -110 || sy < -110 || sx > this.viewW + 110 || sy > this.viewH + 110) continue;
+      const pad = Math.max(24, Math.ceil(h.radius) + 10);
+      if (sx < -pad || sy < -pad || sx > this.viewW + pad || sy > this.viewH + pad) continue;
 
-      if (h.kind === "prism_fortress") {
-        // Pháo Đài Cầu Vồng: glowing octagonal prism dome + planted prism blade at center
-        ctx.save();
+      if (hk === "prism_fortress") {
         ctx.fillStyle = "rgba(94, 242, 255, 0.14)";
         ctx.beginPath();
         ctx.ellipse(sx, sy, h.radius, h.radius * 0.62, 0, 0, Math.PI * 2);
@@ -8337,22 +10221,18 @@ export class PixTelOpenWorldGame {
         ctx.lineWidth = 2;
         ctx.strokeStyle = ((Math.floor(this.time * 8) & 1) === 0) ? "#5ef2ff" : "#ffe066";
         ctx.stroke();
-        // Planted prism blade at fortress center
         ctx.fillStyle = "#5ef2ff";
         ctx.fillRect(sx - 2, sy - 16, 4, 14);
         ctx.fillStyle = "#ffe066";
         ctx.fillRect(sx - 5, sy - 10, 10, 2);
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(sx - 1, sy - 15, 2, 11);
-        ctx.restore();
         continue;
       }
 
-      if (h.kind === "gravity_well") {
-        // Tinh Trận Trọng Lực: shrinking violet-cyan gravity pull ring
+      if (hk === "gravity_well") {
         const prog = Math.min(1, h.age / Math.max(0.05, h.delay));
         const ringR = Math.max(8, h.radius * (1 - prog * 0.45));
-        ctx.save();
         ctx.fillStyle = "rgba(178, 102, 255, 0.22)";
         ctx.beginPath();
         ctx.ellipse(sx, sy, h.radius, h.radius * 0.62, 0, 0, Math.PI * 2);
@@ -8364,14 +10244,11 @@ export class PixTelOpenWorldGame {
         ctx.stroke();
         ctx.fillStyle = "#5ef2ff";
         ctx.fillRect(sx - 2, sy - 2, 4, 4);
-        ctx.restore();
         continue;
       }
 
-      if (h.kind === "chroma_sanctuary") {
-        // Nhật Thực Thất Sắc — Vùng Phục Hồi Màu Sắc (+15% Elemental DMG for allies inside)
-        ctx.save();
-        const hue = (Math.floor(this.time * 90) % 360);
+      if (hk === "chroma_sanctuary") {
+        const hue = Math.floor(this.time * 90) % 360;
         ctx.fillStyle = `hsla(${hue}, 92%, 64%, 0.14)`;
         ctx.beginPath();
         ctx.ellipse(sx, sy, h.radius, h.radius * 0.62, 0, 0, Math.PI * 2);
@@ -8379,30 +10256,29 @@ export class PixTelOpenWorldGame {
         ctx.lineWidth = 1.5;
         ctx.strokeStyle = `hsla(${(hue + 120) % 360}, 95%, 68%, 0.78)`;
         ctx.stroke();
-        ctx.restore();
         continue;
       }
 
       const r = Math.round(h.radius * 0.65);
       ctx.fillStyle =
-        h.kind === "acid_pool" || h.kind === "moss_pool"
+        hk === "acid_pool" || hk === "moss_pool"
           ? "rgba(46, 204, 102, 0.35)"
-          : h.kind === "flame_trail"
+          : hk === "flame_trail"
             ? "rgba(255, 110, 34, 0.38)"
-            : h.kind === "null_frost"
+            : hk === "null_frost"
               ? "rgba(110, 175, 255, 0.34)"
-              : h.kind === "chroma_bloom"
+              : hk === "chroma_bloom"
                 ? "rgba(255, 102, 196, 0.30)"
                 : "rgba(220, 228, 242, 0.36)";
       ctx.fillRect(sx - r, sy - Math.round(r * 0.55), r * 2, Math.round(r * 1.1));
       ctx.fillStyle =
-        h.kind === "acid_pool" || h.kind === "moss_pool"
+        hk === "acid_pool" || hk === "moss_pool"
           ? "#66ff88"
-          : h.kind === "flame_trail"
+          : hk === "flame_trail"
             ? "#ffee55"
-            : h.kind === "null_frost"
+            : hk === "null_frost"
               ? "#b266ff"
-              : h.kind === "chroma_bloom"
+              : hk === "chroma_bloom"
                 ? "#44ee88"
                 : "#ffffff";
       const bub = Math.floor(this.time * 6 + h.uid) % 5;
@@ -8410,8 +10286,10 @@ export class PixTelOpenWorldGame {
       ctx.fillRect(sx + r - bub * 4 - 2, sy + 2, 2, 2);
     }
 
-    // 1c. 3-Color Readable Ground Telegraphs (Red Standard = Block/Dodge, Purple/White = Unblockable, Gold = Stagger Check)
-    for (const h of this.hazards) {
+    // 1c. 3-Color Readable Ground Telegraphs
+    let telegraphMutatedAlpha = false;
+    for (let i = 0; i < this.hazards.length; i++) {
+      const h = this.hazards[i]!;
       if (h.owner !== "enemy" || h.delay <= 0 || h.triggered) continue;
       const sx = Math.round(h.x - camX);
       const sy = Math.round(h.y - camY);
@@ -8429,11 +10307,11 @@ export class PixTelOpenWorldGame {
           ? "unblockable"
           : "standard");
       const col = TELEGRAPH_COLORS[tKind];
-      ctx.save();
       if (h.kind === "boss_cross" || h.kind === "boss_rot_cross") {
         const baseA = h.kind === "boss_rot_cross" ? Math.PI / 4 : 0;
         const len = Math.min(100, h.radius);
-        for (const a of [baseA, baseA + Math.PI / 2]) {
+        for (let ai = 0; ai < 2; ai++) {
+          const a = ai === 0 ? baseA : baseA + Math.PI / 2;
           ctx.save();
           ctx.translate(sx, sy);
           ctx.rotate(a);
@@ -8465,6 +10343,7 @@ export class PixTelOpenWorldGame {
       } else if (h.kind === "boss_cone") {
         const a = h.angle ?? 0;
         const half = 0.85;
+        ctx.globalAlpha = 1;
         ctx.fillStyle = col.fill;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
@@ -8486,8 +10365,9 @@ export class PixTelOpenWorldGame {
         ctx.arc(sx, sy, h.radius, a - half, a + half);
         ctx.closePath();
         ctx.stroke();
+        telegraphMutatedAlpha = true;
       } else {
-        // Circle telegraph with smooth growing fill progress!
+        ctx.globalAlpha = 1;
         ctx.fillStyle = col.fill;
         ctx.beginPath();
         ctx.arc(sx, sy, h.radius, 0, Math.PI * 2);
@@ -8505,47 +10385,55 @@ export class PixTelOpenWorldGame {
         ctx.stroke();
         if (tKind === "unblockable") {
           ctx.strokeStyle = "#ffffff";
-          ctx.setLineDash([4, 3]);
+          setLineDashSafe(ctx, [4, 3]);
           ctx.beginPath();
           ctx.arc(sx, sy, Math.max(4, h.radius - 3), 0, Math.PI * 2);
           ctx.stroke();
-          ctx.setLineDash([]);
+          setLineDashSafe(ctx, []);
         }
+        telegraphMutatedAlpha = true;
       }
-      ctx.restore();
     }
+    if (telegraphMutatedAlpha) ctx.globalAlpha = 1;
 
-    // 2. Back pixelfx Layer (teleporter pads, spawn portals, ground waves) + Running Ribbon Trails
+    // 2. Back pixelfx Layer + Running Ribbon Trails
     this.vfx.drawLayer(ctx, camX, camY, "back");
     this.trailSys.drawWorldTrails(ctx, camX, camY, this.viewW, this.viewH, this.time);
 
-    // 3. Active Waypoint pad glow (looping pixelfx atlas!)
+    // 3. Active Waypoint pad glow (color batched + flushed with Ground Loot!)
     const padAtlas = this.vfx.getAtlas("waypoint-pad");
-    for (const wp of WAYPOINTS) {
-      if (this.world.mapId) continue;
-      if (!this.colorSys.unlockedWaypoints.has(wp.id)) continue;
-      const sx = wp.tx * TILE_SIZE + 8 - camX;
-      const sy = wp.ty * TILE_SIZE + 12 - camY;
-      if (sx < -32 || sy < -32 || sx > this.viewW + 32 || sy > this.viewH + 32) continue;
-      this.vfx.drawAtlasInstance(ctx, padAtlas, sx, sy, this.time, 0, false, 0.85, 0.9);
-    }
-    if (this.world.mapId) {
-      for (const waypoint of EXPANSION_MAPS[this.world.mapId].waypoints) {
-        if (!this.unlockedMapWaypointsByMap.get(this.world.mapId)?.has(waypoint.id)) continue;
-        const sx = waypoint.tx * TILE_SIZE + 8 - camX;
-        const sy = waypoint.ty * TILE_SIZE + 12 - camY;
+    if (!this.world.mapId) {
+      for (let i = 0; i < WAYPOINTS.length; i++) {
+        const wp = WAYPOINTS[i]!;
+        if (!this.colorSys.unlockedWaypoints.has(wp.id)) continue;
+        const sx = wp.tx * TILE_SIZE + 8 - camX;
+        const sy = wp.ty * TILE_SIZE + 12 - camY;
         if (sx < -32 || sy < -32 || sx > this.viewW + 32 || sy > this.viewH + 32) continue;
-        this.vfx.drawAtlasInstance(ctx, padAtlas, sx, sy, this.time, 0, false, 0.85, 0.9);
+        this.vfx.drawAtlasColorOnly(ctx, padAtlas, sx, sy, this.time, 0, false, 0.85, 0.9);
+      }
+    } else {
+      const unlockedSet = this.unlockedMapWaypointsByMap.get(this.world.mapId);
+      if (unlockedSet && unlockedSet.size > 0) {
+        const expWps = EXPANSION_MAPS[this.world.mapId].waypoints;
+        for (let i = 0; i < expWps.length; i++) {
+          const waypoint = expWps[i]!;
+          if (!unlockedSet.has(waypoint.id)) continue;
+          const sx = waypoint.tx * TILE_SIZE + 8 - camX;
+          const sy = waypoint.ty * TILE_SIZE + 12 - camY;
+          if (sx < -32 || sy < -32 || sx > this.viewW + 32 || sy > this.viewH + 32) continue;
+          this.vfx.drawAtlasColorOnly(ctx, padAtlas, sx, sy, this.time, 0, false, 0.85, 0.9);
+        }
       }
     }
 
-    // 4. Ground Loot + Bounce Shadow + pixelfx Rarity Loot Beams!
+    // 4. Ground Loot + Bounce Shadow + pixelfx Rarity Loot Beams (batched light flush!)
     const coinAtlas = this.vfx.getAtlas("coin-spin");
     const shardAtlas = this.vfx.getAtlas("crystal-shard");
-    for (const l of this.spawner.groundLoot) {
+    for (let i = 0; i < this.spawner.groundLoot.length; i++) {
+      const l = this.spawner.groundLoot[i]!;
       const sx = Math.round(l.x - camX);
       const sy = Math.round(l.y - camY);
-      if (sx < -32 || sy < -32 || sx > this.viewW + 32 || sy > this.viewH + 32) continue;
+      if (sx < -32 || sy < -32 || sx > this.viewW + 32 || sy > this.viewH + 48) continue;
       const bounceY = Math.round(l.z);
       const bob = l.z <= 0.5 ? Math.round(Math.sin(this.time * 5 + l.bobPhase) * 2) : 0;
       const vy = sy - bounceY + bob;
@@ -8556,14 +10444,14 @@ export class PixTelOpenWorldGame {
       if (l.kind === "gold") {
         const goldAmt = l.gold ?? 0;
         if (goldAmt >= 120) {
-          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx - 4, vy + 1, this.time + l.bobPhase + 0.3, 0, false, 0.9, 1);
-          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx + 4, vy + 1, this.time + l.bobPhase + 0.7, 0, false, 0.9, 1);
-          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx, vy - 2, this.time + l.bobPhase, 0, false, 1.15, 1);
+          this.vfx.drawAtlasColorOnly(ctx, coinAtlas, sx - 4, vy + 1, this.time + l.bobPhase + 0.3, 0, false, 0.9, 1);
+          this.vfx.drawAtlasColorOnly(ctx, coinAtlas, sx + 4, vy + 1, this.time + l.bobPhase + 0.7, 0, false, 0.9, 1);
+          this.vfx.drawAtlasColorOnly(ctx, coinAtlas, sx, vy - 2, this.time + l.bobPhase, 0, false, 1.15, 1);
         } else if (goldAmt >= 50) {
-          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx - 3, vy + 1, this.time + l.bobPhase + 0.4, 0, false, 0.85, 1);
-          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx + 2, vy - 1, this.time + l.bobPhase, 0, false, 1.05, 1);
+          this.vfx.drawAtlasColorOnly(ctx, coinAtlas, sx - 3, vy + 1, this.time + l.bobPhase + 0.4, 0, false, 0.85, 1);
+          this.vfx.drawAtlasColorOnly(ctx, coinAtlas, sx + 2, vy - 1, this.time + l.bobPhase, 0, false, 1.05, 1);
         } else {
-          this.vfx.drawAtlasInstance(ctx, coinAtlas, sx, vy, this.time + l.bobPhase);
+          this.vfx.drawAtlasColorOnly(ctx, coinAtlas, sx, vy, this.time + l.bobPhase);
         }
       } else if (l.item) {
         const def = ITEMS[l.item.defId];
@@ -8571,9 +10459,8 @@ export class PixTelOpenWorldGame {
           l.rarity === "rare" || l.rarity === "epic" || l.rarity === "legendary";
         if (def && (def.category === "equipment" || isHighRarity)) {
           const beam = this.vfx.getAtlas(RARITY_INFO[l.rarity].beamPreset);
-          this.vfx.drawAtlasInstance(ctx, beam, sx, sy - 6, this.time + l.bobPhase, 0, false, 1, 0.95);
+          this.vfx.drawAtlasColorOnly(ctx, beam, sx, sy - 6, this.time + l.bobPhase, 0, false, 1, 0.95);
 
-          // Crisp 16x16 pixel drop pedestal + 12x12 codixel item icon
           ctx.fillStyle = "#0b0914";
           ctx.fillRect(sx - 8, vy - 8, 16, 16);
           ctx.fillStyle = RARITY_INFO[l.rarity].color;
@@ -8582,9 +10469,8 @@ export class PixTelOpenWorldGame {
           ctx.fillRect(sx - 6, vy - 6, 12, 12);
           drawItemIcon(ctx, def, 12, sx - 6, vy - 6);
 
-          // Hidden Relic exclusive rainbow ground pulse + legendary aura!
           if (def.isHidden) {
-            const pulseCol = CHROMA_RAINBOW[Math.floor(this.time * 8) % CHROMA_RAINBOW.length];
+            const pulseCol = CHROMA_RAINBOW[Math.floor(this.time * 8) % CHROMA_RAINBOW.length]!;
             ctx.fillStyle = pulseCol;
             ctx.fillRect(sx - 9, vy - 9, 18, 1);
             ctx.fillRect(sx - 9, vy + 8, 18, 1);
@@ -8592,11 +10478,10 @@ export class PixTelOpenWorldGame {
             ctx.fillRect(sx + 8, vy - 9, 1, 18);
           }
 
-          // High-rarity pixelfx orbiting aura + glints (Rare / Epic / Legendary / Hidden)
           if (isHighRarity || def.isHidden) {
             const auraAtlas = this.vfx.getAtlas(`item-aura-${def.isHidden ? "legendary" : l.rarity}`);
             const auraScale = def.isHidden || l.rarity === "legendary" ? 1.0 : l.rarity === "epic" ? 0.88 : 0.8;
-            this.vfx.drawAtlasInstance(
+            this.vfx.drawAtlasColorOnly(
               ctx,
               auraAtlas,
               sx,
@@ -8609,10 +10494,11 @@ export class PixTelOpenWorldGame {
             );
           }
         } else {
-          this.vfx.drawAtlasInstance(ctx, shardAtlas, sx, vy, this.time + l.bobPhase);
+          this.vfx.drawAtlasColorOnly(ctx, shardAtlas, sx, vy, this.time + l.bobPhase);
         }
       }
     }
+    this.vfx.flushBatchedLights(ctx);
 
     // 4.5 Boss Arena Territory Seal Perimeter
     if (this.activeBossLock) {
@@ -8620,7 +10506,6 @@ export class PixTelOpenWorldGame {
       const bcx = Math.round(lock.cx - camX);
       const bcy = Math.round(lock.cy - camY);
       const r = lock.radius;
-      ctx.save();
       ctx.strokeStyle = "rgba(255, 51, 85, 0.35)";
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -8628,37 +10513,50 @@ export class PixTelOpenWorldGame {
       ctx.stroke();
       ctx.strokeStyle = (Math.floor(this.time * 8) & 1) === 0 ? "#ff3355" : "#ff8822";
       ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 4]);
+      setLineDashSafe(ctx, [4, 4]);
       ctx.lineDashOffset = -this.time * 24;
       ctx.beginPath();
       ctx.arc(bcx, bcy, r, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
+      setLineDashSafe(ctx, []);
+      ctx.lineDashOffset = 0;
+
+      const phaseAng = this.time * 0.45;
       for (let i = 0; i < 16; i++) {
-        const a = (Math.PI * 2 * i) / 16 + this.time * 0.45;
+        const a = (Math.PI * 2 * i) / 16 + phaseAng;
         const px = Math.round(bcx + Math.cos(a) * r);
         const py = Math.round(bcy + Math.sin(a) * r);
         if (px < -10 || py < -10 || px > this.viewW + 10 || py > this.viewH + 10) continue;
         ctx.fillStyle = "#140814";
         ctx.fillRect(px - 2, py - 3, 4, 5);
-        ctx.fillStyle = i % 2 === 0 ? "#ff3355" : "#ffbb44";
+        ctx.fillStyle = (i & 1) === 0 ? "#ff3355" : "#ffbb44";
         ctx.fillRect(px - 1, py - 2, 2, 3);
       }
     }
 
-    // 5. Y-Sorted World Drawables
-    const drawList = this._drawList;
-    drawList.length = 0;
+    // 5. Y-Sorted World Drawables (Zero closure/object allocation via DrawQueueSlot pool!)
+    this._drawSlotCount = 0;
+    const activeSlots = this._activeDrawSlots;
+    activeSlots.length = 0;
     const worldMouse =
       !this.mobileMode && this.activeModal === null
         ? this.screenToWorld(this.mouseScreenX, this.mouseScreenY)
         : null;
 
-    const drawTownPlaque = (sx: number, ly: number, label: string, accentCol: string) => {
-      drawPa1Plaque(ctx, sx, ly, label, accentCol);
-    };
+    const portals = MAP_CATALOG[this.currentMapId].portals;
+    const pStats = this._portalStatsScratch;
+    pStats.atk = this.player.atk;
+    pStats.mag = this.player.mag ?? 0;
+    pStats.def = this.player.def;
+    pStats.maxHp = this.player.maxHp;
+    const pOpts = this._portalAccessOptsScratch;
+    pOpts.playerLevel = this.player.level;
+    pOpts.gold = this.inv.gold;
+    pOpts.unlockedPortalIds = this.unlockedPortalIds;
+    pOpts.defeatedBossIds = this.defeatedBossIds;
 
-    for (const portal of MAP_CATALOG[this.currentMapId].portals) {
+    for (let i = 0; i < portals.length; i++) {
+      const portal = portals[i]!;
       const sx = Math.round(portal.x - camX);
       const sy = Math.round(portal.y - camY);
       if (sx < -40 || sy < -42 || sx > this.viewW + 40 || sy > this.viewH + 36) continue;
@@ -8666,20 +10564,8 @@ export class PixTelOpenWorldGame {
       const rule = getPortalUnlockRule(portal.id);
       const isDungeonGate = portal.id === "town_to_dungeon";
       const isSealed = Boolean(rule && !rule.alwaysCheckRequirements && !this.unlockedPortalIds.has(portal.id));
-      const access = evaluatePortalAccess({
-        portalId: portal.id,
-        playerLevel: this.player.level,
-        gold: this.inv.gold,
-        stats: {
-          atk: this.player.atk,
-          mag: this.player.mag,
-          def: this.player.def,
-          maxHp: this.player.maxHp,
-        },
-        unlockedPortalIds: this.unlockedPortalIds,
-        defeatedBossIds: this.defeatedBossIds,
-        getItemCount: (id) => this.inv.countItem(id),
-      });
+      pOpts.portalId = portal.id;
+      const access = evaluatePortalAccess(pOpts);
       const locked = !canEnterMap(portal.toMapId, this.player.level) || !access.allowed;
       const tierColor = isDungeonGate
         ? "#c084fc"
@@ -8690,255 +10576,227 @@ export class PixTelOpenWorldGame {
         this.nearestInteractable?.kind === "portal" &&
         this.nearestInteractable.portal.id === portal.id;
       const focusMode = this._getInteractFocusMode(portal.x, portal.y, isNearest, 20, worldMouse);
-      drawList.push({
-        y: portal.y - 12,
-        draw: () => {
-          drawPa1Portal(ctx, {
-            x: sx,
-            y: sy,
-            toMapId: portal.toMapId,
-            locked,
-            tierColor,
-            time: this.time,
-            focusMode,
-          });
-          if (isSealed) {
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(sx - 4, sy - 11, 8, 5);
-            ctx.fillStyle = "#ff4466";
-            ctx.fillRect(sx - 3, sy - 9, 6, 2);
-            ctx.fillStyle = "#ffe066";
-            ctx.fillRect(sx - 1, sy - 10, 2, 4);
-          }
-        },
-      });
+
+      const pSlot = this._allocDrawSlot(portal.y - 12, "portal");
+      pSlot.sx = sx;
+      pSlot.sy = sy;
+      pSlot.portal = portal;
+      pSlot.locked = locked;
+      pSlot.tierColor = tierColor;
+      pSlot.isSealed = isSealed;
+      pSlot.focusMode = focusMode;
+
       if (focusMode !== "none") {
-        drawList.push({
-          y: portal.y + 28,
-          draw: () => {
-            drawPa1PortalPlaque(
-              ctx,
-              sx,
-              sy,
-              portal.toMapId,
-              locked,
-              destMeta.minLevel,
-              tierColor
-            );
-          },
-        });
+        const plaqueSlot = this._allocDrawSlot(portal.y + 28, "portal_plaque");
+        plaqueSlot.sx = sx;
+        plaqueSlot.sy = sy;
+        plaqueSlot.portal = portal;
+        plaqueSlot.locked = locked;
+        plaqueSlot.minLevel = destMeta.minLevel;
+        plaqueSlot.tierColor = tierColor;
       }
     }
 
     // Town Buildings
-    for (const b of this.world.buildings) {
+    for (let i = 0; i < this.world.buildings.length; i++) {
+      const b = this.world.buildings[i]!;
       const sx = Math.round(b.x - camX);
       const sy = Math.round(b.y - camY);
       if (sx < -72 || sy < -72 || sx > this.viewW + 72 || sy > this.viewH + 72) continue;
-      drawList.push({
-        y: b.y,
-        draw: () => {
-          const img = sprites.buildings[b.kind];
-          if (b.kind === "classAltar") {
-            const focusMode = this._getInteractFocusMode(
-              b.x,
-              b.y,
-              this.nearestInteractable?.kind === "altar",
-              22,
-              worldMouse
-            );
-            drawPa1ClassAltar(ctx, {
-              x: sx,
-              y: sy + 5,
-              focusMode,
-              time: this.time,
-            });
-            drawTownPlaque(sx, Math.round(sy - 44), "CLASS ALTAR [F]", "#5ef2ff");
-          } else {
-            ctx.fillStyle = "rgba(8, 10, 20, 0.3)";
-            ctx.fillRect(sx - 27, sy - 1, 54, 7);
-            ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 6));
-          }
-        },
-      });
-    }
-
-    // Personal Storage Chest right beside Spawn (PA1 sculpted dais + trunk)
-    {
-      const cx = STORAGE_CHEST_POS.tx * TILE_SIZE + 8;
-      const cy = STORAGE_CHEST_POS.ty * TILE_SIZE + 10;
-      const sx = Math.round(cx - camX);
-      const sy = Math.round(cy - camY);
-      if (!this.world.mapId && sx > -44 && sy > -56 && sx < this.viewW + 44 && sy < this.viewH + 44) {
+      if (b.kind === "classAltar") {
         const focusMode = this._getInteractFocusMode(
-          cx,
-          cy,
-          this.nearestInteractable?.kind === "stash_chest",
-          18,
+          b.x,
+          b.y,
+          this.nearestInteractable?.kind === "altar",
+          22,
           worldMouse
         );
-        drawList.push({
-          y: cy,
-          draw: () => {
-            const needsStarterStash =
-              !this.inv.getValidEquippedWeapon(this.player.classId) && this.inv.stash.length > 0;
-            drawPa1StashChest(ctx, {
-              x: sx,
-              y: sy + 2,
-              needsStarterStash,
-              modalOpen: this.activeModal === "stash",
-              time: this.time,
-              focusMode,
-            });
-            const label = needsStarterStash ? "STARTER STASH [F]" : "STASH CHEST [F]";
-            drawTownPlaque(sx, Math.round(sy - 32), label, needsStarterStash ? "#ffe066" : "#5ef2ff");
-            if (needsStarterStash) {
-              const by = Math.round(sy - 44 + Math.sin(this.time * 7) * 2);
-              ctx.fillStyle = "#080710";
-              ctx.fillRect(sx - 5, by - 1, 10, 10);
-              ctx.fillStyle = (Math.floor(this.time * 6) & 1) === 0 ? "#ffe066" : "#ffffff";
-              ctx.fillRect(sx - 4, by, 8, 8);
-              ctx.fillStyle = "#080710";
-              rasterText("!", "mini", (gx: number, gy: number) => ctx.fillRect(sx - 2 + gx, by + 1 + gy, 1, 1));
-            }
-          },
-        });
+        const slot = this._allocDrawSlot(b.y, "class_altar");
+        slot.sx = sx;
+        slot.sy = sy;
+        slot.focusMode = focusMode;
+      } else {
+        const slot = this._allocDrawSlot(b.y, "building");
+        slot.sx = sx;
+        slot.sy = sy;
+        slot.img = sprites.buildings[b.kind];
       }
     }
 
-    // Seasonal Gacha Altar (PA1 octagonal starlight dais + hovering chest)
-    {
-      const gx = GACHA_ALTAR_POS.tx * TILE_SIZE + 8;
-      const gy = GACHA_ALTAR_POS.ty * TILE_SIZE + 10;
-      const sx = Math.round(gx - camX);
-      const sy = Math.round(gy - camY);
-      if (!this.world.mapId && sx > -48 && sy > -56 && sx < this.viewW + 48 && sy < this.viewH + 48) {
-        const focusMode = this._getInteractFocusMode(
-          gx,
-          gy,
-          this.nearestInteractable?.kind === "gacha_altar",
-          20,
-          worldMouse
-        );
-        drawList.push({
-          y: gy,
-          draw: () => {
-            drawPa1GachaAltar(ctx, {
-              x: sx,
-              y: sy + 2,
-              modalOpen: this.activeModal === "gacha",
-              time: this.time,
-              focusMode,
-            });
-            drawTownPlaque(sx, Math.round(sy - 42), "GACHA ALTAR [F]", "#ff99cc");
-          },
-        });
+    if (!this.world.mapId) {
+      // Personal Storage Chest right beside Spawn
+      {
+        const cx = STORAGE_CHEST_POS.tx * TILE_SIZE + 8;
+        const cy = STORAGE_CHEST_POS.ty * TILE_SIZE + 10;
+        const sx = Math.round(cx - camX);
+        const sy = Math.round(cy - camY);
+        if (sx > -44 && sy > -56 && sx < this.viewW + 44 && sy < this.viewH + 44) {
+          const slot = this._allocDrawSlot(cy, "stash_chest");
+          slot.sx = sx;
+          slot.sy = sy;
+          slot.focusMode = this._getInteractFocusMode(
+            cx,
+            cy,
+            this.nearestInteractable?.kind === "stash_chest",
+            18,
+            worldMouse
+          );
+        }
+      }
+
+      // Seasonal Gacha Altar
+      {
+        const gx = GACHA_ALTAR_POS.tx * TILE_SIZE + 8;
+        const gy = GACHA_ALTAR_POS.ty * TILE_SIZE + 10;
+        const sx = Math.round(gx - camX);
+        const sy = Math.round(gy - camY);
+        if (sx > -48 && sy > -56 && sx < this.viewW + 48 && sy < this.viewH + 48) {
+          const slot = this._allocDrawSlot(gy, "gacha_altar");
+          slot.sx = sx;
+          slot.sy = sy;
+          slot.focusMode = this._getInteractFocusMode(
+            gx,
+            gy,
+            this.nearestInteractable?.kind === "gacha_altar",
+            20,
+            worldMouse
+          );
+        }
+      }
+
+      // Town Notice Board
+      {
+        const nx = TOWN_NOTICE_BOARD_POS.tx * TILE_SIZE + 8;
+        const ny = TOWN_NOTICE_BOARD_POS.ty * TILE_SIZE + 10;
+        const sx = Math.round(nx - camX);
+        const sy = Math.round(ny - camY);
+        if (sx > -44 && sy > -52 && sx < this.viewW + 44 && sy < this.viewH + 44) {
+          const slot = this._allocDrawSlot(ny, "notice_board");
+          slot.sx = sx;
+          slot.sy = sy;
+          slot.focusMode = this._getInteractFocusMode(
+            nx,
+            ny,
+            this.nearestInteractable?.kind === "notice_board",
+            18,
+            worldMouse
+          );
+        }
       }
     }
 
-    // Town Notice Board (PA1 roofed bulletin board opening Quest Journal [J])
-    {
-      const nx = TOWN_NOTICE_BOARD_POS.tx * TILE_SIZE + 8;
-      const ny = TOWN_NOTICE_BOARD_POS.ty * TILE_SIZE + 10;
-      const sx = Math.round(nx - camX);
-      const sy = Math.round(ny - camY);
-      if (!this.world.mapId && sx > -44 && sy > -52 && sx < this.viewW + 44 && sy < this.viewH + 44) {
-        const focusMode = this._getInteractFocusMode(
-          nx,
-          ny,
-          this.nearestInteractable?.kind === "notice_board",
-          18,
-          worldMouse
-        );
-        drawList.push({
-          y: ny,
-          draw: () => {
-            drawPa1NoticeBoard(ctx, {
-              x: sx,
-              y: sy + 2,
-              read: this.noticeBoardRead,
-              focusMode,
-              time: this.time,
-            });
-            if (focusMode !== "none" || !this.noticeBoardRead) {
-              drawTownPlaque(
-                sx,
-                Math.round(this.noticeBoardRead ? sy - 31 : sy - 43),
-                "NOTICE BOARD [F]",
-                "#ffe066"
-              );
-            }
-          },
-        });
-      }
-    }
-
-    // Viewport-culled Props (Codixel multi-variant trees, rocks & ruins pillars)
+    // Viewport-culled Props
     const visProps = this.world.getVisibleProps(camX, camY, this.viewW, this.viewH);
-    for (const pr of visProps) {
+    for (let i = 0; i < visProps.length; i++) {
+      const pr = visProps[i]!;
       const sx = Math.round(pr.x - camX);
       const sy = Math.round(pr.y - camY);
       const restored = this.colorSys.isWorldPosRestored(pr.x, pr.y);
       const tset = restored ? sprites.tilesRestored[pr.biome] : sprites.tilesBleached[pr.biome];
       const variant = pr.id & 1;
-      const img =
+      const slot = this._allocDrawSlot(pr.y, "prop");
+      slot.sx = sx;
+      slot.sy = sy;
+      slot.shW = pr.kind === "tree" ? 24 : pr.kind === "rock" ? 18 : 14;
+      slot.img =
         pr.kind === "tree"
           ? tset.trees[variant]
           : pr.kind === "rock"
             ? tset.rocks[variant]
             : tset.pillars[variant];
-      drawList.push({
-        y: pr.y,
-        draw: () => {
-          const shW = pr.kind === "tree" ? 24 : pr.kind === "rock" ? 18 : 14;
-          ctx.fillStyle = "rgba(8, 10, 20, 0.32)";
-          ctx.fillRect(Math.round(sx - shW / 2), sy - 2, shW, 4);
-          ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height + 4));
-        },
-      });
     }
 
-    // Chroma Waypoints (PA1 9-theme healing & respawn obelisks)
-    for (const wp of WAYPOINTS) {
-      if (this.world.mapId) continue;
-      const wx = wp.tx * TILE_SIZE + 8;
-      const wy = wp.ty * TILE_SIZE + 10;
-      const sx = Math.round(wx - camX);
-      const sy = Math.round(wy - camY);
-      if (sx < -36 || sy < -52 || sx > this.viewW + 36 || sy > this.viewH + 52) continue;
-      const unlocked = this.colorSys.unlockedWaypoints.has(wp.id);
-      const focusMode = this._getInteractFocusMode(
-        wx,
-        wy,
-        this.nearestInteractable?.kind === "waypoint" && this.nearestInteractable.wp.id === wp.id,
-        18,
-        worldMouse
-      );
-      drawList.push({
-        y: wy,
-        draw: () => {
-          drawPa1Waypoint(ctx, {
-            x: sx,
-            y: sy + 2,
-            theme: wp.biome,
-            unlocked,
-            isRespawnPoint: this.player.respawnWaypointId === wp.id,
-            time: this.time,
-            focusMode,
-          });
-        },
-      });
-    }
-    if (this.world.mapId) {
+    // Chroma Waypoints, Ancient Lore Tablets, Trial Shrines
+    if (!this.world.mapId) {
+      for (let i = 0; i < WAYPOINTS.length; i++) {
+        const wp = WAYPOINTS[i]!;
+        const wx = wp.tx * TILE_SIZE + 8;
+        const wy = wp.ty * TILE_SIZE + 10;
+        const sx = Math.round(wx - camX);
+        const sy = Math.round(wy - camY);
+        if (sx < -36 || sy < -52 || sx > this.viewW + 36 || sy > this.viewH + 52) continue;
+        const slot = this._allocDrawSlot(wy, "waypoint");
+        slot.sx = sx;
+        slot.sy = sy;
+        slot.theme = wp.biome;
+        slot.unlocked = this.colorSys.unlockedWaypoints.has(wp.id);
+        slot.isRespawnPoint = this.player.respawnWaypointId === wp.id;
+        slot.focusMode = this._getInteractFocusMode(
+          wx,
+          wy,
+          this.nearestInteractable?.kind === "waypoint" && this.nearestInteractable.wp.id === wp.id,
+          18,
+          worldMouse
+        );
+      }
+
+      for (let i = 0; i < LORE_TABLETS.length; i++) {
+        const lore = LORE_TABLETS[i]!;
+        const wx = lore.tx * TILE_SIZE + 8;
+        const wy = lore.ty * TILE_SIZE + 10;
+        const sx = Math.round(wx - camX);
+        const sy = Math.round(wy - camY);
+        if (sx < -28 || sy < -40 || sx > this.viewW + 28 || sy > this.viewH + 34) continue;
+        const slot = this._allocDrawSlot(wy, "lore");
+        slot.sx = sx;
+        slot.sy = sy;
+        slot.isRead = this.discoveredLore.has(lore.id);
+        slot.focusMode = this._getInteractFocusMode(
+          wx,
+          wy,
+          this.nearestInteractable?.kind === "lore" && this.nearestInteractable.lore.id === lore.id,
+          16,
+          worldMouse
+        );
+      }
+
+      const postgameUnlocked = this.getPostgameUnlocked();
+      for (let i = 0; i < TRIAL_SHRINES.length; i++) {
+        const trial = TRIAL_SHRINES[i]!;
+        if (trial.id === "trial_eraser_echo" && !postgameUnlocked) continue;
+        const wx = trial.tx * TILE_SIZE + 8;
+        const wy = trial.ty * TILE_SIZE + 10;
+        const sx = Math.round(wx - camX);
+        const sy = Math.round(wy - camY);
+        if (sx < -34 || sy < -44 || sx > this.viewW + 34 || sy > this.viewH + 36) continue;
+        const complete = this.completedTrials.has(trial.id);
+        const active = this.activeTrial?.id === trial.id;
+        const pdx = this.player.x - wx;
+        const pdy = this.player.y - wy;
+        const slot = this._allocDrawSlot(wy, "trial");
+        slot.sx = sx;
+        slot.sy = sy;
+        slot.complete = complete;
+        slot.active = active;
+        slot.isEcho = trial.id === "trial_eraser_echo";
+        slot.color = complete ? "#44ee88" : slot.isEcho ? "#c266ff" : "#ffcc55";
+        slot.showPlaque = Math.abs(pdx) < 112 && Math.abs(pdy) < 112 && pdx * pdx + pdy * pdy < 12544;
+        slot.focusMode = this._getInteractFocusMode(
+          wx,
+          wy,
+          this.nearestInteractable?.kind === "trial" && this.nearestInteractable.challengeId === trial.id,
+          18,
+          worldMouse
+        );
+      }
+    } else {
       const activeMapId = this.world.mapId;
-      for (const waypoint of EXPANSION_MAPS[activeMapId].waypoints) {
+      const expWps = EXPANSION_MAPS[activeMapId].waypoints;
+      const unlockedSet = this.unlockedMapWaypointsByMap.get(activeMapId);
+      for (let i = 0; i < expWps.length; i++) {
+        const waypoint = expWps[i]!;
         const wx = waypoint.tx * TILE_SIZE + 8;
         const wy = waypoint.ty * TILE_SIZE + 10;
         const sx = Math.round(wx - camX);
         const sy = Math.round(wy - camY);
         if (sx < -36 || sy < -52 || sx > this.viewW + 36 || sy > this.viewH + 52) continue;
-        const unlocked = this.unlockedMapWaypointsByMap.get(activeMapId)?.has(waypoint.id) ?? false;
-        const focusMode = this._getInteractFocusMode(
+        const slot = this._allocDrawSlot(wy, "waypoint");
+        slot.sx = sx;
+        slot.sy = sy;
+        slot.theme = activeMapId;
+        slot.unlocked = unlockedSet ? unlockedSet.has(waypoint.id) : false;
+        slot.isRespawnPoint = this.player.respawnWaypointId === waypoint.id;
+        slot.focusMode = this._getInteractFocusMode(
           wx,
           wy,
           this.nearestInteractable?.kind === "map_waypoint" &&
@@ -8946,134 +10804,41 @@ export class PixTelOpenWorldGame {
           18,
           worldMouse
         );
-        drawList.push({
-          y: wy,
-          draw: () => {
-            drawPa1Waypoint(ctx, {
-              x: sx,
-              y: sy + 2,
-              theme: activeMapId,
-              unlocked,
-              isRespawnPoint: this.player.respawnWaypointId === waypoint.id,
-              time: this.time,
-              focusMode,
-            });
-          },
-        });
       }
     }
 
-    // Ancient Lore Tablets (PA1 8 Bia Ký Lăng Kính steles — Unread / Hover / Read)
-    for (const lore of LORE_TABLETS) {
-      if (this.world.mapId) continue;
-      const wx = lore.tx * TILE_SIZE + 8;
-      const wy = lore.ty * TILE_SIZE + 10;
-      const sx = Math.round(wx - camX);
-      const sy = Math.round(wy - camY);
-      if (sx < -28 || sy < -40 || sx > this.viewW + 28 || sy > this.viewH + 34) continue;
-      const isRead = this.discoveredLore.has(lore.id);
-      const focusMode = this._getInteractFocusMode(
-        wx,
-        wy,
-        this.nearestInteractable?.kind === "lore" && this.nearestInteractable.lore.id === lore.id,
-        16,
-        worldMouse
-      );
-      drawList.push({
-        y: wy,
-        draw: () => {
-          drawPa1LoreTablet(ctx, {
-            x: sx,
-            y: sy + 2,
-            read: isRead,
-            focusMode,
-            time: this.time,
-          });
-        },
-      });
-    }
-
-    // Trial Shrines (PA1 octagonal martial shrines — Ready / Active / Completed)
-    for (const trial of TRIAL_SHRINES) {
-      if (this.world.mapId) continue;
-      if (trial.id === "trial_eraser_echo" && !this.getPostgameUnlocked()) continue;
-      const wx = trial.tx * TILE_SIZE + 8;
-      const wy = trial.ty * TILE_SIZE + 10;
-      const sx = Math.round(wx - camX);
-      const sy = Math.round(wy - camY);
-      if (sx < -34 || sy < -44 || sx > this.viewW + 34 || sy > this.viewH + 36) continue;
-      const complete = this.completedTrials.has(trial.id);
-      const active = this.activeTrial?.id === trial.id;
-      const color = complete ? "#44ee88" : trial.id === "trial_eraser_echo" ? "#c266ff" : "#ffcc55";
-      const focusMode = this._getInteractFocusMode(
-        wx,
-        wy,
-        this.nearestInteractable?.kind === "trial" && this.nearestInteractable.challengeId === trial.id,
-        18,
-        worldMouse
-      );
-      drawList.push({
-        y: wy,
-        draw: () => {
-          drawPa1TrialShrine(ctx, {
-            x: sx,
-            y: sy + 2,
-            completed: complete,
-            active,
-            isEcho: trial.id === "trial_eraser_echo",
-            focusMode,
-            time: this.time,
-          });
-          if (active) {
-            const radius = Math.max(28, Math.round(78 - (this.activeTrial?.elapsed ?? 0) * 1.35));
-            ctx.fillStyle = "#ffe066";
-            for (let offset = -radius; offset <= radius; offset += 4) {
-              const edge = Math.round(Math.sqrt(radius * radius - offset * offset));
-              ctx.fillRect(sx + offset, sy - edge, 2, 2);
-              ctx.fillRect(sx + offset, sy + edge, 2, 2);
-              ctx.fillRect(sx - edge, sy + offset, 2, 2);
-              ctx.fillRect(sx + edge, sy + offset, 2, 2);
-            }
-          }
-          if (Math.hypot(this.player.x - wx, this.player.y - wy) < 112) {
-            drawTownPlaque(sx, sy - 36, active ? "TRIAL ACTIVE" : "TRIAL [F]", color);
-          }
-        },
-      });
-    }
-
-    // Arena Chroma Totems (PA1 9-element sculpted shrines during World Boss The Eraser)
-    for (const totem of this.spawner.arenaTotems) {
+    // Arena Chroma Totems
+    for (let i = 0; i < this.spawner.arenaTotems.length; i++) {
+      const totem = this.spawner.arenaTotems[i]!;
       const sx = Math.round(totem.x - camX);
       const sy = Math.round(totem.y - camY);
       if (sx < -28 || sy < -40 || sx > this.viewW + 28 || sy > this.viewH + 40) continue;
-      const inStrikeRange = !totem.lit && Math.hypot(this.player.x - totem.x, this.player.y - totem.y) <= 44;
-      const focusMode = totem.lit
+      let inStrikeRange = false;
+      if (!totem.lit) {
+        const tdx = this.player.x - totem.x;
+        const tdy = this.player.y - totem.y;
+        inStrikeRange = Math.abs(tdx) <= 44 && Math.abs(tdy) <= 44 && tdx * tdx + tdy * tdy <= 1936;
+      }
+      const slot = this._allocDrawSlot(totem.y, "totem");
+      slot.sx = sx;
+      slot.sy = sy;
+      slot.totem = totem;
+      slot.focusMode = totem.lit
         ? "none"
         : this._getInteractFocusMode(totem.x, totem.y, inStrikeRange, 16, worldMouse);
-      drawList.push({
-        y: totem.y,
-        draw: () => {
-          drawPa1ArenaTotem(ctx, {
-            x: sx,
-            y: sy + 2,
-            element: totem.element,
-            lit: totem.lit,
-            hitFlash: totem.hitFlash > 0,
-            focusMode,
-            showHitBadge: !totem.lit,
-            time: this.time,
-          });
-        },
-      });
     }
 
-    // Camp & Boss Treasure Chests (PA1 6-rarity tiers, lock/unlocked/opening/opened + hover reticle)
-    for (const ch of this.spawner.chests) {
+    // Camp & Boss Treasure Chests
+    for (let i = 0; i < this.spawner.chests.length; i++) {
+      const ch = this.spawner.chests[i]!;
       const sx = Math.round(ch.x - camX);
       const sy = Math.round(ch.y - camY);
       if (sx < -28 || sy < -30 || sx > this.viewW + 28 || sy > this.viewH + 30) continue;
-      const focusMode =
+      const slot = this._allocDrawSlot(ch.y, "chest");
+      slot.sx = sx;
+      slot.sy = sy;
+      slot.chest = ch;
+      slot.focusMode =
         ch.state === "opened"
           ? "none"
           : this._getInteractFocusMode(
@@ -9083,179 +10848,105 @@ export class PixTelOpenWorldGame {
               16,
               worldMouse
             );
-      drawList.push({
-        y: ch.y,
-        draw: () => {
-          drawPa1CampChest(ctx, {
-            x: sx,
-            y: sy + 1,
-            rarity: ch.rarity,
-            state: ch.state,
-            openedAt: ch.openedAt,
-            time: this.time,
-            focusMode,
-          });
-        },
-      });
     }
 
-    // Resource Nodes (PA1 Ores & Crystals — renders intact, damaged/hovered, and depleted regenerating craters!)
-    for (const res of this.spawner.resources) {
+    // Resource Nodes
+    for (let i = 0; i < this.spawner.resources.length; i++) {
+      const res = this.spawner.resources[i]!;
       const sx = Math.round(res.x - camX);
       const sy = Math.round(res.y - camY);
       if (sx < -30 || sy < -32 || sx > this.viewW + 30 || sy > this.viewH + 30) continue;
-      const nearMine = res.alive && Math.hypot(this.player.x - res.x, this.player.y - res.y) <= 36;
-      const focusMode = res.alive
+      let nearMine = false;
+      if (res.alive) {
+        const rdx = this.player.x - res.x;
+        const rdy = this.player.y - res.y;
+        nearMine = Math.abs(rdx) <= 36 && Math.abs(rdy) <= 36 && rdx * rdx + rdy * rdy <= 1296;
+      }
+      const slot = this._allocDrawSlot(res.y, "mine");
+      slot.sx = sx;
+      slot.sy = sy;
+      slot.res = res;
+      slot.focusMode = res.alive
         ? this._getInteractFocusMode(res.x, res.y, nearMine, 16, worldMouse)
         : "none";
-      drawList.push({
-        y: res.y,
-        draw: () => {
-          drawPa1MineNode(ctx, {
-            x: sx,
-            y: sy + 2,
-            kind: res.def.kind,
-            alive: res.alive,
-            hp: res.hp,
-            maxHp: res.maxHp,
-            hitFlash: res.hitFlash,
-            respawnTimer: res.respawnTimer,
-            respawnSec: res.def.respawnSec,
-            focusMode,
-            time: this.time,
-          });
-        },
-      });
     }
 
-    // Active Map NPCs (Town PA1 2.5D NPCs + 10 Functional Regional Specialists) with overhead Quest/Role Badges
-    for (const npc of getNpcsForMap(this.currentMapId)) {
+    // Active Map NPCs
+    const mapNpcs = getCachedNpcsForMap(this.currentMapId);
+    for (let i = 0; i < mapNpcs.length; i++) {
+      const npc = mapNpcs[i]!;
       const nx = npc.tx * TILE_SIZE + 8;
       const ny = npc.ty * TILE_SIZE + 8;
       const sx = Math.round(nx - camX);
       const sy = Math.round(ny - camY);
       if (sx < -32 || sy < -36 || sx > this.viewW + 32 || sy > this.viewH + 36) continue;
-      const marker = this.quests.getNpcMarker(npc.id);
       const isNearest = this.nearestInteractable?.kind === "npc" && this.nearestInteractable.npc.id === npc.id;
       const focusMode = this._getInteractFocusMode(nx, ny, isNearest, 18, worldMouse);
-      const nearDist = Math.hypot(this.player.x - nx, this.player.y - ny);
-      const facing = nearDist <= 64 || focusMode !== "none" ? (this.player.x < nx ? -1 : 1) : 1;
-      const npcBleached = !this.colorSys.isWorldPosRestored(nx, ny);
-      const isTownPa1Npc =
-        TOWN_NPCS.some((t) => t.id === npc.id) &&
-        (npc.kind === "elder" || npc.kind === "blacksmith" || npc.kind === "merchant");
-      drawList.push({
-        y: ny,
-        draw: () => {
-          let badgeTopY = sy - 33;
-          if (isTownPa1Npc) {
-            drawPa1Npc(ctx, npc.kind as "elder" | "blacksmith" | "merchant", {
-              x: sx,
-              y: sy + 2,
-              facing,
-              drawScale: 1,
-              time: this.time,
-              bleached: npcBleached,
-              focusMode,
-              accentHex: npc.accent,
-            });
-          } else {
-            ctx.fillStyle = "rgba(0,0,0,0.35)";
-            ctx.fillRect(sx - 6, sy - 1, 12, 3);
-            const spriteKey = getNpcSpriteKey(npc.id) as keyof typeof sprites.npcs;
-            const sp = sprites.npcs[spriteKey] ?? sprites.npcs.elder;
-            const bob = Math.floor(this.time * 2) & 1;
-            const img = facing < 0 ? sp.left : sp.right;
-            if (focusMode !== "none") {
-              ctx.fillStyle = focusMode === "active" ? "#ffe066" : npc.accent;
-              ctx.fillRect(sx - 8, sy - sp.h + bob, 3, 1);
-              ctx.fillRect(sx + 5, sy - sp.h + bob, 3, 1);
-              ctx.fillRect(sx - 8, sy + 1, 3, 1);
-              ctx.fillRect(sx + 5, sy + 1, 3, 1);
-            }
-            ctx.drawImage(img, Math.round(sx - sp.w / 2), Math.round(sy - sp.h + 2 + bob));
-            badgeTopY = sy - sp.h - 3 + bob;
-          }
-
-          if (marker) {
-            const by = badgeTopY + Math.round(Math.sin(this.time * 6) * 2);
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(sx - 5, by - 1, 10, 10);
-            ctx.fillStyle = marker === "?" ? "#44ee88" : "#ffe066";
-            ctx.fillRect(sx - 4, by, 8, 8);
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(sx - 4, by, 8, 1);
-            ctx.fillStyle = "#100c18";
-            rasterText(marker, "mini", (gx: number, gy: number) => ctx.fillRect(sx - 2 + gx, by + 1 + gy, 1, 1));
-          } else if (!isTownPa1Npc) {
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(sx - 2, badgeTopY - 1, 4, 4);
-            ctx.fillStyle = npc.accent;
-            ctx.fillRect(sx - 1, badgeTopY, 2, 2);
-          }
-        },
-      });
+      const ndx = this.player.x - nx;
+      const ndy = this.player.y - ny;
+      const near64 = Math.abs(ndx) <= 64 && Math.abs(ndy) <= 64 && ndx * ndx + ndy * ndy <= 4096;
+      const slot = this._allocDrawSlot(ny, "npc");
+      slot.sx = sx;
+      slot.sy = sy;
+      slot.npc = npc;
+      slot.isTownPa1Npc = TOWN_PA1_NPC_IDS.has(npc.id);
+      slot.facing = near64 || focusMode !== "none" ? (this.player.x < nx ? -1 : 1) : 1;
+      slot.bleached = !this.colorSys.isWorldPosRestored(nx, ny);
+      slot.focusMode = focusMode;
+      slot.marker = this.quests.getNpcMarker(npc.id);
     }
 
-    // Compile Turrets (PA1 4-frame animated turret)
-    for (const t of this.turrets) {
+    // Compile Turrets
+    for (let i = 0; i < this.turrets.length; i++) {
+      const t = this.turrets[i]!;
       const sx = Math.round(t.x - camX);
       const sy = Math.round(t.y - camY);
       if (sx < -24 || sy < -24 || sx > this.viewW + 24 || sy > this.viewH + 24) continue;
-      const tBleached = !this.colorSys.isWorldPosRestored(t.x, t.y);
-      drawList.push({
-        y: t.y,
-        draw: () => {
-          const isSuper = (t.superModeTime ?? 0) > 0;
-          if (isSuper) {
-            ctx.save();
-            ctx.fillStyle = "rgba(255, 224, 102, 0.25)";
-            ctx.beginPath();
-            ctx.ellipse(sx, sy + 2, 13, 8, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = ((Math.floor(this.time * 12) & 1) === 0) ? "#ffe066" : "#5ef2ff";
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-            ctx.restore();
-          }
-          drawPa1Turret(ctx, sx, sy + 2, {
-            time: this.time,
-            overclocked: t.overclockTime > 0 || isSuper,
-            hitFlash: t.hitFlash > 0,
-            bleached: tBleached,
-          });
-          ctx.fillStyle = "#100c18";
-          ctx.fillRect(sx - 7, sy - 20, 14, 3);
-          ctx.fillStyle = isSuper ? "#5ef2ff" : t.overclockTime > 0 ? "#ffe066" : "#44ee88";
-          ctx.fillRect(sx - 6, sy - 19, Math.max(1, Math.round((t.hp / t.maxHp) * 12)), 1);
-        },
-      });
+      const slot = this._allocDrawSlot(t.y, "turret");
+      slot.sx = sx;
+      slot.sy = sy;
+      slot.turret = t;
+      slot.bleached = !this.colorSys.isWorldPosRestored(t.x, t.y);
     }
 
-    // Viewport-culled Enemies & Bosses — Batched 1-Pass Ground Shadows, Elite Affix Rings, Boss Stagger Check, Class Marks & >25 Mob Light LOD!
-    const visibleEnemies: Array<{ e: EnemyEntity; sx: number; sy: number }> = [];
-    for (const e of this.spawner.enemies) {
+    // Viewport-culled Enemies & Bosses (reuse scratch list — 0 allocations!)
+    const visibleEnemies = this._visibleEnemiesScratch;
+    visibleEnemies.length = 0;
+    const allEnemies = this.spawner.enemies;
+    for (let i = 0; i < allEnemies.length; i++) {
+      const e = allEnemies[i]!;
       const sx = Math.round(e.x - camX);
       const sy = Math.round(e.y - camY);
-      if (sx < -56 || sy < -56 || sx > this.viewW + 56 || sy > this.viewH + 56) continue;
-      visibleEnemies.push({ e, sx, sy });
+      const pad = e.isBoss ? 56 : 36;
+      if (sx < -pad || sy < -56 || sx > this.viewW + pad || sy > this.viewH + 56) continue;
+      let vis = this._visibleEnemyPool[visibleEnemies.length];
+      if (!vis) {
+        vis = { e, sx, sy };
+        this._visibleEnemyPool.push(vis);
+      } else {
+        vis.e = e;
+        vis.sx = sx;
+        vis.sy = sy;
+      }
+      visibleEnemies.push(vis);
     }
     const visibleEnemyCount = visibleEnemies.length;
 
-    // 4b. Single-Pass Batched Ground Shadow Layer (1 fillStyle for ALL visible mobs -> zero per-mob state thrash!)
+    // 4b. Single-Pass Batched Ground Shadow Layer + Ground Tactical Cues
     if (visibleEnemyCount > 0) {
       ctx.fillStyle = "rgba(0,0,0,0.34)";
-      for (const { e, sx, sy } of visibleEnemies) {
+      for (let i = 0; i < visibleEnemyCount; i++) {
+        const { e, sx, sy } = visibleEnemies[i]!;
         const sw = e.isBoss ? 26 : e.radius >= 12 ? 18 : 12;
         ctx.fillRect(Math.round(sx - sw / 2), sy - 1, sw, 3);
       }
 
-      // Ground-layer tactical cues: Elite Affix Foot Aura Rings, Soul-Link cyan tethers & Boss Stagger Check Golden Ring!
-      for (const { e, sx, sy } of visibleEnemies) {
+      let cueMutatedAlpha = false;
+      for (let i = 0; i < visibleEnemyCount; i++) {
+        const { e, sx, sy } = visibleEnemies[i]!;
         if (e.eliteAffixes && e.eliteAffixes.length > 0) {
-          ctx.save();
           for (let aIdx = 0; aIdx < e.eliteAffixes.length; aIdx++) {
-            const affix = e.eliteAffixes[aIdx];
+            const affix = e.eliteAffixes[aIdx]!;
             const meta = ELITE_AFFIX_META[affix];
             const rx = Math.round(e.radius + 5 + aIdx * 3);
             const ry = Math.round(rx * 0.45);
@@ -9265,16 +10956,20 @@ export class PixTelOpenWorldGame {
             ctx.beginPath();
             ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
             ctx.stroke();
+            cueMutatedAlpha = true;
           }
-          // Soul-Link cyan energy tether lines to nearby allies within 92px
           if (e.eliteAffixes.includes("soul_link")) {
+            ctx.globalAlpha = 1;
             ctx.strokeStyle = "rgba(94, 242, 255, 0.55)";
             ctx.lineWidth = 1;
             let links = 0;
-            for (const other of visibleEnemies) {
+            for (let j = 0; j < visibleEnemyCount; j++) {
               if (links >= 3) break;
+              const other = visibleEnemies[j]!;
               if (other.e.uid === e.uid) continue;
-              if (Math.hypot(other.e.x - e.x, other.e.y - e.y) <= 92) {
+              const sdx = other.e.x - e.x;
+              const sdy = other.e.y - e.y;
+              if (Math.abs(sdx) <= 92 && Math.abs(sdy) <= 92 && sdx * sdx + sdy * sdy <= 8464) {
                 links++;
                 ctx.beginPath();
                 ctx.moveTo(sx, sy - 6);
@@ -9283,15 +10978,13 @@ export class PixTelOpenWorldGame {
               }
             }
           }
-          ctx.restore();
         }
 
-        // Boss Prism Gold Stagger Check Floor Ring (break shield before golden ring fills!)
         if (e.isBoss && (e.staggerChannelTimer ?? 0) > 0 && (e.staggerChannelMax ?? 0) > 0) {
           const pct = Math.min(1, Math.max(0, 1 - (e.staggerChannelTimer ?? 0) / (e.staggerChannelMax ?? 3.5)));
           const ringR = Math.round(e.radius + 26);
           const gold = TELEGRAPH_COLORS.stagger_check;
-          ctx.save();
+          ctx.globalAlpha = 1;
           ctx.fillStyle = gold.fill;
           ctx.beginPath();
           ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
@@ -9307,336 +11000,31 @@ export class PixTelOpenWorldGame {
           ctx.beginPath();
           ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.restore();
+          cueMutatedAlpha = true;
         }
+      }
+      if (cueMutatedAlpha) ctx.globalAlpha = 1;
+
+      for (let i = 0; i < visibleEnemyCount; i++) {
+        const { e, sx, sy } = visibleEnemies[i]!;
+        const slot = this._allocDrawSlot(e.y, "enemy");
+        slot.sx = sx;
+        slot.sy = sy;
+        slot.enemy = e;
+        slot.visibleEnemyCount = visibleEnemyCount;
       }
     }
 
-    for (const { e, sx, sy } of visibleEnemies) {
-      drawList.push({
-        y: e.y,
-        draw: () => {
-          const airborneLift =
-            (e.airborneTime ?? 0) > 0
-              ? Math.round(Math.sin(Math.min(1, (e.airborneTime ?? 0) / 0.8) * Math.PI) * 14)
-              : 0;
-          const drawY = sy - airborneLift;
-          const frame = Math.floor(e.walkTime * 5) & 1;
-          const sp = sprites.getEnemy(e.defId, frame);
-          const atlasSz = getCodixelEnemySize(e.defId);
-          const isMoving =
-            e.dashTime > 0 ||
-            (e.stunTime <= 0 &&
-              e.rootTime <= 0 &&
-              (e.airborneTime ?? 0) <= 0 &&
-              (e.state === "leash" ||
-                (e.state === "patrol" && Math.hypot(e.patrolTargetX - e.x, e.patrolTargetY - e.y) >= 6) ||
-                (e.state === "aggro" && Math.hypot(this.player.x - e.x, this.player.y - e.y) > e.radius + this.player.radius + 3)));
-
-          const animProgress =
-            e.animTime > 0
-              ? Math.min(1, Math.max(0, 1 - e.animTime / Math.max(0.05, e.animDuration)))
-              : 0;
-          const animKind = e.animTime > 0 ? e.animKind : "idle";
-          const isElite = Boolean(e.eliteAffixes && e.eliteAffixes.length > 0);
-          const skipLightPass = shouldSkipMobLightPass(visibleEnemyCount, e.isBoss, isElite);
-          const bleachShieldPct = e.maxBleachShield > 0 ? e.bleachShield / e.maxBleachShield : 0;
-          const staggerCheckPct =
-            e.staggerChannelMax && (e.staggerChannelTimer ?? 0) > 0
-              ? Math.min(1, Math.max(0, 1 - (e.staggerChannelTimer ?? 0) / e.staggerChannelMax))
-              : 0;
-          const drewAtlas = drawCodixelEnemy(ctx, {
-            defId: e.defId,
-            uid: e.uid,
-            x: sx,
-            y: drawY,
-            facingDir: e.facingDir,
-            animKind,
-            animProgress,
-            animAngle: e.animAngle,
-            walkTime: e.walkTime,
-            isMoving,
-            isBoss: e.isBoss,
-            hitFlash: e.hitFlash > 0,
-            guardTime: e.guardTime,
-            dashTime: e.dashTime,
-            dashVx: e.dashVx,
-            dashVy: e.dashVy,
-            spawnAnimTime: e.spawnAnimTime,
-            alertTimer: e.alertTimer,
-            hurtTilt: e.hurtTilt,
-            skipShadow: true,
-            skipLightPass,
-            staggered: (e.staggeredTime ?? 0) > 0 || (e.isBoss && e.stunTime > 0),
-            bleachShieldPct,
-            staggerCheckPct,
-            time: this.time,
-          });
-          if (!drewAtlas) {
-            const img =
-              e.hitFlash > 0
-                ? e.facing < 0
-                  ? sp.whiteLeft
-                  : sp.whiteRight
-                : e.facing < 0
-                  ? sp.left
-                  : sp.right;
-            const cs = Math.cos(e.animAngle);
-            const sn = Math.sin(e.animAngle);
-            const isFloater =
-              e.defId === "cinder_imp" || e.defId === "void_wraith" || e.defId === "boss_the_eraser";
-            let ox = 0;
-            let oy = (isFloater ? Math.round(Math.sin(this.time * 4.5 + e.uid) * 2.5) : 0) - airborneLift;
-            let sX = 1;
-            let sY = 1;
-            if (!isFloater && !isMoving && animKind === "idle") {
-              const b = Math.sin(this.time * 3.5 + e.uid);
-              sX = 1 - b * 0.03;
-              sY = 1 + b * 0.035;
-            }
-            if (animKind === "molten_slam" || animKind === "void_slam") {
-              if (animProgress < 0.32) {
-                const k = animProgress / 0.32;
-                sX = 1 + 0.16 * k;
-                sY = 1 - 0.14 * k;
-              } else if (animProgress < 0.72) {
-                const arc = Math.sin(((animProgress - 0.32) / 0.4) * Math.PI);
-                oy -= Math.round(arc * 14);
-                sX = 0.92;
-                sY = 1.12;
-              } else {
-                const k = 1 - (animProgress - 0.72) / 0.28;
-                sX = 1 + 0.25 * k;
-                sY = 1 - 0.22 * k;
-              }
-            } else if (
-              animKind === "ember_cast" ||
-              animKind === "ember_volley" ||
-              animKind === "void_barrage" ||
-              animKind === "erase_cast"
-            ) {
-              if (animProgress < 0.34) {
-                ox += ((Math.floor(this.time * 45) & 1) ? 1 : -1);
-                sX = 0.94;
-                sY = 1.08;
-              } else {
-                const k = 1 - (animProgress - 0.34) / 0.66;
-                ox += Math.round(cs * 3 * k);
-                oy += Math.round(sn * 2 * k);
-                sX = 1 + 0.1 * k;
-                sY = 0.94;
-              }
-            } else if (animKind === "amber_roll" || animKind === "void_blink") {
-              sX = 1.12;
-              sY = 0.9;
-            }
-            if (e.isBoss && ((e.staggeredTime ?? 0) > 0 || e.stunTime > 0)) {
-              sY *= 0.84;
-              sX *= 1.1;
-              oy += 3;
-            }
-            if (e.hitFlash > 0) {
-              if (e.isBoss) {
-                ox += ((Math.floor(this.time * 68) + e.uid) & 1) ? 1.5 : -1.5;
-              } else {
-                sX *= 1.18;
-                sY *= 0.84;
-                ox += ((Math.floor(this.time * 55) + e.uid) & 1) ? 1 : -1;
-              }
-            }
-
-            if (e.dashTime > 0 && e.hitFlash <= 0) {
-              const baseImg = e.facing < 0 ? sp.left : sp.right;
-              const dLen = Math.hypot(e.dashVx, e.dashVy) || 1;
-              for (let g = 2; g >= 1; g--) {
-                ctx.save();
-                ctx.globalAlpha = g === 1 ? 0.35 : 0.18;
-                ctx.imageSmoothingEnabled = false;
-                ctx.translate(
-                  Math.round(sx + ox - (e.dashVx / dLen) * g * 5),
-                  Math.round(sy + oy - (e.dashVy / dLen) * g * 4)
-                );
-                ctx.scale(sX, sY);
-                ctx.drawImage(baseImg, -sp.w / 2, -sp.h);
-                ctx.restore();
-              }
-            }
-
-            ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            ctx.translate(Math.round(sx + ox), Math.round(sy + oy));
-            ctx.scale(sX, sY);
-            ctx.drawImage(img, -sp.w / 2, -sp.h);
-            ctx.restore();
-          }
-
-          // Cryo-Root vines at enemy feet (image_3 / image_4)
-          if (e.rootTime > 0) {
-            ctx.fillStyle = "#22a855";
-            ctx.fillRect(sx - 6, sy - 3, 12, 2);
-            ctx.fillStyle = "#78ffae";
-            ctx.fillRect(sx - 4, sy - 5, 2, 3);
-            ctx.fillRect(sx + 2, sy - 5, 2, 3);
-          }
-
-          // Elemental status pip above enemy (supports all 9 elements!)
-          const spriteH = drewAtlas && atlasSz ? atlasSz.h : sp.h;
-          const topY = drawY - spriteH;
-          if ((e.counterWindupTime ?? 0) > 0) {
-            ctx.fillStyle = "#240d18";
-            ctx.fillRect(sx - 3, topY - 19, 6, 8);
-            ctx.fillStyle = "#ff6655";
-            ctx.fillRect(sx - 1, topY - 17, 2, 4);
-            ctx.fillRect(sx - 1, topY - 12, 2, 1);
-          }
-          if (e.element) {
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(sx - 3, topY - 11, 6, 5);
-            ctx.fillStyle = ELEMENT_META[normalizeElement(e.element)].color;
-            ctx.fillRect(sx - 2, topY - 10, 4, 3);
-          }
-          if ((e.voidMarkStacks ?? 0) > 0) {
-            const count = Math.min(3, e.voidMarkStacks ?? 0);
-            const startX = sx - (count * 4) / 2;
-            for (let m = 0; m < count; m++) {
-              ctx.fillStyle = "#14081f";
-              ctx.fillRect(Math.round(startX + m * 4) - 1, topY - 17, 4, 4);
-              ctx.fillStyle = m === 2 ? "#ff55aa" : "#d56bff";
-              ctx.fillRect(Math.round(startX + m * 4), topY - 16, 2, 2);
-            }
-          }
-          if ((e.rogueDeathMarkTime ?? 0) > 0) {
-            ctx.fillStyle = ((Math.floor(this.time * 14) & 1) === 0) ? "#ff3366" : "#ff88cc";
-            ctx.fillRect(sx - 3, topY - 22, 2, 2);
-            ctx.fillRect(sx + 1, topY - 22, 2, 2);
-            ctx.fillRect(sx - 1, topY - 20, 2, 2);
-            ctx.fillRect(sx - 3, topY - 18, 2, 2);
-            ctx.fillRect(sx + 1, topY - 18, 2, 2);
-          }
-          if ((e.rangerMarkStacks ?? 0) > 0) {
-            const rCount = Math.min(2, e.rangerMarkStacks ?? 0);
-            const rStartX = sx - (rCount * 5) / 2;
-            for (let r = 0; r < rCount; r++) {
-              ctx.fillStyle = "#0e1d16";
-              ctx.fillRect(Math.round(rStartX + r * 5) - 1, topY - 17, 4, 4);
-              ctx.fillStyle = r === 1 ? "#ffe066" : "#38e89e";
-              ctx.fillRect(Math.round(rStartX + r * 5), topY - 16, 2, 2);
-            }
-          }
-          if ((e.weakenTime ?? 0) > 0) {
-            ctx.fillStyle = "#ffaa33";
-            ctx.fillRect(sx + 6, topY - 12, 2, 4);
-            ctx.fillRect(sx + 5, topY - 9, 4, 1);
-          }
-          if (e.disruptTime > 0) {
-            const dx = Math.round(Math.sin(this.time * 18 + e.uid) * 4);
-            ctx.fillStyle = "#b266ff";
-            ctx.fillRect(sx + dx, topY - 8, 2, 2);
-          }
-          if (e.enrageBuffTime > 0) {
-            ctx.fillStyle = "#ff5533";
-            ctx.fillRect(sx - 6, sy - 2, 2, 2);
-            ctx.fillRect(sx + 4, sy - 2, 2, 2);
-          }
-
-          // Boss Prism Gold Stagger Check overhead countdown bar + "PHÁ GIÁP!" cue
-          if (e.isBoss && staggerCheckPct > 0) {
-            const bw = 32;
-            ctx.fillStyle = "#140c18";
-            ctx.fillRect(sx - 17, topY - 14, bw + 2, 5);
-            ctx.fillStyle = "#ffe066";
-            ctx.fillRect(sx - 16, topY - 13, Math.max(2, Math.round((1 - staggerCheckPct) * bw)), 3);
-          }
-
-          // Stun orbiting yellow stars (image_3 row 1 col 5)
-          if (e.stunTime > 0) {
-            const ox = Math.round(Math.cos(this.time * 10) * 6);
-            ctx.fillStyle = "#ffe066";
-            ctx.fillRect(sx + ox - 1, topY - 13, 3, 2);
-            ctx.fillRect(sx - ox - 1, topY - 11, 2, 2);
-          } else if (e.vulnTime > 0) {
-            // Overhead Vulnerable Sword mark (image_3 row 2 col 2)
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(sx - 2, topY - 16, 4, 7);
-            ctx.fillStyle = "#5ef2ff";
-            ctx.fillRect(sx - 1, topY - 15, 2, 5);
-            ctx.fillStyle = "#ffe066";
-            ctx.fillRect(sx - 2, topY - 14, 4, 1);
-          }
-
-          // Compact pixel HP + Bleach Shield bars (non-bosses) + Level danger tag + Role/Affix pips
-          const hasOverheadBar = !e.isBoss && (e.hp < e.maxHp || e.bleachShield > 0);
-          if (hasOverheadBar) {
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(sx - 8, topY - 4, 16, 3);
-            ctx.fillStyle = "#ff3355";
-            ctx.fillRect(sx - 7, topY - 3, Math.max(1, Math.round((e.hp / e.maxHp) * 14)), 1);
-            if (e.bleachShield > 0 && e.maxBleachShield > 0) {
-              ctx.fillStyle = "#100c18";
-              ctx.fillRect(sx - 8, topY - 7, 16, 2);
-              ctx.fillStyle = "#b8d0eb";
-              ctx.fillRect(
-                sx - 7,
-                topY - 7,
-                Math.max(1, Math.round((e.bleachShield / e.maxBleachShield) * 14)),
-                1
-              );
-            }
-          }
-          const lvDiff = e.level - this.player.level;
-          const rolePrefix = !e.isBoss && e.mobRole === "support" ? "+" : "";
-          const lvTag = `${rolePrefix}LV.${e.level}`;
-          const lw = textWidth(lvTag, "mini");
-          let highestY = topY;
-          if (hasOverheadBar) {
-            highestY = e.bleachShield > 0 && e.maxBleachShield > 0 ? topY - 7 : topY - 4;
-          }
-          if (e.element) highestY = Math.min(highestY, topY - 11);
-          if (e.stunTime > 0) highestY = Math.min(highestY, topY - 13);
-          else if (e.vulnTime > 0) highestY = Math.min(highestY, topY - 16);
-          if (e.isBoss && staggerCheckPct > 0) highestY = Math.min(highestY, topY - 16);
-          if ((e.counterWindupTime ?? 0) > 0) highestY = Math.min(highestY, topY - 19);
-          const barOff = topY - highestY + 8;
-          const lx = Math.max(2, Math.min(this.viewW - lw - 2, Math.round(sx - lw / 2)));
-          const ly = Math.max(4, Math.min(this.viewH - 9, Math.round(topY - barOff)));
-          ctx.fillStyle = "rgba(10, 8, 18, 0.78)";
-          ctx.fillRect(lx - 1, ly - 3, lw + 2, 9);
-          ctx.fillStyle =
-            !e.isBoss && e.mobRole === "support"
-              ? "#78ffae"
-              : lvDiff >= 5
-                ? "#ff4466"
-                : lvDiff >= 2
-                  ? "#ffaa33"
-                  : "#b8f2a6";
-          rasterText(lvTag, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
-
-          // Boss & Elite Weak Point Visual Indicator (flank target for Ranger/Precision shots!)
-          if (e.weakPointActive && e.weakPointAngle !== undefined) {
-            const wpR = Math.max(9, Math.round(e.radius + 4));
-            const wx = Math.round(sx + Math.cos(e.weakPointAngle) * wpR);
-            const wy = Math.round(sy - 5 + Math.sin(e.weakPointAngle) * wpR);
-            const blinkWp = (Math.floor(this.time * 12) & 1) === 0;
-            ctx.fillStyle = "#140814";
-            ctx.fillRect(wx - 3, wy - 3, 6, 6);
-            ctx.fillStyle = blinkWp ? "#ff55aa" : "#ffe066";
-            ctx.fillRect(wx - 2, wy - 2, 4, 4);
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(wx - 1, wy - 1, 2, 2);
-          }
-        },
-      });
-    }
-
-    // Player Hero (Layered Paper-Doll + Clone + Drone + Orbiting Grimoire + Exhausted Smoke)
+    // Player Hero
     {
       const p = this.player;
-      const sx = Math.round(p.x - camX);
-      const sy = Math.round(p.y - camY);
-      const heroBleached = !this.colorSys.isWorldPosRestored(p.x, p.y);
-      const isMovingNow =
+      const pSlot = this._allocDrawSlot(p.y, "player");
+      pSlot.sx = Math.round(p.x - camX);
+      pSlot.sy = Math.round(p.y - camY);
+      pSlot.bleached = !this.colorSys.isWorldPosRestored(p.x, p.y);
+      pSlot.moving =
         !p.downed &&
-        (Math.hypot(this.touchMoveX, this.touchMoveY) > 0.08 ||
+        (this.touchMoveX * this.touchMoveX + this.touchMoveY * this.touchMoveY > 0.0064 ||
           this.keys.has("KeyW") ||
           this.keys.has("KeyS") ||
           this.keys.has("KeyA") ||
@@ -9645,606 +11033,48 @@ export class PixTelOpenWorldGame {
           this.keys.has("ArrowDown") ||
           this.keys.has("ArrowLeft") ||
           this.keys.has("ArrowRight"));
-      const heroAnim = this._resolveHeroAnimState(p, isMovingNow);
-      const activeAttackKind: HeroAttackKind =
-        p.stormTime > 0 && p.attackAnimTime <= 0 ? "storm" : p.attackAnimKind;
-      const activeAttackProgress =
-        p.stormTime > 0 && p.attackAnimTime <= 0
-          ? (this.time * 2.2) % 1
-          : Math.min(
-              1,
-              Math.max(0, 1 - p.attackAnimTime / Math.max(0.05, p.attackAnimDuration))
-            );
-      const activeAimAngle = p.attackAnimTime > 0 ? p.attackAnimAngle : p.aimAngle;
-      const heroDashAngle = p.dashing > 0 ? Math.atan2(p.dashVy, p.dashVx) : undefined;
-      const reqCharge = this.getRequiredChargeSec();
-      const chargePct = p.charging ? Math.min(1, p.chargeTime / reqCharge) : 0;
-      const inJustWindow =
-        p.charging && p.chargeTime >= reqCharge + 0.12 && p.chargeTime <= reqCharge + 0.34;
-      const activeComboStep: 1 | 2 | 3 = p.activeComboStep ?? 1;
-      const activeSkillRecast = Boolean(p.skillRecastAnim);
-      const activeStrafeDir: -1 | 0 | 1 = p.strafeDir ?? 0;
-      const activeTurnFlash = (p.turnFlashTime ?? 0) > 0;
-      const activeHunt = (p.chromaticHuntTime ?? 0) > 0;
-      const activeElement = p.attackAnimElement ?? null;
-
-      drawList.push({
-        y: p.y,
-        draw: () => {
-          const frame =
-            heroAnim === "dash"
-              ? Math.min(3, Math.max(0, Math.floor((1 - Math.min(1, p.dashing / 0.16)) * 4)))
-              : Math.floor(p.walkTime) % 4;
-
-          if (this.dashEchoes.length > 0 && !p.downed) {
-            const echoColA =
-              p.classId === "chroma_mage"
-                ? "#c866ff"
-                : p.classId === "bit_rogue"
-                  ? "#ff3b7f"
-                  : p.classId === "chroma_ranger"
-                    ? "#38e89e"
-                    : p.classId === "pixel_tinker"
-                      ? "#ffc233"
-                      : "#ffd24a";
-            const echoColB =
-              p.classId === "chroma_mage"
-                ? "#ff77e9"
-                : p.classId === "bit_rogue"
-                  ? "#b855ff"
-                  : p.classId === "chroma_ranger"
-                    ? "#ffe066"
-                    : p.classId === "pixel_tinker"
-                      ? "#44ee88"
-                      : "#ff8a3d";
-            ctx.save();
-            for (let ei = 0; ei < this.dashEchoes.length; ei++) {
-              const ec = this.dashEchoes[ei]!;
-              const esx = Math.round(ec.x - camX);
-              const esy = Math.round(ec.y - camY);
-              if (Math.hypot(esx - sx, esy - sy) < 3) continue;
-              ctx.globalAlpha = Math.min(0.46, Math.max(0.08, (ec.life / ec.maxLife) * 0.44));
-              drawPaperDollHero(ctx, {
-                classId: p.classId,
-                gender: p.gender ?? this.pendingGender,
-                equipment: this.inv.equipment,
-                x: esx,
-                y: esy,
-                scale: 1,
-                walkFrame: ec.walkFrame,
-                facing: ec.facing,
-                facingDir: ec.facingDir,
-                animState: "dash",
-                silhouette: true,
-                silhouetteColor: ei % 2 === 0 ? echoColA : echoColB,
-                time: this.time,
-              });
-            }
-            ctx.restore();
-          }
-
-          // Bit Rogue [E] Bóng Điểm Ảnh (Recast E2 Shadow Anchor silhouette + tether!)
-          if (
-            p.skillRecastKind === "rogue_shadow_return" &&
-            (p.skillRecastTimer ?? 0) > 0 &&
-            p.skillRecastAnchorX !== undefined &&
-            p.skillRecastAnchorY !== undefined
-          ) {
-            const ax = Math.round(p.skillRecastAnchorX - camX);
-            const ay = Math.round(p.skillRecastAnchorY - camY);
-            ctx.save();
-            ctx.strokeStyle = "rgba(213, 107, 255, 0.55)";
-            ctx.lineWidth = 1;
-            ctx.setLineDash([3, 3]);
-            ctx.beginPath();
-            ctx.moveTo(sx, sy - 10);
-            ctx.lineTo(ax, ay - 10);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.globalAlpha = 0.62;
-            ctx.fillStyle = "#d56bff";
-            ctx.fillRect(ax - 7, ay - 1, 14, 2);
-            drawPaperDollHero(ctx, {
-              classId: p.classId,
-              gender: p.gender ?? this.pendingGender,
-              equipment: this.inv.equipment,
-              x: ax,
-              y: ay,
-              scale: 1,
-              walkFrame: 0,
-              facing: p.facing,
-              facingDir: p.facingDir,
-              animState: "idle",
-              silhouette: true,
-              silhouetteColor: "#d56bff",
-              time: this.time,
-            });
-            ctx.restore();
-          }
-
-          if (p.cloneTime > 0) {
-            const attackingNow = p.attackAnimTime > 0;
-            // Bit Rogue [Q] Vũ Điệu Phân Thân: 2 Shadow Clones flanking left & right in sync!
-            const cloneOffsets = attackingNow
-              ? [
-                  {
-                    ox: Math.round(Math.cos(activeAimAngle + 0.55) * 22),
-                    oy: Math.round(Math.sin(activeAimAngle + 0.55) * 16),
-                    col: "#2ef2ff",
-                  },
-                  {
-                    ox: Math.round(Math.cos(activeAimAngle - 0.55) * 22),
-                    oy: Math.round(Math.sin(activeAimAngle - 0.55) * 16),
-                    col: "#ff2e63",
-                  },
-                ]
-              : [
-                  { ox: -16, oy: -2 + Math.round(Math.sin(this.time * 10) * 2), col: "#2ef2ff" },
-                  { ox: 16, oy: -2 - Math.round(Math.sin(this.time * 10) * 2), col: "#ff2e63" },
-                ];
-
-            ctx.save();
-            for (const co of cloneOffsets) {
-              const cx = sx + co.ox;
-              const cy = sy + co.oy;
-              const cloneFacing = attackingNow ? (co.ox >= 0 ? -1 : 1) : p.facing;
-              ctx.strokeStyle = attackingNow ? co.col : "rgba(46, 242, 255, 0.48)";
-              ctx.lineWidth = attackingNow ? 1.4 : 1;
-              ctx.beginPath();
-              ctx.moveTo(sx, sy - 11);
-              ctx.lineTo(cx, cy - 11);
-              ctx.stroke();
-
-              ctx.globalAlpha = 0.72;
-              ctx.fillStyle = co.col;
-              ctx.fillRect(cx - 6, cy - 1, 12, 2);
-              drawPaperDollHero(ctx, {
-                classId: p.classId,
-                gender: p.gender ?? this.pendingGender,
-                equipment: this.inv.equipment,
-                x: cx,
-                y: cy,
-                scale: 1,
-                walkFrame: frame,
-                facing: cloneFacing,
-                facingDir: p.facingDir,
-                animState: heroAnim,
-                attackKind: attackingNow ? "dual_cross_slash" : activeAttackKind,
-                attackProgress: activeAttackProgress,
-                comboStep: activeComboStep,
-                aimAngle: activeAimAngle,
-                dashAngle: heroDashAngle,
-                shieldGuard: p.shieldTime > 0,
-                aegisActive: true,
-                bleached: heroBleached,
-                time: this.time,
-              });
-            }
-
-            // Orbiting +40% ASPD / +20% CRIT neon sparks around Real Rogue
-            ctx.globalAlpha = 0.9;
-            for (let k = 0; k < 2; k++) {
-              const oa = this.time * 9 + k * Math.PI;
-              const ox = sx + Math.round(Math.cos(oa) * 10);
-              const oy = sy - 8 + Math.round(Math.sin(oa) * 4);
-              ctx.fillStyle = k === 0 ? "#2ef2ff" : "#ff2e63";
-              ctx.fillRect(ox - 1, oy - 1, 2, 2);
-            }
-            ctx.restore();
-          }
-
-          const wpnInst = this.inv.getValidEquippedWeapon(p.classId);
-          const wpnDef = wpnInst ? ITEMS[wpnInst.defId] : undefined;
-          const wpnLv = wpnInst?.enhanceLevel ?? 0;
-          if (wpnLv >= 5 || wpnDef?.rarity === "epic" || wpnDef?.rarity === "legendary") {
-            ctx.fillStyle = heroBleached
-              ? "#adb4c2"
-              : wpnDef?.rarity === "legendary" || wpnLv >= 8
-                ? "#ff9922"
-                : wpnDef?.rarity === "epic"
-                  ? "#c266ff"
-                  : "#ffe066";
-            ctx.fillRect(sx - 6, sy, 12, 1);
-            ctx.fillRect(sx - 4, sy + 1, 8, 1);
-          }
-
-          ctx.fillStyle = "rgba(0,0,0,0.4)";
-          ctx.fillRect(sx - 5, sy - 1, 10, 3);
-          const personalAura = this.getSelectedAuraColor();
-          if (personalAura) {
-            ctx.fillStyle = personalAura;
-            ctx.fillRect(sx - 8, sy + 1, 16, 1);
-            ctx.fillRect(sx - 6, sy + 2, 12, 1);
-          }
-          if (activeHunt) {
-            const huntPulse = (Math.floor(this.time * 14) & 1) === 0;
-            ctx.fillStyle = huntPulse ? "#38e89e" : "#ffe066";
-            ctx.fillRect(sx - 11, sy, 22, 1);
-            ctx.fillRect(sx - 8, sy + 2, 16, 1);
-            ctx.fillStyle = "#5ef2ff";
-            ctx.fillRect(sx - 12, sy - 2, 2, 2);
-            ctx.fillRect(sx + 10, sy - 2, 2, 2);
-          } else if ((p.quickstepBuffTime ?? 0) > 0) {
-            ctx.fillStyle = "#ffe066";
-            ctx.fillRect(sx - 7, sy + 1, 14, 1);
-          }
-
-          const blink = p.invuln > 0 && ((Math.floor(this.time * 24) & 1) === 1);
-          if (!blink) {
-            // Compute live 5-Class signature cues wired to real v4.5.0 passive states (Shield Quang Năng, Mage Hỏa->Băng->Lôi, Rogue Ambush/Void, Tinker Overclock/Super Tether, Ranger Weakpoint Wind)
-            const prismStacks =
-              p.classId === "prism_knight"
-                ? p.shieldTime > 0
-                  ? 5
-                  : Math.min(5, Math.max(p.knightPrismStacks ?? 0, Math.floor((p.overdrive / 100) * 5)))
-                : undefined;
-            const MAGE_CYCLE = ["fire", "ice", "volt"] as const;
-            const mageNextElement =
-              p.classId === "chroma_mage"
-                ? MAGE_CYCLE[(p.elementIdx ?? 0) % MAGE_CYCLE.length]
-                : undefined;
-            const rogueCritEmpowered =
-              p.classId === "bit_rogue" &&
-              ((p.rogueAmbushTimer ?? 0) > 0 ||
-                (p.stealthTime ?? 0) > 0 ||
-                p.cloneTime > 0 ||
-                p.chromaCounterTimer > 0 ||
-                p.comboStep === 2 ||
-                p.atkBuffCrit > 0);
-            const roguePostDashGlitch =
-              p.classId === "bit_rogue" &&
-              p.dashing <= 0 &&
-              (p.dashComboPreserveTimer > 0.36 || (p.rogueAmbushTimer ?? 0) > 1.0);
-            let tinkerTurretTether: { dx: number; dy: number; overclocked?: boolean } | null = null;
-            if (p.classId === "pixel_tinker" && this.turrets.length > 0) {
-              let bestD = 128;
-              for (const t of this.turrets) {
-                const td = Math.hypot(t.x - p.x, t.y - p.y);
-                if (td <= bestD) {
-                  bestD = td;
-                  tinkerTurretTether = {
-                    dx: Math.round(t.x - p.x),
-                    dy: Math.round(t.y - p.y),
-                    overclocked: t.overclockTime > 0 || (t.superModeTime ?? 0) > 0,
-                  };
-                }
-              }
-            }
-            const rangerPrecisionStacks =
-              p.classId === "chroma_ranger"
-                ? Math.max(p.precisionCombo ?? 0, (p.rangerPassiveAspdStacks ?? 0) * 2)
-                : 0;
-            const rangerWindEmpowered =
-              p.classId === "chroma_ranger" &&
-              ((p.chromaticHuntTime ?? 0) > 0 ||
-                (p.quickstepBuffTime ?? 0) > 0 ||
-                !!p.rangerTwinShotReady ||
-                (p.rangerPassiveAspdStacks ?? 0) >= 3 ||
-                rangerPrecisionStacks >= 4);
-
-            ctx.save();
-            if ((p.untargetableTime ?? 0) > 0) {
-              ctx.globalAlpha = 0.35;
-            } else if ((p.stealthTime ?? 0) > 0) {
-              ctx.globalAlpha = 0.45;
-            }
-            drawPaperDollHero(ctx, {
-              classId: p.classId,
-              gender: p.gender ?? this.pendingGender,
-              equipment: this.inv.equipment,
-              x: sx,
-              y: sy,
-              scale: 1,
-              walkFrame: frame,
-              facing: p.facing,
-              facingDir: p.facingDir,
-              animState: heroAnim,
-              attackKind: activeAttackKind,
-              attackProgress: activeAttackProgress,
-              comboStep: activeComboStep,
-              skillRecast: activeSkillRecast,
-              sprinting: p.sprinting,
-              strafeDir: activeStrafeDir,
-              turnFlash: activeTurnFlash,
-              huntActive: activeHunt,
-              attackElement: activeElement,
-              aimAngle: activeAimAngle,
-              dashAngle: heroDashAngle,
-              shieldGuard: p.shieldTime > 0 || (p.shieldWallTime ?? 0) > 0,
-              hitFlash: p.hitFlash > 0,
-              bleached: heroBleached,
-              time: this.time,
-              chargePct,
-              aegisActive:
-                p.aegisTime > 0 ||
-                p.shieldTime > 0 ||
-                (p.shieldWallTime ?? 0) > 0 ||
-                (p.fortressDefBuffTime ?? 0) > 0 ||
-                (p.shieldHp ?? 0) > 0,
-              buffActive: p.atkBuffTime > 0 || activeHunt,
-              setAuraColor: p.activeSetAuraColor,
-              prismStacks,
-              mageNextElement,
-              rogueCritEmpowered,
-              roguePostDashGlitch,
-              tinkerTurretTether,
-              rangerPrecisionStacks,
-              rangerWindEmpowered,
-            });
-            ctx.restore();
-          }
-
-          // Prism Knight Passive: orbiting Quang Năng prism pips (1..5) + directional Shield Wall barrier!
-          if (p.classId === "prism_knight" && (p.knightPrismStacks ?? 0) > 0) {
-            const stacks = Math.min(5, p.knightPrismStacks ?? 0);
-            for (let s = 0; s < stacks; s++) {
-              const ang = this.time * 3.8 + (s * Math.PI * 2) / stacks;
-              const px = sx + Math.round(Math.cos(ang) * 12);
-              const py = sy - 9 + Math.round(Math.sin(ang) * 5);
-              ctx.fillStyle = stacks >= 5 ? "#ffe066" : "#5ef2ff";
-              ctx.fillRect(px - 1, py - 1, 3, 3);
-            }
-          }
-          if ((p.shieldWallTime ?? 0) > 0 && p.shieldWallAngle !== undefined) {
-            ctx.save();
-            ctx.strokeStyle = "#5ef2ff";
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(sx, sy - 8, 17, p.shieldWallAngle - 1.15, p.shieldWallAngle + 1.15);
-            ctx.stroke();
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.arc(sx, sy - 8, 18, p.shieldWallAngle - 1.05, p.shieldWallAngle + 1.05);
-            ctx.stroke();
-            ctx.restore();
-          }
-          const showLocalOverhead =
-            this.coop.isConnected ||
-            this.remotePlayers.size > 0 ||
-            this.publicPlayers.size > 0 ||
-            this.profile.showOwnOverheadName ||
-            this.profile.nameplateFx !== "classic" ||
-            Boolean(this.profile.tagname);
-          if (showLocalOverhead) {
-            const localDisplayName =
-              (this.coop.isConnected ? this.coop.playerName : p.name) || DEFAULT_HERO_NAME;
-            drawHeroOverheadNameplate(ctx, {
-              sx,
-              sy,
-              viewW: this.viewW,
-              viewH: this.viewH,
-              time: this.time,
-              name: localDisplayName,
-              level: p.level,
-              hp: p.hp,
-              maxHp: p.maxHp,
-              classAccent: getClassDef(p.classId).accent,
-              isSelf: true,
-              isHost: this.coop.isConnected && this.coop.isHost,
-              isDowned: p.downed,
-              isSpeaking: this.voiceChat.joined && this.voiceChat.speaking,
-              guildTag: this.currentGuildTag ?? undefined,
-              tagname: this.profile.tagname || undefined,
-              titleLabel: this.getSelectedTitleLabel(),
-              nameplateFx: this.profile.nameplateFx,
-              showHpBar: this.coop.isConnected || this.remotePlayers.size > 0 || p.downed,
-            });
-          } else if (p.downed) {
-            const downedTag = "GỤC";
-            const dw = textWidth(downedTag, "mini");
-            const lx = Math.max(2, Math.min(this.viewW - dw - 2, Math.round(sx - dw / 2)));
-            const ly = Math.max(5, Math.min(this.viewH - 9, sy - 33));
-            ctx.fillStyle = "rgba(18, 6, 14, 0.86)";
-            ctx.fillRect(lx - 2, ly - 4, dw + 4, 12);
-            ctx.fillStyle = "#ff5268";
-            rasterText(downedTag, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
-          }
-
-          // Exhausted grey smoke puffs around chest (image_3 row 1 col 3)
-          if (p.exhausted) {
-            const ox = Math.round(Math.sin(this.time * 9) * 4);
-            ctx.fillStyle = "rgba(190, 198, 214, 0.78)";
-            ctx.fillRect(sx - 4 + ox, sy - 9, 5, 4);
-            ctx.fillRect(sx - ox, sy - 12, 4, 3);
-          }
-
-          // Orbiting Grimoire / Satellite Tome (image_8)
-          if (p.hasOrbitGrimoire) {
-            const gx = sx + Math.round(Math.cos(this.time * 3.4) * 13);
-            const gy = sy - 11 + Math.round(Math.sin(this.time * 3.4) * 5);
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(gx - 3, gy - 3, 6, 5);
-            ctx.fillStyle = "#a855ff";
-            ctx.fillRect(gx - 2, gy - 2, 4, 3);
-            ctx.fillStyle = "#ffee66";
-            ctx.fillRect(gx, gy - 2, 2, 2);
-          }
-
-          // Charge indicator bar underneath hero (flashes bright white-gold during Just-Charge window!)
-          if (p.charging && p.chargeTime > 0.1) {
-            if (p.classId === "prism_knight") {
-              // Paladin Golden Overhead Holy Crown & rising sword sparks (distinct from Tinker railgun!)
-              const crownY = sy - 27 - Math.round(chargePct * 5);
-              ctx.fillStyle = inJustWindow ? "#ffffff" : "#ffe066";
-              ctx.fillRect(sx - 5, crownY, 10, 1);
-              ctx.fillRect(sx - 1, crownY - 3, 2, 7);
-              const spOff = Math.round(Math.sin(this.time * 18) * 5);
-              ctx.fillStyle = "#fff4a8";
-              ctx.fillRect(sx - 6 + spOff, crownY + 2, 2, 2);
-              ctx.fillRect(sx + 5 - spOff, crownY - 1, 2, 2);
-            }
-            ctx.fillStyle = "#100c18";
-            ctx.fillRect(sx - 8, sy + 3, 16, 3);
-            ctx.fillStyle = inJustWindow
-              ? "#ffffff"
-              : chargePct >= 1
-                ? "#ffe066"
-                : p.classId === "prism_knight"
-                  ? "#ffd24a"
-                  : "#4be8ff";
-            ctx.fillRect(sx - 7, sy + 4, Math.round(chargePct * 14), 1);
-          }
-
-          if (p.droneTime > 0) {
-            const dx = sx + Math.round(Math.cos(this.time * 5.5) * 16);
-            const dy = sy - 14 + Math.round(Math.sin(this.time * 5.5) * 7);
-            drawPa1Drone(ctx, dx, dy, { time: this.time, bleached: heroBleached });
-          }
-        },
-      });
     }
 
-    // Remote Co-op Party Heroes (2-4 Players, Y-sorted with full 5-slot Paper-Doll + Summons + Nameplate!)
-    for (const rp of this._iterVisibleOtherPlayers()) {
-      const rs = rp.snap;
-      if (!this._isSameWorldInstance(rs.mapId)) continue;
-      if (rs.turrets && rs.turrets.length > 0) {
-        for (const rt of rs.turrets) {
-          const tsx = Math.round(rt.x - camX);
-          const tsy = Math.round(rt.y - camY);
-          if (tsx < -24 || tsy < -24 || tsx > this.viewW + 24 || tsy > this.viewH + 24) continue;
-          const rtBleached = !this.colorSys.isWorldPosRestored(rt.x, rt.y);
-          drawList.push({
-            y: rt.y,
-            draw: () => {
-              drawPa1Turret(ctx, tsx, tsy + 2, {
-                time: this.time,
-                overclocked: false,
-                hitFlash: false,
-                bleached: rtBleached,
-              });
-            },
-          });
+    // Remote Co-op / Public Party Heroes
+    if (this.remotePlayers.size > 0 || this.publicPlayers.size > 0) {
+      const others = this._iterVisibleOtherPlayers();
+      for (let i = 0; i < others.length; i++) {
+        const rp = others[i]!;
+        const rs = rp.snap;
+        if (!this._isSameWorldInstance(rs.mapId)) continue;
+        if (rs.turrets && rs.turrets.length > 0) {
+          for (let ti = 0; ti < rs.turrets.length; ti++) {
+            const rt = rs.turrets[ti]!;
+            const tsx = Math.round(rt.x - camX);
+            const tsy = Math.round(rt.y - camY);
+            if (tsx < -24 || tsy < -24 || tsx > this.viewW + 24 || tsy > this.viewH + 24) continue;
+            const rtSlot = this._allocDrawSlot(rt.y, "remote_turret");
+            rtSlot.sx = tsx;
+            rtSlot.sy = tsy;
+            rtSlot.bleached = !this.colorSys.isWorldPosRestored(rt.x, rt.y);
+          }
         }
+        const sx = Math.round(rp.renderX - camX);
+        const sy = Math.round(rp.renderY - camY);
+        if (sx < -36 || sy < -44 || sx > this.viewW + 36 || sy > this.viewH + 44) continue;
+        const rSlot = this._allocDrawSlot(rp.renderY, "remote_player");
+        rSlot.sx = sx;
+        rSlot.sy = sy;
+        rSlot.rp = rp;
+        rSlot.bleached = !this.colorSys.isWorldPosRestored(rp.renderX, rp.renderY);
       }
-      const sx = Math.round(rp.renderX - camX);
-      const sy = Math.round(rp.renderY - camY);
-      if (sx < -36 || sy < -44 || sx > this.viewW + 36 || sy > this.viewH + 44) continue;
-      const rBleached = !this.colorSys.isWorldPosRestored(rp.renderX, rp.renderY);
-
-      drawList.push({
-        y: rp.renderY,
-        draw: () => {
-          const frame = Math.floor(rs.walkTime) % 4;
-          if (rs.cloneActive) {
-            const attackingNow = rs.attackProgress > 0 && rs.animState === "attack";
-            const cloneOffX = attackingNow
-              ? Math.round(Math.cos(rs.aimAngle) * 22)
-              : -rs.facing * 15;
-            const cloneOffY = attackingNow
-              ? Math.round(Math.sin(rs.aimAngle) * 16)
-              : -2 + Math.round(Math.sin(this.time * 10) * 2);
-            const cx = sx + cloneOffX;
-            const cy = sy + cloneOffY;
-            ctx.save();
-            ctx.strokeStyle = "rgba(46, 242, 255, 0.5)";
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(sx, sy - 11);
-            ctx.lineTo(cx, cy - 11);
-            ctx.stroke();
-            ctx.globalAlpha = 0.65;
-            drawPaperDollHero(ctx, {
-              classId: rs.classId,
-              gender: rs.gender ?? "male",
-              equipment: rp.cachedEquip,
-              x: cx,
-              y: cy,
-              scale: 1,
-              walkFrame: frame,
-              facing: attackingNow ? (cloneOffX >= 0 ? -1 : 1) : rs.facing,
-              facingDir: rs.facingDir,
-              animState: rs.animState,
-              attackKind: rs.attackKind,
-              attackProgress: rs.attackProgress,
-              aimAngle: attackingNow ? rs.aimAngle + Math.PI : rs.aimAngle,
-              aegisActive: true,
-              bleached: rBleached,
-              time: this.time,
-            });
-            ctx.restore();
-          }
-
-          ctx.fillStyle = "rgba(0,0,0,0.4)";
-          ctx.fillRect(sx - 5, sy - 1, 10, 3);
-          const auraColor = COSMETIC_AURAS.find((aura) => aura.id === rs.aura)?.color;
-          if (auraColor) {
-            ctx.fillStyle = auraColor;
-            ctx.fillRect(sx - 8, sy + 1, 16, 1);
-            ctx.fillRect(sx - 6, sy + 2, 12, 1);
-          }
-
-          drawPaperDollHero(ctx, {
-            classId: rs.classId,
-            gender: rs.gender ?? "male",
-            equipment: rp.cachedEquip,
-            x: sx,
-            y: sy,
-            scale: 1,
-            walkFrame: frame,
-            facing: rs.facing,
-            facingDir: rs.facingDir,
-            animState: rs.animState,
-            attackKind: rs.attackKind,
-            attackProgress: rs.attackProgress,
-            comboStep: rs.comboStep,
-            skillRecast: rs.skillRecast,
-            sprinting: rs.sprinting,
-            strafeDir: rs.strafeDir,
-            turnFlash: rs.turnFlash,
-            huntActive: rs.huntActive,
-            attackElement: rs.attackElement ?? null,
-            aimAngle: rs.aimAngle,
-            shieldGuard: rs.shieldGuard,
-            bleached: rBleached,
-            time: this.time,
-            chargePct: rs.chargePct,
-            aegisActive: rs.aegisActive,
-            buffActive: rs.buffActive,
-          });
-
-          if (rs.droneActive) {
-            const dx = sx + Math.round(Math.cos(this.time * 5.5) * 16);
-            const dy = sy - 14 + Math.round(Math.sin(this.time * 5.5) * 7);
-            drawPa1Drone(ctx, dx, dy, { time: this.time, bleached: rBleached });
-          }
-
-          // Overhead Co-op / Public Hero Nameplate + HP Bar + Nameplate FX
-          const isDowned = rs.downed === true || rs.hp <= 0;
-          const title = COSMETIC_TITLES.find((entry) => entry.id === rs.title)?.label;
-          const peerSpeaking = this.voiceChat.getPeerStatus(rs.id).speaking;
-          drawHeroOverheadNameplate(ctx, {
-            sx,
-            sy,
-            viewW: this.viewW,
-            viewH: this.viewH,
-            time: this.time,
-            name: rs.name,
-            level: rs.level,
-            hp: rs.hp,
-            maxHp: rs.maxHp,
-            classAccent: getClassDef(rs.classId).accent,
-            isSelf: false,
-            isHost: rs.isHost,
-            isDowned,
-            isSpeaking: peerSpeaking,
-            guildTag: rs.guildTag,
-            tagname: rs.tagname,
-            titleLabel: title,
-            nameplateFx: rs.nameplateFx ?? "classic",
-            showHpBar: true,
-          });
-        },
-      });
     }
 
-    drawList.sort((a, b) => a.y - b.y);
-    for (const item of drawList) item.draw();
-    drawList.length = 0;
+    activeSlots.sort(compareDrawSlotsY);
+    for (let i = 0; i < activeSlots.length; i++) {
+      this._renderDrawSlot(ctx, activeSlots[i]!);
+    }
+    activeSlots.length = 0;
+    this.vfx.flushBatchedLights(ctx);
 
-    // 6. Projectiles (baked pixelfx atlases + distinct Ranger arrows/bolts, viewport-culled)
-    for (const pr of this.projectiles) {
+    // 6. Projectiles (batched light flush!)
+    for (let i = 0; i < this.projectiles.length; i++) {
+      const pr = this.projectiles[i]!;
       const sx = pr.x - camX;
       const sy = pr.y - camY;
       if (sx < -24 || sy < -24 || sx > this.viewW + 24 || sy > this.viewH + 24) continue;
@@ -10275,28 +11105,28 @@ export class PixTelOpenWorldGame {
         ctx.restore();
       } else {
         const atlas = this.vfx.getAtlas(pr.preset);
-        this.vfx.drawAtlasInstance(ctx, atlas, sx, sy, pr.life, pr.angle, false, 1, 1);
+        this.vfx.drawAtlasColorOnly(ctx, atlas, sx, sy, pr.life, pr.angle, false, 1, 1);
       }
     }
+    this.vfx.flushBatchedLights(ctx);
 
     // 7. Front pixelfx Layer
     this.vfx.drawLayer(ctx, camX, camY, "front");
 
-    // 7b. Co-op v4.1 World Overlays: Party-Scaled Activity Arenas, Shared Loot Parcels, Tactical Pings & Emote Bubbles + Honor Bursts
+    // 7b. Co-op v4.1 World Overlays & Honor Bursts
     this._drawCoopWorldOverlays(ctx, camX, camY);
     this.trailSys.drawHonorBursts(ctx, camX, camY, this.viewW, this.viewH);
 
-    // 7c. Subtle Ultimate [Q] Backdrop Flash (lightweight 2D tint, zero backdrop-filter)
+    // 7c. Subtle Ultimate [Q] Backdrop Flash
     if ((this.player.ultFlashTime ?? 0) > 0) {
       const fAlpha = Math.min(0.14, ((this.player.ultFlashTime ?? 0) / 0.22) * 0.14);
-      ctx.save();
       ctx.globalAlpha = fAlpha;
       ctx.fillStyle = getClassDef(this.player.classId).accent;
       ctx.fillRect(0, 0, this.viewW, this.viewH);
-      ctx.restore();
+      ctx.globalAlpha = 1;
     }
 
-    // 8. LoL / Wild Rift World-Space Skill Aim Indicator (Stamina Wheel permanently removed!)
+    // 8. Skill Aim Indicator & Tutorial Dojo Overlay
     if (this.inTutorialDojo) {
       this._drawTutorialDojoOverlay(ctx, camX, camY);
     }
@@ -10308,17 +11138,23 @@ export class PixTelOpenWorldGame {
         const psx = Math.round(this.player.x - camX);
         const psy = Math.round(this.player.y - 6 - camY);
         const ang = this.player.aimAngle;
-        const sightColor = (this.player.chromaticHuntTime ?? 0) > 0 ? "#ffe066" : "#38e89e";
-        ctx.fillStyle = sightColor;
-        for (const dist of [20, 34, 48]) {
-          const px = Math.round(psx + Math.cos(ang) * dist);
-          const py = Math.round(psy + Math.sin(ang) * dist);
-          ctx.fillRect(px, py, 2, 2);
-        }
+        const cosA = Math.cos(ang);
+        const sinA = Math.sin(ang);
+        ctx.fillStyle = (this.player.chromaticHuntTime ?? 0) > 0 ? "#ffe066" : "#38e89e";
+        ctx.fillRect(Math.round(psx + cosA * 20), Math.round(psy + sinA * 20), 2, 2);
+        ctx.fillRect(Math.round(psx + cosA * 34), Math.round(psy + sinA * 34), 2, 2);
+        ctx.fillRect(Math.round(psx + cosA * 48), Math.round(psy + sinA * 48), 2, 2);
       }
       if (this.mobileMode) {
         if (this.autoAimTargetUid !== null) {
-          const tgt = this.spawner.enemies.find((e) => e.uid === this.autoAimTargetUid && e.hp > 0);
+          let tgt: EnemyEntity | null = null;
+          for (let i = 0; i < this.spawner.enemies.length; i++) {
+            const cand = this.spawner.enemies[i]!;
+            if (cand.uid === this.autoAimTargetUid && cand.hp > 0) {
+              tgt = cand;
+              break;
+            }
+          }
           if (tgt) {
             const tx = Math.round(tgt.x - camX);
             const ty = Math.round(tgt.y - 6 - camY);
@@ -10351,7 +11187,6 @@ export class PixTelOpenWorldGame {
     }
 
     if (this.mapLoadingTimer > 0) {
-      ctx.save();
       ctx.fillStyle = "rgba(8, 10, 22, 0.94)";
       ctx.fillRect(0, 0, this.viewW, this.viewH);
       ctx.fillStyle = "#5ef2ff";
@@ -10372,7 +11207,6 @@ export class PixTelOpenWorldGame {
         strokeStyle: "#05040a",
         lineWidth: 2,
       });
-      ctx.restore();
     }
   }
 
@@ -10387,12 +11221,12 @@ export class PixTelOpenWorldGame {
     const drawChevronTrail = (tx: number, ty: number, color: string) => {
       const dx = tx - px;
       const dy = ty - py;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 26) return;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < 676) return;
+      const dist = Math.sqrt(distSq);
       const ang = Math.atan2(dy, dx);
       const count = Math.min(6, Math.max(2, Math.floor(dist / 24)));
       const phase = (this.time * 2.4) % 1;
-      ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = 2;
       for (let i = 0; i < count; i++) {
@@ -10406,27 +11240,23 @@ export class PixTelOpenWorldGame {
         ctx.lineTo(cx + Math.cos(ang + 2.35) * 6, cy + Math.sin(ang + 2.35) * 6);
         ctx.stroke();
       }
-      ctx.restore();
+      ctx.globalAlpha = 1;
     };
 
     const drawOverheadArrow = (wx: number, wy: number, color: string) => {
       const sx = Math.round(wx - camX);
       const sy = Math.round(wy - camY - 28 + Math.sin(this.time * 7) * 3);
-      ctx.save();
       ctx.fillStyle = "#090814";
       ctx.fillRect(sx - 5, sy - 6, 10, 7);
       ctx.fillRect(sx - 3, sy + 1, 6, 3);
       ctx.fillStyle = color;
       ctx.fillRect(sx - 4, sy - 5, 8, 5);
       ctx.fillRect(sx - 2, sy, 4, 2);
-      ctx.restore();
     };
 
-    // Step 0: Glowing cyan Move Pad + directional chevrons
     if (this.tutorialStep === 0) {
       const mx = TUTORIAL_DOJO_SPOTS.movePad.x - camX;
       const my = TUTORIAL_DOJO_SPOTS.movePad.y - camY;
-      ctx.save();
       ctx.fillStyle = `rgba(68, 238, 136, ${(0.16 + pulse * 0.14).toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 24, 0, Math.PI * 2);
@@ -10436,14 +11266,19 @@ export class PixTelOpenWorldGame {
       ctx.beginPath();
       ctx.arc(mx, my, 22 + pulse * 4, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
       drawChevronTrail(mx, my, "#6effa8");
       return;
     }
 
-    // Step 1 & 2: Target overhead arrow on Training Dummy
     if (this.tutorialStep === 1 || this.tutorialStep === 2) {
-      const dummy = this.spawner.enemies.find((e) => e.campId === "tutorial_dummy");
+      let dummy: EnemyEntity | undefined;
+      for (let i = 0; i < this.spawner.enemies.length; i++) {
+        const e = this.spawner.enemies[i]!;
+        if (e.campId === "tutorial_dummy") {
+          dummy = e;
+          break;
+        }
+      }
       if (dummy) {
         drawOverheadArrow(dummy.x, dummy.y, this.tutorialStep === 2 ? "#ffe066" : "#5ef2ff");
         drawChevronTrail(dummy.x - camX, dummy.y - camY, this.tutorialStep === 2 ? "#ffe066" : "#5ef2ff");
@@ -10451,12 +11286,10 @@ export class PixTelOpenWorldGame {
       return;
     }
 
-    // Step 3: Pulsing red danger telegraph circle — press [SPACE] / Dash!
     if (this.tutorialStep === 3 && this.tutorialDashHazardPos.active) {
       const hx = this.tutorialDashHazardPos.x - camX;
       const hy = this.tutorialDashHazardPos.y - camY;
       const fillProg = Math.min(1, Math.max(0, 1 - this.tutorialDashHazardTimer / 1.65));
-      ctx.save();
       ctx.fillStyle = "rgba(255, 58, 88, 0.18)";
       ctx.beginPath();
       ctx.arc(hx, hy, 44, 0, Math.PI * 2);
@@ -10470,52 +11303,53 @@ export class PixTelOpenWorldGame {
       ctx.beginPath();
       ctx.arc(hx, hy, 44, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
       return;
     }
 
-    // Step 4: Glowing cyan [E] AoE cluster circle around 3 dummies
     if (this.tutorialStep === 4) {
       const cx = TUTORIAL_DOJO_SPOTS.skillClusterCenter.x - camX;
       const cy = TUTORIAL_DOJO_SPOTS.skillClusterCenter.y - camY;
-      ctx.save();
       ctx.fillStyle = `rgba(94, 242, 255, ${(0.12 + pulse * 0.1).toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(cx, cy, 42, 0, Math.PI * 2);
       ctx.fill();
-      ctx.setLineDash([5, 4]);
+      setLineDashSafe(ctx, [5, 4]);
       ctx.strokeStyle = "#5ef2ff";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(cx, cy, 42 + pulse * 3, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
+      setLineDashSafe(ctx, []);
       drawChevronTrail(cx, cy, "#5ef2ff");
       return;
     }
 
-    // Step 5: Potion -> Sparring Slime -> Glowing Rainbow Exit Portal to Origin Town!
     if (this.tutorialStep === 5) {
       if (this.tutorialDojoSubPhase === "sparring") {
-        const slime = this.spawner.enemies.find((e) => e.campId === "tutorial_sparring" && e.hp > 0);
+        let slime: EnemyEntity | undefined;
+        for (let i = 0; i < this.spawner.enemies.length; i++) {
+          const e = this.spawner.enemies[i]!;
+          if (e.campId === "tutorial_sparring" && e.hp > 0) {
+            slime = e;
+            break;
+          }
+        }
         if (slime) drawOverheadArrow(slime.x, slime.y, "#ff88aa");
       } else if (this.tutorialDojoSubPhase === "portal") {
         const ex = TUTORIAL_DOJO_SPOTS.exitPortal.x - camX;
         const ey = TUTORIAL_DOJO_SPOTS.exitPortal.y - camY;
         const colors = ["#ff5577", "#ffe066", "#6effa8", "#5ef2ff", "#cc77ff"];
-        ctx.save();
         ctx.fillStyle = `rgba(110, 255, 168, ${(0.22 + pulse * 0.15).toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(ex, ey, 26, 0, Math.PI * 2);
         ctx.fill();
         for (let i = 0; i < 3; i++) {
-          ctx.strokeStyle = colors[(Math.floor(this.time * 4) + i) % colors.length];
+          ctx.strokeStyle = colors[(Math.floor(this.time * 4) + i) % colors.length]!;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(ex, ey, 16 + i * 5 + pulse * 2, 0, Math.PI * 2);
           ctx.stroke();
         }
-        ctx.restore();
         drawOverheadArrow(TUTORIAL_DOJO_SPOTS.exitPortal.x, TUTORIAL_DOJO_SPOTS.exitPortal.y, "#6effa8");
         drawChevronTrail(ex, ey, "#6effa8");
       }
@@ -10549,7 +11383,8 @@ export class PixTelOpenWorldGame {
       const wm = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
       const dx = wm.x - p.x;
       const dy = wm.y - p.y;
-      const d = Math.hypot(dx, dy);
+      const d2 = dx * dx + dy * dy;
+      const d = d2 > 1 ? Math.sqrt(d2) : 0;
       ang = d > 1 ? Math.atan2(dy, dx) : p.aimAngle;
       const clamped = Math.min(spec.range, d);
       tx = p.x + Math.cos(ang) * clamped;
@@ -10558,20 +11393,18 @@ export class PixTelOpenWorldGame {
 
     ctx.save();
     if (spec.kind === "zone") {
-      // Max cast range ring around hero
       ctx.strokeStyle = accent;
       ctx.globalAlpha = 0.28;
       ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
+      setLineDashSafe(ctx, [4, 4]);
       ctx.beginPath();
       ctx.arc(psx, psy, spec.range, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Target zone circle at aimed spot
       const tsx = Math.round(tx - camX);
       const tsy = Math.round(ty - camY);
       const rad = spec.radius ?? 48;
-      ctx.setLineDash([]);
+      setLineDashSafe(ctx, []);
       ctx.globalAlpha = 0.16;
       ctx.fillStyle = accent;
       ctx.beginPath();
@@ -10585,7 +11418,6 @@ export class PixTelOpenWorldGame {
       ctx.arc(tsx, tsy, rad, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Center crosshair pip
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(tsx - 3, tsy, 7, 1);
       ctx.fillRect(tsx, tsy - 3, 1, 7);
@@ -10603,7 +11435,6 @@ export class PixTelOpenWorldGame {
       ctx.lineWidth = 1.5;
       ctx.stroke();
     } else {
-      // Directional skillshot lane / dash-strike arrow
       const len = spec.range;
       const halfW = (spec.width ?? 16) * 0.5;
       ctx.translate(psx, psy);
@@ -10615,7 +11446,6 @@ export class PixTelOpenWorldGame {
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(6, -halfW, len - 14, halfW * 2);
-      // Crisp arrowhead
       ctx.beginPath();
       ctx.moveTo(len, 0);
       ctx.lineTo(len - 10, -halfW - 3);
@@ -10631,282 +11461,445 @@ export class PixTelOpenWorldGame {
     // 1. Active Party-Scaled Co-op Activity Arena
     const act = this.coopActivities.state;
     if (act && act.mapId === this.currentMapId) {
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      const ox = Math.round(act.originX - camX);
-      const oy = Math.round(act.originY - camY);
+      const viewCx = camX + this.viewW * 0.5;
+      const viewCy = camY + this.viewH * 0.5;
+      const arenaVisibleRange =
+        Math.abs(act.originX - viewCx) <= this.viewW * 0.85 + 260 &&
+        Math.abs(act.originY - viewCy) <= this.viewH * 0.9 + 260;
 
-      if (act.kind === "elemental_pads") {
-        const allLit = act.nodes.length > 0 && act.nodes.every((n) => n.active);
+      if (arenaVisibleRange) {
+        const ox = Math.round(act.originX - camX);
+        const oy = Math.round(act.originY - camY);
+
+        if (act.kind === "elemental_pads") {
+          let allLit = act.nodes.length > 0;
+          for (let i = 0; i < act.nodes.length; i++) {
+            if (!act.nodes[i]!.active) {
+              allLit = false;
+              break;
+            }
+          }
+          for (let i = 0; i < act.nodes.length; i++) {
+            const node = act.nodes[i]!;
+            const nx = Math.round(node.x - camX);
+            const ny = Math.round(node.y - camY);
+            const em = ELEMENT_META[node.element];
+            if (node.active) {
+              const pulse = 0.5 + 0.5 * Math.sin(this.time * 7 + i);
+              ctx.globalAlpha = 0.44 + pulse * 0.26;
+              ctx.strokeStyle = em.color;
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.moveTo(nx, ny);
+              ctx.lineTo(ox, oy);
+              ctx.stroke();
+
+              ctx.globalAlpha = 0.92;
+              ctx.strokeStyle = allLit ? "#ffe066" : "#ffffff";
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(nx, ny);
+              ctx.lineTo(ox, oy);
+              ctx.stroke();
+
+              ctx.globalAlpha = 1;
+              for (let k = 0; k < 2; k++) {
+                const t = (this.time * 1.35 + i * 0.23 + k * 0.5) % 1;
+                const px = Math.round(nx + (ox - nx) * t);
+                const py = Math.round(ny + (oy - ny) * t);
+                ctx.fillStyle = "#05040c";
+                ctx.fillRect(px - 2, py - 2, 4, 4);
+                ctx.fillStyle = allLit ? "#ffe066" : em.accent;
+                ctx.fillRect(px - 1, py - 1, 2, 2);
+              }
+            } else {
+              setLineDashSafe(ctx, [3, 4]);
+              ctx.strokeStyle = "rgba(148, 163, 184, 0.30)";
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(nx, ny);
+              ctx.lineTo(ox, oy);
+              ctx.stroke();
+              setLineDashSafe(ctx, []);
+            }
+          }
+
+          if (ox >= -80 && oy >= -80 && ox <= this.viewW + 80 && oy <= this.viewH + 80) {
+            const sealR = Math.round(17 + Math.sin(this.time * 5) * 1.5);
+            ctx.beginPath();
+            ctx.arc(ox, oy, sealR, 0, Math.PI * 2);
+            ctx.fillStyle = allLit ? "rgba(255, 224, 102, 0.34)" : "rgba(18, 24, 52, 0.72)";
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = allLit ? "#ffe066" : "#5ef2ff";
+            ctx.stroke();
+
+            setLineDashSafe(ctx, [3, 3]);
+            ctx.lineDashOffset = -(this.time * 16);
+            ctx.beginPath();
+            ctx.arc(ox, oy, 11, 0, Math.PI * 2);
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = allLit ? "#ffffff" : "#b8f3ff";
+            ctx.stroke();
+            setLineDashSafe(ctx, []);
+            ctx.lineDashOffset = 0;
+
+            ctx.fillStyle = "#05040c";
+            ctx.beginPath();
+            ctx.moveTo(ox, oy - 7);
+            ctx.lineTo(ox + 7, oy);
+            ctx.lineTo(ox, oy + 7);
+            ctx.lineTo(ox - 7, oy);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = allLit ? "#ffe066" : "#5ef2ff";
+            ctx.beginPath();
+            ctx.moveTo(ox, oy - 5);
+            ctx.lineTo(ox + 5, oy);
+            ctx.lineTo(ox, oy + 5);
+            ctx.lineTo(ox - 5, oy);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(ox - 1, oy - 1, 2, 2);
+
+            if (allLit) {
+              ctx.fillStyle = "#ffe066";
+              const a0 = this.time * 3.5;
+              const c0 = Math.cos(a0) * 21;
+              const s0 = Math.sin(a0) * 21;
+              ctx.fillRect(Math.round(ox + c0) - 1, Math.round(oy + s0) - 1, 2, 2);
+              ctx.fillRect(Math.round(ox - s0) - 1, Math.round(oy + c0) - 1, 2, 2);
+              ctx.fillRect(Math.round(ox - c0) - 1, Math.round(oy - s0) - 1, 2, 2);
+              ctx.fillRect(Math.round(ox + s0) - 1, Math.round(oy - c0) - 1, 2, 2);
+            }
+            drawOutlinedCanvasText(ctx, allLit ? "✦ PHONG ẤN MỞ!" : "✦ PHONG ẤN", ox, oy + 28, {
+              sizePx: 10,
+              minPx: 10,
+              weight: 800,
+              fillStyle: allLit ? "#ffe066" : "#b8f3ff",
+              strokeStyle: "#05040c",
+              lineWidth: 3,
+            });
+          }
+        }
+
+        if (act.kind === "logic_circuit" && act.nodes.length >= 2) {
+          const allLit = act.progress >= act.targetProgress;
+          for (let i = 0; i < act.nodes.length; i++) {
+            const cur = act.nodes[i]!;
+            const nxt = act.nodes[(i + 1) % act.nodes.length]!;
+            const x1 = Math.round(cur.x - camX);
+            const y1 = Math.round(cur.y - camY);
+            const x2 = Math.round(nxt.x - camX);
+            const y2 = Math.round(nxt.y - camY);
+            const bothLit = cur.active && nxt.active;
+            const eitherLit = cur.active || nxt.active;
+
+            ctx.strokeStyle = cur.active ? "rgba(255, 224, 102, 0.32)" : "rgba(94, 242, 255, 0.16)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(ox, oy);
+            ctx.stroke();
+
+            ctx.strokeStyle = bothLit
+              ? "rgba(255, 224, 102, 0.42)"
+              : eitherLit
+                ? "rgba(94, 242, 255, 0.30)"
+                : "rgba(56, 232, 255, 0.20)";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.strokeStyle = bothLit ? "#ffe066" : "#5ef2ff";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            const pulseSteps = bothLit ? 2 : 1;
+            for (let s = 0; s < pulseSteps; s++) {
+              const t = (this.time * (bothLit ? 1.1 : 0.72) + i * 0.23 + s * 0.5) % 1;
+              const px = Math.round(x1 + (x2 - x1) * t);
+              const py = Math.round(y1 + (y2 - y1) * t);
+              ctx.fillStyle = "#05040c";
+              ctx.fillRect(px - 2, py - 2, 4, 4);
+              ctx.fillStyle = bothLit ? "#ffe066" : "#5ef2ff";
+              ctx.fillRect(px - 1, py - 1, 2, 2);
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(px, py, 1, 1);
+            }
+          }
+          if (ox >= -80 && oy >= -80 && ox <= this.viewW + 80 && oy <= this.viewH + 80) {
+            ctx.fillStyle = "#090d20";
+            ctx.fillRect(ox - 7, oy - 7, 14, 14);
+            ctx.strokeStyle = allLit ? "#ffe066" : "#5ef2ff";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(ox - 7, oy - 7, 14, 14);
+            ctx.fillStyle = allLit ? "#ffe066" : "#5ef2ff";
+            ctx.fillRect(ox - 2, oy - 2, 4, 4);
+          }
+        }
+
+        if (act.kind === "pattern_puzzle") {
+          const bx = ox - 64;
+          const by = oy + 18 - 64;
+          const bs = 128;
+          ctx.fillStyle = "rgba(8, 10, 26, 0.72)";
+          ctx.fillRect(bx, by, bs, bs);
+          ctx.strokeStyle = "rgba(94, 242, 255, 0.45)";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(bx, by, bs, bs);
+          ctx.fillStyle = "rgba(148, 163, 184, 0.18)";
+          ctx.fillRect(bx + 43, by + 4, 1, bs - 8);
+          ctx.fillRect(bx + 85, by + 4, 1, bs - 8);
+          ctx.fillRect(bx + 4, by + 43, bs - 8, 1);
+          ctx.fillRect(bx + 4, by + 85, bs - 8, 1);
+          ctx.fillStyle = "#ffe066";
+          ctx.fillRect(bx - 1, by - 1, 3, 3);
+          ctx.fillRect(bx + bs - 2, by - 1, 3, 3);
+          ctx.fillRect(bx - 1, by + bs - 2, 3, 3);
+          ctx.fillRect(bx + bs - 2, by + bs - 2, 3, 3);
+        }
+
         for (let i = 0; i < act.nodes.length; i++) {
           const node = act.nodes[i]!;
           const nx = Math.round(node.x - camX);
           const ny = Math.round(node.y - camY);
+          if (nx < -110 || ny < -110 || nx > this.viewW + 110 || ny > this.viewH + 110) continue;
           const em = ELEMENT_META[node.element];
-          if (node.active) {
-            const pulse = 0.5 + 0.5 * Math.sin(this.time * 7 + i);
-            ctx.save();
-            ctx.globalAlpha = 0.44 + pulse * 0.26;
-            ctx.strokeStyle = em.color;
-            ctx.lineWidth = 4;
+          const pulse = 0.65 + 0.35 * Math.sin(this.time * 6 + i);
+
+          if (act.kind === "hold_base") {
             ctx.beginPath();
-            ctx.moveTo(nx, ny);
-            ctx.lineTo(ox, oy);
+            ctx.arc(nx, ny, node.radius, 0, Math.PI * 2);
+            ctx.fillStyle = node.active ? "rgba(68, 238, 136, 0.13)" : "rgba(94, 242, 255, 0.10)";
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = node.active ? "#44ee88" : "#5ef2ff";
             ctx.stroke();
 
-            ctx.globalAlpha = 0.92;
-            ctx.strokeStyle = allLit ? "#ffe066" : "#ffffff";
+            setLineDashSafe(ctx, [6, 4]);
+            ctx.lineDashOffset = -(this.time * 18);
+            ctx.beginPath();
+            ctx.arc(nx, ny, Math.round(node.radius - 6 + Math.sin(this.time * 4.5) * 2), 0, Math.PI * 2);
             ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(nx, ny);
-            ctx.lineTo(ox, oy);
+            ctx.strokeStyle = node.active ? "rgba(255, 224, 102, 0.78)" : "rgba(184, 243, 255, 0.50)";
             ctx.stroke();
+            setLineDashSafe(ctx, []);
+            ctx.lineDashOffset = 0;
 
-            for (let k = 0; k < 2; k++) {
-              const t = (this.time * 1.35 + i * 0.23 + k * 0.5) % 1;
-              const px = Math.round(nx + (ox - nx) * t);
-              const py = Math.round(ny + (oy - ny) * t);
+            const ba = this.time * 0.9;
+            const bc = Math.cos(ba) * node.radius;
+            const bs = Math.sin(ba) * node.radius;
+            const orbCol = node.active ? "#ffe066" : "#5ef2ff";
+            for (let k = 0; k < 4; k++) {
+              const oxk = k === 0 ? bc : k === 1 ? -bs : k === 2 ? -bc : bs;
+              const oyk = k === 0 ? bs : k === 1 ? bc : k === 2 ? -bs : -bc;
+              const px = Math.round(nx + oxk);
+              const py = Math.round(ny + oyk);
               ctx.fillStyle = "#05040c";
               ctx.fillRect(px - 2, py - 2, 4, 4);
-              ctx.fillStyle = allLit ? "#ffe066" : em.accent;
+              ctx.fillStyle = orbCol;
               ctx.fillRect(px - 1, py - 1, 2, 2);
             }
-            ctx.restore();
-          } else {
-            ctx.save();
-            ctx.setLineDash([3, 4]);
-            ctx.strokeStyle = "rgba(148, 163, 184, 0.30)";
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(nx, ny);
-            ctx.lineTo(ox, oy);
-            ctx.stroke();
-            ctx.restore();
-          }
-        }
 
-        if (ox >= -80 && oy >= -80 && ox <= this.viewW + 80 && oy <= this.viewH + 80) {
-          const sealR = Math.round(17 + Math.sin(this.time * 5) * 1.5);
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(ox, oy, sealR, 0, Math.PI * 2);
-          ctx.fillStyle = allLit ? "rgba(255, 224, 102, 0.34)" : "rgba(18, 24, 52, 0.72)";
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = allLit ? "#ffe066" : "#5ef2ff";
-          ctx.stroke();
-
-          ctx.save();
-          ctx.setLineDash([3, 3]);
-          ctx.lineDashOffset = -(this.time * 16);
-          ctx.beginPath();
-          ctx.arc(ox, oy, 11, 0, Math.PI * 2);
-          ctx.lineWidth = 1.5;
-          ctx.strokeStyle = allLit ? "#ffffff" : "#b8f3ff";
-          ctx.stroke();
-          ctx.restore();
-
-          ctx.fillStyle = "#05040c";
-          ctx.beginPath();
-          ctx.moveTo(ox, oy - 7);
-          ctx.lineTo(ox + 7, oy);
-          ctx.lineTo(ox, oy + 7);
-          ctx.lineTo(ox - 7, oy);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = allLit ? "#ffe066" : "#5ef2ff";
-          ctx.beginPath();
-          ctx.moveTo(ox, oy - 5);
-          ctx.lineTo(ox + 5, oy);
-          ctx.lineTo(ox, oy + 5);
-          ctx.lineTo(ox - 5, oy);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(ox - 1, oy - 1, 2, 2);
-
-          if (allLit) {
-            for (let s = 0; s < 4; s++) {
-              const ang = this.time * 3.5 + (s * Math.PI) / 2;
-              const sx = Math.round(ox + Math.cos(ang) * 21);
-              const sy = Math.round(oy + Math.sin(ang) * 21);
-              ctx.fillStyle = "#ffe066";
-              ctx.fillRect(sx - 1, sy - 1, 2, 2);
-            }
-          }
-          drawOutlinedCanvasText(ctx, allLit ? "✦ PHONG ẤN MỞ!" : "✦ PHONG ẤN", ox, oy + 28, {
-            sizePx: 10,
-            minPx: 10,
-            weight: 800,
-            fillStyle: allLit ? "#ffe066" : "#b8f3ff",
-            strokeStyle: "#05040c",
-            lineWidth: 3,
-          });
-          ctx.restore();
-        }
-      }
-
-      if (act.kind === "logic_circuit" && act.nodes.length >= 2) {
-        const allLit = act.progress >= act.targetProgress;
-        for (let i = 0; i < act.nodes.length; i++) {
-          const cur = act.nodes[i]!;
-          const nxt = act.nodes[(i + 1) % act.nodes.length]!;
-          const x1 = Math.round(cur.x - camX);
-          const y1 = Math.round(cur.y - camY);
-          const x2 = Math.round(nxt.x - camX);
-          const y2 = Math.round(nxt.y - camY);
-          const bothLit = cur.active && nxt.active;
-          const eitherLit = cur.active || nxt.active;
-
-          ctx.save();
-          ctx.strokeStyle = cur.active ? "rgba(255, 224, 102, 0.32)" : "rgba(94, 242, 255, 0.16)";
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(ox, oy);
-          ctx.stroke();
-
-          ctx.strokeStyle = bothLit
-            ? "rgba(255, 224, 102, 0.42)"
-            : eitherLit
-              ? "rgba(94, 242, 255, 0.30)"
-              : "rgba(56, 232, 255, 0.20)";
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.stroke();
-
-          ctx.strokeStyle = bothLit ? "#ffe066" : "#5ef2ff";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.stroke();
-
-          const pulseSteps = bothLit ? 2 : 1;
-          for (let s = 0; s < pulseSteps; s++) {
-            const t = (this.time * (bothLit ? 1.1 : 0.72) + i * 0.23 + s * 0.5) % 1;
-            const px = Math.round(x1 + (x2 - x1) * t);
-            const py = Math.round(y1 + (y2 - y1) * t);
+            const bob = Math.round(Math.sin(this.time * 4) * 2);
+            const cy = ny - 3 + bob;
             ctx.fillStyle = "#05040c";
-            ctx.fillRect(px - 2, py - 2, 4, 4);
-            ctx.fillStyle = bothLit ? "#ffe066" : "#5ef2ff";
-            ctx.fillRect(px - 1, py - 1, 2, 2);
+            ctx.beginPath();
+            ctx.moveTo(nx, cy - 10);
+            ctx.lineTo(nx + 8, cy);
+            ctx.lineTo(nx, cy + 10);
+            ctx.lineTo(nx - 8, cy);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = node.active ? "#44ee88" : "#5ef2ff";
+            ctx.beginPath();
+            ctx.moveTo(nx, cy - 8);
+            ctx.lineTo(nx + 6, cy);
+            ctx.lineTo(nx, cy + 8);
+            ctx.lineTo(nx - 6, cy);
+            ctx.closePath();
+            ctx.fill();
             ctx.fillStyle = "#ffffff";
-            ctx.fillRect(px, py, 1, 1);
+            ctx.fillRect(nx - 1, cy - 3, 2, 6);
+
+            const hpMax = Math.max(1, act.baseMaxHp ?? 1);
+            const hpRatio = Math.max(0, Math.min(1, (act.baseHp ?? 0) / hpMax));
+            ctx.fillStyle = "#05040c";
+            ctx.fillRect(nx - 17, ny + 11, 34, 6);
+            ctx.fillStyle = "#182038";
+            ctx.fillRect(nx - 16, ny + 12, 32, 4);
+            ctx.fillStyle = hpRatio > 0.5 ? "#44ee88" : hpRatio > 0.25 ? "#ffe066" : "#ff4466";
+            ctx.fillRect(nx - 16, ny + 12, Math.max(1, Math.round(32 * hpRatio)), 4);
+
+            drawOutlinedCanvasText(
+              ctx,
+              `LÕI ${Math.ceil(act.baseHp ?? 0)}/${act.baseMaxHp ?? 1}`,
+              nx,
+              ny - 15 + bob,
+              {
+                sizePx: 10,
+                minPx: 10,
+                weight: 800,
+                fillStyle: node.active ? "#ffe066" : "#ffffff",
+                strokeStyle: "#05040c",
+                lineWidth: 3,
+              }
+            );
+            continue;
           }
-          ctx.restore();
-        }
-        if (ox >= -80 && oy >= -80 && ox <= this.viewW + 80 && oy <= this.viewH + 80) {
-          ctx.save();
-          ctx.fillStyle = "#090d20";
-          ctx.fillRect(ox - 7, oy - 7, 14, 14);
-          ctx.strokeStyle = allLit ? "#ffe066" : "#5ef2ff";
+
+          if (act.kind === "pattern_puzzle") {
+            const isTarget = Boolean(act.targetPattern?.[i]);
+            const isLit = Boolean(node.active);
+            if (isLit) {
+              ctx.fillStyle = isTarget ? "rgba(94, 242, 255, 0.30)" : "rgba(255, 92, 119, 0.28)";
+              ctx.fillRect(nx - 17, ny - 17, 34, 34);
+              ctx.fillStyle = isTarget ? "rgba(56, 232, 255, 0.58)" : "rgba(255, 102, 196, 0.48)";
+              ctx.fillRect(nx - 13, ny - 13, 26, 26);
+              ctx.strokeStyle = isTarget ? "#b8fbff" : "#ff7eb6";
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(nx - 13, ny - 13, 26, 26);
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(nx - 3, ny - 3, 6, 6);
+              ctx.fillStyle = "#c8fbff";
+              ctx.fillRect(nx - 5, ny - 1, 10, 2);
+              ctx.fillRect(nx - 1, ny - 5, 2, 10);
+            } else {
+              ctx.fillStyle = "rgba(18, 22, 46, 0.82)";
+              ctx.fillRect(nx - 13, ny - 13, 26, 26);
+              ctx.strokeStyle = "rgba(148, 163, 184, 0.40)";
+              ctx.lineWidth = 1;
+              ctx.strokeRect(nx - 13, ny - 13, 26, 26);
+            }
+
+            if (isTarget) {
+              const xL = nx - 16;
+              const xR = nx + 16;
+              const yT = ny - 16;
+              const yB = ny + 16;
+              ctx.fillStyle = "#05040c";
+              ctx.fillRect(xL - 1, yT - 1, 8, 4);
+              ctx.fillRect(xL - 1, yT - 1, 4, 8);
+              ctx.fillRect(xR - 7, yT - 1, 8, 4);
+              ctx.fillRect(xR - 3, yT - 1, 4, 8);
+              ctx.fillRect(xL - 1, yB - 3, 8, 4);
+              ctx.fillRect(xL - 1, yB - 7, 4, 8);
+              ctx.fillRect(xR - 7, yB - 3, 8, 4);
+              ctx.fillRect(xR - 3, yB - 7, 4, 8);
+
+              ctx.fillStyle = pulse > 0.82 ? "#fff4a8" : "#ffe066";
+              ctx.fillRect(xL, yT, 6, 2);
+              ctx.fillRect(xL, yT, 2, 6);
+              ctx.fillRect(xR - 6, yT, 6, 2);
+              ctx.fillRect(xR - 2, yT, 2, 6);
+              ctx.fillRect(xL, yB - 2, 6, 2);
+              ctx.fillRect(xL, yB - 6, 2, 6);
+              ctx.fillRect(xR - 6, yB - 2, 6, 2);
+              ctx.fillRect(xR - 2, yB - 6, 2, 6);
+            }
+
+            const ntx = this.player.x - node.x;
+            const nty = this.player.y - node.y;
+            const nearTile = Math.abs(ntx) <= 38 && Math.abs(nty) <= 38 && ntx * ntx + nty * nty <= 1444;
+            const tileTag = nearTile
+              ? "[F]"
+              : isLit
+                ? isTarget
+                  ? "✦"
+                  : "✗"
+                : isTarget
+                  ? "◎"
+                  : "";
+            if (tileTag) {
+              drawOutlinedCanvasText(ctx, tileTag, nx, ny + 4, {
+                sizePx: 10,
+                minPx: 10,
+                weight: 800,
+                fillStyle: nearTile || isTarget ? "#ffe066" : "#ff88aa",
+                strokeStyle: "#05040c",
+                lineWidth: 2,
+              });
+            }
+            continue;
+          }
+
+          if (act.kind === "capture_flag" && i === 0) {
+            continue;
+          }
+
+          if (act.kind === "obby_gauntlet") {
+            const lineEndY = Math.round(act.originY - 54 - camY);
+            setLineDashSafe(ctx, [3, 3]);
+            ctx.strokeStyle = node.active ? "rgba(68, 238, 136, 0.72)" : "rgba(94, 242, 255, 0.30)";
+            ctx.lineWidth = node.active ? 1.5 : 1;
+            ctx.beginPath();
+            ctx.moveTo(nx, ny + node.radius);
+            ctx.lineTo(nx, lineEndY);
+            ctx.stroke();
+            setLineDashSafe(ctx, []);
+          }
+
+          const ringExpand = Math.round(node.radius + 2 + ((this.time * 10 + i * 2.5) % 6));
+          const ringAlpha = Math.max(0.14, 0.65 - ((ringExpand - node.radius) / 7) * 0.5);
+          ctx.globalAlpha = ringAlpha;
           ctx.lineWidth = 1.5;
-          ctx.strokeRect(ox - 7, oy - 7, 14, 14);
-          ctx.fillStyle = allLit ? "#ffe066" : "#5ef2ff";
-          ctx.fillRect(ox - 2, oy - 2, 4, 4);
-          ctx.restore();
-        }
-      }
+          ctx.strokeStyle = node.active ? "#ffe066" : em.color;
+          ctx.beginPath();
+          ctx.arc(nx, ny, ringExpand, 0, Math.PI * 2);
+          ctx.stroke();
 
-      if (act.kind === "pattern_puzzle") {
-        const bx = ox - 64;
-        const by = oy + 18 - 64;
-        const bs = 128;
-        ctx.save();
-        ctx.fillStyle = "rgba(8, 10, 26, 0.72)";
-        ctx.fillRect(bx, by, bs, bs);
-        ctx.strokeStyle = "rgba(94, 242, 255, 0.45)";
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(bx, by, bs, bs);
-        ctx.fillStyle = "rgba(148, 163, 184, 0.18)";
-        ctx.fillRect(bx + 43, by + 4, 1, bs - 8);
-        ctx.fillRect(bx + 85, by + 4, 1, bs - 8);
-        ctx.fillRect(bx + 4, by + 43, bs - 8, 1);
-        ctx.fillRect(bx + 4, by + 85, bs - 8, 1);
-        ctx.fillStyle = "#ffe066";
-        ctx.fillRect(bx - 1, by - 1, 3, 3);
-        ctx.fillRect(bx + bs - 2, by - 1, 3, 3);
-        ctx.fillRect(bx - 1, by + bs - 2, 3, 3);
-        ctx.fillRect(bx + bs - 2, by + bs - 2, 3, 3);
-        ctx.restore();
-      }
+          ctx.globalAlpha = node.active ? 0.90 : 0.45 + pulse * 0.25;
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = node.active ? "#ffffff" : em.accent;
+          ctx.beginPath();
+          ctx.arc(nx, ny, Math.max(6, Math.round(node.radius - 5 + Math.sin(this.time * 5 + i) * 1.2)), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
 
-      for (let i = 0; i < act.nodes.length; i++) {
-        const node = act.nodes[i]!;
-        const nx = Math.round(node.x - camX);
-        const ny = Math.round(node.y - camY);
-        if (nx < -110 || ny < -110 || nx > this.viewW + 110 || ny > this.viewH + 110) continue;
-        const em = ELEMENT_META[node.element];
-        const pulse = 0.65 + 0.35 * Math.sin(this.time * 6 + i);
-
-        if (act.kind === "hold_base") {
-          ctx.save();
           ctx.beginPath();
           ctx.arc(nx, ny, node.radius, 0, Math.PI * 2);
-          ctx.fillStyle = node.active ? "rgba(68, 238, 136, 0.13)" : "rgba(94, 242, 255, 0.10)";
+          ctx.fillStyle = node.active ? `${em.color}58` : "rgba(14, 18, 40, 0.66)";
           ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = node.active ? "#44ee88" : "#5ef2ff";
+          ctx.lineWidth = node.active ? 2.5 : 1.5;
+          ctx.strokeStyle = node.active ? "#ffe066" : em.color;
           ctx.stroke();
 
-          ctx.save();
-          ctx.setLineDash([6, 4]);
-          ctx.lineDashOffset = -(this.time * 18);
-          ctx.beginPath();
-          ctx.arc(nx, ny, Math.round(node.radius - 6 + Math.sin(this.time * 4.5) * 2), 0, Math.PI * 2);
-          ctx.lineWidth = 1.5;
-          ctx.strokeStyle = node.active ? "rgba(255, 224, 102, 0.78)" : "rgba(184, 243, 255, 0.50)";
-          ctx.stroke();
-          ctx.restore();
-
-          for (let k = 0; k < 4; k++) {
-            const ang = this.time * 0.9 + (k * Math.PI) / 2;
-            const px = Math.round(nx + Math.cos(ang) * node.radius);
-            const py = Math.round(ny + Math.sin(ang) * node.radius);
-            ctx.fillStyle = "#05040c";
-            ctx.fillRect(px - 2, py - 2, 4, 4);
-            ctx.fillStyle = node.active ? "#ffe066" : "#5ef2ff";
-            ctx.fillRect(px - 1, py - 1, 2, 2);
+          let nearNode = false;
+          if (act.kind === "logic_circuit") {
+            const ldx = this.player.x - node.x;
+            const ldy = this.player.y - node.y;
+            nearNode = Math.abs(ldx) <= 50 && Math.abs(ldy) <= 50 && ldx * ldx + ldy * ldy <= 2500;
           }
-
-          const bob = Math.round(Math.sin(this.time * 4) * 2);
-          const cy = ny - 3 + bob;
-          ctx.fillStyle = "#05040c";
-          ctx.beginPath();
-          ctx.moveTo(nx, cy - 10);
-          ctx.lineTo(nx + 8, cy);
-          ctx.lineTo(nx, cy + 10);
-          ctx.lineTo(nx - 8, cy);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = node.active ? "#44ee88" : "#5ef2ff";
-          ctx.beginPath();
-          ctx.moveTo(nx, cy - 8);
-          ctx.lineTo(nx + 6, cy);
-          ctx.lineTo(nx, cy + 8);
-          ctx.lineTo(nx - 6, cy);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(nx - 1, cy - 3, 2, 6);
-
-          const hpMax = Math.max(1, act.baseMaxHp ?? 1);
-          const hpRatio = Math.max(0, Math.min(1, (act.baseHp ?? 0) / hpMax));
-          ctx.fillStyle = "#05040c";
-          ctx.fillRect(nx - 17, ny + 11, 34, 6);
-          ctx.fillStyle = "#182038";
-          ctx.fillRect(nx - 16, ny + 12, 32, 4);
-          ctx.fillStyle = hpRatio > 0.5 ? "#44ee88" : hpRatio > 0.25 ? "#ffe066" : "#ff4466";
-          ctx.fillRect(nx - 16, ny + 12, Math.max(1, Math.round(32 * hpRatio)), 4);
-
+          const tag =
+            act.kind === "obby_gauntlet"
+              ? node.active
+                ? "★ NGẮT"
+                : "NGẮT TIA"
+              : act.kind === "capture_flag"
+                ? act.flagCarrierId
+                  ? "ĐÃ LẤY"
+                  : "KHO CỜ"
+                : act.kind === "logic_circuit"
+                  ? nearNode
+                    ? `[F] ${node.active ? "TẮT" : "BẬT"}`
+                    : node.active
+                      ? "★ SÁNG"
+                      : "⚡ TẮT"
+                  : node.active
+                    ? "★ BẬT"
+                    : em.shortLabel;
           drawOutlinedCanvasText(
             ctx,
-            `LÕI ${Math.ceil(act.baseHp ?? 0)}/${act.baseMaxHp ?? 1}`,
+            tag,
             nx,
-            ny - 15 + bob,
+            act.kind === "capture_flag" ? ny + 13 : ny + 3,
             {
               sizePx: 10,
               minPx: 10,
@@ -10916,416 +11909,250 @@ export class PixTelOpenWorldGame {
               lineWidth: 3,
             }
           );
-          ctx.restore();
-          continue;
         }
 
-        if (act.kind === "pattern_puzzle") {
-          const isTarget = Boolean(act.targetPattern?.[i]);
-          const isLit = Boolean(node.active);
-          ctx.save();
-          if (isLit) {
-            ctx.fillStyle = isTarget ? "rgba(94, 242, 255, 0.30)" : "rgba(255, 92, 119, 0.28)";
-            ctx.fillRect(nx - 17, ny - 17, 34, 34);
-            ctx.fillStyle = isTarget ? "rgba(56, 232, 255, 0.58)" : "rgba(255, 102, 196, 0.48)";
-            ctx.fillRect(nx - 13, ny - 13, 26, 26);
-            ctx.strokeStyle = isTarget ? "#b8fbff" : "#ff7eb6";
+        if (act.lasers) {
+          const sparkTick = Math.floor(this.time * 18);
+          for (let li = 0; li < act.lasers.length; li++) {
+            const bar = act.lasers[li]!;
+            const x1 = Math.round(bar.x1 - camX);
+            const y1 = Math.round(bar.y1 - camY);
+            const x2 = Math.round(bar.x2 - camX);
+            const y2 = Math.round(bar.y2 - camY);
+            if (bar.suppressed) {
+              setLineDashSafe(ctx, [4, 4]);
+              ctx.lineDashOffset = -(this.time * 16) % 8;
+              ctx.strokeStyle = "rgba(68, 238, 136, 0.52)";
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x2, y2);
+              ctx.stroke();
+              setLineDashSafe(ctx, []);
+              ctx.lineDashOffset = 0;
+
+              ctx.fillStyle = "#081712";
+              ctx.fillRect(x1 - 3, y1 - 3, 7, 7);
+              ctx.fillRect(x2 - 3, y2 - 3, 7, 7);
+              ctx.fillStyle = "#44ee88";
+              ctx.fillRect(x1 - 1, y1 - 1, 3, 3);
+              ctx.fillRect(x2 - 1, y2 - 1, 3, 3);
+            } else {
+              ctx.strokeStyle = "rgba(255, 51, 102, 0.34)";
+              ctx.lineWidth = 6;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x2, y2);
+              ctx.stroke();
+
+              ctx.strokeStyle = "#ff3366";
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x2, y2);
+              ctx.stroke();
+
+              ctx.strokeStyle = "#ffffff";
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x2, y2);
+              ctx.stroke();
+
+              for (let endIdx = 0; endIdx < 2; endIdx++) {
+                const px = endIdx === 0 ? x1 : x2;
+                const py = endIdx === 0 ? y1 : y2;
+                ctx.fillStyle = "#080612";
+                ctx.fillRect(px - 3, py - 3, 7, 7);
+                ctx.fillStyle = "#ff3366";
+                ctx.fillRect(px - 2, py - 2, 5, 5);
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(px - 1, py - 1, 3, 3);
+
+                for (let sp = 0; sp < 3; sp++) {
+                  const seed = sparkTick * 31 + bar.id * 17 + endIdx * 11 + sp * 7;
+                  const jx = ((seed * 13) % 9) - 4;
+                  const jy = ((seed * 29) % 7) - 3;
+                  ctx.fillStyle = sp === 0 ? "#ffffff" : sp === 1 ? "#ffe066" : "#ff6688";
+                  ctx.fillRect(px + jx, py + jy, sp === 0 ? 2 : 1, sp === 0 ? 2 : 1);
+                }
+              }
+            }
+          }
+        }
+
+        if (act.goalX !== undefined && act.goalY !== undefined) {
+          const gx = Math.round(act.goalX - camX);
+          const gy = Math.round(act.goalY - camY);
+          const goalPulse = Math.round(14 + Math.sin(this.time * 5) * 2);
+          ctx.fillStyle = "rgba(68, 238, 136, 0.16)";
+          ctx.beginPath();
+          ctx.arc(gx, gy, 21, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#70f0b4";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.strokeStyle = "#ffe066";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(gx, gy, goalPulse, 0, Math.PI * 2);
+          ctx.stroke();
+          drawOutlinedCanvasText(ctx, act.kind === "capture_flag" ? "🏰 BỆ CỜ ĐỘI" : "🏁 ĐÍCH OBBY", gx, gy - 25, {
+            sizePx: 10,
+            minPx: 10,
+            weight: 800,
+            fillStyle: "#70f0b4",
+            strokeStyle: "#05040c",
+            lineWidth: 3,
+          });
+        }
+
+        if (act.kind === "capture_flag" && act.flagX !== undefined && act.flagY !== undefined) {
+          const fx = Math.round(act.flagX - camX);
+          const fy = Math.round(act.flagY - camY) - (act.flagCarrierId ? 24 : 4);
+          if (!act.flagCarrierId) {
+            ctx.strokeStyle = "rgba(255, 224, 102, 0.75)";
             ctx.lineWidth = 1.5;
-            ctx.strokeRect(nx - 13, ny - 13, 26, 26);
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(nx - 3, ny - 3, 6, 6);
-            ctx.fillStyle = "#c8fbff";
-            ctx.fillRect(nx - 5, ny - 1, 10, 2);
-            ctx.fillRect(nx - 1, ny - 5, 2, 10);
-          } else {
-            ctx.fillStyle = "rgba(18, 22, 46, 0.82)";
-            ctx.fillRect(nx - 13, ny - 13, 26, 26);
-            ctx.strokeStyle = "rgba(148, 163, 184, 0.40)";
-            ctx.lineWidth = 1;
-            ctx.strokeRect(nx - 13, ny - 13, 26, 26);
+            ctx.beginPath();
+            ctx.arc(fx, Math.round(act.flagY - camY), Math.round(13 + Math.sin(this.time * 6) * 2), 0, Math.PI * 2);
+            ctx.stroke();
           }
+          ctx.fillStyle = "#05040c";
+          ctx.fillRect(fx - 2, fy - 16, 4, 18);
+          ctx.fillStyle = "#ffe066";
+          ctx.fillRect(fx - 1, fy - 15, 2, 16);
+          ctx.fillStyle = "#5ef2ff";
+          ctx.fillRect(fx - 1, fy - 17, 3, 2);
 
-          if (isTarget) {
-            const xL = nx - 16;
-            const xR = nx + 16;
-            const yT = ny - 16;
-            const yB = ny + 16;
+          for (let col = 0; col < 10; col++) {
+            const waveY = Math.round(Math.sin(this.time * 11 - col * 0.65) * 1.3);
+            const colH = col < 7 ? 7 : col < 9 ? 5 : 3;
+            const topY = fy - 14 + waveY + Math.floor((7 - colH) / 2);
             ctx.fillStyle = "#05040c";
-            ctx.fillRect(xL - 1, yT - 1, 8, 4);
-            ctx.fillRect(xL - 1, yT - 1, 4, 8);
-            ctx.fillRect(xR - 7, yT - 1, 8, 4);
-            ctx.fillRect(xR - 3, yT - 1, 4, 8);
-            ctx.fillRect(xL - 1, yB - 3, 8, 4);
-            ctx.fillRect(xL - 1, yB - 7, 4, 8);
-            ctx.fillRect(xR - 7, yB - 3, 8, 4);
-            ctx.fillRect(xR - 3, yB - 7, 4, 8);
-
-            ctx.fillStyle = pulse > 0.82 ? "#fff4a8" : "#ffe066";
-            ctx.fillRect(xL, yT, 6, 2);
-            ctx.fillRect(xL, yT, 2, 6);
-            ctx.fillRect(xR - 6, yT, 6, 2);
-            ctx.fillRect(xR - 2, yT, 2, 6);
-            ctx.fillRect(xL, yB - 2, 6, 2);
-            ctx.fillRect(xL, yB - 6, 2, 6);
-            ctx.fillRect(xR - 6, yB - 2, 6, 2);
-            ctx.fillRect(xR - 2, yB - 6, 2, 6);
+            ctx.fillRect(fx + 1 + col, topY - 1, 1, colH + 2);
+            ctx.fillStyle = "#ff3366";
+            ctx.fillRect(fx + 1 + col, topY, 1, colH);
+            if (colH >= 5) {
+              ctx.fillStyle = (col & 1) === 0 ? "#ffe066" : "#ff99cc";
+              ctx.fillRect(fx + 1 + col, topY + Math.floor(colH / 2), 1, 1);
+            }
           }
-
-          const nearTile = Math.hypot(this.player.x - node.x, this.player.y - node.y) <= 38;
-          const tileTag = nearTile
-            ? "[F]"
-            : isLit
-              ? isTarget
-                ? "✦"
-                : "✗"
-              : isTarget
-                ? "◎"
-                : "";
-          if (tileTag) {
-            drawOutlinedCanvasText(ctx, tileTag, nx, ny + 4, {
+          drawOutlinedCanvasText(
+            ctx,
+            act.flagCarrierName ? `🚩 ${act.flagCarrierName} ([F] Chuyền)` : "🚩 CỜ TINH THỂ",
+            fx,
+            fy - 21,
+            {
               sizePx: 10,
               minPx: 10,
               weight: 800,
-              fillStyle: nearTile || isTarget ? "#ffe066" : "#ff88aa",
+              fillStyle: "#ffe066",
               strokeStyle: "#05040c",
-              lineWidth: 2,
-            });
-          }
-          ctx.restore();
-          continue;
-        }
-
-        if (act.kind === "capture_flag" && i === 0) {
-          // Goal pedestal is drawn by the goalX/goalY block below
-          continue;
-        }
-
-        if (act.kind === "obby_gauntlet") {
-          const lineEndY = Math.round(act.originY - 54 - camY);
-          ctx.save();
-          ctx.setLineDash([3, 3]);
-          ctx.strokeStyle = node.active ? "rgba(68, 238, 136, 0.72)" : "rgba(94, 242, 255, 0.30)";
-          ctx.lineWidth = node.active ? 1.5 : 1;
-          ctx.beginPath();
-          ctx.moveTo(nx, ny + node.radius);
-          ctx.lineTo(nx, lineEndY);
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // Pulsing concentric elemental aura rings
-        const ringExpand = Math.round(node.radius + 2 + ((this.time * 10 + i * 2.5) % 6));
-        const ringAlpha = Math.max(0.14, 0.65 - ((ringExpand - node.radius) / 7) * 0.5);
-        ctx.save();
-        ctx.globalAlpha = ringAlpha;
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = node.active ? "#ffe066" : em.color;
-        ctx.beginPath();
-        ctx.arc(nx, ny, ringExpand, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.globalAlpha = node.active ? 0.90 : 0.45 + pulse * 0.25;
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = node.active ? "#ffffff" : em.accent;
-        ctx.beginPath();
-        ctx.arc(nx, ny, Math.max(6, Math.round(node.radius - 5 + Math.sin(this.time * 5 + i) * 1.2)), 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-
-        ctx.beginPath();
-        ctx.arc(nx, ny, node.radius, 0, Math.PI * 2);
-        ctx.fillStyle = node.active ? `${em.color}58` : "rgba(14, 18, 40, 0.66)";
-        ctx.fill();
-        ctx.lineWidth = node.active ? 2.5 : 1.5;
-        ctx.strokeStyle = node.active ? "#ffe066" : em.color;
-        ctx.stroke();
-
-        const nearNode =
-          act.kind === "logic_circuit" &&
-          Math.hypot(this.player.x - node.x, this.player.y - node.y) <= 50;
-        const tag =
-          act.kind === "obby_gauntlet"
-            ? node.active
-              ? "★ NGẮT"
-              : "NGẮT TIA"
-            : act.kind === "capture_flag"
-              ? act.flagCarrierId
-                ? "ĐÃ LẤY"
-                : "KHO CỜ"
-              : act.kind === "logic_circuit"
-                ? nearNode
-                  ? `[F] ${node.active ? "TẮT" : "BẬT"}`
-                  : node.active
-                    ? "★ SÁNG"
-                    : "⚡ TẮT"
-                : node.active
-                  ? "★ BẬT"
-                  : em.shortLabel;
-        drawOutlinedCanvasText(
-          ctx,
-          tag,
-          nx,
-          act.kind === "capture_flag" ? ny + 13 : ny + 3,
-          {
-            sizePx: 10,
-            minPx: 10,
-            weight: 800,
-            fillStyle: node.active ? "#ffe066" : "#ffffff",
-            strokeStyle: "#05040c",
-            lineWidth: 3,
-          }
-        );
-      }
-
-      if (act.lasers) {
-        const sparkTick = Math.floor(this.time * 18);
-        for (const bar of act.lasers) {
-          const x1 = Math.round(bar.x1 - camX);
-          const y1 = Math.round(bar.y1 - camY);
-          const x2 = Math.round(bar.x2 - camX);
-          const y2 = Math.round(bar.y2 - camY);
-          if (bar.suppressed) {
-            ctx.save();
-            ctx.setLineDash([4, 4]);
-            ctx.lineDashOffset = -(this.time * 16) % 8;
-            ctx.strokeStyle = "rgba(68, 238, 136, 0.52)";
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
-            ctx.stroke();
-            ctx.restore();
-
-            for (const [px, py] of [
-              [x1, y1],
-              [x2, y2],
-            ] as const) {
-              ctx.fillStyle = "#081712";
-              ctx.fillRect(px - 3, py - 3, 7, 7);
-              ctx.fillStyle = "#44ee88";
-              ctx.fillRect(px - 1, py - 1, 3, 3);
+              lineWidth: 3,
             }
-          } else {
-            ctx.save();
-            ctx.strokeStyle = "rgba(255, 51, 102, 0.34)";
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
-            ctx.stroke();
+          );
+        }
 
-            ctx.strokeStyle = "#ff3366";
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
-            ctx.stroke();
+        // Floating Top-of-Arena Pixel Co-op Activity Header Banner
+        let bannerText = "";
+        let bannerAccent = "#5ef2ff";
+        let arenaCenterX = act.originX;
+        let arenaTopY = act.originY - 96;
+        if (act.kind === "elemental_pads") {
+          const ringR = 64 + Math.max(2, act.partySize) * 8;
+          arenaTopY = act.originY - ringR - 44;
+          bannerText =
+            act.progress >= act.targetProgress
+              ? "🔮 Ô NGUYÊN TỐ · MỞ PHONG ẤN!"
+              : `🔮 Ô NGUYÊN TỐ · ${act.progress}/${act.targetProgress}`;
+          bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#ff88f2";
+        } else if (act.kind === "logic_circuit") {
+          arenaTopY = act.originY - 118;
+          bannerText = `⚡ MẠCH CỔ NGỮ · ${act.progress}/${act.targetProgress}`;
+          bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#5ef2ff";
+        } else if (act.kind === "pattern_puzzle") {
+          arenaTopY = act.originY - 62;
+          bannerText = `🧩 MA TRẬN 3×3 · ${act.progress}/${act.targetProgress}`;
+          bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#ff66c4";
+        } else if (act.kind === "obby_gauntlet") {
+          arenaCenterX = act.goalX !== undefined ? (act.originX + act.goalX) * 0.5 : act.originX + 90;
+          arenaTopY = act.originY - 120;
+          bannerText =
+            act.progress > 0
+              ? `🏃 OBBY LASER · ${act.progress}/${act.targetProgress} ĐÍCH`
+              : "🏃 OBBY LASER · CHẠM ĐÍCH!";
+          bannerAccent = "#44ee88";
+        } else if (act.kind === "hold_base") {
+          arenaTopY = act.originY - 94;
+          bannerText = `🏰 GIỮ CĂN CỨ · ĐỢT ${act.wave ?? 1}/${act.maxWaves ?? 3} (${Math.round(act.progress)}%)`;
+          bannerAccent = "#5ef2ff";
+        } else {
+          arenaCenterX = act.goalX !== undefined ? (act.goalX + act.originX + 185) * 0.5 : act.originX + 45;
+          arenaTopY = act.originY - 48;
+          bannerText = `🚩 CƯỚP CỜ · ${act.progress}/${act.targetProgress}`;
+          bannerAccent = "#ffe066";
+        }
 
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
-            ctx.stroke();
-
-            for (let endIdx = 0; endIdx < 2; endIdx++) {
-              const px = endIdx === 0 ? x1 : x2;
-              const py = endIdx === 0 ? y1 : y2;
-              ctx.fillStyle = "#080612";
-              ctx.fillRect(px - 3, py - 3, 7, 7);
-              ctx.fillStyle = "#ff3366";
-              ctx.fillRect(px - 2, py - 2, 5, 5);
-              ctx.fillStyle = "#ffffff";
-              ctx.fillRect(px - 1, py - 1, 3, 3);
-
-              for (let sp = 0; sp < 3; sp++) {
-                const seed = sparkTick * 31 + bar.id * 17 + endIdx * 11 + sp * 7;
-                const jx = ((seed * 13) % 9) - 4;
-                const jy = ((seed * 29) % 7) - 3;
-                ctx.fillStyle = sp === 0 ? "#ffffff" : sp === 1 ? "#ffe066" : "#ff6688";
-                ctx.fillRect(px + jx, py + jy, sp === 0 ? 2 : 1, sp === 0 ? 2 : 1);
-              }
+        const arenaVisible =
+          Math.abs(arenaCenterX - viewCx) <= this.viewW * 0.85 + 160 &&
+          Math.abs(act.originY - viewCy) <= this.viewH * 0.9 + 140;
+        if (arenaVisible && bannerText) {
+          ctx.font = `800 12px ${FONT_STACK_SANS}`;
+          const textW = Math.ceil(ctx.measureText(bannerText).width);
+          const boxW = Math.min(
+            Math.max(120, Math.round((textW + 18) / 2) * 2),
+            Math.max(120, this.viewW - 16)
+          );
+          const boxH = 18;
+          const rawX = Math.round(arenaCenterX - camX);
+          const rawY = Math.round(arenaTopY - camY);
+          const minX = Math.round(boxW / 2 + 8);
+          const maxX = Math.max(minX, Math.round(this.viewW - boxW / 2 - 8));
+          let bannerX = Math.max(minX, Math.min(maxX, rawX));
+          const bdx = this.player.x - arenaCenterX;
+          const bdy = this.player.y - act.originY;
+          if (Math.abs(bdx) <= 320 && Math.abs(bdy) <= 320 && bdx * bdx + bdy * bdy <= 102400) {
+            const focusMin = Math.max(minX, Math.round(this.viewW * 0.5 - 48));
+            const focusMax = Math.min(maxX, Math.round(this.viewW * 0.5 + 48));
+            if (focusMin <= focusMax) {
+              bannerX = Math.max(focusMin, Math.min(focusMax, bannerX));
             }
-            ctx.restore();
           }
-        }
-      }
+          const bannerY = Math.max(22, Math.min(Math.max(22, this.viewH - 42), rawY));
+          const left = bannerX - Math.floor(boxW / 2);
+          const top = bannerY - Math.floor(boxH / 2);
 
-      if (act.goalX !== undefined && act.goalY !== undefined) {
-        const gx = Math.round(act.goalX - camX);
-        const gy = Math.round(act.goalY - camY);
-        const goalPulse = Math.round(14 + Math.sin(this.time * 5) * 2);
-        ctx.save();
-        ctx.fillStyle = "rgba(68, 238, 136, 0.16)";
-        ctx.beginPath();
-        ctx.arc(gx, gy, 21, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#70f0b4";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.strokeStyle = "#ffe066";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(gx, gy, goalPulse, 0, Math.PI * 2);
-        ctx.stroke();
-        drawOutlinedCanvasText(ctx, act.kind === "capture_flag" ? "🏰 BỆ CỜ ĐỘI" : "🏁 ĐÍCH OBBY", gx, gy - 25, {
-          sizePx: 10,
-          minPx: 10,
-          weight: 800,
-          fillStyle: "#70f0b4",
-          strokeStyle: "#05040c",
-          lineWidth: 3,
-        });
-        ctx.restore();
-      }
-
-      if (act.kind === "capture_flag" && act.flagX !== undefined && act.flagY !== undefined) {
-        const fx = Math.round(act.flagX - camX);
-        const fy = Math.round(act.flagY - camY) - (act.flagCarrierId ? 24 : 4);
-        ctx.save();
-        if (!act.flagCarrierId) {
-          ctx.strokeStyle = "rgba(255, 224, 102, 0.75)";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(fx, Math.round(act.flagY - camY), Math.round(13 + Math.sin(this.time * 6) * 2), 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.fillStyle = "#05040c";
-        ctx.fillRect(fx - 2, fy - 16, 4, 18);
-        ctx.fillStyle = "#ffe066";
-        ctx.fillRect(fx - 1, fy - 15, 2, 16);
-        ctx.fillStyle = "#5ef2ff";
-        ctx.fillRect(fx - 1, fy - 17, 3, 2);
-
-        for (let col = 0; col < 10; col++) {
-          const waveY = Math.round(Math.sin(this.time * 11 - col * 0.65) * 1.3);
-          const colH = col < 7 ? 7 : col < 9 ? 5 : 3;
-          const topY = fy - 14 + waveY + Math.floor((7 - colH) / 2);
           ctx.fillStyle = "#05040c";
-          ctx.fillRect(fx + 1 + col, topY - 1, 1, colH + 2);
-          ctx.fillStyle = "#ff3366";
-          ctx.fillRect(fx + 1 + col, topY, 1, colH);
-          if (colH >= 5) {
-            ctx.fillStyle = col % 2 === 0 ? "#ffe066" : "#ff99cc";
-            ctx.fillRect(fx + 1 + col, topY + Math.floor(colH / 2), 1, 1);
-          }
-        }
-        drawOutlinedCanvasText(
-          ctx,
-          act.flagCarrierName ? `🚩 ${act.flagCarrierName} ([F] Chuyền)` : "🚩 CỜ TINH THỂ",
-          fx,
-          fy - 21,
-          {
-            sizePx: 10,
-            minPx: 10,
+          ctx.fillRect(left - 2, top - 2, boxW + 4, boxH + 4);
+          ctx.fillStyle = bannerAccent;
+          ctx.fillRect(left - 1, top - 1, boxW + 2, boxH + 2);
+          ctx.fillStyle = "#101228";
+          ctx.fillRect(left, top, boxW, boxH);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+          ctx.fillRect(left, top, boxW, 1);
+          ctx.fillStyle = "#ffe066";
+          ctx.fillRect(left, top, 2, 2);
+          ctx.fillRect(left + boxW - 2, top, 2, 2);
+          ctx.fillRect(left, top + boxH - 2, 2, 2);
+          ctx.fillRect(left + boxW - 2, top + boxH - 2, 2, 2);
+
+          drawOutlinedCanvasText(ctx, bannerText, bannerX, bannerY + 1, {
+            sizePx: 12,
             weight: 800,
-            fillStyle: "#ffe066",
+            family: FONT_STACK_SANS,
+            fillStyle: "#ffffff",
             strokeStyle: "#05040c",
             lineWidth: 3,
-          }
-        );
-        ctx.restore();
-      }
-
-      // Floating Top-of-Arena Pixel Co-op Activity Header Banner
-      let bannerText = "";
-      let bannerAccent = "#5ef2ff";
-      let arenaCenterX = act.originX;
-      let arenaTopY = act.originY - 96;
-      if (act.kind === "elemental_pads") {
-        const ringR = 64 + Math.max(2, act.partySize) * 8;
-        arenaTopY = act.originY - ringR - 44;
-        bannerText =
-          act.progress >= act.targetProgress
-            ? "🔮 Ô NGUYÊN TỐ · MỞ PHONG ẤN!"
-            : `🔮 Ô NGUYÊN TỐ · ${act.progress}/${act.targetProgress}`;
-        bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#ff88f2";
-      } else if (act.kind === "logic_circuit") {
-        arenaTopY = act.originY - 118;
-        bannerText = `⚡ MẠCH CỔ NGỮ · ${act.progress}/${act.targetProgress}`;
-        bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#5ef2ff";
-      } else if (act.kind === "pattern_puzzle") {
-        arenaTopY = act.originY - 62;
-        bannerText = `🧩 MA TRẬN 3×3 · ${act.progress}/${act.targetProgress}`;
-        bannerAccent = act.progress >= act.targetProgress ? "#ffe066" : "#ff66c4";
-      } else if (act.kind === "obby_gauntlet") {
-        arenaCenterX = act.goalX !== undefined ? (act.originX + act.goalX) * 0.5 : act.originX + 90;
-        arenaTopY = act.originY - 120;
-        bannerText =
-          act.progress > 0
-            ? `🏃 OBBY LASER · ${act.progress}/${act.targetProgress} ĐÍCH`
-            : "🏃 OBBY LASER · CHẠM ĐÍCH!";
-        bannerAccent = "#44ee88";
-      } else if (act.kind === "hold_base") {
-        arenaTopY = act.originY - 94;
-        bannerText = `🏰 GIỮ CĂN CỨ · ĐỢT ${act.wave ?? 1}/${act.maxWaves ?? 3} (${Math.round(act.progress)}%)`;
-        bannerAccent = "#5ef2ff";
-      } else {
-        arenaCenterX = act.goalX !== undefined ? (act.goalX + act.originX + 185) * 0.5 : act.originX + 45;
-        arenaTopY = act.originY - 48;
-        bannerText = `🚩 CƯỚP CỜ · ${act.progress}/${act.targetProgress}`;
-        bannerAccent = "#ffe066";
-      }
-
-      const arenaVisible =
-        Math.abs(arenaCenterX - (camX + this.viewW * 0.5)) <= this.viewW * 0.85 + 160 &&
-        Math.abs(act.originY - (camY + this.viewH * 0.5)) <= this.viewH * 0.9 + 140;
-      if (arenaVisible && bannerText) {
-        ctx.save();
-        ctx.font = `800 12px ${FONT_STACK_SANS}`;
-        const textW = Math.ceil(ctx.measureText(bannerText).width);
-        const boxW = Math.min(
-          Math.max(120, Math.round((textW + 18) / 2) * 2),
-          Math.max(120, this.viewW - 16)
-        );
-        const boxH = 18;
-        const rawX = Math.round(arenaCenterX - camX);
-        const rawY = Math.round(arenaTopY - camY);
-        const minX = Math.round(boxW / 2 + 8);
-        const maxX = Math.max(minX, Math.round(this.viewW - boxW / 2 - 8));
-        let bannerX = Math.max(minX, Math.min(maxX, rawX));
-        if (Math.hypot(this.player.x - arenaCenterX, this.player.y - act.originY) <= 320) {
-          const focusMin = Math.max(minX, Math.round(this.viewW * 0.5 - 48));
-          const focusMax = Math.min(maxX, Math.round(this.viewW * 0.5 + 48));
-          if (focusMin <= focusMax) {
-            bannerX = Math.max(focusMin, Math.min(focusMax, bannerX));
-          }
+            baseline: "middle",
+          });
         }
-        const bannerY = Math.max(22, Math.min(Math.max(22, this.viewH - 42), rawY));
-        const left = bannerX - Math.floor(boxW / 2);
-        const top = bannerY - Math.floor(boxH / 2);
-
-        ctx.fillStyle = "#05040c";
-        ctx.fillRect(left - 2, top - 2, boxW + 4, boxH + 4);
-        ctx.fillStyle = bannerAccent;
-        ctx.fillRect(left - 1, top - 1, boxW + 2, boxH + 2);
-        ctx.fillStyle = "#101228";
-        ctx.fillRect(left, top, boxW, boxH);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-        ctx.fillRect(left, top, boxW, 1);
-        ctx.fillStyle = "#ffe066";
-        ctx.fillRect(left, top, 2, 2);
-        ctx.fillRect(left + boxW - 2, top, 2, 2);
-        ctx.fillRect(left, top + boxH - 2, 2, 2);
-        ctx.fillRect(left + boxW - 2, top + boxH - 2, 2, 2);
-
-        drawOutlinedCanvasText(ctx, bannerText, bannerX, bannerY + 1, {
-          sizePx: 12,
-          weight: 800,
-          family: FONT_STACK_SANS,
-          fillStyle: "#ffffff",
-          strokeStyle: "#05040c",
-          lineWidth: 3,
-          baseline: "middle",
-        });
-        ctx.restore();
       }
-      ctx.restore();
     }
 
-    // 2. Shared Co-op Loot Parcels (Anti-Dupe Host-Arbitrated Gifts)
+    // 2. Shared Co-op Loot Parcels
     const parcels = this.coopSharedLoot.getParcelsForMap(this.currentMapId);
-    for (const pcl of parcels) {
+    for (let i = 0; i < parcels.length; i++) {
+      const pcl = parcels[i]!;
       const sx = Math.round(pcl.x - camX);
       const sy = Math.round(pcl.y - camY);
       if (sx < -40 || sy < -40 || sx > this.viewW + 40 || sy > this.viewH + 40) continue;
@@ -11334,7 +12161,6 @@ export class PixTelOpenWorldGame {
       const rCol = RARITY_INFO[def.rarity].color;
       const bob = Math.round(Math.sin(this.time * 5 + pcl.x) * 2);
 
-      ctx.save();
       ctx.fillStyle = `${rCol}33`;
       ctx.fillRect(sx - 3, sy - 24, 6, 24);
       ctx.fillStyle = "#0b0d1e";
@@ -11351,7 +12177,9 @@ export class PixTelOpenWorldGame {
         strokeStyle: "#05040c",
         lineWidth: 2,
       });
-      if (Math.hypot(this.player.x - pcl.x, this.player.y - pcl.y) <= 44) {
+      const pdx = this.player.x - pcl.x;
+      const pdy = this.player.y - pcl.y;
+      if (Math.abs(pdx) <= 44 && Math.abs(pdy) <= 44 && pdx * pdx + pdy * pdy <= 1936) {
         drawOutlinedCanvasText(ctx, `[F] Nhặt quà (${pcl.senderName})`, sx, sy + 14, {
           sizePx: 8,
           weight: 700,
@@ -11360,74 +12188,76 @@ export class PixTelOpenWorldGame {
           lineWidth: 2,
         });
       }
-      ctx.restore();
     }
 
-    // 3. Tactical Ping Beacons (In-view target rings + Offscreen directional edge indicators)
-    for (const ping of this.activePingBeacons) {
-      const def = getCoopPingDef(ping.pingKind);
-      const sx = Math.round(ping.x - camX);
-      const sy = Math.round(ping.y - camY);
-      const alpha = Math.min(1, ping.ttl / 1.2);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      if (sx >= 10 && sy >= 10 && sx <= this.viewW - 10 && sy <= this.viewH - 10) {
-        const ringR = 10 + ((this.time * 22) % 14);
-        ctx.strokeStyle = ping.color;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
-        ctx.stroke();
-        drawOutlinedCanvasText(ctx, `${def.icon} ${ping.text}`, sx, sy - 16, {
-          sizePx: 8,
-          weight: 800,
-          fillStyle: ping.color,
-          strokeStyle: "#05040c",
-          lineWidth: 2,
-        });
-      } else {
-        const ex = Math.max(24, Math.min(this.viewW - 24, sx));
-        const ey = Math.max(22, Math.min(this.viewH - 22, sy));
-        drawOutlinedCanvasText(ctx, `${def.icon} ${ping.name}`, ex, ey, {
-          sizePx: 8,
-          weight: 800,
-          fillStyle: ping.color,
-          strokeStyle: "#05040c",
-          lineWidth: 2,
-        });
-      }
-      ctx.restore();
-    }
-
-    // 4. In-World Emote Speech Bubbles above Local & Remote Heroes
-    for (const em of this.activeEmoteBubbles) {
-      let wx: number | null = null;
-      let wy: number | null = null;
-      if (em.playerId === this.coop.localId) {
-        wx = this.player.x;
-        wy = this.player.y;
-      } else {
-        const rp = this.remotePlayers.get(em.playerId);
-        if (rp && this._isSameWorldInstance(rp.snap.mapId)) {
-          wx = rp.renderX;
-          wy = rp.renderY;
+    // 3. Tactical Ping Beacons
+    if (this.activePingBeacons.length > 0) {
+      for (let i = 0; i < this.activePingBeacons.length; i++) {
+        const ping = this.activePingBeacons[i]!;
+        const def = getCoopPingDef(ping.pingKind);
+        const sx = Math.round(ping.x - camX);
+        const sy = Math.round(ping.y - camY);
+        ctx.globalAlpha = Math.min(1, ping.ttl / 1.2);
+        if (sx >= 10 && sy >= 10 && sx <= this.viewW - 10 && sy <= this.viewH - 10) {
+          const ringR = 10 + ((this.time * 22) % 14);
+          ctx.strokeStyle = ping.color;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+          drawOutlinedCanvasText(ctx, `${def.icon} ${ping.text}`, sx, sy - 16, {
+            sizePx: 8,
+            weight: 800,
+            fillStyle: ping.color,
+            strokeStyle: "#05040c",
+            lineWidth: 2,
+          });
+        } else {
+          const ex = Math.max(24, Math.min(this.viewW - 24, sx));
+          const ey = Math.max(22, Math.min(this.viewH - 22, sy));
+          drawOutlinedCanvasText(ctx, `${def.icon} ${ping.name}`, ex, ey, {
+            sizePx: 8,
+            weight: 800,
+            fillStyle: ping.color,
+            strokeStyle: "#05040c",
+            lineWidth: 2,
+          });
         }
       }
-      if (wx === null || wy === null) continue;
-      const sx = Math.round(wx - camX);
-      const sy = Math.round(wy - camY) - 28 - Math.round((1 - em.ttl / em.maxTtl) * 6);
-      if (sx < -40 || sy < -20 || sx > this.viewW + 40 || sy > this.viewH + 20) continue;
-      const def = getCoopEmoteDef(em.emoteId);
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, em.ttl / 0.6);
-      drawOutlinedCanvasText(ctx, def.bubbleText, sx, sy, {
-        sizePx: 9,
-        weight: 800,
-        fillStyle: def.color,
-        strokeStyle: "#05040c",
-        lineWidth: 3,
-      });
-      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
+    // 4. In-World Emote Speech Bubbles
+    if (this.activeEmoteBubbles.length > 0) {
+      for (let i = 0; i < this.activeEmoteBubbles.length; i++) {
+        const em = this.activeEmoteBubbles[i]!;
+        let wx: number | null = null;
+        let wy: number | null = null;
+        if (em.playerId === this.coop.localId) {
+          wx = this.player.x;
+          wy = this.player.y;
+        } else {
+          const rp = this.remotePlayers.get(em.playerId);
+          if (rp && this._isSameWorldInstance(rp.snap.mapId)) {
+            wx = rp.renderX;
+            wy = rp.renderY;
+          }
+        }
+        if (wx === null || wy === null) continue;
+        const sx = Math.round(wx - camX);
+        const sy = Math.round(wy - camY) - 28 - Math.round((1 - em.ttl / em.maxTtl) * 6);
+        if (sx < -40 || sy < -20 || sx > this.viewW + 40 || sy > this.viewH + 20) continue;
+        const def = getCoopEmoteDef(em.emoteId);
+        ctx.globalAlpha = Math.min(1, em.ttl / 0.6);
+        drawOutlinedCanvasText(ctx, def.bubbleText, sx, sy, {
+          sizePx: 9,
+          weight: 800,
+          fillStyle: def.color,
+          strokeStyle: "#05040c",
+          lineWidth: 3,
+        });
+      }
+      ctx.globalAlpha = 1;
     }
   }
 

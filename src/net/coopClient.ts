@@ -1,12 +1,15 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import type Peer from "peerjs";
 import type { DataConnection } from "peerjs";
+import { EQUIP_SLOTS, type EquipSlot } from "../data/types";
 import {
   MAX_COOP_PLAYERS,
   generateRoomCode,
   normalizeRoomCode,
+  type CompactEquipSlot,
   type CoopTransportMode,
   type NetGamePacket,
+  type PlayerNetSnapshot,
   type WsClientToServerMsg,
   type WsServerToClientMsg,
 } from "./protocol";
@@ -81,6 +84,168 @@ const ROOM_WIDE_PACKET_TYPES = new Set<NetGamePacket["type"]>([
 
 const HIGH_FREQ_RELAY_TYPES = new Set<NetGamePacket["type"]>(["player_state", "world_state"]);
 const CLOUD_RELAY_MIN_INTERVAL_MS = 95;
+const COOP_IDLE_HEARTBEAT_MS = 2_000;
+
+function roundHalf(value: number): number {
+  return Number.isFinite(value) ? Math.round(value * 2) / 2 : 0;
+}
+
+function roundTenth(value: number): number {
+  return Number.isFinite(value) ? Math.round(value * 10) / 10 : 0;
+}
+
+function roundTwentieth(value: number): number {
+  return Number.isFinite(value) ? Math.round(value * 20) / 20 : 0;
+}
+
+function detachEventEmitter(target: unknown): void {
+  if (!target || typeof target !== "object") return;
+  const emitter = target as { removeAllListeners?: () => void };
+  if (typeof emitter.removeAllListeners === "function") {
+    try {
+      emitter.removeAllListeners();
+    } catch {
+      // ignore teardown listener cleanup errors
+    }
+  }
+}
+
+function detachWebSocketHandlers(sock: WebSocketLike | null | undefined): void {
+  if (!sock) return;
+  sock.onopen = null;
+  sock.onmessage = null;
+  sock.onerror = null;
+  sock.onclose = null;
+}
+
+export function isIdleDirtyCheckEligible(player: PlayerNetSnapshot): boolean {
+  return (
+    !player.downed &&
+    player.animState === "idle" &&
+    !player.inCombat &&
+    !player.bossActive &&
+    !player.skillRecast &&
+    !player.shieldGuard &&
+    !player.aegisActive &&
+    !player.buffActive &&
+    !player.turnFlash &&
+    !player.huntActive &&
+    !player.sprinting &&
+    !player.strafeDir &&
+    !player.droneActive &&
+    !player.cloneActive &&
+    (player.chargePct ?? 0) <= 0 &&
+    (!player.turrets || player.turrets.length === 0)
+  );
+}
+
+export function compactPlayerSnapshot(player: PlayerNetSnapshot): PlayerNetSnapshot {
+  const equip = {} as Record<EquipSlot, CompactEquipSlot | null>;
+  const rawEquip = (player.equip ?? {}) as Record<string, CompactEquipSlot | null | undefined>;
+  for (const slot of EQUIP_SLOTS) {
+    const entry = rawEquip[slot];
+    equip[slot] = entry
+      ? {
+          defId: entry.defId,
+          enh: entry.enh,
+          ...(entry.inf !== undefined ? { inf: entry.inf } : {}),
+        }
+      : null;
+  }
+  const turrets =
+    Array.isArray(player.turrets) && player.turrets.length > 0
+      ? player.turrets.map((t) => ({
+          uid: t.uid,
+          x: roundHalf(t.x),
+          y: roundHalf(t.y),
+          age: roundTenth(t.age),
+          maxLife: t.maxLife,
+        }))
+      : undefined;
+  return {
+    ...player,
+    hp: Number.isFinite(player.hp) ? Math.round(player.hp) : 0,
+    x: roundHalf(player.x),
+    y: roundHalf(player.y),
+    aimAngle: roundTenth(player.aimAngle),
+    attackProgress: roundTwentieth(player.attackProgress),
+    chargePct: roundTwentieth(player.chargePct),
+    walkTime: roundTenth(player.walkTime),
+    ...(Array.isArray(player.pinnedAchievements)
+      ? { pinnedAchievements: [...player.pinnedAchievements] }
+      : {}),
+    ...(turrets ? { turrets } : {}),
+    equip,
+  };
+}
+
+export function matchesCompactIdlePlayer(
+  raw: PlayerNetSnapshot,
+  prev: PlayerNetSnapshot
+): boolean {
+  if (
+    raw.id !== prev.id ||
+    raw.accountId !== prev.accountId ||
+    raw.name !== prev.name ||
+    raw.isHost !== prev.isHost ||
+    raw.classId !== prev.classId ||
+    raw.gender !== prev.gender ||
+    raw.level !== prev.level ||
+    Math.round(raw.hp) !== prev.hp ||
+    raw.maxHp !== prev.maxHp ||
+    roundHalf(raw.x) !== prev.x ||
+    roundHalf(raw.y) !== prev.y ||
+    raw.facing !== prev.facing ||
+    raw.facingDir !== prev.facingDir ||
+    roundTenth(raw.aimAngle) !== prev.aimAngle ||
+    Boolean(raw.downed) !== Boolean(prev.downed) ||
+    raw.mapId !== prev.mapId ||
+    raw.guildTag !== prev.guildTag ||
+    raw.title !== prev.title ||
+    raw.aura !== prev.aura ||
+    raw.avatarId !== prev.avatarId ||
+    raw.tagname !== prev.tagname ||
+    raw.aboutMe !== prev.aboutMe ||
+    raw.bannerId !== prev.bannerId ||
+    raw.nameplateFx !== prev.nameplateFx ||
+    raw.trailFx !== prev.trailFx ||
+    raw.finisherFx !== prev.finisherFx ||
+    raw.honorPoints !== prev.honorPoints ||
+    raw.animState !== prev.animState ||
+    raw.attackKind !== prev.attackKind ||
+    roundTwentieth(raw.attackProgress) !== prev.attackProgress ||
+    raw.comboStep !== prev.comboStep ||
+    raw.attackElement !== prev.attackElement ||
+    roundTwentieth(raw.chargePct) !== prev.chargePct ||
+    roundTenth(raw.walkTime) !== prev.walkTime ||
+    raw.atk !== prev.atk ||
+    raw.elementBonus !== prev.elementBonus ||
+    raw.weaponTier !== prev.weaponTier
+  ) {
+    return false;
+  }
+
+  const rawPins = raw.pinnedAchievements;
+  const prevPins = prev.pinnedAchievements;
+  const rawLen = rawPins?.length ?? 0;
+  const prevLen = prevPins?.length ?? 0;
+  if (rawLen !== prevLen) return false;
+  for (let i = 0; i < rawLen; i++) {
+    if (rawPins![i] !== prevPins![i]) return false;
+  }
+
+  const rawEquip = (raw.equip ?? {}) as Record<string, CompactEquipSlot | null | undefined>;
+  const prevEquip = (prev.equip ?? {}) as Record<string, CompactEquipSlot | null | undefined>;
+  for (const slot of EQUIP_SLOTS) {
+    const a = rawEquip[slot] ?? null;
+    const b = prevEquip[slot] ?? null;
+    if (a === b) continue;
+    if (!a || !b || a.defId !== b.defId || a.enh !== b.enh || a.inf !== b.inf) {
+      return false;
+    }
+  }
+  return true;
+}
 
 type PeerConstructor = typeof Peer;
 let cachedPeerConstructor: PeerConstructor | null = null;
@@ -168,7 +333,13 @@ export class CoopClient {
   private cloudLastSentAt = new Map<string, number>();
   private cloudPendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private cloudPendingPayloads = new Map<string, CloudPacketEnvelope>();
+  private transientTimers = new Set<ReturnType<typeof setTimeout>>();
   private sessionEpoch = 0;
+
+  // Outgoing player_state rounding & idle dirty-check state
+  private lastSentPlayerState: PlayerNetSnapshot | null = null;
+  private lastSentPlayerMapId: string | undefined = undefined;
+  private lastSentPlayerAt = 0;
 
   // WebSocket state
   private ws: WebSocketLike | null = null;
@@ -186,6 +357,27 @@ export class CoopClient {
     this.wsFactory =
       customWsFactory ??
       ((url: string) => new WebSocket(url) as unknown as WebSocketLike);
+  }
+
+  private _trackTimeout(fn: () => void, ms: number): ReturnType<typeof setTimeout> {
+    const timer = setTimeout(() => {
+      this.transientTimers.delete(timer);
+      fn();
+    }, ms);
+    this.transientTimers.add(timer);
+    return timer;
+  }
+
+  private _clearTrackedTimeout(timer: ReturnType<typeof setTimeout> | null | undefined) {
+    if (timer === null || timer === undefined) return;
+    clearTimeout(timer);
+    this.transientTimers.delete(timer);
+  }
+
+  private _resetOutgoingPlayerCache() {
+    this.lastSentPlayerState = null;
+    this.lastSentPlayerMapId = undefined;
+    this.lastSentPlayerAt = 0;
   }
 
   /** Registers local player world coordinates so incoming Co-op packets play distance-attenuated spatial SFX. */
@@ -227,6 +419,7 @@ export class CoopClient {
   private _notifyPeerJoinedOnce(peerId: string) {
     if (!peerId || peerId === this.localId || this.announcedPeers.has(peerId)) return;
     this.announcedPeers.add(peerId);
+    this._resetOutgoingPlayerCache();
     this.cb.onPeerJoined(peerId);
   }
 
@@ -283,6 +476,9 @@ export class CoopClient {
       } else if (pkt.type === "peer_left") {
         this.peerStepState.delete(pkt.playerId);
       }
+    }
+    if (pkt.type === "revive_player" && pkt.targetId === this.localId) {
+      this._resetOutgoingPlayerCache();
     }
     this.cb.onPacket(fromId, pkt);
   }
@@ -397,6 +593,28 @@ export class CoopClient {
   send(packet: NetGamePacket, targetId?: string) {
     if (this.status !== "connected") return;
 
+    if (packet.type === "player_state") {
+      if (!targetId) {
+        const now = Date.now();
+        if (
+          this.lastSentPlayerState &&
+          packet.mapId === this.lastSentPlayerMapId &&
+          now - this.lastSentPlayerAt < COOP_IDLE_HEARTBEAT_MS &&
+          isIdleDirtyCheckEligible(packet.player) &&
+          matchesCompactIdlePlayer(packet.player, this.lastSentPlayerState)
+        ) {
+          return;
+        }
+        const compactPlayer = compactPlayerSnapshot(packet.player);
+        this.lastSentPlayerState = compactPlayer;
+        this.lastSentPlayerMapId = packet.mapId;
+        this.lastSentPlayerAt = now;
+        packet = { ...packet, player: compactPlayer };
+      } else {
+        packet = { ...packet, player: compactPlayerSnapshot(packet.player) };
+      }
+    }
+
     if (this.mode === "ws") {
       if (!this.ws || this.ws.readyState !== 1) return;
       const roomWide = !targetId && ROOM_WIDE_PACKET_TYPES.has(packet.type);
@@ -496,8 +714,13 @@ export class CoopClient {
   disconnect() {
     this.sessionEpoch += 1;
     this.wsIntent = null;
+    this._resetOutgoingPlayerCache();
     if (this.wsRetryTimer !== null) clearTimeout(this.wsRetryTimer);
     this.wsRetryTimer = null;
+    for (const timer of this.transientTimers) {
+      clearTimeout(timer);
+    }
+    this.transientTimers.clear();
     if (!this.wsInitialSettled) {
       this.wsInitialSettled = true;
       this.wsInitialReject?.(new Error("Đã hủy kết nối Co-op."));
@@ -505,21 +728,24 @@ export class CoopClient {
     this.wsInitialResolve = null;
     this.wsInitialReject = null;
     if (this.ws) {
+      const sock = this.ws;
+      this.ws = null;
+      detachWebSocketHandlers(sock);
       try {
-        if (this.ws.readyState === 1) {
+        if (sock.readyState === 1) {
           const msg: WsClientToServerMsg = { op: "leave_room" };
-          this.ws.send(JSON.stringify(msg));
+          sock.send(JSON.stringify(msg));
         }
-        this.ws.close();
+        sock.close();
       } catch {
         // ignore close errors
       }
-      this.ws = null;
     }
 
     this._teardownCloudChannel(this.status === "connected");
 
     for (const c of this.guestConns.values()) {
+      detachEventEmitter(c);
       try {
         c.close();
       } catch {
@@ -530,6 +756,7 @@ export class CoopClient {
     this.announcedPeers.clear();
 
     if (this.hostConn) {
+      detachEventEmitter(this.hostConn);
       try {
         this.hostConn.close();
       } catch {
@@ -539,6 +766,7 @@ export class CoopClient {
     }
 
     if (this.peer) {
+      detachEventEmitter(this.peer);
       try {
         this.peer.destroy();
       } catch {
@@ -591,6 +819,7 @@ export class CoopClient {
   private _openWsAttempt() {
     const intent = this.wsIntent;
     if (!intent) return;
+    const epoch = this.sessionEpoch;
     let sock: WebSocketLike;
     try {
       sock = this.wsFactory(this.wsServerUrl);
@@ -598,9 +827,13 @@ export class CoopClient {
       this._scheduleWsReconnect();
       return;
     }
+    if (this.ws && this.ws !== sock) {
+      detachWebSocketHandlers(this.ws);
+    }
     this.ws = sock;
 
     sock.onopen = () => {
+      if (this.ws !== sock || epoch !== this.sessionEpoch) return;
       const hello: WsClientToServerMsg =
         intent.op === "create_room"
           ? { op: "create_room", roomCode: intent.code, name: this.playerName }
@@ -609,6 +842,7 @@ export class CoopClient {
     };
 
     sock.onmessage = (ev) => {
+      if (this.ws !== sock || epoch !== this.sessionEpoch) return;
       let msg: WsServerToClientMsg;
       try {
         msg = JSON.parse(String(ev.data)) as WsServerToClientMsg;
@@ -624,6 +858,7 @@ export class CoopClient {
         this.wsRetryAttempt = 0;
         this.wsRetryAfterMs = 0;
         this.wsIntent = { op: msg.isHost ? "create_room" : "join_room", code: msg.roomCode };
+        this._resetOutgoingPlayerCache();
         if (this.wsRetryTimer !== null) clearTimeout(this.wsRetryTimer);
         this.wsRetryTimer = null;
         if (!this.wsInitialSettled) {
@@ -637,6 +872,7 @@ export class CoopClient {
           `Phòng ${msg.roomCode} (${msg.isHost ? "Chủ phòng" : "Thành viên"} · ${msg.memberCount}/${MAX_COOP_PLAYERS})`
         );
       } else if (msg.op === "peer_joined") {
+        this._resetOutgoingPlayerCache();
         this.cb.onPeerJoined(msg.clientId);
       } else if (msg.op === "peer_left") {
         this.peerStepState.delete(msg.clientId);
@@ -694,14 +930,16 @@ export class CoopClient {
     };
 
     sock.onerror = () => {
+      if (this.ws !== sock || epoch !== this.sessionEpoch) return;
       this._setStatus("connecting", "Đang kết nối máy chủ, vui lòng chờ...");
       this._scheduleWsReconnect();
     };
 
     sock.onclose = () => {
+      detachWebSocketHandlers(sock);
       if (this.ws === sock) {
         this.ws = null;
-        if (!this.wsIntent) return;
+        if (epoch !== this.sessionEpoch || !this.wsIntent) return;
         this._setStatus("connecting", "Đang kết nối lại máy chủ...");
         this._scheduleWsReconnect();
       }
@@ -722,6 +960,7 @@ export class CoopClient {
       }
       return;
     }
+    const epoch = this.sessionEpoch;
     const baseDelay = Math.min(30_000, 1_000 * 2 ** Math.min(this.wsRetryAttempt, 5));
     const delay = Math.max(baseDelay, this.wsRetryAfterMs) + Math.floor(Math.random() * 1_000);
     this.wsRetryAttempt += 1;
@@ -729,6 +968,7 @@ export class CoopClient {
     this._setStatus("connecting", "Đang đánh thức máy chủ, vui lòng chờ...");
     this.wsRetryTimer = setTimeout(() => {
       this.wsRetryTimer = null;
+      if (epoch !== this.sessionEpoch || !this.wsIntent) return;
       this._openWsAttempt();
     }, delay);
   }
@@ -737,7 +977,10 @@ export class CoopClient {
     peer.on("connection", (conn) => {
       const totalRemote = this.guestConns.size + this.cloudGuestIds.size;
       if (totalRemote + 1 >= MAX_COOP_PLAYERS && !this.cloudGuestIds.has(conn.peer)) {
-        conn.on("open", () => conn.close());
+        conn.on("open", () => {
+          detachEventEmitter(conn);
+          conn.close();
+        });
         return;
       }
       conn.on("open", () => {
@@ -752,6 +995,7 @@ export class CoopClient {
         this._handleHostIncomingPacket(conn.peer, pkt);
       });
       const cleanup = () => {
+        detachEventEmitter(conn);
         if (this.guestConns.delete(conn.peer)) {
           this.peerStepState.delete(conn.peer);
           this.announcedPeers.delete(conn.peer);
@@ -927,7 +1171,7 @@ export class CoopClient {
     try {
       await new Promise<void>((resolve, reject) => {
         let settled = false;
-        const subTimer = setTimeout(() => {
+        const subTimer = this._trackTimeout(() => {
           if (!settled) {
             settled = true;
             reject(new Error("Quá thời gian kết nối phòng Online."));
@@ -936,7 +1180,7 @@ export class CoopClient {
 
         ch.subscribe(async (status, err) => {
           if (epoch !== this.sessionEpoch) {
-            clearTimeout(subTimer);
+            this._clearTrackedTimeout(subTimer);
             if (!settled) {
               settled = true;
               reject(new Error("Đã hủy kết nối Co-op."));
@@ -944,7 +1188,7 @@ export class CoopClient {
             return;
           }
           if (status === "SUBSCRIBED") {
-            clearTimeout(subTimer);
+            this._clearTrackedTimeout(subTimer);
             try {
               await ch.track({
                 role: "host",
@@ -961,7 +1205,7 @@ export class CoopClient {
               resolve();
             }
           } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-            clearTimeout(subTimer);
+            this._clearTrackedTimeout(subTimer);
             if (!settled) {
               settled = true;
               reject(err instanceof Error ? err : new Error("Không thể mở kênh phòng Online."));
@@ -1059,9 +1303,10 @@ export class CoopClient {
       });
       this.peer = peer;
 
-      const openTimeout = setTimeout(() => {
+      const openTimeout = this._trackTimeout(() => {
         if (!settled && epoch === this.sessionEpoch) {
           settled = true;
+          detachEventEmitter(peer);
           try {
             peer.destroy();
           } catch {
@@ -1075,8 +1320,9 @@ export class CoopClient {
       }, 8000);
 
       peer.on("open", () => {
-        clearTimeout(openTimeout);
+        this._clearTrackedTimeout(openTimeout);
         if (epoch !== this.sessionEpoch) {
+          detachEventEmitter(peer);
           try {
             peer.destroy();
           } catch {
@@ -1095,10 +1341,11 @@ export class CoopClient {
       });
 
       peer.on("error", (err) => {
-        clearTimeout(openTimeout);
+        this._clearTrackedTimeout(openTimeout);
         if (epoch !== this.sessionEpoch) return;
         if (err.type === "unavailable-id" && !hasCustomCode && retryAttempt < 2 && !settled) {
           settled = true;
+          detachEventEmitter(peer);
           try {
             peer.destroy();
           } catch {
@@ -1212,7 +1459,7 @@ export class CoopClient {
     try {
       await new Promise<void>((resolve, reject) => {
         let settled = false;
-        const t = setTimeout(() => {
+        const t = this._trackTimeout(() => {
           if (!settled) {
             settled = true;
             reject(new Error("cloud_sub_timeout"));
@@ -1220,7 +1467,7 @@ export class CoopClient {
         }, 6000);
         ch.subscribe(async (status) => {
           if (epoch !== this.sessionEpoch) {
-            clearTimeout(t);
+            this._clearTrackedTimeout(t);
             if (!settled) {
               settled = true;
               reject(new Error("Đã hủy kết nối Co-op."));
@@ -1228,7 +1475,7 @@ export class CoopClient {
             return;
           }
           if (status === "SUBSCRIBED") {
-            clearTimeout(t);
+            this._clearTrackedTimeout(t);
             try {
               await ch.track({ role: "guest", id: guestId, name: this.playerName, ts: Date.now() });
             } catch {
@@ -1239,7 +1486,7 @@ export class CoopClient {
               resolve();
             }
           } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-            clearTimeout(t);
+            this._clearTrackedTimeout(t);
             if (!settled) {
               settled = true;
               reject(new Error("cloud_sub_error"));
@@ -1268,19 +1515,23 @@ export class CoopClient {
           .catch(() => {});
       };
       sendReq();
-      const rePingTimer = setTimeout(sendReq, 650);
+      const rePingTimer = this._trackTimeout(sendReq, 650);
+      let ackTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
 
       let ack: { hostId: string; peerAvailable: boolean } | null = null;
       let rejectedReason: string | null = null;
       try {
         ack = await Promise.race([
           ctrlAckPromise,
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2400)),
+          new Promise<null>((resolve) => {
+            ackTimeoutTimer = this._trackTimeout(() => resolve(null), 2400);
+          }),
         ]);
       } catch (err) {
         rejectedReason = err instanceof Error ? err.message : `Không thể vào phòng [${code}].`;
       } finally {
-        clearTimeout(rePingTimer);
+        this._clearTrackedTimeout(rePingTimer);
+        this._clearTrackedTimeout(ackTimeoutTimer);
       }
 
       if (rejectedReason) {
@@ -1341,18 +1592,23 @@ export class CoopClient {
     return new Promise((resolve) => {
       let settled = false;
       let peer: Peer | null = null;
+      let timer: ReturnType<typeof setTimeout> | null = null;
       const finish = (ok: boolean) => {
         if (settled) return;
         settled = true;
-        clearTimeout(timer);
+        this._clearTrackedTimeout(timer);
         if (!ok && peer) {
+          detachEventEmitter(peer);
           try {
             peer.destroy();
           } catch {
             // ignore
           }
           if (this.peer === peer) this.peer = null;
-          this.hostConn = null;
+          if (this.hostConn) {
+            detachEventEmitter(this.hostConn);
+            this.hostConn = null;
+          }
         }
         resolve(ok);
       };
@@ -1363,7 +1619,7 @@ export class CoopClient {
         return;
       }
 
-      const timer = setTimeout(() => finish(false), timeoutMs);
+      timer = this._trackTimeout(() => finish(false), timeoutMs);
 
       void loadPeerConstructor()
         .then((PeerCtor) => {
@@ -1402,6 +1658,7 @@ export class CoopClient {
             });
 
             conn.on("close", () => {
+              detachEventEmitter(conn);
               if (this.status === "connected" && this.hostConn === conn) {
                 this.disconnect();
                 this._setStatus("offline", "Chủ phòng đã đóng phòng Co-op.");
@@ -1450,7 +1707,7 @@ export class CoopClient {
       });
       this.peer = peer;
 
-      const timeout = setTimeout(() => {
+      const timeout = this._trackTimeout(() => {
         if (!settled && epoch === this.sessionEpoch) {
           settled = true;
           this.disconnect();
@@ -1462,7 +1719,7 @@ export class CoopClient {
 
       peer.on("open", (id) => {
         if (epoch !== this.sessionEpoch) {
-          clearTimeout(timeout);
+          this._clearTrackedTimeout(timeout);
           return;
         }
         this.localId = id;
@@ -1471,7 +1728,7 @@ export class CoopClient {
         this.hostConn = conn;
 
         conn.on("open", () => {
-          clearTimeout(timeout);
+          this._clearTrackedTimeout(timeout);
           if (epoch !== this.sessionEpoch) return;
           settled = true;
           this._setStatus("connected", `Đã vào phòng [${code}]!`);
@@ -1485,7 +1742,8 @@ export class CoopClient {
         });
 
         conn.on("close", () => {
-          clearTimeout(timeout);
+          this._clearTrackedTimeout(timeout);
+          detachEventEmitter(conn);
           if (this.status === "connected" && epoch === this.sessionEpoch) {
             this.disconnect();
             this._setStatus("offline", "Chủ phòng đã đóng phòng Co-op.");
@@ -1493,7 +1751,7 @@ export class CoopClient {
         });
 
         conn.on("error", (err) => {
-          clearTimeout(timeout);
+          this._clearTrackedTimeout(timeout);
           if (epoch !== this.sessionEpoch) return;
           this._setStatus("error", `Không thể kết nối vào phòng [${code}].`);
           if (!settled) {
@@ -1504,7 +1762,7 @@ export class CoopClient {
       });
 
       peer.on("error", (err) => {
-        clearTimeout(timeout);
+        this._clearTrackedTimeout(timeout);
         if (epoch !== this.sessionEpoch) return;
         const m =
           err.type === "peer-unavailable"

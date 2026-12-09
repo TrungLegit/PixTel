@@ -130,6 +130,53 @@ export interface ChiptuneSynthOptions {
 const MAX_GAIN_AT_FULL_VOLUME = 0.34;
 const DEFAULT_VOLUME = 0.8;
 
+const NPC_VOICE_SKIP_RE = /[\s.,!?;:'"()[\]—–\-…]/;
+const NPC_SEMITONE_OFFSETS = [-2, -1, 0, 1, 2, 3] as const;
+const NPC_SEMITONE_MULS = new Float64Array(NPC_SEMITONE_OFFSETS.map((s) => Math.pow(2, s / 12)));
+
+const MAGE_ATK_SCALE = [440, 554, 659, 880] as const;
+const MAGE_CHARGE_CHORD = [523, 659, 784, 1046] as const;
+const KNIGHT_ULT_NOTES = [392, 523, 659, 784, 1046] as const;
+const MAGE_ULT_RAINBOW = [523, 587, 659, 740, 880, 988, 1175] as const;
+const RANGER_ULT_HUNT = [440, 554, 659, 880, 1318] as const;
+const PRISM_ACCENT_NOTES = [659, 880, 1175, 1568] as const;
+const REFRACT_NOTES = [784, 1046, 1318, 1568] as const;
+const MAGIC_PITCHES = [420, 620, 320] as const;
+const BOSS_SUMMON_NOTES = [220, 277, 330, 440] as const;
+const BOSS_GLITCH_NOTES = [180, 720, 120, 960] as const;
+const CHEST_OPEN_NOTES = [392, 494, 587, 784, 988] as const;
+const WAYPOINT_CHIME_NOTES = [262, 330, 392, 523, 659, 784, 1046] as const;
+const LORE_NOTES_FULL = [440, 554, 659, 880, 1109] as const;
+const LORE_NOTES_SHORT = [440, 659, 880] as const;
+const FORGE_REROLL_NOTES = [420, 640, 510, 780] as const;
+const MATRIX_CHANNEL_NOTES = [294, 370, 440, 587, 740, 880] as const;
+const QUEST_COMPLETE_NOTES = [523, 659, 784, 1046] as const;
+const LEVEL_UP_NOTES = [392, 523, 659, 784, 1046, 1318] as const;
+const HP_CONSUMABLE_NOTES = [523, 659, 784] as const;
+const CHAR_CREATED_NOTES = [523, 659, 784, 1046, 1318] as const;
+const HIDDEN_DROP_NOTES = [523, 659, 784, 1046, 1318, 1568] as const;
+const REWARD_CLAIM_NOTES = [523.25, 659.25, 783.99, 1046.5, 1318.51] as const;
+const GACHA_FAKEOUT_SURGE = [523, 659, 784, 1046, 1318, 1568, 2093] as const;
+const GACHA_LEGENDARY_FANFARE = [523, 659, 784, 1046, 988, 1046, 1318, 1568, 2093] as const;
+const GACHA_EPIC_NOTES = [440, 554, 659, 880, 1109, 1318] as const;
+const GACHA_RARE_NOTES = [392, 494, 587, 784] as const;
+
+// Pre-allocated white & 15-bit LFSR noise lookup tables (11025 samples = 0.5s @ 22050Hz)
+const SHARED_NOISE_LUT_LEN = 11025;
+const SHARED_WHITE_NOISE_LUT = new Float32Array(SHARED_NOISE_LUT_LEN);
+const SHARED_LFSR_NOISE_LUT = new Float32Array(SHARED_NOISE_LUT_LEN);
+{
+  let rng = 0x13579bdf;
+  let reg = 0x7fff;
+  for (let i = 0; i < SHARED_NOISE_LUT_LEN; i++) {
+    rng = (rng * 1664525 + 1013904223) | 0;
+    SHARED_WHITE_NOISE_LUT[i] = (rng >>> 8) / 8388608 - 1;
+    const bit = ((reg >> 0) ^ (reg >> 1)) & 1;
+    reg = (reg >> 1) | (bit << 14);
+    SHARED_LFSR_NOISE_LUT[i] = reg & 1 ? 0.92 : -0.92;
+  }
+}
+
 /**
  * Computes 2D Retro Spatial Audio attenuation, stereo pan, and distance low-pass cutoff
  * for Co-op teammates and off-center world events (calibrated to PixTel's 480x270 viewport & 420px sync radius).
@@ -208,6 +255,7 @@ export class ChiptuneSynth {
   private master: GainNode | null = null;
   private whiteNoiseBuf: AudioBuffer | null = null;
   private lfsrNoiseBuf: AudioBuffer | null = null;
+  private silentUnlockBuf: AudioBuffer | null = null;
 
   muted = false;
   private volume = DEFAULT_VOLUME;
@@ -432,9 +480,22 @@ export class ChiptuneSynth {
   private _playSilentIosUnlockPulse() {
     if (!this.ctx) return;
     try {
-      const buf = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 22050);
+      if (typeof this.ctx.createBuffer !== "function" || typeof this.ctx.createBufferSource !== "function") {
+        return;
+      }
+      if (!this.silentUnlockBuf) {
+        this.silentUnlockBuf = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 22050);
+      }
       const src = this.ctx.createBufferSource();
-      src.buffer = buf;
+      src.buffer = this.silentUnlockBuf;
+      src.onended = () => {
+        src.onended = null;
+        try {
+          (src as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      };
       src.connect(this.ctx.destination);
       src.start(0);
     } catch {
@@ -443,34 +504,39 @@ export class ChiptuneSynth {
   }
 
   private _initSharedNoiseBuffers() {
-    if (!this.ctx) return;
+    if (!this.ctx || (this.whiteNoiseBuf && this.lfsrNoiseBuf)) return;
     const sr = this.ctx.sampleRate || 22050;
     const len = Math.max(256, Math.floor(sr * 0.5));
 
-    const white = this.ctx.createBuffer(1, len, sr);
-    const wData = white.getChannelData(0);
-    let rng = 0x13579bdf;
-    for (let i = 0; i < len; i++) {
-      rng = (rng * 1664525 + 1013904223) | 0;
-      wData[i] = ((rng >>> 8) / 8388608) - 1;
+    if (!this.whiteNoiseBuf) {
+      const white = this.ctx.createBuffer(1, len, sr);
+      const wData = white.getChannelData(0);
+      if (len === SHARED_NOISE_LUT_LEN) {
+        wData.set(SHARED_WHITE_NOISE_LUT);
+      } else {
+        for (let i = 0; i < len; i++) {
+          wData[i] = SHARED_WHITE_NOISE_LUT[i % SHARED_NOISE_LUT_LEN];
+        }
+      }
+      this.whiteNoiseBuf = white;
     }
-    this.whiteNoiseBuf = white;
 
     // 15-bit NES/SNES LFSR periodic metallic noise buffer (authentic 16-bit crunch, 0 GC!)
-    const lfsr = this.ctx.createBuffer(1, len, sr);
-    const lData = lfsr.getChannelData(0);
-    let reg = 0x7fff;
-    let cur = 1;
-    const hold = Math.max(1, Math.round(sr / 11025));
-    for (let i = 0; i < len; i++) {
-      if (i % hold === 0) {
-        const bit = ((reg >> 0) ^ (reg >> 1)) & 1;
-        reg = (reg >> 1) | (bit << 14);
-        cur = reg & 1 ? 0.92 : -0.92;
+    if (!this.lfsrNoiseBuf) {
+      const lfsr = this.ctx.createBuffer(1, len, sr);
+      const lData = lfsr.getChannelData(0);
+      const hold = Math.max(1, Math.round(sr / 11025));
+      if (hold === 2 && len === SHARED_NOISE_LUT_LEN) {
+        for (let i = 0; i < len; i++) {
+          lData[i] = SHARED_LFSR_NOISE_LUT[(i >> 1) % SHARED_NOISE_LUT_LEN];
+        }
+      } else {
+        for (let i = 0; i < len; i++) {
+          lData[i] = SHARED_LFSR_NOISE_LUT[Math.floor(i / hold) % SHARED_NOISE_LUT_LEN];
+        }
       }
-      lData[i] = cur;
+      this.lfsrNoiseBuf = lfsr;
     }
-    this.lfsrNoiseBuf = lfsr;
   }
 
   private throttle(key: string, minMs: number): boolean {
@@ -621,19 +687,40 @@ export class ChiptuneSynth {
     const now = this.ctx.currentTime;
     if (!Number.isFinite(now)) return false;
     const t0 = now + safeDelay;
+    let src: AudioBufferSourceNode | null = null;
+    let g: GainNode | null = null;
+    const cleanup = () => {
+      if (src) {
+        src.onended = null;
+        try {
+          (src as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+      if (g) {
+        try {
+          (g as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+    };
     try {
-      const src = this.ctx.createBufferSource();
+      src = this.ctx.createBufferSource();
       src.buffer = buf;
       if (src.playbackRate) {
         src.playbackRate.value = safeRate;
       }
-      const g = this.ctx.createGain();
+      g = this.ctx.createGain();
       g.gain.setValueAtTime(safeVol, t0);
+      src.onended = cleanup;
       src.connect(g);
       g.connect(dest ?? this.master);
       src.start(t0);
       return true;
     } catch {
+      cleanup();
       return false;
     }
   }
@@ -696,9 +783,28 @@ export class ChiptuneSynth {
     const t0 = now + safeDelay;
     const fStart = Math.max(28, Math.min(20000, freq));
     const fEnd = Number.isFinite(endFreq) ? Math.max(28, Math.min(20000, endFreq)) : fStart;
+    let osc: OscillatorNode | null = null;
+    let g: GainNode | null = null;
+    const cleanup = () => {
+      if (osc) {
+        osc.onended = null;
+        try {
+          (osc as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+      if (g) {
+        try {
+          (g as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+    };
     try {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
+      osc = this.ctx.createOscillator();
+      g = this.ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(fStart, t0);
       if (fEnd !== fStart) {
@@ -706,12 +812,13 @@ export class ChiptuneSynth {
       }
       g.gain.setValueAtTime(safeVol, t0);
       g.gain.exponentialRampToValueAtTime(0.001, t0 + safeDur);
+      osc.onended = cleanup;
       osc.connect(g);
       g.connect(dest ?? this.master);
       osc.start(t0);
       osc.stop(t0 + safeDur + 0.01);
     } catch {
-      // Ignore transient WebAudio scheduling errors
+      cleanup();
     }
   }
 
@@ -739,17 +846,45 @@ export class ChiptuneSynth {
     const buf = metallic ? this.lfsrNoiseBuf : this.whiteNoiseBuf;
     if (!buf) return;
 
+    let src: AudioBufferSourceNode | null = null;
+    let flt: BiquadFilterNode | null = null;
+    let g: GainNode | null = null;
+    const cleanup = () => {
+      if (src) {
+        src.onended = null;
+        try {
+          (src as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+      if (flt) {
+        try {
+          (flt as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+      if (g) {
+        try {
+          (g as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+    };
     try {
-      const src = this.ctx.createBufferSource();
+      src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.loop = safeDur > buf.duration;
-      const flt = this.ctx.createBiquadFilter();
+      flt = this.ctx.createBiquadFilter();
       flt.type = filterType;
       flt.frequency.value = safeFilterFreq;
-      const g = this.ctx.createGain();
+      g = this.ctx.createGain();
       const t0 = now + safeDelay;
       g.gain.setValueAtTime(safeVol, t0);
       g.gain.exponentialRampToValueAtTime(0.001, t0 + safeDur);
+      src.onended = cleanup;
       src.connect(flt);
       flt.connect(g);
       g.connect(dest ?? this.master);
@@ -757,7 +892,7 @@ export class ChiptuneSynth {
       src.start(t0, offset);
       src.stop(t0 + safeDur + 0.01);
     } catch {
-      // Ignore transient WebAudio scheduling errors
+      cleanup();
     }
   }
 
@@ -782,8 +917,7 @@ export class ChiptuneSynth {
       this.tone(f * 1.5, f * 0.65, 0.08, "square", 0.12, 0.015, dest);
       this.noise(isFinisher ? 0.1 : 0.065, 0.15, 2200 + step * 350, 0, true, "bandpass", dest);
     } else if (classId === "chroma_mage") {
-      const scale = [440, 554, 659, 880];
-      const f = scale[step % scale.length];
+      const f = MAGE_ATK_SCALE[step % MAGE_ATK_SCALE.length];
       this.tone(f, f * (isFinisher ? 1.65 : 1.35), 0.12, "triangle", 0.22, 0, dest);
       this.tone(f * 0.5, f * 0.95, 0.1, "square", 0.1, 0.02, dest);
     } else if (classId === "bit_rogue") {
@@ -854,8 +988,10 @@ export class ChiptuneSynth {
       this.noise(0.18, 0.22, 950, 0.05, true, "lowpass", dest);
     } else if (classId === "chroma_mage") {
       // Nova prism burst
-      const chord = [523, 659, 784, 1046];
-      chord.forEach((n, i) => this.tone(n, n * 1.18, 0.15, "triangle", 0.2, i * 0.025, dest));
+      for (let i = 0; i < MAGE_CHARGE_CHORD.length; i++) {
+        const n = MAGE_CHARGE_CHORD[i];
+        this.tone(n, n * 1.18, 0.15, "triangle", 0.2, i * 0.025, dest);
+      }
     } else if (classId === "bit_rogue") {
       // Cross-shadow execution slice
       this.tone(780, 190, 0.09, "sawtooth", 0.22, 0, dest);
@@ -914,13 +1050,17 @@ export class ChiptuneSynth {
   playClassUltimate(classId: ClassId, dest?: AudioNode) {
     if (classId === "prism_knight") {
       // Bão Kiếm Ánh Sáng: radiant paladin fanfare + whirling blade cadence
-      const notes = [392, 523, 659, 784, 1046];
-      notes.forEach((n, i) => this.tone(n, n * 1.04, 0.16, "square", 0.2, i * 0.045, dest));
+      for (let i = 0; i < KNIGHT_ULT_NOTES.length; i++) {
+        const n = KNIGHT_ULT_NOTES[i];
+        this.tone(n, n * 1.04, 0.16, "square", 0.2, i * 0.045, dest);
+      }
       this.noise(0.28, 0.18, 2800, 0.08, true, "bandpass", dest);
     } else if (classId === "chroma_mage") {
       // Mưa Thiên Thạch Thất Sắc: cosmic 7-color starfall glissando
-      const rainbow = [523, 587, 659, 740, 880, 988, 1175];
-      rainbow.forEach((n, i) => this.tone(n, n * 0.85, 0.15, "triangle", 0.21, i * 0.04, dest));
+      for (let i = 0; i < MAGE_ULT_RAINBOW.length; i++) {
+        const n = MAGE_ULT_RAINBOW[i];
+        this.tone(n, n * 0.85, 0.15, "triangle", 0.21, i * 0.04, dest);
+      }
       this.tone(220, 880, 0.3, "sawtooth", 0.16, 0, dest);
     } else if (classId === "bit_rogue") {
       // Phân Thân Ảo Ảnh: ninja smoke poof + twin neon phase-shift echo
@@ -930,8 +1070,10 @@ export class ChiptuneSynth {
       this.tone(880, 260, 0.12, "sawtooth", 0.18, 0.12, dest);
     } else if (classId === "chroma_ranger") {
       // Chromatic Hunt: wind-chime hunting horn + rapid bow harmonic chord
-      const hunt = [440, 554, 659, 880, 1318];
-      hunt.forEach((n, i) => this.tone(n, n * 1.12, 0.14, "triangle", 0.21, i * 0.038, dest));
+      for (let i = 0; i < RANGER_ULT_HUNT.length; i++) {
+        const n = RANGER_ULT_HUNT[i];
+        this.tone(n, n * 1.12, 0.14, "triangle", 0.21, i * 0.038, dest);
+      }
       this.noise(0.16, 0.16, 4800, 0.04, false, "highpass", dest);
     } else {
       // Pixel Tinker Drone Quá Tải: turbine spin-up + dual lock-on chirps
@@ -964,9 +1106,10 @@ export class ChiptuneSynth {
         this.tone(1420, 560, 0.06, "square", 0.17, delay + 0.04, dest);
         break;
       case "prism":
-        [659, 880, 1175, 1568].forEach((n, i) =>
-          this.tone(n, n * 1.05, 0.09, "triangle", 0.16, delay + i * 0.025, dest)
-        );
+        for (let i = 0; i < PRISM_ACCENT_NOTES.length; i++) {
+          const n = PRISM_ACCENT_NOTES[i];
+          this.tone(n, n * 1.05, 0.09, "triangle", 0.16, delay + i * 0.025, dest);
+        }
         break;
       case "void":
         this.tone(210, 46, 0.18, "sawtooth", 0.2, delay, dest);
@@ -996,15 +1139,17 @@ export class ChiptuneSynth {
 
   /** Synthesizes a dual-layered 16-bit reaction burst combining both interacting elements! */
   playReaction(elemA: ElementType, elemB: ElementType, fromPrism = false, dest?: AudioNode) {
-    const key = [elemA, elemB].sort().join("+");
+    const key = elemA <= elemB ? `${elemA}+${elemB}` : `${elemB}+${elemA}`;
     if (!dest && !this.throttle(`rx_${key}`, 65)) return;
     this._playElementAccent(elemA, 0, dest);
     this._playElementAccent(elemB, 0.045, dest);
     // Punchy impact core
     this.tone(165, 48, 0.2, "sawtooth", 0.22, 0, dest);
     if (fromPrism || elemA === "prism" || elemB === "prism") {
-      const refract = [784, 1046, 1318, 1568];
-      refract.forEach((f, i) => this.tone(f, f * 1.06, 0.12, "triangle", 0.18, 0.05 + i * 0.03, dest));
+      for (let i = 0; i < REFRACT_NOTES.length; i++) {
+        const f = REFRACT_NOTES[i];
+        this.tone(f, f * 1.06, 0.12, "triangle", 0.18, 0.05 + i * 0.03, dest);
+      }
     }
     this._recordEvent({
       tag: `reaction:${key}`,
@@ -1024,7 +1169,7 @@ export class ChiptuneSynth {
 
   playMagic(elementIdx = 0, dest?: AudioNode) {
     if (!dest && !this.throttle("magic", 55)) return;
-    const base = [420, 620, 320][elementIdx % 3];
+    const base = MAGIC_PITCHES[elementIdx % 3];
     this.tone(base, base * 1.55, 0.12, "triangle", 0.22, 0, dest);
     this.tone(base * 0.5, base * 0.9, 0.11, "square", 0.1, 0, dest);
     this._recordEvent({ tag: "magic", mode: "procedural", freq: base });
@@ -1120,16 +1265,18 @@ export class ChiptuneSynth {
       this.tone(135, 36, 0.28, "sawtooth", 0.26, 0, dest);
       this.noise(0.22, 0.22, 520, 0, true, "lowpass", dest);
     } else if (kind === "summon") {
-      [220, 277, 330, 440].forEach((f, i) =>
-        this.tone(f, f * 1.08, 0.14, "triangle", 0.17, i * 0.045, dest)
-      );
+      for (let i = 0; i < BOSS_SUMMON_NOTES.length; i++) {
+        const f = BOSS_SUMMON_NOTES[i];
+        this.tone(f, f * 1.08, 0.14, "triangle", 0.17, i * 0.045, dest);
+      }
     } else if (kind === "barrage") {
       this.tone(540, 220, 0.11, "square", 0.18, 0, dest);
       this.tone(620, 250, 0.11, "square", 0.16, 0.055, dest);
     } else if (kind === "glitch") {
-      [180, 720, 120, 960].forEach((f, i) =>
-        this.tone(f, f * 0.7, 0.055, "square", 0.18, i * 0.038, dest)
-      );
+      for (let i = 0; i < BOSS_GLITCH_NOTES.length; i++) {
+        const f = BOSS_GLITCH_NOTES[i];
+        this.tone(f, f * 0.7, 0.055, "square", 0.18, i * 0.038, dest);
+      }
       this.noise(0.14, 0.18, 4200, 0, true, "bandpass", dest);
     } else {
       // danger telegraph glint
@@ -1152,15 +1299,18 @@ export class ChiptuneSynth {
     const minMs = sprinting ? 285 : 390;
     if (!dest && !this.throttle("footstep", minMs)) return;
 
-    const clipMap: Record<FootstepSurfaceId, HybridSfxId> = {
-      town: "step_town",
-      meadow: "step_meadow",
-      quartz: "step_quartz",
-      amber: "step_amber",
-      ruins: "step_ruins",
-      water: "step_water",
-    };
-    const clipId = clipMap[surface] ?? "step_meadow";
+    const clipId: HybridSfxId =
+      surface === "town"
+        ? "step_town"
+        : surface === "quartz"
+          ? "step_quartz"
+          : surface === "amber"
+            ? "step_amber"
+            : surface === "ruins"
+              ? "step_ruins"
+              : surface === "water"
+                ? "step_water"
+                : "step_meadow";
     const jitter = 0.93 + Math.random() * 0.14 + (sprinting ? 0.06 : 0);
     const vol = sprinting ? 0.16 : 0.11;
 
@@ -1197,21 +1347,28 @@ export class ChiptuneSynth {
 
   playChestOpen(dest?: AudioNode) {
     this.playHybrid("chest_open", { vol: 0.82, dest }, (d) => {
-      const notes = [392, 494, 587, 784, 988];
-      notes.forEach((n, i) => this.tone(n, n, 0.12, "square", 0.2, i * 0.07, d));
+      for (let i = 0; i < CHEST_OPEN_NOTES.length; i++) {
+        const n = CHEST_OPEN_NOTES[i];
+        this.tone(n, n, 0.12, "square", 0.2, i * 0.07, d);
+      }
     });
   }
 
   playWaypoint(dest?: AudioNode) {
     this.playHybrid("waypoint_chime", { vol: 0.8, dest }, (d) => {
-      const chord = [262, 330, 392, 523, 659, 784, 1046];
-      chord.forEach((n, i) => this.tone(n, n * 1.02, 0.24, "triangle", 0.2, i * 0.065, d));
+      for (let i = 0; i < WAYPOINT_CHIME_NOTES.length; i++) {
+        const n = WAYPOINT_CHIME_NOTES[i];
+        this.tone(n, n * 1.02, 0.24, "triangle", 0.2, i * 0.065, d);
+      }
     });
   }
 
   playLoreDecode(firstTime = true) {
-    const notes = firstTime ? [440, 554, 659, 880, 1109] : [440, 659, 880];
-    notes.forEach((n, i) => this.tone(n, n * 1.01, 0.16, "triangle", 0.18, i * 0.06));
+    const notes = firstTime ? LORE_NOTES_FULL : LORE_NOTES_SHORT;
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      this.tone(n, n * 1.01, 0.16, "triangle", 0.18, i * 0.06);
+    }
     this._recordEvent({ tag: "lore_decode", mode: "procedural" });
   }
 
@@ -1295,15 +1452,14 @@ export class ChiptuneSynth {
 
   /** Plays a crisp 16-bit JRPG typewriter blip using each NPC/Boss/Hero's signature frequency! */
   playNpcVoice(speakerOrId?: string, char = "a", fallbackClassId: ClassId = "prism_knight"): number {
-    if (char && /[\s.,!?;:'"()[\]—–\-…]/.test(char)) return 0;
+    if (char && NPC_VOICE_SKIP_RE.test(char)) return 0;
     if (!this.throttle("npc_voice", 40)) return 0;
 
     const prof = this.resolveVoiceProfile(speakerOrId, fallbackClassId);
     const code = char ? char.charCodeAt(0) : 97;
-    const semitoneOffsets = [-2, -1, 0, 1, 2, 3];
-    const semi = semitoneOffsets[code % semitoneOffsets.length];
+    const semiMul = NPC_SEMITONE_MULS[code % NPC_SEMITONE_MULS.length];
     const glitchMul = prof.glitch ? (code % 2 === 0 ? 1.35 : 0.74) : 1.0;
-    const freq = Math.round(prof.baseFreq * Math.pow(2, semi / 12) * glitchMul);
+    const freq = Math.round(prof.baseFreq * semiMul * glitchMul);
 
     this.tone(freq, freq * (prof.glitch ? 0.82 : 1.06), prof.dur, prof.wave, prof.vol);
     if (prof.harmonicRatio) {
@@ -1367,9 +1523,10 @@ export class ChiptuneSynth {
 
   playFateReroll() {
     // Rattling crystal dice + destiny chord
-    [420, 640, 510, 780].forEach((f, i) => {
+    for (let i = 0; i < FORGE_REROLL_NOTES.length; i++) {
+      const f = FORGE_REROLL_NOTES[i];
       this.tone(f, f * 1.15, 0.04, "square", 0.14, i * 0.04);
-    });
+    }
     this.tone(659, 1318, 0.2, "triangle", 0.22, 0.18);
     this._recordEvent({ tag: "fate_reroll", mode: "procedural" });
   }
@@ -1381,8 +1538,10 @@ export class ChiptuneSynth {
   }
 
   playMatrixChannel() {
-    const notes = [294, 370, 440, 587, 740, 880];
-    notes.forEach((n, i) => this.tone(n, n * 1.06, 0.18, "triangle", 0.17, i * 0.18));
+    for (let i = 0; i < MATRIX_CHANNEL_NOTES.length; i++) {
+      const n = MATRIX_CHANNEL_NOTES[i];
+      this.tone(n, n * 1.06, 0.18, "triangle", 0.17, i * 0.18);
+    }
     this._recordEvent({ tag: "matrix_channel", mode: "procedural" });
   }
 
@@ -1394,14 +1553,18 @@ export class ChiptuneSynth {
   }
 
   playQuestComplete() {
-    const fanfare = [523, 659, 784, 1046];
-    fanfare.forEach((n, i) => this.tone(n, n, 0.16, "square", 0.2, i * 0.085));
+    for (let i = 0; i < QUEST_COMPLETE_NOTES.length; i++) {
+      const n = QUEST_COMPLETE_NOTES[i];
+      this.tone(n, n, 0.16, "square", 0.2, i * 0.085);
+    }
     this._recordEvent({ tag: "quest_complete", mode: "procedural" });
   }
 
   playLevelUp() {
-    const notes = [392, 523, 659, 784, 1046, 1318];
-    notes.forEach((n, i) => this.tone(n, n, 0.15, "square", 0.21, i * 0.07));
+    for (let i = 0; i < LEVEL_UP_NOTES.length; i++) {
+      const n = LEVEL_UP_NOTES[i];
+      this.tone(n, n, 0.15, "square", 0.21, i * 0.07);
+    }
     this._recordEvent({ tag: "level_up", mode: "procedural" });
   }
 
@@ -1413,7 +1576,10 @@ export class ChiptuneSynth {
 
   playConsumable(group: ConsumableGroup = "hp") {
     if (group === "hp") {
-      [523, 659, 784].forEach((n, i) => this.tone(n, n * 1.05, 0.1, "triangle", 0.18, i * 0.045));
+      for (let i = 0; i < HP_CONSUMABLE_NOTES.length; i++) {
+        const n = HP_CONSUMABLE_NOTES[i];
+        this.tone(n, n * 1.05, 0.1, "triangle", 0.18, i * 0.045);
+      }
     } else if (group === "stamina") {
       this.tone(440, 880, 0.09, "square", 0.16, 0);
       this.tone(660, 1180, 0.1, "triangle", 0.17, 0.05);
@@ -1471,10 +1637,10 @@ export class ChiptuneSynth {
   }
 
   playCharacterCreated() {
-    const chord = [523, 659, 784, 1046, 1318];
-    chord.forEach((f, idx) =>
-      this.tone(f, f * 1.02, idx === chord.length - 1 ? 0.24 : 0.12, "triangle", 0.18, idx * 0.055)
-    );
+    for (let idx = 0; idx < CHAR_CREATED_NOTES.length; idx++) {
+      const f = CHAR_CREATED_NOTES[idx];
+      this.tone(f, f * 1.02, idx === CHAR_CREATED_NOTES.length - 1 ? 0.24 : 0.12, "triangle", 0.18, idx * 0.055);
+    }
     this._recordEvent({ tag: "character_created", mode: "procedural" });
   }
 
@@ -1533,8 +1699,10 @@ export class ChiptuneSynth {
   }
 
   playHiddenDrop() {
-    const notes = [523, 659, 784, 1046, 1318, 1568];
-    notes.forEach((n, i) => this.tone(n, n * 1.03, 0.2, "triangle", 0.22, i * 0.055));
+    for (let i = 0; i < HIDDEN_DROP_NOTES.length; i++) {
+      const n = HIDDEN_DROP_NOTES[i];
+      this.tone(n, n * 1.03, 0.2, "triangle", 0.22, i * 0.055);
+    }
     this.noise(0.14, 0.12, 4200, 0.04);
     this._recordEvent({ tag: "hidden_drop", mode: "procedural" });
   }
@@ -1559,11 +1727,11 @@ export class ChiptuneSynth {
   }
 
   playRewardClaim() {
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
-    notes.forEach((n, i) => {
-      this.tone(n, n * 1.015, i === notes.length - 1 ? 0.28 : 0.1, "triangle", 0.2, i * 0.045);
+    for (let i = 0; i < REWARD_CLAIM_NOTES.length; i++) {
+      const n = REWARD_CLAIM_NOTES[i];
+      this.tone(n, n * 1.015, i === REWARD_CLAIM_NOTES.length - 1 ? 0.28 : 0.1, "triangle", 0.2, i * 0.045);
       if (i % 2 === 0) this.tone(n * 0.5, n * 0.5, 0.12, "square", 0.09, i * 0.045);
-    });
+    }
   }
 
   playGachaTick(step: number) {
@@ -1577,30 +1745,36 @@ export class ChiptuneSynth {
   playGachaFakeoutCrack() {
     this.noise(0.18, 0.28, 3800, 0, true);
     this.tone(220, 92, 0.14, "sawtooth", 0.24, 0);
-    const surge = [523, 659, 784, 1046, 1318, 1568, 2093];
-    surge.forEach((f, i) => this.tone(f, f * 1.04, 0.16, "triangle", 0.22, 0.08 + i * 0.032));
+    for (let i = 0; i < GACHA_FAKEOUT_SURGE.length; i++) {
+      const f = GACHA_FAKEOUT_SURGE[i];
+      this.tone(f, f * 1.04, 0.16, "triangle", 0.22, 0.08 + i * 0.032);
+    }
   }
 
   playGachaReveal(rarity: "common" | "uncommon" | "rare" | "epic" | "cursed" | "legendary") {
     if (rarity === "legendary") {
       this.noise(0.22, 0.2, 5200, 0, true);
-      const fanfare = [523, 659, 784, 1046, 988, 1046, 1318, 1568, 2093];
-      fanfare.forEach((n, i) => {
+      for (let i = 0; i < GACHA_LEGENDARY_FANFARE.length; i++) {
+        const n = GACHA_LEGENDARY_FANFARE[i];
         const dt = i * 0.06;
         this.tone(n, n * 1.01, i >= 7 ? 0.42 : 0.15, "triangle", 0.24, dt);
         if (i % 2 === 0) this.tone(n * 0.5, n * 0.5, 0.18, "square", 0.13, dt);
-      });
+      }
       return;
     }
     if (rarity === "epic" || rarity === "cursed") {
       this.noise(0.14, 0.14, 4000, 0);
-      const notes = [440, 554, 659, 880, 1109, 1318];
-      notes.forEach((n, i) => this.tone(n, n * 1.02, 0.22, "triangle", 0.22, i * 0.055));
+      for (let i = 0; i < GACHA_EPIC_NOTES.length; i++) {
+        const n = GACHA_EPIC_NOTES[i];
+        this.tone(n, n * 1.02, 0.22, "triangle", 0.22, i * 0.055);
+      }
       return;
     }
     if (rarity === "rare") {
-      const notes = [392, 494, 587, 784];
-      notes.forEach((n, i) => this.tone(n, n * 1.02, 0.15, "triangle", 0.19, i * 0.05));
+      for (let i = 0; i < GACHA_RARE_NOTES.length; i++) {
+        const n = GACHA_RARE_NOTES[i];
+        this.tone(n, n * 1.02, 0.15, "triangle", 0.19, i * 0.05);
+      }
       return;
     }
     this.tone(330, 440, 0.08, "triangle", 0.16, 0);
@@ -1661,9 +1835,10 @@ export class ChiptuneSynth {
     filter.frequency.value = params.filterHz;
     spatialGain.connect(filter);
 
+    let panner: StereoPannerNode | null = null;
     let tail: AudioNode = filter;
     if (typeof this.ctx.createStereoPanner === "function") {
-      const panner = this.ctx.createStereoPanner();
+      panner = this.ctx.createStereoPanner();
       panner.pan.value = params.pan;
       filter.connect(panner);
       tail = panner;
@@ -1713,8 +1888,9 @@ export class ChiptuneSynth {
 
     setTimeout(() => {
       try {
-        tail.disconnect();
-        spatialGain.disconnect();
+        (tail as unknown as { disconnect?: () => void }).disconnect?.();
+        if (panner) (filter as unknown as { disconnect?: () => void }).disconnect?.();
+        (spatialGain as unknown as { disconnect?: () => void }).disconnect?.();
       } catch {
         // ignore cleanup error
       }

@@ -37,11 +37,59 @@ export interface BakedEnvSprite {
   whiteCanvas: HTMLCanvasElement;
 }
 
+export interface LightDrawCollector {
+  push(img: HTMLCanvasElement, dx: number, dy: number, alpha: number, dw?: number, dh?: number): void;
+}
+
 const mineCache = new Map<string, BakedEnvSprite>();
 const loreCache = new Map<string, BakedEnvSprite>();
 const trialCache = new Map<string, BakedEnvSprite>();
 const classAltarCache = new Map<number, BakedEnvSprite>();
 const noticeBoardCache = new Map<string, BakedEnvSprite>();
+const plaqueCache = new Map<string, { canvas: HTMLCanvasElement; tw: number }>();
+const MAX_PLAQUE_CACHE = 64;
+let noticeUnreadBadgeGold: HTMLCanvasElement | null = null;
+let noticeUnreadBadgeWhite: HTMLCanvasElement | null = null;
+
+function drawEnvLight(
+  ctx: CanvasRenderingContext2D,
+  lightCanvas: HTMLCanvasElement,
+  dx: number,
+  dy: number,
+  alpha: number,
+  lightBatch?: LightDrawCollector
+): void {
+  if (lightBatch) {
+    lightBatch.push(lightCanvas, dx, dy, alpha);
+    return;
+  }
+  const prevComp = ctx.globalCompositeOperation;
+  const prevAlpha = ctx.globalAlpha;
+  if (prevComp !== "lighter") ctx.globalCompositeOperation = "lighter";
+  if (prevAlpha !== alpha) ctx.globalAlpha = alpha;
+  ctx.drawImage(lightCanvas, dx, dy);
+  if (ctx.globalCompositeOperation !== prevComp) ctx.globalCompositeOperation = prevComp;
+  if (ctx.globalAlpha !== prevAlpha) ctx.globalAlpha = prevAlpha;
+}
+
+function getNoticeUnreadBadge(gold: boolean): HTMLCanvasElement {
+  if (gold && noticeUnreadBadgeGold) return noticeUnreadBadgeGold;
+  if (!gold && noticeUnreadBadgeWhite) return noticeUnreadBadgeWhite;
+  const c = document.createElement("canvas");
+  c.width = 8;
+  c.height = 9;
+  const g = c.getContext("2d")!;
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = "#080710";
+  g.fillRect(0, 0, 8, 9);
+  g.fillStyle = gold ? "#ffe066" : "#ffffff";
+  g.fillRect(1, 1, 6, 7);
+  g.fillStyle = "#080710";
+  rasterText("!", "mini", (gx: number, gy: number) => g.fillRect(3 + gx, 2 + gy, 1, 1));
+  if (gold) noticeUnreadBadgeGold = c;
+  else noticeUnreadBadgeWhite = c;
+  return c;
+}
 
 function addEnvLight(
   light: PixelBuf,
@@ -267,6 +315,7 @@ export function drawPa1MineNode(
     respawnSec?: number;
     focusMode?: InteractFocusMode;
     time: number;
+    lightBatch?: LightDrawCollector;
   }
 ) {
   const {
@@ -279,6 +328,7 @@ export function drawPa1MineNode(
     respawnSec = 30,
     focusMode = "none",
     time,
+    lightBatch,
   } = opts;
   const sx = Math.round(opts.x);
   const sy = Math.round(opts.y);
@@ -299,11 +349,14 @@ export function drawPa1MineNode(
   if (alive && focusMode !== "none") ctx.drawImage(spr.rimCanvas, dx, dy);
   ctx.drawImage(hitFlash > 0 ? spr.whiteCanvas : spr.colorCanvas, dx, dy);
 
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = alive ? (focusMode !== "none" ? 0.78 : 0.52) : 0.28;
-  ctx.drawImage(spr.lightCanvas, dx, dy);
-  ctx.restore();
+  drawEnvLight(
+    ctx,
+    spr.lightCanvas,
+    dx,
+    dy,
+    alive ? (focusMode !== "none" ? 0.78 : 0.52) : 0.28,
+    lightBatch
+  );
 
   if (alive && hp < maxHp) {
     ctx.fillStyle = "#100c18";
@@ -390,9 +443,10 @@ export function drawPa1LoreTablet(
     read: boolean;
     focusMode?: InteractFocusMode;
     time: number;
+    lightBatch?: LightDrawCollector;
   }
 ) {
-  const { read, focusMode = "none", time } = opts;
+  const { read, focusMode = "none", time, lightBatch } = opts;
   const sx = Math.round(opts.x);
   const sy = Math.round(opts.y);
   const phase: LorePhase = read ? "read" : "unread";
@@ -405,11 +459,7 @@ export function drawPa1LoreTablet(
   if (focusMode !== "none") ctx.drawImage(spr.rimCanvas, dx, dy);
   ctx.drawImage(spr.colorCanvas, dx, dy);
 
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = read ? 0.35 : 0.72;
-  ctx.drawImage(spr.lightCanvas, dx, dy);
-  ctx.restore();
+  drawEnvLight(ctx, spr.lightCanvas, dx, dy, read ? 0.35 : 0.72, lightBatch);
 
   if (!read) {
     const by = sy - 31 + Math.round(Math.sin(time * 5 + sx * 0.2) * 1.5);
@@ -510,9 +560,10 @@ export function drawPa1TrialShrine(
     isEcho?: boolean;
     focusMode?: InteractFocusMode;
     time: number;
+    lightBatch?: LightDrawCollector;
   }
 ) {
-  const { completed, active, isEcho = false, focusMode = "none", time } = opts;
+  const { completed, active, isEcho = false, focusMode = "none", time, lightBatch } = opts;
   const sx = Math.round(opts.x);
   const sy = Math.round(opts.y);
   const phase: TrialPhase = active ? "active" : completed ? "completed" : "ready";
@@ -526,11 +577,7 @@ export function drawPa1TrialShrine(
   if (focusMode !== "none") ctx.drawImage(spr.rimCanvas, dx, dy);
   ctx.drawImage(spr.colorCanvas, dx, dy);
 
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = active ? 0.9 : completed ? 0.45 : 0.65;
-  ctx.drawImage(spr.lightCanvas, dx, dy);
-  ctx.restore();
+  drawEnvLight(ctx, spr.lightCanvas, dx, dy, active ? 0.9 : completed ? 0.45 : 0.65, lightBatch);
 
   if (focusMode !== "none") {
     drawInteractFocusReticle(ctx, sx, sy, 13, 29, accentHex, time, focusMode);
@@ -617,9 +664,10 @@ export function drawPa1ClassAltar(
     y: number;
     focusMode?: InteractFocusMode;
     time: number;
+    lightBatch?: LightDrawCollector;
   }
 ) {
-  const { focusMode = "none", time } = opts;
+  const { focusMode = "none", time, lightBatch } = opts;
   const sx = Math.round(opts.x);
   const sy = Math.round(opts.y);
   const frameIdx = Math.floor(time * 4) & 3;
@@ -631,11 +679,7 @@ export function drawPa1ClassAltar(
   if (focusMode !== "none") ctx.drawImage(spr.rimCanvas, dx, dy);
   ctx.drawImage(spr.colorCanvas, dx, dy);
 
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = focusMode !== "none" ? 0.85 : 0.62;
-  ctx.drawImage(spr.lightCanvas, dx, dy);
-  ctx.restore();
+  drawEnvLight(ctx, spr.lightCanvas, dx, dy, focusMode !== "none" ? 0.85 : 0.62, lightBatch);
 
   if (focusMode !== "none") {
     drawInteractFocusReticle(ctx, sx, sy, 18, 40, "#5ef2ff", time, focusMode);
@@ -722,9 +766,10 @@ export function drawPa1NoticeBoard(
     read: boolean;
     focusMode?: InteractFocusMode;
     time: number;
+    lightBatch?: LightDrawCollector;
   }
 ) {
-  const { read, focusMode = "none", time } = opts;
+  const { read, focusMode = "none", time, lightBatch } = opts;
   const sx = Math.round(opts.x);
   const sy = Math.round(opts.y);
   const phase: NoticeBoardPhase = read ? "read" : "unread";
@@ -737,20 +782,12 @@ export function drawPa1NoticeBoard(
   if (focusMode !== "none") ctx.drawImage(spr.rimCanvas, dx, dy);
   ctx.drawImage(spr.colorCanvas, dx, dy);
 
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = read ? 0.38 : 0.72;
-  ctx.drawImage(spr.lightCanvas, dx, dy);
-  ctx.restore();
+  drawEnvLight(ctx, spr.lightCanvas, dx, dy, read ? 0.38 : 0.72, lightBatch);
 
   if (!read) {
     const by = sy - 33 + Math.round(Math.sin(time * 6.5) * 1.5);
-    ctx.fillStyle = "#080710";
-    ctx.fillRect(sx - 4, by - 1, 8, 9);
-    ctx.fillStyle = (Math.floor(time * 6) & 1) === 0 ? "#ffe066" : "#ffffff";
-    ctx.fillRect(sx - 3, by, 6, 7);
-    ctx.fillStyle = "#080710";
-    rasterText("!", "mini", (gx: number, gy: number) => ctx.fillRect(sx - 1 + gx, by + 1 + gy, 1, 1));
+    const badge = getNoticeUnreadBadge((Math.floor(time * 6) & 1) === 0);
+    ctx.drawImage(badge, sx - 4, by - 1);
   }
 
   if (focusMode !== "none") {
@@ -769,35 +806,51 @@ export function drawPa1Plaque(
   label: string,
   accentCol: string
 ) {
-  const tw = textWidth(label, "mini");
-  const lx = Math.round(sx - tw / 2);
-  const bx = lx - 4;
-  const by = ly - 3;
-  const bw = tw + 8;
-  const bh = 11;
+  const key = `${label}|${accentCol}`;
+  let cached = plaqueCache.get(key);
+  if (!cached) {
+    if (plaqueCache.size >= MAX_PLAQUE_CACHE) {
+      const oldest = plaqueCache.keys().next().value;
+      if (oldest !== undefined) plaqueCache.delete(oldest);
+    }
+    const tw = textWidth(label, "mini");
+    const bw = tw + 8;
+    const bh = 11;
+    const padTop = 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = bw;
+    canvas.height = bh + padTop + 1;
+    const g = canvas.getContext("2d")!;
+    g.imageSmoothingEnabled = false;
 
-  // Deep shadow & dark-slate interior
-  ctx.fillStyle = "rgba(5, 4, 12, 0.94)";
-  ctx.fillRect(bx, by, bw, bh);
-  ctx.fillStyle = "rgba(22, 24, 42, 0.9)";
-  ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+    // Deep shadow & dark-slate interior
+    g.fillStyle = "rgba(5, 4, 12, 0.94)";
+    g.fillRect(0, padTop, bw, bh);
+    g.fillStyle = "rgba(22, 24, 42, 0.9)";
+    g.fillRect(1, padTop + 1, bw - 2, bh - 2);
 
-  // Beveled accent border + corner brass/ivory rivets
-  ctx.fillStyle = accentCol;
-  ctx.fillRect(bx + 1, by, bw - 2, 1);
-  ctx.fillRect(bx + 1, by + bh - 1, bw - 2, 1);
-  ctx.fillRect(bx, by + 1, 1, bh - 2);
-  ctx.fillRect(bx + bw - 1, by + 1, 1, bh - 2);
-  ctx.fillStyle = "#fff4c2";
-  ctx.fillRect(bx + 1, by + 1, 1, 1);
-  ctx.fillRect(bx + bw - 2, by + 1, 1, 1);
-  ctx.fillRect(bx + 1, by + bh - 2, 1, 1);
-  ctx.fillRect(bx + bw - 2, by + bh - 2, 1, 1);
+    // Beveled accent border + corner brass/ivory rivets
+    g.fillStyle = accentCol;
+    g.fillRect(1, padTop, bw - 2, 1);
+    g.fillRect(1, padTop + bh - 1, bw - 2, 1);
+    g.fillRect(0, padTop + 1, 1, bh - 2);
+    g.fillRect(bw - 1, padTop + 1, 1, bh - 2);
+    g.fillStyle = "#fff4c2";
+    g.fillRect(1, padTop + 1, 1, 1);
+    g.fillRect(bw - 2, padTop + 1, 1, 1);
+    g.fillRect(1, padTop + bh - 2, 1, 1);
+    g.fillRect(bw - 2, padTop + bh - 2, 1, 1);
 
-  ctx.fillStyle = "#05040a";
-  rasterText(label, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx + 1, ly + gy + 1, 1, 1));
-  ctx.fillStyle = accentCol;
-  rasterText(label, "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
+    const textY = padTop + 3;
+    g.fillStyle = "#05040a";
+    rasterText(label, "mini", (gx: number, gy: number) => g.fillRect(4 + gx + 1, textY + gy + 1, 1, 1));
+    g.fillStyle = accentCol;
+    rasterText(label, "mini", (gx: number, gy: number) => g.fillRect(4 + gx, textY + gy, 1, 1));
+
+    cached = { canvas, tw };
+    plaqueCache.set(key, cached);
+  }
+  ctx.drawImage(cached.canvas, Math.round(sx - cached.tw / 2) - 4, ly - 5);
 }
 
 export function buildPa1LegacyMineAndLoreSprites() {

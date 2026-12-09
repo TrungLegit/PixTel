@@ -108,9 +108,34 @@ const RARITY_THEMES: Record<Rarity, RarityChestTheme> = {
   },
 };
 
+export interface LightDrawCollector {
+  push(img: HTMLCanvasElement, dx: number, dy: number, alpha: number, dw?: number, dh?: number): void;
+}
+
 const chestCache = new Map<string, BakedInteractSprite>();
 const stashCache = new Map<string, BakedInteractSprite>();
 const gachaCache = new Map<string, BakedInteractSprite>();
+
+function drawChestLight(
+  ctx: CanvasRenderingContext2D,
+  lightCanvas: HTMLCanvasElement,
+  dx: number,
+  dy: number,
+  alpha: number,
+  lightBatch?: LightDrawCollector
+): void {
+  if (lightBatch) {
+    lightBatch.push(lightCanvas, dx, dy, alpha);
+    return;
+  }
+  const prevComp = ctx.globalCompositeOperation;
+  const prevAlpha = ctx.globalAlpha;
+  if (prevComp !== "lighter") ctx.globalCompositeOperation = "lighter";
+  if (prevAlpha !== alpha) ctx.globalAlpha = alpha;
+  ctx.drawImage(lightCanvas, dx, dy);
+  if (ctx.globalCompositeOperation !== prevComp) ctx.globalCompositeOperation = prevComp;
+  if (ctx.globalAlpha !== prevAlpha) ctx.globalAlpha = prevAlpha;
+}
 
 function addLightSpot(
   light: PixelBuf,
@@ -354,9 +379,10 @@ export function drawPa1CampChest(
     openedAt?: number;
     time: number;
     focusMode?: InteractFocusMode;
+    lightBatch?: LightDrawCollector;
   }
 ) {
-  const { rarity, state, openedAt, time, focusMode = "none" } = opts;
+  const { rarity, state, openedAt, time, focusMode = "none", lightBatch } = opts;
   const sx = Math.round(opts.x);
   const sy = Math.round(opts.y);
 
@@ -380,11 +406,14 @@ export function drawPa1CampChest(
   ctx.drawImage(spr.colorCanvas, dx, dy);
 
   // Additive shimmer glow (suppressed somewhat when already looted)
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = phase === "opened" ? 0.22 : state === "unlocked" ? 0.72 : 0.38;
-  ctx.drawImage(spr.lightCanvas, dx, dy);
-  ctx.restore();
+  drawChestLight(
+    ctx,
+    spr.lightCanvas,
+    dx,
+    dy,
+    phase === "opened" ? 0.22 : state === "unlocked" ? 0.72 : 0.38,
+    lightBatch
+  );
 
   if (focusMode !== "none" && state !== "opened") {
     drawInteractFocusReticle(
@@ -510,9 +539,10 @@ export function drawPa1StashChest(
     modalOpen?: boolean;
     time: number;
     focusMode?: InteractFocusMode;
+    lightBatch?: LightDrawCollector;
   }
 ) {
-  const { needsStarterStash, modalOpen = false, time, focusMode = "none" } = opts;
+  const { needsStarterStash, modalOpen = false, time, focusMode = "none", lightBatch } = opts;
   const sx = Math.round(opts.x);
   const sy = Math.round(opts.y);
   const state: StashVisualState = modalOpen ? "open" : needsStarterStash ? "starter" : "normal";
@@ -525,11 +555,14 @@ export function drawPa1StashChest(
   if (focusMode !== "none") ctx.drawImage(spr.rimCanvas, dx, dy);
   ctx.drawImage(spr.colorCanvas, dx, dy);
 
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = needsStarterStash ? 0.82 : focusMode !== "none" ? 0.65 : 0.4;
-  ctx.drawImage(spr.lightCanvas, dx, dy);
-  ctx.restore();
+  drawChestLight(
+    ctx,
+    spr.lightCanvas,
+    dx,
+    dy,
+    needsStarterStash ? 0.82 : focusMode !== "none" ? 0.65 : 0.4,
+    lightBatch
+  );
 
   if (focusMode !== "none") {
     drawInteractFocusReticle(
@@ -649,9 +682,10 @@ export function drawPa1GachaAltar(
     modalOpen?: boolean;
     time: number;
     focusMode?: InteractFocusMode;
+    lightBatch?: LightDrawCollector;
   }
 ) {
-  const { modalOpen = false, time, focusMode = "none" } = opts;
+  const { modalOpen = false, time, focusMode = "none", lightBatch } = opts;
   const sx = Math.round(opts.x);
   const sy = Math.round(opts.y);
   const state: GachaVisualState = modalOpen ? "open" : "normal";
@@ -664,20 +698,28 @@ export function drawPa1GachaAltar(
   if (focusMode !== "none") ctx.drawImage(spr.rimCanvas, dx, dy);
   ctx.drawImage(spr.colorCanvas, dx, dy);
 
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = focusMode !== "none" || modalOpen ? 0.85 : 0.62;
-  ctx.drawImage(spr.lightCanvas, dx, dy);
-  ctx.restore();
+  drawChestLight(
+    ctx,
+    spr.lightCanvas,
+    dx,
+    dy,
+    focusMode !== "none" || modalOpen ? 0.85 : 0.62,
+    lightBatch
+  );
 
-  // Orbiting starlight shards around hovering gacha chest
+  // Orbiting starlight shards around hovering gacha chest (1 cos/sin instead of 4!)
   const speed = focusMode !== "none" ? 3.8 : 2.5;
+  const baseA = time * speed;
+  const c0 = Math.cos(baseA);
+  const s0 = Math.sin(baseA);
+  const rbOffset = Math.floor(time * 4);
+  const rbLen = CHROMA_RAINBOW.length;
   for (let i = 0; i < 4; i++) {
-    const a = time * speed + (i * Math.PI) / 2;
-    const ox = Math.round(sx + Math.cos(a) * 14);
-    const oy = Math.round(sy - 21 + Math.sin(a) * 5);
-    const col = i === 0 ? "#ffffff" : CHROMA_RAINBOW[(i + Math.floor(time * 4)) % CHROMA_RAINBOW.length];
-    ctx.fillStyle = col;
+    const ci = i === 0 ? c0 : i === 1 ? -s0 : i === 2 ? -c0 : s0;
+    const si = i === 0 ? s0 : i === 1 ? c0 : i === 2 ? -s0 : -c0;
+    const ox = Math.round(sx + ci * 14);
+    const oy = Math.round(sy - 21 + si * 5);
+    ctx.fillStyle = i === 0 ? "#ffffff" : CHROMA_RAINBOW[(i + rbOffset) % rbLen]!;
     ctx.fillRect(ox - 1, oy, 3, 1);
     ctx.fillRect(ox, oy - 1, 1, 3);
   }

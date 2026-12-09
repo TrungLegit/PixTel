@@ -254,10 +254,17 @@ function isActiveStatus(status: TradeSessionStatus): boolean {
   );
 }
 
+function hasBlockedUser(
+  blocked: ReadonlySet<string> | readonly string[] | undefined,
+  targetUserId: string
+): boolean {
+  if (!blocked) return false;
+  if (blocked instanceof Set) return blocked.has(targetUserId);
+  return Array.isArray(blocked) && blocked.includes(targetUserId);
+}
+
 function isBlockedBetween(a: TradePlayerContext, b: TradePlayerContext): boolean {
-  const aBlocks = a.blockedUserIds ? new Set(a.blockedUserIds) : null;
-  const bBlocks = b.blockedUserIds ? new Set(b.blockedUserIds) : null;
-  return Boolean(aBlocks?.has(b.userId) || bBlocks?.has(a.userId));
+  return hasBlockedUser(a.blockedUserIds, b.userId) || hasBlockedUser(b.blockedUserIds, a.userId);
 }
 
 function enrichOfferItemsWithCategory(items: readonly TradeItemOffer[]) {
@@ -282,6 +289,10 @@ export interface MemoryTradeSaveBridge {
   restoreSave?: (userId: string, characterSlot: number, prev: TradeSaveRecord | null) => Promise<void>;
 }
 
+const MAX_MEMORY_TRADE_IDEMPOTENCY = 5_000;
+const MAX_MEMORY_TRADE_SESSIONS = 2_000;
+const MAX_MEMORY_TRADE_AUDIT_LOGS = 10_000;
+
 /**
  * Deterministic mutex + snapshot-rollback transactional in-memory trade store.
  * Mirrors PostgreSQL lock ordering (ascending userId) and atomic escrow isolation
@@ -290,12 +301,17 @@ export interface MemoryTradeSaveBridge {
 export class MemoryTradeStore implements TradeStore {
   private readonly saves = new Map<string, TradeSaveRecord>();
   private readonly sessions = new Map<string, TradeSessionSnapshot>();
+  private readonly activeSessionIds = new Set<string>();
+  private readonly activeSessionIdByUser = new Map<string, string>();
   private readonly holdings = new Map<string, TradeEscrowHolding>();
+  private readonly heldHoldingKeys = new Set<string>();
   private readonly idempotency = new Map<
     string,
     { operation: string; requestHash: string; response: unknown; createdAt: number }
   >();
   private readonly auditLogs: TradeAuditLogEntry[] = [];
+  private readonly auditLogsByTrade = new Map<string, TradeAuditLogEntry[]>();
+  private readonly auditLogsByUser = new Map<string, TradeAuditLogEntry[]>();
   private readonly userMutexTails = new Map<string, Promise<void>>();
   private readonly tradeMutexTails = new Map<string, Promise<void>>();
   private faultHook: TradeFaultHook | null = null;
@@ -304,6 +320,105 @@ export class MemoryTradeStore implements TradeStore {
   constructor(options?: { faultHook?: TradeFaultHook; saveBridge?: MemoryTradeSaveBridge | null }) {
     this.faultHook = options?.faultHook ?? null;
     this.saveBridge = options?.saveBridge ?? null;
+  }
+
+  private syncSessionIndexes(
+    tradeId: string,
+    session: TradeSessionSnapshot | null,
+    fallbackUserIds?: readonly string[]
+  ): void {
+    if (session && isActiveStatus(session.status)) {
+      this.activeSessionIds.add(tradeId);
+      this.activeSessionIdByUser.set(session.initiator.userId, tradeId);
+      this.activeSessionIdByUser.set(session.partner.userId, tradeId);
+      return;
+    }
+    this.activeSessionIds.delete(tradeId);
+    const userIds = session
+      ? [session.initiator.userId, session.partner.userId]
+      : (fallbackUserIds ?? []);
+    for (const uid of userIds) {
+      if (this.activeSessionIdByUser.get(uid) === tradeId) {
+        this.activeSessionIdByUser.delete(uid);
+      }
+    }
+  }
+
+  private syncHoldingIndex(holdingKey: string, holding: TradeEscrowHolding | null): void {
+    if (holding && holding.status === "held") {
+      this.heldHoldingKeys.add(holdingKey);
+    } else {
+      this.heldHoldingKeys.delete(holdingKey);
+    }
+  }
+
+  private pushAuditLog(entry: TradeAuditLogEntry, txAuditEntries?: TradeAuditLogEntry[]): void {
+    this.auditLogs.push(entry);
+    txAuditEntries?.push(entry);
+
+    let tradeList = this.auditLogsByTrade.get(entry.tradeId);
+    if (!tradeList) {
+      tradeList = [];
+      this.auditLogsByTrade.set(entry.tradeId, tradeList);
+    }
+    tradeList.push(entry);
+
+    let initList = this.auditLogsByUser.get(entry.initiatorId);
+    if (!initList) {
+      initList = [];
+      this.auditLogsByUser.set(entry.initiatorId, initList);
+    }
+    initList.push(entry);
+
+    if (entry.partnerId !== entry.initiatorId) {
+      let partList = this.auditLogsByUser.get(entry.partnerId);
+      if (!partList) {
+        partList = [];
+        this.auditLogsByUser.set(entry.partnerId, partList);
+      }
+      partList.push(entry);
+    }
+  }
+
+  private pruneBoundedHistoryWhenIdle(): void {
+    if (this.tradeMutexTails.size > 0 || this.userMutexTails.size > 0) return;
+
+    while (this.idempotency.size > MAX_MEMORY_TRADE_IDEMPOTENCY) {
+      const oldest = this.idempotency.keys().next().value;
+      if (!oldest) break;
+      this.idempotency.delete(oldest);
+    }
+
+    if (this.sessions.size > MAX_MEMORY_TRADE_SESSIONS) {
+      for (const [id, sess] of this.sessions) {
+        if (!isActiveStatus(sess.status)) {
+          this.sessions.delete(id);
+          const hkInit = `${id}:${sess.initiator.userId}`;
+          const hkPart = `${id}:${sess.partner.userId}`;
+          this.holdings.delete(hkInit);
+          this.holdings.delete(hkPart);
+          this.heldHoldingKeys.delete(hkInit);
+          this.heldHoldingKeys.delete(hkPart);
+          if (this.sessions.size <= MAX_MEMORY_TRADE_SESSIONS) break;
+        }
+      }
+    }
+
+    if (this.auditLogs.length > MAX_MEMORY_TRADE_AUDIT_LOGS + 500) {
+      const removeCount = this.auditLogs.length - MAX_MEMORY_TRADE_AUDIT_LOGS;
+      const removed = this.auditLogs.splice(0, removeCount);
+      const removedIds = new Set(removed.map((e) => e.id));
+      for (const [tid, list] of this.auditLogsByTrade) {
+        const filtered = list.filter((e) => !removedIds.has(e.id));
+        if (filtered.length === 0) this.auditLogsByTrade.delete(tid);
+        else if (filtered.length !== list.length) this.auditLogsByTrade.set(tid, filtered);
+      }
+      for (const [uid, list] of this.auditLogsByUser) {
+        const filtered = list.filter((e) => !removedIds.has(e.id));
+        if (filtered.length === 0) this.auditLogsByUser.delete(uid);
+        else if (filtered.length !== list.length) this.auditLogsByUser.set(uid, filtered);
+      }
+    }
   }
 
   setFaultHook(hook: TradeFaultHook | null) {
@@ -343,6 +458,16 @@ export class MemoryTradeStore implements TradeStore {
 
   getAllHoldings(tradeId: string): TradeEscrowHolding[] {
     const out: TradeEscrowHolding[] = [];
+    const sess = this.sessions.get(tradeId);
+    if (sess) {
+      const h1 = this.holdings.get(`${tradeId}:${sess.initiator.userId}`);
+      if (h1) out.push(structuredClone(h1));
+      if (sess.partner.userId !== sess.initiator.userId) {
+        const h2 = this.holdings.get(`${tradeId}:${sess.partner.userId}`);
+        if (h2) out.push(structuredClone(h2));
+      }
+      return out;
+    }
     for (const h of this.holdings.values()) {
       if (h.tradeId === tradeId) out.push(structuredClone(h));
     }
@@ -350,9 +475,14 @@ export class MemoryTradeStore implements TradeStore {
   }
 
   seedRawSession(session: TradeSessionSnapshot, holdings: TradeEscrowHolding[] = []) {
-    this.sessions.set(session.id, cloneSession(session));
+    const cloned = cloneSession(session);
+    this.sessions.set(session.id, cloned);
+    this.syncSessionIndexes(session.id, cloned);
     for (const h of holdings) {
-      this.holdings.set(`${h.tradeId}:${h.ownerUserId}`, structuredClone(h));
+      const hk = `${h.tradeId}:${h.ownerUserId}`;
+      const clonedH = structuredClone(h);
+      this.holdings.set(hk, clonedH);
+      this.syncHoldingIndex(hk, clonedH);
     }
   }
 
@@ -362,15 +492,14 @@ export class MemoryTradeStore implements TradeStore {
   }
 
   async getActiveSessionForUser(userId: string): Promise<TradeSessionSnapshot | null> {
-    for (const session of this.sessions.values()) {
-      if (
-        isActiveStatus(session.status) &&
-        (session.initiator.userId === userId || session.partner.userId === userId)
-      ) {
-        return cloneSession(session);
-      }
+    const tradeId = this.activeSessionIdByUser.get(userId);
+    if (!tradeId) return null;
+    const session = this.sessions.get(tradeId);
+    if (!session || !isActiveStatus(session.status)) {
+      this.syncSessionIndexes(tradeId, session ?? null, [userId]);
+      return null;
     }
-    return null;
+    return cloneSession(session);
   }
 
   async createSession(
@@ -378,25 +507,25 @@ export class MemoryTradeStore implements TradeStore {
     auditEntry: TradeAuditLogEntry
   ): Promise<TradeSessionSnapshot> {
     return this.withUserLocks([session.initiator.userId, session.partner.userId], () => {
-      for (const existing of this.sessions.values()) {
-        if (!isActiveStatus(existing.status)) continue;
-        const involvesInitiator =
-          existing.initiator.userId === session.initiator.userId ||
-          existing.partner.userId === session.initiator.userId;
-        const involvesPartner =
-          existing.initiator.userId === session.partner.userId ||
-          existing.partner.userId === session.partner.userId;
-        if (involvesInitiator || involvesPartner) {
-          throw new TradeServiceError(
-            "Một trong hai người chơi đang ở trong phiên giao dịch khác.",
-            409,
-            "trade_already_active"
-          );
-        }
+      const initActive = this.activeSessionIdByUser.get(session.initiator.userId);
+      const partActive = this.activeSessionIdByUser.get(session.partner.userId);
+      const existingInit = initActive ? this.sessions.get(initActive) : undefined;
+      const existingPart = partActive ? this.sessions.get(partActive) : undefined;
+      if (
+        (existingInit && isActiveStatus(existingInit.status)) ||
+        (existingPart && isActiveStatus(existingPart.status))
+      ) {
+        throw new TradeServiceError(
+          "Một trong hai người chơi đang ở trong phiên giao dịch khác.",
+          409,
+          "trade_already_active"
+        );
       }
-      this.sessions.set(session.id, cloneSession(session));
-      this.auditLogs.push(structuredClone(auditEntry));
-      return cloneSession(session);
+      const cloned = cloneSession(session);
+      this.sessions.set(session.id, cloned);
+      this.syncSessionIndexes(session.id, cloned);
+      this.pushAuditLog(structuredClone(auditEntry));
+      return cloneSession(cloned);
     });
   }
 
@@ -405,9 +534,11 @@ export class MemoryTradeStore implements TradeStore {
     auditEntry?: TradeAuditLogEntry
   ): Promise<TradeSessionSnapshot> {
     return this.withTradeAndUserLocks(session.id, [session.initiator.userId, session.partner.userId], () => {
-      this.sessions.set(session.id, cloneSession(session));
-      if (auditEntry) this.auditLogs.push(structuredClone(auditEntry));
-      return cloneSession(session);
+      const cloned = cloneSession(session);
+      this.sessions.set(session.id, cloned);
+      this.syncSessionIndexes(session.id, cloned);
+      if (auditEntry) this.pushAuditLog(structuredClone(auditEntry));
+      return cloneSession(cloned);
     });
   }
 
@@ -418,7 +549,7 @@ export class MemoryTradeStore implements TradeStore {
     }
     const users = [initial.initiator.userId, initial.partner.userId];
     return this.withTradeAndUserLocks(input.tradeId, users, () =>
-      this.runSnapshotTx(input.tradeId, users, () => {
+      this.runSnapshotTx(input.tradeId, users, (tx) => {
         const session = this.sessions.get(input.tradeId);
         if (!session) {
           throw new TradeServiceError("Không tìm thấy phiên giao dịch.", 404, "trade_not_found");
@@ -492,23 +623,27 @@ export class MemoryTradeStore implements TradeStore {
         session.status = "negotiating";
         session.escrowStatus = "none";
         session.updatedAt = input.nowMs;
+        this.syncSessionIndexes(session.id, session);
 
-        this.auditLogs.push({
-          id: randomUUID(),
-          tradeId: session.id,
-          actorUserId: input.actorUserId,
-          initiatorId: session.initiator.userId,
-          partnerId: session.partner.userId,
-          eventType: "offer_updated",
-          offerRevision: session.offerRevision,
-          escrowStatus: session.escrowStatus,
-          details: {
-            gold: validation.normalizedGold,
-            itemCount: validation.normalizedItems.length,
-            refundedEscrowCount: refundedSaves.length,
+        this.pushAuditLog(
+          {
+            id: randomUUID(),
+            tradeId: session.id,
+            actorUserId: input.actorUserId,
+            initiatorId: session.initiator.userId,
+            partnerId: session.partner.userId,
+            eventType: "offer_updated",
+            offerRevision: session.offerRevision,
+            escrowStatus: session.escrowStatus,
+            details: {
+              gold: validation.normalizedGold,
+              itemCount: validation.normalizedItems.length,
+              refundedEscrowCount: refundedSaves.length,
+            },
+            createdAt: input.nowMs,
           },
-          createdAt: input.nowMs,
-        });
+          tx.pushedAuditEntries
+        );
 
         return {
           session: cloneSession(session),
@@ -525,7 +660,7 @@ export class MemoryTradeStore implements TradeStore {
     }
     const users = [initial.initiator.userId, initial.partner.userId];
     return this.withTradeAndUserLocks(input.tradeId, users, () =>
-      this.runSnapshotTx(input.tradeId, users, async () => {
+      this.runSnapshotTx(input.tradeId, users, async (tx) => {
         const idemKey = `${input.actorUserId}:${input.idempotencyKey}`;
         const prior = this.idempotency.get(idemKey);
         if (prior) {
@@ -621,7 +756,7 @@ export class MemoryTradeStore implements TradeStore {
           throw new TradeServiceError("Escrow đã được giữ trước đó.", 409, "trade_escrow_conflict");
         }
 
-        this.holdings.set(holdingKey, {
+        const heldRecord: TradeEscrowHolding = {
           id: existingHolding?.id ?? randomUUID(),
           tradeId: session.id,
           ownerUserId: actorSide.userId,
@@ -634,7 +769,9 @@ export class MemoryTradeStore implements TradeStore {
           status: "held",
           lockedAt: input.nowMs,
           releasedAt: null,
-        });
+        };
+        this.holdings.set(holdingKey, heldRecord);
+        this.syncHoldingIndex(holdingKey, heldRecord);
 
         actorSide.items = validation.normalizedItems;
         actorSide.gold = validation.normalizedGold;
@@ -649,23 +786,27 @@ export class MemoryTradeStore implements TradeStore {
           session.status = "negotiating";
         }
         session.updatedAt = input.nowMs;
+        this.syncSessionIndexes(session.id, session);
 
-        this.auditLogs.push({
-          id: randomUUID(),
-          tradeId: session.id,
-          actorUserId: input.actorUserId,
-          initiatorId: session.initiator.userId,
-          partnerId: session.partner.userId,
-          eventType: "escrow_locked",
-          offerRevision: session.offerRevision,
-          escrowStatus: session.escrowStatus,
-          details: {
-            gold: validation.normalizedGold,
-            itemCount: validation.normalizedItems.length,
-            saveVersion: nextVersion,
+        this.pushAuditLog(
+          {
+            id: randomUUID(),
+            tradeId: session.id,
+            actorUserId: input.actorUserId,
+            initiatorId: session.initiator.userId,
+            partnerId: session.partner.userId,
+            eventType: "escrow_locked",
+            offerRevision: session.offerRevision,
+            escrowStatus: session.escrowStatus,
+            details: {
+              gold: validation.normalizedGold,
+              itemCount: validation.normalizedItems.length,
+              saveVersion: nextVersion,
+            },
+            createdAt: input.nowMs,
           },
-          createdAt: input.nowMs,
-        });
+          tx.pushedAuditEntries
+        );
 
         const output: Omit<StoreLockOfferOutput, "idempotentReplay"> = {
           session: cloneSession(session),
@@ -673,7 +814,7 @@ export class MemoryTradeStore implements TradeStore {
           actorVersion: nextVersion,
           updatedAt,
         };
-        this.idempotency.set(idemKey, {
+        tx.setIdempotency(idemKey, {
           operation: "lock",
           requestHash: input.requestHash,
           response: structuredClone(output),
@@ -692,7 +833,7 @@ export class MemoryTradeStore implements TradeStore {
     }
     const users = [initial.initiator.userId, initial.partner.userId];
     return this.withTradeAndUserLocks(input.tradeId, users, () =>
-      this.runSnapshotTx(input.tradeId, users, async () => {
+      this.runSnapshotTx(input.tradeId, users, async (tx) => {
         const idemKey = `${input.actorUserId}:${input.idempotencyKey}`;
         const prior = this.idempotency.get(idemKey);
         if (prior) {
@@ -740,24 +881,27 @@ export class MemoryTradeStore implements TradeStore {
         session.updatedAt = input.nowMs;
 
         if (!session.initiator.confirmed || !session.partner.confirmed) {
-          this.auditLogs.push({
-            id: randomUUID(),
-            tradeId: session.id,
-            actorUserId: input.actorUserId,
-            initiatorId: session.initiator.userId,
-            partnerId: session.partner.userId,
-            eventType: "trade_confirmed",
-            offerRevision: session.offerRevision,
-            escrowStatus: session.escrowStatus,
-            details: { waitingPartner: true },
-            createdAt: input.nowMs,
-          });
+          this.pushAuditLog(
+            {
+              id: randomUUID(),
+              tradeId: session.id,
+              actorUserId: input.actorUserId,
+              initiatorId: session.initiator.userId,
+              partnerId: session.partner.userId,
+              eventType: "trade_confirmed",
+              offerRevision: session.offerRevision,
+              escrowStatus: session.escrowStatus,
+              details: { waitingPartner: true },
+              createdAt: input.nowMs,
+            },
+            tx.pushedAuditEntries
+          );
 
           const partialOut: Omit<StoreSettleOutput, "idempotentReplay"> = {
             settled: false,
             session: cloneSession(session),
           };
-          this.idempotency.set(idemKey, {
+          tx.setIdempotency(idemKey, {
             operation: "settle",
             requestHash: input.requestHash,
             response: structuredClone(partialOut),
@@ -769,8 +913,10 @@ export class MemoryTradeStore implements TradeStore {
         session.status = "completing";
         session.escrowStatus = "settling";
 
-        const initHolding = this.holdings.get(`${session.id}:${session.initiator.userId}`);
-        const partHolding = this.holdings.get(`${session.id}:${session.partner.userId}`);
+        const initHoldingKey = `${session.id}:${session.initiator.userId}`;
+        const partHoldingKey = `${session.id}:${session.partner.userId}`;
+        const initHolding = this.holdings.get(initHoldingKey);
+        const partHolding = this.holdings.get(partHoldingKey);
         if (
           !initHolding ||
           !partHolding ||
@@ -836,6 +982,8 @@ export class MemoryTradeStore implements TradeStore {
         initHolding.releasedAt = input.nowMs;
         partHolding.status = "settled";
         partHolding.releasedAt = input.nowMs;
+        this.syncHoldingIndex(initHoldingKey, initHolding);
+        this.syncHoldingIndex(partHoldingKey, partHolding);
 
         const settlementId = randomUUID();
         session.status = "completed";
@@ -843,25 +991,29 @@ export class MemoryTradeStore implements TradeStore {
         session.settlementId = settlementId;
         session.disconnectDeadlineAt = null;
         session.updatedAt = input.nowMs;
+        this.syncSessionIndexes(session.id, session);
 
-        this.auditLogs.push({
-          id: randomUUID(),
-          tradeId: session.id,
-          actorUserId: input.actorUserId,
-          initiatorId: session.initiator.userId,
-          partnerId: session.partner.userId,
-          eventType: "trade_settled",
-          offerRevision: session.offerRevision,
-          escrowStatus: "settled",
-          details: {
-            settlementId,
-            initiatorGoldSent: initHolding.gold,
-            initiatorItemCount: initHolding.items.length,
-            partnerGoldSent: partHolding.gold,
-            partnerItemCount: partHolding.items.length,
+        this.pushAuditLog(
+          {
+            id: randomUUID(),
+            tradeId: session.id,
+            actorUserId: input.actorUserId,
+            initiatorId: session.initiator.userId,
+            partnerId: session.partner.userId,
+            eventType: "trade_settled",
+            offerRevision: session.offerRevision,
+            escrowStatus: "settled",
+            details: {
+              settlementId,
+              initiatorGoldSent: initHolding.gold,
+              initiatorItemCount: initHolding.items.length,
+              partnerGoldSent: partHolding.gold,
+              partnerItemCount: partHolding.items.length,
+            },
+            createdAt: input.nowMs,
           },
-          createdAt: input.nowMs,
-        });
+          tx.pushedAuditEntries
+        );
 
         const settledOut: Omit<StoreSettleOutput, "idempotentReplay"> = {
           settled: true,
@@ -872,7 +1024,7 @@ export class MemoryTradeStore implements TradeStore {
           partnerVersion: nextPartVer,
           updatedAt,
         };
-        this.idempotency.set(idemKey, {
+        tx.setIdempotency(idemKey, {
           operation: "settle",
           requestHash: input.requestHash,
           response: structuredClone(settledOut),
@@ -891,7 +1043,7 @@ export class MemoryTradeStore implements TradeStore {
     }
     const users = [initial.initiator.userId, initial.partner.userId];
     return this.withTradeAndUserLocks(input.tradeId, users, () =>
-      this.runSnapshotTx(input.tradeId, users, () => {
+      this.runSnapshotTx(input.tradeId, users, (tx) => {
         if (input.actorUserId) {
           const idemKey = `${input.actorUserId}:${input.idempotencyKey}`;
           const prior = this.idempotency.get(idemKey);
@@ -958,23 +1110,27 @@ export class MemoryTradeStore implements TradeStore {
                   ? "trade_expired"
                   : "trade_cancelled";
         }
+        this.syncSessionIndexes(session.id, session);
 
-        this.auditLogs.push({
-          id: randomUUID(),
-          tradeId: session.id,
-          actorUserId: input.actorUserId,
-          initiatorId: session.initiator.userId,
-          partnerId: session.partner.userId,
-          eventType,
-          offerRevision: session.offerRevision,
-          escrowStatus: session.escrowStatus,
-          details: {
-            reason: input.reason,
-            refundedCount: refundedSaves.length,
-            nextStatus: input.nextStatus,
+        this.pushAuditLog(
+          {
+            id: randomUUID(),
+            tradeId: session.id,
+            actorUserId: input.actorUserId,
+            initiatorId: session.initiator.userId,
+            partnerId: session.partner.userId,
+            eventType,
+            offerRevision: session.offerRevision,
+            escrowStatus: session.escrowStatus,
+            details: {
+              reason: input.reason,
+              refundedCount: refundedSaves.length,
+              nextStatus: input.nextStatus,
+            },
+            createdAt: input.nowMs,
           },
-          createdAt: input.nowMs,
-        });
+          tx.pushedAuditEntries
+        );
 
         const responseToCache: Omit<StoreRefundOutput, "idempotentReplay"> = {
           session: cloneSession(session),
@@ -982,7 +1138,7 @@ export class MemoryTradeStore implements TradeStore {
           refundedSaves,
         };
         if (input.actorUserId) {
-          this.idempotency.set(`${input.actorUserId}:${input.idempotencyKey}`, {
+          tx.setIdempotency(`${input.actorUserId}:${input.idempotencyKey}`, {
             operation: "refund",
             requestHash: input.requestHash,
             response: structuredClone(responseToCache),
@@ -996,9 +1152,11 @@ export class MemoryTradeStore implements TradeStore {
   }
 
   async listSessionsPastDeadline(nowMs: number): Promise<TradeSessionSnapshot[]> {
+    if (this.activeSessionIds.size === 0) return [];
     const out: TradeSessionSnapshot[] = [];
-    for (const session of this.sessions.values()) {
-      if (!isActiveStatus(session.status)) continue;
+    for (const tradeId of this.activeSessionIds) {
+      const session = this.sessions.get(tradeId);
+      if (!session || !isActiveStatus(session.status)) continue;
       if (session.status === "pending_invite" && session.expiresAt !== null && nowMs >= session.expiresAt) {
         out.push(cloneSession(session));
         continue;
@@ -1011,34 +1169,38 @@ export class MemoryTradeStore implements TradeStore {
   }
 
   async listIncompleteSessions(): Promise<TradeSessionSnapshot[]> {
+    if (this.activeSessionIds.size === 0) return [];
     const out: TradeSessionSnapshot[] = [];
-    for (const session of this.sessions.values()) {
-      if (isActiveStatus(session.status)) out.push(cloneSession(session));
+    for (const tradeId of this.activeSessionIds) {
+      const session = this.sessions.get(tradeId);
+      if (session && isActiveStatus(session.status)) out.push(cloneSession(session));
     }
     return out;
   }
 
   async listSessionsWithHeldEscrow(): Promise<string[]> {
+    if (this.heldHoldingKeys.size === 0) return [];
     const ids = new Set<string>();
-    for (const h of this.holdings.values()) {
-      if (h.status === "held") ids.add(h.tradeId);
+    for (const hKey of this.heldHoldingKeys) {
+      const h = this.holdings.get(hKey);
+      if (h && h.status === "held") ids.add(h.tradeId);
     }
-    return [...ids];
+    return Array.from(ids);
   }
 
   async getAuditLogs(tradeId: string): Promise<TradeAuditLogEntry[]> {
-    return this.auditLogs
-      .filter((entry) => entry.tradeId === tradeId)
-      .sort((a, b) => a.createdAt - b.createdAt)
-      .map((entry) => structuredClone(entry));
+    const entries = this.auditLogsByTrade.get(tradeId);
+    if (!entries || entries.length === 0) return [];
+    const sorted = entries.slice().sort((a, b) => a.createdAt - b.createdAt);
+    return sorted.map((entry) => structuredClone(entry));
   }
 
   async getTradeHistory(userId: string, limit: number): Promise<TradeAuditLogEntry[]> {
-    return this.auditLogs
-      .filter((entry) => entry.initiatorId === userId || entry.partnerId === userId)
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .slice(0, Math.max(1, limit))
-      .map((entry) => structuredClone(entry));
+    const entries = this.auditLogsByUser.get(userId);
+    if (!entries || entries.length === 0 || limit <= 0) return [];
+    const safeLimit = Math.max(1, limit);
+    const sorted = entries.slice().sort((a, b) => b.createdAt - a.createdAt);
+    return sorted.slice(0, safeLimit).map((entry) => structuredClone(entry));
   }
 
   private refundHeldEscrowInternal(
@@ -1051,7 +1213,8 @@ export class MemoryTradeStore implements TradeStore {
     const updatedAt = new Date(nowMs).toISOString();
 
     for (const userId of sortedUsers) {
-      const holding = this.holdings.get(`${session.id}:${userId}`);
+      const holdingKey = `${session.id}:${userId}`;
+      const holding = this.holdings.get(holdingKey);
       if (!holding || holding.status !== "held") continue;
 
       const slot = holding.characterSlot || characterSlot;
@@ -1078,6 +1241,7 @@ export class MemoryTradeStore implements TradeStore {
 
       holding.status = "refunded";
       holding.releasedAt = nowMs;
+      this.syncHoldingIndex(holdingKey, holding);
     }
 
     return refundedSaves;
@@ -1086,7 +1250,13 @@ export class MemoryTradeStore implements TradeStore {
   private async runSnapshotTx<T>(
     tradeId: string,
     userIds: string[],
-    fn: () => T | Promise<T>
+    fn: (tx: {
+      pushedAuditEntries: TradeAuditLogEntry[];
+      setIdempotency: (
+        key: string,
+        value: { operation: string; requestHash: string; response: unknown; createdAt: number }
+      ) => void;
+    }) => T | Promise<T>
   ): Promise<T> {
     if (this.saveBridge) {
       for (const userId of userIds) {
@@ -1114,7 +1284,8 @@ export class MemoryTradeStore implements TradeStore {
       const h = this.holdings.get(hKey);
       if (h) holdingSnapshot.set(hKey, structuredClone(h));
     }
-    const idempotencyKeysBefore = new Set(this.idempotency.keys());
+    const addedIdempotencyKeys: string[] = [];
+    const pushedAuditEntries: TradeAuditLogEntry[] = [];
     const auditLengthBefore = this.auditLogs.length;
     const syncedExternal: Array<{
       userId: string;
@@ -1123,8 +1294,21 @@ export class MemoryTradeStore implements TradeStore {
       committedVersion: number;
     }> = [];
 
+    const tx = {
+      pushedAuditEntries,
+      setIdempotency: (
+        key: string,
+        value: { operation: string; requestHash: string; response: unknown; createdAt: number }
+      ) => {
+        if (!this.idempotency.has(key)) {
+          addedIdempotencyKeys.push(key);
+        }
+        this.idempotency.set(key, value);
+      },
+    };
+
     try {
-      const output = await fn();
+      const output = await fn(tx);
       if (this.saveBridge) {
         for (const userId of [...new Set(userIds)].sort()) {
           for (const slot of [1, 2, 3]) {
@@ -1179,16 +1363,38 @@ export class MemoryTradeStore implements TradeStore {
           else this.saves.delete(key);
         }
       }
-      if (sessionSnap) this.sessions.set(tradeId, sessionSnap);
-      else this.sessions.delete(tradeId);
+      if (sessionSnap) {
+        this.sessions.set(tradeId, sessionSnap);
+      } else {
+        this.sessions.delete(tradeId);
+      }
+      this.syncSessionIndexes(tradeId, sessionSnap, userIds);
       for (const userId of userIds) {
         const hKey = `${tradeId}:${userId}`;
-        const prevH = holdingSnapshot.get(hKey);
+        const prevH = holdingSnapshot.get(hKey) ?? null;
         if (prevH) this.holdings.set(hKey, prevH);
         else this.holdings.delete(hKey);
+        this.syncHoldingIndex(hKey, prevH);
       }
-      for (const k of [...this.idempotency.keys()]) {
-        if (!idempotencyKeysBefore.has(k)) this.idempotency.delete(k);
+      for (const k of addedIdempotencyKeys) {
+        this.idempotency.delete(k);
+      }
+      if (pushedAuditEntries.length > 0) {
+        const rolledBackIds = new Set(pushedAuditEntries.map((e) => e.id));
+        const tradeLogs = this.auditLogsByTrade.get(tradeId);
+        if (tradeLogs) {
+          const kept = tradeLogs.filter((e) => !rolledBackIds.has(e.id));
+          if (kept.length === 0) this.auditLogsByTrade.delete(tradeId);
+          else this.auditLogsByTrade.set(tradeId, kept);
+        }
+        for (const uid of new Set(userIds)) {
+          const userLogs = this.auditLogsByUser.get(uid);
+          if (userLogs) {
+            const kept = userLogs.filter((e) => !rolledBackIds.has(e.id));
+            if (kept.length === 0) this.auditLogsByUser.delete(uid);
+            else this.auditLogsByUser.set(uid, kept);
+          }
+        }
       }
       this.auditLogs.length = auditLengthBefore;
       throw error;
@@ -1207,6 +1413,7 @@ export class MemoryTradeStore implements TradeStore {
       for (let i = releases.length - 1; i >= 0; i--) {
         releases[i]();
       }
+      this.pruneBoundedHistoryWhenIdle();
     }
   }
 
@@ -1220,6 +1427,7 @@ export class MemoryTradeStore implements TradeStore {
       return await this.withUserLocks(userIds, fn);
     } finally {
       releaseTrade();
+      this.pruneBoundedHistoryWhenIdle();
     }
   }
 }
@@ -1674,12 +1882,8 @@ export class SupabaseTradeStore implements TradeStore {
       .select("*")
       .in("status", ["pending_invite", "negotiating", "locked", "completing"])
       .or(`expires_at.lte.${iso},disconnect_deadline_at.lte.${iso}`);
-    if (error || !data) return [];
-    const out: TradeSessionSnapshot[] = [];
-    for (const row of data) {
-      out.push(await this.hydrateSessionRow(row as Record<string, unknown>));
-    }
-    return out;
+    if (error || !data || data.length === 0) return [];
+    return this.hydrateSessionRows(data as Array<Record<string, unknown>>);
   }
 
   async listIncompleteSessions(): Promise<TradeSessionSnapshot[]> {
@@ -1687,12 +1891,8 @@ export class SupabaseTradeStore implements TradeStore {
       .from("trade_sessions")
       .select("*")
       .in("status", ["pending_invite", "negotiating", "locked", "completing"]);
-    if (error || !data) return [];
-    const out: TradeSessionSnapshot[] = [];
-    for (const row of data) {
-      out.push(await this.hydrateSessionRow(row as Record<string, unknown>));
-    }
-    return out;
+    if (error || !data || data.length === 0) return [];
+    return this.hydrateSessionRows(data as Array<Record<string, unknown>>);
   }
 
   async listSessionsWithHeldEscrow(): Promise<string[]> {
@@ -1701,7 +1901,11 @@ export class SupabaseTradeStore implements TradeStore {
       .select("trade_id")
       .eq("status", "held");
     if (error || !data) return [];
-    return [...new Set(data.map((r) => String(r.trade_id)).filter(Boolean))];
+    const ids = new Set<string>();
+    for (const r of data) {
+      if (r.trade_id) ids.add(String(r.trade_id));
+    }
+    return Array.from(ids);
   }
 
   async getAuditLogs(tradeId: string): Promise<TradeAuditLogEntry[]> {
@@ -1794,9 +1998,38 @@ export class SupabaseTradeStore implements TradeStore {
     return out;
   }
 
+  private async hydrateSessionRows(
+    rows: Array<Record<string, unknown>>
+  ): Promise<TradeSessionSnapshot[]> {
+    if (rows.length === 0) return [];
+    const userIdSet = new Set<string>();
+    for (const row of rows) {
+      if (typeof row.initiator_id === "string" && row.initiator_id) userIdSet.add(row.initiator_id);
+      if (typeof row.partner_id === "string" && row.partner_id) userIdSet.add(row.partner_id);
+    }
+    const profileNames = new Map<string, string>();
+    if (userIdSet.size > 0) {
+      const { data: profiles } = await this.client
+        .from("profiles")
+        .select("id, username")
+        .in("id", Array.from(userIdSet));
+      for (const prof of profiles ?? []) {
+        if (typeof prof.id === "string" && typeof prof.username === "string") {
+          profileNames.set(prof.id, prof.username);
+        }
+      }
+    }
+    const out: TradeSessionSnapshot[] = [];
+    for (const row of rows) {
+      out.push(await this.hydrateSessionRow(row, undefined, profileNames));
+    }
+    return out;
+  }
+
   private async hydrateSessionRow(
     row: Record<string, unknown>,
-    hint?: TradeSessionSnapshot
+    hint?: TradeSessionSnapshot,
+    profileNames?: ReadonlyMap<string, string>
   ): Promise<TradeSessionSnapshot> {
     const initiatorId = String(row.initiator_id);
     const partnerId = String(row.partner_id);
@@ -1806,12 +2039,12 @@ export class SupabaseTradeStore implements TradeStore {
     const initDiscAt = parseEpochMs(row.initiator_disconnected_at, null);
     const partDiscAt = parseEpochMs(row.partner_disconnected_at, null);
 
-    let initName = hint?.initiator.username ?? initiatorId.slice(0, 12);
-    let partName = hint?.partner.username ?? partnerId.slice(0, 12);
+    let initName = hint?.initiator.username ?? profileNames?.get(initiatorId) ?? initiatorId.slice(0, 12);
+    let partName = hint?.partner.username ?? profileNames?.get(partnerId) ?? partnerId.slice(0, 12);
     let initLevel = hint?.initiator.level ?? MIN_TRADE_LEVEL;
     let partLevel = hint?.partner.level ?? MIN_TRADE_LEVEL;
 
-    if (!hint) {
+    if (!hint && !profileNames) {
       const { data: profiles } = await this.client
         .from("profiles")
         .select("id, username")
