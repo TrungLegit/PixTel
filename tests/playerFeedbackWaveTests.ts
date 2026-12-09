@@ -1186,5 +1186,5 @@ export async function runPlayerFeedbackWaveTests(
     assert.equal(lfOnlyLines, 0, `src/game.ts preserves strict CRLF (0 LF-only lines, got ${lfOnlyLines})`);
   }
 
-  return "PASS · Suite 60: PIXTEL v4.5.5 Player Feedback Wave (Dojo Isolation, 5x Class Altar, Hotkey Guard, Co-op Rejoin/Public Browser/CORS, ?api=/?ws= Dynamic Clients, 25s Revive/Denied, Team Resonance, Post-Dojo Quest & Mobile 44px Guards)";
+  return "PASS · Suite 62: PIXTEL v4.6.2 Player Feedback Wave (Dojo Isolation, 5x Class Altar, Hotkey Guard, Co-op Rejoin/Public Browser/CORS, ?api=/?ws= Dynamic Clients, 25s Revive/Denied, Team Resonance, Post-Dojo Quest & Mobile 44px Guards)";
 }

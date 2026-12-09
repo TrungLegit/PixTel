@@ -1,34 +1,34 @@
 # Project Brain Index
-*Generated: 2026-12-09T10:42:27.397199+00:00*
+*Generated: 2026-12-09T10:56:51.740456+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile Twin-Stick PWA · Co-op Online 2–4 Người)** — Khởi hành cùng **5 Hệ Phái** với vũ khí khởi đầu đặc trưng và kỹ năng định hướng `[E]` kiểu
 
 ## Main Modules
-- **src/** (304 files)
-- **tests/** (49 files)
+- **src/** (305 files)
+- **tests/** (51 files)
 - **public/** (48 files)
 - **.agents/** (38 files)
 - **docs/** (33 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 150 links): Isolated Dojo render/interactables, translated Town plaques, kept 5-class Altar weapons, guarded Ctrl/Meta/Alt/Select inputs, cleared Co-op rooms on switch, added 25s revive_denied & Team Resonance parity, kept CRLF & 0 Math.hypot.
-- `file:tests/featureTests.ts` (file, 109 links): Registered async Suite 60 (playerFeedbackWaveTests) reaching 148/148 passing automated suites.
-- `file:src/vfx/vfxManager.ts` (file, 100 links): Replaced splice with active-count swap-and-pop pools, cached damage text stamps, batched lighter draws with fixed savedAlpha state tracking.
+- `file:src/game.ts` (file, 151 links): Isolated Dojo render/interactables, translated Town plaques, kept 5-class Altar weapons, guarded Ctrl/Meta/Alt/Select inputs, cleared Co-op rooms on switch, added 25s revive_denied & Team Resonance parity, kept CRLF & 0 Math.hypot.
+- `file:src/vfx/vfxManager.ts` (file, 113 links): Replaced splice with active-count swap-and-pop pools, cached damage text stamps, batched lighter draws with fixed savedAlpha state tracking.
+- `file:tests/featureTests.ts` (file, 112 links): Registered Suite 60 (Grand Armory), Suite 61 (Non-Circular PixelFX VFX), and Suite 62 (Player Feedback Wave) reaching 150/150 passing automated suites.
 - `file:src/systems/combat.ts` (file, 74 links): Added Team Elemental Resonance (+8% elemental burst, +5% [Q] Overdrive, 4s ICD) on 2.5s partner hits or cross-player reactions without breaking Overdrive/DoT invariants.
-- `file:DEV_LOG.md` (file, 69 links): Added PIXTEL v4.5.5 Player Feedback Wave snapshot and newest-first changelog entry above v4.5.4.
+- `file:DEV_LOG.md` (file, 72 links): Merged PIXTEL v4.6.2 (Player Feedback Wave, Suite 62, 150/150 PASS) newest-first above v4.6.1 Non-Circular PixelFX and v4.6.0 Grand Armory.
 - `file:src/main.ts` (file, 55 links): Lazy-loaded HomeScreenUI, ClassSelectUI, AuthModalUI, RenameModalUI via race-guarded dynamic imports, cutting main chunk from 716.10 kB to 58.98 kB.
 - `file:src/ui/HUD.ts` (file, 54 links): Added body.has-boss-bar toggling, TAG · X/Y format, class mana tinting, spaced Boss header pills, and 25s revive countdown prompt.
-- `file:server/coopServer.ts` (file, 49 links): Added Co-op rejoinToken 25s ReservedCoopSeat grace window, public room list_rooms/rooms_list API, and loopback preview default CORS while preserving strict ALLOWED_ORIGINS.
-- `decision:20261209104048-pixtel-v455-live-player` (decision, 48 links): Triaged and resolved all P0-P2 PC, Mobile, Admin, and 2-Device Co-op findings from live playtesting: isolated Dojo from Town props/NPCs, unlimited 5-class Altar switching, Ctrl/Select hotkey guard, Co-op rejoinToken 25s grace + Public Room Browser + Team Elemental Resonance (+8% 
-- `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
+- `decision:20261209105613-pixtel-v462-live-player` (decision, 54 links): Merged Player Feedback Wave (Dojo isolation, 5x Class Altar, Ctrl/Select guard, Co-op rejoinToken 25s grace + Public Browser + Team Resonance, dynamic ?api=/?ws=, zero-overlap PC/Mobile/Admin HUD) cleanly onto v4.6.1 + v4.6.0 (420 items) as Suite 62 (150/150 PASS).
+- `file:server/coopServer.ts` (file, 50 links): Added Co-op rejoinToken 25s ReservedCoopSeat grace window, public room list_rooms/rooms_list API, and loopback preview default CORS while preserving strict ALLOWED_ORIGINS.
+- `file:src/data/items.ts` (file, 45 links): Appended GRAND_ARMORY_MERCHANT_IDS (curated T1-T3 stock across all 5 classes) to MERCHANT_STOCK.
 
 ## Recent Decisions
-- **PIXTEL v4.5.5 Live Player Playtest Fixes, Co-op Resilience & UX Overhaul** (`decision:20261209104048-pixtel-v455-live-player`): Triaged and resolved all P0-P2 PC, Mobile, Admin, and 2-Device Co-op findings from live playtesting: isolated Dojo from Town props/NPCs, unlimited 5-class Altar switching, Ctrl/Select hotkey guard, Co-op rejoinToken 25s grace + Public Room Browser + Team Elemental Resonance (+8% 
+- **PIXTEL v4.6.2 Live Player Playtest Fixes Merged with v4.6.1** (`decision:20261209105613-pixtel-v462-live-player`): Merged Player Feedback Wave (Dojo isolation, 5x Class Altar, Ctrl/Select guard, Co-op rejoinToken 25s grace + Public Browser + Team Resonance, dynamic ?api=/?ws=, zero-overlap PC/Mobile/Admin HUD) cleanly onto v4.6.1 + v4.6.0 (420 items) as Suite 62 (150/150 PASS).
+- **PIXTEL v4.6.1 — Non-Circular PixelFX VFX Overhaul (12 Sculptural Silhouettes, Zero Concentric Rings)** (`decision:20261209083131-pixtel-v461-noncircular`): Replaced circular ring primitives (p.ring/p.glowRing) across 12 PixTel pixelfx VFX modules with distinct sculptural pixel silhouettes verified < 2ms/frame via pixelfx/scripts/check.mjs and guarded by Suite 61 (149/149 PASS) merged atop v4.6.0 Grand Armory.
+- **Grand Armory Leaf Chunk & Compact Blueprint Architecture (v4.6.0)** (`decision:20261209081446-grand-armory-leaf-chunk`): Built 200 new equipment items via compact typed blueprints in src/data/grandArmory.ts + rangerPresets.ts inside a pure acyclic Vite leaf chunk (game-armory, 98.24 kB) so game-data stays under 500 kB with 0 circular chunks, while distributing 100% of T2-T5 drops into 12 Mini-Bosse
 - **PIXTEL v4.5.4 Performance Optimization Swarm Wave 2** (`decision:20261209065043-pixtel-v454-performance-optimization`): Eliminated 2 circular chunks, cut main entry 716->59 kB (-91.8%), pooled combat/VFX/render slots (0 Math.hypot), cleaned up 100% WebAudio nodes, cached HUD minimap/UI DOM, and added O(1) Gateway/Guild/Trade indexes + WS backpressure + Co-op compaction (-59.5%).
 - **PIXTEL v4.5.3 5-Class Custom Resource System & Per-Class Overdrive [Q]** (`decision:20261207160331-pixtel-v453-5class-custom`): Implemented bespoke class resource profiles for all 5 classes (Knight TL 120, Mage ML 140, Rogue NN 100, Tinker ĐN 120 with +40% turret regen aura, Ranger TT 110) with regenDelay, passive refunds, staminaCostPct discounts, and zero slow-walk exhaustion, plus distinct per-class Ov
-- **PIXTEL v4.4.4 Real-Footage Promo Suite, README Overhaul & Multi-Platform Launch Kit (Merged with v4.5.2)** (`decision:20261207154340-pixtel-v444-realfootage-promo`): Merged 100% real-gameplay PIXTEL v4.4.4 promo suite (4 MP4s, 4 GIFs, 14 PNGs, 4 Key Art via 4P WS + Mobile ?cinema=1), Co-op overlays, OG banner, README overhaul, 6 marketing/ docs, and preview report cleanly onto v4.5.2.
-- **v4.5.2 7-State Animation Overhaul merged with v4.4.8 Perf, v4.5.0 Rework, Perf Swarm & v4.5.1 Raid Bosses** (`decision:20261207153334-v452-7state-animation-overhaul`): Unified v4.5.2 7-state hero choreography (Strafe & Kite leg split, Smear Arcs, 60fps hitstop) cleanly atop v4.4.8 (cached getTintedCanvas, LRU 420, single merged lighter composite pass), v4.5.0 (skillRecastKind E2 & 5-class rework), Perf Swarm (1442a34) and v4.5.1 (4-role mobs & 
 
 ## Stale Files (Need Re-reading)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)
@@ -64,3 +64,4 @@
 - `file:.agents/skills/spritecook-polish-sprites/.gitignore` (.agents/skills/spritecook-polish-sprites/.gitignore)
 - `file:.agents/skills/spritecook-polish-sprites/SKILL.md` (.agents/skills/spritecook-polish-sprites/SKILL.md)
 - `file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py)
+- `file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py)

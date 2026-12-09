@@ -1,4 +1,5 @@
 import { ENEMIES } from "./enemies";
+import { GRAND_ARMORY_DROPS_BY_ENEMY } from "./grandArmory";
 import { canClassEquip, getItemTier, ITEMS, pickRandomEquipByRarity, resolveClassReward } from "./items";
 import { EXPANSION_MAPS, MAP_CATALOG, MAP_REGISTRY } from "./maps";
 import type {
@@ -509,6 +510,15 @@ export const ENEMY_DROP_TABLES: Record<string, EnemyDropTable> = {
     ],
   },
 };
+
+// Append Grand Armory v4.6.0 T2-T5 equipment rolls to the 5 Mini-Bosses & 7 Regional/World Bosses
+// (keeps all 14 regular mobs <= 7 rolls and boss_volcano_null untouched).
+for (const [enemyId, entries] of Object.entries(GRAND_ARMORY_DROPS_BY_ENEMY)) {
+  const tbl = ENEMY_DROP_TABLES[enemyId];
+  if (tbl) {
+    tbl.rolls.push(...entries);
+  }
+}
 
 export const MAP_ENEMY_DROP_TABLES: Record<MapId, Record<string, EnemyDropTable>> = {
   town: {},

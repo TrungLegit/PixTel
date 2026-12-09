@@ -2,6 +2,7 @@ import type { ClassId, ItemDef, ItemTier, Rarity, StatBonus } from "./types";
 import { RANGER_EQUIPMENT_ITEMS } from "./rangerItems";
 import { EXPANSION_WEAPONS } from "./expansionWeapons";
 import { MULTI_CLASS_ARSENAL_ITEMS } from "./elementalArsenal";
+import { GRAND_ARMORY_ITEMS } from "./grandArmory";
 
 /**
  * Hệ số nhân tăng trưởng chỉ số khi cường hóa (+0 -> +10) theo phẩm chất (16-bit PIXTEL).
@@ -1340,5 +1341,6 @@ export const EQUIPMENT_ITEMS: Record<string, ItemDef> = {
   ...RANGER_EQUIPMENT_ITEMS,
   ...EXPANSION_WEAPONS,
   ...MULTI_CLASS_ARSENAL_ITEMS,
+  ...GRAND_ARMORY_ITEMS,
 };
 

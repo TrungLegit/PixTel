@@ -1,6 +1,7 @@
 import type { RecipeDef } from "./types";
 import { GACHA_KEY_RECIPES } from "./gacha";
 import { HIDDEN_CRAFT_RECIPES } from "./hiddenItems";
+import { GRAND_ARMORY_RECIPES } from "./grandArmory";
 
 /**
  * Bản vẽ Chế Tạo tại Lò Rèn Lăng Kính:
@@ -848,5 +849,7 @@ export const FORGE_RECIPES: RecipeDef[] = [
   ...GACHA_KEY_RECIPES,
   // === BẢN VẼ CỔ VẬT ẨN (CRAFT-ONLY) ===
   ...HIDDEN_CRAFT_RECIPES,
+  // === ĐẠI KHO TRANG BỊ v4.6.0 (50 BẢN VẼ T2-T5 & 10 BỘ SET 3 MÓN) ===
+  ...GRAND_ARMORY_RECIPES,
 ];
 

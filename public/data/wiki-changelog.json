@@ -2,12 +2,17 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-09",
-  "latestVersion": "PIXTEL v4.5.5",
-  "totalEntries": 141,
+  "latestVersion": "PIXTEL v4.6.2",
+  "totalEntries": 143,
   "versions": [
     {
+      "versionGroup": "v4.6",
+      "count": 3,
+      "latestDate": "2026-12-09"
+    },
+    {
       "versionGroup": "v4.5",
-      "count": 7,
+      "count": 6,
       "latestDate": "2026-12-09"
     },
     {
@@ -123,18 +128,18 @@
   ],
   "entries": [
     {
-      "id": "2026-12-09-pixtel-v4-5-5-dot-sua-loi-nang-cap-tu-playte",
-      "rawTimestamp": "2026-12-09 17:38",
+      "id": "2026-12-09-pixtel-v4-6-2-dot-sua-loi-nang-cap-tu-playte",
+      "rawTimestamp": "2026-12-09 17:46",
       "date": "2026-12-09",
-      "time": "17:38",
+      "time": "17:46",
       "timezone": "UTC+7",
       "author": "Antigravity Team (Yaros & Swarm)",
-      "title": "PIXTEL v4.5.5: Đợt Sửa Lỗi & Nâng Cấp Từ Playtest Thực Tế (PC · Mobile · Live 2-Device Co-op)",
-      "commitOrBranch": "`main` (xây dựng trên nền `c8472c6` `PIXTEL v4.5.4`)",
+      "title": "PIXTEL v4.6.2: Đợt Sửa Lỗi & Nâng Cấp Từ Playtest Thực Tế (PC · Mobile · Live 2-Device Co-op)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `95644bf` `PIXTEL v4.6.1` + `22a4add` `PIXTEL v4.6.0` + `c8472c6` `PIXTEL v4.5.4`)",
       "commitNotes": [],
-      "stage": "`PIXTEL v4.5.5` — Player Feedback Wave (Co-op `rejoinToken` + Phòng Công Khai + Cộng Hưởng Tổ Đội, Dojo & Class Altar Fix, Dynamic `?api=`/`?ws=`, Zero-Overlap PC/Mobile HUD & `>=44×44px` Touch Compliance)",
-      "version": "PIXTEL v4.5.5",
-      "versionGroup": "v4.5",
+      "stage": "`PIXTEL v4.6.2` — Player Feedback Wave (**Suite 62** · `150/150 suites PASS`, Co-op `rejoinToken` + Phòng Công Khai + Cộng Hưởng Tổ Đội, Dojo & Class Altar Fix, Dynamic `?api=`/`?ws=`, Zero-Overlap PC/Mobile HUD & `>=44×44px` Touch Compliance)",
+      "version": "PIXTEL v4.6.2",
+      "versionGroup": "v4.6",
       "highlights": [
         "**1. Cô Lập Sân Tập Dojo, Đài Đổi Class 5 Hệ, Chặn Phím Tắt Trình Duyệt & Tiếp Nối Quest (`src/game.ts`, `src/data/{quests,notices,gacha}.ts`, `src/ui/{DialogueModal,ForgeModal,ItemReviewTooltip,HeroProfileModal,TutorialModal}.ts`, `src/wiki/{wikiApp,wikiRouter,guidesData}.ts`, `docs/wiki-guides/*.md`):**",
         "Ngăn `nearestInteractable`, `getQuestGuideTarget()`, active Waypoints, Town portals, `class_altar`, `!this.world.mapId` props (`stash_chest`, `gacha_altar`, `notice_board`, `WAYPOINTS`, `LORE_TABLETS`, `TRIAL_SHRINES`) và `mapNpcs` hiển thị hay tương tác bên trong `inTutorialDojo`; Việt hóa 4 biển hiệu Thị Trấn/Thử Thách (`ĐÀI ĐỔI CLASS [F]`, `RƯƠNG TÂN THỦ [F]`, `ĐÀI GACHA [F]`, `BẢNG THÔNG BÁO [F]`, `THỬ THÁCH [F]`) mà vẫn bảo toàn 100% CRLF (`0` dòng LF-only) và `0` `Math.hypot(`.",
@@ -149,8 +154,8 @@
         "**3. Sửa Lỗi Bố Cục PC/Mobile `0px²` Chồng Chéo, `>=44×44px` Touch & `/admin.html` (`index.html`, `style.css`, `src/ui/{hudPreGameRedesign,modalsRedesign,pixelUiKit}.css`, `src/ui/{HUD,MobileTouchUI,ClassSelect,HomeScreen}.ts`, `src/admin/admin.css`, `tests/forgeLayoutTests.ts`):**",
         "**PC (`1280×720` / `1920×1080`):** Căn lại `#create-class-rail` hiển thị trọn vẹn **5/5 Class** (`Chroma Ranger` hiện rõ) & ẩn mũi tên thừa khi không tràn; tách `.ob-cls-two-col` khỏi `#create-name-bar` (`0px²` chồng lấn); bỏ style cũ của `modalsRedesign.css` đè `#inv-quest-catbar` lên `#btn-inv-filters-toggle` và lệch silhouette Paper-Doll, cho phép `.inv-bag-scroll` thu gọn khi mở bộ lọc; căn giữa `#hud-boss-hp`, tách khoảng trắng `#hud-boss-name`, đẩy `.toast-stack.boss-up` (`116px`), nâng `#interact-prompt` (`136px`), khóa `#game-chat` không đè `.hud-bottom-bar`, bọc `#hud-session-badge`, hiện gọn `#hud-gold` trên Hero Plate thu gọn + định dạng `TAG · X/Y`, và cho `#btn-home-next-class` (`?onboarding=0`) tự kết nối server trước khi vào `ClassSelect`.",
         "**Mobile (`844×390`, `667×375`, `390×844`) & `/admin.html`:** Gỡ rule ẩn `.hud-bottom-bar` ở landscape (`style.css:3757`), tách `#hud-tutorial-banner` ra khỏi `.hud-left-stack` và căn dưới thanh trên (`124px` landscape / `138px` portrait, `0px²` đè `.hud-top-right`), thu gọn Portrait `#touch-joy-zone`/`#touch-action-zone` và sửa `#touch-left-pills button { position: relative; }` để `[data-touch-target]::after` của `#touch-btn-reload` không che `#touch-btn-autoaim`, nâng `☰` drawer lên `z-index: 48` (`top: 54px`, `44×44px`, cuộn 3 cột trong khung màn hình), sửa `#hud-party-box.is-party-collapsed` giữ 1 dòng không cắt nút thu gọn, bật `body.has-boss-bar` ẩn `#hud-objective-guide` khi có Boss Bar + căn `.toast-stack.boss-up` (`130px` landscape / `246px` portrait), chuyển Inventory Portrait `<=420px` sang lưới 5 cột + wrap footer + `>=44×44px` tabs/nút xoay, wrap Mira Shop Portrait (`0px` tràn ngang), và nâng input `/admin.html` di động lên `16px` + nút `>=44×44px`.",
-        "**4. Bộ Kiểm Thử Tự Động Suite 60 & Tái Playtest Playwright Đa Thiết Bị (`tests/playerFeedbackWaveTests.ts`, `tests/featureTests.ts`, `tests/forgeLayoutTests.ts`):**",
-        "Bổ sung **Suite 60 (`tests/playerFeedbackWaveTests.ts`)** kiểm tra toàn diện Dojo isolation, Class Altar 5 hệ, Hotkey `Ctrl/Select` guard, Co-op `rejoinToken`/Public room/`revive_denied`/25s CD/Team Resonance, `?api=`/`?ws=`, Guild offline guard, `q_intro_slime` hậu Dojo, CSS `0px` overlap & `>=44×44px` + `position: relative` containment, CRLF & zero `Math.hypot`/`backdrop-filter`/emoji guards."
+        "**4. Bộ Kiểm Thử Tự Động Suite 62 & Tái Playtest Playwright Đa Thiết Bị (`tests/playerFeedbackWaveTests.ts`, `tests/featureTests.ts`, `tests/forgeLayoutTests.ts`):**",
+        "Bổ sung **Suite 62 (`tests/playerFeedbackWaveTests.ts`)** trên nền **Suite 60** (`v4.6.0`) & **Suite 61** (`v4.6.1`) kiểm tra toàn diện Dojo isolation, Class Altar 5 hệ, Hotkey `Ctrl/Select` guard, Co-op `rejoinToken`/Public room/`revive_denied`/25s CD/Team Resonance, `?api=`/`?ws=`, Guild offline guard, `q_intro_slime` hậu Dojo, CSS `0px` overlap & `>=44×44px` + `position: relative` containment, CRLF & zero `Math.hypot`/`backdrop-filter`/emoji guards."
       ],
       "bullets": [
         {
@@ -206,11 +211,11 @@
           "depth": 1
         },
         {
-          "text": "**4. Bộ Kiểm Thử Tự Động Suite 60 & Tái Playtest Playwright Đa Thiết Bị (`tests/playerFeedbackWaveTests.ts`, `tests/featureTests.ts`, `tests/forgeLayoutTests.ts`):**",
+          "text": "**4. Bộ Kiểm Thử Tự Động Suite 62 & Tái Playtest Playwright Đa Thiết Bị (`tests/playerFeedbackWaveTests.ts`, `tests/featureTests.ts`, `tests/forgeLayoutTests.ts`):**",
           "depth": 0
         },
         {
-          "text": "Bổ sung **Suite 60 (`tests/playerFeedbackWaveTests.ts`)** kiểm tra toàn diện Dojo isolation, Class Altar 5 hệ, Hotkey `Ctrl/Select` guard, Co-op `rejoinToken`/Public room/`revive_denied`/25s CD/Team Resonance, `?api=`/`?ws=`, Guild offline guard, `q_intro_slime` hậu Dojo, CSS `0px` overlap & `>=44×44px` + `position: relative` containment, CRLF & zero `Math.hypot`/`backdrop-filter`/emoji guards.",
+          "text": "Bổ sung **Suite 62 (`tests/playerFeedbackWaveTests.ts`)** trên nền **Suite 60** (`v4.6.0`) & **Suite 61** (`v4.6.1`) kiểm tra toàn diện Dojo isolation, Class Altar 5 hệ, Hotkey `Ctrl/Select` guard, Co-op `rejoinToken`/Public room/`revive_denied`/25s CD/Team Resonance, `?api=`/`?ws=`, Guild offline guard, `q_intro_slime` hậu Dojo, CSS `0px` overlap & `>=44×44px` + `position: relative` containment, CRLF & zero `Math.hypot`/`backdrop-filter`/emoji guards.",
           "depth": 1
         }
       ],
@@ -235,9 +240,231 @@
         ".brain/"
       ],
       "filesText": "`src/game.ts`, `src/systems/combat.ts`, `server/coopServer.ts`, `src/config/api.ts`, `src/data/{servers,quests,notices,gacha}.ts`, `src/net/{protocol,coopClient,guildClient,tradeClient,attendanceClient,eventClient,giftCodeClient,lootClient}.ts`, `src/ui/{HUD,MobileTouchUI,ClassSelect,HomeScreen,CoopModal,ChatPanel,DialogueModal,ForgeModal,HeroProfileModal,ItemReviewTooltip,TutorialModal}.ts`, `src/ui/tradeGuildController.ts`, `src/ui/{hudPreGameRedesign,modalsRedesign,pixelUiKit}.css`, `src/admin/admin.css`, `style.css`, `index.html`, `src/wiki/{wikiApp,wikiRouter,guidesData}.ts`, `docs/wiki-guides/*.md`, `public/data/{wiki-catalog,wiki-changelog}.json`, `tests/{playerFeedbackWaveTests,featureTests,forgeLayoutTests}.ts`, `DEV_LOG.md`, `.brain/`.",
-      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**148/148 suites PASS** gồm **Suite 60** mới), `npm run build` (`0` circular chunk warnings), `npm run build:server` (`1.4mb`), `node scripts/check-secrets.mjs --strict`, `git -c core.whitespace=cr-at-eol diff --check -- ':!.brain/'`, và **Live Playwright Re-Playtest** trên `dist/` (`vite preview :4176` + `coopServer.mjs :8791`): PC (`1280×720`, `1920×1080`), Legacy `?onboarding=0` `HomeScreen`, Mobile (`844×390`, `667×375`, `390×844` + `/admin.html` `390×844`/`760×390`), và Live 2-Device Co-op PC Host + Mobile Guest (`0` `pageerror`, `0` `HTTP 403/500`, `0px²` chồng chéo).",
-      "handoff": "Không có breaking change; bảo toàn toàn bộ hệ thống Trade escrow, Guild, Event, Attendance, GiftCode, bản đồ Khoa, tài nguyên `v4.5.3` và tối ưu hiệu năng `v4.5.4`.",
-      "nextSteps": "Kiểm tra trạng thái git sạch, commit & push bản cập nhật `v4.5.5` lên remote khi sẵn sàng triển khai sản phẩm lên Cloudflare Pages / Render."
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**150/150 suites PASS** gồm **Suite 60** Grand Armory, **Suite 61** Non-Circular PixelFX VFX & **Suite 62** Player Feedback Wave), `npm run build` (`0` circular chunk warnings), `npm run build:server` (`1.4mb`), `node scripts/check-secrets.mjs --strict`, `git -c core.whitespace=cr-at-eol diff --check -- ':!.brain/'`, và **Live Playwright Re-Playtest** trên `dist/` sau hợp nhất (`vite preview :4177` + `coopServer.mjs :8792`): PC (`1280×720`), Mobile (`844×390` + `390×844`), và Live 2P Co-op (`0` `pageerror`, `0` `HTTP 403/500`, `0px²` chồng chéo).",
+      "handoff": "Không có breaking change; bảo toàn toàn bộ `v4.6.0` Grand Armory (`420` vật phẩm / `10` bộ set / `50` bản vẽ), `v4.6.1` Non-Circular PixelFX VFX, Trade escrow, Guild, Event, Attendance, GiftCode, tài nguyên `v4.5.3` và tối ưu hiệu năng `v4.5.4`.",
+      "nextSteps": "Sẵn sàng triển khai bản hợp nhất `PIXTEL v4.6.2` lên Cloudflare Pages / Render."
+    },
+    {
+      "id": "2026-12-09-dai-tu-12-hieu-ung-pixelfx-phi-tron-zero-con",
+      "rawTimestamp": "2026-12-09 00:30",
+      "date": "2026-12-09",
+      "time": "00:30",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Đại Tu 12+ Hiệu Ứng `pixelfx` Phi-Tròn (Zero Concentric Rings) & Bảng Preview Trực Quan (`PIXTEL v4.6.1`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `22a4add` `v4.6.0` + `c8472c6` `v4.5.4` + `850b69f` `v4.5.3` + `e62baa3` `v4.5.2`, push dưới tên `chu0n6-iot`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.6.1` — Non-Circular PixelFX VFX Overhaul (12 Sculptural Pixel-Art Silhouettes, Zero `p.ring`/`p.glowRing`, Refreshed Batch 1 Contact Sheet & GIFs)",
+      "version": "PIXTEL v4.6.1",
+      "versionGroup": "v4.6",
+      "highlights": [
+        "**1. Loại bỏ toàn bộ hình khối vòng tròn lặp lại trên 3 hiệu ứng Trang Bị Batch 1 (`src/vfx/pixelfx/fx/pixtel/b1_item_*.js`):**",
+        "**`b1_item_tempest_astrolabe.js`:** Thay vòng chấm + vòng xung kích bằng **khung la bàn chữ thập kim cương nén vào kèm 3 dải gió chữ S**, kích nổ thành **cột lốc xoáy đứng + sét 3 nhánh chẻ trời** (`bolt`/`forks`) và 2 vệt gió cuốn nền.",
+        "**`b1_item_chrono_disruptor.js`:** Thay mìn tròn + vòng cảnh báo chấm + vòng bát giác bằng **lõi đồng hồ cát pha lê + 4 ngoặc góc `[ ]` khóa mục tiêu & mũi tên hướng thở nhịp**, kích nổ thành **vết nứt kính chữ X + khung kim cương vỡ + 4 tinh thể băng thời gian + thanh glitch RGB ngang**.",
+        "**`b1_item_crimson_ward.js`:** Thay vòng máu đôi bằng **vương miện 7 nanh huyết ngọc Gothic mọc từ khe đất nứt** kèm **cặp nhát chém chéo chữ X đỏ-tím** tối ưu bằng polyline đa lớp (`20.3ms → < 2ms/frame`).",
+        "**2. Đại tu 9 hiệu ứng Quái Batch 1 & Chiến Đấu Cốt Lõi thành hình khối điêu khắc phi-tròn (`src/vfx/pixelfx/fx/pixtel/`):**",
+        "**`b1_mob_chrono_arbiter.js`:** Xóa toàn bộ 6 lệnh vòng tròn; dựng **khe nứt dọc thời-không** khép chặt dần, **cặp lưỡi hái kim đồng hồ chém chéo** & khung kim cương (`guillotine` bổ sung răng cưa tam giác, `implosion` chuyển thành 4 kìm chevron ép tâm → sao 8 cánh).",
+        "**`b1_mob_amber_crucible.js`:** Xóa 4 lệnh vòng tròn; dựng **cột phun nham thạch đứng + 5 măng pha lê hổ phách + khe nứt dung nham + mảnh đá cháy nảy** (`slag_cone` thành 3 sóng V-chevron + cặp măng hổ phách 2 cánh).",
+        "**`b1_mob_zephyr_moth.js`:** Xóa 3 lệnh vòng tròn; dựng **đôi cánh bướm 4 cánh đuôi én** kèm đốm mắt cánh khép tụ rồi bung mở thành bão gió phát quang và vảy bướm sáng.",
+        "**`b1_mob_prism_arachnid.js`:** Thay lệnh `p.glowRing` cuối cùng ở chế độ `pulse` bằng 6 `p.glowLine` cạnh lục giác + tia sáng góc.",
+        "**`ember-nova.js`:** Thay vòng lửa lan tỏa bằng **vương miện 5 lưỡi lửa lò rèn** + dấu lục giác vàng isometric + 5 khe nứt dung nham + đá cháy nảy vật lý.",
+        "**`chroma-vortex.js`:** Giữ loop liền mạch 100%, thay vòng đứt nét & lõi tròn bằng **lõi bát diện pha lê xoay + 4 ngoặc góc kim cương xoay ngược + 4 nhánh chong chóng gấp khúc**.",
+        "**`sonic-wave.js`:** Thay 4 vòng elip đứng bằng **4 lưỡi sóng V-chevron pha lê (`>>>>`)** kèm vệt kim tốc độ Mach.",
+        "**`prism-storm.js`:** Thay vòng quay & `band` tròn bằng **4 phi tiêu shuriken cầu vồng xoay quanh 4 tháp pha lê lệch trục → vỡ bung thành lưới sao 6 cánh lăng kính**.",
+        "**`leaf-storm.js`:** Thay `p.glowRing` bằng 4 vệt gió tiếp tuyến ngọc bích & lá dao tam giác sắc cạnh.",
+        "**3. Preview trực quan, kiểm duyệt hình ảnh & tự động hóa (`preview for devs/`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts`):**",
+        "Bổ sung fallback font Linux (`DejaVuSans`/`LiberationSans`) vào `scripts/production/export_batch1_previews.py` và xuất mới toàn bộ `batch1_items_vfx_sheet.png` + 4 ảnh động GIF (`batch1_item_*_fx.gif`).",
+        "Xuất và kiểm duyệt trực quan **Bảng 12 Hình Khối Phi-Tròn (`v453_non_circular_vfx_gallery.png`)** và **Contact Sheet 8 Hiệu Ứng Quái & Chiến Đấu (`v453_mob_combat_non_circular_vfx_sheet.png`)**, ghi báo cáo `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md` và cập nhật `preview for devs/README.md`.",
+        "Bổ sung **Suite 61** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Loại bỏ toàn bộ hình khối vòng tròn lặp lại trên 3 hiệu ứng Trang Bị Batch 1 (`src/vfx/pixelfx/fx/pixtel/b1_item_*.js`):**",
+          "depth": 0
+        },
+        {
+          "text": "**`b1_item_tempest_astrolabe.js`:** Thay vòng chấm + vòng xung kích bằng **khung la bàn chữ thập kim cương nén vào kèm 3 dải gió chữ S**, kích nổ thành **cột lốc xoáy đứng + sét 3 nhánh chẻ trời** (`bolt`/`forks`) và 2 vệt gió cuốn nền.",
+          "depth": 1
+        },
+        {
+          "text": "**`b1_item_chrono_disruptor.js`:** Thay mìn tròn + vòng cảnh báo chấm + vòng bát giác bằng **lõi đồng hồ cát pha lê + 4 ngoặc góc `[ ]` khóa mục tiêu & mũi tên hướng thở nhịp**, kích nổ thành **vết nứt kính chữ X + khung kim cương vỡ + 4 tinh thể băng thời gian + thanh glitch RGB ngang**.",
+          "depth": 1
+        },
+        {
+          "text": "**`b1_item_crimson_ward.js`:** Thay vòng máu đôi bằng **vương miện 7 nanh huyết ngọc Gothic mọc từ khe đất nứt** kèm **cặp nhát chém chéo chữ X đỏ-tím** tối ưu bằng polyline đa lớp (`20.3ms → < 2ms/frame`).",
+          "depth": 1
+        },
+        {
+          "text": "**2. Đại tu 9 hiệu ứng Quái Batch 1 & Chiến Đấu Cốt Lõi thành hình khối điêu khắc phi-tròn (`src/vfx/pixelfx/fx/pixtel/`):**",
+          "depth": 0
+        },
+        {
+          "text": "**`b1_mob_chrono_arbiter.js`:** Xóa toàn bộ 6 lệnh vòng tròn; dựng **khe nứt dọc thời-không** khép chặt dần, **cặp lưỡi hái kim đồng hồ chém chéo** & khung kim cương (`guillotine` bổ sung răng cưa tam giác, `implosion` chuyển thành 4 kìm chevron ép tâm → sao 8 cánh).",
+          "depth": 1
+        },
+        {
+          "text": "**`b1_mob_amber_crucible.js`:** Xóa 4 lệnh vòng tròn; dựng **cột phun nham thạch đứng + 5 măng pha lê hổ phách + khe nứt dung nham + mảnh đá cháy nảy** (`slag_cone` thành 3 sóng V-chevron + cặp măng hổ phách 2 cánh).",
+          "depth": 1
+        },
+        {
+          "text": "**`b1_mob_zephyr_moth.js`:** Xóa 3 lệnh vòng tròn; dựng **đôi cánh bướm 4 cánh đuôi én** kèm đốm mắt cánh khép tụ rồi bung mở thành bão gió phát quang và vảy bướm sáng.",
+          "depth": 1
+        },
+        {
+          "text": "**`b1_mob_prism_arachnid.js`:** Thay lệnh `p.glowRing` cuối cùng ở chế độ `pulse` bằng 6 `p.glowLine` cạnh lục giác + tia sáng góc.",
+          "depth": 1
+        },
+        {
+          "text": "**`ember-nova.js`:** Thay vòng lửa lan tỏa bằng **vương miện 5 lưỡi lửa lò rèn** + dấu lục giác vàng isometric + 5 khe nứt dung nham + đá cháy nảy vật lý.",
+          "depth": 1
+        },
+        {
+          "text": "**`chroma-vortex.js`:** Giữ loop liền mạch 100%, thay vòng đứt nét & lõi tròn bằng **lõi bát diện pha lê xoay + 4 ngoặc góc kim cương xoay ngược + 4 nhánh chong chóng gấp khúc**.",
+          "depth": 1
+        },
+        {
+          "text": "**`sonic-wave.js`:** Thay 4 vòng elip đứng bằng **4 lưỡi sóng V-chevron pha lê (`>>>>`)** kèm vệt kim tốc độ Mach.",
+          "depth": 1
+        },
+        {
+          "text": "**`prism-storm.js`:** Thay vòng quay & `band` tròn bằng **4 phi tiêu shuriken cầu vồng xoay quanh 4 tháp pha lê lệch trục → vỡ bung thành lưới sao 6 cánh lăng kính**.",
+          "depth": 1
+        },
+        {
+          "text": "**`leaf-storm.js`:** Thay `p.glowRing` bằng 4 vệt gió tiếp tuyến ngọc bích & lá dao tam giác sắc cạnh.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Preview trực quan, kiểm duyệt hình ảnh & tự động hóa (`preview for devs/`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung fallback font Linux (`DejaVuSans`/`LiberationSans`) vào `scripts/production/export_batch1_previews.py` và xuất mới toàn bộ `batch1_items_vfx_sheet.png` + 4 ảnh động GIF (`batch1_item_*_fx.gif`).",
+          "depth": 1
+        },
+        {
+          "text": "Xuất và kiểm duyệt trực quan **Bảng 12 Hình Khối Phi-Tròn (`v453_non_circular_vfx_gallery.png`)** và **Contact Sheet 8 Hiệu Ứng Quái & Chiến Đấu (`v453_mob_combat_non_circular_vfx_sheet.png`)**, ghi báo cáo `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md` và cập nhật `preview for devs/README.md`.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung **Suite 61** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/vfx/pixelfx/fx/pixtel/{b1_item_tempest_astrolabe,b1_item_chrono_disruptor,b1_item_crimson_ward,b1_mob_chrono_arbiter,b1_mob_amber_crucible,b1_mob_zephyr_moth,b1_mob_prism_arachnid,ember-nova,chroma-vortex,sonic-wave,prism-storm,leaf-storm}.js",
+        "scripts/production/export_batch1_previews.py",
+        "tests/nonCircularVfxTests.ts",
+        "tests/featureTests.ts",
+        "preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md",
+        "preview for devs/README.md",
+        "preview for devs/assets/{v453_non_circular_vfx_gallery.png,v453_mob_combat_non_circular_vfx_sheet.png,batch1_items_vfx_sheet.png,batch1_item_*_fx.gif}",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/vfx/pixelfx/fx/pixtel/{b1_item_tempest_astrolabe,b1_item_chrono_disruptor,b1_item_crimson_ward,b1_mob_chrono_arbiter,b1_mob_amber_crucible,b1_mob_zephyr_moth,b1_mob_prism_arachnid,ember-nova,chroma-vortex,sonic-wave,prism-storm,leaf-storm}.js`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts` (**Suite 61**), `tests/featureTests.ts`, `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md`, `preview for devs/README.md`, `preview for devs/assets/{v453_non_circular_vfx_gallery.png,v453_mob_combat_non_circular_vfx_sheet.png,batch1_items_vfx_sheet.png,batch1_item_*_fx.gif}`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`node .agents/skills/pixelfx/scripts/check.mjs` (**13/13 PASS · 0 warning · `< 2ms/frame`**), kiểm duyệt trực quan 100% contact sheet phóng 2×, `npm run build:wiki`, `npm run typecheck`, `npm test` (**149/149 feature suites PASS**, gồm **Suite 60** Grand Armory & **Suite 61** Non-Circular PixelFX VFX), `npm run build` (`0` circular chunk warnings), `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "handoff": "Không có breaking change; giữ nguyên `meta.size`, `meta.origin`, `meta.options`, mọi `mode` phụ, và 41 `HeroAttackKind`. Các hiệu ứng có chủ đích hình tròn chức năng như `boss-telegraph` (vùng nguy hiểm đỏ), `color-wave` (sóng khôi phục màu bản đồ khi hạ Boss) và hào quang sàn chân (`rarity-aura`, `set-aura`, `cursed-aura`) được giữ nguyên để đảm bảo khả năng đọc chiến thuật.",
+      "nextSteps": "Tiếp tục sáng tạo thêm các hiệu ứng phi-tròn đặc thù nguyên tố (ví dụ cột băng lục giác, sóng sấm chữ Z, vết cắt hư không) cho các trang bị Expansion/Batch 2 sắp tới."
+    },
+    {
+      "id": "2026-12-09-dai-kho-trang-bi-200-mon-moi-10-bo-set-3-mon",
+      "rawTimestamp": "2026-12-09 08:15",
+      "date": "2026-12-09",
+      "time": "08:15",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Đại Kho Trang Bị 200 Món Mới, 10 Bộ Set 3 Món & 50 Bản Vẽ Rèn (`PIXTEL v4.6.0`)",
+      "commitOrBranch": "`main` (mở rộng sạch trên nền `c8472c6` `PIXTEL v4.5.4`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.6.0` — Grand Armory Expansion (`200` Trang Bị Mới · Tổng `420` Vật Phẩm · `5` Class × `4` Ô × `5` Tier `Lv.1–28`)",
+      "version": "PIXTEL v4.6.0",
+      "versionGroup": "v4.6",
+      "highlights": [
+        "**1. Đại Kho 200 Trang Bị Mới (`src/data/grandArmory.ts`, `src/data/equipments.ts`):**",
+        "**100 Vũ khí khóa Class (`20` món × `5` Class · `T1 → T5`, `Lv.2 → Lv.28`):** Prism Knight (kiếm/trọng kiếm/kích/rìu/thương/chùy), Chroma Mage (đũa/trượng/cầu phép/pháp điển/quyền trượng), Bit Rogue (song dao/kukri/móng vuốt/chakram/chủy thủ/liêm/song đao), Pixel Tinker (súng lục/hoa cải/carbine/cối cháy/railgun/tên lửa/đại bác), và Chroma Ranger (**10 Cung + 10 Nỏ** phủ trọn đủ **8 phân nhánh `RangerWeaponSubtype`** với đầy đủ `rangerSpec`).",
+        "**35 Mũ (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, **35 Áo Giáp (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, và **30 Phụ Kiện/Nhẫn/Chip (`10` chuyên Class T3 & T5 + `20` đa dụng T1–T5)**.",
+        "Phủ đủ **5 Tier (`T1: 25`, `T2: 40`, `T3: 50`, `T4: 41`, `T5: 44`)**, **6 phẩm chất** (`common`, `uncommon`, `rare`, `epic`, `cursed` `8` món, `legendary`), **9 Nguyên Tố chuẩn** (`fire`, `ice`, `nature`, `volt`, `wind`, `quake`, `void`, `chroma`, `prism`), `weaponSkillId` hợp lệ theo Class, khung icon 24×24 `codixel-icons.json`, bảng màu Paper-Doll riêng biệt và **29 nội tại chiến đấu sống `ItemEffectSystem`**.",
+        "**2. 10 Bộ Set 3 Món Mới (`src/data/sets.ts`):**",
+        "**5 Bộ Set Chuyên Biệt Theo Class (T3):** *Bộ Pháo Đài Lăng Kính* (Vệ Binh), *Bộ Tinh Vân Nguyên Tố* (Pháp Sư), *Bộ Ảo Ảnh Tách Bit* (Sát Thủ), *Bộ Mạch Lượng Tử Quá Tải* (Kỹ Sư), và *Bộ Truy Phong Xạ Thần* (Xạ Thủ).",
+        "**5 Bộ Set Nguyên Tố / Endgame Đa Dụng (T2–T5):** *Bộ Lục Diệp Sinh Trường* (T2), *Bộ Băng Hà Bất Diệt* (T3), *Bộ Nham Thạch Cự Thần* (T4), *Bộ Thực Nhật Hư Vô* (T4 Nguyền Rủa), và *Bộ Thiên Đỉnh Thất Sắc* (T5 Huyền Thoại).",
+        "**3. Tích Hợp Kinh Tế, Rèn, Bảng Rơi, Wiki, Edge Catalog & Leaf Chunk (`src/data/{items,recipes,lootTables}.ts`, `vite.config.ts`, `public/data/*`, `supabase/functions/pixtel-api/itemCatalog.ts`):**",
+        "Bổ sung **67 món T1–T3** vào `MERCHANT_STOCK` của Thương Nhân Mira (`buyPrice >= sellPrice`), **50 bản vẽ mới** vào `FORGE_RECIPES` (đủ 5 Class & trọn bộ 30 mảnh của 10 Bộ Set mới), và phân bổ **100% trang bị T2–T5 (`175` món)** vào bảng rơi của **12 Mini-Boss & Boss** (giữ nguyên 14 quái thường `<= 7` rolls & `boss_volcano_null` không đổi).",
+        "Tách `src/data/grandArmory.ts` + `src/data/rangerPresets.ts` thành leaf chunk `game-armory` (`98.24 kB`, gzip `24.57 kB`) trong `vite.config.ts`, giữ `game-data` ở `479.65 kB` (`< 500 kB`) với **`0` cảnh báo circular chunk**.",
+        "Xuất lại `public/data/map-drops.json` / `.csv` (`95` bảng, `1,024` dòng, `354` vật phẩm, `0` lỗ hổng), `public/data/wiki-catalog.json` (`420` vật phẩm, `135` bản vẽ) & `wiki-changelog.json`, đồng bộ `EDGE_ITEM_CATALOG` (`420` vật phẩm) cho Admin Dashboard.",
+        "**4. Kiểm Định Tự Động Suite 60 (`tests/grandArmoryTests.ts`, `tests/featureTests.ts`):**",
+        "Bổ sung **Suite 60** xác minh đúng 200 trang bị mới, cân bằng Class/Slot/Tier/Rarity/Element/Ranger Subtypes, khóa vũ khí theo Class, kích hoạt thực tế Set Bonus 3 món qua `InventorySystem` + `recalculatePlayerStats`, 50 bản vẽ rèn, kho thương nhân và 0 trang bị T2–T5 mồ côi khỏi bảng rơi."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Đại Kho 200 Trang Bị Mới (`src/data/grandArmory.ts`, `src/data/equipments.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**100 Vũ khí khóa Class (`20` món × `5` Class · `T1 → T5`, `Lv.2 → Lv.28`):** Prism Knight (kiếm/trọng kiếm/kích/rìu/thương/chùy), Chroma Mage (đũa/trượng/cầu phép/pháp điển/quyền trượng), Bit Rogue (song dao/kukri/móng vuốt/chakram/chủy thủ/liêm/song đao), Pixel Tinker (súng lục/hoa cải/carbine/cối cháy/railgun/tên lửa/đại bác), và Chroma Ranger (**10 Cung + 10 Nỏ** phủ trọn đủ **8 phân nhánh `RangerWeaponSubtype`** với đầy đủ `rangerSpec`).",
+          "depth": 1
+        },
+        {
+          "text": "**35 Mũ (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, **35 Áo Giáp (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, và **30 Phụ Kiện/Nhẫn/Chip (`10` chuyên Class T3 & T5 + `20` đa dụng T1–T5)**.",
+          "depth": 1
+        },
+        {
+          "text": "Phủ đủ **5 Tier (`T1: 25`, `T2: 40`, `T3: 50`, `T4: 41`, `T5: 44`)**, **6 phẩm chất** (`common`, `uncommon`, `rare`, `epic`, `cursed` `8` món, `legendary`), **9 Nguyên Tố chuẩn** (`fire`, `ice`, `nature`, `volt`, `wind`, `quake`, `void`, `chroma`, `prism`), `weaponSkillId` hợp lệ theo Class, khung icon 24×24 `codixel-icons.json`, bảng màu Paper-Doll riêng biệt và **29 nội tại chiến đấu sống `ItemEffectSystem`**.",
+          "depth": 1
+        },
+        {
+          "text": "**2. 10 Bộ Set 3 Món Mới (`src/data/sets.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**5 Bộ Set Chuyên Biệt Theo Class (T3):** *Bộ Pháo Đài Lăng Kính* (Vệ Binh), *Bộ Tinh Vân Nguyên Tố* (Pháp Sư), *Bộ Ảo Ảnh Tách Bit* (Sát Thủ), *Bộ Mạch Lượng Tử Quá Tải* (Kỹ Sư), và *Bộ Truy Phong Xạ Thần* (Xạ Thủ).",
+          "depth": 1
+        },
+        {
+          "text": "**5 Bộ Set Nguyên Tố / Endgame Đa Dụng (T2–T5):** *Bộ Lục Diệp Sinh Trường* (T2), *Bộ Băng Hà Bất Diệt* (T3), *Bộ Nham Thạch Cự Thần* (T4), *Bộ Thực Nhật Hư Vô* (T4 Nguyền Rủa), và *Bộ Thiên Đỉnh Thất Sắc* (T5 Huyền Thoại).",
+          "depth": 1
+        },
+        {
+          "text": "**3. Tích Hợp Kinh Tế, Rèn, Bảng Rơi, Wiki, Edge Catalog & Leaf Chunk (`src/data/{items,recipes,lootTables}.ts`, `vite.config.ts`, `public/data/*`, `supabase/functions/pixtel-api/itemCatalog.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung **67 món T1–T3** vào `MERCHANT_STOCK` của Thương Nhân Mira (`buyPrice >= sellPrice`), **50 bản vẽ mới** vào `FORGE_RECIPES` (đủ 5 Class & trọn bộ 30 mảnh của 10 Bộ Set mới), và phân bổ **100% trang bị T2–T5 (`175` món)** vào bảng rơi của **12 Mini-Boss & Boss** (giữ nguyên 14 quái thường `<= 7` rolls & `boss_volcano_null` không đổi).",
+          "depth": 1
+        },
+        {
+          "text": "Tách `src/data/grandArmory.ts` + `src/data/rangerPresets.ts` thành leaf chunk `game-armory` (`98.24 kB`, gzip `24.57 kB`) trong `vite.config.ts`, giữ `game-data` ở `479.65 kB` (`< 500 kB`) với **`0` cảnh báo circular chunk**.",
+          "depth": 1
+        },
+        {
+          "text": "Xuất lại `public/data/map-drops.json` / `.csv` (`95` bảng, `1,024` dòng, `354` vật phẩm, `0` lỗ hổng), `public/data/wiki-catalog.json` (`420` vật phẩm, `135` bản vẽ) & `wiki-changelog.json`, đồng bộ `EDGE_ITEM_CATALOG` (`420` vật phẩm) cho Admin Dashboard.",
+          "depth": 1
+        },
+        {
+          "text": "**4. Kiểm Định Tự Động Suite 60 (`tests/grandArmoryTests.ts`, `tests/featureTests.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung **Suite 60** xác minh đúng 200 trang bị mới, cân bằng Class/Slot/Tier/Rarity/Element/Ranger Subtypes, khóa vũ khí theo Class, kích hoạt thực tế Set Bonus 3 món qua `InventorySystem` + `recalculatePlayerStats`, 50 bản vẽ rèn, kho thương nhân và 0 trang bị T2–T5 mồ côi khỏi bảng rơi.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/grandArmory.ts",
+        "src/data/{equipments,sets,items,recipes,lootTables}.ts",
+        "vite.config.ts",
+        "supabase/functions/pixtel-api/itemCatalog.ts",
+        "public/data/{map-drops.json,map-drops.csv,wiki-catalog.json,wiki-changelog.json}",
+        "tests/grandArmoryTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/data/grandArmory.ts` (mới), `src/data/{equipments,sets,items,recipes,lootTables}.ts`, `vite.config.ts`, `supabase/functions/pixtel-api/itemCatalog.ts`, `public/data/{map-drops.json,map-drops.csv,wiki-catalog.json,wiki-changelog.json}`, `tests/grandArmoryTests.ts` (mới, **Suite 60**), `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run export:map-drops`, `npm run build:wiki`, `npm run typecheck`, `npm test` (**148/148 suites PASS** gồm **Suite 60** mới), `npm run build` (`0` circular chunk, `game-armory` `98.24 kB`, `game-data` `479.65 kB`), `npm run build:server`, và `node scripts/check-secrets.mjs --strict`.",
+      "handoff": "Không có breaking change; bảo toàn 100% quy tắc 4 ô trang bị (không có giày), 14 quái thường `<= 7` rolls, `boss_volcano_null` nguyên bản và tương thích Save V2/V3.",
+      "nextSteps": "Có thể bổ sung thêm icon Codixel 24×24 độc bản cho các dòng vũ khí/giáp T5 Grand Armory trong đợt nghệ thuật tiếp theo hoặc mở sự kiện săn Boss theo tuần xoay vòng 10 Bộ Set mới."
     },
     {
       "id": "2026-12-09-toi-uu-toan-dien-5-tang-performance-optimiza",
