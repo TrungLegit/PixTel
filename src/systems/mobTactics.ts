@@ -131,12 +131,17 @@ export function recordEnemyThreat(
   return next;
 }
 
+const hasOwn = Object.prototype.hasOwnProperty;
+
 export function decayEnemyThreat(e: EnemyEntity, dt: number) {
-  if (!e.threatTable) return;
+  const tbl = e.threatTable;
+  if (!tbl) return;
   const factor = Math.max(0, 1 - 0.08 * dt);
-  for (const id of Object.keys(e.threatTable)) {
-    e.threatTable[id] *= factor;
-    if (e.threatTable[id] < 0.5) delete e.threatTable[id];
+  for (const id in tbl) {
+    if (!hasOwn.call(tbl, id)) continue;
+    const next = tbl[id] * factor;
+    if (next < 0.5) delete tbl[id];
+    else tbl[id] = next;
   }
 }
 
@@ -159,48 +164,60 @@ export function pickTacticalTarget(
   edef: EnemyDef | undefined,
   candidates: readonly TargetCandidate[]
 ): TargetCandidate | undefined {
-  if (candidates.length === 0) return undefined;
+  const len = candidates.length;
+  if (len === 0) return undefined;
   const maxFocusDist = (edef?.leashRadius ?? 220) + 60;
-  const locked = candidates.find(
-    (c) => c.id === e.aggroTargetId && (e.aggroLockTimer ?? 0) > 0 && c.d <= maxFocusDist
-  );
-  if (locked) return locked;
+  const aggroId = e.aggroTargetId;
+  if (aggroId && (e.aggroLockTimer ?? 0) > 0) {
+    for (let i = 0; i < len; i++) {
+      const c = candidates[i];
+      if (c.id === aggroId && c.d <= maxFocusDist) return c;
+    }
+  }
 
   const role: MobRole = e.mobRole ?? resolveMobRole(edef);
 
   // Flankers actively bypass passive frontline Tanks to dive backline squishies (Mage/Ranger/Tinker)!
   // Active Shield Guard [E] peel can still intercept a Flanker.
-  if (!e.isBoss && role === "flanker" && candidates.length > 1) {
-    const hasActivePeel = candidates.some((c) => c.shieldGuard && c.d <= maxFocusDist);
-    if (!hasActivePeel) {
-      const backline = candidates.filter(
-        (c) => c.classId !== "prism_knight" && c.d <= maxFocusDist
-      );
-      const pool = backline.length > 0 ? backline : candidates;
-      let best = pool[0];
-      let bestScore = Infinity;
-      for (const c of pool) {
-        const score = c.d - (c.id === e.aggroTargetId ? 14 : 0);
-        if (score < bestScore) {
-          bestScore = score;
-          best = c;
-        }
+  if (!e.isBoss && role === "flanker" && len > 1) {
+    let hasActivePeel = false;
+    let bestBackline: TargetCandidate | undefined;
+    let bestBacklineScore = Infinity;
+    let bestAny = candidates[0];
+    let bestAnyScore = Infinity;
+    for (let i = 0; i < len; i++) {
+      const c = candidates[i];
+      if (c.shieldGuard && c.d <= maxFocusDist) {
+        hasActivePeel = true;
+        break;
       }
-      return best;
+      const score = c.d - (c.id === aggroId ? 14 : 0);
+      if (score < bestAnyScore) {
+        bestAnyScore = score;
+        bestAny = c;
+      }
+      if (c.classId !== "prism_knight" && c.d <= maxFocusDist && score < bestBacklineScore) {
+        bestBacklineScore = score;
+        bestBackline = c;
+      }
+    }
+    if (!hasActivePeel) {
+      return bestBackline ?? bestAny;
     }
   }
 
   // Bosses & frontline mobs respect MMO Threat Table + Prism Knight shield pull
   const threat = e.threatTable;
+  const distWeight = e.isBoss ? 0.45 : 1.05;
   let best = candidates[0];
   let bestScore = -Infinity;
-  for (const c of candidates) {
-    const rawThreat = threat?.[c.id] ?? 0;
+  for (let i = 0; i < len; i++) {
+    const c = candidates[i];
+    const rawThreat = threat ? (threat[c.id] ?? 0) : 0;
     const shieldPull = c.shieldGuard ? 85 : c.classId === "prism_knight" ? 28 : 0;
-    const sticky = c.id === e.aggroTargetId ? 24 : 0;
+    const sticky = c.id === aggroId ? 24 : 0;
     // Higher score wins: Threat dominates on Bosses, distance keeps mobs responsive
-    const distPenalty = e.isBoss ? c.d * 0.45 : c.d * 1.05;
-    const score = rawThreat + shieldPull + sticky - distPenalty;
+    const score = rawThreat + shieldPull + sticky - c.d * distWeight;
     if (score > bestScore) {
       bestScore = score;
       best = c;

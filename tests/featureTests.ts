@@ -1074,7 +1074,7 @@ runTest("Combat Rhythm: 3-Step Combos, Dash-Offset, Chroma Dodge & Just-Charge",
   assert.ok(h.player.dashComboPreserveTimer > 0, "Dash preserves combo timer");
 
   // Chroma Dodge (Perfect Dash) when enemy attacks during perfectDashWindow!
-  assert.equal(h.player.stamina, h.player.maxStamina, "Cooldown-only Dash does NOT drain stamina");
+  assert.equal(h.player.stamina, h.player.maxStamina - 20, "Prism Knight Dash spends 20 Thể Lực");
   h.player.skillCd = 4.0;
   h.player.stamina = 60;
   const stamBefore = h.player.stamina;
@@ -1096,7 +1096,7 @@ runTest("Combat Rhythm: 3-Step Combos, Dash-Offset, Chroma Dodge & Just-Charge",
   h.player.stamina = 80;
   const hsBefore = h.getHitstopTotal();
   h.combat.performChargedAttack(h.ctx, true);
-  assert.equal(h.player.stamina, 80 - 20, "Just-Charge costs 20 net Stamina (26 - 6 refund)");
+  assert.equal(h.player.stamina, 80 - 16, "Prism Knight Just-Charge costs 16 net Thể Lực (22 - 6 refund)");
   assert.ok(h.getHitstopTotal() > hsBefore, "Just-Charge triggers crisp hitstop");
 
   // Prism Knight Just-Parry
@@ -2556,7 +2556,7 @@ runTest("Phase 1 Mobile Twin-Stick Touch, Outer-Ring Sprint, Smart Auto-Aim & Ho
   g.step(0.08);
   assert.ok(g.player.x > startX + 3, "Mobile analog joystick moves hero smoothly along X");
   assert.equal(g.player.sprinting, true, "Outer-ring joystick tilt activates Sprint");
-  assert.equal(g.player.stamina, startStam, "Mobile sprint does NOT drain stamina or trigger exhaustion");
+  assert.ok(g.player.stamina < startStam && g.player.stamina > startStam - 2.5, "Mobile sprint drains class resource cleanly");
   assert.equal(g.player.exhausted, false, "Mobile sprint never triggers exhausted slow-walk");
   g.touchMoveX = 0;
   g.touchSprint = false;
@@ -7793,7 +7793,9 @@ async function runAsyncSuitesAndPrint() {
       mh.player.stamina = 40;
       mh.player.aimAngle = 0;
 
-      // N1 & N2 -> light, +0 stamina
+      // N1 & N2 -> light, +0 finisher stamina (suppress elemental reaction ICD to isolate raw N1/N2 hit refund)
+      mTarget1.reactionIcd = 5;
+      mTarget2.reactionIcd = 5;
       mh.player.atkCd = 0;
       mh.combat.performPrimaryAttack(mh.ctx);
       assert.equal(mh.projectiles[0]?.hitStyle, "light");
@@ -7801,11 +7803,13 @@ async function runAsyncSuitesAndPrint() {
       mh.combat.performPrimaryAttack(mh.ctx);
       assert.equal(mh.projectiles[1]?.hitStyle, "light");
       for (let t = 0; t < 25; t++) mh.combat.update(mh.ctx, 0.02);
-      assert.equal(mh.player.stamina, 40, "Mage N1/N2 projectiles grant +0 stamina");
+      assert.equal(mh.player.stamina, 40, "Mage N1/N2 projectiles grant +0 finisher stamina");
 
       // N3 -> heavy projectile, interrupts counter & refunds +6 ONCE across 2 pierced targets
       mh.projectiles.length = 0;
       mTarget1.counterWindupTime = 0.6;
+      mTarget1.reactionIcd = 5;
+      mTarget2.reactionIcd = 5;
       mh.player.stamina = 40;
       mh.player.atkCd = 0;
       mh.combat.performPrimaryAttack(mh.ctx);
@@ -7814,13 +7818,15 @@ async function runAsyncSuitesAndPrint() {
       assert.equal(mageN3.hitStyle, "heavy", "Mage N3 finisher projectile carries hitStyle: heavy");
       for (let t = 0; t < 30; t++) mh.combat.update(mh.ctx, 0.02);
       assert.equal(mTarget1.counterWindupTime, 0, "Mage N3 heavy projectile interrupts enemy counter");
-      assert.ok(mTarget1.vulnTime >= 2.4, "Counter interrupt exposes weakpoint");
+      assert.ok(mTarget1.vulnTime >= 1.75, "Counter interrupt exposes weakpoint (2.4s base minus 0.6s elapsed ticks)");
       assert.equal(mh.player.stamina, 46, "Mage N3 piercing 2 enemies refunds +6 stamina exactly once");
 
-      // Mage Charged Attack -> heavy, interrupts counter, no N3 refund (clear leftover N3 Volt aura so Volt+Wind reaction doesn't confound refund check)
+      // Mage Charged Attack -> heavy, interrupts counter, no N3 finisher refund (suppress reaction ICD to isolate raw N3 refund)
       mh.projectiles.length = 0;
       mTarget1.element = null;
       mTarget2.element = null;
+      mTarget1.reactionIcd = 5;
+      mTarget2.reactionIcd = 5;
       mTarget2.counterWindupTime = 0.6;
       mh.player.stamina = 60;
       mh.combat.performChargedAttack(mh.ctx, false);
@@ -9281,7 +9287,7 @@ async function runAsyncSuitesAndPrint() {
       assert.equal(h.inv.countItem("pot_might_brew"), 1, `${cls.id} starts with 1x Might Brew`);
     }
 
-    // 3. Zero stamina wheel, zero sprint stamina drain, cooldown-only dash, Haste potion resets dashCd
+    // 3. Zero green stamina wheel, class-resource gated Dash (zero exhaustion), Haste potion refills resource & resets dashCd
     assert.equal(
       "_drawStaminaWheel" in PixTelOpenWorldGame.prototype,
       false,
@@ -9293,11 +9299,17 @@ async function runAsyncSuitesAndPrint() {
     dashGame.player.exhausted = false;
     dashGame.player.dashing = 0;
     dashGame.combat.performDash(makeCtx(dashGame), 1, 0);
-    assert.ok(dashGame.player.dashing > 0, "Cooldown-only Dash activates even at 0 stamina");
+    assert.equal(dashGame.player.dashing, 0, "Bit Rogue Dash requires 15 Nội Năng (blocked cleanly at 0)");
+    assert.equal(dashGame.player.exhausted, false, "Low resource never triggers exhausted turtle-walk");
+    dashGame.player.stamina = 30;
+    dashGame.combat.performDash(makeCtx(dashGame), 1, 0);
+    assert.ok(dashGame.player.dashing > 0, "Bit Rogue Dash activates cleanly with >= 15 Nội Năng");
+    assert.equal(dashGame.player.stamina, 15, "Bit Rogue Dash spends 15 Nội Năng");
     assert.ok(dashGame.player.dashCd > 0.5, "Dash sets positive cooldown delay");
     assert.equal(dashGame.player.exhausted, false, "Dash never triggers exhausted turtle-walk");
     dashGame.player.skillCd = 3.0;
     assert.equal(dashGame.useConsumableById("pot_stamina_minor"), true, "Tốc Hành potion consumes cleanly");
+    assert.equal(dashGame.player.stamina, dashGame.player.maxStamina, "Tốc Hành potion refills Class Resource to 100%");
     assert.equal(dashGame.player.dashCd, 0, "Tốc Hành potion immediately resets Dash cooldown");
     assert.ok(dashGame.player.skillCd <= 2.01, "Tốc Hành potion also trims [E] skill cooldown");
 
@@ -9434,6 +9446,14 @@ async function runAsyncSuitesAndPrint() {
   {
     const { runHeroAnimationSystemTests } = await import("./heroAnimationSystemTests");
     results.push(runHeroAnimationSystemTests(makeMockCanvas));
+  }
+  {
+    const { runClassResourceOverdriveTests } = await import("./classResourceOverdriveTests");
+    results.push(runClassResourceOverdriveTests(makeMockCanvas));
+  }
+  {
+    const { runPerfWave2Tests } = await import("./perfWave2Tests");
+    results.push(await runPerfWave2Tests(makeMockCanvas));
   }
   {
     const { runNonCircularVfxTests } = await import("./nonCircularVfxTests");

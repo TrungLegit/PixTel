@@ -388,6 +388,28 @@ export interface WikiClassEntry {
     def: number;
     crit: number;
   };
+  resource: {
+    name: string;
+    shortTag: string;
+    color: string;
+    max: number;
+    regenPerSec: number;
+    regenDelay: number;
+    costs: {
+      dash: number;
+      sprintPerSec: number;
+      charge: number;
+      skillE: number;
+      skillE2: number;
+    };
+    passiveRefundDesc: string;
+    overdriveGain: {
+      lmb: number;
+      skillE: number;
+      special: number;
+      specialDesc: string;
+    };
+  };
   uiBars: { hp: number; atk: number; spd: number };
   passive: { name: string; desc: string };
   skills: {
@@ -1833,6 +1855,17 @@ export function buildWikiCatalogFromMapDrops(mapDrops: MapDropsJson): WikiCatalo
       secondary: cls.secondary,
       baseStats: cls.baseStats,
       statGrowth: cls.statGrowth,
+      resource: {
+        name: cls.resource.name,
+        shortTag: cls.resource.shortTag,
+        color: cls.resource.color,
+        max: cls.resource.max,
+        regenPerSec: cls.resource.regenPerSec,
+        regenDelay: cls.resource.regenDelay,
+        costs: cls.resource.costs,
+        passiveRefundDesc: cls.resource.passiveRefundDesc,
+        overdriveGain: cls.resource.overdriveGain,
+      },
       uiBars: cls.uiBars,
       passive: cls.passive,
       skills: cls.skills,

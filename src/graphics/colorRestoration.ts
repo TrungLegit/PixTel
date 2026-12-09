@@ -15,16 +15,25 @@ export interface ActiveColorWave {
 export class ColorRestorationSystem {
   readonly cols = WORLD_COLS;
   readonly rows = WORLD_ROWS;
+  private readonly totalTiles = WORLD_COLS * WORLD_ROWS;
   readonly restoredGrid = new Uint8Array(WORLD_COLS * WORLD_ROWS);
   readonly unlockedWaypoints = new Set<string>();
   readonly waves: ActiveColorWave[] = [];
+  private readonly wavePrevR: number[] = [];
+  private readonly wavePool: ActiveColorWave[] = [];
   restoredCount = 0;
   dirtyMapPixels = true;
 
   reset() {
     this.restoredGrid.fill(0);
     this.unlockedWaypoints.clear();
+    for (let i = 0; i < this.waves.length; i++) {
+      if (this.wavePool.length < 64) {
+        this.wavePool.push(this.waves[i]!);
+      }
+    }
     this.waves.length = 0;
+    this.wavePrevR.length = 0;
     this.restoredCount = 0;
     this.dirtyMapPixels = true;
 
@@ -58,28 +67,91 @@ export class ColorRestorationSystem {
   }
 
   triggerWave(wx: number, wy: number, maxRadiusPx: number, speedPxPerSec = 260) {
-    this.waves.push({ wx, wy, r: 8, maxR: maxRadiusPx, speed: speedPxPerSec });
+    const w = this.wavePool.pop();
+    if (w) {
+      w.wx = wx;
+      w.wy = wy;
+      w.r = 8;
+      w.maxR = maxRadiusPx;
+      w.speed = speedPxPerSec;
+      this.waves.push(w);
+    } else {
+      this.waves.push({ wx, wy, r: 8, maxR: maxRadiusPx, speed: speedPxPerSec });
+    }
+    this.wavePrevR.push(0);
   }
 
   revealInstant(wx: number, wy: number, radiusPx: number): number {
+    return this._revealRing(wx, wy, 0, radiusPx);
+  }
+
+  private _revealRing(wx: number, wy: number, prevRadiusPx: number, radiusPx: number): number {
+    if (this.restoredCount >= this.totalTiles) return 0;
     const ts = TILE_SIZE;
+    const half = ts * 0.5;
+    const cols = this.cols;
     const tx0 = Math.max(0, Math.floor((wx - radiusPx) / ts));
-    const tx1 = Math.min(this.cols - 1, Math.floor((wx + radiusPx) / ts));
+    const tx1 = Math.min(cols - 1, Math.floor((wx + radiusPx) / ts));
     const ty0 = Math.max(0, Math.floor((wy - radiusPx) / ts));
     const ty1 = Math.min(this.rows - 1, Math.floor((wy + radiusPx) / ts));
     const r2 = radiusPx * radiusPx;
+    const safeInner = prevRadiusPx > 1.5 ? prevRadiusPx - 1.5 : 0;
+    const safeInner2 = safeInner * safeInner;
+    const grid = this.restoredGrid;
     let newly = 0;
 
     for (let ty = ty0; ty <= ty1; ty++) {
-      const row = ty * this.cols;
-      for (let tx = tx0; tx <= tx1; tx++) {
-        if (this.restoredGrid[row + tx]) continue;
-        const dx = tx * ts + ts * 0.5 - wx;
-        const dy = ty * ts + ts * 0.5 - wy;
-        if (dx * dx + dy * dy <= r2) {
-          this.restoredGrid[row + tx] = 1;
-          this.restoredCount++;
-          newly++;
+      const dy = ty * ts + half - wy;
+      const dy2 = dy * dy;
+      if (dy2 > r2) continue;
+      const row = ty * cols;
+      const outerDx = Math.sqrt(r2 - dy2);
+      const rowTx0 = Math.max(tx0, Math.floor((wx - outerDx - half) / ts));
+      const rowTx1 = Math.min(tx1, Math.ceil((wx + outerDx - half) / ts));
+
+      if (safeInner2 > dy2) {
+        const innerDx = Math.sqrt(safeInner2 - dy2);
+        const leftEnd = Math.min(rowTx1, Math.ceil((wx - innerDx - half) / ts));
+        const rightStart = Math.max(rowTx0, Math.floor((wx + innerDx - half) / ts));
+        if (leftEnd >= rightStart) {
+          for (let tx = rowTx0; tx <= rowTx1; tx++) {
+            if (grid[row + tx]) continue;
+            const dx = tx * ts + half - wx;
+            if (dx * dx + dy2 <= r2) {
+              grid[row + tx] = 1;
+              this.restoredCount++;
+              newly++;
+            }
+          }
+        } else {
+          for (let tx = rowTx0; tx <= leftEnd; tx++) {
+            if (grid[row + tx]) continue;
+            const dx = tx * ts + half - wx;
+            if (dx * dx + dy2 <= r2) {
+              grid[row + tx] = 1;
+              this.restoredCount++;
+              newly++;
+            }
+          }
+          for (let tx = rightStart; tx <= rowTx1; tx++) {
+            if (grid[row + tx]) continue;
+            const dx = tx * ts + half - wx;
+            if (dx * dx + dy2 <= r2) {
+              grid[row + tx] = 1;
+              this.restoredCount++;
+              newly++;
+            }
+          }
+        }
+      } else {
+        for (let tx = rowTx0; tx <= rowTx1; tx++) {
+          if (grid[row + tx]) continue;
+          const dx = tx * ts + half - wx;
+          if (dx * dx + dy2 <= r2) {
+            grid[row + tx] = 1;
+            this.restoredCount++;
+            newly++;
+          }
         }
       }
     }
@@ -89,16 +161,28 @@ export class ColorRestorationSystem {
 
   update(dt: number) {
     for (let i = this.waves.length - 1; i >= 0; i--) {
-      const w = this.waves[i];
+      const w = this.waves[i]!;
+      const prevR = this.wavePrevR[i] ?? 0;
       w.r += w.speed * dt;
-      this.revealInstant(w.wx, w.wy, Math.min(w.r, w.maxR));
+      const targetR = w.r < w.maxR ? w.r : w.maxR;
+      this._revealRing(w.wx, w.wy, prevR, targetR);
+      this.wavePrevR[i] = targetR;
       if (w.r >= w.maxR) {
-        this.waves.splice(i, 1);
+        const last = this.waves.length - 1;
+        if (i !== last) {
+          this.waves[i] = this.waves[last]!;
+          this.wavePrevR[i] = this.wavePrevR[last]!;
+        }
+        this.waves.pop();
+        this.wavePrevR.pop();
+        if (this.wavePool.length < 64) {
+          this.wavePool.push(w);
+        }
       }
     }
   }
 
   getProgressPct(): number {
-    return Math.min(100, Math.round((this.restoredCount / (this.cols * this.rows)) * 100));
+    return Math.min(100, Math.round((this.restoredCount / this.totalTiles) * 100));
   }
 }

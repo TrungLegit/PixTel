@@ -1,4 +1,4 @@
-const CACHE_NAME = "pixtel-pwa-v4.4-perf";
+const CACHE_NAME = "pixtel-pwa-v4.5-perf";
 
 const CORE_ASSETS = [
   "./",
@@ -29,10 +29,25 @@ const SFX_CLIPS = [
   "coop_ping",
 ];
 
+function cachePutSafe(event, req, res) {
+  if (!res || res.status !== 200 || res.type !== "basic") return;
+  const clone = res.clone();
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.put(req, clone))
+      .catch(() => {})
+  );
+}
+
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(
+        CORE_ASSETS.map((url) => cache.add(new Request(url, { cache: "reload" })))
+      )
+    )
   );
 });
 
@@ -48,21 +63,24 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || !req.url.startsWith(self.location.origin)) return;
+  if (req.headers.has("range")) return;
 
   const urlObj = new URL(req.url);
-  const isSfxAsset = urlObj.pathname.includes("/sfx/");
-  const isHashedAsset = urlObj.pathname.includes("/assets/") && !urlObj.pathname.includes("/assets/ui/");
+  const path = urlObj.pathname;
 
-  // Cache-first fast path for immutable `/sfx/` audio buffers and Vite-hashed `/assets/*` bundles
-  if (isSfxAsset || isHashedAsset) {
+  // Never intercept or cache dynamic backend API endpoints or live version checks
+  if (path === "/api" || path.includes("/api/") || path.endsWith("/version.json")) return;
+
+  const isSfxAudio = path.includes("/sfx/") && !path.endsWith("/manifest.json");
+  const isHashedAsset = path.includes("/assets/") && !path.includes("/assets/ui/");
+
+  // 1. Cache-first fast path for immutable `/sfx/` audio buffers and Vite-hashed `/assets/*` bundles
+  if (isSfxAudio || isHashedAsset) {
     event.respondWith(
-      caches.match(req, isSfxAsset ? { ignoreSearch: true } : undefined).then((cached) => {
+      caches.match(req, isSfxAudio ? { ignoreSearch: true } : undefined).then((cached) => {
         if (cached) return cached;
         return fetch(req).then((res) => {
-          if (res && res.status === 200 && res.type === "basic") {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, clone));
-          }
+          cachePutSafe(event, req, res);
           return res;
         });
       })
@@ -70,20 +88,53 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first with offline cache fallback for HTML/JS/CSS app shell
+  // 2. Stale-While-Revalidate for unhashed UI sprites, manifest, and static media
+  const isStaticMedia =
+    path.includes("/ui/") ||
+    path.includes("/assets/ui/") ||
+    path.endsWith("/sfx/manifest.json") ||
+    path.endsWith("/icon.svg") ||
+    path.endsWith("/manifest.webmanifest") ||
+    path.endsWith("/og-banner.png");
+
+  if (isStaticMedia) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        const networkPromise = fetch(req)
+          .then((res) => {
+            cachePutSafe(event, req, res);
+            return res;
+          })
+          .catch(() => null);
+
+        if (cached) {
+          event.waitUntil(networkPromise);
+          return cached;
+        }
+        return networkPromise.then((res) => res || Response.error());
+      })
+    );
+    return;
+  }
+
+  // 3. Network-first with offline cache fallback for HTML documents & `/data/*.json`
+  const isNavigation =
+    req.mode === "navigate" || (req.headers.get("accept") || "").includes("text/html");
+
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res && res.status === 200 && res.type === "basic") {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone));
-        }
+        cachePutSafe(event, req, res);
         return res;
       })
       .catch(() =>
-        caches.match(req).then((cached) => {
+        caches.match(req, isNavigation ? { ignoreSearch: true } : undefined).then((cached) => {
           if (cached) return cached;
-          if (urlObj.pathname.includes("/wiki")) {
+          if (!isNavigation) return Response.error();
+          if (path.includes("/admin")) {
+            return caches.match("./admin.html");
+          }
+          if (path.includes("/wiki")) {
             return caches.match("./wiki/index.html").then((wikiDoc) => wikiDoc || caches.match("./index.html"));
           }
           return caches.match("./index.html");

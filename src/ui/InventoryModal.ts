@@ -39,7 +39,7 @@ import { buildWikiItemUrl } from "../wiki/wikiLinks";
 import { onCodixelReady, drawCodixelIcon } from "../graphics/codixelAtlas";
 import { drawEquippedHeroPreview } from "../graphics/itemIcons";
 import { getOrBakePixelfxHero } from "../graphics/pixelfxHeroModels";
-import { uiRarityFx } from "../vfx/uiRarityFx";
+import { uiRarityFx, resolveUiAuraKind } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
 import { sfx } from "../audio/chiptuneSynth";
 import {
@@ -75,6 +75,16 @@ function foldVi(raw: string): string {
     .replace(/đ/g, "d")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
+}
+
+const ITEM_SEARCH_HAY_CACHE = new Map<string, string>();
+function getFoldedItemSearchHay(def: ItemDef): string {
+  let cached = ITEM_SEARCH_HAY_CACHE.get(def.id);
+  if (cached === undefined) {
+    cached = foldVi(`${def.name} ${def.id} ${def.slot ?? ""} ${RARITY_INFO[def.rarity].label}`);
+    ITEM_SEARCH_HAY_CACHE.set(def.id, cached);
+  }
+  return cached;
 }
 
 function isMobileInventoryMode(): boolean {
@@ -194,6 +204,7 @@ export class InventoryModalUI {
   private autoRotate = true;
   private animTime = 0;
   private rafId = 0;
+  private syncViewportRafId = 0;
   private lastT = 0;
 
   private dragPayload: {
@@ -217,6 +228,24 @@ export class InventoryModalUI {
   private sheetScrimEl: HTMLElement | null = null;
   private closeBottomBtn: HTMLButtonElement | null = null;
   private modeObserver: MutationObserver | null = null;
+
+  // Performance caches & recycling pools
+  private pedestalBgCanvas: HTMLCanvasElement | null = null;
+  private lastHeroPreviewSig = "";
+  private lastFilterBarSig = "";
+  private lastStatsSig = "";
+  private lastAllocSig = "";
+  private lastSetsSig = "";
+  private lastEquipSig = "";
+  private lastAutoSellSig = "";
+  private lastQuickSellSig = "";
+  private lastBagGridSig = "";
+  private lastBagSelectedUid: string | null = null;
+  private lastDetailSig = "";
+  private lastBagViewportKey = "";
+  private lastBagViewportH = "";
+  private bagCellPool = new Map<string, HTMLElement>();
+  private emptyCellPool: HTMLElement[] = [];
 
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
@@ -316,6 +345,9 @@ export class InventoryModalUI {
       });
     };
     bindBagDropZone(this.bagScrollEl ?? this.bagEl);
+    this._bindDelegatedSlotInteractions(this.bagEl);
+    this._bindDelegatedSlotInteractions(this.equipEl);
+    if (this.quickConsEl) this._bindDelegatedSlotInteractions(this.quickConsEl);
 
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
       window.addEventListener("resize", () => {
@@ -368,6 +400,14 @@ export class InventoryModalUI {
     });
 
     onCodixelReady(() => {
+      this.lastHeroPreviewSig = "";
+      this.lastEquipSig = "";
+      this.lastBagGridSig = "";
+      this.lastDetailSig = "";
+      for (const cell of this.bagCellPool.values()) {
+        const cv = cell.querySelector<HTMLCanvasElement>(".px-item-icon");
+        if (cv) delete cv.dataset.paintedKey;
+      }
       if (!this.root.classList.contains("hidden")) {
         this.render();
       }
@@ -392,7 +432,7 @@ export class InventoryModalUI {
       const isOpen = filterDrawerEl.classList.toggle("hidden") === false;
       filterToggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
       filterToggleBtn.textContent = isOpen ? "⚙ Bộ lọc & Mở túi ▴" : "⚙ Bộ lọc & Mở túi ▾";
-      this._syncBagViewportHeight();
+      this._syncBagViewportHeight(true);
     });
 
     document.getElementById("btn-equip-best")?.addEventListener("click", () => {
@@ -444,14 +484,14 @@ export class InventoryModalUI {
       sfx.playUiClick();
       this.autoRotate = false;
       this.previewFacing = -1;
-      this._drawPreviewFrame();
+      this._drawPreviewFrame(true);
     });
 
     document.getElementById("inv-rot-right")!.addEventListener("click", () => {
       sfx.playUiClick();
       this.autoRotate = false;
       this.previewFacing = 1;
-      this._drawPreviewFrame();
+      this._drawPreviewFrame(true);
     });
   }
 
@@ -481,6 +521,8 @@ export class InventoryModalUI {
     this.lastTapUid = null;
     this.lastTapTime = 0;
     this.dragPayload = null;
+    this.lastBagViewportKey = "";
+    this.lastHeroPreviewSig = "";
     this.autoRotate = !prefersReducedMotion();
     if (!this.selectedUid || !this.game.inv.findByUid(this.selectedUid)) {
       const firstBag = this.game.inv.bag[0]?.uid;
@@ -499,9 +541,14 @@ export class InventoryModalUI {
     }
     sfx.playBagOpen();
     this.render();
-    requestAnimationFrame(() => {
+    if (this.syncViewportRafId) {
+      cancelAnimationFrame(this.syncViewportRafId);
+      this.syncViewportRafId = 0;
+    }
+    this.syncViewportRafId = requestAnimationFrame(() => {
+      this.syncViewportRafId = 0;
       if (!this.root.classList.contains("hidden")) {
-        this._syncBagViewportHeight();
+        this._syncBagViewportHeight(true);
       }
     });
     this._startLoop();
@@ -519,6 +566,14 @@ export class InventoryModalUI {
     this.mobileSheetOpen = false;
     this._clearDoubleTapGrace();
     this.dragPayload = null;
+    if (this.syncViewportRafId) {
+      cancelAnimationFrame(this.syncViewportRafId);
+      this.syncViewportRafId = 0;
+    }
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
     this.sheetScrimEl?.classList.add("hidden");
     this.root.classList.remove("has-mobile-sheet");
     this.root.classList.add("hidden");
@@ -547,8 +602,43 @@ export class InventoryModalUI {
     }, 360) as unknown as number;
   }
 
-  private _drawStonePedestal(ctx: CanvasRenderingContext2D, cx: number, py: number) {
-    // Crisp stepped pixel-art oval stone pedestal matching 5_kho_do mockup
+  private _drawStonePedestal(ctx: CanvasRenderingContext2D, cw: number, ch: number, cx: number, py: number) {
+    if (!this.pedestalBgCanvas && typeof document !== "undefined" && typeof document.createElement === "function") {
+      try {
+        const bg = document.createElement("canvas");
+        bg.width = cw;
+        bg.height = ch;
+        const bctx = bg.getContext("2d");
+        if (bctx) {
+          bctx.imageSmoothingEnabled = false;
+          const rows: [number, number, string][] = [
+            [-2, 22, "#2a1f15"],
+            [-1, 30, "#4f4130"],
+            [0, 35, "#6b5943"],
+            [1, 38, "#826d52"],
+            [2, 38, "#77634a"],
+            [3, 35, "#5c4b37"],
+            [4, 30, "#413325"],
+            [5, 22, "#241b13"],
+          ];
+          for (const [dy, rx, col] of rows) {
+            bctx.fillStyle = col;
+            bctx.fillRect(Math.round(cx - rx), Math.round(py + dy), rx * 2, 1);
+          }
+          bctx.fillStyle = "#9c8566";
+          bctx.fillRect(Math.round(cx - 26), Math.round(py + 0), 52, 1);
+          bctx.fillStyle = "#2b2016";
+          bctx.fillRect(Math.round(cx - 16), Math.round(py + 1), 32, 2);
+          this.pedestalBgCanvas = bg;
+        }
+      } catch {
+        this.pedestalBgCanvas = null;
+      }
+    }
+    if (this.pedestalBgCanvas && this.pedestalBgCanvas.width === cw && this.pedestalBgCanvas.height === ch) {
+      ctx.drawImage(this.pedestalBgCanvas, 0, 0);
+      return;
+    }
     const rows: [number, number, string][] = [
       [-2, 22, "#2a1f15"],
       [-1, 30, "#4f4130"],
@@ -563,14 +653,22 @@ export class InventoryModalUI {
       ctx.fillStyle = col;
       ctx.fillRect(Math.round(cx - rx), Math.round(py + dy), rx * 2, 1);
     }
-    // Top carved stone highlight & boot contact shadow
     ctx.fillStyle = "#9c8566";
     ctx.fillRect(Math.round(cx - 26), Math.round(py + 0), 52, 1);
     ctx.fillStyle = "#2b2016";
     ctx.fillRect(Math.round(cx - 16), Math.round(py + 1), 32, 2);
   }
 
-  private _drawPreviewFrame() {
+  private _getEquipmentSig(): string {
+    const eq = this.game.inv.equipment;
+    const part = (it?: ItemInstance) =>
+      it
+        ? `${it.uid}:${it.defId}:${it.enhanceLevel}:${it.infusedElement ?? ""}:${it.bonusStats ? JSON.stringify(it.bonusStats) : ""}`
+        : "";
+    return `${part(eq.weapon)}|${part(eq.armor)}|${part(eq.helmet)}|${part(eq.accessory)}`;
+  }
+
+  private _drawPreviewFrame(force = false) {
     const p = this.game.player;
     const reduced = prefersReducedMotion();
     const walkFrame = reduced ? 0 : Math.floor(this.animTime * 4) % 4;
@@ -583,11 +681,17 @@ export class InventoryModalUI {
     const ctx = this.heroCtx;
     const cw = this.heroCanvas.width;
     const ch = this.heroCanvas.height;
+    const eqSig = this._getEquipmentSig();
+    const previewSig = `${p.classId}|${p.gender ?? ""}|${facing}|${eqSig}|${cw}x${ch}`;
+    if (!force && this.lastHeroPreviewSig === previewSig) {
+      return;
+    }
+
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, cw, ch);
     const cx = Math.round(cw / 2);
     const py = ch - 22;
-    this._drawStonePedestal(ctx, cx, py);
+    this._drawStonePedestal(ctx, cw, ch, cx, py);
     try {
       const baked = getOrBakePixelfxHero(p.classId, this.game.inv.equipment, "idle", 0, facing, "down", 1.35, {
         gender: p.gender,
@@ -602,7 +706,9 @@ export class InventoryModalUI {
       ctx.globalCompositeOperation = "lighter";
       ctx.drawImage(baked.lightCanvas, dx, dy, dw, dh);
       ctx.restore();
+      this.lastHeroPreviewSig = previewSig;
     } catch {
+      this.lastHeroPreviewSig = "";
       drawEquippedHeroPreview(
         ctx,
         p.classId,
@@ -623,14 +729,16 @@ export class InventoryModalUI {
     if (this.rafId) return;
     this.lastT = performance.now();
     const tick = (now: number) => {
-      if (this.root.classList.contains("hidden")) {
+      if (this.root.classList.contains("hidden") || (this.root as { isConnected?: boolean }).isConnected === false) {
         this.rafId = 0;
         return;
       }
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastT) / 1000));
       this.lastT = now;
-      this.animTime += dt;
-      this._drawPreviewFrame();
+      if (typeof document === "undefined" || !document.hidden) {
+        this.animTime += dt;
+        this._drawPreviewFrame(false);
+      }
       this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
@@ -642,45 +750,64 @@ export class InventoryModalUI {
     else sfx.playEquipArmor();
   }
 
-  private _isUpgradeOverEquipped(item: ItemInstance): boolean {
+  private _buildEquippedScoreMap(): Partial<Record<EquipSlot, number>> {
+    const scores: Partial<Record<EquipSlot, number>> = {};
+    for (const slot of EQUIP_SLOTS) {
+      const cur = this.game.inv.equipment[slot];
+      if (cur) {
+        scores[slot] = this.game.inv.computeEquipScore(cur);
+      }
+    }
+    return scores;
+  }
+
+  private _isUpgradeOverEquipped(item: ItemInstance, eqScores?: Partial<Record<EquipSlot, number>>): boolean {
     const def = ITEMS[item.defId];
     if (!def || def.category !== "equipment" || !def.slot) return false;
     if (!canEquipItem(item, this.game.player.classId, this.game.player.level).ok) return false;
+    const curScore = eqScores ? eqScores[def.slot] : undefined;
+    if (curScore !== undefined) {
+      return this.game.inv.computeEquipScore(item) > curScore;
+    }
     const cur = this.game.inv.equipment[def.slot];
     if (!cur) return true;
     return this.game.inv.computeEquipScore(item) > this.game.inv.computeEquipScore(cur);
   }
 
-  private _matchesBagFilter(item: ItemInstance): boolean {
-    const def = ITEMS[item.defId];
-    if (!def) return false;
-    if (this.filterTab === "weapons" || this.filterTab === "armors" || this.filterTab === "rings") {
-      if (getDungeonQuestCategory(def) !== this.filterTab) return false;
-    } else if (this.filterTab === "extras") {
-      if (def.category !== "consumable" && def.category !== "material") return false;
-    } else if (this.filterTab === "cosmetics") {
-      if (getDungeonQuestCategory(def) !== "cosmetics") return false;
-    }
-
-    if (this.onlyClassFit && def.category === "equipment" && !canClassEquip(def, this.game.player.classId)) {
-      return false;
-    }
-    if (this.onlyUpgrades && !this._isUpgradeOverEquipped(item)) {
-      return false;
-    }
-    if (this.searchQuery.trim()) {
-      const needle = foldVi(this.searchQuery.trim());
-      const hay = foldVi(`${def.name} ${def.id} ${def.slot ?? ""} ${RARITY_INFO[def.rarity].label}`);
-      if (!hay.includes(needle)) return false;
-    }
-    return true;
-  }
-
   private _getFilteredSortedBag(): ItemInstance[] {
-    const filtered = this.game.inv.bag.filter((it) => this._matchesBagFilter(it));
+    const trimmed = this.searchQuery.trim();
+    const needle = trimmed ? foldVi(trimmed) : "";
+    const eqScores = this.onlyUpgrades ? this._buildEquippedScoreMap() : undefined;
+    const classId = this.game.player.classId;
+    const bag = this.game.inv.bag;
+    const filtered: ItemInstance[] = [];
+
+    for (let i = 0; i < bag.length; i++) {
+      const it = bag[i]!;
+      const def = ITEMS[it.defId];
+      if (!def) continue;
+      if (this.filterTab === "weapons" || this.filterTab === "armors" || this.filterTab === "rings") {
+        if (getDungeonQuestCategory(def) !== this.filterTab) continue;
+      } else if (this.filterTab === "extras") {
+        if (def.category !== "consumable" && def.category !== "material") continue;
+      } else if (this.filterTab === "cosmetics") {
+        if (getDungeonQuestCategory(def) !== "cosmetics") continue;
+      }
+
+      if (this.onlyClassFit && def.category === "equipment" && !canClassEquip(def, classId)) {
+        continue;
+      }
+      if (this.onlyUpgrades && !this._isUpgradeOverEquipped(it, eqScores)) {
+        continue;
+      }
+      if (needle && !getFoldedItemSearchHay(def).includes(needle)) {
+        continue;
+      }
+      filtered.push(it);
+    }
+
     if (this.sortMode === "default") return filtered;
-    const copy = [...filtered];
-    copy.sort((a, b) => {
+    filtered.sort((a, b) => {
       const da = ITEMS[a.defId];
       const db = ITEMS[b.defId];
       if (!da || !db) return 0;
@@ -703,10 +830,9 @@ export class InventoryModalUI {
         const sb = db.category === "equipment" ? this.game.inv.computeEquipScore(b) : -1;
         return sb - sa || RARITY_ORDER[db.rarity] - RARITY_ORDER[da.rarity];
       }
-      // price
       return getEffectiveItemSellValue(b, false) - getEffectiveItemSellValue(a, false);
     });
-    return copy;
+    return filtered;
   }
 
   private _getCosmeticProgressState(): CosmeticUnlockState {
@@ -726,21 +852,49 @@ export class InventoryModalUI {
     const bag = inv.bag;
     const availAbilities = this.game.getAvailableAbilityIds();
     const cosmeticEntries = inv.getCosmeticEntries(this._getCosmeticProgressState());
-    const cosmeticTotalCount =
-      cosmeticEntries.titles.filter((t) => t.unlocked).length +
-      cosmeticEntries.auras.filter((a) => a.unlocked).length +
-      inv.getItemsByDungeonCategory("cosmetics").length;
+    let unlockedTitles = 0;
+    for (let i = 0; i < cosmeticEntries.titles.length; i++) {
+      if (cosmeticEntries.titles[i]!.unlocked) unlockedTitles++;
+    }
+    let unlockedAuras = 0;
+    for (let i = 0; i < cosmeticEntries.auras.length; i++) {
+      if (cosmeticEntries.auras[i]!.unlocked) unlockedAuras++;
+    }
+
+    let weaponsCnt = 0;
+    let armorsCnt = 0;
+    let ringsCnt = 0;
+    let cosmeticItemsCnt = 0;
+    let extrasCnt = 0;
+    for (const slot of EQUIP_SLOTS) {
+      const eq = inv.equipment[slot];
+      if (!eq) continue;
+      const def = ITEMS[eq.defId];
+      if (!def) continue;
+      const cat = getDungeonQuestCategory(def);
+      if (cat === "weapons") weaponsCnt++;
+      else if (cat === "armors") armorsCnt++;
+      else if (cat === "rings") ringsCnt++;
+      else if (cat === "cosmetics") cosmeticItemsCnt++;
+    }
+    for (let i = 0; i < bag.length; i++) {
+      const def = ITEMS[bag[i]!.defId];
+      if (!def) continue;
+      if (def.category === "consumable" || def.category === "material") extrasCnt++;
+      const cat = getDungeonQuestCategory(def);
+      if (cat === "weapons") weaponsCnt++;
+      else if (cat === "armors") armorsCnt++;
+      else if (cat === "rings") ringsCnt++;
+      else if (cat === "cosmetics") cosmeticItemsCnt++;
+    }
 
     const counts: Record<InvFilterTab, number> = {
-      weapons: inv.getItemsByDungeonCategory("weapons").length,
-      armors: inv.getItemsByDungeonCategory("armors").length,
-      rings: inv.getItemsByDungeonCategory("rings").length,
+      weapons: weaponsCnt,
+      armors: armorsCnt,
+      rings: ringsCnt,
       abilities: availAbilities.length,
-      cosmetics: cosmeticTotalCount,
-      extras: bag.filter((i) => {
-        const c = ITEMS[i.defId]?.category;
-        return c === "consumable" || c === "material";
-      }).length,
+      cosmetics: unlockedTitles + unlockedAuras + cosmeticItemsCnt,
+      extras: extrasCnt,
       all: bag.length,
     };
 
@@ -828,6 +982,10 @@ export class InventoryModalUI {
         this.render();
       });
     }
+
+    const filterSig = `${this.filterTab}|${this.sortMode}|${this.onlyClassFit ? 1 : 0}|${this.onlyUpgrades ? 1 : 0}|${this.hideEmptySlots ? 1 : 0}|${counts.weapons}|${counts.armors}|${counts.rings}|${counts.abilities}|${counts.cosmetics}|${counts.extras}|${counts.all}`;
+    if (this.lastFilterBarSig === filterSig) return;
+    this.lastFilterBarSig = filterSig;
 
     const catIcons: Record<DungeonQuestCategory, string> = {
       weapons: "⚔",
@@ -940,18 +1098,28 @@ export class InventoryModalUI {
     this.bagScrollEl?.classList.remove("drop-bag-hover");
   }
 
-  private _syncBagViewportHeight() {
+  private _syncBagViewportHeight(force = false) {
     const scrollEl = this.bagScrollEl;
     if (!scrollEl || typeof window === "undefined" || typeof getComputedStyle !== "function") return;
+    const vpKey = `${window.innerWidth}x${window.innerHeight}|${this.filterTab}`;
+    if (!force && vpKey === this.lastBagViewportKey) return;
+    this.lastBagViewportKey = vpKey;
+
     if (window.innerWidth <= 600 || window.innerHeight <= 520) {
-      scrollEl.style.maxHeight = "";
-      scrollEl.style.height = "";
+      if (this.lastBagViewportH !== "") {
+        this.lastBagViewportH = "";
+        scrollEl.style.maxHeight = "";
+        scrollEl.style.height = "";
+      }
       return;
     }
     const firstCell = this.bagEl.querySelector(".bag-cell") as HTMLElement | null;
     if (!firstCell) {
-      scrollEl.style.maxHeight = "";
-      scrollEl.style.height = "";
+      if (this.lastBagViewportH !== "") {
+        this.lastBagViewportH = "";
+        scrollEl.style.maxHeight = "";
+        scrollEl.style.height = "";
+      }
       return;
     }
     const cellH = firstCell.offsetHeight || firstCell.getBoundingClientRect().height;
@@ -967,8 +1135,12 @@ export class InventoryModalUI {
     const fiveRowsH = Math.ceil(cellH * 5 + rowGap * 4 + padY) + 2;
     const capH = window.innerHeight <= 540 ? Math.max(188, window.innerHeight - 156) : fiveRowsH;
     const targetH = Math.min(fiveRowsH, capH);
-    scrollEl.style.height = `${targetH}px`;
-    scrollEl.style.maxHeight = `${targetH}px`;
+    const nextH = `${targetH}px`;
+    if (this.lastBagViewportH !== nextH) {
+      this.lastBagViewportH = nextH;
+      scrollEl.style.height = nextH;
+      scrollEl.style.maxHeight = nextH;
+    }
   }
 
   private _quickActOnUid(uid: string) {
@@ -1287,7 +1459,6 @@ export class InventoryModalUI {
     `;
 
     uiRarityFx.syncContainer(this.bagEl);
-    this._bindSlotInteractions(this.bagEl);
     this._syncBagViewportHeight();
 
     this.bagEl.querySelectorAll<HTMLButtonElement>("[data-select-title]").forEach((btn) => {
@@ -1315,15 +1486,14 @@ export class InventoryModalUI {
     const p = this.game.player;
     const inv = this.game.inv;
     const entries = inv.getItemsByDungeonCategory(category);
-    const needle = this.searchQuery.trim() ? foldVi(this.searchQuery.trim()) : "";
+    const trimmed = this.searchQuery.trim();
+    const needle = trimmed ? foldVi(trimmed) : "";
+    const eqScores = this.onlyUpgrades ? this._buildEquippedScoreMap() : undefined;
 
     const filtered = entries.filter((entry) => {
       if (this.onlyClassFit && !canClassEquip(entry.def, p.classId)) return false;
-      if (this.onlyUpgrades && (entry.equipped || !this._isUpgradeOverEquipped(entry.item))) return false;
-      if (needle) {
-        const hay = foldVi(`${entry.def.name} ${entry.def.id} ${entry.def.slot ?? ""} ${RARITY_INFO[entry.def.rarity].label}`);
-        if (!hay.includes(needle)) return false;
-      }
+      if (this.onlyUpgrades && (entry.equipped || !this._isUpgradeOverEquipped(entry.item, eqScores))) return false;
+      if (needle && !getFoldedItemSearchHay(entry.def).includes(needle)) return false;
       return true;
     });
 
@@ -1350,6 +1520,7 @@ export class InventoryModalUI {
       return;
     }
 
+    const eqScoresForBadge = this._buildEquippedScoreMap();
     const cardsHtml = filtered
       .map((entry) => {
         const { item, def, equipped, requiredLevel } = entry;
@@ -1360,7 +1531,7 @@ export class InventoryModalUI {
         const sellClass = pickedForSell ? "sell-picked" : "";
         const levelLocked = p.level < requiredLevel;
         const classMismatch = !canClassEquip(def, p.classId);
-        const isUpgrade = !equipped && !levelLocked && !classMismatch && this._isUpgradeOverEquipped(item);
+        const isUpgrade = !equipped && !levelLocked && !classMismatch && this._isUpgradeOverEquipped(item, eqScoresForBadge);
         const slotLbl = def.slot ? SLOT_LABELS[def.slot] : "";
         const equipStatusBadge = equipped
           ? `<span class="inv-cat-pill eq">★ ĐANG MẶC</span>`
@@ -1395,20 +1566,162 @@ export class InventoryModalUI {
 
     this.bagEl.innerHTML = `<div class="inv-quest-cat-grid">${cardsHtml}</div>`;
     uiRarityFx.syncContainer(this.bagEl);
-    this._bindSlotInteractions(this.bagEl);
     this._syncBagViewportHeight();
+  }
+
+  private _syncSelectedClassesInPlace() {
+    const prev = this.lastBagSelectedUid;
+    const next = this.selectedUid;
+    if (prev === next) return;
+    this.lastBagSelectedUid = next;
+    const toggleScope = (scope: HTMLElement | null) => {
+      if (!scope || typeof scope.querySelectorAll !== "function") return;
+      if (prev) {
+        scope.querySelectorAll<HTMLElement>(`[data-uid="${prev}"]`).forEach((el) => el.classList.remove("selected"));
+      }
+      if (next) {
+        scope.querySelectorAll<HTMLElement>(`[data-uid="${next}"]`).forEach((el) => el.classList.add("selected"));
+      }
+    };
+    toggleScope(this.bagEl);
+    toggleScope(this.equipEl);
+  }
+
+  private _createOrUpdateBagCell(
+    it: ItemInstance,
+    def: ItemDef,
+    bagIndex: number,
+    selected: boolean,
+    pickedForSell: boolean,
+    flash: boolean,
+    shake: boolean,
+    classMismatch: boolean,
+    reqLv: number,
+    levelLocked: boolean,
+    isUpgrade: boolean
+  ): HTMLElement {
+    let cell = this.bagCellPool.get(it.uid);
+    const tInfo = getTierBadge(def);
+    const lockTooltip = levelLocked ? ` · 🔒 Cần LV.${reqLv} (vẫn có thể Giao Dịch!)` : "";
+    const cellTitle = `${def.name}${it.enhanceLevel > 0 ? ` +${it.enhanceLevel}` : ""}${lockTooltip} (Chuột phải / Nhấp đúp / Kéo thả để mặc)`;
+    const statusMode = pickedForSell ? 1 : levelLocked ? 2 : classMismatch ? 3 : isUpgrade ? 4 : 0;
+    const contentSig = `${def.id}|${def.rarity}|${it.qty}|${it.enhanceLevel}|${statusMode}|${reqLv}|${tInfo.badge}|${tInfo.color}`;
+
+    if (!cell) {
+      cell = document.createElement("div");
+      cell.draggable = true;
+      cell.dataset.uid = it.uid;
+      cell.dataset.bag = "1";
+      cell.dataset.reviewUid = it.uid;
+      this.bagCellPool.set(it.uid, cell);
+    }
+
+    cell.className = `bag-cell rarity-${def.rarity}${selected ? " selected" : ""}${pickedForSell ? " sell-picked" : ""}${flash ? " inv-slot-flash" : ""}${shake ? " inv-shake-error" : ""}${levelLocked ? " is-lv-locked" : ""}`;
+    if (cell.dataset.bagIndex !== String(bagIndex)) {
+      cell.dataset.bagIndex = String(bagIndex);
+    }
+    if (cell.title !== cellTitle) {
+      cell.title = cellTitle;
+    }
+
+    if (cell.dataset.contentSig !== contentSig) {
+      cell.dataset.contentSig = contentSig;
+      let cv = cell.querySelector<HTMLCanvasElement>(".px-item-icon");
+      const prevPaintedKey = cv?.dataset.paintedKey;
+      const nextPaintKey = `${def.id}:${it.enhanceLevel}`;
+      if (!cv) {
+        cell.innerHTML = `
+          <canvas class="px-item-icon" width="44" height="44" data-icon-def="${def.id}" data-icon-enh="${it.enhanceLevel}"></canvas>
+          <span class="bag-tier" style="color:${tInfo.color}">${tInfo.badge}</span>
+          ${it.qty > 1 ? `<span class="bag-qty">${it.qty}</span>` : ""}
+          ${it.enhanceLevel > 0 ? `<span class="bag-enh">+${it.enhanceLevel}</span>` : ""}
+          ${
+            pickedForSell
+              ? `<span class="bag-sell-check">✓</span>`
+              : levelLocked
+                ? `<span class="bag-lv-lock" title="🔒 Cần LV.${reqLv} — vẫn có thể Giao Dịch!">🔒${reqLv}</span>`
+                : classMismatch
+                  ? `<span class="bag-lock" title="Khác Class">✕</span>`
+                  : isUpgrade
+                    ? `<span class="bag-up-badge" title="Mạnh hơn đồ đang mặc">▲</span>`
+                    : ""
+          }
+        `;
+        cv = cell.querySelector<HTMLCanvasElement>(".px-item-icon");
+      } else {
+        // Preserve painted canvas node; only refresh badge elements around it!
+        const nextFrag = document.createDocumentFragment();
+        nextFrag.appendChild(cv);
+        cv.dataset.iconDef = def.id;
+        cv.dataset.iconEnh = String(it.enhanceLevel);
+
+        const tierSpan = document.createElement("span");
+        tierSpan.className = "bag-tier";
+        tierSpan.style.color = tInfo.color;
+        tierSpan.textContent = tInfo.badge;
+        nextFrag.appendChild(tierSpan);
+
+        if (it.qty > 1) {
+          const qtySpan = document.createElement("span");
+          qtySpan.className = "bag-qty";
+          qtySpan.textContent = String(it.qty);
+          nextFrag.appendChild(qtySpan);
+        }
+        if (it.enhanceLevel > 0) {
+          const enhSpan = document.createElement("span");
+          enhSpan.className = "bag-enh";
+          enhSpan.textContent = `+${it.enhanceLevel}`;
+          nextFrag.appendChild(enhSpan);
+        }
+        if (statusMode === 1) {
+          const s = document.createElement("span");
+          s.className = "bag-sell-check";
+          s.textContent = "✓";
+          nextFrag.appendChild(s);
+        } else if (statusMode === 2) {
+          const s = document.createElement("span");
+          s.className = "bag-lv-lock";
+          s.title = `🔒 Cần LV.${reqLv} — vẫn có thể Giao Dịch!`;
+          s.textContent = `🔒${reqLv}`;
+          nextFrag.appendChild(s);
+        } else if (statusMode === 3) {
+          const s = document.createElement("span");
+          s.className = "bag-lock";
+          s.title = "Khác Class";
+          s.textContent = "✕";
+          nextFrag.appendChild(s);
+        } else if (statusMode === 4) {
+          const s = document.createElement("span");
+          s.className = "bag-up-badge";
+          s.title = "Mạnh hơn đồ đang mặc";
+          s.textContent = "▲";
+          nextFrag.appendChild(s);
+        }
+        cell.replaceChildren(nextFrag);
+      }
+
+      if (cv && (prevPaintedKey !== nextPaintKey || resolveUiAuraKind(def.rarity, it.enhanceLevel) !== null)) {
+        cv.dataset.paintedKey = nextPaintKey;
+        uiRarityFx.paintIconCanvas(cv);
+      }
+    }
+
+    return cell;
   }
 
   private _renderBagCellsOnly() {
     if (this.filterTab === "abilities") {
+      this.lastBagGridSig = "";
       this._renderAbilitiesView();
       return;
     }
     if (this.filterTab === "cosmetics") {
+      this.lastBagGridSig = "";
       this._renderCosmeticsView();
       return;
     }
     if (this.filterTab === "weapons" || this.filterTab === "armors" || this.filterTab === "rings") {
+      this.lastBagGridSig = "";
       this._renderQuestCategoryCards(this.filterTab);
       return;
     }
@@ -1421,7 +1734,99 @@ export class InventoryModalUI {
     const totalCells = compactEmpty ? visibleBag.length : inv.bagCapacity;
 
     if (totalCells === 0) {
-      this.bagEl.innerHTML = `<div class="inv-empty-filter">Không có vật phẩm khớp bộ lọc hiện tại.</div>`;
+      if (this.lastBagGridSig !== "empty") {
+        this.lastBagGridSig = "empty";
+        this.bagEl.innerHTML = `<div class="inv-empty-filter">Không có vật phẩm khớp bộ lọc hiện tại.</div>`;
+      }
+      return;
+    }
+
+    const eqScores = this._buildEquippedScoreMap();
+    const bagIndexByUid = new Map<string, number>();
+    for (let i = 0; i < inv.bag.length; i++) {
+      bagIndexByUid.set(inv.bag[i]!.uid, i);
+    }
+
+    // Build structural bag signature excluding selectedUid so clicking an item only toggles .selected
+    let eqScoreSig = "";
+    for (const slot of EQUIP_SLOTS) {
+      eqScoreSig += `|${eqScores[slot] ?? -1}`;
+    }
+    let gridSig = `grid|${totalCells}|${p.classId}|${p.level}|${this.quickSellMode ? 1 : 0}|${this.shakeBagUid ?? ""}${eqScoreSig}`;
+    for (let i = 0; i < totalCells; i++) {
+      const it = visibleBag[i];
+      if (!it) {
+        gridSig += "|_";
+      } else {
+        const picked = this.quickSellMode && this.selectedSellUids.has(it.uid) ? 1 : 0;
+        const flash = this.flashBagUids.has(it.uid) ? 1 : 0;
+        gridSig += `|${it.uid}:${it.defId}:${it.qty}:${it.enhanceLevel}:${picked}:${flash}`;
+      }
+    }
+
+    if (this.lastBagGridSig === gridSig) {
+      this._syncSelectedClassesInPlace();
+      return;
+    }
+    this.lastBagGridSig = gridSig;
+    this.lastBagSelectedUid = this.selectedUid;
+
+    const canRecycleDom =
+      typeof this.bagEl.replaceChildren === "function" &&
+      typeof document !== "undefined" &&
+      typeof document.createElement === "function" &&
+      typeof document.createDocumentFragment === "function";
+
+    if (canRecycleDom) {
+      const frag = document.createDocumentFragment();
+      let emptyUsed = 0;
+      for (let i = 0; i < totalCells; i++) {
+        const it = visibleBag[i];
+        if (!it) {
+          let emptyEl = this.emptyCellPool[emptyUsed];
+          if (!emptyEl) {
+            emptyEl = document.createElement("div");
+            emptyEl.className = "bag-cell empty";
+            this.emptyCellPool[emptyUsed] = emptyEl;
+          }
+          emptyEl.dataset.bagIndex = String(i);
+          emptyUsed++;
+          frag.appendChild(emptyEl);
+          continue;
+        }
+        const def = ITEMS[it.defId];
+        if (!def) continue;
+        const selected = this.selectedUid === it.uid;
+        const pickedForSell = this.quickSellMode && this.selectedSellUids.has(it.uid);
+        const flash = this.flashBagUids.has(it.uid);
+        const shake = this.shakeBagUid === it.uid;
+        const classMismatch = def.category === "equipment" && !canClassEquip(def, p.classId);
+        const reqLv = def.category === "equipment" ? getItemRequiredLevel(def, it) : 1;
+        const levelLocked = def.category === "equipment" && p.level < reqLv;
+        const isUpgrade = !classMismatch && !levelLocked && this._isUpgradeOverEquipped(it, eqScores);
+        const bagIndex = bagIndexByUid.get(it.uid) ?? -1;
+        const cell = this._createOrUpdateBagCell(
+          it,
+          def,
+          bagIndex,
+          selected,
+          pickedForSell,
+          flash,
+          shake,
+          classMismatch,
+          reqLv,
+          levelLocked,
+          isUpgrade
+        );
+        frag.appendChild(cell);
+      }
+      this.bagEl.replaceChildren(frag);
+      for (const uid of this.bagCellPool.keys()) {
+        if (!bagIndexByUid.has(uid)) {
+          this.bagCellPool.delete(uid);
+        }
+      }
+      this._syncBagViewportHeight();
       return;
     }
 
@@ -1443,9 +1848,9 @@ export class InventoryModalUI {
       const classMismatch = def.category === "equipment" && !canClassEquip(def, p.classId);
       const reqLv = def.category === "equipment" ? getItemRequiredLevel(def, it) : 1;
       const levelLocked = def.category === "equipment" && p.level < reqLv;
-      const isUpgrade = !classMismatch && !levelLocked && this._isUpgradeOverEquipped(it);
+      const isUpgrade = !classMismatch && !levelLocked && this._isUpgradeOverEquipped(it, eqScores);
       const lockTooltip = levelLocked ? ` · 🔒 Cần LV.${reqLv} (vẫn có thể Giao Dịch!)` : "";
-      const bagIndex = inv.bag.findIndex((b) => b.uid === it.uid);
+      const bagIndex = bagIndexByUid.get(it.uid) ?? -1;
       bagHtml += `
         <div class="bag-cell rarity-${def.rarity} ${sel} ${sellClass} ${flashCls} ${shakeCls} ${levelLocked ? "is-lv-locked" : ""}" draggable="true" data-bag-index="${bagIndex}" data-uid="${it.uid}" data-bag="1" data-review-uid="${it.uid}" title="${escapeHtml(def.name)}${it.enhanceLevel > 0 ? ` +${it.enhanceLevel}` : ""}${lockTooltip} (Chuột phải / Nhấp đúp / Kéo thả để mặc)">
           <canvas class="px-item-icon" width="44" height="44" data-icon-def="${def.id}" data-icon-enh="${it.enhanceLevel}"></canvas>
@@ -1468,224 +1873,255 @@ export class InventoryModalUI {
     }
     this.bagEl.innerHTML = bagHtml;
     uiRarityFx.syncContainer(this.bagEl);
-    this._bindSlotInteractions(this.bagEl);
     this._syncBagViewportHeight();
   }
 
-  private _bindSlotInteractions(scope: HTMLElement) {
+  private _bindDelegatedSlotInteractions(scope: HTMLElement) {
+    if (!scope || typeof scope.addEventListener !== "function") return;
     const inv = this.game.inv;
-    scope.querySelectorAll<HTMLElement>("[data-uid], [data-accept-slot]").forEach((el) => {
-      const uid = el.dataset.uid ?? null;
+    const findSlotTarget = (target: EventTarget | null): HTMLElement | null => {
+      const node = target as HTMLElement | null;
+      return node && typeof node.closest === "function"
+        ? (node.closest("[data-uid], [data-accept-slot]") as HTMLElement | null)
+        : null;
+    };
+
+    scope.addEventListener("click", (ev) => {
+      const el = findSlotTarget(ev.target);
+      const uid = el?.dataset.uid ?? null;
+      if (!el || !uid) return;
       const isBag = el.dataset.bag === "1";
-      const acceptSlot = el.dataset.acceptSlot as EquipSlot | undefined;
-      const slotRole = el.dataset.slotRole as EquipSlotRole | undefined;
+      const found = inv.findByUid(uid);
+      const def = found ? ITEMS[found.item.defId] : undefined;
+      const mobile = isMobileInventoryMode();
 
-      if (uid) {
-        el.addEventListener("click", () => {
-          const found = inv.findByUid(uid);
-          const def = found ? ITEMS[found.item.defId] : undefined;
-          const mobile = isMobileInventoryMode();
-
-          if (this.quickSellMode && isBag) {
-            sfx.playUiClick();
-            if (this.selectedSellUids.has(uid)) {
-              this.selectedSellUids.delete(uid);
-            } else {
-              this.selectedSellUids.add(uid);
-            }
-            this.selectedUid = uid;
-            this.hoveredUid = null;
-            this.render();
-            return;
-          }
-
-          if (mobile) {
-            const now = Date.now();
-            if (this.lastTapUid === uid && now - this.lastTapTime <= 420) {
-              this.lastTapUid = null;
-              this.lastTapTime = 0;
-              this._clearDoubleTapGrace();
-              this._quickActOnUid(uid);
-              return;
-            }
-            this.lastTapUid = uid;
-            this.lastTapTime = now;
-            if (def) sfx.playItemInspect(def.rarity);
-            else sfx.playUiClick();
-            this.selectedUid = uid;
-            this.hoveredUid = null;
-            this.mobileSheetOpen = true;
-            this._armDoubleTapGrace();
-            this.render();
-            return;
-          }
-
-          // Desktop single-click: trigger error shake + error SFX on class-locked equipment
-          const classLocked =
-            isBag &&
-            def &&
-            def.category === "equipment" &&
-            !canClassEquip(def, this.game.player.classId);
-          this.selectedUid = uid;
-          this.hoveredUid = null;
-          this.render();
-          if (classLocked && def) {
-            const reqName =
-              def.requiredClass && def.requiredClass !== "all"
-                ? getClassDef(def.requiredClass).vnName
-                : "khác";
-            this._triggerErrorShake({
-              bagUid: uid,
-              reason: `Chỉ dành cho Class ${reqName}!`,
-            });
-          } else if (def) {
-            sfx.playItemInspect(def.rarity);
-          } else {
-            sfx.playUiClick();
-          }
-        });
-
-        el.addEventListener("dblclick", () => {
-          if (this.quickSellMode || isMobileInventoryMode()) return;
-          this._quickActOnUid(uid);
-        });
-
-        el.addEventListener("contextmenu", (ev) => {
-          ev.preventDefault();
-          if (this.quickSellMode) return;
-          this._quickActOnUid(uid);
-        });
-
-        el.addEventListener("mouseenter", () => {
-          if (isMobileInventoryMode()) return;
-          if (this.hoveredUid !== uid) {
-            this.hoveredUid = uid;
-            const found = inv.findByUid(uid);
-            const def = found ? ITEMS[found.item.defId] : undefined;
-            if (def) sfx.playItemInspect(def.rarity);
-            this._renderDetail();
-          }
-        });
-
-        el.addEventListener("mouseleave", () => {
-          if (this.hoveredUid === uid) {
-            this.hoveredUid = null;
-            this._renderDetail();
-          }
-        });
-
-        // HTML5 Drag source (both .bag-cell and equipped .pd-slot)
-        el.addEventListener("dragstart", (ev) => {
-          const found = inv.findByUid(uid);
-          if (!found) return;
-          const def = ITEMS[found.item.defId];
-          const classOk = def
-            ? canEquipItem(found.item, this.game.player.classId, this.game.player.level).ok
-            : false;
-          this.dragPayload = {
-            uid,
-            from: found.location === "bag" ? "bag" : "equip",
-            equipSlot: found.location === "bag" ? undefined : found.location,
-            itemSlot: def?.slot ?? null,
-            classOk,
-          };
-          el.classList.add("is-dragging");
-          if (ev.dataTransfer) {
-            ev.dataTransfer.effectAllowed = "move";
-            ev.dataTransfer.setData("text/plain", uid);
-          }
-          if (this.dragPayload.from === "bag" && def?.category === "equipment" && def.slot) {
-            this.equipEl.querySelectorAll<HTMLElement>(".pd-slot[data-accept-slot]").forEach((slotEl) => {
-              if (slotEl.dataset.acceptSlot === def.slot) {
-                slotEl.classList.add(classOk ? "drop-valid" : "drop-locked");
-              }
-            });
-          } else if (this.dragPayload.from === "equip") {
-            this.bagScrollEl?.classList.add("drop-bag-hover");
-          }
-        });
-
-        el.addEventListener("dragend", () => {
-          this.dragPayload = null;
-          this._clearDragHighlights();
-        });
+      if (this.quickSellMode && isBag) {
+        sfx.playUiClick();
+        if (this.selectedSellUids.has(uid)) {
+          this.selectedSellUids.delete(uid);
+        } else {
+          this.selectedSellUids.add(uid);
+        }
+        this.selectedUid = uid;
+        this.hoveredUid = null;
+        this._renderBagCellsOnly();
+        this._renderQuickSellBar();
+        this._renderDetail();
+        return;
       }
 
-      // Equip slot drop target
+      if (mobile) {
+        const now = Date.now();
+        if (this.lastTapUid === uid && now - this.lastTapTime <= 420) {
+          this.lastTapUid = null;
+          this.lastTapTime = 0;
+          this._clearDoubleTapGrace();
+          this._quickActOnUid(uid);
+          return;
+        }
+        this.lastTapUid = uid;
+        this.lastTapTime = now;
+        if (def) sfx.playItemInspect(def.rarity);
+        else sfx.playUiClick();
+        this.selectedUid = uid;
+        this.hoveredUid = null;
+        this.mobileSheetOpen = true;
+        this._armDoubleTapGrace();
+        this._syncSelectedClassesInPlace();
+        this._renderDetail();
+        return;
+      }
+
+      const classLocked =
+        isBag &&
+        def &&
+        def.category === "equipment" &&
+        !canClassEquip(def, this.game.player.classId);
+      this.selectedUid = uid;
+      this.hoveredUid = null;
+      this._syncSelectedClassesInPlace();
+      this._renderDetail();
+      if (classLocked && def) {
+        const reqName =
+          def.requiredClass && def.requiredClass !== "all"
+            ? getClassDef(def.requiredClass).vnName
+            : "khác";
+        this._triggerErrorShake({
+          bagUid: uid,
+          reason: `Chỉ dành cho Class ${reqName}!`,
+        });
+      } else if (def) {
+        sfx.playItemInspect(def.rarity);
+      } else {
+        sfx.playUiClick();
+      }
+    });
+
+    scope.addEventListener("dblclick", (ev) => {
+      if (this.quickSellMode || isMobileInventoryMode()) return;
+      const el = findSlotTarget(ev.target);
+      const uid = el?.dataset.uid ?? null;
+      if (uid) this._quickActOnUid(uid);
+    });
+
+    scope.addEventListener("contextmenu", (ev) => {
+      const el = findSlotTarget(ev.target);
+      const uid = el?.dataset.uid ?? null;
+      if (!uid) return;
+      ev.preventDefault();
+      if (this.quickSellMode) return;
+      this._quickActOnUid(uid);
+    });
+
+    scope.addEventListener("mouseover", (ev) => {
+      if (isMobileInventoryMode()) return;
+      const el = findSlotTarget(ev.target);
+      const uid = el?.dataset.uid ?? null;
+      if (!uid) return;
+      if (this.hoveredUid !== uid) {
+        this.hoveredUid = uid;
+        const found = inv.findByUid(uid);
+        const def = found ? ITEMS[found.item.defId] : undefined;
+        if (def) sfx.playItemInspect(def.rarity);
+        this._renderDetail();
+      }
+    });
+
+    scope.addEventListener("mouseout", (ev) => {
+      if (!this.hoveredUid) return;
+      const el = findSlotTarget(ev.target);
+      if (!el || el.dataset.uid !== this.hoveredUid) return;
+      const related = ev.relatedTarget as Node | null;
+      if (related && el.contains(related)) return;
+      this.hoveredUid = null;
+      this._renderDetail();
+    });
+
+    scope.addEventListener("dragstart", (ev) => {
+      const el = findSlotTarget(ev.target);
+      const uid = el?.dataset.uid ?? null;
+      if (!el || !uid) return;
+      const found = inv.findByUid(uid);
+      if (!found) return;
+      const def = ITEMS[found.item.defId];
+      const classOk = def
+        ? canEquipItem(found.item, this.game.player.classId, this.game.player.level).ok
+        : false;
+      this.dragPayload = {
+        uid,
+        from: found.location === "bag" ? "bag" : "equip",
+        equipSlot: found.location === "bag" ? undefined : found.location,
+        itemSlot: def?.slot ?? null,
+        classOk,
+      };
+      el.classList.add("is-dragging");
+      if (ev.dataTransfer) {
+        ev.dataTransfer.effectAllowed = "move";
+        ev.dataTransfer.setData("text/plain", uid);
+      }
+      if (this.dragPayload.from === "bag" && def?.category === "equipment" && def.slot) {
+        this.equipEl.querySelectorAll<HTMLElement>(".pd-slot[data-accept-slot]").forEach((slotEl) => {
+          if (slotEl.dataset.acceptSlot === def.slot) {
+            slotEl.classList.add(classOk ? "drop-valid" : "drop-locked");
+          }
+        });
+      } else if (this.dragPayload.from === "equip") {
+        this.bagScrollEl?.classList.add("drop-bag-hover");
+      }
+    });
+
+    scope.addEventListener("dragend", () => {
+      this.dragPayload = null;
+      this._clearDragHighlights();
+    });
+
+    scope.addEventListener("dragover", (ev) => {
+      const el = findSlotTarget(ev.target);
+      if (!el) return;
+      const acceptSlot = el.dataset.acceptSlot as EquipSlot | undefined;
+      const slotRole = el.dataset.slotRole as EquipSlotRole | undefined;
+      const isBag = el.dataset.bag === "1";
       if (acceptSlot && slotRole) {
-        el.addEventListener("dragover", (ev) => {
-          if (!this.dragPayload || this.dragPayload.from !== "bag") return;
-          ev.preventDefault();
-          if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
-          el.classList.add("drag-hover");
-        });
-        el.addEventListener("dragleave", () => {
-          el.classList.remove("drag-hover");
-        });
-        el.addEventListener("drop", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          const droppedUid = this.dragPayload?.uid || ev.dataTransfer?.getData("text/plain") || "";
-          this.dragPayload = null;
-          this._clearDragHighlights();
-          if (droppedUid) {
-            this._handleDropOnEquipSlot(droppedUid, acceptSlot, slotRole);
-          }
-        });
-      } else if (isBag) {
-        // Bag cell drop target: swap order when default sort & no filter, or unequip from equip slot
-        el.addEventListener("dragover", (ev) => {
-          if (!this.dragPayload) return;
-          ev.preventDefault();
-          el.classList.add("drag-hover");
-        });
-        el.addEventListener("dragleave", () => {
-          el.classList.remove("drag-hover");
-        });
-        el.addEventListener("drop", (ev) => {
-          if (!this.dragPayload) return;
-          ev.preventDefault();
-          ev.stopPropagation();
-          const payload = this.dragPayload;
-          this.dragPayload = null;
-          this._clearDragHighlights();
+        if (!this.dragPayload || this.dragPayload.from !== "bag") return;
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+        el.classList.add("drag-hover");
+      } else if (isBag && this.dragPayload) {
+        ev.preventDefault();
+        el.classList.add("drag-hover");
+      }
+    });
 
-          if (payload.from === "equip" && payload.equipSlot) {
-            const eq = inv.equipment[payload.equipSlot];
-            if (eq && inv.unequipSlot(payload.equipSlot)) {
-              this.game.recalcPlayerStats(true);
-              this._triggerUnequipFlash(eq.uid);
-              this.game.saveGame(false);
-              this.game.refreshHud();
-              this.render();
-            } else {
-              this._triggerErrorShake({
-                equipRole: payload.equipSlot,
-                reason: `Túi đồ đã đầy (${inv.bag.length}/${inv.bagCapacity})!`,
-              });
-            }
-            return;
-          }
+    scope.addEventListener("dragleave", (ev) => {
+      const el = findSlotTarget(ev.target);
+      if (!el) return;
+      const related = ev.relatedTarget as Node | null;
+      if (related && el.contains(related)) return;
+      el.classList.remove("drag-hover");
+    });
 
-          if (
-            payload.from === "bag" &&
-            uid &&
-            payload.uid !== uid &&
-            this.sortMode === "default" &&
-            !this._isFilteringActive()
-          ) {
-            const fromIdx = inv.bag.findIndex((b) => b.uid === payload.uid);
-            const toIdx = inv.bag.findIndex((b) => b.uid === uid);
-            if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
-              const tmp = inv.bag[fromIdx]!;
-              inv.bag[fromIdx] = inv.bag[toIdx]!;
-              inv.bag[toIdx] = tmp;
-              sfx.playUiClick();
-              this.game.saveGame(false);
-              this.render();
-            }
+    scope.addEventListener("drop", (ev) => {
+      const el = findSlotTarget(ev.target);
+      if (!el) return;
+      const acceptSlot = el.dataset.acceptSlot as EquipSlot | undefined;
+      const slotRole = el.dataset.slotRole as EquipSlotRole | undefined;
+      const isBag = el.dataset.bag === "1";
+      const uid = el.dataset.uid ?? null;
+
+      if (acceptSlot && slotRole) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const droppedUid = this.dragPayload?.uid || ev.dataTransfer?.getData("text/plain") || "";
+        this.dragPayload = null;
+        this._clearDragHighlights();
+        if (droppedUid) {
+          this._handleDropOnEquipSlot(droppedUid, acceptSlot, slotRole);
+        }
+        return;
+      }
+
+      if (isBag && this.dragPayload) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const payload = this.dragPayload;
+        this.dragPayload = null;
+        this._clearDragHighlights();
+
+        if (payload.from === "equip" && payload.equipSlot) {
+          const eq = inv.equipment[payload.equipSlot];
+          if (eq && inv.unequipSlot(payload.equipSlot)) {
+            this.game.recalcPlayerStats(true);
+            this._triggerUnequipFlash(eq.uid);
+            this.game.saveGame(false);
+            this.game.refreshHud();
+            this.render();
+          } else {
+            this._triggerErrorShake({
+              equipRole: payload.equipSlot,
+              reason: `Túi đồ đã đầy (${inv.bag.length}/${inv.bagCapacity})!`,
+            });
           }
-        });
+          return;
+        }
+
+        if (
+          payload.from === "bag" &&
+          uid &&
+          payload.uid !== uid &&
+          this.sortMode === "default" &&
+          !this._isFilteringActive()
+        ) {
+          const fromIdx = inv.bag.findIndex((b) => b.uid === payload.uid);
+          const toIdx = inv.bag.findIndex((b) => b.uid === uid);
+          if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
+            const tmp = inv.bag[fromIdx]!;
+            inv.bag[fromIdx] = inv.bag[toIdx]!;
+            inv.bag[toIdx] = tmp;
+            sfx.playUiClick();
+            this.game.saveGame(false);
+            this.render();
+          }
+        }
       }
     });
   }
@@ -1696,74 +2132,85 @@ export class InventoryModalUI {
     const cdef = getClassDef(p.classId);
     const shardsCount = inv.countItem("mat_prism_shard");
 
-    this.heroClassEl.textContent = `LV.${p.level} · ${cdef.vnName}`;
-    this._drawPreviewFrame();
+    const heroClassText = `LV.${p.level} · ${cdef.vnName}`;
+    if (this.heroClassEl.textContent !== heroClassText) {
+      this.heroClassEl.textContent = heroClassText;
+    }
+    this._drawPreviewFrame(false);
 
-    // 1. Clean non-duplicated 4-Stat Grid (STR, VIT, AGI, INT) fixing mockup's typo
+    // 1. Clean non-duplicated 4-Stat Grid (STR, VIT, AGI, INT)
     const allocReadout = p.allocatedStats ?? { str: 0, vit: 0, agi: 0, crt: 0 };
-    this.statsEl.innerHTML = `
-      <div class="stat-pill" title="Sức mạnh / Tấn công (ATK) · Đã cộng +${allocReadout.str} STR"><span>STR</span><b>${p.atk}</b></div>
-      <div class="stat-pill" title="Sinh lực tối đa ${p.maxHp} (HP ${Math.ceil(p.hp)}/${p.maxHp}) · Đã cộng +${allocReadout.vit} VIT"><span>VIT</span><b>${p.maxHp}</b></div>
-      <div class="stat-pill" title="Nhanh nhẹn / Tốc chạy (SPD) · CRIT ${p.crit}% · Đã cộng +${allocReadout.agi} AGI"><span>AGI</span><b>${p.spd}</b></div>
-      <div class="stat-pill" title="Phép thuật (MAG) · Nguyên tố +${p.elementBonus}% · Đã cộng +${allocReadout.crt} CRT"><span>INT</span><b>${p.mag}</b></div>
-    `;
-    if (this.statsSubEl) {
-      this.statsSubEl.innerHTML = `
-        <span>DEF <b>${p.def}</b></span>
-        <span>CRIT <b>${p.crit}%</b></span>
-        <span>VÀNG <b style="color:#f2c96b">${inv.gold}G</b></span>
-        ${shardsCount > 0 ? `<span>MẢNH <b style="color:#d4a5ff">${shardsCount}</b></span>` : ""}
+    const statsSig = `${p.atk}|${p.maxHp}|${Math.ceil(p.hp)}|${p.spd}|${p.crit}|${p.mag}|${p.elementBonus}|${p.def}|${inv.gold}|${shardsCount}|${allocReadout.str}:${allocReadout.vit}:${allocReadout.agi}:${allocReadout.crt}`;
+    if (this.lastStatsSig !== statsSig) {
+      this.lastStatsSig = statsSig;
+      this.statsEl.innerHTML = `
+        <div class="stat-pill" title="Sức mạnh / Tấn công (ATK) · Đã cộng +${allocReadout.str} STR"><span>STR</span><b>${p.atk}</b></div>
+        <div class="stat-pill" title="Sinh lực tối đa ${p.maxHp} (HP ${Math.ceil(p.hp)}/${p.maxHp}) · Đã cộng +${allocReadout.vit} VIT"><span>VIT</span><b>${p.maxHp}</b></div>
+        <div class="stat-pill" title="Nhanh nhẹn / Tốc chạy (SPD) · CRIT ${p.crit}% · Đã cộng +${allocReadout.agi} AGI"><span>AGI</span><b>${p.spd}</b></div>
+        <div class="stat-pill" title="Phép thuật (MAG) · Nguyên tố +${p.elementBonus}% · Đã cộng +${allocReadout.crt} CRT"><span>INT</span><b>${p.mag}</b></div>
       `;
+      if (this.statsSubEl) {
+        this.statsSubEl.innerHTML = `
+          <span>DEF <b>${p.def}</b></span>
+          <span>CRIT <b>${p.crit}%</b></span>
+          <span>VÀNG <b style="color:#f2c96b">${inv.gold}G</b></span>
+          ${shardsCount > 0 ? `<span>MẢNH <b style="color:#d4a5ff">${shardsCount}</b></span>` : ""}
+        `;
+      }
     }
 
     // 1a. Collapsible Stat Allocation Panel (visible when points > 0 or already allocated)
     if (this.allocEl) {
       const alloc = p.allocatedStats ?? { str: 0, vit: 0, agi: 0, crt: 0 };
       const totalAlloc = alloc.str + alloc.vit + alloc.agi + alloc.crt;
-      if (p.statPoints <= 0 && totalAlloc === 0) {
-        this.allocEl.classList.add("hidden");
-        this.allocEl.innerHTML = "";
-      } else {
-        this.allocEl.classList.remove("hidden");
-        const rowsHtml = STAT_ALLOC_ROWS.map((r) => {
-          const val = alloc[r.key];
-          const dis = p.statPoints <= 0 ? "disabled" : "";
-          return `
-            <div class="stat-alloc-row compact">
-              <span class="stat-alloc-key">${r.label} <b>${val}</b></span>
-              <button class="px-btn sm ${p.statPoints > 0 ? "good" : "disabled"} stat-plus-btn" data-alloc="${r.key}" title="${r.effect}" ${dis}>+</button>
+      const allocSig = `${p.statPoints}|${alloc.str}:${alloc.vit}:${alloc.agi}:${alloc.crt}`;
+      if (this.lastAllocSig !== allocSig) {
+        this.lastAllocSig = allocSig;
+        if (p.statPoints <= 0 && totalAlloc === 0) {
+          this.allocEl.classList.add("hidden");
+          this.allocEl.innerHTML = "";
+        } else {
+          this.allocEl.classList.remove("hidden");
+          const rowsHtml = STAT_ALLOC_ROWS.map((r) => {
+            const val = alloc[r.key];
+            const dis = p.statPoints <= 0 ? "disabled" : "";
+            return `
+              <div class="stat-alloc-row compact">
+                <span class="stat-alloc-key">${r.label} <b>${val}</b></span>
+                <button class="px-btn sm ${p.statPoints > 0 ? "good" : "disabled"} stat-plus-btn" data-alloc="${r.key}" title="${r.effect}" ${dis}>+</button>
+              </div>
+            `;
+          }).join("");
+          const showGrid = p.statPoints > 0;
+          this.allocEl.innerHTML = `
+            <div class="stat-alloc-hdr" id="inv-alloc-toggle" style="cursor:pointer">
+              <span>✨ TIỀM NĂNG: <b style="color:${p.statPoints > 0 ? "#ffe066" : "#b8a382"}">${p.statPoints}Đ</b></span>
+              ${
+                totalAlloc > 0
+                  ? `<button class="px-btn sm warn respec-btn" id="btn-respec-stats" style="padding:1px 6px;font-size:12px">↺ Tẩy (100G)</button>`
+                  : `<span style="color:#9e8968;font-size:12px">STR/VIT/AGI/CRT ▾</span>`
+              }
             </div>
+            <div class="stat-alloc-grid-2x2${showGrid ? "" : " hidden"}">${rowsHtml}</div>
           `;
-        }).join("");
-        const showGrid = p.statPoints > 0;
-        this.allocEl.innerHTML = `
-          <div class="stat-alloc-hdr" id="inv-alloc-toggle" style="cursor:pointer">
-            <span>✨ TIỀM NĂNG: <b style="color:${p.statPoints > 0 ? "#ffe066" : "#b8a382"}">${p.statPoints}Đ</b></span>
-            ${
-              totalAlloc > 0
-                ? `<button class="px-btn sm warn respec-btn" id="btn-respec-stats" style="padding:1px 6px;font-size:12px">↺ Tẩy (100G)</button>`
-                : `<span style="color:#9e8968;font-size:12px">STR/VIT/AGI/CRT ▾</span>`
-            }
-          </div>
-          <div class="stat-alloc-grid-2x2${showGrid ? "" : " hidden"}">${rowsHtml}</div>
-        `;
-        this.allocEl.querySelector("#inv-alloc-toggle")?.addEventListener("click", (ev) => {
-          if ((ev?.target as HTMLElement | null)?.closest?.("#btn-respec-stats")) return;
-          this.allocEl?.querySelector(".stat-alloc-grid-2x2")?.classList?.toggle("hidden");
-        });
-        this.allocEl.querySelectorAll("[data-alloc]").forEach((el) => {
-          el.addEventListener("click", () => {
-            const key = (el as HTMLElement).dataset.alloc as StatAllocKey;
-            if (this.game.allocateStat(key)) {
+          this.allocEl.querySelector("#inv-alloc-toggle")?.addEventListener("click", (ev) => {
+            if ((ev?.target as HTMLElement | null)?.closest?.("#btn-respec-stats")) return;
+            this.allocEl?.querySelector(".stat-alloc-grid-2x2")?.classList?.toggle("hidden");
+          });
+          this.allocEl.querySelectorAll("[data-alloc]").forEach((el) => {
+            el.addEventListener("click", () => {
+              const key = (el as HTMLElement).dataset.alloc as StatAllocKey;
+              if (this.game.allocateStat(key)) {
+                this.render();
+              }
+            });
+          });
+          this.allocEl.querySelector("#btn-respec-stats")?.addEventListener("click", () => {
+            if (this.game.respecStats()) {
               this.render();
             }
           });
-        });
-        this.allocEl.querySelector("#btn-respec-stats")?.addEventListener("click", () => {
-          if (this.game.respecStats()) {
-            this.render();
-          }
-        });
+        }
       }
     }
 
@@ -1771,22 +2218,30 @@ export class InventoryModalUI {
     const setsEl = document.getElementById("inv-set-bonuses");
     if (setsEl) {
       const sets = inv.getActiveSetBonuses(p.classId);
-      if (sets.length === 0) {
-        setsEl.innerHTML = "";
-      } else {
-        setsEl.innerHTML = sets
-          .map((s) => {
-            const topActive = s.def.maxPieces === 3 ? s.threeActive : s.fourActive;
-            const topLabel = s.def.maxPieces === 3 ? s.def.threePieceLabel ?? "" : s.def.fourPieceLabel ?? "";
-            return `
-            <div class="set-pill" style="border-color:${s.def.color}">
-              <b style="color:${s.def.color}">★ ${s.def.name} (${s.count}/${s.def.maxPieces})</b>
-              <div style="color:${s.twoActive ? "#4ade80" : "#6c738e"}">${s.def.twoPieceLabel}</div>
-              ${topLabel ? `<div style="color:${topActive ? "#facc15" : "#6c738e"}">${topLabel}</div>` : ""}
-            </div>
-          `;
-          })
-          .join("");
+      let setsSig = "";
+      for (let i = 0; i < sets.length; i++) {
+        const s = sets[i]!;
+        setsSig += `${s.def.id}:${s.count}:${s.twoActive ? 1 : 0}:${s.threeActive ? 1 : 0}:${s.fourActive ? 1 : 0}|`;
+      }
+      if (this.lastSetsSig !== setsSig) {
+        this.lastSetsSig = setsSig;
+        if (sets.length === 0) {
+          setsEl.innerHTML = "";
+        } else {
+          setsEl.innerHTML = sets
+            .map((s) => {
+              const topActive = s.def.maxPieces === 3 ? s.threeActive : s.fourActive;
+              const topLabel = s.def.maxPieces === 3 ? s.def.threePieceLabel ?? "" : s.def.fourPieceLabel ?? "";
+              return `
+              <div class="set-pill" style="border-color:${s.def.color}">
+                <b style="color:${s.def.color}">★ ${s.def.name} (${s.count}/${s.def.maxPieces})</b>
+                <div style="color:${s.twoActive ? "#4ade80" : "#6c738e"}">${s.def.twoPieceLabel}</div>
+                ${topLabel ? `<div style="color:${topActive ? "#facc15" : "#6c738e"}">${topLabel}</div>` : ""}
+              </div>
+            `;
+            })
+            .join("");
+        }
       }
     }
 
@@ -1794,55 +2249,70 @@ export class InventoryModalUI {
     const accItem = inv.equipment.accessory;
     const accDef = accItem ? ITEMS[accItem.defId] : undefined;
     const accRole = accItem ? resolveAccessoryVisualRole(accDef?.iconKind) : null;
+    let equipSig = `${this._getEquipmentSig()}|${accRole ?? ""}|${this.shakeEquipRole ?? ""}|${this.equipLeftEl && this.equipRightEl ? "split" : "flat"}`;
+    for (const r of this.flashEquipRoles) equipSig += `|f:${r}`;
 
-    const renderEquipTile = (meta: EquipSlotVisualMeta, occupiedItem?: ItemInstance) => {
-      const flashCls = this.flashEquipRoles.has(meta.role) ? "inv-slot-flash" : "";
-      const shakeCls = this.shakeEquipRole === meta.role ? "inv-shake-error" : "";
-      if (!occupiedItem) {
+    if (this.lastEquipSig !== equipSig) {
+      this.lastEquipSig = equipSig;
+      const renderEquipTile = (meta: EquipSlotVisualMeta, occupiedItem?: ItemInstance) => {
+        const flashCls = this.flashEquipRoles.has(meta.role) ? "inv-slot-flash" : "";
+        const shakeCls = this.shakeEquipRole === meta.role ? "inv-shake-error" : "";
+        if (!occupiedItem) {
+          return `
+            <div class="pd-slot empty ${flashCls} ${shakeCls}" data-accept-slot="${meta.acceptSlot}" data-slot-role="${meta.role}" title="${meta.label} (Kéo thả đồ vào đây)">
+              ${renderSlotPlaceholderSvg(meta.role)}
+              <span class="pd-slot-tag">${meta.tag}</span>
+            </div>
+          `;
+        }
+        const def = ITEMS[occupiedItem.defId];
+        const sel = this.selectedUid === occupiedItem.uid ? "selected" : "";
         return `
-          <div class="pd-slot empty ${flashCls} ${shakeCls}" data-accept-slot="${meta.acceptSlot}" data-slot-role="${meta.role}" title="${meta.label} (Kéo thả đồ vào đây)">
-            ${renderSlotPlaceholderSvg(meta.role)}
+          <div class="pd-slot rarity-${def.rarity} ${sel} ${flashCls} ${shakeCls}" draggable="true" data-uid="${occupiedItem.uid}" data-equip-slot="${meta.acceptSlot}" data-accept-slot="${meta.acceptSlot}" data-slot-role="${meta.role}" data-review-uid="${occupiedItem.uid}" title="${def.name}${occupiedItem.enhanceLevel > 0 ? ` +${occupiedItem.enhanceLevel}` : ""} (Chuột phải / Kéo ra túi để tháo)">
+            <canvas class="px-item-icon" width="44" height="44" data-icon-def="${def.id}" data-icon-enh="${occupiedItem.enhanceLevel}"></canvas>
             <span class="pd-slot-tag">${meta.tag}</span>
+            ${occupiedItem.enhanceLevel > 0 ? `<span class="bag-enh">+${occupiedItem.enhanceLevel}</span>` : ""}
           </div>
         `;
-      }
-      const def = ITEMS[occupiedItem.defId];
-      const sel = this.selectedUid === occupiedItem.uid ? "selected" : "";
-      return `
-        <div class="pd-slot rarity-${def.rarity} ${sel} ${flashCls} ${shakeCls}" draggable="true" data-uid="${occupiedItem.uid}" data-equip-slot="${meta.acceptSlot}" data-accept-slot="${meta.acceptSlot}" data-slot-role="${meta.role}" data-review-uid="${occupiedItem.uid}" title="${def.name}${occupiedItem.enhanceLevel > 0 ? ` +${occupiedItem.enhanceLevel}` : ""} (Chuột phải / Kéo ra túi để tháo)">
-          <canvas class="px-item-icon" width="44" height="44" data-icon-def="${def.id}" data-icon-enh="${occupiedItem.enhanceLevel}"></canvas>
-          <span class="pd-slot-tag">${meta.tag}</span>
-          ${occupiedItem.enhanceLevel > 0 ? `<span class="bag-enh">+${occupiedItem.enhanceLevel}</span>` : ""}
-        </div>
-      `;
-    };
+      };
 
-    if (this.equipLeftEl && this.equipRightEl) {
-      this.equipLeftEl.innerHTML = LEFT_EQUIP_SLOTS.map((m) => renderEquipTile(m, inv.equipment[m.acceptSlot])).join("");
-      this.equipRightEl.innerHTML = RIGHT_EQUIP_SLOTS.map((m) =>
-        renderEquipTile(m, accItem && accRole === m.role ? accItem : undefined)
-      ).join("");
+      if (this.equipLeftEl && this.equipRightEl) {
+        this.equipLeftEl.innerHTML = LEFT_EQUIP_SLOTS.map((m) => renderEquipTile(m, inv.equipment[m.acceptSlot])).join("");
+        this.equipRightEl.innerHTML = RIGHT_EQUIP_SLOTS.map((m) =>
+          renderEquipTile(m, accItem && accRole === m.role ? accItem : undefined)
+        ).join("");
+      } else {
+        this.equipEl.innerHTML = LEFT_EQUIP_SLOTS.map((m) => renderEquipTile(m, inv.equipment[m.acceptSlot])).join("");
+      }
+      uiRarityFx.syncContainer(this.equipEl);
     } else {
-      this.equipEl.innerHTML = LEFT_EQUIP_SLOTS.map((m) => renderEquipTile(m, inv.equipment[m.acceptSlot])).join("");
+      this._syncSelectedClassesInPlace();
     }
 
     if (this.quickConsEl) {
-      this.quickConsEl.innerHTML = "";
-      this.quickConsEl.classList.add("hidden");
+      if (!this.quickConsEl.classList.contains("hidden")) {
+        this.quickConsEl.innerHTML = "";
+        this.quickConsEl.classList.add("hidden");
+      }
     }
 
     // 3. Bag Header + Filter Bar + High-Density Bag Grid
     if (this.bagTitleEl) {
-      this.bagTitleEl.textContent = `TÚI ĐỒ (${inv.bag.length}/${inv.bagCapacity} Ô)`;
+      const nextBagTitle = `TÚI ĐỒ (${inv.bag.length}/${inv.bagCapacity} Ô)`;
+      if (this.bagTitleEl.textContent !== nextBagTitle) {
+        this.bagTitleEl.textContent = nextBagTitle;
+      }
     }
     if (this.buyBackpackBtn) {
       const nextBp = inv.getNextBackpackUpgrade();
       if (!nextBp) {
-        this.buyBackpackBtn.textContent = `🎒 TỐI ĐA (${MAX_EXPANDED_BAG_SLOTS} Ô)`;
+        const txt = `🎒 TỐI ĐA (${MAX_EXPANDED_BAG_SLOTS} Ô)`;
+        if (this.buyBackpackBtn.textContent !== txt) this.buyBackpackBtn.textContent = txt;
         this.buyBackpackBtn.disabled = true;
         this.buyBackpackBtn.classList.remove("good");
       } else {
-        this.buyBackpackBtn.textContent = `🎒 +${nextBp.bonusSlots} Ô (${nextBp.price}G)`;
+        const txt = `🎒 +${nextBp.bonusSlots} Ô (${nextBp.price}G)`;
+        if (this.buyBackpackBtn.textContent !== txt) this.buyBackpackBtn.textContent = txt;
         this.buyBackpackBtn.disabled = false;
         this.buyBackpackBtn.classList.toggle("good", inv.gold >= nextBp.price);
         this.buyBackpackBtn.title = `${nextBp.name} — ${nextBp.desc}`;
@@ -1854,20 +2324,18 @@ export class InventoryModalUI {
       toggleBtn.textContent = this.quickSellMode ? "Thoát bán" : "Bán nhanh";
     }
 
-    const currentBagUids = new Set(inv.bag.map((b) => b.uid));
-    for (const uid of [...this.selectedSellUids]) {
-      if (!currentBagUids.has(uid)) this.selectedSellUids.delete(uid);
+    if (this.selectedSellUids.size > 0) {
+      const currentBagUids = new Set<string>();
+      for (let i = 0; i < inv.bag.length; i++) currentBagUids.add(inv.bag[i]!.uid);
+      for (const uid of [...this.selectedSellUids]) {
+        if (!currentBagUids.has(uid)) this.selectedSellUids.delete(uid);
+      }
     }
 
     this._renderFilterBar();
     this._renderAutoSellBar();
     this._renderQuickSellBar();
     this._renderBagCellsOnly();
-
-    uiRarityFx.syncContainer(this.equipEl);
-    if (this.quickConsEl) uiRarityFx.syncContainer(this.quickConsEl);
-    this._bindSlotInteractions(this.equipEl);
-    if (this.quickConsEl) this._bindSlotInteractions(this.quickConsEl);
 
     this._renderDetail();
   }
@@ -1878,13 +2346,20 @@ export class InventoryModalUI {
     const mode = inv.autoSell.maxRarity;
     const offCls = Boolean(inv.autoSell.includeOffClass);
     const active = mode !== "off" || offCls;
+    let sweepable = 0;
+    for (let i = 0; i < inv.bag.length; i++) {
+      if (inv.shouldAutoSell(inv.bag[i]!, this.game.player.classId)) sweepable++;
+    }
+    const sig = `${mode}|${offCls ? 1 : 0}|${sweepable}|${this.autoSellExpanded ? 1 : 0}`;
+    if (this.lastAutoSellSig === sig) return;
+    this.lastAutoSellSig = sig;
+
     const modes: { id: AutoSellMode; label: string; color: string }[] = [
       { id: "off", label: "TẮT", color: "#9da4bf" },
       { id: "common", label: "TRẮNG", color: "#e5e8f0" },
       { id: "uncommon", label: "≤ LỤC", color: "#44ee88" },
       { id: "rare", label: "≤ LAM", color: "#38e8ff" },
     ];
-    const sweepable = inv.bag.filter((b) => inv.shouldAutoSell(b, this.game.player.classId)).length;
     const curModeLbl = modes.find((m) => m.id === mode)?.label ?? "TẮT";
 
     this.autoSellBarEl.classList.toggle("active", active);
@@ -1964,8 +2439,11 @@ export class InventoryModalUI {
   private _renderQuickSellBar() {
     if (!this.quickSellBarEl) return;
     if (!this.quickSellMode) {
-      this.quickSellBarEl.classList.add("hidden");
-      this.quickSellBarEl.innerHTML = "";
+      if (this.lastQuickSellSig !== "off") {
+        this.lastQuickSellSig = "off";
+        this.quickSellBarEl.classList.add("hidden");
+        this.quickSellBarEl.innerHTML = "";
+      }
       return;
     }
 
@@ -1978,6 +2456,9 @@ export class InventoryModalUI {
       totalGold += getEffectiveItemSellValue(item, true);
       itemCount++;
     }
+    const qsSig = `on|${itemCount}|${totalGold}`;
+    if (this.lastQuickSellSig === qsSig) return;
+    this.lastQuickSellSig = qsSig;
 
     this.quickSellBarEl.classList.remove("hidden");
     this.quickSellBarEl.innerHTML = `
@@ -2081,10 +2562,13 @@ export class InventoryModalUI {
     if (mobile) {
       if (!this.mobileSheetOpen || (!this.selectedUid && !hasAbilityDetail)) {
         this._clearDoubleTapGrace();
-        this.detailEl.classList.add("hidden");
-        this.detailEl.classList.remove("inv-mobile-sheet");
-        this.sheetScrimEl?.classList.add("hidden");
-        this.root.classList.remove("has-mobile-sheet");
+        if (this.lastDetailSig !== "mob-hidden") {
+          this.lastDetailSig = "mob-hidden";
+          this.detailEl.classList.add("hidden");
+          this.detailEl.classList.remove("inv-mobile-sheet");
+          this.sheetScrimEl?.classList.add("hidden");
+          this.root.classList.remove("has-mobile-sheet");
+        }
         return;
       }
       this.root.classList.add("has-mobile-sheet");
@@ -2106,9 +2590,19 @@ export class InventoryModalUI {
       if (hasAbilityDetail && this.selectedAbilityId) {
         const ws = WEAPON_SKILLS[this.selectedAbilityId]!;
         const p = this.game.player;
-        const elMeta = ELEMENT_META[ws.element];
         const overrideId = this.game.getEquippedAbilityId();
         const activeSkill = this.game.inv.getActiveWeaponSkillDef(p.classId);
+        const abSig = `ab|${ws.id}|${overrideId ?? ""}|${activeSkill?.id ?? ""}|${p.skillCdPct ?? 0}|${mobile ? 1 : 0}`;
+        if (this.lastDetailSig === abSig) {
+          if (mobile) {
+            this.detailEl.classList.remove("hidden");
+            this.detailEl.classList.add("inv-mobile-sheet");
+            this.sheetScrimEl?.classList.remove("hidden");
+          }
+          return;
+        }
+        this.lastDetailSig = abSig;
+        const elMeta = ELEMENT_META[ws.element];
         const isPinned = overrideId === ws.id;
         const isActive = activeSkill?.id === ws.id;
         const effCd = Math.max(0.5, ws.cooldown * Math.max(0.45, 1 + (p.skillCdPct ?? 0)));
@@ -2182,12 +2676,16 @@ export class InventoryModalUI {
 
       if (mobile) {
         this.mobileSheetOpen = false;
+        this.lastDetailSig = "mob-hidden";
         this.detailEl.classList.add("hidden");
         this.sheetScrimEl?.classList.add("hidden");
         return;
       }
-      this.detailEl.style.borderColor = "#6b502a";
-      this.detailEl.innerHTML = `<div class="detail-empty">Rê chuột để soi · Nhấp đúp / Chuột phải / Kéo thả để mặc · Chọn đồ để Phân rã / Bán.</div>`;
+      if (this.lastDetailSig !== "empty") {
+        this.lastDetailSig = "empty";
+        this.detailEl.style.borderColor = "#6b502a";
+        this.detailEl.innerHTML = `<div class="detail-empty">Rê chuột để soi · Nhấp đúp / Chuột phải / Kéo thả để mặc · Chọn đồ để Phân rã / Bán.</div>`;
+      }
       return;
     }
 
@@ -2197,17 +2695,34 @@ export class InventoryModalUI {
       if (this.hoveredUid === activeUid) this.hoveredUid = null;
       if (mobile) {
         this.mobileSheetOpen = false;
+        this.lastDetailSig = "mob-hidden";
         this.detailEl.classList.add("hidden");
         this.sheetScrimEl?.classList.add("hidden");
         return;
       }
-      this.detailEl.style.borderColor = "#6b502a";
-      this.detailEl.innerHTML = `<div class="detail-empty">Chọn một vật phẩm để thao tác nhanh.</div>`;
+      if (this.lastDetailSig !== "missing") {
+        this.lastDetailSig = "missing";
+        this.detailEl.style.borderColor = "#6b502a";
+        this.detailEl.innerHTML = `<div class="detail-empty">Chọn một vật phẩm để thao tác nhanh.</div>`;
+      }
       return;
     }
 
     const { item, location } = found;
     const def = ITEMS[item.defId];
+    const hiddenUnlocked = !def.isHidden || this.game.isHiddenItemUnlocked(def.id);
+    const ownedCount = def.category === "equipment" ? 0 : this.game.inv.countItem(def.id);
+    const detailSig = `item|${item.uid}|${item.defId}|${item.qty}|${item.enhanceLevel}|${item.infusedElement ?? ""}|${item.bonusStats ? JSON.stringify(item.bonusStats) : ""}|${location}|${this.game.player.classId}|${this.game.player.level}|${this.game.inv.gold}|${ownedCount}|${hiddenUnlocked ? 1 : 0}|${mobile ? 1 : 0}|${this._getEquipmentSig()}`;
+    if (this.lastDetailSig === detailSig) {
+      if (mobile) {
+        this.detailEl.classList.remove("hidden");
+        this.detailEl.classList.add("inv-mobile-sheet");
+        this.sheetScrimEl?.classList.remove("hidden");
+      }
+      return;
+    }
+    this.lastDetailSig = detailSig;
+
     const rInfo = RARITY_INFO[def.rarity];
     const tInfo = getTierBadge(def);
     this.detailEl.style.borderColor = rInfo.color;

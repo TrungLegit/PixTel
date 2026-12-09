@@ -39,6 +39,161 @@ export class ItemEffectSystem {
 
   activeSetAura: { setId: string; color: string; label: string } | null = null;
 
+  private _hasEquipCache = false;
+  private _cachedInv: InventorySystem | null = null;
+  private _cachedClassId: ClassId | undefined = undefined;
+  private _cachedWpn: unknown = undefined;
+  private _cachedHlm: unknown = undefined;
+  private _cachedArm: unknown = undefined;
+  private _cachedAcc: unknown = undefined;
+  private _cachedWpnId = "";
+  private _cachedHlmId = "";
+  private _cachedArmId = "";
+  private _cachedAccId = "";
+  private _cachedPassives = new Set<string>();
+  private _cachedAuraSetId: string | null = null;
+  private _cachedActiveSetAura: { setId: string; color: string; label: string } | null = null;
+
+  private _enemySnapPool: EnemyEntity[][] = [];
+  private _enemySnapDepth = 0;
+  private _bleedEnemyScratch: EnemyEntity[] = [];
+  private _bleedDmgScratch: number[] = [];
+  private _nearestTargets: EnemyEntity[] = [];
+  private _nearestDistSq: number[] = [];
+
+  private _acquireEnemySnap(enemies: readonly EnemyEntity[]): EnemyEntity[] {
+    let buf = this._enemySnapPool[this._enemySnapDepth];
+    if (!buf) {
+      buf = [];
+      this._enemySnapPool[this._enemySnapDepth] = buf;
+    }
+    this._enemySnapDepth++;
+    const len = enemies.length;
+    buf.length = len;
+    for (let i = 0; i < len; i++) {
+      buf[i] = enemies[i];
+    }
+    return buf;
+  }
+
+  private _releaseEnemySnap(buf: EnemyEntity[]): void {
+    buf.length = 0;
+    this._enemySnapDepth--;
+  }
+
+  private _collectNearestWithin(
+    enemies: readonly EnemyEntity[],
+    cx: number,
+    cy: number,
+    baseRadius: number,
+    addEnemyRadius: boolean,
+    maxCount: number,
+    exclude?: EnemyEntity
+  ): number {
+    let count = 0;
+    const targets = this._nearestTargets;
+    const dists = this._nearestDistSq;
+    const len = enemies.length;
+    for (let i = 0; i < len; i++) {
+      const en = enemies[i];
+      if (en === exclude || en.hp <= 0) continue;
+      const r = addEnemyRadius ? baseRadius + en.radius : baseRadius;
+      const dx = en.x - cx;
+      const dy = en.y - cy;
+      if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > r * r) continue;
+      if (count < maxCount) {
+        let pos = count;
+        while (pos > 0 && dSq < dists[pos - 1]) {
+          targets[pos] = targets[pos - 1];
+          dists[pos] = dists[pos - 1];
+          pos--;
+        }
+        targets[pos] = en;
+        dists[pos] = dSq;
+        count++;
+      } else if (dSq < dists[maxCount - 1]) {
+        let pos = maxCount - 1;
+        while (pos > 0 && dSq < dists[pos - 1]) {
+          targets[pos] = targets[pos - 1];
+          dists[pos] = dists[pos - 1];
+          pos--;
+        }
+        targets[pos] = en;
+        dists[pos] = dSq;
+      }
+    }
+    return count;
+  }
+
+  private _syncEquipCache(inv: InventorySystem, classId?: ClassId): Set<string> {
+    const eq = inv.equipment;
+    const wpn = eq.weapon;
+    const hlm = eq.helmet;
+    const arm = eq.armor;
+    const acc = eq.accessory;
+    const wpnId = wpn ? wpn.defId : "";
+    const hlmId = hlm ? hlm.defId : "";
+    const armId = arm ? arm.defId : "";
+    const accId = acc ? acc.defId : "";
+    if (
+      this._hasEquipCache &&
+      this._cachedInv === inv &&
+      this._cachedClassId === classId &&
+      this._cachedWpn === wpn &&
+      this._cachedHlm === hlm &&
+      this._cachedArm === arm &&
+      this._cachedAcc === acc &&
+      this._cachedWpnId === wpnId &&
+      this._cachedHlmId === hlmId &&
+      this._cachedArmId === armId &&
+      this._cachedAccId === accId
+    ) {
+      return this._cachedPassives;
+    }
+    this._hasEquipCache = true;
+    this._cachedInv = inv;
+    this._cachedClassId = classId;
+    this._cachedWpn = wpn;
+    this._cachedHlm = hlm;
+    this._cachedArm = arm;
+    this._cachedAcc = acc;
+    this._cachedWpnId = wpnId;
+    this._cachedHlmId = hlmId;
+    this._cachedArmId = armId;
+    this._cachedAccId = accId;
+
+    const ids = this._cachedPassives;
+    ids.clear();
+    for (let i = 0; i < EQUIP_SLOTS.length; i++) {
+      const inst = eq[EQUIP_SLOTS[i]];
+      if (!inst) continue;
+      const def = ITEMS[inst.defId];
+      if (!def || (classId && !canClassEquip(def, classId))) continue;
+      if (def.passive?.id) ids.add(def.passive.id);
+    }
+
+    const activeSets = inv.getActiveSetBonuses(classId);
+    let auraSetId: string | null = null;
+    let auraObj: { setId: string; color: string; label: string } | null = null;
+    for (let i = 0; i < activeSets.length; i++) {
+      const s = activeSets[i];
+      if (s.threeActive && s.def.threePieceAuraColor) {
+        auraSetId = s.def.id;
+        auraObj = {
+          setId: s.def.id,
+          color: s.def.threePieceAuraColor,
+          label: s.def.threePieceAuraLabel ?? s.def.name,
+        };
+        break;
+      }
+    }
+    this._cachedAuraSetId = auraSetId;
+    this._cachedActiveSetAura = auraObj;
+    return ids;
+  }
+
   reset() {
     this.cooldowns = {};
     this.hitCounters = {};
@@ -55,18 +210,27 @@ export class ItemEffectSystem {
     this.bloodShieldStacks = 0;
     this.stealthTimer = 0;
     this.activeSetAura = null;
+    this._hasEquipCache = false;
+    this._cachedInv = null;
+    this._cachedClassId = undefined;
+    this._cachedWpn = undefined;
+    this._cachedHlm = undefined;
+    this._cachedArm = undefined;
+    this._cachedAcc = undefined;
+    this._cachedWpnId = "";
+    this._cachedHlmId = "";
+    this._cachedArmId = "";
+    this._cachedAccId = "";
+    this._cachedPassives.clear();
+    this._cachedAuraSetId = null;
+    this._cachedActiveSetAura = null;
+    this._enemySnapDepth = 0;
+    this._bleedEnemyScratch.length = 0;
+    this._bleedDmgScratch.length = 0;
   }
 
   getEquippedPassiveIds(inv: InventorySystem, classId?: ClassId): Set<string> {
-    const ids = new Set<string>();
-    for (const slot of EQUIP_SLOTS) {
-      const eq = inv.equipment[slot];
-      if (!eq) continue;
-      const def = ITEMS[eq.defId];
-      if (!def || (classId && !canClassEquip(def, classId))) continue;
-      if (def.passive?.id) ids.add(def.passive.id);
-    }
-    return ids;
+    return this._syncEquipCache(inv, classId);
   }
 
   getCooldown(passiveId: string): number {
@@ -118,16 +282,18 @@ export class ItemEffectSystem {
 
   getAggroMultiplier(inv: InventorySystem, classId?: ClassId): number {
     if (this.stealthTimer > 0) return 0;
-    const passives = this.getEquippedPassiveIds(inv, classId);
+    const passives = this._syncEquipCache(inv, classId);
     return passives.has("stealth_range") ? 0.75 : 1.0;
   }
 
   update(ctx: CombatContext, dt: number, dealPassiveDamage?: PassiveDamageFn) {
     const { player, inv, spawner, vfx } = ctx;
 
-    for (const k of Object.keys(this.cooldowns)) {
-      if (this.cooldowns[k] > 0) {
-        this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
+    const cds = this.cooldowns;
+    for (const k in cds) {
+      const v = cds[k];
+      if (v > 0) {
+        cds[k] = v > dt ? v - dt : 0;
       }
     }
 
@@ -147,34 +313,28 @@ export class ItemEffectSystem {
     player.shieldHp = this.shieldHp;
     player.shieldMaxHp = this.shieldMaxHp;
 
-    const passives = this.getEquippedPassiveIds(inv, player.classId);
-    const activeSets = inv.getActiveSetBonuses(player.classId);
-    const auraSet = activeSets.find((s) => s.threeActive && s.def.threePieceAuraColor);
-    this.activeSetAura = auraSet
-      ? {
-          setId: auraSet.def.id,
-          color: auraSet.def.threePieceAuraColor!,
-          label: auraSet.def.threePieceAuraLabel ?? auraSet.def.name,
-        }
-      : null;
+    const passives = this._syncEquipCache(inv, player.classId);
+    const auraSetId = this._cachedAuraSetId;
+    this.activeSetAura = this._cachedActiveSetAura;
     player.activeSetAuraColor = this.activeSetAura?.color ?? null;
 
     // Track stand-still duration for Áo Choàng Gai Cổ Thụ (3s -> 2% HP/s, +1% if set_forest 3/3)
-    const moved = Math.hypot(player.x - this.lastPlayerX, player.y - this.lastPlayerY);
+    const mdx = player.x - this.lastPlayerX;
+    const mdy = player.y - this.lastPlayerY;
     this.lastPlayerX = player.x;
     this.lastPlayerY = player.y;
-    if (moved < 0.8 && player.dashing <= 0 && !player.charging) {
+    if (mdx * mdx + mdy * mdy < 0.64 && player.dashing <= 0 && !player.charging) {
       this.standStillTimer += dt;
     } else {
       this.standStillTimer = 0;
       this.regenTick = 0;
     }
 
-    if ((passives.has("thorns_regen") || auraSet?.def.id === "set_forest") && this.standStillTimer >= 3.0) {
+    if ((passives.has("thorns_regen") || auraSetId === "set_forest") && this.standStillTimer >= 3.0) {
       this.regenTick += dt;
       if (this.regenTick >= 1.0 && player.hp < player.maxHp) {
         this.regenTick -= 1.0;
-        const pct = (passives.has("thorns_regen") ? 0.02 : 0) + (auraSet?.def.id === "set_forest" ? 0.01 : 0);
+        const pct = (passives.has("thorns_regen") ? 0.02 : 0) + (auraSetId === "set_forest" ? 0.01 : 0);
         const heal = Math.max(1, Math.round(player.maxHp * pct));
         player.hp = Math.min(player.maxHp, player.hp + heal);
         vfx.spawnDamageText(player.x, player.y - 14, `+${heal} HP`, { color: "#4ade80" });
@@ -182,29 +342,53 @@ export class ItemEffectSystem {
     }
 
     // Set Tâm Lò 3/3 aura: scorches nearby enemies every 1.2s
-    if (auraSet?.def.id === "set_forge" && dealPassiveDamage) {
+    if (auraSetId === "set_forge" && dealPassiveDamage) {
       this.forgeAuraTick += dt;
       if (this.forgeAuraTick >= 1.2) {
         this.forgeAuraTick = 0;
-        for (const en of [...spawner.enemies]) {
-          if (Math.hypot(en.x - player.x, en.y - player.y) <= 44 + en.radius) {
-            en.burnTime = Math.max(en.burnTime, 2.0);
-            dealPassiveDamage(en, Math.max(3, Math.round(player.atk * 0.25)), false, "hit-fire", "fire", 0, 0, 0.3);
+        const dmg = Math.max(3, Math.round(player.atk * 0.25));
+        const snap = this._acquireEnemySnap(spawner.enemies);
+        try {
+          for (let i = 0; i < snap.length; i++) {
+            const en = snap[i];
+            const r = 44 + en.radius;
+            const dx = en.x - player.x;
+            const dy = en.y - player.y;
+            if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+            if (dx * dx + dy * dy <= r * r) {
+              en.burnTime = Math.max(en.burnTime, 2.0);
+              dealPassiveDamage(en, dmg, false, "hit-fire", "fire", 0, 0, 0.3);
+            }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
       }
     }
 
     // Set Hải Triều Phong Lôi 3/3 aura: zaps nearest enemy within 76px & restores stamina every 1.4s
-    if (auraSet?.def.id === "set_tempest_tide") {
+    if (auraSetId === "set_tempest_tide") {
       this.tempestAuraTick += dt;
       if (this.tempestAuraTick >= 1.4) {
         this.tempestAuraTick = 0;
         player.stamina = Math.min(player.maxStamina, player.stamina + 4);
         if (dealPassiveDamage) {
-          const near = spawner.enemies
-            .filter((en) => en.hp > 0 && Math.hypot(en.x - player.x, en.y - player.y) <= 76 + en.radius)
-            .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+          let near: EnemyEntity | null = null;
+          let nearDistSq = Infinity;
+          const enemies = spawner.enemies;
+          for (let i = 0; i < enemies.length; i++) {
+            const en = enemies[i];
+            if (en.hp <= 0) continue;
+            const r = 76 + en.radius;
+            const dx = en.x - player.x;
+            const dy = en.y - player.y;
+            if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+            const dSq = dx * dx + dy * dy;
+            if (dSq <= r * r && dSq < nearDistSq) {
+              nearDistSq = dSq;
+              near = en;
+            }
+          }
           if (near) {
             vfx.spawnPooled("zap-hit", { x: near.x, y: near.y - 6, scale: 0.78 });
             dealPassiveDamage(near, Math.max(4, Math.round(player.atk * 0.35)), false, "zap-hit", "volt", 0, 0, 0.4);
@@ -214,20 +398,32 @@ export class ItemEffectSystem {
     }
 
     // Vương Miện Băng Vĩnh Cửu (permafrost_aura) + Set Cực Hàn Chân Không 3/3: làm chậm & sát thương Băng/Hư Không mỗi 1.2s
-    if ((passives.has("permafrost_aura") || auraSet?.def.id === "set_frost_void") && dealPassiveDamage) {
+    if ((passives.has("permafrost_aura") || auraSetId === "set_frost_void") && dealPassiveDamage) {
       this.permafrostTick += dt;
       if (this.permafrostTick >= 1.2) {
         this.permafrostTick = 0;
-        const rad = auraSet?.def.id === "set_frost_void" ? 66 : 54;
-        const mult = (passives.has("permafrost_aura") ? 0.3 : 0) + (auraSet?.def.id === "set_frost_void" ? 0.22 : 0);
-        const elem: ElementType = auraSet?.def.id === "set_frost_void" && !passives.has("permafrost_aura") ? "void" : "ice";
+        const rad = auraSetId === "set_frost_void" ? 66 : 54;
+        const mult = (passives.has("permafrost_aura") ? 0.3 : 0) + (auraSetId === "set_frost_void" ? 0.22 : 0);
+        const elem: ElementType = auraSetId === "set_frost_void" && !passives.has("permafrost_aura") ? "void" : "ice";
+        const pDmg = Math.max(3, Math.round(player.atk * mult));
         let hitAny = false;
-        for (const en of [...spawner.enemies]) {
-          if (en.hp > 0 && Math.hypot(en.x - player.x, en.y - player.y) <= rad + en.radius) {
-            en.slowTime = Math.max(en.slowTime, 2.2);
-            dealPassiveDamage(en, Math.max(3, Math.round(player.atk * mult)), false, "ice-shatter", elem, 0, 0, 0.35);
-            hitAny = true;
+        const snap = this._acquireEnemySnap(spawner.enemies);
+        try {
+          for (let i = 0; i < snap.length; i++) {
+            const en = snap[i];
+            if (en.hp <= 0) continue;
+            const r = rad + en.radius;
+            const dx = en.x - player.x;
+            const dy = en.y - player.y;
+            if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+            if (dx * dx + dy * dy <= r * r) {
+              en.slowTime = Math.max(en.slowTime, 2.2);
+              dealPassiveDamage(en, pDmg, false, "ice-shatter", elem, 0, 0, 0.35);
+              hitAny = true;
+            }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
         if (hitAny) {
           vfx.spawnPooled("ice-nova", { x: player.x, y: player.y, scale: 0.75 });
@@ -237,17 +433,31 @@ export class ItemEffectSystem {
 
     // Tick Bleed DOT stacks on enemies (4% ATK/s per stack, up to 3 stacks, 3s)
     if (dealPassiveDamage) {
-      for (const en of [...spawner.enemies]) {
+      const enemies = spawner.enemies;
+      let bleedHitCount = 0;
+      for (let i = 0; i < enemies.length; i++) {
+        const en = enemies[i];
         if ((en.bleedTime ?? 0) > 0 && (en.bleedStacks ?? 0) > 0) {
           en.bleedTime = Math.max(0, (en.bleedTime ?? 0) - dt);
           en.bleedTick = (en.bleedTick ?? 0) - dt;
           if (en.bleedTick <= 0) {
             en.bleedTick = 1.0;
-            const bleedDmg = Math.max(2, Math.round(player.atk * 0.04 * (en.bleedStacks ?? 1)));
-            dealPassiveDamage(en, bleedDmg, false, "hit-fire", undefined, 0, 0, 0.15);
+            this._bleedEnemyScratch[bleedHitCount] = en;
+            this._bleedDmgScratch[bleedHitCount] = Math.max(2, Math.round(player.atk * 0.04 * (en.bleedStacks ?? 1)));
+            bleedHitCount++;
           }
           if (en.bleedTime <= 0) {
             en.bleedStacks = 0;
+          }
+        }
+      }
+      if (bleedHitCount > 0) {
+        for (let i = 0; i < bleedHitCount; i++) {
+          const en = this._bleedEnemyScratch[i];
+          const bleedDmg = this._bleedDmgScratch[i];
+          this._bleedEnemyScratch[i] = undefined!;
+          if (en.hp > 0) {
+            dealPassiveDamage(en, bleedDmg, false, "hit-fire", undefined, 0, 0, 0.15);
           }
         }
       }
@@ -263,7 +473,7 @@ export class ItemEffectSystem {
   ) {
     if (opts?.fromPassive) return;
     const { player, inv, spawner, vfx } = ctx;
-    const passives = this.getEquippedPassiveIds(inv, player.classId);
+    const passives = this._syncEquipCache(inv, player.classId);
 
     // Lifesteal (stats + Lưỡi Hái Nhật Thực 8%)
     const lsPct = player.lifestealPct ?? 0;
@@ -276,16 +486,17 @@ export class ItemEffectSystem {
     if (passives.has("chain_lightning") && opts?.dealPassiveDamage) {
       this.hitCounters.chain_lightning = (this.hitCounters.chain_lightning ?? 0) + 1;
       if (this.hitCounters.chain_lightning % 3 === 0) {
-        const nearby = spawner.enemies
-          .filter((en) => en !== target && en.hp > 0 && Math.hypot(en.x - target.x, en.y - target.y) <= 140)
-          .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))
-          .slice(0, 2);
-        const arcDmg = Math.max(3, Math.round(damageDealt * 0.5));
-        for (const arcTgt of nearby) {
-          vfx.spawnPooled("zap-hit", { x: arcTgt.x, y: arcTgt.y - 6, scale: 0.85 });
-          opts.dealPassiveDamage(arcTgt, arcDmg, false, "zap-hit", "volt", 0, 0, 0.5);
-        }
-        if (nearby.length > 0) {
+        const count = this._collectNearestWithin(spawner.enemies, target.x, target.y, 140, false, 2, target);
+        if (count > 0) {
+          const t0 = this._nearestTargets[0];
+          const t1 = count > 1 ? this._nearestTargets[1] : null;
+          const arcDmg = Math.max(3, Math.round(damageDealt * 0.5));
+          vfx.spawnPooled("zap-hit", { x: t0.x, y: t0.y - 6, scale: 0.85 });
+          opts.dealPassiveDamage(t0, arcDmg, false, "zap-hit", "volt", 0, 0, 0.5);
+          if (t1 && t1.hp > 0) {
+            vfx.spawnPooled("zap-hit", { x: t1.x, y: t1.y - 6, scale: 0.85 });
+            opts.dealPassiveDamage(t1, arcDmg, false, "zap-hit", "volt", 0, 0, 0.5);
+          }
           sfx.playShoot(960);
           vfx.spawnDamageText(target.x, target.y - 16, "⚡ CHAIN!", { color: "#60a5fa" });
         }
@@ -297,22 +508,37 @@ export class ItemEffectSystem {
       this.hitCounters.eclipse_cleave = (this.hitCounters.eclipse_cleave ?? 0) + 1;
       if (this.hitCounters.eclipse_cleave % 4 === 0) {
         const ang = player.aimAngle;
+        const cosA = Math.cos(ang);
+        const sinA = Math.sin(ang);
         vfx.spawnPooled("eclipse-reap", {
-          x: player.x + Math.cos(ang) * 18,
-          y: player.y + Math.sin(ang) * 18,
+          x: player.x + cosA * 18,
+          y: player.y + sinA * 18,
           angle: ang,
           scale: 1.0,
         });
         const cleaveDmg = Math.max(4, Math.round(player.atk * 0.75));
-        for (const en of [...spawner.enemies]) {
-          if (en === target || en.hp <= 0) continue;
-          const d = Math.hypot(en.x - player.x, en.y - player.y);
-          if (d <= 62 + en.radius) {
-            const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(en.y - player.y, en.x - player.x) - ang), Math.cos(Math.atan2(en.y - player.y, en.x - player.x) - ang)));
-            if (diff <= Math.PI * 0.55) {
-              opts.dealPassiveDamage(en, cleaveDmg, false, "explode-plasma", "void", Math.cos(ang) * 0.5, Math.sin(ang) * 0.5, 0.9);
+        const kbX = cosA * 0.5;
+        const kbY = sinA * 0.5;
+        const snap = this._acquireEnemySnap(spawner.enemies);
+        try {
+          for (let i = 0; i < snap.length; i++) {
+            const en = snap[i];
+            if (en === target || en.hp <= 0) continue;
+            const r = 62 + en.radius;
+            const dx = en.x - player.x;
+            const dy = en.y - player.y;
+            if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+            if (dx * dx + dy * dy <= r * r) {
+              let diff = Math.atan2(dy, dx) - ang;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              if (Math.abs(diff) <= Math.PI * 0.55) {
+                opts.dealPassiveDamage(en, cleaveDmg, false, "explode-plasma", "void", kbX, kbY, 0.9);
+              }
             }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
       }
     }
@@ -326,8 +552,14 @@ export class ItemEffectSystem {
         vfx.spawnPooled("ground-slam", { x: cx, y: cy, scale: 1.0 });
         vfx.spawnDamageText(cx, cy - 16, "★ QUAKE STUN!", { color: "#fb923c", crit: true });
         sfx.playExplosion();
-        for (const en of [...spawner.enemies]) {
-          if (Math.hypot(en.x - cx, en.y - cy) <= 48 + en.radius) {
+        const enemies = spawner.enemies;
+        for (let i = 0; i < enemies.length; i++) {
+          const en = enemies[i];
+          const r = 48 + en.radius;
+          const dx = en.x - cx;
+          const dy = en.y - cy;
+          if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+          if (dx * dx + dy * dy <= r * r) {
             en.stunTime = Math.max(en.stunTime, 1.0);
           }
         }
@@ -340,15 +572,13 @@ export class ItemEffectSystem {
       if (this.hitCounters.gale_volley % 3 === 0) {
         player.speedBuffTime = Math.max(player.speedBuffTime, 2.0);
         player.speedBuffPct = Math.max(player.speedBuffPct, 0.15);
-        const galeTargets = spawner.enemies
-          .filter((en) => en.hp > 0 && Math.hypot(en.x - target.x, en.y - target.y) <= 96 + en.radius)
-          .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))
-          .slice(0, 2);
+        const count = this._collectNearestWithin(spawner.enemies, target.x, target.y, 96, true, 2);
+        const t0 = count > 0 ? this._nearestTargets[0] : null;
+        const t1 = count > 1 ? this._nearestTargets[1] : null;
         const galeDmg = Math.max(3, Math.round(damageDealt * 0.55));
         vfx.spawnPooled("ranger-volley", { x: target.x, y: target.y - 6, scale: 0.85 });
-        for (const gt of galeTargets) {
-          opts.dealPassiveDamage(gt, galeDmg, false, "ranger-shot", "wind", 0, 0, 0.55);
-        }
+        if (t0 && t0.hp > 0) opts.dealPassiveDamage(t0, galeDmg, false, "ranger-shot", "wind", 0, 0, 0.55);
+        if (t1 && t1.hp > 0) opts.dealPassiveDamage(t1, galeDmg, false, "ranger-shot", "wind", 0, 0, 0.55);
         vfx.spawnDamageText(target.x, target.y - 16, "🌪 GALE!", { color: "#5ef2c8" });
       }
     }
@@ -394,11 +624,22 @@ export class ItemEffectSystem {
         const magmaDmg = Math.max(6, Math.round(player.atk * 0.85));
         vfx.spawnPooled("explode-fire", { x: mx, y: my, scale: 0.95 });
         vfx.spawnDamageText(mx, my - 18, "🔥 MAGMA!", { color: "#ff7b54", crit: true });
-        for (const en of [...spawner.enemies]) {
-          if (en.hp > 0 && Math.hypot(en.x - mx, en.y - my) <= 52 + en.radius) {
-            en.burnTime = Math.max(en.burnTime, 3.0);
-            opts.dealPassiveDamage(en, magmaDmg, false, "hit-fire", "fire", 0, 0, 0.85);
+        const snap = this._acquireEnemySnap(spawner.enemies);
+        try {
+          for (let i = 0; i < snap.length; i++) {
+            const en = snap[i];
+            if (en.hp <= 0) continue;
+            const r = 52 + en.radius;
+            const dx = en.x - mx;
+            const dy = en.y - my;
+            if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+            if (dx * dx + dy * dy <= r * r) {
+              en.burnTime = Math.max(en.burnTime, 3.0);
+              opts.dealPassiveDamage(en, magmaDmg, false, "hit-fire", "fire", 0, 0, 0.85);
+            }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
       }
     }
@@ -413,18 +654,28 @@ export class ItemEffectSystem {
         const voidDmg = Math.max(7, Math.round(player.atk * 0.9));
         vfx.spawnPooled("explode-void", { x: vx, y: vy, scale: 1.0 });
         vfx.spawnDamageText(vx, vy - 18, "✦ HƯ KHÔNG HÚT!", { color: "#c084fc", crit: true });
-        for (const en of [...spawner.enemies]) {
-          if (en.hp <= 0) continue;
-          const dx = vx - en.x;
-          const dy = vy - en.y;
-          const d = Math.hypot(dx, dy);
-          if (d <= 68 + en.radius) {
-            if (d > 6 && !en.isBoss) {
-              ctx.world.moveWithCollision(en, (dx / d) * Math.min(16, d * 0.45), (dy / d) * Math.min(16, d * 0.45), en.radius * 0.7);
+        const snap = this._acquireEnemySnap(spawner.enemies);
+        try {
+          for (let i = 0; i < snap.length; i++) {
+            const en = snap[i];
+            if (en.hp <= 0) continue;
+            const r = 68 + en.radius;
+            const dx = vx - en.x;
+            const dy = vy - en.y;
+            if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+            const dSq = dx * dx + dy * dy;
+            if (dSq <= r * r) {
+              if (dSq > 36 && !en.isBoss) {
+                const d = Math.sqrt(dSq);
+                const pull = Math.min(16, d * 0.45);
+                ctx.world.moveWithCollision(en, (dx / d) * pull, (dy / d) * pull, en.radius * 0.7);
+              }
+              en.disruptTime = Math.max(en.disruptTime, 2.5);
+              opts.dealPassiveDamage(en, voidDmg, false, "explode-void", "void", 0, 0, 1.0);
             }
-            en.disruptTime = Math.max(en.disruptTime, 2.5);
-            opts.dealPassiveDamage(en, voidDmg, false, "explode-void", "void", 0, 0, 1.0);
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
       }
     }
@@ -433,15 +684,15 @@ export class ItemEffectSystem {
     if (passives.has("prism_split_shot") && opts?.dealPassiveDamage) {
       this.hitCounters.prism_split_shot = (this.hitCounters.prism_split_shot ?? 0) + 1;
       if (this.hitCounters.prism_split_shot % 3 === 0) {
-        const prismTargets = spawner.enemies
-          .filter((en) => en.hp > 0 && Math.hypot(en.x - target.x, en.y - target.y) <= 150)
-          .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))
-          .slice(0, 3);
+        const count = this._collectNearestWithin(spawner.enemies, target.x, target.y, 150, false, 3);
+        const t0 = count > 0 ? this._nearestTargets[0] : null;
+        const t1 = count > 1 ? this._nearestTargets[1] : null;
+        const t2 = count > 2 ? this._nearestTargets[2] : null;
         const splitDmg = Math.max(6, Math.round(damageDealt * 0.65));
         vfx.spawnPooled("ranger-prism", { x: target.x, y: target.y - 6, scale: 1.0 });
-        for (const pt of prismTargets) {
-          opts.dealPassiveDamage(pt, splitDmg, true, "crit-gold", "prism", 0, 0, 1.1);
-        }
+        if (t0 && t0.hp > 0) opts.dealPassiveDamage(t0, splitDmg, true, "crit-gold", "prism", 0, 0, 1.1);
+        if (t1 && t1.hp > 0) opts.dealPassiveDamage(t1, splitDmg, true, "crit-gold", "prism", 0, 0, 1.1);
+        if (t2 && t2.hp > 0) opts.dealPassiveDamage(t2, splitDmg, true, "crit-gold", "prism", 0, 0, 1.1);
         vfx.spawnDamageText(target.x, target.y - 18, "❖ PRISM SPLIT!", { color: "#ff88f2", crit: true });
       }
     }
@@ -458,10 +709,23 @@ export class ItemEffectSystem {
         vfx.spawnDamageText(player.x, player.y - 18, `🛡 +${shieldGain} VOID AEGIS`, { color: "#a855f7" });
         if (opts?.dealPassiveDamage) {
           const vDmg = Math.max(5, Math.round(player.atk * 0.7));
-          for (const en of [...spawner.enemies]) {
-            if (en.hp > 0 && Math.hypot(en.x - target.x, en.y - target.y) <= 54 + en.radius) {
-              opts.dealPassiveDamage(en, vDmg, false, "explode-void", "void", 0, 0, 0.9);
+          const tx = target.x;
+          const ty = target.y;
+          const snap = this._acquireEnemySnap(spawner.enemies);
+          try {
+            for (let i = 0; i < snap.length; i++) {
+              const en = snap[i];
+              if (en.hp <= 0) continue;
+              const r = 54 + en.radius;
+              const dx = en.x - tx;
+              const dy = en.y - ty;
+              if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+              if (dx * dx + dy * dy <= r * r) {
+                opts.dealPassiveDamage(en, vDmg, false, "explode-void", "void", 0, 0, 0.9);
+              }
             }
+          } finally {
+            this._releaseEnemySnap(snap);
           }
         }
       }
@@ -492,10 +756,23 @@ export class ItemEffectSystem {
         vfx.spawnDamageText(target.x, target.y - 18, "✦ CHROMA PULSE!", { color: "#f472b6", crit: true });
         if (opts?.dealPassiveDamage) {
           const pulseDmg = Math.max(6, Math.round((player.atk + (player.mag ?? 0) * 0.6) * 0.8));
-          for (const en of [...spawner.enemies]) {
-            if (en.hp > 0 && Math.hypot(en.x - target.x, en.y - target.y) <= 60 + en.radius) {
-              opts.dealPassiveDamage(en, pulseDmg, false, "arcane-burst", "chroma", 0, 0, 0.95);
+          const tx = target.x;
+          const ty = target.y;
+          const snap = this._acquireEnemySnap(spawner.enemies);
+          try {
+            for (let i = 0; i < snap.length; i++) {
+              const en = snap[i];
+              if (en.hp <= 0) continue;
+              const r = 60 + en.radius;
+              const dx = en.x - tx;
+              const dy = en.y - ty;
+              if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+              if (dx * dx + dy * dy <= r * r) {
+                opts.dealPassiveDamage(en, pulseDmg, false, "arcane-burst", "chroma", 0, 0, 0.95);
+              }
             }
+          } finally {
+            this._releaseEnemySnap(snap);
           }
         }
       }
@@ -513,7 +790,7 @@ export class ItemEffectSystem {
     opts?: { dealPassiveDamage?: PassiveDamageFn }
   ) {
     const { player, inv, spawner, vfx } = ctx;
-    const passives = this.getEquippedPassiveIds(inv, player.classId);
+    const passives = this._syncEquipCache(inv, player.classId);
 
     // Dao Găm Gai Rừng: Đòn chí mạng gây chảy máu 4% ATK/s trong 3s (tối đa 3 cộng dồn)
     if (passives.has("bleed_crit")) {
@@ -533,10 +810,20 @@ export class ItemEffectSystem {
       vfx.spawnPooled("starfall-aoe", { x: sx, y: sy, scale: 1.05 });
       vfx.spawnDamageText(sx, sy - 22, "★ STARFALL!", { color: "#facc15", crit: true });
       sfx.playExplosion();
-      for (const en of [...spawner.enemies]) {
-        if (Math.hypot(en.x - sx, en.y - sy) <= 56 + en.radius) {
-          opts.dealPassiveDamage(en, starDmg, true, "crit-gold", "prism", 0, 0, 1.4);
+      const snap = this._acquireEnemySnap(spawner.enemies);
+      try {
+        for (let i = 0; i < snap.length; i++) {
+          const en = snap[i];
+          const r = 56 + en.radius;
+          const dx = en.x - sx;
+          const dy = en.y - sy;
+          if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+          if (dx * dx + dy * dy <= r * r) {
+            opts.dealPassiveDamage(en, starDmg, true, "crit-gold", "prism", 0, 0, 1.4);
+          }
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     }
 
@@ -549,12 +836,23 @@ export class ItemEffectSystem {
       vfx.spawnPooled("ice-nova", { x: fx, y: fy, scale: 1.05 });
       vfx.spawnDamageText(fx, fy - 22, "❄ BĂNG TINH VŨ!", { color: "#67e8f9", crit: true });
       sfx.playExplosion();
-      for (const en of [...spawner.enemies]) {
-        if (en.hp > 0 && Math.hypot(en.x - fx, en.y - fy) <= 60 + en.radius) {
-          en.slowTime = Math.max(en.slowTime, 3.5);
-          en.normalAmpTime = Math.max(en.normalAmpTime, 3.0);
-          opts.dealPassiveDamage(en, frostDmg, true, "ice-shatter", "ice", 0, 0, 1.25);
+      const snap = this._acquireEnemySnap(spawner.enemies);
+      try {
+        for (let i = 0; i < snap.length; i++) {
+          const en = snap[i];
+          if (en.hp <= 0) continue;
+          const r = 60 + en.radius;
+          const dx = en.x - fx;
+          const dy = en.y - fy;
+          if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+          if (dx * dx + dy * dy <= r * r) {
+            en.slowTime = Math.max(en.slowTime, 3.5);
+            en.normalAmpTime = Math.max(en.normalAmpTime, 3.0);
+            opts.dealPassiveDamage(en, frostDmg, true, "ice-shatter", "ice", 0, 0, 1.25);
+          }
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     }
 
@@ -577,7 +875,7 @@ export class ItemEffectSystem {
     dealPassiveDamage?: PassiveDamageFn
   ): number {
     const { player, inv, spawner, vfx } = ctx;
-    const passives = this.getEquippedPassiveIds(inv, player.classId);
+    const passives = this._syncEquipCache(inv, player.classId);
 
     let dmg = incomingDmg;
     if (isFire) {
@@ -595,14 +893,32 @@ export class ItemEffectSystem {
 
     // Áo Choàng Gai Cổ Thụ: Phản 20% sát thương cận chiến
     if (passives.has("thorns_regen") && dealPassiveDamage) {
-      const attacker = spawner.enemies
-        .filter((en) => en.hp > 0 && Math.hypot(en.x - srcX, en.y - srcY) <= 40)
-        .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
-      if (attacker && Math.hypot(attacker.x - player.x, attacker.y - player.y) <= 70 + attacker.radius) {
-        const reflectDmg = Math.max(2, Math.round(dmg * 0.2));
-        vfx.spawnPooled("thorns-burst", { x: attacker.x, y: attacker.y, scale: 0.85 });
-        vfx.spawnDamageText(attacker.x, attacker.y - 12, `THORNS ${reflectDmg}`, { color: "#4ade80" });
-        dealPassiveDamage(attacker, reflectDmg, false, "hit-poison", "nature", 0, 0, 0.2);
+      let attacker: EnemyEntity | null = null;
+      let bestPlayerDistSq = Infinity;
+      const enemies = spawner.enemies;
+      for (let i = 0; i < enemies.length; i++) {
+        const en = enemies[i];
+        if (en.hp <= 0) continue;
+        const sdx = en.x - srcX;
+        const sdy = en.y - srcY;
+        if (Math.abs(sdx) > 40 || Math.abs(sdy) > 40) continue;
+        if (sdx * sdx + sdy * sdy > 1600) continue;
+        const pdx = en.x - player.x;
+        const pdy = en.y - player.y;
+        const pDistSq = pdx * pdx + pdy * pdy;
+        if (pDistSq < bestPlayerDistSq) {
+          bestPlayerDistSq = pDistSq;
+          attacker = en;
+        }
+      }
+      if (attacker) {
+        const maxR = 70 + attacker.radius;
+        if (bestPlayerDistSq <= maxR * maxR) {
+          const reflectDmg = Math.max(2, Math.round(dmg * 0.2));
+          vfx.spawnPooled("thorns-burst", { x: attacker.x, y: attacker.y, scale: 0.85 });
+          vfx.spawnDamageText(attacker.x, attacker.y - 12, `THORNS ${reflectDmg}`, { color: "#4ade80" });
+          dealPassiveDamage(attacker, reflectDmg, false, "hit-poison", "nature", 0, 0, 0.2);
+        }
       }
     }
 
@@ -627,7 +943,7 @@ export class ItemEffectSystem {
   onPostTakeDamage(ctx: CombatContext, dealPassiveDamage?: PassiveDamageFn) {
     const { player, inv, spawner, vfx } = ctx;
     if (player.hp <= 0) return;
-    const passives = this.getEquippedPassiveIds(inv, player.classId);
+    const passives = this._syncEquipCache(inv, player.classId);
     const hpRatio = player.hp / Math.max(1, player.maxHp);
 
     // Vương Miện Nhật Thực Vỡ: Khi HP < 35%, làm chậm quái xung quanh 40% trong 4s (CD 25s)
@@ -635,8 +951,14 @@ export class ItemEffectSystem {
       this.cooldowns.eclipse_slow = 25.0;
       vfx.spawnPooled("eclipse-slow", { x: player.x, y: player.y, scale: 1.1 });
       vfx.spawnDamageText(player.x, player.y - 18, "★ ECLIPSE SLOW!", { color: "#c084fc", crit: true });
-      for (const en of spawner.enemies) {
-        if (Math.hypot(en.x - player.x, en.y - player.y) <= 120 + en.radius) {
+      const enemies = spawner.enemies;
+      for (let i = 0; i < enemies.length; i++) {
+        const en = enemies[i];
+        const r = 120 + en.radius;
+        const dx = en.x - player.x;
+        const dy = en.y - player.y;
+        if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+        if (dx * dx + dy * dy <= r * r) {
           en.slowTime = Math.max(en.slowTime, 4.0);
         }
       }
@@ -655,19 +977,29 @@ export class ItemEffectSystem {
         crit: true,
       });
       sfx.playExplosion();
-      for (const en of [...spawner.enemies]) {
-        const dx = en.x - player.x;
-        const dy = en.y - player.y;
-        const d = Math.hypot(dx, dy);
-        if (d <= 78 + en.radius) {
-          const nx = d > 0 ? dx / d : 1;
-          const ny = d > 0 ? dy / d : 0;
-          ctx.world.moveWithCollision(en, nx * 24, ny * 24, en.radius * 0.7);
-          en.burnTime = Math.max(en.burnTime, 3.0);
-          if (dealPassiveDamage) {
-            dealPassiveDamage(en, Math.max(6, Math.round(player.atk * 0.85)), false, "hit-fire", "fire", nx, ny, 0.8);
+      const novaDmg = dealPassiveDamage ? Math.max(6, Math.round(player.atk * 0.85)) : 0;
+      const snap = this._acquireEnemySnap(spawner.enemies);
+      try {
+        for (let i = 0; i < snap.length; i++) {
+          const en = snap[i];
+          const r = 78 + en.radius;
+          const dx = en.x - player.x;
+          const dy = en.y - player.y;
+          if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+          const dSq = dx * dx + dy * dy;
+          if (dSq <= r * r) {
+            const d = Math.sqrt(dSq);
+            const nx = d > 0 ? dx / d : 1;
+            const ny = d > 0 ? dy / d : 0;
+            ctx.world.moveWithCollision(en, nx * 24, ny * 24, en.radius * 0.7);
+            en.burnTime = Math.max(en.burnTime, 3.0);
+            if (dealPassiveDamage) {
+              dealPassiveDamage(en, novaDmg, false, "hit-fire", "fire", nx, ny, 0.8);
+            }
           }
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     }
 
@@ -688,18 +1020,28 @@ export class ItemEffectSystem {
         crit: true,
       });
       sfx.playExplosion();
-      for (const en of [...spawner.enemies]) {
-        const dx = en.x - player.x;
-        const dy = en.y - player.y;
-        const d = Math.hypot(dx, dy);
-        if (d <= 64 + en.radius) {
-          const nx = d > 0 ? dx / d : 1;
-          const ny = d > 0 ? dy / d : 0;
-          ctx.world.moveWithCollision(en, nx * 16, ny * 16, en.radius * 0.7);
-          if (dealPassiveDamage) {
-            dealPassiveDamage(en, Math.max(8, Math.round(player.atk * 1.35)), true, "explode-void", "void", nx, ny, 1.2);
+      const frenzyDmg = dealPassiveDamage ? Math.max(8, Math.round(player.atk * 1.35)) : 0;
+      const snap = this._acquireEnemySnap(spawner.enemies);
+      try {
+        for (let i = 0; i < snap.length; i++) {
+          const en = snap[i];
+          const r = 64 + en.radius;
+          const dx = en.x - player.x;
+          const dy = en.y - player.y;
+          if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+          const dSq = dx * dx + dy * dy;
+          if (dSq <= r * r) {
+            const d = Math.sqrt(dSq);
+            const nx = d > 0 ? dx / d : 1;
+            const ny = d > 0 ? dy / d : 0;
+            ctx.world.moveWithCollision(en, nx * 16, ny * 16, en.radius * 0.7);
+            if (dealPassiveDamage) {
+              dealPassiveDamage(en, frenzyDmg, true, "explode-void", "void", nx, ny, 1.2);
+            }
           }
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     }
 
@@ -709,16 +1051,26 @@ export class ItemEffectSystem {
       vfx.spawnPooled("emp-blast", { x: player.x, y: player.y, scale: 0.95 });
       vfx.spawnDamageText(player.x, player.y - 18, "⚡ STATIC NOVA!", { color: "#38bdf8", crit: true });
       sfx.playShoot(880);
-      for (const en of [...spawner.enemies]) {
-        if (en.hp <= 0) continue;
-        const d = Math.hypot(en.x - player.x, en.y - player.y);
-        if (d <= 72 + en.radius) {
-          en.stunTime = Math.max(en.stunTime, 0.8);
-          en.critVulnTime = Math.max(en.critVulnTime, 3.0);
-          if (dealPassiveDamage) {
-            dealPassiveDamage(en, Math.max(5, Math.round(player.atk * 0.8)), false, "zap-hit", "volt", 0, 0, 0.85);
+      const staticDmg = dealPassiveDamage ? Math.max(5, Math.round(player.atk * 0.8)) : 0;
+      const snap = this._acquireEnemySnap(spawner.enemies);
+      try {
+        for (let i = 0; i < snap.length; i++) {
+          const en = snap[i];
+          if (en.hp <= 0) continue;
+          const r = 72 + en.radius;
+          const dx = en.x - player.x;
+          const dy = en.y - player.y;
+          if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+          if (dx * dx + dy * dy <= r * r) {
+            en.stunTime = Math.max(en.stunTime, 0.8);
+            en.critVulnTime = Math.max(en.critVulnTime, 3.0);
+            if (dealPassiveDamage) {
+              dealPassiveDamage(en, staticDmg, false, "zap-hit", "volt", 0, 0, 0.85);
+            }
           }
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     }
   }
@@ -726,7 +1078,7 @@ export class ItemEffectSystem {
   /** Chiến Giáp Vệ Binh Bất Diệt: 1 lần/45s, chặn đòn tử vong giữ lại 1 HP và bất tử 2s. */
   onFatalDamage(ctx: CombatContext): boolean {
     const { player, inv, vfx } = ctx;
-    const passives = this.getEquippedPassiveIds(inv, player.classId);
+    const passives = this._syncEquipCache(inv, player.classId);
     if (!passives.has("undying_wall") || this.getCooldown("undying_wall") > 0) {
       return false;
     }
@@ -745,7 +1097,7 @@ export class ItemEffectSystem {
 
   onKill(ctx: CombatContext, _enemy: EnemyEntity) {
     const { player, inv, vfx } = ctx;
-    const passives = this.getEquippedPassiveIds(inv, player.classId);
+    const passives = this._syncEquipCache(inv, player.classId);
 
     // Giáp Huyết Thạch: Hạ quái nhận khiên 5% MaxHP (tối đa 3 lớp, 10s)
     if (passives.has("blood_shield")) {
@@ -774,7 +1126,7 @@ export class ItemEffectSystem {
   onDash(ctx: CombatContext, dealPassiveDamage?: PassiveDamageFn) {
     this.standStillTimer = 0;
     const { player, inv, spawner, vfx } = ctx;
-    const passives = this.getEquippedPassiveIds(inv, player.classId);
+    const passives = this._syncEquipCache(inv, player.classId);
 
     // Bộ Hành Phong Vũ (gale_stride): Lướt [Space] nhận +28% Tốc Chạy 2.4s, hồi +10 Thể lực (& nạp Quickstep cho Xạ Thủ, CD 2.5s)
     if (passives.has("gale_stride") && this.getCooldown("gale_stride") <= 0) {
@@ -793,13 +1145,25 @@ export class ItemEffectSystem {
       this.cooldowns.tectonic_pulse = 3.0;
       vfx.spawnPooled("ground-slam", { x: player.x, y: player.y, scale: 0.92 });
       vfx.spawnDamageText(player.x, player.y - 16, "⛰ ĐỊA CHẤN!", { color: "#fb923c" });
-      for (const en of [...spawner.enemies]) {
-        if (en.hp > 0 && Math.hypot(en.x - player.x, en.y - player.y) <= 54 + en.radius) {
-          en.stunTime = Math.max(en.stunTime, 0.85);
-          if (dealPassiveDamage) {
-            dealPassiveDamage(en, Math.max(4, Math.round(player.atk * 0.75)), false, "ground-slam", "quake", 0, 0, 0.95);
+      const pulseDmg = dealPassiveDamage ? Math.max(4, Math.round(player.atk * 0.75)) : 0;
+      const snap = this._acquireEnemySnap(spawner.enemies);
+      try {
+        for (let i = 0; i < snap.length; i++) {
+          const en = snap[i];
+          if (en.hp <= 0) continue;
+          const r = 54 + en.radius;
+          const dx = en.x - player.x;
+          const dy = en.y - player.y;
+          if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+          if (dx * dx + dy * dy <= r * r) {
+            en.stunTime = Math.max(en.stunTime, 0.85);
+            if (dealPassiveDamage) {
+              dealPassiveDamage(en, pulseDmg, false, "ground-slam", "quake", 0, 0, 0.95);
+            }
           }
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     }
   }

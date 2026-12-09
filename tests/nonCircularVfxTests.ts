@@ -158,5 +158,5 @@ export function runNonCircularVfxTests(): string {
     }
   }
 
-  return "PASS · Suite 58: v4.5.3 Non-Circular PixelFX VFX Overhaul (13 Modules · Zero Rings · All Alternate Modes · Dual-Buffer Determinism & Clean Loop/End)";
+  return "PASS · Suite 60: v4.5.5 Non-Circular PixelFX VFX Overhaul (13 Modules · Zero Rings · All Alternate Modes · Dual-Buffer Determinism & Clean Loop/End)";
 }

@@ -554,9 +554,10 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
         (saveObj as { world?: { bossesDefeated?: unknown } })?.world?.bossesDefeated;
       const bossKills = Array.isArray(bossesRaw) ? bossesRaw.length : 0;
       const score = level * 1000 + bossKills * 250 + Math.min(999, xp);
-      const prev = bestByUser.get(username.toLowerCase());
+      const lowerName = username.toLowerCase();
+      const prev = bestByUser.get(lowerName);
       if (!prev || score > prev.score) {
-        bestByUser.set(username.toLowerCase(), {
+        bestByUser.set(lowerName, {
           username,
           classId,
           level,
@@ -626,9 +627,10 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
 
   async signInWithUsernameOrEmail(identifier: string, password: string) {
     const clean = identifier.trim();
-    let resolvedEmail = clean.includes("@") ? clean : "";
+    const isEmail = clean.includes("@");
+    let resolvedEmail = isEmail ? clean : "";
     let profileUsername = clean;
-    if (!resolvedEmail) {
+    if (!isEmail) {
       const contact = await this.findUserIdByUsername(clean);
       if (!contact) return null;
       profileUsername = contact.username;
@@ -648,7 +650,9 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
       return null;
     }
     if (!data.session || !data.user) return null;
-    const resolvedName = (await this.getUsername(data.user.id)) ?? profileUsername;
+    const resolvedName = isEmail
+      ? ((await this.getUsername(data.user.id)) ?? profileUsername)
+      : profileUsername;
     return {
       session: {
         access_token: data.session.access_token,
@@ -697,10 +701,12 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
       throw new PlayerDataError("Không thể tải danh sách xã hội.", 503, { cause: error });
     }
     const rows = Array.isArray(data) ? data : [];
-    const targetIds = [...new Set(rows.flatMap((row) =>
-      typeof row.target_user_id === "string" ? [row.target_user_id] : []
-    ))];
-    if (targetIds.length === 0) return { friends: [], blocked: [] };
+    const targetIdSet = new Set<string>();
+    for (const row of rows) {
+      if (typeof row.target_user_id === "string") targetIdSet.add(row.target_user_id);
+    }
+    if (targetIdSet.size === 0) return { friends: [], blocked: [] };
+    const targetIds = Array.from(targetIdSet);
     const { data: profiles, error: profileError } = await this.client
       .from("profiles")
       .select("id, username")
@@ -941,80 +947,28 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
   }
 
   async cleanupExpiredIdempotencyKeys(): Promise<number> {
-    const { data: saveRemoved, error: saveError } = await this.client.rpc(
-      "cleanup_expired_save_idempotency_keys"
-    );
-    if (saveError || typeof saveRemoved !== "number") {
-      throw new PlayerDataError("Không thể dọn khóa idempotency hết hạn.", 503, {
-        cause: saveError ?? undefined,
-      });
+    const specs: Array<{ rpc: string; errorMessage: string }> = [
+      { rpc: "cleanup_expired_save_idempotency_keys", errorMessage: "Không thể dọn khóa idempotency hết hạn." },
+      { rpc: "cleanup_expired_loot_idempotency_keys", errorMessage: "Không thể dọn khóa idempotency loot hết hạn." },
+      { rpc: "cleanup_expired_trade_idempotency_keys", errorMessage: "Không thể dọn khóa idempotency giao dịch hết hạn." },
+      { rpc: "cleanup_expired_guild_idempotency_keys", errorMessage: "Không thể dọn khóa idempotency bang hội hết hạn." },
+      { rpc: "cleanup_expired_guild_vault_idempotency", errorMessage: "Không thể dọn khóa idempotency kho bang hết hạn." },
+      { rpc: "cleanup_expired_mailbox_idempotency_keys", errorMessage: "Không thể dọn khóa idempotency hòm thư hết hạn." },
+      { rpc: "cleanup_expired_attendance_idempotency_keys", errorMessage: "Không thể dọn khóa idempotency điểm danh hết hạn." },
+      { rpc: "cleanup_expired_event_idempotency_keys", errorMessage: "Không thể dọn khóa idempotency sự kiện hết hạn." },
+    ];
+    const results = await Promise.all(specs.map((spec) => this.client.rpc(spec.rpc)));
+    let total = 0;
+    for (let i = 0; i < specs.length; i++) {
+      const { data, error } = results[i]!;
+      if (error || typeof data !== "number") {
+        throw new PlayerDataError(specs[i]!.errorMessage, 503, {
+          cause: error ?? undefined,
+        });
+      }
+      total += data;
     }
-    const { data: lootRemoved, error: lootError } = await this.client.rpc(
-      "cleanup_expired_loot_idempotency_keys"
-    );
-    if (lootError || typeof lootRemoved !== "number") {
-      throw new PlayerDataError("Không thể dọn khóa idempotency loot hết hạn.", 503, {
-        cause: lootError ?? undefined,
-      });
-    }
-    const { data: tradeRemoved, error: tradeError } = await this.client.rpc(
-      "cleanup_expired_trade_idempotency_keys"
-    );
-    if (tradeError || typeof tradeRemoved !== "number") {
-      throw new PlayerDataError("Không thể dọn khóa idempotency giao dịch hết hạn.", 503, {
-        cause: tradeError ?? undefined,
-      });
-    }
-    const { data: guildRemoved, error: guildError } = await this.client.rpc(
-      "cleanup_expired_guild_idempotency_keys"
-    );
-    if (guildError || typeof guildRemoved !== "number") {
-      throw new PlayerDataError("Không thể dọn khóa idempotency bang hội hết hạn.", 503, {
-        cause: guildError ?? undefined,
-      });
-    }
-    const { data: vaultRemoved, error: vaultError } = await this.client.rpc(
-      "cleanup_expired_guild_vault_idempotency"
-    );
-    if (vaultError || typeof vaultRemoved !== "number") {
-      throw new PlayerDataError("Không thể dọn khóa idempotency kho bang hết hạn.", 503, {
-        cause: vaultError ?? undefined,
-      });
-    }
-    const { data: mailboxRemoved, error: mailboxError } = await this.client.rpc(
-      "cleanup_expired_mailbox_idempotency_keys"
-    );
-    if (mailboxError || typeof mailboxRemoved !== "number") {
-      throw new PlayerDataError("Không thể dọn khóa idempotency hòm thư hết hạn.", 503, {
-        cause: mailboxError ?? undefined,
-      });
-    }
-    const { data: attendanceRemoved, error: attendanceError } = await this.client.rpc(
-      "cleanup_expired_attendance_idempotency_keys"
-    );
-    if (attendanceError || typeof attendanceRemoved !== "number") {
-      throw new PlayerDataError("Không thể dọn khóa idempotency điểm danh hết hạn.", 503, {
-        cause: attendanceError ?? undefined,
-      });
-    }
-    const { data: eventRemoved, error: eventError } = await this.client.rpc(
-      "cleanup_expired_event_idempotency_keys"
-    );
-    if (eventError || typeof eventRemoved !== "number") {
-      throw new PlayerDataError("Không thể dọn khóa idempotency sự kiện hết hạn.", 503, {
-        cause: eventError ?? undefined,
-      });
-    }
-    return (
-      saveRemoved +
-      lootRemoved +
-      tradeRemoved +
-      guildRemoved +
-      vaultRemoved +
-      mailboxRemoved +
-      attendanceRemoved +
-      eventRemoved
-    );
+    return total;
   }
 
   // ==========================================================================
@@ -1133,10 +1087,27 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
   }
 
   async deleteReadClaimedMails(userId: string): Promise<number> {
-    const mails = await this.listMailbox(userId, MAIL_MAX_MESSAGES);
-    const deletableIds = mails
-      .filter((m) => m.isRead && (Boolean(m.claimedAt) || m.attachments.every((a) => a.claimed)))
-      .map((m) => m.id);
+    const { data, error: listErr } = await this.client
+      .from("mailbox_messages")
+      .select("id, claimed_at, attachments")
+      .eq("recipient_user_id", userId)
+      .eq("is_read", true)
+      .is("deleted_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(MAIL_MAX_MESSAGES);
+    if (listErr) {
+      throw new PlayerDataError("Không thể tải hộp thư người chơi.", 503, { cause: listErr });
+    }
+    const deletableIds: string[] = [];
+    for (const row of data ?? []) {
+      const attachments = Array.isArray(row.attachments)
+        ? (row.attachments as Array<{ claimed?: boolean }>)
+        : [];
+      if (Boolean(row.claimed_at) || attachments.every((a) => Boolean(a?.claimed))) {
+        deletableIds.push(String(row.id));
+      }
+    }
     if (deletableIds.length === 0) return 0;
     const { error } = await this.client
       .from("mailbox_messages")
@@ -1339,11 +1310,10 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     if (profilesRes.error) {
       throw new PlayerDataError("Không thể tải danh sách người chơi.", 503, { cause: profilesRes.error });
     }
-    const saveMap = new Map<string, { save: SaveDataV2 | null; version: number; updatedAt: string | null }>();
+    const rawSaveMap = new Map<string, { saveJson: unknown; version: number; updatedAt: string | null }>();
     for (const row of savesRes.data ?? []) {
-      const sanitized = isRecord(row.save_json) ? sanitizeSaveData(row.save_json) : null;
-      saveMap.set(String(row.user_id), {
-        save: sanitized,
+      rawSaveMap.set(String(row.user_id), {
+        saveJson: row.save_json,
         version: typeof row.version === "number" ? row.version : 0,
         updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
       });
@@ -1371,15 +1341,16 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
       const userId = String(p.id);
       const username = String(p.username);
       if (q && !username.toLowerCase().includes(q) && !userId.toLowerCase().includes(q)) continue;
-      const sv = saveMap.get(userId);
+      const rawSv = rawSaveMap.get(userId);
+      const sanitizedSave = rawSv && isRecord(rawSv.saveJson) ? sanitizeSaveData(rawSv.saveJson) : null;
       list.push({
         userId,
         username,
         createdAt: String(p.created_at ?? new Date().toISOString()),
         role: roleMap.get(userId) ?? "player",
-        save: sv?.save ?? null,
-        saveVersion: sv?.version ?? 0,
-        lastSavedAt: sv?.updatedAt ?? null,
+        save: sanitizedSave,
+        saveVersion: rawSv?.version ?? 0,
+        lastSavedAt: rawSv?.updatedAt ?? null,
         ban: banMap.get(userId) ?? null,
         mutedUntil: muteMap.get(userId) ?? 0,
       });
@@ -1409,14 +1380,36 @@ export class SupabasePlayerDataRepository implements SupabasePlayerData {
     patch: Partial<Pick<ItemCatalogOverride, "enabled" | "buyPrice" | "sellPrice" | "tradable" | "notes">>,
     updatedBy: string | null
   ): Promise<ItemCatalogOverride> {
-    const existing = (await this.listItemOverrides()).find((o) => o.itemId === itemId);
+    const { data: existingRow, error: existingErr } = await this.client
+      .from("item_catalog_overrides")
+      .select("enabled, buy_price, sell_price, tradable, notes")
+      .eq("item_id", itemId)
+      .maybeSingle();
+    if (existingErr) {
+      throw new PlayerDataError("Không thể tải cấu hình vật phẩm.", 503, { cause: existingErr });
+    }
     const next = {
       item_id: itemId,
-      enabled: patch.enabled ?? existing?.enabled ?? true,
-      buy_price: patch.buyPrice !== undefined ? patch.buyPrice : existing?.buyPrice ?? null,
-      sell_price: patch.sellPrice !== undefined ? patch.sellPrice : existing?.sellPrice ?? null,
-      tradable: patch.tradable ?? existing?.tradable ?? true,
-      notes: patch.notes !== undefined ? patch.notes : existing?.notes ?? "",
+      enabled: patch.enabled ?? (existingRow ? existingRow.enabled !== false : true),
+      buy_price:
+        patch.buyPrice !== undefined
+          ? patch.buyPrice
+          : typeof existingRow?.buy_price === "number"
+            ? existingRow.buy_price
+            : null,
+      sell_price:
+        patch.sellPrice !== undefined
+          ? patch.sellPrice
+          : typeof existingRow?.sell_price === "number"
+            ? existingRow.sell_price
+            : null,
+      tradable: patch.tradable ?? (existingRow ? existingRow.tradable !== false : true),
+      notes:
+        patch.notes !== undefined
+          ? patch.notes
+          : typeof existingRow?.notes === "string"
+            ? existingRow.notes
+            : "",
       updated_by: updatedBy,
       updated_at: new Date().toISOString(),
     };

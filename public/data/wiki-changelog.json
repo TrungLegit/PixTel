@@ -2,17 +2,17 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-09",
-  "latestVersion": "PIXTEL v4.5.3",
-  "totalEntries": 138,
+  "latestVersion": "PIXTEL v4.5.5",
+  "totalEntries": 141,
   "versions": [
     {
       "versionGroup": "v4.5",
-      "count": 5,
+      "count": 7,
       "latestDate": "2026-12-09"
     },
     {
       "versionGroup": "v4.4",
-      "count": 9,
+      "count": 10,
       "latestDate": "2026-12-07"
     },
     {
@@ -124,16 +124,16 @@
   "entries": [
     {
       "id": "2026-12-09-dai-tu-12-hieu-ung-pixelfx-phi-tron-zero-con",
-      "rawTimestamp": "2026-12-09 00:10",
+      "rawTimestamp": "2026-12-09 00:20",
       "date": "2026-12-09",
-      "time": "00:10",
+      "time": "00:20",
       "timezone": "UTC+7",
       "author": "chu0n6-iot",
-      "title": "Đại Tu 12+ Hiệu Ứng `pixelfx` Phi-Tròn (Zero Concentric Rings) & Bảng Preview Trực Quan (`PIXTEL v4.5.3`)",
-      "commitOrBranch": "`main` (trên nền `e62baa3` `v4.5.2`, push dưới tên `chu0n6-iot`)",
+      "title": "Đại Tu 12+ Hiệu Ứng `pixelfx` Phi-Tròn (Zero Concentric Rings) & Bảng Preview Trực Quan (`PIXTEL v4.5.5`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `c8472c6` `v4.5.4` + `850b69f` `v4.5.3` + `e62baa3` `v4.5.2`, push dưới tên `chu0n6-iot`)",
       "commitNotes": [],
-      "stage": "`PIXTEL v4.5.3` — Non-Circular PixelFX VFX Overhaul (12 Sculptural Pixel-Art Silhouettes, Zero `p.ring`/`p.glowRing`, Refreshed Batch 1 Contact Sheet & GIFs)",
-      "version": "PIXTEL v4.5.3",
+      "stage": "`PIXTEL v4.5.5` — Non-Circular PixelFX VFX Overhaul (12 Sculptural Pixel-Art Silhouettes, Zero `p.ring`/`p.glowRing`, Refreshed Batch 1 Contact Sheet & GIFs)",
+      "version": "PIXTEL v4.5.5",
       "versionGroup": "v4.5",
       "highlights": [
         "**1. Loại bỏ toàn bộ hình khối vòng tròn lặp lại trên 3 hiệu ứng Trang Bị Batch 1 (`src/vfx/pixelfx/fx/pixtel/b1_item_*.js`):**",
@@ -153,7 +153,7 @@
         "**3. Preview trực quan, kiểm duyệt hình ảnh & tự động hóa (`preview for devs/`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts`):**",
         "Bổ sung fallback font Linux (`DejaVuSans`/`LiberationSans`) vào `scripts/production/export_batch1_previews.py` và xuất mới toàn bộ `batch1_items_vfx_sheet.png` + 4 ảnh động GIF (`batch1_item_*_fx.gif`).",
         "Xuất và kiểm duyệt trực quan **Bảng 12 Hình Khối Phi-Tròn (`v453_non_circular_vfx_gallery.png`)** và **Contact Sheet 8 Hiệu Ứng Quái & Chiến Đấu (`v453_mob_combat_non_circular_vfx_sheet.png`)**, ghi báo cáo `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md` và cập nhật `preview for devs/README.md`.",
-        "Bổ sung **Suite 58** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ."
+        "Bổ sung **Suite 60** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ."
       ],
       "bullets": [
         {
@@ -225,7 +225,7 @@
           "depth": 1
         },
         {
-          "text": "Bổ sung **Suite 58** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ.",
+          "text": "Bổ sung **Suite 60** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ.",
           "depth": 1
         }
       ],
@@ -241,10 +241,352 @@
         "DEV_LOG.md",
         ".brain/"
       ],
-      "filesText": "`src/vfx/pixelfx/fx/pixtel/{b1_item_tempest_astrolabe,b1_item_chrono_disruptor,b1_item_crimson_ward,b1_mob_chrono_arbiter,b1_mob_amber_crucible,b1_mob_zephyr_moth,b1_mob_prism_arachnid,ember-nova,chroma-vortex,sonic-wave,prism-storm,leaf-storm}.js`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts` (**Suite 58**), `tests/featureTests.ts`, `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md`, `preview for devs/README.md`, `preview for devs/assets/{v453_non_circular_vfx_gallery.png,v453_mob_combat_non_circular_vfx_sheet.png,batch1_items_vfx_sheet.png,batch1_item_*_fx.gif}`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
-      "verified": "`node .agents/skills/pixelfx/scripts/check.mjs` (**12/12 PASS · 0 warning · `< 2ms/frame`**), kiểm duyệt trực quan 100% contact sheet phóng 2×, `npm run build:wiki`, `npm run typecheck`, `npm test` (**146/146 feature suites PASS**, gồm **Suite 58**), `npm run build`, `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "filesText": "`src/vfx/pixelfx/fx/pixtel/{b1_item_tempest_astrolabe,b1_item_chrono_disruptor,b1_item_crimson_ward,b1_mob_chrono_arbiter,b1_mob_amber_crucible,b1_mob_zephyr_moth,b1_mob_prism_arachnid,ember-nova,chroma-vortex,sonic-wave,prism-storm,leaf-storm}.js`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts` (**Suite 60**), `tests/featureTests.ts`, `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md`, `preview for devs/README.md`, `preview for devs/assets/{v453_non_circular_vfx_gallery.png,v453_mob_combat_non_circular_vfx_sheet.png,batch1_items_vfx_sheet.png,batch1_item_*_fx.gif}`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`node .agents/skills/pixelfx/scripts/check.mjs` (**13/13 PASS · 0 warning · `< 2ms/frame`**), kiểm duyệt trực quan 100% contact sheet phóng 2×, `npm run build:wiki`, `npm run typecheck`, `npm test` (**148/148 feature suites PASS**, gồm **Suite 58** Resources, **Suite 59** Perf Wave 2, và **Suite 60** Non-Circular PixelFX VFX), `npm run build` (`0` circular chunk warnings), `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
       "handoff": "Không có breaking change; giữ nguyên `meta.size`, `meta.origin`, `meta.options`, mọi `mode` phụ, và 41 `HeroAttackKind`. Các hiệu ứng có chủ đích hình tròn chức năng như `boss-telegraph` (vùng nguy hiểm đỏ), `color-wave` (sóng khôi phục màu bản đồ khi hạ Boss) và hào quang sàn chân (`rarity-aura`, `set-aura`, `cursed-aura`) được giữ nguyên để đảm bảo khả năng đọc chiến thuật.",
       "nextSteps": "Tiếp tục sáng tạo thêm các hiệu ứng phi-tròn đặc thù nguyên tố (ví dụ cột băng lục giác, sóng sấm chữ Z, vết cắt hư không) cho các trang bị Expansion/Batch 2 sắp tới."
+    },
+    {
+      "id": "2026-12-09-toi-uu-toan-dien-5-tang-performance-optimiza",
+      "rawTimestamp": "2026-12-09 06:47",
+      "date": "2026-12-09",
+      "time": "06:47",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Tối Ưu Toàn Diện 5 Tầng Performance Optimization Swarm Wave 2 (`PIXTEL v4.5.4`)",
+      "commitOrBranch": "`main` (tối ưu sạch trên nền `850b69f` `PIXTEL v4.5.3`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.5.4` — Performance Optimization Swarm Wave 2 (Zero Circular Chunks, `-91.8%` Main Entry, Pooled Combat/Render/VFX, WebAudio Cleanup, Zero-Reflow UI & O(1) Server/Net)",
+      "version": "PIXTEL v4.5.4",
+      "versionGroup": "v4.5",
+      "highlights": [
+        "**1. Bundle Chunking DAG, Entry Lazy-Loading & PWA Service Worker (`vite.config.ts`, `src/main.ts`, `public/sw.js`):**",
+        "Đưa `src/systems/mobTactics.ts` vào `game-world` và `src/ui/theme/palette.ts` + `src/vfx/uiRarityFx.ts` vào `game-graphics`, triệt tiêu hoàn toàn **`2 -> 0` cảnh báo circular chunk**.",
+        "Tách riêng `game-engine` (`src/game.ts`), `game-hud` (`HUD`, `MobileTouchUI`, `ChatPanel`, `ItemReviewTooltip`), `game-net`, `game-ui-kit` và `wiki-links`; chuyển `HomeScreenUI`, `ClassSelectUI`, `AuthModalUI`, `RenameModalUI` sang dynamic `import(...)` có race-guard giúp **`main` giảm từ `716.10 kB` (`198.17 kB` gzip) xuống `58.98 kB` (`18.49 kB` gzip, `-91.8%`)**, `game-data` đạt `481.62 kB`, và `admin-app`/`vendor-peerjs` không còn bị modulepreload trong `dist/index.html`.",
+        "Nâng cấp `public/sw.js` (`pixtel-pwa-v4.5-perf`): bypass `/api/*`, `/version.json`, `Range` requests; giữ Cache-First `/sfx/*` + `/assets/*`; bổ sung Stale-While-Revalidate cho `/ui/*`, `/assets/ui/*`, `/sfx/manifest.json` và giới hạn fallback offline HTML chỉ cho navigation requests.",
+        "**2. Combat Hotloop, Spatial & GC Elimination (`src/systems/combat.ts`, `src/systems/ItemEffectSystem.ts`, `src/systems/mobTactics.ts`):**",
+        "Thay toàn bộ `Math.hypot` (`139 -> 0`) bằng AABB quick-reject + squared-distance; bổ sung `_numSetPool`, `_enemySnapPool` tái nhập, mảng nháp `_nearestBuf`/`_bounceScratch`/`_chainScratch`/`_alongEnemiesScratch`/`_targetCandidatesScratch`/`_validCoopTargetsScratch`, swap-and-pop O(1) khi hạ quái / xóa đạn / hazard / shatter tick, và `_syncEquipCache` + single-pass `pickTacticalTarget` / `decayEnemyThreat`.",
+        "Benchmark 40 quái × 600 tick: thời gian combat giảm **`194.83 ms -> 162.57 ms` (`-16.6%`, peak `-24.5%`)**, heap delta giảm **`-33.0%`**, bảo toàn 100% cơ chế Overdrive `[Q]` & tài nguyên `v4.5.3`.",
+        "**3. Render Pipeline, VFX Batching & Incremental Color Restoration (`src/game.ts`, `src/vfx/vfxManager.ts`, `src/graphics/colorRestoration.ts`, `src/graphics/{npcModels,chestModels,envInteractableModels}.ts`):**",
+        "Thay closure cấp phát mỗi frame trong `game._render()` bằng `DrawQueueSlot` pool (`_drawSlotPool`/`_activeDrawSlots`), cache `ENEMY_LV_TAG_CACHE` + `NPCS_BY_MAP_CACHE`, gom lượt vẽ sáng `\"lighter\"` qua `vfx.lightCollector` + `flushBatchedLights`, và xóa `50 -> 0` `Math.hypot` trong `src/game.ts` (giữ nguyên CRLF `12,553` dòng); giảm `save/restore` trong `_render()` **`43,800 -> 12,600` (`-71.2%`)** và composite flips **`4,500 -> 2,700` (`-40.0%`)**, thời gian render 300 frame giảm **`351.06 ms -> 316.63 ms` (`-9.8%`)**.",
+        "Nâng cấp `VfxManager` với active-count swap-and-pop, `TEXT_STAMP_CACHE` và sửa lệch `savedAlpha` qua `ctx.save/restore` (`vfxSaveRestores` **`3,456 -> 0`**, `-100%`); nâng cấp `ColorRestorationSystem` quét vành đai `_revealRing()` + `wavePool`.",
+        "**4. UI Zero-Reflow & WebAudio Buffer/Node Cleanup (`src/audio/{bgmSequencer,chiptuneSynth}.ts`, `src/ui/{HUD,InventoryModal,ItemReviewTooltip,ChatPanel,ClassSelect}.ts`):**",
+        "Pre-bake `SHARED_WHITE_NOISE_LUT`, `SHARED_LFSR_NOISE_LUT`, `MIDI_HZ_LUT`, cache bộ lọc trống `S/H/C` theo `AudioContext`, thêm `visibilitychange`/`pagehide` pause/resume BGM và gắn `onended` ngắt kết nối toàn bộ node tạm thời (`disconnectCount` **`0 -> 14,640`**, `0` node rò rỉ).",
+        "Cache lớp nền tĩnh minimap (`minimapStaticCanvas`, giảm `fillRect` **`251,560 -> 162,000` `-35.6%`** và `save/restore` **`28,000 -> 8,000` `-71.4%`** trên 2,000 frame), tái sử dụng ô túi `bagCellPool` + event delegation, cache rect tooltip (`0` reflow khi rê chuột), giới hạn DOM chat `80` dòng và tự hủy rAF/ResizeObserver khi ẩn `InventoryModal`/`ItemReviewTooltip`/`ClassSelect`.",
+        "**5. Co-op Wire Compaction & O(1) Server Scalability (`src/net/{coopClient,gameGatewayClient}.ts`, `server/{coopServer,guildService,tradeService,playerDataRepository}.ts`):**",
+        "Bổ sung `compactPlayerSnapshot`, `isIdleDirtyCheckEligible` (khóa skip khi `downed`, giao chiến, kỹ năng, turret hoặc cast) và khử `player_state` nhàn rỗi trùng lặp trong heartbeat 2s (`1,000 -> 401` gói **`-59.9%`**, `538.0 KB -> 217.7 KB` **`-59.5%`**), reset cache ngay khi `revive_player` và dọn sạch timer/listener khi ngắt kết nối.",
+        "Bổ sung 6 chỉ mục Gateway O(1), chỉ mục phụ `MemoryGuildStore` & `MemoryTradeStore` (bảo toàn rollback giao dịch), truy vấn `.in(\"item_def_id\", [...])` cho `item_overrides`, dọn định kỳ map/session giới hạn kích thước, và chặn backpressure WS `> 128 KB` cho gói tần suất cao (`world_state`/`player_state`/`gateway_presence` upsert) trong khi bảo đảm 100% gói quan trọng (`chat_message`, `save_sync`, `trade_*`, `guild_event`)."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Bundle Chunking DAG, Entry Lazy-Loading & PWA Service Worker (`vite.config.ts`, `src/main.ts`, `public/sw.js`):**",
+          "depth": 0
+        },
+        {
+          "text": "Đưa `src/systems/mobTactics.ts` vào `game-world` và `src/ui/theme/palette.ts` + `src/vfx/uiRarityFx.ts` vào `game-graphics`, triệt tiêu hoàn toàn **`2 -> 0` cảnh báo circular chunk**.",
+          "depth": 1
+        },
+        {
+          "text": "Tách riêng `game-engine` (`src/game.ts`), `game-hud` (`HUD`, `MobileTouchUI`, `ChatPanel`, `ItemReviewTooltip`), `game-net`, `game-ui-kit` và `wiki-links`; chuyển `HomeScreenUI`, `ClassSelectUI`, `AuthModalUI`, `RenameModalUI` sang dynamic `import(...)` có race-guard giúp **`main` giảm từ `716.10 kB` (`198.17 kB` gzip) xuống `58.98 kB` (`18.49 kB` gzip, `-91.8%`)**, `game-data` đạt `481.62 kB`, và `admin-app`/`vendor-peerjs` không còn bị modulepreload trong `dist/index.html`.",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp `public/sw.js` (`pixtel-pwa-v4.5-perf`): bypass `/api/*`, `/version.json`, `Range` requests; giữ Cache-First `/sfx/*` + `/assets/*`; bổ sung Stale-While-Revalidate cho `/ui/*`, `/assets/ui/*`, `/sfx/manifest.json` và giới hạn fallback offline HTML chỉ cho navigation requests.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Combat Hotloop, Spatial & GC Elimination (`src/systems/combat.ts`, `src/systems/ItemEffectSystem.ts`, `src/systems/mobTactics.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thay toàn bộ `Math.hypot` (`139 -> 0`) bằng AABB quick-reject + squared-distance; bổ sung `_numSetPool`, `_enemySnapPool` tái nhập, mảng nháp `_nearestBuf`/`_bounceScratch`/`_chainScratch`/`_alongEnemiesScratch`/`_targetCandidatesScratch`/`_validCoopTargetsScratch`, swap-and-pop O(1) khi hạ quái / xóa đạn / hazard / shatter tick, và `_syncEquipCache` + single-pass `pickTacticalTarget` / `decayEnemyThreat`.",
+          "depth": 1
+        },
+        {
+          "text": "Benchmark 40 quái × 600 tick: thời gian combat giảm **`194.83 ms -> 162.57 ms` (`-16.6%`, peak `-24.5%`)**, heap delta giảm **`-33.0%`**, bảo toàn 100% cơ chế Overdrive `[Q]` & tài nguyên `v4.5.3`.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Render Pipeline, VFX Batching & Incremental Color Restoration (`src/game.ts`, `src/vfx/vfxManager.ts`, `src/graphics/colorRestoration.ts`, `src/graphics/{npcModels,chestModels,envInteractableModels}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thay closure cấp phát mỗi frame trong `game._render()` bằng `DrawQueueSlot` pool (`_drawSlotPool`/`_activeDrawSlots`), cache `ENEMY_LV_TAG_CACHE` + `NPCS_BY_MAP_CACHE`, gom lượt vẽ sáng `\"lighter\"` qua `vfx.lightCollector` + `flushBatchedLights`, và xóa `50 -> 0` `Math.hypot` trong `src/game.ts` (giữ nguyên CRLF `12,553` dòng); giảm `save/restore` trong `_render()` **`43,800 -> 12,600` (`-71.2%`)** và composite flips **`4,500 -> 2,700` (`-40.0%`)**, thời gian render 300 frame giảm **`351.06 ms -> 316.63 ms` (`-9.8%`)**.",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp `VfxManager` với active-count swap-and-pop, `TEXT_STAMP_CACHE` và sửa lệch `savedAlpha` qua `ctx.save/restore` (`vfxSaveRestores` **`3,456 -> 0`**, `-100%`); nâng cấp `ColorRestorationSystem` quét vành đai `_revealRing()` + `wavePool`.",
+          "depth": 1
+        },
+        {
+          "text": "**4. UI Zero-Reflow & WebAudio Buffer/Node Cleanup (`src/audio/{bgmSequencer,chiptuneSynth}.ts`, `src/ui/{HUD,InventoryModal,ItemReviewTooltip,ChatPanel,ClassSelect}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Pre-bake `SHARED_WHITE_NOISE_LUT`, `SHARED_LFSR_NOISE_LUT`, `MIDI_HZ_LUT`, cache bộ lọc trống `S/H/C` theo `AudioContext`, thêm `visibilitychange`/`pagehide` pause/resume BGM và gắn `onended` ngắt kết nối toàn bộ node tạm thời (`disconnectCount` **`0 -> 14,640`**, `0` node rò rỉ).",
+          "depth": 1
+        },
+        {
+          "text": "Cache lớp nền tĩnh minimap (`minimapStaticCanvas`, giảm `fillRect` **`251,560 -> 162,000` `-35.6%`** và `save/restore` **`28,000 -> 8,000` `-71.4%`** trên 2,000 frame), tái sử dụng ô túi `bagCellPool` + event delegation, cache rect tooltip (`0` reflow khi rê chuột), giới hạn DOM chat `80` dòng và tự hủy rAF/ResizeObserver khi ẩn `InventoryModal`/`ItemReviewTooltip`/`ClassSelect`.",
+          "depth": 1
+        },
+        {
+          "text": "**5. Co-op Wire Compaction & O(1) Server Scalability (`src/net/{coopClient,gameGatewayClient}.ts`, `server/{coopServer,guildService,tradeService,playerDataRepository}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung `compactPlayerSnapshot`, `isIdleDirtyCheckEligible` (khóa skip khi `downed`, giao chiến, kỹ năng, turret hoặc cast) và khử `player_state` nhàn rỗi trùng lặp trong heartbeat 2s (`1,000 -> 401` gói **`-59.9%`**, `538.0 KB -> 217.7 KB` **`-59.5%`**), reset cache ngay khi `revive_player` và dọn sạch timer/listener khi ngắt kết nối.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung 6 chỉ mục Gateway O(1), chỉ mục phụ `MemoryGuildStore` & `MemoryTradeStore` (bảo toàn rollback giao dịch), truy vấn `.in(\"item_def_id\", [...])` cho `item_overrides`, dọn định kỳ map/session giới hạn kích thước, và chặn backpressure WS `> 128 KB` cho gói tần suất cao (`world_state`/`player_state`/`gateway_presence` upsert) trong khi bảo đảm 100% gói quan trọng (`chat_message`, `save_sync`, `trade_*`, `guild_event`).",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "vite.config.ts",
+        "src/main.ts",
+        "public/sw.js",
+        "src/systems/{combat,ItemEffectSystem,mobTactics}.ts",
+        "src/game.ts",
+        "src/vfx/vfxManager.ts",
+        "src/graphics/{colorRestoration,npcModels,chestModels,envInteractableModels}.ts",
+        "src/audio/{bgmSequencer,chiptuneSynth}.ts",
+        "src/ui/{HUD,InventoryModal,ItemReviewTooltip,ChatPanel,ClassSelect}.ts",
+        "src/net/{coopClient,gameGatewayClient}.ts",
+        "server/{coopServer,guildService,tradeService,playerDataRepository}.ts",
+        "tests/perfWave2Tests.ts",
+        "tests/featureTests.ts",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`vite.config.ts`, `src/main.ts`, `public/sw.js`, `src/systems/{combat,ItemEffectSystem,mobTactics}.ts`, `src/game.ts`, `src/vfx/vfxManager.ts`, `src/graphics/{colorRestoration,npcModels,chestModels,envInteractableModels}.ts`, `src/audio/{bgmSequencer,chiptuneSynth}.ts`, `src/ui/{HUD,InventoryModal,ItemReviewTooltip,ChatPanel,ClassSelect}.ts`, `src/net/{coopClient,gameGatewayClient}.ts`, `server/{coopServer,guildService,tradeService,playerDataRepository}.ts`, `tests/perfWave2Tests.ts` (**Suite 59**), `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**147/147 suites PASS** gồm **Suite 59** mới), `npm run build` (`0` circular chunk warnings, `main` `58.98 kB`), `npm run build:server` (`1.4mb`), `node scripts/check-secrets.mjs --strict`, `git -c core.whitespace=cr-at-eol diff --check` và benchmark đối chứng BEFORE (`850b69f`) vs AFTER.",
+      "handoff": "Không có breaking change; giữ nguyên `100%` cơ chế tài nguyên & Overdrive `v4.5.3`, hoạt ảnh 7 trạng thái `v4.5.2`, 4-role Mob/Raid Boss `v4.5.1` và quy tắc tương thích dữ liệu Save V2/V3.",
+      "nextSteps": "Đẩy commit `v4.5.4` lên remote khi sẵn sàng deploy Cloudflare Pages / Render server và tiếp tục theo dõi telemetry khung hình thực tế trên thiết bị di động tầm trung."
+    },
+    {
+      "id": "2026-12-07-he-thong-thanh-tai-nguyen-rieng-5-class-co-c",
+      "rawTimestamp": "2026-12-07 23:55",
+      "date": "2026-12-07",
+      "time": "23:55",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Hệ Thống Thanh Tài Nguyên Riêng 5 Class & Cơ Chế Tích Nộ `[Q]` Độc Lập (`PIXTEL v4.5.3`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `3a51cc3` `v4.5.2` + Promo Media Suite + Perf Swarm)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.5.3` — 5-Class Resource System (`TL / ML / NN / ĐN / TT`), Dynamic Zero-Mutation HUD/Mobile Bars & Per-Class Overdrive `[Q]` Generation",
+      "version": "PIXTEL v4.5.3",
+      "versionGroup": "v4.5",
+      "highlights": [
+        "**1. Hệ thống 5 Thanh Tài Nguyên Riêng Biệt & Chi Phí Kỹ Năng Không Kiệt Sức (`src/data/classes.ts`, `src/systems/inventorySystem.ts`, `src/game.ts`, `src/systems/combat.ts`):**",
+        "Bổ sung `ClassResourceProfile`, `getClassResource()` và `computeEffectiveResourceCost()` cho cả 5 Class:",
+        "**Prism Knight — Thể Lực (`TL`, `#f5b942`):** Max `120`, hồi `18/s` (trễ `0.9s`), Dash `20`, Chạy `12/s`, Tụ lực `22`, `[E]` `18`, `[E2]` `10`; đủ 5 tầng Quang Năng hoàn `+15 TL`.",
+        "**Chroma Mage — Ma Lực (`ML`, `#3b9eff`):** Max `140`, hồi `14/s` (trễ `1.0s`), Dash `22`, Chạy `14/s`, Tụ lực `24`, `[E]` `30`; kích nổ Cộng Hưởng Sắc Độ hoàn `+12 ML`.",
+        "**Bit Rogue — Nội Năng (`NN`, `#d56bff`):** Max `100`, hồi `28/s` (trễ `0.5s`), Dash `15`, Chạy `10/s`, Tụ lực `20`, `[E]` `25`, `[E2]` miễn phí `0`; kích nổ Dấu Ấn Hư Không hoàn `+15 NN`.",
+        "**Pixel Tinker — Điện Năng (`ĐN`, `#3ef0ff`):** Max `120`, hồi `16/s` (trễ `0.85s`), Dash `20`, Chạy `12/s`, Tụ lực `25`, `[E]` `32`; đứng trong tầm Pháo Tháp (`<= 128px`) tăng `+40%` tốc hồi ĐN (`22.4/s`).",
+        "**Chroma Ranger — Tập Trung (`TT`, `#38e89e`):** Max `110`, hồi `20/s` (trễ `0.7s`), Dash `16`, Chạy `11/s`, Tụ lực `22`, `[E]` `20`; nổ 3 tầng Điểm Yếu Sắc Độ hoàn `+12 TT`.",
+        "Áp dụng chiết khấu `staminaCostPct` từ trang bị, bổ sung phản hồi chữ nổi khi thiếu tài nguyên (`_notifyInsufficientResource` có chống spam `650ms`), giữ nguyên `exhausted = false` (tuyệt đối không đi chậm kiểu rùa bò), và cập nhật thuốc Tốc Hành hồi `+100%` đúng tên tài nguyên của Class.",
+        "**2. Tích Nộ `[Q]` Theo Từng Class & Vá Triệt Để Double-Grant Trên 41 Chiêu `[E]` (`src/systems/combat.ts`, `src/world/entities.ts`):**",
+        "Tách rõ 3 nguồn tích Nộ cho từng Class: Đánh thường LMB (`4 / 3 / 3 / 3 / 3.5`), Dùng chiêu `[E]` (`10 / 12 / 8 / 10 / 10`), và nguồn đặc trưng Class (**Knight** Đỡ đòn / Hấp thụ khiên / Chặn đạn Tường Khiên `+5`, ICD hấp thụ khiên `0.4s`; **Mage** Phản ứng `+8`; **Rogue** Nổ 3 Dấu Ấn `+10`; **Tinker** Trụ bắn `+2` ICD `0.5s`; **Ranger** Nổ 3 tầng Điểm Yếu `+8`).",
+        "Bổ sung bộ đếm re-entrant `_skillOverdriveSuppress`, gắn `hitStyle: \"skill\"` trong `firePrismBeam()` và tự gắn `hitStyle: \"skill\"` cho đạn sinh từ `[E]`/`[E2]` để toàn bộ 41 kỹ năng vũ khí không bao giờ cộng trùng Nộ LMB.",
+        "**3. Tự Động Đổi Giao Diện Thanh Tài Nguyên HUD PC/Mobile Zero-Mutation, Chọn Nhân Vật, Sổ Tay & Wiki (`src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`):**",
+        "Thanh `#hud-st-fill` tự đổi gradient/màu/nhãn (`TL 120/120`, `ML 140/140`, `NN 100/100`, `ĐN 120/120`, `TT 110/110`), mở hiển thị gọn `12px` trên Mobile, thêm viền cảnh báo thiếu tài nguyên (`.is-low-res`) và hào quang xanh cyan (`.is-boosted-regen`) khi Kỹ Sư đứng cạnh trụ, bảo toàn toàn bộ signature guards & cached DOM lookup của nhánh Perf Swarm (`v4.5.2`).",
+        "Hiển thị chi phí lên nút `[E]`/`[E2]`/`[SPACE]` PC, làm mờ báo thiếu tài nguyên trên nút cảm ứng Mobile, và đồng bộ toàn bộ thông số tài nguyên + nguồn tích Nộ `[Q]` lên Tooltip HUD, màn Chọn Nhân Vật / Tạo Nhân Vật, Sổ Tay Tân Thủ và `/wiki`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Hệ thống 5 Thanh Tài Nguyên Riêng Biệt & Chi Phí Kỹ Năng Không Kiệt Sức (`src/data/classes.ts`, `src/systems/inventorySystem.ts`, `src/game.ts`, `src/systems/combat.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung `ClassResourceProfile`, `getClassResource()` và `computeEffectiveResourceCost()` cho cả 5 Class:",
+          "depth": 1
+        },
+        {
+          "text": "**Prism Knight — Thể Lực (`TL`, `#f5b942`):** Max `120`, hồi `18/s` (trễ `0.9s`), Dash `20`, Chạy `12/s`, Tụ lực `22`, `[E]` `18`, `[E2]` `10`; đủ 5 tầng Quang Năng hoàn `+15 TL`.",
+          "depth": 2
+        },
+        {
+          "text": "**Chroma Mage — Ma Lực (`ML`, `#3b9eff`):** Max `140`, hồi `14/s` (trễ `1.0s`), Dash `22`, Chạy `14/s`, Tụ lực `24`, `[E]` `30`; kích nổ Cộng Hưởng Sắc Độ hoàn `+12 ML`.",
+          "depth": 2
+        },
+        {
+          "text": "**Bit Rogue — Nội Năng (`NN`, `#d56bff`):** Max `100`, hồi `28/s` (trễ `0.5s`), Dash `15`, Chạy `10/s`, Tụ lực `20`, `[E]` `25`, `[E2]` miễn phí `0`; kích nổ Dấu Ấn Hư Không hoàn `+15 NN`.",
+          "depth": 2
+        },
+        {
+          "text": "**Pixel Tinker — Điện Năng (`ĐN`, `#3ef0ff`):** Max `120`, hồi `16/s` (trễ `0.85s`), Dash `20`, Chạy `12/s`, Tụ lực `25`, `[E]` `32`; đứng trong tầm Pháo Tháp (`<= 128px`) tăng `+40%` tốc hồi ĐN (`22.4/s`).",
+          "depth": 2
+        },
+        {
+          "text": "**Chroma Ranger — Tập Trung (`TT`, `#38e89e`):** Max `110`, hồi `20/s` (trễ `0.7s`), Dash `16`, Chạy `11/s`, Tụ lực `22`, `[E]` `20`; nổ 3 tầng Điểm Yếu Sắc Độ hoàn `+12 TT`.",
+          "depth": 2
+        },
+        {
+          "text": "Áp dụng chiết khấu `staminaCostPct` từ trang bị, bổ sung phản hồi chữ nổi khi thiếu tài nguyên (`_notifyInsufficientResource` có chống spam `650ms`), giữ nguyên `exhausted = false` (tuyệt đối không đi chậm kiểu rùa bò), và cập nhật thuốc Tốc Hành hồi `+100%` đúng tên tài nguyên của Class.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Tích Nộ `[Q]` Theo Từng Class & Vá Triệt Để Double-Grant Trên 41 Chiêu `[E]` (`src/systems/combat.ts`, `src/world/entities.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tách rõ 3 nguồn tích Nộ cho từng Class: Đánh thường LMB (`4 / 3 / 3 / 3 / 3.5`), Dùng chiêu `[E]` (`10 / 12 / 8 / 10 / 10`), và nguồn đặc trưng Class (**Knight** Đỡ đòn / Hấp thụ khiên / Chặn đạn Tường Khiên `+5`, ICD hấp thụ khiên `0.4s`; **Mage** Phản ứng `+8`; **Rogue** Nổ 3 Dấu Ấn `+10`; **Tinker** Trụ bắn `+2` ICD `0.5s`; **Ranger** Nổ 3 tầng Điểm Yếu `+8`).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung bộ đếm re-entrant `_skillOverdriveSuppress`, gắn `hitStyle: \"skill\"` trong `firePrismBeam()` và tự gắn `hitStyle: \"skill\"` cho đạn sinh từ `[E]`/`[E2]` để toàn bộ 41 kỹ năng vũ khí không bao giờ cộng trùng Nộ LMB.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Tự Động Đổi Giao Diện Thanh Tài Nguyên HUD PC/Mobile Zero-Mutation, Chọn Nhân Vật, Sổ Tay & Wiki (`src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thanh `#hud-st-fill` tự đổi gradient/màu/nhãn (`TL 120/120`, `ML 140/140`, `NN 100/100`, `ĐN 120/120`, `TT 110/110`), mở hiển thị gọn `12px` trên Mobile, thêm viền cảnh báo thiếu tài nguyên (`.is-low-res`) và hào quang xanh cyan (`.is-boosted-regen`) khi Kỹ Sư đứng cạnh trụ, bảo toàn toàn bộ signature guards & cached DOM lookup của nhánh Perf Swarm (`v4.5.2`).",
+          "depth": 1
+        },
+        {
+          "text": "Hiển thị chi phí lên nút `[E]`/`[E2]`/`[SPACE]` PC, làm mờ báo thiếu tài nguyên trên nút cảm ứng Mobile, và đồng bộ toàn bộ thông số tài nguyên + nguồn tích Nộ `[Q]` lên Tooltip HUD, màn Chọn Nhân Vật / Tạo Nhân Vật, Sổ Tay Tân Thủ và `/wiki`.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/classes.ts",
+        "src/world/entities.ts",
+        "src/systems/inventorySystem.ts",
+        "src/systems/combat.ts",
+        "src/game.ts",
+        "src/ui/HUD.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/ui/hudPreGameRedesign.css",
+        "src/ui/ClassSelect.ts",
+        "src/ui/TutorialModal.ts",
+        "scripts/buildWikiData.ts",
+        "src/wiki/renderCatalogPages.ts",
+        "public/data/wiki-catalog.json",
+        "public/data/wiki-changelog.json",
+        "tests/classResourceOverdriveTests.ts",
+        "tests/classReworkTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/data/classes.ts`, `src/world/entities.ts`, `src/systems/inventorySystem.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/HUD.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/ui/ClassSelect.ts`, `src/ui/TutorialModal.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `tests/classResourceOverdriveTests.ts` (**Suite 58**), `tests/classReworkTests.ts`, `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck`, `npm test` (**146/146 suites PASS**, bao gồm **Suite 56** Mob Roles/Raid Bosses, **Suite 57** 7-State Hero Animation và **Suite 58** mới kiểm định đủ 5 thanh tài nguyên, hồi trễ/chạy nhanh, hoàn trả nội tại và tích Nộ `[Q]` riêng từng Class), `npm run build`, `npm run build:server`, `node scripts/check-secrets.mjs --strict` và `git -c core.whitespace=cr-at-eol diff --check`.",
+      "handoff": "Không có breaking change với dữ liệu Save V2/V3 cũ (vẫn lưu trường `stamina`/`maxStamina`, tự quy đổi theo `cdef.resource.max` khi `recalculatePlayerStats()`), tương thích trọn vẹn với 7-State Hero Animation (`v4.5.2`) và 4-Role Mobs/Raid Bosses (`v4.5.1`).",
+      "nextSteps": "Chơi thử nghiệm thực chiến các Class trên PC & Mobile (đặc biệt cảm giác nhịp hồi Nội Năng cực nhanh `28/s` của Bit Rogue và vùng hồi `+40%` Điện Năng gần Pháo Tháp của Pixel Tinker)."
+    },
+    {
+      "id": "2026-12-07-quay-video-promo-thuc-chien-16-9-9-16-nang-c",
+      "rawTimestamp": "2026-12-07 23:30",
+      "date": "2026-12-07",
+      "time": "23:30",
+      "timezone": "UTC+7",
+      "author": "Swarm Team (Antigravity)",
+      "title": "Quay Video Promo Thực Chiến `16:9`/`9:16`, Nâng Cấp Visuals Co-op Puzzles, Đại Tu `README.md` & Bộ Truyền Thông `PIXTEL v4.4.4+` (Hợp Nhất `v4.5.2`)",
+      "commitOrBranch": "`main` (hợp nhất sạch `24058bb` lên nền `e62baa3` `PIXTEL v4.5.2`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.4.4+` Media/Docs/Marketing Launch Kit hợp nhất trên `PIXTEL v4.5.2`",
+      "version": "PIXTEL v4.4.4+",
+      "versionGroup": "v4.4",
+      "highlights": [
+        "**1. Nâng cấp hiển thị 6 cơ chế Co-op & bổ sung chế độ quay `?cinema=1` + OG metadata (`src/game.ts`, `src/main.ts`, `style.css`, `index.html`, `wiki/index.html`, `public/og-banner.png`):**",
+        "Nâng cấp `_drawCoopWorldOverlays()` trong `src/game.ts`: `elemental_pads` (vòng aura đồng tâm, tia dẫn năng lượng kèm hạt sáng chuyển động, ấn vàng `#ffe066` ở tâm khi đủ ô), `logic_circuit` (dây mạch lam/vàng có hạt xung chạy), `pattern_puzzle` (lưới `3×3` kèm góc vàng phát sáng), `obby_gauntlet` (laser 3 lớp đỏ/trắng + tia lửa chuyển sang vạch đứt xanh lá an toàn khi `bar.suppressed`), `hold_base` (hào quang bảo hộ + lõi tinh thể + thanh máu), `capture_flag` (cờ pixel phấp phới + vòng đoạt cờ), và dải pixel Banner tiêu đề nổi (`🔮 Ô NGUYÊN TỐ · X/Y`, `⚡ MẠCH CỔ NGỮ · X/Y`, `🏃 OBBY LASER · CHẠM ĐÍCH!`) tự kẹp biên cho cả khung `16:9`, `9:16` và `[V]` Compact HUD.",
+        "Bổ sung tham số tùy chọn `?cinema=1` / `?cinema=true` trong `src/main.ts` & `src/game.ts` (`body.cinema-mode` ẩn `#hud-tutorial-banner`, `#hud-session-badge`, `#hud-perf-overlay`; tắt hướng dẫn tân thủ khi quay; expose `window.__pixtelUi = { hud, chatPanel, coopModal, heroProfileModal, guildModal }` kèm pre-warm chunk async — mặc định không `?cinema=1` giữ nguyên 100%).",
+        "Cập nhật mô tả `v4.4.4` (`5` Hệ phái, `220+` trang bị, `10` Bản đồ · `8` Boss, `6` Cơ chế Co-op, Bang Hội, Escrow) và gắn `og:image` / `twitter:card=summary_large_image` trỏ tới `https://pixtel.pages.dev/og-banner.png` (`1200×630`) trên `index.html` & `wiki/index.html`.",
+        "**2. Pipeline quay Co-op 4 người + Mobile Twin-Stick thật & tổng hợp âm thanh chiptune (`scripts/media/`):**",
+        "`scripts/media/synth_pixtel_audio.py`: Tổng hợp trực tiếp giai điệu 16-bit từ `BGM_TRACKS` (`meadow`, `boss`, `quartz`, `town`) kết hợp hòa âm CC0 `public/sfx/*.ogg` (`waypoint_chime`, `boss_roar_warden`, `coop_ping`, `chest_open`, `forge_anvil`).",
+        "`scripts/media/compose_cards.py`: Kết xuất thẻ Key Art `PIXTEL 16-BIT`, lower-third 16:9, end card và khung Carved-Bronze 9:16 dùng Chromium + bộ font `@fontsource` cục bộ (100% screenshot thật, **zero AI art/video**).",
+        "`scripts/media/record_promo_suite.py`: Khởi chạy `dist-server/coopServer.mjs` (`:8787`) + Vite (`:5173`), kết nối 4 người chơi thật (`MinhPrism` Lv.16, `LinhChroma` Lv.15, `KhoaRanger` Lv.15, `AnRogue` Lv.15) vào Bang `[PRISM] Aethel Vanguard` + phòng Co-op WS cùng người chơi thứ 5 `KhoaMobile` (`844×390` Mobile Twin-Stick), ghi hình qua CDP `Page.startScreencast` (`?cinema=1`, hỗ trợ `--repack-only`).",
+        "**Xuất đủ bộ media đạt chuẩn kiểm định:** **4 MP4** (`docs/media/gameplay-demo.mp4` `1280×720` `51.77s` `9.58 MB`, `marketing/videos/pixtel-trailer-youtube-16x9.mp4` `1280×720` `51.77s` `11.24 MB`, `marketing/videos/pixtel-short-coop-puzzles-9x16.mp4` `720×1280` `13.93s` `1.29 MB`, `marketing/videos/pixtel-short-community-vibe-9x16.mp4` `720×1280` `14.33s` `2.26 MB`), **4 GIF `640×360`** (`gameplay-demo.gif` `3.82 MB`, `coop-combat-boss.gif` `2.69 MB`, `coop-puzzles.gif` `1.15 MB`, `community-hub.gif` `2.68 MB`), **14 ảnh chụp `v4.4.4`** (`docs/media/*.png`), và **4 Key Art** (`public/og-banner.png`, `marketing/assets/{og-banner-1200x630,youtube-thumbnail-1280x720,itch-cover-630x500,social-square-1080x1080}.png`).",
+        "**3. Đại tu `README.md`, bộ chiến dịch `marketing/` (6 tài liệu) & báo cáo `preview for devs/`:**",
+        "Đại tu [`README.md`](README.md) từ bản cũ lên `PIXTEL v4.4.4` (Hero badges, Demo GIF/MP4, 3 Trụ cột Gameplay, 14 screenshot mới, 5 Class gồm *Chroma Ranger* + 8 nhánh Cung/Nỏ, 10 Maps · 8 Boss · 8 Cổng Niêm Phong · 10 NPC Vùng, 4 Ô Trang Bị + 220 items + Kinh tế Vàng `v4.4.4`, điều khiển PC/Mobile mới không vòng thể lực, bảng kênh `marketing/` và cây thư mục).",
+        "Xây dựng 6 tài liệu truyền thông chuẩn xác chống cliché (nhấn mạnh **0 MB install · 100% Real Gameplay · Zero AI Art/Video**): `marketing/CAMPAIGN_PLAYBOOK.md` (đã hiệu chỉnh caption tile thứ 4 của `social-square-1080x1080.png` thành `Danh Thiếp [C] & 20 Ấn Ký`), `marketing/PRESS_KIT.md`, và `marketing/platforms/{reddit-and-hn,tiktok-reels-shorts,facebook-zalo-discord-vn,itch-youtube-x-producthunt}.md` khớp chính xác mọi timestamp (`00:00`..`00:48`) & dung lượng file.",
+        "Xuất bản [`preview for devs/2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md`](preview%20for%20devs/2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md) kèm 19 asset `preview for devs/assets/v444-promo-*` và cập nhật bảng mục lục mới nhất lên đầu [`preview for devs/README.md`](preview%20for%20devs/README.md).",
+        "Khắc phục RNG flake trên test có sẵn `tests/classReworkTests.ts` (`Tiễn Xuyên Phá` 0.3s vs 1.0s) bằng stub `Math.random = () => 0.99` trong `try/finally` (không chạm logic chiến đấu `combat.ts`)."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Nâng cấp hiển thị 6 cơ chế Co-op & bổ sung chế độ quay `?cinema=1` + OG metadata (`src/game.ts`, `src/main.ts`, `style.css`, `index.html`, `wiki/index.html`, `public/og-banner.png`):**",
+          "depth": 0
+        },
+        {
+          "text": "Nâng cấp `_drawCoopWorldOverlays()` trong `src/game.ts`: `elemental_pads` (vòng aura đồng tâm, tia dẫn năng lượng kèm hạt sáng chuyển động, ấn vàng `#ffe066` ở tâm khi đủ ô), `logic_circuit` (dây mạch lam/vàng có hạt xung chạy), `pattern_puzzle` (lưới `3×3` kèm góc vàng phát sáng), `obby_gauntlet` (laser 3 lớp đỏ/trắng + tia lửa chuyển sang vạch đứt xanh lá an toàn khi `bar.suppressed`), `hold_base` (hào quang bảo hộ + lõi tinh thể + thanh máu), `capture_flag` (cờ pixel phấp phới + vòng đoạt cờ), và dải pixel Banner tiêu đề nổi (`🔮 Ô NGUYÊN TỐ · X/Y`, `⚡ MẠCH CỔ NGỮ · X/Y`, `🏃 OBBY LASER · CHẠM ĐÍCH!`) tự kẹp biên cho cả khung `16:9`, `9:16` và `[V]` Compact HUD.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung tham số tùy chọn `?cinema=1` / `?cinema=true` trong `src/main.ts` & `src/game.ts` (`body.cinema-mode` ẩn `#hud-tutorial-banner`, `#hud-session-badge`, `#hud-perf-overlay`; tắt hướng dẫn tân thủ khi quay; expose `window.__pixtelUi = { hud, chatPanel, coopModal, heroProfileModal, guildModal }` kèm pre-warm chunk async — mặc định không `?cinema=1` giữ nguyên 100%).",
+          "depth": 1
+        },
+        {
+          "text": "Cập nhật mô tả `v4.4.4` (`5` Hệ phái, `220+` trang bị, `10` Bản đồ · `8` Boss, `6` Cơ chế Co-op, Bang Hội, Escrow) và gắn `og:image` / `twitter:card=summary_large_image` trỏ tới `https://pixtel.pages.dev/og-banner.png` (`1200×630`) trên `index.html` & `wiki/index.html`.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Pipeline quay Co-op 4 người + Mobile Twin-Stick thật & tổng hợp âm thanh chiptune (`scripts/media/`):**",
+          "depth": 0
+        },
+        {
+          "text": "`scripts/media/synth_pixtel_audio.py`: Tổng hợp trực tiếp giai điệu 16-bit từ `BGM_TRACKS` (`meadow`, `boss`, `quartz`, `town`) kết hợp hòa âm CC0 `public/sfx/*.ogg` (`waypoint_chime`, `boss_roar_warden`, `coop_ping`, `chest_open`, `forge_anvil`).",
+          "depth": 1
+        },
+        {
+          "text": "`scripts/media/compose_cards.py`: Kết xuất thẻ Key Art `PIXTEL 16-BIT`, lower-third 16:9, end card và khung Carved-Bronze 9:16 dùng Chromium + bộ font `@fontsource` cục bộ (100% screenshot thật, **zero AI art/video**).",
+          "depth": 1
+        },
+        {
+          "text": "`scripts/media/record_promo_suite.py`: Khởi chạy `dist-server/coopServer.mjs` (`:8787`) + Vite (`:5173`), kết nối 4 người chơi thật (`MinhPrism` Lv.16, `LinhChroma` Lv.15, `KhoaRanger` Lv.15, `AnRogue` Lv.15) vào Bang `[PRISM] Aethel Vanguard` + phòng Co-op WS cùng người chơi thứ 5 `KhoaMobile` (`844×390` Mobile Twin-Stick), ghi hình qua CDP `Page.startScreencast` (`?cinema=1`, hỗ trợ `--repack-only`).",
+          "depth": 1
+        },
+        {
+          "text": "**Xuất đủ bộ media đạt chuẩn kiểm định:** **4 MP4** (`docs/media/gameplay-demo.mp4` `1280×720` `51.77s` `9.58 MB`, `marketing/videos/pixtel-trailer-youtube-16x9.mp4` `1280×720` `51.77s` `11.24 MB`, `marketing/videos/pixtel-short-coop-puzzles-9x16.mp4` `720×1280` `13.93s` `1.29 MB`, `marketing/videos/pixtel-short-community-vibe-9x16.mp4` `720×1280` `14.33s` `2.26 MB`), **4 GIF `640×360`** (`gameplay-demo.gif` `3.82 MB`, `coop-combat-boss.gif` `2.69 MB`, `coop-puzzles.gif` `1.15 MB`, `community-hub.gif` `2.68 MB`), **14 ảnh chụp `v4.4.4`** (`docs/media/*.png`), và **4 Key Art** (`public/og-banner.png`, `marketing/assets/{og-banner-1200x630,youtube-thumbnail-1280x720,itch-cover-630x500,social-square-1080x1080}.png`).",
+          "depth": 1
+        },
+        {
+          "text": "**3. Đại tu `README.md`, bộ chiến dịch `marketing/` (6 tài liệu) & báo cáo `preview for devs/`:**",
+          "depth": 0
+        },
+        {
+          "text": "Đại tu [`README.md`](README.md) từ bản cũ lên `PIXTEL v4.4.4` (Hero badges, Demo GIF/MP4, 3 Trụ cột Gameplay, 14 screenshot mới, 5 Class gồm *Chroma Ranger* + 8 nhánh Cung/Nỏ, 10 Maps · 8 Boss · 8 Cổng Niêm Phong · 10 NPC Vùng, 4 Ô Trang Bị + 220 items + Kinh tế Vàng `v4.4.4`, điều khiển PC/Mobile mới không vòng thể lực, bảng kênh `marketing/` và cây thư mục).",
+          "depth": 1
+        },
+        {
+          "text": "Xây dựng 6 tài liệu truyền thông chuẩn xác chống cliché (nhấn mạnh **0 MB install · 100% Real Gameplay · Zero AI Art/Video**): `marketing/CAMPAIGN_PLAYBOOK.md` (đã hiệu chỉnh caption tile thứ 4 của `social-square-1080x1080.png` thành `Danh Thiếp [C] & 20 Ấn Ký`), `marketing/PRESS_KIT.md`, và `marketing/platforms/{reddit-and-hn,tiktok-reels-shorts,facebook-zalo-discord-vn,itch-youtube-x-producthunt}.md` khớp chính xác mọi timestamp (`00:00`..`00:48`) & dung lượng file.",
+          "depth": 1
+        },
+        {
+          "text": "Xuất bản [`preview for devs/2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md`](preview%20for%20devs/2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md) kèm 19 asset `preview for devs/assets/v444-promo-*` và cập nhật bảng mục lục mới nhất lên đầu [`preview for devs/README.md`](preview%20for%20devs/README.md).",
+          "depth": 1
+        },
+        {
+          "text": "Khắc phục RNG flake trên test có sẵn `tests/classReworkTests.ts` (`Tiễn Xuyên Phá` 0.3s vs 1.0s) bằng stub `Math.random = () => 0.99` trong `try/finally` (không chạm logic chiến đấu `combat.ts`).",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/game.ts",
+        "src/main.ts",
+        "style.css",
+        "index.html",
+        "wiki/index.html",
+        "README.md",
+        "DEV_LOG.md",
+        "tests/classReworkTests.ts",
+        "public/og-banner.png",
+        "public/data/wiki-changelog.json",
+        "scripts/media/{synth_pixtel_audio.py,compose_cards.py,record_promo_suite.py}",
+        "docs/media/*.{png,gif,mp4}",
+        "marketing/{CAMPAIGN_PLAYBOOK.md,PRESS_KIT.md,platforms/*.md,videos/*.mp4,assets/*.png}",
+        "preview for devs/{README.md,2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md,assets/v444-promo-*}",
+        ".brain/"
+      ],
+      "filesText": "`src/game.ts`, `src/main.ts`, `style.css`, `index.html`, `wiki/index.html`, `README.md`, `DEV_LOG.md`, `tests/classReworkTests.ts`, `public/og-banner.png`, `public/data/wiki-changelog.json`, `scripts/media/{synth_pixtel_audio.py,compose_cards.py,record_promo_suite.py}`, `docs/media/*.{png,gif,mp4}`, `marketing/{CAMPAIGN_PLAYBOOK.md,PRESS_KIT.md,platforms/*.md,videos/*.mp4,assets/*.png}`, `preview for devs/{README.md,2026-12-07-v4.4.4-promo-videos-coop-puzzles-community-preview.md,assets/v444-promo-*}`, `.brain/`.",
+      "verified": "QA toàn diện (`ffprobe` + `ffmpeg volumedetect` + `blackdetect=0` + duyệt ảnh/contact sheet bằng mắt thật cho toàn bộ 4 MP4, 4 GIF, 4 Key Art và 14 screenshot; `0` link markdown hỏng trên `README.md` `47/47`, `preview for devs/` `39/39` + `9/9`, `marketing/` `119/119`; JSON Discord hợp lệ), kiểm tra hợp nhất `v4.5.2` (`npm run export:map-drops`, `npm run build:wiki`, `npm run typecheck`, `npm test` `145/145` suites PASS, `npm run build`, `npm run build:server`, `npm run deploy:check`, `node scripts/check-secrets.mjs --strict`, Project Brain `lint`/`digest`).",
+      "handoff": "Không có — bảo toàn 100% tính năng `v4.4.5`–`v4.5.2` (Tutorial Dojo, Epic 6-layer BGM, Hero Silhouettes/Perf, 5-Class Skill Rework, Performance Optimization Swarm, 4-Role Mob AI & 3-Phase Raid Bosses, 7-State Hero Animation & Strafe/Kite); hành vi mặc định khi không truyền `?cinema=1` hoàn toàn không đổi.",
+      "nextSteps": "Đăng tải video trailer `16:9` lên YouTube, 2 Vertical Shorts `9:16` lên TikTok/Reels/Shorts, kích hoạt lịch triển khai 14 ngày trong `marketing/CAMPAIGN_PLAYBOOK.md`, và cập nhật thêm bản ghi quay `v4.5.2` nếu muốn làm mới trailer với 7-State Choreography & Boss 3-Phase."
     },
     {
       "id": "2026-12-07-dai-tu-loi-hoat-anh-7-trang-thai-strafe-kite",

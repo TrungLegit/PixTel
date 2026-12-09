@@ -12981,4 +12981,9 @@ button.hud-gold[aria-expanded="true"] {
   gap: 5px;
 }
 
-
+/* Opt-in ?cinema=1 Trailer & Screenshot Capture Mode */
+body.cinema-mode #hud-tutorial-banner,
+body.cinema-mode #hud-session-badge,
+body.cinema-mode #hud-perf-overlay {
+  display: none !important;
+}

@@ -464,7 +464,7 @@ function getUtcPlus7DateString(nowMs: number): string {
 }
 
 function cloneSave(save: SaveDataV2): SaveDataV2 {
-  return JSON.parse(JSON.stringify(save)) as SaveDataV2;
+  return structuredClone(save);
 }
 
 function buildGuildSummary(
@@ -517,6 +517,10 @@ export interface MemoryGuildStoreOptions {
   now?: () => number;
 }
 
+const MAX_GUILD_MEMORY_IDEMPOTENCY = 5_000;
+const MAX_GUILD_MEMORY_NON_PENDING_APPS = 5_000;
+const MAX_GUILD_MEMORY_LOGS_PER_GUILD = 1_000;
+
 export class MemoryGuildStore implements GuildStore {
   private readonly now: () => number;
   private readonly repository?: Pick<PlayerDataRepository, "getUsername" | "getSave" | "putSave">;
@@ -525,11 +529,18 @@ export class MemoryGuildStore implements GuildStore {
   ) => Promise<{ userId: string; username: string } | null>;
   private readonly locks = new KeyedLockManager();
   private readonly profiles = new Map<string, string>();
+  private readonly userIdByUsernameLower = new Map<string, string>();
   private readonly saves = new Map<string, PlayerSaveRecord>();
   private readonly guilds = new Map<string, GuildRecord>();
+  private readonly guildIdByNameLower = new Map<string, string>();
+  private readonly guildIdByTagLower = new Map<string, string>();
   private readonly members = new Map<string, GuildMemberRecord>();
+  private readonly membersByGuild = new Map<string, Set<GuildMemberRecord>>();
   private readonly applications = new Map<string, GuildApplicationRecord>();
-  private readonly logs: GuildLogRecord[] = [];
+  private readonly pendingAppIds = new Set<string>();
+  private readonly pendingAppIdsByUser = new Map<string, Set<string>>();
+  private readonly pendingAppIdsByGuild = new Map<string, Set<string>>();
+  private readonly logsByGuild = new Map<string, GuildLogRecord[]>();
   private readonly idempotency = new Map<
     string,
     { action: string; requestHash: string; response: unknown }
@@ -541,12 +552,129 @@ export class MemoryGuildStore implements GuildStore {
     this.resolveUserIdByUsername = options.resolveUserIdByUsername;
   }
 
+  private setProfile(userId: string, username: string): void {
+    const prev = this.profiles.get(userId);
+    if (prev && prev !== username) {
+      const prevLower = prev.toLowerCase();
+      if (this.userIdByUsernameLower.get(prevLower) === userId) {
+        this.userIdByUsernameLower.delete(prevLower);
+      }
+    }
+    this.profiles.set(userId, username);
+    this.userIdByUsernameLower.set(username.toLowerCase(), userId);
+  }
+
+  private setMember(member: GuildMemberRecord): void {
+    const prev = this.members.get(member.userId);
+    if (prev) {
+      const prevSet = this.membersByGuild.get(prev.guildId);
+      if (prevSet) {
+        prevSet.delete(prev);
+        if (prevSet.size === 0) this.membersByGuild.delete(prev.guildId);
+      }
+    }
+    this.members.set(member.userId, member);
+    let set = this.membersByGuild.get(member.guildId);
+    if (!set) {
+      set = new Set<GuildMemberRecord>();
+      this.membersByGuild.set(member.guildId, set);
+    }
+    set.add(member);
+  }
+
+  private deleteMember(userId: string): void {
+    const existing = this.members.get(userId);
+    if (!existing) return;
+    this.members.delete(userId);
+    const set = this.membersByGuild.get(existing.guildId);
+    if (set) {
+      set.delete(existing);
+      if (set.size === 0) this.membersByGuild.delete(existing.guildId);
+    }
+  }
+
+  private addPendingApplication(app: GuildApplicationRecord): void {
+    this.applications.set(app.id, app);
+    if (app.status !== "pending") return;
+    this.pendingAppIds.add(app.id);
+    let userSet = this.pendingAppIdsByUser.get(app.userId);
+    if (!userSet) {
+      userSet = new Set<string>();
+      this.pendingAppIdsByUser.set(app.userId, userSet);
+    }
+    userSet.add(app.id);
+    let guildSet = this.pendingAppIdsByGuild.get(app.guildId);
+    if (!guildSet) {
+      guildSet = new Set<string>();
+      this.pendingAppIdsByGuild.set(app.guildId, guildSet);
+    }
+    guildSet.add(app.id);
+  }
+
+  private unindexPendingApplication(app: GuildApplicationRecord): void {
+    this.pendingAppIds.delete(app.id);
+    const userSet = this.pendingAppIdsByUser.get(app.userId);
+    if (userSet) {
+      userSet.delete(app.id);
+      if (userSet.size === 0) this.pendingAppIdsByUser.delete(app.userId);
+    }
+    const guildSet = this.pendingAppIdsByGuild.get(app.guildId);
+    if (guildSet) {
+      guildSet.delete(app.id);
+      if (guildSet.size === 0) this.pendingAppIdsByGuild.delete(app.guildId);
+    }
+    if (this.applications.size > MAX_GUILD_MEMORY_NON_PENDING_APPS) {
+      for (const [id, entry] of this.applications) {
+        if (entry.status !== "pending") {
+          this.applications.delete(id);
+          if (this.applications.size <= MAX_GUILD_MEMORY_NON_PENDING_APPS) break;
+        }
+      }
+    }
+  }
+
+  private deleteGuildApplications(guildId: string): void {
+    const guildSet = this.pendingAppIdsByGuild.get(guildId);
+    if (guildSet) {
+      for (const appId of guildSet) {
+        const app = this.applications.get(appId);
+        this.pendingAppIds.delete(appId);
+        if (app) {
+          const userSet = this.pendingAppIdsByUser.get(app.userId);
+          if (userSet) {
+            userSet.delete(appId);
+            if (userSet.size === 0) this.pendingAppIdsByUser.delete(app.userId);
+          }
+        }
+      }
+      this.pendingAppIdsByGuild.delete(guildId);
+    }
+    for (const [appId, app] of this.applications.entries()) {
+      if (app.guildId === guildId) {
+        this.pendingAppIds.delete(appId);
+        this.applications.delete(appId);
+      }
+    }
+  }
+
+  private recordIdempotency(
+    key: string,
+    entry: { action: string; requestHash: string; response: unknown }
+  ): void {
+    this.idempotency.delete(key);
+    this.idempotency.set(key, entry);
+    if (this.idempotency.size > MAX_GUILD_MEMORY_IDEMPOTENCY) {
+      const oldest = this.idempotency.keys().next().value;
+      if (oldest) this.idempotency.delete(oldest);
+    }
+  }
+
   seedPlayer(
     userId: string,
     username: string,
     options: { level?: number; gold?: number; save?: SaveDataV2; version?: number; slot?: number } = {}
   ): PlayerSaveRecord {
-    this.profiles.set(userId, username);
+    this.setProfile(userId, username);
     const slot = options.slot ?? 1;
     const baseSave: SaveDataV2 = options.save
       ? cloneSave(options.save)
@@ -600,7 +728,11 @@ export class MemoryGuildStore implements GuildStore {
   }
 
   listAllGuildSummaries(): GuildSummary[] {
-    return Array.from(this.guilds.values()).map((g) => this.summarizeGuild(g));
+    const out: GuildSummary[] = [];
+    for (const g of this.guilds.values()) {
+      out.push(this.summarizeGuild(g));
+    }
+    return out;
   }
 
   syncExternalGuildState(params: {
@@ -667,7 +799,7 @@ export class MemoryGuildStore implements GuildStore {
     if (!username) {
       throw new GuildServiceError(404, "profile_not_found", "Không tìm thấy hồ sơ người chơi.");
     }
-    this.profiles.set(userId, username);
+    this.setProfile(userId, username);
     return username;
   }
 
@@ -681,15 +813,17 @@ export class MemoryGuildStore implements GuildStore {
     }
     if (targetUsername) {
       const needle = targetUsername.trim().toLowerCase();
-      for (const [id, name] of this.profiles.entries()) {
-        if (name.toLowerCase() === needle) {
-          return { userId: id, username: name };
+      const matchedId = this.userIdByUsernameLower.get(needle);
+      if (matchedId) {
+        const matchedName = this.profiles.get(matchedId);
+        if (matchedName && matchedName.toLowerCase() === needle) {
+          return { userId: matchedId, username: matchedName };
         }
       }
       if (this.resolveUserIdByUsername) {
         const resolved = await this.resolveUserIdByUsername(targetUsername.trim());
         if (resolved) {
-          this.profiles.set(resolved.userId, resolved.username);
+          this.setProfile(resolved.userId, resolved.username);
           return resolved;
         }
       }
@@ -731,11 +865,11 @@ export class MemoryGuildStore implements GuildStore {
   }
 
   private guildMembersList(guildId: string): GuildMemberRecord[] {
+    const guildMembers = this.membersByGuild.get(guildId);
+    if (!guildMembers || guildMembers.size === 0) return [];
     const list: GuildMemberRecord[] = [];
-    for (const member of this.members.values()) {
-      if (member.guildId === guildId) {
-        list.push({ ...member });
-      }
+    for (const member of guildMembers) {
+      list.push({ ...member });
     }
     list.sort(
       (a, b) =>
@@ -746,9 +880,10 @@ export class MemoryGuildStore implements GuildStore {
   }
 
   private summarizeGuild(guild: GuildRecord): GuildSummary {
-    const members = this.guildMembersList(guild.id);
-    const leader = members.find((m) => m.userId === guild.leaderId);
-    return buildGuildSummary(guild, members.length, leader?.username ?? this.profiles.get(guild.leaderId) ?? null);
+    const guildMembers = this.membersByGuild.get(guild.id);
+    const memberCount = guildMembers?.size ?? 0;
+    const leaderName = this.profiles.get(guild.leaderId) ?? null;
+    return buildGuildSummary(guild, memberCount, leaderName);
   }
 
   private appendLog(
@@ -769,26 +904,46 @@ export class MemoryGuildStore implements GuildStore {
       details,
       createdAt: new Date(this.now()).toISOString(),
     };
-    this.logs.push(entry);
+    let guildLogs = this.logsByGuild.get(guildId);
+    if (!guildLogs) {
+      guildLogs = [];
+      this.logsByGuild.set(guildId, guildLogs);
+    }
+    guildLogs.push(entry);
+    if (guildLogs.length > MAX_GUILD_MEMORY_LOGS_PER_GUILD + 200) {
+      guildLogs.splice(0, guildLogs.length - MAX_GUILD_MEMORY_LOGS_PER_GUILD);
+    }
     return entry;
   }
 
   private cancelPendingForUser(userId: string, exceptApplicationId?: string): void {
+    const userSet = this.pendingAppIdsByUser.get(userId);
+    if (!userSet || userSet.size === 0) return;
     const nowIso = new Date(this.now()).toISOString();
-    for (const app of this.applications.values()) {
-      if (app.userId === userId && app.status === "pending" && app.id !== exceptApplicationId) {
+    for (const appId of Array.from(userSet)) {
+      if (appId === exceptApplicationId) continue;
+      const app = this.applications.get(appId);
+      if (app && app.status === "pending") {
         app.status = "cancelled";
         app.reviewedBy = userId;
         app.reviewedAt = nowIso;
+        this.unindexPendingApplication(app);
       }
     }
   }
 
   private expireStaleApplications(): void {
+    if (this.pendingAppIds.size === 0) return;
     const nowMs = this.now();
-    for (const app of this.applications.values()) {
-      if (app.status === "pending" && Date.parse(app.expiresAt) <= nowMs) {
+    for (const appId of Array.from(this.pendingAppIds)) {
+      const app = this.applications.get(appId);
+      if (!app || app.status !== "pending") {
+        this.pendingAppIds.delete(appId);
+        continue;
+      }
+      if (Date.parse(app.expiresAt) <= nowMs) {
         app.status = "expired";
+        this.unindexPendingApplication(app);
       }
     }
   }
@@ -816,7 +971,7 @@ export class MemoryGuildStore implements GuildStore {
             "Idempotency-Key đã được dùng cho yêu cầu tạo bang khác."
           );
         }
-        return JSON.parse(JSON.stringify(prior.response)) as CreateGuildResult;
+        return structuredClone(prior.response) as CreateGuildResult;
       }
 
       const username = await this.getUsernameOrThrow(params.userId);
@@ -851,13 +1006,11 @@ export class MemoryGuildStore implements GuildStore {
 
       const nameLower = params.name.toLowerCase();
       const tagLower = params.tag.toLowerCase();
-      for (const existing of this.guilds.values()) {
-        if (existing.name.toLowerCase() === nameLower) {
-          throw new GuildServiceError(409, "guild_name_taken", "Tên bang hội đã tồn tại.");
-        }
-        if (existing.tag.toLowerCase() === tagLower) {
-          throw new GuildServiceError(409, "guild_tag_taken", "Tag bang hội đã được sử dụng.");
-        }
+      if (this.guildIdByNameLower.has(nameLower)) {
+        throw new GuildServiceError(409, "guild_name_taken", "Tên bang hội đã tồn tại.");
+      }
+      if (this.guildIdByTagLower.has(tagLower)) {
+        throw new GuildServiceError(409, "guild_tag_taken", "Tag bang hội đã được sử dụng.");
       }
 
       const nextSave = cloneSave(saveRec.save);
@@ -902,9 +1055,11 @@ export class MemoryGuildStore implements GuildStore {
       };
 
       try {
-        this.profiles.set(params.userId, username);
+        this.setProfile(params.userId, username);
         this.guilds.set(guild.id, guild);
-        this.members.set(params.userId, member);
+        this.guildIdByNameLower.set(nameLower, guild.id);
+        this.guildIdByTagLower.set(tagLower, guild.id);
+        this.setMember(member);
         this.cancelPendingForUser(params.userId);
         this.appendLog(guild.id, params.userId, params.userId, "guild_created", {
           name: guild.name,
@@ -912,8 +1067,10 @@ export class MemoryGuildStore implements GuildStore {
           costGold: GUILD_CREATE_COST_GOLD,
         });
       } catch (err) {
+        this.deleteMember(params.userId);
         this.guilds.delete(guild.id);
-        this.members.delete(params.userId);
+        this.guildIdByNameLower.delete(nameLower);
+        this.guildIdByTagLower.delete(tagLower);
         await this.updateSave(params.userId, params.characterSlot, saveRec.save, updatedSave.version);
         throw err;
       }
@@ -924,10 +1081,10 @@ export class MemoryGuildStore implements GuildStore {
         buffs: getGuildBuffs(guild.level),
         saveRecord: updatedSave,
       };
-      this.idempotency.set(idemKey, {
+      this.recordIdempotency(idemKey, {
         action: "create_guild",
         requestHash: params.requestHash,
-        response: JSON.parse(JSON.stringify(result)),
+        response: structuredClone(result),
       });
       return result;
     });
@@ -976,14 +1133,23 @@ export class MemoryGuildStore implements GuildStore {
       myRole !== null &&
       (hasGuildPermission(myRole, "approve_application") || hasGuildPermission(myRole, "invite"));
 
-    const pendingApplications = canViewApps
-      ? Array.from(this.applications.values())
-          .filter((app) => app.guildId === guildId && app.status === "pending")
-          .map((app) => ({ ...app }))
-      : undefined;
+    let pendingApplications: GuildApplicationRecord[] | undefined;
+    if (canViewApps) {
+      pendingApplications = [];
+      const guildApps = this.pendingAppIdsByGuild.get(guildId);
+      if (guildApps) {
+        for (const appId of guildApps) {
+          const app = this.applications.get(appId);
+          if (app && app.status === "pending") {
+            pendingApplications.push({ ...app });
+          }
+        }
+      }
+    }
 
+    const leader = members.find((m) => m.userId === guild.leaderId);
     return {
-      guild: this.summarizeGuild(guild),
+      guild: buildGuildSummary(guild, members.length, leader?.username ?? this.profiles.get(guild.leaderId) ?? null),
       members,
       buffs: getGuildBuffs(guild.level),
       levelInfo: getGuildLevelInfo(guild.level),
@@ -1008,9 +1174,12 @@ export class MemoryGuildStore implements GuildStore {
 
   async getPlayerInvites(userId: string): Promise<GuildApplicationRecord[]> {
     this.expireStaleApplications();
+    const userApps = this.pendingAppIdsByUser.get(userId);
+    if (!userApps || userApps.size === 0) return [];
     const out: GuildApplicationRecord[] = [];
-    for (const app of this.applications.values()) {
-      if (app.userId === userId && app.status === "pending") {
+    for (const appId of userApps) {
+      const app = this.applications.get(appId);
+      if (app && app.status === "pending") {
         const guild = this.guilds.get(app.guildId);
         out.push({
           ...app,
@@ -1053,19 +1222,23 @@ export class MemoryGuildStore implements GuildStore {
         throw new GuildServiceError(409, "already_in_guild", "Người chơi này đã ở trong một bang hội.");
       }
 
-      const members = this.guildMembersList(params.guildId);
-      if (members.length >= getGuildMaxMembers(guild.level)) {
+      const memberCount = this.membersByGuild.get(params.guildId)?.size ?? 0;
+      if (memberCount >= getGuildMaxMembers(guild.level)) {
         throw new GuildServiceError(409, "guild_full", "Bang hội đã đạt số thành viên tối đa.");
       }
 
-      for (const existing of this.applications.values()) {
-        if (
-          existing.guildId === params.guildId &&
-          existing.userId === target.userId &&
-          existing.kind === "invite" &&
-          existing.status === "pending"
-        ) {
-          throw new GuildServiceError(409, "invite_already_exists", "Đã gửi lời mời cho người chơi này.");
+      const targetPendingApps = this.pendingAppIdsByUser.get(target.userId);
+      if (targetPendingApps) {
+        for (const appId of targetPendingApps) {
+          const existing = this.applications.get(appId);
+          if (
+            existing &&
+            existing.guildId === params.guildId &&
+            existing.kind === "invite" &&
+            existing.status === "pending"
+          ) {
+            throw new GuildServiceError(409, "invite_already_exists", "Đã gửi lời mời cho người chơi này.");
+          }
         }
       }
 
@@ -1087,7 +1260,7 @@ export class MemoryGuildStore implements GuildStore {
         reviewedAt: null,
         createdAt: new Date(nowMs).toISOString(),
       };
-      this.applications.set(invite.id, invite);
+      this.addPendingApplication(invite);
       this.appendLog(params.guildId, params.actorId, target.userId, "member_invited", {
         inviteId: invite.id,
         targetUsername: target.username,
@@ -1130,6 +1303,7 @@ export class MemoryGuildStore implements GuildStore {
         invite.status = "declined";
         invite.reviewedBy = params.userId;
         invite.reviewedAt = nowIso;
+        this.unindexPendingApplication(invite);
         this.appendLog(guild.id, params.userId, params.userId, "invite_declined", {
           inviteId: invite.id,
         });
@@ -1155,14 +1329,15 @@ export class MemoryGuildStore implements GuildStore {
         );
       }
 
-      const members = this.guildMembersList(guild.id);
-      if (members.length >= getGuildMaxMembers(guild.level)) {
+      const memberCount = this.membersByGuild.get(guild.id)?.size ?? 0;
+      if (memberCount >= getGuildMaxMembers(guild.level)) {
         throw new GuildServiceError(409, "guild_full", "Bang hội đã đạt số thành viên tối đa.");
       }
 
       invite.status = "accepted";
       invite.reviewedBy = params.userId;
       invite.reviewedAt = nowIso;
+      this.unindexPendingApplication(invite);
 
       const member: GuildMemberRecord = {
         guildId: guild.id,
@@ -1176,7 +1351,7 @@ export class MemoryGuildStore implements GuildStore {
         withdrawResetDate: getUtcPlus7DateString(nowMs),
         joinedAt: nowIso,
       };
-      this.members.set(params.userId, member);
+      this.setMember(member);
       this.cancelPendingForUser(params.userId, invite.id);
       this.appendLog(guild.id, invite.invitedBy ?? params.userId, params.userId, "member_joined", {
         via: "invite",
@@ -1226,8 +1401,8 @@ export class MemoryGuildStore implements GuildStore {
         );
       }
 
-      const members = this.guildMembersList(guild.id);
-      if (members.length >= getGuildMaxMembers(guild.level)) {
+      const memberCount = this.membersByGuild.get(guild.id)?.size ?? 0;
+      if (memberCount >= getGuildMaxMembers(guild.level)) {
         throw new GuildServiceError(409, "guild_full", "Bang hội đã đạt số thành viên tối đa.");
       }
 
@@ -1247,7 +1422,7 @@ export class MemoryGuildStore implements GuildStore {
           withdrawResetDate: getUtcPlus7DateString(nowMs),
           joinedAt: nowIso,
         };
-        this.members.set(params.userId, member);
+        this.setMember(member);
         this.cancelPendingForUser(params.userId);
         this.appendLog(guild.id, params.userId, params.userId, "member_joined", {
           via: "open_join",
@@ -1261,18 +1436,22 @@ export class MemoryGuildStore implements GuildStore {
         };
       }
 
-      for (const existing of this.applications.values()) {
-        if (
-          existing.guildId === guild.id &&
-          existing.userId === params.userId &&
-          existing.kind === "application" &&
-          existing.status === "pending"
-        ) {
-          throw new GuildServiceError(
-            409,
-            "application_already_exists",
-            "Bạn đã gửi đơn xin gia nhập bang hội này."
-          );
+      const userPendingApps = this.pendingAppIdsByUser.get(params.userId);
+      if (userPendingApps) {
+        for (const appId of userPendingApps) {
+          const existing = this.applications.get(appId);
+          if (
+            existing &&
+            existing.guildId === guild.id &&
+            existing.kind === "application" &&
+            existing.status === "pending"
+          ) {
+            throw new GuildServiceError(
+              409,
+              "application_already_exists",
+              "Bạn đã gửi đơn xin gia nhập bang hội này."
+            );
+          }
         }
       }
 
@@ -1293,7 +1472,7 @@ export class MemoryGuildStore implements GuildStore {
         reviewedAt: null,
         createdAt: nowIso,
       };
-      this.applications.set(application.id, application);
+      this.addPendingApplication(application);
       this.appendLog(guild.id, params.userId, params.userId, "application_submitted", {
         applicationId: application.id,
       });
@@ -1352,6 +1531,7 @@ export class MemoryGuildStore implements GuildStore {
         app.status = "declined";
         app.reviewedBy = params.actorId;
         app.reviewedAt = nowIso;
+        this.unindexPendingApplication(app);
         this.appendLog(guild.id, params.actorId, app.userId, "application_declined", {
           applicationId: app.id,
         });
@@ -1380,8 +1560,8 @@ export class MemoryGuildStore implements GuildStore {
         );
       }
 
-      const members = this.guildMembersList(guild.id);
-      if (members.length >= getGuildMaxMembers(guild.level)) {
+      const memberCount = this.membersByGuild.get(guild.id)?.size ?? 0;
+      if (memberCount >= getGuildMaxMembers(guild.level)) {
         throw new GuildServiceError(409, "guild_full", "Bang hội đã đạt số thành viên tối đa.");
       }
 
@@ -1389,6 +1569,7 @@ export class MemoryGuildStore implements GuildStore {
       app.status = "accepted";
       app.reviewedBy = params.actorId;
       app.reviewedAt = nowIso;
+      this.unindexPendingApplication(app);
 
       const member: GuildMemberRecord = {
         guildId: guild.id,
@@ -1402,7 +1583,7 @@ export class MemoryGuildStore implements GuildStore {
         withdrawResetDate: getUtcPlus7DateString(nowMs),
         joinedAt: nowIso,
       };
-      this.members.set(app.userId, member);
+      this.setMember(member);
       this.cancelPendingForUser(app.userId, app.id);
       this.appendLog(guild.id, params.actorId, app.userId, "member_joined", {
         via: "application",
@@ -1452,7 +1633,7 @@ export class MemoryGuildStore implements GuildStore {
       }
 
       const kicked = { ...target };
-      this.members.delete(params.targetUserId);
+      this.deleteMember(params.targetUserId);
       this.appendLog(guild.id, params.actorId, params.targetUserId, "member_kicked", {
         targetRole: kicked.role,
         reason: params.reason,
@@ -1547,7 +1728,7 @@ export class MemoryGuildStore implements GuildStore {
               "Idempotency-Key đã được dùng cho yêu cầu khác."
             );
           }
-          return JSON.parse(JSON.stringify(prior.response)) as TransferLeadershipResult;
+          return structuredClone(prior.response) as TransferLeadershipResult;
         }
 
         if (params.actorId === params.targetUserId) {
@@ -1582,10 +1763,10 @@ export class MemoryGuildStore implements GuildStore {
           newLeaderId: params.targetUserId,
           updatedAt: guild.updatedAt,
         };
-        this.idempotency.set(idemKey, {
+        this.recordIdempotency(idemKey, {
           action: "transfer_leader",
           requestHash: params.requestHash,
-          response: result,
+          response: structuredClone(result),
         });
         return result;
       }
@@ -1606,22 +1787,30 @@ export class MemoryGuildStore implements GuildStore {
         throw new GuildServiceError(403, "not_in_guild", "Bạn không thuộc bang hội này.");
       }
 
-      const members = this.guildMembersList(params.guildId);
-      const memberUserIds = members.map((m) => m.userId);
+      const guildMembers = this.membersByGuild.get(params.guildId);
+      const memberUserIds: string[] = [];
+      const remainingMemberIds: string[] = [];
+      if (guildMembers) {
+        for (const m of guildMembers) {
+          memberUserIds.push(m.userId);
+          if (m.userId !== params.userId) remainingMemberIds.push(m.userId);
+        }
+      }
 
       if (member.role === "leader") {
-        if (members.length > 1) {
+        if (memberUserIds.length > 1) {
           throw new GuildServiceError(
             409,
             "leader_must_transfer_or_disband",
             "Bang Chủ phải chuyển quyền Bang Chủ hoặc giải tán bang hội trước khi rời bang."
           );
         }
-        this.members.delete(params.userId);
+        this.deleteMember(params.userId);
         this.guilds.delete(guild.id);
-        for (const [appId, app] of this.applications.entries()) {
-          if (app.guildId === guild.id) this.applications.delete(appId);
-        }
+        this.guildIdByNameLower.delete(guild.name.toLowerCase());
+        this.guildIdByTagLower.delete(guild.tag.toLowerCase());
+        this.deleteGuildApplications(guild.id);
+        this.logsByGuild.delete(guild.id);
         return {
           result: { left: true, disbanded: true, guildId: guild.id },
           memberUserIds,
@@ -1630,14 +1819,14 @@ export class MemoryGuildStore implements GuildStore {
         };
       }
 
-      this.members.delete(params.userId);
+      this.deleteMember(params.userId);
       this.appendLog(guild.id, params.userId, params.userId, "member_left", {
         previousRole: member.role,
       });
 
       return {
         result: { left: true, disbanded: false, guildId: guild.id },
-        memberUserIds: memberUserIds.filter((id) => id !== params.userId),
+        memberUserIds: remainingMemberIds,
         guildName: guild.name,
         guildTag: guild.tag,
       };
@@ -1661,7 +1850,7 @@ export class MemoryGuildStore implements GuildStore {
             "Idempotency-Key đã được dùng cho yêu cầu khác."
           );
         }
-        return JSON.parse(JSON.stringify(prior.response)) as DisbandGuildResult;
+        return structuredClone(prior.response) as DisbandGuildResult;
       }
 
       const guild = this.guilds.get(params.guildId);
@@ -1673,15 +1862,19 @@ export class MemoryGuildStore implements GuildStore {
         throw new GuildServiceError(403, "forbidden", "Chỉ Bang Chủ mới có quyền giải tán bang hội.");
       }
 
-      const members = this.guildMembersList(params.guildId);
-      const memberUserIds = members.map((m) => m.userId);
-      for (const m of members) {
-        this.members.delete(m.userId);
+      const guildMembers = this.membersByGuild.get(params.guildId);
+      const memberUserIds: string[] = [];
+      if (guildMembers) {
+        for (const m of Array.from(guildMembers)) {
+          memberUserIds.push(m.userId);
+          this.deleteMember(m.userId);
+        }
       }
-      for (const [appId, app] of this.applications.entries()) {
-        if (app.guildId === guild.id) this.applications.delete(appId);
-      }
+      this.deleteGuildApplications(guild.id);
+      this.logsByGuild.delete(guild.id);
       this.guilds.delete(guild.id);
+      this.guildIdByNameLower.delete(guild.name.toLowerCase());
+      this.guildIdByTagLower.delete(guild.tag.toLowerCase());
 
       const result: DisbandGuildResult = {
         disbanded: true,
@@ -1690,10 +1883,10 @@ export class MemoryGuildStore implements GuildStore {
         guildTag: guild.tag,
         memberUserIds,
       };
-      this.idempotency.set(idemKey, {
+      this.recordIdempotency(idemKey, {
         action: "disband_guild",
         requestHash: params.requestHash,
-        response: JSON.parse(JSON.stringify(result)),
+        response: structuredClone(result),
       });
       return result;
     });
@@ -1791,7 +1984,13 @@ export class MemoryGuildStore implements GuildStore {
         });
       }
 
-      const members = this.guildMembersList(guild.id);
+      const guildMembers = this.membersByGuild.get(guild.id);
+      const memberUserIds: string[] = [];
+      if (guildMembers) {
+        for (const m of guildMembers) {
+          memberUserIds.push(m.userId);
+        }
+      }
       return {
         contribution: {
           guild: this.summarizeGuild(guild),
@@ -1800,7 +1999,7 @@ export class MemoryGuildStore implements GuildStore {
           leveledUp,
           buffs: getGuildBuffs(guild.level),
         },
-        memberUserIds: members.map((m) => m.userId),
+        memberUserIds,
       };
     });
   }
@@ -1821,14 +2020,21 @@ export class MemoryGuildStore implements GuildStore {
       throw new GuildServiceError(403, "forbidden", "Chỉ thành viên bang hội mới xem được nhật ký bang.");
     }
 
-    const filtered = this.logs
-      .filter((entry) => entry.guildId === params.guildId && (!params.action || entry.action === params.action))
-      .slice()
-      .reverse();
-    return filtered.slice(params.offset, params.offset + params.limit).map((entry) => ({
-      ...entry,
-      details: { ...entry.details },
-    }));
+    const guildLogs = this.logsByGuild.get(params.guildId);
+    if (!guildLogs || guildLogs.length === 0 || params.limit <= 0) return [];
+    const results: GuildLogRecord[] = [];
+    let matchedCount = 0;
+    for (let i = guildLogs.length - 1; i >= 0; i--) {
+      const entry = guildLogs[i]!;
+      if (params.action && entry.action !== params.action) continue;
+      if (matchedCount < params.offset) {
+        matchedCount += 1;
+        continue;
+      }
+      results.push({ ...entry, details: { ...entry.details } });
+      if (results.length >= params.limit) break;
+    }
+    return results;
   }
 }
 
@@ -2161,11 +2367,12 @@ export class SupabaseGuildStore implements GuildStore {
       if (appErr) {
         throw new GuildServiceError(503, "database_unavailable", "Không thể tải đơn xin gia nhập.", { cause: appErr });
       }
-      const userIds = (appRows ?? []).flatMap((r) => [
-        String(r.user_id),
-        ...(typeof r.invited_by === "string" ? [r.invited_by] : []),
-      ]);
-      const names = await this.fetchUsernames(userIds);
+      const userIdSet = new Set<string>();
+      for (const r of appRows ?? []) {
+        userIdSet.add(String(r.user_id));
+        if (typeof r.invited_by === "string") userIdSet.add(r.invited_by);
+      }
+      const names = await this.fetchUsernames(Array.from(userIdSet));
       pendingApplications = (appRows ?? []).map((r) => ({
         id: String(r.id),
         guildId: String(r.guild_id),
@@ -2230,21 +2437,24 @@ export class SupabaseGuildStore implements GuildStore {
       throw new GuildServiceError(503, "database_unavailable", "Không thể tải lời mời bang hội.", { cause: error });
     }
     const list = Array.isArray(rows) ? rows : [];
-    const guildIds = Array.from(new Set(list.map((r) => String(r.guild_id))));
-    const guildMeta = new Map<string, { name: string; tag: string }>();
-    if (guildIds.length > 0) {
-      const { data: guildsData } = await this.client
-        .from("guilds")
-        .select("id, name, tag")
-        .in("id", guildIds);
-      for (const g of guildsData ?? []) {
-        guildMeta.set(String(g.id), { name: String(g.name), tag: String(g.tag) });
-      }
+    if (list.length === 0) return [];
+    const guildIdSet = new Set<string>();
+    const userIdSet = new Set<string>([userId]);
+    for (const r of list) {
+      guildIdSet.add(String(r.guild_id));
+      if (typeof r.invited_by === "string") userIdSet.add(r.invited_by);
     }
-    const names = await this.fetchUsernames([
-      userId,
-      ...list.flatMap((r) => (typeof r.invited_by === "string" ? [r.invited_by] : [])),
+    const guildIds = Array.from(guildIdSet);
+    const guildMeta = new Map<string, { name: string; tag: string }>();
+    const [guildsRes, names] = await Promise.all([
+      guildIds.length > 0
+        ? this.client.from("guilds").select("id, name, tag").in("id", guildIds)
+        : Promise.resolve({ data: [] as Array<{ id: string; name: string; tag: string }> }),
+      this.fetchUsernames(Array.from(userIdSet)),
     ]);
+    for (const g of guildsRes.data ?? []) {
+      guildMeta.set(String(g.id), { name: String(g.name), tag: String(g.tag) });
+    }
     return list.map((r) => {
       const meta = guildMeta.get(String(r.guild_id));
       return {
@@ -3018,9 +3228,25 @@ export class SupabaseGuildStore implements GuildStore {
     offset: number;
     action?: string;
   }): Promise<GuildLogRecord[]> {
-    const details = await this.getGuildDetails(params.guildId, params.actorId);
-    if (!details) throw new GuildServiceError(404, "guild_not_found", "Không tìm thấy bang hội.");
-    if (!details.myRole) {
+    const { data: memberRow, error: memberErr } = await this.client
+      .from("guild_members")
+      .select("role")
+      .eq("guild_id", params.guildId)
+      .eq("user_id", params.actorId)
+      .maybeSingle();
+    if (memberErr) {
+      throw new GuildServiceError(503, "database_unavailable", "Không thể kiểm tra quyền xem nhật ký.", { cause: memberErr });
+    }
+    if (!memberRow) {
+      const { data: guildRow, error: guildErr } = await this.client
+        .from("guilds")
+        .select("id")
+        .eq("id", params.guildId)
+        .maybeSingle();
+      if (guildErr) {
+        throw new GuildServiceError(503, "database_unavailable", "Không thể tải thông tin bang hội.", { cause: guildErr });
+      }
+      if (!guildRow) throw new GuildServiceError(404, "guild_not_found", "Không tìm thấy bang hội.");
       throw new GuildServiceError(403, "forbidden", "Chỉ thành viên bang hội mới xem được nhật ký bang.");
     }
 
@@ -3038,11 +3264,12 @@ export class SupabaseGuildStore implements GuildStore {
       throw new GuildServiceError(503, "database_unavailable", "Không thể tải nhật ký bang hội.", { cause: error });
     }
     const rows = Array.isArray(data) ? data : [];
-    const userIds = rows.flatMap((r) => [
-      ...(typeof r.actor_id === "string" ? [r.actor_id] : []),
-      ...(typeof r.target_user_id === "string" ? [r.target_user_id] : []),
-    ]);
-    const names = await this.fetchUsernames(userIds);
+    const userIdSet = new Set<string>();
+    for (const r of rows) {
+      if (typeof r.actor_id === "string") userIdSet.add(r.actor_id);
+      if (typeof r.target_user_id === "string") userIdSet.add(r.target_user_id);
+    }
+    const names = await this.fetchUsernames(Array.from(userIdSet));
 
     return rows.map((r) => ({
       id: String(r.id),

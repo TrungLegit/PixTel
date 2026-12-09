@@ -1,39 +1,40 @@
 # Project Brain Index
-*Generated: 2026-12-09T08:13:04.685382+00:00*
+*Generated: 2026-12-09T08:22:31.404058+00:00*
 
 ## Description
-> **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile PWA · Co-op 2–4 Người)** — Khởi đầu tay không tại **Thị Trấn Khởi Nguyên**, săn trang bị **khóa chặt theo Class**, luyện **Ma Trận Luyện
+> **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile Twin-Stick PWA · Co-op Online 2–4 Người)** — Khởi hành cùng **5 Hệ Phái** với vũ khí khởi đầu đặc trưng và kỹ năng định hướng `[E]` kiểu
 
 ## Main Modules
 - **src/** (304 files)
-- **public/** (47 files)
-- **tests/** (47 files)
+- **tests/** (49 files)
+- **public/** (48 files)
 - **.agents/** (38 files)
 - **docs/** (33 files)
 
 ## Central Nodes
-- `file:src/game.ts` (file, 146 links): Integrated Strafe & Kite strafeDir computation, +25% sprint walk cadence & trail particles, Bit Rogue turnFlash & glitch dots, Ranger 1.3x Hunt anim cadence, Co-op animFreezeTime, Ult Q backdrop flash & dual shake echo with v4.4.8/v4.5.0/v4.5.1 systems
-- `file:tests/featureTests.ts` (file, 108 links): Registered Suite 58 (v4.5.3 Non-Circular PixelFX VFX Overhaul) bringing total automated feature suites to 146.
-- `file:src/systems/combat.ts` (file, 68 links): Merged v4.5.0 5-class rework & v4.5.1 4-role mobs/3-phase Raid Bosses with v4.5.2 7-state animation triggers, Ranger E 2-arrow tumble, 60fps hitstop (40-45ms N3, 68ms Guard Break / 75ms Stagger Break & 68ms Q) & Knight Q dual shake echo
-- `file:DEV_LOG.md` (file, 67 links): Updated current stage snapshot and prepended PIXTEL v4.5.3 Non-Circular PixelFX VFX Overhaul log entry (12 sculptural VFX silhouettes, Suite 58 146/146 PASS).
-- `file:server/coopServer.ts` (file, 46 links): Expanded VALID_ANIM_STATES to all 7 hero animation states (including skill_e and ult_q) alongside perf swarm O(1) user map & pre-serialized broadcasts
+- `file:src/game.ts` (file, 149 links): Pooled _render DrawQueueSlots, cached ENEMY_LV_TAG_CACHE & map NPCs, batched lighter passes via vfx.lightCollector, eliminated 50 Math.hypot, kept CRLF & exact homeX rounding.
+- `file:src/vfx/vfxManager.ts` (file, 113 links): Replaced splice with active-count swap-and-pop pools, cached damage text stamps, batched lighter draws with fixed savedAlpha state tracking.
+- `file:tests/featureTests.ts` (file, 110 links): Registered Suite 58 (Resources), Suite 59 (Perf Wave 2), and Suite 60 (v4.5.5 Non-Circular PixelFX VFX) bringing total automated feature suites to 148.
+- `file:src/systems/combat.ts` (file, 73 links): Replaced 107 Math.hypot with AABB+distSq, pooled Set/enemy snapshots and scratch buffers, swap-and-popped removals, preserving v4.5.3 Overdrive parity.
+- `file:DEV_LOG.md` (file, 69 links): Updated current stage snapshot and prepended PIXTEL v4.5.5 Non-Circular PixelFX VFX Overhaul atop v4.5.4 Perf Wave 2 + v4.5.3 Resources.
+- `file:src/main.ts` (file, 55 links): Lazy-loaded HomeScreenUI, ClassSelectUI, AuthModalUI, RenameModalUI via race-guarded dynamic imports, cutting main chunk from 716.10 kB to 58.98 kB.
+- `file:src/ui/HUD.ts` (file, 53 links): Cached static minimap layer onto offscreen canvas (-35.6% fillRect, -71.4% save/restore), cached skill tooltip layout, and reused scratch collections.
+- `file:server/coopServer.ts` (file, 48 links): Added 6 O(1) Gateway peer indexes, >128 KB WS backpressure drop for non-critical relays, precompiled banned word matchers, and bounded session/chat sweeps.
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
 - `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
-- `file:src/graphics/pixelfxHeroModels.ts` (file, 34 links): v4.5.2 7-state hero animation core (idle/run/attack/charge/dash/skill_e/ult_q), Strafe & Kite applyStrafeLegs split, ANIM_TIMING_TABLE, 8-phase poses, 2-frame Smear Arcs & class pixel overlays merged into single v4.4.8 lighter pass with cached dash/glitch tints and LRU 420
-- `file:src/world/entities.ts` (file, 28 links): Added 7-state animation telemetry fields (attackAnimState, activeComboStep, attackAnimElement, skillRecastAnim, strafeDir, turnFlashTime, animFreezeTime, ultFlashTime, ultShakeEchoTime) alongside v4.5.0/v4.5.1 states
-- `decision:20261207130254-pixtel-v443-elemental-arsenal` (decision, 26 links): Added 26 multi-element Lv.4-24 equipment items across all 5 classes and 9 elements, innate weapon elements (+0), 15 ItemEffectSystem combat passives, 2 3-piece sets (set_tempest_tide, set_frost_void), 26 Codixel 24x24 icons, and wired all orphaned Ranger T2-T5 drops, shops, gacha
 
 ## Recent Decisions
-- **PIXTEL v4.5.3 — Non-Circular PixelFX VFX Overhaul (12 Sculptural Silhouettes, Zero Concentric Rings)** (`decision:20261209080958-pixtel-v453-noncircular`): Replaced circular ring primitives (p.ring/p.glowRing) across 12 PixTel pixelfx VFX modules (Batch 1 Items: tempest_astrolabe, chrono_disruptor, crimson_ward; Batch 1 Mobs: chrono_arbiter, amber_crucible, zephyr_moth, prism_arachnid; Core Combat: ember-nova, chroma-vortex, sonic-w
+- **PIXTEL v4.5.5 — Non-Circular PixelFX VFX Overhaul (12 Sculptural Silhouettes, Zero Concentric Rings)** (`decision:20261209082229-pixtel-v455-noncircular`): Replaced circular ring primitives (p.ring/p.glowRing) across 12 PixTel pixelfx VFX modules with distinct sculptural pixel silhouettes verified < 2ms/frame via pixelfx/scripts/check.mjs and guarded by Suite 60 (148/148 PASS) merged atop v4.5.4.
+- **PIXTEL v4.5.4 Performance Optimization Swarm Wave 2** (`decision:20261209065043-pixtel-v454-performance-optimization`): Eliminated 2 circular chunks, cut main entry 716->59 kB (-91.8%), pooled combat/VFX/render slots (0 Math.hypot), cleaned up 100% WebAudio nodes, cached HUD minimap/UI DOM, and added O(1) Gateway/Guild/Trade indexes + WS backpressure + Co-op compaction (-59.5%).
+- **PIXTEL v4.5.3 5-Class Custom Resource System & Per-Class Overdrive [Q]** (`decision:20261207160331-pixtel-v453-5class-custom`): Implemented bespoke class resource profiles for all 5 classes (Knight TL 120, Mage ML 140, Rogue NN 100, Tinker ĐN 120 with +40% turret regen aura, Ranger TT 110) with regenDelay, passive refunds, staminaCostPct discounts, and zero slow-walk exhaustion, plus distinct per-class Ov
+- **PIXTEL v4.4.4 Real-Footage Promo Suite, README Overhaul & Multi-Platform Launch Kit (Merged with v4.5.2)** (`decision:20261207154340-pixtel-v444-realfootage-promo`): Merged 100% real-gameplay PIXTEL v4.4.4 promo suite (4 MP4s, 4 GIFs, 14 PNGs, 4 Key Art via 4P WS + Mobile ?cinema=1), Co-op overlays, OG banner, README overhaul, 6 marketing/ docs, and preview report cleanly onto v4.5.2.
 - **v4.5.2 7-State Animation Overhaul merged with v4.4.8 Perf, v4.5.0 Rework, Perf Swarm & v4.5.1 Raid Bosses** (`decision:20261207153334-v452-7state-animation-overhaul`): Unified v4.5.2 7-state hero choreography (Strafe & Kite leg split, Smear Arcs, 60fps hitstop) cleanly atop v4.4.8 (cached getTintedCanvas, LRU 420, single merged lighter composite pass), v4.5.0 (skillRecastKind E2 & 5-class rework), Perf Swarm (1442a34) and v4.5.1 (4-role mobs & 
-- **v4.5.1 4-Role Mobs, 3-Phase Raid Bosses & High-Density Wave Render Perf** (`decision:20261207151705-v451-4role-mobs-3phase`): Differentiated regular mobs into Bruiser/Flanker/Artillery/Support + 3 Elite Affixes, standardized all 4 Raid Bosses to 100/65/30% 3-Phase with 3-color telegraphs, 3.5s Stagger Check, MMO Threat x2.5, and Phase 3 [Q] Bleach Zone cleanse, and optimized large waves with 1-pass batc
-- **PIXTEL v4.5.0+ Performance Optimization Swarm** (`decision:20261207150938-pixtel-v450-performance-optimization`): Merged v4.5.0 class rework with 4-layer performance optimizations (bundle/PWA, render loop, HUD/audio, server/Edge caching).
-- **PIXTEL v4.5.0 MMORPG Power Budget, Per-Level statGrowth & MOBA x MMORPG 5-Class Rework** (`decision:20261207144259-pixtel-v450-mmorpg-power`): Rebalanced all 5 classes baseStats and uiBars to MMORPG Power Budget, added per-level statGrowth in recalculatePlayerStats, added sub-frame FPS remainder carryover in scheduleNextAttackTime, reworked all 5 class Passives + 20 MOBA x MMORPG skills (Recast E2, Shield Wall, Gravity 
 
 ## Stale Files (Need Re-reading)
 - `file:.brain/INDEX.md` (.brain/INDEX.md)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)
 - `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
+- `file:public/data/wiki-catalog.json` (public/data/wiki-catalog.json)
 - `file:.agents/skills/codixel/LICENSE` (.agents/skills/codixel/LICENSE)
 - `file:.agents/skills/codixel/SKILL.md` (.agents/skills/codixel/SKILL.md)
 - `file:.agents/skills/codixel/core/pixel.js` (.agents/skills/codixel/core/pixel.js)
@@ -60,3 +61,6 @@
 - `file:.agents/skills/spritecook-build-ui-kits/agents/openai.yaml` (.agents/skills/spritecook-build-ui-kits/agents/openai.yaml)
 - `file:.agents/skills/spritecook-generate-sprites/SKILL.md` (.agents/skills/spritecook-generate-sprites/SKILL.md)
 - `file:.agents/skills/spritecook-generate-sprites/references/character-workflows.md` (.agents/skills/spritecook-generate-sprites/references/character-workflows.md)
+- `file:.agents/skills/spritecook-generate-tilesets/SKILL.md` (.agents/skills/spritecook-generate-tilesets/SKILL.md)
+- `file:.agents/skills/spritecook-polish-sprites/.gitignore` (.agents/skills/spritecook-polish-sprites/.gitignore)
+- `file:.agents/skills/spritecook-polish-sprites/SKILL.md` (.agents/skills/spritecook-polish-sprites/SKILL.md)

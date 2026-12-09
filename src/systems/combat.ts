@@ -1,4 +1,4 @@
-import { getClassDef } from "../data/classes";
+import { computeEffectiveResourceCost, getClassDef, getClassResource } from "../data/classes";
 import { ENEMIES } from "../data/enemies";
 import { rollBossHiddenDrops } from "../data/hiddenItems";
 import { ITEMS, RARITY_INFO, getItemTier } from "../data/items";
@@ -51,7 +51,7 @@ import type { LiveFxEntry, VfxManager } from "../vfx/vfxManager";
 import { PAL } from "../vfx/pixelfx/core/index.js";
 import { sfx } from "../audio/chiptuneSynth";
 import type { InventorySystem } from "./inventorySystem";
-import { ItemEffectSystem } from "./ItemEffectSystem";
+import { ItemEffectSystem, type PassiveDamageFn } from "./ItemEffectSystem";
 import type { QuestSystem } from "./questSystem";
 import {
   computeAttackSpeedSnapshot,
@@ -61,6 +61,7 @@ import {
   scheduleNextAttackTime,
 } from "./attackSpeed";
 import {
+  type TargetCandidate,
   computeBossPhaseForHp,
   decayEnemyThreat,
   pickTacticalTarget,
@@ -300,6 +301,21 @@ const MAP_RECOMMENDED_TIER: Record<MapId, number> = {
   ruins: 5,
 };
 
+const TURRET_SPREAD_SINGLE: readonly number[] = [0];
+const TURRET_SPREAD_SUPER: readonly number[] = [-0.16, 0, 0.16];
+const VORTEX_POOL: readonly InfusableElement[] = ["void", "fire", "ice", "volt", "chroma"];
+const METEOR_ELEMS: readonly ElementType[] = ["fire", "chroma", "prism"];
+const CROSS_ANGLES_STD: readonly number[] = [0, Math.PI / 2];
+const CROSS_ANGLES_DIAG: readonly number[] = [Math.PI / 4, (Math.PI * 3) / 4];
+const HOUND_SONIC_OFFSETS: readonly number[] = [-0.18, 0, 0.18];
+const IMP_PRESETS: readonly string[] = ["proj-icelance", "proj-laser", "proj-amber"];
+const BEETLE_FIRE_OFFSETS: readonly number[] = [-0.14, 0, 0.14];
+const WRAITH_BLADE_OFFSETS: readonly number[] = [-0.15, 0.15];
+const BEAM_FRACS_GATEKEEPER: readonly number[] = [0.4, 0.78];
+const BEAM_FRACS_ROOT: readonly number[] = [0.42, 0.78];
+const BEAM_FRACS_ERASER: readonly number[] = [0.35, 0.72];
+const BOSS_AMBER_OFFSETS: readonly number[] = [-0.2, 0, 0.2];
+
 export function computeRegionalWeaponTierMultiplier(
   weaponTier: number,
   mapRecommendedTier: number,
@@ -338,11 +354,203 @@ export class CombatSystem {
     hitPreset: string;
   }> = [];
 
+  private lastLowResourceCueAt = 0;
+  private _skillOverdriveSuppress = 0;
+
+  // Reusable scratch buffers & pools to avoid per-frame GC allocations in hot loops
+  private _numSetPool: Set<number>[] = [];
+  private _activeProjUidScratch = new Set<number>();
+  private _activeMineUidScratch = new Set<number>();
+  private _killedHiddenIdsScratch = new Set<string>();
+  private _guaranteedDropIdsScratch = new Set<string>();
+  private _enemySnapPool: EnemyEntity[][] = [];
+  private _enemySnapDepth = 0;
+  private _nearestBuf: EnemyEntity[] = [];
+  private _nearestDistSqBuf: number[] = [];
+  private _bounceScratch: EnemyEntity[] = [];
+  private _chainScratch: EnemyEntity[] = [];
+  private _alongEnemiesScratch: EnemyEntity[] = [];
+  private _alongValsScratch: number[] = [];
+  private _litTotemsScratch: Array<{ element: InfusableElement; x: number; y: number; lit: boolean; hitFlash: number }> = [];
+  private _targetCandidatesScratch: TargetCandidate[] = [];
+  private _targetCandidatePool: TargetCandidate[] = [];
+  private _validCoopTargetsScratch: Array<{ id: string; x: number; y: number; shieldGuard: boolean; classId?: ClassId }> = [];
+  private _validCoopPool: Array<{ id: string; x: number; y: number; shieldGuard: boolean; classId?: ClassId }> = [];
+
+  private _passiveCtx: CombatContext | null = null;
+  private readonly _passiveDmg02: PassiveDamageFn = (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.2) => {
+    if (this._passiveCtx) this.damageEnemy(this._passiveCtx, tgt, pdmg, c, preset, el, kx, ky, pm, true);
+  };
+  private readonly _passiveDmg05: PassiveDamageFn = (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.5) => {
+    if (this._passiveCtx) this.damageEnemy(this._passiveCtx, tgt, pdmg, c, preset, el, kx, ky, pm, true);
+  };
+  private readonly _passiveDmg06: PassiveDamageFn = (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.6) => {
+    if (this._passiveCtx) this.damageEnemy(this._passiveCtx, tgt, pdmg, c, preset, el, kx, ky, pm, true);
+  };
+  private readonly _onHitOpts = {
+    fromPassive: false,
+    dealPassiveDamage: this._passiveDmg05,
+  };
+
+  private _acquireNumSet(): Set<number> {
+    return this._numSetPool.pop() ?? new Set<number>();
+  }
+
+  private _releaseNumSet(s: Set<number> | undefined | null): void {
+    if (!s) return;
+    s.clear();
+    if (this._numSetPool.length < 256) {
+      this._numSetPool.push(s);
+    }
+  }
+
+  private _removeProjectileSwap(projectiles: ProjectileEntity[], idx: number): void {
+    const p = projectiles[idx];
+    this._releaseNumSet(p.hitSet);
+    if (p.outboundHitSet) {
+      this._releaseNumSet(p.outboundHitSet);
+      p.outboundHitSet = undefined;
+    }
+    if (p.overclockedTurrets) {
+      this._releaseNumSet(p.overclockedTurrets);
+      p.overclockedTurrets = undefined;
+    }
+    const last = projectiles.pop()!;
+    if (idx < projectiles.length) {
+      projectiles[idx] = last;
+    }
+  }
+
+  private _acquireEnemySnap(enemies: readonly EnemyEntity[]): EnemyEntity[] {
+    let buf = this._enemySnapPool[this._enemySnapDepth];
+    if (!buf) {
+      buf = [];
+      this._enemySnapPool[this._enemySnapDepth] = buf;
+    }
+    this._enemySnapDepth++;
+    const len = enemies.length;
+    buf.length = len;
+    for (let i = 0; i < len; i++) {
+      buf[i] = enemies[i];
+    }
+    return buf;
+  }
+
+  private _releaseEnemySnap(buf: EnemyEntity[]): void {
+    buf.length = 0;
+    this._enemySnapDepth--;
+  }
+
+  private _collectNearestEnemies(
+    enemies: readonly EnemyEntity[],
+    cx: number,
+    cy: number,
+    baseRadius: number,
+    addEnemyRadius: boolean,
+    maxCount: number,
+    excludeEnemy?: EnemyEntity,
+    excludeSet?: ReadonlySet<number>
+  ): number {
+    let count = 0;
+    const buf = this._nearestBuf;
+    const dists = this._nearestDistSqBuf;
+    const hasRadiusCap = baseRadius < Infinity;
+    const len = enemies.length;
+    for (let i = 0; i < len; i++) {
+      const en = enemies[i];
+      if (en === excludeEnemy || en.hp <= 0) continue;
+      if (excludeSet && excludeSet.has(en.uid)) continue;
+      const dx = en.x - cx;
+      const dy = en.y - cy;
+      if (hasRadiusCap) {
+        const r = addEnemyRadius ? baseRadius + en.radius : baseRadius;
+        if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+        const dSq = dx * dx + dy * dy;
+        if (dSq > r * r) continue;
+        if (count < maxCount) {
+          let pos = count;
+          while (pos > 0 && dSq < dists[pos - 1]) {
+            buf[pos] = buf[pos - 1];
+            dists[pos] = dists[pos - 1];
+            pos--;
+          }
+          buf[pos] = en;
+          dists[pos] = dSq;
+          count++;
+        } else if (dSq < dists[maxCount - 1]) {
+          let pos = maxCount - 1;
+          while (pos > 0 && dSq < dists[pos - 1]) {
+            buf[pos] = buf[pos - 1];
+            dists[pos] = dists[pos - 1];
+            pos--;
+          }
+          buf[pos] = en;
+          dists[pos] = dSq;
+        }
+      } else {
+        const dSq = dx * dx + dy * dy;
+        if (count < maxCount) {
+          let pos = count;
+          while (pos > 0 && dSq < dists[pos - 1]) {
+            buf[pos] = buf[pos - 1];
+            dists[pos] = dists[pos - 1];
+            pos--;
+          }
+          buf[pos] = en;
+          dists[pos] = dSq;
+          count++;
+        } else if (dSq < dists[maxCount - 1]) {
+          let pos = maxCount - 1;
+          while (pos > 0 && dSq < dists[pos - 1]) {
+            buf[pos] = buf[pos - 1];
+            dists[pos] = dists[pos - 1];
+            pos--;
+          }
+          buf[pos] = en;
+          dists[pos] = dSq;
+        }
+      }
+    }
+    return count;
+  }
+
+  private _notifyInsufficientResource(ctx: CombatContext, needed: number, actionTag: string): void {
+    const now = Date.now();
+    if (now - this.lastLowResourceCueAt < 650) return;
+    this.lastLowResourceCueAt = now;
+    const res = getClassResource(ctx.player.classId);
+    ctx.vfx.spawnDamageText(
+      ctx.player.x,
+      ctx.player.y - 20,
+      `THIẾU ${res.name.toUpperCase()} (${Math.floor(ctx.player.stamina)}/${needed})`,
+      { color: res.color }
+    );
+    ctx.notify(
+      `Không đủ ${res.name} cho ${actionTag} (${Math.floor(ctx.player.stamina)}/${needed})!`,
+      "warn"
+    );
+  }
+
   public reset(): void {
     this._mineLiveFx.clear();
     this._finisherProjTokens.clear();
     this._comboShotTokens.clear();
     this._pendingShatterTicks.length = 0;
+    this.lastLowResourceCueAt = 0;
+    this._skillOverdriveSuppress = 0;
+    this._activeProjUidScratch.clear();
+    this._activeMineUidScratch.clear();
+    this._killedHiddenIdsScratch.clear();
+    this._guaranteedDropIdsScratch.clear();
+    this._enemySnapDepth = 0;
+    this._nearestBuf.length = 0;
+    this._bounceScratch.length = 0;
+    this._chainScratch.length = 0;
+    this._alongEnemiesScratch.length = 0;
+    this._litTotemsScratch.length = 0;
+    this._targetCandidatesScratch.length = 0;
+    this._validCoopTargetsScratch.length = 0;
+    this._passiveCtx = null;
   }
 
   private _getCoopPartySize(ctx: CombatContext): number {
@@ -354,28 +562,34 @@ export class CombatSystem {
     );
   }
 
-  private _pruneFinisherProjTokens(ctx: CombatContext): void {
-    if (this._finisherProjTokens.size === 0) return;
-    const activeUids = new Set<number>();
-    for (const p of ctx.projectiles) activeUids.add(p.uid);
-    for (const uid of this._finisherProjTokens.keys()) {
-      if (!activeUids.has(uid)) this._finisherProjTokens.delete(uid);
+  private _pruneProjTokens(ctx: CombatContext): void {
+    if (this._finisherProjTokens.size === 0 && this._comboShotTokens.size === 0) return;
+    const activeUids = this._activeProjUidScratch;
+    activeUids.clear();
+    const projs = ctx.projectiles;
+    for (let i = 0; i < projs.length; i++) {
+      activeUids.add(projs[i].uid);
     }
-  }
-
-  private _pruneComboShotTokens(ctx: CombatContext): void {
-    if (this._comboShotTokens.size === 0) return;
-    const activeUids = new Set<number>();
-    for (const p of ctx.projectiles) activeUids.add(p.uid);
-    for (const uid of this._comboShotTokens.keys()) {
-      if (!activeUids.has(uid)) this._comboShotTokens.delete(uid);
+    if (this._finisherProjTokens.size > 0) {
+      for (const uid of this._finisherProjTokens.keys()) {
+        if (!activeUids.has(uid)) this._finisherProjTokens.delete(uid);
+      }
     }
+    if (this._comboShotTokens.size > 0) {
+      for (const uid of this._comboShotTokens.keys()) {
+        if (!activeUids.has(uid)) this._comboShotTokens.delete(uid);
+      }
+    }
+    activeUids.clear();
   }
 
   private _pruneMineLiveFx(ctx: CombatContext): void {
     if (this._mineLiveFx.size === 0) return;
-    const activeMineUids = new Set<number>();
-    for (const h of ctx.hazards) {
+    const activeMineUids = this._activeMineUidScratch;
+    activeMineUids.clear();
+    const hazards = ctx.hazards;
+    for (let i = 0; i < hazards.length; i++) {
+      const h = hazards[i];
       if (h.kind === "quantum_mine") activeMineUids.add(h.uid);
     }
     const livePool = (ctx.vfx as unknown as { livePool?: readonly LiveFxEntry[] } | null | undefined)?.livePool;
@@ -388,6 +602,7 @@ export class CombatSystem {
         this._mineLiveFx.delete(mUid);
       }
     }
+    activeMineUids.clear();
   }
 
   private _fx(ctx: CombatContext): ItemEffectSystem {
@@ -404,35 +619,56 @@ export class CombatSystem {
 
   private _triggerChainLightning(ctx: CombatContext, ox: number, oy: number, mult = 0.55, maxTargets = 3) {
     const { vfx, spawner } = ctx;
-    const cands = spawner.enemies
-      .filter((en) => en.hp > 0 && Math.hypot(en.x - ox, en.y - oy) <= 135)
-      .sort((a, b) => Math.hypot(a.x - ox, a.y - oy) - Math.hypot(b.x - ox, b.y - oy))
-      .slice(0, maxTargets);
-    for (const tgt of cands) {
+    const count = this._collectNearestEnemies(spawner.enemies, ox, oy, 135, false, maxTargets);
+    if (count === 0) return;
+    const cands = this._chainScratch;
+    cands.length = count;
+    for (let i = 0; i < count; i++) cands[i] = this._nearestBuf[i];
+    for (let i = 0; i < count; i++) {
+      const tgt = cands[i];
+      cands[i] = undefined!;
+      if (!tgt || tgt.hp <= 0) continue;
       const { dmg, crit } = this._rollDamage(ctx, mult, 8, true, tgt);
       vfx.spawnPooled("zap-hit", { x: tgt.x, y: tgt.y - 8, scale: 0.9 });
       this.damageEnemy(ctx, tgt, dmg, crit, "zap-hit", "volt", 0, 0, 0.9);
     }
-    if (cands.length > 0) sfx.playShoot(980);
+    cands.length = 0;
+    sfx.playShoot(980);
   }
 
   private _triggerFlameRing(ctx: CombatContext, mult = 0.65) {
     const { player, vfx, spawner } = ctx;
     vfx.spawnPooled("explode-fire", { x: player.x, y: player.y - 6, scale: 1.0 });
-    for (const en of [...spawner.enemies]) {
-      const d = Math.hypot(en.x - player.x, en.y - player.y);
-      if (d <= 54 + en.radius) {
-        const { dmg, crit } = this._rollDamage(ctx, mult, 6, true, en);
-        en.burnTime = Math.max(en.burnTime, 2.5);
-        this.damageEnemy(ctx, en, dmg, crit, "hit-fire", "fire", (en.x - player.x) / (d || 1), (en.y - player.y) / (d || 1), 0.9);
+    const snap = this._acquireEnemySnap(spawner.enemies);
+    try {
+      for (let i = 0; i < snap.length; i++) {
+        const en = snap[i];
+        const r = 54 + en.radius;
+        const dx = en.x - player.x;
+        const dy = en.y - player.y;
+        if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+        const dSq = dx * dx + dy * dy;
+        if (dSq <= r * r) {
+          const d = Math.sqrt(dSq) || 1;
+          const { dmg, crit } = this._rollDamage(ctx, mult, 6, true, en);
+          en.burnTime = Math.max(en.burnTime, 2.5);
+          this.damageEnemy(ctx, en, dmg, crit, "hit-fire", "fire", dx / d, dy / d, 0.9);
+        }
       }
+    } finally {
+      this._releaseEnemySnap(snap);
     }
   }
 
   private _alertCampPack(ctx: CombatContext, src: EnemyEntity) {
-    for (const ally of ctx.spawner.enemies) {
-      if (ally === src || ally.state !== "patrol") continue;
-      if (ally.campId === src.campId && Math.hypot(ally.x - src.x, ally.y - src.y) <= 125) {
+    const enemies = ctx.spawner.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const ally = enemies[i];
+      if (ally === src || ally.state !== "patrol" || ally.campId !== src.campId) continue;
+      const dx = ally.x - src.x;
+      const dy = ally.y - src.y;
+      if (Math.abs(dx) > 125 || Math.abs(dy) > 125) continue;
+      if (dx * dx + dy * dy <= 15625) {
         ally.state = "aggro";
         ally.alertTimer = 0.72;
         ally.aiTimer = Math.min(ally.aiTimer, 0.65 + Math.random() * 0.4);
@@ -445,7 +681,7 @@ export class CombatSystem {
     return Math.max(1, Math.round(e.atk * weaken));
   }
 
-  /** Prism Knight Passive — Phản Chiếu Lăng Kính: +1 Quang Năng (max 5). */
+  /** Prism Knight Passive — Phản Chiếu Lăng Kính: +1 Quang Năng (max 5; hitting 5 refunds +15 Thể Lực). */
   private _gainKnightPrismStack(ctx: CombatContext, amount = 1) {
     const { player, vfx } = ctx;
     if (player.classId !== "prism_knight") return;
@@ -454,9 +690,10 @@ export class CombatSystem {
     player.knightPrismStacks = next;
     player.knightPrismTimer = 10.0;
     if (next === 5 && prev < 5) {
-      vfx.spawnDamageText(player.x, player.y - 20, "✦ QUANG NĂNG 5/5!", {
+      player.stamina = Math.min(player.maxStamina, player.stamina + 15);
+      vfx.spawnDamageText(player.x, player.y - 20, "✦ QUANG NĂNG 5/5! +15 TL", {
         crit: true,
-        color: "#5ef2ff",
+        color: "#f5b942",
       });
     }
   }
@@ -496,47 +733,71 @@ export class CombatSystem {
     });
 
     const waveBase = Math.max(8, Math.round(player.atk * 0.95 + player.def * 0.6));
-    for (const en of [...spawner.enemies]) {
-      if (en.hp <= 0) continue;
-      const dx = en.x - player.x;
-      const dy = en.y - player.y;
-      const d = Math.hypot(dx, dy);
-      if (d <= 68 + en.radius) {
-        this._damageShieldPct(ctx, en, 0.2, 20);
-        this.damageEnemy(
-          ctx,
-          en,
-          waveBase,
-          false,
-          "crit-gold",
-          "prism",
-          dx / (d || 1),
-          dy / (d || 1),
-          1.4,
-          true,
-          "skill"
-        );
+    const snap = this._acquireEnemySnap(spawner.enemies);
+    try {
+      for (let i = 0; i < snap.length; i++) {
+        const en = snap[i];
+        if (en.hp <= 0) continue;
+        const r = 68 + en.radius;
+        const dx = en.x - player.x;
+        const dy = en.y - player.y;
+        if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+        const dSq = dx * dx + dy * dy;
+        if (dSq <= r * r) {
+          const d = Math.sqrt(dSq) || 1;
+          this._damageShieldPct(ctx, en, 0.2, 20);
+          this.damageEnemy(
+            ctx,
+            en,
+            waveBase,
+            false,
+            "crit-gold",
+            "prism",
+            dx / d,
+            dy / d,
+            1.4,
+            true,
+            "skill"
+          );
+        }
       }
+    } finally {
+      this._releaseEnemySnap(snap);
     }
   }
 
-  /** Chroma Mage Passive — Cộng Hưởng Sắc Độ: 2-element reaction explodes small AoE, -0.5s [E] CD & +10% Move Speed 1.5s. */
+  /** Chroma Mage Passive — Cộng Hưởng Sắc Độ: 2-element reaction explodes AoE, refunds +12 Ma Lực, +8 Overdrive, -0.5s [E] CD & +10% Move Speed 1.5s. */
   private _triggerMageResonancePassive(ctx: CombatContext, target: EnemyEntity) {
     const { player, spawner, vfx } = ctx;
     if (player.classId !== "chroma_mage") return;
+    const mageRes = getClassResource("chroma_mage");
+    player.stamina = Math.min(player.maxStamina, player.stamina + 12);
+    player.overdrive = Math.min(100, player.overdrive + mageRes.overdriveGain.special);
     player.skillCd = Math.max(0, player.skillCd - 0.5);
     player.speedBuffTime = Math.max(player.speedBuffTime, 1.5);
     player.speedBuffPct = Math.max(player.speedBuffPct, 0.1);
     const pulseDmg = Math.max(5, Math.round((player.atk + (player.mag ?? 0)) * 0.45));
     vfx.spawnPooled("arcane-burst", { x: target.x, y: target.y - 6, scale: 0.78 });
-    vfx.spawnDamageText(target.x, target.y - 22, "✦ CỘNG HƯỞNG (-0.5s E)", {
-      color: "#ff66d8",
+    vfx.spawnDamageText(target.x, target.y - 22, "✦ CỘNG HƯỞNG (+12 ML · -0.5s E)", {
+      color: "#3b9eff",
     });
-    for (const en of [...spawner.enemies]) {
-      if (en.hp <= 0) continue;
-      if (Math.hypot(en.x - target.x, en.y - target.y) <= 44 + en.radius) {
-        this.damageEnemy(ctx, en, pulseDmg, false, "crit-gold", undefined, 0, 0, 0.4, true, "skill");
+    const tx = target.x;
+    const ty = target.y;
+    const snap = this._acquireEnemySnap(spawner.enemies);
+    try {
+      for (let i = 0; i < snap.length; i++) {
+        const en = snap[i];
+        if (en.hp <= 0) continue;
+        const r = 44 + en.radius;
+        const dx = en.x - tx;
+        const dy = en.y - ty;
+        if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+        if (dx * dx + dy * dy <= r * r) {
+          this.damageEnemy(ctx, en, pulseDmg, false, "crit-gold", undefined, 0, 0, 0.4, true, "skill");
+        }
       }
+    } finally {
+      this._releaseEnemySnap(snap);
     }
   }
 
@@ -552,23 +813,33 @@ export class CombatSystem {
     }
   }
 
-  /** Bit Rogue N3 Execute: detonate all Dấu Ấn Hư Không stacks for % missing HP [Void] damage. */
+  /** Bit Rogue N3 Execute: detonate all Dấu Ấn Hư Không stacks for % missing HP [Void] damage, refunding +15 Nội Năng (and +10 Overdrive at 3 stacks). */
   private _detonateRogueVoidMarks(ctx: CombatContext, e: EnemyEntity) {
     const { player, vfx } = ctx;
     const stacks = e.voidMarkStacks ?? 0;
     if (stacks <= 0 || e.hp <= 0) return;
     e.voidMarkStacks = 0;
     e.voidMarkTimer = 0;
+    player.stamina = Math.min(player.maxStamina, player.stamina + 15);
+    if (stacks >= 3) {
+      const rogueRes = getClassResource("bit_rogue");
+      player.overdrive = Math.min(100, player.overdrive + rogueRes.overdriveGain.special);
+    }
     const missingHp = Math.max(0, e.maxHp - e.hp);
     const pctMissing = 0.045 * stacks;
     const minDmg = Math.max(6, Math.round(player.atk * 0.45 * stacks));
     const maxDmg = Math.max(minDmg, Math.round(player.atk * 1.45 * stacks));
     const rawExec = Math.max(minDmg, Math.min(maxDmg, Math.round(missingHp * pctMissing + player.atk * 0.35 * stacks)));
     vfx.spawnPooled("explode-void", { x: e.x, y: e.y - 6, scale: 0.96 });
-    vfx.spawnDamageText(e.x, e.y - 22, `✦ KÍCH NỔ x${stacks}!`, {
-      crit: true,
-      color: "#d56bff",
-    });
+    vfx.spawnDamageText(
+      e.x,
+      e.y - 22,
+      stacks >= 3 ? `✦ KÍCH NỔ x3! +15 NN · +10% Q` : `✦ KÍCH NỔ x${stacks}! +15 NN`,
+      {
+        crit: true,
+        color: "#d56bff",
+      }
+    );
     sfx.playExplosion();
     this.damageEnemy(ctx, e, rawExec, true, "explode-void", "void", 0, 0, 1.15, true, "heavy");
   }
@@ -583,15 +854,21 @@ export class CombatSystem {
     sfx.playBlock();
   }
 
-  /** Chroma Ranger Passive — Điểm Yếu Sắc Độ: 3 consecutive hits on same target pop %MaxHP [Wind] dmg & +15% ASPD (max 3 stacks). */
+  /** Chroma Ranger Passive — Điểm Yếu Sắc Độ: 3 consecutive hits pop %MaxHP [Wind] dmg, +12 Tập Trung, +8 Overdrive & +15% ASPD (max 3 stacks). */
   private _onRangerMarkHit(ctx: CombatContext, e: EnemyEntity) {
     const { player, spawner, vfx } = ctx;
     if (player.classId !== "chroma_ranger" || e.hp <= 0) return;
 
     if (player.rangerMarkTargetUid !== e.uid) {
       if (player.rangerMarkTargetUid != null) {
-        const prevEnemy = spawner.enemies.find((en) => en.uid === player.rangerMarkTargetUid);
-        if (prevEnemy) prevEnemy.rangerMarkStacks = 0;
+        const prevUid = player.rangerMarkTargetUid;
+        const enemies = spawner.enemies;
+        for (let ei = 0; ei < enemies.length; ei++) {
+          if (enemies[ei].uid === prevUid) {
+            enemies[ei].rangerMarkStacks = 0;
+            break;
+          }
+        }
       }
       player.rangerMarkTargetUid = e.uid;
       player.rangerMarkStacks = 1;
@@ -611,6 +888,9 @@ export class CombatSystem {
     // 3rd consecutive hit -> POP Điểm Yếu Sắc Độ!
     player.rangerMarkStacks = 0;
     e.rangerMarkStacks = 0;
+    const rangerRes = getClassResource("chroma_ranger");
+    player.stamina = Math.min(player.maxStamina, player.stamina + 12);
+    player.overdrive = Math.min(100, player.overdrive + rangerRes.overdriveGain.special);
     player.rangerPassiveAspdStacks = Math.min(3, (player.rangerPassiveAspdStacks ?? 0) + 1);
     player.rangerPassiveAspdTimer = 3.0;
 
@@ -624,7 +904,7 @@ export class CombatSystem {
     vfx.spawnDamageText(
       e.x,
       e.y - 22,
-      `✦ ĐIỂM YẾU! (+${(player.rangerPassiveAspdStacks ?? 1) * 15}% ASPD)`,
+      `✦ ĐIỂM YẾU! +12 TT · +${(player.rangerPassiveAspdStacks ?? 1) * 15}% ASPD`,
       { crit: true, color: "#38e89e" }
     );
     this.damageEnemy(ctx, e, procDmg, true, "crit-gold", "wind", 0, 0, 1.2, true, "heavy", undefined, 85, true);
@@ -832,27 +1112,30 @@ export class CombatSystem {
     ctx?: CombatContext
   ): { x: number; y: number } {
     let effectiveReach = reach;
+    const cosA = Math.cos(ang);
+    const sinA = Math.sin(ang);
     if (ctx) {
-      const cosA = Math.cos(ang);
-      const sinA = Math.sin(ang);
-      let nearestFrontDist = Infinity;
-      for (const e of ctx.spawner.enemies) {
+      let nearestFrontDistSq = 324; // 18 * 18
+      const enemies = ctx.spawner.enemies;
+      for (let ei = 0; ei < enemies.length; ei++) {
+        const e = enemies[ei];
         if (e.hp <= 0) continue;
         const dx = e.x - player.x;
         const dy = e.y - player.y;
-        const d = Math.hypot(dx, dy);
-        if (d < 18 && dx * cosA + dy * sinA >= -2 && d < nearestFrontDist) {
-          nearestFrontDist = d;
+        if (Math.abs(dx) >= 18 || Math.abs(dy) >= 18) continue;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < nearestFrontDistSq && dx * cosA + dy * sinA >= -2) {
+          nearestFrontDistSq = dSq;
         }
       }
-      if (nearestFrontDist < 18) {
-        effectiveReach = Math.min(reach, Math.max(0, nearestFrontDist * 0.45));
+      if (nearestFrontDistSq < 324) {
+        effectiveReach = Math.min(reach, Math.max(0, Math.sqrt(nearestFrontDistSq) * 0.45));
       }
     }
-    const targetX = player.x + Math.cos(ang) * effectiveReach;
-    const targetY = player.y - 13 + Math.sin(ang) * effectiveReach * 0.72;
+    const targetX = player.x + cosA * effectiveReach;
+    const targetY = player.y - 13 + sinA * effectiveReach * 0.72;
     if (ctx && ctx.world.getTileAtWorld(targetX, targetY) === 2) {
-      for (const t of [0.75, 0.5, 0.25, 0]) {
+      for (let t = 0.75; t >= 0; t -= 0.25) {
         const cx = player.x + (targetX - player.x) * t;
         const cy = player.y + (targetY - player.y) * t;
         if (ctx.world.getTileAtWorld(cx, cy) !== 2) {
@@ -1536,17 +1819,18 @@ export class CombatSystem {
         return;
       }
     }
-    const costFactor = Math.max(0.55, 1 + (player.staminaCostPct || 0) / 100);
-    const stamCost = Math.max(10, Math.round(26 * costFactor));
+    const res = getClassResource(player.classId);
+    const stamCost = computeEffectiveResourceCost(res.costs.charge, player.staminaCostPct);
 
-    if (player.stamina < stamCost - 4) {
+    if (player.stamina < stamCost) {
+      this._notifyInsufficientResource(ctx, stamCost, "Tụ Lực");
       this.performPrimaryAttack(ctx);
       return;
     }
 
     const netCost = justCharge ? Math.max(4, stamCost - 6) : stamCost;
     player.stamina = Math.max(0, player.stamina - netCost);
-    player.staminaRegenDelay = 0.9;
+    player.staminaRegenDelay = res.regenDelay;
     const nowTime = player.combatTime ?? 0;
     const chgSnap = this.getPlayerAttackSnapshot(ctx);
     const chgInterval = Math.max(0.28, chgSnap.effectiveAttackInterval * 1.15);
@@ -1626,8 +1910,9 @@ export class CombatSystem {
       const tgt = this._resolveZoneTarget(ctx, ang, 115, 58);
       const ldx = tgt.x - player.x;
       const ldy = tgt.y - player.y;
-      const lDist = Math.hypot(ldx, ldy);
-      if (lDist > 4) {
+      const lDistSq = ldx * ldx + ldy * ldy;
+      if (lDistSq > 16) {
+        const lDist = Math.sqrt(lDistSq);
         const steps = Math.max(1, Math.ceil(lDist / 14));
         for (let s = 0; s < steps; s++) {
           ctx.world.moveWithCollision(player, ldx / steps, ldy / steps, player.radius);
@@ -1860,9 +2145,11 @@ export class CombatSystem {
       const aimY = primaryTarget ? primaryTarget.y : player.y + Math.sin(ang) * 120;
       for (const t of ctx.turrets) {
         this._overclockTurret(ctx, t);
-        const tAng = Math.atan2(aimY - t.y, aimX - t.x);
+        const bdx = aimX - t.x;
+        const bdy = aimY - t.y;
+        const tAng = Math.atan2(bdy, bdx);
         t.angle = tAng;
-        const beamLen = Math.max(120, Math.min(200, Math.hypot(aimX - t.x, aimY - t.y) + 28));
+        const beamLen = Math.max(120, Math.min(200, Math.sqrt(bdx * bdx + bdy * bdy) + 28));
         vfx.spawnLive("pixtel/prism-beam", {
           x: t.x,
           y: t.y - 6,
@@ -1962,6 +2249,9 @@ export class CombatSystem {
       getWeaponSkillForItem(wpn.defId);
     const wsId = ws?.id ?? "ws_shield_bash";
 
+    const cdef = getClassDef(player.classId);
+    const res = cdef.resource;
+
     // Active Recast [E2] executes immediately during the recast window while base skillCd ticks,
     // unless the player swapped to a different weapon skill or their cooldown was fully reset!
     if (player.skillRecastKind && (player.skillRecastTimer ?? 0) > 0) {
@@ -1971,7 +2261,21 @@ export class CombatSystem {
         (player.skillRecastKind === "rogue_shadow_return" && wsId === "ws_shadow_step");
       if (recastMatchesWeapon && player.skillCd > 0) {
         if ((player.skillRecastLockout ?? 0) > 0) return;
-        this._executeSkillRecastE(ctx);
+        const e2Cost = computeEffectiveResourceCost(res.costs.skillE2, player.staminaCostPct);
+        if (e2Cost > 0) {
+          if (player.stamina < e2Cost) {
+            this._notifyInsufficientResource(ctx, e2Cost, "[E2]");
+            return;
+          }
+          player.stamina = Math.max(0, player.stamina - e2Cost);
+          player.staminaRegenDelay = res.regenDelay;
+        }
+        this._skillOverdriveSuppress++;
+        try {
+          this._executeSkillRecastE(ctx);
+        } finally {
+          this._skillOverdriveSuppress--;
+        }
         return;
       }
       // Weapon changed or CD fully reset: clear stale recast state and proceed with fresh E1 cast
@@ -1982,7 +2286,17 @@ export class CombatSystem {
 
     if (player.skillCd > 0) return;
 
-    const cdef = getClassDef(player.classId);
+    const eCost = computeEffectiveResourceCost(ws?.staminaCost ?? res.costs.skillE, player.staminaCostPct);
+    if (eCost > 0 && player.stamina < eCost) {
+      this._notifyInsufficientResource(ctx, eCost, ws?.name ?? "[E]");
+      return;
+    }
+    if (eCost > 0) {
+      player.stamina = Math.max(0, player.stamina - eCost);
+      player.staminaRegenDelay = res.regenDelay;
+    }
+    player.overdrive = Math.min(100, player.overdrive + res.overdriveGain.skillE);
+
     const cdMult = Math.max(0.55, 1 + (player.skillCdPct || 0) / 100);
     const huntCdMult =
       player.classId === "chroma_ranger" && (player.chromaticHuntTime ?? 0) > 0 ? 0.6 : 1.0;
@@ -2001,7 +2315,12 @@ export class CombatSystem {
 
     // Execute Weapon-Specific Skill + Element-tinted 16-bit SFX!
     sfx.playWeaponSkill(wsId, skillElem);
-    this._executeWeaponSkill(ctx, wsId, ang, skillElem, wpPos);
+    this._skillOverdriveSuppress++;
+    try {
+      this._executeWeaponSkill(ctx, wsId, ang, skillElem, wpPos);
+    } finally {
+      this._skillOverdriveSuppress--;
+    }
 
     // Ensure every [E] weapon skill runs in the dedicated "skill_e" animation state with element smear color!
     if (player.attackAnimTime > 0) {
@@ -2083,9 +2402,10 @@ export class CombatSystem {
       if (lock) {
         const dx = dstX - lock.cx;
         const dy = dstY - lock.cy;
-        const d = Math.hypot(dx, dy);
         const maxR = lock.radius - player.radius - 4;
-        if (d > maxR && d > 0.01) {
+        const dSq = dx * dx + dy * dy;
+        if (dSq > maxR * maxR && dSq > 0.0001) {
+          const d = Math.sqrt(dSq);
           dstX = lock.cx + (dx / d) * maxR;
           dstY = lock.cy + (dy / d) * maxR;
         }
@@ -2175,27 +2495,31 @@ export class CombatSystem {
     ) {
       const dx = ctx.skillTargetX - player.x;
       const dy = ctx.skillTargetY - player.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= maxRange) {
+      const distSq = dx * dx + dy * dy;
+      if (distSq <= maxRange * maxRange) {
         return { x: ctx.skillTargetX, y: ctx.skillTargetY };
       }
-      const scale = maxRange / (dist || 1);
+      const dist = Math.sqrt(distSq) || 1;
+      const scale = maxRange / dist;
       return { x: player.x + dx * scale, y: player.y + dy * scale };
     }
     // Smart-cast fallback: lock onto nearest enemy roughly along aim angle within maxRange
     let bestEnemy: EnemyEntity | null = null;
-    let bestDist = maxRange;
-    for (const e of ctx.spawner.enemies) {
+    let bestDistSq = maxRange * maxRange;
+    const enemies = ctx.spawner.enemies;
+    for (let ei = 0; ei < enemies.length; ei++) {
+      const e = enemies[ei];
       if (e.hp <= 0) continue;
       const dx = e.x - player.x;
       const dy = e.y - player.y;
-      const d = Math.hypot(dx, dy);
-      if (d > bestDist) continue;
+      if (Math.abs(dx) > maxRange || Math.abs(dy) > maxRange) continue;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > bestDistSq) continue;
       let diff = Math.atan2(dy, dx) - ang;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       if (Math.abs(diff) <= 0.65) {
-        bestDist = d;
+        bestDistSq = dSq;
         bestEnemy = e;
       }
     }
@@ -2258,30 +2582,43 @@ export class CombatSystem {
         // Impact along lunge corridor: stun the FIRST enemy hit for 1.0s & deal DEF-boosted Prism bash
         const dirX = Math.cos(ang);
         const dirY = Math.sin(ang);
-        const alongEnemies = ctx.spawner.enemies
-          .filter((e) => e.hp > 0)
-          .map((e) => {
-            const rx = e.x - player.x;
-            const ry = e.y - player.y;
-            const along = rx * dirX + ry * dirY;
-            const perp = Math.abs(rx * -dirY + ry * dirX);
-            return { e, along, perp };
-          })
-          .filter(({ e, along, perp }) => along >= -8 && along <= 92 + e.radius && perp <= 26 + e.radius)
-          .sort((a, b) => a.along - b.along);
+        const alongEnemies = this._alongEnemiesScratch;
+        const alongVals = this._alongValsScratch;
+        alongEnemies.length = 0;
+        const enemies = ctx.spawner.enemies;
+        for (let ei = 0; ei < enemies.length; ei++) {
+          const e = enemies[ei];
+          if (e.hp <= 0) continue;
+          const rx = e.x - player.x;
+          const ry = e.y - player.y;
+          const along = rx * dirX + ry * dirY;
+          if (along < -8 || along > 92 + e.radius) continue;
+          const perp = Math.abs(rx * -dirY + ry * dirX);
+          if (perp <= 26 + e.radius) {
+            let pos = alongEnemies.length;
+            while (pos > 0 && along < alongVals[pos - 1]) {
+              alongEnemies[pos] = alongEnemies[pos - 1];
+              alongVals[pos] = alongVals[pos - 1];
+              pos--;
+            }
+            alongEnemies[pos] = e;
+            alongVals[pos] = along;
+          }
+        }
 
         const defExtraMult = Math.round(player.def * 0.5) / Math.max(1, player.atk);
-        let stunnedFirst = false;
-        for (const { e } of alongEnemies) {
-          if (!stunnedFirst) {
-            stunnedFirst = true;
+        const hitCount = alongEnemies.length;
+        for (let ai = 0; ai < hitCount; ai++) {
+          const e = alongEnemies[ai];
+          if (ai === 0) {
             e.stunTime = Math.max(e.stunTime, 1.0);
             vfx.spawnDamageText(e.x, e.y - 20, "🛡 CHOÁNG 1.0s!", { crit: true, color: "#5ef2ff" });
           }
           const { dmg, crit } = this._rollDamage(ctx, 1.25 + defExtraMult, 10, true, e, false);
           this.damageEnemy(ctx, e, dmg, crit, "crit-gold", elem, dirX, dirY, 1.9, false, "skill");
         }
-        if (alongEnemies.length > 0) {
+        alongEnemies.length = 0;
+        if (hitCount > 0) {
           this._gainKnightPrismStack(ctx, 1);
         }
         if (wsId === "ws_prism_judgment") {
@@ -2366,13 +2703,26 @@ export class CombatSystem {
         const cx = isQuake ? player.x : player.x + Math.cos(ang) * 20;
         const cy = isQuake ? player.y : player.y + Math.sin(ang) * 20;
         const rad = isQuake ? 70 : 58;
-        for (const e of [...ctx.spawner.enemies]) {
-          const d = Math.hypot(e.x - cx, e.y - cy);
-          if (d <= rad + e.radius) {
-            const { dmg, crit } = this._rollDamage(ctx, isQuake ? 2.15 : 2.1, 10, true, e);
-            if (!e.isBoss) e.rootTime = Math.max(e.rootTime, 1.15);
-            this.damageEnemy(ctx, e, dmg, crit, isQuake ? "ground-slam" : "hit-poison", elem, (e.x - cx) / (d || 1), (e.y - cy) / (d || 1), 2.5);
+        const cleaveMult = isQuake ? 2.15 : 2.1;
+        const cleavePreset = isQuake ? "ground-slam" : "hit-poison";
+        const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+        try {
+          for (let ei = 0; ei < snap.length; ei++) {
+            const e = snap[ei];
+            const r = rad + e.radius;
+            const dx = e.x - cx;
+            const dy = e.y - cy;
+            if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+            const dSq = dx * dx + dy * dy;
+            if (dSq <= r * r) {
+              const d = Math.sqrt(dSq) || 1;
+              const { dmg, crit } = this._rollDamage(ctx, cleaveMult, 10, true, e);
+              if (!e.isBoss) e.rootTime = Math.max(e.rootTime, 1.15);
+              this.damageEnemy(ctx, e, dmg, crit, cleavePreset, elem, dx / d, dy / d, 2.5);
+            }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
         return;
       }
@@ -2556,20 +2906,32 @@ export class CombatSystem {
         });
         vfx.spawnPooled("eclipse-reap", { x: wpPos.x, y: wpPos.y, scale: 0.85 });
         let hitAny = false;
-        for (const e of [...ctx.spawner.enemies]) {
-          const dx = e.x - player.x;
-          const dy = e.y - player.y;
-          const d = Math.hypot(dx, dy);
-          if (d <= 66 + e.radius) {
-            let diff = Math.atan2(dy, dx) - ang;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            if (Math.abs(diff) <= 1.25 || d <= 20) {
+        const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+        try {
+          for (let ei = 0; ei < snap.length; ei++) {
+            const e = snap[ei];
+            const r = 66 + e.radius;
+            const dx = e.x - player.x;
+            const dy = e.y - player.y;
+            if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+            const dSq = dx * dx + dy * dy;
+            if (dSq > r * r) continue;
+            let hitCone = dSq <= 400;
+            if (!hitCone) {
+              let diff = Math.atan2(dy, dx) - ang;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              hitCone = Math.abs(diff) <= 1.25;
+            }
+            if (hitCone) {
+              const d = Math.sqrt(dSq) || 1;
               hitAny = true;
               const { dmg, crit } = this._rollDamage(ctx, 2.05, 12, true, e);
-              this.damageEnemy(ctx, e, dmg, crit, "hit-fire", elem, dx / (d || 1), dy / (d || 1), 1.6);
+              this.damageEnemy(ctx, e, dmg, crit, "hit-fire", elem, dx / d, dy / d, 1.6);
             }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
         if (hitAny) {
           const heal = Math.max(6, Math.round(player.maxHp * 0.08));
@@ -2588,12 +2950,21 @@ export class CombatSystem {
           const by = player.y + Math.sin(ang) * (28 * k);
           vfx.spawnPooled("boss-smite", { x: bx, y: by, scale: 0.82 });
           vfx.spawnPooled("crit-gold", { x: bx, y: by - 6, scale: 0.9 });
-          for (const e of [...ctx.spawner.enemies]) {
-            if (Math.hypot(e.x - bx, e.y - by) <= 32 + e.radius) {
-              const { dmg, crit } = this._rollDamage(ctx, 1.35, 10, true, e);
-              if (!e.isBoss) e.stunTime = Math.max(e.stunTime, 0.45);
-              this.damageEnemy(ctx, e, dmg, crit, "crit-gold", "volt", 0, 0, 1.4);
+          const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+          try {
+            for (let ei = 0; ei < snap.length; ei++) {
+              const e = snap[ei];
+              const r = 32 + e.radius;
+              const dx = e.x - bx;
+              const dy = e.y - by;
+              if (Math.abs(dx) <= r && Math.abs(dy) <= r && dx * dx + dy * dy <= r * r) {
+                const { dmg, crit } = this._rollDamage(ctx, 1.35, 10, true, e);
+                if (!e.isBoss) e.stunTime = Math.max(e.stunTime, 0.45);
+                this.damageEnemy(ctx, e, dmg, crit, "crit-gold", "volt", 0, 0, 1.4);
+              }
             }
+          } finally {
+            this._releaseEnemySnap(snap);
           }
         }
         return;
@@ -2618,13 +2989,24 @@ export class CombatSystem {
         });
         if (isIce) {
           vfx.spawnPooled("ice-shatter", { x: cx, y: cy - 4, scale: 0.95 });
-          for (const e of [...ctx.spawner.enemies]) {
-            const d = Math.hypot(e.x - cx, e.y - cy);
-            if (d <= 58 + e.radius) {
-              const { dmg, crit } = this._rollDamage(ctx, 1.75, 8, true, e);
-              e.slowTime = Math.max(e.slowTime, 3.2);
-              this.damageEnemy(ctx, e, dmg, crit, "hit-ice", elem, (e.x - cx) / (d || 1), (e.y - cy) / (d || 1), 1.45);
+          const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+          try {
+            for (let ei = 0; ei < snap.length; ei++) {
+              const e = snap[ei];
+              const r = 58 + e.radius;
+              const dx = e.x - cx;
+              const dy = e.y - cy;
+              if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+              const dSq = dx * dx + dy * dy;
+              if (dSq <= r * r) {
+                const d = Math.sqrt(dSq) || 1;
+                const { dmg, crit } = this._rollDamage(ctx, 1.75, 8, true, e);
+                e.slowTime = Math.max(e.slowTime, 3.2);
+                this.damageEnemy(ctx, e, dmg, crit, "hit-ice", elem, dx / d, dy / d, 1.45);
+              }
             }
+          } finally {
+            this._releaseEnemySnap(snap);
           }
           for (let k = 0; k < 6; k++) {
             const a = ang + (k / 6) * Math.PI * 2;
@@ -2683,12 +3065,21 @@ export class CombatSystem {
         const ty = tgt.y;
         vfx.spawnPooled("boss-thorns", { x: tx, y: ty, scale: 0.95 });
         vfx.spawnPooled("acid-splash", { x: tx, y: ty - 4, scale: 0.9 });
-        for (const e of [...ctx.spawner.enemies]) {
-          if (Math.hypot(e.x - tx, e.y - ty) <= 48 + e.radius) {
-            const { dmg, crit } = this._rollDamage(ctx, 1.85, 8, true, e);
-            if (!e.isBoss) e.rootTime = Math.max(e.rootTime, 1.2);
-            this.damageEnemy(ctx, e, dmg, crit, "hit-poison", "nature", 0, 0, 1.4);
+        const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+        try {
+          for (let ei = 0; ei < snap.length; ei++) {
+            const e = snap[ei];
+            const r = 48 + e.radius;
+            const dx = e.x - tx;
+            const dy = e.y - ty;
+            if (Math.abs(dx) <= r && Math.abs(dy) <= r && dx * dx + dy * dy <= r * r) {
+              const { dmg, crit } = this._rollDamage(ctx, 1.85, 8, true, e);
+              if (!e.isBoss) e.rootTime = Math.max(e.rootTime, 1.2);
+              this.damageEnemy(ctx, e, dmg, crit, "hit-poison", "nature", 0, 0, 1.4);
+            }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
         ctx.hazards.push({
           uid: nextEntityUid(),
@@ -2956,13 +3347,22 @@ export class CombatSystem {
             });
           }
         }
-        for (const e of [...ctx.spawner.enemies]) {
-          const d = Math.hypot(e.x - player.x, e.y - player.y);
-          if (d <= 58 + e.radius) {
-            const { dmg, crit } = this._rollDamage(ctx, 1.95, 16, true, e);
-            if (wsId === "ws_reaper_hook") e.enrageBuffTime = 0;
-            this.damageEnemy(ctx, e, dmg, crit, ELEMENT_HIT_PRESET[elem], elem, 0, 0, 1.4);
+        const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+        try {
+          const hitPresetSpin = ELEMENT_HIT_PRESET[elem];
+          for (let ei = 0; ei < snap.length; ei++) {
+            const e = snap[ei];
+            const r = 58 + e.radius;
+            const dx = e.x - player.x;
+            const dy = e.y - player.y;
+            if (Math.abs(dx) <= r && Math.abs(dy) <= r && dx * dx + dy * dy <= r * r) {
+              const { dmg, crit } = this._rollDamage(ctx, 1.95, 16, true, e);
+              if (wsId === "ws_reaper_hook") e.enrageBuffTime = 0;
+              this.damageEnemy(ctx, e, dmg, crit, hitPresetSpin, elem, 0, 0, 1.4);
+            }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
         if (wsId === "ws_venom_flurry") {
           ctx.hazards.push({
@@ -3014,26 +3414,42 @@ export class CombatSystem {
           maxLife: 0.85,
         });
         // Impact shockwave when turret drops onto targeted zone!
-        for (const e of [...ctx.spawner.enemies]) {
-          const d = Math.hypot(e.x - safeX, e.y - safeY);
-          if (d <= 44 + e.radius) {
-            e.slowTime = Math.max(e.slowTime, 2.5);
-            e.slowPct = Math.max(e.slowPct ?? 0, 0.3);
-            const { dmg, crit } = this._rollDamage(ctx, 1.15, 8, true, e);
-            this.damageEnemy(ctx, e, dmg, crit, "crit-gold", "volt", (e.x - safeX) / (d || 1), (e.y - safeY) / (d || 1), 1.3);
+        const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+        try {
+          for (let ei = 0; ei < snap.length; ei++) {
+            const e = snap[ei];
+            const r = 44 + e.radius;
+            const dx = e.x - safeX;
+            const dy = e.y - safeY;
+            if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+            const dSq = dx * dx + dy * dy;
+            if (dSq <= r * r) {
+              const d = Math.sqrt(dSq) || 1;
+              e.slowTime = Math.max(e.slowTime, 2.5);
+              e.slowPct = Math.max(e.slowPct ?? 0, 0.3);
+              const { dmg, crit } = this._rollDamage(ctx, 1.15, 8, true, e);
+              this.damageEnemy(ctx, e, dmg, crit, "crit-gold", "volt", dx / d, dy / d, 1.3);
+            }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
         if (wsId === "ws_tesla_pylon") {
           this._triggerChainLightning(ctx, safeX, safeY, 0.85, 3);
         }
         // Jet-Thruster Escape: if an enemy is crowding close (<= 56px), backpack thrusters slide Tinker backward!
         let closeEnemy: EnemyEntity | null = null;
-        let closeDist = 56;
-        for (const e of ctx.spawner.enemies) {
+        let closeDistSq = 3136; // 56 * 56
+        const enemies = ctx.spawner.enemies;
+        for (let ei = 0; ei < enemies.length; ei++) {
+          const e = enemies[ei];
           if (e.hp <= 0) continue;
-          const d = Math.hypot(e.x - player.x, e.y - player.y);
-          if (d <= closeDist) {
-            closeDist = d;
+          const dx = e.x - player.x;
+          const dy = e.y - player.y;
+          if (Math.abs(dx) > 56 || Math.abs(dy) > 56) continue;
+          const dSq = dx * dx + dy * dy;
+          if (dSq <= closeDistSq) {
+            closeDistSq = dSq;
             closeEnemy = e;
           }
         }
@@ -3090,25 +3506,47 @@ export class CombatSystem {
         vfx.spawnPooled("emp-blast", { x: tx, y: ty, scale: 0.98 });
         vfx.spawnPooled("crit-gold", { x: tx, y: ty - 6, scale: 0.95 });
         this._knockbackEnemiesAround(ctx, tx, ty, 54, 22);
-        for (const e of [...ctx.spawner.enemies]) {
-          const d = Math.hypot(e.x - tx, e.y - ty);
-          if (d <= 54 + e.radius) {
-            e.slowTime = Math.max(e.slowTime, 2.5);
-            e.slowPct = Math.max(e.slowPct ?? 0, 0.3);
-            const { dmg, crit } = this._rollDamage(ctx, 1.55, 10, true, e);
-            this.damageEnemy(ctx, e, dmg, crit, "crit-gold", "volt", (e.x - tx) / (d || 1), (e.y - ty) / (d || 1), 1.6);
+        const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+        try {
+          for (let ei = 0; ei < snap.length; ei++) {
+            const e = snap[ei];
+            const r = 54 + e.radius;
+            const dx = e.x - tx;
+            const dy = e.y - ty;
+            if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+            const dSq = dx * dx + dy * dy;
+            if (dSq <= r * r) {
+              const d = Math.sqrt(dSq) || 1;
+              e.slowTime = Math.max(e.slowTime, 2.5);
+              e.slowPct = Math.max(e.slowPct ?? 0, 0.3);
+              const { dmg, crit } = this._rollDamage(ctx, 1.55, 10, true, e);
+              this.damageEnemy(ctx, e, dmg, crit, "crit-gold", "volt", dx / d, dy / d, 1.6);
+            }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
         // Jetpack Escape: triggers if any enemy is crowding Tinker (<= 62px) OR when dropped near self (<= 56px)
-        const selfDist = Math.hypot(tx - player.x, ty - player.y);
+        const sdx = tx - player.x;
+        const sdy = ty - player.y;
+        const selfDist = Math.sqrt(sdx * sdx + sdy * sdy);
         let nearestThreat: EnemyEntity | null = null;
         let nearestThreatDist = 62;
-        for (const e of ctx.spawner.enemies) {
+        const enemies = ctx.spawner.enemies;
+        for (let ei = 0; ei < enemies.length; ei++) {
+          const e = enemies[ei];
           if (e.hp <= 0) continue;
-          const ed = Math.hypot(e.x - player.x, e.y - player.y) - e.radius;
-          if (ed <= nearestThreatDist) {
-            nearestThreatDist = ed;
-            nearestThreat = e;
+          const r = nearestThreatDist + e.radius;
+          const dx = e.x - player.x;
+          const dy = e.y - player.y;
+          if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+          const dSq = dx * dx + dy * dy;
+          if (dSq <= r * r) {
+            const ed = Math.sqrt(dSq) - e.radius;
+            if (ed <= nearestThreatDist) {
+              nearestThreatDist = ed;
+              nearestThreat = e;
+            }
           }
         }
         if (selfDist <= 56 || nearestThreat) {
@@ -3250,11 +3688,20 @@ export class CombatSystem {
         const tx = tgt.x;
         const ty = tgt.y;
         this._pullEnemiesAround(ctx, tx, ty, 62, 20);
-        for (const e of [...ctx.spawner.enemies]) {
-          if (Math.hypot(e.x - tx, e.y - ty) <= 60 + e.radius) {
-            const { dmg, crit } = this._rollDamage(ctx, 0.65, 8, true, e);
-            this.damageEnemy(ctx, e, dmg, crit, ELEMENT_HIT_PRESET["wind"], "wind", 0, 0, 1.0);
+        const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+        try {
+          for (let ei = 0; ei < snap.length; ei++) {
+            const e = snap[ei];
+            const r = 60 + e.radius;
+            const dx = e.x - tx;
+            const dy = e.y - ty;
+            if (Math.abs(dx) <= r && Math.abs(dy) <= r && dx * dx + dy * dy <= r * r) {
+              const { dmg, crit } = this._rollDamage(ctx, 0.65, 8, true, e);
+              this.damageEnemy(ctx, e, dmg, crit, ELEMENT_HIT_PRESET["wind"], "wind", 0, 0, 1.0);
+            }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
         vfx.spawnLive("pixtel/b1_item_tempest_astrolabe", {
           x: tx,
@@ -3758,11 +4205,18 @@ export class CombatSystem {
     const cleanseRadius = isColorAnchor ? 190 : 145;
     colorSys.triggerWave(player.x, player.y, isColorAnchor ? 140 : 110, 250);
     let cleansedZones = 0;
-    for (let i = ctx.hazards.length - 1; i >= 0; i--) {
-      const hz = ctx.hazards[i];
-      if (hz.kind === "bleach_zone" && Math.hypot(hz.x - player.x, hz.y - player.y) <= cleanseRadius + hz.radius) {
-        ctx.hazards.splice(i, 1);
-        cleansedZones++;
+    const hazards = ctx.hazards;
+    for (let i = hazards.length - 1; i >= 0; i--) {
+      const hz = hazards[i];
+      if (hz.kind === "bleach_zone") {
+        const r = cleanseRadius + hz.radius;
+        const dx = hz.x - player.x;
+        const dy = hz.y - player.y;
+        if (Math.abs(dx) <= r && Math.abs(dy) <= r && dx * dx + dy * dy <= r * r) {
+          const last = hazards.pop()!;
+          if (i < hazards.length) hazards[i] = last;
+          cleansedZones++;
+        }
       }
     }
     if (cleansedZones > 0) {
@@ -3774,9 +4228,15 @@ export class CombatSystem {
     }
     // Prism Knight Ultimate generates massive ×2.5 Tank Threat to lock Boss aggro in Co-op raids!
     if (player.classId === "prism_knight") {
-      for (const en of ctx.spawner.enemies) {
-        if (en.hp > 0 && Math.hypot(en.x - player.x, en.y - player.y) <= 220) {
-          recordEnemyThreat(en, "__host__", Math.max(40, player.atk * 2.2), "prism_knight", true);
+      const enemies = ctx.spawner.enemies;
+      const threatVal = Math.max(40, player.atk * 2.2);
+      for (let ei = 0; ei < enemies.length; ei++) {
+        const en = enemies[ei];
+        if (en.hp <= 0) continue;
+        const dx = en.x - player.x;
+        const dy = en.y - player.y;
+        if (Math.abs(dx) <= 220 && Math.abs(dy) <= 220 && dx * dx + dy * dy <= 48400) {
+          recordEnemyThreat(en, "__host__", threatVal, "prism_knight", true);
         }
       }
     }
@@ -3828,15 +4288,22 @@ export class CombatSystem {
         maxLife: 1.15,
       });
       vfx.spawnPooled("ground-slam", { x: fx, y: fy, scale: 1.25 });
-      for (const e of [...ctx.spawner.enemies]) {
-        if (e.hp <= 0) continue;
-        const dx = e.x - fx;
-        const dy = e.y - fy;
-        const d = Math.hypot(dx, dy) || 1;
-        if (d <= 92 + e.radius && !e.isBoss) {
-          ctx.world.moveWithCollision(e, (dx / d) * 28, (dy / d) * 28, e.radius * 0.7);
-        }
-        if (d <= 140 + e.radius) {
+      const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+      try {
+        for (let ei = 0; ei < snap.length; ei++) {
+          const e = snap[ei];
+          if (e.hp <= 0) continue;
+          const tauntR = 140 + e.radius;
+          const dx = e.x - fx;
+          const dy = e.y - fy;
+          if (Math.abs(dx) > tauntR || Math.abs(dy) > tauntR) continue;
+          const dSq = dx * dx + dy * dy;
+          if (dSq > tauntR * tauntR) continue;
+          const pushR = 92 + e.radius;
+          if (!e.isBoss && dSq <= pushR * pushR) {
+            const d = Math.sqrt(dSq) || 1;
+            ctx.world.moveWithCollision(e, (dx / d) * 28, (dy / d) * 28, e.radius * 0.7);
+          }
           e.tauntTargetId = "__host__";
           e.tauntTime = Math.max(e.tauntTime ?? 0, 5.0);
           e.aggroTargetId = "__host__";
@@ -3845,6 +4312,8 @@ export class CombatSystem {
             vfx.spawnDamageText(e.x, e.y - 22, "🛡 KHIÊU KHÍCH!", { crit: true, color: "#5ef2ff" });
           }
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
       ctx.hazards.push({
         uid: nextEntityUid(),
@@ -4050,11 +4519,21 @@ export class CombatSystem {
     }
   }
 
-  /** Dash [Space] — strictly cooldown-gated (no stamina wheel/drain), with i-frames, Combo-Offset & Chroma Dodge window */
+  /** Dash [Space] — consumes Class Resource & sets regenDelay (no slow-walk exhaustion), with i-frames, Combo-Offset & Chroma Dodge window */
   performDash(ctx: CombatContext, moveX: number, moveY: number) {
     const { player, vfx } = ctx;
     if (player.dashCd > 0) return;
     const cdef = getClassDef(player.classId);
+    const res = cdef.resource;
+    const dashCost = computeEffectiveResourceCost(res.costs.dash, player.staminaCostPct);
+    if (dashCost > 0 && player.stamina < dashCost) {
+      this._notifyInsufficientResource(ctx, dashCost, "Lướt [SPACE]");
+      return;
+    }
+    if (dashCost > 0) {
+      player.stamina = Math.max(0, player.stamina - dashCost);
+      player.staminaRegenDelay = res.regenDelay;
+    }
     const huntDashMult = player.classId === "chroma_ranger" && (player.chromaticHuntTime ?? 0) > 0 ? 0.55 : 1.0;
     const cdMult = Math.max(0.65, 1 + (player.skillCdPct || 0) / 200);
     player.dashCd = Math.max(0.45, cdef.baseStats.dashCooldown * huntDashMult * cdMult);
@@ -4080,9 +4559,13 @@ export class CombatSystem {
     if (player.attackAnimTime <= 0) {
       this._syncFacingFromAngle(player, ang);
     }
-    this._fx(ctx).onDash(ctx, (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.6) => {
-      this.damageEnemy(ctx, tgt, pdmg, c, preset, el, kx, ky, pm, true);
-    });
+    const prevDashCtx = this._passiveCtx;
+    this._passiveCtx = ctx;
+    try {
+      this._fx(ctx).onDash(ctx, this._passiveDmg06);
+    } finally {
+      this._passiveCtx = prevDashCtx;
+    }
     player.dashing = 0.16;
     player.invuln = Math.max(player.invuln, 0.28);
     player.perfectDashWindow = 0.14; // First ~8.5 frames = Chroma Dodge window!
@@ -4112,21 +4595,41 @@ export class CombatSystem {
     // Wind Dancer passive (Lông Vũ Phong Lưu): Dash unleashes a 44px Wind gust spreading elements!
     if (player.hasWindDancer) {
       vfx.spawnPooled("ranger-shot", { x: player.x, y: player.y - 8, angle: ang, scale: 0.85 });
-      for (const e of [...ctx.spawner.enemies]) {
-        if (Math.hypot(e.x - player.x, e.y - player.y) <= 46 + e.radius) {
-          this.damageEnemy(ctx, e, Math.max(4, Math.round(player.atk * 0.45)), false, "hit-poison", "wind", 0, 0, 0.8);
+      const wdDmg = Math.max(4, Math.round(player.atk * 0.45));
+      const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+      try {
+        for (let ei = 0; ei < snap.length; ei++) {
+          const e = snap[ei];
+          const r = 46 + e.radius;
+          const dx = e.x - player.x;
+          const dy = e.y - player.y;
+          if (Math.abs(dx) <= r && Math.abs(dy) <= r && dx * dx + dy * dy <= r * r) {
+            this.damageEnemy(ctx, e, wdDmg, false, "hit-poison", "wind", 0, 0, 0.8);
+          }
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     }
 
     // Exotic Dash Modifiers (balanced with ICDs!)
     if (this._consumeExoticMod(player, "mod_dash_frost_nova", 2.4)) {
       vfx.spawnPooled("ice-shatter", { x: player.x, y: player.y - 4, scale: 0.95 });
-      for (const e of [...ctx.spawner.enemies]) {
-        if (Math.hypot(e.x - player.x, e.y - player.y) <= 54 + e.radius) {
-          e.slowTime = Math.max(e.slowTime, 2.6);
-          this.damageEnemy(ctx, e, Math.max(5, Math.round(player.atk * 0.58)), false, "hit-ice", "ice", 0, 0, 0.9);
+      const frostDmg = Math.max(5, Math.round(player.atk * 0.58));
+      const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+      try {
+        for (let ei = 0; ei < snap.length; ei++) {
+          const e = snap[ei];
+          const r = 54 + e.radius;
+          const dx = e.x - player.x;
+          const dy = e.y - player.y;
+          if (Math.abs(dx) <= r && Math.abs(dy) <= r && dx * dx + dy * dy <= r * r) {
+            e.slowTime = Math.max(e.slowTime, 2.6);
+            this.damageEnemy(ctx, e, frostDmg, false, "hit-ice", "ice", 0, 0, 0.9);
+          }
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     }
     if (this._consumeExoticMod(player, "mod_dash_glitch_bomb", 2.2)) {
@@ -4154,11 +4657,23 @@ export class CombatSystem {
     }
     if (this._consumeExoticMod(player, "mod_dash_quake_stomp", 2.4)) {
       vfx.spawnPooled("ground-slam-fire", { x: player.x, y: player.y, scale: 0.85 });
-      for (const e of [...ctx.spawner.enemies]) {
-        const d = Math.hypot(e.x - player.x, e.y - player.y);
-        if (d <= 52 + e.radius) {
-          this.damageEnemy(ctx, e, Math.max(6, Math.round(player.atk * 1.2)), false, "ground-slam", "quake", (e.x - player.x) / (d || 1), (e.y - player.y) / (d || 1), 1.8);
+      const stompDmg = Math.max(6, Math.round(player.atk * 1.2));
+      const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+      try {
+        for (let ei = 0; ei < snap.length; ei++) {
+          const e = snap[ei];
+          const r = 52 + e.radius;
+          const dx = e.x - player.x;
+          const dy = e.y - player.y;
+          if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+          const dSq = dx * dx + dy * dy;
+          if (dSq <= r * r) {
+            const d = Math.sqrt(dSq) || 1;
+            this.damageEnemy(ctx, e, stompDmg, false, "ground-slam", "quake", dx / d, dy / d, 1.8);
+          }
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     }
   }
@@ -4225,7 +4740,8 @@ export class CombatSystem {
       mult,
       elem ? ELEMENT_HIT_PRESET[elem] : "crit-gold",
       elem,
-      2.0
+      2.0,
+      "skill"
     );
   }
 
@@ -4277,7 +4793,7 @@ export class CombatSystem {
     }
   ) {
     const uid = nextEntityUid();
-    const hitSet = new Set<number>();
+    const hitSet = this._acquireNumSet();
     if (p.ignoreUid !== undefined) hitSet.add(p.ignoreUid);
     if (p.finisherToken || p.isFinisher) {
       this._finisherProjTokens.set(uid, p.finisherToken ?? { refunded: false });
@@ -4304,10 +4820,10 @@ export class CombatSystem {
       hitSet,
       homing: p.homing,
       canOverclockTurret: p.canOverclockTurret,
-      overclockedTurrets: p.canOverclockTurret ? new Set<number>() : undefined,
+      overclockedTurrets: undefined,
       hitPreset: p.hitPreset,
       poiseMult: p.poiseMult,
-      hitStyle: p.hitStyle,
+      hitStyle: p.hitStyle ?? (this._skillOverdriveSuppress > 0 ? "skill" : undefined),
       boomerangTime: p.boomerangTime,
       returnToPlayer: p.returnToPlayer,
       isRogueShuriken: p.isRogueShuriken,
@@ -4354,46 +4870,59 @@ export class CombatSystem {
     const ambushWindowActive =
       !fromPassive && player.classId === "bit_rogue" && (player.rogueAmbushTimer ?? 0) > 0;
     let consumedAmbush = false;
-    for (const e of [...spawner.enemies]) {
-      if (!e || e.hp <= 0) continue;
-      const dx = e.x - ox;
-      const dy = e.y - oy;
-      const d = Math.hypot(dx, dy);
-      if (d > range + e.radius) continue;
-      let diff = Math.atan2(dy, dx) - aimAngle;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      if (Math.abs(diff) <= halfConeRad || d < 16) {
-        const behind = player.classId === "bit_rogue" && dx * e.facing > 0;
-        const ambushHit = !fromPassive && player.classId === "bit_rogue" && (behind || ambushWindowActive);
-        if (ambushWindowActive) consumedAmbush = true;
-        const { dmg, crit } = this._rollDamage(
-          ctx,
-          mult,
-          ambushHit ? 15 : 0,
-          !!element,
-          e,
-          true,
-          ambushHit ? 30 : 0
-        );
-        this.damageEnemy(
-          ctx,
-          e,
-          dmg,
-          crit,
-          hitPreset,
-          element,
-          dx / (d || 1),
-          dy / (d || 1),
-          poiseMult,
-          fromPassive,
-          hitStyle
-        );
-        if (ambushHit && e.hp > 0) {
-          this._applyRogueVoidMark(ctx, e, 1);
+    const snap = this._acquireEnemySnap(spawner.enemies);
+    try {
+      for (let ei = 0; ei < snap.length; ei++) {
+        const e = snap[ei];
+        if (!e || e.hp <= 0) continue;
+        const r = range + e.radius;
+        const dx = e.x - ox;
+        const dy = e.y - oy;
+        if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+        const dSq = dx * dx + dy * dy;
+        if (dSq > r * r) continue;
+        let hitCone = dSq < 256;
+        if (!hitCone) {
+          let diff = Math.atan2(dy, dx) - aimAngle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          hitCone = Math.abs(diff) <= halfConeRad;
         }
-        hitEnemies.push(e);
+        if (hitCone) {
+          const d = Math.sqrt(dSq) || 1;
+          const behind = player.classId === "bit_rogue" && dx * e.facing > 0;
+          const ambushHit = !fromPassive && player.classId === "bit_rogue" && (behind || ambushWindowActive);
+          if (ambushWindowActive) consumedAmbush = true;
+          const { dmg, crit } = this._rollDamage(
+            ctx,
+            mult,
+            ambushHit ? 15 : 0,
+            !!element,
+            e,
+            true,
+            ambushHit ? 30 : 0
+          );
+          this.damageEnemy(
+            ctx,
+            e,
+            dmg,
+            crit,
+            hitPreset,
+            element,
+            dx / d,
+            dy / d,
+            poiseMult,
+            fromPassive,
+            hitStyle
+          );
+          if (ambushHit && e.hp > 0) {
+            this._applyRogueVoidMark(ctx, e, 1);
+          }
+          hitEnemies.push(e);
+        }
       }
+    } finally {
+      this._releaseEnemySnap(snap);
     }
     if (consumedAmbush) {
       player.rogueAmbushTimer = 0;
@@ -4410,10 +4939,15 @@ export class CombatSystem {
       this._checkHitArenaTotems(ctx, ox, oy, range + 10, element);
 
       // Mine Ore & Crystal nodes
-      for (const res of spawner.resources) {
+      const resR = range + 10;
+      const resRSq = resR * resR;
+      const resources = spawner.resources;
+      for (let ri = 0; ri < resources.length; ri++) {
+        const res = resources[ri];
         if (!res.alive) continue;
-        const d = Math.hypot(res.x - ox, res.y - oy);
-        if (d <= range + 10) {
+        const rdx = res.x - ox;
+        const rdy = res.y - oy;
+        if (Math.abs(rdx) <= resR && Math.abs(rdy) <= resR && rdx * rdx + rdy * rdy <= resRSq) {
           this.damageResource(ctx, res, Math.round(player.atk * mult));
         }
       }
@@ -4437,21 +4971,29 @@ export class CombatSystem {
     const dirX = Math.cos(angle);
     const dirY = Math.sin(angle);
     const hitEnemies: EnemyEntity[] = [];
-    for (const e of [...ctx.spawner.enemies]) {
-      if (!e || e.hp <= 0) continue;
-      const rx = e.x - ox;
-      const ry = e.y - oy;
-      const along = rx * dirX + ry * dirY;
-      if (along < -8 || along > length + e.radius) continue;
-      const perp = Math.abs(rx * -dirY + ry * dirX);
-      if (perp <= halfWidth + e.radius) {
-        const { dmg, crit } = this._rollDamage(ctx, mult, 10, !!element, e, true);
-        this.damageEnemy(ctx, e, dmg, crit, hitPreset, element, dirX, dirY, poiseMult, false, hitStyle);
-        hitEnemies.push(e);
+    const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+    try {
+      for (let ei = 0; ei < snap.length; ei++) {
+        const e = snap[ei];
+        if (!e || e.hp <= 0) continue;
+        const rx = e.x - ox;
+        const ry = e.y - oy;
+        const along = rx * dirX + ry * dirY;
+        if (along < -8 || along > length + e.radius) continue;
+        const perp = Math.abs(rx * -dirY + ry * dirX);
+        if (perp <= halfWidth + e.radius) {
+          const { dmg, crit } = this._rollDamage(ctx, mult, 10, !!element, e, true);
+          this.damageEnemy(ctx, e, dmg, crit, hitPreset, element, dirX, dirY, poiseMult, false, hitStyle);
+          hitEnemies.push(e);
+        }
       }
+    } finally {
+      this._releaseEnemySnap(snap);
     }
 
-    for (const totem of ctx.spawner.arenaTotems) {
+    const totems = ctx.spawner.arenaTotems;
+    for (let ti = 0; ti < totems.length; ti++) {
+      const totem = totems[ti];
       if (totem.lit) continue;
       const rx = totem.x - ox;
       const ry = totem.y - oy;
@@ -4462,7 +5004,9 @@ export class CombatSystem {
       }
     }
 
-    for (const res of ctx.spawner.resources) {
+    const resources = ctx.spawner.resources;
+    for (let ri = 0; ri < resources.length; ri++) {
+      const res = resources[ri];
       if (!res.alive) continue;
       const rx = res.x - ox;
       const ry = res.y - oy;
@@ -4483,9 +5027,15 @@ export class CombatSystem {
     radius: number,
     element?: ElementType
   ) {
-    for (const totem of ctx.spawner.arenaTotems) {
+    const totems = ctx.spawner.arenaTotems;
+    if (totems.length === 0) return;
+    const rSq = radius * radius;
+    for (let ti = 0; ti < totems.length; ti++) {
+      const totem = totems[ti];
       if (totem.lit) continue;
-      if (Math.hypot(totem.x - x, totem.y - y) <= radius) {
+      const dx = totem.x - x;
+      const dy = totem.y - y;
+      if (Math.abs(dx) <= radius && Math.abs(dy) <= radius && dx * dx + dy * dy <= rSq) {
         this._lightArenaTotem(ctx, totem, element);
       }
     }
@@ -4512,7 +5062,14 @@ export class CombatSystem {
   ) {
     if (totem.lit) return;
     const meta = ELEMENT_META[totem.element];
-    const eraser = ctx.spawner.enemies.find((e) => e.defId === "boss_the_eraser");
+    let eraser: EnemyEntity | undefined;
+    const enemies = ctx.spawner.enemies;
+    for (let ei = 0; ei < enemies.length; ei++) {
+      if (enemies[ei].defId === "boss_the_eraser") {
+        eraser = enemies[ei];
+        break;
+      }
+    }
     if (
       (eraser?.phase ?? 0) >= 3 &&
       hitElem !== "prism" &&
@@ -4556,18 +5113,25 @@ export class CombatSystem {
       }
     );
 
-    const litTotems = ctx.spawner.arenaTotems.filter((t) => t.lit);
+    const litTotems = this._litTotemsScratch;
+    litTotems.length = 0;
+    const allTotems = ctx.spawner.arenaTotems;
+    for (let ti = 0; ti < allTotems.length; ti++) {
+      if (allTotems[ti].lit) litTotems.push(allTotems[ti]);
+    }
     if (litTotems.length >= 2) {
-      const eraser = ctx.spawner.enemies.find((e) => e.defId === "boss_the_eraser");
       if (eraser) {
         const tA = litTotems[0].element;
         const tB = litTotems[1].element;
         const pairSpec = REACTION_BY_KEY.get(makeReactionKey(tA, tB));
         const isSuperResonance = reactedOnStrike || eraser.phase >= 3;
 
-        for (const t of litTotems) {
-          const ang = Math.atan2(eraser.y - t.y, eraser.x - t.x);
-          const dist = Math.hypot(eraser.x - t.x, eraser.y - t.y);
+        for (let ti = 0; ti < litTotems.length; ti++) {
+          const t = litTotems[ti];
+          const dx = eraser.x - t.x;
+          const dy = eraser.y - t.y;
+          const ang = Math.atan2(dy, dx);
+          const dist = Math.sqrt(dx * dx + dy * dy);
           ctx.vfx.spawnLive("pixtel/prism-beam", {
             x: t.x,
             y: t.y - 8,
@@ -4576,6 +5140,7 @@ export class CombatSystem {
             priority: 6,
           });
         }
+        litTotems.length = 0;
         ctx.spawner.arenaTotems.length = 0;
         eraser.totemChannelTimer = 0;
         eraser.bleachShield = 0;
@@ -4715,6 +5280,16 @@ export class CombatSystem {
     }
   }
 
+  private _findCoopTargetPos(ctx: CombatContext, id: string): { x: number; y: number } {
+    const coopTargets = ctx.coopTargets;
+    if (coopTargets) {
+      for (let i = 0; i < coopTargets.length; i++) {
+        if (coopTargets[i].id === id) return coopTargets[i];
+      }
+    }
+    return ctx.player;
+  }
+
   damageEnemy(
     ctx: CombatContext,
     e: EnemyEntity,
@@ -4731,8 +5306,7 @@ export class CombatSystem {
     armorPenOverridePct?: number,
     hitWeakPoint = false
   ): number {
-    const idx = ctx.spawner.enemies.indexOf(e);
-    if (idx < 0 || e.hp <= 0) return 0;
+    if (e.hp <= 0 || ctx.spawner.enemies.indexOf(e) < 0) return 0;
 
     if (ctx.isCoopGuest) {
       e.hitFlash = 0.13;
@@ -4744,7 +5318,10 @@ export class CombatSystem {
           color: crit ? "#ffe25a" : "#ffffff",
         });
       }
-      ctx.player.overdrive = Math.min(100, ctx.player.overdrive + (e.isBoss ? 5.0 : 6.0));
+      if (this._skillOverdriveSuppress === 0 && !fromPassive && (hitStyle === "light" || hitStyle === "heavy")) {
+        const lmbOd = getClassResource(ctx.player.classId).overdriveGain.lmb;
+        ctx.player.overdrive = Math.min(100, ctx.player.overdrive + lmbOd);
+      }
       const resolvedArmorPenPct = Math.min(85, Math.max(0, armorPenOverridePct ?? ctx.player.armorPenPct ?? 0));
       const resolvedPoiseBreakPct = Math.min(80, Math.max(0, ctx.player.poiseBreakPct ?? 0));
       ctx.onCoopClientHitEnemy?.({
@@ -4840,9 +5417,7 @@ export class CombatSystem {
     }
 
     // Bruiser Frontal Bleach Shield: flanking behind a regular Shielder/Bruiser bypasses frontal shield (+35% backstab)!
-    const attackerPos = remoteAttacker
-      ? ctx.coopTargets?.find((ct) => ct.id === remoteAttacker.id) ?? ctx.player
-      : ctx.player;
+    const attackerPos = remoteAttacker ? this._findCoopTargetPos(ctx, remoteAttacker.id) : ctx.player;
     const isBruiserBackstab =
       !e.isBoss &&
       Boolean(e.frontShieldActive) &&
@@ -4915,10 +5490,15 @@ export class CombatSystem {
     if (!fromPassive && e.eliteAffixes?.includes("soul_link") && mitigated > 3) {
       const shareDmg = Math.max(1, Math.round(mitigated * 0.3));
       let linkedCount = 0;
-      for (const ally of [...ctx.spawner.enemies]) {
-        if (linkedCount >= 3) break;
-        if (ally.uid === e.uid || ally.hp <= 0) continue;
-        if (Math.hypot(ally.x - e.x, ally.y - e.y) <= 92) {
+      const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+      try {
+        for (let ai2 = 0; ai2 < snap.length; ai2++) {
+          if (linkedCount >= 3) break;
+          const ally = snap[ai2];
+          if (ally.uid === e.uid || ally.hp <= 0) continue;
+          const adx = ally.x - e.x;
+          const ady = ally.y - e.y;
+          if (Math.abs(adx) > 92 || Math.abs(ady) > 92 || adx * adx + ady * ady > 8464) continue;
           linkedCount++;
           ally.hp = Math.max(0, ally.hp - shareDmg);
           ally.hitFlash = 0.07;
@@ -4927,6 +5507,8 @@ export class CombatSystem {
             this._killEnemy(ctx, ally);
           }
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     }
 
@@ -4978,10 +5560,10 @@ export class CombatSystem {
       }
     }
 
-    if (!remoteAttacker) {
+    if (this._skillOverdriveSuppress === 0 && !remoteAttacker && !fromPassive && (hitStyle === "light" || hitStyle === "heavy")) {
+      const lmbOd = getClassResource(ctx.player.classId).overdriveGain.lmb;
       const odGain =
-        (e.isBoss ? 5.0 : 6.0) *
-        (e.isWorldBoss && ctx.colorSys.unlockedWaypoints.size >= 8 ? 1.5 : 1.0);
+        lmbOd * (e.isWorldBoss && ctx.colorSys.unlockedWaypoints.size >= 8 ? 1.5 : 1.0);
       ctx.player.overdrive = Math.min(100, ctx.player.overdrive + odGain);
     }
 
@@ -4995,12 +5577,13 @@ export class CombatSystem {
     if (!fromPassive) this._registerCounterPressure(ctx, e, hitStyle, remoteAttacker);
 
     if (!fromPassive && !remoteAttacker) {
-      this._fx(ctx).onHit(ctx, e, mitigated, crit, {
-        fromPassive,
-        dealPassiveDamage: (tgt, dmg, c, preset, el, kx = 0, ky = 0, pm = 0.5) => {
-          this.damageEnemy(ctx, tgt, dmg, c, preset, el, kx, ky, pm, true);
-        },
-      });
+      const prevPassiveCtx = this._passiveCtx;
+      this._passiveCtx = ctx;
+      try {
+        this._fx(ctx).onHit(ctx, e, mitigated, crit, this._onHitOpts);
+      } finally {
+        this._passiveCtx = prevPassiveCtx;
+      }
     }
 
     if (!Number.isFinite(e.hp) || e.hp <= 0) {
@@ -5034,9 +5617,7 @@ export class CombatSystem {
 
     e.counterPressure = 0;
     e.counterWindupTime = profile.windup;
-    const tgt = remoteAttacker
-      ? ctx.coopTargets?.find((ct) => ct.id === remoteAttacker.id) ?? ctx.player
-      : ctx.player;
+    const tgt = remoteAttacker ? this._findCoopTargetPos(ctx, remoteAttacker.id) : ctx.player;
     e.counterAngle = Math.atan2(tgt.y - e.y, tgt.x - e.x);
     e.alertTimer = profile.windup;
     e.aiTimer = Math.max(e.aiTimer, profile.windup);
@@ -5102,11 +5683,16 @@ export class CombatSystem {
   }
 
   private _pullEnemiesAround(ctx: CombatContext, cx: number, cy: number, radius: number, pullPx: number) {
-    for (const o of ctx.spawner.enemies) {
+    const enemies = ctx.spawner.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const o = enemies[i];
+      const r = radius + o.radius;
       const dx = cx - o.x;
       const dy = cy - o.y;
-      const d = Math.hypot(dx, dy);
-      if (d > 4 && d <= radius + o.radius) {
+      if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > 16 && dSq <= r * r) {
+        const d = Math.sqrt(dSq);
         const amt = o.isBoss ? pullPx * 0.35 : pullPx;
         ctx.world.moveWithCollision(o, (dx / d) * amt, (dy / d) * amt, o.radius * 0.7);
       }
@@ -5114,11 +5700,16 @@ export class CombatSystem {
   }
 
   private _knockbackEnemiesAround(ctx: CombatContext, cx: number, cy: number, radius: number, pushPx: number) {
-    for (const o of ctx.spawner.enemies) {
+    const enemies = ctx.spawner.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const o = enemies[i];
+      const r = radius + o.radius;
       const dx = o.x - cx;
       const dy = o.y - cy;
-      const d = Math.hypot(dx, dy) || 1;
-      if (d <= radius + o.radius) {
+      if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+      const dSq = dx * dx + dy * dy;
+      if (dSq <= r * r) {
+        const d = Math.sqrt(dSq) || 1;
         const amt = o.isBoss ? pushPx * 0.35 : pushPx;
         ctx.world.moveWithCollision(o, (dx / d) * amt, (dy / d) * amt, o.radius * 0.7);
       }
@@ -5135,10 +5726,18 @@ export class CombatSystem {
     const partySize = this._getCoopPartySize(ctx);
     const tunedSplash = Math.max(2, Math.round(splashDmg * 0.45));
     let hitCount = 1;
-    for (const other of [...ctx.spawner.enemies]) {
-      if (other === primary) continue;
-      if (hitCount >= 4) break;
-      if (Math.hypot(other.x - primary.x, other.y - primary.y) <= radius + other.radius) {
+    const px = primary.x;
+    const py = primary.y;
+    const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+    try {
+      for (let i = 0; i < snap.length; i++) {
+        const other = snap[i];
+        if (other === primary) continue;
+        if (hitCount >= 4) break;
+        const r = radius + other.radius;
+        const dx = other.x - px;
+        const dy = other.y - py;
+        if (Math.abs(dx) > r || Math.abs(dy) > r || dx * dx + dy * dy > r * r) continue;
         hitCount++;
         other.hp -= clampBossSingleHitDamage(other, tunedSplash, partySize);
         other.hitFlash = 0.13;
@@ -5151,6 +5750,8 @@ export class CombatSystem {
         }
         if (other.hp <= 0) this._killEnemy(ctx, other);
       }
+    } finally {
+      this._releaseEnemySnap(snap);
     }
     return hitCount;
   }
@@ -5202,9 +5803,9 @@ export class CombatSystem {
       }
 
       const doneReacts = ctx.quests.recordEvent("trigger_reaction", undefined, 1);
-      for (const q of doneReacts) {
+      for (let qi = 0; qi < doneReacts.length; qi++) {
         sfx.playQuestComplete();
-        ctx.notify(`Hoàn thành mục tiêu nhiệm vụ: ${q.title}!`, "good");
+        ctx.notify(`Hoàn thành mục tiêu nhiệm vụ: ${doneReacts[qi].title}!`, "good");
       }
 
       // === C. SPECIAL RULE WITH PRISM: PRISMATIC REFRACTION ===
@@ -5221,13 +5822,21 @@ export class CombatSystem {
           this._triggerMageResonancePassive(ctx, e);
         }
 
-        const others = ctx.spawner.enemies
-          .filter((o) => o !== e && o.hp > 0)
-          .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y));
+        const boltCount = this._collectNearestEnemies(ctx.spawner.enemies, e.x, e.y, Infinity, false, 3, e);
+        const bT0 = boltCount > 0 ? this._nearestBuf[0] : undefined;
+        const bT1 = boltCount > 1 ? this._nearestBuf[1] : undefined;
+        const bT2 = boltCount > 2 ? this._nearestBuf[2] : undefined;
         const boltAtk = remoteAttacker?.atk ?? ctx.player.atk;
         const boltDmg = Math.max(4, Math.round(boltAtk * 0.35 * (1 + (elemScale - 1) * 0.65)));
         for (let bIdx = 0; bIdx < 3; bIdx++) {
-          const tgt = others[bIdx % Math.max(1, others.length)];
+          const tgt =
+            boltCount === 0
+              ? undefined
+              : bIdx % boltCount === 0
+                ? bT0
+                : bIdx % boltCount === 1
+                  ? bT1
+                  : bT2;
           const ang = tgt
             ? Math.atan2(tgt.y - e.y, tgt.x - e.x) + (bIdx - 1) * 0.08
             : (bIdx * Math.PI * 2) / 3;
@@ -5286,14 +5895,15 @@ export class CombatSystem {
       else if (incoming === "nature") e.poisonTime = Math.max(e.poisonTime, 3.6);
       else if (incoming === "void") {
         e.enrageBuffTime = 0; // Void strips enemy buff!
-        const actor = remoteAttacker
-          ? ctx.coopTargets?.find((ct) => ct.id === remoteAttacker.id) ?? ctx.player
-          : ctx.player;
-        const dx = actor.x - e.x;
-        const dy = actor.y - e.y;
-        const d = Math.hypot(dx, dy) || 1;
-        if (!e.isBoss && d > 14) {
-          ctx.world.moveWithCollision(e, (dx / d) * 6, (dy / d) * 6, e.radius * 0.7);
+        if (!e.isBoss) {
+          const actor = remoteAttacker ? this._findCoopTargetPos(ctx, remoteAttacker.id) : ctx.player;
+          const dx = actor.x - e.x;
+          const dy = actor.y - e.y;
+          const dSq = dx * dx + dy * dy;
+          if (dSq > 196) {
+            const d = Math.sqrt(dSq);
+            ctx.world.moveWithCollision(e, (dx / d) * 6, (dy / d) * 6, e.radius * 0.7);
+          }
         }
       } else if (incoming === "chroma") {
         ctx.colorSys.triggerWave(e.x, e.y, 26, 140);
@@ -5312,13 +5922,11 @@ export class CombatSystem {
     fromPrism: boolean,
     remoteAttacker?: RemoteAttackerOverride
   ) {
-    const pair = [a, b].sort().join("+");
+    const pair = a <= b ? `${a}+${b}` : `${b}+${a}`;
     const spec = REACTION_BY_KEY.get(pair);
     const mult = spec?.atkMult ?? 1.5;
     const attackerAtk = remoteAttacker?.atk ?? ctx.player.atk;
-    const attackerPos = remoteAttacker
-      ? ctx.coopTargets?.find((ct) => ct.id === remoteAttacker.id) ?? ctx.player
-      : ctx.player;
+    const attackerPos = remoteAttacker ? this._findCoopTargetPos(ctx, remoteAttacker.id) : ctx.player;
     const reactScale = 1 + (elemScale - 1) * 0.65;
     const dmg = Math.max(4, Math.round(attackerAtk * mult * reactScale));
     let appliedDmg = clampBossSingleHitDamage(e, dmg, this._getCoopPartySize(ctx));
@@ -5379,9 +5987,18 @@ export class CombatSystem {
       ctx.vfx.spawnPooled("zap-hit", { x: e.x, y: e.y - 4 });
       sfx.playLaser();
       let chains = 1;
-      for (const other of [...ctx.spawner.enemies]) {
-        if (other === e || chains >= 4) continue;
-        if (Math.hypot(other.x - e.x, other.y - e.y) <= 72 + other.radius) {
+      const ex = e.x;
+      const ey = e.y;
+      const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+      try {
+        for (let oi = 0; oi < snap.length; oi++) {
+          const other = snap[oi];
+          if (other === e) continue;
+          if (chains >= 4) break;
+          const r = 72 + other.radius;
+          const dx = other.x - ex;
+          const dy = other.y - ey;
+          if (Math.abs(dx) > r || Math.abs(dy) > r || dx * dx + dy * dy > r * r) continue;
           chains++;
           other.hp -= clampBossSingleHitDamage(other, Math.round(dmg * 0.85));
           other.critVulnTime = Math.max(other.critVulnTime, 5.0);
@@ -5390,6 +6007,8 @@ export class CombatSystem {
           ctx.vfx.spawnPooled("zap-hit", { x: other.x, y: other.y - 4 });
           if (other.hp <= 0) this._killEnemy(ctx, other);
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     } else if (pair === "fire+volt") {
       // Quá Tải Xung Kích (Overload Blast): 1.6x ATK, Knockback 26px, shreds 40% Bleach Shield!
@@ -5447,9 +6066,18 @@ export class CombatSystem {
       ctx.vfx.spawnPooled("zap-hit", { x: e.x, y: e.y - 4 });
       sfx.playLaser();
       let chains = 1;
-      for (const other of [...ctx.spawner.enemies]) {
-        if (other === e || chains >= 4) continue;
-        if (Math.hypot(other.x - e.x, other.y - e.y) <= 76 + other.radius) {
+      const ex = e.x;
+      const ey = e.y;
+      const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+      try {
+        for (let oi = 0; oi < snap.length; oi++) {
+          const other = snap[oi];
+          if (other === e) continue;
+          if (chains >= 4) break;
+          const r = 76 + other.radius;
+          const dx = other.x - ex;
+          const dy = other.y - ey;
+          if (Math.abs(dx) > r || Math.abs(dy) > r || dx * dx + dy * dy > r * r) continue;
           chains++;
           other.hp -= clampBossSingleHitDamage(other, Math.round(dmg * 0.82));
           other.disruptTime = Math.max(other.disruptTime, 2.2);
@@ -5457,14 +6085,20 @@ export class CombatSystem {
           ctx.vfx.spawnPooled("zap-hit", { x: other.x, y: other.y - 4 });
           if (other.hp <= 0) this._killEnemy(ctx, other);
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     } else if (pair === "nature+void") {
       // Thối Rữa Hư Không (Blight Decay): spreads Void decay & amplifies consecutive hits for 3.0s
       e.blightDecayTime = Math.max(e.blightDecayTime, 3.0);
       e.poisonTime = Math.max(e.poisonTime, 3.0);
-      for (const other of ctx.spawner.enemies) {
+      const enemies = ctx.spawner.enemies;
+      for (let oi = 0; oi < enemies.length; oi++) {
+        const other = enemies[oi];
         if (other === e) continue;
-        if (Math.hypot(other.x - e.x, other.y - e.y) <= 50) {
+        const dx = other.x - e.x;
+        const dy = other.y - e.y;
+        if (Math.abs(dx) <= 50 && Math.abs(dy) <= 50 && dx * dx + dy * dy <= 2500) {
           other.blightDecayTime = Math.max(other.blightDecayTime, 3.0);
           other.poisonTime = Math.max(other.poisonTime, 2.5);
         }
@@ -5496,15 +6130,26 @@ export class CombatSystem {
       }
       ctx.vfx.spawnPooled("zap-hit", { x: e.x, y: e.y - 4 });
       let chains = 1;
-      for (const other of [...ctx.spawner.enemies]) {
-        if (other === e || chains >= 4) continue;
-        if (Math.hypot(other.x - e.x, other.y - e.y) <= 74 + other.radius) {
+      const ex = e.x;
+      const ey = e.y;
+      const snap = this._acquireEnemySnap(ctx.spawner.enemies);
+      try {
+        for (let oi = 0; oi < snap.length; oi++) {
+          const other = snap[oi];
+          if (other === e) continue;
+          if (chains >= 4) break;
+          const r = 74 + other.radius;
+          const dx = other.x - ex;
+          const dy = other.y - ey;
+          if (Math.abs(dx) > r || Math.abs(dy) > r || dx * dx + dy * dy > r * r) continue;
           chains++;
           other.hp -= clampBossSingleHitDamage(other, Math.round(dmg * 0.8));
           other.hitFlash = 0.14;
           ctx.vfx.spawnPooled("zap-hit", { x: other.x, y: other.y - 4 });
           if (other.hp <= 0) this._killEnemy(ctx, other);
         }
+      } finally {
+        this._releaseEnemySnap(snap);
       }
     } else if (pair === "chroma+nature") {
       // Nở Rộ Sắc Màu (Chroma Bloom): 54px radiant sanctuary 3.5s (heals & +15% Element Bonus inside)
@@ -5685,9 +6330,12 @@ export class CombatSystem {
   }
 
   private _killEnemy(ctx: CombatContext, e: EnemyEntity) {
-    const idx = ctx.spawner.enemies.indexOf(e);
+    const enemies = ctx.spawner.enemies;
+    const idx = enemies.indexOf(e);
     if (idx < 0) return;
-    ctx.spawner.enemies.splice(idx, 1);
+    if (e.hp > 0) e.hp = 0;
+    const last = enemies.pop()!;
+    if (idx < enemies.length) enemies[idx] = last;
     if (e.defId === "boss_the_eraser") {
       ctx.spawner.arenaTotems.length = 0;
     }
@@ -5779,7 +6427,8 @@ export class CombatSystem {
       }
     }
 
-    const spawnedHiddenIds = new Set<string>();
+    const spawnedHiddenIds = this._killedHiddenIdsScratch;
+    spawnedHiddenIds.clear();
     let lootHandledByServer = false;
     const worldMapId = (ctx.world as { mapId?: MapId | null } | undefined)?.mapId ?? undefined;
     const mapId: MapId = ctx.mapId ?? worldMapId ?? e.biome;
@@ -5831,13 +6480,21 @@ export class CombatSystem {
             pityCounters: ctx.pityCounters,
           });
           ctx.onPityCountersUpdated?.(outcome.pityCounters);
-          const guaranteedIds = new Set((matrixTable.guaranteed ?? []).map((g) => g.itemId));
+          const guaranteedIds = this._guaranteedDropIdsScratch;
+          guaranteedIds.clear();
+          const guaranteedList = matrixTable.guaranteed;
+          if (guaranteedList) {
+            for (let gi = 0; gi < guaranteedList.length; gi++) {
+              guaranteedIds.add(guaranteedList[gi].itemId);
+            }
+          }
           const curated = curateMonsterKillDrops(outcome.drops, {
             classId: ctx.player.classId,
             isBoss: e.isBoss,
             isMiniBoss,
             guaranteedItemIds: guaranteedIds,
           });
+          guaranteedIds.clear();
           const totalGold = Math.round((outcome.goldBonus + curated.convertedGold) * goldScale * goldBlessingMult);
           if (totalGold > 0) {
             ctx.spawner.spawnGoldLoot(e.x, e.y, Math.max(1, totalGold));
@@ -5894,10 +6551,14 @@ export class CombatSystem {
     }
 
     const done1 = ctx.quests.recordEvent("kill_enemy", e.defId, 1);
-    const done2 = ctx.quests.recordEvent("kill_any", undefined, 1);
-    for (const q of [...done1, ...done2]) {
+    for (let qi = 0; qi < done1.length; qi++) {
       sfx.playQuestComplete();
-      ctx.notify(`Hoàn thành mục tiêu: ${q.title}! Về thị trấn trả nhiệm vụ.`, "good");
+      ctx.notify(`Hoàn thành mục tiêu: ${done1[qi].title}! Về thị trấn trả nhiệm vụ.`, "good");
+    }
+    const done2 = ctx.quests.recordEvent("kill_any", undefined, 1);
+    for (let qi = 0; qi < done2.length; qi++) {
+      sfx.playQuestComplete();
+      ctx.notify(`Hoàn thành mục tiêu: ${done2[qi].title}! Về thị trấn trả nhiệm vụ.`, "good");
     }
 
     const campRes = ctx.spawner.onEnemyRemoved(e.campId, ctx.vfx);
@@ -5932,6 +6593,7 @@ export class CombatSystem {
       ctx.stats.bossesDefeated += 1;
       ctx.onBossDefeated(e);
     }
+    spawnedHiddenIds.clear();
 
     ctx.onCoopEnemyKilled?.({
       enemyUid: e.uid,
@@ -5976,11 +6638,15 @@ export class CombatSystem {
       const isJustParry = player.shieldTime >= 0.8;
       sfx.playBlock();
       this._gainKnightPrismStack(ctx, 1);
+      if (player.classId === "prism_knight") {
+        const blockOd = getClassResource("prism_knight").overdriveGain.special;
+        player.overdrive = Math.min(100, player.overdrive + blockOd);
+      }
       const ang = Math.atan2(srcY - player.y, srcX - player.x);
       vfx.spawnDamageText(
         player.x,
         player.y - 16,
-        isJustParry ? "JUST PARRY!" : "PARRY!",
+        isJustParry ? "JUST PARRY! +5% Q" : "PARRY! +5% Q",
         { crit: true, color: isJustParry ? "#ffe066" : "#5ef2ff" }
       );
       if (isJustParry) {
@@ -6012,9 +6678,24 @@ export class CombatSystem {
       baseDmg = Math.min(baseDmg, Math.max(12, Math.round(player.maxHp * 0.58)));
     }
     const isFire = appliesBleach === false && rawAmount > 0 && false; // normal hit; fire hazards pass through burn/fire check
-    const dmg = this._fx(ctx).onTakeDamage(ctx, baseDmg, srcX, srcY, isFire, (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.2) => {
-      this.damageEnemy(ctx, tgt, pdmg, c, preset, el, kx, ky, pm, true);
-    });
+    const prevShieldHp = player.shieldHp ?? 0;
+    const prevPassiveCtx = this._passiveCtx;
+    this._passiveCtx = ctx;
+    let dmg: number;
+    try {
+      dmg = this._fx(ctx).onTakeDamage(ctx, baseDmg, srcX, srcY, isFire, this._passiveDmg02);
+    } finally {
+      this._passiveCtx = prevPassiveCtx;
+    }
+    if (
+      player.classId === "prism_knight" &&
+      (player.shieldHp ?? 0) < prevShieldHp &&
+      (player.shieldOverdriveIcd ?? 0) <= 0
+    ) {
+      const shieldOd = getClassResource("prism_knight").overdriveGain.special;
+      player.overdrive = Math.min(100, player.overdrive + shieldOd);
+      player.shieldOverdriveIcd = 0.4;
+    }
     player.hp = Math.max(0, player.hp - dmg);
     player.hitFlash = 0.22;
     player.invuln = 0.28;
@@ -6025,8 +6706,13 @@ export class CombatSystem {
     }
     if (this._consumeExoticMod(player, "mod_winter_frost_barrier", 3.5)) {
       vfx.spawnPooled("ice-shatter", { x: player.x, y: player.y - 6, scale: 0.85 });
-      for (const en of ctx.spawner.enemies) {
-        if (Math.hypot(en.x - player.x, en.y - player.y) <= 58 + en.radius) {
+      const enemies = ctx.spawner.enemies;
+      for (let ei = 0; ei < enemies.length; ei++) {
+        const en = enemies[ei];
+        const r = 58 + en.radius;
+        const dx = en.x - player.x;
+        const dy = en.y - player.y;
+        if (Math.abs(dx) <= r && Math.abs(dy) <= r && dx * dx + dy * dy <= r * r) {
           en.slowTime = Math.max(en.slowTime, 2.5);
         }
       }
@@ -6063,28 +6749,44 @@ export class CombatSystem {
       return;
     }
 
-    this._fx(ctx).onPostTakeDamage(ctx, (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.5) => {
-      this.damageEnemy(ctx, tgt, pdmg, c, preset, el, kx, ky, pm, true);
-    });
+    const prevPostCtx = this._passiveCtx;
+    this._passiveCtx = ctx;
+    try {
+      this._fx(ctx).onPostTakeDamage(ctx, this._passiveDmg05);
+    } finally {
+      this._passiveCtx = prevPostCtx;
+    }
   }
 
   /** Updates projectiles, turrets, hazards, passives, status DOTs, active Ultimates, and enemy/boss AI. */
   update(ctx: CombatContext, dt: number) {
     const { player, spawner, vfx, world } = ctx;
     this._pruneMineLiveFx(ctx);
-    this._pruneFinisherProjTokens(ctx);
-    this._pruneComboShotTokens(ctx);
+    this._pruneProjTokens(ctx);
 
-    this._fx(ctx).update(ctx, dt, (tgt, pdmg, c, preset, el, kx = 0, ky = 0, pm = 0.2) => {
-      this.damageEnemy(ctx, tgt, pdmg, c, preset, el, kx, ky, pm, true);
-    });
+    const prevPassiveCtx = this._passiveCtx;
+    this._passiveCtx = ctx;
+    try {
+      this._fx(ctx).update(ctx, dt, this._passiveDmg02);
+    } finally {
+      this._passiveCtx = prevPassiveCtx;
+    }
 
-    for (let i = this._pendingShatterTicks.length - 1; i >= 0; i--) {
-      const st = this._pendingShatterTicks[i];
+    const shatterTicks = this._pendingShatterTicks;
+    for (let i = shatterTicks.length - 1; i >= 0; i--) {
+      const st = shatterTicks[i];
       st.delay -= dt;
       if (st.delay <= 0) {
-        this._pendingShatterTicks.splice(i, 1);
-        const tgt = spawner.enemies.find((en) => en.uid === st.enemyUid);
+        const last = shatterTicks.pop()!;
+        if (i < shatterTicks.length) shatterTicks[i] = last;
+        let tgt: EnemyEntity | undefined;
+        const enemies = spawner.enemies;
+        for (let ei = 0; ei < enemies.length; ei++) {
+          if (enemies[ei].uid === st.enemyUid) {
+            tgt = enemies[ei];
+            break;
+          }
+        }
         if (tgt && tgt.hp > 0) {
           vfx.spawnPooled("crit-gold", { x: tgt.x, y: tgt.y - 6, scale: 0.72 });
           this.damageEnemy(
@@ -6181,8 +6883,14 @@ export class CombatSystem {
       player.rangerMarkTimer = Math.max(0, (player.rangerMarkTimer ?? 0) - dt);
       if (player.rangerMarkTimer <= 0) {
         if (player.rangerMarkTargetUid != null) {
-          const prevE = spawner.enemies.find((en) => en.uid === player.rangerMarkTargetUid);
-          if (prevE) prevE.rangerMarkStacks = 0;
+          const targetUid = player.rangerMarkTargetUid;
+          const enemies = spawner.enemies;
+          for (let ei = 0; ei < enemies.length; ei++) {
+            if (enemies[ei].uid === targetUid) {
+              enemies[ei].rangerMarkStacks = 0;
+              break;
+            }
+          }
         }
         player.rangerMarkTargetUid = undefined;
         player.rangerMarkStacks = 0;
@@ -6204,9 +6912,27 @@ export class CombatSystem {
         player.skillRecastAnchorY = undefined;
       }
     }
-    player.tinkerTurretHaste =
-      player.classId === "pixel_tinker" &&
-      ctx.turrets.some((t) => t.hp > 0 && Math.hypot(t.x - player.x, t.y - player.y) <= 96);
+    if ((player.turretOverdriveIcd ?? 0) > 0) {
+      player.turretOverdriveIcd = Math.max(0, (player.turretOverdriveIcd ?? 0) - dt);
+    }
+    if ((player.shieldOverdriveIcd ?? 0) > 0) {
+      player.shieldOverdriveIcd = Math.max(0, (player.shieldOverdriveIcd ?? 0) - dt);
+    }
+    let hasTinkerHaste = false;
+    if (player.classId === "pixel_tinker") {
+      const turrets = ctx.turrets;
+      for (let ti = 0; ti < turrets.length; ti++) {
+        const t = turrets[ti];
+        if (t.hp <= 0) continue;
+        const dx = t.x - player.x;
+        const dy = t.y - player.y;
+        if (Math.abs(dx) <= 128 && Math.abs(dy) <= 128 && dx * dx + dy * dy <= 16384) {
+          hasTinkerHaste = true;
+          break;
+        }
+      }
+    }
+    player.tinkerTurretHaste = hasTinkerHaste;
 
     if (player.speedBuffTime > 0) {
       player.speedBuffTime = Math.max(0, player.speedBuffTime - dt);
@@ -6230,9 +6956,11 @@ export class CombatSystem {
     if (player.aegisTime > 0) player.aegisTime = Math.max(0, player.aegisTime - dt);
     if (player.potCd && player.potCd > 0) player.potCd = Math.max(0, player.potCd - dt);
     if (player.exoticIcds) {
-      for (const k of Object.keys(player.exoticIcds) as ExoticSkillModId[]) {
-        const v = player.exoticIcds[k];
-        if (v && v > 0) player.exoticIcds[k] = Math.max(0, v - dt);
+      const exoticIcds = player.exoticIcds;
+      for (const k in exoticIcds) {
+        const key = k as ExoticSkillModId;
+        const v = exoticIcds[key];
+        if (v && v > 0) exoticIcds[key] = v > dt ? v - dt : 0;
       }
     }
 
@@ -6289,24 +7017,33 @@ export class CombatSystem {
       player.stormTick -= dt;
       if (player.stormTick <= 0) {
         player.stormTick = 0.3;
-        for (const e of [...spawner.enemies]) {
-          const dx = e.x - player.x;
-          const dy = e.y - player.y;
-          const d = Math.hypot(dx, dy);
-          if (d <= 68 + e.radius) {
-            const { dmg, crit } = this._rollDamage(ctx, 0.56, 10, true, e);
-            this.damageEnemy(
-              ctx,
-              e,
-              dmg,
-              crit,
-              "hit-cyan",
-              "prism",
-              dx / (d || 1),
-              dy / (d || 1),
-              1.4
-            );
+        const snap = this._acquireEnemySnap(spawner.enemies);
+        try {
+          for (let ei = 0; ei < snap.length; ei++) {
+            const e = snap[ei];
+            const r = 68 + e.radius;
+            const dx = e.x - player.x;
+            const dy = e.y - player.y;
+            if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+            const dSq = dx * dx + dy * dy;
+            if (dSq <= r * r) {
+              const d = Math.sqrt(dSq) || 1;
+              const { dmg, crit } = this._rollDamage(ctx, 0.56, 10, true, e);
+              this.damageEnemy(
+                ctx,
+                e,
+                dmg,
+                crit,
+                "hit-cyan",
+                "prism",
+                dx / d,
+                dy / d,
+                1.4
+              );
+            }
           }
+        } finally {
+          this._releaseEnemySnap(snap);
         }
       }
     }
@@ -6319,7 +7056,8 @@ export class CombatSystem {
       if (currDroneSec !== prevDroneSec) {
         const partyHeal = Math.max(6, Math.round(player.maxHp * 0.06));
         player.hp = Math.min(player.maxHp, player.hp + partyHeal);
-        for (const t of ctx.turrets) {
+        for (let ti = 0; ti < ctx.turrets.length; ti++) {
+          const t = ctx.turrets[ti];
           t.hp = Math.min(t.maxHp, t.hp + Math.max(10, Math.round(t.maxHp * 0.15)));
         }
         vfx.spawnPooled("heal-burst", { x: player.x, y: player.y - 6, scale: 0.78 });
@@ -6337,10 +7075,17 @@ export class CombatSystem {
         player.droneTick = 0.3;
         let target: EnemyEntity | null = null;
         let bestScore = Infinity;
-        for (const en of spawner.enemies) {
+        const enemies = spawner.enemies;
+        for (let ei = 0; ei < enemies.length; ei++) {
+          const en = enemies[ei];
           if (en.hp <= 0) continue;
-          const d = Math.hypot(en.x - player.x, en.y - player.y);
-          if (d > 195 + en.radius) continue;
+          const r = 195 + en.radius;
+          const dx = en.x - player.x;
+          const dy = en.y - player.y;
+          if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+          const dSq = dx * dx + dy * dy;
+          if (dSq > r * r) continue;
+          const d = Math.sqrt(dSq);
           const prio = en.isBoss ? -200 : en.maxBleachShield > 0 ? -90 : 0;
           const score = d + prio;
           if (score < bestScore) {
@@ -6353,11 +7098,12 @@ export class CombatSystem {
           const { dmg, crit } = this._rollDamage(ctx, 0.72, 0, true, target);
           sfx.playShoot(920);
           const el: ElementType = Math.round(player.droneTime * 10) % 2 === 0 ? "chroma" : "volt";
+          const droneOrbPhase = performance.now() * 0.006;
           ctx.projectiles.push({
             uid: nextEntityUid(),
             owner: "turret",
-            x: player.x + Math.cos(performance.now() * 0.006) * 16,
-            y: player.y - 12 + Math.sin(performance.now() * 0.006) * 10,
+            x: player.x + Math.cos(droneOrbPhase) * 16,
+            y: player.y - 12 + Math.sin(droneOrbPhase) * 10,
             vx: Math.cos(ang) * 295,
             vy: Math.sin(ang) * 295,
             angle: ang,
@@ -6369,7 +7115,7 @@ export class CombatSystem {
             maxLife: 0.72,
             preset: "proj-laser",
             element: el,
-            hitSet: new Set(),
+            hitSet: this._acquireNumSet(),
             hitPreset: "zap-hit",
           });
         }
@@ -6377,7 +7123,8 @@ export class CombatSystem {
     }
 
     // Update Arena Totem hitFlash
-    for (const totem of spawner.arenaTotems) {
+    for (let ti = 0; ti < spawner.arenaTotems.length; ti++) {
+      const totem = spawner.arenaTotems[ti];
       if (totem.hitFlash > 0) totem.hitFlash = Math.max(0, totem.hitFlash - dt);
     }
 
@@ -6390,7 +7137,8 @@ export class CombatSystem {
       if ((t.superModeTime ?? 0) > 0) t.superModeTime = Math.max(0, (t.superModeTime ?? 0) - dt);
       if (t.life >= t.maxLife || t.hp <= 0) {
         vfx.spawnPooled("death-poof", { x: t.x, y: t.y - 4 });
-        ctx.turrets.splice(i, 1);
+        if (i === ctx.turrets.length - 1) ctx.turrets.pop();
+        else ctx.turrets.splice(i, 1);
         continue;
       }
       t.fireCd -= dt;
@@ -6398,6 +7146,12 @@ export class CombatSystem {
         const target = this._findNearestEnemy(spawner.enemies, t.x, t.y, 170);
         if (target) {
           t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+          // Pixel Tinker Overdrive source: Turret shot grants +2 Overdrive (0.5s ICD)
+          if (player.classId === "pixel_tinker" && (player.turretOverdriveIcd ?? 0) <= 0) {
+            const turretOd = getClassResource("pixel_tinker").overdriveGain.special;
+            player.overdrive = Math.min(100, player.overdrive + turretOd);
+            player.turretOverdriveIcd = 0.5;
+          }
           // Overclock grants exact +35% fire rate (0.45 / 1.35 = 0.333s)
           t.fireCd = t.overclockTime > 0 ? 0.45 / 1.35 : 0.45;
           const isSuper = (t.superModeTime ?? 0) > 0;
@@ -6411,16 +7165,19 @@ export class CombatSystem {
             y: t.y - 6 + Math.sin(t.angle) * 8,
             angle: t.angle,
           });
-          const spreads = isSuper ? [-0.16, 0, 0.16] : [0];
-          for (const off of spreads) {
+          const spreads = isSuper ? TURRET_SPREAD_SUPER : TURRET_SPREAD_SINGLE;
+          for (let si = 0; si < spreads.length; si++) {
+            const off = spreads[si];
             const shotAng = t.angle + off;
+            const cosS = Math.cos(shotAng);
+            const sinS = Math.sin(shotAng);
             ctx.projectiles.push({
               uid: nextEntityUid(),
               owner: "turret",
-              x: t.x + Math.cos(shotAng) * 8,
-              y: t.y - 6 + Math.sin(shotAng) * 8,
-              vx: Math.cos(shotAng) * 265,
-              vy: Math.sin(shotAng) * 265,
+              x: t.x + cosS * 8,
+              y: t.y - 6 + sinS * 8,
+              vx: cosS * 265,
+              vy: sinS * 265,
               angle: shotAng,
               radius: 4,
               damage: dmg,
@@ -6430,7 +7187,7 @@ export class CombatSystem {
               maxLife: 0.75,
               preset: isSuper ? "proj-laser" : "proj-bullet",
               element: isSuper && off === 0 ? "chroma" : "volt",
-              hitSet: new Set(),
+              hitSet: this._acquireNumSet(),
               hitPreset: isSuper ? "zap-hit" : "hit-gold",
             });
           }
@@ -6444,19 +7201,25 @@ export class CombatSystem {
     for (let i = ctx.projectiles.length - 1; i >= 0; i--) {
       const p = ctx.projectiles[i];
       p.life += dt;
+      if (!p.hitSet) p.hitSet = this._acquireNumSet();
       if (p.homing && p.owner === "player") {
         let bestTgt: EnemyEntity | null = null;
-        let bestD = 155;
-        for (const cand of spawner.enemies) {
+        let bestDSq = 24025; // 155 * 155
+        const enemies = spawner.enemies;
+        for (let ei = 0; ei < enemies.length; ei++) {
+          const cand = enemies[ei];
           if (cand.hp <= 0 || p.hitSet.has(cand.uid)) continue;
-          const d = Math.hypot(cand.x - p.x, cand.y - 4 - p.y);
-          if (d < bestD) {
-            bestD = d;
+          const dx = cand.x - p.x;
+          const dy = cand.y - 4 - p.y;
+          if (Math.abs(dx) > 155 || Math.abs(dy) > 155) continue;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < bestDSq) {
+            bestDSq = dSq;
             bestTgt = cand;
           }
         }
         if (bestTgt) {
-          const spd = Math.hypot(p.vx, p.vy) || 260;
+          const spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 260;
           const desired = Math.atan2(bestTgt.y - 4 - p.y, bestTgt.x - p.x);
           let diff = desired - p.angle;
           while (diff > Math.PI) diff -= Math.PI * 2;
@@ -6469,15 +7232,17 @@ export class CombatSystem {
       }
       if (p.turnRate) {
         p.angle += p.turnRate * dt;
-        const spd = Math.hypot(p.vx, p.vy);
+        const spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
         p.vx = Math.cos(p.angle) * spd;
         p.vy = Math.sin(p.angle) * spd;
       }
       if (p.boomerangTime !== undefined && p.life >= p.boomerangTime) {
         p.boomerangTime = undefined;
         if (p.returnToPlayer) {
-          p.outboundHitSet = new Set(p.hitSet);
-          const spd = Math.max(230, Math.hypot(p.vx, p.vy));
+          if (p.outboundHitSet) this._releaseNumSet(p.outboundHitSet);
+          p.outboundHitSet = p.hitSet;
+          p.hitSet = this._acquireNumSet();
+          const spd = Math.max(230, Math.sqrt(p.vx * p.vx + p.vy * p.vy));
           const retAng = Math.atan2(player.y - 4 - p.y, player.x - p.x);
           p.angle = retAng;
           p.vx = Math.cos(retAng) * spd;
@@ -6486,20 +7251,21 @@ export class CombatSystem {
           p.vx = -p.vx;
           p.vy = -p.vy;
           p.angle += Math.PI;
+          p.hitSet.clear();
         }
-        p.hitSet.clear();
       }
       if (p.returnToPlayer && p.outboundHitSet) {
         const dxP = player.x - p.x;
         const dyP = player.y - 4 - p.y;
-        const distP = Math.hypot(dxP, dyP);
-        if (distP <= 14) {
+        const distPSq = dxP * dxP + dyP * dyP;
+        if (Math.abs(dxP) <= 14 && Math.abs(dyP) <= 14 && distPSq <= 196) {
           this._finisherProjTokens.delete(p.uid);
           this._comboShotTokens.delete(p.uid);
-          ctx.projectiles.splice(i, 1);
+          this._removeProjectileSwap(ctx.projectiles, i);
           continue;
         }
-        const spd = Math.max(245, Math.hypot(p.vx, p.vy));
+        const distP = Math.sqrt(distPSq) || 1;
+        const spd = Math.max(245, Math.sqrt(p.vx * p.vx + p.vy * p.vy));
         p.angle = Math.atan2(dyP, dxP);
         p.vx = (dxP / distP) * spd;
         p.vy = (dyP / distP) * spd;
@@ -6510,32 +7276,46 @@ export class CombatSystem {
       if (p.life >= p.maxLife || (!p.returnToPlayer && world.getTileAtWorld(p.x, p.y) === 2)) {
         if (p.owner === "enemy") this._onEnemyProjectileEnd(ctx, p);
         const comboToken = this._comboShotTokens.get(p.uid);
-        const anySiblingLeft =
-          comboToken !== undefined &&
-          ctx.projectiles.some((other) => other !== p && this._comboShotTokens.get(other.uid) === comboToken);
         if (
           p.owner === "player" &&
           p.canMissCombo &&
           p.hitSet.size === 0 &&
           player.classId === "chroma_ranger" &&
           (player.precisionCombo ?? 0) > 0 &&
-          (!comboToken || (!comboToken.hit && !comboToken.penalized && !anySiblingLeft))
+          (!comboToken || (!comboToken.hit && !comboToken.penalized))
         ) {
-          if (comboToken) comboToken.penalized = true;
-          player.precisionCombo = Math.max(0, (player.precisionCombo ?? 0) - 1);
+          let anySiblingLeft = false;
+          if (comboToken !== undefined) {
+            const projs = ctx.projectiles;
+            for (let pi = 0; pi < projs.length; pi++) {
+              const other = projs[pi];
+              if (other !== p && this._comboShotTokens.get(other.uid) === comboToken) {
+                anySiblingLeft = true;
+                break;
+              }
+            }
+          }
+          if (!anySiblingLeft) {
+            if (comboToken) comboToken.penalized = true;
+            player.precisionCombo = Math.max(0, (player.precisionCombo ?? 0) - 1);
+          }
         }
         this._finisherProjTokens.delete(p.uid);
         this._comboShotTokens.delete(p.uid);
-        ctx.projectiles.splice(i, 1);
+        this._removeProjectileSwap(ctx.projectiles, i);
         continue;
       }
 
       if (p.owner === "player" || p.owner === "turret") {
         if (p.canOverclockTurret) {
-          for (const t of ctx.turrets) {
+          const turrets = ctx.turrets;
+          for (let ti = 0; ti < turrets.length; ti++) {
+            const t = turrets[ti];
             if (p.overclockedTurrets?.has(t.uid)) continue;
-            if (Math.hypot(t.x - p.x, t.y - 4 - p.y) <= 15) {
-              if (!p.overclockedTurrets) p.overclockedTurrets = new Set();
+            const dx = t.x - p.x;
+            const dy = t.y - 4 - p.y;
+            if (Math.abs(dx) <= 15 && Math.abs(dy) <= 15 && dx * dx + dy * dy <= 225) {
+              if (!p.overclockedTurrets) p.overclockedTurrets = this._acquireNumSet();
               p.overclockedTurrets.add(t.uid);
               this._overclockTurret(ctx, t);
             }
@@ -6544,30 +7324,46 @@ export class CombatSystem {
 
         // Hit Arena Chroma Totems!
         let litTotem = false;
-        for (const totem of spawner.arenaTotems) {
-          if (totem.lit) continue;
-          if (Math.hypot(totem.x - p.x, totem.y - 6 - p.y) <= 12 + p.radius) {
-            this._lightArenaTotem(ctx, totem, p.element);
-            litTotem = true;
-            break;
+        const totems = spawner.arenaTotems;
+        if (totems.length > 0) {
+          const totR = 12 + p.radius;
+          const totRSq = totR * totR;
+          for (let ti = 0; ti < totems.length; ti++) {
+            const totem = totems[ti];
+            if (totem.lit) continue;
+            const dx = totem.x - p.x;
+            const dy = totem.y - 6 - p.y;
+            if (Math.abs(dx) <= totR && Math.abs(dy) <= totR && dx * dx + dy * dy <= totRSq) {
+              this._lightArenaTotem(ctx, totem, p.element);
+              litTotem = true;
+              break;
+            }
           }
         }
         if (litTotem && p.pierce <= 0) {
           this._finisherProjTokens.delete(p.uid);
           this._comboShotTokens.delete(p.uid);
-          ctx.projectiles.splice(i, 1);
+          this._removeProjectileSwap(ctx.projectiles, i);
           continue;
         }
 
-        // Hit enemies
+        // Hit enemies (pierce === 0 exits immediately on first hit, so no enemy array snapshot needed)
         let consumed = false;
-        for (const e of [...spawner.enemies]) {
-          if (e.hp <= 0 || !spawner.enemies.includes(e) || p.hitSet.has(e.uid)) continue;
-          if (Math.hypot(e.x - p.x, e.y - 4 - p.y) <= e.radius + p.radius) {
+        const useSnap = p.pierce > 0;
+        const enemyList = useSnap ? this._acquireEnemySnap(spawner.enemies) : spawner.enemies;
+        try {
+          for (let ei = 0; ei < enemyList.length; ei++) {
+            const e = enemyList[ei];
+            if (e.hp <= 0 || p.hitSet.has(e.uid)) continue;
+            const hitR = e.radius + p.radius;
+            const dx = e.x - p.x;
+            const dy = e.y - 4 - p.y;
+            if (Math.abs(dx) > hitR || Math.abs(dy) > hitR || dx * dx + dy * dy > hitR * hitR) continue;
+
             p.hitSet.add(e.uid);
             const comboToken = this._comboShotTokens.get(p.uid);
             if (comboToken) comboToken.hit = true;
-            const spd = Math.hypot(p.vx, p.vy) || 1;
+            const spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1;
             const hitStyle: PlayerHitStyle = p.hitStyle ?? "skill";
             let shotDmg = p.damage;
             let shotCrit = p.crit;
@@ -6576,17 +7372,22 @@ export class CombatSystem {
             // Chroma Mage Hold-LMB: Tam Nguyên Hội Tụ spreads existing elemental aura to nearby enemies!
             if (p.spreadExistingElementRadius && p.spreadExistingElementRadius > 0 && e.element) {
               const spreadEl = e.element;
+              const spreadBaseR = p.spreadExistingElementRadius;
               let spreadAny = false;
-              for (const other of spawner.enemies) {
+              const enemiesAll = spawner.enemies;
+              for (let oi = 0; oi < enemiesAll.length; oi++) {
+                const other = enemiesAll[oi];
                 if (other === e || other.hp <= 0) continue;
-                if (Math.hypot(other.x - e.x, other.y - e.y) <= p.spreadExistingElementRadius + other.radius) {
-                  if (!other.element) {
-                    other.element = spreadEl;
-                    other.elementTime = Math.max(other.elementTime, 5.0);
-                    if (spreadEl === "fire") other.burnTime = Math.max(other.burnTime, 3.0);
-                    else if (spreadEl === "ice") other.slowTime = Math.max(other.slowTime, 2.8);
-                    spreadAny = true;
-                  }
+                const sr = spreadBaseR + other.radius;
+                const sdx = other.x - e.x;
+                const sdy = other.y - e.y;
+                if (Math.abs(sdx) > sr || Math.abs(sdy) > sr || sdx * sdx + sdy * sdy > sr * sr) continue;
+                if (!other.element) {
+                  other.element = spreadEl;
+                  other.elementTime = Math.max(other.elementTime, 5.0);
+                  if (spreadEl === "fire") other.burnTime = Math.max(other.burnTime, 3.0);
+                  else if (spreadEl === "ice") other.slowTime = Math.max(other.slowTime, 2.8);
+                  spreadAny = true;
                 }
               }
               if (spreadAny) {
@@ -6660,13 +7461,15 @@ export class CombatSystem {
             }
 
             // Chroma Ranger [E] Song Tiễn: lightly knocks back close enemies!
-            if (
-              p.knockbackCloseRange &&
-              Math.hypot(e.x - player.x, e.y - player.y) <= p.knockbackCloseRange + e.radius
-            ) {
-              const kbAng = Math.atan2(e.y - player.y, e.x - player.x);
-              const kbDist = e.isBoss ? 8 : 18;
-              world.moveWithCollision(e, Math.cos(kbAng) * kbDist, Math.sin(kbAng) * kbDist, e.radius * 0.7);
+            if (p.knockbackCloseRange) {
+              const kbr = p.knockbackCloseRange + e.radius;
+              const kdx = e.x - player.x;
+              const kdy = e.y - player.y;
+              if (Math.abs(kdx) <= kbr && Math.abs(kdy) <= kbr && kdx * kdx + kdy * kdy <= kbr * kbr) {
+                const kbAng = Math.atan2(kdy, kdx);
+                const kbDist = e.isBoss ? 8 : 18;
+                world.moveWithCollision(e, Math.cos(kbAng) * kbDist, Math.sin(kbAng) * kbDist, e.radius * 0.7);
+              }
             }
 
             // Ranger Precision Combo accumulation on hit
@@ -6685,7 +7488,7 @@ export class CombatSystem {
               p.vx / spd,
               p.vy / spd,
               (p.poiseMult ?? 1.0) * (hitWeakPoint ? 1.25 : 1.0),
-              false,
+              p.owner === "turret",
               hitStyle,
               undefined,
               p.armorPenPct,
@@ -6701,20 +7504,35 @@ export class CombatSystem {
             if (p.chainBounceCount && p.chainBounceCount > 0 && p.owner === "player") {
               const bounceR = p.chainBounceRadius ?? 92;
               const bounceMult = p.chainBounceMult ?? 0.5;
-              const bounces = spawner.enemies
-                .filter(
-                  (other) =>
-                    other !== e &&
-                    other.hp > 0 &&
-                    !p.hitSet.has(other.uid) &&
-                    Math.hypot(other.x - e.x, other.y - e.y) <= bounceR + other.radius
-                )
-                .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))
-                .slice(0, p.chainBounceCount);
-              for (const bTgt of bounces) {
+              const bCount = this._collectNearestEnemies(
+                spawner.enemies,
+                e.x,
+                e.y,
+                bounceR,
+                true,
+                p.chainBounceCount,
+                e,
+                p.hitSet
+              );
+              if (bCount > 0) {
                 const bDmg = Math.max(2, Math.round(shotDmg * bounceMult));
-                vfx.spawnPooled("zap-hit", { x: bTgt.x, y: bTgt.y - 6, scale: 0.78 });
-                this.damageEnemy(ctx, bTgt, bDmg, false, "zap-hit", "volt", 0, 0, 0.45, true, "light");
+                if (bCount === 1) {
+                  const bTgt = this._nearestBuf[0];
+                  vfx.spawnPooled("zap-hit", { x: bTgt.x, y: bTgt.y - 6, scale: 0.78 });
+                  this.damageEnemy(ctx, bTgt, bDmg, false, "zap-hit", "volt", 0, 0, 0.45, true, "light");
+                } else {
+                  const bTargets = this._bounceScratch;
+                  bTargets.length = bCount;
+                  for (let bi = 0; bi < bCount; bi++) bTargets[bi] = this._nearestBuf[bi];
+                  for (let bi = 0; bi < bCount; bi++) {
+                    const bTgt = bTargets[bi];
+                    bTargets[bi] = undefined!;
+                    if (bTgt.hp <= 0) continue;
+                    vfx.spawnPooled("zap-hit", { x: bTgt.x, y: bTgt.y - 6, scale: 0.78 });
+                    this.damageEnemy(ctx, bTgt, bDmg, false, "zap-hit", "volt", 0, 0, 0.45, true, "light");
+                  }
+                  bTargets.length = 0;
+                }
               }
             }
 
@@ -6728,32 +7546,41 @@ export class CombatSystem {
                 { x: e.x, y: e.y - 4, scale: 0.82 }
               );
               this._checkHitArenaTotems(ctx, e.x, e.y, aoeR, p.element);
-              for (const other of [...spawner.enemies]) {
-                if (other === e || other.hp <= 0 || !spawner.enemies.includes(other) || p.hitSet.has(other.uid)) {
-                  continue;
+              const splashSnap = this._acquireEnemySnap(spawner.enemies);
+              try {
+                const splashDmg = Math.max(2, Math.round(shotDmg * aoeMult));
+                const ex = e.x;
+                const ey = e.y;
+                for (let oi = 0; oi < splashSnap.length; oi++) {
+                  const other = splashSnap[oi];
+                  if (other === e || other.hp <= 0 || p.hitSet.has(other.uid)) continue;
+                  const sr = aoeR + other.radius;
+                  const odx = other.x - ex;
+                  const ody = other.y - ey;
+                  if (Math.abs(odx) > sr || Math.abs(ody) > sr) continue;
+                  const odSq = odx * odx + ody * ody;
+                  if (odSq <= sr * sr) {
+                    const od = Math.sqrt(odSq) || 1;
+                    p.hitSet.add(other.uid);
+                    this.damageEnemy(
+                      ctx,
+                      other,
+                      splashDmg,
+                      shotCrit,
+                      p.hitPreset ?? "hit-fire",
+                      p.element,
+                      odx / od,
+                      ody / od,
+                      (p.poiseMult ?? 1.0) * 0.85,
+                      false,
+                      hitStyle,
+                      undefined,
+                      p.armorPenPct
+                    );
+                  }
                 }
-                const odx = other.x - e.x;
-                const ody = other.y - e.y;
-                const od = Math.hypot(odx, ody);
-                if (od <= aoeR + other.radius) {
-                  p.hitSet.add(other.uid);
-                  const splashDmg = Math.max(2, Math.round(shotDmg * aoeMult));
-                  this.damageEnemy(
-                    ctx,
-                    other,
-                    splashDmg,
-                    shotCrit,
-                    p.hitPreset ?? "hit-fire",
-                    p.element,
-                    odx / (od || 1),
-                    ody / (od || 1),
-                    (p.poiseMult ?? 1.0) * 0.85,
-                    false,
-                    hitStyle,
-                    undefined,
-                    p.armorPenPct
-                  );
-                }
+              } finally {
+                this._releaseEnemySnap(splashSnap);
               }
             }
 
@@ -6827,22 +7654,30 @@ export class CombatSystem {
               break;
             }
           }
+        } finally {
+          if (useSnap) this._releaseEnemySnap(enemyList);
         }
         if (consumed) {
           this._finisherProjTokens.delete(p.uid);
           this._comboShotTokens.delete(p.uid);
-          ctx.projectiles.splice(i, 1);
+          this._removeProjectileSwap(ctx.projectiles, i);
           continue;
         }
 
         // Hit mining resource nodes
-        for (const res of spawner.resources) {
+        const resR = 12 + p.radius;
+        const resRSq = resR * resR;
+        const resources = spawner.resources;
+        for (let ri = 0; ri < resources.length; ri++) {
+          const res = resources[ri];
           if (!res.alive) continue;
-          if (Math.hypot(res.x - p.x, res.y - 4 - p.y) <= 12 + p.radius) {
+          const rdx = res.x - p.x;
+          const rdy = res.y - 4 - p.y;
+          if (Math.abs(rdx) <= resR && Math.abs(rdy) <= resR && rdx * rdx + rdy * rdy <= resRSq) {
             this.damageResource(ctx, res, p.damage);
             this._finisherProjTokens.delete(p.uid);
             this._comboShotTokens.delete(p.uid);
-            ctx.projectiles.splice(i, 1);
+            this._removeProjectileSwap(ctx.projectiles, i);
             consumed = true;
             break;
           }
@@ -6850,42 +7685,60 @@ export class CombatSystem {
         if (consumed) continue;
       } else {
         // Prism Knight [E] Frontal Shield Wall blocks incoming enemy projectiles & grants +1 Quang Năng!
-        if (
-          (player.shieldWallTime ?? 0) > 0 &&
-          player.shieldWallAngle !== undefined &&
-          Math.hypot(player.x - p.x, player.y - 4 - p.y) <= 28 + p.radius
-        ) {
-          const fromPlayerAng = Math.atan2(p.y - (player.y - 4), p.x - player.x);
-          let diff = fromPlayerAng - player.shieldWallAngle;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          if (Math.abs(diff) <= 1.22) {
-            sfx.playBlock();
-            vfx.spawnPooled("hit-cyan", { x: p.x, y: p.y });
-            vfx.spawnDamageText(player.x, player.y - 18, "🛡 CHẶN ĐẠN!", {
-              crit: true,
-              color: "#5ef2ff",
-            });
-            this._gainKnightPrismStack(ctx, 1);
-            ctx.projectiles.splice(i, 1);
-            continue;
+        if ((player.shieldWallTime ?? 0) > 0 && player.shieldWallAngle !== undefined) {
+          const wallR = 28 + p.radius;
+          const wdx = player.x - p.x;
+          const wdy = player.y - 4 - p.y;
+          if (Math.abs(wdx) <= wallR && Math.abs(wdy) <= wallR && wdx * wdx + wdy * wdy <= wallR * wallR) {
+            const fromPlayerAng = Math.atan2(-wdy, -wdx);
+            let diff = fromPlayerAng - player.shieldWallAngle;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            if (Math.abs(diff) <= 1.22) {
+              sfx.playBlock();
+              vfx.spawnPooled("hit-cyan", { x: p.x, y: p.y });
+              if (player.classId === "prism_knight") {
+                const wallOd = getClassResource("prism_knight").overdriveGain.special;
+                player.overdrive = Math.min(100, player.overdrive + wallOd);
+              }
+              vfx.spawnDamageText(player.x, player.y - 18, "🛡 CHẶN ĐẠN! +5% Q", {
+                crit: true,
+                color: "#5ef2ff",
+              });
+              this._gainKnightPrismStack(ctx, 1);
+              this._removeProjectileSwap(ctx.projectiles, i);
+              continue;
+            }
           }
         }
 
         const hitDist = player.perfectDashWindow > 0 ? player.radius + p.radius + 7 : player.radius + p.radius;
-        if ((player.untargetableTime ?? 0) <= 0 && Math.hypot(player.x - p.x, player.y - 4 - p.y) <= hitDist) {
+        const pdx = player.x - p.x;
+        const pdy = player.y - 4 - p.y;
+        if (
+          (player.untargetableTime ?? 0) <= 0 &&
+          Math.abs(pdx) <= hitDist &&
+          Math.abs(pdy) <= hitDist &&
+          pdx * pdx + pdy * pdy <= hitDist * hitDist
+        ) {
           this.damagePlayer(ctx, p.damage, p.x, p.y, p.preset === "proj-void");
           this._onEnemyProjectileEnd(ctx, p);
-          ctx.projectiles.splice(i, 1);
+          this._removeProjectileSwap(ctx.projectiles, i);
           continue;
         }
-        for (const t of ctx.turrets) {
-          if (Math.hypot(t.x - p.x, t.y - 4 - p.y) <= 9 + p.radius) {
+        const turR = 9 + p.radius;
+        const turRSq = turR * turR;
+        const turrets = ctx.turrets;
+        for (let ti = 0; ti < turrets.length; ti++) {
+          const t = turrets[ti];
+          const tdx = t.x - p.x;
+          const tdy = t.y - 4 - p.y;
+          if (Math.abs(tdx) <= turR && Math.abs(tdy) <= turR && tdx * tdx + tdy * tdy <= turRSq) {
             t.hp -= p.damage;
             t.hitFlash = 0.12;
             vfx.spawnPooled("hit-fire", { x: t.x, y: t.y - 4 });
             this._onEnemyProjectileEnd(ctx, p);
-            ctx.projectiles.splice(i, 1);
+            this._removeProjectileSwap(ctx.projectiles, i);
             break;
           }
         }
@@ -6893,13 +7746,17 @@ export class CombatSystem {
     }
 
     // 4. Update Hazards & Ground Fields (Vortex, Acid Pool, Null Frost, Chroma Bloom, Flame Trail, Bleach Zone, Boss Telegraphs)
-    for (let i = ctx.hazards.length - 1; i >= 0; i--) {
-      const h = ctx.hazards[i];
+    const hazards = ctx.hazards;
+    for (let i = hazards.length - 1; i >= 0; i--) {
+      const h = hazards[i];
       h.age += dt;
 
       if (h.kind === "prism_fortress") {
         // Prism Knight [Q] — Pháo Đài Cầu Vồng (5s): +35% DEF & light CC resist for party, [Prism+Quake] dmg/sec & Boss taunt!
-        if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
+        const pr = h.radius + player.radius;
+        const pdx = player.x - h.x;
+        const pdy = player.y - h.y;
+        if (Math.abs(pdx) <= pr && Math.abs(pdy) <= pr && pdx * pdx + pdy * pdy <= pr * pr) {
           player.fortressDefBuffTime = Math.max(player.fortressDefBuffTime ?? 0, 1.25);
           player.fortressCcResistTime = Math.max(player.fortressCcResistTime ?? 0, 1.25);
         }
@@ -6921,9 +7778,15 @@ export class CombatSystem {
             amount: 35,
             duration: 1.25,
           });
-          for (const e of [...spawner.enemies]) {
-            if (e.hp <= 0) continue;
-            if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
+          const snap = this._acquireEnemySnap(spawner.enemies);
+          try {
+            for (let ei = 0; ei < snap.length; ei++) {
+              const e = snap[ei];
+              if (e.hp <= 0) continue;
+              const er = h.radius + e.radius;
+              const edx = e.x - h.x;
+              const edy = e.y - h.y;
+              if (Math.abs(edx) > er || Math.abs(edy) > er || edx * edx + edy * edy > er * er) continue;
               if (e.isBoss) {
                 e.tauntTargetId = "__host__";
                 e.tauntTime = Math.max(e.tauntTime ?? 0, 1.6);
@@ -6942,17 +7805,25 @@ export class CombatSystem {
                 "skill"
               );
             }
+          } finally {
+            this._releaseEnemySnap(snap);
           }
         }
       } else if (h.kind === "gravity_well") {
         // Chroma Mage [E] — Tinh Trận Trọng Lực: 0.4s windup pull -> snaps enemies to center, roots 1.2s & explodes [Chroma]!
         if (!h.triggered) {
-          for (const e of spawner.enemies) {
+          const pullR = h.radius + 14;
+          const pullRSq = pullR * pullR;
+          const enemies = spawner.enemies;
+          for (let ei = 0; ei < enemies.length; ei++) {
+            const e = enemies[ei];
             if (e.hp <= 0) continue;
             const dx = h.x - e.x;
             const dy = h.y - e.y;
-            const d = Math.hypot(dx, dy);
-            if (d > 6 && d <= h.radius + 14) {
+            if (Math.abs(dx) > pullR || Math.abs(dy) > pullR) continue;
+            const dSq = dx * dx + dy * dy;
+            if (dSq > 36 && dSq <= pullRSq) {
+              const d = Math.sqrt(dSq);
               const pull = (e.isBoss ? 14 : 38) * dt;
               world.moveWithCollision(e, (dx / d) * pull, (dy / d) * pull, e.radius * 0.7);
             }
@@ -6964,10 +7835,16 @@ export class CombatSystem {
             ctx.addShake(3.4);
             ctx.colorSys.triggerWave(h.x, h.y, h.radius + 20, 210);
             vfx.spawnPooled("arcane-burst", { x: h.x, y: h.y - 4, scale: 1.2 });
-            this._pullEnemiesAround(ctx, h.x, h.y, h.radius + 14, 38);
-            for (const e of [...spawner.enemies]) {
-              if (e.hp <= 0) continue;
-              if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + 14 + e.radius) {
+            this._pullEnemiesAround(ctx, h.x, h.y, pullR, 38);
+            const snap = this._acquireEnemySnap(spawner.enemies);
+            try {
+              for (let ei = 0; ei < snap.length; ei++) {
+                const e = snap[ei];
+                if (e.hp <= 0) continue;
+                const er = pullR + e.radius;
+                const edx = e.x - h.x;
+                const edy = e.y - h.y;
+                if (Math.abs(edx) > er || Math.abs(edy) > er || edx * edx + edy * edy > er * er) continue;
                 e.enrageBuffTime = 0;
                 if (e.isBoss) {
                   e.slowTime = Math.max(e.slowTime, 1.2);
@@ -6977,12 +7854,17 @@ export class CombatSystem {
                 }
                 this.damageEnemy(ctx, e, h.damage, false, "arcane-burst", "chroma", 0, 0, 1.4, false, "skill");
               }
+            } finally {
+              this._releaseEnemySnap(snap);
             }
           }
         }
       } else if (h.kind === "chroma_sanctuary") {
         // Chroma Mage [Q] — Vùng Phục Hồi Màu Sắc (6s): +15% elemental damage for allies inside!
-        if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
+        const sr = h.radius + player.radius;
+        const sdx = player.x - h.x;
+        const sdy = player.y - h.y;
+        if (Math.abs(sdx) <= sr && Math.abs(sdy) <= sr && sdx * sdx + sdy * sdy <= sr * sr) {
           player.chromaBloomBonusTime = Math.max(player.chromaBloomBonusTime, 0.5);
         }
         h.tickTimer -= dt;
@@ -7001,11 +7883,17 @@ export class CombatSystem {
       } else if (h.kind === "vortex") {
         // Chroma Mage [E] Void-Chroma Vortex: pulls enemies, strips buffs & pulses elements!
         h.tickTimer -= dt;
-        for (const e of spawner.enemies) {
+        const pullR = h.radius + 14;
+        const pullRSq = pullR * pullR;
+        const enemies = spawner.enemies;
+        for (let ei = 0; ei < enemies.length; ei++) {
+          const e = enemies[ei];
           const dx = h.x - e.x;
           const dy = h.y - e.y;
-          const d = Math.hypot(dx, dy);
-          if (d > 4 && d < h.radius + 14) {
+          if (Math.abs(dx) >= pullR || Math.abs(dy) >= pullR) continue;
+          const dSq = dx * dx + dy * dy;
+          if (dSq > 16 && dSq < pullRSq) {
+            const d = Math.sqrt(dSq);
             e.enrageBuffTime = 0;
             const pull = (e.isBoss ? 24 : 68) * dt;
             world.moveWithCollision(e, (dx / d) * pull, (dy / d) * pull, e.radius * 0.7);
@@ -7013,56 +7901,93 @@ export class CombatSystem {
         }
         if (h.tickTimer <= 0) {
           h.tickTimer = 0.36;
-          const vortexPool: InfusableElement[] = ["void", "fire", "ice", "volt", "chroma"];
-          for (const e of [...spawner.enemies]) {
-            if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
-              const el = vortexPool[Math.floor(Math.random() * vortexPool.length)];
+          const snap = this._acquireEnemySnap(spawner.enemies);
+          try {
+            for (let ei = 0; ei < snap.length; ei++) {
+              const e = snap[ei];
+              const er = h.radius + e.radius;
+              const edx = e.x - h.x;
+              const edy = e.y - h.y;
+              if (Math.abs(edx) > er || Math.abs(edy) > er || edx * edx + edy * edy > er * er) continue;
+              const el = VORTEX_POOL[Math.floor(Math.random() * VORTEX_POOL.length)];
               this.damageEnemy(ctx, e, h.damage, false, ELEMENT_HIT_PRESET[el], el);
             }
+          } finally {
+            this._releaseEnemySnap(snap);
           }
         }
       } else if (h.kind === "acid_pool") {
         h.tickTimer -= dt;
         if (h.tickTimer <= 0) {
           h.tickTimer = 0.5;
-          for (const e of [...spawner.enemies]) {
-            if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
+          const snap = this._acquireEnemySnap(spawner.enemies);
+          try {
+            for (let ei = 0; ei < snap.length; ei++) {
+              const e = snap[ei];
+              const er = h.radius + e.radius;
+              const edx = e.x - h.x;
+              const edy = e.y - h.y;
+              if (Math.abs(edx) > er || Math.abs(edy) > er || edx * edx + edy * edy > er * er) continue;
               this.damageEnemy(ctx, e, h.damage, false, "hit-poison", "nature", 0, 0, 0.5);
             }
+          } finally {
+            this._releaseEnemySnap(snap);
           }
         }
       } else if (h.kind === "moss_pool") {
         h.tickTimer -= dt;
         if (h.tickTimer <= 0) {
           h.tickTimer = 0.6;
-          if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
+          const pr = h.radius + player.radius;
+          const pdx = player.x - h.x;
+          const pdy = player.y - h.y;
+          if (Math.abs(pdx) <= pr && Math.abs(pdy) <= pr && pdx * pdx + pdy * pdy <= pr * pr) {
             this.damagePlayer(ctx, h.damage, h.x, h.y);
           }
         }
       } else if (h.kind === "null_frost") {
         h.tickTimer -= dt;
-        for (const e of spawner.enemies) {
-          if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
+        if (h.tickTimer <= 0) {
+          h.tickTimer = 0.5;
+          const snap = this._acquireEnemySnap(spawner.enemies);
+          try {
+            for (let ei = 0; ei < snap.length; ei++) {
+              const e = snap[ei];
+              const er = h.radius + e.radius;
+              const edx = e.x - h.x;
+              const edy = e.y - h.y;
+              if (Math.abs(edx) > er || Math.abs(edy) > er || edx * edx + edy * edy > er * er) continue;
+              e.slowTime = Math.max(e.slowTime, 0.5);
+              e.normalAmpTime = Math.max(e.normalAmpTime, 0.8);
+              this.damageEnemy(ctx, e, h.damage, false, "hit-ice", undefined, 0, 0, 0.4);
+            }
+          } finally {
+            this._releaseEnemySnap(snap);
+          }
+        } else {
+          const enemies = spawner.enemies;
+          for (let ei = 0; ei < enemies.length; ei++) {
+            const e = enemies[ei];
+            const er = h.radius + e.radius;
+            const edx = e.x - h.x;
+            const edy = e.y - h.y;
+            if (Math.abs(edx) > er || Math.abs(edy) > er || edx * edx + edy * edy > er * er) continue;
             e.slowTime = Math.max(e.slowTime, 0.5);
             e.normalAmpTime = Math.max(e.normalAmpTime, 0.8);
           }
         }
-        if (h.tickTimer <= 0) {
-          h.tickTimer = 0.5;
-          for (const e of [...spawner.enemies]) {
-            if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
-              this.damageEnemy(ctx, e, h.damage, false, "hit-ice", undefined, 0, 0, 0.4);
-            }
-          }
-        }
       } else if (h.kind === "chroma_bloom") {
-        if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
+        const pr = h.radius + player.radius;
+        const pdx = player.x - h.x;
+        const pdy = player.y - h.y;
+        const inBloom = Math.abs(pdx) <= pr && Math.abs(pdy) <= pr && pdx * pdx + pdy * pdy <= pr * pr;
+        if (inBloom) {
           player.chromaBloomBonusTime = Math.max(player.chromaBloomBonusTime, 0.5);
         }
         h.tickTimer -= dt;
         if (h.tickTimer <= 0) {
           h.tickTimer = 0.65;
-          if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
+          if (inBloom) {
             const heal = Math.max(2, Math.round(player.maxHp * 0.03));
             player.hp = Math.min(player.maxHp, player.hp + heal);
             player.stamina = Math.min(player.maxStamina, player.stamina + 6);
@@ -7072,7 +7997,10 @@ export class CombatSystem {
         h.tickTimer -= dt;
         if (h.tickTimer <= 0) {
           h.tickTimer = 0.45;
-          if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
+          const pr = h.radius + player.radius;
+          const pdx = player.x - h.x;
+          const pdy = player.y - h.y;
+          if (Math.abs(pdx) <= pr && Math.abs(pdy) <= pr && pdx * pdx + pdy * pdy <= pr * pr) {
             this.damagePlayer(ctx, h.damage, h.x, h.y);
           }
         }
@@ -7080,31 +8008,56 @@ export class CombatSystem {
         if (h.expandMaxRadius && h.radius < h.expandMaxRadius) {
           h.radius = Math.min(h.expandMaxRadius, h.radius + 7 * dt);
         }
-        if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
+        const pr = h.radius + player.radius;
+        const pdx = player.x - h.x;
+        const pdy = player.y - h.y;
+        if (Math.abs(pdx) <= pr && Math.abs(pdy) <= pr && pdx * pdx + pdy * pdy <= pr * pr) {
           player.stamina = Math.max(0, player.stamina - 10 * dt);
           if ((player.fortressCcResistTime ?? 0) <= 0) {
             player.bleachDebuffTime = Math.max(player.bleachDebuffTime, 1.0);
           }
         }
       } else if (h.kind === "quantum_mine") {
-        const earlyTrigger =
-          h.age < h.delay && spawner.enemies.some((e) => Math.hypot(e.x - h.x, e.y - h.y) <= 28 + e.radius);
-        if (!h.triggered && h.age >= 0.25 && (h.age >= h.delay || earlyTrigger)) {
-          h.triggered = true;
-          h.age = h.maxLife;
-          const linkedFx = this._mineLiveFx.get(h.uid);
-          if (linkedFx) {
-            if (earlyTrigger) vfx.expireLive?.(linkedFx);
-            this._mineLiveFx.delete(h.uid);
+        if (!h.triggered && h.age >= 0.25) {
+          let earlyTrigger = false;
+          if (h.age < h.delay) {
+            const enemies = spawner.enemies;
+            for (let ei = 0; ei < enemies.length; ei++) {
+              const e = enemies[ei];
+              const tr = 28 + e.radius;
+              const edx = e.x - h.x;
+              const edy = e.y - h.y;
+              if (Math.abs(edx) <= tr && Math.abs(edy) <= tr && edx * edx + edy * edy <= tr * tr) {
+                earlyTrigger = true;
+                break;
+              }
+            }
           }
-          const mineEl: ElementType = Math.round(h.angle ?? 0) % 2 === 1 ? "quake" : "ice";
-          sfx.playExplosion();
-          ctx.addShake(2.6);
-          vfx.spawnPooled(mineEl === "ice" ? "ice-shatter" : "ground-slam", { x: h.x, y: h.y, scale: 0.9 });
-          for (const e of [...spawner.enemies]) {
-            if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
-              const { dmg, crit } = this._rollDamage(ctx, 0.85, 10, true, e);
-              this.damageEnemy(ctx, e, dmg, crit, ELEMENT_HIT_PRESET[mineEl], mineEl, 0, 0, 1.4);
+          if (h.age >= h.delay || earlyTrigger) {
+            h.triggered = true;
+            h.age = h.maxLife;
+            const linkedFx = this._mineLiveFx.get(h.uid);
+            if (linkedFx) {
+              if (earlyTrigger) vfx.expireLive?.(linkedFx);
+              this._mineLiveFx.delete(h.uid);
+            }
+            const mineEl: ElementType = Math.round(h.angle ?? 0) % 2 === 1 ? "quake" : "ice";
+            sfx.playExplosion();
+            ctx.addShake(2.6);
+            vfx.spawnPooled(mineEl === "ice" ? "ice-shatter" : "ground-slam", { x: h.x, y: h.y, scale: 0.9 });
+            const snap = this._acquireEnemySnap(spawner.enemies);
+            try {
+              for (let ei = 0; ei < snap.length; ei++) {
+                const e = snap[ei];
+                const er = h.radius + e.radius;
+                const edx = e.x - h.x;
+                const edy = e.y - h.y;
+                if (Math.abs(edx) > er || Math.abs(edy) > er || edx * edx + edy * edy > er * er) continue;
+                const { dmg, crit } = this._rollDamage(ctx, 0.85, 10, true, e);
+                this.damageEnemy(ctx, e, dmg, crit, ELEMENT_HIT_PRESET[mineEl], mineEl, 0, 0, 1.4);
+              }
+            } finally {
+              this._releaseEnemySnap(snap);
             }
           }
         }
@@ -7114,35 +8067,51 @@ export class CombatSystem {
           sfx.playExplosion();
           ctx.addShake(3.4);
           vfx.spawnPooled("zap-hit", { x: h.x, y: h.y - 4, scale: 1.1 });
-          for (const e of [...spawner.enemies]) {
-            if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
+          const snap = this._acquireEnemySnap(spawner.enemies);
+          try {
+            for (let ei = 0; ei < snap.length; ei++) {
+              const e = snap[ei];
+              const er = h.radius + e.radius;
+              const edx = e.x - h.x;
+              const edy = e.y - h.y;
+              if (Math.abs(edx) > er || Math.abs(edy) > er || edx * edx + edy * edy > er * er) continue;
               const { dmg, crit } = this._rollDamage(ctx, 1.75, 12, true, e);
               if (!e.isBoss) e.stunTime = Math.max(e.stunTime, 0.45);
               this.damageEnemy(ctx, e, dmg, crit, "zap-hit", "volt", 0, 0, 1.8);
             }
+          } finally {
+            this._releaseEnemySnap(snap);
           }
         } else if (h.kind === "meteor") {
           sfx.playExplosion();
           ctx.addShake(3.0);
           vfx.spawnPooled("boss-starfall", { x: h.x, y: h.y });
           vfx.spawnPooled("explode-fire", { x: h.x, y: h.y });
-          const metElems: ElementType[] = ["fire", "chroma", "prism"];
-          const mEl: ElementType = h.element ?? metElems[h.uid % metElems.length];
-          for (const e of [...spawner.enemies]) {
-            if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
+          const mEl: ElementType = h.element ?? METEOR_ELEMS[h.uid % METEOR_ELEMS.length];
+          const hitPreset = ELEMENT_HIT_PRESET[mEl] ?? "hit-fire";
+          const snap = this._acquireEnemySnap(spawner.enemies);
+          try {
+            for (let ei = 0; ei < snap.length; ei++) {
+              const e = snap[ei];
+              const er = h.radius + e.radius;
+              const edx = e.x - h.x;
+              const edy = e.y - h.y;
+              if (Math.abs(edx) > er || Math.abs(edy) > er || edx * edx + edy * edy > er * er) continue;
               if (h.ignoreReactionIcd) e.reactionIcd = 0;
               this.damageEnemy(
                 ctx,
                 e,
                 h.damage,
                 Math.random() < 0.35,
-                ELEMENT_HIT_PRESET[mEl] ?? "hit-fire",
+                hitPreset,
                 mEl,
                 0,
                 0,
                 1.5
               );
             }
+          } finally {
+            this._releaseEnemySnap(snap);
           }
         } else if (h.kind === "afterimage") {
           // Bit Rogue [E] Frame-Skip Afterimage: Void pull + crimson-violet cross-slash execution!
@@ -7151,10 +8120,18 @@ export class CombatSystem {
           vfx.spawnPooled("eclipse-reap", { x: h.x, y: h.y - 4, scale: 1.05 });
           vfx.spawnPooled("bleed-slash", { x: h.x, y: h.y - 6, scale: 1.0 });
           this._pullEnemiesAround(ctx, h.x, h.y, h.radius + 10, 14);
-          for (const e of [...spawner.enemies]) {
-            if (Math.hypot(e.x - h.x, e.y - h.y) <= h.radius + e.radius) {
+          const snap = this._acquireEnemySnap(spawner.enemies);
+          try {
+            for (let ei = 0; ei < snap.length; ei++) {
+              const e = snap[ei];
+              const er = h.radius + e.radius;
+              const edx = e.x - h.x;
+              const edy = e.y - h.y;
+              if (Math.abs(edx) > er || Math.abs(edy) > er || edx * edx + edy * edy > er * er) continue;
               this.damageEnemy(ctx, e, h.damage, true, "bleed-slash", "void", 0, 0, 1.6);
             }
+          } finally {
+            this._releaseEnemySnap(snap);
           }
         } else if (h.owner === "enemy") {
           const isUnblockable = Boolean(
@@ -7240,8 +8217,7 @@ export class CombatSystem {
                 priority: 4,
               });
             }
-          }
-          else if (h.kind === "boss_erase") {
+          } else if (h.kind === "boss_erase") {
             vfx.spawnPooled("boss-smite", { x: h.x, y: h.y });
             ctx.hazards.push({
               uid: nextEntityUid(),
@@ -7258,8 +8234,9 @@ export class CombatSystem {
               triggered: true,
             });
           } else if (h.kind === "boss_cross" || h.kind === "boss_rot_cross") {
-            const baseA = h.kind === "boss_rot_cross" ? Math.PI / 4 : 0;
-            for (const a of [baseA, baseA + Math.PI / 2]) {
+            const angles = h.kind === "boss_rot_cross" ? CROSS_ANGLES_DIAG : CROSS_ANGLES_STD;
+            for (let ai = 0; ai < angles.length; ai++) {
+              const a = angles[ai];
               vfx.spawnLive("pixtel/prism-beam", {
                 x: h.x - Math.cos(a) * 90,
                 y: h.y - Math.sin(a) * 90,
@@ -7279,18 +8256,20 @@ export class CombatSystem {
             const ry = player.y - h.y;
             const d1 = Math.abs(rx * 0.7071 - ry * 0.7071);
             const d2 = Math.abs(rx * 0.7071 + ry * 0.7071);
-            if ((d1 <= 18 || d2 <= 18) && Math.hypot(rx, ry) <= 98) {
+            if ((d1 <= 18 || d2 <= 18) && rx * rx + ry * ry <= 9604) {
               this.damagePlayer(ctx, h.damage, h.x, h.y, true, undefined, isUnblockable);
             }
           } else if (h.kind === "boss_cone") {
             const dx = player.x - h.x;
             const dy = player.y - h.y;
-            const d = Math.hypot(dx, dy);
-            let diff = Math.atan2(dy, dx) - (h.angle ?? 0);
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            if (d <= h.radius + player.radius && Math.abs(diff) <= 0.85) {
-              this.damagePlayer(ctx, h.damage, h.x, h.y, false, undefined, isUnblockable);
+            const pr = h.radius + player.radius;
+            if (Math.abs(dx) <= pr && Math.abs(dy) <= pr && dx * dx + dy * dy <= pr * pr) {
+              let diff = Math.atan2(dy, dx) - (h.angle ?? 0);
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              if (Math.abs(diff) <= 0.85) {
+                this.damagePlayer(ctx, h.damage, h.x, h.y, false, undefined, isUnblockable);
+              }
             }
           } else if (h.kind === "parallel_beam") {
             const a = h.angle ?? 0;
@@ -7306,561 +8285,648 @@ export class CombatSystem {
           } else if (h.kind === "pollen_vortex") {
             const dx = h.x - player.x;
             const dy = h.y - player.y;
-            const d = Math.hypot(dx, dy);
-            if (d > 4 && d <= 48 + player.radius) {
-              const pull = Math.min(16, d - 4);
-              world.moveWithCollision(player, (dx / d) * pull, (dy / d) * pull, player.radius);
-            }
-            if (d <= h.radius + player.radius) {
-              this.damagePlayer(ctx, h.damage, h.x, h.y, false, undefined, isUnblockable);
+            const maxPullR = 48 + player.radius;
+            const hitR = h.radius + player.radius;
+            const checkR = Math.max(maxPullR, hitR);
+            if (Math.abs(dx) <= checkR && Math.abs(dy) <= checkR) {
+              const dSq = dx * dx + dy * dy;
+              if (dSq > 16 && dSq <= maxPullR * maxPullR) {
+                const d = Math.sqrt(dSq);
+                const pull = Math.min(16, d - 4);
+                world.moveWithCollision(player, (dx / d) * pull, (dy / d) * pull, player.radius);
+              }
+              if (dSq <= hitR * hitR) {
+                this.damagePlayer(ctx, h.damage, h.x, h.y, false, undefined, isUnblockable);
+              }
             }
           } else if (h.kind === "volt_snare") {
-            if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
+            const pr = h.radius + player.radius;
+            const pdx = player.x - h.x;
+            const pdy = player.y - h.y;
+            if (Math.abs(pdx) <= pr && Math.abs(pdy) <= pr && pdx * pdx + pdy * pdy <= pr * pr) {
               if (player.perfectDashWindow <= 0 && player.invuln <= 0) {
                 player.stamina = Math.max(0, player.stamina - 12);
               }
               this.damagePlayer(ctx, h.damage, h.x, h.y, false, undefined, isUnblockable);
             }
-          } else if (Math.hypot(player.x - h.x, player.y - h.y) <= h.radius + player.radius) {
-            if (h.knockback && h.knockback > 0 && player.perfectDashWindow <= 0 && player.invuln <= 0) {
-              const dx = player.x - h.x;
-              const dy = player.y - h.y;
-              const d = Math.hypot(dx, dy) || 1;
-              world.moveWithCollision(player, (dx / d) * h.knockback, (dy / d) * h.knockback, player.radius);
+          } else {
+            const pr = h.radius + player.radius;
+            const dx = player.x - h.x;
+            const dy = player.y - h.y;
+            if (Math.abs(dx) <= pr && Math.abs(dy) <= pr) {
+              const dSq = dx * dx + dy * dy;
+              if (dSq <= pr * pr) {
+                if (h.knockback && h.knockback > 0 && player.perfectDashWindow <= 0 && player.invuln <= 0) {
+                  const d = Math.sqrt(dSq) || 1;
+                  world.moveWithCollision(player, (dx / d) * h.knockback, (dy / d) * h.knockback, player.radius);
+                }
+                this.damagePlayer(
+                  ctx,
+                  h.damage,
+                  h.x,
+                  h.y,
+                  h.kind === "boss_erase" || h.kind === "chrono_ring",
+                  undefined,
+                  isUnblockable
+                );
+              }
             }
-            this.damagePlayer(
-              ctx,
-              h.damage,
-              h.x,
-              h.y,
-              h.kind === "boss_erase" || h.kind === "chrono_ring",
-              undefined,
-              isUnblockable
-            );
           }
         }
       }
 
       if (h.age >= h.maxLife) {
         if (h.kind === "quantum_mine") this._mineLiveFx.delete(h.uid);
-        ctx.hazards.splice(i, 1);
+        const last = hazards.pop()!;
+        if (i < hazards.length) hazards[i] = last;
       }
     }
 
     // 5. Update Enemies & Bosses
-    const playerInTown = Boolean(ctx.safeZone) || world.isInSafeTown(player.x, player.y);
-    for (const e of [...spawner.enemies]) {
-      if (!e || e.hp <= 0) continue;
-      if (!e) continue;
-      if (e.isBoss || e.maxBleachShield > 0) {
-        if (!e.weakPointActive) {
-          e.weakPointActive = true;
-          e.weakPointAngle = ((e.uid % 4) * Math.PI) / 2;
-        } else {
-          e.weakPointAngle = (e.weakPointAngle ?? 0) + (e.isBoss ? 0.55 : 0.35) * dt;
+    const safeZone = Boolean(ctx.safeZone);
+    const playerInTown = safeZone || world.isInSafeTown(player.x, player.y);
+    const hostTargetable = !playerInTown && (player.untargetableTime ?? 0) <= 0;
+    const hostShieldGuard = player.shieldTime > 0 || (player.shieldWallTime ?? 0) > 0;
+    const hasCoopTargets = Boolean(ctx.coopTargets && ctx.coopTargets.length > 0);
+    const validCoop = this._validCoopTargetsScratch;
+    validCoop.length = 0;
+    if (!ctx.isCoopGuest && hasCoopTargets) {
+      const coopTargets = ctx.coopTargets!;
+      for (let ci = 0; ci < coopTargets.length; ci++) {
+        const ct = coopTargets[ci];
+        if (ct.hp <= 0) continue;
+        if (safeZone || world.isInSafeTown(ct.x, ct.y)) continue;
+        let slot = this._validCoopPool[validCoop.length];
+        if (!slot) {
+          slot = { id: "", x: 0, y: 0, shieldGuard: false, classId: undefined };
+          this._validCoopPool[validCoop.length] = slot;
         }
+        slot.id = ct.id;
+        slot.x = ct.x;
+        slot.y = ct.y;
+        slot.shieldGuard = Boolean(ct.shieldGuard);
+        slot.classId = ct.classId;
+        validCoop.push(slot);
       }
-      if (e.weakPointIcd && e.weakPointIcd > 0) e.weakPointIcd = Math.max(0, e.weakPointIcd - dt);
-      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
-      if (e.spawnAnimTime && e.spawnAnimTime > 0) e.spawnAnimTime = Math.max(0, e.spawnAnimTime - dt);
-      if (e.alertTimer && e.alertTimer > 0) e.alertTimer = Math.max(0, e.alertTimer - dt);
-      if (e.hurtTilt && e.hurtTilt > 0) e.hurtTilt = Math.max(0, e.hurtTilt - dt);
-      if (e.reactionIcd > 0) e.reactionIcd = Math.max(0, e.reactionIcd - dt);
-      if (e.rootTime > 0) e.rootTime = Math.max(0, e.rootTime - dt);
-      if (e.stunTime > 0) e.stunTime = Math.max(0, e.stunTime - dt);
-      if ((e.airborneTime ?? 0) > 0) e.airborneTime = Math.max(0, (e.airborneTime ?? 0) - dt);
-      if ((e.staggeredTime ?? 0) > 0) e.staggeredTime = Math.max(0, (e.staggeredTime ?? 0) - dt);
-      if ((e.tauntTime ?? 0) > 0) {
-        e.tauntTime = Math.max(0, (e.tauntTime ?? 0) - dt);
-        if (e.tauntTime <= 0) e.tauntTargetId = undefined;
-      }
-      if ((e.voidMarkTimer ?? 0) > 0) {
-        e.voidMarkTimer = Math.max(0, (e.voidMarkTimer ?? 0) - dt);
-        if (e.voidMarkTimer <= 0) e.voidMarkStacks = 0;
-      }
-      if ((e.weakenTime ?? 0) > 0) {
-        e.weakenTime = Math.max(0, (e.weakenTime ?? 0) - dt);
-        if (e.weakenTime <= 0) e.weakenPct = 0;
-      }
-      if ((e.rogueDeathMarkTime ?? 0) > 0) {
-        e.rogueDeathMarkTime = Math.max(0, (e.rogueDeathMarkTime ?? 0) - dt);
-        if (e.rogueDeathMarkTime <= 0 && e.hp > 0) {
-          const dmDmg = Math.max(6, e.rogueDeathMarkDamage ?? Math.round(player.atk * 1.4));
-          e.rogueDeathMarkDamage = 0;
-          sfx.playExplosion();
-          vfx.spawnPooled("eclipse-reap", { x: e.x, y: e.y - 6, scale: 1.05 });
-          vfx.spawnDamageText(e.x, e.y - 24, `✦ TỬ ẤN NỔ!`, { crit: true, color: "#ff55aa" });
-          this._applyRogueVoidMark(ctx, e, 1);
-          this.damageEnemy(ctx, e, dmDmg, true, "explode-void", "void", 0, 0, 1.4, true, "heavy");
-          if (e.hp <= 0) continue;
+    }
+    const hasValidCoopTargets = validCoop.length > 0;
+    const aggroRadiusMult = ctx.isCoopGuest ? 1 : this._fx(ctx).getAggroMultiplier(ctx.inv, player.classId);
+    const partySize = this._getCoopPartySize(ctx);
+    const coopCadenceMult = 1 + Math.max(0, partySize - 1) * 0.1;
+
+    const enemySnap = this._acquireEnemySnap(spawner.enemies);
+    try {
+      for (let ei = 0; ei < enemySnap.length; ei++) {
+        const e = enemySnap[ei];
+        if (!e || e.hp <= 0) continue;
+        if (e.isBoss || e.maxBleachShield > 0) {
+          if (!e.weakPointActive) {
+            e.weakPointActive = true;
+            e.weakPointAngle = ((e.uid % 4) * Math.PI) / 2;
+          } else {
+            e.weakPointAngle = (e.weakPointAngle ?? 0) + (e.isBoss ? 0.55 : 0.35) * dt;
+          }
         }
-      }
-      if (e.vulnTime > 0) e.vulnTime = Math.max(0, e.vulnTime - dt);
-      if ((e.supportCastCd ?? 0) > 0) e.supportCastCd = Math.max(0, (e.supportCastCd ?? 0) - dt);
-      if ((e.bleachTrailTimer ?? 0) > 0) e.bleachTrailTimer = Math.max(0, (e.bleachTrailTimer ?? 0) - dt);
-      decayEnemyThreat(e, dt);
-      if (e.critVulnTime > 0) e.critVulnTime = Math.max(0, e.critVulnTime - dt);
-      if (e.normalAmpTime > 0) e.normalAmpTime = Math.max(0, e.normalAmpTime - dt);
-      if (e.disruptTime > 0) e.disruptTime = Math.max(0, e.disruptTime - dt);
-      if (e.blightDecayTime > 0) e.blightDecayTime = Math.max(0, e.blightDecayTime - dt);
-      if (e.chromaSlowBonusTime > 0) e.chromaSlowBonusTime = Math.max(0, e.chromaSlowBonusTime - dt);
-      if (e.enrageBuffTime > 0) e.enrageBuffTime = Math.max(0, e.enrageBuffTime - dt);
-      if (e.guardTime > 0) e.guardTime = Math.max(0, e.guardTime - dt);
-      if (e.dashTime > 0) e.dashTime = Math.max(0, e.dashTime - dt);
-      if (e.aggroLockTimer && e.aggroLockTimer > 0) e.aggroLockTimer = Math.max(0, e.aggroLockTimer - dt);
-      if (e.counterCooldown && e.counterCooldown > 0) {
-        e.counterCooldown = Math.max(0, e.counterCooldown - dt);
-      }
-      if (e.counterPressureTimer && e.counterPressureTimer > 0) {
-        e.counterPressureTimer = Math.max(0, e.counterPressureTimer - dt);
-        if (e.counterPressureTimer === 0) e.counterPressure = 0;
-      }
-      if (e.counterWindupTime && e.counterWindupTime > 0) {
-        if (e.stunTime > 0 || e.rootTime > 0) {
-          e.counterWindupTime = 0;
-        } else {
-          e.counterWindupTime = Math.max(0, e.counterWindupTime - dt);
-          if (e.counterWindupTime === 0 && e.hp > 0) {
-            const profile = ENEMY_COUNTER_PROFILES[e.defId];
-            if (profile) {
-              const angle = e.counterAngle ?? Math.atan2(player.y - e.y, player.x - e.x);
-              const dir = this._toDirectionalVfx(angle, 0.7);
-              e.counterCooldown = profile.cooldown;
-              e.vulnTime = Math.max(e.vulnTime, profile.vulnerableTime);
-              e.counterPressure = 0;
-              vfx.spawnLive("melee/heavy-cleave", {
-                x: e.x,
-                y: e.y - 12,
-                angle: dir.angle,
-                flip: dir.flip,
-                maxLife: 0.42,
-                options: { palette: PAL.fire, radius: profile.range },
-                priority: 4,
-              });
-              const hpBefore = player.hp;
-              this._enemyConeHitPlayer(
-                ctx,
-                e,
-                angle,
-                profile.range,
-                profile.halfCone,
-                profile.damageMult,
-                "counter"
-              );
-              if (player.hp < hpBefore) {
-                ctx.addShake(2.4);
-                ctx.addHitstop(0.04);
+        if (e.weakPointIcd && e.weakPointIcd > 0) e.weakPointIcd = Math.max(0, e.weakPointIcd - dt);
+        if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+        if (e.spawnAnimTime && e.spawnAnimTime > 0) e.spawnAnimTime = Math.max(0, e.spawnAnimTime - dt);
+        if (e.alertTimer && e.alertTimer > 0) e.alertTimer = Math.max(0, e.alertTimer - dt);
+        if (e.hurtTilt && e.hurtTilt > 0) e.hurtTilt = Math.max(0, e.hurtTilt - dt);
+        if (e.reactionIcd > 0) e.reactionIcd = Math.max(0, e.reactionIcd - dt);
+        if (e.rootTime > 0) e.rootTime = Math.max(0, e.rootTime - dt);
+        if (e.stunTime > 0) e.stunTime = Math.max(0, e.stunTime - dt);
+        if ((e.airborneTime ?? 0) > 0) e.airborneTime = Math.max(0, (e.airborneTime ?? 0) - dt);
+        if ((e.staggeredTime ?? 0) > 0) e.staggeredTime = Math.max(0, (e.staggeredTime ?? 0) - dt);
+        if ((e.tauntTime ?? 0) > 0) {
+          e.tauntTime = Math.max(0, (e.tauntTime ?? 0) - dt);
+          if (e.tauntTime <= 0) e.tauntTargetId = undefined;
+        }
+        if ((e.voidMarkTimer ?? 0) > 0) {
+          e.voidMarkTimer = Math.max(0, (e.voidMarkTimer ?? 0) - dt);
+          if (e.voidMarkTimer <= 0) e.voidMarkStacks = 0;
+        }
+        if ((e.weakenTime ?? 0) > 0) {
+          e.weakenTime = Math.max(0, (e.weakenTime ?? 0) - dt);
+          if (e.weakenTime <= 0) e.weakenPct = 0;
+        }
+        if ((e.rogueDeathMarkTime ?? 0) > 0) {
+          e.rogueDeathMarkTime = Math.max(0, (e.rogueDeathMarkTime ?? 0) - dt);
+          if (e.rogueDeathMarkTime <= 0 && e.hp > 0) {
+            const dmDmg = Math.max(6, e.rogueDeathMarkDamage ?? Math.round(player.atk * 1.4));
+            e.rogueDeathMarkDamage = 0;
+            sfx.playExplosion();
+            vfx.spawnPooled("eclipse-reap", { x: e.x, y: e.y - 6, scale: 1.05 });
+            vfx.spawnDamageText(e.x, e.y - 24, `✦ TỬ ẤN NỔ!`, { crit: true, color: "#ff55aa" });
+            this._applyRogueVoidMark(ctx, e, 1);
+            this.damageEnemy(ctx, e, dmDmg, true, "explode-void", "void", 0, 0, 1.4, true, "heavy");
+            if (e.hp <= 0) continue;
+          }
+        }
+        if (e.vulnTime > 0) e.vulnTime = Math.max(0, e.vulnTime - dt);
+        if ((e.supportCastCd ?? 0) > 0) e.supportCastCd = Math.max(0, (e.supportCastCd ?? 0) - dt);
+        if ((e.bleachTrailTimer ?? 0) > 0) e.bleachTrailTimer = Math.max(0, (e.bleachTrailTimer ?? 0) - dt);
+        decayEnemyThreat(e, dt);
+        if (e.critVulnTime > 0) e.critVulnTime = Math.max(0, e.critVulnTime - dt);
+        if (e.normalAmpTime > 0) e.normalAmpTime = Math.max(0, e.normalAmpTime - dt);
+        if (e.disruptTime > 0) e.disruptTime = Math.max(0, e.disruptTime - dt);
+        if (e.blightDecayTime > 0) e.blightDecayTime = Math.max(0, e.blightDecayTime - dt);
+        if (e.chromaSlowBonusTime > 0) e.chromaSlowBonusTime = Math.max(0, e.chromaSlowBonusTime - dt);
+        if (e.enrageBuffTime > 0) e.enrageBuffTime = Math.max(0, e.enrageBuffTime - dt);
+        if (e.guardTime > 0) e.guardTime = Math.max(0, e.guardTime - dt);
+        if (e.dashTime > 0) e.dashTime = Math.max(0, e.dashTime - dt);
+        if (e.aggroLockTimer && e.aggroLockTimer > 0) e.aggroLockTimer = Math.max(0, e.aggroLockTimer - dt);
+        if (e.counterCooldown && e.counterCooldown > 0) {
+          e.counterCooldown = Math.max(0, e.counterCooldown - dt);
+        }
+        if (e.counterPressureTimer && e.counterPressureTimer > 0) {
+          e.counterPressureTimer = Math.max(0, e.counterPressureTimer - dt);
+          if (e.counterPressureTimer === 0) e.counterPressure = 0;
+        }
+        if (e.counterWindupTime && e.counterWindupTime > 0) {
+          if (e.stunTime > 0 || e.rootTime > 0) {
+            e.counterWindupTime = 0;
+          } else {
+            e.counterWindupTime = Math.max(0, e.counterWindupTime - dt);
+            if (e.counterWindupTime === 0 && e.hp > 0) {
+              const profile = ENEMY_COUNTER_PROFILES[e.defId];
+              if (profile) {
+                const angle = e.counterAngle ?? Math.atan2(player.y - e.y, player.x - e.x);
+                const dir = this._toDirectionalVfx(angle, 0.7);
+                e.counterCooldown = profile.cooldown;
+                e.vulnTime = Math.max(e.vulnTime, profile.vulnerableTime);
+                e.counterPressure = 0;
+                vfx.spawnLive("melee/heavy-cleave", {
+                  x: e.x,
+                  y: e.y - 12,
+                  angle: dir.angle,
+                  flip: dir.flip,
+                  maxLife: 0.42,
+                  options: { palette: PAL.fire, radius: profile.range },
+                  priority: 4,
+                });
+                const hpBefore = player.hp;
+                this._enemyConeHitPlayer(
+                  ctx,
+                  e,
+                  angle,
+                  profile.range,
+                  profile.halfCone,
+                  profile.damageMult,
+                  "counter"
+                );
+                if (player.hp < hpBefore) {
+                  ctx.addShake(2.4);
+                  ctx.addHitstop(0.04);
+                }
               }
             }
           }
         }
-      }
-      if (e.animTime > 0) {
-        e.animTime = Math.max(0, e.animTime - dt);
-        const animProgress = Math.min(1, Math.max(0, 1 - e.animTime / Math.max(0.05, e.animDuration)));
-        if (e.animKind === "leap_slam" && !e.animImpactDone && animProgress >= 0.74) {
-          e.animImpactDone = true;
-          vfx.spawnPooled("acid-splash", { x: e.x, y: e.y - 3, scale: 0.92 });
-          for (let d = 0; d < 8; d++) {
-            const da = (d / 8) * Math.PI * 2;
-            vfx.spawnPixelDot(
-              e.x + Math.cos(da) * 5,
-              e.y - 2 + Math.sin(da) * 4,
-              Math.cos(da) * 42,
-              Math.sin(da) * 30 - 18,
-              d % 2 === 0 ? "#66ff77" : "#b8ff77",
-              0.26,
-              2
-            );
+        if (e.animTime > 0) {
+          e.animTime = Math.max(0, e.animTime - dt);
+          const animProgress = Math.min(1, Math.max(0, 1 - e.animTime / Math.max(0.05, e.animDuration)));
+          if (e.animKind === "leap_slam" && !e.animImpactDone && animProgress >= 0.74) {
+            e.animImpactDone = true;
+            vfx.spawnPooled("acid-splash", { x: e.x, y: e.y - 3, scale: 0.92 });
+            for (let d = 0; d < 8; d++) {
+              const da = (d / 8) * Math.PI * 2;
+              vfx.spawnPixelDot(
+                e.x + Math.cos(da) * 5,
+                e.y - 2 + Math.sin(da) * 4,
+                Math.cos(da) * 42,
+                Math.sin(da) * 30 - 18,
+                d % 2 === 0 ? "#66ff77" : "#b8ff77",
+                0.26,
+                2
+              );
+            }
+            sfx.playHit();
+            this._enemyConeHitPlayer(ctx, e, e.animAngle, 34, Math.PI, 1.08);
           }
-          sfx.playHit();
-          this._enemyConeHitPlayer(ctx, e, e.animAngle, 34, Math.PI, 1.08);
+          if (e.animKind === "roll_charge" && !e.animImpactDone && animProgress >= 0.42) {
+            e.animImpactDone = true;
+            vfx.spawnPooled("dirt-puff", { x: e.x, y: e.y - 2, scale: 0.42 });
+          }
+          if (e.animKind === "chrono_shear" && !e.animImpactDone && animProgress >= 0.88) {
+            e.animImpactDone = true;
+            const bAng = e.animAngle + Math.PI / 2;
+            e.dashTime = 0.14;
+            e.dashVx = Math.cos(bAng) * 230;
+            e.dashVy = Math.sin(bAng) * 230;
+          }
+          if (e.animTime === 0) e.animKind = "idle";
         }
-        if (e.animKind === "roll_charge" && !e.animImpactDone && animProgress >= 0.42) {
-          e.animImpactDone = true;
-          vfx.spawnPooled("dirt-puff", { x: e.x, y: e.y - 2, scale: 0.42 });
-        }
-        if (e.animKind === "chrono_shear" && !e.animImpactDone && animProgress >= 0.88) {
-          e.animImpactDone = true;
-          const bAng = e.animAngle + Math.PI / 2;
-          e.dashTime = 0.14;
-          e.dashVx = Math.cos(bAng) * 230;
-          e.dashVy = Math.sin(bAng) * 230;
-        }
-        if (e.animTime === 0) e.animKind = "idle";
-      }
 
-      if (e.elementTime > 0) {
-        e.elementTime -= dt;
-        if (e.elementTime <= 0) e.element = null;
-      }
-      if (e.slowTime > 0) {
-        e.slowTime = Math.max(0, e.slowTime - dt);
-        if (e.slowTime <= 0) e.slowPct = 0;
-      }
-      if (e.burnTime > 0) {
-        e.burnTime -= dt;
-        e.burnTick -= dt;
-        if (e.burnTick <= 0) {
-          e.burnTick = 0.6;
-          this.damageEnemy(ctx, e, Math.max(4, Math.round(player.atk * 0.3)), false, "hit-fire", undefined, 0, 0, 0.25);
-          if (e.hp <= 0) continue;
+        if (e.elementTime > 0) {
+          e.elementTime -= dt;
+          if (e.elementTime <= 0) e.element = null;
         }
-      }
-      if (e.poisonTime > 0) {
-        e.poisonTime -= dt;
-        e.poisonTick -= dt;
-        if (e.poisonTick <= 0) {
-          e.poisonTick = 0.7;
-          this.damageEnemy(ctx, e, Math.max(4, Math.round(player.atk * 0.28)), false, "hit-poison", undefined, 0, 0, 0.25);
-          if (e.hp <= 0) continue;
+        if (e.slowTime > 0) {
+          e.slowTime = Math.max(0, e.slowTime - dt);
+          if (e.slowTime <= 0) e.slowPct = 0;
         }
-      }
-
-      const edef = ENEMIES[e.defId];
-      if (!edef) continue;
-
-      if (ctx.isCoopGuest) {
-        // Authoritative enemy movement, AI, projectiles, hazards & direct strikes run on Room Host and sync to Guest; Guest still checks local contact damage!
-        const localContact = Math.hypot(player.x - e.x, player.y - e.y);
-        const contactDist =
-          player.perfectDashWindow > 0 ? e.radius + player.radius + 5 : e.radius + player.radius;
-        if (e.state === "aggro" && e.stunTime <= 0 && (player.untargetableTime ?? 0) <= 0 && localContact <= contactDist) {
-          this.damagePlayer(ctx, this._enemyEffectiveAtk(e), e.x, e.y, false, e.level);
+        if (e.burnTime > 0) {
+          e.burnTime -= dt;
+          e.burnTick -= dt;
+          if (e.burnTick <= 0) {
+            e.burnTick = 0.6;
+            this.damageEnemy(ctx, e, Math.max(4, Math.round(player.atk * 0.3)), false, "hit-fire", undefined, 0, 0, 0.25);
+            if (e.hp <= 0) continue;
+          }
         }
-        continue;
-      }
+        if (e.poisonTime > 0) {
+          e.poisonTime -= dt;
+          e.poisonTick -= dt;
+          if (e.poisonTick <= 0) {
+            e.poisonTick = 0.7;
+            this.damageEnemy(ctx, e, Math.max(4, Math.round(player.atk * 0.28)), false, "hit-poison", undefined, 0, 0, 0.25);
+            if (e.hp <= 0) continue;
+          }
+        }
 
-      // Multi-player target selection: Prism Knight hard taunt + MMO Threat Table (Boss/Bruiser) + Flanker backline dive!
-      const candidates: Array<{
-        id: string;
-        x: number;
-        y: number;
-        d: number;
-        shieldGuard: boolean;
-        classId?: ClassId;
-      }> = [];
-      if (!playerInTown && (player.untargetableTime ?? 0) <= 0) {
-        candidates.push({
-          id: "__host__",
-          x: player.x,
-          y: player.y,
-          d: Math.hypot(player.x - e.x, player.y - e.y),
-          shieldGuard: player.shieldTime > 0 || (player.shieldWallTime ?? 0) > 0,
-          classId: player.classId,
-        });
-      }
-      if (ctx.coopTargets && ctx.coopTargets.length > 0) {
-        for (const ct of ctx.coopTargets) {
-          if (ct.hp <= 0) continue;
-          const inTown = Boolean(ctx.safeZone) || world.isInSafeTown(ct.x, ct.y);
-          if (inTown) continue;
-          candidates.push({
-            id: ct.id,
-            x: ct.x,
-            y: ct.y,
-            d: Math.hypot(ct.x - e.x, ct.y - e.y),
-            shieldGuard: Boolean(ct.shieldGuard),
-            classId: ct.classId,
+        const edef = ENEMIES[e.defId];
+        if (!edef) continue;
+
+        const pdx = player.x - e.x;
+        const pdy = player.y - e.y;
+
+        if (ctx.isCoopGuest) {
+          // Authoritative enemy movement, AI, projectiles, hazards & direct strikes run on Room Host and sync to Guest; Guest still checks local contact damage!
+          if (e.state === "aggro" && e.stunTime <= 0 && (player.untargetableTime ?? 0) <= 0) {
+            const contactDist =
+              player.perfectDashWindow > 0 ? e.radius + player.radius + 5 : e.radius + player.radius;
+            if (Math.abs(pdx) <= contactDist && Math.abs(pdy) <= contactDist && pdx * pdx + pdy * pdy <= contactDist * contactDist) {
+              this.damagePlayer(ctx, this._enemyEffectiveAtk(e), e.x, e.y, false, e.level);
+            }
+          }
+          continue;
+        }
+
+        const localPlayerDist = Math.sqrt(pdx * pdx + pdy * pdy);
+
+        // Multi-player target selection: Prism Knight hard taunt + MMO Threat Table (Boss/Bruiser) + Flanker backline dive!
+        let chosenId: string | undefined;
+        let tgtX = player.x;
+        let tgtY = player.y;
+        let tgtInTown = true;
+        let distToPlayer = localPlayerDist;
+
+        if (!hasValidCoopTargets) {
+          if (hostTargetable) {
+            chosenId = "__host__";
+            tgtInTown = false;
+          }
+        } else {
+          const candidates = this._targetCandidatesScratch;
+          candidates.length = 0;
+          let candIdx = 0;
+          if (hostTargetable) {
+            let slot = this._targetCandidatePool[candIdx];
+            if (!slot) {
+              slot = { id: "", x: 0, y: 0, d: 0, shieldGuard: false, classId: undefined };
+              this._targetCandidatePool[candIdx] = slot;
+            }
+            slot.id = "__host__";
+            slot.x = player.x;
+            slot.y = player.y;
+            slot.d = localPlayerDist;
+            slot.shieldGuard = hostShieldGuard;
+            slot.classId = player.classId;
+            candidates.push(slot);
+            candIdx++;
+          }
+          for (let ci = 0; ci < validCoop.length; ci++) {
+            const ct = validCoop[ci];
+            let slot = this._targetCandidatePool[candIdx];
+            if (!slot) {
+              slot = { id: "", x: 0, y: 0, d: 0, shieldGuard: false, classId: undefined };
+              this._targetCandidatePool[candIdx] = slot;
+            }
+            const cdx = ct.x - e.x;
+            const cdy = ct.y - e.y;
+            slot.id = ct.id;
+            slot.x = ct.x;
+            slot.y = ct.y;
+            slot.d = Math.sqrt(cdx * cdx + cdy * cdy);
+            slot.shieldGuard = ct.shieldGuard;
+            slot.classId = ct.classId;
+            candidates.push(slot);
+            candIdx++;
+          }
+
+          let chosen: TargetCandidate | undefined;
+          if ((e.tauntTime ?? 0) > 0 && e.tauntTargetId) {
+            const tauntId = e.tauntTargetId;
+            for (let ci = 0; ci < candidates.length; ci++) {
+              if (candidates[ci].id === tauntId) {
+                chosen = candidates[ci];
+                break;
+              }
+            }
+          }
+          if (!chosen) {
+            chosen = pickTacticalTarget(e, edef, candidates);
+          }
+          if (chosen) {
+            chosenId = chosen.id;
+            tgtX = chosen.x;
+            tgtY = chosen.y;
+            tgtInTown = false;
+            distToPlayer = chosen.d;
+          }
+        }
+
+        if (chosenId && chosenId !== e.aggroTargetId) {
+          e.aggroTargetId = chosenId;
+          e.aggroLockTimer = 1.2;
+        }
+
+        if (distToPlayer > 460 && e.state === "patrol") continue;
+
+        if (distToPlayer < 260 && Math.random() < dt * 2.2) {
+          const ambCol =
+            e.biome === "meadow"
+              ? "#78ff8a"
+              : e.biome === "quartz"
+                ? "#9befff"
+                : e.biome === "amber"
+                  ? "#ffaa3b"
+                  : "#c97aff";
+          vfx.spawnPixelDot(
+            e.x + (Math.random() - 0.5) * 18,
+            e.y - 8 - Math.random() * 14,
+            (Math.random() - 0.5) * 10,
+            -10 - Math.random() * 12,
+            ambCol,
+            0.45,
+            Math.random() < 0.4 ? 2 : 1
+          );
+        }
+
+        if (e.state === "patrol") {
+          const effAggroRadius = edef.aggroRadius * aggroRadiusMult;
+          if (!tgtInTown && (player.stealthTime ?? 0) <= 0 && distToPlayer <= effAggroRadius) {
+            e.state = "aggro";
+            e.alertTimer = 0.72;
+            this._alertCampPack(ctx, e);
+            if (e.isBoss) sfx.playBossPhaseRoar(e.defId, 1);
+          }
+        } else if (e.state === "aggro") {
+          if ((player.stealthTime ?? 0) > 0 && !hasCoopTargets) {
+            e.state = "patrol";
+          } else {
+            const hdx = e.homeX - e.x;
+            const hdy = e.homeY - e.y;
+            const leashR = edef.leashRadius;
+            if (tgtInTown || hdx * hdx + hdy * hdy > leashR * leashR || distToPlayer > leashR + 60) {
+              e.state = "leash";
+              if (e.defId === "boss_the_eraser") spawner.arenaTotems.length = 0;
+            }
+          }
+        } else if (e.state === "leash") {
+          e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.22 * dt);
+          const hdx = e.homeX - e.x;
+          const hdy = e.homeY - e.y;
+          if (Math.abs(hdx) < 14 && Math.abs(hdy) < 14 && hdx * hdx + hdy * hdy < 196) {
+            e.state = "patrol";
+            e.phase = 1;
+            e.bleachShield = e.isBoss ? Math.round(e.maxBleachShield * 0.4) : e.maxBleachShield;
+          }
+        }
+
+        // Stunned / Shield-broken / Airborne enemies skip movement & attacks!
+        if (e.stunTime > 0 || (e.airborneTime ?? 0) > 0) continue;
+
+        const enrageSpd = e.enrageBuffTime > 0 ? 1.18 : 1.0;
+        const slowFactor = e.slowTime > 0 ? Math.max(0.45, 1 - (e.slowPct && e.slowPct > 0 ? e.slowPct : 0.45)) : 1.0;
+        const moveSpd = e.rootTime > 0 ? 0 : e.spd * enrageSpd * slowFactor;
+
+        if (e.state === "leash") {
+          const ang = Math.atan2(e.homeY - e.y, e.homeX - e.x);
+          this._setEnemyDirFromAngle(e, ang);
+          world.moveWithCollision(e, Math.cos(ang) * e.spd * 1.35 * dt, Math.sin(ang) * e.spd * 1.35 * dt, e.radius * 0.7);
+          e.walkTime += dt * 1.3;
+          continue;
+        }
+
+        if (e.state === "patrol") {
+          e.patrolWait -= dt;
+          const patDx = e.patrolTargetX - e.x;
+          const patDy = e.patrolTargetY - e.y;
+          if (e.patrolWait <= 0 || (Math.abs(patDx) < 6 && Math.abs(patDy) < 6 && patDx * patDx + patDy * patDy < 36)) {
+            const ang = Math.random() * Math.PI * 2;
+            const r = 14 + Math.random() * 26;
+            e.patrolTargetX = e.homeX + Math.cos(ang) * r;
+            e.patrolTargetY = e.homeY + Math.sin(ang) * r;
+            e.patrolWait = 2.0 + Math.random() * 2.4;
+          } else {
+            const ang = Math.atan2(patDy, patDx);
+            this._setEnemyDirFromAngle(e, ang);
+            world.moveWithCollision(e, Math.cos(ang) * moveSpd * 0.42 * dt, Math.sin(ang) * moveSpd * 0.42 * dt, e.radius * 0.7);
+            e.walkTime += dt * 0.6;
+          }
+          continue;
+        }
+
+        // === AGGRO COMBAT AI ===
+        const rawAng = Math.atan2(tgtY - e.y, tgtX - e.x);
+        if (e.animTime <= 0) {
+          this._setEnemyDirFromAngle(e, rawAng);
+        }
+        const cdRate = (e.disruptTime > 0 ? 0.78 : 1.3) * coopCadenceMult; // Sharper enemy cadence + Co-op party pressure!
+        e.aiTimer -= dt * cdRate;
+        e.specialTimer -= dt * cdRate;
+        e.walkTime += dt;
+
+        const prevProjLen = ctx.projectiles.length;
+        const prevHazLen = ctx.hazards.length;
+
+        // Elite Affix: Tẩy Màu (leaves white slowing bleach_zone patches behind while aggro!)
+        if (e.eliteAffixes?.includes("bleach_trail") && (e.bleachTrailTimer ?? 0) <= 0) {
+          e.bleachTrailTimer = 1.35;
+          ctx.hazards.push({
+            uid: nextEntityUid(),
+            owner: "enemy",
+            kind: "bleach_zone",
+            x: e.x,
+            y: e.y,
+            radius: 18,
+            delay: 0,
+            age: 0,
+            maxLife: 3.4,
+            tickTimer: 0,
+            damage: 0,
+            triggered: true,
           });
         }
-      }
 
-      const edefCheck = ENEMIES[e.defId];
-      let chosen =
-        (e.tauntTime ?? 0) > 0 && e.tauntTargetId
-          ? candidates.find((c) => c.id === e.tauntTargetId)
-          : undefined;
-      if (!chosen) {
-        chosen = pickTacticalTarget(e, edefCheck, candidates);
-      }
-      if (chosen && chosen.id !== e.aggroTargetId) {
-        e.aggroTargetId = chosen.id;
-        e.aggroLockTimer = 1.2;
-      }
+        const mobRole = e.mobRole ?? resolveMobRole(edef);
 
-      const tgtX = chosen ? chosen.x : player.x;
-      const tgtY = chosen ? chosen.y : player.y;
-      const tgtInTown = !chosen;
-      const distToPlayer = chosen ? chosen.d : Math.hypot(player.x - e.x, player.y - e.y);
-      const localPlayerDist = Math.hypot(player.x - e.x, player.y - e.y);
-
-      const distToHome = Math.hypot(e.homeX - e.x, e.homeY - e.y);
-
-      if (distToPlayer > 460 && e.state === "patrol") continue;
-
-      if (distToPlayer < 260 && Math.random() < dt * 2.2) {
-        const ambCol =
-          e.biome === "meadow"
-            ? "#78ff8a"
-            : e.biome === "quartz"
-              ? "#9befff"
-              : e.biome === "amber"
-                ? "#ffaa3b"
-                : "#c97aff";
-        vfx.spawnPixelDot(
-          e.x + (Math.random() - 0.5) * 18,
-          e.y - 8 - Math.random() * 14,
-          (Math.random() - 0.5) * 10,
-          -10 - Math.random() * 12,
-          ambCol,
-          0.45,
-          Math.random() < 0.4 ? 2 : 1
-        );
-      }
-
-      const effAggroRadius = edef.aggroRadius * this._fx(ctx).getAggroMultiplier(ctx.inv, player.classId);
-      if (e.state === "patrol") {
-        if (!tgtInTown && (player.stealthTime ?? 0) <= 0 && distToPlayer <= effAggroRadius) {
-          e.state = "aggro";
-          e.alertTimer = 0.72;
-          this._alertCampPack(ctx, e);
-          if (e.isBoss) sfx.playBossPhaseRoar(e.defId, 1);
+        // Role 4 — Hỗ Trợ (Bleach Weaver): stays back & periodically shields or heals injured allies!
+        if (!e.isBoss && mobRole === "support" && (e.supportCastCd ?? 0) <= 0) {
+          let bestAlly: EnemyEntity | null = null;
+          let bestPriority = 0;
+          const enemies = spawner.enemies;
+          for (let ai2 = 0; ai2 < enemies.length; ai2++) {
+            const ally = enemies[ai2];
+            if (ally.uid === e.uid || ally.hp <= 0) continue;
+            const adx = ally.x - e.x;
+            const ady = ally.y - e.y;
+            if (Math.abs(adx) > 138 || Math.abs(ady) > 138 || adx * adx + ady * ady > 19044) continue;
+            const missingPct = 1 - ally.hp / Math.max(1, ally.maxHp);
+            const needsShield = ally.bleachShield <= 0 ? 0.35 : 0;
+            const score = missingPct + needsShield + (ally.isBoss ? 0.25 : 0);
+            if (score > bestPriority) {
+              bestPriority = score;
+              bestAlly = ally;
+            }
+          }
+          if (bestAlly) {
+            e.supportCastCd = 3.6;
+            this._startEnemyAnim(e, "ember_cast", 0.42, Math.atan2(bestAlly.y - e.y, bestAlly.x - e.x));
+            if (bestAlly.hp < bestAlly.maxHp * 0.72) {
+              const healAmt = Math.max(8, Math.round(bestAlly.maxHp * 0.14));
+              bestAlly.hp = Math.min(bestAlly.maxHp, bestAlly.hp + healAmt);
+              vfx.spawnPooled("heal-burst", { x: bestAlly.x, y: bestAlly.y - 6, scale: 0.78 });
+              vfx.spawnDamageText(bestAlly.x, bestAlly.y - 16, `+${healAmt} HP`, { color: "#78ff9a" });
+            } else {
+              const shieldGrant = Math.max(14, Math.round(bestAlly.maxHp * 0.22));
+              bestAlly.maxBleachShield = Math.max(bestAlly.maxBleachShield, shieldGrant);
+              bestAlly.bleachShield = Math.min(bestAlly.maxBleachShield, bestAlly.bleachShield + shieldGrant);
+              vfx.spawnPooled("hit-cyan", { x: bestAlly.x, y: bestAlly.y - 6, scale: 0.85 });
+              vfx.spawnDamageText(bestAlly.x, bestAlly.y - 16, "+GIÁP TRẮNG!", { color: "#e6eef8" });
+            }
+          }
         }
-      } else if (e.state === "aggro") {
-        if ((player.stealthTime ?? 0) > 0 && !(ctx.coopTargets && ctx.coopTargets.length > 0)) {
-          e.state = "patrol";
-        } else if (tgtInTown || distToHome > edef.leashRadius || distToPlayer > edef.leashRadius + 60) {
-          e.state = "leash";
-          if (e.defId === "boss_the_eraser") spawner.arenaTotems.length = 0;
-        }
-      } else if (e.state === "leash") {
-        e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.22 * dt);
-        if (distToHome < 14) {
-          e.state = "patrol";
-          e.phase = 1;
-          e.bleachShield = e.isBoss ? Math.round(e.maxBleachShield * 0.4) : e.maxBleachShield;
-        }
-      }
 
-      // Stunned / Shield-broken / Airborne enemies skip movement & attacks!
-      if (e.stunTime > 0 || (e.airborneTime ?? 0) > 0) continue;
-
-      const enrageSpd = e.enrageBuffTime > 0 ? 1.18 : 1.0;
-      const slowFactor = e.slowTime > 0 ? Math.max(0.45, 1 - (e.slowPct && e.slowPct > 0 ? e.slowPct : 0.45)) : 1.0;
-      const moveSpd = e.rootTime > 0 ? 0 : e.spd * enrageSpd * slowFactor;
-
-      if (e.state === "leash") {
-        const ang = Math.atan2(e.homeY - e.y, e.homeX - e.x);
-        this._setEnemyDirFromAngle(e, ang);
-        world.moveWithCollision(e, Math.cos(ang) * e.spd * 1.35 * dt, Math.sin(ang) * e.spd * 1.35 * dt, e.radius * 0.7);
-        e.walkTime += dt * 1.3;
-        continue;
-      }
-
-      if (e.state === "patrol") {
-        e.patrolWait -= dt;
-        const dPat = Math.hypot(e.patrolTargetX - e.x, e.patrolTargetY - e.y);
-        if (dPat < 6 || e.patrolWait <= 0) {
-          const ang = Math.random() * Math.PI * 2;
-          const r = 14 + Math.random() * 26;
-          e.patrolTargetX = e.homeX + Math.cos(ang) * r;
-          e.patrolTargetY = e.homeY + Math.sin(ang) * r;
-          e.patrolWait = 2.0 + Math.random() * 2.4;
+        if (e.dashTime > 0 && e.rootTime <= 0) {
+          const dashProgress =
+            e.animTime > 0 ? 1 - e.animTime / Math.max(0.05, e.animDuration) : 0.5;
+          const dashActiveNow =
+            e.animKind !== "leap_slam" || (dashProgress >= 0.2 && dashProgress <= 0.74);
+          if (dashActiveNow) {
+            world.moveWithCollision(e, e.dashVx * dt, e.dashVy * dt, e.radius * 0.7);
+            if (e.animKind !== "leap_slam" && Math.random() < 0.7) {
+              const dotCol =
+                e.biome === "meadow"
+                  ? Math.random() < 0.4
+                    ? "#bfa77a"
+                    : "#66ff88"
+                  : e.biome === "amber"
+                    ? "#ffaa33"
+                    : e.biome === "ruins"
+                      ? "#cc66ff"
+                      : "#66f7ff";
+              vfx.spawnPixelDot(
+                e.x + (Math.random() - 0.5) * 8,
+                e.y - 4 + (Math.random() - 0.5) * 6,
+                -e.dashVx * 0.16,
+                -e.dashVy * 0.16 - 12,
+                dotCol,
+                0.22,
+                2
+              );
+            }
+          }
+        } else if (!e.isBoss && mobRole === "support") {
+          // Bleach Weaver holds backline at ~112px behind frontline mobs
+          const idealDist = 112;
+          if (distToPlayer > idealDist + 16) {
+            world.moveWithCollision(e, Math.cos(rawAng) * moveSpd * dt, Math.sin(rawAng) * moveSpd * dt, e.radius * 0.7);
+          } else if (distToPlayer < idealDist - 24) {
+            world.moveWithCollision(e, -Math.cos(rawAng) * moveSpd * 0.75 * dt, -Math.sin(rawAng) * moveSpd * 0.75 * dt, e.radius * 0.7);
+          }
+          if (e.aiTimer <= 0 && distToPlayer <= 155) {
+            this._triggerEnemySkill(ctx, e, edef.ai, rawAng, distToPlayer);
+          }
+        } else if (edef.ai === "ranged") {
+          const idealDist = 96;
+          if (distToPlayer > idealDist + 15) {
+            world.moveWithCollision(e, Math.cos(rawAng) * moveSpd * dt, Math.sin(rawAng) * moveSpd * dt, e.radius * 0.7);
+          } else if (distToPlayer < idealDist - 22) {
+            world.moveWithCollision(e, -Math.cos(rawAng) * moveSpd * 0.7 * dt, -Math.sin(rawAng) * moveSpd * 0.7 * dt, e.radius * 0.7);
+          }
+          if (e.aiTimer <= 0) {
+            // Artillery weaves delayed Red explosion zones into its rotation (every 3rd cast, preserving 2-skill signatures!)
+            if (e.skillCycle >= 2 && e.skillCycle % 3 === 2 && distToPlayer <= 165) {
+              e.skillCycle++;
+              e.aiTimer = 2.0;
+              this._startEnemyAnim(e, "ember_cast", 0.42, rawAng);
+              ctx.hazards.push({
+                uid: nextEntityUid(),
+                owner: "enemy",
+                kind: "boss_slam",
+                x: tgtX,
+                y: tgtY,
+                radius: 24,
+                delay: 0.92,
+                age: 0,
+                maxLife: 1.15,
+                tickTimer: 0,
+                damage: Math.round(e.atk * 1.15),
+                vfxPreset: "ground-slam",
+                telegraphKind: "standard",
+                triggered: false,
+              });
+            } else {
+              this._triggerEnemySkill(ctx, e, edef.ai, rawAng, distToPlayer);
+            }
+          }
+        } else if (edef.ai === "flanker") {
+          const strafe = rawAng + Math.sin(e.walkTime * 3.2) * 0.65;
+          world.moveWithCollision(e, Math.cos(strafe) * moveSpd * dt, Math.sin(strafe) * moveSpd * dt, e.radius * 0.7);
+          if (e.aiTimer <= 0 && distToPlayer <= 125) {
+            this._triggerEnemySkill(ctx, e, edef.ai, rawAng, distToPlayer);
+          }
+        } else if (
+          edef.ai === "boss_warden" ||
+          edef.ai === "boss_root" ||
+          edef.ai === "boss_amber" ||
+          edef.ai === "boss_eraser"
+        ) {
+          this._updateBossAi(ctx, e, edef.ai, rawAng, moveSpd, distToPlayer, dt);
         } else {
-          const ang = Math.atan2(e.patrolTargetY - e.y, e.patrolTargetX - e.x);
-          this._setEnemyDirFromAngle(e, ang);
-          world.moveWithCollision(e, Math.cos(ang) * moveSpd * 0.42 * dt, Math.sin(ang) * moveSpd * 0.42 * dt, e.radius * 0.7);
-          e.walkTime += dt * 0.6;
-        }
-        continue;
-      }
-
-      // === AGGRO COMBAT AI ===
-      const rawAng = Math.atan2(tgtY - e.y, tgtX - e.x);
-      if (e.animTime <= 0) {
-        this._setEnemyDirFromAngle(e, rawAng);
-      }
-      const partySize = this._getCoopPartySize(ctx);
-      const coopCadenceMult = 1 + Math.max(0, partySize - 1) * 0.1;
-      const cdRate = (e.disruptTime > 0 ? 0.78 : 1.3) * coopCadenceMult; // Sharper enemy cadence + Co-op party pressure!
-      e.aiTimer -= dt * cdRate;
-      e.specialTimer -= dt * cdRate;
-      e.walkTime += dt;
-
-      const prevProjLen = ctx.projectiles.length;
-      const prevHazLen = ctx.hazards.length;
-
-      // Elite Affix: Tẩy Màu (leaves white slowing bleach_zone patches behind while aggro!)
-      if (e.eliteAffixes?.includes("bleach_trail") && (e.bleachTrailTimer ?? 0) <= 0) {
-        e.bleachTrailTimer = 1.35;
-        ctx.hazards.push({
-          uid: nextEntityUid(),
-          owner: "enemy",
-          kind: "bleach_zone",
-          x: e.x,
-          y: e.y,
-          radius: 18,
-          delay: 0,
-          age: 0,
-          maxLife: 3.4,
-          tickTimer: 0,
-          damage: 0,
-          triggered: true,
-        });
-      }
-
-      const mobRole = e.mobRole ?? resolveMobRole(edef);
-
-      // Role 4 — Hỗ Trợ (Bleach Weaver): stays back & periodically shields or heals injured allies!
-      if (!e.isBoss && mobRole === "support" && (e.supportCastCd ?? 0) <= 0) {
-        let bestAlly: EnemyEntity | null = null;
-        let bestPriority = 0;
-        for (const ally of spawner.enemies) {
-          if (ally.uid === e.uid || ally.hp <= 0) continue;
-          const dAlly = Math.hypot(ally.x - e.x, ally.y - e.y);
-          if (dAlly > 138) continue;
-          const missingPct = 1 - ally.hp / Math.max(1, ally.maxHp);
-          const needsShield = ally.bleachShield <= 0 ? 0.35 : 0;
-          const score = missingPct + needsShield + (ally.isBoss ? 0.25 : 0);
-          if (score > bestPriority) {
-            bestPriority = score;
-            bestAlly = ally;
+          if (distToPlayer > e.radius + player.radius + 2) {
+            world.moveWithCollision(e, Math.cos(rawAng) * moveSpd * dt, Math.sin(rawAng) * moveSpd * dt, e.radius * 0.7);
           }
-        }
-        if (bestAlly) {
-          e.supportCastCd = 3.6;
-          this._startEnemyAnim(e, "ember_cast", 0.42, Math.atan2(bestAlly.y - e.y, bestAlly.x - e.x));
-          if (bestAlly.hp < bestAlly.maxHp * 0.72) {
-            const healAmt = Math.max(8, Math.round(bestAlly.maxHp * 0.14));
-            bestAlly.hp = Math.min(bestAlly.maxHp, bestAlly.hp + healAmt);
-            vfx.spawnPooled("heal-burst", { x: bestAlly.x, y: bestAlly.y - 6, scale: 0.78 });
-            vfx.spawnDamageText(bestAlly.x, bestAlly.y - 16, `+${healAmt} HP`, { color: "#78ff9a" });
-          } else {
-            const shieldGrant = Math.max(14, Math.round(bestAlly.maxHp * 0.22));
-            bestAlly.maxBleachShield = Math.max(bestAlly.maxBleachShield, shieldGrant);
-            bestAlly.bleachShield = Math.min(bestAlly.maxBleachShield, bestAlly.bleachShield + shieldGrant);
-            vfx.spawnPooled("hit-cyan", { x: bestAlly.x, y: bestAlly.y - 6, scale: 0.85 });
-            vfx.spawnDamageText(bestAlly.x, bestAlly.y - 16, "+GIÁP TRẮNG!", { color: "#e6eef8" });
-          }
-        }
-      }
-
-      if (e.dashTime > 0 && e.rootTime <= 0) {
-        const dashProgress =
-          e.animTime > 0 ? 1 - e.animTime / Math.max(0.05, e.animDuration) : 0.5;
-        const dashActiveNow =
-          e.animKind !== "leap_slam" || (dashProgress >= 0.2 && dashProgress <= 0.74);
-        if (dashActiveNow) {
-          world.moveWithCollision(e, e.dashVx * dt, e.dashVy * dt, e.radius * 0.7);
-          if (e.animKind !== "leap_slam" && Math.random() < 0.7) {
-            const dotCol =
-              e.biome === "meadow"
-                ? Math.random() < 0.4
-                  ? "#bfa77a"
-                  : "#66ff88"
-                : e.biome === "amber"
-                  ? "#ffaa33"
-                  : e.biome === "ruins"
-                    ? "#cc66ff"
-                    : "#66f7ff";
-            vfx.spawnPixelDot(
-              e.x + (Math.random() - 0.5) * 8,
-              e.y - 4 + (Math.random() - 0.5) * 6,
-              -e.dashVx * 0.16,
-              -e.dashVy * 0.16 - 12,
-              dotCol,
-              0.22,
-              2
-            );
-          }
-        }
-      } else if (!e.isBoss && mobRole === "support") {
-        // Bleach Weaver holds backline at ~112px behind frontline mobs
-        const idealDist = 112;
-        if (distToPlayer > idealDist + 16) {
-          world.moveWithCollision(e, Math.cos(rawAng) * moveSpd * dt, Math.sin(rawAng) * moveSpd * dt, e.radius * 0.7);
-        } else if (distToPlayer < idealDist - 24) {
-          world.moveWithCollision(e, -Math.cos(rawAng) * moveSpd * 0.75 * dt, -Math.sin(rawAng) * moveSpd * 0.75 * dt, e.radius * 0.7);
-        }
-        if (e.aiTimer <= 0 && distToPlayer <= 155) {
-          this._triggerEnemySkill(ctx, e, edef.ai, rawAng, distToPlayer);
-        }
-      } else if (edef.ai === "ranged") {
-        const idealDist = 96;
-        if (distToPlayer > idealDist + 15) {
-          world.moveWithCollision(e, Math.cos(rawAng) * moveSpd * dt, Math.sin(rawAng) * moveSpd * dt, e.radius * 0.7);
-        } else if (distToPlayer < idealDist - 22) {
-          world.moveWithCollision(e, -Math.cos(rawAng) * moveSpd * 0.7 * dt, -Math.sin(rawAng) * moveSpd * 0.7 * dt, e.radius * 0.7);
-        }
-        if (e.aiTimer <= 0) {
-          // Artillery weaves delayed Red explosion zones into its rotation (every 3rd cast, preserving 2-skill signatures!)
-          if (e.skillCycle >= 2 && e.skillCycle % 3 === 2 && distToPlayer <= 165) {
-            e.skillCycle++;
-            e.aiTimer = 2.0;
-            this._startEnemyAnim(e, "ember_cast", 0.42, rawAng);
-            ctx.hazards.push({
-              uid: nextEntityUid(),
-              owner: "enemy",
-              kind: "boss_slam",
-              x: tgtX,
-              y: tgtY,
-              radius: 24,
-              delay: 0.92,
-              age: 0,
-              maxLife: 1.15,
-              tickTimer: 0,
-              damage: Math.round(e.atk * 1.15),
-              vfxPreset: "ground-slam",
-              telegraphKind: "standard",
-              triggered: false,
-            });
-          } else {
+          if (
+            e.aiTimer <= 0 &&
+            distToPlayer <=
+              (edef.ai === "mini_root_golem" ||
+              edef.ai === "mini_quartz_knight" ||
+              edef.ai === "mini_amber_warrior" ||
+              edef.ai === "mini_void_gatekeeper" ||
+              edef.ai === "mini_chrono_arbiter"
+                ? 122
+                : 95)
+          ) {
             this._triggerEnemySkill(ctx, e, edef.ai, rawAng, distToPlayer);
           }
         }
-      } else if (edef.ai === "flanker") {
-        const strafe = rawAng + Math.sin(e.walkTime * 3.2) * 0.65;
-        world.moveWithCollision(e, Math.cos(strafe) * moveSpd * dt, Math.sin(strafe) * moveSpd * dt, e.radius * 0.7);
-        if (e.aiTimer <= 0 && distToPlayer <= 125) {
-          this._triggerEnemySkill(ctx, e, edef.ai, rawAng, distToPlayer);
-        }
-      } else if (
-        edef.ai === "boss_warden" ||
-        edef.ai === "boss_root" ||
-        edef.ai === "boss_amber" ||
-        edef.ai === "boss_eraser"
-      ) {
-        this._updateBossAi(ctx, e, edef.ai, rawAng, moveSpd, distToPlayer, dt);
-      } else {
-        if (distToPlayer > e.radius + player.radius + 2) {
-          world.moveWithCollision(e, Math.cos(rawAng) * moveSpd * dt, Math.sin(rawAng) * moveSpd * dt, e.radius * 0.7);
-        }
-        if (
-          e.aiTimer <= 0 &&
-          distToPlayer <=
-            (edef.ai === "mini_root_golem" ||
-            edef.ai === "mini_quartz_knight" ||
-            edef.ai === "mini_amber_warrior" ||
-            edef.ai === "mini_void_gatekeeper" ||
-            edef.ai === "mini_chrono_arbiter"
-              ? 122
-              : 95)
-        ) {
-          this._triggerEnemySkill(ctx, e, edef.ai, rawAng, distToPlayer);
-        }
-      }
 
-      // Pixel Tinker Hold-LMB Weaken (-20% damage) scales any enemy projectiles & hazards spawned this frame!
-      if ((e.weakenTime ?? 0) > 0) {
-        const weakenScale = Math.max(0.5, 1 - (e.weakenPct ?? 0.2));
-        for (let pi = prevProjLen; pi < ctx.projectiles.length; pi++) {
-          if (ctx.projectiles[pi].owner === "enemy") {
-            ctx.projectiles[pi].damage = Math.max(1, Math.round(ctx.projectiles[pi].damage * weakenScale));
+        // Pixel Tinker Hold-LMB Weaken (-20% damage) scales any enemy projectiles & hazards spawned this frame!
+        if ((e.weakenTime ?? 0) > 0) {
+          const weakenScale = Math.max(0.5, 1 - (e.weakenPct ?? 0.2));
+          for (let pi = prevProjLen; pi < ctx.projectiles.length; pi++) {
+            if (ctx.projectiles[pi].owner === "enemy") {
+              ctx.projectiles[pi].damage = Math.max(1, Math.round(ctx.projectiles[pi].damage * weakenScale));
+            }
+          }
+          for (let hi = prevHazLen; hi < ctx.hazards.length; hi++) {
+            if (ctx.hazards[hi].owner === "enemy" && ctx.hazards[hi].damage > 0) {
+              ctx.hazards[hi].damage = Math.max(1, Math.round(ctx.hazards[hi].damage * weakenScale));
+            }
           }
         }
-        for (let hi = prevHazLen; hi < ctx.hazards.length; hi++) {
-          if (ctx.hazards[hi].owner === "enemy" && ctx.hazards[hi].damage > 0) {
-            ctx.hazards[hi].damage = Math.max(1, Math.round(ctx.hazards[hi].damage * weakenScale));
-          }
+
+        // Contact damage against Host player (Guests compute local contact damage independently)
+        const contactDist = player.perfectDashWindow > 0 ? e.radius + player.radius + 5 : e.radius + player.radius;
+        if (!playerInTown && (player.untargetableTime ?? 0) <= 0 && localPlayerDist <= contactDist) {
+          this.damagePlayer(ctx, this._enemyEffectiveAtk(e), e.x, e.y, false, e.level);
         }
       }
-
-      // Contact damage against Host player (Guests compute local contact damage independently)
-      const contactDist = player.perfectDashWindow > 0 ? e.radius + player.radius + 5 : e.radius + player.radius;
-      if (!playerInTown && (player.untargetableTime ?? 0) <= 0 && localPlayerDist <= contactDist) {
-        this.damagePlayer(ctx, this._enemyEffectiveAtk(e), e.x, e.y, false, e.level);
-      }
+    } finally {
+      this._releaseEnemySnap(enemySnap);
     }
   }
 
@@ -7925,12 +8991,15 @@ export class CombatSystem {
     const inCone = (px: number, py: number, pr: number) => {
       const dx = px - e.x;
       const dy = py - e.y;
-      const d = Math.hypot(dx, dy);
-      if (d > range + pr) return false;
+      const r = range + pr;
+      if (Math.abs(dx) > r || Math.abs(dy) > r) return false;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > r * r) return false;
+      if (dSq <= 256) return true;
       let diff = Math.atan2(dy, dx) - aimAngle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      return Math.abs(diff) <= halfCone || d <= 16;
+      return Math.abs(diff) <= halfCone;
     };
     if (inCone(player.x, player.y, player.radius)) {
       this.damagePlayer(ctx, hitDamage, e.x, e.y, false, e.level);
@@ -8036,7 +9105,7 @@ export class CombatSystem {
           life: 0,
           maxLife: 0.85,
           preset: "proj-poison",
-          hitSet: new Set(),
+          hitSet: this._acquireNumSet(),
           spawnHazardOnHit: "moss_pool",
           hazardDamage: Math.max(3, Math.round(e.atk * 0.45)),
         });
@@ -8088,7 +9157,7 @@ export class CombatSystem {
             life: 0,
             maxLife: 0.9,
             preset: "proj-poison",
-            hitSet: new Set(),
+            hitSet: this._acquireNumSet(),
           });
         }
       }
@@ -8143,7 +9212,7 @@ export class CombatSystem {
           life: 0,
           maxLife: 1.5,
           preset: "proj-poison",
-          hitSet: new Set(),
+          hitSet: this._acquireNumSet(),
         });
       }
       return;
@@ -8268,8 +9337,8 @@ export class CombatSystem {
           priority: 3,
           maxLife: 0.62,
         });
-        for (const off of [-0.18, 0, 0.18]) {
-          const sa = ang + off;
+        for (let oi = 0; oi < HOUND_SONIC_OFFSETS.length; oi++) {
+          const sa = ang + HOUND_SONIC_OFFSETS[oi];
           ctx.projectiles.push({
             uid: nextEntityUid(),
             owner: "enemy",
@@ -8285,7 +9354,7 @@ export class CombatSystem {
             life: 0,
             maxLife: 1.1,
             preset: "proj-icelance",
-            hitSet: new Set(),
+            hitSet: this._acquireNumSet(),
           });
         }
       }
@@ -8378,7 +9447,6 @@ export class CombatSystem {
           y: e.y - 6 + Math.sin(ang) * 4,
           scale: 0.65,
         });
-        const presets = ["proj-icelance", "proj-laser", "proj-amber"];
         for (let k = -1; k <= 1; k++) {
           const sa = ang + k * 0.24;
           ctx.projectiles.push({
@@ -8395,8 +9463,8 @@ export class CombatSystem {
             pierce: 0,
             life: 0,
             maxLife: 1.5,
-            preset: presets[k + 1],
-            hitSet: new Set(),
+            preset: IMP_PRESETS[k + 1],
+            hitSet: this._acquireNumSet(),
           });
         }
       }
@@ -8489,8 +9557,8 @@ export class CombatSystem {
         const sx = e.x + Math.cos(ang) * 10;
         const sy = e.y - 7 + Math.sin(ang) * 5;
         vfx.spawnPooled("muzzle-fire", { x: sx, y: sy, angle: ang, scale: 0.85 });
-        for (const off of [-0.14, 0, 0.14]) {
-          const sa = ang + off;
+        for (let oi = 0; oi < BEETLE_FIRE_OFFSETS.length; oi++) {
+          const sa = ang + BEETLE_FIRE_OFFSETS[oi];
           ctx.projectiles.push({
             uid: nextEntityUid(),
             owner: "enemy",
@@ -8506,7 +9574,7 @@ export class CombatSystem {
             life: 0,
             maxLife: 1.1,
             preset: "proj-fireball",
-            hitSet: new Set(),
+            hitSet: this._acquireNumSet(),
           });
         }
         // Bubbling lava streak hazard ahead of the salamander
@@ -8588,7 +9656,7 @@ export class CombatSystem {
           life: 0,
           maxLife: 1.45,
           preset: "proj-fireball",
-          hitSet: new Set(),
+          hitSet: this._acquireNumSet(),
         });
       } else {
         // Vụ Nổ Tự Hủy: superheated resin detonation + radial sparks!
@@ -8633,7 +9701,7 @@ export class CombatSystem {
             life: 0,
             maxLife: 0.95,
             preset: "proj-amber",
-            hitSet: new Set(),
+            hitSet: this._acquireNumSet(),
           });
         }
       }
@@ -8747,7 +9815,7 @@ export class CombatSystem {
             life: 0,
             maxLife: 1.3,
             preset: "proj-amber",
-            hitSet: new Set(),
+            hitSet: this._acquireNumSet(),
           });
         }
       }
@@ -8778,7 +9846,7 @@ export class CombatSystem {
             life: 0,
             maxLife: 1.4,
             preset: (k & 1) === 0 ? "proj-void" : "proj-laser",
-            hitSet: new Set(),
+            hitSet: this._acquireNumSet(),
           });
         }
       } else {
@@ -8856,8 +9924,8 @@ export class CombatSystem {
         });
         vfx.spawnPooled("muzzle-void", { x: e.x + offX, y: e.y + offY, angle: ang, scale: 0.75 });
         this._enemyConeHitPlayer(ctx, e, ang, 40, 1.25, 1.05);
-        for (const off of [-0.15, 0.15]) {
-          const sa = ang + off;
+        for (let oi = 0; oi < WRAITH_BLADE_OFFSETS.length; oi++) {
+          const sa = ang + WRAITH_BLADE_OFFSETS[oi];
           ctx.projectiles.push({
             uid: nextEntityUid(),
             owner: "enemy",
@@ -8873,7 +9941,7 @@ export class CombatSystem {
             life: 0,
             maxLife: 1.35,
             preset: "proj-void",
-            hitSet: new Set(),
+            hitSet: this._acquireNumSet(),
           });
         }
       }
@@ -8964,7 +10032,7 @@ export class CombatSystem {
             life: 0,
             maxLife: 1.55,
             preset: "proj-void",
-            hitSet: new Set(),
+            hitSet: this._acquireNumSet(),
           });
         }
       } else if (m === 1) {
@@ -8975,8 +10043,13 @@ export class CombatSystem {
         if (e.maxBleachShield > 0 && e.bleachShield < e.maxBleachShield * 0.4) {
           e.bleachShield = Math.min(e.maxBleachShield, e.bleachShield + Math.round(e.maxBleachShield * 0.25));
         }
-        for (const ally of ctx.spawner.enemies) {
-          if (ally === e || ally.hp <= 0 || Math.hypot(ally.x - e.x, ally.y - e.y) > 76) continue;
+        const enemies = ctx.spawner.enemies;
+        for (let ai2 = 0; ai2 < enemies.length; ai2++) {
+          const ally = enemies[ai2];
+          if (ally === e || ally.hp <= 0) continue;
+          const adx = ally.x - e.x;
+          const ady = ally.y - e.y;
+          if (Math.abs(adx) > 76 || Math.abs(ady) > 76 || adx * adx + ady * ady > 5776) continue;
           ally.guardTime = Math.max(ally.guardTime, 2.1);
           ally.enrageBuffTime = Math.max(ally.enrageBuffTime, 3.0);
           vfx.spawnLive("impacts/shield-block", {
@@ -9032,7 +10105,8 @@ export class CombatSystem {
           options: { length: 148, palette: PAL.neon },
           priority: 5,
         });
-        for (const frac of [0.4, 0.78]) {
+        for (let fi = 0; fi < BEAM_FRACS_GATEKEEPER.length; fi++) {
+          const frac = BEAM_FRACS_GATEKEEPER[fi];
           vfx.spawnPooled("zap-hit", {
             x: e.x + offX + Math.cos(ang) * 140 * frac,
             y: e.y + offY + Math.sin(ang) * 140 * frac,
@@ -9064,7 +10138,7 @@ export class CombatSystem {
         life: 0,
         maxLife: 1.8,
         preset,
-        hitSet: new Set(),
+        hitSet: this._acquireNumSet(),
       });
     } else if (distToPlayer <= 42) {
       e.aiTimer = 1.8;
@@ -9203,7 +10277,11 @@ export class CombatSystem {
       b.phase3BleachTimer = (b.phase3BleachTimer ?? 4.2) - dt;
       if (b.phase3BleachTimer <= 0) {
         b.phase3BleachTimer = 4.6;
-        const activeBleachZones = ctx.hazards.filter((hz) => hz.kind === "bleach_zone").length;
+        let activeBleachZones = 0;
+        const hazards = ctx.hazards;
+        for (let hi = 0; hi < hazards.length; hi++) {
+          if (hazards[hi].kind === "bleach_zone") activeBleachZones++;
+        }
         if (activeBleachZones < 5) {
           const ang = toPlayerAng + (Math.random() - 0.5) * 0.9;
           const dist = 24 + Math.random() * 44;
@@ -9319,7 +10397,7 @@ export class CombatSystem {
             life: 0,
             maxLife: 2.0,
             preset: i === mid ? "proj-emerald" : "proj-poison",
-            hitSet: new Set(),
+            hitSet: this._acquireNumSet(),
           });
         }
         if (enraged && !b.bossComboPending) {
@@ -9344,7 +10422,8 @@ export class CombatSystem {
           options: { length: 160 },
           priority: 5,
         });
-        for (const frac of [0.42, 0.78]) {
+        for (let fi = 0; fi < BEAM_FRACS_ROOT.length; fi++) {
+          const frac = BEAM_FRACS_ROOT[fi];
           vfx.spawnPooled("zap-hit", {
             x: b.x + offX + Math.cos(beamAng) * 145 * frac,
             y: b.y + offY + Math.sin(beamAng) * 145 * frac,
@@ -9369,7 +10448,7 @@ export class CombatSystem {
             life: 0,
             maxLife: 1.8,
             preset: i === 0 ? "proj-laser" : "proj-icelance",
-            hitSet: new Set(),
+            hitSet: this._acquireNumSet(),
           });
         }
         if (enraged && !b.bossComboPending) {
@@ -9402,8 +10481,8 @@ export class CombatSystem {
           });
           vfx.spawnPooled("explode-fire", { x: b.x + offX, y: b.y + offY, scale: 0.9 });
           this._enemyConeHitPlayer(ctx, b, toPlayerAng, 56, 1.35, 1.2);
-          for (const off of [-0.2, 0, 0.2]) {
-            const a = toPlayerAng + off + disruptJitter;
+          for (let oi = 0; oi < BOSS_AMBER_OFFSETS.length; oi++) {
+            const a = toPlayerAng + BOSS_AMBER_OFFSETS[oi] + disruptJitter;
             ctx.projectiles.push({
               uid: nextEntityUid(),
               owner: "enemy",
@@ -9419,7 +10498,7 @@ export class CombatSystem {
               life: 0,
               maxLife: 1.7,
               preset: "proj-fireball",
-              hitSet: new Set(),
+              hitSet: this._acquireNumSet(),
             });
           }
           if (enraged && !b.bossComboPending) {
@@ -9447,7 +10526,7 @@ export class CombatSystem {
               life: 0,
               maxLife: 2.0,
               preset: (i & 1) === 0 ? "proj-amber" : "proj-fireball",
-              hitSet: new Set(),
+              hitSet: this._acquireNumSet(),
             });
           }
         }
@@ -9492,7 +10571,7 @@ export class CombatSystem {
               life: 0,
               maxLife: 2.0,
               preset: (i & 1) === 0 ? "proj-void" : "proj-laser",
-              hitSet: new Set(),
+              hitSet: this._acquireNumSet(),
             });
           }
           if (enraged && !b.bossComboPending) {
@@ -9516,7 +10595,8 @@ export class CombatSystem {
             options: { length: 175, palette: PAL.neon },
             priority: 6,
           });
-          for (const frac of [0.35, 0.72]) {
+          for (let fi = 0; fi < BEAM_FRACS_ERASER.length; fi++) {
+            const frac = BEAM_FRACS_ERASER[fi];
             vfx.spawnPooled("zap-hit", {
               x: b.x + offX + Math.cos(beamAng) * 165 * frac,
               y: b.y + offY + Math.sin(beamAng) * 165 * frac,
@@ -9649,7 +10729,7 @@ export class CombatSystem {
               life: 0,
               maxLife: 1.8,
               preset: k % 2 === 0 ? "proj-amber" : "proj-icelance",
-              hitSet: new Set(),
+              hitSet: this._acquireNumSet(),
             });
           }
         }
@@ -9782,11 +10862,15 @@ export class CombatSystem {
     maxRange: number
   ): EnemyEntity | null {
     let best: EnemyEntity | null = null;
-    let bestD = maxRange;
-    for (const e of enemies) {
-      const d = Math.hypot(e.x - x, e.y - y);
-      if (d < bestD) {
-        bestD = d;
+    let bestDistSq = maxRange * maxRange;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      const dx = e.x - x;
+      const dy = e.y - y;
+      if (Math.abs(dx) > maxRange || Math.abs(dy) > maxRange) continue;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
         best = e;
       }
     }

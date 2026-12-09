@@ -1,6 +1,6 @@
 import { sfx } from "../audio/chiptuneSynth";
 import { bgm } from "../audio/bgmSequencer";
-import { getClassDef } from "../data/classes";
+import { computeEffectiveResourceCost, getClassDef } from "../data/classes";
 import { getWeaponSkillForItem } from "../data/weaponSkills";
 import type { PixTelOpenWorldGame } from "../game";
 import { renderPixelIcon } from "./pixelUiKit";
@@ -65,10 +65,12 @@ export class MobileTouchUI {
   private prevDashDeg: string | null = null;
   private prevDashSubText: string | null = null;
   private prevDashOnCdClass: boolean | null = null;
+  private prevDashLowResClass: boolean | null = null;
   private prevSkillDeg: string | null = null;
   private prevSkillSubText: string | null = null;
   private prevSkillRecastClass: boolean | null = null;
   private prevSkillOnCdClass: boolean | null = null;
+  private prevSkillLowResClass: boolean | null = null;
   private prevUltDeg: string | null = null;
   private prevUltSubText: string | null = null;
   private prevUltReadyClass: boolean | null = null;
@@ -735,7 +737,11 @@ export class MobileTouchUI {
       }
     }
 
+    const res = cdef.resource;
+    const stVal = p.stamina ?? res.max;
+    const dashCost = computeEffectiveResourceCost(res.costs.dash, p.staminaCostPct);
     const dashOnCd = p.dashCd > 0;
+    const dashLowRes = !dashOnCd && dashCost > 0 && stVal < dashCost;
     if (this.prevDashCd && !dashOnCd) {
       this._triggerTouchFlash(this.dashBtn);
     }
@@ -747,7 +753,7 @@ export class MobileTouchUI {
       this.prevDashDeg = dashDegStr;
       this.dashBtn.style.setProperty("--cd-deg", dashDegStr);
     }
-    const dashSubText = dashOnCd ? `${p.dashCd.toFixed(1)}s` : "";
+    const dashSubText = dashOnCd ? `${p.dashCd.toFixed(1)}s` : dashLowRes ? `${dashCost}` : "";
     if (this.prevDashSubText !== dashSubText) {
       this.prevDashSubText = dashSubText;
       this.dashSubEl.textContent = dashSubText;
@@ -756,9 +762,17 @@ export class MobileTouchUI {
       this.prevDashOnCdClass = dashOnCd;
       this.dashBtn.classList.toggle("on-cd", dashOnCd);
     }
+    if (this.prevDashLowResClass !== dashLowRes) {
+      this.prevDashLowResClass = dashLowRes;
+      this.dashBtn.classList.toggle("is-low-res", dashLowRes);
+    }
 
     const recastActive = Boolean(p.skillRecastKind && (p.skillRecastTimer ?? 0) > 0);
     const skillOnCd = !recastActive && p.skillCd > 0;
+    const eCost = computeEffectiveResourceCost(weaponSkill?.staminaCost ?? res.costs.skillE, p.staminaCostPct);
+    const e2Cost = computeEffectiveResourceCost(res.costs.skillE2, p.staminaCostPct);
+    const activeECost = recastActive ? e2Cost : eCost;
+    const skillLowRes = !skillOnCd && activeECost > 0 && stVal < activeECost;
     if (this.prevSkillCd && !skillOnCd) {
       this._triggerTouchFlash(this.skillBtn);
     }
@@ -776,7 +790,9 @@ export class MobileTouchUI {
       ? `E2 ${(p.skillRecastTimer ?? 0).toFixed(1)}s`
       : skillOnCd
         ? `${p.skillCd.toFixed(1)}s`
-        : "";
+        : skillLowRes
+          ? `${activeECost}`
+          : "";
     if (this.prevSkillSubText !== skillSubText) {
       this.prevSkillSubText = skillSubText;
       this.skillSubEl.textContent = skillSubText;
@@ -788,6 +804,10 @@ export class MobileTouchUI {
     if (this.prevSkillOnCdClass !== skillOnCd) {
       this.prevSkillOnCdClass = skillOnCd;
       this.skillBtn.classList.toggle("on-cd", skillOnCd);
+    }
+    if (this.prevSkillLowResClass !== skillLowRes) {
+      this.prevSkillLowResClass = skillLowRes;
+      this.skillBtn.classList.toggle("is-low-res", skillLowRes);
     }
 
     const ultPct = Math.floor(p.overdrive);

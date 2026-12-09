@@ -8,7 +8,13 @@ import type {
   WsServerToClientMsg,
 } from "./protocol";
 import { WS_PROTOCOL_VERSION } from "./protocol";
-import type { WebSocketFactory, WebSocketLike } from "./coopClient";
+import {
+  compactPlayerSnapshot,
+  isIdleDirtyCheckEligible,
+  matchesCompactIdlePlayer,
+  type WebSocketFactory,
+  type WebSocketLike,
+} from "./coopClient";
 import {
   EXPLICIT_API_BASE,
   EXPLICIT_WS_BASE,
@@ -20,6 +26,18 @@ import {
   requireApiBase,
 } from "../config/api";
 import { EXPANSION_MAPS } from "../data/maps";
+
+const GATEWAY_IDLE_HEARTBEAT_MS = 3_000;
+const CLOUD_REMOTE_PLAYER_TTL_MS = 60_000;
+const MAX_CLOUD_REMOTE_PLAYERS = 200;
+
+function detachSocketHandlers(socket: WebSocketLike | null | undefined): void {
+  if (!socket) return;
+  socket.onopen = null;
+  socket.onmessage = null;
+  socket.onerror = null;
+  socket.onclose = null;
+}
 
 export function getGatewayWorldInstanceKey(mapId?: string | null): string {
   const clean = (mapId ?? "").trim();
@@ -163,7 +181,7 @@ export class GameGatewayClient {
   private cloudLastWhisperFrom = "";
   private cloudBlockedUserIds = new Set<string>();
   private cloudSeenMessageIds = new Set<string>();
-  private cloudRemotePlayers = new Map<string, { snap: PlayerNetSnapshot; mapId: string }>();
+  private cloudRemotePlayers = new Map<string, { snap: PlayerNetSnapshot; mapId: string; lastSeenAt: number }>();
   private connectEpoch = 0;
   private preferCloudMode = false;
   private cloudChannelSubscribed = false;
@@ -176,6 +194,9 @@ export class GameGatewayClient {
   private cloudVisibilityChangeHandler: (() => void) | null = null;
   private cloudLastReplyBroadcastAt = 0;
   private cloudLastPresenceBroadcastAt = 0;
+  private lastPresencePlayer: PlayerNetSnapshot | null = null;
+  private lastPresenceMapId = "";
+  private lastPresenceSentAt = 0;
   private cloudLastConfig: {
     serverId: string;
     mapId: string;
@@ -331,23 +352,69 @@ export class GameGatewayClient {
     });
   }
 
+  private resetPresenceCache() {
+    this.lastPresencePlayer = null;
+    this.lastPresenceMapId = "";
+    this.lastPresenceSentAt = 0;
+  }
+
+  private sweepStaleCloudRemotePlayers(now = Date.now()) {
+    for (const [userId, entry] of this.cloudRemotePlayers.entries()) {
+      if (now - entry.lastSeenAt > CLOUD_REMOTE_PLAYER_TTL_MS) {
+        this.cloudRemotePlayers.delete(userId);
+        if (this.cloudMode && this.status === "connected") {
+          this.callbacks.onPresence({
+            action: "remove",
+            mapId: this.mapId,
+            instanceId: this.instanceId,
+            playerId: userId,
+          });
+        }
+      }
+    }
+    while (this.cloudRemotePlayers.size > MAX_CLOUD_REMOTE_PLAYERS) {
+      const oldestKey = this.cloudRemotePlayers.keys().next().value;
+      if (!oldestKey) break;
+      this.cloudRemotePlayers.delete(oldestKey);
+    }
+  }
+
   sendPresence(player: PlayerNetSnapshot, mapId = this.mapId, force = false) {
-    this.cloudLastLocalSnapshot = player;
-    if (mapId !== this.mapId) {
+    const now = Date.now();
+    const mapChanged = mapId !== this.mapId;
+    if (
+      !force &&
+      !mapChanged &&
+      this.status === "connected" &&
+      this.lastPresencePlayer &&
+      mapId === this.lastPresenceMapId &&
+      now - this.lastPresenceSentAt < GATEWAY_IDLE_HEARTBEAT_MS &&
+      isIdleDirtyCheckEligible(player) &&
+      matchesCompactIdlePlayer(player, this.lastPresencePlayer)
+    ) {
+      return;
+    }
+
+    const compactPlayer = compactPlayerSnapshot(player);
+    this.cloudLastLocalSnapshot = compactPlayer;
+    if (mapChanged) {
       this.selectMap(mapId);
+      if (this.cloudMode) return;
     }
     if (this.cloudMode) {
       if (this.status !== "connected" || !this.cloudChannel || !this.cloudChannelSubscribed) return;
-      const now = Date.now();
       if (!force && now - this.cloudLastPresenceBroadcastAt < 120) return;
       this.cloudLastPresenceBroadcastAt = now;
-      const uid = this.cloudUserId || player.id;
+      const uid = this.cloudUserId || compactPlayer.id;
       const normalizedPlayer: PlayerNetSnapshot = {
-        ...player,
+        ...compactPlayer,
         id: uid,
         ...(uid ? { accountId: uid } : {}),
         mapId: this.mapId as PlayerNetSnapshot["mapId"],
       };
+      this.lastPresencePlayer = compactPlayer;
+      this.lastPresenceMapId = this.mapId;
+      this.lastPresenceSentAt = now;
       void this.cloudChannel.send({
         type: "broadcast",
         event: "presence",
@@ -355,13 +422,20 @@ export class GameGatewayClient {
       });
       return;
     }
-    this.send({ op: "gateway_presence", player, mapId });
+    if (this.send({ op: "gateway_presence", player: compactPlayer, mapId })) {
+      this.lastPresencePlayer = compactPlayer;
+      this.lastPresenceMapId = mapId;
+      this.lastPresenceSentAt = now;
+    }
   }
 
   selectMap(mapId: string) {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(mapId)) return;
     const changed = this.mapId !== mapId;
     this.mapId = mapId;
+    if (changed) {
+      this.resetPresenceCache();
+    }
     if (this.cloudLastConfig) this.cloudLastConfig.mapId = mapId;
     if (this.cloudMode) {
       if (changed && this.status === "connected") {
@@ -429,6 +503,7 @@ export class GameGatewayClient {
     this.preferCloudMode = false;
     this.cloudCoopRoomCode = null;
     this.cloudLastLocalSnapshot = null;
+    this.resetPresenceCache();
     this.retryCount = 0;
     this.retryAfterMs = 0;
     this.lastGatewayError = "";
@@ -450,7 +525,14 @@ export class GameGatewayClient {
     }
     const socket = this.socket;
     this.socket = null;
-    if (socket) socket.close();
+    if (socket) {
+      detachSocketHandlers(socket);
+      try {
+        socket.close();
+      } catch {
+        // ignore socket close error
+      }
+    }
     this.setStatus("offline", "Đã rời máy chủ.");
     this.pendingReject?.(new Error("Đã hủy kết nối máy chủ."));
     this.pendingResolve = null;
@@ -495,6 +577,12 @@ export class GameGatewayClient {
     this.cloudChannel = null;
     if (ch && this.cloudSupabase) {
       void this.cloudSupabase.removeChannel(ch).catch(() => {});
+    } else if (ch) {
+      try {
+        void ch.unsubscribe?.();
+      } catch {
+        // ignore unsubscribe errors
+      }
     }
   }
 
@@ -711,7 +799,14 @@ export class GameGatewayClient {
     if (!this.desired || this.cloudMode) return;
     const sock = this.socket;
     this.socket = null;
-    if (sock) sock.close();
+    if (sock) {
+      detachSocketHandlers(sock);
+      try {
+        sock.close();
+      } catch {
+        // ignore close errors
+      }
+    }
     try {
       await this.connectCloud();
       this.pendingResolve?.();
@@ -933,13 +1028,17 @@ export class GameGatewayClient {
         const p = payload as { userId?: string; mapId?: string; player?: PlayerNetSnapshot } | null;
         if (!p?.userId || !p.player || p.userId === this.cloudUserId) return;
         const mapId = p.mapId || "town";
+        const now = Date.now();
         const normalizedPlayer: PlayerNetSnapshot = {
           ...p.player,
           id: p.userId,
           accountId: p.userId,
           mapId: (p.player.mapId ?? mapId) as PlayerNetSnapshot["mapId"],
         };
-        this.cloudRemotePlayers.set(p.userId, { snap: normalizedPlayer, mapId });
+        this.cloudRemotePlayers.set(p.userId, { snap: normalizedPlayer, mapId, lastSeenAt: now });
+        if (this.cloudRemotePlayers.size > MAX_CLOUD_REMOTE_PLAYERS) {
+          this.sweepStaleCloudRemotePlayers(now);
+        }
         if (areSameGatewayWorld(mapId, this.mapId)) {
           this.callbacks.onPresence({
             action: "upsert",
@@ -983,6 +1082,7 @@ export class GameGatewayClient {
         if (status === "SUBSCRIBED") {
           this.cloudChannelSubscribed = true;
           this.cloudRealtimeRetryCount = 0;
+          this.resetPresenceCache();
           this.scheduleCloudPoll(epoch);
           void ch.track({ userId: this.cloudUserId, username: this.cloudUsername, mapId: this.mapId });
           void ch.send({
@@ -1044,6 +1144,7 @@ export class GameGatewayClient {
         !this.cloudDirectRealtimeOnly &&
         epoch === this.connectEpoch
       ) {
+        this.sweepStaleCloudRemotePlayers();
         void this.postCloudPresenceHeartbeat();
       }
     }, 15_000);
@@ -1171,6 +1272,7 @@ export class GameGatewayClient {
 
   private openSocket() {
     if (!this.desired) return;
+    const epoch = this.connectEpoch;
     let socket: WebSocketLike;
     try {
       socket = this.wsFactory(this.wsUrl ?? getWsBase());
@@ -1182,11 +1284,14 @@ export class GameGatewayClient {
       this.scheduleReconnect();
       return;
     }
+    if (this.socket && this.socket !== socket) {
+      detachSocketHandlers(this.socket);
+    }
     this.socket = socket;
     this.lastGatewayError = "";
     this.lastGatewayErrorAt = 0;
     socket.onopen = () => {
-      if (this.socket !== socket || !this.desired) return;
+      if (this.socket !== socket || epoch !== this.connectEpoch || !this.desired) return;
       const join: WsClientToServerMsg = {
         op: "gateway_join",
         protocolVersion: WS_PROTOCOL_VERSION,
@@ -1198,7 +1303,7 @@ export class GameGatewayClient {
       socket.send(JSON.stringify(join));
     };
     socket.onmessage = (event) => {
-      if (this.socket && this.socket !== socket) return;
+      if (this.socket !== socket || epoch !== this.connectEpoch) return;
       let message: WsServerToClientMsg;
       try {
         message = JSON.parse(String(event.data)) as WsServerToClientMsg;
@@ -1220,6 +1325,7 @@ export class GameGatewayClient {
         this.retryAfterMs = 0;
         this.lastGatewayError = "";
         this.lastGatewayErrorAt = 0;
+        this.resetPresenceCache();
         this.setStatus("connected", `Đã kết nối ${message.server.name}.`);
         this.callbacks.onReady(message.server, message.mapId, message.instanceId, message.players, message.messages);
         this.pendingResolve?.();
@@ -1228,6 +1334,7 @@ export class GameGatewayClient {
       } else if (message.op === "gateway_map") {
         this.mapId = message.mapId;
         this.instanceId = message.instanceId;
+        this.resetPresenceCache();
         if (this.server) {
           this.callbacks.onReady(this.server, message.mapId, message.instanceId, message.players, message.messages);
         }
@@ -1271,8 +1378,7 @@ export class GameGatewayClient {
       }
     };
     socket.onerror = () => {
-      if (this.socket && this.socket !== socket) return;
-      if (!this.desired) return;
+      if (this.socket !== socket || epoch !== this.connectEpoch || !this.desired) return;
       if (!this.hadWsReady && !this.hasCustomWsFactory && !EXPLICIT_API_BASE && !EXPLICIT_WS_BASE && SUPABASE_FUNCTIONS_API_BASE) {
         void this.fallbackToCloudConnect();
         return;
@@ -1285,8 +1391,10 @@ export class GameGatewayClient {
       );
     };
     socket.onclose = (event) => {
-      if (this.socket && this.socket !== socket) return;
-      if (this.socket === socket) this.socket = null;
+      detachSocketHandlers(socket);
+      if (this.socket !== socket || epoch !== this.connectEpoch) return;
+      this.socket = null;
+      this.resetPresenceCache();
       if (!this.desired) return;
 
       const closeEv = event as { code?: unknown; reason?: unknown } | undefined;
@@ -1334,6 +1442,7 @@ export class GameGatewayClient {
 
   private scheduleReconnect() {
     if (!this.desired || this.retryTimer !== null) return;
+    const epoch = this.connectEpoch;
     if (!this.hasConnectedOnce && this.retryCount >= 12) {
       this.failConnection(
         `Không thể kết nối máy chủ (${this.wsUrl ?? getWsBase()}) sau nhiều lần thử.`
@@ -1354,6 +1463,7 @@ export class GameGatewayClient {
     );
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
+      if (!this.desired || epoch !== this.connectEpoch) return;
       this.openSocket();
     }, delay);
   }
@@ -1365,17 +1475,25 @@ export class GameGatewayClient {
     this.server = null;
     this.retryCount = 0;
     this.retryAfterMs = 0;
+    this.resetPresenceCache();
     if (this.retryTimer !== null) {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
     }
     const socket = this.socket;
     this.socket = null;
+    if (socket) {
+      detachSocketHandlers(socket);
+    }
     this.setStatus("error", message);
     this.pendingReject?.(new Error(message));
     this.pendingResolve = null;
     this.pendingReject = null;
-    socket?.close();
+    try {
+      socket?.close();
+    } catch {
+      // ignore close errors
+    }
   }
 
   private setStatus(status: GatewayConnectionStatus, detail: string) {

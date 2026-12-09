@@ -1,4 +1,4 @@
-import { getClassDef } from "../data/classes";
+import { computeEffectiveResourceCost, getClassDef } from "../data/classes";
 import { ENEMIES } from "../data/enemies";
 import { GACHA_BANNERS } from "../data/gacha";
 import { CONSUMABLE_GROUP_LABELS, ITEMS, getTierBadge } from "../data/items";
@@ -168,6 +168,7 @@ export class HudUI {
   private lastSkillESig = "";
   private lastSkillQSig = "";
   private lastDashSig = "";
+  private lastResBarSig = "";
   private lastHotbarSlotSigs = ["", "", "", ""];
   private lastChatGearBadgeSig: string | null = null;
   private lastInteractPromptSig: string | null = null;
@@ -201,6 +202,29 @@ export class HudUI {
   private chatGearBadge: HTMLElement | null = null;
   private goldGuideOpen = false;
   private goldGuideEl: HTMLElement | null = null;
+  private stTagEl: HTMLElement | null = null;
+  private stBarWrapEl: HTMLElement | null = null;
+  private lastResourceClassRendered: ClassId | "" = "";
+
+  // Offscreen static minimap terrain + restoration + static landmark cache
+  private minimapStaticCanvas: HTMLCanvasElement | null = null;
+  private minimapStaticCtx: CanvasRenderingContext2D | null = null;
+  private minimapStaticKey = "";
+  private cachedMinimapNpcMapId = "";
+  private cachedMinimapNpcs: ReadonlyArray<ReturnType<typeof getNpcsForMap>[number]> = [];
+
+  // Skill tooltip geometry cache (eliminates per-frame getBoundingClientRect & offsetWidth/Height)
+  private cachedTipSlotEl: HTMLElement | null = null;
+  private cachedTipSlotRect: { left: number; top: number; width: number } | null = null;
+  private cachedTipSize: { w: number; h: number } | null = null;
+  private lastTipViewport = "";
+  private lastTipLeft = "";
+  private lastTipTop = "";
+
+  // Reusable scratch arrays for zero-GC 60fps HUD diffing
+  private readonly statusBitsScratch: string[] = [];
+  private readonly buffEntriesScratch: { icon: PixelIconName; countTxt: string; color: string; title: string }[] = [];
+
   onToggleTouch?: () => void;
 
   constructor(game: PixTelOpenWorldGame) {
@@ -364,7 +388,15 @@ export class HudUI {
         this._setMobileMenuOpen(false);
       }
     });
-    window.addEventListener("resize", () => this._syncResponsiveCollapseDefaults(), { passive: true });
+    window.addEventListener(
+      "resize",
+      () => {
+        this.cachedTipSlotRect = null;
+        this.cachedTipSize = null;
+        this._syncResponsiveCollapseDefaults();
+      },
+      { passive: true }
+    );
 
     document.getElementById("hud-plate-profile-btn")?.addEventListener("click", () => {
       sfx.playUiClick();
@@ -481,6 +513,9 @@ export class HudUI {
         this.hoveredTipKind = kind;
         this.hoveredSlotEl = slotEl;
         this.lastTipSig = "";
+        this.cachedTipSlotEl = null;
+        this.cachedTipSlotRect = null;
+        this.cachedTipSize = null;
         this._renderSkillTooltip();
       });
       slotEl.addEventListener("mouseleave", () => {
@@ -518,7 +553,9 @@ export class HudUI {
       tag.setAttribute("aria-label", m.label);
       tag.title = m.label;
       tag.classList.add("hud-bar-ico", m.cls);
+      if (idx === 1) this.stTagEl = tag;
     });
+    this.stBarWrapEl = document.getElementById("hud-st-fill")?.parentElement ?? null;
 
     // 2. Inject Delayed Damage Trail elements inside Hero & Boss HP bars
     const hpBarWrap = document.getElementById("hud-hp-fill")?.parentElement;
@@ -861,6 +898,11 @@ export class HudUI {
     this.hoveredTipKind = null;
     this.hoveredSlotEl = null;
     this.lastTipSig = "";
+    this.cachedTipSlotEl = null;
+    this.cachedTipSlotRect = null;
+    this.cachedTipSize = null;
+    this.lastTipLeft = "";
+    this.lastTipTop = "";
     this.skillTooltipEl?.classList.add("hidden");
   }
 
@@ -1123,20 +1165,57 @@ export class HudUI {
       this.hpTrailEl?.parentElement?.classList.toggle("is-low-hp", isLowHp);
     }
 
-    const maxSt = Math.max(1, Math.round(p.maxStamina ?? 100));
+    const res = cdef.resource;
+    const maxSt = Math.max(1, Math.round(p.maxStamina ?? res.max));
     const stVal = Math.max(0, Math.round(p.stamina ?? maxSt));
     const stPct = Math.max(0, Math.min(100, (stVal / maxSt) * 100));
+    const stFillEl = this._el("hud-st-fill");
+    if (this.lastResourceClassRendered !== p.classId) {
+      this.lastResourceClassRendered = p.classId;
+      if (stFillEl) {
+        stFillEl.style.background = res.barGradient;
+        stFillEl.style.boxShadow = res.barShadow;
+      }
+      if (this.stTagEl) {
+        this.stTagEl.setAttribute("aria-label", `${res.name} (${res.shortTag})`);
+        this.stTagEl.title = `${res.name} (${res.shortTag}) · Hồi ${res.regenPerSec}/s (trễ ${res.regenDelay}s) · ${res.passiveRefundDesc}`;
+        this.stTagEl.dataset.resTag = res.shortTag;
+        this.stTagEl.style.setProperty("--res-color", res.color);
+      }
+      if (this.stBarWrapEl) {
+        this.stBarWrapEl.dataset.resourceName = res.name;
+        this.stBarWrapEl.dataset.resourceTag = res.shortTag;
+        this.stBarWrapEl.style.setProperty("--res-color", res.color);
+      }
+    }
     const stWidth = `${stPct}%`;
     if (this.lastStWidth !== stWidth) {
       this.lastStWidth = stWidth;
-      const stFillEl = this._el("hud-st-fill");
       if (stFillEl) stFillEl.style.width = stWidth;
     }
-    const stText = `${stVal}`;
+    const stText = `${res.shortTag} ${stVal}/${maxSt}`;
     if (this.lastStText !== stText) {
       this.lastStText = stText;
       const stTextEl = this._el("hud-st-text");
       if (stTextEl) stTextEl.textContent = stText;
+    }
+    if (this.stBarWrapEl) {
+      const lowResThresh = Math.min(
+        computeEffectiveResourceCost(res.costs.dash, p.staminaCostPct),
+        computeEffectiveResourceCost(res.costs.skillE, p.staminaCostPct)
+      );
+      const isLowRes = stVal < lowResThresh;
+      const tinkerBoost = p.classId === "pixel_tinker" && Boolean(p.tinkerTurretHaste);
+      const resBarSig = `${p.classId}|${stVal}/${maxSt}|${isLowRes ? 1 : 0}|${tinkerBoost ? 1 : 0}`;
+      if (this.lastResBarSig !== resBarSig) {
+        this.lastResBarSig = resBarSig;
+        this.stBarWrapEl.classList.toggle("is-low-res", isLowRes);
+        this.stBarWrapEl.classList.toggle("is-boosted-regen", tinkerBoost);
+        this.stBarWrapEl.title =
+          `${res.name} (${res.shortTag}): ${stVal}/${maxSt} · Hồi ${
+            tinkerBoost ? `${Math.round(res.regenPerSec * 1.4)}/s (+40% gần Trụ)` : `${res.regenPerSec}/s`
+          } · ${res.passiveRefundDesc}`;
+      }
     }
 
     const xpPct = Math.max(0, Math.min(100, (p.xp / Math.max(1, p.xpNext)) * 100));
@@ -1228,7 +1307,8 @@ export class HudUI {
     }
 
     const wpn = this.game.inv.getValidEquippedWeapon(p.classId);
-    const extraBits: string[] = [];
+    const extraBits = this.statusBitsScratch;
+    extraBits.length = 0;
     if (!wpn) {
       extraBits.push(`<span class="hud-unarmed-pill">✊ TAY KHÔNG</span>`);
     }
@@ -1366,7 +1446,8 @@ export class HudUI {
     // Active buffs/class status squares above the main hotbar (#hud-buff-strip)
     const buffStripEl = this._el("hud-buff-strip");
     if (buffStripEl) {
-      const buffEntries: { icon: PixelIconName; countTxt: string; color: string; title: string }[] = [];
+      const buffEntries = this.buffEntriesScratch;
+      buffEntries.length = 0;
       if (p.atkBuffTime > 0) {
         buffEntries.push({
           icon: "sword",
@@ -1441,12 +1522,15 @@ export class HudUI {
           title: `Phai Sắc (${Math.ceil(p.bleachDebuffTime)}s)`,
         });
       }
-      const buffSig = buffEntries
-        .slice(0, 4)
-        .map((b) => `${b.icon}:${b.countTxt}:${b.color}`)
-        .join("|");
+      let buffSig = "";
+      const maxBuffs = Math.min(4, buffEntries.length);
+      for (let i = 0; i < maxBuffs; i++) {
+        const b = buffEntries[i]!;
+        buffSig += `${i > 0 ? "|" : ""}${b.icon}:${b.countTxt}:${b.color}`;
+      }
       if (this.lastBuffSig !== buffSig) {
         this.lastBuffSig = buffSig;
+        this.cachedTipSlotRect = null;
         const slots = buffStripEl.querySelectorAll<HTMLElement>(".hud-buff-sq");
         slots.forEach((sq, idx) => {
           const b = buffEntries[idx];
@@ -1707,10 +1791,16 @@ export class HudUI {
 
     const tracker = this._el("hud-quest-list")!;
     const tracked = this.game.quests.getTrackedQuests();
-    const questSig = `${touchMode ? 1 : 0}|${tracked
-      .slice(0, 3)
-      .map(({ def, progress }) => `${def.id}:${progress.state}:${def.objectives.map((o) => progress.counts[o.id] ?? 0).join(",")}`)
-      .join("|")}`;
+    let questSig = `${touchMode ? 1 : 0}`;
+    const maxTracked = Math.min(3, tracked.length);
+    for (let i = 0; i < maxTracked; i++) {
+      const { def, progress } = tracked[i]!;
+      questSig += `|${def.id}:${progress.state}:`;
+      for (let j = 0; j < def.objectives.length; j++) {
+        if (j > 0) questSig += ",";
+        questSig += progress.counts[def.objectives[j]!.id] ?? 0;
+      }
+    }
     if (this.lastQuestSig !== questSig) {
       this.lastQuestSig = questSig;
       if (tracked.length === 0) {
@@ -1718,24 +1808,26 @@ export class HudUI {
           ? `<div class="qt-empty">Chạm tiêu đề để mở Biên Niên Sử.</div>`
           : `<div class="qt-empty">Nhấn <b style="color:#ffd875">[J]</b> để xem Biên Niên Sử.</div>`;
       } else {
-        tracker.innerHTML = tracked
-          .slice(0, 3)
-          .map(({ def, progress }, idx) => {
-            const ready = progress.state === "completable";
-            const objs = def.objectives
-              .map((o) => {
-                const cur = progress.counts[o.id] ?? 0;
-                return `<div class="qt-obj ${cur >= o.required ? "done" : ""}">${escapeHtml(o.label)} ${cur}/${o.required}</div>`;
-              })
-              .join("");
-            return `
-              <div class="qt-item ${ready ? "ready" : ""}">
-                <div class="qt-title"><span class="qt-num" aria-hidden="true">${idx + 1}. </span><span class="qt-title-txt">${escapeHtml(def.title)}</span></div>
-                ${ready ? `<div class="qt-ready-note">★ Sẵn sàng trả nhiệm vụ cho NPC!</div>` : objs}
-              </div>
-            `;
-          })
-          .join("");
+        let trackerHtml = "";
+        for (let idx = 0; idx < maxTracked; idx++) {
+          const { def, progress } = tracked[idx]!;
+          const ready = progress.state === "completable";
+          let objs = "";
+          if (!ready) {
+            for (let j = 0; j < def.objectives.length; j++) {
+              const o = def.objectives[j]!;
+              const cur = progress.counts[o.id] ?? 0;
+              objs += `<div class="qt-obj ${cur >= o.required ? "done" : ""}">${escapeHtml(o.label)} ${cur}/${o.required}</div>`;
+            }
+          }
+          trackerHtml += `
+            <div class="qt-item ${ready ? "ready" : ""}">
+              <div class="qt-title"><span class="qt-num" aria-hidden="true">${idx + 1}. </span><span class="qt-title-txt">${escapeHtml(def.title)}</span></div>
+              ${ready ? `<div class="qt-ready-note">★ Sẵn sàng trả nhiệm vụ cho NPC!</div>` : objs}
+            </div>
+          `;
+        }
+        tracker.innerHTML = trackerHtml;
       }
     }
 
@@ -1759,7 +1851,10 @@ export class HudUI {
     }
 
     this._paintCodixelCanvas("gacha-slot-icon", "ui_gacha_chest");
-    const totalGachaKeys = GACHA_BANNERS.reduce((sum, b) => sum + this.game.inv.countItem(b.keyItemId), 0);
+    let totalGachaKeys = 0;
+    for (let i = 0; i < GACHA_BANNERS.length; i++) {
+      totalGachaKeys += this.game.inv.countItem(GACHA_BANNERS[i]!.keyItemId);
+    }
     if (this.lastGachaKeysRendered !== totalGachaKeys) {
       this.lastGachaKeysRendered = totalGachaKeys;
       const gachaCntEl = this._el("gacha-slot-count");
@@ -1833,8 +1928,6 @@ export class HudUI {
       }
     }
 
-    const costFactor = Math.max(0.55, 1 + (p.staminaCostPct || 0) / 100);
-
     // [E] Weapon Skill Slot (cost, sweeping CD veil, golden finish flash)
     const slotE = this._el("slot-skill-e");
     const eLock = this._el("skill-e-lock");
@@ -1847,7 +1940,7 @@ export class HudUI {
         this.lastSkillESig = "locked";
         if (slotE) {
           slotE.classList.add("locked");
-          slotE.classList.remove("on-cd", "recast-ready");
+          slotE.classList.remove("on-cd", "recast-ready", "is-low-res");
           slotE.style.removeProperty("--ws-accent");
         }
         eLock?.classList.remove("hidden");
@@ -1879,17 +1972,22 @@ export class HudUI {
         : onCd
           ? `${p.skillCd.toFixed(1)}s`
           : "";
-      const eStamCost = weaponSkill.staminaCost
-        ? Math.max(1, Math.round(weaponSkill.staminaCost * costFactor))
-        : 0;
-      const eCostTxt = recastActive ? "E2" : `${eStamCost}`;
+      const eStamCost = computeEffectiveResourceCost(weaponSkill.staminaCost ?? res.costs.skillE, p.staminaCostPct);
+      const e2StamCost = computeEffectiveResourceCost(res.costs.skillE2, p.staminaCostPct);
+      const activeCost = recastActive ? e2StamCost : eStamCost;
+      const eInsuff = activeCost > 0 && stVal < activeCost;
+      const eLowRes = !onCd && eInsuff;
+      const eCostTxt = recastActive
+        ? e2StamCost > 0
+          ? `${e2StamCost}`
+          : "E2"
+        : `${eStamCost}`;
       const eCostHidden = !recastActive && eStamCost <= 0;
-      const eInsuff = !recastActive && eStamCost > 0 && stVal < eStamCost;
       const effMaxCd = Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + p.skillCdPct));
       const ratio = onCd ? Math.min(1, p.skillCd / effMaxCd) : 0;
       const eVeilHeight = `${(ratio * 100).toFixed(1)}%`;
       const eVeilDeg = `${(ratio * 360).toFixed(1)}deg`;
-      const eSig = `unlocked|${weaponSkill.accent}|${recastActive ? 1 : 0}|${onCd ? 1 : 0}|${eCdTxt}|${eCostTxt}|${eCostHidden ? 1 : 0}|${eInsuff ? 1 : 0}|${eVeilHeight}|${eVeilDeg}`;
+      const eSig = `unlocked|${weaponSkill.accent}|${res.color}|${recastActive ? 1 : 0}|${onCd ? 1 : 0}|${eCdTxt}|${eCostTxt}|${eCostHidden ? 1 : 0}|${eInsuff ? 1 : 0}|${eLowRes ? 1 : 0}|${eVeilHeight}|${eVeilDeg}`;
       if (this.lastSkillESig !== eSig) {
         this.lastSkillESig = eSig;
         if (slotE) {
@@ -1897,6 +1995,7 @@ export class HudUI {
           slotE.style.setProperty("--ws-accent", weaponSkill.accent);
           slotE.classList.toggle("recast-ready", recastActive);
           slotE.classList.toggle("on-cd", onCd);
+          slotE.classList.toggle("is-low-res", eLowRes);
         }
         eLock?.classList.add("hidden");
         if (eCdEl) {
@@ -1914,6 +2013,7 @@ export class HudUI {
           eCostEl.textContent = eCostTxt;
           eCostEl.classList.toggle("hidden", eCostHidden);
           eCostEl.classList.toggle("is-insufficient", eInsuff);
+          eCostEl.style.setProperty("--res-color", res.color);
         }
         if (eVeil) {
           eVeil.style.height = eVeilHeight;
@@ -1951,18 +2051,21 @@ export class HudUI {
       }
     }
 
-    // [Space] Chroma Dash in Top Mini Row (cooldown-only, sweeping veil, finish flash)
+    // [Space] Chroma Dash in Top Mini Row (class resource cost + sweeping veil, finish flash)
     const dashSlot = this._el("slot-dash");
     const dashOnCd = p.dashCd > 0;
     if (this.prevDashOnCd && !dashOnCd) {
       this._triggerSlotFlash(dashSlot);
     }
     this.prevDashOnCd = dashOnCd;
+    const dashCost = computeEffectiveResourceCost(res.costs.dash, p.staminaCostPct);
+    const dashInsufficient = dashCost > 0 && stVal < dashCost;
+    const dashLowRes = !dashOnCd && dashInsufficient;
     const dashCdTxt = dashOnCd ? `${p.dashCd.toFixed(1)}s` : "";
     const dashRatio = dashOnCd ? Math.min(1, p.dashCd / Math.max(0.4, cdef.baseStats.dashCooldown)) : 0;
     const dashVeilHeight = `${(dashRatio * 100).toFixed(1)}%`;
     const dashVeilDeg = `${(dashRatio * 360).toFixed(1)}deg`;
-    const dashSig = `${dashOnCd ? 1 : 0}|${dashCdTxt}|${dashVeilHeight}|${dashVeilDeg}`;
+    const dashSig = `${dashOnCd ? 1 : 0}|${dashCdTxt}|${dashCost}|${dashInsufficient ? 1 : 0}|${dashLowRes ? 1 : 0}|${res.color}|${dashVeilHeight}|${dashVeilDeg}`;
     if (this.lastDashSig !== dashSig) {
       this.lastDashSig = dashSig;
       const dashCdEl = this._el("skill-dash-cd");
@@ -1973,10 +2076,12 @@ export class HudUI {
         dashCdEl.classList.toggle("hidden", !dashOnCd);
       }
       dashSlot?.classList.toggle("on-cd", dashOnCd);
+      dashSlot?.classList.toggle("is-low-res", dashLowRes);
       if (dashCostEl) {
-        dashCostEl.textContent = "";
-        dashCostEl.classList.add("hidden");
-        dashCostEl.classList.remove("is-insufficient");
+        dashCostEl.textContent = dashCost > 0 ? `${dashCost}` : "";
+        dashCostEl.classList.toggle("hidden", dashCost <= 0);
+        dashCostEl.classList.toggle("is-insufficient", dashInsufficient);
+        dashCostEl.style.setProperty("--res-color", res.color);
       }
       if (dashVeil) {
         dashVeil.style.height = dashVeilHeight;
@@ -2107,7 +2212,9 @@ export class HudUI {
       modalClosed &&
       this.game.activeShisaEntity &&
       !this.game.activeShisaEntity.claimed &&
-      Math.hypot(p.x - this.game.activeShisaEntity.x, p.y - this.game.activeShisaEntity.y) <= 44
+      (p.x - this.game.activeShisaEntity.x) * (p.x - this.game.activeShisaEntity.x) +
+        (p.y - this.game.activeShisaEntity.y) * (p.y - this.game.activeShisaEntity.y) <=
+        44 * 44
     ) {
       promptText = touchMode
         ? "🍗 HẠ KHÔ GÀ SHISA (+Thưởng Kho Báu!)"
@@ -2121,7 +2228,7 @@ export class HudUI {
             .find(
               (pr) =>
                 !(pr.senderId === this.game.coop.localId && now - pr.createdAt < 1_400) &&
-                Math.hypot(p.x - pr.x, p.y - pr.y) <= 44
+                (p.x - pr.x) * (p.x - pr.x) + (p.y - pr.y) * (p.y - pr.y) <= 44 * 44
             )
         : undefined;
       if (nearParcel) {
@@ -2138,7 +2245,7 @@ export class HudUI {
           actSt.mapId === this.game.currentMapId &&
           ((actSt.kind === "capture_flag" && actSt.flagCarrierId === this.game.coop.localId) ||
             ((actSt.kind === "logic_circuit" || actSt.kind === "pattern_puzzle") &&
-              actSt.nodes.some((n) => Math.hypot(p.x - n.x, p.y - n.y) <= 52)));
+              actSt.nodes.some((n) => (p.x - n.x) * (p.x - n.x) + (p.y - n.y) * (p.y - n.y) <= 52 * 52)));
         if (nearActNode && actSt) {
           promptText =
             actSt.kind === "capture_flag"
@@ -2187,18 +2294,20 @@ export class HudUI {
           this.lastPartyVisible = true;
           this.partyBoxEl.classList.remove("hidden");
         }
-        const remotes = Array.from(this.game.remotePlayers.values());
+        const remoteCount = this.game.remotePlayers.size;
         const voiceSig = `${vc.joined ? 1 : 0}:${vc.muted ? 1 : 0}:${vc.speaking ? 1 : 0}:${vc.deafened ? 1 : 0}`;
         const actSig = act ? `${act.activityId}:${act.status}` : "";
-        const structSig = `${touchMode ? 1 : 0}|${coop.isConnected ? coop.roomCode : "SOLO"}|${coop.isHost ? 1 : 0}|${voiceSig}|${actSig}|${remotes.length}|${remotes
-          .map((r) => {
+        let structSig = `${touchMode ? 1 : 0}|${coop.isConnected ? coop.roomCode : "SOLO"}|${coop.isHost ? 1 : 0}|${voiceSig}|${actSig}|${remoteCount}|`;
+        if (remoteCount > 0) {
+          for (const r of this.game.remotePlayers.values()) {
             const isDowned = r.snap.downed === true || r.snap.hp <= 0;
             const pv = vc.getPeerStatus(r.snap.id);
-            return `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${r.snap.avatarId ?? "auto"}:${r.snap.tagname ?? ""}:${isDowned ? 1 : 0}:${pv.joined ? 1 : 0}:${pv.speaking ? 1 : 0}:${pv.muted ? 1 : 0}`;
-          })
-          .join(",")}`;
+            structSig += `${r.snap.id}:${r.snap.name}:${r.snap.classId}:${r.snap.avatarId ?? "auto"}:${r.snap.tagname ?? ""}:${isDowned ? 1 : 0}:${pv.joined ? 1 : 0}:${pv.speaking ? 1 : 0}:${pv.muted ? 1 : 0},`;
+          }
+        }
         if (structSig !== this.lastPartySig) {
           this.lastPartySig = structSig;
+          const remotes = remoteCount > 0 ? Array.from(this.game.remotePlayers.values()) : [];
           const voiceIcon = !vc.joined
             ? "🎙+"
             : vc.speaking
@@ -2301,11 +2410,12 @@ export class HudUI {
               if (metaEl.textContent !== nextMeta) metaEl.textContent = nextMeta;
             }
           }
-          if (remotes.length > 0) {
+          if (remoteCount > 0) {
             const rowEls = this.partyBoxEl.querySelectorAll<HTMLElement>(".hud-party-row");
-            remotes.forEach((rp, idx) => {
-              const rowEl = rowEls[idx];
-              if (!rowEl) return;
+            let idx = 0;
+            for (const rp of this.game.remotePlayers.values()) {
+              const rowEl = rowEls[idx++];
+              if (!rowEl) continue;
               const lvEl = rowEl.querySelector<HTMLElement>(".hud-party-lv");
               if (lvEl) {
                 const nextLv = `LV.${rp.snap.level}`;
@@ -2326,7 +2436,7 @@ export class HudUI {
                 const nextDir = direction ? `ĐỒNG ĐỘI ${direction}` : "";
                 if (dirEl.textContent !== nextDir) dirEl.textContent = nextDir;
               }
-            });
+            }
           }
         }
       } else {
@@ -2524,6 +2634,118 @@ export class HudUI {
     }
   }
 
+  private _ensureMinimapStaticLayer(
+    activeMapId: string,
+    mapCols: number,
+    mapRows: number,
+    expMap: (typeof EXPANSION_MAPS)[ExpansionMapId] | null
+  ): boolean {
+    const staticScale = 2;
+    const staticW = mapCols * staticScale;
+    const staticH = mapRows * staticScale;
+
+    if (!this.minimapStaticCanvas && typeof document !== "undefined" && typeof document.createElement === "function") {
+      try {
+        const cv = document.createElement("canvas");
+        const octx = cv?.getContext?.("2d") ?? null;
+        if (cv && octx) {
+          this.minimapStaticCanvas = cv;
+          this.minimapStaticCtx = octx;
+        }
+      } catch {
+        this.minimapStaticCanvas = null;
+        this.minimapStaticCtx = null;
+      }
+    }
+
+    const sCanvas = this.minimapStaticCanvas;
+    const sCtx = this.minimapStaticCtx;
+    if (!sCanvas || !sCtx) return false;
+
+    const restoredCount = this.game.colorSys?.restoredCount ?? 0;
+    const wpCount = this.game.colorSys?.unlockedWaypoints?.size ?? 0;
+    const loreCount = this.game.discoveredLore?.size ?? 0;
+    const trialCount = this.game.completedTrials?.size ?? 0;
+    const postgame = this.game.getPostgameUnlocked?.() ? 1 : 0;
+    const dojoFlag = this.game.inTutorialDojo ? 1 : 0;
+    let expWpMask = 0;
+    if (expMap) {
+      for (let i = 0; i < expMap.waypoints.length; i++) {
+        if (this.game.isMapWaypointUnlocked(expMap.id, expMap.waypoints[i]!.id)) {
+          expWpMask |= 1 << i;
+        }
+      }
+    }
+
+    const restorationVersion = `${restoredCount}:${wpCount}:${expWpMask}:${loreCount}:${trialCount}:${postgame}:${dojoFlag}`;
+    const nextKey = `${activeMapId}|${mapCols}x${mapRows}|${restorationVersion}`;
+    const dirtyOverview = Boolean(this.game.colorSys?.dirtyMapPixels);
+    const sizeChanged = sCanvas.width !== staticW || sCanvas.height !== staticH;
+
+    if (!sizeChanged && !dirtyOverview && this.minimapStaticKey === nextKey) {
+      return true;
+    }
+
+    this.minimapStaticKey = nextKey;
+    if (sizeChanged) {
+      sCanvas.width = staticW;
+      sCanvas.height = staticH;
+    }
+    this.game.tileRenderer?.syncOverviewMap?.(this.game.world, this.game.colorSys);
+
+    sCtx.imageSmoothingEnabled = false;
+    sCtx.fillStyle = "#0e0c18";
+    sCtx.fillRect(0, 0, staticW, staticH);
+    const ov = this.game.tileRenderer?.overviewCanvas;
+    if (ov) {
+      sCtx.drawImage(ov, 0, 0, mapCols, mapRows, 0, 0, staticW, staticH);
+    }
+
+    const plotStatic = (tx: number, ty: number, color: string, size = 3) => {
+      const x = Math.round(tx * staticScale);
+      const y = Math.round(ty * staticScale);
+      const sz = Math.max(2, Math.round(size));
+      sCtx.fillStyle = "#0e0c18";
+      sCtx.fillRect(x - 1, y - 1, sz + 2, sz + 2);
+      sCtx.fillStyle = color;
+      sCtx.fillRect(x, y, sz, sz);
+    };
+
+    if (expMap) {
+      for (let i = 0; i < expMap.waypoints.length; i++) {
+        const wp = expMap.waypoints[i]!;
+        const on = (expWpMask & (1 << i)) !== 0;
+        plotStatic(wp.tx, wp.ty, on ? "#38f2ff" : "#e2e8f0", 4);
+      }
+      for (const portal of expMap.portals) {
+        plotStatic(portal.x / TILE_SIZE, portal.y / TILE_SIZE, "#c266ff", 4);
+      }
+      for (const mine of expMap.mines) {
+        plotStatic(mine.tx, mine.ty, "#5ef2ff", 2);
+      }
+    } else {
+      for (const wp of WAYPOINTS) {
+        const on = this.game.colorSys.unlockedWaypoints.has(wp.id);
+        plotStatic(wp.tx, wp.ty, on ? "#38f2ff" : "#e2e8f0", 4);
+      }
+      for (const lore of LORE_TABLETS) {
+        if (!this.game.discoveredLore.has(lore.id)) {
+          plotStatic(lore.tx, lore.ty, "#c266ff", 3);
+        }
+      }
+      for (const trial of TRIAL_SHRINES) {
+        if (trial.id === "trial_eraser_echo" && !postgame) continue;
+        const complete = this.game.completedTrials.has(trial.id);
+        plotStatic(trial.tx, trial.ty, complete ? "#44ee88" : "#ffcc55", 3);
+      }
+      for (const camp of WORLD_CAMPS) {
+        const isBoss = camp.id.includes("boss");
+        plotStatic(camp.tx, camp.ty, isBoss ? "#ff3355" : "#ff9944", isBoss ? 5 : 2);
+      }
+    }
+    return true;
+  }
+
   private _drawMinimap() {
     if (!this.game.running || this.game.activeModal !== null) return;
     const ctx = this.miniCtx;
@@ -2534,10 +2756,7 @@ export class HudUI {
     ctx.save();
     ctx.beginPath();
     ctx.arc(w / 2, h / 2, w / 2, 0, Math.PI * 2);
-    ctx.clip();
-
-    ctx.fillStyle = "#0e0c18";
-    ctx.fillRect(0, 0, w, h);
+    if (typeof ctx.clip === "function") ctx.clip();
 
     const p = this.game.player;
     const mapCols = this.game.world.cols ?? WORLD_COLS;
@@ -2549,7 +2768,24 @@ export class HudUI {
     const sy0 = Math.max(0, Math.min(mapRows - span, Math.round(pty - span / 2)));
     const scale = w / span;
 
-    ctx.drawImage(this.game.tileRenderer.overviewCanvas, sx0, sy0, span, span, 0, 0, w, h);
+    const activeExpId =
+      this.game.world.mapId ??
+      (Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, this.game.currentMapId)
+        ? (this.game.currentMapId as ExpansionMapId)
+        : null);
+    const expMap = activeExpId ? EXPANSION_MAPS[activeExpId] : null;
+    const activeMapId = String(this.game.currentMapId ?? this.game.world?.mapId ?? "town");
+
+    const hasStaticCache = this._ensureMinimapStaticLayer(activeMapId, mapCols, mapRows, expMap);
+    if (hasStaticCache && this.minimapStaticCanvas) {
+      ctx.drawImage(this.minimapStaticCanvas, sx0 * 2, sy0 * 2, span * 2, span * 2, 0, 0, w, h);
+    } else {
+      ctx.fillStyle = "#0e0c18";
+      ctx.fillRect(0, 0, w, h);
+      if (this.game.tileRenderer?.overviewCanvas) {
+        ctx.drawImage(this.game.tileRenderer.overviewCanvas, sx0, sy0, span, span, 0, 0, w, h);
+      }
+    }
 
     const plot = (tx: number, ty: number, color: string, size = 3) => {
       const x = Math.round((tx - sx0) * scale);
@@ -2561,20 +2797,55 @@ export class HudUI {
       ctx.fillRect(x, y, size, size);
     };
 
+    if (!hasStaticCache) {
+      if (expMap) {
+        for (const wp of expMap.waypoints) {
+          const on = this.game.isMapWaypointUnlocked(expMap.id, wp.id);
+          plot(wp.tx, wp.ty, on ? "#38f2ff" : "#e2e8f0", 4);
+        }
+        for (const portal of expMap.portals) {
+          plot(portal.x / TILE_SIZE, portal.y / TILE_SIZE, "#c266ff", 4);
+        }
+        for (const mine of expMap.mines) {
+          plot(mine.tx, mine.ty, "#5ef2ff", 2);
+        }
+      } else {
+        for (const wp of WAYPOINTS) {
+          const on = this.game.colorSys.unlockedWaypoints.has(wp.id);
+          plot(wp.tx, wp.ty, on ? "#38f2ff" : "#e2e8f0", 4);
+        }
+        for (const lore of LORE_TABLETS) {
+          if (!this.game.discoveredLore.has(lore.id)) {
+            plot(lore.tx, lore.ty, "#c266ff", 3);
+          }
+        }
+        for (const trial of TRIAL_SHRINES) {
+          if (trial.id === "trial_eraser_echo" && !this.game.getPostgameUnlocked()) continue;
+          const complete = this.game.completedTrials.has(trial.id);
+          plot(trial.tx, trial.ty, complete ? "#44ee88" : "#ffcc55", 3);
+        }
+        for (const camp of WORLD_CAMPS) {
+          const isBoss = camp.id.includes("boss");
+          plot(camp.tx, camp.ty, isBoss ? "#ff3355" : "#ff9944", isBoss ? 5 : 2);
+        }
+      }
+    }
+
+    // Dynamic Waypoint Radar Pings (zero extra save/restore; restore globalAlpha directly)
     const reducedMotion = prefersReducedMotion();
     const radarClock = this.game.time > 0 ? this.game.time : (typeof performance !== "undefined" ? performance.now() / 1000 : 0);
+    let pingDrawn = false;
     const drawPillarPing = (tx: number, ty: number, unlocked: boolean, idx: number) => {
       const cx = Math.round((tx - sx0) * scale) + 1.5;
       const cy = Math.round((ty - sy0) * scale) + 1.5;
       if (cx < -16 || cy < -16 || cx > w + 16 || cy > h + 16) return;
+      pingDrawn = true;
       if (reducedMotion) {
-        ctx.save();
         ctx.strokeStyle = unlocked ? "rgba(94, 242, 255, 0.72)" : "rgba(255, 224, 102, 0.78)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(cx, cy, 6, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.restore();
         return;
       }
       const phase = (radarClock * 0.65 + idx * 0.21) % 1;
@@ -2583,7 +2854,6 @@ export class HudUI {
       const col = unlocked
         ? PILLAR_PULSE_COLORS[(Math.floor(radarClock * 2.5) + idx) % PILLAR_PULSE_COLORS.length]
         : "#5ef2ff";
-      ctx.save();
       ctx.globalAlpha = alpha1;
       ctx.strokeStyle = col;
       ctx.lineWidth = 1.5;
@@ -2599,28 +2869,26 @@ export class HudUI {
         ctx.arc(cx, cy, 3 + phase2 * 8, 0, Math.PI * 2);
         ctx.stroke();
       }
-      ctx.restore();
     };
 
-    const activeExpId =
-      this.game.world.mapId ??
-      (Object.prototype.hasOwnProperty.call(EXPANSION_MAPS, this.game.currentMapId)
-        ? (this.game.currentMapId as ExpansionMapId)
-        : null);
-    const expMap = activeExpId ? EXPANSION_MAPS[activeExpId] : null;
-
     if (expMap) {
-      expMap.waypoints.forEach((wp, idx) => {
-        const on = this.game.isMapWaypointUnlocked(expMap.id, wp.id);
-        drawPillarPing(wp.tx, wp.ty, on, idx);
-        plot(wp.tx, wp.ty, on ? "#38f2ff" : "#e2e8f0", 4);
-      });
-      for (const portal of expMap.portals) {
-        plot(portal.x / TILE_SIZE, portal.y / TILE_SIZE, "#c266ff", 4);
+      for (let i = 0; i < expMap.waypoints.length; i++) {
+        const wp = expMap.waypoints[i]!;
+        drawPillarPing(wp.tx, wp.ty, this.game.isMapWaypointUnlocked(expMap.id, wp.id), i);
       }
-      for (const mine of expMap.mines) {
-        plot(mine.tx, mine.ty, "#5ef2ff", 2);
+    } else {
+      for (let i = 0; i < WAYPOINTS.length; i++) {
+        const wp = WAYPOINTS[i]!;
+        drawPillarPing(wp.tx, wp.ty, this.game.colorSys.unlockedWaypoints.has(wp.id), i);
       }
+    }
+    if (pingDrawn) {
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 1;
+    }
+
+    // Dynamic Chests, Enemies & Bosses (single pass over enemies)
+    if (expMap) {
       if (this.game.spawner.chests.length > 0) {
         for (const ch of this.game.spawner.chests) {
           if (ch.state !== "opened") {
@@ -2632,14 +2900,21 @@ export class HudUI {
           plot(ch.tx, ch.ty, "#ffe066", 3);
         }
       }
+      let activeBossX = 0;
+      let activeBossY = 0;
+      let hasActiveBoss = false;
       for (const e of this.game.spawner.enemies) {
-        if (!e.isBoss && e.hp > 0) {
+        if (e.hp <= 0) continue;
+        if (e.isBoss) {
+          activeBossX = e.x;
+          activeBossY = e.y;
+          hasActiveBoss = true;
+        } else {
           plot(e.x / TILE_SIZE, e.y / TILE_SIZE, "#ff9944", 2);
         }
       }
-      const activeBoss = this.game.spawner.enemies.find((e) => e.isBoss && e.hp > 0);
-      if (activeBoss) {
-        plot(activeBoss.x / TILE_SIZE, activeBoss.y / TILE_SIZE, "#ff3355", 5);
+      if (hasActiveBoss) {
+        plot(activeBossX / TILE_SIZE, activeBossY / TILE_SIZE, "#ff3355", 5);
       } else {
         for (const bossId of expMap.bossIds) {
           if (
@@ -2653,29 +2928,6 @@ export class HudUI {
         }
       }
     } else {
-      WAYPOINTS.forEach((wp, idx) => {
-        const on = this.game.colorSys.unlockedWaypoints.has(wp.id);
-        drawPillarPing(wp.tx, wp.ty, on, idx);
-        plot(wp.tx, wp.ty, on ? "#38f2ff" : "#e2e8f0", 4);
-      });
-      for (const lore of LORE_TABLETS) {
-        if (!this.game.discoveredLore.has(lore.id)) {
-          plot(lore.tx, lore.ty, "#c266ff", 3);
-        }
-      }
-      for (const trial of TRIAL_SHRINES) {
-        if (trial.id === "trial_eraser_echo" && !this.game.getPostgameUnlocked()) continue;
-        const complete = this.game.completedTrials.has(trial.id);
-        plot(trial.tx, trial.ty, complete ? "#44ee88" : "#ffcc55", 3);
-      }
-      for (const camp of WORLD_CAMPS) {
-        const isBoss = camp.id.includes("boss");
-        if (isBoss) {
-          plot(camp.tx, camp.ty, "#ff3355", 5);
-        } else {
-          plot(camp.tx, camp.ty, "#ff9944", 2);
-        }
-      }
       for (const e of this.game.spawner.enemies) {
         if (e.hp > 0) {
           plot(e.x / TILE_SIZE, e.y / TILE_SIZE, e.isBoss ? "#ff3355" : "#ff9944", e.isBoss ? 5 : 2);
@@ -2688,8 +2940,12 @@ export class HudUI {
       }
     }
 
-    const activeMapId = String(this.game.currentMapId ?? this.game.world?.mapId ?? "town");
-    for (const npc of getNpcsForMap(activeMapId)) {
+    if (this.cachedMinimapNpcMapId !== activeMapId) {
+      this.cachedMinimapNpcMapId = activeMapId;
+      this.cachedMinimapNpcs = getNpcsForMap(activeMapId);
+    }
+    for (let i = 0; i < this.cachedMinimapNpcs.length; i++) {
+      const npc = this.cachedMinimapNpcs[i]!;
       const m = this.game.quests.getNpcMarker(npc.id);
       plot(npc.tx, npc.ty, m === "?" ? "#44ee88" : m === "!" ? "#ffe066" : "#ffaa44", 3);
     }
@@ -2729,7 +2985,7 @@ export class HudUI {
     const px = Math.round((ptx - sx0) * scale);
     const py = Math.round((pty - sy0) * scale);
     let headingAngle: number;
-    if (Math.hypot(p.vx, p.vy) > 4) {
+    if (p.vx * p.vx + p.vy * p.vy > 16) {
       headingAngle = Math.atan2(p.vy, p.vx);
     } else if (Number.isFinite(p.aimAngle)) {
       headingAngle = p.aimAngle;
@@ -2831,6 +3087,8 @@ export class HudUI {
       footLeft = `Tổng lượt mở: ${this.game.gacha.totalRolls}`;
       footRight = "Nhấn [K] để mở";
     } else if (kind === "lmb") {
+      const res = cdef.resource;
+      const chargeCost = computeEffectiveResourceCost(res.costs.charge, p.staminaCostPct);
       iconKey = eqWeapon ? skillSet.lmb : "skill_unarmed";
       keyTag = "LMB / GIỮ";
       if (!eqWeapon) {
@@ -2854,14 +3112,15 @@ export class HudUI {
             : p.classId === "chroma_ranger" && (p.rangerPassiveAspdStacks ?? 0) > 0
               ? ` (+${(p.rangerPassiveAspdStacks ?? 0) * 15}% ASPD)`
               : p.classId === "pixel_tinker" && p.tinkerTurretHaste
-                ? " (+10% SPD gần trụ)"
+                ? " (+10% SPD · +40% hồi ĐN)"
                 : "";
         extraBlock = `<b>${cdef.skills.charge.name}:</b> ${cdef.skills.charge.desc}<br/><b>Nội tại — ${cdef.passive.name}${passiveLive}:</b> ${cdef.passive.desc}`;
       }
-      footLeft = `Class: ${cdef.vnName}`;
+      footLeft = `Tụ Lực: ${chargeCost} ${res.name} · LMB +${res.overdriveGain.lmb}% Q`;
       const liveInt = p.effectiveAttackInterval ?? cdef.baseStats.atkCooldown;
       footRight = `Tốc đánh: ${liveInt.toFixed(2)}s (${(1 / Math.max(0.1, liveInt)).toFixed(1)}/s)`;
     } else if (kind === "skill") {
+      const res = cdef.resource;
       iconKey = weaponSkill ? weaponSkill.iconKey : skillSet.skill;
       name = weaponSkill ? weaponSkill.name : "Kỹ Năng Vũ Khí";
       keyTag = "E / RMB";
@@ -2873,31 +3132,43 @@ export class HudUI {
         footRight = cdef.vnName;
       } else {
         const effCd = Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + p.skillCdPct));
+        const eCost = computeEffectiveResourceCost(weaponSkill.staminaCost ?? res.costs.skillE, p.staminaCostPct);
+        const e2Cost = computeEffectiveResourceCost(res.costs.skillE2, p.staminaCostPct);
         const elMeta = ELEMENT_META[weaponSkill.element];
         const recastActive = Boolean(p.skillRecastKind && (p.skillRecastTimer ?? 0) > 0);
         if (recastActive) {
           statusCls = "gold";
           const recastLabel =
             p.skillRecastKind === "knight_prism_beam"
-              ? "Tia Lăng Kính (scale DEF)"
-              : "Rút về Bóng Điểm Ảnh";
+              ? `Tia Lăng Kính (${e2Cost} ${res.name})`
+              : `Rút về Bóng Điểm Ảnh (${e2Cost} ${res.name})`;
           statusTxt = `✦ TÁI KÍCH HOẠT [E2] (${(p.skillRecastTimer ?? 0).toFixed(1)}s) · ${recastLabel}`;
         } else if (p.skillCd > 0) {
           statusCls = "cd";
           statusTxt = `⏳ Đang hồi chiêu (${p.skillCd.toFixed(1)}s) · ${eqWpnDef?.name ?? ""}`;
+        } else if (p.stamina < eCost) {
+          statusCls = "warn";
+          statusTxt = `⚠ Thiếu ${res.name} (${Math.floor(p.stamina)}/${eCost})`;
         } else {
           statusCls = "gold";
           statusTxt = `✦ SKILL VŨ KHÍ · ${eqWpnDef?.name ?? cdef.weaponType}`;
         }
         desc = weaponSkill.detailDesc;
         const modCnt = p.exoticMods?.size ?? 0;
-        extraBlock = `<b>Hệ nguyên tố:</b> <span style="color:${elMeta.color}">${elMeta.name}</span> · Đổi vũ khí khác để đổi chiêu [E]!${
-          modCnt > 0 ? ` · <span style="color:#ffe066">★ ${modCnt} Biến Thể Độc Lạ đang kích hoạt</span>` : ""
+        const e2Note =
+          p.classId === "prism_knight"
+            ? ` · E2 tốn ${e2Cost} ${res.shortTag}`
+            : p.classId === "bit_rogue"
+              ? ` · E2 miễn phí (0 ${res.shortTag})`
+              : "";
+        extraBlock = `<b>Hệ nguyên tố:</b> <span style="color:${elMeta.color}">${elMeta.name}</span> · +${res.overdriveGain.skillE}% Nộ [Q]${e2Note}${
+          modCnt > 0 ? ` · <span style="color:#ffe066">★ ${modCnt} Biến Thể Độc Lạ</span>` : ""
         }`;
-        footLeft = `Hồi chiêu: ${effCd.toFixed(1)}s`;
+        footLeft = `Tốn: ${eCost} ${res.name} · CD ${effCd.toFixed(1)}s`;
         footRight = `Vũ khí ${cdef.vnName}`;
       }
     } else if (kind === "ult") {
+      const res = cdef.resource;
       iconKey = skillSet.ult;
       name = cdef.skills.ult.name.replace(/\s*\(Q\)/, "");
       keyTag = "Q · CỐ ĐỊNH";
@@ -2910,27 +3181,34 @@ export class HudUI {
         statusTxt = `⚡ Kỹ Năng Cố Định Class · Nộ ${ultPct}% / 100%`;
       }
       desc = cdef.skills.ult.desc;
-      footLeft = "Tích Nộ qua đòn đánh & Phản Ứng";
+      extraBlock = `<b>Nguồn tích Nộ [Q] (${cdef.vnName}):</b> LMB +${res.overdriveGain.lmb}% · [E] +${res.overdriveGain.skillE}% · <span style="color:${res.color}">${res.overdriveGain.specialDesc}%</span>`;
+      footLeft = `Hồi tài nguyên: ${res.passiveRefundDesc}`;
       footRight = cdef.vnName;
     } else {
+      const res = cdef.resource;
+      const dashCost = computeEffectiveResourceCost(res.costs.dash, p.staminaCostPct);
       iconKey = "skill_dash";
       name = "Chroma Dash & Né Hoàn Hảo";
       keyTag = "SPACE";
       if (p.dashCd > 0) {
         statusCls = "cd";
         statusTxt = `⏳ Đang hồi chiêu (${p.dashCd.toFixed(1)}s)`;
+      } else if (p.stamina < dashCost) {
+        statusCls = "warn";
+        statusTxt = `⚠ Thiếu ${res.name} (${Math.floor(p.stamina)}/${dashCost})`;
       } else {
         statusCls = "ok";
-        statusTxt = "💨 SẴN SÀNG LƯỚT NÉ";
+        statusTxt = `💨 SẴN SÀNG LƯỚT NÉ (${dashCost} ${res.shortTag})`;
       }
       desc =
-        "Lướt nhanh bất tử thoáng qua theo hướng di chuyển (tiêu hao Thể Lực). Lướt đúng khoảnh khắc đòn đánh địch chạm tới sẽ kích hoạt CHROMA DODGE — làm chậm thời gian & cường hóa đòn Phản Kích!";
-      footLeft = `Hồi chiêu: ${cdef.baseStats.dashCooldown}s`;
-      footRight = `Thể Lực: ${Math.floor(p.stamina)}/${p.maxStamina}`;
+        `Lướt nhanh bất tử thoáng qua theo hướng di chuyển (tốn ${dashCost} ${res.name}, chạy nhanh tốn ${res.costs.sprintPerSec}/s). Lướt đúng khoảnh khắc đòn đánh địch chạm tới kích hoạt CHROMA DODGE — làm chậm thời gian, hồi +18 ${res.name} & +12% Nộ [Q]!`;
+      footLeft = `Tốn: ${dashCost} ${res.name} · CD ${cdef.baseStats.dashCooldown}s`;
+      footRight = `${res.name}: ${Math.floor(p.stamina)}/${p.maxStamina} (+${res.regenPerSec}/s)`;
     }
 
     const sig = `${kind}|${p.classId}|${iconKey}|${statusTxt}|${footLeft}|${footRight}`;
-    if (sig !== this.lastTipSig) {
+    const contentChanged = sig !== this.lastTipSig;
+    if (contentChanged) {
       this.lastTipSig = sig;
       tipEl.innerHTML = `
         <div class="hst-head">
@@ -2962,14 +3240,40 @@ export class HudUI {
       }
     }
 
-    tipEl.classList.remove("hidden");
-    const rect = slotEl.getBoundingClientRect();
-    const tw = tipEl.offsetWidth || 286;
-    const th = tipEl.offsetHeight || 130;
-    const left = Math.max(10, Math.min(window.innerWidth - tw - 10, rect.left + rect.width / 2 - tw / 2));
-    const top = Math.max(10, rect.top - th - 10);
-    tipEl.style.left = `${Math.round(left)}px`;
-    tipEl.style.top = `${Math.round(top)}px`;
+    const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+    const vh = typeof window !== "undefined" ? window.innerHeight : 720;
+    const vpKey = `${vw}x${vh}`;
+    const wasHidden = tipEl.classList.contains("hidden");
+    if (wasHidden) {
+      tipEl.classList.remove("hidden");
+    }
+
+    if (this.cachedTipSlotEl !== slotEl || !this.cachedTipSlotRect || this.lastTipViewport !== vpKey) {
+      const rect = slotEl.getBoundingClientRect();
+      this.cachedTipSlotEl = slotEl;
+      this.cachedTipSlotRect = { left: rect.left, top: rect.top, width: rect.width };
+    }
+    if (contentChanged || wasHidden || !this.cachedTipSize || this.lastTipViewport !== vpKey) {
+      this.cachedTipSize = {
+        w: tipEl.offsetWidth || 286,
+        h: tipEl.offsetHeight || 130,
+      };
+    }
+    this.lastTipViewport = vpKey;
+
+    const slotRect = this.cachedTipSlotRect;
+    const tw = this.cachedTipSize.w;
+    const th = this.cachedTipSize.h;
+    const nextLeft = `${Math.round(Math.max(10, Math.min(vw - tw - 10, slotRect.left + slotRect.width / 2 - tw / 2)))}px`;
+    const nextTop = `${Math.round(Math.max(10, slotRect.top - th - 10))}px`;
+    if (this.lastTipLeft !== nextLeft) {
+      this.lastTipLeft = nextLeft;
+      tipEl.style.left = nextLeft;
+    }
+    if (this.lastTipTop !== nextTop) {
+      this.lastTipTop = nextTop;
+      tipEl.style.top = nextTop;
+    }
   }
 
   private _renderGoldGuide() {

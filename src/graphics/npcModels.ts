@@ -546,6 +546,10 @@ export function getPa1DroneFrame(frameIdx = 0): BakedPa1Sprite {
   return baked;
 }
 
+export interface LightDrawCollector {
+  push(img: HTMLCanvasElement, dx: number, dy: number, alpha: number, dw?: number, dh?: number): void;
+}
+
 export interface DrawPa1NpcOptions {
   x: number;
   y: number;
@@ -556,6 +560,7 @@ export interface DrawPa1NpcOptions {
   bleached?: boolean;
   focusMode?: InteractFocusMode;
   accentHex?: string;
+  lightBatch?: LightDrawCollector;
 }
 
 /**
@@ -573,16 +578,21 @@ export function drawPa1Npc(ctx: CanvasRenderingContext2D, kind: NpcKind, opts: D
     bleached = false,
     focusMode = "none",
     accentHex = "#ffe066",
+    lightBatch,
   } = opts;
 
   const frameIdx = Math.floor(time * 2.4) & 3;
   const baked = getPa1NpcFrame(kind, frameIdx, facing, rigScale);
   const dx = Math.round(x - baked.anchorX * drawScale);
   const dy = Math.round(y - baked.anchorY * drawScale);
-  const dw = Math.round(baked.w * drawScale);
-  const dh = Math.round(baked.h * drawScale);
+  const unitScale = drawScale === 1;
+  const dw = unitScale ? baked.w : Math.round(baked.w * drawScale);
+  const dh = unitScale ? baked.h : Math.round(baked.h * drawScale);
 
   drawGroundedShadow(ctx, x, y, Math.round(6.5 * drawScale), Math.round(2 * drawScale), 0.36);
+
+  const prevSmooth = ctx.imageSmoothingEnabled;
+  if (prevSmooth) ctx.imageSmoothingEnabled = false;
 
   if (focusMode !== "none") {
     drawInteractFocusReticle(
@@ -595,30 +605,32 @@ export function drawPa1Npc(ctx: CanvasRenderingContext2D, kind: NpcKind, opts: D
       time,
       focusMode
     );
-    ctx.save();
-    ctx.globalAlpha = focusMode === "active" ? 0.92 : 0.65;
-    ctx.drawImage(baked.hoverCanvas, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
-    ctx.restore();
+    const prevAlpha = ctx.globalAlpha;
+    const rimAlpha = focusMode === "active" ? 0.92 : 0.65;
+    if (prevAlpha !== rimAlpha) ctx.globalAlpha = rimAlpha;
+    if (unitScale) ctx.drawImage(baked.hoverCanvas, dx, dy);
+    else ctx.drawImage(baked.hoverCanvas, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
+    if (ctx.globalAlpha !== prevAlpha) ctx.globalAlpha = prevAlpha;
   }
 
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    bleached ? baked.bleachedCanvas : baked.colorCanvas,
-    0,
-    0,
-    baked.w,
-    baked.h,
-    dx,
-    dy,
-    dw,
-    dh
-  );
+  const colorSrc = bleached ? baked.bleachedCanvas : baked.colorCanvas;
+  if (unitScale) ctx.drawImage(colorSrc, dx, dy);
+  else ctx.drawImage(colorSrc, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
+
   if (!bleached) {
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(baked.lightCanvas, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
+    if (lightBatch) {
+      if (unitScale) lightBatch.push(baked.lightCanvas, dx, dy, 1);
+      else lightBatch.push(baked.lightCanvas, dx, dy, 1, dw, dh);
+    } else {
+      const prevComp = ctx.globalCompositeOperation;
+      if (prevComp !== "lighter") ctx.globalCompositeOperation = "lighter";
+      if (unitScale) ctx.drawImage(baked.lightCanvas, dx, dy);
+      else ctx.drawImage(baked.lightCanvas, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
+      if (ctx.globalCompositeOperation !== prevComp) ctx.globalCompositeOperation = prevComp;
+    }
   }
-  ctx.restore();
+
+  if (ctx.imageSmoothingEnabled !== prevSmooth) ctx.imageSmoothingEnabled = prevSmooth;
 }
 
 /**
@@ -660,7 +672,7 @@ export function drawPa1Turret(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  opts: { time?: number; overclocked?: boolean; hitFlash?: boolean; bleached?: boolean }
+  opts: { time?: number; overclocked?: boolean; hitFlash?: boolean; bleached?: boolean; lightBatch?: LightDrawCollector }
 ) {
   const frameIdx = Math.floor((opts.time ?? 0) * 6) & 3;
   const baked = getPa1TurretFrame(frameIdx, Boolean(opts.overclocked));
@@ -674,10 +686,14 @@ export function drawPa1Turret(
       : baked.colorCanvas;
   ctx.drawImage(src, dx, dy);
   if (!opts.hitFlash && !opts.bleached) {
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(baked.lightCanvas, dx, dy);
-    ctx.restore();
+    if (opts.lightBatch) {
+      opts.lightBatch.push(baked.lightCanvas, dx, dy, 1);
+    } else {
+      const prevComp = ctx.globalCompositeOperation;
+      if (prevComp !== "lighter") ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(baked.lightCanvas, dx, dy);
+      if (ctx.globalCompositeOperation !== prevComp) ctx.globalCompositeOperation = prevComp;
+    }
   }
 }
 
@@ -685,7 +701,7 @@ export function drawPa1Drone(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  opts: { time?: number; bleached?: boolean }
+  opts: { time?: number; bleached?: boolean; lightBatch?: LightDrawCollector }
 ) {
   const frameIdx = Math.floor((opts.time ?? 0) * 10) & 3;
   const baked = getPa1DroneFrame(frameIdx);
@@ -694,10 +710,14 @@ export function drawPa1Drone(
   const src = opts.bleached ? baked.bleachedCanvas : baked.colorCanvas;
   ctx.drawImage(src, dx, dy);
   if (!opts.bleached) {
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(baked.lightCanvas, dx, dy);
-    ctx.restore();
+    if (opts.lightBatch) {
+      opts.lightBatch.push(baked.lightCanvas, dx, dy, 1);
+    } else {
+      const prevComp = ctx.globalCompositeOperation;
+      if (prevComp !== "lighter") ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(baked.lightCanvas, dx, dy);
+      if (ctx.globalCompositeOperation !== prevComp) ctx.globalCompositeOperation = prevComp;
+    }
   }
 }
 

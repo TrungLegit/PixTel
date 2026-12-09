@@ -88,13 +88,21 @@ function prefersReducedMotion(): boolean {
   }
 }
 
+let sharedCrestBufCanvas: HTMLCanvasElement | null = null;
+let sharedCrestBufCtx: CanvasRenderingContext2D | null = null;
+
 function drawClassCardCrest(ctx: CanvasRenderingContext2D, classId: ClassId, size = 60): void {
-  const buf = document.createElement("canvas");
-  buf.width = 24;
-  buf.height = 24;
-  const c = buf.getContext("2d");
-  if (!c) return;
-  c.imageSmoothingEnabled = false;
+  if (!sharedCrestBufCanvas && typeof document !== "undefined") {
+    sharedCrestBufCanvas = document.createElement("canvas");
+    sharedCrestBufCanvas.width = 24;
+    sharedCrestBufCanvas.height = 24;
+    sharedCrestBufCtx = sharedCrestBufCanvas.getContext("2d");
+    if (sharedCrestBufCtx) sharedCrestBufCtx.imageSmoothingEnabled = false;
+  }
+  const buf = sharedCrestBufCanvas;
+  const c = sharedCrestBufCtx;
+  if (!buf || !c) return;
+  c.clearRect(0, 0, 24, 24);
   const px = (x: number, y: number, w: number, h: number, col: string) => {
     c.fillStyle = col;
     c.fillRect(x, y, w, h);
@@ -184,6 +192,24 @@ interface BurstSpark {
   color: string;
 }
 
+const STAGE_PREVIEW_EQUIP_CACHE: Partial<
+  Record<ClassId, Partial<Record<import("../data/types").EquipSlot, import("../data/types").ItemInstance>>>
+> = {};
+
+function getStagePreviewEquipment(
+  classId: ClassId
+): Partial<Record<import("../data/types").EquipSlot, import("../data/types").ItemInstance>> {
+  let cached = STAGE_PREVIEW_EQUIP_CACHE[classId];
+  if (!cached) {
+    const starterId = STARTER_WEAPON_BY_CLASS[classId] ?? "wpn_starter";
+    cached = {
+      weapon: { uid: "preview_wpn", defId: starterId, enhanceLevel: 0, qty: 1 },
+    };
+    STAGE_PREVIEW_EQUIP_CACHE[classId] = cached;
+  }
+  return cached;
+}
+
 class MockupTempleStageRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -206,6 +232,12 @@ class MockupTempleStageRenderer {
   private readonly motes: { x: number; y: number; vy: number; s: number; phase: number }[] = [];
   private readonly skyStars: { x: number; y: number; s: number; phase: number; gold: boolean }[] = [];
   private readonly burstSparks: BurstSpark[] = [];
+  private fallbackBgCanvas: HTMLCanvasElement | null = null;
+  private fallbackBgKey = "";
+  private cachedCanvasAspectCompact = false;
+  private compactCheckDirty = true;
+  private resizeObserver: ResizeObserver | null = null;
+  private resizeListenerBound = false;
 
   private bgImgProbe: HTMLImageElement | null = null;
   private bgReady = false;
@@ -283,6 +315,34 @@ class MockupTempleStageRenderer {
       });
     }
 
+    if (typeof ResizeObserver !== "undefined" && typeof this.canvas.getBoundingClientRect === "function") {
+      try {
+        this.resizeObserver = new ResizeObserver((entries) => {
+          const entry = entries[0];
+          const cr = entry?.contentRect;
+          if (cr && cr.width > 0 && cr.height > 0) {
+            this.cachedCanvasAspectCompact = cr.height > cr.width * 0.72;
+            this.compactCheckDirty = false;
+          } else {
+            this.compactCheckDirty = true;
+          }
+        });
+        this.resizeObserver.observe(this.canvas);
+      } catch {
+        this.resizeObserver = null;
+      }
+    }
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      this.resizeListenerBound = true;
+      window.addEventListener(
+        "resize",
+        () => {
+          this.compactCheckDirty = true;
+        },
+        { passive: true }
+      );
+    }
+
     if (typeof Image !== "undefined") {
       this.bgImgProbe = new Image();
       this.bgImgProbe.onload = () => {
@@ -313,7 +373,7 @@ class MockupTempleStageRenderer {
   triggerSwitchBurst(): void {
     if (prefersReducedMotion()) return;
     this.switchBurstTimer = 0.42;
-    const ped = this.getPedestalCenter();
+    const ped = this.getPedestalCenter(this.isCompactOrMobileStage());
     const colors = ["#ffffff", "#8ff7ff", "#38e8ff", "#ffe066"];
     for (let i = 0; i < this.burstSparks.length; i++) {
       const sp = this.burstSparks[i];
@@ -340,19 +400,47 @@ class MockupTempleStageRenderer {
     this.renderFrame();
   }
 
+  private isHostHidden(): boolean {
+    if ((this.canvas as { isConnected?: boolean }).isConnected === false) return true;
+    if (this.canvas.classList?.contains("hidden")) return true;
+    if (typeof document !== "undefined") {
+      const screen = document.getElementById("screen-class-select");
+      if (screen && screen.classList.contains("hidden")) return true;
+      const shell = document.getElementById("create-char-shell");
+      if (shell && shell.classList.contains("hidden")) return true;
+    }
+    return false;
+  }
+
+  private refreshCompactMeasure(): void {
+    if (!this.compactCheckDirty) return;
+    this.compactCheckDirty = false;
+    const rect = this.canvas.getBoundingClientRect?.();
+    this.cachedCanvasAspectCompact = Boolean(
+      rect && rect.width > 0 && rect.height > 0 && rect.height > rect.width * 0.72
+    );
+  }
+
   start(): void {
     if (this.running) return;
+    this.compactCheckDirty = true;
+    this.refreshCompactMeasure();
     this.running = true;
     this.lastNow = performance.now();
     const loop = (now: number) => {
-      if (!this.running) return;
+      if (!this.running || this.isHostHidden()) {
+        this.stop();
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastNow) / 1000));
       this.lastNow = now;
       if (typeof document === "undefined" || !document.hidden) {
         this.step(dt);
         this.renderFrame();
       }
-      this.rafId = requestAnimationFrame(loop);
+      if (this.running) {
+        this.rafId = requestAnimationFrame(loop);
+      }
     };
     this.renderFrame();
     this.rafId = requestAnimationFrame(loop);
@@ -370,14 +458,13 @@ class MockupTempleStageRenderer {
     if (typeof window !== "undefined" && (window.innerWidth <= 960 || window.innerHeight <= 540)) {
       return true;
     }
-    const rect = this.canvas.getBoundingClientRect?.();
-    return Boolean(rect && rect.width > 0 && rect.height > 0 && rect.height > rect.width * 0.72);
+    return this.cachedCanvasAspectCompact;
   }
 
-  private getPedestalCenter(): { x: number; y: number } {
+  private getPedestalCenter(compact: boolean): { x: number; y: number } {
     // Stage covers left/center arena (left: 0, width: 77.5%) on desktop 16:9,
     // or full compact mobile box on landscape/portrait viewports.
-    if (this.isCompactOrMobileStage()) {
+    if (compact) {
       return { x: Math.round(this.bw * 0.5), y: Math.round(this.bh * 0.79) };
     }
     return { x: Math.round(this.bw * 0.642), y: Math.round(this.bh * 0.805) };
@@ -391,13 +478,15 @@ class MockupTempleStageRenderer {
   private step(dt: number): void {
     if (prefersReducedMotion()) return;
     this.animT += dt;
-    for (const m of this.motes) {
+    for (let i = 0; i < this.motes.length; i++) {
+      const m = this.motes[i];
       m.y += m.vy * dt;
       if (m.y < 6) m.y = 92;
     }
     if (this.switchBurstTimer > 0) {
       this.switchBurstTimer = Math.max(0, this.switchBurstTimer - dt);
-      for (const sp of this.burstSparks) {
+      for (let i = 0; i < this.burstSparks.length; i++) {
+        const sp = this.burstSparks[i];
         if (!sp.active) continue;
         sp.age += dt;
         if (sp.age >= sp.life) {
@@ -438,57 +527,80 @@ class MockupTempleStageRenderer {
         this.onPreviewChange?.("idle");
       }
     }
-    for (let i = this.fxList.length - 1; i >= 0; i--) {
-      this.fxList[i].update(dt);
-      if (this.fxList[i].done()) this.fxList.splice(i, 1);
+    let write = 0;
+    for (let i = 0; i < this.fxList.length; i++) {
+      const fx = this.fxList[i];
+      fx.update(dt);
+      if (!fx.done()) {
+        this.fxList[write++] = fx;
+      }
     }
+    this.fxList.length = write;
   }
 
   private drawFallbackNightSky(c: CanvasRenderingContext2D, pedX: number, pedY: number): void {
-    c.fillStyle = "#080b1d";
-    c.fillRect(0, 0, this.bw, this.bh);
-    c.fillStyle = "#0e1530";
-    c.fillRect(0, Math.round(this.bh * 0.25), this.bw, Math.round(this.bh * 0.35));
-    c.fillStyle = "#162040";
-    c.fillRect(0, Math.round(this.bh * 0.55), this.bw, Math.round(this.bh * 0.45));
+    const key = `${pedX}|${pedY}`;
+    if (this.fallbackBgCanvas && this.fallbackBgKey === key) {
+      c.drawImage(this.fallbackBgCanvas, 0, 0);
+      return;
+    }
+    if (!this.fallbackBgCanvas && typeof document !== "undefined") {
+      this.fallbackBgCanvas = document.createElement("canvas");
+      this.fallbackBgCanvas.width = this.bw;
+      this.fallbackBgCanvas.height = this.bh;
+    }
+    const targetCtx = this.fallbackBgCanvas?.getContext("2d") ?? c;
+    if (this.fallbackBgCanvas && targetCtx !== c) {
+      this.fallbackBgKey = key;
+    }
+
+    targetCtx.fillStyle = "#080b1d";
+    targetCtx.fillRect(0, 0, this.bw, this.bh);
+    targetCtx.fillStyle = "#0e1530";
+    targetCtx.fillRect(0, Math.round(this.bh * 0.25), this.bw, Math.round(this.bh * 0.35));
+    targetCtx.fillStyle = "#162040";
+    targetCtx.fillRect(0, Math.round(this.bh * 0.55), this.bw, Math.round(this.bh * 0.45));
 
     // Distant jagged mountains
-    c.fillStyle = "#11172f";
+    targetCtx.fillStyle = "#11172f";
     for (let x = 0; x < this.bw; x += 4) {
       const mh = Math.round(18 + Math.sin(x * 0.05) * 8 + Math.cos(x * 0.11) * 5);
-      c.fillRect(x, Math.round(this.bh * 0.62) - mh, 4, mh + 18);
+      targetCtx.fillRect(x, Math.round(this.bh * 0.62) - mh, 4, mh + 18);
     }
 
     // Glowing cyan pedestal silhouette
-    c.fillStyle = "#082338";
-    c.fillRect(pedX - 50, pedY - 5, 100, 16);
-    c.fillStyle = "#0e4d6c";
-    c.fillRect(pedX - 42, pedY - 8, 84, 11);
-    c.fillStyle = "#22a8cc";
-    c.fillRect(pedX - 34, pedY - 8, 68, 7);
-    c.fillStyle = "#88faff";
-    c.fillRect(pedX - 24, pedY - 7, 48, 4);
-    c.fillStyle = "rgba(88, 236, 255, 0.14)";
-    c.fillRect(pedX - 34, 8, 68, pedY - 12);
-    c.fillStyle = "rgba(180, 252, 255, 0.10)";
-    c.fillRect(pedX - 20, 4, 40, pedY - 8);
+    targetCtx.fillStyle = "#082338";
+    targetCtx.fillRect(pedX - 50, pedY - 5, 100, 16);
+    targetCtx.fillStyle = "#0e4d6c";
+    targetCtx.fillRect(pedX - 42, pedY - 8, 84, 11);
+    targetCtx.fillStyle = "#22a8cc";
+    targetCtx.fillRect(pedX - 34, pedY - 8, 68, 7);
+    targetCtx.fillStyle = "#88faff";
+    targetCtx.fillRect(pedX - 24, pedY - 7, 48, 4);
+    targetCtx.fillStyle = "rgba(88, 236, 255, 0.14)";
+    targetCtx.fillRect(pedX - 34, 8, 68, pedY - 12);
+    targetCtx.fillStyle = "rgba(180, 252, 255, 0.10)";
+    targetCtx.fillRect(pedX - 20, 4, 40, pedY - 8);
+
+    if (this.fallbackBgCanvas && targetCtx !== c) {
+      c.drawImage(this.fallbackBgCanvas, 0, 0);
+    }
   }
 
   private drawConstellationsAndStars(c: CanvasRenderingContext2D, reduced: boolean): void {
-    // Twinkling stars
-    for (const st of this.skyStars) {
+    // Twinkling stars (single save/restore across all stars)
+    c.save();
+    for (let i = 0; i < this.skyStars.length; i++) {
+      const st = this.skyStars[i];
       const tw = reduced ? 0.65 : 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.animT * 3.1 + st.phase));
       if (tw < 0.28) continue;
-      c.save();
       c.globalAlpha = tw;
       c.fillStyle = st.gold ? "#ffe89e" : "#d6f6ff";
       c.fillRect(st.x, st.y, st.s, st.s);
-      c.restore();
     }
 
     // Left & right constellation lines + twinkling anchor nodes
     const drawChain = (pts: ReadonlyArray<readonly [number, number]>, phaseOffset: number) => {
-      c.save();
       const pulse = reduced ? 0.38 : 0.24 + 0.22 * Math.sin(this.animT * 1.9 + phaseOffset);
       c.strokeStyle = `rgba(140, 224, 255, ${pulse.toFixed(2)})`;
       c.lineWidth = 1;
@@ -500,18 +612,18 @@ class MockupTempleStageRenderer {
         else c.lineTo(px, py);
       }
       c.stroke();
+      c.fillStyle = "#ffffff";
       for (let i = 0; i < pts.length; i++) {
         const px = Math.round(pts[i][0] * this.bw);
         const py = Math.round(pts[i][1] * this.bh);
         const starGlow = reduced ? 0.85 : 0.55 + 0.45 * Math.sin(this.animT * 3.4 + i + phaseOffset);
         c.globalAlpha = starGlow;
-        c.fillStyle = "#ffffff";
         c.fillRect(px - 1, py - 1, 2, 2);
       }
-      c.restore();
     };
     drawChain(CONSTELLATION_LEFT, 0);
     drawChain(CONSTELLATION_RIGHT, 1.7);
+    c.restore();
   }
 
   private drawRotatingPedestalRing(c: CanvasRenderingContext2D, cx: number, cy: number, reduced: boolean): void {
@@ -545,11 +657,12 @@ class MockupTempleStageRenderer {
     const w = this.bw;
     const h = this.bh;
     const reduced = prefersReducedMotion();
-    const ped = this.getPedestalCenter();
+    const compact = this.isCompactOrMobileStage();
+    const ped = this.getPedestalCenter(compact);
     const cx = ped.x;
     const cy = ped.y;
 
-    if (!this.bgReady || this.isCompactOrMobileStage()) {
+    if (!this.bgReady || compact) {
       this.drawFallbackNightSky(c, cx, cy);
     } else {
       c.clearRect(0, 0, w, h);
@@ -562,7 +675,8 @@ class MockupTempleStageRenderer {
     this.drawRotatingPedestalRing(c, cx, cy, reduced);
 
     // 3. Rising cyan pixel sparkles inside pedestal light cylinder
-    for (const m of this.motes) {
+    for (let i = 0; i < this.motes.length; i++) {
+      const m = this.motes[i];
       const tw = reduced ? 0.4 : Math.sin(this.animT * 4 + m.phase);
       if (tw > -0.25) {
         c.fillStyle = tw > 0.5 ? "#ffffff" : "#6cf3ff";
@@ -590,7 +704,8 @@ class MockupTempleStageRenderer {
       c.beginPath();
       c.ellipse(cx, cy, waveRx, waveRy, 0, 0, Math.PI * 2);
       c.stroke();
-      for (const sp of this.burstSparks) {
+      for (let i = 0; i < this.burstSparks.length; i++) {
+        const sp = this.burstSparks[i];
         if (!sp.active) continue;
         c.globalAlpha = Math.max(0, 1 - sp.age / sp.life);
         c.fillStyle = sp.color;
@@ -609,15 +724,12 @@ class MockupTempleStageRenderer {
       : this.previewMode === "Q"
         ? "ult_q"
         : "skill_e";
-    const starterId = STARTER_WEAPON_BY_CLASS[this.classId] ?? "wpn_starter";
 
     try {
       drawPixelfxHero(c, {
         classId: this.classId,
         gender: this.gender,
-        equipment: {
-          weapon: { uid: "preview_wpn", defId: starterId, enhanceLevel: 0, qty: 1 },
-        },
+        equipment: getStagePreviewEquipment(this.classId),
         x: cx,
         y: cy,
         rigScale: 1.5,
@@ -638,7 +750,7 @@ class MockupTempleStageRenderer {
 
     if (this.fxList.length > 0) {
       clearFrame(this.fxFrame);
-      for (const fx of this.fxList) fx.draw(this.fxFrame, "front");
+      for (let i = 0; i < this.fxList.length; i++) this.fxList[i].draw(this.fxFrame, "front");
       this.fxColorU32.set(this.fxFrame.color);
       this.fxColorCtx.putImageData(this.fxColorImg, 0, 0);
       c.drawImage(this.fxColorCanvas, cx - 100, Math.max(0, cy - 86));
@@ -759,13 +871,7 @@ function generateIdempotencyKey(): string {
   return `char_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-interface CardPreview {
-  classId: ClassId;
-  accent: string;
-  spriteCanvas: HTMLCanvasElement;
-  spriteCtx: CanvasRenderingContext2D;
-  fxCanvas: HTMLCanvasElement;
-  fxCtx: CanvasRenderingContext2D;
+interface CardFxScratch {
   colorCanvas: HTMLCanvasElement;
   colorCtx: CanvasRenderingContext2D;
   colorImg: ImageData;
@@ -775,6 +881,16 @@ interface CardPreview {
   lightImg: ImageData;
   lightU32: Uint32Array;
   frame: PixelfxFrame;
+}
+
+interface CardPreview {
+  classId: ClassId;
+  accent: string;
+  spriteCanvas: HTMLCanvasElement;
+  spriteCtx: CanvasRenderingContext2D;
+  spriteBgCanvas: HTMLCanvasElement | null;
+  fxCanvas: HTMLCanvasElement;
+  fxCtx: CanvasRenderingContext2D;
   fxList: PixelfxInstance[];
   cycleT: number;
   firedSteps: Set<number>;
@@ -802,6 +918,9 @@ export class ClassSelectUI {
   private activeMode: ClassSelectMode = "create";
   private pendingRoomCode = "";
   private previews: CardPreview[] = [];
+  private cardsBuilt = false;
+  private cardFxScratch: CardFxScratch | null = null;
+  private cardFxStageBgCanvas: HTMLCanvasElement | null = null;
   private rafId = 0;
   private lastT = 0;
   private animT = 0;
@@ -816,6 +935,8 @@ export class ClassSelectUI {
   private railNextBtn: HTMLButtonElement | null = null;
   private skillPopoverEl: HTMLElement | null = null;
   private activeSkillSlot: SkillSlotKey | null = null;
+  private lastSkillPopW = 0;
+  private lastSkillPopH = 96;
   private footerServerEl: HTMLElement | null = null;
   private footerVersionEl: HTMLElement | null = null;
   private statAnimRaf = 0;
@@ -858,8 +979,10 @@ export class ClassSelectUI {
     this.logoBufferCtx = this.logoBuffer.getContext("2d")!;
     this.logoBufferCtx.imageSmoothingEnabled = false;
 
-    this._buildCards();
-    this._drawLogo();
+    if (!isOnboardingEnabled()) {
+      this._ensureCardsBuilt();
+      this._drawLogo();
+    }
     this._initCreateShell();
 
     const tutBtn = document.getElementById("btn-open-tutorial");
@@ -1110,13 +1233,15 @@ export class ClassSelectUI {
     this.activeSkillSlot = slot;
     this.skillPopoverEl.classList.remove("hidden");
 
+    // Batch all geometry reads before style mutations (avoid forced synchronous reflow)
     const shellRect = this.createShell.getBoundingClientRect();
     const anchorRect = anchorEl.getBoundingClientRect();
+    const measuredPopH = this.skillPopoverEl.offsetHeight || this.lastSkillPopH || 96;
+    if (measuredPopH > 0) this.lastSkillPopH = measuredPopH;
+
     if (shellRect.width > 0 && anchorRect.width > 0) {
       const popW = Math.min(280, Math.max(210, shellRect.width - 20));
-      this.skillPopoverEl.style.width = `${popW}px`;
-      const popRect = this.skillPopoverEl.getBoundingClientRect();
-      const popH = popRect.height || 96;
+      const popH = this.lastSkillPopH;
 
       let left = anchorRect.left - shellRect.left - popW - 8;
       if (left < 10) {
@@ -1127,6 +1252,10 @@ export class ClassSelectUI {
         top = Math.max(10, anchorRect.top - shellRect.top - popH - 8);
       }
       top = Math.max(10, Math.min(shellRect.height - popH - 10, top));
+      if (this.lastSkillPopW !== popW) {
+        this.lastSkillPopW = popW;
+        this.skillPopoverEl.style.width = `${popW}px`;
+      }
       this.skillPopoverEl.style.left = `${Math.round(left)}px`;
       this.skillPopoverEl.style.top = `${Math.round(top)}px`;
     }
@@ -1152,10 +1281,10 @@ export class ClassSelectUI {
         const el = document.getElementById(id);
         if (el) el.style.width = `${Math.max(8, Math.min(100, Math.round((val / max) * 100)))}%`;
       };
-      setBar("create-stat-bar-hp", cur.hp, 130);
-      setBar("create-stat-bar-st", cur.st, 110);
-      setBar("create-stat-bar-atk", cur.atk, 15);
-      setBar("create-stat-bar-spd", cur.spd, 120);
+      setBar("create-stat-bar-hp", cur.hp, 170);
+      setBar("create-stat-bar-st", cur.st, 140);
+      setBar("create-stat-bar-atk", cur.atk, 16);
+      setBar("create-stat-bar-spd", cur.spd, 125);
     };
 
     if (this.statAnimRaf) {
@@ -1173,6 +1302,10 @@ export class ClassSelectUI {
     const startAt = performance.now();
     const duration = 220;
     const step = (now: number) => {
+      if (this.root.classList.contains("hidden") || (this.root as { isConnected?: boolean }).isConnected === false) {
+        this.statAnimRaf = 0;
+        return;
+      }
       const p = Math.min(1, (now - startAt) / duration);
       const ease = 1 - (1 - p) * (1 - p);
       this.statCurrent = {
@@ -1581,10 +1714,20 @@ export class ClassSelectUI {
 
     this._animateStatsTo({
       hp: cls.baseStats.hp,
-      st: 100,
+      st: cls.resource.max,
       atk: cls.baseStats.atk,
       spd: cls.baseStats.spd,
     });
+    const elStVal = document.getElementById("create-stat-st");
+    if (elStVal) {
+      elStVal.style.color = cls.resource.color;
+      const stLbl = elStVal.previousElementSibling;
+      if (stLbl) stLbl.textContent = cls.resource.name;
+    }
+    const elStBar = document.getElementById("create-stat-bar-st");
+    if (elStBar) {
+      elStBar.style.background = cls.resource.barGradient;
+    }
 
     const elName = document.getElementById("create-cls-name");
     const elVn = document.getElementById("create-cls-vn");
@@ -1819,7 +1962,92 @@ export class ClassSelectUI {
     });
   }
 
-  private _buildCards() {
+  private _ensureCardFxScratch(w: number, h: number): CardFxScratch {
+    if (this.cardFxScratch) return this.cardFxScratch;
+    const colorCanvas = document.createElement("canvas");
+    colorCanvas.width = w;
+    colorCanvas.height = h;
+    const colorCtx = colorCanvas.getContext("2d")!;
+    const colorImg = colorCtx.createImageData(w, h);
+
+    const lightCanvas = document.createElement("canvas");
+    lightCanvas.width = w;
+    lightCanvas.height = h;
+    const lightCtx = lightCanvas.getContext("2d")!;
+    const lightImg = lightCtx.createImageData(w, h);
+
+    this.cardFxScratch = {
+      colorCanvas,
+      colorCtx,
+      colorImg,
+      colorU32: new Uint32Array(colorImg.data.buffer),
+      lightCanvas,
+      lightCtx,
+      lightImg,
+      lightU32: new Uint32Array(lightImg.data.buffer),
+      frame: createFrame(w, h, 0, 0),
+    };
+    return this.cardFxScratch;
+  }
+
+  private _buildSpriteCardBg(sw: number, sh: number, accent: string): HTMLCanvasElement | null {
+    if (typeof document === "undefined") return null;
+    const bg = document.createElement("canvas");
+    bg.width = sw;
+    bg.height = sh;
+    const sc = bg.getContext("2d");
+    if (!sc) return null;
+    sc.imageSmoothingEnabled = false;
+    sc.fillStyle = "#0b0c18";
+    sc.fillRect(0, 0, sw, sh);
+    sc.fillStyle = "rgba(116, 138, 204, 0.08)";
+    sc.fillRect(0, 0, sw, 36);
+    sc.fillStyle = `${accent}22`;
+    sc.fillRect(28, 12, 28, 40);
+    sc.fillStyle = "#060710";
+    sc.fillRect(11, 60, 62, 6);
+    sc.fillStyle = "#191b33";
+    sc.fillRect(13, 58, 58, 5);
+    sc.fillStyle = "#2b2f54";
+    sc.fillRect(17, 55, 50, 4);
+    sc.fillStyle = "#41487a";
+    sc.fillRect(21, 53, 42, 3);
+    sc.fillStyle = accent;
+    sc.fillRect(23, 53, 38, 1);
+    sc.fillStyle = "#ffffff";
+    sc.fillRect(27, 53, 30, 1);
+    sc.fillStyle = "rgba(0,0,0,0.45)";
+    sc.fillRect(30, 56, 24, 2);
+    return bg;
+  }
+
+  private _ensureCardFxStageBg(w: number, h: number): HTMLCanvasElement | null {
+    if (this.cardFxStageBgCanvas) return this.cardFxStageBgCanvas;
+    if (typeof document === "undefined") return null;
+    const bg = document.createElement("canvas");
+    bg.width = w;
+    bg.height = h;
+    const ctx = bg.getContext("2d");
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = "#0e0c1a";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#17142b";
+    ctx.fillRect(0, 56, w, h - 56);
+    ctx.fillStyle = "#2b274c";
+    ctx.fillRect(0, 56, w, 2);
+    ctx.fillStyle = "#221e3c";
+    for (let gx = 8; gx < w; gx += 20) {
+      ctx.fillRect(gx, 62, 10, 2);
+      ctx.fillRect(gx - 6, 70, 10, 2);
+    }
+    this.cardFxStageBgCanvas = bg;
+    return bg;
+  }
+
+  private _ensureCardsBuilt() {
+    if (this.cardsBuilt) return;
+    this.cardsBuilt = true;
     this.gridEl.innerHTML = "";
     this.previews = [];
 
@@ -1861,6 +2089,9 @@ export class ClassSelectUI {
           <div class="class-growth-note" style="font-size:12px;color:#9aa4c2;margin-top:3px">
             Tăng/cấp: +${cls.statGrowth.hp} HP · +${cls.statGrowth.atk} ATK · +${cls.statGrowth.def} DEF · +${cls.statGrowth.crit}% Crit
           </div>
+          <div class="class-resource-note" style="font-size:12px;color:${cls.resource.color};margin-top:2px">
+            ${escapeHtml(cls.resource.name)} ${cls.resource.max} (+${cls.resource.regenPerSec}/s) · Nộ Q: ${escapeHtml(cls.resource.overdriveGain.specialDesc)}
+          </div>
         </div>
         <div class="class-skills">
           <div class="class-skill-line">${renderKeycap("P")}<span class="class-skill-copy"><b style="color:${cls.accent}">Nội tại:</b> ${escapeHtml(cls.passive.name)}</span></div>
@@ -1888,43 +2119,23 @@ export class ClassSelectUI {
       const fxCtx = fxCanvas.getContext("2d")!;
       fxCtx.imageSmoothingEnabled = false;
 
-      const w = fxCanvas.width;
-      const h = fxCanvas.height;
-      const colorCanvas = document.createElement("canvas");
-      colorCanvas.width = w;
-      colorCanvas.height = h;
-      const colorCtx = colorCanvas.getContext("2d")!;
-      const colorImg = colorCtx.createImageData(w, h);
-
-      const lightCanvas = document.createElement("canvas");
-      lightCanvas.width = w;
-      lightCanvas.height = h;
-      const lightCtx = lightCanvas.getContext("2d")!;
-      const lightImg = lightCtx.createImageData(w, h);
+      this._ensureCardFxScratch(fxCanvas.width, fxCanvas.height);
 
       this.previews.push({
         classId: cls.id,
         accent: cls.accent,
         spriteCanvas,
         spriteCtx,
+        spriteBgCanvas: this._buildSpriteCardBg(spriteCanvas.width, spriteCanvas.height, cls.accent),
         fxCanvas,
         fxCtx,
-        colorCanvas,
-        colorCtx,
-        colorImg,
-        colorU32: new Uint32Array(colorImg.data.buffer),
-        lightCanvas,
-        lightCtx,
-        lightImg,
-        lightU32: new Uint32Array(lightImg.data.buffer),
-        frame: createFrame(w, h, 0, 0),
         fxList: [],
         cycleT: 0,
         firedSteps: new Set<number>(),
       });
     }
 
-    this.selectClass("prism_knight");
+    this.selectClass(this.selectedId);
   }
 
   selectClass(id: ClassId) {
@@ -1932,8 +2143,10 @@ export class ClassSelectUI {
     if (!this.switchingMode && !this.game.running && this.game.player) {
       this.game.player.classId = id;
     }
-    for (const el of Array.from(this.gridEl.querySelectorAll(".class-card"))) {
-      el.classList.toggle("selected", (el as HTMLElement).dataset.classId === id);
+    if (this.cardsBuilt) {
+      for (const el of Array.from(this.gridEl.querySelectorAll(".class-card"))) {
+        el.classList.toggle("selected", (el as HTMLElement).dataset.classId === id);
+      }
     }
     this._renderCreateClassPanel();
   }
@@ -1956,6 +2169,8 @@ export class ClassSelectUI {
       return;
     }
 
+    this._ensureCardsBuilt();
+    this._drawLogo();
     this.createScene?.stop();
     this.nameCoordinator?.cancel();
     bgm.setTrack("create");
@@ -1998,13 +2213,19 @@ export class ClassSelectUI {
     if (!this.rafId) {
       this.lastT = performance.now();
       const loop = (now: number) => {
-        if (this.root.classList.contains("hidden") || isOnboardingEnabled()) {
+        if (
+          this.root.classList.contains("hidden") ||
+          (this.root as { isConnected?: boolean }).isConnected === false ||
+          isOnboardingEnabled()
+        ) {
           this.rafId = 0;
           return;
         }
         const dt = Math.min(0.05, Math.max(0.001, (now - this.lastT) / 1000));
         this.lastT = now;
-        this._tickPreviews(dt);
+        if (typeof document === "undefined" || !document.hidden) {
+          this._tickPreviews(dt);
+        }
         this.rafId = requestAnimationFrame(loop);
       };
       this.rafId = requestAnimationFrame(loop);
@@ -2106,6 +2327,10 @@ export class ClassSelectUI {
 
   hide() {
     this.root.classList.add("hidden");
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
     this.createScene?.stop();
     this.nameCoordinator?.cancel();
     this._hideSkillPopover();
@@ -2124,19 +2349,20 @@ export class ClassSelectUI {
 
   private _blitPreviewLayer(p: CardPreview, layer: "back" | "front") {
     if (p.fxList.length === 0) return;
-    clearFrame(p.frame);
-    for (const fx of p.fxList) {
-      fx.draw(p.frame, layer);
+    const scratch = this._ensureCardFxScratch(p.fxCanvas.width, p.fxCanvas.height);
+    clearFrame(scratch.frame);
+    for (let i = 0; i < p.fxList.length; i++) {
+      p.fxList[i].draw(scratch.frame, layer);
     }
-    p.colorU32.set(p.frame.color);
-    p.colorCtx.putImageData(p.colorImg, 0, 0);
-    p.fxCtx.drawImage(p.colorCanvas, 0, 0);
+    scratch.colorU32.set(scratch.frame.color);
+    scratch.colorCtx.putImageData(scratch.colorImg, 0, 0);
+    p.fxCtx.drawImage(scratch.colorCanvas, 0, 0);
 
-    p.lightU32.set(p.frame.light);
-    p.lightCtx.putImageData(p.lightImg, 0, 0);
+    scratch.lightU32.set(scratch.frame.light);
+    scratch.lightCtx.putImageData(scratch.lightImg, 0, 0);
     p.fxCtx.save();
     p.fxCtx.globalCompositeOperation = "lighter";
-    p.fxCtx.drawImage(p.lightCanvas, 0, 0);
+    p.fxCtx.drawImage(scratch.lightCanvas, 0, 0);
     p.fxCtx.restore();
   }
 
@@ -2165,27 +2391,13 @@ export class ClassSelectUI {
       const sc = p.spriteCtx;
       const sw = p.spriteCanvas.width;
       const sh = p.spriteCanvas.height;
-      sc.clearRect(0, 0, sw, sh);
-      sc.fillStyle = "#0b0c18";
-      sc.fillRect(0, 0, sw, sh);
-      sc.fillStyle = "rgba(116, 138, 204, 0.08)";
-      sc.fillRect(0, 0, sw, 36);
-      sc.fillStyle = `${p.accent}22`;
-      sc.fillRect(28, 12, 28, 40);
-      sc.fillStyle = "#060710";
-      sc.fillRect(11, 60, 62, 6);
-      sc.fillStyle = "#191b33";
-      sc.fillRect(13, 58, 58, 5);
-      sc.fillStyle = "#2b2f54";
-      sc.fillRect(17, 55, 50, 4);
-      sc.fillStyle = "#41487a";
-      sc.fillRect(21, 53, 42, 3);
-      sc.fillStyle = p.accent;
-      sc.fillRect(23, 53, 38, 1);
-      sc.fillStyle = "#ffffff";
-      sc.fillRect(27, 53, 30, 1);
-      sc.fillStyle = "rgba(0,0,0,0.45)";
-      sc.fillRect(30, 56, 24, 2);
+      if (p.spriteBgCanvas) {
+        sc.drawImage(p.spriteBgCanvas, 0, 0);
+      } else {
+        sc.clearRect(0, 0, sw, sh);
+        sc.fillStyle = "#0b0c18";
+        sc.fillRect(0, 0, sw, sh);
+      }
       drawPixelfxHero(sc, {
         classId: p.classId,
         equipment: getClassShowcaseEquipment(p.classId),
@@ -2296,24 +2508,23 @@ export class ClassSelectUI {
         });
       }
 
-      for (let i = p.fxList.length - 1; i >= 0; i--) {
-        p.fxList[i].update(dt);
-        if (p.fxList[i].done()) p.fxList.splice(i, 1);
+      let write = 0;
+      for (let i = 0; i < p.fxList.length; i++) {
+        const fx = p.fxList[i];
+        fx.update(dt);
+        if (!fx.done()) p.fxList[write++] = fx;
       }
+      p.fxList.length = write;
 
       const ctx = p.fxCtx;
       const w = p.fxCanvas.width;
       const h = p.fxCanvas.height;
-      ctx.fillStyle = "#0e0c1a";
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "#17142b";
-      ctx.fillRect(0, 56, w, h - 56);
-      ctx.fillStyle = "#2b274c";
-      ctx.fillRect(0, 56, w, 2);
-      ctx.fillStyle = "#221e3c";
-      for (let gx = 8; gx < w; gx += 20) {
-        ctx.fillRect(gx, 62, 10, 2);
-        ctx.fillRect(gx - 6, 70, 10, 2);
+      const fxBg = this._ensureCardFxStageBg(w, h);
+      if (fxBg) {
+        ctx.drawImage(fxBg, 0, 0);
+      } else {
+        ctx.fillStyle = "#0e0c1a";
+        ctx.fillRect(0, 0, w, h);
       }
 
       this._blitPreviewLayer(p, "back");

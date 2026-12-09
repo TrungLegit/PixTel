@@ -76,6 +76,21 @@ export function getChatConnectionLabel(
   return detail || "Chat công cộng cần đăng nhập · Co-op [P] chat Tổ Đội miễn phí.";
 }
 
+export const MAX_CHAT_DOM_MESSAGES = 80;
+
+const CHAT_TIME_FORMATTER =
+  typeof Intl !== "undefined"
+    ? new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" })
+    : null;
+
+function formatChatTime(ts: number): string {
+  const d = new Date(ts);
+  if (CHAT_TIME_FORMATTER) return CHAT_TIME_FORMATTER.format(d);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
 export class ChatPanelUI {
   private readonly game: PixTelOpenWorldGame;
   private readonly root: HTMLElement;
@@ -87,11 +102,18 @@ export class ChatPanelUI {
   private readonly recipient: HTMLInputElement;
   private readonly form: HTMLFormElement;
   private readonly collapseBtn: HTMLButtonElement | null;
+  private readonly tabButtons: HTMLButtonElement[];
   private activeChannel: ChatViewTab = "all";
   private quickDrawerMode: "none" | "emotes" | "pings" = "none";
   private collapsed = true;
   private keyboardAdjusted = false;
   private wasCompact = false;
+  private messagesDirty = true;
+  private renderedChannel: ChatViewTab | null = null;
+  private showingEmpty = false;
+  private lastTabsSig = "";
+  private lastMaxHeight = "";
+  private lastKeyboardTop = "";
   private readonly messages = new Map<GatewayChatChannel, GatewayChatMessage[]>();
   private readonly allFeed: GatewayChatMessage[] = [];
   private readonly unreadCounts = new Map<GatewayChatChannel, number>();
@@ -107,8 +129,9 @@ export class ChatPanelUI {
     this.recipient = document.getElementById("game-chat-recipient") as HTMLInputElement;
     this.form = document.getElementById("game-chat-form") as HTMLFormElement;
     this.collapseBtn = document.getElementById("game-chat-collapse") as HTMLButtonElement | null;
+    this.tabButtons = Array.from(this.root.querySelectorAll<HTMLButtonElement>("[data-chat-tab]"));
 
-    this.root.querySelectorAll<HTMLButtonElement>("[data-chat-tab]").forEach((button) => {
+    for (const button of this.tabButtons) {
       button.addEventListener("click", () => {
         const tab = button.dataset.chatTab as ChatViewTab;
         if (!VIEW_TABS.includes(tab)) return;
@@ -118,8 +141,30 @@ export class ChatPanelUI {
         } else {
           this.unreadCounts.delete(tab);
         }
+        this.messagesDirty = true;
         this.render();
       });
+    }
+
+    this.messagesEl.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      const tradeBtn = target.closest?.("[data-chat-trade]") as HTMLElement | null;
+      if (tradeBtn?.dataset.chatTrade) {
+        void this.game.requestTradeByUsername(tradeBtn.dataset.chatTrade);
+        return;
+      }
+      const whisperBtn = target.closest?.("[data-chat-whisper]") as HTMLElement | null;
+      if (whisperBtn?.dataset.chatWhisper) {
+        this.activeChannel = "whisper";
+        this.recipient.value = whisperBtn.dataset.chatWhisper;
+        this.unreadCounts.delete("whisper");
+        this.collapsed = false;
+        this.messagesDirty = true;
+        this.syncCollapsedUi();
+        this.render();
+        this.input.focus();
+      }
     });
 
     document.getElementById("btn-chat-emotes")?.addEventListener("click", () => {
@@ -268,8 +313,14 @@ export class ChatPanelUI {
     this.root.style.removeProperty("bottom");
   }
 
+  private _sumUnread(): number {
+    let total = 0;
+    for (const n of this.unreadCounts.values()) total += n;
+    return total;
+  }
+
   private syncCollapsedUi() {
-    const totalUnread = Array.from(this.unreadCounts.values()).reduce((s, n) => s + n, 0);
+    const totalUnread = this._sumUnread();
     this.root.classList.toggle("collapsed", this.collapsed);
     this.root.classList.toggle("has-unread", this.collapsed && totalUnread > 0);
     if (this.collapseBtn) {
@@ -335,9 +386,13 @@ export class ChatPanelUI {
     if (!vv) return;
     const keyboardOpen = window.innerHeight - vv.height > 80;
     if (!keyboardOpen || this.collapsed || !this.game.running) {
-      this.root.style.removeProperty("max-height");
+      if (this.lastMaxHeight !== "") {
+        this.lastMaxHeight = "";
+        this.root.style.removeProperty("max-height");
+      }
       if (this.keyboardAdjusted) {
         this.keyboardAdjusted = false;
+        this.lastKeyboardTop = "";
         this.clearInlinePosition();
       }
       return;
@@ -345,13 +400,23 @@ export class ChatPanelUI {
     const visibleTop = vv.offsetTop + 6;
     const visibleBottom = vv.offsetTop + vv.height - 6;
     const availH = Math.max(118, Math.round(vv.height - 12));
-    this.keyboardAdjusted = true;
-    this.root.style.maxHeight = `${availH}px`;
+    // Read geometry BEFORE mutating max-height/top styles to avoid forced synchronous reflow
     const rect = this.root.getBoundingClientRect();
-    if (rect.bottom > visibleBottom || rect.top < visibleTop) {
-      const targetTop = Math.max(visibleTop, visibleBottom - Math.min(rect.height || availH, availH));
-      this.root.style.top = `${Math.round(targetTop)}px`;
-      this.root.style.bottom = "auto";
+    const nextMaxH = `${availH}px`;
+    if (this.lastMaxHeight !== nextMaxH) {
+      this.lastMaxHeight = nextMaxH;
+      this.root.style.maxHeight = nextMaxH;
+    }
+    this.keyboardAdjusted = true;
+    const clampedH = Math.min(rect.height || availH, availH);
+    const effectiveBottom = rect.top + clampedH;
+    if (effectiveBottom > visibleBottom || rect.top < visibleTop) {
+      const targetTop = `${Math.round(Math.max(visibleTop, visibleBottom - clampedH))}px`;
+      if (this.lastKeyboardTop !== targetTop) {
+        this.lastKeyboardTop = targetTop;
+        this.root.style.top = targetTop;
+        this.root.style.bottom = "auto";
+      }
     }
   }
 
@@ -393,20 +458,48 @@ export class ChatPanelUI {
     for (const pm of keptParty) this.allFeed.push(pm);
     for (const message of messages) this.storeMessage(message);
     this.allFeed.sort((a, b) => a.sentAt - b.sentAt);
-    if (this.allFeed.length > 160) {
-      this.allFeed.splice(0, this.allFeed.length - 160);
+    if (this.allFeed.length > MAX_CHAT_DOM_MESSAGES) {
+      this.allFeed.splice(0, this.allFeed.length - MAX_CHAT_DOM_MESSAGES);
     }
+    this.messagesDirty = true;
     this.render();
   }
 
   receiveMessage(message: GatewayChatMessage) {
     this.storeMessage(message);
-    const visibleNow =
-      !this.collapsed && (this.activeChannel === "all" || this.activeChannel === message.channel);
+    const matchesActive = this.activeChannel === "all" || this.activeChannel === message.channel;
+    const visibleNow = !this.collapsed && matchesActive;
     if (!visibleNow && message.senderId !== "system") {
       this.unreadCounts.set(message.channel, (this.unreadCounts.get(message.channel) ?? 0) + 1);
     }
     this.syncCollapsedUi();
+    this._updateTabsAndInputs();
+
+    if (this.collapsed) {
+      if (matchesActive) this.messagesDirty = true;
+      return;
+    }
+
+    if (!this.messagesDirty && this.renderedChannel === this.activeChannel) {
+      if (!matchesActive) return;
+      if (this.showingEmpty) {
+        this.messagesEl.replaceChildren();
+        this.showingEmpty = false;
+      }
+      this.messagesEl.append(this._createMessageLine(message));
+      let pruneGuard = 0;
+      while (this.messagesEl.childElementCount > MAX_CHAT_DOM_MESSAGES && pruneGuard++ < 128) {
+        const first = this.messagesEl.firstElementChild;
+        if (!first) break;
+        const prevCount = this.messagesEl.childElementCount;
+        if (typeof first.remove === "function") first.remove();
+        else this.messagesEl.removeChild?.(first);
+        if (this.messagesEl.childElementCount >= prevCount) break;
+      }
+      this.messagesEl.scrollTop = this.messagesEl.scrollHeight;
+      return;
+    }
+
     this.render();
   }
 
@@ -430,11 +523,15 @@ export class ChatPanelUI {
   private storeMessage(message: GatewayChatMessage) {
     const channelMessages = this.messages.get(message.channel) ?? [];
     channelMessages.push(message);
-    if (channelMessages.length > 100) channelMessages.splice(0, channelMessages.length - 100);
+    if (channelMessages.length > MAX_CHAT_DOM_MESSAGES) {
+      channelMessages.splice(0, channelMessages.length - MAX_CHAT_DOM_MESSAGES);
+    }
     this.messages.set(message.channel, channelMessages);
 
     this.allFeed.push(message);
-    if (this.allFeed.length > 160) this.allFeed.splice(0, this.allFeed.length - 160);
+    if (this.allFeed.length > MAX_CHAT_DOM_MESSAGES) {
+      this.allFeed.splice(0, this.allFeed.length - MAX_CHAT_DOM_MESSAGES);
+    }
   }
 
   private resolveTargetSendChannel(rawText: string): {
@@ -586,96 +683,125 @@ export class ChatPanelUI {
     });
   }
 
-  private render() {
-    const totalUnread = Array.from(this.unreadCounts.values()).reduce((s, n) => s + n, 0);
-    this.root.querySelectorAll<HTMLButtonElement>("[data-chat-tab]").forEach((button) => {
+  private _updateTabsAndInputs() {
+    const totalUnread = this._sumUnread();
+    const partyDef = this.game.coop.isConnected && this.game.gateway.status !== "connected";
+    let tabsSig = `${this.activeChannel}|${totalUnread}|${partyDef ? 1 : 0}`;
+    for (const ch of CHANNELS) {
+      tabsSig += `|${this.unreadCounts.get(ch) ?? 0}`;
+    }
+    if (tabsSig === this.lastTabsSig) return;
+    this.lastTabsSig = tabsSig;
+
+    for (const button of this.tabButtons) {
       const tab = button.dataset.chatTab as ChatViewTab;
       const unread = tab === "all" ? totalUnread : (this.unreadCounts.get(tab) ?? 0);
       button.classList.toggle("active", tab === this.activeChannel);
       button.classList.toggle("has-unread", unread > 0 && tab !== this.activeChannel);
       const baseLbl = CHANNEL_LABELS[tab] ?? tab;
-      button.textContent = unread > 0 && tab !== this.activeChannel ? `${baseLbl} (${unread > 9 ? "9+" : unread})` : baseLbl;
+      button.textContent =
+        unread > 0 && tab !== this.activeChannel ? `${baseLbl} (${unread > 9 ? "9+" : unread})` : baseLbl;
       button.setAttribute("aria-selected", String(tab === this.activeChannel));
-    });
+    }
     this.recipient.classList.toggle("hidden", this.activeChannel !== "whisper");
     if (this.activeChannel === "whisper") {
       this.input.placeholder = "Nội dung, /w tên nội dung · /r trả lời · /trade tên";
     } else if (this.activeChannel === "all") {
-      const defTarget =
-        this.game.coop.isConnected && this.game.gateway.status !== "connected" ? "Tổ Đội" : "Thế Giới";
+      const defTarget = partyDef ? "Tổ Đội" : "Thế Giới";
       this.input.placeholder = `Chat Tổng (gửi ${defTarget}) · /p đội · /a khu · /g bang · /w tên`;
     } else {
       this.input.placeholder = `Nhắn ${CHANNEL_LABELS[this.activeChannel]} · /trade /friends /block`;
     }
+  }
 
-    this.messagesEl.replaceChildren();
+  private _createMessageLine(message: GatewayChatMessage): HTMLParagraphElement {
+    const line = document.createElement("p");
+    line.className = `game-chat-line${message.senderId === "system" ? " system" : ""}`;
+
+    const time = document.createElement("span");
+    time.className = "chat-time";
+    time.textContent = formatChatTime(message.sentAt);
+
+    const chMeta = CHANNEL_SHORT_TAGS[message.channel];
+    const badge = document.createElement("span");
+    badge.className = "chat-ch-badge";
+    badge.style.color = chMeta.color;
+    badge.style.borderColor = `${chMeta.color}66`;
+    badge.textContent = chMeta.tag;
+
+    const sender = document.createElement("button");
+    sender.type = "button";
+    sender.className = "chat-sender chat-sender-action";
+    sender.dataset.chatWhisper = message.senderName;
+    sender.textContent = `${message.senderName}: `;
+
+    const body = document.createElement("span");
+    body.textContent = message.text;
+
+    if (
+      message.senderId !== "system" &&
+      message.senderId !== this.game.currentAccountUserId &&
+      message.senderName !== this.game.saveSys.getAccountScope()
+    ) {
+      const tradeBtn = document.createElement("button");
+      tradeBtn.type = "button";
+      tradeBtn.className = "chat-trade-btn";
+      tradeBtn.dataset.chatTrade = message.senderName;
+      tradeBtn.title = `Mời giao dịch với ${message.senderName}`;
+      tradeBtn.textContent = "🤝";
+      line.append(
+        time,
+        document.createTextNode(" "),
+        badge,
+        document.createTextNode(" "),
+        sender,
+        tradeBtn,
+        document.createTextNode(" "),
+        body
+      );
+    } else {
+      line.append(time, document.createTextNode(" "), badge, document.createTextNode(" "), sender, body);
+    }
+    return line;
+  }
+
+  private render() {
+    this._updateTabsAndInputs();
+    if (this.collapsed) {
+      this.messagesDirty = true;
+      return;
+    }
+
     const list =
       this.activeChannel === "all" ? this.allFeed : (this.messages.get(this.activeChannel) ?? []);
     if (list.length === 0) {
+      this.renderedChannel = this.activeChannel;
+      this.messagesDirty = false;
+      this.showingEmpty = true;
       const empty = document.createElement("p");
       empty.className = "game-chat-line system";
       empty.textContent =
         "💡 Chưa có tin nhắn. Bấm 😊 gửi Emote [Y], 📍 Ping chiến thuật [T], hoặc gõ /p để nhắn Tổ Đội!";
-      this.messagesEl.append(empty);
+      this.messagesEl.replaceChildren(empty);
       return;
     }
 
-    for (const message of list) {
-      const line = document.createElement("p");
-      line.className = `game-chat-line${message.senderId === "system" ? " system" : ""}`;
-      const time = document.createElement("span");
-      time.className = "chat-time";
-      time.textContent = new Date(message.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    this.showingEmpty = false;
+    this.renderedChannel = this.activeChannel;
+    this.messagesDirty = false;
 
-      const chMeta = CHANNEL_SHORT_TAGS[message.channel];
-      const badge = document.createElement("span");
-      badge.className = "chat-ch-badge";
-      badge.style.color = chMeta.color;
-      badge.style.borderColor = `${chMeta.color}66`;
-      badge.textContent = chMeta.tag;
-
-      const sender = document.createElement("button");
-      sender.type = "button";
-      sender.className = "chat-sender chat-sender-action";
-      sender.textContent = `${message.senderName}: `;
-      sender.addEventListener("click", () => {
-        this.activeChannel = "whisper";
-        this.recipient.value = message.senderName;
-        this.unreadCounts.delete("whisper");
-        this.collapsed = false;
-        this.syncCollapsedUi();
-        this.render();
-        this.input.focus();
-      });
-      const body = document.createElement("span");
-      body.textContent = message.text;
-      if (
-        message.senderId !== "system" &&
-        message.senderId !== this.game.currentAccountUserId &&
-        message.senderName !== this.game.saveSys.getAccountScope()
-      ) {
-        const tradeBtn = document.createElement("button");
-        tradeBtn.type = "button";
-        tradeBtn.className = "chat-trade-btn";
-        tradeBtn.title = `Mời giao dịch với ${message.senderName}`;
-        tradeBtn.textContent = "🤝";
-        tradeBtn.addEventListener("click", () => {
-          void this.game.requestTradeByUsername(message.senderName);
-        });
-        line.append(
-          time,
-          document.createTextNode(" "),
-          badge,
-          document.createTextNode(" "),
-          sender,
-          tradeBtn,
-          document.createTextNode(" "),
-          body
-        );
-      } else {
-        line.append(time, document.createTextNode(" "), badge, document.createTextNode(" "), sender, body);
+    const startIdx = Math.max(0, list.length - MAX_CHAT_DOM_MESSAGES);
+    if (typeof document.createDocumentFragment === "function") {
+      const frag = document.createDocumentFragment();
+      for (let i = startIdx; i < list.length; i++) {
+        frag.append(this._createMessageLine(list[i]!));
       }
-      this.messagesEl.append(line);
+      this.messagesEl.replaceChildren(frag);
+    } else {
+      this.messagesEl.replaceChildren();
+      for (let i = startIdx; i < list.length; i++) {
+        this.messagesEl.append(this._createMessageLine(list[i]!));
+      }
     }
     this.messagesEl.scrollTop = this.messagesEl.scrollHeight;
   }
@@ -685,6 +811,8 @@ export class ChatPanelUI {
     let startY = 0;
     let originLeft = 0;
     let originTop = 0;
+    let maxLeft = 0;
+    let maxTop = 0;
     let dragging = false;
     this.header.addEventListener("pointerdown", (event) => {
       if (this.isCompactViewport() || (event.target as HTMLElement).closest("button")) return;
@@ -693,14 +821,16 @@ export class ChatPanelUI {
       startY = event.clientY;
       originLeft = rect.left;
       originTop = rect.top;
+      maxLeft = Math.max(0, window.innerWidth - rect.width);
+      maxTop = Math.max(0, window.innerHeight - rect.height);
       dragging = true;
       this.header.setPointerCapture(event.pointerId);
       event.preventDefault();
     });
     this.header.addEventListener("pointermove", (event) => {
       if (!dragging) return;
-      const left = Math.max(0, Math.min(window.innerWidth - this.root.offsetWidth, originLeft + event.clientX - startX));
-      const top = Math.max(0, Math.min(window.innerHeight - this.root.offsetHeight, originTop + event.clientY - startY));
+      const left = Math.max(0, Math.min(maxLeft, originLeft + event.clientX - startX));
+      const top = Math.max(0, Math.min(maxTop, originTop + event.clientY - startY));
       this.root.style.left = `${left}px`;
       this.root.style.top = `${top}px`;
       this.root.style.bottom = "auto";

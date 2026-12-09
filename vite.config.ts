@@ -30,6 +30,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normId = id.replace(/\\/g, "/");
+          const cleanId = normId.split("?")[0];
           if (normId.includes("/node_modules/")) {
             if (
               normId.includes("/node_modules/@supabase/") ||
@@ -50,22 +51,56 @@ export default defineConfig({
             return "vendor";
           }
           if (normId.includes("/src/admin/")) return "admin-app";
+          if (cleanId.endsWith("/src/wiki/wikiLinks.ts")) return "wiki-links";
           if (
-            normId.endsWith("/src/net/accountClient.ts") ||
-            normId.endsWith("/src/net/cloudSaveClient.ts")
+            cleanId.endsWith("/src/net/accountClient.ts") ||
+            cleanId.endsWith("/src/net/cloudSaveClient.ts")
           ) {
             return "game-account";
           }
-          if (normId.includes("/src/config/") || normId.includes("/src/utils/")) {
+          if (cleanId.includes("/src/net/")) return "game-net";
+          if (cleanId.endsWith("/src/game.ts")) return "game-engine";
+          if (
+            cleanId.endsWith("/src/ui/HUD.ts") ||
+            cleanId.endsWith("/src/ui/MobileTouchUI.ts") ||
+            cleanId.endsWith("/src/ui/ChatPanel.ts") ||
+            cleanId.endsWith("/src/ui/ItemReviewTooltip.ts")
+          ) {
+            return "game-hud";
+          }
+          if (
+            cleanId.includes("/src/i18n/") ||
+            cleanId.endsWith("/src/ui/pixelUiKit.ts") ||
+            cleanId.endsWith("/src/ui/pixelCoreKit.ts") ||
+            cleanId.endsWith("/src/ui/pixelLogo.ts") ||
+            cleanId.endsWith("/src/ui/LoadingScreen.ts") ||
+            cleanId.endsWith("/src/ui/flow.ts")
+          ) {
+            return "game-ui-kit";
+          }
+          if (
+            cleanId.endsWith("/src/utils/randomHeroNames.ts") ||
+            cleanId.endsWith("/src/data/nameBank.ts")
+          ) {
+            return undefined;
+          }
+          if (cleanId.includes("/src/config/") || cleanId.includes("/src/utils/")) {
             return "game-data";
           }
-          if (normId.includes("/src/data/")) return "game-data";
-          if (normId.endsWith("/src/vfx/uiRarityFx.ts")) return "game-graphics";
-          if (normId.includes("/src/graphics/")) return "game-graphics";
-          if (normId.includes("/src/systems/")) return "game-systems";
-          if (normId.includes("/src/vfx/")) return "game-vfx";
-          if (normId.includes("/src/world/")) return "game-world";
-          if (normId.includes("/src/audio/")) return "game-audio";
+          if (cleanId.includes("/src/data/")) return "game-data";
+          if (
+            cleanId.endsWith("/src/vfx/uiRarityFx.ts") ||
+            cleanId.endsWith("/src/ui/theme/palette.ts") ||
+            cleanId.includes("/src/graphics/")
+          ) {
+            return "game-graphics";
+          }
+          if (cleanId.endsWith("/src/systems/mobTactics.ts") || cleanId.includes("/src/world/")) {
+            return "game-world";
+          }
+          if (cleanId.includes("/src/systems/")) return "game-systems";
+          if (cleanId.includes("/src/vfx/")) return "game-vfx";
+          if (cleanId.includes("/src/audio/")) return "game-audio";
         },
       },
     },

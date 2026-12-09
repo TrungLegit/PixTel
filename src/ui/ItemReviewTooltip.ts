@@ -116,12 +116,22 @@ export class ItemReviewTooltip {
   private liveFx: PixelfxInstance | null = null;
   private pedestalCanvas: HTMLCanvasElement | null = null;
   private pedestalCtx: CanvasRenderingContext2D | null = null;
+  private pedestalBgCanvas: HTMLCanvasElement | null = null;
 
   private rafId = 0;
   private lastT = 0;
+  private fxAccum = 0;
   private lastMouseX = 0;
   private lastMouseY = 0;
   private lastTouchAt = 0;
+  private cachedRootWidth = 0;
+  private cachedRootHeight = 0;
+  private cachedTargetFallbackPos: { right: number; top: number } | null = null;
+  private lastMaxHeight = "";
+  private lastFlipX = "";
+  private lastFlipY = "";
+  private lastLeftPx = Number.NaN;
+  private lastTopPx = Number.NaN;
 
   constructor(game: PixTelOpenWorldGame) {
     this.game = game;
@@ -144,7 +154,41 @@ export class ItemReviewTooltip {
     this.lightImg = this.lightCtx.createImageData(s, s);
     this.lightU32 = new Uint32Array(this.lightImg.data.buffer);
 
+    this._bakePedestalBg();
     this._bindGlobalEvents();
+  }
+
+  private _bakePedestalBg() {
+    if (typeof document === "undefined") return;
+    const s = this.fxSize;
+    const bg = document.createElement("canvas");
+    bg.width = s;
+    bg.height = s;
+    const ctx = bg.getContext("2d");
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+
+    // Dark recessed obsidian showcase well with antique brass pins
+    ctx.fillStyle = "#16101c";
+    ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = "#2b1d12";
+    ctx.fillRect(2, 2, s - 4, s - 4);
+    ctx.fillStyle = "#120e1a";
+    ctx.fillRect(4, 4, s - 8, s - 8);
+
+    // Subtle pixel floor pedestal line
+    ctx.fillStyle = "#261f33";
+    ctx.fillRect(14, s - 14, s - 28, 3);
+    ctx.fillStyle = "#3a2e4d";
+    ctx.fillRect(18, s - 15, s - 36, 1);
+
+    // Brass rivets on pedestal corners
+    ctx.fillStyle = "#e8c86a";
+    ctx.fillRect(4, 4, 2, 2);
+    ctx.fillRect(s - 6, 4, 2, 2);
+    ctx.fillRect(4, s - 6, 2, 2);
+    ctx.fillRect(s - 6, s - 6, 2, 2);
+    this.pedestalBgCanvas = bg;
   }
 
   private _asElement(node: EventTarget | null): HTMLElement | null {
@@ -189,7 +233,7 @@ export class ItemReviewTooltip {
       this.lastMouseX = ev.clientX;
       this.lastMouseY = ev.clientY;
       if (!this.activeTargetEl) return;
-      if (!this.activeTargetEl.isConnected) {
+      if (this.activeTargetEl.isConnected === false) {
         this.hide();
         return;
       }
@@ -264,6 +308,15 @@ export class ItemReviewTooltip {
 
     document.addEventListener("scroll", () => this.hide(), true);
     window.addEventListener("blur", () => this.hide());
+    window.addEventListener(
+      "resize",
+      () => {
+        this.cachedRootWidth = 0;
+        this.cachedRootHeight = 0;
+        this.cachedTargetFallbackPos = null;
+      },
+      { passive: true }
+    );
     window.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") this.hide();
     });
@@ -276,6 +329,14 @@ export class ItemReviewTooltip {
     this.liveFx = null;
     this.pedestalCanvas = null;
     this.pedestalCtx = null;
+    this.cachedRootWidth = 0;
+    this.cachedRootHeight = 0;
+    this.cachedTargetFallbackPos = null;
+    this.lastMaxHeight = "";
+    this.lastFlipX = "";
+    this.lastFlipY = "";
+    this.lastLeftPx = Number.NaN;
+    this.lastTopPx = Number.NaN;
     this.root.classList.remove("inv-mockup-tooltip", "inv-bronze-tooltip");
     this.root.removeAttribute("data-flip-x");
     this.root.removeAttribute("data-flip-y");
@@ -655,6 +716,13 @@ export class ItemReviewTooltip {
 
     this._renderPedestalFrame();
 
+    this.cachedRootWidth = 0;
+    this.cachedRootHeight = 0;
+    this.cachedTargetFallbackPos = null;
+    this.lastLeftPx = Number.NaN;
+    this.lastTopPx = Number.NaN;
+    this.root.style.width = "";
+    this.root.style.height = "";
     this.root.classList.remove("inv-mockup-tooltip");
     this.root.classList.toggle("inv-bronze-tooltip", Boolean(target.closest("#modal-inventory")));
     this.root.classList.remove("hidden");
@@ -677,26 +745,12 @@ export class ItemReviewTooltip {
     const s = this.fxSize;
     ctx.imageSmoothingEnabled = false;
 
-    // Dark recessed obsidian showcase well with antique brass pins
-    ctx.fillStyle = "#16101c";
-    ctx.fillRect(0, 0, s, s);
-    ctx.fillStyle = "#2b1d12";
-    ctx.fillRect(2, 2, s - 4, s - 4);
-    ctx.fillStyle = "#120e1a";
-    ctx.fillRect(4, 4, s - 8, s - 8);
-
-    // Subtle pixel floor pedestal line
-    ctx.fillStyle = "#261f33";
-    ctx.fillRect(14, s - 14, s - 28, 3);
-    ctx.fillStyle = "#3a2e4d";
-    ctx.fillRect(18, s - 15, s - 36, 1);
-
-    // Brass rivets on pedestal corners
-    ctx.fillStyle = "#e8c86a";
-    ctx.fillRect(4, 4, 2, 2);
-    ctx.fillRect(s - 6, 4, 2, 2);
-    ctx.fillRect(4, s - 6, 2, 2);
-    ctx.fillRect(s - 6, s - 6, 2, 2);
+    if (this.pedestalBgCanvas) {
+      ctx.drawImage(this.pedestalBgCanvas, 0, 0);
+    } else {
+      ctx.fillStyle = "#16101c";
+      ctx.fillRect(0, 0, s, s);
+    }
 
     if (this.liveFx) {
       clearFrame(this.fxFrame);
@@ -730,17 +784,27 @@ export class ItemReviewTooltip {
   private _startLoop() {
     if (this.rafId) return;
     this.lastT = performance.now();
+    this.fxAccum = 0;
     const tick = (now: number) => {
-      if (!this.activeTargetEl || !this.activeTargetEl.isConnected || this.root.classList.contains("hidden")) {
+      if (
+        !this.activeTargetEl ||
+        this.activeTargetEl.isConnected === false ||
+        this.root.isConnected === false ||
+        this.root.classList.contains("hidden")
+      ) {
         this.hide();
         return;
       }
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastT) / 1000));
       this.lastT = now;
 
-      if (this.liveFx) {
-        this.liveFx.update(dt);
-        this._renderPedestalFrame();
+      if (this.liveFx && (typeof document === "undefined" || !document.hidden)) {
+        this.fxAccum += dt;
+        if (this.fxAccum >= 0.033) {
+          this.liveFx.update(this.fxAccum);
+          this.fxAccum = 0;
+          this._renderPedestalFrame();
+        }
       }
       this.rafId = requestAnimationFrame(tick);
     };
@@ -748,52 +812,78 @@ export class ItemReviewTooltip {
   }
 
   private _position(mx: number, my: number) {
-    this.root.classList.remove("inv-mockup-tooltip");
-    this.root.style.width = "";
-    this.root.style.height = "";
-
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const pad = 12;
     const offset = 18;
-    this.root.style.maxHeight = `${Math.max(180, vh - pad * 2)}px`;
+    const nextMaxHeight = `${Math.max(180, vh - pad * 2)}px`;
+    if (this.lastMaxHeight !== nextMaxHeight) {
+      this.lastMaxHeight = nextMaxHeight;
+      this.root.style.maxHeight = nextMaxHeight;
+      this.cachedRootWidth = 0;
+      this.cachedRootHeight = 0;
+    }
 
-    const rect = this.root.getBoundingClientRect();
+    if (this.cachedRootWidth <= 0 || this.cachedRootHeight <= 0) {
+      const rect = this.root.getBoundingClientRect();
+      this.cachedRootWidth = rect.width;
+      this.cachedRootHeight = rect.height;
+    }
+    const rw = this.cachedRootWidth;
+    const rh = this.cachedRootHeight;
+
     let ax = mx;
     let ay = my;
     if ((!Number.isFinite(ax) || !Number.isFinite(ay) || (ax === 0 && ay === 0)) && this.activeTargetEl) {
-      const tb = this.activeTargetEl.getBoundingClientRect();
-      ax = tb.right;
-      ay = tb.top;
+      if (!this.cachedTargetFallbackPos) {
+        const tb = this.activeTargetEl.getBoundingClientRect();
+        this.cachedTargetFallbackPos = { right: tb.right, top: tb.top };
+      }
+      ax = this.cachedTargetFallbackPos.right;
+      ay = this.cachedTargetFallbackPos.top;
     }
 
     // Smart horizontal placement & auto-flip so tooltip is never clipped by viewport edges
     let flipX: "left" | "right" = "right";
     let left = ax + offset;
-    if (left + rect.width > vw - pad) {
-      const flippedLeft = ax - rect.width - offset;
+    if (left + rw > vw - pad) {
+      const flippedLeft = ax - rw - offset;
       if (flippedLeft >= pad || ax > vw * 0.5) {
         left = flippedLeft;
         flipX = "left";
       }
     }
-    left = Math.max(pad, Math.min(vw - rect.width - pad, left));
+    left = Math.max(pad, Math.min(vw - rw - pad, left));
 
     // Smart vertical placement & auto-flip so tooltip never overflows bottom/top
     let flipY: "up" | "down" = "down";
     let top = ay + 12;
-    if (top + rect.height > vh - pad) {
-      const flippedTop = ay - rect.height - 12;
+    if (top + rh > vh - pad) {
+      const flippedTop = ay - rh - 12;
       if (flippedTop >= pad || ay > vh * 0.5) {
         top = flippedTop;
         flipY = "up";
       }
     }
-    top = Math.max(pad, Math.min(vh - rect.height - pad, top));
+    top = Math.max(pad, Math.min(vh - rh - pad, top));
 
-    this.root.dataset.flipX = flipX;
-    this.root.dataset.flipY = flipY;
-    this.root.style.left = `${Math.round(left)}px`;
-    this.root.style.top = `${Math.round(top)}px`;
+    const rx = Math.round(left);
+    const ry = Math.round(top);
+    if (this.lastFlipX !== flipX) {
+      this.lastFlipX = flipX;
+      this.root.dataset.flipX = flipX;
+    }
+    if (this.lastFlipY !== flipY) {
+      this.lastFlipY = flipY;
+      this.root.dataset.flipY = flipY;
+    }
+    if (this.lastLeftPx !== rx) {
+      this.lastLeftPx = rx;
+      this.root.style.left = `${rx}px`;
+    }
+    if (this.lastTopPx !== ry) {
+      this.lastTopPx = ry;
+      this.root.style.top = `${ry}px`;
+    }
   }
 }

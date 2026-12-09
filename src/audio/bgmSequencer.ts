@@ -38,7 +38,27 @@ interface BgmTrackSpec {
   cutoffHz?: number;
 }
 
+const MIDI_TO_HZ_LUT = new Float64Array(128);
+for (let m = 0; m < 128; m++) {
+  MIDI_TO_HZ_LUT[m] = 440 * Math.pow(2, (m - 69) / 12);
+}
+
+// Pre-allocated deterministic LFSR white noise lookup table (reused to populate AudioBuffer once per context)
+const BGM_NOISE_LUT_LEN = 8192;
+const BGM_NOISE_LUT = new Float32Array(BGM_NOISE_LUT_LEN);
+{
+  let seed = 0x51a7f321;
+  for (let i = 0; i < BGM_NOISE_LUT_LEN; i++) {
+    seed = (seed * 1664525 + 1013904223) | 0;
+    BGM_NOISE_LUT[i] = (seed >>> 16) / 32768 - 1;
+  }
+}
+
 function midiToHz(midi: number): number {
+  const idx = midi | 0;
+  if (idx === midi && idx >= 0 && idx < 128) {
+    return MIDI_TO_HZ_LUT[idx];
+  }
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
@@ -315,9 +335,12 @@ export interface BgmSequencerOptions {
 export class BgmSequencer {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private compNode: DynamicsCompressorNode | null = null;
   private busInput: AudioNode | null = null;
   private toneFilter: BiquadFilterNode | null = null;
+  private percFilters: Partial<Record<"S" | "H" | "C", BiquadFilterNode>> = {};
   private noiseBuffer: AudioBuffer | null = null;
+  private silentUnlockBuf: AudioBuffer | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private currentTrack: BgmTrackId | null = null;
   private stepIdx = 0;
@@ -499,15 +522,49 @@ export class BgmSequencer {
     });
   }
 
+  private resetAudioBusNodes() {
+    const disconnectSafe = (node: { disconnect?: () => void } | null | undefined) => {
+      if (!node || typeof node.disconnect !== "function") return;
+      try {
+        node.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+    disconnectSafe(this.percFilters.S);
+    disconnectSafe(this.percFilters.H);
+    disconnectSafe(this.percFilters.C);
+    disconnectSafe(this.toneFilter);
+    disconnectSafe(this.compNode);
+    disconnectSafe(this.masterGain);
+    this.percFilters = {};
+    this.toneFilter = null;
+    this.compNode = null;
+    this.busInput = null;
+    this.masterGain = null;
+    this.noiseBuffer = null;
+    this.silentUnlockBuf = null;
+  }
+
   private playSilentIosUnlockPulse() {
     if (!this.ctx) return;
     try {
       if (typeof this.ctx.createBuffer !== "function" || typeof this.ctx.createBufferSource !== "function") {
         return;
       }
-      const buf = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 22050);
+      if (!this.silentUnlockBuf) {
+        this.silentUnlockBuf = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 22050);
+      }
       const src = this.ctx.createBufferSource();
-      src.buffer = buf;
+      src.buffer = this.silentUnlockBuf;
+      src.onended = () => {
+        src.onended = null;
+        try {
+          (src as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      };
       src.connect(this.ctx.destination);
       src.start(0);
     } catch {
@@ -517,9 +574,8 @@ export class BgmSequencer {
 
   private buildMasterBus() {
     if (!this.ctx) return;
+    this.resetAudioBusNodes();
     this.masterGain = this.ctx.createGain();
-    this.toneFilter = null;
-    this.noiseBuffer = null;
 
     let head: AudioNode = this.masterGain;
     try {
@@ -531,9 +587,11 @@ export class BgmSequencer {
         comp.attack.value = 0.005;
         comp.release.value = 0.14;
         comp.connect(this.masterGain);
+        this.compNode = comp;
         head = comp;
       }
     } catch {
+      this.compNode = null;
       head = this.masterGain;
     }
 
@@ -552,6 +610,25 @@ export class BgmSequencer {
     }
 
     this.busInput = head;
+    try {
+      if (typeof this.ctx.createBiquadFilter === "function") {
+        const mkPercFilter = (type: BiquadFilterType, freq: number): BiquadFilterNode => {
+          const f = this.ctx!.createBiquadFilter();
+          f.type = type;
+          f.frequency.value = freq;
+          f.connect(head);
+          return f;
+        };
+        this.percFilters.S = mkPercFilter("bandpass", 1900);
+        this.percFilters.C = mkPercFilter("highpass", 4200);
+        this.percFilters.H = mkPercFilter("highpass", 6200);
+      }
+    } catch {
+      this.percFilters = {};
+    }
+
+    // Pre-allocate shared white noise buffer once on unlock (0 per-step createBuffer GC)
+    this.getNoiseBuffer();
     this.masterGain.connect(this.ctx.destination);
     this.applyMasterGain();
   }
@@ -564,11 +641,9 @@ export class BgmSequencer {
       const len = Math.max(1024, Math.floor(rate * 0.28));
       const buf = this.ctx.createBuffer(1, len, rate);
       const ch = buf.getChannelData(0);
-      // Deterministic retro LFSR-like white noise for crisp 16-bit snare/cymbal hits
-      let seed = 0x51a7f321;
+      // Fill from pre-computed deterministic LFSR white noise LUT
       for (let i = 0; i < len; i++) {
-        seed = (seed * 1664525 + 1013904223) | 0;
-        ch[i] = ((seed >>> 16) / 32768) - 1;
+        ch[i] = BGM_NOISE_LUT[i % BGM_NOISE_LUT_LEN];
       }
       this.noiseBuffer = buf;
       return buf;
@@ -580,33 +655,13 @@ export class BgmSequencer {
   unlock(sharedCtx?: AudioContext | null) {
     if (sharedCtx) {
       if (this.ctx !== sharedCtx) {
-        if (this.masterGain) {
-          try {
-            this.masterGain.disconnect();
-          } catch {
-            // ignore
-          }
-          this.masterGain = null;
-          this.busInput = null;
-          this.toneFilter = null;
-          this.noiseBuffer = null;
-        }
+        this.resetAudioBusNodes();
         this.ctx = sharedCtx;
       }
     } else {
       if (this.ctx && this.ctx.state === "closed") {
-        if (this.masterGain) {
-          try {
-            this.masterGain.disconnect();
-          } catch {
-            // ignore
-          }
-        }
+        this.resetAudioBusNodes();
         this.ctx = null;
-        this.masterGain = null;
-        this.busInput = null;
-        this.toneFilter = null;
-        this.noiseBuffer = null;
       }
       if (!this.ctx) {
         let created: AudioContext | null = null;
@@ -834,9 +889,28 @@ export class BgmSequencer {
     const safeFreq = Math.max(20, Math.min(20000, freq));
     const safeGain = Math.max(0.0002, Math.min(1.0, gainAmt));
     const safeDur = Math.max(0.05, Math.min(10.0, dur));
+    let osc: OscillatorNode | null = null;
+    let env: GainNode | null = null;
+    const cleanup = () => {
+      if (osc) {
+        osc.onended = null;
+        try {
+          (osc as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+      if (env) {
+        try {
+          (env as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+    };
     try {
-      const osc = this.ctx.createOscillator();
-      const env = this.ctx.createGain();
+      osc = this.ctx.createOscillator();
+      env = this.ctx.createGain();
       osc.type = wave;
       osc.frequency.setValueAtTime(safeFreq, startTime);
       if (detuneCents !== 0 && osc.detune && typeof osc.detune.setValueAtTime === "function") {
@@ -847,12 +921,13 @@ export class BgmSequencer {
       env.gain.exponentialRampToValueAtTime(safeGain, startTime + 0.014);
       env.gain.exponentialRampToValueAtTime(0.0001, startTime + safeDur);
 
+      osc.onended = cleanup;
       osc.connect(env);
       env.connect(dest);
       osc.start(startTime);
       osc.stop(startTime + safeDur + 0.02);
     } catch {
-      // Ignore transient WebAudio scheduling errors during track switches
+      cleanup();
     }
   }
 
@@ -862,9 +937,28 @@ export class BgmSequencer {
     const safeFreq = Math.max(20, Math.min(20000, freq));
     const safeGain = Math.max(0.0002, Math.min(0.4, gainAmt));
     const safeDur = Math.max(0.12, Math.min(8.0, dur));
+    let osc: OscillatorNode | null = null;
+    let env: GainNode | null = null;
+    const cleanup = () => {
+      if (osc) {
+        osc.onended = null;
+        try {
+          (osc as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+      if (env) {
+        try {
+          (env as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+    };
     try {
-      const osc = this.ctx.createOscillator();
-      const env = this.ctx.createGain();
+      osc = this.ctx.createOscillator();
+      env = this.ctx.createGain();
       osc.type = "triangle";
       osc.frequency.setValueAtTime(safeFreq, startTime);
 
@@ -873,12 +967,13 @@ export class BgmSequencer {
       env.gain.exponentialRampToValueAtTime(safeGain, startTime + attack);
       env.gain.exponentialRampToValueAtTime(0.0001, startTime + safeDur);
 
+      osc.onended = cleanup;
       osc.connect(env);
       env.connect(dest);
       osc.start(startTime);
       osc.stop(startTime + safeDur + 0.03);
     } catch {
-      // ignore
+      cleanup();
     }
   }
 
@@ -889,9 +984,28 @@ export class BgmSequencer {
 
     // Low pitched body for Kick (K) or Orchestral Timpani (T)
     if (hit === "K" || hit === "T") {
+      let osc: OscillatorNode | null = null;
+      let env: GainNode | null = null;
+      const cleanup = () => {
+        if (osc) {
+          osc.onended = null;
+          try {
+            (osc as unknown as { disconnect?: () => void }).disconnect?.();
+          } catch {
+            // ignore
+          }
+        }
+        if (env) {
+          try {
+            (env as unknown as { disconnect?: () => void }).disconnect?.();
+          } catch {
+            // ignore
+          }
+        }
+      };
       try {
-        const osc = this.ctx.createOscillator();
-        const env = this.ctx.createGain();
+        osc = this.ctx.createOscillator();
+        env = this.ctx.createGain();
         osc.type = hit === "T" ? "triangle" : "sine";
         const startHz = hit === "T" ? 132 : 118;
         const endHz = hit === "T" ? 58 : 38;
@@ -903,23 +1017,43 @@ export class BgmSequencer {
         env.gain.exponentialRampToValueAtTime(safeGain * (hit === "T" ? 1.15 : 1.0), startTime + 0.006);
         env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
 
+        osc.onended = cleanup;
         osc.connect(env);
         env.connect(dest);
         osc.start(startTime);
         osc.stop(startTime + dur + 0.02);
       } catch {
-        // ignore
+        cleanup();
       }
       return;
     }
 
-    // Noise burst for Snare (S), Hi-Hat (H), or Cymbal Crash (C)
+    // Noise burst for Snare (S), Hi-Hat (H), or Cymbal Crash (C) using shared pre-allocated buffer & filters
     const buf = this.getNoiseBuffer();
     if (!buf || typeof this.ctx.createBufferSource !== "function") return;
+    let src: AudioBufferSourceNode | null = null;
+    let env: GainNode | null = null;
+    const cleanup = () => {
+      if (src) {
+        src.onended = null;
+        try {
+          (src as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+      if (env) {
+        try {
+          (env as unknown as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+    };
     try {
-      const src = this.ctx.createBufferSource();
+      src = this.ctx.createBufferSource();
       src.buffer = buf;
-      const env = this.ctx.createGain();
+      env = this.ctx.createGain();
       const dur = hit === "C" ? 0.26 : hit === "S" ? 0.11 : 0.045;
       const vol = hit === "C" ? safeGain * 0.65 : hit === "S" ? safeGain * 0.72 : safeGain * 0.28;
 
@@ -927,20 +1061,14 @@ export class BgmSequencer {
       env.gain.exponentialRampToValueAtTime(vol, startTime + 0.004);
       env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
 
-      if (typeof this.ctx.createBiquadFilter === "function") {
-        const filt = this.ctx.createBiquadFilter();
-        filt.type = hit === "S" ? "bandpass" : "highpass";
-        filt.frequency.value = hit === "S" ? 1900 : hit === "C" ? 4200 : 6200;
-        src.connect(filt);
-        filt.connect(env);
-      } else {
-        src.connect(env);
-      }
-      env.connect(dest);
+      const percDest = (hit === "S" || hit === "H" || hit === "C" ? this.percFilters[hit] : undefined) ?? dest;
+      src.onended = cleanup;
+      src.connect(env);
+      env.connect(percDest);
       src.start(startTime);
       src.stop(startTime + dur + 0.02);
     } catch {
-      // ignore
+      cleanup();
     }
   }
 }
