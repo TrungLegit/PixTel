@@ -187,6 +187,7 @@
 {"created": "2026-12-09T06:50:43.400884+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "decision:20261209065043-pixtel-v454-performance-optimization", "type": "implements", "weight": 1.0}
 {"created": "2026-12-09T06:50:43.400884+00:00", "dst": "file:src/systems/combat.ts", "note": "", "schema_version": 1, "src": "decision:20261209065043-pixtel-v454-performance-optimization", "type": "implements", "weight": 1.0}
 {"created": "2026-12-09T06:50:43.400884+00:00", "dst": "file:vite.config.ts", "note": "", "schema_version": 1, "src": "decision:20261209065043-pixtel-v454-performance-optimization", "type": "implements", "weight": 1.0}
+{"created": "2026-12-09T08:15:27.110003+00:00", "dst": "file:src/data/grandArmory.ts", "note": "", "schema_version": 1, "src": "decision:20261209081446-grand-armory-leaf-chunk", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.378545+00:00", "dst": "file:.agents/skills/codixel/SKILL.md", "note": "", "schema_version": 1, "src": "file:.agents/skills/codixel/package.json", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T13:30:11.809596+00:00", "dst": "file:src/vfx/vfxManager.ts", "note": "", "schema_version": 1, "src": "file:.agents/skills/pixelfx/SKILL.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py", "note": "", "schema_version": 1, "src": "file:.agents/skills/spritecook-polish-sprites/scripts/test_compare_alpha.py", "type": "imports", "weight": 1.0}
@@ -253,6 +254,7 @@
 {"created": "2026-12-01T06:13:40.586291+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-06T10:46:15.117905+00:00", "dst": "file:src/admin/main.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T16:03:39.749517+00:00", "dst": "file:src/data/classes.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:15:26.449328+00:00", "dst": "file:src/data/grandArmory.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:30:28.472899+00:00", "dst": "file:src/data/hiddenItems.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T12:59:55.807243+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T17:42:03.461786+00:00", "dst": "file:src/game.ts", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -585,6 +587,7 @@
 {"created": "2026-11-26T17:16:41.099196+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:src/data/enemies.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:03:53.531717+00:00", "dst": "decision:20261207130254-pixtel-v443-elemental-arsenal", "note": "", "schema_version": 1, "src": "file:src/data/equipments.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-12-07T13:03:53.531717+00:00", "dst": "file:src/data/elementalArsenal.ts", "note": "", "schema_version": 1, "src": "file:src/data/equipments.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-09T08:15:21.567543+00:00", "dst": "file:src/data/grandArmory.ts", "note": "", "schema_version": 1, "src": "file:src/data/equipments.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T07:18:49.591451+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/equipments.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/equipments.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T09:24:41.508788+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/equipments.ts", "type": "relates_to", "weight": 1.0}
@@ -597,6 +600,7 @@
 {"created": "2026-12-06T09:25:51.733990+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/data/expansionWeapons.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:03:58.133454+00:00", "dst": "decision:20261207130254-pixtel-v443-elemental-arsenal", "note": "", "schema_version": 1, "src": "file:src/data/gacha.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/gacha.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-09T08:15:20.994907+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/data/grandArmory.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.507729+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/data/guildConfig.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:29.507729+00:00", "dst": "file:server/guildService.ts", "note": "", "schema_version": 1, "src": "file:src/data/guildConfig.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:31.136917+00:00", "dst": "decision:20261204083425-phase-3-serverauthoritative-escrow", "note": "", "schema_version": 1, "src": "file:src/data/guildVaultMissionTypes.ts", "type": "relates_to", "weight": 1.0}
@@ -610,6 +614,7 @@
 {"created": "2026-11-25T09:24:41.938228+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/data/items.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/exoticItems.ts", "note": "", "schema_version": 1, "src": "file:src/data/items.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/gacha.ts", "note": "", "schema_version": 1, "src": "file:src/data/items.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-09T08:15:22.731847+00:00", "dst": "file:src/data/grandArmory.ts", "note": "", "schema_version": 1, "src": "file:src/data/items.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/hiddenItems.ts", "note": "", "schema_version": 1, "src": "file:src/data/items.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T04:21:14.172870+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/items.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/types.ts", "note": "", "schema_version": 1, "src": "file:src/data/items.ts", "type": "imports", "weight": 1.0}
@@ -618,6 +623,7 @@
 {"created": "2026-12-07T13:03:56.571464+00:00", "dst": "decision:20261207130254-pixtel-v443-elemental-arsenal", "note": "", "schema_version": 1, "src": "file:src/data/lootTables.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-12-07T13:03:56.571464+00:00", "dst": "file:src/data/elementalArsenal.ts", "note": "", "schema_version": 1, "src": "file:src/data/lootTables.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T12:15:52.528036+00:00", "dst": "file:src/data/enemies.ts", "note": "", "schema_version": 1, "src": "file:src/data/lootTables.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:15:23.814557+00:00", "dst": "file:src/data/grandArmory.ts", "note": "", "schema_version": 1, "src": "file:src/data/lootTables.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T07:18:50.570921+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/data/lootTables.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-25T09:24:43.266289+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/data/lootTables.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T15:55:55.236163+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:src/data/lootTables.ts", "type": "depends_on", "weight": 1.0}
@@ -651,6 +657,7 @@
 {"created": "2026-12-07T13:03:57.612537+00:00", "dst": "decision:20261207130254-pixtel-v443-elemental-arsenal", "note": "", "schema_version": 1, "src": "file:src/data/recipes.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-11-25T07:18:51.230972+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/data/recipes.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/gacha.ts", "note": "", "schema_version": 1, "src": "file:src/data/recipes.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-09T08:15:23.268237+00:00", "dst": "file:src/data/grandArmory.ts", "note": "", "schema_version": 1, "src": "file:src/data/recipes.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/hiddenItems.ts", "note": "", "schema_version": 1, "src": "file:src/data/recipes.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-11-25T04:21:14.597706+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/data/recipes.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-11-25T09:24:42.361940+00:00", "dst": "file:src/data/items.ts", "note": "", "schema_version": 1, "src": "file:src/data/recipes.ts", "type": "relates_to", "weight": 1.0}
@@ -662,6 +669,7 @@
 {"created": "2026-12-06T08:32:18.606328+00:00", "dst": "file:src/net/authApi.ts", "note": "", "schema_version": 1, "src": "file:src/data/servers.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-07T13:03:55.069935+00:00", "dst": "decision:20261207130254-pixtel-v443-elemental-arsenal", "note": "", "schema_version": 1, "src": "file:src/data/sets.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/data/equipments.ts", "note": "", "schema_version": 1, "src": "file:src/data/sets.ts", "type": "imports", "weight": 1.0}
+{"created": "2026-12-09T08:15:22.143539+00:00", "dst": "file:src/data/grandArmory.ts", "note": "", "schema_version": 1, "src": "file:src/data/sets.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:31:37.247399+00:00", "dst": "file:src/types/item.ts", "note": "", "schema_version": 1, "src": "file:src/data/sets.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T01:31:35.243345+00:00", "dst": "decision:20261201013105-lazyload-optional-ui-screens", "note": "", "schema_version": 1, "src": "file:src/data/tutorialSteps.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T01:00:48.295687+00:00", "dst": "decision:20261201010033-add-additive-solo-trials", "note": "", "schema_version": 1, "src": "file:src/data/types.ts", "type": "relates_to", "weight": 1.0}
@@ -1781,6 +1789,7 @@
 {"created": "2026-12-06T10:46:10.445193+00:00", "dst": "file:supabase/functions/pixtel-api/adminRoutes.ts", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/index.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-06T08:32:58.950194+00:00", "dst": "file:supabase/functions/pixtel-api/liveRoutes.ts", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/index.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-07T13:04:01.240300+00:00", "dst": "decision:20261207130254-pixtel-v443-elemental-arsenal", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/itemCatalog.ts", "type": "implements", "weight": 1.0}
+{"created": "2026-12-09T08:15:24.867064+00:00", "dst": "file:src/data/grandArmory.ts", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/itemCatalog.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-06T10:46:09.231482+00:00", "dst": "file:supabase/functions/pixtel-api/index.ts", "note": "", "schema_version": 1, "src": "file:supabase/functions/pixtel-api/itemCatalog.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:15.713391+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201060000_player_profiles_and_cloud_saves.sql", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:23:20.319565+00:00", "dst": "decision:20261201061434-persist-gateway-social-and", "note": "", "schema_version": 1, "src": "file:supabase/migrations/20261201070000_gateway_social_moderation.sql", "type": "relates_to", "weight": 1.0}
@@ -1900,6 +1909,7 @@
 {"created": "2026-12-05T17:42:03.028452+00:00", "dst": "file:tests/crashResilienceTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-07T13:05:05.083955+00:00", "dst": "file:tests/elementalArsenalTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T08:55:01.293821+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:15:25.907255+00:00", "dst": "file:tests/grandArmoryTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:33:32.814893+00:00", "dst": "file:tests/heroAnimationSystemTests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "depends_on", "weight": 1.0}
 {"created": "2026-12-09T06:50:57.550489+00:00", "dst": "file:tests/perfWave2Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-04T08:34:42.634689+00:00", "dst": "file:tests/phase3Tests.ts", "note": "", "schema_version": 1, "src": "file:tests/featureTests.ts", "type": "relates_to", "weight": 1.0}
@@ -1908,6 +1918,7 @@
 {"created": "2026-12-04T06:36:17.551758+00:00", "dst": "file:tests/phase4MigrationTests.ts", "note": "", "schema_version": 1, "src": "file:tests/fixtures/legacySaves.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:46:51.869475+00:00", "dst": "file:src/ui/ForgeModal.ts", "note": "", "schema_version": 1, "src": "file:tests/forgeLayoutTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:46:51.869475+00:00", "dst": "file:tests/featureTests.ts", "note": "", "schema_version": 1, "src": "file:tests/forgeLayoutTests.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:15:25.395184+00:00", "dst": "file:src/data/grandArmory.ts", "note": "", "schema_version": 1, "src": "file:tests/grandArmoryTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:33:32.272880+00:00", "dst": "file:src/graphics/pixelfxHeroModels.ts", "note": "", "schema_version": 1, "src": "file:tests/heroAnimationSystemTests.ts", "type": "tests", "weight": 1.0}
 {"created": "2026-12-07T14:29:08.918323+00:00", "dst": "decision:20261207142904-pixtel-v448-hero", "note": "", "schema_version": 1, "src": "file:tests/heroModelPerfAndSilhouetteTests.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:12:47.807829+00:00", "dst": "file:src/data/lootTables.ts", "note": "", "schema_version": 1, "src": "file:tests/lootEconomyTests.ts", "type": "tests", "weight": 1.0}
@@ -1968,6 +1979,7 @@
 {"created": "2026-12-01T01:32:13.861172+00:00", "dst": "decision:20261201013208-split-eager-modules-by", "note": "", "schema_version": 1, "src": "file:vite.config.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-09T06:51:27.017114+00:00", "dst": "decision:20261209065043-pixtel-v454-performance-optimization", "note": "", "schema_version": 1, "src": "file:vite.config.ts", "type": "implements", "weight": 1.0}
 {"created": "2026-12-05T06:43:39.194084+00:00", "dst": "file:package.json", "note": "", "schema_version": 1, "src": "file:vite.config.ts", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-09T08:15:24.339694+00:00", "dst": "file:src/data/grandArmory.ts", "note": "", "schema_version": 1, "src": "file:vite.config.ts", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:43:32.630990+00:00", "dst": "file:index.html", "note": "", "schema_version": 1, "src": "file:wiki/index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:14:12.866133+00:00", "dst": "file:src/wiki/wikiApp.ts", "note": "", "schema_version": 1, "src": "file:wiki/index.html", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T09:09:10.244814+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "task:20261201090910-validate-mergedmain-coop-counter", "type": "relates_to", "weight": 1.0}

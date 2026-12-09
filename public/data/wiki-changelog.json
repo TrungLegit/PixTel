@@ -2,9 +2,14 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-09",
-  "latestVersion": "PIXTEL v4.5.4",
-  "totalEntries": 140,
+  "latestVersion": "PIXTEL v4.6.0",
+  "totalEntries": 141,
   "versions": [
+    {
+      "versionGroup": "v4.6",
+      "count": 1,
+      "latestDate": "2026-12-09"
+    },
     {
       "versionGroup": "v4.5",
       "count": 6,
@@ -122,6 +127,104 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-09-dai-kho-trang-bi-200-mon-moi-10-bo-set-3-mon",
+      "rawTimestamp": "2026-12-09 08:15",
+      "date": "2026-12-09",
+      "time": "08:15",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Đại Kho Trang Bị 200 Món Mới, 10 Bộ Set 3 Món & 50 Bản Vẽ Rèn (`PIXTEL v4.6.0`)",
+      "commitOrBranch": "`main` (mở rộng sạch trên nền `c8472c6` `PIXTEL v4.5.4`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.6.0` — Grand Armory Expansion (`200` Trang Bị Mới · Tổng `420` Vật Phẩm · `5` Class × `4` Ô × `5` Tier `Lv.1–28`)",
+      "version": "PIXTEL v4.6.0",
+      "versionGroup": "v4.6",
+      "highlights": [
+        "**1. Đại Kho 200 Trang Bị Mới (`src/data/grandArmory.ts`, `src/data/equipments.ts`):**",
+        "**100 Vũ khí khóa Class (`20` món × `5` Class · `T1 → T5`, `Lv.2 → Lv.28`):** Prism Knight (kiếm/trọng kiếm/kích/rìu/thương/chùy), Chroma Mage (đũa/trượng/cầu phép/pháp điển/quyền trượng), Bit Rogue (song dao/kukri/móng vuốt/chakram/chủy thủ/liêm/song đao), Pixel Tinker (súng lục/hoa cải/carbine/cối cháy/railgun/tên lửa/đại bác), và Chroma Ranger (**10 Cung + 10 Nỏ** phủ trọn đủ **8 phân nhánh `RangerWeaponSubtype`** với đầy đủ `rangerSpec`).",
+        "**35 Mũ (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, **35 Áo Giáp (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, và **30 Phụ Kiện/Nhẫn/Chip (`10` chuyên Class T3 & T5 + `20` đa dụng T1–T5)**.",
+        "Phủ đủ **5 Tier (`T1: 25`, `T2: 40`, `T3: 50`, `T4: 41`, `T5: 44`)**, **6 phẩm chất** (`common`, `uncommon`, `rare`, `epic`, `cursed` `8` món, `legendary`), **9 Nguyên Tố chuẩn** (`fire`, `ice`, `nature`, `volt`, `wind`, `quake`, `void`, `chroma`, `prism`), `weaponSkillId` hợp lệ theo Class, khung icon 24×24 `codixel-icons.json`, bảng màu Paper-Doll riêng biệt và **29 nội tại chiến đấu sống `ItemEffectSystem`**.",
+        "**2. 10 Bộ Set 3 Món Mới (`src/data/sets.ts`):**",
+        "**5 Bộ Set Chuyên Biệt Theo Class (T3):** *Bộ Pháo Đài Lăng Kính* (Vệ Binh), *Bộ Tinh Vân Nguyên Tố* (Pháp Sư), *Bộ Ảo Ảnh Tách Bit* (Sát Thủ), *Bộ Mạch Lượng Tử Quá Tải* (Kỹ Sư), và *Bộ Truy Phong Xạ Thần* (Xạ Thủ).",
+        "**5 Bộ Set Nguyên Tố / Endgame Đa Dụng (T2–T5):** *Bộ Lục Diệp Sinh Trường* (T2), *Bộ Băng Hà Bất Diệt* (T3), *Bộ Nham Thạch Cự Thần* (T4), *Bộ Thực Nhật Hư Vô* (T4 Nguyền Rủa), và *Bộ Thiên Đỉnh Thất Sắc* (T5 Huyền Thoại).",
+        "**3. Tích Hợp Kinh Tế, Rèn, Bảng Rơi, Wiki, Edge Catalog & Leaf Chunk (`src/data/{items,recipes,lootTables}.ts`, `vite.config.ts`, `public/data/*`, `supabase/functions/pixtel-api/itemCatalog.ts`):**",
+        "Bổ sung **67 món T1–T3** vào `MERCHANT_STOCK` của Thương Nhân Mira (`buyPrice >= sellPrice`), **50 bản vẽ mới** vào `FORGE_RECIPES` (đủ 5 Class & trọn bộ 30 mảnh của 10 Bộ Set mới), và phân bổ **100% trang bị T2–T5 (`175` món)** vào bảng rơi của **12 Mini-Boss & Boss** (giữ nguyên 14 quái thường `<= 7` rolls & `boss_volcano_null` không đổi).",
+        "Tách `src/data/grandArmory.ts` + `src/data/rangerPresets.ts` thành leaf chunk `game-armory` (`98.24 kB`, gzip `24.57 kB`) trong `vite.config.ts`, giữ `game-data` ở `479.65 kB` (`< 500 kB`) với **`0` cảnh báo circular chunk**.",
+        "Xuất lại `public/data/map-drops.json` / `.csv` (`95` bảng, `1,024` dòng, `354` vật phẩm, `0` lỗ hổng), `public/data/wiki-catalog.json` (`420` vật phẩm, `135` bản vẽ) & `wiki-changelog.json`, đồng bộ `EDGE_ITEM_CATALOG` (`420` vật phẩm) cho Admin Dashboard.",
+        "**4. Kiểm Định Tự Động Suite 60 (`tests/grandArmoryTests.ts`, `tests/featureTests.ts`):**",
+        "Bổ sung **Suite 60** xác minh đúng 200 trang bị mới, cân bằng Class/Slot/Tier/Rarity/Element/Ranger Subtypes, khóa vũ khí theo Class, kích hoạt thực tế Set Bonus 3 món qua `InventorySystem` + `recalculatePlayerStats`, 50 bản vẽ rèn, kho thương nhân và 0 trang bị T2–T5 mồ côi khỏi bảng rơi."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Đại Kho 200 Trang Bị Mới (`src/data/grandArmory.ts`, `src/data/equipments.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**100 Vũ khí khóa Class (`20` món × `5` Class · `T1 → T5`, `Lv.2 → Lv.28`):** Prism Knight (kiếm/trọng kiếm/kích/rìu/thương/chùy), Chroma Mage (đũa/trượng/cầu phép/pháp điển/quyền trượng), Bit Rogue (song dao/kukri/móng vuốt/chakram/chủy thủ/liêm/song đao), Pixel Tinker (súng lục/hoa cải/carbine/cối cháy/railgun/tên lửa/đại bác), và Chroma Ranger (**10 Cung + 10 Nỏ** phủ trọn đủ **8 phân nhánh `RangerWeaponSubtype`** với đầy đủ `rangerSpec`).",
+          "depth": 1
+        },
+        {
+          "text": "**35 Mũ (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, **35 Áo Giáp (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, và **30 Phụ Kiện/Nhẫn/Chip (`10` chuyên Class T3 & T5 + `20` đa dụng T1–T5)**.",
+          "depth": 1
+        },
+        {
+          "text": "Phủ đủ **5 Tier (`T1: 25`, `T2: 40`, `T3: 50`, `T4: 41`, `T5: 44`)**, **6 phẩm chất** (`common`, `uncommon`, `rare`, `epic`, `cursed` `8` món, `legendary`), **9 Nguyên Tố chuẩn** (`fire`, `ice`, `nature`, `volt`, `wind`, `quake`, `void`, `chroma`, `prism`), `weaponSkillId` hợp lệ theo Class, khung icon 24×24 `codixel-icons.json`, bảng màu Paper-Doll riêng biệt và **29 nội tại chiến đấu sống `ItemEffectSystem`**.",
+          "depth": 1
+        },
+        {
+          "text": "**2. 10 Bộ Set 3 Món Mới (`src/data/sets.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**5 Bộ Set Chuyên Biệt Theo Class (T3):** *Bộ Pháo Đài Lăng Kính* (Vệ Binh), *Bộ Tinh Vân Nguyên Tố* (Pháp Sư), *Bộ Ảo Ảnh Tách Bit* (Sát Thủ), *Bộ Mạch Lượng Tử Quá Tải* (Kỹ Sư), và *Bộ Truy Phong Xạ Thần* (Xạ Thủ).",
+          "depth": 1
+        },
+        {
+          "text": "**5 Bộ Set Nguyên Tố / Endgame Đa Dụng (T2–T5):** *Bộ Lục Diệp Sinh Trường* (T2), *Bộ Băng Hà Bất Diệt* (T3), *Bộ Nham Thạch Cự Thần* (T4), *Bộ Thực Nhật Hư Vô* (T4 Nguyền Rủa), và *Bộ Thiên Đỉnh Thất Sắc* (T5 Huyền Thoại).",
+          "depth": 1
+        },
+        {
+          "text": "**3. Tích Hợp Kinh Tế, Rèn, Bảng Rơi, Wiki, Edge Catalog & Leaf Chunk (`src/data/{items,recipes,lootTables}.ts`, `vite.config.ts`, `public/data/*`, `supabase/functions/pixtel-api/itemCatalog.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung **67 món T1–T3** vào `MERCHANT_STOCK` của Thương Nhân Mira (`buyPrice >= sellPrice`), **50 bản vẽ mới** vào `FORGE_RECIPES` (đủ 5 Class & trọn bộ 30 mảnh của 10 Bộ Set mới), và phân bổ **100% trang bị T2–T5 (`175` món)** vào bảng rơi của **12 Mini-Boss & Boss** (giữ nguyên 14 quái thường `<= 7` rolls & `boss_volcano_null` không đổi).",
+          "depth": 1
+        },
+        {
+          "text": "Tách `src/data/grandArmory.ts` + `src/data/rangerPresets.ts` thành leaf chunk `game-armory` (`98.24 kB`, gzip `24.57 kB`) trong `vite.config.ts`, giữ `game-data` ở `479.65 kB` (`< 500 kB`) với **`0` cảnh báo circular chunk**.",
+          "depth": 1
+        },
+        {
+          "text": "Xuất lại `public/data/map-drops.json` / `.csv` (`95` bảng, `1,024` dòng, `354` vật phẩm, `0` lỗ hổng), `public/data/wiki-catalog.json` (`420` vật phẩm, `135` bản vẽ) & `wiki-changelog.json`, đồng bộ `EDGE_ITEM_CATALOG` (`420` vật phẩm) cho Admin Dashboard.",
+          "depth": 1
+        },
+        {
+          "text": "**4. Kiểm Định Tự Động Suite 60 (`tests/grandArmoryTests.ts`, `tests/featureTests.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung **Suite 60** xác minh đúng 200 trang bị mới, cân bằng Class/Slot/Tier/Rarity/Element/Ranger Subtypes, khóa vũ khí theo Class, kích hoạt thực tế Set Bonus 3 món qua `InventorySystem` + `recalculatePlayerStats`, 50 bản vẽ rèn, kho thương nhân và 0 trang bị T2–T5 mồ côi khỏi bảng rơi.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/grandArmory.ts",
+        "src/data/{equipments,sets,items,recipes,lootTables}.ts",
+        "vite.config.ts",
+        "supabase/functions/pixtel-api/itemCatalog.ts",
+        "public/data/{map-drops.json,map-drops.csv,wiki-catalog.json,wiki-changelog.json}",
+        "tests/grandArmoryTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/data/grandArmory.ts` (mới), `src/data/{equipments,sets,items,recipes,lootTables}.ts`, `vite.config.ts`, `supabase/functions/pixtel-api/itemCatalog.ts`, `public/data/{map-drops.json,map-drops.csv,wiki-catalog.json,wiki-changelog.json}`, `tests/grandArmoryTests.ts` (mới, **Suite 60**), `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run export:map-drops`, `npm run build:wiki`, `npm run typecheck`, `npm test` (**148/148 suites PASS** gồm **Suite 60** mới), `npm run build` (`0` circular chunk, `game-armory` `98.24 kB`, `game-data` `479.65 kB`), `npm run build:server`, và `node scripts/check-secrets.mjs --strict`.",
+      "handoff": "Không có breaking change; bảo toàn 100% quy tắc 4 ô trang bị (không có giày), 14 quái thường `<= 7` rolls, `boss_volcano_null` nguyên bản và tương thích Save V2/V3.",
+      "nextSteps": "Có thể bổ sung thêm icon Codixel 24×24 độc bản cho các dòng vũ khí/giáp T5 Grand Armory trong đợt nghệ thuật tiếp theo hoặc mở sự kiện săn Boss theo tuần xoay vòng 10 Bộ Set mới."
+    },
     {
       "id": "2026-12-09-toi-uu-toan-dien-5-tang-performance-optimiza",
       "rawTimestamp": "2026-12-09 06:47",

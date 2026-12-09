@@ -14,6 +14,7 @@ import { EXOTIC_ITEMS } from "./exoticItems";
 import { GACHA_KEY_ITEMS, SEASONAL_ITEMS } from "./gacha";
 import { HIDDEN_ITEMS } from "./hiddenItems";
 import { EVENT_EXCLUSIVE_ITEMS } from "./eventItemCatalog";
+import { GRAND_ARMORY_MERCHANT_IDS } from "./grandArmory";
 
 export const CLASS_DISPLAY_NAMES: Record<ClassId, string> = {
   prism_knight: "Vệ Binh Lăng Kính",
@@ -1506,6 +1507,8 @@ export const MERCHANT_STOCK = [
   "mat_pigment_quake",
   "mat_pigment_void",
   "mat_pigment_chroma",
+  // Grand Armory v4.6.0 Curated T1-T3 Stock (All 5 Classes + Universal)
+  ...GRAND_ARMORY_MERCHANT_IDS,
 ];
 
 let uidSeq = 1;

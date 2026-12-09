@@ -1,4 +1,5 @@
 import { SET_BONUSES } from "./equipments";
+import { GRAND_ARMORY_SET_BONUSES } from "./grandArmory";
 import type { SetBonusDefinition } from "../types/item";
 
 export const CORE_SET_BONUSES: Record<string, SetBonusDefinition> = {
@@ -84,6 +85,7 @@ export const ALL_SET_BONUSES: Record<string, SetBonusDefinition> = {
   ),
   ...CORE_SET_BONUSES,
   ...ARSENAL_SET_BONUSES,
+  ...GRAND_ARMORY_SET_BONUSES,
 };
 
 export function getSetBonusDef(setId?: string): SetBonusDefinition | undefined {
