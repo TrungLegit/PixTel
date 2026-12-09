@@ -1,12 +1,12 @@
 # Project Brain Index
-*Generated: 2026-12-09T08:22:31.404058+00:00*
+*Generated: 2026-12-09T08:31:32.693304+00:00*
 
 ## Description
 > **Thế giới mở 16-Bit Action RPG trên trình duyệt (PC · Mobile Twin-Stick PWA · Co-op Online 2–4 Người)** — Khởi hành cùng **5 Hệ Phái** với vũ khí khởi đầu đặc trưng và kỹ năng định hướng `[E]` kiểu
 
 ## Main Modules
-- **src/** (304 files)
-- **tests/** (49 files)
+- **src/** (305 files)
+- **tests/** (50 files)
 - **public/** (48 files)
 - **.agents/** (38 files)
 - **docs/** (33 files)
@@ -14,26 +14,28 @@
 ## Central Nodes
 - `file:src/game.ts` (file, 149 links): Pooled _render DrawQueueSlots, cached ENEMY_LV_TAG_CACHE & map NPCs, batched lighter passes via vfx.lightCollector, eliminated 50 Math.hypot, kept CRLF & exact homeX rounding.
 - `file:src/vfx/vfxManager.ts` (file, 113 links): Replaced splice with active-count swap-and-pop pools, cached damage text stamps, batched lighter draws with fixed savedAlpha state tracking.
-- `file:tests/featureTests.ts` (file, 110 links): Registered Suite 58 (Resources), Suite 59 (Perf Wave 2), and Suite 60 (v4.5.5 Non-Circular PixelFX VFX) bringing total automated feature suites to 148.
+- `file:tests/featureTests.ts` (file, 111 links): Registered Suite 60 (Grand Armory) and Suite 61 (v4.6.1 Non-Circular PixelFX VFX) bringing total automated feature suites to 149.
 - `file:src/systems/combat.ts` (file, 73 links): Replaced 107 Math.hypot with AABB+distSq, pooled Set/enemy snapshots and scratch buffers, swap-and-popped removals, preserving v4.5.3 Overdrive parity.
-- `file:DEV_LOG.md` (file, 69 links): Updated current stage snapshot and prepended PIXTEL v4.5.5 Non-Circular PixelFX VFX Overhaul atop v4.5.4 Perf Wave 2 + v4.5.3 Resources.
+- `file:DEV_LOG.md` (file, 70 links): Updated current stage snapshot and prepended PIXTEL v4.6.1 Non-Circular PixelFX VFX Overhaul atop v4.6.0 Grand Armory.
 - `file:src/main.ts` (file, 55 links): Lazy-loaded HomeScreenUI, ClassSelectUI, AuthModalUI, RenameModalUI via race-guarded dynamic imports, cutting main chunk from 716.10 kB to 58.98 kB.
 - `file:src/ui/HUD.ts` (file, 53 links): Cached static minimap layer onto offscreen canvas (-35.6% fillRect, -71.4% save/restore), cached skill tooltip layout, and reused scratch collections.
 - `file:server/coopServer.ts` (file, 48 links): Added 6 O(1) Gateway peer indexes, >128 KB WS backpressure drop for non-critical relays, precompiled banned word matchers, and bounded session/chat sweeps.
+- `file:src/data/items.ts` (file, 45 links): Appended GRAND_ARMORY_MERCHANT_IDS (curated T1-T3 stock across all 5 classes) to MERCHANT_STOCK.
 - `decision:20261204083425-phase-3-serverauthoritative-escrow` (decision, 41 links): Implement atomic 2-way escrow trading (offerRevision race guard, 30s grace, crash recovery, WS v3 save_sync), 4-role guilds with shared vault quotas, ISO UTC+7 weekly missions, guild chat, and [G] Guild / [K] Gacha UI split.
-- `decision:20261201053853-use-supabase-auth-and` (decision, 38 links): Replace local JSON/scrypt account creation with Supabase Auth, retain unique usernames in profiles, and require old users to register again while importing existing browser-local saves. Server REST validates Supabase access tokens and accesses player saves through an adapter.
 
 ## Recent Decisions
-- **PIXTEL v4.5.5 — Non-Circular PixelFX VFX Overhaul (12 Sculptural Silhouettes, Zero Concentric Rings)** (`decision:20261209082229-pixtel-v455-noncircular`): Replaced circular ring primitives (p.ring/p.glowRing) across 12 PixTel pixelfx VFX modules with distinct sculptural pixel silhouettes verified < 2ms/frame via pixelfx/scripts/check.mjs and guarded by Suite 60 (148/148 PASS) merged atop v4.5.4.
+- **PIXTEL v4.6.1 — Non-Circular PixelFX VFX Overhaul (12 Sculptural Silhouettes, Zero Concentric Rings)** (`decision:20261209083131-pixtel-v461-noncircular`): Replaced circular ring primitives (p.ring/p.glowRing) across 12 PixTel pixelfx VFX modules with distinct sculptural pixel silhouettes verified < 2ms/frame via pixelfx/scripts/check.mjs and guarded by Suite 61 (149/149 PASS) merged atop v4.6.0 Grand Armory.
+- **Grand Armory Leaf Chunk & Compact Blueprint Architecture (v4.6.0)** (`decision:20261209081446-grand-armory-leaf-chunk`): Built 200 new equipment items via compact typed blueprints in src/data/grandArmory.ts + rangerPresets.ts inside a pure acyclic Vite leaf chunk (game-armory, 98.24 kB) so game-data stays under 500 kB with 0 circular chunks, while distributing 100% of T2-T5 drops into 12 Mini-Bosse
 - **PIXTEL v4.5.4 Performance Optimization Swarm Wave 2** (`decision:20261209065043-pixtel-v454-performance-optimization`): Eliminated 2 circular chunks, cut main entry 716->59 kB (-91.8%), pooled combat/VFX/render slots (0 Math.hypot), cleaned up 100% WebAudio nodes, cached HUD minimap/UI DOM, and added O(1) Gateway/Guild/Trade indexes + WS backpressure + Co-op compaction (-59.5%).
 - **PIXTEL v4.5.3 5-Class Custom Resource System & Per-Class Overdrive [Q]** (`decision:20261207160331-pixtel-v453-5class-custom`): Implemented bespoke class resource profiles for all 5 classes (Knight TL 120, Mage ML 140, Rogue NN 100, Tinker ĐN 120 with +40% turret regen aura, Ranger TT 110) with regenDelay, passive refunds, staminaCostPct discounts, and zero slow-walk exhaustion, plus distinct per-class Ov
 - **PIXTEL v4.4.4 Real-Footage Promo Suite, README Overhaul & Multi-Platform Launch Kit (Merged with v4.5.2)** (`decision:20261207154340-pixtel-v444-realfootage-promo`): Merged 100% real-gameplay PIXTEL v4.4.4 promo suite (4 MP4s, 4 GIFs, 14 PNGs, 4 Key Art via 4P WS + Mobile ?cinema=1), Co-op overlays, OG banner, README overhaul, 6 marketing/ docs, and preview report cleanly onto v4.5.2.
-- **v4.5.2 7-State Animation Overhaul merged with v4.4.8 Perf, v4.5.0 Rework, Perf Swarm & v4.5.1 Raid Bosses** (`decision:20261207153334-v452-7state-animation-overhaul`): Unified v4.5.2 7-state hero choreography (Strafe & Kite leg split, Smear Arcs, 60fps hitstop) cleanly atop v4.4.8 (cached getTintedCanvas, LRU 420, single merged lighter composite pass), v4.5.0 (skillRecastKind E2 & 5-class rework), Perf Swarm (1442a34) and v4.5.1 (4-role mobs & 
 
 ## Stale Files (Need Re-reading)
 - `file:.brain/INDEX.md` (.brain/INDEX.md)
 - `file:.brain/edges.jsonl` (.brain/edges.jsonl)
 - `file:.brain/nodes.jsonl` (.brain/nodes.jsonl)
+- `file:public/data/map-drops.csv` (public/data/map-drops.csv)
+- `file:public/data/map-drops.json` (public/data/map-drops.json)
 - `file:public/data/wiki-catalog.json` (public/data/wiki-catalog.json)
 - `file:.agents/skills/codixel/LICENSE` (.agents/skills/codixel/LICENSE)
 - `file:.agents/skills/codixel/SKILL.md` (.agents/skills/codixel/SKILL.md)
@@ -64,3 +66,4 @@
 - `file:.agents/skills/spritecook-generate-tilesets/SKILL.md` (.agents/skills/spritecook-generate-tilesets/SKILL.md)
 - `file:.agents/skills/spritecook-polish-sprites/.gitignore` (.agents/skills/spritecook-polish-sprites/.gitignore)
 - `file:.agents/skills/spritecook-polish-sprites/SKILL.md` (.agents/skills/spritecook-polish-sprites/SKILL.md)
+- `file:.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py` (.agents/skills/spritecook-polish-sprites/scripts/compare_alpha.py)

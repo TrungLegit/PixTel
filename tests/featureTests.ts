@@ -9456,6 +9456,10 @@ async function runAsyncSuitesAndPrint() {
     results.push(await runPerfWave2Tests(makeMockCanvas));
   }
   {
+    const { runGrandArmoryTests } = await import("./grandArmoryTests");
+    results.push(runGrandArmoryTests(makeTestPlayer));
+  }
+  {
     const { runNonCircularVfxTests } = await import("./nonCircularVfxTests");
     results.push(runNonCircularVfxTests());
   }

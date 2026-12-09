@@ -2,12 +2,17 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-09",
-  "latestVersion": "PIXTEL v4.5.5",
-  "totalEntries": 141,
+  "latestVersion": "PIXTEL v4.6.1",
+  "totalEntries": 142,
   "versions": [
     {
+      "versionGroup": "v4.6",
+      "count": 2,
+      "latestDate": "2026-12-09"
+    },
+    {
       "versionGroup": "v4.5",
-      "count": 7,
+      "count": 6,
       "latestDate": "2026-12-09"
     },
     {
@@ -124,17 +129,17 @@
   "entries": [
     {
       "id": "2026-12-09-dai-tu-12-hieu-ung-pixelfx-phi-tron-zero-con",
-      "rawTimestamp": "2026-12-09 00:20",
+      "rawTimestamp": "2026-12-09 00:30",
       "date": "2026-12-09",
-      "time": "00:20",
+      "time": "00:30",
       "timezone": "UTC+7",
       "author": "chu0n6-iot",
-      "title": "Đại Tu 12+ Hiệu Ứng `pixelfx` Phi-Tròn (Zero Concentric Rings) & Bảng Preview Trực Quan (`PIXTEL v4.5.5`)",
-      "commitOrBranch": "`main` (hợp nhất sạch trên nền `c8472c6` `v4.5.4` + `850b69f` `v4.5.3` + `e62baa3` `v4.5.2`, push dưới tên `chu0n6-iot`)",
+      "title": "Đại Tu 12+ Hiệu Ứng `pixelfx` Phi-Tròn (Zero Concentric Rings) & Bảng Preview Trực Quan (`PIXTEL v4.6.1`)",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `22a4add` `v4.6.0` + `c8472c6` `v4.5.4` + `850b69f` `v4.5.3` + `e62baa3` `v4.5.2`, push dưới tên `chu0n6-iot`)",
       "commitNotes": [],
-      "stage": "`PIXTEL v4.5.5` — Non-Circular PixelFX VFX Overhaul (12 Sculptural Pixel-Art Silhouettes, Zero `p.ring`/`p.glowRing`, Refreshed Batch 1 Contact Sheet & GIFs)",
-      "version": "PIXTEL v4.5.5",
-      "versionGroup": "v4.5",
+      "stage": "`PIXTEL v4.6.1` — Non-Circular PixelFX VFX Overhaul (12 Sculptural Pixel-Art Silhouettes, Zero `p.ring`/`p.glowRing`, Refreshed Batch 1 Contact Sheet & GIFs)",
+      "version": "PIXTEL v4.6.1",
+      "versionGroup": "v4.6",
       "highlights": [
         "**1. Loại bỏ toàn bộ hình khối vòng tròn lặp lại trên 3 hiệu ứng Trang Bị Batch 1 (`src/vfx/pixelfx/fx/pixtel/b1_item_*.js`):**",
         "**`b1_item_tempest_astrolabe.js`:** Thay vòng chấm + vòng xung kích bằng **khung la bàn chữ thập kim cương nén vào kèm 3 dải gió chữ S**, kích nổ thành **cột lốc xoáy đứng + sét 3 nhánh chẻ trời** (`bolt`/`forks`) và 2 vệt gió cuốn nền.",
@@ -153,7 +158,7 @@
         "**3. Preview trực quan, kiểm duyệt hình ảnh & tự động hóa (`preview for devs/`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts`):**",
         "Bổ sung fallback font Linux (`DejaVuSans`/`LiberationSans`) vào `scripts/production/export_batch1_previews.py` và xuất mới toàn bộ `batch1_items_vfx_sheet.png` + 4 ảnh động GIF (`batch1_item_*_fx.gif`).",
         "Xuất và kiểm duyệt trực quan **Bảng 12 Hình Khối Phi-Tròn (`v453_non_circular_vfx_gallery.png`)** và **Contact Sheet 8 Hiệu Ứng Quái & Chiến Đấu (`v453_mob_combat_non_circular_vfx_sheet.png`)**, ghi báo cáo `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md` và cập nhật `preview for devs/README.md`.",
-        "Bổ sung **Suite 60** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ."
+        "Bổ sung **Suite 61** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ."
       ],
       "bullets": [
         {
@@ -225,7 +230,7 @@
           "depth": 1
         },
         {
-          "text": "Bổ sung **Suite 60** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ.",
+          "text": "Bổ sung **Suite 61** (`tests/nonCircularVfxTests.ts`) kiểm tra khóa cứng 0 `p.ring()`/`p.glowRing()`, 0 `Math.random()`, đầu ra dual-buffer, kết thúc rỗng sạch, loop liền mạch & tính tất định trên tất cả 13 module & các chế độ phụ.",
           "depth": 1
         }
       ],
@@ -241,10 +246,108 @@
         "DEV_LOG.md",
         ".brain/"
       ],
-      "filesText": "`src/vfx/pixelfx/fx/pixtel/{b1_item_tempest_astrolabe,b1_item_chrono_disruptor,b1_item_crimson_ward,b1_mob_chrono_arbiter,b1_mob_amber_crucible,b1_mob_zephyr_moth,b1_mob_prism_arachnid,ember-nova,chroma-vortex,sonic-wave,prism-storm,leaf-storm}.js`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts` (**Suite 60**), `tests/featureTests.ts`, `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md`, `preview for devs/README.md`, `preview for devs/assets/{v453_non_circular_vfx_gallery.png,v453_mob_combat_non_circular_vfx_sheet.png,batch1_items_vfx_sheet.png,batch1_item_*_fx.gif}`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
-      "verified": "`node .agents/skills/pixelfx/scripts/check.mjs` (**13/13 PASS · 0 warning · `< 2ms/frame`**), kiểm duyệt trực quan 100% contact sheet phóng 2×, `npm run build:wiki`, `npm run typecheck`, `npm test` (**148/148 feature suites PASS**, gồm **Suite 58** Resources, **Suite 59** Perf Wave 2, và **Suite 60** Non-Circular PixelFX VFX), `npm run build` (`0` circular chunk warnings), `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
+      "filesText": "`src/vfx/pixelfx/fx/pixtel/{b1_item_tempest_astrolabe,b1_item_chrono_disruptor,b1_item_crimson_ward,b1_mob_chrono_arbiter,b1_mob_amber_crucible,b1_mob_zephyr_moth,b1_mob_prism_arachnid,ember-nova,chroma-vortex,sonic-wave,prism-storm,leaf-storm}.js`, `scripts/production/export_batch1_previews.py`, `tests/nonCircularVfxTests.ts` (**Suite 61**), `tests/featureTests.ts`, `preview for devs/2026-12-08-non-circular-pixelfx-vfx-overhaul.md`, `preview for devs/README.md`, `preview for devs/assets/{v453_non_circular_vfx_gallery.png,v453_mob_combat_non_circular_vfx_sheet.png,batch1_items_vfx_sheet.png,batch1_item_*_fx.gif}`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`node .agents/skills/pixelfx/scripts/check.mjs` (**13/13 PASS · 0 warning · `< 2ms/frame`**), kiểm duyệt trực quan 100% contact sheet phóng 2×, `npm run build:wiki`, `npm run typecheck`, `npm test` (**149/149 feature suites PASS**, gồm **Suite 60** Grand Armory & **Suite 61** Non-Circular PixelFX VFX), `npm run build` (`0` circular chunk warnings), `npm run build:server`, và `npm run deploy:check` (`0` secrets, `15/15` dist artifacts PASS).",
       "handoff": "Không có breaking change; giữ nguyên `meta.size`, `meta.origin`, `meta.options`, mọi `mode` phụ, và 41 `HeroAttackKind`. Các hiệu ứng có chủ đích hình tròn chức năng như `boss-telegraph` (vùng nguy hiểm đỏ), `color-wave` (sóng khôi phục màu bản đồ khi hạ Boss) và hào quang sàn chân (`rarity-aura`, `set-aura`, `cursed-aura`) được giữ nguyên để đảm bảo khả năng đọc chiến thuật.",
       "nextSteps": "Tiếp tục sáng tạo thêm các hiệu ứng phi-tròn đặc thù nguyên tố (ví dụ cột băng lục giác, sóng sấm chữ Z, vết cắt hư không) cho các trang bị Expansion/Batch 2 sắp tới."
+    },
+    {
+      "id": "2026-12-09-dai-kho-trang-bi-200-mon-moi-10-bo-set-3-mon",
+      "rawTimestamp": "2026-12-09 08:15",
+      "date": "2026-12-09",
+      "time": "08:15",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot",
+      "title": "Đại Kho Trang Bị 200 Món Mới, 10 Bộ Set 3 Món & 50 Bản Vẽ Rèn (`PIXTEL v4.6.0`)",
+      "commitOrBranch": "`main` (mở rộng sạch trên nền `c8472c6` `PIXTEL v4.5.4`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.6.0` — Grand Armory Expansion (`200` Trang Bị Mới · Tổng `420` Vật Phẩm · `5` Class × `4` Ô × `5` Tier `Lv.1–28`)",
+      "version": "PIXTEL v4.6.0",
+      "versionGroup": "v4.6",
+      "highlights": [
+        "**1. Đại Kho 200 Trang Bị Mới (`src/data/grandArmory.ts`, `src/data/equipments.ts`):**",
+        "**100 Vũ khí khóa Class (`20` món × `5` Class · `T1 → T5`, `Lv.2 → Lv.28`):** Prism Knight (kiếm/trọng kiếm/kích/rìu/thương/chùy), Chroma Mage (đũa/trượng/cầu phép/pháp điển/quyền trượng), Bit Rogue (song dao/kukri/móng vuốt/chakram/chủy thủ/liêm/song đao), Pixel Tinker (súng lục/hoa cải/carbine/cối cháy/railgun/tên lửa/đại bác), và Chroma Ranger (**10 Cung + 10 Nỏ** phủ trọn đủ **8 phân nhánh `RangerWeaponSubtype`** với đầy đủ `rangerSpec`).",
+        "**35 Mũ (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, **35 Áo Giáp (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, và **30 Phụ Kiện/Nhẫn/Chip (`10` chuyên Class T3 & T5 + `20` đa dụng T1–T5)**.",
+        "Phủ đủ **5 Tier (`T1: 25`, `T2: 40`, `T3: 50`, `T4: 41`, `T5: 44`)**, **6 phẩm chất** (`common`, `uncommon`, `rare`, `epic`, `cursed` `8` món, `legendary`), **9 Nguyên Tố chuẩn** (`fire`, `ice`, `nature`, `volt`, `wind`, `quake`, `void`, `chroma`, `prism`), `weaponSkillId` hợp lệ theo Class, khung icon 24×24 `codixel-icons.json`, bảng màu Paper-Doll riêng biệt và **29 nội tại chiến đấu sống `ItemEffectSystem`**.",
+        "**2. 10 Bộ Set 3 Món Mới (`src/data/sets.ts`):**",
+        "**5 Bộ Set Chuyên Biệt Theo Class (T3):** *Bộ Pháo Đài Lăng Kính* (Vệ Binh), *Bộ Tinh Vân Nguyên Tố* (Pháp Sư), *Bộ Ảo Ảnh Tách Bit* (Sát Thủ), *Bộ Mạch Lượng Tử Quá Tải* (Kỹ Sư), và *Bộ Truy Phong Xạ Thần* (Xạ Thủ).",
+        "**5 Bộ Set Nguyên Tố / Endgame Đa Dụng (T2–T5):** *Bộ Lục Diệp Sinh Trường* (T2), *Bộ Băng Hà Bất Diệt* (T3), *Bộ Nham Thạch Cự Thần* (T4), *Bộ Thực Nhật Hư Vô* (T4 Nguyền Rủa), và *Bộ Thiên Đỉnh Thất Sắc* (T5 Huyền Thoại).",
+        "**3. Tích Hợp Kinh Tế, Rèn, Bảng Rơi, Wiki, Edge Catalog & Leaf Chunk (`src/data/{items,recipes,lootTables}.ts`, `vite.config.ts`, `public/data/*`, `supabase/functions/pixtel-api/itemCatalog.ts`):**",
+        "Bổ sung **67 món T1–T3** vào `MERCHANT_STOCK` của Thương Nhân Mira (`buyPrice >= sellPrice`), **50 bản vẽ mới** vào `FORGE_RECIPES` (đủ 5 Class & trọn bộ 30 mảnh của 10 Bộ Set mới), và phân bổ **100% trang bị T2–T5 (`175` món)** vào bảng rơi của **12 Mini-Boss & Boss** (giữ nguyên 14 quái thường `<= 7` rolls & `boss_volcano_null` không đổi).",
+        "Tách `src/data/grandArmory.ts` + `src/data/rangerPresets.ts` thành leaf chunk `game-armory` (`98.24 kB`, gzip `24.57 kB`) trong `vite.config.ts`, giữ `game-data` ở `479.65 kB` (`< 500 kB`) với **`0` cảnh báo circular chunk**.",
+        "Xuất lại `public/data/map-drops.json` / `.csv` (`95` bảng, `1,024` dòng, `354` vật phẩm, `0` lỗ hổng), `public/data/wiki-catalog.json` (`420` vật phẩm, `135` bản vẽ) & `wiki-changelog.json`, đồng bộ `EDGE_ITEM_CATALOG` (`420` vật phẩm) cho Admin Dashboard.",
+        "**4. Kiểm Định Tự Động Suite 60 (`tests/grandArmoryTests.ts`, `tests/featureTests.ts`):**",
+        "Bổ sung **Suite 60** xác minh đúng 200 trang bị mới, cân bằng Class/Slot/Tier/Rarity/Element/Ranger Subtypes, khóa vũ khí theo Class, kích hoạt thực tế Set Bonus 3 món qua `InventorySystem` + `recalculatePlayerStats`, 50 bản vẽ rèn, kho thương nhân và 0 trang bị T2–T5 mồ côi khỏi bảng rơi."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Đại Kho 200 Trang Bị Mới (`src/data/grandArmory.ts`, `src/data/equipments.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**100 Vũ khí khóa Class (`20` món × `5` Class · `T1 → T5`, `Lv.2 → Lv.28`):** Prism Knight (kiếm/trọng kiếm/kích/rìu/thương/chùy), Chroma Mage (đũa/trượng/cầu phép/pháp điển/quyền trượng), Bit Rogue (song dao/kukri/móng vuốt/chakram/chủy thủ/liêm/song đao), Pixel Tinker (súng lục/hoa cải/carbine/cối cháy/railgun/tên lửa/đại bác), và Chroma Ranger (**10 Cung + 10 Nỏ** phủ trọn đủ **8 phân nhánh `RangerWeaponSubtype`** với đầy đủ `rangerSpec`).",
+          "depth": 1
+        },
+        {
+          "text": "**35 Mũ (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, **35 Áo Giáp (`20` chuyên Class T2–T5 + `15` đa dụng T1–T5)**, và **30 Phụ Kiện/Nhẫn/Chip (`10` chuyên Class T3 & T5 + `20` đa dụng T1–T5)**.",
+          "depth": 1
+        },
+        {
+          "text": "Phủ đủ **5 Tier (`T1: 25`, `T2: 40`, `T3: 50`, `T4: 41`, `T5: 44`)**, **6 phẩm chất** (`common`, `uncommon`, `rare`, `epic`, `cursed` `8` món, `legendary`), **9 Nguyên Tố chuẩn** (`fire`, `ice`, `nature`, `volt`, `wind`, `quake`, `void`, `chroma`, `prism`), `weaponSkillId` hợp lệ theo Class, khung icon 24×24 `codixel-icons.json`, bảng màu Paper-Doll riêng biệt và **29 nội tại chiến đấu sống `ItemEffectSystem`**.",
+          "depth": 1
+        },
+        {
+          "text": "**2. 10 Bộ Set 3 Món Mới (`src/data/sets.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**5 Bộ Set Chuyên Biệt Theo Class (T3):** *Bộ Pháo Đài Lăng Kính* (Vệ Binh), *Bộ Tinh Vân Nguyên Tố* (Pháp Sư), *Bộ Ảo Ảnh Tách Bit* (Sát Thủ), *Bộ Mạch Lượng Tử Quá Tải* (Kỹ Sư), và *Bộ Truy Phong Xạ Thần* (Xạ Thủ).",
+          "depth": 1
+        },
+        {
+          "text": "**5 Bộ Set Nguyên Tố / Endgame Đa Dụng (T2–T5):** *Bộ Lục Diệp Sinh Trường* (T2), *Bộ Băng Hà Bất Diệt* (T3), *Bộ Nham Thạch Cự Thần* (T4), *Bộ Thực Nhật Hư Vô* (T4 Nguyền Rủa), và *Bộ Thiên Đỉnh Thất Sắc* (T5 Huyền Thoại).",
+          "depth": 1
+        },
+        {
+          "text": "**3. Tích Hợp Kinh Tế, Rèn, Bảng Rơi, Wiki, Edge Catalog & Leaf Chunk (`src/data/{items,recipes,lootTables}.ts`, `vite.config.ts`, `public/data/*`, `supabase/functions/pixtel-api/itemCatalog.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung **67 món T1–T3** vào `MERCHANT_STOCK` của Thương Nhân Mira (`buyPrice >= sellPrice`), **50 bản vẽ mới** vào `FORGE_RECIPES` (đủ 5 Class & trọn bộ 30 mảnh của 10 Bộ Set mới), và phân bổ **100% trang bị T2–T5 (`175` món)** vào bảng rơi của **12 Mini-Boss & Boss** (giữ nguyên 14 quái thường `<= 7` rolls & `boss_volcano_null` không đổi).",
+          "depth": 1
+        },
+        {
+          "text": "Tách `src/data/grandArmory.ts` + `src/data/rangerPresets.ts` thành leaf chunk `game-armory` (`98.24 kB`, gzip `24.57 kB`) trong `vite.config.ts`, giữ `game-data` ở `479.65 kB` (`< 500 kB`) với **`0` cảnh báo circular chunk**.",
+          "depth": 1
+        },
+        {
+          "text": "Xuất lại `public/data/map-drops.json` / `.csv` (`95` bảng, `1,024` dòng, `354` vật phẩm, `0` lỗ hổng), `public/data/wiki-catalog.json` (`420` vật phẩm, `135` bản vẽ) & `wiki-changelog.json`, đồng bộ `EDGE_ITEM_CATALOG` (`420` vật phẩm) cho Admin Dashboard.",
+          "depth": 1
+        },
+        {
+          "text": "**4. Kiểm Định Tự Động Suite 60 (`tests/grandArmoryTests.ts`, `tests/featureTests.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung **Suite 60** xác minh đúng 200 trang bị mới, cân bằng Class/Slot/Tier/Rarity/Element/Ranger Subtypes, khóa vũ khí theo Class, kích hoạt thực tế Set Bonus 3 món qua `InventorySystem` + `recalculatePlayerStats`, 50 bản vẽ rèn, kho thương nhân và 0 trang bị T2–T5 mồ côi khỏi bảng rơi.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/grandArmory.ts",
+        "src/data/{equipments,sets,items,recipes,lootTables}.ts",
+        "vite.config.ts",
+        "supabase/functions/pixtel-api/itemCatalog.ts",
+        "public/data/{map-drops.json,map-drops.csv,wiki-catalog.json,wiki-changelog.json}",
+        "tests/grandArmoryTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/data/grandArmory.ts` (mới), `src/data/{equipments,sets,items,recipes,lootTables}.ts`, `vite.config.ts`, `supabase/functions/pixtel-api/itemCatalog.ts`, `public/data/{map-drops.json,map-drops.csv,wiki-catalog.json,wiki-changelog.json}`, `tests/grandArmoryTests.ts` (mới, **Suite 60**), `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run export:map-drops`, `npm run build:wiki`, `npm run typecheck`, `npm test` (**148/148 suites PASS** gồm **Suite 60** mới), `npm run build` (`0` circular chunk, `game-armory` `98.24 kB`, `game-data` `479.65 kB`), `npm run build:server`, và `node scripts/check-secrets.mjs --strict`.",
+      "handoff": "Không có breaking change; bảo toàn 100% quy tắc 4 ô trang bị (không có giày), 14 quái thường `<= 7` rolls, `boss_volcano_null` nguyên bản và tương thích Save V2/V3.",
+      "nextSteps": "Có thể bổ sung thêm icon Codixel 24×24 độc bản cho các dòng vũ khí/giáp T5 Grand Armory trong đợt nghệ thuật tiếp theo hoặc mở sự kiện săn Boss theo tuần xoay vòng 10 Bộ Set mới."
     },
     {
       "id": "2026-12-09-toi-uu-toan-dien-5-tang-performance-optimiza",

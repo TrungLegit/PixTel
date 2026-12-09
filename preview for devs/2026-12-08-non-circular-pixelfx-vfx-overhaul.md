@@ -1,4 +1,4 @@
-# PIXTEL v4.5.5 — Non-Circular PixelFX VFX Overhaul (Zero Concentric Rings)
+# PIXTEL v4.6.1 — Non-Circular PixelFX VFX Overhaul (Zero Concentric Rings)
 
 Bản đại tu toàn bộ **12 hiệu ứng `pixelfx`** từng dùng nhiều vòng tròn đồng tâm (`p.ring` / `p.glowRing`) thành **12 khối hình học & điêu khắc pixel-art khác biệt hoàn toàn** (cột lốc xoáy, đồng hồ cát vỡ X-rift, vương miện nanh huyết ngọc, khe nứt hư không, măng nham hổ phách, cánh bướm 4 cánh, lưới nhện lục giác, lưỡi sóng V-chevron, sao 6 cánh lăng kính...).
 

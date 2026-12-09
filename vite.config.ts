@@ -87,6 +87,12 @@ export default defineConfig({
           if (cleanId.includes("/src/config/") || cleanId.includes("/src/utils/")) {
             return "game-data";
           }
+          if (
+            cleanId.endsWith("/src/data/grandArmory.ts") ||
+            cleanId.endsWith("/src/data/rangerPresets.ts")
+          ) {
+            return "game-armory";
+          }
           if (cleanId.includes("/src/data/")) return "game-data";
           if (
             cleanId.endsWith("/src/vfx/uiRarityFx.ts") ||
