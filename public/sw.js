@@ -1,9 +1,10 @@
-const CACHE_NAME = "pixtel-pwa-v4.5-perf";
+const CACHE_NAME = "pixtel-pwa-v4.6.3";
 
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./wiki/index.html",
+  "./admin.html",
   "./manifest.webmanifest",
   "./icon.svg",
   "./sfx/manifest.json",
@@ -38,6 +39,104 @@ function cachePutSafe(event, req, res) {
       .then((cache) => cache.put(req, clone))
       .catch(() => {})
   );
+}
+
+function buildOfflineHtmlResponse(title, heading, message, backHref) {
+  const html = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e1320" />
+  <title>${title}</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: #0e1320;
+      color: #edf2ff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .offline-card {
+      width: 100%;
+      max-width: 440px;
+      background: #151c30;
+      border: 2px solid #4be8ff;
+      box-shadow: 4px 4px 0 #060912;
+      padding: 22px;
+      text-align: center;
+    }
+    .offline-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      margin-bottom: 10px;
+      border: 1px solid #ffe066;
+      background: #251f10;
+      color: #ffe066;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    h1 { margin: 4px 0 10px; font-size: 20px; color: #ffe066; }
+    p { margin: 0 0 18px; color: #b8c5e2; line-height: 1.55; font-size: 14px; }
+    .offline-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .offline-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 8px 16px;
+      border: 2px solid #8fa2d6;
+      background: #1b243d;
+      color: #edf2ff;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .offline-btn.primary { border-color: #4be8ff; color: #4be8ff; background: #102a3d; }
+  </style>
+</head>
+<body>
+  <main class="offline-card" role="status">
+    <div class="offline-badge">CHẾ ĐỘ NGOẠI TUYẾN</div>
+    <h1>${heading}</h1>
+    <p>${message}</p>
+    <div class="offline-actions">
+      <a class="offline-btn primary" href="${backHref}">← Quay lại PIXTEL Game</a>
+      <button class="offline-btn" type="button" onclick="location.reload()">Thử tải lại</button>
+    </div>
+  </main>
+</body>
+</html>`;
+  return new Response(html, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+
+async function hasCachedScriptAssets(docResponse, docUrl) {
+  try {
+    const html = await docResponse.clone().text();
+    const scriptRe = /<script\b[^>]*\bsrc=["']([^"']+)["']/gi;
+    const urls = [];
+    let match;
+    while ((match = scriptRe.exec(html)) !== null) {
+      if (match[1]) urls.push(new URL(match[1], docUrl).href);
+    }
+    if (urls.length === 0) return true;
+    for (const scriptUrl of urls) {
+      const hit = await caches.match(scriptUrl, { ignoreVary: true });
+      if (!hit) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 self.addEventListener("install", (event) => {
@@ -79,10 +178,12 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.match(req, isSfxAudio ? { ignoreSearch: true } : undefined).then((cached) => {
         if (cached) return cached;
-        return fetch(req).then((res) => {
-          cachePutSafe(event, req, res);
-          return res;
-        });
+        return fetch(req)
+          .then((res) => {
+            cachePutSafe(event, req, res);
+            return res;
+          })
+          .catch(() => new Response("", { status: 503, statusText: "Offline" }));
       })
     );
     return;
@@ -111,7 +212,7 @@ self.addEventListener("fetch", (event) => {
           event.waitUntil(networkPromise);
           return cached;
         }
-        return networkPromise.then((res) => res || Response.error());
+        return networkPromise.then((res) => res || new Response("", { status: 503, statusText: "Offline" }));
       })
     );
     return;
@@ -127,18 +228,71 @@ self.addEventListener("fetch", (event) => {
         cachePutSafe(event, req, res);
         return res;
       })
-      .catch(() =>
-        caches.match(req, isNavigation ? { ignoreSearch: true } : undefined).then((cached) => {
-          if (cached) return cached;
-          if (!isNavigation) return Response.error();
-          if (path.includes("/admin")) {
-            return caches.match("./admin.html");
-          }
+      .catch(async () => {
+        const cached = await caches.match(req, isNavigation ? { ignoreSearch: true } : undefined);
+        if (cached) {
+          if (!isNavigation) return cached;
           if (path.includes("/wiki")) {
-            return caches.match("./wiki/index.html").then((wikiDoc) => wikiDoc || caches.match("./index.html"));
+            const scriptsReady = await hasCachedScriptAssets(cached, req.url);
+            if (!scriptsReady) {
+              return buildOfflineHtmlResponse(
+                "PIXTEL Wiki — Đang Ngoại Tuyến",
+                "PIXTEL Wiki chưa có bộ nhớ đệm ngoại tuyến",
+                "Hãy mở trang PIXTEL Wiki ít nhất 1 lần khi có mạng để lưu dữ liệu bách khoa trên thiết bị.",
+                "../"
+              );
+            }
+          } else if (path.includes("/admin")) {
+            const scriptsReady = await hasCachedScriptAssets(cached, req.url);
+            if (!scriptsReady) {
+              return buildOfflineHtmlResponse(
+                "PIXTEL Admin — Đang Ngoại Tuyến",
+                "Bảng Quản Trị cần kết nối mạng",
+                "Vui lòng kết nối Internet để tải giao diện và xác thực máy chủ quản trị PIXTEL.",
+                "./"
+              );
+            }
           }
-          return caches.match("./index.html");
-        })
-      )
+          return cached;
+        }
+        if (!isNavigation) return new Response("", { status: 503, statusText: "Offline" });
+
+        if (path.includes("/admin")) {
+          const adminDoc = await caches.match("./admin.html");
+          if (adminDoc && (await hasCachedScriptAssets(adminDoc, req.url))) {
+            return adminDoc;
+          }
+          return buildOfflineHtmlResponse(
+            "PIXTEL Admin — Đang Ngoại Tuyến",
+            "Bảng Quản Trị cần kết nối mạng",
+            "Vui lòng kết nối Internet để tải giao diện và xác thực máy chủ quản trị PIXTEL.",
+            "./"
+          );
+        }
+
+        if (path.includes("/wiki")) {
+          const wikiDoc = await caches.match("./wiki/index.html");
+          if (wikiDoc && (await hasCachedScriptAssets(wikiDoc, req.url))) {
+            return wikiDoc;
+          }
+          return buildOfflineHtmlResponse(
+            "PIXTEL Wiki — Đang Ngoại Tuyến",
+            "PIXTEL Wiki chưa có bộ nhớ đệm ngoại tuyến",
+            "Hãy mở trang PIXTEL Wiki ít nhất 1 lần khi có mạng để lưu dữ liệu bách khoa trên thiết bị.",
+            "../"
+          );
+        }
+
+        const rootDoc = await caches.match("./index.html");
+        return (
+          rootDoc ||
+          buildOfflineHtmlResponse(
+            "PIXTEL — Đang Ngoại Tuyến",
+            "Không có kết nối mạng",
+            "PIXTEL hiện chưa sẵn sàng ngoại tuyến trên trình duyệt này. Vui lòng kiểm tra kết nối và thử lại.",
+            "./"
+          )
+        );
+      })
   );
 });

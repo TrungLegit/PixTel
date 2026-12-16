@@ -143,6 +143,41 @@ function normalizeBagEntry(entry: ItemInstance | TradeBagItemEntry): {
   };
 }
 
+const TRADE_PHASE_LABELS_VI: Record<TradeSessionPhase, string> = {
+  idle: "Chờ giao dịch",
+  pending_outgoing: "Đang chờ phản hồi",
+  negotiating: "Đang thương lượng",
+  locked: "Đã khóa đề nghị",
+  confirmed: "Đã xác nhận",
+  settling: "Đang tất toán",
+  settled: "Hoàn tất",
+  cancelled: "Đã hủy",
+  expired: "Đã hết hạn",
+  failed: "Thất bại",
+};
+
+const TRADE_CANCEL_REASON_VI: Record<string, string> = {
+  user_cancelled: "Người chơi đã hủy",
+  partner_cancelled: "Đối phương đã hủy",
+  declined: "Đối phương đã từ chối",
+  invite_declined: "Đối phương đã từ chối lời mời",
+  invite_expired: "Lời mời đã hết hạn",
+  expired: "Phiên giao dịch đã hết hạn",
+  gateway_left: "Rời khỏi máy chủ",
+  disconnect_timeout: "Hết thời gian chờ kết nối lại",
+  combat_entered: "Đang vào chiến đấu",
+  distance_exceeded: "Khoảng cách quá xa",
+};
+
+function formatTradePhaseVi(phase: TradeSessionPhase): string {
+  return TRADE_PHASE_LABELS_VI[phase] ?? phase;
+}
+
+function formatTradeReasonVi(reason: string | undefined): string | undefined {
+  if (!reason) return undefined;
+  return TRADE_CANCEL_REASON_VI[reason] ?? reason;
+}
+
 function clampInt(val: number, min: number, max: number): number {
   if (!Number.isFinite(val)) return min;
   return Math.max(min, Math.min(max, Math.floor(val)));
@@ -393,7 +428,7 @@ export class TradeModalUI {
                     ? "✅ Đã tất toán"
                     : session.escrowStatus === "refunded"
                       ? "↩ Đã hoàn trả"
-                      : `Trạng thái: ${session.status}`,
+                      : `Trạng thái: ${formatTradePhaseVi(session.status)}`,
             })
           : null,
       ],
@@ -521,14 +556,15 @@ export class TradeModalUI {
 
     if (session.status === "settled" || session.status === "cancelled" || session.status === "expired" || session.status === "failed") {
       const cls = session.status === "settled" ? "ptg-banner good" : "ptg-banner warn";
+      const reasonVi = formatTradeReasonVi(session.settledReason);
       const msg =
         session.status === "settled"
           ? `✅ Giao dịch hoàn tất! Vật phẩm & Vàng đã được chuyển nguyên tử qua Escrow.`
           : session.status === "cancelled"
-            ? `↩ Giao dịch đã hủy (${session.settledReason ?? "Escrow đã hoàn trả vật phẩm về túi"}).`
+            ? `↩ Giao dịch đã hủy (${reasonVi ?? "Escrow đã hoàn trả vật phẩm về túi"}).`
             : session.status === "expired"
               ? `⏱ Phiên giao dịch đã hết hạn — toàn bộ vật phẩm & Vàng được hoàn trả.`
-              : `⚠ Giao dịch thất bại (${session.settledReason ?? "đã hoàn trả an toàn"}).`;
+              : `⚠ Giao dịch thất bại (${reasonVi ?? "đã hoàn trả an toàn"}).`;
       scroll.appendChild(
         createDomNode(this.doc, "div", {
           className: cls,

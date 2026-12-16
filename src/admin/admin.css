@@ -573,6 +573,9 @@ tbody tr:hover {
   font-size: 13px;
   margin-bottom: 14px;
   border: 1px solid;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .banner.error { background: rgba(244, 91, 105, 0.14); border-color: rgba(244, 91, 105, 0.45); color: #ffb4bc; }
@@ -749,13 +752,36 @@ tbody tr:hover {
   .link-btn,
   #btn-adm-toggle-pass,
   #btn-admin-forgot,
-  #btn-close-drawer {
+  #btn-close-drawer,
+  .details-staff summary,
+  .auth-card a {
     min-height: 44px;
     min-width: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     touch-action: manipulation;
+  }
+  .details-staff summary {
+    display: flex;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 8px 4px;
+  }
+  .details-staff summary::before {
+    content: "▸";
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .details-staff[open] summary::before {
+    content: "▾";
+  }
+  .details-staff summary::-webkit-details-marker {
+    display: none;
+  }
+  .auth-card a {
+    padding: 8px 12px;
   }
   .input-pass-wrap .input {
     padding-right: 48px;

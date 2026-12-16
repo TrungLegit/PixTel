@@ -332,16 +332,17 @@
 .class-selected-ribbon {
   display: none;
   position: absolute;
-  top: -2px;
-  right: 8px;
+  top: -10px;
+  right: 6px;
   z-index: 3;
-  padding: 1px 6px;
+  padding: 0 6px;
   background: var(--accent, #5ef2ff);
   color: #06060e;
   border: 1px solid #05040c;
   font-family: var(--font-pixel);
   font-size: 12px;
   font-weight: 900;
+  line-height: 1.25;
   letter-spacing: 0.4px;
   box-shadow: 2px 2px 0 #05040c;
 }
@@ -1915,7 +1916,7 @@ html[data-input-mode="mobile-touch"] #hud-layer #hud-minimap-tag {
 #hud-layer .hud-avatar-frame,
 #hud-layer #hud-btn-menu-toggle,
 #hud-layer [data-touch-target],
-#mobile-touch-layer [data-touch-target] {
+#mobile-touch-layer [data-touch-target]:not(.touch-arc-btn):not(.touch-atk-btn):not(.touch-ptt-pill) {
   position: relative;
 }
 
@@ -3082,8 +3083,12 @@ body.is-mobile-touch #hud-layer .hud-bottom-bar {
 
 @media (max-width: 760px) and (max-height: 540px) {
   body.is-mobile-touch #hud-layer .hud-bottom-bar {
-    flex-direction: column;
+    flex-direction: row;
     flex-wrap: nowrap;
+    justify-content: flex-start;
+    max-height: 52px;
+    overflow-x: auto;
+    overflow-y: hidden;
     max-width: calc(100vw - 428px);
   }
 }
@@ -3091,14 +3096,19 @@ body.is-mobile-touch #hud-layer .hud-bottom-bar {
 @media (max-width: 559px), (max-width: 960px) and (orientation: portrait) {
   body.is-mobile-touch #hud-layer .hud-bottom-bar {
     flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    max-height: 52px;
+    overflow-x: auto;
+    overflow-y: hidden;
     max-width: calc(100vw - 16px);
   }
 }
 
 body.is-mobile-touch #hud-layer .hud-mini-row,
 body.is-mobile-touch #hud-layer .hud-main-hotbar-row {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
   gap: 4px;
 }
 
@@ -3319,4 +3329,343 @@ body.is-tutorial-dojo[data-tut-focus="portal"] #touch-btn-interact {
 
 #hud-layer .hud-slot-cost {
   color: var(--res-color, #9ad8ff);
+}
+
+/* =========================================================================
+   v4.6.3: MULTI-DEVICE TOUCH ARC, TABLET HUD, PORTRAIT & DOJO/CINEMA FIXES
+   ========================================================================= */
+
+/* ?cinema=1 specificity override (beats body.is-tutorial-dojo #hud-layer #hud-tutorial-banner) */
+body.cinema-mode #hud-layer #hud-tutorial-banner,
+body.cinema-mode.is-tutorial-dojo #hud-layer #hud-tutorial-banner {
+  display: none !important;
+}
+
+/* Touch #hud-gold ergonomics: taller visual tap area + downward 44px hitbox clear of avatar */
+body.is-mobile-touch #hud-layer .hud-plate-left-col {
+  gap: 5px;
+}
+
+body.is-mobile-touch #hud-layer .hud-plate-left-col button.hud-gold {
+  min-height: 28px;
+  padding: 3px 5px;
+}
+
+body.is-mobile-touch #hud-layer .hud-plate-left-col button.hud-gold::after {
+  top: 0;
+  transform: translateX(-50%);
+  min-height: 44px;
+}
+
+/* Keep #hud-party-box compact on ALL touch devices (including 1024x768 & 1194x834 tablets) */
+body.is-mobile-touch #hud-layer #hud-party-box .hud-party-room-lbl {
+  display: none;
+}
+
+/* Lift .hud-left-stack above Boss/Toast/Dojo/Touch (38) but below Modals (40) when Gold Guide is open */
+#hud-layer .hud-left-stack:has(#hud-gold-guide:not(.hidden)) {
+  z-index: 38;
+}
+
+/* Desktop & Tablet Landscape (>=961px): wider Dojo banner (prevents 1024x768 truncation) & clean right-thumb arc spacing */
+@media (min-width: 961px) and (min-height: 541px) {
+  body.is-tutorial-dojo #hud-layer #hud-tutorial-banner {
+    max-width: min(580px, calc(100vw - 472px)) !important;
+  }
+
+  body.is-tutorial-dojo #hud-layer #hud-tutorial-banner .tut-action-bar {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  body.is-tutorial-dojo #hud-layer #hud-tutorial-banner .tut-action-verb {
+    white-space: normal;
+  }
+
+  #mobile-touch-layer .touch-action-zone {
+    width: 248px;
+    height: 214px;
+  }
+
+  #mobile-touch-layer .touch-atk-btn {
+    right: 8px;
+    bottom: 8px;
+    width: 88px;
+    height: 88px;
+  }
+
+  #mobile-touch-layer .touch-arc-btn.dash-btn {
+    right: 108px;
+    bottom: 10px;
+    width: 60px;
+    height: 52px;
+  }
+
+  #mobile-touch-layer .touch-arc-btn.potion-btn {
+    right: 180px;
+    bottom: 10px;
+    width: 56px;
+    height: 50px;
+  }
+
+  #mobile-touch-layer .touch-arc-btn.skill-btn {
+    right: 106px;
+    bottom: 76px;
+    width: 60px;
+    height: 52px;
+  }
+
+  #mobile-touch-layer .touch-arc-btn.interact-btn {
+    right: 180px;
+    bottom: 76px;
+    width: 56px;
+    height: 50px;
+  }
+
+  #mobile-touch-layer .touch-arc-btn.ult-btn {
+    right: 22px;
+    bottom: 110px;
+    width: 64px;
+    height: 52px;
+  }
+
+  #mobile-touch-layer .touch-ptt-pill {
+    right: 12px;
+    bottom: 174px;
+  }
+}
+
+/* Mobile Landscape (667x375..932x430): anchor Dojo banner at top-center clear of hero & ult, widen left plate slightly */
+@media (max-width: 960px) and (orientation: landscape), (max-height: 540px) and (orientation: landscape) {
+  body.is-mobile-touch #hud-layer .hud-left-stack {
+    width: clamp(174px, 24vw, 196px);
+  }
+
+  body.is-mobile-touch #hud-layer .hud-top-right {
+    max-width: 176px;
+  }
+
+  body.is-mobile-touch #hud-layer #interact-prompt {
+    bottom: max(68px, calc(64px + env(safe-area-inset-bottom, 0px)));
+    max-width: calc(100vw - 428px);
+  }
+
+  body.is-tutorial-dojo #hud-layer #hud-tutorial-banner {
+    top: max(6px, env(safe-area-inset-top, 0px)) !important;
+    max-width: min(440px, calc(100vw - 384px)) !important;
+    padding: 4px 8px !important;
+  }
+
+  body.is-tutorial-dojo #hud-layer #hud-tutorial-banner .tut-action-bar {
+    flex-wrap: wrap;
+    gap: 3px 6px;
+  }
+
+  body.is-tutorial-dojo #hud-layer #hud-tutorial-banner .tut-action-verb {
+    white-space: normal;
+    line-height: 1.2;
+  }
+}
+
+/* Tablet Touch HUD (768x1024, 834x1194, 1024x768, 1194x834): unclip resource text & anchor top-right column */
+@media (min-width: 740px) and (min-height: 541px) {
+  body.is-mobile-touch #hud-layer .hud-left-stack {
+    width: 224px;
+  }
+
+  body.is-mobile-touch #hud-layer .hud-plate-left-col {
+    flex: 0 0 56px;
+    width: 56px;
+  }
+
+  body.is-mobile-touch #hud-layer .hud-plate-left-col button.hud-gold {
+    min-height: 32px;
+    padding: 3px 5px;
+  }
+
+  body.is-mobile-touch #hud-layer .hud-top-right {
+    width: clamp(196px, 22vw, 232px);
+    max-width: 232px;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  body.is-mobile-touch #hud-layer #hud-objective-guide {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    transform: none;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    white-space: normal;
+  }
+
+  body.is-mobile-touch #hud-layer #hud-objective-guide #hud-guide-label {
+    max-width: 100%;
+  }
+}
+
+/* Tablet Portrait (768x1024, 834x1194): keep centered toasts cleanly between left and right stacks */
+@media (min-width: 740px) and (max-width: 960px) and (orientation: portrait) {
+  body.is-mobile-touch #hud-layer .toast-stack:not(.boss-up) {
+    top: max(40px, calc(38px + env(safe-area-inset-top, 0px)));
+    max-width: min(260px, calc(100vw - 472px));
+  }
+}
+
+/* Portrait Mobile & Tablet: lift #interact-prompt above single-row bar, separate Party vs Boss Toast, clear Dojo hero from Rotate Banner */
+@media (max-width: 559px), (max-width: 960px) and (orientation: portrait) {
+  body.is-mobile-touch #hud-layer #interact-prompt {
+    bottom: max(214px, calc(208px + env(safe-area-inset-bottom, 0px)));
+    max-width: calc(100vw - 24px);
+  }
+
+  #hud-layer:has(#hud-boss-bar:not(.hidden)) #hud-party-box {
+    max-height: 74px;
+  }
+
+  body.is-mobile-touch #hud-layer .toast-stack.boss-up {
+    top: max(282px, calc(278px + env(safe-area-inset-top, 0px)));
+    max-width: calc(100vw - 24px);
+  }
+
+  #mobile-rotate-banner {
+    top: max(186px, calc(182px + env(safe-area-inset-top, 0px)));
+    bottom: auto;
+    width: auto;
+    max-width: calc(100vw - 16px);
+    z-index: 32;
+    padding: 2px 8px;
+    gap: 6px;
+  }
+
+  #mobile-rotate-banner > span {
+    line-height: 1.2;
+  }
+
+  body.is-tutorial-dojo #mobile-rotate-banner {
+    top: max(202px, calc(198px + env(safe-area-inset-top, 0px)));
+  }
+
+  body.has-boss-bar #mobile-rotate-banner,
+  body:has(#hud-gold-guide:not(.hidden)) #mobile-rotate-banner {
+    display: none !important;
+  }
+
+  body.is-tutorial-dojo #hud-layer .hud-gold-guide {
+    top: max(198px, calc(194px + env(safe-area-inset-top, 0px)));
+    max-height: calc(100dvh - 360px);
+  }
+}
+
+/* Portrait phones (<=739px): shift non-Boss toast stack cleanly below #mobile-rotate-banner */
+@media (max-width: 739px) and (orientation: portrait) {
+  body.has-rotate-banner:not(.has-boss-bar) #hud-layer .toast-stack:not(.boss-up) {
+    top: max(256px, calc(252px + env(safe-area-inset-top, 0px)));
+  }
+
+  body.is-tutorial-dojo.has-rotate-banner:not(.has-boss-bar) #hud-layer .toast-stack:not(.boss-up) {
+    top: max(268px, calc(264px + env(safe-area-inset-top, 0px)));
+  }
+}
+
+/* Narrow Portrait Phones (360x780 & 375x667): proportional twin-stick zones & rotate banner clearance */
+@media (max-width: 385px) and (orientation: portrait) {
+  #mobile-rotate-banner {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    padding: 2px 6px;
+    gap: 5px;
+  }
+
+  #mobile-rotate-banner #btn-rotate-fullscreen {
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+
+  body.has-rotate-banner:not(.has-boss-bar) #hud-layer .toast-stack:not(.boss-up) {
+    top: max(274px, calc(270px + env(safe-area-inset-top, 0px)));
+  }
+
+  body.is-tutorial-dojo.has-rotate-banner:not(.has-boss-bar) #hud-layer .toast-stack:not(.boss-up) {
+    top: max(284px, calc(280px + env(safe-area-inset-top, 0px)));
+  }
+
+  #mobile-touch-layer .touch-joy-zone {
+    left: max(4px, env(safe-area-inset-left, 0px));
+    width: calc(44vw - 6px);
+    max-width: 156px;
+    height: 136px;
+  }
+
+  #mobile-touch-layer .touch-joy-base {
+    left: 8px;
+    bottom: 6px;
+    width: 76px;
+    height: 76px;
+  }
+
+  #mobile-touch-layer #touch-left-pills {
+    gap: 4px;
+    max-width: 100%;
+  }
+
+  #mobile-touch-layer #touch-left-pills button {
+    padding: 4px 6px;
+  }
+
+  #mobile-touch-layer .touch-action-zone {
+    right: max(4px, env(safe-area-inset-right, 0px));
+    width: 184px;
+    height: 136px;
+  }
+
+  #mobile-touch-layer .touch-atk-btn {
+    right: 2px;
+    bottom: 4px;
+    width: 62px;
+    height: 62px;
+  }
+
+  #mobile-touch-layer .touch-arc-btn.dash-btn {
+    right: 70px;
+    bottom: 4px;
+    width: 52px;
+    height: 44px;
+  }
+
+  #mobile-touch-layer .touch-arc-btn.potion-btn {
+    right: 128px;
+    bottom: 4px;
+    width: 48px;
+    height: 44px;
+  }
+
+  #mobile-touch-layer .touch-arc-btn.skill-btn {
+    right: 70px;
+    bottom: 54px;
+    width: 52px;
+    height: 44px;
+  }
+
+  #mobile-touch-layer .touch-arc-btn.interact-btn {
+    right: 128px;
+    bottom: 54px;
+    width: 48px;
+    height: 44px;
+  }
+
+  #mobile-touch-layer .touch-arc-btn.ult-btn {
+    right: 6px;
+    bottom: 72px;
+    width: 56px;
+    height: 46px;
+  }
 }

@@ -36,11 +36,13 @@ export class MobileTouchUI {
   private reloadBtn: HTMLButtonElement | null;
 
   private joyTouchId: number | null = null;
+  private joyPointerId: number | null = null;
   private joyOriginX = 0;
   private joyOriginY = 0;
   private readonly joyMaxR = 38;
   private sprintLocked = false;
   private rotateBannerDismissed = false;
+  private manualTouchDisabled = false;
 
   private atkTouchId: number | null = null;
   private atkOriginX = 0;
@@ -224,6 +226,7 @@ export class MobileTouchUI {
 
   toggleMobileOverlay() {
     this.game.mobileMode = !this.game.mobileMode;
+    this.manualTouchDisabled = !this.game.mobileMode;
     this._syncInputModeAttrs(this.game.mobileMode);
     if (!this.game.mobileMode) {
       document.body.classList.remove("mobile-menu-open", "mobile-stats-expanded");
@@ -254,6 +257,7 @@ export class MobileTouchUI {
 
   private _resetAllTouches() {
     this.joyTouchId = null;
+    this.joyPointerId = null;
     this.atkTouchId = null;
     this.skillTouchId = null;
     this.skillDragging = false;
@@ -272,14 +276,35 @@ export class MobileTouchUI {
     this.game.mobileEndAttack();
   }
 
+  private _startJoystickAt(clientX: number, clientY: number) {
+    const rect = this.joyZone.getBoundingClientRect();
+    const halfBase = Math.max(36, Math.round((this.joyBase.offsetWidth || 78) / 2));
+    const pad = halfBase + 4;
+    this.joyOriginX = Math.max(rect.left + pad, Math.min(Math.max(rect.left + pad, rect.right - pad), clientX));
+    this.joyOriginY = Math.max(rect.top + pad, Math.min(Math.max(rect.top + pad, rect.bottom - pad), clientY));
+
+    this.joyBase.style.left = `${Math.round(this.joyOriginX - rect.left - halfBase)}px`;
+    this.joyBase.style.top = `${Math.round(this.joyOriginY - rect.top - halfBase)}px`;
+    this.joyBase.classList.add("active");
+    this._updateJoystick(clientX, clientY);
+  }
+
+  private _endJoystick() {
+    this.game.touchMoveX = 0;
+    this.game.touchMoveY = 0;
+    this.game.touchSprint = this.sprintLocked;
+    this.joyKnob.style.transform = `translate(0px, 0px)`;
+    this.joyBase.classList.remove("active", "sprinting");
+  }
+
   private _bindTouchEvents() {
-    // Auto-enable touch mode & unlock WebAudio on first real touch anywhere!
+    // Auto-enable touch mode & unlock WebAudio on first real touch anywhere (unless user explicitly toggled touch off)!
     window.addEventListener(
       "touchstart",
       () => {
         sfx.unlock();
         bgm.unlock();
-        if (!this.game.mobileMode) {
+        if (!this.game.mobileMode && !this.manualTouchDisabled) {
           this.game.mobileMode = true;
           this._syncInputModeAttrs(true);
           this._checkOrientation();
@@ -309,29 +334,21 @@ export class MobileTouchUI {
       this.game.touchSprint = this.sprintLocked;
     });
 
-    // === LEFT ANALOG VIRTUAL JOYSTICK ===
+    // === LEFT ANALOG VIRTUAL JOYSTICK (MULTI-TOUCH + POINTER/MOUSE PREVIEW FALLBACK) ===
     this.joyZone.addEventListener(
       "touchstart",
       (ev) => {
         if (!this.game.running || this.game.activeModal !== null) return;
+        if ((ev.target as HTMLElement | null)?.closest("button")) return;
         ev.preventDefault();
         sfx.unlock();
         bgm.unlock();
         if (this.joyTouchId !== null) return;
         const t = ev.changedTouches[0];
         if (!t) return;
+        this.joyPointerId = null;
         this.joyTouchId = t.identifier;
-
-        const rect = this.joyZone.getBoundingClientRect();
-        const halfBase = Math.max(36, Math.round((this.joyBase.offsetWidth || 78) / 2));
-        const pad = halfBase + 4;
-        this.joyOriginX = Math.max(rect.left + pad, Math.min(Math.max(rect.left + pad, rect.right - pad), t.clientX));
-        this.joyOriginY = Math.max(rect.top + pad, Math.min(Math.max(rect.top + pad, rect.bottom - pad), t.clientY));
-
-        this.joyBase.style.left = `${Math.round(this.joyOriginX - rect.left - halfBase)}px`;
-        this.joyBase.style.top = `${Math.round(this.joyOriginY - rect.top - halfBase)}px`;
-        this.joyBase.classList.add("active");
-        this._updateJoystick(t.clientX, t.clientY);
+        this._startJoystickAt(t.clientX, t.clientY);
       },
       { passive: false }
     );
@@ -357,17 +374,56 @@ export class MobileTouchUI {
       for (let i = 0; i < ev.changedTouches.length; i++) {
         if (ev.changedTouches[i].identifier === this.joyTouchId) {
           this.joyTouchId = null;
-          this.game.touchMoveX = 0;
-          this.game.touchMoveY = 0;
-          this.game.touchSprint = this.sprintLocked;
-          this.joyKnob.style.transform = `translate(0px, 0px)`;
-          this.joyBase.classList.remove("active", "sprinting");
+          this._endJoystick();
           break;
         }
       }
     };
     this.joyZone.addEventListener("touchend", endJoy);
     this.joyZone.addEventListener("touchcancel", endJoy);
+
+    // Desktop mouse / pen drag support when touch-preview overlay is enabled on PC
+    this.joyZone.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType === "touch" || ev.button !== 0) return;
+      if (!this.game.running || this.game.activeModal !== null) return;
+      if ((ev.target as HTMLElement | null)?.closest("button")) return;
+      if (this.joyTouchId !== null || this.joyPointerId !== null) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      sfx.unlock();
+      bgm.unlock();
+      this.joyPointerId = ev.pointerId;
+      try {
+        this.joyZone.setPointerCapture?.(ev.pointerId);
+      } catch {
+        // Ignore capture errors in synthetic/headless environments
+      }
+      this._startJoystickAt(ev.clientX, ev.clientY);
+    });
+
+    window.addEventListener("pointermove", (ev) => {
+      if (this.joyPointerId === null || ev.pointerId !== this.joyPointerId) return;
+      this._updateJoystick(ev.clientX, ev.clientY);
+    });
+
+    const endJoyPointer = (ev: PointerEvent) => {
+      if (this.joyPointerId === null || ev.pointerId !== this.joyPointerId) return;
+      try {
+        this.joyZone.releasePointerCapture?.(ev.pointerId);
+      } catch {
+        // Ignore capture errors
+      }
+      this.joyPointerId = null;
+      this._endJoystick();
+    };
+    window.addEventListener("pointerup", endJoyPointer);
+    window.addEventListener("pointercancel", endJoyPointer);
+    window.addEventListener("blur", () => {
+      if (this.joyPointerId !== null) {
+        this.joyPointerId = null;
+        this._endJoystick();
+      }
+    });
 
     // === RIGHT PRIMARY ATTACK + HOLD CHARGE + DRAG AIM ===
     this.atkBtn.addEventListener(
@@ -650,6 +706,7 @@ export class MobileTouchUI {
       if (
         this.wasVisible ||
         this.joyTouchId !== null ||
+        this.joyPointerId !== null ||
         this.atkTouchId !== null ||
         this.atkBtn.classList.contains("pressing") ||
         this.game.touchMoveX !== 0 ||
@@ -778,7 +835,7 @@ export class MobileTouchUI {
     }
     this.prevSkillCd = skillOnCd;
     const skillMax = weaponSkill
-      ? Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + p.skillCdPct))
+      ? Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + (p.skillCdPct || 0) / 100))
       : 4.5;
     const skillDeg = skillOnCd ? Math.min(360, (p.skillCd / skillMax) * 360) : 0;
     const skillDegStr = `${skillDeg.toFixed(1)}deg`;

@@ -34,7 +34,8 @@ const GUEST_SAVE_BACKUP_KEY = "pixtel_guest_save_backup_v2";
 const GUEST_HIDDEN_UNLOCKS_KEY = "pixtel_guest_hidden_unlocks_v1";
 const ACCOUNT_SAVE_PREFIX = "pixtel_save_";
 const ACCOUNT_SAVE_BACKUP_PREFIX = "pixtel_save_backup_v2:";
-const MAX_SAVED_ITEMS = 80;
+// Safe headroom above the 80-slot T4 bag/stash cap so temporary over-cap unequipped or migrated gear is never silently truncated.
+const MAX_SAVED_ITEMS = 96;
 const MAX_LIST_SIZE = 5000;
 const MAX_TIMESTAMP_MS = 9_999_999_999_999;
 const SAFE_ID_PATTERN = /^[A-Za-z0-9:_-]{1,96}$/;

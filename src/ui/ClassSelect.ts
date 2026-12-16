@@ -1248,7 +1248,12 @@ export class ClassSelectUI {
     if (shellRect.width > 0 && anchorRect.width > 0) {
       const popW = Math.min(280, Math.max(210, shellRect.width - 20));
       const popH = this.lastSkillPopH;
-      const isPortraitMobile = mobile && shellRect.width < 720;
+      const isPortraitMobile =
+        mobile &&
+        (shellRect.width < 720 ||
+          (shellRect.width <= 960 &&
+            typeof window !== "undefined" &&
+            window.innerHeight > window.innerWidth));
 
       let left = anchorRect.left - shellRect.left - popW - 8;
       if (left < 10 || isPortraitMobile) {

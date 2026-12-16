@@ -303,6 +303,27 @@ export class OnboardingAuthService {
     };
   }
 
+  verifyAccessToken(
+    token: string | null
+  ): { accountId: string; username: string; kind: "user" | "guest" } | null {
+    if (!token) return null;
+    const digest = sha256Hex(token);
+    const rec = this.state.accessTokens[digest];
+    if (!rec) return null;
+    if (rec.expiresAt <= this.clock()) {
+      delete this.state.accessTokens[digest];
+      this.persist();
+      return null;
+    }
+    const acct = this.state.accounts[rec.accountId];
+    if (!acct) return null;
+    return {
+      accountId: acct.id,
+      username: acct.username,
+      kind: acct.kind,
+    };
+  }
+
   private authenticateAccessToken(token: string | null): StoredAccessToken {
     if (!token) {
       throw new OnboardingServerError(401, "UNAUTHORIZED");

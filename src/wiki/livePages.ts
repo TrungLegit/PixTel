@@ -1,4 +1,4 @@
-import { API_BASE } from "../config/api";
+import { getApiBase } from "../config/api";
 import { CLASS_DISPLAY_NAMES, ITEMS, RARITY_INFO } from "../data/items";
 import type { ClassId } from "../data/types";
 import {
@@ -289,8 +289,23 @@ function safeHexColor(value: unknown, fallback = "#38e8ff"): string {
   return fallback;
 }
 
+function formatChangelogInlineMarkdown(value: unknown): string {
+  const escaped = escapeHtml(value);
+  const codeTokens: string[] = [];
+  let working = escaped.replace(/`([^`\n]+?)`/g, (_match, codeText: string) => {
+    const idx = codeTokens.length;
+    codeTokens.push(`<code>${codeText}</code>`);
+    return `\u0000CLCODE${idx}\u0000`;
+  });
+  working = working.replace(/\*\*([^\s*](?:[^*]*[^\s*])?)\*\*/g, "<strong>$1</strong>");
+  return working.replace(/\u0000CLCODE(\d+)\u0000/g, (_match, rawIdx: string) => {
+    const idx = Number(rawIdx);
+    return Number.isInteger(idx) && idx >= 0 && idx < codeTokens.length ? codeTokens[idx] : "";
+  });
+}
+
 function normalizeBase(rawBase: string | undefined): string {
-  const base = rawBase === undefined ? API_BASE : rawBase;
+  const base = rawBase === undefined ? getApiBase() : rawBase;
   return base.trim().replace(/\/+$/, "").replace(/\/api$/i, "");
 }
 
@@ -695,7 +710,7 @@ export function renderChangelogEntriesListHtml(
     .map((entry) => {
       const highlightsHtml = entry.highlights
         .slice(0, 8)
-        .map((line) => `<li>${escapeHtml(line)}</li>`)
+        .map((line) => `<li>${formatChangelogInlineMarkdown(line)}</li>`)
         .join("");
       const extraBullets =
         entry.highlights.length > 8
@@ -722,19 +737,19 @@ export function renderChangelogEntriesListHtml(
             } (${escapeHtml(entry.timezone)})</time>
             <span class="wiki-muted">· ${escapeHtml(entry.author)}</span>
           </div>
-          <h3>${escapeHtml(entry.title)}</h3>
-          ${entry.stage ? `<p class="wiki-stage-line">${escapeHtml(entry.stage)}</p>` : ""}
+          <h3>${formatChangelogInlineMarkdown(entry.title)}</h3>
+          ${entry.stage ? `<p class="wiki-stage-line">${formatChangelogInlineMarkdown(entry.stage)}</p>` : ""}
           ${highlightsHtml ? `<ul class="wiki-bullets">${highlightsHtml}</ul>` : ""}
           ${extraBullets}
           ${filesHtml}
           ${
             entry.verified
-              ? `<p class="wiki-verified-line"><strong>Kiểm tra:</strong> ${escapeHtml(entry.verified)}</p>`
+              ? `<p class="wiki-verified-line"><strong>Kiểm tra:</strong> ${formatChangelogInlineMarkdown(entry.verified)}</p>`
               : ""
           }
           ${
             entry.handoff && entry.handoff !== "Không có." && entry.handoff !== "Không có"
-              ? `<p class="wiki-handoff-line"><strong>Lưu ý:</strong> ${escapeHtml(entry.handoff)}</p>`
+              ? `<p class="wiki-handoff-line"><strong>Lưu ý:</strong> ${formatChangelogInlineMarkdown(entry.handoff)}</p>`
               : ""
           }
         </article>
@@ -796,19 +811,25 @@ export function renderChangelogHtml(
         </div>
       </header>
 
-      <section class="wiki-panel wiki-filter-bar">
-        <div class="wiki-filter-controls">
-          <label>
+      <section class="wiki-panel wiki-changelog-filter-panel">
+        <div class="wiki-changelog-toolbar">
+          <label class="wiki-changelog-field">
             <span>Lọc phiên bản</span>
-            <select data-changelog-version>${versionOptions}</select>
+            <select class="wiki-changelog-select" data-changelog-version>${versionOptions}</select>
           </label>
-          <label class="wiki-filter-search">
+          <label class="wiki-changelog-field wiki-changelog-search-field">
             <span>Tìm kiếm cập nhật</span>
-            <input type="search" data-changelog-search value="${escapeHtml(query)}" placeholder="Tìm tính năng, file, tác giả..." />
+            <input
+              class="wiki-changelog-search"
+              type="search"
+              data-changelog-search
+              value="${escapeHtml(query)}"
+              placeholder="Tìm tính năng, file, tác giả..."
+            />
           </label>
         </div>
-        <div class="wiki-pill-row">${versionPills}</div>
-        <p class="wiki-muted" data-changelog-count>Hiển thị ${filtered.length} / ${payload.totalEntries} bản ghi</p>
+        <div class="wiki-version-pills" role="group" aria-label="Lọc nhanh theo nhóm phiên bản">${versionPills}</div>
+        <p class="wiki-muted wiki-changelog-count" data-changelog-count>Hiển thị ${filtered.length} / ${payload.totalEntries} bản ghi</p>
       </section>
 
       <div class="wiki-changelog-list" data-changelog-list>
@@ -1619,8 +1640,19 @@ export async function mountLiveWikiPage(
       };
 
       const selectEl = container.querySelector("[data-changelog-version]") as HTMLSelectElement | null;
+      const pillEls =
+        typeof container.querySelectorAll === "function"
+          ? Array.from(container.querySelectorAll("[data-version-filter]"))
+          : [];
+      const syncActivePills = (vg: string) => {
+        pillEls.forEach((other) => {
+          other.classList?.toggle?.("is-active", other.getAttribute("data-version-filter") === vg);
+        });
+      };
+
       selectEl?.addEventListener("change", () => {
         filterState.versionGroup = selectEl.value;
+        syncActivePills(filterState.versionGroup);
         updateListOnly();
       });
 
@@ -1630,18 +1662,12 @@ export async function mountLiveWikiPage(
         updateListOnly();
       });
 
-      const pillEls =
-        typeof container.querySelectorAll === "function"
-          ? Array.from(container.querySelectorAll("[data-version-filter]"))
-          : [];
       pillEls.forEach((pill) => {
         pill.addEventListener("click", () => {
           const vg = pill.getAttribute("data-version-filter") ?? "all";
           filterState.versionGroup = vg;
           if (selectEl) selectEl.value = vg;
-          pillEls.forEach((other) => {
-            other.classList?.toggle?.("is-active", other.getAttribute("data-version-filter") === vg);
-          });
+          syncActivePills(vg);
           updateListOnly();
         });
       });

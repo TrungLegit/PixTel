@@ -150,11 +150,7 @@ export class GachaModalUI {
     });
     this.btnCraftKey.addEventListener("click", () => {
       sfx.playUiClick();
-      this.game.setModal("forge");
-      // Switch forge to craft tab immediately if available
-      window.setTimeout(() => {
-        document.getElementById("forge-tab-craft")?.click();
-      }, 20);
+      this.game.setModal("forge", { tab: "craft" });
     });
     this.btnRates.addEventListener("click", () => {
       sfx.playUiClick();
@@ -224,6 +220,7 @@ export class GachaModalUI {
       const toastMsg = res.reason ?? "Không đủ chìa khóa!";
       // Dispatch visual shake on roll buttons & toast via save/game
       this.bannerDescEl.innerHTML = `<span style="color:#ff6688">⚠ ${toastMsg}</span>`;
+      this.game.uiToast(toastMsg, "warn");
       return;
     }
 

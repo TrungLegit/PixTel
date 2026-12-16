@@ -1580,7 +1580,7 @@ export class HudUI {
 
     // Sync live Tutorial Dojo focus attribute on body so CSS pulses the exact required button & dims locked ones!
     if (typeof document !== "undefined" && document.body) {
-      const inDojo = Boolean(this.game.inTutorialDojo && this.game.tutorialActive);
+      const inDojo = Boolean(!this.game.cinemaMode && this.game.inTutorialDojo && this.game.tutorialActive);
       const focusVal = inDojo ? this.game.getTutorialFocus() : "";
       const dojoSig = `${inDojo ? 1 : 0}|${focusVal}`;
       if (this.lastDojoFocusSig !== dojoSig) {
@@ -1598,7 +1598,7 @@ export class HudUI {
     if (this.tutorialBannerEl) {
       const bossActive = Boolean(this.game.getActiveBoss());
       const stepDef = BEGINNER_PRACTICE_STEPS[this.game.tutorialStep];
-      if (this.game.tutorialActive && stepDef && !bossActive) {
+      if (!this.game.cinemaMode && this.game.tutorialActive && stepDef && !bossActive) {
         if (this.lastTutorialVisible !== true) {
           this.lastTutorialVisible = true;
           this.tutorialBannerEl.classList.remove("hidden");
@@ -1887,6 +1887,11 @@ export class HudUI {
     if (this.game.activeModal !== null && document.body.classList.contains("mobile-menu-open")) {
       this._setMobileMenuOpen(false);
     }
+    if (this.game.activeModal !== null && this.goldGuideOpen) {
+      this.goldGuideOpen = false;
+      this._el("hud-gold")?.setAttribute("aria-expanded", "false");
+      this.goldGuideEl?.classList.add("hidden");
+    }
     const mobileMenuBadge = this._el("hud-mobile-menu-badge");
     if (mobileMenuBadge) {
       const hasMail = !this._el("hud-mail-badge")?.classList.contains("hidden");
@@ -1999,7 +2004,7 @@ export class HudUI {
           : "E2"
         : `${eStamCost}`;
       const eCostHidden = !recastActive && eStamCost <= 0;
-      const effMaxCd = Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + p.skillCdPct));
+      const effMaxCd = Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + (p.skillCdPct || 0) / 100));
       const ratio = onCd ? Math.min(1, p.skillCd / effMaxCd) : 0;
       const eVeilHeight = `${(ratio * 100).toFixed(1)}%`;
       const eVeilDeg = `${(ratio * 360).toFixed(1)}deg`;
@@ -2317,9 +2322,13 @@ export class HudUI {
           this.partyBoxEl.classList.remove("hidden");
         }
         const remoteCount = this.game.remotePlayers.size;
+        const compactPartyHdr =
+          touchMode ||
+          this.game.compactHud ||
+          (typeof window !== "undefined" && window.innerWidth <= 1200);
         const voiceSig = `${vc.joined ? 1 : 0}:${vc.muted ? 1 : 0}:${vc.speaking ? 1 : 0}:${vc.deafened ? 1 : 0}`;
         const actSig = act ? `${act.activityId}:${act.status}` : "";
-        let structSig = `${touchMode ? 1 : 0}|${coop.isConnected ? coop.roomCode : "SOLO"}|${coop.isHost ? 1 : 0}|${voiceSig}|${actSig}|${remoteCount}|`;
+        let structSig = `${touchMode ? 1 : 0}|${compactPartyHdr ? 1 : 0}|${coop.isConnected ? coop.roomCode : "SOLO"}|${coop.isHost ? 1 : 0}|${voiceSig}|${actSig}|${remoteCount}|`;
         if (remoteCount > 0) {
           for (const r of this.game.remotePlayers.values()) {
             const isDowned = r.snap.downed === true || r.snap.hp <= 0;
@@ -2406,7 +2415,7 @@ export class HudUI {
               coop.isConnected
                 ? `
                   <div class="hud-party-hdr" id="hud-party-open">
-                    <span class="hud-party-title">🤝 <span class="hud-party-room-lbl">PHÒNG </span><b>${coop.roomCode}</b> <span class="hud-party-count">(${1 + remotes.length}/4)</span></span>
+                    <span class="hud-party-title" title="Phòng ${escapeHtml(coop.roomCode)} (${1 + remotes.length}/4)">🤝 ${compactPartyHdr ? "" : `<span class="hud-party-room-lbl">PHÒNG </span>`}<b>${escapeHtml(coop.roomCode)}</b> <span class="hud-party-count">(${1 + remotes.length}/4)</span></span>
                     <span class="hud-party-hdr-actions">
                       <button type="button" class="hud-mini-btn hud-voice-btn${vc.speaking ? " speaking" : ""}" data-touch-target data-hud-voice-toggle="1" title="Voice Chat">${voiceIcon}</button>
                       <span class="pc-keybind-hint">[P]</span>
@@ -3153,7 +3162,7 @@ export class HudUI {
         footLeft = "Gắn vào Vũ Khí đang cầm";
         footRight = cdef.vnName;
       } else {
-        const effCd = Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + p.skillCdPct));
+        const effCd = Math.max(0.5, weaponSkill.cooldown * Math.max(0.45, 1 + (p.skillCdPct || 0) / 100));
         const eCost = computeEffectiveResourceCost(weaponSkill.staminaCost ?? res.costs.skillE, p.staminaCostPct);
         const e2Cost = computeEffectiveResourceCost(res.costs.skillE2, p.staminaCostPct);
         const elMeta = ELEMENT_META[weaponSkill.element];

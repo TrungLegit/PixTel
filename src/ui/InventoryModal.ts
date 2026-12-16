@@ -15,7 +15,6 @@ import {
 import { ALL_SET_BONUSES } from "../data/sets";
 import {
   DUNGEON_QUEST_CATEGORIES,
-  DUNGEON_QUEST_CATEGORY_LABELS,
   EQUIP_SLOTS,
   getDungeonQuestCategory,
   type AutoSellMode,
@@ -994,12 +993,19 @@ export class InventoryModalUI {
       abilities: "✦",
       cosmetics: "👑",
     };
+    const catLabelsVi: Record<DungeonQuestCategory, string> = {
+      weapons: "Vũ khí",
+      armors: "Giáp",
+      rings: "Nhẫn",
+      abilities: "Kỹ năng",
+      cosmetics: "Thời trang",
+    };
     const tabLabels: Record<InvFilterTab, string> = {
-      weapons: `${catIcons.weapons} ${DUNGEON_QUEST_CATEGORY_LABELS.weapons} (${counts.weapons})`,
-      armors: `${catIcons.armors} ${DUNGEON_QUEST_CATEGORY_LABELS.armors} (${counts.armors})`,
-      rings: `${catIcons.rings} ${DUNGEON_QUEST_CATEGORY_LABELS.rings} (${counts.rings})`,
-      abilities: `${catIcons.abilities} ${DUNGEON_QUEST_CATEGORY_LABELS.abilities} (${counts.abilities})`,
-      cosmetics: `${catIcons.cosmetics} ${DUNGEON_QUEST_CATEGORY_LABELS.cosmetics} (${counts.cosmetics})`,
+      weapons: `${catIcons.weapons} ${catLabelsVi.weapons} (${counts.weapons})`,
+      armors: `${catIcons.armors} ${catLabelsVi.armors} (${counts.armors})`,
+      rings: `${catIcons.rings} ${catLabelsVi.rings} (${counts.rings})`,
+      abilities: `${catIcons.abilities} ${catLabelsVi.abilities} (${counts.abilities})`,
+      cosmetics: `${catIcons.cosmetics} ${catLabelsVi.cosmetics} (${counts.cosmetics})`,
       extras: `🧪 Tiêu hao & N.Liệu (${counts.extras})`,
       all: `🎒 Tất cả (${counts.all})`,
     };
@@ -1272,7 +1278,7 @@ export class InventoryModalUI {
         const isPinned = overrideId === ws.id;
         const isSelected = this.selectedAbilityId === ws.id;
         const stamCost = ws.staminaCost ?? 0;
-        const effCd = Math.max(0.5, ws.cooldown * Math.max(0.45, 1 + (p.skillCdPct ?? 0)));
+        const effCd = Math.max(0.5, ws.cooldown * Math.max(0.45, 1 + (p.skillCdPct ?? 0) / 100));
         return `
           <div class="inv-ability-card ${isActive ? "is-active" : ""} ${isSelected ? "selected" : ""}" data-ability-id="${ws.id}" style="border-color:${isActive ? "#ffe066" : ws.accent}">
             <div class="inv-ability-head">
@@ -1513,9 +1519,16 @@ export class InventoryModalUI {
       });
     }
 
+    const catLabelsVi: Record<DungeonQuestCategory, string> = {
+      weapons: "Vũ khí",
+      armors: "Giáp",
+      rings: "Nhẫn",
+      abilities: "Kỹ năng",
+      cosmetics: "Thời trang",
+    };
     this.bagEl.classList.add("is-list-mode");
     if (filtered.length === 0) {
-      this.bagEl.innerHTML = `<div class="inv-empty-filter">Chưa có vật phẩm nào trong mục ${DUNGEON_QUEST_CATEGORY_LABELS[category]}.</div>`;
+      this.bagEl.innerHTML = `<div class="inv-empty-filter">Chưa có vật phẩm nào trong mục ${catLabelsVi[category]}.</div>`;
       this._syncBagViewportHeight();
       return;
     }
@@ -2605,7 +2618,7 @@ export class InventoryModalUI {
         const elMeta = ELEMENT_META[ws.element];
         const isPinned = overrideId === ws.id;
         const isActive = activeSkill?.id === ws.id;
-        const effCd = Math.max(0.5, ws.cooldown * Math.max(0.45, 1 + (p.skillCdPct ?? 0)));
+        const effCd = Math.max(0.5, ws.cooldown * Math.max(0.45, 1 + (p.skillCdPct ?? 0) / 100));
         const stamCost = ws.staminaCost ?? 0;
         this.detailEl.style.borderColor = isActive ? "#ffe066" : ws.accent;
         if (mobile) {

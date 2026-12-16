@@ -108,6 +108,7 @@ export class HomeScreenUI {
   private readonly serverConnectButton: HTMLButtonElement;
   private loadingServers = false;
   private serverConnectInFlight = false;
+  private pendingPostConnectAction: "class_select" | "continue" = "class_select";
 
   constructor(game: PixTelOpenWorldGame, options: HomeScreenOptions = {}) {
     this.game = game;
@@ -207,13 +208,7 @@ export class HomeScreenUI {
     });
 
     this.continueBtn.addEventListener("click", () => {
-      sfx.unlock();
-      sfx.playUiClick();
-      if (this._requiresGatewayBeforePlay()) {
-        this._focusServerPanel();
-        return;
-      }
-      this.game.loadSavedGame();
+      void this._continueSavedGame();
     });
 
     document.getElementById("btn-home-watch-story")?.addEventListener("click", () => {
@@ -690,22 +685,26 @@ export class HomeScreenUI {
     this.serverSelect.focus();
   }
 
-  private async _connectGameServer() {
+  private async _connectGameServer(afterConnect?: "class_select" | "continue") {
     if (this.serverConnectInFlight) return;
+    const nextAction = afterConnect ?? this.pendingPostConnectAction;
     this.serverConnectInFlight = true;
     this.serverConnectButton.disabled = true;
     this.serverStatus.style.color = "#bdc9df";
     this.serverStatus.textContent = "Đang lấy phiên đăng nhập...";
     try {
       if (!this.currentAccount) throw new Error("Hãy đăng nhập tài khoản trước khi chọn máy chủ.");
-      const chosen = this._resolveValidName(true);
-      if (!chosen) {
+      const requireStrictName = nextAction !== "continue";
+      const chosen = this._resolveValidName(requireStrictName);
+      if (!chosen && requireStrictName) {
         sfx.playForgeFail();
         return;
       }
-      this.game.pendingPlayerName = chosen;
-      this.game.player.name = chosen;
-      this._persistLastName(chosen);
+      if (chosen) {
+        this.game.pendingPlayerName = chosen;
+        this.game.player.name = chosen;
+        this._persistLastName(chosen);
+      }
       const token = await this.accountClient.accessToken();
       if (!token) throw new Error("Hãy đăng nhập tài khoản trước khi chọn máy chủ.");
       const serverId = this.serverSelect.value || GameGatewayClient.getLastServerId();
@@ -718,7 +717,12 @@ export class HomeScreenUI {
       this.serverStatus.textContent =
         this.game.gateway.statusDetail || "Đã kết nối máy chủ · Cloud Chat & Save Supabase sẵn sàng!";
       this.serverStatus.style.color = "#70f0b4";
-      await this._proceedToClassSelect({ skipGatewayAutoConnect: true });
+      this.pendingPostConnectAction = "class_select";
+      if (nextAction === "continue" && this.game.saveSys.hasSave()) {
+        await this._continueSavedGame({ skipGatewayAutoConnect: true });
+      } else {
+        await this._proceedToClassSelect({ skipGatewayAutoConnect: true });
+      }
     } catch (error) {
       this.serverStatus.textContent = error instanceof Error ? error.message : "Không thể kết nối máy chủ.";
       this.serverStatus.style.color = "#ff8899";
@@ -819,10 +823,38 @@ export class HomeScreenUI {
     return sanitizePlayerName(raw || this.game.pendingPlayerName, DEFAULT_HERO_NAME);
   }
 
+  private async _continueSavedGame(opts: { skipGatewayAutoConnect?: boolean } = {}): Promise<void> {
+    if (this.accountRestorePending) return;
+    if (!opts.skipGatewayAutoConnect && this.serverConnectInFlight) return;
+    sfx.unlock();
+    this.pendingPostConnectAction = "continue";
+    if (!opts.skipGatewayAutoConnect && this._requiresGatewayBeforePlay()) {
+      if (!this.serverSelect.value) {
+        await this._loadServers();
+      }
+      const targetServerId = this.serverSelect.value || GameGatewayClient.getLastServerId();
+      if (targetServerId) {
+        if (!this.serverSelect.value) {
+          this.serverSelect.value = targetServerId;
+        }
+        await this._connectGameServer("continue");
+        return;
+      }
+      this.serverStatus.textContent = "Đăng nhập xong, hãy chọn một máy chủ còn chỗ trước khi tiếp tục.";
+      this.serverStatus.style.color = "#ffcc66";
+      this._focusServerPanel();
+      return;
+    }
+    sfx.playUiClick();
+    this.pendingPostConnectAction = "class_select";
+    this.game.loadSavedGame();
+  }
+
   private async _proceedToClassSelect(opts: { skipGatewayAutoConnect?: boolean } = {}): Promise<void> {
     if (this.accountRestorePending) return;
     if (!opts.skipGatewayAutoConnect && this.serverConnectInFlight) return;
     sfx.unlock();
+    this.pendingPostConnectAction = "class_select";
     const chosen = this._resolveValidName(true);
     if (!chosen) {
       sfx.playForgeFail();
@@ -837,7 +869,7 @@ export class HomeScreenUI {
         if (!this.serverSelect.value) {
           this.serverSelect.value = targetServerId;
         }
-        await this._connectGameServer();
+        await this._connectGameServer("class_select");
         return;
       }
       this.serverStatus.textContent = "Đăng nhập xong, hãy chọn một máy chủ còn chỗ trước khi chọn Class.";

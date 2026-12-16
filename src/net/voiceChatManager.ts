@@ -322,7 +322,12 @@ export class VoiceChatManager {
       const existingPc = this.pcs.get(pkt.playerId);
       if (!existingPc) {
         void this._ensurePeerConnection(pkt.playerId, shouldInitiate);
-      } else if (shouldInitiate && (!prev.joined || existingPc.connectionState !== "connected")) {
+      } else if (
+        shouldInitiate &&
+        (existingPc.connectionState === "failed" ||
+          existingPc.connectionState === "disconnected" ||
+          existingPc.connectionState === "closed")
+      ) {
         this._closePeer(pkt.playerId);
         void this._ensurePeerConnection(pkt.playerId, true);
       }

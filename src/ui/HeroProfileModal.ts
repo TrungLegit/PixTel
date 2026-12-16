@@ -224,9 +224,7 @@ export class HeroProfileModalUI {
       p.gender ?? "male",
       p.level,
       p.xp,
-      Math.ceil(p.hp),
       p.maxHp,
-      Math.round(p.stamina),
       p.maxStamina,
       p.atk,
       p.mag,
@@ -253,12 +251,30 @@ export class HeroProfileModalUI {
     ].join("|");
   }
 
+  private _patchLiveVitalFields(): void {
+    if (!this.bodyEl || this.activeTab !== "overview" || this.inspectedPeer) return;
+    const p = this.game.player;
+    if (!p) return;
+    const hpEl = this.bodyEl.querySelector<HTMLElement>('[data-live-stat="hp"]');
+    if (hpEl) {
+      const nextHp = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+      if (hpEl.textContent !== nextHp) hpEl.textContent = nextHp;
+    }
+    const stEl = this.bodyEl.querySelector<HTMLElement>('[data-live-stat="stamina"]');
+    if (stEl) {
+      const nextSt = `${Math.round(p.stamina)} / ${p.maxStamina}`;
+      if (stEl.textContent !== nextSt) stEl.textContent = nextSt;
+    }
+  }
+
   refreshIfChanged(): void {
     if (!this.openState) return;
     if (this.inspectedPeer || this.activeTab === "fx" || this._hasFocusedInput()) return;
     const nextSig = this.computeRenderSig();
     if (nextSig !== this.lastRenderSig) {
       this.render();
+    } else {
+      this._patchLiveVitalFields();
     }
   }
 
@@ -559,9 +575,9 @@ export class HeroProfileModalUI {
       `;
     }).join("");
 
-    const statCells: { label: string; value: string; accent?: string }[] = [
-      { label: "Sinh Lực (HP)", value: `${Math.ceil(p.hp)} / ${p.maxHp}`, accent: "#ff7a8a" },
-      { label: "Thể Lực (ST)", value: `${Math.round(p.stamina)} / ${p.maxStamina}`, accent: "#5ef2ff" },
+    const statCells: { label: string; value: string; accent?: string; liveKey?: "hp" | "stamina" }[] = [
+      { label: "Sinh Lực (HP)", value: `${Math.ceil(p.hp)} / ${p.maxHp}`, accent: "#ff7a8a", liveKey: "hp" },
+      { label: "Thể Lực (ST)", value: `${Math.round(p.stamina)} / ${p.maxStamina}`, accent: "#5ef2ff", liveKey: "stamina" },
       { label: "Tấn Công (ATK)", value: `${p.atk}`, accent: "#ffe066" },
       { label: "Phép Thuật (MAG)", value: `${p.mag}`, accent: "#c88cff" },
       { label: "Phòng Thủ (DEF)", value: `${p.def}`, accent: "#7ae59b" },
@@ -579,7 +595,7 @@ export class HeroProfileModalUI {
         (s) => `
           <div class="hero-profile-stat-cell">
             <span class="hero-profile-stat-lbl">${escapeHtml(s.label)}</span>
-            <b class="hero-profile-stat-val" style="color:${s.accent ?? "#f4f7ff"}">${escapeHtml(s.value)}</b>
+            <b class="hero-profile-stat-val"${s.liveKey ? ` data-live-stat="${s.liveKey}"` : ""} style="color:${s.accent ?? "#f4f7ff"}">${escapeHtml(s.value)}</b>
           </div>
         `
       )

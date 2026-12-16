@@ -41,6 +41,7 @@ export class TradeModalController {
   readonly ui: TradeModalUI;
   private busy = false;
   private statusMessage: string | null = null;
+  private userDismissedSessionId: string | null = null;
 
   constructor(private readonly game: PixTelOpenWorldGame) {
     this.ui = new TradeModalUI({
@@ -83,6 +84,7 @@ export class TradeModalController {
           });
         },
         onClose: () => {
+          this.userDismissedSessionId = this.game.tradeClient.session?.id ?? null;
           this.game.setModal(null);
         },
         onDismissError: () => {
@@ -195,11 +197,42 @@ export class TradeModalController {
   }
 
   refresh(): void {
-    this.ui.setState(this.buildViewState());
+    const state = this.buildViewState();
+    this.ui.setState(state);
+    if (!state.session) {
+      if (this.ui.isVisible()) {
+        this.ui.hide();
+      }
+      if (this.game.activeModal === "trade") {
+        this.game.setModal(null);
+      }
+      return;
+    }
+    if (
+      state.session.status === "pending_outgoing" &&
+      this.userDismissedSessionId !== state.session.tradeId &&
+      !this.ui.isVisible() &&
+      this.game.running &&
+      this.game.activeModal === null
+    ) {
+      this.game.setModal("trade");
+    }
   }
 
   show(): void {
-    this.ui.show(this.buildViewState());
+    const state = this.buildViewState();
+    if (!state.session) {
+      this.ui.setState(state);
+      this.ui.hide();
+      if (this.game.activeModal === "trade") {
+        this.game.setModal(null);
+      }
+      return;
+    }
+    if (this.userDismissedSessionId === state.session.tradeId) {
+      this.userDismissedSessionId = null;
+    }
+    this.ui.show(state);
   }
 
   hide(): void {

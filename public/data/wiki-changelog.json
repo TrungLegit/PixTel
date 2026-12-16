@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-09",
-  "latestVersion": "PIXTEL v4.6.2",
-  "totalEntries": 143,
+  "latestDate": "2026-12-16",
+  "latestVersion": "PIXTEL v4.6.3",
+  "totalEntries": 144,
   "versions": [
     {
       "versionGroup": "v4.6",
-      "count": 3,
-      "latestDate": "2026-12-09"
+      "count": 4,
+      "latestDate": "2026-12-16"
     },
     {
       "versionGroup": "v4.5",
@@ -127,6 +127,164 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-16-pixtel-v4-6-3-kiem-thu-thuc-chien-da-thiet-b",
+      "rawTimestamp": "2026-12-16 23:40",
+      "date": "2026-12-16",
+      "time": "23:40",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot / Antigravity Swarm",
+      "title": "PIXTEL v4.6.3: Kiểm Thử Thực Chiến Đa Thiết Bị & Vá Toàn Diện Bảo Mật, Mobile/Tablet HUD, Dữ Liệu Gacha/Altar, Co-op & Wiki/PWA",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `071f6ff` `PIXTEL v4.6.2` + `95644bf` `PIXTEL v4.6.1` + `22a4add` `PIXTEL v4.6.0`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.6.3` — Multi-Device QA & Critical Hardening Wave (**Suite 63** · `151/151 suites PASS`, `56/56` Live Playwright Multi-Device Checks PASS trên `17` viewport + Co-op đa thiết bị + `74` server probes)",
+      "version": "PIXTEL v4.6.3",
+      "versionGroup": "v4.6",
+      "highlights": [
+        "**1. Bảo Mật Endpoint (`?api=`/`?ws=`), Dual-Auth Bridge & Hạ Tầng Co-op / Server / Trade (`src/config/api.ts`, `src/main.ts`, `src/net/{accountClient,coopClient,voiceChatManager,gameGatewayClient}.ts`, `server/{coopServer,authServer}.ts`, `src/ui/{HomeScreen,CoopModal,TradeModal,tradeGuildController}.ts`):**",
+        "Siết chặt `validateApiOverrideUrl()` & `validateWsOverrideUrl()` với allowlist host/origin nghiêm ngặt (chỉ cho phép same-origin, origin env cấu hình sẵn, `VITE_ALLOWED_API_HOSTS` tường minh không wildcard, hoặc loopback khi chính trang đang chạy loopback — chặn tuyệt đối `https://evil.tld`, `wss://evil.tld`, loopback trên HTTPS công khai), đồng thời chuẩn hóa đọc `?ws=` trong `src/main.ts`.",
+        "Bổ sung `isDedicatedOverrideActive()` trong `AccountClient` để các override `?api=` phi-Supabase tự định tuyến `register`/`login`/`restore`/`persistBackendSession` về backend chuyên dụng thay vì Supabase production; thêm `OnboardingAuthService.verifyAccessToken()` (`server/authServer.ts`), cầu nối `resolveOnboardingUser()` trong `playerContext()` & `handleGatewayJoin()` (`server/coopServer.ts`, tự cấp hồ sơ `player` đồng thời giữ Guest ở `401` & Admin ở `403`), cùng `remoteTokenProvider` trong `src/main.ts` giúp người chơi `authMode: \"remote\"` nối liền Gateway, Guild, Trade, Mailbox và Cloud Save.",
+        "Khóa kiểm tra `peer.id === room.hostId` ở server relay cho `HOST_ONLY_RELAY_PACKET_TYPES` (`revive_player`, `revive_denied`, `world_state`, `coop_activity_state`), làm idempotent `join_room` trùng socket (`resumed: true`, ngăn Host tự xóa phòng), giữ nguyên `seat.name` của Host từ `reservedSeats` trong `list_rooms` suốt `25s` grace, và bổ sung `GET /api/health` (đồng bộ `/healthz`, fallback version `\"4.6.3\"`).",
+        "Bổ sung `_clearWsRoomOnTerminalError()` trong `CoopClient` dọn sạch ghost teammate/room state khi WS báo lỗi terminal hoặc hết lượt thử lại; sửa `VoiceChatManager` chỉ khởi tạo lại ICE offer khi `connectionState` là `failed`/`disconnected`/`closed` (không phá bắt tay `new`/`connecting`); thay kiểm tra tĩnh trong `GameGatewayClient` bằng `canFallbackToCloudEdge()` động theo `getApiBase()`/`getCoopWsUrl()`.",
+        "Kết nối `#btn-home-continue` qua `_continueSavedGame()` tự động nối Gateway; chặn `#modal-trade` mở khung rỗng khi `trade_invite` fail pre-check & Việt hóa toàn bộ `TradeSessionPhase` / lý do hủy; giữ `#coop-adv-net` thu gọn mặc định trên màn hình thấp (`<=500px`) cả khi ở chế độ `ws`; mở rộng cơ chế `visualViewport` cuộn ô nhập liệu khỏi bàn phím ảo cho cả màn hình chính & toàn bộ modal (`#modal-auth`, `#screen-home`, `#screen-class-select`, `#modal-rename-char`, `#modal-coop`, `#modal-guild`, `#modal-trade`).",
+        "**2. An Toàn Dữ Liệu Gacha/Class Altar, `skillCdPct/100` & Logic Gameplay/UI (`src/systems/{gachaSystem,inventorySystem,saveSystem}.ts`, `src/game.ts`, `src/ui/{HUD,MobileTouchUI,InventoryModal,ForgeModal,GachaModal,HeroProfileModal}.ts`):**",
+        "Sửa `GachaSystem.roll()` tính chính xác số ô trống túi đồ (bao gồm chồng chìa được giải phóng khi trừ `count` chìa) và từ chối quay **trước khi** trừ chìa hay tăng pity nếu `availableSlots < count` (hiện thông báo tiếng Việt inline + toast); gia cố `_rollOneInternal()` chuyển an toàn về Rương Cá Nhân / quy đổi vàng nếu đầy túi để không bao giờ thất lạc phần thưởng.",
+        "Thêm `countIncompatibleEquipped()` và định tuyến đồ thừa sang Rương Cá Nhân trong `unequipIncompatibleForClass()`; `switchClassInTown()` kiểm tra trước tổng ô trống Túi + Rương và hủy sạch trước khi đổi Class nếu cả hai đều đầy ở `80/80`; nâng `MAX_SAVED_ITEMS` trong `saveSystem.ts` từ `80 → 96`.",
+        "Vá đồng bộ lỗi `1 + p.skillCdPct` → `1 + (p.skillCdPct || 0) / 100` tại cả `5` vị trí (`HUD.ts` veil & tooltip `[E]`, `MobileTouchUI.ts` sweep `[E]`, `InventoryModal.ts` danh sách & chi tiết kỹ năng), sửa lỗi dấu trừ kép (`CD --10%` → `CD -10%`) & dọn `.active`/`aria-selected`/blur khi chuyển tab trong `ForgeModal.ts`.",
+        "Gia cố `src/game.ts` (giữ `100%` CRLF & `0` `Math.hypot(`): chấp nhận `revive_player` hậu Host Migration qua `coop.hostId`, chặn spoof `revive_denied` từ non-host trong phòng Co-op thực, phát `dungeon_state` kết thúc khi Host gọi `exitDungeonRun(false)` để Guest ẩn `#hud-dungeon-pill` tức thì, bảo vệ `?cinema=1` không bật Dojo banner, thêm `if (e.repeat) return;` cho `KeyE` (tránh kích nhầm `[E2]`) và mọi phím tắt modal/HUD, và kẹp banner Co-op Puzzle tránh `.hud-hero-plate` / minimap trên màn nhỏ.",
+        "Nâng cấp `MobileTouchUI.ts` với cờ `manualTouchDisabled` (tắt nút cảm ứng không bị `touchstart` bật lại) + hỗ trợ kéo joystick bằng chuột/bút (`pointerdown/move/up`) cho chế độ xem trước cảm ứng PC; thay `setTimeout(..., 20)` Gacha→Forge bằng `pendingForgeTab` tất định; vá `HeroProfileModal.ts` cập nhật in-place HP/Stamina (`data-live-stat`) không reset DOM/scroll khi hồi phục; tự đóng `#hud-gold-guide` khi mở modal & bỏ tiền tố `\"PHÒNG \"` thừa trên `#hud-party-box` touch/compact; Việt hóa `5` tab lọc túi đồ (`Vũ khí`, `Giáp`, `Nhẫn`, `Kỹ năng`, `Thời trang`).",
+        "**3. Responsive CSS Mobile / Tablet / Laptop (`style.css`, `src/ui/{hudPreGameRedesign,modalsRedesign}.css`, `src/ui/ClassSelect.ts`):**",
+        "Khôi phục `position: absolute` cho toàn bộ `6` nút cụm chiến đấu tay phải + PTT bằng cách giới hạn `#mobile-touch-layer [data-touch-target]` thành `:not(.touch-arc-btn):not(.touch-atk-btn):not(.touch-ptt-pill)` và căn khoảng cách `>=10px` cho `.touch-action-zone` trên Tablet `>=961px` (`0px²` chồng lấn trên toàn bộ `17` viewport).",
+        "Thêm `max-height: calc(100dvh - 16px); overflow-y: auto` cùng layout gọn `@media (max-height: 480px)` cho `#modal-auth` / `.ob-modal-box` để nút đăng nhập & chuyển chế độ luôn bấm được trên Mobile Landscape (`667×375`–`932×430`).",
+        "Xóa vùng chết Tablet Portrait `721–960px` bằng cách thống nhất breakpoint Portrait từ `720px → 960px` trên Login/Loading/ClassSelect & `ClassSelect.ts:1251`; chuyển `.ob-create-info` (`961–1380px`) sang cột flex dọc có nền đồng tối `rgba(34,24,16,0.94)` rõ chữ, tách `#chk-create-guide` khỏi `#btn-create-confirm`, giữ `.ob-create-topbar` 1 hàng trên Mobile Landscape, và đưa `#btn-start-adventure` của Legacy `?onboarding=0` ClassSelect lên trên nếp gấp ở `1280×720` & `1024×768`.",
+        "Bổ sung `flex-wrap: wrap` cho `.prf-card-main`, xếp dọc `.prf-honor-col` (`<=860px`) & chia lại lưới avatar/banner (`<=440px`) đạt `0px` tràn ngang trên `360×780`; co giãn hợp lý vùng joystick/nút đánh `<=385px` (hở `15.6–27px`, chạm `>=44×44px`), khóa `.hud-bottom-bar` 1 hàng `52px`, nâng `#interact-prompt`, tách `#hud-party-box` Boss khỏi `.toast-stack.boss-up` (`top: 282px`), tăng specificity `?cinema=1`, bổ sung chế độ Tablet Touch HUD (`min-width: 740px and min-height: 541px`), cuộn `#gacha-results-tray` (`⚡ MẶC NGAY` rõ ở `1280×720`) và ẩn sạch `.wmap-sidebar-panel` khi thu gọn.",
+        "Vá thêm 3 lỗi tinh chỉnh thực chiến từ tái kiểm tra Playwright: nâng `.ob-intro-bar` lên `z-index: 20` + chặn `pointer-events` trên `.ob-login-ui` khi Intro đang chạy (tránh `#btn-login-server` vô hình cướp click nút `Bỏ qua ⏩` trên `360×780`), mở rộng `#mobile-rotate-banner` (`calc(100vw - 16px)` giữ 1–2 dòng) + hạ `z-index: 32` + ẩn khi mở `#hud-gold-guide` & đẩy `.toast-stack:not(.boss-up)` xuống `256px`/`274px` (`0px²` chồng lấn trên `360×780`, `390×844` & `768×1024`).",
+        "**4. Wiki `/wiki/`, `/admin.html`, PWA Offline, SEO & Bộ Kiểm Thử Suite 63 (`src/wiki/{wikiApp,livePages,wikiStyles}.ts`, `src/admin/admin.css`, `public/{sw.js,manifest.webmanifest}`, `index.html`, `wiki/index.html`, `tests/{multiDeviceAuditFixesTests,featureTests}.ts`):**",
+        "Gỡ bỏ race `queueMicrotask` trong `createDefaultLiveAdapters()` và gắn sự kiện lọc/tìm kiếm `/wiki/#changelog` qua `WeakMap` hậu render trong `renderMainContent()` (đồng bộ pill `.is-active` ↔ `<select>`), thêm `formatChangelogInlineMarkdown()` chuyển `` `code` `` & `**bold**` an toàn chống XSS, chuyển `wikiApp.ts` & `livePages.ts` sang `getApiBase()` động, tự đóng `#wiki-search-results` khi xóa chữ / đổi hash, hiện loading skeleton cho 4 trang live, và khắc phục `0px` tràn ngang trên Mobile `390×844` cho toàn bộ 14 tuyến Wiki (kèm input `16px` & mục tiêu chạm `>=44px`).",
+        "Bọc `.banner` (`overflow-wrap: anywhere`) & nâng `.details-staff summary` + `.auth-card a` lên `>=44px` trên `/admin.html` di động.",
+        "Nâng cấp `public/sw.js` lên `\"pixtel-pwa-v4.6.3\"`, thêm `\"./admin.html\"` vào `CORE_ASSETS`, bọc `.catch()` trả `503 Offline` sạch và bổ sung `hasCachedScriptAssets()` + `buildOfflineHtmlResponse()` giúp `/wiki/` và `/admin.html` hiển thị trang thông báo ngoại tuyến rõ ràng thay vì kẹt spinner/ERR_FAILED; đổi `public/manifest.webmanifest` `\"orientation\"` từ `\"landscape\"` → `\"any\"`; cập nhật mô tả SEO/OG/Twitter ở `index.html` & `wiki/index.html` sang `v4.6.3 / 420 vật phẩm (366 trang bị)` kèm `<link rel=\"manifest\">` và ẩn `#login-version` trùng lặp.",
+        "Bổ sung **Suite 63 (`tests/multiDeviceAuditFixesTests.ts`)** đăng ký vào `tests/featureTests.ts` khóa hồi quy toàn bộ nhóm bảo mật, Dual-Auth, Co-op relay/grace/voice, Gacha/Altar/Save, `skillCdPct/100`, `game.ts` CRLF/hotkeys/dungeon, CSS responsive, Wiki `#changelog` XSS/filter và PWA offline."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Bảo Mật Endpoint (`?api=`/`?ws=`), Dual-Auth Bridge & Hạ Tầng Co-op / Server / Trade (`src/config/api.ts`, `src/main.ts`, `src/net/{accountClient,coopClient,voiceChatManager,gameGatewayClient}.ts`, `server/{coopServer,authServer}.ts`, `src/ui/{HomeScreen,CoopModal,TradeModal,tradeGuildController}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Siết chặt `validateApiOverrideUrl()` & `validateWsOverrideUrl()` với allowlist host/origin nghiêm ngặt (chỉ cho phép same-origin, origin env cấu hình sẵn, `VITE_ALLOWED_API_HOSTS` tường minh không wildcard, hoặc loopback khi chính trang đang chạy loopback — chặn tuyệt đối `https://evil.tld`, `wss://evil.tld`, loopback trên HTTPS công khai), đồng thời chuẩn hóa đọc `?ws=` trong `src/main.ts`.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung `isDedicatedOverrideActive()` trong `AccountClient` để các override `?api=` phi-Supabase tự định tuyến `register`/`login`/`restore`/`persistBackendSession` về backend chuyên dụng thay vì Supabase production; thêm `OnboardingAuthService.verifyAccessToken()` (`server/authServer.ts`), cầu nối `resolveOnboardingUser()` trong `playerContext()` & `handleGatewayJoin()` (`server/coopServer.ts`, tự cấp hồ sơ `player` đồng thời giữ Guest ở `401` & Admin ở `403`), cùng `remoteTokenProvider` trong `src/main.ts` giúp người chơi `authMode: \"remote\"` nối liền Gateway, Guild, Trade, Mailbox và Cloud Save.",
+          "depth": 1
+        },
+        {
+          "text": "Khóa kiểm tra `peer.id === room.hostId` ở server relay cho `HOST_ONLY_RELAY_PACKET_TYPES` (`revive_player`, `revive_denied`, `world_state`, `coop_activity_state`), làm idempotent `join_room` trùng socket (`resumed: true`, ngăn Host tự xóa phòng), giữ nguyên `seat.name` của Host từ `reservedSeats` trong `list_rooms` suốt `25s` grace, và bổ sung `GET /api/health` (đồng bộ `/healthz`, fallback version `\"4.6.3\"`).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung `_clearWsRoomOnTerminalError()` trong `CoopClient` dọn sạch ghost teammate/room state khi WS báo lỗi terminal hoặc hết lượt thử lại; sửa `VoiceChatManager` chỉ khởi tạo lại ICE offer khi `connectionState` là `failed`/`disconnected`/`closed` (không phá bắt tay `new`/`connecting`); thay kiểm tra tĩnh trong `GameGatewayClient` bằng `canFallbackToCloudEdge()` động theo `getApiBase()`/`getCoopWsUrl()`.",
+          "depth": 1
+        },
+        {
+          "text": "Kết nối `#btn-home-continue` qua `_continueSavedGame()` tự động nối Gateway; chặn `#modal-trade` mở khung rỗng khi `trade_invite` fail pre-check & Việt hóa toàn bộ `TradeSessionPhase` / lý do hủy; giữ `#coop-adv-net` thu gọn mặc định trên màn hình thấp (`<=500px`) cả khi ở chế độ `ws`; mở rộng cơ chế `visualViewport` cuộn ô nhập liệu khỏi bàn phím ảo cho cả màn hình chính & toàn bộ modal (`#modal-auth`, `#screen-home`, `#screen-class-select`, `#modal-rename-char`, `#modal-coop`, `#modal-guild`, `#modal-trade`).",
+          "depth": 1
+        },
+        {
+          "text": "**2. An Toàn Dữ Liệu Gacha/Class Altar, `skillCdPct/100` & Logic Gameplay/UI (`src/systems/{gachaSystem,inventorySystem,saveSystem}.ts`, `src/game.ts`, `src/ui/{HUD,MobileTouchUI,InventoryModal,ForgeModal,GachaModal,HeroProfileModal}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Sửa `GachaSystem.roll()` tính chính xác số ô trống túi đồ (bao gồm chồng chìa được giải phóng khi trừ `count` chìa) và từ chối quay **trước khi** trừ chìa hay tăng pity nếu `availableSlots < count` (hiện thông báo tiếng Việt inline + toast); gia cố `_rollOneInternal()` chuyển an toàn về Rương Cá Nhân / quy đổi vàng nếu đầy túi để không bao giờ thất lạc phần thưởng.",
+          "depth": 1
+        },
+        {
+          "text": "Thêm `countIncompatibleEquipped()` và định tuyến đồ thừa sang Rương Cá Nhân trong `unequipIncompatibleForClass()`; `switchClassInTown()` kiểm tra trước tổng ô trống Túi + Rương và hủy sạch trước khi đổi Class nếu cả hai đều đầy ở `80/80`; nâng `MAX_SAVED_ITEMS` trong `saveSystem.ts` từ `80 → 96`.",
+          "depth": 1
+        },
+        {
+          "text": "Vá đồng bộ lỗi `1 + p.skillCdPct` → `1 + (p.skillCdPct || 0) / 100` tại cả `5` vị trí (`HUD.ts` veil & tooltip `[E]`, `MobileTouchUI.ts` sweep `[E]`, `InventoryModal.ts` danh sách & chi tiết kỹ năng), sửa lỗi dấu trừ kép (`CD --10%` → `CD -10%`) & dọn `.active`/`aria-selected`/blur khi chuyển tab trong `ForgeModal.ts`.",
+          "depth": 1
+        },
+        {
+          "text": "Gia cố `src/game.ts` (giữ `100%` CRLF & `0` `Math.hypot(`): chấp nhận `revive_player` hậu Host Migration qua `coop.hostId`, chặn spoof `revive_denied` từ non-host trong phòng Co-op thực, phát `dungeon_state` kết thúc khi Host gọi `exitDungeonRun(false)` để Guest ẩn `#hud-dungeon-pill` tức thì, bảo vệ `?cinema=1` không bật Dojo banner, thêm `if (e.repeat) return;` cho `KeyE` (tránh kích nhầm `[E2]`) và mọi phím tắt modal/HUD, và kẹp banner Co-op Puzzle tránh `.hud-hero-plate` / minimap trên màn nhỏ.",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp `MobileTouchUI.ts` với cờ `manualTouchDisabled` (tắt nút cảm ứng không bị `touchstart` bật lại) + hỗ trợ kéo joystick bằng chuột/bút (`pointerdown/move/up`) cho chế độ xem trước cảm ứng PC; thay `setTimeout(..., 20)` Gacha→Forge bằng `pendingForgeTab` tất định; vá `HeroProfileModal.ts` cập nhật in-place HP/Stamina (`data-live-stat`) không reset DOM/scroll khi hồi phục; tự đóng `#hud-gold-guide` khi mở modal & bỏ tiền tố `\"PHÒNG \"` thừa trên `#hud-party-box` touch/compact; Việt hóa `5` tab lọc túi đồ (`Vũ khí`, `Giáp`, `Nhẫn`, `Kỹ năng`, `Thời trang`).",
+          "depth": 1
+        },
+        {
+          "text": "**3. Responsive CSS Mobile / Tablet / Laptop (`style.css`, `src/ui/{hudPreGameRedesign,modalsRedesign}.css`, `src/ui/ClassSelect.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Khôi phục `position: absolute` cho toàn bộ `6` nút cụm chiến đấu tay phải + PTT bằng cách giới hạn `#mobile-touch-layer [data-touch-target]` thành `:not(.touch-arc-btn):not(.touch-atk-btn):not(.touch-ptt-pill)` và căn khoảng cách `>=10px` cho `.touch-action-zone` trên Tablet `>=961px` (`0px²` chồng lấn trên toàn bộ `17` viewport).",
+          "depth": 1
+        },
+        {
+          "text": "Thêm `max-height: calc(100dvh - 16px); overflow-y: auto` cùng layout gọn `@media (max-height: 480px)` cho `#modal-auth` / `.ob-modal-box` để nút đăng nhập & chuyển chế độ luôn bấm được trên Mobile Landscape (`667×375`–`932×430`).",
+          "depth": 1
+        },
+        {
+          "text": "Xóa vùng chết Tablet Portrait `721–960px` bằng cách thống nhất breakpoint Portrait từ `720px → 960px` trên Login/Loading/ClassSelect & `ClassSelect.ts:1251`; chuyển `.ob-create-info` (`961–1380px`) sang cột flex dọc có nền đồng tối `rgba(34,24,16,0.94)` rõ chữ, tách `#chk-create-guide` khỏi `#btn-create-confirm`, giữ `.ob-create-topbar` 1 hàng trên Mobile Landscape, và đưa `#btn-start-adventure` của Legacy `?onboarding=0` ClassSelect lên trên nếp gấp ở `1280×720` & `1024×768`.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung `flex-wrap: wrap` cho `.prf-card-main`, xếp dọc `.prf-honor-col` (`<=860px`) & chia lại lưới avatar/banner (`<=440px`) đạt `0px` tràn ngang trên `360×780`; co giãn hợp lý vùng joystick/nút đánh `<=385px` (hở `15.6–27px`, chạm `>=44×44px`), khóa `.hud-bottom-bar` 1 hàng `52px`, nâng `#interact-prompt`, tách `#hud-party-box` Boss khỏi `.toast-stack.boss-up` (`top: 282px`), tăng specificity `?cinema=1`, bổ sung chế độ Tablet Touch HUD (`min-width: 740px and min-height: 541px`), cuộn `#gacha-results-tray` (`⚡ MẶC NGAY` rõ ở `1280×720`) và ẩn sạch `.wmap-sidebar-panel` khi thu gọn.",
+          "depth": 1
+        },
+        {
+          "text": "Vá thêm 3 lỗi tinh chỉnh thực chiến từ tái kiểm tra Playwright: nâng `.ob-intro-bar` lên `z-index: 20` + chặn `pointer-events` trên `.ob-login-ui` khi Intro đang chạy (tránh `#btn-login-server` vô hình cướp click nút `Bỏ qua ⏩` trên `360×780`), mở rộng `#mobile-rotate-banner` (`calc(100vw - 16px)` giữ 1–2 dòng) + hạ `z-index: 32` + ẩn khi mở `#hud-gold-guide` & đẩy `.toast-stack:not(.boss-up)` xuống `256px`/`274px` (`0px²` chồng lấn trên `360×780`, `390×844` & `768×1024`).",
+          "depth": 1
+        },
+        {
+          "text": "**4. Wiki `/wiki/`, `/admin.html`, PWA Offline, SEO & Bộ Kiểm Thử Suite 63 (`src/wiki/{wikiApp,livePages,wikiStyles}.ts`, `src/admin/admin.css`, `public/{sw.js,manifest.webmanifest}`, `index.html`, `wiki/index.html`, `tests/{multiDeviceAuditFixesTests,featureTests}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Gỡ bỏ race `queueMicrotask` trong `createDefaultLiveAdapters()` và gắn sự kiện lọc/tìm kiếm `/wiki/#changelog` qua `WeakMap` hậu render trong `renderMainContent()` (đồng bộ pill `.is-active` ↔ `<select>`), thêm `formatChangelogInlineMarkdown()` chuyển `` `code` `` & `**bold**` an toàn chống XSS, chuyển `wikiApp.ts` & `livePages.ts` sang `getApiBase()` động, tự đóng `#wiki-search-results` khi xóa chữ / đổi hash, hiện loading skeleton cho 4 trang live, và khắc phục `0px` tràn ngang trên Mobile `390×844` cho toàn bộ 14 tuyến Wiki (kèm input `16px` & mục tiêu chạm `>=44px`).",
+          "depth": 1
+        },
+        {
+          "text": "Bọc `.banner` (`overflow-wrap: anywhere`) & nâng `.details-staff summary` + `.auth-card a` lên `>=44px` trên `/admin.html` di động.",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp `public/sw.js` lên `\"pixtel-pwa-v4.6.3\"`, thêm `\"./admin.html\"` vào `CORE_ASSETS`, bọc `.catch()` trả `503 Offline` sạch và bổ sung `hasCachedScriptAssets()` + `buildOfflineHtmlResponse()` giúp `/wiki/` và `/admin.html` hiển thị trang thông báo ngoại tuyến rõ ràng thay vì kẹt spinner/ERR_FAILED; đổi `public/manifest.webmanifest` `\"orientation\"` từ `\"landscape\"` → `\"any\"`; cập nhật mô tả SEO/OG/Twitter ở `index.html` & `wiki/index.html` sang `v4.6.3 / 420 vật phẩm (366 trang bị)` kèm `<link rel=\"manifest\">` và ẩn `#login-version` trùng lặp.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung **Suite 63 (`tests/multiDeviceAuditFixesTests.ts`)** đăng ký vào `tests/featureTests.ts` khóa hồi quy toàn bộ nhóm bảo mật, Dual-Auth, Co-op relay/grace/voice, Gacha/Altar/Save, `skillCdPct/100`, `game.ts` CRLF/hotkeys/dungeon, CSS responsive, Wiki `#changelog` XSS/filter và PWA offline.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/config/api.ts",
+        "src/main.ts",
+        "src/net/{accountClient,coopClient,voiceChatManager,gameGatewayClient}.ts",
+        "server/{coopServer,authServer}.ts",
+        "src/systems/{gachaSystem,inventorySystem,saveSystem}.ts",
+        "src/game.ts",
+        "src/ui/{ClassSelect,CoopModal,ForgeModal,GachaModal,HUD,HeroProfileModal,HomeScreen,InventoryModal,MobileTouchUI,TradeModal,tradeGuildController}.ts",
+        "src/ui/{hudPreGameRedesign,modalsRedesign}.css",
+        "style.css",
+        "src/admin/admin.css",
+        "src/wiki/{livePages,wikiApp,wikiStyles}.ts",
+        "public/{sw.js,manifest.webmanifest}",
+        "index.html",
+        "wiki/index.html",
+        "public/data/wiki-changelog.json",
+        "tests/multiDeviceAuditFixesTests.ts",
+        "tests/featureTests.ts",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/config/api.ts`, `src/main.ts`, `src/net/{accountClient,coopClient,voiceChatManager,gameGatewayClient}.ts`, `server/{coopServer,authServer}.ts`, `src/systems/{gachaSystem,inventorySystem,saveSystem}.ts`, `src/game.ts`, `src/ui/{ClassSelect,CoopModal,ForgeModal,GachaModal,HUD,HeroProfileModal,HomeScreen,InventoryModal,MobileTouchUI,TradeModal,tradeGuildController}.ts`, `src/ui/{hudPreGameRedesign,modalsRedesign}.css`, `style.css`, `src/admin/admin.css`, `src/wiki/{livePages,wikiApp,wikiStyles}.ts`, `public/{sw.js,manifest.webmanifest}`, `index.html`, `wiki/index.html`, `public/data/wiki-changelog.json`, `tests/multiDeviceAuditFixesTests.ts` (mới, **Suite 63**), `tests/featureTests.ts`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck` (client + server `0` lỗi), `npm test` (**151/151 suites PASS**, gồm **Suite 63** mới), `npm run build` (`0` circular chunk warnings, `0` `>500kB` warnings), `npm run build:server && node --check dist-server/coopServer.mjs`, `node scripts/check-secrets.mjs --strict`, `git -c core.whitespace=cr-at-eol diff --check -- ':!.brain/'`, và **Live Playwright Multi-Device Re-Verification** trên `dist/` + `dist-server/coopServer.mjs` (**50/50 core + 6/6 polish = 56/56 PASS**, `0` `pageerror`, `0` `HTTP 500`, `0px²` chồng lấn trên toàn bộ viewport Mobile/Tablet/Laptop, Wiki, Admin, PWA offline & Live Co-op).",
+      "handoff": "Không có breaking change; bảo toàn 100% `v4.6.0` Grand Armory (`420` vật phẩm / `10` bộ set / `50` bản vẽ), `v4.6.1` Non-Circular PixelFX VFX, `v4.6.2` Co-op `rejoinToken`/Team Resonance, CRLF của `src/game.ts`, `0` `Math.hypot(`, `0` `backdrop-filter`, font chẵn `>=12px`. Lưu ý `package.json` giữ nguyên `\"version\": \"2.0.0\"` để khớp với test contract `healthJson.version === \"2.0.0\"` tại `tests/featureTests.ts:3533` (trong khi `coopServer.ts` fallback `\"4.6.3\"` khi `npm_package_version` không đặt); nếu muốn nâng runtime `APP_VERSION` hiển thị lên `4.6.3`, hãy nâng đồng bộ cả `package.json` và assertion đó.",
+      "nextSteps": "Triển khai `PIXTEL v4.6.3` lên Cloudflare Pages / Render và xác minh thực tế `GET /api/health`, PWA offline update (`pixtel-pwa-v4.6.3`) & Co-op trên thiết bị di động/tablet thật."
+    },
     {
       "id": "2026-12-09-pixtel-v4-6-2-dot-sua-loi-nang-cap-tu-playte",
       "rawTimestamp": "2026-12-09 17:46",

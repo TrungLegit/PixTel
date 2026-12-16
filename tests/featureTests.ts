@@ -9467,6 +9467,10 @@ async function runAsyncSuitesAndPrint() {
     const { runPlayerFeedbackWaveTests } = await import("./playerFeedbackWaveTests");
     results.push(await runPlayerFeedbackWaveTests(makeMockCanvas));
   }
+  {
+    const { runMultiDeviceAuditFixesTests } = await import("./multiDeviceAuditFixesTests");
+    results.push(await runMultiDeviceAuditFixesTests(makeMockCanvas));
+  }
   console.log("\n========================================================");
   console.log("  PIXTEL AUTOMATED TEST SUITE (MOBILE + CO-OP + 9 ELEM)");
   console.log("========================================================");

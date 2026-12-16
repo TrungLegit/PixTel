@@ -1,4 +1,4 @@
-import { API_BASE } from "../config/api";
+import { getApiBase } from "../config/api";
 import { buildWikiHash, getWikiSidebarMeta, parseWikiHash, WIKI_SIDEBAR_ITEMS } from "./wikiRouter";
 import {
   buildWikiSearchIndex,
@@ -687,6 +687,31 @@ function renderFallbackLiveSection(
   `;
 }
 
+const changelogAfterRenderBinders = new WeakMap<
+  NonNullable<WikiAppConfig["liveAdapters"]>,
+  (root: ParentNode) => void
+>();
+
+function renderLiveLoadingState(section: "codes" | "events" | "leaderboard" | "changelog"): string {
+  const meta = getWikiSidebarMeta(section);
+  return `
+    <section class="wiki-live-page wiki-loading-state" data-live-loading="${escapeWikiHtml(section)}" role="status" aria-live="polite">
+      <header class="wiki-page-header">
+        <div>
+          <span class="wiki-status-chip">⏳ ĐANG TẢI DỮ LIỆU</span>
+          <h1>${escapeWikiHtml(meta.icon)} ${escapeWikiHtml(meta.label)}</h1>
+          <p>Đang đồng bộ dữ liệu mới nhất cho mục <strong>${escapeWikiHtml(meta.label)}</strong>...</p>
+        </div>
+      </header>
+      <div class="wiki-panel wiki-skeleton-panel" aria-hidden="true">
+        <div class="wiki-skeleton-line is-wide"></div>
+        <div class="wiki-skeleton-line"></div>
+        <div class="wiki-skeleton-line is-short"></div>
+      </div>
+    </section>
+  `.trim();
+}
+
 /**
  * Creates and mounts the responsive 16-bit PIXTEL Wiki Shell into `container`.
  */
@@ -695,7 +720,8 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
   const win = config.win ?? (typeof globalThis.window !== "undefined" ? globalThis.window : undefined);
   const storage = getSafeStorage(config, win);
   const fetchImpl = config.fetchImpl ?? globalThis.fetch;
-  const apiBase = (config.apiBase ?? API_BASE ?? "").trim().replace(/\/+$/, "");
+  const resolveApiBase = (): string =>
+    (config.apiBase !== undefined ? config.apiBase : getApiBase() ?? "").trim().replace(/\/+$/, "");
   const gameUrl = config.gameUrl ?? "../";
   const catalogUrl = config.catalogUrl ?? "../data/wiki-catalog.json";
   const changelogUrl = config.changelogUrl ?? "../data/wiki-changelog.json";
@@ -947,7 +973,7 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
       guides: state.guides,
       showSpoilers: state.showSpoilers,
       revealedSpoilerIds: state.revealedSpoilerIds,
-      apiBase,
+      apiBase: resolveApiBase(),
       fetchImpl: fetchImpl ?? (async () => new Response("{}", { status: 503 })),
       escapeHtml: escapeWikiHtml,
       navigate: (target) => {
@@ -960,6 +986,16 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
     const version = ++renderVersion;
     const ctx = buildRenderContext();
     const { route } = state;
+
+    if (
+      !destroyed &&
+      ((route.section === "codes" && Boolean(config.liveAdapters?.renderCodes)) ||
+        (route.section === "events" && Boolean(config.liveAdapters?.renderEvents)) ||
+        (route.section === "leaderboard" && Boolean(config.liveAdapters?.renderLeaderboard)) ||
+        (route.section === "changelog" && Boolean(config.liveAdapters?.renderChangelog)))
+    ) {
+      contentEl.innerHTML = renderLiveLoadingState(route.section);
+    }
 
     let html = "";
     try {
@@ -1020,6 +1056,10 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
 
     if (destroyed || version !== renderVersion) return;
     contentEl.innerHTML = html;
+
+    if (route.section === "changelog" && config.liveAdapters) {
+      changelogAfterRenderBinders.get(config.liveAdapters)?.(contentEl);
+    }
 
     const meta = getWikiSidebarMeta(route.navCategory);
     const title = route.id || route.slug ? `${route.slug ?? route.id} — ${meta.label} · PIXTEL Wiki` : `${meta.label} — PIXTEL Wiki`;
@@ -1170,20 +1210,20 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
   };
 
   const onSearchFocus = () => {
-    state.searchFocused = true;
+    state.searchFocused = searchInput.value.trim().length > 0;
     renderSearchDropdown();
   };
 
   const onSearchCategoryChange = () => {
-    state.searchFocused = true;
     const chosen = (searchCategorySelect.value || "all") as WikiNavCategoryId | "all";
     controller.setSearchQuery(searchInput.value, chosen);
   };
 
   const onSearchClear = () => {
     searchInput.value = "";
-    state.searchFocused = true;
-    controller.setSearchQuery("");
+    state.searchQuery = "";
+    state.searchFocused = false;
+    renderSearchDropdown();
     searchInput.focus?.();
   };
 
@@ -1192,6 +1232,8 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
     const nextHash = win?.location?.hash ?? "#home";
     state.route = parseWikiHash(nextHash);
     state.mobileNavOpen = false;
+    state.searchFocused = false;
+    renderSearchDropdown();
     syncChromeUi();
     void renderMainContent();
   };
@@ -1252,6 +1294,8 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
       const next = parseWikiHash(hashOrRoute);
       state.route = next;
       state.mobileNavOpen = false;
+      state.searchFocused = false;
+      renderSearchDropdown();
       if (win?.location && win.location.hash !== next.normalizedHash) {
         win.location.hash = next.normalizedHash;
       }
@@ -1279,18 +1323,20 @@ export function createWikiApp(container: HTMLElement, config: WikiAppConfig = {}
     },
     setSearchQuery: (query: string, category?: WikiNavCategoryId | "all") => {
       state.searchQuery = query;
+      const categoryChanged = category !== undefined && category !== state.searchCategory;
       if (category !== undefined) {
         state.searchCategory = category;
         searchCategorySelect.value = category;
       }
       if (searchInput.value !== query) searchInput.value = query;
-      state.searchFocused = true;
+      const hasQuery = query.trim().length > 0;
+      state.searchFocused = hasQuery || (categoryChanged && state.searchCategory !== "all");
       renderSearchDropdown();
     },
     focusSearch: () => {
-      state.searchFocused = true;
       searchInput.focus?.();
       searchInput.select?.();
+      state.searchFocused = state.searchQuery.trim().length > 0;
       renderSearchDropdown();
     },
     reloadData: async () => {
@@ -1365,36 +1411,60 @@ function createDefaultLiveAdapters(targetDoc?: Document): NonNullable<WikiAppCon
     fetchImpl: ctx.fetchImpl as LivePageContext["fetchImpl"],
   });
 
-  const bindChangelogInteractions = (docObj: Document) => {
-    if (!cachedChangelog || typeof docObj.querySelector !== "function") return;
+  const bindChangelogInteractions = (rootNode: ParentNode) => {
+    const queryRoot: ParentNode | undefined =
+      typeof rootNode?.querySelector === "function"
+        ? rootNode
+        : targetDoc ?? (typeof globalThis.document !== "undefined" ? globalThis.document : undefined);
+    if (!cachedChangelog || !queryRoot || typeof queryRoot.querySelector !== "function") return;
     const payload = cachedChangelog;
+    const selectEl = queryRoot.querySelector("[data-changelog-version]") as HTMLSelectElement | null;
+    const searchEl = queryRoot.querySelector("[data-changelog-search]") as HTMLInputElement | null;
+    const pillEls =
+      typeof queryRoot.querySelectorAll === "function"
+        ? Array.from(queryRoot.querySelectorAll("[data-version-filter]"))
+        : [];
+
+    const syncActivePills = (vg: string) => {
+      pillEls.forEach((pill) => {
+        pill.classList?.toggle?.("is-active", pill.getAttribute("data-version-filter") === vg);
+      });
+    };
+
     const updateList = () => {
       const filtered = filterChangelogEntries(payload.entries, filterState);
-      const listEl = docObj.querySelector("[data-changelog-list]");
-      const countEl = docObj.querySelector("[data-changelog-count]");
+      const listEl = queryRoot.querySelector("[data-changelog-list]");
+      const countEl = queryRoot.querySelector("[data-changelog-count]");
       if (listEl) listEl.innerHTML = renderChangelogEntriesListHtml(filtered);
       if (countEl) countEl.textContent = `Hiển thị ${filtered.length} / ${payload.totalEntries} bản ghi`;
     };
-    const selectEl = docObj.querySelector("[data-changelog-version]") as HTMLSelectElement | null;
-    selectEl?.addEventListener("change", () => {
-      filterState.versionGroup = selectEl.value;
-      updateList();
-    });
-    const searchEl = docObj.querySelector("[data-changelog-search]") as HTMLInputElement | null;
-    searchEl?.addEventListener("input", () => {
-      filterState.query = searchEl.value;
-      updateList();
-    });
-    docObj.querySelectorAll?.("[data-version-filter]").forEach((pill) => {
+
+    if (selectEl) {
+      selectEl.value = filterState.versionGroup;
+      selectEl.addEventListener("change", () => {
+        filterState.versionGroup = selectEl.value;
+        syncActivePills(filterState.versionGroup);
+        updateList();
+      });
+    }
+    if (searchEl) {
+      if (searchEl.value !== filterState.query) searchEl.value = filterState.query;
+      searchEl.addEventListener("input", () => {
+        filterState.query = searchEl.value;
+        updateList();
+      });
+    }
+    pillEls.forEach((pill) => {
       pill.addEventListener("click", () => {
         filterState.versionGroup = pill.getAttribute("data-version-filter") ?? "all";
         if (selectEl) selectEl.value = filterState.versionGroup;
+        syncActivePills(filterState.versionGroup);
         updateList();
       });
     });
   };
 
-  return {
+  const adapters: NonNullable<WikiAppConfig["liveAdapters"]> = {
     renderCodes: async (ctx) => (await loadLiveWikiPage("codes", toLiveCtx(ctx))).html,
     renderEvents: async (ctx) => (await loadLiveWikiPage("events", toLiveCtx(ctx))).html,
     renderLeaderboard: async (ctx) => (await loadLiveWikiPage("leaderboard", toLiveCtx(ctx))).html,
@@ -1403,13 +1473,12 @@ function createDefaultLiveAdapters(targetDoc?: Document): NonNullable<WikiAppCon
       if (clState.status === "live" && clState.payload) {
         cachedChangelog = clState.payload;
       }
-      const docRef = targetDoc ?? (typeof globalThis.document !== "undefined" ? globalThis.document : undefined);
-      if (docRef && typeof queueMicrotask === "function") {
-        queueMicrotask(() => bindChangelogInteractions(docRef));
-      }
       return renderChangelogHtml(clState, filterState);
     },
   };
+
+  changelogAfterRenderBinders.set(adapters, bindChangelogInteractions);
+  return adapters;
 }
 
 export function mountWikiApp(config: WikiAppConfig = {}): WikiAppController | null {

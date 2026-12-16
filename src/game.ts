@@ -119,7 +119,7 @@ import type {
   ResourceEntity,
   TurretEntity,
 } from "./world/entities";
-import { InventorySystem, canEquipItem, recalculatePlayerStats } from "./systems/inventorySystem";
+import { InventorySystem, MAX_STASH_SLOTS, canEquipItem, recalculatePlayerStats } from "./systems/inventorySystem";
 import { ItemEffectSystem } from "./systems/ItemEffectSystem";
 import { QuestSystem } from "./systems/questSystem";
 import { ForgeSystem } from "./systems/forgeSystem";
@@ -612,6 +612,7 @@ export class PixTelOpenWorldGame {
   tutorialDashHazardPos = { x: 0, y: 0, active: false };
   private tutorialGateWarnCd = 0;
   coopReturnModal: ModalId = null;
+  pendingForgeTab: "enhance" | "craft" | "random" | null = null;
 
   // Phase 1 Mobile Twin-Stick & Smart Auto-Aim state
   mobileMode = false;
@@ -2010,7 +2011,7 @@ export class PixTelOpenWorldGame {
     this.running = true;
     this.saveGame(false);
     this.broadcastGatewayPresenceNow();
-    if (enterDojo && enableTutorial) {
+    if (enterDojo && showTutorialGuide) {
       this.enterTutorialDojo();
       return;
     }
@@ -2241,6 +2242,17 @@ export class PixTelOpenWorldGame {
       this.setModal(null);
       return;
     }
+    const neededSlots = this.inv.countIncompatibleEquipped(classId);
+    const freeBag = Math.max(0, this.inv.bagCapacity - this.inv.bag.length);
+    const freeStash = Math.max(0, MAX_STASH_SLOTS - this.inv.stash.length);
+    if (neededSlots > 0 && freeBag + freeStash < neededSlots) {
+      const shortage = neededSlots - (freeBag + freeStash);
+      this.ui.onToast(
+        `Túi đồ và Rương cá nhân đã đầy — hãy dọn ít nhất ${shortage} ô trước khi đổi Hệ!`,
+        "warn"
+      );
+      return;
+    }
     const hadEquippedWeapon = Boolean(this.inv.equipment.weapon);
     this.player.classId = classId;
     if (this.characterMeta) {
@@ -2255,7 +2267,9 @@ export class PixTelOpenWorldGame {
     if (stashStarterIdx >= 0 && nextStarterId && ITEMS[nextStarterId]) {
       this.inv.stash[stashStarterIdx] = createItemInstance(nextStarterId, 1, 0);
     }
+    const stashLenBefore = this.inv.stash.length;
     const unequipped = this.inv.unequipIncompatibleForClass(classId);
+    const movedToStash = Math.max(0, this.inv.stash.length - stashLenBefore);
 
     // If switching classes unequipped the previous weapon (or player already claimed starter kit),
     // automatically equip the strongest compatible weapon owned in bag (or stash starter fallback)
@@ -2330,7 +2344,13 @@ export class PixTelOpenWorldGame {
     this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
     this.ui.onToast(`Đã chuyển đổi Class thành ${getClassDef(classId).vnName}!`, "epic");
     if (unequipped.length > 0) {
-      this.ui.onToast(`Đã cất ${unequipped.length} trang bị khác Class về túi đồ: ${unequipped.join(", ")}`, "warn");
+      const destLabel =
+        movedToStash > 0
+          ? movedToStash >= unequipped.length
+            ? "Rương cá nhân (do túi đầy)"
+            : "túi đồ & Rương cá nhân"
+          : "túi đồ";
+      this.ui.onToast(`Đã cất ${unequipped.length} trang bị khác Class về ${destLabel}: ${unequipped.join(", ")}`, "warn");
     }
     this.saveGame(false);
     this.ui.onHudUpdate();
@@ -2509,6 +2529,12 @@ export class PixTelOpenWorldGame {
   }
 
   enterTutorialDojo() {
+    if (this.cinemaMode) {
+      this.inTutorialDojo = false;
+      this.tutorialActive = false;
+      this.ui.onHudUpdate();
+      return;
+    }
     if (this.coop.isConnected) {
       this.ui.onToast("Rời phòng Co-op trước khi vào Sân Tập Khởi Nguyên!", "warn");
       return;
@@ -2879,6 +2905,14 @@ export class PixTelOpenWorldGame {
       this.inspectedPeerProfile = null;
     } else if (!payload || !(payload as { peer?: unknown }).peer) {
       this.inspectedPeerProfile = null;
+    }
+    if (modal === "forge") {
+      const reqTab = (payload as { tab?: unknown } | undefined)?.tab;
+      if (reqTab === "enhance" || reqTab === "craft" || reqTab === "random") {
+        this.pendingForgeTab = reqTab;
+      }
+    } else {
+      this.pendingForgeTab = null;
     }
     this.activeModal = modal;
     if (modal !== null) {
@@ -4817,13 +4851,24 @@ export class PixTelOpenWorldGame {
     }
 
     if (pkt.type === "revive_player") {
-      if (!this.coop.isHost && this.remotePlayers.get(fromId)?.snap.isHost) {
+      const senderIsHost =
+        (Boolean(this.coop.hostId) && fromId === this.coop.hostId) ||
+        Boolean(this.remotePlayers.get(fromId)?.snap.isHost);
+      if (!this.coop.isHost && senderIsHost) {
         this._applyReviveBroadcast(pkt.targetId, pkt.reviverName);
       }
       return;
     }
 
     if (pkt.type === "revive_denied") {
+      const hasCoopHostContext =
+        this.coop.isConnected || Boolean(this.coop.hostId) || this.remotePlayers.size > 0;
+      const senderIsHost =
+        (Boolean(this.coop.hostId) && fromId === this.coop.hostId) ||
+        Boolean(this.remotePlayers.get(fromId)?.snap.isHost);
+      if (hasCoopHostContext && (this.coop.isHost || !senderIsHost)) {
+        return;
+      }
       if (pkt.reviverId === this.coop.localId) {
         this.pendingReviveTargetId = null;
         const rem = Math.max(1, Math.ceil(pkt.remainingSec));
@@ -5397,7 +5442,31 @@ export class PixTelOpenWorldGame {
     }
 
     if (pkt.type === "dungeon_state") {
+      const senderIsHost =
+        (Boolean(this.coop.hostId) && fromId === this.coop.hostId) ||
+        Boolean(this.remotePlayers.get(fromId)?.snap.isHost);
+      if (this.coop.isConnected && !this.coop.isHost && (Boolean(this.coop.hostId) || this.remotePlayers.size > 0) && !senderIsHost) {
+        return;
+      }
       this._relayRoomPacketIfWebRtcHost(fromId, pkt);
+      const isHostVoluntaryExit =
+        pkt.state.status === "failed" &&
+        pkt.state.privateInstanceId === null &&
+        pkt.state.teamLivesRemaining > 0;
+      if (isHostVoluntaryExit) {
+        const hadActive = Boolean(
+          this.activeDungeonRun?.status === "active" ||
+            this.syncedDungeonState?.status === "active"
+        );
+        this.activeDungeonRun = null;
+        this.syncedDungeonState = null;
+        this.activeShisaEntity = null;
+        if (hadActive) {
+          this.ui.onToast("↩ Chủ phòng đã rời Hầm Ngục.", "info");
+        }
+        this.ui.onHudUpdate();
+        return;
+      }
       this.syncedDungeonState = pkt.state;
       if (this.activeDungeonRun && this.activeDungeonRun.runId === pkt.state.runId) {
         this.activeDungeonRun.currentRoomIndex = pkt.state.currentRoomIndex;
@@ -5417,6 +5486,9 @@ export class PixTelOpenWorldGame {
         }
       }
       if (pkt.state.status === "failed") {
+        this.activeDungeonRun = null;
+        this.syncedDungeonState = null;
+        this.activeShisaEntity = null;
         this.ui.onToast("💀 Hầm Ngục thất bại — đội đã hết mạng!", "warn");
       }
       this.ui.onHudUpdate();
@@ -5870,9 +5942,23 @@ export class PixTelOpenWorldGame {
   }
 
   exitDungeonRun(failed = false) {
+    const prevState = this.activeDungeonRun
+      ? this._serializeDungeonRunState(this.activeDungeonRun)
+      : this.syncedDungeonState;
     this.activeDungeonRun = null;
     this.syncedDungeonState = null;
     this.activeShisaEntity = null;
+    if (!failed && this.coop.isConnected && this.coop.isHost && prevState) {
+      this.coop.send({
+        type: "dungeon_state",
+        state: {
+          ...prevState,
+          status: "failed",
+          privateInstanceId: null,
+          teamLivesRemaining: Math.max(1, prevState.teamLivesRemaining),
+        },
+      });
+    }
     if (failed) {
       this._respawnPlayerAfterDefeat();
     }
@@ -12187,6 +12273,11 @@ export class PixTelOpenWorldGame {
           const boxH = 18;
           const rawX = Math.round(arenaCenterX - camX);
           const rawY = Math.round(arenaTopY - camY);
+          const winW = typeof window !== "undefined" ? Math.max(320, window.innerWidth || 0) : this.viewW;
+          const winH = typeof window !== "undefined" ? Math.max(240, window.innerHeight || 0) : this.viewH;
+          const scaleX = this.viewW / winW;
+          const scaleY = this.viewH / winH;
+          const isShortMobile = this.mobileMode || winH <= 500 || winW <= 960;
           const minX = Math.round(boxW / 2 + 8);
           const maxX = Math.max(minX, Math.round(this.viewW - boxW / 2 - 8));
           let bannerX = Math.max(minX, Math.min(maxX, rawX));
@@ -12199,7 +12290,22 @@ export class PixTelOpenWorldGame {
               bannerX = Math.max(focusMin, Math.min(focusMax, bannerX));
             }
           }
-          const bannerY = Math.max(22, Math.min(Math.max(22, this.viewH - 42), rawY));
+          const minY = Math.max(22, Math.round((isShortMobile ? 40 : 28) * scaleY));
+          const maxY = Math.max(minY, this.viewH - 42);
+          let bannerY = Math.max(minY, Math.min(maxY, rawY));
+          // Keep banner clear of top-left .hud-hero-plate (and top-right minimap) when inside top HUD band
+          const topBandH = Math.round((isShortMobile ? 118 : 124) * scaleY);
+          if (bannerY - Math.floor(boxH / 2) < topBandH) {
+            const leftHudSafeX = Math.round((isShortMobile ? 198 : 256) * scaleX);
+            const rightHudSafeX = Math.round((isShortMobile ? 136 : 170) * scaleX);
+            const safeLeftMinX = Math.max(minX, Math.round(leftHudSafeX + boxW / 2 + 6));
+            const safeRightMaxX = Math.min(maxX, Math.round(this.viewW - rightHudSafeX - boxW / 2 - 6));
+            if (safeLeftMinX <= safeRightMaxX) {
+              bannerX = Math.max(safeLeftMinX, Math.min(safeRightMaxX, bannerX));
+            } else {
+              bannerY = Math.min(maxY, Math.max(bannerY, topBandH + Math.ceil(boxH / 2) + 4));
+            }
+          }
           const left = bannerX - Math.floor(boxW / 2);
           const top = bannerY - Math.floor(boxH / 2);
 
@@ -12386,15 +12492,18 @@ export class PixTelOpenWorldGame {
       }
 
       if (e.code === "KeyH" || e.code === "F1") {
+        if (e.repeat) return;
         this.toggleModal("tutorial");
         return;
       }
       if (e.code === "KeyP") {
+        if (e.repeat) return;
         this.toggleModal("coop");
         return;
       }
 
       if (e.code === "Escape") {
+        if (e.repeat) return;
         if (this.activeModal === "tutorial") {
           this.closeTutorialModal();
           return;
@@ -12409,43 +12518,53 @@ export class PixTelOpenWorldGame {
         return;
       }
       if (e.code === "KeyI" || e.code === "KeyB") {
+        if (e.repeat) return;
         this.toggleModal("inventory");
         return;
       }
       if (e.code === "KeyC") {
+        if (e.repeat) return;
         this.toggleModal("hero_profile");
         return;
       }
       if (e.code === "KeyJ") {
+        if (e.repeat) return;
         this.toggleModal("journal");
         return;
       }
       if (e.code === "KeyM") {
+        if (e.repeat) return;
         this.toggleModal("world_map");
         return;
       }
       if (e.code === "KeyG") {
+        if (e.repeat) return;
         this.toggleModal("guild");
         return;
       }
       if (e.code === "KeyK") {
+        if (e.repeat) return;
         this.toggleModal("gacha");
         return;
       }
       if (e.code === "KeyL") {
+        if (e.repeat) return;
         this.toggleModal("mailbox");
         return;
       }
       if (e.code === "KeyO") {
+        if (e.repeat) return;
         this.toggleModal("attendance");
         return;
       }
       if (e.code === "KeyN") {
+        if (e.repeat) return;
         this.toggleModal("events");
         return;
       }
       if (e.code === "F3") {
         e.preventDefault();
+        if (e.repeat) return;
         this.showPerfOverlay = !this.showPerfOverlay;
         this.ui.onHudUpdate();
         return;
@@ -12479,6 +12598,7 @@ export class PixTelOpenWorldGame {
         return;
       }
       if (e.code === "KeyV") {
+        if (e.repeat) return;
         sfx.playUiClick();
         const on = this.toggleCompactHud();
         this.ui.onToast(
@@ -12514,6 +12634,7 @@ export class PixTelOpenWorldGame {
       if (e.code === "KeyF") {
         this.interactNearest();
       } else if (e.code === "KeyE") {
+        if (e.repeat) return;
         if (!this._checkTutorialActionGate("skill_e")) return;
         const prevCd = this.player.skillCd;
         const prevRecast = this.player.skillRecastKind;

@@ -29,13 +29,20 @@ import {
   getRuntimeApiOverride,
   isHttpsPublicPage,
   isLoopbackEndpointUrl,
+  validateWsOverrideUrl,
 } from "./config/api";
 import { isOnboardingEnabled, RENAME_TICKET_ITEM_ID } from "./config/onboarding";
-import { LOCAL_OFFLINE_SERVER_ID, fetchAvailableServers, getDefaultServers } from "./data/servers";
+import {
+  LOCAL_OFFLINE_SERVER_ID,
+  ONLINE_SERVER_ID,
+  fetchAvailableServers,
+  getDefaultServers,
+} from "./data/servers";
 import { VI } from "./i18n/vi";
 import { AccountClient } from "./net/accountClient";
 import { AuthError, type AuthApi, type AuthSession, type CharacterProfile, type ServerInfo } from "./net/authApi";
-import { HttpCloudSaveProvider } from "./net/cloudSaveClient";
+import { HttpCloudSaveProvider, type AccessTokenProvider } from "./net/cloudSaveClient";
+import { GameGatewayClient } from "./net/gameGatewayClient";
 import { LocalAuthApi } from "./net/localAuthApi";
 import { MailboxClient } from "./net/mailboxClient";
 import { RemoteAuthApi } from "./net/remoteAuthApi";
@@ -505,11 +512,8 @@ function bootstrap() {
   };
 
   // URL Invite Link (?room=CODE & optional ?ws=wss://...)
-  const wsParam = params.get("ws")?.trim() ?? "";
-  if (
-    wsParam &&
-    (!isHttpsPublicPage() || (/^wss:\/\//i.test(wsParam) && !isLoopbackEndpointUrl(wsParam)))
-  ) {
+  const wsParam = validateWsOverrideUrl(params.get("ws"));
+  if (wsParam) {
     game.coop.mode = "ws";
     game.coop.wsServerUrl = wsParam;
   }
@@ -666,49 +670,96 @@ function bootstrap() {
       return created;
     };
 
+    let remoteRefreshInFlight: Promise<string | null> | null = null;
+    const remoteTokenProvider: AccessTokenProvider = {
+      accessToken: async () => {
+        const cur = store.getSession();
+        if (!cur || cur.kind !== "user" || !cur.token || cur.token.startsWith("loc_")) {
+          return null;
+        }
+        if (cur.expiresAt - Date.now() <= 60_000 && cur.refreshToken) {
+          if (!remoteRefreshInFlight) {
+            remoteRefreshInFlight = getAuthApiForServer(currentServer())
+              .refresh()
+              .then((next) => {
+                if (next?.kind === "user" && next.token) {
+                  game.gateway.updateAccessToken(next.token, null);
+                  return next.token;
+                }
+                return null;
+              })
+              .catch(() => cur.token)
+              .finally(() => {
+                remoteRefreshInFlight = null;
+              });
+          }
+          return remoteRefreshInFlight;
+        }
+        return cur.token;
+      },
+    };
+
     const syncCloudSubsystemsForSession = (session: AuthSession | null, server: ServerInfo) => {
-      const cloudActive =
+      const supabaseActive =
         Boolean(session) &&
         session?.kind === "user" &&
         server.kind === "online" &&
         server.authMode === "supabase" &&
         onboardingAccountClient.isConfigured;
+      const remoteActive =
+        Boolean(session) &&
+        session?.kind === "user" &&
+        server.kind === "online" &&
+        server.authMode !== "supabase" &&
+        Boolean(server.url) &&
+        Boolean(session?.token) &&
+        !session!.token.startsWith("loc_");
 
-      if (cloudActive && session) {
-        game.saveSys.setCloudProvider(new HttpCloudSaveProvider(onboardingAccountClient));
-        game.configureSocialAccount(onboardingAccountClient, session.accountId);
-        game.setMailboxClient(
-          new MailboxClient(onboardingAccountClient),
-          onboardingAccountClient.account?.role ?? "player"
-        );
+      if ((supabaseActive || remoteActive) && session) {
+        const provider: AccessTokenProvider = supabaseActive ? onboardingAccountClient : remoteTokenProvider;
+        const leaseId = supabaseActive ? onboardingAccountClient.sessionLeaseId : null;
+        const staffRole = supabaseActive ? (onboardingAccountClient.account?.role ?? "player") : "player";
+        game.saveSys.setCloudProvider(new HttpCloudSaveProvider(provider));
+        game.configureSocialAccount(provider, session.accountId);
+        game.setMailboxClient(new MailboxClient(provider), staffRole);
         void game.syncServerLootState().catch(() => {});
-        const hasExplicitDedicatedGateway = Boolean(
-          getRuntimeApiOverride() ||
-            EXPLICIT_WS_BASE ||
-            (EXPLICIT_API_BASE &&
-              EXPLICIT_API_BASE !== SUPABASE_FUNCTIONS_API_BASE &&
-              (!isHttpsPublicPage() || !isLoopbackEndpointUrl(EXPLICIT_API_BASE)))
-        );
-        if (game.gateway.isActiveFor(server.id)) {
-          void onboardingAccountClient
+
+        const gatewayServerId =
+          server.id && server.id !== LOCAL_OFFLINE_SERVER_ID && server.id !== ONLINE_SERVER_ID
+            ? server.id
+            : availableServersCache.find(
+                (s) => s.kind === "online" && s.id !== ONLINE_SERVER_ID
+              )?.id ?? GameGatewayClient.getLastServerId();
+
+        const hasExplicitDedicatedGateway =
+          remoteActive ||
+          Boolean(
+            getRuntimeApiOverride() ||
+              EXPLICIT_WS_BASE ||
+              (EXPLICIT_API_BASE &&
+                EXPLICIT_API_BASE !== SUPABASE_FUNCTIONS_API_BASE &&
+                (!isHttpsPublicPage() || !isLoopbackEndpointUrl(EXPLICIT_API_BASE)))
+          );
+        if (game.gateway.isActiveFor(gatewayServerId)) {
+          void provider
             .accessToken()
             .then((tok) => {
               if (tok) {
-                game.gateway.updateAccessToken(tok, onboardingAccountClient.sessionLeaseId);
+                game.gateway.updateAccessToken(tok, leaseId);
               }
               game.gateway.selectMap(game.currentMapId);
             })
             .catch(() => {});
         } else {
-          void onboardingAccountClient
+          void provider
             .accessToken()
             .then((tok) => {
               if (tok) {
                 return game.gateway.connect(
-                  server.id,
+                  gatewayServerId,
                   game.currentMapId,
                   tok,
-                  onboardingAccountClient.sessionLeaseId,
+                  leaseId,
                   { preferCloud: !hasExplicitDedicatedGateway }
                 );
               }
@@ -796,7 +847,7 @@ function bootstrap() {
       };
 
       let hasLocalSave = Boolean(game.saveSys.load());
-      if (!hasLocalSave && sess?.kind === "user" && server.authMode === "supabase") {
+      if (!hasLocalSave && sess?.kind === "user" && server.kind === "online") {
         await game.saveSys.restoreCloudSave().catch(() => "empty" as const);
         hasLocalSave = Boolean(game.saveSys.load());
       }
@@ -818,7 +869,7 @@ function bootstrap() {
           game.characterMeta,
           opts.enableGuide && !hasPendingInvite
         );
-        if (sess?.kind === "user" && server.authMode === "supabase") {
+        if (sess?.kind === "user" && server.kind === "online") {
           game.saveGame(false);
         }
       }
@@ -1017,6 +1068,7 @@ function bootstrap() {
                   game.saveSys.migrateAccountScopeData(prevScope, nextScope, session.accountId);
                   game.activeAccountId = session.accountId;
                   game.activeAccountLabel = session.username;
+                  syncCloudSubsystemsForSession(session, server);
                   if (game.running) game.saveGame(false);
                   syncPauseOnboardingBtns();
                   hud.update();
@@ -1153,7 +1205,11 @@ function bootstrap() {
 
     store.setRefreshHandler(async () => {
       try {
-        return await getAuthApiForServer(currentServer()).refresh();
+        const refreshed = await getAuthApiForServer(currentServer()).refresh();
+        if (refreshed?.kind === "user" && refreshed.token && !refreshed.token.startsWith("loc_")) {
+          game.gateway.updateAccessToken(refreshed.token, null);
+        }
+        return refreshed;
       } catch {
         return null;
       }
@@ -1179,17 +1235,21 @@ function bootstrap() {
       game.setModal("home");
       hud.toast(VI.errors.SESSION_EXPIRED, "warn");
     });
-
-    window.visualViewport?.addEventListener("resize", () => {
-      const active = document.activeElement;
-      if (
-        active instanceof HTMLInputElement &&
-        active.closest("#modal-auth, #screen-class-select, #modal-rename-char")
-      ) {
-        active.scrollIntoView({ block: "center", behavior: "smooth" });
-      }
-    });
   }
+
+  window.visualViewport?.addEventListener("resize", () => {
+    const active = document.activeElement;
+    if (
+      (active instanceof HTMLInputElement ||
+        active instanceof HTMLTextAreaElement ||
+        active instanceof HTMLSelectElement) &&
+      active.closest(
+        "#modal-auth, #screen-home, #screen-class-select, #modal-rename-char, #modal-coop, #modal-guild, #modal-trade"
+      )
+    ) {
+      active.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  });
 
   // Pause Modal Controls + Persistent 16-bit Audio Settings (SFX + BGM)
   const pauseVolSlider = document.getElementById("pause-vol-slider") as HTMLInputElement | null;

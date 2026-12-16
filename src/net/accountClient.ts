@@ -1,7 +1,10 @@
 import { createClient, type Session, type SupabaseClient, type SupportedStorage } from "@supabase/supabase-js";
 import {
+  SUPABASE_FUNCTIONS_API_BASE,
+  SUPABASE_URL_BASE,
   assertSecureTransport,
   fetchApiWithFallback,
+  getRuntimeApiOverride,
   hasBackendApi,
   requireApiBase,
   resolveAuthRedirectUrl,
@@ -191,8 +194,23 @@ export class AccountClient {
     return this._passwordRecoveryPending;
   }
 
+  private isDedicatedOverrideActive(): boolean {
+    if (this.options.authClient) return false;
+    const override = getRuntimeApiOverride();
+    if (!override) return false;
+    if (SUPABASE_FUNCTIONS_API_BASE && override === SUPABASE_FUNCTIONS_API_BASE) {
+      return false;
+    }
+    if (SUPABASE_URL_BASE && override === SUPABASE_URL_BASE) {
+      return false;
+    }
+    return true;
+  }
+
   get isConfigured(): boolean {
-    return Boolean(this.options.authClient || (SUPABASE_URL && SUPABASE_ANON_KEY));
+    if (this.options.authClient) return true;
+    if (this.isDedicatedOverrideActive()) return false;
+    return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
   }
 
   private canUseLocalBrowserDevAuth(): boolean {

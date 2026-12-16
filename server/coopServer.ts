@@ -397,6 +397,12 @@ const MAX_ACTIVE_ACCOUNT_SESSIONS = 20_000;
 const ACCOUNT_SESSION_STALE_TTL_MS = 24 * 60 * 60 * 1_000;
 const MAX_DISCONNECTED_TRADE_CONTEXTS = 5_000;
 const ROOM_REACTION_THROTTLE_TTL_MS = 30_000;
+const HOST_ONLY_RELAY_PACKET_TYPES = new Set<NetGamePacket["type"]>([
+  "revive_player",
+  "revive_denied",
+  "world_state",
+  "coop_activity_state",
+]);
 
 function isHighFreqNonCriticalWsMsg(msg: WsServerToClientMsg): boolean {
   if (msg.op === "gateway_presence") return msg.action === "upsert";
@@ -817,7 +823,7 @@ export function startCoopServer(
   };
   const coopRejoinGraceMs = Math.max(0, options.coopRejoinGraceMs ?? COOP_REJOIN_GRACE_MS);
   const trustProxy = options.trustProxy ?? process.env.TRUST_PROXY === "1";
-  const version = options.version ?? process.env.npm_package_version ?? "0.0.0";
+  const version = options.version ?? process.env.npm_package_version ?? "4.6.3";
   const startedAt = Date.now();
   const maxCharacters = Math.min(3, Math.max(1, Number(process.env.MAX_CHARACTERS_PER_ACCOUNT) || 1));
   const rooms = new Map<string, CoopRoom>();
@@ -1843,13 +1849,38 @@ export function startCoopServer(
       return fallback;
     }
   };
+  const resolveOnboardingUser = (
+    token: string | null
+  ): { userId: string; username: string } | null => {
+    if (!token || !repository) return null;
+    const onboarding = onboardingAuth.verifyAccessToken(token);
+    if (!onboarding || onboarding.kind !== "user") return null;
+    if (repository instanceof InMemoryPlayerDataRepository) {
+      const existing = repository.profiles.get(onboarding.accountId);
+      if (!existing) {
+        repository.seedUser(onboarding.accountId, onboarding.username, "player");
+      } else if (existing.username !== onboarding.username) {
+        existing.username = onboarding.username;
+      }
+    }
+    return { userId: onboarding.accountId, username: onboarding.username };
+  };
   const playerContext = async (req: http.IncomingMessage) => {
     const token = bearerToken(req);
-    if (!token || !accountVerifier || !repository) return null;
-    const userId = await accountVerifier.getUserId(token);
-    if (!userId) return null;
-    const username = await repository.getUsername(userId);
-    return username ? { userId, username } : null;
+    if (!token || !repository) return null;
+    if (accountVerifier) {
+      const userId = await accountVerifier.getUserId(token);
+      if (userId) {
+        const username = await repository.getUsername(userId);
+        return username ? { userId, username } : null;
+      }
+    }
+    const onboarding = resolveOnboardingUser(token);
+    if (onboarding) {
+      const username = await repository.getUsername(onboarding.userId);
+      return username ? { userId: onboarding.userId, username } : null;
+    }
+    return null;
   };
   type ResolvedAdminAuth =
     | { status: "ok"; admin: AdminMeResponse; actor: AdminActor; sessionId?: string }
@@ -2033,7 +2064,7 @@ export function startCoopServer(
       Boolean((req.socket as typeof req.socket & { encrypted?: boolean }).encrypted) ||
       (trustProxy && req.headers["x-forwarded-proto"] === "https") ||
       isLoopbackAddress(req.socket.remoteAddress);
-    if (path === "/healthz" || path === "/health" || path === "/") {
+    if (path === "/healthz" || path === "/health" || path === "/" || (req.method === "GET" && path === "/api/health")) {
       respond(res, 200, { service: "pixtel-game-server", status: "ok", version });
       return;
     }
@@ -5068,7 +5099,13 @@ export function startCoopServer(
     if (!racedToken) pendingGatewayTokens.set(msg.accessToken, peer.id);
     peer.joiningGateway = true;
     try {
-      const userId = await accountVerifier.getUserId(msg.accessToken);
+      let userId = await accountVerifier.getUserId(msg.accessToken);
+      if (!userId) {
+        const onboarding = resolveOnboardingUser(msg.accessToken);
+        if (onboarding) {
+          userId = onboarding.userId;
+        }
+      }
       if (!userId) {
         sendGatewayError(peer, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
         return;
@@ -6301,6 +6338,25 @@ export function startCoopServer(
             ? msg.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH) || "Đồng Đội"
             : "Đồng Đội";
         const code = normalizeRoomCode(typeof msg.roomCode === "string" ? msg.roomCode : "");
+        if (code.length >= 4 && peer.roomCode === code) {
+          const existingRoom = rooms.get(code);
+          if (existingRoom && existingRoom.members.has(peer.id)) {
+            peer.name = cleanName;
+            sendTo(ws, {
+              op: "room_ready",
+              roomCode: existingRoom.code,
+              clientId: peer.id,
+              isHost: existingRoom.hostId === peer.id,
+              hostId: existingRoom.hostId,
+              memberCount: existingRoom.members.size,
+              ...(peer.rejoinToken ? { rejoinToken: peer.rejoinToken } : {}),
+              resumed: true,
+              isPublic: existingRoom.isPublic,
+              memberIds: Array.from(existingRoom.members.keys()),
+            });
+            return;
+          }
+        }
         if (code.length >= 4 && tryResumeCoopSeat(peer, code, msg.rejoinToken, cleanName)) {
           return;
         }
@@ -6363,7 +6419,16 @@ export function startCoopServer(
           const occupied = room.members.size + room.reservedSeats.size;
           if (room.members.size === 0 || occupied >= MAX_COOP_PLAYERS) continue;
           const hostMember = room.members.get(room.hostId);
-          const hostName = hostMember?.name ?? "Chủ Phòng";
+          let reservedHostName: string | undefined;
+          if (!hostMember) {
+            for (const seat of room.reservedSeats.values()) {
+              if (seat.wasHost || seat.clientId === room.hostId) {
+                reservedHostName = seat.name;
+                break;
+              }
+            }
+          }
+          const hostName = hostMember?.name ?? reservedHostName ?? "Chủ Phòng";
           const dungeonId = room.activeDungeon?.dungeonId ?? room.dungeonConfig?.dungeonId;
           list.push({
             roomCode: room.code,
@@ -6574,6 +6639,9 @@ export function startCoopServer(
         if (!room || !isRecord(msg.packet) || typeof msg.packet.type !== "string") return;
 
         let packet = sanitizeRelayedCoopPacket(msg.packet);
+        if (HOST_ONLY_RELAY_PACKET_TYPES.has(packet.type) && peer.id !== room.hostId) {
+          return;
+        }
         if (packet.type === "player_state" && isRecord(packet.player)) {
           const reported = boundedNumber(packet.player.level, 1, 1, 100);
           peer.reportedLevel = Math.round(reported);

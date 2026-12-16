@@ -1142,8 +1142,9 @@ export class CoopClient {
         this._setStatus("connecting", "Máy chủ đang khởi động lại; đang tự kết nối lại.");
         sock.close();
       } else if (msg.op === "error") {
-        this._setStatus("error", msg.message);
         this.wsIntent = null;
+        this._clearWsRoomOnTerminalError();
+        this._setStatus("error", msg.message);
         if (!this.wsInitialSettled) {
           this.wsInitialSettled = true;
           this.wsInitialReject?.(new Error(msg.message));
@@ -1170,13 +1171,34 @@ export class CoopClient {
     };
   }
 
+  private _clearWsRoomOnTerminalError(): void {
+    const prevCode = this.roomCode;
+    const prevLocalId = this.localId;
+    const stalePeerIds = Array.from(this.knownWsMemberIds).filter(
+      (id) => Boolean(id) && id !== prevLocalId
+    );
+    this.roomCode = "";
+    this.isHost = false;
+    this.hostId = "";
+    this.wsRejoinToken = "";
+    this.knownWsMemberIds.clear();
+    this.peerStepState.clear();
+    for (const peerId of stalePeerIds) {
+      this.cb.onPeerLeft(peerId);
+    }
+    if (prevCode) {
+      this.cb.onRoomSwitched?.(prevCode, "");
+    }
+  }
+
   private _scheduleWsReconnect() {
     if (!this.wsIntent || this.wsRetryTimer !== null) return;
     const maxRetries = !this.wsInitialSettled ? 2 : 12;
     if (this.wsRetryAttempt >= maxRetries) {
       const error = new Error(`Không thể kết nối Server (${this.wsServerUrl}).`);
-      this._setStatus("error", error.message);
       this.wsIntent = null;
+      this._clearWsRoomOnTerminalError();
+      this._setStatus("error", error.message);
       if (!this.wsInitialSettled) {
         this.wsInitialSettled = true;
         this.wsInitialReject?.(error);

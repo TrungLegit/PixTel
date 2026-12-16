@@ -4427,11 +4427,31 @@ details[open] > summary .coop-acc-chevron::after {
   grid-template-columns: minmax(0, 260px);
   justify-content: center;
   gap: 8px;
-  padding: 4px 0;
+  padding: 4px 2px 8px;
+  max-height: min(260px, 38dvh);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  flex-shrink: 0;
 }
 
 .gacha-results-tray.multi-5 {
   grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-height: 780px) {
+  .gacha-body {
+    max-height: calc(92dvh - 108px);
+  }
+  .gacha-stage-wrap {
+    max-height: 168px;
+  }
+  .gacha-stage-canvas {
+    width: auto;
+    max-width: 100%;
+    height: 100%;
+    max-height: 168px;
+    margin: 0 auto;
+  }
 }
 
 .gacha-res-card {
@@ -6016,10 +6036,11 @@ details[open] > summary .coop-acc-chevron::after {
 
 #screen-class-select .class-grid {
   gap: 8px;
+  padding-top: 11px;
 }
 
 #screen-class-select .class-card {
-  padding: 6px 8px;
+  padding: 10px 8px 6px;
   gap: 4px;
 }
 
@@ -6067,6 +6088,70 @@ details[open] > summary .coop-acc-chevron::after {
 #screen-class-select .title-actions .px-btn.big {
   padding: 5px 12px;
   font-size: 14px;
+}
+
+/* Keep Legacy ?onboarding=0 ClassSelect CTA bar strictly above the fold on 1280x720 & 1024x768 */
+@media (max-height: 820px), (max-width: 1360px) {
+  #screen-class-select #legacy-class-select-box.class-select-box {
+    max-height: calc(100dvh - 12px);
+    overflow: hidden;
+    padding: 6px 12px 8px;
+    gap: 4px;
+  }
+  #screen-class-select #legacy-class-select-box .title-header,
+  #screen-class-select #legacy-class-select-box .title-controls-hint,
+  #screen-class-select #legacy-class-select-box #newbie-guide-wrap,
+  #screen-class-select #legacy-class-select-box .title-actions {
+    flex-shrink: 0;
+  }
+  #screen-class-select #legacy-class-select-box .pixel-logo-canvas {
+    max-height: 44px;
+    margin: -2px auto -2px;
+  }
+  #screen-class-select #legacy-class-select-box .title-sub {
+    display: none;
+  }
+  #screen-class-select #legacy-class-select-box .class-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-top: 11px;
+    gap: 6px;
+  }
+  #screen-class-select #legacy-class-select-box .class-card {
+    padding: 10px 7px 6px;
+    gap: 3px;
+  }
+  #screen-class-select #legacy-class-select-box .class-sprite-cv {
+    width: 56px;
+    height: 48px;
+  }
+  #screen-class-select #legacy-class-select-box .class-fx-cv {
+    height: 50px;
+  }
+  #screen-class-select #legacy-class-select-box .class-skills {
+    line-height: 1.18;
+    gap: 2px;
+    padding-top: 3px;
+  }
+  #screen-class-select #legacy-class-select-box .title-controls-hint {
+    padding: 2px 8px;
+    line-height: 1.15;
+  }
+}
+
+@media (max-width: 1180px) {
+  #screen-class-select #legacy-class-select-box .class-card-head {
+    gap: 5px;
+  }
+  #screen-class-select #legacy-class-select-box .class-name,
+  #screen-class-select #legacy-class-select-box .class-vn {
+    font-size: 12px;
+    white-space: normal;
+    line-height: 1.15;
+    overflow: visible;
+    text-overflow: clip;
+  }
 }
 
 /* =========================================================================
@@ -7491,7 +7576,7 @@ details[open] > summary .coop-acc-chevron::after {
   left: 12px;
   right: 12px;
   bottom: 8px;
-  z-index: 4;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7537,6 +7622,11 @@ details[open] > summary .coop-acc-chevron::after {
 
 .ob-stage-shell.is-intro-playing .ob-login-ui {
   opacity: 0;
+}
+
+.ob-stage-shell.is-intro-playing .ob-login-ui,
+.ob-stage-shell.is-intro-playing .ob-login-ui * {
+  pointer-events: none !important;
 }
 
 .ob-login-ui button {
@@ -7744,6 +7834,43 @@ details[open] > summary .coop-acc-chevron::after {
 .ob-confirm-box {
   background: var(--ob-bg-panel, #141328);
   color: var(--text-main);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+@media (max-height: 480px) {
+  #modal-auth.modal-backdrop,
+  .ob-modal-backdrop {
+    align-items: flex-start;
+    padding: 8px;
+  }
+  #modal-auth .modal-box,
+  .ob-modal-box.ob-auth-box {
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  #modal-auth .ob-auth-form {
+    gap: 6px;
+    margin-top: 4px;
+  }
+  #modal-auth .ob-field-group {
+    gap: 2px;
+  }
+  #modal-auth .ob-field-err:empty,
+  #modal-auth .ob-form-status:empty {
+    min-height: 0;
+    display: none;
+  }
+  #modal-auth .ob-auth-actions {
+    gap: 6px;
+    margin-top: 4px;
+    padding-bottom: 4px;
+  }
 }
 
 .ob-notices-list,
@@ -10656,8 +10783,8 @@ body #screen-login .ob-stage-shell {
   }
 }
 
-/* Mobile Portrait Login (e.g. 390x844) */
-@media (max-width: 720px) and (orientation: portrait) {
+/* Mobile & Tablet Portrait Login (360x780..834x1194, matches LoginScreen.ts <= 960px) */
+@media (max-width: 960px) and (orientation: portrait) {
   body #screen-login .ob-stage-shell {
     width: 100%;
     height: 100%;
@@ -11038,7 +11165,7 @@ body #screen-loading.overlay-screen {
   }
 }
 
-@media (max-width: 720px) and (orientation: portrait) {
+@media (max-width: 960px) and (orientation: portrait) {
   #screen-loading .loading-stage-shell {
     width: 100%;
     height: 100%;
@@ -11731,75 +11858,127 @@ body #screen-class-select.overlay-screen {
   text-shadow: 1px 1px 0 #070609;
 }
 
-/* Laptop 1280x720 tightening inside right panel */
+/* Laptop & Tablet Landscape (961px..1380px: 1024x768, 1194x834, 1280x720): flex column flow inside .ob-create-info guarantees 0px^2 overlap */
 @media (max-width: 1380px) and (min-width: 961px) {
+  #screen-class-select .ob-create-info {
+    display: flex !important;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+    padding: 8px 10px !important;
+    background: rgba(34, 24, 16, 0.94) !important;
+    border: 2px solid #9c7a44 !important;
+    box-shadow: inset 0 0 0 1px #140d08, 3px 3px 0 #050408 !important;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  #screen-class-select .ob-stat-table,
+  #screen-class-select .ob-skill-icons-row,
+  #screen-class-select .ob-cls-head,
+  #screen-class-select .ob-cls-two-col,
+  #screen-class-select #create-name-bar.ob-name-box,
+  #screen-class-select .ob-gender-guide-row,
+  #screen-class-select .ob-create-actions {
+    position: static;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    flex-shrink: 0;
+  }
+  #screen-class-select .ob-stat-table {
+    gap: 2px;
+  }
   #screen-class-select .ob-stat-row {
     font-size: 12px;
+    line-height: 1.15;
   }
   #screen-class-select .ob-stat-bar-track {
     height: 8px;
     border-width: 1px;
   }
+  #screen-class-select .ob-skill-icons-row {
+    height: 44px;
+    gap: 4px;
+  }
   #screen-class-select .ob-cls-vn {
     font-size: 12px;
   }
+  #screen-class-select .ob-cls-two-col {
+    gap: 3px;
+    line-height: 1.2;
+  }
+  #screen-class-select .ob-name-input {
+    height: 30px;
+  }
+  #screen-class-select .ob-dice-btn {
+    min-height: 30px;
+    min-width: 30px;
+  }
+  #screen-class-select .ob-name-status-row {
+    min-height: 16px;
+    line-height: 1.2;
+  }
+  #screen-class-select .ob-gender-guide-row {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 6px;
+  }
+  #screen-class-select .ob-gender-btn {
+    min-height: 28px;
+    padding: 2px 7px;
+    white-space: nowrap;
+  }
+  #screen-class-select .ob-create-guide {
+    white-space: nowrap;
+  }
   #screen-class-select .ob-create-actions #btn-create-confirm {
+    height: 44px;
+    min-height: 44px;
     font-size: 16px;
   }
 }
 
-/* Compact desktop 1024x571: keep skill boxes aligned over baked slots & prevent Tân thủ (+80G) right-edge clip */
-@media (max-width: 1180px) and (min-width: 961px) {
+/* Tablet Landscape & 4:3 Laptop (961px..1220px: 1024x768 & 1194x834): relax 1024/571 squeeze & widen right panel for 0px overflow */
+@media (max-width: 1220px) and (min-width: 961px) and (min-height: 600px) {
+  body #screen-class-select #create-char-shell.ob-create-shell {
+    height: min(700px, 100dvh);
+    max-height: min(700px, 100dvh);
+    aspect-ratio: auto;
+  }
+  #screen-class-select .ob-create-stage {
+    width: 72.5%;
+  }
+  #screen-class-select .ob-create-rail.ob-card-rail {
+    left: 13.5%;
+    width: 55.5%;
+  }
+  #screen-class-select .ob-rail-prev {
+    left: 10.2%;
+  }
+  #screen-class-select .ob-rail-next {
+    left: 69.4%;
+  }
   #screen-class-select .ob-create-info {
-    padding: 6px !important;
-  }
-  #screen-class-select .ob-cls-head {
-    top: 49.8%;
-    left: 5%;
-    right: 5%;
-  }
-  #screen-class-select .ob-cls-two-col {
-    top: 54.8%;
-    left: 5%;
-    right: 5%;
-    height: auto;
-    gap: 2px;
-  }
-  #screen-class-select #create-name-bar.ob-name-box {
-    top: 64.6%;
-    left: 5%;
-    right: 5%;
-  }
-  #screen-class-select .ob-name-input {
-    height: 28px;
-  }
-  #screen-class-select .ob-dice-btn {
-    min-height: 28px;
-    min-width: 28px;
-  }
-  #screen-class-select .ob-gender-guide-row {
-    top: 74.0%;
-    left: 5%;
-    right: 5%;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 2px 4px;
-  }
-  #screen-class-select .ob-gender-btn {
-    padding: 2px 5px;
+    left: 73.2%;
+    top: 14%;
+    width: 25.6%;
+    height: 83%;
+    padding: 8px 10px !important;
+    background: rgba(34, 24, 16, 0.96) !important;
+    border: 2px solid #9c7a44 !important;
+    box-shadow: inset 0 0 0 1px #140d08, 3px 3px 0 #050408 !important;
   }
   #screen-class-select .ob-create-guide {
     white-space: normal;
   }
-  #screen-class-select .ob-create-actions {
-    top: 85.4%;
-    left: 6%;
-    right: 6%;
-    height: 11%;
-  }
 }
 
-/* Mobile Touch Checkbox >= 44x44px hit box while preserving sleek visual */
+/* Mobile Touch Checkbox >= 44x44px hit box with zero vertical negative margin bleed */
 html[data-input-mode="mobile-touch"] #screen-class-select #chk-create-guide,
 body.is-mobile-touch #screen-class-select #chk-create-guide {
   position: relative;
@@ -11807,7 +11986,7 @@ body.is-mobile-touch #screen-class-select #chk-create-guide {
   height: 44px;
   min-width: 44px;
   min-height: 44px;
-  margin: -10px -6px;
+  margin: 0;
   appearance: none;
   -webkit-appearance: none;
   background: transparent;
@@ -11848,7 +12027,7 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   transform: rotate(42deg);
 }
 
-/* Mobile Landscape Class Select (e.g. 844x390 & 667x375) */
+/* Mobile Landscape Class Select (667x375, 780x360, 844x390, 932x430) */
 @media (max-width: 960px) and (orientation: landscape), (max-height: 540px) and (orientation: landscape) {
   body #screen-class-select #create-char-shell.ob-create-shell {
     width: 100%;
@@ -11861,39 +12040,48 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   }
 
   #screen-class-select .ob-create-topbar {
-    top: 6px;
+    top: 4px;
     left: 8px;
     right: 37%;
-    max-width: calc(63.5% - 14px);
+    max-width: calc(63% - 12px);
+    height: 44px;
     gap: 4px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
+    overflow: hidden;
   }
 
   #screen-class-select .ob-create-top-left,
   #screen-class-select .ob-create-top-right {
     gap: 4px;
     min-width: 0;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+  }
+
+  #screen-class-select .ob-create-top-left {
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  #screen-class-select .ob-create-top-right {
+    flex: 0 0 auto;
   }
 
   #screen-class-select .ob-create-topbar .runic-step-badge {
     justify-content: flex-start;
     text-align: left;
-    flex: 0 1 auto;
+    flex: 1 1 0;
+    min-width: 0;
     max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    padding: 4px 8px;
+    padding: 4px 6px;
     font-size: 12px;
   }
 
   #screen-class-select #create-account-tag {
-    max-width: 130px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: none !important;
   }
 
   #screen-class-select .ob-create-topbar .px-btn {
@@ -11902,11 +12090,13 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
     padding: 4px 8px;
     white-space: nowrap;
     font-size: 12px;
+    flex-shrink: 0;
   }
 
   #screen-class-select .ob-create-stage {
+    top: 50px;
     width: 63%;
-    height: 60%;
+    height: calc(62% - 50px);
   }
 
   #screen-class-select .ob-stage-preview-bar {
@@ -11921,7 +12111,7 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
 
   #screen-class-select .ob-preview-badge:not(.hidden) {
     left: 10px;
-    top: 52px;
+    top: 6px;
     right: auto;
     transform: none;
   }
@@ -11929,21 +12119,21 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   #screen-class-select .ob-create-rail.ob-card-rail {
     left: 8px;
     width: calc(63% - 16px);
-    top: 63%;
+    top: 64%;
     height: 33%;
     gap: 5px;
   }
 
   #screen-class-select .ob-rail-prev {
     left: 8px;
-    top: 73%;
+    top: 74%;
     min-width: 44px;
     min-height: 44px;
   }
 
   #screen-class-select .ob-rail-next {
     left: calc(63% - 52px);
-    top: 73%;
+    top: 74%;
     min-width: 44px;
     min-height: 44px;
   }
@@ -11954,7 +12144,7 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   }
 
   #screen-class-select .ob-hex-lbl {
-    top: 48%;
+    top: 50%;
     bottom: 4%;
     padding: 1px 2px;
     font-size: 12px;
@@ -12044,6 +12234,11 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
     min-width: 44px;
   }
 
+  #screen-class-select .ob-gender-guide-row {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+
   #screen-class-select .ob-create-actions {
     margin-top: auto;
   }
@@ -12064,8 +12259,8 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   }
 }
 
-/* Mobile Portrait Class Select (e.g. 390x844) */
-@media (max-width: 720px) and (orientation: portrait) {
+/* Mobile & Tablet Portrait Class Select (360x780..834x1194, matches ClassSelect.ts <= 960px) */
+@media (max-width: 960px) and (orientation: portrait) {
   body #screen-class-select #create-char-shell.ob-create-shell {
     width: 100%;
     height: 100%;
@@ -12179,7 +12374,7 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   }
 
   #screen-class-select .ob-hex-lbl {
-    top: 46%;
+    top: 52%;
     bottom: 4%;
     padding: 1px 2px;
     font-size: 12px;
@@ -12197,7 +12392,7 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
     box-shadow: inset 0 0 0 1px #140d08, 3px 3px 0 #050408 !important;
     display: flex !important;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
     overflow: visible;
   }
 
@@ -12251,6 +12446,11 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
     min-width: 44px;
   }
 
+  #screen-class-select .ob-gender-guide-row {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
   #screen-class-select .ob-create-actions #btn-create-confirm {
     height: 46px;
     min-height: 46px;
@@ -12265,6 +12465,33 @@ body.is-mobile-touch #screen-class-select #chk-create-guide:checked::after {
   #screen-class-select .ob-create-footer {
     position: static;
     padding-top: 2px;
+  }
+}
+
+/* Tablet Portrait (640px..960px: 768x1024 & 834x1194): generous stage & card proportions */
+@media (min-width: 640px) and (max-width: 960px) and (orientation: portrait) {
+  #screen-login #login-pixtel-logo {
+    width: min(360px, 68vw);
+  }
+  #screen-login .ob-login-card,
+  #screen-login .ob-login-sub-row,
+  #screen-login.is-authenticated .ob-login-sub-row {
+    width: min(420px, 84vw);
+  }
+  #screen-class-select .ob-create-stage {
+    height: 220px;
+  }
+  #screen-class-select .ob-create-rail.ob-card-rail {
+    height: 112px;
+    gap: 8px;
+  }
+  #screen-class-select .ob-rail-prev,
+  #screen-class-select .ob-rail-next {
+    top: 260px;
+  }
+  #screen-class-select .ob-create-info {
+    padding: 12px 14px !important;
+    gap: 8px;
   }
 }
 
@@ -12498,15 +12725,38 @@ button.hud-gold[aria-expanded="true"] {
   #hud-layer .hud-gold-guide,
   .hud-gold-guide {
     position: fixed;
-    top: max(50px, calc(46px + env(safe-area-inset-top, 0px)));
-    left: max(8px, env(safe-area-inset-left, 0px));
-    width: min(304px, calc(100vw - 16px));
-    max-width: calc(100vw - 16px);
-    max-height: calc(100dvh - 66px);
+    top: max(112px, calc(108px + env(safe-area-inset-top, 0px)));
+    left: max(10px, env(safe-area-inset-left, 0px));
+    width: min(304px, calc(100vw - 20px));
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 280px);
     overflow-y: auto;
-    z-index: 68;
+    z-index: 75;
     margin-top: 0;
     pointer-events: auto;
+  }
+}
+
+/* Extend fixed #hud-gold-guide overlay to ALL touch viewports (including 1024x768 & 1194x834 tablets) */
+body.is-mobile-touch #hud-layer .hud-gold-guide,
+body.is-mobile-touch .hud-gold-guide {
+  position: fixed;
+  top: max(112px, calc(108px + env(safe-area-inset-top, 0px)));
+  left: max(10px, env(safe-area-inset-left, 0px));
+  width: min(304px, calc(100vw - 20px));
+  max-width: calc(100vw - 20px);
+  max-height: min(360px, calc(100dvh - 372px));
+  overflow-y: auto;
+  z-index: 75;
+  margin-top: 0;
+  pointer-events: auto;
+}
+
+@media (max-height: 540px) {
+  body.is-mobile-touch #hud-layer .hud-gold-guide,
+  body.is-mobile-touch .hud-gold-guide {
+    top: max(96px, calc(92px + env(safe-area-inset-top, 0px)));
+    max-height: calc(100dvh - 108px);
   }
 }
 
@@ -13015,6 +13265,18 @@ button.hud-gold[aria-expanded="true"] {
   }
 }
 
+/* Touch Tablets & Mobile Landscape Forge >= 44px targets */
+@media (pointer: coarse), (max-height: 540px) {
+  #modal-forge .forge-tabs button,
+  #modal-forge .craft-filter-bar button,
+  #modal-forge .forge-boost-chip,
+  #modal-forge .forge-cta-btn,
+  #modal-forge #btn-random-forge,
+  #modal-forge .forge-el-btn {
+    min-height: 44px;
+  }
+}
+
 #btn-create-audio {
   display: inline-flex;
   align-items: center;
@@ -13024,6 +13286,8 @@ button.hud-gold[aria-expanded="true"] {
 
 /* Opt-in ?cinema=1 Trailer & Screenshot Capture Mode */
 body.cinema-mode #hud-tutorial-banner,
+body.cinema-mode #hud-layer #hud-tutorial-banner,
+body.cinema-mode.is-tutorial-dojo #hud-layer #hud-tutorial-banner,
 body.cinema-mode #hud-session-badge,
 body.cinema-mode #hud-perf-overlay {
   display: none !important;

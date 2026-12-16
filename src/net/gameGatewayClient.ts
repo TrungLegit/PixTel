@@ -21,7 +21,9 @@ import {
   SUPABASE_FUNCTIONS_API_BASE,
   assertSecureTransport,
   fetchApiWithFallback,
-  getWsBase,
+  getApiBase,
+  getCoopWsUrl,
+  getQueryWsOverride,
   isGatewayWsConfigured,
   requireApiBase,
 } from "../config/api";
@@ -1270,14 +1272,29 @@ export class GameGatewayClient {
     );
   }
 
+  private canFallbackToCloudEdge(): boolean {
+    if (this.hadWsReady || this.hasCustomWsFactory || !SUPABASE_FUNCTIONS_API_BASE) {
+      return false;
+    }
+    const apiBase = getApiBase();
+    if (apiBase && apiBase !== SUPABASE_FUNCTIONS_API_BASE) {
+      return false;
+    }
+    const wsUrl = getCoopWsUrl();
+    if (getQueryWsOverride() || EXPLICIT_WS_BASE || (wsUrl && wsUrl !== "ws://127.0.0.1:8787")) {
+      return false;
+    }
+    return !EXPLICIT_API_BASE;
+  }
+
   private openSocket() {
     if (!this.desired) return;
     const epoch = this.connectEpoch;
     let socket: WebSocketLike;
     try {
-      socket = this.wsFactory(this.wsUrl ?? getWsBase());
+      socket = this.wsFactory(this.wsUrl ?? getCoopWsUrl());
     } catch {
-      if (!this.hadWsReady && !this.hasCustomWsFactory && !EXPLICIT_API_BASE && !EXPLICIT_WS_BASE && SUPABASE_FUNCTIONS_API_BASE) {
+      if (this.canFallbackToCloudEdge()) {
         void this.fallbackToCloudConnect();
         return;
       }
@@ -1379,7 +1396,7 @@ export class GameGatewayClient {
     };
     socket.onerror = () => {
       if (this.socket !== socket || epoch !== this.connectEpoch || !this.desired) return;
-      if (!this.hadWsReady && !this.hasCustomWsFactory && !EXPLICIT_API_BASE && !EXPLICIT_WS_BASE && SUPABASE_FUNCTIONS_API_BASE) {
+      if (this.canFallbackToCloudEdge()) {
         void this.fallbackToCloudConnect();
         return;
       }
@@ -1432,7 +1449,7 @@ export class GameGatewayClient {
         return;
       }
 
-      if (!this.hadWsReady && !this.hasCustomWsFactory && !EXPLICIT_API_BASE && !EXPLICIT_WS_BASE && SUPABASE_FUNCTIONS_API_BASE) {
+      if (this.canFallbackToCloudEdge()) {
         void this.fallbackToCloudConnect();
         return;
       }
@@ -1445,7 +1462,7 @@ export class GameGatewayClient {
     const epoch = this.connectEpoch;
     if (!this.hasConnectedOnce && this.retryCount >= 12) {
       this.failConnection(
-        `Không thể kết nối máy chủ (${this.wsUrl ?? getWsBase()}) sau nhiều lần thử.`
+        `Không thể kết nối máy chủ (${this.wsUrl ?? getCoopWsUrl()}) sau nhiều lần thử.`
       );
       return;
     }

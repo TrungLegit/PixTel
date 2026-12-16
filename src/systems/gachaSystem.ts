@@ -1,7 +1,7 @@
 import { GACHA_BANNERS, getGachaBanner, type GachaBannerDef, type GachaPoolEntry } from "../data/gacha";
-import { ITEMS } from "../data/items";
+import { ITEMS, createItemInstance } from "../data/items";
 import type { GachaSaveState, Rarity } from "../data/types";
-import type { InventorySystem } from "./inventorySystem";
+import { MAX_STASH_SLOTS, type InventorySystem } from "./inventorySystem";
 
 export interface GachaRollOutcome {
   bannerId: string;
@@ -141,10 +141,42 @@ export class GachaSystem {
       // Duplicate protection: convert duplicate into Prism Shards + Gold so bag never clogs & rolls always feel rewarding!
       bonusShards = chosen.rarity === "legendary" ? 14 : chosen.rarity === "epic" ? 8 : chosen.rarity === "rare" ? 4 : 2;
       bonusGold = chosen.rarity === "legendary" ? 260 : chosen.rarity === "epic" ? 140 : chosen.rarity === "rare" ? 75 : 35;
-      inv.addItem("mat_prism_shard", bonusShards);
+      const shardAdded = inv.addItem("mat_prism_shard", bonusShards);
+      if (!shardAdded) {
+        const stashShard = inv.stash.find((s) => s.defId === "mat_prism_shard");
+        if (stashShard) {
+          stashShard.qty += bonusShards;
+        } else if (inv.stash.length < MAX_STASH_SLOTS) {
+          inv.stash.push(createItemInstance("mat_prism_shard", bonusShards, 0));
+        } else {
+          bonusGold += bonusShards * 25;
+        }
+      }
       inv.gold += bonusGold;
     } else {
-      inv.addItem(chosen.itemId, qty, 0);
+      const added = inv.addItem(chosen.itemId, qty, 0);
+      if (!added && def) {
+        if (def.category !== "equipment") {
+          const stashStack = inv.stash.find((s) => s.defId === chosen.itemId);
+          if (stashStack) {
+            stashStack.qty += qty;
+          } else if (inv.stash.length < MAX_STASH_SLOTS) {
+            inv.stash.push(createItemInstance(chosen.itemId, qty, 0));
+          } else {
+            inv.bag.push(createItemInstance(chosen.itemId, qty, 0));
+          }
+        } else {
+          const toAdd = Math.max(1, qty);
+          for (let q = 0; q < toAdd; q++) {
+            const inst = createItemInstance(chosen.itemId, 1, 0);
+            if (inv.stash.length < MAX_STASH_SLOTS) {
+              inv.stash.push(inst);
+            } else {
+              inv.bag.push(inst);
+            }
+          }
+        }
+      }
     }
 
     // Dramatic Fake-Out Upgrade ("Lật Kèo Đổi Màu!") on Epic/Legendary/Featured rolls!
@@ -192,6 +224,27 @@ export class GachaSystem {
       return {
         ok: false,
         reason: `Thiếu ${keyName} (cần ${count}, hiện có ${keyCount}). Bạn có thể mua trực tiếp bằng Vàng bên dưới, đánh quái vùng hoặc rèn tại Kael!`,
+        outcomes: [],
+      };
+    }
+
+    // Pre-check free bag slots (accounting for stacks completely emptied by consuming `count` keys)
+    // BEFORE consuming any keys or advancing pity counters so full-bag pulls never lose rewards or pity!
+    let remainingToConsume = count;
+    let freedKeySlots = 0;
+    for (let i = inv.bag.length - 1; i >= 0 && remainingToConsume > 0; i--) {
+      if (inv.bag[i].defId !== banner.keyItemId) continue;
+      const take = Math.min(remainingToConsume, inv.bag[i].qty);
+      remainingToConsume -= take;
+      if (inv.bag[i].qty - take <= 0) {
+        freedKeySlots += 1;
+      }
+    }
+    const availableSlots = Math.max(0, inv.bagCapacity - (inv.bag.length - freedKeySlots));
+    if (availableSlots < count) {
+      return {
+        ok: false,
+        reason: `Túi đồ cần ít nhất ${count} ô trống để mở rương (hiện còn ${availableSlots} ô trống)! Hãy dọn túi trước.`,
         outcomes: [],
       };
     }

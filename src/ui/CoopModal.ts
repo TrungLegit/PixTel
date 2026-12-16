@@ -116,7 +116,7 @@ export class CoopModalUI {
     this.draftDifficulty = game.dungeonConfig?.difficulty ?? "easy";
     this.draftHardcore = Boolean(game.dungeonConfig?.hardcore);
     this.lastSyncedGameCfgSig = `${this.draftDungeonId}:${this.draftDifficulty}:${this.draftHardcore ? 1 : 0}`;
-    this.advNetOpen = game.coop.mode === "ws";
+    this.advNetOpen = game.coop.mode === "ws" && !this._isShortViewport();
 
     try {
       const savedName = localStorage.getItem(NAME_STORAGE_KEY);
@@ -137,13 +137,17 @@ export class CoopModalUI {
     });
   }
 
+  private _isShortViewport(): boolean {
+    return typeof window !== "undefined" && window.innerHeight <= 500;
+  }
+
   setDraftCode(code: string) {
     this.joinCodeDraft = normalizeRoomCode(code);
   }
 
   show(prefillCode?: string) {
     if (prefillCode) this.joinCodeDraft = normalizeRoomCode(prefillCode);
-    if (this.game.coop.mode === "ws") this.advNetOpen = true;
+    this.advNetOpen = this.game.coop.mode === "ws" && !this._isShortViewport();
     this._syncDraftFromGame(true);
     this.lastRenderSig = "";
     this.root.classList.remove("hidden");
@@ -915,7 +919,7 @@ export class CoopModalUI {
         ${isNameLocked ? "" : '<button id="btn-coop-random-name" class="px-btn sm" type="button" title="Đặt tên ngẫu nhiên">🎲</button>'}
       </div>
 
-      <details id="coop-adv-net" class="coop-adv-net" ${this.advNetOpen || coop.mode === "ws" ? "open" : ""}>
+      <details id="coop-adv-net" class="coop-adv-net" ${this.advNetOpen ? "open" : ""}>
         <summary>
           <span>⚙ Kết nối: <b>${netLabel}</b></span>
           <span class="coop-acc-chevron" aria-hidden="true"></span>
@@ -1006,7 +1010,7 @@ export class CoopModalUI {
         (getDedicatedServerApiBase() || getQueryWsOverride())
       ) {
         this.game.coop.mode = "ws";
-        this.advNetOpen = true;
+        this.advNetOpen = !this._isShortViewport();
         this.render(true);
       }
     });

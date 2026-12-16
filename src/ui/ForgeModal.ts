@@ -194,7 +194,12 @@ export class ForgeModalUI {
     }
   }
 
-  show() {
+  show(initialTab?: "enhance" | "craft" | "random") {
+    const requestedTab = initialTab ?? this.game.pendingForgeTab;
+    this.game.pendingForgeTab = null;
+    if (requestedTab === "enhance" || requestedTab === "craft" || requestedTab === "random") {
+      this.tab = requestedTab;
+    }
     this.root.classList.remove("hidden");
     this.resultMsg = "";
     this.lastFlash = null;
@@ -866,9 +871,21 @@ export class ForgeModalUI {
     if (goldEl) {
       goldEl.innerHTML = `${renderPixelIcon("coin", 13)} ${this.game.inv.gold} G`;
     }
-    document.getElementById("forge-tab-enhance")!.classList.toggle("active", this.tab === "enhance");
-    document.getElementById("forge-tab-craft")!.classList.toggle("active", this.tab === "craft");
-    document.getElementById("forge-tab-random")!.classList.toggle("active", this.tab === "random");
+    const forgeTabEntries: Array<["enhance" | "craft" | "random", string]> = [
+      ["enhance", "forge-tab-enhance"],
+      ["craft", "forge-tab-craft"],
+      ["random", "forge-tab-random"],
+    ];
+    for (const [tabKey, btnId] of forgeTabEntries) {
+      const btn = document.getElementById(btnId) as HTMLButtonElement | null;
+      if (!btn) continue;
+      const isActive = this.tab === tabKey;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-selected", String(isActive));
+      if (!isActive && typeof document !== "undefined" && document.activeElement === btn) {
+        btn.blur();
+      }
+    }
     this._renderPrincipleStrip();
 
     const banner = this.resultMsg
@@ -957,7 +974,8 @@ export class ForgeModalUI {
           statChips.push(`<span class="fs-chip">PHÁ +${curSt.poiseBreakPct}%→<b>+${nextSt.poiseBreakPct}%</b></span>`);
         }
         if (curSt.skillCdPct || nextSt.skillCdPct) {
-          statChips.push(`<span class="fs-chip">CD -${curSt.skillCdPct}%→<b>-${nextSt.skillCdPct}%</b></span>`);
+          const fmtCdPct = (v: number) => (v > 0 ? `+${v}%` : `${v}%`);
+          statChips.push(`<span class="fs-chip">CD ${fmtCdPct(curSt.skillCdPct)}→<b>${fmtCdPct(nextSt.skillCdPct)}</b></span>`);
         }
 
         const matChips = info.materials

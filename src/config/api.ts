@@ -1,10 +1,123 @@
 const rawEnv = typeof import.meta !== "undefined" && typeof import.meta.env === "object" ? import.meta.env : undefined;
+const rawEnvRecord = rawEnv as Record<string, unknown> | undefined;
 
 const API_URL_OVERRIDE_KEY = "pixtel_api_url_override_v1";
 
 export function normalizeApiBase(raw: string | undefined | null): string {
   const trimmed = (raw ?? "").trim().replace(/\/+$/, "");
   return trimmed.replace(/\/api$/i, "");
+}
+
+export const EXPLICIT_API_BASE = normalizeApiBase(rawEnv?.VITE_API_URL);
+
+export const EXPLICIT_WS_BASE = (rawEnv?.VITE_WS_URL ?? "").trim().replace(/\/+$/, "");
+
+export const EXPLICIT_COOP_WS_URL =
+  typeof rawEnvRecord?.VITE_COOP_WS_URL === "string"
+    ? rawEnvRecord.VITE_COOP_WS_URL.trim().replace(/\/+$/, "")
+    : "";
+
+const EXPLICIT_SERVER_BASE = normalizeApiBase(rawEnv?.VITE_SERVER_URL);
+
+const RAW_ALLOWED_API_HOSTS =
+  typeof rawEnvRecord?.VITE_ALLOWED_API_HOSTS === "string" ? rawEnvRecord.VITE_ALLOWED_API_HOSTS : "";
+
+export const SUPABASE_URL_BASE = normalizeApiBase(rawEnv?.VITE_SUPABASE_URL);
+
+export const SUPABASE_FUNCTIONS_API_BASE = SUPABASE_URL_BASE
+  ? `${SUPABASE_URL_BASE}/functions/v1/pixtel-api`
+  : "";
+
+function parseAllowedHostEntry(raw: string): string[] {
+  const clean = raw.trim().toLowerCase().replace(/\/+$/, "");
+  if (!clean || clean.includes("*")) return [];
+  if (clean.includes("://")) {
+    try {
+      const parsed = new URL(clean);
+      return [parsed.host.toLowerCase(), parsed.hostname.toLowerCase()];
+    } catch {
+      return [];
+    }
+  }
+  return [clean];
+}
+
+function buildAllowedHostSet(extraHosts?: string[]): Set<string> {
+  const out = new Set<string>();
+  const entries = [...RAW_ALLOWED_API_HOSTS.split(","), ...(extraHosts ?? [])];
+  for (const item of entries) {
+    for (const host of parseAllowedHostEntry(item)) {
+      if (host) out.add(host);
+    }
+  }
+  return out;
+}
+
+function buildConfiguredOrigins(mode: "api" | "ws"): Set<string> {
+  const out = new Set<string>();
+  const rawList = [
+    EXPLICIT_API_BASE,
+    EXPLICIT_SERVER_BASE,
+    EXPLICIT_WS_BASE,
+    EXPLICIT_COOP_WS_URL,
+    SUPABASE_FUNCTIONS_API_BASE,
+    SUPABASE_URL_BASE,
+  ];
+  for (const raw of rawList) {
+    const clean = raw.trim();
+    if (!clean) continue;
+    try {
+      const parsed = new URL(clean);
+      if (mode === "api") {
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          out.add(parsed.origin);
+        } else if (parsed.protocol === "wss:" || parsed.protocol === "ws:") {
+          out.add(parsed.origin.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:"));
+        }
+      } else {
+        if (parsed.protocol === "wss:" || parsed.protocol === "ws:") {
+          out.add(parsed.origin);
+        } else if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          out.add(parsed.origin.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:"));
+        }
+      }
+    } catch {
+      // Ignore malformed build env entries
+    }
+  }
+  return out;
+}
+
+function isOverrideTargetAllowed(
+  parsed: URL,
+  mode: "api" | "ws",
+  ctx: { pageProtocol: string; pageHostname: string; pageOrigin: string },
+  extraAllowedHosts?: string[]
+): boolean {
+  const pageIsLoopback = Boolean(ctx.pageHostname) && isLoopbackHost(ctx.pageHostname);
+  if (isLoopbackHost(parsed.hostname)) {
+    return pageIsLoopback;
+  }
+  if (ctx.pageOrigin) {
+    const expectedSameOrigin =
+      mode === "ws"
+        ? ctx.pageOrigin.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:")
+        : ctx.pageOrigin;
+    if (parsed.origin === expectedSameOrigin) {
+      return true;
+    }
+  }
+  if (buildConfiguredOrigins(mode).has(parsed.origin)) {
+    return true;
+  }
+  const allowedHosts = buildAllowedHostSet(extraAllowedHosts);
+  if (
+    allowedHosts.has(parsed.host.toLowerCase()) ||
+    allowedHosts.has(parsed.hostname.toLowerCase())
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function getLocationContext(opts?: {
@@ -26,7 +139,7 @@ function getLocationContext(opts?: {
 
 export function validateApiOverrideUrl(
   rawUrl: string | undefined | null,
-  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string }
+  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string; allowedHosts?: string[] }
 ): string {
   const clean = (rawUrl ?? "").trim();
   if (!clean || /[\u0000-\u001f\u007f]/.test(clean) || clean.startsWith("//")) return "";
@@ -41,11 +154,13 @@ export function validateApiOverrideUrl(
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
 
   const httpsPublic = isHttpsPublicPage(ctx);
-  if (parsed.protocol === "http:") {
-    if (httpsPublic) return "";
+  if (httpsPublic) {
+    if (parsed.protocol !== "https:" || isLoopbackHost(parsed.hostname)) return "";
+  } else if (parsed.protocol === "http:") {
     const sameOrigin = Boolean(ctx.pageOrigin) && parsed.origin === ctx.pageOrigin;
     if (!isLoopbackHost(parsed.hostname) && !sameOrigin) return "";
   }
+  if (!isOverrideTargetAllowed(parsed, "api", ctx, opts?.allowedHosts)) return "";
 
   const pathPart = parsed.pathname === "/" ? "" : parsed.pathname;
   return normalizeApiBase(`${parsed.origin}${pathPart}`);
@@ -53,7 +168,7 @@ export function validateApiOverrideUrl(
 
 export function validateWsOverrideUrl(
   rawUrl: string | undefined | null,
-  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string }
+  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string; allowedHosts?: string[] }
 ): string {
   const clean = (rawUrl ?? "").trim();
   if (!clean || /[\u0000-\u001f\u007f]/.test(clean) || clean.startsWith("//")) return "";
@@ -81,6 +196,7 @@ export function validateWsOverrideUrl(
       parsed.hostname.toLowerCase() === ctx.pageHostname.toLowerCase();
     if (!isLoopbackHost(parsed.hostname) && !sameHost) return "";
   }
+  if (!isOverrideTargetAllowed(parsed, "ws", ctx, opts?.allowedHosts)) return "";
 
   const cleanPath = parsed.pathname.replace(/\/+$/, "");
   return `${parsed.origin}${cleanPath}`;
@@ -88,7 +204,7 @@ export function validateWsOverrideUrl(
 
 export function getQueryApiOverride(
   search?: string,
-  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string }
+  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string; allowedHosts?: string[] }
 ): string {
   const rawSearch = search ?? getLocationContext(opts).search;
   if (!rawSearch) return "";
@@ -102,7 +218,7 @@ export function getQueryApiOverride(
 
 export function getQueryWsOverride(
   search?: string,
-  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string }
+  opts?: { pageProtocol?: string; pageHostname?: string; pageOrigin?: string; allowedHosts?: string[] }
 ): string {
   const rawSearch = search ?? getLocationContext(opts).search;
   if (!rawSearch) return "";
@@ -160,16 +276,6 @@ export function setRuntimeApiOverride(rawUrl: string): string {
 export function getRuntimeApiOverride(): string {
   return readRuntimeApiOverride();
 }
-
-export const EXPLICIT_API_BASE = normalizeApiBase(rawEnv?.VITE_API_URL);
-
-export const EXPLICIT_WS_BASE = (rawEnv?.VITE_WS_URL ?? "").trim().replace(/\/+$/, "");
-
-export const SUPABASE_URL_BASE = normalizeApiBase(rawEnv?.VITE_SUPABASE_URL);
-
-export const SUPABASE_FUNCTIONS_API_BASE = SUPABASE_URL_BASE
-  ? `${SUPABASE_URL_BASE}/functions/v1/pixtel-api`
-  : "";
 
 export const API_BASE = readRuntimeApiOverride() || EXPLICIT_API_BASE || SUPABASE_FUNCTIONS_API_BASE;
 
@@ -246,7 +352,15 @@ export function getWsBase(): string {
 }
 
 export function getCoopWsUrl(): string {
-  return getQueryWsOverride() || getWsBase();
+  const queryWs = getQueryWsOverride();
+  if (queryWs) return queryWs;
+  if (
+    EXPLICIT_COOP_WS_URL &&
+    (!isHttpsPublicPage() || (!isLoopbackEndpointUrl(EXPLICIT_COOP_WS_URL) && !/^ws:/i.test(EXPLICIT_COOP_WS_URL)))
+  ) {
+    return EXPLICIT_COOP_WS_URL;
+  }
+  return getWsBase();
 }
 
 export const WS_BASE = getWsBase();

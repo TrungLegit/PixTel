@@ -782,7 +782,22 @@ export class InventorySystem {
     return Boolean(this.getValidEquippedWeapon(classId));
   }
 
-  /** Moves any equipped gear incompatible with `classId` safely back into the bag on Class Altar switch or save migration. */
+  /** Counts equipped gear incompatible with `classId` so callers can verify free bag + stash slots before switching. */
+  countIncompatibleEquipped(classId: ClassId): number {
+    let count = 0;
+    for (const slot of EQUIP_SLOTS) {
+      const eq = this.equipment[slot];
+      if (!eq) continue;
+      const def = ITEMS[eq.defId];
+      if (!def) continue;
+      if (!canClassEquip(def, classId)) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  /** Moves any equipped gear incompatible with `classId` safely back into the bag (or personal stash if bag is full) on Class Altar switch or save migration. */
   unequipIncompatibleForClass(classId: ClassId): string[] {
     const removed: string[] = [];
     for (const slot of EQUIP_SLOTS) {
@@ -791,7 +806,14 @@ export class InventorySystem {
       const def = ITEMS[eq.defId];
       if (!def) continue;
       if (!canClassEquip(def, classId)) {
-        this.bag.push(eq);
+        if (this.bag.length < this.bagCapacity) {
+          this.bag.push(eq);
+        } else if (this.stash.length < MAX_STASH_SLOTS) {
+          this.stash.push(eq);
+        } else {
+          // Last-resort controlled headroom (saveSystem MAX_SAVED_ITEMS headroom preserves it without truncation)
+          this.bag.push(eq);
+        }
         delete this.equipment[slot];
         removed.push(def.name);
       }
