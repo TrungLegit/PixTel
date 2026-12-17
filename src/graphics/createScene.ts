@@ -1,5 +1,6 @@
 import { CLASSES } from "../data/classes";
 import type { ClassId, HeroGender } from "../data/types";
+import { isCanvasDrawable, releaseCanvas } from "../vfx/graphicsSafety";
 import { PIXELFX_MODS } from "../vfx/vfxManager";
 import { clearFrame, createFrame, createFx, PAL } from "../vfx/pixelfx/core/index.js";
 import type { PixelfxFrame, PixelfxInstance } from "../vfx/pixelfxTypes";
@@ -10,6 +11,15 @@ import {
   getClassShowcaseEquipment,
   type HeroAttackKind,
 } from "./pixelfxHeroModels";
+
+const ACTIVE_CREATE_SCENES = new Set<CreateSceneRenderer>();
+
+/** Releases offscreen pre-game canvases across all active CreateSceneRenderer instances. */
+export function releaseCreateSceneOffscreenCaches(): void {
+  for (const scene of ACTIVE_CREATE_SCENES) {
+    scene.releaseOffscreenCaches();
+  }
+}
 
 export type CreatePreviewSkillMode = "idle" | "E" | "Q";
 
@@ -53,6 +63,7 @@ export class CreateSceneRenderer {
   private rafId = 0;
   private lastNow = 0;
   private running = false;
+  private cachesReleased = false;
   private boundVisibility: (() => void) | null = null;
   private onPreviewChange?: (mode: CreatePreviewSkillMode) => void;
 
@@ -64,7 +75,7 @@ export class CreateSceneRenderer {
     this.canvas.width = this.w;
     this.canvas.height = this.h;
     this.ctx = canvas.getContext("2d")!;
-    this.ctx.imageSmoothingEnabled = false;
+    if (this.ctx) this.ctx.imageSmoothingEnabled = false;
     this.onPreviewChange = onPreviewChange;
 
     this.bgBake = document.createElement("canvas");
@@ -98,10 +109,60 @@ export class CreateSceneRenderer {
         phase: (i * 0.63) % (Math.PI * 2),
       });
     }
+    ACTIVE_CREATE_SCENES.add(this);
+  }
+
+  private ensureOffscreenCaches(): void {
+    if (this.canvas.width !== this.w || this.canvas.height !== this.h) {
+      this.canvas.width = this.w;
+      this.canvas.height = this.h;
+      if (this.ctx) this.ctx.imageSmoothingEnabled = false;
+    }
+    if (
+      !this.cachesReleased &&
+      isCanvasDrawable(this.bgBake) &&
+      isCanvasDrawable(this.fxColorCanvas) &&
+      isCanvasDrawable(this.fxLightCanvas)
+    ) {
+      return;
+    }
+    this.bgBake.width = this.w;
+    this.bgBake.height = this.h;
+    this.bakeBackdrop();
+    this.fxColorCanvas.width = 200;
+    this.fxColorCanvas.height = 120;
+    if (this.fxColorCtx) this.fxColorCtx.imageSmoothingEnabled = false;
+    this.fxLightCanvas.width = 200;
+    this.fxLightCanvas.height = 120;
+    if (this.fxLightCtx) this.fxLightCtx.imageSmoothingEnabled = false;
+    this.cachesReleased = false;
+  }
+
+  /** Releases pre-game offscreen canvases to free mobile VRAM (lazily rebuilt if render/start is called later). */
+  releaseOffscreenCaches(): void {
+    this.fxList.length = 0;
+    releaseCanvas(this.bgBake);
+    releaseCanvas(this.fxColorCanvas);
+    releaseCanvas(this.fxLightCanvas);
+    releaseCanvas(this.canvas);
+    this.cachesReleased = true;
+  }
+
+  /** Stops the animation loop and releases all offscreen VRAM canvases. */
+  dispose(): void {
+    this.stop();
+    this.releaseOffscreenCaches();
+    ACTIVE_CREATE_SCENES.delete(this);
+  }
+
+  /** Renders a frame (lazily rebuilding offscreen caches if previously released). */
+  render(): void {
+    this.renderFrame();
   }
 
   private bakeBackdrop(): void {
-    const c = this.bgBake.getContext("2d")!;
+    const c = this.bgBake.getContext("2d");
+    if (!c) return;
     c.imageSmoothingEnabled = false;
 
     // Dusk gradient sky (dithered)
@@ -187,6 +248,7 @@ export class CreateSceneRenderer {
 
   start(): void {
     if (this.running) return;
+    this.ensureOffscreenCaches();
     this.running = true;
     this.lastNow = performance.now();
     this.renderFrame();
@@ -369,6 +431,8 @@ export class CreateSceneRenderer {
 
   private drawFxLayer(layer: "back" | "front"): void {
     if (this.fxList.length === 0) return;
+    this.ensureOffscreenCaches();
+    if (!this.ctx || !this.fxColorCtx || !this.fxLightCtx) return;
     clearFrame(this.fxFrame);
     for (const fx of this.fxList) {
       fx.draw(this.fxFrame, layer);
@@ -386,7 +450,9 @@ export class CreateSceneRenderer {
   }
 
   renderFrame(): void {
+    this.ensureOffscreenCaches();
     const ctx = this.ctx;
+    if (!ctx) return;
     const cls = CLASSES.find((c) => c.id === this.classId) ?? CLASSES[0];
     ctx.drawImage(this.bgBake, 0, 0);
 

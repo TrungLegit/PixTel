@@ -19,9 +19,7 @@ import {
 } from "../data/regionalNpcs";
 import type { EquipSlot, ItemDef, ItemInstance, StatBonus } from "../data/types";
 import { drawCodixelIcon, onCodixelReady } from "../graphics/codixelAtlas";
-import { getNpcSpriteKey } from "../graphics/heroSprites";
-import { drawPa1Npc } from "../graphics/npcModels";
-import { sprites } from "../graphics/pixelSprites";
+import { drawPa1Npc, npcIdToPa1Kind } from "../graphics/npcModels";
 import { BACKPACK_UPGRADES, MAX_STASH_SLOTS } from "../systems/inventorySystem";
 import { uiRarityFx } from "../vfx/uiRarityFx";
 import type { PixTelOpenWorldGame } from "../game";
@@ -596,30 +594,6 @@ function renderProgressBar(label: string, cur: number, target: number, unit = ""
   `;
 }
 
-function drawSpecialistPortrait(
-  ctx: CanvasRenderingContext2D,
-  npc: RegionalNpcDef,
-  size: number
-): void {
-  try {
-    ctx.clearRect(0, 0, size, size);
-    sprites.init();
-    const spriteKey = getNpcSpriteKey(npc.id);
-    const compiled = sprites.npcs[spriteKey] ?? sprites.npcs[npc.kind] ?? sprites.npcs.elder;
-    const sheet = compiled?.right;
-    if (sheet) {
-      ctx.imageSmoothingEnabled = false;
-      const drawW = Math.round(size * 0.84);
-      const drawH = Math.round(size * 0.84);
-      const ox = Math.round((size - drawW) / 2);
-      const oy = Math.round((size - drawH) / 2 + 4);
-      ctx.drawImage(sheet, ox, oy, drawW, drawH);
-    }
-  } catch {
-    // Graceful no-op in mocked canvas environments
-  }
-}
-
 function paintDetailedNpcBust(
   ctx: CanvasRenderingContext2D,
   npc: RegionalNpcDef,
@@ -633,6 +607,7 @@ function paintDetailedNpcBust(
   if (npc.kind === "elder") {
     // Crisp pixel-art bust of Elder Elian scaled inside the circular golden halo
     const scale = w / 48;
+    const blink = (Math.floor(time * 2.4) & 3) === 3;
     const px = (x: number, y: number, pw: number, ph: number, col: string) => {
       ctx.fillStyle = col;
       ctx.fillRect(
@@ -674,13 +649,18 @@ function paintDetailedNpcBust(
     px(12, 18, 2, 4, "#c98b63");
     px(34, 18, 2, 4, "#c98b63");
 
-    // Bushy eyebrows + expressive eyes + nose
+    // Bushy eyebrows + expressive eyes (with gentle frame-3 blink) + nose
     px(16, 16, 5, 2, "#e8edf5");
     px(27, 16, 5, 2, "#e8edf5");
-    px(17, 18, 3, 2, "#ffffff");
-    px(18, 18, 2, 2, "#242e47");
-    px(28, 18, 3, 2, "#ffffff");
-    px(28, 18, 2, 2, "#242e47");
+    if (blink) {
+      px(17, 19, 3, 1, "#7d4b31");
+      px(28, 19, 3, 1, "#7d4b31");
+    } else {
+      px(17, 18, 3, 2, "#ffffff");
+      px(18, 18, 2, 2, "#242e47");
+      px(28, 18, 3, 2, "#ffffff");
+      px(28, 18, 2, 2, "#242e47");
+    }
     px(22, 18, 4, 5, "#c98860");
     px(23, 19, 2, 3, "#edb38c");
 
@@ -694,22 +674,19 @@ function paintDetailedNpcBust(
     return;
   }
 
-  // Transparent pixel portrait for Mira / Kael / 10 Specialists so circular golden halo shines behind them
+  // Live crisp high-scale animated 2.5D PA1 portrait for Blacksmith, Merchant & ALL 10 Specialists!
   try {
-    if (npc.kind === "blacksmith" || npc.kind === "merchant") {
-      const drawScale = w >= 88 ? 2.4 : 2;
-      drawPa1Npc(ctx, npc.kind, {
-        x: Math.round(w / 2),
-        y: h - 4,
-        facing: 1,
-        drawScale,
-        rigScale: 0.72,
-        time,
-        accentHex: npc.accent,
-      });
-    } else {
-      drawSpecialistPortrait(ctx, npc, w);
-    }
+    const pa1Kind = npcIdToPa1Kind(npc.id) ?? npc.kind;
+    const drawScale = w >= 88 ? 1.25 : 1;
+    drawPa1Npc(ctx, pa1Kind, {
+      x: Math.round(w / 2),
+      y: h - 6,
+      facing: 1,
+      drawScale,
+      rigScale: 1.15,
+      time,
+      accentHex: npc.accent,
+    });
   } catch {
     ctx.clearRect(0, 0, w, h);
   }
@@ -728,6 +705,7 @@ export class DialogueModalUI {
   private currentNpcId = "npc_elder";
   private typeTimer = 0;
   private typeRafId = 0;
+  private portraitRafId = 0;
   private animateGreetingOnce = false;
   private animateScrollOnce = false;
   private customSpeechLine: string | null = null;
@@ -762,7 +740,39 @@ export class DialogueModalUI {
     return this.game as unknown as DialogueGameBridge;
   }
 
+  private _stopPortraitAnim() {
+    if (this.portraitRafId && typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+      window.cancelAnimationFrame(this.portraitRafId);
+      this.portraitRafId = 0;
+    }
+  }
+
+  private _startPortraitAnim(
+    portraitCv: HTMLCanvasElement,
+    portraitCtx: CanvasRenderingContext2D,
+    npc: RegionalNpcDef
+  ) {
+    this._stopPortraitAnim();
+    if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") return;
+    let lastBucket = Math.floor((typeof performance !== "undefined" ? performance.now() * 0.001 : this.game.time) * 2.4) & 3;
+    const tick = (nowMs: number) => {
+      if (this.root.classList.contains("hidden") || !portraitCv.isConnected) {
+        this.portraitRafId = 0;
+        return;
+      }
+      const t = Number.isFinite(nowMs) ? nowMs * 0.001 : this.game.time;
+      const bucket = Math.floor(t * 2.4) & 3;
+      if (bucket !== lastBucket) {
+        lastBucket = bucket;
+        paintDetailedNpcBust(portraitCtx, npc, portraitCv.width, portraitCv.height, t);
+      }
+      this.portraitRafId = window.requestAnimationFrame(tick);
+    };
+    this.portraitRafId = window.requestAnimationFrame(tick);
+  }
+
   private _stopTypewriter() {
+    this._stopPortraitAnim();
     if (this.typeTimer) {
       window.clearInterval(this.typeTimer);
       this.typeTimer = 0;
@@ -1820,6 +1830,9 @@ export class DialogueModalUI {
     const portraitCtx = portraitCv?.getContext("2d");
     if (portraitCv && portraitCtx) {
       paintDetailedNpcBust(portraitCtx, npc, portraitCv.width, portraitCv.height, this.game.time);
+      this._startPortraitAnim(portraitCv, portraitCtx, npc);
+    } else {
+      this._stopPortraitAnim();
     }
 
     this.bodyEl.querySelectorAll<HTMLElement>("[data-dlg-tab]").forEach((btn) => {

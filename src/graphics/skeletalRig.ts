@@ -181,11 +181,11 @@ export class PartBuf {
         const r = Math.max(0.4, lerp(ra, rb, h));
         const dx = px - abx * h;
         const dy = py - aby * h;
-        const d = Math.hypot(dx, dy);
-        if (d > r) continue;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > r * r) continue;
         const nx = dx / r;
         const ny = dy / r;
-        const nz = Math.sqrt(Math.max(0, 1 - Math.min(1, (d / r) * (d / r))));
+        const nz = Math.sqrt(Math.max(0, 1 - Math.min(1, d2 / (r * r))));
         const ndl = clamp(0.46 + (-0.6 * nx - 0.65 * ny + 0.45 * nz) * 0.54);
         this.pset(x, y, ramp[band(ndl, ramp.length, x, y, strip)], emissive);
       }
@@ -253,6 +253,81 @@ export class PartBuf {
         const n2 = hash2i(x, y, seed + 77);
         if (n > threshold && n2 > 0.52) {
           this.pset(x, y, veinCol, emissive);
+        }
+      }
+    }
+  }
+
+  /**
+   * Applies crisp 16-bit material micro-texture dithering strictly inside existing solid
+   * non-emissive pixels (zero silhouette or alpha alteration).
+   */
+  materialGrain(
+    kind: "stone" | "bark" | "chitin" | "metal" | "crystal" | "cloth",
+    ramp: Uint32Array,
+    seed: number,
+    strength = 0.24
+  ): void {
+    if (ramp.length < 2) return;
+    const darkCol = ramp[0];
+    const brightCol = ramp[ramp.length - 1];
+    const midHiCol = ramp[Math.min(ramp.length - 1, Math.max(1, ramp.length - 2))];
+    const amt = clamp(strength, 0.05, 0.45);
+
+    for (let y = 0; y < this.h; y++) {
+      for (let x = 0; x < this.w; x++) {
+        const idx = y * this.w + x;
+        const cur = this.px[idx];
+        if ((cur >>> 24) < 180 || this.emit[idx]) continue;
+
+        if (kind === "stone") {
+          const cell = hash2i(x >> 1, y >> 1, seed);
+          const fine = hash2i(x, y, seed + 41);
+          if (cell < 0.22 && fine > 0.42) {
+            this.px[idx] = mixU32(cur, darkCol, amt * 1.15);
+          } else if (cell > 0.8 && fine > 0.55) {
+            this.px[idx] = mixU32(cur, midHiCol, amt * 0.9);
+          }
+        } else if (kind === "bark") {
+          const furrow = hash2i(x, y >> 2, seed);
+          const knot = hash2i(x >> 1, y >> 1, seed + 29);
+          if (furrow < 0.26 || (knot < 0.14 && ((x + y) & 1) === 0)) {
+            this.px[idx] = mixU32(cur, darkCol, amt * 1.2);
+          } else if (furrow > 0.82 && (y & 1) === 0) {
+            this.px[idx] = mixU32(cur, midHiCol, amt * 0.85);
+          }
+        } else if (kind === "chitin") {
+          const ridge = (y + ((x >> 1) & 1)) % 3 === 0;
+          const sheen = ((x + y) % 5 === 0) && hash2i(x, y, seed) > 0.52;
+          if (ridge && hash2i(x >> 1, y, seed + 13) > 0.45) {
+            this.px[idx] = mixU32(cur, darkCol, amt * 0.95);
+          } else if (sheen) {
+            this.px[idx] = mixU32(cur, brightCol, amt * 1.05);
+          }
+        } else if (kind === "metal") {
+          const diag = (x + y) & 3;
+          const plate = hash2i(x >> 1, y >> 1, seed);
+          if (diag === 0 && plate > 0.45) {
+            this.px[idx] = mixU32(cur, brightCol, amt * 1.05);
+          } else if (diag === 2 && plate < 0.28) {
+            this.px[idx] = mixU32(cur, darkCol, amt * 0.95);
+          }
+        } else if (kind === "crystal") {
+          const facet = ((x * 2 - y) & 7);
+          if (facet === 0 || facet === 1) {
+            this.px[idx] = mixU32(cur, brightCol, amt * 1.15);
+          } else if (facet === 4 && hash2i(x, y, seed) > 0.4) {
+            this.px[idx] = mixU32(cur, darkCol, amt * 0.95);
+          }
+        } else {
+          // cloth weave & drape fold stippling
+          const weave = ((x ^ y) & 1) === 0;
+          const fold = hash2i(x >> 1, y >> 2, seed);
+          if (weave && fold < 0.34) {
+            this.px[idx] = mixU32(cur, darkCol, amt * 0.85);
+          } else if (!weave && fold > 0.76) {
+            this.px[idx] = mixU32(cur, midHiCol, amt * 0.72);
+          }
         }
       }
     }
@@ -387,8 +462,12 @@ export class SkeletonRig {
     const zList = [...this.bones.values()].sort((a, b) => a.z - b.z);
     const out = new PixelBuf(w, h);
     const emitLayer = new Uint32Array(w * h);
+    const ownerBone = new Int16Array(w * h);
+    const ownerZ = new Int16Array(w * h);
+    ownerBone.fill(-1);
 
-    for (const bone of zList) {
+    for (let bi = 0; bi < zList.length; bi++) {
+      const bone = zList[bi];
       const world = solved.get(bone.id);
       if (!world) continue;
       const buf = bone.buf;
@@ -436,10 +515,18 @@ export class SkeletonRig {
           if (sx < 0 || sy < 0 || sx >= buf.w || sy >= buf.h) continue;
           const sIdx = sy * buf.w + sx;
           const col = buf.px[sIdx];
-          if ((col >>> 24) === 0) continue;
+          const alpha = (col >>> 24) & 255;
+          if (alpha === 0) continue;
           out.pset(px, py, col);
+          const dIdx = py * w + px;
+          if (alpha > 128) {
+            ownerBone[dIdx] = bi;
+            ownerZ[dIdx] = bone.z;
+          }
           if (buf.emit[sIdx]) {
-            emitLayer[py * w + px] = buf.emit[sIdx];
+            emitLayer[dIdx] = buf.emit[sIdx];
+          } else if (alpha > 180) {
+            emitLayer[dIdx] = 0;
           }
         }
       }
@@ -458,19 +545,94 @@ export class SkeletonRig {
             (solid(x + 1, y) ? 1 : 0) +
             (solid(x, y - 1) ? 1 : 0) +
             (solid(x, y + 1) ? 1 : 0);
-          if (nb === 0) out.px[i] = 0;
+          if (nb === 0) {
+            out.px[i] = 0;
+            ownerBone[i] = -1;
+          }
         }
       }
     }
 
+    // 1. Joint-socket ambient occlusion: 1px directional depth shade where higher-z child meets lower-z parent
+    {
+      const aoSnap = out.px.slice();
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          if (ownerBone[i] < 0 || emitLayer[i] || (aoSnap[i] >>> 24) <= 128) continue;
+          const myZ = ownerZ[i];
+          const upIdx = (y - 1) * w + x;
+          const leftIdx = y * w + (x - 1);
+          const downIdx = (y + 1) * w + x;
+          const rightIdx = y * w + (x + 1);
+          const castFromTopLeft =
+            (ownerBone[upIdx] >= 0 && ownerZ[upIdx] > myZ && !emitLayer[upIdx]) ||
+            (ownerBone[leftIdx] >= 0 && ownerZ[leftIdx] > myZ && !emitLayer[leftIdx]);
+          const touchFromBotRight =
+            (ownerBone[downIdx] >= 0 && ownerZ[downIdx] > myZ && !emitLayer[downIdx]) ||
+            (ownerBone[rightIdx] >= 0 && ownerZ[rightIdx] > myZ && !emitLayer[rightIdx]);
+          if (castFromTopLeft) {
+            out.px[i] = mixU32(aoSnap[i], opts.shadeOutline, 0.34);
+          } else if (touchFromBotRight) {
+            out.px[i] = mixU32(aoSnap[i], opts.shadeOutline, 0.2);
+          }
+        }
+      }
+    }
+
+    // 2. Consistent top-left directional rim light
     if (opts.rimHighlight) {
       out.applyRimLight(opts.rimHighlight, opts.rimStrength ?? 0.3, 0.16);
     }
 
-    // Re-apply emissive pixels crisply so eyes/cores stay radiant above rim tinting
+    // 3. Top-left specular highlight glint on curved lit armor/carapace/crystal peaks
+    {
+      const specSnap = out.px.slice();
+      const specWhite = rgba(255, 255, 248, 255);
+      const isSolid = (x: number, y: number) =>
+        x >= 0 && y >= 0 && x < w && y < h && (specSnap[y * w + x] >>> 24) > 180;
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          if (emitLayer[i] || !isSolid(x, y)) continue;
+          const exposedTL = !isSolid(x - 1, y) && !isSolid(x, y - 1);
+          const crestInset =
+            isSolid(x - 1, y) &&
+            isSolid(x, y - 1) &&
+            isSolid(x + 1, y) &&
+            isSolid(x, y + 1) &&
+            (!isSolid(x - 1, y - 1) || !isSolid(x - 2, y) || !isSolid(x, y - 2));
+          if (!exposedTL && !crestInset) continue;
+          const col = specSnap[i];
+          const [, , l] = u32ToHsl(col);
+          if (l >= 0.56 && l <= 0.88 && ((x * 3 + y * 5) & 3) === 0) {
+            out.px[i] = mixU32(col, specWhite, exposedTL ? 0.44 : 0.32);
+          }
+        }
+      }
+    }
+
+    // 4. Re-apply emissive pixels crisply + 1px soft emissive bleed halo onto surrounding solid armor/sockets BEFORE selout!
     for (let i = 0; i < emitLayer.length; i++) {
       if (emitLayer[i] && (out.px[i] >>> 24) > 0) {
         out.px[i] = emitLayer[i];
+      }
+    }
+    {
+      const bleedSnap = out.px.slice();
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          if (emitLayer[i] || (bleedSnap[i] >>> 24) <= 128) continue;
+          const ec =
+            emitLayer[(y - 1) * w + x] ||
+            emitLayer[(y + 1) * w + x] ||
+            emitLayer[y * w + (x - 1)] ||
+            emitLayer[y * w + (x + 1)];
+          if (ec) {
+            out.px[i] = mixU32(bleedSnap[i], ec, 0.26);
+          }
+        }
       }
     }
 

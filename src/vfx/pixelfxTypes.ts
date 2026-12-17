@@ -92,13 +92,17 @@ export interface PixelfxPosedTheme {
     | "warden_roots"
     | "amber_thrusters"
     | "b1_crimson_ward";
-  armorShape?: "tunic" | "mail" | "plate" | "aegis" | "mantle" | "leather";
+  armorShape?: "tunic" | "mail" | "plate" | "aegis" | "mantle" | "leather" | "robe";
   bootsShape?: "greaves" | "treads" | "void_step" | "strider";
   shielded?: boolean;
   asymmetricPauldron?: boolean;
   haloPhase?: number;
   featherEmpowered?: boolean;
   mageOrbElementColor?: number;
+  weaponTier?: number;
+  weaponCursed?: boolean;
+  eyeBlink?: boolean;
+  sprintBoost?: boolean;
   shell?: number[];
   core?: number[];
   head?: number[];

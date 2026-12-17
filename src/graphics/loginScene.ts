@@ -1,4 +1,5 @@
 import type { ClassId } from "../data/types";
+import { isCanvasDrawable, releaseCanvas } from "../vfx/graphicsSafety";
 import { rasterText, textWidth } from "../vfx/pixelfx/core/font.js";
 import { drawPixelfxHero, getOrBakePixelfxHero } from "./pixelfxHeroModels";
 import {
@@ -7,6 +8,15 @@ import {
   ONBOARDING_PALETTE,
   drawBayerDitherBand,
 } from "../ui/theme/palette";
+
+const ACTIVE_LOGIN_SCENES = new Set<LoginSceneRenderer>();
+
+/** Releases large 960x540 & offscreen pre-game baked canvases across all active LoginSceneRenderer instances. */
+export function releaseLoginSceneOffscreenCaches(): void {
+  for (const scene of ACTIVE_LOGIN_SCENES) {
+    scene.releaseOffscreenCaches();
+  }
+}
 
 export interface SceneParticle {
   x: number;
@@ -132,6 +142,7 @@ export class LoginSceneRenderer {
   private rafId = 0;
   private lastNow = 0;
   private running = false;
+  private cachesReleased = false;
 
   onIntroBeatChange?: (beat: LoginIntroBeat) => void;
 
@@ -144,7 +155,7 @@ export class LoginSceneRenderer {
     this.canvas.width = this.w * this.renderScale;
     this.canvas.height = this.h * this.renderScale;
     this.ctx = canvas.getContext("2d")!;
-    this.ctx.imageSmoothingEnabled = false;
+    if (this.ctx) this.ctx.imageSmoothingEnabled = false;
 
     const initialCap = isMobileClient() ? 56 : 128;
     this.fpsState = { lowFpsSeconds: 0, maxCap: initialCap, activeCap: initialCap };
@@ -163,6 +174,75 @@ export class LoginSceneRenderer {
     this.bakeMidgroundTown();
     this.bakeIntroLayers();
     this.prewarmIntroHeroes();
+    ACTIVE_LOGIN_SCENES.add(this);
+  }
+
+  private ensureOffscreenCaches(): void {
+    const targetW = this.w * this.renderScale;
+    const targetH = this.h * this.renderScale;
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+      if (this.ctx) this.ctx.imageSmoothingEnabled = false;
+    }
+    if (
+      !this.cachesReleased &&
+      isCanvasDrawable(this.skyBake) &&
+      isCanvasDrawable(this.horizonBake) &&
+      isCanvasDrawable(this.townBake) &&
+      isCanvasDrawable(this.introBeat1SkyBake) &&
+      isCanvasDrawable(this.introBeat2SkyBake) &&
+      isCanvasDrawable(this.introBeat2GroundBake) &&
+      isCanvasDrawable(this.introBeat3SkyBake)
+    ) {
+      return;
+    }
+    this.skyBake.width = this.w;
+    this.skyBake.height = this.h;
+    this.horizonBake.width = this.w + 24;
+    this.horizonBake.height = this.h;
+    this.townBake.width = this.w + 36;
+    this.townBake.height = this.h;
+    this.introBeat1SkyBake.width = this.w;
+    this.introBeat1SkyBake.height = this.h;
+    this.introBeat2SkyBake.width = this.w;
+    this.introBeat2SkyBake.height = this.h;
+    this.introBeat2GroundBake.width = this.w;
+    this.introBeat2GroundBake.height = 86;
+    this.introBeat3SkyBake.width = this.w;
+    this.introBeat3SkyBake.height = this.h;
+
+    this.bakeStaticSky();
+    this.bakeHorizonRuinsAndPillars();
+    this.bakeMidgroundTown();
+    this.bakeIntroLayers();
+    this.cachesReleased = false;
+  }
+
+  /** Releases all pre-game 960x540 & baked offscreen canvases to reclaim mobile VRAM (rebuilt lazily on render). */
+  releaseOffscreenCaches(): void {
+    releaseCanvas(this.skyBake);
+    releaseCanvas(this.horizonBake);
+    releaseCanvas(this.townBake);
+    releaseCanvas(this.introBeat1SkyBake);
+    releaseCanvas(this.introBeat2SkyBake);
+    releaseCanvas(this.introBeat2GroundBake);
+    releaseCanvas(this.introBeat3SkyBake);
+    releaseCanvas(this.canvas);
+    this.bayerPatternCache.clear();
+    this.cachesReleased = true;
+  }
+
+  /** Stops the scene loop, unbinds inputs, and releases all offscreen VRAM caches. */
+  dispose(): void {
+    this.stop();
+    this.releaseOffscreenCaches();
+    ACTIVE_LOGIN_SCENES.delete(this);
+  }
+
+  /** Renders a single frame (lazily rebuilding offscreen caches if previously released). */
+  render(dt = 0): void {
+    this.renderFrame(dt);
   }
 
   private bakeIntroLayers(): void {
@@ -301,7 +381,8 @@ export class LoginSceneRenderer {
   }
 
   private bakeStaticSky(): void {
-    const ctx = this.skyBake.getContext("2d")!;
+    const ctx = this.skyBake.getContext("2d");
+    if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     // Dusk ordered Bayer 4x4 gradient bands across upper sky (y: 0 -> 168)
     drawBayerDitherBand(ctx, 0, 0, this.w, 44, ONBOARDING_PALETTE.skyDusk1, ONBOARDING_PALETTE.skyDusk2, 1);
@@ -320,7 +401,8 @@ export class LoginSceneRenderer {
   }
 
   private bakeHorizonRuinsAndPillars(): void {
-    const ctx = this.horizonBake.getContext("2d")!;
+    const ctx = this.horizonBake.getContext("2d");
+    if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     const hw = this.horizonBake.width;
 
@@ -365,7 +447,8 @@ export class LoginSceneRenderer {
   }
 
   private bakeMidgroundTown(): void {
-    const ctx = this.townBake.getContext("2d")!;
+    const ctx = this.townBake.getContext("2d");
+    if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     const tw = this.townBake.width;
 
@@ -442,6 +525,7 @@ export class LoginSceneRenderer {
 
   start(): void {
     if (this.running) return;
+    this.ensureOffscreenCaches();
     this.running = true;
     this.bindInputs();
     this.lastNow = performance.now();
@@ -527,6 +611,10 @@ export class LoginSceneRenderer {
   }
 
   private renderFrame(dt: number): void {
+    this.ensureOffscreenCaches();
+    const ctx = this.ctx;
+    if (!ctx) return;
+
     const reduced = prefersReducedMotion();
     if (!reduced) {
       this.animT += dt;
@@ -546,7 +634,6 @@ export class LoginSceneRenderer {
       }
     }
 
-    const ctx = this.ctx;
     ctx.setTransform(this.renderScale, 0, 0, this.renderScale, 0, 0);
     ctx.imageSmoothingEnabled = false;
 

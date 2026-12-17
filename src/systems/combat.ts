@@ -47,7 +47,7 @@ import { WorldSpawner, nextEntityUid } from "../world/spawner";
 import type { ColorRestorationSystem } from "../graphics/colorRestoration";
 import type { HeroAttackKind } from "../graphics/paperDoll";
 import { sprites } from "../graphics/pixelSprites";
-import type { LiveFxEntry, VfxManager } from "../vfx/vfxManager";
+import type { GroundDecalKind, LiveFxEntry, VfxManager } from "../vfx/vfxManager";
 import { PAL } from "../vfx/pixelfx/core/index.js";
 import { sfx } from "../audio/chiptuneSynth";
 import type { InventorySystem } from "./inventorySystem";
@@ -206,6 +206,34 @@ const ELEMENT_HIT_PRESET: Record<ElementType, string> = {
   wind: "hit-cyan",
   quake: "ground-slam",
 };
+
+function elementToGroundDecal(el?: ElementType | null): GroundDecalKind {
+  if (!el) return "quake";
+  const norm = normalizeElement(el);
+  if (norm === "fire") return "scorch";
+  if (norm === "ice") return "frost";
+  if (norm === "volt" || norm === "prism") return "volt";
+  if (norm === "void" || norm === "chroma") return "void";
+  return "quake";
+}
+
+function presetToGroundDecal(preset?: string | null, el?: ElementType | null): GroundDecalKind {
+  if (preset) {
+    if (preset.includes("fire") || preset.includes("amber")) return "scorch";
+    if (preset.includes("ice") || preset.includes("frost")) return "frost";
+    if (preset.includes("volt") || preset.includes("zap") || preset.includes("emp")) return "volt";
+    if (preset.includes("void") || preset.includes("plasma")) return "void";
+    if (preset.includes("slam") || preset.includes("thorns")) return "quake";
+  }
+  return elementToGroundDecal(el);
+}
+
+function sparkColorForHit(crit: boolean, el?: CanonicalElement | null, hitStyle?: PlayerHitStyle): string {
+  if (el) return ELEMENT_META[el]?.color ?? "#ffe066";
+  if (crit) return "#ffe25a";
+  if (hitStyle === "skill") return "#5ef2ff";
+  return "#ffffff";
+}
 
 /**
  * PIXTEL v2.6 Real-Time 60FPS 9-Element Action Combat Engine:
@@ -648,6 +676,7 @@ export class CombatSystem {
   private _triggerFlameRing(ctx: CombatContext, mult = 0.65) {
     const { player, vfx, spawner } = ctx;
     vfx.spawnPooled("explode-fire", { x: player.x, y: player.y - 6, scale: 1.0 });
+    vfx.spawnGroundDecal?.(player.x, player.y, "scorch", 1.15);
     const snap = this._acquireEnemySnap(spawner.enemies);
     try {
       for (let i = 0; i < snap.length; i++) {
@@ -840,6 +869,14 @@ export class CombatSystem {
     const maxDmg = Math.max(minDmg, Math.round(player.atk * 1.45 * stacks));
     const rawExec = Math.max(minDmg, Math.min(maxDmg, Math.round(missingHp * pctMissing + player.atk * 0.35 * stacks)));
     vfx.spawnPooled("explode-void", { x: e.x, y: e.y - 6, scale: 0.96 });
+    vfx.spawnGroundDecal?.(e.x, e.y, "void", stacks >= 3 ? 1.25 : 0.95);
+    vfx.spawnImpactSparks?.(
+      e.x,
+      e.y - 6,
+      Math.atan2(e.y - player.y, e.x - player.x),
+      "#d56bff",
+      stacks >= 3 ? 10 : 7
+    );
     vfx.spawnDamageText(
       e.x,
       e.y - 22,
@@ -1282,11 +1319,19 @@ export class CombatSystem {
       });
       if (isFinisher || animKind === "overhead_slam") {
         // N3 Shield-Slam [Quake] shockwave cone!
+        const slamX = player.x + Math.cos(ang) * 28;
+        const slamY = player.y + Math.sin(ang) * 28;
         vfx.spawnPooled("ground-slam", {
-          x: player.x + Math.cos(ang) * 28,
-          y: player.y + Math.sin(ang) * 28,
+          x: slamX,
+          y: slamY,
           scale: isFinisher ? 0.85 : 0.78,
         });
+        vfx.spawnGroundDecal?.(
+          slamX,
+          slamY,
+          knightElem ? elementToGroundDecal(knightElem) : "quake",
+          isFinisher ? 1.05 : 0.9
+        );
       }
       sfx.playClassAttack(player.classId, step, isFinisher);
       const hadFiveStacks = (player.knightPrismStacks ?? 0) >= 5;
@@ -1954,6 +1999,7 @@ export class CombatSystem {
         y: sy,
         scale: justCharge ? 1.25 : 1.0,
       });
+      vfx.spawnGroundDecal?.(sx, sy, elementToGroundDecal(slamElem), justCharge ? 1.3 : 1.05);
       vfx.spawnLive("holy/smite", {
         x: sx,
         y: sy,
@@ -2588,6 +2634,12 @@ export class CombatSystem {
           priority: 5,
           maxLife: 0.58,
         });
+        vfx.spawnGroundDecal?.(
+          player.x + Math.cos(ang) * 32,
+          player.y + Math.sin(ang) * 32,
+          elem ? elementToGroundDecal(elem) : "quake",
+          1.15
+        );
         // Impact along lunge corridor: stun the FIRST enemy hit for 1.0s & deal DEF-boosted Prism bash
         const dirX = Math.cos(ang);
         const dirY = Math.sin(ang);
@@ -2709,6 +2761,12 @@ export class CombatSystem {
           x: isQuake ? player.x : player.x + Math.cos(ang) * 22,
           y: isQuake ? player.y : player.y + Math.sin(ang) * 22,
         });
+        vfx.spawnGroundDecal?.(
+          isQuake ? player.x : player.x + Math.cos(ang) * 22,
+          isQuake ? player.y : player.y + Math.sin(ang) * 22,
+          isQuake ? "scorch" : "quake",
+          isQuake ? 1.3 : 1.1
+        );
         const cx = isQuake ? player.x : player.x + Math.cos(ang) * 20;
         const cy = isQuake ? player.y : player.y + Math.sin(ang) * 20;
         const rad = isQuake ? 70 : 58;
@@ -2996,6 +3054,7 @@ export class CombatSystem {
           priority: 5,
           maxLife: 0.74,
         });
+        vfx.spawnGroundDecal?.(cx, cy, isIce ? "frost" : elementToGroundDecal(elem), 1.2);
         if (isIce) {
           vfx.spawnPooled("ice-shatter", { x: cx, y: cy - 4, scale: 0.95 });
           const snap = this._acquireEnemySnap(ctx.spawner.enemies);
@@ -3513,6 +3572,7 @@ export class CombatSystem {
           maxLife: 0.85,
         });
         vfx.spawnPooled("emp-blast", { x: tx, y: ty, scale: 0.98 });
+        vfx.spawnGroundDecal?.(tx, ty, "volt", 1.25);
         vfx.spawnPooled("crit-gold", { x: tx, y: ty - 6, scale: 0.95 });
         this._knockbackEnemiesAround(ctx, tx, ty, 54, 22);
         const snap = this._acquireEnemySnap(ctx.spawner.enemies);
@@ -4297,6 +4357,7 @@ export class CombatSystem {
         maxLife: 1.15,
       });
       vfx.spawnPooled("ground-slam", { x: fx, y: fy, scale: 1.25 });
+      vfx.spawnGroundDecal?.(fx, fy, "quake", 1.45);
       const snap = this._acquireEnemySnap(ctx.spawner.enemies);
       try {
         for (let ei = 0; ei < snap.length; ei++) {
@@ -4666,6 +4727,7 @@ export class CombatSystem {
     }
     if (this._consumeExoticMod(player, "mod_dash_quake_stomp", 2.4)) {
       vfx.spawnPooled("ground-slam-fire", { x: player.x, y: player.y, scale: 0.85 });
+      vfx.spawnGroundDecal?.(player.x, player.y, "scorch", 1.0);
       const stompDmg = Math.max(6, Math.round(player.atk * 1.2));
       const snap = this._acquireEnemySnap(ctx.spawner.enemies);
       try {
@@ -5470,6 +5532,13 @@ export class CombatSystem {
       } else {
         e.guardTime = 0;
         ctx.vfx.spawnPooled("crit-gold", { x: e.x, y: e.y - 8, scale: 0.78 });
+        ctx.vfx.spawnImpactSparks?.(
+          e.x,
+          e.y - 8,
+          Math.atan2(e.y - attackerPos.y, e.x - attackerPos.x),
+          "#ffe066",
+          7
+        );
         ctx.vfx.spawnDamageText(e.x, e.y - 18, "GUARD CRACK!", { crit: true, color: "#ffe066" });
       }
     }
@@ -5535,6 +5604,21 @@ export class CombatSystem {
 
     sfx.playHit(crit);
     ctx.vfx.spawnPooled(crit ? "crit-gold" : hitPreset, { x: e.x, y: e.y - 6 });
+    if (!fromPassive && (crit || hitStyle === "heavy" || hitStyle === "skill" || poiseMult >= 1.3)) {
+      const sparkAngle =
+        kbX !== 0 || kbY !== 0
+          ? Math.atan2(kbY, kbX)
+          : Math.atan2(e.y - attackerPos.y, e.x - attackerPos.x);
+      const isHeavyOrSkill = hitStyle === "heavy" || hitStyle === "skill" || poiseMult >= 1.3;
+      const sparkCount = crit && isHeavyOrSkill ? 10 : crit ? 8 : hitStyle === "heavy" ? 7 : 5;
+      ctx.vfx.spawnImpactSparks?.(
+        e.x,
+        e.y - 6,
+        sparkAngle,
+        sparkColorForHit(crit, normEl, hitStyle),
+        sparkCount
+      );
+    }
     ctx.vfx.spawnDamageText(e.x, e.y - 10, crit ? `CRIT ${mitigated}!` : `${mitigated}`, {
       crit,
       color: e.vulnTime > 0 ? "#ff9944" : crit ? "#ffe25a" : "#ffffff",
@@ -5681,6 +5765,14 @@ export class CombatSystem {
     ctx.addHitstop(brokeStaggerCheck ? 0.075 : 0.068);
     sfx.playExplosion();
     ctx.vfx.spawnPooled("crit-gold", { x: e.x, y: e.y - 8, scale: brokeStaggerCheck ? 1.25 : 1.0 });
+    ctx.vfx.spawnImpactSparks?.(
+      e.x,
+      e.y - 8,
+      Math.atan2(e.y - ctx.player.y, e.x - ctx.player.x),
+      brokeStaggerCheck ? "#ffe066" : "#5ef2ff",
+      brokeStaggerCheck ? 14 : 10
+    );
+    ctx.vfx.spawnGroundDecal?.(e.x, e.y, "quake", brokeStaggerCheck ? 1.35 : 1.05);
     ctx.vfx.spawnDamageText(e.x, e.y - 22, brokeStaggerCheck ? "STAGGER BREAK!" : "GUARD BREAK!", {
       crit: true,
       color: brokeStaggerCheck ? "#ffe066" : "#5ef2ff",
@@ -5821,6 +5913,7 @@ export class CombatSystem {
       }
       ctx.colorSys.triggerWave(e.x, e.y, 44, 150);
       ctx.vfx.spawnPooled("explode-plasma", { x: e.x, y: e.y - 6, scale: 0.78 });
+      ctx.vfx.spawnGroundDecal?.(e.x, e.y, "void", 1.15);
       ctx.vfx.spawnDamageText(e.x, e.y - 26, `✦ CỘNG HƯỞNG TỔ ĐỘI! +${bonusDmg}`, {
         crit: true,
         color: "#ff88f2",
@@ -6039,6 +6132,26 @@ export class CombatSystem {
     e.hp = Number.isFinite(e.hp) ? e.hp - appliedDmg : 0;
     sfx.playReaction(a, b, fromPrism);
     ctx.onCoopReactionVfx?.({ x: e.x, y: e.y, tag: `${label}!`, color });
+    const reactionDecal: GroundDecalKind =
+      a === "void" || b === "void"
+        ? "void"
+        : a === "quake" || b === "quake"
+          ? "quake"
+          : a === "fire" || b === "fire"
+            ? "scorch"
+            : a === "ice" || b === "ice"
+              ? "frost"
+              : a === "volt" || b === "volt"
+                ? "volt"
+                : "quake";
+    ctx.vfx.spawnGroundDecal?.(e.x, e.y, reactionDecal, fromPrism ? 1.25 : 1.0);
+    ctx.vfx.spawnImpactSparks?.(
+      e.x,
+      e.y - 6,
+      Math.atan2(e.y - attackerPos.y, e.x - attackerPos.x),
+      color,
+      fromPrism ? 9 : 6
+    );
 
     if (pair === "fire+ice") {
       // Sốc Nhiệt (Thermal Shatter): 1.85x ATK, -25% DEF 4s, 36px ice shard splash
@@ -6494,6 +6607,17 @@ export class CombatSystem {
         priority: 3,
         maxLife: 0.65,
       });
+    }
+    if (e.isBoss) {
+      const bossDecal: GroundDecalKind =
+        e.defId === "boss_the_eraser" || e.biome === "ruins"
+          ? "void"
+          : e.biome === "quartz"
+            ? "frost"
+            : e.biome === "amber"
+              ? "scorch"
+              : "quake";
+      ctx.vfx.spawnGroundDecal?.(e.x, e.y, bossDecal, 1.5);
     }
     const waveR = e.isWorldBoss ? 480 : e.isBoss ? 260 : 62;
     ctx.colorSys.triggerWave(e.x, e.y, waveR, e.isBoss ? 280 : 180);
@@ -8149,6 +8273,7 @@ export class CombatSystem {
             sfx.playExplosion();
             ctx.addShake(2.6);
             vfx.spawnPooled(mineEl === "ice" ? "ice-shatter" : "ground-slam", { x: h.x, y: h.y, scale: 0.9 });
+            vfx.spawnGroundDecal?.(h.x, h.y, mineEl === "ice" ? "frost" : "quake", 1.05);
             const snap = this._acquireEnemySnap(spawner.enemies);
             try {
               for (let ei = 0; ei < snap.length; ei++) {
@@ -8171,6 +8296,7 @@ export class CombatSystem {
           sfx.playExplosion();
           ctx.addShake(3.4);
           vfx.spawnPooled("zap-hit", { x: h.x, y: h.y - 4, scale: 1.1 });
+          vfx.spawnGroundDecal?.(h.x, h.y, "volt", 1.25);
           const snap = this._acquireEnemySnap(spawner.enemies);
           try {
             for (let ei = 0; ei < snap.length; ei++) {
@@ -8192,6 +8318,7 @@ export class CombatSystem {
           vfx.spawnPooled("boss-starfall", { x: h.x, y: h.y });
           vfx.spawnPooled("explode-fire", { x: h.x, y: h.y });
           const mEl: ElementType = h.element ?? METEOR_ELEMS[h.uid % METEOR_ELEMS.length];
+          vfx.spawnGroundDecal?.(h.x, h.y, elementToGroundDecal(mEl), 1.25);
           const hitPreset = ELEMENT_HIT_PRESET[mEl] ?? "hit-fire";
           const snap = this._acquireEnemySnap(spawner.enemies);
           try {
@@ -8223,6 +8350,7 @@ export class CombatSystem {
           ctx.addShake(3.2);
           vfx.spawnPooled("eclipse-reap", { x: h.x, y: h.y - 4, scale: 1.05 });
           vfx.spawnPooled("bleed-slash", { x: h.x, y: h.y - 6, scale: 1.0 });
+          vfx.spawnGroundDecal?.(h.x, h.y, "void", 1.15);
           this._pullEnemiesAround(ctx, h.x, h.y, h.radius + 10, 14);
           const snap = this._acquireEnemySnap(spawner.enemies);
           try {
@@ -8249,9 +8377,13 @@ export class CombatSystem {
           );
           sfx.playExplosion();
           ctx.addShake(3.2);
-          if (h.kind === "boss_thorns") vfx.spawnPooled("boss-thorns", { x: h.x, y: h.y });
-          else if (h.kind === "skyfall_crystal") vfx.spawnPooled("ice-shatter", { x: h.x, y: h.y });
-          else if (h.kind === "pollen_vortex") {
+          if (h.kind === "boss_thorns") {
+            vfx.spawnPooled("boss-thorns", { x: h.x, y: h.y });
+            vfx.spawnGroundDecal?.(h.x, h.y, "quake", 1.1);
+          } else if (h.kind === "skyfall_crystal") {
+            vfx.spawnPooled("ice-shatter", { x: h.x, y: h.y });
+            vfx.spawnGroundDecal?.(h.x, h.y, "frost", 1.0);
+          } else if (h.kind === "pollen_vortex") {
             vfx.spawnLive("pixtel/b1_mob_zephyr_moth", {
               x: h.x,
               y: h.y - 6,
@@ -8298,6 +8430,7 @@ export class CombatSystem {
             });
           } else if (h.kind === "stasis_implosion") {
             vfx.spawnPooled("explode-void", { x: h.x, y: h.y });
+            vfx.spawnGroundDecal?.(h.x, h.y, "void", 1.2);
             vfx.spawnLive("pixtel/b1_mob_chrono_arbiter", {
               x: h.x,
               y: h.y - 8,
@@ -8308,6 +8441,7 @@ export class CombatSystem {
             });
           } else if (h.kind === "boss_slam" || h.kind === "boss_cone") {
             vfx.spawnPooled(h.vfxPreset ?? "ground-slam", { x: h.x, y: h.y });
+            vfx.spawnGroundDecal?.(h.x, h.y, presetToGroundDecal(h.vfxPreset, null), 1.35);
             if (h.vfxPreset === "ground-slam-nature") {
               vfx.spawnPooled("dirt-puff", { x: h.x, y: h.y - 2, scale: 0.65 });
             }
@@ -8323,6 +8457,7 @@ export class CombatSystem {
             }
           } else if (h.kind === "boss_erase") {
             vfx.spawnPooled("boss-smite", { x: h.x, y: h.y });
+            vfx.spawnGroundDecal?.(h.x, h.y, "void", 1.45);
             ctx.hazards.push({
               uid: nextEntityUid(),
               owner: "enemy",

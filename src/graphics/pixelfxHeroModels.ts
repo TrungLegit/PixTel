@@ -26,6 +26,13 @@ import type {
   PixelfxPosedTheme,
 } from "../vfx/pixelfxTypes";
 import { FxAtlas, type BakedAtlas } from "../vfx/fxAtlas";
+import {
+  clampFinite,
+  createSafeCanvas,
+  isCanvasDrawable,
+  releaseCanvas,
+  safeDrawSubImage,
+} from "../vfx/graphicsSafety";
 import * as setAuraMod from "../vfx/pixelfx/fx/pixtel/set-aura.js";
 
 type SetAuraTheme = "forest" | "forge" | "eclipse";
@@ -53,10 +60,12 @@ function getSetAuraDrawSpec(
     downscale: 1,
     layer,
   });
-  const rawIdx = Math.floor(time * atlas.fps);
-  const idx = ((rawIdx % atlas.count) + atlas.count) % atlas.count;
-  const gx = (idx % atlas.cols) * atlas.fw;
-  const gy = Math.floor(idx / atlas.cols) * atlas.fh;
+  const count = Math.max(1, atlas.count);
+  const safeTime = Number.isFinite(time) ? time : 0;
+  const rawIdx = Math.floor(safeTime * atlas.fps);
+  const idx = ((rawIdx % count) + count) % count;
+  const gx = (idx % Math.max(1, atlas.cols)) * atlas.fw;
+  const gy = Math.floor(idx / Math.max(1, atlas.cols)) * atlas.fh;
   const s = (rigScale / 0.68) * drawScale;
   const dw = Math.max(1, Math.round(atlas.fw * s));
   const dh = Math.max(1, Math.round(atlas.fh * s));
@@ -234,6 +243,8 @@ export interface BakedPixelfxHero {
   /** Cached per-color tinted canvases (eliminates 2x per-frame silCv source-in re-tinting on dash!). */
   getTintedCanvas(colorHex: string): HTMLCanvasElement;
   getTintedCount(): number;
+  /** Releases all allocated backing canvases cleanly on LRU eviction. */
+  dispose?(): void;
   actor: PixelfxActor;
 }
 
@@ -294,17 +305,22 @@ function getOrBakeAccessorySprite(
   }
   if (ACCESSORY_SPRITE_CACHE.size >= MAX_ACCESSORY_SPRITE_CACHE) {
     const oldest = ACCESSORY_SPRITE_CACHE.keys().next().value;
-    if (oldest !== undefined) ACCESSORY_SPRITE_CACHE.delete(oldest);
+    if (oldest !== undefined) {
+      releaseCanvas(ACCESSORY_SPRITE_CACHE.get(oldest));
+      ACCESSORY_SPRITE_CACHE.delete(oldest);
+    }
   }
   const [cv, cctx] = makeCanvas(7, 7);
-  const pattern = ACCESSORY_PIXELS[shape];
-  for (let py = 0; py < 7; py++) {
-    const row = pattern[py];
-    for (let px = 0; px < 7; px++) {
-      const cell = row[px];
-      if (cell === ".") continue;
-      cctx.fillStyle = cell === "x" ? "#100c18" : cell === "a" ? accentHex : primaryHex;
-      cctx.fillRect(px, py, 1, 1);
+  if (cctx) {
+    const pattern = ACCESSORY_PIXELS[shape];
+    for (let py = 0; py < 7; py++) {
+      const row = pattern[py];
+      for (let px = 0; px < 7; px++) {
+        const cell = row[px];
+        if (cell === ".") continue;
+        cctx.fillStyle = cell === "x" ? "#100c18" : cell === "a" ? accentHex : primaryHex;
+        cctx.fillRect(px, py, 1, 1);
+      }
     }
   }
   ACCESSORY_SPRITE_CACHE.set(key, cv);
@@ -506,6 +522,58 @@ export function getClassSilhouetteProfile(classId: ClassId): {
   return { headgear: p.headgear, backAccessory: p.backAccessory };
 }
 
+function isBowWeapon(w?: string): boolean {
+  return w === "bow" || w === "shortbow" || w === "longbow" || w === "recurve_bow" || w === "elemental_bow";
+}
+
+function isCrossbowWeapon(w?: string): boolean {
+  return (
+    w === "crossbow" ||
+    w === "heavy_crossbow" ||
+    w === "repeating_crossbow" ||
+    w === "precision_crossbow"
+  );
+}
+
+function isGunWeapon(w?: string): boolean {
+  return (
+    w === "pistol" ||
+    w === "pulse_carbine" ||
+    w === "launcher" ||
+    w === "rail_cannon" ||
+    w === "b1_chrono_disruptor"
+  );
+}
+
+function isStaffWeapon(w?: string): boolean {
+  return (
+    w === "staff" ||
+    w === "runic_staff" ||
+    w === "astral_staff" ||
+    w === "grimoire_staff" ||
+    w === "b1_tempest_astrolabe"
+  );
+}
+
+function isTwoHandedMelee(w?: string): boolean {
+  return (
+    w === "greatsword" ||
+    w === "prism_blade" ||
+    w === "null_sever" ||
+    w === "greataxe" ||
+    w === "axe" ||
+    w === "halberd" ||
+    w === "hammer" ||
+    w === "scythe" ||
+    w === "spear" ||
+    w === "b1_refract_lance"
+  );
+}
+
+function isDualDaggerWeapon(w?: string): boolean {
+  return w === "dagger" || w === "twin_quantum";
+}
+
 function mapWeaponToRig(
   def: ItemDef | undefined,
   inst: ItemInstance | undefined,
@@ -515,14 +583,21 @@ function mapWeaponToRig(
   offWeapon?: string;
   weaponColors?: Record<string, number>;
   glowColor: number;
+  weaponTier: number;
+  weaponCursed: boolean;
 } {
   if (!def) {
-    return { glowColor: hex(CLASSES.find((c) => c.id === classId)?.accent ?? "#ffffff") >>> 0 };
+    return {
+      glowColor: hex(CLASSES.find((c) => c.id === classId)?.accent ?? "#ffffff") >>> 0,
+      weaponTier: 1,
+      weaponCursed: false,
+    };
   }
 
   const shape = def.visualStyle?.shape;
   const kind = def.iconKind;
   const tier = def.tier ?? 1;
+  const rSub = def.rangerSpec?.subtype ?? shape;
 
   let weapon = "sword";
   let offWeapon: string | undefined;
@@ -538,8 +613,10 @@ function mapWeaponToRig(
     weapon = "prism_blade";
   } else if (def.id === "wp_eclipse_reaver" || def.id === "wpn_void_scythe") {
     weapon = "scythe";
-  } else if (def.id === "wpn_warden_cleaver" || def.id === "exo_wpn_thunder_halberd") {
+  } else if (def.id === "wpn_warden_cleaver") {
     weapon = "greataxe";
+  } else if (def.id === "exo_wpn_thunder_halberd") {
+    weapon = "halberd";
   } else if (def.id === "wp_forge_hammer" || def.id === "wpn_quake_maul") {
     weapon = "hammer";
   } else if (
@@ -578,66 +655,110 @@ function mapWeaponToRig(
     weapon = "b1_tempest_astrolabe";
   } else if (def.id === "b1_wpn_chrono_disruptor") {
     weapon = "b1_chrono_disruptor";
-  } else if (shape === "heavy_crossbow" || shape === "precision_crossbow") {
+  } else if (rSub === "precision_crossbow") {
+    weapon = "precision_crossbow";
+  } else if (rSub === "heavy_crossbow") {
     weapon = "heavy_crossbow";
-  } else if (shape === "repeating_crossbow") {
+  } else if (rSub === "repeating_crossbow") {
     weapon = "repeating_crossbow";
-  } else if (kind === "crossbow" || shape === "light_crossbow") {
+  } else if (kind === "crossbow" || rSub === "light_crossbow") {
     weapon = "crossbow";
-  } else if (shape === "recurve_bow" || shape === "elemental_bow") {
+  } else if (rSub === "elemental_bow") {
+    weapon = "elemental_bow";
+  } else if (rSub === "recurve_bow") {
     weapon = "recurve_bow";
-  } else if (kind === "bow" || shape === "shortbow" || shape === "longbow") {
+  } else if (rSub === "longbow") {
+    weapon = "longbow";
+  } else if (rSub === "shortbow") {
+    weapon = "shortbow";
+  } else if (kind === "bow") {
     weapon = "bow";
+  } else if (kind === "book") {
+    weapon = "grimoire_staff";
   } else if (kind === "dagger" || shape === "daggers") {
-    weapon = "dagger";
-    offWeapon = "dagger";
-  } else if (kind === "staff" || shape === "staff") {
-    weapon = "staff";
+    weapon = tier >= 3 ? "twin_quantum" : "dagger";
+    offWeapon = weapon;
+  } else if (kind === "staff" || kind === "totem" || shape === "staff") {
+    weapon = tier >= 4 ? "astral_staff" : tier === 3 ? "runic_staff" : "staff";
   } else if (kind === "gun" || shape === "carbine") {
-    weapon = tier >= 4 ? "launcher" : "pistol";
+    weapon = tier >= 5 ? "rail_cannon" : tier === 4 ? "launcher" : tier >= 2 ? "pulse_carbine" : "pistol";
   } else if (shape === "halberd") {
-    weapon = "spear";
+    weapon = "halberd";
   } else if (kind === "axe") {
-    weapon = "greataxe";
-  } else if (shape === "greatsword" || shape === "sovereign" || tier >= 3) {
+    weapon = tier >= 4 || shape === "sovereign" ? "greataxe" : "axe";
+  } else if (shape === "sovereign" || tier >= 5) {
+    weapon = "prism_blade";
+  } else if (shape === "greatsword" || tier >= 3) {
     weapon = "greatsword";
   }
 
-  const elemHex =
+  // Wire BOTH +5 infusedElement AND def.innateElement (158 weapons!) + rangerSpec.element + cursed rarity!
+  const infusedEl =
     inst && inst.enhanceLevel >= 5 && inst.infusedElement
-      ? ELEMENT_META[normalizeElement(inst.infusedElement)].color
+      ? normalizeElement(inst.infusedElement)
+      : null;
+  const innateEl = def.innateElement
+    ? normalizeElement(def.innateElement)
+    : def.rangerSpec?.element
+      ? normalizeElement(def.rangerSpec.element)
+      : null;
+  const activeEl = infusedEl ?? innateEl;
+  const isCursed = def.rarity === "cursed";
+
+  const elemHex = activeEl
+    ? ELEMENT_META[activeEl].color
+    : isCursed
+      ? "#ff2a6d"
       : def.accentColor ?? RARITY_INFO[def.rarity].color;
 
   const baseHex = def.visualStyle?.primary ?? def.visualColor ?? RARITY_INFO[def.rarity].color;
-  const bU = hex(baseHex) >>> 0;
+  const rawBU = hex(baseHex) >>> 0;
   const eU = hex(elemHex) >>> 0;
   const wU = hex("#ffffff") >>> 0;
+  const cursedCrim = hex("#ff2a6d") >>> 0;
+  const cursedDark = hex("#1b0816") >>> 0;
+  const bU = isCursed ? (mix(rawBU, cursedDark, 0.36) >>> 0) : rawBU;
+  const glowU = isCursed ? (mix(eU, cursedCrim, 0.55) >>> 0) : eU;
 
   const weaponColors: Record<string, number> = {
-    hi: mix(eU, wU, 0.55) >>> 0,
-    a: mix(bU, wU, 0.25) >>> 0,
+    hi: mix(glowU, wU, isCursed ? 0.42 : 0.55) >>> 0,
+    a: mix(bU, isCursed ? cursedCrim : wU, isCursed ? 0.22 : 0.25) >>> 0,
     b: bU,
-    d: mix(bU, hex("#161524") >>> 0, 0.45) >>> 0,
-    gold: eU,
-    goldD: mix(eU, hex("#2a1b10") >>> 0, 0.45) >>> 0,
+    d: mix(bU, hex(isCursed ? "#120410" : "#161524") >>> 0, 0.45) >>> 0,
+    gold: glowU,
+    goldD: mix(glowU, hex(isCursed ? "#28051a" : "#2a1b10") >>> 0, 0.45) >>> 0,
   };
 
   if (
-    weapon === "staff" ||
-    weapon === "astral_staff" ||
-    weapon === "b1_tempest_astrolabe" ||
-    weapon === "bow" ||
-    weapon === "recurve_bow"
+    isStaffWeapon(weapon) ||
+    isBowWeapon(weapon) ||
+    weapon === "halberd" ||
+    weapon === "axe" ||
+    weapon === "greataxe" ||
+    weapon === "hammer" ||
+    weapon === "spear"
   ) {
     weaponColors.wood = mix(bU, hex("#5e3c24") >>> 0, 0.4) >>> 0;
     weaponColors.woodD = mix(weaponColors.wood, hex("#180e08") >>> 0, 0.55) >>> 0;
-  } else if (weapon === "launcher" || weapon === "rail_cannon" || weapon === "b1_chrono_disruptor") {
+  } else if (
+    weapon === "pulse_carbine" ||
+    weapon === "launcher" ||
+    weapon === "rail_cannon" ||
+    weapon === "b1_chrono_disruptor"
+  ) {
     weaponColors.olive = bU;
     weaponColors.oliveA = mix(bU, wU, 0.35) >>> 0;
     weaponColors.oliveD = mix(bU, hex("#101418") >>> 0, 0.5) >>> 0;
   }
 
-  return { weapon, offWeapon, weaponColors, glowColor: eU };
+  return {
+    weapon,
+    offWeapon,
+    weaponColors,
+    glowColor: glowU,
+    weaponTier: tier,
+    weaponCursed: isCursed,
+  };
 }
 
 interface StrideLegSample {
@@ -783,14 +904,7 @@ function buildAttackPose(
       by: -23,
       ffx: 11,
       fbx: -11,
-      two:
-        hasWeapon &&
-        (weaponName === "greatsword" ||
-          weaponName === "prism_blade" ||
-          weaponName === "null_sever" ||
-          weaponName === "greataxe" ||
-          weaponName === "spear" ||
-          weaponName === "b1_refract_lance"),
+      two: hasWeapon && isTwoHandedMelee(weaponName),
     };
   }
 
@@ -913,7 +1027,7 @@ function buildAttackPose(
       ];
       break;
     case "orb_levitate":
-      forceTwo = weaponName === "staff" || weaponName === "astral_staff";
+      forceTwo = isStaffWeapon(weaponName);
       track = [
         [0, { ...READY_POSE, two: forceTwo, crouch: 3, y: -2, lean: 0, fx: 8, fy: -24, sa: -1.4, ffx: 8, fbx: -7 }],
         [0.26, { ...READY_POSE, two: forceTwo, crouch: -1, y: -5.0, lean: -2, fx: 11, fy: -38, sa: -1.58, bx: -4, by: -26, ffx: 6, fbx: -6 }],
@@ -930,7 +1044,7 @@ function buildAttackPose(
       ];
       break;
     case "recoil_barrage":
-      forceTwo = weaponName === "launcher" || weaponName === "rail_cannon";
+      forceTwo = weaponName === "pulse_carbine" || weaponName === "launcher" || weaponName === "rail_cannon" || weaponName === "b1_chrono_disruptor";
       track = [
         [0, { ...READY_POSE, two: forceTwo, crouch: 5, lean: 3, fx: 16, fy: -25 + pitch * 5, bx: 8, by: -23, sa: pitch, ffx: 11, fbx: -9 }],
         [0.18, { ...READY_POSE, two: forceTwo, crouch: 6.5, lean: -5, fx: 5, fy: -28 + pitch * 4, bx: 2, by: -24, sa: pitch - 0.52, ffx: 10, fbx: -11, toeF: true }],
@@ -1000,7 +1114,7 @@ function buildAttackPose(
       break;
     case "cast_3":
       // Chroma Mage N3 (Volt): Anticipation rise -> staff tip lifted skyward while 3 back orbs discharge lightning!
-      forceTwo = weaponName === "staff" || weaponName === "astral_staff";
+      forceTwo = isStaffWeapon(weaponName);
       track = [
         [0, { ...READY_POSE, two: forceTwo, crouch: 2.5, y: -2.0, lean: -2, fx: 6, fy: -26, sa: -1.35, ffx: -1, fbx: -6, toeF: true, toeB: true }],
         [0.24, { ...READY_POSE, two: forceTwo, crouch: 0.5, y: -4.2, lean: -3, fx: 9, fy: -38, sa: -1.55, bx: -5, by: -25, ffx: -2, fbx: -7, toeF: true, toeB: true }],
@@ -1009,7 +1123,7 @@ function buildAttackPose(
       ];
       break;
     case "cast_heavy":
-      forceTwo = weaponName === "staff" || weaponName === "astral_staff";
+      forceTwo = isStaffWeapon(weaponName);
       track = [
         [0, { ...READY_POSE, two: forceTwo, crouch: 2, y: -2.5, lean: -2, fx: 8, fy: -34, sa: -1.4, ffx: 8, fbx: -7 }],
         [0.28, { ...READY_POSE, two: forceTwo, crouch: 3.5, y: -3.2, lean: 6, fx: 19, fy: -23 + pitch * 6, sa: -0.08 + pitch * 0.7, bx: 10, by: -22, ffx: 11, fbx: -9 }],
@@ -1039,17 +1153,15 @@ function buildAttackPose(
     }
     case "shoot_heavy":
     case "beam": {
-      const isRangedGun =
-        weaponName === "pistol" ||
-        weaponName === "launcher" ||
-        weaponName === "rail_cannon" ||
-        weaponName === "b1_chrono_disruptor" ||
-        weaponName === "crossbow" ||
-        weaponName === "heavy_crossbow" ||
-        weaponName === "repeating_crossbow";
+      const isRangedGun = isGunWeapon(weaponName) || isCrossbowWeapon(weaponName);
       if (isRangedGun || attackKind === "shoot_heavy") {
         // Tinker N3 / Charge Laser: 2-frame anticipation chamber charge -> strong 3px shoulder kickback!
-        forceTwo = weaponName === "launcher" || weaponName === "rail_cannon" || attackKind === "beam";
+        forceTwo =
+          weaponName === "pulse_carbine" ||
+          weaponName === "launcher" ||
+          weaponName === "rail_cannon" ||
+          weaponName === "b1_chrono_disruptor" ||
+          attackKind === "beam";
         track = [
           [0, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: 2.5, fx: 16, fy: -23 + pitch * 6, bx: 8, by: -21, sa: pitch, ffx: 10, fbx: -8 }],
           [0.20, { ...READY_POSE, two: forceTwo, crouch: 5.0, lean: 3.0, fx: 17, fy: -23 + pitch * 6, bx: 9, by: -21, sa: pitch, ffx: 10, fbx: -9 }],
@@ -1078,7 +1190,7 @@ function buildAttackPose(
       ];
       break;
     case "b1_astrolabe_cast":
-      forceTwo = weaponName === "staff" || weaponName === "astral_staff" || weaponName === "b1_tempest_astrolabe";
+      forceTwo = isStaffWeapon(weaponName);
       track = [
         [0, { ...READY_POSE, two: forceTwo, crouch: 4, y: -2, lean: -1, fx: 7, fy: -22, sa: -1.45, ffx: 8, fbx: -7 }],
         [0.24, { ...READY_POSE, two: forceTwo, crouch: -2, y: -5.5, lean: -3, fx: 9, fy: -40, sa: -1.62, ffx: 6, fbx: -6, toeF: true }],
@@ -1087,7 +1199,11 @@ function buildAttackPose(
       ];
       break;
     case "b1_chrono_recoil":
-      forceTwo = weaponName === "launcher" || weaponName === "rail_cannon" || weaponName === "b1_chrono_disruptor";
+      forceTwo =
+        weaponName === "pulse_carbine" ||
+        weaponName === "launcher" ||
+        weaponName === "rail_cannon" ||
+        weaponName === "b1_chrono_disruptor";
       track = [
         [0, { ...READY_POSE, two: forceTwo, crouch: 5, lean: 4, fx: 17, fy: -24 + pitch * 5, bx: 8, by: -22, sa: pitch, ffx: 11, fbx: -9 }],
         [0.18, { ...READY_POSE, two: forceTwo, crouch: 2, y: -3, lean: -6, fx: 4, fy: -29 + pitch * 4, bx: 1, by: -25, sa: pitch - 0.58, ffx: 9, fbx: -11, toeF: true }],
@@ -1147,7 +1263,7 @@ function buildAttackPose(
     }
     case "crossbow_heavy_bolt":
     case "crossbow_deadeye":
-      forceTwo = weaponName === "heavy_crossbow";
+      forceTwo = weaponName === "heavy_crossbow" || weaponName === "precision_crossbow";
       track = [
         [0, { ...READY_POSE, two: forceTwo, crouch: 4.5, lean: 2, yaw: 0.3, fx: 16, fy: -23 + pitch * 6, bx: 8, by: -21, sa: pitch, nocked: true, ffx: 10, fbx: -8 }],
         [0.28, { ...READY_POSE, two: forceTwo, crouch: 6, y: -1.5, lean: -3.5, yaw: 0.25, fx: 9, fy: -25 + pitch * 4, bx: 4, by: -22, sa: pitch - 0.36, nocked: false, ffx: 11, fbx: -10 }],
@@ -1379,42 +1495,28 @@ function buildPoseForState(
 
   if (weaponName) {
     base.weapon = weaponName;
-    if (
-      weaponName === "greatsword" ||
-      weaponName === "prism_blade" ||
-      weaponName === "null_sever" ||
-      weaponName === "greataxe" ||
-      weaponName === "hammer" ||
-      weaponName === "scythe" ||
-      weaponName === "b1_refract_lance"
-    ) {
+    if (isTwoHandedMelee(weaponName)) {
       base.two = true;
       base.sa = 0.28;
-    } else if (weaponName === "staff" || weaponName === "astral_staff" || weaponName === "b1_tempest_astrolabe") {
+    } else if (isStaffWeapon(weaponName)) {
       base.sa = -1.15;
-    } else if (weaponName === "bow" || weaponName === "recurve_bow") {
+    } else if (isBowWeapon(weaponName)) {
       base.sa = -0.1;
-    } else if (
-      weaponName === "pistol" ||
-      weaponName === "launcher" ||
-      weaponName === "rail_cannon" ||
-      weaponName === "b1_chrono_disruptor" ||
-      weaponName === "crossbow" ||
-      weaponName === "heavy_crossbow" ||
-      weaponName === "repeating_crossbow"
-    ) {
+    } else if (isGunWeapon(weaponName) || isCrossbowWeapon(weaponName)) {
       base.sa = 0.0;
       if (
+        weaponName === "pulse_carbine" ||
         weaponName === "launcher" ||
         weaponName === "rail_cannon" ||
         weaponName === "b1_chrono_disruptor" ||
-        weaponName === "heavy_crossbow"
+        weaponName === "heavy_crossbow" ||
+        weaponName === "precision_crossbow"
       ) {
         base.two = true;
       }
     }
   }
-  if (hasOffDagger && (weaponName === "dagger" || weaponName === "twin_quantum")) {
+  if (hasOffDagger && isDualDaggerWeapon(weaponName)) {
     base.offWeapon = weaponName;
     base.sb = -0.3;
   }
@@ -1425,7 +1527,10 @@ function buildPoseForState(
   }
 
   if (animState === "idle") {
-    const breath = wf % 2 === 1 ? 0.8 : 0;
+    // 4-phase lifelike idle: smooth breathing curve + subtle head micro-nod + shoulder rise
+    const breath = [0, 0.55, 0.95, 0.4][wf];
+    const hy = [0, 0.14, 0.24, 0.08][wf];
+    const sRise = [0, -0.45, -0.8, -0.3][wf];
     const gCrouch = shieldGuard ? 2 : 0;
     const bx = shieldGuard ? 11 : undefined;
     const by = shieldGuard ? -23 : undefined;
@@ -1433,21 +1538,22 @@ function buildPoseForState(
       // Preserve class posture identity even when bare-handed at Lv.1
       if (classId === "chroma_mage") {
         const hoverCrouch = [-2.2, -3.0, -2.5, -1.9][wf];
-        return { ...base, crouch: hoverCrouch + gCrouch, fx: 8, fy: -20, bx: bx ?? -4, by: by ?? -19, ffx: -2, ffy: -8.2, fbx: -4, fby: -8.8, toeF: true, toeB: true };
+        return { ...base, hy, crouch: hoverCrouch + gCrouch, fx: 8, fy: -20 + sRise, bx: bx ?? -4, by: by ?? -19 + sRise, ffx: -2, ffy: -8.2, fbx: -4, fby: -8.8, toeF: true, toeB: true };
       }
       if (classId === "bit_rogue") {
-        return { ...base, crouch: 3.4 + breath + gCrouch, lean: 4.0, fx: -4, fy: -14, bx: bx ?? 9, by: by ?? -16, ffx: 7, ffy: -3, fbx: -7, fby: -3, armsFront: true };
+        return { ...base, hy, crouch: 3.4 + breath + gCrouch, lean: 4.0, fx: -4, fy: -14 + sRise, bx: bx ?? 9, by: by ?? -16 + sRise, ffx: 7, ffy: -3, fbx: -7, fby: -3, armsFront: true };
       }
       if (classId === "chroma_ranger") {
-        return { ...base, crouch: 1.4 + breath + gCrouch, lean: 1.5, yaw: facing < 0 ? 0.36 : -0.36, fx: 9, fy: -18, bx: bx ?? 3, by: by ?? -18, ffx: 6, ffy: -3, fbx: -5, fby: -3, armsFront: true };
+        return { ...base, hy, crouch: 1.4 + breath + gCrouch, lean: 1.5, yaw: facing < 0 ? 0.36 : -0.36, fx: 9, fy: -18 + sRise, bx: bx ?? 3, by: by ?? -18 + sRise, ffx: 6, ffy: -3, fbx: -5, fby: -3, armsFront: true };
       }
       return {
         ...base,
+        hy,
         crouch: breath + gCrouch,
         fx: 7,
-        fy: -17 + breath,
+        fy: -17 + breath + sRise * 0.5,
         bx: bx ?? 11,
-        by: by ?? -18 + breath,
+        by: by ?? -18 + breath + sRise * 0.5,
         ffx: classId === "prism_knight" ? 6 : -2,
         ffy: -3,
         fbx: classId === "prism_knight" ? -6 : 3,
@@ -1460,12 +1566,13 @@ function buildPoseForState(
       const hoverCrouch = [-2.4, -3.2, -2.7, -2.0][wf];
       return {
         ...base,
+        hy,
         crouch: hoverCrouch + gCrouch,
         lean: 0.6,
         fx: 9,
-        fy: -20,
+        fy: -20 + sRise,
         bx: bx ?? -5,
-        by: by ?? -20,
+        by: by ?? -20 + sRise,
         ffx: -2,
         ffy: -8.5,
         fbx: -5,
@@ -1479,13 +1586,14 @@ function buildPoseForState(
       // Two-handed shoulder-angled carbine stance
       return {
         ...base,
+        hy,
         crouch: 1.4 + breath + gCrouch,
         lean: 1.8,
         yaw: facing < 0 ? -0.18 : 0.18,
         fx: 11,
-        fy: -19,
+        fy: -19 + sRise,
         bx: bx ?? 5,
-        by: by ?? -18,
+        by: by ?? -18 + sRise,
         ffx: 5,
         fbx: -5,
         armsFront: true,
@@ -1494,16 +1602,17 @@ function buildPoseForState(
     }
     if (classId === "chroma_ranger") {
       // 45° angled hunter stance with bow lightly drawn
-      const isBow = weaponName === "bow" || weaponName === "recurve_bow";
+      const isBow = isBowWeapon(weaponName);
       return {
         ...base,
+        hy,
         crouch: 1.4 + breath + gCrouch,
         lean: 1.2,
         yaw: facing < 0 ? 0.42 : -0.42,
         fx: 13,
-        fy: -20,
+        fy: -20 + sRise,
         bx: bx ?? (isBow ? 3 : 6),
-        by: by ?? -19,
+        by: by ?? -19 + sRise,
         ffx: 6,
         fbx: -6,
         pull: isBow,
@@ -1516,12 +1625,13 @@ function buildPoseForState(
       // Low shinobi crouch, forward dagger held in reverse grip
       return {
         ...base,
+        hy,
         crouch: 3.6 + breath + gCrouch,
         lean: 4.4,
         fx: -6,
-        fy: -14,
+        fy: -14 + sRise,
         bx: bx ?? 9,
-        by: by ?? -16,
+        by: by ?? -16 + sRise,
         ffx: 8,
         fbx: -7,
         sa: -2.55,
@@ -1531,12 +1641,13 @@ function buildPoseForState(
     // Prism Knight: grounded wide-footed heavy vanguard stance
     return {
       ...base,
+      hy,
       crouch: 0.9 + breath + gCrouch,
       lean: 0.8,
       fx: 3,
-      fy: -15,
+      fy: -15 + sRise,
       bx: bx ?? 10,
-      by: by ?? -18,
+      by: by ?? -18 + sRise,
       ffx: 6,
       fbx: -6,
       sa: -0.52,
@@ -1634,15 +1745,8 @@ function buildPoseForState(
   if (animState === "charge") {
     const mid = chargeTier >= 1;
     const peak = chargeTier >= 2;
-    const isBow = weaponName === "bow" || weaponName === "recurve_bow";
-    const aimedRanged =
-      weaponName === "pistol" ||
-      weaponName === "launcher" ||
-      weaponName === "rail_cannon" ||
-      weaponName === "b1_chrono_disruptor" ||
-      weaponName === "crossbow" ||
-      weaponName === "heavy_crossbow" ||
-      weaponName === "repeating_crossbow";
+    const isBow = isBowWeapon(weaponName);
+    const aimedRanged = isGunWeapon(weaponName) || isCrossbowWeapon(weaponName);
 
     let chargePose: PoseRecord;
     if (!isBare && isBow) {
@@ -1678,7 +1782,7 @@ function buildPoseForState(
         ffx: peak ? 10 : 8,
         fbx: peak ? -9 : -7,
       };
-    } else if (!isBare && (weaponName === "staff" || weaponName === "astral_staff" || weaponName === "b1_tempest_astrolabe")) {
+    } else if (!isBare && isStaffWeapon(weaponName)) {
       // Mage Charge: Both hands raise staff before chest while 3 orbs spin in front of staff tip!
       chargePose = {
         ...base,
@@ -2005,19 +2109,26 @@ function buildLoadoutKey(
   const mageOrbElementColor = mageNextEl ? (hex(ELEMENT_META[mageNextEl].color) >>> 0) : undefined;
 
   const gender: "male" | "female" = extra?.gender === "female" ? "female" : "male";
+  const sprinting = Boolean(extra?.sprinting);
+  const rigArmorShape: PixelfxPosedTheme["armorShape"] =
+    classId === "chroma_mage" && armorShape === "mantle" ? "robe" : armorShape;
 
   const theme: PixelfxPosedTheme = {
     bareHands: isBareHanded,
     gender,
     headgear,
     backAccessory,
-    armorShape,
+    armorShape: rigArmorShape,
     bootsShape,
     shielded,
     asymmetricPauldron,
     haloPhase: frameIdx & 3,
     featherEmpowered,
     mageOrbElementColor,
+    weaponTier: wRig.weaponTier,
+    weaponCursed: wRig.weaponCursed,
+    eyeBlink: animState === "idle" && (frameIdx & 3) === 3,
+    sprintBoost: sprinting && (animState === "run" || animState === "dash"),
     shell: shellRamp,
     core: coreRamp,
     head: headRamp,
@@ -2039,18 +2150,15 @@ function buildLoadoutKey(
 
   const defaultAttackKind: HeroAttackKind = isBareHanded
     ? "punch_1"
-    : wRig.weapon === "staff" || wRig.weapon === "astral_staff" || wRig.weapon === "b1_tempest_astrolabe"
+    : isStaffWeapon(wRig.weapon)
       ? "cast_1"
-      : wRig.weapon === "bow" || wRig.weapon === "recurve_bow"
+      : isBowWeapon(wRig.weapon)
         ? "bow_quick_shot"
-        : wRig.weapon === "crossbow" || wRig.weapon === "heavy_crossbow" || wRig.weapon === "repeating_crossbow"
+        : isCrossbowWeapon(wRig.weapon)
           ? "crossbow_snap"
-          : wRig.weapon === "pistol" ||
-              wRig.weapon === "launcher" ||
-              wRig.weapon === "rail_cannon" ||
-              wRig.weapon === "b1_chrono_disruptor"
+          : isGunWeapon(wRig.weapon)
             ? "shoot"
-            : wRig.weapon === "dagger" || wRig.weapon === "twin_quantum"
+            : isDualDaggerWeapon(wRig.weapon)
               ? "flurry_1"
               : "slash_1";
   const attackKind = extra?.attackKind ?? defaultAttackKind;
@@ -2061,7 +2169,6 @@ function buildLoadoutKey(
   const cPct = extra?.chargePct ?? 0;
   const chargeTier = cPct >= 0.82 ? 2 : cPct >= 0.42 ? 1 : 0;
   const shieldGuard = Boolean(extra?.shieldGuard);
-  const sprinting = Boolean(extra?.sprinting);
   const strafeDir: -1 | 0 | 1 = extra?.strafeDir === -1 ? -1 : extra?.strafeDir === 1 ? 1 : 0;
   const comboStep: 1 | 2 | 3 = extra?.comboStep === 3 ? 3 : extra?.comboStep === 2 ? 2 : 1;
   const skillRecast = Boolean(extra?.skillRecast);
@@ -2126,13 +2233,9 @@ function buildLoadoutKey(
   return { key, theme, pose, wGlow: wRig.glowColor };
 }
 
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d")!;
-  ctx.imageSmoothingEnabled = false;
-  return [c, ctx];
+function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
+  const { canvas, ctx } = createSafeCanvas(w, h);
+  return [canvas, ctx];
 }
 
 function toBleachedColor(col: number): number {
@@ -2155,12 +2258,14 @@ function bakeFrame(
   wGlow: number,
   hasGlowBoost: boolean
 ): BakedPixelfxHero {
-  const out = posedFn(pose, theme, rigScale);
-  const fullScale = rigScale >= 0.9;
-  const w = fullScale ? 92 : 72;
-  const h = fullScale ? 76 : 56;
+  const safeScale = clampFinite(rigScale, 0.25, 2.5, 0.62);
+  const out = posedFn(pose, theme, safeScale);
+  const uiHiScale = safeScale >= 1.2;
+  const fullScale = safeScale >= 0.9;
+  const w = uiHiScale ? 120 : fullScale ? 92 : 72;
+  const h = uiHiScale ? 104 : fullScale ? 76 : 56;
   const anchorX = Math.floor(w / 2);
-  const anchorY = fullScale ? 64 : 46;
+  const anchorY = uiHiScale ? 86 : fullScale ? 64 : 46;
 
   const frame: PixelfxFrame = createFrame(w, h, 0, 0);
   clearFrame(frame);
@@ -2193,7 +2298,7 @@ function bakeFrame(
         const px = Math.round(gx + dx);
         const py = Math.round(gy + dy);
         if (px < 0 || py < 0 || px >= w || py >= h) continue;
-        const dist = Math.hypot(dx, dy) / rad;
+        const dist = Math.sqrt(dx * dx + dy * dy) / rad;
         if (dist > 1) continue;
         const k = (1 - dist) * (1 - dist) * (hasGlowBoost ? 0.85 : 0.58);
         const idx = py * w + px;
@@ -2206,19 +2311,19 @@ function bakeFrame(
     }
   }
 
-  // Extra subtle aura rim on +5+ weapons / legendary gear
+  // Extra subtle aura rim on +5+ weapons / legendary / cursed gear
   if (hasGlowBoost && glows.length === 0) {
     const cr = wGlow & 0xff;
     const cg = (wGlow >>> 8) & 0xff;
     const cb = (wGlow >>> 16) & 0xff;
-    const cy = Math.round(anchorY - 14 * rigScale);
-    const rad = Math.round(11 * rigScale);
+    const cy = Math.round(anchorY - 14 * safeScale);
+    const rad = Math.max(1, Math.round(11 * safeScale));
     for (let dy = -rad; dy <= rad; dy++) {
       for (let dx = -rad; dx <= rad; dx++) {
         const px = anchorX + dx;
         const py = cy + dy;
         if (px < 0 || py < 0 || px >= w || py >= h) continue;
-        const dist = Math.hypot(dx, dy) / Math.max(1, rad);
+        const dist = Math.sqrt(dx * dx + dy * dy) / rad;
         if (dist > 1) continue;
         const k = (1 - dist) * 0.28;
         const idx = py * w + px;
@@ -2228,14 +2333,37 @@ function bakeFrame(
   }
 
   const [colorCanvas, cCtx] = makeCanvas(w, h);
-  const cImg = cCtx.createImageData(w, h);
-  new Uint32Array(cImg.data.buffer).set(frame.color);
-  cCtx.putImageData(cImg, 0, 0);
+  if (cCtx) {
+    const cImg = cCtx.createImageData(w, h);
+    new Uint32Array(cImg.data.buffer).set(frame.color);
+    cCtx.putImageData(cImg, 0, 0);
+  }
 
   const [lightCanvas, lCtx] = makeCanvas(w, h);
-  const lImg = lCtx.createImageData(w, h);
-  new Uint32Array(lImg.data.buffer).set(frame.light);
-  lCtx.putImageData(lImg, 0, 0);
+  if (lCtx) {
+    const lImg = lCtx.createImageData(w, h);
+    const lDst = new Uint32Array(lImg.data.buffer);
+    const lSrc = frame.light;
+    for (let i = 0; i < lSrc.length; i++) {
+      const px = lSrc[i];
+      const r = px & 255;
+      const g = (px >>> 8) & 255;
+      const b = (px >>> 16) & 255;
+      const a = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      if (a === 0) {
+        lDst[i] = 0;
+      } else {
+        const inv = 255 / a;
+        lDst[i] =
+          ((a << 24) |
+            (Math.min(255, (b * inv + 0.5) | 0) << 16) |
+            (Math.min(255, (g * inv + 0.5) | 0) << 8) |
+            Math.min(255, (r * inv + 0.5) | 0)) >>>
+          0;
+      }
+    }
+    lCtx.putImageData(lImg, 0, 0);
+  }
 
   // Lazy-bake whiteCanvas, bleachedCanvas, and per-color tinted dash/silhouette canvases on first demand!
   let whiteCanvasCache: HTMLCanvasElement | null = null;
@@ -2245,12 +2373,14 @@ function bakeFrame(
   const ensureWhiteCanvas = (): HTMLCanvasElement => {
     if (whiteCanvasCache) return whiteCanvasCache;
     const [wc, wCtx] = makeCanvas(w, h);
-    const wImg = wCtx.createImageData(w, h);
-    const wBuf = new Uint32Array(wImg.data.buffer);
-    for (let i = 0; i < pixels.length; i++) {
-      if ((pixels[i] >>> 24) > 128) wBuf[i] = 0xffffffff;
+    if (wCtx) {
+      const wImg = wCtx.createImageData(w, h);
+      const wBuf = new Uint32Array(wImg.data.buffer);
+      for (let i = 0; i < pixels.length; i++) {
+        if ((pixels[i] >>> 24) > 128) wBuf[i] = 0xffffffff;
+      }
+      wCtx.putImageData(wImg, 0, 0);
     }
-    wCtx.putImageData(wImg, 0, 0);
     whiteCanvasCache = wc;
     return wc;
   };
@@ -2258,13 +2388,15 @@ function bakeFrame(
   const ensureBleachedCanvas = (): HTMLCanvasElement => {
     if (bleachedCanvasCache) return bleachedCanvasCache;
     const [bc, bCtx] = makeCanvas(w, h);
-    const bImg = bCtx.createImageData(w, h);
-    const bBuf = new Uint32Array(bImg.data.buffer);
-    for (let i = 0; i < pixels.length; i++) {
-      const col = pixels[i];
-      if ((col >>> 24) > 128) bBuf[i] = toBleachedColor(col);
+    if (bCtx) {
+      const bImg = bCtx.createImageData(w, h);
+      const bBuf = new Uint32Array(bImg.data.buffer);
+      for (let i = 0; i < pixels.length; i++) {
+        const col = pixels[i];
+        if ((col >>> 24) > 128) bBuf[i] = toBleachedColor(col);
+      }
+      bCtx.putImageData(bImg, 0, 0);
     }
-    bCtx.putImageData(bImg, 0, 0);
     bleachedCanvasCache = bc;
     return bc;
   };
@@ -2276,16 +2408,21 @@ function bakeFrame(
     // Cap per-frame tint variants cleanly (dash needs 2, silhouette 1, rogue glitch 2)
     if (tintedCanvasCache.size >= 6) {
       const oldest = tintedCanvasCache.keys().next().value;
-      if (oldest !== undefined) tintedCanvasCache.delete(oldest);
+      if (oldest !== undefined) {
+        releaseCanvas(tintedCanvasCache.get(oldest));
+        tintedCanvasCache.delete(oldest);
+      }
     }
     const tintU32 = (hex(colorHex) | 0xff000000) >>> 0;
     const [tc, tCtx] = makeCanvas(w, h);
-    const tImg = tCtx.createImageData(w, h);
-    const tBuf = new Uint32Array(tImg.data.buffer);
-    for (let i = 0; i < pixels.length; i++) {
-      if ((pixels[i] >>> 24) > 128) tBuf[i] = tintU32;
+    if (tCtx) {
+      const tImg = tCtx.createImageData(w, h);
+      const tBuf = new Uint32Array(tImg.data.buffer);
+      for (let i = 0; i < pixels.length; i++) {
+        if ((pixels[i] >>> 24) > 128) tBuf[i] = tintU32;
+      }
+      tCtx.putImageData(tImg, 0, 0);
     }
-    tCtx.putImageData(tImg, 0, 0);
     tintedCanvasCache.set(colorHex, tc);
     return tc;
   };
@@ -2313,6 +2450,25 @@ function bakeFrame(
     getTintedCount() {
       return tintedCanvasCache ? tintedCanvasCache.size : 0;
     },
+    dispose() {
+      releaseCanvas(colorCanvas);
+      releaseCanvas(lightCanvas);
+      if (whiteCanvasCache) {
+        releaseCanvas(whiteCanvasCache);
+        whiteCanvasCache = null;
+      }
+      if (bleachedCanvasCache) {
+        releaseCanvas(bleachedCanvasCache);
+        bleachedCanvasCache = null;
+      }
+      if (tintedCanvasCache) {
+        for (const tc of tintedCanvasCache.values()) {
+          releaseCanvas(tc);
+        }
+        tintedCanvasCache.clear();
+        tintedCanvasCache = null;
+      }
+    },
     actor: {
       mask: { w, h, data: maskData },
       pixels,
@@ -2320,8 +2476,8 @@ function bakeFrame(
       y: -anchorY,
       w,
       h,
-      head: [0, -Math.round(30 * rigScale)],
-      chest: [0, -Math.round(21 * rigScale)],
+      head: [0, -Math.round(30 * safeScale)],
+      chest: [0, -Math.round(21 * safeScale)],
     },
   };
 }
@@ -2365,7 +2521,8 @@ export function getOrBakePixelfxHero(
   rigScale: number,
   extra?: HeroBakeExtra
 ): BakedPixelfxHero {
-  const built = buildLoadoutKey(classId, equipment, animState, frameIdx, facing, facingDir, rigScale, extra);
+  const safeRigScale = clampFinite(rigScale, 0.25, 2.5, 0.62);
+  const built = buildLoadoutKey(classId, equipment, animState, frameIdx, facing, facingDir, safeRigScale, extra);
   let baked = FRAME_CACHE.get(built.key);
   if (baked) {
     // True LRU recency refresh
@@ -2375,16 +2532,20 @@ export function getOrBakePixelfxHero(
   }
   if (FRAME_CACHE.size >= MAX_CACHE_SIZE) {
     const oldest = FRAME_CACHE.keys().next().value;
-    if (oldest !== undefined) FRAME_CACHE.delete(oldest);
+    if (oldest !== undefined) {
+      FRAME_CACHE.get(oldest)?.dispose?.();
+      FRAME_CACHE.delete(oldest);
+    }
   }
   const wInst = equipment.weapon;
   const wDef = wInst ? ITEMS[wInst.defId] : undefined;
   const hasGlowBoost = Boolean(
     (wInst && wInst.enhanceLevel >= 5) ||
       wDef?.rarity === "epic" ||
-      wDef?.rarity === "legendary"
+      wDef?.rarity === "legendary" ||
+      wDef?.rarity === "cursed"
   );
-  baked = bakeFrame(built.pose, built.theme, rigScale, built.wGlow, hasGlowBoost);
+  baked = bakeFrame(built.pose, built.theme, safeRigScale, built.wGlow, hasGlowBoost);
   FRAME_CACHE.set(built.key, baked);
   return baked;
 }
@@ -2395,9 +2556,103 @@ const RAINBOW_GLINT_COLS = ["#ff5a7e", "#ffe066", "#6effa8", "#5ef2ff", "#c266ff
 const MAGE_ORBIT_DEFAULT_COLS = ["#ff5a36", "#5ef2ff", "#ffe066"];
 
 /**
- * Lightweight 2-frame elemental/weapon Smear Arc overlay drawn INSIDE the single merged
- * "lighter" pass during the active peak window of attack / skill_e / ult_q — creates
- * ultra-crisp speed feel with zero extra baked frames or extra composite switches!
+ * Stamps a crisp stepped multi-band pixel-art crescent smear (outer elemental crescent +
+ * mid saturated band + hot white leading edge + trailing pixel spark motes) onto pixel grid.
+ */
+function drawPixelCrescent(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  bandPx: number,
+  aStart: number,
+  aEnd: number,
+  outerCol: string,
+  midCol: string,
+  unit: number,
+  reverse = false
+) {
+  const span = Math.abs(aEnd - aStart);
+  const steps = Math.max(10, Math.min(28, Math.ceil((radius * span) / Math.max(1, unit * 1.4))));
+  // Band 1: Outer elemental crescent trail
+  ctx.fillStyle = outerCol;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const u = reverse ? 1 - t : t;
+    const a = aStart + (aEnd - aStart) * t;
+    const taper = Math.sin(t * Math.PI) * (0.45 + 0.55 * u);
+    const thick = Math.max(1, Math.round(bandPx * taper));
+    const px = Math.round(cx + Math.cos(a) * radius);
+    const py = Math.round(cy + Math.sin(a) * radius);
+    ctx.fillRect(px - Math.floor((thick * unit) / 2), py - Math.floor((thick * unit) / 2), thick * unit, thick * unit);
+  }
+  // Band 2: Mid saturated inner band
+  ctx.fillStyle = midCol;
+  const rMid = Math.max(2, radius - unit * 1.4);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const u = reverse ? 1 - t : t;
+    if (u < 0.16) continue;
+    const a = aStart + (aEnd - aStart) * t;
+    const px = Math.round(cx + Math.cos(a) * rMid);
+    const py = Math.round(cy + Math.sin(a) * rMid);
+    ctx.fillRect(px, py, unit * 2, unit);
+  }
+  // Band 3: Hot white leading razor edge
+  ctx.fillStyle = "#ffffff";
+  const rLead = radius + unit * 0.4;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const u = reverse ? 1 - t : t;
+    if (u < 0.34) continue;
+    const a = aStart + (aEnd - aStart) * t;
+    const px = Math.round(cx + Math.cos(a) * rLead);
+    const py = Math.round(cy + Math.sin(a) * rLead);
+    ctx.fillRect(px, py, unit, unit);
+  }
+  // Band 4: Trailing pixel spark motes detaching behind the swing arc
+  for (let m = 0; m < 4; m++) {
+    const t = 0.12 + m * 0.22;
+    const a = aStart + (aEnd - aStart) * t;
+    const mr = radius + (m % 2 === 0 ? 2.5 : -2.2) * unit;
+    const sx = Math.round(cx + Math.cos(a) * mr);
+    const sy = Math.round(cy + Math.sin(a) * mr);
+    ctx.fillStyle = m % 2 === 0 ? "#ffffff" : outerCol;
+    ctx.fillRect(sx, sy, unit, unit);
+  }
+}
+
+function drawPixelSlashLine(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  outerCol: string,
+  unit: number,
+  thick = 2
+) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const steps = Math.max(6, Math.min(24, Math.ceil(dist / Math.max(1, unit * 1.4))));
+  ctx.fillStyle = outerCol;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const w = Math.max(1, Math.round(thick * Math.sin(t * Math.PI))) * unit;
+    ctx.fillRect(Math.round(x1 + dx * t - w * 0.5), Math.round(y1 + dy * t - w * 0.5), w, w);
+  }
+  ctx.fillStyle = "#ffffff";
+  for (let i = 2; i < steps - 1; i++) {
+    const t = i / steps;
+    ctx.fillRect(Math.round(x1 + dx * t), Math.round(y1 + dy * t), unit, unit);
+  }
+}
+
+/**
+ * Lightweight 2-frame stepped pixel-art elemental/weapon Smear Arc overlay drawn INSIDE the
+ * single merged "lighter" pass during the active peak window of attack / skill_e / ult_q —
+ * zero extra baked frames and zero extra composite switches!
  */
 function drawWeaponSmearArc(
   ctx: CanvasRenderingContext2D,
@@ -2424,151 +2679,141 @@ function drawWeaponSmearArc(
   const unit = Math.max(1, Math.round(drawScale));
   const f = facing < 0 ? -1 : 1;
   const ang = aimAngle ?? (f < 0 ? Math.PI : 0);
+  const cosA = Math.cos(ang);
+  const sinA = Math.sin(ang);
   const cx = x;
   const cy = y - 13 * s;
   const elemCol = attackElement ? ELEMENT_META[normalizeElement(attackElement)].color : null;
-
-  ctx.save();
+  const prevAlpha = ctx.globalAlpha;
 
   if (classId === "prism_knight") {
     if (animState === "skill_e" && skillRecast) {
       // E2 Shield-Snap horizontal Prism Beam streak!
-      ctx.translate(cx, cy);
-      ctx.rotate(ang);
-      ctx.fillStyle = elemCol ?? "#5ef2ff";
-      ctx.globalAlpha = 0.85;
-      ctx.fillRect(Math.round(8 * s), -unit * 2, Math.round(28 * s), unit * 4);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.round(8 * s), -unit, Math.round(26 * s), unit * 2);
+      ctx.globalAlpha = prevAlpha * 0.88;
+      drawPixelSlashLine(
+        ctx,
+        cx + cosA * 7 * s,
+        cy + sinA * 7 * s,
+        cx + cosA * 34 * s,
+        cy + sinA * 34 * s,
+        elemCol ?? "#5ef2ff",
+        unit,
+        3
+      );
+      ctx.fillStyle = "#ffe066";
+      ctx.fillRect(Math.round(cx + cosA * 22 * s - sinA * 4 * s), Math.round(cy + sinA * 22 * s + cosA * 4 * s), unit, unit);
+      ctx.fillRect(Math.round(cx + cosA * 28 * s + sinA * 3 * s), Math.round(cy + sinA * 28 * s - cosA * 3 * s), unit, unit);
     } else if (comboStep === 3 || attackKind === "cleave" || attackKind === "overhead_slam") {
-      // N3 Finisher / Slam: Bold Quake-Gold cone smear!
-      ctx.translate(cx, cy + 4 * s);
-      ctx.rotate(ang);
-      ctx.strokeStyle = elemCol ?? "#ffbe44";
-      ctx.lineWidth = Math.max(2, Math.round(3.5 * drawScale));
-      ctx.globalAlpha = 0.82;
-      ctx.beginPath();
-      ctx.arc(0, 0, 21 * s, -0.85, 0.85);
-      ctx.stroke();
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = Math.max(1, Math.round(1.5 * drawScale));
-      ctx.beginPath();
-      ctx.arc(0, 0, 17 * s, -0.65, 0.65);
-      ctx.stroke();
+      // N3 Finisher / Slam: Bold stepped multi-band Quake-Gold crescent cleave!
+      ctx.globalAlpha = prevAlpha * 0.88;
+      drawPixelCrescent(ctx, cx, cy + 4 * s, 21 * s, 3.2, ang - 0.95, ang + 0.95, elemCol ?? "#ffbe44", "#fff099", unit, false);
     } else {
-      // N1 / N2: Crisp gold-white crescent sword smear (reverses curvature on N2!)
-      ctx.translate(cx, cy);
-      ctx.rotate(ang);
+      // N1 / N2: Crisp gold-white stepped pixel crescent (reverses sweep on N2!)
       const rev = comboStep === 2 || attackKind === "slash_2";
-      ctx.strokeStyle = elemCol ?? "#ffe885";
-      ctx.lineWidth = Math.max(2, Math.round(3 * drawScale));
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.arc(0, 0, 18 * s, rev ? -1.15 : -0.95, rev ? 0.95 : 1.15);
-      ctx.stroke();
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = unit;
-      ctx.beginPath();
-      ctx.arc(0, 0, 16 * s, rev ? -0.9 : -0.75, rev ? 0.75 : 0.9);
-      ctx.stroke();
+      ctx.globalAlpha = prevAlpha * 0.86;
+      drawPixelCrescent(
+        ctx,
+        cx,
+        cy,
+        18 * s,
+        2.6,
+        ang + (rev ? -1.15 : -0.95),
+        ang + (rev ? 0.95 : 1.15),
+        elemCol ?? "#ffe885",
+        "#5ef2ff",
+        unit,
+        rev
+      );
     }
   } else if (classId === "bit_rogue") {
-    ctx.translate(cx, cy);
-    ctx.rotate(ang);
     if (comboStep === 2 || attackKind === "flurry_2" || attackKind === "dual_cross_slash" || (animState === "skill_e" && skillRecast)) {
-      // Dual-blade X-Cross Smear (Cyan + Purple)
-      ctx.lineWidth = Math.max(1.5, Math.round(2 * drawScale));
-      ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = elemCol ?? "#2ef2ff";
-      ctx.beginPath();
-      ctx.moveTo(4 * s, -12 * s);
-      ctx.lineTo(22 * s, 10 * s);
-      ctx.stroke();
-      ctx.strokeStyle = "#c066ff";
-      ctx.beginPath();
-      ctx.moveTo(4 * s, 10 * s);
-      ctx.lineTo(22 * s, -12 * s);
-      ctx.stroke();
+      // Dual-blade stepped pixel X-Cross Smear (Cyan + Violet + hot white cross core)
+      ctx.globalAlpha = prevAlpha * 0.9;
+      const toW = (lx: number, ly: number): [number, number] => [cx + lx * cosA - ly * sinA, cy + lx * sinA + ly * cosA];
+      const [a1x, a1y] = toW(4 * s, -12 * s);
+      const [a2x, a2y] = toW(22 * s, 10 * s);
+      const [b1x, b1y] = toW(4 * s, 10 * s);
+      const [b2x, b2y] = toW(22 * s, -12 * s);
+      drawPixelSlashLine(ctx, a1x, a1y, a2x, a2y, elemCol ?? "#2ef2ff", unit, 2);
+      drawPixelSlashLine(ctx, b1x, b1y, b2x, b2y, "#c066ff", unit, 2);
     } else if (comboStep === 3 || attackKind === "spin") {
-      // Low 360° Wind-Glitch cyclone ring
-      ctx.strokeStyle = elemCol ?? "#5ef2ff";
-      ctx.lineWidth = Math.max(2, Math.round(2.5 * drawScale));
-      ctx.globalAlpha = 0.78;
-      ctx.beginPath();
-      ctx.arc(0, 2 * s, 19 * s, 0, Math.PI * 1.65);
-      ctx.stroke();
-      ctx.strokeStyle = "#b855ff";
-      ctx.lineWidth = unit;
-      ctx.beginPath();
-      ctx.arc(0, 2 * s, 15 * s, Math.PI * 0.5, Math.PI * 2.1);
-      ctx.stroke();
+      // Low 360° stepped Wind-Glitch cyclone crescent
+      ctx.globalAlpha = prevAlpha * 0.82;
+      drawPixelCrescent(ctx, cx, cy + 2 * s, 19 * s, 2.4, ang, ang + Math.PI * 1.65, elemCol ?? "#5ef2ff", "#b855ff", unit, false);
     } else {
-      // N1: Razor-thin cyan thrust smear
-      ctx.fillStyle = elemCol ?? "#2ef2ff";
-      ctx.globalAlpha = 0.88;
-      ctx.fillRect(Math.round(8 * s), -unit, Math.round(16 * s), unit * 2);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.round(12 * s), 0, Math.round(10 * s), unit);
+      // N1: Razor stepped cyan thrust streak + trailing spark motes
+      ctx.globalAlpha = prevAlpha * 0.9;
+      drawPixelSlashLine(ctx, cx + cosA * 7 * s, cy + sinA * 7 * s, cx + cosA * 24 * s, cy + sinA * 24 * s, elemCol ?? "#2ef2ff", unit, 2);
+      ctx.fillStyle = "#b855ff";
+      ctx.fillRect(Math.round(cx + cosA * 11 * s - sinA * 3 * s), Math.round(cy + sinA * 11 * s + cosA * 3 * s), unit, unit);
     }
   } else if (classId === "pixel_tinker") {
-    ctx.translate(cx, cy);
-    ctx.rotate(ang);
     const isHeavy = comboStep === 3 || attackKind === "shoot_heavy" || attackKind === "beam";
-    ctx.globalAlpha = 0.92;
+    const mx = Math.round(cx + cosA * 13 * s);
+    const my = Math.round(cy + sinA * 13 * s);
+    ctx.globalAlpha = prevAlpha * 0.92;
     if (isHeavy) {
-      // N3 / Heavy: Bright Cyan chamber flash + electric barrel flare
+      // N3 / Heavy: Stepped pixel plasma-star chamber burst + radial spark motes
       ctx.fillStyle = elemCol ?? "#5ef2ff";
-      ctx.fillRect(Math.round(9 * s), -unit * 3, Math.round(10 * s), unit * 6);
+      ctx.fillRect(mx - unit * 4, my - unit * 2, unit * 8, unit * 4);
+      ctx.fillRect(mx - unit * 2, my - unit * 4, unit * 4, unit * 8);
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.round(12 * s), -unit, Math.round(8 * s), unit * 2);
+      ctx.fillRect(mx - unit * 2, my - unit, unit * 4, unit * 2);
+      ctx.fillRect(mx - unit, my - unit * 2, unit * 2, unit * 4);
+      ctx.fillStyle = "#ffe066";
+      ctx.fillRect(mx + Math.round(cosA * 6 * s), my + Math.round(sinA * 6 * s) - unit * 3, unit, unit);
+      ctx.fillRect(mx + Math.round(cosA * 5 * s), my + Math.round(sinA * 5 * s) + unit * 3, unit, unit);
     } else {
-      // N1 / N2: Crisp white muzzle flash
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.round(11 * s), -unit * 2, Math.round(5 * s), unit * 4);
+      // N1 / N2: Crisp stepped muzzle cross-flare
       ctx.fillStyle = elemCol ?? "#ffe066";
-      ctx.fillRect(Math.round(14 * s), -unit, Math.round(4 * s), unit * 2);
+      ctx.fillRect(mx - unit * 2, my - unit, unit * 5, unit * 2);
+      ctx.fillRect(mx, my - unit * 2, unit * 2, unit * 4);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(mx, my - unit, unit * 2, unit * 2);
     }
   } else if (classId === "chroma_ranger") {
-    ctx.translate(cx, cy);
+    ctx.globalAlpha = prevAlpha * 0.86;
     if (animState === "skill_e") {
-      // Acrobatic tumble crescent wind smear!
-      ctx.strokeStyle = elemCol ?? "#38e89e";
-      ctx.lineWidth = Math.max(2, Math.round(2.5 * drawScale));
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.arc(0, 2 * s, 16 * s, -Math.PI * 0.85, Math.PI * 0.45);
-      ctx.stroke();
+      // Acrobatic tumble stepped crescent wind smear!
+      drawPixelCrescent(ctx, cx, cy + 2 * s, 16 * s, 2.2, -Math.PI * 0.85, Math.PI * 0.45, elemCol ?? "#38e89e", "#6effa8", unit, false);
     } else {
-      ctx.rotate(ang);
       const isN3 = comboStep === 3 || attackKind === "bow_long_pierce";
-      ctx.strokeStyle = isN3 ? "#ffe066" : elemCol ?? "#38e89e";
-      ctx.lineWidth = Math.max(1.5, Math.round((isN3 ? 2.6 : 1.6) * drawScale));
-      ctx.globalAlpha = 0.86;
-      ctx.beginPath();
-      ctx.arc(4 * s, 0, (isN3 ? 15 : 12) * s, -0.65, 0.65);
-      ctx.stroke();
+      drawPixelCrescent(
+        ctx,
+        cx + cosA * 4 * s,
+        cy + sinA * 4 * s,
+        (isN3 ? 15 : 12) * s,
+        isN3 ? 2.4 : 1.8,
+        ang - 0.68,
+        ang + 0.68,
+        isN3 ? "#ffe066" : (elemCol ?? "#38e89e"),
+        "#6effa8",
+        unit,
+        false
+      );
       if (isN3) {
-        // Gold-emerald spiral arrow tip flare!
-        ctx.fillStyle = "#ffe066";
-        ctx.fillRect(Math.round(12 * s), -unit * 2, Math.round(6 * s), unit * 4);
-        ctx.fillStyle = "#38e89e";
-        ctx.fillRect(Math.round(16 * s), -unit, Math.round(6 * s), unit * 2);
+        drawPixelSlashLine(ctx, cx + cosA * 10 * s, cy + sinA * 10 * s, cx + cosA * 22 * s, cy + sinA * 22 * s, "#ffe066", unit, 2);
       }
     }
   } else if (classId === "chroma_mage") {
-    ctx.translate(cx, cy);
-    ctx.rotate(ang);
-    const col =
-      elemCol ?? (comboStep === 1 ? "#ff6b3d" : comboStep === 2 ? "#5ef2ff" : "#ffe066");
-    ctx.strokeStyle = col;
-    ctx.lineWidth = Math.max(1.5, Math.round(2.4 * drawScale));
-    ctx.globalAlpha = 0.82;
-    ctx.beginPath();
-    ctx.arc(4 * s, 0, (comboStep === 3 ? 17 : 13) * s, -0.78, 0.78);
-    ctx.stroke();
+    const col = elemCol ?? (comboStep === 1 ? "#ff6b3d" : comboStep === 2 ? "#5ef2ff" : "#ffe066");
+    ctx.globalAlpha = prevAlpha * 0.85;
+    drawPixelCrescent(
+      ctx,
+      cx + cosA * 4 * s,
+      cy + sinA * 4 * s,
+      (comboStep === 3 ? 17 : 13) * s,
+      comboStep === 3 ? 2.5 : 2.0,
+      ang - 0.8,
+      ang + 0.8,
+      col,
+      "#ff9ef2",
+      unit,
+      comboStep === 2
+    );
   }
 
-  ctx.restore();
+  ctx.globalAlpha = prevAlpha;
 }
 
 /**
@@ -2827,15 +3072,14 @@ function drawClassAnimOverlays(
  * and bespoke per-class live signature effects) onto any 2D canvas.
  */
 export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHeroDrawOptions) {
+  if (!ctx || !Number.isFinite(opts.x) || !Number.isFinite(opts.y)) return;
+
   const {
     classId,
     gender = "male",
     equipment,
     x,
     y,
-    rigScale = 0.62,
-    drawScale = 1,
-    walkFrame,
     facing,
     facingDir = facing < 0 ? "left" : "right",
     animState = "idle",
@@ -2856,7 +3100,6 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     bleached = false,
     silhouette = false,
     silhouetteColor = "#0a0814",
-    time = 0,
     aegisActive = false,
     buffActive = false,
     setAuraColor = null,
@@ -2868,6 +3111,11 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     rangerPrecisionStacks = 0,
     rangerWindEmpowered = false,
   } = opts;
+
+  const rigScale = clampFinite(opts.rigScale ?? 0.62, 0.25, 2.5, 0.62);
+  const drawScale = clampFinite(opts.drawScale ?? 1, 0.25, 6, 1);
+  const walkFrame = clampFinite(opts.walkFrame ?? 0, -1e6, 1e6, 0);
+  const time = clampFinite(opts.time ?? 0, -1e9, 1e9, 0);
 
   ctx.imageSmoothingEnabled = false;
   const wf = ((Math.floor(walkFrame) % 4) + 4) % 4;
@@ -2906,7 +3154,7 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
   if (silhouette) {
     // Cached per-color tinted canvas — zero per-frame silCv scratch or composite switch!
     const silImg = baked.getTintedCanvas(silhouetteColor);
-    ctx.drawImage(silImg, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
+    safeDrawSubImage(ctx, silImg, 0, 0, baked.w, baked.h, dx, dy, dw, dh);
     return;
   }
 
@@ -2942,7 +3190,8 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
 
   // Back set-aura color pass (normal source-over)
   if (auraBack) {
-    ctx.drawImage(
+    safeDrawSubImage(
+      ctx,
       auraBack.atlas.colorCanvas,
       auraBack.gx,
       auraBack.gy,
@@ -2990,7 +3239,8 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
 
     const prevAlpha = ctx.globalAlpha;
     ctx.globalAlpha = prevAlpha * 0.24;
-    ctx.drawImage(
+    safeDrawSubImage(
+      ctx,
       farEcho,
       0,
       0,
@@ -3002,7 +3252,8 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
       dh
     );
     ctx.globalAlpha = prevAlpha * 0.44;
-    ctx.drawImage(
+    safeDrawSubImage(
+      ctx,
       nearEcho,
       0,
       0,
@@ -3017,7 +3268,7 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
   }
 
   // Bit Rogue signature: 1px horizontal micro-glitch + RGB chromatic split on idle/post-dash/sharp turn/N3 spin!
-  const rogueGlitchCycle = time % 2.4;
+  const rogueGlitchCycle = ((time % 2.4) + 2.4) % 2.4;
   const rogueMicroGlitch =
     classId === "bit_rogue" &&
     !hitFlash &&
@@ -3034,17 +3285,17 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
     const cyanGhost = baked.getTintedCanvas("#2ef2ff");
     const prevAlpha = ctx.globalAlpha;
     ctx.globalAlpha = prevAlpha * 0.48;
-    ctx.drawImage(purpleGhost, 0, 0, baked.w, baked.h, dx - Math.round(4 * drawScale), dy, dw, dh);
+    safeDrawSubImage(ctx, purpleGhost, 0, 0, baked.w, baked.h, dx - Math.round(4 * drawScale), dy, dw, dh);
     ctx.globalAlpha = prevAlpha * 0.35;
-    ctx.drawImage(cyanGhost, 0, 0, baked.w, baked.h, dx + Math.round(3 * drawScale), dy, dw, dh);
+    safeDrawSubImage(ctx, cyanGhost, 0, 0, baked.w, baked.h, dx + Math.round(3 * drawScale), dy, dw, dh);
     ctx.globalAlpha = prevAlpha;
   } else if (rogueMicroGlitch) {
     const cyanGhost = baked.getTintedCanvas("#2ef2ff");
     const magGhost = baked.getTintedCanvas("#ff2e63");
     const prevAlpha = ctx.globalAlpha;
     ctx.globalAlpha = prevAlpha * 0.42;
-    ctx.drawImage(cyanGhost, 0, 0, baked.w, baked.h, dx - unit, dy, dw, dh);
-    ctx.drawImage(magGhost, 0, 0, baked.w, baked.h, dx + unit, dy, dw, dh);
+    safeDrawSubImage(ctx, cyanGhost, 0, 0, baked.w, baked.h, dx - unit, dy, dw, dh);
+    safeDrawSubImage(ctx, magGhost, 0, 0, baked.w, baked.h, dx + unit, dy, dw, dh);
     ctx.globalAlpha = prevAlpha;
   }
 
@@ -3060,15 +3311,16 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
   if (rogueUltBlink) {
     const prevAlpha = ctx.globalAlpha;
     ctx.globalAlpha = prevAlpha * 0.30;
-    ctx.drawImage(baseImg, 0, 0, baked.w, baked.h, bodyDx, dy, dw, dh);
+    safeDrawSubImage(ctx, baseImg, 0, 0, baked.w, baked.h, bodyDx, dy, dw, dh);
     ctx.globalAlpha = prevAlpha;
   } else {
-    ctx.drawImage(baseImg, 0, 0, baked.w, baked.h, bodyDx, dy, dw, dh);
+    safeDrawSubImage(ctx, baseImg, 0, 0, baked.w, baked.h, bodyDx, dy, dw, dh);
   }
 
   // Front set-aura color pass (normal source-over)
   if (auraFront) {
-    ctx.drawImage(
+    safeDrawSubImage(
+      ctx,
       auraFront.atlas.colorCanvas,
       auraFront.gx,
       auraFront.gy,
@@ -3083,13 +3335,15 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
 
   // MERGED SINGLE "lighter" COMPOSITE PASS:
   // Combines setAura back/front light, baked hero lightCanvas, class additive signature details,
-  // 2-frame weapon Smear Arcs, and additive charge/ult glow overlays in ONE ctx.save()/restore() block!
+  // periodic weapon rarity sheen, stepped pixel Smear Arcs, and additive charge/ult glow overlays
+  // in ONE ctx.save()/restore() block! (CRITICAL: lighterSwitchCount === 1 for Suite 54!)
   if (!hitFlash && !bleached) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
     if (auraBack) {
-      ctx.drawImage(
+      safeDrawSubImage(
+        ctx,
         auraBack.atlas.lightCanvas,
         auraBack.gx,
         auraBack.gy,
@@ -3102,10 +3356,11 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
       );
     }
 
-    ctx.drawImage(baked.lightCanvas, 0, 0, baked.w, baked.h, bodyDx, dy, dw, dh);
+    safeDrawSubImage(ctx, baked.lightCanvas, 0, 0, baked.w, baked.h, bodyDx, dy, dw, dh);
 
     if (auraFront) {
-      ctx.drawImage(
+      safeDrawSubImage(
+        ctx,
         auraFront.atlas.lightCanvas,
         auraFront.gx,
         auraFront.gy,
@@ -3134,7 +3389,7 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
         }
       }
       // 2) Periodic diagonal rainbow prism sheen sweeping across the shield every 2.6s during idle!
-      const sheenCycle = time % 2.6;
+      const sheenCycle = ((time % 2.6) + 2.6) % 2.6;
       if (animState === "idle" && sheenCycle < 0.48) {
         const prog = sheenCycle / 0.48;
         const sweepY = shY - Math.round(4 * unit) + Math.round(prog * 8 * unit);
@@ -3240,6 +3495,46 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
       }
     }
 
+    // Periodic diagonal rarity specular sheen across Epic / Legendary / Cursed / +5 weapons (inside single lighter pass!)
+    const eqWInst = equipment.weapon;
+    const eqWDef = eqWInst ? ITEMS[eqWInst.defId] : undefined;
+    if (
+      eqWDef &&
+      (eqWDef.rarity === "epic" ||
+        eqWDef.rarity === "legendary" ||
+        eqWDef.rarity === "cursed" ||
+        (eqWInst && eqWInst.enhanceLevel >= 5))
+    ) {
+      const wx = Math.round(x + fSign * 9.5 * s);
+      const wy = Math.round(y - 16 * s + bobY);
+      const isCursedW = eqWDef.rarity === "cursed";
+      const sheenCycle = ((time % 2.2) + 2.2) % 2.2;
+      if (sheenCycle < 0.42) {
+        const prog = sheenCycle / 0.42;
+        const sheenCol =
+          eqWInst && eqWInst.enhanceLevel >= 5 && eqWInst.infusedElement
+            ? ELEMENT_META[normalizeElement(eqWInst.infusedElement)].color
+            : eqWDef.innateElement
+              ? ELEMENT_META[normalizeElement(eqWDef.innateElement)].color
+              : isCursedW
+                ? "#ff2a6d"
+                : RARITY_INFO[eqWDef.rarity].color;
+        const syOff = Math.round((prog - 0.5) * 10 * s);
+        for (let k = -1; k <= 1; k++) {
+          ctx.fillStyle = k === 0 ? "#ffffff" : sheenCol;
+          ctx.fillRect(wx + k * fSign * unit, wy + syOff + k * unit, unit, unit);
+        }
+      }
+      if (isCursedW) {
+        const pulse = (Math.floor(time * 10) & 1) === 0;
+        const drift = Math.round(Math.sin(time * 7) * 2 * unit);
+        ctx.fillStyle = pulse ? "#ff2a6d" : "#b266ff";
+        ctx.fillRect(wx - fSign * unit, wy - unit * 3 + drift, unit, unit);
+        ctx.fillStyle = pulse ? "#b266ff" : "#ff2a6d";
+        ctx.fillRect(wx + fSign * unit * 2, wy + unit * 2 - drift, unit, unit);
+      }
+    }
+
     drawWeaponSmearArc(
       ctx,
       classId,
@@ -3297,7 +3592,9 @@ export function drawPixelfxHero(ctx: CanvasRenderingContext2D, opts: PixelfxHero
       ctx.fillRect(ox2, oy2, unit * 2, unit * 2);
     } else {
       const sprite = getOrBakeAccessorySprite(shape ?? "chip_orb", col, accent);
-      ctx.drawImage(sprite, 0, 0, 7, 7, ox - 3 * unit, oy - 3 * unit, 7 * unit, 7 * unit);
+      if (isCanvasDrawable(sprite)) {
+        safeDrawSubImage(ctx, sprite, 0, 0, 7, 7, ox - 3 * unit, oy - 3 * unit, 7 * unit, 7 * unit);
+      }
     }
   }
 

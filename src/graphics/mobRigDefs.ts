@@ -184,7 +184,7 @@ function drawCrystalShard(
 ): void {
   const vx = tx - bx;
   const vy = ty - by;
-  const len = Math.hypot(vx, vy) || 1;
+  const len = Math.sqrt(vx * vx + vy * vy) || 1;
   const px = (-vy / len) * hw;
   const py = (vx / len) * hw;
   const mx = lerp(bx, tx, 0.42);
@@ -260,6 +260,7 @@ function drawTatteredCloak(
     [cx - botHw + s, topY + len - 3],
   ];
   b.litPoly(pts, ramp, { strip: 0.16, bias: -0.04 });
+  b.materialGrain("cloth", ramp, 73, 0.2);
   // Vertical fabric fold shadows
   drawLine(b, cx - topHw * 0.4, topY + 2, cx - botHw * 0.45 + s, topY + len - 3, ramp[0]);
   drawLine(b, cx + topHw * 0.4, topY + 2, cx + botHw * 0.4 + s, topY + len - 4, ramp[1]);
@@ -283,7 +284,7 @@ function drawLimbCap(
   // Extend 1.5px behind pivot for seamless joint socket overlap
   const vx = ex - ox;
   const vy = ey - oy;
-  const len = Math.hypot(vx, vy) || 1;
+  const len = Math.sqrt(vx * vx + vy * vy) || 1;
   const sx = ox - (vx / len) * 1.5;
   const sy = oy - (vy / len) * 1.5;
   b.litCap(sx, sy, ex, ey, rJoint, rTip, ramp, 0.16);
@@ -316,6 +317,7 @@ function drawBeveledShield(
     bodyRamp,
     { strip: 0.14 }
   );
+  b.materialGrain("metal", bodyRamp, 91, 0.22);
   // Specular rim edges
   drawLine(b, cx - hw, cy - hh + 1, cx, cy - hh, rimCol);
   drawLine(b, cx, cy - hh, cx + hw, cy - hh + 1, bodyRamp[3]);
@@ -709,6 +711,7 @@ function makeNullSlime(): RiggedEnemySpec {
             crustRamp,
             { strip: 0.18, bias: 0.08 }
           );
+          b.materialGrain("bark", crustRamp, 101, 0.2);
           // Dripping moss edge
           b.litCap(sx - 5, 10, sx - 6, 15, 1.3, 0.7, slimeRamp);
           b.litCap(sx + 5, 10, sx + 6, 15, 1.3, 0.7, slimeRamp);
@@ -876,6 +879,7 @@ function makeAshHopper(): RiggedEnemySpec {
             ],
             ashRamp
           );
+          b.materialGrain("chitin", carapaceRamp, 102, 0.24);
           drawLine(b, 4, 7, 14, 7, rampStep(carapaceRamp, 0));
         })
       );
@@ -1121,6 +1125,7 @@ function makeThornArcher(): RiggedEnemySpec {
             ],
             cloakRamp
           );
+          b.materialGrain("bark", cloakRamp, 103, 0.22);
           // Crossed leather quiver strap + glowing thorn clasp
           drawLine(b, 3, 4, 10, 11, rampStep(barkRamp, 3));
           b.psetEmit(7, 7, venomGlow);
@@ -1523,6 +1528,7 @@ function makeRootGolem(): RiggedEnemySpec {
             stoneRamp,
             { strip: 0.16 }
           );
+          b.materialGrain("stone", stoneRamp, 105, 0.26);
           // Armored waist belt & root tassets
           b.litPoly(
             [
@@ -2049,6 +2055,7 @@ function makeQuartzStalker(): RiggedEnemySpec {
             shellRamp,
             { strip: 0.16 }
           );
+          b.materialGrain("crystal", shellRamp, 108, 0.25);
           drawCrystalShard(b, 8, 7, 5, 1, 2.0, spireRamp, U_WHITE);
           drawCrystalShard(b, 12, 6, 12, 0, 2.3, spireRamp, U_WHITE, true);
           drawCrystalShard(b, 16, 7, 19, 1, 2.0, spireRamp, U_WHITE);
@@ -2179,6 +2186,7 @@ function makePrismArachnid(): RiggedEnemySpec {
       rig.addBone(
         makeBone("abdomen", "root", 18, 16, 9, 10, -f * 5, -4, isBack ? 7 : 2, (b) => {
           b.litEll(9, 9, 6.2, 5.2, bodyRamp);
+          b.materialGrain("chitin", bodyRamp, 109, 0.24);
           drawCrystalShard(b, 6, 7, 4, 1, 2.0, capRamp, U_WHITE, true);
           drawCrystalShard(b, 9, 6, 9, 0, 2.4, capRamp, U_WHITE, true);
           drawCrystalShard(b, 12, 7, 14, 1, 2.0, capRamp, U_WHITE, true);
@@ -2351,6 +2359,7 @@ function makeQuartzKnight(): RiggedEnemySpec {
             ],
             armorRamp
           );
+          b.materialGrain("metal", armorRamp, 110, 0.24);
           // Armored waist belt & flared tasset skirt
           b.litPoly(
             [
@@ -2520,6 +2529,7 @@ function makeAmberBeetle(): RiggedEnemySpec {
       rig.addBone(
         makeBone("torso", "root", 22, 14, 11, 8, 0, -2, 4, (b) => {
           b.litEll(11, 8, isSide ? 8.5 : 7.0, 4.6, scaleRamp);
+          b.materialGrain("chitin", scaleRamp, 111, 0.25);
           // Jagged dorsal amber osteoderm ridge spikes
           for (let sx = 6; sx <= 16; sx += 4) {
             drawCrystalShard(b, sx, 5, sx - f, 1, 1.5, magmaRamp, U_WHITE);
@@ -2799,6 +2809,7 @@ function makeAmberCrucible(): RiggedEnemySpec {
       rig.addBone(
         makeBone("torso", "root", 22, 18, 11, 14, 0, 0, z.torsoZ, (b) => {
           b.litEll(11, 9, 8.2, 7.0, ironRamp, { strip: 0.16 });
+          b.materialGrain("metal", ironRamp, 113, 0.25);
           // Bronze boiler bands
           drawLine(b, 4, 5, 18, 5, rampStep(bronzeRamp, 3));
           drawLine(b, 4, 13, 18, 13, rampStep(bronzeRamp, 3));
@@ -2991,6 +3002,7 @@ function makeAmberWarrior(): RiggedEnemySpec {
             ],
             obsidianRamp
           );
+          b.materialGrain("stone", obsidianRamp, 114, 0.25);
           // Armored obsidian waist fauld & molten trim
           b.litPoly(
             [
@@ -3182,6 +3194,7 @@ function makePrismGolem(): RiggedEnemySpec {
             slateRamp,
             { strip: 0.16 }
           );
+          b.materialGrain("stone", slateRamp, 115, 0.25);
           b.crackEtch(404, runeCyan, 0.88, true);
           b.glitchTear(405, eyePink, runeCyan, 0.18);
           if (!isBack) {
@@ -3474,6 +3487,7 @@ function makeNullKnight(): RiggedEnemySpec {
             ],
             bonePlate
           );
+          b.materialGrain("metal", bonePlate, 117, 0.24);
           b.litPoly(
             [
               [5, 14],
@@ -3661,6 +3675,7 @@ function makeVoidGatekeeper(): RiggedEnemySpec {
             ],
             ivoryRamp
           );
+          b.materialGrain("metal", ivoryRamp, 118, 0.22);
           if (!isBack) {
             b.ell(10 + f, 9, 2.8, 3.0, U_VOID_INK);
             b.ell(10 + f, 9, 1.8, 2.0, gatePink, true);
@@ -3850,6 +3865,7 @@ function makeChronoArbiter(): RiggedEnemySpec {
             ],
             astralRamp
           );
+          b.materialGrain("cloth", astralRamp, 119, 0.22);
           drawLine(b, 4, 6, 16, 6, rampStep(brassRamp, 3));
           if (!isBack) {
             // Glowing hourglass on chest

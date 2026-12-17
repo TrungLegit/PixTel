@@ -9,11 +9,13 @@
 // A rendered pose also knows, for each of its pixels, which pixel of the standing character it came from (`src`). That
 // is what lets an effect drawn on the standing body (frost, poison, a scan line) follow the body wherever it goes.
 
-import { hex } from "./color.js";
+import { hex, mix } from "./color.js";
 import { DUMMY_PAL } from "./actor.js";
 
 const PAL = Object.fromEntries(Object.entries(DUMMY_PAL).map(([k, v]) => [k, hex(v) >>> 0]));
 const INK = PAL.k, SEAM = PAL.J, MARK = PAL.m;
+const SPEC_WHITE = hex("#fffdf5") >>> 0;
+const CURSED_CRIMSON = hex("#ff2a6d") >>> 0;
 // plates and joints: lit to dark
 const SHELL = [PAL.A, PAL.B, PAL.C, PAL.D], CORE = [PAL.E, PAL.F, PAL.G, PAL.G];
 const DEG = Math.PI / 180, W0 = 24, H0 = 38;
@@ -24,7 +26,7 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const len = (a) => Math.hypot(a[0], a[1], a[2]);
+const len = (a) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
 const unit = (a) => mul(a, 1 / (len(a) || 1e-6));
 const rotY = (t) => { const c = Math.cos(t), s = Math.sin(t); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
 const rotZ = (t) => { const c = Math.cos(t), s = Math.sin(t); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
@@ -138,9 +140,10 @@ function solve(pose) {
 
 // ---- drawing: every part goes through one depth buffer
 const BW = 300, BH = 240, OX = 150, OY = 180; // the scratch grid, big enough for a raised scythe; feet at (OX, OY)
-const Zb = new Float32Array(BW * BH), Tone = new Float32Array(BW * BH), Part = new Int8Array(BW * BH), Mat = new Int8Array(BW * BH), Fr = new Int8Array(BW * BH), LX = new Float32Array(BW * BH), LY = new Float32Array(BW * BH), Col = new Uint32Array(BW * BH);
+const Zb = new Float32Array(BW * BH), Tone = new Float32Array(BW * BH), Rim = new Float32Array(BW * BH), Part = new Int8Array(BW * BH), Mat = new Int8Array(BW * BH), Fr = new Int8Array(BW * BH), LX = new Float32Array(BW * BH), LY = new Float32Array(BW * BH), Col = new Uint32Array(BW * BH);
 const touched = [];
 const LIGHT = unit([-0.55, 0.72, 0.5]);
+const RIM = unit([0.65, 0.35, -0.55]);
 let clipBody = false, clipWeapon = false, curFrameIndex = 0, curDim = 0, onlyPart = 0, renderScale = 1;
 const FRAME_IDS = ["pelvis", "waist", "chest", "head", "neck", "upperN", "foreN", "upperF", "foreF", "thighN", "shinN", "thighF", "shinF", "footN", "footF"];
 const EMPTY_THEME = {};
@@ -151,13 +154,16 @@ function sc3(v) {
   return renderScale === 1 ? v : [v[0] * renderScale, v[1] * renderScale, v[2] * renderScale];
 }
 
-function plot(i, z, tone, part, mat, wx, wy, color) {
+function plot(i, z, tone, part, mat, wx, wy, color, rim = 0) {
   if (onlyPart && part !== onlyPart) return;
+  const sx = OX + wx, sy = OY - wy;
+  if (!(sx >= 1 && sx < BW - 1 && sy >= 1 && sy < BH - 1) || !Number.isFinite(z)) return;
   if (i < 0 || i >= BW * BH) return;
   if (Part[i] === 0) touched.push(i);
   else if (z <= Zb[i]) return;
   Zb[i] = z;
   Tone[i] = tone;
+  Rim[i] = rim;
   Part[i] = part;
   Mat[i] = mat;
   Fr[i] = curFrameIndex;
@@ -174,7 +180,8 @@ function sphere(cRaw, rRaw, part, mat, colOverride = 0) {
       const dx = wx - c[0], dy = wy - c[1], d2 = dx * dx + dy * dy;
       if (d2 > r * r || (clipBody && wy < minCut)) continue;
       const dz = Math.sqrt(r * r - d2), n = [dx / r, dy / r, dz / r], i = (OY - wy) * BW + (OX + wx);
-      plot(i, c[2] + dz, dot(n, LIGHT), part, mat, wx, wy, colOverride);
+      const rimVal = Math.max(0, dot(n, RIM)) * (1 - Math.max(0, n[2]) * 0.72);
+      plot(i, c[2] + dz, dot(n, LIGHT), part, mat, wx, wy, colOverride, rimVal);
     }
 }
 function sweep(a, b, ra, rb, part, mat, bulge = 0, colOverride = 0) {
@@ -206,7 +213,8 @@ function ellipsoid(cRaw, R, rRaw, part, mat, colOverride = 0) {
       if (disc < 0) continue;
       const dz = (-qb + Math.sqrt(disc)) / (2 * qa);
       const n = unit([A[0] * dx + A[1] * dy + A[2] * dz, A[3] * dx + A[4] * dy + A[5] * dz, A[6] * dx + A[7] * dy + A[8] * dz]);
-      plot((OY - wy) * BW + (OX + wx), c[2] + dz, dot(n, LIGHT), part, mat, wx, wy, colOverride);
+      const rimVal = Math.max(0, dot(n, RIM)) * (1 - Math.max(0, n[2]) * 0.72);
+      plot((OY - wy) * BW + (OX + wx), c[2] + dz, dot(n, LIGHT), part, mat, wx, wy, colOverride, rimVal);
     }
 }
 // parts: each has its own number, so edges between them can be seen
@@ -272,44 +280,126 @@ function along(H, axis, side, part) {
     const z = (H[2] + axis[2] * i + side[2] * k + n[2] * lift) * renderScale;
     const wx = Math.round(x), wy = Math.round(y);
     if (clipWeapon && wy < 0) return;
-    const idx = (OY - wy) * BW + (OX + wx);
-    if (idx < 0 || idx >= BW * BH) return;
+    const sx = OX + wx, sy = OY - wy;
+    if (!(sx >= 1 && sx < BW - 1 && sy >= 1 && sy < BH - 1)) return;
     curFrameIndex = -1;
-    plot(idx, z + 0.05, 2, part, 2, wx, wy, c);
+    plot(sy * BW + sx, z + 0.05, 2, part, 2, wx, wy, c);
   };
   T.at = (i, k) => [H[0] + axis[0] * i + side[0] * k, H[1] + axis[1] * i + side[1] * k, H[2] + axis[2] * i + side[2] * k];
   return T;
 }
 const STEEL = Object.fromEntries(Object.entries({ hi: "#ffffff", a: "#e8edf6", b: "#a4afc6", d: "#68748f", gold: "#ffd84a", goldD: "#b8862a", grip: "#7a3a2a", gripD: "#4a2018", wood: "#8a5a32", woodD: "#5a3820", dark: "#3a3448", darkD: "#262033", olive: "#58663f", oliveA: "#7d8c58", oliveD: "#3a4529" }).map(([k, v]) => [k, hex(v) >>> 0]));
 let WCOL = STEEL;
-function blade(T, from, length, w) {
+const emitWGlow = (T, i, k, c, rad) => {
+  if (!COLLECT_GLOWS) return;
+  const pt = T.at(i, k);
+  COLLECT_GLOWS.push({ x: pt[0] * renderScale, y: -pt[1] * renderScale, color: c, radius: rad * renderScale });
+};
+function blade(T, from, length, w, runes = false) {
+  const showRunes = runes || (ACTIVE_THEME.weaponTier || 1) >= 3 || !!ACTIVE_THEME.weaponCursed;
+  const runeCol = ACTIVE_THEME.weaponCursed ? CURSED_CRIMSON : WCOL.gold;
   for (let i = from; i <= from + length + 0.01; i += 0.35) {
     const r = i - from, wd = r > length - 5 ? Math.max(0, ((length - r) / 5) * w) : w;
-    for (let k = -wd; k <= wd + 0.01; k += 0.35) T(i, k, k < -w * 0.4 ? WCOL.hi : k > w * 0.4 ? WCOL.d : WCOL.a);
+    const tipGlint = r > length - 2.3;
+    const runeBeat = showRunes && r > 2.2 && r < length - 6.0 && Math.floor(r * 0.48) % 2 === 0;
+    for (let k = -wd; k <= wd + 0.01; k += 0.35) {
+      const u = wd > 0.05 ? k / wd : 0;
+      let col;
+      if (tipGlint && Math.abs(u) < 0.45) col = WCOL.hi;
+      else if (u < -0.58) col = ACTIVE_THEME.weaponCursed && (Math.floor(r) & 1) === 0 ? CURSED_CRIMSON : WCOL.hi;
+      else if (u < -0.18) col = WCOL.a;
+      else if (Math.abs(u) <= 0.18 && w >= 1.65 && r > 1.4 && r < length - 5.2) col = runeBeat ? runeCol : WCOL.d;
+      else if (u <= 0.58) col = WCOL.b;
+      else col = WCOL.d;
+      T(i, k, col);
+    }
   }
 }
 const haft = (T, from, to, a, d, r = 0.8) => {
   for (let i = from; i <= to; i += 0.35) for (let k = -r; k <= r + 0.01; k += 0.35) T(i, k, k > 0.1 ? d : a);
 };
+function drawBowString(T, tipA, tipB, q, off, strCol, arrowShaftCol, arrowLen) {
+  const mid = q.pull ? off : T.at(-1, 0);
+  const line = (A, B, c) => {
+    const n = Math.max(2, Math.ceil(len(sub(B, A)) / 0.35));
+    for (let k = 0; k <= n; k++) {
+      const P = add(A, mul(sub(B, A), k / n)), wx = Math.round(P[0] * renderScale), wy = Math.round(P[1] * renderScale);
+      const sx = OX + wx, sy = OY - wy;
+      if (!(sx >= 1 && sx < BW - 1 && sy >= 1 && sy < BH - 1)) continue;
+      curFrameIndex = -1;
+      plot(sy * BW + sx, P[2] * renderScale + 0.05, 2, PART.weapon, 2, wx, wy, c);
+    }
+  };
+  line(tipA, mid, strCol);
+  line(tipB, mid, strCol);
+  if (q.nocked) {
+    line(mid, T.at(arrowLen, 0), arrowShaftCol);
+    for (let i = arrowLen - 4; i <= arrowLen; i += 0.35)
+      for (let k = -(arrowLen - i) * 0.45; k <= (arrowLen - i) * 0.45; k += 0.35) T(i, k, WCOL.hi);
+  }
+}
 export const WEAPONS = {
   // the fist is at i = 0; `two` is where the other hand goes; `across`: the handle lies across the weapon's length
   sword: { two: -4.4, draw(T, q) {
-    const end = q.two ? -6.5 : -2.6;
+    const end = q.two ? -6.5 : -2.8;
     haft(T, end, 2.2, WCOL.grip, WCOL.gripD);
-    for (let k = -1.4; k <= 1.4; k += 0.35) T(end - 0.4, k, WCOL.gold);
-    for (let k = -4.6; k <= 4.6; k += 0.35) (T(2.6, k, Math.abs(k) > 3.8 ? WCOL.goldD : WCOL.gold), T(3, k, WCOL.goldD));
-    blade(T, 3.2, 25, 2.2);
+    for (let k = -1.5; k <= 1.5; k += 0.35) T(end - 0.5, k, Math.abs(k) < 0.65 ? WCOL.hi : WCOL.gold);
+    for (let k = -4.8; k <= 4.8; k += 0.35) (T(2.5, k, Math.abs(k) > 3.8 ? WCOL.goldD : WCOL.gold), T(3.0, k, Math.abs(k) < 0.8 ? WCOL.hi : WCOL.goldD));
+    blade(T, 3.2, 25, 2.25);
+    emitWGlow(T, 24.5, 0, ACTIVE_THEME.weaponCursed ? CURSED_CRIMSON : WCOL.gold, 4.2);
   } },
   greatsword: { two: -4.8, draw(T) {
-    haft(T, -7.2, 2.2, WCOL.grip, WCOL.gripD);
-    for (let k = -1.8; k <= 1.8; k += 0.35) T(-7.6, k, WCOL.gold);
-    for (let k = -6.6; k <= 6.6; k += 0.35) (T(2.6, k, Math.abs(k) > 5.6 ? WCOL.goldD : WCOL.gold), T(3, k, WCOL.goldD));
-    blade(T, 3.2, 31, 3);
-    for (let i = 4; i <= 28; i += 0.35) T(i, 0, WCOL.b);
+    haft(T, -7.4, 2.2, WCOL.grip, WCOL.gripD, 0.85);
+    for (let k = -2.0; k <= 2.0; k += 0.35) T(-7.8, k, Math.abs(k) < 0.8 ? WCOL.hi : WCOL.gold);
+    // Chamfered wide crossguard with glowing center stone
+    for (let k = -7.0; k <= 7.0; k += 0.35) {
+      const ch = Math.abs(k) * 0.16;
+      T(2.5 + ch, k, Math.abs(k) > 5.6 ? WCOL.goldD : WCOL.gold);
+      T(3.1 + ch, k, Math.abs(k) < 1.1 ? WCOL.hi : WCOL.goldD);
+    }
+    blade(T, 3.2, 31.5, 3.1, true);
+    emitWGlow(T, 3.0, 0, WCOL.gold, 4.5);
+    emitWGlow(T, 30, 0, ACTIVE_THEME.weaponCursed ? CURSED_CRIMSON : WCOL.hi, 5.2);
+  } },
+  halberd: { two: -11, draw(T) {
+    haft(T, -15, 34, WCOL.wood, WCOL.woodD, 0.58);
+    // Brass ferrule collar + hanging elemental tassel
+    for (let k = -2.0; k <= 2.0; k += 0.35) (T(24.2, k, WCOL.gold), T(33.5, k, WCOL.gold));
+    for (let i = 21.5; i <= 24.2; i += 0.35)
+      for (let k = -3.4; k <= -1.1; k += 0.35) T(i, k, i < 22.6 ? WCOL.hi : WCOL.gold);
+    // Top armor-piercing pike head
+    blade(T, 34, 10, 1.85);
+    // Curved crescent axe blade (+k)
+    for (let i = 24.8; i <= 33.6; i += 0.35) {
+      const u = (i - 29.2) / 4.4;
+      const inner = 1.2 + u * u * 1.9, outer = 9.0 - u * u * 1.3;
+      for (let k = inner; k <= outer; k += 0.35) {
+        const col = k > outer - 1.1 ? WCOL.hi : k < inner + 1.2 ? WCOL.gold : k > outer - 2.6 ? WCOL.a : WCOL.d;
+        T(i, k, col);
+      }
+    }
+    // Rear piercing fluke beak (-k)
+    for (let i = 27.5; i <= 31.5; i += 0.35) {
+      const u = Math.abs(i - 29.5) / 2.0;
+      const tip = 5.4 * (1 - u * 0.72);
+      for (let k = 1.0; k <= tip; k += 0.35) T(i, -k, k > tip - 1.0 ? WCOL.hi : WCOL.b);
+    }
+    emitWGlow(T, 29.2, 5.5, WCOL.gold, 5.5);
+  } },
+  axe: { two: -7.5, draw(T) {
+    haft(T, -11, 24, WCOL.wood, WCOL.woodD, 0.78);
+    blade(T, 24, 5.2, 1.35);
+    for (let i = 15.5; i <= 24.5; i += 0.35) {
+      const u = (i - 20) / 4.5, inner = 1.2 + u * u * 1.6, outer = 8.4 - u * u * 1.2;
+      for (let k = inner; k <= outer; k += 0.35)
+        T(i, k, k > outer - 1.0 ? WCOL.hi : k < inner + 1.1 ? WCOL.gold : k > outer - 2.4 ? WCOL.a : WCOL.d);
+    }
+    for (let i = 18.5; i <= 21.5; i += 0.35) for (let k = -3.4; k <= -1.0; k += 0.35) T(i, k, WCOL.goldD);
+    emitWGlow(T, 20, 5.5, WCOL.gold, 4.5);
   } },
   staff: { two: -7.5, draw(T) {
     haft(T, -12, 22, WCOL.wood, WCOL.woodD, 0.72);
-    for (let k = -2.8; k <= 2.8; k += 0.35) T(22.2, k, WCOL.gold);
+    for (let k = -2.8; k <= 2.8; k += 0.35) (T(21.6, k, WCOL.goldD), T(22.2, k, WCOL.gold));
     for (let i = 22.8; i <= 29; i += 0.35) {
       const spread = (i - 22.5) * 0.48;
       T(i, -spread, WCOL.gold);
@@ -318,36 +408,76 @@ export const WEAPONS = {
     const orbCenter = T.at(26.2, 0);
     sphere(orbCenter, 2.7, PART.weapon, 2, WCOL.a);
     sphere([orbCenter[0] - 0.6, orbCenter[1] + 0.6, orbCenter[2] + 0.5], 1.2, PART.weapon, 2, WCOL.hi);
-    if (COLLECT_GLOWS) {
-      COLLECT_GLOWS.push({ x: orbCenter[0] * renderScale, y: -orbCenter[1] * renderScale, color: WCOL.a, radius: 7 * renderScale });
+    emitWGlow(T, 26.2, 0, WCOL.gold, 7);
+  } },
+  runic_staff: { two: -7.5, draw(T) {
+    haft(T, -12, 21.8, WCOL.wood, WCOL.woodD, 0.75);
+    for (const ri of [8, 15, 21.6]) for (let k = -1.6; k <= 1.6; k += 0.35) T(ri, k, WCOL.gold);
+    // Crescent moon rune cradle
+    const cx = 26.8;
+    for (let a = -2.25; a <= 2.25; a += 0.14) {
+      const ri = cx - Math.cos(a) * 4.4, rk = Math.sin(a) * 4.6;
+      T(ri, rk, Math.abs(a) > 1.7 ? WCOL.hi : WCOL.gold);
+      T(ri - 0.6, rk, WCOL.goldD);
     }
+    // Floating diamond crystal gem inside crescent
+    for (let di = -2.4; di <= 2.4; di += 0.35) {
+      const kw = (2.4 - Math.abs(di)) * 0.78;
+      for (let dk = -kw; dk <= kw; dk += 0.35) T(cx + di, dk, dk < -kw * 0.25 ? WCOL.hi : dk > kw * 0.35 ? WCOL.goldD : WCOL.gold);
+    }
+    emitWGlow(T, cx, 0, WCOL.gold, 8);
+  } },
+  grimoire_staff: { two: -7.2, draw(T) {
+    haft(T, -11, 20.5, WCOL.dark, WCOL.goldD, 0.72);
+    for (let k = -2.8; k <= 2.8; k += 0.35) T(20.8, k, WCOL.gold);
+    // Floating open mystic grimoire orb hovering above staff crown
+    const cx = 26.5;
+    for (let di = -3.2; di <= 3.2; di += 0.35) {
+      const arch = Math.abs(di) * 0.22;
+      for (let dk = -4.2; dk <= 4.2; dk += 0.35) {
+        const cover = Math.abs(di) > 2.5 || Math.abs(dk) > 3.4;
+        const spine = Math.abs(dk) < 0.55;
+        T(cx + di, dk, spine ? WCOL.gold : cover ? WCOL.b : dk < 0 ? WCOL.hi : WCOL.a, arch);
+      }
+    }
+    const orbPt = T.at(cx + 0.5, 0);
+    sphere(orbPt, 1.55, PART.weapon, 2, WCOL.gold);
+    emitWGlow(T, cx, 0, WCOL.gold, 8.5);
   } },
   dagger: { draw(T) {
-    haft(T, -2.4, 1.8, WCOL.grip, WCOL.gripD);
-    for (let k = -2.6; k <= 2.6; k += 0.35) T(2.2, k, WCOL.goldD);
-    blade(T, 2.6, 10, 1.3);
+    haft(T, -2.5, 1.9, WCOL.grip, WCOL.gripD, 0.7);
+    // Angled knuckle guard bar wrapping grip
+    for (let k = -2.8; k <= 2.8; k += 0.35) T(2.2, k, k < 0 ? WCOL.gold : WCOL.goldD);
+    for (let i = -2.2; i <= 2.2; i += 0.35) T(i, 2.5, WCOL.goldD);
+    blade(T, 2.6, 10.5, 1.4);
+    emitWGlow(T, 11.5, 0, ACTIVE_THEME.weaponCursed ? CURSED_CRIMSON : WCOL.gold, 3.8);
   } },
   spear: { two: -12, draw(T) {
-    haft(T, -18, 36, WCOL.wood, WCOL.woodD, 0.5);
-    blade(T, 36, 11, 2);
-    for (let k = -2.4; k <= 2.4; k += 0.35) T(36, k, WCOL.goldD);
+    haft(T, -18, 36, WCOL.wood, WCOL.woodD, 0.52);
+    blade(T, 36, 11.5, 2.05);
+    for (let k = -2.6; k <= 2.6; k += 0.35) T(36, k, WCOL.gold);
+    emitWGlow(T, 44, 0, WCOL.gold, 4.5);
   } },
   hammer: { two: -7, draw(T) {
     for (const lift of [-0.8, 0, 0.8]) for (let i = -10; i <= 18; i += 0.35) for (let k = -0.8; k <= 0.81; k += 0.35) T(i, k, k > 0.1 ? WCOL.woodD : WCOL.wood, lift);
-    // the head is a block: its two faces, and the steel between them
+    // Beveled warhammer head with glowing etched forge runes
     for (let i = 18; i <= 28; i += 0.35) for (let k = -9; k <= 9; k += 0.35) {
-      const face = Math.abs(k) > 7.4 ? (k < 0 ? WCOL.a : WCOL.d) : i < 20 ? WCOL.hi : i > 26.4 ? WCOL.d : Math.abs(k) < 2 ? WCOL.gold : WCOL.b;
+      if ((i < 19 || i > 27) && Math.abs(k) > 8.1) continue;
+      const rune = Math.abs(i - 23) < 1.1 && (Math.abs(k) < 2.2 || (Math.abs(k) > 4.4 && Math.abs(k) < 6.4));
+      const face = rune ? WCOL.hi : Math.abs(k) > 7.4 ? (k < 0 ? WCOL.a : WCOL.d) : i < 20 ? WCOL.hi : i > 26.4 ? WCOL.d : Math.abs(k) < 2 ? WCOL.gold : WCOL.b;
       T(i, k, face, 4.5);
       T(i, k, face, -4.5);
-      if (i < 18.4 || i > 27.6 || Math.abs(k) > 8.6) for (let l = -4; l <= 4; l += 0.35) T(i, k, k < 0 ? WCOL.a : i > 27.6 ? WCOL.d : WCOL.b, l);
+      if (i < 18.6 || i > 27.4 || Math.abs(k) > 8.4) for (let l = -4; l <= 4; l += 0.35) T(i, k, k < 0 ? WCOL.a : i > 27.4 ? WCOL.d : WCOL.b, l);
     }
+    emitWGlow(T, 23, 0, WCOL.gold, 6.2);
   } },
   scythe: { two: -11, draw(T) {
-    haft(T, -16, 31, WCOL.dark, WCOL.darkD, 0.5);
+    haft(T, -16, 31, WCOL.dark, WCOL.darkD, 0.52);
     for (let j = 0; j <= 28; j += 0.35) {
-      const u = j / 28, w = 3.2 * (1 - u) + 0.3, b = 31.5 - u * u * 12;
-      for (let k = -w; k <= w; k += 0.35) T(b + k, j + 0.8, k > w * 0.3 ? WCOL.hi : k < -w * 0.4 ? WCOL.d : WCOL.b);
+      const u = j / 28, w = 3.2 * (1 - u) + 0.35, b = 31.5 - u * u * 12;
+      for (let k = -w; k <= w; k += 0.35) T(b + k, j + 0.8, k > w * 0.35 ? WCOL.hi : Math.abs(k) < 0.45 ? WCOL.gold : k < -w * 0.4 ? WCOL.d : WCOL.b);
     }
+    emitWGlow(T, 24, 16, ACTIVE_THEME.weaponCursed ? CURSED_CRIMSON : WCOL.gold, 5.5);
   } },
   claw: { draw(T) {
     for (const q0 of [-2.4, 0, 2.4])
@@ -357,103 +487,146 @@ export const WEAPONS = {
         if (u < 0.6) T(i, k + 0.8, WCOL.d);
       }
   } },
+  shortbow: { across: true, draw(T, q, off) {
+    for (let u = -1; u <= 1.001; u += 0.03) {
+      const k = u * 13.5, i = 5.2 * (1 - u * u) - 1;
+      T(i, k, Math.abs(u) < 0.16 ? WCOL.grip : Math.abs(u) > 0.82 ? WCOL.gold : WCOL.wood);
+      T(i + 0.8, k, WCOL.woodD);
+    }
+    drawBowString(T, T.at(-1, -13.5), T.at(-1, 13.5), q, off, WCOL.a, WCOL.wood, 12);
+    emitWGlow(T, 4.2, 0, WCOL.gold, 4.0);
+  } },
   bow: { across: true, draw(T, q, off) {
     for (let u = -1; u <= 1.001; u += 0.025) {
       const k = u * 17, i = 6 * (1 - u * u) - 1;
-      T(i, k, Math.abs(u) > 0.85 ? WCOL.goldD : WCOL.wood);
+      T(i, k, Math.abs(u) > 0.85 ? WCOL.gold : WCOL.wood);
       T(i + 0.8, k, WCOL.woodD);
     }
-    const tipA = T.at(-1, -17), tipB = T.at(-1, 17), mid = q.pull ? off : T.at(-1, 0);
-    const line = (A, B, c) => {
-      const n = Math.max(2, Math.ceil(len(sub(B, A)) / 0.35)), Z = WCOL.a;
-      for (let k = 0; k <= n; k++) {
-        const P = add(A, mul(sub(B, A), k / n)), wx = Math.round(P[0] * renderScale), wy = Math.round(P[1] * renderScale), idx = (OY - wy) * BW + (OX + wx);
-        curFrameIndex = -1;
-        plot(idx, P[2] * renderScale + 0.05, 2, PART.weapon, 2, wx, wy, c ?? Z);
-      }
-    };
-    line(tipA, mid);
-    line(tipB, mid);
-    if (q.nocked) {
-      const nock = mid, tip = T.at(13, 0);
-      line(nock, tip, WCOL.wood);
-      for (let i = 9; i <= 13; i += 0.35) for (let k = -(13 - i) * 0.45; k <= (13 - i) * 0.45; k += 0.35) T(i, k, WCOL.hi);
+    drawBowString(T, T.at(-1, -17), T.at(-1, 17), q, off, WCOL.a, WCOL.wood, 13);
+    emitWGlow(T, 5, 0, WCOL.gold, 4.2);
+  } },
+  longbow: { across: true, draw(T, q, off) {
+    for (let u = -1; u <= 1.001; u += 0.02) {
+      const au = Math.abs(u), k = u * 19.5, i = 6.6 * (1 - u * u) - 1;
+      T(i, k, au < 0.14 ? WCOL.gold : au > 0.84 ? WCOL.gold : WCOL.wood);
+      T(i + 0.9, k, au > 0.84 ? WCOL.goldD : WCOL.woodD);
     }
+    drawBowString(T, T.at(-1, -19.5), T.at(-1, 19.5), q, off, WCOL.hi, WCOL.gold, 15.5);
+    emitWGlow(T, -1, -19.5, WCOL.gold, 3.8);
+    emitWGlow(T, -1, 19.5, WCOL.gold, 3.8);
   } },
   recurve_bow: { across: true, draw(T, q, off) {
     for (let u = -1; u <= 1.001; u += 0.022) {
       const au = Math.abs(u);
-      const k = u * 18, i = 6.5 * (1 - u * u) + (au > 0.72 ? (au - 0.72) * 7.5 : 0) - 1;
-      T(i, k, au > 0.78 ? WCOL.gold : WCOL.b);
+      const k = u * 18, i = 6.5 * (1 - u * u) + (au > 0.70 ? (au - 0.70) * 8.2 : 0) - 1;
+      T(i, k, au > 0.76 ? WCOL.gold : au < 0.16 ? WCOL.a : WCOL.b);
       T(i + 0.9, k, WCOL.d);
     }
-    const tipA = T.at(1.2, -18), tipB = T.at(1.2, 18), mid = q.pull ? off : T.at(-1, 0);
-    const line = (A, B, c) => {
-      const n = Math.max(2, Math.ceil(len(sub(B, A)) / 0.35)), Z = WCOL.hi;
-      for (let k = 0; k <= n; k++) {
-        const P = add(A, mul(sub(B, A), k / n)), wx = Math.round(P[0] * renderScale), wy = Math.round(P[1] * renderScale), idx = (OY - wy) * BW + (OX + wx);
-        curFrameIndex = -1;
-        plot(idx, P[2] * renderScale + 0.05, 2, PART.weapon, 2, wx, wy, c ?? Z);
-      }
-    };
-    line(tipA, mid);
-    line(tipB, mid);
-    if (q.nocked) {
-      const nock = mid, tip = T.at(14, 0);
-      line(nock, tip, WCOL.gold);
-      for (let i = 10; i <= 14; i += 0.35) for (let k = -(14 - i) * 0.45; k <= (14 - i) * 0.45; k += 0.35) T(i, k, WCOL.hi);
+    drawBowString(T, T.at(1.4, -18), T.at(1.4, 18), q, off, WCOL.hi, WCOL.gold, 14);
+    emitWGlow(T, 1.4, -18, WCOL.gold, 4.0);
+    emitWGlow(T, 1.4, 18, WCOL.gold, 4.0);
+  } },
+  elemental_bow: { across: true, draw(T, q, off) {
+    // Split arcane limbs + floating crystal tips + glowing energy bowstring!
+    for (let u = -0.82; u <= 0.821; u += 0.024) {
+      const au = Math.abs(u), k = u * 18.5, i = 7.0 * (1 - u * u) + (au > 0.55 ? (au - 0.55) * 6.5 : 0) - 1;
+      T(i, k, au < 0.2 ? WCOL.gold : WCOL.a);
+      T(i + 0.9, k, WCOL.d);
     }
+    for (const sgn of [-1, 1]) {
+      const pt = T.at(2.4, sgn * 18.6);
+      sphere(pt, 1.6, PART.weapon, 2, WCOL.gold);
+      sphere([pt[0] - 0.4, pt[1] + 0.4, pt[2] + 0.4], 0.8, PART.weapon, 2, WCOL.hi);
+      emitWGlow(T, 2.4, sgn * 18.6, WCOL.gold, 5.8);
+    }
+    drawBowString(T, T.at(2.4, -18.6), T.at(2.4, 18.6), q, off, WCOL.gold, WCOL.hi, 15.5);
   } },
   crossbow: { across: true, draw(T, q) {
-    // Central mechanical stock & grip
     for (let i = -3; i <= 13; i += 0.35) for (let k = -3.8; k <= -1.8; k += 0.35) T(i, k, k < -3.2 ? WCOL.a : k > -2.3 ? WCOL.d : WCOL.b);
     for (let i = -1.5; i <= 1.2; i += 0.35) for (let k = -2; k <= 2.2; k += 0.35) T(i, k, WCOL.gripD);
-    // Horizontal bow prod limbs at front
     for (let u = -1; u <= 1.001; u += 0.04) {
       const k = -2.8 + u * 8.5, i = 11.5 - Math.abs(u) * 3.5;
       T(i, k, Math.abs(u) > 0.78 ? WCOL.gold : WCOL.d);
       T(i + 0.7, k, WCOL.a);
     }
-    if (q.nocked !== false) {
-      for (let i = 3; i <= 15; i += 0.4) T(i, -2.8, i > 12 ? WCOL.hi : WCOL.gold);
-    }
+    if (q.nocked !== false) for (let i = 3; i <= 15; i += 0.4) T(i, -2.8, i > 12 ? WCOL.hi : WCOL.gold);
+    emitWGlow(T, 14, -2.8, WCOL.gold, 4.0);
   } },
   heavy_crossbow: { two: -5, across: true, draw(T) {
-    for (let i = -5; i <= 16; i += 0.35) for (let k = -4.8; k <= -1.6; k += 0.35) T(i, k, k < -4.0 ? WCOL.a : k > -2.2 ? WCOL.d : WCOL.b);
+    // Reinforced two-handed shoulder stock + heavy steel prod
+    for (let i = -6.2; i <= -2.5; i += 0.35) for (let k = -4.2; k <= 0.4; k += 0.35) T(i, k, k < -2.6 ? WCOL.wood : WCOL.woodD);
+    for (let i = -3; i <= 16.5; i += 0.35) for (let k = -4.9; k <= -1.5; k += 0.35) T(i, k, k < -4.1 ? WCOL.a : k > -2.2 ? WCOL.d : WCOL.b);
     for (let i = -2; i <= 1.5; i += 0.35) for (let k = -2; k <= 2.5; k += 0.35) T(i, k, WCOL.gripD);
-    for (let u = -1; u <= 1.001; u += 0.035) {
-      const k = -3.2 + u * 11, i = 14 - Math.abs(u) * 4.5;
-      T(i, k, Math.abs(u) > 0.72 ? WCOL.gold : WCOL.d);
-      T(i + 0.9, k, WCOL.b);
+    for (let u = -1; u <= 1.001; u += 0.032) {
+      const k = -3.2 + u * 11.5, i = 14.4 - Math.abs(u) * 4.6;
+      T(i, k, Math.abs(u) > 0.72 ? WCOL.gold : WCOL.a);
+      T(i + 1.0, k, WCOL.d);
     }
-    for (let i = 4; i <= 18.5; i += 0.4) T(i, -3.2, i > 14 ? WCOL.hi : WCOL.gold);
+    for (let i = 4; i <= 19; i += 0.38) T(i, -3.2, i > 14.5 ? WCOL.hi : WCOL.gold);
+    emitWGlow(T, 18.2, -3.2, WCOL.gold, 5.2);
   } },
   repeating_crossbow: { across: true, draw(T) {
-    // Magazine box + sleek prod
-    for (let i = -2; i <= 13; i += 0.35) for (let k = -4.2; k <= -1.8; k += 0.35) T(i, k, k < -3.6 ? WCOL.a : k > -2.3 ? WCOL.d : WCOL.b);
-    for (let i = 2; i <= 8; i += 0.35) for (let k = -6.2; k <= -4.0; k += 0.35) T(i, k, (i < 3 || i > 7) ? WCOL.gold : WCOL.goldD);
-    for (let u = -1; u <= 1.001; u += 0.04) {
-      const k = -2.8 + u * 8, i = 11.5 - Math.abs(u) * 3;
-      T(i, k, Math.abs(u) > 0.78 ? WCOL.hi : WCOL.a);
+    // Sleek frame + prominent raised top bolt magazine hopper
+    for (let i = -2.5; i <= 13.5; i += 0.35) for (let k = -4.2; k <= -1.8; k += 0.35) T(i, k, k < -3.6 ? WCOL.a : k > -2.3 ? WCOL.d : WCOL.b);
+    for (let i = -1.5; i <= 1.2; i += 0.35) for (let k = -2; k <= 2.2; k += 0.35) T(i, k, WCOL.gripD);
+    for (let i = 1.5; i <= 9.2; i += 0.35) for (let k = -7.2; k <= -4.0; k += 0.35) {
+      const edge = i < 2.4 || i > 8.3 || k < -6.4;
+      const boltTick = !edge && Math.floor(k * -1.4) % 2 === 0;
+      T(i, k, edge ? WCOL.gold : boltTick ? WCOL.hi : WCOL.goldD);
     }
-    for (let i = 4; i <= 15.5; i += 0.4) T(i, -2.8, WCOL.hi);
+    for (let u = -1; u <= 1.001; u += 0.04) {
+      const k = -2.8 + u * 8.2, i = 11.8 - Math.abs(u) * 3.1;
+      T(i, k, Math.abs(u) > 0.76 ? WCOL.hi : WCOL.a);
+    }
+    for (let i = 4; i <= 16; i += 0.4) T(i, -2.8, WCOL.hi);
+    emitWGlow(T, 5.5, -5.6, WCOL.gold, 4.5);
+  } },
+  precision_crossbow: { two: -4.5, across: true, draw(T) {
+    // Elongated sniper rail + raised glowing optic scope
+    for (let i = -5.5; i <= 19.5; i += 0.35) for (let k = -4.0; k <= -2.0; k += 0.35) T(i, k, k < -3.4 ? WCOL.a : k > -2.4 ? WCOL.d : WCOL.b);
+    for (let i = -1.5; i <= 1.2; i += 0.35) for (let k = -2; k <= 2.3; k += 0.35) T(i, k, WCOL.dark);
+    // Optic scope + mounts + glowing front/rear lenses
+    for (const mi of [3.2, 8.2]) for (let k = -5.2; k <= -3.8; k += 0.35) T(mi, k, WCOL.darkD);
+    for (let i = 1.5; i <= 10.2; i += 0.35) for (let k = -7.0; k <= -5.0; k += 0.35) {
+      T(i, k, i > 9.3 ? WCOL.hi : i < 2.2 ? WCOL.gold : k < -6.3 ? WCOL.a : WCOL.dark);
+    }
+    for (let u = -1; u <= 1.001; u += 0.036) {
+      const k = -3.0 + u * 9.5, i = 17.0 - Math.abs(u) * 3.8;
+      T(i, k, Math.abs(u) > 0.75 ? WCOL.gold : WCOL.b);
+    }
+    for (let i = 6; i <= 21.5; i += 0.4) T(i, -3.0, i > 17.5 ? WCOL.hi : WCOL.gold);
+    emitWGlow(T, 9.8, -6.0, WCOL.gold, 5.0);
+    emitWGlow(T, 20.5, -3.0, WCOL.hi, 4.5);
   } },
   pistol: { across: true, draw(T) {
     for (let i = -1; i <= 10.5; i += 0.35) for (let k = -4.2; k <= -2.1; k += 0.35) T(i, k, k < -3.5 ? WCOL.a : k > -2.7 ? WCOL.d : WCOL.b);
     for (let i = -1.2; i <= 1.4; i += 0.35) for (let k = -2.4; k <= 2.4; k += 0.35) T(i, k, WCOL.gripD);
     T(10, -4.6, WCOL.hi);
-    if (COLLECT_GLOWS) {
-      const tip = T.at(10.5, -3.2);
-      COLLECT_GLOWS.push({ x: tip[0] * renderScale, y: -tip[1] * renderScale, color: WCOL.hi, radius: 5 * renderScale });
+    emitWGlow(T, 10.5, -3.2, WCOL.gold, 5);
+  } },
+  pulse_carbine: { two: -4.2, across: true, draw(T) {
+    // Shoulder stock + receiver + dual glowing coil rings + muzzle capacitor fins
+    for (let i = -6.8; i <= -1.4; i += 0.35) for (let k = -3.6; k <= 0.4; k += 0.35) T(i, k, k < -2.2 ? WCOL.b : WCOL.darkD);
+    for (let i = -1.5; i <= 16.5; i += 0.35) for (let k = -4.5; k <= -1.9; k += 0.35) T(i, k, k < -3.7 ? WCOL.a : k > -2.5 ? WCOL.d : WCOL.b);
+    for (let i = -1.2; i <= 1.4; i += 0.35) for (let k = -2.2; k <= 2.4; k += 0.35) T(i, k, WCOL.gripD);
+    // Dual glowing energy coil rings
+    for (const ci of [6.5, 11.0]) {
+      for (let k = -5.1; k <= -1.4; k += 0.35) {
+        T(ci, k, Math.abs(k + 3.2) < 1.1 ? WCOL.hi : WCOL.gold);
+        T(ci + 0.7, k, WCOL.goldD);
+      }
     }
+    // Muzzle capacitor prongs
+    for (let i = 15.2; i <= 17.8; i += 0.35) (T(i, -5.0, WCOL.gold), T(i, -1.5, WCOL.goldD));
+    emitWGlow(T, 17.2, -3.2, WCOL.gold, 6.2);
   } },
   launcher: { two: -9, draw(T) {
-    for (let i = -14; i <= 22; i += 0.35) for (let k = -6; k <= -1; k += 0.35) T(i, k, k < -4.8 ? WCOL.oliveA : k > -2.2 ? WCOL.oliveD : Math.abs(i - 3) < 1.4 ? WCOL.gold : WCOL.olive);
-    for (let k = -6.8; k <= -0.2; k += 0.35) (T(22.4, k, WCOL.b), T(-14.4, k, WCOL.d));
-    if (COLLECT_GLOWS) {
-      const tip = T.at(22.4, -3.5);
-      COLLECT_GLOWS.push({ x: tip[0] * renderScale, y: -tip[1] * renderScale, color: WCOL.gold, radius: 6 * renderScale });
+    for (let i = -14; i <= 22; i += 0.35) for (let k = -6; k <= -1; k += 0.35) {
+      const bandGlow = Math.abs(i - 3) < 1.4 || Math.abs(i - 13) < 1.0;
+      T(i, k, bandGlow ? (Math.abs(k + 3.5) < 1.1 ? WCOL.hi : WCOL.gold) : k < -4.8 ? WCOL.oliveA : k > -2.2 ? WCOL.oliveD : WCOL.olive);
     }
+    for (let k = -6.8; k <= -0.2; k += 0.35) (T(22.4, k, WCOL.b), T(-14.4, k, WCOL.d));
+    emitWGlow(T, 22.4, -3.5, WCOL.gold, 6.5);
   } },
   handle: { draw(T) {
     haft(T, -2.6, 6, WCOL.grip, WCOL.gripD);
@@ -469,18 +642,15 @@ export const WEAPONS = {
       T(3.2 + sweepFwd, k, WCOL.goldD);
     }
     // Broad twin-fuller blade with glowing prism energy channel
-    blade(T, 3.4, 33, 3.4);
+    blade(T, 3.4, 33, 3.4, true);
     for (let i = 5; i <= 31; i += 0.35) {
       T(i, 0, i % 3 < 1.5 ? WCOL.hi : WCOL.gold);
       T(i, -0.5, WCOL.hi);
     }
     const gemPt = T.at(3.6, 0);
     sphere(gemPt, 1.5, PART.weapon, 2, WCOL.hi);
-    if (COLLECT_GLOWS) {
-      COLLECT_GLOWS.push({ x: gemPt[0] * renderScale, y: -gemPt[1] * renderScale, color: WCOL.gold, radius: 6 * renderScale });
-      const tip = T.at(33, 0);
-      COLLECT_GLOWS.push({ x: tip[0] * renderScale, y: -tip[1] * renderScale, color: WCOL.hi, radius: 6 * renderScale });
-    }
+    emitWGlow(T, 3.6, 0, WCOL.gold, 6);
+    emitWGlow(T, 33, 0, WCOL.hi, 6.2);
   } },
   null_sever: { two: -5.2, draw(T) {
     haft(T, -7.8, 2.2, WCOL.dark, WCOL.darkD, 0.9);
@@ -500,19 +670,15 @@ export const WEAPONS = {
         T(i, k, col);
       }
     }
-    // Floating glitch fragments near rift
     for (const [fi, fk] of [[20.4, 0], [18.5, 4.6], [22.8, -4.4]]) {
       T(fi, fk, WCOL.hi);
       T(fi + 0.5, fk, WCOL.gold);
     }
-    if (COLLECT_GLOWS) {
-      const rift = T.at(20.4, 0);
-      COLLECT_GLOWS.push({ x: rift[0] * renderScale, y: -rift[1] * renderScale, color: WCOL.gold, radius: 7.5 * renderScale });
-    }
+    emitWGlow(T, 20.4, 0, WCOL.gold, 7.5);
   } },
   greataxe: { two: -9.0, draw(T) {
     haft(T, -13, 27, WCOL.wood, WCOL.woodD, 0.85);
-    blade(T, 27, 6.5, 1.5);
+    blade(T, 27, 6.5, 1.5, true);
     // Double-bit crescent battleaxe heads
     for (const sgn of [-1, 1]) {
       for (let i = 15.5; i <= 26.5; i += 0.35) {
@@ -520,16 +686,15 @@ export const WEAPONS = {
         const inner = 1.4 + u * u * 2.2;
         const outer = 9.4 - u * u * 1.4;
         for (let k = inner; k <= outer; k += 0.35) {
-          const col = k > outer - 1.1 ? WCOL.hi : k < inner + 1.2 ? WCOL.gold : sgn < 0 ? WCOL.a : WCOL.d;
+          const rune = Math.abs(u) < 0.22 && Math.abs(k - 5.2) < 1.0;
+          const col = rune ? WCOL.hi : k > outer - 1.1 ? WCOL.hi : k < inner + 1.2 ? WCOL.gold : sgn < 0 ? WCOL.a : WCOL.d;
           T(i, sgn * k, col);
         }
       }
     }
     const core = T.at(21, 0);
     sphere(core, 1.7, PART.weapon, 2, WCOL.gold);
-    if (COLLECT_GLOWS) {
-      COLLECT_GLOWS.push({ x: core[0] * renderScale, y: -core[1] * renderScale, color: WCOL.gold, radius: 5.5 * renderScale });
-    }
+    emitWGlow(T, 21, 0, WCOL.gold, 6.0);
   } },
   astral_staff: { two: -7.5, draw(T) {
     haft(T, -12, 21.5, WCOL.dark, WCOL.goldD, 0.78);
@@ -544,52 +709,39 @@ export const WEAPONS = {
     const orbCenter = T.at(cx, 0);
     sphere(orbCenter, 3.0, PART.weapon, 2, WCOL.a);
     sphere([orbCenter[0] - 0.7, orbCenter[1] + 0.7, orbCenter[2] + 0.6], 1.4, PART.weapon, 2, WCOL.hi);
-    // Crown tip star
     const tipStar = T.at(cx + 6.4, 0);
     sphere(tipStar, 1.0, PART.weapon, 2, WCOL.hi);
-    if (COLLECT_GLOWS) {
-      COLLECT_GLOWS.push({ x: orbCenter[0] * renderScale, y: -orbCenter[1] * renderScale, color: WCOL.a, radius: 8.5 * renderScale });
-    }
+    emitWGlow(T, cx, 0, WCOL.gold, 8.5);
   } },
   twin_quantum: { draw(T) {
     haft(T, -2.8, 2.0, WCOL.dark, WCOL.darkD, 0.72);
     for (let k = -3.2; k <= 3.2; k += 0.35) T(2.3, k, WCOL.gold);
-    // Curved plasma energy blade
-    for (let i = 2.6; i <= 16.5; i += 0.35) {
-      const u = (i - 2.6) / 13.9;
+    // Serrated/plasma curved energy blade with glowing edge
+    for (let i = 2.6; i <= 16.8; i += 0.35) {
+      const u = (i - 2.6) / 14.2;
       const curve = u * u * 3.2;
-      const wd = 1.65 * (u > 0.72 ? (1.03 - u) / 0.31 : 1);
+      const serrate = u > 0.15 && u < 0.75 && Math.floor(u * 12) % 2 === 0 ? 0.45 : 0;
+      const wd = 1.65 * (u > 0.72 ? (1.03 - u) / 0.31 : 1) + serrate * 0.5;
       for (let k = -wd; k <= wd + 0.01; k += 0.35) {
-        T(i, curve + k, k < -wd * 0.25 ? WCOL.hi : k > wd * 0.35 ? WCOL.d : WCOL.a);
+        const edgeCol = ACTIVE_THEME.weaponCursed ? CURSED_CRIMSON : WCOL.hi;
+        T(i, curve + k, k < -wd * 0.32 ? edgeCol : Math.abs(k) < 0.4 ? WCOL.gold : k > wd * 0.35 ? WCOL.d : WCOL.a);
       }
     }
-    if (COLLECT_GLOWS) {
-      const tip = T.at(15.2, 2.8);
-      COLLECT_GLOWS.push({ x: tip[0] * renderScale, y: -tip[1] * renderScale, color: WCOL.a, radius: 5.5 * renderScale });
-    }
+    emitWGlow(T, 15.2, 2.8, ACTIVE_THEME.weaponCursed ? CURSED_CRIMSON : WCOL.gold, 5.8);
   } },
   rail_cannon: { two: -9, draw(T) {
-    // Upper & lower magnetic accelerator rails + glowing energy core channel
     for (let i = -13; i <= 24; i += 0.35) {
       for (let k = -6.8; k <= -4.6; k += 0.35) T(i, k, k < -5.8 ? WCOL.oliveA : WCOL.olive);
       for (let k = -2.2; k <= -0.3; k += 0.35) T(i, k, k > -1.0 ? WCOL.oliveD : WCOL.olive);
-      if (i < 16) {
-        for (let k = -4.5; k <= -2.3; k += 0.35) T(i, k, WCOL.dark);
-      }
+      if (i < 16) for (let k = -4.5; k <= -2.3; k += 0.35) T(i, k, WCOL.dark);
     }
-    // Glowing plasma accelerator coils between twin rails
     for (const ci of [2, 8, 14, 20]) {
-      for (let k = -4.6; k <= -2.2; k += 0.35) T(ci, k, ci >= 14 ? WCOL.hi : WCOL.gold);
-      for (let k = -4.6; k <= -2.2; k += 0.35) T(ci + 0.6, k, WCOL.gold);
+      for (let k = -4.6; k <= -2.2; k += 0.35) (T(ci, k, ci >= 14 ? WCOL.hi : WCOL.gold), T(ci + 0.6, k, WCOL.gold));
     }
-    if (COLLECT_GLOWS) {
-      const tip = T.at(23.5, -3.4);
-      COLLECT_GLOWS.push({ x: tip[0] * renderScale, y: -tip[1] * renderScale, color: WCOL.gold, radius: 7.5 * renderScale });
-    }
+    emitWGlow(T, 23.5, -3.4, WCOL.gold, 7.5);
   } },
   b1_refract_lance: { two: -8.5, draw(T) {
     haft(T, -12, 20, WCOL.dark, WCOL.darkD, 0.55);
-    // Twin crystal prism collar fins
     for (let k = -4.6; k <= 4.6; k += 0.35) {
       const fwd = Math.abs(k) * 0.42;
       T(19.5 + fwd, k, Math.abs(k) > 3.0 ? WCOL.hi : WCOL.gold);
@@ -597,63 +749,42 @@ export const WEAPONS = {
     }
     const corePt = T.at(21.2, 0);
     sphere(corePt, 1.7, PART.weapon, 2, WCOL.gold);
-    // Faceted elongated diamond refraction lance head
     for (let i = 22; i <= 35; i += 0.35) {
       const u = (i - 22) / 13;
       const wd = u < 0.22 ? 1.4 + u * 6.0 : Math.max(0.25, (1 - (u - 0.22) / 0.78) * 2.75);
       for (let k = -wd; k <= wd + 0.01; k += 0.35) {
-        const col = Math.abs(k) < 0.55 ? WCOL.hi : k < 0 ? WCOL.a : WCOL.d;
-        T(i, k, col);
+        T(i, k, Math.abs(k) < 0.55 ? WCOL.hi : k < 0 ? WCOL.a : WCOL.d);
       }
     }
-    if (COLLECT_GLOWS) {
-      COLLECT_GLOWS.push({ x: corePt[0] * renderScale, y: -corePt[1] * renderScale, color: WCOL.gold, radius: 5.5 * renderScale });
-      const tip = T.at(34, 0);
-      COLLECT_GLOWS.push({ x: tip[0] * renderScale, y: -tip[1] * renderScale, color: WCOL.hi, radius: 5 * renderScale });
-    }
+    emitWGlow(T, 21.2, 0, WCOL.gold, 5.5);
+    emitWGlow(T, 34, 0, WCOL.hi, 5);
   } },
   b1_tempest_astrolabe: { two: -7.5, draw(T) {
     haft(T, -12, 21.5, WCOL.wood, WCOL.woodD, 0.72);
     for (let k = -3.0; k <= 3.0; k += 0.35) T(21.8, k, WCOL.gold);
     const cx = 27.6;
-    // Outer brass/gold astrolabe ring + cardinal points
     for (let a = 0; a < Math.PI * 2; a += 0.13) {
       T(cx + Math.cos(a) * 5.6, Math.sin(a) * 5.6, Math.abs(Math.sin(a)) > 0.75 ? WCOL.hi : WCOL.gold);
-      // Inner tilted gyroscope ring
       T(cx + Math.cos(a + 0.4) * 4.4, Math.sin(a + 0.4) * 2.6, WCOL.goldD);
     }
-    for (const [pi, pk] of [[cx + 6.6, 0], [cx - 6.2, 0], [cx, -6.5], [cx, 6.5]]) {
-      T(pi, pk, WCOL.hi);
-    }
+    for (const [pi, pk] of [[cx + 6.6, 0], [cx - 6.2, 0], [cx, -6.5], [cx, 6.5]]) T(pi, pk, WCOL.hi);
     const orbCenter = T.at(cx, 0);
     sphere(orbCenter, 2.6, PART.weapon, 2, WCOL.a);
     sphere([orbCenter[0] - 0.6, orbCenter[1] + 0.6, orbCenter[2] + 0.5], 1.2, PART.weapon, 2, WCOL.hi);
-    if (COLLECT_GLOWS) {
-      COLLECT_GLOWS.push({ x: orbCenter[0] * renderScale, y: -orbCenter[1] * renderScale, color: WCOL.a, radius: 8.5 * renderScale });
-    }
+    emitWGlow(T, cx, 0, WCOL.gold, 8.5);
   } },
   b1_chrono_disruptor: { two: -9, draw(T) {
-    // Rear stock + angled heavy grip
     for (let i = -13; i <= -5; i += 0.35) for (let k = -4.2; k <= 0.6; k += 0.35) T(i, k, k < -2.6 ? WCOL.oliveA : WCOL.oliveD);
     for (let i = -3; i <= 1.2; i += 0.35) for (let k = -1.2; k <= 3.4; k += 0.35) T(i, k, WCOL.dark);
-    // Twin splayed chrono accelerator prongs + glowing core channel
     for (let i = -5; i <= 24.5; i += 0.35) {
       const splay = i > 16 ? (i - 16) * 0.14 : 0;
       for (let k = -6.8 - splay; k <= -4.4 - splay; k += 0.35) T(i, k, k < -5.8 - splay ? WCOL.oliveA : WCOL.olive);
       for (let k = -2.2 + splay; k <= -0.1 + splay; k += 0.35) T(i, k, k > -0.9 + splay ? WCOL.oliveD : WCOL.olive);
-      if (i >= 1 && i <= 19) {
-        for (let k = -4.2; k <= -2.4; k += 0.35) T(i, k, WCOL.dark);
-      }
+      if (i >= 1 && i <= 19) for (let k = -4.2; k <= -2.4; k += 0.35) T(i, k, WCOL.dark);
     }
-    for (const ci of [3, 8.5, 14, 19.5]) {
-      for (let k = -4.5; k <= -2.2; k += 0.35) T(ci, k, ci >= 14 ? WCOL.hi : WCOL.gold);
-    }
-    if (COLLECT_GLOWS) {
-      const core = T.at(11, -3.3);
-      COLLECT_GLOWS.push({ x: core[0] * renderScale, y: -core[1] * renderScale, color: WCOL.a, radius: 6 * renderScale });
-      const tip = T.at(24, -3.3);
-      COLLECT_GLOWS.push({ x: tip[0] * renderScale, y: -tip[1] * renderScale, color: WCOL.gold, radius: 7.5 * renderScale });
-    }
+    for (const ci of [3, 8.5, 14, 19.5]) for (let k = -4.5; k <= -2.2; k += 0.35) T(ci, k, ci >= 14 ? WCOL.hi : WCOL.gold);
+    emitWGlow(T, 11, -3.3, WCOL.a, 6);
+    emitWGlow(T, 24, -3.3, WCOL.gold, 7.5);
   } },
 };
 
@@ -661,58 +792,60 @@ function drawExtras(S) {
   const th = ACTIVE_THEME;
   if (!th || th === EMPTY_THEME) return;
   const { B } = S;
-  const H = B.head.t, HR = B.head.R, C = B.chest.t, CR = B.chest.R, P = B.pelvis.t;
+  const H = B.head.t, HR = B.head.R, C = B.chest.t, CR = B.chest.R, P = B.pelvis.t, PR = B.pelvis.R;
   const atH = (v) => add(H, mv(HR, v));
   const atC = (v) => add(C, mv(CR, v));
+  const atP = (v) => add(P, mv(PR, v));
   const addGlow = (worldPt, color, radius) => {
     if (COLLECT_GLOWS && color) {
       COLLECT_GLOWS.push({ x: worldPt[0] * renderScale, y: -worldPt[1] * renderScale, color, radius: radius * renderScale });
     }
   };
 
-  // Back accessory (Cape / Twin Scarf / Volt Pack / Chroma Halo / Quiver Cloak / Exotic Wings) behind torso
+  // Secondary motion wave & aerodynamic sprint back-sweep
   const phase = th.haloPhase || 0;
+  const waveS = Math.sin(phase * Math.PI * 0.5);
+  const waveC = Math.cos(phase * Math.PI * 0.5);
+  const spr = th.sprintBoost ? 1 : 0;
+
+  // Back accessory (Cape / Twin Scarf / Volt Pack / Chroma Halo / Quiver Cloak / Exotic Wings) behind torso
   if (th.backAccessory === "cape") {
     const topL = atC([-2.6, 3.0, -3.1]), topR = atC([-2.4, 2.8, 2.8]);
-    const botL = add(P, [-6.0, -5.2, -3.7]), botR = add(P, [-5.5, -5.4, 3.3]);
+    const botL = add(P, [-6.0 - spr * 4.2 + waveS * 0.9, -5.2 + spr * 2.8 + waveC * 0.5, -3.7]);
+    const botR = add(P, [-5.5 - spr * 4.0 - waveS * 0.7, -5.4 + spr * 2.6 - waveC * 0.4, 3.3]);
     for (let u = 0; u <= 1.001; u += 0.25) {
       const a = add(mul(topL, 1 - u), mul(topR, u));
       const b = add(mul(botL, 1 - u), mul(botR, u));
       sweep(a, b, 1.45, 2.15, PART.cloak, 6);
     }
   } else if (th.backAccessory === "scarf") {
-    // Bit Rogue: twin long horizontal streaming ninja scarf tails
-    const wave = (phase & 1) ? 0.9 : -0.6;
+    // Bit Rogue: twin long horizontal streaming ninja scarf tails with smooth 4-phase wave + sprint sweep
+    const wave = waveS * 1.15;
     const neckBack = add(B.neck.t, mv(HR, [-2.0, 0.3, 0]));
-    // Upper long streaming tail
-    const tipA1 = add(neckBack, [-5.8, 1.8 + wave, -1.4]);
-    const tipB1 = add(tipA1, [-5.6, -0.6 - wave * 0.7, -0.8]);
+    const tipA1 = add(neckBack, [-5.8 - spr * 1.8, 1.8 + wave + spr * 0.6, -1.4]);
+    const tipB1 = add(tipA1, [-5.6 - spr * 2.0, -0.6 - wave * 0.65 + spr * 0.8, -0.8]);
     sweep(neckBack, tipA1, 1.55, 1.15, PART.cloak, 6);
     sweep(tipA1, tipB1, 1.1, 0.55, PART.cloak, 6);
-    // Lower parallel streaming tail
-    const tipA2 = add(neckBack, [-4.8, -0.4 - wave * 0.6, 1.5]);
-    const tipB2 = add(tipA2, [-5.2, -2.0 + wave * 0.5, 1.1]);
+    const tipA2 = add(neckBack, [-4.8 - spr * 1.6, -0.4 - wave * 0.65 + spr * 0.7, 1.5]);
+    const tipB2 = add(tipA2, [-5.2 - spr * 1.8, -2.0 + wave * 0.55 + spr * 1.0, 1.1]);
     sweep(neckBack, tipA2, 1.35, 0.95, PART.cloak, 6);
     sweep(tipA2, tipB2, 0.9, 0.45, PART.cloak, 6);
   } else if (th.backAccessory === "volt_pack") {
-    // Pixel Tinker: chunky industrial dual-cell battery pack + sweeping beacon antenna
     const pkTop = atC([-4.2, 3.4, -0.3]), pkBot = atC([-4.5, -2.5, -0.3]);
     sweep(pkTop, pkBot, 2.8, 2.9, PART.pack, 5);
-    // Side industrial capacitor canisters for unmistakable boxy silhouette
     sweep(atC([-4.0, 2.8, -2.4]), atC([-4.2, -1.6, -2.4]), 1.3, 1.3, PART.pack, 5);
     sweep(atC([-4.0, 2.8, 1.8]), atC([-4.2, -1.6, 1.8]), 1.3, 1.3, PART.pack, 5);
     const antSwing = ((phase % 4) - 1.5) * 0.65;
     const coilBase = atC([-4.4, 3.6, -1.1]);
-    const coilTip = atC([-4.8 + antSwing * 0.4, 8.2, -1.3 + antSwing]);
+    const coilTip = atC([-4.8 - spr * 1.4 + antSwing * 0.4, 8.2 - spr * 0.5, -1.3 + antSwing]);
     sweep(coilBase, coilTip, 0.65, 0.45, PART.pack, 2, 0, th.eye || WCOL.gold);
     sphere(coilTip, 1.05, PART.pack, 2, th.eye || WCOL.gold);
     addGlow(coilTip, th.eye || WCOL.gold, 5.5);
   } else if (th.backAccessory === "chroma_halo") {
-    // Chroma Mage: 3 tilted orbiting elemental orbs (Fire / Ice / Volt) behind shoulders — zero cape!
     const elemCols = [
-      hex("#ff5a36") >>> 0, // Fire
-      hex("#5ef2ff") >>> 0, // Ice
-      hex("#ffe066") >>> 0, // Volt
+      hex("#ff5a36") >>> 0,
+      hex("#5ef2ff") >>> 0,
+      hex("#ffe066") >>> 0,
     ];
     const baseAngle = phase * (Math.PI / 2) * 0.35;
     const haloCenter = atC([-4.4, 3.8, 0]);
@@ -729,31 +862,28 @@ function drawExtras(S) {
       addGlow(orbPt, col, 4.8);
     }
   } else if (th.backAccessory === "quiver_cloak") {
-    // Chroma Ranger: diagonal back quiver with 3 fletched arrows + asymmetric half-shoulder mantle
     const qTop = atC([-3.2, 5.2, -2.6]);
     const qBot = atC([-3.4, -2.6, 2.2]);
     sweep(qTop, qBot, 1.5, 1.25, PART.pack, 5);
-    // 3 protruding fletched arrow shafts above shoulder
     const fletchCol = th.featherEmpowered ? (hex("#ffe066") >>> 0) : (th.mark || hex("#6effa8") >>> 0);
     for (const [oz, oy] of [[-0.6, 2.4], [0.2, 3.0], [1.0, 2.1]]) {
       const aBase = add(qTop, [0, 0.2, oz * 0.7]);
       const aTip = add(qTop, [-1.4, oy, oz - 1.1]);
       sweep(aBase, aTip, 0.45, 0.35, PART.cloak, 2, 0, fletchCol);
     }
-    // Half-shoulder lightweight hunter cloak draping off the back shoulder
     const cTop = atC([-2.2, 3.0, 1.6]);
-    const cMid = atC([-5.2, 0.4, 2.8]);
-    const cBot = add(P, [-6.4, -3.2, 2.4]);
+    const cMid = atC([-5.2 - spr * 1.6, 0.4 + waveS * 0.5 + spr * 1.0, 2.8]);
+    const cBot = add(P, [-6.4 - spr * 3.0 + waveC * 0.6, -3.2 + spr * 2.2 + waveS * 0.7, 2.4]);
     sweep(cTop, cMid, 1.4, 1.65, PART.cloak, 6);
     sweep(cMid, cBot, 1.55, 0.85, PART.cloak, 6);
     addGlow(add(qTop, [-1.2, 2.8, -0.6]), fletchCol, 3.8);
   } else if (th.backAccessory === "prism_wings") {
     for (const sgn of [-1, 1]) {
       const root = atC([-2.6, 2.4, sgn * 2.0]);
-      const mid = atC([-8.2, 6.8, sgn * 5.6]);
-      const tip1 = atC([-12.5, 9.2, sgn * 7.2]);
-      const tip2 = atC([-11.2, 2.6, sgn * 6.0]);
-      const tip3 = atC([-9.0, -2.6, sgn * 4.4]);
+      const mid = atC([-8.2 - spr * 1.4, 6.8 + waveS * 0.5, sgn * 5.6]);
+      const tip1 = atC([-12.5 - spr * 2.2, 9.2 + waveS * 0.8, sgn * 7.2]);
+      const tip2 = atC([-11.2 - spr * 1.8, 2.6 + waveC * 0.5, sgn * 6.0]);
+      const tip3 = atC([-9.0 - spr * 1.4, -2.6, sgn * 4.4]);
       sweep(root, mid, 1.35, 1.1, PART.cloak, 6);
       sweep(mid, tip1, 1.15, 0.55, PART.cloak, 2, 0, th.mark || WCOL.hi);
       sweep(mid, tip2, 1.2, 0.6, PART.cloak, 6);
@@ -765,7 +895,7 @@ function drawExtras(S) {
       const sh = atC([0.2, 3.2, sgn * 5.6]);
       ellipsoid(sh, CR, [2.4, 2.2, 2.2], PART.cloak, 6);
       const vineMid = atC([-3.2, 5.4, sgn * 4.5]);
-      const vineTip = atC([-4.8, 8.6, sgn * 2.2]);
+      const vineTip = atC([-4.8 - spr * 1.0, 8.6 + waveS * 0.4, sgn * 2.2]);
       sweep(sh, vineMid, 1.25, 0.9, PART.cloak, 6);
       sweep(vineMid, vineTip, 0.95, 0.55, PART.cloak, 2, 0, th.eye || WCOL.gold);
       addGlow(vineTip, th.eye || WCOL.gold, 4.5);
@@ -774,21 +904,22 @@ function drawExtras(S) {
     sphere(heart, 2.0, PART.pack, 2, th.mark || WCOL.gold);
   } else if (th.backAccessory === "amber_thrusters") {
     const topL = atC([-2.5, 2.6, -2.4]), topR = atC([-2.4, 2.5, 2.2]);
-    const botL = add(P, [-5.4, -4.4, -3.0]), botR = add(P, [-5.0, -4.6, 2.6]);
+    const botL = add(P, [-5.4 - spr * 2.8 + waveS * 0.6, -4.4 + spr * 1.8, -3.0]);
+    const botR = add(P, [-5.0 - spr * 2.6 - waveS * 0.5, -4.6 + spr * 1.6, 2.6]);
     for (let u = 0; u <= 1.001; u += 0.33) {
       sweep(add(mul(topL, 1 - u), mul(topR, u)), add(mul(botL, 1 - u), mul(botR, u)), 1.3, 1.8, PART.cloak, 6);
     }
     for (const sgn of [-1, 1]) {
       const vent = atC([-3.8, 3.8, sgn * 4.0]);
-      const flame = atC([-6.4, 5.6, sgn * 4.6]);
+      const flame = atC([-6.4 - spr * 2.2, 5.6 + waveS * 0.5, sgn * 4.6]);
       sweep(atC([-2.2, 2.4, sgn * 3.4]), vent, 1.5, 1.2, PART.pack, 5);
       sweep(vent, flame, 0.9, 0.45, PART.pack, 2, 0, WCOL.gold);
       addGlow(flame, WCOL.gold, 5);
     }
   } else if (th.backAccessory === "b1_crimson_ward") {
-    // Tattered blood-crimson ward mantle + twin jagged ruby shoulder spikes + glowing blood crest
     const topL = atC([-2.6, 2.8, -2.6]), topR = atC([-2.4, 2.7, 2.4]);
-    const botL = add(P, [-6.0, -5.2, -3.4]), botR = add(P, [-5.5, -5.4, 3.0]);
+    const botL = add(P, [-6.0 - spr * 3.4 + waveS * 0.8, -5.2 + spr * 2.2, -3.4]);
+    const botR = add(P, [-5.5 - spr * 3.2 - waveS * 0.6, -5.4 + spr * 2.0, 3.0]);
     for (let u = 0; u <= 1.001; u += 0.25) {
       const a = add(mul(topL, 1 - u), mul(topR, u));
       const b = add(mul(botL, 1 - u), mul(botR, u));
@@ -796,8 +927,8 @@ function drawExtras(S) {
     }
     for (const sgn of [-1, 1]) {
       const base = atC([-1.8, 3.2, sgn * 4.4]);
-      const tip = atC([-5.8, 8.2, sgn * 6.4]);
-      const barb = atC([-7.6, 3.4, sgn * 5.6]);
+      const tip = atC([-5.8 - spr * 1.2, 8.2 + waveS * 0.5, sgn * 6.4]);
+      const barb = atC([-7.6 - spr * 1.5, 3.4, sgn * 5.6]);
       sweep(base, tip, 1.5, 0.55, PART.cloak, 2, 0, th.mark || WCOL.gold);
       sweep(base, barb, 1.2, 0.5, PART.cloak, 6);
       addGlow(tip, th.mark || WCOL.gold, 5.5);
@@ -807,21 +938,61 @@ function drawExtras(S) {
     addGlow(sigil, th.mark || WCOL.gold, 6.5);
   }
 
-  // Armor silhouettes build on the selected class rig without replacing its pose.
-  // Prism Knight asymmetric vanguard pauldron: shield-side (-1) shoulder is larger & more angular!
-  if (th.asymmetricPauldron || th.armorShape === "plate" || th.armorShape === "aegis") {
+  // Differentiated armor silhouettes sculpted cleanly outside base torso ([3.4,4.2,5.5]) & shoulders
+  const aShape = th.armorShape;
+  const accentCol = th.armorAccent || th.mark || WCOL.gold;
+  if (aShape === "tunic") {
+    // Waist sash + brass buckle + hanging sash tail + hem trim
+    ellipsoid(atP([0.2, 1.8, 0]), PR, [3.85, 1.15, 5.1], PART.waist, 6);
+    sphere(atP([3.8, 1.8, 0]), 1.15, PART.waist, 2, WCOL.gold);
+    sweep(atP([3.2, 1.2, 1.8]), atP([3.2, -3.3, 2.2]), 1.0, 0.72, PART.cloak, 6);
+    ellipsoid(atP([0.1, -2.0, 0]), PR, [3.95, 1.2, 5.25], PART.pelvis, 6);
+    sweep(atP([3.4, -2.5, -2.6]), atP([3.4, -2.5, 2.6]), 0.5, 0.5, PART.pelvis, 2, 0, WCOL.gold);
+  } else if (aShape === "mail") {
+    // Chainlink shoulder caps on S.sN/S.sF + high armored gorget collar + link waist belt (shimmer stippling in finish)
+    ellipsoid(add(S.sN, [0.3, 1.1, 0.4]), CR, [2.75, 1.65, 2.55], PART.chest, 0);
+    ellipsoid(add(S.sF, [0.3, 1.1, -0.4]), CR, [2.65, 1.6, 2.45], PART.chest, 0);
+    ellipsoid(atC([0.3, 4.7, 0]), CR, [3.25, 1.15, 4.3], PART.chest, 0);
+    ellipsoid(atP([0.2, 1.6, 0]), PR, [3.75, 1.0, 4.9], PART.waist, 5);
+  } else if (aShape === "leather") {
+    // Diagonal cross-bandolier riding outside chest + brass clasp + cuffed leather boots
+    sweep(atC([3.2, 4.6, -3.8]), atP([3.4, 1.2, 3.6]), 1.08, 1.08, PART.chest, 5);
+    sphere(atC([4.0, 2.6, -0.2]), 1.0, PART.chest, 2, accentCol);
+    ellipsoid(add(S.legN.joint, [0.3, -2.4, 0]), PR, [2.45, 1.2, 2.45], PART.shinN, 6);
+    ellipsoid(add(S.legF.joint, [0.3, -2.4, 0]), PR, [2.35, 1.15, 2.35], PART.shinF, 6);
+  } else if (aShape === "mantle") {
+    // Layered shoulder capelet trim across shoulders + ornate glowing chest clasp & gold pins
+    sweep(add(S.sN, [-1.0, 1.8, 1.0]), add(S.sF, [-1.0, 1.8, -1.0]), 1.9, 1.9, PART.cloak, 6);
+    const clasp = atC([3.9, 3.5, 0]);
+    sphere(clasp, 1.2, PART.chest, 2, accentCol);
+    sphere(atC([3.3, 3.9, -2.2]), 0.72, PART.chest, 2, WCOL.gold);
+    sphere(atC([3.3, 3.9, 2.2]), 0.72, PART.chest, 2, WCOL.gold);
+    addGlow(clasp, accentCol, 3.6);
+  } else if (aShape === "robe") {
+    // Gold mystic hem trim + layered dual front stole + flared robe skirt + arcane brooch
+    for (const side of [-1, 1]) {
+      sweep(atC([3.4, 4.0, side * 1.85]), atP([3.4, -3.4, side * 2.2]), 1.02, 1.08, PART.cloak, 6);
+    }
+    ellipsoid(atP([0.1, -2.5, 0]), PR, [4.25, 1.55, 5.65], PART.pelvis, 6);
+    sweep(atP([3.7, -3.0, -3.0]), atP([3.7, -3.0, 3.0]), 0.6, 0.6, PART.pelvis, 2, 0, accentCol);
+    const brooch = atC([3.85, 3.5, 0]);
+    sphere(brooch, 1.05, PART.chest, 2, accentCol);
+    addGlow(brooch, accentCol, 3.8);
+  }
+
+  // Prism Knight asymmetric vanguard pauldron + plate/aegis beveled cuirass & armored knee plates!
+  if (th.asymmetricPauldron || aShape === "plate" || aShape === "aegis") {
     for (const side of [-1, 1]) {
       const bigShieldSide = Boolean(th.asymmetricPauldron && side === -1);
       const shoulder = atC([bigShieldSide ? 0.6 : 0.1, bigShieldSide ? 4.3 : 3.8, side * (bigShieldSide ? 3.5 : 3.0)]);
       ellipsoid(
         shoulder,
         CR,
-        bigShieldSide ? [3.05, 2.05, 2.55] : [2.25, 1.45, 1.9],
+        bigShieldSide ? [3.05, 2.05, 2.55] : [2.45, 1.65, 2.2],
         PART.chest,
         0
       );
       if (bigShieldSide) {
-        // Angular bevelled vanguard flange on the shield shoulder
         sweep(
           atC([2.2, 5.4, -4.2]),
           atC([-1.2, 3.4, -4.4]),
@@ -833,47 +1004,59 @@ function drawExtras(S) {
           th.mark || WCOL.hi
         );
       }
-      if (th.armorShape === "aegis") {
-        const rivet = atC([2.35, 4.0, side * 3.0]);
-        sphere(rivet, 0.65, PART.chest, 2, th.armorAccent || th.mark || WCOL.gold);
+      if (aShape === "aegis") {
+        const rivet = atC([2.55, 4.2, side * 3.4]);
+        sphere(rivet, 0.78, PART.chest, 2, accentCol);
+        sweep(
+          atC([-0.4, 5.2, side * 3.8]),
+          atC([-3.2, 7.6, side * 5.2]),
+          1.15,
+          0.55,
+          PART.chest,
+          2,
+          0,
+          accentCol
+        );
       }
     }
-    if (th.armorShape === "aegis") {
-      const crest = atC([3.25, 1.6, 0]);
-      ellipsoid(crest, CR, [0.55, 1.3, 1.05], PART.chest, 2, th.armorAccent || th.mark);
-      addGlow(crest, th.armorAccent || th.mark || WCOL.gold, 3.5);
+    if (aShape === "plate" || aShape === "aegis") {
+      // Beveled cuirass chest plate ridge + armored knee plates
+      ellipsoid(atC([2.55, 1.6, 0]), CR, [1.85, 3.1, 4.0], PART.chest, 0);
+      sphere(add(S.legN.joint, [1.45, 0.3, 0.45]), 2.0, PART.kneeN, 0);
+      sphere(add(S.legF.joint, [1.45, 0.3, -0.45]), 1.9, PART.kneeF, 0);
+    }
+    if (aShape === "aegis") {
+      const crest = atC([4.2, 1.8, 0]);
+      ellipsoid(crest, CR, [0.75, 1.5, 1.25], PART.chest, 2, accentCol);
+      addGlow(crest, accentCol, 3.8);
     }
   }
 
   // Headgear / Bare Hair + Class Face Accent
   const hg = th.headgear || "hair";
   if (th.gender === "female") {
-    // Sleek tunic hem flare (purely cosmetic silhouette accent, identical hitbox)
-    ellipsoid(add(P, [0.1, -0.5, 0]), B.pelvis.R, [3.3, 1.35, 4.7], PART.pelvis, 1);
+    ellipsoid(add(P, [0.1, -0.5, 0]), PR, [3.3, 1.35, 4.7], PART.pelvis, 1);
   }
   if (hg === "hair") {
     ellipsoid(atH([-0.7, 1.4, -0.3]), HR, [2.9, 2.2, 2.9], PART.hair, 7);
     sphere(atH([1.6, 2.2, 0.8]), 1.3, PART.hair, 7);
     sphere(atH([-2.2, 0.4, -0.4]), 1.5, PART.hair, 7);
     if (th.gender === "female") {
-      // Sweeping hero ponytail + side hair locks
-      sweep(atH([-2.2, 0.9, 0]), add(C, [-3.6, 2.2, -0.2]), 1.65, 0.8, PART.hair, 7);
+      sweep(atH([-2.2, 0.9, 0]), add(C, [-3.6 - spr * 2.0 + waveS * 0.7, 2.2 + spr * 0.8, -0.2]), 1.65, 0.8, PART.hair, 7);
       sphere(atH([0.7, -0.4, 2.2]), 1.0, PART.hair, 7);
       sphere(atH([0.7, -0.4, -2.2]), 1.0, PART.hair, 7);
     }
   } else if (hg === "plume_helm") {
     ellipsoid(atH([-0.2, 0.8, 0]), HR, [3.35, 3.3, 3.1], PART.helmet, 3);
-    // Tall heroic crest + sweeping plume
     ellipsoid(atH([0.6, 3.4, 0]), HR, [2.3, 1.25, 0.9], PART.helmet, 6);
-    sweep(atH([-0.4, 4.6, 0]), atH([-4.8, 3.3, -0.4]), 1.5, 0.85, PART.helmet, 6);
+    sweep(atH([-0.4, 4.6, 0]), atH([-4.8 - spr * 2.2 + waveS * 0.6, 3.3 + spr * 0.5 + waveC * 0.4, -0.4]), 1.5, 0.85, PART.helmet, 6);
   } else if (hg === "wizard_hat") {
     ellipsoid(atH([-0.1, 2.0, 0]), HR, [5.3, 0.9, 5.3], PART.helmet, 3);
-    sweep(atH([0, 2.2, 0]), atH([-2.8, 8.6, -0.4]), 3.0, 0.6, PART.helmet, 3);
+    sweep(atH([0, 2.2, 0]), atH([-2.8 - spr * 1.1 + waveS * 0.35, 8.6, -0.4]), 3.0, 0.6, PART.helmet, 3);
     ellipsoid(atH([-0.2, 2.8, 0]), HR, [2.7, 0.75, 2.7], PART.helmet, 6);
   } else if (hg === "assassin_hood") {
     ellipsoid(atH([-0.4, 0.7, 0]), HR, [3.4, 3.5, 3.1], PART.helmet, 3);
-    sweep(atH([-2.0, 2.0, 0]), atH([-4.8, 0.8, 0]), 1.6, 0.6, PART.helmet, 3);
-    // Lower face scarf mask
+    sweep(atH([-2.0, 2.0, 0]), atH([-4.8 - spr * 1.4, 0.8 + waveS * 0.3, 0]), 1.6, 0.6, PART.helmet, 3);
     ellipsoid(atH([1.2, -1.6, 0]), HR, [2.2, 1.5, 2.2], PART.helmet, 6);
   } else if (hg === "tinker_goggles") {
     ellipsoid(atH([-0.6, 1.3, -0.2]), HR, [3.0, 2.3, 2.9], PART.hair, 7);
@@ -881,19 +1064,17 @@ function drawExtras(S) {
     const gL = atH([2.5, 1.3, 1.1]), gR = atH([2.5, 1.3, -1.0]);
     sphere(gL, 1.05, PART.helmet, 2, th.eye || WCOL.gold);
     sphere(gR, 1.05, PART.helmet, 2, th.eye || WCOL.gold);
-    sweep(atH([-1.4, 2.4, -2.0]), atH([-2.2, 5.4, -2.2]), 0.45, 0.45, PART.helmet, 6);
+    if (th.eyeBlink) sphere(atH([2.9, 1.55, 1.15]), 0.62, PART.helmet, 2, SPEC_WHITE);
+    sweep(atH([-1.4, 2.4, -2.0]), atH([-2.2 - spr * 0.9, 5.4, -2.2]), 0.45, 0.45, PART.helmet, 6);
     addGlow(gL, th.eye || WCOL.gold, 4);
   } else if (hg === "ranger_circlet") {
-    // Chroma Ranger: wind-swept hair + angled ranger beret/circlet + iconic sweeping [Wind] feather!
     ellipsoid(atH([-0.7, 1.2, -0.2]), HR, [2.95, 2.2, 2.9], PART.hair, 7);
-    // Asymmetric tilted beret / headband crest
     ellipsoid(atH([0.2, 2.5, 0.5]), HR, [3.5, 1.1, 3.2], PART.helmet, 3);
     sweep(atH([2.2, 2.1, -2.0]), atH([2.2, 2.1, 2.1]), 0.55, 0.55, PART.helmet, 2, 0, th.helmetAccent || WCOL.gold);
-    // Iconic sweeping wind feather curving opposite facing/run direction
-    const fWave = (phase & 1) ? 0.8 : -0.4;
+    const fWave = waveS * 0.95;
     const fBase = atH([-0.8, 3.1, 1.4]);
-    const fMid = atH([-3.6, 5.4 + fWave, 1.8]);
-    const fTip = atH([-6.8, 6.2 + fWave * 1.2, 1.4]);
+    const fMid = atH([-3.6 - spr * 1.4, 5.4 + fWave, 1.8]);
+    const fTip = atH([-6.8 - spr * 2.6, 6.2 + fWave * 1.2 - spr * 0.5, 1.4]);
     const fCol = th.featherEmpowered
       ? (hex("#ffe066") >>> 0)
       : (hex("#6effa8") >>> 0);
@@ -921,7 +1102,7 @@ function drawExtras(S) {
   } else if (hg === "gear_crest") {
     ellipsoid(atH([-0.2, 0.8, 0]), HR, [3.4, 3.0, 3.1], PART.helmet, 3);
     ellipsoid(atH([0.9, 2.8, 0]), HR, [1.9, 1.0, 1.15], PART.helmet, 6);
-    sweep(atH([-0.1, 3.2, 0]), atH([-3.5, 6.2, 0]), 1.25, 0.45, PART.helmet, 6, 0, th.helmetAccent);
+    sweep(atH([-0.1, 3.2, 0]), atH([-3.5 - spr * 1.4, 6.2 + waveS * 0.4, 0]), 1.25, 0.45, PART.helmet, 6, 0, th.helmetAccent);
   } else if (hg === "gear_crown") {
     ellipsoid(atH([-0.5, 1.0, 0]), HR, [3.0, 2.4, 2.9], PART.hair, 7);
     sweep(atH([-0.1, 3.1, -2.2]), atH([-0.1, 3.1, 2.2]), 0.65, 0.65, PART.helmet, 2, 0, th.helmetAccent);
@@ -972,17 +1153,26 @@ function drawExtras(S) {
     }
   }
 
-  // Eyes / Glowing Visor slit on face front
+  // Eyes / Glowing Visor slit on face front (with periodic 1-frame eye blink / visor glint!)
   if (mv(HR, [1, 0, 0])[2] > -0.25 && th.eye) {
     const e1 = atH([2.6, 0.0, 1.0]);
     const e2 = atH([2.7, 0.0, -0.7]);
     if (hg === "plume_helm" || hg === "gear_visor" || hg === "dragon_helm") {
       sweep(e1, e2, 0.7, 0.7, PART.helmet, 2, 0, th.eye);
+      if (th.eyeBlink) {
+        sphere(atH([2.9, 0.1, 0.3]), 0.72, PART.helmet, 2, SPEC_WHITE);
+      }
+      addGlow(e1, th.eye, 3.5);
     } else if (hg !== "tinker_goggles") {
-      sphere(e1, 0.75, PART.face, 2, th.eye);
-      sphere(e2, 0.75, PART.face, 2, th.eye);
+      if (th.eyeBlink) {
+        sweep(atH([2.6, -0.1, 1.35]), atH([2.65, -0.1, 0.65]), 0.45, 0.45, PART.face, 2, 0, th.ink || INK);
+        sweep(atH([2.7, -0.1, -0.35]), atH([2.7, -0.1, -1.05]), 0.45, 0.45, PART.face, 2, 0, th.ink || INK);
+      } else {
+        sphere(e1, 0.75, PART.face, 2, th.eye);
+        sphere(e2, 0.75, PART.face, 2, th.eye);
+        addGlow(e1, th.eye, 3.5);
+      }
     }
-    addGlow(e1, th.eye, 3.5);
   }
 
   // Offhand Kite Shield (Prism Knight when armed)
@@ -994,7 +1184,7 @@ function drawExtras(S) {
   }
 }
 
-// ---- flat tones, seams, and one clean ink line
+// ---- flat tones, 3D rim-light, metallic specular crest, seams, and selective outline (selout)
 function finish(S, restFrames) {
   const th = ACTIVE_THEME || EMPTY_THEME;
   const inkCol = th.ink ?? INK;
@@ -1033,10 +1223,31 @@ function finish(S, restFrames) {
     }
     if (!same && votes.some((v) => v > 0)) tones.set(i, votes.indexOf(Math.max(...votes)));
   }
+  const isMail = th.armorShape === "mail";
   for (const i of touched) {
     if (Mat[i] === 2) continue;
-    const rampArr = mats[Mat[i]] || mats[0];
-    Col[i] = rampArr[tones.get(i)];
+    const mat = Mat[i];
+    const part = Part[i];
+    const rampArr = mats[mat] || mats[0];
+    let t = tones.get(i);
+    // Chainmail link shimmer stippling on lit torso
+    if (isMail && (part === PART.chest || part === PART.waist) && t <= 2 && ((Math.round(LX[i]) + Math.round(LY[i])) & 1) === 0) {
+      t = Math.max(0, t - 1);
+    }
+    let col = rampArr[t];
+    // Crisp 1px metallic specular crest on lit armor/helm/shield faces (tone > 0.88)
+    const metallic = mat === 0 || mat === 3 || mat === 8 || (mat === 5 && th.bootsShape === "greaves");
+    if (metallic && !dim(part) && Tone[i] > 0.88) {
+      col = mix(rampArr[0], SPEC_WHITE, 0.52) >>> 0;
+    } else if (mat !== 4 && Rim[i] > 0.34) {
+      // Secondary directional back-right rim-light on exposed silhouette/depth edges
+      const exposed = Part[i + 1] === 0 || Part[i - BW] === 0 || Zb[i + 1] < Zb[i] - 2.0 * renderScale;
+      if (exposed) {
+        const rimTarget = mix(rampArr[0], SPEC_WHITE, 0.32) >>> 0;
+        col = mix(col, rimTarget, 0.42) >>> 0;
+      }
+    }
+    Col[i] = col;
   }
   // where two parts meet: a soft seam if they touch, ink if one stands in front of the other
   const marks = new Map();
@@ -1055,13 +1266,16 @@ function finish(S, restFrames) {
   // the mark on his chest, when it's facing us
   const { B } = S, chestAt = sc3(add(B.chest.t, mv(B.chest.R, [3, 1.6, -1.8])));
   if (mv(B.chest.R, [1, 0, 0])[2] > 0.15) {
-    const ci = (OY - Math.round(chestAt[1])) * BW + (OX + Math.round(chestAt[0]));
-    if (Part[ci] === PART.chest) {
-      Col[ci] = markCol;
-      if (COLLECT_GLOWS) COLLECT_GLOWS.push({ x: chestAt[0], y: -chestAt[1], color: markCol, radius: 4 * renderScale });
+    const csx = OX + Math.round(chestAt[0]), csy = OY - Math.round(chestAt[1]);
+    if (csx >= 1 && csx < BW - 1 && csy >= 1 && csy < BH - 1) {
+      const ci = csy * BW + csx;
+      if (Part[ci] === PART.chest) {
+        Col[ci] = markCol;
+        if (COLLECT_GLOWS) COLLECT_GLOWS.push({ x: chestAt[0], y: -chestAt[1], color: markCol, radius: 4 * renderScale });
+      }
     }
   }
-  // the outline, and everything into a small list of pixels
+  // Codixel selective outline (selout): top-left silhouette blends ~36% toward adjacent lit pixel; bottom-right uses deep dark ink
   const list = touched.slice(), ring = new Map();
   for (const i of list) for (const d of [-1, 1, -BW, BW]) { const j = i + d; if (Part[j] === 0 && !ring.has(j)) ring.set(j, i); }
   const n = list.length + ring.size, out = { n, xs: new Int16Array(n), ys: new Int16Array(n), color: new Uint32Array(n), src: new Int16Array(n), ink: new Uint8Array(n), x0: 0, y0: 0, x1: 0, y1: 0, glows: COLLECT_GLOWS || [] };
@@ -1081,7 +1295,22 @@ function finish(S, restFrames) {
     k++;
   };
   for (const i of list) push(i, Col[i], srcFor(i), Col[i] === inkCol);
-  for (const [j, i] of ring) push(j, inkCol, srcFor(i), true);
+  for (const [j, i] of ring) {
+    const jx = j % BW, jy = (j / BW) | 0;
+    const hasDown = jy < BH - 1 && Part[j + BW] !== 0;
+    const hasRight = jx < BW - 1 && Part[j + 1] !== 0;
+    const hasUp = jy > 0 && Part[j - BW] !== 0;
+    const hasLeft = jx > 0 && Part[j - 1] !== 0;
+    const isLitSide = (hasDown || hasRight) && !(hasUp && hasLeft);
+    const sampleCol = (hasDown ? Col[j + BW] : 0) || (hasRight ? Col[j + 1] : 0) || Col[i];
+    const isCursedWpn = th.weaponCursed && (Part[i] === PART.weapon || Part[i] === PART.offWeapon);
+    const outCol = isCursedWpn
+      ? (mix(inkCol, CURSED_CRIMSON, isLitSide ? 0.54 : 0.28) >>> 0)
+      : isLitSide
+        ? (mix(inkCol, sampleCol, 0.36) >>> 0)
+        : (mix(inkCol, sampleCol, 0.1) >>> 0);
+    push(j, outCol, srcFor(i), true);
+  }
   let zs = 0;
   for (const i of list) zs += Zb[i];
   Object.assign(out, { x0, y0, x1, y1, z: list.length ? zs / list.length : 0 });
@@ -1102,7 +1331,7 @@ let REST_FRAMES = null;
 function render(pose, theme = EMPTY_THEME, scale = 1) {
   ACTIVE_THEME = theme || EMPTY_THEME;
   WCOL = ACTIVE_THEME.weaponColors ? { ...STEEL, ...ACTIVE_THEME.weaponColors } : STEEL;
-  renderScale = scale || 1;
+  renderScale = Number.isFinite(scale) && scale > 0 ? Math.max(0.25, Math.min(2.5, scale)) : 1;
   COLLECT_GLOWS = theme && theme !== EMPTY_THEME ? [] : null;
   try {
     const S = solve(pose), q = S.q, whole = (q.yaw ?? 0) + (q.face === -1 ? Math.PI : 0);

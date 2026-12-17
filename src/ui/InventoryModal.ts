@@ -692,13 +692,60 @@ export class InventoryModalUI {
     const py = ch - 22;
     this._drawStonePedestal(ctx, cw, ch, cx, py);
     try {
-      const baked = getOrBakePixelfxHero(p.classId, this.game.inv.equipment, "idle", 0, facing, "down", 1.35, {
+      const baked = getOrBakePixelfxHero(p.classId, this.game.inv.equipment, "idle", 0, facing, "down", 1.2, {
         gender: p.gender,
       });
-      const z = 2;
+      // Fit tight opaque pixel bounds inside #inv-hero-canvas so wide T4/T5 weapons & tall crowns never clip
+      const px = baked.actor.pixels;
+      const bw = baked.w;
+      const bh = baked.h;
+      let minX = bw;
+      let maxX = -1;
+      let minY = bh;
+      let maxY = -1;
+      for (let y = 0; y < bh; y++) {
+        const row = y * bw;
+        for (let x = 0; x < bw; x++) {
+          if ((px[row + x] >>> 24) > 0) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      const pad = 5;
+      const maxFootShift = Math.min(18, Math.max(0, cx - pad));
+      let z = 2;
+      let footX = cx;
+      if (maxX >= minX && maxY >= minY) {
+        const leftReach = baked.anchorX - minX;
+        const rightReach = maxX + 1 - baked.anchorX;
+        const topReach = baked.anchorY - minY;
+        const spanX = maxX - minX + 1;
+        const maxW = Math.max(16, cw - pad * 2);
+        if (spanX * z > maxW) z = Math.min(z, maxW / spanX);
+        const maxTopH = Math.max(16, py + 3 - pad);
+        if (topReach * z > maxTopH) z = Math.min(z, maxTopH / topReach);
+        const clampedMin = cx - maxFootShift;
+        const clampedMax = cx + maxFootShift;
+        const lo = Math.max(clampedMin, pad + leftReach * z);
+        const hi = Math.min(clampedMax, cw - pad - rightReach * z);
+        if (lo <= hi) {
+          footX = Math.max(lo, Math.min(hi, cx));
+        } else {
+          const zL = leftReach > 0 ? (clampedMax - pad) / leftReach : z;
+          const zR = rightReach > 0 ? (cw - pad - clampedMin) / rightReach : z;
+          z = Math.min(z, zL, zR);
+          const lo2 = Math.max(clampedMin, pad + leftReach * z);
+          const hi2 = Math.min(clampedMax, cw - pad - rightReach * z);
+          footX = Math.max(lo2, Math.min(hi2, cx));
+        }
+        z = Math.max(1, z);
+      }
       const dw = Math.round(baked.colorCanvas.width * z);
       const dh = Math.round(baked.colorCanvas.height * z);
-      const dx = Math.round(cx - baked.anchorX * z);
+      const dx = Math.round(footX - baked.anchorX * z);
       const dy = Math.round(py + 3 - baked.anchorY * z);
       ctx.drawImage(baked.colorCanvas, dx, dy, dw, dh);
       ctx.save();
@@ -2289,13 +2336,24 @@ export class InventoryModalUI {
         `;
       };
 
+      const resolveEquippedForSlot = (m: EquipSlotVisualMeta): ItemInstance | undefined =>
+        m.acceptSlot === "accessory"
+          ? accItem && accRole === m.role
+            ? accItem
+            : undefined
+          : inv.equipment[m.acceptSlot];
+
       if (this.equipLeftEl && this.equipRightEl) {
-        this.equipLeftEl.innerHTML = LEFT_EQUIP_SLOTS.map((m) => renderEquipTile(m, inv.equipment[m.acceptSlot])).join("");
+        this.equipLeftEl.innerHTML = LEFT_EQUIP_SLOTS.map((m) =>
+          renderEquipTile(m, resolveEquippedForSlot(m))
+        ).join("");
         this.equipRightEl.innerHTML = RIGHT_EQUIP_SLOTS.map((m) =>
-          renderEquipTile(m, accItem && accRole === m.role ? accItem : undefined)
+          renderEquipTile(m, resolveEquippedForSlot(m))
         ).join("");
       } else {
-        this.equipEl.innerHTML = LEFT_EQUIP_SLOTS.map((m) => renderEquipTile(m, inv.equipment[m.acceptSlot])).join("");
+        this.equipEl.innerHTML = [...LEFT_EQUIP_SLOTS, ...RIGHT_EQUIP_SLOTS]
+          .map((m) => renderEquipTile(m, resolveEquippedForSlot(m)))
+          .join("");
       }
       uiRarityFx.syncContainer(this.equipEl);
     } else {

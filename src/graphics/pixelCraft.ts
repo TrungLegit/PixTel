@@ -1,4 +1,5 @@
 import type { PixelfxActor } from "../vfx/pixelfxTypes";
+import { createSafeCanvas } from "../vfx/graphicsSafety";
 
 /**
  * Codixel + SpriteCook inspired procedural pixel-art engine for browser Canvas 2D.
@@ -276,7 +277,9 @@ export function rockHeight(x: number, y: number, seed = 17, scale = 0.19): numbe
       const gy = cy + oy;
       const px = gx + 0.15 + hash2i(gx, gy, seed) * 0.7;
       const py = gy + 0.15 + hash2i(gx, gy, seed + 53) * 0.7;
-      const dist = Math.hypot(nx - px, ny - py);
+      const dxN = nx - px;
+      const dyN = ny - py;
+      const dist = Math.sqrt(dxN * dxN + dyN * dyN);
       if (dist < d1) {
         d2 = d1;
         d1 = dist;
@@ -301,9 +304,9 @@ export class PixelBuf {
   readonly px: Uint32Array;
 
   constructor(w: number, h: number) {
-    this.w = w;
-    this.h = h;
-    this.px = new Uint32Array(w * h);
+    this.w = Math.max(1, Math.round(Number.isFinite(w) ? w : 1));
+    this.h = Math.max(1, Math.round(Number.isFinite(h) ? h : 1));
+    this.px = new Uint32Array(this.w * this.h);
   }
 
   clone(): PixelBuf {
@@ -465,7 +468,7 @@ export class PixelBuf {
         const r = lerp(ra, rb, h);
         const dx = px - abx * h;
         const dy = py - aby * h;
-        const d = Math.hypot(dx, dy);
+        const d = Math.sqrt(dx * dx + dy * dy);
         if (d > r) continue;
         const nx = dx / (r || 1);
         const ny = dy / (r || 1);
@@ -592,11 +595,8 @@ export class PixelBuf {
   }
 
   toCanvas(): HTMLCanvasElement {
-    const c = document.createElement("canvas");
-    c.width = this.w;
-    c.height = this.h;
-    const ctx = c.getContext("2d")!;
-    ctx.imageSmoothingEnabled = false;
+    const { canvas: c, ctx } = createSafeCanvas(this.w, this.h);
+    if (!ctx) return c;
     const img = ctx.createImageData(this.w, this.h);
     new Uint32Array(img.data.buffer).set(this.px);
     ctx.putImageData(img, 0, 0);
@@ -604,11 +604,8 @@ export class PixelBuf {
   }
 
   toWhiteCanvas(): HTMLCanvasElement {
-    const c = document.createElement("canvas");
-    c.width = this.w;
-    c.height = this.h;
-    const ctx = c.getContext("2d")!;
-    ctx.imageSmoothingEnabled = false;
+    const { canvas: c, ctx } = createSafeCanvas(this.w, this.h);
+    if (!ctx) return c;
     const img = ctx.createImageData(this.w, this.h);
     const dst = new Uint32Array(img.data.buffer);
     const white = 0xffffffff;
@@ -620,11 +617,8 @@ export class PixelBuf {
   }
 
   toBleachedCanvas(): HTMLCanvasElement {
-    const c = document.createElement("canvas");
-    c.width = this.w;
-    c.height = this.h;
-    const ctx = c.getContext("2d")!;
-    ctx.imageSmoothingEnabled = false;
+    const { canvas: c, ctx } = createSafeCanvas(this.w, this.h);
+    if (!ctx) return c;
     const img = ctx.createImageData(this.w, this.h);
     const dst = new Uint32Array(img.data.buffer);
     for (let i = 0; i < this.px.length; i++) {
@@ -685,7 +679,7 @@ export function drawCrystalSpire(
 ) {
   const vx = tipX - baseX;
   const vy = tipY - baseY;
-  const len = Math.hypot(vx, vy) || 1;
+  const len = Math.sqrt(vx * vx + vy * vy) || 1;
   const ux = vx / len;
   const uy = vy / len;
   const px = -uy;
@@ -752,7 +746,7 @@ export function drawFoliageCluster(
     for (let x = x0; x <= x1; x++) {
       const nx = (x + 0.5 - cx) / rx;
       const ny = (y + 0.5 - cy) / ry;
-      const dist = Math.hypot(nx, ny);
+      const dist = Math.sqrt(nx * nx + ny * ny);
       const lump = fbm(x * 0.38, y * 0.38, 2, seed) - 0.5;
       // Organic ruffled edge (not a rigid ellipse!)
       if (dist + lump * 0.32 > 1.02) continue;
@@ -816,20 +810,27 @@ export function dualGridCoverage(
   if (count === 1) {
     const cx = tl || bl ? 0 : 1;
     const cy = tl || tr ? 0 : 1;
-    const d = Math.hypot(u - cx, v - cy);
+    const du = u - cx;
+    const dv = v - cy;
+    const d = Math.sqrt(du * du + dv * dv);
     return clamp((0.68 + wobble - d) / 0.14);
   }
   // Three corners filled -> smooth concave inner quarter-circle cutout at the missing corner
   if (count === 3) {
     const cx = !tl || !bl ? 0 : 1;
     const cy = !tl || !tr ? 0 : 1;
-    const d = Math.hypot(u - cx, v - cy);
+    const du = u - cx;
+    const dv = v - cy;
+    const d = Math.sqrt(du * du + dv * dv);
     return clamp((d - (0.34 - wobble)) / 0.14);
   }
   // Opposite diagonal corners -> soft saddle bridge
   if ((tl && br) || (tr && bl)) {
-    const d1 = tl ? Math.hypot(u, v) : Math.hypot(1 - u, v);
-    const d2 = br ? Math.hypot(1 - u, 1 - v) : Math.hypot(u, 1 - v);
+    const d1x = tl ? u : 1 - u;
+    const d1 = Math.sqrt(d1x * d1x + v * v);
+    const d2x = br ? 1 - u : u;
+    const d2y = 1 - v;
+    const d2 = Math.sqrt(d2x * d2x + d2y * d2y);
     const d = Math.min(d1, d2);
     return clamp((0.64 + wobble - d) / 0.14);
   }

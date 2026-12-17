@@ -1,10 +1,15 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-16",
-  "latestVersion": "PIXTEL v4.6.3",
-  "totalEntries": 144,
+  "latestDate": "2026-12-17",
+  "latestVersion": "PIXTEL v4.7.0",
+  "totalEntries": 145,
   "versions": [
+    {
+      "versionGroup": "v4.7",
+      "count": 1,
+      "latestDate": "2026-12-17"
+    },
     {
       "versionGroup": "v4.6",
       "count": 4,
@@ -127,6 +132,174 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-17-pixtel-v4-7-0-dai-tu-do-hoa-ultra-hd-pixel-h",
+      "rawTimestamp": "2026-12-17 19:20",
+      "date": "2026-12-17",
+      "time": "19:20",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot / Antigravity Swarm",
+      "title": "PIXTEL v4.7.0: Đại Tu Đồ Họa Ultra-HD Pixel, Hoạt Ảnh, 196 Vũ Khí, 13/13 NPC PA1, Chiêu Thức & Chống Crash/VRAM Thích Ứng",
+      "commitOrBranch": "`main` (hợp nhất sạch trên nền `749baf0` `PIXTEL v4.6.3` + `071f6ff` `PIXTEL v4.6.2` + `95644bf` `PIXTEL v4.6.1` + `22a4add` `PIXTEL v4.6.0`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.7.0` — Ultra-HD Pixel Art, Animation, 196 Weapons, 13-NPC PA1, Skills VFX & Crash-Proof VRAM Overhaul (**Suite 64** · `152/152 suites PASS`, `83/83` `pixelfx` `0` warnings, Live Chromium Round-2 **A+ Ship-Ready** ở **60.0 FPS**)",
+      "version": "PIXTEL v4.7.0",
+      "versionGroup": "v4.7",
+      "highlights": [
+        "**1. Anh Hùng, 196 Vũ Khí, 7 Phom Giáp & Hoạt Ảnh 4-Phase + Stepped Pixel Smears (`src/vfx/pixelfx/core/rig.js`, `src/vfx/pixelfxTypes.ts`, `src/graphics/{pixelfxHeroModels,paperDoll,profileCosmeticsRenderer,pixelSprites,pixelCraft}.ts`):**",
+        "Nâng cấp bộ dựng `rig.js` với bộ đệm `Rim` ánh sáng viền 3D (`RIM = unit([0.65, 0.35, -0.55])`), điểm sáng kim loại specular 1px (`Tone > 0.88`), hoa văn lưới giáp `mail`, và viền chọn lọc Codixel **`selout`** trong `finish()` (viền trên-trái pha 36% theo pixel sáng liền kề, viền dưới-phải mực tối lệch sắc; vũ khí `cursed` phát viền đỏ-hư không); thêm chặn tràn scanline `sx/sy` + `Number.isFinite(z)` và kẹp `renderScale [0.25..2.5]`.",
+        "Phân hóa hình khối sắc nét cho cả **7 `armorShape`** (`tunic`, `mail`, `leather`, `mantle`, `plate`, `aegis`, `robe` cho giáp pháp sư `chroma_mage`) và toàn bộ **196 vũ khí** (lưỡi `blade()` vát 5 dải + rãnh fuller + rune phát sáng từ T3+/cursed): tách riêng `halberd` lưỡi rìu bán nguyệt, `axe`/`greataxe`, `hammer`, `runic_staff`, `grimoire_staff`, `twin_quantum`, `pulse_carbine`, `launcher`, `rail_cannon`, cùng đủ **8 nhánh Cung/Nỏ `rangerSpec`** (`shortbow`, `longbow`, `recurve_bow`, `elemental_bow`, `crossbow`, `repeating_crossbow`, `heavy_crossbow`, `precision_crossbow`); nối màu nguyên tố gốc **`innateElement` (`158` vũ khí)**, `rangerSpec.element` & **`cursed` (`5` vũ khí)** trong `mapWeaponToRig()` kèm ánh lướt chéo định kỳ bên trong đúng 1 pass `\"lighter\"` (`lighterSwitchCount === 1`).",
+        "Bổ sung tầng canvas UI **`120×104`** (`anchorX=60, anchorY=86`) khi `rigScale >= 1.2` triệt tiêu cắt đỉnh mũ/vương miện/trượng ở mức phóng đại `1.35`–`1.5`; nâng cấp hoạt ảnh lên nhịp thở 4 pha + gật đầu nhẹ `hy` + vẫy phụ kiện theo đà chạy nhanh `sprintBoost` + chớp mắt/lóe kính khung 3; thay vệt quét vector mượt bằng vệt pixel răng cưa sắc nét (`drawPixelCrescent`/`drawPixelSlashLine`) và nâng cấp `pixel_lightning`/`crest_guardian_halo` sang nét pixel.",
+        "**2. Đồng Nhất 13/13 NPC PA1 + Chân Dung Sống & Nướng Lại 27 Loài Quái/Boss Ultra-HD (`src/graphics/{npcModels,heroSprites,skeletalRig,mobRigDefs,bossRigDefs,enemyAtlas}.ts`, `src/ui/DialogueModal.ts`, `src/assets/codixel-enemies.png`):**",
+        "Hợp nhất trọn vẹn **13/13 NPC** (`elder`, `blacksmith`, `merchant`, `gatekeeper`, `scout`, `artisan`, `scholar`, `herbalist`, `smelter`, `pyromancer`, `cryomancer`, `chronicle`, `curator`) sang mô hình 2.5D PA1 4 khung hình có thở, chớp mắt khung 3, đạo cụ 1px gắn khớp và phát sáng gom qua `lightBatch` (xuất `ALL_PA1_NPC_KINDS`, `npcIdToPa1Kind`, `isPa1Npc`, `MAX_NPC_CACHE = 160` + `getNpcCacheStats()`, LRU `releaseCanvas`, lazy getter `whiteCanvas`/`bleachedCanvas`/`hoverCanvas`, tầng chân dung `76×76` khi `rigScale >= 1.05`); hợp nhất `heroSprites.ts` `buildAllNpcSprites()` (xóa ~320 dòng builder 24×24 tĩnh cũ) và nâng cấp `DialogueModal.ts` `paintDetailedNpcBust()` chạy vòng `requestAnimationFrame` 2.4Hz vẽ trực tiếp `drawPa1Npc` (`rigScale: 1.15`, tự dọn sạch khi đóng modal).",
+        "Nâng cấp `SkeletonRig.render()` thêm bóng hốc khớp `joint-socket AO`, điểm sáng specular đỉnh cong, lan sáng emissive 1px trước `selout` và họa tiết bề mặt `PartBuf.materialGrain(\"stone\"|\"bark\"|\"chitin\"|\"metal\"|\"crystal\"|\"cloth\")` trên `mobRigDefs.ts` & `bossRigDefs.ts`; nướng lại `src/assets/codixel-enemies.png` (`860×2382`, `422.8 KB`, `370` frames / `280` rigFrames / `27` rigMonsters / `23` monsters, `anchorY === h`, `perInstanceCanvasCount === 0`).",
+        "Nâng cấp runtime `enemyAtlas.ts`: chuyển Khiên Tẩy Trắng Boss thành màng pha lê lục giác pixel (`drawPixelLine`) có đường nứt phát sáng + hạt hào quang **`bossPhase 2/3`**, vạch lóe hướng cảnh báo khi windup (`u < 0.28`), 3 ngôi sao pixel xoay khi `staggered`, khiên đỡ bước pixel, bọc `buildWhiteOffscreen` `try/catch` + `atlasImg.onerror` recovery & `NaN` guards.",
+        "**3. Thế Giới, Địa Hình, Công Trình, Pass 4 Cỏ Hoa & Khí Quyển Pixel Bayer (`src/graphics/{worldSprites,tileRenderer,worldAtmosphere,portalModels,pillarModels,chestModels,envInteractableModels,interactHighlight,colorRestoration}.ts`, `src/world/worldMap.ts`):**",
+        "Làm sâu nghệ thuật pixel toàn bộ `worldSprites.ts`: 4 biến thể gạch nền 5 nấc cho bản đồ gốc & mở rộng, đường đá `roadDual` dịu mắt, nước `waterDual` 4 khung caustic + 2 lớp bọt bờ, dung nham `lavaDual` 4 khung nứt chảy, tường 5 nấc rêu mốc, cầu gỗ có đinh tán, cây `36×44`, đá `24×22`, cột/tượng `22×36` và 3 ngôi nhà Thị Trấn `64×58` (cửa sổ ấm, bồn hoa, ống khói lò rèn, mái hiên sọc & thùng dược phẩm).",
+        "Nâng cấp `tileRenderer.ts` (giữ nguyên hợp đồng Pass 1 `ctx.drawImage(set.grounds[vIdx])`): thêm bóng tường phía Nam Bayer 2 dải `16×4` và **Pass 4** lớp chi tiết động 0-GC (`setQualityTier` điều tiết, tất định `hash2i`: cỏ/hoa gió lay, tia nước, tàn dung nham, đỉnh tinh thể lóe sáng & tia ranh giới phục hồi màu); tái sử dụng `_visiblePropsScratch` trong `worldMap.ts` (0 cấp phát mảng mỗi khung).",
+        "Tạo mới **`src/graphics/worldAtmosphere.ts`** với tem sáng Bayer 100% pixel (`getPixelLightStamp`, không gradient mờ), `emitWorldLightPools` đổ thẳng vào `vfx.lightCollector` (0 lần chuyển `\"lighter\"` phát sinh), **`WorldAtmosphereSystem`** dùng mảng typed cố định 0-GC (`48` hạt high / `20` med / `0` low cho đủ 10 bản đồ), `drawBiomeAtmosphereFrame` khung góc Bayer `64×36` và `disposeAtmosphereResources()`.",
+        "Nâng cấp `portalModels.ts`, `pillarModels.ts`, `chestModels.ts`, `envInteractableModels.ts`, `interactHighlight.ts` & `colorRestoration.ts`: hỗ trợ `lightBatch` cho Cổng/Waypoint/Totem (0 lần bật `\"lighter\"` nội bộ), gắn **viên ngọc lục bảo thứ 5 (`#38e89e`) cho Chroma Ranger** + 5 hạt quỹ đạo lên Đài Đổi Class, thêm lửa đuốc Đền Thử Thách / rêu Bia Cổ / tinh thể Mỏ Khoáng / vàng ngọc Rương Mở, giải phóng `plaqueCache` qua `releaseCanvas`, bỏ `save/restore` khỏi `drawGroundedShadow` (bóng tiếp đất 2 nấc) và bọc chống `NaN` trên `ColorRestorationSystem`.",
+        "**4. 10 Chiêu Thức PixelFX Cốt Lõi, Tối Ưu `nature/thorns` & 36-Slot Ground Decals (`src/vfx/pixelfx/fx/{pixtel/*,nature/*}`, `src/vfx/{fxAtlas,vfxManager}.ts`, `src/systems/combat.ts`):**",
+        "Tối ưu `nature/thorns.js` & `nature/_lib.js` từ **`8.2ms → 1.20ms/frame`** bằng bảng span theo dòng quét `ROW_IL`/`ROW_IR`, `MASK` 1 lượt trong `drawLeaf()`, bộ đệm scratch tĩnh + nhánh mảnh đá nhỏ `s < 2.2` trong `drawRock()`, và xóa sạch `Math.hypot` — đưa toàn bộ **`83/83` hiệu ứng `pixelfx`** đạt **`0` fail, `0` warnings**.",
+        "Đại tu sắc nét Ultra-HD 10 chiêu thức cốt lõi (`prism-beam` `0.75ms`, `shield-slam` `2.08ms → 0.39ms`, `ranger-shot` `0.16ms`, `eclipse-reap` `0.13ms`, `compile-turret` `0.33ms`, `arcane-burst` `0.34ms` / xóa đỉnh `11.36ms → 1.29ms`, `dash-burst` `0.22ms`, `overdrive-aura` `0.10ms` lặp khít `0px diff`, `bleed-slash` `0.07ms`, `rainbow-burst` `2.81ms → 0.85ms`) — toàn bộ 0 `p.ring`/`p.glowRing`, 0 `Math.random`, 0 `Math.hypot`.",
+        "Bổ sung vòng đệm 36 ô **Ground Impact Decals** 0-GC (`spawnGroundDecal` + `drawGroundDecals`, 5 tem 20×12 nướng sẵn `scorch|frost|volt|quake|void` mờ theo bậc trong `3.5s`) và `spawnImpactSparks` trên `dotPool` trong `vfxManager.ts`, gắn vào đòn kết N3, tụ lực, phản ứng nguyên tố, phá khiên, `[E]`/`[Q]` và đòn Boss trong `combat.ts` (giữ nguyên chuỗi `globalAlpha [0.5, 0.8, 1.0]` của Suite 59).",
+        "**5. Chống Crash, Giải Phóng VRAM & Bộ Điều Tốc Chất Lượng 3 Tầng (`src/vfx/graphicsSafety.ts`, `src/vfx/{fxAtlas,vfxManager}.ts`, `src/game.ts`, `src/graphics/{loginScene,createScene}.ts`):**",
+        "Tạo mới module lá 0-import **`src/vfx/graphicsSafety.ts`** xuất `GraphicsQualityTier`, `QualityBudgets`, `getQualityBudgets`, `detectInitialQualityTier`, `createSafeCanvas`, `releaseCanvas`, `isCanvasDrawable`, `safeDrawImage`, `safeDrawSubImage`, `clampFinite`, và **`createQualityGovernor`** (cửa sổ `1.5s`, `>=45` mẫu, `2` chu kỳ `p95>28ms` hạ tầng / `4` chu kỳ `p95<18ms` nâng tầng, hỗ trợ `setManualTier`/`reset`).",
+        "Giải phóng VRAM (`width=0, height=0` qua `releaseCanvas`) ở mọi điểm trục xuất LRU: `FxAtlas` (`72/56/44` + `try/finally` scratch), `VfxManager` (`TEXT_STAMP_CACHE`, resize blit, chặn `NaN` constructor/`resize`, trần `MAX_EXTERNAL_LIGHTS = 512`), `FRAME_CACHE`/`tintedCanvasCache`/`ACCESSORY_SPRITE_CACHE` (`pixelfxHeroModels.ts`), `dynamicHeroCache` (`pixelSprites.ts`), `NPC_CACHE` (`npcModels.ts`), `plaqueCache` (`envInteractableModels.ts`), và `ENEMY_LV_TAG_CACHE` (`game.ts`).",
+        "Tích hợp toàn bộ vào `src/game.ts` (giữ `100%` CRLF & `0` `Math.hypot(`): nối 13 NPC PA1, `lightBatch` cho mọi công trình, `expansionTilesRestored`/`Bleached` cho prop bản đồ mở rộng, `WorldAtmosphereSystem`, bóng đổ 2 nấc 1 pass duy nhất, `bossPhase`, bụi chân theo biome, `createQualityGovernor` đồng bộ toàn hệ thống, tự phục hồi `NaN` đầu `_render()`, bắt `contextlost`/`contextrestored` + `visibilitychange` (kẹp `dt <= 0.05s`), và giải phóng cache offscreen của `LoginScene`/`CreateScene` (`releaseLoginSceneOffscreenCaches`/`releaseCreateSceneOffscreenCaches`, tự dựng lại khi quay về màn hình trước game).",
+        "**6. Khử Quầng Đen `lightCanvas` Trên UI Trong Suốt, Ô `Giáp` Inventory & Kiểm Định Toàn Diện Suite 64 (`src/ui/InventoryModal.ts`, 8 bộ tạo `lightCanvas`, `tests/{ultraHdGraphicsAndStabilityTests,featureTests}.ts`):**",
+        "Chuyển toàn bộ **8 nguồn tạo `lightCanvas`** (`pixelfxHeroModels.ts`, `npcModels.ts`, `fxAtlas.ts`, `vfxManager.ts`, `portalModels.ts`, `chestModels.ts`, `pillarModels.ts`, `envInteractableModels.ts`) sang mã hóa RGB không nhân trước (`a = max(r,g,b)`, `RGB = round(c * 255 / a)`, `0` khi `a === 0`) — khử hoàn toàn lỗi viền/quầng đen (`opaqueNearBlackPx = 0`) trên mọi canvas UI nền trong suốt (`ClassSelect`, `DialogueModal`, `InventoryModal`) trong khi bảo toàn 100% độ rực ánh sáng cộng `\"lighter\"` trong thế giới.",
+        "Sửa `RIGHT_EQUIP_SLOTS` trong `InventoryModal.ts` qua `resolveEquippedForSlot` giúp trang bị `armor` hiển thị đúng trong ô **`Giáp`** bên phải Paper-Doll; tinh chỉnh khung `#inv-hero-canvas` (`144×176`, `rigScale=1.2` giữ tầng Ultra-HD `120×104`, căn biên pixel đặc + `pad=5`, `maxFootShift=18`) đạt `0` cắt ngang/dọc trên cả `201` vũ khí × `2` hướng (kể cả vũ khí dài/cursed).",
+        "Bổ sung **Suite 64 (`tests/ultraHdGraphicsAndStabilityTests.ts`)** đăng ký vào `tests/featureTests.ts` bao phủ `graphicsSafety`, `createQualityGovernor`, 600-frame soak & VRAM LRU release, `NaN`/`contextlost` recovery, 13/13 NPC PA1, 7 `armorShape`, 8 nhánh vũ khí Ranger, `innateElement`/`cursed`, `codixel-enemies.json`, Pass 1/4 `TileRenderer`, `lightBatch`, không quầng đen `lightCanvas` trên 8 nguồn, ô `Giáp` Inventory, `0` cắt `#inv-hero-canvas`, CRLF `game.ts` & `0` `Math.hypot(`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Anh Hùng, 196 Vũ Khí, 7 Phom Giáp & Hoạt Ảnh 4-Phase + Stepped Pixel Smears (`src/vfx/pixelfx/core/rig.js`, `src/vfx/pixelfxTypes.ts`, `src/graphics/{pixelfxHeroModels,paperDoll,profileCosmeticsRenderer,pixelSprites,pixelCraft}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Nâng cấp bộ dựng `rig.js` với bộ đệm `Rim` ánh sáng viền 3D (`RIM = unit([0.65, 0.35, -0.55])`), điểm sáng kim loại specular 1px (`Tone > 0.88`), hoa văn lưới giáp `mail`, và viền chọn lọc Codixel **`selout`** trong `finish()` (viền trên-trái pha 36% theo pixel sáng liền kề, viền dưới-phải mực tối lệch sắc; vũ khí `cursed` phát viền đỏ-hư không); thêm chặn tràn scanline `sx/sy` + `Number.isFinite(z)` và kẹp `renderScale [0.25..2.5]`.",
+          "depth": 1
+        },
+        {
+          "text": "Phân hóa hình khối sắc nét cho cả **7 `armorShape`** (`tunic`, `mail`, `leather`, `mantle`, `plate`, `aegis`, `robe` cho giáp pháp sư `chroma_mage`) và toàn bộ **196 vũ khí** (lưỡi `blade()` vát 5 dải + rãnh fuller + rune phát sáng từ T3+/cursed): tách riêng `halberd` lưỡi rìu bán nguyệt, `axe`/`greataxe`, `hammer`, `runic_staff`, `grimoire_staff`, `twin_quantum`, `pulse_carbine`, `launcher`, `rail_cannon`, cùng đủ **8 nhánh Cung/Nỏ `rangerSpec`** (`shortbow`, `longbow`, `recurve_bow`, `elemental_bow`, `crossbow`, `repeating_crossbow`, `heavy_crossbow`, `precision_crossbow`); nối màu nguyên tố gốc **`innateElement` (`158` vũ khí)**, `rangerSpec.element` & **`cursed` (`5` vũ khí)** trong `mapWeaponToRig()` kèm ánh lướt chéo định kỳ bên trong đúng 1 pass `\"lighter\"` (`lighterSwitchCount === 1`).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung tầng canvas UI **`120×104`** (`anchorX=60, anchorY=86`) khi `rigScale >= 1.2` triệt tiêu cắt đỉnh mũ/vương miện/trượng ở mức phóng đại `1.35`–`1.5`; nâng cấp hoạt ảnh lên nhịp thở 4 pha + gật đầu nhẹ `hy` + vẫy phụ kiện theo đà chạy nhanh `sprintBoost` + chớp mắt/lóe kính khung 3; thay vệt quét vector mượt bằng vệt pixel răng cưa sắc nét (`drawPixelCrescent`/`drawPixelSlashLine`) và nâng cấp `pixel_lightning`/`crest_guardian_halo` sang nét pixel.",
+          "depth": 1
+        },
+        {
+          "text": "**2. Đồng Nhất 13/13 NPC PA1 + Chân Dung Sống & Nướng Lại 27 Loài Quái/Boss Ultra-HD (`src/graphics/{npcModels,heroSprites,skeletalRig,mobRigDefs,bossRigDefs,enemyAtlas}.ts`, `src/ui/DialogueModal.ts`, `src/assets/codixel-enemies.png`):**",
+          "depth": 0
+        },
+        {
+          "text": "Hợp nhất trọn vẹn **13/13 NPC** (`elder`, `blacksmith`, `merchant`, `gatekeeper`, `scout`, `artisan`, `scholar`, `herbalist`, `smelter`, `pyromancer`, `cryomancer`, `chronicle`, `curator`) sang mô hình 2.5D PA1 4 khung hình có thở, chớp mắt khung 3, đạo cụ 1px gắn khớp và phát sáng gom qua `lightBatch` (xuất `ALL_PA1_NPC_KINDS`, `npcIdToPa1Kind`, `isPa1Npc`, `MAX_NPC_CACHE = 160` + `getNpcCacheStats()`, LRU `releaseCanvas`, lazy getter `whiteCanvas`/`bleachedCanvas`/`hoverCanvas`, tầng chân dung `76×76` khi `rigScale >= 1.05`); hợp nhất `heroSprites.ts` `buildAllNpcSprites()` (xóa ~320 dòng builder 24×24 tĩnh cũ) và nâng cấp `DialogueModal.ts` `paintDetailedNpcBust()` chạy vòng `requestAnimationFrame` 2.4Hz vẽ trực tiếp `drawPa1Npc` (`rigScale: 1.15`, tự dọn sạch khi đóng modal).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp `SkeletonRig.render()` thêm bóng hốc khớp `joint-socket AO`, điểm sáng specular đỉnh cong, lan sáng emissive 1px trước `selout` và họa tiết bề mặt `PartBuf.materialGrain(\"stone\"|\"bark\"|\"chitin\"|\"metal\"|\"crystal\"|\"cloth\")` trên `mobRigDefs.ts` & `bossRigDefs.ts`; nướng lại `src/assets/codixel-enemies.png` (`860×2382`, `422.8 KB`, `370` frames / `280` rigFrames / `27` rigMonsters / `23` monsters, `anchorY === h`, `perInstanceCanvasCount === 0`).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp runtime `enemyAtlas.ts`: chuyển Khiên Tẩy Trắng Boss thành màng pha lê lục giác pixel (`drawPixelLine`) có đường nứt phát sáng + hạt hào quang **`bossPhase 2/3`**, vạch lóe hướng cảnh báo khi windup (`u < 0.28`), 3 ngôi sao pixel xoay khi `staggered`, khiên đỡ bước pixel, bọc `buildWhiteOffscreen` `try/catch` + `atlasImg.onerror` recovery & `NaN` guards.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Thế Giới, Địa Hình, Công Trình, Pass 4 Cỏ Hoa & Khí Quyển Pixel Bayer (`src/graphics/{worldSprites,tileRenderer,worldAtmosphere,portalModels,pillarModels,chestModels,envInteractableModels,interactHighlight,colorRestoration}.ts`, `src/world/worldMap.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Làm sâu nghệ thuật pixel toàn bộ `worldSprites.ts`: 4 biến thể gạch nền 5 nấc cho bản đồ gốc & mở rộng, đường đá `roadDual` dịu mắt, nước `waterDual` 4 khung caustic + 2 lớp bọt bờ, dung nham `lavaDual` 4 khung nứt chảy, tường 5 nấc rêu mốc, cầu gỗ có đinh tán, cây `36×44`, đá `24×22`, cột/tượng `22×36` và 3 ngôi nhà Thị Trấn `64×58` (cửa sổ ấm, bồn hoa, ống khói lò rèn, mái hiên sọc & thùng dược phẩm).",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp `tileRenderer.ts` (giữ nguyên hợp đồng Pass 1 `ctx.drawImage(set.grounds[vIdx])`): thêm bóng tường phía Nam Bayer 2 dải `16×4` và **Pass 4** lớp chi tiết động 0-GC (`setQualityTier` điều tiết, tất định `hash2i`: cỏ/hoa gió lay, tia nước, tàn dung nham, đỉnh tinh thể lóe sáng & tia ranh giới phục hồi màu); tái sử dụng `_visiblePropsScratch` trong `worldMap.ts` (0 cấp phát mảng mỗi khung).",
+          "depth": 1
+        },
+        {
+          "text": "Tạo mới **`src/graphics/worldAtmosphere.ts`** với tem sáng Bayer 100% pixel (`getPixelLightStamp`, không gradient mờ), `emitWorldLightPools` đổ thẳng vào `vfx.lightCollector` (0 lần chuyển `\"lighter\"` phát sinh), **`WorldAtmosphereSystem`** dùng mảng typed cố định 0-GC (`48` hạt high / `20` med / `0` low cho đủ 10 bản đồ), `drawBiomeAtmosphereFrame` khung góc Bayer `64×36` và `disposeAtmosphereResources()`.",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp `portalModels.ts`, `pillarModels.ts`, `chestModels.ts`, `envInteractableModels.ts`, `interactHighlight.ts` & `colorRestoration.ts`: hỗ trợ `lightBatch` cho Cổng/Waypoint/Totem (0 lần bật `\"lighter\"` nội bộ), gắn **viên ngọc lục bảo thứ 5 (`#38e89e`) cho Chroma Ranger** + 5 hạt quỹ đạo lên Đài Đổi Class, thêm lửa đuốc Đền Thử Thách / rêu Bia Cổ / tinh thể Mỏ Khoáng / vàng ngọc Rương Mở, giải phóng `plaqueCache` qua `releaseCanvas`, bỏ `save/restore` khỏi `drawGroundedShadow` (bóng tiếp đất 2 nấc) và bọc chống `NaN` trên `ColorRestorationSystem`.",
+          "depth": 1
+        },
+        {
+          "text": "**4. 10 Chiêu Thức PixelFX Cốt Lõi, Tối Ưu `nature/thorns` & 36-Slot Ground Decals (`src/vfx/pixelfx/fx/{pixtel/*,nature/*}`, `src/vfx/{fxAtlas,vfxManager}.ts`, `src/systems/combat.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tối ưu `nature/thorns.js` & `nature/_lib.js` từ **`8.2ms → 1.20ms/frame`** bằng bảng span theo dòng quét `ROW_IL`/`ROW_IR`, `MASK` 1 lượt trong `drawLeaf()`, bộ đệm scratch tĩnh + nhánh mảnh đá nhỏ `s < 2.2` trong `drawRock()`, và xóa sạch `Math.hypot` — đưa toàn bộ **`83/83` hiệu ứng `pixelfx`** đạt **`0` fail, `0` warnings**.",
+          "depth": 1
+        },
+        {
+          "text": "Đại tu sắc nét Ultra-HD 10 chiêu thức cốt lõi (`prism-beam` `0.75ms`, `shield-slam` `2.08ms → 0.39ms`, `ranger-shot` `0.16ms`, `eclipse-reap` `0.13ms`, `compile-turret` `0.33ms`, `arcane-burst` `0.34ms` / xóa đỉnh `11.36ms → 1.29ms`, `dash-burst` `0.22ms`, `overdrive-aura` `0.10ms` lặp khít `0px diff`, `bleed-slash` `0.07ms`, `rainbow-burst` `2.81ms → 0.85ms`) — toàn bộ 0 `p.ring`/`p.glowRing`, 0 `Math.random`, 0 `Math.hypot`.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung vòng đệm 36 ô **Ground Impact Decals** 0-GC (`spawnGroundDecal` + `drawGroundDecals`, 5 tem 20×12 nướng sẵn `scorch|frost|volt|quake|void` mờ theo bậc trong `3.5s`) và `spawnImpactSparks` trên `dotPool` trong `vfxManager.ts`, gắn vào đòn kết N3, tụ lực, phản ứng nguyên tố, phá khiên, `[E]`/`[Q]` và đòn Boss trong `combat.ts` (giữ nguyên chuỗi `globalAlpha [0.5, 0.8, 1.0]` của Suite 59).",
+          "depth": 1
+        },
+        {
+          "text": "**5. Chống Crash, Giải Phóng VRAM & Bộ Điều Tốc Chất Lượng 3 Tầng (`src/vfx/graphicsSafety.ts`, `src/vfx/{fxAtlas,vfxManager}.ts`, `src/game.ts`, `src/graphics/{loginScene,createScene}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Tạo mới module lá 0-import **`src/vfx/graphicsSafety.ts`** xuất `GraphicsQualityTier`, `QualityBudgets`, `getQualityBudgets`, `detectInitialQualityTier`, `createSafeCanvas`, `releaseCanvas`, `isCanvasDrawable`, `safeDrawImage`, `safeDrawSubImage`, `clampFinite`, và **`createQualityGovernor`** (cửa sổ `1.5s`, `>=45` mẫu, `2` chu kỳ `p95>28ms` hạ tầng / `4` chu kỳ `p95<18ms` nâng tầng, hỗ trợ `setManualTier`/`reset`).",
+          "depth": 1
+        },
+        {
+          "text": "Giải phóng VRAM (`width=0, height=0` qua `releaseCanvas`) ở mọi điểm trục xuất LRU: `FxAtlas` (`72/56/44` + `try/finally` scratch), `VfxManager` (`TEXT_STAMP_CACHE`, resize blit, chặn `NaN` constructor/`resize`, trần `MAX_EXTERNAL_LIGHTS = 512`), `FRAME_CACHE`/`tintedCanvasCache`/`ACCESSORY_SPRITE_CACHE` (`pixelfxHeroModels.ts`), `dynamicHeroCache` (`pixelSprites.ts`), `NPC_CACHE` (`npcModels.ts`), `plaqueCache` (`envInteractableModels.ts`), và `ENEMY_LV_TAG_CACHE` (`game.ts`).",
+          "depth": 1
+        },
+        {
+          "text": "Tích hợp toàn bộ vào `src/game.ts` (giữ `100%` CRLF & `0` `Math.hypot(`): nối 13 NPC PA1, `lightBatch` cho mọi công trình, `expansionTilesRestored`/`Bleached` cho prop bản đồ mở rộng, `WorldAtmosphereSystem`, bóng đổ 2 nấc 1 pass duy nhất, `bossPhase`, bụi chân theo biome, `createQualityGovernor` đồng bộ toàn hệ thống, tự phục hồi `NaN` đầu `_render()`, bắt `contextlost`/`contextrestored` + `visibilitychange` (kẹp `dt <= 0.05s`), và giải phóng cache offscreen của `LoginScene`/`CreateScene` (`releaseLoginSceneOffscreenCaches`/`releaseCreateSceneOffscreenCaches`, tự dựng lại khi quay về màn hình trước game).",
+          "depth": 1
+        },
+        {
+          "text": "**6. Khử Quầng Đen `lightCanvas` Trên UI Trong Suốt, Ô `Giáp` Inventory & Kiểm Định Toàn Diện Suite 64 (`src/ui/InventoryModal.ts`, 8 bộ tạo `lightCanvas`, `tests/{ultraHdGraphicsAndStabilityTests,featureTests}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Chuyển toàn bộ **8 nguồn tạo `lightCanvas`** (`pixelfxHeroModels.ts`, `npcModels.ts`, `fxAtlas.ts`, `vfxManager.ts`, `portalModels.ts`, `chestModels.ts`, `pillarModels.ts`, `envInteractableModels.ts`) sang mã hóa RGB không nhân trước (`a = max(r,g,b)`, `RGB = round(c * 255 / a)`, `0` khi `a === 0`) — khử hoàn toàn lỗi viền/quầng đen (`opaqueNearBlackPx = 0`) trên mọi canvas UI nền trong suốt (`ClassSelect`, `DialogueModal`, `InventoryModal`) trong khi bảo toàn 100% độ rực ánh sáng cộng `\"lighter\"` trong thế giới.",
+          "depth": 1
+        },
+        {
+          "text": "Sửa `RIGHT_EQUIP_SLOTS` trong `InventoryModal.ts` qua `resolveEquippedForSlot` giúp trang bị `armor` hiển thị đúng trong ô **`Giáp`** bên phải Paper-Doll; tinh chỉnh khung `#inv-hero-canvas` (`144×176`, `rigScale=1.2` giữ tầng Ultra-HD `120×104`, căn biên pixel đặc + `pad=5`, `maxFootShift=18`) đạt `0` cắt ngang/dọc trên cả `201` vũ khí × `2` hướng (kể cả vũ khí dài/cursed).",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung **Suite 64 (`tests/ultraHdGraphicsAndStabilityTests.ts`)** đăng ký vào `tests/featureTests.ts` bao phủ `graphicsSafety`, `createQualityGovernor`, 600-frame soak & VRAM LRU release, `NaN`/`contextlost` recovery, 13/13 NPC PA1, 7 `armorShape`, 8 nhánh vũ khí Ranger, `innateElement`/`cursed`, `codixel-enemies.json`, Pass 1/4 `TileRenderer`, `lightBatch`, không quầng đen `lightCanvas` trên 8 nguồn, ô `Giáp` Inventory, `0` cắt `#inv-hero-canvas`, CRLF `game.ts` & `0` `Math.hypot(`.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/vfx/graphicsSafety.ts",
+        "src/graphics/worldAtmosphere.ts",
+        "tests/ultraHdGraphicsAndStabilityTests.ts",
+        "src/vfx/pixelfx/core/rig.js",
+        "src/vfx/pixelfxTypes.ts",
+        "src/vfx/{fxAtlas,vfxManager}.ts",
+        "src/vfx/pixelfx/fx/nature/{_lib,thorns}.js",
+        "src/vfx/pixelfx/fx/pixtel/{arcane-burst,bleed-slash,compile-turret,dash-burst,eclipse-reap,overdrive-aura,prism-beam,rainbow-burst,ranger-shot,shield-slam}.js",
+        "src/graphics/{pixelfxHeroModels,paperDoll,profileCosmeticsRenderer,pixelSprites,pixelCraft,npcModels,heroSprites,skeletalRig,mobRigDefs,bossRigDefs,enemyAtlas,worldSprites,tileRenderer,portalModels,pillarModels,chestModels,envInteractableModels,interactHighlight,colorRestoration,loginScene,createScene}.ts",
+        "src/assets/codixel-enemies.png",
+        "src/world/worldMap.ts",
+        "src/systems/combat.ts",
+        "src/game.ts",
+        "src/ui/{DialogueModal,InventoryModal}.ts",
+        "tests/featureTests.ts",
+        "public/data/wiki-changelog.json",
+        "public/sitemap.xml",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/vfx/graphicsSafety.ts` (mới), `src/graphics/worldAtmosphere.ts` (mới), `tests/ultraHdGraphicsAndStabilityTests.ts` (mới, **Suite 64**), `src/vfx/pixelfx/core/rig.js`, `src/vfx/pixelfxTypes.ts`, `src/vfx/{fxAtlas,vfxManager}.ts`, `src/vfx/pixelfx/fx/nature/{_lib,thorns}.js`, `src/vfx/pixelfx/fx/pixtel/{arcane-burst,bleed-slash,compile-turret,dash-burst,eclipse-reap,overdrive-aura,prism-beam,rainbow-burst,ranger-shot,shield-slam}.js`, `src/graphics/{pixelfxHeroModels,paperDoll,profileCosmeticsRenderer,pixelSprites,pixelCraft,npcModels,heroSprites,skeletalRig,mobRigDefs,bossRigDefs,enemyAtlas,worldSprites,tileRenderer,portalModels,pillarModels,chestModels,envInteractableModels,interactHighlight,colorRestoration,loginScene,createScene}.ts`, `src/assets/codixel-enemies.png`, `src/world/worldMap.ts`, `src/systems/combat.ts`, `src/game.ts`, `src/ui/{DialogueModal,InventoryModal}.ts`, `tests/featureTests.ts`, `public/data/wiki-changelog.json`, `public/sitemap.xml`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run build:wiki`, `npm run typecheck` (`0` lỗi), `npm test` (**152/152 suites PASS**, gồm **Suite 64** mới), `npm run build` (`0` circular chunk warnings, `0` `>500kB` chunk warnings, max chunk `483.17 kB`), `npm run build:server && node --check dist-server/coopServer.mjs`, `node .agents/skills/pixelfx/scripts/check.mjs` (**83/83 PASS, 0 fail, 0 warnings**), `node scripts/check-secrets.mjs --strict`, `git -c core.whitespace=cr-at-eol diff --check -- ':!.brain/'` (exit `0`), và **Live Chromium Round-2 Visual Verification** trên `dist/` (`ClassSelect` 5/5, `Origin Town`, `DialogueModal` PA1 Kael/Veyra/Rowan, `Inventory [I]` + ô `Giáp` + Cursed/Bow/Xbow, Meadow/Boss Combat, Stress Probe **60.0 FPS / p95 19.4ms**, `contextlost/restored`, và Mobile/Tablet Touch HUD `0px²` overlap — **A+ Ship-Ready**, `0` `pageerror`, `0` `console.error`).",
+      "handoff": "Không có breaking change; bảo toàn 100% tương thích ngược `v4.6.3` (Multi-Device Security/HUD/Co-op/Wiki/PWA), `v4.6.0` Grand Armory (`420` vật phẩm / `366` trang bị), `v4.6.1` Non-Circular VFX, `game.ts` 100% CRLF, `0` `Math.hypot(`, `perInstanceCanvasCount === 0`, và `lighterSwitchCount === 1`. Ghi chú P3 không chặn release: Bia Cổ (Lore Stele) tại Thị Trấn Khởi Nguyên hơi sát phần chân dưới của NPC Gatekeeper Veyra — có thể dịch nhẹ tọa độ 4–6px trong đợt tinh chỉnh bản đồ sau.",
+      "nextSteps": "Push `main` lên remote khi người dùng xác nhận và triển khai `PIXTEL v4.7.0` lên Cloudflare Pages / Render; cân nhắc thêm công tắc chọn tay chất lượng đồ họa (`Cao / Trung bình / Thấp / Tự động`) nối vào `game.setGraphicsQualityTier(...)` trong bảng Cài đặt."
+    },
     {
       "id": "2026-12-16-pixtel-v4-6-3-kiem-thu-thuc-chien-da-thiet-b",
       "rawTimestamp": "2026-12-16 23:40",

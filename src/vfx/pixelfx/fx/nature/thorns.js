@@ -25,38 +25,97 @@ export const meta = {
 
 const RISE = 0.11, SINK = 0.36;
 
+const MAX_THORN_ROWS = 256;
+const ROW_CX = new Float32Array(MAX_THORN_ROWS);
+const ROW_HW = new Float32Array(MAX_THORN_ROWS);
+const ROW_U = new Float32Array(MAX_THORN_ROWS);
+const ROW_IL = new Int16Array(MAX_THORN_ROWS);
+const ROW_IR = new Int16Array(MAX_THORN_ROWS);
+
 // a hooked thorn: a hardwood horn tapering from its foot, its point hooked forward; lit down its left edge with a
 // bright ridge, shaded on the right, grain running up it, a pale point, a barb off its back, a dark rim
 function thorn(p, s, h, C, opts) {
   if (h < 1.5) return;
-  const { x, w, hook, lean } = s, base = opts.base ?? 0, white = opts.white;
-  const cx = (u) => x + lean * u + hook * Math.pow(u, 2.4), hw = (u) => (w / 2) * Math.pow(1 - u, 0.9) + 0.25;
-  const inside = (px, py) => {
-    const u = (base - (py + 0.5)) / h;
-    if (u < 0 || u > 1 || py + 0.5 > 0) return false;
-    const c = cx(u), fx = px + 0.5;
-    return Math.abs(fx - c) <= hw(u);
-  };
-  const X0 = Math.floor(x - w - 6), X1 = Math.ceil(x + w / 2 + Math.abs(lean) + Math.abs(hook) + 2);
-  for (let py = Math.floor(base - h) - 1; py <= Math.min(0, Math.ceil(base)); py++)
-    for (let px = X0; px <= X1; px++) {
-      if (!inside(px, py)) {
-        if (py <= 0 && (inside(px - 1, py) || inside(px + 1, py) || inside(px, py + 1) || inside(px, py - 1))) p.dot(px, py, C[0], opts.a ?? 1);
-        continue;
-      }
-      if (white) {
-        p.px(px, py, WHITE);
-        continue;
-      }
-      const u = (base - (py + 0.5)) / h, c = cx(u), r = hw(u), q = (px + 0.5 - (c - r)) / (2 * r);
-      let i = q < 0 ? 4 : q < 0.16 ? 6 : q < 0.36 ? 5 : q < 0.46 ? 7 : q < 0.7 ? 4 : q < 0.86 ? 3 : 2;
-      if (u > 0.86) i = q < 0.6 ? 7 : 5;
-      if (i < 7 && i > 2 && rand(px, Math.floor((py + 0.5 - base) / 3), s.seed) < 0.12) i -= 1;
-      p.px(px, py, C[i]);
+  const { x, w, hook, lean } = s, base = opts.base ?? 0, white = opts.white, alpha = opts.a ?? 1;
+  const halfW = w * 0.5, invH = 1 / h;
+  const yMin = Math.floor(base - h) - 1;
+  const yMax = Math.min(0, Math.ceil(base));
+  const yBuf0 = yMin - 1;
+  const nr = Math.min(MAX_THORN_ROWS, yMax - yBuf0 + 2);
+  if (nr < 3) return;
+
+  for (let k = 0; k < nr; k++) {
+    const py = yBuf0 + k;
+    const u = (base - (py + 0.5)) * invH;
+    ROW_U[k] = u;
+    if (u < 0 || u > 1 || py + 0.5 > 0) {
+      ROW_IL[k] = 1;
+      ROW_IR[k] = 0;
+      continue;
     }
+    const c = x + lean * u + hook * Math.pow(u, 2.4);
+    const r = halfW * Math.pow(1 - u, 0.9) + 0.25;
+    ROW_CX[k] = c;
+    ROW_HW[k] = r;
+    ROW_IL[k] = Math.ceil(c - r - 0.5);
+    ROW_IR[k] = Math.floor(c + r - 0.5);
+  }
+
+  for (let k = 1; k < nr - 1; k++) {
+    const py = yBuf0 + k;
+    const iL = ROW_IL[k], iR = ROW_IR[k];
+    const pL = ROW_IL[k - 1], pR = ROW_IR[k - 1];
+    const nL = ROW_IL[k + 1], nR = ROW_IR[k + 1];
+    const hasCur = iL <= iR, hasPrev = pL <= pR, hasNext = nL <= nR;
+    if (!hasCur && !hasPrev && !hasNext) continue;
+
+    let x0 = 32767, x1 = -32768;
+    if (hasCur) {
+      if (iL - 1 < x0) x0 = iL - 1;
+      if (iR + 1 > x1) x1 = iR + 1;
+    }
+    if (hasPrev) {
+      if (pL < x0) x0 = pL;
+      if (pR > x1) x1 = pR;
+    }
+    if (hasNext) {
+      if (nL < x0) x0 = nL;
+      if (nR > x1) x1 = nR;
+    }
+
+    const u = ROW_U[k], c = ROW_CX[k], r = ROW_HW[k];
+    const inv2R = hasCur ? 0.5 / r : 0;
+    const grainY = Math.floor((py + 0.5 - base) / 3);
+    const leftEdge = c - r;
+    const canOutline = py <= 0;
+
+    for (let px = x0; px <= x1; px++) {
+      if (hasCur && px >= iL && px <= iR) {
+        if (white) {
+          p.px(px, py, WHITE);
+          continue;
+        }
+        const q = (px + 0.5 - leftEdge) * inv2R;
+        let i = q < 0 ? 4 : q < 0.16 ? 6 : q < 0.36 ? 5 : q < 0.46 ? 7 : q < 0.7 ? 4 : q < 0.86 ? 3 : 2;
+        if (u > 0.86) i = q < 0.6 ? 7 : 5;
+        if (i < 7 && i > 2 && rand(px, grainY, s.seed) < 0.12) i -= 1;
+        p.px(px, py, C[i]);
+      } else if (
+        canOutline &&
+        ((hasCur && (px === iL - 1 || px === iR + 1)) ||
+          (hasPrev && px >= pL && px <= pR) ||
+          (hasNext && px >= nL && px <= nR))
+      ) {
+        p.dot(px, py, C[0], alpha);
+      }
+    }
+  }
   // a barb off its back, raking up and away
   if (!white && h > 14) {
-    const u0 = 0.34, u1 = 0.46, y0 = base - u0 * h, y1 = base - u1 * h, e0 = cx(u0) - hw(u0), e1 = cx(u1) - hw(u1), L = w * 0.45;
+    const u0 = 0.34, u1 = 0.46, y0 = base - u0 * h, y1 = base - u1 * h;
+    const e0 = x + lean * u0 + hook * Math.pow(u0, 2.4) - (halfW * Math.pow(1 - u0, 0.9) + 0.25);
+    const e1 = x + lean * u1 + hook * Math.pow(u1, 2.4) - (halfW * Math.pow(1 - u1, 0.9) + 0.25);
+    const L = w * 0.45;
     if (y0 <= 0) {
       p.tri(e0 + 0.5, y0, e1 + 0.5, y1, e1 - L, y1 - L * 0.7, C[3]);
       p.line(e1, y1, e1 - L, y1 - L * 0.7, C[6]);

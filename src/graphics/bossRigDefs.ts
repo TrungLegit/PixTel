@@ -84,7 +84,7 @@ function drawCrystalShard(
 ): void {
   const vx = tx - bx;
   const vy = ty - by;
-  const len = Math.hypot(vx, vy) || 1;
+  const len = Math.sqrt(vx * vx + vy * vy) || 1;
   const ux = vx / len;
   const uy = vy / len;
   const px = -uy;
@@ -148,7 +148,7 @@ function drawPinionBlade(
 ): void {
   const vx = tx - bx;
   const vy = ty - by;
-  const len = Math.hypot(vx, vy) || 1;
+  const len = Math.sqrt(vx * vx + vy * vy) || 1;
   const ux = vx / len;
   const uy = vy / len;
   const px = -uy;
@@ -214,11 +214,11 @@ function drawStripedCap(
       const r = Math.max(0.45, lerp(ra, rb, h));
       const dx = px - abx * h;
       const dy = py - aby * h;
-      const d = Math.hypot(dx, dy);
-      if (d > r) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > r * r) continue;
       const nx = dx / r;
       const ny = dy / r;
-      const nz = Math.sqrt(Math.max(0, 1 - Math.min(1, (d / r) * (d / r))));
+      const nz = Math.sqrt(Math.max(0, 1 - Math.min(1, d2 / (r * r))));
       const ndl = clamp(0.46 + (-0.6 * nx - 0.65 * ny + 0.45 * nz) * 0.54);
       const stripe = Math.sin((h * Math.sqrt(abLen2) + dx * 0.35) * freq) > 0.32;
       const ramp = stripe ? rampB : rampA;
@@ -404,6 +404,7 @@ function buildWardenSpec(id: string, theme: WardenTheme): RiggedBossSpec {
         : [[3, 4], [23, 4], [25, 10], [19, 19], [7, 19], [1, 10]],
       bodyRamp
     );
+    buf.materialGrain(isBeach ? "chitin" : "bark", bodyRamp, isBeach ? 141 : 241, 0.24);
     applyOrganicDapple(buf, foliageRamp, isBeach ? 105 : 211, isBeach ? 0.78 : 0.7, true);
 
     if (dir !== "back") {
@@ -547,6 +548,7 @@ function buildWardenSpec(id: string, theme: WardenTheme): RiggedBossSpec {
       buf.psetEmit(10, 11, coreOuter);
       buf.psetEmit(10, 12, coreInner);
     }
+    buf.materialGrain("metal", bladeRamp, 317, 0.22);
     return buf;
   };
 
@@ -820,6 +822,7 @@ function buildWyrmSpec(id: string, theme: WyrmTheme): RiggedBossSpec {
         : [[2, 2], [24, 2], [25, 8], [18, 17], [8, 17], [1, 8]],
       armorRamp
     );
+    buf.materialGrain(isMarsh ? "bark" : "crystal", armorRamp, isMarsh ? 419 : 519, 0.25);
     if (isMarsh) applyOrganicDapple(buf, accentCrystal, 404, 0.8);
 
     if (dir !== "back") {
@@ -1245,12 +1248,17 @@ function buildQiongqiSpec(id: string, theme: QiongqiTheme): RiggedBossSpec {
         plateRamp
       );
       if (theme === "volcano") {
+        buf.materialGrain("stone", plateRamp, 619, 0.25);
         buf.crackEtch(991, coreOuter, 0.78, true);
         buf.crackEtch(997, coreMid, 0.88, true);
       } else {
+        buf.materialGrain("crystal", plateRamp, 623, 0.24);
         drawCrystalShard(buf, 5, 5, 1, 0, 2.2, accentRamp, specCol, false);
         drawCrystalShard(buf, 21, 5, 25, 0, 2.2, accentRamp, specCol, false);
       }
+    }
+    if (theme === "gilded") {
+      buf.materialGrain("metal", plateRamp, 617, 0.22);
     }
 
     if (dir !== "back") {
@@ -1612,6 +1620,7 @@ function buildTheEraserSpec(): RiggedBossSpec {
       buf.litPoly([[4, 2], [12, 2], [12, 19], [7, 19], [2, 9]], leftHalf);
       buf.litPoly([[12, 2], [20, 2], [22, 9], [17, 19], [12, 19]], rightHalf);
     }
+    buf.materialGrain("metal", porcelainRamp, 719, 0.2);
 
     if (dir !== "back") {
       const cx = dir === "right" ? 14 : dir === "left" ? 10 : 12;
@@ -1689,6 +1698,7 @@ function buildTheEraserSpec(): RiggedBossSpec {
     buf.psetEmit(11, 17, glitchMag);
     buf.litPoly([[7, 1], [7, 17], [4, 17], [5, 5]], porcelainRamp);
     buf.litPoly([[7, 1], [9, 5], [10, 17], [7, 17]], slateRamp);
+    buf.materialGrain("metal", porcelainRamp, 819, 0.22);
     for (let y = 3; y <= 16; y++) {
       buf.psetEmit(7, y, (y & 3) === 0 ? glitchCyan : (y & 3) === 2 ? glitchMag : specCol);
     }
@@ -1713,6 +1723,7 @@ function buildTheEraserSpec(): RiggedBossSpec {
     if (!isSide) {
       rootBuf.litPoly([[10, 2], [16, 2], [18, 11], [15, 17], [10, 18]], dir === "front" ? slateRamp : porcelainRamp);
     }
+    rootBuf.materialGrain("cloth", slateRamp, 919, 0.2);
     rootBuf.glitchTear(601, glitchMag, glitchCyan, 0.12);
     rig.addBone(bone("root", null, 0, 0, 10, 3, 10, rootBuf));
 

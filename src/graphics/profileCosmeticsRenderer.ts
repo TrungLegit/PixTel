@@ -457,6 +457,7 @@ export function drawProfileAvatar(
   if (!ctx) return false;
   const cw = canvas.width;
   const ch = canvas.height;
+  if (!Number.isFinite(cw) || !Number.isFinite(ch) || cw <= 0 || ch <= 0) return false;
   const spr = AVATAR_SPRITES[id];
 
   ctx.imageSmoothingEnabled = false;
@@ -561,6 +562,7 @@ export function drawHeroOverheadNameplate(
   ctx: CanvasRenderingContext2D,
   opts: OverheadNameplateDrawOpts
 ): void {
+  if (!ctx || !Number.isFinite(opts.sx) || !Number.isFinite(opts.sy)) return;
   const fx: NameplateFxId = opts.nameplateFx ?? "classic";
   const isDowned = Boolean(opts.isDowned) || opts.hp <= 0;
   const showHp = opts.showHpBar !== false;
@@ -867,10 +869,11 @@ export class HeroTrailSystem {
     x: number,
     y: number,
     trailFx: TrailFxId | undefined,
-    opts?: { facing?: number; dashing?: boolean; classAccent?: string }
+    opts?: { facing?: number; dashing?: boolean; classAccent?: string; sprinting?: boolean; biomeDustColor?: string }
   ): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const fx: TrailFxId = trailFx ?? "none";
-    if (fx === "none") {
+    if (fx === "none" && !opts?.sprinting) {
       const existing = this.tracks.get(actorId);
       if (existing && existing.ribbon.length === 0) {
         this.tracks.delete(actorId);
@@ -895,7 +898,7 @@ export class HeroTrailSystem {
     tr.fx = fx;
     const dx = x - tr.lastX;
     const dy = y - tr.lastY;
-    const dist = Math.hypot(dx, dy);
+    const dist = Math.sqrt(dx * dx + dy * dy);
     tr.lastX = x;
     tr.lastY = y;
 
@@ -909,6 +912,17 @@ export class HeroTrailSystem {
 
     const facing = opts?.facing ?? (dx < 0 ? -1 : 1);
     const isDash = Boolean(opts?.dashing);
+
+    if (fx === "none") {
+      // Sprint-only biome-tinted footstep dust puffs when no cosmetic trail is equipped
+      tr.distAccum += dist;
+      if (tr.distAccum >= 11) {
+        tr.distAccum = 0;
+        tr.stepSide *= -1;
+        this.spawnFootstepDust(x, y, opts?.biomeDustColor ?? "#cbd5e1", facing);
+      }
+      return;
+    }
 
     if (fx === "prism_ribbon" || fx === "pixel_lightning") {
       tr.distAccum += dist;
@@ -1078,7 +1092,27 @@ export class HeroTrailSystem {
     }
   }
 
+  /** Emits a crisp 2-pixel biome-tinted footstep dust puff during sprint/locomotion. */
+  spawnFootstepDust(x: number, y: number, color = "#cbd5e1", facing = 1): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (this.particles.length >= 160) this.particles.shift();
+    this.particles.push({
+      kind: "footprint",
+      x: x - facing * 2,
+      y: y - 1,
+      vx: -facing * 9,
+      vy: -5,
+      age: 0,
+      maxAge: 0.34,
+      color,
+      secondaryColor: "#ffffff",
+      facing,
+      variant: 1,
+    });
+  }
+
   spawnHonorBurst(x: number, y: number, fxId: FinisherFxId, label = ""): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const resolved: FinisherFxId = fxId === "none" ? "crest_prism_firework" : fxId;
     this.bursts.push({
       x,
@@ -1092,6 +1126,7 @@ export class HeroTrailSystem {
   }
 
   update(dt: number): void {
+    if (!Number.isFinite(dt)) return;
     const step = Math.min(0.1, Math.max(0, dt));
     for (const tr of this.tracks.values()) {
       for (let i = tr.ribbon.length - 1; i >= 0; i--) {
@@ -1134,9 +1169,10 @@ export class HeroTrailSystem {
     viewH: number,
     time: number
   ): void {
+    if (!ctx) return;
     ctx.save();
 
-    // 1. Connected Ribbons & Lightning Chains
+    // 1. Connected Ribbons & Pixel-Stepped Lightning Chains
     for (const tr of this.tracks.values()) {
       const pts = tr.ribbon;
       if (pts.length < 2) continue;
@@ -1154,7 +1190,7 @@ export class HeroTrailSystem {
           const lifeRatio = 1 - b.age / b.maxAge;
           const segDx = sxB - sxA;
           const segDy = syB - syA;
-          const segLen = Math.max(1, Math.ceil(Math.hypot(segDx, segDy)));
+          const segLen = Math.max(1, Math.ceil(Math.sqrt(segDx * segDx + segDy * segDy)));
           const flutter = Math.sin(time * 12 + i * 0.65) * 1.4 * (1 - lifeRatio * 0.4);
           const bandCount = lifeRatio > 0.45 ? 5 : 3;
 
@@ -1170,6 +1206,21 @@ export class HeroTrailSystem {
           }
         }
       } else if (tr.fx === "pixel_lightning") {
+        const plotSeg = (x0: number, y0: number, x1: number, y1: number) => {
+          const dxS = x1 - x0;
+          const dyS = y1 - y0;
+          const steps = Math.max(2, Math.ceil(Math.sqrt(dxS * dxS + dyS * dyS)));
+          ctx.fillStyle = "#38f8ff";
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            ctx.fillRect(Math.round(x0 + dxS * t) - 1, Math.round(y0 + dyS * t), 2, 2);
+          }
+          ctx.fillStyle = "#ffffff";
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            ctx.fillRect(Math.round(x0 + dxS * t), Math.round(y0 + dyS * t), 1, 1);
+          }
+        };
         for (let i = 1; i < pts.length; i++) {
           const a = pts[i - 1];
           const b = pts[i];
@@ -1182,21 +1233,13 @@ export class HeroTrailSystem {
           const midX = Math.round((sxA + sxB) / 2 + Math.sin(time * 28 + i * 2.1) * 3);
           const midY = Math.round((syA + syB) / 2 + Math.cos(time * 26 + i * 1.7) * 3);
           ctx.globalAlpha = Math.max(0.2, lifeRatio * 0.9);
-          ctx.strokeStyle = "#38f8ff";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(sxA, syA);
-          ctx.lineTo(midX, midY);
-          ctx.lineTo(sxB, syB);
-          ctx.stroke();
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 1;
-          ctx.stroke();
+          plotSeg(sxA, syA, midX, midY);
+          plotSeg(midX, midY, sxB, syB);
         }
       }
     }
 
-    // 2. Discrete Footstep & Aura Trail Particles
+    // 2. Discrete Footstep, Dust Puff & Aura Trail Particles
     for (const p of this.particles) {
       const sx = Math.round(p.x - camX);
       const sy = Math.round(p.y - camY);
@@ -1204,12 +1247,21 @@ export class HeroTrailSystem {
       const life = Math.max(0, 1 - p.age / p.maxAge);
 
       if (p.kind === "footprint") {
-        ctx.globalAlpha = life * 0.9;
-        ctx.fillStyle = life > 0.55 ? (p.secondaryColor ?? "#ffe066") : p.color;
-        ctx.fillRect(sx - 1, sy - 1, 3, 2);
-        ctx.fillStyle = "#3b0d00";
-        ctx.fillRect(sx - 2, sy, 1, 1);
-        ctx.fillRect(sx + 2, sy, 1, 1);
+        if (p.variant === 1) {
+          // Crisp 2-pixel biome-tinted sprint dust puff
+          ctx.globalAlpha = life * 0.78;
+          ctx.fillStyle = life > 0.65 ? (p.secondaryColor ?? "#ffffff") : p.color;
+          ctx.fillRect(sx - 1, sy - 1, life > 0.4 ? 2 : 1, life > 0.4 ? 2 : 1);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(sx + 1, sy, 1, 1);
+        } else {
+          ctx.globalAlpha = life * 0.9;
+          ctx.fillStyle = life > 0.55 ? (p.secondaryColor ?? "#ffe066") : p.color;
+          ctx.fillRect(sx - 1, sy - 1, 3, 2);
+          ctx.fillStyle = "#3b0d00";
+          ctx.fillRect(sx - 2, sy, 1, 1);
+          ctx.fillRect(sx + 2, sy, 1, 1);
+        }
       } else if (p.kind === "mirage") {
         ctx.globalAlpha = life * 0.52;
         ctx.fillStyle = life > 0.5 ? p.color : (p.secondaryColor ?? p.color);
@@ -1278,7 +1330,7 @@ export class HeroTrailSystem {
     viewW: number,
     viewH: number
   ): void {
-    if (this.bursts.length === 0) return;
+    if (!ctx || this.bursts.length === 0) return;
     ctx.save();
     for (const b of this.bursts) {
       const sx = Math.round(b.x - camX);
@@ -1298,11 +1350,12 @@ export class HeroTrailSystem {
         ctx.fillRect(sx - 6, sy - 28, 12, 2);
       } else if (b.fxId === "crest_guardian_halo") {
         const rad = Math.round(8 + t * 18);
-        ctx.strokeStyle = "#ffe066";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(sx, sy - 6, rad, 0, Math.PI * 2);
-        ctx.stroke();
+        const segs = 20;
+        ctx.fillStyle = "#ffe066";
+        for (let i = 0; i < segs; i++) {
+          const ang = (i / segs) * Math.PI * 2;
+          ctx.fillRect(Math.round(sx + Math.cos(ang) * rad), Math.round(sy - 6 + Math.sin(ang) * rad), 2, 2);
+        }
         ctx.fillStyle = "#7cf5ff";
         for (let i = 0; i < 6; i++) {
           const ang = (i / 6) * Math.PI * 2 + t * 4;

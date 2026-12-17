@@ -1,8 +1,10 @@
 import { ELEMENT_META } from "../data/elements";
 import type { MapId } from "../data/types";
+import { isCanvasDrawable } from "../vfx/graphicsSafety";
 
 export type PillarElementId = keyof typeof ELEMENT_META;
 import { rasterText, textWidth } from "../vfx/pixelfx/core/font.js";
+import type { LightDrawCollector } from "./chestModels";
 import {
   PixelBuf,
   clamp,
@@ -21,6 +23,7 @@ import {
   type InteractFocusMode,
 } from "./interactHighlight";
 
+export type { LightDrawCollector };
 export type WaypointPhase = "dormant" | "activated";
 export type TotemPhase = "unlit" | "lit";
 
@@ -152,6 +155,28 @@ export const WAYPOINT_THEMES: Record<MapId, WaypointThemeSpec> = {
 const waypointCache = new Map<string, BakedPillarSprite>();
 const totemCache = new Map<string, BakedPillarSprite>();
 
+function drawPillarLight(
+  ctx: CanvasRenderingContext2D,
+  lightCanvas: HTMLCanvasElement,
+  dx: number,
+  dy: number,
+  alpha: number,
+  lightBatch?: LightDrawCollector
+): void {
+  if (!isCanvasDrawable(lightCanvas)) return;
+  if (lightBatch) {
+    lightBatch.push(lightCanvas, dx, dy, alpha);
+    return;
+  }
+  const prevComp = ctx.globalCompositeOperation;
+  const prevAlpha = ctx.globalAlpha;
+  if (prevComp !== "lighter") ctx.globalCompositeOperation = "lighter";
+  if (prevAlpha !== alpha) ctx.globalAlpha = alpha;
+  ctx.drawImage(lightCanvas, dx, dy);
+  if (ctx.globalCompositeOperation !== prevComp) ctx.globalCompositeOperation = prevComp;
+  if (ctx.globalAlpha !== prevAlpha) ctx.globalAlpha = prevAlpha;
+}
+
 function addLightRadial(
   light: PixelBuf,
   gx: number,
@@ -161,17 +186,22 @@ function addLightRadial(
   strength = 0.6
 ) {
   const rad = Math.max(2, Math.ceil(radius));
+  const invRad = 1 / rad;
   const c = hexToU32(colHex);
   const cr = c & 0xff;
   const cg = (c >>> 8) & 0xff;
   const cb = (c >>> 16) & 0xff;
   for (let dy = -rad; dy <= rad; dy++) {
+    const ny = dy * invRad;
+    const ny2 = ny * ny;
     for (let dx = -rad; dx <= rad; dx++) {
       const px = Math.round(gx + dx);
       const py = Math.round(gy + dy);
       if (px < 0 || py < 0 || px >= light.w || py >= light.h) continue;
-      const dist = Math.hypot(dx, dy) / rad;
-      if (dist > 1) continue;
+      const nx = dx * invRad;
+      const d2 = nx * nx + ny2;
+      if (d2 > 1) continue;
+      const dist = Math.sqrt(d2);
       const k = (1 - dist) * (1 - dist) * strength;
       if (k <= 0.02) continue;
       const idx = py * light.w + px;
@@ -192,6 +222,25 @@ function finalizePillar(
   rimHex: string
 ): BakedPillarSprite {
   const colorCanvas = color.toCanvas();
+  const lPx = light.px;
+  for (let i = 0; i < lPx.length; i++) {
+    const px = lPx[i];
+    const r = px & 255;
+    const g = (px >>> 8) & 255;
+    const b = (px >>> 16) & 255;
+    const a = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    if (a === 0) {
+      lPx[i] = 0;
+    } else {
+      const inv = 255 / a;
+      lPx[i] =
+        ((a << 24) |
+          (Math.min(255, (b * inv + 0.5) | 0) << 16) |
+          (Math.min(255, (g * inv + 0.5) | 0) << 8) |
+          Math.min(255, (r * inv + 0.5) | 0)) >>>
+        0;
+    }
+  }
   const lightCanvas = light.toCanvas();
   const whiteCanvas = color.toWhiteCanvas();
   const rimCanvas = buildHoverRimCanvasFromPixels(color.px, color.w, color.h, rimHex);
@@ -212,33 +261,34 @@ function buildPa1Waypoint(
   const frame = dormant ? frameIdx & 1 : frameIdx & 3;
 
   const stone = dormant
-    ? hueRamp(4, { hue: 220, sat: 0.08, lightMin: 0.16, lightMax: 0.44 })
-    : hueRamp(4, {
+    ? hueRamp(5, { hue: 220, sat: 0.08, lightMin: 0.14, lightMax: 0.48 })
+    : hueRamp(5, {
         hue: spec.stoneHue,
         sat: spec.stoneSat,
         lightMin: spec.stoneLMin,
-        lightMax: spec.stoneLMax,
-        shift: 12,
+        lightMax: Math.min(0.72, spec.stoneLMax + 0.08),
+        shift: 14,
       });
 
-  const priRamp = hueRampFromHex(spec.primaryHex, 5, { span: 0.48, shift: 14, satBoost: 0.1 });
-  const secRamp = hueRampFromHex(spec.secondaryHex, 4, { span: 0.44, shift: 12, satBoost: 0.08 });
+  const priRamp = hueRampFromHex(spec.primaryHex, 5, { span: 0.48, shift: 14, satBoost: 0.12 });
+  const secRamp = hueRampFromHex(spec.secondaryHex, 4, { span: 0.44, shift: 12, satBoost: 0.1 });
   const out = hexToU32("#0d0b16");
   const white = hexToU32("#ffffff");
 
-  // 1. Stepped octagonal pedestal (y 36..44, x 6..25)
+  // 1. Stepped octagonal beveled pedestal (y 36..44, x 6..25)
   for (let y = 36; y <= 44; y++) {
     const stepInset = y <= 37 ? 3 : y <= 40 ? 1 : 0;
     for (let x = 6 + stepInset; x <= 25 - stepInset; x++) {
       const lx = (x - 6) / 19;
       const ly = (y - 36) / 8;
-      let val = 0.68 - lx * 0.28 - ly * 0.24;
-      if (y === 40 || y === 43) val -= 0.14;
+      let val = 0.72 - lx * 0.3 - ly * 0.24;
+      if (y === 36 || y === 38) val += 0.14;
+      if (y === 40 || y === 43) val -= 0.18;
       b.pset(x, y, stone[clamp(Math.floor(val * stone.length), 0, stone.length - 1)]);
     }
   }
 
-  // 2. Sculpted tapered rune obelisk shaft (y 17..36)
+  // 2. Sculpted tapered rune obelisk shaft with carved architectural fluting (y 17..36)
   for (let y = 17; y <= 36; y++) {
     const t = (y - 17) / 19;
     const hw = Math.round(3 + t * 2.5);
@@ -246,16 +296,26 @@ function buildPa1Waypoint(
     const x1 = 15 + hw;
     for (let x = x0; x <= x1; x++) {
       const lx = (x - x0) / Math.max(1, x1 - x0);
-      let val = 0.74 - lx * 0.36 - t * 0.12;
-      if (x === x0 || x === x0 + 1) val += 0.12;
-      if (dormant && ((y === 23 && x >= 15) || (y === 28 && x <= 16))) val -= 0.26;
+      let val = 0.76 - lx * 0.38 - t * 0.1;
+      // Vertical carved column flutes on left & right of central conduit
+      if (x === 13 || x === 18) val -= 0.2;
+      else if (x === 12 || x === 17) val += 0.12;
+      if (x === x0) val += 0.14;
+      if (dormant && ((y === 23 && x >= 15) || (y === 28 && x <= 16))) val -= 0.28;
       b.pset(x, y, stone[clamp(Math.floor(val * stone.length), 0, stone.length - 1)]);
     }
   }
 
-  // Carved horizontal collar & glowing rune channel down shaft center
-  b.rect(11, 20, 10, 1, stone[3]);
+  // Carved horizontal collar & cradle prongs flanking crystal seat
+  b.rect(11, 20, 10, 1, stone[4]);
+  b.rect(11, 21, 10, 1, stone[0]);
   b.rect(10, 35, 12, 2, stone[3]);
+  b.rect(10, 35, 6, 1, stone[4]);
+  // Twin upward crystal-cradle prongs (x=11..12, x=19..20, y=15..18)
+  b.rect(11, 15, 2, 3, stone[3]);
+  b.pset(11, 15, stone[4]);
+  b.rect(19, 15, 2, 3, stone[1]);
+  b.pset(19, 15, stone[3]);
 
   if (dormant) {
     // Faint dormant pulse along vertical crack
@@ -264,50 +324,59 @@ function buildPa1Waypoint(
     b.pset(16, 25, pulseCol);
     b.pset(15, 29, pulseCol);
     b.pset(16, 32, pulseCol);
-    // Dim nested crystal in cradle
     b.rect(14, 13, 4, 4, stone[2]);
     b.pset(15, 14, priRamp[1]);
     addLightRadial(light, 15.5, 25, spec.primaryHex, 5, 0.18);
   } else {
-    // Active rune grooves down pedestal & column
+    // Rising conduit energy pulses climbing shaft into the crystal spire across 4 frames!
     const runeCol = (frame & 1) === 0 ? priRamp[4] : priRamp[3];
-    b.rect(15, 21, 2, 13, priRamp[2]);
-    b.pset(15, 22 + frame * 2, white);
-    b.pset(16, 23 + frame * 2, runeCol);
+    b.rect(15, 21, 2, 14, priRamp[1]);
+    const pulseY = 33 - frame * 4;
+    b.rect(15, pulseY, 2, 3, priRamp[3]);
+    b.pset(15, pulseY, white);
+    b.pset(16, Math.max(21, pulseY - 1), runeCol);
+    b.pset(15, 18 + (frame & 1), secRamp[3]);
     b.rect(10, 38, 12, 1, secRamp[2]);
+    b.pset(15 + (frame & 1), 38, white);
     b.rect(12, 41, 8, 1, runeCol);
 
-    // Biome-unique architectural base & column motif!
+    // Biome-unique architectural base & column sculpture!
     switch (spec.motif) {
       case "gold_filigree":
         b.rect(9, 36, 2, 4, secRamp[3]);
+        b.pset(9, 36, white);
         b.rect(21, 36, 2, 4, secRamp[2]);
         b.pset(11, 18, secRamp[3]);
         b.pset(20, 18, secRamp[2]);
         break;
       case "moss_vines":
         b.line(11, 24, 13, 33, priRamp[2]);
+        b.line(20, 27, 18, 35, priRamp[1]);
         b.pset(9, 37, priRamp[3]);
+        b.pset(10, 36, secRamp[3]);
         b.pset(22, 39, priRamp[2]);
         break;
       case "quartz_shards":
-        drawCrystalSpire(b, 8, 41, 6, 31, 1.5, priRamp, white);
-        drawCrystalSpire(b, 24, 41, 26, 33, 1.4, priRamp, white);
+        drawCrystalSpire(b, 8, 41, 6, 30, 1.6, priRamp, white);
+        drawCrystalSpire(b, 24, 41, 26, 32, 1.5, priRamp, white);
         break;
       case "forge_brass":
         b.rect(9, 36, 2, 6, secRamp[2]);
+        b.pset(9, 37, white);
         b.rect(21, 36, 2, 6, secRamp[1]);
         b.pset(12, 26, secRamp[3]);
         b.pset(19, 26, secRamp[3]);
         break;
       case "violet_runes":
-        b.pset(13, 24, secRamp[3]);
-        b.pset(18, 27, secRamp[3]);
-        b.pset(13, 30, secRamp[2]);
-        b.pset(18, 33, secRamp[2]);
+        b.pset(12, 24, secRamp[3]);
+        b.pset(19, 27, secRamp[3]);
+        b.pset(12, 30, secRamp[2]);
+        b.pset(19, 33, secRamp[2]);
+        b.pset(8, 39, priRamp[4]);
         break;
       case "bog_spores":
         b.pset(8, 34, secRamp[3]);
+        b.pset(9, 35, priRamp[3]);
         b.pset(23, 32, priRamp[4]);
         b.pset(7, 39, secRamp[2]);
         break;
@@ -315,37 +384,41 @@ function buildPa1Waypoint(
         b.rect(7, 38, 3, 3, secRamp[2]);
         b.pset(8, 37, secRamp[3]);
         b.rect(22, 38, 3, 3, secRamp[1]);
+        b.pset(23, 37, white);
         break;
       case "icicles":
-        b.rect(11, 21, 1, 4, secRamp[3]);
-        b.rect(20, 21, 1, 3, secRamp[2]);
+        b.rect(11, 21, 1, 5, secRamp[3]);
+        b.pset(11, 21, white);
+        b.rect(20, 21, 1, 4, secRamp[2]);
         b.pset(8, 40, priRamp[4]);
         break;
       case "magma_cracks":
-        b.line(12, 32, 14, 24, secRamp[3]);
+        b.line(11, 33, 14, 24, secRamp[3]);
         b.line(20, 34, 18, 28, priRamp[3]);
-        b.pset(10, 42, secRamp[3]);
+        b.pset(10, 42, white);
         break;
     }
 
-    // 3. Levitating faceted Chroma Crystal spire above cradle (bobs smoothly across 4 frames)
+    // 3. Levitating multi-facet Chroma Crystal spire above cradle + crown sparks
     const bob = frame === 1 ? -1 : frame === 2 ? -2 : frame === 3 ? -1 : 0;
     const crysCy = 10 + bob;
     drawCrystalSpire(b, 16, crysCy + 6, 16, crysCy - 7, 3.8, priRamp, white);
     drawFacetedGem(b, 15.5, crysCy, 3.6, 5.2, priRamp, white, frame);
+    b.pset(15, crysCy - 5, white);
 
-    // 2 tiny orbiting secondary prism specks left/right of floating spire
+    // Orbiting prism specks + pulsing crown spark
     const orbitOff = frame === 0 ? -7 : frame === 1 ? -5 : frame === 2 ? 7 : 5;
     b.pset(16 + orbitOff, crysCy - 1, secRamp[3]);
     b.pset(16 - orbitOff, crysCy + 2, white);
+    b.pset(16 + (frame === 1 ? -2 : frame === 3 ? 2 : 0), Math.max(1, crysCy - 8), (frame & 1) === 0 ? white : secRamp[3]);
 
-    addLightRadial(light, 16, crysCy, spec.primaryHex, 12, 0.78);
-    addLightRadial(light, 16, 27, spec.secondaryHex, 7, 0.36);
-    addLightRadial(light, 16, 40, spec.primaryHex, 9, 0.42);
+    addLightRadial(light, 16, crysCy, spec.primaryHex, 12.5, 0.8);
+    addLightRadial(light, 16, pulseY, spec.secondaryHex, 7, 0.42);
+    addLightRadial(light, 16, 40, spec.primaryHex, 9, 0.44);
   }
 
   b.smoothEdge();
-  b.applyRimLight(priRamp[4], dormant ? 0.08 : 0.24, 0.2);
+  b.applyRimLight(priRamp[4], dormant ? 0.08 : 0.25, 0.2);
   b.applySelout(mixU32(stone[0], out, 0.45), out, 0.34);
   return finalizePillar(b, light, 16, 44, spec.primaryHex);
 }
@@ -375,31 +448,42 @@ export function drawPa1Waypoint(
     isRespawnPoint?: boolean;
     time: number;
     focusMode?: InteractFocusMode;
+    lightBatch?: LightDrawCollector;
   }
 ) {
-  const { theme, unlocked, isRespawnPoint = false, time, focusMode = "none" } = opts;
+  if (!ctx || !Number.isFinite(opts.x) || !Number.isFinite(opts.y)) return;
+  const { theme, unlocked, isRespawnPoint = false, time, focusMode = "none", lightBatch } = opts;
+  const safeTime = Number.isFinite(time) ? time : 0;
   const sx = Math.round(opts.x);
   const sy = Math.round(opts.y);
   const phase: WaypointPhase = unlocked ? "activated" : "dormant";
-  const frameIdx = unlocked ? Math.floor(time * 4.5) & 3 : Math.floor(time * 2) & 1;
+  const frameIdx = unlocked ? Math.floor(safeTime * 4.5) & 3 : Math.floor(safeTime * 2) & 1;
   const spr = getPa1WaypointFrame(theme, phase, frameIdx);
   const spec = WAYPOINT_THEMES[theme] ?? WAYPOINT_THEMES.town;
   const dx = sx - spr.anchorX;
   const dy = sy - spr.anchorY;
 
   drawGroundedShadow(ctx, sx, sy, 13, 3.2, unlocked ? 0.38 : 0.3);
-  if (focusMode !== "none") ctx.drawImage(spr.rimCanvas, dx, dy);
-  ctx.drawImage(spr.colorCanvas, dx, dy);
+  if (focusMode !== "none" && isCanvasDrawable(spr.rimCanvas)) {
+    ctx.drawImage(spr.rimCanvas, dx, dy);
+  }
+  if (isCanvasDrawable(spr.colorCanvas)) {
+    ctx.drawImage(spr.colorCanvas, dx, dy);
+  }
 
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = unlocked ? (focusMode !== "none" ? 0.92 : 0.72) : 0.28;
-  ctx.drawImage(spr.lightCanvas, dx, dy);
-  ctx.restore();
+  drawPillarLight(
+    ctx,
+    spr.lightCanvas,
+    dx,
+    dy,
+    unlocked ? (focusMode !== "none" ? 0.92 : 0.72) : 0.28,
+    lightBatch
+  );
 
   // Respawn crown halo above active anchor waypoint
+  const prevFill = ctx.fillStyle;
   if (unlocked && isRespawnPoint) {
-    const bob = Math.round(Math.sin(time * 3.5) * 1.5);
+    const bob = Math.round(Math.sin(safeTime * 3.5) * 1.5);
     const ry = sy - 43 + bob;
     ctx.fillStyle = "#ffe066";
     ctx.fillRect(sx - 4, ry, 8, 1);
@@ -412,17 +496,18 @@ export function drawPa1Waypoint(
   // Rising emerald healing motes when hovered/active on an unlocked healing pillar
   if (focusMode !== "none" && unlocked) {
     for (let i = 0; i < 3; i++) {
-      const prog = (time * 0.9 + i * 0.33) % 1;
-      const hx = Math.round(sx + (i - 1) * 7 + Math.sin(time * 4 + i) * 2);
+      const prog = (safeTime * 0.9 + i * 0.33) % 1;
+      const hx = Math.round(sx + (i - 1) * 7 + Math.sin(safeTime * 4 + i) * 2);
       const hy = Math.round(sy - 10 - prog * 28);
       ctx.fillStyle = i === 1 ? "#5ef2ff" : "#44ee88";
       ctx.fillRect(hx - 1, hy, 3, 1);
       ctx.fillRect(hx, hy - 1, 1, 3);
     }
   }
+  ctx.fillStyle = prevFill;
 
   if (focusMode !== "none") {
-    drawInteractFocusReticle(ctx, sx, sy, 13, 41, spec.primaryHex, time, focusMode);
+    drawInteractFocusReticle(ctx, sx, sy, 13, 41, spec.primaryHex, safeTime, focusMode);
   }
 }
 
@@ -434,10 +519,10 @@ function buildPa1Totem(element: PillarElementId, phase: TotemPhase, frameIdx: nu
   const lit = phase === "lit";
   const frame = lit ? frameIdx & 3 : 0;
   const meta = ELEMENT_META[element] ?? ELEMENT_META.prism;
-  const elRamp = hueRampFromHex(meta.color, 5, { span: 0.5, shift: 18, satBoost: 0.14 });
+  const elRamp = hueRampFromHex(meta.color, 5, { span: 0.52, shift: 18, satBoost: 0.16 });
   const stone = lit
-    ? hueRamp(4, { hue: 235, sat: 0.24, lightMin: 0.18, lightMax: 0.52 })
-    : hueRamp(4, { hue: 224, sat: 0.1, lightMin: 0.15, lightMax: 0.42 });
+    ? hueRamp(5, { hue: 235, sat: 0.24, lightMin: 0.16, lightMax: 0.58 })
+    : hueRamp(5, { hue: 224, sat: 0.1, lightMin: 0.14, lightMax: 0.46 });
   const out = hexToU32("#0e0a16");
   const white = hexToU32("#ffffff");
 
@@ -447,46 +532,61 @@ function buildPa1Totem(element: PillarElementId, phase: TotemPhase, frameIdx: nu
     for (let x = 4 + inset; x <= 17 - inset; x++) {
       const lx = (x - 4) / 13;
       const ly = (y - 22) / 5;
-      const val = 0.65 - lx * 0.28 - ly * 0.22;
+      const val = 0.68 - lx * 0.3 - ly * 0.22 + (y === 22 ? 0.12 : 0);
       b.pset(x, y, stone[clamp(Math.floor(val * stone.length), 0, stone.length - 1)]);
     }
   }
 
-  // Carved shrine totem pillar (y 10..22, x 7..14)
-  for (let y = 10; y <= 22; y++) {
+  // Carved fluted shrine totem pillar (y 12..22, x 7..14)
+  for (let y = 12; y <= 22; y++) {
     for (let x = 7; x <= 14; x++) {
       const lx = (x - 7) / 7;
-      const val = 0.72 - lx * 0.34 - ((y - 10) / 12) * 0.1;
+      let val = 0.74 - lx * 0.36 - ((y - 12) / 10) * 0.1;
+      if (x === 9 || x === 12) val -= 0.14;
       b.pset(x, y, stone[clamp(Math.floor(val * stone.length), 0, stone.length - 1)]);
     }
   }
-  // Ornate twin horn ears at crown of totem (y 8..11)
-  b.rect(5, 9, 3, 3, stone[2]);
-  b.pset(5, 8, lit ? elRamp[4] : stone[3]);
-  b.rect(14, 9, 3, 3, stone[1]);
-  b.pset(16, 8, lit ? elRamp[3] : stone[2]);
+
+  // Sculpted brazier bowl & ornate horned rim at crown (y 9..13, x 4..17)
+  b.rect(5, 10, 12, 3, stone[1]);
+  b.rect(5, 10, 6, 2, stone[3]);
+  b.rect(4, 9, 14, 1, stone[4]);
+  b.rect(6, 10, 10, 1, lit ? elRamp[2] : stone[0]); // Glowing brazier ember cradle
+  b.pset(4, 8, lit ? elRamp[4] : stone[3]);
+  b.pset(17, 8, lit ? elRamp[3] : stone[2]);
 
   // Embedded elemental crystal core (always tinted to show required Element!)
-  drawFacetedGem(b, 10.5, 16, 2.5, 3, elRamp, white, frame);
+  drawFacetedGem(b, 10.5, 17, 2.5, 2.8, elRamp, white, frame);
 
   if (lit) {
-    // Glowing rune veins along base + sides
-    b.rect(6, 24, 10, 1, elRamp[4]);
-    b.pset(10, 20, elRamp[4]);
-    b.pset(11, 20, white);
-    // 4-frame erupting elemental spire / flame plume from totem crown!
+    // Glowing rune rings wrapping shaft & plinth
+    const ringCol = (frame & 1) === 0 ? elRamp[4] : elRamp[3];
+    b.rect(6, 24, 10, 1, ringCol);
+    b.pset(10 + (frame & 1), 24, white);
+    b.rect(7, 21, 8, 1, elRamp[3]);
+    b.pset(10, 13, elRamp[4]);
+    b.pset(11, 13, white);
+
+    // Flickering 4-frame elemental flame plume erupting from sculpted brazier bowl!
+    const sway = frame === 1 ? -1 : frame === 3 ? 1 : 0;
     const hShift = frame === 1 ? -1 : frame === 2 ? -2 : frame === 3 ? -1 : 0;
-    drawCrystalSpire(b, 11, 10, 11 + (frame === 1 ? -1 : frame === 3 ? 1 : 0), 2 + hShift, 2.8, elRamp, white);
-    b.pset(8, 5 + (frame & 1), elRamp[4]);
-    b.pset(14, 6 + ((frame + 1) & 1), white);
-    addLightRadial(light, 11, 12, meta.color, 10, 0.84);
-    addLightRadial(light, 11, 23, meta.color, 6, 0.36);
+    drawCrystalSpire(b, 11, 10, 11 + sway, 2 + hShift, 2.9, elRamp, white);
+    // Secondary flickering side flame tongues
+    drawCrystalSpire(b, 8, 10, 7 - (frame & 1), 5 + (frame & 1), 1.4, elRamp, white);
+    drawCrystalSpire(b, 14, 10, 15 + ((frame + 1) & 1), 5 + ((frame + 1) & 1), 1.4, elRamp, white);
+    // Hot white core + rising sparks
+    b.rect(10, 7, 2, 3, white);
+    b.pset(7 + frame, 3 + (frame & 1), elRamp[4]);
+    b.pset(14 - (frame & 1), 2 + ((frame + 1) & 1), white);
+
+    addLightRadial(light, 11, 10, meta.color, 10.5, 0.86);
+    addLightRadial(light, 11, 23, meta.color, 6, 0.4);
   } else {
-    addLightRadial(light, 11, 16, meta.color, 5, 0.28);
+    addLightRadial(light, 11, 17, meta.color, 5, 0.28);
   }
 
   b.smoothEdge();
-  b.applyRimLight(elRamp[4], lit ? 0.26 : 0.14, 0.2);
+  b.applyRimLight(elRamp[4], lit ? 0.28 : 0.14, 0.2);
   b.applySelout(mixU32(stone[0], out, 0.45), out, 0.34);
   return finalizePillar(b, light, 11, 27, meta.color);
 }
@@ -517,8 +617,10 @@ export function drawPa1ArenaTotem(
     focusMode?: InteractFocusMode;
     showHitBadge?: boolean;
     time: number;
+    lightBatch?: LightDrawCollector;
   }
 ) {
+  if (!ctx || !Number.isFinite(opts.x) || !Number.isFinite(opts.y)) return;
   const {
     element,
     lit,
@@ -526,34 +628,39 @@ export function drawPa1ArenaTotem(
     focusMode = "none",
     showHitBadge = true,
     time,
+    lightBatch,
   } = opts;
+  const safeTime = Number.isFinite(time) ? time : 0;
   const sx = Math.round(opts.x);
   const sy = Math.round(opts.y);
   const phase: TotemPhase = lit ? "lit" : "unlit";
-  const frameIdx = lit ? Math.floor(time * 7) & 3 : 0;
+  const frameIdx = lit ? Math.floor(safeTime * 7) & 3 : 0;
   const spr = getPa1TotemFrame(element, phase, frameIdx);
   const dx = sx - spr.anchorX;
   const dy = sy - spr.anchorY;
   const meta = ELEMENT_META[element] ?? ELEMENT_META.prism;
 
   drawGroundedShadow(ctx, sx, sy, 9.5, 2.5, lit ? 0.4 : 0.32);
-  if (focusMode !== "none" || hitFlash) ctx.drawImage(spr.rimCanvas, dx, dy);
-  ctx.drawImage(hitFlash ? spr.whiteCanvas : spr.colorCanvas, dx, dy);
+  if ((focusMode !== "none" || hitFlash) && isCanvasDrawable(spr.rimCanvas)) {
+    ctx.drawImage(spr.rimCanvas, dx, dy);
+  }
+  const body = hitFlash ? spr.whiteCanvas : spr.colorCanvas;
+  if (isCanvasDrawable(body)) {
+    ctx.drawImage(body, dx, dy);
+  }
 
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = lit ? 0.85 : 0.38;
-  ctx.drawImage(spr.lightCanvas, dx, dy);
-  ctx.restore();
+  drawPillarLight(ctx, spr.lightCanvas, dx, dy, lit ? 0.85 : 0.38, lightBatch);
 
   if (!lit && showHitBadge) {
+    const prevFill = ctx.fillStyle;
     const tw = textWidth("HIT!", "mini");
     const lx = Math.round(sx - tw / 2);
-    const ly = sy - 32 + Math.round(Math.sin(time * 8) * 1.2);
+    const ly = sy - 32 + Math.round(Math.sin(safeTime * 8) * 1.2);
     ctx.fillStyle = "#100c18";
     ctx.fillRect(lx - 2, ly - 1, tw + 4, 7);
     ctx.fillStyle = meta.color;
     rasterText("HIT!", "mini", (gx: number, gy: number) => ctx.fillRect(lx + gx, ly + gy, 1, 1));
+    ctx.fillStyle = prevFill;
   }
 }
 

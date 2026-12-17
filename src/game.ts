@@ -85,7 +85,7 @@ import {
 
 export type EquipmentMap = Partial<Record<EquipSlot, ItemInstance>>;
 import { sprites } from "./graphics/pixelSprites";
-import { drawPa1Drone, drawPa1Npc, drawPa1Turret } from "./graphics/npcModels";
+import { drawPa1Drone, drawPa1Npc, drawPa1Turret, npcIdToPa1Kind, type NpcKind } from "./graphics/npcModels";
 import { drawPa1CampChest, drawPa1GachaAltar, drawPa1StashChest } from "./graphics/chestModels";
 import { drawPa1ArenaTotem, drawPa1Waypoint } from "./graphics/pillarModels";
 import {
@@ -100,10 +100,19 @@ import {
   drawPa1Plaque,
   drawPa1TrialShrine,
 } from "./graphics/envInteractableModels";
-import type { InteractFocusMode } from "./graphics/interactHighlight";
+import { drawGroundedShadow, type InteractFocusMode } from "./graphics/interactHighlight";
 import { drawItemIcon } from "./graphics/itemIcons";
 import { TileRenderer } from "./graphics/tileRenderer";
+import { WorldAtmosphereSystem } from "./graphics/worldAtmosphere";
+import { releaseLoginSceneOffscreenCaches } from "./graphics/loginScene";
+import { releaseCreateSceneOffscreenCaches } from "./graphics/createScene";
 import { VfxManager } from "./vfx/vfxManager";
+import {
+  createQualityGovernor,
+  releaseCanvas,
+  type GraphicsQualityTier,
+  type QualityGovernor,
+} from "./vfx/graphicsSafety";
 import { rasterText, textWidth } from "./vfx/pixelfx/core/font.js";
 import { drawOutlinedCanvasText, FONT_STACK_PIXEL, FONT_STACK_SANS } from "./utils/typography";
 import { TileKind, WorldMap } from "./world/worldMap";
@@ -126,7 +135,12 @@ import { ForgeSystem } from "./systems/forgeSystem";
 import { GachaSystem } from "./systems/gachaSystem";
 import { SaveSystem } from "./systems/saveSystem";
 import { CombatSystem, computeCoopXpMultiplier, type CombatContext } from "./systems/combat";
-import { ELITE_AFFIX_META, TELEGRAPH_COLORS, shouldSkipMobLightPass } from "./systems/mobTactics";
+import {
+  ELITE_AFFIX_META,
+  MOB_LIGHT_LOD_THRESHOLD,
+  TELEGRAPH_COLORS,
+  shouldSkipMobLightPass,
+} from "./systems/mobTactics";
 import { getRangerWeaponSpec, getServerMinAttackIntervalMs } from "./systems/attackSpeed";
 import { CoopClient, type WebSocketFactory } from "./net/coopClient";
 import type { AccessTokenProvider } from "./net/cloudSaveClient";
@@ -317,11 +331,30 @@ function isExpansionMapId(mapId: MapId): mapId is ExpansionMapId {
 
 const MAGE_CYCLE = ["fire", "ice", "volt"] as const;
 
-const TOWN_PA1_NPC_IDS = new Set(
-  TOWN_NPCS.filter(
-    (t) => t.kind === "elder" || t.kind === "blacksmith" || t.kind === "merchant"
-  ).map((t) => t.id)
-);
+const FLOATER_ENEMY_IDS = new Set<string>([
+  "cinder_imp",
+  "void_wraith",
+  "boss_the_eraser",
+  "zephyr_moth",
+  "prism_wisp",
+  "sand_wisp",
+  "frost_wisp",
+]);
+
+const BIOME_FOOTSTEP_DUST_COLORS: Record<MapId | "water", string> = {
+  town: "#d8ccb8",
+  meadow: "#8cd47e",
+  quartz: "#a6ecff",
+  amber: "#e89c52",
+  ruins: "#b696e8",
+  marsh: "#7ec97a",
+  beach: "#f5e0a3",
+  ice_cave: "#d4f7ff",
+  volcano: "#ff8a4c",
+  dungeon_sanctum: "#c87cff",
+  water: "#a8f4ff",
+};
+
 const COSMETIC_TITLE_BY_ID = new Map(COSMETIC_TITLES.map((entry) => [entry.id, entry]));
 const COSMETIC_AURA_BY_ID = new Map(COSMETIC_AURAS.map((entry) => [entry.id, entry]));
 const TRIAL_SHRINE_BY_ID = new Map(TRIAL_SHRINES.map((entry) => [entry.id, entry]));
@@ -347,7 +380,11 @@ function getEnemyLvTagStamp(tag: string, color: string): { canvas: HTMLCanvasEle
   if (entry) return entry;
   if (ENEMY_LV_TAG_CACHE.size >= MAX_LV_TAG_CACHE) {
     const oldest = ENEMY_LV_TAG_CACHE.keys().next().value;
-    if (oldest !== undefined) ENEMY_LV_TAG_CACHE.delete(oldest);
+    if (oldest !== undefined) {
+      const evicted = ENEMY_LV_TAG_CACHE.get(oldest);
+      ENEMY_LV_TAG_CACHE.delete(oldest);
+      if (evicted) releaseCanvas(evicted.canvas);
+    }
   }
   const lw = textWidth(tag, "mini");
   const w = lw + 2;
@@ -355,12 +392,14 @@ function getEnemyLvTagStamp(tag: string, color: string): { canvas: HTMLCanvasEle
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const g = canvas.getContext("2d")!;
-  g.imageSmoothingEnabled = false;
-  g.fillStyle = "rgba(10, 8, 18, 0.78)";
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = color;
-  rasterText(tag, "mini", (gx: number, gy: number) => g.fillRect(1 + gx, 3 + gy, 1, 1));
+  const g = canvas.getContext("2d");
+  if (g) {
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = "rgba(10, 8, 18, 0.78)";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = color;
+    rasterText(tag, "mini", (gx: number, gy: number) => g.fillRect(1 + gx, 3 + gy, 1, 1));
+  }
   entry = { canvas, w, h };
   ENEMY_LV_TAG_CACHE.set(key, entry);
   return entry;
@@ -430,7 +469,7 @@ interface DrawQueueSlot {
   chest?: ChestEntity;
   res?: ResourceEntity;
   npc?: RegionalNpcDef;
-  isTownPa1Npc: boolean;
+  pa1NpcKind: NpcKind | null;
   facing: number;
   bleached: boolean;
   marker: string | null;
@@ -453,6 +492,7 @@ export class PixTelOpenWorldGame {
   world = new WorldMap();
   readonly tileRenderer = new TileRenderer();
   readonly colorSys = new ColorRestorationSystem();
+  readonly atmosphere = new WorldAtmosphereSystem();
   readonly vfx = new VfxManager(BASE_VIEW_W, BASE_VIEW_H);
   readonly spawner = new WorldSpawner();
   readonly inv = new InventorySystem();
@@ -655,6 +695,15 @@ export class PixTelOpenWorldGame {
   private lastRaf = 0;
   private _loopStarted = false;
   private _lastFrameErrLogAt = 0;
+  private readonly qualityGovernor: QualityGovernor = createQualityGovernor();
+  private _qualityTier: GraphicsQualityTier = this.qualityGovernor.getTier();
+  private _effectiveMobLightLodThreshold = Math.min(
+    MOB_LIGHT_LOD_THRESHOLD,
+    this.qualityGovernor.getBudgets().mobLightLodThreshold
+  );
+  private _contextLost = false;
+  private _resumeClampNextFrame = false;
+  private _lastFootstepFrame = -1;
   private readonly _drawSlotPool: DrawQueueSlot[] = [];
   private readonly _activeDrawSlots: DrawQueueSlot[] = [];
   private _drawSlotCount = 0;
@@ -1112,6 +1161,7 @@ export class PixTelOpenWorldGame {
     });
 
     sprites.init();
+    this._syncQualityTier(this.qualityGovernor.getTier());
     this.vfx.warmup();
     this.unlockedHiddenItems = new Set(this.saveSys.loadHiddenUnlocks());
     this._initBlankPlayer("prism_knight");
@@ -1909,6 +1959,8 @@ export class PixTelOpenWorldGame {
     this.tutorialActive = false;
 
     this.running = true;
+    this.releasePreGameSceneCaches();
+    this.atmosphere.reset();
     this.setModal(openModal);
     this.ui.onHudUpdate();
     this.ui.onToast("✦ PIXTEL v3.1.1 HD SHOWCASE — Bộ Tâm Lò (3/3) + 16 Vật phẩm Cốt lõi & Lò Rèn Ẩn!", "epic");
@@ -2009,6 +2061,8 @@ export class PixTelOpenWorldGame {
     this.tutorialReturnModal = null;
 
     this.running = true;
+    this.releasePreGameSceneCaches();
+    this.atmosphere.reset();
     this.saveGame(false);
     this.broadcastGatewayPresenceNow();
     if (enterDojo && showTutorialGuide) {
@@ -2183,6 +2237,8 @@ export class PixTelOpenWorldGame {
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
 
     this.running = true;
+    this.releasePreGameSceneCaches();
+    this.atmosphere.reset();
     this.setModal(null);
     this.broadcastGatewayPresenceNow();
     this.vfx.spawnPooled("waypoint-pillar", { x: this.player.x, y: this.player.y });
@@ -2596,6 +2652,8 @@ export class PixTelOpenWorldGame {
     this.player.downed = false;
 
     this.running = true;
+    this.releasePreGameSceneCaches();
+    this.atmosphere.reset();
     this.setModal(null);
     this._snapCamera();
     this.tileRenderer.syncOverviewMap(this.world, this.colorSys);
@@ -7600,14 +7658,55 @@ export class PixTelOpenWorldGame {
       : null;
   }
 
+  getGraphicsQualityTier(): GraphicsQualityTier {
+    return this._qualityTier;
+  }
+
+  setGraphicsQualityTier(tier: GraphicsQualityTier | "auto"): GraphicsQualityTier {
+    this.qualityGovernor.setManualTier(tier);
+    const next = this.qualityGovernor.getTier();
+    if (next !== this._qualityTier) {
+      this._syncQualityTier(next);
+    }
+    return this._qualityTier;
+  }
+
+  private _syncQualityTier(tier: GraphicsQualityTier): void {
+    this._qualityTier = tier;
+    const budgets = this.qualityGovernor.getBudgets();
+    this.tileRenderer.setQualityTier(tier);
+    this.vfx.setQualityTier(tier);
+    this.vfx.atlas.setMaxCacheEntries(budgets.atlasCacheCap);
+    this._effectiveMobLightLodThreshold = Math.min(
+      MOB_LIGHT_LOD_THRESHOLD,
+      budgets.mobLightLodThreshold
+    );
+  }
+
+  releasePreGameSceneCaches(): void {
+    releaseLoginSceneOffscreenCaches();
+    releaseCreateSceneOffscreenCaches();
+  }
+
   startLoop() {
     if (this._loopStarted) return;
     this._loopStarted = true;
     this.lastRaf = performance.now();
     const tick = (now: number) => {
       const rawDeltaMs = now - this.lastRaf;
-      const frameDeltaMs = Number.isFinite(rawDeltaMs) ? Math.max(0.1, rawDeltaMs) : 16.67;
+      let frameDeltaMs = Number.isFinite(rawDeltaMs) ? Math.max(0.1, rawDeltaMs) : 16.67;
+      if (this._resumeClampNextFrame) {
+        frameDeltaMs = Math.min(50, frameDeltaMs);
+        this._resumeClampNextFrame = false;
+      }
       this.perfMonitor.recordFrameMs(frameDeltaMs);
+      const isVisible = typeof document === "undefined" || !document.hidden;
+      if (this.running && !this._contextLost && isVisible) {
+        const nextTier = this.qualityGovernor.recordFrame(frameDeltaMs);
+        if (nextTier !== this._qualityTier) {
+          this._syncQualityTier(nextTier);
+        }
+      }
       const dt = Math.min(0.05, Math.max(0.001, frameDeltaMs / 1000));
       this.lastRaf = now;
 
@@ -7639,7 +7738,7 @@ export class PixTelOpenWorldGame {
       }
 
       try {
-        if (this.running && (typeof document === "undefined" || !document.hidden)) {
+        if (this.running && !this._contextLost && isVisible) {
           this._render();
         }
       } catch (err) {
@@ -8686,6 +8785,7 @@ export class PixTelOpenWorldGame {
       const sprintWalkMult = p.sprinting ? 1.25 : 1.0;
       const huntWalkMult = p.classId === "chroma_ranger" && (p.chromaticHuntTime ?? 0) > 0 ? 1.3 : 1.0;
       p.walkTime += dt * classWalkRate * sprintWalkMult * huntWalkMult;
+      const wf = Math.floor(p.walkTime) % 4;
       if (movedRes.movedX || movedRes.movedY) {
         const curTile = this.world.getTileAtWorld(p.x, p.y);
         const nearWater =
@@ -8700,6 +8800,31 @@ export class PixTelOpenWorldGame {
             ? "town"
             : this.currentBiome;
         sfx.playFootstep(stepSurface, p.sprinting);
+
+        // Biome-tinted 2-3px hero footstep dust puffs on walk/sprint contact frames (wf === 0 || wf === 2)
+        if ((wf === 0 || wf === 2) && wf !== this._lastFootstepFrame) {
+          this._lastFootstepFrame = wf;
+          if (this._qualityTier !== "low") {
+            const dustKey = nearWater ? "water" : this.currentMapId;
+            const dustCol = BIOME_FOOTSTEP_DUST_COLORS[dustKey] ?? "#d8ccb8";
+            const footSide = wf === 0 ? -2.5 : 2.5;
+            const puffCount = p.sprinting ? 3 : 2;
+            for (let k = 0; k < puffCount; k++) {
+              const spread = (k - (puffCount - 1) * 0.5) * 2.2;
+              this.vfx.spawnPixelDot(
+                p.x - mx * 3 + footSide + spread,
+                p.y - 1 + (k & 1),
+                -mx * (p.sprinting ? 22 : 12) + spread * 4,
+                -(p.sprinting ? 14 : 9) - k * 2,
+                dustCol,
+                p.sprinting ? 0.24 : 0.19,
+                k === 0 && p.sprinting ? 3 : 2
+              );
+            }
+          }
+        } else if (wf !== 0 && wf !== 2) {
+          this._lastFootstepFrame = wf;
+        }
 
         // Sprint heel dust & class-themed elemental trail particles!
         if (p.sprinting) {
@@ -8750,6 +8875,7 @@ export class PixTelOpenWorldGame {
     } else {
       p.vx = 0;
       p.vy = 0;
+      this._lastFootstepFrame = -1;
     }
 
     // Enforce Boss Arena Territory Lock perimeter barrier
@@ -8989,6 +9115,17 @@ export class PixTelOpenWorldGame {
     this.camX += (targetCamX - this.camX) * Math.min(1, dt * 10);
     this.camY += (targetCamY - this.camY) * Math.min(1, dt * 10);
 
+    // Biome ambient particle & atmosphere update (zero-GC typed pool)
+    this.atmosphere.update(
+      dt,
+      this.currentMapId,
+      this.camX,
+      this.camY,
+      this.viewW,
+      this.viewH,
+      this._qualityTier
+    );
+
     // Update World-Space Running Ribbon / Footstep Trails & Honor Crest Bursts
     if (!p.downed) {
       this.trailSys.recordActorPosition("local", p.x, p.y, this.profile.trailFx, {
@@ -9093,7 +9230,7 @@ export class PixTelOpenWorldGame {
         isEcho: false,
         color: "",
         showPlaque: false,
-        isTownPa1Npc: false,
+        pa1NpcKind: null,
         facing: 1,
         bleached: false,
         marker: null,
@@ -9246,6 +9383,7 @@ export class PixTelOpenWorldGame {
           tierColor: slot.tierColor,
           time: this.time,
           focusMode: slot.focusMode,
+          lightBatch,
         });
         if (slot.isSealed) {
           ctx.fillStyle = "#100c18";
@@ -9281,6 +9419,7 @@ export class PixTelOpenWorldGame {
           isRespawnPoint: slot.isRespawnPoint,
           time: this.time,
           focusMode: slot.focusMode,
+          lightBatch,
         });
         return;
       }
@@ -9333,6 +9472,7 @@ export class PixTelOpenWorldGame {
           focusMode: slot.focusMode,
           showHitBadge: !totem.lit,
           time: this.time,
+          lightBatch,
         });
         slot.totem = undefined;
         return;
@@ -9374,8 +9514,8 @@ export class PixTelOpenWorldGame {
       case "npc": {
         const npc = slot.npc!;
         let badgeTopY = sy - 33;
-        if (slot.isTownPa1Npc) {
-          drawPa1Npc(ctx, npc.kind as "elder" | "blacksmith" | "merchant", {
+        if (slot.pa1NpcKind) {
+          drawPa1Npc(ctx, slot.pa1NpcKind, {
             x: sx,
             y: sy + 2,
             facing: slot.facing,
@@ -9387,8 +9527,7 @@ export class PixTelOpenWorldGame {
             lightBatch,
           });
         } else {
-          ctx.fillStyle = "rgba(0,0,0,0.35)";
-          ctx.fillRect(sx - 6, sy - 1, 12, 3);
+          drawGroundedShadow(ctx, sx, sy, 6, 2, 0.35);
           const spriteKey = getNpcSpriteKey(npc.id) as keyof typeof sprites.npcs;
           const sp = sprites.npcs[spriteKey] ?? sprites.npcs.elder;
           const bob = Math.floor(this.time * 2) & 1;
@@ -9415,13 +9554,14 @@ export class PixTelOpenWorldGame {
           ctx.fillRect(sx - 4, by, 8, 1);
           ctx.fillStyle = "#100c18";
           rasterText(marker, "mini", (gx: number, gy: number) => ctx.fillRect(sx - 2 + gx, by + 1 + gy, 1, 1));
-        } else if (!slot.isTownPa1Npc) {
+        } else if (!slot.pa1NpcKind) {
           ctx.fillStyle = "#100c18";
           ctx.fillRect(sx - 2, badgeTopY - 1, 4, 4);
           ctx.fillStyle = npc.accent;
           ctx.fillRect(sx - 1, badgeTopY, 2, 2);
         }
         slot.npc = undefined;
+        slot.pa1NpcKind = null;
         return;
       }
       case "turret": {
@@ -9496,12 +9636,21 @@ export class PixTelOpenWorldGame {
             : 0;
         const animKind = e.animTime > 0 ? e.animKind : "idle";
         const isElite = Boolean(e.eliteAffixes && e.eliteAffixes.length > 0);
-        const skipLightPass = shouldSkipMobLightPass(slot.visibleEnemyCount, e.isBoss, isElite);
+        const skipLightPass =
+          shouldSkipMobLightPass(slot.visibleEnemyCount, e.isBoss, isElite) ||
+          (!e.isBoss && !isElite && slot.visibleEnemyCount > this._effectiveMobLightLodThreshold);
         const bleachShieldPct = e.maxBleachShield > 0 ? e.bleachShield / e.maxBleachShield : 0;
         const staggerCheckPct =
           e.staggerChannelMax && (e.staggerChannelTimer ?? 0) > 0
             ? Math.min(1, Math.max(0, 1 - (e.staggerChannelTimer ?? 0) / e.staggerChannelMax))
             : 0;
+        let bossPhase: 1 | 2 | 3 | undefined;
+        if (e.isBoss) {
+          const hpPct = e.maxHp > 0 ? e.hp / e.maxHp : 1;
+          const hpPhase: 1 | 2 | 3 = hpPct <= 0.3 ? 3 : hpPct <= 0.65 ? 2 : 1;
+          const entityPhase: 1 | 2 | 3 = e.phase >= 3 ? 3 : e.phase === 2 ? 2 : 1;
+          bossPhase = entityPhase > hpPhase ? entityPhase : hpPhase;
+        }
 
         const eo = this._enemyDrawOpts;
         eo.defId = e.defId;
@@ -9528,6 +9677,7 @@ export class PixTelOpenWorldGame {
         eo.staggered = (e.staggeredTime ?? 0) > 0 || (e.isBoss && e.stunTime > 0);
         eo.bleachShieldPct = bleachShieldPct;
         eo.staggerCheckPct = staggerCheckPct;
+        eo.bossPhase = bossPhase;
         eo.time = this.time;
         const drewAtlas = drawCodixelEnemy(ctx, eo);
 
@@ -9984,8 +10134,7 @@ export class PixTelOpenWorldGame {
           ctx.fillRect(sx - 4, sy + 1, 8, 1);
         }
 
-        ctx.fillStyle = "rgba(0,0,0,0.4)";
-        ctx.fillRect(sx - 5, sy - 1, 10, 3);
+        drawGroundedShadow(ctx, sx, sy, 6.5, 2, 0.42);
         const personalAura = this.getSelectedAuraColor();
         if (personalAura) {
           ctx.fillStyle = personalAura;
@@ -10264,8 +10413,7 @@ export class PixTelOpenWorldGame {
           ctx.globalAlpha = 1;
         }
 
-        ctx.fillStyle = "rgba(0,0,0,0.4)";
-        ctx.fillRect(sx - 5, sy - 1, 10, 3);
+        drawGroundedShadow(ctx, sx, sy, 6.5, 2, 0.42);
         const auraColor = rs.aura ? COSMETIC_AURA_BY_ID.get(rs.aura)?.color : undefined;
         if (auraColor) {
           ctx.fillStyle = auraColor;
@@ -10340,6 +10488,38 @@ export class PixTelOpenWorldGame {
 
   private _render() {
     const ctx = this.ctx;
+    if (
+      !ctx ||
+      this._contextLost ||
+      (typeof (ctx as CanvasRenderingContext2D & { isContextLost?: () => boolean }).isContextLost === "function" &&
+        (ctx as CanvasRenderingContext2D & { isContextLost: () => boolean }).isContextLost())
+    ) {
+      return;
+    }
+
+    if (
+      !Number.isFinite(this.camX) ||
+      !Number.isFinite(this.camY) ||
+      !Number.isFinite(this.viewW) ||
+      !Number.isFinite(this.viewH) ||
+      !Number.isFinite(this.time) ||
+      this.viewW <= 0 ||
+      this.viewH <= 0
+    ) {
+      if (!Number.isFinite(this.viewW) || this.viewW <= 0) this.viewW = BASE_VIEW_W;
+      if (!Number.isFinite(this.viewH) || this.viewH <= 0) this.viewH = BASE_VIEW_H;
+      if (!Number.isFinite(this.time)) this.time = 0;
+      this.shake = 0;
+      if (this.player && (!Number.isFinite(this.player.x) || !Number.isFinite(this.player.y))) {
+        this.player.x = WAYPOINTS[0].tx * TILE_SIZE + 8;
+        this.player.y = (WAYPOINTS[0].ty + 1) * TILE_SIZE + 8;
+      }
+      this._snapCamera();
+      if (!Number.isFinite(this.camX)) this.camX = 0;
+      if (!Number.isFinite(this.camY)) this.camY = 0;
+    }
+    if (!Number.isFinite(this.shake)) this.shake = 0;
+
     ctx.imageSmoothingEnabled = false;
 
     const shakeX = this.shake > 0.2 ? Math.round((Math.random() - 0.5) * this.shake * 2) : 0;
@@ -10349,6 +10529,9 @@ export class PixTelOpenWorldGame {
 
     // 1. Viewport-culled 16-bit Tilemap Ground
     this.tileRenderer.drawVisibleGround(ctx, this.world, this.colorSys, camX, camY, this.viewW, this.viewH, this.time);
+
+    // 1a. Crisp Pixel Ground Impact Decals (zero-GC ring buffer, before shadows & entities)
+    this.vfx.drawGroundDecals(ctx, camX, camY, this.viewW, this.viewH);
 
     // 1b. Persistent Ground Fields
     for (let i = 0; i < this.hazards.length; i++) {
@@ -10850,12 +11033,21 @@ export class PixTelOpenWorldGame {
 
     // Viewport-culled Props
     const visProps = this.world.getVisibleProps(camX, camY, this.viewW, this.viewH);
+    const expMapId = this.world.mapId;
+    const expRestored = expMapId ? sprites.expansionTilesRestored[expMapId] : undefined;
+    const expBleached = expMapId ? sprites.expansionTilesBleached[expMapId] : undefined;
     for (let i = 0; i < visProps.length; i++) {
       const pr = visProps[i]!;
       const sx = Math.round(pr.x - camX);
       const sy = Math.round(pr.y - camY);
       const restored = this.colorSys.isWorldPosRestored(pr.x, pr.y);
-      const tset = restored ? sprites.tilesRestored[pr.biome] : sprites.tilesBleached[pr.biome];
+      const tset = expRestored && expBleached
+        ? restored
+          ? expRestored
+          : expBleached
+        : restored
+          ? sprites.tilesRestored[pr.biome]
+          : sprites.tilesBleached[pr.biome];
       const variant = pr.id & 1;
       const slot = this._allocDrawSlot(pr.y, "prop");
       slot.sx = sx;
@@ -11055,7 +11247,7 @@ export class PixTelOpenWorldGame {
         slot.sx = sx;
         slot.sy = sy;
         slot.npc = npc;
-        slot.isTownPa1Npc = TOWN_PA1_NPC_IDS.has(npc.id);
+        slot.pa1NpcKind = npcIdToPa1Kind(npc.id);
         slot.facing = near64 || focusMode !== "none" ? (this.player.x < nx ? -1 : 1) : 1;
         slot.bleached = !this.colorSys.isWorldPosRestored(nx, ny);
         slot.focusMode = focusMode;
@@ -11101,11 +11293,56 @@ export class PixTelOpenWorldGame {
 
     // 4b. Single-Pass Batched Ground Shadow Layer + Ground Tactical Cues
     if (visibleEnemyCount > 0) {
-      ctx.fillStyle = "rgba(0,0,0,0.34)";
+      // Step 1: Soft outer elliptical penumbra across all visible enemies (altitude-adjusted for floaters/airborne)
+      ctx.fillStyle = "rgba(8, 10, 20, 0.22)";
       for (let i = 0; i < visibleEnemyCount; i++) {
         const { e, sx, sy } = visibleEnemies[i]!;
-        const sw = e.isBoss ? 26 : e.radius >= 12 ? 18 : 12;
-        ctx.fillRect(Math.round(sx - sw / 2), sy - 1, sw, 3);
+        const airborneFrac =
+          (e.airborneTime ?? 0) > 0
+            ? Math.sin(Math.min(1, (e.airborneTime ?? 0) / 0.8) * Math.PI)
+            : 0;
+        const floatShrink = FLOATER_ENEMY_IDS.has(e.defId)
+          ? 0.84 - Math.sin(this.time * 4.5 + e.uid) * 0.05
+          : 1;
+        const altScale = Math.max(0.58, floatShrink * (1 - airborneFrac * 0.32));
+        const rx = Math.max(4, Math.round((e.isBoss ? 14 : e.radius >= 12 ? 10 : 7) * altScale));
+        if (e.isBoss) {
+          const w2 = Math.max(4, Math.round(rx * 1.12));
+          const w1 = Math.max(6, Math.round(rx * 1.72));
+          ctx.fillRect(sx - (w2 >> 1), sy - 2, w2, 1);
+          ctx.fillRect(sx - (w1 >> 1), sy - 1, w1, 1);
+          ctx.fillRect(sx - rx, sy, rx * 2, 1);
+          ctx.fillRect(sx - (w1 >> 1), sy + 1, w1, 1);
+          ctx.fillRect(sx - (w2 >> 1), sy + 2, w2, 1);
+        } else {
+          const w1 = Math.max(4, Math.round(rx * 1.44));
+          ctx.fillRect(sx - (w1 >> 1), sy - 1, w1, 1);
+          ctx.fillRect(sx - rx, sy, rx * 2, 1);
+          ctx.fillRect(sx - (w1 >> 1), sy + 1, w1, 1);
+        }
+      }
+      // Step 2: Tighter grounded dark inner contact core
+      ctx.fillStyle = "rgba(8, 10, 20, 0.34)";
+      for (let i = 0; i < visibleEnemyCount; i++) {
+        const { e, sx, sy } = visibleEnemies[i]!;
+        const airborneFrac =
+          (e.airborneTime ?? 0) > 0
+            ? Math.sin(Math.min(1, (e.airborneTime ?? 0) / 0.8) * Math.PI)
+            : 0;
+        const floatShrink = FLOATER_ENEMY_IDS.has(e.defId)
+          ? 0.84 - Math.sin(this.time * 4.5 + e.uid) * 0.05
+          : 1;
+        const altScale = Math.max(0.58, floatShrink * (1 - airborneFrac * 0.32));
+        const rx = Math.max(4, Math.round((e.isBoss ? 14 : e.radius >= 12 ? 10 : 7) * altScale));
+        const coreRx = Math.max(2, Math.round(rx * 0.64));
+        if (e.isBoss) {
+          const cw1 = Math.max(4, Math.round(coreRx * 1.44));
+          ctx.fillRect(sx - (cw1 >> 1), sy - 1, cw1, 1);
+          ctx.fillRect(sx - coreRx, sy, coreRx * 2, 1);
+          ctx.fillRect(sx - (cw1 >> 1), sy + 1, cw1, 1);
+        } else {
+          ctx.fillRect(sx - coreRx, sy, coreRx * 2, 1);
+        }
       }
 
       let cueMutatedAlpha = false;
@@ -11237,6 +11474,18 @@ export class PixTelOpenWorldGame {
       this._renderDrawSlot(ctx, activeSlots[i]!);
     }
     activeSlots.length = 0;
+    // 5b. Atmospheric Bayer Pixel Light Pools & Biome Ambient Particles (batched in single entity light flush!)
+    this.atmosphere.emitLightPools(
+      this.vfx.lightCollector,
+      this.world,
+      camX,
+      camY,
+      this.viewW,
+      this.viewH,
+      this.time,
+      this._qualityTier
+    );
+    this.atmosphere.draw(ctx, camX, camY, this.vfx.lightCollector, this._qualityTier);
     this.vfx.flushBatchedLights(ctx);
 
     // 6. Projectiles (batched light flush!)
@@ -11292,6 +11541,9 @@ export class PixTelOpenWorldGame {
       ctx.fillRect(0, 0, this.viewW, this.viewH);
       ctx.globalAlpha = 1;
     }
+
+    // 7d. Cached 64x36 Bayer-Dithered Biome Corner Atmosphere Frame (zero blur, disabled on low)
+    this.atmosphere.drawAtmosphereFrame(ctx, this.viewW, this.viewH, this.currentMapId, this._qualityTier);
 
     // 8. Skill Aim Indicator & Tutorial Dojo Overlay
     if (this.inTutorialDojo) {
@@ -12761,5 +13013,41 @@ export class PixTelOpenWorldGame {
     });
 
     this.canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
+
+    if (typeof this.canvas.addEventListener === "function") {
+      this.canvas.addEventListener("contextlost", (ev) => {
+        if (typeof ev.preventDefault === "function") ev.preventDefault();
+        this._contextLost = true;
+      });
+      this.canvas.addEventListener("contextrestored", () => {
+        this._contextLost = false;
+        try {
+          this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+          this.ctx.imageSmoothingEnabled = false;
+          this.ctx.globalAlpha = 1;
+          this.ctx.globalCompositeOperation = "source-over";
+        } catch {
+          // Ignore headless/mock canvas context quirks
+        }
+        this.colorSys.dirtyMapPixels = true;
+        this.vfx.clearLive?.();
+        this.atmosphere.reset();
+      });
+    }
+
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          this.keys.clear();
+          this.mouseDown = false;
+          this.vfx.clearLive?.();
+        } else {
+          this._resumeClampNextFrame = true;
+          if (typeof performance !== "undefined") {
+            this.lastRaf = performance.now();
+          }
+        }
+      });
+    }
   }
 }

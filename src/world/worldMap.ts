@@ -69,6 +69,7 @@ export class WorldMap {
 
   private propChunks = new Map<number, WorldProp[]>();
   private readonly chunkTiles = 16;
+  private readonly _visiblePropsScratch: WorldProp[] = [];
 
   static createTutorialDojo(): WorldMap {
     return new WorldMap(undefined, true);
@@ -418,6 +419,7 @@ export class WorldMap {
   }
 
   getTileAtWorld(wx: number, wy: number): TileKind {
+    if (!Number.isFinite(wx) || !Number.isFinite(wy)) return TileKind.Wall;
     const tx = Math.floor(wx / TILE_SIZE);
     const ty = Math.floor(wy / TILE_SIZE);
     if (tx < 0 || ty < 0 || tx >= this.cols || ty >= this.rows) return TileKind.Wall;
@@ -425,13 +427,14 @@ export class WorldMap {
   }
 
   getBiomeAtWorld(wx: number, wy: number): BiomeId {
+    if (!Number.isFinite(wx) || !Number.isFinite(wy)) return "town";
     const tx = Math.max(0, Math.min(this.cols - 1, Math.floor(wx / TILE_SIZE)));
     const ty = Math.max(0, Math.min(this.rows - 1, Math.floor(wy / TILE_SIZE)));
     return this.biomes[this._idx(tx, ty)];
   }
 
   isInSafeTown(wx: number, wy: number): boolean {
-    if (this.mapId !== null) return false;
+    if (this.mapId !== null || !Number.isFinite(wx) || !Number.isFinite(wy)) return false;
     const tx = Math.floor(wx / TILE_SIZE);
     const ty = Math.floor(wy / TILE_SIZE);
     return (
@@ -444,6 +447,7 @@ export class WorldMap {
 
   /** Checks tile walkability, building footprints, and nearby chunk props. */
   isBlocked(wx: number, wy: number, radius = 5): boolean {
+    if (!Number.isFinite(wx) || !Number.isFinite(wy) || !Number.isFinite(radius)) return true;
     if (wx < 24 || wy < 24 || wx > WORLD_W - 24 || wy > WORLD_H - 24) return true;
 
     // Tile bounds check (4 sample corners around entity circle)
@@ -511,24 +515,34 @@ export class WorldMap {
     return { movedX, movedY };
   }
 
-  /** Returns strictly props visible inside camera bounds (Viewport Culling). */
+  /**
+   * Returns strictly props visible inside camera bounds (Viewport Culling).
+   * Reuses an instance scratch array for 0 per-frame GC allocations; callers should consume before next call.
+   */
   getVisibleProps(camX: number, camY: number, viewW: number, viewH: number, margin = 36): WorldProp[] {
-    const out: WorldProp[] = [];
-    const x0 = camX - margin;
-    const x1 = camX + viewW + margin;
-    const y0 = camY - margin;
-    const y1 = camY + viewH + margin;
+    const out = this._visiblePropsScratch;
+    out.length = 0;
+    if (!Number.isFinite(camX) || !Number.isFinite(camY) || !Number.isFinite(viewW) || !Number.isFinite(viewH)) {
+      return out;
+    }
+    const safeMargin = Number.isFinite(margin) ? margin : 36;
+    const x0 = camX - safeMargin;
+    const x1 = camX + viewW + safeMargin;
+    const y0 = camY - safeMargin;
+    const y1 = camY + viewH + safeMargin;
 
-    const cx0 = Math.max(0, Math.floor(x0 / (TILE_SIZE * this.chunkTiles)));
-    const cx1 = Math.floor(x1 / (TILE_SIZE * this.chunkTiles));
-    const cy0 = Math.max(0, Math.floor(y0 / (TILE_SIZE * this.chunkTiles)));
-    const cy1 = Math.floor(y1 / (TILE_SIZE * this.chunkTiles));
+    const chunkPx = TILE_SIZE * this.chunkTiles;
+    const cx0 = Math.max(0, Math.floor(x0 / chunkPx));
+    const cx1 = Math.floor(x1 / chunkPx);
+    const cy0 = Math.max(0, Math.floor(y0 / chunkPx));
+    const cy1 = Math.floor(y1 / chunkPx);
 
     for (let cy = cy0; cy <= cy1; cy++) {
       for (let cx = cx0; cx <= cx1; cx++) {
         const bucket = this.propChunks.get(this._chunkKey(cx, cy));
         if (!bucket) continue;
-        for (const p of bucket) {
+        for (let i = 0; i < bucket.length; i++) {
+          const p = bucket[i]!;
           if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) {
             out.push(p);
           }

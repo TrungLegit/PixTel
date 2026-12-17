@@ -1,5 +1,6 @@
 import { hex } from "../vfx/pixelfx/core/color.js";
 import type { PixelfxActor } from "../vfx/pixelfxTypes";
+import { createSafeCanvas, releaseCanvas } from "../vfx/graphicsSafety";
 import { BIOME_CONFIGS } from "../data/worldConfig";
 import { EXPANSION_MAPS, getExpansionMapPalette } from "../data/maps";
 import type { BiomeId, ClassId, ExpansionMapId, HeroVisualLoadout } from "../data/types";
@@ -24,12 +25,20 @@ export interface CompiledSprite {
   actor: PixelfxActor;
 }
 
+function releaseCompiledSprite(spr: CompiledSprite | undefined): void {
+  if (!spr) return;
+  releaseCanvas(spr.right);
+  // Only release own materialized canvas values so lazy getters on heroSprites are never triggered during eviction!
+  for (const key of ["left", "whiteRight", "whiteLeft", "bleachedRight", "bleachedLeft"] as const) {
+    const desc = Object.getOwnPropertyDescriptor(spr, key);
+    if (desc && "value" in desc && desc.value) {
+      releaseCanvas(desc.value as HTMLCanvasElement);
+    }
+  }
+}
+
 function makeCanvas(w: number, h: number) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d")!;
-  ctx.imageSmoothingEnabled = false;
+  const { canvas: c, ctx } = createSafeCanvas(w, h);
   return { c, ctx };
 }
 
@@ -67,18 +76,30 @@ function compileMatrix(rows: string[], pal: Record<string, string>): CompiledSpr
       if (!col) continue;
       const bCol = toBleachedHex(col);
       const u32 = hex(col);
-      rCtx.fillStyle = col;
-      rCtx.fillRect(x, y, 1, 1);
-      lCtx.fillStyle = col;
-      lCtx.fillRect(w - 1 - x, y, 1, 1);
-      wrCtx.fillStyle = "#ffffff";
-      wrCtx.fillRect(x, y, 1, 1);
-      wlCtx.fillStyle = "#ffffff";
-      wlCtx.fillRect(w - 1 - x, y, 1, 1);
-      brCtx.fillStyle = bCol;
-      brCtx.fillRect(x, y, 1, 1);
-      blCtx.fillStyle = bCol;
-      blCtx.fillRect(w - 1 - x, y, 1, 1);
+      if (rCtx) {
+        rCtx.fillStyle = col;
+        rCtx.fillRect(x, y, 1, 1);
+      }
+      if (lCtx) {
+        lCtx.fillStyle = col;
+        lCtx.fillRect(w - 1 - x, y, 1, 1);
+      }
+      if (wrCtx) {
+        wrCtx.fillStyle = "#ffffff";
+        wrCtx.fillRect(x, y, 1, 1);
+      }
+      if (wlCtx) {
+        wlCtx.fillStyle = "#ffffff";
+        wlCtx.fillRect(w - 1 - x, y, 1, 1);
+      }
+      if (brCtx) {
+        brCtx.fillStyle = bCol;
+        brCtx.fillRect(x, y, 1, 1);
+      }
+      if (blCtx) {
+        blCtx.fillStyle = bCol;
+        blCtx.fillRect(w - 1 - x, y, 1, 1);
+      }
       maskData[y * w + x] = 1;
       pixels[y * w + x] = u32;
     }
@@ -668,7 +689,13 @@ class PixelSpriteAtlas {
     } else {
       if (this.dynamicHeroCache.size >= PixelSpriteAtlas.MAX_DYNAMIC_HERO_CACHE) {
         const oldest = this.dynamicHeroCache.keys().next().value;
-        if (oldest !== undefined) this.dynamicHeroCache.delete(oldest);
+        if (oldest !== undefined) {
+          const evicted = this.dynamicHeroCache.get(oldest);
+          if (evicted) {
+            for (const spr of evicted) releaseCompiledSprite(spr);
+          }
+          this.dynamicHeroCache.delete(oldest);
+        }
       }
       list = buildDynamicHeroFrames(id, loadout);
       this.dynamicHeroCache.set(key, list);

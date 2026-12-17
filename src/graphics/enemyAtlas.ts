@@ -1,6 +1,7 @@
 import enemiesUrl from "../assets/codixel-enemies.png";
 import enemiesMeta from "../assets/codixel-enemies.json";
 import type { EnemyAnimKind, EnemyFacingDir } from "../world/entities";
+import { clampFinite, isCanvasDrawable } from "../vfx/graphicsSafety";
 
 interface AtlasFrame {
   x: number;
@@ -34,33 +35,58 @@ let atlasImg: HTMLImageElement | null = null;
 let whiteCanvas: HTMLCanvasElement | null = null;
 let atlasReady = false;
 
-function buildWhiteOffscreen(img: HTMLImageElement): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = img.width;
-  c.height = img.height;
-  const ctx = c.getContext("2d")!;
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(img, 0, 0);
-  const id = ctx.getImageData(0, 0, c.width, c.height);
-  const d = id.data;
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3] === 0) continue;
-    d[i] = 255;
-    d[i + 1] = 255;
-    d[i + 2] = 255;
+function buildWhiteOffscreen(img: HTMLImageElement): HTMLCanvasElement | null {
+  try {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0 || w > 2048 || h > 4096) {
+      return null;
+    }
+    if (typeof document === "undefined" || typeof document.createElement !== "function") {
+      return null;
+    }
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0);
+    const id = ctx.getImageData(0, 0, w, h);
+    const d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      d[i] = 255;
+      d[i + 1] = 255;
+      d[i + 2] = 255;
+    }
+    ctx.putImageData(id, 0, 0);
+    return c;
+  } catch {
+    return null;
   }
-  ctx.putImageData(id, 0, 0);
-  return c;
 }
 
 function ensureInit() {
   if (typeof Image === "undefined" || atlasImg) return;
-  atlasImg = new Image();
-  atlasImg.onload = () => {
-    whiteCanvas = buildWhiteOffscreen(atlasImg!);
-    atlasReady = true;
+  const img = new Image();
+  atlasImg = img;
+  img.onload = () => {
+    try {
+      whiteCanvas = buildWhiteOffscreen(img);
+    } catch {
+      whiteCanvas = null;
+    }
+    atlasReady = isCanvasDrawable(img);
   };
-  atlasImg.src = enemiesUrl;
+  img.onerror = () => {
+    atlasReady = false;
+    whiteCanvas = null;
+    if (atlasImg === img) {
+      atlasImg = null;
+    }
+  };
+  img.src = enemiesUrl;
 }
 
 ensureInit();
@@ -132,12 +158,14 @@ export interface CodixelEnemyDrawOpts {
   skipShadow?: boolean;
   /** Dynamic LOD: skip additive `lighter` glow passes on regular mobs when > 25 enemies are visible. */
   skipLightPass?: boolean;
-  /** True when Boss is Staggered (slumped low vulnerable posture). */
+  /** True when Boss (or enemy) is Staggered (slumped low vulnerable posture + orbiting pixel stagger stars). */
   staggered?: boolean;
-  /** 0..1 fraction of remaining Bleach Shield on Boss (draws progressive glowing cracks as it drops). */
+  /** 0..1 fraction of remaining Bleach Shield on Boss (draws faceted hexagonal crystal barrier + glowing cracks). */
   bleachShieldPct?: number;
   /** 0..1 progress of active Prism Gold Stagger Check channel on Boss. */
   staggerCheckPct?: number;
+  /** Optional boss combat phase (1..3) to intensify subtle elemental aura motes on Phase 2/3. */
+  bossPhase?: 1 | 2 | 3;
 }
 
 function dirToAtlasKey(dir: EnemyFacingDir): "front" | "back" | "left" | "right" {
@@ -147,12 +175,70 @@ function dirToAtlasKey(dir: EnemyFacingDir): "front" | "back" | "left" | "right"
   return "front";
 }
 
+/** Draws a 1px crisp Bresenham pixel-stepped line via fillRect (zero anti-aliased canvas blur). */
+function drawPixelLine(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number
+): void {
+  let ix0 = Math.round(x0);
+  let iy0 = Math.round(y0);
+  const ix1 = Math.round(x1);
+  const iy1 = Math.round(y1);
+  const dx = Math.abs(ix1 - ix0);
+  const dy = Math.abs(iy1 - iy0);
+  const sx = ix0 < ix1 ? 1 : -1;
+  const sy = iy0 < iy1 ? 1 : -1;
+  let err = dx - dy;
+  const maxSteps = dx + dy + 2;
+  for (let s = 0; s < maxSteps; s++) {
+    ctx.fillRect(ix0, iy0, 1, 1);
+    if (ix0 === ix1 && iy0 === iy1) break;
+    const e2 = err * 2;
+    if (e2 > -dy) {
+      err -= dy;
+      ix0 += sx;
+    }
+    if (e2 < dx) {
+      err += dx;
+      iy0 += sy;
+    }
+  }
+}
+
+function getBossAuraPalette(resolvedId: string): readonly [string, string] {
+  switch (resolvedId) {
+    case "boss_xing_warden":
+      return ["#44ee88", "#d4ffe4"];
+    case "boss_beach_warden":
+      return ["#38d8ff", "#ff99cc"];
+    case "boss_blight_root":
+      return ["#5ef2ff", "#e099ff"];
+    case "boss_marsh_blight":
+      return ["#78ff55", "#d478ff"];
+    case "boss_gilded_null":
+      return ["#ffae33", "#fff4b0"];
+    case "boss_volcano_null":
+      return ["#ff5224", "#ffd166"];
+    case "boss_ice_cave_null":
+      return ["#7ae8ff", "#ffffff"];
+    case "boss_the_eraser":
+    default:
+      return ["#d966ff", "#5ef2ff"];
+  }
+}
+
 function selectMonsterFrame(
   opts: CodixelEnemyDrawOpts,
   dirKey: "front" | "back" | "left" | "right",
-  meta: MonsterMeta
+  meta: MonsterMeta,
+  u: number,
+  safeWalkTime: number,
+  safeTime: number
 ): { frame: AtlasFrame; isRollBall: boolean; usedRigAttackPose: boolean } {
-  const { defId: rawDefId, animKind, animProgress: u, walkTime, time, isMoving, uid } = opts;
+  const { defId: rawDefId, animKind, isMoving, uid } = opts;
   const resolvedId = resolveCodixelEnemyId(rawDefId);
   const targetId = getDirectMonsterMeta(rawDefId) ? rawDefId : resolvedId;
 
@@ -198,18 +284,18 @@ function selectMonsterFrame(
     targetId === "boss_the_eraser"
   ) {
     const flapSpd = animKind !== "idle" ? 11.5 : isMoving ? 8.5 : 6.8;
-    frameIdx = WALK_CYCLE[Math.floor(time * flapSpd + uid * 0.7) & 3];
+    frameIdx = WALK_CYCLE[Math.floor(safeTime * flapSpd + uid * 0.7) & 3];
   } else if (meta.floating) {
-    frameIdx = WALK_CYCLE[Math.floor(time * 4.8 + uid * 0.7) & 3];
+    frameIdx = WALK_CYCLE[Math.floor(safeTime * 4.8 + uid * 0.7) & 3];
   } else if (targetId === "null_slime") {
     if (animKind === "leap_slam") {
       frameIdx = u < 0.22 ? 1 : 2;
     } else if (animKind === "spit_moss") {
       frameIdx = u < 0.3 ? 1 : 2;
     } else if (isMoving) {
-      frameIdx = WALK_CYCLE[Math.floor(walkTime * 6.5) & 3];
+      frameIdx = WALK_CYCLE[Math.floor(safeWalkTime * 6.5) & 3];
     } else {
-      frameIdx = (Math.floor(time * 2.4 + uid) & 1) === 1 ? 1 : 0;
+      frameIdx = (Math.floor(safeTime * 2.4 + uid) & 1) === 1 ? 1 : 0;
     }
   } else if (
     isMoving ||
@@ -221,7 +307,7 @@ function selectMonsterFrame(
     animKind === "amber_roll" ||
     animKind === "void_blink"
   ) {
-    frameIdx = WALK_CYCLE[Math.floor(walkTime * 7.5) & 3];
+    frameIdx = WALK_CYCLE[Math.floor(safeWalkTime * 7.5) & 3];
   }
 
   const key = frameIdx === 0 ? `${targetId}:${dirKey}` : `${targetId}:${dirKey}:${frameIdx}`;
@@ -235,23 +321,40 @@ function selectMonsterFrame(
 /**
  * Renders 4-direction multi-frame monster & boss sprites from `codixel-enemies.png`
  * with crisp pixel-locked walk/flap/hop frames, dynamic shadow scaling, hit recoil,
- * and phase-synced 3-beat skeletal skill keyframes. Returns false if fallback sprite should be used.
+ * faceted hexagonal crystal Boss shields, elemental phase auras, directional windup glints,
+ * orbiting pixel stagger stars, and phase-synced 3-beat skeletal skill keyframes.
+ * Returns false if fallback sprite should be used.
  */
 export function drawCodixelEnemy(
   ctx: CanvasRenderingContext2D,
   opts: CodixelEnemyDrawOpts
 ): boolean {
+  if (!ctx || !Number.isFinite(opts.x) || !Number.isFinite(opts.y)) return false;
+
   ensureInit();
   const resolvedId = resolveCodixelEnemyId(opts.defId);
   const meta = getDirectMonsterMeta(resolvedId);
-  if (!atlasReady || !atlasImg || !meta) return false;
+  if (!atlasReady || !atlasImg || !meta || !isCanvasDrawable(atlasImg)) return false;
+
+  const u = clampFinite(opts.animProgress, 0, 1, 0);
+  const animAngle = Number.isFinite(opts.animAngle) ? opts.animAngle : 0;
+  const walkTime = Number.isFinite(opts.walkTime) ? opts.walkTime : 0;
+  const time = Number.isFinite(opts.time) ? opts.time : 0;
 
   const dirKey = opts.animKind === "rainbow_storm" ? "front" : dirToAtlasKey(opts.facingDir);
-  const { frame: f, isRollBall, usedRigAttackPose } = selectMonsterFrame(opts, dirKey, meta);
-  if (!f) return false;
+  const { frame: f, isRollBall, usedRigAttackPose } = selectMonsterFrame(
+    opts,
+    dirKey,
+    meta,
+    u,
+    walkTime,
+    time
+  );
+  if (!f || f.w <= 0 || f.h <= 0) return false;
 
-  const { animKind, animProgress: u, animAngle, walkTime, time } = opts;
-  const src: CanvasImageSource = opts.hitFlash && whiteCanvas ? whiteCanvas : atlasImg;
+  const { animKind } = opts;
+  const src: HTMLCanvasElement | HTMLImageElement =
+    opts.hitFlash && whiteCanvas && isCanvasDrawable(whiteCanvas) ? whiteCanvas : atlasImg;
 
   let ox = 0;
   let oy = 0;
@@ -412,7 +515,7 @@ export function drawCodixelEnemy(
     animKind === "void_barrage"
   ) {
     if (u < 0.34) {
-      ox += ((Math.floor(time * 48) & 1) ? 1 : -1);
+      ox += (Math.floor(time * 48) & 1) ? 1 : -1;
       if (!usedRigAttackPose) {
         scaleX = 0.94;
         scaleY = 1.08;
@@ -486,7 +589,8 @@ export function drawCodixelEnemy(
     ctx.fillRect(Math.round(opts.x + ox * 0.3 - sw / 2), Math.round(opts.y - 1), sw, 3);
   }
 
-  const drawFrameAt = (imgSrc: CanvasImageSource) => {
+  const drawFrameAt = (imgSrc: HTMLCanvasElement | HTMLImageElement) => {
+    if (!isCanvasDrawable(imgSrc)) return;
     if (isRollBall) {
       ctx.translate(Math.round(opts.x + ox), Math.round(opts.y + oy - f.h * 0.5));
       ctx.rotate(rot);
@@ -502,9 +606,11 @@ export function drawCodixelEnemy(
 
   // Dash afterimages trailing behind roll_charge / dive_slash / crystal_lunge
   if (opts.dashTime > 0 && animKind !== "leap_slam" && !opts.hitFlash) {
-    const dLen = Math.hypot(opts.dashVx, opts.dashVy) || 1;
-    const ux = opts.dashVx / dLen;
-    const uy = opts.dashVy / dLen;
+    const dvx = Number.isFinite(opts.dashVx) ? opts.dashVx : 0;
+    const dvy = Number.isFinite(opts.dashVy) ? opts.dashVy : 0;
+    const dLen = Math.sqrt(dvx * dvx + dvy * dvy) || 1;
+    const ux = dvx / dLen;
+    const uy = dvy / dLen;
     for (let g = 2; g >= 1; g--) {
       ctx.save();
       ctx.globalAlpha = g === 1 ? 0.38 : 0.2;
@@ -521,38 +627,125 @@ export function drawCodixelEnemy(
   drawFrameAt(src);
   ctx.restore();
 
-  // Boss Bleach Shield shell + progressive glowing cracks as Shield HP drops (and Prism Gold pulse on Stagger Check!)
+  // Boss Phase 2/3 Elemental Aura Motes (crisp rising/orbiting pixels; respects skipLightPass!)
+  if (opts.isBoss && !opts.skipLightPass && !opts.hitFlash && !opts.staggered) {
+    const inferredPhase =
+      opts.bossPhase ??
+      (opts.bleachShieldPct !== undefined && opts.bleachShieldPct <= 0
+        ? 3
+        : opts.bleachShieldPct !== undefined && opts.bleachShieldPct < 0.65
+          ? 2
+          : 1);
+    if (inferredPhase >= 2) {
+      const [colA, colB] = getBossAuraPalette(resolvedId);
+      const moteCount = inferredPhase >= 3 ? 6 : 4;
+      const cx = Math.round(opts.x + ox);
+      const baseY = Math.round(opts.y + oy - f.h * 0.45);
+      const radX = Math.round(f.w * 0.44);
+      const radY = Math.round(f.h * 0.38);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (let m = 0; m < moteCount; m++) {
+        const ang = time * (inferredPhase >= 3 ? 2.6 : 1.9) + (m * Math.PI * 2) / moteCount + opts.uid * 0.31;
+        const rise = ((time * 14 + m * 7) % 16) - 8;
+        const mx = Math.round(cx + Math.cos(ang) * radX);
+        const my = Math.round(baseY + Math.sin(ang) * radY * 0.55 - rise);
+        if (inferredPhase >= 3 && (m & 1) === 0) {
+          ctx.fillStyle = colA;
+          ctx.fillRect(mx - 1, my, 3, 1);
+          ctx.fillRect(mx, my - 1, 1, 3);
+          ctx.fillStyle = colB;
+          ctx.fillRect(mx, my, 1, 1);
+        } else {
+          ctx.fillStyle = (m & 1) === 0 ? colA : colB;
+          ctx.fillRect(mx, my, 2, 1);
+          ctx.fillRect(mx, my - 1, 1, 2);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // Faceted pixel-stepped Hexagonal Crystal Boss Bleach Shield + glowing jagged crack veins!
   if (opts.isBoss && opts.bleachShieldPct !== undefined && opts.bleachShieldPct > 0 && !opts.hitFlash) {
     const cx = Math.round(opts.x + ox);
     const cy = Math.round(opts.y + oy - f.h * 0.48);
-    const rx = Math.round(f.w * 0.46);
+    const rx = Math.round(f.w * 0.47);
     const ry = Math.round(f.h * 0.46);
+    const hx = Math.round(rx * 0.52);
     const isStaggerCheck = (opts.staggerCheckPct ?? 0) > 0;
-    ctx.save();
-    ctx.strokeStyle = isStaggerCheck ? "#ffe066" : "rgba(220, 236, 255, 0.72)";
-    ctx.lineWidth = isStaggerCheck ? 1.5 : 1;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    const verts: readonly (readonly [number, number])[] = [
+      [cx - rx, cy],
+      [cx - hx, cy - ry],
+      [cx + hx, cy - ry],
+      [cx + rx, cy],
+      [cx + hx, cy + ry],
+      [cx - hx, cy + ry],
+    ];
 
-    // Progressive glowing crack fissures across shield when damaged (< 78%)
+    ctx.save();
+    // 1px dark contrast backing along lower-right rim
+    ctx.fillStyle = "rgba(12, 16, 36, 0.55)";
+    for (let i = 0; i < 6; i++) {
+      const a = verts[i];
+      const b = verts[(i + 1) % 6];
+      drawPixelLine(ctx, a[0], a[1] + 1, b[0], b[1] + 1);
+    }
+
+    // Faceted crystal hex perimeter (bright top-left specular facets vs cool-lit lower facets)
+    for (let i = 0; i < 6; i++) {
+      const a = verts[i];
+      const b = verts[(i + 1) % 6];
+      const isLitFacet = i === 0 || i === 1;
+      ctx.fillStyle = isStaggerCheck
+        ? isLitFacet
+          ? "#fff8c4"
+          : "#ffe066"
+        : isLitFacet
+          ? "rgba(232, 248, 255, 0.92)"
+          : "rgba(164, 224, 255, 0.78)";
+      drawPixelLine(ctx, a[0], a[1], b[0], b[1]);
+    }
+
+    // 6 crystal corner facet nodes + top-left inner glint tick
+    const nodeCol = isStaggerCheck ? "#fff8c4" : "#ffffff";
+    const nodeEdge = isStaggerCheck ? "#ffae33" : "#78f7ff";
+    for (let i = 0; i < 6; i++) {
+      const vx = verts[i][0];
+      const vy = verts[i][1];
+      ctx.fillStyle = nodeEdge;
+      ctx.fillRect(vx - 1, vy - 1, 3, 3);
+      ctx.fillStyle = nodeCol;
+      ctx.fillRect(vx, vy, 1, 1);
+    }
+    ctx.fillStyle = isStaggerCheck ? "rgba(255, 246, 176, 0.75)" : "rgba(220, 250, 255, 0.7)";
+    drawPixelLine(ctx, cx - rx + 4, cy - 2, cx - hx + 2, cy - ry + 3);
+
+    // Progressive glowing jagged pixel crack veins as Shield HP drops (< 78%)
     if (opts.bleachShieldPct < 0.78) {
-      const cracks = opts.bleachShieldPct < 0.35 ? 4 : opts.bleachShieldPct < 0.58 ? 3 : 2;
-      ctx.strokeStyle = isStaggerCheck ? "#fff6b0" : "#78f7ff";
-      ctx.lineWidth = 1;
+      const cracks = opts.bleachShieldPct < 0.3 ? 5 : opts.bleachShieldPct < 0.55 ? 3 : 2;
+      if (!opts.skipLightPass) {
+        ctx.globalCompositeOperation = "lighter";
+      }
       for (let c = 0; c < cracks; c++) {
-        const a = -2.2 + c * 1.45;
-        const sx0 = cx + Math.cos(a) * rx * 0.92;
-        const sy0 = cy + Math.sin(a) * ry * 0.92;
-        const mx = cx + Math.cos(a + 0.22) * rx * 0.48;
-        const my = cy + Math.sin(a + 0.22) * ry * 0.48;
-        const ex = cx + Math.cos(a - 0.14) * rx * 0.18;
-        const ey = cy + Math.sin(a - 0.14) * ry * 0.18;
-        ctx.beginPath();
-        ctx.moveTo(Math.round(sx0), Math.round(sy0));
-        ctx.lineTo(Math.round(mx), Math.round(my));
-        ctx.lineTo(Math.round(ex), Math.round(ey));
-        ctx.stroke();
+        const a = -2.35 + c * 1.25;
+        const sx0 = Math.round(cx + Math.cos(a) * rx * 0.9);
+        const sy0 = Math.round(cy + Math.sin(a) * ry * 0.9);
+        const mx = Math.round(cx + Math.cos(a + 0.24) * rx * 0.46);
+        const my = Math.round(cy + Math.sin(a + 0.24) * ry * 0.46);
+        const ex = Math.round(cx + Math.cos(a - 0.16) * rx * 0.16);
+        const ey = Math.round(cy + Math.sin(a - 0.16) * ry * 0.16);
+        const bx = Math.round(mx + Math.cos(a - 0.6) * rx * 0.22);
+        const by = Math.round(my + Math.sin(a - 0.6) * ry * 0.22);
+
+        ctx.fillStyle = isStaggerCheck ? "#ffe066" : "#5ef2ff";
+        drawPixelLine(ctx, sx0, sy0, mx, my);
+        drawPixelLine(ctx, mx, my, ex, ey);
+        drawPixelLine(ctx, mx, my, bx, by);
+        // Hot crystal fracture intersection node
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(mx, my, 2, 1);
+        ctx.fillRect(mx, my - 1, 1, 2);
       }
     }
     ctx.restore();
@@ -594,13 +787,13 @@ export function drawCodixelEnemy(
     ctx.restore();
   }
 
-  // Crisp pixel chamfered hex-barrier / diamond-crystal shield accent when guardTime > 0
+  // Crisp pixel-stepped chamfered hex-barrier / diamond-crystal shield accent when guardTime > 0
   if (opts.guardTime > 0 && !opts.hitFlash) {
     const isHexBarrier =
       resolvedId === "root_golem" ||
       resolvedId === "void_gatekeeper" ||
       resolvedId === "amber_warrior";
-    const pulse = 0.55 + Math.sin(time * 9) * 0.16;
+    const pulse = 0.58 + Math.sin(time * 9) * 0.16;
     ctx.save();
     ctx.globalAlpha = pulse;
     if (isHexBarrier) {
@@ -609,43 +802,47 @@ export function drawCodixelEnemy(
       const ry = Math.round(f.h * 0.52);
       const ch = 6;
       const cx = Math.round(opts.x + ox);
-      ctx.strokeStyle =
+      const col =
         resolvedId === "void_gatekeeper"
           ? "#e5b8ff"
           : resolvedId === "amber_warrior"
             ? "#ffaa33"
             : "#7effa8";
-      ctx.lineWidth = resolvedId === "void_gatekeeper" ? 1.5 : 1;
-      ctx.beginPath();
-      ctx.moveTo(cx - rx + ch, cy - ry);
-      ctx.lineTo(cx + rx - ch, cy - ry);
-      ctx.lineTo(cx + rx, cy - ry + ch);
-      ctx.lineTo(cx + rx, cy + ry - ch);
-      ctx.lineTo(cx + rx - ch, cy + ry);
-      ctx.lineTo(cx - rx + ch, cy + ry);
-      ctx.lineTo(cx - rx, cy + ry - ch);
-      ctx.lineTo(cx - rx, cy - ry + ch);
-      ctx.closePath();
-      ctx.stroke();
+      ctx.fillStyle = col;
+      const oct: readonly (readonly [number, number])[] = [
+        [cx - rx + ch, cy - ry],
+        [cx + rx - ch, cy - ry],
+        [cx + rx, cy - ry + ch],
+        [cx + rx, cy + ry - ch],
+        [cx + rx - ch, cy + ry],
+        [cx - rx + ch, cy + ry],
+        [cx - rx, cy + ry - ch],
+        [cx - rx, cy - ry + ch],
+      ];
+      for (let i = 0; i < oct.length; i++) {
+        const a = oct[i];
+        const b = oct[(i + 1) % oct.length];
+        drawPixelLine(ctx, a[0], a[1], b[0], b[1]);
+      }
     } else {
       const gx = Math.round(opts.x + ox + (opts.facingDir === "left" ? -11 : opts.facingDir === "right" ? 11 : 0));
       const gy = Math.round(opts.y + oy - f.h * 0.48);
-      ctx.fillStyle = "rgba(142, 252, 255, 0.78)";
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(gx, gy - 8);
-      ctx.lineTo(gx + 6, gy);
-      ctx.lineTo(gx, gy + 8);
-      ctx.lineTo(gx - 6, gy);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.fillStyle = "rgba(142, 252, 255, 0.74)";
+      for (let dy = -7; dy <= 7; dy++) {
+        const hw = Math.max(0, Math.round(6 * (1 - Math.abs(dy) / 8)));
+        ctx.fillRect(gx - hw, gy + dy, hw * 2 + 1, 1);
+      }
+      ctx.fillStyle = "#ffffff";
+      drawPixelLine(ctx, gx, gy - 8, gx + 6, gy);
+      drawPixelLine(ctx, gx + 6, gy, gx, gy + 8);
+      drawPixelLine(ctx, gx, gy + 8, gx - 6, gy);
+      drawPixelLine(ctx, gx - 6, gy, gx, gy - 8);
     }
     ctx.restore();
   }
 
-  // Crisp 4-point Danger Glint during skill windup (u < 0.28) — skipped on regular mobs in >25 mob LOD!
+  // Crisp 4-point Danger Glint + directional danger ticks along animAngle during skill windup (u < 0.28)
+  // Skipped on regular mobs in >25 mob LOD!
   if (
     !opts.skipLightPass &&
     !opts.hitFlash &&
@@ -655,17 +852,60 @@ export function drawCodixelEnemy(
     u > 0.02 &&
     u < 0.28
   ) {
-    const gx = Math.round(opts.x + ox + Math.cos(animAngle) * (f.w * 0.22));
+    const phaseK = Math.sin((u / 0.28) * Math.PI);
+    const gx = Math.round(opts.x + ox + cs * (f.w * 0.22));
     const gy = Math.round(opts.y + oy - f.h * 0.72);
-    const arm = Math.round(3 + Math.sin((u / 0.28) * Math.PI) * 5);
+    const arm = Math.round(3 + phaseK * 5);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.fillStyle = "#ff4455";
     ctx.fillRect(gx - arm, gy - 1, arm * 2 + 1, 3);
     ctx.fillRect(gx - 1, gy - arm, 3, arm * 2 + 1);
     ctx.fillStyle = "#fff5b8";
-    ctx.fillRect(gx - Math.max(2, arm - 2), gy, Math.max(2, arm - 2) * 2 + 1, 1);
-    ctx.fillRect(gx, gy - Math.max(2, arm - 2), 1, Math.max(2, arm - 2) * 2 + 1);
+    const inner = Math.max(2, arm - 2);
+    ctx.fillRect(gx - inner, gy, inner * 2 + 1, 1);
+    ctx.fillRect(gx, gy - inner, 1, inner * 2 + 1);
+
+    // Directional danger glint ticks projecting along animAngle to telegraph strike vector!
+    const px = -sn;
+    const py = cs;
+    for (let t = 1; t <= 3; t++) {
+      const dist = arm + t * 4 - Math.round((u / 0.28) * 3);
+      const tx = Math.round(gx + cs * dist);
+      const ty = Math.round(gy + sn * dist);
+      ctx.fillStyle = t === 1 ? "#fff5b8" : "#ff4455";
+      ctx.fillRect(tx, ty, 2, 2);
+      if (t <= 2) {
+        const wing = 3 - t;
+        ctx.fillStyle = "#ff7855";
+        ctx.fillRect(Math.round(tx - cs * wing + px * wing), Math.round(ty - sn * wing + py * wing), 1, 1);
+        ctx.fillRect(Math.round(tx - cs * wing - px * wing), Math.round(ty - sn * wing - py * wing), 1, 1);
+      }
+    }
+    ctx.restore();
+  }
+
+  // Orbiting crisp pixel stagger stars above head when staggered!
+  if (opts.staggered) {
+    const scx = Math.round(opts.x + ox);
+    const scy = Math.round(opts.y + oy - f.h - 4);
+    const orbitRx = opts.isBoss ? 14 : 9;
+    const orbitRy = opts.isBoss ? 4 : 3;
+    ctx.save();
+    for (let s = 0; s < 3; s++) {
+      const a = time * 5.2 + (s * Math.PI * 2) / 3 + opts.uid * 0.5;
+      const sx = Math.round(scx + Math.cos(a) * orbitRx);
+      const sy = Math.round(scy + Math.sin(a) * orbitRy);
+      // Dark 1px contrast backing + crisp golden 4-point pixel star + white center
+      ctx.fillStyle = "#120c18";
+      ctx.fillRect(sx - 2, sy - 1, 5, 3);
+      ctx.fillRect(sx - 1, sy - 2, 3, 5);
+      ctx.fillStyle = s === 0 ? "#ffe066" : s === 1 ? "#78f7ff" : "#ffae42";
+      ctx.fillRect(sx - 1, sy, 3, 1);
+      ctx.fillRect(sx, sy - 1, 1, 3);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(sx, sy, 1, 1);
+    }
     ctx.restore();
   }
 

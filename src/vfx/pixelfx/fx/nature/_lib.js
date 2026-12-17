@@ -14,15 +14,22 @@ export function stoneShape(R, n = R.int(5, 7)) {
 }
 
 const LX = -0.6, LY = -0.8;
-const inPoly = (V, x, y) => {
+const MAX_ROCK_VERTS = 16;
+const ROCK_VX = new Float32Array(MAX_ROCK_VERTS);
+const ROCK_VY = new Float32Array(MAX_ROCK_VERTS);
+const ROCK_ANG = new Float32Array(MAX_ROCK_VERTS);
+const ROCK_SPAN = new Float32Array(MAX_ROCK_VERTS);
+const ROCK_LIT = new Float32Array(MAX_ROCK_VERTS);
+const MASK = new Uint8Array(64 * 64), FACE = new Int8Array(64 * 64), ROWS = 400, RL = new Float32Array(ROWS), RR = new Float32Array(ROWS), RU = new Float32Array(ROWS);
+
+function inRockPoly(nv, x, y) {
   let inside = false;
-  for (let i = 0, j = V.length - 1; i < V.length; j = i++) {
-    const [xi, yi] = V[i], [xj, yj] = V[j];
+  for (let i = 0, j = nv - 1; i < nv; j = i++) {
+    const xi = ROCK_VX[i], yi = ROCK_VY[i], xj = ROCK_VX[j], yj = ROCK_VY[j];
     if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
   }
   return inside;
-};
-const MASK = new Uint8Array(64 * 64), FACE = new Int8Array(64 * 64), ROWS = 400, RL = new Float32Array(ROWS), RR = new Float32Array(ROWS), RU = new Float32Array(ROWS);
+}
 
 /**
  * A faceted stone at (x, y): corners pts (from stoneShape) scaled by s and turned by a. Each wedge between
@@ -32,56 +39,130 @@ const MASK = new Uint8Array(64 * 64), FACE = new Int8Array(64 * 64), ROWS = 400,
 export function drawRock(p, x, y, s, a, pts, S, alpha = 1, white = false) {
   const n = S.length, top = n - 2, ca = Math.cos(a), sa = Math.sin(a);
   if (s < 1.4) {
-    p.dot(x, y, S[top - 1], alpha);
-    p.dot(x + 1, y, S[top - 3], alpha);
+    p.dot(x, y, white ? WHITE : S[top - 1], alpha);
+    p.dot(x + 1, y, white ? WHITE : S[top - 3], alpha);
     return;
   }
-  const V = pts.map(([u, v]) => [(u * ca - v * sa) * s, (u * sa + v * ca) * s]);
-  const ang = V.map(([vx, vy]) => Math.atan2(vy, vx));
-  // each facet's light: its edge's outward normal against the light
-  const lit = V.map(([ax, ay], i) => {
-    const [bx, by] = V[(i + 1) % V.length], ex = bx - ax, ey = by - ay, l = Math.hypot(ex, ey) || 1;
+  // Fast faceted diamond chip path for tiny pebbles (s < 2.2): 0 array allocs, 0 atan2, crisp 1px rim
+  if (s < 2.2) {
+    const cx = Math.round(x), cy = Math.round(y);
+    const invS = 1 / s, invS2 = 1 / (s * 0.82);
+    const r = Math.ceil(s) + 1;
+    const w = 2 * r + 1;
+    for (let j = 0; j < w; j++) {
+      const dy = j - r + 0.5;
+      const row = j * 64;
+      for (let i = 0; i < w; i++) {
+        const dx = i - r + 0.5;
+        const u = dx * ca + dy * sa;
+        const v = -dx * sa + dy * ca;
+        MASK[row + i] = Math.abs(u) * invS + Math.abs(v) * invS2 <= 1.05 ? 1 : 0;
+      }
+    }
+    for (let j = -1; j <= w; j++) {
+      const Y = cy + j - r;
+      for (let i = -1; i <= w; i++) {
+        const cur = i >= 0 && j >= 0 && i < w && j < w && MASK[j * 64 + i] === 1;
+        const X = cx + i - r;
+        if (!cur) {
+          const adj =
+            (i > 0 && j >= 0 && j < w && MASK[j * 64 + i - 1] === 1) ||
+            (i + 1 < w && j >= 0 && j < w && MASK[j * 64 + i + 1] === 1) ||
+            (j > 0 && i >= 0 && i < w && MASK[(j - 1) * 64 + i] === 1) ||
+            (j + 1 < w && i >= 0 && i < w && MASK[(j + 1) * 64 + i] === 1);
+          if (adj) p.dot(X, Y, S[0], alpha);
+          continue;
+        }
+        if (white) {
+          p.dot(X, Y, WHITE, alpha);
+          continue;
+        }
+        const dx = i - r, dy = j - r;
+        const lit = dx * LX + dy * LY;
+        const c = lit > 0.45 ? S[top] : lit > -0.15 ? S[top - 1] : S[top - 3];
+        p.dot(X, Y, c, alpha);
+      }
+    }
+    return;
+  }
+
+  const nv = Math.min(MAX_ROCK_VERTS, pts.length);
+  for (let i = 0; i < nv; i++) {
+    const u = pts[i][0], v = pts[i][1];
+    const vx = (u * ca - v * sa) * s;
+    const vy = (u * sa + v * ca) * s;
+    ROCK_VX[i] = vx;
+    ROCK_VY[i] = vy;
+    ROCK_ANG[i] = Math.atan2(vy, vx);
+  }
+  for (let i = 0; i < nv; i++) {
+    const next = i + 1 < nv ? i + 1 : 0;
+    const ax = ROCK_VX[i], ay = ROCK_VY[i], bx = ROCK_VX[next], by = ROCK_VY[next];
+    const ex = bx - ax, ey = by - ay, l = Math.sqrt(ex * ex + ey * ey) || 1;
     let nx = ey / l, ny = -ex / l;
     if (nx * (ax + bx) + ny * (ay + by) < 0) (nx = -nx), (ny = -ny);
-    return nx * LX + ny * LY;
-  });
-  const X0 = Math.floor(x) - Math.ceil(s * 1.25) - 1, Y0 = Math.floor(y) - Math.ceil(s * 1.25) - 1, N = Math.min(62, 2 * Math.ceil(s * 1.25) + 3);
-  for (let j = 0; j < N; j++)
+    ROCK_LIT[i] = nx * LX + ny * LY;
+    let span = ROCK_ANG[next] - ROCK_ANG[i];
+    if (span < 0) span += TAU;
+    if (span >= TAU) span -= TAU;
+    ROCK_SPAN[i] = span;
+  }
+  const pad = Math.ceil(s * 1.25);
+  const X0 = Math.floor(x) - pad - 1, Y0 = Math.floor(y) - pad - 1, N = Math.min(62, 2 * pad + 3);
+  for (let j = 0; j < N; j++) {
+    const dy = Y0 + j + 0.5 - y;
+    const row = j * 64;
     for (let i = 0; i < N; i++) {
-      const dx = X0 + i + 0.5 - x, dy = Y0 + j + 0.5 - y, k = j * 64 + i;
-      MASK[k] = inPoly(V, dx, dy) ? 1 : 0;
-      if (!MASK[k]) continue;
+      const dx = X0 + i + 0.5 - x, k = row + i;
+      if (!inRockPoly(nv, dx, dy)) {
+        MASK[k] = 0;
+        continue;
+      }
+      MASK[k] = 1;
       const g = Math.atan2(dy, dx);
       let f = 0;
-      for (let q = 0; q < ang.length; q++) {
-        const a0 = ang[q], a1 = ang[(q + 1) % ang.length];
-        let d = (g - a0) % TAU, span = (a1 - a0) % TAU;
+      for (let q = 0; q < nv; q++) {
+        let d = g - ROCK_ANG[q];
         if (d < 0) d += TAU;
-        if (span < 0) span += TAU;
-        if (d <= span) {
+        if (d >= TAU) d -= TAU;
+        if (d <= ROCK_SPAN[q]) {
           f = q;
           break;
         }
       }
       FACE[k] = f;
     }
-  const at = (i, j) => i >= 0 && j >= 0 && i < N && j < N && MASK[j * 64 + i] === 1;
-  for (let j = -1; j <= N; j++)
+  }
+  for (let j = -1; j <= N; j++) {
+    const Y = Y0 + j;
+    const jIn = j >= 0 && j < N;
+    const row = j * 64;
     for (let i = -1; i <= N; i++) {
-      const X = X0 + i, Y = Y0 + j;
-      if (!at(i, j)) {
-        if (at(i - 1, j) || at(i + 1, j) || at(i, j - 1) || at(i, j + 1)) p.dot(X, Y, S[0], alpha);
+      const X = X0 + i;
+      const cur = jIn && i >= 0 && i < N && MASK[row + i] === 1;
+      if (!cur) {
+        const adj =
+          (jIn && i > 0 && i - 1 < N && MASK[row + i - 1] === 1) ||
+          (jIn && i + 1 >= 0 && i + 1 < N && MASK[row + i + 1] === 1) ||
+          (i >= 0 && i < N && j > 0 && j - 1 < N && MASK[row - 64 + i] === 1) ||
+          (i >= 0 && i < N && j + 1 >= 0 && j + 1 < N && MASK[row + 64 + i] === 1);
+        if (adj) p.dot(X, Y, S[0], alpha);
         continue;
       }
       if (white) {
         p.dot(X, Y, WHITE, alpha);
         continue;
       }
-      const L = lit[FACE[j * 64 + i]], edge = !at(i - 1, j) || !at(i + 1, j) || !at(i, j - 1) || !at(i, j + 1);
+      const L = ROCK_LIT[FACE[row + i]];
+      const edge =
+        i === 0 || i === N - 1 || j === 0 || j === N - 1 ||
+        MASK[row + i - 1] === 0 || MASK[row + i + 1] === 0 ||
+        MASK[row - 64 + i] === 0 || MASK[row + 64 + i] === 0;
       let c = L > 0.55 ? S[top] : L > 0.15 ? S[top - 1] : L > -0.3 ? S[top - 2] : S[top - 3];
       if (edge) c = L > 0.3 ? S[top + 1] : L < -0.2 ? S[Math.max(1, top - 4)] : c;
       p.dot(X, Y, c, alpha);
     }
+  }
 }
 
 /**
@@ -214,27 +295,61 @@ export function floorCrack(R, side, len) {
  * (dark to bright). alpha dithers it out.
  */
 export function drawLeaf(p, x, y, len, wid, ang, fl, pal, alpha = 1) {
+  if (len < 0.5) return;
   const ca = Math.cos(ang), sa = Math.sin(ang), sq = Math.cos(fl), w = Math.max(0.55, Math.abs(sq) * wid), under = sq < 0;
-  const R = Math.ceil(len / 2 + 2), X = Math.round(x), Y = Math.round(y);
-  const inside = (i, j) => {
-    const u = (i + 0.5) * ca + (j + 0.5) * sa + len / 2, v = -(i + 0.5) * sa + (j + 0.5) * ca;
-    if (u < 0 || u > len) return 0;
-    const half = w * Math.pow(Math.sin((Math.PI * u) / len), 0.75);
-    return Math.abs(v) <= half ? (v < 0 ? 1 : 2) : 0;
-  };
-  for (let j = -R; j <= R; j++)
-    for (let i = -R; i <= R; i++) {
-      const s = inside(i, j);
-      if (!s) {
-        if (inside(i - 1, j) || inside(i + 1, j) || inside(i, j - 1) || inside(i, j + 1)) p.dot(X + i, Y + j, pal[0], alpha);
+  const hl = len * 0.5, invLen = 1 / len;
+  const ex = Math.min(29, Math.ceil(Math.abs(ca) * hl + Math.abs(sa) * w) + 1);
+  const ey = Math.min(29, Math.ceil(Math.abs(sa) * hl + Math.abs(ca) * w) + 1);
+  const gw = 2 * ex + 1, gh = 2 * ey + 1;
+  const X = Math.round(x), Y = Math.round(y);
+  const hasRib = w > 1.2;
+
+  for (let gj = 0; gj < gh; gj++) {
+    const j = gj - ey;
+    const fy = j + 0.5;
+    const row = gj * 64;
+    for (let gi = 0; gi < gw; gi++) {
+      const i = gi - ex;
+      const fx = i + 0.5;
+      const u = fx * ca + fy * sa + hl;
+      if (u < 0 || u > len) {
+        MASK[row + gi] = 0;
         continue;
       }
-      const u = (i + 0.5) * ca + (j + 0.5) * sa + len / 2, v = -(i + 0.5) * sa + (j + 0.5) * ca;
-      const rib = Math.abs(v) < 0.5 && u > len * 0.12 && u < len * 0.88 && w > 1.2;
-      p.dot(X + i, Y + j, rib ? pal[1] : (s === 1) !== under ? pal[3] : pal[2], alpha);
+      const un = u * invLen;
+      const s4 = 4 * un * (1 - un);
+      const half = w * Math.sqrt(s4 * Math.sqrt(s4));
+      const v = -fx * sa + fy * ca;
+      if (Math.abs(v) <= half) {
+        if (hasRib && Math.abs(v) < 0.5 && un > 0.12 && un < 0.88) MASK[row + gi] = 3;
+        else MASK[row + gi] = v < 0 ? 1 : 2;
+      } else {
+        MASK[row + gi] = 0;
+      }
     }
+  }
+
+  for (let gj = -1; gj <= gh; gj++) {
+    const py = Y + gj - ey;
+    const jIn = gj >= 0 && gj < gh;
+    const row = gj * 64;
+    for (let gi = -1; gi <= gw; gi++) {
+      const m = jIn && gi >= 0 && gi < gw ? MASK[row + gi] : 0;
+      const px = X + gi - ex;
+      if (m === 0) {
+        const adj =
+          (jIn && gi > 0 && gi - 1 < gw && MASK[row + gi - 1] !== 0) ||
+          (jIn && gi + 1 >= 0 && gi + 1 < gw && MASK[row + gi + 1] !== 0) ||
+          (gi >= 0 && gi < gw && gj > 0 && gj - 1 < gh && MASK[row - 64 + gi] !== 0) ||
+          (gi >= 0 && gi < gw && gj + 1 >= 0 && gj + 1 < gh && MASK[row + 64 + gi] !== 0);
+        if (adj) p.dot(px, py, pal[0], alpha);
+        continue;
+      }
+      p.dot(px, py, m === 3 ? pal[1] : (m === 1) !== under ? pal[3] : pal[2], alpha);
+    }
+  }
   // the stem trails off the base
-  p.dot(X - ca * (len / 2 + 1), Y - sa * (len / 2 + 1), pal[1], alpha);
+  p.dot(X - ca * (hl + 1), Y - sa * (hl + 1), pal[1], alpha);
 }
 
 /**
@@ -274,7 +389,7 @@ export class Drops {
     const n = C.length;
     for (const d of this.list) {
       if (d.delay > 0) continue;
-      const sp = Math.hypot(d.vx, d.vy) || 1, ux = d.vx / sp, uy = d.vy / sp, len = Math.min(5, 0.5 + sp * 0.012);
+      const sp = Math.sqrt(d.vx * d.vx + d.vy * d.vy) || 1, ux = d.vx / sp, uy = d.vy / sp, len = Math.min(5, 0.5 + sp * 0.012);
       p.line(d.x - ux * len, d.y - uy * len, d.x - ux, d.y - uy, C[n - 4]);
       p.px(d.x, d.y, C[n - 1]);
       if (d.s > 1) p.px(d.x - ux, d.y - uy, C[n - 2]), p.px(d.x + 1, d.y, C[n - 3]);
@@ -301,7 +416,7 @@ export function bubble(p, x, y, r, c1, c2, fill, a = 1, dome = false) {
   const R = Math.ceil(r) + 1, X = Math.round(x), Y = Math.round(y);
   for (let j = -R; j <= (dome ? 0 : R); j++)
     for (let i = -R; i <= R; i++) {
-      const d = Math.hypot(i, j);
+      const d = Math.sqrt(i * i + j * j);
       if (d > r + 0.45) continue;
       if (d > r - 0.6) p.dot(X + i, Y + j, i < 0 && j < -r * 0.2 ? c1 : c2, a);
       else p.blend(X + i, Y + j, fill, 0.3 * a);

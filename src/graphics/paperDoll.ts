@@ -4,6 +4,7 @@ import type {
   EquipSlot,
   ItemInstance,
 } from "../data/types";
+import { clampFinite } from "../vfx/graphicsSafety";
 import { drawPixelfxHero, type HeroAttackKind } from "./pixelfxHeroModels";
 
 export type { HeroAttackKind };
@@ -91,11 +92,12 @@ export function getWeaponAnchorOffset(
 
 /**
  * Unified 3D-Rigged pixelfx Paper-Doll Character Renderer:
- * Renders all 4 Classes (both bare-handed novice & 5-slot equipped gear)
+ * Renders all 5 Classes (both bare-handed novice & equipped gear)
  * via `pixelfx/core/rig.js` + two-buffer additive light shading.
  */
 export function drawPaperDollHero(ctx: CanvasRenderingContext2D, opts: PaperDollOptions) {
-  const scale = opts.scale ?? 1;
+  if (!ctx || !Number.isFinite(opts.x) || !Number.isFinite(opts.y)) return;
+  const scale = clampFinite(opts.scale ?? 1, 0.25, 6, 1);
   drawPixelfxHero(ctx, {
     ...opts,
     rigScale: scale >= 2 ? 0.68 : 0.62,
