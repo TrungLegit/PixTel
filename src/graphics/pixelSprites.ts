@@ -1,6 +1,6 @@
 import { hex } from "../vfx/pixelfx/core/color.js";
 import type { PixelfxActor } from "../vfx/pixelfxTypes";
-import { createSafeCanvas, releaseCanvas } from "../vfx/graphicsSafety";
+import { createSafeCanvas, isPreGameIntroActive, releaseCanvas } from "../vfx/graphicsSafety";
 import { BIOME_CONFIGS } from "../data/worldConfig";
 import { EXPANSION_MAPS, getExpansionMapPalette } from "../data/maps";
 import type { BiomeId, ClassId, ExpansionMapId, HeroVisualLoadout } from "../data/types";
@@ -606,68 +606,177 @@ class PixelSpriteAtlas {
   buildings!: ReturnType<typeof buildRichBuildings>;
   interactables!: ReturnType<typeof buildRichInteractables> & ReturnType<typeof buildLoreAndTotemSprites>;
 
+  private prewarmScheduled = false;
+
+  private defineLazyProp<K extends keyof PixelSpriteAtlas>(key: K, builder: () => PixelSpriteAtlas[K]) {
+    Object.defineProperty(this, key, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const built = builder();
+        Object.defineProperty(this, key, {
+          value: built,
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+        return built;
+      },
+    });
+  }
+
+  private createLazyRecord<K extends string, V>(entries: ReadonlyArray<[K, () => V]>): Record<K, V> {
+    const map = {} as Record<K, V>;
+    for (const [key, builder] of entries) {
+      Object.defineProperty(map, key, {
+        enumerable: true,
+        configurable: true,
+        get() {
+          const built = builder();
+          Object.defineProperty(map, key, {
+            value: built,
+            enumerable: true,
+            configurable: true,
+            writable: true,
+          });
+          return built;
+        },
+      });
+    }
+    return map;
+  }
+
+  /** Politely trickle-bakes lazy world sprite groups during browser idle frames once the intro ends. */
+  private scheduleIdlePrewarm(): void {
+    if (this.prewarmScheduled) return;
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    this.prewarmScheduled = true;
+
+    const tasks: Array<() => void> = [
+      () => { void this.tilesBleached.meadow; },
+      () => { void this.tilesRestored.meadow; },
+      () => { void this.buildings; },
+      () => { void this.interactables; },
+      () => { void this.npcs; },
+      () => { void this.summons; },
+    ];
+    for (const biome of Object.values(BIOME_CONFIGS)) {
+      if (biome.id === "meadow") continue;
+      tasks.push(() => { void this.tilesBleached[biome.id]; });
+      tasks.push(() => { void this.tilesRestored[biome.id]; });
+    }
+
+    let cursor = 0;
+    const win = window as unknown as Record<string, unknown>;
+    const ric = typeof win.requestIdleCallback === "function"
+      ? (win.requestIdleCallback as (cb: (d: { timeRemaining: () => number }) => void, opts?: { timeout: number }) => number)
+      : null;
+
+    const step = (deadline?: { timeRemaining: () => number }) => {
+      if (cursor >= tasks.length) return;
+      if (isPreGameIntroActive()) {
+        setTimeout(() => scheduleNext(450), 450);
+        return;
+      }
+      if (deadline && deadline.timeRemaining() < 8) {
+        scheduleNext(120);
+        return;
+      }
+      try {
+        tasks[cursor++]();
+      } catch {
+        // Ignore non-fatal background bake errors
+      }
+      if (cursor < tasks.length) {
+        scheduleNext(90);
+      }
+    };
+
+    const scheduleNext = (delayMs: number) => {
+      if (isPreGameIntroActive()) {
+        setTimeout(() => scheduleNext(450), 450);
+        return;
+      }
+      if (ric) {
+        setTimeout(() => ric(step, { timeout: 1000 }), delayMs);
+      } else {
+        setTimeout(() => step(), delayMs);
+      }
+    };
+
+    setTimeout(() => scheduleNext(250), 350);
+  }
+
   init() {
     if (this.ready) return;
     this.ready = true;
 
-    this.heroes = {
+    this.defineLazyProp("heroes", () => ({
       prism_knight: HERO_DEFS.prism_knight.frames.map((f) => compileMatrix(f, HERO_DEFS.prism_knight.pal)),
       chroma_mage: HERO_DEFS.chroma_mage.frames.map((f) => compileMatrix(f, HERO_DEFS.chroma_mage.pal)),
       bit_rogue: HERO_DEFS.bit_rogue.frames.map((f) => compileMatrix(f, HERO_DEFS.bit_rogue.pal)),
       pixel_tinker: HERO_DEFS.pixel_tinker.frames.map((f) => compileMatrix(f, HERO_DEFS.pixel_tinker.pal)),
       chroma_ranger: HERO_DEFS.chroma_ranger.frames.map((f) => compileMatrix(f, HERO_DEFS.chroma_ranger.pal)),
-    };
+    }));
 
-    this.npcs = buildAllNpcSprites();
+    this.defineLazyProp("npcs", () => buildAllNpcSprites());
 
-    this.enemies = {};
-    for (const [id, def] of Object.entries(ENEMY_MATRICES)) {
-      this.enemies[id] = def.frames.map((f) => compileMatrix(f, def.pal));
-    }
+    this.defineLazyProp("enemies", () => {
+      const map: Record<string, CompiledSprite[]> = {};
+      for (const [id, def] of Object.entries(ENEMY_MATRICES)) {
+        map[id] = def.frames.map((f) => compileMatrix(f, def.pal));
+      }
+      return map;
+    });
 
-    const wardenSprite = buildBossSprite("warden");
-    const rootSprite = buildBossSprite("root");
-    const amberSprite = buildBossSprite("amber");
-    const eraserSprite = buildBossSprite("eraser");
-    this.bosses = {
-      boss_xing_warden: wardenSprite,
-      boss_beach_warden: wardenSprite,
-      boss_blight_root: rootSprite,
-      boss_marsh_blight: rootSprite,
-      boss_gilded_null: amberSprite,
-      boss_ice_cave_null: amberSprite,
-      boss_volcano_null: amberSprite,
-      boss_the_eraser: eraserSprite,
-    };
+    this.defineLazyProp("bosses", () => {
+      const wardenSprite = buildBossSprite("warden");
+      const rootSprite = buildBossSprite("root");
+      const amberSprite = buildBossSprite("amber");
+      const eraserSprite = buildBossSprite("eraser");
+      return {
+        boss_xing_warden: wardenSprite,
+        boss_beach_warden: wardenSprite,
+        boss_blight_root: rootSprite,
+        boss_marsh_blight: rootSprite,
+        boss_gilded_null: amberSprite,
+        boss_ice_cave_null: amberSprite,
+        boss_volcano_null: amberSprite,
+        boss_the_eraser: eraserSprite,
+      };
+    });
 
-    this.summons = buildPa1SummonCompiledMap();
+    this.defineLazyProp("summons", () => buildPa1SummonCompiledMap());
 
-    this.tilesBleached = {} as Record<BiomeId, TileSet>;
-    this.tilesRestored = {} as Record<BiomeId, TileSet>;
-    for (const biome of Object.values(BIOME_CONFIGS)) {
-      this.tilesBleached[biome.id] = buildRichTileSet(biome.id, biome.bleached, false);
-      this.tilesRestored[biome.id] = buildRichTileSet(biome.id, biome.restored, true);
-    }
-    this.expansionTilesBleached = {} as Record<ExpansionMapId, TileSet>;
-    this.expansionTilesRestored = {} as Record<ExpansionMapId, TileSet>;
-    for (const map of Object.values(EXPANSION_MAPS)) {
-      this.expansionTilesBleached[map.id] = buildRichTileSet(
-        map.biome,
-        getExpansionMapPalette(map.id, false),
-        false
-      );
-      this.expansionTilesRestored[map.id] = buildRichTileSet(
-        map.biome,
-        getExpansionMapPalette(map.id, true),
-        true
-      );
-    }
+    const biomeList = Object.values(BIOME_CONFIGS);
+    this.tilesBleached = this.createLazyRecord(
+      biomeList.map((biome) => [biome.id, () => buildRichTileSet(biome.id, biome.bleached, false)])
+    );
+    this.tilesRestored = this.createLazyRecord(
+      biomeList.map((biome) => [biome.id, () => buildRichTileSet(biome.id, biome.restored, true)])
+    );
 
-    this.buildings = buildRichBuildings();
-    this.interactables = {
+    const expList = Object.values(EXPANSION_MAPS);
+    this.expansionTilesBleached = this.createLazyRecord(
+      expList.map((map) => [
+        map.id,
+        () => buildRichTileSet(map.biome, getExpansionMapPalette(map.id, false), false),
+      ])
+    );
+    this.expansionTilesRestored = this.createLazyRecord(
+      expList.map((map) => [
+        map.id,
+        () => buildRichTileSet(map.biome, getExpansionMapPalette(map.id, true), true),
+      ])
+    );
+
+    this.defineLazyProp("buildings", () => buildRichBuildings());
+    this.defineLazyProp("interactables", () => ({
       ...buildLoreAndTotemSprites(),
       ...buildRichInteractables(),
-    };
+    }));
+
+    this.scheduleIdlePrewarm();
   }
 
   getHero(id: ClassId, frame = 0): CompiledSprite {

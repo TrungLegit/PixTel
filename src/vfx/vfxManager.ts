@@ -7,6 +7,7 @@ import {
   detectInitialQualityTier,
   getQualityBudgets,
   isCanvasDrawable,
+  isPreGameIntroActive,
   releaseCanvas,
   type GraphicsQualityTier,
 } from "./graphicsSafety";
@@ -210,7 +211,7 @@ export const ATLAS_PRESETS: Record<string, { mod: PixelfxModule; opts: BakeOptio
   "ice-nova": { mod: frostNovaMod, opts: { options: { palette: PAL.ice, reach: 50 }, fps: 16, maxDuration: 1.4, downscale: 0.5 } },
   "ice-shatter": { mod: iceShatterMod, opts: { options: { palette: PAL.ice }, fps: 18, maxDuration: 1.1, downscale: 0.5 } },
   "acid-splash": { mod: acidSplashMod, opts: { options: { palette: PAL.poison }, fps: 18, maxDuration: 1.1, downscale: 0.52 } },
-  "poison-cloud": { mod: poisonCloudMod, opts: { options: { palette: PAL.poison, spread: 36 }, fps: 14, maxDuration: 1.4, downscale: 0.5 } },
+  "poison-cloud": { mod: poisonCloudMod, opts: { options: { palette: PAL.poison, spread: 0.48 }, fps: 14, maxDuration: 1.4, downscale: 0.5 } },
   "portal-void": { mod: spawnPortalMod, opts: { options: { palette: PAL.arcane, width: 15 }, fps: 16, maxDuration: 1.5, downscale: 0.6 } },
   "death-poof": { mod: poofMod, opts: { options: { palette: PAL.smoke, stars: PAL.cyber }, fps: 18, maxDuration: 0.85, downscale: 0.44 } },
   "collect-burst": { mod: collectBurstMod, opts: { options: { palette: PAL.cyber }, fps: 20, maxDuration: 0.65, downscale: 0.46 } },
@@ -890,28 +891,32 @@ export class VfxManager {
   }
 
   warmup() {
-    const eager = [
-      "hit-cyan",
-      "hit-gold",
-      "crit-gold",
-      "death-poof",
-      "collect-burst",
-      "waypoint-pad",
-      "coin-spin",
-      "crystal-shard",
-    ];
+    const isNode = Boolean(
+      (globalThis as { process?: { versions?: { node?: string } } }).process?.versions?.node
+    );
+    const eager = isNode
+      ? [
+          "hit-cyan",
+          "hit-gold",
+          "crit-gold",
+          "death-poof",
+          "collect-burst",
+          "waypoint-pad",
+          "coin-spin",
+          "crystal-shard",
+        ]
+      : ["hit-cyan", "hit-gold", "crit-gold"];
     for (const k of eager) {
       const p = ATLAS_PRESETS[k];
       if (p) this.atlas.get(k, p.mod, p.opts);
     }
 
-    // Trickle-bake priority [E] & combat presets 1-by-1 during browser idle slices, bounded by atlas LRU budget
-    const isNode = Boolean(
-      (globalThis as { process?: { versions?: { node?: string } } }).process?.versions?.node
-    );
+    // Trickle-bake priority [E] & combat presets 1-by-1 during browser idle slices,
+    // strictly paused while the pre-game cinematic intro is playing so intro runs at 60 FPS with 0 stalls.
     if (!isNode && !VfxManager.idleWarmupScheduled && typeof window !== "undefined") {
       VfxManager.idleWarmupScheduled = true;
       const prioritySkillPresets = [
+        "death-poof", "collect-burst", "coin-spin", "crystal-shard", "waypoint-pad",
         "hit-fire", "hit-ice", "hit-poison", "mine-hit",
         "collect-burst-rare", "collect-burst-epic", "collect-burst-legendary",
         "proj-fireball", "proj-icelance", "proj-poison", "proj-laser", "proj-shuriken", "proj-emerald",
@@ -934,20 +939,43 @@ export class VfxManager {
         ...Object.keys(ATLAS_PRESETS).filter((k) => !eagerSet.has(k) && !prioritySet.has(k)),
       ].slice(0, budgetCap);
       let cursor = 0;
-      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-      const step = () => {
+      const ric = (
+        window as Window & {
+          requestIdleCallback?: (
+            cb: (deadline?: { timeRemaining?: () => number; didTimeout?: boolean }) => void,
+            opts?: { timeout: number }
+          ) => number;
+        }
+      ).requestIdleCallback;
+      const scheduleNext = (delayMs: number) => {
         if (cursor >= remaining.length) return;
+        if (typeof ric === "function" && delayMs <= 40) {
+          ric(step, { timeout: 600 });
+        } else {
+          window.setTimeout(() => {
+            if (typeof ric === "function") ric(step, { timeout: 600 });
+            else step();
+          }, delayMs);
+        }
+      };
+      const step = (deadline?: { timeRemaining?: () => number; didTimeout?: boolean }) => {
+        if (cursor >= remaining.length) return;
+        if (isPreGameIntroActive()) {
+          scheduleNext(220);
+          return;
+        }
+        if (deadline && !deadline.didTimeout && typeof deadline.timeRemaining === "function" && deadline.timeRemaining() < 6) {
+          scheduleNext(30);
+          return;
+        }
         const key = remaining[cursor++];
         const preset = ATLAS_PRESETS[key];
         if (preset) this.atlas.get(key, preset.mod, preset.opts);
-        if (cursor < remaining.length) {
-          if (typeof ric === "function") ric(step, { timeout: 250 });
-          else window.setTimeout(step, 20);
-        }
+        scheduleNext(cursor < remaining.length ? 35 : 0);
       };
       if (remaining.length > 0) {
-        if (typeof ric === "function") ric(step, { timeout: 250 });
-        else window.setTimeout(step, 40);
+        // Delay first trickle slice slightly so LoginScreenUI.show() can flag preGameIntroActive before baking begins
+        scheduleNext(180);
       }
     }
   }

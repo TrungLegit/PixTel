@@ -23,6 +23,7 @@ import {
   getPa1TrialFrame,
 } from "../src/graphics/envInteractableModels";
 import {
+  INTRO_TOTAL_DURATION,
   LoginSceneRenderer,
   releaseLoginSceneOffscreenCaches,
 } from "../src/graphics/loginScene";
@@ -64,9 +65,11 @@ import {
   detectInitialQualityTier,
   getQualityBudgets,
   isCanvasDrawable,
+  isPreGameIntroActive,
   releaseCanvas,
   safeDrawImage,
   safeDrawSubImage,
+  setPreGameIntroActive,
   type GraphicsQualityTier,
 } from "../src/vfx/graphicsSafety";
 import { READY, posedStyled } from "../src/vfx/pixelfx/core/index.js";
@@ -1572,7 +1575,123 @@ export async function runUltraHdGraphicsAndStabilityTests(
     } finally {
       (globalThis as Record<string, unknown>).document = origInvDoc;
     }
+
+    // 4g. Zero-Stall Cinematic Intro & 4-Beat Smoothness Regression Guards (v4.7.1)
+    {
+      // Guard 1: poison-cloud spread multiplier must stay <= 2 (prevents 5.6s/7.2s single-frame freeze!)
+      const vfxMgrSrc = fs.readFileSync(path.resolve("src/vfx/vfxManager.ts"), "utf8");
+      const poisonMatch = vfxMgrSrc.match(/"poison-cloud"\s*:\s*\{[^}]*spread\s*:\s*([0-9.]+)/);
+      assert.ok(poisonMatch, 'ATLAS_PRESETS["poison-cloud"] defines explicit spread multiplier');
+      const poisonSpread = Number(poisonMatch![1]);
+      assert.ok(
+        Number.isFinite(poisonSpread) && poisonSpread > 0 && poisonSpread <= 2,
+        `poison-cloud spread multiplier must be <= 2 (got ${poisonSpread}; >2 causes multi-second bake freeze)`
+      );
+      // Runtime bake timing sanity check for poison-cloud
+      const poisonAtlas = new FxAtlas(4);
+      const bakeStart = Date.now();
+      const poisonEntry = poisonAtlas.get("poison-cloud-guard", PIXELFX_MODS["nature/poison-cloud"]!, {
+        fps: 10,
+        options: { spread: poisonSpread, scale: 1.0, seed: 42 },
+      });
+      const bakeMs = Date.now() - bakeStart;
+      assert.ok(
+        poisonEntry && poisonEntry.count > 0 && poisonEntry.fw <= 256,
+        `poison-cloud bakes compact valid frames (count=${poisonEntry?.count}, fw=${poisonEntry?.fw})`
+      );
+      assert.ok(bakeMs < 1500, `poison-cloud bake stays fast (<1500ms, got ${bakeMs}ms)`);
+      poisonAtlas.clear();
+
+      // Guard 2: LoginSceneRenderer 4-beat step-through, isPreGameIntroActive lifecycle, external HD backdrop & cache release
+      const introCanvas = makeMockCanvas() as HTMLCanvasElement;
+      const introCtx = introCanvas.getContext("2d") as unknown as Record<string, unknown>;
+      introCtx.setTransform ??= () => {};
+      introCtx.beginPath ??= () => {};
+      introCtx.moveTo ??= () => {};
+      introCtx.lineTo ??= () => {};
+      introCtx.closePath ??= () => {};
+      introCtx.fill ??= () => {};
+      introCtx.createPattern ??= () => null;
+      (introCanvas as unknown as { getContext: () => unknown }).getContext = () => introCtx;
+      const introScene = new LoginSceneRenderer(introCanvas);
+      const seenBeats: number[] = [];
+      introScene.onIntroBeatChange = (b) => seenBeats.push(b);
+      introScene.hasExternalHdBackdrop = () => true;
+
+      setPreGameIntroActive(false);
+      assert.equal(isPreGameIntroActive(), false, "Pre-game intro flag starts inactive");
+      introScene.playIntro();
+      assert.equal(isPreGameIntroActive(), true, "playIntro() activates pre-game intro guard");
+      assert.equal(introScene.getIntroBeat(), 1, "playIntro() starts in Beat 1");
+
+      // Step smoothly through Beat 1 -> Beat 2 -> Beat 3 -> Beat 4 -> Beat 0
+      const stepDt = 0.25;
+      const totalSteps = Math.ceil((INTRO_TOTAL_DURATION + 0.5) / stepDt);
+      for (let i = 0; i < totalSteps; i++) {
+        introScene.render(stepDt);
+      }
+      assert.deepEqual(seenBeats, [1, 2, 3, 4, 0], "Intro traverses exact beat sequence [1, 2, 3, 4, 0]");
+      assert.equal(isPreGameIntroActive(), false, "Completing Beat 4 -> Beat 0 clears pre-game intro guard");
+
+      // Verify Beat 4 fallback path (hasExternalHdBackdrop = false) + skipIntro() + dispose() guard cleanup
+      introScene.hasExternalHdBackdrop = () => false;
+      introScene.playIntro();
+      assert.equal(isPreGameIntroActive(), true);
+      introScene.render(6.8); // Jump into Beat 4 fallback panorama
+      assert.equal(introScene.getIntroBeat(), 4);
+      introScene.skipIntro(true);
+      assert.equal(isPreGameIntroActive(), false, "skipIntro() clears pre-game intro guard immediately");
+      introScene.render(0.016);
+
+      introScene.playIntro();
+      assert.equal(isPreGameIntroActive(), true);
+      releaseLoginSceneOffscreenCaches();
+      introScene.render(0.016); // Lazily rebuilds offscreen bakes including Beat 2 strips & Bayer cache
+      assert.equal(introCanvas.width, 960);
+      assert.equal(introCanvas.height, 540);
+      introScene.dispose();
+      assert.equal(isPreGameIntroActive(), false, "dispose() always clears pre-game intro guard");
+
+      // Guard 3: Static source invariants for zero-stall boot & smooth intro
+      const loginSceneSrc = fs.readFileSync(path.resolve("src/graphics/loginScene.ts"), "utf8");
+      assert.equal(
+        (loginSceneSrc.match(/\bMath\.hypot\(/g) ?? []).length,
+        0,
+        "src/graphics/loginScene.ts must have 0 Math.hypot( calls"
+      );
+      assert.ok(
+        loginSceneSrc.includes("drawCodixelAtlasFrame"),
+        "Beat 3 uses canonical Ultra-HD boss_the_eraser atlas frame"
+      );
+      assert.ok(
+        loginSceneSrc.includes("bayerEllipseCache"),
+        "LoginSceneRenderer caches 1px Bayer ellipse sprites for 60 FPS blitting"
+      );
+
+      const enemyAtlasSrc = fs.readFileSync(path.resolve("src/graphics/enemyAtlas.ts"), "utf8");
+      assert.ok(
+        enemyAtlasSrc.includes('"source-in"') && enemyAtlasSrc.includes("isPreGameIntroActive"),
+        "enemyAtlas.ts uses source-in white silhouette and defers offscreen bake while intro plays"
+      );
+      assert.ok(
+        !enemyAtlasSrc.includes("ctx.getImageData"),
+        "enemyAtlas.ts avoids slow full-atlas getImageData pixel loops"
+      );
+
+      for (const guardedPath of [
+        "src/vfx/vfxManager.ts",
+        "src/graphics/codixelAtlas.ts",
+        "src/graphics/ropeFrame.ts",
+        "src/graphics/pixelSprites.ts",
+      ]) {
+        const src = fs.readFileSync(path.resolve(guardedPath), "utf8");
+        assert.ok(
+          src.includes("isPreGameIntroActive"),
+          `${guardedPath} defers background baking while pre-game intro is active`
+        );
+      }
+    }
   }
 
-  return "PASS · Suite 64: Ultra-HD Graphics Overhaul, 13-NPC PA1, 7 Armor/8 Ranger/Cursed Weapons, 600-Frame Soak, Quality Governor, VRAM Eviction & Code Invariants";
+  return "PASS · Suite 64: Ultra-HD Graphics Overhaul, 13-NPC PA1, 7 Armor/8 Ranger/Cursed Weapons, 600-Frame Soak, Quality Governor, VRAM Eviction & Smooth Zero-Stall Intro Invariants";
 }

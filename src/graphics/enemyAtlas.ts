@@ -1,7 +1,7 @@
 import enemiesUrl from "../assets/codixel-enemies.png";
 import enemiesMeta from "../assets/codixel-enemies.json";
 import type { EnemyAnimKind, EnemyFacingDir } from "../world/entities";
-import { clampFinite, isCanvasDrawable } from "../vfx/graphicsSafety";
+import { clampFinite, isCanvasDrawable, isPreGameIntroActive } from "../vfx/graphicsSafety";
 
 interface AtlasFrame {
   x: number;
@@ -34,6 +34,7 @@ const WALK_CYCLE = [0, 1, 0, 2] as const;
 let atlasImg: HTMLImageElement | null = null;
 let whiteCanvas: HTMLCanvasElement | null = null;
 let atlasReady = false;
+let whiteBuildScheduled = false;
 
 function buildWhiteOffscreen(img: HTMLImageElement): HTMLCanvasElement | null {
   try {
@@ -52,18 +53,52 @@ function buildWhiteOffscreen(img: HTMLImageElement): HTMLCanvasElement | null {
     if (!ctx) return null;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, 0, 0);
-    const id = ctx.getImageData(0, 0, w, h);
-    const d = id.data;
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] === 0) continue;
-      d[i] = 255;
-      d[i + 1] = 255;
-      d[i + 2] = 255;
-    }
-    ctx.putImageData(id, 0, 0);
+    // Hardware-accelerated white hit-flash silhouette (100x+ faster than getImageData pixel loops, zero intro stall)
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = "source-over";
     return c;
   } catch {
     return null;
+  }
+}
+
+function ensureWhiteCanvasNow(): HTMLCanvasElement | null {
+  if (whiteCanvas && isCanvasDrawable(whiteCanvas)) return whiteCanvas;
+  if (!atlasReady || !atlasImg || !isCanvasDrawable(atlasImg)) return null;
+  try {
+    whiteCanvas = buildWhiteOffscreen(atlasImg);
+  } catch {
+    whiteCanvas = null;
+  }
+  return whiteCanvas;
+}
+
+function scheduleWhiteCanvasBuild(): void {
+  if (whiteBuildScheduled || whiteCanvas || !atlasReady || !atlasImg) return;
+  whiteBuildScheduled = true;
+  const run = () => {
+    whiteBuildScheduled = false;
+    if (whiteCanvas || !atlasReady || !atlasImg) return;
+    if (isPreGameIntroActive()) {
+      scheduleWhiteCanvasBuild();
+      return;
+    }
+    ensureWhiteCanvasNow();
+  };
+  if (isPreGameIntroActive()) {
+    setTimeout(run, 350);
+    return;
+  }
+  const win = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : null;
+  const ric = win && typeof win.requestIdleCallback === "function"
+    ? (win.requestIdleCallback as (cb: () => void, opts?: { timeout: number }) => number)
+    : null;
+  if (ric) {
+    ric(run, { timeout: 600 });
+  } else {
+    setTimeout(run, 16);
   }
 }
 
@@ -72,16 +107,15 @@ function ensureInit() {
   const img = new Image();
   atlasImg = img;
   img.onload = () => {
-    try {
-      whiteCanvas = buildWhiteOffscreen(img);
-    } catch {
-      whiteCanvas = null;
-    }
     atlasReady = isCanvasDrawable(img);
+    if (atlasReady) {
+      scheduleWhiteCanvasBuild();
+    }
   };
   img.onerror = () => {
     atlasReady = false;
     whiteCanvas = null;
+    whiteBuildScheduled = false;
     if (atlasImg === img) {
       atlasImg = null;
     }
@@ -90,6 +124,35 @@ function ensureInit() {
 }
 
 ensureInit();
+
+/**
+ * Draws a crisp nearest-neighbor frame of a Codixel boss/enemy sprite directly from the shared atlas
+ * (used by the Login cinematic intro Beat 3 for the real THE ERASER boss sprite).
+ */
+export function drawCodixelAtlasFrame(
+  ctx: CanvasRenderingContext2D,
+  defId: string,
+  frameSuffix: string,
+  cx: number,
+  bottomY: number,
+  scale = 2
+): boolean {
+  ensureInit();
+  if (!atlasReady || !atlasImg || !isCanvasDrawable(atlasImg)) return false;
+  const resolvedId = resolveCodixelEnemyId(defId);
+  const f =
+    getAtlasFrame(`${resolvedId}:${frameSuffix}`) ??
+    getAtlasFrame(`${resolvedId}:left`) ??
+    getAtlasFrame(`${resolvedId}:front`);
+  if (!f || f.w <= 0 || f.h <= 0) return false;
+  const dw = Math.round(f.w * scale);
+  const dh = Math.round(f.h * scale);
+  const dx = Math.round(cx - dw / 2);
+  const dy = Math.round(bottomY - dh);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(atlasImg, f.x, f.y, f.w, f.h, dx, dy, dw, dh);
+  return true;
+}
 
 const ATLAS_ID_ALIASES: Record<string, string> = {
   boss_marsh_blight: "boss_blight_root",
@@ -353,8 +416,9 @@ export function drawCodixelEnemy(
   if (!f || f.w <= 0 || f.h <= 0) return false;
 
   const { animKind } = opts;
+  const whiteSrc = opts.hitFlash ? ensureWhiteCanvasNow() : null;
   const src: HTMLCanvasElement | HTMLImageElement =
-    opts.hitFlash && whiteCanvas && isCanvasDrawable(whiteCanvas) ? whiteCanvas : atlasImg;
+    whiteSrc && isCanvasDrawable(whiteSrc) ? whiteSrc : atlasImg;
 
   let ox = 0;
   let oy = 0;

@@ -327,3 +327,13 @@ export function createQualityGovernor(initialTier?: GraphicsQualityTier): Qualit
     },
   };
 }
+
+let preGameIntroActive = false;
+
+export function setPreGameIntroActive(active: boolean): void {
+  preGameIntroActive = Boolean(active);
+}
+
+export function isPreGameIntroActive(): boolean {
+  return preGameIntroActive;
+}

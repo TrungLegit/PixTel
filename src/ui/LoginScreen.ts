@@ -617,6 +617,7 @@ export class LoginScreenUI {
 
     this.sceneRenderer = new LoginSceneRenderer(this.sceneCanvas);
     this.sceneRenderer.onIntroBeatChange = (beat) => this.handleIntroBeatChange(beat);
+    this.sceneRenderer.hasExternalHdBackdrop = () => !isMobileLoginViewport() && this.loginBgReady;
 
     this.subtitleEl.textContent = VI.login.subtitle;
     this.versionEl.textContent = `${VI.login.versionPrefix} v${APP_VERSION}`;
@@ -647,24 +648,37 @@ export class LoginScreenUI {
         const img = this.loginLogoProbe;
         if (!img || img.naturalWidth <= 0) return;
         this.loginLogoReady = true;
-        try {
-          const probe = document.createElement("canvas");
-          probe.width = 16;
-          probe.height = 16;
-          const pctx = probe.getContext("2d");
-          if (pctx) {
-            pctx.drawImage(img, 0, 0, 16, 16);
-            const data = pctx.getImageData(0, 0, 16, 16).data;
-            // Corner pixel transparency indicates cleanly cutout floating logo
-            this.loginLogoHasAlpha = data[3] < 40 || data[(15 * 16 + 15) * 4 + 3] < 40;
-          }
-        } catch {
-          this.loginLogoHasAlpha = false;
+        const beat = this.sceneRenderer.getIntroBeat();
+        if (beat === 0 || beat === 4) {
+          this.probeLoginLogoAlpha();
         }
-        this.root.classList.toggle("has-cutout-logo", this.loginLogoHasAlpha);
       };
       this.loginLogoProbe.src = "./ui/login_logo.png";
     }
+  }
+
+  private loginLogoAlphaProbed = false;
+
+  private probeLoginLogoAlpha(): void {
+    if (this.loginLogoAlphaProbed) return;
+    const img = this.loginLogoProbe;
+    if (!img || !this.loginLogoReady || img.naturalWidth <= 0) return;
+    this.loginLogoAlphaProbed = true;
+    try {
+      const probe = document.createElement("canvas");
+      probe.width = 16;
+      probe.height = 16;
+      const pctx = probe.getContext("2d");
+      if (pctx) {
+        pctx.drawImage(img, 0, 0, 16, 16);
+        const data = pctx.getImageData(0, 0, 16, 16).data;
+        // Corner pixel transparency indicates cleanly cutout floating logo
+        this.loginLogoHasAlpha = data[3] < 40 || data[(15 * 16 + 15) * 4 + 3] < 40;
+      }
+    } catch {
+      this.loginLogoHasAlpha = false;
+    }
+    this.root.classList.toggle("has-cutout-logo", this.loginLogoHasAlpha);
   }
 
   private handleIntroBeatChange(beat: LoginIntroBeat): void {
@@ -673,6 +687,9 @@ export class LoginScreenUI {
     this.introBarEl?.classList.toggle("hidden", !hideMainUi);
     if (hideMainUi && this.introCaptionEl) {
       this.introCaptionEl.textContent = INTRO_CAPTIONS[beat];
+    }
+    if (!hideMainUi) {
+      this.probeLoginLogoAlpha();
     }
     if (beat === 0) {
       this.sceneRenderer.stop();
@@ -1078,8 +1095,11 @@ export class LoginScreenUI {
     if (this.logoAnimRaf) return;
     this.logoLastNow = performance.now();
     const reduced = prefersReducedMotion();
-    this.renderLoginOverlayVfx(0.016, reduced);
-    this.renderLoginLogo(reduced);
+    const initBeat = this.sceneRenderer.getIntroBeat();
+    if (initBeat === 0 || initBeat === 4) {
+      this.renderLoginOverlayVfx(0.016, reduced);
+      this.renderLoginLogo(reduced);
+    }
     const tick = (now: number) => {
       if (!this.visible) {
         this.logoAnimRaf = 0;
@@ -1089,9 +1109,12 @@ export class LoginScreenUI {
       this.logoLastNow = now;
       if (typeof document === "undefined" || !document.hidden) {
         this.logoAnimT += dt;
-        const rm = prefersReducedMotion();
-        this.renderLoginOverlayVfx(dt, rm);
-        this.renderLoginLogo(rm);
+        const beat = this.sceneRenderer.getIntroBeat();
+        if (beat === 0 || beat === 4) {
+          const rm = prefersReducedMotion();
+          this.renderLoginOverlayVfx(dt, rm);
+          this.renderLoginLogo(rm);
+        }
       }
       this.logoAnimRaf = requestAnimationFrame(tick);
     };

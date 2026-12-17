@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
   "latestDate": "2026-12-17",
-  "latestVersion": "PIXTEL v4.7.0",
-  "totalEntries": 145,
+  "latestVersion": "PIXTEL v4.7.1",
+  "totalEntries": 146,
   "versions": [
     {
       "versionGroup": "v4.7",
-      "count": 1,
+      "count": 2,
       "latestDate": "2026-12-17"
     },
     {
@@ -132,6 +132,129 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-17-pixtel-v4-7-1-sua-triet-de-dung-hinh-intro-d",
+      "rawTimestamp": "2026-12-17 20:45",
+      "date": "2026-12-17",
+      "time": "20:45",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot / Antigravity",
+      "title": "PIXTEL v4.7.1: Sửa Triệt Để Đứng Hình Intro & Đại Tu Đoạn Intro Điện Ảnh 16-Bit 60 FPS",
+      "commitOrBranch": "`main` (xây trên nền `c4ce6a5` `PIXTEL v4.7.0`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.7.1` — Zero-Stall 60 FPS Cinematic Intro Overhaul (**Suite 64 Section 4g** · `152/152 suites PASS`, `83/83` `pixelfx` `0` warnings, Live Chromium Cold Boot `p95 = 16.8ms` / Replay `58.6 FPS, p95 = 16.7ms`, **`0` longtask suốt toàn bộ 7.4s intro**)",
+      "version": "PIXTEL v4.7.1",
+      "versionGroup": "v4.7",
+      "highlights": [
+        "**1. Chẩn Đoán & Triệt Tiêu Tận Gốc Các Điểm Treo/Khựng Intro (`src/vfx/{graphicsSafety,vfxManager}.ts`, `src/graphics/{enemyAtlas,codixelAtlas,ropeFrame,pixelSprites}.ts`, `src/ui/LoginScreen.ts`, `src/ui/theme/palette.ts`):**",
+        "**Sửa lỗi treo cứng `5.64s` Chrome / `7.23s` Node tại Beat 2 (`src/vfx/vfxManager.ts`):** `ATLAS_PRESETS[\"poison-cloud\"]` trước đây truyền `spread: 36` vào `nature/poison-cloud.js` (nơi `spread` là hệ số nhân `E = 96 * spread` → tạo khung `3,456px` đứng cứng main thread!). Đã hiệu chỉnh chuẩn về `spread: 0.48` (~400× nhanh hơn: `7.23s → ~18ms`).",
+        "**Điều phối `isPreGameIntroActive()` tạm dừng nướng nền suốt 7.4s intro (`src/vfx/graphicsSafety.ts`, `src/vfx/vfxManager.ts`):** Thêm `setPreGameIntroActive` / `isPreGameIntroActive` vào module lá `graphicsSafety.ts` (0 circular chunk); thu gọn eager warmup trên trình duyệt còn 3 hiệu ứng nhẹ (`hit-cyan`, `hit-gold`, `crit-gold`), tạm ngưng toàn bộ hàng đợi `requestIdleCallback` của `VfxManager.warmup()` khi intro đang chạy (xóa sạch 20+ khung giật `60–154ms` giữa intro) và giữ đường chạy Node test đồng bộ 100%.",
+        "**Khử toàn bộ `~3.0s` khựng đầu game & `onload` giữa Beat 1 (`enemyAtlas.ts`, `codixelAtlas.ts`, `ropeFrame.ts`, `pixelSprites.ts`, `LoginScreen.ts`):**",
+        "`enemyAtlas.ts`: Thay vòng lặp `ctx.getImageData` `1,169ms` trong `buildWhiteOffscreen()` bằng composite phần cứng `\"source-in\"` (`~4ms`, nhanh hơn >200×) + trì hoãn tạo `whiteCanvas` sau khi intro kết thúc (tạo lười tức thì nếu combat cần `hitFlash`), đồng thời xuất `drawCodixelAtlasFrame()` vẽ trực tiếp Boss Ultra-HD gốc cho Beat 3.",
+        "`codixelAtlas.ts`: Chuyển `buildBleachedOffscreen()` (`314ms` khi `codixel-paperdoll.png` tải xong giữa Beat 1) sang dựng lười theo nhu cầu / sau intro.",
+        "`ropeFrame.ts`: Chuyển ~2,500 lệnh `fillRect(1,1)` sang đệm pixel RGBA `Uint8ClampedArray` + `putImageData` 1 lần và trì hoãn `installRopeFrameAssets()` (`626ms` `toDataURL` readback) tới khi intro kết thúc.",
+        "`pixelSprites.ts`: Chuyển `PixelSpriteAtlas.init()` (`806ms` nướng đồng bộ toàn bộ 28 tileset + NPC + nhà + đạo cụ) sang getter tự ghi nhớ lười (`defineLazyProp` / `createLazyRecord`) + nướng dần lúc rảnh hậu intro (`init()` giảm xuống `< 5ms`, tương thích ngược 100% mọi API & test).",
+        "`LoginScreen.ts` & `palette.ts`: Hoãn đọc `getImageData` alpha của `login_logo.png` (`96ms`) sang Beat 4/0, bỏ qua vẽ lại logo ẩn 60Hz trong Beat 1–3, nối `hasExternalHdBackdrop`, và tối ưu `drawBayerDitherBand()` bằng dải `CanvasPattern` 16 mức cached (`<= 16` `fillRect` thay vì ~62,400).",
+        "**2. Đại Tu Nghệ Thuật Pixel 16-Bit Cả 4 Beat Intro & Mobile Portrait (`src/graphics/loginScene.ts`, `style.css`):**",
+        "**Zero-Hitch Prewarm & Bộ Đệm Elip Bayer 1px (`bayerEllipseCache`):** Nướng sẵn toàn bộ **27 tư thế trang bị showcase** cho Beat 2 & Beat 3 theo nhịp `tricklePrewarmIntroHero(1)` (1 tư thế/frame suốt Beat 1 → 100% cache hit); thay toàn bộ hào quang/tinh vân hình hộp chữ nhật bằng bộ đệm sprite elip Bayer 1px có làm mềm biên xuyên tâm (`bayerEllipseCache`, 1 `ctx.drawImage()` mỗi hào quang) và nâng `getBayerPattern` lên lưới `4×4` 1px sắc mịn.",
+        "**Beat 1 (`0.00–1.90s`):** Tinh vân Dải Ngân Hà chéo Bayer 1px nhiều tầng + sao lấp lánh chữ thập 4 cánh + sao chổi 9 nguyên tố có easing mượt + Tinh Thể Aethel 3D đa diện 34px với 9 mảnh nguyên tố xoay có chiều sâu & vòng chòm sao + tiêu đề vàng kim `PIXTEL 16-BIT` vát cạnh ánh lướt chéo.",
+        "**Beat 2 (`1.90–4.60s`):** Mặt trời tròn Bayer 1px + 4 tia nắng xiên crepuscular + mây tích 16-bit nhiều tầng viền nắng + **2 dải núi nắng phân sườn giải tích & rừng thông 512px nướng sẵn** (`introBeat2FarMountBake`, `introBeat2MidHillsBake` → 4 `drawImage`/frame, 0 nhấp nháy) + 9 Trụ Cổ khắc đá + thềm cỏ rủ & mạch tinh thể ngầm + **đủ 5 Anh Hùng trang bị Showcase** phi nước đại đội hình chữ V.",
+        "**Beat 3 (`4.60–6.55s`):** Mây giông + sét phân nhánh + mưa chéo + vách đá rêu liền khối + **Boss `THE ERASER` Ultra-HD gốc (`boss_the_eraser` `64×62 @ 2× = 128×124`, chuyển tư thế `left → windup → atk`)** giữa Xoáy Hư Không Bayer 1px & cổ tự glitch; Pháp Sư & Xạ Thủ dẫn 2 dải năng lượng uốn lượn liên tục vào lưỡi kiếm Hiệp Sĩ bùng nổ Tia Lăng Kính 9 Sắc đối chưởng Tia Tẩy Trắng, cao trào dâng thành **Cột Cầu Vồng 7 Sắc** nối thẳng sang `login_bg.png`.",
+        "**Beat 4 (`6.55–7.40s`) & Mobile Portrait (`style.css`):** Mở viền điện ảnh `easeOutCubic` + tan chớp Bayer 1px trực tiếp lên nền HD `login_bg.png` với hạt cầu vồng bốc lên đúng vị trí cột sáng; thêm `object-fit: cover; object-position: center` cho `#login-bg-canvas` khi `.is-intro-playing` để màn hình dọc Mobile (`390×844`) giữ nguyên tỷ lệ pixel vuông 100% không bị kéo dãn.",
+        "**3. Khóa Hồi Quy Trong Suite 64 Section 4g (`tests/ultraHdGraphicsAndStabilityTests.ts`):**",
+        "Thêm kiểm định tự động khóa chặt `poison-cloud` `spread <= 2` + thời gian nướng `< 1500ms`, chạy qua trọn bộ 4 Beat (`[1, 2, 3, 4, 0]`) với cả hai chế độ `hasExternalHdBackdrop`, vòng đời `isPreGameIntroActive()` khi `playIntro`/`skipIntro`/`dispose`, giải phóng & dựng lại cache offscreen, `0 Math.hypot(` trong `loginScene.ts`, `source-in` trên `enemyAtlas.ts`, và guard `isPreGameIntroActive` trên toàn bộ 4 hệ thống nền."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Chẩn Đoán & Triệt Tiêu Tận Gốc Các Điểm Treo/Khựng Intro (`src/vfx/{graphicsSafety,vfxManager}.ts`, `src/graphics/{enemyAtlas,codixelAtlas,ropeFrame,pixelSprites}.ts`, `src/ui/LoginScreen.ts`, `src/ui/theme/palette.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "**Sửa lỗi treo cứng `5.64s` Chrome / `7.23s` Node tại Beat 2 (`src/vfx/vfxManager.ts`):** `ATLAS_PRESETS[\"poison-cloud\"]` trước đây truyền `spread: 36` vào `nature/poison-cloud.js` (nơi `spread` là hệ số nhân `E = 96 * spread` → tạo khung `3,456px` đứng cứng main thread!). Đã hiệu chỉnh chuẩn về `spread: 0.48` (~400× nhanh hơn: `7.23s → ~18ms`).",
+          "depth": 1
+        },
+        {
+          "text": "**Điều phối `isPreGameIntroActive()` tạm dừng nướng nền suốt 7.4s intro (`src/vfx/graphicsSafety.ts`, `src/vfx/vfxManager.ts`):** Thêm `setPreGameIntroActive` / `isPreGameIntroActive` vào module lá `graphicsSafety.ts` (0 circular chunk); thu gọn eager warmup trên trình duyệt còn 3 hiệu ứng nhẹ (`hit-cyan`, `hit-gold`, `crit-gold`), tạm ngưng toàn bộ hàng đợi `requestIdleCallback` của `VfxManager.warmup()` khi intro đang chạy (xóa sạch 20+ khung giật `60–154ms` giữa intro) và giữ đường chạy Node test đồng bộ 100%.",
+          "depth": 1
+        },
+        {
+          "text": "**Khử toàn bộ `~3.0s` khựng đầu game & `onload` giữa Beat 1 (`enemyAtlas.ts`, `codixelAtlas.ts`, `ropeFrame.ts`, `pixelSprites.ts`, `LoginScreen.ts`):**",
+          "depth": 1
+        },
+        {
+          "text": "`enemyAtlas.ts`: Thay vòng lặp `ctx.getImageData` `1,169ms` trong `buildWhiteOffscreen()` bằng composite phần cứng `\"source-in\"` (`~4ms`, nhanh hơn >200×) + trì hoãn tạo `whiteCanvas` sau khi intro kết thúc (tạo lười tức thì nếu combat cần `hitFlash`), đồng thời xuất `drawCodixelAtlasFrame()` vẽ trực tiếp Boss Ultra-HD gốc cho Beat 3.",
+          "depth": 2
+        },
+        {
+          "text": "`codixelAtlas.ts`: Chuyển `buildBleachedOffscreen()` (`314ms` khi `codixel-paperdoll.png` tải xong giữa Beat 1) sang dựng lười theo nhu cầu / sau intro.",
+          "depth": 2
+        },
+        {
+          "text": "`ropeFrame.ts`: Chuyển ~2,500 lệnh `fillRect(1,1)` sang đệm pixel RGBA `Uint8ClampedArray` + `putImageData` 1 lần và trì hoãn `installRopeFrameAssets()` (`626ms` `toDataURL` readback) tới khi intro kết thúc.",
+          "depth": 2
+        },
+        {
+          "text": "`pixelSprites.ts`: Chuyển `PixelSpriteAtlas.init()` (`806ms` nướng đồng bộ toàn bộ 28 tileset + NPC + nhà + đạo cụ) sang getter tự ghi nhớ lười (`defineLazyProp` / `createLazyRecord`) + nướng dần lúc rảnh hậu intro (`init()` giảm xuống `< 5ms`, tương thích ngược 100% mọi API & test).",
+          "depth": 2
+        },
+        {
+          "text": "`LoginScreen.ts` & `palette.ts`: Hoãn đọc `getImageData` alpha của `login_logo.png` (`96ms`) sang Beat 4/0, bỏ qua vẽ lại logo ẩn 60Hz trong Beat 1–3, nối `hasExternalHdBackdrop`, và tối ưu `drawBayerDitherBand()` bằng dải `CanvasPattern` 16 mức cached (`<= 16` `fillRect` thay vì ~62,400).",
+          "depth": 2
+        },
+        {
+          "text": "**2. Đại Tu Nghệ Thuật Pixel 16-Bit Cả 4 Beat Intro & Mobile Portrait (`src/graphics/loginScene.ts`, `style.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "**Zero-Hitch Prewarm & Bộ Đệm Elip Bayer 1px (`bayerEllipseCache`):** Nướng sẵn toàn bộ **27 tư thế trang bị showcase** cho Beat 2 & Beat 3 theo nhịp `tricklePrewarmIntroHero(1)` (1 tư thế/frame suốt Beat 1 → 100% cache hit); thay toàn bộ hào quang/tinh vân hình hộp chữ nhật bằng bộ đệm sprite elip Bayer 1px có làm mềm biên xuyên tâm (`bayerEllipseCache`, 1 `ctx.drawImage()` mỗi hào quang) và nâng `getBayerPattern` lên lưới `4×4` 1px sắc mịn.",
+          "depth": 1
+        },
+        {
+          "text": "**Beat 1 (`0.00–1.90s`):** Tinh vân Dải Ngân Hà chéo Bayer 1px nhiều tầng + sao lấp lánh chữ thập 4 cánh + sao chổi 9 nguyên tố có easing mượt + Tinh Thể Aethel 3D đa diện 34px với 9 mảnh nguyên tố xoay có chiều sâu & vòng chòm sao + tiêu đề vàng kim `PIXTEL 16-BIT` vát cạnh ánh lướt chéo.",
+          "depth": 1
+        },
+        {
+          "text": "**Beat 2 (`1.90–4.60s`):** Mặt trời tròn Bayer 1px + 4 tia nắng xiên crepuscular + mây tích 16-bit nhiều tầng viền nắng + **2 dải núi nắng phân sườn giải tích & rừng thông 512px nướng sẵn** (`introBeat2FarMountBake`, `introBeat2MidHillsBake` → 4 `drawImage`/frame, 0 nhấp nháy) + 9 Trụ Cổ khắc đá + thềm cỏ rủ & mạch tinh thể ngầm + **đủ 5 Anh Hùng trang bị Showcase** phi nước đại đội hình chữ V.",
+          "depth": 1
+        },
+        {
+          "text": "**Beat 3 (`4.60–6.55s`):** Mây giông + sét phân nhánh + mưa chéo + vách đá rêu liền khối + **Boss `THE ERASER` Ultra-HD gốc (`boss_the_eraser` `64×62 @ 2× = 128×124`, chuyển tư thế `left → windup → atk`)** giữa Xoáy Hư Không Bayer 1px & cổ tự glitch; Pháp Sư & Xạ Thủ dẫn 2 dải năng lượng uốn lượn liên tục vào lưỡi kiếm Hiệp Sĩ bùng nổ Tia Lăng Kính 9 Sắc đối chưởng Tia Tẩy Trắng, cao trào dâng thành **Cột Cầu Vồng 7 Sắc** nối thẳng sang `login_bg.png`.",
+          "depth": 1
+        },
+        {
+          "text": "**Beat 4 (`6.55–7.40s`) & Mobile Portrait (`style.css`):** Mở viền điện ảnh `easeOutCubic` + tan chớp Bayer 1px trực tiếp lên nền HD `login_bg.png` với hạt cầu vồng bốc lên đúng vị trí cột sáng; thêm `object-fit: cover; object-position: center` cho `#login-bg-canvas` khi `.is-intro-playing` để màn hình dọc Mobile (`390×844`) giữ nguyên tỷ lệ pixel vuông 100% không bị kéo dãn.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Khóa Hồi Quy Trong Suite 64 Section 4g (`tests/ultraHdGraphicsAndStabilityTests.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Thêm kiểm định tự động khóa chặt `poison-cloud` `spread <= 2` + thời gian nướng `< 1500ms`, chạy qua trọn bộ 4 Beat (`[1, 2, 3, 4, 0]`) với cả hai chế độ `hasExternalHdBackdrop`, vòng đời `isPreGameIntroActive()` khi `playIntro`/`skipIntro`/`dispose`, giải phóng & dựng lại cache offscreen, `0 Math.hypot(` trong `loginScene.ts`, `source-in` trên `enemyAtlas.ts`, và guard `isPreGameIntroActive` trên toàn bộ 4 hệ thống nền.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/vfx/graphicsSafety.ts",
+        "src/vfx/vfxManager.ts",
+        "src/graphics/enemyAtlas.ts",
+        "src/graphics/codixelAtlas.ts",
+        "src/graphics/ropeFrame.ts",
+        "src/graphics/pixelSprites.ts",
+        "src/graphics/loginScene.ts",
+        "src/ui/LoginScreen.ts",
+        "src/ui/theme/palette.ts",
+        "style.css",
+        "tests/ultraHdGraphicsAndStabilityTests.ts",
+        "DEV_LOG.md",
+        "public/data/wiki-changelog.json",
+        ".brain/"
+      ],
+      "filesText": "`src/vfx/graphicsSafety.ts`, `src/vfx/vfxManager.ts`, `src/graphics/enemyAtlas.ts`, `src/graphics/codixelAtlas.ts`, `src/graphics/ropeFrame.ts`, `src/graphics/pixelSprites.ts`, `src/graphics/loginScene.ts`, `src/ui/LoginScreen.ts`, `src/ui/theme/palette.ts`, `style.css`, `tests/ultraHdGraphicsAndStabilityTests.ts`, `DEV_LOG.md`, `public/data/wiki-changelog.json`, `.brain/`.",
+      "verified": "`npm run typecheck` (`0` lỗi), `npm test` (**152/152 suites PASS**, gồm **Suite 64 Section 4g**), `npm run build` (`10.55s`, `0` circular chunk, `0` `>500kB` chunk), `npm run build:server && node --check dist-server/coopServer.mjs`, `node .agents/skills/pixelfx/scripts/check.mjs` (**83/83 PASS, 0 warnings**), `node scripts/check-secrets.mjs --strict`, `git -c core.whitespace=cr-at-eol diff --check -- ':!.brain/'` (exit `0`), và **Live Chromium Benchmark + Visual Inspection** (`1280×720` Cold Boot `p95 = 16.8ms` / `0` longtask suốt 7.4s intro, Replay `58.6 FPS / p95 = 16.7ms`, Mobile Portrait `390×844` & Landscape `844×390` sắc nét, `0` lỗi console/pageerror).",
+      "handoff": "Không có breaking change; giữ nguyên `INTRO_TOTAL_DURATION = 7.4s`, các mốc `resolveIntroBeat`, `INTRO_CAPTIONS`, các chuỗi kiểm định `tutorialDojoAndPerfTests.ts`, `src/game.ts` 100% CRLF & `0` `Math.hypot(`.",
+      "nextSteps": "Push commit `PIXTEL v4.7.1` lên `origin/main` khi người dùng yêu cầu để triển khai ngay bản intro 60 FPS mới lên môi trường thật."
+    },
     {
       "id": "2026-12-17-pixtel-v4-7-0-dai-tu-do-hoa-ultra-hd-pixel-h",
       "rawTimestamp": "2026-12-17 19:20",

@@ -4,6 +4,7 @@ import core16Url from "../assets/core16-items.png";
 import core16Meta from "../assets/core16-items.json";
 import pdUrl from "../assets/codixel-paperdoll.png";
 import pdMeta from "../assets/codixel-paperdoll.json";
+import { isPreGameIntroActive } from "../vfx/graphicsSafety";
 
 export interface AtlasFrame {
   x: number;
@@ -20,6 +21,7 @@ let iconsImg: HTMLImageElement | null = null;
 let core16Img: HTMLImageElement | null = null;
 let pdImg: HTMLImageElement | null = null;
 let pdBleachedCanvas: HTMLCanvasElement | null = null;
+let pdBleachScheduled = false;
 let iconsReady = false;
 let core16Ready = false;
 let pdReady = false;
@@ -51,6 +53,44 @@ function buildBleachedOffscreen(img: HTMLImageElement): HTMLCanvasElement {
   return c;
 }
 
+function ensurePdBleachedNow(): HTMLCanvasElement | null {
+  if (pdBleachedCanvas) return pdBleachedCanvas;
+  if (!pdReady || !pdImg) return null;
+  try {
+    pdBleachedCanvas = buildBleachedOffscreen(pdImg);
+  } catch {
+    pdBleachedCanvas = null;
+  }
+  return pdBleachedCanvas;
+}
+
+function schedulePdBleachBuild(): void {
+  if (pdBleachScheduled || pdBleachedCanvas || !pdReady || !pdImg) return;
+  pdBleachScheduled = true;
+  const run = () => {
+    pdBleachScheduled = false;
+    if (pdBleachedCanvas || !pdReady || !pdImg) return;
+    if (isPreGameIntroActive()) {
+      schedulePdBleachBuild();
+      return;
+    }
+    ensurePdBleachedNow();
+  };
+  if (isPreGameIntroActive()) {
+    setTimeout(run, 400);
+    return;
+  }
+  const win = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : null;
+  const ric = win && typeof win.requestIdleCallback === "function"
+    ? (win.requestIdleCallback as (cb: () => void, opts?: { timeout: number }) => number)
+    : null;
+  if (ric) {
+    ric(run, { timeout: 800 });
+  } else {
+    setTimeout(run, 32);
+  }
+}
+
 function ensureInit() {
   if (typeof Image === "undefined" || iconsImg) return;
 
@@ -70,9 +110,9 @@ function ensureInit() {
 
   pdImg = new Image();
   pdImg.onload = () => {
-    pdBleachedCanvas = buildBleachedOffscreen(pdImg!);
     pdReady = true;
     notifyReady();
+    schedulePdBleachBuild();
   };
   pdImg.src = pdUrl;
 }
@@ -155,7 +195,8 @@ export function drawCodixelOverlay(
   if (!pdReady || !pdImg || !key) return false;
   const f = PD_FRAMES[key];
   if (!f) return false;
-  const src: CanvasImageSource = bleached && pdBleachedCanvas ? pdBleachedCanvas : pdImg;
+  const bleachedSrc = bleached ? ensurePdBleachedNow() : null;
+  const src: CanvasImageSource = bleachedSrc ?? pdImg;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;

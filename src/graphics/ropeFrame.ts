@@ -4,6 +4,8 @@
  * 2x to 96x96 with imageSmoothingEnabled = false for razor-sharp CSS border-image rendering.
  */
 
+import { isPreGameIntroActive } from "../vfx/graphicsSafety";
+
 const OUTLINE = "#1a1009";
 // Hemp rope ramp: deep crease -> shadow -> mid hemp -> sunlit -> crest glint
 const ROPE = ["#1a1009", "#3b2412", "#664122", "#946536", "#c49154", "#e8c282"];
@@ -12,29 +14,77 @@ const WOOD = ["#1a1009", "#3d2413", "#6e431f", "#a6742e", "#e8c86a"];
 // Warm aged parchment ramp
 const PARCH = ["#8a6536", "#b89056", "#d1b279", "#dfc693", "#ead8ae"];
 
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const cv = document.createElement("canvas");
-  cv.width = w;
-  cv.height = h;
-  const ctx = cv.getContext("2d")!;
-  ctx.imageSmoothingEnabled = false;
-  return [cv, ctx];
+const HEX_CACHE = new Map<string, readonly [number, number, number]>();
+function parseHexRgb(col: string): readonly [number, number, number] {
+  const cached = HEX_CACHE.get(col);
+  if (cached) return cached;
+  const n = parseInt(col.slice(1), 16);
+  const rgb: readonly [number, number, number] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  HEX_CACHE.set(col, rgb);
+  return rgb;
 }
 
-function pset(ctx: CanvasRenderingContext2D, x: number, y: number, col: string) {
-  ctx.fillStyle = col;
-  ctx.fillRect(x | 0, y | 0, 1, 1);
+interface PixelBuffer {
+  w: number;
+  h: number;
+  data: Uint8ClampedArray;
 }
 
-function upscale2xToDataUrl(src: HTMLCanvasElement): string {
-  const [out, octx] = makeCanvas(src.width * 2, src.height * 2);
+function makePixelBuffer(w: number, h: number): PixelBuffer {
+  return { w, h, data: new Uint8ClampedArray(w * h * 4) };
+}
+
+function pset(buf: PixelBuffer, x: number, y: number, col: string) {
+  const ix = x | 0;
+  const iy = y | 0;
+  if (ix < 0 || iy < 0 || ix >= buf.w || iy >= buf.h) return;
+  const [r, g, b] = parseHexRgb(col);
+  const idx = (iy * buf.w + ix) * 4;
+  buf.data[idx] = r;
+  buf.data[idx + 1] = g;
+  buf.data[idx + 2] = b;
+  buf.data[idx + 3] = 255;
+}
+
+function upscale2xToDataUrl(src: PixelBuffer): string {
+  const ow = src.w * 2;
+  const oh = src.h * 2;
+  const out = document.createElement("canvas");
+  out.width = ow;
+  out.height = oh;
+  const octx = out.getContext("2d")!;
   octx.imageSmoothingEnabled = false;
-  octx.drawImage(src, 0, 0, src.width * 2, src.height * 2);
+  if (typeof octx.createImageData === "function" && typeof octx.putImageData === "function") {
+    const imgData = octx.createImageData(ow, oh);
+    const dst = imgData.data;
+    const s = src.data;
+    const sw = src.w;
+    for (let y = 0; y < src.h; y++) {
+      const syRow = y * sw * 4;
+      const dyRow0 = y * 2 * ow * 4;
+      const dyRow1 = (y * 2 + 1) * ow * 4;
+      for (let x = 0; x < sw; x++) {
+        const si = syRow + x * 4;
+        const a = s[si + 3];
+        if (a === 0) continue;
+        const r = s[si];
+        const g = s[si + 1];
+        const b = s[si + 2];
+        const dx0 = dyRow0 + x * 8;
+        const dx1 = dyRow1 + x * 8;
+        dst[dx0] = r; dst[dx0 + 1] = g; dst[dx0 + 2] = b; dst[dx0 + 3] = a;
+        dst[dx0 + 4] = r; dst[dx0 + 5] = g; dst[dx0 + 6] = b; dst[dx0 + 7] = a;
+        dst[dx1] = r; dst[dx1 + 1] = g; dst[dx1 + 2] = b; dst[dx1 + 3] = a;
+        dst[dx1 + 4] = r; dst[dx1 + 5] = g; dst[dx1 + 6] = b; dst[dx1 + 7] = a;
+      }
+    }
+    octx.putImageData(imgData, 0, 0);
+  }
   return out.toDataURL("image/png");
 }
 
 function drawHorizontalRopeStrip(
-  ctx: CanvasRenderingContext2D,
+  buf: PixelBuffer,
   xStart: number,
   xEnd: number,
   yTop: number,
@@ -49,8 +99,8 @@ function drawHorizontalRopeStrip(
     // Backing wooden rim between rope and parchment
     const rimY0 = isTop ? yTop + 6 : yTop - 2;
     const rimY1 = isTop ? yTop + 7 : yTop - 1;
-    pset(ctx, x, rimY0, isTop ? WOOD[2] : WOOD[1]);
-    pset(ctx, x, rimY1, isTop ? WOOD[1] : WOOD[2]);
+    pset(buf, x, rimY0, isTop ? WOOD[2] : WOOD[1]);
+    pset(buf, x, rimY1, isTop ? WOOD[1] : WOOD[2]);
 
     for (let ry = 0; ry <= 6; ry++) {
       if (ry === 0 && topNotch) continue;
@@ -59,7 +109,7 @@ function drawHorizontalRopeStrip(
       const isTopEdge = ry === 0 || (ry === 1 && topNotch);
       const isBotEdge = ry === 6 || (ry === 5 && botNotch);
       if (isTopEdge || isBotEdge) {
-        pset(ctx, x, py, OUTLINE);
+        pset(buf, x, py, OUTLINE);
         continue;
       }
 
@@ -79,13 +129,13 @@ function drawHorizontalRopeStrip(
       } else {
         col = ry <= 2 ? ROPE[3] : ROPE[2];
       }
-      pset(ctx, x, py, col);
+      pset(buf, x, py, col);
     }
   }
 }
 
 function drawVerticalRopeStrip(
-  ctx: CanvasRenderingContext2D,
+  buf: PixelBuffer,
   yStart: number,
   yEnd: number,
   xLeft: number,
@@ -98,8 +148,8 @@ function drawVerticalRopeStrip(
 
     const rimX0 = isLeft ? xLeft + 6 : xLeft - 2;
     const rimX1 = isLeft ? xLeft + 7 : xLeft - 1;
-    pset(ctx, rimX0, y, isLeft ? WOOD[2] : WOOD[1]);
-    pset(ctx, rimX1, y, isLeft ? WOOD[1] : WOOD[2]);
+    pset(buf, rimX0, y, isLeft ? WOOD[2] : WOOD[1]);
+    pset(buf, rimX1, y, isLeft ? WOOD[1] : WOOD[2]);
 
     for (let rx = 0; rx <= 6; rx++) {
       if (rx === 0 && leftNotch) continue;
@@ -108,7 +158,7 @@ function drawVerticalRopeStrip(
       const isLeftEdge = rx === 0 || (rx === 1 && leftNotch);
       const isRightEdge = rx === 6 || (rx === 5 && rightNotch);
       if (isLeftEdge || isRightEdge) {
-        pset(ctx, px, y, OUTLINE);
+        pset(buf, px, y, OUTLINE);
         continue;
       }
 
@@ -127,7 +177,7 @@ function drawVerticalRopeStrip(
       } else {
         col = rx <= 2 ? ROPE[3] : ROPE[2];
       }
-      pset(ctx, px, y, col);
+      pset(buf, px, y, col);
     }
   }
 }
@@ -137,7 +187,7 @@ function drawVerticalRopeStrip(
  * Mask uses 11x11 relative coordinates around each corner center (cx, cy).
  */
 function drawCornerRopeKnot(
-  ctx: CanvasRenderingContext2D,
+  buf: PixelBuffer,
   cx: number,
   cy: number,
   inwardX: 1 | -1,
@@ -150,11 +200,11 @@ function drawCornerRopeKnot(
       const px = cx + dx * inwardX;
       const py = cy + dy * inwardY;
       if (dx === -4 || dy === -4 || dx === 5 || dy === 5) {
-        pset(ctx, px, py, OUTLINE);
+        pset(buf, px, py, OUTLINE);
       } else if (dx >= 2 && dy >= 2) {
-        pset(ctx, px, py, WOOD[3]);
+        pset(buf, px, py, WOOD[3]);
       } else {
-        pset(ctx, px, py, WOOD[1]);
+        pset(buf, px, py, WOOD[1]);
       }
     }
   }
@@ -194,26 +244,26 @@ function drawCornerRopeKnot(
       let resolved = PAL_MAP[ch] ?? ROPE[3];
       if ((inwardX < 0 || inwardY < 0) && ch === "g") resolved = ROPE[4];
       if (inwardX > 0 && inwardY > 0 && ch === "b" && row === 4 && col === 4) resolved = "#ffffff";
-      pset(ctx, cx + dx, cy + dy, resolved);
+      pset(buf, cx + dx, cy + dy, resolved);
     }
   }
 
   // 3. Cute 3px frayed rope tassels tucked neatly inward inside the scroll frame
   const tx = cx + 5 * inwardX;
   const ty = cy + 5 * inwardY;
-  pset(ctx, tx, ty, OUTLINE);
-  pset(ctx, tx + inwardX, ty, ROPE[4]);
-  pset(ctx, tx, ty + inwardY, ROPE[3]);
-  pset(ctx, tx + inwardX * 2, ty, ROPE[2]);
-  pset(ctx, tx + inwardX, ty + inwardY, ROPE[2]);
-  pset(ctx, tx + inwardX * 3, ty, OUTLINE);
-  pset(ctx, tx, ty + inwardY * 2, ROPE[1]);
-  pset(ctx, tx, ty + inwardY * 3, OUTLINE);
+  pset(buf, tx, ty, OUTLINE);
+  pset(buf, tx + inwardX, ty, ROPE[4]);
+  pset(buf, tx, ty + inwardY, ROPE[3]);
+  pset(buf, tx + inwardX * 2, ty, ROPE[2]);
+  pset(buf, tx + inwardX, ty + inwardY, ROPE[2]);
+  pset(buf, tx + inwardX * 3, ty, OUTLINE);
+  pset(buf, tx, ty + inwardY * 2, ROPE[1]);
+  pset(buf, tx, ty + inwardY * 3, OUTLINE);
 }
 
 export function generateRopeFrameDataUrl(): string {
   const S = 48;
-  const [cv, ctx] = makeCanvas(S, S);
+  const buf = makePixelBuffer(S, S);
 
   // 1. Aged parchment fill inside x=9..38, y=9..38
   for (let y = 9; y <= 38; y++) {
@@ -237,37 +287,37 @@ export function generateRopeFrameDataUrl(): string {
         if (h === 0) col = PARCH[2];
         else if (h <= 4) col = PARCH[3];
       }
-      pset(ctx, x, y, col);
+      pset(buf, x, y, col);
     }
   }
 
   // 2. Straight braided hemp ropes along all 4 sides (overlapping seamlessly into corners)
-  drawHorizontalRopeStrip(ctx, 8, 39, 2, true);
-  drawHorizontalRopeStrip(ctx, 8, 39, 39, false);
-  drawVerticalRopeStrip(ctx, 8, 39, 2, true);
-  drawVerticalRopeStrip(ctx, 8, 39, 39, false);
+  drawHorizontalRopeStrip(buf, 8, 39, 2, true);
+  drawHorizontalRopeStrip(buf, 8, 39, 39, false);
+  drawVerticalRopeStrip(buf, 8, 39, 2, true);
+  drawVerticalRopeStrip(buf, 8, 39, 39, false);
 
   // 3. Four heavy knotted corner coils + brass clasps
-  drawCornerRopeKnot(ctx, 5, 5, 1, 1);
-  drawCornerRopeKnot(ctx, 42, 5, -1, 1);
-  drawCornerRopeKnot(ctx, 5, 42, 1, -1);
-  drawCornerRopeKnot(ctx, 42, 42, -1, -1);
+  drawCornerRopeKnot(buf, 5, 5, 1, 1);
+  drawCornerRopeKnot(buf, 42, 5, -1, 1);
+  drawCornerRopeKnot(buf, 5, 42, 1, -1);
+  drawCornerRopeKnot(buf, 42, 42, -1, -1);
 
-  return upscale2xToDataUrl(cv);
+  return upscale2xToDataUrl(buf);
 }
 
 export function generateRopeDividerDataUrl(): string {
   const W = 24;
   const H = 8;
-  const [cv, ctx] = makeCanvas(W, H);
+  const buf = makePixelBuffer(W, H);
 
   // Thin twisted hemp cord across 24px (4 clean 6px twists, zero repeat seam)
   for (let x = 0; x < W; x++) {
     const p = x % 6;
-    pset(ctx, x, 2, OUTLINE);
-    pset(ctx, x, 5, OUTLINE);
-    pset(ctx, x, 3, p === 0 ? ROPE[1] : p <= 2 ? ROPE[5] : ROPE[4]);
-    pset(ctx, x, 4, p === 5 ? ROPE[1] : p <= 3 ? ROPE[3] : ROPE[2]);
+    pset(buf, x, 2, OUTLINE);
+    pset(buf, x, 5, OUTLINE);
+    pset(buf, x, 3, p === 0 ? ROPE[1] : p <= 2 ? ROPE[5] : ROPE[4]);
+    pset(buf, x, 4, p === 5 ? ROPE[1] : p <= 3 ? ROPE[3] : ROPE[2]);
   }
 
   // Knot & brass bead clasp every repeat segment (x = 9..14)
@@ -275,20 +325,22 @@ export function generateRopeDividerDataUrl(): string {
     for (let x = 9; x <= 14; x++) {
       if ((y === 1 || y === 6) && (x === 9 || x === 14)) continue;
       if (y === 1 || y === 6 || x === 9 || x === 14) {
-        pset(ctx, x, y, OUTLINE);
+        pset(buf, x, y, OUTLINE);
       } else if (x >= 11 && x <= 12 && y >= 3 && y <= 4) {
-        pset(ctx, x, y, WOOD[4]);
+        pset(buf, x, y, WOOD[4]);
       } else {
-        pset(ctx, x, y, y <= 3 ? ROPE[4] : ROPE[2]);
+        pset(buf, x, y, y <= 3 ? ROPE[4] : ROPE[2]);
       }
     }
   }
 
-  return upscale2xToDataUrl(cv);
+  return upscale2xToDataUrl(buf);
 }
 
 let installed = false;
-export function installRopeFrameAssets() {
+let installScheduled = false;
+
+function applyRopeFrameAssetsNow() {
   if (installed) return;
   installed = true;
   const frameUrl = generateRopeFrameDataUrl();
@@ -296,4 +348,33 @@ export function installRopeFrameAssets() {
   const rootStyle = document.documentElement.style;
   rootStyle.setProperty("--rope-frame-url", `url("${frameUrl}")`);
   rootStyle.setProperty("--rope-divider-url", `url("${dividerUrl}")`);
+}
+
+export function installRopeFrameAssets() {
+  if (installed || installScheduled) return;
+  if (typeof window === "undefined") {
+    applyRopeFrameAssetsNow();
+    return;
+  }
+  installScheduled = true;
+  const win = window as unknown as Record<string, unknown>;
+  const ric = typeof win.requestIdleCallback === "function"
+    ? (win.requestIdleCallback as (cb: () => void, opts?: { timeout: number }) => number)
+    : null;
+  const attempt = () => {
+    if (installed) return;
+    if (isPreGameIntroActive()) {
+      setTimeout(attempt, 450);
+      return;
+    }
+    applyRopeFrameAssetsNow();
+  };
+  // Defer past initial bootstrap & Beat 1-4 intro so canvas.toDataURL never blocks intro frame 0
+  setTimeout(() => {
+    if (ric) {
+      ric(attempt, { timeout: 1200 });
+    } else {
+      attempt();
+    }
+  }, 650);
 }

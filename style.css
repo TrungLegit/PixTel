@@ -10115,6 +10115,11 @@ body #screen-login .ob-stage-shell {
   image-rendering: crisp-edges;
 }
 
+#screen-login .ob-stage-shell.is-intro-playing #login-bg-canvas {
+  object-fit: cover;
+  object-position: center;
+}
+
 #screen-login #login-pixtel-logo {
   opacity: 0;
   pointer-events: none;
