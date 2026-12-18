@@ -8652,24 +8652,44 @@ export class PixTelOpenWorldGame {
       p.prevMoveX = 0;
     }
 
-    // Class Resource Bar governance: Sprint drains class sprintPerSec; regen respects class regenDelay & regenPerSec (+40% for Pixel Tinker near own turret)
+    // Class Resource Bar governance (v4.7.2):
+    // - Normal walking NEVER drains resource.
+    // - Safe Town sprint is FREE (0 drain) and still regenerates at 2.0x speed.
+    // - Out-of-combat open-world sprint drains 50% of sprintPerSec with 1.5x regen & <=0.25s release delay.
+    // - Active combat sprint drains 100% of rebalanced sprintPerSec with <=0.30s release delay (+40% for Pixel Tinker near own turret).
     const resCfg = getClassDef(p.classId).resource;
     const resCostFactor = Math.max(0.55, 1 + (p.staminaCostPct || 0) / 100);
     p.exhausted = false;
+    const inSafeTown =
+      MAP_CATALOG[this.currentMapId].safeZone && this.world.isInSafeTown(p.x, p.y);
+    let inActiveCombat = this.activeBossLock !== null || this.activeTrial !== null;
+    if (!inActiveCombat && !inSafeTown) {
+      const enemies = this.spawner.enemies;
+      for (let ei = 0; ei < enemies.length; ei++) {
+        const en = enemies[ei]!;
+        if (en.hp > 0 && en.state === "aggro") {
+          inActiveCombat = true;
+          break;
+        }
+      }
+    }
     const wantSprint =
       (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || this.touchSprint) &&
       moving &&
       p.dashing <= 0;
-    if (wantSprint && p.stamina > 0) {
+    const freeTownSprint = wantSprint && inSafeTown;
+    if (wantSprint && !inSafeTown && p.stamina > 0) {
       p.sprinting = true;
-      const sprintDrain = resCfg.costs.sprintPerSec * resCostFactor * dt;
+      const contextSprintMult = inActiveCombat ? 1.0 : 0.5;
+      const sprintDrain = resCfg.costs.sprintPerSec * contextSprintMult * resCostFactor * dt;
       p.stamina = Math.max(0, p.stamina - sprintDrain);
-      p.staminaRegenDelay = Math.max(p.staminaRegenDelay, resCfg.regenDelay);
+      const sprintReleaseDelay = Math.min(inActiveCombat ? 0.3 : 0.25, resCfg.regenDelay);
+      p.staminaRegenDelay = Math.max(p.staminaRegenDelay, sprintReleaseDelay);
       if (p.stamina <= 0) {
         p.sprinting = false;
       }
     } else {
-      p.sprinting = false;
+      p.sprinting = freeTownSprint;
       const prevDelay = Math.max(0, p.staminaRegenDelay);
       p.staminaRegenDelay = Math.max(0, prevDelay - dt);
       const regenDt = Math.max(0, dt - prevDelay);
@@ -8691,7 +8711,8 @@ export class PixTelOpenWorldGame {
             }
           }
         }
-        const regenMult = tinkerNearTurret ? 1.4 : 1.0;
+        const contextRegenMult = inSafeTown ? 2.0 : inActiveCombat ? 1.0 : 1.5;
+        const regenMult = (tinkerNearTurret ? 1.4 : 1.0) * contextRegenMult;
         p.stamina = Math.min(p.maxStamina, p.stamina + resCfg.regenPerSec * regenMult * regenDt);
       }
     }

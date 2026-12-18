@@ -2111,7 +2111,7 @@ export class ClassSelectUI {
             Tăng/cấp: +${cls.statGrowth.hp} HP · +${cls.statGrowth.atk} ATK · +${cls.statGrowth.def} DEF · +${cls.statGrowth.crit}% Crit
           </div>
           <div class="class-resource-note" style="font-size:12px;color:${cls.resource.color};margin-top:2px">
-            ${escapeHtml(cls.resource.name)} ${cls.resource.max} (+${cls.resource.regenPerSec}/s) · Nộ Q: ${escapeHtml(cls.resource.overdriveGain.specialDesc)}
+            ${escapeHtml(cls.resource.name)} ${cls.resource.max} (+${cls.resource.perLevel}/cấp · +${cls.resource.regenPerSec}/s) · Nộ Q: ${escapeHtml(cls.resource.overdriveGain.specialDesc)}
           </div>
         </div>
         <div class="class-skills">

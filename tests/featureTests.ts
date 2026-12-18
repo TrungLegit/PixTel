@@ -1074,7 +1074,7 @@ runTest("Combat Rhythm: 3-Step Combos, Dash-Offset, Chroma Dodge & Just-Charge",
   assert.ok(h.player.dashComboPreserveTimer > 0, "Dash preserves combo timer");
 
   // Chroma Dodge (Perfect Dash) when enemy attacks during perfectDashWindow!
-  assert.equal(h.player.stamina, h.player.maxStamina - 20, "Prism Knight Dash spends 20 Thể Lực");
+  assert.equal(h.player.stamina, h.player.maxStamina - 14, "Prism Knight Dash spends 14 Thể Lực");
   h.player.skillCd = 4.0;
   h.player.stamina = 60;
   const stamBefore = h.player.stamina;
@@ -1096,7 +1096,7 @@ runTest("Combat Rhythm: 3-Step Combos, Dash-Offset, Chroma Dodge & Just-Charge",
   h.player.stamina = 80;
   const hsBefore = h.getHitstopTotal();
   h.combat.performChargedAttack(h.ctx, true);
-  assert.equal(h.player.stamina, 80 - 16, "Prism Knight Just-Charge costs 16 net Thể Lực (22 - 6 refund)");
+  assert.equal(h.player.stamina, 80 - 10, "Prism Knight Just-Charge costs 10 net Thể Lực (16 - 6 refund)");
   assert.ok(h.getHitstopTotal() > hsBefore, "Just-Charge triggers crisp hitstop");
 
   // Prism Knight Just-Parry
@@ -2547,7 +2547,7 @@ runTest("Phase 1 Mobile Twin-Stick Touch, Outer-Ring Sprint, Smart Auto-Aim & Ho
   g.recalcPlayerStats(false);
   g.mobileMode = true;
 
-  // 1. Virtual Analog Joystick + Outer-Ring Auto-Sprint
+  // 1. Virtual Analog Joystick: Safe Town Sprint is FREE (0 drain), Open World Sprint drains gently with zero exhaustion
   const startX = g.player.x;
   const startStam = g.player.stamina;
   g.touchMoveX = 0.92;
@@ -2555,9 +2555,25 @@ runTest("Phase 1 Mobile Twin-Stick Touch, Outer-Ring Sprint, Smart Auto-Aim & Ho
   g.touchSprint = true;
   g.step(0.08);
   assert.ok(g.player.x > startX + 3, "Mobile analog joystick moves hero smoothly along X");
-  assert.equal(g.player.sprinting, true, "Outer-ring joystick tilt activates Sprint");
-  assert.ok(g.player.stamina < startStam && g.player.stamina > startStam - 2.5, "Mobile sprint drains class resource cleanly");
+  assert.equal(g.player.sprinting, true, "Mobile Sprint toggle activates Sprint cleanly in Safe Town");
+  assert.equal(g.player.stamina, startStam, "Safe Town mobile sprint is 100% FREE (0 resource drain)");
   assert.equal(g.player.exhausted, false, "Mobile sprint never triggers exhausted slow-walk");
+
+  g.discoveredMapIds.add("meadow");
+  g.fastTravelToMap("meadow");
+  (g as unknown as { mapLoadingTimer: number }).mapLoadingTimer = 0;
+  g.activeModal = null;
+  g.tutorialActive = false;
+  g.inTutorialDojo = false;
+  g.spawner.enemies.length = 0;
+  const openStartStam = g.player.stamina;
+  g.step(0.08);
+  assert.equal(g.player.sprinting, true, "Open-world mobile sprint stays active cleanly");
+  assert.ok(
+    g.player.stamina < openStartStam && g.player.stamina > openStartStam - 1.0,
+    "Open-world mobile sprint drains class resource gently"
+  );
+  assert.equal(g.player.exhausted, false, "Open-world mobile sprint never triggers exhausted slow-walk");
   g.touchMoveX = 0;
   g.touchSprint = false;
 
@@ -9299,12 +9315,12 @@ async function runAsyncSuitesAndPrint() {
     dashGame.player.exhausted = false;
     dashGame.player.dashing = 0;
     dashGame.combat.performDash(makeCtx(dashGame), 1, 0);
-    assert.equal(dashGame.player.dashing, 0, "Bit Rogue Dash requires 15 Nội Năng (blocked cleanly at 0)");
+    assert.equal(dashGame.player.dashing, 0, "Bit Rogue Dash requires 10 Nội Năng (blocked cleanly at 0)");
     assert.equal(dashGame.player.exhausted, false, "Low resource never triggers exhausted turtle-walk");
     dashGame.player.stamina = 30;
     dashGame.combat.performDash(makeCtx(dashGame), 1, 0);
-    assert.ok(dashGame.player.dashing > 0, "Bit Rogue Dash activates cleanly with >= 15 Nội Năng");
-    assert.equal(dashGame.player.stamina, 15, "Bit Rogue Dash spends 15 Nội Năng");
+    assert.ok(dashGame.player.dashing > 0, "Bit Rogue Dash activates cleanly with >= 10 Nội Năng");
+    assert.equal(dashGame.player.stamina, 20, "Bit Rogue Dash spends 10 Nội Năng");
     assert.ok(dashGame.player.dashCd > 0.5, "Dash sets positive cooldown delay");
     assert.equal(dashGame.player.exhausted, false, "Dash never triggers exhausted turtle-walk");
     dashGame.player.skillCd = 3.0;
@@ -9394,9 +9410,9 @@ async function runAsyncSuitesAndPrint() {
     assert.equal(mageGame.skillAimPreview.active, false, "commitMobileSkillAim clears preview after casting");
     assert.ok(mageGame.player.skillCd > 0, "commitMobileSkillAim executes [E] skill at aimed direction");
 
-    // 5. Mobile HUD anti-clutter CSS checks
+    // 5. Mobile HUD ergonomics CSS checks (explicit Sprint pill so normal joystick walk costs 0 energy)
     const cssText = fs.readFileSync(path.resolve("src/ui/hudPreGameRedesign.css"), "utf8");
-    assert.ok(cssText.includes("#touch-btn-sprint {") && cssText.includes("display: none !important"), "Mobile sprint button hidden");
+    assert.ok(cssText.includes("#touch-btn-sprint {") && cssText.includes("display: inline-flex"), "Mobile sprint toggle pill visible & styled cleanly");
     assert.ok(cssText.includes("#hud-stat-pts-btn"), "Mobile stat-points banner styled/hidden cleanly");
     assert.ok(
       cssText.includes(".touch-arc-btn.skill-btn.aiming") && cssText.includes(".touch-arc-btn.skill-btn.cancel-aim"),

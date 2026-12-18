@@ -14,6 +14,7 @@ export interface ClassResourceProfile {
   barGradient: string;
   barShadow: string;
   max: number;
+  perLevel: number;
   regenPerSec: number;
   regenDelay: number;
   costs: {
@@ -103,16 +104,17 @@ export const CLASSES: ClassDef[] = [
       barGradient: "linear-gradient(180deg, #ffe27a 0%, #e59d24 55%, #a86410 100%)",
       barShadow: "inset 0 1px 0 rgba(255, 245, 200, 0.55)",
       max: 120,
-      regenPerSec: 18,
-      regenDelay: 0.9,
+      perLevel: 3,
+      regenPerSec: 24,
+      regenDelay: 0.55,
       costs: {
-        dash: 20,
-        sprintPerSec: 12,
-        charge: 22,
-        skillE: 18,
-        skillE2: 10,
+        dash: 14,
+        sprintPerSec: 4,
+        charge: 16,
+        skillE: 14,
+        skillE2: 8,
       },
-      passiveRefundDesc: "Đủ 5 tầng Quang Năng hồi +15 Thể Lực",
+      passiveRefundDesc: "Đủ 5 tầng Quang Năng hồi +18 Thể Lực",
       overdriveGain: {
         lmb: 4,
         skillE: 10,
@@ -123,7 +125,7 @@ export const CLASSES: ClassDef[] = [
     uiBars: { hp: 5, atk: 3, spd: 2 },
     passive: {
       name: "Phản Chiếu Lăng Kính",
-      desc: "Đỡ đòn hoặc đánh trúng địch tích 1 tầng Quang Năng (tối đa 5). Đủ 5 tầng hồi ngay +15 Thể Lực, đòn đánh kế kích nổ sóng [Prism] quanh người, phá 20% Giáp Trắng và tạo lá chắn 8% Máu tối đa cho bản thân cùng đồng đội lân cận.",
+      desc: "Đỡ đòn hoặc đánh trúng địch tích 1 tầng Quang Năng (tối đa 5). Đủ 5 tầng hồi ngay +18 Thể Lực, đòn đánh kế kích nổ sóng [Prism] quanh người, phá 20% Giáp Trắng và tạo lá chắn 8% Máu tối đa cho bản thân cùng đồng đội lân cận.",
     },
     skills: {
       lmb: {
@@ -181,17 +183,18 @@ export const CLASSES: ClassDef[] = [
       color: "#3b9eff",
       barGradient: "linear-gradient(180deg, #74ccff 0%, #2682f2 55%, #1449a8 100%)",
       barShadow: "inset 0 1px 0 rgba(215, 244, 255, 0.52)",
-      max: 140,
-      regenPerSec: 14,
-      regenDelay: 1.0,
+      max: 150,
+      perLevel: 4,
+      regenPerSec: 22,
+      regenDelay: 0.6,
       costs: {
-        dash: 22,
-        sprintPerSec: 14,
-        charge: 24,
-        skillE: 30,
+        dash: 15,
+        sprintPerSec: 4.5,
+        charge: 18,
+        skillE: 22,
         skillE2: 0,
       },
-      passiveRefundDesc: "Nổ Phản Ứng Sắc Độ hồi +12 Ma Lực",
+      passiveRefundDesc: "Nổ Phản Ứng Sắc Độ hồi +16 Ma Lực",
       overdriveGain: {
         lmb: 3,
         skillE: 12,
@@ -202,7 +205,7 @@ export const CLASSES: ClassDef[] = [
     uiBars: { hp: 2, atk: 5, spd: 3 },
     passive: {
       name: "Cộng Hưởng Sắc Độ",
-      desc: "Gắn 2 nguyên tố khác nhau lên cùng mục tiêu kích nổ Phản Ứng Sắc Độ gây sát thương phép diện nhỏ, hồi +12 Ma Lực, +8% Nộ [Q], giảm 0.5s hồi chiêu E và tăng +10% Tốc Chạy trong 1.5s.",
+      desc: "Gắn 2 nguyên tố khác nhau lên cùng mục tiêu kích nổ Phản Ứng Sắc Độ gây sát thương phép diện nhỏ, hồi +16 Ma Lực, +8% Nộ [Q], giảm 0.5s hồi chiêu E và tăng +10% Tốc Chạy trong 1.5s.",
     },
     skills: {
       lmb: {
@@ -260,17 +263,18 @@ export const CLASSES: ClassDef[] = [
       color: "#d56bff",
       barGradient: "linear-gradient(180deg, #ef9bff 0%, #b742f5 55%, #6e1ca8 100%)",
       barShadow: "inset 0 1px 0 rgba(250, 224, 255, 0.52)",
-      max: 100,
-      regenPerSec: 28,
-      regenDelay: 0.5,
+      max: 110,
+      perLevel: 2,
+      regenPerSec: 34,
+      regenDelay: 0.35,
       costs: {
-        dash: 15,
-        sprintPerSec: 10,
-        charge: 20,
-        skillE: 25,
+        dash: 10,
+        sprintPerSec: 3,
+        charge: 14,
+        skillE: 18,
         skillE2: 0,
       },
-      passiveRefundDesc: "Nổ Dấu Ấn Hư Không hồi +15 Nội Năng",
+      passiveRefundDesc: "Nổ Dấu Ấn Hư Không hồi +18 Nội Năng",
       overdriveGain: {
         lmb: 3,
         skillE: 8,
@@ -281,7 +285,7 @@ export const CLASSES: ClassDef[] = [
     uiBars: { hp: 1, atk: 5, spd: 5 },
     passive: {
       name: "Đột Kích Điểm Ảnh",
-      desc: "Đánh từ sau lưng hoặc đòn đầu tiên trong 1.5s sau khi Dash / dùng E nhận +30% Sát Thương Chí Mạng và khắc 1 tầng Dấu Ấn Hư Không [Void] (tối đa 3 tầng). Kích nổ Dấu Ấn hồi +15 Nội Năng (đủ 3 ấn cộng thêm +10% Nộ [Q]).",
+      desc: "Đánh từ sau lưng hoặc đòn đầu tiên trong 1.5s sau khi Dash / dùng E nhận +30% Sát Thương Chí Mạng và khắc 1 tầng Dấu Ấn Hư Không [Void] (tối đa 3 tầng). Kích nổ Dấu Ấn hồi +18 Nội Năng (đủ 3 ấn cộng thêm +10% Nộ [Q]).",
     },
     skills: {
       lmb: {
@@ -339,14 +343,15 @@ export const CLASSES: ClassDef[] = [
       color: "#3ef0ff",
       barGradient: "linear-gradient(180deg, #8df8ff 0%, #1ec9e8 55%, #0c7e9c 100%)",
       barShadow: "inset 0 1px 0 rgba(224, 253, 255, 0.55)",
-      max: 120,
-      regenPerSec: 16,
-      regenDelay: 0.85,
+      max: 130,
+      perLevel: 3,
+      regenPerSec: 22,
+      regenDelay: 0.55,
       costs: {
-        dash: 20,
-        sprintPerSec: 12,
-        charge: 25,
-        skillE: 32,
+        dash: 14,
+        sprintPerSec: 4,
+        charge: 18,
+        skillE: 24,
         skillE2: 0,
       },
       passiveRefundDesc: "Đứng gần Pháo Tháp tăng +40% tốc hồi Điện Năng",
@@ -422,17 +427,18 @@ export const CLASSES: ClassDef[] = [
       color: "#38e89e",
       barGradient: "linear-gradient(180deg, #7bffc4 0%, #22c780 55%, #0f7e50 100%)",
       barShadow: "inset 0 1px 0 rgba(215, 255, 236, 0.52)",
-      max: 110,
-      regenPerSec: 20,
-      regenDelay: 0.7,
+      max: 120,
+      perLevel: 3,
+      regenPerSec: 26,
+      regenDelay: 0.45,
       costs: {
-        dash: 16,
-        sprintPerSec: 11,
-        charge: 22,
-        skillE: 20,
+        dash: 12,
+        sprintPerSec: 3.5,
+        charge: 16,
+        skillE: 16,
         skillE2: 0,
       },
-      passiveRefundDesc: "Nổ 3 tầng Điểm Yếu hồi +12 Tập Trung",
+      passiveRefundDesc: "Nổ 3 tầng Điểm Yếu hồi +15 Tập Trung",
       overdriveGain: {
         lmb: 3.5,
         skillE: 10,
@@ -443,7 +449,7 @@ export const CLASSES: ClassDef[] = [
     uiBars: { hp: 2, atk: 5, spd: 4 },
     passive: {
       name: "Điểm Yếu Sắc Độ",
-      desc: "Đánh trúng cùng một mục tiêu 3 lần liên tiếp kích nổ Điểm Yếu, gây thêm sát thương [Wind] theo % Máu tối đa, hồi +12 Tập Trung, +8% Nộ [Q] và tăng +15% Tốc Đánh trong 3s (tối đa 3 tầng).",
+      desc: "Đánh trúng cùng một mục tiêu 3 lần liên tiếp kích nổ Điểm Yếu, gây thêm sát thương [Wind] theo % Máu tối đa, hồi +15 Tập Trung, +8% Nộ [Q] và tăng +15% Tốc Đánh trong 3s (tối đa 3 tầng).",
     },
     skills: {
       lmb: {

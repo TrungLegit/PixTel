@@ -161,9 +161,11 @@ export class MobileTouchUI {
   }
 
   private _arrangeErgonomicTouchChrome() {
-    // Group autoaim / reload pills cleanly; hide redundant Sprint toggle since joystick auto-runs with zero stamina drain!
+    // Group Sprint / Auto-Aim / Reload pills cleanly: normal joystick walking costs 0 resource; Sprint is an explicit toggle
     if (this.sprintBtn) {
-      this.sprintBtn.classList.add("hidden");
+      this.sprintBtn.classList.remove("hidden");
+      this.sprintBtn.title = "Bật/Tắt Chạy Nhanh (Đi bộ = 0 năng lượng)";
+      this.sprintBtn.innerHTML = `${renderPixelIcon("boots", 13)}<span>CHẠY</span>`;
     }
     if (this.joyZone && !document.getElementById("touch-left-pills")) {
       const row = document.createElement("div");
@@ -674,9 +676,9 @@ export class MobileTouchUI {
       const mag = Math.min(1, dist / this.joyMaxR);
       this.game.touchMoveX = Math.cos(ang) * mag;
       this.game.touchMoveY = Math.sin(ang) * mag;
-      const autoSprint = this.sprintLocked || dist >= this.joyMaxR * 0.84;
-      this.game.touchSprint = autoSprint;
-      this.joyBase.classList.toggle("sprinting", autoSprint);
+      const wantSprint = this.sprintLocked;
+      this.game.touchSprint = wantSprint;
+      this.joyBase.classList.toggle("sprinting", wantSprint);
     } else {
       this.game.touchMoveX = 0;
       this.game.touchMoveY = 0;

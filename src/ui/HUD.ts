@@ -1183,7 +1183,7 @@ export class HudUI {
       }
       if (this.stTagEl) {
         this.stTagEl.setAttribute("aria-label", `${res.name} (${res.shortTag})`);
-        this.stTagEl.title = `${res.name} (${res.shortTag}) · Hồi ${res.regenPerSec}/s (trễ ${res.regenDelay}s) · ${res.passiveRefundDesc}`;
+        this.stTagEl.title = `${res.name} (${res.shortTag}) · +${res.perLevel}/cấp · Hồi ${res.regenPerSec}/s (1.5× thám hiểm · 2× Làng An Toàn · chạy Làng miễn phí) · ${res.passiveRefundDesc}`;
         this.stTagEl.dataset.resTag = res.shortTag;
         this.stTagEl.dataset.classId = p.classId;
         this.stTagEl.style.setProperty("--res-color", res.color);
@@ -1218,9 +1218,9 @@ export class HudUI {
         this.stBarWrapEl.classList.toggle("is-low-res", isLowRes);
         this.stBarWrapEl.classList.toggle("is-boosted-regen", tinkerBoost);
         this.stBarWrapEl.title =
-          `${res.name} (${res.shortTag}): ${stVal}/${maxSt} · Hồi ${
+          `${res.name} (${res.shortTag}): ${stVal}/${maxSt} (+${res.perLevel}/cấp) · Hồi ${
             tinkerBoost ? `${Math.round(res.regenPerSec * 1.4)}/s (+40% gần Trụ)` : `${res.regenPerSec}/s`
-          } · ${res.passiveRefundDesc}`;
+          } · Đi bộ = 0 · Chạy Làng = 0 · ${res.passiveRefundDesc}`;
       }
     }
 
@@ -3232,7 +3232,7 @@ export class HudUI {
         statusTxt = `💨 SẴN SÀNG LƯỚT NÉ (${dashCost} ${res.shortTag})`;
       }
       desc =
-        `Lướt nhanh bất tử thoáng qua theo hướng di chuyển (tốn ${dashCost} ${res.name}, chạy nhanh tốn ${res.costs.sprintPerSec}/s). Lướt đúng khoảnh khắc đòn đánh địch chạm tới kích hoạt CHROMA DODGE — làm chậm thời gian, hồi +18 ${res.name} & +12% Nộ [Q]!`;
+        `Lướt nhanh bất tử thoáng qua theo hướng di chuyển (tốn ${dashCost} ${res.name}; đi bộ = 0, chạy nhanh tốn ${res.costs.sprintPerSec}/s khi giao tranh, giảm 50% khi thám hiểm & MIỄN PHÍ trong Làng An Toàn). Lướt đúng khoảnh khắc đòn đánh địch chạm tới kích hoạt CHROMA DODGE — làm chậm thời gian, hồi +18 ${res.name} & +12% Nộ [Q]!`;
       footLeft = `Tốn: ${dashCost} ${res.name} · CD ${cdef.baseStats.dashCooldown}s`;
       footRight = `${res.name}: ${Math.floor(p.stamina)}/${p.maxStamina} (+${res.regenPerSec}/s)`;
     }

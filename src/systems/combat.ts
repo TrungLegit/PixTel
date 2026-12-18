@@ -719,7 +719,7 @@ export class CombatSystem {
     return Math.max(1, Math.round(e.atk * weaken));
   }
 
-  /** Prism Knight Passive — Phản Chiếu Lăng Kính: +1 Quang Năng (max 5; hitting 5 refunds +15 Thể Lực). */
+  /** Prism Knight Passive — Phản Chiếu Lăng Kính: +1 Quang Năng (max 5; hitting 5 refunds +18 Thể Lực). */
   private _gainKnightPrismStack(ctx: CombatContext, amount = 1) {
     const { player, vfx } = ctx;
     if (player.classId !== "prism_knight") return;
@@ -728,8 +728,8 @@ export class CombatSystem {
     player.knightPrismStacks = next;
     player.knightPrismTimer = 10.0;
     if (next === 5 && prev < 5) {
-      player.stamina = Math.min(player.maxStamina, player.stamina + 15);
-      vfx.spawnDamageText(player.x, player.y - 20, "✦ QUANG NĂNG 5/5! +15 TL", {
+      player.stamina = Math.min(player.maxStamina, player.stamina + 18);
+      vfx.spawnDamageText(player.x, player.y - 20, "✦ QUANG NĂNG 5/5! +18 TL", {
         crit: true,
         color: "#f5b942",
       });
@@ -804,19 +804,19 @@ export class CombatSystem {
     }
   }
 
-  /** Chroma Mage Passive — Cộng Hưởng Sắc Độ: 2-element reaction explodes AoE, refunds +12 Ma Lực, +8 Overdrive, -0.5s [E] CD & +10% Move Speed 1.5s. */
+  /** Chroma Mage Passive — Cộng Hưởng Sắc Độ: 2-element reaction explodes AoE, refunds +16 Ma Lực, +8 Overdrive, -0.5s [E] CD & +10% Move Speed 1.5s. */
   private _triggerMageResonancePassive(ctx: CombatContext, target: EnemyEntity) {
     const { player, spawner, vfx } = ctx;
     if (player.classId !== "chroma_mage") return;
     const mageRes = getClassResource("chroma_mage");
-    player.stamina = Math.min(player.maxStamina, player.stamina + 12);
+    player.stamina = Math.min(player.maxStamina, player.stamina + 16);
     player.overdrive = Math.min(100, player.overdrive + mageRes.overdriveGain.special);
     player.skillCd = Math.max(0, player.skillCd - 0.5);
     player.speedBuffTime = Math.max(player.speedBuffTime, 1.5);
     player.speedBuffPct = Math.max(player.speedBuffPct, 0.1);
     const pulseDmg = Math.max(5, Math.round((player.atk + (player.mag ?? 0)) * 0.45));
     vfx.spawnPooled("arcane-burst", { x: target.x, y: target.y - 6, scale: 0.78 });
-    vfx.spawnDamageText(target.x, target.y - 22, "✦ CỘNG HƯỞNG (+12 ML · -0.5s E)", {
+    vfx.spawnDamageText(target.x, target.y - 22, "✦ CỘNG HƯỞNG (+16 ML · -0.5s E)", {
       color: "#3b9eff",
     });
     const tx = target.x;
@@ -851,14 +851,14 @@ export class CombatSystem {
     }
   }
 
-  /** Bit Rogue N3 Execute: detonate all Dấu Ấn Hư Không stacks for % missing HP [Void] damage, refunding +15 Nội Năng (and +10 Overdrive at 3 stacks). */
+  /** Bit Rogue N3 Execute: detonate all Dấu Ấn Hư Không stacks for % missing HP [Void] damage, refunding +18 Nội Năng (and +10 Overdrive at 3 stacks). */
   private _detonateRogueVoidMarks(ctx: CombatContext, e: EnemyEntity) {
     const { player, vfx } = ctx;
     const stacks = e.voidMarkStacks ?? 0;
     if (stacks <= 0 || e.hp <= 0) return;
     e.voidMarkStacks = 0;
     e.voidMarkTimer = 0;
-    player.stamina = Math.min(player.maxStamina, player.stamina + 15);
+    player.stamina = Math.min(player.maxStamina, player.stamina + 18);
     if (stacks >= 3) {
       const rogueRes = getClassResource("bit_rogue");
       player.overdrive = Math.min(100, player.overdrive + rogueRes.overdriveGain.special);
@@ -880,7 +880,7 @@ export class CombatSystem {
     vfx.spawnDamageText(
       e.x,
       e.y - 22,
-      stacks >= 3 ? `✦ KÍCH NỔ x3! +15 NN · +10% Q` : `✦ KÍCH NỔ x${stacks}! +15 NN`,
+      stacks >= 3 ? `✦ KÍCH NỔ x3! +18 NN · +10% Q` : `✦ KÍCH NỔ x${stacks}! +18 NN`,
       {
         crit: true,
         color: "#d56bff",
@@ -900,7 +900,7 @@ export class CombatSystem {
     sfx.playBlock();
   }
 
-  /** Chroma Ranger Passive — Điểm Yếu Sắc Độ: 3 consecutive hits pop %MaxHP [Wind] dmg, +12 Tập Trung, +8 Overdrive & +15% ASPD (max 3 stacks). */
+  /** Chroma Ranger Passive — Điểm Yếu Sắc Độ: 3 consecutive hits pop %MaxHP [Wind] dmg, +15 Tập Trung, +8 Overdrive & +15% ASPD (max 3 stacks). */
   private _onRangerMarkHit(ctx: CombatContext, e: EnemyEntity) {
     const { player, spawner, vfx } = ctx;
     if (player.classId !== "chroma_ranger" || e.hp <= 0) return;
@@ -935,7 +935,7 @@ export class CombatSystem {
     player.rangerMarkStacks = 0;
     e.rangerMarkStacks = 0;
     const rangerRes = getClassResource("chroma_ranger");
-    player.stamina = Math.min(player.maxStamina, player.stamina + 12);
+    player.stamina = Math.min(player.maxStamina, player.stamina + 15);
     player.overdrive = Math.min(100, player.overdrive + rangerRes.overdriveGain.special);
     player.rangerPassiveAspdStacks = Math.min(3, (player.rangerPassiveAspdStacks ?? 0) + 1);
     player.rangerPassiveAspdTimer = 3.0;
@@ -950,7 +950,7 @@ export class CombatSystem {
     vfx.spawnDamageText(
       e.x,
       e.y - 22,
-      `✦ ĐIỂM YẾU! +12 TT · +${(player.rangerPassiveAspdStacks ?? 1) * 15}% ASPD`,
+      `✦ ĐIỂM YẾU! +15 TT · +${(player.rangerPassiveAspdStacks ?? 1) * 15}% ASPD`,
       { crit: true, color: "#38e89e" }
     );
     this.damageEnemy(ctx, e, procDmg, true, "crit-gold", "wind", 0, 0, 1.2, true, "heavy", undefined, 85, true);
@@ -8240,7 +8240,7 @@ export class CombatSystem {
         const pdx = player.x - h.x;
         const pdy = player.y - h.y;
         if (Math.abs(pdx) <= pr && Math.abs(pdy) <= pr && pdx * pdx + pdy * pdy <= pr * pr) {
-          player.stamina = Math.max(0, player.stamina - 10 * dt);
+          player.stamina = Math.max(0, player.stamina - 5 * dt);
           if ((player.fortressCcResistTime ?? 0) <= 0) {
             player.bleachDebuffTime = Math.max(player.bleachDebuffTime, 1.0);
           }
@@ -8544,7 +8544,7 @@ export class CombatSystem {
             const pdy = player.y - h.y;
             if (Math.abs(pdx) <= pr && Math.abs(pdy) <= pr && pdx * pdx + pdy * pdy <= pr * pr) {
               if (player.perfectDashWindow <= 0 && player.invuln <= 0) {
-                player.stamina = Math.max(0, player.stamina - 12);
+                player.stamina = Math.max(0, player.stamina - 8);
               }
               this.damagePlayer(ctx, h.damage, h.x, h.y, false, undefined, isUnblockable);
             }

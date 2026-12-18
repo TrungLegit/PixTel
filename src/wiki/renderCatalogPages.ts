@@ -277,6 +277,7 @@ export interface WikiClassEntry {
     shortTag: string;
     color: string;
     max: number;
+    perLevel?: number;
     regenPerSec: number;
     regenDelay: number;
     costs: {
@@ -1548,7 +1549,7 @@ export function renderClassesPageHtml(catalog: WikiCatalogData, opts: CatalogRen
           <span>Đánh ${formatNumber(cls.baseStats.atkCooldown)}s · [E] ${formatNumber(cls.baseStats.skillCooldown)}s · Dash ${formatNumber(cls.baseStats.dashCooldown)}s</span>
           ${
             cls.resource
-              ? `<span style="border-color:${safeHexColor(cls.resource.color)};color:${safeHexColor(cls.resource.color)}">${escapeHtml(cls.resource.name)} (${escapeHtml(cls.resource.shortTag)}) ${formatNumber(cls.resource.max)} · +${formatNumber(cls.resource.regenPerSec)}/s (trễ ${formatNumber(cls.resource.regenDelay)}s) · Dash ${formatNumber(cls.resource.costs.dash)} · Tụ ${formatNumber(cls.resource.costs.charge)} · [E] ${formatNumber(cls.resource.costs.skillE)}${cls.resource.costs.skillE2 > 0 ? ` · [E2] ${formatNumber(cls.resource.costs.skillE2)}` : ""}</span>`
+              ? `<span style="border-color:${safeHexColor(cls.resource.color)};color:${safeHexColor(cls.resource.color)}">${escapeHtml(cls.resource.name)} (${escapeHtml(cls.resource.shortTag)}) ${formatNumber(cls.resource.max)}${cls.resource.perLevel ? ` (+${formatNumber(cls.resource.perLevel)}/cấp)` : ""} · +${formatNumber(cls.resource.regenPerSec)}/s (trễ ${formatNumber(cls.resource.regenDelay)}s) · Chạy ${formatNumber(cls.resource.costs.sprintPerSec)}/s · Dash ${formatNumber(cls.resource.costs.dash)} · Tụ ${formatNumber(cls.resource.costs.charge)} · [E] ${formatNumber(cls.resource.costs.skillE)}${cls.resource.costs.skillE2 > 0 ? ` · [E2] ${formatNumber(cls.resource.costs.skillE2)}` : ""}</span>`
               : ""
           }
           ${

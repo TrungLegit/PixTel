@@ -2739,7 +2739,10 @@ body.is-mobile-touch.has-boss-bar #hud-layer #hud-objective-guide {
 }
 
 #mobile-touch-layer #touch-btn-sprint {
-  display: none !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 
 #mobile-touch-layer .touch-arc-btn.skill-btn.aiming {

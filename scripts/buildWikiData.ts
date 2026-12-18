@@ -393,6 +393,7 @@ export interface WikiClassEntry {
     shortTag: string;
     color: string;
     max: number;
+    perLevel: number;
     regenPerSec: number;
     regenDelay: number;
     costs: {
@@ -1860,6 +1861,7 @@ export function buildWikiCatalogFromMapDrops(mapDrops: MapDropsJson): WikiCatalo
         shortTag: cls.resource.shortTag,
         color: cls.resource.color,
         max: cls.resource.max,
+        perLevel: cls.resource.perLevel,
         regenPerSec: cls.resource.regenPerSec,
         regenDelay: cls.resource.regenDelay,
         costs: cls.resource.costs,

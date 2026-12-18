@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-17",
-  "latestVersion": "PIXTEL v4.7.1",
-  "totalEntries": 146,
+  "latestDate": "2026-12-18",
+  "latestVersion": "PIXTEL v4.7.2",
+  "totalEntries": 147,
   "versions": [
     {
       "versionGroup": "v4.7",
-      "count": 2,
-      "latestDate": "2026-12-17"
+      "count": 3,
+      "latestDate": "2026-12-18"
     },
     {
       "versionGroup": "v4.6",
@@ -132,6 +132,142 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-18-pixtel-v4-7-2-tai-can-bang-duong-cong-nang-l",
+      "rawTimestamp": "2026-12-18 07:55",
+      "date": "2026-12-18",
+      "time": "07:55",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot / Antigravity",
+      "title": "PIXTEL v4.7.2: Tái Cân Bằng Đường Cong Năng Lượng 5 Class & Sửa Lỗi Đốt Năng Lượng Khi Đi Bộ",
+      "commitOrBranch": "`main` (xây trên nền `1cf3bd1` `PIXTEL v4.7.1`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.7.2` — Rebalanced 5-Class Energy Curve & Zero-Drain Walking (**Suite 58** · `152/152 suites PASS`)",
+      "version": "PIXTEL v4.7.2",
+      "versionGroup": "v4.7",
+      "highlights": [
+        "**1. Sửa Gốc Rễ Lỗi \"Đi Bộ Một Chút Đã Cạn Năng Lượng\" (`src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`):**",
+        "Phát hiện và gỡ bỏ điều kiện ẩn `dist >= this.joyMaxR * 0.84` trong `MobileTouchUI._updateJoystick()` từng tự động ép `touchSprint = true` mỗi khi đẩy cần điều khiển đi bộ bình thường trên điện thoại (trong khi `#touch-btn-sprint` lại bị ẩn `display: none !important`, khiến người chơi Mobile vô tình đốt `10–14/s` và cạn sạch thanh năng lượng chỉ sau ~10s đi bộ).",
+        "Khôi phục nút bật/tắt `CHẠY` (`#touch-btn-sprint`, icon giày pixel + chữ `CHẠY`, `display: inline-flex`) ngay trong cụm `#touch-left-pills` bên cạnh `AUTO` / `NẠP`: đi bộ bằng joystick luôn tiêu hao **`0` năng lượng**, chỉ chạy nhanh khi chủ động bật `CHẠY` (Mobile) hoặc giữ `Shift` (PC).",
+        "**2. Cơ Chế Chạy Nhanh & Hồi Tài Nguyên Theo Ngữ Cảnh (`src/game.ts`, giữ nguyên 100% CRLF & `0 Math.hypot`):**",
+        "**Đi bộ thường:** `0` tiêu hao trên mọi bản đồ, hồi năng lượng liên tục.",
+        "**Làng An Toàn (`inSafeTown`):** Chạy nhanh **MIỄN PHÍ 100% (`0/s`)** kể cả khi năng lượng đang ở `0`, đồng thời vẫn hồi tài nguyên với tốc độ **`2.0×`** ngay cả lúc đang chạy.",
+        "**Thám hiểm ngoài giao tranh (`!inSafeTown && !inActiveCombat`):** Chạy nhanh chỉ tốn **`50%` `sprintPerSec`** (`1.5–2.25/s` → chạy liên tục **`60–73s`** ở Lv.1), trễ nhả chạy ngắn `<= 0.25s`, tốc độ hồi **`1.5×`** (`33–51/s`, đầy lại sau `~2.2–4.5s`).",
+        "**Trong giao tranh (`activeBossLock` / `activeTrial` / có quái `aggro`):** Chạy nhanh tốn `100%` mức đã hạ (`3.0–4.5/s` → chạy liên tục **`30–37s`**), trễ nhả chạy ngắn `<= 0.30s` (kỹ năng/Dash/Tụ lực vẫn giữ `regenDelay` riêng của từng Class), giữ nguyên `+40%` tốc hồi gần Pháo Tháp của Pixel Tinker (cộng dồn nhân với hệ số thám hiểm/Làng An Toàn).",
+        "**3. Tái Cân Bằng Đường Cong Tài Nguyên 5 Class, Tăng Trưởng Theo Cấp & Hoàn Trả Nội Tại (`src/data/classes.ts`, `src/systems/inventorySystem.ts`, `src/systems/combat.ts`):**",
+        "Bổ sung `perLevel` vào `ClassResourceProfile` và công thức `recalcPlayerStats()` (`baseResourceMax = max + lv * perLevel`):",
+        "**Prism Knight (`TL`):** `120` (+`3`/cấp), hồi `24/s` (từ `18`), trễ `0.55s` (từ `0.9s`), Chạy `4/s` (từ `12`), Dash `14` (từ `20`), Tụ `16` (từ `22`), `[E]` `14` (từ `18`), `[E2]` `8` (từ `10`), 5/5 Quang Năng hoàn **`+18 TL`** (từ `+15`).",
+        "**Chroma Mage (`ML`):** `150` (từ `140`, +`4`/cấp), hồi `22/s` (từ `14`), trễ `0.60s` (từ `1.0s`), Chạy `4.5/s` (từ `14`), Dash `15` (từ `22`), Tụ `18` (từ `24`), `[E]` `22` (từ `30`), Phản ứng hoàn **`+16 ML`** (từ `+12`).",
+        "**Bit Rogue (`NN`):** `110` (từ `100`, +`2`/cấp), hồi `34/s` (từ `28`), trễ `0.35s` (từ `0.5s`), Chạy `3/s` (từ `10`), Dash `10` (từ `15`), Tụ `14` (từ `20`), `[E]` `18` (từ `25`), `[E2]` vẫn `0`, Nổ Dấu Ấn hoàn **`+18 NN`** (từ `+15`).",
+        "**Pixel Tinker (`ĐN`):** `130` (từ `120`, +`3`/cấp), hồi `22/s` (từ `16`, gần Trụ `30.8/s`), trễ `0.55s` (từ `0.85s`), Chạy `4/s` (từ `12`), Dash `14` (từ `20`), Tụ `18` (từ `25`), `[E]` `24` (từ `32`).",
+        "**Chroma Ranger (`TT`):** `120` (từ `110`, +`3`/cấp), hồi `26/s` (từ `20`), trễ `0.45s` (từ `0.7s`), Chạy `3.5/s` (từ `11`), Dash `12` (từ `16`), Tụ `16` (từ `22`), `[E]` `16` (từ `20`), Nổ 3 tầng Điểm Yếu hoàn **`+15 TT`** (từ `+12`).",
+        "Làm mượt vùng hút tài nguyên từ quái/Boss trong `combat.ts`: `bleach_zone` `-10/s → -5/s`, `volt_snare` `-12 → -8`.",
+        "**4. Đồng Bộ Tooltip HUD, Sổ Tay, Màn Chọn Class, Wiki & Kiểm Thử Hồi Quy (`src/ui/{HUD,TutorialModal,ClassSelect}.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`, `tests/{classResourceOverdriveTests,featureTests}.ts`):**",
+        "Hiển thị rõ `+perLevel/cấp`, đi bộ `= 0`, chạy Làng An Toàn miễn phí & giảm 50% khi thám hiểm trong HUD/Tutorial/ClassSelect/Wiki (`public/data/wiki-catalog.json`).",
+        "Mở rộng **Suite 58** & cập nhật `featureTests.ts` khóa cứng đi bộ = 0 tiêu hao, chạy Làng An Toàn = 0 + hồi `2×`, chạy thám hiểm = 50% + hồi `1.5×`, chạy giao tranh + trễ nhả ngắn, tăng trưởng `perLevel` và không còn `joyMaxR * 0.84` trong `MobileTouchUI.ts`."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Sửa Gốc Rễ Lỗi \"Đi Bộ Một Chút Đã Cạn Năng Lượng\" (`src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`):**",
+          "depth": 0
+        },
+        {
+          "text": "Phát hiện và gỡ bỏ điều kiện ẩn `dist >= this.joyMaxR * 0.84` trong `MobileTouchUI._updateJoystick()` từng tự động ép `touchSprint = true` mỗi khi đẩy cần điều khiển đi bộ bình thường trên điện thoại (trong khi `#touch-btn-sprint` lại bị ẩn `display: none !important`, khiến người chơi Mobile vô tình đốt `10–14/s` và cạn sạch thanh năng lượng chỉ sau ~10s đi bộ).",
+          "depth": 1
+        },
+        {
+          "text": "Khôi phục nút bật/tắt `CHẠY` (`#touch-btn-sprint`, icon giày pixel + chữ `CHẠY`, `display: inline-flex`) ngay trong cụm `#touch-left-pills` bên cạnh `AUTO` / `NẠP`: đi bộ bằng joystick luôn tiêu hao **`0` năng lượng**, chỉ chạy nhanh khi chủ động bật `CHẠY` (Mobile) hoặc giữ `Shift` (PC).",
+          "depth": 1
+        },
+        {
+          "text": "**2. Cơ Chế Chạy Nhanh & Hồi Tài Nguyên Theo Ngữ Cảnh (`src/game.ts`, giữ nguyên 100% CRLF & `0 Math.hypot`):**",
+          "depth": 0
+        },
+        {
+          "text": "**Đi bộ thường:** `0` tiêu hao trên mọi bản đồ, hồi năng lượng liên tục.",
+          "depth": 1
+        },
+        {
+          "text": "**Làng An Toàn (`inSafeTown`):** Chạy nhanh **MIỄN PHÍ 100% (`0/s`)** kể cả khi năng lượng đang ở `0`, đồng thời vẫn hồi tài nguyên với tốc độ **`2.0×`** ngay cả lúc đang chạy.",
+          "depth": 1
+        },
+        {
+          "text": "**Thám hiểm ngoài giao tranh (`!inSafeTown && !inActiveCombat`):** Chạy nhanh chỉ tốn **`50%` `sprintPerSec`** (`1.5–2.25/s` → chạy liên tục **`60–73s`** ở Lv.1), trễ nhả chạy ngắn `<= 0.25s`, tốc độ hồi **`1.5×`** (`33–51/s`, đầy lại sau `~2.2–4.5s`).",
+          "depth": 1
+        },
+        {
+          "text": "**Trong giao tranh (`activeBossLock` / `activeTrial` / có quái `aggro`):** Chạy nhanh tốn `100%` mức đã hạ (`3.0–4.5/s` → chạy liên tục **`30–37s`**), trễ nhả chạy ngắn `<= 0.30s` (kỹ năng/Dash/Tụ lực vẫn giữ `regenDelay` riêng của từng Class), giữ nguyên `+40%` tốc hồi gần Pháo Tháp của Pixel Tinker (cộng dồn nhân với hệ số thám hiểm/Làng An Toàn).",
+          "depth": 1
+        },
+        {
+          "text": "**3. Tái Cân Bằng Đường Cong Tài Nguyên 5 Class, Tăng Trưởng Theo Cấp & Hoàn Trả Nội Tại (`src/data/classes.ts`, `src/systems/inventorySystem.ts`, `src/systems/combat.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Bổ sung `perLevel` vào `ClassResourceProfile` và công thức `recalcPlayerStats()` (`baseResourceMax = max + lv * perLevel`):",
+          "depth": 1
+        },
+        {
+          "text": "**Prism Knight (`TL`):** `120` (+`3`/cấp), hồi `24/s` (từ `18`), trễ `0.55s` (từ `0.9s`), Chạy `4/s` (từ `12`), Dash `14` (từ `20`), Tụ `16` (từ `22`), `[E]` `14` (từ `18`), `[E2]` `8` (từ `10`), 5/5 Quang Năng hoàn **`+18 TL`** (từ `+15`).",
+          "depth": 2
+        },
+        {
+          "text": "**Chroma Mage (`ML`):** `150` (từ `140`, +`4`/cấp), hồi `22/s` (từ `14`), trễ `0.60s` (từ `1.0s`), Chạy `4.5/s` (từ `14`), Dash `15` (từ `22`), Tụ `18` (từ `24`), `[E]` `22` (từ `30`), Phản ứng hoàn **`+16 ML`** (từ `+12`).",
+          "depth": 2
+        },
+        {
+          "text": "**Bit Rogue (`NN`):** `110` (từ `100`, +`2`/cấp), hồi `34/s` (từ `28`), trễ `0.35s` (từ `0.5s`), Chạy `3/s` (từ `10`), Dash `10` (từ `15`), Tụ `14` (từ `20`), `[E]` `18` (từ `25`), `[E2]` vẫn `0`, Nổ Dấu Ấn hoàn **`+18 NN`** (từ `+15`).",
+          "depth": 2
+        },
+        {
+          "text": "**Pixel Tinker (`ĐN`):** `130` (từ `120`, +`3`/cấp), hồi `22/s` (từ `16`, gần Trụ `30.8/s`), trễ `0.55s` (từ `0.85s`), Chạy `4/s` (từ `12`), Dash `14` (từ `20`), Tụ `18` (từ `25`), `[E]` `24` (từ `32`).",
+          "depth": 2
+        },
+        {
+          "text": "**Chroma Ranger (`TT`):** `120` (từ `110`, +`3`/cấp), hồi `26/s` (từ `20`), trễ `0.45s` (từ `0.7s`), Chạy `3.5/s` (từ `11`), Dash `12` (từ `16`), Tụ `16` (từ `22`), `[E]` `16` (từ `20`), Nổ 3 tầng Điểm Yếu hoàn **`+15 TT`** (từ `+12`).",
+          "depth": 2
+        },
+        {
+          "text": "Làm mượt vùng hút tài nguyên từ quái/Boss trong `combat.ts`: `bleach_zone` `-10/s → -5/s`, `volt_snare` `-12 → -8`.",
+          "depth": 1
+        },
+        {
+          "text": "**4. Đồng Bộ Tooltip HUD, Sổ Tay, Màn Chọn Class, Wiki & Kiểm Thử Hồi Quy (`src/ui/{HUD,TutorialModal,ClassSelect}.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`, `tests/{classResourceOverdriveTests,featureTests}.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Hiển thị rõ `+perLevel/cấp`, đi bộ `= 0`, chạy Làng An Toàn miễn phí & giảm 50% khi thám hiểm trong HUD/Tutorial/ClassSelect/Wiki (`public/data/wiki-catalog.json`).",
+          "depth": 1
+        },
+        {
+          "text": "Mở rộng **Suite 58** & cập nhật `featureTests.ts` khóa cứng đi bộ = 0 tiêu hao, chạy Làng An Toàn = 0 + hồi `2×`, chạy thám hiểm = 50% + hồi `1.5×`, chạy giao tranh + trễ nhả ngắn, tăng trưởng `perLevel` và không còn `joyMaxR * 0.84` trong `MobileTouchUI.ts`.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "src/data/classes.ts",
+        "src/systems/inventorySystem.ts",
+        "src/ui/MobileTouchUI.ts",
+        "src/ui/hudPreGameRedesign.css",
+        "src/game.ts",
+        "src/systems/combat.ts",
+        "src/ui/HUD.ts",
+        "src/ui/TutorialModal.ts",
+        "src/ui/ClassSelect.ts",
+        "scripts/buildWikiData.ts",
+        "src/wiki/renderCatalogPages.ts",
+        "tests/classResourceOverdriveTests.ts",
+        "tests/featureTests.ts",
+        "public/data/wiki-catalog.json",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`src/data/classes.ts`, `src/systems/inventorySystem.ts`, `src/ui/MobileTouchUI.ts`, `src/ui/hudPreGameRedesign.css`, `src/game.ts`, `src/systems/combat.ts`, `src/ui/HUD.ts`, `src/ui/TutorialModal.ts`, `src/ui/ClassSelect.ts`, `scripts/buildWikiData.ts`, `src/wiki/renderCatalogPages.ts`, `tests/classResourceOverdriveTests.ts`, `tests/featureTests.ts`, `public/data/wiki-catalog.json`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "`npm run typecheck` (`0` lỗi), `npm test` (**152/152 suites PASS**, gồm **Suite 58** mở rộng), `npm run build` (`0` circular chunk, `0` `>500 kB` chunk), `npm run build:server && node --check dist-server/coopServer.mjs`, `node scripts/check-secrets.mjs --strict`, `src/game.ts` giữ nguyên `100%` CRLF (`0` LF-only) & `0 Math.hypot(`, và `git -c core.whitespace=cr-at-eol diff --check -- ':!.brain/'` (exit `0`).",
+      "handoff": "Không có breaking change; save cũ tự động tính lại `maxStamina` theo đường cong mới + `perLevel` khi nạp game mà không mất dữ liệu.",
+      "nextSteps": "Push hai commit cục bộ `PIXTEL v4.7.1` (`1cf3bd1`) và `PIXTEL v4.7.2` lên `origin/main` khi người dùng yêu cầu."
+    },
     {
       "id": "2026-12-17-pixtel-v4-7-1-sua-triet-de-dung-hinh-intro-d",
       "rawTimestamp": "2026-12-17 20:45",

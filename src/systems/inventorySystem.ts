@@ -335,7 +335,7 @@ export function recalculatePlayerStats(
   player.critMult = Number((cdef.baseStats.critMult + alloc.crt * 0.03 + player.critDmgPct / 100).toFixed(2));
   player.elementBonus = eq.elementBonus + sets.elementBonus;
 
-  const baseResourceMax = cdef.resource?.max ?? 100;
+  const baseResourceMax = (cdef.resource?.max ?? 100) + lv * (cdef.resource?.perLevel ?? 0);
   player.maxStamina = Math.max(baseResourceMax, baseResourceMax + eq.maxStamina + sets.maxStamina);
   player.stamina = preserveHpRatio
     ? Math.min(player.maxStamina, player.stamina)
