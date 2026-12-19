@@ -36,41 +36,72 @@ def midi_to_hz(midi: int) -> float:
 
 
 def parse_bgm_tracks(source_path: Path = BGM_SOURCE) -> dict[str, dict[str, Any]]:
-    """Extracts BGM_TRACKS verbatim from src/audio/bgmSequencer.ts."""
+    """Extracts all BGM_TRACKS cleanly from src/audio/bgmSequencer.ts (including orchestral 64-step login/create/boss)."""
     text = source_path.read_text(encoding="utf-8")
     m = re.search(r"export const BGM_TRACKS:\s*Record<[^>]+>\s*=\s*\{(.*?)\n\};", text, re.S)
     if not m:
         raise RuntimeError(f"Could not locate BGM_TRACKS in {source_path}")
-    block = m.group(1)
+    # Strip single-line // comments so multi-line note arrays parse cleanly
+    block = re.sub(r"//[^\n]*", "", m.group(1))
 
-    track_re = re.compile(
-        r"(\w+):\s*\{\s*"
-        r"id:\s*\"([^\"]+)\",\s*"
-        r"label:\s*\"([^\"]+)\",\s*"
-        r"bpm:\s*(\d+(?:\.\d+)?),\s*"
-        r"leadWave:\s*\"(\w+)\",\s*"
-        r"bassWave:\s*\"(\w+)\",\s*"
-        r"leadNotes:\s*\[([^\]]+)\],\s*"
-        r"bassNotes:\s*\[([^\]]+)\],\s*"
-        r"leadGain:\s*(\d+(?:\.\d+)?),\s*"
-        r"bassGain:\s*(\d+(?:\.\d+)?),?",
-        re.S,
-    )
+    # Split top-level track entries by matching `  <key>: { ... },` with balanced braces
     tracks: dict[str, dict[str, Any]] = {}
-    for tm in track_re.finditer(block):
-        key = tm.group(1)
-        lead_notes = [int(x.strip()) for x in tm.group(7).split(",") if x.strip()]
-        bass_notes = [int(x.strip()) for x in tm.group(8).split(",") if x.strip()]
+    pos = 0
+    entry_re = re.compile(r"\b(\w+)\s*:\s*\{")
+    while pos < len(block):
+        em = entry_re.search(block, pos)
+        if not em:
+            break
+        key = em.group(1)
+        brace_start = em.end() - 1
+        depth = 0
+        end_idx = brace_start
+        while end_idx < len(block):
+            ch = block[end_idx]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            end_idx += 1
+        body = block[brace_start + 1 : end_idx]
+        pos = end_idx + 1
+
+        def _str_field(name: str, default: str = "") -> str:
+            fm = re.search(rf"\b{name}\s*:\s*\"([^\"]+)\"", body)
+            return fm.group(1) if fm else default
+
+        def _num_field(name: str, default: float = 0.0) -> float:
+            fm = re.search(rf"\b{name}\s*:\s*(\d+(?:\.\d+)?)", body)
+            return float(fm.group(1)) if fm else default
+
+        def _int_array(name: str) -> list[int]:
+            fm = re.search(rf"\b{name}\s*:\s*\[([^\]]+)\]", body, re.S)
+            if not fm:
+                return []
+            return [int(x.strip()) for x in fm.group(1).split(",") if x.strip()]
+
+        lead_notes = _int_array("leadNotes")
+        bass_notes = _int_array("bassNotes")
+        if not lead_notes or not bass_notes:
+            continue
         tracks[key] = {
-            "id": tm.group(2),
-            "label": tm.group(3),
-            "bpm": float(tm.group(4)),
-            "leadWave": tm.group(5),
-            "bassWave": tm.group(6),
+            "id": _str_field("id", key),
+            "label": _str_field("label", key),
+            "bpm": _num_field("bpm", 120.0),
+            "leadWave": _str_field("leadWave", "square"),
+            "bassWave": _str_field("bassWave", "triangle"),
+            "harmonyWave": _str_field("harmonyWave", "triangle"),
+            "arpWave": _str_field("arpWave", "triangle"),
             "leadNotes": lead_notes,
+            "harmonyNotes": _int_array("harmonyNotes"),
+            "arpNotes": _int_array("arpNotes"),
             "bassNotes": bass_notes,
-            "leadGain": float(tm.group(9)),
-            "bassGain": float(tm.group(10)),
+            "leadGain": _num_field("leadGain", 0.04),
+            "harmonyGain": _num_field("harmonyGain", 0.0),
+            "arpGain": _num_field("arpGain", 0.0),
+            "bassGain": _num_field("bassGain", 0.04),
         }
     if not tracks:
         raise RuntimeError("Parsed zero tracks from BGM_TRACKS")
@@ -106,15 +137,12 @@ def _render_voice_samples(
     out = [0.0] * total_samples
     for n in range(total_samples):
         if n < attack_samples:
-            # Smooth rise from near-zero to gain_amt
             t = n / attack_samples
             env = gain_amt * (0.04 + 0.96 * t)
         elif n < attack_samples + decay_samples:
             t = (n - attack_samples) / decay_samples
-            # Exponential decay matching WebAudio exponentialRampToValueAtTime
             env = gain_amt * (0.002 ** t)
         else:
-            # Tail fade-out to zero (zero clicks)
             rem = total_samples - (attack_samples + decay_samples)
             t = (n - (attack_samples + decay_samples)) / max(1, rem)
             env = gain_amt * 0.002 * max(0.0, 1.0 - t)
@@ -137,19 +165,29 @@ def _render_voice_samples(
 
 
 def synthesize_loop_bar(track: dict[str, Any], sample_rate: int = SAMPLE_RATE) -> tuple[list[float], list[float]]:
-    """Synthesizes one full 16-step bar of a PIXTEL BGM track in stereo."""
+    """Synthesizes one full 16/64-step bar of a PIXTEL BGM track in stereo (lead + harmony + arp + bass)."""
     bpm = float(track["bpm"])
     step_sec = (60.0 / bpm) / 2.0
     lead_notes: list[int] = track["leadNotes"]
+    harmony_notes: list[int] = track.get("harmonyNotes") or []
+    arp_notes: list[int] = track.get("arpNotes") or []
     bass_notes: list[int] = track["bassNotes"]
     n_steps = len(lead_notes)
     bar_samples = int(round(n_steps * step_sec * sample_rate))
 
-    # Scale relative gains cleanly up to rich mastering headroom (preserving exact lead/bass ratio)
-    max_g = max(float(track["leadGain"]), float(track["bassGain"]), 0.01)
-    norm_scale = 0.48 / max_g
+    # Scale relative gains cleanly up to rich mastering headroom (preserving exact layer ratios)
+    max_g = max(
+        float(track["leadGain"]),
+        float(track["bassGain"]),
+        float(track.get("harmonyGain") or 0.0),
+        float(track.get("arpGain") or 0.0),
+        0.01,
+    )
+    norm_scale = 0.44 / max_g
     lead_gain = float(track["leadGain"]) * norm_scale
     bass_gain = float(track["bassGain"]) * norm_scale
+    harm_gain = float(track.get("harmonyGain") or 0.0) * norm_scale * 0.82
+    arp_gain = float(track.get("arpGain") or 0.0) * norm_scale * 0.72
 
     # Render slightly past bar boundary and wrap tail cleanly so loops have zero seam clicks
     buf_l = [0.0] * bar_samples
@@ -168,11 +206,38 @@ def synthesize_loop_bar(track: dict[str, Any], sample_rate: int = SAMPLE_RATE) -
             )
             for j, s in enumerate(samples):
                 pos = (start_sample + j) % bar_samples
-                # Subtle stereo lead presence
                 buf_l[pos] += s * 0.94
                 buf_r[pos] += s * 1.04
 
-        bm = bass_notes[idx]
+        if idx < len(harmony_notes) and harmony_notes[idx] > 0 and harm_gain > 0.001:
+            samples = _render_voice_samples(
+                midi_to_hz(harmony_notes[idx]),
+                track.get("harmonyWave", "triangle"),
+                harm_gain,
+                step_sec * 0.88,
+                sample_rate,
+            )
+            for j, s in enumerate(samples):
+                pos = (start_sample + j) % bar_samples
+                buf_l[pos] += s * 1.05
+                buf_r[pos] += s * 0.90
+
+        if idx < len(arp_notes) and arp_notes[idx] > 0 and arp_gain > 0.001:
+            samples = _render_voice_samples(
+                midi_to_hz(arp_notes[idx]),
+                track.get("arpWave", "triangle"),
+                arp_gain,
+                step_sec * 0.65,
+                sample_rate,
+            )
+            pan_l = 0.78 if (idx % 2 == 0) else 1.08
+            pan_r = 1.08 if (idx % 2 == 0) else 0.78
+            for j, s in enumerate(samples):
+                pos = (start_sample + j) % bar_samples
+                buf_l[pos] += s * pan_l
+                buf_r[pos] += s * pan_r
+
+        bm = bass_notes[idx % len(bass_notes)]
         if bm > 0:
             samples = _render_voice_samples(
                 midi_to_hz(bm),

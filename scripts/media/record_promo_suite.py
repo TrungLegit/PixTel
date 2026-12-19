@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-PIXTEL v4.4.4 — Full Live 4-Player Co-op + Mobile Playwright Recording Suite.
+PIXTEL v4.7.2 — Full Live 4-Beat Intro + 4-Player Co-op + Mobile Playwright Recording Suite.
 
-Spawns real local Node WebSocket server (dist-server/coopServer.mjs on PORT=8787)
-and Vite dev server (127.0.0.1:5173), connects 4 REAL browser players (1 Host + 3
-Guests) plus a 5th Mobile Twin-Stick touch player, choreographs all 6 acts in
-100% genuine in-engine real-time, and compiles:
-  - 14 crisp screenshots in docs/media/*.png
-  - docs/media/gameplay-demo.mp4 (1280x720, h264, aac, <= 12 MB)
+Spawns real local Node WebSocket/REST server (dist-server/coopServer.mjs on PORT=8787)
+and Vite dev server (127.0.0.1:5173), records the live 4-Beat 60fps Cinematic Intro,
+connects 4 REAL browser players (1 Host + 3 Guests) plus a 5th Mobile Twin-Stick touch
+player, choreographs all acts in 100% genuine in-engine real-time, and compiles:
+  - 15 crisp screenshots in docs/media/*.png (including intro-boss-clash.png)
+  - docs/media/intro-cinematic.mp4 & intro-cinematic.gif (4-Beat 60fps Intro)
+  - docs/media/gameplay-demo.mp4 (1280x720, h264, aac, <= 11 MB)
   - marketing/videos/pixtel-trailer-youtube-16x9.mp4 (1280x720, h264, aac, <= 12 MB)
   - marketing/videos/pixtel-short-coop-puzzles-9x16.mp4 (720x1280, h264, aac, <= 12 MB)
   - marketing/videos/pixtel-short-community-vibe-9x16.mp4 (720x1280, h264, aac, <= 12 MB)
-  - 4 palette-optimized 640x360 GIFs (gameplay-demo.gif <= 4.5 MB, 3 chapter GIFs <= 3.0 MB)
+  - 5 palette-optimized 640x360 GIFs (gameplay-demo.gif, intro-cinematic.gif, 3 chapter GIFs)
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ SCRIPTS_MEDIA = REPO_ROOT / "scripts" / "media"
 WS_PORT = 8787
 VITE_PORT = 5173
 BASE_URL = f"http://127.0.0.1:{VITE_PORT}"
+API_URL = f"http://127.0.0.1:{WS_PORT}"
 WS_URL = f"ws://127.0.0.1:{WS_PORT}"
 
 
@@ -233,20 +235,27 @@ def snap_png(page: Page, out_path: Path) -> None:
             pass
 
 
-def capture_pregame_screens(browser: Browser) -> None:
+def capture_pregame_screens(browser: Browser, frames_root: Path) -> RecordedSegment:
     DOCS_MEDIA.mkdir(parents=True, exist_ok=True)
-    print("[pregame] Capturing onboarding / login / auth / character-create / class-select...")
+    print("[pregame] Recording live 4-Beat 60fps Cinematic Intro & capturing login / auth / character-create / class-select...")
 
-    # 1. Onboarding screens (?cinema=1)
+    # 1. Record full live 7.6s 4-Beat 60fps Cinematic Intro (?cinema=1), capturing Beat 3 THE ERASER clash + Beat 4 -> Login!
     ctx = browser.new_context(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
     page = ctx.new_page()
     page.goto(f"{BASE_URL}/?cinema=1", wait_until="domcontentloaded")
     page.wait_for_selector("#screen-login:not(.hidden)", timeout=20000)
-    page.wait_for_timeout(450)
+    intro_rec = FrameRecorder(page, frames_root)
+    seg_intro = intro_rec.record(
+        "act0_intro",
+        duration_sec=7.8,
+        target_fps=25.0,
+        shot_at=(5.5, DOCS_MEDIA / "intro-boss-clash.png"),
+    )
+    intro_rec.close()
     skip_btn = page.locator("#btn-login-skip-intro")
     if skip_btn.is_visible():
         skip_btn.click()
-    page.wait_for_timeout(700)
+    page.wait_for_timeout(600)
     snap_png(page, DOCS_MEDIA / "login-screen.png")
     print("[shot] docs/media/login-screen.png")
 
@@ -291,6 +300,7 @@ def capture_pregame_screens(browser: Browser) -> None:
     snap_png(p2, DOCS_MEDIA / "class-select.png")
     print("[shot] docs/media/class-select.png")
     ctx2.close()
+    return seg_intro
 
 
 HERO_SPECS = [
@@ -490,7 +500,7 @@ def spawn_player_page(browser: Browser, spec: dict[str, Any], is_mobile: bool = 
 
     ctx = browser.new_context(**ctx_kwargs)
     page = ctx.new_page()
-    url = f"{BASE_URL}/?ws={WS_URL}&onboarding=0&cinema=1"
+    url = f"{BASE_URL}/?api={API_URL}&ws={WS_URL}&onboarding=0&cinema=1"
     page.goto(url, wait_until="domcontentloaded")
     page.wait_for_selector("#screen-home:not(.hidden)", timeout=20000)
 
@@ -746,8 +756,9 @@ def capture_live_clips(work_dir: Path, skip_pregame: bool = False) -> dict[str, 
                 ],
             )
             try:
+                seg_act0: Optional[RecordedSegment] = None
                 if not skip_pregame:
-                    capture_pregame_screens(browser)
+                    seg_act0 = capture_pregame_screens(browser, frames_root)
 
                 # Spawn 4 REAL browser players + connect to real WS Co-op room
                 ctxs: list[BrowserContext] = []
@@ -1378,7 +1389,13 @@ def capture_live_clips(work_dir: Path, skip_pregame: bool = False) -> dict[str, 
                 # ============================================================
                 print("[act5] Mobile Twin-Stick 844x390 + Touch Drag Aim [E]")
                 recorder.close()
-                # Close P2/P3/P4 to free CPU and move P1 Host into restored Meadow so Mobile captures 20+ FPS 2P action!
+                # Explicitly leave co-op room on P2/P3/P4 before closing contexts so 25s rejoin grace does not hold seats
+                for gp in pages[1:]:
+                    try:
+                        gp.evaluate("() => window.__pixtel?.leaveCoopSession?.()")
+                    except Exception:
+                        pass
+                p1.wait_for_timeout(250)
                 for c in ctxs[1:]:
                     c.close()
                 p1.evaluate(
@@ -1443,22 +1460,34 @@ def capture_live_clips(work_dir: Path, skip_pregame: bool = False) -> dict[str, 
                 mob_page.wait_for_timeout(450)
 
                 mob_recorder = FrameRecorder(mob_page, frames_root)
-                mob_state = {"joy": False, "aim": False, "fire": False}
+                mob_state = {"walk": False, "sprint": False, "aim": False, "fire": False}
 
                 def mob_step(elapsed: float) -> None:
-                    if not mob_state["joy"]:
-                        mob_state["joy"] = True
+                    if not mob_state["walk"]:
+                        mob_state["walk"] = True
                         mob_page.evaluate(
                             """() => {
                               const g = window.__pixtel;
-                              g.touchMoveX = -0.92; g.touchMoveY = -0.18; g.touchSprint = true;
+                              // v4.7.2: Normal joystick walk uses 0 energy!
+                              g.touchMoveX = -0.88; g.touchMoveY = -0.14; g.touchSprint = false;
                               const jb = document.getElementById("touch-joy-base");
                               const jk = document.getElementById("touch-joy-knob");
-                              if (jb) jb.classList.add("active", "sprinting");
-                              if (jk) jk.style.transform = "translate(-28px, -6px)";
+                              if (jb) jb.classList.add("active");
+                              if (jk) jk.style.transform = "translate(-26px, -4px)";
                             }"""
                         )
-                    elif elapsed >= 1.1 and not mob_state["aim"]:
+                    elif elapsed >= 0.85 and not mob_state["sprint"]:
+                        mob_state["sprint"] = True
+                        mob_page.evaluate(
+                            """() => {
+                              const g = window.__pixtel;
+                              // Explicitly toggle CHẠY sprint pill on
+                              g.touchSprint = true;
+                              document.getElementById("touch-btn-sprint")?.classList.add("on");
+                              document.getElementById("touch-joy-base")?.classList.add("sprinting");
+                            }"""
+                        )
+                    elif elapsed >= 1.4 and not mob_state["aim"]:
                         mob_state["aim"] = True
                         mob_page.evaluate(
                             """() => {
@@ -1468,7 +1497,7 @@ def capture_live_clips(work_dir: Path, skip_pregame: bool = False) -> dict[str, 
                               g.updateMobileSkillAim(-0.95, -0.15, false);
                             }"""
                         )
-                    elif elapsed >= 2.6 and not mob_state["fire"]:
+                    elif elapsed >= 2.7 and not mob_state["fire"]:
                         mob_state["fire"] = True
                         mob_page.evaluate(
                             """() => {
@@ -1477,6 +1506,7 @@ def capture_live_clips(work_dir: Path, skip_pregame: bool = False) -> dict[str, 
                               sk?.classList.remove("aiming", "cancel-aim");
                               g.commitMobileSkillAim();
                               g.touchMoveX = 0; g.touchMoveY = 0; g.touchSprint = false;
+                              document.getElementById("touch-btn-sprint")?.classList.remove("on");
                               document.getElementById("touch-joy-base")?.classList.remove("active", "sprinting");
                               const jk = document.getElementById("touch-joy-knob");
                               if (jk) jk.style.transform = "translate(0px, 0px)";
@@ -1484,7 +1514,7 @@ def capture_live_clips(work_dir: Path, skip_pregame: bool = False) -> dict[str, 
                               g.mobileEndAttack();
                             }"""
                         )
-                    elif elapsed >= 3.3:
+                    elif elapsed >= 3.4:
                         mob_page.evaluate(
                             """() => {
                               const g = window.__pixtel;
@@ -1524,12 +1554,12 @@ def capture_live_clips(work_dir: Path, skip_pregame: bool = False) -> dict[str, 
     # ========================================================================
     # COMPOSE OVERLAYS, AUDIO, MP4s, SHORTS & GIFs
     # ========================================================================
-    print("[post] Rendering trailer overlays & outro end card...")
-    ensure_overlay_assets(overlay_dir)
-
     # Compile intermediate 1280x720 30fps silent video clips for each segment
     seg_mp4s: dict[str, Path] = {}
-    all_segs = [
+    all_segs: list[tuple[RecordedSegment, str]] = []
+    if seg_act0 is not None:
+        all_segs.append((seg_act0, "fps=30,scale=1280:720:flags=neighbor,format=yuv420p"))
+    all_segs.extend([
         (seg_act1, "fps=30,scale=1280:720:flags=neighbor,format=yuv420p"),
         (seg_act2, "fps=30,scale=1280:720:flags=neighbor,format=yuv420p"),
         (seg_act3a, "fps=30,scale=1280:720:flags=neighbor,format=yuv420p"),
@@ -1541,7 +1571,7 @@ def capture_live_clips(work_dir: Path, skip_pregame: bool = False) -> dict[str, 
         (seg_act4b_forge, "fps=30,scale=1280:720:flags=neighbor,format=yuv420p"),
         (seg_act4b_map, "fps=30,scale=1280:720:flags=neighbor,format=yuv420p"),
         (seg_act5, "fps=30,scale=1266:585:flags=neighbor,pad=1280:720:7:67:color=#090712,format=yuv420p"),
-    ]
+    ])
     for seg, vf in all_segs:
         mp4_p = clips_dir / f"{seg.name}.mp4"
         compile_segment_mp4(seg, mp4_p, vf=vf)
@@ -1556,7 +1586,7 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
     DOCS_MEDIA.mkdir(parents=True, exist_ok=True)
     MKT_VIDEOS.mkdir(parents=True, exist_ok=True)
 
-    print("[post] Rendering trailer overlays & outro end card...")
+    print("[post] Rendering v4.7.2 trailer overlays & outro end card...")
     ensure_overlay_assets(overlay_dir)
 
     # Outro 4.0s clip from Chromium-rendered outro_16x9.png
@@ -1578,6 +1608,24 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
         )
         return float(r.stdout.strip())
 
+    has_intro = "act0_intro" in seg_mp4s and seg_mp4s["act0_intro"].is_file()
+    intro_cut_mp4 = clips_dir / "act0_intro_cut.mp4"
+    d0_full = 0.0
+    d0 = 0.0
+    if has_intro:
+        d0_full = probe_dur(seg_mp4s["act0_intro"])
+        # Punchy Beat 2 -> Beat 3 THE ERASER Clash -> Beat 4 reveal (4.6s) to open trailer/demo!
+        ss_intro = max(0.0, min(2.6, d0_full - 4.6))
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-ss", f"{ss_intro:.2f}", "-t", "4.6", "-i", str(seg_mp4s["act0_intro"]),
+                "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", "30", "-pix_fmt", "yuv420p",
+                str(intro_cut_mp4),
+            ],
+            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        d0 = probe_dur(intro_cut_mp4)
+
     d1 = probe_dur(seg_mp4s["act1_awakening"])
     d2 = probe_dur(seg_mp4s["act2_coop_boss"])
     d3a = probe_dur(seg_mp4s["act3a_pads"])
@@ -1587,8 +1635,9 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
     d5 = probe_dur(seg_mp4s["act5_mobile"])
     d6 = probe_dur(outro_mp4)
 
-    t_act2 = d1
-    t_act3 = d1 + d2
+    t_act1 = d0
+    t_act2 = t_act1 + d1
+    t_act3 = t_act2 + d2
     t_act4 = t_act3 + d3a + d3b
     t_act5 = t_act4 + d4a + d4_ui
     t_act6 = t_act5 + d5
@@ -1596,17 +1645,22 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
 
     cues_json = audio_dir / "cues.json"
     audio_dir.mkdir(parents=True, exist_ok=True)
-    cues_data = {
+    trailer_bgm: list[dict[str, Any]] = []
+    if has_intro:
+        trailer_bgm.append({"track": "login", "duration": d0})
+    trailer_bgm.extend([
+        {"track": "meadow", "duration": d1},
+        {"track": "boss", "duration": d2},
+        {"track": "quartz", "duration": d3a + d3b},
+        {"track": "town", "duration": d4a + d4_ui + d5 + d6 + 1.0},
+    ])
+    cues_data: dict[str, Any] = {
         "trailer_16x9": {
             "duration": total_trailer,
-            "bgm_segments": [
-                {"track": "meadow", "duration": d1},
-                {"track": "boss", "duration": d2},
-                {"track": "quartz", "duration": d3a + d3b},
-                {"track": "town", "duration": d4a + d4_ui + d5 + d6 + 1.0},
-            ],
+            "bgm_segments": trailer_bgm,
             "sfx": [
-                {"file": "waypoint_chime.ogg", "at": 2.25, "vol": 0.95},
+                *([{"file": "boss_roar_warden.ogg", "at": 2.1, "vol": 0.85}, {"file": "waypoint_chime.ogg", "at": max(0.5, d0 - 0.8), "vol": 0.90}] if has_intro else []),
+                {"file": "waypoint_chime.ogg", "at": t_act1 + 2.25, "vol": 0.95},
                 {"file": "boss_roar_warden.ogg", "at": t_act2 + 0.4, "vol": 1.00},
                 {"file": "coop_ping.ogg", "at": t_act2 + 3.8, "vol": 0.85},
                 {"file": "waypoint_chime.ogg", "at": t_act2 + 5.6, "vol": 0.90},
@@ -1623,14 +1677,10 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
         },
         "demo_16x9": {
             "duration": total_trailer,
-            "bgm_segments": [
-                {"track": "meadow", "duration": d1},
-                {"track": "boss", "duration": d2},
-                {"track": "quartz", "duration": d3a + d3b},
-                {"track": "town", "duration": d4a + d4_ui + d5 + d6 + 1.0},
-            ],
+            "bgm_segments": trailer_bgm,
             "sfx": [
-                {"file": "waypoint_chime.ogg", "at": 2.25, "vol": 0.95},
+                *([{"file": "waypoint_chime.ogg", "at": max(0.5, d0 - 0.8), "vol": 0.88}] if has_intro else []),
+                {"file": "waypoint_chime.ogg", "at": t_act1 + 2.25, "vol": 0.95},
                 {"file": "boss_roar_warden.ogg", "at": t_act2 + 0.4, "vol": 1.00},
                 {"file": "chest_open.ogg", "at": t_act2 + 9.2, "vol": 0.95},
                 {"file": "coop_ping.ogg", "at": t_act3 + 0.4, "vol": 0.90},
@@ -1667,13 +1717,25 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
             ],
         },
     }
+    if has_intro:
+        cues_data["intro_16x9"] = {
+            "duration": d0_full,
+            "bgm_segments": [{"track": "login", "duration": d0_full + 1.0}],
+            "sfx": [
+                {"file": "boss_roar_warden.ogg", "at": min(4.8, max(0.5, d0_full - 2.6)), "vol": 0.82},
+                {"file": "waypoint_chime.ogg", "at": min(6.6, max(1.0, d0_full - 1.0)), "vol": 0.92},
+            ],
+        }
     cues_json.write_text(json.dumps(cues_data, indent=2), encoding="utf-8")
     subprocess.run(
         [sys.executable, str(SCRIPTS_MEDIA / "synth_pixtel_audio.py"), "--cues", str(cues_json), "--out-dir", str(audio_dir)],
         check=True,
     )
 
-    ordered_clips = [
+    ordered_clips: list[Path] = []
+    if has_intro:
+        ordered_clips.append(intro_cut_mp4)
+    ordered_clips.extend([
         seg_mp4s["act1_awakening"],
         seg_mp4s["act2_coop_boss"],
         seg_mp4s["act3a_pads"],
@@ -1686,7 +1748,7 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
         seg_mp4s["act4b_map"],
         seg_mp4s["act5_mobile"],
         outro_mp4,
-    ]
+    ])
     full_concat = clips_dir / "full_16x9.txt"
     full_concat.write_text("\n".join(f"file '{p.as_posix()}'" for p in ordered_clips) + "\n", encoding="utf-8")
     raw_16x9 = clips_dir / "raw_16x9.mp4"
@@ -1703,7 +1765,7 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
         extra_inputs: Optional[list[str]] = None,
         max_mb: float = 11.2,
     ) -> None:
-        for crf in (22, 24, 26):
+        for crf in (22, 24, 26, 28):
             cmd = ["ffmpeg", "-y", "-i", str(in_video), "-i", str(in_audio)]
             if extra_inputs:
                 cmd.extend(extra_inputs)
@@ -1723,31 +1785,58 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
                 break
         print(f"[mp4] {out_mp4.relative_to(REPO_ROOT)}: {out_mp4.stat().st_size / (1024*1024):.2f} MB")
 
-    # 1. docs/media/gameplay-demo.mp4 (under 9.6 MB for README/press portability)
-    encode_final_mp4(raw_16x9, audio_dir / "demo_16x9.wav", DOCS_MEDIA / "gameplay-demo.mp4", max_mb=9.6)
+    # 0. docs/media/intro-cinematic.mp4 (full 4-Beat 60fps Cinematic Intro with 64-step orchestral login overture)
+    if has_intro:
+        encode_final_mp4(
+            seg_mp4s["act0_intro"],
+            audio_dir / "intro_16x9.wav",
+            DOCS_MEDIA / "intro-cinematic.mp4",
+            max_mb=4.2,
+        )
+
+    # 1. docs/media/gameplay-demo.mp4 (under 10.5 MB for README/press portability)
+    encode_final_mp4(raw_16x9, audio_dir / "demo_16x9.wav", DOCS_MEDIA / "gameplay-demo.mp4", max_mb=10.5)
 
     # 2. marketing/videos/pixtel-trailer-youtube-16x9.mp4
-    ov_inputs = [
-        "-i", str(overlay_dir / "overlay_act1.png"),
-        "-i", str(overlay_dir / "overlay_act2.png"),
-        "-i", str(overlay_dir / "overlay_act3.png"),
-        "-i", str(overlay_dir / "overlay_act4.png"),
-        "-i", str(overlay_dir / "overlay_act5.png"),
-    ]
-    fc_trailer = (
-        f"[0:v][2:v]overlay=0:0:enable='between(t,0.3,{min(t_act2-0.4, 3.6):.2f})'[v1];"
-        f"[v1][3:v]overlay=0:0:enable='between(t,{t_act2+0.3:.2f},{t_act2+3.6:.2f})'[v2];"
-        f"[v2][4:v]overlay=0:0:enable='between(t,{t_act3+0.3:.2f},{t_act3+3.6:.2f})'[v3];"
-        f"[v3][5:v]overlay=0:0:enable='between(t,{t_act4+0.3:.2f},{t_act4+3.6:.2f})'[v4];"
-        f"[v4][6:v]overlay=0:0:enable='between(t,{t_act5+0.2:.2f},{t_act5+3.4:.2f})'[vout]"
-    )
+    if has_intro:
+        ov_inputs = [
+            "-i", str(overlay_dir / "overlay_act0.png"),
+            "-i", str(overlay_dir / "overlay_act1.png"),
+            "-i", str(overlay_dir / "overlay_act2.png"),
+            "-i", str(overlay_dir / "overlay_act3.png"),
+            "-i", str(overlay_dir / "overlay_act4.png"),
+            "-i", str(overlay_dir / "overlay_act5.png"),
+        ]
+        fc_trailer = (
+            f"[0:v][2:v]overlay=0:0:enable='between(t,0.2,{min(t_act1-0.3, 3.2):.2f})'[v0];"
+            f"[v0][3:v]overlay=0:0:enable='between(t,{t_act1+0.3:.2f},{t_act1+3.6:.2f})'[v1];"
+            f"[v1][4:v]overlay=0:0:enable='between(t,{t_act2+0.3:.2f},{t_act2+3.6:.2f})'[v2];"
+            f"[v2][5:v]overlay=0:0:enable='between(t,{t_act3+0.3:.2f},{t_act3+3.6:.2f})'[v3];"
+            f"[v3][6:v]overlay=0:0:enable='between(t,{t_act4+0.3:.2f},{t_act4+3.6:.2f})'[v4];"
+            f"[v4][7:v]overlay=0:0:enable='between(t,{t_act5+0.2:.2f},{t_act5+3.4:.2f})'[vout]"
+        )
+    else:
+        ov_inputs = [
+            "-i", str(overlay_dir / "overlay_act1.png"),
+            "-i", str(overlay_dir / "overlay_act2.png"),
+            "-i", str(overlay_dir / "overlay_act3.png"),
+            "-i", str(overlay_dir / "overlay_act4.png"),
+            "-i", str(overlay_dir / "overlay_act5.png"),
+        ]
+        fc_trailer = (
+            f"[0:v][2:v]overlay=0:0:enable='between(t,0.3,{min(t_act2-0.4, 3.6):.2f})'[v1];"
+            f"[v1][3:v]overlay=0:0:enable='between(t,{t_act2+0.3:.2f},{t_act2+3.6:.2f})'[v2];"
+            f"[v2][4:v]overlay=0:0:enable='between(t,{t_act3+0.3:.2f},{t_act3+3.6:.2f})'[v3];"
+            f"[v3][5:v]overlay=0:0:enable='between(t,{t_act4+0.3:.2f},{t_act4+3.6:.2f})'[v4];"
+            f"[v4][6:v]overlay=0:0:enable='between(t,{t_act5+0.2:.2f},{t_act5+3.4:.2f})'[vout]"
+        )
     encode_final_mp4(
         raw_16x9,
         audio_dir / "trailer_16x9.wav",
         MKT_VIDEOS / "pixtel-trailer-youtube-16x9.mp4",
         vf_filter=fc_trailer,
         extra_inputs=ov_inputs,
-        max_mb=11.4,
+        max_mb=11.8,
     )
 
     # 3. 9:16 Vertical Short 1: Co-op Puzzles + Obby Laser (720x1280)
@@ -1768,7 +1857,6 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
         ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(short1_concat), "-c", "copy", str(short1_raw)],
         check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
-    # Use 960x720 center-crop scaled to 720x540 inside the 720x720 window so all 4 puzzle pads + Obby pads/goal fit cleanly
     fc_short1 = (
         "[0:v]crop=960:720:160:0,scale=720:540:flags=lanczos,pad=720:1280:0:358:color=#090712[base];"
         "[base][2:v]overlay=0:0[vout]"
@@ -1813,7 +1901,7 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
         extra_inputs=["-i", str(overlay_dir / "short_community_frame.png")],
     )
 
-    # 5. Encode 4 Crisp 640x360 GIFs (dither=none keeps pixel edges sharp & shrinks LZW size!)
+    # 5. Encode 5 Crisp 640x360 GIFs (dither=none keeps pixel edges sharp & shrinks LZW size!)
     def encode_gif(in_mp4: Path, out_gif: Path, max_mb: float, max_dur: Optional[float] = None) -> None:
         pal = clips_dir / f"{out_gif.stem}_pal.png"
         for fps_val, colors in ((10, 96), (9, 64), (7, 48), (6, 32)):
@@ -1830,14 +1918,21 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
                 break
         print(f"[gif] {out_gif.relative_to(REPO_ROOT)}: {out_gif.stat().st_size / (1024*1024):.2f} MB")
 
-    # Build a crisp 16s 5-act highlight reel for gameplay-demo.gif covering ALL 5 acts cleanly!
-    hl_segs = [
-        ("hl_1.mp4", seg_mp4s["act1_awakening"], 1.8, 3.2),
-        ("hl_2.mp4", seg_mp4s["act2_coop_boss"], 4.2, 4.0),
-        ("hl_3.mp4", seg_mp4s["act3a_pads"], 1.8, 3.2),
-        ("hl_4.mp4", seg_mp4s["act4a_town"], 1.2, 3.2),
-        ("hl_5.mp4", seg_mp4s["act5_mobile"], 0.8, 2.4),
-    ]
+    # Dedicated 4-Beat 60fps Intro GIF
+    if has_intro:
+        encode_gif(seg_mp4s["act0_intro"], DOCS_MEDIA / "intro-cinematic.gif", max_mb=3.1)
+
+    # Build a crisp ~16.5s highlight reel for gameplay-demo.gif covering Intro Clash + ALL 5 gameplay acts!
+    hl_segs: list[tuple[str, Path, float, float]] = []
+    if has_intro:
+        hl_segs.append(("hl_0.mp4", seg_mp4s["act0_intro"], max(0.0, d0_full - 3.2), 2.8))
+    hl_segs.extend([
+        ("hl_1.mp4", seg_mp4s["act1_awakening"], 1.8, 2.8),
+        ("hl_2.mp4", seg_mp4s["act2_coop_boss"], 4.2, 3.6),
+        ("hl_3.mp4", seg_mp4s["act3a_pads"], 1.8, 2.8),
+        ("hl_4.mp4", seg_mp4s["act4a_town"], 1.2, 2.6),
+        ("hl_5.mp4", seg_mp4s["act5_mobile"], 0.8, 2.2),
+    ])
     hl_paths: list[Path] = []
     for hname, src_mp4, ss_t, dur_t in hl_segs:
         hp = clips_dir / hname
@@ -1873,9 +1968,9 @@ def package_media(work_dir: Path, seg_mp4s: dict[str, Path]) -> None:
     encode_gif(comm_mp4, DOCS_MEDIA / "community-hub.gif", max_mb=2.85)
 
     # 6. Compose all 4 Key Art & Marketing PNGs using newly captured live screenshots!
-    print("[cards] Composing Key Art & Marketing PNGs from real captured screenshots...")
+    print("[cards] Composing v4.7.2 Key Art & Marketing PNGs from real captured screenshots...")
     subprocess.run([sys.executable, str(SCRIPTS_MEDIA / "compose_cards.py"), "--mode", "cards"], check=True)
-    print("[done] Complete PIXTEL promo suite built successfully!")
+    print("[done] Complete PIXTEL v4.7.2 promo suite built successfully!")
 
 
 def run_suite(skip_pregame: bool = False, repack_only: bool = False) -> None:
@@ -1896,6 +1991,9 @@ def run_suite(skip_pregame: bool = False, repack_only: bool = False) -> None:
     )
     if repack_only:
         seg_mp4s = {name: clips_dir / f"{name}.mp4" for name in seg_names}
+        intro_p = clips_dir / "act0_intro.mp4"
+        if intro_p.is_file():
+            seg_mp4s["act0_intro"] = intro_p
         for name, p in seg_mp4s.items():
             if not p.is_file():
                 raise FileNotFoundError(f"Missing clip for --repack-only ({name}): {p}")
@@ -1909,7 +2007,7 @@ def run_suite(skip_pregame: bool = False, repack_only: bool = False) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Record full PIXTEL 4P Co-op + Mobile promo suite.")
+    parser = argparse.ArgumentParser(description="Record full PIXTEL v4.7.2 4-Beat Intro + 4P Co-op + Mobile promo suite.")
     parser.add_argument("--skip-pregame", action="store_true")
     parser.add_argument("--repack-only", action="store_true")
     args = parser.parse_args()

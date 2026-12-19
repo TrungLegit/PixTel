@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "sourceFile": "DEV_LOG.md",
-  "latestDate": "2026-12-18",
+  "latestDate": "2026-12-19",
   "latestVersion": "PIXTEL v4.7.2",
-  "totalEntries": 147,
+  "totalEntries": 148,
   "versions": [
     {
       "versionGroup": "v4.7",
-      "count": 3,
-      "latestDate": "2026-12-18"
+      "count": 4,
+      "latestDate": "2026-12-19"
     },
     {
       "versionGroup": "v4.6",
@@ -132,6 +132,92 @@
     }
   ],
   "entries": [
+    {
+      "id": "2026-12-19-pixtel-v4-7-2-media-readme-live-video-deploy",
+      "rawTimestamp": "2026-12-19 14:05",
+      "date": "2026-12-19",
+      "time": "14:05",
+      "timezone": "UTC+7",
+      "author": "chu0n6-iot / Antigravity",
+      "title": "PIXTEL v4.7.2 Media, README & Live Video Deployment (+ Vá Quầng Đen Màn Tạo Nhân Vật)",
+      "commitOrBranch": "`main` (xây trên nền `845f497` `PIXTEL v4.7.2`)",
+      "commitNotes": [],
+      "stage": "`PIXTEL v4.7.2` — Live Playtest Recording Suite, README/PressKit Overhaul, Transparent Create-Stage Light Fix & GitHub Release `v4.7.2` Video CDN Deployment (**152/152 suites PASS**)",
+      "version": "PIXTEL v4.7.2",
+      "versionGroup": "v4.7",
+      "highlights": [
+        "**1. Chơi Thử Thực Tế & Quay Trọn Bộ Video / GIF / Ảnh `PIXTEL v4.7.2` (`scripts/media/{record_promo_suite,synth_pixtel_audio,compose_cards}.py`):**",
+        "Nâng cấp `synth_pixtel_audio.py` đọc chuẩn toàn bộ 13 track `BGM_TRACKS` gồm các bản giao hưởng 64 bước có comment (`login`, `create`, `boss`) và tổng hợp thêm lớp `harmonyNotes` + `arpNotes` stereo 16-bit.",
+        "Nâng cấp `record_promo_suite.py` bổ sung **Hồi 0: Intro Điện Ảnh 16-Bit 4 Beat 60 FPS** (`act0_intro` đạt **53.9 real PNG fps** qua CDP screencast, xuất riêng `docs/media/intro-cinematic.mp4` `7.80s / 4.49 MB` & `intro-cinematic.gif` `2.46 MB` cùng ảnh cao trào `docs/media/intro-boss-clash.png`), truyền đủ `?api=` & `?ws=` cục bộ, gọi `leaveCoopSession()` thoát phòng sạch trước Hồi 5 Mobile (tương thích `25s` rejoin grace `v4.6.2`), và quay Hồi 5 Mobile (`844×390`, **42.6 real fps**) thể hiện rõ đi bộ `= 0` năng lượng + nút bật/tắt `CHẠY` riêng + kéo ngắm `[E]`.",
+        "Xuất đồng bộ 5 video MP4 HD (`intro-cinematic.mp4`, `gameplay-demo.mp4` `57.77s / 11.44 MB`, `pixtel-trailer-youtube-16x9.mp4` `57.77s / 11.40 MB`, `pixtel-short-coop-puzzles-9x16.mp4` `14.23s / 1.57 MB`, `pixtel-short-community-vibe-9x16.mp4` `15.37s / 3.36 MB`), 5 GIF động (`640×360`), 15 ảnh chụp thực tế `docs/media/*.png` và 4 ảnh Key Art `v4.7.2` (`public/og-banner.png`, `youtube-thumbnail-1280x720.png`, `itch-cover-630x500.png`, `social-square-1080x1080.png`).",
+        "**2. Vá Lỗi Quầng Tròn Đen Khi Xem Trước `[E]` / `[Q]` Trên Màn Tạo Nhân Vật (`src/ui/ClassSelect.ts`, `src/graphics/createScene.ts`):**",
+        "Phát hiện qua kiểm tra trực quan `docs/media/character-create.png`: `MockupTempleStageRenderer` (và `_blitPreviewLayer` / `CreateSceneRenderer.drawFxLayer`) từng đổ thô `fxFrame.light` (có `alpha = 255` trên pixel gần đen) bằng `lighter` lên canvas trong suốt, tạo ra đĩa tròn đen lớn che phông nền sao Aethel.",
+        "Bổ sung chuyển đổi unpremultiplied alpha (`copyLightBufferUnpremultiplied`, `a = max(r, g, b)`, `RGB * 255 / a`) xóa sạch 100% đĩa đen trong khi giữ nguyên ánh sáng cộng hưởng; chụp lại `docs/media/character-create.png` trong suốt, sắc nét.",
+        "**3. Đại Tu `README.md`, `marketing/PRESS_KIT.md` & Deploy Lên GitHub / Pages / Release `v4.7.2`:**",
+        "Cập nhật toàn diện `README.md` và `marketing/PRESS_KIT.md` từ `v4.4.4` lên **`PIXTEL v4.7.2`** (tóm tắt tiến hóa `v4.5.0 → v4.7.2`, bảng 5 Thanh Tài Nguyên mới, 420 vật phẩm / 366 trang bị / 196 vũ khí, 13 NPC PA1, 27 quái & 8 Raid Boss 3 Phase, 4 trụ cột GIF gồm `intro-cinematic.gif`, 15 ảnh chụp mới, và bảng 5 video HD kèm link CDN từ GitHub Release `v4.7.2`).",
+        "Push toàn bộ commit (`v4.7.1`, `v4.7.2` + media/README) lên `origin/main` kích hoạt GitHub Actions deploy live **GitHub Pages + Cloudflare Pages**, đồng thời phát hành **GitHub Release `v4.7.2`** đính kèm đủ 5 video MP4 HD."
+      ],
+      "bullets": [
+        {
+          "text": "**1. Chơi Thử Thực Tế & Quay Trọn Bộ Video / GIF / Ảnh `PIXTEL v4.7.2` (`scripts/media/{record_promo_suite,synth_pixtel_audio,compose_cards}.py`):**",
+          "depth": 0
+        },
+        {
+          "text": "Nâng cấp `synth_pixtel_audio.py` đọc chuẩn toàn bộ 13 track `BGM_TRACKS` gồm các bản giao hưởng 64 bước có comment (`login`, `create`, `boss`) và tổng hợp thêm lớp `harmonyNotes` + `arpNotes` stereo 16-bit.",
+          "depth": 1
+        },
+        {
+          "text": "Nâng cấp `record_promo_suite.py` bổ sung **Hồi 0: Intro Điện Ảnh 16-Bit 4 Beat 60 FPS** (`act0_intro` đạt **53.9 real PNG fps** qua CDP screencast, xuất riêng `docs/media/intro-cinematic.mp4` `7.80s / 4.49 MB` & `intro-cinematic.gif` `2.46 MB` cùng ảnh cao trào `docs/media/intro-boss-clash.png`), truyền đủ `?api=` & `?ws=` cục bộ, gọi `leaveCoopSession()` thoát phòng sạch trước Hồi 5 Mobile (tương thích `25s` rejoin grace `v4.6.2`), và quay Hồi 5 Mobile (`844×390`, **42.6 real fps**) thể hiện rõ đi bộ `= 0` năng lượng + nút bật/tắt `CHẠY` riêng + kéo ngắm `[E]`.",
+          "depth": 1
+        },
+        {
+          "text": "Xuất đồng bộ 5 video MP4 HD (`intro-cinematic.mp4`, `gameplay-demo.mp4` `57.77s / 11.44 MB`, `pixtel-trailer-youtube-16x9.mp4` `57.77s / 11.40 MB`, `pixtel-short-coop-puzzles-9x16.mp4` `14.23s / 1.57 MB`, `pixtel-short-community-vibe-9x16.mp4` `15.37s / 3.36 MB`), 5 GIF động (`640×360`), 15 ảnh chụp thực tế `docs/media/*.png` và 4 ảnh Key Art `v4.7.2` (`public/og-banner.png`, `youtube-thumbnail-1280x720.png`, `itch-cover-630x500.png`, `social-square-1080x1080.png`).",
+          "depth": 1
+        },
+        {
+          "text": "**2. Vá Lỗi Quầng Tròn Đen Khi Xem Trước `[E]` / `[Q]` Trên Màn Tạo Nhân Vật (`src/ui/ClassSelect.ts`, `src/graphics/createScene.ts`):**",
+          "depth": 0
+        },
+        {
+          "text": "Phát hiện qua kiểm tra trực quan `docs/media/character-create.png`: `MockupTempleStageRenderer` (và `_blitPreviewLayer` / `CreateSceneRenderer.drawFxLayer`) từng đổ thô `fxFrame.light` (có `alpha = 255` trên pixel gần đen) bằng `lighter` lên canvas trong suốt, tạo ra đĩa tròn đen lớn che phông nền sao Aethel.",
+          "depth": 1
+        },
+        {
+          "text": "Bổ sung chuyển đổi unpremultiplied alpha (`copyLightBufferUnpremultiplied`, `a = max(r, g, b)`, `RGB * 255 / a`) xóa sạch 100% đĩa đen trong khi giữ nguyên ánh sáng cộng hưởng; chụp lại `docs/media/character-create.png` trong suốt, sắc nét.",
+          "depth": 1
+        },
+        {
+          "text": "**3. Đại Tu `README.md`, `marketing/PRESS_KIT.md` & Deploy Lên GitHub / Pages / Release `v4.7.2`:**",
+          "depth": 0
+        },
+        {
+          "text": "Cập nhật toàn diện `README.md` và `marketing/PRESS_KIT.md` từ `v4.4.4` lên **`PIXTEL v4.7.2`** (tóm tắt tiến hóa `v4.5.0 → v4.7.2`, bảng 5 Thanh Tài Nguyên mới, 420 vật phẩm / 366 trang bị / 196 vũ khí, 13 NPC PA1, 27 quái & 8 Raid Boss 3 Phase, 4 trụ cột GIF gồm `intro-cinematic.gif`, 15 ảnh chụp mới, và bảng 5 video HD kèm link CDN từ GitHub Release `v4.7.2`).",
+          "depth": 1
+        },
+        {
+          "text": "Push toàn bộ commit (`v4.7.1`, `v4.7.2` + media/README) lên `origin/main` kích hoạt GitHub Actions deploy live **GitHub Pages + Cloudflare Pages**, đồng thời phát hành **GitHub Release `v4.7.2`** đính kèm đủ 5 video MP4 HD.",
+          "depth": 1
+        }
+      ],
+      "files": [
+        "README.md",
+        "marketing/PRESS_KIT.md",
+        "src/ui/ClassSelect.ts",
+        "src/graphics/createScene.ts",
+        "scripts/media/{record_promo_suite,synth_pixtel_audio,compose_cards}.py",
+        "docs/media/*",
+        "marketing/videos/*",
+        "marketing/assets/*",
+        "public/og-banner.png",
+        "public/data/wiki-changelog.json",
+        "DEV_LOG.md",
+        ".brain/"
+      ],
+      "filesText": "`README.md`, `marketing/PRESS_KIT.md`, `src/ui/ClassSelect.ts`, `src/graphics/createScene.ts`, `scripts/media/{record_promo_suite,synth_pixtel_audio,compose_cards}.py`, `docs/media/*` (5 GIF, 2 MP4, 15 PNG), `marketing/videos/*` (3 MP4), `marketing/assets/*` (4 PNG), `public/og-banner.png`, `public/data/wiki-changelog.json`, `DEV_LOG.md`, `.brain/`.",
+      "verified": "Kiểm tra trực quan toàn bộ ảnh chụp & Key Art (`character-create.png` đã sạch quầng đen, `mobile-twin-stick.png` hiện nút `CHẠY` + `TT 160/162` `0px²` đè, `inventory.png` đủ 4 ô & Paper-Doll Ultra-HD), `ffprobe` xác nhận thông số cả 5 MP4 + 5 GIF, `npm run build:wiki`, `npm run typecheck`, `npm test` (**152/152 suites PASS**), `npm run build` (`0` circular chunk, `0` `>500 kB`), `node scripts/check-secrets.mjs --strict`, và verify GitHub Actions deploy + GitHub Release `v4.7.2`.",
+      "handoff": "Không có breaking change.",
+      "nextSteps": "Theo dõi phản hồi người chơi sau khi bản `PIXTEL v4.7.2` lên live trên `https://pixtel.pages.dev/` và `https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2`."
+    },
     {
       "id": "2026-12-18-pixtel-v4-7-2-tai-can-bang-duong-cong-nang-l",
       "rawTimestamp": "2026-12-18 07:55",

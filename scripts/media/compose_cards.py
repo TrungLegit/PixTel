@@ -218,6 +218,7 @@ def _render_html_png(
 def generate_cards() -> None:
     logo_uri = _cutout_logo_uri(UI_DIR / "login_logo.png")
     boss_uri = _img_uri(MEDIA_DIR / "coop-boss-raid.png", MEDIA_DIR / "combat-color-wave.png")
+    intro_uri = _img_uri(MEDIA_DIR / "intro-boss-clash.png", MEDIA_DIR / "login-screen.png")
     puzzles_uri = _img_uri(MEDIA_DIR / "coop-puzzles.png", MEDIA_DIR / "combat-color-wave.png")
     town_uri = _img_uri(MEDIA_DIR / "community-town.png", MEDIA_DIR / "combat-color-wave.png")
     card_uri = _img_uri(MEDIA_DIR / "calling-card-studio.png", MEDIA_DIR / "inventory.png")
@@ -305,12 +306,12 @@ body {{
     <div class="left">
       <div>
         <img class="logo pixel-img" src="{logo_uri}" />
-        <div class="gold-pill px-font" style="margin-top:12px;font-size:14px;">★ PIXTEL v4.4.4 · CO-OP 2–4 NGƯỜI</div>
-        <h1 class="title">5 Hệ Phái · <b>9 Nguyên Tố</b><br/>Giải Đố &amp; Săn Boss Tổ Đội</h1>
-        <p class="sub">28+1 Phản Ứng Nguyên Tố · 10 Bản Đồ · 220+ Trang Bị · Danh Thiếp &amp; Bang Hội — Chơi ngay trên trình duyệt!</p>
+        <div class="gold-pill px-font" style="margin-top:12px;font-size:14px;">★ PIXTEL v4.7.2 · ULTRA-HD 16-BIT CO-OP 2–4P</div>
+        <h1 class="title">5 Hệ Phái · <b>9 Nguyên Tố</b><br/>420 Vật Phẩm &amp; Raid Boss 4P</h1>
+        <p class="sub">Intro 60 FPS 4 Beat · 13 NPC PA1 · 27 Quái/Boss 3 Phase · 6 Cơ Chế Co-op · Đi bộ = 0 năng lượng!</p>
         <div class="chips">
-          <span class="dark-chip">🏹 Xạ Thủ Tinh Linh</span>
-          <span class="dark-chip">🧩 6 Cơ Chế Co-op</span>
+          <span class="dark-chip">⚔ 366 Trang Bị · 196 Vũ Khí</span>
+          <span class="dark-chip">🧩 6 Giải Đố Co-op</span>
           <span class="dark-chip">📱 PC &amp; Mobile PWA</span>
         </div>
       </div>
@@ -320,10 +321,10 @@ body {{
       </div>
     </div>
     <div class="right">
-      <div class="live-tag px-font">● 100% GENUINE 16-BIT IN-ENGINE GAMEPLAY</div>
+      <div class="live-tag px-font">● 100% REAL IN-ENGINE PIXEL GAMEPLAY · v4.7.2</div>
       <div class="inset-pair">
-        <div class="inset-shot inset-card"><img src="{puzzles_uri}" /><div class="inset-tag">🧩 Giải Đố Co-op 2–4P</div></div>
-        <div class="inset-shot inset-card"><img src="{town_uri}" /><div class="inset-tag">🌈 Quảng Trường &amp; Vệt Chạy</div></div>
+        <div class="inset-shot inset-card"><img src="{intro_uri}" /><div class="inset-tag">⚡ Intro 60 FPS · THE ERASER</div></div>
+        <div class="inset-shot inset-card"><img src="{town_uri}" /><div class="inset-tag">🌈 13 NPC PA1 &amp; Quảng Trường</div></div>
       </div>
     </div>
   </div>
@@ -377,18 +378,18 @@ body {{
   <span class="rivet tl"></span><span class="rivet tr"></span><span class="rivet bl"></span><span class="rivet br"></span>
   <img class="bg pixel-img" src="{boss_uri}" />
   <div class="scrim"></div>
-  <div class="inset-shot inset-sm"><img src="{puzzles_uri}" /><div class="inset-tag">6 CƠ CHẾ GIẢI ĐỐ CO-OP</div></div>
+  <div class="inset-shot inset-sm"><img src="{intro_uri}" /><div class="inset-tag">INTRO 60 FPS · THE ERASER</div></div>
   <div class="panel">
     <div class="top-row">
       <img class="logo pixel-img" src="{logo_uri}" />
-      <span class="gold-pill px-font" style="font-size:18px;padding:8px 16px;">CO-OP 2–4 NGƯỜI!</span>
+      <span class="gold-pill px-font" style="font-size:18px;padding:8px 16px;">v4.7.2 ULTRA-HD · 4P CO-OP!</span>
     </div>
     <div class="hook">
-      <div class="hook-big">SĂN BOSS<br/>GIẢI ĐỐ 4P!</div>
-      <div class="hook-sub">5 Hệ Phái · <span>9 Nguyên Tố</span><br/>Chơi Free Ngay Trên Web</div>
+      <div class="hook-big">ULTRA-HD<br/>RAID BOSS 4P!</div>
+      <div class="hook-sub">5 Hệ Phái · <span>420 Vật Phẩm</span><br/>Chơi Free Ngay Trên Web</div>
     </div>
     <div class="bot-row">
-      <span class="dark-chip" style="font-size:17px;border-color:#5ef2ff;color:#5ef2ff;">⚔ 28+1 Phản Ứng</span>
+      <span class="dark-chip" style="font-size:17px;border-color:#5ef2ff;color:#5ef2ff;">⚔ 28+1 Phản Ứng · 3 Phase Boss</span>
       <span class="dark-chip" style="font-size:17px;border-color:#44ee88;color:#70f0b4;">📱 PC &amp; Mobile PWA</span>
     </div>
   </div>
@@ -438,11 +439,11 @@ body {{
   <div class="scrim"></div>
   <div class="top">
     <img class="logo pixel-img" src="{logo_uri}" />
-    <div class="sub">5 Hệ Phái · 9 Nguyên Tố · Co-op 2–4P Open-World Action RPG</div>
+    <div class="sub">PIXTEL v4.7.2 · Ultra-HD 16-Bit Co-op 2–4P Action RPG</div>
   </div>
   <div class="inset-shot mid-shot">
     <img src="{boss_uri}" style="object-position: center top;" />
-    <div class="inset-tag">10 BẢN ĐỒ · 8 BOSS · 6 CƠ CHẾ GIẢI ĐỐ CO-OP</div>
+    <div class="inset-tag">420 VẬT PHẨM · 10 BẢN ĐỒ · 8 BOSS · 6 GIẢI ĐỐ CO-OP</div>
   </div>
   <div class="cards-row">{cards_html}</div>
   <div class="gold-pill px-font foot">FREE IN BROWSER · PC &amp; MOBILE PWA</div>
@@ -484,17 +485,17 @@ body {{
   <div class="hdr">
     <img class="logo pixel-img" src="{logo_uri}" />
     <div class="hdr-copy">
-      <div class="hdr-title">AETHEL-16 ĐANG CHỜ TỔ ĐỘI CỦA BẠN</div>
-      <div class="hdr-sub">5 Hệ Phái · 9 Nguyên Tố (28+1 Phản Ứng) · Co-op 2–4P</div>
+      <div class="hdr-title">PIXTEL v4.7.2 · ULTRA-HD AETHEL-16</div>
+      <div class="hdr-sub">5 Hệ Phái · 420 Vật Phẩm · 9 Nguyên Tố · Co-op 2–4P</div>
     </div>
   </div>
   <div class="inset-shot hero-shot">
     <img src="{boss_uri}" />
-    <div class="inset-tag">⚔ SĂN BOSS CO-OP 4 NGƯỜI · HỒI SINH ĐỒNG ĐỘI [F] · RƠI TRANG BỊ SỬ THI</div>
+    <div class="inset-tag">⚔ RAID BOSS 3 PHASE CO-OP 4P · CỘNG HƯỞNG TỔ ĐỘI · CỨU ĐỒNG ĐỘI [F]</div>
   </div>
   <div class="grid3">
+    <div class="inset-shot mini-shot"><img src="{intro_uri}" /><div class="inset-tag">⚡ Intro 60 FPS · THE ERASER</div></div>
     <div class="inset-shot mini-shot"><img src="{puzzles_uri}" /><div class="inset-tag">🧩 6 Cơ Chế Giải Đố Co-op</div></div>
-    <div class="inset-shot mini-shot"><img src="{town_uri}" /><div class="inset-tag">🌈 Quảng Trường &amp; 9 Vệt Chạy</div></div>
     <div class="inset-shot mini-shot"><img src="{card_uri}" /><div class="inset-tag">🪪 Danh Thiếp [C] &amp; 20 Ấn Ký</div></div>
   </div>
   <div class="footer">
@@ -519,11 +520,12 @@ def generate_trailer_overlays(out_dir: Path, backdrop_path: Optional[Path] = Non
     base_css = _shared_base_css()
 
     act_banners = [
-        ("overlay_act1.png", "HỒI I · THẾ GIỚI MẤT SẮC", "Thắp sáng Trụ Sắc Màu · 5 Hệ Phái chiến đấu"),
-        ("overlay_act2.png", "HỒI II · SĂN BOSS CO-OP 2–4P", "9 Nguyên Tố · 28+1 Phản Ứng · Cứu đồng đội [F]"),
-        ("overlay_act3.png", "HỒI III · 6 CƠ CHẾ GIẢI ĐỐ TỔ ĐỘI", "Ô Nguyên Tố · Mạch Cổ Ngữ · Vượt Laser Obby"),
-        ("overlay_act4.png", "HỒI IV · QUẢNG TRƯỜNG & DANH THIẾP [C]", "8 Bảng Tên · 9 Vệt Chạy · Quà Đội & Bang Hội"),
-        ("overlay_act5.png", "HỒI V · MOBILE PWA TWIN-STICK", "Cần Joystick mượt · Tự Ngắm & Kéo Thả Chiêu [E]"),
+        ("overlay_act0.png", "INTRO ĐIỆN ẢNH 16-BIT · 60 FPS", "4 Beat mượt tuyệt đối · 5 Anh Hùng đối chưởng THE ERASER"),
+        ("overlay_act1.png", "HỒI I · THẾ GIỚI ULTRA-HD & 5 TÀI NGUYÊN", "Thắp sáng Trụ Sắc Màu · 196 Vũ Khí · Đi bộ = 0 năng lượng"),
+        ("overlay_act2.png", "HỒI II · RAID BOSS 3 PHASE CO-OP 2–4P", "28+1 Phản Ứng · Cộng Hưởng Tổ Đội · Cứu đồng đội [F]"),
+        ("overlay_act3.png", "HỒI III · 6 CƠ CHẾ GIẢI ĐỐ TỔ ĐỘI", "Ô Nguyên Tố · Mạch Cổ Ngữ · Vượt Laser Obby 1–4P"),
+        ("overlay_act4.png", "HỒI IV · 13 NPC PA1 · 420 VẬT PHẨM · DANH THIẾP [C]", "Chạy miễn phí Làng An Toàn · Đại Kho Trang Bị & Lò Rèn"),
+        ("overlay_act5.png", "HỒI V · MOBILE PWA TWIN-STICK", "Đi bộ = 0 năng lượng · Nút CHẠY riêng & Kéo ngắm [E]"),
     ]
 
     with sync_playwright() as p:
@@ -567,13 +569,13 @@ html, body {{ background: transparent !important; }}
   background: radial-gradient(circle at 50% 45%, rgba(28, 22, 54, 0.45) 0%, rgba(9, 7, 18, 0.92) 80%);
 }}
 .card {{
-  position: relative; z-index: 10; width: 860px; padding: 38px 46px;
+  position: relative; z-index: 10; width: 880px; padding: 38px 46px;
   background: rgba(12, 11, 32, 0.94); text-align: center;
   display: flex; flex-direction: column; align-items: center; gap: 16px;
 }}
 .logo {{ height: 112px; filter: drop-shadow(0 6px 0 #090712); }}
 .ver {{ font-size: 18px; padding: 6px 18px; }}
-.feats {{ font-size: 23px; font-weight: 700; color: #f6eedb; line-height: 1.4; }}
+.feats {{ font-size: 22px; font-weight: 700; color: #f6eedb; line-height: 1.45; }}
 .feats b {{ color: #5ef2ff; }}
 .cta-row {{ display: flex; gap: 16px; align-items: center; margin-top: 6px; }}
 .url {{
@@ -588,8 +590,8 @@ html, body {{ background: transparent !important; }}
   <div class="card carved-frame">
     <span class="rivet tl"></span><span class="rivet tr"></span><span class="rivet bl"></span><span class="rivet br"></span>
     <img class="logo pixel-img" src="{logo_uri}" />
-    <div class="gold-pill px-font ver">PIXTEL v4.4.4 · CHƠI MIỄN PHÍ KHÔNG CẦN CÀI ĐẶT</div>
-    <div class="feats">5 Hệ Phái · <b>9 Nguyên Tố (28+1 Phản Ứng)</b> · 6 Cơ Chế Co-op 2–4P<br/>10 Bản Đồ · 8 Thủ Lĩnh · Bang Hội &amp; Mobile PWA</div>
+    <div class="gold-pill px-font ver">PIXTEL v4.7.2 · ULTRA-HD 16-BIT · CHƠI MIỄN PHÍ</div>
+    <div class="feats">5 Hệ Phái · <b>420 Vật Phẩm (366 Trang Bị)</b> · 6 Cơ Chế Co-op 2–4P<br/>Intro 60 FPS · 13 NPC PA1 · 27 Quái/Boss 3 Phase &amp; Mobile PWA</div>
     <div class="cta-row">
       <span class="gold-pill" style="font-size:22px;padding:12px 26px;">▶ CHƠI NGAY</span>
       <span class="url px-font">pixtel.pages.dev</span>
@@ -602,16 +604,16 @@ html, body {{ background: transparent !important; }}
             shorts_specs = [
                 (
                     "short_puzzles_frame.png",
-                    "CO-OP 2–4 NGƯỜI · ĐỪNG ĐI MỘT MÌNH!",
+                    "PIXTEL v4.7.2 · CO-OP 2–4 NGƯỜI!",
                     "Đừng đi Co-op nếu chưa biết<br/><span>2 cơ chế giải đố này!</span>",
                     [("🔮 Ô Nguyên Tố Mở Ấn", "#5ef2ff"), ("⚡ Mạch Cổ Ngữ", "#ffe066"), ("🏃 Vượt Laser Obby", "#70f0b4")],
                     "Chơi Free cùng hội bạn ngay trên trình duyệt",
                 ),
                 (
                     "short_community_frame.png",
-                    "QUẢNG TRƯỜNG & DANH THIẾP [C]",
+                    "PIXTEL v4.7.2 · QUẢNG TRƯỜNG & 420 VẬT PHẨM",
                     "Khi quảng trường PIXTEL<br/><span>có hội bạn chất!</span>",
-                    [("🌈 9 Vệt Chạy", "#ff85d8"), ("🪪 8 Bảng Tên", "#ffe066"), ("🎁 Chia Đồ & Emote", "#70f0b4")],
+                    [("🌈 13 NPC PA1 & Vệt Chạy", "#ff85d8"), ("🪪 8 Bảng Tên", "#ffe066"), ("⚔ 366 Trang Bị & Quà Đội", "#70f0b4")],
                     "Tạo Danh Thiếp & Vào Hội tại pixtel.pages.dev",
                 ),
             ]

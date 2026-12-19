@@ -441,7 +441,27 @@ export class CreateSceneRenderer {
     this.fxColorCtx.putImageData(this.fxColorImg, 0, 0);
     this.ctx.drawImage(this.fxColorCanvas, 140, 82);
 
-    this.fxLightU32.set(this.fxFrame.light);
+    const srcLight = this.fxFrame.light;
+    const dstRgba = this.fxLightImg.data;
+    for (let i = 0, o = 0; i < srcLight.length; i++, o += 4) {
+      const px = srcLight[i]!;
+      const r = px & 0xff;
+      const g = (px >>> 8) & 0xff;
+      const b = (px >>> 16) & 0xff;
+      const a = r >= g ? (r >= b ? r : b) : (g >= b ? g : b);
+      if (a === 0) {
+        dstRgba[o] = 0;
+        dstRgba[o + 1] = 0;
+        dstRgba[o + 2] = 0;
+        dstRgba[o + 3] = 0;
+      } else {
+        const inv = 255 / a;
+        dstRgba[o] = Math.round(r * inv);
+        dstRgba[o + 1] = Math.round(g * inv);
+        dstRgba[o + 2] = Math.round(b * inv);
+        dstRgba[o + 3] = a;
+      }
+    }
     this.fxLightCtx.putImageData(this.fxLightImg, 0, 0);
     this.ctx.save();
     this.ctx.globalCompositeOperation = "lighter";

@@ -210,6 +210,28 @@ function getStagePreviewEquipment(
   return cached;
 }
 
+function copyLightBufferUnpremultiplied(srcLight: Uint32Array, dstRgba: Uint8ClampedArray): void {
+  for (let i = 0, o = 0; i < srcLight.length; i++, o += 4) {
+    const px = srcLight[i]!;
+    const r = px & 0xff;
+    const g = (px >>> 8) & 0xff;
+    const b = (px >>> 16) & 0xff;
+    const a = r >= g ? (r >= b ? r : b) : (g >= b ? g : b);
+    if (a === 0) {
+      dstRgba[o] = 0;
+      dstRgba[o + 1] = 0;
+      dstRgba[o + 2] = 0;
+      dstRgba[o + 3] = 0;
+    } else {
+      const inv = 255 / a;
+      dstRgba[o] = Math.round(r * inv);
+      dstRgba[o + 1] = Math.round(g * inv);
+      dstRgba[o + 2] = Math.round(b * inv);
+      dstRgba[o + 3] = a;
+    }
+  }
+}
+
 class MockupTempleStageRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -754,7 +776,7 @@ class MockupTempleStageRenderer {
       this.fxColorU32.set(this.fxFrame.color);
       this.fxColorCtx.putImageData(this.fxColorImg, 0, 0);
       c.drawImage(this.fxColorCanvas, cx - 100, Math.max(0, cy - 86));
-      this.fxLightU32.set(this.fxFrame.light);
+      copyLightBufferUnpremultiplied(this.fxFrame.light, this.fxLightImg.data);
       this.fxLightCtx.putImageData(this.fxLightImg, 0, 0);
       c.save();
       c.globalCompositeOperation = "lighter";
@@ -2382,7 +2404,7 @@ export class ClassSelectUI {
     scratch.colorCtx.putImageData(scratch.colorImg, 0, 0);
     p.fxCtx.drawImage(scratch.colorCanvas, 0, 0);
 
-    scratch.lightU32.set(scratch.frame.light);
+    copyLightBufferUnpremultiplied(scratch.frame.light, scratch.lightImg.data);
     scratch.lightCtx.putImageData(scratch.lightImg, 0, 0);
     p.fxCtx.save();
     p.fxCtx.globalCompositeOperation = "lighter";
