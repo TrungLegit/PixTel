@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-19T07:08:10.640511+00:00*
+*Generated: 2026-12-19T07:12:07.676725+00:00*
 
 ## Description
 > **Thế giới mở Ultra-HD 16-Bit Action RPG trên trình duyệt (PC · Mobile Twin-Stick PWA · Co-op Online 2–4 Người)** — Mở màn bằng **Intro Điện Ảnh 16-Bit 4 Beat 60 FPS** đối đầu **World Boss THE ERASE

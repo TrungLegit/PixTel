@@ -2164,3 +2164,4 @@
 {"created": "2026-12-07T15:43:32.630990+00:00", "dst": "file:index.html", "note": "", "schema_version": 1, "src": "file:wiki/index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:14:12.866133+00:00", "dst": "file:src/wiki/wikiApp.ts", "note": "", "schema_version": 1, "src": "file:wiki/index.html", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T09:09:10.244814+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "task:20261201090910-validate-mergedmain-coop-counter", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-19T07:12:06.591567+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:.github/workflows/release-media.yml", "type": "relates_to", "weight": 1.0}
