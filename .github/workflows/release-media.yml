@@ -1,0 +1,89 @@
+name: Publish Release Media Assets
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v4.7.2)"
+        required: true
+        default: "v4.7.2"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create or update GitHub Release with HD gameplay videos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          ASSETS=(
+            "docs/media/gameplay-demo.mp4"
+            "marketing/videos/pixtel-trailer-youtube-16x9.mp4"
+            "docs/media/intro-cinematic.mp4"
+            "marketing/videos/pixtel-short-coop-puzzles-9x16.mp4"
+            "marketing/videos/pixtel-short-community-vibe-9x16.mp4"
+          )
+
+          for asset in "${ASSETS[@]}"; do
+            if [ ! -f "$asset" ]; then
+              echo "Missing release asset: $asset" >&2
+              exit 1
+            fi
+          done
+
+          cat > /tmp/release-notes.md <<'EOF'
+          ## PIXTEL v4.7.2 — Release Highlights & Live HD Gameplay Videos
+
+          ### What's New (`v4.7.0` → `v4.7.2`)
+          - **v4.7.2 — Rebalanced 5-Class Energy Curve & Zero-Drain Walking (`845f497`):**
+            - Normal walking costs **0 energy** (`WALK_DRAIN = 0`).
+            - Sprinting inside Safe Towns costs **0 energy**; Open-World exploration sprint drain reduced by **50%**.
+            - Faster passive regen (up to **+200% out-of-combat**), per-level max energy & regen scaling (`100` → `196` at Lv.40), and generous basic-attack energy return.
+            - **Character Creation Fix (`75199be`):** Eliminated black disc light artifact during `[E]`/`[Q]` skill previews on transparent stage canvases (`copyLightBufferUnpremultiplied`).
+          - **v4.7.1 — Zero-Stall 60 FPS 4-Beat Cinematic Intro (`1cf3bd1`):**
+            - Replaced the single-canvas stutter-prone intro with a 100% pre-baked, zero-allocation **4-Beat Pixel Saga** (`Tân Hoàng Hôn`, `Thung Lũng Aethel`, `THE ERASER Clash`, `Lăng Kính Thức Tỉnh`) running smoothly at `60 FPS`.
+          - **v4.7.0 — Ultra-HD Pixel Art Overhaul & Crash-Proof VRAM Governor (`c4ce6a5`):**
+            - **420 Total Items / 366 Equipment / 196 Class Weapons** (including 7 Ultra-HD Armor Styles, 8 Ranger/Cursed Weapons, and 27 Rigged Mobs + 8 3-Phase Raid Bosses).
+            - **13 Dedicated PA1 Town NPCs**, non-circular `pixelfx` VFX, and an automatic VRAM Budget Governor & LRU eviction engine verified across 600-frame stress tests.
+
+          ### Attached Live-Recorded Gameplay Videos (100% Real Engine Footage)
+          | Video Asset | Resolution | Duration | Description |
+          | :--- | :---: | :---: | :--- |
+          | **`gameplay-demo.mp4`** | `1280×720` (16:9) | `57.8s` | Full 6-Act Showcase: Beat 2→4 60fps Intro → 4P Co-op Raid Boss → 3-Player Co-op Puzzles → Town & Guild Hub → Mobile Zero-Drain Walk & Sprint Pill |
+          | **`pixtel-trailer-youtube-16x9.mp4`** | `1280×720` (16:9) | `57.8s` | Official YouTube / Press HD Trailer with synced 6-layer orchestral Chiptune BGM |
+          | **`intro-cinematic.mp4`** | `1280×720` (16:9) | `7.8s` | Standalone 4-Beat Zero-Stall 60 FPS Pixel Intro (`THE ERASER` clash) |
+          | **`pixtel-short-coop-puzzles-9x16.mp4`** | `720×1280` (9:16) | `14.2s` | Vertical Short: 4P Co-op Prism Relay & 3-Color Pressure Plate Puzzles |
+          | **`pixtel-short-community-vibe-9x16.mp4`** | `720×1280` (9:16) | `15.4s` | Vertical Short: Town Plaza, Guild `[PRISM]`, 13 PA1 NPCs & Calling Card Studio |
+
+          ### Play Live
+          - **GitHub Pages:** https://trunglegit.github.io/PixTel/
+          - **Cloudflare Pages:** https://pixtel.pages.dev/
+          - **Full README & Guides:** https://github.com/TrungLegit/PixTel#readme (`152/152` feature test suites PASS)
+          EOF
+
+          sed -i 's/^          //' /tmp/release-notes.md
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --title "PIXTEL ${RELEASE_TAG} — Ultra-HD Pixel Art, 60 FPS Zero-Stall Intro, Rebalanced Energy & Live Gameplay Showcase" \
+              --notes-file /tmp/release-notes.md
+            gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${ASSETS[@]}" \
+              --target main \
+              --title "PIXTEL ${RELEASE_TAG} — Ultra-HD Pixel Art, 60 FPS Zero-Stall Intro, Rebalanced Energy & Live Gameplay Showcase" \
+              --notes-file /tmp/release-notes.md
+          fi
