@@ -45,6 +45,7 @@ jobs:
       - name: Build GitHub Pages production bundle
         run: |
           npm run build
+          node scripts/copy-showcase-videos.mjs
           node -e "const fs=require('fs');fs.writeFileSync('dist/version.json',JSON.stringify({commit:process.env.GITHUB_SHA,branch:process.env.GITHUB_REF_NAME||'main',builtAt:new Date().toISOString(),source:'github-actions'},null,2)+'\n');"
         env:
           VITE_BASE_PATH: /PixTel/
@@ -68,6 +69,7 @@ jobs:
         run: |
           rm -rf dist
           npm run build
+          node scripts/copy-showcase-videos.mjs
           node -e "const fs=require('fs');fs.writeFileSync('dist/version.json',JSON.stringify({commit:process.env.GITHUB_SHA,branch:process.env.GITHUB_REF_NAME||'main',builtAt:new Date().toISOString(),source:'github-actions'},null,2)+'\n');"
         env:
           VITE_BASE_PATH: ./

@@ -1,5 +1,5 @@
 # Project Brain Index
-*Generated: 2026-12-19T07:12:07.676725+00:00*
+*Generated: 2026-12-19T09:33:31.761287+00:00*
 
 ## Description
 > **Thế giới mở Ultra-HD 16-Bit Action RPG trên trình duyệt (PC · Mobile Twin-Stick PWA · Co-op Online 2–4 Người)** — Mở màn bằng **Intro Điện Ảnh 16-Bit 4 Beat 60 FPS** đối đầu **World Boss THE ERASE
@@ -7,7 +7,7 @@
 ## Main Modules
 - **src/** (307 files)
 - **tests/** (53 files)
-- **public/** (48 files)
+- **public/** (49 files)
 - **.agents/** (38 files)
 - **docs/** (33 files)
 
@@ -16,7 +16,7 @@
 - `file:src/vfx/vfxManager.ts` (file, 115 links): Fixed poison-cloud spread multiplier 36->0.48 (~400x faster, eliminates 5.64s Beat 2 freeze) and paused warmup idle baking while pre-game intro plays.
 - `file:tests/featureTests.ts` (file, 114 links): Updated Knight/Rogue resource cost assertions, Safe Town/Meadow mobile sprint checks, and #touch-btn-sprint inline-flex check to v4.7.2.
 - `file:src/systems/combat.ts` (file, 75 links): Synced boosted passive resource refunds (+18 TL, +16 ML, +18 NN, +15 TT) and smoothed enemy drain hazards (bleach_zone -5/s, volt_snare -8).
-- `file:DEV_LOG.md` (file, 74 links): Logged PIXTEL v4.7.2 README overhaul, live media recording suite, transparent CreateStage light fix, and GitHub Release v4.7.2 video deployment.
+- `file:DEV_LOG.md` (file, 74 links): Logged inline README gameplay showcase redesign and online HTML5 streaming Video Showcase deployment.
 - `file:src/main.ts` (file, 56 links): Routed ?ws= through validateWsOverrideUrl, wired remoteTokenProvider for dedicated ?api= onboarding sessions, and broadened visualViewport keyboard scroll-into-view to legacy screens and modals.
 - `file:src/ui/HUD.ts` (file, 55 links): Updated class resource bar and Dash/Sprint tooltips to explain +perLevel scaling, walk=0, free Safe Town sprint, and 50% exploration sprint reduction.
 - `decision:20261209105613-pixtel-v462-live-player` (decision, 55 links): Merged Player Feedback Wave (Dojo isolation, 5x Class Altar, Ctrl/Select guard, Co-op rejoinToken 25s grace + Public Browser + Team Resonance, dynamic ?api=/?ws=, zero-overlap PC/Mobile/Admin HUD) cleanly onto v4.6.1 + v4.6.0 (420 items) as Suite 62 (150/150 PASS).
@@ -62,3 +62,4 @@
 - `file:.agents/skills/spritecook-generate-sprites/references/character-workflows.md` (.agents/skills/spritecook-generate-sprites/references/character-workflows.md)
 - `file:.agents/skills/spritecook-generate-tilesets/SKILL.md` (.agents/skills/spritecook-generate-tilesets/SKILL.md)
 - `file:.agents/skills/spritecook-polish-sprites/.gitignore` (.agents/skills/spritecook-polish-sprites/.gitignore)
+- `file:.agents/skills/spritecook-polish-sprites/SKILL.md` (.agents/skills/spritecook-polish-sprites/SKILL.md)

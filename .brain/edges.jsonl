@@ -220,9 +220,11 @@
 {"created": "2026-12-01T05:57:02.319744+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.github/workflows/backup.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:29.055495+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.github/workflows/deploy-pages.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T07:32:20.075416+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:.github/workflows/deploy-pages.yml", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-19T09:33:01.218415+00:00", "dst": "file:scripts/copy-showcase-videos.mjs", "note": "", "schema_version": 1, "src": "file:.github/workflows/deploy-pages.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T05:37:29.055495+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:.github/workflows/deploy-pages.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:03.765526+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.github/workflows/deploy-server.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:04.380638+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.github/workflows/keepalive.yml", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-19T07:12:06.591567+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:.github/workflows/release-media.yml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:33.288023+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:.gitignore", "type": "implements", "weight": 1.0}
 {"created": "2026-11-29T14:11:03.207170+00:00", "dst": "decision:20261129140926-add-secure-player-accounts", "note": "", "schema_version": 1, "src": "file:.gitignore", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T05:57:04.934377+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:.gitignore", "type": "relates_to", "weight": 1.0}
@@ -266,7 +268,7 @@
 {"created": "2026-12-17T12:23:37.740950+00:00", "dst": "decision:20261217122116-pixtel-v470-ultrahd-pixel", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-25T14:07:10.739244+00:00", "dst": "file:AGENTS.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:56:15.244089+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
-{"created": "2026-12-19T07:08:08.961230+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-19T09:33:03.507747+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T02:36:29.181605+00:00", "dst": "file:docs/BALANCE.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T08:34:43.392471+00:00", "dst": "file:docs/PROGRESS.md", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T17:33:43.127527+00:00", "dst": "file:package-lock.json", "note": "", "schema_version": 1, "src": "file:DEV_LOG.md", "type": "relates_to", "weight": 1.0}
@@ -297,6 +299,7 @@
 {"created": "2026-12-05T08:00:36.501582+00:00", "dst": "decision:20261205080004-onboarding-16bit-architecture", "note": "", "schema_version": 1, "src": "file:README.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-19T07:08:07.937833+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "file:README.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T08:50:08.271803+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:README.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-19T09:33:02.396789+00:00", "dst": "file:public/showcase.html", "note": "", "schema_version": 1, "src": "file:README.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:13:25.632672+00:00", "dst": "file:server/coopServer.ts", "note": "", "schema_version": 1, "src": "file:README.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T06:34:49.805963+00:00", "dst": "file:server/serverConfig.ts", "note": "", "schema_version": 1, "src": "file:README.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-01T07:55:14.302674+00:00", "dst": "file:src/data/maps.ts", "note": "", "schema_version": 1, "src": "file:README.md", "type": "relates_to", "weight": 1.0}
@@ -391,6 +394,7 @@
 {"created": "2026-12-07T15:43:35.051330+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:marketing/CAMPAIGN_PLAYBOOK.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-19T07:08:08.453849+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:marketing/PRESS_KIT.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:43:35.538657+00:00", "dst": "file:marketing/CAMPAIGN_PLAYBOOK.md", "note": "", "schema_version": 1, "src": "file:marketing/PRESS_KIT.md", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-19T09:33:02.944976+00:00", "dst": "file:public/showcase.html", "note": "", "schema_version": 1, "src": "file:marketing/PRESS_KIT.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:43:37.025789+00:00", "dst": "file:marketing/CAMPAIGN_PLAYBOOK.md", "note": "", "schema_version": 1, "src": "file:marketing/platforms/facebook-zalo-discord-vn.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:43:37.513480+00:00", "dst": "file:marketing/CAMPAIGN_PLAYBOOK.md", "note": "", "schema_version": 1, "src": "file:marketing/platforms/itch-youtube-x-producthunt.md", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T15:43:36.033338+00:00", "dst": "file:marketing/CAMPAIGN_PLAYBOOK.md", "note": "", "schema_version": 1, "src": "file:marketing/platforms/reddit-and-hn.md", "type": "relates_to", "weight": 1.0}
@@ -427,6 +431,7 @@
 {"created": "2026-12-05T07:15:44.677932+00:00", "dst": "file:vite.config.ts", "note": "", "schema_version": 1, "src": "file:public/_headers", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T07:15:44.152027+00:00", "dst": "file:public/404.html", "note": "", "schema_version": 1, "src": "file:public/_redirects", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-06T10:55:20.659429+00:00", "dst": "file:admin.html", "note": "", "schema_version": 1, "src": "file:public/_worker.js", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-19T09:33:01.818301+00:00", "dst": "file:public/showcase.html", "note": "", "schema_version": 1, "src": "file:public/_worker.js", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-07T13:04:02.251609+00:00", "dst": "decision:20261207130254-pixtel-v443-elemental-arsenal", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.csv", "type": "implements", "weight": 1.0}
 {"created": "2026-12-09T10:56:29.756010+00:00", "dst": "decision:20261209105613-pixtel-v462-live-player", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.csv", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T06:36:15.392522+00:00", "dst": "file:scripts/exportMapDrops.ts", "note": "", "schema_version": 1, "src": "file:public/data/map-drops.csv", "type": "relates_to", "weight": 1.0}
@@ -487,6 +492,7 @@
 {"created": "2026-11-26T16:09:40.516097+00:00", "dst": "file:public/sfx/manifest.json", "note": "", "schema_version": 1, "src": "file:public/sfx/step_water.ogg", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:40.726930+00:00", "dst": "file:public/sfx/manifest.json", "note": "", "schema_version": 1, "src": "file:public/sfx/waypoint_chime.mp3", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:40.939611+00:00", "dst": "file:public/sfx/manifest.json", "note": "", "schema_version": 1, "src": "file:public/sfx/waypoint_chime.ogg", "type": "relates_to", "weight": 1.0}
+{"created": "2026-12-19T09:33:00.040058+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:public/showcase.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-16T16:43:14.446174+00:00", "dst": "decision:20261216164246-pixtel-v463-multidevice-qa", "note": "", "schema_version": 1, "src": "file:public/sitemap.xml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-17T12:23:38.844680+00:00", "dst": "decision:20261217122116-pixtel-v470-ultrahd-pixel", "note": "", "schema_version": 1, "src": "file:public/sitemap.xml", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-09T06:50:59.186264+00:00", "dst": "file:public/data/wiki-changelog.json", "note": "", "schema_version": 1, "src": "file:public/sitemap.xml", "type": "relates_to", "weight": 1.0}
@@ -508,6 +514,7 @@
 {"created": "2026-12-01T05:57:07.869340+00:00", "dst": "decision:20261201053853-use-supabase-auth-and", "note": "", "schema_version": 1, "src": "file:scripts/check-secrets.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:43:45.747729+00:00", "dst": "file:scripts/deploy.mjs", "note": "", "schema_version": 1, "src": "file:scripts/check-secrets.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-11-26T16:09:29.219759+00:00", "dst": "decision:20261126160929-pixtel-v33-hybrid-retro", "note": "", "schema_version": 1, "src": "file:scripts/convert_sfx.py", "type": "implements", "weight": 1.0}
+{"created": "2026-12-19T09:33:00.644927+00:00", "dst": "file:public/showcase.html", "note": "", "schema_version": 1, "src": "file:scripts/copy-showcase-videos.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T08:13:32.229624+00:00", "dst": "decision:20261205081236-pixtel-v421-onboarding-integration", "note": "", "schema_version": 1, "src": "file:scripts/deploy.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:43:44.073114+00:00", "dst": "file:package.json", "note": "", "schema_version": 1, "src": "file:scripts/deploy.mjs", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-05T06:58:58.985172+00:00", "dst": "file:src/config/api.ts", "note": "", "schema_version": 1, "src": "file:scripts/deploy.mjs", "type": "relates_to", "weight": 1.0}
@@ -2164,4 +2171,3 @@
 {"created": "2026-12-07T15:43:32.630990+00:00", "dst": "file:index.html", "note": "", "schema_version": 1, "src": "file:wiki/index.html", "type": "relates_to", "weight": 1.0}
 {"created": "2026-12-04T11:14:12.866133+00:00", "dst": "file:src/wiki/wikiApp.ts", "note": "", "schema_version": 1, "src": "file:wiki/index.html", "type": "imports", "weight": 1.0}
 {"created": "2026-12-01T09:09:10.244814+00:00", "dst": "file:DEV_LOG.md", "note": "", "schema_version": 1, "src": "task:20261201090910-validate-mergedmain-coop-counter", "type": "relates_to", "weight": 1.0}
-{"created": "2026-12-19T07:12:06.591567+00:00", "dst": "file:README.md", "note": "", "schema_version": 1, "src": "file:.github/workflows/release-media.yml", "type": "relates_to", "weight": 1.0}

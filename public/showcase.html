@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PIXTEL v4.7.2 — Video Gameplay &amp; Trailer Trực Tuyến</title>
+  <meta
+    name="description"
+    content="Xem trực tiếp video gameplay, Intro 60 FPS THE ERASER, Co-op 4 người săn Raid Boss, 6 cơ chế giải đố và Mobile Twin-Stick của PIXTEL v4.7.2 ngay trên trình duyệt."
+  />
+  <meta property="og:title" content="PIXTEL v4.7.2 — Xem Trực Tiếp Video Gameplay HD" />
+  <meta
+    property="og:description"
+    content="100% Real In-Game Footage · Intro 4 Beat 60 FPS · Co-op 2–4P Raid Boss · 6 Giải Đố · Thị Trấn 13 NPC PA1 · Mobile PWA."
+  />
+  <meta property="og:image" content="./og-banner.png" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <style>
+    :root {
+      --bg-0: #0a0c18;
+      --bg-1: #12162b;
+      --bg-2: #1b213d;
+      --panel: #161b33;
+      --border: #3a4673;
+      --border-gold: #d9a441;
+      --gold: #ffe066;
+      --cyan: #5ef2ff;
+      --green: #44ee88;
+      --magenta: #ff66d8;
+      --text: #f2f5ff;
+      --muted: #a6b2d6;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 18% 0%, rgba(94, 242, 255, 0.14), transparent 40%),
+        radial-gradient(circle at 86% 6%, rgba(255, 102, 216, 0.14), transparent 42%),
+        linear-gradient(180deg, var(--bg-0) 0%, #0d1124 60%, #090b16 100%);
+      color: var(--text);
+      font-family: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(10, 12, 24, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 2px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 2px solid var(--border-gold);
+      background: #141933;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 12px rgba(255, 224, 102, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-mark img {
+      width: 24px;
+      height: 24px;
+      image-rendering: pixelated;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      font-size: 16px;
+      color: var(--gold);
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 2px solid var(--border);
+      background: var(--bg-2);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--cyan);
+    }
+
+    .btn-play {
+      background: linear-gradient(180deg, #ffe066 0%, #e5a922 100%);
+      border-color: #fff2b2;
+      color: #15120a;
+      box-shadow: 0 4px 16px rgba(255, 224, 102, 0.28);
+    }
+
+    .btn-play:hover {
+      border-color: #ffffff;
+      filter: brightness(1.05);
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px 16px 48px;
+    }
+
+    .hero-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .badge-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(94, 242, 255, 0.4);
+      background: rgba(94, 242, 255, 0.1);
+      color: var(--cyan);
+    }
+
+    .pill.gold {
+      border-color: rgba(255, 224, 102, 0.45);
+      background: rgba(255, 224, 102, 0.12);
+      color: var(--gold);
+    }
+
+    .pill.green {
+      border-color: rgba(68, 238, 136, 0.45);
+      background: rgba(68, 238, 136, 0.12);
+      color: var(--green);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(20px, 3vw, 28px);
+      line-height: 1.25;
+      color: #ffffff;
+    }
+
+    .desc {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 780px;
+    }
+
+    .stage-card {
+      background: var(--panel);
+      border: 2px solid var(--border-gold);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .video-shell {
+      position: relative;
+      width: 100%;
+      background: #04060e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .video-shell.landscape {
+      aspect-ratio: 16 / 9;
+    }
+
+    .video-shell.portrait {
+      background:
+        radial-gradient(circle at center, rgba(94, 242, 255, 0.14), rgba(4, 6, 14, 0.96) 65%);
+      padding: 12px 0;
+    }
+
+    .video-shell video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      background: #000000;
+    }
+
+    .video-shell.portrait video {
+      width: min(100%, 400px);
+      max-height: 74vh;
+      aspect-ratio: 9 / 16;
+      border-radius: 10px;
+      border: 2px solid rgba(255, 224, 102, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    .stage-meta {
+      padding: 14px 16px 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .stage-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .video-title {
+      margin: 0;
+      font-size: clamp(16px, 2.2vw, 20px);
+      color: var(--gold);
+    }
+
+    .video-specs {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .chapters {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chapter-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(18, 22, 43, 0.9);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .chapter-btn:hover,
+    .chapter-btn.active {
+      border-color: var(--gold);
+      background: rgba(255, 224, 102, 0.14);
+      color: var(--gold);
+    }
+
+    .chapter-time {
+      color: var(--cyan);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+    }
+
+    .section-title {
+      margin: 26px 0 12px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .playlist-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .video-card {
+      text-align: left;
+      padding: 0;
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .video-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--cyan);
+    }
+
+    .video-card.active {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(255, 224, 102, 0.25), 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    .thumb-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #070a15;
+      overflow: hidden;
+    }
+
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .thumb-duration {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(7, 10, 21, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #ffffff;
+    }
+
+    .thumb-ratio {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(10, 12, 24, 0.85);
+      border: 1px solid rgba(94, 242, 255, 0.45);
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .thumb-play {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.45) 100%);
+    }
+
+    .thumb-play span {
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      background: rgba(255, 224, 102, 0.92);
+      color: #141008;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      padding-left: 3px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+    }
+
+    .card-body {
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.35;
+    }
+
+    .video-card.active .card-title {
+      color: var(--gold);
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .status-note {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .footer {
+      margin-top: 30px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .topbar-inner {
+        padding: 10px 12px;
+      }
+      .container {
+        padding: 14px 12px 36px;
+      }
+      .btn {
+        padding: 7px 11px;
+        font-size: 12px;
+      }
+      .playlist-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .card-title {
+        font-size: 12px;
+      }
+      .card-sub {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark">
+          <img src="./icon.svg" alt="PIXTEL" />
+        </span>
+        <span>
+          <span class="brand-title">PIXTEL v4.7.2</span><br />
+          <span class="brand-sub">Rạp Trình Chiếu Gameplay Trực Tuyến · 100% Real Engine</span>
+        </span>
+      </a>
+      <nav class="nav-actions">
+        <a class="btn btn-play" href="./">🎮 Chơi Ngay</a>
+        <a class="btn" href="./wiki/">📖 Wiki</a>
+        <a class="btn" href="https://github.com/TrungLegit/PixTel" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="hero-head">
+      <div>
+        <div class="badge-row">
+          <span class="pill gold">PIXTEL v4.7.2</span>
+          <span class="pill">100% Real In-Game Footage · Zero AI Video</span>
+          <span class="pill green">Xem Trực Tiếp · Không Cần Tải</span>
+        </div>
+        <h1>Xem Trực Tiếp Video Gameplay &amp; Trailer Sản Phẩm</h1>
+        <p class="desc">
+          Toàn bộ video được quay trực tiếp từ phiên chơi thật (Chromium PC + 4P Co-op WebSocket + Mobile Twin-Stick) kèm nhạc giao hưởng 16-bit &amp; SFX gốc của game. Chọn bất kỳ clip hoặc mốc hồi nào bên dưới để phát ngay.
+        </p>
+      </div>
+    </div>
+
+    <section class="stage-card" aria-label="Trình phát video gameplay">
+      <div id="videoShell" class="video-shell landscape">
+        <video id="player" controls playsinline preload="metadata"></video>
+      </div>
+      <div class="stage-meta">
+        <div class="stage-top-row">
+          <div>
+            <h2 id="activeTitle" class="video-title">🎬 Gameplay Demo Toàn Cảnh PIXTEL v4.7.2</h2>
+            <div id="activeDesc" class="desc" style="margin-top: 4px;"></div>
+          </div>
+          <div id="activeSpecs" class="video-specs">1280×720 · 57.8s · H.264 + AAC 16-bit</div>
+        </div>
+        <div id="chapters" class="chapters" aria-label="Chọn nhanh hồi gameplay"></div>
+        <div class="status-note">
+          <span id="streamInfo">Đang phát trực tuyến qua HTTP Range Streaming (tua mượt trên PC &amp; Mobile).</span>
+          <a id="directShareLink" class="btn" href="?v=gameplay" style="padding: 5px 10px; font-size: 12px;">🔗 Sao chép link clip này</a>
+        </div>
+      </div>
+    </section>
+
+    <h3 class="section-title">📼 Danh Sách 5 Video Thực Chiến Chính Thức (PIXTEL v4.7.2)</h3>
+    <div id="playlistGrid" class="playlist-grid"></div>
+
+    <footer class="footer">
+      <span>PIXTEL v4.7.2 — Open-World Ultra-HD 16-Bit Action RPG · 5 Class · 420 Vật Phẩm · Co-op 2–4P</span>
+      <span>
+        <a href="./" style="color: var(--gold); font-weight: 700;">Chơi trên trình duyệt</a>
+        ·
+        <a href="https://github.com/TrungLegit/PixTel#readme" target="_blank" rel="noopener" style="color: var(--cyan);">Xem README</a>
+      </span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const GITHUB_PAGES_ORIGIN = "https://trunglegit.github.io/PixTel";
+      const useGithubRangeOrigin = window.location.hostname.endsWith(".pages.dev");
+      const mediaBase = useGithubRangeOrigin ? GITHUB_PAGES_ORIGIN + "/showcase" : "./showcase";
+
+      const VIDEOS = [
+        {
+          id: "gameplay",
+          title: "🎬 Gameplay Demo Toàn Cảnh PIXTEL v4.7.2",
+          shortTitle: "Gameplay Demo Toàn Cảnh",
+          subtitle: "6 Hồi Thực Chiến: Intro 60 FPS → Sóng Màu → 4P Raid Boss → 6 Giải Đố → Thị Trấn 13 NPC → Mobile PWA",
+          file: "gameplay-demo.mp4",
+          poster: "gameplay-demo.png",
+          duration: "0:58",
+          specs: "1280×720 (16:9) · 57.8s · 30fps H.264 + AAC 16-bit",
+          ratio: "16:9",
+          chapters: [
+            { t: 0, label: "Hồi 0 · Intro 60 FPS" },
+            { t: 5, label: "Hồi I · Sóng Khôi Phục Màu" },
+            { t: 11, label: "Hồi II · 4P Raid Boss" },
+            { t: 23, label: "Hồi III · 6 Giải Đố Co-op" },
+            { t: 35, label: "Hồi IV · Thị Trấn 13 NPC & Lò Rèn" },
+            { t: 49, label: "Hồi V · Mobile (Đi bộ = 0 TL)" }
+          ]
+        },
+        {
+          id: "intro",
+          title: "⚡ Intro Điện Ảnh 16-Bit 4 Beat 60 FPS (THE ERASER)",
+          shortTitle: "Intro 4 Beat 60 FPS",
+          subtitle: "Trọn vẹn 4 Beat Zero-Stall 60 FPS đối chưởng Tia Lăng Kính 9 Sắc cùng nhạc giao hưởng 64 bước.",
+          file: "intro-cinematic.mp4",
+          poster: "intro-cinematic.png",
+          duration: "0:08",
+          specs: "1280×720 (16:9) · 7.8s · 30fps H.264 + Nhạc Login 64-step",
+          ratio: "16:9",
+          chapters: [
+            { t: 0, label: "Beat 1 · Tân Hoàng Hôn" },
+            { t: 2, label: "Beat 2 · Thung Lũng Aethel" },
+            { t: 4, label: "Beat 3 · THE ERASER Clash" },
+            { t: 6, label: "Beat 4 · Chuyển cảnh Login" }
+          ]
+        },
+        {
+          id: "trailer",
+          title: "📺 Trailer Chính Thức YouTube 16:9 (PIXTEL v4.7.2)",
+          shortTitle: "Trailer Chính Thức 16:9",
+          subtitle: "Bản Trailer có nhãn tiêu đề từng Hồi 0–V, Outro v4.7.2 và nhạc nền giao hưởng 16-bit đồng bộ.",
+          file: "pixtel-trailer-youtube-16x9.mp4",
+          poster: "trailer-16x9.png",
+          duration: "0:58",
+          specs: "1280×720 (16:9) · 57.8s · Nhãn Hồi 0–V + Outro",
+          ratio: "16:9",
+          chapters: [
+            { t: 0, label: "Hồi 0 · Intro Clash" },
+            { t: 11, label: "Hồi II · Raid Boss 4P" },
+            { t: 23, label: "Hồi III · Giải Đố" },
+            { t: 35, label: "Hồi IV · Cộng Đồng" },
+            { t: 49, label: "Hồi V · Mobile PWA" }
+          ]
+        },
+        {
+          id: "puzzles",
+          title: "🧩 Short 9:16 — 6 Cơ Chế Giải Đố Tổ Đội Co-op",
+          shortTitle: "Short 9:16 · Giải Đố Co-op",
+          subtitle: "Định dạng dọc 9:16 cho điện thoại: Ô Nguyên Tố 4P, Mạch XOR, Ma Trận 3×3 & Vượt Tia Laser Obby.",
+          file: "pixtel-short-coop-puzzles-9x16.mp4",
+          poster: "short-puzzles.png",
+          duration: "0:14",
+          specs: "720×1280 (9:16 Dọc) · 14.2s · H.264 + AAC",
+          ratio: "9:16",
+          chapters: []
+        },
+        {
+          id: "community",
+          title: "🌈 Short 9:16 — Quảng Trường 13 NPC PA1 & Bang [PRISM]",
+          shortTitle: "Short 9:16 · Cộng Đồng & Làng",
+          subtitle: "Thị Trấn Khởi Nguyên chạy miễn phí năng lượng, 13 NPC PA1, Danh Thiếp [C], Túi 4 Ô & Lò Rèn Pixel.",
+          file: "pixtel-short-community-vibe-9x16.mp4",
+          poster: "short-community.png",
+          duration: "0:15",
+          specs: "720×1280 (9:16 Dọc) · 15.4s · H.264 + AAC",
+          ratio: "9:16",
+          chapters: []
+        }
+      ];
+
+      const player = document.getElementById("player");
+      const videoShell = document.getElementById("videoShell");
+      const activeTitle = document.getElementById("activeTitle");
+      const activeDesc = document.getElementById("activeDesc");
+      const activeSpecs = document.getElementById("activeSpecs");
+      const chaptersEl = document.getElementById("chapters");
+      const playlistGrid = document.getElementById("playlistGrid");
+      const directShareLink = document.getElementById("directShareLink");
+
+      let currentVideo = VIDEOS[0];
+
+      function fmtTime(sec) {
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return m + ":" + String(s).padStart(2, "0");
+      }
+
+      function renderPlaylist() {
+        playlistGrid.innerHTML = "";
+        for (const v of VIDEOS) {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "video-card" + (v.id === currentVideo.id ? " active" : "");
+          card.innerHTML =
+            '<div class="thumb-wrap">' +
+              '<img src="' + mediaBase + "/posters/" + v.poster + '" alt="' + v.shortTitle + '" loading="lazy" />' +
+              '<span class="thumb-ratio">' + v.ratio + "</span>" +
+              '<span class="thumb-duration">' + v.duration + "</span>" +
+              '<span class="thumb-play"><span>▶</span></span>' +
+            "</div>" +
+            '<div class="card-body">' +
+              '<div class="card-title">' + v.shortTitle + "</div>" +
+              '<div class="card-sub">' + v.subtitle + "</div>" +
+            "</div>";
+          card.addEventListener("click", function () {
+            selectVideo(v.id, 0, true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+          playlistGrid.appendChild(card);
+        }
+      }
+
+      function renderChapters(video) {
+        chaptersEl.innerHTML = "";
+        if (!video.chapters || !video.chapters.length) return;
+        for (const ch of video.chapters) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "chapter-btn";
+          btn.dataset.time = String(ch.t);
+          btn.innerHTML = '<span class="chapter-time">' + fmtTime(ch.t) + "</span> " + ch.label;
+          btn.addEventListener("click", function () {
+            player.currentTime = ch.t;
+            player.play().catch(function () {});
+          });
+          chaptersEl.appendChild(btn);
+        }
+      }
+
+      function highlightChapter() {
+        const btns = chaptersEl.querySelectorAll(".chapter-btn");
+        if (!btns.length) return;
+        const t = player.currentTime || 0;
+        let activeBtn = btns[0];
+        btns.forEach(function (b) {
+          if (Number(b.dataset.time) <= t + 0.4) activeBtn = b;
+          b.classList.remove("active");
+        });
+        if (activeBtn) activeBtn.classList.add("active");
+      }
+
+      function selectVideo(id, startSec, autoPlay) {
+        const found = VIDEOS.find(function (v) { return v.id === id; }) || VIDEOS[0];
+        currentVideo = found;
+
+        videoShell.className = "video-shell " + (found.ratio === "9:16" ? "portrait" : "landscape");
+        activeTitle.textContent = found.title;
+        activeDesc.textContent = found.subtitle;
+        activeSpecs.textContent = found.specs;
+
+        const videoUrl = mediaBase + "/videos/" + found.file;
+        const posterUrl = mediaBase + "/posters/" + found.poster;
+        player.poster = posterUrl;
+        if (player.getAttribute("src") !== videoUrl) {
+          player.setAttribute("src", videoUrl);
+          player.load();
+        }
+
+        const seekTarget = Number(startSec) || 0;
+        const applySeek = function () {
+          if (seekTarget > 0) {
+            try {
+              player.currentTime = seekTarget;
+            } catch (_) {}
+          }
+          highlightChapter();
+          if (autoPlay) {
+            player.play().catch(function () {});
+          }
+        };
+
+        if (player.readyState >= 1) {
+          applySeek();
+        } else {
+          player.addEventListener("loadedmetadata", applySeek, { once: true });
+        }
+
+        const shareQs = "?v=" + encodeURIComponent(found.id) + (seekTarget > 0 ? "&t=" + Math.floor(seekTarget) : "");
+        directShareLink.setAttribute("href", shareQs);
+        try {
+          window.history.replaceState(null, "", shareQs);
+        } catch (_) {}
+
+        renderChapters(found);
+        renderPlaylist();
+      }
+
+      directShareLink.addEventListener("click", function (e) {
+        e.preventDefault();
+        const url = window.location.origin + window.location.pathname + directShareLink.getAttribute("href");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(function () {
+            directShareLink.textContent = "✓ Đã sao chép link!";
+            setTimeout(function () {
+              directShareLink.textContent = "🔗 Sao chép link clip này";
+            }, 1800);
+          }).catch(function () {
+            window.location.href = directShareLink.getAttribute("href");
+          });
+        }
+      });
+
+      player.addEventListener("timeupdate", highlightChapter);
+
+      const params = new URLSearchParams(window.location.search);
+      const initId = params.get("v") || "gameplay";
+      const initTime = Number(params.get("t") || "0");
+      selectVideo(initId, initTime, false);
+    })();
+  </script>
+</body>
+</html>

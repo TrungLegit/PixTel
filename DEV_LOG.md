@@ -226,6 +226,18 @@
 
 ## Nhật Ký Cập Nhật (Newest First)
 
+### [2026-12-19 16:28] — chu0n6-iot / Antigravity — Trình Chiếu Video Trực Tiếp Trong README & Rạp Streaming `/showcase.html` (Không Cần Tải File)
+- **Commit / Branch:** `main` (xây trên nền `bbcc8e1` `v4.7.2`)
+- **Giai đoạn / Version:** `PIXTEL v4.7.2` — Inline Auto-Playing README Gameplay Showcases & Online HTML5 Range-Streaming Video Showcase
+- **Đã làm (Done):**
+  - **Loại bỏ bảng link tải `.mp4` trong `README.md`:** Gỡ sạch bảng 4 cột `"▶ Tải / Xem HD"` (vốn bị vỡ cột trên GitHub Android và bắt tải file về máy khi bấm); thay bằng **6 khung gameplay động toàn chiều rộng tự chạy trực tiếp trong trang** (Gameplay Toàn Cảnh `v4.7.2`, Intro 4 Beat 60 FPS `THE ERASER`, Co-op 4P Raid Boss, 6 Cơ Chế Giải Đố, Quảng Trường 13 NPC & Mobile Twin-Stick PWA — bổ sung mới `docs/media/mobile-gameplay.gif` `2.39 MB`).
+  - **Xây dựng & Deploy Rạp Trình Chiếu Video Trực Tuyến (`public/showcase.html`, `scripts/copy-showcase-videos.mjs`, `.github/workflows/deploy-pages.yml`, `public/_worker.js`):** Tạo trang trình chiếu HTML5 `<video controls playsinline>` responsive PC/Mobile phát trực tiếp cả 5 video HD (`16:9` & `9:16`) qua GitHub Pages HTTP Range Streaming (tua mượt, đầy đủ âm thanh giao hưởng 16-bit, có nút chuyển nhanh 6 Hồi `0:00 → 0:49` và deep-link `?v=...&t=...`); gắn bước `node scripts/copy-showcase-videos.mjs` vào `deploy-pages.yml` để không nhân bản file nhị phân trong Git.
+  - **Đồng bộ `marketing/PRESS_KIT.md`:** Cập nhật liên kết xem trực tuyến `/showcase.html` & `docs/media/mobile-gameplay.gif`.
+- **File chính đã sửa / thêm:** `public/showcase.html`, `scripts/copy-showcase-videos.mjs`, `docs/media/mobile-gameplay.gif`, `.github/workflows/deploy-pages.yml`, `public/_worker.js`, `README.md`, `marketing/PRESS_KIT.md`, `DEV_LOG.md`
+- **Kiểm tra (Verified):** Kiểm thử thực tế `dist/showcase.html` trên Chromium Desktop (`1280×720`) & Mobile (`390×844`) xác nhận `<video>` nạp & phát mượt (`1280×720` + `720×1280`), `npm run build:wiki`, `npm run typecheck`, `npm test` (`152/152` PASS), `npm run build`, `node scripts/copy-showcase-videos.mjs`, `check-secrets --strict`, Project Brain `lint` sạch.
+- **Lưu ý / Handoff (Breaking changes / Đang dở):** GitHub Markdown sanitizer chỉ bật thẻ `<video>` gốc trong `README.md` cho URL `user-attachments/assets` kéo-thả trực tiếp trên web (giới hạn `10 MB` ở gói miễn phí, không có API công khai). Giải pháp 6 khung gameplay tự chạy toàn chiều rộng + trình phát trực tuyến `/showcase.html` đảm bảo hiển thị trực tiếp đẹp mắt trên cả PC & GitHub Mobile và xem full HD có tiếng ngay trên trình duyệt mà không phải tải file.
+- **Gợi ý bước tiếp theo (Next Steps):** Nếu muốn thêm trình phát MP4 có tiếng nằm ngay trong `README.md` song song với `/showcase.html`, có thể kéo-thả 1 lần file `docs/media/intro-cinematic.mp4` (`4.49 MB`) vào trình sửa `README.md` trên web GitHub để lấy link `user-attachments/assets`.
+
 ### [2026-12-19 14:05] — chu0n6-iot / Antigravity — PIXTEL v4.7.2 Media, README & Live Video Deployment (+ Vá Quầng Đen Màn Tạo Nhân Vật)
 - **Commit / Branch:** `main` (xây trên nền `845f497` `PIXTEL v4.7.2`)
 - **Giai đoạn / Version:** `PIXTEL v4.7.2` — Live Playtest Recording Suite, README/PressKit Overhaul, Transparent Create-Stage Light Fix & GitHub Release `v4.7.2` Video CDN Deployment (**152/152 suites PASS**)

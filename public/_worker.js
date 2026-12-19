@@ -73,6 +73,7 @@ function mapPathToUpstream(path) {
   if (path === "/") return "/index.html";
   if (path === "/admin" || path === "/admin/") return "/admin.html";
   if (path === "/wiki" || path === "/wiki/") return "/wiki/index.html";
+  if (path === "/showcase" || path === "/showcase/") return "/showcase.html";
   return path;
 }
 

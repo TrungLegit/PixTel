@@ -4,7 +4,7 @@
 >
 > **Cam kết hình ảnh & âm thanh:** **100% Real In-Game Footage · Zero AI Art or AI Video** — toàn bộ ảnh chụp, GIF, trailer và video demo đều quay trực tiếp từ engine `480×270` Canvas 2D của **PIXTEL v4.7.2**, kết hợp nhạc nền giao hưởng 16-bit 6 lớp & SFX tổng hợp trực tiếp từ game.
 
-### 🎮 **[CHƠI NGAY TRÊN CLOUDFLARE PAGES → `https://pixtel.pages.dev/`](https://pixtel.pages.dev/)** · 📖 **[BÁCH KHOA TOÀN THƯ `/wiki/`](https://pixtel.pages.dev/wiki/)** · 📦 **[RELEASE & VIDEO HD `v4.7.2`](https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2)**
+### 🎮 **[CHƠI NGAY → `https://pixtel.pages.dev/`](https://pixtel.pages.dev/)** · 🎬 **[XEM VIDEO HD TRỰC TUYẾN → `/showcase.html`](https://trunglegit.github.io/PixTel/showcase.html)** · 📖 **[WIKI `/wiki/`](https://pixtel.pages.dev/wiki/)**
 
 [![PIXTEL v4.7.2](https://img.shields.io/badge/PIXTEL-v4.7.2-ffe066?style=for-the-badge)](DEV_LOG.md)
 [![5 Classes](https://img.shields.io/badge/5_Classes-Knight_%C2%B7_Mage_%C2%B7_Rogue_%C2%B7_Tinker_%C2%B7_Ranger-5ef2ff?style=for-the-badge)](#5-lớp-nhân-vật--hệ-thống-5-thanh-tài-nguyên-v472)
@@ -13,7 +13,7 @@
 [![Co-op 2-4P](https://img.shields.io/badge/Co--op_2--4P-WebRTC_%2B_Cloud_Relay_%2B_6_Puzzles-44ee88?style=for-the-badge)](#3-trụ-cột-gameplay-co-op-đánh-quái--6-cơ-chế-giải-đố--cộng-đồng-sống-động)
 [![152/152 Suites PASS](https://img.shields.io/badge/Tests-152%2F152_Suites_PASS-44ee88?style=for-the-badge)](#2-chạy--kiểm-thử-ở-máy-local)
 [![Play Online](https://img.shields.io/badge/Play_Online-https%3A%2F%2Fpixtel.pages.dev%2F-44ee88?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://pixtel.pages.dev/)
-[![Wiki /wiki/](https://img.shields.io/badge/Wiki-%2Fwiki%2F-ff9922?style=for-the-badge)](https://pixtel.pages.dev/wiki/)
+[![Watch Live HD](https://img.shields.io/badge/Watch_HD_Online-Showcase_Player-ff66d8?style=for-the-badge)](https://trunglegit.github.io/PixTel/showcase.html)
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-6.x-646cff?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
@@ -23,19 +23,39 @@
 
 ---
 
-## 🎬 Video & Demo Gameplay Mới Nhất (`PIXTEL v4.7.2`)
+## 🎬 Trình Chiếu Gameplay Trực Tiếp (`PIXTEL v4.7.2`)
 
-![PIXTEL v4.7.2 Gameplay Highlight Demo (640×360, 16.85s)](docs/media/gameplay-demo.gif)
+> Toàn bộ cảnh gameplay bên dưới **tự phát trực tiếp ngay trong trang** (cả trên PC & ứng dụng GitHub Mobile). **Chạm vào bất kỳ khung hình nào** để xem ngay bản **HD `720p` kèm nhạc giao hưởng 16-bit & SFX trực tuyến trên trình duyệt** — không cần tải file!
 
-| Video HD (`1280×720` / `720×1280` · 30fps H.264 + AAC 16-bit Audio) | Thông Số | Xem / Tải Trực Tiếp (GitHub Release CDN) | File Trong Repo |
-| :--- | :---: | :---: | :--- |
-| **🎬 Gameplay Demo Toàn Cảnh `v4.7.2`** *(Intro Clash + 5 Hồi Thực Chiến + Mobile)* | `57.77s` · `11.44 MB` | **[▶ Tải / Xem HD](https://github.com/TrungLegit/PixTel/releases/download/v4.7.2/gameplay-demo.mp4)** | [`docs/media/gameplay-demo.mp4`](docs/media/gameplay-demo.mp4) |
-| **📺 Trailer Chính Thức YouTube 16:9 `v4.7.2`** *(Có nhãn Hồi 0–V & Outro)* | `57.77s` · `11.40 MB` | **[▶ Tải / Xem HD](https://github.com/TrungLegit/PixTel/releases/download/v4.7.2/pixtel-trailer-youtube-16x9.mp4)** | [`marketing/videos/pixtel-trailer-youtube-16x9.mp4`](marketing/videos/pixtel-trailer-youtube-16x9.mp4) |
-| **⚡ Intro Điện Ảnh 16-Bit 4 Beat 60 FPS (`v4.7.1`)** *(Nhạc giao hưởng `login` 64 bước)* | `7.80s` · `4.49 MB` | **[▶ Tải / Xem HD](https://github.com/TrungLegit/PixTel/releases/download/v4.7.2/intro-cinematic.mp4)** | [`docs/media/intro-cinematic.mp4`](docs/media/intro-cinematic.mp4) |
-| **📱 Vertical Short 9:16 — 6 Cơ Chế Giải Đố Co-op** *(TikTok / Reels / Shorts)* | `14.23s` · `1.57 MB` | **[▶ Tải / Xem 9:16](https://github.com/TrungLegit/PixTel/releases/download/v4.7.2/pixtel-short-coop-puzzles-9x16.mp4)** | [`marketing/videos/pixtel-short-coop-puzzles-9x16.mp4`](marketing/videos/pixtel-short-coop-puzzles-9x16.mp4) |
-| **📱 Vertical Short 9:16 — Quảng Trường, 13 NPC & 420 Vật Phẩm** | `15.37s` · `3.36 MB` | **[▶ Tải / Xem 9:16](https://github.com/TrungLegit/PixTel/releases/download/v4.7.2/pixtel-short-community-vibe-9x16.mp4)** | [`marketing/videos/pixtel-short-community-vibe-9x16.mp4`](marketing/videos/pixtel-short-community-vibe-9x16.mp4) |
+### 1. 🎬 Gameplay Demo Toàn Cảnh `v4.7.2` *(Intro 60 FPS → Sóng Màu → 4P Raid Boss → 6 Giải Đố → Thị Trấn → Mobile)*
+[![Xem trực tiếp Gameplay Demo Toàn Cảnh PIXTEL v4.7.2 có âm thanh](docs/media/gameplay-demo.gif)](https://trunglegit.github.io/PixTel/showcase.html?v=gameplay)
 
-- 🌐 **[Chơi Online Miễn Phí (`0 MB` cài đặt)](https://pixtel.pages.dev/)** · 📖 **[Tra Cứu Wiki `/wiki/`](https://pixtel.pages.dev/wiki/)** · 📦 **[Trang Release `v4.7.2`](https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2)** · 📰 **[Press Kit Song Ngữ (`marketing/PRESS_KIT.md`)](marketing/PRESS_KIT.md)** · 🚀 **[Campaign Playbook (`marketing/CAMPAIGN_PLAYBOOK.md`)](marketing/CAMPAIGN_PLAYBOOK.md)**
+**[▶ Xem bản HD `720p` có âm thanh trực tuyến (`0:58`)](https://trunglegit.github.io/PixTel/showcase.html?v=gameplay)** · **[📺 Xem bản Trailer có nhãn Hồi 0–V](https://trunglegit.github.io/PixTel/showcase.html?v=trailer)** · **[🎮 Vào game chơi ngay](https://pixtel.pages.dev/)**
+
+### 2. ⚡ Intro Điện Ảnh 16-Bit 4 Beat 60 FPS (`v4.7.1` · Boss `THE ERASER` đối chưởng 9 Sắc)
+[![Xem trực tiếp Intro Điện Ảnh 4 Beat 60 FPS đối đầu THE ERASER](docs/media/intro-cinematic.gif)](https://trunglegit.github.io/PixTel/showcase.html?v=intro)
+
+**[▶ Xem bản HD `720p` kèm nhạc giao hưởng 64 bước (`0:08`)](https://trunglegit.github.io/PixTel/showcase.html?v=intro)**
+
+### 3. ⚔️ Thực Chiến Co-op 4 Người & Săn Raid Boss 3 Phase (`Blight Prism`)
+[![Xem trực tiếp Co-op 4 Người Săn Raid Boss 3 Phase](docs/media/coop-combat-boss.gif)](https://trunglegit.github.io/PixTel/showcase.html?v=gameplay&t=11)
+
+*Telegraph 3 màu · **Cộng Hưởng Tổ Đội** (`+8%` burst & `+5%` Nộ `[Q]`) · Xóa Vùng Tẩy Trắng · Cứu đồng đội `[F]` `25s` · Rơi Cổ Vật* — **[▶ Xem trực tiếp Hồi II có âm thanh](https://trunglegit.github.io/PixTel/showcase.html?v=gameplay&t=11)**
+
+### 4. 🧩 6 Cơ Chế Giải Đố Tổ Đội Co-op (`1–4 Người`)
+[![Xem trực tiếp 6 cơ chế giải đố tổ đội Co-op](docs/media/coop-puzzles.gif)](https://trunglegit.github.io/PixTel/showcase.html?v=puzzles)
+
+*`Ô Nguyên Tố` · `Mạch XOR` · `Ma Trận 3×3` · `Vượt Tia Laser Obby` · `Giữ Căn Cứ` · `Cướp & Chuyền Cờ`* — **[▶ Xem trực tiếp clip dọc 9:16 có âm thanh (`0:14`)](https://trunglegit.github.io/PixTel/showcase.html?v=puzzles)**
+
+### 5. 🌈 Quảng Trường 13 NPC PA1, Bang Hội `[PRISM]` & Chạy Làng Miễn Phí
+[![Xem trực tiếp Thị Trấn Khởi Nguyên 13 NPC PA1 và cộng đồng PIXTEL](docs/media/community-hub.gif)](https://trunglegit.github.io/PixTel/showcase.html?v=community)
+
+*Chạy Làng `0` năng lượng · 8 Bảng Tên động · 9 Vệt Chạy · Chat/Voice `[Z]` · Giao dịch Escrow & Bang `[G]`* — **[▶ Xem trực tiếp clip dọc 9:16 có âm thanh (`0:15`)](https://trunglegit.github.io/PixTel/showcase.html?v=community)**
+
+### 6. 📱 Mobile Twin-Stick PWA (`v4.7.2` · Đi Bộ = `0` Năng Lượng & Nút `CHẠY` Riêng)
+[![Xem trực tiếp Mobile Twin-Stick PWA v4.7.2 đi bộ 0 năng lượng](docs/media/mobile-gameplay.gif)](https://trunglegit.github.io/PixTel/showcase.html?v=gameplay&t=49)
+
+*Joystick đi bộ không tốn năng lượng · Nút bật/tắt `CHẠY` & `AUTO` tách biệt · Kéo ngắm `[E]` trực quan (`0px²` đè)* — **[▶ Xem trực tiếp Hồi V Mobile có âm thanh](https://trunglegit.github.io/PixTel/showcase.html?v=gameplay&t=49)**
 
 ---
 
@@ -51,12 +71,7 @@
 
 ---
 
-## 🔥 4 Trụ Cột Nổi Bật: Intro 60 FPS · Co-op Raid Boss · 6 Giải Đố · Cộng Đồng
-
-| ⚡ Intro Điện Ảnh 4 Beat 60 FPS (`v4.7.1`) | ⚔️ Co-op 2–4P Raid Boss 3 Phase | 🧩 6 Cơ Chế Giải Đố Tổ Đội `1–4P` | 🌈 13 NPC PA1 & Quảng Trường Sống Động |
-| :---: | :---: | :---: | :---: |
-| ![Intro 4 Beat 60 FPS đối đầu THE ERASER](docs/media/intro-cinematic.gif) | ![Co-op 2-4P Combat & Boss Raid](docs/media/coop-combat-boss.gif) | ![6 Party-Scaled Co-op Puzzles](docs/media/coop-puzzles.gif) | ![Living Community Hub & Calling Cards](docs/media/community-hub.gif) |
-| **Zero-Stall 60 FPS · THE ERASER đối chưởng 9 Sắc · Nhạc 64 bước** | **Telegraph 3 Màu · Cộng Hưởng Tổ Đội · Cứu `[F]` `25s` · Clean Loot** | **`Ô Nguyên Tố` · `Mạch XOR` · `Ma Trận 3×3` · `Laser Obby` · `Giữ Căn Cứ` · `Cướp Cờ`** | **Chạy Làng Miễn Phí · 8 Bảng Tên · 9 Vệt Chạy · Chat/Voice · Escrow & Bang `[G]`** |
+## 🔥 3 Trụ Cột Gameplay Co-op: Đánh Quái · 6 Cơ Chế Giải Đố · Cộng Đồng Sống Động
 
 ### 1. ⚔️ Co-op 2–4P Raid Boss & Cộng Hưởng Tổ Đội (`[P]` / `?room=CODE`)
 - **Mạng Lai Xuyên 4G / CG-NAT + Giữ Ghế `25s` (`src/net/coopClient.ts`, `server/coopServer.ts`):** Kết hợp **PeerJS WebRTC P2P**, **Supabase Realtime Cloud Relay** và **Dedicated WebSocket Server (`npm run server`)** với **`rejoinToken` giữ ghế `25s`** chống rớt phòng khi chập chờn mạng, cùng **Phòng Công Khai `[P]`** vào nhanh 1 chạm.
@@ -185,7 +200,8 @@ Toàn bộ ảnh Key Art, video 16:9 / 9:16 và tài liệu truyền thông đ�
 
 | Tài Liệu / Media | Định Dạng / Nội Dung Chính | Đường Dẫn |
 | :--- | :--- | :--- |
-| **Trang Phát Hành & Video CDN (`v4.7.2`)** | Đầy đủ 5 video MP4 HD tải/xem trực tiếp & Release Notes `v4.7.2` | [`GitHub Release v4.7.2`](https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2) |
+| **🎬 Rạp Trình Chiếu Video Trực Tuyến** | Xem trực tiếp đủ 5 video HD (`16:9` & `9:16`) kèm nhạc 16-bit & nút chuyển Hồi ngay trên trình duyệt | [`showcase.html`](https://trunglegit.github.io/PixTel/showcase.html) |
+| **Trang Phát Hành (`v4.7.2`)** | Release Notes `v4.7.2` & lưu trữ bộ file gốc cho báo chí / reviewer | [`GitHub Release v4.7.2`](https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2) |
 | **Hồ Sơ Báo Chí Song Ngữ (EN + VI)** | Fact sheet `v4.7.2`, 5 Class & 5 Tài nguyên, 420 vật phẩm, 6 cơ chế Co-op & mục lục media | [`marketing/PRESS_KIT.md`](marketing/PRESS_KIT.md) |
 | **Chiến Lược GTM & Playbook** | Định vị chống AI-slop, 4 chân dung người chơi, lịch 14 ngày & tracking `?room=` | [`marketing/CAMPAIGN_PLAYBOOK.md`](marketing/CAMPAIGN_PLAYBOOK.md) |
 | **Copy Đa Nền Tảng** | [`Reddit & HN`](marketing/platforms/reddit-and-hn.md) · [`TikTok/Reels/Shorts`](marketing/platforms/tiktok-reels-shorts.md) · [`FB/Zalo/Discord VN`](marketing/platforms/facebook-zalo-discord-vn.md) · [`itch/YouTube/X/PH`](marketing/platforms/itch-youtube-x-producthunt.md) | [`marketing/platforms/`](marketing/platforms/) |
@@ -196,8 +212,8 @@ Toàn bộ ảnh Key Art, video 16:9 / 9:16 và tài liệu truyền thông đ�
 ## 💻 Chơi Online & Cài Đặt Local
 
 ### 1. Chơi Online & Tự Động Triển Khai
-- **Chơi ngay trên Web:** **[https://pixtel.pages.dev/](https://pixtel.pages.dev/)** *(Mirror GitHub Pages: **[https://trunglegit.github.io/PixTel/](https://trunglegit.github.io/PixTel/)** · Wiki: **[https://pixtel.pages.dev/wiki/](https://pixtel.pages.dev/wiki/)** · Admin: `/admin`)*
-- Pipeline GitHub Actions ([`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)) tự động chạy `check-secrets --strict`, `export:map-drops`, `build:wiki`, `typecheck`, `npm test` (`152/152` suites), `npm run build` và deploy trực tiếp lên **GitHub Pages** & **Cloudflare Pages** mỗi khi push lên `main`.
+- **Chơi ngay trên Web:** **[https://pixtel.pages.dev/](https://pixtel.pages.dev/)** *(Mirror GitHub Pages: **[https://trunglegit.github.io/PixTel/](https://trunglegit.github.io/PixTel/)** · Trình chiếu Video: **[`/showcase.html`](https://trunglegit.github.io/PixTel/showcase.html)** · Wiki: **[`/wiki/`](https://pixtel.pages.dev/wiki/)** · Admin: `/admin`)*
+- Pipeline GitHub Actions ([`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)) tự động chạy `check-secrets --strict`, `export:map-drops`, `build:wiki`, `typecheck`, `npm test` (`152/152` suites), `npm run build`, `copy-showcase-videos.mjs` và deploy trực tiếp lên **GitHub Pages** & **Cloudflare Pages** mỗi khi push lên `main`.
 
 ### 2. Chạy & Kiểm Thử Ở Máy Local
 - Yêu cầu **Node.js v20+** (khuyến nghị `v22+`) và `npm`.

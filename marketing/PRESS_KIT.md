@@ -23,7 +23,8 @@
 | **Platforms** | Web Browser (PC Desktop & Mobile Twin-Stick PWA — **0 MB Install**) |
 | **Play Live (Free)** | [`https://pixtel.pages.dev/`](https://pixtel.pages.dev/) · Mirror: [`https://trunglegit.github.io/PixTel/`](https://trunglegit.github.io/PixTel/) |
 | **Official Wiki** | [`https://pixtel.pages.dev/wiki/`](https://pixtel.pages.dev/wiki/) (`/wiki/`) |
-| **GitHub Release & HD Videos** | [`https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2`](https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2) |
+| **Watch HD Videos Online** | [`https://trunglegit.github.io/PixTel/showcase.html`](https://trunglegit.github.io/PixTel/showcase.html) *(Stream in-browser, zero download)* |
+| **GitHub Release Archive** | [`https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2`](https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2) |
 | **Source Code & License** | [`https://github.com/TrungLegit/PixTel`](https://github.com/TrungLegit/PixTel) · **MIT License** |
 | **Tech Stack** | TypeScript 5, Vite 6, Pure HTML5 Canvas 2D (`480×270` integer-scaled, `imageSmoothingEnabled = false`), `pixelfx` Ultra-HD 3D-rigged sprites & non-circular VFX (`83/83` 0-warning), `codixel` `24×24` icon atlas & 4-dir `SkeletonRig` monsters/bosses, 3-tier VRAM Quality Governor, Web Audio API 6-layer 16-bit synthesizer, Hybrid PeerJS WebRTC P2P + Supabase Realtime Cloud Relay + optional Node.js WebSocket server (`25s` rejoin grace), Cloudflare & GitHub Pages |
 | **Automated Test Coverage** | **152/152 Feature & Regression Suites PASS** |
@@ -59,8 +60,9 @@
 | **Thể loại** | Nhập vai Hành động Thế giới mở 16-bit · Co-op Online 2–4 Người |
 | **Nền tảng** | Trình duyệt Web (PC & Mobile Twin-Stick PWA — **0 MB cài đặt**) |
 | **Link Chơi Ngay** | [`https://pixtel.pages.dev/`](https://pixtel.pages.dev/) · Mirror: [`https://trunglegit.github.io/PixTel/`](https://trunglegit.github.io/PixTel/) |
+| **Xem Video HD Trực Tuyến** | [`https://trunglegit.github.io/PixTel/showcase.html`](https://trunglegit.github.io/PixTel/showcase.html) *(Phát trực tiếp, không cần tải)* |
 | **Bách Khoa Toàn Thư** | [`https://pixtel.pages.dev/wiki/`](https://pixtel.pages.dev/wiki/) |
-| **Release & Video HD** | [`https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2`](https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2) |
+| **Trang Release (`v4.7.2`)** | [`https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2`](https://github.com/TrungLegit/PixTel/releases/tag/v4.7.2) |
 | **Mã nguồn & Giấy phép** | [`https://github.com/TrungLegit/PixTel`](https://github.com/TrungLegit/PixTel) · **MIT License** |
 | **Kiểm định tự động** | **152/152 Feature & Regression Test Suites PASS** (`0` lỗi typecheck, `0` circular chunk) |
 | **Cam kết hình ảnh & âm thanh** | **100% Quay trực tiếp từ gameplay thật PIXTEL v4.7.2 · Không dùng ảnh/video AI · Nhạc giao hưởng 16-bit & SFX tổng hợp trực tiếp từ game** |
@@ -73,18 +75,19 @@ All media files below are produced from real live Chromium capture of **PIXTEL v
 
 ### Videos & Animated GIFs
 
-| Asset | Repo Link | GitHub Release CDN | Format & Spec | Usage |
+| Asset | Stream Online (No Download) | Repo / Raw File | Format & Spec | Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| Gameplay Demo Video (`v4.7.2`) | [`../docs/media/gameplay-demo.mp4`](../docs/media/gameplay-demo.mp4) | [Download HD](https://github.com/TrungLegit/PixTel/releases/download/v4.7.2/gameplay-demo.mp4) | `1280×720` H.264 + AAC · `57.77s` (`11.44 MB`, 30fps) | README, HN, Reddit, itch.io |
-| Official Trailer 16:9 (`v4.7.2`) | [`./videos/pixtel-trailer-youtube-16x9.mp4`](./videos/pixtel-trailer-youtube-16x9.mp4) | [Download HD](https://github.com/TrungLegit/PixTel/releases/download/v4.7.2/pixtel-trailer-youtube-16x9.mp4) | `1280×720` H.264 + AAC · `57.77s` (`11.40 MB`, 30fps) | YouTube, X, press embeds |
-| 60 FPS 4-Beat Cinematic Intro | [`../docs/media/intro-cinematic.mp4`](../docs/media/intro-cinematic.mp4) | [Download HD](https://github.com/TrungLegit/PixTel/releases/download/v4.7.2/intro-cinematic.mp4) | `1280×720` H.264 + AAC · `7.80s` (`4.49 MB`, 30fps) | Intro showcase, social teaser |
-| Vertical Short: Co-op Puzzles | [`./videos/pixtel-short-coop-puzzles-9x16.mp4`](./videos/pixtel-short-coop-puzzles-9x16.mp4) | [Download 9:16](https://github.com/TrungLegit/PixTel/releases/download/v4.7.2/pixtel-short-coop-puzzles-9x16.mp4) | `720×1280` H.264 + AAC · `14.23s` (`1.57 MB`, 30fps) | TikTok, Reels, YT Shorts |
-| Vertical Short: Community & 420 Items | [`./videos/pixtel-short-community-vibe-9x16.mp4`](./videos/pixtel-short-community-vibe-9x16.mp4) | [Download 9:16](https://github.com/TrungLegit/PixTel/releases/download/v4.7.2/pixtel-short-community-vibe-9x16.mp4) | `720×1280` H.264 + AAC · `15.37s` (`3.36 MB`, 30fps) | TikTok, Reels, YT Shorts |
-| Gameplay Highlight GIF | [`../docs/media/gameplay-demo.gif`](../docs/media/gameplay-demo.gif) | — | `640×360` GIF · `16.85s` (`3.84 MB`, 6-act reel) | README hero, Product Hunt, itch.io |
-| 4-Beat Intro GIF | [`../docs/media/intro-cinematic.gif`](../docs/media/intro-cinematic.gif) | — | `640×360` GIF · `7.80s` (`2.46 MB`) | Intro pillar, Reddit, X |
-| Co-op Combat & Boss GIF | [`../docs/media/coop-combat-boss.gif`](../docs/media/coop-combat-boss.gif) | — | `640×360` GIF · `6.84s` (`2.31 MB`) | Combat pillar, Facebook, Reddit |
-| Co-op 6 Puzzles GIF | [`../docs/media/coop-puzzles.gif`](../docs/media/coop-puzzles.gif) | — | `640×360` GIF · `12.00s` (`1.32 MB`) | Puzzle pillar, `r/CoOpGaming`, X |
-| Living Community GIF | [`../docs/media/community-hub.gif`](../docs/media/community-hub.gif) | — | `640×360` GIF · `9.17s` (`2.36 MB`) | Community pillar, Facebook, Discord |
+| Gameplay Demo Video (`v4.7.2`) | [▶ Watch Online](https://trunglegit.github.io/PixTel/showcase.html?v=gameplay) | [`../docs/media/gameplay-demo.mp4`](../docs/media/gameplay-demo.mp4) | `1280×720` H.264 + AAC · `57.77s` (`11.44 MB`, 30fps) | README, HN, Reddit, itch.io |
+| Official Trailer 16:9 (`v4.7.2`) | [▶ Watch Online](https://trunglegit.github.io/PixTel/showcase.html?v=trailer) | [`./videos/pixtel-trailer-youtube-16x9.mp4`](./videos/pixtel-trailer-youtube-16x9.mp4) | `1280×720` H.264 + AAC · `57.77s` (`11.40 MB`, 30fps) | YouTube, X, press embeds |
+| 60 FPS 4-Beat Cinematic Intro | [▶ Watch Online](https://trunglegit.github.io/PixTel/showcase.html?v=intro) | [`../docs/media/intro-cinematic.mp4`](../docs/media/intro-cinematic.mp4) | `1280×720` H.264 + AAC · `7.80s` (`4.49 MB`, 30fps) | Intro showcase, social teaser |
+| Vertical Short: Co-op Puzzles | [▶ Watch 9:16 Online](https://trunglegit.github.io/PixTel/showcase.html?v=puzzles) | [`./videos/pixtel-short-coop-puzzles-9x16.mp4`](./videos/pixtel-short-coop-puzzles-9x16.mp4) | `720×1280` H.264 + AAC · `14.23s` (`1.57 MB`, 30fps) | TikTok, Reels, YT Shorts |
+| Vertical Short: Community & 420 Items | [▶ Watch 9:16 Online](https://trunglegit.github.io/PixTel/showcase.html?v=community) | [`./videos/pixtel-short-community-vibe-9x16.mp4`](./videos/pixtel-short-community-vibe-9x16.mp4) | `720×1280` H.264 + AAC · `15.37s` (`3.36 MB`, 30fps) | TikTok, Reels, YT Shorts |
+| Gameplay Highlight GIF | Inline in README | [`../docs/media/gameplay-demo.gif`](../docs/media/gameplay-demo.gif) | `640×360` GIF · `16.85s` (`3.84 MB`, 6-act reel) | README hero, Product Hunt, itch.io |
+| 4-Beat Intro GIF | Inline in README | [`../docs/media/intro-cinematic.gif`](../docs/media/intro-cinematic.gif) | `640×360` GIF · `7.80s` (`2.46 MB`) | Intro pillar, Reddit, X |
+| Co-op Combat & Boss GIF | Inline in README | [`../docs/media/coop-combat-boss.gif`](../docs/media/coop-combat-boss.gif) | `640×360` GIF · `6.84s` (`2.31 MB`) | Combat pillar, Facebook, Reddit |
+| Mobile Twin-Stick PWA GIF | Inline in README | [`../docs/media/mobile-gameplay.gif`](../docs/media/mobile-gameplay.gif) | `640×360` GIF · `4.66s` (`2.39 MB`) | Mobile showcase, README |
+| Co-op 6 Puzzles GIF | Inline in README | [`../docs/media/coop-puzzles.gif`](../docs/media/coop-puzzles.gif) | `640×360` GIF · `12.00s` (`1.32 MB`) | Puzzle pillar, `r/CoOpGaming`, X |
+| Living Community GIF | Inline in README | [`../docs/media/community-hub.gif`](../docs/media/community-hub.gif) | `640×360` GIF · `9.17s` (`2.36 MB`) | Community pillar, Facebook, Discord |
 
 ### Banners, Covers & Thumbnails (`v4.7.2`)
 
